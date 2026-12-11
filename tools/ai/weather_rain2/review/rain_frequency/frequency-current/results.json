@@ -1,0 +1,92 @@
+{
+  "baseline": {
+    "samples": 131072,
+    "storm": 21236,
+    "thunder_eligible": 13373,
+    "visible_storm": 32254,
+    "full_strength": 11837,
+    "mean_storm": 0.18771458753075185,
+    "checks": 263910,
+    "oracle_rows": 882
+  },
+  "candidate": {
+    "samples": 131072,
+    "storm": 7492,
+    "thunder_eligible": 4656,
+    "visible_storm": 14015,
+    "full_strength": 2827,
+    "mean_storm": 0.07294739724583671,
+    "checks": 263910,
+    "oracle_rows": 882
+  },
+  "thunder_eligible_ratio": 0.3481642114708742,
+  "checks": [
+    {
+      "name": "matching_sample_count",
+      "pass": true
+    },
+    {
+      "name": "ordinary_coverage_humidity_height_unchanged",
+      "pass": true
+    },
+    {
+      "name": "storm_never_increased",
+      "pass": true
+    },
+    {
+      "name": "thunder_eligible_rate_reduced_to_20_to_50_percent",
+      "pass": true
+    },
+    {
+      "name": "visible_storm_regions_reduced",
+      "pass": true
+    },
+    {
+      "name": "full_strength_storms_remain",
+      "pass": true
+    },
+    {
+      "name": "ordinary_rain_unchanged_outside_storms",
+      "pass": true
+    }
+  ],
+  "failed": [],
+  "production_baseline": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherNoise.java",
+      "sha256": "899c21285d968075339aeefdd01f670d5a7f755aeb1b9804e2f60ded661cafb4"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java",
+      "sha256": "30ff8620a121a62fc18aa65aa4f43afa143b396d00cf9e653dba68931df5f3c9"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherSample.java",
+      "sha256": "6cee3463b3cfeb33eb74454f14a44d2d691e45a0b74e21ce201fc68bb5e8870c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+      "sha256": "c62ddea99a0acf740f0e3f762ea001983171ceccb78ff11631c7aa3bf29a0394"
+    }
+  ],
+  "production_candidate": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherNoise.java",
+      "sha256": "899c21285d968075339aeefdd01f670d5a7f755aeb1b9804e2f60ded661cafb4"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java",
+      "sha256": "30ff8620a121a62fc18aa65aa4f43afa143b396d00cf9e653dba68931df5f3c9"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherSample.java",
+      "sha256": "6cee3463b3cfeb33eb74454f14a44d2d691e45a0b74e21ce201fc68bb5e8870c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+      "sha256": "ae0be51cf7b95909cf9539479becc9cf53192df4c392807e2dc97cf26926eadc"
+    }
+  ],
+  "expected_old_failure": false,
+  "scope": "Actual production field over fixed full-period spatial grid and eight evolution times; sample occupancy, not a measured Minecraft spawn clock, play session or FPS."
+}

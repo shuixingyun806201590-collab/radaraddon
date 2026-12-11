@@ -1,0 +1,97 @@
+{
+  "production_identity": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RainAudioSample.java",
+      "sha256": "e150a133c411dab68975dbe284065ddcd9f4f4df6eebbba4a81f4b3b3bffd5aa",
+      "matches_compiled_snapshot": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RegionalRainAudio.java",
+      "sha256": "ceccfc59a5588796006d751d5fa3107cc96b62d6ec15e0fe2eb81023c772d535",
+      "matches_compiled_snapshot": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/RegionalRainSound.java",
+      "sha256": "159b1357834d47987a00b7b5b0b91d457d2f9390f31c96f1cefa1338f90cabad",
+      "matches_compiled_snapshot": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+      "sha256": "ab1ea012ab1b1cfca6d31c709ac2e90241744ecf7f7940998c913318a6c7d358",
+      "matches_compiled_snapshot": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderCoverage.java",
+      "sha256": "ea2633536a0db63d5fe040b46912480ae563028d9ed5cde49f0531a0900a44a3",
+      "matches_compiled_snapshot": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/StormFlash.java",
+      "sha256": "9c2087b444b3c0e3c7b598b5c0fb4ede9a6cd87037a40ee42f5fe886805979d2",
+      "matches_compiled_snapshot": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/StormFlashField.java",
+      "sha256": "1cbb82b97eef45114706174b61b2b965aa89e2f836430eafa3211ac22270fca6",
+      "matches_compiled_snapshot": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java",
+      "sha256": "30ff8620a121a62fc18aa65aa4f43afa143b396d00cf9e653dba68931df5f3c9",
+      "matches_compiled_snapshot": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherNoise.java",
+      "sha256": "899c21285d968075339aeefdd01f670d5a7f755aeb1b9804e2f60ded661cafb4",
+      "matches_compiled_snapshot": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/WeatherSample.java",
+      "sha256": "6cee3463b3cfeb33eb74454f14a44d2d691e45a0b74e21ce201fc68bb5e8870c",
+      "matches_compiled_snapshot": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+      "sha256": "ae0be51cf7b95909cf9539479becc9cf53192df4c392807e2dc97cf26926eadc",
+      "matches_compiled_snapshot": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/PrecipitationLayout.java",
+      "sha256": "3a80b44f1fd7e4a6dd146ce4bdbe70d5ae4126cb66356f9e1be1089b77980e9f",
+      "matches_compiled_snapshot": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormWeatherVisual.java",
+      "sha256": "53622de99f465506a8eed7499f24ac69d5b9d8cfd077c93e421a4b98f0f81a25",
+      "matches_compiled_snapshot": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormBoltVisibility.java",
+      "sha256": "7be83b4ae174a7ae67c74efde0a3f47f816e77078dafcd85c3acac7c0fca746f",
+      "matches_compiled_snapshot": true
+    }
+  ],
+  "legacy_thunder_output": "PASS thunder assertions=14 birth delay, dedupe, direction, vanilla pitch, bounds and lifecycle\n",
+  "new_scenarios": 20,
+  "old_expected_behavior_failures": 15,
+  "new_all_pass": true,
+  "old_compiles_and_fails_only_expected_behaviors": true,
+  "real_mc_api_compile": true,
+  "real_forge_sound_event_classes_compiled": true,
+  "forge_reference_git_blobs_match": true,
+  "real_sound_device": false,
+  "real_vs_engine": false,
+  "real_cloud_column_in_this_suite": false,
+  "fixture_boundaries": [
+    "Minecraft client/player/world",
+    "sound device",
+    "regional Access for controlled scenarios; real RegionalWeatherField in real_field",
+    "VS facade",
+    "StormCloudFootprint; separately real-shape/GLSL checked",
+    "Forge infrastructure, annotations and explicit event dispatch"
+  ],
+  "known_non_behavior_attempt": {
+    "file": "first-forge-annotations-missing.txt",
+    "reason": "Official Forge sound event imports JetBrains annotations absent from MC-only runtime; added annotation-only boundary; this failed compilation was not counted as an old-source counterexample."
+  }
+}

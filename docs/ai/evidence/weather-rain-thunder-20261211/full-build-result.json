@@ -1,0 +1,16 @@
+{
+  "exit_code": 1,
+  "seconds": 9.27,
+  "command": [
+    "/workspace/scratch/723b5641ed0e/weather-build-runtime/gradle-8.1.1/bin/gradle",
+    "--no-daemon",
+    "--console=plain",
+    "--offline",
+    "-Dorg.gradle.jvmargs=-Xmx1024m",
+    "reobfJar"
+  ],
+  "reobf_completed": false,
+  "seal_completed": false,
+  "release_jar_created": false,
+  "deployed": false
+}

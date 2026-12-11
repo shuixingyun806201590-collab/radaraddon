@@ -1,0 +1,1192 @@
+{
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "density_samples": 13968,
+  "columns": 144,
+  "maximum_density_bound_violation": 0.0,
+  "density_bound_tolerance": 0.0002,
+  "false_occupied_columns": 0,
+  "conservative_silent_columns": 2,
+  "gpu_occupied_columns": 96,
+  "near_threshold_columns": 41,
+  "cases": [
+    {
+      "index": 0,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 0.0,
+      "max_base_error": 7.822066498874847e-05
+    },
+    {
+      "index": 1,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 4.349866464803398e-07,
+      "max_base_error": 0.00010970673807264575
+    },
+    {
+      "index": 2,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 0.0,
+      "max_base_error": 6.308066758720088e-06
+    },
+    {
+      "index": 3,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 0.0,
+      "max_base_error": 1.9235080799262505e-05
+    },
+    {
+      "index": 4,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 8.687803598750321e-07,
+      "max_base_error": 1.3419981783613366e-05
+    },
+    {
+      "index": 5,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 5.820773559817027e-07,
+      "max_base_error": 3.22792535030203e-05
+    },
+    {
+      "index": 6,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 3.327153774712599e-09,
+      "max_base_error": 3.458460417959941e-05
+    },
+    {
+      "index": 7,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 5.31833602246401e-06,
+      "max_base_error": 8.765021124190753e-05
+    },
+    {
+      "index": 8,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 2.533138552474057e-06,
+      "max_base_error": 0.00011717986149051285
+    },
+    {
+      "index": 9,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 7.231639150839797e-07,
+      "max_base_error": 2.033506237353322e-05
+    },
+    {
+      "index": 10,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.5845164358374575e-06,
+      "max_base_error": 4.5412758140628284e-05
+    },
+    {
+      "index": 11,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 0.0,
+      "max_base_error": 4.527224120920437e-06
+    },
+    {
+      "index": 12,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 5.735071447812712e-07,
+      "max_base_error": 3.414658775113821e-05
+    },
+    {
+      "index": 13,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 2.071257124147685e-06,
+      "max_base_error": 3.175575352543092e-05
+    },
+    {
+      "index": 14,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 2.9516804156415333e-07,
+      "max_base_error": 4.231731509207748e-06
+    },
+    {
+      "index": 15,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.2426250348140933e-07,
+      "max_base_error": 5.838492100451731e-05
+    },
+    {
+      "index": 16,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 3.0702503828541894e-07,
+      "max_base_error": 2.1333177471660747e-05
+    },
+    {
+      "index": 17,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 8.523720039788074e-07,
+      "max_base_error": 5.122967053239336e-06
+    },
+    {
+      "index": 18,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 9.412213613432807e-07,
+      "max_base_error": 3.847670012646631e-05
+    },
+    {
+      "index": 19,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 6.911516233832661e-08,
+      "max_base_error": 2.5229103243873396e-05
+    },
+    {
+      "index": 20,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 2.5503194790721384e-07,
+      "max_base_error": 3.920448193639459e-06
+    },
+    {
+      "index": 21,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 7.474927880835036e-08,
+      "max_base_error": 2.0196864568333694e-05
+    },
+    {
+      "index": 22,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 2.6674761093026245e-07,
+      "max_base_error": 3.1169937813047e-05
+    },
+    {
+      "index": 23,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 6.344811207814605e-07,
+      "max_base_error": 6.086187087817052e-05
+    },
+    {
+      "index": 24,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 0.0,
+      "max_base_error": 0.0001270714947452234
+    },
+    {
+      "index": 25,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 2.953489438572987e-07,
+      "max_base_error": 2.0180685623927275e-05
+    },
+    {
+      "index": 26,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 3.666569451388213e-06,
+      "max_base_error": 2.773641494968615e-05
+    },
+    {
+      "index": 27,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.9366212606897193e-06,
+      "max_base_error": 3.5561970861408554e-05
+    },
+    {
+      "index": 28,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.7007167674165657e-07,
+      "max_base_error": 7.682027387545531e-07
+    },
+    {
+      "index": 29,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 0.0,
+      "max_base_error": 9.64160187777452e-06
+    },
+    {
+      "index": 30,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 9.826490292574874e-07,
+      "max_base_error": 4.308772872718691e-06
+    },
+    {
+      "index": 31,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.2181508683983822e-06,
+      "max_base_error": 1.445189323590057e-05
+    },
+    {
+      "index": 32,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 4.7244863921047653e-07,
+      "max_base_error": 6.390455865812328e-06
+    },
+    {
+      "index": 33,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 8.530600312806058e-07,
+      "max_base_error": 1.7017487181192337e-05
+    },
+    {
+      "index": 34,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 7.680741898052901e-08,
+      "max_base_error": 1.3376867798342573e-05
+    },
+    {
+      "index": 35,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.0110956765174706e-06,
+      "max_base_error": 5.386368692938959e-05
+    },
+    {
+      "index": 36,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 6.299252024444257e-07,
+      "max_base_error": 7.228031586237194e-05
+    },
+    {
+      "index": 37,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 8.724355954337071e-08,
+      "max_base_error": 1.1288829313116366e-05
+    },
+    {
+      "index": 38,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 1.1600704603320633e-06,
+      "max_base_error": 5.946520985844472e-06
+    },
+    {
+      "index": 39,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.6946429737263458e-07,
+      "max_base_error": 3.189602466591168e-07
+    },
+    {
+      "index": 40,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 6.996097159104112e-08,
+      "max_base_error": 4.55447676017684e-06
+    },
+    {
+      "index": 41,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 1.243629609154473e-07,
+      "max_base_error": 1.3273008676151221e-05
+    },
+    {
+      "index": 42,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.521493748241065e-06,
+      "max_base_error": 7.175266480885512e-05
+    },
+    {
+      "index": 43,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.327428378355977e-06,
+      "max_base_error": 2.5037275236172718e-05
+    },
+    {
+      "index": 44,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 8.062577811496219e-07,
+      "max_base_error": 1.9321451247833465e-06
+    },
+    {
+      "index": 45,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 1.0111835871545738e-06,
+      "max_base_error": 7.964210544741945e-05
+    },
+    {
+      "index": 46,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 1.0615558183879603e-06,
+      "max_base_error": 1.849946599463692e-05
+    },
+    {
+      "index": 47,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 2.2375462155888037e-06,
+      "max_base_error": 4.356537999683496e-05
+    },
+    {
+      "index": 48,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 0.0,
+      "max_base_error": 1.5435547993547516e-05
+    },
+    {
+      "index": 49,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.268486588101858e-06,
+      "max_base_error": 1.2496743238443742e-05
+    },
+    {
+      "index": 50,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 7.620908548666705e-08,
+      "max_base_error": 3.64562164918425e-05
+    },
+    {
+      "index": 51,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 2.6086859425955566e-06,
+      "max_base_error": 5.79703766163675e-05
+    },
+    {
+      "index": 52,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 6.78581335011863e-07,
+      "max_base_error": 1.5153102992826462e-05
+    },
+    {
+      "index": 53,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 0.0,
+      "max_base_error": 4.472736520710896e-06
+    },
+    {
+      "index": 54,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.4898681410802084e-06,
+      "max_base_error": 2.7710985307294322e-05
+    },
+    {
+      "index": 55,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 2.4362748510808885e-06,
+      "max_base_error": 5.518445638585945e-05
+    },
+    {
+      "index": 56,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 0.0,
+      "max_base_error": 1.8571335743899908e-05
+    },
+    {
+      "index": 57,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 0.0,
+      "max_base_error": 6.156703136639408e-06
+    },
+    {
+      "index": 58,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 0.0,
+      "max_base_error": 1.5530954499354266e-05
+    },
+    {
+      "index": 59,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 0.0,
+      "max_base_error": 3.2194651282679843e-06
+    },
+    {
+      "index": 60,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 9.532169414905312e-08,
+      "max_base_error": 1.246431506274348e-05
+    },
+    {
+      "index": 61,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 3.569474162357089e-07,
+      "max_base_error": 8.636652012228296e-06
+    },
+    {
+      "index": 62,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 7.525163185518463e-07,
+      "max_base_error": 1.8684393495504992e-05
+    },
+    {
+      "index": 63,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 1.1203759982258976e-06,
+      "max_base_error": 6.721150774069429e-05
+    },
+    {
+      "index": 64,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 2.922206091271473e-07,
+      "max_base_error": 1.8857939636518495e-05
+    },
+    {
+      "index": 65,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": true,
+      "max_storm_error": 8.560620477632286e-07,
+      "max_base_error": 9.492569745361834e-06
+    },
+    {
+      "index": 66,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 7.568756735243376e-07,
+      "max_base_error": 2.2349771825247444e-05
+    },
+    {
+      "index": 67,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 6.278577864282653e-07,
+      "max_base_error": 5.503070099166507e-06
+    },
+    {
+      "index": 68,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 5.180574721985742e-08,
+      "max_base_error": 2.583512943488131e-05
+    },
+    {
+      "index": 69,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 8.896748695565171e-08,
+      "max_base_error": 5.763574381489889e-05
+    },
+    {
+      "index": 70,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 1.9822569154691327e-08,
+      "max_base_error": 6.940877156580427e-05
+    },
+    {
+      "index": 71,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 4.824433257229199e-08,
+      "max_base_error": 3.872299930662848e-05
+    },
+    {
+      "index": 72,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 0.0,
+      "max_base_error": 8.373075104373129e-07
+    },
+    {
+      "index": 73,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.567684816405901e-07,
+      "max_base_error": 4.245524110046972e-08
+    },
+    {
+      "index": 74,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 2.8516224337415963e-07,
+      "max_base_error": 1.787471745728908e-06
+    },
+    {
+      "index": 75,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 0.0,
+      "max_base_error": 2.505131988073117e-06
+    },
+    {
+      "index": 76,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.8181516580062507e-06,
+      "max_base_error": 3.747763116734859e-06
+    },
+    {
+      "index": 77,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.5889484477060734e-06,
+      "max_base_error": 1.2735189244494904e-05
+    },
+    {
+      "index": 78,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 3.0024237768211393e-06,
+      "max_base_error": 8.770364246402096e-06
+    },
+    {
+      "index": 79,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 7.124804979330435e-08,
+      "max_base_error": 7.69051082443184e-05
+    },
+    {
+      "index": 80,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 6.808679079428615e-07,
+      "max_base_error": 3.0345970117195975e-05
+    },
+    {
+      "index": 81,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 2.0903376980463406e-06,
+      "max_base_error": 5.391735652438001e-05
+    },
+    {
+      "index": 82,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 0.0,
+      "max_base_error": 8.229174787288684e-05
+    },
+    {
+      "index": 83,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.4974573026016458e-08,
+      "max_base_error": 4.1293683437970685e-05
+    },
+    {
+      "index": 84,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 3.9550238432189966e-07,
+      "max_base_error": 9.681449256504493e-06
+    },
+    {
+      "index": 85,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 2.1039686102890254e-07,
+      "max_base_error": 5.696299211876976e-05
+    },
+    {
+      "index": 86,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.8904609307979214e-06,
+      "max_base_error": 6.676523224768971e-05
+    },
+    {
+      "index": 87,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 4.2190471511403815e-07,
+      "max_base_error": 3.769514523810358e-05
+    },
+    {
+      "index": 88,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 4.4463000653527374e-07,
+      "max_base_error": 1.318750850032302e-05
+    },
+    {
+      "index": 89,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 1.1371973103468935e-07,
+      "max_base_error": 8.383833375091854e-06
+    },
+    {
+      "index": 90,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 4.120532487300599e-07,
+      "max_base_error": 3.050454125741453e-05
+    },
+    {
+      "index": 91,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 3.0840425124800674e-07,
+      "max_base_error": 7.2093610015144804e-06
+    },
+    {
+      "index": 92,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 3.1041559725615564e-07,
+      "max_base_error": 5.454156138284816e-06
+    },
+    {
+      "index": 93,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 1.960204715489855e-07,
+      "max_base_error": 3.3805322630087176e-06
+    },
+    {
+      "index": 94,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 1.1235457706565422e-06,
+      "max_base_error": 7.474744899127472e-05
+    },
+    {
+      "index": 95,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 9.827158524156054e-07,
+      "max_base_error": 5.918391394743594e-05
+    },
+    {
+      "index": 96,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.352964130729717e-07,
+      "max_base_error": 2.2641498503617186e-05
+    },
+    {
+      "index": 97,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 2.3770134159883938e-06,
+      "max_base_error": 4.6530861880000884e-05
+    },
+    {
+      "index": 98,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 5.163937846219824e-07,
+      "max_base_error": 1.4875405383918405e-05
+    },
+    {
+      "index": 99,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 2.841112991203154e-06,
+      "max_base_error": 6.986468122249789e-06
+    },
+    {
+      "index": 100,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.1593405971899173e-06,
+      "max_base_error": 4.467192900392547e-05
+    },
+    {
+      "index": 101,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 8.97080471018441e-08,
+      "max_base_error": 2.318054754368859e-06
+    },
+    {
+      "index": 102,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 2.2088286477650598e-07,
+      "max_base_error": 5.7892554508498506e-05
+    },
+    {
+      "index": 103,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 6.774596609249173e-07,
+      "max_base_error": 1.5158543078541697e-06
+    },
+    {
+      "index": 104,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 3.1551191929102274e-06,
+      "max_base_error": 0.0002846001866885217
+    },
+    {
+      "index": 105,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 2.998850454627444e-07,
+      "max_base_error": 1.0073124769860442e-05
+    },
+    {
+      "index": 106,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 2.2548995359805701e-07,
+      "max_base_error": 3.331541586248932e-05
+    },
+    {
+      "index": 107,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 7.764619947003837e-08,
+      "max_base_error": 0.00011747742411216677
+    },
+    {
+      "index": 108,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 1.8948339689829619e-06,
+      "max_base_error": 2.7521275939079715e-05
+    },
+    {
+      "index": 109,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": true,
+      "max_storm_error": 1.1095508176406366e-06,
+      "max_base_error": 5.515394724397993e-05
+    },
+    {
+      "index": 110,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.0713336620060687e-06,
+      "max_base_error": 6.208806775021003e-05
+    },
+    {
+      "index": 111,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 4.8452743836718826e-06,
+      "max_base_error": 3.320688293229068e-05
+    },
+    {
+      "index": 112,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 3.8263348705290523e-07,
+      "max_base_error": 6.399806176204947e-05
+    },
+    {
+      "index": 113,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 7.360602440775743e-06,
+      "max_base_error": 7.116902162351835e-05
+    },
+    {
+      "index": 114,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 3.8337763385437595e-07,
+      "max_base_error": 4.690838807164255e-06
+    },
+    {
+      "index": 115,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 3.048067352851014e-06,
+      "max_base_error": 6.844981101039593e-06
+    },
+    {
+      "index": 116,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 4.457223892750939e-07,
+      "max_base_error": 6.632494631730879e-05
+    },
+    {
+      "index": 117,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 9.439811047978752e-07,
+      "max_base_error": 3.285448588030704e-05
+    },
+    {
+      "index": 118,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 2.883242671600228e-06,
+      "max_base_error": 5.60177969077813e-06
+    },
+    {
+      "index": 119,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 2.612081092786059e-07,
+      "max_base_error": 6.19312185108356e-05
+    },
+    {
+      "index": 120,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 0.0,
+      "max_base_error": 2.4987902236262016e-05
+    },
+    {
+      "index": 121,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.4001665856744339e-06,
+      "max_base_error": 2.5520057619132785e-05
+    },
+    {
+      "index": 122,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 5.293169047515534e-07,
+      "max_base_error": 2.9172193819704262e-05
+    },
+    {
+      "index": 123,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 2.9550097485619986e-06,
+      "max_base_error": 2.0355401488814096e-05
+    },
+    {
+      "index": 124,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 2.3676945876127675e-06,
+      "max_base_error": 3.177221225314497e-05
+    },
+    {
+      "index": 125,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.6267275947390303e-06,
+      "max_base_error": 5.582605487575165e-05
+    },
+    {
+      "index": 126,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.5829151878143932e-08,
+      "max_base_error": 2.2610383609844575e-06
+    },
+    {
+      "index": 127,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.548668482453941e-06,
+      "max_base_error": 1.858946663446659e-05
+    },
+    {
+      "index": 128,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 0.0,
+      "max_base_error": 0.0001229956002362087
+    },
+    {
+      "index": 129,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.1365660832485247e-06,
+      "max_base_error": 4.6733951251098915e-05
+    },
+    {
+      "index": 130,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 1.1541892370736662e-06,
+      "max_base_error": 2.3858532472331717e-05
+    },
+    {
+      "index": 131,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 0.0,
+      "max_base_error": 8.599477894222218e-06
+    },
+    {
+      "index": 132,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 4.1524519714397634e-07,
+      "max_base_error": 1.309013998707087e-05
+    },
+    {
+      "index": 133,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 2.3045150440714757e-07,
+      "max_base_error": 1.8009675898156274e-05
+    },
+    {
+      "index": 134,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 4.7111310055858446e-07,
+      "max_base_error": 2.6619959072604615e-05
+    },
+    {
+      "index": 135,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 2.536038036845406e-07,
+      "max_base_error": 1.650683174148071e-05
+    },
+    {
+      "index": 136,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 4.3046005729352466e-06,
+      "max_base_error": 4.027686031804478e-05
+    },
+    {
+      "index": 137,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 1.1748470324715599e-07,
+      "max_base_error": 3.8317226000117444e-05
+    },
+    {
+      "index": 138,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 8.452013660620317e-07,
+      "max_base_error": 2.807288473150038e-05
+    },
+    {
+      "index": 139,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 5.989557963492764e-07,
+      "max_base_error": 6.441948724500435e-05
+    },
+    {
+      "index": 140,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 2.6113729987287115e-06,
+      "max_base_error": 2.3855679501139093e-05
+    },
+    {
+      "index": 141,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 5.219301764641804e-06,
+      "max_base_error": 0.00012137085093399946
+    },
+    {
+      "index": 142,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": false,
+      "gpu_occupied": false,
+      "max_storm_error": 7.948592310458302e-07,
+      "max_base_error": 2.4958547243159046e-05
+    },
+    {
+      "index": 143,
+      "max_density_bound_violation": 0.0,
+      "cpu_below": true,
+      "gpu_occupied": true,
+      "max_storm_error": 7.124320202667178e-07,
+      "max_base_error": 8.198682130000634e-05
+    }
+  ],
+  "java": {
+    "checks": 397,
+    "columns": 144,
+    "occupied": 94,
+    "empty": 50,
+    "retained_shape_bytes": 8388608,
+    "max_density_evaluations": 103,
+    "benchmark_queries": 2048,
+    "benchmark_audible_queries": 1340,
+    "uncached_p50_ns": 15600,
+    "uncached_p95_ns": 22225,
+    "cached_p50_ns": 56,
+    "cached_p95_ns": 72,
+    "live_game": false
+  },
+  "production_sha256": {
+    "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java": "ae0be51cf7b95909cf9539479becc9cf53192df4c392807e2dc97cf26926eadc",
+    "src/main/java/com/yourname/radaraddon/weather/WeatherMotion.java": "30ff8620a121a62fc18aa65aa4f43afa143b396d00cf9e653dba68931df5f3c9",
+    "src/main/java/com/yourname/radaraddon/weather/WeatherNoise.java": "899c21285d968075339aeefdd01f670d5a7f755aeb1b9804e2f60ded661cafb4",
+    "src/main/java/com/yourname/radaraddon/weather/WeatherSample.java": "6cee3463b3cfeb33eb74454f14a44d2d691e45a0b74e21ce201fc68bb5e8870c",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormCloudFootprint.java": "70121f245a68cbf5a3eaf578d70ab5960c650557a0a0a49f8c53c1d453d039cd",
+    "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl": "d3ad3ef59f4d661e28eb013770e704b3141da1916ce4ca5f0a94f1b648d10697"
+  },
+  "shape_sha256": "af5cd13bf0408f6b8e69f2d849fd9c17ce9ca5be508e2af8c7b2f9de62cfb803",
+  "noise_sha256": "c5717ef0cba3f171348d3a79659a610ebfd9013163f30815718203434579b32f",
+  "scope": "Actual Java/production GLSL and frozen real texture; CPU finite vertical scan may conservatively miss thin cloud edges. No Minecraft, audio hardware or FPS claim.",
+  "passed": true
+}

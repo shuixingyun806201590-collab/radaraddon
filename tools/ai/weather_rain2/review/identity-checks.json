@@ -1,0 +1,28 @@
+{
+  "published_path_count": 56,
+  "snapshot_path_count": 56,
+  "snapshot_exact_paths": true,
+  "deleted_paths": [],
+  "integration_changes": [
+    "AGENTS_HANDOFF.md"
+  ],
+  "old_scheduler_blob": "a58b9305f9d1ed681f53b8fc77fc1de6a3a8b030",
+  "old_scheduler_matches_remote": true,
+  "retained_thunder_test_blob": "ce19655e118a74da5b6e19277fcd5125036d017e",
+  "retained_thunder_test_matches_remote": true,
+  "fixed_acceptance_verbatim": true,
+  "current_failures": [],
+  "current_api_compile": 0,
+  "current_behavior_compile": 0,
+  "current_expected_old_failures": 0,
+  "baseline_failures": [],
+  "baseline_api_compile": 0,
+  "baseline_behavior_compile": 0,
+  "baseline_expected_old_failures": 15,
+  "integration_source_changes": 0,
+  "combined_production_count": 36,
+  "combined_all_source_hashes_match": true,
+  "combined_exit_code": 0,
+  "official_forge_reference_matches": true,
+  "reviewer_boundary_assertions": 16
+}

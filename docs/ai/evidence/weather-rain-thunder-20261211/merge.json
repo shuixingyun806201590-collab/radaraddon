@@ -1,0 +1,102 @@
+{
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "integration_branch": "integrate-20261014",
+  "pr": 34,
+  "pr_url": "https://github.com/shuixingyun806201590-collab/radaraddon/pull/34",
+  "production_candidate": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+  "review_head": "60fd67966974a9a1e7f8a705af56a644dca4d002",
+  "merge_commit": "426f210a1e6473e7c9a21f32d94a3878cff5bd46",
+  "merge_tree": "7067985388bce7dd11b479756a45f0c7beba3a72",
+  "merge_parents": [
+    "816ed59c0d3439b6f018346fd92218349b80408b",
+    "60fd67966974a9a1e7f8a705af56a644dca4d002"
+  ],
+  "premerge_integration": "816ed59c0d3439b6f018346fd92218349b80408b",
+  "normal_merge": true,
+  "postmerge_checks": {
+    "normal_merge_parents": true,
+    "integration_at_merge": true,
+    "pr_merged": true,
+    "handoff_preserved": true,
+    "paths_match": true,
+    "no_deletions": true,
+    "feature_diff_only_handoff": true
+  },
+  "expected_changed_paths": 115,
+  "production_readback": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CumulusRenderer.java",
+      "sha": "7eb8dff2d04fefe2287fd41093aaabe17f1f0b08",
+      "expected": "7eb8dff2d04fefe2287fd41093aaabe17f1f0b08",
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/client/cloud/StormCloudFootprint.java",
+      "sha": "243ffbdc780a80798684d3729550b96f5510181e",
+      "expected": "243ffbdc780a80798684d3729550b96f5510181e",
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+      "sha": "ac9cddc0237900287962bb2cead69115b1d6cca2",
+      "expected": "ac9cddc0237900287962bb2cead69115b1d6cca2",
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderAudio.java",
+      "sha": "f1dcfae6e1fc74bad4cc7878b713f30243f3ecdf",
+      "expected": "f1dcfae6e1fc74bad4cc7878b713f30243f3ecdf",
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/client/StormThunderCoverage.java",
+      "sha": "04bd8c086c414fa46943045294d8b9e469de8fe8",
+      "expected": "04bd8c086c414fa46943045294d8b9e469de8fe8",
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/net/WeatherNetwork.java",
+      "sha": "2753024e721f0387c22c275ffb8c2dd652ed78c2",
+      "expected": "2753024e721f0387c22c275ffb8c2dd652ed78c2",
+      "matches": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+      "sha": "3535d0a82c0f4f136281ebc233cbd5897cbc99e8",
+      "expected": "3535d0a82c0f4f136281ebc233cbd5897cbc99e8",
+      "matches": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert",
+      "sha": "736507da3f29fc708100260f12857754b881f587",
+      "expected": "736507da3f29fc708100260f12857754b881f587",
+      "matches": true
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl",
+      "sha": "3b7674c05ac4e3d80fab4b20ec103bb8f1af7fe6",
+      "expected": "3b7674c05ac4e3d80fab4b20ec103bb8f1af7fe6",
+      "matches": true
+    }
+  ],
+  "handoff_before_release_blob": "263b8806caa8bb58a5a32e6276ee3f2e7a283d34",
+  "other_handoff_bytes_preserved": true,
+  "construction": {
+    "start_utc": "2026-12-11 09:15:42 UTC",
+    "end_utc": "2026-12-11 09:51:17 UTC",
+    "start_local": "2026-12-11 17:15:42",
+    "end_local": "2026-12-11 17:51:17",
+    "timezone": "UTC+08:00",
+    "elapsed_seconds": 2135,
+    "elapsed_human": "35分35秒",
+    "ownership_released": true
+  },
+  "release": {
+    "reobf": false,
+    "seal": false,
+    "jar_created": false,
+    "deployed": false,
+    "blocker": "Offline ForgeGradle plugin cache unavailable before project configuration completed",
+    "live_game_validation": false
+  }
+}

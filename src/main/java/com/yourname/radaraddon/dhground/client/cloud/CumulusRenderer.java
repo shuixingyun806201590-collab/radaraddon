@@ -419,6 +419,7 @@ public final class CumulusRenderer {
         glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_REPEAT);
         glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_REPEAT);
         glGenerateMipmap(GL_TEXTURE_3D);
+        StormCloudFootprint.install(data);
     }
     private static int texture(int format, int components, int w, int h, int filter) {
         int id = glGenTextures();
@@ -503,6 +504,7 @@ public final class CumulusRenderer {
             CloudGroundShadow.release();
             RegionalPrecipitationRenderer.release();
             StormWeatherVisual.release();
+            StormCloudFootprint.clear();
             com.yourname.radaraddon.client.WeatherParticlePass.beginFrame();
             if (march != null) march.close();
             if (resolve != null) resolve.close();

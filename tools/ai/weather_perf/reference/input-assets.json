@@ -1,0 +1,43 @@
+{
+  "base": "013489afba8ce2a3cdba4e2b4b80539472e3eecc",
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "shape": {
+    "source_path": "src/main/resources/assets/radaraddon/clouds/shape128.rgba8",
+    "bytes": 8388608,
+    "sha256": "af5cd13bf0408f6b8e69f2d849fd9c17ce9ca5be508e2af8c7b2f9de62cfb803",
+    "git_blob": "65346ab915cb2bb92a7b8d2be1afe328b1ba6a5d",
+    "formal_asset_git_blob": "65346ab915cb2bb92a7b8d2be1afe328b1ba6a5d",
+    "exact_formal_asset_match": true,
+    "generation_source": "tools/ai/clouds/build_shape.py",
+    "generation_source_identity": {
+      "bytes": 2184,
+      "sha256": "b6504e5dfba13817d268090d74f95ee20f7174b9e68d40648a1ed8ec29b2b28f",
+      "git_blob": "1395c0697b9b516af3c3af039e1085757e48a640"
+    },
+    "generation_command": "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python tools/ai/clouds/build_shape.py",
+    "retrieval_note": "Large binary connector read was unavailable. Frozen repository deterministic generator reproduced the formal asset exactly; no production asset changed."
+  },
+  "weather_noise": {
+    "format": "32 x 32 x 32 x 4 little-endian float32; direct WeatherNoise.upload output",
+    "bytes": 524288,
+    "sha256": "c5717ef0cba3f171348d3a79659a610ebfd9013163f30815718203434579b32f",
+    "git_blob": "7c219eee985da5c1c0fbe8f137d7e0a7cd5f4888",
+    "production_source": "src/main/java/com/yourname/radaraddon/weather/WeatherNoise.java",
+    "source_identity": {
+      "bytes": 2541,
+      "sha256": "899c21285d968075339aeefdd01f670d5a7f755aeb1b9804e2f60ded661cafb4",
+      "git_blob": "77db71672d2644bfa3c0625336e1f27481b1a221"
+    },
+    "exporter": "tools/ai/weather_perf/reference/WeatherNoiseExport.java",
+    "exporter_identity": {
+      "bytes": 603,
+      "sha256": "683099437848bc5ee0a32e8a0e0b6d9105403db57c6b07d5a702df554dbd54de",
+      "git_blob": "4fe7d22680169e4221a3eccfa9e2c80fb38bf747"
+    },
+    "jdk": "Temurin 17.0.21.1+2",
+    "production_gpu_upload": "GL_RGBA16F; GL_LINEAR; GL_REPEAT"
+  },
+  "shape_gpu_upload": "GL_RGBA8; GL_UNSIGNED_BYTE; GL_LINEAR_MIPMAP_LINEAR / GL_LINEAR; GL_REPEAT; generated mipmaps",
+  "scope": "Production input assets; controlled scene, software GL and modeled production schedule, not an actual world recording or a game FPS result"
+}

@@ -1,0 +1,160 @@
+{
+  "scope": "Read-only artifact identity checks plus patch application in disposable trees; no Java, GLSL or timing run after rollback.",
+  "variants": {
+    "cache_only": {
+      "patches": [
+        "cache-only.patch"
+      ],
+      "shader_hashes": {
+        "ground_shadow.frag": "77eed58e7b58d59dd413a12146c89d9a837f7b746f8bcac34a4cd33347c1dc5d",
+        "disturbance.glsl": "cdf907dec1e0471cc3cd109706b258db801fbb0ac94431a950d295ee3db19caf",
+        "lightning.vert": "3357726ee01f45fcbc6fc117a7e25b7325cae60c3aa615d67bf3d6519945a481",
+        "ground_shadow.glsl": "e52eeec880c0cdd8f93d42a7bd550b47ea535e867ac28d5493012545d16e653a",
+        "storm_light.glsl": "5cd27626fd05d9569313bbc5828d409115982cd2ff4574f314dd6e506f3f7805",
+        "cumulus.vert": "f4ba1109ac9179d56d05f02d2f1852b7b251394d8e4c36aec1ffe9a1462af119",
+        "precipitation.frag": "d26f158f166685cce04bc846e00c0dfd2410116bacb404217bbe8728a69e4840",
+        "precipitation.vert": "6a9dfcd21488649edbd2a4d2dbbbddd0ead44f777cfb52c7822c8e74448e1faf",
+        "volume.glsl": "62094b50dc154566f8d7e97968ca5d28696afc28297e0674b8becd14adaba2d9",
+        "lightning.frag": "5235a261ea705c9b35b3499b816dc2376e678c6ffeca9de50cd06f9075d1b250",
+        "resolve.frag": "f596b7773cf27135b6d6e431e8979337025ef98bc9aa325f49d9c147e900d461",
+        "prefix.comp": "74d8f22e729e2e4918614252d3ac31e80f181c399fc7d438fdb6a4258b9ca6f1",
+        "depth.glsl": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+        "composite.frag": "b978545726944bbfd0f24771afa309e6d89ff888a62035a2d6f3025dc3533938",
+        "cumulus.frag": "e04b07558edd47339f6600c7a9d5e0e5e36df1a603ab25990ec2649b40efb834"
+      },
+      "matches_measured_shader_variant": "cache_only",
+      "owner_sha256": "7eefe2bc90305063a7b4e9c40a04568f7ecc08d62482abb80f49754317a8096d",
+      "fixture_sha256": {
+        "tools/ai/farmesh_cloud_regression/cloud_resources_probe.py": "0f9a732ebdbe62e0ce5d74524abaee8baa0cea18748ff8ea99c095af9f2f88cd",
+        "tools/ai/weather_immersion/lighting/CloudGroundShadowChecks.java": "ca9ada7538c88f763c3d30de48c7cedc817e96fbc3f9e3798f790a76b0319921",
+        "tools/ai/weather_immersion/lighting/run_cloud_ground_java.py": "f1421cfe288b5fec0d1a7c261d0cc365cb1a113fe9e18a0ca571506389131536"
+      },
+      "patch_apply_exit": 0
+    },
+    "final_atlas": {
+      "patches": [
+        "final-atlas-candidate.patch",
+        "final-atlas-fixtures.patch"
+      ],
+      "shader_hashes": {
+        "ground_shadow.frag": "77eed58e7b58d59dd413a12146c89d9a837f7b746f8bcac34a4cd33347c1dc5d",
+        "disturbance.glsl": "cdf907dec1e0471cc3cd109706b258db801fbb0ac94431a950d295ee3db19caf",
+        "lightning.vert": "3357726ee01f45fcbc6fc117a7e25b7325cae60c3aa615d67bf3d6519945a481",
+        "ground_shadow.glsl": "e52eeec880c0cdd8f93d42a7bd550b47ea535e867ac28d5493012545d16e653a",
+        "storm_light.glsl": "5cd27626fd05d9569313bbc5828d409115982cd2ff4574f314dd6e506f3f7805",
+        "cumulus.vert": "f4ba1109ac9179d56d05f02d2f1852b7b251394d8e4c36aec1ffe9a1462af119",
+        "precipitation.frag": "d26f158f166685cce04bc846e00c0dfd2410116bacb404217bbe8728a69e4840",
+        "precipitation.vert": "6a9dfcd21488649edbd2a4d2dbbbddd0ead44f777cfb52c7822c8e74448e1faf",
+        "volume.glsl": "62094b50dc154566f8d7e97968ca5d28696afc28297e0674b8becd14adaba2d9",
+        "lightning.frag": "5235a261ea705c9b35b3499b816dc2376e678c6ffeca9de50cd06f9075d1b250",
+        "resolve.frag": "f596b7773cf27135b6d6e431e8979337025ef98bc9aa325f49d9c147e900d461",
+        "prefix.comp": "74d8f22e729e2e4918614252d3ac31e80f181c399fc7d438fdb6a4258b9ca6f1",
+        "depth.glsl": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+        "composite.frag": "b978545726944bbfd0f24771afa309e6d89ff888a62035a2d6f3025dc3533938",
+        "cumulus.frag": "e04b07558edd47339f6600c7a9d5e0e5e36df1a603ab25990ec2649b40efb834"
+      },
+      "matches_measured_shader_variant": "cache_only",
+      "owner_sha256": "31db91ef8925ed76543f96adcb80316f4b8091cd44866c652edea93a3f4c5c3f",
+      "fixture_sha256": {
+        "tools/ai/farmesh_cloud_regression/cloud_resources_probe.py": "383dc90b05563cbb5f5ed57ebb30bd78c1934267f2b5845b3f980251f0d70574",
+        "tools/ai/weather_immersion/lighting/CloudGroundShadowChecks.java": "468af3f84072465370e8a9d7258eae4a75a82c29aa2df7d7eb31e7c793985baa",
+        "tools/ai/weather_immersion/lighting/run_cloud_ground_java.py": "f1421cfe288b5fec0d1a7c261d0cc365cb1a113fe9e18a0ca571506389131536"
+      },
+      "patch_apply_exit": 0
+    },
+    "candidate_3d": {
+      "patches": [
+        "candidate-3d.patch",
+        "3d-fixtures.patch"
+      ],
+      "shader_hashes": {
+        "ground_shadow.glsl": "e29cd83f993228e2a597af65ea58447802c2e6fdc1d63cf301bc3d638139fe04",
+        "ground_shadow.frag": "e434e94f536b08c6bd10ac637f32a8ca5ad91fe66f7da4fc8dc0bfae5cc30bdf",
+        "disturbance.glsl": "cdf907dec1e0471cc3cd109706b258db801fbb0ac94431a950d295ee3db19caf",
+        "lightning.vert": "3357726ee01f45fcbc6fc117a7e25b7325cae60c3aa615d67bf3d6519945a481",
+        "storm_light.glsl": "5cd27626fd05d9569313bbc5828d409115982cd2ff4574f314dd6e506f3f7805",
+        "cumulus.vert": "f4ba1109ac9179d56d05f02d2f1852b7b251394d8e4c36aec1ffe9a1462af119",
+        "precipitation.frag": "d26f158f166685cce04bc846e00c0dfd2410116bacb404217bbe8728a69e4840",
+        "precipitation.vert": "6a9dfcd21488649edbd2a4d2dbbbddd0ead44f777cfb52c7822c8e74448e1faf",
+        "volume.glsl": "62094b50dc154566f8d7e97968ca5d28696afc28297e0674b8becd14adaba2d9",
+        "lightning.frag": "5235a261ea705c9b35b3499b816dc2376e678c6ffeca9de50cd06f9075d1b250",
+        "resolve.frag": "f596b7773cf27135b6d6e431e8979337025ef98bc9aa325f49d9c147e900d461",
+        "prefix.comp": "74d8f22e729e2e4918614252d3ac31e80f181c399fc7d438fdb6a4258b9ca6f1",
+        "depth.glsl": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+        "composite.frag": "b978545726944bbfd0f24771afa309e6d89ff888a62035a2d6f3025dc3533938",
+        "cumulus.frag": "e04b07558edd47339f6600c7a9d5e0e5e36df1a603ab25990ec2649b40efb834"
+      },
+      "matches_measured_shader_variant": "candidate",
+      "owner_sha256": "10bf164f86a68df416e0389caca899abc7225a9b43c3ce594c77fcc6f1180e67",
+      "fixture_sha256": {
+        "tools/ai/farmesh_cloud_regression/cloud_resources_probe.py": "cf3368106ce7718fd8ad701cd28b0744cc8dd3f4c2d8fba0ea39131fbc479c58",
+        "tools/ai/weather_immersion/lighting/CloudGroundShadowChecks.java": "29caf8d9e812ad950da1c1782fa75af0b80983e9055103537f989d084c6c77a9",
+        "tools/ai/weather_immersion/lighting/run_cloud_ground_java.py": "98a077ebaf5db62251467634a822ff467e34050e05ae16bbdfbee389ae82164a"
+      },
+      "patch_apply_exit": 0
+    },
+    "bind_dedup": {
+      "patches": [
+        "bind-dedup.patch"
+      ],
+      "shader_hashes": {
+        "disturbance.glsl": "cdf907dec1e0471cc3cd109706b258db801fbb0ac94431a950d295ee3db19caf",
+        "lightning.vert": "3357726ee01f45fcbc6fc117a7e25b7325cae60c3aa615d67bf3d6519945a481",
+        "ground_shadow.glsl": "e52eeec880c0cdd8f93d42a7bd550b47ea535e867ac28d5493012545d16e653a",
+        "storm_light.glsl": "5cd27626fd05d9569313bbc5828d409115982cd2ff4574f314dd6e506f3f7805",
+        "cumulus.vert": "f4ba1109ac9179d56d05f02d2f1852b7b251394d8e4c36aec1ffe9a1462af119",
+        "precipitation.frag": "d26f158f166685cce04bc846e00c0dfd2410116bacb404217bbe8728a69e4840",
+        "precipitation.vert": "6a9dfcd21488649edbd2a4d2dbbbddd0ead44f777cfb52c7822c8e74448e1faf",
+        "volume.glsl": "62094b50dc154566f8d7e97968ca5d28696afc28297e0674b8becd14adaba2d9",
+        "lightning.frag": "5235a261ea705c9b35b3499b816dc2376e678c6ffeca9de50cd06f9075d1b250",
+        "resolve.frag": "f596b7773cf27135b6d6e431e8979337025ef98bc9aa325f49d9c147e900d461",
+        "prefix.comp": "74d8f22e729e2e4918614252d3ac31e80f181c399fc7d438fdb6a4258b9ca6f1",
+        "depth.glsl": "b703f50e375a12749b47b611465072559e73aa1bc8197277bb4e8cd8881f0ce9",
+        "composite.frag": "b978545726944bbfd0f24771afa309e6d89ff888a62035a2d6f3025dc3533938",
+        "ground_shadow.frag": "f242596681f6291152295acdb4aa3d6264d5839952cae452f91670ab898dcf70",
+        "cumulus.frag": "e04b07558edd47339f6600c7a9d5e0e5e36df1a603ab25990ec2649b40efb834"
+      },
+      "matches_measured_shader_variant": "baseline",
+      "owner_sha256": "31db91ef8925ed76543f96adcb80316f4b8091cd44866c652edea93a3f4c5c3f",
+      "fixture_sha256": {
+        "tools/ai/farmesh_cloud_regression/cloud_resources_probe.py": "0f9a732ebdbe62e0ce5d74524abaee8baa0cea18748ff8ea99c095af9f2f88cd",
+        "tools/ai/weather_immersion/lighting/CloudGroundShadowChecks.java": "ca9ada7538c88f763c3d30de48c7cedc817e96fbc3f9e3798f790a76b0319921",
+        "tools/ai/weather_immersion/lighting/run_cloud_ground_java.py": "f1421cfe288b5fec0d1a7c261d0cc365cb1a113fe9e18a0ca571506389131536"
+      },
+      "patch_apply_exit": 0
+    }
+  },
+  "harness_identity": {
+    "real-resources-3d.json": {
+      "script": "variants/shadow_compare_high_sun.py",
+      "sha256": "63f725fae049aed3d77d4fceacdfce7e21ab2d6350cee94de57f7cae0e9b27fb",
+      "matches": true
+    },
+    "real-resources-low-sun-3d.json": {
+      "script": "gpu/shadow_compare.py",
+      "sha256": "e0e10d9aff31e6e0f79490b044a20a7ded8b01757056f1623d3547c53f05aa79",
+      "matches": true
+    },
+    "java-draw-bindings-3d.json": {
+      "script": "variants/draw_bindings_3d.py",
+      "sha256": "2e380498ff09b3fb5ab24820f1dd488e3386c997db2a1bcfce972be3db44440f",
+      "matches": true
+    },
+    "real-resources-atlas-abba.json": {
+      "scripts": {
+        "drift_compare.py": "ff62f13cca0203c15b8a0a40006c3eabceb8c6765bd08fccff8b3c713b94cac9",
+        "shadow_compare.py": "e0e10d9aff31e6e0f79490b044a20a7ded8b01757056f1623d3547c53f05aa79"
+      },
+      "matches": true
+    },
+    "initial_controlled_reports": {
+      "reports": [
+        "quality-3d.json",
+        "timing-3d.json"
+      ],
+      "exact_harness_snapshot_preserved": false,
+      "status": "historical diagnostics only; no retrospective script identity claim"
+    }
+  },
+  "current_new_python_syntax": "AST parse passed; not a Java/GL execution"
+}

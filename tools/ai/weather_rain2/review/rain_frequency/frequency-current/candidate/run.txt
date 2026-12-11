@@ -1,0 +1,1 @@
+{"samples":131072,"storm":7492,"thunder_eligible":4656,"visible_storm":14015,"full_strength":2827,"mean_storm":0.07294739724583671,"checks":263910,"oracle_rows":882}

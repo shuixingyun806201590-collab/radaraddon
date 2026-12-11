@@ -1,0 +1,174 @@
+{
+  "workspace_command": "python tools/ai/workspace.py check",
+  "exit_code": 1,
+  "result": "FAIL, not represented as PASS",
+  "workspace_tool_git_blob": "f1b8b8141278949d5f80d628dc13b2a3f8b0eb8b",
+  "notes": [
+    "Workspace checker was missing from sparse copy; fetched unchanged from the frozen remote base before this invocation. It is not a published change.",
+    "Baseline AGENTS_HANDOFF already exceeded 10240-byte budget; other owners entries were preserved.",
+    "Whole-repository links, AI-sense guard and DH jar are not all present in this sparse working copy. This is not a full-checkout validation."
+  ],
+  "baseline_handoff_bytes": 15031,
+  "candidate_handoff_bytes": 15386,
+  "all_failure_count": 236,
+  "broken_links_already_referenced_in_frozen_baseline": 234,
+  "new_broken_links_reported": [],
+  "new_document_links": [
+    {
+      "source": "docs/ai/tasks/2026-12-10-weather-shadow-performance.md",
+      "target": "../../../tools/ai/weather_perf/README.md",
+      "exists": true
+    },
+    {
+      "source": "工作经验/lessons/weather-shadow-performance.md",
+      "target": "../../docs/ai/tasks/2026-12-10-weather-shadow-performance.md",
+      "exists": true
+    },
+    {
+      "source": "工作经验/lessons/weather-shadow-performance.md",
+      "target": "../../tools/ai/weather_perf/README.md",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "../../../docs/ai/tasks/2026-12-10-weather-shadow-performance.md",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "variants/cache-only.patch",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "cache/README.md",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "cache/identity.json",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "variants/final-atlas-candidate.patch",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "variants/candidate-3d.patch",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "variants/3d-fixtures.patch",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "evidence/real-resources-3d.json",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "evidence/real-resources-low-sun-3d.json",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "evidence/real-resources-atlas-abba.json",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "evidence/quality-3d.json",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "evidence/timing-3d.json",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "evidence/java-owner-3d.json",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "evidence/java-draw-bindings-3d.json",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "evidence/java-cumulus-routes.json",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "evidence/java-draw-bindings-fixture-counter-error.json",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "reference/README.md",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "variants/shadow_compare_high_sun.py",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "gpu/shadow_compare.py",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "gpu/drift_compare.py",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/README.md",
+      "target": "reference/README.md",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/cache/README.md",
+      "target": "../gpu/README.md",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/cache/README.md",
+      "target": "../../../../docs/ai/tasks/2026-12-10-weather-shadow-performance.md",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/cache/README.md",
+      "target": "identity.json",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/reference/README.md",
+      "target": "input-assets.json",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/reference/README.md",
+      "target": "runtime-provenance.json",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/reference/README.md",
+      "target": "remap-provenance.json",
+      "exists": true
+    },
+    {
+      "source": "tools/ai/weather_perf/reference/README.md",
+      "target": "api-probe-results.json",
+      "exists": true
+    }
+  ],
+  "new_document_links_failed": 0
+}

@@ -1,0 +1,147 @@
+{
+  "reviewer": "/root/weather_independent_review/rain_frequency_review",
+  "date_utc8": "2026-12-11",
+  "source_candidate": "3780a4af72df62bd1f6db78f8c4776fe6723bf34",
+  "feature_head": "78745b21e26e7ef78b664cb101c1463d34f545f7",
+  "base": "67a2fd3a7b8bd06916bfcb84caee1da5a9f04b3e",
+  "production_identity": [
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert",
+      "expected_git_blob": "736507da3f29fc708100260f12857754b881f587",
+      "actual_git_blob": "736507da3f29fc708100260f12857754b881f587",
+      "match": true,
+      "sha256": "ca57e98f871a92f51ff5ad08624c13cd94a64f90ec703f140d38bd034b777a5d"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag",
+      "expected_git_blob": "3535d0a82c0f4f136281ebc233cbd5897cbc99e8",
+      "actual_git_blob": "3535d0a82c0f4f136281ebc233cbd5897cbc99e8",
+      "match": true,
+      "sha256": "79664787161a2ca9fb15c2bf0c63b0963d43deb7e6ef31651aa2748cdb52a761"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/shaders/cloud/volume.glsl",
+      "expected_git_blob": "3b7674c05ac4e3d80fab4b20ec103bb8f1af7fe6",
+      "actual_git_blob": "3b7674c05ac4e3d80fab4b20ec103bb8f1af7fe6",
+      "match": true,
+      "sha256": "d3ad3ef59f4d661e28eb013770e704b3141da1916ce4ca5f0a94f1b648d10697"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/RegionalWeatherField.java",
+      "expected_git_blob": "ac9cddc0237900287962bb2cead69115b1d6cca2",
+      "actual_git_blob": "ac9cddc0237900287962bb2cead69115b1d6cca2",
+      "match": true,
+      "sha256": "ae0be51cf7b95909cf9539479becc9cf53192df4c392807e2dc97cf26926eadc"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/weather/net/WeatherNetwork.java",
+      "expected_git_blob": "2753024e721f0387c22c275ffb8c2dd652ed78c2",
+      "actual_git_blob": "2753024e721f0387c22c275ffb8c2dd652ed78c2",
+      "match": true,
+      "sha256": "6199cd9b184a0ca8eb5928db6a10eb3819ca28dec225628985de5459bf147274"
+    }
+  ],
+  "commands": [
+    {
+      "command": "python3 tools/ai/weather_rain2/rain/visibility_gpu.py --output tools/ai/weather_rain2/review/rain_frequency/rain-current",
+      "exit_code": 0,
+      "result": "258/258"
+    },
+    {
+      "command": "python3 tools/ai/weather_rain2/rain/visibility_gpu.py --candidate baseline --output tools/ai/weather_rain2/review/rain_frequency/rain-baseline",
+      "exit_code": 1,
+      "result": "Expected: exact frozen GLSL compiles/runs, 21 behavior goals fail"
+    },
+    {
+      "command": "python3 tools/ai/weather_rain2/run_frequency.py --baseline /workspace/scratch/723b5641ed0e/radaraddon-weather-perf-20261210 --jdk /workspace/scratch/723b5641ed0e/weather-build-runtime/jdk-17.0.21.1+2/bin --output tools/ai/weather_rain2/review/rain_frequency/frequency-current",
+      "exit_code": 0,
+      "result": "7 comparison assertions pass, 131072 production samples per source"
+    },
+    {
+      "command": "python3 tools/ai/weather_rain2/run_frequency.py --root /workspace/scratch/723b5641ed0e/radaraddon-weather-perf-20261210 --baseline /workspace/scratch/723b5641ed0e/radaraddon-weather-perf-20261210 --jdk /workspace/scratch/723b5641ed0e/weather-build-runtime/jdk-17.0.21.1+2/bin --output tools/ai/weather_rain2/review/rain_frequency/frequency-old --expect-old",
+      "exit_code": 0,
+      "result": "Expected-old driver: reduction assertions fail on exact old production source; both compile and execute"
+    },
+    {
+      "command": "python3 tools/ai/farmesh_cloud_regression/weather_field_probe.py",
+      "exit_code": 0,
+      "result": "882 CPU/GPU points, max error 4.930425233418134e-6"
+    },
+    {
+      "command": "env PATH=/workspace/scratch/723b5641ed0e/weather-build-runtime/jdk-17.0.21.1+2/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin python3 tools/ai/test_regional_precipitation.py",
+      "exit_code": 0,
+      "result": "1724 retained assertions"
+    },
+    {
+      "command": "python3 tools/ai/farmesh_cloud_regression/precipitation_probe.py",
+      "exit_code": 0,
+      "result": "27 retained GLSL/layout assertions"
+    },
+    {
+      "command": "python3 tools/ai/weather_20261210/rain/gpu_checks.py --output tools/ai/weather_rain2/review/rain_frequency/retained-trajectory",
+      "exit_code": 0,
+      "result": "1300 retained movement/impact assertions"
+    }
+  ],
+  "bulk_outputs": [
+    {
+      "path": "frequency-current/baseline/field.bin",
+      "bytes": 7340032,
+      "sha256": "445b774614c22b63233dfddde23ad35d31a37b9e331b4f07c860a87218c8d138",
+      "retained": false,
+      "reason": "Regenerable bulk output; source IDs, compile/run logs, stats and assertions retained."
+    },
+    {
+      "path": "frequency-current/baseline/weather-noise.f32",
+      "bytes": 524288,
+      "sha256": "c5717ef0cba3f171348d3a79659a610ebfd9013163f30815718203434579b32f",
+      "retained": false,
+      "reason": "Regenerable bulk output; source IDs, compile/run logs, stats and assertions retained."
+    },
+    {
+      "path": "frequency-current/candidate/field.bin",
+      "bytes": 7340032,
+      "sha256": "8345022c2b9ca2014878dce2c9c7e3c5f18f3db2de03ede9ce901287a342fb49",
+      "retained": false,
+      "reason": "Regenerable bulk output; source IDs, compile/run logs, stats and assertions retained."
+    },
+    {
+      "path": "frequency-current/candidate/weather-noise.f32",
+      "bytes": 524288,
+      "sha256": "c5717ef0cba3f171348d3a79659a610ebfd9013163f30815718203434579b32f",
+      "retained": false,
+      "reason": "Regenerable bulk output; source IDs, compile/run logs, stats and assertions retained."
+    },
+    {
+      "path": "frequency-old/baseline/field.bin",
+      "bytes": 7340032,
+      "sha256": "445b774614c22b63233dfddde23ad35d31a37b9e331b4f07c860a87218c8d138",
+      "retained": false,
+      "reason": "Regenerable bulk output; source IDs, compile/run logs, stats and assertions retained."
+    },
+    {
+      "path": "frequency-old/baseline/weather-noise.f32",
+      "bytes": 524288,
+      "sha256": "c5717ef0cba3f171348d3a79659a610ebfd9013163f30815718203434579b32f",
+      "retained": false,
+      "reason": "Regenerable bulk output; source IDs, compile/run logs, stats and assertions retained."
+    },
+    {
+      "path": "frequency-old/candidate/field.bin",
+      "bytes": 7340032,
+      "sha256": "445b774614c22b63233dfddde23ad35d31a37b9e331b4f07c860a87218c8d138",
+      "retained": false,
+      "reason": "Regenerable bulk output; source IDs, compile/run logs, stats and assertions retained."
+    },
+    {
+      "path": "frequency-old/candidate/weather-noise.f32",
+      "bytes": 524288,
+      "sha256": "c5717ef0cba3f171348d3a79659a610ebfd9013163f30815718203434579b32f",
+      "retained": false,
+      "reason": "Regenerable bulk output; source IDs, compile/run logs, stats and assertions retained."
+    }
+  ],
+  "production_mutations": false,
+  "remote_mutations": false,
+  "actual_game_validation": false
+}

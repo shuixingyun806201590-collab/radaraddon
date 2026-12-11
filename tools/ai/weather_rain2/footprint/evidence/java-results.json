@@ -1,0 +1,1 @@
+{"checks":397,"columns":144,"occupied":94,"empty":50,"retained_shape_bytes":8388608,"max_density_evaluations":103,"benchmark_queries":2048,"benchmark_audible_queries":1340,"uncached_p50_ns":15600,"uncached_p95_ns":22225,"cached_p50_ns":56,"cached_p95_ns":72,"live_game":false}

@@ -1,0 +1,125 @@
+diff --git a/src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java b/src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java
+index ba8b398..ca42bca 100644
+--- a/src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java
++++ b/src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java
+@@ -32,7 +32,8 @@ final class CloudGroundShadow {
+             if (layer == 0) generationCamera = new Vec3(PLAN.x(), PLAN.y(), PLAN.z());
+             frameTick = tick; framePartial = partial;
+             glBindFramebuffer(GL_FRAMEBUFFER, TARGETS[1 - front]);
+-            glViewport(0, layer * CloudGroundShadowPlan.SIZE, CloudGroundShadowPlan.SIZE, CloudGroundShadowPlan.SIZE);
++            glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, TEXTURES[1 - front], 0, layer);
++            glViewport(0, 0, CloudGroundShadowPlan.SIZE, CloudGroundShadowPlan.SIZE);
+             program.use();
+             program.pair("ShadowOrigin", (float)PLAN.originX(), (float)PLAN.originZ());
+             program.scalar("ShadowExtent", (float)CloudGroundShadowPlan.HALF_EXTENT);
+@@ -69,13 +70,12 @@ final class CloudGroundShadow {
+         shader.quartet("GroundShadowBounds", available ? (float)PLAN.offsetX(camera.x) : 0.0f,
+                 available ? (float)PLAN.offsetZ(camera.z) : 0.0f, (float)CloudGroundShadowPlan.HALF_EXTENT,
+                 (float)PLAN.fade(tick, partial));
+-        bindTexture(shader);
+     }
+ 
+     /** The water repair reuses this frame's uniforms but must restore its own texture binding. */
+     static void bindTexture(CloudProgram shader) {
+         glActiveTexture(GL_TEXTURE8);
+-        glBindTexture(GL_TEXTURE_2D, enabled() && !failed && PLAN.ready() ? TEXTURES[front] : 0);
++        glBindTexture(GL_TEXTURE_3D, enabled() && !failed && PLAN.ready() ? TEXTURES[front] : 0);
+         shader.integer("GroundShadowMap", 8);
+     }
+ 
+@@ -93,7 +93,7 @@ final class CloudGroundShadow {
+                 TARGETS[i] = glGenFramebuffers();
+                 glBindFramebuffer(GL_FRAMEBUFFER, TARGETS[i]);
+                 TEXTURES[i] = texture();
+-                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, TEXTURES[i], 0);
++                glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, TEXTURES[i], 0, 0);
+                 glDrawBuffer(GL_COLOR_ATTACHMENT0);
+                 if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+                     throw new IllegalStateException("Cloud ground shadow framebuffer incomplete");
+@@ -108,17 +108,18 @@ final class CloudGroundShadow {
+         int handle = glGenTextures();
+         try {
+             glActiveTexture(GL_TEXTURE8);
+-            glBindTexture(GL_TEXTURE_2D, handle);
++            glBindTexture(GL_TEXTURE_3D, handle);
+             UNPACK.begin();
+             try {
+-                glTexImage2D(GL_TEXTURE_2D, 0, GL_R16F, CloudGroundShadowPlan.SIZE,
+-                        CloudGroundShadowPlan.SIZE * CloudGroundShadowPlan.LAYERS, 0,
++                glTexImage3D(GL_TEXTURE_3D, 0, GL_R16F, CloudGroundShadowPlan.SIZE,
++                        CloudGroundShadowPlan.SIZE, CloudGroundShadowPlan.LAYERS, 0,
+                         GL_RED, GL_FLOAT, (ByteBuffer)null);
+             } finally { UNPACK.restore(); }
+-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++            glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++            glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++            glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++            glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++            glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+             return handle;
+         } catch (RuntimeException | Error error) {
+             glDeleteTextures(handle);
+diff --git a/src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag b/src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag
+index cf87330..913abaf 100644
+--- a/src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag
++++ b/src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.frag
+@@ -8,7 +8,12 @@ uniform float ShadowExtent;
+ uniform int ShadowLayer, ShadowSamples;
+ 
+ void main() {
+-    vec2 cell = vec2(gl_FragCoord.x, gl_FragCoord.y - float(ShadowLayer) * ShadowLayout.x);
++    // The top receiver is at the authored density bound: every integration step is zero.
++    if (ShadowLayer == int(ShadowLayout.y) - 1) {
++        sunlight = 1.0;
++        return;
++    }
++    vec2 cell = gl_FragCoord.xy;
+     vec2 xz = ShadowOrigin + (cell / ShadowLayout.x * 2.0 - 1.0) * ShadowExtent;
+     vec2 heights = weatherHeightBounds();
+     float start = mix(heights.x, heights.y, float(ShadowLayer) / (ShadowLayout.y - 1.0));
+@@ -21,6 +26,11 @@ void main() {
+         vec2 extras;
+         vec4 weather = weatherAt(point, extras);
+         optical += density(point, weather, extras.x, false) * (stepY / sunY);
++        // Remaining nonnegative extinction cannot raise transmission above exp(-12.8).
++        if (optical >= 512.0) {
++            sunlight = 0.0;
++            return;
++        }
+     }
+     sunlight = exp(-optical * 0.025);
+ }
+diff --git a/src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.glsl b/src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.glsl
+index 1b91dc8..008f50f 100644
+--- a/src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.glsl
++++ b/src/main/resources/assets/radaraddon/shaders/cloud/ground_shadow.glsl
+@@ -1,6 +1,6 @@
+ // Surface-only cloud attenuation. This is a conservative diffuse approximation:
+ // the native framebuffer does not expose separate direct/ambient/emissive channels.
+-uniform sampler2D GroundShadowMap;
++uniform sampler3D GroundShadowMap;
+ uniform int GroundShadowReady;
+ uniform vec2 GroundShadowLayout, GroundShadowHeights;
+ uniform vec4 GroundShadowBounds;
+@@ -17,14 +17,12 @@ float cloudSurfaceLight(vec3 eyeRay, float scene) {
+     if (amount <= 0.0) return 1.0;
+     float level = clamp((point.y - GroundShadowHeights.x)
+             / (GroundShadowHeights.y - GroundShadowHeights.x), 0.0, 1.0) * (GroundShadowLayout.y - 1.0);
+-    float first = floor(level), second = min(first + 1.0, GroundShadowLayout.y - 1.0);
+-    // Clamp inside each layer's texel centers so linear filtering never leaks
+-    // from the last row of one altitude into the first row of the next.
++    // The same two bilinear height slices are interpolated by one trilinear read.
++    // Center the altitude coordinate on the volume's texels, preserving edge clamps.
+     vec2 at = clamp(centered * 0.5 + 0.5, vec2(0.5 / GroundShadowLayout.x),
+                     vec2(1.0 - 0.5 / GroundShadowLayout.x));
+-    float a = textureLod(GroundShadowMap, vec2(at.x, (first + at.y) / GroundShadowLayout.y), 0.0).r;
+-    float b = textureLod(GroundShadowMap, vec2(at.x, (second + at.y) / GroundShadowLayout.y), 0.0).r;
+-    float direct = clamp(mix(a, b, fract(level)), 0.0, 1.0);
++    float direct = clamp(textureLod(GroundShadowMap,
++            vec3(at, (level + 0.5) / GroundShadowLayout.y), 0.0).r, 0.0, 1.0);
+     return 1.0 - 0.30 * amount * (1.0 - direct);
+ }
+ 
