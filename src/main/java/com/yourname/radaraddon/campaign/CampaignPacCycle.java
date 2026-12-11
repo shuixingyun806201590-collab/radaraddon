@@ -47,7 +47,7 @@ public final class CampaignPacCycle {
     public static boolean holdsFire(CampaignSavedData d, CampaignNode n, Collection<CampaignShot> live, UUID candidate) {
         if (!manages(n)) return false;
         for (CampaignUnit u : d.units.values()) {
-            if (u.node != n.id || !launcher(u.kind) || u.pending.isEmpty()) continue;
+            if (u.node != n.id || !launcher(u.kind) || !u.alive() || u.pending.isEmpty()) continue;
             if (!u.pending.hasUUID("UUID") || !u.pending.getUUID("UUID").equals(candidate)) return true;
         }
         Set<UUID> liveIds = new HashSet<>();
