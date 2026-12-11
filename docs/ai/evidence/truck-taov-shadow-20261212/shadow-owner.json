@@ -1,0 +1,16 @@
+{
+  "scope": "Four complete production classes; actual official MC1.20.1 Vec3; GL/program/logging/config recorded boundaries. Not full Forge.",
+  "before_state": null,
+  "toolchain": "host source17/target17 fallback",
+  "release17": false,
+  "compile_exit": 0,
+  "compile_output": "\u6ce8: SpongePowered MIXIN Annotation Processor Version=0.8.5\n\u6ce8: Supported obfuscation types: ObfuscationServiceMCP supports [searge,notch]\n",
+  "run_exit": 0,
+  "run_output": "PASS cloud_ground_shadow_checks=255 realMC=Vec3 GL=recorder fullForge=false\n",
+  "source_sha256": {
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadow.java": "2b90f5442a1fe5fedac3f8ba326f9bd615d0826edce3c4805433ace509685a4c",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGroundShadowPlan.java": "d119b2fd953b6fda7faef25fcb499618fdacc8d97465b92bd8659aa9ab91d767",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudGlState.java": "8e2784599694453b15c5e55cf288bc9475964d94ceddb74190504e40942c4ca8",
+    "src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudPixelUnpack.java": "f6232762a203fc4b8c85d607ff3c6006bc011125c08fa3f029e188be4ca480b0"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "commit": "ac959d0915fe4617f6eb825fc30f11b310854e87",
+  "jar": "D:\\CodexBuilds\\releases\\truck-taov-shadow-20261212-015606\\early-warning-0.1.7.0.jar",
+  "sha256": "01a888980d7b2a851cb78a5eb1c013101f5e8ab46551d760973dfa9bd67553b0",
+  "protocol": {
+    "main": 385,
+    "ext": 16
+  },
+  "status": "deployed after game exit",
+  "installed_sha256": "2c817b951ce87d695c2e9d185ffc69a27fe0f9a4ee4c77a5c4a6f79db6aa8304",
+  "tests": "truck source/TAOV NBT roundtrip and wheel geometry; shadow planner 3888-frame replay/51 corrections; reobf/seal; in-game validation pending",
+  "pac_fps": "not resolved; opt-in correlated frame trace added",
+  "backup": "D:\\CodexBuilds\\releases\\truck-taov-shadow-20261212-015606\\previous-early-warning-0.1.7.0.jar"
+}

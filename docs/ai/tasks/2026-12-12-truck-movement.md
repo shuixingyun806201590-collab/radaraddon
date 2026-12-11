@@ -33,3 +33,11 @@
 - 用户 farmesh-flight-1797010821066 样本 3888 帧，sky_flash_ticks 与 storm_event_count 均为 0；51 次时间小幅回退。旧云影计划器遇负时间差直接使 ready 失效，阴影归零再渐入。改为本地单调调度时钟，保留云密度冻结的原始时间；超过20tick大回退、过期、夜间/位置/太阳变化继续失效。未修改闪电或雷声频率。
 - 检查：原生产计划器在小回退断言失败，新版通过；3888帧/51次回退重放无回退导致的缓存丢失。复现工具 `tools/ai/weather_immersion/lighting/check_shadow_clock.py`，精简原采样时间/太阳字段同目录 CSV；这是 CPU 调度重放，非游戏画面验收。
 - 蓝图两项测试逐格对照源 NBT/轮胎挂点、TAOV 坐标/调色板/BE数据往返与索引注册；jar AI 34份检查无错误（truck 不在 bundled 自动列表为预期提示）。完整构建/部署结果待追加。
+
+
+### 本轮交付
+源码 ac959d0915fe4617f6eb825fc30f11b310854e87 已快进合入 integrate-20261014，保留先前R1–R4/HUD/PAC修复。
+reobfJar 与 sealCores 全部成功；附加 classpath 导出首次误用相对目录失败，修正临时脚本后重跑成功，未影响已封存 jar。完整云影四生产类/真实MC Vec3/GL记录边界255项通过（不是完整Forge运行），回放3888帧51次回退通过，旧源在小回退断言失败。
+海猴游戏退出后已备份并覆盖 early-warning-0.1.7.0.jar，SHA256 01A888980D7B2A851CB78A5EB1C013101F5E8AB46551D760973DFA9BD67553B0；旧2C817B95在 D:/CodexBuilds/releases/truck-taov-shadow-20261212-015606/previous-early-warning-0.1.7.0.jar，复制回读一致。主385/ext16未改，专服未同步。
+测试：开阔平地 `/radar_ai truck spawn`，等落地后走到目标点 `/radar_ai ground goto ~ ~ ~ 4`；`/radar_ai ground status`、`/radar_ai ground stop`。新生卡车才具有TAOV管理器，上一版已生成的普通VS车不会自动转换。卡车真实移动/损毁回池与云影画面仍待实机体验。
+workspace check：经验索引本次新增后已收缩到预算内；历史交接超限与6份既有lesson超限未擅自改其他任务，sense guard通过。
