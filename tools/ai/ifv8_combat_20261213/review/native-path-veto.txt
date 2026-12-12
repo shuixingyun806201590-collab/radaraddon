@@ -1,0 +1,2 @@
+cross_track_mps=0.0 segments=8 old_barrel_veto=false new_native_path_veto=true
+cross_track_mps=6.0 segments=8 old_barrel_veto=false new_native_path_veto=true

@@ -1,0 +1,29 @@
+{
+  "baseline": "e4f9342d87fd1d3a80c00e2e7962908f58cfdc15",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/IffRegistry.java",
+      "sha": "9118acf2a63c2eebda52cd3bc51891e62952bea5"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/compat/taov/TaovAllyIff.java",
+      "sha": "f1e51bf712f8ecb7279a396a7bf3d9c2617f0fbc"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignIntel.java",
+      "sha": "97cca9fccf4149364ea1d9cc61675539496f1eb7"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignPlayerShip.java",
+      "sha": "44587e5e33f4ccedce933e5ca2aeff42ed863a2e"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ship/core/ShipCores.java",
+      "sha": "b921b17a1ce756a02803e511b8fcc77617fb77fd"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java",
+      "sha": "c0c27b64c1e8d0724235022849329ae05a67bdd3"
+    }
+  ]
+}

@@ -45,7 +45,7 @@ public final class GroundRcwsGun implements GroundGunPort {
 	public double hullHeading = Double.NaN;
 	int reserve = RESERVE;
 	long reloadUntil = -1;
-	double aimErr = 180.0, tol = 1.0, range;
+	double aimErr = 180.0, tol = 1.0, range, flightTicks;
 	boolean sol;
 	String why = "未就绪";
 
@@ -53,6 +53,68 @@ public final class GroundRcwsGun implements GroundGunPort {
 		this.level = level;
 		this.shipId = shipId;
 		this.stationYard = stationYard;
+	}
+
+	/** IFV8: query only; never take control merely to inspect the native weapon. */
+	public boolean available() { return station() != null; }
+
+	public boolean manualControl() {
+		RcwsStationBlockEntity st = station();
+		return st != null && occupied(st);
+	}
+
+	public Vec3 muzzlePosition() {
+		RcwsStationBlockEntity st = station();
+		return st == null ? null : st.worldMuzzle();
+	}
+
+	/** Actual current barrel ray, after aimWorld; used for the final loaded-terrain/friendly-fire gate. */
+	public Vec3 fireRayEnd() {
+		RcwsStationBlockEntity st = station();
+		double distance = Math.max(8.0, range); // exactly the same extent as fire(), including close targets
+		if (st == null || !Double.isFinite(distance) || distance <= 0.0) return null;
+		Vec3 muzzle = st.worldMuzzle(), look = st.worldLook();
+		return muzzle == null || look == null || look.lengthSqr() < 1.0e-12 ? null : muzzle.add(look.normalize().scale(distance));
+	}
+
+	public boolean hasSolution() { return sol; }
+
+	/** The native CBC shot inherits hull velocity and falls under gravity. At most eight segments, up to the solved intercept. */
+	public Vec3[] firePath() {
+		RcwsStationBlockEntity st = station();
+		if (st == null || !sol || !Double.isFinite(flightTicks) || flightTicks <= 0.0 || flightTicks > GunPodBallistics.LIFE) return null;
+		Vec3 muzzle = st.worldMuzzle(), look = st.worldLook();
+		if (muzzle == null || look == null || look.lengthSqr() < 1.0e-12) return null;
+		Vec3 own = GunPodCbc.shipVelPerTick(VsPhysics.shipById(level, shipId), muzzle);
+		Vec3 spawn = muzzle.add(look.normalize().scale(0.45)); // GunPodCbc.fire's real entity spawn point
+		RcwsBallistics.Vec3d start = v3(spawn.x, spawn.y, spawn.z);
+		RcwsBallistics.Vec3d velocity = GunPodBallistics.launchVelocity(v3(look.x, look.y, look.z), v3(own.x, own.y, own.z));
+		int segments = Math.max(1, Math.min(8, (int) Math.ceil(flightTicks / 3.0)));
+		Vec3[] path = new Vec3[segments + 1];
+		path[0] = muzzle;
+		for (int i = 1; i <= segments; i++) {
+			RcwsBallistics.Vec3d p = GunPodBallistics.position(start, velocity, flightTicks * i / segments);
+			path[i] = new Vec3(p.x(), p.y(), p.z());
+		}
+		return path;
+	}
+
+	/** Native IFF check along the predicted curved path, including allied hulls outside explicit player-AI feeds. */
+	public boolean friendlyHullInPath(Vec3[] path) {
+		if (path == null || path.length < 2 || path.length > 9) return true;
+		for (int i = 1; i < path.length; i++) {
+			WorldShipRayHit hit = WorldShipRayClip.clipShips(level, path[i - 1], path[i], shipId);
+			if (hit != null && hit.shipId() > 0 && hit.shipId() != shipId
+					&& (IffRegistry.isFriend(level, shipId, hit.shipId()) || TaovAllyIff.isSameTeamOrAlly(level, shipId, hit.shipId()))) return true;
+		}
+		return false;
+	}
+
+	/** Drop this AI's fire solution without moving/reloading the station or changing a player's lock. */
+	public void ceaseFire() {
+		sol = false;
+		aimErr = 180.0;
+		why = "停火";
 	}
 
 	/** The heavy station at {@code stationYard} on this ship's shipyard, or null (not loaded / not there / a pod / the MG station). */
@@ -172,6 +234,7 @@ public final class GroundRcwsGun implements GroundGunPort {
 			why = "射程外";
 		} else {
 			sol = true;
+			flightTicks = s.ticks();
 			why = "ready";
 			dx = s.dir().x();
 			dy = s.dir().y();

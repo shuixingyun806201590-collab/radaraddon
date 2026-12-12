@@ -21,7 +21,7 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 
-/** Explicit movement test only: no ambient spawner, combat AI or convoy scheduling. */
+/** Explicit TAOV spawns: trucks remain movement-only; IFV8 cores also run their native heavy-RCWS combat controller. */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class GroundTruckTest {
     private static final Map<UUID, GroundTankBuild> PENDING = new HashMap<>();
@@ -72,6 +72,8 @@ public final class GroundTruckTest {
             ServerPlayer player = GroundTankSpawner.level(build).getServer().getPlayerList().getPlayer(entry.getKey());
             if (player != null) player.sendSystemMessage(Component.literal(GroundTankSpawner.ok(build)
                     ? "测试车已生成（船" + GroundTankSpawner.shipId(build) + "）。先等待落地，再走到目标位置输入 /radar_ai ground goto ~ ~ ~ 4；状态 /radar_ai ground status，刹停 /radar_ai ground stop"
+                        + ("ifv8".equals(GroundTankSpawner.blueprintOf(build).name)
+                            ? "。八轮车默认索敌并向生存敌人开火；创造/旁观豁免。战斗状态 /radar_ai ifv8 status，测试停火 /radar_ai ifv8 combat off" : "")
                     : "测试车生成失败：" + GroundTankSpawner.result(build)));
             it.remove();
         }

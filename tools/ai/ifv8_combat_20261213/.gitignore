@@ -1,0 +1,8 @@
+/build/
+/__pycache__/
+
+/review/classes/
+/review/path-classes/
+
+# Retain this task's small verification receipts despite the repository-wide log ignore.
+!/evidence/*.log
