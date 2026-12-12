@@ -28,11 +28,21 @@ public final class DhGroundAsker {
 		if (order == null) order = new long[SENT_KEPT];
 		int size = sentKeys.size();
 		if (!sentKeys.add(key)) {
-			// Refresh recency on resend. Only the newer suffix moves.
-			int index = size - 1;
-			while (sentAt(index) != key) index--;
-			for (; index < size - 1; index++)
-				order[(first + index) % SENT_KEPT] = sentAt(index + 1);
+			// Locate the resend from both ends and shift the shorter side.
+			// Refreshing the oldest entry only advances the ring head.
+			int left = 0, right = size - 1;
+			while (sentAt(right) != key && sentAt(left) != key) {
+				left++;
+				right--;
+			}
+			if (sentAt(right) == key) {
+				for (int i = right; i < size - 1; i++)
+					order[(first + i) % SENT_KEPT] = sentAt(i + 1);
+			} else {
+				for (int i = left; i > 0; i--)
+					order[(first + i) % SENT_KEPT] = sentAt(i - 1);
+				first = (first + 1) % SENT_KEPT;
+			}
 			size--;
 		} else if (size == SENT_KEPT) {
 			sentKeys.remove(order[first]);
