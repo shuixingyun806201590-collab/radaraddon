@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex 电台攻城与摩托化守军 [任务卡](docs/ai/tasks/2026-12-13-operation-siege.md)
+- Codex 电台攻城 f7a3d8b24，campaign 15，FB8E66F2，海猴运行中待退出部署 [任务卡](docs/ai/tasks/2026-12-13-operation-siege.md)
 - Codex 大陆城镇 d5d569362 已部署 ED94F7A1，待实机 [任务卡](docs/ai/tasks/2026-12-12-town-fill.md)
 - Codex 战略计划 P1/P2 1cde989d2 已部署 CAD1A513，campaign 14，待实机 [任务卡](docs/ai/tasks/2026-12-12-operations.md)
 - Codex / integrate-render-20261212 [翼侧观察](docs/ai/tasks/2026-12-13-flight-photo.md) 7e2fe1aa6，海猴 410D4DB3，实机画面及[音爆](docs/ai/tasks/2026-12-13-sonic-cloud.md)听感待验。[起飞长 tick](docs/ai/tasks/2026-12-12-server-chunk-waits.md) 待查。
