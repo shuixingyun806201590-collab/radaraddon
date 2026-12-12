@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- 【施工中 IFV8-COMBAT】GPT d9965c3b6f9a（用户直接指定）：12-13 02:19:41 UTC+8 登记，feat/ifv8-combat-20261213 自 e4f9342d；占用 ai/ground/ifv 新模块、GroundCoreBlockEntity/GroundShipReset 生命周期、GroundTruckTest 提示及必要 RCWS API；索敌/生存玩家开火、创造旁观豁免、玩家 AI 阵营接口。[卡](docs/ai/tasks/2026-12-13-ifv8.md)。保留蓝图/TAOV/八轮驾驶与 goto；实现中，未部署。
 - Codex 八轮车 TAOV 调色板错位修复，转换器与测试 [任务卡](docs/ai/tasks/2026-12-13-ifv8.md)
 - Codex 电台攻城 f7a3d8b24，campaign 15，已随 580D8677 部署 [任务卡](docs/ai/tasks/2026-12-13-operation-siege.md)
 - 【源码审查通过，占用释放】中央导引头/鼠标飞行 / GPT 230481cf11d2：12-13 01:01 UTC+8开始；源码c319aaea，[PR44](https://github.com/shuixingyun806201590-collab/radaraddon/pull/44)，[卡](docs/ai/tasks/2026-12-13-eo-flight-overlay.md)。短T中央随动且鼠标驾驶、F/G锁解、nonce/超时清理、捕获恢复；独立行为/路由/预算及旧反例过。整包缺Gradle缓存/DNS受阻，无jar/部署，BSL/实机/多人待验。仅本任务客户端范围释放。
