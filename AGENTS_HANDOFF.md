@@ -6,7 +6,7 @@
 ## 当前任务与范围
 - Codex 八轮车 TAOV 调色板错位修复，转换器与测试 [任务卡](docs/ai/tasks/2026-12-13-ifv8.md)
 - Codex 电台攻城 f7a3d8b24，campaign 15，已随 580D8677 部署 [任务卡](docs/ai/tasks/2026-12-13-operation-siege.md)
-- 【源码审查通过，占用释放】中央导引头/鼠标飞行 / GPT 230481cf11d2：12-13 01:01 UTC+8开始；源码c319aaea，[PR44](https://github.com/shuixingyun806201590-collab/radaraddon/pull/44)，[卡](docs/ai/tasks/2026-12-13-eo-flight-overlay.md)。短T中央随动且鼠标驾驶、F/G锁解、nonce/超时清理、捕获恢复；独立行为/路由/预算及旧反例过。整包缺Gradle缓存/DNS受阻，无jar/部署，BSL/实机/多人待验。仅本任务客户端范围释放。
+- 【施工中】翼侧运镜/导引头纠正 / GPT 230481cf11d2：12-13 02:35 UTC+8开始；fix/eo-wing-camera-20261213 自 e4f9342d87fd；占用 FlightPhotoView、CraftFlightHud、RackSeekerTile/Projection、RackFlightFollowState 与本任务证据。[卡](docs/ai/tasks/2026-12-13-eo-flight-overlay.md)。按用户手绘保留420ms翼侧运镜，分开鼠标/机头/导引头轴；修正PR44的固定中央布局。独立审查camera_review；整包环境原阻塞、实机待验。
 - Codex 大陆城镇 d5d569362 已部署 ED94F7A1，待实机 [任务卡](docs/ai/tasks/2026-12-12-town-fill.md)
 - Codex 战略计划 P1/P2 1cde989d2 已部署 CAD1A513，campaign 14，待实机 [任务卡](docs/ai/tasks/2026-12-12-operations.md)
 - Codex / integrate-render-20261212 [翼侧观察](docs/ai/tasks/2026-12-13-flight-photo.md) 7e2fe1aa6，海猴 410D4DB3，实机画面及[音爆](docs/ai/tasks/2026-12-13-sonic-cloud.md)听感待验。[起飞长 tick](docs/ai/tasks/2026-12-12-server-chunk-waits.md) 待查。
