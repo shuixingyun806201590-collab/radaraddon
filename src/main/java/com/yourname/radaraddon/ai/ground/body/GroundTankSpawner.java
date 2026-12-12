@@ -67,6 +67,9 @@ public final class GroundTankSpawner {
 			GroundTankBuild b = it.next();
 			b.tick();
 			if (b.done) {
+				if ("ifv8".equals(b.bp.name)) {
+					com.yourname.radaraddon.ai.ground.ifv.GroundIfvCombat.buildFinished(b.level, b.shipId, b.telYard, b.ok);
+				}
 				it.remove();
 				FINISHED.add(b);
 			}
@@ -115,6 +118,14 @@ public final class GroundTankSpawner {
 	/** GV-5: the build has ended (then {@link #ok} / {@link #shipId} / {@link #telYard} are final). */
 	public static boolean done(GroundTankBuild b) {
 		return b.done;
+	}
+
+	/** IFV8 must not arm while its TAOV hull/mass initialization is still in the bounded spawn queue. */
+	public static boolean building(ServerLevel level, long shipId) {
+		for (GroundTankBuild build : ACTIVE) {
+			if (build.level == level && build.shipId == shipId && !build.done) return true;
+		}
+		return false;
 	}
 
 	/** GV-5: world cells a {@link #request} at {@code ground} would place blocks in (spawn-spot checks before asking for a build). */

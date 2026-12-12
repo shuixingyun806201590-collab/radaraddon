@@ -1,0 +1,31 @@
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-combat-20261213/src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombat.java:30: error: cannot find symbol
+    public static final double RANGE = GunPodBallistics.RANGE;
+                                                       ^
+  symbol:   variable RANGE
+  location: class GunPodBallistics
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-combat-20261213/src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombat.java:154: error: cannot find symbol
+        boolean laneClear = finalVisible && !GroundIfvTargets.friendlyInPath(level, id, path, fresh);
+                                                             ^
+  symbol:   method friendlyInPath(ServerLevel,long,Vec3[],GroundIfvTarget)
+  location: class GroundIfvTargets
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-combat-20261213/src/main/java/com/yourname/radaraddon/ai/ground/GroundRcwsGun.java:85: error: cannot find symbol
+		if (st == null || !sol || !Double.isFinite(flightTicks) || flightTicks <= 0.0 || flightTicks > GunPodBallistics.LIFE) return null;
+		                                                                                                               ^
+  symbol:   variable LIFE
+  location: class GunPodBallistics
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-combat-20261213/src/main/java/com/yourname/radaraddon/ai/ground/GroundRcwsGun.java:90: error: cannot find symbol
+		RcwsBallistics.Vec3d velocity = GunPodBallistics.launchVelocity(v3(look.x, look.y, look.z), v3(own.x, own.y, own.z));
+		                                                ^
+  symbol:   method launchVelocity(Vec3d,Vec3d)
+  location: class GunPodBallistics
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-combat-20261213/src/main/java/com/yourname/radaraddon/ai/ground/GroundRcwsGun.java:95: error: cannot find symbol
+			RcwsBallistics.Vec3d p = GunPodBallistics.position(start, velocity, flightTicks * i / segments);
+			                                         ^
+  symbol:   method position(Vec3d,Vec3d,double)
+  location: class GunPodBallistics
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-combat-20261213/src/main/java/com/yourname/radaraddon/ai/ground/GroundRcwsGun.java:225: error: cannot find symbol
+			flightTicks = s.ticks();
+			               ^
+  symbol:   method ticks()
+  location: variable s of type Solution
+6 errors

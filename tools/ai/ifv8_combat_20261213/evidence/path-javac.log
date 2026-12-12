@@ -1,0 +1,13 @@
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-combat-20261213/tools/ai/ifv8_combat_20261213/RcwsPathChecks.java:14: warning: Unsafe is internal proprietary API and may be removed in a future release
+import sun.misc.Unsafe;
+               ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-combat-20261213/tools/ai/ifv8_combat_20261213/RcwsPathChecks.java:40: warning: Unsafe is internal proprietary API and may be removed in a future release
+        Field field = Unsafe.class.getDeclaredField("theUnsafe");
+                      ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-combat-20261213/tools/ai/ifv8_combat_20261213/RcwsPathChecks.java:42: warning: Unsafe is internal proprietary API and may be removed in a future release
+        Unsafe unsafe = (Unsafe) field.get(null);
+        ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-combat-20261213/tools/ai/ifv8_combat_20261213/RcwsPathChecks.java:42: warning: Unsafe is internal proprietary API and may be removed in a future release
+        Unsafe unsafe = (Unsafe) field.get(null);
+                         ^
+4 warnings

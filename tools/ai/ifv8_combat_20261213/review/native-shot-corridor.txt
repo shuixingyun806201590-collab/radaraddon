@@ -1,0 +1,2 @@
+native_speed_mps=200.0 flight_ticks=22.3459 midpoint=(-0.00000,2.98580,105.60871) barrel_distance=3.50977 impact_error=0.000000000000
+native_240m_solution=null; 250m target-acquisition radius can retain an unfireable target
