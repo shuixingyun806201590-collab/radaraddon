@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex / 独立分支 [交战掉落与收轮地形](docs/ai/tasks/2026-12-12-combat-terrain.md)，bcf14d448 封存 7A2A35D1，含道路，dh_ground 16，已覆盖海猴，暂不做帧率对照。
+- Codex / 独立分支 [交战掉落与收轮地形](docs/ai/tasks/2026-12-12-combat-terrain.md)，51b2ef83f 封存 D259EB78，含道路和 DH 上传，dh_ground 16，已覆盖海猴，暂不做帧率对照。
 - Codex 单大陆公路分段开放 865fd4075 已部署 8396275F，待实机 [任务卡](docs/ai/tasks/2026-12-12-road-first.md)
 - Codex 客户端掉落物和远景上传 e915aad2f 已部署 25056DDD，待实机 [任务卡](docs/ai/tasks/2026-12-12-client-stalls.md)
 - Codex 远景切档 fa12d51bd 已部署 798BCB3A，待双存档实机 [任务卡](docs/ai/tasks/2026-12-12-mesh-rejoin.md)

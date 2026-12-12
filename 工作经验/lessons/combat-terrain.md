@@ -3,3 +3,5 @@
 - DestructionDrops.roll 拒绝 VS 方块本体，setBlock 的 onRemove 仍可触发箱子掉落，邻接更新也可能创建物品。只改 loot 概率无法覆盖。按爆炸快照判定，在对应移除及邻接回调内用线程局部计数拦截新物品并 finally 复原，勿清扫周围物品。新事件钩子不覆盖其他模组稍后自发的抛物。
 - ChunkMap 半径零需要显式排除中心。LocalPlayer.tick 首个 hasChunkAt 会跳过乘客更新，需核对正式方法名及真实乘坐输入。实体移交和地形恢复分开测试。
 - 离线测试、例外、采样命令和实机待验见[任务卡](../../docs/ai/tasks/2026-12-12-combat-terrain.md)。单次交换少于 100 帧只看均值和尖峰，另取长窗口测 1% low。
+
+- DH 2.4.5b 的 GLProxy 每次提交展开 Thread.getStackTrace，只在异常时消费。可保留 Throwable 延迟展开，不能重试失败任务。GLVertexBuffer 首次 BUFFER_STORAGE 上传允许沿用新建空 ID，但已分配的不可变存储、映射或类型切换不得套用。用真实 GL 读回及 ID 生命周期核验。队列微测不代表整帧。

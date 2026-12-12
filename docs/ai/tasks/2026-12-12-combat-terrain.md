@@ -1,5 +1,5 @@
 # 交战掉落与收轮地形
-构建负责人 Codex，源码提交 perf/combat-client-probe-20261212@bcf14d448，基线 d3209f7f9（游戏 e915aad2f）。独立工作树，已纳入道路 0ff48850d，未改主线、已覆盖海猴并核对 SHA256 与包内版本。
+构建负责人 Codex，源码提交 perf/combat-client-probe-20261212@51b2ef83f，基线 d3209f7f9（游戏 e915aad2f）。独立工作树，已纳入道路 0ff48850d，未改主线、已覆盖海猴并核对 SHA256 与包内版本。
 
 ## 行为与边界
 - 既有 DestructionDrops 已禁止 VS 方块本身的战利品，但 setBlock 的 onRemove、邻接处理仍可抛出库存。自研爆炸创建 VS 快照时按三维速度达到 VsAheadConfig.onSpeed（默认 24 格/秒）或有玩家实际乘坐判定，按船记录，含跨 tick 及保存恢复。慢速无人船不新增货物清除。没有距离门槛。沿用原船体破坏量。
@@ -32,3 +32,9 @@
 完整构建、封存、文件校验、控制器和特效离线测试通过。最终版未在游戏或专用服实测，未做帧率对照，不承诺十倍。
 
 目录 D:/CodexBuilds/releases/combat-terrain-bcf14d448，SHA256 7a2a35d11c13ad2e41ee4f73471ec833251b41ba49cff4bdce3a5f90cdaa4454。旧包条目缺失 0，56 个 Road 类内容未变。GearCheck、StreakCheck、verifyspill、52 项服务模拟、11 项掉落、并发计数、231 项半径、43 项队列、10 项实体、22 项规划预算通过。用户暂不做新旧对照。
+
+## DH 2.4.5b 上传和队列 51b2ef83f
+- Spark kHj6llyXu7 单渲染线程 20:15:00–20:16:00，60 s 内 DH 入口 7496 ms，队列执行 3552 ms，提交调用栈展开 868 ms。各项嵌套。依据运行 jar 字节码，按三个类的 SHA256 选择混入。兼容开关 -Dradaraddon.disableDhLazyGlTask=true 和 -Dradaraddon.disableDhFreshStorage=true。未降低画质、距离、生成线程及原 4 ms 队列预算。
+- tools/ai/DhQueueCheck.java 使用编译类加构建 classpath，原样模拟 eager 队列和调用真实 lazy 回调。深度 8/32/64，每轮 4096 任务，预热 3 轮、中位 7 轮，游戏退出后 5619→743、7997→1325、11302→2154 ns，1872→792、3896→1472、6368→2152 B。仅 CPU 队列微测，不能外推上传或 FPS。
+- D:/CodexBuilds/combat-terrain-1212/testdh.py dh1 candidate 正常退出，天然首次上传 901248 字节。另用 dhcheck.py 在真实渲染线程逐字节读回 4 次 VBO（首次 ID 保持、二次更新、两次模式切换），GL 错误均 0，FIFO 200/200。checkterrain.py dh1 通过，静止离地 25.05 格，收轮 183 间隔零加载、放轮恢复 661。另见远景物体快照超过上限及 ControlCraft 兼容提示，未归入上传收益。未做整机对照。
+- reobfJar、sealCores、ZIP CRC、包内提交、旧条目保留、实际覆盖哈希均核验。海猴 D259EB78，备份及完整哈希见部署日志。主协议 385，dh_ground 16 不变。
