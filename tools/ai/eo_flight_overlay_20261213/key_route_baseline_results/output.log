@@ -1,0 +1,7 @@
+FAIL F does not also radar-lock (fcr=false)
+FAIL G does not also change radar mode (fcr=false)
+FAIL remapped seeker B is not also sent to radar (fcr=false)
+FAIL F does not also radar-lock (fcr=true)
+FAIL G does not also change radar mode (fcr=true)
+FAIL remapped seeker B is not also sent to radar (fcr=true)
+Production EO flight behavior: 28 checks, 6 failed

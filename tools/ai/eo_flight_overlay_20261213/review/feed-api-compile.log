@@ -1,0 +1,2 @@
+PASS 6 production classes compile against real Minecraft 1.20.1 + Forge APIs
+Sibling mod APIs used declaration fixtures; no GL/runtime/whole-jar result is claimed

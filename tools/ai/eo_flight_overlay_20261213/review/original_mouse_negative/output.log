@@ -1,0 +1,4 @@
+
+Baseline I + mouse: aircraft yaw delta=0.0; requested flight delta=3.0
+FAIL original mouse ownership cannot steer aircraft and manual seeker together got=0.0 expected=3.0
+Production EO flight behavior: 2 checks, 1 failed

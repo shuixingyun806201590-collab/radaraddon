@@ -1,0 +1,6 @@
+FAIL closed-session F latch must not auto-lock the newly reopened central view
+FAIL closed-session G latch must not unlock the newly reopened central view
+OVERLAPPING FOOTERS: [F 锁定 · 开火 发射 · I 释放, 526, 433, 114, 9] / [鼠标驾驶  ·  K70 锁定  ·  K84 退出, 402, 435, 156, 9]
+FAIL central video footers must not overlap
+FAIL silent server refusal must close the pending central session after five seconds
+Production EO flight behavior: 17 checks, 4 failed
