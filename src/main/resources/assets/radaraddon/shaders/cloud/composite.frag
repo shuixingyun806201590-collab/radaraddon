@@ -61,7 +61,7 @@ void main() {
         // Equal neighbours behind a thin silhouette must still take the rescue.
         for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x)
             weights += (wx[x + 1] * wy[y + 1]) * depthWeight;
-        if (weights > 0.00001) {
+        if (difference < 4.0 && weights > 0.00001) {
             result = cloudOverLitSurface(allClear ? vec4(0.0) : homogeneousCloud(origin, wx, wy, texSize), eyeRay, scene);
             return;
         }
@@ -70,6 +70,7 @@ void main() {
             vec2 meta = taps[(y + 1) * 3 + x + 1];
             if (meta.y < 0.5) continue;
             float difference = abs(meta.x - scene) / sceneTolerance;
+            if (difference >= 4.0) continue;
             float spatial = wx[x + 1] * wy[y + 1];
             float w = spatial * exp(-min(difference, 40.0));
             // Clear neighbours still contribute their complete normalization

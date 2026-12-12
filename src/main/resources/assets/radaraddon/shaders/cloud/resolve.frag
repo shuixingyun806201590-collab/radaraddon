@@ -28,7 +28,7 @@ vec3 historyPoint(vec2 at, float distance) {
     vec4 farPoint = PreviousInverseViewProjection * vec4(at * 2.0 - 1.0, 1.0, 1.0);
     return normalize(farPoint.xyz / farPoint.w) * distance - CameraDelta - WIND * WindDelta;
 }
-bool readHistory(vec2 at, float expected, float clearRange, out vec4 value, out vec4 meta) {
+bool readHistory(vec2 at, float expected, float clearRange, float surfaceRange, out vec4 value, out vec4 meta) {
     // Validate the same four texels that supply bilinear colour. A nearest
     // metadata lookup must not certify a neighbour's invalid/occluded colour.
     ivec2 extent = textureSize(History, 0);
@@ -46,6 +46,11 @@ bool readHistory(vec2 at, float expected, float clearRange, out vec4 value, out 
         // Reject expired/invalid evidence before reading its colour. Certified
         // transparent history still participates in age, range and confidence.
         if (!usableHistory(sampleMeta)) continue;
+        // Wind transports the medium, not the wall that clipped its integral.
+        // A similar mean cloud distance does not certify a matching endpoint.
+        float gap = abs(sampleMeta.y - surfaceRange) / max(1.0, surfaceRange * 0.012);
+        if (gap >= 4.0) continue;
+        w *= 1.0 - smoothstep(2.0, 4.0, gap);
         vec4 sampleValue = sampleMeta.w == 2.0 ? vec4(0.0) : texelFetch(History, pixel, 0);
         if (!all(lessThan(abs(sampleValue), vec4(1.0e20)))
                 || sampleValue.a < 0.0 || sampleValue.a > 1.0) continue;
@@ -120,6 +125,7 @@ void main() {
         vec2 depth = texelFetch(FreshMeta, at, 0).rg;
         vec4 value = texelFetch(Fresh, at, 0);
         float separation = abs(depth.y - scene) / max(1.0, scene * 0.012);
+        if (separation >= 4.0) continue;
         vec2 delta = vec2(origin + ivec2(x, y)) - cell;
         float spatial = exp(-dot(delta, delta) * 2.0);
         float w = spatial * exp(-min(separation, 40.0));
@@ -149,12 +155,13 @@ void main() {
     // An unselected ray has not been measured. Its neighbours cannot establish
     // either its cloud depth or that it is clear. Prefer actual history for the
     // depth seed, then recheck geometry and age at the resulting projected pixel.
+    float surfaceRange = scene >= REACH ? REACH : min(REACH, length(ray * scene + CameraDelta));
     float historyMean = measuredMean;
     if (!selected) {
         vec2 seedUV;
         if (!previousUV(ray * measuredMean + CameraDelta + WIND * WindDelta, seedUV)) return;
         vec4 seedMeta, seedValue;
-        if (!readHistory(seedUV, 0.0, clearRange, seedValue, seedMeta)) return;
+        if (!readHistory(seedUV, 0.0, clearRange, surfaceRange, seedValue, seedMeta)) return;
         if (seedMeta.x > 0.0) {
             historyMean = dot(historyPoint(seedUV, seedMeta.x), ray);
             if (!(historyMean > 0.0 && historyMean < scene - 2.0)) return;
@@ -174,7 +181,7 @@ void main() {
     if (!previousUV(previousPoint, oldUV)) return;
     float expected = length(previousPoint);
     vec4 oldMeta, old;
-    if (!readHistory(oldUV, expected, clearRange, old, oldMeta)) return;
+    if (!readHistory(oldUV, expected, clearRange, surfaceRange, old, oldMeta)) return;
     bool clearHistory = oldMeta.x <= 0.0;
     if ((!clearHistory && abs(oldMeta.x - expected) > max(35.0, historyMean * 0.08))
             || oldMeta.y < expected + (clearHistory ? -1.0 : 2.0)

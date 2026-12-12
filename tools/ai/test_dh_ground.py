@@ -207,7 +207,26 @@ public class Probe {
  }
  static boolean has(long[] a,int x,int z){ for(long k:a) if(k==DhGroundTile.key(x,z)) return true; return false; }
  static int at(long[] a,int x,int z){ for(int i=0;i<a.length;i++) if(a[i]==DhGroundTile.key(x,z)) return i; return -1; }
+ static void checkSentOrder() {
+  DhGroundAsker asker = new DhGroundAsker();
+  java.util.LinkedHashSet<Long> ref = new java.util.LinkedHashSet<>();
+  java.util.Random random = new java.util.Random(162);
+  for (int i=0; i<30000; i++) {
+   if (i==18000) { asker.clearSent(); ref.clear(); }
+   long k = i%7==0 ? random.nextInt(i+1) : i;
+   if(i%101==0) k=Long.MIN_VALUE;
+   asker.sent(k);
+   ref.remove(k); ref.add(k);
+   if(ref.size()>4096) ref.remove(ref.iterator().next());
+   if(asker.sentCount()!=ref.size()) throw new AssertionError("count "+i);
+   if(i%97==0 || i==29999) {
+    int j=0;
+    for(long expected:ref) if(asker.sentAt(j++)!=expected) throw new AssertionError("order "+i);
+   }
+  }
+ }
  public static void main(String[] a){
+  checkSentOrder();
   DhGroundMeshMath.curved=true; // (meshCornerCurve on: the new corners checked; off, they are the mean, as before)
   // LANE, straight along +x from the middle of tile (0,0): rows -1..2, one to either side
   long[] l=DhGroundLane.wanted(64,64,250,0,1,2);
