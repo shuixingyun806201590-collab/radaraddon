@@ -1,0 +1,256 @@
+{
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "candidate_commit": "f2ee1da5dabf378201492af24b59bb29b91be18b",
+  "branch": "fix/continent-hydrology-v3-20261212",
+  "baseline_commit": "0ff48850d43c8dd5793fec512f799ece2b5016e8",
+  "provenance": "GitHub connector fetch_file at immutable candidate commit; file Git blob SHA compared with exact local bytes.",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundContinent.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "17290eb5ef6a608e1885abac41fc518a500fb1b6",
+      "local_git_blob_sha": "17290eb5ef6a608e1885abac41fc518a500fb1b6",
+      "local_sha256": "283ecf01db4c41b194dd256592d093506e830f2d07ac8e76e0707a0679d2cd69",
+      "byte_length": 7763,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/MixinContinentStructurePlacement.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "0e7644aa8ba08025053edfeb4aa16246460f83a4",
+      "local_git_blob_sha": "0e7644aa8ba08025053edfeb4aa16246460f83a4",
+      "local_sha256": "ab25ff7bcce7c54b84b0bb7476f9c7df0008dbf2e6e707793a9ec0712201147e",
+      "byte_length": 3834,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/MixinContinentSurfaceFeatures.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "719ad3c95055206b96991cbbaca509ef469e7fa5",
+      "local_git_blob_sha": "719ad3c95055206b96991cbbaca509ef469e7fa5",
+      "local_sha256": "18bc9c2f96314a392f5283b0daaff62cab384c95f8c92c87dcf7396836404fd5",
+      "byte_length": 2301,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/MixinNoiseBasedChunkGeneratorTerrain.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "fa9337e79d04f5e6f19056de06c6bbb6f8e4c006",
+      "local_git_blob_sha": "fa9337e79d04f5e6f19056de06c6bbb6f8e4c006",
+      "local_sha256": "9562b91f86647cb757fb58af3d4a70a26609512fd454c27105a42805e61a672a",
+      "byte_length": 5383,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentField.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "625ec15db2def2cca4dbe66bd2e3d1f98f2af4ab",
+      "local_git_blob_sha": "625ec15db2def2cca4dbe66bd2e3d1f98f2af4ab",
+      "local_sha256": "da214f594db96c2b6ed5d76bcaff6788db257cd80fba145e517d7d5c79790165",
+      "byte_length": 8714,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentFillGapsFeature.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "1931107c5303ea7262156c9286a4db128c86bd42",
+      "local_git_blob_sha": "1931107c5303ea7262156c9286a4db128c86bd42",
+      "local_sha256": "ad5911eb846b3e9cdffa934fac17ff451cb86f00871ff8bc8b0291f337cb5d90",
+      "byte_length": 4084,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGenerationSurface.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "87fa5153949dfc5cca46b65d37974777db52ae17",
+      "local_git_blob_sha": "87fa5153949dfc5cca46b65d37974777db52ae17",
+      "local_sha256": "01d68d63371e123d1df6a73d6952b1f887a0279ee368b62339ef83bfbdf3dd38",
+      "byte_length": 7981,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuide.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "05e0c7a60360fb3489272ff3cc37e3d3d50eb99f",
+      "local_git_blob_sha": "05e0c7a60360fb3489272ff3cc37e3d3d50eb99f",
+      "local_sha256": "a6431464554c57c55ab28414d74f393555aed90b9e5e4069b61e92696491c2a1",
+      "byte_length": 15557,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuideBuilder.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "ce590e44571b297f2f74ac3695dd696248868f2a",
+      "local_git_blob_sha": "ce590e44571b297f2f74ac3695dd696248868f2a",
+      "local_sha256": "200ac099bb5072f3314bd7a7a4d9be6cc727a12041fcffc5db8aa0c6c24cc30e",
+      "byte_length": 39736,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentHydrologyBuilder.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "ef5ab0c8e8d1022d50ad06a14c2fa682cbc28c8d",
+      "local_git_blob_sha": "ef5ab0c8e8d1022d50ad06a14c2fa682cbc28c8d",
+      "local_sha256": "e2083273c8145eb37529860a68642dd535bae8531cf7e4a7b658baf13f82c9bd",
+      "byte_length": 9774,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLake.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "e6142758653a80eddae62cdaba8f113dae7b1809",
+      "local_git_blob_sha": "e6142758653a80eddae62cdaba8f113dae7b1809",
+      "local_sha256": "1c6673701d86d678029562dd0135053b18cd90849eb125d66d4a5135c4164885",
+      "byte_length": 4818,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLakeIndex.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "46090b51106cc332982ea23dd724bfac5c3c3cf8",
+      "local_git_blob_sha": "46090b51106cc332982ea23dd724bfac5c3c3cf8",
+      "local_sha256": "197cba6d72ed1e8ea9018a9ac44e4aed9cf6bb9145919adae89d777623d346b2",
+      "byte_length": 1539,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLakePlan.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "49d588f7af66d64d19927850b74d2445c79c19a5",
+      "local_git_blob_sha": "49d588f7af66d64d19927850b74d2445c79c19a5",
+      "local_sha256": "35e5cb35fd48d9b06d6375cc1f2427ed1caa01a74aae2d0980659f6b8ebf31a2",
+      "byte_length": 323,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNaturalSurface.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "af62ec604356fc9e224193b60fa2f797a38eaaa7",
+      "local_git_blob_sha": "af62ec604356fc9e224193b60fa2f797a38eaaa7",
+      "local_sha256": "2b042609515409977bbd4b53ceebf8542c77ce1c4f19f337f4ac04123518413e",
+      "byte_length": 2448,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentPlacementGuards.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "8c188463d64860012205484ae2b01b654e2813fb",
+      "local_git_blob_sha": "8c188463d64860012205484ae2b01b654e2813fb",
+      "local_sha256": "0378836a20d247c93a432c66e8d6f7f74bad4a5c655658684c9b1ac33cb97431",
+      "byte_length": 6833,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRiverWaterFeature.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "bcf276804c24e85f7e27de4331907b8a205df914",
+      "local_git_blob_sha": "bcf276804c24e85f7e27de4331907b8a205df914",
+      "local_sha256": "ce68e4bc74ebdaf98cffc25469b9d73f693cfbe33253494626e39bc87a74b970",
+      "byte_length": 3663,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentShaping.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "a51a6f89bf93882bfd12490e5acd61c979855d79",
+      "local_git_blob_sha": "a51a6f89bf93882bfd12490e5acd61c979855d79",
+      "local_sha256": "16f059ee5df818845f35d16af43525e8c45a5a9e51bdb0004762ce9510852a0e",
+      "byte_length": 13140,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentSurface.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "1534f89bab1e52ce95651195fc861904db027176",
+      "local_git_blob_sha": "1534f89bab1e52ce95651195fc861904db027176",
+      "local_sha256": "d7a91b16791bf2affae509af94f43b50b32a2e9aecea28411b3954bcfce40088",
+      "byte_length": 2160,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTerrainEvents.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "2c8dd06781219f238597715178ab3f6eb603e98a",
+      "local_git_blob_sha": "2c8dd06781219f238597715178ab3f6eb603e98a",
+      "local_sha256": "59abf47af2bbe5afc8271f3a6a0bbf630107c27cbb8cb661dec3b9cd40454488",
+      "byte_length": 10441,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentWorldOverlay.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "1bf5d9f360947932093734b322f3bf5df11e5574",
+      "local_git_blob_sha": "1bf5d9f360947932093734b322f3bf5df11e5574",
+      "local_sha256": "5557db5910268f27c51689b516a2c5e6093c6f359e9e69076e0c6558cb73f5a2",
+      "byte_length": 7225,
+      "matches": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/GapFill.java",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "7e4fe6ce5bd35de978cecbe13076620d20de8a25",
+      "local_git_blob_sha": "7e4fe6ce5bd35de978cecbe13076620d20de8a25",
+      "local_sha256": "877ea0bada7fea3641f72cb3c36740991b24485f25f8852903720a565ca1ca45",
+      "byte_length": 3467,
+      "matches": true
+    },
+    {
+      "path": "src/main/resources/mixins.radaraddon.json",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "03cc3627722788d3dd785cc4935ef9d317a0fabb",
+      "local_git_blob_sha": "03cc3627722788d3dd785cc4935ef9d317a0fabb",
+      "local_sha256": "2e7bd4201227691637874aaa73b0ca2f9a831c2ae5c857a156804427ab4279b3",
+      "byte_length": 12115,
+      "matches": true
+    },
+    {
+      "path": "src/main/resources/radaraddon_packs/continent_terrain/data/radaraddon/worldgen/noise_settings/continent_v3/overworld.json",
+      "status": "fulfilled",
+      "is_error": false,
+      "remote_git_blob_sha": "26f6b8b306029e99a8241b86ec2fd345b3e60c14",
+      "local_git_blob_sha": "26f6b8b306029e99a8241b86ec2fd345b3e60c14",
+      "local_sha256": "c7b95e22cc5dbfee7bf3d9bf701c611d66a517a5a6aa7d59f584a83a411be175",
+      "byte_length": 105369,
+      "matches": true
+    }
+  ],
+  "production_file_count": 23,
+  "matching_production_file_count": 23,
+  "result": "PASS",
+  "scope": "Production source identity only. See REVIEW.md for native Minecraft regression evidence and full runtime limitations.",
+  "tested_native_source_hashes": {
+    "reference": "source-hashes.json:phases.water.sources.candidate",
+    "checked_count": 24,
+    "matching_count": 24,
+    "mismatches": []
+  },
+  "review_conclusion": "源码通过，可合线；整包构建和游戏实机验收待完成。",
+  "validation_limits": [
+    "No full Forge/ModLauncher or C2ME modpack launch",
+    "No packaged/reobfuscated JAR validation or deployment",
+    "No user save edits or visual client verification",
+    "Native density and water samples do not prove arbitrary third-party features safe"
+  ]
+}

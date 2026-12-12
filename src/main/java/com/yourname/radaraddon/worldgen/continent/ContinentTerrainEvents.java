@@ -34,10 +34,10 @@ import java.nio.file.StandardCopyOption;
 /**
  * TERR-2 (card 3.1): the continent guide for a world with the TERR-2 pack enabled, ready before any chunk is generated. Runs at
  * server start after ZONE-1 (HIGHEST, zone file) and TERR-1 (HIGH, distance table). Reads {@code data/radaraddon_continent.bin};
- * without it builds the guide (stage 1), samples the ground at each river cell once with the private v2 generator and a
- * RandomState of its own (levels do not exist yet; the guide without rivers is live meanwhile), sets the water levels,
+ * without it builds the latest guide (stage 1), samples river and lake sites once with the private versioned generator and a
+ * RandomState of its own (levels do not exist yet; the guide without water is live meanwhile), sets the water levels,
  * installs the guide, then writes the file (a failed write only warns: the build is deterministic). The file is never rewritten;
- * an unreadable one is rebuilt in memory (ERROR). A different guide version/polygon, or a failed build, stops startup before
+ * a damaged file cannot be rebuilt with a newer algorithm. An unsupported version/polygon, or a failed build, stops startup before
  * any chunk can be generated with a different algorithm. Old generated chunks are never rewritten.
  * <p>Cleared at the start of the next server start, not on stop (like TERR-1: generation threads may outlive the stop).
  */
@@ -67,7 +67,7 @@ public final class ContinentTerrainEvents {
 			return;
 		}
 		Holder<NoiseGeneratorSettings> original = ContinentWorldOverlay.originalSettings(generator);
-		NoiseGeneratorSettings continent = ContinentWorldOverlay.recipe(server.registryAccess()).value();
+		NoiseGeneratorSettings continent = ContinentWorldOverlay.recipe(server.registryAccess(), ContinentGuide.VERSION).value();
 		if (!ContinentRouterReview.containsFinal(continent.noiseRouter().finalDensity()))
 			throw new IllegalStateException("The private continent recipe is missing its river density; refusing partial terrain generation");
 		if (!ContinentWorldOverlay.compatibleBase(original.value(), continent)) {
@@ -87,26 +87,27 @@ public final class ContinentTerrainEvents {
 		Path file = server.getWorldPath(LevelResource.ROOT).resolve("data").resolve(FILE);
 		boolean exists = Files.isRegularFile(file);
 		if (exists) {
-			ContinentGuide loaded = null;
-			boolean readable = false;
+			ContinentGuide loaded;
 			try (DataInputStream in = new DataInputStream(new BufferedInputStream(Files.newInputStream(file)))) {
 				loaded = ContinentGuide.read(in);
-				readable = true;
 			} catch (Exception e) {
-				// review must-do 2: unreadable file: rebuild the same guide in memory from seed + polygon (deterministic), keep the file
-				LOG.error("[TERR2] {} unreadable ({}); rebuilding the guide in memory from the seed and the zone, the file is not overwritten", file, e.toString());
+				// The damaged file may contain a v2 guide. Rebuilding with the latest algorithm would silently replace its
+				// rivers and generate permanent seams. Preserve it and stop before any chunks are generated.
+				throw new IllegalStateException("Continent guide " + file
+						+ " is unreadable; file preserved and world generation stopped (no automatic version migration)", e);
 			}
-			if (readable) {
-				if (loaded == null)
-					throw new IllegalStateException("Continent guide " + file + " uses an unsupported version (expected "
-							+ ContinentGuide.VERSION + "); file preserved and world generation stopped");
-				if (!loaded.matches(spec.seed, spec.xs(), spec.zs()))
-					throw new IllegalStateException("Continent guide " + file
-							+ " belongs to a different seed or zone polygon; both files preserved and world generation stopped");
-				publish(server, spec, loaded, generator, original.value(), continent, baseFingerprint);
-				LOG.info("[TERR2] read {}", loaded);
-				return;
-			}
+			if (loaded == null)
+				throw new IllegalStateException("Continent guide " + file + " uses an unsupported version (supported: 2 and "
+						+ ContinentGuide.VERSION + "); file preserved and world generation stopped");
+			if (!loaded.matches(spec.seed, spec.xs(), spec.zs()))
+				throw new IllegalStateException("Continent guide " + file
+						+ " belongs to a different seed or zone polygon; both files preserved and world generation stopped");
+			NoiseGeneratorSettings savedRecipe = ContinentWorldOverlay.recipe(server.registryAccess(), loaded.version).value();
+			if (!ContinentRouterReview.containsFinal(savedRecipe.noiseRouter().finalDensity()))
+				throw new IllegalStateException("Saved continent recipe is missing its water density; refusing partial generation");
+			publish(server, spec, loaded, generator, original.value(), savedRecipe, baseFingerprint);
+			LOG.info("[TERR2] read {}", loaded);
+			return;
 		}
 		ContinentGuide g;
 		long t0 = System.nanoTime();
@@ -121,7 +122,6 @@ public final class ContinentTerrainEvents {
 		publish(server, spec, g, generator, original.value(), continent, baseFingerprint); // a failed write must not change terrain
 		if (ms > SLOW_MS) LOG.warn("[TERR2] built {} in {} ms (slow)", g, ms);
 		else LOG.info("[TERR2] built {} in {} ms", g, ms);
-		if (exists) return;
 		try {
 			Files.createDirectories(file.getParent());
 			Path tmp = file.resolveSibling(FILE + ".tmp");
@@ -148,7 +148,7 @@ public final class ContinentTerrainEvents {
 				ContinentRegion.INNER, ContinentRegion.OUTER, Long.toUnsignedString(fingerprint, 16));
 	}
 
-	/** Build existing v2 guides from the private recipe, independently of the modpack's surrounding island densities. */
+	/** New guides use the latest private recipe, independently of the modpack's surrounding island densities. */
 	static ContinentGuide build(RegistryAccess ra, long seed, double[] xs, double[] zs) {
 		LevelStem stem = ra.registryOrThrow(Registries.LEVEL_STEM).get(LevelStem.OVERWORLD);
 		ChunkGenerator cg = stem == null ? null : stem.generator();
@@ -156,7 +156,7 @@ public final class ContinentTerrainEvents {
 			LOG.warn("[TERR2] the overworld is not a noise generator: no continent guide");
 			return null;
 		}
-		Holder<NoiseGeneratorSettings> recipe = ContinentWorldOverlay.recipe(ra);
+		Holder<NoiseGeneratorSettings> recipe = ContinentWorldOverlay.recipe(ra, ContinentGuide.VERSION);
 		NoiseGeneratorSettings ns = recipe.value();
 		NoiseBasedChunkGenerator inner = new NoiseBasedChunkGenerator(gen.getBiomeSource(), recipe);
 		RandomState rs = RandomState.create(ns, ra.lookupOrThrow(Registries.NOISE), seed);

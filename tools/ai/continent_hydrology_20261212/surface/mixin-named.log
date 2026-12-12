@@ -1,0 +1,12 @@
+[20:17:36] [main/INFO]: SpongePowered MIXIN Subsystem Version=0.8.5 Source=file:/workspace/scratch/20230d39fc63/validation-runtime/mixin.jar Service=LaunchWrapper Env=UNKNOWN
+[20:17:36] [main/INFO]: FML platform manager could not load class cpw.mods.fml.relauncher.CoreModManager. Proceeding without FML support.
+[20:17:36] [main/ERROR]: MixinBootstrap.doInit() called during a tweak constructor!
+[20:17:36] [main/INFO]: FML platform manager could not load class cpw.mods.fml.relauncher.CoreModManager. Proceeding without FML support.
+[20:17:36] [main/WARN]: The requested compatibility level JAVA_17 is higher than the level supported by the active subsystem 'LaunchWrapper' which supports JAVA_8. This is not a supported configuration and instability may occur.
+[20:17:36] [main/INFO]: Compatibility level set to JAVA_17
+TRANSFORMED net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator callbacks=5
+TRANSFORMED net.minecraft.world.level.levelgen.feature.SpringFeature callbacks=1
+TRANSFORMED net.minecraft.world.level.levelgen.structure.Structure callbacks=2
+TRANSFORMED net.minecraft.world.level.levelgen.feature.TreeFeature callbacks=1
+TRANSFORMED net.minecraft.world.level.levelgen.feature.LakeFeature callbacks=1
+PASS actual Mixin transformation mode=Mojmap nativeTargets=5 callbackCalls=10

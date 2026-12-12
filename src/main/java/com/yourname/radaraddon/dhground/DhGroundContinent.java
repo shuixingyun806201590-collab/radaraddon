@@ -20,7 +20,7 @@ import net.minecraft.world.level.levelgen.DensityFunction;
 public final class DhGroundContinent {
 	private final TerrainWorldSnapshot snapshot;
 	private final ContinentGuide guide;
-	private final ThreadLocal<double[]> river = ThreadLocal.withInitial(() -> new double[3]);
+	private final ThreadLocal<double[]> river = ThreadLocal.withInitial(() -> new double[6]);
 	private final DensityFunction surfaceDensity;
 
 	public DhGroundContinent(TerrainWorldSnapshot snapshot, boolean overworld, DensityFunction finalDensity) {
@@ -60,6 +60,10 @@ public final class DhGroundContinent {
 	/** Exact channel floor, or NONE when this is not a channel. Uses FINAL's fractional level, not a rounded approximation. */
 	public int channelBed(int x, int z) {
 		double[] r = river.get();
+		if (guide != null && guide.version >= 3) {
+			return weight(x, z) == 1 && guide.water(x, z, r) && r[0] < 0
+					? (int) Math.floor(r[1]) : DhGroundTile.NONE;
+		}
 		if (!river(x, z, r) || r[0] >= r[1] / 2) return DhGroundTile.NONE;
 		return (int) Math.floor(ContinentShaping.bedY(Math.max(63, r[2]), r[1]));
 	}
@@ -67,6 +71,10 @@ public final class DhGroundContinent {
 	/** The exact solid lower bound imposed outside the channel by FINAL; the input's higher terrain is retained. */
 	public int bankTop(int x, int z, int top) {
 		double[] r = river.get();
+		if (guide != null && guide.version >= 3) {
+			if (weight(x, z) != 1 || !guide.water(x, z, r) || r[0] < 0 || r[0] >= r[3]) return top;
+			return Math.max(top, (int) Math.floor(ContinentShaping.waterBankTop(r)));
+		}
 		if (!river(x, z, r) || r[0] < r[1] / 2 || r[2] <= 63 || r[0] >= r[1] / 2 + ContinentGuide.BANK_REACH) return top;
 		return Math.max(top, (int) Math.floor(r[2] + 1 - (r[0] - r[1] / 2) * 0.5));
 	}
@@ -125,7 +133,7 @@ public final class DhGroundContinent {
 	public long fingerprint() throws IOException {
 		CRC32 crc = new CRC32();
 		try (DataOutputStream out = new DataOutputStream(new CheckedOutputStream(OutputStream.nullOutputStream(), crc))) {
-			out.writeInt(3); // FarMesh terrain fingerprint layout, independent of the unchanged TERR guide version.
+			out.writeInt(guide != null && guide.version >= 3 ? 4 : 3); // v3 river/lake beds use their shared profile.
 			out.writeBoolean(snapshot.table() != null);
 			out.writeBoolean(guide != null);
 			double[] x = snapshot.polygonX(), z = snapshot.polygonZ();

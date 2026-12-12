@@ -1,0 +1,14 @@
+PHASE v3 SEED 12345
+[20:08:14] [main/INFO]: [STDOUT]: {"test":"native_v3_columns","seed":12345,"sampledColumns":3595,"landColumns":3506,"targetedMountainPoints":2048,"hollowColumnsY32Up":0,"hollowBlocksY32Up":0,"minGround":21,"maxGround":295,"examples":[]}
+[20:08:14] [main/INFO]: [STDOUT]: OUTSIDE_PASS preset=minecraft:overworld complete_columns=48 original_non_router_identity=true
+[20:08:15] [main/INFO]: [STDOUT]: OUTSIDE_PASS preset=minecraft:amplified complete_columns=48 original_non_router_identity=true
+[20:08:15] [main/INFO]: [STDOUT]: OUTSIDE_PASS preset=minecraft:large_biomes complete_columns=48 original_non_router_identity=true
+[20:08:15] [main/INFO]: [STDOUT]: REVIEW_PASS mode=v3 seed=12345 checks=70438 native_runtime=true forge_bootstrap=false
+
+PHASE v3 SEED 42
+[20:08:32] [main/INFO]: [STDOUT]: {"test":"native_v3_columns","seed":42,"sampledColumns":3445,"landColumns":3341,"targetedMountainPoints":2048,"hollowColumnsY32Up":0,"hollowBlocksY32Up":0,"minGround":10,"maxGround":295,"examples":[]}
+[20:08:32] [main/INFO]: [STDOUT]: OUTSIDE_PASS preset=minecraft:overworld complete_columns=48 original_non_router_identity=true
+[20:08:33] [main/INFO]: [STDOUT]: OUTSIDE_PASS preset=minecraft:amplified complete_columns=48 original_non_router_identity=true
+[20:08:33] [main/INFO]: [STDOUT]: OUTSIDE_PASS preset=minecraft:large_biomes complete_columns=48 original_non_router_identity=true
+[20:08:33] [main/INFO]: [STDOUT]: REVIEW_PASS mode=v3 seed=42 checks=70438 native_runtime=true forge_bootstrap=false
+

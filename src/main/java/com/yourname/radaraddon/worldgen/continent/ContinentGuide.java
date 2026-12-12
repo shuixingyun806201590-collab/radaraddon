@@ -18,9 +18,12 @@ public final class ContinentGuide {
 	/** Version of the guide algorithm, {@link ContinentShaping} and the pack contents together (Fable re-review 11-24). RULE:
 	 *  once a world is created with a version, all three are frozen for it; a change bumps the version and keeps the old
 	 *  version's whole algorithm (guide, shaping, pack), not only its file reader. An unreadable version leaves a seam. */
-	public static final int VERSION = 2;
-	/** Versions this build reads: only 2 (v1 was never merged or shipped, and v2's shaping differs from v1's). */
-	static boolean readable(int v) { return v == 2; }
+	public static final int VERSION = 3;
+	public static final int LEGACY_VERSION = 2;
+	/** Geometry version belongs to this saved world, not to the installed jar. */
+	public final int version;
+	/** Version 2 retains original geometry; version 3 stores lakes and the new cross sections. */
+	static boolean readable(int v) { return v == LEGACY_VERSION || v == VERSION; }
 	static final int MAGIC = 0x52434731;   // "RCG1"
 	/** River lookup bucket (blocks); the nearest point is searched in the 3 x 3 buckets around a column. */
 	public static final int BUCKET = 96;
@@ -44,9 +47,22 @@ public final class ContinentGuide {
 	private final int bx0, bz0, bnx, bnz;
 	private final int[] bStart, bIdx;
 	private final boolean[] near;
+	private final ContinentLake[] lakes;
+	private final ContinentLakeIndex lakeIndex;
+	private final int riverBucketReach;
 
 	ContinentGuide(long seed, double[] xs, double[] zs, double x0, double z0, int nx, int nz, float cell, float[] coast, float[] ero,
 			float[] vb, float[] tb, float[] lift, float[] slide, float[] rx, float[] rz, float[] rw, float[] rl, int[] reachStart) {
+		this(LEGACY_VERSION, seed, xs, zs, x0, z0, nx, nz, cell, coast, ero, vb, tb, lift, slide, rx, rz, rw, rl, reachStart, new ContinentLake[0]);
+	}
+
+	ContinentGuide(int version, long seed, double[] xs, double[] zs, double x0, double z0, int nx, int nz, float cell, float[] coast, float[] ero,
+			float[] vb, float[] tb, float[] lift, float[] slide, float[] rx, float[] rz, float[] rw, float[] rl, int[] reachStart, ContinentLake[] lakes) {
+		if (!readable(version)) throw new IllegalArgumentException("unsupported continent guide version " + version);
+		this.version = version; this.lakes = lakes.clone(); this.lakeIndex = new ContinentLakeIndex(this.lakes);
+		double maxReach = 0;
+		for (float width : rw) maxReach = Math.max(maxReach, width / 2 + ContinentShaping.waterBank(width));
+		riverBucketReach = version < 3 ? 1 : Math.max(1, (int) Math.ceil(maxReach / BUCKET));
 		this.seed = seed; this.xs = xs.clone(); this.zs = zs.clone(); this.x0 = x0; this.z0 = z0; this.nx = nx; this.nz = nz; this.cell = cell;
 		this.coast = coast; this.ero = ero; this.vb = vb; this.tb = tb; this.lift = lift; this.slide = slide;
 		this.rx = rx; this.rz = rz; this.rw = rw; this.rl = rl; this.reachStart = reachStart.length == 0 ? new int[]{0} : reachStart;
@@ -68,9 +84,16 @@ public final class ContinentGuide {
 		near = new boolean[nx * nz];
 		double half = cell * Math.sqrt(0.5);
 		for (int i = 0; i < rx.length; i++) {
-			double r = rw[i] / 2 + BANK_REACH + half + 1;
+			double r = rw[i] / 2 + (version < 3 ? BANK_REACH : ContinentShaping.waterBank(rw[i])) + half + 1;
 			int ix0 = (int) Math.floor((rx[i] - r - x0) / cell), ix1 = (int) Math.floor((rx[i] + r - x0) / cell);
 			int iz0 = (int) Math.floor((rz[i] - r - z0) / cell), iz1 = (int) Math.floor((rz[i] + r - z0) / cell);
+			for (int z = Math.max(0, iz0); z <= Math.min(nz - 1, iz1); z++)
+				for (int x = Math.max(0, ix0); x <= Math.min(nx - 1, ix1); x++) near[z * nx + x] = true;
+		}
+		for (ContinentLake l : this.lakes) {
+			double r = l.reach() + half + 1;
+			int ix0 = (int) Math.floor((l.x - r - x0) / cell), ix1 = (int) Math.floor((l.x + r - x0) / cell);
+			int iz0 = (int) Math.floor((l.z - r - z0) / cell), iz1 = (int) Math.floor((l.z + r - z0) / cell);
 			for (int z = Math.max(0, iz0); z <= Math.min(nz - 1, iz1); z++)
 				for (int x = Math.max(0, ix0); x <= Math.min(nx - 1, ix1); x++) near[z * nx + x] = true;
 		}
@@ -129,23 +152,64 @@ public final class ContinentGuide {
 		int bx = (int) Math.floor(x / BUCKET) - bx0, bz = (int) Math.floor(z / BUCKET) - bz0;
 		double best = Double.MAX_VALUE;
 		int bi = -1;
-		for (int dz = -1; dz <= 1; dz++) {
+		for (int dz = -riverBucketReach; dz <= riverBucketReach; dz++) {
 			int zz = bz + dz;
 			if (zz < 0 || zz >= bnz) continue;
-			for (int dx = -1; dx <= 1; dx++) {
+			for (int dx = -riverBucketReach; dx <= riverBucketReach; dx++) {
 				int xx = bx + dx;
 				if (xx < 0 || xx >= bnx) continue;
 				int b = zz * bnx + xx;
 				for (int q = bStart[b], e = bStart[b + 1]; q < e; q++) {
 					int i = bIdx[q];
 					double ddx = rx[i] - x, ddz = rz[i] - z, d = ddx * ddx + ddz * ddz;
-					if (d < best || (d == best && i < bi)) { best = d; bi = i; }
+					if (version >= 3 && bi >= 0) {
+						double limit = best + rw[i] / 2;
+						if (limit < 0 || d > limit * limit) continue;
+					}
+					double score = version < 3 ? d : Math.sqrt(d) - rw[i] / 2;
+					if (score < best || (score == best && i < bi)) { best = score; bi = i; }
 				}
 			}
 		}
 		if (bi < 0) return false;
-		out[0] = Math.sqrt(best); out[1] = rw[bi]; out[2] = rl[bi];
+		out[0] = version < 3 ? Math.sqrt(best) : Math.hypot(rx[bi] - x, rz[bi] - z); out[1] = rw[bi]; out[2] = rl[bi];
 		return true;
+	}
+
+	public boolean hasWater() { return hasRivers() || lakes.length > 0; }
+	public boolean nearWater(double x, double z) { return nearRiver(x, z); }
+	public int lakes() { return lakes.length; }
+	public ContinentLake lake(int index) { return lakes[index]; }
+
+	/**
+	 * Shared v3 river/lake column: {signed shore distance (negative in water), bed Y, integer water level,
+	 * bank reach, bank rim rise, kind (1 river, 2 lake)}. No world reads or temporary allocations.
+	 * Lake interiors have one level; the river wins outside the lake to cut its outlet through the rim.
+	 */
+	public boolean water(double x, double z, double[] out) {
+		if (out.length < 6) throw new IllegalArgumentException("water scratch requires six values");
+		if (!nearWater(x, z)) return false;
+		boolean found = river(x, z, out);
+		if (found) {
+			double distance = out[0], width = out[1], level = Math.floor(Math.max(63, out[2]));
+			double edge = distance - width / 2, bank = version < 3 ? BANK_REACH : ContinentShaping.waterBank(width);
+			found = edge < bank;
+			out[0] = edge; out[1] = version < 3 ? ContinentShaping.bedY(level, width) : ContinentShaping.waterBed(level, width, distance);
+			out[2] = level; out[3] = bank; out[4] = 0; out[5] = 1;
+		}
+		int b = lakeIndex.bucket(x, z);
+		if (b >= 0) for (int q = lakeIndex.start[b]; q < lakeIndex.start[b + 1]; q++) {
+			ContinentLake l = lakes[lakeIndex.indices[q]];
+			double edge = l.edge(x, z);
+			if (edge >= l.shore) continue;
+			if (edge < 0 || !found || (out[0] >= 0 && edge / l.shore < out[0] / out[3])) {
+				double bed = l.bed(edge);
+				if (edge < 0 && found && out[0] < 0 && out[2] == l.level) bed = Math.min(bed, out[1]);
+				out[0] = edge; out[1] = bed; out[2] = l.level; out[3] = l.shore; out[4] = l.rim; out[5] = 2;
+				found = true;
+			}
+		}
+		return found;
 	}
 
 	// ---- river course access (offline checks, tests)
@@ -160,12 +224,12 @@ public final class ContinentGuide {
 
 	/** Approximate memory (bytes): fields, river points, buckets and flags. */
 	public long bytes() {
-		return 6L * 4 * coast.length + 16L * rx.length + 4L * (bStart.length + bIdx.length + reachStart.length) + near.length;
+		return 6L * 4 * coast.length + 16L * rx.length + 4L * (bStart.length + bIdx.length + reachStart.length) + near.length + 88L * lakes.length + lakeIndex.bytes();
 	}
 
 	public void write(DataOutputStream o) throws IOException {
 		o.writeInt(MAGIC);
-		o.writeInt(VERSION);
+		o.writeInt(version);
 		o.writeLong(seed);
 		o.writeInt(xs.length);
 		for (int i = 0; i < xs.length; i++) { o.writeDouble(xs[i]); o.writeDouble(zs[i]); }
@@ -175,6 +239,7 @@ public final class ContinentGuide {
 		for (int i = 0; i < rx.length; i++) { o.writeFloat(rx[i]); o.writeFloat(rz[i]); o.writeFloat(rw[i]); o.writeFloat(rl[i]); }
 		o.writeInt(reachStart.length);
 		for (int v : reachStart) o.writeInt(v);
+		if (version >= 3) { o.writeInt(lakes.length); for (ContinentLake l : lakes) l.write(o); }
 	}
 
 	/** Reads a guide; null when the file is another version (the caller keeps that file and generates nothing new from it). */
@@ -201,12 +266,24 @@ public final class ContinentGuide {
 		if (nr < 1 || nr > np + 1) throw new IOException("bad reach count " + nr);
 		int[] rs = new int[nr];
 		for (int i = 0; i < nr; i++) rs[i] = in.readInt();
-		return new ContinentGuide(seed, xs, zs, x0, z0, nx, nz, cell, f[0], f[1], f[2], f[3], f[4], f[5], rx, rz, rw, rl, rs);
+		ContinentLake[] lakes = new ContinentLake[0];
+		if (ver >= 3) {
+			int nl = in.readInt();
+			if (nl < 0 || nl > 64) throw new IOException("bad lake count " + nl);
+			lakes = new ContinentLake[nl];
+			for (int i = 0; i < nl; i++) lakes[i] = ContinentLake.read(in);
+			for (int i = 0; i < np; i++) if (!Float.isFinite(rx[i]) || !Float.isFinite(rz[i]) || !Float.isFinite(rw[i])
+					|| !Float.isFinite(rl[i]) || rw[i] < 1 || rw[i] > 256 || rl[i] < 63 || rl[i] > 319)
+				throw new IOException("invalid v3 river point " + i);
+			if (rs[0] != 0 || rs[nr - 1] != np) throw new IOException("invalid river reach endpoints");
+			for (int i = 1; i < nr; i++) if (rs[i] < rs[i - 1]) throw new IOException("unordered river reaches");
+		}
+		return new ContinentGuide(ver, seed, xs, zs, x0, z0, nx, nz, cell, f[0], f[1], f[2], f[3], f[4], f[5], rx, rz, rw, rl, rs, lakes);
 	}
 
 	@Override
 	public String toString() {
-		return String.format("continent guide v%d %dx%d every %.0f, %d river points in %d reaches, %.1f MB", VERSION, nx, nz, cell,
+		return String.format("continent guide v%d %dx%d every %.0f, %d river points in %d reaches, %.1f MB", version, nx, nz, cell,
 				rx.length, reaches(), bytes() / 1048576.0);
 	}
 }

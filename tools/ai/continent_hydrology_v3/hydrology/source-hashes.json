@@ -1,0 +1,26 @@
+{
+  "javaRelease": 17,
+  "seeds": [
+    "12345",
+    "42",
+    "-174"
+  ],
+  "sources": {
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuide.java": "a6431464554c57c55ab28414d74f393555aed90b9e5e4069b61e92696491c2a1",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuideBuilder.java": "200ac099bb5072f3314bd7a7a4d9be6cc727a12041fcffc5db8aa0c6c24cc30e",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentShaping.java": "16f059ee5df818845f35d16af43525e8c45a5a9e51bdb0004762ce9510852a0e",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/GuideMath.java": "52811b16e64819cb8df5375ca3c259aa0a587b5a077f2685f242decdc5948281",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLake.java": "1c6673701d86d678029562dd0135053b18cd90849eb125d66d4a5135c4164885",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLakeIndex.java": "197cba6d72ed1e8ea9018a9ac44e4aed9cf6bb9145919adae89d777623d346b2",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLakePlan.java": "35e5cb35fd48d9b06d6375cc1f2427ed1caa01a74aae2d0980659f6b8ebf31a2",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentHydrologyBuilder.java": "e2083273c8145eb37529860a68642dd535bae8531cf7e4a7b658baf13f82c9bd",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignSingleZone.java": "55bd74cd92be45a3bfae528346d66e28378ce5d0c8d395ba3c3ebeaecd5c20b7",
+    "src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneFieldConstants.java": "4a3a2eade8a41ba4b4e1716576aa3c2e4af6f29e1418425575bce45bb467fea0",
+    "tools/ai/continent_hydrology_v3/hydrology/GuideHydrologyChecks.java": "46e4047a471a169d7fa94c7b965b71aaf1814875adbebc9efd9e79232e1b635b"
+  },
+  "sourcesUnchangedDuringRun": true,
+  "minecraftRuntime": false,
+  "syntheticGroundFixture": true,
+  "worldInstallationBridge": "package com.yourname.radaraddon.worldgen.continent; public final class ContinentTerrain { public static void set(ContinentGuide g) {} }\n",
+  "exitCode": 0
+}
