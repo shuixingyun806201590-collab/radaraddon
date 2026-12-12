@@ -10,28 +10,36 @@ public final class DhGroundAsker {
 	public final ConcurrentLinkedQueue<DhGroundTile> ready = new ConcurrentLinkedQueue<>();
 	public final AtomicInteger waiting = new AtomicInteger();
 	/** FAR-MESH truth: the coloured tiles sent it lately (the latest SENT_KEPT), read again for truth while near; sent again when they gain. Server thread. */
-	public final java.util.LinkedHashSet<Long> sentColoured = new java.util.LinkedHashSet<>();
 	public static final int SENT_KEPT = 4096;
 	public final DhGroundTruthCache.Pushes pushes = new DhGroundTruthCache.Pushes();
 	public int truthCursor;
-	// Server-thread scratch. Refill from the live insertion order; no stale snapshot or per-scan array.
-	private long[] sentScratch = new long[0];
-	long[] sentSnapshot() {
-		int size=sentColoured.size();
-		if(sentScratch.length<size) sentScratch=new long[Math.max(size, Math.max(16,sentScratch.length*2))];
-		int i=0;
-		for(long key:sentColoured) sentScratch[i++]=key;
-		return sentScratch;
+	// Server thread only. Both scans use logical indices from oldest to newest.
+	private final java.util.HashSet<Long> sentKeys = new java.util.HashSet<>();
+	private long[] order;
+	private int first;
+	int sentCount() { return sentKeys.size(); }
+	long sentAt(int index) { return order[(first + index) % SENT_KEPT]; }
+	void clearSent() {
+		sentKeys.clear();
+		first = 0;
 	}
 
 	public void sent(long key) {
-		sentColoured.remove(key);
-		sentColoured.add(key);
-		if (sentColoured.size() > SENT_KEPT) {
-			java.util.Iterator<Long> it = sentColoured.iterator();
-			it.next();
-			it.remove();
+		if (order == null) order = new long[SENT_KEPT];
+		int size = sentKeys.size();
+		if (!sentKeys.add(key)) {
+			// Refresh recency on resend. Only the newer suffix moves.
+			int index = size - 1;
+			while (sentAt(index) != key) index--;
+			for (; index < size - 1; index++)
+				order[(first + index) % SENT_KEPT] = sentAt(index + 1);
+			size--;
+		} else if (size == SENT_KEPT) {
+			sentKeys.remove(order[first]);
+			first = (first + 1) % SENT_KEPT;
+			size--;
 		}
+		order[(first + size) % SENT_KEPT] = key;
 	}
 	/** The world (its name, hashed) the tiles in `ready` are of; another world, and they are dropped. */
 	public volatile int world;
