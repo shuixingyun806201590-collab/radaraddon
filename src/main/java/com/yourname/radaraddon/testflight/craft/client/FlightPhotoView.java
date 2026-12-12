@@ -19,8 +19,6 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid="radaraddon", value=Dist.CLIENT)
 public final class FlightPhotoView {
     private static final FlightPhotoMotion motion = new FlightPhotoMotion();
-    private static int tenth = -1;
-    private static String magnification = "";
     private FlightPhotoView() {}
 
     static void reset() { motion.reset(); }
@@ -98,22 +96,8 @@ public final class FlightPhotoView {
             int warm = tint(0xFFFFBB69, blend);
             g.fill(0,0,w,t,shade); g.fill(0,b,w,h,shade);
             g.fill(0,t,l,b,shade); g.fill(r,t,w,b,shade);
-            int len = Math.max(9,side/16);
-            for (int i=0; i<4; i++) {
-                int x=(i&1)==0?l:r, y=i<2?t:b, dx=x==l?1:-1, dy=y==t?1:-1;
-                int ink=i==0?warm:ivory;
-                g.fill(x,y,x+dx*len,y+dy,ink);
-                g.fill(x,y,x+dx,y+dy*len,ink);
-            }
-            int z=(int)Math.round(motion.zoom(now)*10);
-            if (z!=tenth) { tenth=z; magnification=(z/10)+"."+(z%10)+"x"; }
-            g.drawString(mc.font,"WING   /   R",l,t-11,ivory,true);
-            g.drawString(mc.font,magnification,r-mc.font.width(magnification),t-11,warm,true);
-            double mark=4*Math.log(z/10.)/Math.log(2);
-            for(int i=0;i<=8;i++){
-                int x=l+i*5;
-                g.fill(x,b+4,x+3,b+(i%4==0?9:7),i<=mark?warm:tint(0x738C9FA8,blend));
-            }
+            if (blend >= .10) com.yourname.radaraddon.client.eo.FlightPhotoFrame.draw(
+                    g, mc.font, l, t, side, motion.zoom(now), ivory, warm);
         }
         if (hold >= .10) {
             int y=Math.min(h-4,b+13);

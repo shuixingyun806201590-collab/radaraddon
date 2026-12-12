@@ -16,8 +16,14 @@ public final class FlightPhotoCheck {
             last=amount;
         }
         assert last==1;
+        p.scroll(.25,start+450*ms);
+        p.scroll(.5,start+460*ms);
+        assert p.zoom(start+470*ms)==1;
+        p.scroll(.25,start+480*ms);
+        assert p.zoom(start+490*ms)>1;
         p.scroll(100,start+500*ms);
         p.scroll(Double.NaN,start+501*ms);
+        for(int i=502;i<4000;i+=16)p.zoom(start+i*ms);
         double angle=p.fov(90,start+4000*ms);
         assert Math.abs(Math.tan(Math.toRadians(angle/2))-.25)<1e-9;
         start+=5000*ms;

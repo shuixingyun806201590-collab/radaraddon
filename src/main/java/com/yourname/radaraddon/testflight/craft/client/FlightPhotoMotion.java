@@ -1,16 +1,19 @@
 package com.yourname.radaraddon.testflight.craft.client;
 
+import com.yourname.radaraddon.client.eo.EoCameraMath;
+
 /** Client-only gesture and optics. All times are monotonic nanoseconds. */
 final class FlightPhotoMotion {
     static final long HOLD = 1_500_000_000L;
     private long pressed, transition, lastZoom;
     private boolean holding, consumed;
-    private double start, steps, lens;
+    private double start, steps, remainder, lens = 1;
     boolean selected;
 
     void reset() {
         selected = holding = consumed = false;
-        start = steps = lens = 0;
+        start = steps = remainder = 0;
+        lens = 1;
         transition = lastZoom = 0;
     }
 
@@ -35,7 +38,8 @@ final class FlightPhotoMotion {
             start = blend(now);
             selected = !selected;
             transition = now;
-            if (selected && start == 0) steps = lens = 0;
+            remainder = 0;
+            if (selected && start == 0) { steps = 0; lens = 1; }
             lastZoom = now;
         }
         return false;
@@ -54,14 +58,16 @@ final class FlightPhotoMotion {
     void scroll(double delta, long now) {
         if (!selected || !Double.isFinite(delta)) return;
         zoom(now);
-        steps = Math.max(0, Math.min(8, steps + delta));
+        double[] movement = EoCameraMath.wheelSteps(remainder, delta);
+        remainder = movement[1];
+        steps = Math.max(0, Math.min(8, steps + movement[0]));
     }
 
     double zoom(long now) {
-        double dt = Math.max(0, (now - lastZoom) / 1e9);
-        lens += (steps - lens) * -Math.expm1(-dt / .105);
+        double dt = EoCameraMath.deltaSeconds(lastZoom, now);
+        lens = EoCameraMath.smoothZoomLog(lens, Math.pow(2, steps / 4), dt);
         lastZoom = now;
-        return Math.pow(2, lens * blend(now) / 4);
+        return Math.pow(lens, blend(now));
     }
 
     double fov(double degrees, long now) {
