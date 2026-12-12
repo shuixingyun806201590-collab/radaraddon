@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.campaign;
 
+import com.yourname.radaraddon.campaign.soldier.MotorSquad;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.city.CityParams;
 import com.yourname.radaraddon.campaign.city.CityPlan;
@@ -325,17 +326,24 @@ public final class CampaignCitySiege {
 
     /** The defenders queued when a siege begins: soldier squads into the sectors (SiegeCity.garrisonSquads) and the garrison's
      *  tanks to the square (SiegeDirector.garrison, for S5). The ground side takes them off the queues like the director's orders. */
+    public static boolean motorized(ServerLevel l,int slot) {
+        return slot>=0 && OperationBoard.get(l).active()==slot && CityCorps.forTown(slot)==CityCorps.MOTORIZED;
+    }
+
     private static void garrison(ServerLevel l, CampaignSavedData d, int slot, SiegeCity city, SiegeSectors sec, int inTown) {
         int players = Math.max(1, inTown);
         int soldiers = 0;
+        boolean motor=motorized(l,slot);
         if (infantry != null && infantry.available(l, slot)) {
             for (int[] sq : city.garrisonSquads()) {
                 SiegeZone t = sec.zones.get(sq[0]);
-                infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot, 0, sq[1], sq[0], t.x + .5, t.z + .5, d.clock));
-                soldiers += sq[1];
+                int size=motor?MotorSquad.SIZE:sq[1];
+                infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot, motor?MotorSquad.ORDER:0, size, sq[0], t.x + .5, t.z + .5, d.clock));
+                soldiers += size;
+                if (motor && soldiers>=MotorSquad.LIMIT) break;
             }
         }
-        if(OperationBoard.get(l).active()==slot&&CityCorps.forTown(slot)==CityCorps.MOTORIZED)return;
+        if(motor)return;
         int sq = city.squareSector(), tanks = SiegeDirector.garrison(players, city.capital);
         if (sq >= 0) {
             SiegeZone t = sec.zones.get(sq);
@@ -708,6 +716,7 @@ public final class CampaignCitySiege {
         SiegeCity city = CITY[slot];
         SiegeSectors sec = SECTORS[slot];
         StringBuilder b = new StringBuilder();
+        if(motorized(l,slot)&&infantry!=null)b.append("摩托化部队 · 13 人班 · 在场 ").append(infantry.alive(l,slot)).append("/").append(MotorSquad.LIMIT).append("\n");
         if(board.active()==slot)b.append(board.status()).append("\n");
         b.append("§e").append(townName(cd, slot)).append("（城位 ").append(slot).append("）攻城 ").append(Math.round(city.clock) / 60).append(" 分钟")
                 .append(city.paused() ? "（暂停）" : "").append("，已占 ").append(city.held()).append("/").append(city.sectors)
@@ -793,14 +802,13 @@ public final class CampaignCitySiege {
         in.liveTanks = CampaignSiegeTanks.BOARD.liveTanks(slot);
         in.infantry = infantry != null && infantry.available(l, slot);
         in.liveInfantry = infantry != null ? infantry.alive(l, slot) : 0;
-        if(OperationBoard.get(l).active()==slot&&CityCorps.forTown(slot)==CityCorps.MOTORIZED){
+        if(motorized(l,slot)){
             int sector=in.frontTarget;
-            int count=Math.min(SiegeDirector.SQUAD_MAX,SiegeDirector.INFANTRY_CAP-in.liveInfantry);
-            if(in.infantry&&sector>=0&&sector<city.sectors&&count>=SiegeDirector.SQUAD_MIN
+            if(in.infantry&&sector>=0&&sector<city.sectors&&MotorSquad.room(in.liveInfantry)
                     &&!inTown.isEmpty()&&((int)city.clock)%45<5&&city.clock>=45
                     &&infantryOrders.stream().noneMatch(q->q.town==slot)){
                 SiegeZone t=sec.zones.get(sector);
-                infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot,0,count,sector,t.x+.5,t.z+.5,d.clock));
+                infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot,MotorSquad.ORDER,MotorSquad.SIZE,sector,t.x+.5,t.z+.5,d.clock));
             }
             return;
         }

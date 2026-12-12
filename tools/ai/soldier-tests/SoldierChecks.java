@@ -22,9 +22,26 @@ public final class SoldierChecks {
         else { fail++; System.out.println("FAIL " + what); }
     }
 
+    static void motor() {
+        Map<String,Integer> roles=new HashMap<>();
+        for(int i=0;i<MotorSquad.SIZE;i++) roles.merge(MotorSquad.role(i),1,Integer::sum);
+        check(roles.equals(Map.of("队长",1,"火箭筒兵",4,"机枪手",3,"枪榴弹兵",3,"步枪兵",2)),"motor: exact roster");
+        check(MotorSquad.room(0)&&MotorSquad.room(13)&&!MotorSquad.room(14)&&!MotorSquad.room(26),"motor: full groups only");
+        SoldierGround floor=new SoldierGround(){
+            public boolean solid(int x,int y,int z){return false;}
+            public boolean standable(int x,int y,int z){return x>=0&&x<5&&z>=0&&z<5;}
+        };
+        int[][] cells=MotorSquad.cells(floor,0,0,0);
+        Set<String> occupied=new HashSet<>();
+        for(int[] pair:cells) occupied.add(Arrays.toString(pair));
+        check(occupied.size()==13,"motor: unique positions");
+        check(MotorSquad.cells(floor,-4,0,-4)==null,"motor: wait for space");
+    }
+
     public static void main(String[] a) throws Exception {
         root = Path.of(a.length > 0 ? a[0] : ".");
         Set<String> only = new HashSet<>(Arrays.asList(a).subList(Math.min(1, a.length), a.length));
+        if (only.isEmpty() || only.contains("motor")) motor();
         if (only.isEmpty() || only.contains("brain")) brain();
         if (only.isEmpty() || only.contains("gun")) gun();
         if (only.isEmpty() || only.contains("shot")) shot();

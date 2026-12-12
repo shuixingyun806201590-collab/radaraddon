@@ -812,7 +812,8 @@ public final class SoldierBrainGoal extends Goal {
 
     /** SOLDIER-2b: this member's spot at the squad's patrol point (formation offset), on a standable cell; null if none. */
     private Vec3 patrolAt(ServerLevel l, double[] wp) {
-        double[] off = SoldierSquads.offset(body.member(), SoldierSquads.MAX);
+        SoldierSquad group=body.group().squad(body);
+        double[] off = SoldierSquads.offset(body.member(), group==null?SoldierSquads.MAX:Math.max(SoldierSquads.MAX,group.size));
         double x = wp[0] + off[0], z = wp[1] + off[1];
         for (int t = 0; t < 3; t++) {
             double y = groundY(l, x, z);

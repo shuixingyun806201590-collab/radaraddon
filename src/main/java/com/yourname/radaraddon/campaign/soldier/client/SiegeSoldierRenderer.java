@@ -109,6 +109,14 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
     }
 
     @Override
+    protected boolean shouldShowName(SoldierMob soldier) {
+        if (soldier.hasCustomName())
+            return entityRenderDispatcher.crosshairPickEntity == soldier
+                && entityRenderDispatcher.distanceToSqr(soldier) <= 32*32;
+        return super.shouldShowName(soldier);
+    }
+
+    @Override
     public void render(SoldierMob soldier, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
         int kind = soldier.kind();
         float since = soldier.tickCount - soldier.clientChanged() + partial;

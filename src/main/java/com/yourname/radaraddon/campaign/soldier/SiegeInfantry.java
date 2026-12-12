@@ -204,7 +204,7 @@ public final class SiegeInfantry {
                 continue;
             }
             if (!spawnSquad(l, o, sec, false)) park(o);
-            spawned++;
+            spawned += o.kind==MotorSquad.ORDER ? SoldierRoster.PER_SECOND : 1;
         }
         if (l.getGameTime() % RETRY == 3) retryWaiting(l, spawned);
         objectives(l, l.getGameTime());
@@ -230,7 +230,7 @@ public final class SiegeInfantry {
             for (int n = q.size(); n > 0 && spawned < SoldierRoster.PER_SECOND; n--) {
                 CampaignSiegeInfantryOrder o = q.pollFirst();
                 if (!spawnSquad(l, o, sec, true)) q.addLast(o);
-                spawned++;
+                spawned += o.kind==MotorSquad.ORDER ? SoldierRoster.PER_SECOND : 1;
             }
         }
     }
@@ -252,11 +252,19 @@ public final class SiegeInfantry {
         int players = SoldierWhere.count(SoldierPlayers.points(l, near), o.x, o.z, IN_TOWN);
         boolean vehicles = false;
         for (ServerPlayer p : near) if (CampaignIntel.playerShip(p) != 0 && !CampaignIntel.airborne(l, p)) vehicles = true;
-        int[] kinds = SoldierRoster.squad(o.count, players, alive(o.town), flying, vehicles);
+        boolean motor = o.kind==MotorSquad.ORDER;
+        int[] kinds = motor ? MotorSquad.roster(alive(o.town)) : SoldierRoster.squad(o.count, players, alive(o.town), flying, vehicles);
         int squad = ++squads, made = 0;
         int[] why = new int[WHY.length];
         BlockPos at = kinds.length == 0 ? null : spawnPoint(l, o.town, sec, o.sector, near, why);
-        if (at != null) for (int i = 0; i < kinds.length; i++) if (spawn(l, o, kinds[i], squad, i, kinds.length, at)) made++;
+        if (at != null && motor) {
+            int[][] spots = MotorSquad.cells(new SoldierWorld(l),at.getX(),at.getY(),at.getZ());
+            if (spots==null) return false;
+            for (int i=0;i<kinds.length;i++) {
+                BlockPos pos=new BlockPos(spots[i][0],at.getY(),spots[i][1]);
+                if (spawn(l,o,kinds[i],squad,i,kinds.length,pos)) made++;
+            }
+        } else if (at != null) for (int i = 0; i < kinds.length; i++) if (spawn(l, o, kinds[i], squad, i, kinds.length, at)) made++;
         if (kinds.length == 0) {
             RadarAddonMod.LOGGER.info("[Siege] town {} infantry squad {}: none spawned -> sector {} (town full: {} alive)", o.town, squad, o.sector, alive(o.town));
             return true;
@@ -602,10 +610,13 @@ public final class SiegeInfantry {
         for (int i = 0; i < n; i++) { kinds[i] = sec.zones.get(i).kind; holder[i] = CampaignCitySiege.holder(town, i); }
         long clock = CampaignSavedData.get(l).clock;
         int soldiers = 0;
+        boolean motor=CampaignCitySiege.motorized(l,town);
         for (int[] sq : SoldierRoster.resumeGarrison(kinds, holder, SiegeZone.SQUARE)) {
             SiegeZone z = sec.zones.get(sq[0]);
-            CampaignCitySiege.infantryOrders.addLast(new CampaignSiegeInfantryOrder(town, 0, sq[1], sq[0], z.x + .5, z.z + .5, clock));
-            soldiers += sq[1];
+            int size=motor?MotorSquad.SIZE:sq[1];
+            CampaignCitySiege.infantryOrders.addLast(new CampaignSiegeInfantryOrder(town, motor?MotorSquad.ORDER:0, size, sq[0], z.x + .5, z.z + .5, clock));
+            soldiers += size;
+            if (motor && soldiers>=MotorSquad.LIMIT) break;
         }
         RadarAddonMod.LOGGER.info("[Siege] town {} resumed with no soldiers (not saved / siege older than its garrison): garrison of {} queued again", town, soldiers);
     }
@@ -615,7 +626,8 @@ public final class SiegeInfantry {
         if (s == null) return false;
         double[] off = SoldierSquads.offset(i, n);
         // members side by side round the spawn cell, each on a cell a soldier can stand in (else on the spawn cell itself)
-        int bx = at.getX() + (i % 3 - 1), bz = at.getZ() + (i / 3);
+        boolean motor=o.kind==MotorSquad.ORDER;
+        int bx = at.getX() + (motor?0:i % 3 - 1), bz = at.getZ() + (motor?0:i / 3);
         if (!new SoldierWorld(l).standable(bx, at.getY(), bz)) { bx = at.getX(); bz = at.getZ(); }
         double x = bx + .5, z = bz + .5;
         float yaw = (float) (Mth.atan2(o.z - z, o.x - x) * Mth.RAD_TO_DEG) - 90f;
@@ -623,6 +635,7 @@ public final class SiegeInfantry {
         s.yBodyRot = yaw;
         s.yHeadRot = yaw;
         s.setKind(kind);
+        if (motor) s.setCustomName(net.minecraft.network.chat.Component.literal("摩托化 · "+MotorSquad.role(i)));
         s.town = o.town;
         s.squad = squad;
         s.member = i;
