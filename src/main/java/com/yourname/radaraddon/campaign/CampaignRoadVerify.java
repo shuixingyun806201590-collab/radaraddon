@@ -47,6 +47,11 @@ final class CampaignRoadVerify {
         if (OWNERS[zone] != null) CampaignConstruction.release(l, OWNERS[zone]);
     }
 
+    static void yieldLocal(ServerLevel level,int zone){
+        if(OWNERS[zone]!=null && WAIT_SINCE[zone]!=0)CampaignConstruction.release(level,OWNERS[zone]);
+        WAIT_SINCE[zone]=0;
+    }
+
     /** May the builder work on this edge: started already (old saves too), or verified. */
     static boolean allowed(int zone, RoadEdge e) {
         return verifier(zone).allowed(e);

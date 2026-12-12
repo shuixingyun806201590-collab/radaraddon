@@ -168,7 +168,18 @@ public final class CampaignRoads {
         }
         // RD-4: one section a tick is generated virtually on the real ground before its edge may be built
         // RD-5: verification runs while another zone plans (it waited for all four, ~10 min, before anything was built)
-        if (on && !l.players().isEmpty()) CampaignRoadVerify.tick(l, d, rd, now);
+        if (on && !l.players().isEmpty()) {
+            boolean local=false;
+            for(int z=0;z<ZONES;z++){
+                if(!rd.build[z]||UNDO[z]||REPLAN_REQUIRED[z]||rd.graphs[z]==null)continue;
+                local|=builder(z).selectLocal(l,d,rd.graphs[z]);
+            }
+            // Verification shares a single lease queue across all zones. A paused verifier
+            // must not retain the active footprint while the road behind it is waiting.
+            if(local){
+                for(int z=0;z<ZONES;z++)CampaignRoadVerify.yieldLocal(l,z);
+            }else CampaignRoadVerify.tick(l,d,rd,now);
+        }
         // RD-3 round 9: craters in the roads get a road crew, then a repair
         if (on && now % 20 == 0) CampaignRoadCraters.tick(l, rd, now);
         // RD-11: earth the roads laid on bamboo, sugar cane and cactus (the ground probe took their tops for the ground) taken away
@@ -194,7 +205,7 @@ public final class CampaignRoads {
                 if (ground == null) ground = new CampaignRoadGround(l);
                 boolean[] dirty = {false};
                 final int zone = z;
-                budget -= b.tick(l, rd.graphs[z], journal(l, z), ground, budget, dirty, edge -> CampaignRoadVerify.allowed(zone, edge));
+                budget -= b.tick(l, rd.graphs[z], journal(l, z), ground, budget, dirty, edge -> retained(zone,edge.id) && CampaignRoadVerify.allowed(zone, edge));
                 if (dirty[0]) rd.setDirty();
             }
             // RD-3 rebuild: what the old plan placed and the new one did not rewrite goes back to what it was, chunk by chunk once the
@@ -365,10 +376,15 @@ public final class CampaignRoads {
         RoadTerrain terrain = noise != null ? noise : new CampaignRoadLevelTerrain(l, area);
         RoadPlanner planner = new RoadPlanner(vs, previous, terrain, PARAMS.copy());
         made[0] = new CampaignRoadJob(zone, planner, noise != null ? worker : null, startedAt, new RoadPlanGuard(vs, area.nodeObstacles.toArray(new double[0][])));
+        if(previous!=null)for(RoadEdge e:previous.edges)if(e.usable())made[0].retained.add(e.id);
         job = made[0];
         RadarAddonMod.LOGGER.info("Campaign roads: planning zone {} ({} vertices, {}, {})", zone, vs.size(), noise != null ? "worker thread" : "server-thread slices", why);
         if (noise != null) worker.start();
         return "区 " + zone + " 开始规划：" + vs.size() + " 个节点，" + (noise != null ? "后台线程" : "主线程时间片") + "（" + why + "）";
+    }
+
+    static boolean retained(int zone,int edge){
+        return job==null || job.zone!=zone || job.retained.contains(edge);
     }
 
     private static void finishJob(ServerLevel l, CampaignRoadData rd) {

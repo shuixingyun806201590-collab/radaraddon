@@ -46,8 +46,11 @@ public final class CampaignClient {
             // 据点挖出的洞按半径动画（收缩 / 恢复），和服务器的 CampaignRegion.holes 同一份数据。
             for(Tag st:state.getList("sites",10)){CompoundTag s=(CompoundTag)st;if(s.getInt("zone")==r.id){double rad=siteRadius(s,now);if(rad>1)r.exclusions.add(new net.minecraft.world.phys.Vec3(s.getDouble("x"),rad,s.getDouble("z")));}}double[] xs=new double[12],ys=new double[12];
             for(int i=0;i<12;i++){xs[i]=w*.5+(r.x[i]/div-camX)*scale;ys[i]=h*.5+(r.z[i]/div-camZ)*scale;}
-            for(int y=0;y<h;y+=2){List<Double> intersections=new ArrayList<>();for(int i=0,j=11;i<12;j=i++)if((ys[i]>y)!=(ys[j]>y))intersections.add(xs[i]+(y-ys[i])*(xs[j]-xs[i])/(ys[j]-ys[i]));Collections.sort(intersections);
-                for(int i=0;i+1<intersections.size();i+=2){int left=Math.max(0,(int)Math.floor(intersections.get(i))),right=Math.min(w,(int)Math.ceil(intersections.get(i+1)));if(right>left)fillRegion(g,r,left,right,y,h,w,camX,camZ,scale,div);}}
+            g.drawManaged(()->{
+            double[] intersections=new double[12];
+            for(int y=0;y<h;y+=2){int count=0;for(int i=0,j=11;i<12;j=i++)if((ys[i]>y)!=(ys[j]>y))intersections[count++]=xs[i]+(y-ys[i])*(xs[j]-xs[i])/(ys[j]-ys[i]);java.util.Arrays.sort(intersections,0,count);
+                for(int i=0;i+1<count;i+=2){int left=Math.max(0,(int)Math.floor(intersections[i])),right=Math.min(w,(int)Math.ceil(intersections[i+1]));if(right>left)fillRegion(g,r,left,right,y,h,w,camX,camZ,scale,div);}}
+            });
         }
         for(Tag item:state.getList("convoys",10)){CompoundTag convoy=(CompoundTag)item;int px=(int)(w*.5+(convoy.getDouble("x")/div-camX)*scale),pz=(int)(h*.5+(convoy.getDouble("z")/div-camZ)*scale);if(px>=0&&px<w&&pz>=0&&pz<h){int color=convoy.getInt("alive")>0?0xffffad45:0xff888888;g.fill(px-3,pz-3,px+4,pz+4,color);g.drawString(mc.font,"车队 "+convoy.getInt("alive")+"/3",px+6,pz-4,color,false);}}
         float minPx=(float)(1.0/mc.getWindow().getGuiScale());

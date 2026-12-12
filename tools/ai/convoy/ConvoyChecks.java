@@ -43,6 +43,19 @@ public class ConvoyChecks {
   CampaignConvoy c=new CampaignConvoy();c.zone=0;c.edge=9;c.x=new int[256];c.y=new int[256];c.z=new int[256];
   for(int i=0;i<256;i++){c.x[i]=i;c.y[i]=80;}
   for(int i=0;i<3;i++){CampaignUnit u=new CampaignUnit(UUID.randomUUID(),1000+i,0,0,CampaignKind.TRUCK,c.point(100-i*30));c.vehicles.add(new CampaignConvoyVehicle(u,100-i*30));}
+  CampaignConvoy old=new CampaignConvoy();old.x=new int[1024];old.y=new int[1024];old.z=new int[1024];
+  for(int i=0;i<3;i++)old.vehicles.add(new CampaignConvoyVehicle(c.vehicles.get(i).unit,520-32*i));
+  check(CampaignConvoyRules.firstSection(old)==27,"e6 starts at rear buffer, not section zero");
+  check(CampaignConvoyRules.lastSection(old)==44,"e6 extends beyond lead");
+  for(var v:old.vehicles){
+   check((v.sample-16)/16>=CampaignConvoyRules.firstSection(old),"rear fully covered");
+   check((v.sample+52)/16<=CampaignConvoyRules.lastSection(old),"forward fully covered");
+  }
+  RoadLine line=new RoadLine();line.n=1024;line.x=old.x.clone();line.y=old.y.clone();line.z=old.z.clone();
+  check(CampaignConvoyRules.matches(line,old),"unchanged e6 accepted");
+  line.y[488]++;
+  check(!CampaignConvoyRules.matches(line,old),"same id with changed profile cannot be used");
+  check(CampaignConvoyRules.lastSection(c)==15,"window clipped to endpoint");
   var first=c.vehicles.get(0);first.unit.hp=23;first.unit.damage.put(UUID.randomUUID(),77.0);first.phase="LIVE";first.unit.shipId=44;first.anchor=1234;first.hull.putInt("schema",1);
   c.vehicles.get(1).unit.destroyed=true;c.vehicles.get(1).unit.settled=true;c.vehicles.get(1).unit.hp=0;
   CompoundTag saved=c.save();CampaignConvoy copy=CampaignConvoy.load(saved);

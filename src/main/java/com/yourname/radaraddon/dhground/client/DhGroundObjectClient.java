@@ -347,8 +347,16 @@ public final class DhGroundObjectClient {
         return chunks;
     }
 
+    private static Vec3 lastPrune;
+    private static int pruneRadius, pruneDelay;
     private static void prune() {
         int reach = DhGroundConfig.meshObjectsRadius();
+        // Keep the exact visibility checks. Eviction has a 64/128-block margin.
+        if(lastPrune!=null && reach==pruneRadius && pruneDelay++<9){
+            double dx=camera.x-lastPrune.x,dz=camera.z-lastPrune.z;
+            if(dx*dx+dz*dz<16*16)return;
+        }
+        lastPrune=camera;pruneRadius=reach;pruneDelay=0;
         Iterator<Map.Entry<Long, DhGroundObjectChunk>> cache = CACHE.entrySet().iterator();
         while (cache.hasNext()) {
             DhGroundObjectChunk chunk = cache.next().getValue();
@@ -356,11 +364,15 @@ public final class DhGroundObjectClient {
             cache.remove(); AUTHORITATIVE.remove(chunk.key()); cpuBytes -= bytes(chunk); evicted++;
             changed(group(chunk.chunkX, chunk.chunkZ));
         }
+        // Closing a VBO can stall the driver. Keep deferred groups accounted in LIVE and
+        // gpuBytes. prepareCoverage still excludes distant groups, makeRoom enforces the cap.
+        int retired=0;
         Iterator<Map.Entry<Long, DhGroundObjectLive>> live = LIVE.entrySet().iterator();
         while (live.hasNext()) {
             DhGroundObjectLive shown = live.next().getValue();
             if (nearGroup(shown.group, camera, reach + 64)) continue;
-            live.remove(); retire(shown);
+            if(retired>=2){lastPrune=null;break;}
+            live.remove(); retire(shown);retired++;
             if (hasMembers(shown.group)) { DIRTY.remove(shown.group); WAITING_ROOM.add(shown.group); }
             else { DIRTY.remove(shown.group); VERSIONS.remove(shown.group); WAITING_ROOM.remove(shown.group); }
         }
@@ -641,6 +653,7 @@ public final class DhGroundObjectClient {
     }
 
     private static void clearData() {
+        lastPrune=null;
         synchronized (GATE) {
             generation++;
             if (completed != null && completed.built != null) completed.built.release();

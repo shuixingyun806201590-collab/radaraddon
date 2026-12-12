@@ -77,6 +77,20 @@ public final class CampaignConstruction {
         }
         return workAllowed && System.nanoTime() < deadline;
     }
+    // Reuse both road slots for local sections. The city slot, write ceiling and shared
+    // time deadline still apply; no synchronous chunk generation.
+    static boolean localTurn(ServerLevel level) {
+        int tick=level.getServer().getTickCount();
+        boolean focused=hasFocus(level);
+        if((focused?Math.floorMod(tick,5)==4:Math.floorMod(tick,3)==2) || !enabled(level))return false;
+        if(workTick!=tick){
+            double ms=level.getServer().getAverageTickTime();
+            workTick=tick;
+            workAllowed=Double.isFinite(ms) && (ms<=36 || (ms<46 && tick%3==0));
+            deadline=System.nanoTime()+(ms<=24?2_000_000L:ms<=36?1_000_000L:400_000L);
+        }
+        return workAllowed && System.nanoTime()<deadline;
+    }
     static boolean turn(ServerLevel level, int lane) { int now=level.getServer().getTickCount();
         // Give focused roads two slices in five for verification and two for writes. City still gets a turn.
         int slot=hasFocus(level) ? switch(Math.floorMod(now,5)){case 0,2 -> 0;case 1,3 -> 1;default -> 2;} : Math.floorMod(now,3);
@@ -161,7 +175,9 @@ public final class CampaignConstruction {
             else for (UUID owner : Set.copyOf(batch.claims.keySet()))
                 if (batch.renewals.getOrDefault(owner, 0L) < tick) release(batch.level, owner);
         boolean focused=active!=null && hasFocus(active.level);
-        QUEUE.tick(tick, 1, focused && (!FlightWorkPressure.active() || tick%5==0) ? 36 : 24);
+        int ceiling=focused && (!FlightWorkPressure.active() || tick%5==0) ? 36 : 24;
+        if(focused && tick%10==0)ceiling=45;
+        QUEUE.tick(tick, 1, ceiling);
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;

@@ -30,6 +30,8 @@ final class CampaignRoadJob {
     final long startedNanos = System.nanoTime();
     final RoadPlanner planner;
     final RoadPlanGuard guard;
+    // Server-side snapshot. Never read the worker's mutable graph during construction.
+    final java.util.Set<Integer> retained=new java.util.HashSet<>();
     private final Thread thread;
     private volatile boolean done, failed;
     private volatile String error = "";

@@ -2,6 +2,22 @@ package com.yourname.radaraddon.campaign;
 
 /** Deterministic lifecycle gates, shared by the director and transition checks. */
 public final class CampaignConvoyRules {
+    // Old saves can contain nonuniform spacing. Sweep the actual convoy footprint
+    // continuously from the rearmost truck, then extend beyond the lead.
+    static int firstSection(CampaignConvoy convoy){
+        int first=Integer.MAX_VALUE;
+        for(var vehicle:convoy.vehicles)if(vehicle.unit.alive())first=Math.min(first,vehicle.sample);
+        return first==Integer.MAX_VALUE?-1:Math.max(0,first/16-1);
+    }
+    static int lastSection(CampaignConvoy convoy){
+        int last=-1;
+        for(var vehicle:convoy.vehicles)if(vehicle.unit.alive())last=Math.max(last,vehicle.sample);
+        return last<0?-1:Math.min((convoy.x.length-1)/16,last/16+12);
+    }
+    static boolean matches(com.yourname.radaraddon.campaign.road.RoadLine road,CampaignConvoy c){
+        return road.n==c.x.length && java.util.Arrays.equals(road.x,c.x)
+                && java.util.Arrays.equals(road.y,c.y) && java.util.Arrays.equals(road.z,c.z);
+    }
     public static final long QUIET_TICKS=6000;
     private CampaignConvoyRules(){}
     public static long quietSince(long now,long since,double distance,boolean projectile){

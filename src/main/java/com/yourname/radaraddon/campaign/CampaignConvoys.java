@@ -83,7 +83,8 @@ public final class CampaignConvoys {
         if(c.vehicles.stream().anyMatch(v->v.anchor!=0||v.build!=null||v.unit.shipId!=0||!v.unit.alive()||!v.phase.equals("VIRTUAL")))return;
         var graph=CampaignRoadData.get(l).graphs[c.zone];
         var edge=graph==null?null:graph.edge(c.edge);
-        if(edge!=null&&edge.usable()&&edge.blockedSections==0)return;
+        if(edge!=null&&edge.usable()&&edge.blockedSections==0
+                && CampaignConvoyRules.matches(CampaignRoads.builder(c.zone).line(edge),c))return;
         int start=chooseRoute(l,d,c);if(start<0)return;
         for(var v:c.vehicles){
             CampaignConstruction.release(l,v.unit.id);
@@ -190,7 +191,7 @@ public final class CampaignConvoys {
                 c.status="准备路面/实体化";
                 if(!roadReady(l,c,v.sample-16,v.sample+48)){var graph=CampaignRoadData.get(l).graphs[c.zone];
                     var route=graph==null?null:graph.edge(c.edge);
-                    u.diagnostic=route==null||!route.usable()?"原公路已改线":!CampaignRoadVerify.allowed(c.zone,route)?"等待校验 e"+c.edge+" "+CampaignRoadVerify.status(c.zone):"优先施工 e"+c.edge+" #"+v.sample/RoadSection.SECTION+" "+CampaignRoads.builder(c.zone).status();continue;}
+                    u.diagnostic=route==null||!route.usable()?"原公路已改线":!CampaignRoadVerify.settled(d,route.a)||!CampaignRoadVerify.settled(d,route.b)?"等待校验 e"+c.edge+" "+CampaignRoadVerify.status(c.zone):"优先施工 e"+c.edge+" #"+v.sample/RoadSection.SECTION+" "+CampaignRoads.builder(c.zone).status();continue;}
                 int x=(int)u.pos.x,z=(int)u.pos.z;
                 if(!CampaignConstruction.prepareBounds(l,u.id,x-24,z-24,x+24,z+24)||spawned||d.clock<v.retryAt||!CampaignConstruction.hasBudget(l))continue;
                 Vec3 direction=c.point(v.sample+8).subtract(c.point(v.sample));double yaw=Math.toDegrees(Math.atan2(-direction.x,direction.z));

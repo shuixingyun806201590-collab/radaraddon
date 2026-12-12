@@ -1683,6 +1683,12 @@ public final class HudRadarScope {
                                      float ownHdg, int azHalf, float beam, float scanRel,
                                      AirborneRadarBlockEntity.AirborneMode mode, double rangeM) {
         if (feed == null || feed.clutter == null) return;
+        if(feed.clutter.isEmpty())return;
+        g.drawManaged(() -> drawClutterBatch(g,L,feed,ownHdg,azHalf,beam,scanRel,mode,rangeM));
+    }
+
+    private static void drawClutterBatch(GuiGraphics g,HudRadarLayout L,SensorFeedCache.AirborneFeed feed,
+            float ownHdg,int azHalf,float beam,float scanRel,AirborneRadarBlockEntity.AirborneMode mode,double rangeM){
         boolean narrow = mode == AirborneRadarBlockEntity.AirborneMode.SCR
                 || mode == AirborneRadarBlockEntity.AirborneMode.STT;
         for (ClutterSample s : feed.clutter) {
