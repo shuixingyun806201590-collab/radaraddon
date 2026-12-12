@@ -35,6 +35,10 @@ public class TacticalRadioScreen extends Screen {
 
     private final BlockPos radio;
     private final Screen parent;
+    private int operationPoll;
+    @Override public void tick() {
+        if(operationPoll++%20==0) com.yourname.radaraddon.campaign.client.OperationView.poll();
+    }
     private final WorldMapView mapView = new WorldMapView();
     private boolean mapCentered;
     private boolean mapDragging;
@@ -180,6 +184,7 @@ public class TacticalRadioScreen extends Screen {
             RadioCopChrome.drawRangeAndCompass(g, this.font, mapX, mapY, mapW, mapH, mapView,
                     p.x, p.z, RadioNetMarksOverlay.ownshipYaw(minecraft));
         }
+        new com.yourname.radaraddon.campaign.client.OperationView(mapView,mapX,mapY,mapW,mapH).tactical(g);
         RadioNetMarksOverlay.draw(g, this.font, mapX, mapY, mapW, mapH, mapView,
                 selectedMarkCode, selectedStation, mouseX, mouseY);
         g.disableScissor();

@@ -1,0 +1,280 @@
+package com.yourname.radaraddon.campaign.client;
+
+import com.yourname.radaraddon.campaign.*;
+import com.yourname.radaraddon.client.worldmap.*;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.*;
+import net.minecraft.network.chat.Component;
+import java.util.*;
+import static com.yourname.radaraddon.campaign.OperationRequest.*;
+import static com.yourname.radaraddon.campaign.client.OperationView.*;
+import static com.yourname.radaraddon.client.screen.RadarGuiTheme.C_ACCENT;
+import static com.yourname.radaraddon.client.screen.RadarGuiTheme.C_AMBER;
+
+public final class OperationScreen extends Screen {
+    private static final int PAPER=0xffdfeae5,MUTED=0xff96aca7,BASE=0xff0c1618;
+    private static final String[] TOOLS={"选择","手绘","箭头","圆圈","矩形","文字","图章","擦除","撤销","全图"};
+    private static final int[] KINDS={0,INK,ARROW,RING,BOX,LABEL,STAMP,ERASE,UNDO,-1};
+    private static final String[] STAMPS={"集合","注意","运输","待命"};
+    private static final String[] LAYERS={"城市","公路","边界","标绘"};
+    private final boolean[] layers={true,true,true,true};
+    private final Screen parent;
+    private final BlockPos hall;
+    private final WorldMapView camera=new WorldMapView();
+    private OperationView map;
+    private EditBox text;
+    private int selected=-1,tool,stamp,side,rail,bar,counter;
+    private int[] stroke,anchor;
+    private boolean centered,pan,curve;
+    private long confirm;
+    public OperationScreen(Screen parent,BlockPos hall){
+        super(Component.literal("战略计划"));this.parent=parent;this.hall=hall;
+    }
+    @Override protected void init(){
+        side=width<470?109:148;
+        rail=width-side;bar=height-26;
+        map=new OperationView(camera,6,30,rail-12,bar-36);
+        text=addRenderableWidget(new EditBox(font,12,bar-30,Math.min(map.w-12,210),16,Component.literal("地图文字")));
+        text.setMaxLength(48);text.setVisible(false);anchor=null;stroke=null;
+        WorldMapEngine.INSTANCE.mapOpen=true;poll();
+    }
+    @Override public void tick(){
+        if(++counter%20==0)poll();
+        if(anchor!=null)text.tick();
+        if(!centered&&!atlas.getList("regions",11).isEmpty()){fit();centered=true;selected=target();}
+        if(selected>=0&&city(selected)==null)selected=-1;
+        if(target()<0&&tool!=0){tool=0;stroke=null;if(anchor!=null)finish(false);}
+    }
+    @Override public boolean isPauseScreen(){return false;}
+    @Override public void removed(){WorldMapEngine.INSTANCE.mapOpen=false;}
+    @Override public void onClose(){minecraft.setScreen(parent);}
+    private void fit(){
+        double x0=Double.MAX_VALUE,z0=x0,x1=-x0,z1=x1;
+        for(Tag t:atlas.getList("regions",11)){
+            int[] p=((IntArrayTag)t).getAsIntArray();
+            for(int i=0;i<p.length;i+=2){
+                x0=Math.min(x0,p[i]);x1=Math.max(x1,p[i]);z0=Math.min(z0,p[i+1]);z1=Math.max(z1,p[i+1]);
+            }
+        }
+        if(x1<=x0||z1<=z0)return;
+        camera.center((x0+x1)/2,(z0+z1)/2);camera.pxPerBlock=.84*Math.min(map.w/(x1-x0),map.h/(z1-z0));
+    }
+    private void focus(int id){
+        CompoundTag c=city(id);
+        if(c==null)return;
+        selected=id;camera.center(c.getInt("x"),c.getInt("z"));
+        camera.pxPerBlock=.38*Math.min(map.w,map.h)/Math.max(48,c.getInt("extent"));
+    }
+    private void send(int op,int id,int[] pts,String s){
+        long key=plan.hasUUID("key")?plan.getUUID("key").getLeastSignificantBits():0;
+        CampaignNetwork.operations(new OperationRequest(hall,op,version,key,id,pts,s));
+    }
+    private void button(GuiGraphics g,int x,int y,int w,int h,String s,boolean on,boolean hover){
+        g.fill(x,y,x+w,y+h,on?0xff20553c:hover?0xff2c4140:0xff17282a);
+        g.fill(x,y+h-2,x+w,y+h,on?C_ACCENT:hover?C_AMBER:0xff344a47);
+        g.drawCenteredString(font,s,x+w/2,y+(h-9)/2,on?C_ACCENT:PAPER);
+    }
+    private void info(GuiGraphics g,int y,String s,int color){
+        g.drawString(font,font.plainSubstrByWidth(s,side-16),rail+8,y,color,false);
+    }
+    private String action(){
+        if(target()<0){
+            var c=city(selected);
+            if(c==null)return "选择城市";
+            if(!atlas.getBoolean("enabled"))return "战区未启用";
+            if(c.getBoolean("locked")||c.getBoolean("held")||!c.contains("tile"))return c.getString("mode");
+            return "制定作战计划";
+        }
+        if(selected!=target())return "定位计划目标";
+        return mine()?(confirm>System.currentTimeMillis()?"确认撤销":"撤销计划"):available?"接管计划":"共同标绘中";
+    }
+    private void panel(GuiGraphics g,int mx,int my){
+        int l=rail+6,r=width-6,mid=(r+l)/2;
+        g.fill(rail,30,width,bar-6,0xff111e20);
+        info(g,36,"大陆控制  "+atlas.getInt("held")+" / "+atlas.getInt("expected"),PAPER);
+        g.fill(l,49,r,52,0xff8e4542);
+        g.fill(l,49,l+(r-l)*atlas.getInt("held")/Math.max(1,atlas.getInt("expected")),52,0xff65afff);
+        for(int i=0;i<4;i++){
+            int a=i%2==0?l:mid+1,b=57+i/2*17;
+            button(g,a,b,mid-l-1,15,LAYERS[i],layers[i],mx>=a&&mx<a+mid-l-1&&my>=b&&my<b+15);
+        }
+        int p=94;
+        String name=target()<0?"自由规划":"计划 · "+plan.getString("author");
+        info(g,p,name,target()<0?MUTED:C_AMBER);
+        CompoundTag c=city(selected);
+        int base=bar-29;
+        if(c!=null){
+            info(g,p+14,(c.getBoolean("capital")?"★ ":"")+c.getString("name"),PAPER);
+            info(g,p+28,c.getString("mode"),C_ACCENT);
+            if(base-19>=p+56)info(g,p+42,(c.getBoolean("port")?"港口":c.getBoolean("coast")?"沿海":c.contains("tile")?"内陆":"待测绘")+" / "+c.getString("stage"),MUTED);
+            if(base-19>=p+70)info(g,p+56,"X "+c.getInt("x")+"  Z "+c.getInt("z"),MUTED);
+            if(base-19>=p+85)info(g,p+70,"半径  "+c.getInt("radius")+" m",MUTED);
+            if(base-19>=p+100&&c.getBoolean("locked"))info(g,p+84,"须先占领全部普通城",C_AMBER);
+        }else info(g,p+16,"点击地图上的城市",MUTED);
+        int listY=p+106;
+        for(Tag t:atlas.getList("cities",10)){
+            if(listY+15>base-20)break;
+            CompoundTag row=(CompoundTag)t;
+            int id=row.getInt("id");
+            if(selected==id)g.fill(l,listY,r,listY+14,0xff1c3932);
+            info(g,listY+3,(target()==id?"◆ ":"· ")+row.getString("name"),row.getBoolean("held")?0xff75baff:PAPER);
+            listY+=15;
+        }
+        button(g,l,base-19,r-l,16,"<  切换城市  >",false,my>=base-19&&my<base-3&&mx>=l);
+        button(g,l,base,r-l,20,action(),target()<0&&c!=null&&c.contains("tile")&&!c.getBoolean("locked")&&!c.getBoolean("held"),my>=base&&mx>=l);
+    }
+    @Override public void render(GuiGraphics g,int mx,int my,float partial){
+        g.fill(0,0,width,height,BASE);
+        g.fill(6,6,9,23,C_ACCENT);
+        g.drawString(font,"战略计划",15,10,PAPER,false);
+        if(width>435)g.drawString(font,"OPERATIONS   /   "+(target()<0?"STANDBY":"PLANNING"),76,11,MUTED,false);
+        if(target()>=0)g.drawString(font,"◆ "+(city(target())==null?"":city(target()).getString("name")),width-150,10,C_AMBER,false);
+        button(g,width-47,5,41,19,"返回",false,mx>=width-47&&my<25);
+        g.enableScissor(map.x,map.y,map.x+map.w,map.y+map.h);
+        try{
+            WorldMapPainter.draw(g,map.x,map.y,map.w,map.h,camera);
+            g.fill(map.x,map.y,map.x+map.w,map.y+map.h,0x66030f12);
+            map.terrain(g);
+            if(layers[2]){
+                for(Tag t:atlas.getList("cities",10)){
+                    CompoundTag c=(CompoundTag)t;
+                    map.district(g,c.getIntArray("district"),c.getBoolean("held"));
+                }
+                for(Tag t:atlas.getList("regions",11))map.path(g,((IntArrayTag)t).getAsIntArray(),true,0xfff68972,1.6f);
+            }
+            if(layers[1])for(Tag t:atlas.getList("roads",11))map.path(g,((IntArrayTag)t).getAsIntArray(),false,0xd6f5cf93,1.4f);
+            if(layers[0])map.towns(g,selected,true);
+            if(layers[3])map.marks(g);
+            if(stroke!=null)map.mark(g,KINDS[tool],stroke,"",C_ACCENT);
+            if(anchor!=null)map.mark(g,LABEL,anchor,text.getValue()+"_",C_ACCENT);
+            g.flush();
+            if(atlas.getList("cities",10).isEmpty())g.drawCenteredString(font,version==0?"同步战区中…":"暂无已选址的城市",rail/2,height/2,PAPER);
+            String note=System.currentTimeMillis()<until?notice:anchor!=null?"回车提交文字，Esc 取消":
+                tool==2?"拖动绘制直箭头，按住 Shift 绘制曲线":tool==6?"右键图章切换  ·  "+STAMPS[stamp]:tool==0?"滚轮缩放  /  拖动平移  /  再点城市放大":"右键拖动平移";
+            g.drawString(font,font.plainSubstrByWidth(note,map.w-10),12,36,0xffe9e7ce,true);
+            if(inside(mx,my)&&anchor==null)g.drawString(font,"X "+map.wx(mx)+"   Z "+map.wz(my),12,bar-19,MUTED,true);
+        }finally{g.disableScissor();}
+        RadioCopChrome.drawMapFrame(g,map.x,map.y,map.w,map.h);
+        panel(g,mx,my);
+        for(int i=0;i<TOOLS.length;i++){
+            int a=i*width/10,b=(i+1)*width/10;
+            button(g,a+1,bar,b-a-2,21,TOOLS[i],tool==i,my>=bar&&mx>=a&&mx<b);
+        }
+        super.render(g,mx,my,partial);
+    }
+    private boolean inside(double x,double y){return x>=map.x&&x<map.x+map.w&&y>=map.y&&y<map.y+map.h;}
+    private void nextCity(int delta){
+        ListTag list=atlas.getList("cities",10);int n=list.size();if(n==0)return;
+        int i=0;while(i<n&&list.getCompound(i).getInt("id")!=selected)i++;
+        focus(list.getCompound(i==n?0:Math.floorMod(i+delta,n)).getInt("id"));
+    }
+    private void planAction(){
+        if(target()<0){
+            if("制定作战计划".equals(action()))send(CREATE,selected,new int[0],"");
+        }else if(selected!=target())focus(target());
+        else if(mine()){
+            if(confirm>System.currentTimeMillis()){send(CANCEL,0,new int[0],"");confirm=0;tool=0;}
+            else confirm=System.currentTimeMillis()+3000;
+        }else if(available)send(TAKE,0,new int[0],"");
+    }
+    @Override public boolean mouseClicked(double x,double y,int b){
+        if(anchor!=null){if(b==1)finish(false);else super.mouseClicked(x,y,b);return true;}
+        if(y<26&&x>=width-47){onClose();return true;}
+        if(y>=bar){
+            int i=Math.max(0,Math.min(9,(int)(x*10/width)));
+            if(i==9){fit();tool=0;}
+            else if(i!=0&&target()<0)message("请先选择城市并制定计划");
+            else if(i==8)send(UNDO,0,new int[0],"");
+            else {if(i==6&&b==1)stamp=(stamp+1)%STAMPS.length;tool=i;if(tool!=0)layers[3]=true;}
+            return true;
+        }
+        if(x>=rail){
+            if(y>=57&&y<91){int i=(int)((y-57)/17)*2+(x>=rail+side/2?1:0);layers[i]=!layers[i];}
+            else if(y>=bar-29&&y<bar-9)planAction();
+            else if(y>=bar-48&&y<bar-32)nextCity(x<rail+side/2?-1:1);
+            else if(y>=200){
+                int i=(int)((y-200)/15);
+                ListTag list=atlas.getList("cities",10);
+                if(i<list.size()&&215+i*15<=bar-49)focus(list.getCompound(i).getInt("id"));
+            }
+            return true;
+        }
+        if(!inside(x,y))return false;
+        if(b!=0||tool==0){
+            if(b==0&&layers[0]){
+                double best=Double.MAX_VALUE;int hit=-1;
+                for(Tag t:atlas.getList("cities",10)){
+                    CompoundTag c=(CompoundTag)t;
+                    double d=Math.hypot(map.sx(c.getInt("x"))-x,map.sy(c.getInt("z"))-y);
+                    if(d<best&&d<=Math.max(10,c.getInt("radius")*camera.pxPerBlock)){best=d;hit=c.getInt("id");}
+                }
+                if(hit>=0){if(selected==hit)focus(hit);else selected=hit;return true;}
+            }
+            pan=true;return true;
+        }
+        if(target()<0){tool=0;return true;}
+        int a=map.wx(x),z=map.wz(y);
+        if(tool==5){
+            anchor=new int[]{a,z};text.setValue("");text.setVisible(true);setFocused(text);text.setFocused(true);
+        }else if(tool==6)send(STAMP,0,new int[]{a,z},STAMPS[stamp]);
+        else if(tool==7)erase(x,y);
+        else {curve=tool==2&&hasShiftDown();stroke=new int[]{a,z,a,z};}
+        return true;
+    }
+    private void erase(double x,double y){
+        double best=11;int id=-1;
+        for(Tag tag:plan.getList("marks",10)){
+            CompoundTag t=(CompoundTag)tag;
+            int[] p=t.getIntArray("points");int k=t.getInt("kind");
+            int a=map.sx(p[0]),b=map.sy(p[1]);
+            double d=Double.MAX_VALUE;
+            if(k>=LABEL)d=distance(x,y,a,b,a+font.width(t.getString("label")),b);
+            else if(k==RING)d=Math.abs(Math.hypot(x-a,y-b)-Math.hypot(map.sx(p[2])-a,map.sy(p[3])-b));
+            else if(k==BOX){
+                int c=map.sx(p[2]),e=map.sy(p[3]);
+                d=Math.min(Math.min(distance(x,y,a,b,c,b),distance(x,y,a,e,c,e)),Math.min(distance(x,y,a,b,a,e),distance(x,y,c,b,c,e)));
+            }else for(int i=2;i<p.length;i+=2)d=Math.min(d,distance(x,y,map.sx(p[i-2]),map.sy(p[i-1]),map.sx(p[i]),map.sy(p[i+1])));
+            if(d<best){id=t.getInt("id");best=d;}
+        }
+        if(id>=0)send(ERASE,id,new int[0],"");
+    }
+    private static double distance(double x,double y,double a,double b,double c,double d){
+        double u=c-a,v=d-b,t=Math.min(1,Math.max(0,((x-a)*u+(y-b)*v)/Math.max(1,u*u+v*v)));
+        return Math.hypot(a+u*t-x,b+v*t-y);
+    }
+    @Override public boolean mouseDragged(double x,double y,int b,double dx,double dy){
+        if(pan)camera.panPixels(dx,dy);
+        if(stroke!=null&&inside(x,y)){
+            int n=stroke.length;
+            if((tool==1||curve) && n<192&&Math.hypot(map.sx(stroke[n-4])-x,map.sy(stroke[n-3])-y)>3)stroke=Arrays.copyOf(stroke,n+2);
+            stroke[stroke.length-2]=map.wx(x);stroke[stroke.length-1]=map.wz(y);
+        }
+        return true;
+    }
+    @Override public boolean mouseReleased(double x,double y,int b){
+        pan=false;
+        if(stroke!=null){
+            if(stroke.length>4||stroke[0]!=stroke[2]||stroke[1]!=stroke[3])send(KINDS[tool],0,stroke,"");
+            stroke=null;
+        }
+        return super.mouseReleased(x,y,b);
+    }
+    @Override public boolean mouseScrolled(double x,double y,double delta){
+        if(!inside(x,y))return false;
+        double a=camera.camX+(x-map.x-map.w*.5)/camera.pxPerBlock,b=camera.camZ+(y-map.y-map.h*.5)/camera.pxPerBlock;
+        camera.pxPerBlock=Math.max(.0001,Math.min(8,camera.pxPerBlock*Math.pow(1.25,delta)));
+        camera.center(a-(x-map.x-map.w*.5)/camera.pxPerBlock,b-(y-map.y-map.h*.5)/camera.pxPerBlock);
+        return true;
+    }
+    private void finish(boolean submit){
+        if(submit&&!text.getValue().isBlank())send(LABEL,0,anchor,text.getValue());
+        text.setFocused(false);text.setVisible(false);setFocused(null);anchor=null;
+    }
+    @Override public boolean keyPressed(int key,int scan,int mods){
+        if(anchor!=null&&(key==257||key==335||key==256)){finish(key!=256);return true;}
+        return super.keyPressed(key,scan,mods);
+    }
+}

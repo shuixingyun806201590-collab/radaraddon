@@ -92,7 +92,7 @@ public class CompanyHallActionPacket {
         ctx.get().setPacketHandled(true);
     }
 
-    private static boolean requireNearHall(ServerPlayer player, BlockPos hallPos) {
+    public static boolean requireNearHall(ServerPlayer player, BlockPos hallPos) {
         if (hallPos == null || BlockPos.ZERO.equals(hallPos)) return false;
         if (!NetworkGuards.requireNearBlock(player, hallPos, CompanyOps.HALL_RANGE)) return false;
         BlockState st = player.level().getBlockState(hallPos);

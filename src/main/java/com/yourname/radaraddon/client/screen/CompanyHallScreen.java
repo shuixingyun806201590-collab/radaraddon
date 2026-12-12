@@ -72,7 +72,7 @@ public class CompanyHallScreen extends Screen {
     private int portraitX, portraitY, portraitW, portraitH;
     private int briefingX, briefingY, briefingW, briefingH;
 
-    private RadarGuiTheme.LobbySlantButton railTalk, railTech, railFactory, railNews, railContracts, railRoulette;
+    private RadarGuiTheme.LobbySlantButton railTalk, railTech, railFactory, railNews, railContracts, railOperations, railRoulette;
     private Button btnRefresh, btnBack;
     private Button btnFund, btnFundRp, btnFundItems, btnDeliver, btnMake, btnTake, btnFactoryAll;
     private Button btnAccept, btnClaim, btnAbandon, btnNewOffers, btnPhoto, btnPhotoBig;
@@ -162,33 +162,41 @@ public class CompanyHallScreen extends Screen {
         layout();
         clearWidgets();
 
-        int railY = Math.max(RadarGuiTheme.letterboxH(height) + 52, (int) (height * 0.22f));
+        int lb = RadarGuiTheme.letterboxH(height);
+        int railY = Math.min(Math.max(lb + 42, (int) (height * 0.18f)), Math.max(30, height - lb - 7 * 54 - 32));
+        if (height < 460) railY = lb + 32;
+        int pitch = Math.min(54, Math.max(15, (height - lb - railY - 28) / 7));
+        int rowH = pitch - Math.min(8, pitch / 7);
         railTalk = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
-                railX, railY, 196, 46, Component.literal("对话"), "TALK / LESSON",
+                railX, railY, 196, rowH, Component.literal("对话"), "TALK / LESSON",
                 true, () -> false, "01",
                 b -> RadarAddonNetwork.sendToServer(new GalActionPacket(GalActionPacket.Op.PLAY, "welcome", "", ""))));
         railTech = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
-                railX, railY + 54, 196, 46, Component.literal("科技"), "TECH TREE",
+                railX, railY + pitch * 1, 196, rowH, Component.literal("科技"), "TECH TREE",
                 false, () -> tab == Tab.TECH, "02",
                 b -> setTab(Tab.TECH)));
         railFactory = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
-                railX, railY + 108, 196, 46, Component.literal("工厂"), "FACTORY",
+                railX, railY + pitch * 2, 196, rowH, Component.literal("工厂"), "FACTORY",
                 false, () -> tab == Tab.FACTORY, "03",
                 b -> setTab(Tab.FACTORY)));
         railNews = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
-                railX, railY + 162, 196, 46, Component.literal("报纸"), "DAILY",
+                railX, railY + pitch * 3, 196, rowH, Component.literal("报纸"), "DAILY",
                 false, () -> false, "04",
                 b -> RadarAddonNetwork.sendToServer(new GalActionPacket(GalActionPacket.Op.NEWS_OPEN, "", "", "auto"))));
         railContracts = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
-                railX, railY + 216, 196, 46, Component.literal("合同"), "CONTRACTS",
+                railX, railY + pitch * 4, 196, rowH, Component.literal("合同"), "CONTRACTS",
                 false, () -> tab == Tab.CONTRACTS, "05",
                 b -> setTab(Tab.CONTRACTS)));
+        railOperations = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
+                railX, railY + pitch * 5, 196, rowH, Component.literal("战略计划"), "OPERATIONS",
+                false, () -> false, "06",
+                b -> minecraft.setScreen(new com.yourname.radaraddon.campaign.client.OperationScreen(this, hallPos))));
         // ROULETTE-1 (user 11-10): 磷光轮盘 with 米露
         railRoulette = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
-                railX, railY + 270, 196, 46, Component.literal("轮盘"), "ROULETTE",
-                false, () -> false, "06",
+                railX, railY + pitch * 6, 196, rowH, Component.literal("轮盘"), "ROULETTE",
+                false, () -> false, "07",
                 b -> { if (minecraft != null) minecraft.setScreen(new RouletteScreen(this, hallPos)); }));
-        int syncY = Math.min(height - RadarGuiTheme.letterboxH(height) - 30, railY + 328);
+        int syncY = Math.min(height - RadarGuiTheme.letterboxH(height) - 30, railY + pitch * 7);
         btnRefresh = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
                 railX, syncY, 196, 26, Component.literal("同步"), "SYNC",
                 false, () -> false, "",
@@ -232,6 +240,7 @@ public class CompanyHallScreen extends Screen {
         if (railFactory != null) railFactory.visible = home;
         if (railContracts != null) railContracts.visible = home;
         if (railNews != null) railNews.visible = home;   // STRIKE-1 fix: the 04 button sat over the contract page
+        if (railOperations != null) railOperations.visible = home;
         if (railRoulette != null) railRoulette.visible = home;
         if (btnRefresh != null) btnRefresh.visible = home;
         if (btnBack != null) btnBack.visible = !home;
