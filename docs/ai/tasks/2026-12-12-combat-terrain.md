@@ -38,3 +38,12 @@
 - tools/ai/DhQueueCheck.java 使用编译类加构建 classpath，原样模拟 eager 队列和调用真实 lazy 回调。深度 8/32/64，每轮 4096 任务，预热 3 轮、中位 7 轮，游戏退出后 5619→743、7997→1325、11302→2154 ns，1872→792、3896→1472、6368→2152 B。仅 CPU 队列微测，不能外推上传或 FPS。
 - D:/CodexBuilds/combat-terrain-1212/testdh.py dh1 candidate 正常退出，天然首次上传 901248 字节。另用 dhcheck.py 在真实渲染线程逐字节读回 4 次 VBO（首次 ID 保持、二次更新、两次模式切换），GL 错误均 0，FIFO 200/200。checkterrain.py dh1 通过，静止离地 25.05 格，收轮 183 间隔零加载、放轮恢复 661。另见远景物体快照超过上限及 ControlCraft 兼容提示，未归入上传收益。未做整机对照。
 - reobfJar、sealCores、ZIP CRC、包内提交、旧条目保留、实际覆盖哈希均核验。海猴 D259EB78，备份及完整哈希见部署日志。主协议 385，dh_ground 16 不变。
+
+## 12 月 12 日晚客户端渲染
+Codex 执行及自查，integrate-render-20261212 基于 62e4cefb4，代码 e51c54bd59fb。保留已部署 1cde989d2 的战略地图、道路、v3 大陆和先前 DH 优化。独立工作树 combat-client。未改协议、飞行判定、碰撞或游戏内容。
+
+- farmesh-flight-1797083309523，收轮段约 195 秒无客户端区块加载仍有低帧。[Spark](https://spark.lucko.me/fFl4D5ch7B) 两分钟渲染线程 glBufferData 26.308 秒，其中共享批次结束调用链 12.224 秒。DhGroundMesh 14.996 秒含约 4.868 秒上传。以上重叠。方块实体约 9.98% 分布于不同渲染器，VS 移动约 1.71%，未跳过渲染和物理查询。
+- DynamicVertexUpload、MixinDynamicVertexUpload 与 mixins.radaraddon.json 只对 RTX 5060 Laptop、GL 4.5、动态顶点至少 256 KiB 走同一可变 VBO 的 named data。禁用参数 -Dradaraddon.disableDynamicUpload=true。CombatPerfProbe 中 dynamic_upload 与 named_upload 分別统计回退和命中次数、字节、CPU 提交耗时，near_queries_saved 记录免查询数。
+- DhGroundFrameTail、DhGroundNearCoverage 只在收轮暂停地形的全缺失窗口复用 7 帧，装卸事件使结果失效。DhGroundPartBounds 简化曲率计算。near_coverage_probe.py 反射夹具 184/184，变换包围盒 30000，半径 231、发送 43、实体交接 10、GearCheck、StreakCheck、DhQueueCheck 和采样检查通过。
+- DynamicUploadCheck.java 在游戏 JRE 和实体显卡上逐字节读回，关闭光栅化、变长批次、每组收尾同步，11 轮中位，最大 384/512/1024/2048 KiB 的上传加绘制分别 141542→79714、286156→119337、537879→215562、985812→643900 ns。仅组件测量。隔离 Mixin 0.8.5 发行类对 Forge SRG VertexBuffer 实际转换命中一次，LaunchWrapper 有启动阶段及 Java 版本兼容提示。完整模组共存、命中率和帧率未验。
+- reobfJar --offline 与 sealCores 成功，零丢失条目，56 个道路类不变。D:/CodexBuilds/releases/render-e51c54bd5/early-warning-0.1.7.0.jar SHA256 33f27e574bb00614f589046f73c462f7d7ff5762dc26a9eed90a0aef6a1292b8，同目录备份 previous-1cde989d2-early-warning-0.1.7.0.jar（CAD1A513）。运行中待退出复核覆盖，专服未同步。

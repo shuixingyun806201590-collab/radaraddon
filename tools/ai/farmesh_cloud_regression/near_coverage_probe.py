@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the actual near-column sampler, atlas, and vanilla access interfaces.
+"""Run the actual near-column sampler, atlas, and vanilla reflection boundary.
 
 Stateful Minecraft fixtures model loaded chunks, mutable packed heightmaps,
 recycled renderer slots, and the verified Embeddium public contract. They do
@@ -23,6 +23,13 @@ SOURCES["com/yourname/radaraddon/RadarAddonMod.java"] = STUBS["com/yourname/rada
 SOURCES["net/minecraft/world/phys/Vec3.java"] = STUBS["net/minecraft/world/phys/Vec3.java"]
 SOURCES["net/minecraft/client/renderer/ShaderInstance.java"] = TEXTURE_STUBS["net/minecraft/client/renderer/ShaderInstance.java"]
 SOURCES.update({
+    PACKAGE + "/DhGroundFlightRadius.java": """
+package com.yourname.radaraddon.dhground.client;
+final class DhGroundFlightRadius {
+    static boolean off;
+    static boolean suspended(){return off;}
+}
+""",
     "org/spongepowered/asm/mixin/Mixin.java": "package org.spongepowered.asm.mixin; public @interface Mixin {Class<?>[] value();}",
     "org/spongepowered/asm/mixin/gen/Accessor.java": "package org.spongepowered.asm.mixin.gen; public @interface Accessor {String value();}",
     "org/spongepowered/asm/mixin/gen/Invoker.java": "package org.spongepowered.asm.mixin.gen; public @interface Invoker {String value();}",
@@ -79,7 +86,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
 public final class ClientChunkCache {
     public final Map<Long,LevelChunk> loaded=new HashMap<>();
     public static long key(int x,int z){return ((long)x<<32)^(z&0xffffffffL);}
-    public LevelChunk getChunkNow(int x,int z){return loaded.get(key(x,z));}
+    public int queries;
+    public LevelChunk getChunkNow(int x,int z){queries++;return loaded.get(key(x,z));}
 }
 ''',
     "net/minecraft/client/multiplayer/ClientLevel.java": r'''
@@ -107,13 +115,12 @@ package net.minecraft.client.renderer;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.RenderChunk;
-import com.yourname.radaraddon.mixin.client.ViewAreaTerrainAccess;
 public class ViewArea {
-    public static final class Injected extends ViewArea implements ViewAreaTerrainAccess {}
+    public static final class Injected extends ViewArea {}
     public final Map<String,RenderChunk> slots=new HashMap<>();
     public static int lookups;
     public static String key(int x,int y,int z){return x+","+y+","+z;}
-    public RenderChunk radaraddon$getTerrainRenderChunk(BlockPos pos){
+    public RenderChunk getRenderChunkAt(BlockPos pos){
         lookups++;return slots.get(key(pos.getX()>>4,pos.getY()>>4,pos.getZ()>>4));
     }
 }
@@ -122,13 +129,11 @@ public class ViewArea {
 package net.minecraft.client.renderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.CompiledChunk;
-import com.yourname.radaraddon.mixin.client.LevelRendererTerrainAccess;
 public class LevelRenderer {
-    public static final class Injected extends LevelRenderer implements LevelRendererTerrainAccess {}
-    public ViewArea view=new ViewArea.Injected();
-    public ViewArea radaraddon$getTerrainViewArea(){return view;}
+    public static final class Injected extends LevelRenderer {}
+    public ViewArea viewArea=new ViewArea.Injected();
     public boolean isChunkCompiled(BlockPos pos){
-        var section=view.radaraddon$getTerrainRenderChunk(pos);
+        var section=viewArea.getRenderChunkAt(pos);
         return section!=null && section.getCompiledChunk()!=CompiledChunk.UNCOMPILED;
     }
 }
@@ -177,7 +182,7 @@ public final class NearCoverageProbe {
     }
     static RenderChunk compiled(int x,int sy,int z,boolean ready){
         RenderChunk section=new RenderChunk(new BlockPos(x*16,sy*16,z*16),ready);
-        mc.levelRenderer.view.slots.put(ViewArea.key(x,sy,z),section);return section;
+        mc.levelRenderer.viewArea.slots.put(ViewArea.key(x,sy,z),section);return section;
     }
     static LevelChunk ground(int x,int z,int y){LevelChunk c=chunk(x,z,y);compiled(x,y>>4,z,true);return c;}
     static int[] rectangles(){int[] r=new int[DhGroundNearCoverage.count()*3];DhGroundNearCoverage.copyRectangles(r,0);return r;}
@@ -212,7 +217,7 @@ public final class NearCoverageProbe {
     static void lifetimeAndAlias(){
         setup(32);LevelChunk c=ground(0,0,64);sample();check(owns(0,0),"initial compiled owner");
         RenderChunk stale=new RenderChunk(new BlockPos(65*16,64,0),true);
-        mc.levelRenderer.view.slots.put(ViewArea.key(0,4,0),stale);
+        mc.levelRenderer.viewArea.slots.put(ViewArea.key(0,4,0),stale);
         check(mc.levelRenderer.isChunkCompiled(new BlockPos(0,64,0)),"fixture reproduces vanilla modulo lookup false positive");
         nextFrame();sample();check(!owns(0,0),"renderer world origin rejects an aliased compiled slot");
         RenderChunk real=compiled(0,4,0,true);nextFrame();sample();check(owns(0,0),"real origin restores coverage");
@@ -266,7 +271,7 @@ public final class NearCoverageProbe {
     static void sodium(){
         setup(32);chunk(24,0,64);SodiumRenderer sr=new SodiumRenderer();mc.levelRenderer=sr;
         // Embeddium retains a dummy vanilla ViewArea, which must not be used as its actual terrain ownership.
-        sr.view.slots.put(ViewArea.key(24,4,0),new RenderChunk(new BlockPos(24*16,64,0),true));
+        sr.viewArea.slots.put(ViewArea.key(24,4,0),new RenderChunk(new BlockPos(24*16,64,0),true));
         sr.backend=null;sampleUnavailable("null Embeddium backend is unknown");
         sr.backend=new Object();
         check(!DhGroundNearCoverage.sample(camera),"failed G/W near snapshot is frozen until next frame too");
@@ -298,6 +303,26 @@ public final class NearCoverageProbe {
         return rectangles();
     }
     public static void main(String[] args){
+        setup(13);
+        DhGroundFlightRadius.off=true;
+        sample();
+        for(int i=0;i<7;i++){nextFrame();sample();}
+        check(mc.level.source.queries==729 && area()==0,"seven empty passes reused");
+        nextFrame();sample();
+        check(mc.level.source.queries==1458,"periodic refresh");
+        camera=new Vec3(24,72,8);nextFrame();sample();
+        check(mc.level.source.queries==2187,"crossing into another chunk");
+        mc.options.rd=8;nextFrame();sample();
+        check(mc.level.source.queries==2476,"distance invalidates");
+        LevelChunk c=ground(1,0,64);
+        DhGroundNearCoverage.chunksChanged();sample();
+        check(owns(1,0),"arrival invalidates within the same frame");
+        c.empty=true;nextFrame();sample();check(area()==0,"revocation");
+        c.empty=false;nextFrame();sample();check(owns(1,0),"loaded empty chunk never cached");
+        mc.level.source.loaded.clear();DhGroundNearCoverage.chunksChanged();nextFrame();sample();
+        check(area()==0,"unload clears proof");
+        DhGroundFlightRadius.off=false;
+        ground(1,0,64);nextFrame();sample();check(owns(1,0),"resume without event");
         extentAndSurface();lifetimeAndAlias();remapAndCompression();sodium();budget();int[] fixture=gpuFixture();
         System.out.println("{\"checks\":"+checks+",\"passed\":"+checks+",\"failed\":0,\"gpu_fixture_rectangles\":"+Arrays.toString(fixture)+"}");
     }
@@ -313,8 +338,7 @@ def main():
     args = parser.parse_args()
     sources = [args.root / "src/main/java" / PACKAGE / name for name in
                ("DhGroundNearCoverage.java", "DhGroundDhCoverageAtlas.java")]
-    sources += [args.root / "src/main/java/com/yourname/radaraddon/mixin/client" / name for name in
-                ("LevelRendererTerrainAccess.java", "ViewAreaTerrainAccess.java")]
+    sources.append(args.root / "src/main/java/com/yourname/radaraddon/debug/CombatPerfProbe.java")
     with tempfile.TemporaryDirectory(prefix="farmesh-near-coverage-") as work:
         work = Path(work)
         source_root = work / "src"
@@ -334,7 +358,7 @@ def main():
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
         report = json.loads(result.stdout)
-        report["scope"] = "production_near_sampler_atlas_and_access_interfaces_Java17_language_with_stateful_MC_Forge_Mixin_boundary_fixtures"
+        report["scope"] = "production_near_sampler_atlas_and_reflection_Java17_language_with_stateful_MC_Forge_Mixin_boundary_fixtures"
         report["production_sha256"] = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in sources}
         formatted = json.dumps(report, indent=2)
         if args.report:
