@@ -27,3 +27,6 @@ Embeddium 0.3.31 创建地表渲染区段需要中心及相邻八列的地形和
 
 ### 2026-12-12 FarMesh 跨世界颜色目标
 切档后剩海色底与山形时，区分地形请求、几何提交和主画面颜色附件。GL 名称和尺寸可能复用，旧 FBO 仍可完整但写入旧对象。tools/ai/farmesh/RejoinColourCheck.java 在独立 GL 上下文重现。用 FarMeshWorld 的 answered、tiles、parts 和 composite 区分阶段，/radar_farmesh rebind 保留地形缓存。DH 2.4.5-b 软缓存只有 clear()，接口错误用 tools/ai/farmesh/dhcheck/reflect_check.py 对实包验证。
+
+### 2026-12-12 远景上传与长帧 e915aad2f
+1797068326245 采样中 4873/2606ms 两条各跨 563/300 次交换。比较单次交换帧，360–395 秒平均分配 12.2 MB/帧，18.2 FPS，采到 ItemEntity 碰撞和 SpriteContents。glGetError 是上下文累积状态，上传前应有界排空并记录旧错误，上传后检查新错误。独立验证见 tools/ai/farmesh/ClientStallCheck.java。两项可选 Mixin 计数需进游戏确认，策略命中率不能替代帧率测量。

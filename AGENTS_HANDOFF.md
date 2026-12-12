@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex 客户端掉落物和远景上传 [任务卡](docs/ai/tasks/2026-12-12-client-stalls.md)
+- Codex 客户端掉落物和远景上传 e915aad2f 已部署 25056DDD，待实机 [任务卡](docs/ai/tasks/2026-12-12-client-stalls.md)
 - Codex 远景切档 fa12d51bd 已部署 798BCB3A，待双存档实机 [任务卡](docs/ai/tasks/2026-12-12-mesh-rejoin.md)
 - Codex 飞行帧耗时与道路清障 289a03d0a 已合线部署 77DDC0D5，待实机 [任务卡](docs/ai/tasks/2026-12-12-flight-pressure.md)
 - Codex 树枝、车距、低速驱动 36a8bdd24 已合线，海猴 1A5D0AF5，旧 3F201E82 已备份。实机待验。[卡](docs/ai/tasks/2026-12-12-truck-clearance.md)
