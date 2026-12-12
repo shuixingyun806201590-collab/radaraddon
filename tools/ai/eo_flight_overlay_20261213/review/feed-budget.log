@@ -1,0 +1,2 @@
+PASS 24271 feed budget checks
+PASS legacy negative control: old source fails 50 ms central response (200 ms floor)

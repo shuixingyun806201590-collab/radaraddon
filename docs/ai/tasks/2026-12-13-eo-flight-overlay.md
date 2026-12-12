@@ -1,6 +1,6 @@
 # EO-FLIGHT-1 中央导引头与鼠标飞行并用
 
-- 状态：进行中；2026-12-13 01:01（UTC+8）开始，本次用户截图明确指定 GPT 接手。
+- 状态：源码审查通过，整包/实机待验；2026-12-13 01:01（UTC+8）开始，本次用户截图明确指定 GPT 接手。
 - 来源：用户要求将右上角现有挂架导引头窗口平移并放大到中央白圈；按吊舱入口键即接通挂架，仍以鼠标驾驶，未锁视线随白圈。
 - 执行：本会话 GPT 6 Astra；用户直接指定，替代旧 roster 中本任务的模型分工。
 - 审查：独立 GPT 子会话 task_history；另有独立行为验证 overlay_validation，捕获子任务 feed_capture。
@@ -53,17 +53,26 @@
 
 ## 5 自检
 
-- [ ] 源码和证据推送，准确提交号补在第 6 段。
-- [ ] 生产源码相关编译与行为检查；整包构建结果单列。
-- [ ] 旧源码负对照、既有相关回归、独立审查。
-- [ ] 所有新增静态状态可清理；失败不吞异常伪造成功。
-- [ ] 网络/存档/注册未变；整合线变化复核。
-- [ ] 实机/部署状态与事实一致。
+- [x] 源码已推送：c319aaea5fed6d8be8103b254cfa7e8808a3bcff；后续文档/证据提交不改生产 blob。
+- [x] 16 个生产类行为夹具联合编译运行；6 个捕获相关生产类使用真实 MC/Forge API 局部编译。范围与限制明确。
+- [x] 新旧源码负对照、既有相关回归和独立审查完成，见第 6/8 段。
+- [x] 生命周期、nonce、失焦及无 ACK 超时清理；失败不伪造成功帧。
+- [x] 网络/存档/注册未变；远端生产 blob 与工作树逐一核对一致。
+- [x] 实机/部署未运行，如实保留。
+- [ ] 完整 reobfJar/sealCores：BLOCKED，缺 Gradle 8.1.1 缓存，下载 DNS 失败。未生成发行 JAR。
 
 ## 6 执行结果
 
-施工中。已建立隔离源码快照并逐一核对 66 个 GitHub blob，与固定基线完全一致；不会使用其他会话未提交的工作树。
-完整 reobfJar --offline 已实际尝试：缺 Gradle 8.1.1 发行缓存，wrapper 访问 services.gradle.org 报 UnknownHostException，尚未进入 Forge 编译或 sealCores。详见 tools/ai/eo_flight_overlay_20261213/build_probe/reobf-offline.log。不能提供发行 JAR 或部署结论。
+- 初版源码：270f4edea2596fc49dbb5f7d5490c71a6362c53d；独立审查三修：c319aaea5fed6d8be8103b254cfa7e8808a3bcff。基线 merge-base 为 f7a3d8b24767，无其他会话改动被删除。
+- 10 个生产文件：中央子视图、飞控共享方向、ACK 屏障、实际绑定隔离、会话身份清理、中央视频预算和正式相机恢复。
+- 独立复测：71 项交互行为、28 项真实 HUD 方法路由、28,221 项状态/布局/几何、24,271 项生产调度检查通过。调度默认行为与旧生产实现 12,000 次调用差分一致；不把数量当成游戏或性能验收。
+- 旧源码负对照：短 T 契约 9 项中 4 项失败；旧 HUD 方法 28 项中 6 项失败；旧调度在中央 50ms 要求失败。精确初版270f上的额外17项有4项失败，修复版c319同套17项全过。
+- 独立审查发现并修复：服务端静默拒绝 BEGIN_SUBVIEW 时永久连接中（未确认5秒退出，不自动重连）；正常退出残留 F/G 锁存；底部两套提示相差2像素造成叠字。均保留初版失败与修复通过证据。
+- 既有回归：test_eo_camera 2429、test_eo_tgp_feel 389、test_eo_client_session 18 全过；feel 自带故障注入按预期失败。
+- 编译：行为夹具编译16个实际生产类；捕获专项以真实Minecraft1.20.1/Forge API局部编译6个生产类（兄弟模块为声明夹具，-proc:none）。现成MC jar不是完整Forge patched环境，不能宣称全工程编译通过。
+- 完整 reobfJar --offline 实际尝试受阻：Gradle 8.1.1 缺缓存，services.gradle.org 报 UnknownHostException，未进入 Forge 编译/sealCores。日志在 build_probe/reobf-offline.log。
+- 未覆盖用户游戏目录，未启动游戏，未部署专服；无网络/存档/蓝图迁移。用于实机的发行JAR必须由完整整合线构建、sealCores通过后产生。
+- 证据入口：[交互与旧回归](../../../tools/ai/eo_flight_overlay_20261213/README.md)、[独立审查](../../../tools/ai/eo_flight_overlay_20261213/review/REVIEW.md)、[捕获预算](../../../tools/ai/eo_flight_overlay/test_feed_budget.py)。合线状态和最终提交以 [PR44](https://github.com/shuixingyun806201590-collab/radaraddon/pull/44) 为准。
 
 ## 7 风险与未知
 
@@ -71,4 +80,4 @@
 
 ## 8 审查结论
 
-待候选源码与验证证据齐备后，由独立审查会话填写。
+独立 task_history 审查 c319aaea：源码审查通过，无剩余确定源码阻断。A1–A6 的实际生产交互/旧源码反例、A7 的布局与提示专项、A8 的调度及局部真实API编译均有证据；完整OpenGL/整合包/多人/BSL/真实帧率仍为待验，不记PASS。详见独立报告，审查者未实现本任务生产代码。

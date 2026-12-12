@@ -1,0 +1,5 @@
+[0.003s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/5 because it is locked by another process (errno = 11)
+
+Production flight follow state/layout/math: 28221 checks passed
+
+Production EO flight behavior: 71 checks, 0 failed
