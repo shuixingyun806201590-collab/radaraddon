@@ -120,6 +120,7 @@ public final class CampaignRoads {
         loaded = true;
         for (int z = 0; z < ZONES; z++) {
             builder(z).reset(rd.graphs[z]);
+            CampaignRoadVerify.reset(l,z,rd.graphs[z]);
             // RD-9 (user 11-03 "把已建好的路接缝补半砖也做了"): roads built before RD-8 lay their seams again, once per world
             if (!CampaignRoadSeamPass.done(l.getServer(), z)) {
                 int n = builder(z).sweepSeams(rd.graphs[z]);
@@ -283,7 +284,7 @@ public final class CampaignRoads {
 
     /** {@code fresh}: plan every pair again (RD-3 rebuild / planner upgrade) instead of keeping the edges of the saved plan. */
     static String start(ServerLevel l, CampaignSavedData d, CampaignRoadData rd, int zone, List<RoadVertex> vs, String why, boolean fresh) {
-        return start(l, d, rd, zone, vs, why, fresh ? null : rd.graphs[zone]);
+        return start(l, d, rd, zone, vs, why, fresh || rd.graphs[zone]==null ? null : rd.graphs[zone].copy());
     }
 
     /**
@@ -391,6 +392,15 @@ public final class CampaignRoads {
         }
         REPLAN_REQUIRED[j.zone] = false;
         RoadGraph g = j.result();
+        // The worker planned against a detached graph. Preserve sections completed meanwhile on identical routes.
+        RoadGraph old=rd.graphs[j.zone];
+        if(old!=null) for(RoadEdge next:g.edges){
+            RoadEdge prior=old.edge(next.id);
+            if(prior!=null && next.usable() && prior.usable() && RoadVerifier.sameRoute(prior,next)){
+                next.done=prior.done.clone();next.blockedSections=prior.blockedSections;
+                if(prior.state==RoadEdge.BUILT)next.state=RoadEdge.BUILT;
+            }
+        }
         rd.put(j.zone, g);
         builder(j.zone).reset(g);
         CampaignRoadVerify.reset(l, j.zone, g);

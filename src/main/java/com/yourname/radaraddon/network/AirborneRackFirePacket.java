@@ -258,6 +258,20 @@ public class AirborneRackFirePacket {
             }
             Entity spawned = com.yourname.radaraddon.airborne.PendingPgBind.spawned();
             if (!ok) {
+                if (isDecoy) {
+                    var pos = pkt.rackPos;
+                    var block = com.yourname.radaraddon.world.ExistingBlockEntities.get(sl,pos);
+                    String reason;
+                    if (com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(sl,pos)) reason="车组正在接管该挂点";
+                    else if (!(block instanceof com.yourname.radaraddon.bread.block.entity.CountermeasurelauncherBlockEntity cm)) reason="挂点数据未就绪";
+                    else if (cm.getAmmo()<=0) reason="已空";
+                    else if (cm.getLastFireTick()<=sl.getGameTime() && sl.getGameTime()-cm.getLastFireTick()<com.yourname.radaraddon.bread.cannon.CountermeasureLauncherOps.FIRE_INTERVAL) reason="冷却中";
+                    else if (!com.yourname.radaraddon.munition.MunitionLoad.canFire(sl,pos)) reason="挂点状态不同步";
+                    else reason="未收到生成回执";
+                    player.displayClientMessage(Component.literal("§e诱饵弹 · "+reason),true);
+                    if (!reason.equals("冷却中")) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[ConvoyHUD] decoy rejected reason={} pos={} rail={} tick={}",reason,pos,pkt.rail,sl.getGameTime());
+                    return;
+                }
                 if (ir != null) {
                     com.yourname.radaraddon.guidance.aam.IrShotTrace.note(ir.shotId, "spawn", "fail");
                 }

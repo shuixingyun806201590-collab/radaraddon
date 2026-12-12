@@ -74,14 +74,21 @@ public final class HmdSymbology {
         return (a << 24) | (argb & 0x00FFFFFF);
     }
 
+    private static void bar(GuiGraphics g,int left,int top,int right,int bottom,int color){
+        var out=com.yourname.radaraddon.client.GuiShaderSafeMesh.quads(g);
+        com.yourname.radaraddon.client.GuiShaderSafeMesh.quad(out,g.pose().last().pose(),
+                right,bottom,right,top,left,top,left,bottom,
+                ((color>>>16)&255)/255f,((color>>>8)&255)/255f,(color&255)/255f,(color>>>24)/255f);
+    }
+
     public static void hLine(GuiGraphics g, int x0, int x1, int y, int color) {
         if (x1 < x0) {
             int t = x0;
             x0 = x1;
             x1 = t;
         }
-        g.fill(x0, y - 1, x1 + 1, y + 2, glowOf(color));
-        g.fill(x0, y, x1 + 1, y + 1, color);
+        bar(g,x0, y - 1, x1 + 1, y + 2, glowOf(color));
+        bar(g,x0, y, x1 + 1, y + 1, color);
     }
 
     public static void vLine(GuiGraphics g, int x, int y0, int y1, int color) {
@@ -90,8 +97,8 @@ public final class HmdSymbology {
             y0 = y1;
             y1 = t;
         }
-        g.fill(x - 1, y0, x + 2, y1 + 1, glowOf(color));
-        g.fill(x, y0, x + 1, y1 + 1, color);
+        bar(g,x - 1, y0, x + 2, y1 + 1, glowOf(color));
+        bar(g,x, y0, x + 1, y1 + 1, color);
     }
 
     public static void line(GuiGraphics g, int x0, int y0, int x1, int y1, int color) {

@@ -10,5 +10,13 @@ public final class CampaignConvoyRules {
         return since<0||since>now?now:since;
     }
     public static boolean maySleep(long now,long since,long hit){return since>=0&&now-Math.max(since,hit)>=QUIET_TICKS;}
+    public static int readyStart(long[] done,int length){
+        int run=0;
+        for(int s=0;s<length/16 && (s>>>6)<done.length;s++){
+            run=(done[s>>>6]&(1L<<(s&63)))==0?0:run+1;
+            if(run>=12)return (s-11)*16+112;
+        }
+        return -1;
+    }
     public static int advance(int sample,int length,boolean movable){return Math.min(length-1,Math.max(0,sample)+(movable?4:0));}
 }

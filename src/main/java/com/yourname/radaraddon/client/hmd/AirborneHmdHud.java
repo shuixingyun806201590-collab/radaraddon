@@ -103,7 +103,7 @@ public final class AirborneHmdHud {
         }
 
         HudRadarScope.place(sw, sh, altUi);
-        drawOwnshipTapes(g, font, mc, radarPos, cx, sw, sh, alpha, rej);
+        g.drawManaged(() -> drawOwnshipTapes(g, font, mc, radarPos, cx, sw, sh, alpha, rej));
 
         tickForwardFade(mc, radarPos);
         if (rej == REJ_NORM && vHudAlpha > 0.02f) {

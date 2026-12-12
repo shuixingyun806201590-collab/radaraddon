@@ -98,7 +98,7 @@ public final class CountermeasureLauncherOps {
 			return false;
 		}
 		long now = sl.getGameTime();
-		if (now - be.getLastFireTick() < FIRE_INTERVAL) {
+		if (be.getLastFireTick() <= now && now - be.getLastFireTick() < FIRE_INTERVAL) {
 			return false;
 		}
 		RackLaunchSpawn launch = RackVsLaunch.resolve(sl, pos.getX(), pos.getY(), pos.getZ(), 1.0, 0.5, 0.0);

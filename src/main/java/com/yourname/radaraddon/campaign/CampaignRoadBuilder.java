@@ -38,6 +38,28 @@ final class CampaignRoadBuilder {
     private final IntArrayList pending = new IntArrayList();
     private final Map<Integer, RoadLine> lines = new HashMap<>();
     private int cursor, priorityCursor;
+    private final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap queued=new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
+    private static long pair(int edge,int section){return ((long)edge<<32)|(section&0xffffffffL);}
+    private void enqueue(int edge,int section){
+        queued.put(pair(edge,section),pending.size());
+        pending.add(edge);pending.add(section);
+    }
+    private int urgent(ServerLevel level,RoadGraph graph,java.util.function.Predicate<RoadEdge> allowed){
+        for(var c:CampaignConvoyData.get(level).convoys){
+            if(c.zone!=zone||c.alive()==0)continue;
+            RoadEdge e=graph.edge(c.edge);
+            if(e==null||!e.usable()||!allowed.test(e))continue;
+            for(int offset=-1;offset<=12;offset++)for(var v:c.vehicles){
+                if(!v.unit.alive())continue;
+                int section=v.sample/RoadSection.SECTION+offset;
+                long key=pair(c.edge,section);
+                if(section<0||isDone(e,section)||key==retryKey&&level.getGameTime()<retryAt)continue;
+                int at=queued.getOrDefault(key,-1);
+                if(at>=0)return at;
+            }
+        }
+        return -1;
+    }
     private final java.util.UUID prepareOwner = java.util.UUID.randomUUID();
     private ServerLevel prepareLevel;
     private int prepareEdge = -1, prepareSection = -1;
@@ -72,7 +94,7 @@ final class CampaignRoadBuilder {
     void repair(int edgeId, int section) {
         long k = ((long) edgeId << 32) | (section & 0xffffffffL);
         seams.remove(k);   // a crater repair lays the whole section
-        if (maintenance.add(k)) { pending.add(edgeId); pending.add(section); }
+        if (maintenance.add(k)) { enqueue(edgeId,section); }
     }
 
     /**
@@ -84,8 +106,7 @@ final class CampaignRoadBuilder {
         long k = ((long) edgeId << 32) | (section & 0xffffffffL);
         if (!maintenance.add(k)) return false;
         seams.add(k);
-        pending.add(edgeId);
-        pending.add(section);
+        enqueue(edgeId,section);
         return true;
     }
 
@@ -108,7 +129,7 @@ final class CampaignRoadBuilder {
         releasePrepared();
         maintenance.clear();
         seams.clear();
-        pending.clear();
+        pending.clear();queued.clear();
         lines.clear();
         stopWhy.clear();
         built.clear();
@@ -126,7 +147,7 @@ final class CampaignRoadBuilder {
             if (e.done.length < (sections + 63) / 64) e.done = java.util.Arrays.copyOf(e.done, (sections + 63) / 64);
             for (int s = 0; s < sections; s++) {
                 if (isDone(e, s)) mark(line, s);
-                else { pending.add(e.id); pending.add(s); }
+                else { enqueue(e.id,s); }
             }
             if (e.state == RoadEdge.PLANNED && pending.size() > 0) e.state = RoadEdge.BUILDING;
         }
@@ -193,7 +214,9 @@ final class CampaignRoadBuilder {
         while (written < budget && scanned < budget * 16 && (curOps != null || !pending.isEmpty()) && looked < 64) {
             if (curOps == null) {
                 looked++;
-                if (prepareLevel == null && looked == 1 && CampaignConstruction.hasFocus(l)) {
+                int focusAt=looked==1 && CampaignConstruction.hasFocus(l)?urgent(l,g,allowed):-1;
+                if(focusAt>=0)cursor=focusAt;
+                else if (prepareLevel == null && looked == 1 && CampaignConstruction.hasFocus(l)) {
                     double best = Double.POSITIVE_INFINITY;
                     for (int n=0; n<Math.min(128,pending.size()/2); n++) {
                         if (priorityCursor >= pending.size()) priorityCursor=0;
@@ -338,8 +361,14 @@ final class CampaignRoadBuilder {
     }
 
     private void removeAt(int at) {
-        pending.removeInt(at + 1);
-        pending.removeInt(at);
+        int tail=pending.size()-2;
+        queued.remove(pair(pending.getInt(at),pending.getInt(at+1)));
+        if(at!=tail){
+            int edge=pending.getInt(tail),section=pending.getInt(tail+1);
+            pending.set(at,edge);pending.set(at+1,section);
+            queued.put(pair(edge,section),at);
+        }
+        pending.removeInt(tail+1);pending.removeInt(tail);
     }
 
     /**
@@ -367,7 +396,7 @@ final class CampaignRoadBuilder {
         long key=((long)edge<<32)|(section&0xffffffffL);
         if (key==retryKey && l.getGameTime()<retryAt) return false;
         if (prepareLevel != null && (prepareLevel != l || prepareEdge != edge || prepareSection != section)) releasePrepared();
-        if (prepareLevel == null && loaded(l, line, section)) return true;
+        if (loaded(l, line, section)) return true;
         int from = section * RoadSection.SECTION, to = Math.min(line.n, from + RoadSection.SECTION), r = reach();
         if (from >= to) return true;
         int minX=Integer.MAX_VALUE,minZ=Integer.MAX_VALUE,maxX=Integer.MIN_VALUE,maxZ=Integer.MIN_VALUE;
@@ -375,7 +404,7 @@ final class CampaignRoadBuilder {
             minZ=Math.min(minZ,line.z[i]-r);maxZ=Math.max(maxZ,line.z[i]+r); }
         if (prepareLevel==null) prepareSince=l.getGameTime();
         prepareLevel=l; prepareEdge=edge; prepareSection=section;
-        boolean ready=CampaignConstruction.prepareBounds(l, prepareOwner, minX, minZ, maxX, maxZ);
+        boolean ready=CampaignConstruction.prepareRoad(l, prepareOwner, minX, minZ, maxX, maxZ);
         if(ready) prepareSince=l.getGameTime();
         else if(l.getGameTime()-prepareSince>1200) {
             retryKey=key;retryAt=l.getGameTime()+200;releasePrepared();

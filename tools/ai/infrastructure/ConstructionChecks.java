@@ -41,6 +41,16 @@ public final class ConstructionChecks {
   ok(ready&&l.cache.peak==64,"full 64-chunk footprint progresses with one physical request");
   ok(!CampaignConstruction.prepare(l,a,ChunkPos.asLong(99,99)),"65th chunk denied");
   CampaignConstruction.release(l,a);tick(l,true);ok(l.cache.tickets.isEmpty(),"full footprint releases");
+  reset();l=new ServerLevel();l.server.mspt=30;
+  ok(!CampaignConstruction.hasBudget(l),"normal budget remains conservative");
+  CampaignConstruction.focus(l,1,0,0,100,0);
+  ok(CampaignConstruction.hasBudget(l),"convoy makes progress at 30 ms");
+  for(int x=0;x<4;x++)for(int z=0;z<4;z++)l.cache.loaded.add(ChunkPos.asLong(x,z));
+  ok(CampaignConstruction.prepareRoad(l,a,0,0,63,63)&&l.cache.issued==0,"resident road requires no generation");
+  l.cache.loaded.remove(ChunkPos.asLong(2,3));
+  for(int i=0;i<12;i++){CampaignConstruction.prepareRoad(l,a,0,0,63,63);tick(l,true);}
+  ok(l.cache.issued==1&&l.cache.tickets.size()==1,"only missing road chunk leased");
+  l.server.mspt=40;ok(!CampaignConstruction.hasBudget(l),"convoy respects overload");
   reset();System.out.println("PASS construction checks="+checks+"; actual scheduler/backend/queue, controlled asynchronous boundary; not live Forge");
  }
 }

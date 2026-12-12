@@ -67,7 +67,7 @@ public final class CampaignConstruction {
     static boolean hasBudget(ServerLevel level) {
         if (!enabled(level)) return false;
         double mspt = level.getServer().getAverageTickTime();
-        return Double.isFinite(mspt) && mspt <= 24.0;
+        return Double.isFinite(mspt) && mspt <= (hasFocus(level) ? 36.0 : 24.0);
     }
     /** Cooperative limit between bounded construction slices, not a preemption of Minecraft setBlock. */
     static boolean work(ServerLevel level) {
@@ -77,7 +77,10 @@ public final class CampaignConstruction {
         }
         return workAllowed && System.nanoTime() < deadline;
     }
-    static boolean turn(ServerLevel level, int lane) { return Math.floorMod(level.getServer().getTickCount(), 3) == lane && work(level); }
+    static boolean turn(ServerLevel level, int lane) { int now=level.getServer().getTickCount();
+        // Give focused roads two slices in five for verification and two for writes. City still gets a turn.
+        int slot=hasFocus(level) ? switch(Math.floorMod(now,5)){case 0,2 -> 0;case 1,3 -> 1;default -> 2;} : Math.floorMod(now,3);
+        return slot==lane && work(level); }
     static boolean valid(ServerLevel level, int x, int z) {
         return Math.abs((long)x) < 1_875_000 && Math.abs((long)z) < 1_875_000
                 && level.getWorldBorder().isWithinBounds(new ChunkPos(x, z))
@@ -104,6 +107,20 @@ public final class CampaignConstruction {
         int x = ChunkPos.getX(chunk), z = ChunkPos.getZ(chunk);
         return QUEUE.offer(level, x, z, 0, tick, owner) && QUEUE.holdsReady(level, x, z, owner, tick)
                 && level.getChunkSource().getChunkNow(x, z) != null;
+    }
+    // Road probes and writes recheck every resident chunk on each slice. Only lease the missing ones.
+    static boolean prepareRoad(ServerLevel level, UUID owner, int minX, int minZ, int maxX, int maxZ) {
+        int x0=minX>>4,z0=minZ>>4,x1=maxX>>4,z1=maxZ>>4;
+        if(x1<x0||z1<z0||((long)x1-x0+1)*((long)z1-z0+1)>MAX_CHUNKS||!enabled(level))return false;
+        for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++)if(!valid(level,x,z)){release(level,owner);return false;}
+        boolean ready=true;
+        CampaignConstructionBatch batch=BATCHES.get(root(owner));
+        for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++){
+            long key=ChunkPos.asLong(x,z);
+            if(level.getChunkSource().getChunkNow(x,z)==null || batch!=null && batch.chunks.contains(key))
+                ready &= prepare(level,owner,key);
+        }
+        return ready;
     }
     static boolean prepareBounds(ServerLevel level, UUID owner, int minX, int minZ, int maxX, int maxZ) {
         int x0 = minX >> 4, z0 = minZ >> 4, x1 = maxX >> 4, z1 = maxZ >> 4;
@@ -143,7 +160,8 @@ public final class CampaignConstruction {
             if (batch.expires < tick || !enabled(batch.level)) drop(batch);
             else for (UUID owner : Set.copyOf(batch.claims.keySet()))
                 if (batch.renewals.getOrDefault(owner, 0L) < tick) release(batch.level, owner);
-        QUEUE.tick(tick, 1, FlightVisualBudget.maxMspt(24, FlightWorkPressure.active(), tick, 2));
+        boolean focused=active!=null && hasFocus(active.level);
+        QUEUE.tick(tick, 1, focused && (!FlightWorkPressure.active() || tick%5==0) ? 36 : 24);
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;

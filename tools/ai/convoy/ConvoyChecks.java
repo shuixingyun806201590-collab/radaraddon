@@ -1,11 +1,30 @@
 package com.yourname.radaraddon.campaign;
 import java.util.UUID;
+import com.yourname.radaraddon.campaign.road.*;
 import net.minecraft.nbt.*;
 import net.minecraft.world.phys.Vec3;
 public class ConvoyChecks {
  static CompoundTag invalidImage(){CompoundTag t=new CompoundTag();t.putInt("schema",1);return t;}
  static int count;static void check(boolean b,String msg){count++;if(!b)throw new AssertionError(msg);}
  public static void main(String[] args){
+  RoadGraph graph=new RoadGraph();
+  for(int i=1;i<=2;i++){
+   RoadEdge e=new RoadEdge();e.id=i;e.a=0;e.b=i;e.px=new int[]{0,128};e.py=new int[]{64,64};e.pz=new int[]{0,64*i};e.kind=new byte[2];graph.edges.add(e);
+  }
+  RoadVerifier verifier=new RoadVerifier(new RoadParams(),0);
+  verifier.reset(graph);
+  RoadGroundProbe missing=new RoadGroundProbe(){
+   public int minY(){return -64;}
+   public int maxY(){return 320;}
+   public int floor(int x,int z){return 64;}
+   public int classify(int x,int y,int z){return 0;}
+   public boolean loaded(int x,int z){return false;}
+  };
+  check(verifier.step(i->true,null,missing)==RoadVerifier.WAIT && verifier.current().id==1,"loaded graph starts verification");
+  check(!verifier.prefer(2,i->i!=2) && verifier.current().id==1,"unsettled route cannot interrupt");
+  check(verifier.prefer(2,i->true) && verifier.current().id==2,"convoy interrupts background verification");
+  check(!verifier.prefer(2,i->true) && verifier.step(i->true,null,missing)==RoadVerifier.WAIT,"retain lease on repeated priority");
+  check(!verifier.allowed(graph.edge(2)),"priority cannot skip ground check");
   check(CampaignConvoyRules.quietSince(100,-1,4500,false)==-1,"boundary player retains hull");
   check(CampaignConvoyRules.quietSince(100,-1,5000,true)==-1,"incoming round retains hull");
   check(CampaignConvoyRules.quietSince(100,-1,Double.NaN,false)==-1,"bad distance fails closed");
@@ -17,6 +36,10 @@ public class ConvoyChecks {
   check(!CampaignConvoyRules.maySleep(6100,-1,0),"unset timer cannot reclaim");
   check(CampaignConvoyRules.advance(254,256,true)==255,"route endpoint remains");
   check(CampaignConvoyRules.advance(42,256,false)==42,"disabled truck cannot virtually drive");
+  check(CampaignConvoyRules.readyStart(new long[]{4095},256)==112,"initial built corridor");
+  check(CampaignConvoyRules.readyStart(new long[]{4095L<<18},500)==400,"skip missing start");
+  check(CampaignConvoyRules.readyStart(new long[]{4095L^8},256)==-1,"gap blocks corridor");
+  check(CampaignConvoyRules.readyStart(new long[]{-1L<<60,255},1300)==1072,"window across word boundary");
   CampaignConvoy c=new CampaignConvoy();c.zone=0;c.edge=9;c.x=new int[256];c.y=new int[256];c.z=new int[256];
   for(int i=0;i<256;i++){c.x[i]=i;c.y[i]=80;}
   for(int i=0;i<3;i++){CampaignUnit u=new CampaignUnit(UUID.randomUUID(),1000+i,0,0,CampaignKind.TRUCK,c.point(100-i*30));c.vehicles.add(new CampaignConvoyVehicle(u,100-i*30));}

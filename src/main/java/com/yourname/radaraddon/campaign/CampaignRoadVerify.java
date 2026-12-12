@@ -61,8 +61,13 @@ final class CampaignRoadVerify {
             int zone = order[k];
             RoadGraph g = rd.graphs[zone];
             if (g == null || !rd.build[zone] || CampaignRoads.undoing(zone) || now < PAUSE_UNTIL[zone]) continue;
-            if (planning != null && planning.zone == zone) continue;   // RD-5: its plan is about to change; the other zones go on
+            int urgent=CampaignConvoys.priorityEdge(l,zone);
+            if (planning != null && planning.zone == zone && urgent<0) continue;
             RoadVerifier v = verifier(zone);
+            if (v.prefer(urgent, id -> settled(d, id))) {
+                CampaignConstruction.release(l, OWNERS[zone]);
+                WAIT_SINCE[zone] = 0;
+            }
             int st = v.step(id -> settled(d, id), near(l), new CampaignRoadGround(l));
             if (st == RoadVerifier.IDLE) {
                 Set<Integer> failed = v.failedIds();
@@ -112,7 +117,7 @@ final class CampaignRoadVerify {
         }
         int[] f = v.footprint();
         if (f == null) return;
-        CampaignConstruction.prepareBounds(l, OWNERS[zone], f[0], f[1], f[2], f[3]);
+        CampaignConstruction.prepareRoad(l, OWNERS[zone], f[0], f[1], f[2], f[3]);
     }
 
     /** A road vertex stands where it will stay: a node laid out on the ground; gates and captured sites always. */

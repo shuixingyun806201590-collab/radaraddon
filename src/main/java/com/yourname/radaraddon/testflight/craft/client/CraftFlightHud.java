@@ -42,6 +42,9 @@ public final class CraftFlightHud {
     @SubscribeEvent public static void draw(RenderGuiEvent.Post e){
         if(!active())return;
         GuiGraphics g=e.getGuiGraphics();int cx=g.guiWidth()/2,cy=g.guiHeight()/2;
+        g.drawManaged(() -> drawReticles(g,cx,cy));
+    }
+    private static void drawReticles(GuiGraphics g,int cx,int cy){
         paint(g,cx,cy,BIG,0xDDE9EEE9);
         if(!valid||System.nanoTime()-sampled>250000000L)return;
         double dx=nx*cx,dy=ny*cy;

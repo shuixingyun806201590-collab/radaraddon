@@ -38,27 +38,57 @@ public final class CampaignConvoys {
         if(data.readOnly()){source.sendFailure(Component.literal("车队存档版本较新，保留原记录并停止生成"));return 0;}
         data.convoys.removeIf(c->c.alive()==0&&c.vehicles.stream().allMatch(v->v.unit.shipId==0));
         if(data.convoys.size()>=2){source.sendFailure(Component.literal("测试车队上限2支；幸存车队不会因重复指令被替换"));return 0;}
-        var roads=CampaignRoadData.get(l);RoadLine selected=null;int zone=-1,edge=-1;
-        // Prefer a built road; otherwise select a verified usable road and wait for the normal bounded builder.
-        for(int pass=0;pass<2&&selected==null;pass++)for(int z=0;z<4&&selected==null;z++){
-            RoadGraph g=roads.graphs[z];if(g==null||!roads.build[z])continue;
-            for(RoadEdge e:g.edges){
-                if((!CampaignRoadVerify.settled(d,e.a)||!CampaignRoadVerify.settled(d,e.b))&&e.state!=RoadEdge.BUILT)continue;
-                if(!e.usable()||e.state==RoadEdge.FERRY||e.blockedSections>0||(pass==0&&e.state!=RoadEdge.BUILT))continue;
-                RoadLine line=CampaignRoads.builder(z).line(e);if(line.n<256||line.n>65536)continue;
-                boolean valid=true;for(int i=0;i<line.n;i++)if(!RoadKind.built(line.kind[i])){valid=false;break;}
-                if(!valid)continue;selected=line;zone=z;edge=e.id;break;
-            }
-        }
-        if(selected==null){source.sendFailure(Component.literal("当前没有足够长的可行驶公路；请先让战区道路规划完成，再执行此命令"));return 0;}
-        CampaignConvoy c=new CampaignConvoy();c.zone=zone;c.edge=edge;c.x=selected.x.clone();c.y=selected.y.clone();c.z=selected.z.clone();
+        CampaignConvoy c=new CampaignConvoy();
+        int start=chooseRoute(l,d,c);
+        if(start<0){source.sendFailure(Component.literal("暂无可用公路，请查看 /campaign roads status"));return 0;}
         for(int rank=0;rank<3;rank++){
-            int sample=112-rank*36;CampaignUnit u=new CampaignUnit(java.util.UUID.randomUUID(),d.allocate(),0,0,CampaignKind.TRUCK,c.point(sample));
+            int sample=start-rank*36;CampaignUnit u=new CampaignUnit(java.util.UUID.randomUUID(),d.allocate(),0,0,CampaignKind.TRUCK,c.point(sample));
             u.blueprint="radaraddon:truck";u.task="CONVOY";u.ammo=0;u.decoys=0;u.radiating=false;
             c.vehicles.add(new CampaignConvoyVehicle(u,sample));
         }
-        data.convoys.add(c);data.setDirty();d.setDirty();Vec3 at=c.point(112);
+        data.convoys.add(c);for(var v:c.vehicles)focus(l,c,v);data.setDirty();d.setDirty();Vec3 at=c.point(start);
         source.sendSuccess(()->Component.literal("已建立3辆卡车的公路车队，地图已标注："+Math.round(at.x)+", "+Math.round(at.z)+"。靠近后自动准备公路并实体化；/campaign convoy status 查看状态。"),false);return 1;
+    }
+    // Prefer a continuous finished window even when the far end of the road is unfinished.
+    // Existing convoys may rebind only before the very first materialization.
+    static int chooseRoute(ServerLevel l,CampaignSavedData d,CampaignConvoy c){
+        var roads=CampaignRoadData.get(l);
+        RoadLine selected=null;
+        int best=4,start=-1;
+        for(int z=0;z<4;z++){
+            RoadGraph graph=roads.graphs[z];
+            if(graph==null||!roads.build[z]||CampaignRoads.undoing(z))continue;
+            for(RoadEdge e:graph.edges){
+                if(!e.usable()||e.state==RoadEdge.FERRY||e.blockedSections>0)continue;
+                if(!RoadVerifier.started(e)&&(!CampaignRoadVerify.settled(d,e.a)||!CampaignRoadVerify.settled(d,e.b)))continue;
+                RoadLine line=CampaignRoads.builder(z).line(e);
+                if(line.n<256||line.n>65536)continue;
+                int window=CampaignConvoyRules.readyStart(e.done,line.n);
+                int grade=window>=0?0:CampaignRoadVerify.allowed(z,e)?1:2;
+                if(grade>best||grade==best&&(grade!=2||selected.n<=line.n))continue;
+                boolean valid=true;
+                for(int i=0;i<line.n;i++)if(!RoadKind.built(line.kind[i])){valid=false;break;}
+                if(!valid)continue;
+                selected=line;c.zone=z;c.edge=e.id;best=grade;start=window>=0?window:112;
+                if(best==0)break;
+            }
+            if(best==0)break;
+        }
+        if(selected==null)return -1;
+        c.x=selected.x.clone();c.y=selected.y.clone();c.z=selected.z.clone();
+        return start;
+    }
+
+    static void rebindUnbuilt(ServerLevel l,CampaignSavedData d,CampaignConvoy c){
+        if(c.vehicles.stream().anyMatch(v->v.anchor!=0||v.build!=null||v.unit.shipId!=0||!v.unit.alive()||!v.phase.equals("VIRTUAL")))return;
+        var graph=CampaignRoadData.get(l).graphs[c.zone];
+        var edge=graph==null?null:graph.edge(c.edge);
+        if(edge!=null&&edge.usable()&&edge.blockedSections==0)return;
+        int start=chooseRoute(l,d,c);if(start<0)return;
+        for(var v:c.vehicles){
+            CampaignConstruction.release(l,v.unit.id);
+            v.sample=start;v.unit.pos=c.point(start);start-=36;
+        }
     }
     static int status(CommandSourceStack source){
         if(!VsPhysics.isLiveLevel(source.getLevel())||source.getLevel().dimension()!=Level.OVERWORLD)return 0;
@@ -79,9 +109,15 @@ public final class CampaignConvoys {
     public static boolean owns(CampaignUnit u){return u!=null&&u.kind==CampaignKind.TRUCK;}
     static double distance(ServerLevel l,Vec3 pos){double best=Double.POSITIVE_INFINITY;for(ServerPlayer p:l.players())if(!p.isSpectator())best=Math.min(best,CampaignIntel.playerPos(p).distanceTo(pos));return best;}
     static void stop(ServerLevel l,CampaignConvoyVehicle v){GroundNavGoto.stop(v.unit.shipId);GroundPilots.post(v.unit.shipId,GroundDriveIntent.STOP,l.getGameTime());v.goal=-1;}
+    static int priorityEdge(ServerLevel l,int zone){
+        for(var c:CampaignConvoyData.get(l).convoys)if(c.zone==zone&&c.alive()>0)return c.edge;
+        return -1;
+    }
     static boolean roadReady(ServerLevel l,CampaignConvoy c,int a,int b){
-        var g=CampaignRoadData.get(l).graphs[c.zone];var e=g==null?null:g.edge(c.edge);if(e==null||!e.usable()||e.blockedSections>0)return false;
-        for(int i=Math.max(0,a);i<=Math.min(c.x.length-1,b);i++)if(!CampaignRoadBuilder.isDone(e,i/RoadSection.SECTION)||!CampaignRoads.builder(c.zone).built.test(c.x[i],c.z[i]))return false;
+        var g=CampaignRoadData.get(l).graphs[c.zone];var e=g==null?null:g.edge(c.edge);if(e==null||!e.usable())return false;
+        RoadLine line=CampaignRoads.builder(c.zone).line(e);
+        if(line.n!=c.x.length)return false;
+        for(int i=Math.max(0,a);i<=Math.min(c.x.length-1,b);i++)if(line.x[i]!=c.x[i]||line.y[i]!=c.y[i]||line.z[i]!=c.z[i]||!CampaignRoadBuilder.isDone(e,i/RoadSection.SECTION)||!CampaignRoads.builder(c.zone).built.test(c.x[i],c.z[i]))return false;
         return true;
     }
     static void focus(ServerLevel l,CampaignConvoy c,CampaignConvoyVehicle v){
@@ -92,6 +128,7 @@ public final class CampaignConvoys {
         var data=CampaignConvoyData.get(l);if(data.convoys.isEmpty()||d.clock%20!=0)return;
         boolean spawned=false;
         for(var c:data.convoys){
+            if(d.clock%200==0)rebindUnbuilt(l,d,c);
             c.status=c.alive()==0?"已全灭":"机动中";boolean contact=false;
             CampaignConvoyVehicle leader=null;
             for(var v:c.vehicles){
@@ -148,9 +185,12 @@ public final class CampaignConvoys {
                 }
                 if(v.phase.equals("SLEEPING")&&!v.hull.isEmpty()){v.phase="VIRTUAL";u.representation="VIRTUAL";}
                 if(v.phase.equals("BUILDING")){v.phase="BLOCKED";u.diagnostic="造车中途重启，待核对原车体；不会重复造车";continue;}
-                if(near>NEAR&&!CampaignCombat.engagedNear(l,u.pos,1500)){boolean movable=CampaignConvoyHull.movable(v.hull);v.sample=CampaignConvoyRules.advance(v.sample,c.x.length,movable);if(movable)u.pos=c.point(v.sample);u.vel=Vec3.ZERO;v.phase="VIRTUAL";continue;}
-                focus(l,c,v);c.status="准备路面/实体化";
-                if(!roadReady(l,c,v.sample-16,v.sample+48)){u.diagnostic="等待公路施工";continue;}
+                focus(l,c,v);
+                if(near>NEAR&&!CampaignCombat.engagedNear(l,u.pos,1500)){boolean movable=CampaignConvoyHull.movable(v.hull)&&roadReady(l,c,v.sample-16,v.sample+52);v.sample=CampaignConvoyRules.advance(v.sample,c.x.length,movable);if(movable)u.pos=c.point(v.sample);u.vel=Vec3.ZERO;v.phase="VIRTUAL";continue;}
+                c.status="准备路面/实体化";
+                if(!roadReady(l,c,v.sample-16,v.sample+48)){var graph=CampaignRoadData.get(l).graphs[c.zone];
+                    var route=graph==null?null:graph.edge(c.edge);
+                    u.diagnostic=route==null||!route.usable()?"原公路已改线":!CampaignRoadVerify.allowed(c.zone,route)?"等待校验 e"+c.edge+" "+CampaignRoadVerify.status(c.zone):"优先施工 e"+c.edge+" #"+v.sample/RoadSection.SECTION+" "+CampaignRoads.builder(c.zone).status();continue;}
                 int x=(int)u.pos.x,z=(int)u.pos.z;
                 if(!CampaignConstruction.prepareBounds(l,u.id,x-24,z-24,x+24,z+24)||spawned||d.clock<v.retryAt||!CampaignConstruction.hasBudget(l))continue;
                 Vec3 direction=c.point(v.sample+8).subtract(c.point(v.sample));double yaw=Math.toDegrees(Math.atan2(-direction.x,direction.z));

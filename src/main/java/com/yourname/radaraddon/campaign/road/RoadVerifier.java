@@ -56,6 +56,25 @@ public final class RoadVerifier {
     }
 
     /** May the builder work on this edge. */
+    public static boolean sameRoute(RoadEdge a,RoadEdge b){
+        return a.a==b.a && a.b==b.b && a.arcProfile==b.arcProfile
+            && java.util.Arrays.equals(a.px,b.px) && java.util.Arrays.equals(a.pz,b.pz)
+            && java.util.Arrays.equals(a.py,b.py) && java.util.Arrays.equals(a.kind,b.kind);
+    }
+
+    private int preferred=-1;
+    /** Return true if the caller should release the previous footprint's leases. */
+    public boolean prefer(int id, IntPredicate settled) {
+        preferred = id;
+        if (id < 0 || edge == null || edge.id == id || g == null) return false;
+        RoadEdge next = g.edge(id);
+        if (next == null || !next.usable() || next.px.length == 0 || allowed(next)
+                || failed.contains(key(next)) || !settled.test(next.a) || !settled.test(next.b)) return false;
+        edge = next;
+        section = 0;
+        return true;
+    }
+
     public boolean allowed(RoadEdge e) {
         return started(e) || verified.contains(key(e));
     }
@@ -159,6 +178,7 @@ public final class RoadVerifier {
             if (!e.usable() || started(e) || e.px.length == 0) continue;
             long k = key(e);
             if (verified.contains(k) || failed.contains(k) || !settled.test(e.a) || !settled.test(e.b)) continue;
+            if(e.id==preferred)return e;
             double d = Double.MAX_VALUE / 2;
             if (near != null) for (int[] q : near) for (int i = 0; i < e.px.length; i += 8) d = Math.min(d, Math.hypot(e.px[i] - q[0], e.pz[i] - q[1]));
             if (best == null || d < bestD || (d == bestD && e.id < best.id)) { best = e; bestD = d; }
