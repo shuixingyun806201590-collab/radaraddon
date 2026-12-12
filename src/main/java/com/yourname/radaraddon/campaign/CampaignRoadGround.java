@@ -113,30 +113,35 @@ final class CampaignRoadGround implements RoadGroundProbe {
         return NATURAL;
     }
 
-    /** RD-3: logs and leaves that grew there (persistent leaves were placed by someone), outside protection and shipyards. */
     @Override public boolean tree(int x, int y, int z) {
         if (y < level.getMinBuildHeight() || y >= level.getMaxBuildHeight()) return false;
         LevelChunk c = chunk(x, z);
         if (c == null || VS2ReflectionHelper.isShipyardClaimChunk(level, x >> 4, z >> 4)) return false;
         pos.set(x, y, z);
         BlockState s = c.getBlockState(pos);
-        if (s.is(BlockTags.LEAVES)) {
-            // CITY-15 (user 11-03, nobody built here): persistent leaves are felled too (mods' trees and hedges grown persistent)
-        } else if (s.is(net.minecraft.world.level.block.Blocks.BAMBOO) || s.is(net.minecraft.world.level.block.Blocks.VINE) || s.is(net.minecraft.world.level.block.Blocks.COCOA)) {
-            // RD-3 (jungle screenshot): bamboo, vines and cocoa hang over the road like the canopy
-        } else if (!s.is(BlockTags.LOGS)) return treePart(c, s, x, y, z) && !CampaignProtection.locked(level, pos);
-        else if (s.hasProperty(net.minecraft.world.level.block.RotatedPillarBlock.AXIS) && s.getValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS) != net.minecraft.core.Direction.Axis.Y
-                && !nextToLeaves(c, x, y, z) && !hangingLog(c,s,pos)) return false;
-        return !CampaignVillages.owns(level, pos) && !CampaignProtection.locked(level, pos) && s.getDestroySpeed(level, pos) >= 0;
+        if (!clearingLog(s) && !s.is(BlockTags.LEAVES) && !s.is(net.minecraft.world.level.block.Blocks.BAMBOO)
+                && !s.is(net.minecraft.world.level.block.Blocks.VINE) && !s.is(net.minecraft.world.level.block.Blocks.COCOA)
+                && !treePart(c, s, x, y, z)) return false;
+        return !CampaignVillages.owns(level, pos) && !CampaignProtection.locked(level, pos)
+                && s.getDestroySpeed(level, pos) >= 0 && !inBuiltTown(level, pos);
     }
 
-    /**
-     * RD-3 round 8: a tree block by name (any mod: leaves, logs/stems, branches, rooty soil), or a non-building block without an
-     * block entity hanging in a natural canopy (fruit, pods, modded vines). Persistent leaves and building blocks stay someone's.
-     */
+    static boolean inBuiltTown(net.minecraft.server.level.ServerLevel level, BlockPos p) {
+        CampaignCityData cd = CampaignCityData.get(level);
+        for (int k = 0; k < CampaignCityData.SLOTS; k++) {
+            if (cd.state[k] != CampaignCityData.BUILT) continue;
+            double dx = p.getX() + .5 - cd.x[k], dz = p.getZ() + .5 - cd.z[k];
+            if (dx * dx + dz * dz <= (double)cd.radius[k] * cd.radius[k]) return true;
+        }
+        return false;
+    }
+
+    static boolean clearingLog(BlockState s) {
+        return s.is(BlockTags.LOGS);
+    }
+
     private boolean treePart(LevelChunk c, BlockState s, int x, int y, int z) {
         if (s.is(BlockTags.LEAVES) || s.is(BlockTags.LOGS)) return true;   // CITY-15: persistent leaves too   // also when a mod gives them a block entity
-        if (building(s)) return false;
         if (treeName(s)) return true;
         // round 11 (screenshot: a road broken at a tree with bees round it): a bee nest grows on the trunk of an oak or birch; its
         // block entity made it "someone's" and stopped the section at the tree. A nest against a natural trunk or canopy is the tree's.
@@ -149,11 +154,6 @@ final class CampaignRoadGround implements RoadGroundProbe {
     /** Leaves, logs, stems, branches and rooty soil by registry path (shared with node pads: {@link CampaignNatural#treeName}). */
     static boolean treeName(BlockState s) {
         return CampaignNatural.treeName(s);
-    }
-
-    private static boolean building(BlockState s) {
-        return s.is(BlockTags.PLANKS) || s.is(BlockTags.WOOL) || s.is(BlockTags.STAIRS) || s.is(BlockTags.SLABS) || s.is(BlockTags.WALLS) || s.is(BlockTags.FENCES)
-                || s.is(BlockTags.DOORS) || s.is(BlockTags.TRAPDOORS) || s.is(BlockTags.BEDS) || s.is(net.minecraftforge.common.Tags.Blocks.GLASS) || s.is(net.minecraftforge.common.Tags.Blocks.CHESTS);
     }
 
     private boolean nextToTrunk(LevelChunk c, int x, int y, int z) {
@@ -175,30 +175,6 @@ final class CampaignRoadGround implements RoadGroundProbe {
             if (cc == null) continue;
             BlockState b = cc.getBlockState(q.set(nx, y + o[1], nz));
             if (b.is(BlockTags.LEAVES) && !(b.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT) && b.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT))) return true;
-        }
-        return false;
-    }
-
-    // The previous section may already have removed every adjacent leaf. Keep supported
-    // horizontal timbers, stripped wood, village blocks and components intact.
-    static boolean hangingLog(LevelChunk chunk,BlockState state,BlockPos pos){
-        return state.is(BlockTags.LOGS) && hangingLog(state,chunk.getBlockState(pos.below()));
-    }
-
-    static boolean hangingLog(BlockState state,BlockState below){
-        if(!state.is(BlockTags.LOGS) || !state.hasProperty(net.minecraft.world.level.block.RotatedPillarBlock.AXIS)
-                || state.getValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS)==net.minecraft.core.Direction.Axis.Y
-                || state.hasBlockEntity() || !treeName(state))return false;
-        return below.isAir() || below.is(BlockTags.LEAVES) || below.canBeReplaced();
-    }
-
-    private boolean nextToLeaves(LevelChunk c, int x, int y, int z) {
-        BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
-        int[][] d = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-        for (int[] o : d) {
-            int nx = x + o[0], nz = z + o[2];
-            LevelChunk cc = (nx >> 4) == (x >> 4) && (nz >> 4) == (z >> 4) ? c : chunk(nx, nz);
-            if (cc != null && cc.getBlockState(q.set(nx, y + o[1], nz)).is(BlockTags.LEAVES)) return true;
         }
         return false;
     }

@@ -140,8 +140,10 @@ public final class FlightChunkRadius {
         boolean was = s.active();
         s.recoveryDebt = holdExpand(p, s);
         s.recoveryBusy = p.getServer() != null && p.getServer().getAverageTickTime() > BUSY_MSPT;
+        int pressure = FlightFramePressure.forFlight(p.getUUID(), System.nanoTime(), s.agl, s.vy);
         s.radius.step(tick, enabled() && s.meshCoverage && !p.isSpectator(), ship != null && p.isPassenger(), speed, s.agl, view,
-                VsAheadConfig.radiusHigh(), VsAheadConfig.radiusLow(), VsAheadConfig.flightHighAboveGround(),
+                FlightFramePressure.radius(VsAheadConfig.radiusHigh(), true, pressure),
+                FlightFramePressure.radius(VsAheadConfig.radiusLow(), false, pressure), VsAheadConfig.flightHighAboveGround(),
                 VsAheadConfig.flightHeightHysteresis(), VsAheadConfig.flightSlowSpeed(), VsAheadConfig.flightSpeedHysteresis(),
                 VsAheadConfig.restoreAfterSlowTicks(), VsAheadConfig.expandEveryTicks(), s.recoveryDebt, s.recoveryBusy);
         s.recovering = was && !s.radius.flying;
@@ -212,12 +214,15 @@ public final class FlightChunkRadius {
     static int take(ServerPlayer p, ChunkSendQueue q, int n, long[] out) {
         FlightChunkPlayer s = PLAYERS.get(p);
         if (s == null || !s.active()) return q.take(p.getLastSectionPos().x(), p.getLastSectionPos().z(), n, out);
+        if (s.radius.flying && !s.landing && s.meshCoverage)
+            n = FlightFramePressure.batch(n, FlightFramePressure.forFlight(p.getUUID(), System.nanoTime(), s.agl, s.vy));
         return q.takeFlight(s.cx, s.cz, s.vx, s.vz, s.landing, s.landingX, s.landingZ, n, out);
     }
 
     public static String status(ServerPlayer p) {
         FlightChunkPlayer s = PLAYERS.get(p);
         return s == null ? "flight terrain radius: inactive" : "flight terrain radius " + s.radius.effective + "/" + s.original
+                + " pressure=" + FlightFramePressure.forFlight(p.getUUID(), System.nanoTime(), s.agl, s.vy)
                 + " target=" + s.radius.target + " flying=" + s.radius.flying + " high=" + s.radius.high + " agl=" + s.agl
                 + " recoveryDebt=" + s.recoveryDebt + " recoveryBusy=" + s.recoveryBusy
                 + " eligibleExternalQueue=" + (ChunkSendSpread.otherMod() ? FlightChunkSendingBridge.readyQueued(p) : 0)

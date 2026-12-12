@@ -100,7 +100,7 @@ final class CampaignRoadBuilder {
                 for(int y=path.y[i];y<path.y[i]+10;y++){
                     pos.set(x,y,z);
                     BlockState s=chunk.getBlockState(pos);
-                    if(!CampaignRoadGround.hangingLog(chunk,s,pos) || !CampaignConstruction.valid(level,x>>4,z>>4)
+                    if(!CampaignRoadGround.clearingLog(s) || CampaignRoadGround.inBuiltTown(level,pos) || !CampaignConstruction.valid(level,x>>4,z>>4)
                             || CampaignProtection.locked(level,pos) || CampaignVillages.owns(level,pos)
                             || s.getDestroySpeed(level,pos)<0 || CampaignRoads.placedByRoads(level,pos,s))continue;
                     BlockState air=net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();

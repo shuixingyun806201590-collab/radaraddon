@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex 飞行帧耗时与道路清障 [任务卡](docs/ai/tasks/2026-12-12-flight-pressure.md)
 - Codex 树枝、车距、低速驱动 36a8bdd24 已合线，海猴 1A5D0AF5，旧 3F201E82 已备份。实机待验。[卡](docs/ai/tasks/2026-12-12-truck-clearance.md)
 - Codex 局部铺路与绘制 dc3295718 已合线，海猴 3F201E82，旧 D53357A6 已备份，实机待验。[卡](docs/ai/tasks/2026-12-12-local-roads.md)
 - Codex 交战慢帧 de460ff2d 已合线，海猴 D53357A6，旧包 C5B09510 已备份。帧率待实测。[卡](docs/ai/tasks/2026-12-12-combat-frames.md)

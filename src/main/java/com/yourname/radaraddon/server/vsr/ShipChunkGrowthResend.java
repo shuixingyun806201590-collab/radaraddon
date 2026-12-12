@@ -138,7 +138,10 @@ public final class ShipChunkGrowthResend {
 			}
 		}
 		int sent = 0;
-		while (!QUEUE.isEmpty() && QUEUE.peekFirst().at() <= tick && sent < MAX_PER_TICK) {
+		// Only delayed visual retries. Keep the FIFO intact and catch up on overdue work.
+		int pressure = com.yourname.radaraddon.world.FlightFramePressure.recent(System.nanoTime());
+		int limit = QUEUE.isEmpty() || QUEUE.peekFirst().at() + 20 < tick ? MAX_PER_TICK : MAX_PER_TICK >> pressure;
+		while (!QUEUE.isEmpty() && QUEUE.peekFirst().at() <= tick && sent < limit) {
 			Due d = QUEUE.pollFirst();
 			ServerLevel level = server.getLevel(d.level());
 			if (level != null && resend(level, d)) {

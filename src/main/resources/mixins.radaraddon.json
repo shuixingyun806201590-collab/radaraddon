@@ -229,6 +229,7 @@
         "MixinTransientChunkFreeAudit",
         "client.MixinCameraAircDry",
         "client.MixinParticleEngineAircDry",
+        "client.MixinParticleEngineDebris",
         "client.MixinParticleAircLight",
         "client.MixinEntityRendererAircLight",
         "cbc.MixinAutocannonImpactVisual",
