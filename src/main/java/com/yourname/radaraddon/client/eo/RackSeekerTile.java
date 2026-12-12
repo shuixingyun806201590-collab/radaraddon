@@ -55,6 +55,8 @@ public final class RackSeekerTile {
     private static boolean flightFollowing;
     private static Object level;
     private static UUID ownSession;
+    private static long sessionStartedNanos;
+    private static final long CONNECT_TIMEOUT_NANOS = 5_000_000_000L;
     private static final RackFlightFollowState flightState = new RackFlightFollowState();
     private static Vec3 flightLook;
     /** Server zoom matching the tile's narrow head: the server sizes the sensor (resolution, gate) from it. */
@@ -86,6 +88,7 @@ public final class RackSeekerTile {
         EoClientSession.beginSubview(rack);
         ownSession = EoClientSession.sessionId();
         sessionOurs = true;
+        sessionStartedNanos = System.nanoTime();
     }
 
     /** Short T while mouse flying: the existing I session, without transferring the flight mouse. */
@@ -120,6 +123,12 @@ public final class RackSeekerTile {
         flightLook = null;
         flightState.reset();
         endOwnSession();
+        clearKeyEdges();
+    }
+
+    private static void clearKeyEdges() {
+        wasF = wasG = false;
+        EoKeyLatch.consume(EoKeys.TRACK); EoKeyLatch.consume(EoKeys.UNTRACK); EoKeyLatch.consume(EoKeys.RACK_SEEKER);
     }
 
     /** I in the cockpit: uncage / cage the seeker. */
@@ -157,6 +166,13 @@ public final class RackSeekerTile {
         if (level != null && level != mc.level) stop();
         if (mc.level == null || mc.player == null || !mc.player.isAlive()) { stop(); return; }
         if (MissileChaseCamController.isActive()) { stop(); return; }
+        // A denied BEGIN_SUBVIEW may be silently ignored by the server. Never keep mouse/control state pending forever.
+        if (ownsSession() && !EoClientSession.ready() && System.nanoTime() - sessionStartedNanos >= CONNECT_TIMEOUT_NANOS) {
+            stop();
+            say(mc, "§e导引头连接超时或当前不可用，请按 " + EoTgpHud.key(KeyBindings.HUD_EO) + " / "
+                    + EoTgpHud.key(EoKeys.RACK_SEEKER) + " 重试");
+            return;
+        }
         if (flightFollowing && (!CraftClient.ownsView() || mc.screen != null || !mc.isWindowActive())) stopFlightFollow();
         if (sessionOurs && !ownsSession()) {
             // Another view has installed a new nonce, possibly on this very rack.
@@ -317,14 +333,13 @@ public final class RackSeekerTile {
     /** Ends the shared client session only while it is still ours (entering the pod replaces it). */
     private static void endOwnSession() {
         if (ownsSession()) EoClientSession.end();
-        sessionOurs = false; ownSession = null;
+        sessionOurs = false; ownSession = null; sessionStartedNanos = 0;
     }
 
     private static void stop() {
         endOwnSession(); controlling = flightFollowing = acquirePending = aimDirty = false;
         rack = null; level = null; eye = look = frameUp = flightLook = null;
-        flightState.reset(); wasF = wasG = false; lastAimMs = 0;
-        EoKeyLatch.consume(EoKeys.TRACK); EoKeyLatch.consume(EoKeys.UNTRACK); EoKeyLatch.consume(EoKeys.RACK_SEEKER);
+        flightState.reset(); clearKeyEdges(); lastAimMs = 0;
         MissileChaseFeedCapture.clearPose();
     }
 
@@ -333,6 +348,7 @@ public final class RackSeekerTile {
         if (rack == null || pos == null || !pos.equals(rack) || !ownsSession()) return false;
         endOwnSession(); controlling = flightFollowing = acquirePending = aimDirty = false;
         flightLook = null; flightState.reset();
+        clearKeyEdges();
         say(Minecraft.getInstance(), "§7导引头会话已结束，按 I 重新接管");
         return true;
     }
@@ -351,8 +367,6 @@ public final class RackSeekerTile {
             if (size < 32) return;
             int x = w / 2 - size / 2, y = h / 2 - size / 2;
             draw(event.getGuiGraphics(), x, y, size);
-            EoTgpHud.centered(event.getGuiGraphics(), mc.font, "鼠标驾驶  ·  " + EoTgpHud.key(EoKeys.TRACK)
-                    + " 锁定  ·  " + EoTgpHud.key(KeyBindings.HUD_EO) + " 退出", w / 2, y + size + 5, EoTgpHud.SYM_DIM);
             return;
         }
         int size = Math.min(112, h / 3);
@@ -450,7 +464,7 @@ public final class RackSeekerTile {
             String st = "RDY";
             EoTgpHud.invertText(g, font, st, x + size - inset - font.width(st), brY + font.lineHeight);
         } else {
-            String st = controlling ? "F 锁定" : "I 接管";
+            String st = controlling ? EoTgpHud.key(EoKeys.TRACK) + " 锁定" : EoTgpHud.key(EoKeys.RACK_SEEKER) + " 接管";
             EoTgpHud.text(g, font, st, x + size - inset - font.width(st), brY + font.lineHeight, EoTgpHud.SYM_DIM);
         }
 
@@ -466,8 +480,17 @@ public final class RackSeekerTile {
         }
         g.disableScissor();
 
-        String keys = slaved ? "吊舱锁定 / 发射" : controlling() ? "F 锁定 · 开火 发射 · I 释放" : "I 接管";
-        EoTgpHud.text(g, font, keys, x + size - font.width(keys), y + size + 3, EoTgpHud.SYM_DIM);
+        if (flightFollowing()) {
+            int maxWidth = Math.max(1, Minecraft.getInstance().getWindow().getGuiScaledWidth() - 16);
+            String actions = EoTgpHud.key(EoKeys.TRACK) + " 锁定 · " + EoTgpHud.key(EoKeys.UNTRACK)
+                    + " 解除 · " + EoTgpHud.key(KeyBindings.HUD_FIRE) + " 发射";
+            String flight = "鼠标驾驶 · " + EoTgpHud.key(KeyBindings.HUD_EO) + " / " + EoTgpHud.key(EoKeys.RACK_SEEKER) + " 退出";
+            EoTgpHud.centered(g, font, font.plainSubstrByWidth(actions, maxWidth), cx, y + size + 3, EoTgpHud.SYM_DIM);
+            EoTgpHud.centered(g, font, font.plainSubstrByWidth(flight, maxWidth), cx, y + size + font.lineHeight + 5, EoTgpHud.SYM_DIM);
+        } else {
+            String keys = slaved ? "吊舱锁定 / 发射" : controlling() ? "F 锁定 · 开火 发射 · I 释放" : "I 接管";
+            EoTgpHud.text(g, font, keys, x + size - font.width(keys), y + size + 3, EoTgpHud.SYM_DIM);
+        }
     }
 
     private static byte kind() {
