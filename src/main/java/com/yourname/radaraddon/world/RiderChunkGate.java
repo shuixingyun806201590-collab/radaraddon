@@ -316,7 +316,9 @@ public final class RiderChunkGate {
 		RiderTrack was = PLAYERS.get(player);
 		if (was == null || was.dimension != player.level().dimension().hashCode()) return false;
 		long now = System.nanoTime();
-		return gateOn(was, now) || now - was.own <= LINGER || tick - was.ownTick <= LINGER_TICKS;
+		// forget() invalidates gateTick on dimension changes but retains the old wall-clock gate.
+		return (was.gateTick >= 0 && gateOn(was, now))
+				|| now - was.own <= LINGER || tick - was.ownTick <= LINGER_TICKS;
 	}
 
 	/**

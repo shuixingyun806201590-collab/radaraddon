@@ -111,6 +111,7 @@ BRIDGE_MAIN = r'''public static void main(String[] args){
  check(WetHook.radaraddon$wetAir(world,away,p)==world.state,"recent remote read");
  check(WetHook.radaraddon$wetAir(world,fake.pos,fake)==world.state,"recent fake");
  r.gateTick--;check(!RiderChunkGate.recentTravel(p),"expired fast tick grace");
+ r.gateTick=Long.MIN_VALUE/2;r.gate=System.nanoTime();check(!RiderChunkGate.recentTravel(p),"reset dimension with stale wall clock");
  r.own=System.nanoTime();check(RiderChunkGate.recentTravel(p),"wall clock grace");
  RiderChunkGate.PLAYERS.clear();RiderChunkGate.moving=true;
  check(WetHook.radaraddon$wetAir(world,p.pos,p)==world.state,"expired dismount");
