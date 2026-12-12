@@ -63,6 +63,7 @@ public final class CraftClient {
                 }
             }
             if(at==null)return;
+            at=FlightPhotoView.position(mc,ship,at,(float)aim.pitch(),(float)aim.yaw());
             com.yourname.radaraddon.client.CameraPositions.set(e.getCamera(),at);
             // Viewport angles alone change the render matrix, not Camera's look/up vectors used by HUDs and weapons.
             if(cameraRotation==null)cameraRotation=net.minecraftforge.fml.util.ObfuscationReflectionHelper.findMethod(
@@ -79,12 +80,14 @@ public final class CraftClient {
         var mc=Minecraft.getInstance();
         if(state==null || mc.level!=level || mc.player==null || mc.player.getVehicle()==null || mc.screen!=null || !mc.isWindowActive())return;
         if(com.yourname.radaraddon.client.HeadTrackRenderer.altInteractionWanted())return;
+        if(FlightPhotoView.scroll(e.getScrollDelta())){wheel=0;e.setCanceled(true);return;}
         if(Double.isFinite(e.getScrollDelta()))wheel=CraftMix.clamp(wheel+e.getScrollDelta(),-8,8);
         e.setCanceled(true);
     }
-    public static void receive(CraftStatePacket p){if(state==null || state.token()!=p.token()||state.mode()!=p.mode()){wheel=0;aimReady=false;cameraBroken=false;}state=p.mode()==1 || p.mode()==2?p:null;level=Minecraft.getInstance().level;}
+    public static void receive(CraftStatePacket p){if(state==null || state.token()!=p.token()||state.mode()!=p.mode()){wheel=0;aimReady=false;cameraBroken=false;FlightPhotoView.reset();}state=p.mode()==1 || p.mode()==2?p:null;level=Minecraft.getInstance().level;}
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
         if(e.phase!=TickEvent.Phase.END)return;var mc=Minecraft.getInstance();
+        if(!ownsView()||mc.screen!=null||!mc.isWindowActive())FlightPhotoView.reset();
         boolean levelKey=false;while(CraftKeys.LEVEL.consumeClick())levelKey=true;
         boolean toggle=false;while(CraftKeys.MODE.consumeClick())toggle=true;
         if(state==null){wheel=0;aimReady=false;return;}
@@ -105,6 +108,6 @@ public final class CraftClient {
         }
         CraftNetwork.CHANNEL.sendToServer(new CraftInputPacket(state.token(),keys,steps,(float)aim.yaw(),(float)aim.pitch()));
         if(mc.player.tickCount%10==0)mc.player.displayClientMessage(Component.literal(String.format(java.util.Locale.ROOT,
-            "控制学 · %s  |  油门 %.0f%%",state.mode()==1?(state.speed()>0?String.format(java.util.Locale.ROOT,"鼠标辅助 · 控速 %.0f m/s",state.speed()):"鼠标辅助 · 滚轮油门 · H回平"):"键盘手动",state.throttle()*100)),true);
+            "控制学 · %s  |  油门 %.0f%%",state.mode()==1?(FlightPhotoView.selected()?"翼侧观察 · 滚轮变焦 · PgUp/PgDn 油门":state.speed()>0?String.format(java.util.Locale.ROOT,"鼠标辅助 · 控速 %.0f m/s",state.speed()):"鼠标辅助 · 滚轮油门 · H回平"):"键盘手动",state.throttle()*100)),true);
     }
 }
