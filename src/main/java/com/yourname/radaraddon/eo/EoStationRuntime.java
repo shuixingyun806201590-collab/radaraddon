@@ -24,6 +24,10 @@ public final class EoStationRuntime {
     private OpticalChannel channel=OpticalChannel.TV;
     private int code=OpticalTuning.DEFAULT_LASER_CODE, group=OpticalTuning.DEFAULT_LASER_GROUP;
     private boolean acquiring, seeking, laseRequested;
+    /** A laser mission is a fixed world coordinate, never an OpticalTrack/entity-relative anchor. */
+    private Vec3 laserHold;
+    private ServerLevel laserLevel;
+    private OpticalObservation laserObservation;
     private OpticalTargetRef resumeTarget;
     private Vec3 desiredWorld;
     /** GPS point set from the pod (M / panel); used by the GPS seeker mode and pushed to a same-ship WSO seat. */
@@ -44,6 +48,93 @@ public final class EoStationRuntime {
     public UUID sourceId(){return sourceId;}
     public int laserCode(){return code;}
     public int laserGroup(){return group;}
+    public boolean laserEnabled(){return laseRequested;}
+    public Vec3 laserHoldPoint(){return laserHold;}
+    public UUID taskOwner(){return taskOwner;}
+    public String reason(){return reason;}
+    private boolean laserActor(ServerPlayer player){
+        if(player==null||pod.getLevel()!=player.serverLevel()||pod.isRemoved()||!pod.eoCanUse(player))return false;
+        UUID actor=player.getUUID(),viewer=pod.getUser();
+        if(viewer!=null&&!viewer.equals(actor)||session.operator()!=null&&!session.operator().equals(actor))return false;
+        return taskOwner==null||taskOwner.equals(actor)||!laseRequested&&laserHold==null;
+    }
+    /** Called by an accepted native action or by the validated real-pod rack bridge. */
+    public boolean setLaserEnabled(ServerPlayer player,boolean enabled){
+        if(!laserActor(player))return false;
+        ServerLevel level=player.serverLevel();
+        if(!enabled){stopLaser(level,"激光已关闭",true);return true;}
+        if(laseRequested)return true;
+        // L starts a fresh designator task; a pre-existing optical acquisition must not finish behind it.
+        revokeLaser(level);clearOpticalTask();desiredWorld=pod.computeLookDir(pod.getBlockState());
+        taskOwner=player.getUUID();laserLevel=level;laseRequested=true;launch=null;
+        weaponState="照射状态更新中";reason="激光已开启";pod.setChanged();return true;
+    }
+    /** The caller supplies a server-measured point, not a client aim hint. No delayed acquisition is queued. */
+    public boolean holdLaserPoint(ServerPlayer player,Vec3 point){
+        if(!laserActor(player)||!laseRequested||!OpticalTargetRef.finite(point))return false;
+        ServerLevel level=player.serverLevel();
+        String bounds=laserBounds(point);
+        if(pod.eoCanIlluminate()&&bounds!=null){stopLaser(level,bounds,true);return false;}
+        revokeLaser(level);clearOpticalTask();
+        taskOwner=player.getUUID();laserLevel=level;laserHold=new Vec3(point.x,point.y,point.z);
+        desiredWorld=laserHold.subtract(pod.eoOrigin()).normalize();
+        pod.eoSetObservation(laserHold,pod.eoOrigin().distanceTo(laserHold),0,false);
+        reason="激光定点保持";weaponState="等待定点照射确认";seeking=true;pod.setChanged();return true;
+    }
+    /** G releases the point and its source; L remains armed for a fresh free-look measurement. */
+    public boolean clearLaserPoint(ServerPlayer player){
+        if(!laserActor(player))return false;
+        stopLaser(player.serverLevel(),"激光定点已解除",false);return true;
+    }
+    public boolean followLaserDirection(ServerPlayer player,Vec3 direction){
+        if(!laserActor(player)||!OpticalTargetRef.finite(direction)||direction.lengthSqr()<1e-12)return false;
+        if(laserHold!=null)return true;
+        desiredWorld=direction.normalize();manualUntil=player.serverLevel().getGameTime()+4;return true;
+    }
+    /** Fresh center-ray observation at accepted F, independent of old optical memory and packet.point. */
+    public Vec3 captureLaserPoint(ServerLevel level){
+        if(level==null||pod.getLevel()!=level)return null;
+        Vec3 origin=pod.eoOrigin(),look=pod.computeLookDir(pod.getBlockState());
+        if(!OpticalTargetRef.finite(origin)||!OpticalTargetRef.finite(look)||look.lengthSqr()<1e-12)return null;
+        OpticalObservation measured=OpticalVisibilityService.acquire(level,origin,look,
+                LaserTargetingPodBlockEntity.MAX_LASE_RANGE,channel,pod.eoOwnShipId(),sensorSpec());
+        metrics.measurements++;OpticalRayBudget.of(level).charge(1);
+        long now=level.getGameTime();
+        if(!OpticalTrack.usable(measured,now)||measured.tick()!=now||!OpticalTargetRef.finite(measured.position()))return null;
+        Vec3 point=measured.position();double distance=origin.distanceToSqr(point);
+        if(!Double.isFinite(distance)||distance<1e-12||distance>LaserTargetingPodBlockEntity.MAX_LASE_RANGE*LaserTargetingPodBlockEntity.MAX_LASE_RANGE)return null;
+        return new Vec3(point.x,point.y,point.z);
+    }
+    public void setSelectedLaserSource(UUID source,int laserCode,int laserGroup){
+        if(laserCode<1||laserCode>9999||laserGroup<0||laserGroup>9999)return;
+        if(Objects.equals(selectedSource,source)&&code==laserCode&&group==laserGroup)return;
+        selectedSource=source;code=laserCode;group=laserGroup;launch=null;seeker.clear();
+        weaponState="照射源确认中";pod.setChanged();
+    }
+    private void clearOpticalTask(){
+        track.clear();seeker.clear();launch=null;sight=null;laserObservation=null;seeking=false;
+        acquiring=false;acquirePin=null;resumeTarget=null;resumeUntil=-1;manualUntil=-1;
+    }
+    private void revokeLaser(ServerLevel level){
+        OpticalLaserSources.remove(level,sourceId);
+        if(laserLevel!=null&&laserLevel!=level)OpticalLaserSources.remove(laserLevel,sourceId);
+        launch=null;laserObservation=null;
+        pod.eoSetObservation(laserHold!=null?laserHold:pod.getAimPoint(),0,0,false);
+    }
+    private void stopLaser(ServerLevel level,String why,boolean disable){
+        revokeLaser(level);clearOpticalTask();laserHold=null;
+        if(disable){laseRequested=false;laserLevel=null;}
+        desiredWorld=pod.computeLookDir(pod.getBlockState());reason=why;weaponState="未截获";pod.setChanged();
+        if(disable&&!hasSession()&&taskOwner!=null&&taskOwner.equals(pod.getUser()))pod.setUser(null);
+        pod.eoPublishObservation();
+    }
+    private String laserBounds(Vec3 point){
+        Vec3 origin=pod.eoOrigin();
+        if(!OpticalTargetRef.finite(point)||!OpticalTargetRef.finite(origin))return "激光定点坐标无效";
+        double range=origin.distanceToSqr(point);
+        if(!Double.isFinite(range)||range>LaserTargetingPodBlockEntity.MAX_LASE_RANGE*LaserTargetingPodBlockEntity.MAX_LASE_RANGE)return "激光定点超出5km";
+        return range<1e-12||!pod.eoCanAimAt(point)?"激光定点超出吊舱转角":null;
+    }
     /** Ship under a live server track (not a cue, not memory): the only lock a pod-fired radar weapon may take. */
     public long trackedShip(long now){
         OpticalTargetRef t=track.valid(now)?track.target():null;
@@ -63,33 +154,41 @@ public final class EoStationRuntime {
     public void begin(ServerPlayer player,UUID nonce){
         boolean same=player.getUUID().equals(session.operator())&&nonce.equals(session.id());
         if(session.open(player.getUUID(),nonce)==null)return;
+        if(taskOwner!=null&&!taskOwner.equals(player.getUUID())&&(laseRequested||laserHold!=null))stopLaser(player.serverLevel(),"",true);
         if(!same){launch=null;seeker.clear();seeking=false;weaponState="待确认";}taskOwner=player.getUUID();
         if(selectedSource==null)selectedSource=sourceId;
         send(player);
     }
     public void close(){session.close();launch=null;seeker.clear();seeking=false;weaponState="未截获";designatedGps=null;}
-    public void remove(ServerLevel level){close();OpticalLaserSources.remove(level,sourceId);track.clear();seeker.clear();}
+    public void remove(ServerLevel level){stopLaser(level,"",true);close();taskOwner=null;}
     public void intent(ServerPlayer player,EoIntentPacket p){
         if(!session.accept(player.getUUID(),p.session(),p.sequence()))return;
         ServerLevel level=player.serverLevel();
         if(!Float.isFinite(p.yaw())||!Float.isFinite(p.pitch())||!Float.isFinite(p.zoom()))return;
+        if(pod.eoHandleLaserLink(player,p)){send(player);return;}
         if(p.action()==EoAction.AIM){
             Vec3 next=pod.eoDirection(p.yaw(),p.pitch());
-            if(next!=null){if(desiredWorld==null||desiredWorld.distanceToSqr(next)>1e-10)manualUntil=level.getGameTime()+4;desiredWorld=next;}
+            if(laserHold==null&&next!=null){if(desiredWorld==null||desiredWorld.distanceToSqr(next)>1e-10)manualUntil=level.getGameTime()+4;desiredWorld=next;}
             pod.setZoom(p.zoom());
         }
         if(p.action()==EoAction.AIM_WORLD){
             // World terms: the carrier's motion between the client's frame and this tick no longer moves the sight.
             Vec3 next=worldAim(p);
-            if(next!=null){desiredWorld=next;if((p.mode()&EoIntentPacket.AIM_SLEWING)!=0)manualUntil=level.getGameTime()+4;}
+            if(laserHold==null&&next!=null){desiredWorld=next;if((p.mode()&EoIntentPacket.AIM_SLEWING)!=0)manualUntil=level.getGameTime()+4;}
             pod.setZoom(p.zoom());
         }
         switch(p.action()){
-            case TRACK -> {if(level.getGameTime()-lastAcquireRequest>=2){launch=null;weaponState="等待新目标捕获确认";acquiring=true;acquisitionUntil=level.getGameTime()+80;lastAcquireRequest=level.getGameTime();acquirePin=null;reason="捕获中";}}
-            case UNTRACK -> {acquirePin=null;track.clear();seeker.clear();launch=null;weaponState="未截获";seeking=false;acquiring=false;resumeTarget=null;reason="";pod.setChanged();}
-            case LASER -> {laseRequested=pod.eoCanIlluminate()&&!laseRequested;launch=null;weaponState="照射状态更新中";pod.setChanged();if(!laseRequested)OpticalLaserSources.remove(level,sourceId);if(!pod.eoCanIlluminate())reason="此导引头没有激光照射器";}
+            case TRACK -> {
+                if(laseRequested){
+                    Vec3 point=captureLaserPoint(level);
+                    if(point==null){reason="准星当前无有效激光定点";launch=null;}
+                    else holdLaserPoint(player,point);
+                }else if(level.getGameTime()-lastAcquireRequest>=2){launch=null;weaponState="等待新目标捕获确认";acquiring=true;acquisitionUntil=level.getGameTime()+80;lastAcquireRequest=level.getGameTime();acquirePin=null;reason="捕获中";}
+            }
+            case UNTRACK -> {clearLaserPoint(player);reason="";}
+            case LASER -> {if(pod.eoCanIlluminate())setLaserEnabled(player,!laseRequested);else reason="此导引头没有激光照射器";}
             case CHANNEL -> {channel=channel==OpticalChannel.TV?OpticalChannel.THERMAL:OpticalChannel.TV;pod.setChanged();seeker.clear();launch=null;weaponState="重新观测中";sight=null;reason="切换通道，重新观测";}
-            case RECENTER -> {track.clear();seeker.clear();launch=null;weaponState="未截获";acquiring=false;resumeTarget=null;desiredWorld=pod.eoDirection(0,35);pod.setChanged();}
+            case RECENTER -> {clearLaserPoint(player);desiredWorld=pod.eoDirection(0,35);pod.setChanged();}
             case ACQUIRE_WEAPON -> {seeking=true;seeker.clear();launch=null;weaponState="武器截获中";reason="武器截获中";}
             case CONFIG -> {
                 if(p.mode()<0||p.mode()>=WeaponSeekerMode.values().length||p.code()<1||p.code()>9999||p.group()<0||p.group()>9999)break;
@@ -114,6 +213,22 @@ public final class EoStationRuntime {
     }
     public void tick(ServerLevel level){
         long now=level.getGameTime();if(lastTick==now)return;lastTick=now;
+        EoStationRuntime delegate=pod.eoLaserDelegate();
+        if(delegate!=null&&delegate!=this){
+            // Both stations may tick in either order; the emitter's bounds are authoritative this tick.
+            delegate.tick(level);syncLaserDelegate(level,delegate);
+        }
+        if(laseRequested&&laserLevel!=null){
+            ServerPlayer owner=taskOwner==null?null:level.getServer().getPlayerList().getPlayer(taskOwner);
+            if(laserLevel!=level||owner==null||!laserActor(owner)){
+                stopLaser(level,"激光操作权限已失效",true);sendOperator(level);return;
+            }
+        }
+        if(laserHold!=null){
+            String bounds=pod.eoCanIlluminate()?laserBounds(laserHold):null;
+            if(bounds!=null){stopLaser(level,bounds,true);sendOperator(level);return;}
+            tickLaserHold(level,now);return;
+        }
         if(resumeTarget!=null && resumeUntil>=0 && now>resumeUntil)resumeTarget=null;
         if(!hasSession()&&track.state(now)==OpticalTrackState.LOST){
             OpticalLaserSources.remove(level,sourceId);
@@ -190,6 +305,73 @@ public final class EoStationRuntime {
         }
         long duration=System.nanoTime()-start;metrics.sample(duration);EoDiagnostics.add(level,duration);
     }
+    private void syncLaserDelegate(ServerLevel level,EoStationRuntime delegate){
+        if(!delegate.laseRequested){
+            if(laseRequested||laserHold!=null)stopLaser(level,delegate.reason,true);
+            return;
+        }
+        if(taskOwner!=null&&!taskOwner.equals(delegate.taskOwner)){
+            if(laseRequested||laserHold!=null)stopLaser(level,"照射源操作员已更改",true);
+            return;
+        }
+        if(!Objects.equals(laserHold,delegate.laserHold)){
+            revokeLaser(level);clearOpticalTask();laserHold=delegate.laserHold;
+        }
+        laseRequested=true;laserLevel=level;taskOwner=delegate.taskOwner;
+    }
+    private void sendOperator(ServerLevel level){
+        if(session.operator()==null)return;
+        ServerPlayer operator=level.getServer().getPlayerList().getPlayer(session.operator());
+        if(operator!=null)send(operator);
+    }
+    /** Separate from OpticalTrack: no memory timeout, entity extrapolation, or hull re-anchoring. */
+    private void tickLaserHold(ServerLevel level,long now){
+        long started=System.nanoTime();
+        Vec3 point=laserHold,origin=pod.eoOrigin();
+        desiredWorld=point.subtract(origin).normalize();pod.eoSlewToward(desiredWorld,6f);
+        origin=pod.eoOrigin();
+        // Moving the optical tip can itself cross the range/angle boundary, including on a non-ray tick.
+        String bounds=pod.eoCanIlluminate()?laserBounds(point):null;
+        if(bounds!=null){stopLaser(level,bounds,true);sendOperator(level);return;}
+        Vec3 look=pod.computeLookDir(pod.getBlockState());
+        boolean aligned=inView(origin,look,point,Math.toRadians(.5));
+        if(!aligned){
+            revokeLaser(level);reason="吊舱正在转向定点";
+            pod.eoSetObservation(point,origin.distanceTo(point),0,false);pod.eoPublishObservation();
+        }
+        if(((now+pod.getBlockPos().asLong())&1L)==0){
+            OpticalRayBudget budget=OpticalRayBudget.of(level);boolean interactive=hasSession();
+            if(!interactive&&!budget.tryCharge(2)){
+                revokeLaser(level);reason="等待定点照射重新观测";pod.eoPublishObservation();
+            }else{
+                long before=metrics.measurements,own=pod.eoOwnShipId();
+                OpticalTargetRef target=OpticalTargetRef.world(level.dimension().location(),point);
+                OpticalObservation visible=null,laser=null;
+                if(aligned){
+                    visible=OpticalVisibilityService.observe(level,origin,target,channel,own,sensorSpec());metrics.measurements++;
+                    if(visible!=null&&visible.visibility()!=null&&visible.visibility().visibility()==OpticalVisibility.UNKNOWN)metrics.unknown++;
+                    if(pod.eoCanIlluminate()){
+                        laser=OpticalVisibilityService.observe(level,origin,target,OpticalChannel.LASER,own);metrics.measurements++;
+                    }
+                }
+                laserObservation=OpticalTrack.usable(visible,now)&&visible.tick()==now?visible:null;
+                boolean live=laseRequested&&pod.eoCanIlluminate()&&OpticalTrack.usable(laser,now)&&laser.tick()==now;
+                if(live){
+                    // Publish only the immutable WORLD_POINT, even if the original measurement hit a moving entity.
+                    OpticalLaserSources.publish(level,new OpticalLaserSpot(sourceId,code,group,origin,point,target,now,taskOwner,own,true));
+                    reason="激光定点保持";
+                }else{
+                    OpticalLaserSources.remove(level,sourceId);launch=null;
+                    if(aligned)reason=laser!=null&&laser.visibility()!=null?OpticalReasons.explain(laser.visibility().reason()):"等待定点照射";
+                }
+                pod.eoSetObservation(point,origin.distanceTo(point),0,live);pod.eoPublishObservation();
+                if(hasSession())updateWeapon(level,own,now);else{launch=null;seeker.clear();}
+                int rays=(int)Math.max(0,metrics.measurements-before);budget.charge(interactive?rays:Math.max(0,rays-2));
+            }
+            sendOperator(level);
+        }
+        long duration=System.nanoTime()-started;metrics.sample(duration);EoDiagnostics.add(level,duration);
+    }
     private OpticalSensorSpec sensorSpec(){
         int pixels=pod.getBlockState().getBlock() instanceof com.yourname.radaraddon.block.ElectroOpticalPod2Block?OpticalTuning.POD2_PIXELS:OpticalTuning.POD_PIXELS;
         return new OpticalSensorSpec(OpticalTuning.POD_FOV_DEGREES*pod.getZoom(),pixels,2);
@@ -200,7 +382,7 @@ public final class EoStationRuntime {
         if(!rack.equals(seekerRack)){seekerRack=rack;seeker.clear();}
         WeaponSeekerMode mode=OpticalWeaponService.mode(level,rack);
         if(acquiring&&(mode==WeaponSeekerMode.VISIBLE||mode==WeaponSeekerMode.INFRARED)){weaponState="等待新目标捕获确认";return;}
-        OpticalObservation obs=track.valid(now)?track.observation():null;
+        OpticalObservation obs=laserHold!=null?(OpticalTrack.usable(laserObservation,now)?laserObservation:null):(track.valid(now)?track.observation():null);
         if(mode==WeaponSeekerMode.TV){
             // A tracked target goes with the round (lock-on homing); without one the round is flown by hand (V).
             if(obs==null||acquiring){weaponState="电视遥控可发射";launch=context(mode,null,now);return;}
@@ -329,16 +511,23 @@ public final class EoStationRuntime {
     public void send(ServerPlayer player){
         ServerLevel level=player.serverLevel();BlockPos rack=pod.eoSelectedRack();
         WeaponSeekerMode mode=rack==null?WeaponSeekerMode.VISIBLE:OpticalWeaponService.mode(level,rack);
-        List<UUID> sources=OpticalLaserSources.available(level,code,group).stream().map(OpticalLaserSpot::sourceId).toList();
+        EoStationRuntime delegate=pod.eoLaserDelegate(),laser=delegate==null?this:delegate;
+        Vec3 held=laser.laserHold;
+        OpticalTargetRef target=held!=null?OpticalTargetRef.world(level.dimension().location(),held):track.target();
+        int activeCode=laser.code,activeGroup=laser.group;
+        UUID source=delegate==null?selectedSource:laser.sourceId;
+        List<UUID> sources=OpticalLaserSources.available(level,activeCode,activeGroup).stream().map(OpticalLaserSpot::sourceId).toList();
         EoStatePacket state=new EoStatePacket(pod.getBlockPos(),session.id(),session.sequence(),level.getGameTime(),
-                acquiring?"ACQUIRING":track.state(level.getGameTime()).name(),pod.isLasing(),weaponState,reason==null?"":reason,pod.getAimPoint(),track.target(),
-                channel.ordinal(),mode.ordinal(),code,group,selectedSource,sources,designatedGps);
+                held!=null?"TRACKING":acquiring?"ACQUIRING":track.state(level.getGameTime()).name(),laser.pod.isLasing(),weaponState,reason==null?"":reason,held!=null?held:pod.getAimPoint(),target,
+                channel.ordinal(),mode.ordinal(),activeCode,activeGroup,source,sources,designatedGps);
+        state.laserEnabled=laser.laseRequested;state.laserHold=held;
         state.fireReady=pod.eoFireReady(level);
         EoNetwork.send(player,state);metrics.packets++;
     }
     public void save(CompoundTag tag){
         tag.putInt("version",1);tag.putUUID("source",sourceId);tag.putInt("code",code);tag.putInt("group",group);tag.putString("channel",channel.name());
-        tag.putBoolean("laseRequested",laseRequested);if(selectedSource!=null)tag.putUUID("selected",selectedSource);
+        // A fixed-point task is transient; reloading must not turn it into free-look illumination elsewhere.
+        tag.putBoolean("laseRequested",laseRequested&&laserHold==null);if(selectedSource!=null)tag.putUUID("selected",selectedSource);
         OpticalTargetRef target=track.target()!=null?track.target():resumeTarget;if(target!=null)tag.put("task",target.save());
     }
     public void load(CompoundTag tag){
@@ -346,6 +535,6 @@ public final class EoStationRuntime {
         code=tag.contains("code")?Mth.clamp(tag.getInt("code"),1,9999):OpticalTuning.DEFAULT_LASER_CODE;group=Mth.clamp(tag.getInt("group"),0,9999);
         try{channel=OpticalChannel.valueOf(tag.getString("channel"));}catch(IllegalArgumentException e){channel=OpticalChannel.TV;}
         laseRequested=tag.getBoolean("laseRequested");resumeTarget=OpticalTargetRef.load(tag.getCompound("task"));
-        track.clear();seeker.clear();session.close();launch=null;sight=null;
+        track.clear();seeker.clear();session.close();launch=null;sight=null;laserObservation=null;laserHold=null;laserLevel=null;taskOwner=null;
     }
 }

@@ -15,6 +15,7 @@ import com.yourname.radaraddon.block.entity.LaserTargetingPodBlockEntity;
 import com.yourname.radaraddon.eo.net.*;
 import com.yourname.radaraddon.network.*;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsPhysics;
 
 /** Loaded device directory: seat entry does not require a radar block or active radar session. */
 @Mod.EventBusSubscriber(modid="radaraddon")
@@ -27,6 +28,31 @@ public final class EoStations {
     public static void remove(ServerLevel level,LaserTargetingPodBlockEntity pod){
         Map<BlockPos,LaserTargetingPodBlockEntity> devices=WORLDS.get(level);if(devices!=null)devices.remove(pod.getBlockPos(),pod);
         pod.eo().remove(level);
+    }
+    /** Flight control authority comes from the current seat, not proximity to a different aircraft. */
+    static boolean sameFlightCraft(ServerLevel level,ServerPlayer player,EoRackDevice rack){
+        if(player==null||player.serverLevel()!=level||rack.getLevel()!=level||!rack.eoCanUse(player))return false;
+        long ship=rack.eoOwnShipId();
+        return ship!=0&&ship==VsPhysics.shipId(VsPhysics.seatedShip(player));
+    }
+    /** Exact loaded BE identity: adapters, stale directory entries and a replacement at the same block do not qualify. */
+    static boolean flightDesignatorAvailable(ServerLevel level,ServerPlayer player,EoRackDevice rack,LaserTargetingPodBlockEntity pod){
+        if(!sameFlightCraft(level,player,rack)||pod==null||pod==rack||pod.isRemoved()||pod.getLevel()!=level
+                ||!level.hasChunkAt(pod.getBlockPos())||level.getExistingBlockEntity(pod.getBlockPos())!=pod
+                ||!pod.eoCanIlluminate()||pod.eoOwnShipId()!=rack.eoOwnShipId()||!pod.eoCanUse(player))return false;
+        UUID actor=player.getUUID();EoStationRuntime runtime=pod.eo();
+        if(pod.getUser()!=null&&!actor.equals(pod.getUser())||runtime.hasSession())return false;
+        return runtime.taskOwner()==null||actor.equals(runtime.taskOwner())||!runtime.laserEnabled()&&runtime.laserHoldPoint()==null;
+    }
+    /** Only called on explicit L / a new flight-view session; never searches blocks or creates chunk tickets. */
+    static LaserTargetingPodBlockEntity flightDesignator(ServerLevel level,ServerPlayer player,EoRackDevice rack,boolean heldOnly){
+        if(!sameFlightCraft(level,player,rack))return null;
+        return WORLDS.getOrDefault(level,Map.of()).values().stream()
+                .filter(pod->flightDesignatorAvailable(level,player,rack,pod))
+                .filter(pod->!heldOnly||player.getUUID().equals(pod.eo().taskOwner())&&pod.eo().laserEnabled()&&pod.eo().laserHoldPoint()!=null)
+                .min(Comparator.<LaserTargetingPodBlockEntity>comparingInt(pod->player.getUUID().equals(pod.eo().taskOwner())&&pod.eo().laserEnabled()?0:1)
+                        .thenComparingDouble(pod->rack.eoOrigin().distanceToSqr(pod.eoOrigin()))
+                        .thenComparingLong(pod->pod.getBlockPos().asLong())).orElse(null);
     }
     public static void handle(ServerPlayer player,EoIntentPacket p){
         ServerLevel level=player.serverLevel();if(!VS2ReflectionHelper.isLiveMinecraftLevel(level))return;
@@ -58,7 +84,11 @@ public final class EoStations {
     }
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){
         EoTvSessions.logout(e.getEntity().getUUID());
-        for(var devices:WORLDS.values())for(var pod:devices.values())if(e.getEntity().getUUID().equals(pod.getUser()))pod.setUser(null);
+        UUID player=e.getEntity().getUUID();
+        for(var world:WORLDS.entrySet())for(var pod:world.getValue().values()){
+            if(player.equals(pod.eo().taskOwner())&&(pod.getUser()==null||player.equals(pod.getUser())))pod.eo().remove(world.getKey());
+            if(player.equals(pod.getUser()))pod.setUser(null);
+        }
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel level){WORLDS.remove(level);OpticalLaserSources.clear(level);EoTvSessions.clear(level);OpticalRayBudget.clear(level);}}
     @SubscribeEvent public static void stop(ServerStoppedEvent e){WORLDS.clear();OpticalRayBudget.clearAll();}
