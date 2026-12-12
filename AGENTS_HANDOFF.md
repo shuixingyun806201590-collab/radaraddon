@@ -9,7 +9,7 @@
 - 【源码审查通过，占用释放】中央导引头/鼠标飞行 / GPT 230481cf11d2：12-13 01:01 UTC+8开始；源码c319aaea，[PR44](https://github.com/shuixingyun806201590-collab/radaraddon/pull/44)，[卡](docs/ai/tasks/2026-12-13-eo-flight-overlay.md)。短T中央随动且鼠标驾驶、F/G锁解、nonce/超时清理、捕获恢复；独立行为/路由/预算及旧反例过。整包缺Gradle缓存/DNS受阻，无jar/部署，BSL/实机/多人待验。仅本任务客户端范围释放。
 - Codex 大陆城镇 d5d569362 已部署 ED94F7A1，待实机 [任务卡](docs/ai/tasks/2026-12-12-town-fill.md)
 - Codex 战略计划 P1/P2 1cde989d2 已部署 CAD1A513，campaign 14，待实机 [任务卡](docs/ai/tasks/2026-12-12-operations.md)
-- Codex / integrate-render-20261212 [翼侧观察](docs/ai/tasks/2026-12-13-flight-photo.md) 7e2fe1aa6，海猴 410D4DB3，实机画面及[音爆](docs/ai/tasks/2026-12-13-sonic-cloud.md)听感待验。[起飞长 tick](docs/ai/tasks/2026-12-12-server-chunk-waits.md) 待查。
+- Codex / town-throughput-20261213 [城镇施工和雾影](docs/ai/tasks/2026-12-13-town-rate.md) c86966637 待退出覆盖，海猴 e4f9342d8。[起飞长 tick](docs/ai/tasks/2026-12-12-server-chunk-waits.md) 待查。
 - 【源码审查通过，占用释放】大陆地表/水系v3 / GPT 20230d39fc63：12-12 19:59 UTC+8开始，源码f2ee1da5dabf已推，[PR43](https://github.com/shuixingyun806201590-collab/radaraddon/pull/43)；[卡](docs/ai/tasks/2026-12-12-continent-hydrology-v3.md)。土墙/露天洞、大江/雪山湖/巨湖、树木村庄避水；23生产blob远端复核一致，49真源编译、原生专项/Mixin过。本机 bc22010b5 已覆盖海猴，隔离实机湖心及河道采样通过，旧v2不迁移。仅本任务continent、对应Mixin和DhGroundContinent占用释放。
 - Codex 单大陆公路分段开放 865fd4075 已部署 8396275F，待实机 [任务卡](docs/ai/tasks/2026-12-12-road-first.md)
 - Codex 客户端掉落物和远景上传 e915aad2f 已部署 25056DDD，待实机 [任务卡](docs/ai/tasks/2026-12-12-client-stalls.md)
