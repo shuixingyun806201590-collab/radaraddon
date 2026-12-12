@@ -1,5 +1,5 @@
 # 交战掉落与收轮地形
-构建负责人 Codex，源码提交 perf/combat-client-probe-20261212@bcf14d448，基线 d3209f7f9（游戏 e915aad2f）。独立工作树，已纳入道路 0ff48850d，未改主线、未部署。
+构建负责人 Codex，源码提交 perf/combat-client-probe-20261212@bcf14d448，基线 d3209f7f9（游戏 e915aad2f）。独立工作树，已纳入道路 0ff48850d，未改主线、已覆盖海猴并核对 SHA256 与包内版本。
 
 ## 行为与边界
 - 既有 DestructionDrops 已禁止 VS 方块本身的战利品，但 setBlock 的 onRemove、邻接处理仍可抛出库存。自研爆炸创建 VS 快照时按三维速度达到 VsAheadConfig.onSpeed（默认 24 格/秒）或有玩家实际乘坐判定，按船记录，含跨 tick 及保存恢复。慢速无人船不新增货物清除。没有距离门槛。沿用原船体破坏量。
