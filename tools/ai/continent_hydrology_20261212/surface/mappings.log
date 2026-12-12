@@ -1,0 +1,12 @@
+Official Mojmap 1.20.1 client mapping sha256=67bfc33ef0c7103f002d6ac134f8eddd3d67e2ce45d266e83816d1a2e2c9b01d
+MCPConfig joined.tsrg URL=https://raw.githubusercontent.com/MinecraftForge/MCPConfig/master/versions/release/1.20.1/joined.tsrg
+MCPConfig Git blob=4434b02cbbed8dd360b320d20b1298045cd4deaa
+MCPConfig joined.tsrg sha256=19ae000175bfb58e5b26406c31a0e501bfb40000b078fee2f00ea60a8c7ed453
+
+net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.generatorSettings -> dhn.g()Lhe; -> m_224341_
+net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.applyCarvers -> dhn.a(Laim;JLdhy;Lcnm;Lcne;Lddx;Ldhg$a;)V -> m_213679_
+net.minecraft.world.level.levelgen.structure.Structure.generate -> dsa.a(Lhs;Lddy;Lcno;Ldhy;Ldvu;JLclt;ILcmo;Ljava/util/function/Predicate;)Ldsi; -> m_226596_
+net.minecraft.world.level.levelgen.feature.TreeFeature.place -> dma.a(Ldkq;)Z -> m_142674_
+net.minecraft.world.level.levelgen.feature.LakeFeature.place -> dld.a(Ldkq;)Z -> m_142674_
+net.minecraft.world.level.levelgen.feature.SpringFeature.place -> dlz.a(Ldkq;)Z -> m_142674_
+PASS 6 native injection selectors matched through Mojmap -> obfuscated descriptor -> actual MCPConfig SRG.

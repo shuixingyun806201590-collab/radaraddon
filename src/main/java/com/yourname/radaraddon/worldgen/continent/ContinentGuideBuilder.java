@@ -64,6 +64,8 @@ public final class ContinentGuideBuilder {
 	/** Stage 1 result: everything except water levels and river courses. */
 	public static final class Stage1 {
 		final long seed;
+		final int version;
+		final List<ContinentLakePlan> lakePlans;
 		final double[] xs, zs;
 		final Grid g;
 		final Rng rng;
@@ -77,14 +79,15 @@ public final class ContinentGuideBuilder {
 		/** Landmarks for test views: {kind (0 fjord, 1 pass), x, z}. Not part of the guide. */
 		final List<double[]> landmarks = new ArrayList<>();
 
-		Stage1(long seed, double[] xs, double[] zs, Grid g, Rng rng, float[] dcOut, float[] ero, float[] vb, float[] tb, float[] lift, float[] slide,
+		Stage1(int version, List<ContinentLakePlan> lakePlans, long seed, double[] xs, double[] zs, Grid g, Rng rng, float[] dcOut, float[] ero, float[] vb, float[] tb, float[] lift, float[] slide,
 				double[] gel, double[] acc, boolean[] land, boolean[] riv, int[] down, int[] order, int orderLen, int[] rc) {
+			this.version = version; this.lakePlans = List.copyOf(lakePlans);
 			this.slide = slide;
 			this.seed = seed; this.xs = xs; this.zs = zs; this.g = g; this.rng = rng; this.dcOut = dcOut; this.ero = ero; this.vb = vb;
 			this.tb = tb; this.lift = lift; this.gel = gel; this.acc = acc; this.land = land; this.riv = riv; this.down = down;
 			this.order = order; this.orderLen = orderLen; this.rc = rc;
-			this.noRivers = new ContinentGuide(seed, xs, zs, g.x0, g.z0, g.nx, g.nz, (float) g.c, dcOut, ero, vb, tb, lift, slide,
-					new float[0], new float[0], new float[0], new float[0], new int[0]);
+			this.noRivers = new ContinentGuide(version, seed, xs, zs, g.x0, g.z0, g.nx, g.nz, (float) g.c, dcOut, ero, vb, tb, lift, slide,
+					new float[0], new float[0], new float[0], new float[0], new int[0], new ContinentLake[0]);
 		}
 
 		/** Landmarks for tests and views: {kind, x, z, ...}: 0 fjord (v1), 1 ridge point (v1 pass), 2 landmark range centre,
@@ -94,14 +97,22 @@ public final class ContinentGuideBuilder {
 		/** The guide without rivers: the generator samples the ground along the rivers with it. */
 		public ContinentGuide guideWithoutRivers() { return noRivers; }
 
-		/** Number of river cells; their centres are {@link #riverCellX}/{@link #riverCellZ}. */
-		public int riverCells() { return rc.length; }
-		public int riverCellX(int k) { return (int) Math.floor(g.cx(rc[k])); }
-		public int riverCellZ(int k) { return (int) Math.floor(g.cz(rc[k])); }
+		/** Native ground samples: river centres first, then each v3 lake centre and its complete sixteen-point rim. */
+		public int riverCells() { return rc.length + lakePlans.size() * ContinentHydrologyBuilder.SAMPLES_PER_LAKE; }
+		public int riverCellX(int k) {
+			if (k < rc.length) return (int) Math.floor(g.cx(rc[k]));
+			int q = k - rc.length;
+			return ContinentHydrologyBuilder.sampleX(lakePlans.get(q / ContinentHydrologyBuilder.SAMPLES_PER_LAKE), q % ContinentHydrologyBuilder.SAMPLES_PER_LAKE);
+		}
+		public int riverCellZ(int k) {
+			if (k < rc.length) return (int) Math.floor(g.cz(rc[k]));
+			int q = k - rc.length;
+			return ContinentHydrologyBuilder.sampleZ(lakePlans.get(q / ContinentHydrologyBuilder.SAMPLES_PER_LAKE), q % ContinentHydrologyBuilder.SAMPLES_PER_LAKE);
+		}
 
-		/** Stage 2: {@code ground[k]} is the top solid block at river cell k (guide without rivers). */
+		/** Stage 2: all native ground samples with the no-water guide installed. */
 		public ContinentGuide finish(int[] ground) {
-			if (ground.length != rc.length) throw new IllegalArgumentException("ground samples " + ground.length + " != river cells " + rc.length);
+			if (ground.length != riverCells()) throw new IllegalArgumentException("ground samples " + ground.length + " != requested " + riverCells());
 			return ContinentGuideBuilder.finish(this, ground);
 		}
 	}
@@ -132,7 +143,12 @@ public final class ContinentGuideBuilder {
 	}
 
 	/** Stage 1 (see the class comment). {@code xs}/{@code zs}: the zone polygon (CampaignZoneSpec). */
-	public static Stage1 build(long seed, double[] xs, double[] zs) {
+	public static Stage1 build(long seed, double[] xs, double[] zs) { return build(seed, xs, zs, ContinentGuide.VERSION); }
+
+	/** Retained for exact legacy fixtures and migration checks; saved v2 worlds are read rather than rebuilt. */
+	public static Stage1 buildLegacy(long seed, double[] xs, double[] zs) { return build(seed, xs, zs, ContinentGuide.LEGACY_VERSION); }
+
+	private static Stage1 build(long seed, double[] xs, double[] zs, int version) {
 		double minX = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
 		for (int i = 0; i < xs.length; i++) {
 			minX = Math.min(minX, xs[i]); maxX = Math.max(maxX, xs[i]); minZ = Math.min(minZ, zs[i]); maxZ = Math.max(maxZ, zs[i]);
@@ -506,6 +522,8 @@ public final class ContinentGuideBuilder {
 		}
 		boolean[] riv = new boolean[n];
 		for (int i = 0; i < n; i++) riv[i] = land[i] && acc[i] >= A_MIN && gel[i] < GEL_MAX;
+		List<ContinentLakePlan> lakePlans = version >= 3
+				? ContinentHydrologyBuilder.plan(seed, g, land, riv, down, gel, acc, dc, ero) : List.of();
 		int[] rc = IntStream.range(0, n).filter(i -> riv[i]).toArray();
 
 		// guide erosion off the wetlands stays at or below WET_GUIDE_MAX: the shaping reads anything above it as wetland
@@ -540,7 +558,7 @@ public final class ContinentGuideBuilder {
 		for (int i = 0; i < n; i++) dcOut[i] = (float) (dc[i] + (dc[i] > 300 ? 2500 * range[i] : 0));   // only the landmark range reads further inland
 		float[] slide = new float[n];
 		for (int i = 0; i < n; i++) slide[i] = (float) (RANGE_SLIDE * smoothstep(0.1, 0.5, rangeSoft[i]));
-		Stage1 st = new Stage1(seed, xs.clone(), zs.clone(), g, rng, dcOut, ero, vb, tb, lift, slide, gel, acc, land, riv, down, order, on, rc);
+		Stage1 st = new Stage1(version, lakePlans, seed, xs.clone(), zs.clone(), g, rng, dcOut, ero, vb, tb, lift, slide, gel, acc, land, riv, down, order, on, rc);
 		st.landmarks.addAll(marks);
 		return st;
 	}
@@ -656,6 +674,7 @@ public final class ContinentGuideBuilder {
 			int j = s.down[i];
 			if (j >= 0 && s.riv[j]) win[j] = Math.min(win[j], wc[i]);
 		}
+		ContinentLake[] lakes = s.version >= 3 ? ContinentHydrologyBuilder.finish(s, ground, wc) : new ContinentLake[0];
 		int[] kids = new int[n];
 		for (int i : rc) if (s.down[i] >= 0 && s.riv[s.down[i]]) kids[s.down[i]]++;
 
@@ -694,9 +713,16 @@ public final class ContinentGuideBuilder {
 				double len = Math.hypot(px[k + 1] - px[k], pz[k + 1] - pz[k]);
 				int ns = Math.max(2, (int) (len / STEP));
 				double w = W0 + W1 * Math.sqrt(s.acc[ca]);
+				int cb = chain.get(k + 1);
 				for (int q = (k == 0 ? 0 : 1); q < ns; q++) {
-					double t = (double) q / (ns - 1);
-					pts.add(new double[]{px[k] + (px[k + 1] - px[k]) * t, pz[k] + (pz[k + 1] - pz[k]) * t, w, wc[ca]});
+					double t = (double) q / (ns - 1), width = w, level = wc[ca];
+					if (s.version >= 3) {
+						double nextCatchment = s.land[cb] ? s.acc[cb] : s.acc[ca];
+						width = ContinentShaping.waterWidth(s.acc[ca] + (nextCatchment - s.acc[ca]) * t);
+						double nextLevel = s.riv[cb] ? wc[cb] : SEA;
+						level = Math.floor(wc[ca] + (nextLevel - wc[ca]) * t);
+					}
+					pts.add(new double[]{px[k] + (px[k + 1] - px[k]) * t, pz[k] + (pz[k + 1] - pz[k]) * t, width, level});
 				}
 			}
 			if (pts.size() < 2) continue;
@@ -751,6 +777,7 @@ public final class ContinentGuideBuilder {
 			for (int q = 0; q < r.length / 4; q++, o++) { rx[o] = r[4 * q]; rz[o] = r[4 * q + 1]; rw[o] = r[4 * q + 2]; rl[o] = r[4 * q + 3]; }
 		}
 		reachStart[reaches.size()] = o;
-		return new ContinentGuide(s.seed, s.xs, s.zs, g.x0, g.z0, g.nx, g.nz, (float) g.c, s.dcOut, s.ero, s.vb, s.tb, s.lift, s.slide, rx, rz, rw, rl, reachStart);
+		if (s.version >= 3) ContinentHydrologyBuilder.joinLakeLevels(lakes, rx, rz, rw, rl, reachStart);
+		return new ContinentGuide(s.version, s.seed, s.xs, s.zs, g.x0, g.z0, g.nx, g.nz, (float) g.c, s.dcOut, s.ero, s.vb, s.tb, s.lift, s.slide, rx, rz, rw, rl, reachStart, lakes);
 	}
 }

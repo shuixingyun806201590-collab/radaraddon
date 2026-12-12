@@ -1,0 +1,67 @@
+{
+  "productionSources": {
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentField.java": "da214f594db96c2b6ed5d76bcaff6788db257cd80fba145e517d7d5c79790165",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentFillGapsFeature.java": "ad5911eb846b3e9cdffa934fac17ff451cb86f00871ff8bc8b0291f337cb5d90",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGenerationSurface.java": "01d68d63371e123d1df6a73d6952b1f887a0279ee368b62339ef83bfbdf3dd38",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuide.java": "a6431464554c57c55ab28414d74f393555aed90b9e5e4069b61e92696491c2a1",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuideBuilder.java": "200ac099bb5072f3314bd7a7a4d9be6cc727a12041fcffc5db8aa0c6c24cc30e",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentHydrologyBuilder.java": "e2083273c8145eb37529860a68642dd535bae8531cf7e4a7b658baf13f82c9bd",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLake.java": "1c6673701d86d678029562dd0135053b18cd90849eb125d66d4a5135c4164885",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLakeIndex.java": "197cba6d72ed1e8ea9018a9ac44e4aed9cf6bb9145919adae89d777623d346b2",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLakePlan.java": "35e5cb35fd48d9b06d6375cc1f2427ed1caa01a74aae2d0980659f6b8ebf31a2",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNativeColumns.java": "8aeb459c358acc4dc82645d95cd48017b850ad5345c442d72031bf12aa3b70f8",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNaturalSurface.java": "2b042609515409977bbd4b53ceebf8542c77ce1c4f19f337f4ac04123518413e",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoStructures.java": "a37481bd67eec9e31a60588200ccc19017c089454dc73f5906889a91725b885b",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoiseChunk.java": "8f5ea890de6b0d04cea846806b2a493e2c89c7e017c820c67fb77a8e0d198125",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentPlacementGuards.java": "0378836a20d247c93a432c66e8d6f7f74bad4a5c655658684c9b1ac33cb97431",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRegion.java": "046a3fd11d0c5aa78ebe6f9b694e74600a0e96e0b416769940a755f88606b324",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRegionDensity.java": "c0c867b92f0271eb010c9704749de1a034f84b77557ecc505828c899ed57c060",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRiverWaterFeature.java": "ce68e4bc74ebdaf98cffc25469b9d73f693cfbe33253494626e39bc87a74b970",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRouterReview.java": "8cd483e54686a4ac4d40f08e69c65a6159aeec4c9c800794e2b0bd018183b077",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentShaping.java": "16f059ee5df818845f35d16af43525e8c45a5a9e51bdb0004762ce9510852a0e",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentSurface.java": "d7a91b16791bf2affae509af94f43b50b32a2e9aecea28411b3954bcfce40088",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTerrain.java": "2b23a1ad916120aeca492eb6bf61739ca74c2a6eb2bea3f9715423aa79645863",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTerrainEvents.java": "59abf47af2bbe5afc8271f3a6a0bbf630107c27cbb8cb661dec3b9cd40454488",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTransitionSampler.java": "0347c3230b53706684f1d7f95170877c00f6778edd24f4a5450646f0edc09f6b",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentWorldOverlay.java": "5557db5910268f27c51689b516a2c5e6093c6f359e9e69076e0c6558cb73f5a2",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/GapFill.java": "877ea0bada7fea3641f72cb3c36740991b24485f25f8852903720a565ca1ca45",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/GuideMath.java": "52811b16e64819cb8df5375ca3c259aa0a587b5a077f2685f242decdc5948281",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/NoiseChunkWrappedAccess.java": "34661bbd5369b1eb0663a7e89a11d3fd9f1b7f6c5ecaf594f69d190625d67234",
+    "src/main/java/com/yourname/radaraddon/worldgen/continent/TerrainBaseFingerprint.java": "56afbe35eb6305d81051fd541154c5aa3886fac7e64412d1199cd1cb90129e7c",
+    "src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneTerrain.java": "ecda630b1376d18c2f1684c2de27daee502b96f8517df6c71e77465b757fc712",
+    "src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneDistanceTable.java": "83a199bd8da2a9ae286d956053ec50cf65f47dd227d3ee0478095dbad312efd5",
+    "src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneFieldConstants.java": "4a3a2eade8a41ba4b4e1716576aa3c2e4af6f29e1418425575bce45bb467fea0",
+    "src/main/java/com/yourname/radaraddon/worldgen/zone/TerrainWorldSnapshot.java": "20f62613737a13e520b3536488520fde4abc8bd0b65f29a79b9773d1abfe9203",
+    "src/main/java/com/yourname/radaraddon/worldgen/zone/TerrainWorldScope.java": "5174325940133f20dd7175653a573038cadd434a741ad280a98794494f76074d",
+    "src/main/java/com/yourname/radaraddon/worldgen/zone/TerrainPackPolicy.java": "7b63de8a64c2c040b1848349ee2cdd843733c7867a323d024e9faa93a82dc282",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignSingleZone.java": "55bd74cd92be45a3bfae528346d66e28378ce5d0c8d395ba3c3ebeaecd5c20b7",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignZoneSpec.java": "ae635e98b6ac8bceb3b945c2c47327bc9be59cc29aa415490302851550f46956",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignZoneConfig.java": "d74dd793fe89862aa6b579f61ff22ca61a6a53da9e04c9960c6fd96838513735",
+    "src/main/java/com/yourname/radaraddon/dhground/DhGroundContinent.java": "283ecf01db4c41b194dd256592d093506e830f2d07ac8e76e0707a0679d2cd69",
+    "src/main/java/com/yourname/radaraddon/dhground/DhGroundTile.java": "c0e64d817621927aa76703c81ed59a94e909f7dc3f2cffc5046e3f18c31eb939",
+    "src/main/java/com/yourname/radaraddon/dhground/DhGroundFine.java": "bb21fad08bac4d65a8bbe6d1c587bcd652a79d6fe315e4112083b485bec28ad3",
+    "src/main/java/com/yourname/radaraddon/dhground/DhGroundWater.java": "06992bbe8032b048081c9c7c19a9ee5e5e61be895b81f384474fe42cec8feafc",
+    "src/main/java/com/yourname/radaraddon/dhground/DhGroundColours.java": "108b994ff0d7b8177d8fea9bbf70614746679ffe4d389b63f776b7fa34778507",
+    "src/main/java/com/yourname/radaraddon/dhground/DhGroundMeshMath.java": "e40c7bb4d40fea90cfc9a2683aef98fef97f09d7aeb87c108a73bfcb93990fcb",
+    "src/main/java/com/yourname/radaraddon/dhground/DhGroundFineSurface.java": "cf1de6a2119744c009199e020da5a8486779381058178d5fd3f2491ae8c40cab",
+    "src/main/java/com/yourname/radaraddon/dhground/DhGroundSplit.java": "c5baf22980c498730451b9ac49c2187b0a06f6d2633105cc420b9c811d311953",
+    "src/main/java/com/yourname/radaraddon/mixin/MixinNoiseBasedChunkGeneratorTerrain.java": "9562b91f86647cb757fb58af3d4a70a26609512fd454c27105a42805e61a672a",
+    "src/main/java/com/yourname/radaraddon/mixin/MixinContinentSurfaceFeatures.java": "18bc9c2f96314a392f5283b0daaff62cab384c95f8c92c87dcf7396836404fd5",
+    "src/main/java/com/yourname/radaraddon/mixin/MixinContinentStructurePlacement.java": "ab25ff7bcce7c54b84b0bb7476f9c7df0008dbf2e6e707793a9ec0712201147e",
+    "src/main/java/com/yourname/radaraddon/mixin/MixinNoiseChunkWrapped.java": "8c32ea7125df8cbff7351032407d4b96da87c20aee7bdb6900fae22ec062b288"
+  },
+  "facades": {
+    "com/yourname/radaraddon/RadarAddonMod.java": {
+      "reason": "MOD_ID and actual SLF4J logger only; excludes unrelated mod registration",
+      "sha256": "10784db0a53d6fb34632affb57558ae43b6170c3c36e1f168e6783ee8f31111d"
+    },
+    "com/yourname/radaraddon/worldgen/continent/ContinentTerrainSetup.java": {
+      "reason": "PACK_ID only, delegated to the real TerrainPackPolicy; excludes unmodified Forge pack registration",
+      "sha256": "f32be313a217efd70454f9238e8f7b5894dd6be078b51dc5048047a9bdba9802"
+    },
+    "com/yourname/radaraddon/worldgen/zone/ZoneTerrainSetup.java": {
+      "reason": "PACK_ID only, delegated to the real TerrainPackPolicy; excludes unmodified Forge pack registration",
+      "sha256": "be37e9abb02a850e4d48a40be936f0eeb8a47b25e54c694957a221ea466b0f90"
+    }
+  }
+}

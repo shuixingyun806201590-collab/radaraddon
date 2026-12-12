@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- 【施工中 2026-12-12 19:59 UTC+8】大陆地表/水系v3 / GPT workspace 20230d39fc63：`fix/continent-hydrology-v3-20261212`，占用continent生成、对应Mixin及DhGroundContinent；[任务卡](docs/ai/tasks/2026-12-12-continent-hydrology-v3.md)。修森林土墙/露天洞，百米深河、雪山源头与巨湖，树木/村庄避水；旧v2不迁移。真实MC专项与独立复核中，整包/部署待原本机。
 - Codex 单大陆公路分段开放 865fd4075 已部署 8396275F，待实机 [任务卡](docs/ai/tasks/2026-12-12-road-first.md)
 - Codex 客户端掉落物和远景上传 e915aad2f 已部署 25056DDD，待实机 [任务卡](docs/ai/tasks/2026-12-12-client-stalls.md)
 - Codex 远景切档 fa12d51bd 已部署 798BCB3A，待双存档实机 [任务卡](docs/ai/tasks/2026-12-12-mesh-rejoin.md)

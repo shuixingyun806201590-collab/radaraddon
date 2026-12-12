@@ -1,0 +1,341 @@
+{
+  "baselineRemoteCommit": "0ff48850d43c8dd5793fec512f799ece2b5016e8",
+  "localMaterializationOnly": "0e2627dffd325ac7b4332e876adeee1dc6950e81",
+  "runtime": "Minecraft 1.20.1 actual Mojmap classes; JDK 17",
+  "forgeStartupTested": false,
+  "userModpackTested": false,
+  "deployed": false,
+  "legacyV2": {
+    "seeds": [
+      12345,
+      42
+    ],
+    "completeColumns": 714,
+    "blockStatesCompared": 274176,
+    "densityValuesCompared": 107100,
+    "matchingBinaryBytesEach": 979612,
+    "sha256": {
+      "12345": "0955d7b9aa8ecc6293217a4c21d9f96a96e2960016833155e058783c1876bfde",
+      "42": "de22b4470107b453dca37a67607e456e6443ea46bbe16fed6f6820ea5d6c5b66"
+    },
+    "scope": "Noise graph and actual complete native block columns, not the deliberately changed legacy repair feature"
+  },
+  "v3CavityScan": {
+    "12345": {
+      "test": "native_v3_columns",
+      "seed": 12345,
+      "sampledColumns": 3595,
+      "landColumns": 3506,
+      "targetedMountainPoints": 2048,
+      "hollowColumnsY32Up": 0,
+      "hollowBlocksY32Up": 0,
+      "minGround": 21,
+      "maxGround": 295,
+      "examples": []
+    },
+    "42": {
+      "test": "native_v3_columns",
+      "seed": 42,
+      "sampledColumns": 3445,
+      "landColumns": 3341,
+      "targetedMountainPoints": 2048,
+      "hollowColumnsY32Up": 0,
+      "hollowBlocksY32Up": 0,
+      "minGround": 10,
+      "maxGround": 295,
+      "examples": []
+    }
+  },
+  "outside": {
+    "seeds": [
+      12345,
+      42
+    ],
+    "originalPresets": [
+      "minecraft:overworld",
+      "minecraft:amplified",
+      "minecraft:large_biomes"
+    ],
+    "completeColumns": 288,
+    "blockStatesCompared": 110592,
+    "densityValuesCompared": 30240,
+    "differences": 0,
+    "nonRouterIdentityPreserved": true
+  },
+  "finalWater": {
+    "12345": {
+      "seed": 12345,
+      "lakes": [
+        {
+          "mountain": true,
+          "x": -21142,
+          "z": 13792,
+          "waterY": 132.0,
+          "bedY": 89,
+          "diameterX": 701.9611973388241,
+          "diameterZ": 748.822290045135,
+          "rimMinY": 115,
+          "rimMaxY": 287,
+          "rimSamplesAboveWaterPlus10": 20,
+          "rimSamples": 32,
+          "surroundingBiomes": [
+            "minecraft:snowy_slopes",
+            "minecraft:frozen_peaks",
+            "minecraft:snowy_slopes",
+            "minecraft:meadow",
+            "minecraft:meadow",
+            "minecraft:cherry_grove",
+            "minecraft:frozen_peaks",
+            "minecraft:frozen_peaks"
+          ]
+        },
+        {
+          "mountain": true,
+          "x": -23254,
+          "z": 10624,
+          "waterY": 105.0,
+          "bedY": 53,
+          "diameterX": 825.5577237196043,
+          "diameterZ": 591.5107880930915,
+          "rimMinY": 102,
+          "rimMaxY": 209,
+          "rimSamplesAboveWaterPlus10": 29,
+          "rimSamples": 32,
+          "surroundingBiomes": [
+            "minecraft:frozen_peaks",
+            "minecraft:snowy_slopes",
+            "minecraft:grove",
+            "minecraft:meadow",
+            "minecraft:jagged_peaks",
+            "minecraft:plains",
+            "minecraft:snowy_slopes",
+            "minecraft:flower_forest"
+          ]
+        },
+        {
+          "mountain": false,
+          "x": -16534,
+          "z": 7968,
+          "waterY": 74.0,
+          "bedY": 30,
+          "diameterX": 1591.6479195308998,
+          "diameterZ": 1200.4133454999126,
+          "rimMinY": 46,
+          "rimMaxY": 95,
+          "rimSamplesAboveWaterPlus10": 8,
+          "rimSamples": 32,
+          "surroundingBiomes": [
+            "minecraft:forest",
+            "minecraft:birch_forest",
+            "minecraft:forest",
+            "minecraft:plains",
+            "minecraft:forest",
+            "minecraft:forest",
+            "minecraft:forest",
+            "minecraft:swamp"
+          ]
+        },
+        {
+          "mountain": false,
+          "x": -11190,
+          "z": 12544,
+          "waterY": 84.0,
+          "bedY": 34,
+          "diameterX": 1802.4045757200176,
+          "diameterZ": 1194.8609079185042,
+          "rimMinY": 76,
+          "rimMaxY": 126,
+          "rimSamplesAboveWaterPlus10": 20,
+          "rimSamples": 32,
+          "surroundingBiomes": [
+            "minecraft:plains",
+            "minecraft:plains",
+            "minecraft:plains",
+            "minecraft:plains",
+            "minecraft:plains",
+            "minecraft:plains",
+            "minecraft:plains",
+            "minecraft:plains"
+          ]
+        },
+        {
+          "mountain": false,
+          "x": -14326,
+          "z": 16160,
+          "waterY": 71.0,
+          "bedY": 21,
+          "diameterX": 1769.508405948236,
+          "diameterZ": 1263.039820837478,
+          "rimMinY": 55,
+          "rimMaxY": 109,
+          "rimSamplesAboveWaterPlus10": 19,
+          "rimSamples": 32,
+          "surroundingBiomes": [
+            "minecraft:forest",
+            "minecraft:forest",
+            "minecraft:forest",
+            "minecraft:forest",
+            "minecraft:forest",
+            "minecraft:forest",
+            "minecraft:forest",
+            "minecraft:forest"
+          ]
+        }
+      ],
+      "nativeWaterColumns": 4649,
+      "shoreEscapeSamples": 0,
+      "trunkCrossSections": 251,
+      "minimumTrunkWidth": 112,
+      "minimumTrunkCentreDepth": 25,
+      "adjacentWaterPairs": 145496,
+      "maximumAdjacentWaterStep": 3,
+      "stepExamplesOver4": [],
+      "checks": 6342
+    },
+    "42": {
+      "seed": 42,
+      "lakes": [
+        {
+          "mountain": true,
+          "x": -20997,
+          "z": 13205,
+          "waterY": 147.0,
+          "bedY": 96,
+          "diameterX": 687.5552968298076,
+          "diameterZ": 580.7153798225687,
+          "rimMinY": 142,
+          "rimMaxY": 236,
+          "rimSamplesAboveWaterPlus10": 24,
+          "rimSamples": 32,
+          "surroundingBiomes": [
+            "minecraft:frozen_peaks",
+            "minecraft:jagged_peaks",
+            "minecraft:snowy_slopes",
+            "minecraft:jagged_peaks",
+            "minecraft:forest",
+            "minecraft:frozen_peaks",
+            "minecraft:snowy_slopes",
+            "minecraft:snowy_slopes"
+          ]
+        },
+        {
+          "mountain": true,
+          "x": -21253,
+          "z": 9205,
+          "waterY": 116.0,
+          "bedY": 61,
+          "diameterX": 880.3321413228075,
+          "diameterZ": 673.4173659886499,
+          "rimMinY": 110,
+          "rimMaxY": 261,
+          "rimSamplesAboveWaterPlus10": 24,
+          "rimSamples": 32,
+          "surroundingBiomes": [
+            "minecraft:meadow",
+            "minecraft:frozen_peaks",
+            "minecraft:jagged_peaks",
+            "minecraft:frozen_peaks",
+            "minecraft:jagged_peaks",
+            "minecraft:grove",
+            "minecraft:grove",
+            "minecraft:forest"
+          ]
+        },
+        {
+          "mountain": false,
+          "x": -16805,
+          "z": 18069,
+          "waterY": 77.0,
+          "bedY": 25,
+          "diameterX": 1576.5494129888152,
+          "diameterZ": 1214.8885644658958,
+          "rimMinY": 52,
+          "rimMaxY": 111,
+          "rimSamplesAboveWaterPlus10": 27,
+          "rimSamples": 32,
+          "surroundingBiomes": [
+            "minecraft:plains",
+            "minecraft:forest",
+            "minecraft:plains",
+            "minecraft:forest",
+            "minecraft:plains",
+            "minecraft:plains",
+            "minecraft:forest",
+            "minecraft:plains"
+          ]
+        },
+        {
+          "mountain": false,
+          "x": -15845,
+          "z": 11925,
+          "waterY": 74.0,
+          "bedY": 10,
+          "diameterX": 2084.4753153057354,
+          "diameterZ": 1264.8086928891587,
+          "rimMinY": 47,
+          "rimMaxY": 111,
+          "rimSamplesAboveWaterPlus10": 17,
+          "rimSamples": 32,
+          "surroundingBiomes": [
+            "minecraft:plains",
+            "minecraft:forest",
+            "minecraft:plains",
+            "minecraft:plains",
+            "minecraft:plains",
+            "minecraft:forest",
+            "minecraft:forest",
+            "minecraft:forest"
+          ]
+        },
+        {
+          "mountain": false,
+          "x": -8741,
+          "z": 12053,
+          "waterY": 71.0,
+          "bedY": 19,
+          "diameterX": 1931.7626389959028,
+          "diameterZ": 1154.5870307235389,
+          "rimMinY": 58,
+          "rimMaxY": 105,
+          "rimSamplesAboveWaterPlus10": 16,
+          "rimSamples": 32,
+          "surroundingBiomes": [
+            "minecraft:swamp",
+            "minecraft:forest",
+            "minecraft:forest",
+            "minecraft:plains",
+            "minecraft:forest",
+            "minecraft:taiga",
+            "minecraft:forest",
+            "minecraft:forest"
+          ]
+        }
+      ],
+      "nativeWaterColumns": 4626,
+      "shoreEscapeSamples": 0,
+      "trunkCrossSections": 239,
+      "minimumTrunkWidth": 111,
+      "minimumTrunkCentreDepth": 25,
+      "adjacentWaterPairs": 133214,
+      "maximumAdjacentWaterStep": 2,
+      "stepExamplesOver4": [],
+      "checks": 6307
+    }
+  },
+  "waterEdgeRegression": {
+    "seed": 12345,
+    "x": -11841,
+    "z": 12718,
+    "neighbourX": -11842,
+    "neighbourZ": 12718,
+    "before": [
+      84,
+      91
+    ],
+    "after": [
+      84,
+      84
+    ]
+  },
+  "evidenceBoundary": "Native codec/noise/column tests and planned hydrology; actual early ProtoChunk fill/placement is separately tested by surface suite. No Forge/C2ME full startup, existing-user-world mutation, rendered Minecraft screenshot or FPS claim."
+}

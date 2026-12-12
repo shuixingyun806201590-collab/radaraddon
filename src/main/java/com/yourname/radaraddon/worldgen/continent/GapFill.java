@@ -34,11 +34,17 @@ public final class GapFill {
 
 	/** As above; {@code removed[0]} (when given) counts removed caps. */
 	public static boolean fillColumn(Column c, int top, int minY, int[] removed) {
+		// Both the cap and the material copied into a void must be geological ground. The old implementation accepted
+		// leaves/roofs as a cap and filled the air between a tree crown and its grass block with a vertical dirt wall.
+		if (!c.fillable(top)) return false;
 		boolean any = false;
 		int nMin = Integer.MIN_VALUE;
 		for (int guard = 0; guard < 8; guard++) {          // thin floating caps: remove, then look again from the new surface
 			int t = 0;
-			while (t <= THIN_CAP && top - t > minY && !c.air(top - t)) t++;
+			while (t <= THIN_CAP && top - t > minY && !c.air(top - t)) {
+				if (!c.fillable(top - t)) return any;
+				t++;
+			}
 			if (t > THIN_CAP || !c.fillable(top - t + 1)) break;
 			int gap = 0;
 			while (top - t - gap > minY && c.air(top - t - gap)) gap++;
@@ -60,7 +66,7 @@ public final class GapFill {
 			int runTop = y, bottom = y;
 			while (bottom - 1 > minY && runTop - (bottom - 1) < MAX_GAP + 1 && c.air(bottom - 1)) bottom--;
 			int len = runTop - bottom + 1;
-			if (len <= MAX_GAP && c.fillable(bottom - 1)) {
+			if (len <= MAX_GAP && c.fillable(runTop + 1) && c.fillable(bottom - 1)) {
 				for (int yy = bottom; yy <= runTop; yy++) c.copy(bottom - 1, yy);
 				any = true;
 			}

@@ -1,0 +1,6 @@
+NEIGHBOUR x=-11840 z=12718 centreY=84 neighbourY=84 step=0 kind=2
+NEIGHBOUR x=-11842 z=12718 centreY=84 neighbourY=91 step=7 kind=1
+NEIGHBOUR x=-11841 z=12719 centreY=84 neighbourY=84 step=0 kind=2
+NEIGHBOUR x=-11841 z=12717 centreY=84 neighbourY=84 step=0 kind=2
+Exception in thread "main" java.lang.AssertionError: Wide river meets lake with unblended 7-block water wall
+	at WaterEdgeRegression.main(WaterEdgeRegression.java:17)

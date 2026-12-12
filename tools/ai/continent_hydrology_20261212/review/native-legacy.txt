@@ -1,0 +1,8 @@
+PHASE legacy SEED 12345
+[20:07:26] [main/INFO]: [STDOUT]: NATIVE_DUMP columns=357 router_parts=15 y_samples=10 complete_column_blocks=384 file=legacy-12345.bin
+[20:07:26] [main/INFO]: [STDOUT]: REVIEW_PASS mode=legacy seed=12345 checks=1 native_runtime=true forge_bootstrap=false
+
+PHASE legacy SEED 42
+[20:07:33] [main/INFO]: [STDOUT]: NATIVE_DUMP columns=357 router_parts=15 y_samples=10 complete_column_blocks=384 file=legacy-42.bin
+[20:07:33] [main/INFO]: [STDOUT]: REVIEW_PASS mode=legacy seed=42 checks=1 native_runtime=true forge_bootstrap=false
+

@@ -1,0 +1,6 @@
+warning: [options] system modules path not set in conjunction with -source 17
+Note: /workspace/scratch/20230d39fc63/radaraddon-hydrology-20261212/tools/ai/terr2/ContinentBench.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+1 warning
+PRIVATE_RESOURCES reproducible=28 global_minecraft_files=0
+[20:15:48] [main/INFO]: [STDOUT]: PRIVATE_PACK PASS checks=2625 density_closure=19 native_columns=19 router_parts=15; actual JSON codecs, actual Minecraft generation, unchanged saved v2 guide; no Forge or user-pack claim

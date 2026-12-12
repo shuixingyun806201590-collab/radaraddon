@@ -23,6 +23,8 @@ import java.util.WeakHashMap;
 public final class ContinentWorldOverlay {
 	public static final ResourceKey<NoiseGeneratorSettings> RECIPE = ResourceKey.create(Registries.NOISE_SETTINGS,
 			new ResourceLocation("radaraddon", "continent_v2/overworld"));
+	public static final ResourceKey<NoiseGeneratorSettings> RECIPE_V3 = ResourceKey.create(Registries.NOISE_SETTINGS,
+			new ResourceLocation("radaraddon", "continent_v3/overworld"));
 	private static final String SETTER = "radaraddon$setRegionalTerrainSettings";
 	private static final Map<NoiseBasedChunkGenerator, Holder<NoiseGeneratorSettings>> ORIGINALS =
 			Collections.synchronizedMap(new WeakHashMap<>());
@@ -31,6 +33,12 @@ public final class ContinentWorldOverlay {
 
 	public static Holder<NoiseGeneratorSettings> recipe(RegistryAccess registries) {
 		return registries.registryOrThrow(Registries.NOISE_SETTINGS).getHolderOrThrow(RECIPE);
+	}
+
+	/** Saved guides select their own terrain recipe; loading v2 must never opt into v3's closed surface. */
+	public static Holder<NoiseGeneratorSettings> recipe(RegistryAccess registries, int version) {
+		if (version != 2 && version != 3) throw new IllegalArgumentException("Unsupported continent recipe " + version);
+		return registries.registryOrThrow(Registries.NOISE_SETTINGS).getHolderOrThrow(version == 2 ? RECIPE : RECIPE_V3);
 	}
 
 	/** Identity used by caches and safety gates; querying it never serializes the runtime-only graph. */

@@ -1,0 +1,6 @@
+fixtureChecks=8124
+shoreContactChecks=32303 contacts=63 adjacentPairs=19111
+seed=12345 samples=3304 riverPoints=50928 reaches=20 mountainLakes=2 giantLakes=3 checks=87750
+seed=42 samples=3008 riverPoints=46636 reaches=14 mountainLakes=2 giantLakes=3 checks=138167
+seed=-174 samples=3018 riverPoints=46813 reaches=19 mountainLakes=2 giantLakes=3 checks=189623
+PASS 189623 pure hydrology assertions
