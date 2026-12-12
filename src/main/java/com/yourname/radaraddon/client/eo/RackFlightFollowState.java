@@ -22,10 +22,10 @@ public final class RackFlightFollowState {
 
     public void reset() { pending = 0; sequence = -1; }
 
-    /** Even side length keeps the video centre on the flight ring, including odd GUI dimensions. */
+    /** A readable inset leaves the wing-side scene visible; an even side keeps its optical centre exact. */
     public static int size(int width, int height) {
         int available = Math.max(0, Math.min(width - 20, height - 64));
-        int preferred = Math.max(144, (int) Math.round(Math.min(width, height) * .60));
-        return Math.min(320, Math.min(available, preferred)) & ~1;
+        int preferred = Math.max(128, (int) Math.round(Math.min(width, height) * .36));
+        return Math.min(240, Math.min(available, preferred)) & ~1;
     }
 }

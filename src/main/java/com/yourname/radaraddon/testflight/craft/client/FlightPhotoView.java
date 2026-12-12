@@ -2,6 +2,7 @@ package com.yourname.radaraddon.testflight.craft.client;
 
 import com.yourname.radaraddon.client.KeyBindings;
 import com.yourname.radaraddon.client.eo.EoKeys;
+import com.yourname.radaraddon.client.eo.RackSeekerTile;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -19,27 +20,29 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid="radaraddon", value=Dist.CLIENT)
 public final class FlightPhotoView {
     private static final FlightPhotoMotion motion = new FlightPhotoMotion();
+    private static boolean seekerFraming;
     private FlightPhotoView() {}
 
-    static void reset() { motion.reset(); }
+    static void reset() { motion.reset(); seekerFraming = false; }
 
     public static boolean routeKey() {
         boolean click = false;
         while (KeyBindings.HUD_EO.consumeClick()) click = true;
         if (!CraftClient.ownsView()) {
             reset();
-            com.yourname.radaraddon.client.eo.RackSeekerTile.stopFlightFollow();
+            RackSeekerTile.stopFlightFollow();
             return click;
         }
-        if (!Minecraft.getInstance().isWindowActive()) { reset(); return false; }
+        if (Minecraft.getInstance().screen != null || !Minecraft.getInstance().isWindowActive()) {
+            reset(); RackSeekerTile.stopFlightFollow(); return false;
+        }
         boolean selectedBefore = motion.selected;
         boolean enterPod = motion.input(click, EoKeys.down(KeyBindings.HUD_EO), System.nanoTime());
-        if (enterPod) {
-            com.yourname.radaraddon.client.eo.RackSeekerTile.stopFlightFollow();
-        } else if (motion.selected != selectedBefore
-                && com.yourname.radaraddon.client.eo.RackSeekerTile.toggleFlightFollow()) {
-            // A loaded imaging seeker uses the central video. Without one, keep the photo camera.
-            motion.reset();
+        if (enterPod || selectedBefore && !motion.selected) {
+            RackSeekerTile.stopFlightFollow();
+        } else if (!selectedBefore && motion.selected) {
+            // T owns the reversible wing-camera transition. Video joins it; it never replaces that camera.
+            seekerFraming = RackSeekerTile.startFlightFollow();
         }
         return enterPod;
     }
@@ -50,7 +53,9 @@ public final class FlightPhotoView {
         return true;
     }
 
-    static boolean selected() { return motion.selected; }
+    public static boolean selected() { return motion.selected; }
+
+    static boolean visible() { return motion.selected || motion.blend(System.nanoTime()) > .001; }
 
     static Vec3 position(Minecraft mc, Object ship, Vec3 origin, float pitch, float yaw) {
         double mix = motion.blend(System.nanoTime());
@@ -95,13 +100,14 @@ public final class FlightPhotoView {
         if (mc.options.hideGui || mc.screen != null || !CraftClient.ownsView()) return;
         long now = System.nanoTime();
         double blend = motion.blend(now), hold = motion.hold(now);
+        if (RackSeekerTile.flightFollowing()) seekerFraming = true;
         if (blend < .01 && hold < .10) return;
         GuiGraphics g = event.getGuiGraphics();
         int w = g.guiWidth(), h = g.guiHeight();
         int side = (int)(Math.min(w,h) * (.84 - .08 * blend)) & ~1;
         if (side < 96) return;
         int l = (w-side)/2, t = (h-side)/2, r = l+side, b = t+side;
-        if (blend >= .01) {
+        if (blend >= .01 && !seekerFraming) {
             int shade = tint(0x8208121B, blend), ivory = tint(0xF0E6F1EC, blend);
             int warm = tint(0xFFFFBB69, blend);
             g.fill(0,0,w,t,shade); g.fill(0,b,w,h,shade);
