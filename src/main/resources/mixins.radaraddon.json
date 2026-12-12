@@ -59,6 +59,7 @@
         "MixinLevelChunkAircChange",
         "create.MixinContraptionCampaign",
         "MixinDestructionBlockRevision",
+        "MixinShipContainerSpill",
         "MixinTrackShellGuard",
         "MixinLevelTaovBuildShapes",
         "MixinLivingAppliedDamage",

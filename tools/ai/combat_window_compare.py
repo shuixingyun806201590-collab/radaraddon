@@ -19,7 +19,7 @@ def window(path, start, duration):
         values = [float(r[key]) for r in valid if r.get(key) and float(r[key]) >= 0]
         if values:
             print(f"  mean {key}={mean(values):.2f} ({len(values)} frames)")
-    for key in ("combat_client_fx_calls", "client_chunk_loads", "integrated_ship_spills_blocked",
+    for key in ("combat_client_fx_calls", "client_chunk_loads", "integrated_ship_spills_blocked", "integrated_ship_stacks_consumed",
                 "client_item_joins", "gear_terrain_off"):
         if key in rows[0]:
             print(f"  total {key}={sum(int(r[key]) for r in rows)} (all intervals)")
