@@ -7,3 +7,5 @@
 - tools/ai/operations/OperationChecks.java 使用开发映射 Forge classpath，30 项通过。离线替换绘图后端复用 Screen 动作、真实 CityPlanner 在合成海岸生成 110 栋、24583 道路格、1046 码头格。320×240 和 800×450 GUI 验证首都拦截、切城、建计划、箭头提交、地图与城区视图。实机和双端多人待验。
 - 通过呼叫电台战略计划选择城镇，再次点击聚焦。Shift 拖箭头画曲线，右键图章按钮切换，文字回车提交。旧版无此通道，两端必须更新。
 - 后续单独接入友军测试指令、首次新增占区刷新 120 分钟、整城永久占领。仓库 workspace.py check 已有交接、经验索引预算超限。
+
+1cde989d2 已合线部署，海猴 CAD1A513，旧 A445D31E。安装包与备份 SHA、CRC、双入口、协议 14、封装文件通过。示意图见 D:/CodexBuilds/releases/operations-20261212-221324/city800.png。
