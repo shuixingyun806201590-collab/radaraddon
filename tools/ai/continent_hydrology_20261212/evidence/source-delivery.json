@@ -1,0 +1,439 @@
+{
+  "baseline": "0ff48850d43c8dd5793fec512f799ece2b5016e8",
+  "sourceCommit": "f2ee1da5dabf378201492af24b59bb29b91be18b",
+  "sourceTree": "549748cde0788b0cfdd200957027e35fb7eff409",
+  "branch": "fix/continent-hydrology-v3-20261212",
+  "pullRequest": "https://github.com/shuixingyun806201590-collab/radaraddon/pull/43",
+  "comparedAgainstBase": true,
+  "filesCompared": 70,
+  "missingFiles": 0,
+  "unexpectedFiles": 0,
+  "removedFiles": 0,
+  "productionFiles": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundContinent.java",
+      "sha": "17290eb5ef6a608e1885abac41fc518a500fb1b6",
+      "sha256": "283ecf01db4c41b194dd256592d093506e830f2d07ac8e76e0707a0679d2cd69",
+      "size": 7763
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/MixinContinentStructurePlacement.java",
+      "sha": "0e7644aa8ba08025053edfeb4aa16246460f83a4",
+      "sha256": "ab25ff7bcce7c54b84b0bb7476f9c7df0008dbf2e6e707793a9ec0712201147e",
+      "size": 3834
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/MixinContinentSurfaceFeatures.java",
+      "sha": "719ad3c95055206b96991cbbaca509ef469e7fa5",
+      "sha256": "18bc9c2f96314a392f5283b0daaff62cab384c95f8c92c87dcf7396836404fd5",
+      "size": 2301
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/MixinNoiseBasedChunkGeneratorTerrain.java",
+      "sha": "fa9337e79d04f5e6f19056de06c6bbb6f8e4c006",
+      "sha256": "9562b91f86647cb757fb58af3d4a70a26609512fd454c27105a42805e61a672a",
+      "size": 5383
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentField.java",
+      "sha": "625ec15db2def2cca4dbe66bd2e3d1f98f2af4ab",
+      "sha256": "da214f594db96c2b6ed5d76bcaff6788db257cd80fba145e517d7d5c79790165",
+      "size": 8714
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentFillGapsFeature.java",
+      "sha": "1931107c5303ea7262156c9286a4db128c86bd42",
+      "sha256": "ad5911eb846b3e9cdffa934fac17ff451cb86f00871ff8bc8b0291f337cb5d90",
+      "size": 4084
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGenerationSurface.java",
+      "sha": "87fa5153949dfc5cca46b65d37974777db52ae17",
+      "sha256": "01d68d63371e123d1df6a73d6952b1f887a0279ee368b62339ef83bfbdf3dd38",
+      "size": 7981
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuide.java",
+      "sha": "05e0c7a60360fb3489272ff3cc37e3d3d50eb99f",
+      "sha256": "a6431464554c57c55ab28414d74f393555aed90b9e5e4069b61e92696491c2a1",
+      "size": 15557
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuideBuilder.java",
+      "sha": "ce590e44571b297f2f74ac3695dd696248868f2a",
+      "sha256": "200ac099bb5072f3314bd7a7a4d9be6cc727a12041fcffc5db8aa0c6c24cc30e",
+      "size": 39736
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentHydrologyBuilder.java",
+      "sha": "ef5ab0c8e8d1022d50ad06a14c2fa682cbc28c8d",
+      "sha256": "e2083273c8145eb37529860a68642dd535bae8531cf7e4a7b658baf13f82c9bd",
+      "size": 9774
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLake.java",
+      "sha": "e6142758653a80eddae62cdaba8f113dae7b1809",
+      "sha256": "1c6673701d86d678029562dd0135053b18cd90849eb125d66d4a5135c4164885",
+      "size": 4818
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLakeIndex.java",
+      "sha": "46090b51106cc332982ea23dd724bfac5c3c3cf8",
+      "sha256": "197cba6d72ed1e8ea9018a9ac44e4aed9cf6bb9145919adae89d777623d346b2",
+      "size": 1539
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLakePlan.java",
+      "sha": "49d588f7af66d64d19927850b74d2445c79c19a5",
+      "sha256": "35e5cb35fd48d9b06d6375cc1f2427ed1caa01a74aae2d0980659f6b8ebf31a2",
+      "size": 323
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNaturalSurface.java",
+      "sha": "af62ec604356fc9e224193b60fa2f797a38eaaa7",
+      "sha256": "2b042609515409977bbd4b53ceebf8542c77ce1c4f19f337f4ac04123518413e",
+      "size": 2448
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentPlacementGuards.java",
+      "sha": "8c188463d64860012205484ae2b01b654e2813fb",
+      "sha256": "0378836a20d247c93a432c66e8d6f7f74bad4a5c655658684c9b1ac33cb97431",
+      "size": 6833
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRiverWaterFeature.java",
+      "sha": "bcf276804c24e85f7e27de4331907b8a205df914",
+      "sha256": "ce68e4bc74ebdaf98cffc25469b9d73f693cfbe33253494626e39bc87a74b970",
+      "size": 3663
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentShaping.java",
+      "sha": "a51a6f89bf93882bfd12490e5acd61c979855d79",
+      "sha256": "16f059ee5df818845f35d16af43525e8c45a5a9e51bdb0004762ce9510852a0e",
+      "size": 13140
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentSurface.java",
+      "sha": "1534f89bab1e52ce95651195fc861904db027176",
+      "sha256": "d7a91b16791bf2affae509af94f43b50b32a2e9aecea28411b3954bcfce40088",
+      "size": 2160
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTerrainEvents.java",
+      "sha": "2c8dd06781219f238597715178ab3f6eb603e98a",
+      "sha256": "59abf47af2bbe5afc8271f3a6a0bbf630107c27cbb8cb661dec3b9cd40454488",
+      "size": 10441
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentWorldOverlay.java",
+      "sha": "1bf5d9f360947932093734b322f3bf5df11e5574",
+      "sha256": "5557db5910268f27c51689b516a2c5e6093c6f359e9e69076e0c6558cb73f5a2",
+      "size": 7225
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/GapFill.java",
+      "sha": "7e4fe6ce5bd35de978cecbe13076620d20de8a25",
+      "sha256": "877ea0bada7fea3641f72cb3c36740991b24485f25f8852903720a565ca1ca45",
+      "size": 3467
+    },
+    {
+      "path": "src/main/resources/mixins.radaraddon.json",
+      "sha": "03cc3627722788d3dd785cc4935ef9d317a0fabb",
+      "sha256": "2e7bd4201227691637874aaa73b0ca2f9a831c2ae5c857a156804427ab4279b3",
+      "size": 12115
+    },
+    {
+      "path": "src/main/resources/radaraddon_packs/continent_terrain/data/radaraddon/worldgen/noise_settings/continent_v3/overworld.json",
+      "sha": "26f6b8b306029e99a8241b86ec2fd345b3e60c14",
+      "sha256": "c7b95e22cc5dbfee7bf3d9bf701c611d66a517a5a6aa7d59f584a83a411be175",
+      "size": 105369
+    }
+  ],
+  "allSourceSnapshotBlobs": [
+    {
+      "path": "AGENTS_HANDOFF.md",
+      "sha": "cab676f747d4638acae3ece2dd5cc1203f6a2ebf"
+    },
+    {
+      "path": "docs/ai/tasks/2026-12-12-continent-hydrology-v3.md",
+      "sha": "52124bbc380581a97fbba2c15c0bd1b9d38f2594"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/dhground/DhGroundContinent.java",
+      "sha": "17290eb5ef6a608e1885abac41fc518a500fb1b6"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/MixinContinentStructurePlacement.java",
+      "sha": "0e7644aa8ba08025053edfeb4aa16246460f83a4"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/MixinContinentSurfaceFeatures.java",
+      "sha": "719ad3c95055206b96991cbbaca509ef469e7fa5"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/MixinNoiseBasedChunkGeneratorTerrain.java",
+      "sha": "fa9337e79d04f5e6f19056de06c6bbb6f8e4c006"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentField.java",
+      "sha": "625ec15db2def2cca4dbe66bd2e3d1f98f2af4ab"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentFillGapsFeature.java",
+      "sha": "1931107c5303ea7262156c9286a4db128c86bd42"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGenerationSurface.java",
+      "sha": "87fa5153949dfc5cca46b65d37974777db52ae17"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuide.java",
+      "sha": "05e0c7a60360fb3489272ff3cc37e3d3d50eb99f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuideBuilder.java",
+      "sha": "ce590e44571b297f2f74ac3695dd696248868f2a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentHydrologyBuilder.java",
+      "sha": "ef5ab0c8e8d1022d50ad06a14c2fa682cbc28c8d"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLake.java",
+      "sha": "e6142758653a80eddae62cdaba8f113dae7b1809"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLakeIndex.java",
+      "sha": "46090b51106cc332982ea23dd724bfac5c3c3cf8"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLakePlan.java",
+      "sha": "49d588f7af66d64d19927850b74d2445c79c19a5"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNaturalSurface.java",
+      "sha": "af62ec604356fc9e224193b60fa2f797a38eaaa7"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentPlacementGuards.java",
+      "sha": "8c188463d64860012205484ae2b01b654e2813fb"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRiverWaterFeature.java",
+      "sha": "bcf276804c24e85f7e27de4331907b8a205df914"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentShaping.java",
+      "sha": "a51a6f89bf93882bfd12490e5acd61c979855d79"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentSurface.java",
+      "sha": "1534f89bab1e52ce95651195fc861904db027176"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTerrainEvents.java",
+      "sha": "2c8dd06781219f238597715178ab3f6eb603e98a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentWorldOverlay.java",
+      "sha": "1bf5d9f360947932093734b322f3bf5df11e5574"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/worldgen/continent/GapFill.java",
+      "sha": "7e4fe6ce5bd35de978cecbe13076620d20de8a25"
+    },
+    {
+      "path": "src/main/resources/mixins.radaraddon.json",
+      "sha": "03cc3627722788d3dd785cc4935ef9d317a0fabb"
+    },
+    {
+      "path": "src/main/resources/radaraddon_packs/continent_terrain/data/radaraddon/worldgen/noise_settings/continent_v3/overworld.json",
+      "sha": "26f6b8b306029e99a8241b86ec2fd345b3e60c14"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/.gitignore",
+      "sha": "ba1fa0a70d37bb2ae828a728f65caa5d1cff3739"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/compile/README.md",
+      "sha": "ef1e40a35fe077006218e63e3f4dc550c87a4699"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/compile/compile_consumers.py",
+      "sha": "fdafe30f2bd853fb26302f434350147137fe87c8"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/compile/facades/com/yourname/radaraddon/RadarAddonMod.java",
+      "sha": "776cf87f549555511f59197125b3eb67810d13ab"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/compile/facades/com/yourname/radaraddon/worldgen/continent/ContinentTerrainSetup.java",
+      "sha": "5f0ec4dd1a3c433d0aeba6dd43fbbd9c8395f623"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/compile/facades/com/yourname/radaraddon/worldgen/zone/ZoneTerrainSetup.java",
+      "sha": "3655db568e9ff7ec8ff1649b2218668dd5775ebd"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/compile/javac.log",
+      "sha": "b62eafded24aa085912b55874b9142b94514dd94"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/compile/result.json",
+      "sha": "61e370c9d9ff00b944f9957b03a1a5202c09d884"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/compile/source-hashes.json",
+      "sha": "764bf0f569c66a40aa48ad3ce8880f700214b074"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/evidence/private-pack.log",
+      "sha": "8352bff138453ad52ddc21d6bdde7c96100ea323"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/evidence/reobf-attempt.log",
+      "sha": "91d68d4442ff3520ce537aacd7f4f96581f039a6"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/review/.gitignore",
+      "sha": "567609b1234a9b8806c5a05da6c866e480aa148d"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/review/GapFillFailureReview.java",
+      "sha": "f85dfd6e1eaacfdc8dc12311c3c3a194b63566c8"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/review/NativeDensityReview.java",
+      "sha": "df90bd90be1927f6244a97e9063e360927ed62f8"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/review/NativeWaterReview.java",
+      "sha": "707537fc70a9dfd682902c25fc557980bedd6023"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/review/REVIEW.md",
+      "sha": "0621ec45a6255909e99dca854912b1f14852e4e6"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/review/WaterEdgeRegression.java",
+      "sha": "dd558a51398686b4a58a8b37d0eb52d77fe65d34"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/review/native-baseline.txt",
+      "sha": "c2e8a8829d3472ba3558d76c7815567484fe0fb9"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/review/native-legacy.txt",
+      "sha": "66436123cc6efa89bfe18101f620b9639f36f8c1"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/review/native-results.json",
+      "sha": "06ff33553d9f93c50e19eab0c1a105c0c44fe2d1"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/review/native-v3.txt",
+      "sha": "15f3e5ec0c405c892183e7e67cc72388d671f745"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/review/native-water.txt",
+      "sha": "8119287d695a1a842f54078a672d59f7edff32ff"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/review/run_density_review.py",
+      "sha": "a5515b93c59338fcd3835200c779f14c8dca9d88"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/review/source-hashes.json",
+      "sha": "b33a8bef8127c6683850cb206ac6bee5043f816b"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/review/water-edge-after-fix.txt",
+      "sha": "7ec592a50040be10b440a28ca888898e3fc87801"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/review/water-edge-before-fix-12345.json",
+      "sha": "b8339e0e64eb9f22b9e49d63c8930fcb039c9e00"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/review/water-edge-before-fix.txt",
+      "sha": "662738bbb9fdf95d66954429fba3f2718b2773ea"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/surface/ContinentMixinChecks.java",
+      "sha": "40b554c9a43b0ba9544f5d037bff2797321ba92a"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/surface/ContinentSurfaceChecks.java",
+      "sha": "894ba5cf3f346348bd56a1bd4bf9d543826223b1"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/surface/SURFACE-VALIDATION.md",
+      "sha": "e75cbeb53a838a92dde8cfce282d5101aceaa7ac"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/surface/compile.log",
+      "sha": "1f26c47cdd4ee5399a28e3cc4994b8dda66335b4"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/surface/mappings.log",
+      "sha": "6a2fa07fb008726ecd11e8ba54c5cfe99bbf14a3"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/surface/mixin-named.log",
+      "sha": "eeec1310a3f947e3aca3f291d2049e34ebcf7299"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/surface/mixin-srg.log",
+      "sha": "eeb6c5060f11937f16688850d24c6635ff7e60e3"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/surface/run.log",
+      "sha": "5855c703cd8ea6313c8b07bfac5ac2cd10a50663"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_20261212/surface/run_checks.py",
+      "sha": "09b15ae965aab6de62d00bb9504617f40946b23e"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_v3/hydrology/GuideHydrologyChecks.java",
+      "sha": "4c66d37858f3b30979bd49ee8838f8339a1fe4cd"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_v3/hydrology/README.md",
+      "sha": "81c486622bb3e0a26028feb3d8d80013eac74f0d"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_v3/hydrology/checks.log",
+      "sha": "c81cc66ea0b35fc7d54b3b36d26f79036040bdb1"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_v3/hydrology/run_checks.py",
+      "sha": "f26e4cee1430f2c371c64792f07bbbb9e5f354b5"
+    },
+    {
+      "path": "tools/ai/continent_hydrology_v3/hydrology/source-hashes.json",
+      "sha": "5f803578348c97c1468a49235e18ac0697777e93"
+    },
+    {
+      "path": "tools/ai/terr2/ContinentPackGen.java",
+      "sha": "c117587b521e197c912b327659724f607cb7a84a"
+    },
+    {
+      "path": "tools/ai/terr2/check_private_pack.py",
+      "sha": "ac679a0ff9a0a6373c5f7aecd3c7e4e10c52f1e4"
+    },
+    {
+      "path": "工作经验/INDEX.md",
+      "sha": "ed0eed0c8ea5d8ff53683d17017cc7418179fe14"
+    },
+    {
+      "path": "工作经验/lessons/continent-surface-hydrology-v3.md",
+      "sha": "5f3f194d345f52b8e379a655e440ea2e9ec22e6f"
+    }
+  ],
+  "wholeModBuild": false,
+  "releaseJarProduced": false,
+  "deployed": false,
+  "liveUserWorldModified": false,
+  "note": "This receipts the immutable source candidate. Later commits may update review/delivery documentation only."
+}
