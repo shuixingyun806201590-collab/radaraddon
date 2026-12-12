@@ -4,6 +4,9 @@ import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ai.ship.core.ShipCores;
 import com.yourname.radaraddon.campaign.CampaignIntel;
+import com.yourname.radaraddon.campaign.soldier.FriendlySoldier;
+import com.yourname.radaraddon.campaign.soldier.SoldierMob;
+import com.yourname.radaraddon.campaign.soldier.SoldierSide;
 import com.yourname.radaraddon.compat.taov.TaovAllyIff;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.Arrays;
@@ -24,7 +27,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.util.FakePlayer;
 
 /** IFV8-only target policy. Never uses the campaign's engage_creative switch.
- * Only connected survival players, their occupied loaded hulls, and explicitly registered player-AI identities are eligible.
+ * Connected survival players, their loaded hulls, native owned infantry and explicitly registered player-AI are eligible.
+ * Native infantry is connected automatically; optional providers keep their own namespace and registration budget.
  * All methods run on the server thread, query existing entities/ships only, and never load terrain.
  */
 public final class GroundIfvTargets {
@@ -88,6 +92,12 @@ public final class GroundIfvTargets {
             count = offer(out, count, cap, target, center);
         }
         state.playerCursor = size == 0 ? 0 : (start + checks) % size;
+        AABB infantryArea = new AABB(center.x - reach, center.y - reach, center.z - reach,
+                center.x + reach, center.y + reach, center.z + reach);
+        int infantryBucket = Math.floorMod(Math.floorDiv(level.getGameTime(), 4L) + ownShipId, GroundIfvInfantry.SENSE_BUCKETS);
+        for (SoldierMob soldier : GroundIfvInfantry.nearby(level, infantryArea, infantryBucket)) {
+            count = offer(out, count, cap, infantry(level, ownShipId, ownOwner, soldier, center, reach), center);
+        }
         for (String id : state.order) {
             GroundIfvTargetProvider provider = state.providers.get(id);
             int refs = collect(level, state, id, provider, center, reach);
@@ -111,7 +121,12 @@ public final class GroundIfvTargets {
         UUID ownOwner = sourceOwner(level, ownShipId, state);
         if (UNKNOWN_OWNER.equals(ownOwner)) return null;
         GroundIfvTarget fresh;
-        if (!previous.fromProvider()) {
+        if (!previous.fromProvider() && previous.key().startsWith("infantry:")) {
+            Entity entity = previous.entityUuid() == null ? null : level.getEntity(previous.entityUuid());
+            fresh = entity instanceof SoldierMob soldier ? infantry(level, ownShipId, ownOwner, soldier, center, reach) : null;
+            // /data owner replacement invalidates the old contact even when the entity UUID is unchanged.
+            if (fresh != null && !Objects.equals(previous.owner(), fresh.owner())) return null;
+        } else if (!previous.fromProvider()) {
             fresh = player(level, ownShipId, ownOwner, connected(level, previous.owner()), center, reach);
         } else {
             GroundIfvTargetProvider provider = state.providers.get(previous.providerId());
@@ -149,6 +164,18 @@ public final class GroundIfvTargets {
             GroundIfvTargetBody body = playerBody(level, player);
             if (body == null || intersects(body.bounds(), path)) return true;
         }
+        List<SoldierMob> soldiers = GroundIfvInfantry.nearby(level, extent.inflate(LINE_MARGIN), -1);
+        if (soldiers.size() > GroundIfvInfantry.MAX_CHECKS) return true;
+        for (SoldierMob soldier : soldiers) {
+            GroundIfvTargetBody body = body(level, 0L, soldier.getUUID());
+            if (body == null) {
+                // A loaded raw body in this corridor whose world identity cannot be certified is protected.
+                if (box(soldier.getBoundingBox()) && intersects(soldier.getBoundingBox(), path)) return true;
+                continue;
+            }
+            if (intersects(body.bounds(), path)
+                    && infantry(level, ownShipId, ownOwner, soldier, path[0], MAX_REACH) == null) return true;
+        }
         Vec3 middle = extent.getCenter();
         double dx = extent.getXsize(), dy = extent.getYsize(), dz = extent.getZsize();
         double radius = Math.sqrt(dx * dx + dy * dy + dz * dz) * 0.5 + 32.0;
@@ -185,6 +212,11 @@ public final class GroundIfvTargets {
     private static GroundIfvTarget supplied(ServerLevel level, long ownShipId, UUID ownOwner,
             String providerId, GroundIfvTargetRef ref, Vec3 center, double reach) {
         if (!reference(ref)) return null;
+        if (ref.shipId() == 0 && level.getEntity(ref.entityUuid()) instanceof SoldierMob soldier) {
+            GroundIfvTarget nativeTarget = infantry(level, ownShipId, ownOwner, soldier, center, reach);
+            // An extension cannot re-label a native soldier's real owner or bypass the native side policy.
+            return nativeTarget != null && Objects.equals(ref.owner(), nativeTarget.owner()) ? nativeTarget : null;
+        }
         ServerPlayer owner = connected(level, ref.owner());
         if (!eligible(level, owner) || friendlyOwner(level, ownShipId, ownOwner, owner)) return null;
         if (ref.shipId() > 0 && friendlyShip(level, ownShipId, ref.shipId())) return null;
@@ -192,6 +224,29 @@ public final class GroundIfvTargets {
         if (body == null || !within(body.position(), center, reach)) return null;
         return new GroundIfvTarget("provider:" + providerId + ":" + ref.key(), ref.owner(), ref.shipId(), ref.entityUuid(),
                 providerId, ref.key(), body.position(), body.velocity(), body.radius());
+    }
+
+    /** "Friendly" is the player's soldier side, not automatically a friend of an unowned hostile IFV.
+     * Native campaign soldiers are allies of an unowned IFV; a valid player-owned IFV may instead engage them.
+     * Player-owned soldiers retain the same owner-mode/IFF/scoreboard rules as the external player-AI bridge.
+     */
+    private static GroundIfvTarget infantry(ServerLevel level, long ownShipId, UUID ownOwner,
+            SoldierMob soldier, Vec3 center, double reach) {
+        if (soldier == null || !soldier.isAlive() || soldier.isRemoved() || soldier.level() != level) return null;
+        UUID ownerId;
+        if (soldier instanceof FriendlySoldier friendly) {
+            ownerId = friendly.owner();
+            ServerPlayer owner = connected(level, ownerId);
+            if (!eligible(level, owner) || friendlyOwner(level, ownShipId, ownOwner, owner)) return null;
+        } else if (soldier.side() == SoldierSide.ENEMY) {
+            ServerPlayer owner = connected(level, ownOwner);
+            if (!eligible(level, owner) || owner.isAlliedTo(soldier)) return null;
+            ownerId = null; // Native campaign infantry has no player owner; its UUID is the target identity.
+        } else return null;
+        GroundIfvTargetBody body = body(level, 0L, soldier.getUUID());
+        if (body == null || !within(body.position(), center, reach)) return null;
+        return new GroundIfvTarget("infantry:" + soldier.getUUID(), ownerId, 0L, soldier.getUUID(), "", "",
+                body.position(), body.velocity(), body.radius());
     }
 
     private static GroundIfvTargetBody body(ServerLevel level, long shipId, UUID entityUuid) {
@@ -311,7 +366,8 @@ public final class GroundIfvTargets {
     private static int offer(GroundIfvTarget[] out, int count, int cap, GroundIfvTarget candidate, Vec3 center) {
         if (candidate == null) return count;
         for (int i = 0; i < count; i++) if (out[i].key().equals(candidate.key())
-                || candidate.shipId() > 0 && candidate.shipId() == out[i].shipId()) return count;
+                || candidate.shipId() > 0 && candidate.shipId() == out[i].shipId()
+                || candidate.entityUuid() != null && candidate.entityUuid().equals(out[i].entityUuid())) return count;
         double distance = candidate.position().distanceToSqr(center);
         int place = count;
         while (place > 0 && out[place - 1].position().distanceToSqr(center) > distance) place--;

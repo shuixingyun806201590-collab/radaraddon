@@ -1,0 +1,325 @@
+{
+  "scope": "Genuine MC1.20.1/Forge47.2/JDK17 API compilation with explicit project signature facades; not a full native build",
+  "compileExitCode": 0,
+  "productionFileCount": 22,
+  "productionSources": {
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombat.java": "db37d344ee08603d64561de5a5588ec2061ee845db3ce6c91719f62868fb1102",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombatState.java": "1a2fcb2919006f708498ee806e6970df3b097e1c0ddafcf220103810c5bc5e08",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCommands.java": "05bae71e3c6caaf5c07fc0b8d68eba0f3baa7b84c5c11147469c6612a6449f1c",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvContact.java": "ca73634ac045ee2c54edd635c1df06030352f7a48e038f38e80363be1c1ae426",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvFireGate.java": "4ffb6c9129a76a4868a7123318b31bf018844cb2fa2fbd80b09492d0baf6aad6",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvHearing.java": "09bea821ef94664a0d9aeb45159a98ec23c038e6fa07ceb49ce95a7c347eed16",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvHearingWorld.java": "714189bbd9c19d8af72af86f2f09b53c379bfdaa6ebafdb02f369d9345c6c895",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvInfantry.java": "d84764f941a329db379dd2832447fadba810de3de46d1b7f70ece1fe7604b7a1",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvNoise.java": "00928b7d77210d36d7916a90672bb2393265cb63f7d31c8fa6d81490f989f15e",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTarget.java": "b7ab6728fd26ad35f4356ef88bd7d147d16dca4898986c594b003a2574668254",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargetBody.java": "a27815f99858e6e58225e6c5f9ba4e742b2bc34cb4d545afad2e8be9f8b6182d",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargetProvider.java": "6ae4535addeabde55c021c56c81a63fba7da4c2f4dda3b11439dee879ddd6888",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargetRef.java": "f0bbd12a587ba38c99c546d8c4350246b2bbc7b6af3a4002f26b0a8631db77ec",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargetWorld.java": "8a967034f372c897fe0c4787a88cff9581108b0d7e25738122b6cdc95f3378b2",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargets.java": "4e8774baa009da559a94c6975b42130b84cb3f823da3288522f555219e039a1a",
+    "src/main/java/com/yourname/radaraddon/ai/ground/GroundRcwsGun.java": "87af3f25babc5f62023811d9897b148baedc23acbd1a8fabe76f8241dd87036c",
+    "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundGunPort.java": "e291e2884ca9459d82c4e6618fa0a0484d9355ae37e1a2f3659db3120c7ce991",
+    "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankSpawner.java": "cee43bee31054b997b13cc9ef36fc632abaac8160a5e95ea3e8a9bfa1bfbf9f9",
+    "src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java": "752e9822b7bd29c5e3ef767c494aeda33c50df79392b2fa74a69127bf22de13d",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsBallistics.java": "00e915be8256fac70802ea6ed661fc1083b33e1d21cf206453ffcf3870b2c09e",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierSide.java": "2793131c4a9cecc23bbeaeae65846712ef26691ee7dfa270b6c74bdb86253398",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ChunkLineLoaded.java": "08b1fdefb24e787d6a5aec78aa759f2bb561716631581c18ba5c7a5d15cf43ba"
+  },
+  "facadeBoundary": "36 project signature facades plus optional Nullable annotation metadata; no generated MC/Forge types",
+  "facades": {
+    "facades/com/yourname/radaraddon/RadarAddonMod.java": "2a7a13b5916561cf52fae19e01d1d3a1e1164e1e4e19ea08ee5c78c751836e8f",
+    "facades/com/yourname/radaraddon/IffRegistry.java": "f46c41482d80f2a6c455a05b62aa6b80aefe119d0b4db0e76d536c803f38376b",
+    "facades/com/yourname/radaraddon/ai/ship/core/ShipCores.java": "797f2b40ebb86fe7beb7916be4b4938fbaacebfc28a8920431d718ecf01be803",
+    "facades/com/yourname/radaraddon/campaign/CampaignIntel.java": "5e67f0b26b73ac24756c745bb590ba84a032d43c51cbfedbdf88dea5c0f3ea3d",
+    "facades/com/yourname/radaraddon/compat/taov/TaovAllyIff.java": "45ad68e518f4cd063d06d052a2570b1bbfa2b8f73be23d36cf349ed9965f6311",
+    "facades/com/yourname/radaraddon/arena/TaovAiBridge.java": "bbc4571ed59155a9f0c555c83e4956abfbb96772ba5dbf1c96c401c3177aec2a",
+    "facades/com/yourname/radaraddon/vs2/VsPhysics.java": "ded9c203a086c2a39a0cd163e5189bcaf721f0ad2e56ec14f8fe4c85875c4f64",
+    "facades/com/yourname/radaraddon/vs2/VS2ReflectionHelper.java": "8f40aad5fb6a556323182534d849862f81bafc426302560d50ab945b655c3a77",
+    "facades/com/yourname/radaraddon/vs2/WorldShipRayHit.java": "aa5000cff116e87196a853bb85579111f762899f8cb7532e7fe3ab1f7a244add",
+    "facades/com/yourname/radaraddon/vs2/WorldShipRayClip.java": "f5274af0a1fd2643fcab118d71a5a7ee07947a897cce84f7107f9a3e483bcba6",
+    "facades/com/yourname/radaraddon/ai/ground/GroundPilot.java": "4684a4e82b799851999fec3a3edce91a9852283857f5d22a95b804c4635b50cb",
+    "facades/com/yourname/radaraddon/ai/ground/GroundState.java": "2c1ee038c339c29f9ee0c6215e23781bb02f3ab7638369ca619d5cb31dd863b2",
+    "facades/com/yourname/radaraddon/ai/ground/GroundPilots.java": "3d325636f8efd724f0f32c73a9de972c49f657d27aec57258f8b0a11d831e338",
+    "facades/com/yourname/radaraddon/ai/ground/GroundTacSight.java": "9b88864561675b055cdf5cc76cfa67fd73c558e37ae20d6d7675f22ea64d3627",
+    "facades/com/yourname/radaraddon/ai/ground/GroundOpticalSight.java": "81269e4bae4f6404eb4c5ed43c86011c23ab285ec75f3e97f4e70a084a86e003",
+    "facades/com/yourname/radaraddon/ai/ground/body/GroundBlueprint.java": "81e742fcbdb57319ea121b502cd5f06c6d1c25f20f5d2582a931890bd1cbc280",
+    "facades/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java": "b1edba1803b550ad687341c33365d42b7acb031370935cbe91b7c2066a5c5f9e",
+    "facades/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java": "037ed50574e44b7828eb116bd6132ff927bcaae0ef498560075ccccccaf46234",
+    "facades/com/yourname/radaraddon/ai/ground/GroundTacTest.java": "b082999fdbc84bd0b1577d4f34db25c091c510885cec1bc897875c562cfea68d",
+    "facades/com/yourname/radaraddon/ai/ground/GroundCrewHits.java": "e8149640ee986fb42f4cba4b943a095c6c594316c60cf20725d39524e51772c6",
+    "facades/com/yourname/radaraddon/ai/ground/GroundNavGoto.java": "b994ffb7888857c839471bd0654090de86d1abd1f6b888d157858dc50dbd9b4c",
+    "facades/com/yourname/radaraddon/ai/ground/gun/GroundGunRegistry.java": "ff865835ab106e6385be225fac5fb53d8013189584e5aee248c03f660491175c",
+    "facades/com/yourname/radaraddon/ai/ground/gun/GroundTurretArmor.java": "a0316b41b368098f00d2be8f4736ce6afbb1251e67518fa9cd31bce53fceb4cb",
+    "facades/com/yourname/radaraddon/vehicle/wheel/TrackRowWatch.java": "91ab4004bb63144428643562bd62bb176fb1e9a2c3688d107220e01b8a3a3643",
+    "facades/com/yourname/radaraddon/vehicle/wheel/TrackCrushQueue.java": "5da187f741aef1df0855015c06587852aab0987d3ccb749ab0d53075e4f8cb59",
+    "facades/com/yourname/radaraddon/ai/ground/core/GroundCoreRegistry.java": "f382653cba6336199b4bb38ce18438724afae2604fc1b7bee162734e0baa6c5a",
+    "facades/com/yourname/radaraddon/ai/ground/core/GroundCoreBlockEntity.java": "5aaa4354f2be2c43a3dadc0fa87da29ea15d614ac31914537a44cb6d4bfc45f8",
+    "facades/com/yourname/radaraddon/ai/ground/core/GroundCores.java": "65750c124daf5c0b6b4fc6fbc09e131d81336e2bfdb9d40e7e11d01564a799d9",
+    "facades/com/yourname/radaraddon/ai/ground/tac/GroundRcwsAim.java": "4d60ba585bd6015b874fb1ea70597699ad106911286796cce458a7431a8891a5",
+    "facades/com/yourname/radaraddon/rcws/GunPodCbc.java": "9a5b5038146b5137b00d1e6d2d075a5509cc45bad590731d656ad6f725ab6f5e",
+    "facades/com/yourname/radaraddon/rcws/RcwsStationMenu.java": "8a9b6d2f50b4dc42ab835ee5a52383a82a748f57d12eba692ec89a996d5d33a3",
+    "facades/com/yourname/radaraddon/rcws/RcwsCrewControl.java": "43d766dadb8753ddbdb69fcd324e8bd9e666a2d6134ef80070fcc75d096ef645",
+    "facades/com/yourname/radaraddon/crew/CrewGun.java": "f763f694f7328ca97dedf06032d887f612600268f8777899b6de82074331c831",
+    "facades/com/yourname/radaraddon/rcws/RcwsStationBlockEntity.java": "905d3ec6d9990aba65ee88c78f78c948edfcb1d85729b5373160fa90f002b2bc",
+    "facades/com/yourname/radaraddon/campaign/soldier/SoldierMob.java": "67dacaafa4b3441d4e122e2c44604a5ec0468baef2202b4417e80642ed24d587",
+    "facades/com/yourname/radaraddon/campaign/soldier/FriendlySoldier.java": "0d88a086fb623f3671526b81fddc5757fdf7d016549b077d58488e5e15b32b13",
+    "facades/org/jetbrains/annotations/Nullable.java": "ca7777d818b63009779fd8c582b45b97535ecd47c5f4af696f75f2ce51bd00ef"
+  },
+  "dependencies": [
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/client-mojmap-1.20.1.jar",
+      "sha256": "5dc6eda896a45300ba92ea90d0da894c82f389be11967590da79374b682a05b0"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/github/oshi/oshi-core/6.2.2/oshi-core-6.2.2.jar",
+      "sha256": "efbca93df18f3eb16964a92d8342f0674dd5d90da575ef8e04ef2e4eabec6910"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/google/code/gson/gson/2.10/gson-2.10.jar",
+      "sha256": "0cdd163ce3598a20fc04eee71b140b24f6f2a3b35f0a499dbbdd9852e83fbfaf"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/google/guava/failureaccess/1.0.1/failureaccess-1.0.1.jar",
+      "sha256": "a171ee4c734dd2da837e4b16be9df4661afab72a41adaf31eb84dfdaf936ca26"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/google/guava/guava/31.1-jre/guava-31.1-jre.jar",
+      "sha256": "a42edc9cab792e39fe39bb94f3fca655ed157ff87a8af78e1d6ba5b07c4a00ab"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/ibm/icu/icu4j/71.1/icu4j-71.1.jar",
+      "sha256": "91c4f8ebf0ceb489547098fe9d5c09a65eb419caea6ed714867f5280800bcf1a"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/authlib/4.0.43/authlib-4.0.43.jar",
+      "sha256": "697043d19e0b84b04f011dbec1bec3d80c04d8c468e7e4c6b221c0183bc1c0ef"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar",
+      "sha256": "830bfd639c8db49236bbd8e45d3a2b8c96c56ff654a10118654958a6235d4c44"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar",
+      "sha256": "cf65afa612fffbe4dc976115dac0312f48b9c84b3ddaf58bec8018a9454440d7"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/datafixerupper/6.0.8/datafixerupper-6.0.8.jar",
+      "sha256": "6e38e9fc5404be7e45189aa14ca6058bc85df20d6760a212b6d48e666abf0fef"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/logging/1.1.1/logging-1.1.1.jar",
+      "sha256": "c1756eaf0685da94142bacc84309bb7ccddf65e004638c3299ab645710b5938c"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/patchy/2.2.10/patchy-2.2.10.jar",
+      "sha256": "16d70e7968b45caffc81576268eb000f473fb60bf257182d3447dea8ec919d5a"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/text2speech/1.17.9/text2speech-1.17.9.jar",
+      "sha256": "c2a95b499e76fada7dd63e9b0ec797b678d411c2b0ee6f37f4dc674662bfb0af"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/commons-codec/commons-codec/1.15/commons-codec-1.15.jar",
+      "sha256": "b3e9f6d63a790109bf0d056611fbed1cf69055826defeb9894a71369d246ed63"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/commons-io/commons-io/2.11.0/commons-io-2.11.0.jar",
+      "sha256": "961b2f6d87dbacc5d54abf45ab7a6e2495f89b75598962d8c723cea9bc210908"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/commons-logging/commons-logging/1.2/commons-logging-1.2.jar",
+      "sha256": "daddea1ea0be0f56978ab3006b8ac92834afeefbd9b7e4e6316fca57df0fa636"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-buffer/4.1.82.Final/netty-buffer-4.1.82.Final.jar",
+      "sha256": "a7ce7f6d8c1e82b044cd56765dab4338251596416de03b1f9a05d7402429c29d"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-codec/4.1.82.Final/netty-codec-4.1.82.Final.jar",
+      "sha256": "170c0ce091c2e1cc1d952d87a6a30deb773922507bbc609b962b539f03f53407"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-common/4.1.82.Final/netty-common-4.1.82.Final.jar",
+      "sha256": "d5923db1cc68b26baf5368f1f76ec2c6100d12db8406c6de00eb6dbc08052550"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-handler/4.1.82.Final/netty-handler-4.1.82.Final.jar",
+      "sha256": "31015505983dc57eec491ad4873411ba51f0f3beb24d22d509336c72511019cb"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-resolver/4.1.82.Final/netty-resolver-4.1.82.Final.jar",
+      "sha256": "4cfeba7ec535964a35722178aeecc87ec186dba0203d04389a850e8e62575383"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport-classes-epoll/4.1.82.Final/netty-transport-classes-epoll-4.1.82.Final.jar",
+      "sha256": "73f827fca18870959b9581c6875130576e5de684cfb4e6f346f8c1c266840ba3"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport-native-epoll/4.1.82.Final/netty-transport-native-epoll-4.1.82.Final-linux-x86_64.jar",
+      "sha256": "d4651f6082fb60f4218f100322de33e350184f5287900d163698298cf72ddbe7"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport-native-unix-common/4.1.82.Final/netty-transport-native-unix-common-4.1.82.Final.jar",
+      "sha256": "1096f16527a51dd5f44ced90636110a429cc7359a9a8a91db25000b747793429"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport/4.1.82.Final/netty-transport-4.1.82.Final.jar",
+      "sha256": "c210069be4ab4120f5ac7cb5e4a126d3a007e78a64fd44c9971220e013dbaef1"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/it/unimi/dsi/fastutil/8.5.9/fastutil-8.5.9.jar",
+      "sha256": "9578bf2a1700cf20d21746a2ee89e57ba1abbd37fa9feda68ff5e9a28473a7f9"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/net/java/dev/jna/jna-platform/5.12.1/jna-platform-5.12.1.jar",
+      "sha256": "8ce969116cac95bd61b07a8d5e07174b352e63301473caac72c395e3c08488d2"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/net/java/dev/jna/jna/5.12.1/jna-5.12.1.jar",
+      "sha256": "91a814ac4f40d60dee91d842e1a8ad874c62197984403d0e3c30d39e55cf53b3"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar",
+      "sha256": "df26cc58f235f477db07f753ba5a3ab243ebe5789d9f89ecf68dd62ea9a66c28"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/commons/commons-compress/1.21/commons-compress-1.21.jar",
+      "sha256": "6aecfd5459728a595601cfa07258d131972ffc39b492eb48bdd596577a2f244a"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/commons/commons-lang3/3.12.0/commons-lang3-3.12.0.jar",
+      "sha256": "d919d904486c037f8d193412da0c92e22a9fa24230b9d67a57855c5c31c7e94e"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/httpcomponents/httpclient/4.5.13/httpclient-4.5.13.jar",
+      "sha256": "6fe9026a566c6a5001608cf3fc32196641f6c1e5e1986d1037ccdbd5f31ef743"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/httpcomponents/httpcore/4.4.15/httpcore-4.4.15.jar",
+      "sha256": "3cbaed088c499a10f96dde58f39dc0e7985171abd88138ca1655a872011bb142"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/logging/log4j/log4j-api/2.19.0/log4j-api-2.19.0.jar",
+      "sha256": "5ccb24ad9f92e768d0bc456d3061a737951262df803e004d2cad096b75a88d60"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/logging/log4j/log4j-core/2.19.0/log4j-core-2.19.0.jar",
+      "sha256": "b4a1796fab7bfc36df015c1b4052459147997e8d215a7199d71d05f9e747e4f4"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/logging/log4j/log4j-slf4j2-impl/2.19.0/log4j-slf4j2-impl-2.19.0.jar",
+      "sha256": "825605eacb2d5605b105c53d4108c18125e0f82f62960d0be583278b9c524f3c"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/joml/joml/1.10.5/joml-1.10.5.jar",
+      "sha256": "cac9f22f83a7aa33eebda73c16ff5261e3cb4911b6bafcf4c79ea486099d0c9a"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1-natives-linux.jar",
+      "sha256": "65ed04bff7d07fec9b7fde7c3b11c405286c8d66e4eb4f4c9b792e267ece5b06"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1.jar",
+      "sha256": "08bbc34eb752f863e37f83ab1c7b0c22f7cb26d0f8fb0a4a4a8c6028ac45b385"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1-natives-linux.jar",
+      "sha256": "9b79af5c7fd0d94906ee1d2a53a3420a27507d66224b4ff46b9f6772645ded34"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1.jar",
+      "sha256": "ee49fc0a8d9456452e54cd6f777823eda666e2c63fc14d65b2fd2cc2cfed5dbe"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1-natives-linux.jar",
+      "sha256": "0b7381f51edc610cb607245dc34a762d2b21b7447814044068a1a6003bb87838"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1.jar",
+      "sha256": "7325ee1b91a8a10c0626c69b557a88f2df6ac1bdca0e52e2a92d324249f2cad0"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1-natives-linux.jar",
+      "sha256": "bcfcd9f8dfd229488ad9ec353d48c7b02de5ca21badd4092f1902239a1ed0690"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1.jar",
+      "sha256": "e436d2144f3a36fff772fd64233316809b795f390defd4d55660fc686e7c2834"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1-natives-linux.jar",
+      "sha256": "f81b998e8c5d623d571e2fcd46fcb87b7d30ed25df77de63aec8cfedb34c4a70"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1.jar",
+      "sha256": "64e5ccce2fc7cbcf0c834a5be8642d9e2498ce3fe31c14ff1df741878a3f8121"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1-natives-linux.jar",
+      "sha256": "7bd70b28233f46219da1989ac3e9f6eef72ebf211ce3752ff1e645cea418a4cf"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1.jar",
+      "sha256": "488f51ed95f0fac48d1d87cb0e3bac08c012dcbf6ef3c1688685d708cdbccd56"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar",
+      "sha256": "22ef2afa31a1740a337ec9c6806c6b8d97e931a63e2c43270cbaf14fb3f6fc4e"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1.jar",
+      "sha256": "cf83f90e32fb973ff5edfca4ef35f55ca51bb70a579b6a1f290744f552e8e484"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/slf4j/slf4j-api/2.0.1/slf4j-api-2.0.1.jar",
+      "sha256": "b36b99b8d99ea7857554d9b25dfdbd1fb25378c926f7b9e0249983c99335b2c4"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/eventbus.jar",
+      "sha256": "ae8bd4ea6b32509ace6dba904698b52e13d222625488c8291a05ab870e66c1dd"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/fmlcore.jar",
+      "sha256": "e3085cb83e160e237f9632c645dc787a1f58579f622945c167be86bde01214ad"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/fmlloader.jar",
+      "sha256": "ed24dc77caa01a715021b0f47217ba46296949ea6b92046986c1be0573f0a93a"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/forge-universal.jar",
+      "sha256": "0d946979dfb4095df826709dc5169ae1066d61006dc49cceec6ce61119dda693"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/forgespi.jar",
+      "sha256": "2298eaba25d066afd9b329de7f75e7bf78ef47f3045e6ecb0e40428d875e4b84"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/javafmllanguage.jar",
+      "sha256": "55c3d3e02c711ade58b3790eac94d1d6cff7f9fe5c089505c85909e36fa883b7"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/mixin.jar",
+      "sha256": "ca15a907e4d1f6b38cefed51d7df96a83347dcfb0bc8ced53111519e991d887d"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/night-config-core.jar",
+      "sha256": "1bc71c67b54ba9c8e5030b3ddaef7dee16ae43fee6850368f76b0cffef819700"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/dependencies/mergetool-1.1.5-api.jar",
+      "sha256": "39d9a3d9277c1402b8e7b97f917ce278241cf1796312aec85b87f19a376dd99a"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/dependencies/night-config-core-3.6.4.jar",
+      "sha256": "1bc71c67b54ba9c8e5030b3ddaef7dee16ae43fee6850368f76b0cffef819700"
+    }
+  ],
+  "jdk": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2",
+  "unchangedDuringVerification": true,
+  "log": "evidence/api-javac.log",
+  "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "fullBuild": "NOT_RUN: prior exact environment attempt blocked by unavailable Gradle8.1.1 distribution/cache and network; no new environment evidence",
+  "nativeGameplay": "NOT_RUN"
+}

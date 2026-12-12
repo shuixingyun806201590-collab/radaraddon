@@ -1,0 +1,3 @@
+Exception in thread "main" [03:44:14] [main/INFO]: [STDERR]: java.lang.AssertionError: small clock rollback retained pre-rollback hearing evidence
+[03:44:14] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.ifv.CombatChecks.expect(CombatChecks.java:49)
+[03:44:14] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.ifv.CombatChecks.main(CombatChecks.java:134)

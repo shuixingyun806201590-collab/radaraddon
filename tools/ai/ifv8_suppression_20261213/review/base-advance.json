@@ -1,0 +1,84 @@
+{
+  "originalBase": "7538770714f70d4805bfa36c6f086daab3b8bb56",
+  "sourceParent": "299ab81b30260f1a85a2778131c2e3ccfbe17e96",
+  "status": "ahead",
+  "commits": [
+    "542704c8f2c2e371b9024c88a94515d6b89077cc",
+    "e02301dee466980b88c7a4df0d7df011496ec1cc",
+    "3ba136f06b2805ecd7b5d9d87680159f7bf835a9",
+    "299ab81b30260f1a85a2778131c2e3ccfbe17e96"
+  ],
+  "files": [
+    {
+      "path": "AGENTS_HANDOFF.md",
+      "sha": "4198d7a88c3872f42dba6be61735ffc76a1bb798",
+      "status": "modified"
+    },
+    {
+      "path": "docs/ai/tasks/2026-12-13-grenadier.md",
+      "sha": "a27c37000e1822a96f069ca8d5474fb70977df85",
+      "status": "added"
+    },
+    {
+      "path": "docs/ai/tasks/2026-12-13-ifv8.md",
+      "sha": "a4d305d7024b2341e8bdfeb3135f91035e6a1c9f",
+      "status": "modified"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignNetwork.java",
+      "sha": "0ebc1efd0ff41fd961d7769e7eaac65e32c920c5",
+      "status": "modified"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/MotorSquad.java",
+      "sha": "4c7237c3c41e20a5c3174465df5e55d035025b44",
+      "status": "modified"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SiegeInfantry.java",
+      "sha": "3db23a3706d518e2aaec392e98e4d984d5f6d100",
+      "status": "modified"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierMob.java",
+      "sha": "2e420db8f855e199e880501a0c8fd0c1e154dde8",
+      "status": "modified",
+      "patch": "@@ -92,11 +92,19 @@ protected void defineSynchedData() {\n \n     @Override\n     public int kind() {\n-        return SoldierKind.clamp(entityData.get(DATA_KIND));\n+        return MotorSquad.baseKind(roleId());\n+    }\n+\n+    public int roleId() {\n+        return entityData.get(DATA_KIND);\n+    }\n+\n+    public boolean grenadier() {\n+        return roleId()==MotorSquad.GRENADIER;\n     }\n \n     void setKind(int kind) {\n-        entityData.set(DATA_KIND, (byte) SoldierKind.clamp(kind));\n+        entityData.set(DATA_KIND, (byte) (kind==MotorSquad.GRENADIER ? kind : SoldierKind.clamp(kind)));\n     }\n \n     public int pose() {"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/client/SiegeSoldierRenderer.java",
+      "sha": "719938a1c71996125285c096cace4f00813f648f",
+      "status": "modified"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/client/SoldierRigRenderer.java",
+      "sha": "aabbdd689b0b5378e7b007178cf41bafbf78b200",
+      "status": "modified"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/fleet/client/SamModels.java",
+      "sha": "9ccfd30beb52831e19d21d2a3084df3c2d4d4d09",
+      "status": "modified"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/sam_models/soldier_grenadier_uniform.json",
+      "sha": "8d7b785c52a909e306c2583faa225b623a9321c0",
+      "status": "added"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/sam_models/soldier_grenadier_uniform_rig.json",
+      "sha": "52ff49ce1bed84dfb4c25bfa184f870456382551",
+      "status": "added"
+    },
+    {
+      "path": "tools/ai/grenadier_uniform.py",
+      "sha": "cdccd91e1a5b267e37c0af25c7d746a09ef75aac",
+      "status": "added"
+    },
+    {
+      "path": "tools/ai/soldier-tests/SoldierChecks.java",
+      "sha": "a7cb76033e5c671da80736c2abef725147a04d8c",
+      "status": "modified"
+    }
+  ]
+}

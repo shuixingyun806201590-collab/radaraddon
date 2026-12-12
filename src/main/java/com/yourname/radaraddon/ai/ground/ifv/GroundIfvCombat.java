@@ -5,6 +5,7 @@ import com.yourname.radaraddon.ai.ground.GroundPilot;
 import com.yourname.radaraddon.ai.ground.GroundPilots;
 import com.yourname.radaraddon.ai.ground.GroundRcwsGun;
 import com.yourname.radaraddon.ai.ground.GroundState;
+import com.yourname.radaraddon.ai.ground.ChunkLineLoaded;
 import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
 import com.yourname.radaraddon.ai.ground.core.GroundCoreBlockEntity;
 import com.yourname.radaraddon.arena.TaovAiBridge;
@@ -64,7 +65,11 @@ public final class GroundIfvCombat {
         Map<Long, GroundIfvCombatState> units = WORLDS.computeIfAbsent(level, unused -> new HashMap<>());
         GroundIfvCombatState state = units.get(id);
         if (state == null || now < state.lastTick) {
-            if (state != null) state.clearTarget("世界时钟回退，重新初始化");
+            if (state != null) {
+                state.clearTarget("世界时钟回退，重新初始化");
+                // Warmup can advance past the old sound clock before listen runs again; discard that evidence now.
+                GroundIfvHearing.clear(level);
+            }
             state = new GroundIfvCombatState(level, id, core, now);
             units.put(id, state);
         }
@@ -121,23 +126,28 @@ public final class GroundIfvCombat {
             state.status = state.gun.manualControl() ? "玩家正在操作炮塔" : "搜索生存模式敌方目标；" + state.gun.blockReason();
             return;
         }
-        boolean visible = visible(state, muzzle, target.position());
-        if (!visible) {
-            state.gate.observe(now, target.key(), true, false);
-            state.gun.ceaseFire();
-            state.status = "视线被地形/烟幕/未加载区域阻断，停火";
-            if (state.blockedSince == Long.MIN_VALUE) state.blockedSince = now;
-            if (now - state.blockedSince >= LOST_SIGHT_TICKS) state.clearTarget("丢失视线，重新索敌");
+        boolean direct = visible(state, muzzle, target.position());
+        if (direct) {
+            state.contact.see(now, target.key(), target.position());
+        } else {
+            GroundIfvNoise noise = GroundIfvHearing.listen(level, target, muzzle, now);
+            if (noise != null) state.contact.hear(now, target.key(), noise.point(), noise.heardAt());
+        }
+        Vec3 aimPoint = direct ? target.position() : state.contact.point(now, target.key());
+        if (!finite(aimPoint) || muzzle.distanceToSqr(aimPoint) > RANGE * RANGE) {
+            state.clearTarget("接触记忆到期或离开射程，重新索敌");
+            state.gun.hold();
             return;
         }
-        state.blockedSince = Long.MIN_VALUE;
-        state.aimPosition[0] = target.position().x;
-        state.aimPosition[1] = target.position().y;
-        state.aimPosition[2] = target.position().z;
-        state.aimVelocity[0] = target.velocity().x;
-        state.aimVelocity[1] = target.velocity().y;
-        state.aimVelocity[2] = target.velocity().z;
-        state.gun.aimAt(state.aimPosition, state.aimVelocity, target.radius());
+        // Refresh above certifies identity only. Hidden coordinates and velocity never become the firing solution.
+        Vec3 aimVelocity = direct ? target.velocity() : Vec3.ZERO;
+        state.aimPosition[0] = aimPoint.x;
+        state.aimPosition[1] = aimPoint.y;
+        state.aimPosition[2] = aimPoint.z;
+        state.aimVelocity[0] = aimVelocity.x;
+        state.aimVelocity[1] = aimVelocity.y;
+        state.aimVelocity[2] = aimVelocity.z;
+        state.gun.aimAt(state.aimPosition, state.aimVelocity, direct ? target.radius() : 1.0);
         if (!state.gun.hasSolution()) {
             state.gate.clear();
             state.status = "当前目标无机炮射击解；" + state.gun.blockReason();
@@ -150,8 +160,10 @@ public final class GroundIfvCombat {
             return;
         }
         state.unsolvedSince = Long.MIN_VALUE;
-        boolean acquired = state.gate.observe(now, target.key(), true, true);
-        state.status = acquired ? "跟踪；" + state.gun.blockReason() : "确认目标并瞄准";
+        boolean acquired = direct ? state.gate.observe(now, target.key(), true, true)
+                : state.gate.observeSuppression(now, target.key(), true, state.contact.point(now, target.key()) != null);
+        state.status = !acquired ? "确认目标并瞄准" : direct ? "跟踪；" + state.gun.blockReason()
+                : "遮挡后短时压制；" + state.gun.blockReason();
         if (!acquired || !state.gun.ready()) return;
 
         // No cached observation authorizes fire: check current ownership, game mode, life, dimension and range once more.
@@ -163,18 +175,26 @@ public final class GroundIfvCombat {
         muzzle = state.gun.muzzlePosition();
         Vec3 shotEnd = state.gun.fireRayEnd();
         Vec3[] path = state.gun.firePath();
-        boolean finalVisible = finite(muzzle) && finite(shotEnd) && visible(state, muzzle, fresh.position())
-                && visible(state, muzzle, shotEnd) && pathClear(state, path);
-        boolean laneClear = finalVisible && !state.gun.friendlyHullInPath(path)
+        boolean contactValid = state.contact.point(now, fresh.key()) != null;
+        boolean pathAllowed = direct
+                ? finite(muzzle) && finite(shotEnd) && visible(state, muzzle, fresh.position())
+                    && visible(state, muzzle, shotEnd) && pathClear(state, path)
+                : contactValid && loadedLine(state, muzzle, shotEnd) && pathLoaded(state, path);
+        boolean laneClear = pathAllowed && !state.gun.friendlyHullInPath(path)
                 && !GroundIfvTargets.friendlyInPath(level, id, path, fresh);
-        if (!state.gate.mayFire(now, fresh.key(), true, finalVisible, laneClear, state.gun.ready())) {
-            state.status = finalVisible ? "射线上有友军或豁免玩家，停火" : "发射方向受阻，停火";
+        boolean mayFire = direct
+                ? state.gate.mayFire(now, fresh.key(), true, pathAllowed, laneClear, state.gun.ready())
+                : state.gate.maySuppressFire(now, fresh.key(), true, contactValid && pathAllowed, laneClear,
+                    state.gun.ready(), state.contact.suppressNow(now, fresh.key()));
+        if (!mayFire) {
+            state.status = !pathAllowed ? "发射方向受阻或区块未加载，停火"
+                    : !laneClear ? "弹道上有友军或豁免单位，停火" : "压制点射间歇";
             return;
         }
         if (state.gun.fire()) {
             state.gate.fired(now);
             state.shots++;
-            state.status = "机炮开火";
+            state.status = direct ? "机炮开火" : "向最后观测位置压制射击";
         } else {
             state.status = "等待机炮；" + state.gun.blockReason();
         }
@@ -185,20 +205,31 @@ public final class GroundIfvCombat {
         int start = count == 0 ? 0 : Math.floorMod(state.scanCursor, count);
         double best = Double.POSITIVE_INFINITY;
         GroundIfvTarget choice = null;
+        GroundIfvNoise heard = null;
+        boolean chosenVisible = false;
         int checked = Math.min(count, SIGHT_CANDIDATES);
         for (int i = 0; i < checked; i++) {
             GroundIfvTarget candidate = state.candidates[(start + i) % count];
             if (candidate == null) continue;
             if (candidate.key().equals(state.rejectedKey) && now < state.rejectUntil) continue;
             double distance = muzzle.distanceToSqr(candidate.position());
-            if (distance < best && visible(state, muzzle, candidate.position())) {
+            boolean seen = visible(state, muzzle, candidate.position());
+            GroundIfvNoise noise = seen ? null : GroundIfvHearing.listen(state.level, candidate, muzzle, now);
+            if ((seen || noise != null) && (choice == null || seen && !chosenVisible || seen == chosenVisible && distance < best)) {
                 choice = candidate;
                 best = distance;
+                heard = noise;
+                chosenVisible = seen;
             }
         }
         state.scanCursor = start + checked;
         state.target = choice;
         state.gate.clear();
+        state.contact.clear();
+        if (choice != null) {
+            if (chosenVisible) state.contact.see(now, choice.key(), choice.position());
+            else state.contact.hear(now, choice.key(), heard.point(), heard.heardAt());
+        }
         Arrays.fill(state.candidates, null);
     }
 
@@ -209,6 +240,18 @@ public final class GroundIfvCombat {
     private static boolean pathClear(GroundIfvCombatState state, Vec3[] path) {
         if (path == null || path.length < 2 || path.length > 9) return false;
         for (int i = 1; i < path.length; i++) if (!visible(state, path[i - 1], path[i])) return false;
+        return true;
+    }
+
+    /** Suppression permits solid cover, but every traversed chunk must already exist. Native CBC collisions remain authoritative. */
+    private static boolean loadedLine(GroundIfvCombatState state, Vec3 from, Vec3 to) {
+        return finite(from) && finite(to) && ChunkLineLoaded.all(from.x, from.z, to.x, to.z,
+                (x, z) -> state.level.getChunkSource().getChunkNow(x, z) != null);
+    }
+
+    private static boolean pathLoaded(GroundIfvCombatState state, Vec3[] path) {
+        if (path == null || path.length < 2 || path.length > 9) return false;
+        for (int i = 1; i < path.length; i++) if (!loadedLine(state, path[i - 1], path[i])) return false;
         return true;
     }
 
@@ -284,6 +327,7 @@ public final class GroundIfvCombat {
             long now = world.getKey().getGameTime();
             world.getValue().values().removeIf(state -> {
                 if (now >= state.lastTick && now - state.lastTick <= 2) return false;
+                if (now < state.lastTick) GroundIfvHearing.clear(world.getKey());
                 state.clearTarget("核心心跳丢失");
                 return true;
             });
@@ -298,6 +342,7 @@ public final class GroundIfvCombat {
             if (units != null) for (GroundIfvCombatState state : units.values()) state.clearTarget("世界卸载");
             REJECTED_BUILDS.remove(level);
             GroundIfvTargets.clear(level);
+            GroundIfvHearing.clear(level);
         }
     }
 
@@ -309,5 +354,6 @@ public final class GroundIfvCombat {
         WORLDS.clear();
         REJECTED_BUILDS.clear();
         GroundIfvTargets.clearAll();
+        GroundIfvHearing.clearAll();
     }
 }

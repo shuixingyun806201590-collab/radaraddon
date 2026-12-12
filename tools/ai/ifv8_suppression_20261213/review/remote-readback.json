@@ -1,0 +1,97 @@
+{
+  "sourceCommit": "97bcb4ab967b24e95d812be5f86555a5a962f882",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombat.java",
+      "localMatchesPublished": true,
+      "status": "fulfilled",
+      "remoteSha": "052eec38e6deb1851a794bf1d6a6daedc00cfdba",
+      "blobMatches": true,
+      "readRef": "97bcb4ab967b24e95d812be5f86555a5a962f882",
+      "verifiedAtFinalCommit": "direct readback"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombatState.java",
+      "localMatchesPublished": true,
+      "status": "fulfilled",
+      "remoteSha": "6e07c02b5f3ba245a7c3be9d3085b7fc5f47ed89",
+      "blobMatches": true,
+      "readRef": "b37f4ec9a9beb2f86c73ac0b2026604d2e7de6cd",
+      "verifiedAtFinalCommit": "unchanged in single-file descendant commit; previously read back from parent"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvFireGate.java",
+      "localMatchesPublished": true,
+      "status": "fulfilled",
+      "remoteSha": "01967e0b66827f66cf17cf9a2292a9bfdd0a5a76",
+      "blobMatches": true,
+      "readRef": "b37f4ec9a9beb2f86c73ac0b2026604d2e7de6cd",
+      "verifiedAtFinalCommit": "unchanged in single-file descendant commit; previously read back from parent"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargetProvider.java",
+      "localMatchesPublished": true,
+      "status": "fulfilled",
+      "remoteSha": "4b1c9714a89061b2775135387e0307ea6d1358f6",
+      "blobMatches": true,
+      "readRef": "b37f4ec9a9beb2f86c73ac0b2026604d2e7de6cd",
+      "verifiedAtFinalCommit": "unchanged in single-file descendant commit; previously read back from parent"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargets.java",
+      "localMatchesPublished": true,
+      "status": "fulfilled",
+      "remoteSha": "a900f32ea60792fd869bb30eae2c28fa1adbb179",
+      "blobMatches": true,
+      "readRef": "b37f4ec9a9beb2f86c73ac0b2026604d2e7de6cd",
+      "verifiedAtFinalCommit": "unchanged in single-file descendant commit; previously read back from parent"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvContact.java",
+      "localMatchesPublished": true,
+      "status": "fulfilled",
+      "remoteSha": "a2b75381ecf2c31179e52698fe0cc0ef8d03bac7",
+      "blobMatches": true,
+      "readRef": "b37f4ec9a9beb2f86c73ac0b2026604d2e7de6cd",
+      "verifiedAtFinalCommit": "unchanged in single-file descendant commit; previously read back from parent"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvHearing.java",
+      "localMatchesPublished": true,
+      "status": "fulfilled",
+      "remoteSha": "e529d4432cba5c26db17b6febe0c15f2fee5b0cd",
+      "blobMatches": true,
+      "readRef": "b37f4ec9a9beb2f86c73ac0b2026604d2e7de6cd",
+      "verifiedAtFinalCommit": "unchanged in single-file descendant commit; previously read back from parent"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvHearingWorld.java",
+      "localMatchesPublished": true,
+      "status": "fulfilled",
+      "remoteSha": "afe52d42649f70000690c35409cd1218b65d5ead",
+      "blobMatches": true,
+      "readRef": "b37f4ec9a9beb2f86c73ac0b2026604d2e7de6cd",
+      "verifiedAtFinalCommit": "unchanged in single-file descendant commit; previously read back from parent"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvInfantry.java",
+      "localMatchesPublished": true,
+      "status": "fulfilled",
+      "remoteSha": "b5a218821a5044a08d3a7f9ba84082ed5e84ca41",
+      "blobMatches": true,
+      "readRef": "b37f4ec9a9beb2f86c73ac0b2026604d2e7de6cd",
+      "verifiedAtFinalCommit": "unchanged in single-file descendant commit; previously read back from parent"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvNoise.java",
+      "localMatchesPublished": true,
+      "status": "fulfilled",
+      "remoteSha": "6c11e7c83c7fa2c7a307d2ae6a0c99268d39306a",
+      "blobMatches": true,
+      "readRef": "b37f4ec9a9beb2f86c73ac0b2026604d2e7de6cd",
+      "verifiedAtFinalCommit": "unchanged in single-file descendant commit; previously read back from parent"
+    }
+  ],
+  "initialSourceCommit": "b37f4ec9a9beb2f86c73ac0b2026604d2e7de6cd",
+  "deltaCommitEvidence": "rollback-delta-commit.json"
+}

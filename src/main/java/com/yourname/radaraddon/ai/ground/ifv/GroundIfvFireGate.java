@@ -1,6 +1,6 @@
 package com.yourname.radaraddon.ai.ground.ifv;
 
-/** Continuous, current-tick visual confirmation. Pure Java; no remembered target can authorize a later shot. */
+/** Current-tick authorization after continuous acquisition. Visual and bounded-contact paths have explicit separate entry points. */
 public final class GroundIfvFireGate {
     public static final int ACQUIRE_TICKS = 10;
     private String key;
@@ -27,6 +27,17 @@ public final class GroundIfvFireGate {
     public boolean mayFire(long tick, String candidate, boolean valid, boolean visible, boolean laneClear, boolean weaponReady) {
         return valid && visible && laneClear && weaponReady && candidate != null && candidate.equals(key)
                 && observedAt == tick && tick >= visibleSince && tick - visibleSince >= ACQUIRE_TICKS && firedAt != tick;
+    }
+
+    /** The caller has revalidated identity and a non-expired observation; this never refreshes that observation's timestamp. */
+    public boolean observeSuppression(long tick, String candidate, boolean valid, boolean known) {
+        return observe(tick, candidate, valid, known);
+    }
+
+    /** A current contact permits native fire into cover only within its short burst window. */
+    public boolean maySuppressFire(long tick, String candidate, boolean valid, boolean known, boolean laneClear,
+            boolean weaponReady, boolean burst) {
+        return burst && mayFire(tick, candidate, valid, known, laneClear, weaponReady);
     }
 
     public void fired(long tick) {
