@@ -33,6 +33,18 @@ final class CampaignCityFellLevel implements CampaignCityFellWorld {
         return last;
     }
 
+    // A fresh adapter is created per write slice. Only the read-only canopy stage uses this cache.
+    private java.util.IdentityHashMap<net.minecraft.world.level.chunk.LevelChunkSection, Boolean> canopy;
+    @Override public boolean mayHaveCanopy(int x, int y, int z) {
+        LevelChunk c = chunk(x, z);
+        if (c == null || level.isOutsideBuildHeight(y)) return true;
+        var section = c.getSection(c.getSectionIndex(y));
+        if (section.hasOnlyAir()) return false;
+        if (canopy == null) canopy = new java.util.IdentityHashMap<>();
+        return canopy.computeIfAbsent(section, s -> s.maybeHas(b -> !b.isAir()
+                && (CampaignCityFelling.leaf(b) || CampaignCityFelling.log(b))));
+    }
+
     @Override public boolean loaded(int x, int z) {
         return chunk(x, z) != null;
     }

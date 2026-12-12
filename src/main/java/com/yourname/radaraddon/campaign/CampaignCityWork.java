@@ -136,7 +136,14 @@ final class CampaignCityWork {
     }
 
     void unpack(CityPlan p) { install(new Index(p)); }
+    private BlockState[] paletteStates;
+    BlockState state(int index) {
+        BlockState ready = paletteStates[index];
+        if (ready == null) paletteStates[index] = ready = CampaignCityBuild.state(plan.palette.get(index));
+        return ready;
+    }
     void install(Index data) {
+        paletteStates = new BlockState[data.plan.palette.size()];
         plan = data.plan;
         ox = data.ox; oy = data.oy; oz = data.oz; oid = data.oid;
         soft = data.soft; fixtures = data.fixtures; softLeft.clear();
@@ -236,11 +243,11 @@ final class CampaignCityWork {
                 if (cur == want) {
                     // CITY-15: the plan's own log or leaves already standing there (an oak street tree in an oak wood) is noted as placed,
                     // so the felling after the chunk (natural tree blocks are those the journal does not hold) leaves it
-                    if (CampaignCityFelling.part(want)) journal.note(pos.immutable(), cur, want);
-                    else journal.keep(pos.immutable());
+                    if (CampaignCityFelling.part(want)) journal.note(pos, cur, want);
+                    else journal.keep(pos);
                     continue;
                 }
-                journal.note(pos.immutable(), cur, want);
+                journal.note(pos, cur, want);
                 if (l.setBlock(pos, want, FLAGS)) {
                     written++;
                     // CITY-17: the station's train station and buffer stop target its track (their block entities' data)

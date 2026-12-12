@@ -217,6 +217,13 @@ public final class CampaignCities {
         return w[Math.floorMod((int) Math.round(a / (Math.PI / 4)), 8)];
     }
 
+    private static int rateTicks, rateWrites, recentWrites, recentPeak, peak;
+    private static long rateNanos, recentNanos;
+    static String rate() {
+        return "最近100刻施工写入 " + recentWrites + "，单刻最高 " + recentPeak + "，平均施工耗时 "
+                + (recentNanos / 100_000L / 1000.0) + " ms/刻";
+    }
+
     /** CITY-3: preparation and construction every tick (blocks per tick from config city_blocks_tick, shared by the places). */
     @SubscribeEvent
     public static void build(TickEvent.LevelTickEvent e) {
@@ -226,6 +233,8 @@ public final class CampaignCities {
         if (!d.initialized || d.regions.size() != d.zoneCount()) return;
         CampaignCityData cd = CampaignCityData.get(l);
         int budget = (int) Math.max(1, d.config.get("city_blocks_tick"));
+        long started = System.nanoTime();
+        int written = 0;
         int undoBudget = budget;
         boolean fast = CampaignConstruction.beginCities(l, d.zoneCount() == 1);
         try {
@@ -237,11 +246,18 @@ public final class CampaignCities {
                 boolean undo = CampaignCityBuild.undoing(slot);
                 if (undo && undoBudget <= 0) continue;
                 int used = CampaignCityBuild.tick(l, d, cd, slot, undo ? Math.min(undoBudget, budget) : budget);
-                if (undo) undoBudget -= used;
+                if (undo) undoBudget -= used; else written += used;
                 budget -= used;
             }
         } finally {
             CampaignConstruction.endCities();
+            rateWrites += written;
+            peak = Math.max(peak, written);
+            rateNanos += System.nanoTime() - started;
+            if (++rateTicks == 100) {
+                recentWrites = rateWrites; recentPeak = peak; recentNanos = rateNanos;
+                rateTicks = rateWrites = peak = 0; rateNanos = 0;
+            }
         }
         if (enabled(d) && l.getGameTime() % 20 == 0) CampaignCityAnnounce.tick(l, cd);   // CITY-11: the town's name on entering it
         if (enabled(d) && l.getGameTime() % 2 == 1) CampaignCityRoofFix.tick(l, cd, l.getGameTime());   // user 11-08: roofs laid back to front
@@ -613,6 +629,8 @@ public final class CampaignCities {
         if (JOB != null) JOB.progress.cancel = true;
         JOB = null; CAPITAL_BY = null; CAPITAL_FROM = null; CAPITAL_ONLY = -1; AUTO = false; CAPITAL_HELD = false;
         if (TOWN_JOB != null) TOWN_JOB.cancel(true);
+        rateTicks = rateWrites = recentWrites = peak = recentPeak = 0;
+        rateNanos = recentNanos = 0;
         TOWN_JOB = null; TOWN_FOR = null; TOWN_PLACES = new int[0]; TOWN_NEXT = 0; TOWN_TURN = 0;
         CampaignCityBuild.clear();
     }

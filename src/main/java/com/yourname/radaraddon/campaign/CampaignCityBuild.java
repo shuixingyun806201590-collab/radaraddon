@@ -418,15 +418,16 @@ final class CampaignCityBuild {
             w.remoteWriting = w.far != null && remote;
             CampaignCityPondStep filling = w.resumePendingPond(l, j, ground, budget);
             if (filling != null) return filling.writes();
-            for (long c : w.order) {
+            for (int batchAt = 0; batchAt < w.order.size(); batchAt++) {
+                long c = w.order.get(batchAt);
                 // CITY-15: a chunk felling its trees looks round more than it writes; the time cap keeps the tick short
                 if (written >= budget || (w.remoteWriting ? !CampaignConstruction.cityWork(l)
                         : System.nanoTime() - t0 > TICK_NANOS)) break;
                 if (cd.doneChunks[zone].contains(c)) continue;
-                if (w.far != null && remote && !w.far.claim(l, c)) break;
+                if (w.far != null && remote && !w.far.claimWrite(l, w.order, batchAt, cd.doneChunks[zone])) break;
                 if (l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)) == null) continue;
                 w.remoteWriting = w.far != null && remote;
-                int changed = w.write(l, j, ground, c, budget - written, id -> state(w.plan.palette.get(id)), done, cd.doneChunks[zone]);
+                int changed = w.write(l, j, ground, c, budget - written, w::state, done, cd.doneChunks[zone]);
                 written += changed;
                 if (done[0]) {
                     cd.doneChunks[zone].add(c); cd.setDirty();
@@ -435,7 +436,7 @@ final class CampaignCityBuild {
                 }
                 if (w.far != null && remote) {
                     if (!done[0]) break; // blocked dependency or incomplete chunk
-                    w.far.release(l);
+                    w.far.wrote(l, w.order, batchAt);
                     if (!CampaignConstruction.moreCityWork()) break;
                 }
             }
@@ -640,8 +641,10 @@ final class CampaignCityBuild {
             sb.append("大陆城镇  已选址 ").append(total).append('/').append(CampaignCities.perZone(data))
               .append("  已建成 ").append(complete).append("  ")
               .append(!CampaignCities.enabled(data)||!CampaignConstruction.enabled(l)?"暂停":
-                  !CampaignConstruction.hasBudget(l)?"等待服务器空闲":CampaignConstruction.citySpare(l)?"加速施工":"限速施工").append('\n');
+                  CampaignConstruction.citySpare(l)?"加速施工":
+                  CampaignConstruction.hasBudget(l) || l.getServer().getAverageTickTime() <= 32 ? "限速施工":"等待服务器空闲").append('\n');
         }
+        sb.append(CampaignCities.rate()).append('\n');
         String[] phases = {"等候准备", "借区块", "读地面", "规划中", "虚拟施工", "施工"};
         for (int z = 0; z < SLOTS; z++) {
             if (cd.state[z] == CampaignCityData.NONE && !UNDO[z]) continue;   // CITY-31: the places in use only

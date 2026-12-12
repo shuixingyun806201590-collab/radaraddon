@@ -76,6 +76,11 @@ public final class DhGroundObjectPrepareQueue<W> {
 
     /** Cleanup always runs, including under load and after the final watcher has disconnected. */
     public void tick(long tick, int concurrency, double maxMspt) {
+        tick(tick, concurrency, maxMspt, 1);
+    }
+
+    /** Only the construction scheduler opts into a bounded multi-start batch. */
+    public void tick(long tick, int concurrency, double maxMspt, int starts) {
         for (Iterator<DhGroundObjectPrepareEntry<W>> it = active.values().iterator(); it.hasNext();) {
             DhGroundObjectPrepareEntry<W> e = it.next();
             boolean held = e.held(tick);
@@ -110,7 +115,7 @@ public final class DhGroundObjectPrepareQueue<W> {
         }
         int limit = Math.max(0, Math.min(MAX_ACTIVE, concurrency));
         if (limit == 0) { clear(); return; }
-        // At most one new vanilla request per server tick; completion never waits on generation.
+        int remaining = Math.min(limit, Math.max(1, starts));
         for (int skipped = 0; inFlightCount() < limit && active.size() < limit + maxReady && !pending.isEmpty() && skipped < 16; skipped++) {
             DhGroundObjectPrepareEntry<W> next = null;
             double best = Double.POSITIVE_INFINITY;
@@ -138,7 +143,7 @@ public final class DhGroundObjectPrepareQueue<W> {
                 retire(next, true); cooldown(next.key, tick); failed++;
                 backend.failure(next.key.world(), next.key.x(), next.key.z(), unwrap(failure));
             } catch (Error fatal) { retire(next, true); throw fatal; }
-            return;
+            if (--remaining == 0) return;
         }
     }
 

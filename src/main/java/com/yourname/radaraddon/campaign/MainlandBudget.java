@@ -12,10 +12,22 @@ final class MainlandBudget {
     }
     // One deadline for the entire overworld event, never one per town.
     static long cityNanos(double ms, boolean pressure, boolean focused) {
-        if (pressure || focused || !Double.isFinite(ms) || ms < 0 || ms > 24) return 0;
+        if (pressure || focused || !Double.isFinite(ms) || ms < 0 || ms > 32) return 0;
+        if (ms > 24) return (long) Math.min(6_000_000, (36 - ms) * 1_000_000);
         return (long) Math.min(20_000_000, (38 - ms) * 1_000_000);
     }
+    // Reserve at least 12 ms for the remainder of the server tick. Never borrow
+    // from the next tick or enlarge the previous 20 ms placement slice.
+    static long remaining(long requested, long elapsed, long previous) {
+        long ceiling = previous >= 50_000_000L ? 2_000_000L : requested;
+        return Math.max(0, Math.min(Math.min(requested, ceiling), 38_000_000L - Math.max(0, elapsed)));
+    }
+    static int width(double ms, long elapsed, long previous, boolean pressure) {
+        if (pressure || previous >= 38_000_000L || elapsed >= 28_000_000L
+                || !Double.isFinite(ms) || ms < 0 || ms >= 20) return 1;
+        return ms < 12 && elapsed < 16_000_000L ? 4 : 2;
+    }
     static int blocks(int configured,boolean idle) {
-        return idle && configured==128 ? 4000 : configured;
+        return idle && configured==128 ? 40000 : configured;
     }
 }

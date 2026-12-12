@@ -51,7 +51,7 @@ public final class MainlandChecks {
         ok(!cfg.set("towns_per_zone",17));ok(!cfg.set("towns_per_zone",1.5));
         ok(MainlandBudget.spare(19,false,false)&&!MainlandBudget.spare(20,false,false));
         ok(!MainlandBudget.spare(10,true,false)&&!MainlandBudget.spare(10,false,true));
-        ok(MainlandBudget.blocks(128,true)==4000&&MainlandBudget.blocks(128,false)==128&&MainlandBudget.blocks(96,true)==96);
+        ok(MainlandBudget.blocks(128,true)==40000&&MainlandBudget.blocks(128,false)==128&&MainlandBudget.blocks(96,true)==96);
         ok(!MainlandBudget.canSearch(36)&&!MainlandBudget.canSearch(Double.NaN));
         int available=0;
         for(int tick=0;tick<120;tick++){

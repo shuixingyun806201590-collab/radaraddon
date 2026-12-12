@@ -84,9 +84,12 @@ STEP_BODY
   boolean remoteWriting,loaded=true; int claims;
   List<Long> order=new ArrayList<>(); Map<Long,int[]> chunks=new HashMap<>();
   Map<Long,CampaignCityFelling> felling=new HashMap<>();
+  boolean claimWrite(Level l,List<Long> o,int at,Set<Long> done){return claim(l,o.get(at));}
+  void wrote(Level l,List<Long> o,int at){release(l);}
   boolean claim(Level l,long c){claims++;return loaded;} void release(Level l){}
   void reshape(Object...args){} void releasePondDependencies(){}
   CampaignCityPondStep resumePendingPond(Object...args){return null;}
+  String state(int id){return "stone";}
   int write(Level l,CampaignRoadJournal journal,CampaignRoadGround g,long chunk,int budget,IntFunction<String> stateOf,boolean[] done,Set<Long> finished){
    int[] list=chunks.get(chunk); int at=list[0],written=0;done[0]=false;
    while(at<list.length-1 && written<budget && elapsed<limit){written++;at++;elapsed+=unit;}

@@ -52,12 +52,12 @@ final class CampaignCityFarWork {
     }
 
     static boolean hasBudget(ServerLevel level, int x, int z, int size) {
-        if (CampaignConstruction.enabled(level)) return CampaignConstruction.hasBudget(level);
+        if (CampaignConstruction.enabled(level)) return CampaignConstruction.cityAdmitted(level);
         return CampaignFarPreparation.hasBudget(level, CampaignFarPreparation.nativeObserved(level, x, z, size * 0.7071067811865476 + 16.0));
     }
 
     boolean nativeDh() { return nativeDh; }
-    boolean hasBudget(ServerLevel level) { return construction ? CampaignConstruction.hasBudget(level) : CampaignFarPreparation.hasBudget(level, nativeDh); }
+    boolean hasBudget(ServerLevel level) { return construction ? CampaignConstruction.cityAdmitted(level) : CampaignFarPreparation.hasBudget(level, nativeDh); }
     boolean observed(ServerLevel level) {
         if (construction) return CampaignConstruction.enabled(level);
         double x = window.x0 + window.size / 2, z = window.z0 + window.size / 2;
@@ -69,21 +69,44 @@ final class CampaignCityFarWork {
     boolean claim(ServerLevel level, long key) {
         if (heldLevel != level || held != key || secondHeld != Long.MIN_VALUE || !shapeHeld.isEmpty()) { release(level); heldLevel = level; held = key; }
         // Resident chunks need no new generation request. Recheck on every slice, never retain a chunk object.
-        if (construction && !remoteLease && resident(level,key)) return true;
+        if (construction && !lease.holds(key) && resident(level,key)) return true;
         remoteLease = true;
         return lease.prepare(level, key);
+    }
+
+    // Prefetch only the rest of this four-chunk batch. Reordering or a different
+    // dependency drops the old lease through claim(), as does world teardown.
+    boolean claimWrite(ServerLevel level, List<Long> order, int at, Set<Long> done) {
+        boolean ready = claim(level, order.get(at));
+        if (construction && remoteLease && CampaignConstruction.moreCityWork()) {
+            int end = Math.min(order.size(), (at / 4 + 1) * 4);
+            for (int i = at + 1; i < end; i++) {
+                long next = order.get(i);
+                if (!done.contains(next) && !resident(level, next)) lease.prepare(level, next);
+            }
+        }
+        return ready;
+    }
+
+    void wrote(ServerLevel level, List<Long> order, int at) {
+        if (construction && remoteLease && at + 1 < order.size() && at % 4 != 3
+                && CampaignConstruction.moreCityWork()) {
+            lease.release(held);
+            held = order.get(at + 1);
+            remoteLease = lease.any();
+        } else release(level);
     }
 
     private static boolean resident(ServerLevel l,long key){
         int x=ChunkPos.getX(key),z=ChunkPos.getZ(key);
         return CampaignConstruction.valid(l,x,z) && l.getChunkSource().getChunkNow(x,z)!=null;
     }
-    // One small batch, then yield ownership to roads and other cities. The backend still admits one FULL request.
+    // Release a batch at a fixed boundary so roads and other cities get a turn.
     private boolean captureChunk(ServerLevel l){
         long current=window.key(chunkIndex);
         if(!construction || !CampaignConstruction.citySpare(l)) return claim(l,current);
         if(heldLevel!=l || held!=current) { release(l);heldLevel=l;held=current; }
-        if(!remoteLease && resident(l,current))return true;
+        if(!lease.holds(current) && resident(l,current))return true;
         remoteLease=true;
         boolean ready=lease.prepare(l,current);
         int end=Math.min(window.chunks(),(chunkIndex/4+1)*4);
@@ -137,7 +160,7 @@ final class CampaignCityFarWork {
         if (columnAt == window.cells(chunkIndex)) {
             columnAt=0;chunkIndex++;
             if(construction && remoteLease && chunkIndex<window.chunks() && chunkIndex%4!=0 && CampaignConstruction.citySpare(level)){
-                lease.release(held);held=window.key(chunkIndex);
+                lease.release(held);held=window.key(chunkIndex);remoteLease=lease.any();
             } else release(level);
         }
         return chunkIndex == window.chunks();
@@ -161,7 +184,15 @@ final class CampaignCityFarWork {
     private boolean verifySlice(ServerLevel level, CampaignCityWork work) {
         if (verifyIndex >= verifyChunks.size()) return true;
         long key = verifyChunks.get(verifyIndex);
-        if (!claim(level, key)) return false;
+        boolean ready = claim(level, key);
+        if (construction && remoteLease && CampaignConstruction.moreCityWork()) {
+            int end = Math.min(verifyChunks.size(), (verifyIndex / 4 + 1) * 4);
+            for (int i = verifyIndex + 1; i < end; i++) {
+                long next = verifyChunks.get(i);
+                if (!resident(level, next)) lease.prepare(level, next);
+            }
+        }
+        if (!ready) return false;
         int[] indices = work.byChunk.get(key);
         CampaignRoadGround ground = new CampaignRoadGround(level);
         long started = System.nanoTime();
@@ -174,7 +205,14 @@ final class CampaignCityFarWork {
             if (!CampaignRoads.placedByRoads(level, work.pos, level.getBlockState(work.pos)))
                 work.blockedSome |= work.heights.blocked.add(CityPlan.cell(work.ox[i], work.oz[i]));
         }
-        if (verifyAt == indices.length) { release(level); verifyIndex++; verifyAt = 1; }
+        if (verifyAt == indices.length) {
+            verifyIndex++; verifyAt = 1;
+            if (construction && remoteLease && verifyIndex < verifyChunks.size()
+                    && verifyIndex % 4 != 0 && CampaignConstruction.moreCityWork()) {
+                lease.release(held); held = verifyChunks.get(verifyIndex);
+                remoteLease = lease.any();
+            } else release(level);
+        }
         return verifyIndex == verifyChunks.size();
     }
 
@@ -190,6 +228,12 @@ final class CampaignCityFarWork {
         }
     }
 
+    private boolean shapeReady(ServerLevel level, long key) {
+        // Resident chunks are rechecked each slice and never retained across ticks.
+        if (construction && !lease.holds(key) && resident(level, key)) return true;
+        return lease.prepare(level, key);
+    }
+
     private boolean shapeSlice(ServerLevel level, CampaignCityWork work, boolean groupAvailable, boolean remote) {
         if (shapeChunks == null) {
             shapeChunks = new ArrayList<>(work.byChunk.keySet());
@@ -203,7 +247,7 @@ final class CampaignCityFarWork {
         }
         shapeHeld.add(key);
         remoteLease = remote;
-        if (remote ? !lease.prepare(level, key)
+        if (remote ? !shapeReady(level, key)
                 : level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)) == null) return false;
         int[] indices = work.byChunk.get(key);
         if (!shapeNeighboursKnown) {
@@ -219,7 +263,7 @@ final class CampaignCityFarWork {
         }
         boolean ready = true;
         for (long neighbour : shapeHeld)
-            ready &= remote ? lease.prepare(level, neighbour)
+            ready &= remote ? shapeReady(level, neighbour)
                     : level.getChunkSource().getChunkNow(ChunkPos.getX(neighbour), ChunkPos.getZ(neighbour)) != null;
         if (!ready) {
             if (level.getGameTime() - pairSince >= 100) { release(level); curveRetryAt = level.getGameTime() + 100; }
