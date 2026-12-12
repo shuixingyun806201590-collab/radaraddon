@@ -27,6 +27,12 @@ public final class CraftClient {
         var v=com.yourname.radaraddon.client.ControlCraftCameraCompat.lookVec(Minecraft.getInstance()).normalize();
         aim.set(Math.toDegrees(Math.atan2(-v.x,v.z)),Math.toDegrees(Math.asin(-CraftMix.clamp(v.y,-1,1))));aimReady=true;
     }
+    /** The same world direction sent to flight control and shown by the central white ring. */
+    public static net.minecraft.world.phys.Vec3 aimDirection(){
+        if(!ownsView())return null;
+        initAim();
+        return net.minecraft.world.phys.Vec3.directionFromRotation((float)aim.pitch(),(float)aim.yaw());
+    }
     /** Called at the existing mouse ownership point, before passenger pitch is clamped/transformed. */
     public static boolean mouse(double yaw,double pitch){
         var mc=Minecraft.getInstance();
@@ -84,10 +90,13 @@ public final class CraftClient {
         if(Double.isFinite(e.getScrollDelta()))wheel=CraftMix.clamp(wheel+e.getScrollDelta(),-8,8);
         e.setCanceled(true);
     }
-    public static void receive(CraftStatePacket p){if(state==null || state.token()!=p.token()||state.mode()!=p.mode()){wheel=0;aimReady=false;cameraBroken=false;FlightPhotoView.reset();}state=p.mode()==1 || p.mode()==2?p:null;level=Minecraft.getInstance().level;}
+    public static void receive(CraftStatePacket p){if(state==null || state.token()!=p.token()||state.mode()!=p.mode()){com.yourname.radaraddon.client.eo.RackSeekerTile.stopFlightFollow();wheel=0;aimReady=false;cameraBroken=false;FlightPhotoView.reset();}state=p.mode()==1 || p.mode()==2?p:null;level=Minecraft.getInstance().level;}
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
         if(e.phase!=TickEvent.Phase.END)return;var mc=Minecraft.getInstance();
-        if(!ownsView()||mc.screen!=null||!mc.isWindowActive())FlightPhotoView.reset();
+        if(!ownsView()||mc.screen!=null||!mc.isWindowActive()){
+            FlightPhotoView.reset();
+            com.yourname.radaraddon.client.eo.RackSeekerTile.stopFlightFollow();
+        }
         boolean levelKey=false;while(CraftKeys.LEVEL.consumeClick())levelKey=true;
         boolean toggle=false;while(CraftKeys.MODE.consumeClick())toggle=true;
         if(state==null){wheel=0;aimReady=false;return;}

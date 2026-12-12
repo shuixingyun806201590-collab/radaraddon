@@ -7,9 +7,11 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.client.DesignatorRtsHudRenderer;
+import com.yourname.radaraddon.client.CameraPositions;
 import com.yourname.radaraddon.client.MissileChaseCamController;
 import com.yourname.radaraddon.entity.PeriscopeCameraEntity;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -29,6 +31,7 @@ import org.lwjgl.opengl.GL30;
 
 import java.util.List;
 import java.util.UUID;
+import java.lang.reflect.Method;
 
 /**
  * 导弹跟飞：锁定目标 + 低频 GPU 弹尾实景。
@@ -38,7 +41,7 @@ import java.util.UUID;
  *   <li>只在主缓冲上渲（全窗口尺寸），再 blit 到 320 feed</li>
  *   <li>渲前备份主缓冲像素，渲后原样还原</li>
  *   <li>假镜头眼高=1.62，避免蹲起</li>
- *   <li>间隔 ≥2s，结束强制 repair 主 RT 尺寸</li>
+ *   <li>后台预览保留低频；中央飞行导引头按实际耗时限频，结束还原主相机与主 RT</li>
  * </ul>
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
@@ -67,6 +70,8 @@ public final class MissileChaseFeedCapture {
     private static long lastCaptureMs;
     /** Wall-clock cost of the last nested world render, ms. */
     private static long lastCaptureCostMs;
+    private static long retryAfterMs, lastFailureLogMs;
+    @Nullable private static Method cameraRotation;
     private static long wantUntilMs;
     @Nullable private static UUID wantId;
     private static long frameId;
@@ -176,6 +181,7 @@ public final class MissileChaseFeedCapture {
 
         Minecraft mc = Minecraft.getInstance();
         long now = System.currentTimeMillis();
+        if (poseWanted && !poseFresh(mc, now)) clearPose();
         if (!wallWatching && !selectedSeeker) {
             if (now > wantUntilMs) clearTrack();
             return;
@@ -224,6 +230,7 @@ public final class MissileChaseFeedCapture {
         if (DesignatorRtsHudRenderer.rtsModeActive || MissileChaseCamController.isActive()) return;
         if (OptClientSettings.quality() == OptClientSettings.Quality.OFF) return;
         long now = System.currentTimeMillis();
+        if (now < retryAfterMs) return;
         // A weapon in flight being watched comes first; otherwise a rack seeker picture if one is wanted.
         if (!(selectedSeeker && now <= wantUntilMs)) {
             Minecraft pm = Minecraft.getInstance();
@@ -336,6 +343,8 @@ public final class MissileChaseFeedCapture {
 
     // ---- Fixed-pose capture: a weapon's seeker still on its rack (RackSeekerTile). ----
     private static boolean poseWanted;
+    private static boolean focusedPose;
+    private static Object poseWorld;
     private static long poseUntilMs;
     private static Vec3 poseEye, poseDir;
     private static float poseFov = 12f;
@@ -344,35 +353,62 @@ public final class MissileChaseFeedCapture {
 
     /** Ask for a seeker picture from a fixed eye and direction; must be repeated every frame it is wanted. */
     public static void requestPose(Vec3 eye, Vec3 dir, float fovDeg) {
-        if (eye == null || dir == null || dir.lengthSqr() < 1e-8) return;
-        if (!poseWanted) { hasFrame = false; lastCaptureMs = 0; }
-        poseWanted = true; poseEye = eye; poseDir = dir.normalize(); poseFov = fovDeg;
+        requestPose(eye, dir, fovDeg, false);
+    }
+
+    /** The focused mode is only for the central flight window; existing corner/wall users keep their old cadence. */
+    public static void requestPose(Vec3 eye, Vec3 dir, float fovDeg, boolean focused) {
+        Minecraft mc = Minecraft.getInstance();
+        if (eye == null || dir == null || !Double.isFinite(eye.lengthSqr()) || !Double.isFinite(dir.lengthSqr())
+                || dir.lengthSqr() < 1e-8 || !(fovDeg > 0f && fovDeg < 179f)
+                || mc.level == null || mc.player == null
+                || focused && (!mc.isWindowActive() || mc.screen != null)) {
+            clearPose();
+            return;
+        }
+        if (!poseWanted || poseWorld != mc.level) { hasFrame = false; lastCaptureMs = 0; retryAfterMs = 0; }
+        poseWanted = true; focusedPose = focused; poseWorld = mc.level;
+        poseEye = eye; poseDir = dir.normalize(); poseFov = fovDeg;
         poseUntilMs = System.currentTimeMillis() + 300;
     }
-    public static boolean poseFrame() { return poseWanted && lastFrameWasPose && hasFrame(); }
+    public static boolean poseFrame() {
+        return poseFresh(Minecraft.getInstance(), System.currentTimeMillis()) && lastFrameWasPose && hasFrame();
+    }
+
+    /** Called when the selected rack changes or the view closes; never show the previous rack's cached picture. */
+    public static void clearPose() {
+        if (lastFrameWasPose) hasFrame = false;
+        poseWanted = focusedPose = lastFrameWasPose = false;
+        poseWorld = null; poseEye = poseDir = null; poseUntilMs = 0;
+    }
+
+    private static boolean poseFresh(Minecraft mc, long now) {
+        return poseWanted && poseWorld == mc.level && mc.level != null && mc.player != null && now <= poseUntilMs
+                && (!focusedPose || mc.isWindowActive() && mc.screen == null);
+    }
 
     /** Runs the pose capture if one is wanted; true when this frame belonged to the pose view. */
     private static boolean tickPose(Minecraft mc, float partial, long now) {
         if (!poseWanted) return false;
-        if (now > poseUntilMs) { poseWanted = false; return false; }
-        long interval = Math.max(200L, lastCaptureCostMs * 10L);
+        if (!poseFresh(mc, now)) { clearPose(); return false; }
+        long interval = Math.max(focusedPose ? 50L : 200L, lastCaptureCostMs * (focusedPose ? 4L : 10L));
         if (now - lastCaptureMs < interval) return true;
-        if (!com.yourname.radaraddon.client.eo.EoSubviewBudget.claim("rack-seeker", 2)) return true;
+        if (!com.yourname.radaraddon.client.eo.EoSubviewBudget.claim("rack-seeker", 2, focusedPose)) return true;
         lastCaptureMs = now;
         long t0 = System.nanoTime();
-        try { captureAt(mc, poseEye, poseDir, partial, null, true, poseFov); lastFrameWasPose = true; } finally {
+        try { if (captureAt(mc, poseEye, poseDir, partial, null, true, poseFov)) lastFrameWasPose = true; } finally {
             com.yourname.radaraddon.client.eo.EoSubviewBudget.finish();
             lastCaptureCostMs = Math.min(1000L, (System.nanoTime() - t0) / 1_000_000L);
         }
         return true;
     }
 
-    private static void captureAt(Minecraft mc, Vec3 camPos, Vec3 dir, float partial, @Nullable Entity hide,
+    private static boolean captureAt(Minecraft mc, Vec3 camPos, Vec3 dir, float partial, @Nullable Entity hide,
                                   boolean seekerLook, float fov) {
         String probeFeed = seekerLook ? "missile_seeker" : "missile_chase";
         if (com.yourname.radaraddon.client.ShaderPipelineCompat.skipNestedLevelRender()) {
             NestedLevelProbe.skipped(probeFeed);
-            return;
+            return false;
         }
         long probeStart = NestedLevelProbe.begin();
         boolean probeDelivered = false;
@@ -385,19 +421,31 @@ public final class MissileChaseFeedCapture {
         applyFov = true;
         fovNow = fov;
         Entity prevCam = mc.getCameraEntity();
+        Camera camera = mc.gameRenderer.getMainCamera();
+        Entity prevCameraEntity = camera.getEntity();
+        boolean prevDetached = camera.isDetached(), prevMirrored = mc.options.getCameraType().isMirrored();
+        Vec3 prevPosition = camera.getPosition();
+        float prevYaw = camera.getYRot(), prevPitch = camera.getXRot();
+        var prevRotation = new org.joml.Quaternionf(camera.rotation());
+        var prevLook = new org.joml.Vector3f(camera.getLookVector());
+        var prevUp = new org.joml.Vector3f(camera.getUpVector());
+        var prevLeft = new org.joml.Vector3f(camera.getLeftVector());
         boolean prevHide = mc.options.hideGui;
         RenderTarget main = mc.getMainRenderTarget();
         boolean saved = false;
+        boolean eyeCaptureBegun = false;
 
         try {
             ensureFeed(mc);
             ensureCam(mc);
             ensureTexture(mc);
-            if (main == null || feed == null) return;
+            if (main == null || feed == null) return false;
 
             // 备份玩家已画好的主画面
             saved = backupMain(mc, main);
+            if (!saved) return false;
 
+            eyeCaptureBegun = true;
             FeedCaptureEyeFix.beginCapture(mc, "msl");
             camEntity.snapTo(camPos, yaw, pitch);
             mc.cameraEntity = camEntity;
@@ -435,22 +483,58 @@ public final class MissileChaseFeedCapture {
             hasFrame = true;
             frameId++;
             probeDelivered = true;
-        } catch (Throwable t) {
-            System.err.println("[radaraddon] msl feed: " + t.getMessage());
+        } catch (Exception ex) {
+            hasFrame = false;
+            retryAfterMs = System.currentTimeMillis() + 1000;
+            reportFailure("capture", ex);
         } finally {
             try {
                 mc.cameraEntity = prevCam != null ? prevCam : mc.player;
                 mc.options.hideGui = prevHide;
-                FeedCaptureEyeFix.restoreAfterCapture(mc, prevCam);
-            } catch (Throwable ignored) {}
-            try {
-                if (saved) restoreMain(mc, main);
-            } catch (Throwable ignored) {}
-            applyFov = false;
-            capturing = false;
-            FeedCaptureGlState.forceFullRestore(mc);
-            NestedLevelProbe.end(probeFeed, probeStart, probeDelivered);
+                try {
+                    if (eyeCaptureBegun) FeedCaptureEyeFix.restoreAfterCapture(mc, prevCam);
+                } finally {
+                    // The eye fix restores Minecraft.cameraEntity, not Camera's own entity/world pose.
+                    if (eyeCaptureBegun) {
+                        try {
+                            if (prevCameraEntity != null)
+                                camera.setup(mc.level, prevCameraEntity, prevDetached, prevMirrored, partial);
+                        } finally {
+                            try {
+                                CameraPositions.set(camera, prevPosition);
+                                rotationMethod().invoke(camera, prevYaw, prevPitch);
+                            } finally {
+                                camera.rotation().set(prevRotation);
+                                camera.getLookVector().set(prevLook);
+                                camera.getUpVector().set(prevUp);
+                                camera.getLeftVector().set(prevLeft);
+                            }
+                        }
+                    }
+                }
+            } catch (ReflectiveOperationException | RuntimeException ex) {
+                hasFrame = probeDelivered = false;
+                retryAfterMs = System.currentTimeMillis() + 1000;
+                reportFailure("camera restore", ex);
+            } finally {
+                try {
+                    if (saved) restoreMain(mc, main);
+                } catch (RuntimeException ex) {
+                    hasFrame = probeDelivered = false;
+                    retryAfterMs = System.currentTimeMillis() + 1000;
+                    reportFailure("framebuffer restore", ex);
+                } finally {
+                    applyFov = false;
+                    capturing = false;
+                    try {
+                        FeedCaptureGlState.forceFullRestore(mc);
+                    } finally {
+                        NestedLevelProbe.end(probeFeed, probeStart, probeDelivered);
+                    }
+                }
+            }
         }
+        return probeDelivered;
     }
 
     private static void ensureFeed(Minecraft mc) {
@@ -504,28 +588,22 @@ public final class MissileChaseFeedCapture {
     }
 
     private static boolean backupMain(Minecraft mc, RenderTarget main) {
-        try {
-            if (mainBackup == null || mainBackup.width != main.width || mainBackup.height != main.height) {
-                if (mainBackup != null) mainBackup.destroyBuffers();
-                mainBackup = new TextureTarget(main.width, main.height, true, Minecraft.ON_OSX);
-                FeedCaptureGlState.afterAuxTargetTouch(mc);
-            }
-            blitRaw(main, mainBackup);
-            return true;
-        } catch (Throwable t) {
-            return false;
+        if (mainBackup == null || mainBackup.width != main.width || mainBackup.height != main.height) {
+            if (mainBackup != null) mainBackup.destroyBuffers();
+            mainBackup = new TextureTarget(main.width, main.height, true, Minecraft.ON_OSX);
+            FeedCaptureGlState.afterAuxTargetTouch(mc);
         }
+        blitRaw(main, mainBackup);
+        return true;
     }
 
     private static void restoreMain(Minecraft mc, RenderTarget main) {
         if (main == null || mainBackup == null) return;
-        try {
-            blitRaw(mainBackup, main);
-            main.bindWrite(true);
-            RenderSystem.viewport(0, 0,
-                    Math.max(main.viewWidth, mc.getWindow().getWidth()),
-                    Math.max(main.viewHeight, mc.getWindow().getHeight()));
-        } catch (Throwable ignored) {}
+        blitRaw(mainBackup, main);
+        main.bindWrite(true);
+        RenderSystem.viewport(0, 0,
+                Math.max(main.viewWidth, mc.getWindow().getWidth()),
+                Math.max(main.viewHeight, mc.getWindow().getHeight()));
     }
 
     private static void blitRaw(RenderTarget src, RenderTarget dst) {
@@ -536,25 +614,26 @@ public final class MissileChaseFeedCapture {
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, src.frameBufferId);
     }
 
-    private static void forcePose(Minecraft mc, Vec3 tip, float yaw, float pitch) {
-        try {
-            camEntity.snapTo(tip, yaw, pitch);
-            mc.cameraEntity = camEntity;
-            var camera = mc.gameRenderer.getMainCamera();
-            var setPos = net.minecraft.client.Camera.class.getDeclaredMethod(
-                    "setPosition", double.class, double.class, double.class);
-            setPos.setAccessible(true);
-            setPos.invoke(camera, tip.x, tip.y, tip.z);
-            var setRot = net.minecraft.client.Camera.class.getDeclaredMethod(
-                    "setRotation", float.class, float.class);
-            setRot.setAccessible(true);
-            setRot.invoke(camera, yaw, pitch);
-            FeedCaptureEyeFix.forceEyeHeight(mc, PeriscopeCameraEntity.LENS_EYE);
-            try {
-                var m = camera.getClass().getMethod("setPositionVS", Vec3.class);
-                m.invoke(camera, tip);
-            } catch (Throwable ignored) {}
-        } catch (Throwable ignored) {}
+    private static void forcePose(Minecraft mc, Vec3 tip, float yaw, float pitch) throws ReflectiveOperationException {
+        camEntity.snapTo(tip, yaw, pitch);
+        mc.cameraEntity = camEntity;
+        Camera camera = mc.gameRenderer.getMainCamera();
+        CameraPositions.set(camera, tip);
+        rotationMethod().invoke(camera, yaw, pitch);
+        FeedCaptureEyeFix.forceEyeHeight(mc, PeriscopeCameraEntity.LENS_EYE);
+    }
+
+    private static Method rotationMethod() {
+        if (cameraRotation == null) cameraRotation = net.minecraftforge.fml.util.ObfuscationReflectionHelper.findMethod(
+                Camera.class, "m_90572_", float.class, float.class);
+        return cameraRotation;
+    }
+
+    private static void reportFailure(String stage, Exception ex) {
+        long now = System.currentTimeMillis();
+        if (now - lastFailureLogMs < 5000) return;
+        lastFailureLogMs = now;
+        RadarAddonMod.LOGGER.warn("[MSL feed] {} failed; picture unavailable", stage, ex);
     }
 
     private static void clearTrack() {

@@ -21,7 +21,7 @@ public final class CraftFlightHud {
     private static boolean behind,valid;
     private static long sampled;
     private static final int[] BIG=ring(10),SMALL=ring(4);
-    private static boolean active(){var mc=Minecraft.getInstance();return CraftClient.ownsView()&&(FlightPhotoView.selected()||!mc.options.getCameraType().isFirstPerson())&&!mc.options.hideGui;}
+    private static boolean active(){var mc=Minecraft.getInstance();return CraftClient.ownsView()&&(FlightPhotoView.selected()||com.yourname.radaraddon.client.eo.RackSeekerTile.flightFollowing()||!mc.options.getCameraType().isFirstPerson())&&!mc.options.hideGui;}
     @SubscribeEvent public static void sample(RenderLevelStageEvent e){
         if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES
             ||com.yourname.radaraddon.client.ShaderPipelineCompat.shadowPass())return;
@@ -39,7 +39,7 @@ public final class CraftFlightHud {
     @SubscribeEvent public static void crosshair(RenderGuiOverlayEvent.Pre e){
         if(active()&&e.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id()))e.setCanceled(true);
     }
-    @SubscribeEvent public static void draw(RenderGuiEvent.Post e){
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST) public static void draw(RenderGuiEvent.Post e){
         if(!active())return;
         GuiGraphics g=e.getGuiGraphics();int cx=g.guiWidth()/2,cy=g.guiHeight()/2;
         g.drawManaged(() -> drawReticles(g,cx,cy));

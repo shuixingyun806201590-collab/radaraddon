@@ -9,13 +9,17 @@ import com.yourname.radaraddon.client.MitlFlightRoster;
 import com.yourname.radaraddon.client.display.MissileChaseFeedCapture;
 import com.yourname.radaraddon.client.hmd.HudRadarScope;
 import com.yourname.radaraddon.client.HeadTrackRenderer;
+import com.yourname.radaraddon.client.KeyBindings;
+import com.yourname.radaraddon.testflight.craft.client.CraftClient;
 import com.yourname.radaraddon.eo.net.EoAction;
 import com.yourname.radaraddon.eo.net.EoStatePacket;
 import com.yourname.radaraddon.network.AirbornePylonSnap;
 import com.yourname.radaraddon.network.LaserPodRackEntry;
 import java.util.Locale;
+import java.util.UUID;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
@@ -23,6 +27,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -35,6 +40,8 @@ import net.minecraftforge.fml.common.Mod;
  *   weapon acquire on the rack's own seeker session), the fire key releases. A laser round is refused by the server.</li>
  *   <li>Targeting pod: the head is slaved to the pod's line of sight; lock and release stay with the pod.</li>
  * </ul>
+ * In mouse flight, short T centres and enlarges this same video. The aircraft keeps mouse ownership;
+ * the free seeker follows its flight aim, while a confirmed/pending track keeps the selected target.
  * The player's own view never changes. Top-level: tick, render and input hooks read it.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
@@ -45,6 +52,11 @@ public final class RackSeekerTile {
     private static BlockPos rack;
     private static String label = "";
     private static boolean slaved, controlling, sessionOurs, acquirePending, aimDirty;
+    private static boolean flightFollowing;
+    private static Object level;
+    private static UUID ownSession;
+    private static final RackFlightFollowState flightState = new RackFlightFollowState();
+    private static Vec3 flightLook;
     /** Server zoom matching the tile's narrow head: the server sizes the sensor (resolution, gate) from it. */
     private static final float ZOOM = FOV / 70f;
     private static float yaw, pitch;
@@ -56,21 +68,75 @@ public final class RackSeekerTile {
 
     public static boolean active() { return rack != null; }
     public static boolean controlling() { return rack != null && controlling && !slaved; }
+    /** State only: nested video rendering temporarily releases CraftClient's view, not this session. */
+    public static boolean flightFollowing() { return flightFollowing && controlling(); }
+
+    /** Shared F/G bindings belong to the seeker while it is controlled, including remapped keys. */
+    public static boolean ownsBinding(KeyMapping key) {
+        return controlling() && (key.getKey().equals(EoKeys.TRACK.getKey())
+                || key.getKey().equals(EoKeys.UNTRACK.getKey()));
+    }
+
+    private static boolean ownsSession() {
+        return sessionOurs && rack != null && rack.equals(EoClientSession.position())
+                && ownSession != null && ownSession.equals(EoClientSession.sessionId());
+    }
+
+    private static void beginOwnSession() {
+        EoClientSession.beginSubview(rack);
+        ownSession = EoClientSession.sessionId();
+        sessionOurs = true;
+    }
+
+    /** Short T while mouse flying: the existing I session, without transferring the flight mouse. */
+    public static boolean toggleFlightFollow() {
+        Minecraft mc = Minecraft.getInstance();
+        if (flightFollowing) { stopFlightFollow(); return true; }
+        if (!CraftClient.ownsView() || mc.screen != null || !mc.isWindowActive()) return false;
+        AirbornePylonSnap p = selectedPylon();
+        if (p == null || !p.loaded() || p.pos() == null || !LaserPodRackScan.isOpticalSeekerKind(p.kind())) return false;
+        if (level != mc.level || !p.pos().equals(rack)) {
+            stop(); rack = p.pos().immutable(); level = mc.level; yaw = pitch = 0;
+        }
+        slaved = false;
+        label = p.label() == null ? "" : p.label();
+        controlling = flightFollowing = true;
+        flightState.reset();
+        flightLook = CraftClient.aimDirection();
+        aimDirty = true;
+        acquirePending = false;
+        lastAimMs = 0;
+        wasF = EoKeys.down(EoKeys.TRACK); wasG = EoKeys.down(EoKeys.UNTRACK);
+        if (!ownsSession()) beginOwnSession();
+        say(mc, "§a中央导引头：鼠标驾驶  " + EoTgpHud.key(EoKeys.TRACK) + " 锁定  "
+                + EoTgpHud.key(KeyBindings.HUD_EO) + " / " + EoTgpHud.key(EoKeys.RACK_SEEKER) + " 退出");
+        return true;
+    }
+
+    /** Explicit central-view exit releases only our own subview, never a replacement pod session. */
+    public static void stopFlightFollow() {
+        if (!flightFollowing) return;
+        flightFollowing = controlling = acquirePending = aimDirty = false;
+        flightLook = null;
+        flightState.reset();
+        endOwnSession();
+    }
 
     /** I in the cockpit: uncage / cage the seeker. */
     public static void toggleControl() {
         var mc = Minecraft.getInstance();
+        if (flightFollowing) { stopFlightFollow(); say(mc, "§7中央导引头已退出"); return; }
         if (rack == null) { say(mc, "§e选中挂架没有导引头"); return; }
         if (slaved) { say(mc, "§7吊舱随动中：在吊舱里锁定和发射"); return; }
         controlling = !controlling;
         aimDirty = controlling; // first uncage tells the server where the head points
-        if (controlling && (!sessionOurs || !rack.equals(EoClientSession.position()))) { EoClientSession.beginSubview(rack); sessionOurs = true; }
+        if (controlling && !ownsSession()) beginOwnSession();
         say(mc, controlling ? "§a导引头接管：鼠标转动  F 锁定  开火键发射  I 释放" : "§7导引头释放（保持锁定）");
     }
 
     /** Mouse while uncaged: slews the head; finer at the seeker's narrow field of view. */
     public static boolean captureMouse(double dYawDeg, double dPitchDeg) {
-        if (!controlling()) return false;
+        if (!controlling() || flightFollowing) return false;
         if (Minecraft.getInstance().screen != null) return true;
         float k = FOV / 70f;
         if (dYawDeg != 0 || dPitchDeg != 0) aimDirty = true;
@@ -81,14 +147,23 @@ public final class RackSeekerTile {
 
     /** Fire key while uncaged. The server answers with the result or the reason on screen. */
     public static void fire() {
-        if (sessionOurs && EoClientSession.ready()) EoClientSession.action(EoAction.FIRE);
+        if (ownsSession() && EoClientSession.ready()) EoClientSession.action(EoAction.FIRE);
     }
 
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null || MissileChaseCamController.isActive()) { if (mc.level == null) stop(); return; }
+        if (level != null && level != mc.level) stop();
+        if (mc.level == null || mc.player == null || !mc.player.isAlive()) { stop(); return; }
+        if (MissileChaseCamController.isActive()) { stop(); return; }
+        if (flightFollowing && (!CraftClient.ownsView() || mc.screen != null || !mc.isWindowActive())) stopFlightFollow();
+        if (sessionOurs && !ownsSession()) {
+            // Another view has installed a new nonce, possibly on this very rack.
+            sessionOurs = false; ownSession = null;
+            flightFollowing = controlling = acquirePending = aimDirty = false;
+            flightLook = null; flightState.reset();
+        }
 
         BlockPos want = null;
         boolean slave = false;
@@ -100,41 +175,32 @@ public final class RackSeekerTile {
                 slave = true;
             }
         } else {
-            BlockPos seat = HeadTrackRenderer.activeFcrPos != null ? HeadTrackRenderer.activeFcrPos : HeadTrackRenderer.activeRadarPos;
-            var p = seat == null ? null : HudRadarScope.selectedPylon(seat);
+            var p = selectedPylon();
             if (p != null && p.loaded() && p.pos() != null && LaserPodRackScan.isOpticalSeekerKind(p.kind())) {
                 want = p.pos();
                 name = p.label();
             }
         }
         if (want == null) { stop(); return; }
-        if (!want.equals(rack)) { stop(); rack = want.immutable(); yaw = pitch = 0f; }
+        if (!want.equals(rack)) {
+            boolean resumeFlight = flightFollowing;
+            stop(); rack = want.immutable(); level = mc.level; yaw = pitch = 0f;
+            if (resumeFlight) toggleFlightFollow();
+        }
         slaved = slave;
         label = name == null || name.isEmpty() ? LaserPodRackScan.zhName(LaserPodRackScan.kindOf(mc.level.getBlockState(rack)), 1) : name;
         if (slaved && sessionOurs) { endOwnSession(); controlling = false; }
 
-        if (!frame(mc)) return;
-        EoStatePacket held = controlling() ? EoClientSession.state() : null;
-        boolean following = held != null && held.aim != null && !aimDirty
-                && ("TRACKING".equals(held.trackState) || "MEMORY".equals(held.trackState));
-        if (slaved || following) {
-            // Slaved to the pod, or the head's own track: the head follows the target instead of re-aiming it.
-            EoStatePacket s = EoClientSession.state();
-            if (s != null && s.aim != null) {
-                float[] a = RackSeekerMath.angles(arr(fwd), arr(right), arr(up), arr(s.aim.subtract(eye)));
-                yaw = a[0]; pitch = a[1];
-            }
-        }
-        look = vec(RackSeekerMath.direction(arr(fwd), arr(right), arr(up), yaw, pitch));
-        frameUp = up;
-        MissileChaseFeedCapture.requestPose(eye, look, FOV);
+        if (!refreshPose(mc)) return;
 
-        if (controlling()) {
+        if (controlling() && ownsSession() && mc.screen == null && mc.isWindowActive()) {
             long now = System.currentTimeMillis();
             // Only real slewing re-aims the head: a periodic resend kept the server in manual mode and the head
             // never followed its own track (lost once the jet turned the target out of the gate).
-            if (EoClientSession.ready() && aimDirty && now - lastAimMs >= 100) {
-                EoClientSession.sendAim(yaw, pitch, ZOOM); lastAimMs = now; aimDirty = false;
+            EoStatePacket held = EoClientSession.state();
+            boolean freeFlight = flightFollowing && !holdsFlightAim(held);
+            if (EoClientSession.ready() && (freeFlight || !flightFollowing && aimDirty) && now - lastAimMs >= 100) {
+                sendCurrentAim(); lastAimMs = now; aimDirty = false;
             }
             if (acquirePending && EoClientSession.ready()) { EoClientSession.action(EoAction.ACQUIRE_WEAPON); acquirePending = false; }
             boolean f = EoKeys.down(EoKeys.TRACK), g = EoKeys.down(EoKeys.UNTRACK);
@@ -143,12 +209,84 @@ public final class RackSeekerTile {
             else if (fPressed) {
                 EoStatePacket st = EoClientSession.state();
                 // Only an established track is released; a slow far capture or memory is restarted, not cancelled.
-                if (st != null && "TRACKING".equals(st.trackState)) EoClientSession.action(EoAction.UNTRACK);
-                else { EoClientSession.sendAim(yaw, pitch, ZOOM); aimDirty = false; EoClientSession.action(EoAction.TRACK); acquirePending = true; }
+                if (st != null && "TRACKING".equals(st.trackState) && (!flightFollowing
+                        || holdsFlightAim(st) && !flightState.awaitingTrackAck(st.ackSeq))) releaseTrack();
+                else {
+                    sendCurrentAim(); aimDirty = false;
+                    EoClientSession.action(EoAction.TRACK);
+                    if (flightFollowing) flightState.command(true, EoClientSession.lastSentSequence());
+                    acquirePending = true;
+                }
             }
-            if (g && !wasG && EoClientSession.ready()) EoClientSession.action(EoAction.UNTRACK);
+            boolean gPressed = EoKeyLatch.consume(EoKeys.UNTRACK) || g && !wasG;
+            if (gPressed && EoClientSession.ready()) releaseTrack();
             wasF = f; wasG = g;
         }
+    }
+
+    private static boolean holdsFlightAim(EoStatePacket state) {
+        return flightState.holdsAim(state == null ? null : state.trackState, state == null ? -1 : state.ackSeq);
+    }
+
+    private static void releaseTrack() {
+        EoClientSession.action(EoAction.UNTRACK);
+        if (flightFollowing) flightState.command(false, EoClientSession.lastSentSequence());
+        acquirePending = false;
+        aimDirty = true;
+    }
+
+    private static void sendCurrentAim() {
+        if (!ownsSession()) return;
+        if (flightFollowing && flightLook != null) {
+            Vec3 d = flightLook.normalize();
+            float worldYaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+            float worldPitch = (float) Math.toDegrees(-Math.asin(Math.max(-1, Math.min(1, d.y))));
+            EoClientSession.sendAimWorld(worldYaw, worldPitch, ZOOM, true, null);
+        } else EoClientSession.sendAim(yaw, pitch, ZOOM);
+    }
+
+    /** Pose only: run after this frame's VS render transform, without sending network packets per frame. */
+    @SubscribeEvent
+    public static void onWorldRender(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || !flightFollowing()
+                || !CraftClient.ownsView() || com.yourname.radaraddon.client.ShaderPipelineCompat.shadowPass()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == level && mc.screen == null && mc.isWindowActive()) refreshPose(mc);
+    }
+
+    private static boolean refreshPose(Minecraft mc) {
+        if (!frame(mc)) { MissileChaseFeedCapture.clearPose(); return false; }
+        EoStatePacket s = ownsSession() || slaved ? EoClientSession.state() : null;
+        Vec3 direction = null;
+        if (flightFollowing) {
+            if (holdsFlightAim(s)) {
+                direction = s != null && s.aim != null && !flightState.awaitingTrackAck(s.ackSeq)
+                        ? s.aim.subtract(eye) : flightLook;
+            } else direction = CraftClient.aimDirection();
+            if (direction != null && Double.isFinite(direction.lengthSqr()) && direction.lengthSqr() > 1e-10) flightLook = direction.normalize();
+            direction = flightLook;
+        } else if (s != null && s.aim != null && (slaved || controlling() && !aimDirty
+                && ("TRACKING".equals(s.trackState) || "MEMORY".equals(s.trackState)))) {
+            direction = s.aim.subtract(eye);
+        }
+        if (direction != null) {
+            float[] a = RackSeekerMath.angles(arr(fwd), arr(right), arr(up), arr(direction));
+            yaw = a[0]; pitch = a[1];
+        }
+        look = vec(RackSeekerMath.direction(arr(fwd), arr(right), arr(up), yaw, pitch));
+        // The captured Camera is horizon-level (zero roll), even when the rack/aircraft is banked.
+        if (flightFollowing) {
+            float y = (float) Math.toDegrees(Math.atan2(-look.x, look.z));
+            float p = (float) Math.toDegrees(-Math.asin(Math.max(-1, Math.min(1, look.y))));
+            frameUp = Vec3.directionFromRotation(p - 90, y);
+        } else frameUp = up;
+        MissileChaseFeedCapture.requestPose(eye, look, FOV, flightFollowing);
+        return true;
+    }
+
+    private static AirbornePylonSnap selectedPylon() {
+        BlockPos seat = HeadTrackRenderer.activeFcrPos != null ? HeadTrackRenderer.activeFcrPos : HeadTrackRenderer.activeRadarPos;
+        return seat == null ? null : HudRadarScope.selectedPylon(seat);
     }
 
     private static Vec3 fwd, right, up;
@@ -178,18 +316,23 @@ public final class RackSeekerTile {
 
     /** Ends the shared client session only while it is still ours (entering the pod replaces it). */
     private static void endOwnSession() {
-        if (sessionOurs && rack != null && rack.equals(EoClientSession.position())) EoClientSession.end();
-        sessionOurs = false;
+        if (ownsSession()) EoClientSession.end();
+        sessionOurs = false; ownSession = null;
     }
 
     private static void stop() {
-        endOwnSession(); controlling = false; acquirePending = false; aimDirty = false; rack = null; eye = null; look = null;
+        endOwnSession(); controlling = flightFollowing = acquirePending = aimDirty = false;
+        rack = null; level = null; eye = look = frameUp = flightLook = null;
+        flightState.reset(); wasF = wasG = false; lastAimMs = 0;
+        EoKeyLatch.consume(EoKeys.TRACK); EoKeyLatch.consume(EoKeys.UNTRACK); EoKeyLatch.consume(EoKeys.RACK_SEEKER);
+        MissileChaseFeedCapture.clearPose();
     }
 
     /** The server closed this rack's seeker session. @return true when the packet was ours. */
     public static boolean onServerExit(BlockPos pos) {
-        if (rack == null || pos == null || !pos.equals(rack) || !sessionOurs) return false;
-        endOwnSession(); controlling = false; acquirePending = false; aimDirty = false;
+        if (rack == null || pos == null || !pos.equals(rack) || !ownsSession()) return false;
+        endOwnSession(); controlling = flightFollowing = acquirePending = aimDirty = false;
+        flightLook = null; flightState.reset();
         say(Minecraft.getInstance(), "§7导引头会话已结束，按 I 重新接管");
         return true;
     }
@@ -202,6 +345,16 @@ public final class RackSeekerTile {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui) return;
         int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
+        if (flightFollowing()) {
+            if (!CraftClient.ownsView() || mc.screen != null || !mc.isWindowActive()) return;
+            int size = RackFlightFollowState.size(w, h);
+            if (size < 32) return;
+            int x = w / 2 - size / 2, y = h / 2 - size / 2;
+            draw(event.getGuiGraphics(), x, y, size);
+            EoTgpHud.centered(event.getGuiGraphics(), mc.font, "鼠标驾驶  ·  " + EoTgpHud.key(EoKeys.TRACK)
+                    + " 锁定  ·  " + EoTgpHud.key(KeyBindings.HUD_EO) + " 退出", w / 2, y + size + 5, EoTgpHud.SYM_DIM);
+            return;
+        }
         int size = Math.min(112, h / 3);
         draw(event.getGuiGraphics(), w - size - 10, 46, size);
     }
@@ -210,7 +363,7 @@ public final class RackSeekerTile {
     public static void draw(GuiGraphics g, int x, int y, int size) {
         if (rack == null) return;
         Font font = Minecraft.getInstance().font;
-        EoStatePacket s = sessionOurs || slaved ? EoClientSession.state() : null;
+        EoStatePacket s = ownsSession() || slaved ? EoClientSession.state() : null;
         String code = s == null ? "SRCH" : EoTgpText.track(s.trackState,
                 s.target != null && s.target.kind() == com.yourname.radaraddon.eo.OpticalTargetKind.WORLD_POINT);
         boolean locked = "PT".equals(code) || "AREA".equals(code) || "MEM".equals(code);

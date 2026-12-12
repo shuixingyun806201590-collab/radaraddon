@@ -24,7 +24,7 @@ public final class EoKeyLatch {
         if (event.getAction() != GLFW.GLFW_PRESS) return;
         // F is also vanilla's swap-hands key: remember it only while an EO view is actually in use.
         if (!com.yourname.radaraddon.client.LaserPodClientController.isActive() && !RackSeekerTile.controlling()) return;
-        for (KeyMapping key : new KeyMapping[]{EoKeys.TRACK, EoKeys.RACK_SEEKER}) {
+        for (KeyMapping key : new KeyMapping[]{EoKeys.TRACK, EoKeys.UNTRACK, EoKeys.RACK_SEEKER}) {
             InputConstants.Key bound = key.getKey();
             if (bound.getType() == InputConstants.Type.KEYSYM && bound.getValue() == event.getKey()) PRESSED.add(key);
         }
