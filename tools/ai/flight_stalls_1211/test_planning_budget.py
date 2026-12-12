@@ -12,6 +12,9 @@ public class PlanningBudgetReview {
  static Object active()throws Exception{Field f=CampaignPlanningBudget.class.getDeclaredField("ACTIVE");f.setAccessible(true);return ((ThreadLocal<?>)f.get(null)).get();}
  static void worked(CampaignPlanningBudget b,long ns)throws Exception{Field f=CampaignPlanningBudget.class.getDeclaredField("resumedAt");f.setAccessible(true);f.setLong(b,System.nanoTime()-ns);}
  public static void main(String[] args)throws Exception{
+  check(CampaignPlanningBudget.restNanos(16_000_000L,false,true)==2_000_000L,"spare worker");
+  check(CampaignPlanningBudget.restNanos(16_000_000L,false,false)==16_000_000L,"normal pacing");
+  check(CampaignPlanningBudget.restNanos(16_000_000L,true,true)==64_000_000L,"flight overrides spare");
   long t=System.nanoTime();for(int i=0;i<10000;i++)CampaignPlanningBudget.checkpoint();check(System.nanoTime()-t<250_000_000,"unscoped checks do not park");check(active()==null,"no accidental scope");
   try(var b=CampaignPlanningBudget.open()){
    check(active()==b,"scope bound");AtomicReference<Throwable> failure=new AtomicReference<>();Thread child=new Thread(()->{try{check(active()==null,"scope not inherited");CampaignPlanningBudget.checkpoint();try(var own=CampaignPlanningBudget.open()){check(active()==own,"independent child scope");}check(active()==null,"child cleanup");}catch(Throwable e){failure.set(e);}});child.start();child.join(1000);check(!child.isAlive()&&failure.get()==null,"thread isolation");check(active()==b,"child does not clear parent scope");
@@ -27,10 +30,12 @@ public class PlanningBudgetReview {
 }
 '''
 def main():
-    java=json.loads(Path('D:/CodexBuilds/flight-stalls-1211/runs/20261211-123401-candidate-33ca0/settings.json').read_text())['javaExe']
+    java='java'
     with tempfile.TemporaryDirectory(prefix='planning-budget-independent-') as td:
         td=Path(td);f=td/'PlanningBudgetReview.java';f.write_text(JAVA,encoding='utf-8')
-        subprocess.run([java,'-m','jdk.compiler/com.sun.tools.javac.Main','-proc:none','-d',str(td),str(ROOT/'src/main/java/com/yourname/radaraddon/campaign/CampaignPlanningBudget.java'),str(f)],check=True)
+        pressure=td/'FlightWorkPressure.java'
+        pressure.write_text('package com.yourname.radaraddon.world; public class FlightWorkPressure {public static boolean active(){return false;}}',encoding='utf-8')
+        subprocess.run([java,'-m','jdk.compiler/com.sun.tools.javac.Main','-proc:none','-d',str(td),str(ROOT/'src/main/java/com/yourname/radaraddon/campaign/CampaignPlanningBudget.java'),str(f),str(pressure)],check=True)
         subprocess.run([java,'-ea','-cp',str(td),'com.yourname.radaraddon.campaign.PlanningBudgetReview'],check=True,timeout=5)
     print('LIMIT: standalone helper timing/thread semantics; planner slice/result reasoning reviewed separately, no game performance claim')
 if __name__=='__main__':main()

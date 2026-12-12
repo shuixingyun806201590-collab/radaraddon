@@ -21,6 +21,16 @@ public final class RoadPlanner {
     private final RoadHeights heights;
     private final RoadParams p;
     private final RoadGraph result = new RoadGraph();
+    private volatile RoadGraph firstRoad;
+    private boolean previewRequested;
+    private int expansionBatch = 256;
+
+    /** Yield to the detached worker budget before a long run of expensive worldgen probes. */
+    public void shortBatches() { expansionBatch = 8; }
+
+    /** Opt in before starting the detached worker. Publish once, after the complete elevation profile. */
+    public void requestFirstRoad() { previewRequested = true; }
+    public RoadGraph firstRoad() { return firstRoad; }
     private final long started = System.nanoTime();
     private volatile int phase = INIT, pairIndex;
     private int tries, totalExpansions;
@@ -203,7 +213,7 @@ public final class RoadPlanner {
             }
             if (coarse != null) {
                 boolean fin;
-                try { if (holdSlice) heights.deadline(until); fin = coarse.step(256); }
+                try { if (holdSlice) heights.deadline(until); fin = coarse.step(expansionBatch); }
                 catch (RoadHeights.OutOfTime late) { return; }
                 finally { heights.deadline(Long.MAX_VALUE); }
                 edgeProgress = 0.3 * coarse.progress();
@@ -254,7 +264,7 @@ public final class RoadPlanner {
                 stage = (ferryMode ? "ferry-" : seaMode ? "narrows-" : "") + (wide ? "fine-wide" : tries > 0 ? "fine-reroute" + tries : "fine");
             }
             boolean fin;
-            try { if (holdSlice) heights.deadline(until); fin = router.step(256); }
+            try { if (holdSlice) heights.deadline(until); fin = router.step(expansionBatch); }
             catch (RoadHeights.OutOfTime late) { return; }
             finally { heights.deadline(Long.MAX_VALUE); }
             edgeProgress = 0.3 + 0.7 * router.progress();
@@ -352,6 +362,14 @@ public final class RoadPlanner {
             // RD-13 (user 11-09 "跨海桥是直线和斜线 不要弯弯扭扭的"): its bridges over water in straight stretches, then the profile again
             if (e.state == RoadEdge.PLANNED && straighten(e, avoid(a, b))) { RoadProfile.design(e, heights, p, reuseY); cells = cellsOf(e); }
             result.edges.add(e);
+            if (previewRequested && e.state == RoadEdge.PLANNED && e.a != e.b && e.length >= 256) {
+                RoadGraph preview = result.copy();
+                // A save mid-plan must resume missing pairs on reload, never look complete.
+                preview.signature = 0L;
+                preview.invalidate();
+                previewRequested = false;
+                firstRoad = preview;
+            }
             noteHeights(e);
             if (e.state == RoadEdge.FERRY) { // the water gap is not road: a later route must not ride it as one
                 for (int i = 0; i < e.px.length; i++) if (e.kind[i] != RoadKind.GAP) { int cx = heights.cellOf(e.px[i]), cz = heights.cellOf(e.pz[i]); reuse.set(cx, cz); reuseCoarse.set(Math.floorDiv(cx, COARSE), Math.floorDiv(cz, COARSE)); }

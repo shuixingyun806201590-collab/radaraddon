@@ -66,6 +66,49 @@ STUB.update({
 STUB[PACKAGE+'.CampaignRoads']=STUB[PACKAGE+'.CampaignRoads'].replace('public static boolean placedByRoads(','public static String label(net.minecraft.server.level.ServerLevel l,int zone,int vertex){return "#"+vertex;}public static boolean placedByRoads(')
 STUB['net.minecraft.world.level.block.Block']=STUB['net.minecraft.world.level.block.Block'].replace('public final String id;', 'public static final int UPDATE_CLIENTS=2,UPDATE_KNOWN_SHAPE=16,UPDATE_SUPPRESS_DROPS=32,UPDATE_ALL=3;public final String id;')
 STUB['net.minecraft.server.level.ServerLevel']=STUB['net.minecraft.server.level.ServerLevel'].replace('public int reads;', 'public int reads,writes,ownedWrites;public int getSeaLevel(){return 63;}public int ticks;public void scheduleTick(net.minecraft.core.BlockPos p,net.minecraft.world.level.block.Block b,int d){ticks++;}public Object getBlockEntity(net.minecraft.core.BlockPos p){return null;}public void sendBlockUpdated(net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState a,net.minecraft.world.level.block.state.BlockState b,int f){}public net.minecraft.world.level.block.state.BlockState getBlockState(net.minecraft.core.BlockPos p){return getChunkSource().getChunkNow(p.getX()>>4,p.getZ()>>4).getBlockState(p);}public boolean setBlock(net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState s,int flags){if(owned.contains(p.asLong()))ownedWrites++;world.put(new net.minecraft.core.BlockPos(p.getX(),p.getY(),p.getZ()),s);writes++;return true;}')
+# Runtime doubles for an already-loaded road without a nearby convoy.
+STUB['net.minecraft.world.phys.Vec3']='public class Vec3 {public double x,y,z;}'
+STUB['net.minecraft.server.level.ServerLevel']=STUB['net.minecraft.server.level.ServerLevel'].replace('public class ServerLevel{','public class ServerLevel{public long getGameTime(){return 1;} public List<ServerLevel> players(){return List.of();} public boolean isSpectator(){return false;}')
+STUB[PACKAGE+'.CampaignRoads']=STUB[PACKAGE+'.CampaignRoads'].replace('public class CampaignRoads{','public class CampaignRoads{static boolean retained(int z,int e){return true;}')
+STUB['com.yourname.radaraddon.RadarAddonMod']=STUB['com.yourname.radaraddon.RadarAddonMod'].replace('public void info','public void warn(String s,Object... a){}public void info')
+STUB['it.unimi.dsi.fastutil.ints.IntArrayList']=STUB['it.unimi.dsi.fastutil.ints.IntArrayList'].replace('public int getInt','public IntArrayList(){} public IntArrayList(int n){super(n);} public int[] elements(){return stream().mapToInt(i->i).toArray();} public int getInt')
+STUB['it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap']='public class Long2IntOpenHashMap extends java.util.HashMap<Long,Integer>{}'
+STUB['it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap']='public class Long2LongOpenHashMap extends java.util.HashMap<Long,Long>{ public long get(long k){return getOrDefault(k,0L);} }'
+STUB[PACKAGE+'.CampaignConstruction']="""
+import net.minecraft.server.level.ServerLevel;
+class CampaignConstruction {
+ static boolean valid(ServerLevel l,int x,int z){return true;}
+ static boolean hasFocus(ServerLevel l){return false;}
+ static boolean work(ServerLevel l){return true;}
+ static boolean localTurn(ServerLevel l){return true;}
+ static boolean turn(ServerLevel l,int lane){return true;}
+ static boolean prepareRoad(ServerLevel l,java.util.UUID owner,int... bounds){return false;}
+ static void release(ServerLevel l,java.util.UUID owner){}
+ static double priority(ServerLevel l,int x,int z){return 0;}
+}
+class CampaignSavedData {}
+class CampaignRoadVerify {static boolean settled(CampaignSavedData d,int i){return true;}}
+class CampaignIntel {static net.minecraft.world.phys.Vec3 playerPos(Object p){return new net.minecraft.world.phys.Vec3();}}
+class CampaignConvoyData {
+ static CampaignConvoyData get(ServerLevel l){return new CampaignConvoyData();}
+ java.util.List<CampaignConvoyData> convoys=java.util.List.of();
+ int zone,edge; int alive(){return 0;}
+}
+class CampaignConvoys {static int priorityEdge(ServerLevel l,int z){return -1;}}
+class CampaignConvoyRules {
+ static boolean matches(Object line,Object c){return false;}
+ static int firstSection(Object c){return -1;}
+ static int lastSection(Object c){return -1;}
+}
+class CampaignCityData {
+ static final int SLOTS=0, BUILT=1;
+ int[] x,z,state,radius;
+ static CampaignCityData get(ServerLevel l){return new CampaignCityData();}
+}
+class CampaignFarPreparation {
+ static boolean setBlock(ServerLevel l,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState s,int flags){return l.setBlock(p,s,flags);}
+}
+"""
 HARNESS='''package com.yourname.radaraddon.campaign;
 import net.minecraft.core.BlockPos;import net.minecraft.server.level.ServerLevel;import net.minecraft.world.level.block.*;import com.yourname.radaraddon.campaign.road.*;
 public final class RoadRuntimeCheck{

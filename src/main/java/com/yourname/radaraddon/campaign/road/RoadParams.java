@@ -301,6 +301,12 @@ public final class RoadParams {
         return (int) Math.ceil(1.0 / maxGrade);
     }
 
+    /** Long mainland trunks: prefer forward progress. Leave loops, terrain costs and span checks alone. */
+    public void continental() {
+        heuristicWeight = 5.0;
+        fineHeuristicWeight = 4.0;
+    }
+
     public RoadParams copy() {
         RoadParams p = new RoadParams();
         p.cell = cell; p.maxGrade = maxGrade; p.cutLimit = cutLimit; p.fillLimit = fillLimit; p.shallowFill = shallowFill;

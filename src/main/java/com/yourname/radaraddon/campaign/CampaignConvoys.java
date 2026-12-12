@@ -55,7 +55,7 @@ public final class CampaignConvoys {
         var roads=CampaignRoadData.get(l);
         RoadLine selected=null;
         int best=4,start=-1;
-        for(int z=0;z<4;z++){
+        for(int z=0;z<d.zoneCount();z++){
             RoadGraph graph=roads.graphs[z];
             if(graph==null||!roads.build[z]||CampaignRoads.undoing(z))continue;
             for(RoadEdge e:graph.edges){
