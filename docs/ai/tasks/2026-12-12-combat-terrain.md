@@ -15,7 +15,10 @@
 
 ## 隔离复测
 - 在 D:/CodexBuilds/combat-terrain-1212 重建隔离启动，使用独立模板和副本，原整合包未变。首版 3e4479f7e 的 gear1 和 spill1 均正常退出。
-- gear1 三轮控制器，海平面上约 166–179 格，飞行约 100 格/秒。894 个间隔中两段 gear_terrain_off 分别 137、93 个间隔，均零 client_chunk_loads，含一次超过 2 秒的间隔。服务端收轮期间半径 0、sent 0、累计 delivered 分别保持 1360 和 1369，放轮后半径从 2 恢复。高速段 known 可能为零，不能替代静止低空回测。
+- gear1 三轮控制器，海平面上约 166–179 格，飞行约 100 格/秒。894 个间隔中两段 gear_terrain_off 分别 137、93 个间隔，均零 client_chunk_loads，含两次超过 2 秒的间隔（2269、2150 ms，堆占用 12234、12130 MiB，客户端加载和卸载均为零，GC 累计时间包含并发工作，不能当作停顿）。服务端收轮期间半径 0、sent 0、累计 delivered 分别保持 1360 和 1369，放轮后半径从 2 恢复。高速段 known 可能为零，不能替代静止低空回测。
 - spill1 静止有人 VS，9 桶 243 栈，破坏 4 桶。服务端累计新物品 1→1、客户端 3→3，409 次入世拦截。测试时另有游戏实例启动，帧率不作验收。首版仍构造临时实体，故追加提前消耗。
 - bfa3de1f7585 的 reobfJar、sealCores、清单和包内版本、dirty=false、三份密封数据及明文移除均核验通过。SHA256 c8af50635aeb1ee73f0dbc8588f37a29dcac8ef4d5b4c5783ad4a8e4a738a7d6。verifyspill.py 对实际重映射字节码配模拟接口，108 栈、空栈、客户端和范围前后普通掉落通过。未证明游戏内注入生效。
-- 游戏空闲后在隔离目录依次 python testspill.py base1 base、python testspill.py spill2 candidate、python teststatic.py static1 candidate，分组日志后 python measure.py base1 spill2。核对破坏数、integrated_ship_stacks_consumed 108、integrated_ship_spills_blocked、入世差值及渲染，static1 设 Y=90 验证静止、离地不足 48 格的收放轮。容器实验不能替代同场景特效和发射实测。十倍尚未验证。
+- 游戏空闲后在隔离目录依次 python testspill.py base1 base、python testspill.py spill2 candidate、python teststatic.py static1 candidate，分组日志后 python measurewarm.py base1 spill2、python checkterrain.py static1。核对破坏数、integrated_ship_stacks_consumed 108、integrated_ship_spills_blocked、入世差值及渲染，static1 设 Y=90 验证静止、离地不足 48 格的收放轮。容器实验不能替代同场景特效和发射实测。十倍尚未验证。
+
+- checkterrain.py gear1 已复核服务端两次 0→2→7 及对应客户端完整区间。旧交战样本 362457–365000 ms 峰值 11606 MiB，2 次 GC 计时共 174 ms，不能用 gear1 的近满堆状态解释旧样本。独立测试加入 JVM 分配停顿和阶段日志，按组查看后对比。
+- spill1 事件前 5 秒仍加载 97 区块。新对照两侧统一 spillwarm.py 编译的探针，600 tick 预热、事件后 560 tick，校验 9 桶 243 满栈和剩余 5 桶 135 满栈，分别统计首 2543 ms、10 s 及 25 s。旧 spill1 只能用 measure.py，不能混比。
