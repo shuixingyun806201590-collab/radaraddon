@@ -23,7 +23,7 @@ public final class DhGroundObjectDhAccess {
     private static volatile String status = "unresolved";
     private static final AtomicLong warnedAt = new AtomicLong(Long.MIN_VALUE);
     private final Field terrainRepo, worldProxy, success, payload, bottom, top, state, biome, sky, block, detail;
-    private final Method levels, unwrap, minHeight, maxHeight, hasSky, readChunk, createCache, closeCache;
+    private final Method levels, unwrap, minHeight, maxHeight, hasSky, readChunk, createCache, clearCache;
 
     private DhGroundObjectDhAccess() throws ReflectiveOperationException {
         String p = "com.seibel.distanthorizons.api.";
@@ -39,7 +39,7 @@ public final class DhGroundObjectDhAccess {
         unwrap = Class.forName(p + "interfaces.IDhApiUnsafeWrapper").getMethod("getWrappedMcObject");
         minHeight = level.getMethod("getMinHeight"); maxHeight = level.getMethod("getMaxHeight"); hasSky = level.getMethod("hasSkyLight");
         readChunk = repo.getMethod("getAllTerrainDataAtChunkPos", level, int.class, int.class, cache);
-        createCache = repo.getMethod("createSoftCache"); closeCache = cache.getMethod("close");
+        createCache = repo.getMethod("createSoftCache"); clearCache = cache.getMethod("clear");
         success = result.getField("success"); payload = result.getField("payload");
         bottom = point.getField("bottomYBlockPos"); top = point.getField("topYBlockPos");
         state = point.getField("blockStateWrapper"); biome = point.getField("biomeWrapper");
@@ -156,6 +156,6 @@ public final class DhGroundObjectDhAccess {
             }
             return DhGroundObjectCapture.fromColumns(cx, cz, context.minY(), context.maxY(), revision,
                     columns, grass, foliage, water, context.skyLight(), grassKinds, foliageKinds);
-        } finally { closeCache.invoke(cache); }
+        } finally { clearCache.invoke(cache); }
     }
 }
