@@ -128,6 +128,8 @@ final class CampaignRoadBuilder {
         return e!=null && e.usable() && CampaignRoads.retained(zone,e.id) && e.state!=RoadEdge.FERRY && e.blockedSections==0
                 && CampaignRoadVerify.settled(data,e.a) && CampaignRoadVerify.settled(data,e.b);
     }
+    boolean writingSection() { return curOps != null; }
+
     boolean selectLocal(ServerLevel level,CampaignSavedData data,RoadGraph graph){
         localAt=-1;
         if(curOps!=null){

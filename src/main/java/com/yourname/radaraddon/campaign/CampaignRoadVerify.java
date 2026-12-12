@@ -62,12 +62,12 @@ final class CampaignRoadVerify {
         if (!CampaignConstruction.turn(l, 0)) return;
         CampaignRoadJob planning = CampaignRoads.job();
         int[] order = order(l, d);
-        for (int k = 0; k < ZONES; k++) {
+        for (int k = 0; k < d.zoneCount(); k++) {
             int zone = order[k];
             RoadGraph g = rd.graphs[zone];
             if (g == null || !rd.build[zone] || CampaignRoads.undoing(zone) || now < PAUSE_UNTIL[zone]) continue;
             int urgent=CampaignConvoys.priorityEdge(l,zone);
-            if (planning != null && planning.zone == zone && urgent<0) continue;
+            if (planning != null && planning.zone == zone && (planning.superseded || (!planning.previewLive && urgent<0))) continue;
             RoadVerifier v = verifier(zone);
             if (v.prefer(urgent, id -> settled(d, id))) {
                 CampaignConstruction.release(l, OWNERS[zone]);
@@ -79,12 +79,12 @@ final class CampaignRoadVerify {
                 if (!failed.isEmpty() && REPLANS[zone] < VIRTUAL_REPLANS && CampaignRoads.job() == null) {
                     REPLANS[zone]++;
                     CampaignRoads.virtualDetour(l, d, rd, zone, failed, "virtual run blocked (" + REPLANS[zone] + "/" + VIRTUAL_REPLANS + ")");
-                    next = (zone + 1) % ZONES;
+                    next = (zone + 1) % d.zoneCount();
                     return;
                 }
                 continue;
             }
-            next = (zone + 1) % ZONES;
+            next = (zone + 1) % d.zoneCount();
             if (st == RoadVerifier.WAIT) { lease(l, zone, v, now); return; }
             CampaignConstruction.release(l, OWNERS[zone]);
             WAIT_SINCE[zone] = 0;
@@ -99,15 +99,15 @@ final class CampaignRoadVerify {
 
     /** RD-5: zones with a player inside first (the roads the player can see get verified, then built, first), then the rotation. */
     static int[] order(ServerLevel l, CampaignSavedData d) {
-        int[] out = new int[ZONES];
-        boolean[] used = new boolean[ZONES];
+        int[] out = new int[d.zoneCount()];
+        boolean[] used = new boolean[d.zoneCount()];
         int n = 0;
-        if (d.regions.size() <= ZONES)   // ZONE-1: one zone or four
+        if (d.regions.size() <= d.zoneCount())   // ZONE-1: one zone or four
             for (ServerPlayer p : l.players()) {
                 var q = CampaignIntel.playerPos(p);
                 for (int z = 0; z < d.regions.size(); z++) if (!used[z] && d.regions.get(z).contains(q.x, q.z)) { used[z] = true; out[n++] = z; }
             }
-        for (int k = 0; k < ZONES; k++) { int z = (next + k) % ZONES; if (!used[z]) { used[z] = true; out[n++] = z; } }
+        for (int k = 0; k < d.zoneCount(); k++) { int z = (next + k) % d.zoneCount(); if (!used[z]) { used[z] = true; out[n++] = z; } }
         return out;
     }
 

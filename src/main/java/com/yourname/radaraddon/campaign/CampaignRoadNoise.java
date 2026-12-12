@@ -44,6 +44,16 @@ final class CampaignRoadNoise implements RoadTerrain {
     private ContinentNativeColumns sparseColumns;
     private NoiseBasedChunkGenerator generator;
     private RandomState random;
+    // Only transferred after the previous worker's volatile done publication, never shared live.
+    private com.yourname.radaraddon.campaign.road.RoadColumnMemo memo;
+    private volatile int reused;
+
+    TerrainWorldSnapshot snapshot() { return terrain; }
+    int reused() { return reused; }
+    void reuse(com.yourname.radaraddon.campaign.road.RoadColumnMemo prior) {
+        memo = prior == null ? new com.yourname.radaraddon.campaign.road.RoadColumnMemo() : prior;
+    }
+    com.yourname.radaraddon.campaign.road.RoadColumnMemo completedMemo() { return memo; }
 
     private CampaignRoadNoise(BiomeSource biomes, Holder<NoiseGeneratorSettings> settings, HolderGetter<NormalNoise.NoiseParameters> noises, long seed, LevelHeightAccessor height, RoadArea area, Thread owner, TerrainWorldSnapshot terrain) {
         this.biomes = biomes; this.settings = settings; this.noises = noises; this.seed = seed; this.height = height; this.area = area; this.owner = owner; this.terrain = terrain;
@@ -104,6 +114,18 @@ final class CampaignRoadNoise implements RoadTerrain {
     }
 
     @Override public int[] column(int x, int z, int spacing) {
+        if (spacing <= 0 || memo == null) return sampleColumn(x, z, spacing);
+        requireCurrent();
+        if (Thread.currentThread() != owner) throw new IllegalStateException("road memo sampled off its worker");
+        long key = ((long)x << 32) ^ (z & 0xffffffffL);
+        int[] found = memo.get(key);
+        if (found != null) { reused++; return found; }
+        int[] v = sampleColumn(x, z, spacing);
+        if (memo.size() < 131072) memo.put(key, v[0], v[1]);
+        return v;
+    }
+
+    private int[] sampleColumn(int x, int z, int spacing) {
         if (spacing <= 0) return column(x, z);
         requireCurrent();
         if (spacing >= 16 && !sparseColumnAllowed(x, z)) return column(x, z);

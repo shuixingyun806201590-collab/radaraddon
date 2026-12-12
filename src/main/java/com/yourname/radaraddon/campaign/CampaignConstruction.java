@@ -87,7 +87,9 @@ public final class CampaignConstruction {
             double ms=level.getServer().getAverageTickTime();
             workTick=tick;
             workAllowed=Double.isFinite(ms) && (ms<=36 || (ms<46 && tick%3==0));
-            deadline=System.nanoTime()+(ms<=24?2_000_000L:ms<=36?1_000_000L:400_000L);
+            boolean spare = focused && ms < 20 && !com.yourname.radaraddon.world.FlightWorkPressure.active()
+                    && com.yourname.radaraddon.world.FlightFramePressure.recent(System.nanoTime()) == 0;
+            deadline=System.nanoTime()+(spare?3_000_000L:ms<=24?2_000_000L:ms<=36?1_000_000L:400_000L);
         }
         return workAllowed && System.nanoTime()<deadline;
     }

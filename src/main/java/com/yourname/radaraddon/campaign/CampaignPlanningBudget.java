@@ -32,13 +32,20 @@ final class CampaignPlanningBudget implements AutoCloseable {
         return Math.max(worked, Math.min(FLIGHT_REST_CAP_NS, weighted));
     }
 
-    static void checkpoint() {
+    static long restNanos(long worked, boolean lowFlight, boolean spareCore) {
+        return spareCore && !lowFlight ? Math.max(0, worked / 8) : restNanos(worked, lowFlight);
+    }
+
+    static void checkpoint() { checkpoint(false); }
+
+    static void checkpoint(boolean spareCore) {
         CampaignPlanningBudget budget = ACTIVE.get();
         if (budget == null || Thread.currentThread().isInterrupted()) return;
         long now = System.nanoTime(), worked = now - budget.resumedAt;
         if (worked < BATCH_NS) return;
         // Keep the original 1:1 pacing outside active low flight; charge overruns.
-        long rest = restNanos(worked, FlightWorkPressure.active());
+        boolean flight = FlightWorkPressure.active();
+        long rest = restNanos(worked, flight, spareCore);
         long end = now + rest;
         long remaining = rest;
         while (remaining > 0 && !Thread.currentThread().isInterrupted()) {

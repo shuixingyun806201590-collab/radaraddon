@@ -33,6 +33,10 @@ final class CampaignRoadJob {
     // Server-side snapshot. Never read the worker's mutable graph during construction.
     final java.util.Set<Integer> retained=new java.util.HashSet<>();
     private final Thread thread;
+    CampaignRoadNoise noise;
+    volatile boolean spareCore, superseded;
+    boolean previewLive;
+    int publishWait;
     private volatile boolean done, failed;
     private volatile String error = "";
     /** Watchdog state (server thread only). */
@@ -52,8 +56,8 @@ final class CampaignRoadJob {
     /** Worker body: step until complete; any throwable ends the job as failed (logged with its stack, nothing swallowed). */
     void run() {
         try (CampaignPlanningBudget ignored = CampaignPlanningBudget.open()) {
-            while (!planner.step(WORKER_SLICE_NS)) {
-                CampaignPlanningBudget.checkpoint();
+            while (!superseded && !planner.step(WORKER_SLICE_NS)) {
+                CampaignPlanningBudget.checkpoint(spareCore);
                 if (Thread.currentThread().isInterrupted()) { failed = true; if (error.isEmpty()) error = "interrupted"; break; }
             }
             if (!failed && Thread.currentThread().isInterrupted()) { failed = true; if (error.isEmpty()) error = "interrupted"; } // planner.step ends early on interrupt
@@ -69,6 +73,7 @@ final class CampaignRoadJob {
     /** Server-thread stepping (no worker). */
     void stepMain() {
         if (thread != null || done) return;
+        if (superseded) { done = true; return; }
         if (debtNanos > 0) { debtNanos -= MAIN_BUDGET_NS; return; }   // pay back the last overrun: this tick plans nothing
         long t0 = System.nanoTime();
         try { if (planner.holdSlice(true).step(MAIN_SLICE_NS)) done = true; }
@@ -144,6 +149,7 @@ final class CampaignRoadJob {
         return (async() ? "后台线程" : "主线程时间片") + " 边 " + planner.pairsDone() + "/" + planner.pairsTotal()
                 + " 阶段 " + planner.stage() + " 总进度 " + Math.round(planner.fraction() * 100) + "%"
                 + " 探针 " + probes() + (Double.isNaN(ms) ? "" : String.format("（%.2f ms/针）", ms))
+                + (noise == null ? "" : " 复用地形 " + noise.reused())
                 + " A* " + planner.expansionsSoFar() + " 已用 " + elapsedMs() / 1000 + " s"
                 + (cpu >= 0 ? " CPU " + Math.round(cpu * 100) + "%" : "")
                 + " 预计还要 " + (eta < 0 ? "?" : eta + " s")
