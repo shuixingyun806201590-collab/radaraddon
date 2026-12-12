@@ -28,10 +28,20 @@ public final class FlightPhotoView {
         while (KeyBindings.HUD_EO.consumeClick()) click = true;
         if (!CraftClient.ownsView()) {
             reset();
+            com.yourname.radaraddon.client.eo.RackSeekerTile.stopFlightFollow();
             return click;
         }
         if (!Minecraft.getInstance().isWindowActive()) { reset(); return false; }
-        return motion.input(click, EoKeys.down(KeyBindings.HUD_EO), System.nanoTime());
+        boolean selectedBefore = motion.selected;
+        boolean enterPod = motion.input(click, EoKeys.down(KeyBindings.HUD_EO), System.nanoTime());
+        if (enterPod) {
+            com.yourname.radaraddon.client.eo.RackSeekerTile.stopFlightFollow();
+        } else if (motion.selected != selectedBefore
+                && com.yourname.radaraddon.client.eo.RackSeekerTile.toggleFlightFollow()) {
+            // A loaded imaging seeker uses the central video. Without one, keep the photo camera.
+            motion.reset();
+        }
+        return enterPod;
     }
 
     static boolean scroll(double delta) {

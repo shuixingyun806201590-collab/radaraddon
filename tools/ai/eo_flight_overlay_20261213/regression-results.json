@@ -1,0 +1,22 @@
+{
+  "jdk": "17.0.21.1",
+  "game_runtime": "not_run",
+  "whole_forge_compile": "blocked_before_gradle_distribution",
+  "checks": [
+    {"script":"behavior_check.py","status":"pass","behavior_checks":71,"state_layout_geometry_checks":28221},
+    {"script":"behavior_check.py --negative","status":"expected_old_code_failure","checks":9,"failed":4},
+    {"script":"key_route_check.py","status":"pass","checks":28,"scope":"two verbatim HeadTrackRenderer methods plus full EO/flight classes"},
+    {"script":"key_route_check.py --baseline-ref","status":"expected_old_code_failure","checks":28,"failed":6},
+    {"script":"tools/ai/test_eo_camera.py","status":"pass","checks":2429},
+    {"script":"tools/ai/test_eo_tgp_feel.py","status":"pass","checks":389,"bundled_fault_injection":"failed_as_expected"},
+    {"script":"tools/ai/test_eo_client_session.py","status":"pass","checks":18,"initial_precondition":"missing test imports and EoAction source; restored exact f7 baseline files before executing"}
+  ],
+  "build_attempt": {
+    "tasks":["reobfJar","--offline","--no-daemon"],
+    "exit_code":1,
+    "cause":"Gradle 8.1.1 distribution not cached; java.net.UnknownHostException: services.gradle.org",
+    "sealCores":"not_run",
+    "jar_produced":false,
+    "log":"build_probe/reobf-offline.log"
+  }
+}

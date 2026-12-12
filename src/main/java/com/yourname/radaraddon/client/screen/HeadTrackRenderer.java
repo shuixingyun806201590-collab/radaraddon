@@ -270,7 +270,8 @@ public class HeadTrackRenderer {
         if (pos == null) return;
         // I: look out of the selected weapon's seeker while it is still on the pylon (MITL before release).
         boolean rackKey = com.yourname.radaraddon.client.eo.EoKeys.down(com.yourname.radaraddon.client.eo.EoKeys.RACK_SEEKER);
-        if (rackKey && !wasRackSeekerDown) com.yourname.radaraddon.client.eo.RackSeekerTile.toggleControl();
+        if (com.yourname.radaraddon.client.eo.EoKeyLatch.consume(com.yourname.radaraddon.client.eo.EoKeys.RACK_SEEKER)
+                || rackKey && !wasRackSeekerDown) com.yourname.radaraddon.client.eo.RackSeekerTile.toggleControl();
         wasRackSeekerDown = rackKey;
         // Uncaged rack seeker: the fire key releases from its lock (server checks the seeker contract).
         if (com.yourname.radaraddon.client.eo.RackSeekerTile.controlling()) {
@@ -334,14 +335,17 @@ public class HeadTrackRenderer {
 
     private static void tickFcrKeys(Minecraft mc) {
         while (KeyBindings.HEADTRACK_LOCK.consumeClick()) {
+            if (com.yourname.radaraddon.client.eo.RackSeekerTile.ownsBinding(KeyBindings.HEADTRACK_LOCK)) continue;
             flashTicks = 8;
             com.yourname.radaraddon.client.hmd.AirborneFcrHud.designate(mc, activeFcrPos);
         }
         while (KeyBindings.HUD_CUE_LOCK.consumeClick()) {
+            if (com.yourname.radaraddon.client.eo.RackSeekerTile.ownsBinding(KeyBindings.HUD_CUE_LOCK)) continue;
             flashTicks = 8;
             com.yourname.radaraddon.client.hmd.AirborneFcrHud.designate(mc, activeFcrPos);
         }
         while (KeyBindings.HUD_RADAR_MODE.consumeClick()) {
+            if (com.yourname.radaraddon.client.eo.RackSeekerTile.ownsBinding(KeyBindings.HUD_RADAR_MODE)) continue;
             if (com.yourname.radaraddon.client.LaserPointerClient.isLasingHeld()) continue;
             com.yourname.radaraddon.client.hmd.AirborneFcrHud.handoff(activeFcrPos);
         }
@@ -381,10 +385,16 @@ public class HeadTrackRenderer {
     private static void tickRadarKeys(Minecraft mc) {
         // Press edge only: key-repeat while F is held sent lock / unlock of the same ship every 280 ms (user 10-21).
         int presses = 0;
-        while (KeyBindings.HEADTRACK_LOCK.consumeClick()) presses++;
-        boolean lockDown = KeyBindings.HEADTRACK_LOCK.isDown();
-        while (KeyBindings.HUD_CUE_LOCK.consumeClick()) presses++;
-        lockDown |= KeyBindings.HUD_CUE_LOCK.isDown();
+        while (KeyBindings.HEADTRACK_LOCK.consumeClick()) {
+            if (!com.yourname.radaraddon.client.eo.RackSeekerTile.ownsBinding(KeyBindings.HEADTRACK_LOCK)) presses++;
+        }
+        boolean lockDown = KeyBindings.HEADTRACK_LOCK.isDown()
+                && !com.yourname.radaraddon.client.eo.RackSeekerTile.ownsBinding(KeyBindings.HEADTRACK_LOCK);
+        while (KeyBindings.HUD_CUE_LOCK.consumeClick()) {
+            if (!com.yourname.radaraddon.client.eo.RackSeekerTile.ownsBinding(KeyBindings.HUD_CUE_LOCK)) presses++;
+        }
+        lockDown |= KeyBindings.HUD_CUE_LOCK.isDown()
+                && !com.yourname.radaraddon.client.eo.RackSeekerTile.ownsBinding(KeyBindings.HUD_CUE_LOCK);
         // AR-1: with EO head-aim on, F is the EO lock (only reached with no screen / camera open, see onClientTick).
         com.yourname.radaraddon.client.hmd.EoHeadAimClient.tick(mc, activeRadarPos);
         boolean eoAim = com.yourname.radaraddon.client.hmd.EoHeadAimClient.active(SensorFeedCache.getAirborne(activeRadarPos));
@@ -427,6 +437,7 @@ public class HeadTrackRenderer {
             HudRadarScope.cycleVolume(activeRadarPos, false);
         }
         while (KeyBindings.HUD_RADAR_MODE.consumeClick()) {
+            if (com.yourname.radaraddon.client.eo.RackSeekerTile.ownsBinding(KeyBindings.HUD_RADAR_MODE)) continue;
             if (com.yourname.radaraddon.client.LaserPointerClient.isLasingHeld()) continue;
             HudRadarScope.cycleMode(activeRadarPos);
         }
