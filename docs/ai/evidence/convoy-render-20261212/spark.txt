@@ -1,0 +1,26 @@
+threads: 1
+
+== Render thread: 88608 ms total, radaraddon frames 36412 ms (41.09%)
+   __HeadTrackRenderer_onRenderGui_Post.invoke                               10540 ms 11.90%
+   __DhGroundMesh_onRender_RenderLevelStageEvent.invoke                       6916 ms  7.81%
+   FleetLauncherRenderer.m_6922_                                              3908 ms  4.41%
+   __CraftFlightHud_draw_Post.invoke                                          2176 ms  2.46%
+   __MissileChaseFeedCapture_onRenderTick_RenderTickEvent.invoke              1208 ms  1.36%
+   __CumulusRenderer_render_RenderLevelStageEvent.invoke                       928 ms  1.05%
+   LandingGearRenderer.renderRecursively                                       916 ms  1.03%
+   TieredAirborneRadarItemRenderer.m_108829_                                   844 ms  0.95%
+   -- hottest self time:
+   GL15C.nglBufferData                                                       15372 ms 17.35%
+   JNI.invokePV                                                               6364 ms  7.18%
+   GL11C.nglDrawElements                                                      3868 ms  4.37%
+   GL11C.nglTexSubImage2D                                                     3424 ms  3.86%
+   GL20C.glUseProgram                                                         1980 ms  2.23%
+   ASMEventHandler.invoke                                                     1448 ms  1.63%
+   GL30C.glBindFramebuffer                                                    1308 ms  1.48%
+   ClientChunkCache.m_7587_                                                   1260 ms  1.42%
+   SamMeshVertices.draw                                                       1236 ms  1.39%
+   EntityRenderer.renderCuboids                                               1228 ms  1.39%
+   SuperByteBuffer.renderInto                                                 1064 ms  1.20%
+   GL11C.nglGetIntegerv                                                       1032 ms  1.16%
+   BBModelRenderer.renderFaces                                                1020 ms  1.15%
+   GL44C.nglBufferStorage                                                      992 ms  1.12%

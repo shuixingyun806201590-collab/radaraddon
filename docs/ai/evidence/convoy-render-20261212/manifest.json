@@ -1,0 +1,14 @@
+{
+  "commit": "f10bf9b734cd0860df339d4a0c49c194411addc3",
+  "jar": "D:\\CodexBuilds\\releases\\convoy-render-20261212-134524\\early-warning-0.1.7.0.jar",
+  "sha256": "c5b09510bb2ab7534ef8753b67f9ec71192798e9f47a0fd8348684d958c74caf",
+  "protocol": {
+    "main": 385,
+    "ext": 16,
+    "campaign": 13
+  },
+  "status": "deployed after game exit",
+  "installed_sha256": "44ac4483841f87602f324260e64fa0a496fc48877c451481d3c35341700cd1c6",
+  "tests": "27 infrastructure, 38 convoy, reobf/seal; live gameplay pending",
+  "backup": "D:\\CodexBuilds\\releases\\convoy-render-20261212-134524\\previous-early-warning-0.1.7.0.jar"
+}
