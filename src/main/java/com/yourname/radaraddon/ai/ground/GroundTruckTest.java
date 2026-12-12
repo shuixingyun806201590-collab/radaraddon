@@ -30,16 +30,17 @@ public final class GroundTruckTest {
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("radar_ai").requires(s -> s.hasPermission(2))
-                .then(Commands.literal("truck").then(Commands.literal("spawn").executes(c -> spawn(c.getSource())))));
+                .then(Commands.literal("truck").then(Commands.literal("spawn").executes(c -> spawn(c.getSource(),"truck"))))
+                .then(Commands.literal("ifv8").then(Commands.literal("spawn").executes(c -> spawn(c.getSource(),"ifv8")))));
     }
 
-    private static int spawn(CommandSourceStack source) {
+    private static int spawn(CommandSourceStack source,String model) {
         if (!(source.getEntity() instanceof ServerPlayer player) || source.getLevel().dimension() != Level.OVERWORLD) {
             source.sendFailure(Component.literal("请由主世界玩家执行"));
             return 0;
         }
         if (PENDING.containsKey(player.getUUID())) {
-            source.sendFailure(Component.literal("上一辆卡车还在生成，请稍候"));
+            source.sendFailure(Component.literal("上一辆测试车还在生成，请稍候"));
             return 0;
         }
         double heading = Math.round(player.getYRot() / 90.0) * 90.0;
@@ -50,14 +51,14 @@ public final class GroundTruckTest {
             return 0;
         }
         int y = source.getLevel().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cell.getX(), cell.getZ());
-        GroundTankBuild build = GroundTankSpawner.request(source.getLevel(), "truck",
+        GroundTankBuild build = GroundTankSpawner.request(source.getLevel(), model,
                 new Vec3(cell.getX() + .5, y, cell.getZ() + .5), heading);
         if (build == null) {
-            source.sendFailure(Component.literal("TAOV 卡车蓝图不可用或生成队列已满（不会回退为普通 VS 船）"));
+            source.sendFailure(Component.literal("TAOV 测试车蓝图不可用或生成队列已满（不会回退为普通 VS 船）"));
             return 0;
         }
         PENDING.put(player.getUUID(), build);
-        source.sendSuccess(() -> Component.literal("正在前方18格生成卡车；完成后通知。请选择开阔平地。"), false);
+        source.sendSuccess(() -> Component.literal("正在前方18格生成" + ("truck".equals(model)?"卡车":"八轮步战车") + "；完成后通知。请选择开阔平地。"), false);
         return 1;
     }
 
@@ -70,8 +71,8 @@ public final class GroundTruckTest {
             if (!GroundTankSpawner.done(build)) continue;
             ServerPlayer player = GroundTankSpawner.level(build).getServer().getPlayerList().getPlayer(entry.getKey());
             if (player != null) player.sendSystemMessage(Component.literal(GroundTankSpawner.ok(build)
-                    ? "卡车已生成（船" + GroundTankSpawner.shipId(build) + "）。先等待落地，再走到目标位置输入 /radar_ai ground goto ~ ~ ~ 4；状态 /radar_ai ground status，刹停 /radar_ai ground stop"
-                    : "卡车生成失败：" + GroundTankSpawner.result(build)));
+                    ? "测试车已生成（船" + GroundTankSpawner.shipId(build) + "）。先等待落地，再走到目标位置输入 /radar_ai ground goto ~ ~ ~ 4；状态 /radar_ai ground status，刹停 /radar_ai ground stop"
+                    : "测试车生成失败：" + GroundTankSpawner.result(build)));
             it.remove();
         }
     }

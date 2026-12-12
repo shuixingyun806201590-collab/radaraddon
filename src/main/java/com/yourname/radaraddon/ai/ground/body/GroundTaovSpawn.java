@@ -28,6 +28,7 @@ public final class GroundTaovSpawn {
 	/** The TAOV schematic of a GV blueprint name, or null (no TAOV twin: built by the old place-and-assemble path). */
 	public static String keyFor(String blueprint) {
 		return switch (blueprint) {
+			case "ifv8" -> "radaraddon:ifv8";
 			case "truck" -> "radaraddon:truck";
 			case "t72" -> T72;
 			case "ifv" -> IFV;

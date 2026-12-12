@@ -353,7 +353,7 @@ public final class GroundTankBuild {
 		}
         if (step == 2 && bp.unarmed()) {
             if (com.yourname.radaraddon.arena.TaovAiBridge.pooled(shipId)) {
-                finish(false, "TAOV truck returned to pool during initialization");
+                finish(false, "TAOV " + bp.name + " returned to pool during initialization");
                 return;
             }
             AABB bounds = VsPhysics.localBounds(ship);
@@ -370,8 +370,8 @@ public final class GroundTankBuild {
             double mass = GroundTaovTurret.inertiaMass(ship);
             String hp = core ? GroundTaovTurret.rebaseline(yard(), ship, mass) : "not reset (no ground core)";
             if (!hp.startsWith("not ")) {
-                finish(true, "ship " + shipId + " TAOV truck, full-health mass " + hp);
-            } else if (waited >= TAOV_MOUNT_WAIT) finish(false, "TAOV truck initialization: " + hp);
+                finish(true, "ship " + shipId + " TAOV " + bp.name + ", full-health mass " + hp);
+            } else if (waited >= TAOV_MOUNT_WAIT) finish(false, "TAOV " + bp.name + " initialization: " + hp);
             return;
         }
 		if (step == 2 && bp.rcws()) {

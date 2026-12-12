@@ -253,4 +253,18 @@ public final class GroundModel {
 			new double[]{0.0, 2.0, 4.0, 6.0},
 			new double[]{0.0, 0.14, 0.28, 0.40}, new double[]{14.3, 14.3, 14.3, 15.0},
 			5.25, 15.0, 0.5, 15.0, 0.25, 40.0, 0.7, 6.0, Math.toRadians(35.0), 4.0, 2.0);
+
+    // Four axles at +4,+2,-2,-4 relative to centre. Both front axles steer.
+    // Truck braking and speed limits are provisional until live driving tests.
+    public static final GroundModel IFV8 = new GroundModel(15.0, 5.5, 8.0, 186000.0,
+			new double[]{6.0}, 2.0, 2.0, 4.0,
+			new double[]{0.0, 2.0, 4.0, 6.0},
+			new double[]{0.0, 0.14, 0.28, 0.40}, new double[]{14.3, 14.3, 14.3, 15.0},
+			4.25, 15.0, 0.5, 15.0, 0.25, 40.0, 0.7, 6.0, Math.toRadians(35.0), 4.0, 2.0);
+
+    public static GroundModel wheeled(String model) {
+        return "ifv8".equals(model) ? IFV8 : "truck".equals(model) ? TRUCK : IFV_W;
+    }
+
+    public boolean heavyWheeled() { return this == IFV8 || this == TRUCK; }
 }

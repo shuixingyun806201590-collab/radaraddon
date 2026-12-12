@@ -14,7 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public class GroundCoreBlockEntity extends BlockEntity {
 	private boolean unloading;
-	private boolean truck;
+	private String driveModel="";
 
 	public GroundCoreBlockEntity(BlockPos pos, BlockState state) {
 		super(GroundCoreRegistry.CORE_BE.get(), pos, state);
@@ -23,19 +23,19 @@ public class GroundCoreBlockEntity extends BlockEntity {
 	/** 服务端 tick（{@link GroundCoreTicker}）。 */
 	void serverTick() {
 		if (level == null || level.isClientSide || !VsPhysics.isLiveLevel(level)) return;
-		GroundPilots.coreTick(level, worldPosition, facing(), truck);
+		GroundPilots.coreTick(level, worldPosition, facing(), driveModel);
 	}
 
 	@Override
 	public void load(net.minecraft.nbt.CompoundTag tag) {
 		super.load(tag);
-		truck = "truck".equals(tag.getString("DriveModel"));
+		driveModel = tag.getString("DriveModel");
 	}
 
 	@Override
 	protected void saveAdditional(net.minecraft.nbt.CompoundTag tag) {
 		super.saveAdditional(tag);
-		if (truck) tag.putString("DriveModel", "truck");
+		if (!driveModel.isEmpty()) tag.putString("DriveModel", driveModel);
 	}
 
 	private Direction facing() {

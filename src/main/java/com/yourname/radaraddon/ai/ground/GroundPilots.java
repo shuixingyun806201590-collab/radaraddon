@@ -96,10 +96,10 @@ public final class GroundPilots {
 
 	/** 核心方块实体每 tick（服务端）：跑本船驾驶员一拍并写驱动覆盖。 */
 	public static void coreTick(Level level, BlockPos corePos, Direction facing) {
-		coreTick(level, corePos, facing, false);
+		coreTick(level, corePos, facing, "");
 	}
 
-	public static void coreTick(Level level, BlockPos corePos, Direction facing, boolean truck) {
+	public static void coreTick(Level level, BlockPos corePos, Direction facing, String driveModel) {
 		long t0 = System.nanoTime();  // 含查船 / 取车轮控制器（调试指令里显示的主线程耗时）
 		Object ship = VsPhysics.shipAt(level, corePos);
 		long sid = VsPhysics.shipId(ship);
@@ -115,7 +115,7 @@ public final class GroundPilots {
 		// GV-10：只有 CT-1 汽车轮胎、没有履带的船按汽车开（前轮转向、不原地转）；每秒看一次（车轮方块实体陆续挂上来）
 		if (!p.modelPinned && (p.modelCheck == Long.MIN_VALUE || now - p.modelCheck >= 20)) {
 			p.modelCheck = now;
-			p.model(ind.tiresOnly() ? (truck ? GroundModel.TRUCK : GroundModel.IFV_W) : GroundModel.T72);
+			p.model(ind.tiresOnly() ? GroundModel.wheeled(driveModel) : GroundModel.T72);
 		}
 		WheelVec fwd = new WheelVec(facing.getStepX(), 0, facing.getStepZ());
 		GroundState s = GroundState.of(b, fwd);
@@ -124,7 +124,7 @@ public final class GroundPilots {
 		GroundDriveOutput o = p.driver.step(s, p.intent, age, 0.05);
 		GroundDriveOverride drive = o.car() ? GroundDriveOverride.driveCar(o.left(), o.right(), o.steer(), o.brake(), fwd, b.comShip(), now)
 				: GroundDriveOverride.drive(o.left(), o.right(), o.brake(), fwd, b.comShip(), now);
-        ind.setGroundDrive(o.car() && p.model()==GroundModel.TRUCK ? drive.truckDrive() : drive);
+        ind.setGroundDrive(o.car() && p.model().heavyWheeled() ? drive.truckDrive() : drive);
 		boolean moving = Math.abs(s.speed()) > 0.05 || Math.abs(o.left()) > 0.05 || Math.abs(o.right()) > 0.05;
 		p.lastOut = o;
 		p.lastState = s;

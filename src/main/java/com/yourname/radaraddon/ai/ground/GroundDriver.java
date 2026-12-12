@@ -282,7 +282,7 @@ public final class GroundDriver {
 		double d = car ? 0.0 : trackDelta(w, s.yawRate(), dt);
 		double mean = ramp(vSigned, s);
         // Use the full tire response band at crawl speed without raising the cruise cap.
-        if(m==GroundModel.TRUCK && Math.abs(s.speed())<2 && Math.abs(vSigned)>Math.abs(s.speed())
+        if(m.heavyWheeled() && Math.abs(s.speed())<2 && Math.abs(vSigned)>Math.abs(s.speed())
                 && vSigned*s.speed()>=0) mean=clamp(vSigned,s.speed()-1.0,s.speed()+1.0);
 		double left = mean + d, right = mean - d;
 		double top = m.maxSpeed();

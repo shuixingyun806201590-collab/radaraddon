@@ -33,3 +33,4 @@ default-jh17-cbu.nbt
 default-para-transport.nbt
 
 radaraddon-truck.nbt
+radaraddon-ifv8.nbt
