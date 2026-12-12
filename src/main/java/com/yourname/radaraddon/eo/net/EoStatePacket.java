@@ -24,6 +24,9 @@ public final class EoStatePacket {
     public final Vec3 gps;
     /** Server verdict that the selected weapon would release now (same rule as the release itself). Since EO protocol 6. */
     public boolean fireReady;
+    /** Requested illumination and immutable world point, distinct from the currently visible laser return. Protocol 10. */
+    public boolean laserEnabled;
+    public Vec3 laserHold;
     public EoStatePacket(BlockPos pos, UUID session, long seq, long tick, String track, boolean laser,
                          String weapon, String reason, Vec3 aim, OpticalTargetRef target,
                          int channel, int mode, int code, int group, UUID source, List<UUID> sources) {
@@ -47,6 +50,9 @@ public final class EoStatePacket {
         b.writeVarInt(p.sources.size());for(UUID source:p.sources)b.writeUUID(source);
         b.writeBoolean(p.gps!=null);if(p.gps!=null){b.writeDouble(p.gps.x);b.writeDouble(p.gps.y);b.writeDouble(p.gps.z);}
         b.writeBoolean(p.fireReady);
+        b.writeBoolean(p.laserEnabled);
+        b.writeBoolean(p.laserHold!=null);
+        if(p.laserHold!=null){b.writeDouble(p.laserHold.x);b.writeDouble(p.laserHold.y);b.writeDouble(p.laserHold.z);}
     }
     public static EoStatePacket decode(FriendlyByteBuf b) {
         BlockPos pos=b.readBlockPos();UUID session=b.readUUID();long seq=b.readLong(),tick=b.readLong();
@@ -58,6 +64,12 @@ public final class EoStatePacket {
         Vec3 gps=b.readBoolean()?new Vec3(b.readDouble(),b.readDouble(),b.readDouble()):null;
         EoStatePacket p=new EoStatePacket(pos,session,seq,tick,track,laser,weapon,reason,aim,target,channel,mode,code,group,source,sources,gps);
         p.fireReady=b.readBoolean();
+        p.laserEnabled=b.readBoolean();
+        if(b.readBoolean()){
+            Vec3 held=new Vec3(b.readDouble(),b.readDouble(),b.readDouble());
+            if(!OpticalTargetRef.finite(held))throw new IllegalArgumentException("nonfinite laser point");
+            p.laserHold=held;
+        }
         return p;
     }
     public static void handle(EoStatePacket p,Supplier<NetworkEvent.Context> ctx) {

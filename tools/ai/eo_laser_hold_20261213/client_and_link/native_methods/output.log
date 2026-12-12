@@ -1,0 +1,4 @@
+
+Compiled 19 complete client support production classes plus 6 exact native-controller methods and 1 exact contiguous L/F/G block.
+The complete LaserPodClientController is NOT compiled here. Surrounding fields, pose/camera helpers and GUI are recording declarations.
+Native controller exact-method/block checks: 18 checks, 0 failed

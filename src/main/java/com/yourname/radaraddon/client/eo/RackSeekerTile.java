@@ -57,15 +57,17 @@ public final class RackSeekerTile {
     private static boolean flightFollowing;
     private static Object level;
     private static UUID ownSession;
+    private static boolean ownFlightSession;
     private static long sessionStartedNanos;
     private static final long CONNECT_TIMEOUT_NANOS = 5_000_000_000L;
     private static final RackFlightFollowState flightState = new RackFlightFollowState();
+    private static final EoLaserCommandState laserState = new EoLaserCommandState();
     private static Vec3 flightLook;
     /** Server zoom matching the tile's narrow head: the server sizes the sensor (resolution, gate) from it. */
     private static final float ZOOM = FOV / 70f;
     private static float yaw, pitch;
     private static long lastAimMs;
-    private static boolean wasF, wasG;
+    private static boolean wasF, wasG, wasL;
     private static Vec3 eye, look, frameUp;
     private static final Matrix4f flightView = new Matrix4f();
     private static final RackSeekerProjection flightProjection = new RackSeekerProjection();
@@ -81,7 +83,8 @@ public final class RackSeekerTile {
     /** Shared F/G bindings belong to the seeker while it is controlled, including remapped keys. */
     public static boolean ownsBinding(KeyMapping key) {
         return controlling() && (key.getKey().equals(EoKeys.TRACK.getKey())
-                || key.getKey().equals(EoKeys.UNTRACK.getKey()));
+                || key.getKey().equals(EoKeys.UNTRACK.getKey())
+                || flightFollowing && key.getKey().equals(EoKeys.LASER.getKey()));
     }
 
     private static boolean ownsSession() {
@@ -90,7 +93,9 @@ public final class RackSeekerTile {
     }
 
     private static void beginOwnSession() {
-        EoClientSession.beginSubview(rack);
+        EoClientSession.beginSubview(rack, flightFollowing);
+        ownFlightSession = flightFollowing;
+        laserState.reset();
         ownSession = EoClientSession.sessionId();
         sessionOurs = true;
         sessionStartedNanos = System.nanoTime();
@@ -121,9 +126,9 @@ public final class RackSeekerTile {
         aimDirty = true;
         acquirePending = false;
         lastAimMs = 0;
-        wasF = EoKeys.down(EoKeys.TRACK); wasG = EoKeys.down(EoKeys.UNTRACK);
-        if (!ownsSession()) beginOwnSession();
-        say(mc, "§a翼侧导引头：鼠标驾驶  " + EoTgpHud.key(EoKeys.TRACK) + " 锁定  "
+        wasF = EoKeys.down(EoKeys.TRACK); wasG = EoKeys.down(EoKeys.UNTRACK); wasL = EoKeys.down(EoKeys.LASER);
+        if (!ownsSession() || !ownFlightSession) beginOwnSession();
+        say(mc, "§a翼侧导引头：鼠标驾驶  " + EoTgpHud.key(EoKeys.LASER) + " 吊舱激光  " + EoTgpHud.key(EoKeys.TRACK) + " 锁定  "
                 + EoTgpHud.key(KeyBindings.HUD_EO) + " 视角 / " + EoTgpHud.key(EoKeys.RACK_SEEKER) + " 视窗");
         return true;
     }
@@ -140,8 +145,9 @@ public final class RackSeekerTile {
     }
 
     private static void clearKeyEdges() {
-        wasF = wasG = false;
-        EoKeyLatch.consume(EoKeys.TRACK); EoKeyLatch.consume(EoKeys.UNTRACK); EoKeyLatch.consume(EoKeys.RACK_SEEKER);
+        wasF = wasG = wasL = false;
+        laserState.reset();
+        EoKeyLatch.consume(EoKeys.TRACK); EoKeyLatch.consume(EoKeys.UNTRACK); EoKeyLatch.consume(EoKeys.LASER); EoKeyLatch.consume(EoKeys.RACK_SEEKER);
     }
 
     /** I in the cockpit: uncage / cage the seeker. */
@@ -193,7 +199,7 @@ public final class RackSeekerTile {
         if (flightFollowing && (!CraftClient.ownsView() || mc.screen != null || !mc.isWindowActive())) stopFlightFollow();
         if (sessionOurs && !ownsSession()) {
             // Another view has installed a new nonce, possibly on this very rack.
-            sessionOurs = false; ownSession = null;
+            sessionOurs = false; ownSession = null; ownFlightSession = false; laserState.reset();
             flightFollowing = controlling = acquirePending = aimDirty = false;
             flightLook = null; flightState.reset();
         }
@@ -236,19 +242,36 @@ public final class RackSeekerTile {
                 sendCurrentAim(); lastAimMs = now; aimDirty = false;
             }
             if (acquirePending && EoClientSession.ready()) { EoClientSession.action(EoAction.ACQUIRE_WEAPON); acquirePending = false; }
+            boolean l = EoKeys.down(EoKeys.LASER);
+            boolean lPressed = EoKeyLatch.consume(EoKeys.LASER) || l && !wasL;
+            if (flightFollowing && lPressed) {
+                if (!EoClientSession.ready()) say(mc, "§e导引头会话连接中，稍后再操作激光");
+                else {
+                    boolean enable = !laserEnabled(EoClientSession.state());
+                    sendCurrentAim();
+                    EoClientSession.action(EoAction.LASER);
+                    long sequence = EoClientSession.lastSentSequence();
+                    laserState.command(enable, sequence);
+                    flightState.command(false, sequence);
+                    acquirePending = false; aimDirty = true;
+                }
+            }
+            wasL = l;
             boolean f = EoKeys.down(EoKeys.TRACK), g = EoKeys.down(EoKeys.UNTRACK);
             boolean fPressed = EoKeyLatch.consume(EoKeys.TRACK) || f && !wasF;
             if (fPressed && !EoClientSession.ready()) say(mc, "§e导引头会话连接中，稍后再锁定");
             else if (fPressed) {
                 EoStatePacket st = EoClientSession.state();
                 // Only an established track is released; a slow far capture or memory is restarted, not cancelled.
-                if (st != null && "TRACKING".equals(st.trackState) && (!flightFollowing
+                boolean laserMode = flightFollowing && laserEnabled(st);
+                boolean established = st != null && (laserMode ? laserPoint(st) != null : "TRACKING".equals(st.trackState));
+                if (established && (!flightFollowing
                         || holdsFlightAim(st) && !flightState.awaitingTrackAck(st.ackSeq))) releaseTrack();
                 else {
                     sendCurrentAim(); aimDirty = false;
                     EoClientSession.action(EoAction.TRACK);
                     if (flightFollowing) flightState.command(true, EoClientSession.lastSentSequence());
-                    acquirePending = true;
+                    acquirePending = !laserMode;
                 }
             }
             boolean gPressed = EoKeyLatch.consume(EoKeys.UNTRACK) || g && !wasG;
@@ -258,7 +281,22 @@ public final class RackSeekerTile {
     }
 
     private static boolean holdsFlightAim(EoStatePacket state) {
-        return flightState.holdsAim(state == null ? null : state.trackState, state == null ? -1 : state.ackSeq);
+        String track = state == null ? null : state.trackState;
+        if (laserPoint(state) != null) track = "TRACKING";
+        return flightState.holdsAim(track, state == null ? -1 : state.ackSeq);
+    }
+
+    private static boolean laserEnabled(EoStatePacket state) {
+        return laserState.enabled(state != null && state.laserEnabled, state == null ? -1 : state.ackSeq);
+    }
+
+    private static Vec3 laserPoint(EoStatePacket state) {
+        return state != null && laserEnabled(state) && !laserState.awaiting(state.ackSeq) ? state.laserHold : null;
+    }
+
+    private static Vec3 heldPoint(EoStatePacket state) {
+        Vec3 point = laserPoint(state);
+        return point != null ? point : state == null ? null : state.aim;
     }
 
     private static void releaseTrack() {
@@ -297,10 +335,11 @@ public final class RackSeekerTile {
     /** Known target range gives the wing camera/rack parallax. Free search has no invented world distance. */
     private static double trackedDepth() {
         EoStatePacket state = ownsSession() ? EoClientSession.state() : null;
-        if (state == null || state.target == null || state.aim == null || eye == null
+        Vec3 point = heldPoint(state);
+        if (state == null || point == null || eye == null || state.target == null && laserPoint(state) == null
                 || !holdsFlightAim(state) || flightState.awaitingTrackAck(state.ackSeq)
-                || !("TRACKING".equals(state.trackState) || "MEMORY".equals(state.trackState))) return 0;
-        double depth = state.aim.distanceTo(eye);
+                || !(laserPoint(state) != null || "TRACKING".equals(state.trackState) || "MEMORY".equals(state.trackState))) return 0;
+        double depth = point.distanceTo(eye);
         return Double.isFinite(depth) && depth > .01 ? depth : 0;
     }
 
@@ -310,8 +349,9 @@ public final class RackSeekerTile {
         Vec3 direction = null;
         if (flightFollowing) {
             if (holdsFlightAim(s)) {
-                direction = s != null && s.aim != null && !flightState.awaitingTrackAck(s.ackSeq)
-                        ? s.aim.subtract(eye) : flightLook;
+                Vec3 point = heldPoint(s);
+                direction = point != null && !flightState.awaitingTrackAck(s.ackSeq)
+                        ? point.subtract(eye) : flightLook;
             } else direction = CraftClient.aimDirection();
             if (direction != null && Double.isFinite(direction.lengthSqr()) && direction.lengthSqr() > 1e-10) flightLook = direction.normalize();
             direction = flightLook;
@@ -367,7 +407,7 @@ public final class RackSeekerTile {
     /** Ends the shared client session only while it is still ours (entering the pod replaces it). */
     private static void endOwnSession() {
         if (ownsSession()) EoClientSession.end();
-        sessionOurs = false; ownSession = null; sessionStartedNanos = 0;
+        sessionOurs = false; ownSession = null; ownFlightSession = false; sessionStartedNanos = 0;
     }
 
     private static void stop() {
@@ -418,9 +458,10 @@ public final class RackSeekerTile {
         EoStatePacket s = ownsSession() || slaved ? EoClientSession.state() : null;
         String code = s == null ? "SRCH" : EoTgpText.track(s.trackState,
                 s.target != null && s.target.kind() == com.yourname.radaraddon.eo.OpticalTargetKind.WORLD_POINT);
+        if (flightFollowing && laserPoint(s) != null) code = "AREA";
         boolean locked = "PT".equals(code) || "AREA".equals(code) || "MEM".equals(code);
         boolean tracking = "PT".equals(code) || "AREA".equals(code);
-        boolean ready = s != null && s.weaponState != null && s.weaponState.contains("可发射");
+        boolean ready = s != null && s.fireReady;
         byte kind = kind();
         boolean laser = LaserPodRackScan.isLaserSeekerKind(kind);
 
@@ -509,7 +550,7 @@ public final class RackSeekerTile {
         if (slaved) {
             String st = "POD";
             EoTgpHud.text(g, font, st, x + size - inset - font.width(st), brY + font.lineHeight, EoTgpHud.SYM_DIM);
-        } else if (laser && (locked || ready)) {
+        } else if (laser && (locked || ready) && (s == null || !s.laserEnabled)) {
             String st = "NO LCH";
             EoTgpHud.cautionBadge(g, font, st, x + size - inset - font.width(st), brY + font.lineHeight);
         } else if (ready) {
@@ -520,7 +561,7 @@ public final class RackSeekerTile {
             EoTgpHud.text(g, font, st, x + size - inset - font.width(st), brY + font.lineHeight, EoTgpHud.SYM_DIM);
         }
 
-        if (laser && locked) {
+        if (laser && locked && (s == null || !s.laserEnabled)) {
             int boxW = Math.min(size - 8, font.width("激光弹 · 需吊舱照射") + 8);
             int boxH = font.lineHeight * 2 + 6;
             int bx = x + (size - boxW) / 2;
@@ -534,7 +575,8 @@ public final class RackSeekerTile {
 
         if (flightFollowing()) {
             int maxWidth = Math.max(1, screenW - 16);
-            String actions = EoTgpHud.key(EoKeys.TRACK) + " 锁定 · " + EoTgpHud.key(EoKeys.UNTRACK)
+            String laserText = laserEnabled(s) ? s != null && s.laser ? "照射中" : laserPoint(s) != null ? "定点保持" : "激光就绪" : "激光";
+            String actions = EoTgpHud.key(EoKeys.LASER) + " " + laserText + " · " + EoTgpHud.key(EoKeys.TRACK) + " 定点/锁定 · " + EoTgpHud.key(EoKeys.UNTRACK)
                     + " 解除 · " + EoTgpHud.key(KeyBindings.HUD_FIRE) + " 发射";
             String flight = "鼠标驾驶 · " + EoTgpHud.key(KeyBindings.HUD_EO) + " 视角 / " + EoTgpHud.key(EoKeys.RACK_SEEKER) + " 视窗";
             actions = font.plainSubstrByWidth(actions, maxWidth);

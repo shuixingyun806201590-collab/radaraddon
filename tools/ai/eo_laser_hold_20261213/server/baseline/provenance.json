@@ -1,0 +1,55 @@
+{
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "ref": "542704c8f2c2e371b9024c88a94515d6b89077cc",
+  "purpose": "Unmodified value types absent from this selected-source snapshot; used only by the backend runtime compile harness.",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/eo/OpticalTargetKind.java",
+      "git_blob_sha": "275bb472a2763373a5c3edc89842bf6e89f71a52"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/eo/OpticalChannel.java",
+      "git_blob_sha": "9587b2979a900097ef30f20d59cccd5669f3e968"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/eo/OpticalVisibility.java",
+      "git_blob_sha": "ef95bd55fb047b50c80f950cb0229232b5c666c3"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/eo/OpticalVisibilityResult.java",
+      "git_blob_sha": "ee2be14cafdfcb789587b5d3ce1f8d2e25461ec9"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/eo/OpticalTrackState.java",
+      "git_blob_sha": "6cb7dda8a87c4d3d31b6a5572b01a8ba180d6ddd"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/eo/OpticalLaserSpot.java",
+      "git_blob_sha": "213be61230e765f025ab4e845f315f4acfad0e7a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/eo/OpticalSensorSpec.java",
+      "git_blob_sha": "ee1c68a7d5087fd3ef4ee0b379e43a5fd8527914"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/eo/OpticalEnvironment.java",
+      "git_blob_sha": "e99c7d198c987d3d634dbab626410cc67c8cf020"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/eo/WeaponSeekerMode.java",
+      "git_blob_sha": "e88b672b5dd4c9c6ab982401c820b630deaa381d"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/eo/WeaponLaunchContext.java",
+      "git_blob_sha": "589c6ae7b6d955c7a408b82e5e1e5fd9e2bf0d64"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/eo/EoMetrics.java",
+      "git_blob_sha": "9c5d5e99330b53b8057e4272a2f366de80a416b4"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/eo/OpticalRayBudget.java",
+      "git_blob_sha": "58db498d72a4395d309e2702af331e9cf5001ffb"
+    }
+  ]
+}

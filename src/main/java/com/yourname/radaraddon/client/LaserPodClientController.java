@@ -8,6 +8,7 @@ import com.yourname.radaraddon.client.eo.EoSlewLimiter;
 import com.yourname.radaraddon.client.eo.EoKeys;
 import com.yourname.radaraddon.client.eo.EoKeyLatch;
 import com.yourname.radaraddon.client.eo.EoClientSession;
+import com.yourname.radaraddon.client.eo.EoLaserCommandState;
 import com.yourname.radaraddon.client.eo.EoControlScreen;
 import com.yourname.radaraddon.eo.net.EoAction;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -157,6 +158,7 @@ public final class LaserPodClientController {
     private static boolean wasEscDown = false;
     private static boolean wasFDown = false;
     private static boolean wasLaseKeyDown = false;
+    private static final EoLaserCommandState LASER_COMMAND=new EoLaserCommandState();
     private static boolean wasGpsKeyDown = false;
     private static boolean wasGDown = false;
     private static boolean wasTDown = false;
@@ -505,8 +507,10 @@ public final class LaserPodClientController {
         enforceMechanical = mechanicalLimited = manualIntent = bodyIntent = false;
         manualIdleSeconds = 0.0;
         followBlockedUntilSeq = -1L;
+        LASER_COMMAND.reset();
         wasTDown = EoKeys.down(KeyBindings.HUD_EO);
         wasFDown = EoKeys.down(EoKeys.TRACK);
+        wasLaseKeyDown = EoKeys.down(EoKeys.LASER);
         wasPanelDown = EoKeys.down(EoKeys.PANEL);
         lockedShipId = lock;
         lasing = lase;
@@ -589,6 +593,7 @@ public final class LaserPodClientController {
     private static void finishExit() {
         boolean seekerOwnsView=MissileChaseCamController.isActive();
         EoClientSession.end();
+        LASER_COMMAND.reset();
         isActive = false;
         preCueAimPending = false;
         activePodPos = null; EoKeyLatch.clear();
@@ -678,6 +683,12 @@ public final class LaserPodClientController {
     private static void stealMouseLook() {
         if (!isActive || mc.player == null || !hasBodyLook) return;
         if (MissileChaseCamController.isActive()) return;
+        if(fixedLaserPoint()!=null){
+            EoMouseInput.BUFFER.clear();SLEW.clear();
+            pendingStabYaw=pendingStabPitch=trackSlewYaw=trackSlewPitch=0f;
+            movedLastFrame=mouseSlewing=manualIntent=retargetOnRelease=sendRetarget=false;
+            return;
+        }
         double baseFov = mc.options.fov().get();
         // Pod optics are absolute; at the widest step the mouse feels like the player's own view.
         double gain = EoCameraMath.screenGain(EoCameraMath.REF_FOV * smoothFovMul, baseFov) * slewSensMul;
@@ -923,7 +934,9 @@ public final class LaserPodClientController {
             } else if (followedTarget.kind() != com.yourname.radaraddon.eo.OpticalTargetKind.WORLD_POINT) {
                 point = aimPoint;
             }
-            if (smooth != null) point = smooth;
+            Vec3 fixed=fixedLaserPoint();
+            if(fixed!=null)point=fixed;
+            else if (smooth != null) point = smooth;
             if (point != null) { stabPoint = point; stabPointValid = true; }
         }
 
@@ -1340,6 +1353,7 @@ public final class LaserPodClientController {
     @SubscribeEvent
     public static void onLogout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
         EoClientSession.resetLocal();
+        LASER_COMMAND.reset();
         if (isActive) finishExit();
         LaserPodTrackClient.clear();
         EoMouseInput.BUFFER.clear();
@@ -1455,6 +1469,8 @@ public final class LaserPodClientController {
             return;
         }
         wasPanelDown = panel;
+        // L is processed before F: a combined tap must not begin an ordinary delayed capture first.
+        handleLaserKey();
         boolean f = EoKeys.down(EoKeys.TRACK);
         // Latched press too: a tap shorter than a client tick (or ticks run back to back after a stall) still counts.
         boolean fPressed = EoKeyLatch.consume(EoKeys.TRACK) || f && !wasFDown;
@@ -1464,10 +1480,9 @@ public final class LaserPodClientController {
         boolean untrackByF = false;
         if (fPressed && activePodPos != null) {
             var st = EoClientSession.state();
-            String ts = st == null ? "" : st.trackState;
             if (!EoClientSession.ready()) {
                 if (mc.player != null) mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("光电会话连接中，稍后再锁定"), true);
-            } else if ("TRACKING".equals(ts)) {
+            } else if (releaseLaserOrTrack(st)) {
                 untrackByF = true;
             } else {
                 sendCurrentAim(); EoClientSession.action(EoAction.TRACK);
@@ -1482,7 +1497,7 @@ public final class LaserPodClientController {
         }
         wasDeclutterDown = x;
         boolean g = EoKeys.down(EoKeys.UNTRACK);
-        if ((g && !wasGDown || untrackByF) && activePodPos != null) {
+        if ((EoKeyLatch.consume(EoKeys.UNTRACK) || g && !wasGDown || untrackByF) && activePodPos != null) {
             sendCurrentAim(); EoClientSession.action(EoAction.UNTRACK);
             followBlockedUntilSeq = EoClientSession.lastSentSequence();
             stabPoint = tipPos.add(worldLookDir.scale(Math.max(8.0, aimRange)));
@@ -1557,13 +1572,6 @@ public final class LaserPodClientController {
             wasBDown = bKey;
             wasMDown = mKey;
         }
-
-        // L = 激光（避开光影重载 R）
-        boolean laseKey = EoKeys.down(EoKeys.LASER);
-        if (laseKey && !wasLaseKeyDown && activePodPos != null) {
-            sendCurrentAim(); EoClientSession.action(EoAction.LASER);
-        }
-        wasLaseKeyDown = laseKey;
 
         // M = GPS point from the pod (server uses its own track / boresight ground point). Wingman M stays "goto".
         boolean gpsKey = wingmanEntityId == 0 && EoKeys.down(EoKeys.GPS);
@@ -1668,6 +1676,33 @@ public final class LaserPodClientController {
     private static long renderPoseFrame;
     private static long solvedPoseFrame = -1L;
 
+    private static boolean laserEnabled(com.yourname.radaraddon.eo.net.EoStatePacket state){
+        return LASER_COMMAND.enabled(state!=null&&state.laserEnabled,state==null?-1:state.ackSeq);
+    }
+    private static Vec3 fixedLaserPoint(){
+        var state=EoClientSession.state();
+        return state!=null&&laserEnabled(state)&&!LASER_COMMAND.awaiting(state.ackSeq)
+                &&state.ackSeq>=followBlockedUntilSeq?state.laserHold:null;
+    }
+    private static boolean releaseLaserOrTrack(com.yourname.radaraddon.eo.net.EoStatePacket state){
+        if(state==null||state.ackSeq<followBlockedUntilSeq)return false;
+        return laserEnabled(state)?fixedLaserPoint()!=null:"TRACKING".equals(state.trackState);
+    }
+    private static void handleLaserKey(){
+        boolean down=EoKeys.down(EoKeys.LASER);
+        boolean pressed=EoKeyLatch.consume(EoKeys.LASER)||down&&!wasLaseKeyDown;
+        wasLaseKeyDown=down;
+        if(!pressed||activePodPos==null)return;
+        if(!EoClientSession.ready()){onFeedback("§e光电会话连接中，稍后再操作激光");return;}
+        boolean enabled=!laserEnabled(EoClientSession.state());
+        sendCurrentAim();EoClientSession.action(EoAction.LASER);
+        followBlockedUntilSeq=EoClientSession.lastSentSequence();
+        LASER_COMMAND.command(enabled,followBlockedUntilSeq);
+        followedTarget=null;retargetOnRelease=sendRetarget=false;trackSlewYaw=trackSlewPitch=0f;
+        stabPointValid=false;needsStabRecapture=stabEnabled;
+        if(!enabled)lasing=false;
+    }
+
     @SubscribeEvent
     public static void onRenderTick(TickEvent.RenderTickEvent event) {
         if (event.phase != TickEvent.Phase.START || !isActive) return;
@@ -1693,7 +1728,7 @@ public final class LaserPodClientController {
             enforceMechanical = false;
         }
         // Re-lock once the hand has rested briefly, not on every gap between mouse events of one slew.
-        if (sendRetarget && !mechanicalLimited && manualIdleSeconds >= .12) {
+        if (sendRetarget && fixedLaserPoint()==null && !mechanicalLimited && manualIdleSeconds >= .12) {
             sendRetarget = false;
             sendCurrentAim(); EoClientSession.action(EoAction.TRACK);
             followBlockedUntilSeq = EoClientSession.lastSentSequence();

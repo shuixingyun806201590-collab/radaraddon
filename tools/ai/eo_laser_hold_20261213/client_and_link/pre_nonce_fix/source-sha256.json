@@ -1,0 +1,11 @@
+{
+  "src/main/java/com/yourname/radaraddon/eo/EoFlightLaserLink.java": "a8e741b20a1654c409e6c8d15f773219ef45829a308bfd72a4c54104edd04f6d",
+  "src/main/java/com/yourname/radaraddon/eo/EoRackDevice.java": "c2fa59af771d9829eb6a8c9dff81c9e8f196b7463ed798ae192701aee116e2a3",
+  "src/main/java/com/yourname/radaraddon/eo/EoRackStations.java": "8c9c84694493287fc7673ef14baff5cd127f9963bf529b0cec76bdb8c7efd183",
+  "src/main/java/com/yourname/radaraddon/eo/EoStations.java": "16e45bdead517586e156ef532ee8810d6df4101c1517d2c00535cc922e0565e3",
+  "src/main/java/com/yourname/radaraddon/eo/EoControlSession.java": "9c677eb81d6b052e90408e7989e602855bd7b175b6e5ba95e1d91b32dbd5fb1e",
+  "src/main/java/com/yourname/radaraddon/eo/OpticalTargetRef.java": "57d70e0218e37fab56a3daafa2de567f588d8584ce0219ee6593809bf8e3ad80",
+  "src/main/java/com/yourname/radaraddon/eo/OpticalTargetKind.java": "bec70ca04271620822859812e1ccf9f1d5307f8810db1ad478a519e07dde34e9",
+  "src/main/java/com/yourname/radaraddon/eo/OpticalTuning.java": "16cfcfbbb0bfee99aa03bf3f05cc5c7d79f0007c1a001331579e921e5940a1b4",
+  "src/main/java/com/yourname/radaraddon/eo/net/EoAction.java": "3114067825a2a6dfca53fe921375aec08d2342c8f8d6c8c6bab5962c56778cac"
+}

@@ -1,0 +1,69 @@
+import java.util.*;
+import net.minecraft.core.*;
+import net.minecraft.server.level.*;
+import net.minecraft.world.level.block.state.*;
+import net.minecraft.world.phys.*;
+import com.yourname.radaraddon.*;
+import com.yourname.radaraddon.eo.*;
+import com.yourname.radaraddon.eo.net.*;
+import com.yourname.radaraddon.block.entity.*;
+
+/** Review assertions exercise collaborating production classes, not hand-coded bridge state. */
+public class RuntimeLinkProbe {
+    static final BlockPos RACK=new BlockPos(10,60,10), POD=new BlockPos(12,60,10);
+    static final long SHIP=7;
+    static int checks;
+    static ServerLevel world;
+    static ServerPlayer player;
+    static LaserTargetingPodBlockEntity pod;
+    static EoRackDevice rack;
+    static UUID nonce;
+    static long seq;
+    static void ok(boolean value,String description){checks++;if(!value)throw new AssertionError(description);}
+    static EoIntentPacket packet(EoAction action,int mode){return new EoIntentPacket(RACK,nonce,seq++,action,0,0,1,mode,1688,0,null);}
+    static void action(EoAction action){EoStations.handle(player,packet(action,0));}
+    static OpticalLaserSpot spot(){return OpticalLaserSources.get(world,pod.eo().sourceId(),pod.eo().laserCode());}
+    static void setup(){
+        world=new ServerLevel();world.time=100;player=new ServerPlayer(world);player.at=Vec3.atCenterOf(RACK);player.seatedShip=SHIP;
+        world.ships.put(RACK,SHIP);world.ships.put(POD,SHIP);LaserPodRackScan.SLOTS.clear();LaserPodRackScan.SLOTS.put(RACK,new LaserPodRackScan.Slot((byte)2,true));
+        pod=new LaserTargetingPodBlockEntity(POD,new BlockState());pod.setLevel(world);world.entities.put(POD,pod);EoStations.touch(world,pod);
+        nonce=UUID.randomUUID();seq=0;OpticalVisibilityService.reset();OpticalWeaponService.mode=WeaponSeekerMode.LASER;
+        EoStations.handle(player,packet(EoAction.BEGIN,EoIntentPacket.BEGIN_FLIGHT_SUBVIEW));rack=EoRackStations.get(world,RACK);
+        ok(rack!=null&&rack.eo().hasSession(),"flight begin opens actual runtime without recursion");
+    }
+    static Vec3 hold(){
+        action(EoAction.LASER);Vec3 point=rack.eoOrigin().add(rack.computeLookDir(rack.getBlockState()).scale(100));
+        OpticalVisibilityService.acquisitionPoint=point;action(EoAction.TRACK);
+        ok(point.equals(pod.eo().laserHoldPoint())&&point.equals(rack.eo().laserHoldPoint()),"accepted F immediately pins both real runtime and rack mirror");
+        return point;
+    }
+    static void step(int n,boolean rackFirst){for(int i=0;i<n;i++){
+        world.time++;if(rackFirst){rack.eo().tick(world);pod.eo().tick(world);}else{pod.eo().tick(world);rack.eo().tick(world);}
+    }}
+    public static void main(String[] args){
+        setup();Vec3 point=hold();step(8,true);
+        ok(spot()!=null&&point.equals(spot().point()),"rack-first ticking publishes the exact point through the real pod");
+        ok(!rack.isLasing()&&OpticalLaserSources.get(world,rack.eo().sourceId(),rack.eo().laserCode())==null,"real rack runtime cannot publish its own emitter");
+        ok(rack.eoFireReady(world),"real runtime context and real bridge permit valid physical-source release");
+        rack.eo().send(player);ok(EoNetwork.last.fireReady&&EoNetwork.last.laserEnabled&&point.equals(EoNetwork.last.laserHold),"send/fireReady/delegate interaction returns consistent held state without recursion");
+        action(EoAction.UNTRACK);ok(spot()==null&&pod.eo().laserHoldPoint()==null&&rack.eo().laserHoldPoint()==null,"G crosses bridge and clears actual source plus both points immediately");
+        ok(!rack.eoFireReady(world),"G revokes cached rack release before another tick");
+
+        setup();point=hold();step(8,false);ok(rack.eoFireReady(world),"physical-first order has same release result");
+        pod.canAim=false;world.time++;ok(!rack.eoFireReady(world),"first call in new tick invalidates physical bounds before stale release");
+        ok(spot()==null&&!pod.eo().laserEnabled()&&pod.eo().laserHoldPoint()==null,"canFire ticks actual runtime and withdraws source immediately");
+        rack.eo().tick(world);ok(!rack.eo().laserEnabled()&&rack.eo().laserHoldPoint()==null,"rack mirror is cleared after delegate bounds failure");
+
+        setup();point=hold();step(8,true);action(EoAction.EXIT);
+        ok(!rack.eo().hasSession()&&!rack.eoFireReady(world),"EXIT closes real rack launch authority");
+        ok(pod.eo().laserEnabled()&&point.equals(pod.eo().laserHoldPoint()),"EXIT preserves established physical fixed mission");
+        for(int i=0;i<100;i++){world.time++;pod.eo().tick(world);}
+        ok(spot()!=null&&point.equals(spot().point()),"physical hold continues over 60 ticks without rack session");
+        nonce=UUID.randomUUID();seq=0;EoStations.handle(player,packet(EoAction.BEGIN,EoIntentPacket.BEGIN_FLIGHT_SUBVIEW));rack=EoRackStations.get(world,RACK);
+        ok(point.equals(rack.eo().laserHoldPoint())&&rack.eoLaserDelegate()==pod.eo(),"reopened rack runtime resumes same real mission");
+        step(8,true);ok(rack.eoFireReady(world),"reopened flight view rebuilds authorized launch context");
+        action(EoAction.LASER);ok(spot()==null&&!pod.eo().laserEnabled()&&!rack.eo().laserEnabled(),"L off clears source and both real interacting runtimes");
+        ok(!rack.eoFireReady(world),"L off immediately denies prior release context");
+        System.out.println("Independent full-runtime/flight-link review: "+checks+" assertions passed");
+    }
+}

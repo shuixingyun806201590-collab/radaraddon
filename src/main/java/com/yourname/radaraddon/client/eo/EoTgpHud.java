@@ -297,7 +297,8 @@ public final class EoTgpHud {
         int ly = y + 30;
         if (s != null) {
             String laser = EoTgpText.laserLine(s.laserCode, s.laser, laserSeconds(s.laser, now));
-            text(g, font, laser, x, ly, s.laser ? LASE : SYM_DIM);
+            if(s.laserEnabled)laser+=s.laserHold!=null?(s.laser?"  HOLD":"  HOLD / WAIT"):s.laser?"":"  READY";
+            text(g, font, laser, x, ly, s.laser ? LASE : s.laserEnabled ? CAUTION : SYM_DIM);
             ly += 10;
         } else {
             laserSeconds(false, now);
