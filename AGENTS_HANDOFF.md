@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- 【施工 IFV8-COMBAT2】GPT d9965c3b6f9a：12-13 03:30 UTC+8起；用户追加玩家友军步兵实际索敌与有限隔墙发现/火力压制。基线7538770714f7，feat/ifv8-infantry-suppression-20261213；占用ai/ground/ifv/*及本卡/专项，不改soldier/驾驶/TAOV。独立审查与真实API验证并行，发行环境阻塞沿用。[卡](docs/ai/tasks/2026-12-13-ifv8.md)。
 - Codex 枪榴弹兵角色、制服和编制统计 [卡](docs/ai/tasks/2026-12-13-grenadier.md)
 - Codex 摩托化独立测试指令 54115a855，海猴 E25EA060，实机待验 [卡](docs/ai/tasks/2026-12-13-motor-squad.md)
 - Codex 八轮车 TAOV 调色板 e4f9342d8 已部署 CBB4677E，移动测试待验 [任务卡](docs/ai/tasks/2026-12-13-ifv8.md)
