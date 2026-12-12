@@ -1,0 +1,3 @@
+[0.000s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/5 because it is locked by another process (errno = 11)
+EO production station assertions: 51 passed
+EO production fixed-laser assertions: 93 passed

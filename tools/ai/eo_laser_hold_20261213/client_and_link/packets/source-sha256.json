@@ -1,0 +1,8 @@
+{
+  "src/main/java/com/yourname/radaraddon/eo/net/EoStatePacket.java": "0bb6f4727a8659ea7e4442d67ebc00eca0672305a96b00d1f7ef998fae7658f3",
+  "src/main/java/com/yourname/radaraddon/eo/net/EoIntentPacket.java": "7e309ff64511928b34000b9e710af1c5a1de548b1e41c843856a24d12f6c46a5",
+  "src/main/java/com/yourname/radaraddon/eo/net/EoAction.java": "3114067825a2a6dfca53fe921375aec08d2342c8f8d6c8c6bab5962c56778cac",
+  "src/main/java/com/yourname/radaraddon/eo/OpticalTargetRef.java": "57d70e0218e37fab56a3daafa2de567f588d8584ce0219ee6593809bf8e3ad80",
+  "src/main/java/com/yourname/radaraddon/eo/OpticalTargetCodec.java": "e8c3ef3fed7548773774208eb91b0091c493a24b05ac21cc2bb2dd22367c0612",
+  "src/main/java/com/yourname/radaraddon/eo/OpticalTargetKind.java": "bec70ca04271620822859812e1ccf9f1d5307f8810db1ad478a519e07dde34e9"
+}

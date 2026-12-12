@@ -1,0 +1,5 @@
+{
+  "src/main/java/com/yourname/radaraddon/block/entity/LaserTargetingPodBlockEntity.java": "eacbbd49480e3dd9251bc3cddda854401119329b587727c8e135195268480d1f",
+  "src/main/java/com/yourname/radaraddon/eo/EoWingmanDevice.java": "012c14658d2973bb4fe7d80ba00230d549d11810b6c739c4e392a7b617507dbe",
+  "src/main/java/com/yourname/radaraddon/eo/EoGimbalMath.java": "6e1863952c3b4c08718ddfa8f32eb679e480e85d96f084da6203c87baf23e4f8"
+}

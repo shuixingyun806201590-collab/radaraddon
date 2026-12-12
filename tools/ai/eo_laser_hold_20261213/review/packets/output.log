@@ -1,0 +1,5 @@
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/5 because it is locked by another process (errno = 11)
+
+Compiled 6 complete production classes; real Minecraft 1.20.1 FriendlyByteBuf, NBT and Netty.
+External declaration fixtures: net/minecraftforge/network/NetworkEvent.java, com/yourname/radaraddon/eo/EoStations.java, com/yourname/radaraddon/network/SafeClientDispatch.java
+Real Minecraft/Netty packet codecs: 55 checks, 0 failed

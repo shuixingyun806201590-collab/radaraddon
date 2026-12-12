@@ -1,0 +1,6 @@
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/5 because it is locked by another process (errno = 11)
+
+Compiled 19 complete client support production classes plus 6 exact native-controller methods and 1 exact contiguous L/F/G block.
+The complete LaserPodClientController is NOT compiled here. Surrounding fields, pose/camera helpers and GUI are recording declarations.
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/33 because it is locked by another process (errno = 11)
+Native controller exact-method/block checks: 18 checks, 0 failed

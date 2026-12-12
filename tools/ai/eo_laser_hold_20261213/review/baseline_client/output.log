@@ -1,0 +1,7 @@
+
+Compiled 18 complete production classes; Java 17, real JOML, recording Minecraft/Forge/VS boundaries.
+FAIL wing entry explicitly asks for flight subview authority
+FAIL sub-tick L press reaches exactly one authoritative LASER action
+Production wing view behavior: 6 checks, 2 failed
+
+EXPECTED BASELINE L ROUTING REGRESSION

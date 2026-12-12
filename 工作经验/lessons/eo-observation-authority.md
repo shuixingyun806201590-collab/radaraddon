@@ -31,3 +31,5 @@
 - 同轮定位：短T开启视频后motion.reset()清空原420ms翼侧运镜。相机选择拥有过渡，子视图只幂等加入；T退出必须关子视图，不能盲目toggle。I仅开关翼侧子视图，鼠标继续飞控。遮罩在退出过渡中也保持隐藏；主投影拒绝嵌套捕获/阴影。证据见任务卡第9段及eo_wing_view_20261213。
 - 子画面相机同样要用正式映射，退出捕获恢复 Camera 内部实体和位置/朝向、主 framebuffer；失败不能标成已交付视频。中央提频必须继续受全局互斥、公平和实际成本预算约束，后台规则保持。
 - 证据：[任务卡](../../docs/ai/tasks/2026-12-13-eo-flight-overlay.md)、[交互回归](../../tools/ai/eo_flight_overlay_20261213/README.md)、[捕获预算](../../tools/ai/eo_flight_overlay/test_feed_budget.py)。源码、生产类行为夹具、局部真实 MC/Forge API 编译与整包/实机严格区分；本次整包因缺 Gradle 缓存和 DNS 失败受阻，未部署，BSL/高速实飞待验。
+
+- L/F固定点、真实吊舱租约与旧会话：[定点激光](eo-fixed-laser-point.md)。

@@ -4,12 +4,13 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex 枪榴弹兵角色、制服和编制统计 [卡](docs/ai/tasks/2026-12-13-grenadier.md)
+- Codex 枪榴弹兵 542704c8f，0080C491 待退出换包，campaign 16 [卡](docs/ai/tasks/2026-12-13-grenadier.md)
+- 【施工 IFV8-COMBAT2】GPT d9965c3b6f9a：12-13 03:30 UTC+8起；用户追加玩家友军步兵实际索敌与有限隔墙发现/火力压制。基线7538770714f7，feat/ifv8-infantry-suppression-20261213；占用ai/ground/ifv/*及本卡/专项，不改soldier/驾驶/TAOV。独立审查与真实API验证并行，发行环境阻塞沿用。[卡](docs/ai/tasks/2026-12-13-ifv8.md)。
 - Codex 摩托化独立测试指令 54115a855，海猴 E25EA060，实机待验 [卡](docs/ai/tasks/2026-12-13-motor-squad.md)
 - Codex 八轮车 TAOV 调色板 e4f9342d8 已部署 CBB4677E，移动测试待验 [任务卡](docs/ai/tasks/2026-12-13-ifv8.md)
 - 【已合线/占用释放 IFV8-COMBAT】GPT d9965c3b6f9a：12-13 02:19:41登记、02:39:55完成（UTC+8），已合 [PR45](https://github.com/shuixingyun806201590-collab/radaraddon/pull/45) → integrate-sead-dead-20261210，merge f92dcad85008 / 源码 a631dacd1ea8；原机炮220m索敌/生存开火、创旁豁免、显式玩家AI归属、曲线友军保护、失败核心持久停火。[卡](docs/ai/tasks/2026-12-13-ifv8.md)。127/665/3/22/30专项、17真MC/Forge局部API编译与独立源码审查过；完整reobf/seal受环境阻塞，无jar/部署/实机结论。原八轮蓝图、TAOV与goto保留；待本机发行。
 - Codex 电台攻城 f7a3d8b24，campaign 15，已随 580D8677 部署 [任务卡](docs/ai/tasks/2026-12-13-operation-siege.md)
-- 【施工中】L/F吊舱固定激光点 / GPT 230481cf11d2：12-13 03:34 UTC+8开始，feat/eo-laser-hold-20261213自542704c8；占用eo激光runtime/源链接、实体吊舱可达判定、rack入口、EO协议/状态与客户端L/F；[卡](docs/ai/tasks/2026-12-13-eo-flight-overlay.md)第10段。L接本机实体吊舱，F固定世界点，机械角/5km停止；保留PR46运镜。laser_server负责后端，laser_validation验证，laser_path_review独立审查。整包环境原阻塞，未部署。
+- 【源码审查通过，占用释放】L/F吊舱固定激光点 / GPT 230481cf11d2：12-13 03:34–04:03 UTC+8，feat/eo-laser-hold-20261213自542704c8；17生产文件74f9fdef已推，[PR48](https://github.com/shuixingyun806201590-collab/radaraddon/pull/48)，[卡](docs/ai/tasks/2026-12-13-eo-flight-overlay.md)第10段。真实同机吊舱、F世界定点、逐tick机械角/5km撤源、退出T/I续照与跨adapter旧nonce拒绝。客户端350、运行时51+93、几何336通过；laser_path_review独立重跑及25类联合23项通过，17远端blob一致。整包环境原阻塞，无新jar/部署；保留PR46运镜。仅本卡光电范围占用释放。
 - Codex 大陆城镇 d5d569362 已部署 ED94F7A1，待实机 [任务卡](docs/ai/tasks/2026-12-12-town-fill.md)
 - Codex 战略计划 P1/P2 1cde989d2 已部署 CAD1A513，campaign 14，待实机 [任务卡](docs/ai/tasks/2026-12-12-operations.md)
 - Codex / town-throughput-20261213 [城镇施工和雾影](docs/ai/tasks/2026-12-13-town-rate.md) c86966637 待退出覆盖，海猴 e4f9342d8。[起飞长 tick](docs/ai/tasks/2026-12-12-server-chunk-waits.md) 待查。
