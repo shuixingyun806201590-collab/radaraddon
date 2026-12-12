@@ -15,6 +15,7 @@ final class GroundIfvCombatState {
     final GroundTacSight terrain;
     final GroundOpticalSight sight;
     final GroundIfvFireGate gate = new GroundIfvFireGate();
+    final GroundIfvContact contact = new GroundIfvContact();
     final GroundIfvTarget[] candidates = new GroundIfvTarget[32];
     final double[] aimPosition = new double[3], aimVelocity = new double[3];
     final long createdAt;
@@ -42,6 +43,7 @@ final class GroundIfvCombatState {
     void clearTarget(String reason) {
         target = null;
         gate.clear();
+        contact.clear();
         blockedSince = Long.MIN_VALUE;
         unsolvedSince = Long.MIN_VALUE;
         status = reason;
