@@ -291,7 +291,7 @@ final class CampaignCityBuild {
         int x = cd.x[slot], z = cd.z[slot], ex = cd.ex[slot], ez = cd.ez[slot], ey = cd.ey[slot];
         long seed = cd.seed[slot];
         CityParams params = params(cd, slot);
-        return CompletableFuture.supplyAsync(() -> new CampaignCityWork.Index(CityPlanner.plan(h, params, x, z, ex, ez, ey, seed)), pool());
+        return CompletableFuture.supplyAsync(() -> CityPlanner.plan(h, params, x, z, ex, ez, ey, seed), pool());
     }
 
     /**
