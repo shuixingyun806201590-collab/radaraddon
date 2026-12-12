@@ -280,6 +280,7 @@ final class DhGroundObjectCoarse {
         if (upload.next < upload.built.parts.size()) {
             DhGroundObjectBufferPart part = upload.built.parts.get(upload.next); VertexBuffer buffer = null; boolean entered = false, success = false;
             try {
+                FarObjectUploadErrors.before("coarse");
                 buffer = new VertexBuffer(VertexBuffer.Usage.STATIC); buffer.bind(); entered = true;
                 buffer.upload(part.rendered); success = true; part.rendered = null; DhGroundObjectMeshBuild.recycle(part.builder);
                 int error = org.lwjgl.opengl.GL11.glGetError();

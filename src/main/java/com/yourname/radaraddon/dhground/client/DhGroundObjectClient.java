@@ -62,6 +62,7 @@ public final class DhGroundObjectClient {
     private static long cameraGroup = Long.MIN_VALUE;
     private static volatile long generation;
     private static ThreadPoolExecutor worker;
+    private static int invalidUploads;
     private static boolean busy, uploadBlocked, demandEnabled, advertisedEnabled;
     private static int heartbeat, coverageCount, lastDraws, subscriptionRadius, demandSpacing = 10;
     private static int missingScanLeft, uploadLane;
@@ -475,6 +476,7 @@ public final class DhGroundObjectClient {
                 VertexBuffer buffer = null;
                 boolean entered = false, succeeded = false;
                 try {
+                    FarObjectUploadErrors.before("fine");
                     buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
                     buffer.bind();
                     entered = true;
@@ -484,9 +486,15 @@ public final class DhGroundObjectClient {
                     DhGroundObjectMeshBuild.recycle(part.builder);
                     int error = org.lwjgl.opengl.GL11.glGetError();
                     if (error != org.lwjgl.opengl.GL11.GL_NO_ERROR) {
-                        uploadBlocked = true;
-                        throw new IllegalStateException("Object buffer upload GL error " + error);
+                        // A consumed buffer cannot be retried. Isolate a rejected group until its
+                        // content changes. Consecutive driver failures still trip the global guard.
+                        if (error == org.lwjgl.opengl.GL11.GL_INVALID_OPERATION && ++invalidUploads < 3)
+                            DIRTY.remove(upload.built.group);
+                        else uploadBlocked = true;
+                        throw new IllegalStateException("Object buffer upload GL error " + error + " group=" + upload.built.group
+                                + " blocked=" + uploadBlocked);
                     }
+                    invalidUploads = 0;
                     upload.parts.add(new DhGroundObjectGpuPart(buffer, part.bounds, part.water, part.bytes));
                     upload.uploadedBytes += part.bytes;
                     upload.next++;
@@ -576,6 +584,7 @@ public final class DhGroundObjectClient {
         if (abandoned == null) return;
         for (DhGroundObjectGpuPart part : abandoned.parts) close(part.buffer());
         abandoned.built.release();
+        DhGroundObjectCoarse.releaseFine(abandoned.built.chunks);
     }
 
     /** Same prepared set is used by the ownership atlas and the subsequent object draw. */
@@ -665,7 +674,7 @@ public final class DhGroundObjectClient {
         for (DhGroundObjectLive shown : LIVE.values()) retire(shown);
         DhGroundObjectDhSource.clear(); DhGroundObjectCoarse.clear(); DhGroundObjectShadows.clear(); DhGroundObjectMaterials.reset();
         CACHE.clear(); AUTHORITATIVE.clear(); FINE_REJECTED.clear(); VERSIONS.clear(); DIRTY.clear(); WAITING_ROOM.clear(); HIDDEN_MISSING.clear(); LIVE.clear(); DRAW.clear();
-        cpuBytes = gpuBytes = 0; coverageCount = 0; uploadLane = 0; uploadBlocked = false;
+        cpuBytes = gpuBytes = 0; coverageCount = 0; uploadLane = invalidUploads = 0; uploadBlocked = false;
         cameraGroup = Long.MIN_VALUE;
         priorityAtlas = null; priorityCamera = null; priorityFingerprint = 0; priorityAt = 0; priorityDhRadius = 0;
         policyDhRadius = 0; policyVanillaDistance = -1;

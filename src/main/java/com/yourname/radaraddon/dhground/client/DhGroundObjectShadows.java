@@ -152,6 +152,7 @@ final class DhGroundObjectShadows {
         int row = GL11.glGetInteger(GL11.GL_UNPACK_ROW_LENGTH), rows = GL11.glGetInteger(GL11.GL_UNPACK_SKIP_ROWS);
         int pixels = GL11.glGetInteger(GL11.GL_UNPACK_SKIP_PIXELS), swap = GL11.glGetInteger(GL11.GL_UNPACK_SWAP_BYTES);
         try {
+            FarObjectUploadErrors.before("shadow");
             GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0);
             GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0); GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
             GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0); GL11.glPixelStorei(GL11.GL_UNPACK_SWAP_BYTES, 0);

@@ -230,6 +230,8 @@
         "client.MixinCameraAircDry",
         "client.MixinParticleEngineAircDry",
         "client.MixinParticleEngineDebris",
+        "client.MixinRestingItems",
+        "client.MixinSpriteInterpolation",
         "client.MixinParticleAircLight",
         "client.MixinEntityRendererAircLight",
         "cbc.MixinAutocannonImpactVisual",

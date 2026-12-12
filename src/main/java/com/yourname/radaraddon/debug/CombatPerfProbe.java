@@ -7,9 +7,9 @@ public final class CombatPerfProbe {
     public static final int SERVER_BURST_NS=0, SERVER_BURST_CALLS=1, SAM_EVENTS=2,
             CLIENT_FX_NS=3, CLIENT_FX_CALLS=4, STORES_NS=5, ICON_NS=6, SHOCK_NS=7, PAC_EVENTS=8, PAC_SELF_DESTRUCTS=9, HMD_NS=10, ICON_COUNT=11, MODEL_NS=12, MODEL_COUNT=13,
             CLIENT_TICK_NS=14, CLIENT_TICKS=15, SERVER_TICK_MAX_NS=16, SERVER_TICKS=17,
-            CHUNK_LOADS=18, CHUNK_UNLOADS=19, PRESSURE=20, COMPACT_ICONS=21, DEBRIS_SKIPPED=22, WIDTH=23;
+            CHUNK_LOADS=18, CHUNK_UNLOADS=19, PRESSURE=20, COMPACT_ICONS=21, DEBRIS_SKIPPED=22, ITEM_DEFER=23, SPRITE_DEFER=24, WIDTH=25;
     public static final String CSV="combat_server_burst_ns,combat_server_burst_calls,combat_sam_events,combat_client_fx_ns,combat_client_fx_calls,combat_stores_ns,combat_icon_ns,combat_shock_ns,combat_pac_events,combat_pac_self_destructs"
-            +",hmd_ns,icon_count,launcher_model_ns,launcher_model_count,client_tick_ns,client_ticks,integrated_tick_max_ns,integrated_ticks,client_chunk_loads,client_chunk_unloads,frame_pressure_tier,compact_icons,debris_skipped";
+            +",hmd_ns,icon_count,launcher_model_ns,launcher_model_count,client_tick_ns,client_ticks,integrated_tick_max_ns,integrated_ticks,client_chunk_loads,client_chunk_unloads,frame_pressure_tier,compact_icons,debris_skipped,resting_items_deferred,sprite_interpolations_skipped";
     private static final AtomicLongArray VALUES=new AtomicLongArray(WIDTH);
     private static volatile boolean enabled;
     private CombatPerfProbe() {}
