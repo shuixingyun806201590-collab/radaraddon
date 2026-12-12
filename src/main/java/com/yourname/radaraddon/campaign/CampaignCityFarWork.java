@@ -104,7 +104,7 @@ final class CampaignCityFarWork {
     // Release a batch at a fixed boundary so roads and other cities get a turn.
     private boolean captureChunk(ServerLevel l){
         long current=window.key(chunkIndex);
-        if(!construction || !CampaignConstruction.citySpare(l)) return claim(l,current);
+        if(!construction || !CampaignConstruction.moreCityWork()) return claim(l,current);
         if(heldLevel!=l || held!=current) { release(l);heldLevel=l;held=current; }
         if(!lease.holds(current) && resident(l,current))return true;
         remoteLease=true;
@@ -159,7 +159,7 @@ final class CampaignCityFarWork {
         }
         if (columnAt == window.cells(chunkIndex)) {
             columnAt=0;chunkIndex++;
-            if(construction && remoteLease && chunkIndex<window.chunks() && chunkIndex%4!=0 && CampaignConstruction.citySpare(level)){
+            if(construction && remoteLease && chunkIndex<window.chunks() && chunkIndex%4!=0 && CampaignConstruction.moreCityWork()){
                 lease.release(held);held=window.key(chunkIndex);remoteLease=lease.any();
             } else release(level);
         }

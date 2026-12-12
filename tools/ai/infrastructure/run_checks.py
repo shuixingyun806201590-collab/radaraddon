@@ -39,10 +39,11 @@ P+'world/FlightFramePressure.java':'package com.yourname.radaraddon.world;public
 P+'world/FlightWorkPressure.java':'package com.yourname.radaraddon.world;public class FlightWorkPressure{public static boolean active(){return false;}}',
 }
 files=['campaign/MainlandBudget','campaign/CampaignConstruction','campaign/CampaignConstructionBatch','campaign/CampaignConstructionFocus','campaign/CampaignConstructionRequest','campaign/CampaignConstructionBackend','world/FlightVisualBudget','dhground/DhGroundObjectPrepareQueue','dhground/DhGroundObjectPrepareEntry','dhground/DhGroundObjectPrepareKey','dhground/DhGroundObjectPrepareBackend']
-with tempfile.TemporaryDirectory(prefix='construction-checks-') as temp:
- t=Path(temp)
- for name,src in stubs.items():
-  f=t/name;f.parent.mkdir(parents=True,exist_ok=True);f.write_text(src,encoding='utf-8')
- sources=[str(ROOT/'src/main/java'/P/(n+'.java')) for n in files]+[str(f) for f in t.rglob('*.java')]+[str(Path(__file__).with_name('ConstructionChecks.java'))]
- subprocess.run(['javac','-encoding','UTF-8','--release','17','-d',str(t),*sources],check=True)
- subprocess.run(['java','-cp',str(t),'com.yourname.radaraddon.campaign.ConstructionChecks'],check=True)
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix='construction-checks-') as temp:
+     t=Path(temp)
+     for name,src in stubs.items():
+      f=t/name;f.parent.mkdir(parents=True,exist_ok=True);f.write_text(src,encoding='utf-8')
+     sources=[str(ROOT/'src/main/java'/P/(n+'.java')) for n in files]+[str(f) for f in t.rglob('*.java')]+[str(Path(__file__).with_name('ConstructionChecks.java'))]
+     subprocess.run(['javac','-encoding','UTF-8','--release','17','-d',str(t),*sources],check=True)
+     subprocess.run(['java','-cp',str(t),'com.yourname.radaraddon.campaign.ConstructionChecks'],check=True)

@@ -170,6 +170,18 @@ public final class DhGroundObjectPrepareQueue<W> {
         for (DhGroundObjectPrepareEntry<W> e : active.values()) { retire(e, true); cancelled++; }
         active.clear(); pending.clear(); retry.clear();
     }
+    /** Construction only: consume an already successful private future on the server
+     * thread before END housekeeping. Never block, and leave errors to normal cleanup. */
+    public boolean promoteHeld(W world, int x, int z, UUID owner, long tick) {
+        DhGroundObjectPrepareEntry<W> e = active.get(new DhGroundObjectPrepareKey<>(world, x, z));
+        if (e == null || !e.actualWorld || e.holds.getOrDefault(owner, Long.MIN_VALUE) < tick) return false;
+        if (e.ready != Long.MIN_VALUE) return true;
+        if (tick - e.started > REQUEST_TICKS || !e.future.isDone() || e.future.isCompletedExceptionally()
+                || !Boolean.TRUE.equals(e.future.getNow(false))) return false;
+        e.ready = tick;
+        return true;
+    }
+
     public boolean holdsReady(W world, int x, int z, UUID owner, long tick) {
         DhGroundObjectPrepareEntry<W> e = active.get(new DhGroundObjectPrepareKey<>(world, x, z));
         return e != null && e.actualWorld && e.ready != Long.MIN_VALUE && e.holds.getOrDefault(owner, Long.MIN_VALUE) >= tick;

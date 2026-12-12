@@ -162,7 +162,8 @@ public final class CampaignConstruction {
         if (active == null) active = BATCHES.values().iterator().next();
         if (active != batch) return false;
         int x = ChunkPos.getX(chunk), z = ChunkPos.getZ(chunk);
-        return QUEUE.offer(level, x, z, 0, tick, owner) && QUEUE.holdsReady(level, x, z, owner, tick)
+        return QUEUE.offer(level, x, z, 0, tick, owner) && (batch.city
+                ? QUEUE.promoteHeld(level, x, z, owner, tick) : QUEUE.holdsReady(level, x, z, owner, tick))
                 && level.getChunkSource().getChunkNow(x, z) != null;
     }
     // Road probes and writes recheck every resident chunk on each slice. Only lease the missing ones.
