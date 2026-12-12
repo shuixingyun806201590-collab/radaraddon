@@ -15,7 +15,7 @@ public class VsAheadConfig {public static int sendPerTick(){return 6;}}''',
 P+'ChunkSendSpread.java':'''package com.yourname.radaraddon.world;class ChunkSendSpread {static final int FAR=40,NEAR=2;}''',
 P+'FlightChunkRadius.java':'''package com.yourname.radaraddon.world;import net.minecraft.server.level.ServerPlayer;
 class FlightChunkRadius {static boolean active=true;static int radius=5;static boolean landing;
-static boolean manages(ServerPlayer p){return active;}static boolean allows(ServerPlayer p,int x,int z){return Math.max(Math.abs(x),Math.abs(z))<=radius;}
+static boolean manages(ServerPlayer p){return active;}static boolean allows(ServerPlayer p,int x,int z){return radius>0 && Math.max(Math.abs(x),Math.abs(z))<=radius;}
 static int take(ServerPlayer p,ChunkSendQueue q,int n,long[] a){return q.takeFlight(0,0,1,0,landing,5,0,n,a);}}''',
 P+'SelectionProbe.java':'''package com.yourname.radaraddon.world;
 import java.util.*;import net.minecraft.server.level.ServerPlayer;import net.minecraft.world.level.ChunkPos;
@@ -26,6 +26,9 @@ Map<ChunkPos,Object> owner=new HashMap<>();Object data=new Object();
 for(int z=-13;z<=13;z++)for(int x=-13;x<=13;x++)owner.put(new ChunkPos(x,z),data);
 ChunkPos yard=new ChunkPos(-28669937,12290056);owner.put(yard,data);
 var view=new FlightChunkSendingMap(new ServerPlayer(),owner);int pending=owner.size();
+FlightChunkRadius.radius=0;
+ok(view.keySet().equals(Set.of(yard)) && owner.size()==pending,"suspension holds centre and near terrain, preserves shipyard and recovery queue");
+FlightChunkRadius.radius=5;
 var batch=view.keySet();ok(batch.size()==32,"25 near plus 6 paced plus shipyard");
 ok(batch.contains(yard),"shipyard is not terrain filtered");
 ok(batch.stream().allMatch(k->k.equals(yard)||Math.max(Math.abs(k.x),Math.abs(k.z))<=5),"outside radius remains pending");

@@ -13,9 +13,26 @@ PKG = Path('com/yourname/radaraddon/destruction')
 ACTUAL = ['WeaponDestructionService', 'DestructionJob', 'DestructionCell', 'DestructionCellIndex',
           'DamageCellRef', 'DestructionDomain', 'DestructionRequest', 'DestructionMath',
           'DestructionSchedule', 'DestructionTrace', 'DestructionDrops', 'DestructionExplosion',
-          'DestructionRayHit', 'WarheadDestructionProfile', 'BackfaceMath', 'TaggedBlastTrace', 'DestructionHoldIndex']
+          'DestructionRayHit', 'WarheadDestructionProfile', 'BackfaceMath', 'TaggedBlastTrace', 'DestructionHoldIndex', 'DestructionFrameIndex']
 
 STUBS = dict(BASE)
+pos_path='net/minecraft/core/BlockPos.java'
+STUBS[pos_path]=STUBS[pos_path].replace('public record BlockPos(int x,int y,int z){','''public class BlockPos {
+ protected int x,y,z;
+ public BlockPos(int x,int y,int z){this.x=x;this.y=y;this.z=z;}
+ public static class MutableBlockPos extends BlockPos {
+  public MutableBlockPos(){super(0,0,0);}
+  public void set(int x,int y,int z){this.x=x;this.y=y;this.z=z;}
+ }
+ @Override public int hashCode(){return Long.hashCode(asLong());}
+ @Override public boolean equals(Object obj){return obj instanceof BlockPos p && p.asLong()==asLong();}
+''')
+STUBS.update({
+'com/yourname/radaraddon/destruction/TerminalDiag.java':'package com.yourname.radaraddon.destruction; class TerminalDiag {static void note(String key,String text){}}',
+'com/yourname/radaraddon/destruction/DiagThrottle.java':'package com.yourname.radaraddon.destruction; class DiagThrottle {static long allow(String key){return 0;}}',
+'com/yourname/radaraddon/limb/damage/LimbArmor.java':'package com.yourname.radaraddon.limb.damage; public class LimbArmor {public static void heat(Object... args){}}',
+'com/yourname/radaraddon/observer/ReplayCombatHooks.java':'package com.yourname.radaraddon.observer; public class ReplayCombatHooks {public static void blocks(Object... args){}}',
+})
 STUBS.pop(str(PKG / 'WeaponDestructionService.java').replace('\\', '/'))
 STUBS.update({
 'net/minecraft/resources/ResourceLocation.java': '''package net.minecraft.resources;
@@ -33,7 +50,7 @@ public class ChunkPos {public final int x,z;public ChunkPos(int x,int z){this.x=
  public static int getX(long l){return (int)(l&0xffffffffL);}public static int getZ(long l){return (int)(l>>>32&0xffffffffL);}}''',
 'net/minecraft/server/level/ServerPlayer.java': '''package net.minecraft.server.level;
 public class ServerPlayer extends net.minecraft.world.entity.Entity {public final double x,z;public ServerPlayer(double x,double z){this.x=x;this.z=z;}public double getX(){return x;}public double getZ(){return z;}}''',
-'net/minecraft/world/entity/Entity.java': 'package net.minecraft.world.entity; public class Entity {}',
+'net/minecraft/world/entity/Entity.java': 'package net.minecraft.world.entity; public class Entity { public Entity getType(){return this;} public String toShortString(){return "fixture";} }',
 'net/minecraft/world/level/Explosion.java': '''package net.minecraft.world.level;
 public class Explosion {public enum BlockInteraction {DESTROY} private final java.util.List<net.minecraft.core.BlockPos> blocks=new java.util.ArrayList<>();
 public Explosion(Level l,net.minecraft.world.entity.Entity e,double x,double y,double z,float p,boolean f,BlockInteraction b){}
@@ -85,7 +102,8 @@ public class Level {
 /** BLAST-6 stand-in: a break is the fixture's destroyBlock; settle records which cells told their neighbours. */
 final class DestructionBreaker {
  static final java.util.List<Long> settled=new java.util.ArrayList<>();static int breaks;
- static boolean breakBlock(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p,boolean drop){breaks++;return l.destroyBlock(p,drop);}
+ static boolean breakBlock(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p,boolean drop){if(DestructionDrops.suppressShipSpill()!=(p.getX()>=1000000))throw new AssertionError("spill scope");
+  breaks++;return l.destroyBlock(p,drop);}
  static void settle(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState old){settled.add(p.asLong());}
 }''',
 'net/minecraft/world/level/chunk/LevelChunk.java': '''package net.minecraft.world.level.chunk;
@@ -232,6 +250,9 @@ public class CommitTest {
   check(DestructionMath.cbcDamage(Double.MAX_VALUE,true)==Integer.MAX_VALUE/4,"large dose clamps after conversion");
   check(DestructionMath.cbcDamage(Double.NaN,true)==0&&DestructionMath.cbcDamage(-1,true)==0,"invalid dose rejected");
   check(com.yourname.radaraddon.munitions.WeaponFxGate.depth==0,"own-weapon context balanced");
+  check(!DestructionDrops.suppressShipSpill(),"no spill veto after processing");
+  scene(false);cell.absolute=true;dose(0,false);
+  check(!DestructionDrops.suppressShipSpill(),"terrain retains normal loot");
   System.out.println("PASS "+checks+" production service/sample/commit assertions (CBC/Forge/VS fixtures)");
  }
 }'''

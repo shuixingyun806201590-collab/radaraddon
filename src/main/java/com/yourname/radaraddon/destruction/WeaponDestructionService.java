@@ -122,7 +122,7 @@ public final class WeaponDestructionService extends SavedData {
             job.commits=new ArrayList<>(List.of(cell));service.filterEvents(level,job);
             if(!cell.committed)service.commit(level,job,cell);
             // BLAST-6: one block, so its neighbours are told at once (a blast tells them after its last block).
-            if(level.getBlockState(pos)!=cell.state)DestructionBreaker.settle(level,pos,cell.state);
+            if(level.getBlockState(pos)!=cell.state)settleBlock(level,pos,cell);
             INDEX.remove(job);
             return level.getBlockState(pos).isAir();
         }
@@ -556,7 +556,7 @@ public final class WeaponDestructionService extends SavedData {
             // Protection, Forge filtering and the stale check above still apply.
             if(cell.absolute){destroy(level,pos,job,cell);absolute++;}
             // CBC owns accumulated health, crack sync, restoration and recovery. Standard destroy
-            // retains BE cleanup, container drops, neighbour notifications and VS collision updates.
+            // retains BE cleanup, neighbour notifications and VS collision updates.
             else CreateBigCannons.BLOCK_DAMAGE.damageBlock(pos,added,cell.state,level,(l,p)->destroy(l,p,job,cell));
             applied++;
             job.noteBlock(cell.ref.shipId());
@@ -567,13 +567,29 @@ public final class WeaponDestructionService extends SavedData {
     private void destroy(net.minecraft.world.level.Level l,BlockPos p,DestructionJob job,DestructionCell cell){
         if(cell.kinetic)com.yourname.radaraddon.magazine.MagazineBreakCause.markAp(p);
         else com.yourname.radaraddon.magazine.MagazineBreakCause.markBlast(p);
-        // Container contents still spill (block removal); the block itself drops only like vanilla
+        // Ground containers still spill. Ground block loot uses vanilla-like
         // explosion decay, capped per blast. Dropping every block left tens of thousands of items.
         if(cell.ref.shipId()==0&&l instanceof ServerLevel level)com.yourname.radaraddon.campaign.CampaignScars.noteBreak(level,p,cell.state); // craters at campaign nodes are put back later
         boolean drop=DestructionDrops.roll(cell.ref.shipId(),job.request.profile().power(),job.drops,l.random.nextDouble());
         if(drop)job.drops++;
         job.broken++;if(cell.ref.shipId()!=0)job.shipBroken++;
-        DestructionBreaker.breakBlock(l,p,drop); // BLAST-6: no neighbour updates here; DestructionJob.settle tells the survivors
+        boolean ship = cell.ref.shipId() != 0;
+        if (ship) DestructionDrops.enterShip();
+        try {
+            DestructionBreaker.breakBlock(l,p,drop);
+        } finally {
+            if (ship) DestructionDrops.leaveShip();
+        }
+    }
+
+    private static void settleBlock(ServerLevel level, BlockPos pos, DestructionCell cell) {
+        boolean ship = cell.ref.shipId() != 0;
+        if (ship) DestructionDrops.enterShip();
+        try {
+            DestructionBreaker.settle(level,pos,cell.state);
+        } finally {
+            if (ship) DestructionDrops.leaveShip();
+        }
     }
 
     /**
@@ -609,7 +625,7 @@ public final class WeaponDestructionService extends SavedData {
         for(int[] o:SIDES){
             q.set(pos.getX()+o[0],pos.getY()+o[1],pos.getZ()+o[2]);
             if(set.contains(q.asLong())||level.getChunkSource().getChunkNow(q.getX()>>4,q.getZ()>>4)==null||level.getBlockState(q).isAir())continue;
-            DestructionBreaker.settle(level,pos,cell.state);
+            settleBlock(level,pos,cell);
             return;
         }
     }

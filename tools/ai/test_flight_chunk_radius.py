@@ -59,6 +59,20 @@ public class RadiusProbe {
         step(s,226,false,true,100,900);ok(s.target==13,"off restores original radius");
         for(int t=227;t<=310;t++)step(s,t,false,true,100,900);
         ok(s.effective==13,"off drains restoration");
+        for (int i=311;i<510;i++) {
+            s.gearUp(i);
+            ok(s.effective==0 && s.target==0 && s.active(13), "closed gear must hold zero terrain indefinitely");
+        }
+        step(s,510,true,true,0,0);
+        ok(s.effective==2 && s.target==13, "stationary deployment immediately restores near terrain");
+        for(int t=511;t<=620;t++)step(s,t,true,true,0,0);
+        ok(s.effective==13 && !s.active(13),"full restoration after gear deployment");
+        s.gearUp(621);
+        step(s,622,true,true,200,0);
+        ok(s.effective==2 && s.target==7,"fast low flight restores terrain when opening");
+        s.gearUp(623);
+        step(s,624,true,false,200,900);
+        ok(s.effective==2 && s.target==13 && !s.flying,"ejection restores near terrain even at speed");
         System.out.println("PASS "+checks+" flight policy / priority scenarios");
     }
 }

@@ -938,7 +938,7 @@ public final class DhGroundMesh {
 		// (the loaded square about the camera's chunk, for the sunset light's way in past its edge (edgeW))
 		int rdNow = DhGroundFlightRadius.effective();
 		double scx = (Math.floor(cam.x / 16) + 0.5) * 16, scz = (Math.floor(cam.z / 16) + 0.5) * 16;
-		shader.safeGetUniform("FarVanillaSquare").set((rdNow + 0.5f) * 16f, (float) (scx - cam.x), (float) (scz - cam.z), useNearRadiusExclusion(DhGroundConfig.meshYieldLoaded()) ? 1f : 0f);
+		shader.safeGetUniform("FarVanillaSquare").set(rdNow == 0 ? 0f : (rdNow + 0.5f) * 16f, (float) (scx - cam.x), (float) (scz - cam.z), useNearRadiusExclusion(DhGroundConfig.meshYieldLoaded()) ? 1f : 0f);
 		// (the stutter / water session's water (6b049d1ab): the vanilla sky's own colour now, and the sun or moon always)
 		Vec3 skyTop = level.getSkyColor(cam, e.getPartialTick());
 		shader.safeGetUniform("FarSkyTop").set((float) skyTop.x, (float) skyTop.y, (float) skyTop.z);
@@ -1246,7 +1246,7 @@ public final class DhGroundMesh {
 		Minecraft mc = Minecraft.getInstance();
 		int rd = DhGroundFlightRadius.effective();
 		double cx = (Math.floor(dhCam.x / 16) + 0.5) * 16, cz = (Math.floor(dhCam.z / 16) + 0.5) * 16;
-		shader.safeGetUniform("FarVanillaSquare").set((rd + 0.5f) * 16f, (float) (cx - dhCam.x), (float) (cz - dhCam.z), 0f);
+		shader.safeGetUniform("FarVanillaSquare").set(rd == 0 ? 0f : (rd + 0.5f) * 16f, (float) (cx - dhCam.x), (float) (cz - dhCam.z), 0f);
 		Matrix4f vp = e.getProjectionMatrix();
 		float m22 = vp.m22(), m32 = vp.m32();
 		shader.safeGetUniform("FarVanillaPlanes").set(m32 / (m22 - 1f), m32 / (m22 + 1f));

@@ -35,6 +35,11 @@ public final class FlightRadiusState {
     public void step(long tick, boolean enabled, boolean mounted, double speed, double agl,
                      int original, int highRadius, int lowRadius, double highAt, double heightBand,
                      double slowAt, double speedBand, int slowTicks, int expandTicks, boolean holdExpand, boolean busy) {
+        if (effective == 0) {
+            effective = 2;
+            expandedAt = tick;
+            flying = false;
+        }
         boolean wasFlying = flying;
         if (mountedBefore && !mounted) dismounted = true;
         if (mounted || speed < slowAt) dismounted = false;
@@ -64,6 +69,15 @@ public final class FlightRadiusState {
             if (holdExpand) expandedAt = tick;
             else if (tick - expandedAt >= Math.max(busy ? 100 : 1, expandTicks)) { effective++; expandedAt = tick; }
         } else expandedAt = tick;
+    }
+
+    /** Zero means no terrain, including the centre. Reopen the near ring immediately on exit. */
+    public void gearUp(long tick) {
+        mountedBefore = flying = true;
+        dismounted = high = false;
+        slowSince = Long.MIN_VALUE;
+        expandedAt = tick;
+        effective = target = 0;
     }
 
     public boolean active(int original) { return flying || effective < original; }

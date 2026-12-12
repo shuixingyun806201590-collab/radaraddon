@@ -106,6 +106,7 @@ final class DhGroundFrameTrace {
             System.arraycopy(extra,0,rows,o+C_EXTRA,3);
             rows[o+C_EXTRA+3]=allocated>=allocStart && allocStart>=0?allocated-allocStart:-1;
             rows[o+C_EXTRA+4]=paused?1:0;
+            if (DhGroundFlightRadius.suspended()) CombatPerfProbe.count(CombatPerfProbe.GEAR_TERRAIN_OFF);
             com.yourname.radaraddon.debug.CombatPerfProbe.drain(rows,o+C_COMBAT);
 			com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.traceLighting(rows,o+C_LIGHT);
 			rows[o + C_START] = frameStart - t0;

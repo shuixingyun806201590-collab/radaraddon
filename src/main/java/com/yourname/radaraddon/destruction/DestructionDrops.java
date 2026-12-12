@@ -10,6 +10,23 @@ public final class DestructionDrops {
 
     private DestructionDrops() {}
 
+    // onRemove and neighbour updates can spill inventories independently of the block loot roll.
+    // Scope the veto to the synchronous ship callback, never a radius or a later tick.
+    private static final ThreadLocal<Integer> SHIP_DEPTH = new ThreadLocal<>();
+
+    static void enterShip() {
+        Integer depth = SHIP_DEPTH.get();
+        SHIP_DEPTH.set(depth == null ? 1 : depth + 1);
+    }
+
+    static void leaveShip() {
+        int depth = SHIP_DEPTH.get();
+        if (depth == 1) SHIP_DEPTH.remove();
+        else SHIP_DEPTH.set(depth - 1);
+    }
+
+    public static boolean suppressShipSpill() { return SHIP_DEPTH.get() != null; }
+
     public static double chance(double power) {
         if (!(power > 0) || !Double.isFinite(power)) return 0.0;
         return Math.min(1.0, 1.0 / Math.max(1.0, power));

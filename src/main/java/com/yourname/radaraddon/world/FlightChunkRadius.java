@@ -68,7 +68,7 @@ public final class FlightChunkRadius {
     }
 
     private static boolean inRange(FlightChunkPlayer s, int x, int z, int radius) {
-        return ChunkMap.isChunkInRange(x, z, s.cx, s.cz, radius);
+        return radius > 0 && ChunkMap.isChunkInRange(x, z, s.cx, s.cz, radius);
     }
 
     /** Called at ServerPlayer.trackChunk, not playerLoadedChunk: entities, passengers and watch hooks still run. */
@@ -138,17 +138,20 @@ public final class FlightChunkRadius {
         if (!Double.isFinite(s.agl) && at.y > p.serverLevel().getMaxBuildHeight() + VsAheadConfig.flightHighAboveGround() + VsAheadConfig.flightHeightHysteresis())
             s.agl = at.y - p.serverLevel().getMaxBuildHeight();
         boolean was = s.active();
-        s.recoveryDebt = holdExpand(p, s);
+        var wheels = p.isPassenger() && !p.isSpectator() ? VsPhysics.wheelControllerIfPresent(ship) : null;
+        boolean gearUp = enabled() && wheels != null && wheels.allGearClosed();
+        s.recoveryDebt = !gearUp && holdExpand(p, s);
         s.recoveryBusy = p.getServer() != null && p.getServer().getAverageTickTime() > BUSY_MSPT;
         int pressure = FlightFramePressure.forFlight(p.getUUID(), System.nanoTime(), s.agl, s.vy);
-        s.radius.step(tick, enabled() && s.meshCoverage && !p.isSpectator(), ship != null && p.isPassenger(), speed, s.agl, view,
+        if (gearUp) s.radius.gearUp(tick);
+        else s.radius.step(tick, enabled() && s.meshCoverage && !p.isSpectator(), ship != null && p.isPassenger(), speed, s.agl, view,
                 FlightFramePressure.radius(VsAheadConfig.radiusHigh(), true, pressure),
                 FlightFramePressure.radius(VsAheadConfig.radiusLow(), false, pressure), VsAheadConfig.flightHighAboveGround(),
                 VsAheadConfig.flightHeightHysteresis(), VsAheadConfig.flightSlowSpeed(), VsAheadConfig.flightSpeedHysteresis(),
                 VsAheadConfig.restoreAfterSlowTicks(), VsAheadConfig.expandEveryTicks(), s.recoveryDebt, s.recoveryBusy);
         s.recovering = was && !s.radius.flying;
         s.landing = false;
-        if (s.radius.flying && s.vy < -0.5 && Double.isFinite(s.agl) && s.agl < 256) {
+        if (!gearUp && s.radius.flying && s.vy < -0.5 && Double.isFinite(s.agl) && s.agl < 256) {
             double seconds = Math.min(8, s.agl / -s.vy);
             double x = at.x + s.vx * seconds, z = at.z + s.vz * seconds;
             double aheadGround = ground(p, x, z);
@@ -223,7 +226,7 @@ public final class FlightChunkRadius {
         FlightChunkPlayer s = PLAYERS.get(p);
         return s == null ? "flight terrain radius: inactive" : "flight terrain radius " + s.radius.effective + "/" + s.original
                 + " pressure=" + FlightFramePressure.forFlight(p.getUUID(), System.nanoTime(), s.agl, s.vy)
-                + " target=" + s.radius.target + " flying=" + s.radius.flying + " high=" + s.radius.high + " agl=" + s.agl
+                + " gearUp=" + (s.radius.effective == 0) + " target=" + s.radius.target + " flying=" + s.radius.flying + " high=" + s.radius.high + " agl=" + s.agl
                 + " recoveryDebt=" + s.recoveryDebt + " recoveryBusy=" + s.recoveryBusy
                 + " eligibleExternalQueue=" + (ChunkSendSpread.otherMod() ? FlightChunkSendingBridge.readyQueued(p) : 0)
                 + " meshCoverage=" + s.meshCoverage

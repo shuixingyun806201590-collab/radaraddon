@@ -195,6 +195,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		WheelCommand cmd = GroundDriveOverride.command(ind.groundDrive(), gameTime, kind, anchorShip, forward, controls.brake(), steerCmd,
 				sequencer.gear(), rpm, accel, extensionNow(), caster, trackFlags());
 		boolean gearMoving = kind.retractable && sequencer.moving(wantDown);
+		if (kind.retractable) ind.gearClosed(key, !wantDown && !gearMoving);
 		if (cmd.driving() || gearMoving || extMoving || Math.abs(speedAlong) > 0.1) VsPhysics.wake(ship);
 
 		if (cmd.stowed()) {

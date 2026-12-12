@@ -8,7 +8,7 @@ import net.minecraftforge.network.NetworkEvent;
 /** CHUNK-R1: terrain coverage only; not Minecraft's entity-tracking or cache radius. */
 public record DhGroundRadiusPacket(ResourceLocation dimension, int radius, int original, boolean flight) {
     public DhGroundRadiusPacket {
-        if (original < 2 || original > 32 || radius < 2 || radius > original) throw new IllegalArgumentException("terrain radius " + radius + "/" + original);
+        if (original < 2 || original > 32 || (radius < 2 && !(flight && radius == 0)) || radius > original) throw new IllegalArgumentException("terrain radius " + radius + "/" + original);
     }
     public static void encode(DhGroundRadiusPacket m, FriendlyByteBuf b) {
         b.writeByte(DhGroundNetwork.FORMAT); b.writeResourceLocation(m.dimension); b.writeByte(m.radius); b.writeByte(m.original); b.writeBoolean(m.flight);

@@ -5,9 +5,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'src/main/java/com/yourname/radaraddon/destruction/DestructionDrops.java'
 TEST = r'''
-import com.yourname.radaraddon.destruction.DestructionDrops;
+package com.yourname.radaraddon.destruction;
 public class DropsTest { static int n,f; static void c(boolean ok,String m){n++;if(!ok){f++;System.out.println("FAIL "+m);}}
- public static void main(String[] a){
+ public static void main(String[] a) throws Exception {
+  c(!DestructionDrops.suppressShipSpill(),"ordinary drops before scope");
+  DestructionDrops.enterShip();
+  try {
+   c(DestructionDrops.suppressShipSpill(),"ship container spill veto");
+   DestructionDrops.enterShip();
+   try { throw new IllegalStateException(); }
+   catch(IllegalStateException expected) {}
+   finally { DestructionDrops.leaveShip(); }
+   c(DestructionDrops.suppressShipSpill(),"nested exception retains outer veto");
+   boolean[] other={true};
+   Thread t=new Thread(()->other[0]=DestructionDrops.suppressShipSpill());
+   t.start();t.join();c(!other[0],"no leakage to other thread");
+  } finally { DestructionDrops.leaveShip(); }
+  c(!DestructionDrops.suppressShipSpill(),"ordinary drops after scope");
   c(DestructionDrops.chance(4)==0.25,"TNT-like power 4 -> 25%");
   c(DestructionDrops.chance(0.5)==1.0&&DestructionDrops.chance(Double.NaN)==0.0,"bounds");
   c(!DestructionDrops.roll(7L,4,0,0.0),"ship blocks never drop");
@@ -25,6 +39,6 @@ def main():
     with tempfile.TemporaryDirectory() as t:
         Path(t, 'DropsTest.java').write_text(TEST, encoding='utf-8')
         subprocess.run([javac, '-encoding', 'UTF-8', '-d', t, str(SRC), str(Path(t, 'DropsTest.java'))], check=True)
-        subprocess.run([java, '-cp', t, 'DropsTest'], check=True)
+        subprocess.run([java, '-cp', t, 'com.yourname.radaraddon.destruction.DropsTest'], check=True)
 if __name__ == '__main__':
     main()

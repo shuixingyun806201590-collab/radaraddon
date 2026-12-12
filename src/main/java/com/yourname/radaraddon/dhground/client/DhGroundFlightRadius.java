@@ -35,6 +35,7 @@ public final class DhGroundFlightRadius {
         int normal = mc.options.getEffectiveRenderDistance();
         return mc.level != null && mc.level == world ? Math.min(normal, radius) : normal;
     }
+    public static boolean suspended() { return radius == 0 && active(); }
     static boolean active() { return flight && Minecraft.getInstance().level == world; }
     static int original() { return Math.min(original, Minecraft.getInstance().options.getEffectiveRenderDistance()); }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e) {

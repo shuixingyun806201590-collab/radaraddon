@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.shipyard;
 
+import com.yourname.radaraddon.debug.CombatPerfProbe;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -16,10 +17,15 @@ public final class ShipYardCaptureDropEvents {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onItemJoin(EntityJoinLevelEvent event) {
-        if (!ShipYardCaptureGuard.isActive()) return;
-        if (event.getEntity() instanceof ItemEntity) {
+        if (!(event.getEntity() instanceof ItemEntity)) return;
+        if (event.getLevel().isClientSide) CombatPerfProbe.count(CombatPerfProbe.ITEM_JOINS);
+        else if (!event.loadedFromDisk() && com.yourname.radaraddon.destruction.DestructionDrops.suppressShipSpill()) {
+            CombatPerfProbe.count(CombatPerfProbe.SHIP_SPILLS);
             event.setCanceled(true);
-            ShipYardCaptureGuard.countCancelled();
+            return;
         }
+        if (!ShipYardCaptureGuard.isActive()) return;
+        event.setCanceled(true);
+        ShipYardCaptureGuard.countCancelled();
     }
 }

@@ -132,7 +132,27 @@ public final class VsWheelInducer implements ShipForcesInducer {
 
 	public void putWheel(WheelSpec spec) { if (spec != null) wheels.put(spec.key(), spec); }
 
-	public void removeWheel(long key) {
+	// Server thread only. Require all retractable wheels, including the last door, to be stowed.
+    private final transient it.unimi.dsi.fastutil.longs.LongOpenHashSet closedGear = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+
+    public void gearClosed(long key, boolean closed) {
+        if (closed) closedGear.add(key);
+        else closedGear.remove(key);
+    }
+
+    public boolean allGearClosed() {
+        if (closedGear.isEmpty()) return false;
+        boolean found = false;
+        for (WheelSpec wheel : wheels.values()) {
+            if (!wheel.kind().retractable) continue;
+            if (!closedGear.contains(wheel.key())) return false;
+            found = true;
+        }
+        return found;
+    }
+
+    public void removeWheel(long key) {
+        closedGear.remove(key);
 		wheels.remove(key);
 		bus.remove(key);
 	}
