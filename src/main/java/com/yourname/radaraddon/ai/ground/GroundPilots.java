@@ -122,8 +122,9 @@ public final class GroundPilots {
 		if (p.debug) p.intentTick = now;
 		double age = p.intent == null ? Double.POSITIVE_INFINITY : (now - p.intentTick) * 0.05;
 		GroundDriveOutput o = p.driver.step(s, p.intent, age, 0.05);
-		ind.setGroundDrive(o.car() ? GroundDriveOverride.driveCar(o.left(), o.right(), o.steer(), o.brake(), fwd, b.comShip(), now)
-				: GroundDriveOverride.drive(o.left(), o.right(), o.brake(), fwd, b.comShip(), now));
+		GroundDriveOverride drive = o.car() ? GroundDriveOverride.driveCar(o.left(), o.right(), o.steer(), o.brake(), fwd, b.comShip(), now)
+				: GroundDriveOverride.drive(o.left(), o.right(), o.brake(), fwd, b.comShip(), now);
+        ind.setGroundDrive(o.car() && p.model()==GroundModel.TRUCK ? drive.truckDrive() : drive);
 		boolean moving = Math.abs(s.speed()) > 0.05 || Math.abs(o.left()) > 0.05 || Math.abs(o.right()) > 0.05;
 		p.lastOut = o;
 		p.lastState = s;

@@ -27,7 +27,16 @@ package com.yourname.radaraddon.vehicle.wheel;
  *                与玩家自己的车一样吃 RB-1（用户 11-14“AI 车不走 RB-1，玩家照旧”）
  */
 public record GroundDriveOverride(double left, double right, double brake, WheelVec forward, WheelVec comShip, long tick,
-		boolean parking, double steer, boolean ai) {
+		boolean parking, double steer, boolean ai, boolean truck) {
+    public GroundDriveOverride(double left,double right,double brake,WheelVec forward,WheelVec comShip,long tick,
+            boolean parking,double steer,boolean ai) {
+        this(left,right,brake,forward,comShip,tick,parking,steer,ai,false);
+    }
+
+    /** Only the truck AI requests low gearing. No change to the blueprint or player settings. */
+    public GroundDriveOverride truckDrive() {
+        return new GroundDriveOverride(left,right,brake,forward,comShip,tick,parking,steer,ai,true);
+    }
 	/** 覆盖写入后几 tick 内算新鲜（AI 与车轮方块实体同一 tick 但先后不定，最多差一拍）。 */
 	public static final int FRESH_TICKS = 2;
 	/** 履带朝向与核心车头夹角余弦低于此值（横着装的）：不驱动，只跟 AI 刹车。 */
@@ -167,6 +176,10 @@ public record GroundDriveOverride(double left, double right, double brake, Wheel
 		if (Math.abs(align) < ALIGN_MIN) return new WheelCommand(o.brake, 0.0, deployed, Double.NaN, accel, extension, caster, ai);
 		int side = o.sideOf(anchorShip);
 		double sgn = Math.signum(align), v = side > 0 ? o.right : side < 0 ? o.left : 0.5 * (o.left + o.right);
+        if(o.ai && o.truck && kind.isTire() && o.brake==0 && Double.isFinite(v) && accel>0){
+            double low=WheelTuning.clamp((4.0-Math.abs(v))/2.0,0.0,1.0);
+            accel+=low*(WheelTuning.DRIVE_ACCEL_MAX-accel);
+        }
 		return new WheelCommand(o.brake, sgn * o.steer, deployed, Double.isFinite(v) ? sgn * v : Double.NaN, accel, extension, caster, ai);
 	}
 }

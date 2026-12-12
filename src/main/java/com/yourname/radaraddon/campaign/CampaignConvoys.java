@@ -42,7 +42,7 @@ public final class CampaignConvoys {
         int start=chooseRoute(l,d,c);
         if(start<0){source.sendFailure(Component.literal("暂无可用公路，请查看 /campaign roads status"));return 0;}
         for(int rank=0;rank<3;rank++){
-            int sample=start-rank*36;CampaignUnit u=new CampaignUnit(java.util.UUID.randomUUID(),d.allocate(),0,0,CampaignKind.TRUCK,c.point(sample));
+            int sample=start-rank*CampaignConvoyRules.GAP;CampaignUnit u=new CampaignUnit(java.util.UUID.randomUUID(),d.allocate(),0,0,CampaignKind.TRUCK,c.point(sample));
             u.blueprint="radaraddon:truck";u.task="CONVOY";u.ammo=0;u.decoys=0;u.radiating=false;
             c.vehicles.add(new CampaignConvoyVehicle(u,sample));
         }
@@ -69,7 +69,7 @@ public final class CampaignConvoys {
                 boolean valid=true;
                 for(int i=0;i<line.n;i++)if(!RoadKind.built(line.kind[i])){valid=false;break;}
                 if(!valid)continue;
-                selected=line;c.zone=z;c.edge=e.id;best=grade;start=window>=0?window:112;
+                selected=line;c.zone=z;c.edge=e.id;best=grade;start=window>=0?window:CampaignConvoyRules.LEAD;
                 if(best==0)break;
             }
             if(best==0)break;
@@ -88,7 +88,7 @@ public final class CampaignConvoys {
         int start=chooseRoute(l,d,c);if(start<0)return;
         for(var v:c.vehicles){
             CampaignConstruction.release(l,v.unit.id);
-            v.sample=start;v.unit.pos=c.point(start);start-=36;
+            v.sample=start;v.unit.pos=c.point(start);start-=CampaignConvoyRules.GAP;
         }
     }
     static int status(CommandSourceStack source){
@@ -124,7 +124,26 @@ public final class CampaignConvoys {
     static void focus(ServerLevel l,CampaignConvoy c,CampaignConvoyVehicle v){
         Vec3 p=c.point(v.sample),q=c.point(v.sample+128);CampaignConstruction.focus(l,v.unit.contact,p.x,p.z,q.x,q.z);
     }
-    /** Called from the campaign clock. Lifecycle is checked every second, never one terrain scan per frame. */
+    // Check the position used by TAOV, including accepted builds that have no VS id yet.
+    private static boolean freeSpawn(ServerLevel level,CampaignConvoyVehicle self,Vec3 at){
+        for(var convoy:CampaignConvoyData.get(level).convoys)for(var other:convoy.vehicles){
+            if(other==self)continue;
+            if(other.build!=null)return false;
+            if(other.unit.shipId<=0)continue;
+            Vec3 occupied=other.unit.pos;
+            if(other.unit.shipId>0){
+                Object ship=VsPhysics.shipById(level,other.unit.shipId);
+                if(ship!=null && owned(ship,other)){
+                    Vec3 actual=VsPhysics.worldPos(ship);
+                    if(actual!=null && CampaignIntel.inWorld(actual))occupied=actual;
+                }
+            }
+            if(!CampaignConvoyRules.separated(at,occupied))return false;
+        }
+        return true;
+    }
+
+    /** Called from the campaign clock. Lifecycle is checked every second. */
     static void tick(ServerLevel l,CampaignSavedData d){
         var data=CampaignConvoyData.get(l);if(data.convoys.isEmpty()||d.clock%20!=0)return;
         boolean spawned=false;
@@ -132,8 +151,11 @@ public final class CampaignConvoys {
             if(d.clock%200==0)rebindUnbuilt(l,d,c);
             c.status=c.alive()==0?"已全灭":"机动中";boolean contact=false;
             CampaignConvoyVehicle leader=null;
+            CampaignConvoyVehicle prior=null;
             for(var v:c.vehicles){
                 CampaignUnit u=v.unit;
+                CampaignConvoyVehicle preceding=prior;
+                if(u.alive())prior=v;
                 if(!u.alive()){
                     if(v.build!=null){long id=GroundTankSpawner.shipId(v.build);if(id>0)u.shipId=id;if(!GroundTankSpawner.done(v.build))continue;v.build=null;}
                     if(u.shipId>0&&!CampaignBodies.discarding(u.shipId))remove(l,v);v.phase="DESTROYED";CampaignConstruction.release(l,u.id);continue;
@@ -143,7 +165,7 @@ public final class CampaignConvoys {
                     long building=GroundTankSpawner.shipId(v.build);if(building>0){u.shipId=building;u.gvBuild=building;}
                     if(!GroundTankSpawner.done(v.build)){CampaignConstruction.prepareBounds(l,u.id,(int)u.pos.x-24,(int)u.pos.z-24,(int)u.pos.x+24,(int)u.pos.z+24);c.status="TAOV造车中";continue;}
                     if(!GroundTankSpawner.ok(v.build)){
-                        u.diagnostic=GroundTankSpawner.result(v.build);remove(l,v);v.build=null;v.phase="VIRTUAL";v.retryAt=d.clock+200;continue;
+                        u.diagnostic=GroundTankSpawner.result(v.build);CampaignConstruction.release(l,u.id);remove(l,v);v.build=null;v.phase="VIRTUAL";v.retryAt=d.clock+200;continue;
                     }
                     u.shipId=GroundTankSpawner.shipId(v.build);v.anchor=GroundTankSpawner.telYard(v.build).asLong();v.build=null;u.gvBuild=0;
                     Object hull=VsPhysics.shipById(l,u.shipId);
@@ -177,7 +199,7 @@ public final class CampaignConvoys {
                         u.diagnostic="等待船坞区块完成损伤保存";
                     }
                     int goal=Math.min(c.x.length-1,v.sample+24);
-                    boolean close=leader!=null&&leader.unit.pos.distanceToSqr(u.pos)<28*28;
+                    boolean close=leader!=null&&leader.unit.pos.distanceToSqr(u.pos)<44*44;
                     if(!CampaignConvoyHull.movable(v.hull)||close||!roadReady(l,c,v.sample-8,goal+12)||v.sample>=c.x.length-8){stop(l,v);u.diagnostic=close?"保持车距":"等待路面或已到达终点";}
                     else if(v.goal<0||Math.abs(goal-v.goal)>=12||!GroundNavGoto.active(u.shipId)){
                         Vec3 q=c.point(goal);String fail=GroundNavGoto.start(l,u.shipId,q.x,q.z,4);v.goal=fail==null?goal:-1;u.diagnostic=fail==null?"沿公路机动":fail;
@@ -187,16 +209,36 @@ public final class CampaignConvoys {
                 if(v.phase.equals("SLEEPING")&&!v.hull.isEmpty()){v.phase="VIRTUAL";u.representation="VIRTUAL";}
                 if(v.phase.equals("BUILDING")){v.phase="BLOCKED";u.diagnostic="造车中途重启，待核对原车体；不会重复造车";continue;}
                 focus(l,c,v);
-                if(near>NEAR&&!CampaignCombat.engagedNear(l,u.pos,1500)){boolean movable=CampaignConvoyHull.movable(v.hull)&&roadReady(l,c,v.sample-16,v.sample+52);v.sample=CampaignConvoyRules.advance(v.sample,c.x.length,movable);if(movable)u.pos=c.point(v.sample);u.vel=Vec3.ZERO;v.phase="VIRTUAL";continue;}
+                if(near>NEAR&&!CampaignCombat.engagedNear(l,u.pos,1500)){boolean movable=CampaignConvoyHull.movable(v.hull)&&roadReady(l,c,v.sample-16,v.sample+52);int proposed=CampaignConvoyRules.advance(v.sample,c.x.length,movable);
+                    v.sample=preceding==null?proposed:CampaignConvoyRules.follow(v.sample,proposed,preceding.sample);if(movable)u.pos=c.point(v.sample);u.vel=Vec3.ZERO;v.phase="VIRTUAL";continue;}
                 c.status="准备路面/实体化";
+                boolean movable=CampaignConvoyHull.movable(v.hull);
+                // Old compressed saves can relocate an unbuilt template, never a surviving hull.
+                if(movable && v.anchor==0 && v.hull.isEmpty() && preceding!=null){
+                    int target=Math.max(16,Math.min(v.sample,preceding.sample-CampaignConvoyRules.GAP));
+                    if(target<v.sample){
+                        CampaignConstruction.release(l,u.id);
+                        v.sample=target;u.pos=c.point(target);data.setDirty();focus(l,c,v);
+                    }
+                }
                 if(!roadReady(l,c,v.sample-16,v.sample+48)){var graph=CampaignRoadData.get(l).graphs[c.zone];
                     var route=graph==null?null:graph.edge(c.edge);
                     u.diagnostic=route==null||!route.usable()?"原公路已改线":!CampaignRoadVerify.settled(d,route.a)||!CampaignRoadVerify.settled(d,route.b)?"等待校验 e"+c.edge+" "+CampaignRoadVerify.status(c.zone):"优先施工 e"+c.edge+" #"+v.sample/RoadSection.SECTION+" "+CampaignRoads.builder(c.zone).status();continue;}
-                int x=(int)u.pos.x,z=(int)u.pos.z;
-                if(!CampaignConstruction.prepareBounds(l,u.id,x-24,z-24,x+24,z+24)||spawned||d.clock<v.retryAt||!CampaignConstruction.hasBudget(l))continue;
+                Vec3 at=movable?c.point(v.sample):u.pos;
+                if(!freeSpawn(l,v,at)){
+                    CampaignConstruction.release(l,u.id);
+                    u.diagnostic="等待其他车辆完成生成或移出出生范围";continue;
+                }
+                int x=(int)at.x,z=(int)at.z;
+                if(spawned || d.clock<v.retryAt)continue;
+                if(!CampaignConstruction.prepareBounds(l,u.id,x-24,z-24,x+24,z+24)||!CampaignConstruction.hasBudget(l))continue;
                 Vec3 direction=c.point(v.sample+8).subtract(c.point(v.sample));double yaw=Math.toDegrees(Math.atan2(-direction.x,direction.z));
-                v.build=GroundTankSpawner.request(l,"truck",CampaignConvoyHull.movable(v.hull)?c.point(v.sample):u.pos,yaw);
-                if(v.build!=null){v.phase="BUILDING";spawned=true;}else{v.retryAt=d.clock+200;u.diagnostic="等待TAOV生成名额";}
+                v.build=GroundTankSpawner.request(l,"truck",at,yaw);
+                if(v.build!=null){
+                    u.pos=at;
+                    com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Convoy truck reserved {} sample {} at {}",u.id,v.sample,at);
+                    v.phase="BUILDING";spawned=true;
+                }else{CampaignConstruction.release(l,u.id);v.retryAt=d.clock+200;u.diagnostic="等待TAOV生成名额";}
             }
             if(c.summaryPending&&(c.alive()==0||!contact&&d.clock-c.lastCombat>=1200)){
                 java.util.Set<java.util.UUID> players=new java.util.HashSet<>();for(var v:c.vehicles)players.addAll(v.unit.damage.keySet());

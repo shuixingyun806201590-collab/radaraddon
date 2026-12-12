@@ -62,6 +62,59 @@ final class CampaignRoadBuilder {
     // Local construction still runs RoadSection.ops against the entire resident footprint
     // before the first write. Background construction retains whole-edge verification.
     private int localAt=-1, nearCursor;
+    private int canopyEdge,canopySection,canopySample;
+    private final it.unimi.dsi.fastutil.longs.LongOpenHashSet canopyChecked=new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+
+    // Older worlds already marked these roads complete. Scan one nearby cross-section
+    // at a time, loaded chunks only. Never replay the road or repair damage to its deck.
+    int clearOldBranches(ServerLevel level,RoadGraph graph,CampaignRoadJournal journal,int limit){
+        if(graph.edges.isEmpty() || limit<=0 || params.mut(RoadParams.MUT_NO_TREE))return 0;
+        java.util.List<net.minecraft.world.phys.Vec3> eyes=null;
+        for(int tries=0;tries<64;tries++){
+            if(canopyEdge>=graph.edges.size())canopyEdge=0;
+            RoadEdge e=graph.edges.get(canopyEdge);
+            RoadLine path=lines.get(e.id);
+            if(!e.usable() || path==null || canopySection>=path.sections(RoadSection.SECTION)){
+                canopyEdge++;canopySection=canopySample=0;continue;
+            }
+            int start=canopySection*RoadSection.SECTION;
+            long key=pair(e.id,canopySection);
+            if(!isDone(e,canopySection)||canopyChecked.contains(key)){canopySection++;canopySample=0;continue;}
+            boolean near=false;
+            if(eyes==null)eyes=level.players().stream().map(player->CampaignIntel.playerPos(player)).toList();
+            for(var eye:eyes){
+                double dx=path.x[start]-eye.x,dz=path.z[start]-eye.z;
+                if(dx*dx+dz*dz<192*192){near=true;break;}
+            }
+            if(!near || canopySample==0 && !loaded(level,path,canopySection)){canopySection++;canopySample=0;continue;}
+            int i=start+canopySample;
+            if(++canopySample>=RoadSection.SECTION || i+1>=path.n){canopyChecked.add(key);canopySample=0;canopySection++;}
+            if(!RoadKind.built(path.kind[i]))return 0;
+            int width=params.halfWidth+params.shoulders()+params.treeReach;
+            BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
+            int cleared=0;
+            for(int side=-width;side<=width;side++){
+                int x=(int)Math.round(path.x[i]-path.dz[i]*side),z=(int)Math.round(path.z[i]+path.dx[i]*side);
+                var chunk=level.getChunkSource().getChunkNow(x>>4,z>>4);
+                if(chunk==null){canopyChecked.remove(key);continue;}
+                for(int y=path.y[i];y<path.y[i]+10;y++){
+                    pos.set(x,y,z);
+                    BlockState s=chunk.getBlockState(pos);
+                    if(!CampaignRoadGround.hangingLog(chunk,s,pos) || !CampaignConstruction.valid(level,x>>4,z>>4)
+                            || CampaignProtection.locked(level,pos) || CampaignVillages.owns(level,pos)
+                            || s.getDestroySpeed(level,pos)<0 || CampaignRoads.placedByRoads(level,pos,s))continue;
+                    BlockState air=net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+                    journal.note(pos,s,air);
+                    if(CampaignFarPreparation.setBlock(level,pos,air,Block.UPDATE_ALL)){
+                        cleared++;clearedTotal++;
+                        if(cleared>=limit){canopyChecked.remove(key);return cleared;}
+                    }
+                }
+            }
+            return cleared;
+        }
+        return 0;
+    }
     private long reservedUntil;
     private boolean localWriting;
     private final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap deferred=new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
@@ -187,7 +240,7 @@ final class CampaignRoadBuilder {
         releasePrepared();
         maintenance.clear();
         seams.clear();
-        pending.clear();queued.clear();deferred.clear();localAt=-1;localWriting=false;nearCursor=0;
+        pending.clear();queued.clear();deferred.clear();canopyChecked.clear();canopyEdge=canopySection=canopySample=0;localAt=-1;localWriting=false;nearCursor=0;
         lines.clear();
         stopWhy.clear();
         built.clear();

@@ -126,7 +126,7 @@ final class CampaignRoadGround implements RoadGroundProbe {
             // RD-3 (jungle screenshot): bamboo, vines and cocoa hang over the road like the canopy
         } else if (!s.is(BlockTags.LOGS)) return treePart(c, s, x, y, z) && !CampaignProtection.locked(level, pos);
         else if (s.hasProperty(net.minecraft.world.level.block.RotatedPillarBlock.AXIS) && s.getValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS) != net.minecraft.core.Direction.Axis.Y
-                && !nextToLeaves(c, x, y, z)) return false; // a trunk stands upright; a lying log is a branch only among leaves (jungle), else a wall
+                && !nextToLeaves(c, x, y, z) && !hangingLog(c,s,pos)) return false;
         return !CampaignVillages.owns(level, pos) && !CampaignProtection.locked(level, pos) && s.getDestroySpeed(level, pos) >= 0;
     }
 
@@ -177,6 +177,19 @@ final class CampaignRoadGround implements RoadGroundProbe {
             if (b.is(BlockTags.LEAVES) && !(b.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT) && b.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT))) return true;
         }
         return false;
+    }
+
+    // The previous section may already have removed every adjacent leaf. Keep supported
+    // horizontal timbers, stripped wood, village blocks and components intact.
+    static boolean hangingLog(LevelChunk chunk,BlockState state,BlockPos pos){
+        return state.is(BlockTags.LOGS) && hangingLog(state,chunk.getBlockState(pos.below()));
+    }
+
+    static boolean hangingLog(BlockState state,BlockState below){
+        if(!state.is(BlockTags.LOGS) || !state.hasProperty(net.minecraft.world.level.block.RotatedPillarBlock.AXIS)
+                || state.getValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS)==net.minecraft.core.Direction.Axis.Y
+                || state.hasBlockEntity() || !treeName(state))return false;
+        return below.isAir() || below.is(BlockTags.LEAVES) || below.canBeReplaced();
     }
 
     private boolean nextToLeaves(LevelChunk c, int x, int y, int z) {

@@ -201,7 +201,10 @@ public final class CampaignRoads {
                 if (!rd.build[z] || UNDO[z] || REPLAN_REQUIRED[z] || rd.graphs[z] == null) continue;
                 CampaignRoadBuilder b = builder(z);
                 CampaignRoadSeamPass.check(l.getServer(), z, b);   // RD-9: the one-time pass is recorded once laid
-                if (b.idle()) continue;
+                if(CampaignConstruction.hasBudget(l) && (now&1)==0){
+                    budget-=b.clearOldBranches(l,rd.graphs[z],journal(l,z),Math.min(4,budget));
+                }
+                if (b.idle() || budget<=0) continue;
                 if (ground == null) ground = new CampaignRoadGround(l);
                 boolean[] dirty = {false};
                 final int zone = z;

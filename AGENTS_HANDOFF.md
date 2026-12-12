@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex 樱花树清理、车距和卡车低速驱动。[卡](docs/ai/tasks/2026-12-12-truck-clearance.md)
 - Codex 局部铺路与绘制 dc3295718 已合线，海猴 3F201E82，旧 D53357A6 已备份，实机待验。[卡](docs/ai/tasks/2026-12-12-local-roads.md)
 - Codex 交战慢帧 de460ff2d 已合线，海猴 D53357A6，旧包 C5B09510 已备份。帧率待实测。[卡](docs/ai/tasks/2026-12-12-combat-frames.md)
 - Codex 车队施工、HUD绘制、诱饵提示，f10bf9b73 已合线，65项检查通过，海猴已换 C5B09510，旧包 44AC4483 已备份。实机待验。[卡](docs/ai/tasks/2026-12-12-convoy-render.md)。

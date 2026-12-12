@@ -36,10 +36,17 @@ public class ConvoyChecks {
   check(!CampaignConvoyRules.maySleep(6100,-1,0),"unset timer cannot reclaim");
   check(CampaignConvoyRules.advance(254,256,true)==255,"route endpoint remains");
   check(CampaignConvoyRules.advance(42,256,false)==42,"disabled truck cannot virtually drive");
-  check(CampaignConvoyRules.readyStart(new long[]{4095},256)==112,"initial built corridor");
-  check(CampaignConvoyRules.readyStart(new long[]{4095L<<18},500)==400,"skip missing start");
-  check(CampaignConvoyRules.readyStart(new long[]{4095L^8},256)==-1,"gap blocks corridor");
-  check(CampaignConvoyRules.readyStart(new long[]{-1L<<60,255},1300)==1072,"window across word boundary");
+  check(CampaignConvoyRules.readyStart(new long[]{32767},256)==176,"initial built corridor");
+  check(CampaignConvoyRules.readyStart(new long[]{32767L<<18},600)==464,"skip missing start");
+  check(CampaignConvoyRules.readyStart(new long[]{32767L^8},256)==-1,"gap blocks corridor");
+  check(CampaignConvoyRules.readyStart(new long[]{-1L<<60,2047},1300)==1136,"window across word boundary");
+  check(CampaignConvoyRules.readyStart(new long[]{16383},256)==-1,"short window rejected");
+  check(CampaignConvoyRules.LEAD-2*CampaignConvoyRules.GAP>=16,"rear margin");
+  check(!CampaignConvoyRules.separated(Vec3.ZERO,new Vec3(40,100,0)),"bend or height cannot hide overlap");
+  check(CampaignConvoyRules.separated(Vec3.ZERO,new Vec3(56,0,0)),"allow exact separation");
+  check(CampaignConvoyRules.follow(60,64,132)==60,"stationary lead");
+  check(CampaignConvoyRules.follow(60,64,133)==61,"preserve headway");
+  check(CampaignConvoyRules.follow(60,64,80)==60,"compressed save never reverses");
   CampaignConvoy c=new CampaignConvoy();c.zone=0;c.edge=9;c.x=new int[256];c.y=new int[256];c.z=new int[256];
   for(int i=0;i<256;i++){c.x[i]=i;c.y[i]=80;}
   for(int i=0;i<3;i++){CampaignUnit u=new CampaignUnit(UUID.randomUUID(),1000+i,0,0,CampaignKind.TRUCK,c.point(100-i*30));c.vehicles.add(new CampaignConvoyVehicle(u,100-i*30));}

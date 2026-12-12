@@ -18,6 +18,14 @@ public final class CampaignConvoyRules {
         return road.n==c.x.length && java.util.Arrays.equals(road.x,c.x)
                 && java.util.Arrays.equals(road.y,c.y) && java.util.Arrays.equals(road.z,c.z);
     }
+    static final int GAP=72, LEAD=176, MIN_SEPARATION=56;
+    static boolean separated(net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b){
+        double x=a.x-b.x,z=a.z-b.z;
+        return x*x+z*z>=MIN_SEPARATION*MIN_SEPARATION;
+    }
+    static int follow(int current,int proposed,int leader){
+        return Math.max(current,Math.min(proposed,leader-GAP));
+    }
     public static final long QUIET_TICKS=6000;
     private CampaignConvoyRules(){}
     public static long quietSince(long now,long since,double distance,boolean projectile){
@@ -30,7 +38,7 @@ public final class CampaignConvoyRules {
         int run=0;
         for(int s=0;s<length/16 && (s>>>6)<done.length;s++){
             run=(done[s>>>6]&(1L<<(s&63)))==0?0:run+1;
-            if(run>=12)return (s-11)*16+112;
+            if(run>=15)return (s-14)*16+LEAD;
         }
         return -1;
     }
