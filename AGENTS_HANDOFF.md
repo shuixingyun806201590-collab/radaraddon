@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- 【施工中】中央导引头/鼠标飞行 / GPT 230481cf11d2：2026-12-13 01:01 UTC+8 开始；feat/eo-flight-overlay-20261213，基线 f7a3d8b24767；占用 RackSeekerTile/EO子画面预算、HeadTrackRenderer 的 F/G、CraftClient 只读方向与 T 入口；[卡](docs/ai/tasks/2026-12-13-eo-flight-overlay.md)。不占 campaign/天气/地形；未构建发行包、未部署。
 - Codex 电台攻城与摩托化守军 [任务卡](docs/ai/tasks/2026-12-13-operation-siege.md)
 - Codex 大陆城镇 d5d569362 已部署 ED94F7A1，待实机 [任务卡](docs/ai/tasks/2026-12-12-town-fill.md)
 - Codex 战略计划 P1/P2 1cde989d2 已部署 CAD1A513，campaign 14，待实机 [任务卡](docs/ai/tasks/2026-12-12-operations.md)
