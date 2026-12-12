@@ -47,7 +47,7 @@ public final class CampaignCities {
 
     /** CITY-31: how many towns a zone holds (config towns_per_zone, 1..PER_ZONE). */
     static int perZone(CampaignSavedData d) {
-        return (int) Math.max(1, Math.min(CampaignCityData.PER_ZONE, d.config.get("towns_per_zone")));
+        return (int) Math.max(1, Math.min(d.zoneCount()==1?CampaignCityData.PER_ZONE:6, d.config.get("towns_per_zone")));
     }
 
     @SubscribeEvent
@@ -65,6 +65,8 @@ public final class CampaignCities {
         if (players.isEmpty()) return;
         if (!CAPITAL_HELD && !capitalStands(l, cd)) { autoCapital(l, d, cd, players.get(0)); return; }
         if (l.getGameTime() < TOWN_NEXT) return;
+        if(d.zoneCount()==1 && (d.paused || !d.enabled || cd.freeSlot(0,perZone(d))<0 ||
+                !MainlandBudget.canSearch(l.getServer().getAverageTickTime())))return;
         autoTown(l, d, cd, players);
     }
 
@@ -102,7 +104,7 @@ public final class CampaignCities {
         CAPITAL_ONLY = -1;
         startSearch(l, d, cd, (int) Math.floor(q.x), (int) Math.floor(q.z), pl.getYRot());
         RadarAddonMod.LOGGER.info("Campaign cities: the capital looked for by itself round {} at {},{}", pl.getGameProfile().getName(), (int) q.x, (int) q.z);
-        tell(l, -1, "战役城镇已开启：先给这个世界找首都的位置（后台算，一般一分钟内），找到后告诉大家；之后玩家走进控制区，附近会自动出现城镇");
+        tell(l, -1, "战役城镇已开启：先给这个世界找首都的位置（后台算，一般一分钟内），找到后告诉大家；之后陆续安排普通城镇");
     }
 
     /** CITY-31: the player whose town is being looked for, the places of the towns given to the search (by index), the next try. */
@@ -135,8 +137,9 @@ public final class CampaignCities {
             towns.add(new int[]{cd.x[k], cd.z[k], cd.radius[k], onlySited ? 1 : 2, 0, CampaignCityData.zoneOf(k)});
             places.add(k);
         }
-        if (!CitySiting.wantsTown(px, pz, towns)) return;
-        for (int i = 0; i < towns.size(); i++) if (towns.get(i)[3] == 1 && CampaignCityBuild.roadEnd(l, places.get(i), cd) != null) towns.get(i)[4] = 1;   // a road fixed to it: kept
+        boolean mainland=d.zoneCount()==1;
+        if (!mainland && !CitySiting.wantsTown(px, pz, towns)) return;
+        if(!mainland) for (int i = 0; i < towns.size(); i++) if (towns.get(i)[3] == 1 && CampaignCityBuild.roadEnd(l, places.get(i), cd) != null) towns.get(i)[4] = 1;   // a road fixed to it: kept
         int zones = d.regions.size();   // ZONE-1: the zones there are (4, or 1); slot k still lies in zone k % ZONES
         double[][] zx = new double[zones][], zz = new double[zones][];
         List<List<double[]>> avoid = new ArrayList<>();
@@ -146,11 +149,16 @@ public final class CampaignCities {
         int per = perZone(d);
         CityTerrain t = genTerrain(l);
         long world = l.getSeed();
-        TOWN_FOR = pl.getUUID();
+        var snapshot=mainland?com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot.capture(l.getServer(),world):null;
+        var guide=snapshot==null?null:snapshot.guide();
+        long attempt=l.getGameTime()/10;
+        TOWN_FOR = mainland?null:pl.getUUID();
         TOWN_PLACES = places.stream().mapToInt(Integer::intValue).toArray();
         TOWN_JOB = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
             try (CampaignPlanningBudget ignored = CampaignPlanningBudget.open()) {
-            int[] s = CitySiting.townFor(t, PARAMS, px, pz, zx, zz, avoid, towns, at, per, PARAMS.radius);
+            int[] s = mainland ? com.yourname.radaraddon.campaign.city.MainlandTowns.pick(t,zx[0],zz[0],avoid.get(0),towns,
+                    PARAMS.radius,world^attempt, guide==null?null:guide::coast) :
+                    CitySiting.townFor(t, PARAMS, px, pz, zx, zz, avoid, towns, at, per, PARAMS.radius);
             if (s == null) return null;
             int[] w = CampaignCityBuild.ownWayIn(t, s[0], s[1], s[3], Math.atan2(pz - s[1], px - s[0]));
             long seed = world ^ (0xC17L * (s[2] + 1)) ^ (s[0] * 341873128712L + s[1] * 132897987541L);
@@ -165,6 +173,14 @@ public final class CampaignCities {
         int[] s;
         try { s = TOWN_JOB.get(); } catch (Exception ex) { RadarAddonMod.LOGGER.warn("Campaign cities: the town search failed", ex); s = null; }
         TOWN_JOB = null;
+        if(TOWN_FOR==null){
+            TOWN_NEXT=l.getGameTime()+(s==null?100:40);
+            if(s==null || d.zoneCount()!=1 || !d.enabled || d.paused)return;
+            // A road may have started while the detached search was running.
+            for(double[] a:avoid(l,d,0))if(Math.hypot(s[0]-a[0],s[1]-a[1])<s[3]+a[2])return;
+            for(int i=0;i<CampaignCityData.SLOTS;i+=ZONES)if(cd.vertex(i)&&
+                Math.hypot(s[0]-cd.x[i],s[1]-cd.z[i])<s[3]+cd.radius[i]+CitySiting.TOWN_GAP)return;
+        }
         if (s == null) { TOWN_NEXT = l.getGameTime() + TOWN_RETRY; RadarAddonMod.LOGGER.info("Campaign cities: no place for a town round the player (next try in {} s)", TOWN_RETRY / 20); return; }
         int x = s[0], z = s[1], zone = s[2], r = s[3];
         int replace = -1;
@@ -191,7 +207,7 @@ public final class CampaignCities {
             double dist = Math.hypot(x - q.x, z - q.z);
             if (dist > TELL_NEAR && !pl.getUUID().equals(TOWN_FOR)) continue;
             pl.sendSystemMessage(net.minecraft.network.chat.Component.literal("[城镇] " + compass(Math.atan2(z - q.z, x - q.x)) + " " + (int) dist + " 格（" + x + ", " + z
-                    + "）要建一座城镇，半径 " + r + "。人走到中心 " + (r + CampaignCityBuild.NEAR) + " 格内就开始建，不用等路；名字和样子规划好时告诉你"));
+                    + "）要建一座城镇，半径 " + r + "。已加入后台施工队列，无需靠近"));
         }
     }
 
@@ -210,8 +226,11 @@ public final class CampaignCities {
         if (!d.initialized || d.regions.size() != d.zoneCount()) return;
         CampaignCityData cd = CampaignCityData.get(l);
         int budget = (int) Math.max(1, d.config.get("city_blocks_tick"));
+        if(d.zoneCount()==1 && CampaignConstruction.enabled(l))
+            budget=MainlandBudget.blocks(budget,CampaignConstruction.citySpare(l));
         for (int k = 0; k < CampaignCityData.SLOTS && budget > 0; k++) {   // CITY-31: every place, not the four zones' first ones
             int slot = CampaignCityData.turn(l.getGameTime(), k);
+            if(cd.state[slot]==CampaignCityData.NONE && !CampaignCityBuild.undoing(slot))continue;
             if ((!enabled(d) || d.paused) && !CampaignCityBuild.undoing(slot)) continue;   // cities off: nothing is prepared or built (undo still runs)
             budget -= CampaignCityBuild.tick(l, d, cd, slot, budget);
         }
@@ -381,6 +400,7 @@ public final class CampaignCities {
 
     /** What the test command's search is doing while it runs, else null. */
     static String searching() {
+        if(TOWN_JOB!=null && TOWN_FOR==null)return "正在后台搜索大陆空白区域";
         CapitalJob j = JOB;
         if (j == null) return null;
         CitySiting.CapitalSearch s = j.progress;

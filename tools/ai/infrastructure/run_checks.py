@@ -34,10 +34,11 @@ public class ServerLevel {
 'net/minecraftforge/fml/common/Mod.java':'package net.minecraftforge.fml.common;public class Mod{public @interface EventBusSubscriber{String modid();}}',
 P+'RadarAddonMod.java':'package com.yourname.radaraddon;public class RadarAddonMod{public static final String MOD_ID="radaraddon";public static final Log LOGGER=new Log();public static class Log{public void warn(String s,Object...o){}}}',
 P+'vs2/VS2ReflectionHelper.java':'package com.yourname.radaraddon.vs2;import net.minecraft.server.level.ServerLevel;public class VS2ReflectionHelper{public static boolean isLiveMinecraftLevel(ServerLevel l){return l!=null&&l.live;}public static boolean isShipyardClaimChunk(ServerLevel l,int x,int z){return x==999;}}',
-P+'campaign/CampaignSavedData.java':'package com.yourname.radaraddon.campaign;import net.minecraft.server.level.ServerLevel;public class CampaignSavedData{static final CampaignSavedData INSTANCE=new CampaignSavedData();public boolean enabled=true,initialized=true,paused=false;public static CampaignSavedData get(ServerLevel l){return INSTANCE;}}',
+P+'campaign/CampaignSavedData.java':'package com.yourname.radaraddon.campaign;import net.minecraft.server.level.ServerLevel;public class CampaignSavedData{public int zoneCount(){return 1;}static final CampaignSavedData INSTANCE=new CampaignSavedData();public boolean enabled=true,initialized=true,paused=false;public static CampaignSavedData get(ServerLevel l){return INSTANCE;}}',
+P+'world/FlightFramePressure.java':'package com.yourname.radaraddon.world;public class FlightFramePressure{public static int recent(long n){return 0;}}',
 P+'world/FlightWorkPressure.java':'package com.yourname.radaraddon.world;public class FlightWorkPressure{public static boolean active(){return false;}}',
 }
-files=['campaign/CampaignConstruction','campaign/CampaignConstructionBatch','campaign/CampaignConstructionFocus','campaign/CampaignConstructionRequest','campaign/CampaignConstructionBackend','world/FlightVisualBudget','dhground/DhGroundObjectPrepareQueue','dhground/DhGroundObjectPrepareEntry','dhground/DhGroundObjectPrepareKey','dhground/DhGroundObjectPrepareBackend']
+files=['campaign/MainlandBudget','campaign/CampaignConstruction','campaign/CampaignConstructionBatch','campaign/CampaignConstructionFocus','campaign/CampaignConstructionRequest','campaign/CampaignConstructionBackend','world/FlightVisualBudget','dhground/DhGroundObjectPrepareQueue','dhground/DhGroundObjectPrepareEntry','dhground/DhGroundObjectPrepareKey','dhground/DhGroundObjectPrepareBackend']
 with tempfile.TemporaryDirectory(prefix='construction-checks-') as temp:
  t=Path(temp)
  for name,src in stubs.items():

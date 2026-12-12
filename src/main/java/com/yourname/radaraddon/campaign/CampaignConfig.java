@@ -71,8 +71,8 @@ public final class CampaignConfig {
         // CITY-2/3（PL-009）：cities=1 控制区里自然刷出城镇（CITY-31：玩家走进控制区，附近自动选址建城）。
         // 用户 11-02 定默认关；11-06 改"加入到控制区里面自然刷新 默认开启"：默认开，/campaign config cities 0 关。
         Map.entry("cities",1d),Map.entry("city_blocks_tick",128d),
-        // CITY-31（用户 11-05"开始做自动刷出了"）：玩家走进控制区，附近自动选址建城；每区最多 towns_per_zone 座（1–6）。
-        Map.entry("towns_per_zone",6d),
+        // CITY-31（用户 11-05"开始做自动刷出了"）：单大陆自动补齐 1–16 城，四区旧档每区至多 6 城。
+        Map.entry("towns_per_zone",16d),
         // RAIL-2（用户 11-05"还要包括对路和铁路的升级"）：rails=1 建成的城之间自动修铁路（城镇也要开）；rail_blocks_tick = 每 tick 最多放的方块数。
         // 用户 11-06 默认开（同 cities），/campaign config rails 0 关。
         Map.entry("rails",1d),Map.entry("rail_blocks_tick",96d));
@@ -95,7 +95,7 @@ public final class CampaignConfig {
     }
     public CompoundTag save(){CompoundTag t=new CompoundTag();values.forEach(t::putDouble);t.putInt("cfg_ver",CFG_VER);return t;}
     /** 1 = 10-19 迁移（1800/2400）已做过；之后管理员显式设的 3000/3600 不再被改回。2 = 10-31 坦克 AI/路网关一次。3 = 11-06 城镇/城际铁路开一次。4 = 11-06 路网开一次。 */
-    static final int CFG_VER=4;
+    static final int CFG_VER=5;
     /** 以秒计的间隔：0 或小于 1 秒会让 ticks() 变 0（每 tick 丢目标/立刻清理）。 */
     static final java.util.Set<String> SECONDS=java.util.Set.of("patrol_min","patrol_max","reinforcement_delay","reinforcement_gap","reinforcement_cooldown","recovery","component_recovery","vehicle_recovery","capture_hold","capture_wave","intruder_cooldown","capture_abandon","depot_delay","retake_gap","lost_contact","virtualize_delay","spawn_gap","prune_delay","battle_reload");
     /** 开关（0 关 1 开）：0 是合法值（RAIL-2 发现 cities / ground_ai 设不回 0）。 */
@@ -112,7 +112,7 @@ public final class CampaignConfig {
         if((weight||key.equals("live_limit")||key.equals("reserve")||key.equals("patrol_groups")||key.endsWith("_cap")||key.equals("capture_bombers")||key.equals("shell_limit")||key.equals("shell_period"))&&value!=Math.floor(value))return false;
         if(key.equals("pm_feel")&&value>1)return false;
         if(key.equals("shell")&&value>1||key.equals("shell_limit")&&value>24||key.equals("shell_period")&&value>20)return false;
-        if(key.equals("towns_per_zone")&&(value<1||value>6||value!=Math.floor(value)))return false;
+        if(key.equals("towns_per_zone")&&(value<1||value>16||value!=Math.floor(value)))return false;
         if((key.equals("roads")||SWITCHES.contains(key))&&(value>1||value!=Math.floor(value))||key.equals("rail_blocks_tick")&&(value>4000||value!=Math.floor(value))||key.equals("city_blocks_tick")&&(value>4000||value!=Math.floor(value))||key.equals("road_blocks_tick")&&(value>4000||value!=Math.floor(value)))return false;
         if(key.equals("capture_penalty")&&value>1||key.equals("capture_bombers")&&value>8)return false;
         return !(key.equals("live_limit")&&value>24||key.equals("reserve")&&value>128||key.equals("patrol_groups")&&value>8||key.endsWith("_cap")&&value>8);
@@ -122,6 +122,10 @@ public final class CampaignConfig {
     /** 加权抽节点类型；权重全为 0 时回退 PAC。 */
     public String nodeType(java.util.Random random){double a=get("node_pac"),b=get("node_radar"),c=get("node_strike"),e=get("node_coastal"),total=a+b+c+e;if(total<=0)return "PAC";double pick=random.nextDouble()*total;return pick<a?"PAC":pick<a+b?"RADAR":pick<a+b+c?"STRIKE":"COASTAL";}
     private int weighted(java.util.Random random,String a,String b,String c){double total=get(a)+get(b)+get(c);if(total<=0)return 0;double pick=random.nextDouble()*total;return pick<get(a)?0:pick<get(a)+get(b)?1:2;}
+    // A legacy single continent saved the old six-town ceiling even at defaults.
+    void mainlandDefaults(CompoundTag t){
+        if(t.getInt("cfg_ver")<5 && get("towns_per_zone")==6d) values.put("towns_per_zone",16d);
+    }
     public void load(CompoundTag t){
         for(String k:DEFAULTS.keySet())if(t.contains(k)&&validValue(k,t.getDouble(k)))values.put(k,t.getDouble(k));
         // 10-19: real TAOV aircraft appear within 1800 blocks (user); saves still on the old 3000/3600 defaults move over.

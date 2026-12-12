@@ -68,8 +68,30 @@ final class CampaignCityFarWork {
 
     boolean claim(ServerLevel level, long key) {
         if (heldLevel != level || held != key || secondHeld != Long.MIN_VALUE || !shapeHeld.isEmpty()) { release(level); heldLevel = level; held = key; }
+        // Resident chunks need no new generation request. Recheck on every slice, never retain a chunk object.
+        if (construction && !remoteLease && resident(level,key)) return true;
         remoteLease = true;
         return lease.prepare(level, key);
+    }
+
+    private static boolean resident(ServerLevel l,long key){
+        int x=ChunkPos.getX(key),z=ChunkPos.getZ(key);
+        return CampaignConstruction.valid(l,x,z) && l.getChunkSource().getChunkNow(x,z)!=null;
+    }
+    // One small batch, then yield ownership to roads and other cities. The backend still admits one FULL request.
+    private boolean captureChunk(ServerLevel l){
+        long current=window.key(chunkIndex);
+        if(!construction || !CampaignConstruction.citySpare(l)) return claim(l,current);
+        if(heldLevel!=l || held!=current) { release(l);heldLevel=l;held=current; }
+        if(!remoteLease && resident(l,current))return true;
+        remoteLease=true;
+        boolean ready=lease.prepare(l,current);
+        int end=Math.min(window.chunks(),(chunkIndex/4+1)*4);
+        for(int i=chunkIndex+1;i<end;i++){
+            long next=window.key(i);
+            if(!resident(l,next))lease.prepare(l,next);
+        }
+        return ready;
     }
 
     void pause(ServerLevel level) { if (remoteLease) release(level); }
@@ -87,7 +109,7 @@ final class CampaignCityFarWork {
     /** Reads the same real columns as the near-city path. Returns true only after the entire rectangle is captured. */
     boolean snapshot(ServerLevel level, CampaignCityWork work) {
         if (chunkIndex >= window.chunks()) return true;
-        if (!claim(level, window.key(chunkIndex))) return false;
+        if (!captureChunk(level)) return false;
         CampaignRoadGround ground = new CampaignRoadGround(level);
         BlockPos.MutableBlockPos pos = work.pos;
         long started = System.nanoTime();
@@ -104,7 +126,12 @@ final class CampaignCityFarWork {
             work.heights.set(x, z, floor - 1, water);
             columnAt++; work.snapX++; count++;
         }
-        if (columnAt == window.cells(chunkIndex)) { release(level); columnAt = 0; chunkIndex++; }
+        if (columnAt == window.cells(chunkIndex)) {
+            columnAt=0;chunkIndex++;
+            if(construction && remoteLease && chunkIndex<window.chunks() && chunkIndex%4!=0 && CampaignConstruction.citySpare(level)){
+                lease.release(held);held=window.key(chunkIndex);
+            } else release(level);
+        }
         return chunkIndex == window.chunks();
     }
 
@@ -123,7 +150,8 @@ final class CampaignCityFarWork {
         CampaignRoadGround ground = new CampaignRoadGround(level);
         long started = System.nanoTime();
         int count = 0;
-        while (verifyAt < indices.length && count < 256 && (count == 0 || System.nanoTime() - started < SLICE_NANOS)) {
+        int limit=construction && CampaignConstruction.citySpare(level)?1024:256;
+        while (verifyAt < indices.length && count < limit && (count == 0 || System.nanoTime() - started < SLICE_NANOS)) {
             int i = indices[verifyAt++]; count++; work.verifyAt++;
             if (ground.classify(work.ox[i], work.oy[i], work.oz[i]) != RoadGroundProbe.KEEP) continue;
             work.pos.set(work.ox[i], work.oy[i], work.oz[i]);

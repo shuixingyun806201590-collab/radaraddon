@@ -320,7 +320,7 @@ public final class CitySiting {
     }
 
     /** Siting needs any dry approach; its later entry selection still compares all original directions. */
-    private static boolean hasDryWay(CityTerrain t, int x, int z, int radius) {
+    static boolean hasDryWay(CityTerrain t, int x, int z, int radius) {
         for (int k = 0; k < 8; k++)
             if (ray(t, x, z, k * Math.PI / 4, radius + TOWN_WAY_IN) < Double.POSITIVE_INFINITY) return true;
         return false;

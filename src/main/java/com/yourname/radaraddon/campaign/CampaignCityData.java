@@ -18,7 +18,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 public final class CampaignCityData extends SavedData {
     static final int ZONES = CampaignRoadData.ZONES;
     /** CITY-31: the most cities a zone holds (the config's towns_per_zone may ask fewer), and the places for them all. */
-    static final int PER_ZONE = 6, SLOTS = ZONES * PER_ZONE;
+    static final int PER_ZONE = 16, SLOTS = ZONES * PER_ZONE;
     /** none → sited → building (planned on its snapshot, virtual run done) → built; undone after /campaign cities undo. */
     static final int NONE = 0, SITED = 1, BUILDING = 3, BUILT = 4, UNDONE = 5;
     static final String[] STATES = {"无", "已选址", "", "施工中", "已建成", "已拆除"};
