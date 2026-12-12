@@ -96,4 +96,3 @@ java=java.replace('__GATE__',java_block(density,'private static final class Bran
 with tempfile.TemporaryDirectory() as td:
     cp=compile_probe(Path(td)/'classes',[],{'RegionProbe':java})
     print(run(['java','-ea','-cp',str(cp),'RegionProbe']).stdout)
-
