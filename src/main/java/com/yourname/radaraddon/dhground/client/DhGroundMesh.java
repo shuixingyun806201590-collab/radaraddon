@@ -2651,7 +2651,7 @@ public final class DhGroundMesh {
 	/** The loaded chunks' area about the camera now, blocks {x0, x1, z0, z1} (the client's view distance in whole chunks). */
 	static double[] loadedBox() {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.gameRenderer == null || mc.gameRenderer.getMainCamera() == null) return new double[] {1, 0, 1, 0};
+		if (DhGroundFlightRadius.suspended() || mc.gameRenderer == null || mc.gameRenderer.getMainCamera() == null) return new double[] {1, 0, 1, 0};
 		Vec3 c = mc.gameRenderer.getMainCamera().getPosition();
 		int rd = DhGroundFlightRadius.effective(), cx = (int) Math.floor(c.x / 16), cz = (int) Math.floor(c.z / 16);
 		return new double[] {(cx - rd) * 16.0, (cx + rd + 1) * 16.0, (cz - rd) * 16.0, (cz + rd + 1) * 16.0};
