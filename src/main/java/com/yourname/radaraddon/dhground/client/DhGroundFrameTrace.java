@@ -4,6 +4,7 @@ import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.util.List;
 import java.util.Locale;
+import com.yourname.radaraddon.debug.CombatPerfProbe;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 
@@ -25,7 +26,10 @@ final class DhGroundFrameTrace {
 	/** Stage stamps kept: sky (start), solid, translucent, level end. */
 	private static final int S_SOLID = 0, S_TRANS = 1, S_LEVEL = 2, STAGES = 3;
 	private static final int C_START = 0, C_WHOLE = 1, C_STAGE = 2, C_PART = C_STAGE + STAGES, C_GC_N = C_PART + DhGroundFrameClock.ALL, C_GC_MS = C_GC_N + 1,
-		C_SERVER = C_GC_MS + 1, C_MESH = C_SERVER + 1, C_LANDING=C_MESH+1, C_TAIL=C_LANDING+8, C_FLIGHT=C_TAIL+DhGroundFrameTail.WIDTH, C_HEAP=C_FLIGHT+DhGroundMesh.FLIGHT_TRACE_WIDTH, C_COMBAT=C_HEAP+1, C_LIGHT=C_COMBAT+com.yourname.radaraddon.debug.CombatPerfProbe.WIDTH, W=C_LIGHT+com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_WIDTH;
+		C_SERVER = C_GC_MS + 1, C_MESH = C_SERVER + 1, C_LANDING=C_MESH+1, C_TAIL=C_LANDING+8, C_FLIGHT=C_TAIL+DhGroundFrameTail.WIDTH, C_HEAP=C_FLIGHT+DhGroundMesh.FLIGHT_TRACE_WIDTH, C_COMBAT=C_HEAP+1, C_LIGHT=C_COMBAT+com.yourname.radaraddon.debug.CombatPerfProbe.WIDTH, C_GPU=C_LIGHT+com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_WIDTH, C_EXTRA=C_GPU+3, W=C_EXTRA+5;
+    private static final long[] extra=new long[3];
+    private static long allocStart;
+    private static final long[] discarded=new long[com.yourname.radaraddon.debug.CombatPerfProbe.WIDTH];
 	private static long[] rows;
 	private static int n;
 	private static boolean on, manual;
@@ -35,14 +39,14 @@ final class DhGroundFrameTrace {
 	static String startManual(boolean stacks) {
 		if(on || DhGroundSelfCheck.running()) return "[DhGround] a frame trace is already running";
 		if(Minecraft.getInstance().level==null) return "[DhGround] enter a world before tracing";
-		start(); manual=true;
+		start(); manual=true; FlightGpuTrace.start();
 		DhGroundSeatedPlayerAudit.start(t0);
 		if(stacks) { sampler=new DhGroundStallSampler(Thread.currentThread(),t0); sampler.start(); }
 		return "[DhGround] frame trace started"+(stacks?" with opt-in slow-frame stacks":"")+"; fly normally, then /radar_farmesh trace stop";
 	}
 	static String stopManual() {
 		if(!manual) return "[DhGround] no manual trace running";
-		stop(); manual=false;
+		FlightGpuTrace.stop(rows); stop(); manual=false;
 		DhGroundSeatedPlayerAudit.stop();
 		String name="farmesh-flight-"+System.currentTimeMillis();
 		try {
@@ -86,15 +90,23 @@ final class DhGroundFrameTrace {
 	static void stage(RenderLevelStageEvent.Stage st) {
 		if (!on || frameStart == 0) return;
 		int s = st == RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS ? S_SOLID : st == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS ? S_TRANS : st == RenderLevelStageEvent.Stage.AFTER_LEVEL ? S_LEVEL : -1;
-		if (s >= 0 && STAMP[s] < 0) STAMP[s] = System.nanoTime() - frameStart;
+		int k=st==RenderLevelStageEvent.Stage.AFTER_ENTITIES?0:st==RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES?1:st==RenderLevelStageEvent.Stage.AFTER_PARTICLES?2:-1;
+        if(k>=0 && extra[k]<0)extra[k]=System.nanoTime()-frameStart;
+        if (s >= 0 && STAMP[s] < 0) STAMP[s] = System.nanoTime() - frameStart;
 	}
 
 	/** AFTER_SKY: the frame before is over (its parts in partNow, before DhGroundFrameClock clears them); t is now. */
 	static void frame(long t, long[] partNow, boolean paused) {
 		if (!on) return;
-		if (frameStart != 0 && !paused) {
+		long allocated=DhGroundFrameClock.threadAllocated();
+        if (frameStart != 0 && (!paused || manual)) {
 			int o = (n % CAP) * W;
-			com.yourname.radaraddon.debug.CombatPerfProbe.drain(rows,o+C_COMBAT);
+			java.util.Arrays.fill(rows,o+C_GPU,o+C_EXTRA,-1L);
+            FlightGpuTrace.boundary(rows,o+C_GPU);
+            System.arraycopy(extra,0,rows,o+C_EXTRA,3);
+            rows[o+C_EXTRA+3]=allocated>=allocStart && allocStart>=0?allocated-allocStart:-1;
+            rows[o+C_EXTRA+4]=paused?1:0;
+            com.yourname.radaraddon.debug.CombatPerfProbe.drain(rows,o+C_COMBAT);
 			com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.traceLighting(rows,o+C_LIGHT);
 			rows[o + C_START] = frameStart - t0;
 			rows[o + C_WHOLE] = t - frameStart;
@@ -114,12 +126,16 @@ final class DhGroundFrameTrace {
 			Runtime rt = Runtime.getRuntime();
 			rows[o + C_HEAP] = (rt.totalMemory() - rt.freeMemory()) >> 20;
 			n++;
-		} else if(paused) {
-			gcN=gcCount(); gcMs=gcTime();
+		} else {
+            FlightGpuTrace.boundary(rows,-1);
+            com.yourname.radaraddon.debug.CombatPerfProbe.drain(discarded,0);
+            gcN=gcCount(); gcMs=gcTime();
 		}
-		frameStart = t;
+		allocStart=allocated;
+        java.util.Arrays.fill(extra,-1L);
+        frameStart = t;
 		DhGroundFrameTail.boundary(t);
-		if(sampler!=null) sampler.boundary(paused ? 0 : t);
+		if(sampler!=null) sampler.boundary(t);
 		java.util.Arrays.fill(STAMP, -1);
 	}
 
@@ -218,6 +234,7 @@ final class DhGroundFrameTrace {
 				singleN * 1e9 / singleSum, q(clean, .99), low(clean, .01), clean[singleN - 1] / 1e6, singleOver100));
 		}
 		b.append("Tail CSV: stage offsets are relative to AFTER_SKY, flip/poll are overlapping durations, CPU is render-thread CPU time; blanks mean missing hooks. AFTER_LEVEL LOWEST is not a guarantee of no subsequent listeners.\n");
+        appendCombatWindows(b,m);
 		b.append("slowest 20 (t s from start, whole ms | sky>solid(incl. DH) solid>transl transl>end, ms | this mod: ");
 		for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(p == 0 ? "" : ", ").append(DhGroundFrameClock.NAMES[p]);
 		b.append(" ms | GC n/ms | server tick ms | mesh):\n");
@@ -242,10 +259,49 @@ final class DhGroundFrameTrace {
 	}
 
 	/** Every frame, one line each, for the bench and the user to send back. */
-	static String csv() {
+    private static void appendCombatWindows(StringBuilder b,int m) {
+        b.append("FX windows: single flip/poll intervals only. Nested timings overlap. GPU spans include idle. -1 means unavailable.\n");
+        byte[] groups=new byte[m];
+        long last=-1;
+        int gaps=0;
+        for(int i=0;i<m;i++){
+            if(at(i,C_EXTRA+4)!=0){gaps++;last=-1;groups[i]=-1;continue;}
+            long t=at(i,C_START);
+            if(at(i,C_COMBAT+CombatPerfProbe.PAC_EVENTS)>0 || at(i,C_COMBAT+CombatPerfProbe.CLIENT_FX_CALLS)>0){
+                last=t+at(i,C_WHOLE);
+                for(int j=i-1;j>=0 && groups[j]==0 && t-at(j,C_START)-at(j,C_WHOLE)<=500_000_000L;j--)groups[j]=1;
+            }
+            if(last>=0 && t-last<=500_000_000L)groups[i]=2;
+        }
+        b.append("Intervals >=2s (pause or stall, excluded from windows): ").append(gaps).append('\n');
+        String[] names={"other","before_500ms","event_to_500ms"};
+        for(int group=0;group<3;group++){
+            long total=0,hud=0,icons=0,models=0,gpu=0,server=0;
+            long[] times=new long[m];
+            int size=0,valid=0;
+            for(int i=0;i<m;i++){
+                long dt=at(i,C_WHOLE);
+                if(group!=groups[i] || dt<=0 || at(i,C_TAIL+7)!=1 || at(i,C_TAIL+8)!=1)continue;
+                times[size++]=dt;
+                total+=dt;
+                hud+=at(i,C_COMBAT+CombatPerfProbe.HMD_NS);
+                icons+=at(i,C_COMBAT+CombatPerfProbe.ICON_NS);
+                models+=at(i,C_COMBAT+CombatPerfProbe.MODEL_NS);
+                server=Math.max(server,at(i,C_COMBAT+CombatPerfProbe.SERVER_TICK_MAX_NS));
+                if(at(i,C_GPU)>=0){gpu+=at(i,C_GPU);valid++;}
+            }
+            if(size==0){b.append(names[group]).append(" no samples\n");continue;}
+            times=java.util.Arrays.copyOf(times,size);
+            java.util.Arrays.sort(times);
+            b.append(String.format(Locale.ROOT,"%s n=%d Hz=%.1f low1=%.1f p99_ms=%.2f mean_ms[hmd=%.2f icons=%.2f models=%.2f gpu_interval=%.2f (%d)] max_integrated_tick_ms=%.2f%n",
+                names[group],size,size*1e9/total,low(times,.01),q(times,.99),hud/1e6/size,icons/1e6/size,models/1e6/size,valid==0?-1:gpu/1e6/valid,valid,server/1e6));
+        }
+    }
+
+    static String csv() {
 		StringBuilder b = new StringBuilder("t_ms,whole_ms,solid_ms,transl_ms,level_ms");
 		for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(',').append(DhGroundFrameClock.NAMES[p].replace(' ', '_')).append("_ms");
-		b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies,level_event_end_ms,render_end_begin_ms,render_end_done_ms,next_render_start_begin_ms,next_render_start_done_ms,flip_ms,poll_ms,flip_calls,poll_calls,render_thread_cpu_ms,level_end_events,low_cruise,cruise_pressure,colour_pending,ready_parts,truth_pending,requests_held_total,build_held_total,slow_flush_total,fence_busy_total,heap_used_mb,").append(com.yourname.radaraddon.debug.CombatPerfProbe.CSV).append(',').append(com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_CSV).append('\n');
+		b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies,level_event_end_ms,render_end_begin_ms,render_end_done_ms,next_render_start_begin_ms,next_render_start_done_ms,flip_ms,poll_ms,flip_calls,poll_calls,render_thread_cpu_ms,level_end_events,low_cruise,cruise_pressure,colour_pending,ready_parts,truth_pending,requests_held_total,build_held_total,slow_flush_total,fence_busy_total,heap_used_mb,").append(com.yourname.radaraddon.debug.CombatPerfProbe.CSV).append(',').append(com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_CSV).append(",gpu_interval_ns,gpu_sky_level_ns,gpu_level_render_end_ns,after_entities_ns,after_block_entities_ns,after_particles_ns,render_alloc_bytes,gap_2s").append('\n');
 		int m = frames();
 		for (int i = 0; i < m; i++) {
 			b.append(String.format(Locale.ROOT, "%.3f,%.3f", at(i, C_START) / 1e6, at(i, C_WHOLE) / 1e6));
@@ -271,6 +327,7 @@ final class DhGroundFrameTrace {
 			b.append(',').append(at(i,C_HEAP));
 			for(int k=0;k<com.yourname.radaraddon.debug.CombatPerfProbe.WIDTH;k++) b.append(',').append(at(i,C_COMBAT+k));
 			for(int k=0;k<com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_WIDTH;k++) b.append(',').append(at(i,C_LIGHT+k));
+            for(int k=C_GPU;k<W;k++) b.append(',').append(at(i,k));
 			b.append('\n');
 		}
 		return b.toString();

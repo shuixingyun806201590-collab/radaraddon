@@ -57,6 +57,13 @@ public final class AirborneHmdHud {
                               int flashTicks, int rej, long bitUntilMs,
                               boolean altUi, int mx, int my) {
         if (mc.player == null || mc.level == null || radarPos == null) return;
+        long hmdStart = com.yourname.radaraddon.debug.CombatPerfProbe.start();
+        try { renderMeasured(g,mc,radarPos,flashTicks,rej,bitUntilMs,altUi,mx,my); }
+        finally { com.yourname.radaraddon.debug.CombatPerfProbe.end(com.yourname.radaraddon.debug.CombatPerfProbe.HMD_NS,hmdStart); }
+    }
+
+    private static void renderMeasured(GuiGraphics g, Minecraft mc, BlockPos radarPos,
+                              int flashTicks, int rej, long bitUntilMs, boolean altUi, int mx, int my) {
         Font font = mc.font;
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();

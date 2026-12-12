@@ -41,6 +41,8 @@ public final class SamNode {
  }
  public void draw(PoseStack p,VertexConsumer out,int light,int overlay,int mask,float[] ages){draw(p,out,light,overlay,mask,ages,false);}
  public void draw(PoseStack p,VertexConsumer out,int light,int overlay,int mask,float[] ages,boolean icon){
+  List<float[]> visible=icon&&iconQuads!=null?iconQuads:quads;
+  if(visible.isEmpty()&&children.isEmpty())return;
   if(cell>=0&&missile&&(mask&(1<<cell))==0)return;
   float age=cell>=0&&ages!=null?ages[cell]:-1;
   SamTrack[] a=age>=0?launch:ready;float t=Math.max(0,age)/20;
@@ -49,12 +51,14 @@ public final class SamNode {
   float sx=a[2].sample(t,0,1),sy=a[2].sample(t,1,1),sz=a[2].sample(t,2,1);
   if(Math.min(sx,Math.min(sy,sz))<.001)return;
   p.pushPose();p.translate(pivot[0]+a[0].sample(t,0,0),pivot[1]+a[0].sample(t,1,0),pivot[2]+a[0].sample(t,2,0));
-  p.mulPose(Axis.ZP.rotationDegrees(rotation[2]+a[1].sample(t,2,0)));
-  p.mulPose(Axis.YP.rotationDegrees(rotation[1]+a[1].sample(t,1,0)));
-  p.mulPose(Axis.XP.rotationDegrees(rotation[0]+a[1].sample(t,0,0)));
-  p.scale(sx,sy,sz);p.translate(-pivot[0],-pivot[1],-pivot[2]);
+  float rz=rotation[2]+a[1].sample(t,2,0),ry=rotation[1]+a[1].sample(t,1,0),rx=rotation[0]+a[1].sample(t,0,0);
+  if(rz!=0)p.mulPose(Axis.ZP.rotationDegrees(rz));
+  if(ry!=0)p.mulPose(Axis.YP.rotationDegrees(ry));
+  if(rx!=0)p.mulPose(Axis.XP.rotationDegrees(rx));
+  if(sx!=1||sy!=1||sz!=1)p.scale(sx,sy,sz);
+  p.translate(-pivot[0],-pivot[1],-pivot[2]);
   var pose=p.last();
-  SamMeshVertices.draw(icon&&iconQuads!=null?iconQuads:quads,pose,out,light,overlay);
+  SamMeshVertices.draw(visible,pose,out,light,overlay);
   for(SamNode child:children)child.draw(p,out,light,overlay,mask,ages,icon);
   p.popPose();
  }

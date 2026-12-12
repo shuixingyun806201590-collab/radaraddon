@@ -5,8 +5,11 @@ import java.util.concurrent.atomic.AtomicLongArray;
 /** Opt-in counters on the frame trace clock. No files, stack walks or allocations on the hot path. */
 public final class CombatPerfProbe {
     public static final int SERVER_BURST_NS=0, SERVER_BURST_CALLS=1, SAM_EVENTS=2,
-            CLIENT_FX_NS=3, CLIENT_FX_CALLS=4, STORES_NS=5, ICON_NS=6, SHOCK_NS=7, PAC_EVENTS=8, PAC_SELF_DESTRUCTS=9, WIDTH=10;
-    public static final String CSV="combat_server_burst_ns,combat_server_burst_calls,combat_sam_events,combat_client_fx_ns,combat_client_fx_calls,combat_stores_ns,combat_icon_ns,combat_shock_ns,combat_pac_events,combat_pac_self_destructs";
+            CLIENT_FX_NS=3, CLIENT_FX_CALLS=4, STORES_NS=5, ICON_NS=6, SHOCK_NS=7, PAC_EVENTS=8, PAC_SELF_DESTRUCTS=9, HMD_NS=10, ICON_COUNT=11, MODEL_NS=12, MODEL_COUNT=13,
+            CLIENT_TICK_NS=14, CLIENT_TICKS=15, SERVER_TICK_MAX_NS=16, SERVER_TICKS=17,
+            CHUNK_LOADS=18, CHUNK_UNLOADS=19, WIDTH=20;
+    public static final String CSV="combat_server_burst_ns,combat_server_burst_calls,combat_sam_events,combat_client_fx_ns,combat_client_fx_calls,combat_stores_ns,combat_icon_ns,combat_shock_ns,combat_pac_events,combat_pac_self_destructs"
+            +",hmd_ns,icon_count,launcher_model_ns,launcher_model_count,client_tick_ns,client_ticks,integrated_tick_max_ns,integrated_ticks,client_chunk_loads,client_chunk_unloads";
     private static final AtomicLongArray VALUES=new AtomicLongArray(WIDTH);
     private static volatile boolean enabled;
     private CombatPerfProbe() {}
@@ -18,6 +21,11 @@ public final class CombatPerfProbe {
     public static long start() { return enabled ? System.nanoTime() : 0L; }
     public static void end(int metric,long start) {
         if(start!=0L && enabled) VALUES.addAndGet(metric,System.nanoTime()-start);
+    }
+    public static void max(int metric,long elapsed) {
+        if(!enabled) return;
+        long old=VALUES.get(metric);
+        while(elapsed>old && !VALUES.compareAndSet(metric,old,elapsed)) old=VALUES.get(metric);
     }
     public static void count(int metric) { if(enabled) VALUES.incrementAndGet(metric); }
     public static void drain(long[] row,int offset) {

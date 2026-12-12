@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.dhground.client;
 
+import com.yourname.radaraddon.debug.CombatPerfProbe;
+import net.minecraftforge.event.level.ChunkEvent;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
 import java.util.Arrays;
@@ -18,11 +20,40 @@ public final class DhGroundFrameTail {
     static final int WIDTH=11;
     private static final long[] stamps=new long[5];
     private static final ThreadMXBean MX=ManagementFactory.getThreadMXBean();
-    private static boolean active;
+    private static volatile boolean active;
+    private static long clientStart,serverStart;
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
+    public static void clientTick(TickEvent.ClientTickEvent e) {
+        if(!active)return;
+        if(e.phase==TickEvent.Phase.START) clientStart=System.nanoTime();
+        else if(clientStart!=0) {
+            CombatPerfProbe.end(CombatPerfProbe.CLIENT_TICK_NS,clientStart);
+            CombatPerfProbe.count(CombatPerfProbe.CLIENT_TICKS);
+            clientStart=0;
+        }
+    }
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
+    public static void serverTick(TickEvent.ServerTickEvent e) {
+        if(!active)return;
+        if(e.phase==TickEvent.Phase.START) serverStart=System.nanoTime();
+        else if(serverStart!=0) {
+            CombatPerfProbe.max(CombatPerfProbe.SERVER_TICK_MAX_NS,System.nanoTime()-serverStart);
+            CombatPerfProbe.count(CombatPerfProbe.SERVER_TICKS);
+            serverStart=0;
+        }
+    }
+    @SubscribeEvent public static void load(ChunkEvent.Load e) {
+        if(active && e.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel)
+            CombatPerfProbe.count(CombatPerfProbe.CHUNK_LOADS);
+    }
+    @SubscribeEvent public static void unload(ChunkEvent.Unload e) {
+        if(active && e.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel)
+            CombatPerfProbe.count(CombatPerfProbe.CHUNK_UNLOADS);
+    }
     private static Thread owner;
     private static long sky,flipStart,pollStart,flip,poll,flipN,pollN,cpu0,levelN;
     private DhGroundFrameTail() {}
-    static void start() { owner=Thread.currentThread(); active=true; boundary(0); }
+    static void start() { owner=Thread.currentThread(); clientStart=serverStart=0; active=true; boundary(0); }
     static void stop() { active=false; owner=null; }
     private static boolean valid() { return active && sky!=0 && Thread.currentThread()==owner; }
     private static long cpu() {
@@ -37,7 +68,7 @@ public final class DhGroundFrameTail {
     }
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void levelEnd(RenderLevelStageEvent e) {
-        if(valid() && e.getStage()==RenderLevelStageEvent.Stage.AFTER_LEVEL) { levelN++; mark(0); }
+        if(valid() && e.getStage()==RenderLevelStageEvent.Stage.AFTER_LEVEL) { levelN++; mark(0); FlightGpuTrace.mark(1); }
     }
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void tickHigh(TickEvent.RenderTickEvent e) {
@@ -45,7 +76,7 @@ public final class DhGroundFrameTail {
     }
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void tickLow(TickEvent.RenderTickEvent e) {
-        if(e.phase==TickEvent.Phase.END) mark(2); else mark(4);
+        if(e.phase==TickEvent.Phase.END) { mark(2); if(valid()) FlightGpuTrace.mark(2); } else mark(4);
     }
     public static void flipBegin() { if(valid()) flipStart=System.nanoTime(); }
     public static void flipEnd() {

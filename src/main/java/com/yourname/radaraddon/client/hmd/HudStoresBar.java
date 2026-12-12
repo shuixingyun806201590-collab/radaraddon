@@ -147,55 +147,78 @@ public final class HudStoresBar {
         if (selectedRack == null) select(selected);
 
         int plateCol = HmdSymbology.withAlpha(0xFF08140C, alpha * 0.08f);
-        g.fill(L.x, L.y, L.x + L.w, L.y + L.h, plateCol);
-        HmdSymbology.corners(g, L.x, L.y, L.w, L.h, 7,
-                HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.45f));
+        // Batch separate layers, preserving vanilla lighting and clipping for each live icon.
+        g.drawManaged(() -> {
+            g.fill(L.x, L.y, L.x + L.w, L.y + L.h, plateCol);
+            HmdSymbology.corners(g, L.x, L.y, L.w, L.h, 7,
+                    HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.45f));
 
+            for (int i = 0; i < groups.size(); i++) {
+                StoresVisuals.Group gp = groups.get(i);
+                int col = i % cols;
+                int row = i / cols;
+                int x = L.x + plate + col * (tileW + gap);
+                int y = L.y + 3 + row * (tileH + gap);
+                int x1 = x + tileW;
+                int y1 = y + tileH;
+                boolean on = gp.contains(selected);
+                boolean hover = showButtons && mx >= x && mx < x1 && my >= y && my < y1;
+                if (on) {
+                    g.fill(x, y, x1, y1, HmdSymbology.withAlpha(0xFF1A4A28, alpha * 0.18f));
+                } else if (hover) {
+                    g.fill(x, y, x1, y1, HmdSymbology.withAlpha(0xFF143820, alpha * 0.12f));
+                }
+                if (on) {
+                    HmdSymbology.corners(g, x, y, tileW, tileH, 6,
+                            HmdSymbology.withAlpha(HmdSymbology.WHITE, alpha));
+                    int mid = x + tileW / 2;
+                    g.fill(mid - 3, y - 3, mid + 4, y + 1, HmdSymbology.withAlpha(HmdSymbology.WHITE, alpha));
+                } else if (!gp.loaded()) {
+                    HmdSymbology.corners(g, x, y, tileW, tileH, 4,
+                            HmdSymbology.withAlpha(HmdSymbology.DIM, alpha * 0.9f));
+                } else {
+                    g.fill(x, y, x1, y + 1, HmdSymbology.withAlpha(HmdSymbology.DIM, alpha * 0.6f));
+                    g.fill(x, y1 - 1, x1, y1, HmdSymbology.withAlpha(HmdSymbology.DIM, alpha * 0.6f));
+                }
+                L.hits.add(new HudStoresHit(gp.selectIndex(), x, y, x1, y1));
+            }
+        });
         for (int i = 0; i < groups.size(); i++) {
             StoresVisuals.Group gp = groups.get(i);
             int col = i % cols;
             int row = i / cols;
             int x = L.x + plate + col * (tileW + gap);
             int y = L.y + 3 + row * (tileH + gap);
-            int x1 = x + tileW;
-            int y1 = y + tileH;
-            boolean on = gp.contains(selected);
-            boolean hover = showButtons && mx >= x && mx < x1 && my >= y && my < y1;
-            if (on) {
-                g.fill(x, y, x1, y1, HmdSymbology.withAlpha(0xFF1A4A28, alpha * 0.18f));
-            } else if (hover) {
-                g.fill(x, y, x1, y1, HmdSymbology.withAlpha(0xFF143820, alpha * 0.12f));
-            }
-            int colc = colorOf(gp, alpha);
-            if (on) {
-                HmdSymbology.corners(g, x, y, tileW, tileH, 6,
-                        HmdSymbology.withAlpha(HmdSymbology.WHITE, alpha));
-                int mid = x + tileW / 2;
-                g.fill(mid - 3, y - 3, mid + 4, y + 1, HmdSymbology.withAlpha(HmdSymbology.WHITE, alpha));
-            } else if (!gp.loaded()) {
-                HmdSymbology.corners(g, x, y, tileW, tileH, 4,
-                        HmdSymbology.withAlpha(HmdSymbology.DIM, alpha * 0.9f));
-            } else {
-                g.fill(x, y, x1, y + 1, HmdSymbology.withAlpha(HmdSymbology.DIM, alpha * 0.6f));
-                g.fill(x, y1 - 1, x1, y1, HmdSymbology.withAlpha(HmdSymbology.DIM, alpha * 0.6f));
-            }
             int ix = x + (tileW - icon) / 2;
             int iy = y + pad;
             StoresVisuals.blitIcon(g, gp.kind(), ix, iy, icon, !gp.loaded());
-            if (gp.ammo() > 1) {
-                String cnt = "x" + gp.ammo();
-                int cw = Math.round(font.width(cnt) * 0.7f);
-                int bx = x1 - cw - 3;
-                int by = y + 2;
-                HmdSymbology.textScaled(g, font, cnt, bx, by, colc, 0.7f);
-            }
-            AirbornePylonSnap sample = pylons.get(gp.selectIndex());
-            String tag = gp.call() != null && !gp.call().isEmpty() ? gp.call() : sample.hudTag();
-            StoresVisuals.blitTag(g, font, tag, x + tileW / 2, iy + icon + 1, colc);
-            g.drawManaged(() -> StoresLoadGlyphs.draw(g, font, x + 3, y1 - pipH - 1, tileW - 6, pipH, gp.kind(),
-                    gp.armingPct(), gp.ready(), gp.tubes(), gp.fuelPct(), gp.fuelTgt(), alpha, false));
-            L.hits.add(new HudStoresHit(gp.selectIndex(), x, y, x1, y1));
         }
+        g.drawManaged(() -> {
+            for (int i = 0; i < groups.size(); i++) {
+                StoresVisuals.Group gp = groups.get(i);
+                int col = i % cols;
+                int row = i / cols;
+                int x = L.x + plate + col * (tileW + gap);
+                int y = L.y + 3 + row * (tileH + gap);
+                int x1 = x + tileW;
+                int y1 = y + tileH;
+                int colc = colorOf(gp, alpha);
+                int iy = y + pad;
+                if (gp.ammo() > 1) {
+                    String cnt = "x" + gp.ammo();
+                    int cw = Math.round(font.width(cnt) * 0.7f);
+                    int bx = x1 - cw - 3;
+                    int by = y + 2;
+                    HmdSymbology.textScaled(g, font, cnt, bx, by, colc, 0.7f);
+                }
+                AirbornePylonSnap sample = pylons.get(gp.selectIndex());
+                String tag = gp.call() != null && !gp.call().isEmpty() ? gp.call() : sample.hudTag();
+                StoresVisuals.blitTag(g, font, tag, x + tileW / 2, iy + icon + 1, colc);
+                StoresLoadGlyphs.draw(g, font, x + 3, y1 - pipH - 1, tileW - 6, pipH, gp.kind(),
+                        gp.armingPct(), gp.ready(), gp.tubes(), gp.fuelPct(), gp.fuelTgt(), alpha, false);
+            }
+        });
+
 
         StoresVisuals.Group curG = groups.get(StoresVisuals.groupIndexOf(groups, selected));
         int fy = L.y + L.h - footH - 1;

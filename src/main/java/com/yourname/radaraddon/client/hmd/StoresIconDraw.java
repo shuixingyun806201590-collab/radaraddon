@@ -25,6 +25,7 @@ final class StoresIconDraw {
     static void draw(GuiGraphics g, ItemStack stack, int x, int y, int size, boolean dim) {
         if (stack == null || stack.isEmpty()) return;
         long measured=com.yourname.radaraddon.debug.CombatPerfProbe.start();
+        if(measured!=0) com.yourname.radaraddon.debug.CombatPerfProbe.count(com.yourname.radaraddon.debug.CombatPerfProbe.ICON_COUNT);
         try {
         // Preserve exact per-slot clipping, dynamic frame, vanilla renderer and
         // dim overlay. Only redundant *outer* state calls are eliminated.

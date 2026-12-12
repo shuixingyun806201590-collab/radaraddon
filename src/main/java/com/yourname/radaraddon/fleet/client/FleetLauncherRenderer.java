@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.fleet.client;
 
 import com.yourname.radaraddon.aam.RackVisualShift;
+import com.yourname.radaraddon.debug.CombatPerfProbe;
 import com.yourname.radaraddon.fleet.*;
 import net.minecraft.client.renderer.blockentity.*;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -10,8 +11,10 @@ public class FleetLauncherRenderer implements BlockEntityRenderer<FleetLauncherB
  public FleetLauncherRenderer(BlockEntityRendererProvider.Context c){}
  @Override public void render(FleetLauncherBlockEntity be,float pt,PoseStack p,MultiBufferSource b,int light,int overlay){
   if(com.yourname.radaraddon.client.perf.GpuProbe.off(com.yourname.radaraddon.client.perf.GpuProbe.AB_LAUNCHERS))return;
+  long start=CombatPerfProbe.start();
+  if(start!=0)CombatPerfProbe.count(CombatPerfProbe.MODEL_COUNT);
   SamModels.lod(SamModels.far(p,LOD_DIST));
-  try{draw(be,pt,p,b,light,overlay);}finally{SamModels.lod(false);}
+  try{draw(be,pt,p,b,light,overlay);}finally{SamModels.lod(false);CombatPerfProbe.end(CombatPerfProbe.MODEL_NS,start);}
  }
  /** Beyond this many blocks launchers draw the icon mesh (10-24 hitch: launcher meshes were the main client cost of this mod). */
  static final double LOD_DIST=48;
