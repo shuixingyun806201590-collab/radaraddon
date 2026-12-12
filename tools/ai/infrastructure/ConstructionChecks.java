@@ -16,6 +16,17 @@ public final class ConstructionChecks {
  static void waitIssued(ServerLevel l,int n)throws Exception {long until=System.nanoTime()+2_000_000_000L;while(l.cache.issued<n&&System.nanoTime()<until)Thread.sleep(1);ok(l.cache.issued>=n,"async dispatcher issued");}
  public static void main(String[] args)throws Exception {
   ServerLevel l=new ServerLevel();UUID a=UUID.randomUUID(),b=UUID.randomUUID(),child=UUID.randomUUID();boolean ready=false;
+  ok(MainlandBudget.blocks(128,true)==4000 && MainlandBudget.blocks(128,false)==128,"idle throughput");
+  ok(MainlandBudget.blocks(64,true)==64 && MainlandBudget.blocks(4000,true)==4000,"custom budget");
+  ok(MainlandBudget.cityNanos(10,false,false)==20000000L && MainlandBudget.cityNanos(24,false,false)==14000000L,"headroom");
+  ok(MainlandBudget.cityNanos(25,false,false)==0 && MainlandBudget.cityNanos(Double.NaN,false,false)==0,"slow ticks");
+  ok(MainlandBudget.cityNanos(5,true,false)==0 && MainlandBudget.cityNanos(5,false,true)==0,"flight and focus");
+  ok(!CampaignConstruction.beginCities(l,false),"legacy region");
+  ok(CampaignConstruction.beginCities(l,true) && CampaignConstruction.cityWork(l),"active slice");
+  Thread.sleep(25);
+  ok(!CampaignConstruction.cityWork(l) && !CampaignConstruction.cityTurn(l,true),"shared deadline");
+  CampaignConstruction.endCities();
+  ok(!CampaignConstruction.moreCityWork(),"closed slice");
   for(int i=0;i<100&&!ready;i++){ready=CampaignConstruction.prepareBounds(l,a,-32,-32,63,63);CampaignConstruction.prepare(l,b,ChunkPos.asLong(100,100));tick(l,true);}
   ok(ready,"36-chunk footprint completes without player chunk");ok(l.cache.peak<=64,"bounded ready footprint");ok(!l.cache.loaded.contains(ChunkPos.asLong(100,100)),"second task waits fairly");
   long shared=ChunkPos.asLong(-2,-2),dependency=ChunkPos.asLong(5,5);

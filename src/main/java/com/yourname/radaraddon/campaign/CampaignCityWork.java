@@ -39,7 +39,7 @@ final class CampaignCityWork {
     boolean loaded;
     /** CITY-21: the plan's block indices in band order for the verify, and where each band's begin (one more entry at the end). */
     int[] vorder, vstart;
-    CompletableFuture<CityPlan> future;
+    CompletableFuture<Index> future;
     /** CITY-31: a town's own way in being worked out on the planner's thread (a town sited before CITY-31, no road to it). */
     CompletableFuture<int[]> entry;
     CityPlan plan;
@@ -51,7 +51,7 @@ final class CampaignCityWork {
      */
     boolean[] soft;
     final it.unimi.dsi.fastutil.longs.LongOpenHashSet softLeft = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
-    final Map<Long, int[]> byChunk = new HashMap<>();
+    Map<Long, int[]> byChunk = new HashMap<>();
     /** Chunks in build order (nearest a player first), refreshed every few seconds, not every tick. */
     List<Long> order = new ArrayList<>();
     long orderedAt = Long.MIN_VALUE;
@@ -100,33 +100,47 @@ final class CampaignCityWork {
     void clearPondWork() { releasePondDependencies(); ponds = new CampaignCityPonds(); }
 
     /** Takes the plan apart: arrays of its blocks, grouped by chunk, each chunk from the bottom up (foundations before roofs). */
-    void unpack(CityPlan p) {
-        plan = p;
-        int n = p.size();
-        int[] k = {0};
-        ox = new int[n]; oy = new int[n]; oz = new int[n]; oid = new int[n];
-        Map<String, Integer> pal = new HashMap<>();
-        for (int i = 0; i < p.palette.size(); i++) pal.put(p.palette.get(i), i);
-        p.forEach((x, y, z, id) -> { int i = k[0]++; ox[i] = x; oy[i] = y; oz[i] = z; oid[i] = pal.get(id); });
-        soft = new boolean[n];
-        if (!p.nature.isEmpty()) for (int i = 0; i < n; i++) soft[i] = p.nature.contains(CityPlan.cell(ox[i], oz[i]));
-        softLeft.clear();
-        boolean[] mod = new boolean[p.palette.size()];
-        int nf = 0;
-        for (int i = 0; i < mod.length; i++) mod[i] = !p.palette.get(i).startsWith("minecraft:");
-        for (int i = 0; i < n; i++) if (mod[oid[i]]) nf++;
-        fixtures = new long[nf];
-        for (int i = 0, f = 0; i < n; i++) if (mod[oid[i]]) fixtures[f++] = BlockPos.asLong(ox[i], oy[i], oz[i]);
-        Map<Long, List<Integer>> groups = new HashMap<>();
-        for (int i = 0; i < n; i++) groups.computeIfAbsent(ChunkPos.asLong(ox[i] >> 4, oz[i] >> 4), q -> new ArrayList<>()).add(i);
-        byChunk.clear();
-        for (Map.Entry<Long, List<Integer>> e : groups.entrySet()) {
-            List<Integer> idx = e.getValue();
-            idx.sort(java.util.Comparator.comparingInt(i -> oy[i]));
-            int[] list = new int[idx.size() + 1];
-            for (int q = 0; q < idx.size(); q++) list[q + 1] = idx.get(q);
-            byChunk.put(e.getKey(), list);
+    /** Private planner result. Never publish a partially populated index to the tick thread. */
+    static final class Index {
+        final CityPlan plan;
+        final int[] ox, oy, oz, oid;
+        final boolean[] soft;
+        final long[] fixtures;
+        final Map<Long, int[]> byChunk = new HashMap<>();
+        Index(CityPlan p) {
+            plan = p;
+            int n = p.size();
+            int[] k = {0};
+            ox = new int[n]; oy = new int[n]; oz = new int[n]; oid = new int[n];
+            Map<String, Integer> pal = new HashMap<>();
+            for (int i = 0; i < p.palette.size(); i++) pal.put(p.palette.get(i), i);
+            p.forEach((x, y, z, id) -> { int i = k[0]++; ox[i] = x; oy[i] = y; oz[i] = z; oid[i] = pal.get(id); });
+            soft = new boolean[n];
+            if (!p.nature.isEmpty()) for (int i = 0; i < n; i++) soft[i] = p.nature.contains(CityPlan.cell(ox[i], oz[i]));
+            boolean[] mod = new boolean[p.palette.size()];
+            int nf = 0;
+            for (int i = 0; i < mod.length; i++) mod[i] = !p.palette.get(i).startsWith("minecraft:");
+            for (int i = 0; i < n; i++) if (mod[oid[i]]) nf++;
+            fixtures = new long[nf];
+            for (int i = 0, f = 0; i < n; i++) if (mod[oid[i]]) fixtures[f++] = BlockPos.asLong(ox[i], oy[i], oz[i]);
+            Map<Long, List<Integer>> groups = new HashMap<>();
+            for (int i = 0; i < n; i++) groups.computeIfAbsent(ChunkPos.asLong(ox[i] >> 4, oz[i] >> 4), q -> new ArrayList<>()).add(i);
+            for (Map.Entry<Long, List<Integer>> e : groups.entrySet()) {
+                List<Integer> idx = e.getValue();
+                idx.sort(java.util.Comparator.comparingInt(i -> oy[i]));
+                int[] list = new int[idx.size() + 1];
+                for (int q = 0; q < idx.size(); q++) list[q + 1] = idx.get(q);
+                byChunk.put(e.getKey(), list);
+            }
         }
+    }
+
+    void unpack(CityPlan p) { install(new Index(p)); }
+    void install(Index data) {
+        plan = data.plan;
+        ox = data.ox; oy = data.oy; oz = data.oz; oid = data.oid;
+        soft = data.soft; fixtures = data.fixtures; softLeft.clear();
+        byChunk = data.byChunk;
         order = new ArrayList<>(byChunk.keySet());
         orderedAt = Long.MIN_VALUE;
         felling.clear();
@@ -163,7 +177,7 @@ final class CampaignCityWork {
                 // Do not force a synchronous chunk load merely to update a window or wall.
                 if (!shapeNeighboursLoaded(l, pos)) continue;
                 BlockState want = Block.updateFromNeighbourShapes(cur, l, pos);
-                if (want != cur && CampaignFarPreparation.setBlock(l, pos, want, FLAGS)) changed++;
+                if (want != cur && l.setBlock(pos, want, FLAGS)) changed++;
             }
         }
         return changed;
@@ -201,41 +215,51 @@ final class CampaignCityWork {
         CampaignCityPondStep safe = ponds.beforeChunk(l, journal, ground, this, chunk, budget, stateOf);
         int at = list[0], written = safe.writes();
         if (!safe.ready() || written >= budget) return written;
-        while (at < list.length - 1 && written < budget && (!remoteWriting || CampaignConstruction.work(l))) {
-            int i = list[1 + at++];
-            pos.set(ox[i], oy[i], oz[i]);
-            if (journal.placed.containsKey(pos.asLong()) && !CampaignCityPonds.preparedPondBlock(journal, pos.asLong(), l.getBlockState(pos))) continue; // written once; prepared pond ground can receive its planned block
-            if (ground.classify(ox[i], oy[i], oz[i]) == RoadGroundProbe.KEEP && !CampaignRoads.placedByRoads(l, pos, l.getBlockState(pos))) continue;  // someone's since
-            BlockState want = stateOf.apply(oid[i]), cur = l.getBlockState(pos);
-            if (want == null) continue;
-            if (ponds.skipScenery(chunk, soft[i], plan.embankment.contains(CityPlan.cell(ox[i], oz[i])), want)
-                    || !CampaignCityPonds.waterSupport(l, pos, want, cur)) continue;
-            if (soft[i] && cur != want) {
-                // CITY-36: the land's own stands - its trees, rocks and whatever else is there now; a trunk, a cane or a cactus not
-                // begun is not gone on with higher up (no piece of stem over a branch of the land's own tree)
-                long col = CityPlan.cell(ox[i], oz[i]);
-                boolean stem = CampaignCityFelling.log(want) || want.is(net.minecraft.world.level.block.Blocks.SUGAR_CANE) || want.is(net.minecraft.world.level.block.Blocks.CACTUS);
-                if ((stem && softLeft.contains(col)) || !takes(cur, want)) { softLeft.add(col); continue; }
+        int beforePlacement = written;
+        try {
+            while (at < list.length - 1 && written < budget && (!remoteWriting || CampaignConstruction.cityWork(l))) {
+                int i = list[1 + at++];
+                pos.set(ox[i], oy[i], oz[i]);
+                if (journal.placed.containsKey(pos.asLong()) && !CampaignCityPonds.preparedPondBlock(journal, pos.asLong(), l.getBlockState(pos))) continue; // written once; prepared pond ground can receive its planned block
+                if (ground.classify(ox[i], oy[i], oz[i]) == RoadGroundProbe.KEEP && !CampaignRoads.placedByRoads(l, pos, l.getBlockState(pos))) continue;  // someone's since
+                BlockState want = stateOf.apply(oid[i]), cur = l.getBlockState(pos);
+                if (want == null) continue;
+                if (ponds.skipScenery(chunk, soft[i], plan.embankment.contains(CityPlan.cell(ox[i], oz[i])), want)
+                        || !CampaignCityPonds.waterSupport(l, pos, want, cur)) continue;
+                if (soft[i] && cur != want) {
+                    // CITY-36: the land's own stands - its trees, rocks and whatever else is there now; a trunk, a cane or a cactus not
+                    // begun is not gone on with higher up (no piece of stem over a branch of the land's own tree)
+                    long col = CityPlan.cell(ox[i], oz[i]);
+                    boolean stem = CampaignCityFelling.log(want) || want.is(net.minecraft.world.level.block.Blocks.SUGAR_CANE) || want.is(net.minecraft.world.level.block.Blocks.CACTUS);
+                    if ((stem && softLeft.contains(col)) || !takes(cur, want)) { softLeft.add(col); continue; }
+                }
+                if (cur == want) {
+                    // CITY-15: the plan's own log or leaves already standing there (an oak street tree in an oak wood) is noted as placed,
+                    // so the felling after the chunk (natural tree blocks are those the journal does not hold) leaves it
+                    if (CampaignCityFelling.part(want)) journal.note(pos.immutable(), cur, want);
+                    else journal.keep(pos.immutable());
+                    continue;
+                }
+                journal.note(pos.immutable(), cur, want);
+                if (l.setBlock(pos, want, FLAGS)) {
+                    written++;
+                    // CITY-17: the station's train station and buffer stop target its track (their block entities' data)
+                    if (want.hasBlockEntity()) CampaignRailBlocks.bind(l, pos.immutable(), want, plan);   // CITY-28: and the goods siding's
+                }
             }
-            if (cur == want) {
-                // CITY-15: the plan's own log or leaves already standing there (an oak street tree in an oak wood) is noted as placed,
-                // so the felling after the chunk (natural tree blocks are those the journal does not hold) leaves it
-                if (CampaignCityFelling.part(want)) journal.note(pos.immutable(), cur, want);
-                else journal.keep(pos.immutable());
-                continue;
-            }
-            journal.note(pos.immutable(), cur, want);
-            if (CampaignFarPreparation.setBlock(l, pos, want, FLAGS)) {
-                written++;
-                // CITY-17: the station's train station and buffer stop target its track (their block entities' data)
-                if (want.hasBlockEntity()) CampaignRailBlocks.bind(l, pos.immutable(), want, plan);   // CITY-28: and the goods siding's
-            }
+        } finally {
+            // Plan entries are grouped by chunk. Invalidate once, also on a failed block-entity bind.
+            if (written > beforePlacement) CampaignFarPreparation.changed(l, ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
         }
         list[0] = at;
-        if (at >= list.length - 1 && written < budget) {
+        if (at >= list.length - 1 && written < budget && (!remoteWriting || CampaignConstruction.cityWork(l))) {
             CampaignCityFelling f = felling.get(chunk);
             if (f == null) felling.put(chunk, f = new CampaignCityFelling(this, chunk));
-            written += f.step(new CampaignCityFellLevel(l, remoteWriting), this, journal, chunk, budget - written, finished);
+            CampaignCityFellLevel world = new CampaignCityFellLevel(l, remoteWriting);
+            int slices = 0;
+            do {
+                written += f.step(world, this, journal, chunk, budget - written, finished);
+            } while (!f.done() && written < budget && ++slices < 16 && CampaignConstruction.moreCityWork());
             if (f.done()) { felling.remove(chunk); done[0] = true; }
         }
         return written;

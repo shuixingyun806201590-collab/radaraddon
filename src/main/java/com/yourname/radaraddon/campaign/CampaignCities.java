@@ -226,13 +226,22 @@ public final class CampaignCities {
         if (!d.initialized || d.regions.size() != d.zoneCount()) return;
         CampaignCityData cd = CampaignCityData.get(l);
         int budget = (int) Math.max(1, d.config.get("city_blocks_tick"));
-        if(d.zoneCount()==1 && CampaignConstruction.enabled(l))
-            budget=MainlandBudget.blocks(budget,CampaignConstruction.citySpare(l));
-        for (int k = 0; k < CampaignCityData.SLOTS && budget > 0; k++) {   // CITY-31: every place, not the four zones' first ones
-            int slot = CampaignCityData.turn(l.getGameTime(), k);
-            if(cd.state[slot]==CampaignCityData.NONE && !CampaignCityBuild.undoing(slot))continue;
-            if ((!enabled(d) || d.paused) && !CampaignCityBuild.undoing(slot)) continue;   // cities off: nothing is prepared or built (undo still runs)
-            budget -= CampaignCityBuild.tick(l, d, cd, slot, budget);
+        int undoBudget = budget;
+        boolean fast = CampaignConstruction.beginCities(l, d.zoneCount() == 1);
+        try {
+            budget = MainlandBudget.blocks(budget, fast);
+            for (int k = 0; k < CampaignCityData.SLOTS && budget > 0; k++) {   // CITY-31: every place, not the four zones' first ones
+                int slot = CampaignCityData.turn(l.getGameTime(), k);
+                if(cd.state[slot]==CampaignCityData.NONE && !CampaignCityBuild.undoing(slot))continue;
+                if ((!enabled(d) || d.paused) && !CampaignCityBuild.undoing(slot)) continue;   // cities off: nothing is prepared or built (undo still runs)
+                boolean undo = CampaignCityBuild.undoing(slot);
+                if (undo && undoBudget <= 0) continue;
+                int used = CampaignCityBuild.tick(l, d, cd, slot, undo ? Math.min(undoBudget, budget) : budget);
+                if (undo) undoBudget -= used;
+                budget -= used;
+            }
+        } finally {
+            CampaignConstruction.endCities();
         }
         if (enabled(d) && l.getGameTime() % 20 == 0) CampaignCityAnnounce.tick(l, cd);   // CITY-11: the town's name on entering it
         if (enabled(d) && l.getGameTime() % 2 == 1) CampaignCityRoofFix.tick(l, cd, l.getGameTime());   // user 11-08: roofs laid back to front

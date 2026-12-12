@@ -108,6 +108,14 @@ final class CampaignCityFarWork {
 
     /** Reads the same real columns as the near-city path. Returns true only after the entire rectangle is captured. */
     boolean snapshot(ServerLevel level, CampaignCityWork work) {
+        for (int step = 0; ; step++) {
+            int before = work.snapX;
+            if (snapshotSlice(level, work)) return true;
+            if (work.snapX == before || step >= 15 || !CampaignConstruction.moreCityWork()) return false;
+        }
+    }
+
+    private boolean snapshotSlice(ServerLevel level, CampaignCityWork work) {
         if (chunkIndex >= window.chunks()) return true;
         if (!captureChunk(level)) return false;
         CampaignRoadGround ground = new CampaignRoadGround(level);
@@ -143,6 +151,14 @@ final class CampaignCityFarWork {
 
     /** The original protected-column check, now with one real chunk held throughout the slice. */
     boolean verify(ServerLevel level, CampaignCityWork work) {
+        for (int step = 0; ; step++) {
+            int before = work.verifyAt;
+            if (verifySlice(level, work)) return true;
+            if (work.verifyAt == before || step >= 15 || !CampaignConstruction.moreCityWork()) return false;
+        }
+    }
+
+    private boolean verifySlice(ServerLevel level, CampaignCityWork work) {
         if (verifyIndex >= verifyChunks.size()) return true;
         long key = verifyChunks.get(verifyIndex);
         if (!claim(level, key)) return false;
@@ -166,6 +182,15 @@ final class CampaignCityFarWork {
 
     /** Final connections use only this chunk and the cardinal neighbours actually touched by its panes/walls/stairs. */
     boolean shapes(ServerLevel level, CampaignCityWork work, boolean groupAvailable, boolean remote) {
+        for (int step = 0; ; step++) {
+            int index = shapeIndex, scan = shapeScanAt, at = shapeAt;
+            if (shapeSlice(level, work, groupAvailable, remote)) return true;
+            if ((shapeIndex == index && shapeScanAt == scan && shapeAt == at)
+                    || step >= 15 || !CampaignConstruction.moreCityWork()) return false;
+        }
+    }
+
+    private boolean shapeSlice(ServerLevel level, CampaignCityWork work, boolean groupAvailable, boolean remote) {
         if (shapeChunks == null) {
             shapeChunks = new ArrayList<>(work.byChunk.keySet());
             shapeChunks.sort(Comparator.comparingInt((Long key) -> ChunkPos.getX(key)).thenComparingInt(ChunkPos::getZ));

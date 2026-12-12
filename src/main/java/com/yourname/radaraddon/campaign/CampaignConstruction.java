@@ -103,8 +103,23 @@ public final class CampaignConstruction {
                 FlightWorkPressure.active() || com.yourname.radaraddon.world.FlightFramePressure.recent(System.nanoTime())!=0,
                 hasFocus(level));
     }
+    private static long cityDeadline;
+    static boolean beginCities(ServerLevel level, boolean mainland) {
+        long now = System.nanoTime();
+        long slice = mainland && enabled(level) ? MainlandBudget.cityNanos(level.getServer().getAverageTickTime(),
+                FlightWorkPressure.active() || com.yourname.radaraddon.world.FlightFramePressure.recent(now) != 0,
+                hasFocus(level)) : 0;
+        cityDeadline = slice > 0 ? now + slice : 0;
+        return slice > 0;
+    }
+    static void endCities() { cityDeadline = 0; }
+    static boolean moreCityWork() { return cityDeadline != 0 && System.nanoTime() - cityDeadline < 0; }
+    static boolean cityWork(ServerLevel level) {
+        return cityDeadline != 0 ? moreCityWork() : work(level);
+    }
     static boolean cityTurn(ServerLevel level, boolean mainland) {
-        // Use slack after roads, never take their reserved turn or extend the shared deadline.
+        // The extra city slice never extends the road deadline.
+        if (cityDeadline != 0) return moreCityWork();
         return turn(level,2) || mainland && citySpare(level) && work(level);
     }
     static boolean turn(ServerLevel level, int lane) { int now=level.getServer().getTickCount();
