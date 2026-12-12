@@ -224,6 +224,8 @@
         "xaero.MixinXaeroEmptyMapPage",
     "xaero.MixinXaeroUploadBenchmark",
     "xaero.MixinXaeroTextureUploader",
+        "dh.MixinDhLazyGlTask",
+        "dh.MixinDhFreshStorage",
         "dh.MixinDhOptifinePresence",
         "dh.MixinDhTerrainOwnership",
         "dh.MixinDhOpaqueFootprint",

@@ -34,6 +34,16 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith(".MixinNativeShipRayPhase"))
             return matchesResource("org/valkyrienskies/core/impl/shadow/Aq.class",
                     "15676a04b2efe8925374ef27c6f2627f9507cc4da09e0c88f2b2c1383a949f00");
+        if (mixinClassName.endsWith(".MixinDhLazyGlTask"))
+            return !Boolean.getBoolean("radaraddon.disableDhLazyGlTask")
+                && matchesResource("com/seibel/distanthorizons/core/render/glObject/GLProxy.class",
+                    "6f31ff6b88cfca62d7e0a5a07e40b3f3eee7d9ecfd545452431fa15feb16fc9d");
+        if (mixinClassName.endsWith(".MixinDhFreshStorage"))
+            return !Boolean.getBoolean("radaraddon.disableDhFreshStorage")
+                && matchesResource("com/seibel/distanthorizons/core/render/glObject/buffer/GLBuffer.class",
+                    "5f8cb6c00b4b561b2a1837991c09e3ee3ff59ff4e13bbf2c3702b34f61a3bd41")
+                && matchesResource("com/seibel/distanthorizons/core/render/glObject/buffer/GLVertexBuffer.class",
+                    "fdb4c0d39184607596d4ed28d95be294ed0c7ecf9db91a7a88a9b5f91f037a80");
         if (mixinClassName.endsWith(".MixinDhEmptyEventDispatch"))
             return matchesResource("com/seibel/distanthorizons/coreapi/DependencyInjection/ApiEventInjector.class",
                     "43e64ee864686562c389bdc77624b83715bb0dd8a002734492b8d8a402cd12f7")
