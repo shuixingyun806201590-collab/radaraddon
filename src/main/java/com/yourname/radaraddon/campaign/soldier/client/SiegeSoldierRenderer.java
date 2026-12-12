@@ -89,6 +89,16 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
         pose.popPose();
     }
 
+    private static final ResourceLocation STRIPES=new ResourceLocation("minecraft","textures/block/yellow_wool.png");
+
+    /** Reuse the final interpolated pose, including stride, crouch and fall, without sampling another clip. */
+    static void uniform(boolean rig,float[] frame,int level,PoseStack pose,MultiBufferSource buffers,int light,int overlay) {
+        if(frame==null || level>=2)return;
+        String id=rig?"soldier_grenadier_uniform_rig":"soldier_grenadier_uniform";
+        if(SamModels.ready(id) && SamModels.soldierNodes(id)*9==frame.length)
+            SamModels.drawSoldierRig(id,frame,level,SoldierLod.EDGE,pose,buffers,light,overlay,STRIPES);
+    }
+
     /**
      * SOLDIER-4D2a: a blue "friend" mark above a player's soldier (32 blocks, normal mode: walls hide it), above a call-out when
      * one shows - until the friendly look comes with SOLDIER-4F.
@@ -197,6 +207,7 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
             id = hold;
             drawn = SamModels.rawSoldierBlend(hold, SoldierPose.mod(age, SoldierPose.HOLD_LOOP), soldier.blendFrom, w, soldier.blendLast, level, SoldierLod.EDGE, pose, buffers, light, overlay);
         }
+        if (drawn && soldier.grenadier()) uniform(false,soldier.blendLast,level,pose,buffers,light,overlay);
         if (drawn && soldier.blendLast != null) soldier.blendModel = id;   // a blend starts only from something actually drawn
         soldier.blendChanged = soldier.clientChanged();
         pose.popPose();

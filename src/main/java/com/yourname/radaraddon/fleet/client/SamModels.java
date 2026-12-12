@@ -87,11 +87,14 @@ public final class SamModels {
  }
  /** SOLDIER-ANIM: draws the model with the given track values (soldierNodes(id) * 9); false while parsing. */
  public static boolean drawSoldierRig(String id,float[] values,int level,float[] edges,PoseStack p,MultiBufferSource b,int light,int overlay){
+  return drawSoldierRig(id,values,level,edges,p,b,light,overlay,texture(id));
+ }
+ public static boolean drawSoldierRig(String id,float[] values,int level,float[] edges,PoseStack p,MultiBufferSource b,int light,int overlay,ResourceLocation skin){
   List<SamNode> model=MODELS.get(id);
   if(model==null){ready(id);return false;}
   if(SOLDIER_LOD.add(id))for(SamNode n:model)n.soldierLod(edges);
   if(soldierNodes(id)*9>values.length)return false;
-  var out=b.getBuffer(RenderType.entityCutoutNoCull(texture(id)));
+  var out=b.getBuffer(RenderType.entityCutoutNoCull(skin));
   for(SamNode n:model)n.drawSoldierArray(p,out,light,overlay,level,values);
   return true;
  }

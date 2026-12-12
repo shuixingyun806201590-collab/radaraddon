@@ -23,6 +23,10 @@ public final class SoldierChecks {
     }
 
     static void motor() {
+        int[] roster=MotorSquad.roster(0);
+        check(Arrays.stream(roster).filter(role->role==MotorSquad.GRENADIER).count()==3,"three grenadier IDs");
+        check(MotorSquad.label(11,MotorSquad.GRENADIER).equals("枪榴弹兵")&&MotorSquad.label(8,SoldierKind.RIFLE).equals("步枪兵"),"role independent of slot");
+        check(Arrays.stream(roster).allMatch(role->SoldierKind.valid(MotorSquad.baseKind(role))),"bounded base kind");
         Map<String,Integer> roles=new HashMap<>();
         for(int i=0;i<MotorSquad.SIZE;i++) roles.merge(MotorSquad.role(i),1,Integer::sum);
         check(roles.equals(Map.of("队长",1,"火箭筒兵",4,"机枪手",3,"枪榴弹兵",3,"步枪兵",2)),"motor: exact roster");

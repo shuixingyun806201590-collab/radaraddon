@@ -639,7 +639,7 @@ public final class SiegeInfantry {
         s.yBodyRot = yaw;
         s.yHeadRot = yaw;
         s.setKind(kind);
-        if (motor) s.setCustomName(net.minecraft.network.chat.Component.literal("摩托化 · "+MotorSquad.role(i)));
+        if (motor) s.setCustomName(net.minecraft.network.chat.Component.literal("摩托化 · "+MotorSquad.label(i,s.roleId())));
         s.town = o.town;
         s.squad = squad;
         s.member = i;
@@ -770,8 +770,10 @@ public final class SiegeInfantry {
         if ("status".equals(action)) {
             if (alive==0) return "当前没有存活的摩托化测试兵";
             Map<String,Integer> roles=new java.util.LinkedHashMap<>();
-            for (SiegeSoldier s:of(MOTOR_TEST)) if (s.isAlive()) roles.merge(MotorSquad.role(s.member),1,Integer::sum);
-            return "摩托化测试班 "+alive+"/"+MotorSquad.SIZE+"  "+roles;
+            for (SiegeSoldier s:of(MOTOR_TEST)) if (s.isAlive()) roles.merge(MotorSquad.label(s.member,s.roleId()),1,Integer::sum);
+            var names=new java.util.StringJoiner("  ");
+            roles.forEach((name,n)->names.add(name+" ×"+n));
+            return "摩托化测试班 "+alive+"/"+MotorSquad.SIZE+"  "+names;
         }
         if (alive>0) return "§c已有测试班，剩余 "+alive+" 人。先执行 /campaign siege motorized clear";
         if (!player.isAlive() || player.isPassenger() || !SoldierWhere.inWorld(player.getX(),player.getZ()))

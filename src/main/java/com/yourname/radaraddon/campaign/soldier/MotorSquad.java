@@ -7,22 +7,33 @@ public final class MotorSquad {
     private MotorSquad() {}
     public static final int ORDER = 13;
     public static final int SIZE = 13, GROUPS = 2, LIMIT = SIZE * GROUPS;
-    private static final int[] KINDS = {
-        RIFLE, RPG, RPG, RPG, RPG, LMG, LMG, LMG, RIFLE, RIFLE, RIFLE, RIFLE, RIFLE
+    // Role IDs travel on the vanilla entity data byte. Animation and behaviour
+    // use a separate, bounded SoldierKind index for the shared rifle rig.
+    public static final int GRENADIER = 32;
+    private static final int[] ROLES = {
+        RIFLE, RPG, RPG, RPG, RPG, LMG, LMG, LMG, GRENADIER, GRENADIER, GRENADIER, RIFLE, RIFLE
     };
 
     public static String role(int member) {
-        if (member == 0) return "队长";
-        if (member >= 8 && member <= 10) return "枪榴弹兵";
-        return WORDS[KINDS[member]];
+        return label(member,ROLES[member]);
+    }
+
+    public static int baseKind(int role) {
+        return role==GRENADIER ? RIFLE : SoldierKind.clamp(role);
+    }
+
+    public static String label(int member,int role) {
+        if (role==GRENADIER) return "枪榴弹兵";
+        if (member==0) return "队长";
+        return WORDS[baseKind(role)];
     }
 
     public static boolean room(int alive) {
         return alive >= 0 && alive <= LIMIT - SIZE;
     }
 
-    static int[] roster(int alive) {
-        return room(alive) ? KINDS.clone() : new int[0];
+    public static int[] roster(int alive) {
+        return room(alive) ? ROLES.clone() : new int[0];
     }
 
     /** Compact ring search on one loaded floor. No stacking on blocked cells. */

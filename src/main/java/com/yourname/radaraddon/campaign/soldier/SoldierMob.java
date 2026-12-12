@@ -92,11 +92,19 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
 
     @Override
     public int kind() {
-        return SoldierKind.clamp(entityData.get(DATA_KIND));
+        return MotorSquad.baseKind(roleId());
+    }
+
+    public int roleId() {
+        return entityData.get(DATA_KIND);
+    }
+
+    public boolean grenadier() {
+        return roleId()==MotorSquad.GRENADIER;
     }
 
     void setKind(int kind) {
-        entityData.set(DATA_KIND, (byte) SoldierKind.clamp(kind));
+        entityData.set(DATA_KIND, (byte) (kind==MotorSquad.GRENADIER ? kind : SoldierKind.clamp(kind)));
     }
 
     public int pose() {
