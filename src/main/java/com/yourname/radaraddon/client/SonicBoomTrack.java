@@ -10,9 +10,8 @@ package com.yourname.radaraddon.client;
  * arrives together: that is the shock (there the body's speed toward P equals c, i.e. P lies on the Mach cone). Only
  * minima inside a supersonic stretch count; a subsonic body has no minimum (its sound arrives in order).
  *
- * SB-02 (user 10-27 "只要有那个音爆云效果你就响"): c is the game-scale speed of sound (SonicBoomClient, 100 m/s), and a body
- * whose transonic vapour cloud shows booms at that moment too ({@link #barrier}), once per BARRIER_GAP_S, whether or not its cone
- * later sweeps the listener; a cone boom of the same pass is then quiet ({@link #quietUntil}). "Supersonic" at a sample is the
+ * Craft audio follows a confirmed vapour draw. Path-based shocks are independent for other sources.
+ * "Supersonic" at a sample is the
  * path speed over the WINDOW samples either side: client positions of fast bodies arrive with packet jitter (a missed update
  * reads as a stop, the next as double speed), and one slow sample used to void the whole stretch.
  */
@@ -50,7 +49,9 @@ public final class SonicBoomTrack {
     long seen;
     /** Cone booms arriving before this (seconds) are skipped: a vapour-onset boom of the same pass was just heard. */
     double quietUntil = Double.NEGATIVE_INFINITY;
-    private boolean cloud;
+    private boolean cloud, passPlayed;
+    private int slowTicks;
+    private double previousTick = Double.NEGATIVE_INFINITY;
     private double lastBarrier = Double.NEGATIVE_INFINITY;
 
     /** Appends a sample; speed comes from the previous sample (m/s). Samples must be in time order. */
@@ -154,14 +155,20 @@ public final class SonicBoomTrack {
         return Math.sqrt(dx * dx + dy * dy + dz * dz) / dt;
     }
 
-    /**
-     * The vapour cloud is showing ({@code showing}) at time {@code now}: true on its onset (rising edge), at most once per
-     * BARRIER_GAP_S. The caller then plays a boom for this body (SB-02 game rule).
-     */
-    public boolean barrier(double now, boolean showing) {
-        boolean onset = showing && !cloud && now - lastBarrier >= BARRIER_GAP_S;
+    /** One audible onset per craft pass. Missing frames and cloud flicker never rearm the pass. */
+    public boolean barrier(double now, boolean showing, double mach) {
+        if (now - previousTick > 0.075) slowTicks = 0;
+        previousTick = now;
+        if (!showing && mach >= 0 && mach < 0.97) {
+            if (slowTicks < 20) slowTicks++;
+            if (slowTicks == 20) passPlayed = false;
+        } else slowTicks = 0;
+        boolean onset = showing && !cloud && !passPlayed && now - lastBarrier >= BARRIER_GAP_S;
         cloud = showing;
-        if (onset) lastBarrier = now;
+        if (onset) {
+            lastBarrier = now;
+            passPlayed = true;
+        }
         return onset;
     }
 

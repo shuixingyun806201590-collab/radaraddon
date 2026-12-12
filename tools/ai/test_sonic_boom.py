@@ -83,8 +83,32 @@ public class BoomHarness {
     vs.add(23,999,60,0,103);
     System.out.printf("VS_SONIC %.1f%n",vs.speed());
     // barrier: rising edge once, 6 s gap, again after the gap; delay distance / c capped at 3 s
-    SonicBoomTrack b=new SonicBoomTrack(); int edges=0; for(int n=0;n<200;n++){ double t=n/20.0; boolean on=(n>=10&&n<30)||(n>=40&&n<60)||(n>=170&&n<190); if(b.barrier(t,on))edges++; }
+    SonicBoomTrack b=new SonicBoomTrack(); int edges=0; for(int n=0;n<200;n++){ double t=n/20.0; boolean on=(n>=10&&n<30)||(n>=40&&n<60)||(n>=170&&n<190); if(b.barrier(t,on,on?1.03:0.9))edges++; }
     System.out.println("BARRIER_N "+edges);
+    SonicBoomTrack craft=new SonicBoomTrack(); SonicVapourState state=new SonicVapourState();
+    int heard=0;
+    for(int n=1;n<=2400;n++){
+      boolean visible=n%5==0;
+      double flickerMach=visible?1.03:(n%2==0?0.999:1.12);
+      if(visible){state.drawTick=n;state.drawBatch=n;}
+      if(craft.barrier(n/20.0,state.submitted(n,n),flickerMach))heard++;
+    }
+    if(heard!=1)throw new AssertionError("two minutes of flicker "+heard);
+    for(int n=2401;n<=2419;n++)craft.barrier(n/20.0,false,0.8);
+    if(craft.barrier(121,true,1.03))throw new AssertionError("short slow phase");
+    for(int n=2421;n<=2440;n++)craft.barrier(n/20.0,false,0.95);
+    if(!craft.barrier(122.05,true,1.03))throw new AssertionError("new pass");
+    SonicBoomTrack silent=new SonicBoomTrack();
+    for(int n=1;n<=2400;n++){
+      state.drawBatch=n;state.drawTick=n;
+      if(state.submitted(n-1,n)||silent.barrier(n/20.0,state.submitted(n,n-1),n%2==0?1.2:1.0))
+         throw new AssertionError("missing or failed draw");
+    }
+    state.tick=10;state.shown=.11;
+    if(!state.stillShowing(10)||state.stillShowing(11))throw new AssertionError("stale cloud");
+    state.shown=.009;
+    if(state.stillShowing(10))throw new AssertionError("dissipated cloud");
+    System.out.println("FLICKER_N "+heard);
     System.out.printf("DELAY_150 %.2f%nDELAY_900 %.2f%n",SonicBoomTrack.barrierDelay(150,g),SonicBoomTrack.barrierDelay(900,g));
     // quiet window: a cone boom of the same pass after a barrier boom is skipped; the next pass is heard
     SonicBoomTrack q=new SonicBoomTrack(); q.length=15; q.quietUntil=1e9; int quiet=0, prev2=0;
@@ -128,6 +152,7 @@ def main():
         src, out = pathlib.Path(tmp) / "src/com/yourname/radaraddon/client", pathlib.Path(tmp) / "out"
         src.mkdir(parents=True)
         shutil.copy2(SRC / "client/SonicBoomTrack.java", src / "SonicBoomTrack.java")
+        shutil.copy2(SRC / "client/SonicVapourState.java", src / "SonicVapourState.java")
         (src / "BoomHarness.java").write_text(HARNESS, encoding="utf-8")
         r = subprocess.run([javac, "-encoding", "UTF-8", "-d", str(out), *map(str, src.glob("*.java"))], capture_output=True, text=True)
         check(r.returncode == 0, "SonicBoomTrack compiles on its own" + ("" if r.returncode == 0 else ": " + r.stderr[-1500:]))
@@ -157,12 +182,16 @@ def main():
     check(val("QUIET_N") == 0, "a cone boom of the same pass is quiet after a vapour-onset boom")
     rd = lambda rel: (SRC / rel).read_text(encoding="utf-8")
     cl = rd("client/SonicBoomClient.java")
-    check("if (id != rideId) listen(" in cl, "the pilot of a craft does not hear its own boom")
+    ships = cl.split("private static void ships(",1)[1].split("private static void rounds(",1)[0]
+    check("listen(" not in ships and "VsPhysics.seatedShip" in ships, "no second aircraft path shock; pilot uses mount identity")
     check("rounds(mc.level, cam, now, from)" in cl and "RadarAddonMod.MOD_ID.equals(key.getNamespace())" in cl, "this mod's supersonic rounds boom too")
     check("WARIUM_SHOCK_RING" not in cl, "no explosion-style shock ring at the nose (a shock is invisible)")
     check("crackGapTicks" not in cl and cl.count("queue(") == 3, "single crack per boom (user 10-30: \"应该只音爆一次\"; was a double N-wave crack)")
     check("DEFAULT_SOUND_MPS = 100.0" in cl, "game-scale speed of sound 100 m/s (user 10-27)")
-    check("if (t.barrier(now, t.speed() >= soundMps)) barrier(t, id == rideId, cam, pos, now);" in cl, "a craft booms when it reaches 100 m/s (user 10-30), the pilot included")
+    check("t.barrier(now, drawn, t.speed() / soundMps)" in ships and "SonicVapourRenderer.drawn(cloud, tick - 1)" in ships
+          and "if (MESH.drawChecked()) submittedBatch = batch;" in rd("client/SonicVapourRenderer.java")
+          and "sourceCloud.stillShowing(tick)" in cl and val("FLICKER_N")==1,
+          "only a submitted cloud triggers a craft crack, once per pass; stale delayed sounds expire")
     check("FlightSoundPlayback.boom(" in cl and "playLocalSound(" not in cl and "c.pitch" not in cl,
           "each queued crack uses just the independent single-speed output")
     check("void play(ClientLevel level, byte band, double x, double y, double z, float volume, float pitch)" in cl

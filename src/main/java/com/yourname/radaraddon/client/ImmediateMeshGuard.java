@@ -95,26 +95,31 @@ public final class ImmediateMeshGuard {
         }
     }
 
-    public void drawIfBuilding() {
+    public void drawIfBuilding() { drawChecked(); }
+
+    /** Effects tied to a submitted mesh must stay silent if the builder or upload failed. */
+    boolean drawChecked() {
         BufferBuilder.RenderedBuffer rendered = null;
         try {
             rendered = mesh.end();
             if (mesh instanceof WorldColorBuffer world) world.draw(rendered);
             else BufferUploader.drawWithShader(rendered);
+            return true;
         } catch (Throwable ignored) {
             if (rendered != null) {
                 // end 已成功、上传/绘制失败：归还批次即可复用，不分配。
                 try {
                     rendered.release();
-                    return;
+                    return false;
                 } catch (Throwable ignored2) {
                 }
             } else if (!mesh.building()) {
                 // 本轮没 begin（Not building）：无事可做，同一实例继续用。
-                return;
+                return false;
             }
             // end 失败：builder 状态不可信，仅此异常路径换新。
             mesh = newBuffer();
+            return false;
         }
     }
 
