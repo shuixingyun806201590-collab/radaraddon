@@ -25,18 +25,18 @@ class DynamicUploadCheck {
   if(!glfwInit())throw new Error();glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);long win=glfwCreateWindow(32,32,"isolated",0,0);if(win==0)throw new Error();glfwMakeContextCurrent(win);org.lwjgl.opengl.GL.createCapabilities();System.out.println(glGetString(GL_RENDERER));
   int buffer=glGenBuffers();
   glBindBuffer(GL_ARRAY_BUFFER,buffer);
-  for(int n:new int[]{262144,1048580,524288,262143}){
-   data.limit(n+12).position(12);
+  for(int usage:new int[]{GL_DYNAMIC_DRAW,GL_STATIC_DRAW}) for(int n:new int[]{0,63,64,128,2048,32768,262144,1048580,524288,262143}){
+   data.clear().limit(n+12).position(12);
    for(int i=0;i<n;i++)data.put(i+12,(byte)(i*17+n));
-   if(DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,GL_STATIC_DRAW))throw new AssertionError();
-   boolean hit=DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW);
-   if(hit!=(n>=262144))throw new AssertionError("Unexpected selection "+n);
+   if(DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,GL_STREAM_DRAW))throw new AssertionError();
+   boolean hit=DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,usage);
+   if(hit!=(n>=64))throw new AssertionError("Unexpected selection "+n);
    if(!hit)continue;
    ByteBuffer read=ByteBuffer.allocateDirect(n);
    glGetBufferSubData(GL_ARRAY_BUFFER,0,read);
    if(!read.equals(data)||data.position()!=12||glGetInteger(GL_ARRAY_BUFFER_BINDING)!=buffer
      ||glGetBufferParameteri(GL_ARRAY_BUFFER,GL_BUFFER_SIZE)!=n
-     ||glGetBufferParameteri(GL_ARRAY_BUFFER,GL_BUFFER_USAGE)!=GL_DYNAMIC_DRAW
+     ||glGetBufferParameteri(GL_ARRAY_BUFFER,GL_BUFFER_USAGE)!=usage
      ||glGetError()!=0)throw new AssertionError("Bad storage "+n);
   }
   data.clear();
@@ -45,7 +45,7 @@ class DynamicUploadCheck {
   System.out.println("Readback and guards passed. Median ns per upload + draw, bound vs selected");
   glBindVertexArray(glGenVertexArrays());int p=glCreateProgram();glAttachShader(p,shader(GL_VERTEX_SHADER,"layout(location=0) in vec4 v;void main(){gl_Position=v;}"));glAttachShader(p,shader(GL_FRAGMENT_SHADER,"out vec4 col;void main(){col=vec4(1);}"));glLinkProgram(p);glUseProgram(p);
   glEnable(GL_RASTERIZER_DISCARD);
-  for(int size:new int[]{393216,524288,1048576,2097152}){
+  for(int size:new int[]{256,4096,32768,131072,393216,524288,1048576,2097152}){
    int n=Math.min(4000,Math.max(24,16777216/size));
    long[][] samples=new long[2][11];
    for(int j=-4;j<11;j++)for(int k=0;k<2;k++){int m=(k+j+4)%2;long t=trial(m,size,n);if(j>=0)samples[m][j]=t;}

@@ -311,13 +311,15 @@ public final class NearCoverageProbe {
         nextFrame();sample();
         check(mc.level.source.queries==1458,"periodic refresh");
         camera=new Vec3(24,72,8);nextFrame();sample();
-        check(mc.level.source.queries==2187,"crossing into another chunk");
+        check(mc.level.source.queries==1485,"crossing queries the new strip only");
         mc.options.rd=8;nextFrame();sample();
-        check(mc.level.source.queries==2476,"distance invalidates");
+        check(mc.level.source.queries==1774,"distance invalidates");
         LevelChunk c=ground(1,0,64);
         DhGroundNearCoverage.chunksChanged();sample();
         check(owns(1,0),"arrival invalidates within the same frame");
+        int mixed=mc.level.source.queries;
         c.empty=true;nextFrame();sample();check(area()==0,"revocation");
+        check(mc.level.source.queries==mixed+1,"mixed window refreshes the resident column");
         c.empty=false;nextFrame();sample();check(owns(1,0),"loaded empty chunk never cached");
         mc.level.source.loaded.clear();DhGroundNearCoverage.chunksChanged();nextFrame();sample();
         check(area()==0,"unload clears proof");
