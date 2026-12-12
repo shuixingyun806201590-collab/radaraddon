@@ -24,3 +24,6 @@ Embeddium 0.3.31 创建地表渲染区段需要中心及相邻八列的地形和
 
 ### 2026-12-12 飞行长帧 289a03d0a
 1797059563201 最慢帧 305.97ms，CPU 281.25ms、GC 0、加载 24 区块，采样含 Copycats 碎块模型取材。阶段耗时存在嵌套，不可相加或用单个堆栈归因。使用 tools/ai/FlightPressureCheck.java 回放真实 t_ms，单次 65ms 就降档会让正常区间大量降档，改为连续慢帧、移动平均和分档恢复。FlightFramePressure 只在同 JVM 反馈，专服没有远端帧数据。按任务卡复测并核实碎屑注入计数，离线回放仅验证策略。
+
+### 2026-12-12 FarMesh 跨世界颜色目标
+切档后剩海色底与山形时，区分地形请求、几何提交和主画面颜色附件。GL 名称和尺寸可能复用，旧 FBO 仍可完整但写入旧对象。tools/ai/farmesh/RejoinColourCheck.java 在独立 GL 上下文重现。用 FarMeshWorld 的 answered、tiles、parts 和 composite 区分阶段，/radar_farmesh rebind 保留地形缓存。DH 2.4.5-b 软缓存只有 clear()，接口错误用 tools/ai/farmesh/dhcheck/reflect_check.py 对实包验证。
