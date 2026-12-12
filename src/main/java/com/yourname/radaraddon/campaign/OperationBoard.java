@@ -18,9 +18,58 @@ final class OperationBoard extends SavedData {
         b.plan=t.getCompound("draft");return b;
     }
     @Override public CompoundTag save(CompoundTag t){t.put("draft",plan.copy());return t;}
+    static OperationBoard get(ServerLevel l){
+        return l.getDataStorage().computeIfAbsent(OperationBoard::load,OperationBoard::new,"radaraddon_operations");
+    }
+    int active(){return plan.getBoolean("active")?plan.getInt("target"):-1;}
+    boolean matches(CampaignCityData cd,int slot){
+        return cd.vertex(slot)&&OperationAtlas.site(cd,slot)==plan.getLong("site");
+    }
+    String status(){
+        return plan.getString("phase")+"，已占 "+plan.getInt("held")+"/"+plan.getInt("total")+"，剩余 "+plan.getInt("left")+" 秒";
+    }
+    int absent;
+    void away(boolean started){
+        absent=Math.min(61,absent+1);
+        phase(started?"暂离战场":"等待抵达",plan.getInt("held"),plan.getInt("total"));
+    }
+    void start(){
+        absent=0;
+        plan.putBoolean("active",true);
+        plan.putInt("left",7200);
+        phase("等待抵达",0,0);
+        changed();
+    }
+    void phase(String s,int held,int total){
+        if(s.equals(plan.getString("phase"))&&held==plan.getInt("held")&&total==plan.getInt("total"))return;
+        plan.putString("phase",s);plan.putInt("held",held);plan.putInt("total",total);changed();
+    }
+    boolean expired(){
+        if(active()<0)return false;
+        int left=plan.getInt("left")-1;
+        plan.putInt("left",left);setDirty();return left<=0;
+    }
+    void firstTake(int slot,int id){
+        if(active()!=slot)return;
+        BitSet seen=BitSet.valueOf(plan.getLongArray("seen"));
+        if(seen.get(id))return;
+        seen.set(id);plan.putLongArray("seen",seen.toLongArray());plan.putInt("left",7200);changed();
+    }
+    void end(int slot){if(active()==slot)clear();}
+    private String execute(ServerLevel l,UUID user,OperationRequest q){
+        if(!plan.hasUUID("owner")||q.plan()!=plan.getUUID("key").getLeastSignificantBits()
+                ||q.id()!=plan.getInt("target"))return "计划已变更";
+        if(!user.equals(plan.getUUID("owner")))return "仅发起人可施行计划";
+        if(active()>=0)return "计划已施行";
+        CampaignSavedData d=CampaignSavedData.get(l);
+        if(!d.enabled||!d.initialized||d.paused)return "战役未启用或已暂停";
+        var city=map.city(q.id());
+        if(city==null||city.getBoolean("locked")||city.getBoolean("held")||!matches(CampaignCityData.get(l),q.id()))return "目标不可进攻";
+        return CampaignCitySiege.launch(l,d,this,q.id());
+    }
     static void handle(ServerPlayer player,OperationRequest q){
         ServerLevel l=player.serverLevel().getServer().overworld();
-        OperationBoard b=l.getDataStorage().computeIfAbsent(OperationBoard::load,OperationBoard::new,"radaraddon_operations");
+        OperationBoard b=get(l);
         long now=l.getGameTime();
         boolean edit=q.action()!=READ;
         var limit=edit?b.edits:b.reads;
@@ -30,17 +79,17 @@ final class OperationBoard extends SavedData {
         if(edit && !CompanyHallActionPacket.requireNearHall(player,q.hall())) {
             b.reply(player,q,"请回到呼叫电台附近");return;
         }
-        b.map.refresh(l,q.action()==CREATE && !b.plan.hasUUID("owner"));
+        b.map.refresh(l,q.action()==EXECUTE||q.action()==CREATE && !b.plan.hasUUID("owner"));
         if(b.plan.hasUUID("owner")) {
             CompoundTag city=b.map.city(b.plan.getInt("target"));
-            if(b.map.atlas.getBoolean("enabled")&&(city==null||city.getLong("site")!=b.plan.getLong("site")||city.getBoolean("held"))) b.clear();
+            if(b.active()<0&&b.map.atlas.getBoolean("enabled")&&(city==null||city.getLong("site")!=b.plan.getLong("site")||city.getBoolean("held"))) b.clear();
             else {
                 boolean online=l.getServer().getPlayerList().getPlayer(b.plan.getUUID("owner"))!=null;
                 if(online) b.missingSince=-1;
                 else if(b.missingSince<0) b.missingSince=now;
             }
         }
-        String msg=edit?b.edit(user,player.getGameProfile().getName(),q,now):"";
+        String msg=q.action()==EXECUTE?b.execute(l,user,q):edit?b.edit(user,player.getGameProfile().getName(),q,now):"";
         b.reply(player,q,msg);
     }
     private void clear(){plan=new CompoundTag();missingSince=-1;changed();}
@@ -63,6 +112,7 @@ final class OperationBoard extends SavedData {
         if(!plan.hasUUID("owner")||q.plan()!=plan.getUUID("key").getLeastSignificantBits())return "计划已变更";
         boolean mine=plan.getUUID("owner").equals(user);
         if(q.action()==CANCEL) {
+            if(active()>=0)return "攻城已开始";
             if(!mine)return "仅发起人可以撤销计划";
             clear();return "已撤销计划";
         }
@@ -98,6 +148,7 @@ final class OperationBoard extends SavedData {
         CompoundTag t=new CompoundTag();
         if(q.atlas()!=map.version) {t.put("atlas",map.atlas); t.putLong("version",map.version);}
         if(q.action()!=READ||q.plan()!=revision) {t.put("plan",plan.copy());t.putLong("rev",revision);}
+        if(active()>=0)t.putInt("left",plan.getInt("left"));
         t.putBoolean("available",available(p.serverLevel().getServer().overworld().getGameTime()));
         if(!msg.isEmpty())t.putString("msg",msg);
         CampaignNetwork.operations(p,new OperationSnapshot(t));

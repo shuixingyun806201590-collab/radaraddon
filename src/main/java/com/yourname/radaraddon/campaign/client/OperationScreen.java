@@ -80,6 +80,10 @@ public final class OperationScreen extends Screen {
     private void info(GuiGraphics g,int y,String s,int color){
         g.drawString(font,font.plainSubstrByWidth(s,side-16),rail+8,y,color,false);
     }
+    private boolean executing(){return plan.getBoolean("active")&&target()==selected;}
+    private boolean canLaunch(){return target()>=0&&selected==target()&&mine()&&!executing();}
+    private static final net.minecraft.resources.ResourceLocation BADGE=
+        new net.minecraft.resources.ResourceLocation("radaraddon","textures/gui/motorized.png");
     private String action(){
         if(target()<0){
             var c=city(selected);
@@ -89,6 +93,7 @@ public final class OperationScreen extends Screen {
             return "制定作战计划";
         }
         if(selected!=target())return "定位计划目标";
+        if(executing())return plan.getString("phase")+" "+plan.getInt("held")+"/"+plan.getInt("total");
         return mine()?(confirm>System.currentTimeMillis()?"确认撤销":"撤销计划"):available?"接管计划":"共同标绘中";
     }
     private void panel(GuiGraphics g,int mx,int my){
@@ -103,14 +108,25 @@ public final class OperationScreen extends Screen {
         }
         int p=94;
         String name=target()<0?"自由规划":"计划 · "+plan.getString("author");
-        info(g,p,name,target()<0?MUTED:C_AMBER);
+        if(executing()){
+            int n=plan.getInt("left");
+            name=String.format("剩余 %d:%02d:%02d",n/3600,n/60%60,n%60);
+        }
         CompoundTag c=city(selected);
+        if(c==null||c.getBoolean("held"))info(g,p,name,target()<0?MUTED:C_AMBER);
         int base=bar-29;
         if(c!=null){
-            info(g,p+14,(c.getBoolean("capital")?"★ ":"")+c.getString("name"),PAPER);
+            if(c.getBoolean("held"))info(g,p+14,(c.getBoolean("capital")?"★ ":"")+c.getString("name"),PAPER);
+            if(!c.getBoolean("held")){
+                int size=side<120?22:28;
+                g.drawString(font,font.plainSubstrByWidth((c.getBoolean("capital")?"★ ":"")+c.getString("name"),r-l-size-3),l+2,p+14,PAPER,false);
+                com.yourname.radaraddon.client.GuiShaderSafeMesh.blit(g,BADGE,r-size,p,size,size,0,0,1,1);
+                g.drawString(font,font.plainSubstrByWidth(name,r-l-size-3),l+2,p,executing()?C_AMBER:MUTED,false);
+            }
             info(g,p+28,c.getString("mode"),C_ACCENT);
-            if(base-19>=p+56)info(g,p+42,(c.getBoolean("port")?"港口":c.getBoolean("coast")?"沿海":c.contains("tile")?"内陆":"待测绘")+" / "+c.getString("stage"),MUTED);
-            if(base-19>=p+70)info(g,p+56,"X "+c.getInt("x")+"  Z "+c.getInt("z"),MUTED);
+            if(base-19>=p+56)info(g,p+42,c.getBoolean("held")?"我方驻守":com.yourname.radaraddon.campaign.CityCorps.forTown(selected).title,MUTED);
+            if(base-19>=p+70)info(g,p+56,(c.getBoolean("port")?"港口":c.getBoolean("coast")?"沿海":c.contains("tile")?"内陆":"待测绘")+" / "+c.getString("stage"),MUTED);
+
             if(base-19>=p+85)info(g,p+70,"半径  "+c.getInt("radius")+" m",MUTED);
             if(base-19>=p+100){
                 if(c.getBoolean("locked")) info(g,p+84,"须先占领全部普通城",C_AMBER);
@@ -127,7 +143,11 @@ public final class OperationScreen extends Screen {
             listY+=15;
         }
         button(g,l,base-19,r-l,16,"<  切换城市  >",false,my>=base-19&&my<base-3&&mx>=l);
-        button(g,l,base,r-l,20,action(),target()<0&&c!=null&&c.contains("tile")&&!c.getBoolean("locked")&&!c.getBoolean("held"),my>=base&&mx>=l);
+        if(canLaunch()){
+            int split=r-(side<120?38:48);
+            button(g,l,base,split-l-2,20,"施行计划",true,my>=base&&mx>=l&&mx<split);
+            button(g,split,base,r-split,20,confirm>System.currentTimeMillis()?"确认":"撤销",false,my>=base&&mx>=split);
+        }else button(g,l,base,r-l,20,action(),target()<0&&c!=null&&c.contains("tile")&&!c.getBoolean("locked")&&!c.getBoolean("held"),my>=base&&mx>=l);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         g.fill(0,0,width,height,BASE);
@@ -180,6 +200,20 @@ public final class OperationScreen extends Screen {
             button(g,a+1,bar,b-a-2,21,TOOLS[i],tool==i,my>=bar&&mx>=a&&mx<b);
         }
         super.render(g,mx,my,partial);
+        var chosen=city(selected);
+        if(chosen!=null&&!chosen.getBoolean("held")&&mx>=rail&&my>=94&&my<Math.min(150,bar-48)){
+            var corps=com.yourname.radaraddon.campaign.CityCorps.forTown(selected);
+            int w=Math.min(196,rail-12),x=rail-w-4;
+            var lines=font.split(Component.literal(corps.description),w-16);
+            g.fill(x,64,x+w,142+lines.size()*11,0xfa101f22);
+            g.fill(x,64,x+w,66,C_ACCENT);
+            com.yourname.radaraddon.client.GuiShaderSafeMesh.blit(g,BADGE,x+6,70,46,46,0,0,1,1);
+            g.drawString(font,"守备军团",x+60,80,MUTED,false);
+            g.drawString(font,corps.title,x+60,96,PAPER,false);
+            int y=120;
+            for(var line:lines){g.drawString(font,line,x+8,y,PAPER,false);y+=11;}
+            g.drawString(font,"试行编制 · 步兵班组",x+8,y+4,C_AMBER,false);
+        }
     }
     private boolean inside(double x,double y){return x>=map.x&&x<map.x+map.w&&y>=map.y&&y<map.y+map.h;}
     private void nextCity(int delta){
@@ -191,6 +225,7 @@ public final class OperationScreen extends Screen {
         if(target()<0){
             if("制定作战计划".equals(action()))send(CREATE,selected,new int[0],"");
         }else if(selected!=target())focus(target());
+        else if(executing())focus(target());
         else if(mine()){
             if(confirm>System.currentTimeMillis()){send(CANCEL,0,new int[0],"");confirm=0;tool=0;}
             else confirm=System.currentTimeMillis()+3000;
@@ -209,7 +244,10 @@ public final class OperationScreen extends Screen {
         }
         if(x>=rail){
             if(y>=57&&y<91){int i=(int)((y-57)/17)*2+(x>=rail+side/2?1:0);layers[i]=!layers[i];}
-            else if(y>=bar-29&&y<bar-9)planAction();
+            else if(y>=bar-29&&y<bar-9&&b==0&&x>=rail+6&&x<width-6){
+                if(canLaunch()&&x<width-6-(side<120?38:48)){send(EXECUTE,selected,new int[0],"");confirm=0;}
+                else planAction();
+            }
             else if(y>=bar-48&&y<bar-32)nextCity(x<rail+side/2?-1:1);
             else if(y>=200){
                 int i=(int)((y-200)/15);

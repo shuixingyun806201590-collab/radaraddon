@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex 电台攻城与摩托化守军 [任务卡](docs/ai/tasks/2026-12-13-operation-siege.md)
 - Codex 大陆城镇 d5d569362 已部署 ED94F7A1，待实机 [任务卡](docs/ai/tasks/2026-12-12-town-fill.md)
 - Codex 战略计划 P1/P2 1cde989d2 已部署 CAD1A513，campaign 14，待实机 [任务卡](docs/ai/tasks/2026-12-12-operations.md)
 - Codex / integrate-render-20261212 [渲染与近景](docs/ai/tasks/2026-12-12-combat-terrain.md) e51c54bd5 封存 33F27E57，含战略地图 1cde989d2。已覆盖海猴并核验，实机帧率未验。

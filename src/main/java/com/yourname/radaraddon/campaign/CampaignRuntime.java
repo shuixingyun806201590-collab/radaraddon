@@ -84,7 +84,7 @@ public final class CampaignRuntime {
             t=CampaignBudget.mark(CampaignBudget.NODES,t);
         }
         if(!CampaignPacTest.active(d))CampaignFront.tick(l,d);t=CampaignBudget.mark(CampaignBudget.FRONT,t);
-        if(!CampaignPacTest.active(d))CampaignCitySiege.tick(l,d);t=CampaignBudget.mark(CampaignBudget.FRONT,t); // PL-016 S3: town sieges (city_siege, default off)
+        if(!CampaignPacTest.active(d)||OperationBoard.get(l).active()>=0)CampaignCitySiege.tick(l,d);t=CampaignBudget.mark(CampaignBudget.FRONT,t); // PL-016 S3: town sieges (city_siege, default off)
         if(!CampaignPacTest.active(d))CampaignIntruders.tick(l,d);t=CampaignBudget.mark(CampaignBudget.INTRUDERS,t);
         CampaignBodies.schedule(l,d);t=CampaignBudget.mark(CampaignBudget.SCHEDULE,t);
         CampaignIntel.tick(l,d);t=CampaignBudget.mark(CampaignBudget.INTEL,t);

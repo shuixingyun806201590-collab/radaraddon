@@ -47,6 +47,7 @@ public final class OperationView {
             atlas=updated;version=t.getLong("version");
         }
         if(t.contains("plan")) {plan=t.getCompound("plan");rev=t.getLong("rev");}
+        if(t.contains("left"))plan.putInt("left",t.getInt("left"));
         available=t.getBoolean("available");
         if(t.contains("msg")) message(t.getString("msg"));
     }
@@ -154,6 +155,14 @@ public final class OperationView {
             int col=id==target()?0xffffc55c:t.getBoolean("held")?0xff70bcff:0xffff8980;
             ResourceLocation loc=texture(t);
             if(loc!=null)GuiShaderSafeMesh.blit(g,loc,a-r,b-r,2*r,2*r,0,0,1,1);
+            if(r>=36&&SiegeClient.siege!=null&&SiegeClient.town==id&&SiegeClient.loops!=null){
+                var sectors=SiegeClient.siege.getList("sectors",10);
+                for(int i=0;i<Math.min(sectors.size(),SiegeClient.loops.size());i++){
+                    int owner=sectors.getCompound(i).getByte("holder");
+                    for(int[] loop:SiegeClient.loops.get(i))
+                        path(g,loop,true,owner>0?0xff70bcff:owner<0?0xffff8980:0xffeed899,1.4f);
+                }
+            }
             if(r<12||loc==null) {
                 g.fill(a-4,b-4,a+4,b+4,0xff141c20);g.renderOutline(a-4,b-4,8,8,col);
                 if(loc!=null)g.fill(a-2,b-2,a+2,b+2,col);

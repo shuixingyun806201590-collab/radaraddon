@@ -147,6 +147,22 @@ public final class CampaignCitySiege {
         damage = 0;
     }
 
+    static String launch(ServerLevel l,CampaignSavedData d,OperationBoard board,int slot) {
+        CampaignSiegeData sd=CampaignSiegeData.get(l);
+        if(!FORCED.isEmpty()||!sd.siege.isEmpty()||CampaignFront.current(d)!=null)return "已有战斗进行中";
+        if(sd.taken.contains(slot))return "该城已占领";
+        if(!enabled(d)){d.config.values.put("city_siege",1d);d.setDirty();}
+        board.start();
+        all(l,"§6[攻城] "+townName(CampaignCityData.get(l),slot)+" 作战开始，2 小时内须占领新区域");
+        return "计划已施行";
+    }
+
+    private static boolean present(ServerLevel l,CampaignSavedData d,CampaignCityData cd,int slot) {
+        for(ServerPlayer p:players(l,d,centre(cd,slot),cd.radius[slot]+(CITY[slot]==null?0:16)))
+            if(p.isAlive()&&!(p instanceof net.minecraftforge.common.util.FakePlayer))return true;
+        return false;
+    }
+
     /** Once a second (CampaignRuntime, after CampaignFront.tick). */
     public static void tick(ServerLevel l, CampaignSavedData d) {
         if (!enabled(d)) return;
@@ -168,19 +184,51 @@ public final class CampaignCitySiege {
         Set<UUID> online = new HashSet<>();
         for (ServerPlayer p : l.players()) online.add(p.getUUID());
         for (Set<UUID> sent : SHAPES_SENT.values()) sent.retainAll(online);
-        for (int zone = 0; zone < ZONES; zone++) {
-            int slot = sd.main[zone];
-            if (slot < 0 || slot >= slots || cd.state[slot] != CampaignCityData.BUILT || sd.taken.contains(slot)) continue;
+        OperationBoard board=OperationBoard.get(l);
+        int target=board.active();
+        if(target>=0){
+            boolean invalid=target>=slots||!board.matches(cd,target)||sd.taken.contains(target);
+            if(invalid||board.expired()){
+                if(target<slots)finish(l,d,sd,target,false);
+                else board.end(target);
+                all(l,invalid?"§e[攻城] 目标已变更，计划取消":"§e[攻城] 两小时未占领新区域，计划失败");
+                return;
+            }
+        }
+        for (int slot=0;slot<slots;slot++) {
+            boolean planned=target==slot;
+            if(!planned&&!sd.siege.containsKey(slot)&&!FORCED.contains(slot))continue;
+            if(planned){
+                if(cd.state[slot]!=CampaignCityData.BUILT){board.phase("等待建成",0,0);continue;}
+                if(!present(l,d,cd,slot)){
+                    if(!sd.siege.containsKey(slot))sectors(d,cd,sd,slot);
+                    board.away(sd.siege.containsKey(slot));
+                    if(board.absent==60&&CITY[slot]!=null){
+                        int id=slot;
+                        infantryOrders.removeIf(o->o.town==id);
+                        if(infantry!=null)infantry.end(l,slot);
+                        CITY[slot]=null;
+                        SHAPES_SENT.remove(slot);
+                    }
+                    continue;
+                }
+                board.absent=0;
+            }
+            if(cd.state[slot]!=CampaignCityData.BUILT||sd.taken.contains(slot))continue;
             SiegeCity city = city(cd, sd, slot);
             // PL-016 S5 (11-12 audit): a saved siege whose sectors are being cut again after a reload waits for them - it no longer falls
             // through to the start gate (prerequisite hints mid-siege; a cut finishing between the two calls restarted the siege)
             if (city == null && sd.siege.containsKey(slot)) continue;
             if (city == null) {
                 if (FORCED.contains(slot)) { if (begin(l, d, cd, sd, slot)) FORCED.remove(slot); }
-                else maybeStart(l, d, cd, sd, slot);
+                else if(planned){
+                    board.phase("划分城区",0,0);
+                    if(begin(l,d,cd,sd,slot))board.phase("争夺中",0,CITY[slot].sectors);
+                }
                 continue;
             }
             run(l, d, cd, sd, slot, city);
+            if(planned&&!city.won())board.phase("争夺中",city.held(),city.sectors);
         }
     }
 
@@ -287,6 +335,7 @@ public final class CampaignCitySiege {
                 soldiers += sq[1];
             }
         }
+        if(OperationBoard.get(l).active()==slot&&CityCorps.forTown(slot)==CityCorps.MOTORIZED)return;
         int sq = city.squareSector(), tanks = SiegeDirector.garrison(players, city.capital);
         if (sq >= 0) {
             SiegeZone t = sec.zones.get(sq);
@@ -459,6 +508,7 @@ public final class CampaignCitySiege {
             switch (ev[0]) {
                 case SiegeCity.EV_TAKE: {
                     int s = ev[1];
+                    OperationBoard.get(l).firstTake(slot,s);
                     pay(d, recent.get(s), ev[2], "take:" + slot + ":" + s + ":" + Math.round(city.clock));
                     all(l, "§9[攻城] " + townName(cd, slot) + "：拿下" + sec.zones.get(s).name() + (ev[2] > 0 ? "（+" + ev[2] + " 券）" : ""));
                     RadarAddonMod.LOGGER.info("[Siege] town {} sector {} taken ({} cheques)", slot, s, ev[2]);
@@ -486,6 +536,8 @@ public final class CampaignCitySiege {
     /** The siege of a town ends: won (the town is the players' for good) or stopped (/campaign siege end: the town stays the
      *  enemy's and can be attacked again). Its aircraft go home, its soldiers and pending orders go, its guns' wear is forgotten. */
     private static void finish(ServerLevel l, CampaignSavedData d, CampaignSiegeData sd, int slot, boolean won) {
+        OperationBoard.get(l).end(slot);
+        SHAPES_SENT.remove(slot);
         if (won) sd.taken.add(slot);
         sd.siege.remove(slot);
         sd.setDirty();
@@ -560,6 +612,7 @@ public final class CampaignCitySiege {
     public static boolean anyActive(ServerLevel l, CampaignSavedData d) {
         if (!enabled(d)) return false;
         CampaignSiegeData sd = CampaignSiegeData.get(l);
+        if(OperationBoard.get(l).active()>=0)return true;
         for (int s : sd.siege.keySet()) if (!sd.taken.contains(s)) return true;
         return false;
     }
@@ -610,6 +663,7 @@ public final class CampaignCitySiege {
     static String test(ServerLevel l, ServerPlayer p) {
         CampaignSavedData d = CampaignSavedData.get(l);
         if (!d.enabled || !d.initialized) return "§c战役未启用：先 /campaign enable";
+        if(OperationBoard.get(l).active()>=0)return "已有全服攻城计划";
         String note = "";
         if (!enabled(d)) { d.config.values.put("city_siege", 1d); d.setDirty(); note = "（city_siege 原为 0，已设为 1）"; }
         CampaignCityData cd = CampaignCityData.get(l);
@@ -648,10 +702,13 @@ public final class CampaignCitySiege {
     static String status(ServerLevel l) {
         int slot = activeSlot();
         CampaignCityData cd = CampaignCityData.get(l);
+        OperationBoard board=OperationBoard.get(l);
+        if(slot<0&&board.active()>=0)return townName(cd,board.active())+" "+board.status();
         if (slot < 0) return FORCED.isEmpty() ? "当前没有攻城" : "等待区块切分后开打：城位 " + FORCED;
         SiegeCity city = CITY[slot];
         SiegeSectors sec = SECTORS[slot];
         StringBuilder b = new StringBuilder();
+        if(board.active()==slot)b.append(board.status()).append("\n");
         b.append("§e").append(townName(cd, slot)).append("（城位 ").append(slot).append("）攻城 ").append(Math.round(city.clock) / 60).append(" 分钟")
                 .append(city.paused() ? "（暂停）" : "").append("，已占 ").append(city.held()).append("/").append(city.sectors)
                 .append("，持续收益 ").append(city.income.holdPaid).append("/").append(city.income.holdCap())
@@ -706,6 +763,7 @@ public final class CampaignCitySiege {
     /** /campaign siege end: the siege stops without a winner; the town stays the enemy's (and can be attacked again). */
     static String end(ServerLevel l) {
         int slot = activeSlot();
+        if(slot<0)slot=OperationBoard.get(l).active();
         if (slot < 0 && FORCED.isEmpty()) return "§e当前没有攻城";
         CampaignSavedData d = CampaignSavedData.get(l);
         CampaignSiegeData sd = CampaignSiegeData.get(l);
@@ -735,6 +793,17 @@ public final class CampaignCitySiege {
         in.liveTanks = CampaignSiegeTanks.BOARD.liveTanks(slot);
         in.infantry = infantry != null && infantry.available(l, slot);
         in.liveInfantry = infantry != null ? infantry.alive(l, slot) : 0;
+        if(OperationBoard.get(l).active()==slot&&CityCorps.forTown(slot)==CityCorps.MOTORIZED){
+            int sector=in.frontTarget;
+            int count=Math.min(SiegeDirector.SQUAD_MAX,SiegeDirector.INFANTRY_CAP-in.liveInfantry);
+            if(in.infantry&&sector>=0&&sector<city.sectors&&count>=SiegeDirector.SQUAD_MIN
+                    &&!inTown.isEmpty()&&((int)city.clock)%45<5&&city.clock>=45
+                    &&infantryOrders.stream().noneMatch(q->q.town==slot)){
+                SiegeZone t=sec.zones.get(sector);
+                infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot,0,count,sector,t.x+.5,t.z+.5,d.clock));
+            }
+            return;
+        }
         for (ServerPlayer p : inTown) { if (CampaignIntel.airborne(l, p)) in.playersFlying = true; if (CampaignIntel.playerShip(p) != 0) in.playersInVehicles = true; }
         SiegeOrder o = city.director.step(in, 5);
         if (o == null || inTown.isEmpty()) return;
@@ -898,7 +967,7 @@ public final class CampaignCitySiege {
     private static List<ServerPlayer> players(ServerLevel l, CampaignSavedData d, Vec3 c, double r) {
         List<ServerPlayer> out = new ArrayList<>();
         for (ServerPlayer p : l.players()) {
-            if (CampaignIntel.exempt(d, p)) continue;
+            if (!p.isAlive() || p instanceof net.minecraftforge.common.util.FakePlayer || CampaignIntel.exempt(d, p)) continue;
             if (CampaignFront.flat(CampaignIntel.playerPos(p), c) <= r) out.add(p);
         }
         return out;
@@ -950,7 +1019,7 @@ public final class CampaignCitySiege {
     }
 
     private static String townName(CampaignCityData cd, int slot) {
-        return capital(cd, slot) ? "首都" : "第 " + (zoneOf(slot) + 1) + " 区主城";
+        return capital(cd, slot) ? "首都" : "城镇 " + (slot / CampaignCityData.ZONES + 1) + " [" + cd.x[slot] + ", " + cd.z[slot] + "]";
     }
 
     private static void all(ServerLevel l, String text) {
