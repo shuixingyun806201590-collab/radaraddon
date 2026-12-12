@@ -112,7 +112,10 @@ public final class OperationScreen extends Screen {
             if(base-19>=p+56)info(g,p+42,(c.getBoolean("port")?"港口":c.getBoolean("coast")?"沿海":c.contains("tile")?"内陆":"待测绘")+" / "+c.getString("stage"),MUTED);
             if(base-19>=p+70)info(g,p+56,"X "+c.getInt("x")+"  Z "+c.getInt("z"),MUTED);
             if(base-19>=p+85)info(g,p+70,"半径  "+c.getInt("radius")+" m",MUTED);
-            if(base-19>=p+100&&c.getBoolean("locked"))info(g,p+84,"须先占领全部普通城",C_AMBER);
+            if(base-19>=p+100){
+                if(c.getBoolean("locked")) info(g,p+84,"须先占领全部普通城",C_AMBER);
+                else if(c.contains("tile"))info(g,p+84,"建筑 "+c.getInt("buildings")+"  街道 "+c.getInt("streets"),MUTED);
+            }
         }else info(g,p+16,"点击地图上的城市",MUTED);
         int listY=p+106;
         for(Tag t:atlas.getList("cities",10)){
@@ -155,6 +158,19 @@ public final class OperationScreen extends Screen {
             String note=System.currentTimeMillis()<until?notice:anchor!=null?"回车提交文字，Esc 取消":
                 tool==2?"拖动绘制直箭头，按住 Shift 绘制曲线":tool==6?"右键图章切换  ·  "+STAMPS[stamp]:tool==0?"滚轮缩放  /  拖动平移  /  再点城市放大":"右键拖动平移";
             g.drawString(font,font.plainSubstrByWidth(note,map.w-10),12,36,0xffe9e7ce,true);
+            int edge=map.x+map.w-12;
+            g.drawCenteredString(font,"N",edge-2,38,PAPER);
+            map.line(g,edge-6,56,edge-2,48,C_ACCENT,1.5f);
+            map.line(g,edge-2,48,edge+2,56,C_ACCENT,1.5f);
+            map.line(g,edge-2,48,edge-2,65,PAPER,1);
+            double span=Math.pow(10,Math.floor(Math.log10(68/camera.pxPerBlock)));
+            if(span*camera.pxPerBlock<=13)span*=5;
+            else if(span*camera.pxPerBlock<=33)span*=2;
+            int start=edge-(int)Math.round(span*camera.pxPerBlock);
+            g.fill(start,bar-14,edge,bar-13,PAPER);
+            g.fill(start,bar-17,start+1,bar-13,PAPER);g.fill(edge-1,bar-17,edge,bar-13,PAPER);
+            String units=span>=1000?(int)(span/1000)+" km":(int)span+" m";
+            g.drawString(font,units,edge-font.width(units),bar-27,PAPER,true);
             if(inside(mx,my)&&anchor==null)g.drawString(font,"X "+map.wx(mx)+"   Z "+map.wz(my),12,bar-19,MUTED,true);
         }finally{g.disableScissor();}
         RadioCopChrome.drawMapFrame(g,map.x,map.y,map.w,map.h);

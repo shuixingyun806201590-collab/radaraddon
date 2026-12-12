@@ -19,7 +19,7 @@ public final class OperationView {
     static long until;
     static boolean available;
     private static final Map<Integer,ResourceLocation> tiles=new HashMap<>();
-    private static final int[] COLORS={0,0xc0392c17,0,0xff94846b,0xffd8e4de,0xff92d7ff,0xff616eff};
+    private static final int[] COLORS={0,0x623c3418,0,0xff655746,0xffbed2c6,0xff88c9f1,0xff7772de,0xff746458};
     private static final int S=OperationGeometry.SIZE;
     private static final int[] SEA={0xff241a0d,0xff42341e,0xff829581,0xff494e38,0xff3c422f,0xff333729,0xff775933};
     private static void release(){
@@ -41,7 +41,7 @@ public final class OperationView {
                     if(candidate.getInt("id")==id)next=candidate;
                 }
                 String field=id<0?"image":"tile";
-                if(previous==null||next==null||!Objects.equals(previous.get(field),next.get(field)))
+                if(previous==null||next==null||previous.getBoolean("held")!=next.getBoolean("held")||!Objects.equals(previous.get(field),next.get(field)))
                     Minecraft.getInstance().getTextureManager().release(tiles.remove(id));
             }
             atlas=updated;version=t.getLong("version");
@@ -66,7 +66,9 @@ public final class OperationView {
         if(old!=null)return old;
         byte[] a=city.getByteArray("tile");
         if(a.length!=S*S)return null;
-        return upload(id,a,S,COLORS);
+        int[] palette=COLORS.clone();
+        if(city.getBoolean("held"))palette[6]=0xffffb36b;
+        return upload(id,a,S,palette);
     }
     private static ResourceLocation upload(int id,byte[] a,int size,int[] colors){
         DynamicTexture tex=new DynamicTexture(size,size,true);
@@ -119,14 +121,20 @@ public final class OperationView {
     void district(GuiGraphics g,int[] p,boolean held){
         if(p.length<6)return;
         int[] hits=new int[p.length/2];
+        int[] xs=new int[hits.length],ys=new int[hits.length];
+        int top=y+h,bottom=y;
+        for(int i=0;i<hits.length;i++){
+            xs[i]=sx(p[i*2]);ys[i]=sy(p[i*2+1]);
+            top=Math.min(top,ys[i]);bottom=Math.max(bottom,ys[i]);
+        }
         int col=held?0x493881ed:0x35c34142;
-        for(int row=y;row<y+h;row++){
+        for(int row=Math.max(top,y);row<Math.min(bottom,y+h);row++){
             int count=0;
-            for(int i=0,j=p.length-2;i<p.length;j=i,i+=2) {
-                int a=sy(p[i+1]),b=sy(p[j+1]);
+            for(int i=0,j=ys.length-1;i<ys.length;j=i++) {
+                int a=ys[i],b=ys[j];
                 if((a>row)==(b>row))continue;
-                int left=sx(p[i]);
-                hits[count++]=left+(int)Math.round((row+.5-a)*(sx(p[j])-left)/(b-a));
+                int left=xs[i];
+                hits[count++]=left+(int)Math.round((row+.5-a)*(xs[j]-left)/(b-a));
             }
             Arrays.sort(hits,0,count);
             for(int i=1;i<count;i+=2){
@@ -151,7 +159,7 @@ public final class OperationView {
                 if(loc!=null)g.fill(a-2,b-2,a+2,b+2,col);
             }
             if(id==selected||id==target()) {
-                int q=Math.min(26,r+5);
+                int q=r>40?(int)(r*.84):r+5;
                 for(int i:new int[]{-1,1})for(int j:new int[]{-1,1}){
                     line(g,a+i*q,b+j*q,a+i*(q-5),b+j*q,0xfffbc554,2);
                     line(g,a+i*q,b+j*q,a+i*q,b+j*(q-5),0xfffbc554,2);
@@ -159,7 +167,8 @@ public final class OperationView {
             }
             if(names||id==target()){
                 String s=(t.getBoolean("capital")?"★ ":"")+t.getString("name");
-                int l=font.width(s)/2,k=b+Math.min(28,r+4);
+                int l=font.width(s)/2,k=b+(r>40?(int)(r*.84):r)+6;
+                if(k+10>y+h) k=b-r-15;
                 g.fill(a-l-3,k-2,a+l+4,k+10,0xe312191e);
                 g.drawString(font,s,a-l,k,col,false);
             }

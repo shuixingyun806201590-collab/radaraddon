@@ -85,28 +85,39 @@ final class OperationAtlas {
         if(h!=null) for(int v=0;v<S;v++) for(int u=0;u<S;u++) {
             int x=p.cx-r+2*r*u/S,z=p.cz-r+2*r*v/S;
             if(h.water(x,z)==h.sea && h.ground(x,z)<h.sea-1) {
-                a[v*S+u]=1; sea++;
+                if(Math.abs(x-p.cx)<p.radius && Math.abs(z-p.cz)<p.radius) a[v*S+u]=1;
+                sea++;
                 if(u==0||v==0||u==S-1||v==S-1) rim++;
             }
         }
         for(long c:p.street.keySet()) put(a,r,p,CityPlan.cellX(c),CityPlan.cellZ(c),3);
+        int[] owners=new int[a.length];
+        int building=0;
         for(var house:p.houses) {
-            if(house.cells!=null) {
-                for(long c:house.cells) put(a,r,p,CityPlan.cellX(c),CityPlan.cellZ(c),4);
-            } else {
-                int[] b=house.rect;
-                for(int x=b[0];x<=b[2];x++) for(int z=b[1];z<=b[3];z++) put(a,r,p,x,z,4);
+            building++;
+            int[] rect=house.rect;
+            for(int x=rect[0];x<=rect[2];x++) for(int z=rect[1];z<=rect[3];z++) {
+                if(house.cells!=null&&!house.cells.contains(CityPlan.cell(x,z)))continue;
+                int u=(int)Math.floor((x-p.cx+r)*S/(2.0*r)),v=(int)Math.floor((z-p.cz+r)*S/(2.0*r));
+                if(u>=0&&v>=0&&u<S&&v<S)owners[v*S+u]=building;
             }
+        }
+        for(int j=0;j<a.length;j++){
+            int id=owners[j];
+            if(id==0)continue;
+            boolean boundary=j%S==0||j<S||owners[j-1]!=id||owners[j-S]!=id;
+            a[j]=(byte)(boundary?7:4);
         }
         for(var group:List.of(p.quay,p.dock,p.pier,p.navalPier,p.breakwater,p.slipway))
             for(long c:group) put(a,r,p,CityPlan.cellX(c),CityPlan.cellZ(c),5);
+        t.putInt("buildings",building);
+        t.putInt("streets",p.streets.size());
         OperationGeometry.trace(a);
         t.putString("name",p.name); t.putInt("extent",r); t.putByteArray("tile",a);
         t.putBoolean("port",p.seaPort);
         t.putBoolean("coast",p.seaPort || (sea>S*S/20 && rim>S/4));
         return t;
     }
-
     private void supply(CampaignCityData cd,int i) {
         long key=site(cd,i);
         if(!Objects.equals(sites.put(i,key),key)) tiles.remove(i);

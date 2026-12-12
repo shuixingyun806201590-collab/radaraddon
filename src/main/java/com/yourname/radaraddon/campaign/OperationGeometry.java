@@ -54,7 +54,7 @@ public final class OperationGeometry {
         for(int i=0;i<s*s;i++) if(map[i]<=1) {
             for(int dy=-1;dy<=1;dy++) for(int dx=-1;dx<=1;dx++) {
                 int p=i+dy*s+dx;
-                if(p>=0 && p<map.length && i%s+dx>=0 && i%s+dx<s && map[p]>=3 && map[p]<=5)
+                if(p>=0 && p<map.length && i%s+dx>=0 && i%s+dx<s && ((map[p]>=3 && map[p]<=5)||map[p]==7))
                     map[i]=6;
             }
         }
