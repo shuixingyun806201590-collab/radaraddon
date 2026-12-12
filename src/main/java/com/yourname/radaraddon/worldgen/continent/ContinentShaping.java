@@ -12,6 +12,10 @@ import com.yourname.radaraddon.worldgen.zone.ZoneFieldConstants;
  */
 public final class ContinentShaping {
 	private ContinentShaping() {}
+	private static final ThreadLocal<double[]> WATER_SCRATCH = ThreadLocal.withInitial(() -> new double[6]);
+	/** V3 trunk water widths include interpolation margin beyond the requested 100 block minimum. */
+	public static final double MAIN_WIDTH_MIN = 112, MAIN_WIDTH_MAX = 224;
+	public static final double MAIN_DEPTH_MIN = 24, MAIN_DEPTH_MAX = 36;
 
 	/** Card 3.2: share of the vanilla value kept on top of the guide target. */
 	public static final double CONT_KEEP = 0.18, ERO_KEEP = 0.22;
@@ -108,6 +112,20 @@ public final class ContinentShaping {
 		double w = weight(d);
 		if (w <= 0) return v;
 		double t = v + (g.lift(x, z) + TILT * smoothstep(0, TILT_TO, g.coast(x, z))) / OFFSET_SCALE;
+		if (g.version >= 3) {
+			double[] water = r.length >= 6 ? r : WATER_SCRATCH.get();
+			if (g.water(x, z, water)) {
+				double edge = water[0];
+				if (edge < 0) t = (water[1] - 128) / OFFSET_SCALE;
+				else {
+					double blend = smoothstep(0, water[3], edge);
+					double rim = water[4] * StrictMath.sin(Math.PI * Math.min(1, edge / water[3]));
+					double bank = (water[2] + 1 + rim - 128) / OFFSET_SCALE;
+					t = bank + (t - bank) * blend;
+				}
+			}
+			return v + (t - v) * w;
+		}
 		if (g.river(x, z, r)) {
 			double rd = r[0], rw = r[1], wl = Math.max(63, r[2]);
 			double half = rw / 2, bank = BANK_W * rw + BANK_ADD;
@@ -123,6 +141,8 @@ public final class ContinentShaping {
 	public static double base3d(double v, double d, double x, double z, ContinentGuide g) {
 		double w = g == null ? 0 : weight(d);
 		if (w <= 0) return v;
+		// V3 has one monotone surface per column. Offset/factor/jaggedness still retain the mountain silhouette.
+		if (g.version >= 3) return v * (1 - w);
 		double k = smoothstep(LAND_FADE_FROM, LAND_FADE_TO, g.coast(x, z)) * w;
 		return v * (1 - B3D_CUT * k);
 	}
@@ -163,6 +183,36 @@ public final class ContinentShaping {
 		if (sh <= 0) return v;
 		double t = 1.0 - (y - (240.0 + sh)) / 16.0;
 		return t < 0 ? 0 : t > 1 ? 1 : t;
+	}
+
+	/** V3 width grows continuously from a mountain stream into a trunk at catchment 10 km². */
+	public static double waterWidth(double catchment) {
+		if (catchment >= ContinentGuideBuilder.A_MIN)
+			return Math.min(MAIN_WIDTH_MAX, MAIN_WIDTH_MIN + 6 * (Math.sqrt(catchment) - Math.sqrt(ContinentGuideBuilder.A_MIN)));
+		return 14 + (MAIN_WIDTH_MIN - 14) * smoothstep(0.15, ContinentGuideBuilder.A_MIN, catchment);
+	}
+
+	public static double waterBank(double width) { return Math.max(64, Math.min(128, width * 0.60)); }
+
+	/** Broad deep main slot, then a continuous rise to a one-block shoreline shelf. */
+	public static double waterBed(double level, double width, double distance) {
+		double depth = width >= MAIN_WIDTH_MIN ? Math.min(MAIN_DEPTH_MAX, MAIN_DEPTH_MIN + (width - MAIN_WIDTH_MIN) * 0.11)
+				: 6 + 18 * smoothstep(14, MAIN_WIDTH_MIN, width);
+		double radial = Math.max(0, distance / (width / 2));
+		double actualDepth = depth - (depth - 1) * smoothstep(0.55, 1, radial);
+		return Math.floor(level - Math.max(1, actualDepth));
+	}
+
+	/** Guaranteed solid support below the near bank; the offset supplies the smoothly blended natural hillside above it. */
+	public static double waterBankTop(double[] water) {
+		return water[2] + 1 - Math.max(0, water[0]) * 0.5;
+	}
+
+	/** V3 complete river/lake density. The same column data is used by feature water placement and terrain prediction. */
+	public static double finalWaterDensity(double v, int y, double[] water) {
+		if (water[0] < 0) return y <= water[1] ? Math.max(v, 0.5) : -1.0;
+		if (water[0] >= water[3]) return v;
+		return y <= waterBankTop(water) ? Math.max(v, 0.5) : v;
 	}
 
 	/** Card 3.3: river bed = water level - (1 + round(width / 12)). */

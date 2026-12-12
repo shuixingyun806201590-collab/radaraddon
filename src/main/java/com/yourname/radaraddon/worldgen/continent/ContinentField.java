@@ -47,7 +47,8 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 
 	/** Per-thread scratch: river lookups and a 16-slot column cache for the final density (one noise cell is 4 x 4 columns). */
 	private static final class Scratch {
-		final double[] r = new double[3];
+		final double[] r = new double[6];
+		final double[][] water = new double[16][6];
 		final int[] cx = new int[16], cz = new int[16];
 		final double[] rd = new double[16], rw = new double[16], wl = new double[16];
 		final boolean[] has = new boolean[16], valid = new boolean[16];
@@ -75,14 +76,14 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 		if (n == 0) return;
 		if (role == Role.FINAL) {
 			ContinentGuide g = ContinentTerrain.guide();
-			if (g == null || !g.hasRivers()) return;
+			if (g == null || !g.hasWater()) return;
 			// one noise cell (or column) far from every river: nothing to cut (corners of the array's box, flags per 32 blocks)
 			FunctionContext a = provider.forIndex(0);
 			int ax = a.blockX(), az = a.blockZ();
 			FunctionContext b = provider.forIndex(n - 1);
 			int bx = b.blockX(), bz = b.blockZ();
-			if (Math.abs(ax - bx) <= 16 && Math.abs(az - bz) <= 16 && !g.nearRiver(ax, az) && !g.nearRiver(bx, bz)
-					&& !g.nearRiver(ax, bz) && !g.nearRiver(bx, az)) return;
+			if (Math.abs(ax - bx) <= 16 && Math.abs(az - bz) <= 16 && !g.nearWater(ax, az) && !g.nearWater(bx, bz)
+					&& !g.nearWater(ax, bz) && !g.nearWater(bx, az)) return;
 			for (int i = 0; i < n; i++) {
 				FunctionContext c = provider.forIndex(i);
 				values[i] = carve(values[i], c.blockX(), c.blockY(), c.blockZ());
@@ -126,16 +127,20 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 	/** River carving applies only to the full-continent area; the transition has its own monotone surface. */
 	private static double carve(double v, int x, int y, int z) {
 		ContinentGuide g = ContinentTerrain.guide();
-		if (g == null || !g.nearRiver(x, z) || !ContinentRegion.full(x, z)) return v;
+		if (g == null || !g.nearWater(x, z) || !ContinentRegion.full(x, z)) return v;
 		Scratch s = SCRATCH.get();
 		if (s.owner != g.id) { java.util.Arrays.fill(s.valid, false); s.owner = g.id; }
 		int slot = (x & 3) | ((z & 3) << 2);
 		if (!s.valid[slot] || s.cx[slot] != x || s.cz[slot] != z) {
 			s.valid[slot] = true; s.cx[slot] = x; s.cz[slot] = z;
-			s.has[slot] = g.river(x, z, s.r);
-			s.rd[slot] = s.r[0]; s.rw[slot] = s.r[1]; s.wl[slot] = s.r[2];
+			if (g.version >= 3) s.has[slot] = g.water(x, z, s.water[slot]);
+			else {
+				s.has[slot] = g.river(x, z, s.r);
+				s.rd[slot] = s.r[0]; s.rw[slot] = s.r[1]; s.wl[slot] = s.r[2];
+			}
 		}
 		if (!s.has[slot]) return v;
+		if (g.version >= 3) return ContinentShaping.finalWaterDensity(v, y, s.water[slot]);
 		return ContinentShaping.finalDensity(v, y, s.rd[slot], s.rw[slot], s.wl[slot]);
 	}
 

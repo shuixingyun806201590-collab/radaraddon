@@ -16,7 +16,8 @@ SRC = ROOT / "src/main/java/com/yourname/radaraddon"
 GROUPS = {
     "worldgen/zone": ["ZoneDistanceTable", "ZoneFieldConstants", "ZoneTerrain", "TerrainWorldSnapshot", "TerrainWorldScope"],
     "worldgen/continent": ["ContinentGuide", "ContinentGuideBuilder", "ContinentField", "ContinentTerrain",
-                           "ContinentShaping", "GuideMath", "GapFill", "ContinentRegion"],
+                           "ContinentShaping", "GuideMath", "GapFill", "ContinentRegion", "ContinentLake",
+                           "ContinentLakeIndex", "ContinentLakePlan", "ContinentHydrologyBuilder"],
     "campaign": ["CampaignSingleZone"],
 }
 
@@ -59,3 +60,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

@@ -1,0 +1,39 @@
+{
+  "scope": "Joint continent, Forge event glue, Mixins and DH consumer compilation",
+  "javaRelease": 17,
+  "wholeModCompile": false,
+  "forgeStartup": false,
+  "mixinTransformation": false,
+  "behaviorTests": false,
+  "productionSourceCount": 49,
+  "productionSourcesUnchangedDuringCompile": true,
+  "facades": {
+    "com/yourname/radaraddon/RadarAddonMod.java": {
+      "reason": "MOD_ID and actual SLF4J logger only; excludes unrelated mod registration",
+      "sha256": "10784db0a53d6fb34632affb57558ae43b6170c3c36e1f168e6783ee8f31111d"
+    },
+    "com/yourname/radaraddon/worldgen/continent/ContinentTerrainSetup.java": {
+      "reason": "PACK_ID only, delegated to the real TerrainPackPolicy; excludes unmodified Forge pack registration",
+      "sha256": "f32be313a217efd70454f9238e8f7b5894dd6be078b51dc5048047a9bdba9802"
+    },
+    "com/yourname/radaraddon/worldgen/zone/ZoneTerrainSetup.java": {
+      "reason": "PACK_ID only, delegated to the real TerrainPackPolicy; excludes unmodified Forge pack registration",
+      "sha256": "be37e9abb02a850e4d48a40be936f0eeb8a47b25e54c694957a221ea466b0f90"
+    }
+  },
+  "javacExitCode": 0,
+  "generatedClassCount": 75,
+  "status": "PASS",
+  "productionSourceSetSha256": "c673b9a1d2c5feb9779e348c138809682e3cddc2795f359b32f9dca24497a349",
+  "classpathSetSha256": "6a9c3f936aba1f5ab6134041925654e1b0600b905a24b2cce20dc51025ad63c4",
+  "javacLogSha256": "dece862a32d4e989fd23df958ea691a7e58fa3157857498e3049c7e8b6c37239",
+  "keyRealConsumers": [
+    "ContinentTerrainEvents",
+    "ContinentWorldOverlay",
+    "ContinentField",
+    "ContinentSurface",
+    "ContinentGenerationSurface",
+    "ContinentPlacementGuards",
+    "DhGroundContinent"
+  ]
+}

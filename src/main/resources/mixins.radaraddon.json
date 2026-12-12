@@ -197,6 +197,8 @@
         "MixinMinecraftServerActivityGate",
         "MixinMinecraftServerTerrainPacks",
         "MixinNoiseBasedChunkGeneratorTerrain",
+        "MixinContinentSurfaceFeatures",
+        "MixinContinentStructurePlacement",
         "MixinServerLevelActivityGate",
         "mapsyncer.MixinMapSyncerSpeedLimit",
         "mapsyncer.MixinMapSyncerBatchSize",

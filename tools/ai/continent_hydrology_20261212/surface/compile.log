@@ -1,0 +1,12 @@
+/workspace/scratch/20230d39fc63/radaraddon-hydrology-20261212/tools/ai/continent_hydrology_20261212/surface/ContinentSurfaceChecks.java:152: warning: Unsafe is internal proprietary API and may be removed in a future release
+        java.lang.reflect.Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+                                                ^
+/workspace/scratch/20230d39fc63/radaraddon-hydrology-20261212/tools/ai/continent_hydrology_20261212/surface/ContinentSurfaceChecks.java:154: warning: Unsafe is internal proprietary API and may be removed in a future release
+        sun.misc.Unsafe unsafe = (sun.misc.Unsafe) field.get(null);
+                ^
+/workspace/scratch/20230d39fc63/radaraddon-hydrology-20261212/tools/ai/continent_hydrology_20261212/surface/ContinentSurfaceChecks.java:154: warning: Unsafe is internal proprietary API and may be removed in a future release
+        sun.misc.Unsafe unsafe = (sun.misc.Unsafe) field.get(null);
+                                          ^
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+3 warnings

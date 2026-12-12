@@ -1,0 +1,5 @@
+build/
+classes/
+__pycache__/
+*.class
+*.bin

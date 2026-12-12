@@ -64,6 +64,18 @@ public class ContinentPackGen {
             json(pack.resolve("data/" + privateId.getNamespace() + "/worldgen/density_function/" + privateId.getPath() + ".json"), entry.getValue());
         }
         json(pack.resolve("data/radaraddon/worldgen/noise_settings/continent_v2/overworld.json"), ow);
+        // v2 stays byte-for-byte reproducible. New worlds select this separate no-cave recipe; both versions keep
+        // the same private noise keys and terrain inputs so old saved guides still use their complete old algorithm.
+        JsonObject v3 = ow.deepCopy();
+        JsonObject v3Final = v3.getAsJsonObject("noise_router").getAsJsonObject("final_density");
+        JsonObject oldMin = v3Final.getAsJsonObject("input");
+        if (!"minecraft:min".equals(oldMin.get("type").getAsString())
+                || !"radaraddon:continent_v2/overworld/caves/noodle".equals(oldMin.get("argument2").getAsString()))
+            throw new IllegalStateException("Unexpected v2 final density envelope");
+        int[] replacements = {0};
+        v3Final.add("input", closedSurface(oldMin.get("argument1"), replacements));
+        if (replacements[0] != 1) throw new IllegalStateException("Expected one cave selector, got " + replacements[0]);
+        json(pack.resolve("data/radaraddon/worldgen/noise_settings/continent_v3/overworld.json"), v3);
         // Remove only the seven legacy files owned by this generator, after the private graph was written successfully.
         for (String[] f : fns) Files.deleteIfExists(pack.resolve("data/minecraft/worldgen/density_function/" + f[0] + ".json"));
         Files.deleteIfExists(pack.resolve("data/minecraft/worldgen/noise_settings/overworld.json"));
@@ -95,6 +107,28 @@ public class ContinentPackGen {
         ResourceLocation key = new ResourceLocation(original);
         if (!"minecraft".equals(key.getNamespace())) throw new IllegalArgumentException("unexpected vanilla density namespace " + original);
         return new ResourceLocation("radaraddon", "continent_v2/" + key.getPath());
+    }
+
+    /** Keep the terrain envelope (slides, interpolation, blend and squeeze), remove only the cave branch. */
+    static JsonElement closedSurface(JsonElement value, int[] replacements) {
+        if (value.isJsonObject()) {
+            JsonObject source = value.getAsJsonObject();
+            if (source.has("type") && "minecraft:range_choice".equals(source.get("type").getAsString())
+                    && source.has("input") && source.get("input").isJsonPrimitive()
+                    && "radaraddon:continent_v2/overworld/sloped_cheese".equals(source.get("input").getAsString())) {
+                replacements[0]++;
+                return source.get("input").deepCopy();
+            }
+            JsonObject out = new JsonObject();
+            source.entrySet().forEach(e -> out.add(e.getKey(), closedSurface(e.getValue(), replacements)));
+            return out;
+        }
+        if (value.isJsonArray()) {
+            JsonArray out = new JsonArray();
+            value.getAsJsonArray().forEach(v -> out.add(closedSurface(v, replacements)));
+            return out;
+        }
+        return value.deepCopy();
     }
 
     /** Density references occur in router entries, function arguments, and spline coordinates. Noise/type strings are not densities. */

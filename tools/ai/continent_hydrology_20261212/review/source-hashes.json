@@ -1,0 +1,135 @@
+{
+  "baselineRemoteCommit": "0ff48850d43c8dd5793fec512f799ece2b5016e8",
+  "phases": {
+    "baseline": {
+      "sources": {
+        "baseline": {
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuide.java": "3b71be47e4796e2c7e3870f4f5c9c7a7cfd3e9e214cb2f4526086203e54753f2",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuideBuilder.java": "0bb99fd5992f2c002440c81afd7687f5ae7ca2329a6059f755728f718056cc35",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/GuideMath.java": "52811b16e64819cb8df5375ca3c259aa0a587b5a077f2685f242decdc5948281",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentField.java": "66fd84fe6057c12ddd6922baa361a477ad70a4f00f1f4acb0bc46bdf28ae1c1f",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentShaping.java": "a81333c100edd5b7eea88fd206b1f8d9f5e556b3b1e7ba8a61b5e4d001a6afe3",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTerrain.java": "2b23a1ad916120aeca492eb6bf61739ca74c2a6eb2bea3f9715423aa79645863",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRegion.java": "046a3fd11d0c5aa78ebe6f9b694e74600a0e96e0b416769940a755f88606b324",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRegionDensity.java": "c0c867b92f0271eb010c9704749de1a034f84b77557ecc505828c899ed57c060",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentWorldOverlay.java": "5474b8e2646fb11e2cdaa7dda8609b3521abc41e9405f8a07f2c1f2028ea1ba5",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTransitionSampler.java": "0347c3230b53706684f1d7f95170877c00f6778edd24f4a5450646f0edc09f6b",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNativeColumns.java": "8aeb459c358acc4dc82645d95cd48017b850ad5345c442d72031bf12aa3b70f8",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoiseChunk.java": "8f5ea890de6b0d04cea846806b2a493e2c89c7e017c820c67fb77a8e0d198125",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoStructures.java": "a37481bd67eec9e31a60588200ccc19017c089454dc73f5906889a91725b885b",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/NoiseChunkWrappedAccess.java": "34661bbd5369b1eb0663a7e89a11d3fd9f1b7f6c5ecaf594f69d190625d67234",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneTerrain.java": "ecda630b1376d18c2f1684c2de27daee502b96f8517df6c71e77465b757fc712",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneDistanceTable.java": "83a199bd8da2a9ae286d956053ec50cf65f47dd227d3ee0478095dbad312efd5",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneFieldConstants.java": "4a3a2eade8a41ba4b4e1716576aa3c2e4af6f29e1418425575bce45bb467fea0",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/TerrainWorldSnapshot.java": "20f62613737a13e520b3536488520fde4abc8bd0b65f29a79b9773d1abfe9203",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/TerrainWorldScope.java": "5174325940133f20dd7175653a573038cadd434a741ad280a98794494f76074d",
+          "src/main/java/com/yourname/radaraddon/campaign/CampaignSingleZone.java": "55bd74cd92be45a3bfae528346d66e28378ce5d0c8d395ba3c3ebeaecd5c20b7"
+        }
+      },
+      "javaHarnessSha256": "3ba25964cf87d6a9e389797a51d6d6da338c692b9ba8b0eab9a82ef5ce32d63d",
+      "waterHarnessSha256": null
+    },
+    "legacy": {
+      "sources": {
+        "candidate": {
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuide.java": "a6431464554c57c55ab28414d74f393555aed90b9e5e4069b61e92696491c2a1",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuideBuilder.java": "460dd61937da17b7abc20f73b46b67e6cfb65773a6c343147466f7a43c5f5267",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/GuideMath.java": "52811b16e64819cb8df5375ca3c259aa0a587b5a077f2685f242decdc5948281",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentField.java": "da214f594db96c2b6ed5d76bcaff6788db257cd80fba145e517d7d5c79790165",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentShaping.java": "16f059ee5df818845f35d16af43525e8c45a5a9e51bdb0004762ce9510852a0e",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTerrain.java": "2b23a1ad916120aeca492eb6bf61739ca74c2a6eb2bea3f9715423aa79645863",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRegion.java": "046a3fd11d0c5aa78ebe6f9b694e74600a0e96e0b416769940a755f88606b324",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRegionDensity.java": "c0c867b92f0271eb010c9704749de1a034f84b77557ecc505828c899ed57c060",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentWorldOverlay.java": "5557db5910268f27c51689b516a2c5e6093c6f359e9e69076e0c6558cb73f5a2",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTransitionSampler.java": "0347c3230b53706684f1d7f95170877c00f6778edd24f4a5450646f0edc09f6b",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNativeColumns.java": "8aeb459c358acc4dc82645d95cd48017b850ad5345c442d72031bf12aa3b70f8",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoiseChunk.java": "8f5ea890de6b0d04cea846806b2a493e2c89c7e017c820c67fb77a8e0d198125",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoStructures.java": "a37481bd67eec9e31a60588200ccc19017c089454dc73f5906889a91725b885b",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/NoiseChunkWrappedAccess.java": "34661bbd5369b1eb0663a7e89a11d3fd9f1b7f6c5ecaf594f69d190625d67234",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneTerrain.java": "ecda630b1376d18c2f1684c2de27daee502b96f8517df6c71e77465b757fc712",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneDistanceTable.java": "83a199bd8da2a9ae286d956053ec50cf65f47dd227d3ee0478095dbad312efd5",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneFieldConstants.java": "4a3a2eade8a41ba4b4e1716576aa3c2e4af6f29e1418425575bce45bb467fea0",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/TerrainWorldSnapshot.java": "20f62613737a13e520b3536488520fde4abc8bd0b65f29a79b9773d1abfe9203",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/TerrainWorldScope.java": "5174325940133f20dd7175653a573038cadd434a741ad280a98794494f76074d",
+          "src/main/java/com/yourname/radaraddon/campaign/CampaignSingleZone.java": "55bd74cd92be45a3bfae528346d66e28378ce5d0c8d395ba3c3ebeaecd5c20b7",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLake.java": "db9ac778fd2b9d4ddbc46394c06e599113a42603626a3adc3de68011783360e9",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLakeIndex.java": "197cba6d72ed1e8ea9018a9ac44e4aed9cf6bb9145919adae89d777623d346b2",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLakePlan.java": "35e5cb35fd48d9b06d6375cc1f2427ed1caa01a74aae2d0980659f6b8ebf31a2",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentHydrologyBuilder.java": "fc4bb5c0e4711b7d32ad37ed4c52f793778b4e25029a4361666d5b6c8a96fe03"
+        }
+      },
+      "javaHarnessSha256": "3ba25964cf87d6a9e389797a51d6d6da338c692b9ba8b0eab9a82ef5ce32d63d",
+      "waterHarnessSha256": null
+    },
+    "v3": {
+      "sources": {
+        "candidate": {
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuide.java": "a6431464554c57c55ab28414d74f393555aed90b9e5e4069b61e92696491c2a1",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuideBuilder.java": "460dd61937da17b7abc20f73b46b67e6cfb65773a6c343147466f7a43c5f5267",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/GuideMath.java": "52811b16e64819cb8df5375ca3c259aa0a587b5a077f2685f242decdc5948281",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentField.java": "da214f594db96c2b6ed5d76bcaff6788db257cd80fba145e517d7d5c79790165",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentShaping.java": "16f059ee5df818845f35d16af43525e8c45a5a9e51bdb0004762ce9510852a0e",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTerrain.java": "2b23a1ad916120aeca492eb6bf61739ca74c2a6eb2bea3f9715423aa79645863",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRegion.java": "046a3fd11d0c5aa78ebe6f9b694e74600a0e96e0b416769940a755f88606b324",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRegionDensity.java": "c0c867b92f0271eb010c9704749de1a034f84b77557ecc505828c899ed57c060",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentWorldOverlay.java": "5557db5910268f27c51689b516a2c5e6093c6f359e9e69076e0c6558cb73f5a2",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTransitionSampler.java": "0347c3230b53706684f1d7f95170877c00f6778edd24f4a5450646f0edc09f6b",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNativeColumns.java": "8aeb459c358acc4dc82645d95cd48017b850ad5345c442d72031bf12aa3b70f8",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoiseChunk.java": "8f5ea890de6b0d04cea846806b2a493e2c89c7e017c820c67fb77a8e0d198125",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoStructures.java": "a37481bd67eec9e31a60588200ccc19017c089454dc73f5906889a91725b885b",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/NoiseChunkWrappedAccess.java": "34661bbd5369b1eb0663a7e89a11d3fd9f1b7f6c5ecaf594f69d190625d67234",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneTerrain.java": "ecda630b1376d18c2f1684c2de27daee502b96f8517df6c71e77465b757fc712",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneDistanceTable.java": "83a199bd8da2a9ae286d956053ec50cf65f47dd227d3ee0478095dbad312efd5",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneFieldConstants.java": "4a3a2eade8a41ba4b4e1716576aa3c2e4af6f29e1418425575bce45bb467fea0",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/TerrainWorldSnapshot.java": "20f62613737a13e520b3536488520fde4abc8bd0b65f29a79b9773d1abfe9203",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/TerrainWorldScope.java": "5174325940133f20dd7175653a573038cadd434a741ad280a98794494f76074d",
+          "src/main/java/com/yourname/radaraddon/campaign/CampaignSingleZone.java": "55bd74cd92be45a3bfae528346d66e28378ce5d0c8d395ba3c3ebeaecd5c20b7",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLake.java": "db9ac778fd2b9d4ddbc46394c06e599113a42603626a3adc3de68011783360e9",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLakeIndex.java": "197cba6d72ed1e8ea9018a9ac44e4aed9cf6bb9145919adae89d777623d346b2",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLakePlan.java": "35e5cb35fd48d9b06d6375cc1f2427ed1caa01a74aae2d0980659f6b8ebf31a2",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentHydrologyBuilder.java": "fc4bb5c0e4711b7d32ad37ed4c52f793778b4e25029a4361666d5b6c8a96fe03"
+        }
+      },
+      "javaHarnessSha256": "3ba25964cf87d6a9e389797a51d6d6da338c692b9ba8b0eab9a82ef5ce32d63d",
+      "waterHarnessSha256": null
+    },
+    "water": {
+      "sources": {
+        "candidate": {
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuide.java": "a6431464554c57c55ab28414d74f393555aed90b9e5e4069b61e92696491c2a1",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentGuideBuilder.java": "200ac099bb5072f3314bd7a7a4d9be6cc727a12041fcffc5db8aa0c6c24cc30e",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/GuideMath.java": "52811b16e64819cb8df5375ca3c259aa0a587b5a077f2685f242decdc5948281",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentField.java": "da214f594db96c2b6ed5d76bcaff6788db257cd80fba145e517d7d5c79790165",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentShaping.java": "16f059ee5df818845f35d16af43525e8c45a5a9e51bdb0004762ce9510852a0e",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTerrain.java": "2b23a1ad916120aeca492eb6bf61739ca74c2a6eb2bea3f9715423aa79645863",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRegion.java": "046a3fd11d0c5aa78ebe6f9b694e74600a0e96e0b416769940a755f88606b324",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentRegionDensity.java": "c0c867b92f0271eb010c9704749de1a034f84b77557ecc505828c899ed57c060",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentWorldOverlay.java": "5557db5910268f27c51689b516a2c5e6093c6f359e9e69076e0c6558cb73f5a2",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentTransitionSampler.java": "0347c3230b53706684f1d7f95170877c00f6778edd24f4a5450646f0edc09f6b",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNativeColumns.java": "8aeb459c358acc4dc82645d95cd48017b850ad5345c442d72031bf12aa3b70f8",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoiseChunk.java": "8f5ea890de6b0d04cea846806b2a493e2c89c7e017c820c67fb77a8e0d198125",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentNoStructures.java": "a37481bd67eec9e31a60588200ccc19017c089454dc73f5906889a91725b885b",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/NoiseChunkWrappedAccess.java": "34661bbd5369b1eb0663a7e89a11d3fd9f1b7f6c5ecaf594f69d190625d67234",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneTerrain.java": "ecda630b1376d18c2f1684c2de27daee502b96f8517df6c71e77465b757fc712",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneDistanceTable.java": "83a199bd8da2a9ae286d956053ec50cf65f47dd227d3ee0478095dbad312efd5",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/ZoneFieldConstants.java": "4a3a2eade8a41ba4b4e1716576aa3c2e4af6f29e1418425575bce45bb467fea0",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/TerrainWorldSnapshot.java": "20f62613737a13e520b3536488520fde4abc8bd0b65f29a79b9773d1abfe9203",
+          "src/main/java/com/yourname/radaraddon/worldgen/zone/TerrainWorldScope.java": "5174325940133f20dd7175653a573038cadd434a741ad280a98794494f76074d",
+          "src/main/java/com/yourname/radaraddon/campaign/CampaignSingleZone.java": "55bd74cd92be45a3bfae528346d66e28378ce5d0c8d395ba3c3ebeaecd5c20b7",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLake.java": "1c6673701d86d678029562dd0135053b18cd90849eb125d66d4a5135c4164885",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLakeIndex.java": "197cba6d72ed1e8ea9018a9ac44e4aed9cf6bb9145919adae89d777623d346b2",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentLakePlan.java": "35e5cb35fd48d9b06d6375cc1f2427ed1caa01a74aae2d0980659f6b8ebf31a2",
+          "src/main/java/com/yourname/radaraddon/worldgen/continent/ContinentHydrologyBuilder.java": "e2083273c8145eb37529860a68642dd535bae8531cf7e4a7b658baf13f82c9bd"
+        }
+      },
+      "javaHarnessSha256": "3ba25964cf87d6a9e389797a51d6d6da338c692b9ba8b0eab9a82ef5ce32d63d",
+      "waterHarnessSha256": "38b66936c9fa43e724f87bbd9ffd3c5f9c04671747b6e34aa18e5de1bb6fd4d1"
+    }
+  },
+  "finalReviewTools": {
+    "NativeDensityReview.java": "3ba25964cf87d6a9e389797a51d6d6da338c692b9ba8b0eab9a82ef5ce32d63d",
+    "NativeWaterReview.java": "38b66936c9fa43e724f87bbd9ffd3c5f9c04671747b6e34aa18e5de1bb6fd4d1",
+    "WaterEdgeRegression.java": "f72945b3c64bfca5c0c107bbcf09a77171219898af8245784ba6b695d35aa6e0",
+    "run_density_review.py": "1ff4b307275830ac487db2a35bc150a10d1ef375ee7609aae155d765a3d2d2f4"
+  }
+}

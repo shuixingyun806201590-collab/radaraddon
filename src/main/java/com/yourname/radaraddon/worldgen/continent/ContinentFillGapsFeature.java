@@ -29,6 +29,8 @@ public final class ContinentFillGapsFeature extends Feature<NoneFeatureConfigura
 		if (level.getLevel().dimension() != net.minecraft.world.level.Level.OVERWORLD) return false;
 		TerrainWorldSnapshot snapshot = TerrainWorldSnapshot.capture(level.getLevel().getServer(), level.getSeed());
 		if (snapshot == null || snapshot.guide() == null || snapshot.table() == null) return false;
+		// v3 closes the terrain density and carvers before decorations. Never repair it from a feature-time heightmap.
+		if (snapshot.guide().version >= 3) return false;
 		ZoneDistanceTable t = snapshot.table();
 		int cx = ctx.origin().getX() & ~15, cz = ctx.origin().getZ() & ~15;
 		if (t.distance(cx + 8, cz + 8) > 16) return false;        // the whole chunk is outside the zone
@@ -39,23 +41,32 @@ public final class ContinentFillGapsFeature extends Feature<NoneFeatureConfigura
 			for (int dz = 0; dz < 16; dz++) {
 				int x = cx + dx, z = cz + dz;
 				if (t.distance(x, z) >= 0) continue;
-				int top = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z) - 1;
+				int top = naturalTop(level, x, z, minY);
 				if (top < 63) continue;                               // not land
 				p.set(x, top, z);
 				if (!level.getFluidState(p).isEmpty()) continue;
 				final int fx = x, fz = z;
 				any |= GapFill.fillColumn(new GapFill.Column() {
 					public boolean air(int y) { return level.getBlockState(p.set(fx, y, fz)).isAir(); }
-					public boolean fillable(int y) { BlockState s = level.getBlockState(p.set(fx, y, fz)); return !s.isAir() && s.getFluidState().isEmpty(); }
+					public boolean fillable(int y) { return ContinentNaturalSurface.ground(level.getBlockState(p.set(fx, y, fz))); }
 					public void copy(int from, int y) { BlockState s = level.getBlockState(p.set(fx, from, fz)); level.setBlock(p.set(fx, y, fz), s, 2); }
 					public int neighbourMinTop() {
-						return Math.min(Math.min(level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, fx + 1, fz), level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, fx - 1, fz)),
-								Math.min(level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, fx, fz + 1), level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, fx, fz - 1))) - 1;
+						int a = naturalTop(level, fx + 1, fz, minY), b = naturalTop(level, fx - 1, fz, minY);
+						int c = naturalTop(level, fx, fz + 1, minY), d = naturalTop(level, fx, fz - 1, minY);
+						// Unknown/fluid/structure neighbours cannot authorize removing a cap or raising this column.
+						if (a == ContinentNaturalSurface.NO_GROUND || b == ContinentNaturalSurface.NO_GROUND
+								|| c == ContinentNaturalSurface.NO_GROUND || d == ContinentNaturalSurface.NO_GROUND) return top;
+						return Math.min(Math.min(a, b), Math.min(c, d));
 					}
 					public void clear(int y) { level.setBlock(p.set(fx, y, fz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2); }
 				}, top, minY);
 			}
 		return any;
+	}
+
+	private static int naturalTop(WorldGenLevel level, int x, int z, int minY) {
+		return ContinentNaturalSurface.top(level, x, z,
+				Math.min(level.getMaxBuildHeight() - 1, level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z) - 1), minY);
 	}
 }
 
