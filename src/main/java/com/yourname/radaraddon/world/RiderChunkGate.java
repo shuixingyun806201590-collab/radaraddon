@@ -311,6 +311,16 @@ public final class RiderChunkGate {
 				&& was.dimension == player.level().dimension().hashCode();
 	}
 
+	/** Only for the optional feet wet-air probe. A seat can disappear before its last world column arrives. */
+	public static boolean recentTravel(ServerPlayer player) {
+		RiderTrack was = PLAYERS.get(player);
+		if (was == null || was.dimension != player.level().dimension().hashCode()) return false;
+		long now = System.nanoTime();
+		// forget() invalidates gateTick on dimension changes but retains the old wall-clock gate.
+		return (was.gateTick >= 0 && gateOn(was, now))
+				|| now - was.own <= LINGER || tick - was.ownTick <= LINGER_TICKS;
+	}
+
 	/**
 	 * Is this entity carried fast now? A player by its own track; anything else only as a rider of what is. (Not by its own
 	 * step: an arrow, a shell, a missile is fast by itself, and one whose path crosses into a chunk that is not loaded yet is

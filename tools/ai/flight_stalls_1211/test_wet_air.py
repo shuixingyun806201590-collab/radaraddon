@@ -95,6 +95,26 @@ BRIDGE_MAIN = r'''public static void main(String[] args){
  var other=new ServerLevel();check(WetHook.radaraddon$wetAir(other,p.pos,p)==other.state,"wrong world original");
  var client=new Level();check(WetHook.radaraddon$wetAir(client,p.pos,p)==client.state,"client original");
  var fake=new FakePlayer();fake.level=world;fake.seat=p.seat;check(WetHook.radaraddon$wetAir(world,fake.pos,fake)==world.state,"fake player original");
+ RiderChunkGate.moving=false;
+ RiderTrack r=new RiderTrack();r.dimension=world.dimension().hashCode();r.ownTick=RiderChunkGate.tick-1;
+ RiderChunkGate.PLAYERS.put(p,r);
+ check(RiderChunkGate.recentTravel(p),"tick grace");
+ r.dimension++;check(!RiderChunkGate.recentTravel(p),"wrong dimension");r.dimension--;
+ r.ownTick=-500;r.gateTick=RiderChunkGate.tick-30;
+ check(RiderChunkGate.recentTravel(p),"last fast tick grace");
+ check(WetHook.radaraddon$wetAir(world,p.pos,p)==Blocks.AIR.state,"speed sample lost");
+ p.seat=null;int reads=world.reads;
+ check(WetHook.radaraddon$wetAir(world,p.pos,p)==Blocks.AIR.state&&world.reads==reads,"recent dismount missing column");
+ world.cache.full=new ChunkAccess();check(WetHook.radaraddon$wetAir(world,p.pos,p)==world.state&&world.reads==reads+1,"immediate arrival after dismount");world.cache.full=null;
+ p.pos.shipyard=true;check(WetHook.radaraddon$wetAir(world,p.pos,p)==world.state,"recent shipyard");p.pos.shipyard=false;
+ VS2ReflectionHelper.official=true;check(WetHook.radaraddon$wetAir(world,p.pos,p)==world.state,"official shipyard while recent");VS2ReflectionHelper.official=false;
+ check(WetHook.radaraddon$wetAir(world,away,p)==world.state,"recent remote read");
+ check(WetHook.radaraddon$wetAir(world,fake.pos,fake)==world.state,"recent fake");
+ r.gateTick--;check(!RiderChunkGate.recentTravel(p),"expired fast tick grace");
+ r.gateTick=Long.MIN_VALUE/2;r.gate=System.nanoTime();check(!RiderChunkGate.recentTravel(p),"reset dimension with stale wall clock");
+ r.own=System.nanoTime();check(RiderChunkGate.recentTravel(p),"wall clock grace");
+ RiderChunkGate.PLAYERS.clear();RiderChunkGate.moving=true;
+ check(WetHook.radaraddon$wetAir(world,p.pos,p)==world.state,"expired dismount");
  var ordinary=new Entity();check(WetHook.radaraddon$wetAir(world,ordinary.pos,ordinary)==world.state,"ordinary entity original");
  }
  System.out.println("PASS "+checks+" production wet-air bridge boundary checks");
@@ -120,7 +140,16 @@ def main():
         run(['java', '-m', 'jdk.compiler/com.sun.tools.javac.Main', '-proc:none', '-encoding', 'UTF-8', '-cp', cp, '-d', str(out), *map(str, files)])
         print(run(['java', '-Xverify:all', '-cp', str(out) + os.pathsep + cp, 'WetAirAsmProbe', str(jar), str(out / 'net/minecraft/world/entity/Entity.class')]).stdout.strip())
         # Reuse explicit MC fixtures; replace only the FakePlayer type name to its fixture alias.
-        harness = scopes.JAVA
+        track = (src / 'world/RiderChunkGate.java').read_text(encoding='utf-8')
+        recent = java_block(track, 'public static boolean recentTravel(')
+        gate = java_block(track, 'private static boolean gateOn(')
+        harness = scopes.JAVA.replace('static class Level implements CollisionGetter {', 'static class Level implements CollisionGetter {Object dimension(){return this;}')
+        harness = harness.replace('static class RiderChunkGate {', """
+        static class RiderTrack {int dimension;long gate=-1000000000000000000L,own=gate,gateTick=gate,ownTick=gate;}
+        static class RiderChunkGate {
+            static long tick=200,LINGER=1500000000L,LINGER_TICKS=30;
+            static Map<ServerPlayer,RiderTrack> PLAYERS=new IdentityHashMap<>();
+        """ + recent + gate)
         harness = harness.replace('int getZ(){return z;}}', 'int getZ(){return z;}public boolean equals(Object other){return other instanceof BlockPos p&&x==p.x&&z==p.z;}public int hashCode(){return 31*x+z;}}')
         harness = harness.replace(java_block(harness, 'public static void main(String[] args)'), BRIDGE_MAIN)
         harness = harness.replace('static class Level implements CollisionGetter {', 'static class Level implements CollisionGetter {int reads;BlockState state=new BlockState();BlockState getBlockState(BlockPos p){reads++;return state;}')

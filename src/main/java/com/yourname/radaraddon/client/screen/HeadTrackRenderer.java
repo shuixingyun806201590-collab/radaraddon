@@ -206,7 +206,7 @@ public class HeadTrackRenderer {
         if (mc.screen == null && !LaserPodClientController.isActive() && !MissileChaseCamController.isActive()
                 && !PeriscopeClientController.isActive && !CannonScopeClientController.isActive
                 && !BatteryTelescopeClientController.isActive) {
-            while (KeyBindings.HUD_EO.consumeClick())
+            if (com.yourname.radaraddon.testflight.craft.client.FlightPhotoView.routeKey())
                 com.yourname.radaraddon.client.eo.EoClientSession.requestEnter();
         }
         if (activeRadarPos == null && activeFcrPos == null) return;

@@ -18,5 +18,14 @@ public final class SonicVapourState {
     /** Last tick position, world (fallback when there is no shipyard box). */
     double wx, wy, wz;
     long tick;
+    long drawBatch, drawTick = -1;
+
+    boolean submitted(long sampleTick, long completedBatch) {
+        return drawTick == sampleTick && drawBatch != 0 && drawBatch == completedBatch;
+    }
+
+    boolean stillShowing(long now) {
+        return tick == now && shown >= 0.01;
+    }
     boolean ridden;
 }

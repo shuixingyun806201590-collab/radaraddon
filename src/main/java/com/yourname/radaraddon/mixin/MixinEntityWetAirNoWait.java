@@ -2,6 +2,9 @@ package com.yourname.radaraddon.mixin;
 
 import com.yourname.radaraddon.world.RiderChunkGate;
 import com.yourname.radaraddon.world.RiderWorldHeight;
+import com.yourname.radaraddon.vs2.VsAheadConfig;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,12 +22,21 @@ public abstract class MixinEntityWetAirNoWait {
     @Unique
     private static BlockState radaraddon$wetAir(Level level, BlockPos pos, Entity entity) {
         if (entity instanceof ServerPlayer player && !(player instanceof net.minecraftforge.common.util.FakePlayer)
-                && level instanceof ServerLevel server
-                && pos.equals(player.blockPosition()) && player.getVehicle() != null
-                && RiderChunkGate.movingSeat(player, player.getVehicle())
-                && RiderWorldHeight.missingWorldColumn(player, server, pos.getX() >> 4, pos.getZ() >> 4)) {
-            // An unknown world cell is not evidence of wet air. No fire state is changed this tick.
-            return Blocks.AIR.defaultBlockState();
+                && level instanceof ServerLevel server && server.getClass() == ServerLevel.class
+                && player.level() == server && pos.equals(player.blockPosition())
+                && server.getServer().isSameThread() && !server.isDebug() && VsAheadConfig.riders()) {
+            int cx = pos.getX() >> 4, cz = pos.getZ() >> 4;
+            // Use the recent player track even when the seat disappeared or stopped in this tick.
+            // Never classify a loaded cell by speed, and never redirect an actual shipyard read.
+            if (RiderChunkGate.recentTravel(player)) {
+                if (server.getChunkSource().getChunkNow(cx, cz) == null
+                        && !VsPhysics.isShipyardBlock(server, pos)
+                        && !VS2ReflectionHelper.isOfficialShipyardChunk(server, cx, cz))
+                    return Blocks.AIR.defaultBlockState();
+            } else if (player.getVehicle() != null && RiderChunkGate.movingSeat(player, player.getVehicle())
+                    && RiderWorldHeight.missingWorldColumn(player, server, cx, cz)) {
+                return Blocks.AIR.defaultBlockState();
+            }
         }
         return level.getBlockState(pos);
     }

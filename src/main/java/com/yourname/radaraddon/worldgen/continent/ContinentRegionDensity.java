@@ -140,7 +140,34 @@ public record ContinentRegionDensity(DensityFunction original, DensityFunction c
 		@Override public NoiseHolder visitNoise(NoiseHolder noise) { return visitor.visitNoise(noise); }
 	}
 
-	private record BranchGate(DensityFunction argument, boolean inner, ContinentTransitionSampler sampler) implements DensityFunction {
+	/** Structural keys in NoiseChunk.wrapped recur inside parent markers. Keep record equality and
+	 * the exact record hash formula, but walk an immutable subtree at most once per gate per worker. */
+	private static final class BranchGate implements DensityFunction {
+		private final DensityFunction argument;
+		private final boolean inner;
+		private final ContinentTransitionSampler sampler;
+		private int hash; // Benign race: zero means recompute, only deterministic nonzero values are reused.
+
+		private BranchGate(DensityFunction argument, boolean inner, ContinentTransitionSampler sampler) {
+			this.argument = argument;
+			this.inner = inner;
+			this.sampler = sampler;
+		}
+
+		@Override public boolean equals(Object other) {
+			return this == other || other instanceof BranchGate gate && inner == gate.inner
+					&& sampler == gate.sampler && argument.equals(gate.argument);
+		}
+
+		@Override public int hashCode() {
+			int value = hash;
+			if (value == 0) {
+				value = (argument.hashCode() * 31 + Boolean.hashCode(inner)) * 31 + sampler.hashCode();
+				hash = value;
+			}
+			return value;
+		}
+
 		private static final KeyDispatchDataCodec<BranchGate> CODEC = KeyDispatchDataCodec.of(MapCodec.unit(() -> {
 			throw new IllegalStateException("Regional continent marker gate is runtime-only and cannot be decoded");
 		}));
@@ -161,10 +188,19 @@ public record ContinentRegionDensity(DensityFunction original, DensityFunction c
 		@Override public void fillArray(double[] values, ContextProvider provider) {
 			sampler.requireCurrent();
 			if (values.length == 0) return;
-			boolean first = open(provider.forIndex(0));
-			for (int i = 1; i < values.length; i++) if (open(provider.forIndex(i)) != first) {
-				provider.fillAllDirectly(values, this);
-				return;
+			FunctionContext start = provider.forIndex(0);
+			int x = start.blockX(), z = start.blockZ();
+			boolean first = open(start);
+			for (int i = 1; i < values.length; i++) {
+				// A slice reuses one mutable context vertically. Capture coordinates, never its identity.
+				FunctionContext next = provider.forIndex(i);
+				if (next.blockX() == x && next.blockZ() == z) continue;
+				x = next.blockX();
+				z = next.blockZ();
+				if (open(next) != first) {
+					provider.fillAllDirectly(values, this);
+					return;
+				}
 			}
 			if (!first) Arrays.fill(values, 0.0);
 			else try (TerrainWorldScope ignored = sampler.bind()) { argument.fillArray(values, provider); }

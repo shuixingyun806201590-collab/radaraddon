@@ -33,18 +33,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Sonic booms and vapour cones, all client-side (user 10-23 redo; the old version played once when a hull crossed
- * 340 m/s, and AI fighters also boomed from the server whenever they lit the afterburner).
- * - Boom: every VS craft and this mod's rounds keep a 20 s flight path (SonicBoomTrack); the listener hears the shock
- *   when the Mach cone of a supersonic stretch sweeps the camera, once per pass, as a single crack (user 10-30: "应该只音爆一次"),
- *   loudness by Mach, body length and distance. The pilot of that craft hears nothing; subsonic bodies never boom.
- * - Vapour: a transonic condensation cone rides the hull while it flies at about Mach 1.00-1.06, thicker in rain or
- *   over water and thinner high up: a milky cone drawn by SonicVapourRenderer.
- * - Dust: a low, fast pass throws up dust (spray over water) along its ground track (SonicDustParticle).
- * SB-02 (user 10-27: no boom was ever heard): Mach 1 is a game-scale 100 m/s ("MC和现实本来就要缩比例 大概是100m/s"; AI jets
- * cruise at 48-55 m/s and no craft here reached the real 340), and a craft whose vapour cloud shows booms ("只要有那个音爆云效果你
- * 就响"): heard after distance / c (at most 3 s), the pilot's own muffled. VS reports velocity in blocks per second; tick transforms locate the source of each wave; rounds are the chaseable munitions only (no
- * bullets), at most MAX_BOOMS_PER_S new booms a second.
+ * Craft audio is driven by a submitted condensation cone, once per pass. The pilot hears
+ * a muffled crack and remote listeners retain propagation delay. Independent flyby
+ * sounds keep their original path sampling. Ground dust does not trigger audio.
  * Top-level class, no inner types.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
@@ -104,7 +95,7 @@ public final class SonicBoomClient {
 			double now = tick / 20.0, from = Double.isNaN(lastNow) ? now : lastNow;
 			lastNow = now;
 			Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
-			if (VS2ReflectionHelper.isVS2Present()) ships(mc.level, mc, cam, now, from);
+			if (VS2ReflectionHelper.isVS2Present()) ships(mc.level, mc, cam, now);
 			rounds(mc.level, cam, now, from);
 			cracks(mc.level);
 			if (tick % 40 == 0) {
@@ -120,8 +111,10 @@ public final class SonicBoomClient {
 		}
 	}
 
-	private static void ships(ClientLevel level, Minecraft mc, Vec3 cam, double now, double from) {
-		Object rideShip = VS2ReflectionHelper.getShipManagingPos(level, BlockPos.containing(mc.player.position()));
+	private static void ships(ClientLevel level, Minecraft mc, Vec3 cam, double now) {
+		Object rideShip = mc.player.getVehicle() == null ? null
+				: com.yourname.radaraddon.vs2.VsPhysics.seatedShip(mc.player);
+		if (rideShip == null) rideShip = VS2ReflectionHelper.getShipManagingPos(level, BlockPos.containing(mc.player.position()));
 		long rideId = rideShip == null ? 0L : VS2ReflectionHelper.getShipId(rideShip);
 		int seen = 0;
 		for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
@@ -141,10 +134,12 @@ public final class SonicBoomClient {
 			Vec3 at = VS2ReflectionHelper.getTickPositionInWorld(ship);
 			Vec3 vel = VS2ReflectionHelper.getShipVelocity(ship);
 			if (at != null) t.add(now, at.x, at.y, at.z, vel.length());
+			// Rendering follows the client tick. Consume its confirmation exactly once next tick.
+			SonicVapourState cloud = SonicVapourRenderer.peek(id);
+			boolean drawn = SonicVapourRenderer.drawn(cloud, tick - 1);
 			vapour(level, id, id == rideId, t, pos, vel, yard, sx, sy, sz);
 			dust(level, t, pos, sx, sy, sz);
-			if (t.barrier(now, t.speed() >= soundMps)) barrier(t, id == rideId, cam, pos, now);
-			if (id != rideId) listen(t, cam, now, from, "#" + id);
+			if (t.barrier(now, drawn, t.speed() / soundMps)) barrier(t, cloud, id == rideId, cam, pos);
 		}
 	}
 
@@ -185,21 +180,19 @@ public final class SonicBoomClient {
 	}
 
 	/**
-	 * SB-02 / 10-30: this body just reached 100 m/s (game Mach 1). Its boom is heard after distance / c (at most 3 s); the pilot hears a
-	 * muffled one at once. A cone boom of the same pass is then quiet for QUIET_S.
+	 * Only a submitted cloud starts a craft sound. Retain distance delay and pilot attenuation.
 	 */
-	private static void barrier(SonicBoomTrack t, boolean ridden, Vec3 cam, Vec3 pos, double now) {
+	private static void barrier(SonicBoomTrack t, SonicVapourState cloud, boolean ridden, Vec3 cam, Vec3 pos) {
 		double dist = ridden ? 0 : cam.distanceTo(pos);
 		double loud = ridden ? PILOT_LOUDNESS : SonicBoomTrack.loudness(SonicBoomTrack.BARRIER_MACH, t.length, dist);
 		if (loud < 0.03 || !rateOk()) return;
 		double delay = ridden ? 0 : SonicBoomTrack.barrierDelay(dist, soundMps);
-		t.quietUntil = now + delay + SonicBoomTrack.QUIET_S;
 		byte band = band(dist);
 		float vol = (float) Mth.clamp(loud, 0.08, 1.0);
 		float shake = ridden ? 0.3f : loud > 0.6 ? (float) Math.min(1.6, 0.9 * loud) : 0;
 		Vec3 src = ridden ? cam : pos;
 		long due = tick + Math.round(delay * 20);
-		queue(due, src.x, src.y, src.z, band, vol, shake);
+		queue(due, src.x, src.y, src.z, band, vol, shake).sourceCloud = cloud;
 		if (debug) {
 			String line = String.format(java.util.Locale.ROOT, "[SonicBoom] 凝结云出现 %s 距 %.0f 格 延迟 %.1f s 响度 %.2f",
 					ridden ? "本机" : "", dist, delay, loud);
@@ -221,11 +214,12 @@ public final class SonicBoomClient {
 		return dist < NEAR ? (byte) 0 : dist < MID ? (byte) 1 : (byte) 2;
 	}
 
-	private static void queue(long due, double x, double y, double z, byte band, float vol, float shake) {
+	private static SonicBoomFx queue(long due, double x, double y, double z, byte band, float vol, float shake) {
 		SonicBoomFx c = new SonicBoomFx();
 		c.dueTick = due;
 		c.x = x; c.y = y; c.z = z; c.band = band; c.volume = vol; c.shake = shake;
 		CRACKS.add(c);
+		return c;
 	}
 
 	/** Propagation schedules the leading edge only. The attack and decay play at the recorded sample rate. */
@@ -234,6 +228,7 @@ public final class SonicBoomClient {
 			SonicBoomFx c = it.next();
 			if (tick < c.dueTick) continue;
 			it.remove();
+			if (c.sourceCloud != null && !c.sourceCloud.stillShowing(tick)) continue;
 			play(level, c.band, c.x, c.y, c.z, c.volume, 1.0f);
 			if (c.shake > 0) ClientRecoilHandler.triggerScreenShake(c.shake, c.band == 0 ? 12 : 6);
 		}

@@ -66,7 +66,11 @@ public final class SonicVapourRenderer {
 
     private static final Map<Long, SonicVapourState> STATES = new HashMap<>();
     private static final ImmediateMeshGuard MESH = new ImmediateMeshGuard("vapour", 131072);
-    private static long lastNanos;
+    private static long lastNanos, nextBatch, submittedBatch;
+
+    static boolean drawn(SonicVapourState state, long sampleTick) {
+        return state != null && state.submitted(sampleTick, submittedBatch);
+    }
 
     private SonicVapourRenderer() {}
 
@@ -103,7 +107,7 @@ public final class SonicVapourRenderer {
         double dt = lastNanos == 0 ? 0.05 : Math.min(0.25, (now - lastNanos) / 1.0e9);
         lastNanos = now;
         double fadeIn = 1 - Math.exp(-dt / FADE_IN_S), fadeOut = 1 - Math.exp(-dt / FADE_OUT_S), secs = now / 1.0e9;
-        long tick = SonicBoomClient.tick();
+        long tick = SonicBoomClient.tick(), batch = ++nextBatch;
         Vec3 cam = event.getCamera().getPosition();
         PoseStack pose = event.getPoseStack();
         Matrix4f mat = pose.last().pose();
@@ -126,6 +130,11 @@ public final class SonicVapourRenderer {
                 if (buf == null) buf = MESH.begin(pack ? VertexFormat.Mode.QUADS : VertexFormat.Mode.TRIANGLE_STRIP, SonicVapourMaterial.format(pack));
                 int light = pack ? LevelRenderer.getLightColor(mc.level, BlockPos.containing(c)) : 0;
                 bowl(buf, mat, normal, c.subtract(cam), s, (float) (-(secs * 0.15) % 1.0), alpha, pack, light);
+                // Fade-out geometry is not another onset. Commit only after the shared draw succeeds.
+                if (target > 0 && s.tick == tick && !mc.isPaused()) {
+                    s.drawTick = tick;
+                    s.drawBatch = batch;
+                }
             }
             if (buf == null) return;
             try (WorldRenderState ignored = new WorldRenderState(false)) {
@@ -141,7 +150,7 @@ public final class SonicVapourRenderer {
                 }
                 RenderSystem.setShader(() -> SonicVapourMaterial.shader(pack));
                 RenderSystem.setShaderTexture(0, TEXTURE);
-                MESH.drawIfBuilding();
+                if (MESH.drawChecked()) submittedBatch = batch;
             }
         } catch (Throwable ignored) {
             MESH.discardQuiet();
