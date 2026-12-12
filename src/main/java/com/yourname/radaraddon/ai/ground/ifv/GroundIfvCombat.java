@@ -65,7 +65,11 @@ public final class GroundIfvCombat {
         Map<Long, GroundIfvCombatState> units = WORLDS.computeIfAbsent(level, unused -> new HashMap<>());
         GroundIfvCombatState state = units.get(id);
         if (state == null || now < state.lastTick) {
-            if (state != null) state.clearTarget("世界时钟回退，重新初始化");
+            if (state != null) {
+                state.clearTarget("世界时钟回退，重新初始化");
+                // Warmup can advance past the old sound clock before listen runs again; discard that evidence now.
+                GroundIfvHearing.clear(level);
+            }
             state = new GroundIfvCombatState(level, id, core, now);
             units.put(id, state);
         }
@@ -323,6 +327,7 @@ public final class GroundIfvCombat {
             long now = world.getKey().getGameTime();
             world.getValue().values().removeIf(state -> {
                 if (now >= state.lastTick && now - state.lastTick <= 2) return false;
+                if (now < state.lastTick) GroundIfvHearing.clear(world.getKey());
                 state.clearTarget("核心心跳丢失");
                 return true;
             });
