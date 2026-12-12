@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex 交战慢帧，帧探针、GPU时间、模型绘制。[卡](docs/ai/tasks/2026-12-12-combat-frames.md)
+- Codex 交战慢帧 de460ff2d 已合线，海猴 D53357A6，旧包 C5B09510 已备份。帧率待实测。[卡](docs/ai/tasks/2026-12-12-combat-frames.md)
 - Codex 车队施工、HUD绘制、诱饵提示，f10bf9b73 已合线，65项检查通过，海猴已换 C5B09510，旧包 44AC4483 已备份。实机待验。[卡](docs/ai/tasks/2026-12-12-convoy-render.md)。
 - 公路车队完整测试 / 本会话 Codex：源码0dc15c8f8已合线；3辆TAOV卡车、地图、公路机动、毁伤奖励及长期脱离回存。29项离线检查、reobf/seal通过；海猴已换44AC4483，旧D254C08A备份。实机驾驶/毁伤往返/性能待验；campaign协议13。命令 `/campaign convoy spawn|status`。[卡](docs/ai/tasks/2026-12-12-road-convoy.md)。
 - 公路/城市提前建造 / 本会话 Codex：8cb01caba已合线；单物理FULL/64块施工片，城市无视野需求、池塘同组分租、卡车前方施工优先、24MSPT暂停。22项+城市/池塘回归、reobf/seal过；海猴已换D254C08A，旧01A88898备份。实机性能待验，未落位节点道路仍等待位置确认。[卡](docs/ai/tasks/2026-12-12-infrastructure-prebuild.md)。
