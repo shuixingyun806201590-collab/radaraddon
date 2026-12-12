@@ -231,6 +231,8 @@ public final class DhGroundMeshDh {
 				fboColour = colour;
 			}
 			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
+			// Main colour names can be reused after a world switch or resource reload.
+			FarMeshColourTarget.attach(colour);
 			GL11.glViewport(0, 0, w, h);
 			// glClear obeys the depth write mask and scissor. Restore both and
 			// the clear value before returning; do not change RenderSystem caches.
@@ -258,6 +260,18 @@ public final class DhGroundMeshDh {
 		} finally {
 			if (!started) end();
 		}
+	}
+
+	static void releaseWorld() {
+		if (inPass) end();
+		if (fbo != 0) GL30.glDeleteFramebuffers(fbo);
+		if (depthRb != 0) GL30.glDeleteRenderbuffers(depthRb);
+		fbo = depthRb = fboW = fboH = depthTex = 0;
+		fboColour = -1;
+		framebufferBroken = false;
+		framebufferState = "";
+		proxy = null;
+		depthId = null;
 	}
 
 	static void end() {

@@ -177,6 +177,8 @@ public final class DhGroundMesh {
 	private static long lastRedraw;
 	private static final long REDRAW_EVERY = 100_000_000L;
 	private static ClientLevel level;
+	private static int worldFrames;
+	private static long worldParts;
 	private static int tick, from, top;
 	private static long asked, answered, rebuilds, rebuildNanos, rebuildMost, draws, lateDropped, pruned;
 	/** Tiles ever asked for (for /radar_farmesh holes: never asked vs asked and not come); cleared with the rest. */
@@ -1562,6 +1564,16 @@ public final class DhGroundMesh {
 		if (e.phase == net.minecraftforge.event.TickEvent.Phase.START) {
 			DhGroundMeshAfterPack.frameStart();
 			lastPartDraws=framePartDraws; lastShaderApplies=frameShaderApplies;
+			if (level != null && level == Minecraft.getInstance().level && worldFrames < 600) {
+				worldParts += lastPartDraws;
+				if (++worldFrames == 120 || worldFrames == 600) {
+					var main = Minecraft.getInstance().getMainRenderTarget();
+					RadarAddonMod.LOGGER.info("[FarMeshWorld] generation={} frames={} asked={} answered={} tiles={} parts={} last={} composite={} target={}/{} size={}x{} coverage={}",
+						generation, worldFrames, worldAsked, worldAnswered, HAVE.size(), worldParts, lastPartDraws,
+						DhGroundComposite.composite(), main.frameBufferId, main.getColorTextureId(), main.width, main.height,
+						DhGroundDhCoverageTexture.status());
+				}
+			}
 			lastDryWaterSkips=frameDryWaterSkips;
 			framePartDraws=frameShaderApplies=frameDryWaterSkips=0;
 			return;
@@ -2325,6 +2337,11 @@ public final class DhGroundMesh {
 		compFrame = dhFrame = dhReady = false;
 		compCam = dhCam = null;
 		arrivedThisFrame = false;
+		worldFrames = framePartDraws = frameShaderApplies = frameDryWaterSkips = 0;
+		worldParts = 0;
+		cloudWaterFrame = false;
+		DhGroundComposite.release();
+		DhGroundMeshDh.releaseWorld();
 		DhGroundMeshAfterPack.release(); // never reuse another world's fog history or target captures
 		DhGroundMeshClouds.release();
 		DhGroundSkyGpu.release();
@@ -2541,6 +2558,18 @@ public final class DhGroundMesh {
 				c.getSource().sendSuccess(()->Component.literal("[DhGround] heap report: one full collection first, the game may pause a moment"),false);
 				String r=DhGroundHeapReport.write();
 				c.getSource().sendSuccess(()->Component.literal(r),false);
+				return 1;
+			}))
+			.then(Commands.literal("rebind").executes(c -> {
+				// Keep uploaded geometry and terrain demand. Only rebuild private render targets.
+				DhGroundComposite.release();
+				DhGroundMeshDh.releaseWorld();
+				DhGroundMeshAfterPack.release();
+				compFrame = dhFrame = dhReady = cloudWaterFrame = false;
+				FarFxDepth.release();
+				worldFrames = 0;
+				worldParts = 0;
+				c.getSource().sendSuccess(() -> Component.literal("[FarMesh] 已重置远景合成目标，保留地形缓存"), false);
 				return 1;
 			}))
 			.then(Commands.literal("resetstats").executes(c -> {

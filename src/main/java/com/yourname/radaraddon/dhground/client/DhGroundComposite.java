@@ -158,6 +158,15 @@ public final class DhGroundComposite {
 
 	static void bind(boolean clearDepth) {
 		GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
+		// A main-target rebuild may recycle the exact same GL texture name and dimensions.
+		// Reattach the current object, not the previous object's still-live FBO reference.
+		// No new storage or glGet on the steady path. G and W may straddle a target swap.
+		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+		int currentColour = main.getColorTextureId();
+		if (currentColour <= 0 || main.width != fboW || main.height != fboH)
+			throw new IllegalStateException("main target changed size during FarMesh pass");
+		FarMeshColourTarget.attach(currentColour);
+		fboColour = currentColour;
 		GL11.glViewport(0, 0, fboW, fboH);
 		if (clearDepth) {
 			boolean scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
@@ -631,6 +640,8 @@ public final class DhGroundComposite {
 	static void release() {
 		boolean queries = false;
 		for (int p = 0; p < PASSES; p++) queries |= Q[p][0] != 0;
+		fboBroken = false;
+		holdLeft = 0;
 		if (fbo == 0 && depthTexture == 0 && program == 0 && !queries) return;
 		FarWaterCloudCoverage.release();
 		if (fbo != 0) GL30.glDeleteFramebuffers(fbo);
