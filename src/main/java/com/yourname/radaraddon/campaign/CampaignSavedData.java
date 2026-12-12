@@ -93,5 +93,6 @@ public final class CampaignSavedData extends SavedData {
         d.nextSite=Math.max(1,t.getInt("nextSite"));for(CampaignSite x:d.sites)d.nextSite=Math.max(d.nextSite,x.id+1);
         d.layout=t.getInt("layout")==CampaignSingleZone.LAYOUT_SINGLE?CampaignSingleZone.LAYOUT_SINGLE:0;d.zoneQuad=t.getIntArray("zoneQuad");long[] due=t.getLongArray("depotDue");for(int i=0;i<Math.min(4,due.length);i++)d.depotDue[i]=Math.max(0,due[i]);for(Tag a:t.getList("ruins",Tag.TAG_COMPOUND)){var r=CampaignUnit.vector((CompoundTag)a,"r");if(Double.isFinite(r.lengthSqr())&&r.y>0&&d.ruins.size()<CampaignNuke.MAX_RUINS){d.ruins.add(r);d.ruinUntil.add(((CompoundTag)a).contains("until")?((CompoundTag)a).getLong("until"):d.clock+CampaignNuke.LOCK_TICKS);}}
         CampaignFront.updateHoles(d);
+        if(d.zoneCount()==1)d.config.mainlandDefaults(t.getCompound("config"));
         d.unread.addAll(t.getList("unread",Tag.TAG_COMPOUND));if(d.initialized&&d.regions.size()!=d.zoneCount())d.enabled=false;return d;}
 }

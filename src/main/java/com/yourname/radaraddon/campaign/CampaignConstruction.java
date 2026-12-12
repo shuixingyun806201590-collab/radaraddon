@@ -64,10 +64,15 @@ public final class CampaignConstruction {
         CampaignSavedData data = CampaignSavedData.get(level);
         return data.enabled && data.initialized && !data.paused && !level.players().isEmpty();
     }
+    private static boolean recovery(ServerLevel level){
+        if(!MainlandBudget.recovery(level.getServer().getTickCount(),level.getServer().getAverageTickTime(),
+                FlightWorkPressure.active() || com.yourname.radaraddon.world.FlightFramePressure.recent(System.nanoTime())!=0))return false;
+        return CampaignSavedData.get(level).zoneCount()==1;
+    }
     static boolean hasBudget(ServerLevel level) {
         if (!enabled(level)) return false;
         double mspt = level.getServer().getAverageTickTime();
-        return Double.isFinite(mspt) && mspt <= (hasFocus(level) ? 36.0 : 24.0);
+        return Double.isFinite(mspt) && (mspt <= (hasFocus(level) ? 36.0 : 24.0) || recovery(level));
     }
     /** Cooperative limit between bounded construction slices, not a preemption of Minecraft setBlock. */
     static boolean work(ServerLevel level) {
@@ -92,6 +97,15 @@ public final class CampaignConstruction {
             deadline=System.nanoTime()+(spare?3_000_000L:ms<=24?2_000_000L:ms<=36?1_000_000L:400_000L);
         }
         return workAllowed && System.nanoTime()<deadline;
+    }
+    static boolean citySpare(ServerLevel level) {
+        return MainlandBudget.spare(level.getServer().getAverageTickTime(),
+                FlightWorkPressure.active() || com.yourname.radaraddon.world.FlightFramePressure.recent(System.nanoTime())!=0,
+                hasFocus(level));
+    }
+    static boolean cityTurn(ServerLevel level, boolean mainland) {
+        // Use slack after roads, never take their reserved turn or extend the shared deadline.
+        return turn(level,2) || mainland && citySpare(level) && work(level);
     }
     static boolean turn(ServerLevel level, int lane) { int now=level.getServer().getTickCount();
         // Give focused roads two slices in five for verification and two for writes. City still gets a turn.
@@ -179,6 +193,8 @@ public final class CampaignConstruction {
         boolean focused=active!=null && hasFocus(active.level);
         int ceiling=focused && (!FlightWorkPressure.active() || tick%5==0) ? 36 : 24;
         if(focused && tick%10==0)ceiling=45;
+        // A steady 25–32 ms/tick used to park the queue indefinitely. Serve one request on a sparse city turn.
+        if(active!=null && !focused && recovery(active.level))ceiling=33;
         QUEUE.tick(tick, 1, ceiling);
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload event) {

@@ -92,7 +92,7 @@ final class CampaignCityBuild {
         }
         if (st != CampaignCityData.SITED && st != CampaignCityData.BUILDING) return 0;
         CampaignCityWork w = work(zone);
-        if (CampaignConstruction.enabled(l) && !CampaignConstruction.turn(l, 2)) return 0;
+        if (CampaignConstruction.enabled(l) && !CampaignConstruction.cityTurn(l, d.zoneCount()==1)) return 0;
         if (st == CampaignCityData.BUILDING) return build(l, cd, zone, w, budget);
         return prepare(l, d, cd, zone, w);
     }
@@ -625,6 +625,17 @@ final class CampaignCityBuild {
     static String status(ServerLevel l, net.minecraft.world.phys.Vec3 at) {
         CampaignCityData cd = CampaignCityData.get(l);
         StringBuilder sb = new StringBuilder();
+        CampaignSavedData data=CampaignSavedData.get(l);
+        if(data.zoneCount()==1){
+            int total=0,complete=0;
+            for(int i=0;i<SLOTS;i+=CampaignCityData.ZONES) if(cd.vertex(i)){
+                total++;if(cd.state[i]==CampaignCityData.BUILT)complete++;
+            }
+            sb.append("大陆城镇  已选址 ").append(total).append('/').append(CampaignCities.perZone(data))
+              .append("  已建成 ").append(complete).append("  ")
+              .append(!CampaignCities.enabled(data)||!CampaignConstruction.enabled(l)?"暂停":
+                  !CampaignConstruction.hasBudget(l)?"等待服务器空闲":CampaignConstruction.citySpare(l)?"加速施工":"限速施工").append('\n');
+        }
         String[] phases = {"等候准备", "借区块", "读地面", "规划中", "虚拟施工", "施工"};
         for (int z = 0; z < SLOTS; z++) {
             if (cd.state[z] == CampaignCityData.NONE && !UNDO[z]) continue;   // CITY-31: the places in use only
@@ -641,13 +652,16 @@ final class CampaignCityBuild {
                 int dist = (int) Math.hypot(at.x - cd.x[z], at.z - cd.z[z]), need = cd.radius[z] + NEAR;
                 sb.append(" 离你 ").append(dist).append(" 格");
                 if (cd.state[z] == CampaignCityData.SITED && dist > need) {
-                    if (CampaignCityFarWork.allowed(l, cd.x[z], cd.z[z], CityHeights.span(cd.radius[z]))) sb.append("（远景范围内，可提前准备）");
+                    if (CampaignCityFarWork.allowed(l, cd.x[z], cd.z[z], CityHeights.span(cd.radius[z]))) sb.append("（后台施工，无需靠近）");
                     else sb.append("（走到 ").append(need).append(" 格内可开始准备）");
                 }
             }
             if (w != null && (w.phase == 1 || w.phase == 2 || w.phase == 4) && cd.state[z] == CampaignCityData.SITED) {   // CITY-21: which band of the square
                 int size = CityHeights.span(cd.radius[z]);
-                if (w.far != null) sb.append(" 提前逐区块准备");
+                if (w.far != null) {
+                    if(w.phase==1)sb.append(" 地形 ").append(w.far.chunkIndex).append('/').append(w.far.window.chunks());
+                    if(w.phase==4)sb.append(" 校验 ").append(w.verifyAt).append('/').append(w.ox.length);
+                }
                 else sb.append(" 第").append(Math.min(w.band + 1, bands(cd.x[z] - size / 2, size))).append('/').append(bands(cd.x[z] - size / 2, size)).append("片");
             }
             if (cd.state[z] >= CampaignCityData.BUILDING && w != null && w.byChunk != null) sb.append(" 区块 ").append(cd.doneChunks[z].size()).append('/').append(w.byChunk.size());
