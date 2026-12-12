@@ -1,0 +1,21 @@
+{
+  "baseline": "e4f9342d87fd1d3a80c00e2e7962908f58cfdc15",
+  "scope": "Independent IFV8 source review; complete jar/native game validation not performed",
+  "production_files": {
+    "src/main/java/com/yourname/radaraddon/ai/ground/GroundRcwsGun.java": "87af3f25babc5f62023811d9897b148baedc23acbd1a8fabe76f8241dd87036c",
+    "src/main/java/com/yourname/radaraddon/ai/ground/GroundShipReset.java": "c872158716947e35f0910d4435acf35cf60c5d3e673043612c6b9d35d4d1956a",
+    "src/main/java/com/yourname/radaraddon/ai/ground/GroundTruckTest.java": "20bde0f4969d13f056aa1e4f6310227a99ac199cc16707c4f8204295be59bc95",
+    "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankSpawner.java": "cee43bee31054b997b13cc9ef36fc632abaac8160a5e95ea3e8a9bfa1bfbf9f9",
+    "src/main/java/com/yourname/radaraddon/ai/ground/core/GroundCoreBlockEntity.java": "aff02aa91fbb55b0f6bf1c96b569558e8ab3f6ecbb59f53e4078f1681aca372e",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombat.java": "bb10e182ed05763b95fc8a94428cef5f36c830835a20e8e0a83ace26edae785b",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombatState.java": "64624d1297511db81b8bcf0e0b3ce097d3b9e6a22ab30e7f53c0c932b42bac47",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCommands.java": "05bae71e3c6caaf5c07fc0b8d68eba0f3baa7b84c5c11147469c6612a6449f1c",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvFireGate.java": "0676e697376012a25fc3409c8b2d65a0712d159b3ed1c5273b8898de8dd4ba0a",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTarget.java": "b7ab6728fd26ad35f4356ef88bd7d147d16dca4898986c594b003a2574668254",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargetBody.java": "a27815f99858e6e58225e6c5f9ba4e742b2bc34cb4d545afad2e8be9f8b6182d",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargetProvider.java": "051868dfd3e3d58a3693eb0e6bd11aa277ce737d7a9161f99cf1f7b99c825a0c",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargetRef.java": "f0bbd12a587ba38c99c546d8c4350246b2bbc7b6af3a4002f26b0a8631db77ec",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargetWorld.java": "8a967034f372c897fe0c4787a88cff9581108b0d7e25738122b6cdc95f3378b2",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargets.java": "50367de3cca81d9fa73cbc31be1ecd25beb8aca3f00d9fb7ad10e5acda9b35d8"
+  }
+}

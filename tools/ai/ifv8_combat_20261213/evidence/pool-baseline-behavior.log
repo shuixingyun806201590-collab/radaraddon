@@ -1,0 +1,2 @@
+Exception in thread "main" java.lang.AssertionError: IFV controller was not forgotten when its ship returned to TAOV pool
+	at com.yourname.radaraddon.ai.ground.PoolResetChecks.main(PoolResetChecks.java:13)
