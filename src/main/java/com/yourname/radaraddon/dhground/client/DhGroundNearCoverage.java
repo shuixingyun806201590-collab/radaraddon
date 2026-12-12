@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.dhground.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.debug.CombatPerfProbe;
+import java.util.concurrent.atomic.AtomicLong;
 import java.lang.reflect.Method;
 import java.lang.reflect.Field;
 import java.util.Arrays;
@@ -45,6 +47,11 @@ public final class DhGroundNearCoverage {
     private static boolean sodium;
     private static double holdWorldX, holdWorldZ;
     private static float holdSide;
+    private static final AtomicLong chunkChanges = new AtomicLong();
+    private static long sampledChanges, emptyUntil = -1;
+
+    static void chunksChanged() { chunkChanges.incrementAndGet(); }
+
     private static long frame, sampledFrame = Long.MIN_VALUE;
     private static int left, north, diameter, radius, centreX, centreZ, cameraSection;
     private static int count, ownedColumns, pendingColumns, fullScans;
@@ -75,6 +82,7 @@ public final class DhGroundNearCoverage {
     }
 
     private static void clearCache() {
+        emptyUntil = -1;
         Arrays.fill(chunks, null);
         Arrays.fill(heights, null);
         Arrays.fill(sections, null);
@@ -111,8 +119,13 @@ public final class DhGroundNearCoverage {
             clearCache(); world = current; renderer = mc.levelRenderer;
             sampledFrame = Long.MIN_VALUE;
         }
-        if (sampledFrame == frame && centreX == cx && centreZ == cz && cameraSection == cy && radius == rd)
-            return supported;
+        long changes = chunkChanges.get();
+        boolean sameWindow = centreX == cx && centreZ == cz && radius == rd && sampledChanges == changes;
+        if (sampledFrame == frame && sameWindow && cameraSection == cy) return supported;
+        sampledChanges = changes;
+        // Reuse only an entirely absent window. Even a loaded empty chunk may change in place.
+        boolean suspended = DhGroundFlightRadius.suspended();
+        if (!sameWindow || !suspended || !supported) emptyUntil = -1;
         sampledFrame = frame; centreX = cx; centreZ = cz; cameraSection = cy; radius = rd;
         // Even an unsupported renderer/distance only holds a finite near square; distant mesh can still draw.
         int holdRadius = Math.max(1, Math.min(rd, 1024));
@@ -136,9 +149,14 @@ public final class DhGroundNearCoverage {
         }
         left = newLeft; north = newNorth; diameter = newDiameter;
         count = ownedColumns = pendingColumns = fullScans = 0;
-        Arrays.fill(owned, false);
         try {
             if (!rendererReady()) return false;
+            if (frame <= emptyUntil) {
+                CombatPerfProbe.add(CombatPerfProbe.NEAR_SAVED, diameter * diameter);
+                return true;
+            }
+            Arrays.fill(owned, false);
+            boolean present = false;
             // Cached columns only compare the small packed heightmap and their required compiled sections.
             // At most 128 changed/new heightmaps decode all 256 surface columns in one frame.
             int candidates = diameter * diameter;
@@ -146,6 +164,7 @@ public final class DhGroundNearCoverage {
                 int x = cx + scanX[i], z = cz + scanZ[i];
                 int slot = Math.floorMod(x, SIDE) + Math.floorMod(z, SIDE) * SIDE;
                 LevelChunk chunk = current.getChunkSource().getChunkNow(x, z);
+                if (chunk != null) present = true;
                 if (chunk == null || chunk.isEmpty()) { clear(slot); continue; }
                 if (chunks[slot] != chunk || chunkX[slot] != x || chunkZ[slot] != z) {
                     clear(slot); chunks[slot] = chunk; chunkX[slot] = x; chunkZ[slot] = z;
@@ -177,7 +196,8 @@ public final class DhGroundNearCoverage {
                     ownedColumns++;
                 }
             }
-            compress();
+            if (ownedColumns != 0) compress();
+            emptyUntil = suspended && !present ? frame + 7 : -1;
             supported = true;
             state = (sodium ? "Embeddium" : "vanilla") + " " + ownedColumns + " compiled columns / " + count + " rectangles; "
                     + pendingColumns + " awaiting full surface proof; " + fullScans + " heightmaps scanned; radius " + rd;

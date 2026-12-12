@@ -34,7 +34,8 @@ final class DhGroundPartBounds {
         // Same float-relative origin as the shader; the greatest corner radius bounds every vertex.
         double rx=Math.max(Math.abs((double)x0+originX),Math.abs((double)x1+originX));
         double rz=Math.max(Math.abs((double)z0+originZ),Math.abs((double)z1+originZ));
-        double past=Math.max(Math.hypot(rx,rz)-Math.max(0,curveFrom),0);
+        // Sums of finite floats fit comfortably when squared as doubles.
+        double past=curve==0 ? 0 : Math.max(Math.sqrt(rx*rx+rz*rz)-Math.max(0,curveFrom),0);
         double sag=past*past*curve;
         double magnitude=Math.max(Math.max(rx,rz),Math.max(Math.abs(y0-sag),Math.abs(y1)));
         float pad=(float)(1.0+magnitude*0.00001); // Float CPU/GPU and clip-edge rounding: prefer drawing extra.

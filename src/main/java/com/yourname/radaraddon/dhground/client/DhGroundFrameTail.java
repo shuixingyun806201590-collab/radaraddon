@@ -43,12 +43,16 @@ public final class DhGroundFrameTail {
         }
     }
     @SubscribeEvent public static void load(ChunkEvent.Load e) {
-        if(active && e.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel)
-            CombatPerfProbe.count(CombatPerfProbe.CHUNK_LOADS);
+        if(e.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel) {
+            DhGroundNearCoverage.chunksChanged();
+            if(active) CombatPerfProbe.count(CombatPerfProbe.CHUNK_LOADS);
+        }
     }
     @SubscribeEvent public static void unload(ChunkEvent.Unload e) {
-        if(active && e.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel)
-            CombatPerfProbe.count(CombatPerfProbe.CHUNK_UNLOADS);
+        if(e.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel) {
+            DhGroundNearCoverage.chunksChanged();
+            if(active) CombatPerfProbe.count(CombatPerfProbe.CHUNK_UNLOADS);
+        }
     }
     private static Thread owner;
     private static long sky,flipStart,pollStart,flip,poll,flipN,pollN,cpu0,levelN;

@@ -1,0 +1,56 @@
+import java.nio.*;
+import java.util.*;
+import static org.lwjgl.glfw.GLFW.*;
+import static org.lwjgl.opengl.GL45.*;
+import com.yourname.radaraddon.client.perf.DynamicVertexUpload;
+class DynamicUploadCheck {
+ static final ByteBuffer data=ByteBuffer.allocateDirect(4<<20);
+ static int shader(int type,String src){int s=glCreateShader(type);glShaderSource(s,"#version 330 core\n"+src);glCompileShader(s);if(glGetShaderi(s,GL_COMPILE_STATUS)==0)throw new Error(glGetShaderInfoLog(s));return s;}
+ static long trial(int m,int bytes,int count){
+  int b=glGenBuffers(); glBindBuffer(GL_ARRAY_BUFFER,b);glBufferData(GL_ARRAY_BUFFER,bytes,GL_DYNAMIC_DRAW);
+  glVertexAttribPointer(0,4,GL_FLOAT,false,16,0L);glEnableVertexAttribArray(0);
+  glFinish();long start=System.nanoTime();
+  for(int i=0;i<count;i++){
+   int size=bytes-((i*17)%13)*bytes/32;
+   data.limit(size);data.putInt(8,i);
+   if(m==0 || !DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW))
+    glBufferData(GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW);
+   glDrawArrays(GL_TRIANGLES,0,size/16);
+  }
+  glFinish();long end=System.nanoTime();int err=glGetError();if(err!=0)throw new Error("err="+err);
+  glDeleteBuffers(b);
+  return (end-start)/count;
+ }
+ public static void main(String[]args){
+  if(!glfwInit())throw new Error();glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);long win=glfwCreateWindow(32,32,"isolated",0,0);if(win==0)throw new Error();glfwMakeContextCurrent(win);org.lwjgl.opengl.GL.createCapabilities();System.out.println(glGetString(GL_RENDERER));
+  int buffer=glGenBuffers();
+  glBindBuffer(GL_ARRAY_BUFFER,buffer);
+  for(int n:new int[]{262144,1048580,524288,262143}){
+   data.limit(n+12).position(12);
+   for(int i=0;i<n;i++)data.put(i+12,(byte)(i*17+n));
+   if(DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,GL_STATIC_DRAW))throw new AssertionError();
+   boolean hit=DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW);
+   if(hit!=(n>=262144))throw new AssertionError("Unexpected selection "+n);
+   if(!hit)continue;
+   ByteBuffer read=ByteBuffer.allocateDirect(n);
+   glGetBufferSubData(GL_ARRAY_BUFFER,0,read);
+   if(!read.equals(data)||data.position()!=12||glGetInteger(GL_ARRAY_BUFFER_BINDING)!=buffer
+     ||glGetBufferParameteri(GL_ARRAY_BUFFER,GL_BUFFER_SIZE)!=n
+     ||glGetBufferParameteri(GL_ARRAY_BUFFER,GL_BUFFER_USAGE)!=GL_DYNAMIC_DRAW
+     ||glGetError()!=0)throw new AssertionError("Bad storage "+n);
+  }
+  data.clear();
+  glDeleteBuffers(buffer);
+  if(DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW))throw new AssertionError();
+  System.out.println("Readback and guards passed. Median ns per upload + draw, bound vs selected");
+  glBindVertexArray(glGenVertexArrays());int p=glCreateProgram();glAttachShader(p,shader(GL_VERTEX_SHADER,"layout(location=0) in vec4 v;void main(){gl_Position=v;}"));glAttachShader(p,shader(GL_FRAGMENT_SHADER,"out vec4 col;void main(){col=vec4(1);}"));glLinkProgram(p);glUseProgram(p);
+  glEnable(GL_RASTERIZER_DISCARD);
+  for(int size:new int[]{393216,524288,1048576,2097152}){
+   int n=Math.min(4000,Math.max(24,16777216/size));
+   long[][] samples=new long[2][11];
+   for(int j=-4;j<11;j++)for(int k=0;k<2;k++){int m=(k+j+4)%2;long t=trial(m,size,n);if(j>=0)samples[m][j]=t;}
+   System.out.print(size+" ns");for(long[] a:samples){Arrays.sort(a);System.out.print(" "+a[5]);}System.out.println();
+  }
+  glfwDestroyWindow(win);glfwTerminate();
+ }
+}

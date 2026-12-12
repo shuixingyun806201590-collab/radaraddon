@@ -237,6 +237,7 @@
         "client.MixinParticleEngineDebris",
         "client.MixinRestingItems",
         "client.MixinItemDrawTrace",
+        "client.MixinDynamicVertexUpload",
         "client.MixinSpriteInterpolation",
         "client.MixinParticleAircLight",
         "client.MixinEntityRendererAircLight",

@@ -8,10 +8,13 @@ public final class CombatPerfProbe {
             CLIENT_FX_NS=3, CLIENT_FX_CALLS=4, STORES_NS=5, ICON_NS=6, SHOCK_NS=7, PAC_EVENTS=8, PAC_SELF_DESTRUCTS=9, HMD_NS=10, ICON_COUNT=11, MODEL_NS=12, MODEL_COUNT=13,
             CLIENT_TICK_NS=14, CLIENT_TICKS=15, SERVER_TICK_MAX_NS=16, SERVER_TICKS=17,
             CHUNK_LOADS=18, CHUNK_UNLOADS=19, PRESSURE=20, COMPACT_ICONS=21, DEBRIS_SKIPPED=22, ITEM_DEFER=23, SPRITE_DEFER=24,
-            SHIP_SPILLS=25, ITEM_JOINS=26, ITEM_DRAWS=27, ITEM_DRAW_NS=28, GEAR_TERRAIN_OFF=29, SHIP_STACKS=30, WIDTH=31;
+            SHIP_SPILLS=25, ITEM_JOINS=26, ITEM_DRAWS=27, ITEM_DRAW_NS=28, GEAR_TERRAIN_OFF=29, SHIP_STACKS=30, DYNAMIC_CALLS=31,
+            DYNAMIC_BYTES=32, DYNAMIC_NS=33, NAMED_CALLS=34, NAMED_BYTES=35, NAMED_NS=36,
+            NEAR_SAVED=37, WIDTH=38;
     public static final String CSV="combat_server_burst_ns,combat_server_burst_calls,combat_sam_events,combat_client_fx_ns,combat_client_fx_calls,combat_stores_ns,combat_icon_ns,combat_shock_ns,combat_pac_events,combat_pac_self_destructs"
             +",hmd_ns,icon_count,launcher_model_ns,launcher_model_count,client_tick_ns,client_ticks,integrated_tick_max_ns,integrated_ticks,client_chunk_loads,client_chunk_unloads,frame_pressure_tier,compact_icons,debris_skipped,resting_items_deferred,sprite_interpolations_skipped"
-            +",integrated_ship_spills_blocked,client_item_joins,item_draws,item_draw_ns,gear_terrain_off,integrated_ship_stacks_consumed";
+            +",integrated_ship_spills_blocked,client_item_joins,item_draws,item_draw_ns,gear_terrain_off,integrated_ship_stacks_consumed"
+            +",dynamic_upload_calls,dynamic_upload_bytes,dynamic_upload_ns,named_upload_calls,named_upload_bytes,named_upload_ns,near_queries_saved";
     private static final AtomicLongArray VALUES=new AtomicLongArray(WIDTH);
     private static volatile boolean enabled;
     private CombatPerfProbe() {}
@@ -28,6 +31,12 @@ public final class CombatPerfProbe {
         if(!enabled) return;
         long old=VALUES.get(metric);
         while(elapsed>old && !VALUES.compareAndSet(metric,old,elapsed)) old=VALUES.get(metric);
+    }
+    public static void add(int metric,long amount) { if(enabled) VALUES.addAndGet(metric,amount); }
+    public static void upload(boolean named,int bytes,long ns) {
+        count(named ? NAMED_CALLS : DYNAMIC_CALLS);
+        add(named ? NAMED_BYTES : DYNAMIC_BYTES,bytes);
+        add(named ? NAMED_NS : DYNAMIC_NS,ns);
     }
     public static void count(int metric) { if(enabled) VALUES.incrementAndGet(metric); }
     public static void drain(long[] row,int offset) {

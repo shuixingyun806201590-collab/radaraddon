@@ -1,0 +1,31 @@
+package com.yourname.radaraddon.client.perf;
+
+import java.nio.ByteBuffer;
+import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GLCapabilities;
+import static org.lwjgl.opengl.GL45.*;
+
+/** Render thread only. Same mutable storage, byte range, usage hint and binding as glBufferData. */
+public final class DynamicVertexUpload {
+    private static final boolean DISABLED = Boolean.getBoolean("radaraddon.disableDynamicUpload");
+    private static GLCapabilities checked;
+    private static boolean supported;
+
+    private DynamicVertexUpload() {}
+
+    public static boolean tryUpload(int target, ByteBuffer data, int usage) {
+        if (DISABLED || target != GL_ARRAY_BUFFER || usage != GL_DYNAMIC_DRAW
+                || data == null || data.remaining() < 256 * 1024 || !data.isDirect()) return false;
+        GLCapabilities caps = GL.getCapabilities();
+        if (caps != checked) {
+            String renderer = glGetString(GL_RENDERER);
+            supported = caps.OpenGL45 && renderer != null && renderer.contains("NVIDIA GeForce RTX 5060 Laptop");
+            checked = caps;
+        }
+        if (!supported) return false;
+        int bound = glGetInteger(GL_ARRAY_BUFFER_BINDING);
+        if (bound == 0) return false;
+        glNamedBufferData(bound, data, usage);
+        return true;
+    }
+}
