@@ -163,6 +163,23 @@ public final class WeaponDestructionService extends SavedData {
     /** BLAST-3: every job enters the queue here, in arrival order, and is listed in the F1 hold index. */
     void enqueue(DestructionJob job){job.seq=nextSeq++;jobs.add(job);hold.add(job);listed++;}
 
+    // Snapshot once per ship, before breaking its seat, cargo or wheels. No distance exception.
+    static DestructionDomain blastFrame(ServerLevel level,Object ship,Vec3 center) {
+        var frame = DestructionDomain.ship(level,ship,center);
+        if (frame == null || frame.shipId == 0) return frame;
+        double threshold = com.yourname.radaraddon.vs2.VsAheadConfig.onSpeed();
+        frame.suppressSpills = VsPhysics.linearVelocity(ship).lengthSqr() >= threshold * threshold;
+        if (!frame.suppressSpills) {
+            for (var player : level.players()) {
+                if (VsPhysics.shipId(VsPhysics.seatedShip(player)) == frame.shipId) {
+                    frame.suppressSpills = true;
+                    break;
+                }
+            }
+        }
+        return frame;
+    }
+
     private void captureShips(ServerLevel level,DestructionJob job){
         var request=job.request;
         AABB area=new AABB(request.center(),request.center()).inflate(request.profile().radius());
@@ -170,7 +187,7 @@ public final class WeaponDestructionService extends SavedData {
             AABB box=VsPhysics.worldBounds(ship);
             if(box==null){job.pendingShips.add(VsPhysics.shipId(ship));continue;}
             if(!box.intersects(area))continue;
-            var frame=DestructionDomain.ship(level,ship,request.center());
+            var frame=blastFrame(level,ship,request.center());
             if(frame!=null)job.domains.add(frame);
             else job.pendingShips.add(VsPhysics.shipId(ship));
         }
@@ -232,7 +249,7 @@ public final class WeaponDestructionService extends SavedData {
             AABB bounds=VsPhysics.worldBounds(ship);
             if(bounds==null){if(over){job.droppedShips.add(id);iterator.remove();continue;}unknown++;return false;}
             if(bounds.intersects(new AABB(job.request.center(),job.request.center()).inflate(job.request.profile().radius()))){
-                var frame=DestructionDomain.ship(level,ship,job.request.center());
+                var frame=blastFrame(level,ship,job.request.center());
                 if(frame==null){if(over){job.droppedShips.add(id);iterator.remove();continue;}unknown++;return false;}
                 job.domains.add(frame);
             }
@@ -302,7 +319,9 @@ public final class WeaponDestructionService extends SavedData {
                 hardness=DestructionMath.blastHardness(hardness,toughness);
             }
         }
-        var cell=new DestructionCell(ref,state,0,hardness,boxes,fluid,toughness);job.cells.put(ref,cell);
+        var cell=new DestructionCell(ref,state,0,hardness,boxes,fluid,toughness);
+        cell.suppressSpills=domain.suppressSpills;
+        job.cells.put(ref,cell);
         INDEX.add(domain.dimension,pos.asLong(),cell,this);return cell;
     }
 
@@ -573,7 +592,7 @@ public final class WeaponDestructionService extends SavedData {
         boolean drop=DestructionDrops.roll(cell.ref.shipId(),job.request.profile().power(),job.drops,l.random.nextDouble());
         if(drop)job.drops++;
         job.broken++;if(cell.ref.shipId()!=0)job.shipBroken++;
-        boolean ship = cell.ref.shipId() != 0;
+        boolean ship = cell.suppressSpills && !cell.kinetic;
         if (ship) DestructionDrops.enterShip();
         try {
             DestructionBreaker.breakBlock(l,p,drop);
@@ -583,7 +602,7 @@ public final class WeaponDestructionService extends SavedData {
     }
 
     private static void settleBlock(ServerLevel level, BlockPos pos, DestructionCell cell) {
-        boolean ship = cell.ref.shipId() != 0;
+        boolean ship = cell.suppressSpills && !cell.kinetic;
         if (ship) DestructionDrops.enterShip();
         try {
             DestructionBreaker.settle(level,pos,cell.state);

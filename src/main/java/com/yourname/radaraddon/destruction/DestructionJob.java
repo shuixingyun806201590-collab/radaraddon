@@ -786,6 +786,7 @@ public final class DestructionJob {
             var state=NbtUtils.readBlockState(level.registryAccess().lookupOrThrow(Registries.BLOCK),i<states.size()?states.getCompound(i):new CompoundTag());
             // Hardness and shape are not kept: commit() reads neither (reload restores dose, flags and state only).
             var cell=new DestructionCell(ref,state,0,0,List.of(),i<fluid.length&&fluid[i]!=0,i<toughBits.length?Float.intBitsToFloat(toughBits[i]):0);
+            cell.suppressSpills=job.suppressSpills(ref);
             cell.dose=i<doseBits.length?Float.intBitsToFloat(doseBits[i]):0;
             cell.kinetic=i<kinetic.length&&kinetic[i]!=0;
             cell.absolute=i<absolute.length&&absolute[i]!=0;
@@ -795,6 +796,13 @@ public final class DestructionJob {
             job.commits.add(cell);job.cells.put(ref,cell);
         }
         return job;
+    }
+
+    private boolean suppressSpills(DamageCellRef ref) {
+        if (ref.shipId() == 0) return false;
+        for (var d : domains)
+            if (d.shipId == ref.shipId() && d.dimension.equals(ref.dimension())) return d.suppressSpills;
+        return false;
     }
 
     private static DestructionJob loadSnapshots(CompoundTag n,ServerLevel level){
@@ -812,6 +820,7 @@ public final class DestructionJob {
             var ref=new DamageCellRef(c.getString("dim"),c.getLong("ship"),c.getLong("pos"));
             var state=NbtUtils.readBlockState(level.registryAccess().lookupOrThrow(Registries.BLOCK),c.getCompound("state"));
             var cell=new DestructionCell(ref,state,0,c.getDouble("hardness"),boxes,c.getBoolean("fluid"),c.getDouble("toughness"));
+            cell.suppressSpills=job.suppressSpills(ref);
             cell.bored=c.getBoolean("bored");cell.dose=c.getDouble("dose");cell.committed=c.getBoolean("committed");cell.stale=c.getBoolean("stale");job.cells.put(ref,cell);
             cell.kinetic=c.getBoolean("kinetic");cell.absolute=c.getBoolean("absolute");
             if(cell.bored)job.boredReach=Math.max(job.boredReach,Math.sqrt(job.distanceSquared(cell))+BORED_CELL_REACH);

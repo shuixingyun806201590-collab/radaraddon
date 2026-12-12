@@ -100,9 +100,9 @@ public class Level {
 }''',
 'com/yourname/radaraddon/destruction/DestructionBreaker.java': '''package com.yourname.radaraddon.destruction;
 /** BLAST-6 stand-in: a break is the fixture's destroyBlock; settle records which cells told their neighbours. */
-final class DestructionBreaker {
+final class DestructionBreaker { static boolean lastVeto;
  static final java.util.List<Long> settled=new java.util.ArrayList<>();static int breaks;
- static boolean breakBlock(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p,boolean drop){if(DestructionDrops.suppressShipSpill()!=(p.getX()>=1000000))throw new AssertionError("spill scope");
+ static boolean breakBlock(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p,boolean drop){lastVeto=DestructionDrops.suppressShipSpill();
   breaks++;return l.destroyBlock(p,drop);}
  static void settle(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState old){settled.add(p.asLong());}
 }''',
@@ -140,9 +140,13 @@ public class MinecraftForge {public static final Bus EVENT_BUS=new Bus();public 
 public class RadarAddonMod {public static final String MOD_ID="radaraddon";public static final Logger LOGGER=new Logger();public static class Logger {public final java.util.List<String> infos=new java.util.ArrayList<>();public void info(String s){infos.add(s);}public void warn(String s,Object...a){}}}''',
 'com/yourname/radaraddon/munitions/WeaponFxGate.java': '''package com.yourname.radaraddon.munitions;
 public class WeaponFxGate {public static int depth;public static void enterBlockFx(){depth++;}public static void leaveBlockFx(){depth--;}}''',
+'com/yourname/radaraddon/vs2/VsAheadConfig.java':'package com.yourname.radaraddon.vs2; public class VsAheadConfig {public static double onSpeed(){return 24;}}',
 'com/yourname/radaraddon/vs2/VsPhysics.java': '''package com.yourname.radaraddon.vs2;
 import net.minecraft.world.phys.*;import net.minecraft.core.BlockPos;import net.minecraft.server.level.ServerLevel;
 public class VsPhysics {
+ public static double speed=100;
+ public static Vec3 linearVelocity(Object ship){return new Vec3(speed,0,0);}
+ public static Object seatedShip(Object player){return SHIP;}
  public static final Object SHIP=new Object();public static double shift;public static long id=7;public static boolean present=true,inDimension=true;
  public static boolean isLiveLevel(Object l){return l instanceof ServerLevel;}
  public static boolean isShipInDimension(net.minecraft.world.level.Level l,Object s){return s!=null&&inDimension;}
@@ -216,11 +220,20 @@ public class CommitTest {
  }
  static void newJob(boolean ship){
   var request=new DestructionRequest(UUID.randomUUID(),UUID.randomUUID(),null,1,new Vec3(4.5,60.5,4.5),new Vec3(1,0,0),WarheadDestructionProfile.he(6).withPenetration(28));
-  job=new DestructionJob(request,0);var frame=ship?DestructionDomain.ship(level,VsPhysics.SHIP,request.center()):DestructionDomain.terrain(level,request.center());
+  job=new DestructionJob(request,0);var frame=ship?WeaponDestructionService.blastFrame(level,VsPhysics.SHIP,request.center()):DestructionDomain.terrain(level,request.center());
   job.domains.add(frame);cell=service.sample(level,job,frame,pos);
  }
  static void dose(double amount,boolean kinetic){cell.dose=amount;cell.kinetic=kinetic;check(service.commit(level,job,cell),"commit makes progress");}
  public static void main(String[]args)throws Exception{
+  scene(true);VsPhysics.speed=0;cell.absolute=true;dose(0,false);
+  check(DestructionBreaker.lastVeto,"fast ship retains spill policy after slowing");
+  scene(true);cell.absolute=true;dose(0,false);
+  check(!DestructionBreaker.lastVeto,"unoccupied slow hull inventory remains");
+  scene(true);level.players.add(new net.minecraft.server.level.ServerPlayer(0,0));newJob(true);
+  check(DestructionDomain.load(job.domains.get(0).save()).suppressSpills,"policy survives reload");
+  level.players.clear();cell.absolute=true;dose(0,false);
+  check(DestructionBreaker.lastVeto,"occupied at capture retains spill policy after dismount");
+  VsPhysics.speed=100;
   scene(true);check(Math.abs(cell.toughness-3.8)<1e-9,"sample uses effective hull T=3.8 from raw T=19");
   job.hits.add(new DestructionRayHit(cell,0,1));var bore=DestructionJob.class.getDeclaredMethod("bore");bore.setAccessible(true);bore.invoke(job);
   check(cell.bored&&Math.abs(cell.dose-39)<1e-9,"production jet marks T19 hull bored at effective dose39");dose(cell.dose,false);
@@ -252,7 +265,7 @@ public class CommitTest {
   check(com.yourname.radaraddon.munitions.WeaponFxGate.depth==0,"own-weapon context balanced");
   check(!DestructionDrops.suppressShipSpill(),"no spill veto after processing");
   scene(false);cell.absolute=true;dose(0,false);
-  check(!DestructionDrops.suppressShipSpill(),"terrain retains normal loot");
+  check(!DestructionBreaker.lastVeto && !DestructionDrops.suppressShipSpill(),"terrain retains normal loot");
   System.out.println("PASS "+checks+" production service/sample/commit assertions (CBC/Forge/VS fixtures)");
  }
 }'''
@@ -286,6 +299,9 @@ def execute(old=False, harness=HARNESS, class_name='CommitTest', extra_stubs=Non
 
 if __name__ == '__main__':
     result=execute();print(result.stdout,end='');assert result.returncode==0,result.stderr
-    old=execute(old=True)
+    # The historic adapter predates blastFrame. Exercise its original counterexample separately.
+    legacy=HARNESS.replace("WeaponDestructionService.blastFrame(", "DestructionDomain.ship(")
+    legacy=legacy[:legacy.index("  scene(true);VsPhysics.speed=0;")]+legacy[legacy.index("  scene(true);check(Math.abs(cell.toughness"):]
+    old=execute(old=True,harness=legacy)
     assert old.returncode!=0 and 'hull jet dose39 must break raw CBC T19' in old.stderr,old.stdout+old.stderr
     print('Old production service counterexample CONFIRMED: dose39 does not break raw CBC T19')

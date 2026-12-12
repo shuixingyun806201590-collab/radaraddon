@@ -138,7 +138,7 @@ public final class FlightChunkRadius {
         if (!Double.isFinite(s.agl) && at.y > p.serverLevel().getMaxBuildHeight() + VsAheadConfig.flightHighAboveGround() + VsAheadConfig.flightHeightHysteresis())
             s.agl = at.y - p.serverLevel().getMaxBuildHeight();
         boolean was = s.active();
-        var wheels = p.isPassenger() && !p.isSpectator() ? VsPhysics.wheelControllerIfPresent(ship) : null;
+        var wheels = p.isPassenger() && !p.isSpectator() ? VsPhysics.wheelControllerIfPresent(VsPhysics.seatedShip(p)) : null;
         boolean gearUp = enabled() && wheels != null && wheels.allGearClosed();
         s.recoveryDebt = !gearUp && holdExpand(p, s);
         s.recoveryBusy = p.getServer() != null && p.getServer().getAverageTickTime() > BUSY_MSPT;

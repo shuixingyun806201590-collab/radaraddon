@@ -10,6 +10,7 @@ import net.minecraft.world.phys.Vec3;
 public final class DestructionDomain {
     final long shipId;final String dimension;final Vec3 origin,x,y,z;final AABB bounds;
     transient ServerLevel bound;
+    boolean suppressSpills;
     DestructionDomain(long id,String dim,Vec3 o,Vec3 x,Vec3 y,Vec3 z,AABB bounds){this.shipId=id;dimension=dim;origin=o;this.x=x;this.y=y;this.z=z;this.bounds=bounds;}
     public static DestructionDomain terrain(ServerLevel level,Vec3 center){var d=new DestructionDomain(0,level.dimension().location().toString(),center,new Vec3(1,0,0),new Vec3(0,1,0),new Vec3(0,0,1),null);d.bound=level;return d;}
     public static DestructionDomain ship(ServerLevel level,Object ship,Vec3 center){
@@ -24,8 +25,8 @@ public final class DestructionDomain {
     private static boolean finite(Vec3 p){return Double.isFinite(p.x)&&Double.isFinite(p.y)&&Double.isFinite(p.z);}
     Vec3 vector(Vec3 d){return x.scale(d.x).add(y.scale(d.y)).add(z.scale(d.z));}
     Vec3 worldOffset(Vec3 local){Vec3 p=local.subtract(origin);double det=x.dot(y.cross(z));return new Vec3(p.dot(y.cross(z))/det,p.dot(z.cross(x))/det,p.dot(x.cross(y))/det);}
-    CompoundTag save(){CompoundTag n=new CompoundTag();n.putLong("ship",shipId);n.putString("dim",dimension);put(n,"o",origin);put(n,"x",x);put(n,"y",y);put(n,"z",z);if(bounds!=null){put(n,"lo",new Vec3(bounds.minX,bounds.minY,bounds.minZ));put(n,"hi",new Vec3(bounds.maxX,bounds.maxY,bounds.maxZ));}return n;}
-    static DestructionDomain load(CompoundTag n){return new DestructionDomain(n.getLong("ship"),n.getString("dim"),get(n,"o"),get(n,"x"),get(n,"y"),get(n,"z"),n.contains("loX")?new AABB(get(n,"lo"),get(n,"hi")):null);}
+    CompoundTag save(){CompoundTag n=new CompoundTag();n.putLong("ship",shipId);if(suppressSpills)n.putBoolean("suppressSpills",true);n.putString("dim",dimension);put(n,"o",origin);put(n,"x",x);put(n,"y",y);put(n,"z",z);if(bounds!=null){put(n,"lo",new Vec3(bounds.minX,bounds.minY,bounds.minZ));put(n,"hi",new Vec3(bounds.maxX,bounds.maxY,bounds.maxZ));}return n;}
+    static DestructionDomain load(CompoundTag n){var domain=new DestructionDomain(n.getLong("ship"),n.getString("dim"),get(n,"o"),get(n,"x"),get(n,"y"),get(n,"z"),n.contains("loX")?new AABB(get(n,"lo"),get(n,"hi")):null);domain.suppressSpills=n.getBoolean("suppressSpills");return domain;}
     static void put(CompoundTag n,String k,Vec3 v){n.putDouble(k+"X",v.x);n.putDouble(k+"Y",v.y);n.putDouble(k+"Z",v.z);}
     static Vec3 get(CompoundTag n,String k){return new Vec3(n.getDouble(k+"X"),n.getDouble(k+"Y"),n.getDouble(k+"Z"));}
 }

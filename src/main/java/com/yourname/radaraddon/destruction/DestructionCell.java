@@ -10,7 +10,7 @@ final class DestructionCell {
     /** Effective blast toughness (hulls scaled); CBC submission converts dose back to original material units.
      * Break line = 10x here. 0 = unknown: no armor shielding, old behaviour. */
     final double toughness;
-    double dose;boolean committed,stale,kinetic;
+    double dose;boolean committed,stale,kinetic,suppressSpills;
     /** Holed by a warhead jet: the blast passes through it without attenuation. */
     boolean bored;
     /** Inside the absolute radius: destroyed outright at commit, no CBC damage roll (DestructionMath.absoluteRadius). */
