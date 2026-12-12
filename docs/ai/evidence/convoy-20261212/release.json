@@ -1,0 +1,14 @@
+{
+  "commit": "0dc15c8f84676b56967fd1d0e38a76220861e681",
+  "jar": "D:\\CodexBuilds\\releases\\road-convoy-20261212-130010\\early-warning-0.1.7.0.jar",
+  "sha256": "44ac4483841f87602f324260e64fa0a496fc48877c451481d3c35341700cd1c6",
+  "protocol": {
+    "main": 385,
+    "ext": 16,
+    "campaign": 13
+  },
+  "status": "deployed after game exit",
+  "installed_sha256": "d254c08aabec96299a10c02e0d7d9902945db3133eea1ae481555aeb1ee503fd",
+  "tests": "convoy state, NBT persistence, reward deduplication and wheel gates: 29 checks; compileJava/reobf/seal; live Forge/VS gameplay and FPS pending",
+  "backup": "D:\\CodexBuilds\\releases\\road-convoy-20261212-130010\\previous-early-warning-0.1.7.0.jar"
+}
