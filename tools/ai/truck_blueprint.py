@@ -45,11 +45,19 @@ def generate(eight=False):
             assert props['facing'][1] in ('west','east')
             props['facing'] = (8, facing)
             props['side'] = (8, {'left': 'right', 'right': 'left'}[props['side'][1]])
+    # TAOV reads offset_palette through toId, which collapses equal BlockStates.
+    # Normalize once after tyre rotation and remap every cell, including non-tyres.
+    unique, remap = [], []
+    for state in palette:
+        if state not in unique:
+            unique.append(state)
+        remap.append(unique.index(state))
+    palette = unique
     blocks = []
     tyres = []
     for entry, original in zip(entries, coords):
         pos = offset(original)
-        pid = entry['pid'][1]
+        pid = remap[entry['pid'][1]]
         block = {'pos': ints(pos), 'state': (3, pid)}
         if palette[pid]['Name'][1] == 'radaraddon:car_tire_medium':
             tyres.append(original)

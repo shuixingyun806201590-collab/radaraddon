@@ -27,11 +27,19 @@ class TruckImportChecks(unittest.TestCase):
         blocks = ground['blocks'][1][1]
         gp = ground['palette'][1][1]
         anchor = next(b['pos'][1][1] for b in blocks if gp[b['state'][1]]['Name'][1] == 'taov_core:ai_schematic')
+        # TAOV deserializePalette calls VMod toId for each decoded state.
+        # Repeated states reuse the first ID and do not consume another slot.
+        loaded = []
+        for i in range(pal['size'][1]):
+            state = pal[str(i)][1]
+            if state not in loaded:
+                loaded.append(state)
+        self.assertEqual(len(loaded), pal['size'][1], 'TAOV would compact this palette')
         self.assertEqual(data['size'][1], len(blocks))
         for i,b in enumerate(blocks):
             v = data[str(i)][1]
             self.assertEqual(unpack(v['pos'][1]), tuple(b['pos'][1][1][j]-anchor[j] for j in range(3)))
-            self.assertEqual(pal[str(v['paletteId'][1])][1], gp[b['state'][1]])
+            self.assertEqual(loaded[v['paletteId'][1]], gp[b['state'][1]])
             if 'nbt' in b:
                 tag = dict(tags['element_'+str(v['extraDataId'][1])][1])
                 for k in ('x','y','z'): tag.pop(k)
