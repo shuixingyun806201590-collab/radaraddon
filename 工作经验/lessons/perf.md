@@ -30,3 +30,5 @@ Embeddium 0.3.31 创建地表渲染区段需要中心及相邻八列的地形和
 
 ### 2026-12-12 远景上传与长帧 e915aad2f
 1797068326245 采样中 4873/2606ms 两条各跨 563/300 次交换。比较单次交换帧，360–395 秒平均分配 12.2 MB/帧，18.2 FPS，采到 ItemEntity 碰撞和 SpriteContents。glGetError 是上下文累积状态，上传前应有界排空并记录旧错误，上传后检查新错误。独立验证见 tools/ai/farmesh/ClientStallCheck.java。两项可选 Mixin 计数需进游戏确认，策略命中率不能替代帧率测量。
+
+- [交战后 ItemEntity、容器掉落与收轮零半径](combat-terrain.md)
