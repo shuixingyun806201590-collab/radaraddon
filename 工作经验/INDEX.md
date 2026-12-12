@@ -29,7 +29,7 @@
 - `Gradle commit=unknown GIT_CONFIG_VALUE_0`→[构建身份](lessons/windows-gradle-git-identity.md)
 - 高速飞机动态舵面闪黑、明暗条纹、光照取样错位→[VS 装配体光照坐标](lessons/vs-contraption-light-coordinates.md)
 - 战役身份/增援/回收→[收据](lessons/campaign-identity.md)；`支线战区炸不掉`→[战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机 一船两单位`→[互不删](lessons/taov-campaign-separation.md)/[船主](lessons/campaign-hull-owner.md)；`工业维`→[维度](lessons/campaign-dimension.md)；`核弹锁节点`→[3小时](lessons/campaign-nuke-lock.md)；岸舰RWR→[链路](lessons/campaign-asm-chain.md)；`来袭`→[CZ3](lessons/cz3-herald.md)
-- `光电输入 观测 发射 高速相机 中央随动 鼠标飞行`→[光电](lessons/eo-observation-authority.md)
+- `光电输入 运镜 三圈 鼠标飞行`→[光电](lessons/eo-observation-authority.md)
 - `HUD干扰弹有弹不能发射 四联挂架不合并 发射后选中空管`→[挂架发射与分组](lessons/hud-rack-live-ammo.md)
 - `导弹过靶 AGM回追 关车悬停`→[气动](lessons/missile-aero-energy.md)；`弹入海`→[海面](lessons/fleet-sea-level.md)；`目标点-64 抢锁`→[ONX](lessons/onx-target-point.md)
 - 红外/AI/乘员→[排错](lessons/ir-ai-vehicle-capture.md)

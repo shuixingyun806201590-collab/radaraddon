@@ -8,7 +8,7 @@
 - Codex 八轮车 TAOV 调色板 e4f9342d8 已部署 CBB4677E，移动测试待验 [任务卡](docs/ai/tasks/2026-12-13-ifv8.md)
 - 【已合线/占用释放 IFV8-COMBAT】GPT d9965c3b6f9a：12-13 02:19:41登记、02:39:55完成（UTC+8），已合 [PR45](https://github.com/shuixingyun806201590-collab/radaraddon/pull/45) → integrate-sead-dead-20261210，merge f92dcad85008 / 源码 a631dacd1ea8；原机炮220m索敌/生存开火、创旁豁免、显式玩家AI归属、曲线友军保护、失败核心持久停火。[卡](docs/ai/tasks/2026-12-13-ifv8.md)。127/665/3/22/30专项、17真MC/Forge局部API编译与独立源码审查过；完整reobf/seal受环境阻塞，无jar/部署/实机结论。原八轮蓝图、TAOV与goto保留；待本机发行。
 - Codex 电台攻城 f7a3d8b24，campaign 15，已随 580D8677 部署 [任务卡](docs/ai/tasks/2026-12-13-operation-siege.md)
-- 【源码审查通过，占用释放】中央导引头/鼠标飞行 / GPT 230481cf11d2：12-13 01:01 UTC+8开始；源码c319aaea，[PR44](https://github.com/shuixingyun806201590-collab/radaraddon/pull/44)，[卡](docs/ai/tasks/2026-12-13-eo-flight-overlay.md)。短T中央随动且鼠标驾驶、F/G锁解、nonce/超时清理、捕获恢复；独立行为/路由/预算及旧反例过。整包缺Gradle缓存/DNS受阻，无jar/部署，BSL/实机/多人待验。仅本任务客户端范围释放。
+- 【源码审查通过，占用释放】翼侧运镜/导引头 / GPT 230481cf11d2：12-13 02:35–02:48 UTC+8，源码e622f13；[PR46](https://github.com/shuixingyun806201590-collab/radaraddon/pull/46)，[卡](docs/ai/tasks/2026-12-13-eo-flight-overlay.md)第9段。按手绘恢复420ms运镜、T/I联动及三种指向，视频按实际光轴投影。独立87+64、旧反例、42投影和局部真实API过；整包沿用已知Gradle缓存/DNS阻塞，无新jar/部署，BSL/高速/多人实机待验。仅本轮5个客户端文件占用释放。
 - Codex 大陆城镇 d5d569362 已部署 ED94F7A1，待实机 [任务卡](docs/ai/tasks/2026-12-12-town-fill.md)
 - Codex 战略计划 P1/P2 1cde989d2 已部署 CAD1A513，campaign 14，待实机 [任务卡](docs/ai/tasks/2026-12-12-operations.md)
 - Codex / town-throughput-20261213 [城镇施工和雾影](docs/ai/tasks/2026-12-13-town-rate.md) c86966637 待退出覆盖，海猴 e4f9342d8。[起飞长 tick](docs/ai/tasks/2026-12-12-server-chunk-waits.md) 待查。

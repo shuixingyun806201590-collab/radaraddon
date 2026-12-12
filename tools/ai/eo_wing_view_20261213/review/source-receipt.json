@@ -1,0 +1,43 @@
+{
+  "candidate": "e622f13e9656058608ca2590d35a141a38420a4f",
+  "base": "e4f9342d87fd1d3a80c00e2e7962908f58cfdc15",
+  "reviewer": "camera_review",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/testflight/craft/client/FlightPhotoView.java",
+      "sha": "a230d80e87e3d5a2cad54dcb692c10bf63b709fd",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/e622f13e9656058608ca2590d35a141a38420a4f/src/main/java/com/yourname/radaraddon/testflight/craft/client/FlightPhotoView.java",
+      "local_git_blob": "a230d80e87e3d5a2cad54dcb692c10bf63b709fd",
+      "sha256": "eecfde55af31a5725039feb9e94ee6e2af640f4cfda84684fb212c0cf1f474fd"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/testflight/craft/client/CraftFlightHud.java",
+      "sha": "2f3780885b45989d2c59899a993901871cdc261a",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/e622f13e9656058608ca2590d35a141a38420a4f/src/main/java/com/yourname/radaraddon/testflight/craft/client/CraftFlightHud.java",
+      "local_git_blob": "2f3780885b45989d2c59899a993901871cdc261a",
+      "sha256": "a7aa6f58ffe5efd1b70ad60ce3938547e65f5365e00379d8d64b878a98b85754"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/eo/RackSeekerTile.java",
+      "sha": "7de21ae1164c6baab62ffa22788704ebaffdd277",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/e622f13e9656058608ca2590d35a141a38420a4f/src/main/java/com/yourname/radaraddon/client/eo/RackSeekerTile.java",
+      "local_git_blob": "7de21ae1164c6baab62ffa22788704ebaffdd277",
+      "sha256": "ce387507dca20408fe4cf94769e21200955b5ec9f3d36c2d98092b60956786e5"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/eo/RackFlightFollowState.java",
+      "sha": "8aea6be8ec276424d28449c03e15007875a66571",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/e622f13e9656058608ca2590d35a141a38420a4f/src/main/java/com/yourname/radaraddon/client/eo/RackFlightFollowState.java",
+      "local_git_blob": "8aea6be8ec276424d28449c03e15007875a66571",
+      "sha256": "2281b464edd5d9e3d6c17f8116c7706331da105f455c689aeace4b75cc323cf6"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/eo/RackSeekerProjection.java",
+      "sha": "7c6cfc146036da825c4a19cab2ad6b2bc979bc20",
+      "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/e622f13e9656058608ca2590d35a141a38420a4f/src/main/java/com/yourname/radaraddon/client/eo/RackSeekerProjection.java",
+      "local_git_blob": "7c6cfc146036da825c4a19cab2ad6b2bc979bc20",
+      "sha256": "4de6d1a46f11fc9ddd891a73749cc21386ff966eddb5c05cab394629dda42015"
+    }
+  ],
+  "remote_local_exact": true
+}
