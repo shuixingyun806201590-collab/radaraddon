@@ -60,6 +60,16 @@ public final class ConstructionChecks {
   l.server.mspt=50;l.server.tick=15;ok(!CampaignConstruction.localTurn(l),"no local writes on overloaded server");
   l.server.mspt=15;l.server.tick=16;CampaignSavedData.INSTANCE.paused=true;
   ok(!CampaignConstruction.localTurn(l),"local sections cannot bypass pause");
+  reset();l=new ServerLevel();l.server.mspt=30;
+  for(int i=0;i<24;i++){CampaignConstruction.prepare(l,a,0);tick(l,true);}
+  ok(l.cache.issued==1&&CampaignConstruction.prepare(l,a,0),"mainland city progresses under moderate load");
+  CampaignConstruction.release(l,a);tick(l,true);
+  ok(l.cache.tickets.isEmpty(),"recovery lease released");
+  l.server.mspt=12;l.server.tick=60;
+  ok(CampaignConstruction.cityTurn(l,true),"spare city time on road tick");
+  CampaignConstruction.focus(l,1,0,0,100,0);
+  l.server.tick=61;
+  ok(!CampaignConstruction.cityTurn(l,true),"convoy keeps its road turns");
   reset();System.out.println("PASS construction checks="+checks+"; actual scheduler/backend/queue, controlled asynchronous boundary; not live Forge");
  }
 }
