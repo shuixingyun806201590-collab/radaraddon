@@ -1,0 +1,9 @@
+{
+  "scope": "Actual production contact state and genuine MC Vec3; no world/game runtime",
+  "compileExitCode": 0,
+  "source": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvContact.java",
+  "sourceSha256": "ca73634ac045ee2c54edd635c1df06030352f7a48e038f38e80363be1c1ae426",
+  "testSha256": "42efbdfb032d9e003ccdcff53545ad7a2fc9099bab5e1e3561de4b8ec2c20a6f",
+  "behaviorExitCode": 0,
+  "unchangedDuringVerification": true
+}

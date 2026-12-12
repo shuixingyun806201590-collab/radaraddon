@@ -1,0 +1,20 @@
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/tools/ai/ifv8_suppression_20261213/CombatChecks.java:21: warning: Unsafe is internal proprietary API and may be removed in a future release
+import sun.misc.Unsafe;
+               ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/tools/ai/ifv8_suppression_20261213/CombatChecks.java:26: warning: Unsafe is internal proprietary API and may be removed in a future release
+    private static Unsafe unsafe;
+                   ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/tools/ai/ifv8_suppression_20261213/CombatChecks.java:72: warning: Unsafe is internal proprietary API and may be removed in a future release
+        Field field=Unsafe.class.getDeclaredField("theUnsafe");field.setAccessible(true);unsafe=(Unsafe)field.get(null);
+                    ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/tools/ai/ifv8_suppression_20261213/CombatChecks.java:72: warning: Unsafe is internal proprietary API and may be removed in a future release
+        Field field=Unsafe.class.getDeclaredField("theUnsafe");field.setAccessible(true);unsafe=(Unsafe)field.get(null);
+                                                                                                 ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/tools/ai/ifv8_suppression_20261213/CombatChecks.java:134: error: constructor ServerTickEvent in class ServerTickEvent cannot be applied to given types;
+        visibleScene();saved=state();world.time=164;GroundIfvCombat.tick(new TickEvent.ServerTickEvent(TickEvent.Phase.END));
+                                                                         ^
+  required: Phase,BooleanSupplier,MinecraftServer
+  found:    Phase
+  reason: actual and formal argument lists differ in length
+1 error
+4 warnings

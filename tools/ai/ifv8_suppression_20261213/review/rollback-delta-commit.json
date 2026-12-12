@@ -1,0 +1,15 @@
+{
+  "sha": "97bcb4ab967b24e95d812be5f86555a5a962f882",
+  "parents": [
+    "b37f4ec9a9beb2f86c73ac0b2026604d2e7de6cd"
+  ],
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombat.java",
+      "sha": "052eec38e6deb1851a794bf1d6a6daedc00cfdba",
+      "patch": "@@ -65,7 +65,11 @@ public static void coreTick(ServerLevel level, BlockPos core, String driveModel)\n         Map<Long, GroundIfvCombatState> units = WORLDS.computeIfAbsent(level, unused -> new HashMap<>());\n         GroundIfvCombatState state = units.get(id);\n         if (state == null || now < state.lastTick) {\n-            if (state != null) state.clearTarget(\"世界时钟回退，重新初始化\");\n+            if (state != null) {\n+                state.clearTarget(\"世界时钟回退，重新初始化\");\n+                // Warmup can advance past the old sound clock before listen runs again; discard that evidence now.\n+                GroundIfvHearing.clear(level);\n+            }\n             state = new GroundIfvCombatState(level, id, core, now);\n             units.put(id, state);\n         }\n@@ -323,6 +327,7 @@ public static void tick(TickEvent.ServerTickEvent event) {\n             long now = world.getKey().getGameTime();\n             world.getValue().values().removeIf(state -> {\n                 if (now >= state.lastTick && now - state.lastTick <= 2) return false;\n+                if (now < state.lastTick) GroundIfvHearing.clear(world.getKey());\n                 state.clearTarget(\"核心心跳丢失\");\n                 return true;\n             });"
+    }
+  ],
+  "remoteBlob": "052eec38e6deb1851a794bf1d6a6daedc00cfdba",
+  "remoteMatchesLocal": true
+}
