@@ -1,0 +1,6 @@
+
+Compiled 17 complete production classes with Java 17 and real JOML; remaining environment is isolated fixtures.
+Production wing view behavior: 87 checks, 0 failed
+
+Unchanged prior ACK/session/input/lifecycle contract:
+Production wing view behavior: 64 checks, 0 failed

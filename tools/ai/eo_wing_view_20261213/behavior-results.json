@@ -1,0 +1,17 @@
+{
+  "contract": "retain-wing-camera-with-independent-seeker-projection",
+  "remote_baseline": "e4f9342d87fd1d3a80c00e2e7962908f58cfdc15",
+  "local_baseline_snapshot": "4fa8db6",
+  "local_snapshot_is_remote_commit": false,
+  "production_classes_compiled": 17,
+  "java_release": 17,
+  "joml": "1.10.5 (real library)",
+  "minecraft_forge_vs_environment": "recording fixtures",
+  "new_wing_and_render_contract": {"checks": 87, "failures": 0},
+  "retained_prior_ack_session_input_lifecycle_contract": {"checks": 64, "failures": 0},
+  "baseline_camera_negative": {"checks": 12, "expected_failures": 6},
+  "full_forge_build": "not completed; previously observed Gradle cache/DNS blocker unchanged",
+  "game_visual_acceptance": "not run",
+  "jar_deployed": false,
+  "source_receipts": ["current_behavior/source-sha256.json", "baseline_camera/source-sha256.json"]
+}

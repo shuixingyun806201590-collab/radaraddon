@@ -1,0 +1,19 @@
+{
+  "src/main/java/com/yourname/radaraddon/client/eo/RackSeekerTile.java": "ce387507dca20408fe4cf94769e21200955b5ec9f3d36c2d98092b60956786e5",
+  "src/main/java/com/yourname/radaraddon/client/eo/RackSeekerMath.java": "d85adab248dc205591f9212ae1bcf6325a682cc4efa40e2fbca1e0b2ddccdd56",
+  "src/main/java/com/yourname/radaraddon/client/eo/EoClientSession.java": "c42d054d161a24964e0af78e0fbf7df9804830f7647d0bcc5b917062e01e1b30",
+  "src/main/java/com/yourname/radaraddon/client/eo/EoMouseInput.java": "ea5bb74d446665c4c3573b25092bda05dea65f965a219f8f7bbaf651f02019d1",
+  "src/main/java/com/yourname/radaraddon/client/eo/EoInputBuffer.java": "67797c32349b7979b6b97b07a87db03e2a9540349295214eb7590e444d9b7d43",
+  "src/main/java/com/yourname/radaraddon/client/eo/EoKeyLatch.java": "a6fbecb11c2f18ffcb296e33089fd7baad6a40d18f34a536382d7fc32b8ca865",
+  "src/main/java/com/yourname/radaraddon/client/eo/EoKeys.java": "637570c5ed50afdaf7b69d44f772273af18b2081e75ba3a75b25e7e7647d3203",
+  "src/main/java/com/yourname/radaraddon/client/eo/EoCameraMath.java": "36f1633a1ceadd5d25d5336ac77d0d0b6da05ed230574f43431a843d3ac8a170",
+  "src/main/java/com/yourname/radaraddon/client/eo/EoAngles.java": "8a90552a52b110e96b344cc6b8907c1a5bff83a22f623eafe051f9d3fc9317ce",
+  "src/main/java/com/yourname/radaraddon/client/eo/EoTgpText.java": "b06efbb43dd861e88c5f56f8e6cfdef2803aab46213ea5264030eb07d8b34415",
+  "src/main/java/com/yourname/radaraddon/testflight/craft/CraftAim.java": "d79b7c09782cec17aafed83e4de91bd190f3901d340b15fc452dee717872675c",
+  "src/main/java/com/yourname/radaraddon/testflight/craft/CraftMix.java": "a2cdfacd778375a253b0ff38460a6559a7d69950194c4b8256426580607b150c",
+  "src/main/java/com/yourname/radaraddon/testflight/craft/client/CraftClient.java": "d314e4dfa7b9ad3aa473556994b543ec5eda44d53d4c2c9637d0131e0bc586a9",
+  "src/main/java/com/yourname/radaraddon/testflight/craft/client/FlightPhotoView.java": "eecfde55af31a5725039feb9e94ee6e2af640f4cfda84684fb212c0cf1f474fd",
+  "src/main/java/com/yourname/radaraddon/testflight/craft/client/FlightPhotoMotion.java": "a046788c78a252e9e013d7216ea5548a31e23299db9ad3d8efd93a943d9b75fd",
+  "src/main/java/com/yourname/radaraddon/client/eo/RackFlightFollowState.java": "2281b464edd5d9e3d6c17f8116c7706331da105f455c689aeace4b75cc323cf6",
+  "src/main/java/com/yourname/radaraddon/client/eo/RackSeekerProjection.java": "4de6d1a46f11fc9ddd891a73749cc21386ff966eddb5c05cab394629dda42015"
+}

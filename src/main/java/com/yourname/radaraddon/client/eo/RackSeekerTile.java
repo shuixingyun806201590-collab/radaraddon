@@ -11,12 +11,14 @@ import com.yourname.radaraddon.client.hmd.HudRadarScope;
 import com.yourname.radaraddon.client.HeadTrackRenderer;
 import com.yourname.radaraddon.client.KeyBindings;
 import com.yourname.radaraddon.testflight.craft.client.CraftClient;
+import com.yourname.radaraddon.testflight.craft.client.FlightPhotoView;
 import com.yourname.radaraddon.eo.net.EoAction;
 import com.yourname.radaraddon.eo.net.EoStatePacket;
 import com.yourname.radaraddon.network.AirbornePylonSnap;
 import com.yourname.radaraddon.network.LaserPodRackEntry;
 import java.util.Locale;
 import java.util.UUID;
+import org.joml.Matrix4f;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping;
@@ -40,9 +42,9 @@ import net.minecraftforge.fml.common.Mod;
  *   weapon acquire on the rack's own seeker session), the fire key releases. A laser round is refused by the server.</li>
  *   <li>Targeting pod: the head is slaved to the pod's line of sight; lock and release stay with the pod.</li>
  * </ul>
- * In mouse flight, short T centres and enlarges this same video. The aircraft keeps mouse ownership;
+ * In mouse flight, short T opens this video alongside the smooth wing-side camera. The aircraft keeps mouse ownership;
  * the free seeker follows its flight aim, while a confirmed/pending track keeps the selected target.
- * The player's own view never changes. Top-level: tick, render and input hooks read it.
+ * The mouse target, aircraft nose and actual seeker axis remain separate. Top-level: tick, render and input hooks read it.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
 public final class RackSeekerTile {
@@ -65,6 +67,9 @@ public final class RackSeekerTile {
     private static long lastAimMs;
     private static boolean wasF, wasG;
     private static Vec3 eye, look, frameUp;
+    private static final Matrix4f flightView = new Matrix4f();
+    private static final RackSeekerProjection flightProjection = new RackSeekerProjection();
+    private static long projectedAt;
 
     private RackSeekerTile() {}
 
@@ -93,8 +98,14 @@ public final class RackSeekerTile {
 
     /** Short T while mouse flying: the existing I session, without transferring the flight mouse. */
     public static boolean toggleFlightFollow() {
-        Minecraft mc = Minecraft.getInstance();
         if (flightFollowing) { stopFlightFollow(); return true; }
+        return startFlightFollow();
+    }
+
+    /** Idempotent entry: leaving the wing camera must never reopen an already closed seeker. */
+    public static boolean startFlightFollow() {
+        if (flightFollowing()) return true;
+        Minecraft mc = Minecraft.getInstance();
         if (!CraftClient.ownsView() || mc.screen != null || !mc.isWindowActive()) return false;
         AirbornePylonSnap p = selectedPylon();
         if (p == null || !p.loaded() || p.pos() == null || !LaserPodRackScan.isOpticalSeekerKind(p.kind())) return false;
@@ -104,6 +115,7 @@ public final class RackSeekerTile {
         slaved = false;
         label = p.label() == null ? "" : p.label();
         controlling = flightFollowing = true;
+        flightProjection.clear();
         flightState.reset();
         flightLook = CraftClient.aimDirection();
         aimDirty = true;
@@ -111,8 +123,8 @@ public final class RackSeekerTile {
         lastAimMs = 0;
         wasF = EoKeys.down(EoKeys.TRACK); wasG = EoKeys.down(EoKeys.UNTRACK);
         if (!ownsSession()) beginOwnSession();
-        say(mc, "§a中央导引头：鼠标驾驶  " + EoTgpHud.key(EoKeys.TRACK) + " 锁定  "
-                + EoTgpHud.key(KeyBindings.HUD_EO) + " / " + EoTgpHud.key(EoKeys.RACK_SEEKER) + " 退出");
+        say(mc, "§a翼侧导引头：鼠标驾驶  " + EoTgpHud.key(EoKeys.TRACK) + " 锁定  "
+                + EoTgpHud.key(KeyBindings.HUD_EO) + " 视角 / " + EoTgpHud.key(EoKeys.RACK_SEEKER) + " 视窗");
         return true;
     }
 
@@ -121,6 +133,7 @@ public final class RackSeekerTile {
         if (!flightFollowing) return;
         flightFollowing = controlling = acquirePending = aimDirty = false;
         flightLook = null;
+        flightProjection.clear();
         flightState.reset();
         endOwnSession();
         clearKeyEdges();
@@ -134,7 +147,11 @@ public final class RackSeekerTile {
     /** I in the cockpit: uncage / cage the seeker. */
     public static void toggleControl() {
         var mc = Minecraft.getInstance();
-        if (flightFollowing) { stopFlightFollow(); say(mc, "§7中央导引头已退出"); return; }
+        if (flightFollowing) { stopFlightFollow(); say(mc, "§7导引头视窗已关闭，保留翼侧视角"); return; }
+        if (CraftClient.ownsView() && FlightPhotoView.selected()) {
+            if (!startFlightFollow()) say(mc, "§e选中挂架没有可用导引头");
+            return;
+        }
         if (rack == null) { say(mc, "§e选中挂架没有导引头"); return; }
         if (slaved) { say(mc, "§7吊舱随动中：在吊舱里锁定和发射"); return; }
         controlling = !controlling;
@@ -201,7 +218,7 @@ public final class RackSeekerTile {
         if (!want.equals(rack)) {
             boolean resumeFlight = flightFollowing;
             stop(); rack = want.immutable(); level = mc.level; yaw = pitch = 0f;
-            if (resumeFlight) toggleFlightFollow();
+            if (resumeFlight) startFlightFollow();
         }
         slaved = slave;
         label = name == null || name.isEmpty() ? LaserPodRackScan.zhName(LaserPodRackScan.kindOf(mc.level.getBlockState(rack)), 1) : name;
@@ -267,7 +284,24 @@ public final class RackSeekerTile {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || !flightFollowing()
                 || !CraftClient.ownsView() || com.yourname.radaraddon.client.ShaderPipelineCompat.shadowPass()) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == level && mc.screen == null && mc.isWindowActive()) refreshPose(mc);
+        if (mc.level != level || mc.screen != null || !mc.isWindowActive()) return;
+        flightProjection.clear();
+        if (!refreshPose(mc) || event.getCamera() == null) return;
+        // Snapshot only the main pass, after this frame's VS render pose. A nested seeker render never owns CraftClient.
+        flightView.set(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix())
+                .mul(event.getPoseStack().last().pose());
+        if (flightProjection.project(flightView, event.getProjectionMatrix(), event.getCamera().getPosition(),
+                eye, look, trackedDepth())) projectedAt = System.nanoTime();
+    }
+
+    /** Known target range gives the wing camera/rack parallax. Free search has no invented world distance. */
+    private static double trackedDepth() {
+        EoStatePacket state = ownsSession() ? EoClientSession.state() : null;
+        if (state == null || state.target == null || state.aim == null || eye == null
+                || !holdsFlightAim(state) || flightState.awaitingTrackAck(state.ackSeq)
+                || !("TRACKING".equals(state.trackState) || "MEMORY".equals(state.trackState))) return 0;
+        double depth = state.aim.distanceTo(eye);
+        return Double.isFinite(depth) && depth > .01 ? depth : 0;
     }
 
     private static boolean refreshPose(Minecraft mc) {
@@ -339,6 +373,7 @@ public final class RackSeekerTile {
     private static void stop() {
         endOwnSession(); controlling = flightFollowing = acquirePending = aimDirty = false;
         rack = null; level = null; eye = look = frameUp = flightLook = null;
+        flightProjection.clear();
         flightState.reset(); clearKeyEdges(); lastAimMs = 0;
         MissileChaseFeedCapture.clearPose();
     }
@@ -348,6 +383,7 @@ public final class RackSeekerTile {
         if (rack == null || pos == null || !pos.equals(rack) || !ownsSession()) return false;
         endOwnSession(); controlling = flightFollowing = acquirePending = aimDirty = false;
         flightLook = null; flightState.reset();
+        flightProjection.clear();
         clearKeyEdges();
         say(Minecraft.getInstance(), "§7导引头会话已结束，按 I 重新接管");
         return true;
@@ -364,8 +400,10 @@ public final class RackSeekerTile {
         if (flightFollowing()) {
             if (!CraftClient.ownsView() || mc.screen != null || !mc.isWindowActive()) return;
             int size = RackFlightFollowState.size(w, h);
-            if (size < 32) return;
-            int x = w / 2 - size / 2, y = h / 2 - size / 2;
+            if (size < 32 || !flightProjection.valid() || System.nanoTime() - projectedAt > 250_000_000L) return;
+            if (!flightProjection.onScreen()) return;
+            int x = (int) Math.round(flightProjection.screenX(w)) - size / 2;
+            int y = (int) Math.round(flightProjection.screenY(h)) - size / 2;
             draw(event.getGuiGraphics(), x, y, size);
             return;
         }
@@ -386,7 +424,10 @@ public final class RackSeekerTile {
         byte kind = kind();
         boolean laser = LaserPodRackScan.isLaserSeekerKind(kind);
 
-        g.enableScissor(x, y, x + size, y + size);
+        // Clip the pane rather than relocating its optical centre and lying about the actual weapon direction.
+        int screenW = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        int screenH = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        g.enableScissor(Math.max(0, x), Math.max(0, y), Math.min(screenW, x + size), Math.min(screenH, y + size));
         if (MissileChaseFeedCapture.poseFrame()) {
             g.blit(MissileChaseFeedCapture.textureLocation(), x, y, size, size, 0f, 320f, 320, -320, 320, 320);
         } else {
@@ -399,10 +440,21 @@ public final class RackSeekerTile {
         int edge = Math.max(1, Math.round(size * 0.06f));
         int top = y + Math.round(size * 0.14f);
         int bot = y + Math.round(size * 0.84f);
-        EoTgpHud.tileH(g, x + edge, cx - gap, cy, EoTgpHud.SYM);
-        EoTgpHud.tileH(g, cx + gap, x + size - edge, cy, EoTgpHud.SYM);
-        EoTgpHud.tileV(g, cx, top, cy - gap, EoTgpHud.SYM);
-        EoTgpHud.tileV(g, cx, cy + gap, bot, EoTgpHud.SYM);
+        if (flightFollowing()) {
+            EoTgpHud.box(g, x, y, x + size - 1, y + size - 1, EoTgpHud.SYM_DIM);
+            // Third ring: the actual seeker/video axis, distinct from the pilot target and aircraft nose rings.
+            for (int i = 0; i < 48; i++) {
+                double angle = i * Math.PI * 2 / 48;
+                int px = cx + (int) Math.round(Math.cos(angle) * 6);
+                int py = cy + (int) Math.round(Math.sin(angle) * 6);
+                g.fill(px, py, px + 1, py + 1, EoTgpHud.SYM);
+            }
+        } else {
+            EoTgpHud.tileH(g, x + edge, cx - gap, cy, EoTgpHud.SYM);
+            EoTgpHud.tileH(g, cx + gap, x + size - edge, cy, EoTgpHud.SYM);
+            EoTgpHud.tileV(g, cx, top, cy - gap, EoTgpHud.SYM);
+            EoTgpHud.tileV(g, cx, cy + gap, bot, EoTgpHud.SYM);
+        }
 
         if (controlling() && !locked) {
             int hw = Math.max(4, Math.round(size * 0.22f / 2f));
@@ -481,12 +533,20 @@ public final class RackSeekerTile {
         g.disableScissor();
 
         if (flightFollowing()) {
-            int maxWidth = Math.max(1, Minecraft.getInstance().getWindow().getGuiScaledWidth() - 16);
+            int maxWidth = Math.max(1, screenW - 16);
             String actions = EoTgpHud.key(EoKeys.TRACK) + " 锁定 · " + EoTgpHud.key(EoKeys.UNTRACK)
                     + " 解除 · " + EoTgpHud.key(KeyBindings.HUD_FIRE) + " 发射";
-            String flight = "鼠标驾驶 · " + EoTgpHud.key(KeyBindings.HUD_EO) + " / " + EoTgpHud.key(EoKeys.RACK_SEEKER) + " 退出";
-            EoTgpHud.centered(g, font, font.plainSubstrByWidth(actions, maxWidth), cx, y + size + 3, EoTgpHud.SYM_DIM);
-            EoTgpHud.centered(g, font, font.plainSubstrByWidth(flight, maxWidth), cx, y + size + font.lineHeight + 5, EoTgpHud.SYM_DIM);
+            String flight = "鼠标驾驶 · " + EoTgpHud.key(KeyBindings.HUD_EO) + " 视角 / " + EoTgpHud.key(EoKeys.RACK_SEEKER) + " 视窗";
+            actions = font.plainSubstrByWidth(actions, maxWidth);
+            flight = font.plainSubstrByWidth(flight, maxWidth);
+            int footerWidth = Math.max(font.width(actions), font.width(flight));
+            int footerX = Math.max(8 + footerWidth / 2, Math.min(screenW - 8 - (footerWidth + 1) / 2, cx));
+            int footerY = y + size + 3;
+            int footerHeight = font.lineHeight * 2 + 2;
+            if (footerY + footerHeight > screenH - 3) footerY = y - footerHeight - 3;
+            footerY = Math.max(2, Math.min(screenH - footerHeight - 2, footerY));
+            EoTgpHud.centered(g, font, actions, footerX, footerY, EoTgpHud.SYM_DIM);
+            EoTgpHud.centered(g, font, flight, footerX, footerY + font.lineHeight + 2, EoTgpHud.SYM_DIM);
         } else {
             String keys = slaved ? "吊舱锁定 / 发射" : controlling() ? "F 锁定 · 开火 发射 · I 释放" : "I 接管";
             EoTgpHud.text(g, font, keys, x + size - font.width(keys), y + size + 3, EoTgpHud.SYM_DIM);

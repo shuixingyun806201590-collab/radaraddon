@@ -1,0 +1,11 @@
+
+Compiled 16 complete production classes with Java 17 and real JOML; remaining environment is isolated fixtures.
+FAIL short T retains wing camera selection when an optical seeker exists
+FAIL camera has a smooth intermediate pose at 210 ms got=0.0 expected=0.5
+FAIL camera completes its original 420 ms move got=0.0 expected=1.0
+FAIL actual main camera moves away from the normal aircraft view
+FAIL actual camera samples an intermediate position instead of teleporting
+FAIL actual midpoint lies between the normal and wing camera endpoints
+Production wing view behavior: 12 checks, 6 failed
+
+EXPECTED BASELINE CAMERA REGRESSION
