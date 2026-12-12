@@ -21,6 +21,10 @@ public final class SoldierCommands {
     public static void register(RegisterCommandsEvent e) {
         e.getDispatcher().register(Commands.literal("campaign")
                 .then(Commands.literal("siege").requires(s -> s.hasPermission(2))
+                        .then(Commands.literal("motorized")
+                                .executes(c -> motor(c.getSource(), "spawn"))
+                                .then(Commands.literal("status").executes(c -> motor(c.getSource(), "status")))
+                                .then(Commands.literal("clear").executes(c -> motor(c.getSource(), "clear"))))
                         .then(Commands.literal("soldiers")
                                 .executes(c -> run(c.getSource(), 4))
                                 .then(Commands.argument("n", IntegerArgumentType.integer(1, SoldierSquads.MAX))
@@ -36,6 +40,16 @@ public final class SoldierCommands {
                         .then(Commands.literal("follow").executes(c -> order(c.getSource(), "follow")))
                         .then(Commands.literal("dismiss").executes(c -> order(c.getSource(), "dismiss")))
                         .then(Commands.literal("attack").executes(c -> reply(c.getSource(), FriendGroup.attack(c.getSource().getPlayerOrException()))))));
+    }
+
+    private static int motor(CommandSourceStack src, String action) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        String message = SiegeInfantry.motorTest(src.getPlayerOrException(), action);
+        if (message.startsWith("§c")) {
+            src.sendFailure(Component.literal(message));
+            return 0;
+        }
+        src.sendSuccess(() -> Component.literal(message), true);
+        return 1;
     }
 
     private static int reply(CommandSourceStack src, FriendReply r) {

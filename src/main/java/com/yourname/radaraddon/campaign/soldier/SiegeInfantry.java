@@ -75,6 +75,8 @@ public final class SiegeInfantry {
     static final int WAITING_MAX = 8;
     static final int RETRY = 5 * 20;
     private static volatile List<double[]> tanks = List.of();
+    // Outside both city slots and stronghold keys. Transient like the soldiers themselves.
+    private static final int MOTOR_TEST = ContestGroundPlan.SOLDIER_BASE - 1;
     private static boolean enabled;
     private static final Random RNG = new Random();
     private static int squads;
@@ -90,7 +92,7 @@ public final class SiegeInfantry {
 
     static void left(SiegeSoldier s) {
         Set<SiegeSoldier> set = BY_TOWN.get(s.town());
-        if (set != null) set.remove(s);
+        if (set != null && set.remove(s) && set.isEmpty() && s.town()==MOTOR_TEST) clear(MOTOR_TEST);
     }
 
     /** Live soldiers of a town (read-only view). */
@@ -119,6 +121,7 @@ public final class SiegeInfantry {
 
     /** The soldier's town is still under siege with city_siege on; CZ-G: a stronghold's soldier, while its wave is being fought. */
     static boolean wanted(ServerLevel l, SiegeSoldier s) {
+        if (s.town()==MOTOR_TEST) return l.dimension()==Level.OVERWORLD;
         if (ContestGroundPlan.isSoldierKey(s.town())) return CampaignContestGround.wantsSoldiers(l, ContestGroundPlan.siteOfSoldier(s.town()));
         return enabled && s.town() >= 0 && CampaignCitySiege.besieged(s.town());
     }
@@ -415,12 +418,13 @@ public final class SiegeInfantry {
      * (seed + formation offset). Squads with nobody left are dropped.
      */
     private static void objectives(ServerLevel l, long now) {
-        SQUADS.values().removeIf(q -> !CampaignCitySiege.besieged(q.town));
+        SQUADS.values().removeIf(q -> q.town!=MOTOR_TEST && !CampaignCitySiege.besieged(q.town));
         Map<Integer, List<SiegeSoldier>> members = new HashMap<>();
         for (Set<SiegeSoldier> set : BY_TOWN.values()) for (SiegeSoldier s : set) if (s.isAlive()) members.computeIfAbsent(s.squad, k -> new ArrayList<>()).add(s);
         SQUADS.keySet().removeIf(id -> !members.containsKey(id) && now - SQUADS.get(id).lastPick > 1200);
         List<ServerPlayer> players = SoldierPlayers.of(l);
         for (SoldierSquad q : SQUADS.values()) {
+            if (q.town==MOTOR_TEST) continue;
             List<SiegeSoldier> m = members.get(q.id);
             SiegeSectors sec = SECTORS.get(q.town);
             // SOLDIER-4B1: falling back / holding the fall-back point - before the patrol and the REPICK gate; no pick meanwhile
@@ -753,6 +757,61 @@ public final class SiegeInfantry {
 
     // ---------------- test command ----------------
 
+    /** A single independent, non-persistent squad. Never enable or mutate a campaign to run this test. */
+    static String motorTest(ServerPlayer player, String action) {
+        ServerLevel l = player.serverLevel();
+        if (l.dimension()!=Level.OVERWORLD || !VS2ReflectionHelper.isLiveMinecraftLevel(l))
+            return "§c请在主世界执行摩托化测试";
+        int alive = alive(MOTOR_TEST);
+        if ("clear".equals(action)) {
+            clear(MOTOR_TEST);
+            return "§a已清理摩托化测试班，移除 "+alive+" 名存活士兵";
+        }
+        if ("status".equals(action)) {
+            if (alive==0) return "当前没有存活的摩托化测试兵";
+            Map<String,Integer> roles=new java.util.LinkedHashMap<>();
+            for (SiegeSoldier s:of(MOTOR_TEST)) if (s.isAlive()) roles.merge(MotorSquad.role(s.member),1,Integer::sum);
+            return "摩托化测试班 "+alive+"/"+MotorSquad.SIZE+"  "+roles;
+        }
+        if (alive>0) return "§c已有测试班，剩余 "+alive+" 人。先执行 /campaign siege motorized clear";
+        if (!player.isAlive() || player.isPassenger() || !SoldierWhere.inWorld(player.getX(),player.getZ()))
+            return "§c请下车后在开阔地面测试";
+        if (SoldierContent.SOLDIER==null) return "§c士兵实体未注册";
+        SoldierWorld world = new SoldierWorld(l);
+        var look = net.minecraft.world.phys.Vec3.directionFromRotation(0,player.getYRot());
+        for (int d:new int[]{12,16,8}) {
+            int x=Mth.floor(player.getX()+look.x*d), z=Mth.floor(player.getZ()+look.z*d);
+            if (!world.loaded(x,z)) continue;
+            int y=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
+            if (Math.abs(y-player.getY())>6) continue;
+            int[][] cells=MotorSquad.cells(world,x,y,z);
+            if (cells==null || !testSpace(l,cells,y)) continue;
+            clear(MOTOR_TEST);
+            int[] roster=MotorSquad.roster(0);
+            var order=new CampaignSiegeInfantryOrder(MOTOR_TEST,MotorSquad.ORDER,roster.length,0,x+.5,z+.5,0);
+            int squad=++squads;
+            for (int i=0;i<roster.length;i++) {
+                BlockPos at=new BlockPos(cells[i][0],y,cells[i][1]);
+                if (!spawn(l,order,roster[i],squad,i,roster.length,at)) {
+                    clear(MOTOR_TEST);
+                    return "§c生成未完成，已撤回本次测试班";
+                }
+            }
+            return "§a摩托化测试班已生成 13/13  坐标 "+x+" "+y+" "+z+"，查看 /campaign siege motorized status";
+        }
+        return "§c前方没有足够的平地，请在已加载的开阔地面朝空地重试";
+    }
+
+    private static boolean testSpace(ServerLevel l,int[][] cells,int y) {
+        for (int[] cell:cells) {
+            BlockPos pos=new BlockPos(cell[0],y,cell[1]);
+            if (!l.getWorldBorder().isWithinBounds(pos) || VS2ReflectionHelper.getShipManagingPos(l,pos)!=null) return false;
+            var box=new net.minecraft.world.phys.AABB(cell[0]+.1,y,cell[1]+.1,cell[0]+.9,y+1.95,cell[1]+.9);
+            if (!l.noCollision(box) || !l.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,box).isEmpty()) return false;
+        }
+        return true;
+    }
+
     /**
      * /campaign siege soldiers [n]: a squad of n right by the player, for the besieged town the player stands in (else any
      * besieged town the siege has counted). Kinds as a squad (MG first, a shoulder SAM when the player flies). Returns the
@@ -906,7 +965,7 @@ public final class SiegeInfantry {
 
     /** Every town (city_siege switched off). CZ-G: a stronghold's soldiers stay (they do not depend on city_siege). */
     public static void clearAll() {
-        for (Integer town : new ArrayList<>(BY_TOWN.keySet())) if (!ContestGroundPlan.isSoldierKey(town)) clear(town);
+        for (Integer town : new ArrayList<>(BY_TOWN.keySet())) if (town!=MOTOR_TEST && !ContestGroundPlan.isSoldierKey(town)) clear(town);
         SECTORS.clear();
         WAITING.clear();
     }
