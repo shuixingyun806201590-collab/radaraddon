@@ -1,0 +1,14 @@
+Note: /workspace/scratch/230481cf11d2/radaraddon-eo-wing/src/main/java/com/yourname/radaraddon/testflight/craft/client/CraftFlightHud.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+PASS 7 complete production classes + exact RackSeekerTile.onWorldRender method
+Real Minecraft 1.20.1 / Forge / JOML / RenderSystem APIs; Java 17; no engine API fixtures
+Declaration boundaries: sibling project services and the unchanged external VS raycast entry
+Excluded: complete RackSeekerTile (vanilla KeyMapping lacks Forge getKey patch), full mod/VS compile, GL/gameplay
+SHA256 eecfde55af31a5725039feb9e94ee6e2af640f4cfda84684fb212c0cf1f474fd testflight/craft/client/FlightPhotoView.java
+SHA256 a046788c78a252e9e013d7216ea5548a31e23299db9ad3d8efd93a943d9b75fd testflight/craft/client/FlightPhotoMotion.java
+SHA256 a7aa6f58ffe5efd1b70ad60ce3938547e65f5365e00379d8d64b878a98b85754 testflight/craft/client/CraftFlightHud.java
+SHA256 4de6d1a46f11fc9ddd891a73749cc21386ff966eddb5c05cab394629dda42015 client/eo/RackSeekerProjection.java
+SHA256 2281b464edd5d9e3d6c17f8116c7706331da105f455c689aeace4b75cc323cf6 client/eo/RackFlightFollowState.java
+SHA256 36f1633a1ceadd5d25d5336ac77d0d0b6da05ed230574f43431a843d3ac8a170 client/eo/EoCameraMath.java
+SHA256 8a90552a52b110e96b344cc6b8907c1a5bff83a22f623eafe051f9d3fc9317ce client/eo/EoAngles.java
+SHA256 e2405406eafa67524e4c9a9d5ece2f320cc414ff8938334e8ea5549bb2bc6921 RackSeekerTile.onWorldRender exact method

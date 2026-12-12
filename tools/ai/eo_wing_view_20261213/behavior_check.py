@@ -108,6 +108,13 @@ CHECKS = r'''public class WingBehavior {
    Env.ok(!after.scissors.isEmpty()&&java.util.Arrays.equals(box,after.scissors.get(0)),"shader shadow camera cannot overwrite the main projection");
   }
   Env.ok(EoNetwork.sent.size()==sends,"per-frame pose and projection sampling sends no extra network packets");
+  Env.press(EoKeys.UNTRACK);Env.rackTick();Env.release(EoKeys.UNTRACK);
+  RackSeekerTile.onWorldRender(new RenderLevelStageEvent(RenderLevelStageEvent.Stage.AFTER_PARTICLES));g=pane();
+  Env.ok(!g.scissors.isEmpty(),"local G release immediately restores the free seeker pane");
+  if(!g.scissors.isEmpty()){
+   int[] free=g.scissors.get(0);
+   Env.ok((free[0]+free[2])/2==480&&(free[1]+free[3])/2==270,"old TRACKING snapshot cannot reapply target parallax after local G release");
+  }
   // Partial clipping preserves the real center rather than moving the aim point inward.
   target=cam.add(115,0,100);Env.ack(EoClientSession.lastSentSequence(),"TRACKING",target).target=new com.yourname.radaraddon.eo.OpticalTargetRef(com.yourname.radaraddon.eo.OpticalTargetKind.SHIP);
   RackSeekerTile.onWorldRender(new RenderLevelStageEvent(RenderLevelStageEvent.Stage.AFTER_PARTICLES));g=pane();
@@ -185,6 +192,12 @@ CHECKS = r'''public class WingBehavior {
  }
 }'''
 
+# A3-A6 from the earlier delivered behavior contract remain byte-for-byte tests,
+# except for their entry call: that old call asserted the now-superseded fixed
+# screen-center pane instead of the restored wing camera. The new camera contract
+# above covers entry; all later ACK, session, key, and lifecycle checks are kept.
+COMPATIBILITY = old.FULL.replace('public class OverlayBehavior', 'public class OverlayCompatibility').replace('Env.shortTContract();', 'Env.init();Env.tapT();', 1)
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -217,7 +230,9 @@ def main():
             dest.write_text(body, encoding='utf-8')
             hashes['src/main/java/'+path] = hashlib.sha256(body.encode()).hexdigest()
             files.append(str(dest))
-        for name, body in [('Env',SUPPORT), ('WingBehavior',IMPORTS+CHECKS)]:
+        runners=[('Env',SUPPORT), ('WingBehavior',IMPORTS+CHECKS)]
+        if not args.baseline_ref:runners.append(('OverlayCompatibility',IMPORTS+COMPATIBILITY))
+        for name, body in runners:
             dest=work/(name+'.java')
             dest.write_text(body,encoding='utf-8')
             files.append(str(dest))
@@ -237,6 +252,11 @@ def main():
             passed=run.returncode!=0 and 'FAIL short T retains wing camera selection' in run.stdout
             marker='EXPECTED BASELINE CAMERA REGRESSION' if passed else 'BASELINE DID NOT DEMONSTRATE THE REQUIRED CAMERA REGRESSION'
             print(marker);log.append(marker)
+        else:
+            run=subprocess.run([java,'-cp',os.pathsep.join([str(work/'out'),str(args.joml)]),'OverlayCompatibility'],capture_output=True,text=True,timeout=30)
+            print('Unchanged prior ACK/session/input/lifecycle contract:');log.append('Unchanged prior ACK/session/input/lifecycle contract:')
+            print(run.stdout+run.stderr,end='');log.append(run.stdout+run.stderr)
+            passed=passed and run.returncode==0
         if args.keep:
             args.keep.mkdir(parents=True,exist_ok=True)
             (args.keep/'output.log').write_text('\n'.join(log),encoding='utf-8')

@@ -89,7 +89,7 @@
 - 开始：2026-12-13 02:35（UTC+8）；执行/构建负责人：GPT root；投影实现 projection，行为验证 wing_validation，独立审查 camera_review（不实现生产代码）。
 - 基线：integrate-20261014@e4f9342d87fd1d3a80c00e2e7962908f58cfdc15；独立分支 fix/eo-wing-camera-20261213。前次合线081e004至该基线的变更仅涉及其他地面载具、交接和经验。
 - 已确认根因：PR44在短T成功接通视频后调用motion.reset()，清空420ms相机过渡与变焦；视频固定屏幕中心误把鼠标圈当武器准心。当前纠正保留原相机空间轨迹和投影规则。
-- 源码提交：施工中，最终提交与审查回执完成后记录。
+- 源码提交：e622f13e9656058608ca2590d35a141a38420a4f，已推送；[PR46](https://github.com/shuixingyun806201590-collab/radaraddon/pull/46)。后续验证/文档提交不改这5个生产blob。
 
 ### 本轮固定验收
 
@@ -102,4 +102,10 @@
 
 ### 本轮执行与审查
 
-施工中。前轮完整构建已因缺Gradle8.1.1缓存及DNS失败受阻，本轮没有新的发行JAR或部署证据。真实翼侧画面、BSL/高速/多人仍须完整整合包实机验收。
+- 五个生产文件：FlightPhotoView保留原过渡/变焦及幂等T入口；CraftFlightHud在退场过渡保留指向环；RackSeekerTile接入I状态、主投影与第三准心；RackSeekerProjection处理有限视距/方向；RackFlightFollowState仅缩小视窗到36%短边、128–240 GUI像素可读范围并保留原ACK屏障。
+- 自检：17个完整生产类配记录式MC/Forge/VS环境、真实JOML，87项新运镜/输入/投影和64项未放宽ACK/会话/生命周期通过。已知旧源码12项相机契约中6项预期失败，证明运镜消失；不再执行已被用户取代的固定中央布局要求。
+- 投影：真实Minecraft1.20.1 Vec3/JOML 42项解析检查通过。main pass/嵌套/阴影隔离、锁定视差、G后旧回包、屏幕边缘裁剪有整合断言。自由随动与鼠标方向一致时允许自然重合；没有虚构挂架瞄准距离。
+- 局部真实API编译：7个完整生产类及RackSeekerTile.onWorldRender原样方法通过，使用实际MC/Forge/JOML/RenderSystem。兄弟模块和原VS射线为声明；缺真实VS jar和Forge patched KeyMapping，不能冒充完整模组编译。
+- 远端核对：5个生产blob与独立审查工作文件逐一一致；compare的merge-base为e4f9342；GitHub试合并3b2e18e4935be3490111408677d8f06fbb49faa8的整棵树与已推候选9af2705a961b06969330c79971316c1890fe05ae相同，无额外语义变更。
+- 证据：[本轮验证](../../../tools/ai/eo_wing_view_20261213/README.md)、[API编译](../../../tools/ai/eo_wing_view_20261213/api_compile.log)、[本轮独立审查](../../../tools/ai/eo_wing_view_20261213/review/REVIEW.md)。camera_review于02:48 UTC+8完成：e622f13源码通过，无本轮确定阻断；独立重跑87+64、旧反例和42投影通过，5个远端blob与受测源码逐项一致。B1–B6源码/离线结论和实机限制见报告。
+- 完整构建：前轮已实际尝试且因缺Gradle8.1.1缓存及DNS失败受阻，无新环境证据，本轮不重复同一失败下载。未产新发行JAR，未部署，未启动用户游戏；翼侧遮挡、实际画面/手感、BSL、高速和多人均为运行待验。
