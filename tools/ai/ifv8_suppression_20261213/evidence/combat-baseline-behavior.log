@@ -1,0 +1,3 @@
+Exception in thread "main" [03:39:44] [main/INFO]: [STDERR]: java.lang.AssertionError: wall occlusion still prevents every suppression shot
+[03:39:44] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.ifv.CombatChecks.expect(CombatChecks.java:49)
+[03:39:44] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.ifv.CombatChecks.main(CombatChecks.java:75)

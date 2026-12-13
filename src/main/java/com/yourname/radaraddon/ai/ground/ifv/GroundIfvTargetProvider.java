@@ -4,7 +4,8 @@ import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
-/** Opt-in bridge for player-owned AI. No provider is registered by default and no ambient TAOV fleet is scanned.
+/** Opt-in bridge for other player-owned AI. Native FriendlySoldier/campaign infantry is already connected internally;
+ * it does not consume a provider slot. No ambient TAOV fleet is scanned.
  * Register separately for each live ServerLevel; re-register after loading a world. All calls are on the server thread.
  * Implementations must read their existing ownership index only: no chunk loads, world scans, IO or spawning.
  * Ownership must describe a real player-owned unit, not merely an AI that happens to share a name/team.

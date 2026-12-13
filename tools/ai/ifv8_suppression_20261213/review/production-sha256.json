@@ -1,0 +1,58 @@
+{
+  "sourceCommit": "97bcb4ab967b24e95d812be5f86555a5a962f882",
+  "parent": "b37f4ec9a9beb2f86c73ac0b2026604d2e7de6cd",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombat.java",
+      "sha256": "db37d344ee08603d64561de5a5588ec2061ee845db3ce6c91719f62868fb1102",
+      "blob_sha": "052eec38e6deb1851a794bf1d6a6daedc00cfdba"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombatState.java",
+      "sha256": "1a2fcb2919006f708498ee806e6970df3b097e1c0ddafcf220103810c5bc5e08",
+      "blob_sha": "6e07c02b5f3ba245a7c3be9d3085b7fc5f47ed89"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvFireGate.java",
+      "sha256": "4ffb6c9129a76a4868a7123318b31bf018844cb2fa2fbd80b09492d0baf6aad6",
+      "blob_sha": "01967e0b66827f66cf17cf9a2292a9bfdd0a5a76"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargetProvider.java",
+      "sha256": "6ae4535addeabde55c021c56c81a63fba7da4c2f4dda3b11439dee879ddd6888",
+      "blob_sha": "4b1c9714a89061b2775135387e0307ea6d1358f6"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargets.java",
+      "sha256": "4e8774baa009da559a94c6975b42130b84cb3f823da3288522f555219e039a1a",
+      "blob_sha": "a900f32ea60792fd869bb30eae2c28fa1adbb179"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvContact.java",
+      "sha256": "ca73634ac045ee2c54edd635c1df06030352f7a48e038f38e80363be1c1ae426",
+      "blob_sha": "a2b75381ecf2c31179e52698fe0cc0ef8d03bac7"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvHearing.java",
+      "sha256": "09bea821ef94664a0d9aeb45159a98ec23c038e6fa07ceb49ce95a7c347eed16",
+      "blob_sha": "e529d4432cba5c26db17b6febe0c15f2fee5b0cd"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvHearingWorld.java",
+      "sha256": "714189bbd9c19d8af72af86f2f09b53c379bfdaa6ebafdb02f369d9345c6c895",
+      "blob_sha": "afe52d42649f70000690c35409cd1218b65d5ead"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvInfantry.java",
+      "sha256": "d84764f941a329db379dd2832447fadba810de3de46d1b7f70ece1fe7604b7a1",
+      "blob_sha": "b5a218821a5044a08d3a7f9ba84082ed5e84ca41"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvNoise.java",
+      "sha256": "00928b7d77210d36d7916a90672bb2393265cb63f7d31c8fa6d81490f989f15e",
+      "blob_sha": "6c11e7c83c7fa2c7a307d2ae6a0c99268d39306a"
+    }
+  ],
+  "previousSourceCommit": "b37f4ec9a9beb2f86c73ac0b2026604d2e7de6cd",
+  "integrationBase": "299ab81b30260f1a85a2778131c2e3ccfbe17e96"
+}

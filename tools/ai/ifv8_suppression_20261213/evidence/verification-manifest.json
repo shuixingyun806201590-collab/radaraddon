@@ -1,0 +1,77 @@
+{
+  "baseline": "7538770714f70d4805bfa36c6f086daab3b8bb56",
+  "productionSources": {
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombat.java": "db37d344ee08603d64561de5a5588ec2061ee845db3ce6c91719f62868fb1102",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombatState.java": "1a2fcb2919006f708498ee806e6970df3b097e1c0ddafcf220103810c5bc5e08",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCommands.java": "05bae71e3c6caaf5c07fc0b8d68eba0f3baa7b84c5c11147469c6612a6449f1c",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvContact.java": "ca73634ac045ee2c54edd635c1df06030352f7a48e038f38e80363be1c1ae426",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvFireGate.java": "4ffb6c9129a76a4868a7123318b31bf018844cb2fa2fbd80b09492d0baf6aad6",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvHearing.java": "09bea821ef94664a0d9aeb45159a98ec23c038e6fa07ceb49ce95a7c347eed16",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvHearingWorld.java": "714189bbd9c19d8af72af86f2f09b53c379bfdaa6ebafdb02f369d9345c6c895",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvInfantry.java": "d84764f941a329db379dd2832447fadba810de3de46d1b7f70ece1fe7604b7a1",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvNoise.java": "00928b7d77210d36d7916a90672bb2393265cb63f7d31c8fa6d81490f989f15e",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTarget.java": "b7ab6728fd26ad35f4356ef88bd7d147d16dca4898986c594b003a2574668254",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargetBody.java": "a27815f99858e6e58225e6c5f9ba4e742b2bc34cb4d545afad2e8be9f8b6182d",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargetProvider.java": "6ae4535addeabde55c021c56c81a63fba7da4c2f4dda3b11439dee879ddd6888",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargetRef.java": "f0bbd12a587ba38c99c546d8c4350246b2bbc7b6af3a4002f26b0a8631db77ec",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargetWorld.java": "8a967034f372c897fe0c4787a88cff9581108b0d7e25738122b6cdc95f3378b2",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargets.java": "4e8774baa009da559a94c6975b42130b84cb3f823da3288522f555219e039a1a",
+    "src/main/java/com/yourname/radaraddon/ai/ground/GroundRcwsGun.java": "87af3f25babc5f62023811d9897b148baedc23acbd1a8fabe76f8241dd87036c",
+    "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundGunPort.java": "e291e2884ca9459d82c4e6618fa0a0484d9355ae37e1a2f3659db3120c7ce991",
+    "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankSpawner.java": "cee43bee31054b997b13cc9ef36fc632abaac8160a5e95ea3e8a9bfa1bfbf9f9",
+    "src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java": "752e9822b7bd29c5e3ef767c494aeda33c50df79392b2fa74a69127bf22de13d",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsBallistics.java": "00e915be8256fac70802ea6ed661fc1083b33e1d21cf206453ffcf3870b2c09e",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierSide.java": "2793131c4a9cecc23bbeaeae65846712ef26691ee7dfa270b6c74bdb86253398",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ChunkLineLoaded.java": "08b1fdefb24e787d6a5aec78aa759f2bb561716631581c18ba5c7a5d15cf43ba"
+  },
+  "apiProductionFiles": 22,
+  "apiProjectSignatureFacades": 36,
+  "assertions": {
+    "contact": 61,
+    "hearing": 73,
+    "combat": 66
+  },
+  "baselineCounterexample": "Actual old Combat compiles; fails wall occlusion still prevents every suppression shot",
+  "nativeBuild": "NOT_RUN",
+  "nativeGameplay": "NOT_RUN",
+  "tools": {
+    "tools/ai/ifv8_suppression_20261213/.gitignore": "7e97954ed282e70778d49a3d4698b63bff23c8a1e5ac4bf55cd813ba5c137672",
+    "tools/ai/ifv8_suppression_20261213/CombatChecks.java": "64dea4ec99737853cdf42aa9262577eba78575beb687d57df977d23b1d91ec25",
+    "tools/ai/ifv8_suppression_20261213/ContactChecks.java": "42efbdfb032d9e003ccdcff53545ad7a2fc9099bab5e1e3561de4b8ec2c20a6f",
+    "tools/ai/ifv8_suppression_20261213/HearingChecks.java": "403aef70433aae0b4483e13dd22fba5a9e6bd53e6cd3749fd0f989fcce7a154c",
+    "tools/ai/ifv8_suppression_20261213/README.md": "d64385c8e21421b08c18a6e25c91cab9a5c98a1b37b0247a0142c59b4872a35a",
+    "tools/ai/ifv8_suppression_20261213/compile_api.py": "f89f0d14e3d06993b5547e226ff629df9a0ca063d8c408d9e82717b52fcdf2db",
+    "tools/ai/ifv8_suppression_20261213/run_combat.py": "298d981202c49431f163f39ca7e3ae17338c098111593179176048a91b8705fb",
+    "tools/ai/ifv8_suppression_20261213/run_contact.py": "b5c4c38e0b78abeb8f64c273a3c47c21daf446c4bb83dcff4100cf63c25c8b51",
+    "tools/ai/ifv8_suppression_20261213/run_hearing.py": "0f4aa3f750e030f759f0136f7ec8542d3f9669f9ba98a46ab5e7dab2c979dfd7"
+  },
+  "results": {
+    "tools/ai/ifv8_suppression_20261213/evidence/api-result.json": "31f3b88470bdc33629082138758c0897773fd786859d2647f1230f320b927b60",
+    "tools/ai/ifv8_suppression_20261213/evidence/combat-baseline-result.json": "5c3b62435720fab3ab0af50a32c191ea5f6562b5715b7c3fff272a6b5289dd06",
+    "tools/ai/ifv8_suppression_20261213/evidence/combat-current-result.json": "e43573f386e73300a96835f0981eaa57dbb43397a94fb8157aff6028d067df5d",
+    "tools/ai/ifv8_suppression_20261213/evidence/combat-rollback-pre-fix-result.json": "6f089284a8177524767d2f0eaa549e115e584cc446d14271f334319f6f70e544",
+    "tools/ai/ifv8_suppression_20261213/evidence/contact-result.json": "ae11e31a149312e379485311067dc1825344e5743f18c9879987ed3844b6ecfb",
+    "tools/ai/ifv8_suppression_20261213/evidence/hearing-result.json": "e941b93fac749d18586e2cf9d8bc6b38cdf6d5573813e7f0191116343ea172c4"
+  },
+  "baselineOldCombat": {
+    "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombat.java",
+    "gitBlob": "0215665e369dccea0182b9565b94fdc9d7577bb7",
+    "sha256": "bb10e182ed05763b95fc8a94428cef5f36c830835a20e8e0a83ace26edae785b",
+    "exactRemoteBytes": true
+  },
+  "rollbackRegression": {
+    "preFixCombatSha256": "28901b1a779e72e233650dcbf5e44a4353df36099c53a61a4c25f943aa3ccc70",
+    "counterexample": "small clock rollback retained pre-rollback hearing evidence",
+    "finalAdditionalAssertions": 2,
+    "finalPass": true,
+    "rerunScope": [
+      "combat",
+      "api"
+    ],
+    "retainedUnchangedEvidence": [
+      "contact",
+      "hearing",
+      "infantry-targets"
+    ]
+  }
+}

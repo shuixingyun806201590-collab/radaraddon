@@ -1,0 +1,173 @@
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:29: error: package RcwsBallistics does not exist
+    public static final RcwsBallistics.Spec SPEC = new RcwsBallistics.Spec(SPEED * 20.0, -GRAVITY * 400.0, RANGE);
+                                      ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:58: error: package RcwsBallistics does not exist
+    public static RcwsBallistics.Vec3d launchVelocity(RcwsBallistics.Vec3d dir, RcwsBallistics.Vec3d shipVelPerTick) {
+                                                                    ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:58: error: package RcwsBallistics does not exist
+    public static RcwsBallistics.Vec3d launchVelocity(RcwsBallistics.Vec3d dir, RcwsBallistics.Vec3d shipVelPerTick) {
+                                                                                              ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:58: error: package RcwsBallistics does not exist
+    public static RcwsBallistics.Vec3d launchVelocity(RcwsBallistics.Vec3d dir, RcwsBallistics.Vec3d shipVelPerTick) {
+                                ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:65: error: package RcwsBallistics does not exist
+    public static RcwsBallistics.Vec3d[] step(RcwsBallistics.Vec3d pos, RcwsBallistics.Vec3d vel) {
+                                                            ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:65: error: package RcwsBallistics does not exist
+    public static RcwsBallistics.Vec3d[] step(RcwsBallistics.Vec3d pos, RcwsBallistics.Vec3d vel) {
+                                                                                      ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:65: error: package RcwsBallistics does not exist
+    public static RcwsBallistics.Vec3d[] step(RcwsBallistics.Vec3d pos, RcwsBallistics.Vec3d vel) {
+                                ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:71: error: package RcwsBallistics does not exist
+    public static RcwsBallistics.Vec3d position(RcwsBallistics.Vec3d p0, RcwsBallistics.Vec3d v0, double t) {
+                                                              ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:71: error: package RcwsBallistics does not exist
+    public static RcwsBallistics.Vec3d position(RcwsBallistics.Vec3d p0, RcwsBallistics.Vec3d v0, double t) {
+                                                                                       ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:71: error: package RcwsBallistics does not exist
+    public static RcwsBallistics.Vec3d position(RcwsBallistics.Vec3d p0, RcwsBallistics.Vec3d v0, double t) {
+                                ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:100: error: package RcwsBallistics does not exist
+    public static Solution lead(RcwsBallistics.Vec3d muzzle, RcwsBallistics.Vec3d target,
+                                              ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:100: error: package RcwsBallistics does not exist
+    public static Solution lead(RcwsBallistics.Vec3d muzzle, RcwsBallistics.Vec3d target,
+                                                                           ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:101: error: package RcwsBallistics does not exist
+                                RcwsBallistics.Vec3d targetVelPerTick, RcwsBallistics.Vec3d shipVelPerTick) {
+                                              ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:101: error: package RcwsBallistics does not exist
+                                RcwsBallistics.Vec3d targetVelPerTick, RcwsBallistics.Vec3d shipVelPerTick) {
+                                                                                     ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:94: error: package RcwsBallistics does not exist
+    public record Solution(RcwsBallistics.Vec3d dir, double ticks, RcwsBallistics.Vec3d aimPoint) {}
+                                         ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:94: error: package RcwsBallistics does not exist
+    public record Solution(RcwsBallistics.Vec3d dir, double ticks, RcwsBallistics.Vec3d aimPoint) {}
+                                                                                 ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:132: error: package RcwsBallistics does not exist
+    public static RcwsBallistics.Vec3d aim(RcwsBallistics.Vec3d muzzle, RcwsBallistics.Vec3d target,
+                                                         ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:132: error: package RcwsBallistics does not exist
+    public static RcwsBallistics.Vec3d aim(RcwsBallistics.Vec3d muzzle, RcwsBallistics.Vec3d target,
+                                                                                      ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:133: error: package RcwsBallistics does not exist
+                                           RcwsBallistics.Vec3d shipVelPerTick) {
+                                                         ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:132: error: package RcwsBallistics does not exist
+    public static RcwsBallistics.Vec3d aim(RcwsBallistics.Vec3d muzzle, RcwsBallistics.Vec3d target,
+                                ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:138: error: package RcwsBallistics does not exist
+    private static double excess(RcwsBallistics.Vec3d p0, RcwsBallistics.Vec3d target, RcwsBallistics.Vec3d tv,
+                                               ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:138: error: package RcwsBallistics does not exist
+    private static double excess(RcwsBallistics.Vec3d p0, RcwsBallistics.Vec3d target, RcwsBallistics.Vec3d tv,
+                                                                        ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:138: error: package RcwsBallistics does not exist
+    private static double excess(RcwsBallistics.Vec3d p0, RcwsBallistics.Vec3d target, RcwsBallistics.Vec3d tv,
+                                                                                                     ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:139: error: package RcwsBallistics does not exist
+                                 RcwsBallistics.Vec3d ship, double t) {
+                                               ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:143: error: package RcwsBallistics does not exist
+    private static RcwsBallistics.Vec3d required(RcwsBallistics.Vec3d p0, RcwsBallistics.Vec3d target,
+                                                               ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:143: error: package RcwsBallistics does not exist
+    private static RcwsBallistics.Vec3d required(RcwsBallistics.Vec3d p0, RcwsBallistics.Vec3d target,
+                                                                                        ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:144: error: package RcwsBallistics does not exist
+                                                 RcwsBallistics.Vec3d tv, double t) {
+                                                               ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:143: error: package RcwsBallistics does not exist
+    private static RcwsBallistics.Vec3d required(RcwsBallistics.Vec3d p0, RcwsBallistics.Vec3d target,
+                                 ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:153: error: package RcwsBallistics does not exist
+    private static boolean finite(RcwsBallistics.Vec3d v) {
+                                                ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/tools/ai/ifv8_suppression_20261213/CombatChecks.java:21: warning: Unsafe is internal proprietary API and may be removed in a future release
+import sun.misc.Unsafe;
+               ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:29: error: package RcwsBallistics does not exist
+    public static final RcwsBallistics.Spec SPEC = new RcwsBallistics.Spec(SPEED * 20.0, -GRAVITY * 400.0, RANGE);
+                                                                     ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:59: error: package RcwsBallistics does not exist
+        RcwsBallistics.Vec3d u = dir == null ? RcwsBallistics.Vec3d.ZERO : dir.normalize();
+                      ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:59: error: package RcwsBallistics does not exist
+        RcwsBallistics.Vec3d u = dir == null ? RcwsBallistics.Vec3d.ZERO : dir.normalize();
+                                                             ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:60: error: package RcwsBallistics does not exist
+        RcwsBallistics.Vec3d ship = shipVelPerTick == null ? RcwsBallistics.Vec3d.ZERO : shipVelPerTick;
+                      ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:60: error: package RcwsBallistics does not exist
+        RcwsBallistics.Vec3d ship = shipVelPerTick == null ? RcwsBallistics.Vec3d.ZERO : shipVelPerTick;
+                                                                           ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:66: error: package RcwsBallistics does not exist
+        RcwsBallistics.Vec3d force = vel.scale(-DRAG).add(new RcwsBallistics.Vec3d(0.0, GRAVITY, 0.0));
+                      ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:66: error: package RcwsBallistics does not exist
+        RcwsBallistics.Vec3d force = vel.scale(-DRAG).add(new RcwsBallistics.Vec3d(0.0, GRAVITY, 0.0));
+                                                                            ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:67: error: package RcwsBallistics does not exist
+        return new RcwsBallistics.Vec3d[]{pos.add(vel).add(force.scale(0.5)), vel.add(force)};
+                                 ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:74: error: package RcwsBallistics does not exist
+        RcwsBallistics.Vec3d sumVel = v0.scale(s).add(new RcwsBallistics.Vec3d(0.0, gy, 0.0));
+                      ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:74: error: package RcwsBallistics does not exist
+        RcwsBallistics.Vec3d sumVel = v0.scale(s).add(new RcwsBallistics.Vec3d(0.0, gy, 0.0));
+                                                                        ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:75: error: package RcwsBallistics does not exist
+        return p0.add(sumVel.scale(1.0 - DRAG * 0.5)).add(new RcwsBallistics.Vec3d(0.0, GRAVITY * t * 0.5, 0.0));
+                                                                            ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:103: error: package RcwsBallistics does not exist
+        RcwsBallistics.Vec3d tv = targetVelPerTick == null ? RcwsBallistics.Vec3d.ZERO : targetVelPerTick;
+                      ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:103: error: package RcwsBallistics does not exist
+        RcwsBallistics.Vec3d tv = targetVelPerTick == null ? RcwsBallistics.Vec3d.ZERO : targetVelPerTick;
+                                                                           ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:104: error: package RcwsBallistics does not exist
+        RcwsBallistics.Vec3d ship = shipVelPerTick == null ? RcwsBallistics.Vec3d.ZERO : shipVelPerTick;
+                      ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:104: error: package RcwsBallistics does not exist
+        RcwsBallistics.Vec3d ship = shipVelPerTick == null ? RcwsBallistics.Vec3d.ZERO : shipVelPerTick;
+                                                                           ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:119: error: package RcwsBallistics does not exist
+                RcwsBallistics.Vec3d v0 = required(muzzle, target, tv, hi);
+                              ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:120: error: package RcwsBallistics does not exist
+                RcwsBallistics.Vec3d dir = v0.subtract(ship).normalize();
+                              ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:122: error: package RcwsBallistics does not exist
+                RcwsBallistics.Vec3d meet = target.add(tv.scale(hi));
+                              ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:134: error: package RcwsBallistics does not exist
+        Solution s = lead(muzzle, target, RcwsBallistics.Vec3d.ZERO, shipVelPerTick);
+                                                        ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:147: error: package RcwsBallistics does not exist
+        RcwsBallistics.Vec3d meet = target.add(tv.scale(t));
+                      ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:149: error: package RcwsBallistics does not exist
+        RcwsBallistics.Vec3d need = meet.subtract(p0).subtract(new RcwsBallistics.Vec3d(0.0, gravityLift, 0.0));
+                      ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java:149: error: package RcwsBallistics does not exist
+        RcwsBallistics.Vec3d need = meet.subtract(p0).subtract(new RcwsBallistics.Vec3d(0.0, gravityLift, 0.0));
+                                                                                 ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/tools/ai/ifv8_suppression_20261213/CombatChecks.java:26: warning: Unsafe is internal proprietary API and may be removed in a future release
+    private static Unsafe unsafe;
+                   ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/tools/ai/ifv8_suppression_20261213/CombatChecks.java:72: warning: Unsafe is internal proprietary API and may be removed in a future release
+        Field field=Unsafe.class.getDeclaredField("theUnsafe");field.setAccessible(true);unsafe=(Unsafe)field.get(null);
+                    ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/tools/ai/ifv8_suppression_20261213/CombatChecks.java:72: warning: Unsafe is internal proprietary API and may be removed in a future release
+        Field field=Unsafe.class.getDeclaredField("theUnsafe");field.setAccessible(true);unsafe=(Unsafe)field.get(null);
+                                                                                                 ^
+/workspace/scratch/d9965c3b6f9a/radaraddon-ifv8-suppression-20261213/tools/ai/ifv8_suppression_20261213/CombatChecks.java:134: error: constructor ServerTickEvent in class ServerTickEvent cannot be applied to given types;
+        visibleScene();saved=state();world.time=164;GroundIfvCombat.tick(new TickEvent.ServerTickEvent(TickEvent.Phase.END));
+                                                                         ^
+  required: Phase,BooleanSupplier,MinecraftServer
+  found:    Phase
+  reason: actual and formal argument lists differ in length
+52 errors
+4 warnings
