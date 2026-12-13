@@ -42,8 +42,10 @@ public final class FrameCostLog {
     public static void busy(){if(last!=0)streamBusy++;}
 
     @SubscribeEvent public static void frame(TickEvent.RenderTickEvent e){
-        if(OFF || e.phase!=TickEvent.Phase.START)return;
+        if(e.phase!=TickEvent.Phase.START)return;
         Minecraft mc=Minecraft.getInstance();
+        FrozenBlockGpu.collect(mc.level==null);
+        if(OFF)return;
         if(mc.level==null || mc.player==null || mc.screen!=null || !mc.isWindowActive() || mc.isPaused()){
             if(last!=0){reset();last=0;world=null;}
             return;

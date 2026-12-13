@@ -107,9 +107,9 @@ public final class ThrownTurretRenderer extends EntityRenderer<ThrownTurretEntit
                     java.util.Arrays.sort(data.cached);
                     java.util.Arrays.sort(data.baseline);
                     long base=data.baseline[7],hit=data.cached[7];
-                    LogUtils.getLogger().info("[FrozenMesh] id={} cells={} vertices={} bakeUs={} baselineNs={} cachedNs={} speedup={}x pairs=15",
+                    LogUtils.getLogger().info("[FrozenMesh] id={} cells={} vertices={} bakeUs={} baselineNs={} cachedNs={} speedup={}x pairs=15 gpu={}",
                             data.renderId,p.cells().size(),data.mesh.vertices,data.bakeNs/1000,base,hit,
-                            Math.round(base*100.0/Math.max(1,hit))/100.0);
+                            Math.round(base*100.0/Math.max(1,hit))/100.0,data.mesh.usedGpu);
                 }
             }
         }finally{pose.popPose();}

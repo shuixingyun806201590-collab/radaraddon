@@ -2,6 +2,7 @@ package com.yourname.radaraddon.ai.ground.debris.client;
 
 import com.mojang.blaze3d.vertex.*;
 import com.yourname.radaraddon.client.perf.FrozenVertices;
+import com.yourname.radaraddon.client.perf.FrozenBlockGpu;
 import java.nio.ByteBuffer;
 import java.util.*;
 import me.jellysquid.mods.sodium.client.render.texture.SpriteUtil;
@@ -24,13 +25,14 @@ import org.lwjgl.system.MemoryUtil;
 
 /** Render-thread only. Snapshot immutable block geometry, not live block entity renderers. */
 final class FrozenBlockMesh {
-    private record Batch(RenderType type,FrozenVertices vertices) {}
+    private record Batch(RenderType type,FrozenVertices vertices,FrozenBlockGpu gpu) {}
     private static final int CHUNK=1024;
     private static final BufferBuilder builder=new BufferBuilder(65536);
     private static final ByteBuffer scratch=ByteBuffer.allocateDirect(CHUNK*FrozenVertices.STRIDE);
     private final List<Batch> batches=new ArrayList<>();
     private final Set<TextureAtlasSprite> animated=Collections.newSetFromMap(new IdentityHashMap<>());
     int vertices;
+    boolean usedGpu;
 
     private final class Capture extends BakedModelWrapper<BakedModel> {
         Capture(BakedModel model){super(model);}
@@ -90,16 +92,27 @@ final class FrozenBlockMesh {
     private void finish(RenderType type){
         var batch=builder.endOrDiscardIfEmpty();
         if(batch==null)return;
+        boolean consumed=false;
         try {
             var stream=new FrozenVertices(batch.vertexBuffer());
             vertices+=stream.count();
-            batches.add(new Batch(type,stream));
-        } finally {batch.release();}
+            FrozenBlockGpu gpu=null;
+            if(type==Sheets.cutoutBlockSheet() && FrozenBlockGpu.available(stream.count())){
+                consumed=true;
+                gpu=FrozenBlockGpu.upload(stream,batch);
+            }
+            batches.add(new Batch(type,stream,gpu));
+        } finally {if(!consumed)batch.release();}
     }
 
     void draw(PoseStack.Pose pose,MultiBufferSource buffers,int light) {
         for(var sprite:animated)SpriteUtil.markSpriteActive(sprite);
+        usedGpu=false;
         for(var batch:batches){
+            if(batch.gpu!=null && batch.gpu.draw(pose,buffers,light)){
+                usedGpu=true;
+                continue;
+            }
             var out=buffers.getBuffer(batch.type);
             var writer=VertexBufferWriter.tryOf(out);
             var stream=batch.vertices;
