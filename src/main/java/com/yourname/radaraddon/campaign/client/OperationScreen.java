@@ -84,6 +84,11 @@ public final class OperationScreen extends Screen {
     private boolean canLaunch(){return target()>=0&&selected==target()&&mine()&&!executing();}
     private static final net.minecraft.resources.ResourceLocation BADGE=
         new net.minecraft.resources.ResourceLocation("radaraddon","textures/gui/motorized.png");
+    private static final net.minecraft.resources.ResourceLocation MECH_BADGE=
+        new net.minecraft.resources.ResourceLocation("radaraddon","textures/gui/mechanized.png");
+    private static net.minecraft.resources.ResourceLocation badge(CityCorps corps){
+        return corps==CityCorps.MECHANIZED?MECH_BADGE:BADGE;
+    }
     private String action(){
         if(target()<0){
             var c=city(selected);
@@ -120,7 +125,7 @@ public final class OperationScreen extends Screen {
             if(!c.getBoolean("held")){
                 int size=side<120?22:28;
                 g.drawString(font,font.plainSubstrByWidth((c.getBoolean("capital")?"★ ":"")+c.getString("name"),r-l-size-3),l+2,p+14,PAPER,false);
-                com.yourname.radaraddon.client.GuiShaderSafeMesh.blit(g,BADGE,r-size,p,size,size,0,0,1,1);
+                com.yourname.radaraddon.client.GuiShaderSafeMesh.blit(g,badge(CityCorps.forTown(selected)),r-size,p,size,size,0,0,1,1);
                 g.drawString(font,font.plainSubstrByWidth(name,r-l-size-3),l+2,p,executing()?C_AMBER:MUTED,false);
             }
             info(g,p+28,c.getString("mode"),C_ACCENT);
@@ -207,12 +212,12 @@ public final class OperationScreen extends Screen {
             var lines=font.split(Component.literal(corps.description),w-16);
             g.fill(x,64,x+w,142+lines.size()*11,0xfa101f22);
             g.fill(x,64,x+w,66,C_ACCENT);
-            com.yourname.radaraddon.client.GuiShaderSafeMesh.blit(g,BADGE,x+6,70,46,46,0,0,1,1);
+            com.yourname.radaraddon.client.GuiShaderSafeMesh.blit(g,badge(corps),x+6,70,46,46,0,0,1,1);
             g.drawString(font,"守备军团",x+60,80,MUTED,false);
             g.drawString(font,corps.title,x+60,96,PAPER,false);
             int y=120;
             for(var line:lines){g.drawString(font,line,x+8,y,PAPER,false);y+=11;}
-            g.drawString(font,"摩托化步兵班 · 13 人",x+8,y+4,C_AMBER,false);
+            g.drawString(font,corps==CityCorps.MECHANIZED?"重装甲守军 · T-72":"摩托化步兵班 · 13 人",x+8,y+4,C_AMBER,false);
         }
     }
     private boolean inside(double x,double y){return x>=map.x&&x<map.x+map.w&&y>=map.y&&y<map.y+map.h;}

@@ -344,7 +344,10 @@ public final class CampaignCitySiege {
             }
         }
         if(motor)return;
-        int sq = city.squareSector(), tanks = SiegeDirector.garrison(players, city.capital);
+        // A planned mechanized garrison requests the existing cap. S5 still checks
+        // global capacity and safe sectors before admitting any virtual vehicle.
+        boolean mechanized=OperationBoard.get(l).active()==slot && CityCorps.forTown(slot)==CityCorps.MECHANIZED;
+        int sq = city.squareSector(), tanks = mechanized ? SiegeDirector.TANK_CAP : SiegeDirector.garrison(players, city.capital);
         if (sq >= 0) {
             SiegeZone t = sec.zones.get(sq);
             tankOrders.addLast(new CampaignSiegeTankOrder(slot, tanks, sq, t.x + .5, t.z + .5, d.clock));
@@ -717,6 +720,9 @@ public final class CampaignCitySiege {
         SiegeSectors sec = SECTORS[slot];
         StringBuilder b = new StringBuilder();
         if(motorized(l,slot)&&infantry!=null)b.append("摩托化部队 · 13 人班 · 在场 ").append(infantry.alive(l,slot)).append("/").append(MotorSquad.LIMIT).append("\n");
+        if(board.active()==slot && CityCorps.forTown(slot)==CityCorps.MECHANIZED)
+            b.append("机械化部队 · 存活装甲 ").append(CampaignSiegeTanks.BOARD.liveTanks(slot))
+             .append(" · 全局上限 ").append(SiegeDirector.TANK_CAP).append("\n");
         if(board.active()==slot)b.append(board.status()).append("\n");
         b.append("§e").append(townName(cd, slot)).append("（城位 ").append(slot).append("）攻城 ").append(Math.round(city.clock) / 60).append(" 分钟")
                 .append(city.paused() ? "（暂停）" : "").append("，已占 ").append(city.held()).append("/").append(city.sectors)
