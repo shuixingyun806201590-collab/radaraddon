@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex 伞兵 2a3ee0546 含 00809e131、681054870，候选 parasquad-20261214-014716 SHA 8BAF3D77，游戏中未覆盖。/radar_para airdrop 12，落地集结转友军，FsPara 分开计数，12/人 32/服；步兵 16407、NPC 跳伞 78、两骨架服装校验通过，待实测。
 - Codex 00809e131 已推，Xaero 复用战略分区，摩托化 IFV8 改双槽独立补员，旧 ifvIssued 阻断重下单。/campaign siege status 看虚实。4495 回归及 MotorRosterChecks 通过。候选 ifvcity-20261214-011339 SHA 66340BDC，游戏运行中未覆盖，部署以 deploy-log 为准。
 - Codex 队包 948dddd45 已和城区 428974c35 一起安装至海猴 5AC3C548。主世界扳手 30 秒、直属阵亡每 30 秒补 1、绑定临时复活点。补齐离线依赖，16403 项通过；需实机确认交互和重生。[队包](docs/ai/tasks/2026-12-14-squad-camp.md)
 - Codex urban [步坦](docs/ai/tasks/2026-12-13-urban.md) integrate-urban-20261213@59a8044760a2 已推。步兵识别支援车，含 ffd7a0875、106eb701a。用户要求只留候选 E670EADC，海猴仍 bff6ad86d601 / 9F4AF352，实机待验。
