@@ -1,0 +1,30 @@
+{
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "pull_request": 50,
+  "pull_request_url": "https://github.com/shuixingyun806201590-collab/radaraddon/pull/50",
+  "integration_branch": "integrate-sead-dead-20261210",
+  "reviewed_production_commit": "99244a52c0e053709233e7a26aacaab5f2df0308",
+  "independent_review_commit": "b25195d3a860fc08d54f96174a74fb00809b2b03",
+  "merge_commit": "52969e985bfc41111e619d601ece0f1100a18c0f",
+  "merged_at_utc": "2026-12-13T06:28:43Z",
+  "merged_at_utc8": "2026-12-13 14:28:43 +08:00",
+  "expected_tree": "a5999d833e367203387fd0ace3f64f7f78e56a57",
+  "actual_merge_tree": "a5999d833e367203387fd0ace3f64f7f78e56a57",
+  "merge_tree_matches_reviewed_tree": true,
+  "merge_parents": [
+    "8e4c3bb270fd8c4fe75fa5a67f4a92a24b314728",
+    "b25195d3a860fc08d54f96174a74fb00809b2b03"
+  ],
+  "production_src_tree": "32749ecfbd5a85dbf5e255a9da6cabe056126229",
+  "delivered_path_count": 325,
+  "delivered_src_path_count": 93,
+  "source_mismatches": [],
+  "fixed_acceptance_unchanged": true,
+  "release_build": "BLOCKED_PRE_GRADLE: Gradle 8.1.1 not cached and wrapper download failed in recorded attempt",
+  "sealCores": "NOT_RUN",
+  "release_jar": "NOT_CREATED",
+  "deployment": "NOT_RUN",
+  "game_runtime": "NOT_RUN",
+  "task_scope_released": true
+}
+

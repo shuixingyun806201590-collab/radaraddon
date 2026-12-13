@@ -1,0 +1,4 @@
+Exception in thread "main" java.lang.AssertionError: same-tick duplicate is denied
+	at tests.HmgBehaviorTest.yes(HmgBehaviorTest.java:21)
+	at tests.HmgBehaviorTest.ammoAndReceipts(HmgBehaviorTest.java:38)
+	at tests.HmgBehaviorTest.main(HmgBehaviorTest.java:172)

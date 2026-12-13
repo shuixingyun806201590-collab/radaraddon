@@ -88,6 +88,7 @@ public final class SoldierBrainGoal extends Goal {
     private int poseNow = SoldierPose.HOLD, poseHeld;
     /** SOLDIER-4B1: throwing the squad's smoke (to throwTo); the throw pose runs on until throwPoseUntil after the release. */
     private boolean throwing;
+    private SoldierGrenadeAttack grenades;
     private Vec3 throwTo;
     private long throwPoseUntil = Long.MIN_VALUE / 2;
     /** SOLDIER-4B1: fan search for a move-up / fall-back spot: 8 blocks out to at most 12. */
@@ -131,6 +132,17 @@ public final class SoldierBrainGoal extends Goal {
     }
 
     @Override
+    public void stop() {
+        if (grenades != null) grenades.cancel(s.level().getGameTime());
+        body.setSoldierPose(SoldierPose.HOLD);
+        poseNow = SoldierPose.HOLD;
+        poseHeld = 0;
+        s.getNavigation().stop();
+        if (s.getMoveControl() instanceof SoldierMoveControl control) control.stopSlide();
+        super.stop();
+    }
+
+    @Override
     public boolean requiresUpdateEveryTick() {
         return true;
     }
@@ -158,6 +170,7 @@ public final class SoldierBrainGoal extends Goal {
         throwStep(l, now);   // SOLDIER-4B1: before the sleep check - a due throw is never missed
         double near = body.group().referenceDistance(body, l);
         if (SoldierPathBudget.asleep(near)) {
+            if (grenades != null) grenades.cancel(now);
             s.getNavigation().stop();
             body.setSoldierPose(SoldierPose.HOLD);
             poseNow = SoldierPose.HOLD;   // SOLDIER-4A-S: keep the settle clock in step with what was written
@@ -248,6 +261,17 @@ public final class SoldierBrainGoal extends Goal {
         else if (++crouchFor >= CROUCH_HYST) { sense.crouchWait = wantCrouch; crouchFor = 0; }
         duel(l, now, squad, watch ? watchAt : null);
         duck(l, now, squad);
+        if (s instanceof SoldierMob mob) {
+            if (grenades == null) grenades = new SoldierGrenadeAttack(mob);
+            // Only actual, current own sight: follow() and trades can update aim/lastSeen without another sight ray.
+            if (seenOwn && seenAt == now && body.threatAt() == now && ship == 0)
+                grenades.observe(npc != null ? npc : person, body.threat(), now);
+            boolean permitted = s.isAlive() && s.onGround() && !s.isPassenger() && !s.isInWater() && !s.isInLava()
+                    && !sense.yieldTank && !sense.retreating && sense.duck == SoldierThreats.NONE && !sense.duckProne
+                    && !sense.newHit && !brain.gun.reloading() && body.group().mayThink(body);
+            grenades.tick(l, squad, now, permitted, throwing || now < throwPoseUntil || squad != null && squad.pending(now));
+            sense.throwing |= mob.grenadeThrowActive();
+        }
         // SOLDIER-4A #3 (after duel: a trade's killer spot is not an own sighting): a squad mate of the other team is moving up
         // right now while this one covers; own sighting within 100 ticks; nobody of ours on the line to that spot
         sense.overwatch = squad != null && squad.overwatch(body.member(), now);
@@ -299,7 +323,8 @@ public final class SoldierBrainGoal extends Goal {
         else { poseNow = next; poseHeld = 0; }
         body.setSoldierPose(next);
         move(l, now, near, aside);
-        face(sense.throwing && throwTo != null ? throwTo : threat != null ? threat : watchAt, watch);
+        Vec3 grenadeFace = s instanceof SoldierMob mob && mob.grenadeThrowActive() && grenades != null ? grenades.facing() : null;
+        face(grenadeFace != null ? grenadeFace : sense.throwing && throwTo != null ? throwTo : threat != null ? threat : watchAt, watch);
         diagnostics(now);
         if (brain.fire && s instanceof SoldierMob m && !SoldierFire.settle(l, m, false)) return;   // SOLDIER-4B3: before the shot
         if (brain.fire) {
@@ -950,7 +975,7 @@ public final class SoldierBrainGoal extends Goal {
      * Yes: the throw is set on the squad (SoldierSquad.startThrow) and the thrower is returned; no: null.
      */
     private SoldierBody planSmoke(ServerLevel l, long now, SoldierSquad squad) {
-        if (squad.pending(now) || now - squad.smokeAt < SoldierSmoke.SQUAD_GAP) return null;
+        if (squad.pending(now) || squad.grenades.busy(now) || now - squad.smokeAt < SoldierSmoke.SQUAD_GAP) return null;
         int bx = s.getBlockX(), by = s.getBlockY(), bz = s.getBlockZ(), tx = Mth.floor(tactic.x), tz = Mth.floor(tactic.z);
         int cells = Math.max(Math.abs(tx - bx), Math.abs(tz - bz));
         if (cells < SoldierSmoke.OPEN_RUN || SoldierPathBudget.flood(now, cells) < cells) return null;
@@ -1201,3 +1226,4 @@ public final class SoldierBrainGoal extends Goal {
         }
     }
 }
+

@@ -63,7 +63,8 @@ public class MianbaosModernwarfareMod {
 
 	// BREAD-B2A: "3" adds the RPG reload message (id 6) after the existing six; both sides must run the same jar.
 	// 4: all HMG models reload fresh 150-round boxes; packet ids unchanged.
-	private static final String PROTOCOL_VERSION = "4";
+	// 5: exact moving HMG seat identity and mounted inventory opening data.
+	private static final String PROTOCOL_VERSION = "5";
 	public static String protocol() { return PROTOCOL_VERSION; }
 	public static final SimpleChannel PACKET_HANDLER = NetworkRegistry.newSimpleChannel(
 			new ResourceLocation(MODID, "bread_mw"),

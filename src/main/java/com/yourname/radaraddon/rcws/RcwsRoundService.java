@@ -82,6 +82,12 @@ public final class RcwsRoundService {
 
     public static boolean launch(ServerLevel level, Vec3 from, Vec3 look, boolean mg, boolean prox,
                                  long ownShip, UUID owner, long stationKey) {
+        return launch(level,from,look,mg,prox,ownShip,owner,new RcwsStationKey(null,stationKey));
+    }
+
+    public static boolean launch(ServerLevel level, Vec3 from, Vec3 look, boolean mg, boolean prox,
+                                 long ownShip, UUID owner, RcwsStationKey stationKey) {
+        if(stationKey==null)return false;
         if (level == null || from == null || look == null || look.lengthSqr() < 1.0E-8) return false;
         if (Math.abs(from.x) > 8.0E6 || Math.abs(from.z) > 8.0E6) return false;
         String dim = dimOf(level);
@@ -143,14 +149,14 @@ public final class RcwsRoundService {
             }
             segs.add(seg);
         }
-        Map<Long, List<LivingEntity>> living = new HashMap<>();
+        Map<RcwsStationKey, List<LivingEntity>> living = new HashMap<>();
         for (var e : RcwsRoundSim.stationBoxes(segs, 1.0).entrySet()) {
             RcwsBallistics.Aabb b = e.getValue();
             AABB box = new AABB(b.min().x(), b.min().y(), b.min().z(), b.max().x(), b.max().y(), b.max().z());
             living.put(e.getKey(), level.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive));
         }
         for (RcwsRoundSim.Seg seg : segs) {
-            List<LivingEntity> bodies = living.getOrDefault(seg.round().stationKey, List.of());
+            List<LivingEntity> bodies = living.getOrDefault(seg.round().sourceKey, List.of());
             if (!finish(level, seg, bodies)) {
                 RcwsRoundBook.remove(dim, seg.round());
             }

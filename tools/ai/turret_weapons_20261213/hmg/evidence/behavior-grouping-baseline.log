@@ -1,0 +1,6 @@
+distinct-host groups=1 maxWidth=10032.0 maxDepth=10002.0
+Exception in thread "main" java.lang.AssertionError: same local cell on distant contraptions stays in two narrow query corridors
+	at com.yourname.radaraddon.rcws.RoundGroupingTest.check(RoundGroupingTest.java:16)
+	at com.yourname.radaraddon.rcws.RoundGroupingTest.independentCorridors(RoundGroupingTest.java:39)
+	at com.yourname.radaraddon.rcws.RoundGroupingTest.distinctHosts(RoundGroupingTest.java:57)
+	at com.yourname.radaraddon.rcws.RoundGroupingTest.main(RoundGroupingTest.java:111)

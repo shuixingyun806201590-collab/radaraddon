@@ -1,0 +1,9 @@
+Exception in thread "main" java.lang.AssertionError: captured model kind: 0 != 3
+	at tests.HmgBehaviorTest.yes(HmgBehaviorTest.java:21)
+	at tests.HmgBehaviorTest.eq(HmgBehaviorTest.java:22)
+	at tests.HmgBehaviorTest.lambda$transformAndStorage$1(HmgBehaviorTest.java:54)
+	at com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.lambda$run$0(ContraptionWeapons.java:2)
+	at com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.call(ContraptionWeapons.java:2)
+	at com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.run(ContraptionWeapons.java:2)
+	at tests.HmgBehaviorTest.transformAndStorage(HmgBehaviorTest.java:51)
+	at tests.HmgBehaviorTest.main(HmgBehaviorTest.java:173)

@@ -1,0 +1,20 @@
+Real Minecraft 1.20.1 javap excerpt; Entity supplies these methods, LivingEntity/Mob/PathfinderMob do not override.
+
+  public boolean canCollideWith(net.minecraft.world.entity.Entity);
+    Code:
+       0: aload_1
+       1: invokevirtual #2365               // Method canBeCollidedWith:()Z
+       4: ifeq          19
+       7: aload_0
+       8: aload_1
+       9: invokevirtual #1914               // Method isPassengerOfSameVehicle:(Lnet/minecraft/world/entity/Entity;)Z
+      12: ifne          19
+      15: iconst_1
+      16: goto          20
+      19: iconst_0
+      20: ireturn
+
+  public boolean canBeCollidedWith();
+    Code:
+       0: iconst_0
+       1: ireturn

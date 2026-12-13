@@ -4,10 +4,12 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.yourname.radaraddon.rcws.CannonTurretBlock;
 import com.yourname.radaraddon.rcws.HeavyRcwsBlock;
+import com.yourname.radaraddon.rcws.LegacyMgRcwsBlock;
 import com.yourname.radaraddon.rcws.MgRcwsBlock;
 import com.yourname.radaraddon.rcws.RcwsStationBlockEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -27,10 +29,24 @@ public class RcwsStationRenderer implements BlockEntityRenderer<RcwsStationBlock
         BlockState state = be.getBlockState();
         boolean pod = state.getBlock() instanceof CannonTurretBlock;
         boolean heavy = state.getBlock() instanceof HeavyRcwsBlock;
-        RcwsGroupedModel model = pod ? RcwsGroupedModel.gunPod() : RcwsGroupedModel.get(heavy);
+        boolean legacy = state.getBlock() instanceof LegacyMgRcwsBlock;
+        if (legacy && !state.getValue(LegacyMgRcwsBlock.ANIMATED)) return;
+        RcwsGroupedModel model = legacy ? RcwsGroupedModel.legacyGreen()
+                : pod ? RcwsGroupedModel.gunPod() : RcwsGroupedModel.get(heavy);
+        pose.pushPose();
+        // Create has already applied the captured cell's full transform to this PoseStack.
+        double[] turn = com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.byBE(be) == null
+                ? com.yourname.radaraddon.turret.TurretFrames.renderTurn(be.getLevel(), be.getBlockPos(), partial) : null;
+        if (turn != null) {
+            pose.translate(turn[0], turn[1], turn[2]);
+            pose.mulPose(Axis.YP.rotationDegrees((float) -turn[3]));
+            pose.translate(-turn[0], -turn[1], -turn[2]);
+        }
         if (model == null) {
-            Minecraft.getInstance().getBlockRenderer().renderSingleBlock(
-                    state, pose, buffer, light, OverlayTexture.NO_OVERLAY);
+            var blocks = Minecraft.getInstance().getBlockRenderer();
+            blocks.getModelRenderer().renderModel(pose.last(), buffer.getBuffer(RenderType.cutout()),
+                    state, blocks.getBlockModel(state), 1.0F, 1.0F, 1.0F, light, OverlayTexture.NO_OVERLAY);
+            pose.popPose();
             return;
         }
         Direction facing = Direction.NORTH;
@@ -39,14 +55,6 @@ public class RcwsStationRenderer implements BlockEntityRenderer<RcwsStationBlock
         }
         float faceY = com.yourname.radaraddon.rcws.RcwsMountPose.faceYaw(facing);
         float rest = com.yourname.radaraddon.rcws.RcwsMountPose.restYaw(facing);
-        pose.pushPose();
-        // PL-023 P1b: a station on an active turret is drawn where the turret carries it
-        double[] turn = com.yourname.radaraddon.turret.TurretFrames.renderTurn(be.getLevel(), be.getBlockPos(), partial);
-        if (turn != null) {
-            pose.translate(turn[0], turn[1], turn[2]);
-            pose.mulPose(Axis.YP.rotationDegrees((float) -turn[3]));
-            pose.translate(-turn[0], -turn[1], -turn[2]);
-        }
         pose.translate(0.5, 0.5, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees(-faceY));
         pose.translate(-0.5, -0.5, -0.5);
@@ -64,3 +72,4 @@ public class RcwsStationRenderer implements BlockEntityRenderer<RcwsStationBlock
         return 96;
     }
 }
+

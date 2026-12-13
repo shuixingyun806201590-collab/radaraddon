@@ -17,7 +17,7 @@ public final class BreadHmgAim {
 
 	/** Shared model index for the three original guns and their six low/high supports. */
 	public static int kind(Level level, BlockPos pos) {
-		var key = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
+		var key = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(BreadHmgAccess.state(level,pos).getBlock());
 		String path = key == null ? "" : key.getPath();
 		return BreadHmgRules.kind(path);
 	}
@@ -33,6 +33,8 @@ public final class BreadHmgAim {
 	}
 
 	public static Vec3 toWorld(Level level, BlockPos pos, Vec3 built) {
+		var mounted = com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.current(level);
+		if (mounted != null) return mounted.point(built);
 		Vec3 at = TurretFrames.point(level, pos, built, 1.0F);
 		Object ship = VS2ReflectionHelper.getShipManagingPos(level, pos);
 		if (ship == null) return at;
@@ -42,6 +44,8 @@ public final class BreadHmgAim {
 
 	public static Vec3 toBuilt(Level level, BlockPos pos, Vec3 worldDir) {
 		if (worldDir == null) return Vec3.ZERO;
+		var mounted = com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.current(level);
+		if (mounted != null) return mounted.directionToBuilt(worldDir);
 		Object ship = VS2ReflectionHelper.getShipManagingPos(level, pos);
 		Vec3 dir = worldDir;
 		if (ship != null) {
@@ -55,6 +59,8 @@ public final class BreadHmgAim {
 	}
 
 	public static Vec3 worldDir(Level level, BlockPos pos, Vec3 builtDir) {
+		var mounted = com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.current(level);
+		if (mounted != null) return mounted.direction(builtDir);
 		Vec3 turned = TurretFrames.direction(level, pos, builtDir, 1.0F);
 		Object ship = VS2ReflectionHelper.getShipManagingPos(level, pos);
 		if (ship == null) return turned;
@@ -63,6 +69,6 @@ public final class BreadHmgAim {
 	}
 
 	public static boolean carriedOrShip(Level level, BlockPos pos) {
-		return TurretFrames.live(level, pos) || VS2ReflectionHelper.getShipManagingPos(level, pos) != null;
+		return com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.current(level) != null || TurretFrames.live(level, pos) || VS2ReflectionHelper.getShipManagingPos(level, pos) != null;
 	}
 }

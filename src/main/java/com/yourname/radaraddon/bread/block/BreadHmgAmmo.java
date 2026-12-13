@@ -30,11 +30,11 @@ public final class BreadHmgAmmo {
     public static InteractionResult use(Level level,BlockPos pos,Player player,ItemStack box) {
         if(level.isClientSide)return InteractionResult.SUCCESS;
         if(!(level instanceof ServerLevel)||!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level)
-                ||!(level.getBlockEntity(pos) instanceof BreadHmgGun gun))return InteractionResult.PASS;
+                ||!(BreadHmgAccess.block(level,pos) instanceof BreadHmgGun gun))return InteractionResult.PASS;
         String key=!isFullBox(box)?"message.radaraddon.hmg_full_box_required":gun.belt()>0?"message.radaraddon.hmg_belt_not_empty":null;
         if(key!=null){player.displayClientMessage(Component.translatable(key),true);return InteractionResult.CONSUME;}
         if(load(gun,box,player.getAbilities().instabuild)) {
-            var state=level.getBlockState(pos);level.sendBlockUpdated(pos,state,state,3);
+            BreadHmgAccess.changed((net.minecraft.world.level.block.entity.BlockEntity)gun);
             player.displayClientMessage(Component.translatable("message.radaraddon.hmg_loaded",gun.belt()),true);
         }
         return InteractionResult.CONSUME;

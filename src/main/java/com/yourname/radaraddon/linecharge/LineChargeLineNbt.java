@@ -5,7 +5,7 @@ import net.minecraft.nbt.CompoundTag;
 
 /** Save format of one line charge (new keys, own SavedData; nothing existing changes). */
 public final class LineChargeLineNbt {
-    public static final int VERSION=1;
+    public static final int VERSION=2;
     private LineChargeLineNbt(){}
 
     public static CompoundTag save(LineChargeLine l){
@@ -30,13 +30,14 @@ public final class LineChargeLineNbt {
         long[] ships=new long[l.hitShips.size()];i=0;for(long s:l.hitShips)ships[i++]=s;
         n.putLongArray("hitShips",ships);
         n.putLong("launcher",l.launcher);n.putLong("fade",l.fadeTick);   // UR77-2, optional
+        if(l.launcherEntity!=null){n.putUUID("launcherEntity",l.launcherEntity);n.putLong("launcherLocal",l.launcherLocal);}
         n.putDouble("climb",l.climb);n.putDouble("range",l.range);n.putBoolean("detached",l.detached);   // UR77-3, optional
         return n;
     }
 
     /** Null for a record this version cannot read (dropped, never guessed). */
     public static LineChargeLine load(CompoundTag n){
-        if(n==null||n.getInt("v")!=VERSION||!n.hasUUID("id")||!n.hasUUID("event"))return null;
+        if(n==null||(n.getInt("v")!=1&&n.getInt("v")!=VERSION)||!n.hasUUID("id")||!n.hasUUID("event"))return null;
         LineChargeLine l=new LineChargeLine();
         l.id=n.getUUID("id");l.dimension=n.getString("dim");l.fireTick=n.getLong("fire");
         l.ox=n.getDouble("ox");l.oy=n.getDouble("oy");l.oz=n.getDouble("oz");l.dx=n.getDouble("dx");l.dz=n.getDouble("dz");
@@ -58,6 +59,7 @@ public final class LineChargeLineNbt {
         for(int i=0;i+1<hit.length;i+=2)l.hitEntities.add(new UUID(hit[i],hit[i+1]));
         for(long s:n.getLongArray("hitShips"))l.hitShips.add(s);
         l.launcher=n.contains("launcher")?n.getLong("launcher"):Long.MIN_VALUE;l.fadeTick=n.getLong("fade");
+        if(n.hasUUID("launcherEntity")&&n.contains("launcherLocal")){l.launcherEntity=n.getUUID("launcherEntity");l.launcherLocal=n.getLong("launcherLocal");}
         if(n.contains("climb")&&Double.isFinite(n.getDouble("climb")))l.climb=n.getDouble("climb");
         if(n.contains("range")){double r=n.getDouble("range");if(r>0&&r<=LineChargeGeometry.RANGE)l.range=r;}
         l.detached=n.getBoolean("detached");

@@ -32,7 +32,12 @@ public final class BreadHmgNetwork {
 		public static void handler(HeavymachinegunguiButtonMessage msg, java.util.function.Supplier<net.minecraftforge.network.NetworkEvent.Context> ctx) {
 			ctx.get().enqueueWork(() -> {
 				ServerPlayer player = ctx.get().getSender();
-				if (player != null) com.yourname.radaraddon.bread.procedures.Lightblocklogic1Procedure.toggle(player.level(), msg.pos);
+				if (player != null && player.containerMenu instanceof com.yourname.radaraddon.bread.world.inventory.HeavymachinegunguiMenu menu
+                        && (menu.position().equals(msg.pos) || menu.block != null && menu.block.getBlockPos().equals(msg.pos)) && menu.stillValid(player)
+                        && menu.block instanceof com.yourname.radaraddon.bread.block.BreadHmgGun gun) {
+                    gun.setFiringFlash(!gun.firingFlash());
+                    com.yourname.radaraddon.bread.block.BreadHmgAccess.changed(menu.block);
+                }
 			});
 			ctx.get().setPacketHandled(true);
 		}

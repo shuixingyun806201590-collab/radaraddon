@@ -1,0 +1,6 @@
+{
+  "path": "src/main/java/com/yourname/radaraddon/ai/ground/nav/GroundNavState.java",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "sha": "5d7edc60bb6847b5e27ced333591549a16a26175",
+  "content": "package com.yourname.radaraddon.ai.ground.nav;\n\n/**\n * Own-vehicle state the drive layer feeds the navigation every tick: hull centre (x, z) and ground Y, heading (nav convention), signed\n * ground speed along the heading (m/s, negative when reversing), yaw rate (rad/s), and the driver's own stuck verdict for this tick\n * (PL-007 section 4: ordered speed vs achieved speed vs route progress; the nav adds the route-progress part itself).\n */\npublic final class GroundNavState {\n\tpublic double x, z, y, heading, speed, yawRate;\n\tpublic boolean driverStuck;\n\n\tpublic void set(double x, double z, double y, double heading, double speed, double yawRate) {\n\t\tthis.x = x;\n\t\tthis.z = z;\n\t\tthis.y = y;\n\t\tthis.heading = heading;\n\t\tthis.speed = speed;\n\t\tthis.yawRate = yawRate;\n\t}\n}\n"
+}

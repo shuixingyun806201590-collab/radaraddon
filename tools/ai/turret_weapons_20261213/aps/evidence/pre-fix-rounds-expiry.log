@@ -1,0 +1,11 @@
+Captured before the final syncRoundsAt state-refresh fix, using actual compiled production APS classes.
+BreadApsBlockEntity SHA256: b503cb76ccbedede3bb3139ea90ebd037eed54d7300db3947ed0eca7e4b7e51f
+Sequence: create an empty originally-off owned APS; GroundTankAps.service(...); level.time += 2; be.syncRounds(); assert POWERED == false.
+Observed process exit code: 1
+Exception in thread "main" java.lang.AssertionError: expired original-off lease was re-enabled by stale rounds snapshot
+	at com.yourname.radaraddon.bread.hardkill.ExpiryRoundRegression.main(ExpiryRoundRegression.java:7)
+
+The equivalent sequence and setChanged variant now execute in AiApsChecks under the named scenario
+"AI expiry during rounds sync cannot replay an old powered snapshot". The successful current result
+is recorded in behavior.log and result.json. This failure is an unpublished working revision,
+not the integration baseline and not a real-engine gameplay run.

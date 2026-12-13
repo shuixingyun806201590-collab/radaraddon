@@ -30,11 +30,16 @@ public final class BreadHmgFire {
 	public static boolean fire(ServerLevel level, BlockPos pos, BlockState state, BlockEntity be) {
 		if (!VsPhysics.isLiveLevel(level)) return false;
 		if (!(be instanceof BreadHmgGun gun)) return false;
+		boolean accepted = false;
 		try {
 			boolean mounted = gun.operator() != null;
 			if (gun.belt() <= 0 || gun.reloadUntil() > level.getGameTime()) return false;
+			long now = level.getGameTime();
+			long last = gun.lastShotTick();
+			if (last != Long.MIN_VALUE && (now < last || now - last < Math.max(1, gun.fireIntervalTicks()))) return false;
 			Vec3[] pose = BreadHmgAim.pose(level, pos, state.getValue(BreadHmgBlock.FACING), gun.aimYaw(), gun.aimPitch());
-			Object ship = VsPhysics.shipAt(level, pos);
+			var mount = com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.byBE(be);
+			Object ship = mount == null ? VsPhysics.shipAt(level, pos) : mount.motherShip();
 			ServerPlayer shooter = mounted && level.getEntity(gun.operator()) instanceof ServerPlayer sp ? sp : null;
 			// BREAD-HMG-2 (user 11-23, option B): a real CBC autocannon round; refused when the own hull is in the line
 			BreadHmgCbcRound.Result shot = BreadHmgCbcRound.fire(level, pose[0], pose[1], VsPhysics.shipId(ship), shooter);
@@ -47,6 +52,9 @@ public final class BreadHmgFire {
 				return false;
 			}
 			gun.setBelt(gun.belt() - 1);
+			gun.setLastShotTick(now);
+			accepted = true;
+			BreadHmgAccess.changed(be);
 			float pitch = (float) Mth.nextDouble(RandomSource.create(), 0.7, 1.0);
 			level.playSound(null, pose[0].x, pose[0].y, pose[0].z, MianbaosModernwarfareModSounds.HEAVY_MACHINE_GUN_FIRE_CLOSE.get(), SoundSource.NEUTRAL, 2.0F, pitch);
 			level.playSound(null, pose[0].x, pose[0].y, pose[0].z, MianbaosModernwarfareModSounds.NEW_MACHINEGUN_FIRE.get(), SoundSource.NEUTRAL, 6.0F, pitch);
@@ -61,15 +69,14 @@ public final class BreadHmgFire {
 					&& level.getBlockState(BlockPos.containing(pose[0])).isAir()) {
 				level.setBlock(BlockPos.containing(pose[0]), MianbaosModernwarfareModBlocks.LIGHTBLOCK.get().defaultBlockState(), 3);
 			}
-			gun.setLastShotTick(level.getGameTime());
-			be.setChanged();
 			return true;
 		} catch (RuntimeException ex) {
 			if (!warned) {
 				warned = true;
 				MianbaosModernwarfareMod.LOGGER.warn("[hmg] fire failed at {}", pos, ex);
 			}
-			return false;
+			// A visual/sound failure cannot undo an accepted CBC projectile or report a free retry to the AI.
+			return accepted;
 		}
 	}
 

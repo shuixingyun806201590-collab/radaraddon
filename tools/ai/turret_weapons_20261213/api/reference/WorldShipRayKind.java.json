@@ -1,0 +1,6 @@
+{
+  "path": "src/main/java/com/yourname/radaraddon/vs2/WorldShipRayKind.java",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "sha": "f93a0d5eb9194546ef83325005514cd58a2aac01",
+  "content": "package com.yourname.radaraddon.vs2;\n\n/** 射线落点种类。独立顶层枚举，禁止塞回 {@link WorldShipRayClip}。 */\npublic enum WorldShipRayKind {\n\tMISS,\n\tBLOCK,\n\tSHIP\n}\n"
+}

@@ -1,0 +1,3 @@
+PASS current source target contract: 17 side/selector checks; client-only hook excluded from dedicated server.
+EXPECTED_REJECTION unchanged 9cbde185 source: common handleBlockChange require=1 has no dedicated-server target.
+BOUNDARY: JDK AST/actual upstream annotations + real Forge cleaner bytecode, no native Mixin application or server boot.

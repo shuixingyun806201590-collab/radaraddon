@@ -27,12 +27,16 @@ public final class RcwsStationOpener implements MenuProvider {
     private final BlockPos station;
     private final BlockPos scope;
     private final Component title;
+    private final com.yourname.radaraddon.contraption.weapon.WeaponAddress mounted;
 
     public RcwsStationOpener(BlockPos station, BlockPos scope) {
         this(station, scope, null);
     }
 
-    public RcwsStationOpener(BlockPos station, BlockPos scope, Component title) {
+    public RcwsStationOpener(BlockPos station, BlockPos scope, Component title) { this(station,scope,title,null); }
+
+    public RcwsStationOpener(BlockPos station, BlockPos scope, Component title, com.yourname.radaraddon.contraption.weapon.WeaponAddress mounted) {
+        this.mounted=mounted;
         this.station = station == null ? BlockPos.ZERO : station.immutable();
         this.scope = scope == null ? BlockPos.ZERO : scope.immutable();
         this.title = title;
@@ -96,6 +100,6 @@ public final class RcwsStationOpener implements MenuProvider {
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int id, @NotNull Inventory inventory, @NotNull Player player) {
-        return new RcwsStationMenu(id, inventory, station, scope);
+        return new RcwsStationMenu(id, inventory, station, scope, mounted);
     }
 }

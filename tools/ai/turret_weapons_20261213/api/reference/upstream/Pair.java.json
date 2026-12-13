@@ -1,0 +1,9 @@
+{
+  "repo": "Creators-of-Create/Create",
+  "ref": "d39f899",
+  "path": "src/main/java/com/simibubi/create/foundation/utility/Pair.java",
+  "name": "Pair",
+  "sha": "908e7047cb8622c638fa5e0a8c981bb3f4ec840a",
+  "content": "package com.simibubi.create.foundation.utility;\n\nimport java.util.Objects;\n\npublic class Pair<F, S> {\n\n\tF first;\n\tS second;\n\n\tprotected Pair(F first, S second) {\n\t\tthis.first = first;\n\t\tthis.second = second;\n\t}\n\n\tpublic static <F, S> Pair<F, S> of(F first, S second) {\n\t\treturn new Pair<>(first, second);\n\t}\n\n\tpublic F getFirst() {\n\t\treturn first;\n\t}\n\n\tpublic S getSecond() {\n\t\treturn second;\n\t}\n\n\tpublic void setFirst(F first) {\n\t\tthis.first = first;\n\t}\n\n\tpublic void setSecond(S second) {\n\t\tthis.second = second;\n\t}\n\n\tpublic Pair<F, S> copy() {\n\t\treturn Pair.of(first, second);\n\t}\n\n\t@Override\n\tpublic boolean equals(final Object obj) {\n\t\tif (obj == this)\n\t\t\treturn true;\n\t\tif (obj instanceof Pair) {\n\t\t\tfinal Pair<?, ?> other = (Pair<?, ?>) obj;\n\t\t\treturn Objects.equals(first, other.first) && Objects.equals(second, other.second);\n\t\t}\n\t\treturn false;\n\t}\n\n\t@Override\n\tpublic int hashCode() {\n\t\treturn (nullHash(first) * 31) ^ nullHash(second);\n\t}\n\n\tint nullHash(Object o) {\n\t\treturn o == null ? 0 : o.hashCode();\n\t}\n\n\t@Override\n\tpublic String toString() {\n\t\treturn \"(\" + first + \", \" + second + \")\";\n\t}\n\n\tpublic Pair<S, F> swap() {\n\t\treturn Pair.of(second, first);\n\t}\n\n}\n",
+  "url": "https://github.com/Creators-of-Create/Create/blob/d39f899/src/main/java/com/simibubi/create/foundation/utility/Pair.java"
+}

@@ -1,0 +1,6 @@
+{
+  "path": "src/main/java/com/yourname/radaraddon/vs2/WorldShipRayCheck.java",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "sha": "d629a2b1a4c9def5a3aefdbaca611f305ab31ada",
+  "content": "package com.yourname.radaraddon.vs2;\n\nimport net.minecraft.world.phys.Vec3;\n\n/** A missing shipyard column is unresolved geometry, not a voxel miss. */\npublic record WorldShipRayCheck(WorldShipRayHit hit, boolean complete, Vec3 knownEnd) {}\n"
+}

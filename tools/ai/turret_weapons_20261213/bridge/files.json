@@ -1,0 +1,145 @@
+{
+  "owner": "/root/turret_chain_audit",
+  "baseCommit": "863789e6b86a354ce432184222c224ae12f94d29",
+  "productionFiles": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/ContraptionWeapons.java",
+      "baselineBlob": null,
+      "sha256": "8794fbb7ff76cc42a7fb9cdd35ae54cdb0bc1c8c68d662d973bdbec1c82a6158"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/TaovCompanionFieldCache.java",
+      "baselineBlob": null,
+      "sha256": "037a8f66e92278a3ec44de16ffab59939231167f6040351e60fc17f46083b9b3"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/TaovCompanionFields.java",
+      "baselineBlob": null,
+      "sha256": "928489b00d7d89730fb34ecc02c723e2b94d26956165c023d568753534dabcd6"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/TaovCompanionPose.java",
+      "baselineBlob": null,
+      "sha256": "11ccef29330bbbf7f5157defe9c1b68eef96a4084401e109d768e04504e3c532"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponAddress.java",
+      "baselineBlob": null,
+      "sha256": "cc8280b5498ebc0d42a723852623900e1c810d8ea6c0d9fc12998c581c81e27f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponBinding.java",
+      "baselineBlob": null,
+      "sha256": "86966c79396b9e1342cb68dc936f7375159bca12d096711289a4fa705e12a6e4"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponCell.java",
+      "baselineBlob": null,
+      "sha256": "8522bd195664836253b9878f3fca0fca942405a3beebee39954d067b1c06b975"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponClick.java",
+      "baselineBlob": null,
+      "sha256": "f413c32f98e1ea6853291121452fa3b60352c7f61d1b9fc4d67e2592b63ef1d2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponClient.java",
+      "baselineBlob": null,
+      "sha256": "e75bb7beabfdec6b966ef964678e84dae893e55d50daf1eb5c6e302138183a94"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponDevice.java",
+      "baselineBlob": null,
+      "sha256": "f631091af4f564ff65ff18cab11ca4010beb44ebb9a2a75490e724b3ae76b2ac"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponEvents.java",
+      "baselineBlob": null,
+      "sha256": "3caf87af2f8fc33d4fdbd25e2a758e873b1b4acd753cf9ac64a0c2e84665ee51"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponHooks.java",
+      "baselineBlob": null,
+      "sha256": "726f3e8b14fd33577e47b0f096f246b7138802ecf94a95fe8a4768fa445ce5c2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponLayout.java",
+      "baselineBlob": null,
+      "sha256": "905532d2aa7471f68095702026fed6c42670aff3770c924900b7baae1cfba07e"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponMount.java",
+      "baselineBlob": null,
+      "sha256": "6c0f8ed52f9bdba3ee1bc5f7662b5c15d4b91da6dbcc30cf00b4c4bf9c0d95cf"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponNetwork.java",
+      "baselineBlob": null,
+      "sha256": "31dd0434935189c75eb6179fa18f7f24b771e5dd9bc779ff1ba556d816966c4a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponSetup.java",
+      "baselineBlob": null,
+      "sha256": "ad1d43a702e0672c398f67cba644df87933bc39b12ba82ece2fe0f5c6f7f5d10"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponSight.java",
+      "baselineBlob": null,
+      "sha256": "b939fd74ca715d26cd427e887c8b98a7e3df44ce1de760b8b9640ee197dd319e"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponSnapshot.java",
+      "baselineBlob": null,
+      "sha256": "ba00bcc7916538cbb8591f3363d9af06bd064245ef3061106c78721176ba7fec"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponStorage.java",
+      "baselineBlob": null,
+      "sha256": "d388e8733b30705d40d244e118e86d0daea633174a93e0939d07c52dacd0115c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/create/MixinContraptionWeapons.java",
+      "baselineBlob": null,
+      "sha256": "d99ed106128ed655c18045617eb13c4b4421651a119b7ce9cb3c505cb6aa5386"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/create/MixinMountedWeaponStorage.java",
+      "baselineBlob": null,
+      "sha256": "81252fe00a401f2e51f4ddcfef3ed5b99ae46dd3a0b688e33810ab0ce6cb76fc"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/create/MixinBlockEntityWeaponDirty.java",
+      "baselineBlob": null,
+      "sha256": "04c28d6507ebcc398cf1e5643fb9a5b13390a6b9cc1b237560db77f6f54bbc2c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/create/MixinContraptionWeaponClicks.java",
+      "baselineBlob": null,
+      "sha256": "3fc0d3c74df01a64864cbaf3ef7858ed83d86f1dd9abdd349638c2b9bf8e7da2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonCompanionWeapons.java",
+      "baselineBlob": null,
+      "sha256": "056658ebbdcf3d54906135433adaaaea70eb7349e468878bc03e2e18e18298af"
+    },
+    {
+      "path": "src/main/resources/mixins.radaraddon.json",
+      "baselineBlob": "a5c77115f99f7ab50853cb91c2f82beee6f62d67",
+      "sha256": "c6ca5c56b8624fb5aad42805a71a465db8e1e276ddf7e8277e464a942dc362db"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/create/MixinContraptionWeaponClientState.java",
+      "baselineBlob": null,
+      "sha256": "0c322f23beda39092745b35bb7550923e3afdbf1df3d172b0e27050786011dd0"
+    }
+  ],
+  "unchangedFetchedFiles": {
+    "src/main/java/com/yourname/radaraddon/compat/create/RadarCreateMovement.java": "5ac22fe1a340dc55a1551df5c0bc8ce2d6ff48c3",
+    "src/main/java/com/yourname/radaraddon/vs2/VS2ReflectionHelper.java": "eb68037f37c9faeb70f608bfb7745e102761fe3c",
+    "src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java": "c0c27b64c1e8d0724235022849329ae05a67bdd3"
+  },
+  "validation": "tools/ai/turret_weapons_20261213/bridge/check.py",
+  "remoteWrites": false,
+  "deployed": false,
+  "independentReviewCorrection": "Client-only handleBlockChange hook split; 17-side-target contract and rejected original candidate recorded in evidence/server-target-result.json"
+}

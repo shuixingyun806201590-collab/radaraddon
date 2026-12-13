@@ -1,0 +1,11 @@
+{
+  "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "path": "src/main/java/com/yourname/radaraddon/deadlystrike/DsShotReceipts.java",
+  "content": "package com.yourname.radaraddon.deadlystrike;\n\nimport com.yourname.radaraddon.deadlystrike.learn.*;\nimport java.util.UUID;\nimport net.minecraft.server.level.ServerLevel;\n\n/** Admission hook shared by mounted entities and logical rounds; never called for an intention. */\npublic final class DsShotReceipts {\n    private DsShotReceipts() {}\n\n    public static long admitted(ServerLevel level, long host, long target, UUID body, String weapon) {\n        if (level == null || host <= 0 || body == null) return 0;\n        long existing = DsLearnTrace.shot(body);\n        if (existing > 0) return DsLearnTrace.belongs(level, existing) ? existing : 0;\n        long shot = DsLearnTrace.bind(body, weapon, DsLearnGuide.NONE);\n        if (shot > 0) return shot;\n        DsLearnLease lease = DsLearnPilot.lease(level, host);\n        if (lease == null && DsLaunchContext.aiHost() != host) return 0;\n        if (lease == null) lease = DsLearnPilot.attach(level, host, level.getGameTime());\n        shot = DsLearnTrace.reserve(lease, level.getGameTime(), DsLearnGuide.NONE,\n                Math.max(0, target), weapon, host, Double.NaN);\n        if (shot > 0 && DsLearnTrace.confirm(shot, body)) return shot;\n        DsLearnTrace.abandon(shot);\n        return 0;\n    }\n}\n",
+  "encoding": "utf-8",
+  "sha": "80c94cb968cb7c4d466e6a576c1a24c913b06b49",
+  "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/863789e6b86a354ce432184222c224ae12f94d29/src/main/java/com/yourname/radaraddon/deadlystrike/DsShotReceipts.java",
+  "display_title": "DsShotReceipts.java"
+}
+

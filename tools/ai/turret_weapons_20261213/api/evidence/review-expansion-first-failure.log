@@ -1,0 +1,213 @@
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:7: error: cannot find symbol
+import com.yourname.radaraddon.vs2.VsShipCache;
+                                  ^
+  symbol:   class VsShipCache
+  location: package com.yourname.radaraddon.vs2
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:39: error: cannot find symbol
+    public static final int CAP = RcwsRoundBook.CAP;
+                                  ^
+  symbol:   variable RcwsRoundBook
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:45: error: cannot find symbol
+        return RcwsRoundBook.count(dim);
+               ^
+  symbol:   variable RcwsRoundBook
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:49: error: cannot find symbol
+        return RcwsRoundBook.canAccept(dim);
+               ^
+  symbol:   variable RcwsRoundBook
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:57: error: cannot find symbol
+        return RcwsRoundBook.occupy(dim, round);
+               ^
+  symbol:   variable RcwsRoundBook
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:61: error: cannot find symbol
+        RcwsRoundBook.unload(dim);
+        ^
+  symbol:   variable RcwsRoundBook
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:65: error: cannot find symbol
+        RcwsRoundBook.clearAll();
+        ^
+  symbol:   variable RcwsRoundBook
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:103: error: package com.yourname.radaraddon.deadlystrike does not exist
+        round.learnShot = com.yourname.radaraddon.deadlystrike.DsShotReceipts.admitted(
+                                                              ^
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:111: error: cannot find symbol
+            RcwsFireFx.cannonMuzzle(level, from, dir);
+            ^
+  symbol:   variable RcwsFireFx
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:128: error: cannot find symbol
+            live += RcwsRoundBook.count(dimOf(level));
+                    ^
+  symbol:   variable RcwsRoundBook
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:136: error: cannot find symbol
+        List<RcwsRound> all = RcwsRoundBook.list(dim);
+                              ^
+  symbol:   variable RcwsRoundBook
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:138: error: cannot find symbol
+        if (all.size() > RcwsRoundBook.TICK && (level.getGameTime() % 100L) == 0L) {
+                         ^
+  symbol:   variable RcwsRoundBook
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:140: error: cannot find symbol
+                    all.size() - RcwsRoundBook.TICK, dim);
+                                 ^
+  symbol:   variable RcwsRoundBook
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:142: error: cannot find symbol
+        List<RcwsRound> batch = RcwsRoundBook.take(dim, RcwsRoundBook.TICK);
+                                                        ^
+  symbol:   variable RcwsRoundBook
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:142: error: cannot find symbol
+        List<RcwsRound> batch = RcwsRoundBook.take(dim, RcwsRoundBook.TICK);
+                                ^
+  symbol:   variable RcwsRoundBook
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:147: error: cannot find symbol
+                RcwsRoundBook.remove(dim, round);
+                ^
+  symbol:   variable RcwsRoundBook
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:161: error: cannot find symbol
+                RcwsRoundBook.remove(dim, seg.round());
+                ^
+  symbol:   variable RcwsRoundBook
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:170: error: cannot find symbol
+            sendImpact(level, round, mc(round.pos), RcwsImpactPacket.EXPIRE);
+                                                                    ^
+  symbol:   variable EXPIRE
+  location: class RcwsImpactPacket
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:174: error: cannot find symbol
+            sendImpact(level, round, mc(round.pos), RcwsImpactPacket.EXPIRE);
+                                                                    ^
+  symbol:   variable EXPIRE
+  location: class RcwsImpactPacket
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:182: error: cannot find symbol
+            sendImpact(level, round, mc(p0), RcwsImpactPacket.EXPIRE);
+                                                             ^
+  symbol:   variable EXPIRE
+  location: class RcwsImpactPacket
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:208: error: cannot find symbol
+        Vec3 body = RcwsGuns.strikeLiving(level, p0, end, null, round.owner, dmg, bodies, round.learnShot);
+                    ^
+  symbol:   variable RcwsGuns
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:212: error: cannot find symbol
+                RcwsFireFx.cannonHit(level, body, false);
+                ^
+  symbol:   variable RcwsFireFx
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:214: error: cannot find symbol
+                RcwsFireFx.cannonHit(level, body, false);
+                ^
+  symbol:   variable RcwsFireFx
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:216: error: cannot find symbol
+            sendImpact(level, round, body, RcwsImpactPacket.BODY);
+                                                           ^
+  symbol:   variable BODY
+  location: class RcwsImpactPacket
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:221: error: cannot find symbol
+                RcwsGuns.chipSoft(level, p0, hit);
+                ^
+  symbol:   variable RcwsGuns
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:223: error: cannot find symbol
+                RcwsShellFlight.impact(level, round, hit);
+                ^
+  symbol:   variable RcwsShellFlight
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:225: error: cannot find symbol
+            byte kind = hit.kind() == WorldShipRayKind.SHIP ? RcwsImpactPacket.SHIP : RcwsImpactPacket.BLOCK;
+                                                                              ^
+  symbol:   variable SHIP
+  location: class RcwsImpactPacket
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:225: error: cannot find symbol
+            byte kind = hit.kind() == WorldShipRayKind.SHIP ? RcwsImpactPacket.SHIP : RcwsImpactPacket.BLOCK;
+                                                                                                      ^
+  symbol:   variable BLOCK
+  location: class RcwsImpactPacket
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:230: error: cannot find symbol
+        if (round.weapon == RcwsRound.CANNON && round.prox && round.age > 2 && RcwsShellFlight.prox(level, round, p1)) {
+                                                                               ^
+  symbol:   variable RcwsShellFlight
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:231: error: cannot find symbol
+            sendImpact(level, round, p1, RcwsImpactPacket.PROX);
+                                                         ^
+  symbol:   variable PROX
+  location: class RcwsImpactPacket
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:239: error: cannot find symbol
+            sendImpact(level, round, p1, RcwsImpactPacket.EXPIRE);
+                                                         ^
+  symbol:   variable EXPIRE
+  location: class RcwsImpactPacket
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:247: error: package com.yourname.radaraddon.sfx.hit does not exist
+        com.yourname.radaraddon.sfx.hit.HitSfxMaterial m = com.yourname.radaraddon.sfx.hit.HitSfxProbe.material(level, hit.blockPos(), null);
+                                       ^
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:247: error: package com.yourname.radaraddon.sfx.hit does not exist
+        com.yourname.radaraddon.sfx.hit.HitSfxMaterial m = com.yourname.radaraddon.sfx.hit.HitSfxProbe.material(level, hit.blockPos(), null);
+                                                                                          ^
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:250: error: cannot find symbol
+        net.minecraft.world.phys.Vec3 at = com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(level, hit.shipId(), hit.location());
+                                                                      ^
+  symbol:   class ShipAnchor
+  location: package com.yourname.radaraddon.vs2
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:256: error: package com.yourname.radaraddon.sfx.hit does not exist
+                com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_GENERIC, speedBpt(round), null,
+                                               ^
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:252: error: package com.yourname.radaraddon.sfx.hit does not exist
+        com.yourname.radaraddon.sfx.hit.HitSfxService.report(level, at,
+                                       ^
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:253: error: package com.yourname.radaraddon.sfx.hit does not exist
+                m == com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL ? com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN
+                                                    ^
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:253: error: package com.yourname.radaraddon.sfx.hit does not exist
+                m == com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL ? com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN
+                                                                                                           ^
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:254: error: package com.yourname.radaraddon.sfx.hit does not exist
+                        : com.yourname.radaraddon.sfx.hit.HitSfxKind.SURFACE, m,
+                                                         ^
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:255: error: package com.yourname.radaraddon.sfx.hit does not exist
+                round.weapon == RcwsRound.MG ? com.yourname.radaraddon.sfx.hit.HitSfxCaliber.SMALL : com.yourname.radaraddon.sfx.hit.HitSfxCaliber.MEDIUM,
+                                                                              ^
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:255: error: package com.yourname.radaraddon.sfx.hit does not exist
+                round.weapon == RcwsRound.MG ? com.yourname.radaraddon.sfx.hit.HitSfxCaliber.SMALL : com.yourname.radaraddon.sfx.hit.HitSfxCaliber.MEDIUM,
+                                                                                                                                    ^
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:257: error: package com.yourname.radaraddon.sfx.hit does not exist
+                dir, com.yourname.radaraddon.sfx.hit.HitSfxService.faceNormal(level, at, hit.blockPos(), dir));   // VFX-HIT-2 review 8.1-2: the struck face
+                                                    ^
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:268: error: cannot find symbol
+        for (VsShipCache.CachedShip ship : VsShipCache.queryAround(level, p0, reach, Double.NEGATIVE_INFINITY)) {
+                                           ^
+  symbol:   variable VsShipCache
+  location: class RcwsRoundService
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:268: error: package VsShipCache does not exist
+        for (VsShipCache.CachedShip ship : VsShipCache.queryAround(level, p0, reach, Double.NEGATIVE_INFINITY)) {
+                        ^
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:305: error: constructor RcwsShotPacket in class RcwsShotPacket cannot be applied to given types;
+        RcwsShotPacket pkt = new RcwsShotPacket(round.id, round.weapon, from,
+                             ^
+  required: no arguments
+  found:    int,byte,Vec3,float,float,float,long
+  reason: actual and formal argument lists differ in length
+/workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java:312: error: constructor RcwsImpactPacket in class RcwsImpactPacket cannot be applied to given types;
+        RcwsImpactPacket pkt = new RcwsImpactPacket(round.id, at, kind);
+                               ^
+  required: no arguments
+  found:    int,Vec3,byte
+  reason: actual and formal argument lists differ in length
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: /workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/client/bread/BreadHmgClient.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+46 errors

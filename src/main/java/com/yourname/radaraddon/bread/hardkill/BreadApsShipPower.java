@@ -19,6 +19,7 @@ import net.minecraftforge.fml.common.Mod;
 
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
+import com.yourname.radaraddon.contraption.weapon.ContraptionWeapons;
 
 /**
  * B2A-2 3.3a: an APS tops itself up from the six blocks next to it and, on a VS ship, from the ship's own batteries
@@ -38,6 +39,10 @@ public final class BreadApsShipPower {
 	/** Neighbours first, then (on a ship) the ship's batteries; nothing when already full. */
 	public static void refill(ServerLevel level, BlockPos pos, BreadApsBlockEntity be) {
 		if (room(be) <= 0) return;
+		if (ContraptionWeapons.active(level)) {
+			refillMounted(level, pos, be);
+			return;
+		}
 		pullNeighbours(level, pos, be);
 		if (room(be) <= 0) return;
 		Object ship = VsPhysics.shipAt(level, pos);
@@ -57,6 +62,50 @@ public final class BreadApsShipPower {
 			int got = take(e, budget, be);
 			budget -= got;
 			i++;
+		}
+	}
+
+	/** Captured neighbours/batteries, then the true parent ship. One bounded draw, never a local-world lookup. */
+	private static void refillMounted(ServerLevel level, BlockPos pos, BreadApsBlockEntity be) {
+		int budget = Math.min(BreadApsPower.DRAW_MAX, room(be));
+		int tried = 0;
+		java.util.Set<BlockEntity> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+		for (Direction d : Direction.values()) {
+			if (budget <= 0 || tried >= BreadApsPower.DRAW_BATTERIES) return;
+			BlockEntity n = ContraptionWeapons.blockEntity(level, pos.relative(d));
+			if (n == null || n instanceof BreadApsBlockEntity || !seen.add(n)) continue;
+			IEnergyStorage src = n.getCapability(ForgeCapabilities.ENERGY, d.getOpposite()).orElse(null);
+			if (src == null) src = n.getCapability(ForgeCapabilities.ENERGY, null).orElse(null);
+			if (src == null || !src.canExtract()) continue;
+			tried++;
+			int got = take(src, budget, be);
+			budget -= got;
+			if (got > 0) ContraptionWeapons.changed(n);
+		}
+		for (BlockEntity n : ContraptionWeapons.members(level, BlockEntity.class)) {
+			if (budget <= 0 || tried >= BreadApsPower.DRAW_BATTERIES) return;
+			if (n instanceof BreadApsBlockEntity || n.isRemoved() || !seen.add(n)) continue;
+			IEnergyStorage src = source(n);
+			if (src == null || src.getMaxEnergyStored() < BreadApsPower.BATTERY_MIN) continue;
+			tried++;
+			int got = take(src, budget, be);
+			budget -= got;
+			if (got > 0) ContraptionWeapons.changed(n);
+		}
+		Object ship = BreadApsFrame.ship(level, pos);
+		if (ship == null) return;
+		List<BlockPos> list = batteries(level, ship, VsPhysics.shipId(ship));
+		for (int i = 0; i < list.size() && budget > 0 && tried < BreadApsPower.DRAW_BATTERIES; ) {
+			BlockEntity n = ExistingBlockEntities.get(level, list.get(i));
+			IEnergyStorage src = n == null || n instanceof BreadApsBlockEntity ? null : source(n);
+			if (src == null) {
+				list.remove(i);
+				continue;
+			}
+			i++;
+			if (!seen.add(n)) continue;
+			tried++;
+			budget -= take(src, budget, be);
 		}
 	}
 

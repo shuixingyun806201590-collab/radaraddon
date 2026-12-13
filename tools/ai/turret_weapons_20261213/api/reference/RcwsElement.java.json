@@ -1,0 +1,6 @@
+{
+  "path": "src/main/java/com/yourname/radaraddon/client/rcws/RcwsElement.java",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "sha": "d76879cf4e912b6d8e9ade40557a2205405618b1",
+  "content": "package com.yourname.radaraddon.client.rcws;\n\n/** Things the RCWS screen may draw. Visibility per station and display mode: {@link RcwsScreenRules#visible}. */\npublic enum RcwsElement {\n    /** Right rail, block 1: gun ammo. */\n    AMMO_BLOCK,\n    /** Right rail, block 2: anti-tank missiles. */\n    MISSILE_BLOCK,\n    /** Right rail, block 3: F/L/G/N mode cells. */\n    MODE_BLOCK,\n    /** Right rail, block 4: IFF code cells. */\n    IFF_BLOCK,\n    /** Right rail, block 5: field-of-view steps and slew sensitivity. */\n    FOV_BLOCK,\n    /** Track box + \"TRK\" line on the locked ship. */\n    TRACK_BOX,\n    /** Lead ring, or \"无解\"/\"超射程\" beside the track box. */\n    LEAD,\n    /** Side labels on the azimuth tape (the boxed current bearing always shows). */\n    AZIMUTH_LABELS,\n    /** Numbers on the elevation scale (the scale and pointer always show). */\n    PITCH_LABELS,\n    /** 1/2/3 range marks under the reticle. */\n    RANGE_MARKS,\n    /** \"相对船头 / 俯仰\" lines next to the hull icon. */\n    HULL_TEXT\n}\n"
+}

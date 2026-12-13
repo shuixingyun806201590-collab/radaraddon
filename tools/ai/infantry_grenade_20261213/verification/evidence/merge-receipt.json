@@ -1,0 +1,193 @@
+{
+  "task": "INF-GRENADE",
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "integrationBranch": "integrate-sead-dead-20261210",
+  "featureBranch": "feat/infantry-grenades-20261213",
+  "pr": 51,
+  "prUrl": "https://github.com/shuixingyun806201590-collab/radaraddon/pull/51",
+  "startedUtc8": "2026-12-13 13:45:37",
+  "sourceCompletedUtc8": "2026-12-13 14:09:15",
+  "sourceBaseline": "0628258acf616c049fb0111a967ec58ce242ba57",
+  "preMergeIntegration": "0becd7f4687aaaa5a8e1953c3172afc05503582a",
+  "sourceCommit": "f86012d1e0d265f72b5c9fe6b2b8c5000a620449",
+  "evidenceCommit": "dc3fc69a6a3ca463fb5509f8c621065ba867aa2a",
+  "mergeCommit": "8723007515d3373b3faaee7d552a4a9eeca9c6b3",
+  "reviewedTree": "f2841a6603e9ef995e0581a84e6a03bae8de0297",
+  "mergedTree": "f2841a6603e9ef995e0581a84e6a03bae8de0297",
+  "mergedTreeEqualsReviewedTree": true,
+  "productionFiles": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignNetwork.java",
+      "blob": "cf8eece8f2ac09b8dc68c650efa48b0cfd065783",
+      "sha256": "e1c8a03174c30c2d0b8443151598b2842a8c2221f8c2c39e17e01abcc9819e21",
+      "bytes": 2766
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierBrainGoal.java",
+      "blob": "5d57c595915791b8942c2d207701e71ba48ed285",
+      "sha256": "86d036a69cf2812daae4393e49888ba95316c1ed8355adc6dd8594788af92d18",
+      "bytes": 76202
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierContent.java",
+      "blob": "e501345b5a0f7403d4a1256abff6c3d29610ff70",
+      "sha256": "de604007a948cc02b0b256222bc603e55c4f88a2222bda959b70ea103f0dd288",
+      "bytes": 3640
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeAttack.java",
+      "blob": "45ec3dc28591263c7ee8710819f455771828430c",
+      "sha256": "5d00721c6739cff7819b8d963ff8bb5bcc80a6940cb491218ba4de3667838ba0",
+      "bytes": 3942
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeBallistics.java",
+      "blob": "bdc5cabbfe461c4fa4431467b5735347b357552e",
+      "sha256": "d3f4cce167e3c167d16a655a83e32042a9c49dd17d458ce462fbfb414902e00c",
+      "bytes": 3540
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeBlast.java",
+      "blob": "ae2150823d7c337d62326ba06c80d0ac0880b236",
+      "sha256": "7bc830b5d4d91b9ae989a575887b8c145c66a1452d161d35ce09411f2b6ddecc",
+      "bytes": 1128
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeEntity.java",
+      "blob": "81e3b78b94e24951bba8082a121a06c297baa107",
+      "sha256": "4354e532aa7aff7184e8d1a5d9f8ad5fcfef17299c12ab1886670d0e6ee39bfe",
+      "bytes": 8339
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeGate.java",
+      "blob": "bbeb6846a84f79dbba15c314d24ee00afb56ff38",
+      "sha256": "ce0ff3dd73acd54e8b77720ec88f5ef2c0fc1767ecdf0c19af604e56e55417c0",
+      "bytes": 1264
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadePlan.java",
+      "blob": "e2fb6045e332fed95e7db63c91cf3454a7b0aa12",
+      "sha256": "d045cfb5e542afccde5fdf020eb63c297f6a9571082ae07ad6d7c8757f317cd7",
+      "bytes": 490
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadePose.java",
+      "blob": "8c8b838e3945fef250811ecc4878aee04b61010a",
+      "sha256": "6ce7282f1c116ba1dca3fe0578ffdebf1ec4b9996c02283f1d8d03590dcc07ce",
+      "bytes": 1701
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeRules.java",
+      "blob": "330a9397ff560cc1ea4606e7e6373b0145266fe4",
+      "sha256": "6e3a8600ae01081ff95feb902b33409e62371768fc0a7a8c607e10a7ce4adbf4",
+      "bytes": 1442
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeState.java",
+      "blob": "4d52c42958f7371ccaacc0cd0000523de20d4d2e",
+      "sha256": "ec0c74bd5ec458b075d9be5a5ad3f03c977701462cdb11ff9a71f354738fade1",
+      "bytes": 2577
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeThrow.java",
+      "blob": "632350d4a0efeea2d3df68704afc173c30c1e10e",
+      "sha256": "6f5e77e2e210265fdd9130429db840949830a124a44905ed6127abdee82ffad9",
+      "bytes": 9376
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeWorld.java",
+      "blob": "dc40d96bf9a086b65566d748ce595f5808752cd9",
+      "sha256": "cdb1840867025a10df0013d62b6e4d7106daeaa8881438b2964eb7c661bd1d98",
+      "bytes": 2488
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierMob.java",
+      "blob": "753a1a4b1cba886e42ebcc02800e7141fb62f9ff",
+      "sha256": "bed962abaa1b39469e1ee8dba346b1e05e6b1d0b111968b9fb03ccc4423bd0ac",
+      "bytes": 13559
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierPose.java",
+      "blob": "ee5eb6046a12c0e8282d60f7138c6e8dd827fec3",
+      "sha256": "b37cb451597ef11c1eb373cfa2bc96e3028b4b9126473272eab8dab2953d2abd",
+      "bytes": 6736
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierSquad.java",
+      "blob": "53efb30720d0738c74d595645c5b130c5901b32b",
+      "sha256": "f80cc905bcb9d06ce3554c5ad0fc57f2688bea4abd4fe370edef0eff9ca2f4c6",
+      "bytes": 11111
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/client/SiegeSoldierRenderer.java",
+      "blob": "b818439d150c9f11bb6431a73bbc56f596ae12ec",
+      "sha256": "d43385726abb0390c9dd37011c3f92b3cf3f43b4fd10c058cb5288b952df429e",
+      "bytes": 16970
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/client/SoldierClient.java",
+      "blob": "59faff2d78432c3fde1824985e329336ee4a2499",
+      "sha256": "c3df8acabf7a7755648600ab8ceacd7567c2306d610c91e79fd8a2ae7d09d5a0",
+      "bytes": 1526
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/client/SoldierGrenadeRenderer.java",
+      "blob": "f507aff494e82964dc7fecfa5acd3ca243ffd29f",
+      "sha256": "01569e291f7ff07d9d08004b6d2cce8e14b2b225abd2b6e9c646ae6f3b722dff",
+      "bytes": 3143
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/client/SoldierRigRenderer.java",
+      "blob": "ff394f006ddba7f49dae6d5f5d522688203fc4cd",
+      "sha256": "4cd718574825f4e857cf97c12ad8fe40d83a0aa9ee6a89bd2064444180c1131d",
+      "bytes": 23379
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/fleet/client/SamModels.java",
+      "blob": "747f0e28158860f80527f42c4c3b4568aa75e4b0",
+      "sha256": "de8838f77dab9c40a7cc82ea33bc0e96940983d58bc2c9e1cac45c3f2c7f211d",
+      "bytes": 10597
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/fleet/client/SamNode.java",
+      "blob": "9da32e837d8b6269b3e04851d99bbd91ef8bf0fa",
+      "sha256": "74a2b8a29dc70c233e09a93cc55f9c4ed9f75a7f5d109c5b79d81488bacd9348",
+      "bytes": 13471
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/sam_models/soldier_rifle_grenade.json",
+      "blob": "17c8d57f10134dca09023f128c32fa4e28d2236d",
+      "sha256": "715bc3cae6a4c4e89c3ebdd2b01279bc28039e784e4391bc37ed6801c6e78c43",
+      "bytes": 39553
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/sam_models/soldier_rifle_grenade_rig.json",
+      "blob": "189d4b2871c968557593ccd38baa7a1a8e294dad",
+      "sha256": "9652a783373fc12fe5e317c1a4bc5889147fb209bf859770e45e0645a03d0df9",
+      "bytes": 40137
+    }
+  ],
+  "verification": {
+    "independentSourceReview": "PASS",
+    "jointRealApiJavaUnits": 79,
+    "aiAdapterScenarios": 28,
+    "aiAdapterAssertions": 248,
+    "ballisticsAssertions": 19001,
+    "stateAssertions": 442,
+    "animationAssetChecks": 8715,
+    "animationRuleAssertions": 1210,
+    "realAttachmentFrames": 928,
+    "realAttachmentAssertions": 27040,
+    "realAttachmentMaxError": 0,
+    "fullForgeBuild": "BLOCKED: Gradle 8.1.1 wrapper download Network is unreachable; reobfJar/sealCores not reached",
+    "gameAndMultiplayer": "NOT_RUN",
+    "deployment": "NOT_RUN",
+    "releaseJarProduced": false
+  },
+  "remaining": [
+    "Original environment full reobfJar and sealCores",
+    "Client/server matched campaign protocol 19",
+    "Gameplay, VS collision, multiplayer visual timing, dedicated server and BSL validation"
+  ],
+  "scopeReleased": true
+}

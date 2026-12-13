@@ -9,6 +9,7 @@ import com.yourname.radaraddon.campaign.soldier.SoldierLod;
 import com.yourname.radaraddon.campaign.soldier.SoldierMob;
 import com.yourname.radaraddon.campaign.soldier.SoldierPeekView;
 import com.yourname.radaraddon.campaign.soldier.SoldierPose;
+import com.yourname.radaraddon.campaign.soldier.SoldierGrenadePose;
 import com.yourname.radaraddon.campaign.soldier.SoldierRig;
 import com.yourname.radaraddon.campaign.soldier.SoldierRigPlan;
 import com.yourname.radaraddon.campaign.soldier.SoldierRigState;
@@ -97,6 +98,9 @@ public final class SoldierRigRenderer {
         // review S2: also when the rig did not draw the frame before (a kind not ready after F3+T, a failed sample): its state is stale
         boolean first = dt < 0 || s.rig != null && SoldierRig.resumed(s.rig.drawnAge, age, dt);
         int want = s.clientPose(), before = s.clientBefore();
+        boolean grenade = SoldierGrenadeRenderer.active(s);
+        if (grenade && !SoldierGrenadeRenderer.ready(true)) return false;
+        if (grenade) { want = SoldierPose.THROW; kick = 0; }
         if (r.isUpper == null || r.isUpper.length != n || r.kind != kind) {
             r.isUpper = SamModels.soldierLayer(base, "spine");
             r.rests = SamModels.soldierRests(base);
@@ -134,7 +138,9 @@ public final class SoldierRigRenderer {
         float[] up = SoldierRigPlan.upperPick(kind, want, since, age, f[0], f[1]);
         int upperClip = (int) up[0];
         float upperTick = up[1];
-        r.flat = SoldierRig.flatStep(r.flat, want, dt, first);
+        if (grenade) upperTick = SoldierGrenadePose.clipTick(s.grenadeThrowAge(partial));
+        r.flat = grenade ? first ? 0 : Math.max(0, r.flat - Math.max(0, dt) / SoldierGrenadePose.DRAW)
+                : SoldierRig.flatStep(r.flat, want, dt, first);
         float target = SoldierRig.pelvisTarget(SoldierRigPlan.aims(upperClip), headYaw, bodyYaw);
         r.pelvisYaw = fresh ? target : SoldierBlend.approachYaw(r.pelvisYaw, target, dt, SoldierBlend.YAW_MAX, SoldierBlend.YAW_TAU);
         double[] fs = SoldierGait.local(dx, dz, r.pelvisYaw);
@@ -156,13 +162,15 @@ public final class SoldierRigRenderer {
         boolean stepping = dt > 0 ? Math.hypot(fs[0], fs[1]) / dt > SoldierPeekView.SIDE_MOVE : r.stepping;
         r.stepping = stepping;
         int lowerClip = SoldierRigPlan.lowerPeek(peekPose, r.carried, pv.peek ? stepping : moving, r.gaitClip, pv.peek, pv.count);
+        // Grenades use the server's standing release height. Keep carried so the previous crouch resumes afterwards.
+        if (grenade) lowerClip = SoldierRigPlan.STAND;
         // SOLDIER-ANIM2 (review r4 S3): a peek's settled stand / kneel is the stance a reload from it keeps
         if (pv.peek && peekPose == SoldierPose.AIM && !stepping) r.carried = SoldierRigPlan.stanceOf(lowerClip);
         // r8 (card review M2): a loop goes to a standing / kneeling clip only once that has been wanted a tick (an AI soldier's
         // one-frame flick run -> stand -> run is not two blends)
         if (SoldierRigPlan.loops(lowerClip) || !SoldierRigPlan.loops(r.lowerClip)) r.staticSince = Float.NaN;
         else if (Float.isNaN(r.staticSince)) r.staticSince = age;
-        lowerClip = SoldierRigPlan.settle(r.lowerClip, lowerClip, Float.isNaN(r.staticSince) ? 0 : age - r.staticSince);
+        if (!grenade) lowerClip = SoldierRigPlan.settle(r.lowerClip, lowerClip, Float.isNaN(r.staticSince) ? 0 : age - r.staticSince);
         // SOLDIER-ANIM-P (review: foot slip): the legs turn toward the movement (within +-55) so that it runs along the clip's
         // axis; held while standing (a planted foot must not pivot), none while lying (SoldierGait.legTarget); the gait's phase
         // then advances in the legs' own frame
@@ -187,8 +195,11 @@ public final class SoldierRigRenderer {
         r.lastUpperTick = upperTick;
         // the clips drawn (a kind's missing clip is low ready); the mesh is always the kind's hold model
         int lowerDrawn = SoldierRigPlan.clipFor(kind, lowerClip), upperDrawn = SoldierRigPlan.clipFor(kind, upperClip);
+        if (grenade) upperDrawn = SoldierGrenadeRenderer.RIG_BLEND_KEY;
+        String upperModel = grenade ? SoldierGrenadeRenderer.RIG : SoldierRigPlan.model(kind, upperClip);
+        if (grenade && SamModels.soldierNodes(upperModel) != n) return false;
         if (!SamModels.sampleSoldier(SoldierRigPlan.model(kind, lowerClip), lowerTick, r.lower)
-                || !SamModels.sampleSoldier(SoldierRigPlan.model(kind, upperClip), upperTick, r.upper)) { READY[kind] = false; return false; }
+                || !SamModels.sampleSoldier(upperModel, upperTick, r.upper)) { READY[kind] = false; return false; }
         // each layer blends from what was last drawn when its clip changes, over its own length (SOLDIER-ANIM2)
         if (lowerDrawn != r.lowerClip) {
             if (r.lowerPrev != null) System.arraycopy(r.lower, 0, r.lowerPrev, 0, r.lower.length);   // the new target's motion starts here
@@ -206,6 +217,7 @@ public final class SoldierRigRenderer {
             r.lowerAt = age;
             r.lowerT = Math.min(SoldierRig.BLEND_CAP, Math.max(SoldierRig.blendTicks(r.lowerFrom, r.lower, r.isUpper, false, r.rests),
                     SoldierRigPlan.minBlend(kind, false, r.lowerClip, lowerDrawn)));
+            if (grenade) r.lowerT = Math.min(r.lowerT, SoldierGrenadePose.DRAW);
             r.lowerClip = lowerDrawn;
         }
         if (upperDrawn != r.upperClip) {
@@ -218,6 +230,7 @@ public final class SoldierRigRenderer {
             int t = Math.min(SoldierRig.BLEND_CAP, Math.max(SoldierRig.blendTicks(r.upperFrom, r.upper, r.isUpper, true, r.rests),
                     SoldierRigPlan.minBlend(kind, true, r.upperClip, upperDrawn)));
             r.upperT = upperDrawn == SoldierRigPlan.SIGNAL ? Math.min(t, SoldierRigPlan.SIGNAL_BLEND_MAX) : t;   // the hand sign holds >= 4 ticks
+            if (grenade) r.upperT = Math.min(r.upperT, SoldierGrenadePose.DRAW);   // hand reaches the belt before the item transfers
             r.upperClip = upperDrawn;
         }
         // review r8 S4 / card review M5: a gap (or a frame after one the rig did not draw) - drawn as it is, no blend carried over;
@@ -295,6 +308,7 @@ public final class SoldierRigRenderer {
         }
         boolean drawn = SamModels.drawSoldierRig(base, r.frame, level, SoldierLod.EDGE, pose, buffers, light, overlay);
         if (drawn && s.grenadier()) SiegeSoldierRenderer.uniform(true,r.frame,level,pose,buffers,light,overlay);
+        if (drawn) SoldierGrenadeRenderer.draw(s, base, r.frame, grenade, partial, level, pose, buffers, light, overlay);
         pose.popPose();
         if (drawn) r.drawnAge = age;
         return drawn;
@@ -305,3 +319,4 @@ public final class SoldierRigRenderer {
         BROKEN[kind] = true;
     }
 }
+

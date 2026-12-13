@@ -1,0 +1,6 @@
+{
+  "path": "src/main/java/com/yourname/radaraddon/rcws/RcwsGroundFrame.java",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "sha": "14cd49572a282c604855b3e7f5cb5aa3d8bd0c2e",
+  "content": "package com.yourname.radaraddon.rcws;\n\n/** A station that is not on a ship: block space is world space. */\npublic final class RcwsGroundFrame implements RcwsAimFrame {\n\n    public static final RcwsGroundFrame INSTANCE = new RcwsGroundFrame();\n\n    private RcwsGroundFrame() {}\n\n    @Override\n    public RcwsBallistics.Vec3d dirToWorld(RcwsBallistics.Vec3d local) {\n        return local;\n    }\n\n    @Override\n    public RcwsBallistics.Vec3d dirToLocal(RcwsBallistics.Vec3d world) {\n        return world;\n    }\n\n    @Override\n    public RcwsBallistics.Vec3d pointToWorld(RcwsBallistics.Vec3d yard) {\n        return yard;\n    }\n}\n"
+}

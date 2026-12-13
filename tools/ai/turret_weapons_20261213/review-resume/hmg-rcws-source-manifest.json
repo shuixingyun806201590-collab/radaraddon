@@ -1,0 +1,102 @@
+{
+  "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgAccess.java": {
+    "sha256": "eaa7b1cee8d593b757432b9896b000e358d47ddb27d351cea8ca9fb23cc7c83e",
+    "gitBlobSha": "4fccc55438536ad60fe6cc7c40ac82d0ca1cfcf3"
+  },
+  "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgAim.java": {
+    "sha256": "075bed5cfbd6fb74fc0e88884d4f25a8166fb2b8f599aadcb69097f9ebbe6e3b",
+    "gitBlobSha": "65110fe616017a4b9dac76bf196994d544732d36"
+  },
+  "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgAmmo.java": {
+    "sha256": "959fe56e9dda4a6a7931319859bb5fb8049aa68b767184e16919a72fb26e63c7",
+    "gitBlobSha": "b095c251e78565d485cd353361218ac952d085ed"
+  },
+  "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgContraptionDevice.java": {
+    "sha256": "4c5086a4d3275d3be62a11ec73766078df60dc81eefe3b1a4bdedffdd2c04c26",
+    "gitBlobSha": "4097e03dbecbb97116da6fb4f4e6ca6b4610bdc0"
+  },
+  "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgControl.java": {
+    "sha256": "adfc0bab4c4a3730a042c1255a96f9c5902db402ee6005b632f2e74b7afed342",
+    "gitBlobSha": "0898d611ded0d50e30072fd7f2487c19ae809916"
+  },
+  "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgFire.java": {
+    "sha256": "b142d4065d70a2b2d09f67a44a97abd1d8ecb9bd48776e2c297b39eec2a4696b",
+    "gitBlobSha": "456e59a83485dc0c5707ac413dc22b12b583563d"
+  },
+  "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgGun.java": {
+    "sha256": "be9813930d5b14e4cd635e29d6198a65fddeebba628597f1d5948c59a7655660",
+    "gitBlobSha": "9d7e4bfbca9de762a76c12f74bb9d6e7f7a08848"
+  },
+  "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgRules.java": {
+    "sha256": "492872d95d6e1a1ff7279a6479c1f2d1e9564680758b5fc69099e7bdc3f06579",
+    "gitBlobSha": "300fb7b4256f516aefbeb0cc4b02cebbf8779ada"
+  },
+  "src/main/java/com/yourname/radaraddon/bread/block/entity/Heavymachinegun2BlockEntity.java": {
+    "sha256": "1aa9d993cad22e1357d065607b3891143a93bdab6d30ec6a7f9139a68853ef75",
+    "gitBlobSha": "230895f03bb54b10627545abf355b8f5ce5812c7"
+  },
+  "src/main/java/com/yourname/radaraddon/bread/block/entity/Heavymachinegun3BlockEntity.java": {
+    "sha256": "0808305bd553ed8e9592717c78a6e2ec5822d45c2215bf41ca97960b02ca6478",
+    "gitBlobSha": "fc067db7823a9acd8ff1fd574008a41f1f3fcd72"
+  },
+  "src/main/java/com/yourname/radaraddon/bread/block/entity/HeavymachinegunBlockEntity.java": {
+    "sha256": "a4e8a392acccb2216274a71b373584ad2fa3a4c57f734054260ebb1bebd1fc18",
+    "gitBlobSha": "113ff99cc4b2452e61923030c4da60eb17552c5f"
+  },
+  "src/main/java/com/yourname/radaraddon/bread/entity/BreadHmgSeatEntity.java": {
+    "sha256": "2f7c082ff85ea78e272923803a1d9674705f4a151a3948b3774c364c50ac3300",
+    "gitBlobSha": "cd044af85992a4cfb8da2b0c202b0a69374eb8a3"
+  },
+  "src/main/java/com/yourname/radaraddon/bread/world/inventory/HeavymachinegunguiMenu.java": {
+    "sha256": "295e837a4cf99e1ea9878c2bcbf1da19023cc16721fd03cdc645be7890ceec37",
+    "gitBlobSha": "e786275efb285ed6bbe8354489cb1267e21bc661"
+  },
+  "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponAddress.java": {
+    "sha256": "cc8280b5498ebc0d42a723852623900e1c810d8ea6c0d9fc12998c581c81e27f",
+    "gitBlobSha": "53e46b0802c9f36f0b4d31861f001dcb950f8683"
+  },
+  "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponDevice.java": {
+    "sha256": "f631091af4f564ff65ff18cab11ca4010beb44ebb9a2a75490e724b3ae76b2ac",
+    "gitBlobSha": "a0fd407f5b2ded668d7180fa392fa6d63e795c15"
+  },
+  "src/main/java/com/yourname/radaraddon/rcws/MgRcwsBlock.java": {
+    "sha256": "06a25257a5546c2a871a8c09e7a97b25c93202edd1ba617ee6972740ad3da355",
+    "gitBlobSha": "19599545d98d4fdebdde0fd414f5d97aedeab32b"
+  },
+  "src/main/java/com/yourname/radaraddon/rcws/RcwsBallistics.java": {
+    "sha256": "00e915be8256fac70802ea6ed661fc1083b33e1d21cf206453ffcf3870b2c09e",
+    "gitBlobSha": "7eb1cf79a9dac2418926965b9b6c2ffda90ffbe7"
+  },
+  "src/main/java/com/yourname/radaraddon/rcws/RcwsContraptionDevice.java": {
+    "sha256": "22f627a3f59bbe6616ef3046113b53579de8e6e965138f1c6f200e4c2946207d",
+    "gitBlobSha": "f3df9037e974c9fd075ad4d0ab869a849d909611"
+  },
+  "src/main/java/com/yourname/radaraddon/rcws/RcwsContraptionFrame.java": {
+    "sha256": "5bca6f1cc11cb8c8fb1d4a75fa7eafb2a33eca4a722bcd9e1e54f3c03a043667",
+    "gitBlobSha": "e87aa8b5b1d3f2392ec11ad17e6bd293026397b7"
+  },
+  "src/main/java/com/yourname/radaraddon/rcws/RcwsMountPose.java": {
+    "sha256": "54e9ff4e958a3a28a4376a675af279b93b21470823c940966b901222973743fc",
+    "gitBlobSha": "cfb70844af1552b969dcd49936a2996fd21d9741"
+  },
+  "src/main/java/com/yourname/radaraddon/rcws/RcwsRound.java": {
+    "sha256": "d1aaec507d9ea312946847c55057f28ec140def302782e5c31cecc7e817e9b96",
+    "gitBlobSha": "1711be79c0e3c5e6a38c6a5e6a318fc8fa0469ef"
+  },
+  "src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java": {
+    "sha256": "b91ff9cc922d15cd1964d89b4c8ad1fc1d21e0aa783ac530608fb0f518bfe875",
+    "gitBlobSha": "3737f343cb523519953ab69c18d76bbc7e18146c"
+  },
+  "src/main/java/com/yourname/radaraddon/rcws/RcwsRoundSim.java": {
+    "sha256": "b1c52b9e6c32ce73d915ed96a974bd69b65df4ccfb6998fda208e5737b478f82",
+    "gitBlobSha": "ff4ae5dae4865464b3be7bd8e6c35c014044d94a"
+  },
+  "src/main/java/com/yourname/radaraddon/rcws/RcwsStationBlockEntity.java": {
+    "sha256": "5ec2476a84863c36b9104b3a229a43a02b3ef0dacea95e32d12d2b9d42e80dc5",
+    "gitBlobSha": "a7bbc032214c5122e93fcd896b802673a1f4589f"
+  },
+  "src/main/java/com/yourname/radaraddon/rcws/RcwsStationKey.java": {
+    "sha256": "6d66c563a2c32c82d6a5986037e762377d91d8999dada8806e9145bf46a38479",
+    "gitBlobSha": "4cb8515067fa106086045d140c229dbac689581d"
+  }
+}

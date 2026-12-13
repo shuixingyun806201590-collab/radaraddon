@@ -96,7 +96,7 @@ public final class BreadHmgClient {
 			if (!seated()) return;
 			Minecraft mc = Minecraft.getInstance();
 			if (!(mc.player.getVehicle() instanceof BreadHmgSeatEntity seat)) return;
-			if (!(mc.level.getBlockEntity(seat.gun()) instanceof com.yourname.radaraddon.bread.block.entity.HeavymachinegunBlockEntity gun)) return;
+			if (!(seat.weapon() instanceof com.yourname.radaraddon.bread.block.entity.HeavymachinegunBlockEntity gun)) return;
             int spare=(BreadHmgAmmo.boxes(gun)+BreadHmgAmmo.boxes(mc.player.getInventory()))*BreadHmgRules.BELT;
             String text = "弹链 " + gun.belt() + " / " + BreadHmgRules.BELT + " · 备弹 " + spare;
 			event.getGuiGraphics().drawString(mc.font, Component.literal(text), event.getWindow().getGuiScaledWidth() / 2 - mc.font.width(text) / 2, event.getWindow().getGuiScaledHeight() - 50, 0xFFFFFF);
@@ -108,3 +108,4 @@ public final class BreadHmgClient {
 		@Override public boolean conflicts(IKeyConflictContext other) { return false; }
 	}
 }
+

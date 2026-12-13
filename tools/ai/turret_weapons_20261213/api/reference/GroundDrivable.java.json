@@ -1,0 +1,6 @@
+{
+  "path": "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundDrivable.java",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "sha": "e4ad0bdc2dd3f218da768ef4590551b02f84dc7d",
+  "content": "package com.yourname.radaraddon.ai.ground.tac;\n\n/**\n * GV-4 L6: \"can the hull stand here\" for the firing-position search, answered by the GV-2 map ({@code GroundNavMap.clear8At ≥ clearNeed8};\n * an unbuilt chunk = false) in the game and the bench alike. Top-level interface.\n */\npublic interface GroundDrivable {\n\tboolean drivable(double x, double z);\n}\n"
+}

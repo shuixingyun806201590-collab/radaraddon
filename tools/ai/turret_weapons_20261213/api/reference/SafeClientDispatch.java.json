@@ -1,0 +1,7 @@
+{
+  "path": "src/main/java/com/yourname/radaraddon/network/SafeClientDispatch.java",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "sha": "22ef95c44ca3b50b3a1a430aafdd19c084a9c27f",
+  "content": "package com.yourname.radaraddon.network;\n\nimport net.minecraftforge.api.distmarker.Dist;\nimport net.minecraftforge.fml.loading.FMLEnvironment;\nimport org.apache.logging.log4j.LogManager;\nimport org.apache.logging.log4j.Logger;\n\n/** Dedicated-server safe: reflect into client hooks without packet constant-pool client refs. */\npublic final class SafeClientDispatch {\n\n    private static final Logger LOGGER = LogManager.getLogger();\n    public static final String HOOKS = \"com.yourname.radaraddon.client.ClientPacketHooks\";\n\n    private SafeClientDispatch() {}\n\n    public static void run(String method, Class<?> argType, Object arg) {\n        run(HOOKS, method, argType, arg);\n    }\n\n    public static void run(String hooksClass, String method, Class<?> argType, Object arg) {\n        if (FMLEnvironment.dist != Dist.CLIENT) return;\n        try {\n            Class.forName(hooksClass).getMethod(method, argType).invoke(null, arg);\n        } catch (Throwable t) {\n            LOGGER.error(\"[RadarAddon] Client hook {}.{} failed\", hooksClass, method, t);\n        }\n    }\n}\n"
+}
+

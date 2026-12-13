@@ -36,6 +36,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
+import com.yourname.radaraddon.contraption.weapon.ContraptionWeapons;
 
 /**
  * Vehicle APS launcher (aps_type_{1,2,3}_{green,sand}). Bread 2.7.0 states (facing, powered) and properties; switching
@@ -179,7 +180,7 @@ public class BreadApsLauncherBlock extends Block implements EntityBlock {
 		boolean ammo = held.is(MianbaosModernwarfareModItems.AP_SAMMO.get());
 		boolean toggleBySneak = held.isEmpty() && player.isShiftKeyDown();
 		if (held.isEmpty() && !player.isShiftKeyDown()) {
-			if (!level.isClientSide() && level.getBlockEntity(pos) instanceof BreadApsBlockEntity be) {
+			if (!level.isClientSide() && ContraptionWeapons.blockEntity(level, pos) instanceof BreadApsBlockEntity be) {
 				status(player, state, be);
 			}
 			return InteractionResult.sidedSuccess(level.isClientSide());
@@ -187,7 +188,7 @@ public class BreadApsLauncherBlock extends Block implements EntityBlock {
 		if (!ammo && !toggleBySneak) {
 			return InteractionResult.PASS;
 		}
-		if (!(level instanceof ServerLevel server) || !(level.getBlockEntity(pos) instanceof BreadApsBlockEntity be)) {
+		if (!(level instanceof ServerLevel server) || !(ContraptionWeapons.blockEntity(level, pos) instanceof BreadApsBlockEntity be)) {
 			return InteractionResult.SUCCESS;
 		}
 		if (ammo) {
@@ -199,6 +200,10 @@ public class BreadApsLauncherBlock extends Block implements EntityBlock {
 	}
 
 	private void reload(BlockState state, Player player, ItemStack held, BreadApsBlockEntity be) {
+		if (be.getLevel() instanceof ServerLevel level) {
+			com.yourname.radaraddon.ai.ground.secondary.GroundTankAps.active(be, level.getGameTime());
+			state = be.getBlockState();
+		}
 		if (state.getValue(POWERED)) {
 			player.displayClientMessage(Component.translatable("message.radaraddon.bread_aps.reload_off_first"), true);
 			return;
@@ -218,8 +223,13 @@ public class BreadApsLauncherBlock extends Block implements EntityBlock {
 
 	/** On needs rounds and a base of the same colour directly below; off always works. */
 	void toggle(ServerLevel level, BlockPos pos, BlockState state, BreadApsBlockEntity be, Player player) {
+		if (com.yourname.radaraddon.ai.ground.secondary.GroundTankAps.active(be, level.getGameTime())) {
+			if (player != null) status(player, state, be);
+			return;
+		}
+		state = ContraptionWeapons.state(level, pos);
 		if (state.getValue(POWERED)) {
-			level.setBlock(pos, state.setValue(POWERED, false), 3);
+			ContraptionWeapons.setState(level, pos, state.setValue(POWERED, false), 3);
 			be.resetHead();
 			BreadApsEngage.play(level, pos, "aps_off", 1.0F);
 			return;
@@ -233,19 +243,24 @@ public class BreadApsLauncherBlock extends Block implements EntityBlock {
 			}
 			return;
 		}
-		boolean base = level.getBlockState(pos.below()).getBlock() instanceof BreadApsBaseBlock b && b.color() == color;
+		boolean base = ContraptionWeapons.state(level, pos.below()).getBlock() instanceof BreadApsBaseBlock b && b.color() == color;
 		if (!base || be.rounds() <= 0) {
 			if (player != null) {
 				player.displayClientMessage(Component.translatable(base ? "message.radaraddon.bread_aps.no_rounds" : "message.radaraddon.bread_aps.no_base"), true);
 			}
 			return;
 		}
-		level.setBlock(pos, state.setValue(POWERED, true), 3);
+		ContraptionWeapons.setState(level, pos, state.setValue(POWERED, true), 3);
 		BreadApsEngage.play(level, pos, "aps_on", 1.0F);
 	}
 
 	/** Action bar: "power x / 40000 FE, n rounds, on / off". */
 	public static void status(Player player, BlockState state, BreadApsBlockEntity be) {
+		if (be.getLevel() instanceof ServerLevel level && com.yourname.radaraddon.ai.ground.secondary.GroundTankAps.active(be, level.getGameTime())) {
+			player.displayClientMessage(Component.translatable("message.radaraddon.bread_aps.ai_status", be.cooldown(), be.rounds(), be.energy()), true);
+			return;
+		}
+		state = be.getBlockState();
 		player.displayClientMessage(Component.translatable("message.radaraddon.bread_aps.status", be.energy(), BreadApsPower.CAPACITY, be.rounds(),
 				Component.translatable(state.getValue(POWERED) ? "message.radaraddon.bread_aps.on" : "message.radaraddon.bread_aps.off")), true);
 	}

@@ -1,0 +1,6 @@
+{
+  "path": "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundMode.java",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "sha": "180ae18dbb2533acb5044ed720f9add0a0311d3d",
+  "content": "package com.yourname.radaraddon.ai.ground.tac;\n\n/** GV-4 L6: what the AI tank is doing (GroundPlanner); the label is what the debug command and the replay show. Top-level enum, never switched on. */\npublic enum GroundMode {\n\tIDLE(\"待机\"),\n\tPATROL(\"巡逻\"),\n\tMARCH(\"行军\"),\n\tFOLLOW(\"编队跟随\"),\n\tCLOSE(\"接敌\"),\n\tENGAGE(\"交战\"),\n\tSCOOT(\"换位\"),\n\tFLANK(\"包抄\"),\n\tHOLD(\"原地死战\"),\n\tSEARCH(\"搜索\"),\n\t/** GV-11: track broken, the crew fixes it (smoke first when the threat sees the hull); the turret keeps fighting. */\n\tREPAIR(\"抢修履带\"),\n\t/** GV-11: badly hurt under fire: smoke toward the threat, withdraw to terrain cover, then re-engage. */\n\tBREAK(\"脱离接触\");\n\n\tpublic final String label;\n\n\tGroundMode(String label) {\n\t\tthis.label = label;\n\t}\n}\n"
+}

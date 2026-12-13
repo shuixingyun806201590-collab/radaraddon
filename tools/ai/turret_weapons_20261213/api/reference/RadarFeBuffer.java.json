@@ -1,0 +1,6 @@
+{
+  "path": "src/main/java/com/yourname/radaraddon/energy/RadarFeBuffer.java",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "sha": "0a9c837d61f1bade95ec63e0b07ee4e819553f99",
+  "content": "package com.yourname.radaraddon.energy;\n\nimport net.minecraft.util.Mth;\nimport net.minecraftforge.energy.EnergyStorage;\n\n/**\n * 可回写能量缓冲。必须独立顶层类：挂在 BE 上的 {@code FeBuffer} 匿名子类会 CNF。\n */\npublic final class RadarFeBuffer extends EnergyStorage {\n\tprivate final Runnable onChange;\n\n\tpublic RadarFeBuffer(int capacity, int maxReceive, int maxExtract, Runnable onChange) {\n\t\tsuper(capacity, maxReceive, maxExtract);\n\t\tthis.onChange = onChange;\n\t}\n\n\tpublic void setStored(int v) {\n\t\tthis.energy = Mth.clamp(v, 0, capacity);\n\t}\n\n\t@Override\n\tpublic int receiveEnergy(int maxReceive, boolean simulate) {\n\t\tint n = super.receiveEnergy(maxReceive, simulate);\n\t\tif (n > 0 && !simulate && onChange != null) {\n\t\t\tonChange.run();\n\t\t}\n\t\treturn n;\n\t}\n}\n"
+}

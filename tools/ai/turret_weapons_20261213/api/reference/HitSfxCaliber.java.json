@@ -1,0 +1,11 @@
+{
+  "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "path": "src/main/java/com/yourname/radaraddon/sfx/hit/HitSfxCaliber.java",
+  "content": "package com.yourname.radaraddon.sfx.hit;\n\n/** SFX-HIT-1: calibre class. SMALL = rifles / machine guns, MEDIUM = autocannon (<= 40 mm), LARGE = big cannon / naval / tank. Wire id = ordinal. */\npublic enum HitSfxCaliber {\n\tSMALL, MEDIUM, LARGE;\n\n\tpublic String id() { return name().toLowerCase(java.util.Locale.ROOT); }\n\n\tpublic int priority() { return ordinal(); }\n\n\tpublic static HitSfxCaliber byId(int id) {\n\t\tHitSfxCaliber[] v = values();\n\t\treturn id >= 0 && id < v.length ? v[id] : null;\n\t}\n}\n",
+  "encoding": "utf-8",
+  "sha": "f4251adc0282739037e8f454eab435e66c8c9a32",
+  "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/863789e6b86a354ce432184222c224ae12f94d29/src/main/java/com/yourname/radaraddon/sfx/hit/HitSfxCaliber.java",
+  "display_title": "HitSfxCaliber.java"
+}
+

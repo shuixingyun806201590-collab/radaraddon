@@ -1,0 +1,7 @@
+{
+  "content": "package com.yourname.radaraddon.vs2;\n\nimport net.minecraft.core.BlockPos;\nimport net.minecraft.core.Direction;\nimport net.minecraft.world.phys.BlockHitResult;\nimport net.minecraft.world.phys.Vec3;\n\nimport javax.annotation.Nullable;\n\n/** 射线落点。独立顶层 record，禁止塞回 {@link WorldShipRayClip}。 */\npublic record WorldShipRayHit(Vec3 location, WorldShipRayKind kind, long shipId, @Nullable BlockPos blockPos) {\n\n\tpublic boolean miss() {\n\t\treturn kind == WorldShipRayKind.MISS;\n\t}\n\n\tpublic BlockHitResult toBlockHit() {\n\t\tif (kind == WorldShipRayKind.MISS) {\n\t\t\tVec3 d = location;\n\t\t\treturn BlockHitResult.miss(d, Direction.DOWN, BlockPos.containing(d));\n\t\t}\n\t\tBlockPos bp = blockPos != null ? blockPos : BlockPos.containing(location);\n\t\treturn new BlockHitResult(location, Direction.UP, bp, false);\n\t}\n}\n",
+  "encoding": "utf-8",
+  "sha": "fcdf31c62dfce66be943b0bc9747041083a6b1c8",
+  "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/0628258acf616c049fb0111a967ec58ce242ba57/src/main/java/com/yourname/radaraddon/vs2/WorldShipRayHit.java",
+  "display_title": "WorldShipRayHit.java"
+}

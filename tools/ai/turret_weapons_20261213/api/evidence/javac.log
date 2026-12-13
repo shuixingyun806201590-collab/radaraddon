@@ -1,0 +1,4 @@
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: /workspace/scratch/b77c4cd2036e/radaraddon-turret-weapons-20261213/src/main/java/com/yourname/radaraddon/client/bread/BreadHmgClient.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.

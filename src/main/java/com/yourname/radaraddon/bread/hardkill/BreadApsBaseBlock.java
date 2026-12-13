@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.bread.hardkill;
 
+import com.yourname.radaraddon.contraption.weapon.ContraptionWeapons;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.Containers;
@@ -94,8 +96,8 @@ public class BreadApsBaseBlock extends Block implements EntityBlock {
 		if (hand != net.minecraft.world.InteractionHand.MAIN_HAND || !player.getItemInHand(hand).isEmpty() || player.isShiftKeyDown()) {
 			return net.minecraft.world.InteractionResult.PASS;
 		}
-		BlockState top = level.getBlockState(pos.above());
-		if (!(top.getBlock() instanceof BreadApsLauncherBlock) || !(level.getBlockEntity(pos.above()) instanceof BreadApsBlockEntity be)) {
+		BlockState top = ContraptionWeapons.state(level, pos.above());
+		if (!(top.getBlock() instanceof BreadApsLauncherBlock) || !(ContraptionWeapons.blockEntity(level, pos.above()) instanceof BreadApsBlockEntity be)) {
 			return net.minecraft.world.InteractionResult.PASS;
 		}
 		if (!level.isClientSide()) {

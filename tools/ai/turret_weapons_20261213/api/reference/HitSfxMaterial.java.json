@@ -1,0 +1,11 @@
+{
+  "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "path": "src/main/java/com/yourname/radaraddon/sfx/hit/HitSfxMaterial.java",
+  "content": "package com.yourname.radaraddon.sfx.hit;\n\n/** SFX-HIT-1: impact material. Wire id = ordinal (protocol hitsfx 1). */\npublic enum HitSfxMaterial {\n\tSTEEL, WOOD, EARTH, WATER, CONCRETE;\n\n\tpublic String id() { return name().toLowerCase(java.util.Locale.ROOT); }\n\n\tpublic static HitSfxMaterial byId(int id) {\n\t\tHitSfxMaterial[] v = values();\n\t\treturn id >= 0 && id < v.length ? v[id] : null;\n\t}\n}\n",
+  "encoding": "utf-8",
+  "sha": "24e68a34953b08b2df8b00b366211e010eb12a0e",
+  "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/863789e6b86a354ce432184222c224ae12f94d29/src/main/java/com/yourname/radaraddon/sfx/hit/HitSfxMaterial.java",
+  "display_title": "HitSfxMaterial.java"
+}
+

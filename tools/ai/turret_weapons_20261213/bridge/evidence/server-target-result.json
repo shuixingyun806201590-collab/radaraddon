@@ -1,0 +1,244 @@
+{
+  "status": "PASS",
+  "candidateSource": {
+    "failures": [],
+    "checks": [
+      {
+        "mixin": "create.MixinContraptionWeapons",
+        "callback": "radaraddon$weaponsTick",
+        "selectors": [
+          "tick",
+          "m_8119_"
+        ],
+        "side": "CLIENT",
+        "require": 1,
+        "matched": [
+          "tick"
+        ]
+      },
+      {
+        "mixin": "create.MixinContraptionWeapons",
+        "callback": "radaraddon$weaponsTick",
+        "selectors": [
+          "tick",
+          "m_8119_"
+        ],
+        "side": "DEDICATED_SERVER",
+        "require": 1,
+        "matched": [
+          "tick"
+        ]
+      },
+      {
+        "mixin": "create.MixinContraptionWeapons",
+        "callback": "radaraddon$weaponsAttach",
+        "selectors": [
+          "setContraption"
+        ],
+        "side": "CLIENT",
+        "require": 1,
+        "matched": [
+          "setContraption"
+        ]
+      },
+      {
+        "mixin": "create.MixinContraptionWeapons",
+        "callback": "radaraddon$weaponsAttach",
+        "selectors": [
+          "setContraption"
+        ],
+        "side": "DEDICATED_SERVER",
+        "require": 1,
+        "matched": [
+          "setContraption"
+        ]
+      },
+      {
+        "mixin": "create.MixinContraptionWeapons",
+        "callback": "radaraddon$weaponsRead",
+        "selectors": [
+          "readAdditional"
+        ],
+        "side": "CLIENT",
+        "require": 1,
+        "matched": [
+          "readAdditional"
+        ]
+      },
+      {
+        "mixin": "create.MixinContraptionWeapons",
+        "callback": "radaraddon$weaponsRead",
+        "selectors": [
+          "readAdditional"
+        ],
+        "side": "DEDICATED_SERVER",
+        "require": 1,
+        "matched": [
+          "readAdditional"
+        ]
+      },
+      {
+        "mixin": "create.MixinContraptionWeapons",
+        "callback": "radaraddon$weaponsSave",
+        "selectors": [
+          "writeAdditional"
+        ],
+        "side": "CLIENT",
+        "require": 1,
+        "matched": [
+          "writeAdditional"
+        ]
+      },
+      {
+        "mixin": "create.MixinContraptionWeapons",
+        "callback": "radaraddon$weaponsSave",
+        "selectors": [
+          "writeAdditional"
+        ],
+        "side": "DEDICATED_SERVER",
+        "require": 1,
+        "matched": [
+          "writeAdditional"
+        ]
+      },
+      {
+        "mixin": "create.MixinContraptionWeapons",
+        "callback": "radaraddon$weaponsDisassemble",
+        "selectors": [
+          "disassemble"
+        ],
+        "side": "CLIENT",
+        "require": 1,
+        "matched": [
+          "disassemble"
+        ]
+      },
+      {
+        "mixin": "create.MixinContraptionWeapons",
+        "callback": "radaraddon$weaponsDisassemble",
+        "selectors": [
+          "disassemble"
+        ],
+        "side": "DEDICATED_SERVER",
+        "require": 1,
+        "matched": [
+          "disassemble"
+        ]
+      },
+      {
+        "mixin": "create.MixinContraptionWeapons",
+        "callback": "radaraddon$weaponsState",
+        "selectors": [
+          "setBlock"
+        ],
+        "side": "CLIENT",
+        "require": 1,
+        "matched": [
+          "setBlock"
+        ]
+      },
+      {
+        "mixin": "create.MixinContraptionWeapons",
+        "callback": "radaraddon$weaponsState",
+        "selectors": [
+          "setBlock"
+        ],
+        "side": "DEDICATED_SERVER",
+        "require": 1,
+        "matched": [
+          "setBlock"
+        ]
+      },
+      {
+        "mixin": "create.MixinContraptionWeapons",
+        "callback": "radaraddon$weaponsRemove",
+        "selectors": [
+          "remove",
+          "m_142687_"
+        ],
+        "side": "CLIENT",
+        "require": 1,
+        "matched": [
+          "remove"
+        ]
+      },
+      {
+        "mixin": "create.MixinContraptionWeapons",
+        "callback": "radaraddon$weaponsRemove",
+        "selectors": [
+          "remove",
+          "m_142687_"
+        ],
+        "side": "DEDICATED_SERVER",
+        "require": 1,
+        "matched": [
+          "remove"
+        ]
+      },
+      {
+        "mixin": "create.MixinContraptionWeapons",
+        "callback": "radaraddon$weaponsClick",
+        "selectors": [
+          "handlePlayerInteraction"
+        ],
+        "side": "CLIENT",
+        "require": 1,
+        "matched": [
+          "handlePlayerInteraction"
+        ]
+      },
+      {
+        "mixin": "create.MixinContraptionWeapons",
+        "callback": "radaraddon$weaponsClick",
+        "selectors": [
+          "handlePlayerInteraction"
+        ],
+        "side": "DEDICATED_SERVER",
+        "require": 1,
+        "matched": [
+          "handlePlayerInteraction"
+        ]
+      },
+      {
+        "mixin": "create.MixinContraptionWeaponClientState",
+        "callback": "radaraddon$weaponClientState",
+        "selectors": [
+          "handleBlockChange"
+        ],
+        "side": "CLIENT",
+        "require": 1,
+        "matched": [
+          "handleBlockChange"
+        ]
+      }
+    ],
+    "sourceSha256": {
+      "src/main/resources/mixins.radaraddon.json": "c6ca5c56b8624fb5aad42805a71a465db8e1e276ddf7e8277e464a942dc362db",
+      "src/main/java/com/yourname/radaraddon/mixin/create/MixinContraptionWeapons.java": "d99ed106128ed655c18045617eb13c4b4421651a119b7ce9cb3c505cb6aa5386",
+      "src/main/java/com/yourname/radaraddon/mixin/create/MixinContraptionWeaponClientState.java": "0c322f23beda39092745b35bb7550923e3afdbf1df3d172b0e27050786011dd0"
+    }
+  },
+  "oldCandidate": "9cbde1855dd2cdbb6f7dd955442f375d5f6edfae",
+  "expectedOldFailure": {
+    "mixin": "create.MixinContraptionWeapons",
+    "callback": "radaraddon$weaponsClientState",
+    "selectors": [
+      "handleBlockChange"
+    ],
+    "side": "DEDICATED_SERVER",
+    "require": 1,
+    "matched": []
+  },
+  "upstream": {
+    "repository": "Creators-of-Create/Create",
+    "ref": "d39f89983a6c36dcacda6635c2094c826703ed49",
+    "path": "src/main/java/com/simibubi/create/content/contraptions/AbstractContraptionEntity.java",
+    "sha": "e9ffc950eb5a21b2ddceffefaa124897ca87fa81"
+  },
+  "forgeLoaderSha256": "ed24dc77caa01a715021b0f47217ba46296949ea6b92046986c1be0573f0a93a",
+  "forgeLoaderPath": "/workspace/scratch/20230d39fc63/validation-runtime/fmlloader.jar",
+  "cleanerExcerptSha256": "f4b338d4e72a170bbd982b457f7a2755fd4c199114dc27a2fe4dfcb35244afc3",
+  "scope": "Source target/side contract; not native Mixin application or server boot",
+  "harnessSha256": "31fc1a3b4090d6836c1c435cc5756a4eea86ea5f9e02277c89cb46439829d87b",
+  "scriptSha256": "508561a12d276570da667f9da5254deda61f28128314cfcd9d11ed185194bf13"
+}

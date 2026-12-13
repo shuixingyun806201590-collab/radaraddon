@@ -1,0 +1,7 @@
+build*/
+__pycache__/
+*.class
+*.pyc
+
+# Keep any generated animation verification logs with the task evidence.
+!*/evidence/*.log

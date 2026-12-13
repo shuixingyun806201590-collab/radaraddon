@@ -84,21 +84,18 @@ public class MgRcwsBlock extends Block implements EntityBlock {
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
                                  BlockHitResult hit) {
         ItemStack stack = player.getItemInHand(hand);
-        ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
-        if (id == null) return InteractionResult.PASS;
-        String ns = id.getNamespace();
-        if (!"radaraddon".equals(ns) && !"mianbaos_modernwarfare".equals(ns)) return InteractionResult.PASS;
-        if (!"ammobox_1".equals(id.getPath())) return InteractionResult.PASS;
+        if (!isAmmoBox(stack)) return InteractionResult.PASS;
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (!(level instanceof ServerLevel sl)) return InteractionResult.PASS;
         if (!(ExistingBlockEntities.sensorAt(sl, pos) instanceof RcwsStationBlockEntity station) || station.heavy()) {
             return InteractionResult.PASS;
         }
         if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
-        int max = stack.getMaxDamage();
-        int left = max > 0 ? max - stack.getDamageValue() : 100;
-        if (left < 1) left = max > 0 ? max : 100;
-        int rounds = left * RcwsStationBlockEntity.MG_BOX / Math.max(1, max > 0 ? max : 100);
+        int rounds = boxRounds(stack);
+        if (rounds <= 0) {
+            sp.displayClientMessage(Component.literal("§e弹箱已经用空"), true);
+            return InteractionResult.CONSUME;
+        }
         if (!station.loadGun(rounds)) {
             sp.displayClientMessage(Component.literal("§e弹箱还没打完"), true);
             return InteractionResult.CONSUME;
@@ -106,5 +103,21 @@ public class MgRcwsBlock extends Block implements EntityBlock {
         if (!sp.getAbilities().instabuild) stack.shrink(1);
         sp.displayClientMessage(Component.literal("§a机枪已装填 " + station.gunAmmo() + " 发"), true);
         return InteractionResult.CONSUME;
+    }
+
+    public static boolean isAmmoBox(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        return id != null && ("radaraddon".equals(id.getNamespace()) || "mianbaos_modernwarfare".equals(id.getNamespace()))
+                && "ammobox_1".equals(id.getPath());
+    }
+
+    /** World and captured stations consume the same remaining contents, including an empty damaged box. */
+    public static int boxRounds(ItemStack stack) {
+        if (!isAmmoBox(stack)) return 0;
+        int max = stack.getMaxDamage();
+        if (max <= 0) return RcwsStationBlockEntity.MG_BOX;
+        long left = Math.max(0L, Math.min((long) max, (long) max - stack.getDamageValue()));
+        return (int) (left * RcwsStationBlockEntity.MG_BOX / max);
     }
 }

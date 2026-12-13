@@ -1,0 +1,10 @@
+{
+  "status": "EXPECTED_FAILURE",
+  "oldCandidate": "9cbde1855dd2cdbb6f7dd955442f375d5f6edfae",
+  "oldBlob": "b4336e0a36b501050597ecc65e244c62735a2e27",
+  "method": "fire",
+  "oldExactMethodSha256": "5259ef717d85ab8ed7f7253555e143447fde827444fa89a81761321cca4decc4",
+  "compileExit": 0,
+  "behaviorExit": 1,
+  "expectedAssertion": "accepted feedback failure retains a full exception log"
+}

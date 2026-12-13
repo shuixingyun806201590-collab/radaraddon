@@ -1,0 +1,11 @@
+{
+  "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "path": "src/main/java/com/yourname/radaraddon/network/RcwsImpactPacket.java",
+  "content": "package com.yourname.radaraddon.network;\n\nimport java.util.function.Supplier;\nimport net.minecraft.network.FriendlyByteBuf;\nimport net.minecraft.world.phys.Vec3;\nimport net.minecraftforge.network.NetworkEvent;\n\n/** S2C: a round ended. kind: 0 block, 1 ship, 2 body, 3 prox, 4 expire. */\npublic final class RcwsImpactPacket {\n    public static final byte BLOCK = 0;\n    public static final byte SHIP = 1;\n    public static final byte BODY = 2;\n    public static final byte PROX = 3;\n    public static final byte EXPIRE = 4;\n\n    public final int roundId;\n    public final Vec3 at;\n    public final byte kind;\n\n    public RcwsImpactPacket(int roundId, Vec3 at, byte kind) {\n        this.roundId = roundId;\n        this.at = at == null ? Vec3.ZERO : at;\n        this.kind = kind;\n    }\n\n    public static void encode(RcwsImpactPacket p, FriendlyByteBuf buf) {\n        buf.writeVarInt(p.roundId);\n        buf.writeDouble(p.at.x);\n        buf.writeDouble(p.at.y);\n        buf.writeDouble(p.at.z);\n        buf.writeByte(p.kind);\n    }\n\n    public static RcwsImpactPacket decode(FriendlyByteBuf buf) {\n        return new RcwsImpactPacket(buf.readVarInt(),\n                new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble()), buf.readByte());\n    }\n\n    public static void handle(RcwsImpactPacket p, Supplier<NetworkEvent.Context> ctx) {\n        ctx.get().enqueueWork(() -> SafeClientDispatch.run(\n                \"com.yourname.radaraddon.client.rcws.RcwsTracerRenderer\", \"onImpact\", RcwsImpactPacket.class, p));\n        ctx.get().setPacketHandled(true);\n    }\n}\n",
+  "encoding": "utf-8",
+  "sha": "4d656896130ee95269ff77f8c0cba2040dbef217",
+  "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/863789e6b86a354ce432184222c224ae12f94d29/src/main/java/com/yourname/radaraddon/network/RcwsImpactPacket.java",
+  "display_title": "RcwsImpactPacket.java"
+}
+

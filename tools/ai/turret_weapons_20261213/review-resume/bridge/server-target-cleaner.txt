@@ -1,0 +1,40 @@
+Actual fmlloader.jar RuntimeDistCleaner.class bytecode excerpt; not a game run.
+Field org/objectweb/asm/tree/ClassNode.methods:Ljava/util/List;
+     344: invokeinterface #97,  1           // InterfaceMethod java/util/List.iterator:()Ljava/util/Iterator;
+     349: astore        8
+     351: aload         8
+     353: invokeinterface #101,  1          // InterfaceMethod java/util/Iterator.hasNext:()Z
+     358: ifeq          453
+     361: aload         8
+     363: invokeinterface #107,  1          // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+     368: checkcast     #154                // class org/objectweb/asm/tree/MethodNode
+     371: astore        9
+     373: aload_0
+     374: aload         9
+     376: getfield      #156                // Field org/objectweb/asm/tree/MethodNode.visibleAnnotations:Ljava/util/List;
+     379: getstatic     #18                 // Field DIST:Ljava/lang/String;
+     382: invokevirtual #24                 // Method remove:(Ljava/util/List;Ljava/lang/String;)Z
+     385: ifeq          450
+     388: getstatic     #28                 // Field LOGGER:Lorg/slf4j/Logger;
+     391: getstatic     #32                 // Field DISTXFORM:Lorg/slf4j/Marker;
+     394: ldc           #157                // String Removing method: {}.{}{}
+     396: iconst_3
+     397: anewarray     #2                  // class java/lang/Object
+     400: dup
+     401: iconst_0
+     402: aload_2
+     403: getfield      #38                 // Field org/objectweb/asm/tree/ClassNode.name:Ljava/lang/String;
+     406: aastore
+     407: dup
+     408: iconst_1
+     409: aload         9
+     411: getfield      #159                // Field org/objectweb/asm/tree/MethodNode.name:Ljava/lang/String;
+     414: aastore
+     415: dup
+     416: iconst_2
+     417: aload         9
+     419: getfield      #160                // Field org/objectweb/asm/tree/MethodNode.desc:Ljava/lang/String;
+     422: aastore
+     423: invokeinterface #161,  4          // InterfaceMethod org/slf4j/Logger.debug:(Lorg/slf4j/Marker;Ljava/lang/String;[Ljava/lang/Object;)V
+     428: aload         8
+     430: invokeinterface #133,  1          // InterfaceMethod java/util/Iterator.remove:()V

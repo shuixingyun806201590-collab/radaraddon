@@ -1,0 +1,8 @@
+{
+  "path": "patches/minecraft/net/minecraft/world/level/block/state/BlockState.java.patch",
+  "content": "--- a/net/minecraft/world/level/block/state/BlockState.java\n+++ b/net/minecraft/world/level/block/state/BlockState.java\n@@ -7,7 +_,7 @@\n import net.minecraft.world.level.block.Block;\n import net.minecraft.world.level.block.state.properties.Property;\n \n-public class BlockState extends BlockBehaviour.BlockStateBase {\n+public class BlockState extends BlockBehaviour.BlockStateBase implements net.minecraftforge.common.extensions.IForgeBlockState {\n    public static final Codec<BlockState> f_61039_ = m_61127_(BuiltInRegistries.f_256975_.m_194605_(), Block::m_49966_).stable();\n \n    public BlockState(Block p_61042_, ImmutableMap<Property<?>, Comparable<?>> p_61043_, MapCodec<BlockState> p_61044_) {\n",
+  "encoding": "utf-8",
+  "sha": "180564bd00edb2d79c2cce50b9b35f7b2e783a22",
+  "display_url": "https://github.com/MinecraftForge/MinecraftForge/blob/1.20.1/patches/minecraft/net/minecraft/world/level/block/state/BlockState.java.patch",
+  "display_title": "BlockState.java.patch"
+}
