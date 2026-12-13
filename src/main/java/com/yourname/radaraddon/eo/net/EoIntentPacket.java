@@ -15,6 +15,8 @@ public record EoIntentPacket(BlockPos pos, UUID session, long sequence, EoAction
                              float yaw, float pitch, float zoom, int mode, int code, int group, UUID source, Vec3 point) {
     /** BEGIN mode for a rack seeker opened as the corner tile: the session opens with no full-screen pod view. */
     public static final int BEGIN_SUBVIEW = 1;
+    /** Mouse-flight subview; may command a real, available designator on this aircraft without taking the main view. */
+    public static final int BEGIN_FLIGHT_SUBVIEW = 2;
     /** AIM_WORLD mode bit: the operator is moving the sight (the server follows it, not its own track). */
     public static final int AIM_SLEWING = 1;
     public EoIntentPacket(BlockPos pos, UUID session, long sequence, EoAction action,

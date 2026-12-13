@@ -17,8 +17,9 @@ public final class EoClientSession {
     public static void begin(BlockPos p){if(session!=null)end();pos=p.immutable();session=UUID.randomUUID();confirmed=false;sequence=0;lastTick=-1;state=null;
         EoNetwork.send(new EoIntentPacket(pos,session,0,EoAction.BEGIN,0,0,zoom,0,1688,0,null));}
     /** A rack seeker session for the corner tile: no full-screen view is entered. */
-    public static void beginSubview(BlockPos p){if(session!=null)end();pos=p.immutable();session=UUID.randomUUID();confirmed=false;sequence=0;lastTick=-1;state=null;
-        EoNetwork.send(new EoIntentPacket(pos,session,0,EoAction.BEGIN,0,0,zoom,EoIntentPacket.BEGIN_SUBVIEW,1688,0,null));}
+    public static void beginSubview(BlockPos p){beginSubview(p,false);}
+    public static void beginSubview(BlockPos p,boolean mouseFlight){if(session!=null)end();pos=p.immutable();session=UUID.randomUUID();confirmed=false;sequence=0;lastTick=-1;state=null;
+        EoNetwork.send(new EoIntentPacket(pos,session,0,EoAction.BEGIN,0,0,zoom,mouseFlight?EoIntentPacket.BEGIN_FLIGHT_SUBVIEW:EoIntentPacket.BEGIN_SUBVIEW,1688,0,null));}
     public static BlockPos position(){return pos;}
     public static boolean ready(){return pos!=null&&session!=null&&confirmed;}
     public static UUID sessionId(){return session;}

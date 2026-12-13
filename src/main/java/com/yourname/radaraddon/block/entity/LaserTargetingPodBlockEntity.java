@@ -513,6 +513,25 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
     }
     public long eoOwnShipId() { return level==null?0:VsPhysics.shipId(VsPhysics.shipAt(level,worldPosition)); }
     public boolean eoCanIlluminate() { return true; }
+    /** Optional rack-view bridge. A rack itself never becomes an illuminator. */
+    public boolean eoHandleLaserLink(ServerPlayer player,com.yourname.radaraddon.eo.net.EoIntentPacket packet) { return false; }
+    @Nullable public EoStationRuntime eoLaserDelegate() { return null; }
+    /** Mechanical reachability, independent of camera zoom and of the current slew error. */
+    public boolean eoCanAimAt(Vec3 worldPoint) {
+        Vec3 origin=eoOrigin();
+        if(!OpticalTargetRef.finite(worldPoint)||!OpticalTargetRef.finite(origin))return false;
+        Vec3 world=worldPoint.subtract(origin);
+        if(world.lengthSqr()<1e-12)return false;
+        Object ship=level==null?null:VsPhysics.shipAt(level,worldPosition);
+        Vec3 local=ship==null?world:VsPhysics.directionToLocal(ship,world,false);
+        if(!OpticalTargetRef.finite(local)||local.lengthSqr()<1e-12)return false;
+        local=local.normalize();
+        Direction face=getBlockState().getValue(LaserTargetingPodBlock.FACING);
+        double b=Math.atan2(-face.getStepX(),face.getStepZ()),cb=Math.cos(b),sb=Math.sin(b);
+        double[] pose=EoGimbalMath.solve(local.x*cb+local.z*sb,local.y,local.z*cb-local.x*sb,
+                yawOffset,pitchOffset,MAX_YAW,MIN_PITCH,OVER_PITCH);
+        return pose[2]==0;
+    }
     @Nullable public Vec3 eoRackOrigin(BlockPos rack) {
         return level instanceof ServerLevel sl?com.yourname.radaraddon.eo.OpticalWeaponService.rackOrigin(sl,rack):null;
     }

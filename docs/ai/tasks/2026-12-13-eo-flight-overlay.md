@@ -109,3 +109,31 @@
 - 远端核对：5个生产blob与独立审查工作文件逐一一致；compare的merge-base为e4f9342；GitHub试合并3b2e18e4935be3490111408677d8f06fbb49faa8的整棵树与已推候选9af2705a961b06969330c79971316c1890fe05ae相同，无额外语义变更。
 - 证据：[本轮验证](../../../tools/ai/eo_wing_view_20261213/README.md)、[API编译](../../../tools/ai/eo_wing_view_20261213/api_compile.log)、[本轮独立审查](../../../tools/ai/eo_wing_view_20261213/review/REVIEW.md)。camera_review于02:48 UTC+8完成：e622f13源码通过，无本轮确定阻断；独立重跑87+64、旧反例和42投影通过，5个远端blob与受测源码逐项一致。B1–B6源码/离线结论和实机限制见报告。
 - 完整构建：前轮已实际尝试且因缺Gradle8.1.1缓存及DNS失败受阻，无新环境证据，本轮不重复同一失败下载。未产新发行JAR，未部署，未启动用户游戏；翼侧遮挡、实际画面/手感、BSL、高速和多人均为运行待验。
+
+## 10 L/F 吊舱固定激光点
+
+- 用户续加：L开启激光制导，F后持续照射F时的点，超出角度或5km停止。源码已推，开始2026-12-13 03:34 UTC+8。
+- 基线：integrate-20261014@542704c8f2c2e371b9024c88a94515d6b89077cc；独立分支feat/eo-laser-hold-20261213。执行/构建负责人root；后端laser_server；验证laser_validation；独立审查laser_path_review（不实现生产）。本机目录radaraddon-laser-hold；任务登记3d9ca211，首个完整生产候选74f9fdef9768253bfda287ae63a39346d25c092e，[PR48](https://github.com/shuixingyun806201590-collab/radaraddon/pull/48)。
+- 真实缺口：翼侧为EoRackDevice子视图，LASER被EoRackStations丢弃，设备没有发射器；普通吊舱F是可移动对象跟踪，不能当固定世界点。L未纳入短按锁存。读取TK-018与光电经验，沿用确切源/权限/会话/世界坐标不变量。
+- 范围：实体吊舱/僚机可达判定、EoStationRuntime固定点、真实同船吊舱链接、EoStations/EoRackStations/EoRackDevice入口、EoIntent/State/Network、EoClientSession/EoKeyLatch/RackSeekerTile及完整吊舱L键、本任务测试文档。保留原飞控和运镜，不改campaign/天气/武器伤害/蓝图/注册或存档格式。
+
+### C组固定验收
+
+- C1：翼侧L使用实际绑定和短按锁存，仍由鼠标驾驶；真实同船已加载可用吊舱存在且无人争用才启用。无设备、不同船/维度、其他操作者、旧nonce不得产生假照射或夺控。子视图仍单一EoClientSession。
+- C2：L后F在服务端接受该按键时以当前光轴取得新鲜中心观测，固定不可变WORLD_POINT；不直接信任客户端point、不延后捕获另一点，不随移动目标或机动漂移。普通非激光对象跟踪保持原行为。
+- C3：固定点超过普通60tick记忆仍保持，AIM不覆盖；关闭T/I视窗不删除已建立实体吊舱照射任务。L关/G/显式新指令按定义取消；必要权限失效、退出世界、硬件移除清源。遮挡/未知时暂停有效光斑但保留同一点，恢复只回原点。
+- C4：真实吊舱每tick检查距离<=5000以及机械可达范围，越界立即关闭请求/固定点/已发布光斑及陈旧发射许可，不等待2tick测量或5tick光斑TTL。实体155/-12/150度与僚机89.5度上限区分；不用变焦FOV代替云台角。
+- C5：翼侧激光发射使用实体吊舱原sourceId/code/group与原服务端光学发射合同，挂架不变发射器；陈旧/替换光源不能放行。原非激光发射及满弹/权限条件保留。
+- C6：状态明确区分激光开启请求、固定点与实际有效照射；L/G后旧ACK不得重新钉住准心。实际按键提示、定点/照射状态可见。
+- C7：EO协议9→10，BEGIN_FLIGHT_SUBVIEW与laserEnabled/laserHold同步，两端同版；不改主通道编号/存档schema。新旧源码反例、完整受测类行为、真实字节编解码与局部API编译边界明确。
+- C8：前轮420ms翼侧运镜、T/I状态、F/G ACK与nonce仍通过相关回归；独立源码审查、受测源码与远端blob相符；完整整包/GL/BSL/多人实际结果与夹具区分。
+
+### 当前证据与限制
+
+- 17个生产文件已推74f9fdef：固定点独立于普通OpticalTrack；完整/翼侧L先于F、短按与ACK屏障；真实吊舱按当前座椅同机、BE对象身份及租约认领，挂架不发光，源失效不自动换源。G回自由照射、L关闭；T/I只清镜像并保留实体已固定任务。协议10，完整HUD显示READY/HOLD/WAIT。
+- 验证发现并修复真实缺陷：临时rack adapter被EXIT删除后，retired nonce也丢失，旧BEGIN能恢复flight权限。EoRackSessionHistory按世界/玩家保留有界历史，失效清理先记会话再移除runtime；原23项/1失败与修复后正例保留，不覆盖。
+- 客户端完整生产类61项L/F、原翼侧87项和兼容64项通过；真实MC FriendlyByteBuf/NBT/Netty包55项通过；真实桥接10类62项与定向清理/重连3项通过；完整吊舱6个精确方法和连续L/F/G段18项通过，明确不是87KB整控制器编译。
+- 服务端完整运行时及实际跟踪/源/值类型：历史51项、新固定点93项通过；实体/僚机精确可达性方法及完整EoGimbalMath336项通过。均记录完整生产文件SHA，物理世界、射线、传输、VS/Create是明确边界。
+- 独立laser_path_review已按immutable候选从GitHub取回17个生产blob，逐字节与本地及清单一致；真实runtime+link+rack+directory共25个生产类联合23项通过，覆盖重入、两种tick顺序、G/L立即撤源、过界发射拒绝和关闭100tick仍保持。[独立审查](../../../tools/ai/eo_laser_hold_20261213/review/REVIEW.md)于12-13 04:03 UTC+8完成：源码及列明离线门槛通过，无未修复确定阻断；17变更中12类完整执行、3类方法执行、2类静态审查，限制分别记录。
+- [完整证据](../../../tools/ai/eo_laser_hold_20261213/README.md)，包括旧源码负对照、各类源SHA和独立记录。此前C组固定验收未删改；前轮420ms运镜、T/I、投影与鼠标驾驶保留。
+- 前轮完整reobfJar --offline已实际证Gradle8.1.1缓存/DNS阻塞，未出现新构建环境；本轮不重复同一失败，无新JAR、seal、部署或实机声明。客户端与服务端同协议10后，仍需实机检查照射、转弯、遮挡、5km/角限位、退出视窗续照、高速/BSL和多人。

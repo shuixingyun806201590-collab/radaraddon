@@ -1,0 +1,586 @@
+{
+  "candidate": "74f9fdef9768253bfda287ae63a39346d25c092e",
+  "evidence_records": {
+    "client/source-sha256.json": {
+      "src/main/java/com/yourname/radaraddon/client/eo/RackSeekerTile.java": {
+        "matches_local": true,
+        "candidate_sha256": "512eca860663fbb1e09c5a76f6a87c6f8f9ce6f2478089b05e144f5421b31541",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/RackSeekerMath.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/EoClientSession.java": {
+        "matches_local": true,
+        "candidate_sha256": "0e1010c7c5564be9023a607d800fe6aaf8e811e768aa6329247f6b13f6ccce83",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/EoMouseInput.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/EoInputBuffer.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/EoKeyLatch.java": {
+        "matches_local": true,
+        "candidate_sha256": "b565edc82a05e94b3b867b980f2b11934027b907939d27f30e9bef99413a4822",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/EoKeys.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/EoCameraMath.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/EoAngles.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/EoTgpText.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/testflight/craft/CraftAim.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/testflight/craft/CraftMix.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/testflight/craft/client/CraftClient.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/testflight/craft/client/FlightPhotoView.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/testflight/craft/client/FlightPhotoMotion.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/RackFlightFollowState.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/RackSeekerProjection.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/net/EoAction.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/EoLaserCommandState.java": {
+        "matches_local": true,
+        "candidate_sha256": "c7f3609f5036104142675173a2a448b585f69cf66c8c8d13ae3e513233c87929",
+        "matches_candidate": true
+      }
+    },
+    "link/source-sha256.json": {
+      "src/main/java/com/yourname/radaraddon/eo/EoFlightLaserLink.java": {
+        "matches_local": true,
+        "candidate_sha256": "b7f41d0470b202fed6274bceca4dac088435e5044fe81974ec373a71a75b28ba",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/eo/EoRackDevice.java": {
+        "matches_local": true,
+        "candidate_sha256": "5b3b87743f7eff872238f33e26548905c4d3feb8dfc2e5fe1194d357ec576202",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/eo/EoRackStations.java": {
+        "matches_local": true,
+        "candidate_sha256": "3e77bdbab0407b04924a3b0ff06ffc1d8e580460493b545e1309e95b4fcee39c",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/eo/EoStations.java": {
+        "matches_local": true,
+        "candidate_sha256": "0085d39e66c13ed9f362a66f2691bde064ef2f771723dc74b0e347435804ec58",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/eo/EoControlSession.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/OpticalTargetRef.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/OpticalTargetKind.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/OpticalTuning.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/net/EoAction.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/EoRackSessionHistory.java": {
+        "matches_local": true,
+        "candidate_sha256": "ad3f8c807d7d2ff18079fc5723c8124f0126c402eba73cfbd12d37f03c2d5dc5",
+        "matches_candidate": true
+      }
+    },
+    "native_methods/source-sha256.json": {
+      "src/main/java/com/yourname/radaraddon/client/eo/RackSeekerTile.java": {
+        "matches_local": true,
+        "candidate_sha256": "512eca860663fbb1e09c5a76f6a87c6f8f9ce6f2478089b05e144f5421b31541",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/RackSeekerMath.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/EoClientSession.java": {
+        "matches_local": true,
+        "candidate_sha256": "0e1010c7c5564be9023a607d800fe6aaf8e811e768aa6329247f6b13f6ccce83",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/EoMouseInput.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/EoInputBuffer.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/EoKeyLatch.java": {
+        "matches_local": true,
+        "candidate_sha256": "b565edc82a05e94b3b867b980f2b11934027b907939d27f30e9bef99413a4822",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/EoKeys.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/EoCameraMath.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/EoAngles.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/EoTgpText.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/testflight/craft/CraftAim.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/testflight/craft/CraftMix.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/testflight/craft/client/CraftClient.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/testflight/craft/client/FlightPhotoView.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/testflight/craft/client/FlightPhotoMotion.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/RackFlightFollowState.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/RackSeekerProjection.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/client/eo/EoLaserCommandState.java": {
+        "matches_local": true,
+        "candidate_sha256": "c7f3609f5036104142675173a2a448b585f69cf66c8c8d13ae3e513233c87929",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/eo/net/EoAction.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      }
+    },
+    "packets/source-sha256.json": {
+      "src/main/java/com/yourname/radaraddon/eo/net/EoStatePacket.java": {
+        "matches_local": true,
+        "candidate_sha256": "0bb6f4727a8659ea7e4442d67ebc00eca0672305a96b00d1f7ef998fae7658f3",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/eo/net/EoIntentPacket.java": {
+        "matches_local": true,
+        "candidate_sha256": "7e309ff64511928b34000b9e710af1c5a1de548b1e41c843856a24d12f6c46a5",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/eo/net/EoAction.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/OpticalTargetRef.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/OpticalTargetCodec.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/OpticalTargetKind.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      }
+    },
+    "reachability/reachability-source-sha256.json": {
+      "src/main/java/com/yourname/radaraddon/block/entity/LaserTargetingPodBlockEntity.java": {
+        "matches_local": true,
+        "candidate_sha256": "eacbbd49480e3dd9251bc3cddda854401119329b587727c8e135195268480d1f",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/eo/EoWingmanDevice.java": {
+        "matches_local": true,
+        "candidate_sha256": "012c14658d2973bb4fe7d80ba00230d549d11810b6c739c4e392a7b617507dbe",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/eo/EoGimbalMath.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      }
+    },
+    "runtime-link-source-sha256.json": {
+      "src/main/java/com/yourname/radaraddon/eo/OpticalTargetKind.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/OpticalTargetRef.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/OpticalChannel.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/OpticalVisibility.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/OpticalVisibilityResult.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/OpticalObservation.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/OpticalTrack.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/OpticalTrackState.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/EoControlSession.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/OpticalLaserSpot.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/OpticalLaserSources.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/OpticalSensorSpec.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/OpticalEnvironment.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/WeaponSeekerMode.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/WeaponLaunchContext.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/EoMetrics.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/EoStationRuntime.java": {
+        "matches_local": true,
+        "candidate_sha256": "e84de7dd8cb19e4048aa526c8fcd6c1dcf41741925b95c2754b2de0ee43a23ec",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/eo/net/EoAction.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/OpticalTuning.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/OpticalRayBudget.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/EoFlightLaserLink.java": {
+        "matches_local": true,
+        "candidate_sha256": "b7f41d0470b202fed6274bceca4dac088435e5044fe81974ec373a71a75b28ba",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/eo/EoRackDevice.java": {
+        "matches_local": true,
+        "candidate_sha256": "5b3b87743f7eff872238f33e26548905c4d3feb8dfc2e5fe1194d357ec576202",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/eo/EoRackStations.java": {
+        "matches_local": true,
+        "candidate_sha256": "3e77bdbab0407b04924a3b0ff06ffc1d8e580460493b545e1309e95b4fcee39c",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/eo/EoStations.java": {
+        "matches_local": true,
+        "candidate_sha256": "0085d39e66c13ed9f362a66f2691bde064ef2f771723dc74b0e347435804ec58",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/eo/EoRackSessionHistory.java": {
+        "matches_local": true,
+        "candidate_sha256": "ad3f8c807d7d2ff18079fc5723c8124f0126c402eba73cfbd12d37f03c2d5dc5",
+        "matches_candidate": true
+      }
+    },
+    "server_runtime/source-sha256.json": {
+      "src/main/java/com/yourname/radaraddon/eo/OpticalTargetKind.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/OpticalTargetRef.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/OpticalChannel.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/OpticalVisibility.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/OpticalVisibilityResult.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/OpticalObservation.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/OpticalTrack.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/OpticalTrackState.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/EoControlSession.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/OpticalLaserSpot.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/OpticalLaserSources.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/OpticalSensorSpec.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/OpticalEnvironment.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/WeaponSeekerMode.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/WeaponLaunchContext.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/EoMetrics.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/EoStationRuntime.java": {
+        "matches_local": true,
+        "candidate_sha256": "e84de7dd8cb19e4048aa526c8fcd6c1dcf41741925b95c2754b2de0ee43a23ec",
+        "matches_candidate": true
+      },
+      "src/main/java/com/yourname/radaraddon/eo/net/EoAction.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "src/main/java/com/yourname/radaraddon/eo/OpticalTuning.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/baseline/OpticalRayBudget.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/test_eo_station.py": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/test_eo_environment.py": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/test_eo_weapons.py": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/check_runtime.py": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      },
+      "tools/ai/eo_laser_hold_20261213/server/LaserHoldProbe.java": {
+        "matches_local": true,
+        "candidate_sha256": null,
+        "matches_candidate": null
+      }
+    }
+  },
+  "changed_sources_static_only": [
+    "src/main/java/com/yourname/radaraddon/client/eo/EoTgpHud.java",
+    "src/main/java/com/yourname/radaraddon/eo/net/EoNetwork.java"
+  ],
+  "native_exact_method_controller": {
+    "path": "src/main/java/com/yourname/radaraddon/client/LaserPodClientController.java",
+    "sha256": "1320b98089bd6b1228107a11e7b5df6cbab1df5685eb0c153dd30985d3bb8afc",
+    "matches_candidate": true,
+    "coverage": "6 exact method declarations and one exact contiguous L/F/G block; NOT the complete controller"
+  },
+  "changed_sources_with_any_execution": [
+    "src/main/java/com/yourname/radaraddon/block/entity/LaserTargetingPodBlockEntity.java",
+    "src/main/java/com/yourname/radaraddon/client/LaserPodClientController.java",
+    "src/main/java/com/yourname/radaraddon/client/eo/EoClientSession.java",
+    "src/main/java/com/yourname/radaraddon/client/eo/EoKeyLatch.java",
+    "src/main/java/com/yourname/radaraddon/client/eo/EoLaserCommandState.java",
+    "src/main/java/com/yourname/radaraddon/client/eo/RackSeekerTile.java",
+    "src/main/java/com/yourname/radaraddon/eo/EoFlightLaserLink.java",
+    "src/main/java/com/yourname/radaraddon/eo/EoRackDevice.java",
+    "src/main/java/com/yourname/radaraddon/eo/EoRackSessionHistory.java",
+    "src/main/java/com/yourname/radaraddon/eo/EoRackStations.java",
+    "src/main/java/com/yourname/radaraddon/eo/EoStationRuntime.java",
+    "src/main/java/com/yourname/radaraddon/eo/EoStations.java",
+    "src/main/java/com/yourname/radaraddon/eo/EoWingmanDevice.java",
+    "src/main/java/com/yourname/radaraddon/eo/net/EoIntentPacket.java",
+    "src/main/java/com/yourname/radaraddon/eo/net/EoStatePacket.java"
+  ],
+  "method_only_changed_sources": [
+    "src/main/java/com/yourname/radaraddon/block/entity/LaserTargetingPodBlockEntity.java",
+    "src/main/java/com/yourname/radaraddon/client/LaserPodClientController.java",
+    "src/main/java/com/yourname/radaraddon/eo/EoWingmanDevice.java"
+  ]
+}

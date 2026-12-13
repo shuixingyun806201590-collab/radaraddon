@@ -1,0 +1,10 @@
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/5 because it is locked by another process (errno = 11)
+
+Compiled 19 complete production classes; Java 17, real JOML, recording Minecraft/Forge/VS boundaries.
+Production wing view behavior: 61 checks, 0 failed
+
+WingBehavior:
+Production wing view behavior: 87 checks, 0 failed
+
+OverlayCompatibility:
+Production wing view behavior: 64 checks, 0 failed

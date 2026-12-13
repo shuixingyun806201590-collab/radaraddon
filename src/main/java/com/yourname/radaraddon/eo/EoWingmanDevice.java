@@ -80,6 +80,20 @@ public final class EoWingmanDevice extends LaserTargetingPodBlockEntity {
         float dy=y-getYawOffset(),dp=p-getPitchOffset();double length=Math.hypot(dy,dp),scale=length>maxDegrees?maxDegrees/length:1;
         setLook(getYawOffset()+(float)(dy*scale),getPitchOffset()+(float)(dp*scale));
     }
+    @Override public boolean eoCanAimAt(Vec3 worldPoint){
+        Vec3 origin=eoOrigin();
+        if(!OpticalTargetRef.finite(worldPoint)||!OpticalTargetRef.finite(origin))return false;
+        Vec3 delta=worldPoint.subtract(origin);
+        if(delta.lengthSqr()<1e-12)return false;
+        Vec3 d=wingman.reverseRotation(delta,1);
+        if(!OpticalTargetRef.finite(d)||d.lengthSqr()<1e-12)return false;
+        d=d.normalize();
+        Direction face=getBlockState().getValue(LaserTargetingPodBlock.FACING);
+        double base=Math.toDegrees(Math.atan2(-face.getStepX(),face.getStepZ()));
+        double yaw=Mth.wrapDegrees((float)(Math.toDegrees(Math.atan2(-d.x,d.z))-base));
+        double pitch=Math.toDegrees(Math.asin(Mth.clamp(-d.y,-1,1)));
+        return yaw>=-MAX_YAW-1e-9&&yaw<=MAX_YAW+1e-9&&pitch>=MIN_PITCH-1e-9&&pitch<=MAX_PITCH+1e-9;
+    }
     @Override public Vec3 eoRackOrigin(BlockPos rack){return EoWingmanStations.rackOrigin((ServerLevel)level,rack);}
     @Override public Vec3 eoRackDirection(BlockPos rack){return EoWingmanStations.rackDirection((ServerLevel)level,rack);}
     @Override public void refreshRackCache(){

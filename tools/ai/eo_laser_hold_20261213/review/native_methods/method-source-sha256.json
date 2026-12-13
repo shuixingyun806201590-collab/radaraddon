@@ -1,0 +1,14 @@
+{
+  "controller": "src/main/java/com/yourname/radaraddon/client/LaserPodClientController.java",
+  "controller_sha256": "1320b98089bd6b1228107a11e7b5df6cbab1df5685eb0c153dd30985d3bb8afc",
+  "exact_extracted_sha256": {
+    "laserEnabled": "591c5afcecd3a47ca08ede176634c533f6c5f00dfca2a74d5d05e9d8736788f9",
+    "fixedLaserPoint": "545aca21f8df7bc3726395d460fcd6c93a8ca00315012a7cbbf423939208f55e",
+    "releaseLaserOrTrack": "b40ab4b6d53e1e2c40048b0ead4ae563e95c809ffe7255882952c7d287d2f74c",
+    "handleLaserKey": "99dd9019de645038622b76bdc466b6ec9f85080f6b620c86339f6daa5a5e153f",
+    "stealMouseLook": "8916f2192ba0a7a861278e7b456a18551141e86018bb69df99a0f170f2b60c54",
+    "solveRenderPose": "2697d7cb9931ba1af662e33a20df3be9b4068d9e38cf957b591b6624083b0e73",
+    "L_F_G_block": "199baba1766e164e04665825b012cb61835d53ba102b35ccf8ca1842aaf958b5"
+  },
+  "coverage": "6 exact method declarations and one exact contiguous L/F/G block; NOT the complete controller"
+}

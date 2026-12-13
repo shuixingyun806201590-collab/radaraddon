@@ -1,0 +1,28 @@
+{
+  "client": {
+    "source_count": 19,
+    "mismatches": []
+  },
+  "packets": {
+    "source_count": 6,
+    "mismatches": []
+  },
+  "link": {
+    "source_count": 10,
+    "mismatches": []
+  },
+  "link_tick_retirement": {
+    "source_count": 10,
+    "mismatches": []
+  },
+  "native_methods": {
+    "source_count": 19,
+    "mismatches": []
+  },
+  "native_controller": {
+    "source": "src/main/java/com/yourname/radaraddon/client/LaserPodClientController.java",
+    "matches": true
+  },
+  "production_candidate_reported_by_parent": "74f9fdef9768253bfda287ae63a39346d25c092e",
+  "remote_manifest_file_count_reported_by_parent": 17
+}

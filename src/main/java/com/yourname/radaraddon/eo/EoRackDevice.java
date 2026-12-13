@@ -21,6 +21,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** In-memory adapter for a loaded rack's seeker. Never installed/saved as a world block entity. */
 public class EoRackDevice extends LaserTargetingPodBlockEntity {
+    private final EoFlightLaserLink flightLaser=new EoFlightLaserLink(this);
     private UUID viewer;
     private float headYaw, headPitch;
     private long lastFire = Long.MIN_VALUE;
@@ -45,8 +46,25 @@ public class EoRackDevice extends LaserTargetingPodBlockEntity {
     @Override public UUID getUser() { return viewer; }
     @Override public boolean setUser(UUID user) {
         if (user != null && viewer != null && !user.equals(viewer)) return false;
+        if(user==null){
+            if(level instanceof ServerLevel server&&eo().hasSession())EoRackSessionHistory.retire(server,viewer,eo().session().id());
+            flightLaser.detach();
+        }
         viewer = user; if (user == null) eo().close(); return true;
     }
+    public void beginView(ServerPlayer player,com.yourname.radaraddon.eo.net.EoIntentPacket packet){
+        if(EoRackSessionHistory.retired(player.serverLevel(),player.getUUID(),packet.session()))return;
+        UUID old=eo().hasSession()?eo().session().id():null;
+        boolean same=player.getUUID().equals(eo().session().operator())&&packet.session().equals(eo().session().id());
+        eo().begin(player,packet.session());
+        if(!same&&player.getUUID().equals(eo().session().operator())&&packet.session().equals(eo().session().id())){
+            EoRackSessionHistory.retire(player.serverLevel(),player.getUUID(),old);
+            flightLaser.begin(player,packet.mode()==com.yourname.radaraddon.eo.net.EoIntentPacket.BEGIN_FLIGHT_SUBVIEW);
+            eo().send(player);
+        }
+    }
+    @Override public boolean eoHandleLaserLink(ServerPlayer player,com.yourname.radaraddon.eo.net.EoIntentPacket packet){return flightLaser.handle(player,packet);}
+    @Override public EoStationRuntime eoLaserDelegate(){return flightLaser.delegate();}
     @Override public void setChanged() { /* Only OpticalWeaponService persists actual rack presets. */ }
     @Override public void onLoad() { /* This adapter is not a registered world block entity. */ }
     @Override public void refreshRackCache() {}
@@ -107,11 +125,12 @@ public class EoRackDevice extends LaserTargetingPodBlockEntity {
         double length=Math.hypot(yaw-headYaw,pitch-headPitch),scale=length>maxDegrees?maxDegrees/length:1;
         setLook(headYaw+(float)((yaw-headYaw)*scale),headPitch+(float)((pitch-headPitch)*scale));
     }
-    /** Seeker-head view releases optical contexts only (never lasers): same rule as {@link #tryFireSelectedRack}. */
+    /** A laser release additionally needs the explicit flight-view lease on a live physical pod. */
     @Override public boolean eoFireReady(ServerLevel server) {
         var slot = slot(); if (slot == null || !slot.loaded() || MunitionLoad.denyReason(server,worldPosition,slot)!=null) return false;
         WeaponLaunchContext context = eo().launchContext(server.getGameTime());
-        return context!=null&&context.mode()!=WeaponSeekerMode.LASER&&LaserPodRackScan.supportsOpticalMode(slot.kind(),context.mode());
+        return context!=null&&(context.mode()!=WeaponSeekerMode.LASER||flightLaser.canFire(server,context))
+                &&LaserPodRackScan.supportsOpticalMode(slot.kind(),context.mode());
     }
     @Override public String tryFireSelectedRack(ServerPlayer player) {
         if (!(level instanceof ServerLevel server) || !player.getUUID().equals(viewer) || !eoCanUse(player)) return "§c导引头会话无效";
@@ -120,8 +139,7 @@ public class EoRackDevice extends LaserTargetingPodBlockEntity {
         String denied = MunitionLoad.denyReason(server,worldPosition,slot); if(denied!=null)return denied;
         WeaponLaunchContext context = eo().launchContext(server.getGameTime());
         if(context==null)return "§e"+eo().weaponState();
-        // A seeker head has no designator: a laser round needs a pod or wingman lasing, so it is released from there.
-        if(context.mode()==WeaponSeekerMode.LASER)return "§c激光制导：需吊舱照射，挂架导引头视角不能发射";
+        if(context.mode()==WeaponSeekerMode.LASER&&!flightLaser.canFire(server,context))return "§c激光制导：本机吊舱未有效照射";
         if(!LaserPodRackScan.supportsOpticalMode(slot.kind(),context.mode()))return "§c该武器不支持所选导引头";
         Entity fired=OpticalWeaponService.fire(server,worldPosition,context);
         if(fired==null)return "§c武器未截获或发射失败";
