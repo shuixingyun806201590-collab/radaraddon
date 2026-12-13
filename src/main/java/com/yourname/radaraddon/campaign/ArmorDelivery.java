@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Virtual cargo until the tail passes a loaded landing site. The released hull is the player's actual support vehicle. */
 final class ArmorDelivery {
-    static Vec3 release(ServerLevel l, Object plane, Vec3 zone, double heading) {
+    static Vec3 release(ServerLevel l, Object plane, Vec3 zone, double heading, java.util.function.Consumer<String> reason) {
         Vec3 at = VsPhysics.worldPos(plane);
         AABB body = VsPhysics.worldBounds(plane);
         if (at == null || body == null) return null;
@@ -22,15 +22,17 @@ final class ArmorDelivery {
         if (!ArmorDropRules.inZone(x,z,zone.x,zone.z)) return null;
         var bp = GroundTankSpawner.blueprint(l,"n90m");
         Vec3 ground = bp == null ? null : CampaignGroundTanks.spot(l,bp,x,z);
-        if (ground == null) return null;
-        double y = body.minY-12;
-        if (!ArmorDropRules.clear(x-ground.x,z-ground.z,y,ground.y,l.getMaxBuildHeight())) return null;
-        AABB corridor = new AABB(ground, new Vec3(ground.x,y+10,ground.z)).inflate(8,0,8);
+        if (ground == null) { reason.accept("落区未加载或没有平地"); return null; }
+        // The transport may cruise above build height over unknown terrain. Keep the TAOV
+        // assembly footprint inside build limits and still validate the entire descent column.
+        double y = Math.min(body.minY-12,l.getMaxBuildHeight()-12);
+        if (!ArmorDropRules.clear(x-ground.x,z-ground.z,y,ground.y,l.getMaxBuildHeight())) { reason.accept("落区偏移或净空不足"); return null; }
+        AABB corridor = new AABB(ground, new Vec3(ground.x,body.minY-2,ground.z)).inflate(8,0,8);
         if (!l.getWorldBorder().isWithinBounds(corridor)
-                || !l.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,corridor).isEmpty()) return null;
+                || !l.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,corridor).isEmpty()) { reason.accept("落区有人或超出边界"); return null; }
         for (Object hull : VsPhysics.loadedShips(l)) {
             AABB bounds = VsPhysics.worldBounds(hull);
-            if (bounds != null && bounds.intersects(corridor)) return null;
+            if (bounds != null && bounds.intersects(corridor)) { reason.accept("落区有载具"); return null; }
         }
         return new Vec3(ground.x,y,ground.z);
     }

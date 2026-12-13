@@ -131,16 +131,18 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         return null;
     }
 
-    public static boolean drop(ServerPlayer p,String team,Vec3 zone,Object plane,double heading) {
+    public static boolean drop(ServerPlayer p,String team,Vec3 zone,Object plane,double heading,java.util.function.Consumer<String> reason) {
         Vec3 pos=VsPhysics.worldPos(plane);
-        if (pos==null || Math.hypot(pos.x-zone.x,pos.z-zone.z)>80 || dropRefusal(p,team)!=null) return false;
+        if (pos==null || Math.hypot(pos.x-zone.x,pos.z-zone.z)>80) return false;
+        String issue=dropRefusal(p,team);
+        if (issue!=null) { reason.accept(issue); return false; }
         ServerLevel l=p.serverLevel();
-        Vec3 where=ArmorDelivery.release(l,plane,zone,heading);
+        Vec3 where=ArmorDelivery.release(l,plane,zone,heading,reason);
         if (where==null) return false;
         FriendlyTank t=new FriendlyTank(l,p.getUUID(),UUID.randomUUID(),team);
         t.airDelivery=true;
         t.build=GroundTankSpawner.ally(l,where,team);
-        if (t.build==null) return false;
+        if (t.build==null) { reason.accept("载具构建队列忙"); return false; }
         ORDERS.put(t.owner,t);
         p.sendSystemMessage(Component.literal("IL-76 正在投放 N90M，落区 "+(int)where.x+", "+(int)where.z));
         return true;

@@ -21,6 +21,13 @@ package com.yourname.radaraddon.ai.tac;
 public final class TransportSim {
     static double ground(double x, double z) { return 64 + 15 * Math.sin(x / 150.0) * Math.cos(z / 200.0); }
     public static void main(String[] a) {
+        if (GaDropRun.clearance(Double.NaN,320) < 360 || GaDropRun.clearance(288,320) < 368)
+            throw new AssertionError("ridge clearance");
+        for (int i=0;i<360;i++) {
+            double nose=Math.toRadians(i), course=Math.toRadians(164);
+            double yaw=GaDropRun.stagingYaw(course,Math.sin(nose),Math.cos(nose));
+            if (Math.abs(GaDropRun.wrap(nose+yaw-course))>1e-7) throw new AssertionError(i);
+        }
         TacV zone = new TacV(0, ground(0, 0), 0);
         double hdgRun = Math.toRadians(30);
         GaDropOrder o = new GaDropOrder(zone, hdgRun);

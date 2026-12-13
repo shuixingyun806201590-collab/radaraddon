@@ -14,6 +14,9 @@ public final class GaDropOrder {
     public int passes = 1;
     public double since;
     public boolean anyAboard = true;
+    public boolean steering;
+    public long lastSteerTick = -1;
+    public double terrainFloor = Double.NEGATIVE_INFINITY;
     /** PA-5: the heading being flown (rad, rate-limited by GaDropRun; NaN until the first tick). */
     public double cmdHeading = Double.NaN;
     /** PA-5: the commanded climb (dir.y, slew-limited by GaDropRun). */

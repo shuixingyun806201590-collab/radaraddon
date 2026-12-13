@@ -168,11 +168,17 @@ public final class AirdropOps {
                 continue;
             }
             if (s.phase == AirdropSortie.SEAT) {
-                hold(l, ship);
                 if (s.armor()) {
-                    if (now - s.startTick >= AirdropCatalog.SEAT_HOLD_TICKS) release(l,s);
+                    boolean aligned = ArmorFlight.prepare(l,s,ship,now);
+                    if (aligned && now-s.startTick >= AirdropCatalog.SEAT_HOLD_TICKS) release(l,s);
+                    else if (now-s.startTick > 120) {
+                        s.failure = "运输机未能对准航线或飞控未就绪";
+                        finish(server,s,s.failure,false);
+                        it.remove();
+                    }
                     continue;
                 }
+                hold(l, ship);
                 int seated = seated(l, s);
                 if (seated >= s.troops.size() && !s.troops.isEmpty()) {
                     if (s.seatedAt < 0) s.seatedAt = now;
@@ -186,14 +192,16 @@ public final class AirdropOps {
             }
             GaDropOrder order = GaDriver.dropOf(s.shipId);
             if (s.armor()) {
-                if (order == null || order.phase == GaDropRun.GONE || now-s.startTick > 20L*360) {
-                    finish(server,s,"运输结束",false);
+                if (order == null || order.phase == GaDropRun.GONE || now-s.startTick > 20L*360
+                        || !ArmorFlight.track(l,s,order,ship,now)) {
+                    if (order == null) s.failure = "飞控已离线";
+                    finish(server,s,s.offShipAt < 0 ? s.failure : "运输结束",false);
                     it.remove();
                     continue;
                 }
                 if (s.offShipAt < 0 && order.phase == GaDropRun.RUN && now % 5 == 0) {
                     ServerPlayer p = server.getPlayerList().getPlayer(s.owner);
-                    if (p != null && p.level()==l && FriendlyArmor.drop(p,s.team,s.point,ship,s.headingDeg)) {
+                    if (p != null && p.level()==l && FriendlyArmor.drop(p,s.team,s.point,ship,s.headingDeg,why -> s.failure=why)) {
                         s.offShipAt=now;
                         RadarAddonMod.LOGGER.info("[ArmorDrop] sortie {} released at {}",s.id,VsPhysics.worldPos(ship));
                     }
@@ -244,7 +252,9 @@ public final class AirdropOps {
         Vec3 dir = new Vec3(Math.sin(heading), 0, Math.cos(heading));
         Vec3 flat = point.subtract(dir.scale(AirdropCatalog.SPAWN_DIST));
         double ground = GaDriver.groundAt(l, flat.x, flat.z);
-        Vec3 at = new Vec3(flat.x, Math.max(ground, l.getSeaLevel()) + AirdropCatalog.DROP_AGL + 40, flat.z);
+        double initial = Math.max(ground, l.getSeaLevel()) + AirdropCatalog.DROP_AGL + 40;
+        if (n == 0) initial = Math.max(initial, ArmorFlight.routeHeight(l,flat,dir,point));
+        Vec3 at = new Vec3(flat.x, initial, flat.z);
         loadChunks(l, at);
         String key = "default:" + AirdropCatalog.BLUEPRINT;
         long[] out = new long[1];
@@ -264,8 +274,9 @@ public final class AirdropOps {
         AirdropSortie s = new AirdropSortie(nextId++, owner, ownerName, l.dimension(), iff, team, point, headingDeg, n, cost, l.getGameTime(), site);
         s.shipId = sid;
         if (s.armor()) {
+            s.routeHeight=initial;
             SORTIES.put(s.id,s);
-            RadarAddonMod.LOGGER.info("[ArmorDrop] sortie {} IL-76 {} inbound to {}",s.id,sid,point);
+            RadarAddonMod.LOGGER.info("[ArmorDrop] sortie {} IL-76 {} from {} heading {} inbound to {}",s.id,sid,at,headingDeg,point);
             return null;
         }
         int missed = 0;
@@ -298,9 +309,13 @@ public final class AirdropOps {
             finish(l.getServer(), s, "接管失败：" + no, true);
             return;
         }
+        if (s.armor()) {
+            GaDropOrder order = GaDriver.dropOf(s.shipId);
+            if (order != null) order.terrainFloor = s.routeHeight;
+        }
         if (!s.armor()) s.zone = ParaZones.set(s.dim, s.point.x, s.point.z, AirdropCatalog.ZONE_R);
         s.phase = AirdropSortie.FLY;
-        RadarAddonMod.LOGGER.info("[PA4] sortie {} released, zone r {}", s.id, Math.round(AirdropCatalog.ZONE_R));
+        if (!s.armor()) RadarAddonMod.LOGGER.info("[PA4] sortie {} released, zone r {}", s.id, Math.round(AirdropCatalog.ZONE_R));
     }
 
     private static void hold(ServerLevel l, Object ship) {
@@ -323,7 +338,7 @@ public final class AirdropOps {
             deleteShip(l, s.shipId);
             if (s.armor() && s.offShipAt < 0) {
                 ServerPlayer p = server.getPlayerList().getPlayer(s.owner);
-                if (p != null) p.sendSystemMessage(net.minecraft.network.chat.Component.literal("IL-76 未投放 N90M，未扣券。请检查落区平地和支援名额。"));
+                if (p != null) p.sendSystemMessage(net.minecraft.network.chat.Component.literal("IL-76 未投放 N90M，未扣券。原因：" + why));
             } else if (flew && s.owner != null) COOLDOWN_UNTIL.put(s.owner, l.getGameTime() + AirdropCatalog.COOLDOWN_TICKS);
         }
         AirSupportHulls.remove(s.shipId);
