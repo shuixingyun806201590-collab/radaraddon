@@ -1,0 +1,9 @@
+PASS real FE load does not dirty inventory as a side effect
+PASS VMOD register-onLoad then delayed Items load across six launchers
+PASS load before world attachment and client packet/state correction
+PASS missing container NBT never creates ammo from a full-looking palette
+PASS captured off launcher reconciles late NBT without world-local writes
+PASS settled world launcher adds no repeated scans or packets
+PASS detached old instance and fake world have no state write authority
+PASS AI virtual tubes remain lease-owned and never enter saved Items
+ApsStateChecks scenarios=8 assertions=198 failures=0

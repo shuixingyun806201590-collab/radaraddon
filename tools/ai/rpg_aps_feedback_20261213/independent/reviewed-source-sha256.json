@@ -1,0 +1,8 @@
+{
+  "src/main/java/com/yourname/radaraddon/bread/fx/BreadCombatEffects.java": "bb4ec76c4b090a0c7447c00fca34d56ba2d613b4251b517e06b1220858b93aec",
+  "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgTerminal.java": "fd4eff324e1881ce5db8eddd2819ceccb85be1d792f33a6fed24b389ebd8d2ac",
+  "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEngage.java": "3f2aa7769df729c45cdaac06fd04b9214a99aec61a6323d69aba0e8ea3e1ee00",
+  "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBlockEntity.java": "1cedede1215b830d4118c25d38434127f496b46f4dd74e732fcbd768ea8e15f6",
+  "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsLauncherBlock.java": "a57aa5581c9eff9db8e494ae8bc9d65a7f2fb64e50b2b0eb45f0fb3969248607",
+  "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsContraptionDevice.java": "aa7b6aef8a78b3450c53f1e5fe5891d2525e324e15a56ee12cf2bda2f783b88d"
+}

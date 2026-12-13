@@ -32,6 +32,8 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 	private NonNullList<ItemStack> stacks = NonNullList.withSize(1, ItemStack.EMPTY);
 	private int cooldown;
 	private int signal;
+	/** NBT may arrive after onLoad (VMOD paste); reconcile on the next server tick, including while switched off. */
+	private boolean roundsDirty = true;
 	// B2A-2 3.2: head bearing relative to facing (degrees, 0 = ahead); NBT aps_yaw / aps_yaw_t
 	private float headYaw;
 	private float targetYaw;
@@ -71,6 +73,8 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 			headYaw = oldHead;
 			prevHeadYaw = oldPrev;
 		}
+		// Do not write the world while loading. The BE may not have its final owner/state yet.
+		roundsDirty = true;
 	}
 
 	@Override
@@ -241,6 +245,7 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 	/** Hoppers / commands changing the slot also update the look. */
 	@Override
 	public void setChanged() {
+		roundsDirty = true;
 		if (ContraptionWeapons.changed(this)) {
 			// The local BE address must never dirty or load a real-world chunk at those local coordinates.
 			syncRounds();
@@ -283,7 +288,7 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 	 * no neighbour updates. Nothing reads the property for behaviour.
 	 */
 	public void syncRounds() {
-		if (level == null || level.isClientSide() || isRemoved()) {
+		if (level == null || level.isClientSide() || isRemoved() || !com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level)) {
 			return;
 		}
 		var mount = ContraptionWeapons.byBE(this);
@@ -292,6 +297,11 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 		} else {
 			syncRoundsAt(worldPosition);
 		}
+	}
+
+	/** Constant-time idle path: an off launcher never scans threats or draws power just to repair its model. */
+	public void syncRoundsIfNeeded() {
+		if (roundsDirty) syncRounds();
 	}
 
 	private void syncRoundsAt(BlockPos pos) {
@@ -304,6 +314,7 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 		if (!state.hasProperty(prop)) {
 			return;
 		}
+		roundsDirty = false;
 		int want = Math.max(0, Math.min(launcher.capacity(), com.yourname.radaraddon.ai.ground.secondary.GroundTankAps.displayedRounds(this, rounds())));
 		// Expiry may have restored POWERED (and the displayed count) inside displayedRounds.
 		// Never write the pre-restoration state back while updating this appearance-only property.
@@ -315,15 +326,9 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 		}
 	}
 
-	/** Deferred sync: after a chunk load, or after someone else wrote a state with a stale count. */
+	/** Queue reconciliation for a real tick; MinecraftServer.execute may run inline on the server thread. */
 	private void syncLater() {
-		if (ContraptionWeapons.byBE(this) != null) {
-			syncRounds();
-			return;
-		}
-		if (level instanceof net.minecraft.server.level.ServerLevel server) {
-			server.getServer().execute(this::syncRounds);
-		}
+		roundsDirty = true;
 	}
 
 	@Override

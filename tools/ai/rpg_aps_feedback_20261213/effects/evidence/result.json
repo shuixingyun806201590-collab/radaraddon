@@ -1,0 +1,52 @@
+{
+  "boundary": "Engine/network/VS/damage-service facades; not game runtime. Complete real helper + both procedures + terminal/rules, exact production APS kill/playWorld methods.",
+  "completeProductionFiles": [
+    "bread/fx/BreadCombatEffects.java",
+    "bread/rpg/BreadRpgTerminal.java",
+    "bread/rpg/BreadRpgRules.java",
+    "bread/procedures/PortableRpgHeatExplode.java",
+    "bread/procedures/PortableRpgHeExplode.java"
+  ],
+  "sourceSha256": {
+    "src/main/java/com/yourname/radaraddon/bread/fx/BreadCombatEffects.java": "bb4ec76c4b090a0c7447c00fca34d56ba2d613b4251b517e06b1220858b93aec",
+    "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgTerminal.java": "fd4eff324e1881ce5db8eddd2819ceccb85be1d792f33a6fed24b389ebd8d2ac",
+    "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgRules.java": "12ecef038cca428558dea826bc834016e63620055797862b9a1ecd8d183765b3",
+    "src/main/java/com/yourname/radaraddon/bread/procedures/PortableRpgHeatExplode.java": "603180a651ddaa835792dbff144b94916ab79db23f87c1cf9859dc6f7018f6fb",
+    "src/main/java/com/yourname/radaraddon/bread/procedures/PortableRpgHeExplode.java": "841233ef6aa18abe3f37c79c08a8139fee5780e7953c16bbe038416f23d6b0c3",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEngage.java": "3f2aa7769df729c45cdaac06fd04b9214a99aec61a6323d69aba0e8ea3e1ee00"
+  },
+  "extractedMethods": [
+    "public static void kill(",
+    "private static void playWorld("
+  ],
+  "compileExit": 0,
+  "behaviorExit": 0,
+  "negativeOldSource": {
+    "delivery": {
+      "exitCode": 1,
+      "expectedFailure": true
+    },
+    "era": {
+      "exitCode": 1,
+      "expectedFailure": true
+    },
+    "aps": {
+      "exitCode": 1,
+      "expectedFailure": true
+    }
+  },
+  "removedAudienceGuard": {
+    "exitCode": 1,
+    "expectedFailure": true
+  },
+  "oldSourceGitBlobs": {
+    "terminal": "3a4f6546575a68e73e5b35b507dbd7dd2dda2cb0",
+    "engage": "461cecbb3f1691ce4f17e1f557d52614edefab70"
+  },
+  "sourceUnchangedDuringVerification": true,
+  "notValidated": [
+    "ForgeGradle reobf/seal",
+    "Real game networking/renderer/sound and VS/Create execution",
+    "Damage-service and ship transform internals"
+  ]
+}
