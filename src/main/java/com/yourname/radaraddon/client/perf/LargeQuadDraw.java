@@ -18,7 +18,8 @@ import static org.lwjgl.opengl.GL45.*;
 public final class LargeQuadDraw extends VertexBuffer {
     private static final boolean OFF = Boolean.getBoolean("radaraddon.disableQuadStream")
             || Boolean.getBoolean("radaraddon.disableDynamicUpload");
-    private static final int PAGE = 4 << 20;
+    // Four 8 MiB pages. Keep smaller batches on the driver path and never wait for a busy page.
+    private static final int PAGE = Boolean.getBoolean("radaraddon.smallQuadPages") ? 4 << 20 : 8 << 20;
     private static GLCapabilities context;
     private static boolean supported, drawing;
     private static QuadStream stream;
