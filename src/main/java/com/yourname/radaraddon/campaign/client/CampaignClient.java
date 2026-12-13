@@ -15,9 +15,31 @@ public final class CampaignClient {
     public static CompoundTag state=new CompoundTag();
     public static long received;
     private CampaignClient(){}
+    private static final Map<Integer,List<int[]>> districts=new HashMap<>();
+    private static final List<int[]> red=new ArrayList<>(),blue=new ArrayList<>();
+    private static void updateDistricts(ListTag regions){
+        districts.clear();red.clear();blue.clear();
+        for(Tag tag:regions){
+            CompoundTag row=(CompoundTag)tag;
+            CampaignRegion region=CampaignRegion.load(row);
+            int[] sites=row.getIntArray("districtSites"),border=new int[24];
+            for(int j=0;j<12;j++){
+                border[j*2]=(int)Math.round(region.x[j]);border[j*2+1]=(int)Math.round(region.z[j]);
+            }
+            List<int[]> towns=new ArrayList<>();
+            for(int j=0;j+2<sites.length;j+=3)towns.add(new int[]{sites[j],sites[j+1],sites[j+2]});
+            List<int[]> cells=new ArrayList<>();
+            for(int[] t:towns){
+                int[] poly=OperationGeometry.district(border,t[0],t[1],towns);
+                if(poly.length>=6)(t[2]!=0?cells:red).add(poly);
+            }
+            blue.addAll(cells);
+            if(!cells.isEmpty())districts.put(region.id,cells);
+        }
+    }
     public static void accept(CampaignSnapshotPacket p){
         var mc=Minecraft.getInstance();if(mc.level==null)return;CompoundTag n=p.data().copy();
-        if(n.getBoolean("cleared")){state=new CompoundTag();received=0;CampaignVisuals.clear();ContestHud.clear();SiegeClient.clear();return;} // the contest HUD goes with the campaignif(n.getList("contacts",10).size()>256||n.getList("visible",10).size()>48||n.getList("regions",10).size()>4||n.getList("shots",10).size()>64||n.getList("nodes",10).size()>16||n.getList("sites",10).size()>64||n.getList("ruins",10).size()>32||n.getList("admin",10).size()>256)return;
+        if(n.getBoolean("cleared")){districts.clear();red.clear();blue.clear();state=new CompoundTag();received=0;CampaignVisuals.clear();ContestHud.clear();SiegeClient.clear();return;} // the contest HUD goes with the campaignif(n.getList("contacts",10).size()>256||n.getList("visible",10).size()>48||n.getList("regions",10).size()>4||n.getList("shots",10).size()>64||n.getList("nodes",10).size()>16||n.getList("sites",10).size()>64||n.getList("ruins",10).size()>32||n.getList("admin",10).size()>256)return;
         if(!n.getString("dimension").equals(mc.level.dimension().location().toString())){ContestHud.clear();return;} // another dimension: no contest clock or cut-ins here
         if(state.getString("dimension").equals(n.getString("dimension"))&&n.getLong("clock")<state.getLong("clock"))return;
         // A delta only applies on top of the full snapshot it was diffed against; after a dropped packet wait for the next full one (server resets on dimension change/respawn).
@@ -28,9 +50,10 @@ public final class CampaignClient {
             for(Tag a:n.getList("contacts",10)){CompoundTag c=(CompoundTag)a;merged.put(c.getLong("id"),c);}
             ListTag contacts=new ListTag();merged.values().stream().limit(256).forEach(c->contacts.add(c.copy()));n.put("contacts",contacts);
         }
+        if(n.contains("regions")&&!Objects.equals(n.get("regions"),state.get("regions")))updateDistricts(n.getList("regions",10));
         if(!n.contains("regions"))n.put("regions",state.getList("regions",10).copy());CampaignFrontHud.onSnapshot(state,n);SiegeClient.onSnapshot(n);state=n;received=mc.level.getGameTime();if(p.open())mc.setScreen(new CampaignMapScreen());
     }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){OperationView.reset();state=new CompoundTag();received=0;CampaignVisuals.clear();ContestHud.clear();SiegeClient.clear();}
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){OperationView.reset();districts.clear();red.clear();blue.clear();state=new CompoundTag();received=0;CampaignVisuals.clear();ContestHud.clear();SiegeClient.clear();}
     public static boolean available(){return !state.getList("regions",10).isEmpty();}
     /**
      * World map overlay (Xaero GuiMap and /campaign map). Draws only enemy control zones (outside them is neutral),
@@ -48,13 +71,24 @@ public final class CampaignClient {
             for(int i=0;i<12;i++){xs[i]=w*.5+(r.x[i]/div-camX)*scale;ys[i]=h*.5+(r.z[i]/div-camZ)*scale;}
             g.drawManaged(()->{
             double[] intersections=new double[12];
+            int size=0;
+            for(int[] poly:districts.getOrDefault(r.id,List.of()))size=Math.max(size,poly.length/2);
+            int[] cuts=new int[size];
             for(int y=0;y<h;y+=2){int count=0;for(int i=0,j=11;i<12;j=i++)if((ys[i]>y)!=(ys[j]>y))intersections[count++]=xs[i]+(y-ys[i])*(xs[j]-xs[i])/(ys[j]-ys[i]);java.util.Arrays.sort(intersections,0,count);
-                for(int i=0;i+1<count;i+=2){int left=Math.max(0,(int)Math.floor(intersections[i])),right=Math.min(w,(int)Math.ceil(intersections[i+1]));if(right>left)fillRegion(g,r,left,right,y,h,w,camX,camZ,scale,div);}}
+                for(int i=0;i+1<count;i+=2){int left=Math.max(0,(int)Math.floor(intersections[i])),right=Math.min(w,(int)Math.ceil(intersections[i+1]));if(right>left)fillRegion(g,r,left,right,y,h,w,camX,camZ,scale,div,cuts);}}
             });
         }
         for(Tag item:state.getList("convoys",10)){CompoundTag convoy=(CompoundTag)item;int px=(int)(w*.5+(convoy.getDouble("x")/div-camX)*scale),pz=(int)(h*.5+(convoy.getDouble("z")/div-camZ)*scale);if(px>=0&&px<w&&pz>=0&&pz<h){int color=convoy.getInt("alive")>0?0xffffad45:0xff888888;g.fill(px-3,pz-3,px+4,pz+4,color);g.drawString(mc.font,"车队 "+convoy.getInt("alive")+"/3",px+6,pz-4,color,false);}}
         float minPx=(float)(1.0/mc.getWindow().getGuiScale());
         ThreatCanvas c=new ThreatCanvas(g.pose().last().pose(),minPx);c.begin();
+        for(int pass=0;pass<2;pass++)for(int[] poly:pass==0?red:blue){
+            double[] pts=new double[poly.length];
+            for(int j=0;j<poly.length;j+=2){
+                pts[j]=w*.5+(poly[j]/div-camX)*scale;
+                pts[j+1]=h*.5+(poly[j+1]/div-camZ)*scale;
+            }
+            c.stroke(pts,true,1.65,pass==0?0xDE7164:0x70BCFF,pass==0?.65f:.98f);
+        }
         for(CampaignRegion r:zones){double[] edge=new double[24];for(int i=0;i<12;i++){edge[2*i]=w*.5+(r.x[i]/div-camX)*scale;edge[2*i+1]=h*.5+(r.z[i]/div-camZ)*scale;}c.stroke(edge,true,1.2,0xDE7164,.85f);}
         double pacRange=state.getDouble("pacRange");var me=mc.player;List<double[]> invulnerable=new ArrayList<>();
         for(Tag tag:state.getList("nodes",10)){
@@ -123,9 +157,27 @@ public final class CampaignClient {
     private static long clockNow(Minecraft mc){return state.getLong("clock")+(mc.level.getGameTime()-received);}
     private static final double PAC_RING_NEAR=1500;
     private static final long BLIP_FADE=1200;
-    private static void fillRegion(GuiGraphics g,CampaignRegion r,int left,int right,int y,int h,int w,double camX,double camZ,double scale,double div){
+    private static void fillRegion(GuiGraphics g,CampaignRegion r,int left,int right,int y,int h,int w,double camX,double camZ,double scale,double div,int[] cuts){
         java.util.List<double[]> gaps=new ArrayList<>();double worldZ=((y-h*.5)/scale+camZ)*div;
         for(var hole:r.exclusions){double dz=worldZ-hole.z;if(Math.abs(dz)>=hole.y)continue;double dx=Math.sqrt(hole.y*hole.y-dz*dz);gaps.add(new double[]{w*.5+((hole.x-dx)/div-camX)*scale,w*.5+((hole.x+dx)/div-camX)*scale});}
+        // Clip blue districts against the same scanline as the red control area. No red tint underneath.
+        for(int[] poly:districts.getOrDefault(r.id,List.of())){
+            int count=0;
+            for(int i=0,j=poly.length-2;i<poly.length;j=i,i+=2){
+                if((poly[i+1]>worldZ)==(poly[j+1]>worldZ))continue;
+                double wx=poly[i]+(worldZ-poly[i+1])*(poly[j]-poly[i])/(poly[j+1]-poly[i+1]);
+                int x=Math.max(left,Math.min(right,(int)Math.round(w*.5+(wx/div-camX)*scale)));
+                cuts[count++]=x;
+            }
+            Arrays.sort(cuts,0,count);
+            for(int i=0;i+1<count;i+=2){
+                int lo=cuts[i],hi=cuts[i+1];
+                if(hi>lo){
+                    gaps.add(new double[]{lo,hi});
+                    g.fill(lo,y,hi,Math.min(h,y+2),0x564999ed);
+                }
+            }
+        }
         gaps.sort(java.util.Comparator.comparingDouble(a->a[0]));int cursor=left;
         for(var gap:gaps){int a=Math.max(left,(int)Math.floor(gap[0])),b=Math.min(right,(int)Math.ceil(gap[1]));if(b<=cursor||a>=right)continue;if(a>cursor)g.fill(cursor,y,a,Math.min(h,y+2),0x30000000|r.color);cursor=Math.max(cursor,b);}
         if(cursor<right)g.fill(cursor,y,right,Math.min(h,y+2),0x30000000|r.color);

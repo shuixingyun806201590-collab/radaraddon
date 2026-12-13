@@ -103,7 +103,18 @@ public final class CampaignIntel {
         }
     }
     public static void send(ServerLevel l,CampaignSavedData d,ServerPlayer p,boolean open){
-        CompoundTag data=new CompoundTag();data.putString("dimension",l.dimension().location().toString());data.putLong("clock",d.clock);ListTag regions=new ListTag();d.regions.forEach(r->regions.add(r.save()));data.put("regions",regions);
+        CompoundTag data=new CompoundTag();data.putString("dimension",l.dimension().location().toString());data.putLong("clock",d.clock);ListTag regions=new ListTag();var cities=CampaignCityData.get(l);
+        var owned=CampaignSiegeData.get(l).taken;
+        for(CampaignRegion region:d.regions){
+            CompoundTag row=region.save();
+            int[] coords=new int[CampaignCityData.PER_ZONE*3];int n=0;
+            for(int i=region.id;i<CampaignCityData.SLOTS;i+=CampaignCityData.ZONES)if(cities.vertex(i)){
+                coords[n++]=cities.x[i];coords[n++]=cities.z[i];coords[n++]=owned.contains(i)?1:0;
+            }
+            row.putIntArray("districtSites",java.util.Arrays.copyOf(coords,n));
+            regions.add(row);
+        }
+        data.put("regions",regions);
         ListTag contacts=new ListTag();var known=CampaignSavedData.get(l).intel.computeIfAbsent(p.getUUID(),k->new LinkedHashMap<>());
         // Fog of war: non-op players get only their own radar contacts as a size class (no type on the wire);
         // node components are represented by the public node icons instead.
