@@ -174,6 +174,7 @@ final class CampaignRoadJournal {
         if (loaded) return;
         loaded = true;
         // CAMP-PERF: a write of this file may still be under way (a world left and entered again at once)
+        long start = System.nanoTime();
         Path f = file(l.getServer());
         if (!CampaignFileWriter.flush(f)) RadarAddonMod.LOGGER.warn("Campaign road journal of zone {}: still being written; reading what is there", zone);
         if (!Files.isRegularFile(f)) return;
@@ -183,12 +184,27 @@ final class CampaignRoadJournal {
             int[] names = version >= 2 ? CampaignStateNames.read(in) : null;
             int n = in.readInt();
             if (n < 0 || n > CAP) throw new IOException("road journal size " + n);
-            for (int i = 0; i < n; i++) {
-                long k = in.readLong();
-                int a = in.readInt(), b = in.readInt();
-                prior.put(k, names == null ? a : CampaignStateNames.at(names, a));
-                placed.put(k, names == null ? b : CampaignStateNames.at(names, b));
+            // Records arrive in the writer's hash-table iteration order, not random order.
+            // Growing from tiny tables causes long probe chains at intermediate sizes.
+            prior.ensureCapacity(n);
+            placed.ensureCapacity(n);
+            byte[] bytes = new byte[Math.min(n, 4096) * 16];
+            java.nio.ByteBuffer records = java.nio.ByteBuffer.wrap(bytes); // big endian, as DataOutputStream
+            for (int left = n; left > 0; ) {
+                int count = Math.min(left, 4096);
+                in.readFully(bytes, 0, count * 16);
+                records.rewind();
+                for (int i = 0; i < count; i++) {
+                    long k = records.getLong();
+                    int a = records.getInt(), b = records.getInt();
+                    prior.put(k, names == null ? a : CampaignStateNames.at(names, a));
+                    placed.put(k, names == null ? b : CampaignStateNames.at(names, b));
+                }
+                left -= count;
             }
+            long ms = (System.nanoTime() - start) / 1_000_000L;
+            if (n >= 10000 || ms >= 50)
+                RadarAddonMod.LOGGER.info("[JournalLoad] zone={} entries={} elapsedMs={}", zone, n, ms);
             if (names == null) dirty = true;                       // JRN-1: an old file written anew by name at the next save
         } catch (IOException ex) {
             RadarAddonMod.LOGGER.warn("Campaign road journal of zone {} not read: {}", zone, ex.toString());

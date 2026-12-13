@@ -23,7 +23,7 @@ spec.loader.exec_module(cb)
 STUB = dict(cb.STUB)
 # fastutil-min (gradle's) lacks Long2IntOpenHashMap: a stand-in with the journal's API (default return value, long keys, entry set)
 STUB['it.unimi.dsi.fastutil.longs.Long2IntMap'] = '''public interface Long2IntMap{record Entry(long k,int v){public long getLongKey(){return k;}public int getIntValue(){return v;}}}'''
-STUB['it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap'] = '''public class Long2IntOpenHashMap{private final java.util.LinkedHashMap<Long,Integer> m=new java.util.LinkedHashMap<>();private int def;
+STUB['it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap'] = '''public class Long2IntOpenHashMap{public void ensureCapacity(int n){} private final java.util.LinkedHashMap<Long,Integer> m=new java.util.LinkedHashMap<>();private int def;
 public void defaultReturnValue(int d){def=d;}public int get(long k){Integer v=m.get(k);return v==null?def:v;}public int put(long k,int v){Integer o=m.put(k,v);return o==null?def:o;}
 public int putIfAbsent(long k,int v){Integer o=m.putIfAbsent(k,v);return o==null?def:o;}public int remove(long k){Integer o=m.remove(k);return o==null?def:o;}
 public boolean containsKey(long k){return m.containsKey(k);}public int size(){return m.size();}public boolean isEmpty(){return m.isEmpty();}public KeySet keySet(){return new KeySet();}
