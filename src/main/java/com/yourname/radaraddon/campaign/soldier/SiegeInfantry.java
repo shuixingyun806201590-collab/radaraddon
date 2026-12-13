@@ -624,7 +624,9 @@ public final class SiegeInfantry {
         long clock = CampaignSavedData.get(l).clock;
         int soldiers = 0;
         boolean motor=CampaignCitySiege.motorized(l,town), mech=CampaignCitySiege.mechanized(l,town);
-        for (int[] sq : SoldierRoster.resumeGarrison(kinds, holder, SiegeZone.SQUARE)) {
+        var groups=SoldierRoster.resumeGarrison(kinds, holder, SiegeZone.SQUARE);
+        if(CampaignCitySiege.landingGarrison(l,town,sec,groups,clock))return;
+        for (int[] sq : groups) {
             SiegeZone z = sec.zones.get(sq[0]);
             int size=motor?MotorSquad.SIZE:mech?MechanizedSquad.SIZE:sq[1];
             CampaignCitySiege.infantryOrders.addLast(new CampaignSiegeInfantryOrder(town, motor?MotorSquad.ORDER:mech?MechanizedSquad.ORDER:0, size, sq[0], z.x + .5, z.z + .5, clock));

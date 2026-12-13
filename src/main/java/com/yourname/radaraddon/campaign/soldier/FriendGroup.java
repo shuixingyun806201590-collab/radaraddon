@@ -196,6 +196,16 @@ public final class FriendGroup implements SoldierGroup {
 
     /** n of the player's soldiers 6-10 blocks ahead (an MG gunner first in every four), within the owner's and the server's room. */
     static FriendReply spawn(ServerPlayer p, int want) {
+        return spawn(p,want,null);
+    }
+
+    public static int land(ServerPlayer p,int want){
+        int[] deployed={0};
+        spawn(p,want,deployed);
+        return deployed[0];
+    }
+
+    private static FriendReply spawn(ServerPlayer p, int want,int[] deployed) {
         if (!(p.level() instanceof ServerLevel l) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(l)) return new FriendReply("radaraddon.soldier.squad.no_level");
         if (SoldierContent.FRIENDLY == null) return new FriendReply("radaraddon.soldier.squad.no_entity");
         if (seated(p)) return new FriendReply("radaraddon.soldier.squad.seated");
@@ -213,6 +223,9 @@ public final class FriendGroup implements SoldierGroup {
             int found = Integer.MIN_VALUE;
             for (int dy = 3; dy >= -4 && found == Integer.MIN_VALUE; dy--) if (w.standable(bx, by + dy, bz)) found = by + dy;
             if (found == Integer.MIN_VALUE) continue;
+            if(deployed!=null && (!l.getWorldBorder().isWithinBounds(new BlockPos(bx,found,bz))
+                    || !l.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                        new net.minecraft.world.phys.AABB(bx,found,bz,bx+1,found+2,bz+1)).isEmpty()))continue;
             FriendlySoldier s = SoldierContent.FRIENDLY.create(l);
             if (s == null) continue;
             s.owner = p.getUUID();
@@ -223,6 +236,7 @@ public final class FriendGroup implements SoldierGroup {
             s.yHeadRot = yaw;
             if (l.addFreshEntity(s)) made++;
         }
+        if(deployed!=null)deployed[0]=made;
         // card 3.5: a cut by the limits is said in the reply
         return n < Math.min(want, PER_OWNER) ? new FriendReply("radaraddon.soldier.squad.spawned_capped", made, want, PER_OWNER, ALL)
                 : new FriendReply("radaraddon.soldier.squad.spawned", made, want);

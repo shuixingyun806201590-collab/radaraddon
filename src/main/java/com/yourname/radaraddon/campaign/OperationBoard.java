@@ -28,6 +28,17 @@ final class OperationBoard extends SavedData {
     String status(){
         return plan.getString("phase")+"，已占 "+plan.getInt("held")+"/"+plan.getInt("total")+"，剩余 "+plan.getInt("left")+" 秒";
     }
+    boolean landing(int slot){return slot>=0 && active()==slot && plan.getBoolean("landing");}
+    String destination(){
+        return plan.contains("shoreX")?"建议上岸 X "+plan.getInt("shoreX")+" Z "+plan.getInt("shoreZ"):"就近上岸";
+    }
+    int remaining(UUID id){return LandingRules.remaining(plan.getCompound("parties").getInt(id.toString()));}
+    void deployed(UUID id,int made){
+        if(made<=0)return;
+        CompoundTag counts=plan.getCompound("parties");
+        counts.putInt(id.toString(),LandingRules.PARTY-remaining(id)+made);
+        plan.put("parties",counts); setDirty();
+    }
     int absent;
     void away(boolean started){
         absent=Math.min(61,absent+1);
@@ -35,6 +46,13 @@ final class OperationBoard extends SavedData {
     }
     void start(){
         absent=0;
+        CompoundTag city=map.city(plan.getInt("target"));
+        if(city!=null && "登陆战".equals(city.getString("mode"))){
+            plan.putBoolean("landing",true);
+            if(city.contains("shoreX")){
+                plan.putInt("shoreX",city.getInt("shoreX"));plan.putInt("shoreZ",city.getInt("shoreZ"));
+            }
+        }
         plan.putBoolean("active",true);
         plan.putInt("left",7200);
         phase("等待抵达",0,0);
@@ -147,7 +165,7 @@ final class OperationBoard extends SavedData {
     private void reply(ServerPlayer p,OperationRequest q,String msg){
         CompoundTag t=new CompoundTag();
         if(q.atlas()!=map.version) {t.put("atlas",map.atlas); t.putLong("version",map.version);}
-        if(q.action()!=READ||q.plan()!=revision) {t.put("plan",plan.copy());t.putLong("rev",revision);}
+        if(q.action()!=READ||q.plan()!=revision) {var snapshot=plan.copy();snapshot.remove("parties");t.put("plan",snapshot);t.putLong("rev",revision);}
         if(active()>=0)t.putInt("left",plan.getInt("left"));
         t.putBoolean("available",available(p.serverLevel().getServer().overworld().getGameTime()));
         if(!msg.isEmpty())t.putString("msg",msg);

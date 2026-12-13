@@ -30,10 +30,16 @@ public final class SoldierCommands {
                                 .executes(c -> run(c.getSource(), 4))
                                 .then(Commands.argument("n", IntegerArgumentType.integer(1, SoldierSquads.MAX))
                                         .executes(c -> run(c.getSource(), IntegerArgumentType.getInteger(c, "n")))))));
-        // SOLDIER-4D2a (PL-022 #7, OP 2 as /campaign siege): the player's own soldiers
+        // Only unrestricted spawning requires OP. Orders affect the caller’s own squad.
         e.getDispatcher().register(Commands.literal("campaign")
-                .then(Commands.literal("squad").requires(s -> s.hasPermission(2))
-                        .then(Commands.literal("spawn")
+                .then(Commands.literal("squad")
+                        .then(Commands.literal("land").executes(c -> {
+                            var src=c.getSource();
+                            String msg=com.yourname.radaraddon.campaign.CampaignCitySiege.land(src.getPlayerOrException());
+                            if(msg.startsWith("§c")){src.sendFailure(Component.literal(msg));return 0;}
+                            src.sendSuccess(()->Component.literal(msg),false);return 1;
+                        }))
+                        .then(Commands.literal("spawn").requires(s -> s.hasPermission(2))
                                 .executes(c -> reply(c.getSource(), FriendGroup.spawn(c.getSource().getPlayerOrException(), 4)))
                                 .then(Commands.argument("n", IntegerArgumentType.integer(1, FriendGroup.PER_OWNER))
                                         .executes(c -> reply(c.getSource(), FriendGroup.spawn(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "n"))))))
