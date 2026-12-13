@@ -1,0 +1,116 @@
+{
+  "current_upstream": "ed9a201e6e3e0a3ff41f6fea7c6690ade97a9681",
+  "original_pr17_head": "a5286d78ca18ff6fd84f62cb51499e2355fc1c63",
+  "local_candidate": "693aa98da95bf3649a445cc0294d6fe3992800b9",
+  "local_baseline": "1222aca39f392bb4bce5bbfebe25afe11b652b33",
+  "verified_baseline_blobs": 29,
+  "exact_independent_safe_patch_after_eof_normalization": 11,
+  "original_pr17_bytes_after_eof_normalization": [
+    "src/main/java/com/yourname/radaraddon/BreadMissileVsSafety.java",
+    "src/main/java/com/yourname/radaraddon/bread/entity/Portableantitankrockettanshe2Entity.java",
+    "src/main/java/com/yourname/radaraddon/bread/entity/PortableantitankrockettansheEntity.java",
+    "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgCollision.java",
+    "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgFire.java",
+    "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgFlight.java",
+    "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgRocketOps.java",
+    "src/main/java/com/yourname/radaraddon/mixin/MixinAbstractArrowMunitionLife.java",
+    "src/main/java/com/yourname/radaraddon/munition/HullContactFuze.java"
+  ],
+  "unchanged_assertions_and_runner": {
+    "RpgCollisionTest.java.txt": "b0c69be889ae1659891c74f0959571efaa47baa5324fa9d01bf876345edcf860",
+    "BaselineProbe.java.txt": "46408c01236b05e2ef15784305ec7114a95fbcadd30dfac6db169a9338493990",
+    "run.py": "c6de27de758e393230d67706e1d992ea974c695c32a6f3b91c6c53a835481395"
+  },
+  "stubs_sha256": "2a7abf5be407ea01679102ccbc41d724327326412608d8e69c5b14204e5e2eac",
+  "unchanged_current_dependencies": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgTerminal.java",
+      "blob": "cd20f2550ae8f130b01048b1d9a23356df061b21",
+      "sha256": "fd4eff324e1881ce5db8eddd2819ceccb85be1d792f33a6fed24b389ebd8d2ac"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgBlockBreak.java",
+      "blob": "807b3917a2d1c60ca400d8d3409256c40493f370",
+      "sha256": "b79b2c6489fd920f66ac41bc739783f50812b454f84d642b2a74f09df66d5362"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgRules.java",
+      "blob": "b09e52e582212c71494963e822e93112a4af8e73",
+      "sha256": "12ecef038cca428558dea826bc834016e63620055797862b9a1ecd8d183765b3"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgLoad.java",
+      "blob": "f2699b2eacc682cb60a4750a60893f97cb3b0aa1",
+      "sha256": "4d8dcabd4dfcab36a286ae3dc5c70fa67cbba620110b03fd26ea4818a14e194f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgCell.java",
+      "blob": "48eac359f90abd3773b84fe9f3bfc65021a99f81",
+      "sha256": "212f105c070d75914e510b7fd4dfc760c0b1bc2800a5446f4136ed398c690c32"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/procedures/PortableRpgHeatExplode.java",
+      "blob": "4790ad57365c1c91cf7f68f0980c3de1c494fedd",
+      "sha256": "603180a651ddaa835792dbff144b94916ab79db23f87c1cf9859dc6f7018f6fb"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/procedures/PortableRpgHeExplode.java",
+      "blob": "7759c02b9e7b5d87b1a9b3e59c2379dab140223e",
+      "sha256": "841233ef6aa18abe3f37c79c08a8139fee5780e7953c16bbe038416f23d6b0c3"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/destruction/BlastWorldPoint.java",
+      "blob": "26736253e5e9a333b34c4dded0b0ca4bac0341f2",
+      "sha256": "a1b52f153ba072942b1429f624f5cbd7491163ab5851e1b0299c53fce18938c2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/OwnShipGuard.java",
+      "blob": "041364152f05425fb50f2565ef4038f3c46c96ea",
+      "sha256": "b92fa7c46364c2f661e7757f8c44bfd4e3f431ff846a2fcdfdb143f5da3ad68e"
+    }
+  ],
+  "vsphysics_all_prior_bytes_unchanged": true,
+  "ray_unchanged_methods": {
+    "clipMunition": "1f9d174f183533c3286ba92c08781b609869bb7563f7c4c7c59f946987d215e5",
+    "loadedColumns": "580c395a0fd69d56d1ab130813ee30d6a6f0f7f738ec0bb1cf1bb380b4943b73",
+    "clipFluid": "92ad5d7f45ee9ee803302e06bf3b3bab6bee633f432c7f791117a3d0ed2854e2",
+    "hitOrEnd": "8f476dd7a94c04b59a5e2df65c4a805592f0309a4140a063f25ec579057e77cf",
+    "clip": "1bdd90b5f16dc81f13eb022be660b59f0d132a205abd5402e632c7556ed3fc26",
+    "clipShips": "1da659263c7733bc7dcf418dd7b07c1049bac28392e0c56f76d596df9a843e9c",
+    "clipShip": "b25855e9e76438a24d56b42e7cd37df75edecdac8e379d2c2247d795b53144f5",
+    "clipShipyard": "f9277c571c30c805ec14a2bb4d400bba51f8dea5f04c39c7d6a3645cbb841921",
+    "firstVoxelOnShip": "2d07f180dcdf4817edd4613c620dfcc8e28fe86e7207635a28c5573cb6d081de",
+    "clipWorld": "50f3db896341f62de594378d34d8834098646a022e8d49540d38d6478e4f919f",
+    "clipBlocks": "e8179e0a36076553abce4b29f79f4c74f838d40781dbc3a26e40e45e89177563",
+    "sectionT": "bbce205361ca1a4777aee8887214d115b4e141dde20baff89eb07d4ad9ead73e",
+    "sectionDelta": "1e6314d434888c360921688fe7bdba0a2e0bdcfa2e66b2aa8c1e606b56e3e203",
+    "sectionMayCollide": "2b637b832ef59268a23f81734ca9ddf2f351300f6c11520e0125e4b39377130c",
+    "paletteSolid": "42b572b7c172ae55ce4a4455c400bbf114a38aad3a12f8fd6de3c84cdb69b39e",
+    "sectionMayHaveFluid": "a811920021fff89a5a8dd489632d8708fc50ee43a12308332ffe506830a87407",
+    "paletteHasFluid": "5b6faffacb2a772e0410ca2193d9500b545b3f70bf882b1e4d496a1a868a6be3",
+    "loadedChunk": "e7a78ac7a72adcf6211a0bedc945ab959c43efc37aab7cbf8dc38c298047053e",
+    "clipBlocksDirect": "bd571209c7fc2c54a30747dac7e04966c3816fac5d22ed4e88e25401ededcfb7",
+    "clipShipsVoxels": "3e19c2e244436bc5c895ee68918cef6a63a1e02e04fd359a2053bd6ddc4b7382",
+    "broadphase": "4f5e500f386fbddce4fcfa014456d8724099be43aced6918700541273502492c",
+    "hasCollisionVoxel": "58326a1f7170a5c31ce92e33129195411eccef962dc269f39990c90e52148b03",
+    "yardLevel": "9ce6e5bf803b1fee0c4d4917d204f9f7b373fc4864937711ad1dc375f7f4f2c4",
+    "clipSegmentToBox": "0121550aa7e96c1713ed531128c81d6c99b2c4cb32a95d7145d7501d2822ad8b"
+  },
+  "independent_execution": {
+    "candidate_pass": 123,
+    "candidate_fail": 0,
+    "old_defects_reproduced": 3,
+    "complete_classes": 15,
+    "extracted_methods": 15
+  },
+  "diff_check_clean": true,
+  "production_worktree_clean": true,
+  "concurrent_document_paths": [
+    "?? AGENTS_HANDOFF.md",
+    "?? docs/ai/tasks/2026-12-13-nz90m-combat.md",
+    "?? docs/ai/tasks/2026-12-13-rpg-collision-integration.md",
+    "?? tools/ai/nz90m_ai_20261213/",
+    "?? \"\\345\\267\\245\\344\\275\\234\\347\\273\\217\\351\\252\\214/INDEX.md\"",
+    "?? \"\\345\\267\\245\\344\\275\\234\\347\\273\\217\\351\\252\\214/ground-vehicle-index.md\""
+  ]
+}

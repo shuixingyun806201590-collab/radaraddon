@@ -1,0 +1,99 @@
+{
+  "pr": 17,
+  "prHead": "a5286d78ca18ff6fd84f62cb51499e2355fc1c63",
+  "currentHead": "ed9a201e6e3e0a3ff41f6fea7c6690ade97a9681",
+  "checkExit": 1,
+  "checkOutput": "error: patch failed: src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java:65\nerror: src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java: patch does not apply\n",
+  "files": {
+    "src/main/java/com/yourname/radaraddon/BreadMissileVsSafety.java": {
+      "current": "f6bcf71a7d475bd7d8f570e5e96c382bc5753bec",
+      "pr17": "65d280a89f796717ccb6fc6230b6e940b5761577",
+      "applied": "65d280a89f796717ccb6fc6230b6e940b5761577",
+      "changedFromCurrent": true,
+      "matchesOriginalPR17": true
+    },
+    "src/main/java/com/yourname/radaraddon/bread/entity/Portableantitankrockettanshe2Entity.java": {
+      "current": "f41b697e8cf69c4c5c06a0b17037606f3ed7aa76",
+      "pr17": "20f475af5497f3439d853acd46d840786b7a1a30",
+      "applied": "20f475af5497f3439d853acd46d840786b7a1a30",
+      "changedFromCurrent": true,
+      "matchesOriginalPR17": true
+    },
+    "src/main/java/com/yourname/radaraddon/bread/entity/PortableantitankrockettansheEntity.java": {
+      "current": "ebb4048d5284d965d8e1ebf50bae001aeb63670a",
+      "pr17": "1a5a6b0b27d241eac8e53f970ed2384d55aa4c56",
+      "applied": "1a5a6b0b27d241eac8e53f970ed2384d55aa4c56",
+      "changedFromCurrent": true,
+      "matchesOriginalPR17": true
+    },
+    "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgCollision.java": {
+      "current": null,
+      "pr17": "efd2464118250d9fff502613f6a6fff25486b430",
+      "applied": "efd2464118250d9fff502613f6a6fff25486b430",
+      "changedFromCurrent": true,
+      "matchesOriginalPR17": true
+    },
+    "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgFire.java": {
+      "current": "cea77b889651352ec3548c59b7f82222d6dce626",
+      "pr17": "e57336d34d2f8e3f1da0eff9ef14b0541da8f569",
+      "applied": "e57336d34d2f8e3f1da0eff9ef14b0541da8f569",
+      "changedFromCurrent": true,
+      "matchesOriginalPR17": true
+    },
+    "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgFlight.java": {
+      "current": null,
+      "pr17": "aa5922423d679805efeb9766316ee11ae30ffa52",
+      "applied": "aa5922423d679805efeb9766316ee11ae30ffa52",
+      "changedFromCurrent": true,
+      "matchesOriginalPR17": true
+    },
+    "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgRocketOps.java": {
+      "current": "3a5da964cb6d33b60588d3d5ac50001be12546d4",
+      "pr17": "fbec43cd152ade5c6254a7bb66fefcb0cafeaa8a",
+      "applied": "fbec43cd152ade5c6254a7bb66fefcb0cafeaa8a",
+      "changedFromCurrent": true,
+      "matchesOriginalPR17": true
+    },
+    "src/main/java/com/yourname/radaraddon/mixin/MixinAbstractArrowMunitionLife.java": {
+      "current": "7e0e231f6d8d7f50f309b83a62d2683551a79400",
+      "pr17": "4f9925af80d7562db0b71e0286573d6997394f5d",
+      "applied": "4f9925af80d7562db0b71e0286573d6997394f5d",
+      "changedFromCurrent": true,
+      "matchesOriginalPR17": true
+    },
+    "src/main/java/com/yourname/radaraddon/munition/HullContactFuze.java": {
+      "current": "de79415c35977766f1753fabe7e574e5094d3d0d",
+      "pr17": "814d8543cfaa3cc778fd369c197fe515e5338ea0",
+      "applied": "814d8543cfaa3cc778fd369c197fe515e5338ea0",
+      "changedFromCurrent": true,
+      "matchesOriginalPR17": true
+    },
+    "src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java": {
+      "current": "c0c27b64c1e8d0724235022849329ae05a67bdd3",
+      "pr17": "83cb7b04bda004532732b031d2ca76604ea5e875",
+      "applied": "66980bd41e35580b64d6b5ca948255270172b82e",
+      "changedFromCurrent": true,
+      "matchesOriginalPR17": false
+    },
+    "src/main/java/com/yourname/radaraddon/vs2/WorldShipRayClip.java": {
+      "current": "79e77a573656a371a7fa983ac7873b4be5c52bc9",
+      "pr17": "437ef2695c09081dfe9b86271fef3a85d7af8cda",
+      "applied": "bbad0e64598f32b94e9187dfc8b10ffe464f6e72",
+      "changedFromCurrent": true,
+      "matchesOriginalPR17": false
+    }
+  },
+  "note": "Actual isolated git worktree; every expected changed file is verified after apply.",
+  "remainingTenCheckExit": 0,
+  "remainingTenCheckOutput": "",
+  "preservedCurrentApis": {
+    "craftAero(": true,
+    "seatedShip(": true,
+    "loadedShips(": true,
+    "transformedHullBounds(": true,
+    "testFlight(": true,
+    "probeShipVoxelVia(": true,
+    "impactWatches(": true
+  },
+  "rayUsesLoadedChunkPreserved": true
+}

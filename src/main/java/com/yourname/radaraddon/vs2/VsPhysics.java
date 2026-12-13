@@ -70,6 +70,14 @@ public final class VsPhysics {
       return VsEntityShip.of(entity);
    }
 
+   /** Exact VS riding association, without the position/AABB fallbacks used by entityShip. */
+   @Nullable
+   public static Object mountedShip(net.minecraft.world.entity.Entity entity) {
+      if (entity == null || !isLiveLevel(entity.level())) return null;
+      Object ship = VsMountedShip.of(entity);
+      return ship != null && shipId(ship) > 0 && !knownElsewhere(entity.level(), ship) ? ship : null;
+   }
+
    /** Test-control authority must come from the current seat, never deck contact or a nearby world AABB. */
    @Nullable
    public static Object seatedShip(net.minecraft.world.entity.Entity rider) {

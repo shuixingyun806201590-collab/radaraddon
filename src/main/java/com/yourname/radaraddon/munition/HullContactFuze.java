@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.munition;
 
 import com.yourname.radaraddon.BreadMissileVsSafety;
+import com.yourname.radaraddon.bread.rpg.BreadRpgFlight;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import com.yourname.radaraddon.vs2.WorldShipRayHit;
@@ -37,6 +38,7 @@ public final class HullContactFuze {
      */
     public static void afterArrowTick(AbstractArrow arrow) {
         if (arrow == null || arrow.level().isClientSide() || arrow.isRemoved()
+                || BreadRpgFlight.isRocket(arrow)
                 || arrow instanceof com.yourname.radaraddon.bread.entity.CruisemissiletansheEntity
                 || !BreadMissileVsSafety.isRadaraddonEntity(arrow) || !BreadMissileVsSafety.isMunition(arrow)
                 || BreadMissileVsSafety.isInGround(arrow)
@@ -66,6 +68,7 @@ public final class HullContactFuze {
     @Nullable
     public static BlockHitResult sweep(AbstractArrow missile) {
         if (missile == null || missile.isRemoved() || !(missile.level() instanceof ServerLevel level)
+                || BreadRpgFlight.isRocket(missile)
                 || !VsPhysics.isLiveLevel(level) || !BreadMissileVsSafety.isArmed(missile)) {
             return null;
         }

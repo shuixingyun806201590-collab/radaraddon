@@ -1,0 +1,10 @@
+package com.yourname.radaraddon.bread.rpg;
+import net.minecraft.core.*;import net.minecraft.server.level.ServerLevel;import net.minecraft.world.phys.*;import net.minecraft.world.entity.projectile.AbstractArrow;import com.yourname.radaraddon.BreadMissileVsSafety;import com.yourname.radaraddon.bread.entity.*;import com.yourname.radaraddon.bread.init.*;import test.Fixture;
+/** Executes exact baseline entities and exact extracted baseline safety methods; failures are expected evidence. */
+public final class BaselineProbe {
+ public static void main(String[] args){int reproduced=0;
+  for(boolean he:new boolean[]{false,true}){ServerLevel l=new ServerLevel();l.blocks.put(new BlockPos(3,0,0),Fixture.iron());AbstractArrow r=he?new Portableantitankrockettanshe2Entity(MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE_2.get(),l):new PortableantitankrockettansheEntity(MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(),l);r.setPos(0,.5,.5);r.setDeltaMovement(new Vec3(6,0,0));BreadMissileVsSafety.markLaunchNoclip(r);r.tick();boolean failed=r.isAlive()&&r.getX()>4&&l.terminals.isEmpty();if(failed)reproduced++;System.out.println((failed?"EXPECTED_BASELINE_FAIL ":"UNEXPECTED ")+"real "+he+" entity tick crosses near wall under real launch-noclip method");}
+  ServerLevel l=new ServerLevel();AbstractArrow r=new PortableantitankrockettansheEntity(MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(),l);r.setPos(0,.5,.5);BreadMissileVsSafety.rememberLaunchContext(r);r.tickCount=1;boolean cancelled=BreadMissileVsSafety.shouldIgnoreImpact(r,new BlockHitResult(new Vec3(3,.5,.5),Direction.WEST,new BlockPos(3,0,0),false));if(cancelled)reproduced++;System.out.println((cancelled?"EXPECTED_BASELINE_FAIL ":"UNEXPECTED ")+"real shouldIgnoreImpact rejects valid near-wall hit in twelve-block window");
+  System.out.println("JSON {\"expected_regressions_reproduced\":"+reproduced+",\"expected\":3,\"fail\":"+(reproduced==3?0:1)+"}");if(reproduced!=3)System.exit(1);
+ }
+}
