@@ -22,9 +22,13 @@ public final class SoldierCommands {
         e.getDispatcher().register(Commands.literal("campaign")
                 .then(Commands.literal("siege").requires(s -> s.hasPermission(2))
                         .then(Commands.literal("motorized")
-                                .executes(c -> motor(c.getSource(), "spawn"))
-                                .then(Commands.literal("status").executes(c -> motor(c.getSource(), "status")))
-                                .then(Commands.literal("clear").executes(c -> motor(c.getSource(), "clear"))))
+                                .executes(c -> testSquad(c.getSource(), false, "spawn"))
+                                .then(Commands.literal("status").executes(c -> testSquad(c.getSource(), false, "status")))
+                                .then(Commands.literal("clear").executes(c -> testSquad(c.getSource(), false, "clear"))))
+                        .then(Commands.literal("mechanized")
+                                .executes(c -> testSquad(c.getSource(), true, "spawn"))
+                                .then(Commands.literal("status").executes(c -> testSquad(c.getSource(), true, "status")))
+                                .then(Commands.literal("clear").executes(c -> testSquad(c.getSource(), true, "clear"))))
                         .then(Commands.literal("soldiers")
                                 .executes(c -> run(c.getSource(), 4))
                                 .then(Commands.argument("n", IntegerArgumentType.integer(1, SoldierSquads.MAX))
@@ -42,8 +46,8 @@ public final class SoldierCommands {
                         .then(Commands.literal("attack").executes(c -> reply(c.getSource(), FriendGroup.attack(c.getSource().getPlayerOrException()))))));
     }
 
-    private static int motor(CommandSourceStack src, String action) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        String message = SiegeInfantry.motorTest(src.getPlayerOrException(), action);
+    private static int testSquad(CommandSourceStack src, boolean mech, String action) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        String message = SiegeInfantry.squadTest(src.getPlayerOrException(), action, mech);
         if (message.startsWith("§c")) {
             src.sendFailure(Component.literal(message));
             return 0;

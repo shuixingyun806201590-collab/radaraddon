@@ -44,14 +44,14 @@
 9. 独立审查逐条结论、远端完整树/真实基线/生产blob一致，合线不覆盖其他会话；原机多人/专服/实际edited CBC和完整游戏验收单独列状态。
 
 ## 5 自检
-- [ ] 已推源码与证据，提交：
+- [x] 已推源码与证据，提交：[0282fd5bd1ec061c9ad9e91ddc23b8ed670e5e31](https://github.com/shuixingyun806201590-collab/radaraddon/commit/0282fd5bd1ec061c9ad9e91ddc23b8ed670e5e31)；本轮候选再合入 0becd7f4687aaaa5a8e1953c3172afc05503582a 的最新机械化/步兵改动，保留双方语言条目和交接。生产文件86个，远端逐blob核对后交独立审查。
 - [x] 行为回归及旧源反例：桥 16287 + 18；HMG 147、模型 64；APS 26 场景 203；secondary 107 + 9 + 69；UR77 141、原状态机 69/0。HMG 3 个、APS 1 个、坦克入口 1 个、UR77 4 个未修改旧源均先编译再按预期失败；桥 3240 组姿态中旧 TAOV 在2700组复现偏差。APS另存发布前syncRounds旧状态重开缺口的真实复现，修复后新增断言通过。各 evidence 与 README 记录真实执行源、hash和边界。
 - [x] API/完整编译：112 个完整生产类 + Screen 的 10 个原文修改方法使用真实 MC 1.20.1/Forge/JDK 通过；Create/CBC/TAOV/部分同项目依赖只验来源固定的声明。真实 `reobfJar --offline --no-daemon` 在 Gradle 8.1.1 wrapper 下载失败（无缓存、Network is unreachable），BLOCKED；sealCores/运行 jar/部署/游戏 NOT_RUN，见 build-evidence。
 - [x] 存取/网络/静态生命周期：同 BE 唯一库存、MountedStorage 旧存迁移/失败回滚、脏 NBT、UUID/Level/船号/实例、scope恢复、卸载清理；协议 contraption_weapons=2、bread_mw=5、rcws=4；UR77 存档版本2向后兼容1，增加可选 entity UUID/local；AI 补弹CD在设备持久数据，APS保存仅恢复标记，不保存虚拟资源权限。
 - [x] 合线差异初查：当前整合线 0becd7f4687a 比基线前进5提交，生产交叠仅中英文语言资源，另有 HANDOFF 文本；机械化/步兵代码没有本轮改动。最终合并候选、远端 blob 与独立审查见§8，未经审查不合线。
 
 ## 6 结果
-实现及定向自检完成，源码交付/独立审查进行中；无部署结论。
+实现及定向自检完成，源码已交付，候选包含最新整合线，独立审查进行中；无部署结论。
 
 - 公共桥贯通捕获、唯一 tick、实体 UUID/local 点击、真实当前 Create→VS 位姿、设备 NBT/客户端同步、保存与拆回。TAOV 数学帧补单炮 left/yawOffset，并从 CBC 链刷新服务端角度；拆回保留原零旋转和单次 left。
 - HMG 继续使用原生 CBC AP 弹和实际接受发射回执，保留3 tick射速、操作座/GUI/瞄准、手动优先及真实弹链。绿色旧武器站 ID 从纯模型升级为真实 MG RCWS，原模型57件精确分底座/支架/枪身，保留UV和朝向；旧空NBT设备初始为空仓。
