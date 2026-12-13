@@ -55,4 +55,14 @@
 
 ## 修复复审
 
-待执行者提交具体修复后补充。
+**2026-12-13 14:25 UTC+8：源码返修复审通过，允许合线；发行构建与原包运行仍待验。**
+
+- 旧会话达到长度上限后，由 GPT `3e5a295bcf60` 接续；本轮未参与原生产实现，另派 `/root/review_hmg_rcws` 与 `/root/review_mixin_ur77` 两个独立子审。审查对象为已推提交 `99244a52c0e053709233e7a26aacaab5f2df0308`，tree `d4d200044b6a806cef3d5314ec8502db7b5b7195`，没有新增生产修改。
+- 首审五项全部关闭：common/client Mixin 侧别分离；旧 HMG seat 只清理已无合法占用的枪；RCWS 从 BE、round 到查询缓存使用完整 UUID/local 键且保留旧 long 接口；UR77 在真实接纳后保持单次扣弹/CD并按设备限频记录完整异常；绿色新模型路径只捕获 RuntimeException 并记录堆栈。
+- 独立复跑：HMG **175**（含 **28** 条换座竞争）及四个旧源/旧候选反例；RCWS 分组 **34** 及真实旧 Sim 反例；专服目标侧别契约 **17** 及首轮候选反例；UR77 **146** 及四个原始旧源反例。另从 GitHub 取回首轮候选的原文 `fire`，编译成功后由相同 fault 测试准确拒绝其吞日志行为。主审亲读 HMG seat 与 common/client Mixin，并核对源码与测试证据。
+- API 既有 **117 个完整生产类 + 10 个 Screen 原文方法** 的编译证据仍匹配最终候选；117 个完整类 SHA-256 全部一致。APS 14 个生产源和 secondary 23 次生产源 hash 比较也一致，因此沿用已完成的独立结果，不重复无变化套件。Create/CBC/TAOV/部分同项目仍有声明边界。
+- 远端核验：**325 个交付路径、其中 93 个 src 路径**逐 Git blob 与被审快照完全相同。以当前整合线 `8e4c3bb270fd8c4fe75fa5a67f4a92a24b314728` 的完整 tree `77e5cfd7e7c04f5fca4ec6f7868053c562ad762c` 为底，仅覆盖这 325 个预期路径，GitHub 创建的 tree 精确等于候选 tree，证明其余整合线内容均保留。两份语言文件没有删除任何整合线键，仅改 APS 说明并新增 AI APS 状态键。
+- 固定验收九项完整保留。第 1、2、3、6 项源码缺口关闭，第 9 项的独立源码审查与远端完整树核验完成；所有涉及真实引擎、GUI、专服、多人、磁盘存档及 edited CBC/TAOV/VS 的游戏验收边界继续保留。
+- `reobfJar` 既有实际尝试仍为 **BLOCKED（Gradle 8.1.1 wrapper 未缓存且下载失败）**；`sealCores`、发行 jar、部署、实际客户端/专服 **NOT_RUN**。源码放行不改变这些状态。
+
+完整复审与原始证据：[HMG / RCWS](../../../tools/ai/turret_weapons_20261213/review-resume/hmg-rcws-review.md)、[Mixin / UR77 / green](../../../tools/ai/turret_weapons_20261213/review-resume/mixin-ur77-review.md)、[远端与整树核验](../../../tools/ai/turret_weapons_20261213/review-resume/candidate-readback.json)。

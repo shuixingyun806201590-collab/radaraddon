@@ -1,0 +1,8 @@
+{
+  "src/main/resources/mixins.radaraddon.json": "c6ca5c56b8624fb5aad42805a71a465db8e1e276ddf7e8277e464a942dc362db",
+  "src/main/java/com/yourname/radaraddon/mixin/create/MixinContraptionWeapons.java": "d99ed106128ed655c18045617eb13c4b4421651a119b7ce9cb3c505cb6aa5386",
+  "src/main/java/com/yourname/radaraddon/mixin/create/MixinContraptionWeaponClientState.java": "0c322f23beda39092745b35bb7550923e3afdbf1df3d172b0e27050786011dd0",
+  "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLauncherBlock.java": "1799f9c76c4af6b62cd6c1e9a580dcba027d403a7791c0f912e81368ff539101",
+  "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLauncherBlockEntity.java": "96e7c466e8bcbeb43d3b35c397087a3e5559b74b417df88b767ad95d2e1f6a72",
+  "src/main/java/com/yourname/radaraddon/client/RcwsGroupedModel.java": "99f5ac4d433ef1323d7876e8669a9243db8fc1ff8546cd2d65507a4d3d040efb"
+}
