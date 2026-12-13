@@ -14,8 +14,8 @@ public final class DynamicVertexUpload {
     private DynamicVertexUpload() {}
 
     public static boolean tryUpload(int target, ByteBuffer data, int usage) {
-        if (DISABLED || target != GL_ARRAY_BUFFER || usage != GL_DYNAMIC_DRAW
-                || data == null || data.remaining() < 256 * 1024 || !data.isDirect()) return false;
+        if (DISABLED || target != GL_ARRAY_BUFFER || (usage != GL_DYNAMIC_DRAW && usage != GL_STATIC_DRAW)
+                || data == null || data.remaining() < 64 || !data.isDirect()) return false;
         GLCapabilities caps = GL.getCapabilities();
         if (caps != checked) {
             String renderer = glGetString(GL_RENDERER);

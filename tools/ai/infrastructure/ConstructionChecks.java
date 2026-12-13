@@ -16,10 +16,10 @@ public final class ConstructionChecks {
  static void waitIssued(ServerLevel l,int n)throws Exception {long until=System.nanoTime()+2_000_000_000L;while(l.cache.issued<n&&System.nanoTime()<until)Thread.sleep(1);ok(l.cache.issued>=n,"async dispatcher issued");}
  public static void main(String[] args)throws Exception {
   ServerLevel l=new ServerLevel();UUID a=UUID.randomUUID(),b=UUID.randomUUID(),child=UUID.randomUUID();boolean ready=false;
-  ok(MainlandBudget.blocks(128,true)==4000 && MainlandBudget.blocks(128,false)==128,"idle throughput");
+  ok(MainlandBudget.blocks(128,true)==40000 && MainlandBudget.blocks(128,false)==128,"idle throughput");
   ok(MainlandBudget.blocks(64,true)==64 && MainlandBudget.blocks(4000,true)==4000,"custom budget");
   ok(MainlandBudget.cityNanos(10,false,false)==20000000L && MainlandBudget.cityNanos(24,false,false)==14000000L,"headroom");
-  ok(MainlandBudget.cityNanos(25,false,false)==0 && MainlandBudget.cityNanos(Double.NaN,false,false)==0,"slow ticks");
+  ok(MainlandBudget.cityNanos(33,false,false)==0 && MainlandBudget.cityNanos(Double.NaN,false,false)==0,"slow ticks");
   ok(MainlandBudget.cityNanos(5,true,false)==0 && MainlandBudget.cityNanos(5,false,true)==0,"flight and focus");
   ok(!CampaignConstruction.beginCities(l,false),"legacy region");
   ok(CampaignConstruction.beginCities(l,true) && CampaignConstruction.cityWork(l),"active slice");
@@ -81,6 +81,30 @@ public final class ConstructionChecks {
   CampaignConstruction.focus(l,1,0,0,100,0);
   l.server.tick=61;
   ok(!CampaignConstruction.cityTurn(l,true),"convoy keeps its road turns");
+  reset();l=new ServerLevel();
+  l.server.mspt=30;
+  ok(CampaignConstruction.beginCities(l,true) && CampaignConstruction.cityAdmitted(l),"moderate slack");
+  CampaignConstruction.endCities();
+  ok(!CampaignConstruction.hasBudget(l),"moderate slice does not relax road budget");
+  ok(MainlandBudget.cityNanos(25,false,false)==6000000L && MainlandBudget.cityNanos(32,false,false)==4000000L,"bounded recovery");
+  l.server.mspt=10;
+  ok(MainlandBudget.remaining(20000000,37000000,0)==1000000,"only actual slack");
+  ok(MainlandBudget.remaining(20000000,41000000,0)==0,"late tick");
+  ok(MainlandBudget.remaining(20000000,0,51000000)==2000000,"after hitch");
+  ok(MainlandBudget.width(8,0,0,true)==1&&MainlandBudget.width(18,0,0,false)==2,"pressure and moderate");
+  ok(MainlandBudget.width(8,31000000,0,false)==1&&MainlandBudget.width(8,0,40000000,false)==1,"backoff");
+  CampaignConstruction.beginCities(l,true);
+  for(int i=0;i<8;i++) CampaignConstruction.prepare(l,a,ChunkPos.asLong(i,0));
+  CampaignConstruction.endCities();
+  tick(l,false);waitIssued(l,4);ok(l.cache.issued==4,"city pipeline");
+  tick(l,false);ok(l.cache.issued==4,"physical cap");
+  CampaignConstruction.release(l,a);
+  CampaignConstruction.prepare(l,b,ChunkPos.asLong(20,20));
+  tick(l,false);ok(l.cache.issued==4,"withdrawal still counted");
+  l.cache.finish();tick(l,false);waitIssued(l,5);
+  ok(l.cache.issued==5,"resume single request");l.cache.finish();
+  CampaignConstruction.release(l,b);tick(l,true);
+  ok(l.cache.tickets.isEmpty(),"pipeline releases all");
   reset();System.out.println("PASS construction checks="+checks+"; actual scheduler/backend/queue, controlled asynchronous boundary; not live Forge");
  }
 }

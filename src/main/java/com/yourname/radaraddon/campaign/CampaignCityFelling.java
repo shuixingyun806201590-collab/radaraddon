@@ -116,6 +116,10 @@ final class CampaignCityFelling {
                 if (!world.loaded(x, z)) { tops[i * n + k] = Integer.MIN_VALUE; continue; }   // unknown
                 int top = tops[i * n + k] = world.top(x, z);
                 for (int y = ylo; y <= top; y++) {
+                    if ((y == ylo || (y & 15) == 0) && !world.mayHaveCanopy(x, y, z)) {
+                        y |= 15;
+                        continue;
+                    }
                     BlockState s = world.get(x, y, z);
                     if (s.isAir()) continue;
                     boolean leaf = leaf(s);

@@ -103,22 +103,33 @@ public final class CampaignConstruction {
                 FlightWorkPressure.active() || com.yourname.radaraddon.world.FlightFramePressure.recent(System.nanoTime())!=0,
                 hasFocus(level));
     }
-    private static long cityDeadline;
+    private static long cityDeadline, serverStart, previousTick;
+    private static boolean cityBlocked;
+    private static int width = 1;
+    private static long elapsed(long now) { return serverStart == 0 ? 0 : now - serverStart; }
     static boolean beginCities(ServerLevel level, boolean mainland) {
         long now = System.nanoTime();
         long slice = mainland && enabled(level) ? MainlandBudget.cityNanos(level.getServer().getAverageTickTime(),
                 FlightWorkPressure.active() || com.yourname.radaraddon.world.FlightFramePressure.recent(now) != 0,
                 hasFocus(level)) : 0;
+        long spent = elapsed(now);
+        slice = MainlandBudget.remaining(slice, spent, previousTick);
+        cityBlocked = mainland && spent >= 38_000_000L;
         cityDeadline = slice > 0 ? now + slice : 0;
         return slice > 0;
     }
-    static void endCities() { cityDeadline = 0; }
+    static void endCities() { cityDeadline = 0; cityBlocked = false; }
     static boolean moreCityWork() { return cityDeadline != 0 && System.nanoTime() - cityDeadline < 0; }
+    static boolean cityAdmitted(ServerLevel level) {
+        // Keep the remote path selected until the slice ends. The work loop checks time.
+        return cityDeadline != 0 || hasBudget(level);
+    }
     static boolean cityWork(ServerLevel level) {
         return cityDeadline != 0 ? moreCityWork() : work(level);
     }
     static boolean cityTurn(ServerLevel level, boolean mainland) {
         // The extra city slice never extends the road deadline.
+        if (cityBlocked) return false;
         if (cityDeadline != 0) return moreCityWork();
         return turn(level,2) || mainland && citySpare(level) && work(level);
     }
@@ -144,13 +155,15 @@ public final class CampaignConstruction {
             batch = new CampaignConstructionBatch(level, root(owner)); BATCHES.put(root(owner), batch);
         }
         if (!batch.chunks.contains(chunk) && batch.chunks.size() >= MAX_CHUNKS) return false;
+        if (cityDeadline != 0) batch.city = true;
         batch.expires = tick + TTL; batch.chunks.add(chunk);
         batch.claims.computeIfAbsent(owner, unused -> new LinkedHashSet<>()).add(chunk);
         batch.renewals.put(owner, tick + TTL);
         if (active == null) active = BATCHES.values().iterator().next();
         if (active != batch) return false;
         int x = ChunkPos.getX(chunk), z = ChunkPos.getZ(chunk);
-        return QUEUE.offer(level, x, z, 0, tick, owner) && QUEUE.holdsReady(level, x, z, owner, tick)
+        return QUEUE.offer(level, x, z, 0, tick, owner) && (batch.city
+                ? QUEUE.promoteHeld(level, x, z, owner, tick) : QUEUE.holdsReady(level, x, z, owner, tick))
                 && level.getChunkSource().getChunkNow(x, z) != null;
     }
     // Road probes and writes recheck every resident chunk on each slice. Only lease the missing ones.
@@ -198,7 +211,7 @@ public final class CampaignConstruction {
         for (UUID owner : Set.copyOf(batch.claims.keySet())) release(batch.level, owner);
     }
     @SubscribeEvent public static void onTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
+        if (event.phase == TickEvent.Phase.START) { serverStart = System.nanoTime(); return; }
         tick++;
         FOCUS.values().removeIf(f -> f.expires()<tick || !enabled(f.level()));
         for (CampaignConstructionBatch batch : List.copyOf(BATCHES.values()))
@@ -210,7 +223,18 @@ public final class CampaignConstruction {
         if(focused && tick%10==0)ceiling=45;
         // A steady 25–32 ms/tick used to park the queue indefinitely. Serve one request on a sparse city turn.
         if(active!=null && !focused && recovery(active.level))ceiling=33;
-        QUEUE.tick(tick, 1, ceiling);
+        long now = System.nanoTime(), spent = elapsed(now);
+        boolean city = active != null && active.city && !focused;
+        width = city ? MainlandBudget.width(active.level.getServer().getAverageTickTime(), spent, previousTick,
+                FlightWorkPressure.active() || com.yourname.radaraddon.world.FlightFramePressure.recent(now) != 0) : 1;
+        if (city && spent < 28_000_000L && previousTick < 38_000_000L
+                && !FlightWorkPressure.active() && com.yourname.radaraddon.world.FlightFramePressure.recent(now) == 0)
+            ceiling = Math.max(ceiling, 32);
+        BACKEND.limit(width);
+        // Always retire completed/expired tickets. An expensive tick admits no new city work.
+        QUEUE.tick(tick, width, city && spent >= 38_000_000L ? -1 : ceiling, width);
+        previousTick = elapsed(System.nanoTime());
+        serverStart = 0;
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
@@ -218,6 +242,7 @@ public final class CampaignConstruction {
         QUEUE.closeWorld(level);
     }
     @SubscribeEvent public static void stopped(ServerStoppedEvent event) {
+        serverStart = previousTick = 0; width = 1; endCities();
         BATCHES.clear(); FAMILIES.clear(); FOCUS.clear(); active=null; QUEUE.clear(); BACKEND.stopped(); tick=0; workTick=Integer.MIN_VALUE;
     }
     @SubscribeEvent public static void commands(RegisterCommandsEvent event) {
@@ -225,7 +250,7 @@ public final class CampaignConstruction {
                 .then(Commands.literal("infrastructure").then(Commands.literal("status").executes(c -> {
                     c.getSource().sendSuccess(() -> Component.literal("基础设施预建：等待任务="+BATCHES.size()
                             +" 当前片区="+(active==null?0:active.chunks.size())+"/64 实际生成="+BACKEND.physicalCount()
-                            +"/1 已提交="+QUEUE.started+" 完成="+QUEUE.completed+" 压力等待="+QUEUE.pressureTicks
+                            +"/"+width+" 已提交="+QUEUE.started+" 完成="+QUEUE.completed+" 压力等待="+QUEUE.pressureTicks
                             +" 失败="+QUEUE.failed+" 超时="+QUEUE.timedOut), false); return 1;
                 }))));
     }

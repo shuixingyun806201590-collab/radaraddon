@@ -27,6 +27,9 @@ final class CampaignFarLease {
                 : DhGroundObjectServer.prepareChunk(level, ChunkPos.getX(chunk), ChunkPos.getZ(chunk), owner);
     }
 
+    boolean any() { return !chunks.isEmpty(); }
+    boolean holds(long chunk) { return chunks.contains(chunk); }
+
     void release(long chunk) {
         if (level == null || !chunks.remove(chunk)) return;
         if (construction) CampaignConstruction.release(level, owner, chunk);

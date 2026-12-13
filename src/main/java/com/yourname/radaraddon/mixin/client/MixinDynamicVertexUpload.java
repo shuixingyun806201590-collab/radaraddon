@@ -19,7 +19,10 @@ public abstract class MixinDynamicVertexUpload {
             require = 0, remap = false)
     private void radaraddon$upload(int target, ByteBuffer data, int usage) {
         if (usage != GL15.GL_DYNAMIC_DRAW) {
-            RenderSystem.glBufferData(target, data, usage);
+            // Static mesh data retains its original hint and is excluded from the dynamic CSV series.
+            if (usage != GL15.GL_STATIC_DRAW || !RenderSystem.isOnRenderThreadOrInit()
+                    || !DynamicVertexUpload.tryUpload(target, data, usage))
+                RenderSystem.glBufferData(target, data, usage);
             return;
         }
         RenderSystem.assertOnRenderThreadOrInit();
