@@ -116,5 +116,15 @@
     "localBlob": "0a73ae979b050de67af335ab8ec0956e65fb52c1",
     "match": true
   },
-  "scope": "Read-only GitHub API comparison of real upstream commits, plus critical coordinator exact blob match; local synthetic sparse commits were not pushed."
+  "scope": "Read-only GitHub API comparison of real upstream commits, plus critical coordinator exact blob match; local synthetic sparse commits were not pushed.",
+  "evidenceDelivery": {
+    "base": "3dc824b11cb7b3ecbb1ced6a590be42ee885885d",
+    "head": "4dceb58ebcb2053cc64ca46a79b1abf1c902dcf8",
+    "mergeBase": "3dc824b11cb7b3ecbb1ced6a590be42ee885885d",
+    "ahead": 1,
+    "behind": 0,
+    "changedFileCount": 32,
+    "productionChanges": [],
+    "verification": "Independently queried GitHub compare before final review verdict."
+  }
 }
