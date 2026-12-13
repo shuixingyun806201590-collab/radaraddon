@@ -2,7 +2,8 @@
 
 Original VMod files are immutable. Only the explicitly listed interior armour
 cells are replaced; the N90M drive core is exchanged with an interior cell so
-that the original super-glue cannot take it into the moving turret.
+that the original super-glue cannot take it into the moving turret. Two narrow
+N90M glue bridges join the mount's bearing anchor to the original turret shell.
 """
 import copy
 import hashlib
@@ -29,6 +30,14 @@ MOUNTS = {'n90m': (2,-2,0), 'z90m': (1,1,0)}
 ANCHORS = {'n90m': (2,-2,0), 'z90m': (1,-1,0)}
 KINDS = {'n90m': 'cbc', 'z90m': 'rcws'}
 ELEVATION = {'n90m': (-5.,25.), 'z90m': (-60.,60.)}
+# TAOV 0.7.21 assembles a single-mount companion from mount + facing, not
+# companion + facing. Like the working T72, that bearing anchor needs a glued
+# path into the shell. N90M's original eight boxes start above its mount + UP
+# cell, so Create previously captured that one armour block and left the shell.
+# Half-open AABBs, in original VMod coordinates: anchor -> side floor -> shell.
+# Keep the two joins separate: neither includes the CBC gun at (2,0,0), any
+# controller, the mount, the companion, or the surrounding fixed hull.
+TURRET_BRIDGES = {'n90m': ((2,-1,0,3,0,2), (2,-1,1,3,1,2)), 'z90m': ()}
 
 
 def ints(values):
@@ -126,6 +135,9 @@ def generate(model, source):
             assert inside(bounds[:3]) and inside([x-1 for x in bounds[3:]])
             boxes.append(bounds)
     assert len(boxes)==source['entities']
+    for bridge in TURRET_BRIDGES[model]:
+        assert inside(bridge[:3]) and inside([x-1 for x in bridge[3:]])
+        boxes.append(list(bridge))
     # A controller glued to the turret disappears from the hull on assembly.
     for pos in (center,manager,core_pos):
         assert all(not all(b[i]<=pos[i]<b[i+3] for i in range(3)) for b in boxes), pos

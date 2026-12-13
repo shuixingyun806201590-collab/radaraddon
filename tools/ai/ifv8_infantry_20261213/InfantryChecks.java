@@ -45,7 +45,10 @@ public final class InfantryChecks {
         check(fresh(target)!=null,"native refresh resolves real loaded UUID");
         soldier.velocity=new Vec3(.1,0,.2);check(fresh(target).velocity().equals(new Vec3(2,0,4)),"native velocity is metres per second");
         check(!lane(),"hostile player's infantry is not mislabeled as IFV friendly by class name");
-        for(GameType mode:new GameType[]{GameType.CREATIVE,GameType.SPECTATOR,GameType.ADVENTURE}){
+        owner.gameMode.mode=GameType.CREATIVE;
+        check(fresh(target)!=null&&!lane(),"creative owner retains hostile native infantry contact and does not shield firing corridor");
+        check(nativeTarget(soldier.getUUID())!=null,"creative-owned native infantry can be acquired without survival player");
+        for(GameType mode:new GameType[]{GameType.SPECTATOR,GameType.ADVENTURE}){
             owner.gameMode.mode=mode;check(fresh(target)==null,"owner "+mode+" revokes existing native target");check(lane(),"owner "+mode+" infantry blocks firing path");}
         owner.gameMode.mode=GameType.SURVIVAL;owner.alive=false;check(fresh(target)==null&&lane(),"owner death revokes and protects");owner.alive=true;
         world.remove(owner);check(fresh(target)==null&&lane(),"owner logout revokes and protects");world.add(owner);
@@ -72,7 +75,10 @@ public final class InfantryChecks {
         ServerPlayer own=player(180,20);ShipCores.OWNERS.put(SELF,own.getUUID());GroundIfvTarget campTarget=nativeTarget(camp.getUUID());
         check(campTarget!=null&&campTarget.owner()==null,"player-owned IFV may target campaign infantry without inventing a player owner");
         check(fresh(campTarget)!=null&&!lane(),"campaign infantry remains valid for player-side IFV");
-        own.gameMode.mode=GameType.CREATIVE;check(fresh(campTarget)==null&&lane(),"creator mode ceases player-owned IFV combat against campaign infantry");own.gameMode.mode=GameType.SURVIVAL;
+        own.gameMode.mode=GameType.CREATIVE;check(fresh(campTarget)!=null&&!lane(),"creative owner keeps player-owned IFV combat against hostile campaign infantry");
+        for(GameType mode:new GameType[]{GameType.SPECTATOR,GameType.ADVENTURE}){
+            own.gameMode.mode=mode;check(fresh(campTarget)==null&&lane(),"source owner "+mode+" keeps prior campaign infantry exemption");}
+        own.gameMode.mode=GameType.SURVIVAL;
         world.remove(own);check(fresh(campTarget)==null&&lane(),"source owner offline ceases native combat");world.add(own);
         own.team=camp.team="blue";check(fresh(campTarget)==null&&lane(),"explicit source owner and native campaign entity team protects");own.team=camp.team="";
         camp.pos=new Vec3(50,0,5);ShipCores.OWNERS.clear();check(!lane(),"off-corridor campaign ally does not globally block firing");
@@ -88,7 +94,8 @@ public final class InfantryChecks {
         check(world.spatialQueries>0,"native acquisition actually uses spatial entity query");
         for(int i=0;i<4;i++)check(GroundIfvTargets.register(world,new TargetPolicyCheck.Provider("test:slot"+i)),"native feed leaves external provider slot "+i+" available");
         check(!lane(),"four external adapters do not disable normal native infantry fire");
-        owner.gameMode.mode=GameType.CREATIVE;check(lane(),"normal native infantry with exempt owner is protected");
+        owner.gameMode.mode=GameType.CREATIVE;check(!lane(),"normal hostile native infantry are not protected by creative owner");
+        TaovAllyIff.PLAYERS.add(owner.getUUID());check(lane(),"normal native infantry with truly allied creative owner are protected");TaovAllyIff.PLAYERS.clear();
 
         reset();owner=player(180,20);for(int i=0;i<128;i++)friendly(owner,10+i*.5,0);check(!lane(),"128 hostile native bodies fit native safety query without provider overflow");
         friendly(owner,90,0);check(lane(),"129 matching corridor bodies conservatively withhold rather than omit protected body");
@@ -101,11 +108,33 @@ public final class InfantryChecks {
         UUID duplicateId=soldier.getUUID();long duplicates=Arrays.stream(OUT).filter(t->t!=null&&duplicateId.equals(t.entityUuid())).count();check(duplicates==1,"native and provider descriptions of one entity coalesce");
         check(!lane(),"correct duplicate provider identity does not block native hostile target");
         ally=player(180,30);provider.refs.put("same",GroundIfvTargetRef.entity("same",ally.getUUID(),soldier.getUUID()));
-        owner.gameMode.mode=GameType.CREATIVE;check(nativeTarget(soldier.getUUID())==null,"extension cannot relabel exempt-owner native soldier as survival-owner enemy");
+        owner.gameMode.mode=GameType.CREATIVE;GroundIfvTarget actual=nativeTarget(soldier.getUUID());
+        check(actual!=null&&actual.owner().equals(owner.getUUID()),"native creative owner is retained despite extension trying to relabel soldier to another owner");
         check(lane(),"incorrect provider ownership is conservative on native firing corridor");
         owner.gameMode.mode=GameType.SURVIVAL;GroundIfvTargets.clear(world);check(nativeTarget(soldier.getUUID())!=null,"native feed reappears after world extension cleanup without registration");
         ServerLevel replacement=new ServerLevel("world",server);check(GroundIfvTargets.gather(replacement,SELF,CENTER,220,OUT)==0,"new save with same dimension does not inherit loaded infantry");
+        creativeInfantryChecks();
         System.out.println("PASS "+checks+" native infantry state/geometry/budget assertions; real MC geometry and EntityTypeTest; controlled world/entity boundaries");
+    }
+    static void creativeInfantryChecks(){
+        reset();ServerPlayer owner=player(180,20);owner.gameMode.mode=GameType.CREATIVE;
+        FriendlySoldier soldier=friendly(owner,60,0);GroundIfvTarget target=nativeTarget(soldier.getUUID());
+        check(target!=null&&target.owner().equals(owner.getUUID()),"creative owner and native soldier acquire from cold start");
+        check(!lane(),"cold-start creative-owned infantry does not stop hostile tank fire");
+        for(int i=0;i<6;i++){
+            owner.gameMode.mode=(i&1)==0?GameType.SURVIVAL:GameType.CREATIVE;
+            check(fresh(target)!=null&&!lane(),"repeated survival/creative transition "+i+" preserves native combat identity");}
+        owner.pos=new Vec3(30,0,0);check(lane(),"unrelated creative owner body crossing path still protects player");owner.pos=new Vec3(180,0,20);
+        ShipCores.OWNERS.put(SELF,owner.getUUID());check(fresh(target)==null&&lane(),"creative owner is still same-side as own native infantry");
+        ServerPlayer own=player(180,30);own.gameMode.mode=GameType.CREATIVE;ShipCores.OWNERS.put(SELF,own.getUUID());
+        check(fresh(target)!=null&&!lane(),"creative source owner engages unrelated creative owner's hostile infantry");
+        own.team=owner.team="blue";check(fresh(target)==null&&lane(),"creative owners on same scoreboard team protect native infantry");own.team=owner.team="";
+        TaovAllyIff.PLAYERS.add(owner.getUUID());check(fresh(target)==null&&lane(),"native infantry honors TAOV friendship for creative owner");TaovAllyIff.PLAYERS.clear();
+        own.alive=false;check(fresh(target)==null&&lane(),"dead creative source owner cannot engage native infantry");own.alive=true;
+        owner.removed=true;check(fresh(target)==null&&lane(),"removed creative target owner is not accepted");owner.removed=false;
+        owner.world=other;check(fresh(target)==null&&lane(),"creative target owner in different dimension is not accepted");owner.world=world;
+        net.minecraftforge.common.util.FakePlayer fake=new net.minecraftforge.common.util.FakePlayer(world,id());fake.gameMode.mode=GameType.CREATIVE;world.add(fake);
+        soldier.ownerId=fake.getUUID();check(nativeTarget(soldier.getUUID())==null&&lane(),"creative fake owner cannot certify native soldier as hostile player asset");
     }
     static boolean soldierId(GroundIfvTarget t,GroundIfvTarget target){return target.entityUuid().equals(t.entityUuid());}
 }

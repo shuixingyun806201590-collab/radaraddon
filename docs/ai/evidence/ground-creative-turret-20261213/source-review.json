@@ -1,0 +1,57 @@
+{
+  "baseline": "9ee8e095d48d2686871438862ca7cf81002f5832",
+  "production": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargets.java",
+      "baselineBlob": "a900f32ea60792fd869bb30eae2c28fa1adbb179",
+      "candidateBlob": "8b186451614907237e352ece9f5f9aad6be1546a",
+      "sha256": "d132d23827779bce31daccc3b3bf3e0a8872bfd947ba152708269bb543285d93",
+      "bytes": 26583
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombat.java",
+      "baselineBlob": "052eec38e6deb1851a794bf1d6a6daedc00cfdba",
+      "candidateBlob": "96c5efbd59391285c0bda694ae7e87e04ace5e3d",
+      "sha256": "1dff7692fb94b6a65e21fa98eae4bc0c5bd70a9cfdeea12672cd79446e03cb23",
+      "bytes": 17988
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/ai_schematics/radaraddon-n90m.nbt",
+      "baselineBlob": "cfbd67090910adef8beb70d896280f0c9788bf75",
+      "candidateBlob": "59955f5efe9208b242db893326487cd0a40ee978",
+      "sha256": "bcbf510eb42d90beae8a380c02f08af06bc58aacc571569ae0eed3495cf5cf7d",
+      "bytes": 5421
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/ground_blueprints/n90m.nbt",
+      "baselineBlob": "08116c82fa1bff852114b46e05a678a70aef6cdc",
+      "candidateBlob": "673004f154fc55ad2a8788be82c7baf238f453ba",
+      "sha256": "47136be3b7e5329709fb0a82a2e75d32465a5ecfe6587518f22975b9a9333366",
+      "bytes": 3534
+    },
+    {
+      "path": "tools/ai/guards_blueprint.py",
+      "baselineBlob": "297937711ae035bf5109f4471744d5a50e956807",
+      "candidateBlob": "8080e27c46764bda2fa32b2f5966c95109b327a1",
+      "sha256": "3a908aa14f46d4385e0817d225fda65a19a1728dc60d49dac81f1db5d6f6199d",
+      "bytes": 9070
+    }
+  ],
+  "targetingReview": "tools/ai/creative_ground_targets_20261213/review.md",
+  "turretReview": "Root independently read real TAOV/ControlCraft dependency source and Create0.5.1.j primary source, checked true leftDirection anchors, reproduced current/old native-NBT assembly graphs; no game run.",
+  "workspaceCheck": {
+    "exit": 1,
+    "reason": "Partial checkout missing legacy scripts/linked files; pre-existing shared handoff/index exceed limits; unrelated content preserved",
+    "baselineBytes": {
+      "AGENTS_HANDOFF.md": 30958,
+      "工作经验/INDEX.md": 10817
+    },
+    "currentBytes": {
+      "AGENTS_HANDOFF.md": 31369,
+      "工作经验/INDEX.md": 10870
+    }
+  },
+  "nativeGameplay": "NOT_RUN",
+  "fullBuild": "BLOCKED before compilation: missing Gradle8.1.1 distribution and unreachable download network",
+  "deployment": "NOT_RUN"
+}
