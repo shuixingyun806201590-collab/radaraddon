@@ -1,6 +1,6 @@
 # INF-GRENADE 步兵手榴弹与完整投掷动画
 
-- 状态：源码完成且独立审查通过，正在合入整合线；完整发行与实机验收待原环境完成。用户在本会话直接指定实现并追加“包括动画”。
+- 状态：源码完成且独立审查通过，已通过PR #51合入整合线；完整发行与实机验收待原环境完成。用户在本会话直接指定实现并追加“包括动画”。
 - 执行：GPT（94e4cc9cb643）负责 AI/状态与接线；独立子代理负责新投掷物、客户端骨骼动画；审查：grenade_verification 独立代理，不参与生产实现。
 - 构建负责人：本会话执行可用的源码行为/真实 Minecraft API 检查；原机完整发行按 AGENTS_DEV_ENV.md 的 reobfJar --offline 与 sealCores，当前环境无原机 D:/5、部署目标或依赖库，不伪称部署。
 - 源码基线：integrate-sead-dead-20261210@0628258acf616c049fb0111a967ec58ce242ba57；本次施工登记之后另建 feat/infantry-grenades-20261213，记录真实 GitHub 父提交，禁止推送本地稀疏快照的合成历史。
@@ -48,7 +48,7 @@
 - [ ] 完整`reobfJar --offline`/sealCores：BLOCKED。实际命令已执行，Gradle8.1.1 wrapper下载报Network is unreachable，尚未进入游戏编译或封存；无新发行jar。
 - [x] 存档/同步：只追加InfantryGrenades、InfantryGrenadeCooldown和三个原版实体数据槽；不保存/恢复准备中的动作。campaign 18→19；新实体追加owner/side/fuse生成数据，双端必须同版。
 - [x] 状态所有权：预约放在SoldierSquad实例，无新增静态世界表；取消/停脑恢复HOLD；租约过期清理失联投手；不补满零库存。
-- [x] 最新整合线核对：当前integrate-sead-dead-20261210@0becd7f为本分支祖先；无其他生产变动，25文件差异固定，合前再核实head。
+- [x] 最新整合线核对：合入前整合线仍为0becd7f且是候选祖先，GitHub确认clean；PR #51已合入8723007515d3，合入树与已审查候选dc3fc69a的完整树f2841a6603e9ef995e0581a84e6a03bae8de0297相同，25个生产文件保持不变。
 - [x] 独立正式结论：grenade_verification 对最终生产提交 f86012d 审查通过，可以合入源码；完整发行与游戏验收仍未完成，见 [正式审查](../../../tools/ai/infantry_grenade_20261213/verification/review.md)。
 - [ ] 部署/实机：NOT_RUN；当前环境无原机D:/5、整合包目录或游戏进程，不声称已换包。
 
@@ -80,3 +80,11 @@
 - 结论：源码审查通过，可合入整合线；不等于完整Forge发行构建、部署或实机验收通过。
 - 候选问题：友军扫掠盒包含弹道起点时漏判（高）、VS船坞量级原坐标边界（中）均已修复；独立复跑原失败场景及最终79单元联合真实API编译通过，未放宽验收。
 - 原卡8项逐条记录在报告中；完整发行/专服/多人/GPU/BSL及战斗手感仍保留待验，源码合入不关闭这些验收项。
+
+## 9 合入回执
+- PR：[#51](https://github.com/shuixingyun806201590-collab/radaraddon/pull/51)，已正常merge，无强推。
+- 最终生产提交：[f86012d1e0d265f72b5c9fe6b2b8c5000a620449](https://github.com/shuixingyun806201590-collab/radaraddon/commit/f86012d1e0d265f72b5c9fe6b2b8c5000a620449)。
+- 证据/正式审查提交：dc3fc69a6a3ca463fb5509f8c621065ba867aa2a；合入：8723007515d3373b3faaee7d552a4a9eeca9c6b3。
+- 树核对：合入commit与已验证分支均指向f2841a6603e9ef995e0581a84e6a03bae8de0297，源码、资源与审查输入一致。
+- 源码施工时间：2026-12-13 13:45:37 至 2026-12-13 14:09:15（UTC+8）。已释放本任务施工占用；原机发行/实机验收保留待办。
+- [机器可读回执及25文件清单](../../../tools/ai/infantry_grenade_20261213/verification/evidence/merge-receipt.json)。本收尾提交只改本任务卡、自己交接条目和回执，不再变动生产源码。
