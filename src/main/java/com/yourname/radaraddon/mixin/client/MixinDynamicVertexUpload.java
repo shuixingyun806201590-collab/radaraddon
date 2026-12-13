@@ -19,19 +19,20 @@ public abstract class MixinDynamicVertexUpload {
     }, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderSystem;glBufferData(ILjava/nio/ByteBuffer;I)V"),
             require = 0, remap = false)
     private void radaraddon$upload(int target, ByteBuffer data, int usage) {
-        if (usage != GL15.GL_DYNAMIC_DRAW) {
-            // Static mesh data retains its original hint and is excluded from the dynamic CSV series.
-            if (usage != GL15.GL_STATIC_DRAW || !RenderSystem.isOnRenderThreadOrInit()
-                    || !DynamicVertexUpload.tryUpload(target, data, usage))
-                RenderSystem.glBufferData(target, data, usage);
-            return;
-        }
-        RenderSystem.assertOnRenderThreadOrInit();
-        long start = CombatPerfProbe.start();
-        long frameStart = FrameCostLog.start();
-        boolean named = DynamicVertexUpload.tryUpload(target, data, usage);
+        boolean dynamic = usage == GL15.GL_DYNAMIC_DRAW;
+        if (dynamic) RenderSystem.assertOnRenderThreadOrInit();
+        long start = dynamic ? CombatPerfProbe.start() : 0;
+        long frameStart = dynamic ? FrameCostLog.start() : 0;
+        var lane = RenderSystem.isOnRenderThreadOrInit() ? DynamicVertexUpload.lane(target, data, usage) : null;
+        boolean trial = lane != null && lane.choose();
+        long begin = lane == null ? 0 : System.nanoTime();
+        boolean named = trial && DynamicVertexUpload.tryUpload(target, data, usage);
         if (!named) RenderSystem.glBufferData(target, data, usage);
-        else FrameCostLog.uploaded(frameStart,data.remaining(),false);
+        if (lane != null) {
+            if (trial && !named) lane.unavailable();
+            else lane.record(named, data.remaining(), System.nanoTime() - begin);
+        }
+        if (dynamic && named) FrameCostLog.uploaded(frameStart,data.remaining(),false);
         if (start != 0) CombatPerfProbe.upload(named, data.remaining(), System.nanoTime() - start);
     }
 }

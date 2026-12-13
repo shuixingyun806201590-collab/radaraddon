@@ -18,8 +18,20 @@ import static org.lwjgl.opengl.GL45.*;
 public final class LargeQuadDraw extends VertexBuffer {
     private static final boolean OFF = Boolean.getBoolean("radaraddon.disableQuadStream")
             || Boolean.getBoolean("radaraddon.disableDynamicUpload");
-    // Four 8 MiB pages. Keep smaller batches on the driver path and never wait for a busy page.
-    private static final int PAGE = Boolean.getBoolean("radaraddon.smallQuadPages") ? 4 << 20 : 8 << 20;
+    static final int PAGE = Boolean.getBoolean("radaraddon.smallQuadPages")
+            ? Math.min(4 << 20, ClientCapacity.PAGE) : ClientCapacity.PAGE;
+    private static UploadTuner tuner = new UploadTuner();
+    private static UploadTuner.Lane pending;
+    private static int identity, pendingBytes;
+    private static long pendingStart;
+
+    static int selectedMask() { return tuner.selectedMask(); }
+
+    public static void finishBaseline(BufferBuilder.RenderedBuffer batch) {
+        if (pending == null || identity != System.identityHashCode(batch)) return;
+        pending.record(false, pendingBytes, System.nanoTime() - pendingStart);
+        pending = null;
+    }
     private static GLCapabilities context;
     private static boolean supported, drawing;
     private static QuadStream stream;
@@ -42,7 +54,7 @@ public final class LargeQuadDraw extends VertexBuffer {
         QuadStream.draw(first,vertices);
     }
 
-    private static boolean ready() {
+    private static boolean capable() {
         GLCapabilities caps = GL.getCapabilities();
         if (context != caps) {
             // Names and mappings from another context must never be reused.
@@ -50,12 +62,25 @@ public final class LargeQuadDraw extends VertexBuffer {
             stream = null;
             entity = block = null;
             elements = 0;
-            String gpu = glGetString(GL_RENDERER);
-            supported = caps.OpenGL45 && gpu != null && gpu.contains("NVIDIA GeForce RTX 5060 Laptop");
+            tuner = new UploadTuner();
+            pending = null;
+            supported = caps.OpenGL45 && caps.glNamedBufferStorage != 0
+                    && caps.glMapNamedBufferRange != 0 && caps.glDrawElementsBaseVertex != 0
+                    && caps.glFenceSync != 0 && caps.glClientWaitSync != 0;
         }
-        if (!supported) return false;
+        return supported;
+    }
+
+    private static boolean ready() {
         if (stream == null) {
+            if (ClientCapacity.tight()) return false;
             stream = new QuadStream(PAGE);
+            if (!stream.mapped()) {
+                stream.close();
+                stream = null;
+                supported = false;
+                return false;
+            }
             short[] index = new short[6*16384];
             for (int i=0,k=0;i<65536;i+=4) {
                 index[k++]=(short)i; index[k++]=(short)(i+1); index[k++]=(short)(i+2);
@@ -63,6 +88,14 @@ public final class LargeQuadDraw extends VertexBuffer {
             }
             elements = glCreateBuffers();
             glNamedBufferData(elements,index,GL_STATIC_DRAW);
+            if (glGetNamedBufferParameteri(elements, GL_BUFFER_SIZE) != index.length * Short.BYTES) {
+                glDeleteBuffers(elements);
+                elements = 0;
+                stream.close();
+                stream = null;
+                supported = false;
+                return false;
+            }
         }
         return true;
     }
@@ -82,13 +115,24 @@ public final class LargeQuadDraw extends VertexBuffer {
         long start = CombatPerfProbe.start();
         var shader = RenderSystem.getShader();
         if (shader == null || shader.getClass()!=ShaderInstance.class || ShaderPipelineCompat.packInUse()
-                || ShaderPipelineCompat.shadowPass() || !ready()) return false;
+                || ShaderPipelineCompat.shadowPass() || !capable()) return false;
         var data = batch.vertexBuffer();
         if (data.remaining()!=bytes) return false;
+        var lane = tuner.lane(bytes);
+        if (!lane.choose()) {
+            pending = lane;
+            identity = System.identityHashCode(batch);
+            pendingBytes = bytes;
+            pendingStart = System.nanoTime();
+            return false;
+        }
+        if (!ready()) return false;
+        long trialStart = System.nanoTime();
         long frameStart = FrameCostLog.start();
         int base = stream.append(data,layout.getVertexSize());
         FrameCostLog.page(stream,base>=0);
         if (base < 0) {
+            lane.unavailable();
             FrameCostLog.busy();
             if (start!=0) CombatPerfProbe.count(CombatPerfProbe.STREAM_BUSY);
             return false;
@@ -117,6 +161,7 @@ public final class LargeQuadDraw extends VertexBuffer {
             glBindBuffer(GL_ARRAY_BUFFER,oldArray);
             drawing = false;
             batch.release();
+            lane.record(true,bytes,System.nanoTime()-trialStart);
         }
     }
 

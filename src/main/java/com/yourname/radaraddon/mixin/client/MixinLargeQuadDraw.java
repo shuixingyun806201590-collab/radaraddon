@@ -16,4 +16,11 @@ public abstract class MixinLargeQuadDraw {
     private static void radaraddon$largeQuads(BufferBuilder.RenderedBuffer batch, CallbackInfo ci) {
         if (LargeQuadDraw.tryDraw(batch)) ci.cancel();
     }
+
+    @Inject(method={"_drawWithShader(Lcom/mojang/blaze3d/vertex/BufferBuilder$RenderedBuffer;)V",
+            "m_231211_(Lcom/mojang/blaze3d/vertex/BufferBuilder$RenderedBuffer;)V"},
+            at=@At("RETURN"),remap=false,require=0)
+    private static void radaraddon$normalQuads(BufferBuilder.RenderedBuffer batch, CallbackInfo ci) {
+        LargeQuadDraw.finishBaseline(batch);
+    }
 }

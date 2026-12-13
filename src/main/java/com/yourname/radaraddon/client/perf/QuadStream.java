@@ -27,9 +27,12 @@ public final class QuadStream implements AutoCloseable {
         int flags = GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
         buffer = glCreateBuffers();
         glNamedBufferStorage(buffer, (long) pageSize * PAGES, flags);
-        mapped = glMapNamedBufferRange(buffer, 0, (long) pageSize * PAGES, flags);
+        mapped = glGetNamedBufferParameteri(buffer, GL_BUFFER_SIZE) == pageSize * PAGES
+                ? glMapNamedBufferRange(buffer, 0, (long) pageSize * PAGES, flags) : null;
         blocked = mapped == null;
     }
+
+    boolean mapped() { return mapped != null; }
 
     public int buffer() { return buffer; }
 

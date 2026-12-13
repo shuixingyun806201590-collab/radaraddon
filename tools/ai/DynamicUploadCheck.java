@@ -26,6 +26,14 @@ class DynamicUploadCheck {
   if(!glfwInit())throw new Error();glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);long win=glfwCreateWindow(32,32,"isolated",0,0);if(win==0)throw new Error();glfwMakeContextCurrent(win);org.lwjgl.opengl.GL.createCapabilities();System.out.println(glGetString(GL_RENDERER));
   int buffer=glGenBuffers();
   glBindBuffer(GL_ARRAY_BUFFER,buffer);
+  if(args.length>0 && args[0].equals("--fallback")){
+   if(DynamicVertexUpload.lane(GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW)!=null ||
+      DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW))throw new AssertionError("fast path active");
+   glBufferData(GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW);
+   if(glGetBufferParameteri(GL_ARRAY_BUFFER,GL_BUFFER_SIZE)!=data.remaining() || glGetError()!=0)throw new AssertionError();
+   System.out.println("Fallback passed, OpenGL45="+org.lwjgl.opengl.GL.getCapabilities().OpenGL45);
+   glDeleteBuffers(buffer);glfwDestroyWindow(win);glfwTerminate();return;
+  }
   for(int usage:new int[]{GL_DYNAMIC_DRAW,GL_STATIC_DRAW}) for(int n:new int[]{0,63,64,128,2048,32768,262144,1048580,524288,262143}){
    data.clear().limit(n+12).position(12);
    for(int i=0;i<n;i++)data.put(i+12,(byte)(i*17+n));
@@ -39,6 +47,27 @@ class DynamicUploadCheck {
      ||glGetBufferParameteri(GL_ARRAY_BUFFER,GL_BUFFER_SIZE)!=n
      ||glGetBufferParameteri(GL_ARRAY_BUFFER,GL_BUFFER_USAGE)!=usage
      ||glGetError()!=0)throw new AssertionError("Bad storage "+n);
+  }
+  for(int usage:new int[]{GL_DYNAMIC_DRAW,GL_STATIC_DRAW}){
+   data.clear().position(12).limit(65548);
+   var lane=DynamicVertexUpload.lane(GL_ARRAY_BUFFER,data,usage);
+   int named=0;
+   for(int i=0;i<160;i++){
+    data.putInt(12,i);
+    boolean trial=lane.choose();
+    long start=System.nanoTime();
+    if(trial){
+     if(!DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,usage))throw new AssertionError();
+     named++;
+    }else glBufferData(GL_ARRAY_BUFFER,data,usage);
+    lane.record(trial,data.remaining(),System.nanoTime()-start);
+    if(glGetNamedBufferParameteri(buffer,GL_BUFFER_SIZE)!=65536)throw new AssertionError();
+    ByteBuffer copy=ByteBuffer.allocateDirect(65536);
+    glGetNamedBufferSubData(buffer,0,copy);
+    if(!copy.equals(data)||glGetError()!=0)throw new AssertionError("adaptive bytes "+i);
+   }
+   if(named<9||named>151)throw new AssertionError();
+   System.out.println("adaptive readback passed: "+named+"/160 named");
   }
   data.clear();
   glDeleteBuffers(buffer);

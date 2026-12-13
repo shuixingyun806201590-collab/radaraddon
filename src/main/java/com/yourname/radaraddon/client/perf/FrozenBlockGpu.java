@@ -60,7 +60,7 @@ public final class FrozenBlockGpu {
     }
 
     public static boolean available(int vertices){
-        return shader!=null && vertices>=256 && bytes+(long)vertices*FrozenVertices.STRIDE<=(32L<<20)
+        return shader!=null && !ClientCapacity.tight() && vertices>=256 && bytes+(long)vertices*FrozenVertices.STRIDE<=ClientCapacity.CACHE
                 && shader.getUniform("LocalPose")!=null && shader.getUniform("LocalNormal")!=null
                 && shader.getUniform("OutsideLight")!=null;
     }
