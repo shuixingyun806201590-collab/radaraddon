@@ -14,7 +14,9 @@ final class FriendlyTank {
     long ship, nextDrive, seen, laneUntil;
     net.minecraft.core.BlockPos corePos;
     Vec3 laneOrigin, laneDirection;
-    String mode = "hold";
+    String mode = "hold", driveStatus = "驻守";
+    int retries;
+    long nextNotice;
     Vec3 goal, routed;
     int escort = Integer.MIN_VALUE;
     boolean cease;

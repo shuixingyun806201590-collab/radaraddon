@@ -24,7 +24,9 @@ final class GroundGuardState {
     final GroundIfvTarget[] candidates = new GroundIfvTarget[GroundGuardRules.SCAN_INTERVAL * 8];
     final Set<String> scanChecked = new HashSet<>();
     GroundGuardGun gun;
-    GroundIfvTarget target;
+    GroundIfvTarget target, infantry;
+    long nextInfantryScan;
+    int infantryCursor;
     Vec3 center;
     long lastTick = Long.MIN_VALUE, nextScan, nextFind, shots;
     long unsolvedSince = Long.MIN_VALUE, rejectUntil;
@@ -49,6 +51,7 @@ final class GroundGuardState {
     String describe() {
         return model.toUpperCase(java.util.Locale.ROOT) + " 船" + shipId + "；" + status + "；目标 "
                 + (target == null ? "无" : target.key()) + "；主武器已发 " + shots + "；副武器已发 " + devices.shots()
+                + (infantry == null ? "" : "；机枪跟踪 " + infantry.key())
                 + "；APS " + devices.apsRemaining() + "/4";
     }
 }

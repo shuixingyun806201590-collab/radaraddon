@@ -78,6 +78,12 @@ public final class GroundNavGoto {
 		MODE.remove(shipId);
 	}
 
+	/** A partial endpoint cannot advance without a new request. Normal arrival still uses the driver. */
+	public static boolean needsRetry(long shipId) {
+		GroundNavPilot p = PILOTS.get(shipId);
+		return p != null && (p.failed() || (p.arrived() && p.partial));
+	}
+
 	public static boolean active(long shipId) {
 		return PILOTS.containsKey(shipId);
 	}

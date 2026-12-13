@@ -89,7 +89,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         if (t == null || t.level != l || t.build != null) return fail(src,"没有已就绪的支援车");
         if (mode.equals("status")) {
             p.sendSystemMessage(Component.literal("N90M #" + t.ship + " " + t.mode + (t.cease ? " 停火" : "")
-                    + " " + com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat.status(l,t.ship)));
+                    + " · " + driveReport(t) + " · " + GroundGuardCombat.status(l,t.ship)));
             return 1;
         }
         if (!t.team.equals(TaovFactionBridge.teamKey(p)) || !valid(t) || !ownsCore(t)
@@ -109,6 +109,9 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         else {
             stop(t);
             t.mode = mode;
+            t.retries = 0;
+            t.nextNotice = 0;
+            t.driveStatus = mode.equals("hold") ? "驻守" : "等待驾驶";
             t.escort = Integer.MIN_VALUE;
             t.goal = mode.equals("withdraw") ? CampaignIntel.playerPos(p) : point;
             t.nextDrive = 0;
@@ -164,6 +167,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                     if (ownsCore(t)) stop(t);
                     t.routed = null;
                     t.mode = "hold";
+                    t.driveStatus = "核心心跳中断";
                 }
                 if (age > 100 && age % 40 == 0 && (TaovAiBridge.availableNow().contains(t.ship)
                         || VsPhysics.shipById(l,t.ship) == null)) forget(t.ship);
@@ -232,6 +236,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                 || !t.team.equals(TaovFactionBridge.teamKey(player))) {
             if (t.routed != null) stop(t);
             t.mode = "hold";
+            t.driveStatus = "指挥员不可用";
             return false;
         }
         if (t.seen >= t.nextDrive && !t.mode.equals("hold")) drive(t,player);
@@ -255,9 +260,32 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         return SoldierYield.inWay(x,z,tx,tz,dx,dz) ? SoldierYield.aside(x,z,tx,tz,dx,dz) : null;
     }
 
+    private static String driveReport(FriendlyTank t) {
+        var pilot = GroundPilots.pilot(t.ship);
+        String route = GroundNavGoto.describe(t.ship);
+        return (t.level.getGameTime()-t.seen > 5 ? "核心未更新" : t.driveStatus)
+                + (route == null ? "" : " · " + route)
+                + (pilot == null ? " · 等待驾驶核心" : " · " + pilot.describe(t.level.getGameTime()));
+    }
+
+    private static void pause(FriendlyTank t, ServerPlayer p, String reason) {
+        if (t.routed != null) stop(t);
+        t.driveStatus = reason;
+        if (t.seen >= t.nextNotice) {
+            t.nextNotice = t.seen + 200;
+            p.sendSystemMessage(Component.literal("N90M 暂停，" + reason));
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[ArmorDrive] #{} {} {}",t.ship,t.mode,reason);
+        }
+    }
+
+    private static boolean blocks(Vec3 pos, Vec3 here, Vec3 dir, double distance) {
+        return pos != null && SoldierYield.blocksDrive(pos.x-here.x,pos.y-here.y,pos.z-here.z,dir.x,dir.z,distance);
+    }
+
     private static void drive(FriendlyTank t, ServerPlayer p) {
         t.nextDrive = t.seen + 10;
-        Vec3 here = VsPhysics.worldPos(VsPhysics.loadedShipById(t.level,t.ship));
+        Object ship = VsPhysics.loadedShipById(t.level,t.ship);
+        Vec3 here = VsPhysics.worldPos(ship);
         boolean follow = t.mode.equals("follow");
         Vec3 goal = follow ? CampaignIntel.playerPos(p) : t.goal;
         if (here != null && t.mode.equals("escort")) {
@@ -265,6 +293,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             if (leader == null) {
                 stop(t);
                 t.mode = "hold";
+                t.driveStatus = "无护送对象";
                 p.sendSystemMessage(Component.literal("附近没有可护送的步兵班，已驻守"));
                 return;
             }
@@ -273,32 +302,65 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             follow = true;
         }
         if (!CampaignIntel.inWorld(here) || !CampaignIntel.inWorld(goal)
-                || !CampaignChunks.loaded(t.level,net.minecraft.core.BlockPos.containing(goal))) { stop(t); return; }
+                || !CampaignChunks.loaded(t.level,net.minecraft.core.BlockPos.containing(goal))) {
+            pause(t,p,"等待目标区域加载");
+            return;
+        }
         Vec3 delta = goal.subtract(here).multiply(1,0,1);
         if (delta.length() < (follow ? 14 : t.mode.equals("withdraw") ? 14 : 4)) {
             stop(t);
+            t.driveStatus = follow ? "已在跟随范围内" : "已到达";
+            t.retries = 0;
             if (!follow) t.mode = "hold";
             return;
         }
         Vec3 aim = follow ? goal.subtract(delta.normalize().scale(10)) : goal;
-        AABB lane = new AABB(here,here.add(delta.normalize().scale(9))).inflate(2.7,3,2.7);
-        if (!t.level.getEntitiesOfClass(FriendlySoldier.class,lane).isEmpty()
-                || t.level.players().stream().anyMatch(o -> !o.isSpectator() && lane.contains(CampaignIntel.playerPos(o)))) {
-            stop(t);
-            t.laneOrigin = here;
-            t.laneDirection = delta.normalize();
-            t.laneUntil = t.seen + 12;
+        Vec3 dir = delta.normalize();
+        double distance = delta.length() - (follow ? 10 : 0);
+        AABB lane = new AABB(here,here.add(dir.scale(11.7))).inflate(2.8,3.1,2.8);
+        boolean foot = !t.level.getEntitiesOfClass(FriendlySoldier.class,lane,
+                soldier -> soldier.isAlive() && blocks(soldier.position(),here,dir,distance)).isEmpty();
+        boolean player = t.level.players().stream().anyMatch(o -> o.isAlive() && !o.isSpectator()
+                && blocks(CampaignIntel.playerPos(o),here,dir,distance)
+                && !(o.isPassenger() && CampaignIntel.playerShip(o)==t.ship));
+        if (foot || player) pause(t,p,player ? "车前有玩家" : "等待步兵让路");
+        // Keep the yield request alive while stopped so the squad can actually clear the lane.
+        t.laneOrigin = here;
+        t.laneDirection = dir;
+        t.laneUntil = t.seen + 12;
+        if (foot || player) return;
+        // Navigation consumes the previous physics sample. A sleeping vehicle may never have produced one.
+        if (!VsPhysics.wake(ship) || VsPhysics.isStaticNow(ship)) {
+            pause(t,p,"车体仍被固定");
             return;
         }
-        t.laneOrigin = here;
-        t.laneDirection = delta.normalize();
-        t.laneUntil = t.seen + 12;
-        if (t.routed != null && t.routed.distanceToSqr(aim)<16 && GroundNavGoto.active(t.ship)) return;
+        var pilot = GroundPilots.pilot(t.ship);
+        if (pilot == null || pilot.lastState() == null) {
+            pause(t,p,"等待履带物理更新");
+            return;
+        }
+        if (t.routed != null && t.routed.distanceToSqr(aim)<16 && GroundNavGoto.active(t.ship)) {
+            if (!GroundNavGoto.needsRetry(t.ship)) return;
+            stop(t);
+            if (++t.retries > 2) {
+                t.mode = "hold";
+                t.driveStatus = "无法到达，已驻守";
+                p.sendSystemMessage(Component.literal("N90M " + t.driveStatus));
+                return;
+            }
+            t.driveStatus = "路线中断，等待重试 " + t.retries + "/2";
+            t.nextDrive = t.seen + 20;
+            return;
+        }
         String error = GroundNavGoto.start(t.level,t.ship,aim.x,aim.z,5);
-        if (error == null) t.routed = aim;
+        if (error == null) {
+            t.routed = aim;
+            t.driveStatus = "导航中";
+        }
         else {
             stop(t);
             t.mode = "hold";
+            t.driveStatus = error;
             p.sendSystemMessage(Component.literal("N90M 已停下，"+error));
         }
     }

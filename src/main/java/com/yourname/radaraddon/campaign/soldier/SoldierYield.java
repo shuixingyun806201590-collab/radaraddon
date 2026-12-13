@@ -21,6 +21,13 @@ public final class SoldierYield {
         return Math.abs(dx * -uz + dz * ux) < LANE;
     }
 
+    /** The vehicle brakes only for the forward corridor. The larger inWay area gives pedestrians time to leave. */
+    public static boolean blocksDrive(double x, double y, double z, double ux, double uz, double distance) {
+        double along = x * ux + z * uz;
+        return Math.abs(y) <= 3 && along >= 0 && along <= Math.min(11.7, distance + 2.7)
+                && Math.abs(z * ux - x * uz) <= 2.7;
+    }
+
     /** Where to step: ASIDE off the tank's lane, on the soldier's side of it ({x, z}). A standing tank: straight away from it. */
     public static double[] aside(double x, double z, double tx, double tz, double vx, double vz) {
         double dx = x - tx, dz = z - tz, v = Math.hypot(vx, vz);

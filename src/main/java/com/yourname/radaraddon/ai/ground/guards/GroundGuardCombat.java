@@ -82,7 +82,12 @@ public final class GroundGuardCombat {
             if (state.gun != null) state.gun.idle();
             origin = state.gun == null ? state.center.add(0, 2, 0) : state.gun.muzzle();
         }
-        if (!finite(origin)) { stop(state, now, "炮口坐标未就绪"); return; }
+        boolean support = core.getPersistentData().hasUUID("SupportOwner");
+        if (!finite(origin)) {
+            state.searchNow(now, "炮口坐标未就绪");
+            updateDevices(state, now, support, false);
+            return;
+        }
         if (state.target != null) {
             state.target = GroundIfvTargets.refresh(level, id, state.center, GroundGuardRules.RANGE, state.target);
             if (state.target == null) state.searchNow(now, "目标资格变化，立即转移");
@@ -92,10 +97,14 @@ public final class GroundGuardCombat {
             acquire(state, origin, now);
         }
         GroundIfvTarget target = state.target;
-        if (target == null) { waitForTarget(state, now, "搜索敌方玩家、载具与玩家友军步兵"); return; }
-        boolean acquired = state.gate.observe(now, target.key(), true, true);
-        if (state.gun != null) state.gun.aim(target);
-        state.devices.attack(level, now, state.center, target, acquired);
+        boolean acquired = target != null && state.gate.observe(now, target.key(), true, true);
+        if (target != null && state.gun != null) state.gun.aim(target);
+        updateDevices(state, now, support, acquired);
+        if (target == null) {
+            state.clear("搜索敌方目标");
+            if (state.gun != null) state.gun.idle();
+            return;
+        }
         if (state.gun != null && !state.gun.hasSolution()) {
             if (state.unsolvedSince == Long.MIN_VALUE) state.unsolvedSince = now;
             state.status = "主武器当前目标无可用射击解";
@@ -146,12 +155,50 @@ public final class GroundGuardCombat {
         state.target = best; state.gate.clear(); Arrays.fill(state.candidates, null);
     }
 
+    private static void updateDevices(GroundGuardState state, long now, boolean support, boolean acquired) {
+        GroundIfvTarget target = support ? infantry(state, now) : null;
+        // A separate NPC contact survives a main-target change. Devices still validate visibility,
+        // identity and the full friendly path before every action.
+        state.infantry = target;
+        state.devices.attack(state.level, now, state.center, target != null ? target : state.target,
+                target != null || acquired);
+    }
+
+    private static GroundIfvTarget infantry(GroundGuardState state, long now) {
+        Vec3 eye = state.center.add(0, 2, 0);
+        if (state.infantry != null) {
+            GroundIfvTarget current = GroundIfvTargets.refresh(state.level, state.shipId, state.center,
+                    GroundGuardRules.RANGE, state.infantry);
+            if (current != null && visible(state, eye, current.position())) return current;
+        }
+        if (soldier(state.target) && visible(state, eye, state.target.position())) return state.target;
+        if (now < state.nextInfantryScan) return null;
+        state.nextInfantryScan = now + GroundGuardRules.SCAN_INTERVAL;
+        int count = GroundIfvTargets.gatherNearest(state.level, state.shipId, state.center,
+                GroundGuardRules.RANGE, state.candidates);
+        int checked = 0;
+        GroundIfvTarget found = null;
+        for (int i = 0; i < count && checked < SIGHT_CHECKS_PER_TICK; i++) {
+            state.infantryCursor %= count;
+            GroundIfvTarget candidate = state.candidates[state.infantryCursor++];
+            if (!soldier(candidate)) continue;
+            checked++;
+            if (visible(state, eye, candidate.position())) { found = candidate; break; }
+        }
+        Arrays.fill(state.candidates, null);
+        return found;
+    }
+
+    private static boolean soldier(GroundIfvTarget target) {
+        return target != null && target.shipId() == 0 && target.entityUuid() != null
+                && !target.fromProvider() && target.key().startsWith("infantry:");
+    }
+
     private static void stop(GroundGuardState state, long now, String why) {
         state.searchNow(now, why);
-        waitForTarget(state, now, why);
-    }
-    private static void waitForTarget(GroundGuardState state, long now, String why) {
-        state.clear(why);
+        state.infantry = null;
+        state.nextInfantryScan = now;
+        state.infantryCursor = 0;
         if (state.gun != null) state.gun.idle();
         state.devices.attack(state.level, now, state.center, null, false);
     }

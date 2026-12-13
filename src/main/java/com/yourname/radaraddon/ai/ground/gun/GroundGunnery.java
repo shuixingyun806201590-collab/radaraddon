@@ -297,6 +297,10 @@ public final class GroundGunnery {
 	// ---------------- tick ----------------
 
 	public void tick() {
+		tick(true);
+	}
+
+	public void tick(boolean allowReload) {
 		// CREW-P3 (user 11-18 Q9): a player gunner has this gun - lay, reload, fire nothing; the wanted target keeps being taken
 		// (aimAt / hold), so the gun is laid on it again from its own pose once he leaves
 		if (!crew && GroundGunHold.held(tankId, port.gameTime())) {
@@ -320,7 +324,7 @@ public final class GroundGunnery {
 		double[] mountPitch = port.pitchRange();
 		if (mountPitch != null) spec.mountRange(mountPitch[0], mountPitch[1]);
 		long now = port.gameTime();
-		reload(now);
+		if (allowReload) reload(now);
 		loadedCached = loaded();
 		double[] q = port.shipRotation();
 		double[] w = port.shipOmega();

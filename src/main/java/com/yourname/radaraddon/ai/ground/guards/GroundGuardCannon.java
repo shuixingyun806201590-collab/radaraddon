@@ -79,7 +79,12 @@ final class GroundGuardCannon implements GroundGuardGun {
         gun.tick();
     }
 
-    public void idle() { if (available() && !manual()) { gun.holdCurrent(); gun.tick(); } }
+    public void idle() {
+        if (!available() || manual()) return;
+        gun.holdCurrent();
+        // Support vehicles wait for the first contact before choosing an item for an empty slot.
+        gun.tick(!core.getPersistentData().hasUUID("SupportOwner"));
+    }
     public Vec3 muzzle() { double[] p = gun.muzzle(); return p == null ? null : new Vec3(p[0], p[1], p[2]); }
 
     public Vec3[] path() {

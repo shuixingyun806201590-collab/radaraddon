@@ -3,6 +3,8 @@ package com.yourname.radaraddon.ai.ground.gun;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -15,6 +17,7 @@ import rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBehavior;
 import rbasamoyai.createbigcannons.cannons.big_cannons.IBigCannonBlockEntity;
 import rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.CannonMountPoint;
 import rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity;
+import rbasamoyai.createbigcannons.munitions.big_cannon.FuzedProjectileBlock;
 import rbasamoyai.createbigcannons.munitions.big_cannon.ProjectileBlock;
 import rbasamoyai.createbigcannons.munitions.big_cannon.propellant.BigCartridgeBlock;
 import rbasamoyai.createbigcannons.munitions.big_cannon.propellant.BigCartridgeBlockItem;
@@ -104,8 +107,12 @@ public final class GroundGunLoader {
 	private static ItemStack heShell() {
 		Item shell = ForgeRegistries.ITEMS.getValue(HE_SHELL), fuze = ForgeRegistries.ITEMS.getValue(IMPACT_FUZE);
 		if (shell == null || fuze == null || shell == net.minecraft.world.item.Items.AIR || fuze == net.minecraft.world.item.Items.AIR) return ItemStack.EMPTY;
+		if (!(shell instanceof BlockItem item) || !(item.getBlock() instanceof FuzedProjectileBlock<?, ?> block)) return ItemStack.EMPTY;
 		ItemStack stack = new ItemStack(shell);
-		stack.getOrCreateTagElement("BlockEntityTag").put("Fuze", new ItemStack(fuze).save(new net.minecraft.nbt.CompoundTag()));
+		// CBC reconstructs the block with BlockEntity.loadStatic. A tag without the type id only works in the tooltip.
+		CompoundTag data = new CompoundTag();
+		data.put("Fuze", new ItemStack(fuze).save(new CompoundTag()));
+		BlockItem.setBlockEntityData(stack, block.getBlockEntityType(), data);
 		return stack;
 	}
 	
