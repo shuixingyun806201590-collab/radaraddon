@@ -1,0 +1,20 @@
+{
+  "pr": "https://github.com/shuixingyun806201590-collab/radaraddon/pull/56",
+  "source": "dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5",
+  "reviewed_head": "8d6343789dc49b1ee1b60685c79ff99dd0cf70f1",
+  "merge": "d7fbb705df63dcc6de2199f60b2eb2d510a0a987",
+  "reviewed_tree": "f2183cc3c0752428e09e5a7c99cd8dd00ca8b49c",
+  "merged_tree": "f2183cc3c0752428e09e5a7c99cd8dd00ca8b49c",
+  "tree_equal": true,
+  "merged": true,
+  "merged_at": "2026-12-13T10:59:42Z",
+  "source_invariance": {
+    "head": "8d6343789dc49b1ee1b60685c79ff99dd0cf70f1",
+    "ownProductionCount": 42,
+    "ownProductionUnchanged": true,
+    "upstreamProductionCount": 9,
+    "upstreamBlobsPreserved": true
+  },
+  "build": "reobfJar --offline blocked at Gradle wrapper bootstrap; no jar, seal, game run or deployment",
+  "next": "Original Windows pack must build/seal, deploy safely, restart clients/server and regenerate existing N90M to apply changed glue."
+}

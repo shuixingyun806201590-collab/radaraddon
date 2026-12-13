@@ -1,6 +1,6 @@
 # 近卫坦克：接敌、胶边界、移动爆反、殉爆弹塔与 RPG 断履带
 
-- 状态：源码与离线验证/独审通过，PR56合线收尾；2026-12-13 18:02（UTC+8）开始。
+- 状态：源码已合线、文件占用释放；2026-12-13 18:02开始，19:00收尾（UTC+8）。完整整包/原机实测与部署待环境，未标为通过。
 - 执行：GPT ba11ae7bb8f9 root（控制器/目标源），guard_combat_validation（主炮等待），targeting_independent_review（胶边界）。
 - 独立审查：creative_target_regressions 审 root 控制器；root 审主炮与胶边界。各自不审自己的生产实现。
 - 构建负责人：本会话尝试真实 Gradle；原机整包、seal 与游戏运行仍需具有 D:/5 和海猴环境的构建会话。
@@ -78,3 +78,9 @@
 - [生命周期接口](../../../tools/ai/guard_casualty_api_20261213/README.md)8份完整生产类 javac 通过，源码前后未变；115条依赖声明保留原生可见性/泛型，3个Mixin入口与反射公有描述符另核。Forge签名overlay与缺失外部二进制的源码声明边界明确，仍不等于完整游戏运行。
 - root对其他实现及NativeDeath/AFTER gate的审查见[总审计](../evidence/guard-retarget-rear-20261213/review.md)。结论为源码可合，实际整包/实机保留待验，不降低前述固定验收。
 - 合线前整合线推进到 `453ac7ae`，新增另一会话登陆战。完整比较仅交接文件重叠；新的 FriendGroup 生成路径继续使用原 FriendlySoldier.owner UUID，未改本次索敌接口、伤害或炮塔入口。以当前完整树保留全部登陆战blob，并只合入本任务的交接行；本次42项生产hash仍与已测候选相同。见[integration-forward](../evidence/guard-retarget-rear-20261213/integration-forward.json)。
+
+### 19:00 UTC+8 合线收尾
+
+PR56 已正常 merge：`d7fbb705df63dcc6de2199f60b2eb2d510a0a987`，head `8d6343789dc49b1ee1b60685c79ff99dd0cf70f1`。合并树与最终已审树完全一致：`f2183cc3c0752428e09e5a7c99cd8dd00ca8b49c`；未使用强推。源候选到最终head之间，本任务42项生产blob零变化，另一会话9项登陆战生产blob全部精确保留。[合并核验](../evidence/guard-retarget-rear-20261213/merge-verification.json)。
+
+本轮源码/证据已经交付整合线，文件占用释放。尚缺原机Minecraft整包运行验收、成功reobf+seal和安全部署；无可交付新jar，不把其他会话已有83DAD336包描述成包含本次PR。重新生成N90M才能应用胶区变化，已有结构不自动重写。

@@ -31,3 +31,7 @@ No remaining specific source blocker was identified in these reviewed paths. Tes
 While this task ran, the integration branch advanced from the scope claim to `453ac7aeb398647eecee9d46dc65f2a734b5e1c1` with another session's coastal operation. The only path overlap is AGENTS_HANDOFF.md; its new coastal row is retained. Coastal code updates spawn and roster paths while preserving the FriendlySoldier owner/type contract used by this targeting path; none edits the new damage or turret methods. The merge uses the newer full integration tree, preserves the other session's exact blobs, and keeps all 42 reviewed Guard production blobs unchanged. No arbitrary parent/tree replacement or force push is used.
 
 Before final merge, compare the final full tree and source hashes again. Record the normal GitHub merge and the exact resulting tree in `merge-verification.json`; do not infer successful merge/deployment from this review alone.
+
+## Merge verified
+
+PR56 merged normally as `d7fbb705df63dcc6de2199f60b2eb2d510a0a987` at 2026-12-13 18:59:42 UTC+8. The observed merged tree is exactly `f2183cc3c0752428e09e5a7c99cd8dd00ca8b49c`, equal to the reviewed head tree. A final remote compare showed none of the 42 reviewed Guard production blobs changed after the frozen candidate; all nine concurrent coastal production blobs match their integration values. The final integration contained only that upstream work and this task's reviewed code/documentation. See `merge-verification.json`. Remaining build/game/deployment limits above still apply.
