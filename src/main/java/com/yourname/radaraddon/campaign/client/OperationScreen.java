@@ -176,12 +176,22 @@ public final class OperationScreen extends Screen {
             if(layers[1])for(Tag t:atlas.getList("roads",11))map.path(g,((IntArrayTag)t).getAsIntArray(),false,0xd6f5cf93,1.4f);
             if(layers[0])map.towns(g,selected,true);
             if(layers[3])map.marks(g);
+            CompoundTag focus=city(selected);
+            if(layers[0] && focus!=null && "登陆战".equals(focus.getString("mode")) && focus.contains("shoreX") && camera.pxPerBlock*focus.getInt("radius")>=32){
+                int ax=map.sx(focus.getInt("shoreX")),az=map.sy(focus.getInt("shoreZ"));
+                int cyan=0xff76ffe0;
+                g.fill(ax-4,az-4,ax+5,az+5,0xff09272d);
+                g.fill(ax-2,az-2,ax+3,az+3,cyan);
+                g.drawCenteredString(font,"上岸点",ax,az-16,cyan);
+            }
             if(stroke!=null)map.mark(g,KINDS[tool],stroke,"",C_ACCENT);
             if(anchor!=null)map.mark(g,LABEL,anchor,text.getValue()+"_",C_ACCENT);
             g.flush();
             if(atlas.getList("cities",10).isEmpty())g.drawCenteredString(font,version==0?"同步战区中…":"暂无已选址的城市",rail/2,height/2,PAPER);
             String note=System.currentTimeMillis()<until?notice:anchor!=null?"回车提交文字，Esc 取消":
                 tool==2?"拖动绘制直箭头，按住 Shift 绘制曲线":tool==6?"右键图章切换  ·  "+STAMPS[stamp]:tool==0?"滚轮缩放  /  拖动平移  /  再点城市放大":"右键拖动平移";
+            if(executing()&&plan.getBoolean("landing")&&tool==0&&System.currentTimeMillis()>=until)
+                note=(plan.contains("shoreX")?"上岸参考 "+plan.getInt("shoreX")+", "+plan.getInt("shoreZ")+"  ·  ":"")+"下船后 /campaign squad land";
             g.drawString(font,font.plainSubstrByWidth(note,map.w-10),12,36,0xffe9e7ce,true);
             int edge=map.x+map.w-12;
             g.drawCenteredString(font,"N",edge-2,38,PAPER);

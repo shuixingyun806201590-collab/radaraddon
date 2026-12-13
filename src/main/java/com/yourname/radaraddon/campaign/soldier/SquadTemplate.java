@@ -35,6 +35,18 @@ public enum SquadTemplate {
         return false;
     }
 
+    /** Keep the city specialty first, then fill with complete common squads. */
+    public static SquadTemplate landing(boolean motor,int town,int index){
+        boolean aa=(town&1)==0;
+        return switch(index){
+            case 0 -> motor?MOTORIZED:MECHANIZED;
+            case 1 -> INFANTRY;
+            case 2 -> aa?ANTI_AIR:ANTI_TANK;
+            case 3 -> motor?null:aa?ANTI_TANK:ANTI_AIR;
+            default -> null;
+        };
+    }
+
     public int[] roster(int alive) {
         if (this == MOTORIZED) return MotorSquad.roster(alive);
         if (this == MECHANIZED) return MechanizedSquad.roster(alive);

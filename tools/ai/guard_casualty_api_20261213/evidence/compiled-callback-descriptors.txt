@@ -1,0 +1,46 @@
+Compiled from "GroundGuardCasualties.java"
+public final class com.yourname.radaraddon.ai.ground.guards.GroundGuardCasualties {
+  public static final java.lang.String DEAD;
+    descriptor: Ljava/lang/String;
+  public static boolean tick(net.minecraft.server.level.ServerLevel, com.yourname.radaraddon.ai.ground.core.GroundCoreBlockEntity, java.lang.String);
+    descriptor: (Lnet/minecraft/server/level/ServerLevel;Lcom/yourname/radaraddon/ai/ground/core/GroundCoreBlockEntity;Ljava/lang/String;)Z
+
+  public static void hit(net.minecraft.server.level.ServerLevel, net.minecraft.core.BlockPos);
+    descriptor: (Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V
+
+  public static void beforeBlockChange(net.minecraft.world.level.Level, net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState, net.minecraft.world.level.block.state.BlockState);
+    descriptor: (Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V
+
+  public static void managerTick(java.lang.Object, double, double);
+    descriptor: (Ljava/lang/Object;DD)V
+
+  public static void managerCrash(java.lang.Object);
+    descriptor: (Ljava/lang/Object;)V
+
+  public static boolean replacesExplosion(java.lang.Object);
+    descriptor: (Ljava/lang/Object;)Z
+
+  public static void campaignDeath(net.minecraft.server.level.ServerLevel, long);
+    descriptor: (Lnet/minecraft/server/level/ServerLevel;J)V
+
+  public static void coreUnloaded(net.minecraft.world.level.Level, net.minecraft.core.BlockPos);
+    descriptor: (Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V
+
+  public static void forget(long);
+    descriptor: (J)V
+
+  public static void projectile(net.minecraftforge.event.entity.ProjectileImpactEvent);
+    descriptor: (Lnet/minecraftforge/event/entity/ProjectileImpactEvent;)V
+
+  public static void attacked(net.minecraftforge.event.entity.player.PlayerInteractEvent$LeftClickBlock);
+    descriptor: (Lnet/minecraftforge/event/entity/player/PlayerInteractEvent$LeftClickBlock;)V
+
+  public static void tickEnd(net.minecraftforge.event.TickEvent$ServerTickEvent);
+    descriptor: (Lnet/minecraftforge/event/TickEvent$ServerTickEvent;)V
+
+  public static void unloaded(net.minecraftforge.event.level.LevelEvent$Unload);
+    descriptor: (Lnet/minecraftforge/event/level/LevelEvent$Unload;)V
+
+  public static void stopped(net.minecraftforge.event.server.ServerStoppedEvent);
+    descriptor: (Lnet/minecraftforge/event/server/ServerStoppedEvent;)V
+}

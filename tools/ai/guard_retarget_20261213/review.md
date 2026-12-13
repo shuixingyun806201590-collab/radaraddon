@@ -18,7 +18,8 @@ frozen source; no file differed. The baseline is integration
 `9cb522697f991731edfbb631b792a9d679ee3e13` (local exact-source snapshot `a3f8d0d`).
 
 **Conclusion: no remaining concrete blocking defect found in this scope.**
-Remote candidate/push/merge attestation is still the root agent's responsibility.
+Remote source identity is independently confirmed below. Push and merge actions
+remain the root agent's responsibility.
 
 ## Verified behavior and constraints
 
@@ -64,3 +65,17 @@ The source and actual
 controller paths are exercised, with real Minecraft geometry and explicitly
 controlled engine/weapon boundaries. This review does not assert physical
 turret animation, actual projectile damage, complete mod packaging or gameplay.
+
+## Fixed remote candidate verification
+
+On 2026-12-13 I independently fetched all three complete production files from
+`shuixingyun806201590-collab/radaraddon` at immutable candidate commit
+`dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5`. Every remote Git blob exactly matches
+the table above and the frozen 30-scenario reviewed source. The existing
+30-scenario / 164-assertion result therefore applies to these unchanged files;
+no duplicate behavior run was needed. Fetch paths, returned blob IDs and URLs
+are recorded in `evidence/remote-candidate.json`.
+
+This confirms only the reviewed retarget production identity at that commit.
+It is not an assertion that the branch has merged, that the separate turret
+debris changes are included, or that the complete packaged mod ran in game.

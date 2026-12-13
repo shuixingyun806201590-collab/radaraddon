@@ -1,0 +1,692 @@
+[
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/GroundPilots.java",
+    "sha256": "3dc9056426cccae43162119cb31fef784534030ae7a0d4bca86cb13b9b37f218",
+    "source_declaration": "public final class GroundPilots",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/GroundPilots.java",
+    "sha256": "3dc9056426cccae43162119cb31fef784534030ae7a0d4bca86cb13b9b37f218",
+    "source_declaration": "public static void coreTick(Level level, BlockPos corePos, Direction facing)",
+    "emitted_declaration": "public static native void coreTick(Level level, BlockPos corePos, Direction facing);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/GroundPilots.java",
+    "sha256": "3dc9056426cccae43162119cb31fef784534030ae7a0d4bca86cb13b9b37f218",
+    "source_declaration": "public static void coreTick(Level level, BlockPos corePos, Direction facing, String driveModel)",
+    "emitted_declaration": "public static native void coreTick(Level level, BlockPos corePos, Direction facing, String driveModel);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/GroundPilots.java",
+    "sha256": "3dc9056426cccae43162119cb31fef784534030ae7a0d4bca86cb13b9b37f218",
+    "source_declaration": "public static void coreBroken(Level level, BlockPos corePos, Direction facing)",
+    "emitted_declaration": "public static native void coreBroken(Level level, BlockPos corePos, Direction facing);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/GroundPilots.java",
+    "sha256": "3dc9056426cccae43162119cb31fef784534030ae7a0d4bca86cb13b9b37f218",
+    "source_declaration": "public static void coreUnloaded(Level level, BlockPos corePos)",
+    "emitted_declaration": "public static native void coreUnloaded(Level level, BlockPos corePos);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/GroundPilots.java",
+    "sha256": "3dc9056426cccae43162119cb31fef784534030ae7a0d4bca86cb13b9b37f218",
+    "source_declaration": "public static void forget(long shipId)",
+    "emitted_declaration": "public static native void forget(long shipId);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankSpawner.java",
+    "sha256": "d963d7429f999725c7c4ea1ab265f69cab5e3c17ba5e2e9e949736e51e2135cd",
+    "source_declaration": "public final class GroundTankSpawner",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankSpawner.java",
+    "sha256": "d963d7429f999725c7c4ea1ab265f69cab5e3c17ba5e2e9e949736e51e2135cd",
+    "source_declaration": "public static boolean building(ServerLevel level, long shipId)",
+    "emitted_declaration": "public static native boolean building(ServerLevel level, long shipId);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovTurret.java",
+    "sha256": "bb10c6ea5234c7f5a24d79f76828b0ccd69e08cb309595729ed13c2235f70476",
+    "source_declaration": "public final class GroundTaovTurret",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovTurret.java",
+    "sha256": "bb10c6ea5234c7f5a24d79f76828b0ccd69e08cb309595729ed13c2235f70476",
+    "source_declaration": "public static double inertiaMass(Object ship)",
+    "emitted_declaration": "public static native double inertiaMass(Object ship);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java",
+    "sha256": "2b8913e22319e50a86c42e00b0fb7e5feed330a9863c1df8c0cf02ad1bd00998",
+    "source_declaration": "public final class TaovAiBridge",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/arena/TaovAiBridge.java",
+    "sha256": "2b8913e22319e50a86c42e00b0fb7e5feed330a9863c1df8c0cf02ad1bd00998",
+    "source_declaration": "public static boolean pooled(long shipId)",
+    "emitted_declaration": "public static native boolean pooled(long shipId);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+    "sha256": "4916558ba581cb6463936beaeb91a771d341409e9c0be2e185da377dc9aa6353",
+    "source_declaration": "public final class CampaignBodies",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+    "sha256": "4916558ba581cb6463936beaeb91a771d341409e9c0be2e185da377dc9aa6353",
+    "source_declaration": "public static boolean isRetiring(long id)",
+    "emitted_declaration": "public static native boolean isRetiring(long id);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/campaign/CampaignCombat.java",
+    "sha256": "ee1aba0a3a2fa0460c5d3873c0f1dcb03763461660c1f2da68fc5f1781a70301",
+    "source_declaration": "public final class CampaignCombat",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/campaign/CampaignCombat.java",
+    "sha256": "ee1aba0a3a2fa0460c5d3873c0f1dcb03763461660c1f2da68fc5f1781a70301",
+    "source_declaration": "public static void damage(ServerLevel l,CampaignUnit u,double amount,UUID owner)",
+    "emitted_declaration": "public static native void damage(ServerLevel l,CampaignUnit u,double amount,UUID owner);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/campaign/CampaignSavedData.java",
+    "sha256": "643ffda57a4827102c163a85aad24e15e14b5043dee5cf48aeb97ca2f0cc8417",
+    "source_declaration": "public final class CampaignSavedData",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/campaign/CampaignSavedData.java",
+    "sha256": "643ffda57a4827102c163a85aad24e15e14b5043dee5cf48aeb97ca2f0cc8417",
+    "source_declaration": "public static CampaignSavedData get(ServerLevel l)",
+    "emitted_declaration": "public static native CampaignSavedData get(ServerLevel l);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/campaign/CampaignSavedData.java",
+    "sha256": "643ffda57a4827102c163a85aad24e15e14b5043dee5cf48aeb97ca2f0cc8417",
+    "source_declaration": "public CampaignUnit byShip(long ship)",
+    "emitted_declaration": "public native CampaignUnit byShip(long ship);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/campaign/CampaignUnit.java",
+    "sha256": "0be9f23683b1deb62ef5bf66316a624bbcd476becaf2faa083ddd9e72d90725a",
+    "source_declaration": "public final class CampaignUnit",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/campaign/CampaignUnit.java",
+    "sha256": "0be9f23683b1deb62ef5bf66316a624bbcd476becaf2faa083ddd9e72d90725a",
+    "source_declaration": "public boolean alive()",
+    "emitted_declaration": "public native boolean alive();"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/campaign/CampaignUnit.java",
+    "sha256": "0be9f23683b1deb62ef5bf66316a624bbcd476becaf2faa083ddd9e72d90725a",
+    "source_declaration": "public String blueprint",
+    "emitted_declaration": "public String blueprint;"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/campaign/CampaignUnit.java",
+    "sha256": "0be9f23683b1deb62ef5bf66316a624bbcd476becaf2faa083ddd9e72d90725a",
+    "source_declaration": "public double hp",
+    "emitted_declaration": "public double hp;"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/crew/CrewShipScan.java",
+    "sha256": "dd72bcd215894ed2f594a954f8879b62571fad035e368c2d0335ed59a2a58175",
+    "source_declaration": "public final class CrewShipScan",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/crew/CrewShipScan.java",
+    "sha256": "dd72bcd215894ed2f594a954f8879b62571fad035e368c2d0335ed59a2a58175",
+    "source_declaration": "public static void forEach(ServerLevel yard, Object ship, Consumer<BlockEntity> visit)",
+    "emitted_declaration": "public static native void forEach(ServerLevel yard, Object ship, Consumer<BlockEntity> visit);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/munitions/AiCombatMass.java",
+    "sha256": "3c435c1b79f915d58a8a917661567cfe31f33c6eeccf31db3746990365bf2bab",
+    "source_declaration": "public final class AiCombatMass",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/munitions/AiCombatMass.java",
+    "sha256": "3c435c1b79f915d58a8a917661567cfe31f33c6eeccf31db3746990365bf2bab",
+    "source_declaration": "public static void noteHpSpan(long shipId, double span)",
+    "emitted_declaration": "public static native void noteHpSpan(long shipId, double span);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/munitions/AiCombatMass.java",
+    "sha256": "3c435c1b79f915d58a8a917661567cfe31f33c6eeccf31db3746990365bf2bab",
+    "source_declaration": "public static double effectiveMass(long shipId, double vsMass)",
+    "emitted_declaration": "public static native double effectiveMass(long shipId, double vsMass);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/munitions/AiCombatMass.java",
+    "sha256": "3c435c1b79f915d58a8a917661567cfe31f33c6eeccf31db3746990365bf2bab",
+    "source_declaration": "public static void sinkNow(long shipId, double vsMass)",
+    "emitted_declaration": "public static native void sinkNow(long shipId, double vsMass);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/munitions/AiCombatMass.java",
+    "sha256": "3c435c1b79f915d58a8a917661567cfe31f33c6eeccf31db3746990365bf2bab",
+    "source_declaration": "public static void sinkNow(ServerLevel level, long shipId, double vsMass)",
+    "emitted_declaration": "public static native void sinkNow(ServerLevel level, long shipId, double vsMass);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/munitions/AiCombatMass.java",
+    "sha256": "3c435c1b79f915d58a8a917661567cfe31f33c6eeccf31db3746990365bf2bab",
+    "source_declaration": "public static boolean discardAi(long shipId)",
+    "emitted_declaration": "public static native boolean discardAi(long shipId);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/munitions/AiCombatMass.java",
+    "sha256": "3c435c1b79f915d58a8a917661567cfe31f33c6eeccf31db3746990365bf2bab",
+    "source_declaration": "public static boolean discardAi(ServerLevel level, long shipId)",
+    "emitted_declaration": "public static native boolean discardAi(ServerLevel level, long shipId);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/shipyard/ShipYardCaptureGuard.java",
+    "sha256": "dc9189936d682685a45e70a3898a17d2f78a5ed20ee4dfb130d20e91dbafa0c5",
+    "source_declaration": "public final class ShipYardCaptureGuard",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/shipyard/ShipYardCaptureGuard.java",
+    "sha256": "dc9189936d682685a45e70a3898a17d2f78a5ed20ee4dfb130d20e91dbafa0c5",
+    "source_declaration": "public static boolean isActive()",
+    "emitted_declaration": "public static native boolean isActive();"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCombat.java",
+    "sha256": "9cba078edae68d25e01c34046188e3eb7d1c17fca096d1846922b32fa55568ba",
+    "source_declaration": "public final class GroundGuardCombat",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCombat.java",
+    "sha256": "9cba078edae68d25e01c34046188e3eb7d1c17fca096d1846922b32fa55568ba",
+    "source_declaration": "public static boolean supports(String model)",
+    "emitted_declaration": "public static native boolean supports(String model);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCombat.java",
+    "sha256": "9cba078edae68d25e01c34046188e3eb7d1c17fca096d1846922b32fa55568ba",
+    "source_declaration": "public static void coreTick(ServerLevel level, BlockPos pos, String model)",
+    "emitted_declaration": "public static native void coreTick(ServerLevel level, BlockPos pos, String model);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCombat.java",
+    "sha256": "9cba078edae68d25e01c34046188e3eb7d1c17fca096d1846922b32fa55568ba",
+    "source_declaration": "public static void coreRemoved(Level level, BlockPos core)",
+    "emitted_declaration": "public static native void coreRemoved(Level level, BlockPos core);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCombat.java",
+    "sha256": "9cba078edae68d25e01c34046188e3eb7d1c17fca096d1846922b32fa55568ba",
+    "source_declaration": "public static void forget(long shipId)",
+    "emitted_declaration": "public static native void forget(long shipId);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardRules.java",
+    "sha256": "2cdee222ca683e463ca43b904f91eff38d8a78057acd030bd39e8d37cedcb5cb",
+    "source_declaration": "public final class GroundGuardRules",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardRules.java",
+    "sha256": "2cdee222ca683e463ca43b904f91eff38d8a78057acd030bd39e8d37cedcb5cb",
+    "source_declaration": "public static boolean supports(String model)",
+    "emitted_declaration": "public static native boolean supports(String model);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombat.java",
+    "sha256": "1dff7692fb94b6a65e21fa98eae4bc0c5bd70a9cfdeea12672cd79446e03cb23",
+    "source_declaration": "public final class GroundIfvCombat",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombat.java",
+    "sha256": "1dff7692fb94b6a65e21fa98eae4bc0c5bd70a9cfdeea12672cd79446e03cb23",
+    "source_declaration": "public static void coreTick(ServerLevel level, BlockPos core, String driveModel)",
+    "emitted_declaration": "public static native void coreTick(ServerLevel level, BlockPos core, String driveModel);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombat.java",
+    "sha256": "1dff7692fb94b6a65e21fa98eae4bc0c5bd70a9cfdeea12672cd79446e03cb23",
+    "source_declaration": "public static void coreRemoved(Level level, BlockPos core)",
+    "emitted_declaration": "public static native void coreRemoved(Level level, BlockPos core);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombat.java",
+    "sha256": "1dff7692fb94b6a65e21fa98eae4bc0c5bd70a9cfdeea12672cd79446e03cb23",
+    "source_declaration": "public static void forget(long shipId)",
+    "emitted_declaration": "public static native void forget(long shipId);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/debris/GroundTurretBlowoff.java",
+    "sha256": "98897f63804bf32fddd13dd7e91d5d16097ec019a3e256c256a358f6da533869",
+    "source_declaration": "public final class GroundTurretBlowoff",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/debris/GroundTurretBlowoff.java",
+    "sha256": "98897f63804bf32fddd13dd7e91d5d16097ec019a3e256c256a358f6da533869",
+    "source_declaration": "public static boolean detach(ServerLevel level,long shipId,BlockPos mount)",
+    "emitted_declaration": "public static native boolean detach(ServerLevel level,long shipId,BlockPos mount);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/core/GroundCores.java",
+    "sha256": "84d0d4e66c66e9e11f059d331985ee25538a95f035be32452e0a286dfda611b4",
+    "source_declaration": "public final class GroundCores",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/core/GroundCores.java",
+    "sha256": "84d0d4e66c66e9e11f059d331985ee25538a95f035be32452e0a286dfda611b4",
+    "source_declaration": "static void loaded(Level level, BlockPos pos)",
+    "emitted_declaration": "static native void loaded(Level level, BlockPos pos);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/core/GroundCores.java",
+    "sha256": "84d0d4e66c66e9e11f059d331985ee25538a95f035be32452e0a286dfda611b4",
+    "source_declaration": "static void removed(Level level, BlockPos pos)",
+    "emitted_declaration": "static native void removed(Level level, BlockPos pos);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/GroundTacTest.java",
+    "sha256": "b85452c893dbc3a13ce6e3f7397957cd290461735a54f720ef9915fbadd1c80e",
+    "source_declaration": "public final class GroundTacTest",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/GroundTacTest.java",
+    "sha256": "b85452c893dbc3a13ce6e3f7397957cd290461735a54f720ef9915fbadd1c80e",
+    "source_declaration": "public static boolean forget(long shipId)",
+    "emitted_declaration": "public static native boolean forget(long shipId);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/GroundCrewHits.java",
+    "sha256": "97aaadd7f34ed6c379eabe06e33e5bf2a7e2f7494e7146e35b655c85f8c3f60c",
+    "source_declaration": "public final class GroundCrewHits",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/GroundCrewHits.java",
+    "sha256": "97aaadd7f34ed6c379eabe06e33e5bf2a7e2f7494e7146e35b655c85f8c3f60c",
+    "source_declaration": "public static void forget(long shipId)",
+    "emitted_declaration": "public static native void forget(long shipId);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretArmor.java",
+    "sha256": "1caefd3c37aa326498fa394ade5ac9b46611dd48e0c67490b114880d17bca8dc",
+    "source_declaration": "public final class GroundTurretArmor",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretArmor.java",
+    "sha256": "1caefd3c37aa326498fa394ade5ac9b46611dd48e0c67490b114880d17bca8dc",
+    "source_declaration": "public static void forget(long shipId)",
+    "emitted_declaration": "public static native void forget(long shipId);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunRegistry.java",
+    "sha256": "f6e457d7ac4b0f0e78449b558d48e0e348a18e3b9021705895336f441af80aea",
+    "source_declaration": "public final class GroundGunRegistry",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunRegistry.java",
+    "sha256": "f6e457d7ac4b0f0e78449b558d48e0e348a18e3b9021705895336f441af80aea",
+    "source_declaration": "public static void forget(long shipId)",
+    "emitted_declaration": "public static native void forget(long shipId);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/GroundNavGoto.java",
+    "sha256": "009fd63761b21444c3db4ce3d35510e49d6692359126dab6a7eb62af9e986260",
+    "source_declaration": "public final class GroundNavGoto",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/GroundNavGoto.java",
+    "sha256": "009fd63761b21444c3db4ce3d35510e49d6692359126dab6a7eb62af9e986260",
+    "source_declaration": "public static void stop(long shipId)",
+    "emitted_declaration": "public static native void stop(long shipId);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackRowWatch.java",
+    "sha256": "03349da1313c556dfb2d990d4888df596916f7e749eb5942e840a8ff136fad1d",
+    "source_declaration": "public final class TrackRowWatch",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackRowWatch.java",
+    "sha256": "03349da1313c556dfb2d990d4888df596916f7e749eb5942e840a8ff136fad1d",
+    "source_declaration": "public static void forget(long shipId)",
+    "emitted_declaration": "public static native void forget(long shipId);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/vehicle/wheel/TrackCrushQueue.java",
+    "sha256": "133fe603fdd9c60b137c3d2cf4652fbc10be1741d901d28160e7434e92dbb92b",
+    "source_declaration": "public final class TrackCrushQueue",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/vehicle/wheel/TrackCrushQueue.java",
+    "sha256": "133fe603fdd9c60b137c3d2cf4652fbc10be1741d901d28160e7434e92dbb92b",
+    "source_declaration": "public static void forget(long shipId)",
+    "emitted_declaration": "public static native void forget(long shipId);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/bread/procedures/ShellrackexplodeProcedure.java",
+    "sha256": "4631f0db2860d9e6290d95b7f86492c077c51810fe7c959e06468db2ea86d840",
+    "source_declaration": "public class ShellrackexplodeProcedure",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/bread/procedures/ShellrackexplodeProcedure.java",
+    "sha256": "4631f0db2860d9e6290d95b7f86492c077c51810fe7c959e06468db2ea86d840",
+    "source_declaration": "public static void execute(LevelAccessor world, double x, double y, double z)",
+    "emitted_declaration": "public static native void execute(LevelAccessor world, double x, double y, double z);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/rpg-track-api-pinned-reads/src/main/java/com/yourname/radaraddon/destruction/WeaponDestructionService.java",
+    "sha256": "afd625a8aa300ab3847cb5d766fdb8dd1fc8eb3566ff02cb0682789ada168cac",
+    "source_declaration": "public final class WeaponDestructionService",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/rpg-track-api-pinned-reads/src/main/java/com/yourname/radaraddon/destruction/WeaponDestructionService.java",
+    "sha256": "afd625a8aa300ab3847cb5d766fdb8dd1fc8eb3566ff02cb0682789ada168cac",
+    "source_declaration": "public static boolean mayAlterSurface(ServerLevel level,BlockPos pos)",
+    "emitted_declaration": "public static native boolean mayAlterSurface(ServerLevel level,BlockPos pos);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/world/ExistingBlockEntities.java",
+    "sha256": "03af0492399915c25133fbe9a5ac387042c62cacc3727ab03ddd14dcdfabfa27",
+    "source_declaration": "public final class ExistingBlockEntities",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/world/ExistingBlockEntities.java",
+    "sha256": "03af0492399915c25133fbe9a5ac387042c62cacc3727ab03ddd14dcdfabfa27",
+    "source_declaration": "public static BlockEntity get(Level level, BlockPos pos)",
+    "emitted_declaration": "public static native BlockEntity get(Level level, BlockPos pos);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/rpg-track-api-pinned-reads/src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java",
+    "sha256": "ab7d0b524a486b8ab2604adb30c0fbd10e956cba99062cf3f5bd13178871b55a",
+    "source_declaration": "public final class VsPhysics",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/rpg-track-api-pinned-reads/src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java",
+    "sha256": "ab7d0b524a486b8ab2604adb30c0fbd10e956cba99062cf3f5bd13178871b55a",
+    "source_declaration": "public static boolean isLiveLevel(Level level)",
+    "emitted_declaration": "public static native boolean isLiveLevel(Level level);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/rpg-track-api-pinned-reads/src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java",
+    "sha256": "ab7d0b524a486b8ab2604adb30c0fbd10e956cba99062cf3f5bd13178871b55a",
+    "source_declaration": "public static Object shipAt(Level level, BlockPos pos)",
+    "emitted_declaration": "public static native Object shipAt(Level level, BlockPos pos);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/rpg-track-api-pinned-reads/src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java",
+    "sha256": "ab7d0b524a486b8ab2604adb30c0fbd10e956cba99062cf3f5bd13178871b55a",
+    "source_declaration": "public static long shipId(Object ship)",
+    "emitted_declaration": "public static native long shipId(Object ship);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/rpg-track-api-pinned-reads/src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java",
+    "sha256": "ab7d0b524a486b8ab2604adb30c0fbd10e956cba99062cf3f5bd13178871b55a",
+    "source_declaration": "public static Object loadedShipById(Level level, long id)",
+    "emitted_declaration": "public static native Object loadedShipById(Level level, long id);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/rpg-track-api-pinned-reads/src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java",
+    "sha256": "ab7d0b524a486b8ab2604adb30c0fbd10e956cba99062cf3f5bd13178871b55a",
+    "source_declaration": "public static Level shipLevel(Level fallback, Object ship)",
+    "emitted_declaration": "public static native Level shipLevel(Level fallback, Object ship);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/rpg-track-api-pinned-reads/src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java",
+    "sha256": "ab7d0b524a486b8ab2604adb30c0fbd10e956cba99062cf3f5bd13178871b55a",
+    "source_declaration": "public static Vec3 worldPos(Object ship)",
+    "emitted_declaration": "public static native Vec3 worldPos(Object ship);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/rpg-track-api-pinned-reads/src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java",
+    "sha256": "ab7d0b524a486b8ab2604adb30c0fbd10e956cba99062cf3f5bd13178871b55a",
+    "source_declaration": "public static Vec3 pointToWorld(Object ship, Vec3 local, boolean render)",
+    "emitted_declaration": "public static native Vec3 pointToWorld(Object ship, Vec3 local, boolean render);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/diag/RadarDiagGate.java",
+    "sha256": "6787cfe930e42aeb6a9a9be9c40dedef4ddf78133084300b55093dd76b89f974",
+    "source_declaration": "public final class RadarDiagGate",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/diag/RadarDiagGate.java",
+    "sha256": "6787cfe930e42aeb6a9a9be9c40dedef4ddf78133084300b55093dd76b89f974",
+    "source_declaration": "public static boolean on()",
+    "emitted_declaration": "public static native boolean on();"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/diag/RadarDiagWeapons.java",
+    "sha256": "bed35dd27fe5281d48b94f3ddc1a7dbb006410b3f73577411f0c3808ece60e35",
+    "source_declaration": "public final class RadarDiagWeapons",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/diag/RadarDiagWeapons.java",
+    "sha256": "bed35dd27fe5281d48b94f3ddc1a7dbb006410b3f73577411f0c3808ece60e35",
+    "source_declaration": "public static void kinetic()",
+    "emitted_declaration": "public static native void kinetic();"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/strike/StrikeZoneOps.java",
+    "sha256": "f478f12fe3b70ee6fc39082d14c1506632e307428ebcc658879c25d3fbda9ba7",
+    "source_declaration": "public final class StrikeZoneOps",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/strike/StrikeZoneOps.java",
+    "sha256": "f478f12fe3b70ee6fc39082d14c1506632e307428ebcc658879c25d3fbda9ba7",
+    "source_declaration": "public static boolean protectsBlocks(Level level, double x, double z)",
+    "emitted_declaration": "public static native boolean protectsBlocks(Level level, double x, double z);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/strike/StrikeZoneOps.java",
+    "sha256": "f478f12fe3b70ee6fc39082d14c1506632e307428ebcc658879c25d3fbda9ba7",
+    "source_declaration": "public static boolean protectsBlocks(Level level, BlockPos pos)",
+    "emitted_declaration": "public static native boolean protectsBlocks(Level level, BlockPos pos);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/magazine/MagazineBreakCause.java",
+    "sha256": "dcc883b7fa0ea48bbd7cd33786c00408c2bcc1d436a62d4273e210699767878b",
+    "source_declaration": "public final class MagazineBreakCause",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/magazine/MagazineBreakCause.java",
+    "sha256": "dcc883b7fa0ea48bbd7cd33786c00408c2bcc1d436a62d4273e210699767878b",
+    "source_declaration": "public static void markAp(BlockPos pos)",
+    "emitted_declaration": "public static native void markAp(BlockPos pos);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/RadarAddonMod.java",
+    "sha256": "9b2b3c27055439f2f1e4399c347e5944fd3f42fc694bf9bbfc4dc5a85140513b",
+    "source_declaration": "public static final String MOD_ID = \"radaraddon\"",
+    "emitted_declaration": "public static final String MOD_ID=\"radaraddon\";"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/RadarAddonMod.java",
+    "sha256": "9b2b3c27055439f2f1e4399c347e5944fd3f42fc694bf9bbfc4dc5a85140513b",
+    "source_declaration": "public static final Logger LOGGER",
+    "emitted_declaration": "public static final Logger LOGGER=null;"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/RadarAddonMod.java",
+    "sha256": "9b2b3c27055439f2f1e4399c347e5944fd3f42fc694bf9bbfc4dc5a85140513b",
+    "source_declaration": "public static final RegistryObject<Block> AMMO_MAGAZINE",
+    "emitted_declaration": "public static final RegistryObject<Block> AMMO_MAGAZINE=null;"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/radaraddon-guard-retarget-20261213/src/main/java/com/yourname/radaraddon/ai/ground/core/GroundCoreRegistry.java",
+    "sha256": "0a4ee8b27f781e5ed2d6fd18c0f734321d57a4654d3425ab957bc68cdf7adc7e",
+    "source_declaration": "public static final RegistryObject<BlockEntityType<GroundCoreBlockEntity>> CORE_BE",
+    "emitted_declaration": "public static final RegistryObject<BlockEntityType<GroundCoreBlockEntity>> CORE_BE=null;"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/block/entity/MagazineBlockEntity.java",
+    "sha256": "a32a7f3035a22c01a7d0966368659d55f7c1e4a89e59a9f540492f5ff6654661",
+    "source_declaration": "public class MagazineBlockEntity",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/magazine/MagazineDiagLog.java",
+    "sha256": "5ee1c6a457b98cf95a0d0f924d4319d6a459b0dadf50fe290846aabc487f5a6b",
+    "source_declaration": "public final class MagazineDiagLog",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-reference/AIManagerBlockEntity.java",
+    "sha256": "8ddb00251ad5e7735fc7ac4bc5fb07e27e4c91ab40884b0e6014e7d28a90095a",
+    "source_declaration": "public void sendDestructionMessage(AIDestroyType reason)",
+    "emitted_declaration": "public native void sendDestructionMessage(AIDestroyType reason);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-reference/AIManagerBlockEntity.java",
+    "sha256": "8ddb00251ad5e7735fc7ac4bc5fb07e27e4c91ab40884b0e6014e7d28a90095a",
+    "source_declaration": "public static void clearPlayerOn(ServerShip ship, ServerLevel level)",
+    "emitted_declaration": "public static native void clearPlayerOn(ServerShip ship, ServerLevel level);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-reference/AIManagerBlockEntity.java",
+    "sha256": "8ddb00251ad5e7735fc7ac4bc5fb07e27e4c91ab40884b0e6014e7d28a90095a",
+    "source_declaration": "public List<ServerPlayer> getPlayersAround()",
+    "emitted_declaration": "public native List<ServerPlayer> getPlayersAround();"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-reference/AIManagerBlockEntity.java",
+    "sha256": "8ddb00251ad5e7735fc7ac4bc5fb07e27e4c91ab40884b0e6014e7d28a90095a",
+    "source_declaration": "public void generateLoots(AIVehicleBlackboard blackboard)",
+    "emitted_declaration": "public native void generateLoots(AIVehicleBlackboard blackboard);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-reference/AIManagerBlockEntity.java",
+    "sha256": "8ddb00251ad5e7735fc7ac4bc5fb07e27e4c91ab40884b0e6014e7d28a90095a",
+    "source_declaration": "public boolean shouldGenerateLoot()",
+    "emitted_declaration": "public native boolean shouldGenerateLoot();"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-reference/AIManagerBlockEntity.java",
+    "sha256": "8ddb00251ad5e7735fc7ac4bc5fb07e27e4c91ab40884b0e6014e7d28a90095a",
+    "source_declaration": "public int lootNums()",
+    "emitted_declaration": "public native int lootNums();"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-reference/AIManagerBlockEntity.java",
+    "sha256": "8ddb00251ad5e7735fc7ac4bc5fb07e27e4c91ab40884b0e6014e7d28a90095a",
+    "source_declaration": "public boolean shouldAddProtection()",
+    "emitted_declaration": "public native boolean shouldAddProtection();"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-reference/AIManagerBlockEntity.java",
+    "sha256": "8ddb00251ad5e7735fc7ac4bc5fb07e27e4c91ab40884b0e6014e7d28a90095a",
+    "source_declaration": "public int protectionDuration()",
+    "emitted_declaration": "public native int protectionDuration();"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/TaovBlockEntityBase.java",
+    "sha256": "7683542df737835d96ce99e41e962fe3192d134b14a22676e56cdbf9f50c6d6a",
+    "source_declaration": "public Optional<AIBlockNetwork> aiNetwork()",
+    "emitted_declaration": "public native Optional<AIBlockNetwork> aiNetwork();"
+  },
+  {
+    "source": "/workspace/scratch/b77c4cd2036e/turret-chain-reference/docs/ai/reference/decompiled/controlcraft-2.25.6/src/com/verr1/controlcraft/content/blocks/OnShipBlockEntity.java",
+    "sha256": "863e06a792afeee6739a20cba88f2134f7abca1a36401e9fd52216c408ad96f8",
+    "source_declaration": "public LoadedServerShip getLoadedServerShip()",
+    "emitted_declaration": "public native LoadedServerShip getLoadedServerShip();"
+  },
+  {
+    "source": "/workspace/scratch/b77c4cd2036e/turret-chain-reference/docs/ai/reference/decompiled/controlcraft-2.25.6/src/com/verr1/controlcraft/content/blocks/OnShipBlockEntity.java",
+    "sha256": "863e06a792afeee6739a20cba88f2134f7abca1a36401e9fd52216c408ad96f8",
+    "source_declaration": "public long getShipOrGroundID()",
+    "emitted_declaration": "public native long getShipOrGroundID();"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-reference/AIManagerBlockEntity.java",
+    "sha256": "8ddb00251ad5e7735fc7ac4bc5fb07e27e4c91ab40884b0e6014e7d28a90095a",
+    "source_declaration": "public double hpLeft",
+    "emitted_declaration": "public double hpLeft;"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/AIVehicleBlackboard.java",
+    "sha256": "9355f68c25011e47466d8b12347a7b78b984521331cd6398578307c1e2b27852",
+    "source_declaration": "public double hpRemain",
+    "emitted_declaration": "public double hpRemain;"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/AIVehicleBlackboard.java",
+    "sha256": "9355f68c25011e47466d8b12347a7b78b984521331cd6398578307c1e2b27852",
+    "source_declaration": "public boolean dropLoots",
+    "emitted_declaration": "public boolean dropLoots;"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/AIBlockNetwork.java",
+    "sha256": "f885e9aae2011720ae3bad5cdc452599756956a8062b3874b602e9fecca5cd63",
+    "source_declaration": "public Blackboard getAttachedData()",
+    "emitted_declaration": "public native Blackboard getAttachedData();"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/TaovAISpawningUtils.java",
+    "sha256": "c4e815445723684b4fc0c73d4a0d3be721ca97fca23b6213f9accb138ec1c465",
+    "source_declaration": "public static final Address<AIVehicleBlackboard> AI_INFO",
+    "emitted_declaration": "public static final Address<AIVehicleBlackboard> AI_INFO=null;"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/TaovEffects.java",
+    "sha256": "a1f25466856ef1c254ce5e88492e4e4126c7da8fa06ca9b4e77108d5a534d531",
+    "source_declaration": "public static final RegistryEntry<MobEffect> SHIP_PROTECTION_EFFECT",
+    "emitted_declaration": "public static final com.tterrag.registrate.util.entry.RegistryEntry<MobEffect> SHIP_PROTECTION_EFFECT=null;"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/RegistryEntry.java",
+    "sha256": "61203380d7be30f0b2db63e11c262ea8d7df884d4108644c576b85dfe89cf21a",
+    "source_declaration": "public T get()",
+    "emitted_declaration": "public native T get();"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-reference/AIManagerBlockEntity.java",
+    "sha256": "8ddb00251ad5e7735fc7ac4bc5fb07e27e4c91ab40884b0e6014e7d28a90095a",
+    "source_declaration": "LoadedServerShip ship = this.getLoadedServerShip()",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-reference/AIManagerBlockEntity.java",
+    "sha256": "8ddb00251ad5e7735fc7ac4bc5fb07e27e4c91ab40884b0e6014e7d28a90095a",
+    "source_declaration": "clearPlayerOn(ship, this.level())",
+    "emitted_declaration": null
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/PartialBlockDamageManager.java",
+    "sha256": "039919332a4e638d42d1aa6b1671bbd240187a7dd15409a4dfc384fab78a48fc",
+    "source_declaration": "public boolean damageBlock(BlockPos pos, int added, BlockState state, Level level)",
+    "emitted_declaration": "public native boolean damageBlock(BlockPos pos, int added, BlockState state, Level level);"
+  },
+  {
+    "source": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/PartialBlockDamageManager.java",
+    "sha256": "039919332a4e638d42d1aa6b1671bbd240187a7dd15409a4dfc384fab78a48fc",
+    "source_declaration": "public boolean damageBlock(BlockPos pos, int added, BlockState state, Level level, BiConsumer<Level, BlockPos> onDestroy)",
+    "emitted_declaration": "public native boolean damageBlock(BlockPos pos, int added, BlockState state, Level level, BiConsumer<Level, BlockPos> onDestroy);"
+  }
+]

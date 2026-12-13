@@ -112,6 +112,11 @@ final class OperationAtlas {
             for(long c:group) put(a,r,p,CityPlan.cellX(c),CityPlan.cellZ(c),5);
         t.putInt("buildings",building);
         t.putInt("streets",p.streets.size());
+        int beach=LandingRules.shore(a,S);
+        if(beach>=0){
+            t.putInt("shoreX",p.cx-r+2*r*(beach%S)/S);
+            t.putInt("shoreZ",p.cz-r+2*r*(beach/S)/S);
+        }
         OperationGeometry.trace(a);
         t.putString("name",p.name); t.putInt("extent",r); t.putByteArray("tile",a);
         t.putBoolean("port",p.seaPort);
