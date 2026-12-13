@@ -136,7 +136,7 @@ public final class SquadCamp extends SavedData {
                 if(!floor.isValidSpawn(l,q.below(),net.minecraft.world.entity.EntityType.PLAYER)
                         || !l.getBlockState(q).isAir()||!l.getBlockState(q.above()).isAir())continue;
                 AABB box=new AABB(q).expandTowards(0,1,0);
-                if(l.noCollision(box)&&l.getEntities(null,box,e->e.isAlive()&&e.isPickable()).isEmpty())return q;
+                if(l.noCollision(box)&&l.getEntities((net.minecraft.world.entity.Entity)null,box,e->e.isAlive()&&e.isPickable()).isEmpty())return q;
             }
         }
         return null;
