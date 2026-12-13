@@ -1,0 +1,18 @@
+{
+  "scope": "Actual SamNode sampled pose and arbitrary final blend values: attachSoldier coordinates/normals compared to actual drawSoldierArray/SamMeshVertices vertex submission, genuine Minecraft PoseStack/VertexConsumer and JOML",
+  "exitCode": 0,
+  "sourcesAndResources": {
+    "src/main/java/com/yourname/radaraddon/fleet/client/SamNode.java": "74a2b8a29dc70c233e09a93cc55f9c4ed9f75a7f5d109c5b79d81488bacd9348",
+    "src/main/java/com/yourname/radaraddon/fleet/client/SamTrack.java": "9a3e057fd494d5b64429e725df072b39486d286d86c52f9c1c21e5ba1b6d3b04",
+    "src/main/java/com/yourname/radaraddon/fleet/client/SamMeshVertices.java": "8095bafe936bfc642b75f7625a86a8865bedc39d045ada506018acdc75404ff5",
+    "src/main/resources/assets/radaraddon/sam_models/soldier_rifle_grenade.json": "715bc3cae6a4c4e89c3ebdd2b01279bc28039e784e4391bc37ed6801c6e78c43",
+    "src/main/resources/assets/radaraddon/sam_models/soldier_rifle_grenade_rig.json": "9652a783373fc12fe5e317c1a4bc5889147fb209bf859770e45e0645a03d0df9"
+  },
+  "sourceUnchanged": true,
+  "output": "GrenadeAttachmentChecks PASS frames=928 assertions=27040 maxAbsoluteError=0.0\n",
+  "notValidated": [
+    "Actual in-game OpenGL frame",
+    "Entity body yaw synchronization",
+    "Visible grenade item authored mesh"
+  ]
+}

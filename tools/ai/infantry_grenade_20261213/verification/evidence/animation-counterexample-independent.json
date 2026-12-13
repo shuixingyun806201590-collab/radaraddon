@@ -1,0 +1,15 @@
+{
+  "scope": "Independent reviewer ran unchanged AnimationRulesChecks against candidate and real fixed-baseline SoldierPose; assets and full matrix checks were not repeated",
+  "results": {
+    "candidate": {
+      "exit": 0,
+      "output": "animation_rule_checks=1210\n"
+    },
+    "baseline": {
+      "exit": 1,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: AIM lowering swallowed THROW at 0.0\n\tat grenadechecks.AnimationRulesChecks.check(AnimationRulesChecks.java:12)\n\tat grenadechecks.AnimationRulesChecks.main(AnimationRulesChecks.java:18)\n"
+    }
+  },
+  "baseline": "/workspace/scratch/94e4cc9cb643/grenade-baseline",
+  "baselinePoseSha256": "9c7f6d260ad3a8e7f182af9095f60e034dd97c8403275e468855fc2a76adbb0c"
+}

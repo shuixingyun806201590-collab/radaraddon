@@ -1,0 +1,7 @@
+{
+  "content": "package com.yourname.radaraddon.eo;\n\n/** Independent sensor band; never implies a radar track or an IFF decision. */\npublic enum OpticalChannel { TV, THERMAL, LASER }\n",
+  "encoding": "utf-8",
+  "sha": "9587b2979a900097ef30f20d59cccd5669f3e968",
+  "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/0628258acf616c049fb0111a967ec58ce242ba57/src/main/java/com/yourname/radaraddon/eo/OpticalChannel.java",
+  "display_title": "OpticalChannel.java"
+}

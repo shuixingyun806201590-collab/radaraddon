@@ -1,0 +1,37 @@
+RANGE rejected=[8.0, 8.5]
+PASS ordinary air and solid ground range sweep
+PASS low arc selected first on clear ground
+PASS high arc clears a wall blocking low arc
+PASS tall early wall rejects both arcs
+PASS fluid crossing refuses unchanged air solve
+PASS unloaded path and blast boundary fail closed
+PASS solid hand obstruction refuses release
+PASS target and protected identities
+PASS friendly in blast area blocks both arcs
+FAIL moving friendly sweeps across mid-flight arc: java.lang.AssertionError: predicted crossing blocks the path
+java.lang.AssertionError: predicted crossing blocks the path
+	at com.yourname.radaraddon.campaign.soldier.GrenadeAdapterChecks.require(GrenadeAdapterChecks.java:19)
+	at com.yourname.radaraddon.campaign.soldier.GrenadeAdapterChecks.lambda$main$10(GrenadeAdapterChecks.java:201)
+	at com.yourname.radaraddon.campaign.soldier.GrenadeAdapterChecks.scenario(GrenadeAdapterChecks.java:24)
+	at com.yourname.radaraddon.campaign.soldier.GrenadeAdapterChecks.main(GrenadeAdapterChecks.java:183)
+PASS authoritative release at tick 18, never twice, recovery owns gate
+PASS target died before release
+PASS target vanished before release
+PASS target became creative before release
+PASS target became passenger before release
+PASS target became exempt before release
+PASS target moved to another world before release
+PASS target became allied before release
+PASS target boarded ship before release
+PASS friend enters landing area during preparation
+PASS wall appears during preparation
+PASS water appears during preparation
+PASS required chunk unloads during preparation
+PASS kit removed before release
+PASS spawn failure does not spend inventory or charge squad cooldown
+PASS inventory empties after two successful throws
+PASS same squad blocks another carrier until shared cooldown expires
+PASS no stale observation, budget denial or smoke overlap
+RESULT scenarios=28 assertions=244 failures=1
+Exception in thread "main" java.lang.AssertionError: moving friendly sweeps across mid-flight arc: java.lang.AssertionError: predicted crossing blocks the path
+	at com.yourname.radaraddon.campaign.soldier.GrenadeAdapterChecks.main(GrenadeAdapterChecks.java:285)

@@ -8,6 +8,7 @@ import com.yourname.radaraddon.campaign.soldier.SoldierKind;
 import com.yourname.radaraddon.campaign.soldier.SoldierLod;
 import com.yourname.radaraddon.campaign.soldier.SoldierBlend;
 import com.yourname.radaraddon.campaign.soldier.SoldierPose;
+import com.yourname.radaraddon.campaign.soldier.SoldierGrenadePose;
 import com.yourname.radaraddon.fleet.client.SamModels;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -56,6 +57,7 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
             }
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Siege] soldier renderer: {} new-pose models present (others drawn as fallback poses)", extra);
         SoldierRigRenderer.reload(context.getResourceManager(), holds);
+        SoldierGrenadeRenderer.reload();
         if (missing.isEmpty()) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Siege] soldier renderer ready: {} soldier models found, parsing in the background", found);
         else com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[Siege] soldier renderer: {} models found, MISSING {} - those soldiers will not show", found, missing);
     }
@@ -131,6 +133,8 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
         int kind = soldier.kind();
         float since = soldier.tickCount - soldier.clientChanged() + partial;
         int want = soldier.clientPose(), before = soldier.clientBefore();
+        boolean grenade = SoldierGrenadeRenderer.active(soldier) && SoldierGrenadeRenderer.ready(false);
+        if (grenade) want = SoldierPose.THROW;
         boolean own = AVAILABLE[SoldierKind.clamp(kind)][SoldierPose.clamp(want)];
         int drawPose = own ? want : SoldierPose.fallback(want);
         boolean still = soldier.walkAnimation.speed() < 0.01f;
@@ -145,9 +149,12 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
         boolean first = dt < 0;
         // the model drawn this frame: this frame's clip, or hold while it is still parsing (or failed) - so a parse never freezes
         String target = SoldierKind.model(kind, (int) f[0]), hold = SoldierKind.model(kind, SoldierPose.HOLD);
+        if (grenade) target = hold;   // the new file carries tracks only; mesh and texture remain the original rifle's
         boolean ready = SamModels.ready(target);
         String id = ready ? target : hold;
         float tick = ready ? f[1] : SoldierPose.mod(age, SoldierPose.HOLD_LOOP);
+        if (grenade) tick = SoldierGrenadePose.clipTick(soldier.grenadeThrowAge(partial));
+        String drawKey = grenade ? SoldierGrenadeRenderer.LEGACY : id;
         int nodes = SamModels.soldierNodes(id);
         if (nodes > 0 && (soldier.blendLast == null || soldier.blendLast.length != nodes * 9)) {
             soldier.blendLast = new float[nodes * 9];
@@ -157,7 +164,7 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
             soldier.lastDt = -1;   // drawn as a first frame (the harness leaves it out)
         }
         // a new blend from what was last drawn: another model, or a pose change (the same model's clip may restart)
-        if (!first && soldier.blendModel != null && (!id.equals(soldier.blendModel) || soldier.clientChanged() != soldier.blendChanged)) {
+        if (!first && soldier.blendModel != null && (!drawKey.equals(soldier.blendModel) || soldier.clientChanged() != soldier.blendChanged)) {
             soldier.blendFrom = soldier.blendLast.clone();
             soldier.blendAt = age;
         }
@@ -168,9 +175,10 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
         float bodyNow = Mth.rotLerp(partial, soldier.yBodyRotO, soldier.yBodyRot);
         soldier.drawYaw = first ? bodyNow : SoldierBlend.approachYaw(soldier.drawYaw, bodyNow, dt, SoldierBlend.YAW_MAX, SoldierBlend.YAW_TAU);
         boolean flatOn = !own && SoldierPose.flat(want), crouchOn = !own && want == SoldierPose.CROUCH;
-        soldier.drawFlat = first ? (flatOn ? 1f : 0f) : SoldierBlend.amount(soldier.drawFlat, flatOn, dt, SoldierBlend.FLAT_DOWN, SoldierBlend.FLAT_UP);
+        soldier.drawFlat = grenade ? first ? 0 : Math.max(0, soldier.drawFlat - Math.max(0, dt) / SoldierGrenadePose.DRAW)
+                : first ? (flatOn ? 1f : 0f) : SoldierBlend.amount(soldier.drawFlat, flatOn, dt, SoldierBlend.FLAT_DOWN, SoldierBlend.FLAT_UP);
         soldier.drawCrouch = first ? (crouchOn ? 1f : 0f) : SoldierBlend.amount(soldier.drawCrouch, crouchOn, dt, SoldierBlend.CROUCH_DOWN, SoldierBlend.CROUCH_UP);
-        float kick = soldier.drawFlat > 0 || soldier.deathTime > 0 ? 0f : SoldierBlend.kick(age - soldier.clientShotAt, soldier.clientKickFrom);
+        float kick = grenade || soldier.drawFlat > 0 || soldier.deathTime > 0 ? 0f : SoldierBlend.kick(age - soldier.clientShotAt, soldier.clientKickFrom);
         soldier.drawKick = kick;
         // SOLDIER-ANIM2 (on unless -Dradaraddon.soldier.rig=false): the layered rig draws every pose of a kind once its clips are
         // parsed; else the path below, unchanged
@@ -202,13 +210,25 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
         int overlay = LivingEntityRenderer.getOverlayCoords(soldier, 0f);
         // the soldier-only SamModels path (one binary search per track, LOD) with the SOLDIER-4A-S blend; a pose still parsing
         // shows hold meanwhile (chosen above; the second call only covers a model dropped between ready() and the draw)
-        boolean drawn = SamModels.rawSoldierBlend(id, tick, soldier.blendFrom, w, soldier.blendLast, level, SoldierLod.EDGE, pose, buffers, light, overlay);
+        boolean grenadeDrawn = grenade && soldier.blendLast != null
+                && SamModels.soldierNodes(SoldierGrenadeRenderer.LEGACY) * 9 == soldier.blendLast.length
+                && SamModels.sampleSoldier(SoldierGrenadeRenderer.LEGACY, tick, soldier.blendLast);
+        boolean drawn;
+        if (grenadeDrawn) {
+            SoldierGrenadePose.blend(soldier.blendFrom, w, soldier.blendLast);
+            drawn = SamModels.drawSoldierRig(hold, soldier.blendLast, level, SoldierLod.EDGE, pose, buffers, light, overlay);
+        } else {
+            drawn = SamModels.rawSoldierBlend(id, tick, soldier.blendFrom, w, soldier.blendLast, level, SoldierLod.EDGE, pose, buffers, light, overlay);
+        }
         if (!drawn) {
             id = hold;
+            drawKey = hold;
+            grenadeDrawn = false;
             drawn = SamModels.rawSoldierBlend(hold, SoldierPose.mod(age, SoldierPose.HOLD_LOOP), soldier.blendFrom, w, soldier.blendLast, level, SoldierLod.EDGE, pose, buffers, light, overlay);
         }
         if (drawn && soldier.grenadier()) uniform(false,soldier.blendLast,level,pose,buffers,light,overlay);
-        if (drawn && soldier.blendLast != null) soldier.blendModel = id;   // a blend starts only from something actually drawn
+        if (drawn) SoldierGrenadeRenderer.draw(soldier, id, soldier.blendLast, grenadeDrawn, partial, level, pose, buffers, light, overlay);
+        if (drawn && soldier.blendLast != null) soldier.blendModel = drawKey;   // a blend starts only from something actually drawn
         soldier.blendChanged = soldier.clientChanged();
         pose.popPose();
         shout(soldier, pose, buffers, light);
@@ -216,3 +236,4 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
         super.render(soldier, yaw, partial, pose, buffers, light);
     }
 }
+

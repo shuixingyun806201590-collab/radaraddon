@@ -27,6 +27,11 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     static final EntityDataAccessor<Integer> DATA_SHOUT = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.INT);
     /** SOLDIER-4A-S: shots fired (wraps; vanilla entity data, defined after the others): the client kicks the model back on a change. */
     static final EntityDataAccessor<Byte> DATA_FIRE = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BYTE);
+    /** INF-GRENADE: appended vanilla data slots. Campaign protocol 19 requires matching clients. */
+    static final EntityDataAccessor<Long> DATA_GRENADE_START = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.LONG);
+    static final EntityDataAccessor<Boolean> DATA_GRENADE_RELEASED = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BOOLEAN);
+    static final EntityDataAccessor<Byte> DATA_GRENADE_AMMO = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BYTE);
+    private SoldierGrenadeState grenadeState;
     /** Ticks after a hit that the brain counts as "under fire". */
     static final int HURT_MEMORY = 40;
 
@@ -88,6 +93,61 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
         entityData.define(DATA_POSE, (byte) SoldierPose.HOLD);
         entityData.define(DATA_SHOUT, 0);
         entityData.define(DATA_FIRE, (byte) 0);
+        entityData.define(DATA_GRENADE_START, -1L);
+        entityData.define(DATA_GRENADE_RELEASED, false);
+        entityData.define(DATA_GRENADE_AMMO, (byte) -1);
+    }
+
+    public boolean hasGrenadeKit() {
+        return SoldierContent.KIT_PROP != null && getOffhandItem().is(SoldierContent.KIT_PROP);
+    }
+
+    public int grenadesLeft() { return Math.max(0, entityData.get(DATA_GRENADE_AMMO)); }
+
+    public boolean grenadeThrowActive() {
+        long start = entityData.get(DATA_GRENADE_START);
+        return isAlive() && start >= 0 && level().getGameTime() - start < SoldierGrenadePose.LENGTH;
+    }
+
+    public float grenadeThrowAge(float partial) {
+        long start = entityData.get(DATA_GRENADE_START);
+        return start < 0 ? 0 : (float) Math.max(0, Math.min(SoldierGrenadePose.LENGTH,
+                level().getGameTime() - start + partial));
+    }
+
+    public boolean grenadeReleased() { return entityData.get(DATA_GRENADE_RELEASED); }
+
+    SoldierGrenadeState grenadeState() {
+        if (grenadeState == null) grenadeState = new SoldierGrenadeState();
+        if (grenadeState.provision(hasGrenadeKit())) syncGrenadeState();
+        return grenadeState;
+    }
+
+    void syncGrenadeState() {
+        if (grenadeState == null || level().isClientSide) return;
+        entityData.set(DATA_GRENADE_START, grenadeState.started());
+        entityData.set(DATA_GRENADE_RELEASED, grenadeState.released());
+        entityData.set(DATA_GRENADE_AMMO, (byte) grenadeState.ammo());
+        if (grenadeState.ammo() == 0 && hasGrenadeKit())
+            setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, net.minecraft.world.item.ItemStack.EMPTY);
+    }
+
+    @Override
+    public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        SoldierGrenadeState state = grenadeState();
+        super.addAdditionalSaveData(tag);
+        if (state.ammo() >= 0) tag.putInt("InfantryGrenades", state.ammo());
+        tag.putInt("InfantryGrenadeCooldown", state.remainingCooldown(level().getGameTime()));
+    }
+
+    @Override
+    public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (grenadeState == null) grenadeState = new SoldierGrenadeState();
+        grenadeState.restore(tag.contains("InfantryGrenades", net.minecraft.nbt.Tag.TAG_INT)
+                ? tag.getInt("InfantryGrenades") : -1, tag.getInt("InfantryGrenadeCooldown"), level().getGameTime());
+        grenadeState.provision(hasGrenadeKit());
+        syncGrenadeState();
     }
 
     @Override
@@ -250,3 +310,4 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
         return hit;
     }
 }
+

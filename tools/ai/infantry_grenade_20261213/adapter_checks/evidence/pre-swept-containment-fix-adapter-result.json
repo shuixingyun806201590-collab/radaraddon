@@ -1,0 +1,68 @@
+{
+  "scope": "Unmodified production Attack/Throw/World plus state, rules and ballistics, executed against a controlled world facade; not a live Minecraft test.",
+  "exitCode": 1,
+  "sources": {
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeAttack.java": "5d00721c6739cff7819b8d963ff8bb5bcc80a6940cb491218ba4de3667838ba0",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeThrow.java": "4f3eada39238bbdef35d6564cde3f07eb800691d62892a854c6f5cf6b9b6bc1b",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeState.java": "ec0c74bd5ec458b075d9be5a5ad3f03c977701462cdb11ff9a71f354738fade1",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeGate.java": "ce0ff3dd73acd54e8b77720ec88f5ef2c0fc1767ecdf0c19af604e56e55417c0",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeRules.java": "6e3a8600ae01081ff95feb902b33409e62371768fc0a7a8c607e10a7ce4adbf4",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadePlan.java": "d045cfb5e542afccde5fdf020eb63c297f6a9571082ae07ad6d7c8757f317cd7",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeBallistics.java": "d3f4cce167e3c167d16a655a83e32042a9c49dd17d458ce462fbfb414902e00c",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeWorld.java": "728ce33d915487fb9254a969db61be0e6f305f7b66ea6122e393ead7ac3d5c72",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadePose.java": "6ce7282f1c116ba1dca3fe0578ffdebf1ec4b9996c02283f1d8d03590dcc07ce",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierBlend.java": "338a3a9d1960a6272c555bf0e6358ea66690bc610e0541d09cfd4c2d28a785af",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierPose.java": "b37cb451597ef11c1eb373cfa2bc96e3028b4b9126473272eab8dab2953d2abd",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierKind.java": "ddac3f5b5981548e07050ac625f5cb7ffacdc80beda920d2f22ba8fed52115b0",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierSide.java": "84c96d03b1d00179ff1e5e2f98898b3f481ea0e2009afeb659773bd86d30f042"
+  },
+  "sourceUnchanged": true,
+  "runnerSha256": "7c573f41fd812e3ccb2318831172ed15238d8c06fadc7cc485cc76578d5f8f49",
+  "testSha256": "f67cbbbd13a2df804716719235ad087da6bacc0ff2502511c425f025b1ca74b7",
+  "actualGeometry": {
+    "jar": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/client-mojmap-1.20.1.jar",
+    "sha256": "5dc6eda896a45300ba92ea90d0da894c82f389be11967590da79374b682a05b0",
+    "classes": [
+      "Vec3",
+      "AABB",
+      "HitResult",
+      "Mth"
+    ]
+  },
+  "facades": [
+    "net.minecraft.world.level.Level",
+    "net.minecraft.server.level.ServerChunkCache",
+    "net.minecraft.server.level.ServerLevel",
+    "net.minecraft.world.entity.Entity",
+    "net.minecraft.world.entity.LivingEntity",
+    "net.minecraft.world.entity.player.Player",
+    "net.minecraft.server.level.ServerPlayer",
+    "net.minecraftforge.common.util.FakePlayer",
+    "net.minecraft.sounds.SoundEvents",
+    "net.minecraft.sounds.SoundSource",
+    "com.yourname.radaraddon.campaign.CampaignSavedData",
+    "com.yourname.radaraddon.campaign.CampaignIntel",
+    "com.yourname.radaraddon.vs2.VS2ReflectionHelper",
+    "com.yourname.radaraddon.vs2.WorldShipRayHit",
+    "com.yourname.radaraddon.vs2.WorldShipRayClip",
+    "com.yourname.radaraddon.campaign.soldier.SoldierBody",
+    "com.yourname.radaraddon.campaign.soldier.SoldierMob",
+    "com.yourname.radaraddon.campaign.soldier.SoldierSquad",
+    "com.yourname.radaraddon.campaign.soldier.SoldierPathBudget",
+    "com.yourname.radaraddon.campaign.soldier.SoldierContent",
+    "com.yourname.radaraddon.campaign.soldier.SoldierGrenadeEntity"
+  ],
+  "runtimeCommand": [
+    "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+    "-cp",
+    "/workspace/scratch/94e4cc9cb643/radaraddon-infantry-grenades-20261213/tools/ai/infantry_grenade_20261213/adapter_checks/build/classes:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/client-mojmap-1.20.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/github/oshi/oshi-core/6.2.2/oshi-core-6.2.2.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/google/code/gson/gson/2.10/gson-2.10.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/google/guava/failureaccess/1.0.1/failureaccess-1.0.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/google/guava/guava/31.1-jre/guava-31.1-jre.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/ibm/icu/icu4j/71.1/icu4j-71.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/authlib/4.0.43/authlib-4.0.43.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/datafixerupper/6.0.8/datafixerupper-6.0.8.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/logging/1.1.1/logging-1.1.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/patchy/2.2.10/patchy-2.2.10.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/text2speech/1.17.9/text2speech-1.17.9.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/commons-codec/commons-codec/1.15/commons-codec-1.15.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/commons-io/commons-io/2.11.0/commons-io-2.11.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/commons-logging/commons-logging/1.2/commons-logging-1.2.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-buffer/4.1.82.Final/netty-buffer-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-codec/4.1.82.Final/netty-codec-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-common/4.1.82.Final/netty-common-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-handler/4.1.82.Final/netty-handler-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-resolver/4.1.82.Final/netty-resolver-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport-classes-epoll/4.1.82.Final/netty-transport-classes-epoll-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport-native-epoll/4.1.82.Final/netty-transport-native-epoll-4.1.82.Final-linux-x86_64.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport-native-unix-common/4.1.82.Final/netty-transport-native-unix-common-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport/4.1.82.Final/netty-transport-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/it/unimi/dsi/fastutil/8.5.9/fastutil-8.5.9.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/net/java/dev/jna/jna-platform/5.12.1/jna-platform-5.12.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/net/java/dev/jna/jna/5.12.1/jna-5.12.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/commons/commons-compress/1.21/commons-compress-1.21.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/commons/commons-lang3/3.12.0/commons-lang3-3.12.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/httpcomponents/httpclient/4.5.13/httpclient-4.5.13.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/httpcomponents/httpcore/4.4.15/httpcore-4.4.15.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/logging/log4j/log4j-api/2.19.0/log4j-api-2.19.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/logging/log4j/log4j-core/2.19.0/log4j-core-2.19.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/logging/log4j/log4j-slf4j2-impl/2.19.0/log4j-slf4j2-impl-2.19.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/joml/joml/1.10.5/joml-1.10.5.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/slf4j/slf4j-api/2.0.1/slf4j-api-2.0.1.jar:/workspace/scratch/20230d39fc63/validation-runtime/eventbus.jar:/workspace/scratch/20230d39fc63/validation-runtime/fmlcore.jar:/workspace/scratch/20230d39fc63/validation-runtime/fmlloader.jar:/workspace/scratch/20230d39fc63/validation-runtime/forgespi.jar:/workspace/scratch/20230d39fc63/validation-runtime/javafmllanguage.jar:/workspace/scratch/20230d39fc63/validation-runtime/mixin.jar:/workspace/scratch/20230d39fc63/validation-runtime/night-config-core.jar:/workspace/scratch/20230d39fc63/validation-runtime/dependencies/mergetool-1.1.5-api.jar:/workspace/scratch/20230d39fc63/validation-runtime/dependencies/night-config-core-3.6.4.jar",
+    "com.yourname.radaraddon.campaign.soldier.GrenadeAdapterChecks"
+  ],
+  "output": "RANGE rejected=[8.0, 8.5]\nPASS ordinary air and solid ground range sweep\nPASS low arc selected first on clear ground\nPASS high arc clears a wall blocking low arc\nPASS tall early wall rejects both arcs\nPASS fluid crossing refuses unchanged air solve\nPASS unloaded path and blast boundary fail closed\nPASS solid hand obstruction refuses release\nPASS target and protected identities\nPASS friendly in blast area blocks both arcs\nFAIL moving friendly sweeps across mid-flight arc: java.lang.AssertionError: predicted crossing blocks the path\njava.lang.AssertionError: predicted crossing blocks the path\n\tat com.yourname.radaraddon.campaign.soldier.GrenadeAdapterChecks.require(GrenadeAdapterChecks.java:19)\n\tat com.yourname.radaraddon.campaign.soldier.GrenadeAdapterChecks.lambda$main$10(GrenadeAdapterChecks.java:201)\n\tat com.yourname.radaraddon.campaign.soldier.GrenadeAdapterChecks.scenario(GrenadeAdapterChecks.java:24)\n\tat com.yourname.radaraddon.campaign.soldier.GrenadeAdapterChecks.main(GrenadeAdapterChecks.java:183)\nPASS authoritative release at tick 18, never twice, recovery owns gate\nPASS target died before release\nPASS target vanished before release\nPASS target became creative before release\nPASS target became passenger before release\nPASS target became exempt before release\nPASS target moved to another world before release\nPASS target became allied before release\nPASS target boarded ship before release\nPASS friend enters landing area during preparation\nPASS wall appears during preparation\nPASS water appears during preparation\nPASS required chunk unloads during preparation\nPASS kit removed before release\nPASS spawn failure does not spend inventory or charge squad cooldown\nPASS inventory empties after two successful throws\nPASS same squad blocks another carrier until shared cooldown expires\nPASS no stale observation, budget denial or smoke overlap\nRESULT scenarios=28 assertions=244 failures=1\nException in thread \"main\" java.lang.AssertionError: moving friendly sweeps across mid-flight arc: java.lang.AssertionError: predicted crossing blocks the path\n\tat com.yourname.radaraddon.campaign.soldier.GrenadeAdapterChecks.main(GrenadeAdapterChecks.java:285)\n",
+  "notValidated": [
+    "Real Minecraft/Forge level, entity, spawn and explosions",
+    "VS voxel clip implementation",
+    "BrainGoal scheduling in a live server",
+    "Multiplayer packets, actual animation rendering and performance"
+  ]
+}
