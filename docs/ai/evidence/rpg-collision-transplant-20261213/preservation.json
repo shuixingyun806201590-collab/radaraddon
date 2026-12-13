@@ -1,0 +1,94 @@
+{
+  "unchanged_current_dependencies": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgTerminal.java",
+      "blob": "cd20f2550ae8f130b01048b1d9a23356df061b21",
+      "exact_current_bytes": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgBlockBreak.java",
+      "blob": "807b3917a2d1c60ca400d8d3409256c40493f370",
+      "exact_current_bytes": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgRules.java",
+      "blob": "b09e52e582212c71494963e822e93112a4af8e73",
+      "exact_current_bytes": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgLoad.java",
+      "blob": "f2699b2eacc682cb60a4750a60893f97cb3b0aa1",
+      "exact_current_bytes": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgCell.java",
+      "blob": "48eac359f90abd3773b84fe9f3bfc65021a99f81",
+      "exact_current_bytes": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/procedures/PortableRpgHeatExplode.java",
+      "blob": "4790ad57365c1c91cf7f68f0980c3de1c494fedd",
+      "exact_current_bytes": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/procedures/PortableRpgHeExplode.java",
+      "blob": "7759c02b9e7b5d87b1a9b3e59c2379dab140223e",
+      "exact_current_bytes": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/destruction/BlastWorldPoint.java",
+      "blob": "26736253e5e9a333b34c4dded0b0ca4bac0341f2",
+      "exact_current_bytes": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/OwnShipGuard.java",
+      "blob": "041364152f05425fb50f2565ef4038f3c46c96ea",
+      "exact_current_bytes": true
+    }
+  ],
+  "world_ray_current_methods": [
+    {
+      "method": "clipBlocks",
+      "sha256": "e8179e0a36076553abce4b29f79f4c74f838d40781dbc3a26e40e45e89177563",
+      "exact_current_bytes": true
+    },
+    {
+      "method": "loadedChunk",
+      "sha256": "e7a78ac7a72adcf6211a0bedc945ab959c43efc37aab7cbf8dc38c298047053e",
+      "exact_current_bytes": true
+    },
+    {
+      "method": "clipBlocksDirect",
+      "sha256": "bd571209c7fc2c54a30747dac7e04966c3816fac5d22ed4e88e25401ededcfb7",
+      "exact_current_bytes": true
+    },
+    {
+      "method": "sectionMayCollide",
+      "sha256": "2b637b832ef59268a23f81734ca9ddf2f351300f6c11520e0125e4b39377130c",
+      "exact_current_bytes": true
+    },
+    {
+      "method": "sectionMayHaveFluid",
+      "sha256": "a811920021fff89a5a8dd489632d8708fc50ee43a12308332ffe506830a87407",
+      "exact_current_bytes": true
+    },
+    {
+      "method": "clipShipsVoxels",
+      "sha256": "3e19c2e244436bc5c895ee68918cef6a63a1e02e04fd359a2053bd6ddc4b7382",
+      "exact_current_bytes": true
+    },
+    {
+      "method": "clipSegmentToBox",
+      "sha256": "0121550aa7e96c1713ed531128c81d6c99b2c4cb32a95d7145d7501d2822ad8b",
+      "exact_current_bytes": true
+    },
+    {
+      "method": "yardLevel",
+      "sha256": "9ce6e5bf803b1fee0c4d4917d204f9f7b373fc4864937711ad1dc375f7f4f2c4",
+      "exact_current_bytes": true
+    }
+  ],
+  "vsphysics_only_adds_mountedShip_eight_lines": true,
+  "original_123_assertions_unmodified": true,
+  "original_3_baseline_assertions_unmodified": true
+}

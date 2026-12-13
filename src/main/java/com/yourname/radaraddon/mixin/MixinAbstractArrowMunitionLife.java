@@ -35,6 +35,8 @@ public abstract class MixinAbstractArrowMunitionLife {
 
     public boolean vs$shouldDrag() {
         Entity self = (Entity) (Object) this;
+        // Handheld RPGs sweep in world space before moving; VS must not drag them into target shipyard sections.
+        if (com.yourname.radaraddon.bread.rpg.BreadRpgFlight.isRocket(self)) return false;
         if (!WeaponFlightChunkSupport.isChunkloadWeapon(self)) {
             return true;
         }

@@ -1,0 +1,106 @@
+package com.yourname.radaraddon.bread.rpg;
+
+import java.util.*;
+import net.minecraft.core.*;
+import net.minecraft.server.level.*;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.*;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.ProjectileImpactEvent.ImpactResult;
+import com.yourname.radaraddon.BreadMissileVsSafety;
+import com.yourname.radaraddon.bread.entity.*;
+import com.yourname.radaraddon.bread.init.*;
+import test.Fixture;
+
+/** Actual production RPG entry points; deterministic world/API boundary doubles. */
+public final class RpgCollisionTest {
+    static int pass,fail;
+    static final List<String> names=new ArrayList<>();
+    static void check(boolean yes,String name){names.add(name);if(yes){pass++;System.out.println("PASS "+name);}else{fail++;System.out.println("FAIL "+name);}}
+    static void near(double a,double b,String name){check(Math.abs(a-b)<1e-6,name+" ("+a+", expected "+b+")");}
+    static void reset(){MinecraftForge.EVENT_BUS.reset();BreadMissileVsSafety.GROUPS.clear();com.yourname.radaraddon.campaign.CampaignBases.roots.clear();}
+    static ServerLevel world(){reset();return new ServerLevel();}
+    static AbstractArrow rocket(ServerLevel l,boolean he,Vec3 from,Vec3 velocity){AbstractArrow r=he?new Portableantitankrockettanshe2Entity(MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE_2.get(),l):new PortableantitankrockettansheEntity(MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(),l);r.setPos(from);r.setDeltaMovement(velocity);r.setNoGravity(true);BreadMissileVsSafety.rememberLaunchContext(r);return r;}
+    static AbstractArrow rocket(ServerLevel l,boolean he){return rocket(l,he,new Vec3(0,.5,.5),new Vec3(6,0,0));}
+    static void wall(ServerLevel l,int x){l.blocks.put(new BlockPos(x,0,0),Fixture.iron());}
+    static HitResult hit(AbstractArrow r){return BreadRpgCollision.sweep(r,e->e.isAlive());}
+    static void firstTick(){
+        for(boolean he:new boolean[]{false,true}){
+            ServerLevel l=world();wall(l,3);AbstractArrow r=rocket(l,he);r.setNoPhysics(true);r.tick();
+            check(!r.isAlive(),"first-tick "+he+" legacy noclip cannot cross world wall");check(l.terminals.size()==1,"first-tick "+he+" terminal once");near(r.getX(),3,"first-tick "+he+" exact surface");check(r.parentBlockHits==0,"first-tick "+he+" parent embedding bypassed");near(r.getDeltaMovement().x,6,"first-tick "+he+" inbound velocity preserved");
+            int n=l.destroyed.size();r.tick();check(l.terminals.size()==1&&l.destroyed.size()==n,"dead "+he+" cannot terminal again");
+            l=world();BlockState thin=Fixture.iron();thin.shape=new AABB(.4,0,0,.45,1,1);l.blocks.put(new BlockPos(3,0,0),thin);r=rocket(l,he);r.tick();check(!r.isAlive(),"thin "+he+" collision between tick endpoints");near(r.getX(),3.4,"thin "+he+" true face");
+            l=world();Fixture.cube(l,11,new Vec3(3,0,0),0,1);r=rocket(l,he);r.setNoPhysics(true);r.tick();check(!r.isAlive()&&l.terminals.size()==1,"first-tick "+he+" foreign VS cube");near(r.getX(),3,"first-tick "+he+" VS world surface");
+        }
+    }
+    static void ordering(){
+        ServerLevel l=world();wall(l,2);var ship=Fixture.cube(l,21,new Vec3(4,0,0),0,1);AbstractArrow r=rocket(l,false);HitResult h=hit(r);check(h instanceof BlockHitResult b&&b.getBlockPos().equals(new BlockPos(2,0,0)),"world wall beats later VS voxel");
+        l=world();wall(l,5);ship=Fixture.cube(l,22,new Vec3(2,0,0),0,1);r=rocket(l,false);h=hit(r);check(h instanceof BlockHitResult b&&b.getBlockPos().equals(BlockPos.containing(ship.localOrigin)),"VS voxel beats later world wall by world distance");
+        l=world();wall(l,2);LivingEntity living=new LivingEntity(l);living.setPos(4,0,.5);l.entities.add(living);r=rocket(l,false);r.tick();near(r.getX(),2,"wall behind-entity ordering stops at wall");
+        l=world();wall(l,5);living=new LivingEntity(l);living.setPos(3,0,.5);l.entities.add(living);r=rocket(l,false);r.tick();near(r.getX(),2.4,"entity terminal uses actual expanded-box contact");check(l.terminals.size()==1&&l.destroyed.isEmpty(),"entity first triggers living-only terminal");
+        l=world();wall(l,3);living=new LivingEntity(l);living.setPos(3.6,0,.5);l.entities.add(living);r=rocket(l,false);h=hit(r);check(h instanceof BlockHitResult,"solid block wins exact entity tie");
+        l=world();Fixture.cube(l,23,new Vec3(5,0,0),0,1);Fixture.VsProxy proxy=new Fixture.VsProxy(l);proxy.setPos(2,0,.5);l.entities.add(proxy);r=rocket(l,false);r.tick();near(r.getX(),5,"empty VS proxy AABB cannot intercept before hull");
+    }
+    static void identity(){
+        ServerLevel l=world();Fixture.cube(l,31,new Vec3(1,0,0),0,1);Fixture.cube(l,32,new Vec3(2,0,0),0,1);Fixture.cube(l,33,new Vec3(6,0,0),0,1);BreadMissileVsSafety.GROUPS.put(31L,new long[]{31,32});AbstractArrow r=rocket(l,false,new Vec3(0,.5,.5),new Vec3(10,0,0));r.getPersistentData().putLong("launch_ship",31);r.tick();near(r.getX(),6,"own and group skipped then foreign hull hit same tick");check(l.terminals.size()==1&&l.destroyed.size()==1,"foreign contact beyond own two-block blast guard damages normally");
+        l=world();Fixture.cube(l,34,new Vec3(1,0,0),0,1);var foreign=Fixture.cube(l,35,new Vec3(3,0,0),0,1);r=rocket(l,false);r.getPersistentData().putLong("launch_ship",34);r.tick();check(!r.isAlive()&&l.terminals.isEmpty()&&l.destroyed.isEmpty(),"near own hull backstop stops at foreign contact without damage");near(r.getX(),3,"protected foreign contact does not continue through hull");
+        l=world();var own=Fixture.cube(l,36,new Vec3(0,0,0),0,1);own.localBox=new AABB(own.localOrigin,own.localOrigin.add(12,1,1));wall(l,6);r=rocket(l,false,new Vec3(2,.5,.5),new Vec3(6,0,0));r.getPersistentData().putLong("launch_ship",36);r.tick();near(r.getX(),6,"world wall inside own empty AABB stays solid");check(l.terminals.size()==1,"own AABB fallback does not erase a world wall contact");
+        l=world();foreign=Fixture.cube(l,37,new Vec3(3,0,0),0,1);r=rocket(l,false);r.tick();check(r.getPersistentData().getLong("launch_ship")==0&&!r.isAlive(),"unstamped ground rocket never adopts target ship");
+        l=world();ServerPlayer owner=new ServerPlayer(l);owner.setPos(1,0,.5);Entity mount=new Entity(l);mount.setPos(2,0,.5);owner.parent=mount;l.entities.add(owner);l.entities.add(mount);wall(l,4);r=rocket(l,false);r.setOwner(owner);r.tick();near(r.getX(),4,"owner and shared mount skipped without hiding wall");
+    }
+    static void frames(){
+        ServerLevel l=world();var s=Fixture.cube(l,41,new Vec3(3,0,1),Math.PI/2,5);AbstractArrow r=rocket(l,false,new Vec3(0,.5,1.5),new Vec3(6,0,0));HitResult h=hit(r);check(h instanceof BlockHitResult,"rotated ship gets voxel contact");if(h instanceof BlockHitResult b){near(b.getLocation().x,2,"rotated location is world-space");check(b.getBlockPos().equals(BlockPos.containing(s.localOrigin)),"rotated contact retains shipyard block");check(b.getDirection()==Direction.SOUTH,"rotated contact retains local face instead of UP");}r.tick();near(r.getDeltaMovement().x,6,"rotated impact keeps world incoming direction");check(l.terminals.size()==1&&l.destroyed.size()==1,"rotated HEAT line uses directionToLocal and terminal world point");
+        l=world();s=Fixture.cube(l,42,new Vec3(3,0,0),0,5);r=rocket(l,false);r.tick();check(l.destroyed.size()==4,"actual HEAT terminal consumes exactly 4 iron cells");
+        l=world();s=Fixture.cube(l,43,new Vec3(3,0,0),0,1);s.missingTransform=true;r=rocket(l,false);r.tick();check(r.isAlive()&&l.terminals.isEmpty(),"unavailable ship transform does not invent impact coordinates");
+    }
+    static void events(){
+        for(ImpactResult result:new ImpactResult[]{ImpactResult.DEFAULT,ImpactResult.STOP_AT_CURRENT,ImpactResult.STOP_AT_CURRENT_NO_DAMAGE}){
+            ServerLevel l=world();wall(l,3);MinecraftForge.EVENT_BUS.action=result;AbstractArrow r=rocket(l,false);r.tick();check(!r.isAlive(),"Forge "+result+" stops at surface");near(r.getX(),3,"Forge "+result+" exact point");check(l.impactEvents==1,"Forge "+result+" one event no parent duplicate");check(result==ImpactResult.STOP_AT_CURRENT_NO_DAMAGE?l.terminals.isEmpty()&&l.destroyed.isEmpty():l.terminals.size()==1,"Forge "+result+" damage semantics");
+        }
+        ServerLevel l=world();wall(l,3);MinecraftForge.EVENT_BUS.cancel=true;AbstractArrow r=rocket(l,false);r.tick();check(r.isAlive()&&l.terminals.isEmpty()&&l.destroyed.isEmpty(),"Forge cancelled event never terminals or damages");near(r.getX(),6,"Forge cancelled event keeps transport motion");check(l.impactEvents==1,"Forge cancel emits once no parent retry");
+        l=world();wall(l,5);LivingEntity e=new LivingEntity(l);e.setPos(2,0,.5);l.entities.add(e);MinecraftForge.EVENT_BUS.action=ImpactResult.SKIP_ENTITY;MinecraftForge.EVENT_BUS.entityOnly=true;r=rocket(l,false);r.tick();near(r.getX(),5,"Forge SKIP_ENTITY rescans remaining wall same tick");check(l.impactEvents==2&&l.terminals.size()==1,"Forge skipped entity and wall each get one event");
+    }
+    static void muzzle(){
+        ServerLevel l=world();ServerPlayer p=new ServerPlayer(l);p.setPos(0,0,.5);p.held=new ItemStack(new BreadRpgItem(BreadRpgLoad.HEAT));ItemStack before=p.held;BlockState low=Fixture.iron();low.shape=new AABB(0,0,0,1,.5,1);l.blocks.put(new BlockPos(1,1,0),low);BreadRpgFire.onTrigger(p,BreadRpgLoad.HEAT);check(l.entities.isEmpty()&&p.held==before&&p.cooldown.ticks.isEmpty(),"eye clear lower muzzle blocked rejects without ammo or cooldown");
+        l=world();p=new ServerPlayer(l);p.setPos(0,0,.5);l.blocks.put(new BlockPos(2,1,0),Fixture.iron());check(!BreadRpgFire.fire(p,BreadRpgLoad.HEAT)&&l.entities.isEmpty(),"exact muzzle-end surface prevents spawning in block");
+        l=world();p=new ServerPlayer(l);p.setPos(0,0,.5);BlockState offset=Fixture.iron();offset.shape=new AABB(.3,0,0,1,1,1);l.blocks.put(new BlockPos(2,1,0),offset);check(BreadRpgFire.fire(p,BreadRpgLoad.HEAT),"wall at 2.3 allows safe 2.0 muzzle spawn");AbstractArrow r=(AbstractArrow)l.entities.get(0);near(r.getX(),2,"fire no hidden .55 forward nudge");r.tick();near(r.getX(),2.3,"first flight hits 2–2.55 wall before crossing");check(!r.isAlive(),"2.3 wall impact resolves normally");
+        l=world();l.spawnSucceeds=false;p=new ServerPlayer(l);p.held=new ItemStack(new BreadRpgItem(BreadRpgLoad.HE));before=p.held;BreadRpgFire.onTrigger(p,BreadRpgLoad.HE);check(p.held==before&&p.cooldown.ticks.isEmpty()&&l.entities.isEmpty(),"addFreshEntity failure preserves loaded tube and cooldown");
+        l=world();p=new ServerPlayer(l);p.setPos(0,0,.5);Fixture.cube(l,51,new Vec3(1,1,0),0,1);check(!BreadRpgFire.fire(p,BreadRpgLoad.HE)&&l.entities.isEmpty(),"VS voxel in muzzle path blocks spawn");
+    }
+    static void platform(){
+        ServerLevel l=world();var s=Fixture.cube(l,61,new Vec3(0,0,0),0,1);s.velocity=new Vec3(40,0,0);ServerPlayer p=new ServerPlayer(l);p.setPos(.5,1,.5);p.grounded=true;p.getPersistentData().putLong("fixture_platform",61);AbstractArrow r=rocket(l,false,new Vec3(2.5,2.37,.5),new Vec3(6,0,0));BreadRpgFlight.prepare(r,p);check(r.getPersistentData().getLong("launch_ship")==61,"real support voxel confirms launch platform");near(r.getDeltaMovement().x,8,"platform velocity converted m/s to blocks/tick");Vec3 pos=r.position();BreadRpgFlight.prepare(r,p);near(r.getDeltaMovement().x,8,"platform prepare idempotent");near(r.position().distanceToSqr(pos),0,"platform prepare never nudges spawn");
+        l=world();s=Fixture.cube(l,62,new Vec3(0,0,0),0,1);s.localBox=new AABB(s.localOrigin,s.localOrigin.add(10,5,3));p=new ServerPlayer(l);p.setPos(5,1,.5);p.grounded=true;p.getPersistentData().putLong("fixture_platform",62);r=rocket(l,false);BreadRpgFlight.prepare(r,p);check(r.getPersistentData().getLong("launch_ship")==0,"empty enemy ship AABB cannot become launch platform");
+        l=world();r=rocket(l,false);BreadMissileVsSafety.markLaunchNoclip(r);check(!r.isNoPhysics(),"exact global markLaunchNoclip method excludes RPG");r.tickCount=1;BlockHitResult h=new BlockHitResult(new Vec3(3,.5,.5),Direction.WEST,new BlockPos(3,0,0),false);check(!BreadMissileVsSafety.shouldIgnoreImpact(r,h),"exact global 12-block impact guard no longer swallows RPG");AbstractArrow ordinary=new AbstractArrow(new EntityType<>(),l);ordinary.setPos(0,.5,.5);BreadMissileVsSafety.rememberLaunchContext(ordinary);BreadMissileVsSafety.markLaunchNoclip(ordinary);check(ordinary.isNoPhysics()&&BreadMissileVsSafety.shouldIgnoreImpact(ordinary,h),"non-RPG global launch rules remain active");
+    }
+    static void damage(){
+        for(String tag:new String[]{"era","fencearmor"}){ServerLevel l=world();var s=Fixture.cube(l,71,new Vec3(3,0,0),0,5);l.blocks.put(BlockPos.containing(s.localOrigin),Fixture.tagged(tag));AbstractArrow r=rocket(l,false);r.tick();check(l.destroyed.size()==1,"actual terminal "+tag+" consumes only first cell");}
+        ServerLevel l=world();wall(l,3);l.blocks.put(new BlockPos(3,0,0),new BlockState(new Block(1200)));AbstractArrow r=rocket(l,false);r.tick();check(!r.isAlive()&&l.destroyed.isEmpty(),"obsidian resistance stops RPG but is not broken");
+        l=world();l.blocks.put(new BlockPos(3,0,0),new BlockState(new com.yourname.radaraddon.fleet.FleetPartBlock()));wall(l,4);r=rocket(l,false);r.tick();check(l.destroyed.isEmpty(),"actual classify protects fleet component and blocks HEAT continuation");
+        l=world();wall(l,3);com.yourname.radaraddon.campaign.CampaignUnit u=new com.yourname.radaraddon.campaign.CampaignUnit();u.pos=new Vec3(3,0,0);com.yourname.radaraddon.campaign.CampaignBases.roots.put(new BlockPos(3,0,0),u);r=rocket(l,false);r.tick();check(l.destroyed.isEmpty(),"actual classify protects campaign fixed root");
+        l=world();for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)l.blocks.put(new BlockPos(3,y,z),Fixture.iron());r=rocket(l,true);r.tick();check(l.destroyed.size()==4&&l.destroyed.stream().allMatch(p->p.getX()==3),"actual HE terminal removes four blocks in real hit-face plane");
+        l=world();Entity vehicle=new Entity(l);vehicle.setPos(20,0,0);l.entities.add(vehicle);r=rocket(l,false);r.tickCount=100;r.tick();check(!r.isAlive()&&l.destroyed.isEmpty()&&vehicle.isAlive(),"air expiry uses no block/vehicle damage path");
+    }
+    static void dimensionAndClient(){
+        ServerLevel l=world();var s=Fixture.cube(l,81,new Vec3(3,0,0),0,1);s.otherDimension=true;wall(l,5);AbstractArrow r=rocket(l,false);r.tick();near(r.getX(),5,"foreign-dimension ship at same coordinates cannot hide current-world wall");check(l.destroyed.equals(List.of(new BlockPos(5,0,0))),"foreign-dimension ship blocks remain untouched");check(com.yourname.radaraddon.vs2.WorldShipRayClip.clipShipBlock(l,81,new Vec3(0,.5,.5),new Vec3(6,.5,.5))==null,"exact clipShipBlock excludes known other dimension");
+        l=world();s=Fixture.cube(l,82,new Vec3(0,0,0),0,1);s.otherDimension=true;ServerPlayer p=new ServerPlayer(l);p.setPos(.5,1,.5);p.grounded=true;p.getPersistentData().putLong("fixture_platform",82);r=rocket(l,false);BreadRpgFlight.prepare(r,p);check(r.getPersistentData().getLong("launch_ship")==0,"foreign-dimension supporting candidate cannot become launch platform");
+        Level client=new Level(true);client.blocks.put(new BlockPos(3,0,0),Fixture.iron());AbstractArrow c=new PortableantitankrockettansheEntity(MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(),client);c.setPos(0,.5,.5);c.setDeltaMovement(new Vec3(6,0,0));BreadMissileVsSafety.onClientJoin(c);check(!c.isNoPhysics(),"exact client join safety skips RPG registration");c.tick();check(c.isAlive()&&client.destroyed.isEmpty()&&client.terminals.isEmpty(),"client collision remains server-authoritative");near(c.getX(),6,"client only advances predicted flight");
+        l=world();for(int i=3;i<8;i++)l.blocks.put(new BlockPos(i,0,0),new BlockState(new Block(12)));r=rocket(l,false);r.tick();check(l.destroyed.size()==2,"actual resistance-12 chain consumes exactly budget-24 two cells");
+        l=world();for(int i=3;i<11;i++)l.blocks.put(new BlockPos(i,0,0),new BlockState(new Block(1)));r=rocket(l,false);r.tick();check(l.destroyed.size()==4,"actual soft-block chain still capped at four cells");
+    }
+    static void orientationAndMount(){
+        ServerLevel l=world();AbstractArrow parent=new AbstractArrow(new EntityType<>(),l);parent.setDeltaMovement(new Vec3(6,0,0));parent.setYRot(90);parent.setNoPhysics(true);parent.tick();check(Math.abs(Math.IEEEremainder(parent.getYRot()-90,360))>1,"calibrated parent double reproduces noPhysics backward-yaw branch");
+        Vec3[] vectors={new Vec3(6,0,0),new Vec3(0,0,6),new Vec3(1,9,1),new Vec3(0,6,0),new Vec3(0,-6,0),new Vec3(Math.sin(Math.toRadians(-179)),0,Math.cos(Math.toRadians(-179)))};
+        for(int i=0;i<vectors.length;i++){
+            l=world();Vec3 v=vectors[i];AbstractArrow r=rocket(l,i%2==0,new Vec3(0,10,0),v);float initial=i==5?179:43;r.setYRot(initial);r.setXRot(7);r.yRotO=initial;r.xRotO=7;r.tick();double horizontal=Math.hypot(v.x,v.z),yaw=horizontal>1e-8?Math.toDegrees(Math.atan2(v.x,v.z)):initial,pitch=Math.toDegrees(Math.atan2(v.y,horizontal));check(Math.abs(Math.IEEEremainder(r.getYRot()-yaw,360))<1e-4,"orientation case "+i+" yaw follows flight or retains vertical pole");check(Math.abs(r.getXRot()-pitch)<1e-4,"orientation case "+i+" pitch follows flight");check(Math.abs(r.getYRot()-r.yRotO)<=180.0001&&Math.abs(r.getXRot()-r.xRotO)<=180.0001,"orientation case "+i+" previous angles use shortest interpolation arc");near(r.position().distanceToSqr(new Vec3(0,10,0).add(v)),0,"orientation case "+i+" correction never repositions rocket");if(i==5)check(Math.abs(r.getYRot()-r.yRotO)<2.01,"179 to -179 yaw transition is two degrees, not 358");
+        }
+        Level client=new Level(true);AbstractArrow cr=new PortableantitankrockettansheEntity(MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(),client);cr.setPos(0,10,0);cr.setDeltaMovement(new Vec3(6,0,0));cr.setYRot(90);cr.tick();near(cr.getYRot(),90,"client RPG restores forward yaw after parent flip");
+        l=world();var ship=Fixture.cube(l,91,new Vec3(0,0,0),0,1);ship.velocity=new Vec3(40,0,0);ServerPlayer p=new ServerPlayer(l);p.setPos(30,20,10);p.grounded=false;p.getPersistentData().putLong("fixture_mounted_ship",91);AbstractArrow r=rocket(l,false);BreadRpgFlight.prepare(r,p);check(r.getPersistentData().getLong("launch_ship")==91,"exact world-coordinate seat association works while rider not onGround");near(r.getDeltaMovement().x,8,"precisely mounted rider inherits ship velocity");
+        ship.otherDimension=true;r=rocket(l,false);BreadRpgFlight.prepare(r,p);check(r.getPersistentData().getLong("launch_ship")==0,"exact mounted association rejects foreign-dimension ship");near(r.getDeltaMovement().x,6,"foreign-dimension mounted candidate contributes no velocity");
+    }
+    public static void main(String[] args){firstTick();ordering();identity();frames();events();muzzle();platform();damage();dimensionAndClient();orientationAndMount();System.out.println("JSON {\"pass\":"+pass+",\"fail\":"+fail+",\"scenario_count\":"+names.size()+"}");if(fail!=0)System.exit(1);}
+}

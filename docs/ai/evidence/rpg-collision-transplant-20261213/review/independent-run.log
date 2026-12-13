@@ -1,0 +1,128 @@
+PASS first-tick false legacy noclip cannot cross world wall
+PASS first-tick false terminal once
+PASS first-tick false exact surface (3.0, expected 3.0)
+PASS first-tick false parent embedding bypassed
+PASS first-tick false inbound velocity preserved (6.0, expected 6.0)
+PASS dead false cannot terminal again
+PASS thin false collision between tick endpoints
+PASS thin false true face (3.4, expected 3.4)
+PASS first-tick false foreign VS cube
+PASS first-tick false VS world surface (3.0, expected 3.0)
+PASS first-tick true legacy noclip cannot cross world wall
+PASS first-tick true terminal once
+PASS first-tick true exact surface (3.0, expected 3.0)
+PASS first-tick true parent embedding bypassed
+PASS first-tick true inbound velocity preserved (6.0, expected 6.0)
+PASS dead true cannot terminal again
+PASS thin true collision between tick endpoints
+PASS thin true true face (3.4, expected 3.4)
+PASS first-tick true foreign VS cube
+PASS first-tick true VS world surface (3.0, expected 3.0)
+PASS world wall beats later VS voxel
+PASS VS voxel beats later world wall by world distance
+PASS wall behind-entity ordering stops at wall (2.0, expected 2.0)
+PASS entity terminal uses actual expanded-box contact (2.4000000000000004, expected 2.4)
+PASS entity first triggers living-only terminal
+PASS solid block wins exact entity tie
+PASS empty VS proxy AABB cannot intercept before hull (5.0, expected 5.0)
+PASS own and group skipped then foreign hull hit same tick (6.0, expected 6.0)
+PASS foreign contact beyond own two-block blast guard damages normally
+PASS near own hull backstop stops at foreign contact without damage
+PASS protected foreign contact does not continue through hull (3.0, expected 3.0)
+PASS world wall inside own empty AABB stays solid (6.0, expected 6.0)
+PASS own AABB fallback does not erase a world wall contact
+PASS unstamped ground rocket never adopts target ship
+PASS owner and shared mount skipped without hiding wall (4.0, expected 4.0)
+PASS rotated ship gets voxel contact
+PASS rotated location is world-space (2.0, expected 2.0)
+PASS rotated contact retains shipyard block
+PASS rotated contact retains local face instead of UP
+PASS rotated impact keeps world incoming direction (6.0, expected 6.0)
+PASS rotated HEAT line uses directionToLocal and terminal world point
+PASS actual HEAT terminal consumes exactly 4 iron cells
+PASS unavailable ship transform does not invent impact coordinates
+PASS Forge DEFAULT stops at surface
+PASS Forge DEFAULT exact point (3.0, expected 3.0)
+PASS Forge DEFAULT one event no parent duplicate
+PASS Forge DEFAULT damage semantics
+PASS Forge STOP_AT_CURRENT stops at surface
+PASS Forge STOP_AT_CURRENT exact point (3.0, expected 3.0)
+PASS Forge STOP_AT_CURRENT one event no parent duplicate
+PASS Forge STOP_AT_CURRENT damage semantics
+PASS Forge STOP_AT_CURRENT_NO_DAMAGE stops at surface
+PASS Forge STOP_AT_CURRENT_NO_DAMAGE exact point (3.0, expected 3.0)
+PASS Forge STOP_AT_CURRENT_NO_DAMAGE one event no parent duplicate
+PASS Forge STOP_AT_CURRENT_NO_DAMAGE damage semantics
+PASS Forge cancelled event never terminals or damages
+PASS Forge cancelled event keeps transport motion (6.0, expected 6.0)
+PASS Forge cancel emits once no parent retry
+PASS Forge SKIP_ENTITY rescans remaining wall same tick (5.0, expected 5.0)
+PASS Forge skipped entity and wall each get one event
+PASS eye clear lower muzzle blocked rejects without ammo or cooldown
+PASS exact muzzle-end surface prevents spawning in block
+PASS wall at 2.3 allows safe 2.0 muzzle spawn
+PASS fire no hidden .55 forward nudge (2.0, expected 2.0)
+PASS first flight hits 2–2.55 wall before crossing (2.3, expected 2.3)
+PASS 2.3 wall impact resolves normally
+PASS addFreshEntity failure preserves loaded tube and cooldown
+PASS VS voxel in muzzle path blocks spawn
+PASS real support voxel confirms launch platform
+PASS platform velocity converted m/s to blocks/tick (8.0, expected 8.0)
+PASS platform prepare idempotent (8.0, expected 8.0)
+PASS platform prepare never nudges spawn (0.0, expected 0.0)
+PASS empty enemy ship AABB cannot become launch platform
+PASS exact global markLaunchNoclip method excludes RPG
+PASS exact global 12-block impact guard no longer swallows RPG
+PASS non-RPG global launch rules remain active
+PASS actual terminal era consumes only first cell
+PASS actual terminal fencearmor consumes only first cell
+PASS obsidian resistance stops RPG but is not broken
+PASS actual classify protects fleet component and blocks HEAT continuation
+PASS actual classify protects campaign fixed root
+PASS actual HE terminal removes four blocks in real hit-face plane
+PASS air expiry uses no block/vehicle damage path
+PASS foreign-dimension ship at same coordinates cannot hide current-world wall (5.0, expected 5.0)
+PASS foreign-dimension ship blocks remain untouched
+PASS exact clipShipBlock excludes known other dimension
+PASS foreign-dimension supporting candidate cannot become launch platform
+PASS exact client join safety skips RPG registration
+PASS client collision remains server-authoritative
+PASS client only advances predicted flight (6.0, expected 6.0)
+PASS actual resistance-12 chain consumes exactly budget-24 two cells
+PASS actual soft-block chain still capped at four cells
+PASS calibrated parent double reproduces noPhysics backward-yaw branch
+PASS orientation case 0 yaw follows flight or retains vertical pole
+PASS orientation case 0 pitch follows flight
+PASS orientation case 0 previous angles use shortest interpolation arc
+PASS orientation case 0 correction never repositions rocket (0.0, expected 0.0)
+PASS orientation case 1 yaw follows flight or retains vertical pole
+PASS orientation case 1 pitch follows flight
+PASS orientation case 1 previous angles use shortest interpolation arc
+PASS orientation case 1 correction never repositions rocket (0.0, expected 0.0)
+PASS orientation case 2 yaw follows flight or retains vertical pole
+PASS orientation case 2 pitch follows flight
+PASS orientation case 2 previous angles use shortest interpolation arc
+PASS orientation case 2 correction never repositions rocket (0.0, expected 0.0)
+PASS orientation case 3 yaw follows flight or retains vertical pole
+PASS orientation case 3 pitch follows flight
+PASS orientation case 3 previous angles use shortest interpolation arc
+PASS orientation case 3 correction never repositions rocket (0.0, expected 0.0)
+PASS orientation case 4 yaw follows flight or retains vertical pole
+PASS orientation case 4 pitch follows flight
+PASS orientation case 4 previous angles use shortest interpolation arc
+PASS orientation case 4 correction never repositions rocket (0.0, expected 0.0)
+PASS orientation case 5 yaw follows flight or retains vertical pole
+PASS orientation case 5 pitch follows flight
+PASS orientation case 5 previous angles use shortest interpolation arc
+PASS orientation case 5 correction never repositions rocket (0.0, expected 0.0)
+PASS 179 to -179 yaw transition is two degrees, not 358
+PASS client RPG restores forward yaw after parent flip (90.0, expected 90.0)
+PASS exact world-coordinate seat association works while rider not onGround
+PASS precisely mounted rider inherits ship velocity (8.0, expected 8.0)
+PASS exact mounted association rejects foreign-dimension ship
+PASS foreign-dimension mounted candidate contributes no velocity (6.0, expected 6.0)
+JSON {"pass":123,"fail":0,"scenario_count":123}
+EXPECTED_BASELINE_FAIL real false entity tick crosses near wall under real launch-noclip method
+EXPECTED_BASELINE_FAIL real true entity tick crosses near wall under real launch-noclip method
+EXPECTED_BASELINE_FAIL real shouldIgnoreImpact rejects valid near-wall hit in twelve-block window
+JSON {"expected_regressions_reproduced":3,"expected":3,"fail":0}

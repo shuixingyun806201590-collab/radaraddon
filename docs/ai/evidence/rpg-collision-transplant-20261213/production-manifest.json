@@ -1,0 +1,94 @@
+{
+  "current_remote_head": "ed9a201e6e3e0a3ff41f6fea7c6690ade97a9681",
+  "pr17_head": "a5286d78ca18ff6fd84f62cb51499e2355fc1c63",
+  "local_baseline": "1222aca39f392bb4bce5bbfebe25afe11b652b33",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/BreadMissileVsSafety.java",
+      "current_blob": "f6bcf71a7d475bd7d8f570e5e96c382bc5753bec",
+      "pr17_blob": "65d280a89f796717ccb6fc6230b6e940b5761577",
+      "candidate_blob": "36cd8d23e92d88efca76230c3461bb77e37819f8",
+      "pr17_equivalent_after_eof_normalization": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/entity/Portableantitankrockettanshe2Entity.java",
+      "current_blob": "f41b697e8cf69c4c5c06a0b17037606f3ed7aa76",
+      "pr17_blob": "20f475af5497f3439d853acd46d840786b7a1a30",
+      "candidate_blob": "c6e31ce231718a72268686c88470ae2d06445669",
+      "pr17_equivalent_after_eof_normalization": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/entity/PortableantitankrockettansheEntity.java",
+      "current_blob": "ebb4048d5284d965d8e1ebf50bae001aeb63670a",
+      "pr17_blob": "1a5a6b0b27d241eac8e53f970ed2384d55aa4c56",
+      "candidate_blob": "e87e1207b025928e04ac9b4ebde6c0291e7e3c53",
+      "pr17_equivalent_after_eof_normalization": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgCollision.java",
+      "current_blob": null,
+      "pr17_blob": "efd2464118250d9fff502613f6a6fff25486b430",
+      "candidate_blob": "efd2464118250d9fff502613f6a6fff25486b430",
+      "pr17_equivalent_after_eof_normalization": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgFire.java",
+      "current_blob": "cea77b889651352ec3548c59b7f82222d6dce626",
+      "pr17_blob": "e57336d34d2f8e3f1da0eff9ef14b0541da8f569",
+      "candidate_blob": "8217080915450cf80565097ba1704c4cc2a12274",
+      "pr17_equivalent_after_eof_normalization": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgFlight.java",
+      "current_blob": null,
+      "pr17_blob": "aa5922423d679805efeb9766316ee11ae30ffa52",
+      "candidate_blob": "aa5922423d679805efeb9766316ee11ae30ffa52",
+      "pr17_equivalent_after_eof_normalization": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgRocketOps.java",
+      "current_blob": "3a5da964cb6d33b60588d3d5ac50001be12546d4",
+      "pr17_blob": "fbec43cd152ade5c6254a7bb66fefcb0cafeaa8a",
+      "candidate_blob": "92f7168e61c81fb14eeac77de72dc4ed6b2a45e6",
+      "pr17_equivalent_after_eof_normalization": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/MixinAbstractArrowMunitionLife.java",
+      "current_blob": "7e0e231f6d8d7f50f309b83a62d2683551a79400",
+      "pr17_blob": "4f9925af80d7562db0b71e0286573d6997394f5d",
+      "candidate_blob": "ac651e165d6cb93a18d1db09eb33f3a613ce5921",
+      "pr17_equivalent_after_eof_normalization": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/munition/HullContactFuze.java",
+      "current_blob": "de79415c35977766f1753fabe7e574e5094d3d0d",
+      "pr17_blob": "814d8543cfaa3cc778fd369c197fe515e5338ea0",
+      "candidate_blob": "80c35f6fe3ff107d06583ac60b7922b426097059",
+      "pr17_equivalent_after_eof_normalization": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java",
+      "current_blob": "c0c27b64c1e8d0724235022849329ae05a67bdd3",
+      "pr17_blob": "83cb7b04bda004532732b031d2ca76604ea5e875",
+      "candidate_blob": "66980bd41e35580b64d6b5ca948255270172b82e",
+      "pr17_equivalent_after_eof_normalization": false
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/vs2/WorldShipRayClip.java",
+      "current_blob": "79e77a573656a371a7fa983ac7873b4be5c52bc9",
+      "pr17_blob": "437ef2695c09081dfe9b86271fef3a85d7af8cda",
+      "candidate_blob": "ac31585569a806068117fa4ddb743830d5b92cf2",
+      "pr17_equivalent_after_eof_normalization": false
+    }
+  ],
+  "eof_only_normalization": [
+    "src/main/java/com/yourname/radaraddon/BreadMissileVsSafety.java",
+    "src/main/java/com/yourname/radaraddon/bread/entity/Portableantitankrockettanshe2Entity.java",
+    "src/main/java/com/yourname/radaraddon/bread/entity/PortableantitankrockettansheEntity.java",
+    "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgFire.java",
+    "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgRocketOps.java",
+    "src/main/java/com/yourname/radaraddon/mixin/MixinAbstractArrowMunitionLife.java",
+    "src/main/java/com/yourname/radaraddon/munition/HullContactFuze.java",
+    "src/main/java/com/yourname/radaraddon/vs2/WorldShipRayClip.java"
+  ]
+}
