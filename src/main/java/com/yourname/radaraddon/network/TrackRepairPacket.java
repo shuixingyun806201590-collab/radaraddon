@@ -41,7 +41,12 @@ public final class TrackRepairPacket {
 			ServerPlayer p = ctx.get().getSender();
 			if (p == null || !p.isAlive() || p.isSpectator()) return;
 			if (!p.level().isLoaded(pkt.pos)) return;
-			if (GiantArmor.isGiant(p.level().getBlockState(pkt.pos))) {
+			if(p.level().getBlockEntity(pkt.pos) instanceof com.yourname.radaraddon.radionet.TacticalRadioBlockEntity radio
+                    && p.level().getBlockState(pkt.pos).getBlock() instanceof com.yourname.radaraddon.block.TacticalRadioBlock){
+                radio.buildCamp(p);
+                return;
+            }
+            if (GiantArmor.isGiant(p.level().getBlockState(pkt.pos))) {
 				giant(p, pkt.pos);
 				return;
 			}

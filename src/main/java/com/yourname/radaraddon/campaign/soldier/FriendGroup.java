@@ -246,6 +246,7 @@ public final class FriendGroup implements SoldierGroup {
     static int order(ServerPlayer p, String what) {
         if (!(p.level() instanceof ServerLevel l)) return 0;
         int n = 0;
+        SquadCamp.command(p,what,"hold".equals(what)?p.position():null);
         for (FriendlySoldier s : new ArrayList<>(of(l, p.getUUID()))) {
             switch (what) {
                 case "hold" -> { s.hold = s.blockPosition(); s.attack = null; s.holdYaw = p.getYRot(); }
@@ -273,6 +274,7 @@ public final class FriendGroup implements SoldierGroup {
         Vec3 at = new Vec3(c[0] + .5, c[1], c[2] + .5);
         int n = 0;
         float yaw = (float) (Math.toDegrees(Math.atan2(at.z - p.getZ(), at.x - p.getX())) - 90);   // SOLDIER-4B3: owner -> point
+        SquadCamp.command(p,"attack",at);
         for (FriendlySoldier s : of(l, p.getUUID())) { s.attack = at; s.hold = null; s.holdYaw = yaw; n++; }
         return new FriendReply("radaraddon.soldier.squad.attack", n, c[0], c[1], c[2]);
     }
@@ -281,6 +283,7 @@ public final class FriendGroup implements SoldierGroup {
 
     /** A fallen soldier: only another side's soldier's spot is a trade (never a player's: no turning on the owner), "man down". */
     static void down(FriendlySoldier s, Entity killer, long now) {
+        SquadCamp.fallen(s);
         SoldierSquad q = s.squadData;
         if (q == null) return;
         if (killer instanceof SoldierMob k && SoldierSide.hostile(k.side(), s.side())) {

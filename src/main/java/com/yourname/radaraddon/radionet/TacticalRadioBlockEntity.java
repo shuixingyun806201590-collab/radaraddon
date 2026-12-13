@@ -77,9 +77,46 @@ public class TacticalRadioBlockEntity extends BlockEntity {
         publish();
     }
 
+    private java.util.UUID builder;
+    private long began,lastPulse,shownAt;
+    private int step,shown;
+    public double campProgress(){
+        return level!=null && level.getGameTime()-shownAt<=10?shown/600d:0;
+    }
+    @Override public boolean triggerEvent(int id,int value){
+        if(id==93 && level!=null){shown=value*4;shownAt=level.getGameTime();return true;}
+        return super.triggerEvent(id,value);
+    }
+    public void buildCamp(ServerPlayer p){
+        com.yourname.radaraddon.campaign.soldier.SquadCamp.build(this,p);
+    }
+    public void pulse(ServerPlayer p,ServerLevel l){
+        long now=l.getGameTime();
+        if(builder!=null&&now-lastPulse<=8){
+            if(!builder.equals(p.getUUID())||now==lastPulse)return;
+        }else{
+            builder=p.getUUID();began=now;step=0;
+            com.yourname.radaraddon.vehicle.wheel.TrackDamageFx.repairStart(l,net.minecraft.world.phys.Vec3.atCenterOf(worldPosition));
+        }
+        lastPulse=now;
+        int elapsed=(int)(now-began);
+        l.blockEvent(worldPosition,getBlockState().getBlock(),93,Math.min(600,elapsed)/4);
+        if(elapsed>=600){
+            builder=null;
+            com.yourname.radaraddon.campaign.soldier.SquadCamp.complete(this,p,l);
+        }else if(elapsed>=step*8){
+            com.yourname.radaraddon.vehicle.wheel.TrackDamageFx.repairTick(l,worldPosition,net.minecraft.world.phys.Vec3.atCenterOf(worldPosition),step++);
+        }
+    }
+
     public void serverTick() {
         if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
         tick++;
+        if(getBlockState().getBlock() instanceof com.yourname.radaraddon.block.TacticalRadioBlock
+                && getBlockState().getValue(com.yourname.radaraddon.block.TacticalRadioBlock.PACK)){
+            if(tick%20==0)com.yourname.radaraddon.campaign.soldier.SquadCamp.tick(this,sl);
+            return;
+        }
         if (tick == 1 || tick % 20 == 0) {
             rebindShipIff();
             publish();
@@ -116,6 +153,8 @@ public class TacticalRadioBlockEntity extends BlockEntity {
 
     private void publish() {
         if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
+        if(getBlockState().getBlock() instanceof com.yourname.radaraddon.block.TacticalRadioBlock
+                && getBlockState().getValue(com.yourname.radaraddon.block.TacticalRadioBlock.PACK))return;
         RadioStationPublish.put(sl, worldPosition, iffCode, callsign);
     }
 

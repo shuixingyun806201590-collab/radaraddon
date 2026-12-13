@@ -3,7 +3,7 @@ package com.yourname.radaraddon.campaign;
 /** Work only on the already sampled city raster. No world/chunk access. */
 public final class LandingRules {
     private LandingRules() {}
-    public static final int PARTY = 8, BUFFER = 96;
+    public static final int PARTY = 15, BUFFER = 96;
     public static int shore(byte[] map, int n) {
         if(n<3 || map.length!=n*n)return -1;
         int best=-1, score=Integer.MIN_VALUE;

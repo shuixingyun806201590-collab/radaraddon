@@ -1577,8 +1577,8 @@ public final class SoldierChecks {
         check(SoldierShot.march(0.5, 1.5, 0.5, new double[]{0, 0, 1}, 0.5, 64, hole) == null, "4d2a: an unloaded chunk first: no point");
         check(SoldierShot.march(0.5, 1.5, 0.5, new double[]{0, 0, 1}, 0.5, 64, (x, y, z) -> SoldierShot.CELL_FREE) == null, "4d2a: nothing within 64: no point");
         // 5 room and path budget
-        check(FriendRules.room(0, 0, 4) == 4 && FriendRules.room(6, 0, 4) == 2 && FriendRules.room(0, 30, 4) == 2 && FriendRules.room(8, 0, 1) == 0 && FriendRules.room(0, 0, 12) == 8,
-                "4d2a: room - 8 each, 32 in all, at most 8 at once");
+        check(FriendRules.room(0, 0, 4) == 4 && FriendRules.room(13, 0, 4) == 2 && FriendRules.room(0, 30, 4) == 2 && FriendRules.room(15, 0, 1) == 0 && FriendRules.room(0, 0, 16) == 15,
+                "4d2a: room - 15 each, 32 in all, at most 15 at once");
         SoldierPathBudget.clear();
         long t = 777;
         int got = 0;

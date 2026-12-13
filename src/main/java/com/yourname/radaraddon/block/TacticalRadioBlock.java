@@ -47,6 +47,8 @@ import org.jetbrains.annotations.Nullable;
 /** 战术电台：外观与 company_hall 同款 radio 模型。公司大厅不改。 */
 public class TacticalRadioBlock extends BaseEntityBlock {
 
+    public static final net.minecraft.world.level.block.state.properties.BooleanProperty PACK =
+            net.minecraft.world.level.block.state.properties.BooleanProperty.create("squad_pack");
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 
     public TacticalRadioBlock() {
@@ -55,12 +57,12 @@ public class TacticalRadioBlock extends BaseEntityBlock {
                 .strength(1f, 10f)
                 .noOcclusion()
                 .isRedstoneConductor((bs, br, bp) -> false));
-        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
+        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PACK,false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING,PACK);
     }
 
     @Override
@@ -104,6 +106,8 @@ public class TacticalRadioBlock extends BaseEntityBlock {
     @Override
     public @NotNull VoxelShape getShape(@NotNull BlockState state, @NotNull BlockGetter world,
                                         @NotNull BlockPos pos, @NotNull CollisionContext context) {
+        if(state.getValue(PACK))return state.getValue(FACING).getAxis()==Direction.Axis.Z
+                ? box(-5,0,-10,21,22,26) : box(-10,0,-5,26,22,21);
         return switch (state.getValue(FACING)) {
             case EAST, WEST -> box(2.5, 0, 1, 13.5, 15, 15);
             default -> box(1, 0, 2.5, 15, 15, 13.5);
@@ -140,9 +144,20 @@ public class TacticalRadioBlock extends BaseEntityBlock {
             sp.displayClientMessage(Component.literal("§c靠近战术电台（10格）再操作"), true);
             return InteractionResult.CONSUME;
         }
+        if(state.getValue(PACK)){
+            com.yourname.radaraddon.campaign.soldier.SquadCamp.bind(sp,pos);
+            return InteractionResult.CONSUME;
+        }
         playRadioSfx(level, pos);
         RadioNetOps.openGui(sp, pos);
         return InteractionResult.CONSUME;
+    }
+
+    @Override public void onRemove(BlockState old,Level l,BlockPos pos,BlockState next,boolean moving){
+        if(old.getBlock()!=next.getBlock() && old.getValue(PACK) && l instanceof net.minecraft.server.level.ServerLevel sl
+                && l.getBlockEntity(pos) instanceof TacticalRadioBlockEntity be)
+            com.yourname.radaraddon.campaign.soldier.SquadCamp.removed(sl,be);
+        super.onRemove(old,l,pos,next,moving);
     }
 
     public static void playRadioSfx(Level level, BlockPos pos) {

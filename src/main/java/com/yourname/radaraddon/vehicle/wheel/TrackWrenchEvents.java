@@ -47,7 +47,12 @@ public final class TrackWrenchEvents {
 		Level level = event.getLevel();
 		BlockPos pos = event.getPos();
 		if (level == null || pos == null) return;
-		if (GiantArmor.isGiant(level.getBlockState(pos))) {
+		if (level.getBlockState(pos).getBlock() instanceof com.yourname.radaraddon.block.TacticalRadioBlock) {
+            event.setCanceled(true);
+            event.setCancellationResult(net.minecraft.world.InteractionResult.CONSUME);
+            return;
+        }
+        if (GiantArmor.isGiant(level.getBlockState(pos))) {
 			// GT-1 R1 巨型履带坏了：扳手右键 = 修理（不转向 / 不潜行拆走）
 			GiantSprocketBlockEntity sp = GiantParts.master(level, pos);
 			if (sp == null || !sp.damaged()) return;

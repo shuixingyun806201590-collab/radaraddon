@@ -11,7 +11,7 @@ public class LandingChecks {
         cells[21]=5;
         check(LandingRules.shore(cells,9)==21);
         check(LandingRules.near(196,0,100)&&!LandingRules.near(196,1,100));
-        check(LandingRules.remaining(0)==8&&LandingRules.remaining(3)==5&&LandingRules.remaining(9)==0);
+        check(LandingRules.remaining(0)==15&&LandingRules.remaining(3)==12&&LandingRules.remaining(15)==0);
         for(int town=0;town<2;town++)for(boolean motor:new boolean[]{true,false}){
             int count=0;
             for(int i=0;i<5;i++){
