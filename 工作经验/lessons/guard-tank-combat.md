@@ -21,3 +21,9 @@
 ## 证据边界
 
 [证据索引](../../tools/ai/nz90m_ai_20261213/README.md)含原件反查、完整生产行为、原生 MC NBT、35类真实MC/Forge API以及旧版反例。TAOV/CBC/VS缺失运行库和未改兄弟类边界明确，不应将它们表述成实际世界装配或完整reobf通过。
+
+## 12-14 友军 N90M 与据点兵
+
+- /campaign tank status 区分导航、玩家挡路与尚无物理采样。指令回显不证明开始行驶。仅本车乘客从前方车道判断中排除，不能用玩家进入船体包围盒直接判为乘客。
+- CBC 5.8.3edited 的物品提示读取嵌套字段，组装后按 BlockEntity.loadStatic 恢复，需要类型 id。手拼子字段会产生空 id，交给 BlockItem.setBlockEntityData 写入完整数据。
+- 据点编制按 postGroup 计算，与当前所在扇区、玩家直属名单分离。队包不能登记驻军阵亡。测试、旧包和部署记录见[步坦任务](../../docs/ai/tasks/2026-12-13-urban.md)。
