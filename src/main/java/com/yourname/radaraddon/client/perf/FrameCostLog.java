@@ -16,7 +16,7 @@ public final class FrameCostLog {
     private static final int[] bins=new int[1001];
     private static final AtomicLong longestTick=new AtomicLong();
     private static long tickStart, last, elapsed, worst, blockNs, uploadNs, uploadBytes, streamBytes, streamNs;
-    private static int frames,slow,hit,miss,streamDraws,streamBusy;
+    private static int frames,slow,hit,miss,streamDraws,streamBusy,largeStreams;
     private static Object world;
     private FrameCostLog(){}
 
@@ -39,6 +39,7 @@ public final class FrameCostLog {
         if(stream){streamDraws++;streamBytes+=bytes;streamNs+=ns;}
         else {uploadBytes+=bytes;uploadNs+=ns;}
     }
+    public static void largeStream(){if(last!=0)largeStreams++;}
     public static void busy(){if(last!=0)streamBusy++;}
 
     @SubscribeEvent public static void frame(TickEvent.RenderTickEvent e){
@@ -63,16 +64,16 @@ public final class FrameCostLog {
         int p95=0,sum=0;
         while(p95<1000 && (sum+=bins[p95])*100L<95L*frames)p95++;
         long tick=longestTick.getAndSet(0);
-        RadarAddonMod.LOGGER.info("[FrameCost] frames={} fps={} p95Ms={} worstMs={} over50={} integratedTickMaxMs={} blockUsPerFrame={} cachedCells={} originalCells={} namedKiB={} namedUs={} streamKiB={} streamUs={} streamDraws={} busy={}",
+        RadarAddonMod.LOGGER.info("[FrameCost] frames={} fps={} p95Ms={} worstMs={} over50={} integratedTickMaxMs={} blockUsPerFrame={} cachedCells={} originalCells={} namedKiB={} namedUs={} streamKiB={} streamUs={} streamDraws={} busy={} largeStreams={}",
                 frames,Math.round(frames*1e10/elapsed)/10.0,p95,worst/1_000_000,slow,tick/1_000_000,
-                blockNs/frames/1000,hit,miss,uploadBytes/1024,uploadNs/1000,streamBytes/1024,streamNs/1000,streamDraws,streamBusy);
+                blockNs/frames/1000,hit,miss,uploadBytes/1024,uploadNs/1000,streamBytes/1024,streamNs/1000,streamDraws,streamBusy,largeStreams);
         reset();
     }
 
     private static void reset(){
         Arrays.fill(bins,0);
         longestTick.set(0);
-        frames=slow=hit=miss=streamDraws=streamBusy=0;
+        frames=slow=hit=miss=streamDraws=streamBusy=largeStreams=0;
         elapsed=worst=blockNs=uploadNs=uploadBytes=streamBytes=streamNs=0;
     }
 }

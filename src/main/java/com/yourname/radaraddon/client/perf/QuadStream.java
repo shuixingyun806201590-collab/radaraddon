@@ -53,6 +53,16 @@ public final class QuadStream implements AutoCloseable {
         return offset/stride;
     }
 
+    /** Rebase only between complete quads. Leave 0xffff unused for primitive restart. */
+    public static void draw(int base, int vertices) {
+        while (vertices > 0) {
+            int n = Math.min(vertices, 65532);
+            glDrawElementsBaseVertex(GL_TRIANGLES, n/4*6, GL_UNSIGNED_SHORT, 0L, base);
+            base += n;
+            vertices -= n;
+        }
+    }
+
     @Override public void close() {
         for (long f : fences) if (f != 0) glDeleteSync(f);
         if (mapped != null) glUnmapNamedBuffer(buffer);

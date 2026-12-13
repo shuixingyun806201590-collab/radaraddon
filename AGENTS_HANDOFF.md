@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex integrate-track-20261213 占用残骸客户端 FrozenBlockMesh、ThrownTurretRenderer、LargeQuadDraw、QuadStream、FrameCostLog 及隔离测试。
 - Codex 00809e131 已推，Xaero 复用战略分区，摩托化 IFV8 改双槽独立补员，旧 ifvIssued 阻断重下单。/campaign siege status 看虚实。4495 回归及 MotorRosterChecks 通过。候选 ifvcity-20261214-011339 SHA 66340BDC，游戏运行中未覆盖，部署以 deploy-log 为准。
 - Codex 队包 948dddd45 已和城区 428974c35 一起安装至海猴 5AC3C548。主世界扳手 30 秒、直属阵亡每 30 秒补 1、绑定临时复活点。补齐离线依赖，16403 项通过；需实机确认交互和重生。[队包](docs/ai/tasks/2026-12-14-squad-camp.md)
 - Codex urban [步坦/合同](docs/ai/tasks/2026-12-13-urban.md) integrate-urban-20261213@d66d382df1c8 主386。战役奖励改合同页自领，含 59a804476、0f9eef189。用户只留候选 4ADA1F17，海猴仍 bff6ad86d601，实机待验。
