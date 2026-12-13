@@ -710,6 +710,9 @@ public final class CityPlanner {
     }
 
     private boolean inside(double x, double z) {
+        // All radial lobes retain at least 75% of the radius. Avoid trig for interior lots.
+        double dx=x-cx, dz=z-cz;
+        if (dx*dx+dz*dz < 0.55*p.radius*p.radius) return true;
         if (laying == 0) return Math.hypot(x - cx, z - cz) <= p.radius + (hasRoad ? ENTRY_SLACK : 0);   // the main street: from the edge, out to the road
         return Math.hypot(x - cx, z - cz) <= edge(x, z);
     }
@@ -1721,7 +1724,7 @@ public final class CityPlanner {
             }
         }
         int[] queue = new int[size * size];
-        boolean[] openGround = new boolean[size * size];
+        boolean[] openGround = new boolean[p.radius >= CityParams.TOWN_RADIUS ? size * size : 0];
         for (int k=0; k<openGround.length; k++) {
             int x=x0+k%size, z=z0+k/size;
             openGround[k]=gapFree(x,z,CityPlan.cell(x,z));
@@ -1729,13 +1732,19 @@ public final class CityPlanner {
         for (int round = 0; laid < cap && round < 3 * cap; round++) {
             // how far each free cell is from a street (8 ways round, through free ground and streets only)
             java.util.Arrays.fill(dist, Integer.MAX_VALUE);
-            boolean[] free = openGround.clone();
+            boolean[] free = openGround.length == 0 ? new boolean[dist.length] : openGround.clone();
             int head = 0, tail = 0;
             for (long c : plan.street.keySet()) {
                 int i = CityPlan.cellX(c)-x0, j = CityPlan.cellZ(c)-z0;
                 if (i>=0 && j>=0 && i<size && j<size) { dist[j*size+i]=0; free[j*size+i]=false; }
             }
-            for (int k=0; k<dist.length; k++) if (dist[k]==0) queue[tail++]=k;
+            for (int k=0; k<dist.length; k++) {
+                if (dist[k]==0) queue[tail++]=k;
+                else if (openGround.length==0) {
+                    int x=x0+k%size, z=z0+k/size;
+                    free[k]=gapFree(x,z,CityPlan.cell(x,z));
+                }
+            }
             while (head < tail) {
                 int k = queue[head++], kx = k % size, kz = k / size;
                 for (int dz = -1; dz <= 1; dz++)

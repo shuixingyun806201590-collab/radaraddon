@@ -388,7 +388,10 @@ public final class CampaignRailLines {
             long key = batch.get(0);
             if (!w.access(l).claim(l, key)) {
                 if (!w.requested) { w.requested = true; w.since = l.getGameTime(); }
-                if (l.getGameTime() - w.since > 6000) fail(l,rd,ln,"沿线区块长时间不可用");
+                if (l.getGameTime() - w.since > 6000) {
+                    w.release(l);
+                    reset(rd, ln, w, "沿线区块暂不可用，稍后重试");
+                }
                 return;
             }
             CampaignCityWork cw = w.work;
@@ -470,7 +473,18 @@ public final class CampaignRailLines {
                 return 0;
             }
             if (!w.future.isDone()) return 0;
-            try { Object[] got = w.future.get(); w.build = (RailBuild) got[0]; w.plan = ((CampaignCityWork.Index) got[1]).plan; w.work = new CampaignCityWork(); w.work.install((CampaignCityWork.Index) got[1]); } catch (Exception ex) { RadarAddonMod.LOGGER.warn("Campaign rails: line {} could not be rebuilt: {}", ln.id, ex.toString()); w.future = null; return 0; }
+            try {
+                Object[] got = w.future.get();
+                w.build = (RailBuild) got[0];
+                var index = (CampaignCityWork.Index) got[1];
+                w.plan = index.plan;
+                w.work = new CampaignCityWork();
+                w.work.install(index);
+            } catch (Exception ex) {
+                RadarAddonMod.LOGGER.warn("Campaign rails: line {} could not be rebuilt: {}", ln.id, ex.toString());
+                w.future = null;
+                return 0;
+            }
             w.future = null;
             w.phase = 5;
         }
