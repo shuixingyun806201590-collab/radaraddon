@@ -79,8 +79,17 @@ public class RetroChuteBlockEntity extends BlockEntity {
 		}
 	}
 
+    /** An AI cargo release is already clear of its carrier. Open without waiting for a redstone edge. */
+    public boolean openCargo(ServerLevel world, Object ship) {
+        BlockState state = getBlockState();
+        if (deployed || !state.getValue(RetroChuteBlock.PACKED) || getLevel() != VsPhysics.shipLevel(world,ship)
+                || VsPhysics.shipId(VsPhysics.shipAt(getLevel(),worldPosition)) != VsPhysics.shipId(ship)) return false;
+        deploy(world,state,ship);
+        return canopy != null && world.getEntity(canopy) instanceof RetroCanopyEntity;
+    }
+
 	private void deploy(ServerLevel level, BlockState state, Object ship) {
-		level.setBlock(worldPosition, state.setValue(RetroChuteBlock.PACKED, false), Block.UPDATE_ALL);
+		getLevel().setBlock(worldPosition, state.setValue(RetroChuteBlock.PACKED, false), Block.UPDATE_ALL);
 		canopy = RetroCanopyEntity.deploy(level, ship, worldPosition, color, 0).getUUID();
 		deployed = true;
 		fastTicks = 0;

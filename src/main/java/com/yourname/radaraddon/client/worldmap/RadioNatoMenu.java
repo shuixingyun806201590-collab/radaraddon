@@ -67,6 +67,7 @@ public final class RadioNatoMenu {
     /** PL-014 R6：空地上"召唤队友机"→ 选机型；标记上"队友机打击"；召唤表末尾"解散我的队友机"。 */
     private static final int K_SUMMON = 14;
     private static final int K_SUMMON_TYPE = 15;
+    private static final int K_ARMOR_DROP = 19;
     private static final int K_AIRDROP = 18;
     private static final int K_SUPPORT_STRIKE = 16;
     private static final int K_SUPPORT_DISMISS = 17;
@@ -318,6 +319,7 @@ public final class RadioNatoMenu {
         for (int i = 0; i < labels.size(); i++) add(labels.get(i), K_SUMMON_TYPE, i);
         add("伞兵空投 ×" + com.yourname.radaraddon.radionet.AirdropCatalog.SEATS + " · "
                 + com.yourname.radaraddon.radionet.AirdropCatalog.cost(com.yourname.radaraddon.radionet.AirdropCatalog.SEATS) + "券", K_AIRDROP, 0);
+            add(com.yourname.radaraddon.radionet.AirdropCatalog.ARMOR_LABEL, K_ARMOR_DROP, 0);
         add("解散我的队友机", K_SUPPORT_DISMISS, 0);
         add("返回", K_BACK, 0);
         finishRows();
@@ -373,9 +375,9 @@ public final class RadioNatoMenu {
                 RadioNetChannel.sendToServer(RadioNetOpPacket.summon(radio, arg, wx, wy, wz));
                 close();
             }
-            case K_AIRDROP -> {
+            case K_AIRDROP, K_ARMOR_DROP -> {
                 RadioNetChannel.sendToServer(RadioNetOpPacket.airdrop(radio,
-                        com.yourname.radaraddon.radionet.AirdropCatalog.SEATS, wx, wy, wz));
+                        kind == K_ARMOR_DROP ? 0 : com.yourname.radaraddon.radionet.AirdropCatalog.SEATS, wx, wy, wz));
                 close();
             }
             case K_SUPPORT_STRIKE -> {
