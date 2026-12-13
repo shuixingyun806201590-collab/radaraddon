@@ -65,6 +65,21 @@ class Check{
  var kept = new VertexConsumer();
  cached.draw(pose,kept,33,13,.2f,.3f,.4f,1,view,projection);
  visible+=kept.n;
+ for (int a=0;a<36;a++){
+  var mv = new Matrix4f().translation(0,0,-30).rotateXYZ(a*.21f,a*.48f,a*.91f);
+  var eye = new Matrix4f(mv).invert().getTranslation(new Vector3f());
+  var actual = new VertexConsumer();cached.draw(pose,actual,33,13,.2f,.3f,.4f,1,mv,projection);
+  int k=0;
+  for(int i=0;i<opt.n;i+=4){
+   float[] v=opt.data.get(i);
+   float dot=(eye.x-v[0])*v[5]+(eye.y-v[1])*v[6]+(eye.z-v[2])*v[7];
+   boolean same=k<actual.n;
+   for(int h=0;same&&h<4;h++)same=java.util.Arrays.equals(opt.data.get(i+h),actual.data.get(k+h));
+   if(same)k+=4;
+   else if(dot>0.0001f)throw new AssertionError(label+" lost visible quad at "+a+" "+dot);
+  }
+  if(k!=actual.n)throw new AssertionError("order");
+ }
  for(var proj:new Matrix4f[]{projection,new Matrix4f(),new Matrix4f().perspective(1,1,100,1024)}){
   var check=new VertexConsumer();
   cached.draw(pose,check,33,13,.2f,.3f,.4f,1,new Matrix4f(),proj);

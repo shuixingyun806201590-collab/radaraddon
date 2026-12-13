@@ -4,6 +4,7 @@ import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL45.*;
 import com.yourname.radaraddon.client.perf.DynamicVertexUpload;
 class DynamicUploadCheck {
+ static boolean tracks;
  static final ByteBuffer data=ByteBuffer.allocateDirect(4<<20);
  static int shader(int type,String src){int s=glCreateShader(type);glShaderSource(s,"#version 330 core\n"+src);glCompileShader(s);if(glGetShaderi(s,GL_COMPILE_STATUS)==0)throw new Error(glGetShaderInfoLog(s));return s;}
  static long trial(int m,int bytes,int count){
@@ -11,9 +12,9 @@ class DynamicUploadCheck {
   glVertexAttribPointer(0,4,GL_FLOAT,false,16,0L);glEnableVertexAttribArray(0);
   glFinish();long start=System.nanoTime();
   for(int i=0;i<count;i++){
-   int size=bytes-((i*17)%13)*bytes/32;
+   int size=tracks ? bytes/(m+1) : bytes-((i*17)%13)*bytes/32;
    data.limit(size);data.putInt(8,i);
-   if(m==0 || !DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW))
+   if((!tracks && m==0) || !DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW))
     glBufferData(GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW);
    glDrawArrays(GL_TRIANGLES,0,size/16);
   }
@@ -45,7 +46,9 @@ class DynamicUploadCheck {
   System.out.println("Readback and guards passed. Median ns per upload + draw, bound vs selected");
   glBindVertexArray(glGenVertexArrays());int p=glCreateProgram();glAttachShader(p,shader(GL_VERTEX_SHADER,"layout(location=0) in vec4 v;void main(){gl_Position=v;}"));glAttachShader(p,shader(GL_FRAGMENT_SHADER,"out vec4 col;void main(){col=vec4(1);}"));glLinkProgram(p);glUseProgram(p);
   glEnable(GL_RASTERIZER_DISCARD);
-  for(int size:new int[]{256,4096,32768,131072,393216,524288,1048576,2097152}){
+  tracks=args.length>0 && args[0].equals("--tracks");
+  if(tracks)System.out.println("Track bytes before culling, then ns for full vs half payload. Same upload path.");
+  for(int size:tracks ? new int[]{3456,55296,110592,221184,442368,884736} : new int[]{256,4096,32768,131072,393216,524288,1048576,2097152}){
    int n=Math.min(4000,Math.max(24,16777216/size));
    long[][] samples=new long[2][11];
    for(int j=-4;j<11;j++)for(int k=0;k<2;k++){int m=(k+j+4)%2;long t=trial(m,size,n);if(j>=0)samples[m][j]=t;}
