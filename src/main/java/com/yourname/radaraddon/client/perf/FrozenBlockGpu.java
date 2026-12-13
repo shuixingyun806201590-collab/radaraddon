@@ -1,0 +1,102 @@
+package com.yourname.radaraddon.client.perf;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.*;
+import com.yourname.radaraddon.RadarAddonMod;
+import java.io.IOException;
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.*;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RegisterShadersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** Immutable cutout geometry only. A weak owner allows cleanup on the render thread. */
+@Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
+public final class FrozenBlockGpu {
+    private static final boolean OFF=Boolean.getBoolean("radaraddon.disableFrozenGpu");
+    private static ShaderInstance shader;
+    private static final ArrayList<FrozenBlockGpu> resident=new ArrayList<>();
+    private static long bytes, nextCheck;
+    private final WeakReference<FrozenVertices> owner;
+    private final VertexBuffer vbo;
+    private final int size;
+    private final ShaderInstance generation;
+
+    @SubscribeEvent public static void register(RegisterShadersEvent event) {
+        shader=null;
+        if(OFF)return;
+        try {
+            event.registerShader(new ShaderInstance(event.getResourceProvider(),
+                    new ResourceLocation("radaraddon","frozen_blocks"),DefaultVertexFormat.NEW_ENTITY), loaded -> shader=loaded);
+        } catch(IOException | RuntimeException error) {
+            RadarAddonMod.LOGGER.warn("[FrozenMesh] shader unavailable, using CPU batches",error);
+        }
+    }
+
+    private FrozenBlockGpu(FrozenVertices vertices, VertexBuffer vbo){
+        owner=new WeakReference<>(vertices);
+        this.vbo=vbo;
+        generation=shader;
+        size=vertices.count()*FrozenVertices.STRIDE;
+    }
+
+    public static void collect(boolean all){
+        if(resident.isEmpty())return;
+        long now=System.nanoTime();
+        if(!all && now<nextCheck)return;
+        nextCheck=now+2_000_000_000L;
+        for(int i=resident.size()-1;i>=0;i--){
+            var entry=resident.get(i);
+            if(all || entry.generation!=shader || entry.owner.get()==null){
+                entry.vbo.close();
+                bytes-=entry.size;
+                resident.remove(i);
+            }
+        }
+    }
+
+    public static boolean available(int vertices){
+        return shader!=null && vertices>=256 && bytes+(long)vertices*FrozenVertices.STRIDE<=(32L<<20)
+                && shader.getUniform("LocalPose")!=null && shader.getUniform("LocalNormal")!=null
+                && shader.getUniform("OutsideLight")!=null;
+    }
+
+    /** Takes ownership of batch, including release via VertexBuffer.upload. */
+    public static FrozenBlockGpu upload(FrozenVertices vertices,BufferBuilder.RenderedBuffer batch){
+        VertexBuffer buffer=new VertexBuffer(VertexBuffer.Usage.STATIC);
+        try{
+            buffer.bind();
+            buffer.upload(batch);
+        }catch(RuntimeException e){
+            buffer.close();
+            throw e;
+        }finally{VertexBuffer.unbind();}
+        var handle=new FrozenBlockGpu(vertices,buffer);
+        bytes+=handle.size;
+        resident.add(handle);
+        return handle;
+    }
+
+    public boolean draw(PoseStack.Pose pose,MultiBufferSource source,int light){
+        if(generation!=shader || vbo.isInvalid() || source!=Minecraft.getInstance().renderBuffers().bufferSource())return false;
+        var layer=Sheets.cutoutBlockSheet();
+        var previous=RenderSystem.getShader();
+        layer.setupRenderState();
+        try{
+            shader.getUniform("LocalPose").set(pose.pose());
+            shader.getUniform("LocalNormal").set(pose.normal());
+            shader.getUniform("OutsideLight").set(light&65535,light>>>16);
+            vbo.bind();
+            vbo.drawWithShader(RenderSystem.getModelViewMatrix(),RenderSystem.getProjectionMatrix(),shader);
+            return true;
+        }finally{
+            VertexBuffer.unbind();
+            layer.clearRenderState();
+            RenderSystem.setShader(()->previous);
+        }
+    }
+}
