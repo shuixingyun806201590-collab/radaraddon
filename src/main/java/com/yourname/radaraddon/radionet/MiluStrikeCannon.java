@@ -4,7 +4,6 @@ import com.yourname.radaraddon.BreadMissileVsSafety;
 import com.yourname.radaraddon.WeaponFlightChunkSupport;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -30,7 +29,14 @@ public final class MiluStrikeCannon {
     }
 
     public static boolean launch(ServerLevel sl, MiluStrikeJob job, MiluStrikeAmmo ammo,
-                                 Entity spawned, Vec3 from, Vec3 hit, @Nullable ServerPlayer owner, Vec3 vel) {
+                                 Entity spawned, Vec3 from, Vec3 hit, @Nullable Entity owner, Vec3 vel) {
+        return launch(sl, job, ammo, spawned, from, hit, owner, vel, null);
+    }
+
+    /** The optional gate runs after setup but before launch hooks or entity insertion. */
+    public static boolean launch(ServerLevel sl, MiluStrikeJob job, MiluStrikeAmmo ammo,
+                                 Entity spawned, Vec3 from, Vec3 hit, @Nullable Entity owner, Vec3 vel,
+                                 @Nullable java.util.function.Predicate<Entity> beforeSpawn) {
         if (sl == null || spawned == null || from == null || hit == null || vel == null) return false;
         spawned.setPos(from.x, from.y, from.z);
         spawned.setNoGravity(false);
@@ -47,8 +53,9 @@ public final class MiluStrikeCannon {
             p.setOwner(owner);
         }
         MiluStrikeOps.stamp(spawned, job, ammo, hit);
+        if (beforeSpawn != null && !beforeSpawn.test(spawned)) return false;
         BreadMissileVsSafety.rememberLaunchContext(spawned);
-        sl.addFreshEntity(spawned);
+        if (!sl.addFreshEntity(spawned)) return false;
         WeaponFlightChunkSupport.pulse(sl, spawned);
         return true;
     }

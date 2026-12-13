@@ -9,6 +9,8 @@ package com.yourname.radaraddon.campaign.soldier;
 public final class SoldierSquad {
     public static final int CONTACT = 60, BOUND = 100;
     public final int id, town;
+    /** Explicit server-side roster provenance; ordinary squads and look-alike names never gain support access. */
+    public boolean motorized;
     public int objective = -1, ordered = -1;
     public double goalX, goalZ;
     public long lastContact = Long.MIN_VALUE / 2, lastPick = Long.MIN_VALUE / 2;

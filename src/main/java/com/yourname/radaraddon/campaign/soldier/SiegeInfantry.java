@@ -643,7 +643,8 @@ public final class SiegeInfantry {
         s.town = o.town;
         s.squad = squad;
         s.member = i;
-        SQUADS.computeIfAbsent(squad, id -> new SoldierSquad(id, o.town, o.sector, o.x, o.z));
+        SoldierSquad spawnedSquad = SQUADS.computeIfAbsent(squad, id -> new SoldierSquad(id, o.town, o.sector, o.x, o.z));
+        spawnedSquad.motorized = motor;
         s.goalX = o.x + off[0];
         s.goalZ = o.z + off[1];
         s.hasGoal = true;
@@ -768,12 +769,12 @@ public final class SiegeInfantry {
             return "§a已清理摩托化测试班，移除 "+alive+" 名存活士兵";
         }
         if ("status".equals(action)) {
-            if (alive==0) return "当前没有存活的摩托化测试兵";
+            if (alive==0) return "当前没有存活的摩托化测试兵；" + MotorArtillery.status(l);
             Map<String,Integer> roles=new java.util.LinkedHashMap<>();
             for (SiegeSoldier s:of(MOTOR_TEST)) if (s.isAlive()) roles.merge(MotorSquad.label(s.member,s.roleId()),1,Integer::sum);
             var names=new java.util.StringJoiner("  ");
             roles.forEach((name,n)->names.add(name+" ×"+n));
-            return "摩托化测试班 "+alive+"/"+MotorSquad.SIZE+"  "+names;
+            return "摩托化测试班 "+alive+"/"+MotorSquad.SIZE+"  "+names+"；"+MotorArtillery.status(l);
         }
         if (alive>0) return "§c已有测试班，剩余 "+alive+" 人。先执行 /campaign siege motorized clear";
         if (!player.isAlive() || player.isPassenger() || !SoldierWhere.inWorld(player.getX(),player.getZ()))
@@ -952,6 +953,7 @@ public final class SiegeInfantry {
 
     /** Discards every soldier of the town (taken, siege over, town gone) and forgets it. */
     public static void clear(int town) {
+        MotorArtillery.cancelTown(town);
         SEEN.remove(town);
         SEARCH.remove(town);
         SQUADS.values().removeIf(q -> q.town == town);
