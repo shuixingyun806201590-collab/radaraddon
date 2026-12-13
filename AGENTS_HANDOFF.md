@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex 自动低帧记录与动画预算，combat-client，client/perf、MixinSpriteInterpolation、MixinTextureAtlasPacing、注册表。
+- Codex [自动低帧与动画预算](工作经验/lessons/pace8.md) 385f5e9e40b9 已覆盖海猴 BEFFA669，旧包 3BCFB28A 已备份，70/30 实机待验。
 - Codex [峰值帧稳](工作经验/lessons/pace8.md) cace25b03306 海猴 3BCFB28A，实例 GC 设为 Java21 分代 ZGC，重启核对与 70/30 实机待验。
 - Codex [帧稳](工作经验/lessons/render-pacing.md) 326e89f9acf1 已覆盖海猴 4BE23BD0，旧包 4ED2F976 已备份，实机待验。
 - Codex integrate-track-20261213 [混合材质缓存](工作经验/lessons/mixed-frozen.md) c21a39eb2d60 含扩城与快照修复，已覆盖海猴 4ED2F976，实机待验。
