@@ -242,6 +242,7 @@
         "client.MixinRestingItems",
         "client.MixinItemDrawTrace",
         "client.MixinDynamicVertexUpload",
+        "client.MixinLargeQuadDraw",
         "client.MixinSpriteInterpolation",
         "client.MixinParticleAircLight",
         "client.MixinEntityRendererAircLight",
