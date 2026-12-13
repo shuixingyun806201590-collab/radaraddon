@@ -12,7 +12,7 @@
     "src/main/java/com/yourname/radaraddon/bread/block/entity/HeavymachinegunBlockEntity.java": "a4e8a392acccb2216274a71b373584ad2fa3a4c57f734054260ebb1bebd1fc18",
     "src/main/java/com/yourname/radaraddon/bread/block/entity/Heavymachinegun2BlockEntity.java": "1aa9d993cad22e1357d065607b3891143a93bdab6d30ec6a7f9139a68853ef75",
     "src/main/java/com/yourname/radaraddon/bread/block/entity/Heavymachinegun3BlockEntity.java": "0808305bd553ed8e9592717c78a6e2ec5822d45c2215bf41ca97960b02ca6478",
-    "src/main/java/com/yourname/radaraddon/bread/entity/BreadHmgSeatEntity.java": "f549466e756944e7499fbc4488758a11ecd49a54a9c16a6e0967ce0d6ad898e7",
+    "src/main/java/com/yourname/radaraddon/bread/entity/BreadHmgSeatEntity.java": "2f7c082ff85ea78e272923803a1d9674705f4a151a3948b3774c364c50ac3300",
     "src/main/java/com/yourname/radaraddon/bread/world/inventory/HeavymachinegunguiMenu.java": "295e837a4cf99e1ea9878c2bcbf1da19023cc16721fd03cdc645be7890ceec37",
     "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponAddress.java": "cc8280b5498ebc0d42a723852623900e1c810d8ea6c0d9fc12998c581c81e27f",
     "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponDevice.java": "f631091af4f564ff65ff18cab11ca4010beb44ebb9a2a75490e724b3ae76b2ac",
@@ -55,12 +55,22 @@
       "testExitCode": 1,
       "expectedAssertion": "save/load preserves in-progress reload timer",
       "behavioralCounterexample": true
+    },
+    {
+      "replacedProductionPath": "bread/entity/BreadHmgSeatEntity.java",
+      "immutableBaseline": "9cbde1855dd2cdbb6f7dd955442f375d5f6edfae",
+      "oldSourceSha256": "f549466e756944e7499fbc4488758a11ecd49a54a9c16a6e0967ce0d6ad898e7",
+      "oldGitBlobSha": "0a9b3255b771a2e4863d12a3d5887182b6750ec3",
+      "compileExitCode": 0,
+      "testExitCode": 1,
+      "expectedAssertion": "old empty seat cannot clear a newly mounted seat's operator",
+      "behavioralCounterexample": true
     }
   ],
   "jdk": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2",
   "engineBoundary": "Deterministic engine, shared bridge, registered block markers, and CBC acceptance facades; no engine or Create runtime behavior claimed",
-  "facadesSha256": "88260c1f64b0d112af8a85e71edc8e0569b98049e1c8e676c55017a58ac82db5",
-  "harnessSha256": "30ca5de7ce26b52112620fe5399ea1b7f952cc4002e8cd16448e9ad315a7b28e",
+  "facadesSha256": "0e3aa23f56ec0cfc7246d7f130a90d38c8620bb079f1c6c8725cc1b59eb89852",
+  "harnessSha256": "78d9ba72e1712005f401a25932f124449dd2c7fcf8f1b60f1557d0238ce8ab4b",
   "notValidated": [
     "Real Minecraft/Forge runtime",
     "Create and TAOV capture/flush/disassembly implementation",

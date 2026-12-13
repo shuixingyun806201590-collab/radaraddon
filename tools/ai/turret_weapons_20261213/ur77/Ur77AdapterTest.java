@@ -59,9 +59,15 @@ public final class Ur77AdapterTest {
 
     private static void acceptedFault(){
         reset();var level=new ServerLevel();var pos=new BlockPos(0,64,0);var be=place(level,pos,true);RackNativeFire.failEffects=true;level.failSounds=true;
+        var log=com.yourname.radaraddon.RadarAddonMod.LOGGER;log.warnings=0;log.failure=null;
         boolean accepted;try{accepted=LineChargeLauncherBlock.fire(level,pos,null);}catch(RuntimeException failure){accepted=false;}ok(accepted,"accepted native task retains success when optional feedback throws");only(level);
         ok(!loaded(level,pos)&&!loaded(level,pos.relative(Direction.EAST)),"throwing effects cannot preserve a free charge");ok(be.fireTick()==100,"throwing effects preserve launch cooldown");
         ok(!LineChargeLauncherBlock.fire(level,pos,null),"retry after effect exception cannot duplicate native line");ok(LineChargeSavedData.get(level).all().size()==1,"one admitted line after retry");
+        ok(log.warnings==1&&log.failure!=null&&log.failure.getStackTrace().length>0,"accepted feedback failure retains a full exception log");
+        ok(log.failure.getSuppressed().length==1,"both effect and sound failures remain inspectable in one log");
+        level.time=299;be.feedbackFailed(level,pos,new IllegalStateException("repeat"));ok(log.warnings==1,"feedback warnings are bounded per device for 200 ticks");
+        level.time=300;be.feedbackFailed(level,pos,new IllegalStateException("next"));ok(log.warnings==2,"feedback warning resumes after the interval");
+        level.time=50;be.feedbackFailed(level,pos,new IllegalStateException("clock rollback"));ok(log.warnings==3,"clock rollback does not permanently silence feedback diagnostics");
     }
 
     private static void movingIdentity(){

@@ -44,11 +44,11 @@
 9. 独立审查逐条结论、远端完整树/真实基线/生产blob一致，合线不覆盖其他会话；原机多人/专服/实际edited CBC和完整游戏验收单独列状态。
 
 ## 5 自检
-- [x] 已推源码与证据，提交：[0282fd5bd1ec061c9ad9e91ddc23b8ed670e5e31](https://github.com/shuixingyun806201590-collab/radaraddon/commit/0282fd5bd1ec061c9ad9e91ddc23b8ed670e5e31)；本轮候选再合入 0becd7f4687aaaa5a8e1953c3172afc05503582a 的最新机械化/步兵改动，保留双方语言条目和交接。生产文件86个，远端逐blob核对后交独立审查。
-- [x] 行为回归及旧源反例：桥 16287 + 18；HMG 147、模型 64；APS 26 场景 203；secondary 107 + 9 + 69；UR77 141、原状态机 69/0。HMG 3 个、APS 1 个、坦克入口 1 个、UR77 4 个未修改旧源均先编译再按预期失败；桥 3240 组姿态中旧 TAOV 在2700组复现偏差。APS另存发布前syncRounds旧状态重开缺口的真实复现，修复后新增断言通过。各 evidence 与 README 记录真实执行源、hash和边界。
-- [x] API/完整编译：112 个完整生产类 + Screen 的 10 个原文修改方法使用真实 MC 1.20.1/Forge/JDK 通过；Create/CBC/TAOV/部分同项目依赖只验来源固定的声明。真实 `reobfJar --offline --no-daemon` 在 Gradle 8.1.1 wrapper 下载失败（无缓存、Network is unreachable），BLOCKED；sealCores/运行 jar/部署/游戏 NOT_RUN，见 build-evidence。
+- [x] 已推源码与证据，提交：[0282fd5bd1ec061c9ad9e91ddc23b8ed670e5e31](https://github.com/shuixingyun806201590-collab/radaraddon/commit/0282fd5bd1ec061c9ad9e91ddc23b8ed670e5e31)；本轮候选再合入 0becd7f4687aaaa5a8e1953c3172afc05503582a 的最新机械化/步兵改动，保留双方语言条目和交接。首轮生产86个、280交付文件已全部远端blob核对；独立审查返修后生产91个，再并入8e4c3bb270fd8c4fe75fa5a67f4a92a24b314728的已合线步兵投掷任务，最终候选复核见§8。
+- [x] 行为回归及旧源反例：桥 16287 + 18，另17条真实上游/Forge运行侧契约；HMG 175、模型 64、原生RCWS分组34；APS 26 场景 203；secondary 107 + 9 + 69；UR77 146、原状态机 69/0。HMG 3个原始源及1个旧候选seat、RCWS原始Sim、APS原始Frame、坦克原始入口、UR77的4个旧源控制均编译后按预期行为失败；桥3240组姿态中旧TAOV在2700组复现偏差，原候选common注入被相同17项契约准确拒绝。APS另存发布前syncRounds旧状态重开缺口的真实复现。各 evidence 与 README 记录真实执行源、hash和边界。
+- [x] API/完整编译：最终117个完整生产类 + Screen的10个原文修改方法使用真实MC 1.20.1/Forge/JDK通过，包含完整RcwsRoundService/Sim/Round、StationKey及6个Mixin；Create/CBC/TAOV/部分同项目依赖只验来源固定的声明。真实 `reobfJar --offline --no-daemon` 在 Gradle 8.1.1 wrapper 下载失败（无缓存、Network is unreachable），BLOCKED；sealCores/运行 jar/部署/游戏 NOT_RUN，见 build-evidence。
 - [x] 存取/网络/静态生命周期：同 BE 唯一库存、MountedStorage 旧存迁移/失败回滚、脏 NBT、UUID/Level/船号/实例、scope恢复、卸载清理；协议 contraption_weapons=2、bread_mw=5、rcws=4；UR77 存档版本2向后兼容1，增加可选 entity UUID/local；AI 补弹CD在设备持久数据，APS保存仅恢复标记，不保存虚拟资源权限。
-- [x] 合线差异初查：当前整合线 0becd7f4687a 比基线前进5提交，生产交叠仅中英文语言资源，另有 HANDOFF 文本；机械化/步兵代码没有本轮改动。最终合并候选、远端 blob 与独立审查见§8，未经审查不合线。
+- [x] 合线差异初查：当前整合线 0becd7f4687a 比基线前进5提交，生产交叠仅中英文语言资源，另有 HANDOFF 文本；机械化/步兵代码没有本轮改动。后续8e4c3bb270fd的步兵投掷链与本轮无生产文件交集，交接仅保留双方条目。最终合并候选、远端blob与独立审查见§8，未经审查不合线。
 
 ## 6 结果
 实现及定向自检完成，源码已交付，候选包含最新整合线，独立审查进行中；无部署结论。
@@ -61,8 +61,10 @@
 
 证据根目录：`tools/ai/turret_weapons_20261213/`；技术经验已更新 TK-010。实机验收仍须覆盖实际 edited CBC/TAOV/VS、多朝向单/双炮、胶捕获/右键/操作座、移动拦截/射击、存档拆装、专服客户同步。
 
+独立审查返修已实现五项：客户端独有`handleBlockChange`移出common Mixin；旧HMG座位按当前真实占用关系清理，保护同tick新座位；原生RCWS按UUID/local完整键分组，保留旧long调用兼容，两远距短轨迹不再并成巨型查询盒；UR77可选反馈异常按设备限频记录完整堆栈且保持真实发射成功；绿色模型新路径只捕获RuntimeException并保留堆栈。对应真实旧源/旧候选反例与修后结果在上述目录，最终远端复审见§8。
+
 ## 7 风险与未知
 真实edited CBC/TAOV运行、库存捕获与客户端同源需要专项验证；上游源码和历史卡不能代替实机。原交接已超预算，本轮只维护自己的短条目。
 
 ## 8 独立审查
-待审。
+首轮候选 `9cbde1855dd2cdbb6f7dd955442f375d5f6edfae` 已由未参与实现的 `/root/turret_independent_review` 及两名独立子审查。结论：**修后合，当前未放行**。确认专服 common Mixin 注入 client-only 方法的阻断，以及旧HMG座椅撤销新操作者、移动RCWS按local串查询分组、UR77空catch与新增模型日志四项局部问题；root负责修，主审待具体修复提交复审。[完整独立报告](../reviews/2026-12-13-turret-weapons-review.md) 含逐条9项、真实反例、独立复跑和原包未验证边界。

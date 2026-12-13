@@ -1,0 +1,43 @@
+{
+  "status": "PASS",
+  "productionSources": {
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsStationKey.java": "6d66c563a2c32c82d6a5986037e762377d91d8999dada8806e9145bf46a38479",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsRound.java": "d1aaec507d9ea312946847c55057f28ec140def302782e5c31cecc7e817e9b96",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsRoundSim.java": "b1c52b9e6c32ce73d915ed96a974bd69b65df4ccfb6998fda208e5737b478f82",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsBallistics.java": "00e915be8256fac70802ea6ed661fc1083b33e1d21cf206453ffcf3870b2c09e",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsStationBlockEntity.java": "5ec2476a84863c36b9104b3a229a43a02b3ef0dacea95e32d12d2b9d42e80dc5"
+  },
+  "completeProductionFiles": [
+    "rcws/RcwsStationKey.java",
+    "rcws/RcwsRound.java",
+    "rcws/RcwsRoundSim.java",
+    "rcws/RcwsBallistics.java"
+  ],
+  "extractedMethod": {
+    "file": "rcws/RcwsStationBlockEntity.java",
+    "declaration": "public RcwsStationKey roundSource()",
+    "sha256": "eb2353ea15dce3e3dd79bdabe78a194fb92836e37b0ecaeef7af229d496d841e"
+  },
+  "unchangedDuringExecution": true,
+  "currentCompileExitCode": 0,
+  "currentTestExitCode": 0,
+  "baselineControl": {
+    "replacedProductionPath": "src/main/java/com/yourname/radaraddon/rcws/RcwsRoundSim.java",
+    "immutableBaseline": "863789e6b86a354ce432184222c224ae12f94d29",
+    "oldGitBlobSha": "08989f19ef6abb0f0c44e6df6556bff2d3742771",
+    "oldSourceSha256": "5335c63cf095875abf6ec3f93758e73b14bf0907adc31997f78c1a4b0467eb93",
+    "compileExitCode": 0,
+    "testExitCode": 1,
+    "expectedAssertion": "same local cell on distant contraptions stays in two narrow query corridors",
+    "behavioralCounterexample": true
+  },
+  "jdk": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2",
+  "harnessSha256": "e3e6f0550c8ddfff70d269159d4c61c43957ab193f38973eecf15d9abdec15dd",
+  "runnerSha256": "bfe199fd91f87201cb576f9d5130d6c3eccf1eea30df49b1c3e12d5e204b0c32",
+  "boundary": "Only packed position values and external ContraptionWeapons.byBE lookup are fixtures; grouping and motion use full production sources.",
+  "notValidated": [
+    "Actual ServerLevel living-entity traversal or tick CPU time",
+    "Complete RcwsRoundService execution",
+    "Native Minecraft/Create/TAOV/VS runtime or network transport"
+  ]
+}

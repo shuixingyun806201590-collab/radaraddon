@@ -1,0 +1,11 @@
+{
+  "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "path": "src/main/java/com/yourname/radaraddon/sfx/hit/HitSfxKind.java",
+  "content": "package com.yourname.radaraddon.sfx.hit;\n\n/** SFX-HIT-1: what kind of sound an impact / pass makes. Wire id = ordinal (keep the order; protocol hitsfx 1). */\npublic enum HitSfxKind {\n\tRICOCHET, PENETRATE, NONPEN, SURFACE, FLYBY_SUB, FLYBY_SUPER;\n\n\tpublic boolean flyby() { return this == FLYBY_SUB || this == FLYBY_SUPER; }\n\n\t/** Larger = more important when the throttle has to drop events. */\n\tpublic int priority() {\n\t\tswitch (this) {\n\t\t\tcase PENETRATE: return 5;\n\t\t\tcase RICOCHET: return 4;\n\t\t\tcase NONPEN: return 3;\n\t\t\tcase FLYBY_SUPER: return 2;\n\t\t\tcase FLYBY_SUB: return 1;\n\t\t\tdefault: return 0;\n\t\t}\n\t}\n\n\tpublic static HitSfxKind byId(int id) {\n\t\tHitSfxKind[] v = values();\n\t\treturn id >= 0 && id < v.length ? v[id] : null;\n\t}\n}\n",
+  "encoding": "utf-8",
+  "sha": "ecace5c63e588abd840b56b59c8ffa6f8fc00999",
+  "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/863789e6b86a354ce432184222c224ae12f94d29/src/main/java/com/yourname/radaraddon/sfx/hit/HitSfxKind.java",
+  "display_title": "HitSfxKind.java"
+}
+

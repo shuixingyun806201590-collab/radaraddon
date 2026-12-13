@@ -1,7 +1,7 @@
 {
   "status": "PASS",
   "productionFile": "src/main/java/com/yourname/radaraddon/client/RcwsGroupedModel.java",
-  "sourceSha256": "7fdcc6c8abdcc76b3bb4da64fabdcb13b0b831358a2546ab5dd07e086ca97514",
+  "sourceSha256": "99f5ac4d433ef1323d7876e8669a9243db8fc1ff8546cd2d65507a4d3d040efb",
   "extractedMethods": [
     {
       "declaration": "static JsonArray[] legacyParts(JsonObject root)",

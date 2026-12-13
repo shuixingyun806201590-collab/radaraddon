@@ -57,6 +57,22 @@ def main():
         counterexamples.append({'replacedProductionPath':filename,'immutableBaseline':'863789e6b86a354ce432184222c224ae12f94d29','oldSourceSha256':digest(old),'oldGitBlobSha':hashlib.sha1(('blob '+str(old.stat().st_size)+'\0').encode()+old.read_bytes()).hexdigest(),'compileExitCode':compile_code,'testExitCode':failed,'expectedAssertion':expected,'behavioralCounterexample':valid})
         print(('PASS' if valid else 'FAIL')+' old-source counterexample '+case)
         if not valid:print(output);raise SystemExit('Old code did not fail the expected assertion')
+    # Independent review found a stale-seat cleanup race in the first delivered candidate.
+    # Keep that exact whole production file as a reproducible behavioral control as well.
+    seat_record=json.loads((HERE/'seat-review-baseline.json').read_text())
+    seat_bytes=seat_record['content'].encode('utf-8')
+    seat_blob=hashlib.sha1(('blob '+str(len(seat_bytes))+'\0').encode()+seat_bytes).hexdigest()
+    if seat_blob!=seat_record['sha'] or seat_record['baseline']!='9cbde1855dd2cdbb6f7dd955442f375d5f6edfae':
+        raise SystemExit('Seat review control does not match the exact delivered candidate')
+    old_seat=HERE/'build/review-control/BreadHmgSeatEntity.java';old_seat.parent.mkdir(parents=True,exist_ok=True);old_seat.write_bytes(seat_bytes)
+    filename='bread/entity/BreadHmgSeatEntity.java';case='seat-race';expected="old empty seat cannot clear a newly mounted seat's operator"
+    classes,compile_code,compile_log=build(javac,'baseline-'+case,(filename,old_seat));(evidence/('compile-baseline-'+case+'.log')).write_text(compile_log)
+    if compile_code:print(compile_log);raise SystemExit('Old seat source must compile before it is a behavioral counterexample')
+    failed,output=run([str(java),'-cp',str(classes),'tests.HmgBehaviorTest',case]);(evidence/('behavior-baseline-'+case+'.log')).write_text(output)
+    valid=failed!=0 and expected in output
+    counterexamples.append({'replacedProductionPath':filename,'immutableBaseline':seat_record['baseline'],'oldSourceSha256':digest(old_seat),'oldGitBlobSha':seat_blob,'compileExitCode':compile_code,'testExitCode':failed,'expectedAssertion':expected,'behavioralCounterexample':valid})
+    print(('PASS' if valid else 'FAIL')+' delivered-source counterexample '+case)
+    if not valid:print(output);raise SystemExit('Delivered seat source did not fail the expected assertion')
     unchanged=all(digest(BASE/p)==h for p,h in before.items())
     result={'status':'PASS' if unchanged else 'SOURCE_CHANGED_DURING_TEST','productionSources':{'src/main/java/com/yourname/radaraddon/'+p:h for p,h in before.items()},'completeProductionFileCount':len(PRODUCTION),'currentTestExitCode':code,'unchangedDuringExecution':unchanged,'counterexamples':counterexamples,'jdk':str(args.jdk),'engineBoundary':'Deterministic engine, shared bridge, registered block markers, and CBC acceptance facades; no engine or Create runtime behavior claimed','facadesSha256':digest(HERE/'facades.py'),'harnessSha256':digest(HERE/'HmgBehaviorTest.java'),'notValidated':['Real Minecraft/Forge runtime','Create and TAOV capture/flush/disassembly implementation','Real CBC projectile constructor and addFreshEntity integration','Native UI/OpenGL/game rendering','Network transport timing','Native multiplayer or save-directory I/O']}
     (evidence/'behavior-result.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')

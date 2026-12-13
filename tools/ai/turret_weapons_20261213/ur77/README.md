@@ -1,6 +1,8 @@
 # UR77 native launcher and tank AI verification
 
-Current production adapter result: **141 assertions passed**, **four old-source behavioral counterexamples**, followed by **69 native state-machine assertions passed / 0 failed**. The adapter build includes 36 complete production files (20 inherited HMG/RCWS dependencies, 13 line-charge classes, and three AI classes) and **six exact extracted `LineChargeServer` methods**: `exitOf`, `launchPose`, `finite`, `fire`, `tether`, and `launcherRemoved`. The server's Forge tick/event/network shell is not executed by this suite.
+Current production adapter result: **146 assertions passed**, **four old-source behavioral counterexamples**, followed by **69 native state-machine assertions passed / 0 failed**. The adapter build includes 36 complete production files (20 inherited HMG/RCWS dependencies, 13 line-charge classes, and three AI classes) and **six exact extracted `LineChargeServer` methods**: `exitOf`, `launchPose`, `finite`, `fire`, `tether`, and `launcherRemoved`. The server's Forge tick/event/network shell is not executed by this suite.
+
+Independent review added diagnostic assertions: an accepted line keeps its committed ammunition/cooldown and success result when both optional effects fail; their original exceptions are logged together with a full primary stack and suppressed secondary exception. A nonpersistent per-BE 200-tick warning throttle bounds repeats and recovers after clock rollback. No static world map or resource authority is introduced by diagnostics.
 
 ## Baseline and reproduction
 

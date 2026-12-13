@@ -1,0 +1,15 @@
+{
+  "command": [
+    "bash",
+    "./gradlew",
+    "reobfJar",
+    "--offline"
+  ],
+  "exitCode": 1,
+  "elapsedSeconds": 0.212,
+  "stage": "wrapper bootstrap",
+  "reobfJar": "NOT_RUN",
+  "sealCores": "NOT_RUN",
+  "deployment": "NOT_RUN",
+  "limit": "No original Windows dependency library or game installation"
+}

@@ -4,9 +4,9 @@
 
 执行：`/root/turret_chain_audit`。基线：`863789e6b86a354ce432184222c224ae12f94d29`。本目录及公共桥源码已完成本轮实现和自检，交 root 安排未参与实现的独立审查。未提交远端，未制作或部署运行 jar。
 
-生产文件清单和 SHA-256 在 `files.json`。共 19 个公共桥类、5 个 Mixin、新增 5 条 Mixin 配置。HMG、APS、UR77、RCWS 内部和 AI 文件由其他 owner 负责。
+生产文件清单和 SHA-256 在 `files.json`。独立审查返修后共 19 个公共桥类、6 个 Mixin、新增6条Mixin配置。HMG、APS、UR77、RCWS内部和AI文件由其他owner负责。
 
-`src/main/resources/mixins.radaraddon.json` 在稀疏树中显示为 untracked，但远端已有；其原始 **Git blob 为 `a5c77115f99f7ab50853cb91c2f82beee6f62d67`**。不可将其当作原仓库的新配置文件。仅在 common 列表加 4 项、client 列表加 1 项。
+`src/main/resources/mixins.radaraddon.json` 在稀疏树中显示为 untracked，但远端已有；其原始 **Git blob 为 `a5c77115f99f7ab50853cb91c2f82beee6f62d67`**。不可将其当作原仓库的新配置文件。仅在common列表加4项、client列表加2项；Create仅客户端存在的`handleBlockChange`不得成为common强制注入目标。
 
 以下读取用文件已经恢复为精确基线字节，不属于修改交付：
 

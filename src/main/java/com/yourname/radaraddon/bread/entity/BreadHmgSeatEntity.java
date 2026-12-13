@@ -44,7 +44,13 @@ public class BreadHmgSeatEntity extends Entity implements IEntityAdditionalSpawn
         BlockEntity block=weapon();
         boolean present=block instanceof BreadHmgGun&&!block.isRemoved()&&block.getBlockState().getBlock() instanceof BreadHmgBlock;
         if(!level().isClientSide&&(getPassengers().isEmpty()||!present)) {
-            if(block instanceof BreadHmgGun g) {g.setOperator(null);g.setTriggerUntil(Long.MIN_VALUE);}
+            if(block instanceof BreadHmgGun g) {
+                var operator=g.operator()==null?null:level().getPlayerByUUID(g.operator());
+                boolean claimed=present&&operator!=null&&operator.getVehicle() instanceof BreadHmgSeatEntity seat
+                        &&!seat.isRemoved()&&seat.weapon()==block;
+                // A replacement seat may already own this gun before its empty predecessor ticks.
+                if(!claimed) {g.setOperator(null);g.setTriggerUntil(Long.MIN_VALUE);}
+            }
             discard();return;
         }
         if(!present)return;

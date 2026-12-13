@@ -1,5 +1,5 @@
 Exception in thread "main" java.lang.AssertionError: native line starts at captured world exit expected=22.5 actual=110005.0
 	at com.yourname.radaraddon.linecharge.Ur77AdapterTest.ok(Ur77AdapterTest.java:27)
 	at com.yourname.radaraddon.linecharge.Ur77AdapterTest.near(Ur77AdapterTest.java:28)
-	at com.yourname.radaraddon.linecharge.Ur77AdapterTest.movingIdentity(Ur77AdapterTest.java:76)
-	at com.yourname.radaraddon.linecharge.Ur77AdapterTest.main(Ur77AdapterTest.java:113)
+	at com.yourname.radaraddon.linecharge.Ur77AdapterTest.movingIdentity(Ur77AdapterTest.java:82)
+	at com.yourname.radaraddon.linecharge.Ur77AdapterTest.main(Ur77AdapterTest.java:119)

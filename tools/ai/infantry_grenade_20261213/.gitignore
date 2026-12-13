@@ -1,0 +1,7 @@
+build*/
+__pycache__/
+*.class
+*.pyc
+
+# Test and build logs are task evidence, including recorded failures.
+!*/evidence/*.log

@@ -19,6 +19,7 @@ public final class RcwsRound {
     public final long ownShip;
     public final UUID owner;
     public final long stationKey;
+    public final RcwsStationKey sourceKey;
     public double traveled;
     public boolean inBand;
     public double best = 99.0;
@@ -30,6 +31,11 @@ public final class RcwsRound {
 
     public RcwsRound(int id, byte weapon, String dim, RcwsBallistics.Vec3d pos, RcwsBallistics.Vec3d velMps,
                      boolean prox, long ownShip, UUID owner, long stationKey) {
+        this(id,weapon,dim,pos,velMps,prox,ownShip,owner,new RcwsStationKey(null,stationKey));
+    }
+
+    public RcwsRound(int id, byte weapon, String dim, RcwsBallistics.Vec3d pos, RcwsBallistics.Vec3d velMps,
+                     boolean prox, long ownShip, UUID owner, RcwsStationKey sourceKey) {
         this.id = id;
         this.weapon = weapon;
         this.dim = dim;
@@ -38,7 +44,8 @@ public final class RcwsRound {
         this.prox = prox;
         this.ownShip = ownShip;
         this.owner = owner;
-        this.stationKey = stationKey;
+        this.sourceKey = java.util.Objects.requireNonNull(sourceKey);
+        this.stationKey = sourceKey.position(); // Preserve the legacy long field for existing readers.
     }
 
     public RcwsBallistics.Spec spec() {

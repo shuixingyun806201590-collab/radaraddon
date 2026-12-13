@@ -473,6 +473,12 @@ public class RcwsStationBlockEntity extends BlockEntity {
         sync();
     }
 
+    public RcwsStationKey roundSource() {
+        var mount = com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.byBE(this);
+        return mount == null ? new RcwsStationKey(null, getBlockPos().asLong())
+                : new RcwsStationKey(mount.address().entityUuid(), mount.local().asLong());
+    }
+
     public void fireGun(ServerLevel level, @Nullable ServerPlayer owner) {
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
         long now = level.getGameTime();
@@ -527,7 +533,7 @@ public class RcwsStationBlockEntity extends BlockEntity {
             }
             gunAmmo--;
             if (!RcwsRoundService.launch(level, from, dir, true, false, ownShip(level),
-                    owner == null ? null : owner.getUUID(), getBlockPos().asLong())) {
+                    owner == null ? null : owner.getUUID(), roundSource())) {
                 gunAmmo++;
                 if (owner != null) {
                     owner.displayClientMessage(net.minecraft.network.chat.Component.literal("§e弹道饱和"), true);

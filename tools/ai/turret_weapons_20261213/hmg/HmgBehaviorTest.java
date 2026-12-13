@@ -138,6 +138,35 @@ public final class HmgBehaviorTest {
             eq(station.gunAmmo(),37,"occupied station retains its real rounds");eq(player.held.getCount(),2,"occupied station consumes no box");
         }
     }
+    /** Independent review: the retired seat must not revoke a later operator of this exact gun. */
+    static void seatReplacement() {
+        for(boolean moving:new boolean[]{false,true})for(boolean samePlayer:new boolean[]{false,true}) {
+            reset();var level=new ServerLevel();var gun=gun(level,new BlockPos(4,2,7));
+            var mount=moving?mounted(level,gun):null;
+            if(!moving){level.bes.put(gun.getBlockPos(),gun);level.states.put(gun.getBlockPos(),gun.getBlockState());}
+            var address=moving?mount.original():gun.getBlockPos();
+            var oldPlayer=new ServerPlayer(level);
+            Vec3 point=moving?ContraptionWeapons.call(mount,()->BreadHmgControl.seatPoint(level,address)):BreadHmgControl.seatPoint(level,address);
+            oldPlayer.setPos(point.x,point.y,point.z);
+            if(moving)ContraptionWeapons.run(mount,()->BreadHmgControl.mount(oldPlayer,address));else BreadHmgControl.mount(oldPlayer,address);
+            var old=(BreadHmgSeatEntity)oldPlayer.getVehicle();
+            old.passengers.clear();oldPlayer.vehicle=null;
+            var player=samePlayer?oldPlayer:new ServerPlayer(level);player.setPos(point.x,point.y,point.z);
+            if(moving)ContraptionWeapons.run(mount,()->BreadHmgControl.mount(player,address));else BreadHmgControl.mount(player,address);
+            var current=(BreadHmgSeatEntity)player.getVehicle();
+            yes(current!=old&&player.getUUID().equals(gun.operator()),"new actual seat owns operator before old empty seat tick");
+            BreadHmgControl.trigger(player,address,true);long held=gun.triggerUntil();
+            old.tick();
+            yes(old.isRemoved()&&player.getVehicle()==current,"empty old seat is removed without dismounting replacement");
+            yes(player.getUUID().equals(gun.operator()),"old empty seat cannot clear a newly mounted seat's operator");
+            eq(gun.triggerUntil(),held,"old empty seat cannot clear the replacement's active trigger");
+            level.time++;BreadHmgControl.trigger(player,address,true);
+            eq(gun.triggerUntil(),level.time+BreadHmgRules.TRIGGER_HOLD_TICKS,"new actual seat remains authorized after old cleanup");
+            current.passengers.clear();player.vehicle=null;current.tick();
+            yes(gun.operator()==null,"normal last-seat exit still clears the operator");
+            eq(gun.triggerUntil(),Long.MIN_VALUE,"normal last-seat exit clears the held trigger");
+        }
+    }
     public static void main(String[] args) {
         String test=args.length==0?"all":args[0];
         if(test.equals("all")||test.equals("fire"))ammoAndReceipts();
@@ -147,6 +176,7 @@ public final class HmgBehaviorTest {
         if(test.equals("all")||test.equals("menu"))menuAndDevice();
         if(test.equals("all")||test.equals("geometry"))legacyGeometry();
         if(test.equals("all")||test.equals("station-ammo"))stationAmmoInteractions();
+        if(test.equals("all")||test.equals("seat-race"))seatReplacement();
         System.out.println("PASS "+test+" "+assertions+" assertions; production methods executed, engine/Create/CBC boundaries are deterministic facades");
     }
 }

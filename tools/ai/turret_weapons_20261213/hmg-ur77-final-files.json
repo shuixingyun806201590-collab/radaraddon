@@ -12,11 +12,11 @@
     "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgContraptionDevice.java": "4c5086a4d3275d3be62a11ec73766078df60dc81eefe3b1a4bdedffdd2c04c26",
     "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgFire.java": "b142d4065d70a2b2d09f67a44a97abd1d8ecb9bd48776e2c297b39eec2a4696b",
     "src/main/java/com/yourname/radaraddon/bread/block/entity/HeavymachinegunBlockEntity.java": "a4e8a392acccb2216274a71b373584ad2fa3a4c57f734054260ebb1bebd1fc18",
-    "src/main/java/com/yourname/radaraddon/bread/entity/BreadHmgSeatEntity.java": "f549466e756944e7499fbc4488758a11ecd49a54a9c16a6e0967ce0d6ad898e7",
+    "src/main/java/com/yourname/radaraddon/bread/entity/BreadHmgSeatEntity.java": "2f7c082ff85ea78e272923803a1d9674705f4a151a3948b3774c364c50ac3300",
     "src/main/java/com/yourname/radaraddon/bread/init/BreadStaticBlocks.java": "0b59c9b7b2aaf51f96c75f866bd1dbd51e5900ef8e8a47c6c70651954b2af005",
     "src/main/java/com/yourname/radaraddon/bread/network/BreadHmgNetwork.java": "5c410810c9143d20f8ad2c652af5c664f2e623c1560d7beb7702eca0eb253cfe",
     "src/main/java/com/yourname/radaraddon/bread/world/inventory/HeavymachinegunguiMenu.java": "295e837a4cf99e1ea9878c2bcbf1da19023cc16721fd03cdc645be7890ceec37",
-    "src/main/java/com/yourname/radaraddon/client/RcwsGroupedModel.java": "7fdcc6c8abdcc76b3bb4da64fabdcb13b0b831358a2546ab5dd07e086ca97514",
+    "src/main/java/com/yourname/radaraddon/client/RcwsGroupedModel.java": "99f5ac4d433ef1323d7876e8669a9243db8fc1ff8546cd2d65507a4d3d040efb",
     "src/main/java/com/yourname/radaraddon/client/RcwsStationRenderer.java": "71e105bc9556a51bec487c06bd9d2781945a73b86d5ed576bfce71b6b9ba00b8",
     "src/main/java/com/yourname/radaraddon/client/bread/BreadHmgClient.java": "cc9ebb21489704253f11f66923736bdf88693019633ebf3102d57348622cdf5a",
     "src/main/java/com/yourname/radaraddon/client/bread/BreadHmgRenderer.java": "ab60c0978349d830ac6357400a31d66bd675d71eca8bec550af0ad94b8ac8bcf",
@@ -28,11 +28,11 @@
     "src/main/java/com/yourname/radaraddon/rcws/RcwsContraptionDevice.java": "22f627a3f59bbe6616ef3046113b53579de8e6e965138f1c6f200e4c2946207d",
     "src/main/java/com/yourname/radaraddon/rcws/RcwsContraptionFrame.java": "5bca6f1cc11cb8c8fb1d4a75fa7eafb2a33eca4a722bcd9e1e54f3c03a043667",
     "src/main/java/com/yourname/radaraddon/rcws/RcwsMountPose.java": "54e9ff4e958a3a28a4376a675af279b93b21470823c940966b901222973743fc",
-    "src/main/java/com/yourname/radaraddon/rcws/RcwsStationBlockEntity.java": "cbf955352cbd1e57c9227fba993456cc7712dfa7158ffc874584f289818dcde4",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsStationBlockEntity.java": "5ec2476a84863c36b9104b3a229a43a02b3ef0dacea95e32d12d2b9d42e80dc5",
     "src/main/java/com/yourname/radaraddon/rcws/RcwsStationMenu.java": "9ce5ff70738e5be9f9516df5412c75ac593748e51c9696449a5a3e9de4d18395",
     "src/main/java/com/yourname/radaraddon/rcws/RcwsStationOpener.java": "32dd0a39deb3e4b7fac52e7414bd6e966614a299fa1013452f89f6d7ab0e1e8e",
-    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLauncherBlock.java": "ee5dbd035f8919640b126c9eeffc33806aca51e40bd58a2b8f0cc2196a17ab4f",
-    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLauncherBlockEntity.java": "5b9f8a7b4eaf360c2a68ea01e217db381525485e6fe85a44b9a06e01185ca817",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLauncherBlock.java": "1799f9c76c4af6b62cd6c1e9a580dcba027d403a7791c0f912e81368ff539101",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLauncherBlockEntity.java": "96e7c466e8bcbeb43d3b35c397087a3e5559b74b417df88b767ad95d2e1f6a72",
     "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLine.java": "7810acd11389c868912fe10132743d1a29dc8c0506a57b26e12878f230857a92",
     "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLineNbt.java": "0369e2f34101b55b41a5cfc6356c0393fb40169934e71a88c524756fc331e493",
     "src/main/java/com/yourname/radaraddon/linecharge/LineChargeServer.java": "cd71ed313d972a119e4b9bb124c05c42c55b7d27a74ffe4516c081f24a43e406",
@@ -40,9 +40,13 @@
     "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLaunchPose.java": "a1d9f62f7ea64d77cd53099b3eb2f522f2ca723709979215731e37d78e19112f",
     "src/main/java/com/yourname/radaraddon/linecharge/client/LineChargeLauncherRenderer.java": "1292ce550d027b4533383582bf02b620067ed246327fda397fec9b42cc12a056",
     "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundUr77Guns.java": "cecc38f048598fc65c2c801586018042f6f9a36716459ae854d58d4352ab57ff",
-    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundUr77Corridor.java": "40ea6bf75d9e0ffd032065f17401a6e6b49f1209a43ef0a2304939034e9f3894"
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundUr77Corridor.java": "40ea6bf75d9e0ffd032065f17401a6e6b49f1209a43ef0a2304939034e9f3894",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsStationKey.java": "6d66c563a2c32c82d6a5986037e762377d91d8999dada8806e9145bf46a38479",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsRound.java": "d1aaec507d9ea312946847c55057f28ec140def302782e5c31cecc7e817e9b96",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsRoundSim.java": "b1c52b9e6c32ce73d915ed96a974bd69b65df4ccfb6998fda208e5737b478f82",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java": "b91ff9cc922d15cd1964d89b4c8ad1fc1d21e0aa783ac530608fb0f518bfe875"
   },
-  "productionCount": 39,
+  "productionCount": 43,
   "reviewableTestArtifactPaths": [
     "tools/ai/turret_weapons_20261213/hmg/HmgBehaviorTest.java",
     "tools/ai/turret_weapons_20261213/hmg/ModelPartitionTest.java",
@@ -105,5 +109,6 @@
     "logs/**",
     "synthetic local Git history"
   ],
-  "note": "Current full files are authoritative publication input; compare against immutable remote contents, especially four files whose local synthetic baseline included partial edits."
+  "note": "Current full files are authoritative publication input; compare against immutable remote contents, especially four files whose local synthetic baseline included partial edits.",
+  "independentReviewCorrections": "Old-seat ownership; full UUID/local RCWS grouping; full bounded UR77 feedback diagnostics; RuntimeException model fallback."
 }

@@ -280,6 +280,7 @@
         "client.MixinParticleEngineWater",
         "create.MixinControlledContraptionTelNestRender",
         "create.MixinContraptionWeaponClicks",
+        "create.MixinContraptionWeaponClientState",
         "controlcraft.MixinCameraClientChunkCacheExtension",
         "taov.MixinIslandStatusScreenMiner",
         "taov.MixinEconomyDailyFigure",

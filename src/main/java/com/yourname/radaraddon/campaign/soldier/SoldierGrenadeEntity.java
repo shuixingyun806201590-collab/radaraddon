@@ -1,0 +1,190 @@
+package com.yourname.radaraddon.campaign.soldier;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.vs2.WorldShipRayClip;
+import com.yourname.radaraddon.vs2.WorldShipRayHit;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.network.NetworkHooks;
+import net.minecraftforge.entity.IEntityAdditionalSpawnData;
+
+/**
+ * A finite, fused hand grenade, showing the existing bread grenade model through KIT_PROP. Vanilla throwable flight and
+ * entity collisions stay authoritative; the additional ship-voxel check prevents crossing a loaded VS hull. Impact never
+ * causes contact damage: it stops the grenade outside the surface and gravity lets it drop before the fuse expires.
+ */
+public final class SoldierGrenadeEntity extends ThrowableItemProjectile implements IEntityAdditionalSpawnData {
+    private static final String FUSE_KEY = "SoldierGrenadeFuse", SIDE_KEY = "SoldierGrenadeSide";
+    private int fuse = SoldierGrenadeBallistics.FUSE;
+    private int sourceSide = SoldierSide.NONE;
+    private int spawnOwnerId;
+    private boolean detonated;
+
+    public SoldierGrenadeEntity(EntityType<? extends SoldierGrenadeEntity> type, Level level) {
+        super(type, level);
+        setPortalCooldown();
+    }
+
+    public SoldierGrenadeEntity(ServerLevel level, SoldierMob thrower) {
+        this(SoldierContent.GRENADE, level);
+        setOwner(thrower);
+        sourceSide = thrower.side();
+        if (thrower.stamp() != 0L) getPersistentData().putLong("CampaignSource", thrower.stamp());
+    }
+
+    @Override
+    protected Item getDefaultItem() {
+        return SoldierContent.KIT_PROP;
+    }
+
+    @Override
+    protected float getGravity() {
+        return (float) SoldierGrenadeBallistics.GRAVITY;
+    }
+
+    public int fuseTicks() {
+        return fuse;
+    }
+
+    public int sourceSide() {
+        return sourceSide;
+    }
+
+    @Override
+    public void tick() {
+        if (detonated || isRemoved()) return;
+        // Forge's generic spawn message does not carry Projectile's native owner data. Resolve it before client collision
+        // prediction, retrying when tracking delivered the thrower after the grenade rather than before it.
+        if (level().isClientSide && spawnOwnerId != 0 && getOwner() == null) {
+            Entity owner = level().getEntity(spawnOwnerId);
+            if (owner != null) setOwner(owner);
+        }
+        Vec3 from = position(), velocity = getDeltaMovement();
+        if (!SoldierGrenadeWorld.finite(velocity) || velocity.lengthSqr() > 64.0
+                || !SoldierGrenadeWorld.loaded(level(), from, from.add(velocity), SoldierGrenadeWorld.FLIGHT_GUARD)) {
+            reject("unavailable flight column or invalid motion");
+            return;
+        }
+        // Do not integrate again here: ThrowableProjectile.tick performs exactly one native move/drag/gravity step.
+        // It tests ordinary block/entity collisions itself. The same loaded-only ship ray is also used by the AI planner.
+        WorldShipRayHit shipHit = WorldShipRayClip.clipShips(level(), from, from.add(velocity), 0L);
+        Vec3 shipStop = shipHit != null && !shipHit.miss() ? outside(shipHit.location(), velocity) : null;
+        // Shorten the segment, do not teleport to the hull: a person or world wall may be in front of that ship voxel.
+        if (shipStop != null) setDeltaMovement(shipStop.subtract(from));
+        // End gateways test the portal cooldown directly rather than canChangeDimensions(). Neither portal may request terrain.
+        setPortalCooldown();
+        super.tick();
+        if (shipStop != null && position().distanceToSqr(shipStop) < 1.0e-6) {
+            setDeltaMovement(0, -SoldierGrenadeBallistics.GRAVITY, 0);
+            hasImpulse = true;
+        }
+        if (isRemoved() || level().isClientSide) return;
+        if (--fuse <= 0) detonate();
+    }
+
+    @Override
+    protected void onHitBlock(BlockHitResult hit) {
+        stopAt(hit.getLocation());
+    }
+
+    @Override
+    protected void onHitEntity(EntityHitResult hit) {
+        // Vanilla ThrowableProjectile's entity result stores the target's feet, not the intersected surface. Rebuild the
+        // same 0.3F-expanded box ray so an impact never teleports the grenade into/through the body or a wall behind it.
+        Vec3 from = position();
+        Vec3 contact = hit.getEntity().getBoundingBox().inflate((double) 0.3F)
+                .clip(from, from.add(getDeltaMovement())).orElse(from);
+        stopAt(contact);
+    }
+
+    private void stopAt(Vec3 contact) {
+        Vec3 position = outside(contact, getDeltaMovement());
+        setPos(position.x, position.y, position.z);
+        setDeltaMovement(Vec3.ZERO);
+        hasImpulse = true;
+    }
+
+    private static Vec3 outside(Vec3 contact, Vec3 velocity) {
+        return velocity.lengthSqr() > 1.0e-10 ? contact.subtract(velocity.normalize().scale(0.03)) : contact;
+    }
+
+    @Override
+    public boolean canChangeDimensions() {
+        return false;
+    }
+
+    private void detonate() {
+        if (!(level() instanceof ServerLevel server) || detonated) return;
+        Vec3 at = position();
+        // Even ExplosionInteraction.NONE computes vanilla blast/exposure rays. Guard those reads before invoking it.
+        if (!SoldierGrenadeWorld.loaded(server, at, at, SoldierGrenadeWorld.BLAST_GUARD)) {
+            reject("unavailable blast columns");
+            return;
+        }
+        detonated = true;
+        Entity owner = getOwner();
+        server.explode(this, server.damageSources().explosion(this, owner), null,
+                at.x, at.y, at.z, SoldierGrenadeBallistics.POWER, false, Level.ExplosionInteraction.NONE);
+        discard();
+    }
+
+    private void reject(String reason) {
+        if (!level().isClientSide) {
+            if (SoldierMob.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] grenade {} discarded: {}", getId(), reason);
+            discard();
+        }
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag); // owner UUID and the item are native projectile data
+        tag.putInt(FUSE_KEY, Math.max(0, fuse));
+        tag.putInt(SIDE_KEY, sourceSide);
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        fuse = tag.contains(FUSE_KEY) ? Math.max(0, Math.min(SoldierGrenadeBallistics.FUSE, tag.getInt(FUSE_KEY)))
+                : SoldierGrenadeBallistics.FUSE;
+        int side = tag.contains(SIDE_KEY) ? tag.getInt(SIDE_KEY) : SoldierSide.NONE;
+        sourceSide = side == SoldierSide.ENEMY || side == SoldierSide.FRIENDLY ? side : SoldierSide.NONE;
+        setPortalCooldown();
+        // Do not turn a friendly grenade into campaign fire just because an old/malformed zero stamp was present.
+        if (sourceSide != SoldierSide.ENEMY) getPersistentData().remove("CampaignSource");
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getAddEntityPacket() {
+        return NetworkHooks.getEntitySpawningPacket(this);
+    }
+
+    @Override
+    public void writeSpawnData(FriendlyByteBuf buffer) {
+        Entity owner = getOwner();
+        buffer.writeInt(owner == null ? 0 : owner.getId());
+        buffer.writeInt(sourceSide);
+        buffer.writeInt(fuse);
+    }
+
+    @Override
+    public void readSpawnData(FriendlyByteBuf buffer) {
+        spawnOwnerId = buffer.readInt();
+        int side = buffer.readInt();
+        sourceSide = side == SoldierSide.ENEMY || side == SoldierSide.FRIENDLY ? side : SoldierSide.NONE;
+        fuse = Math.max(0, Math.min(SoldierGrenadeBallistics.FUSE, buffer.readInt()));
+        Entity owner = spawnOwnerId == 0 ? null : level().getEntity(spawnOwnerId);
+        if (owner != null) setOwner(owner);
+    }
+}

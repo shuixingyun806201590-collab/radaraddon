@@ -19,6 +19,8 @@ public class LineChargeLauncherBlockEntity extends BlockEntity {
     /** Game time of the last fire command; -1 = stowed. */
     private long fireTick=-1;
     private boolean powered;
+    /** Diagnostic throttle only; no static world retention or persisted gameplay state. */
+    private long feedbackWarningTick=Long.MIN_VALUE;
     public LineChargeLauncherBlockEntity(BlockPos pos,BlockState state){super(LineChargeRegistry.LAUNCHER_BE.get(),pos,state);}
     public long fireTick(){return fireTick;}
     boolean powered(){return powered;}
@@ -27,6 +29,13 @@ public class LineChargeLauncherBlockEntity extends BlockEntity {
     public boolean mayReload(long now){return fireTick<0||now>=fireTick&&now-fireTick>=RELOAD_TICKS;}
     void fired(long now){fireTick=now;changed();}
     void reloaded(){fireTick=-1;changed();}
+    void feedbackFailed(net.minecraft.server.level.ServerLevel world,BlockPos address,RuntimeException failure){
+        long now=world.getGameTime();
+        if(feedbackWarningTick==Long.MIN_VALUE||now<feedbackWarningTick||now-feedbackWarningTick>=200){
+            feedbackWarningTick=now;
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[line-charge] Accepted launch feedback failed at {}",address,failure);
+        }
+    }
     private void changed(){
         setChanged();
         if(com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.changed(this))return;

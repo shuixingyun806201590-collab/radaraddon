@@ -31,13 +31,13 @@ public final class RcwsRoundSim {
         return chunks.loaded(x0, z0) && chunks.loaded(x1, z1);
     }
 
-    public static Map<Long, RcwsBallistics.Aabb> stationBoxes(List<Seg> segs, double pad) {
-        Map<Long, RcwsBallistics.Aabb> boxes = new LinkedHashMap<>();
+    public static Map<RcwsStationKey, RcwsBallistics.Aabb> stationBoxes(List<Seg> segs, double pad) {
+        Map<RcwsStationKey, RcwsBallistics.Aabb> boxes = new LinkedHashMap<>();
         if (segs == null) return boxes;
         for (Seg s : segs) {
             if (s == null || s.round() == null || s.p0() == null || s.p1() == null) continue;
             RcwsBallistics.Aabb box = RcwsBallistics.Aabb.segment(s.p0(), s.p1()).inflate(pad);
-            boxes.merge(s.round().stationKey, box, RcwsBallistics.Aabb::union);
+            boxes.merge(s.round().sourceKey, box, RcwsBallistics.Aabb::union);
         }
         return boxes;
     }

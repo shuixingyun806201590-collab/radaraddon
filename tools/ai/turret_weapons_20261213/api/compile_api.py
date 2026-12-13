@@ -33,11 +33,13 @@ def production():
     rcws/MgRcwsBlock.java rcws/LegacyMgRcwsBlock.java rcws/RcwsContraptionDevice.java rcws/RcwsContraptionFrame.java
     rcws/RcwsMountPose.java rcws/RcwsStationBlockEntity.java rcws/RcwsStationMenu.java rcws/RcwsStationOpener.java
     rcws/RcwsBallistics.java rcws/GunPodBallistics.java rcws/RcwsCrewControl.java rcws/RcwsTurretFrame.java
+    rcws/RcwsStationKey.java rcws/RcwsRound.java rcws/RcwsRoundSim.java rcws/RcwsRoundService.java
     network/RcwsActionPacket.java network/RcwsNetwork.java client/RcwsStationRenderer.java client/RcwsGroupedModel.java
     linecharge/client/LineChargeLauncherRenderer.java
     ai/ground/GroundTacUnit.java ai/ground/ChunkLineLoaded.java ai/ground/tac/GroundTrack.java ai/ground/tac/GroundObs.java
     mixin/create/MixinBlockEntityWeaponDirty.java mixin/create/MixinContraptionWeapons.java
-    mixin/create/MixinMountedWeaponStorage.java mixin/create/MixinContraptionWeaponClicks.java mixin/taov/MixinCannonCompanionWeapons.java'''.split()
+    mixin/create/MixinMountedWeaponStorage.java mixin/create/MixinContraptionWeaponClicks.java
+    mixin/create/MixinContraptionWeaponClientState.java mixin/taov/MixinCannonCompanionWeapons.java'''.split()
     selected += [BASE/p for p in paths]
     for p in selected:
         if not p.exists():raise SystemExit('Missing actual production source: '+str(p))

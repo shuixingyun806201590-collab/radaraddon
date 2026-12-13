@@ -24,6 +24,8 @@ public final class SoldierContent {
     public static final ResourceLocation FRIENDLY_ID = new ResourceLocation("radaraddon", "friendly_soldier");
     public static EntityType<FriendlySoldier> FRIENDLY;
 
+    public static final ResourceLocation GRENADE_ID = new ResourceLocation("radaraddon", "soldier_grenade");
+    public static EntityType<SoldierGrenadeEntity> GRENADE;
     static net.minecraft.world.item.Item KIT_PROP;
     private SoldierContent() {}
 
@@ -40,6 +42,9 @@ public final class SoldierContent {
             FRIENDLY = EntityType.Builder.<FriendlySoldier>of(FriendlySoldier::new, MobCategory.MISC)
                     .sized(0.6f, 1.95f).clientTrackingRange(10).updateInterval(3).build(FRIENDLY_ID.toString());
             h.register(FRIENDLY_ID, FRIENDLY);
+            GRENADE = EntityType.Builder.<SoldierGrenadeEntity>of(SoldierGrenadeEntity::new, MobCategory.MISC)
+                    .sized(0.25f, 0.25f).clientTrackingRange(10).updateInterval(1).build(GRENADE_ID.toString());
+            h.register(GRENADE_ID, GRENADE);
         });
     }
 
@@ -56,3 +61,4 @@ public final class SoldierContent {
         if (FRIENDLY != null) e.put(FRIENDLY, SoldierMob.attributes().build());
     }
 }
+

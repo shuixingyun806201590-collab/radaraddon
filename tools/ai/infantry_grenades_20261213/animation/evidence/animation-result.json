@@ -1,0 +1,59 @@
+{
+  "assetChecks": 8711,
+  "attachmentPoints": {
+    "legacy": {
+      "pickupError": 2.993366898178614e-11,
+      "release": [
+        0.2611803600034437,
+        1.7050290861421245,
+        -0.39126274511139436
+      ],
+      "releaseError": 5.118261280384326e-05
+    },
+    "rig": {
+      "pickupError": 2.993366898178614e-11,
+      "release": [
+        0.2611803600034437,
+        1.7050290861421245,
+        -0.39126274511139436
+      ],
+      "releaseError": 5.118261280384326e-05
+    },
+    "standing_mixed_rig": {
+      "pickupError": 2.993366898178614e-11,
+      "release": [
+        0.2611803600034437,
+        1.7050290861421245,
+        -0.39126274511139436
+      ],
+      "releaseError": 5.118261280384326e-05
+    }
+  },
+  "maxLegacyRigMatrixDifference": 0.0003067335363265422,
+  "maxBoneDegreesPerTick": 32.3741191744758,
+  "maxRightHandGunMatrixDifference": 0.00018054938875672333,
+  "rules": {
+    "candidate": {
+      "exit": 0,
+      "output": "animation_rule_checks=1210\n"
+    },
+    "baseline": {
+      "exit": 1,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: AIM lowering swallowed THROW at 0.0\n\tat grenadechecks.AnimationRulesChecks.check(AnimationRulesChecks.java:12)\n\tat grenadechecks.AnimationRulesChecks.main(AnimationRulesChecks.java:18)\n"
+    }
+  },
+  "sources": {
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadePose.java": "6ce7282f1c116ba1dca3fe0578ffdebf1ec4b9996c02283f1d8d03590dcc07ce",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierPose.java": "b37cb451597ef11c1eb373cfa2bc96e3028b4b9126473272eab8dab2953d2abd",
+    "tools/ai/infantry_grenades_20261213/animation/build_animation.py": "69d4bd354d87810b7cf94097b1f26e41b0885a8403f4341ed4102bc6402a1c78",
+    "src/main/resources/assets/radaraddon/sam_models/soldier_rifle_grenade.json": "715bc3cae6a4c4e89c3ebdd2b01279bc28039e784e4391bc37ed6801c6e78c43",
+    "src/main/resources/assets/radaraddon/sam_models/soldier_rifle_grenade_rig.json": "9652a783373fc12fe5e317c1a4bc5889147fb209bf859770e45e0645a03d0df9"
+  },
+  "notValidated": [
+    "GPU rendering",
+    "Minecraft gameplay",
+    "network timing under packet loss",
+    "client resource-pack overrides"
+  ],
+  "totalAssetAndHarnessChecks": 8715
+}

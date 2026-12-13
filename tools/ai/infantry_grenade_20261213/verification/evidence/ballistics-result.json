@@ -1,0 +1,29 @@
+{
+  "scope": "Actual production pure Java ballistic solver compared against independent geometric-series native-tick reference",
+  "exitCode": 0,
+  "sourceSha256": "d3f4cce167e3c167d16a655a83e32042a9c49dd17d458ce462fbfb414902e00c",
+  "sourceUnchanged": true,
+  "output": "GrenadeBallisticsChecks PASS assertions=19001 solved=1178 unreachable=772\n",
+  "compileCommand": [
+    "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/javac",
+    "--release",
+    "17",
+    "-encoding",
+    "UTF-8",
+    "-d",
+    "/workspace/scratch/94e4cc9cb643/radaraddon-infantry-grenades-20261213/tools/ai/infantry_grenade_20261213/verification/build-ballistics",
+    "/workspace/scratch/94e4cc9cb643/radaraddon-infantry-grenades-20261213/src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeBallistics.java",
+    "/workspace/scratch/94e4cc9cb643/radaraddon-infantry-grenades-20261213/tools/ai/infantry_grenade_20261213/verification/GrenadeBallisticsChecks.java"
+  ],
+  "runCommand": [
+    "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+    "-cp",
+    "/workspace/scratch/94e4cc9cb643/radaraddon-infantry-grenades-20261213/tools/ai/infantry_grenade_20261213/verification/build-ballistics",
+    "com.yourname.radaraddon.campaign.soldier.GrenadeBallisticsChecks"
+  ],
+  "notValidated": [
+    "world collisions",
+    "VS transforms",
+    "Minecraft native entity integration"
+  ]
+}

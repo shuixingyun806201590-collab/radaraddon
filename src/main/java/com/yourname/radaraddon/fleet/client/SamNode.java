@@ -64,10 +64,13 @@ public final class SamNode {
  }
  /** SOLDIER-4A-S: this node's slot in a soldier blend array (pre-order over the model), -1 until numbered. */
  int soldierIndex=-1;
+ /** Exclusive end of this subtree's pre-order range; assigned with soldierIndex. */
+ private int soldierEnd=-1;
  /** SOLDIER-4A-S: numbers this node and its subtree in pre-order from next; returns the next free number. */
  int indexSoldier(int next){
   soldierIndex=next++;
   for(SamNode child:children)next=child.indexSoldier(next);
+  soldierEnd=next;
   return next;
  }
  /** SOLDIER-4A-S: nodes in this subtree (this one included). */
@@ -208,5 +211,29 @@ public final class SamNode {
   if(name.equals(n))return soldierIndex;
   for(SamNode child:children){int f=child.findSoldier(n);if(f>=0)return f;}
   return -1;
+ }
+ /** Apply only the path to one attachment bone, using the very same final values as drawSoldierArray.
+  * The caller owns a push/pop pair: a hidden descendant can return false after ancestors were applied.
+  * No clip resampling, shared transform mutation or per-frame node/array allocation.
+  */
+ boolean attachSoldier(int target,float[] v,PoseStack p){
+  if(target<soldierIndex||target>=soldierEnd)return false;
+  int o=soldierIndex*9;
+  if(o<0||o+9>v.length)return false;
+  float sx=v[o+6],sy=v[o+7],sz=v[o+8];
+  if(Math.min(sx,Math.min(sy,sz))<.001)return false;
+  float px=v[o],py=v[o+1],pz=v[o+2];
+  float ax=rotation[0]+v[o+3],ay=rotation[1]+v[o+4],az=rotation[2]+v[o+5];
+  if(px!=0||py!=0||pz!=0||ax!=0||ay!=0||az!=0||sx!=1||sy!=1||sz!=1){
+   p.translate(pivot[0]+px,pivot[1]+py,pivot[2]+pz);
+   if(az!=0)p.mulPose(Axis.ZP.rotationDegrees(az));
+   if(ay!=0)p.mulPose(Axis.YP.rotationDegrees(ay));
+   if(ax!=0)p.mulPose(Axis.XP.rotationDegrees(ax));
+   if(sx!=1||sy!=1||sz!=1)p.scale(sx,sy,sz);
+   p.translate(-pivot[0],-pivot[1],-pivot[2]);
+  }
+  if(soldierIndex==target)return true;
+  for(SamNode child:children)if(target>=child.soldierIndex&&target<child.soldierEnd)return child.attachSoldier(target,v,p);
+  return false;
  }
 }

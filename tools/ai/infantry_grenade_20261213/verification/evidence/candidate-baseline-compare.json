@@ -1,0 +1,238 @@
+{
+  "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+  "base": "0628258acf616c049fb0111a967ec58ce242ba57",
+  "head": "ad2a1b6b3df58e6f7dc42d75b3ce61403cf08601",
+  "status": "ahead",
+  "ahead_by": 2,
+  "behind_by": 0,
+  "total_commits": 2,
+  "too_large": null,
+  "base_commit": {
+    "sha": "0628258acf616c049fb0111a967ec58ce242ba57",
+    "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/0628258acf616c049fb0111a967ec58ce242ba57",
+    "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/0628258acf616c049fb0111a967ec58ce242ba57"
+  },
+  "merge_base_commit": {
+    "sha": "0628258acf616c049fb0111a967ec58ce242ba57",
+    "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/0628258acf616c049fb0111a967ec58ce242ba57",
+    "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/0628258acf616c049fb0111a967ec58ce242ba57"
+  },
+  "files": [
+    {
+      "filename": "AGENTS_HANDOFF.md",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 0,
+      "changes": 1,
+      "previous_filename": null
+    },
+    {
+      "filename": "docs/ai/tasks/2026-12-13-infantry-grenades.md",
+      "status": "added",
+      "additions": 57,
+      "deletions": 0,
+      "changes": 57,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/CampaignNetwork.java",
+      "status": "modified",
+      "additions": 2,
+      "deletions": 1,
+      "changes": 3,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierBrainGoal.java",
+      "status": "modified",
+      "additions": 28,
+      "deletions": 2,
+      "changes": 30,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierContent.java",
+      "status": "modified",
+      "additions": 6,
+      "deletions": 0,
+      "changes": 6,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeAttack.java",
+      "status": "added",
+      "additions": 84,
+      "deletions": 0,
+      "changes": 84,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeBallistics.java",
+      "status": "added",
+      "additions": 69,
+      "deletions": 0,
+      "changes": 69,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeBlast.java",
+      "status": "added",
+      "additions": 26,
+      "deletions": 0,
+      "changes": 26,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeEntity.java",
+      "status": "added",
+      "additions": 190,
+      "deletions": 0,
+      "changes": 190,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeGate.java",
+      "status": "added",
+      "additions": 41,
+      "deletions": 0,
+      "changes": 41,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadePlan.java",
+      "status": "added",
+      "additions": 14,
+      "deletions": 0,
+      "changes": 14,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadePose.java",
+      "status": "added",
+      "additions": 36,
+      "deletions": 0,
+      "changes": 36,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeRules.java",
+      "status": "added",
+      "additions": 27,
+      "deletions": 0,
+      "changes": 27,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeState.java",
+      "status": "added",
+      "additions": 70,
+      "deletions": 0,
+      "changes": 70,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeThrow.java",
+      "status": "added",
+      "additions": 147,
+      "deletions": 0,
+      "changes": 147,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeWorld.java",
+      "status": "added",
+      "additions": 46,
+      "deletions": 0,
+      "changes": 46,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierMob.java",
+      "status": "modified",
+      "additions": 61,
+      "deletions": 0,
+      "changes": 61,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierPose.java",
+      "status": "modified",
+      "additions": 4,
+      "deletions": 0,
+      "changes": 4,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierSquad.java",
+      "status": "modified",
+      "additions": 3,
+      "deletions": 0,
+      "changes": 3,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/client/SiegeSoldierRenderer.java",
+      "status": "modified",
+      "additions": 26,
+      "deletions": 5,
+      "changes": 31,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/client/SoldierClient.java",
+      "status": "modified",
+      "additions": 3,
+      "deletions": 0,
+      "changes": 3,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/client/SoldierGrenadeRenderer.java",
+      "status": "added",
+      "additions": 59,
+      "deletions": 0,
+      "changes": 59,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/client/SoldierRigRenderer.java",
+      "status": "modified",
+      "additions": 18,
+      "deletions": 3,
+      "changes": 21,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/fleet/client/SamModels.java",
+      "status": "modified",
+      "additions": 9,
+      "deletions": 0,
+      "changes": 9,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/java/com/yourname/radaraddon/fleet/client/SamNode.java",
+      "status": "modified",
+      "additions": 27,
+      "deletions": 0,
+      "changes": 27,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/resources/assets/radaraddon/sam_models/soldier_rifle_grenade.json",
+      "status": "added",
+      "additions": 1,
+      "deletions": 0,
+      "changes": 1,
+      "previous_filename": null
+    },
+    {
+      "filename": "src/main/resources/assets/radaraddon/sam_models/soldier_rifle_grenade_rig.json",
+      "status": "added",
+      "additions": 1,
+      "deletions": 0,
+      "changes": 1,
+      "previous_filename": null
+    }
+  ]
+}

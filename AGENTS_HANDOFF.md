@@ -5,7 +5,7 @@
 
 ## 当前任务与范围
 - 【施工 TURRET-WEAPONS】GPT b77c4cd2036e，12-13 13:16 UTC+8起，13:42追加UR77及AI虚空CD补弹，后追加AI APS常开免红石；fix/turret-weapons-20261213。占用Create/TAOV设备桥与姿态、bread HMG/hardkill、旧绿色机枪站、UR77及ai/ground副武器，必要网络/客户端/注册。[卡](docs/ai/tasks/2026-12-13-turret-weapons.md)。修装配交互/运行/保存，接坦克AI三实物；保留机械化/IFV/炮援改动。
-- 【施工中 INF-GRENADE】GPT 94e4cc9cb643：2026-12-13 13:45:37 开始（UTC+8），用户指定实现步兵手榴弹含动画；基线 integrate-sead-dead-20261210@0628258acf61，独立 feat/infantry-grenades-20261213。占用 soldier 的 Mob/BrainGoal/Squad/Content、两 renderer/投掷姿态、新 Grenade*；共享 SamModels/SamNode 仅加骨骼附着、CampaignNetwork 仅实体布局版本；不改机械化编制/摩托化火炮/枪榴弹/坦克武器。[卡](docs/ai/tasks/2026-12-13-infantry-grenades.md)。当前源码实施中，整包/实机待验。
+- 【源码已合入 INF-GRENADE；发行/实机待验】GPT 94e4cc9cb643：2026-12-13 13:45:37 开始，2026-12-13 14:09:15 源码收尾（UTC+8）；步兵手榴弹含完整动画，PR #51 → 8723007515d3。独立源码审查、规则与真实API检查通过；完整打包卡在Gradle下载，无新jar/部署。原机游戏验收待办，施工占用已释放。[任务卡](docs/ai/tasks/2026-12-13-infantry-grenades.md)。
 - Codex 机械化六人班 393c8a969，campaign 18，E2A92197 已封存待退出换包。[卡](docs/ai/tasks/2026-12-13-mechanized.md)
 - Codex 机械化首版 4d5da70cdac9，campaign 17，BECE1D59 已被六人班版替代，含 542704c8f。[卡](docs/ai/tasks/2026-12-13-mechanized.md)
 - Codex 枪榴弹兵 542704c8f，0080C491 已被合线版替代，campaign 16 [卡](docs/ai/tasks/2026-12-13-grenadier.md)

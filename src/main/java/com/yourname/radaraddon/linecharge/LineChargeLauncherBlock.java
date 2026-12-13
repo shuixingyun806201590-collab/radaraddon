@@ -177,8 +177,15 @@ public class LineChargeLauncherBlock extends HorizontalDirectionalBlock implemen
         // an effect failure must never leave a loaded bay that can launch that charge again.
         setLoaded(level,back,root,false);
         be.fired(level.getGameTime());
-        try { com.yourname.radaraddon.bread.cannon.RackNativeFire.effect(level,back); } catch(RuntimeException ignored) {}
-        try { sound(level,back,SoundEvents.PISTON_EXTEND,1f,.6f); } catch(RuntimeException ignored) {}
+        RuntimeException feedbackFailure=null;
+        try { com.yourname.radaraddon.bread.cannon.RackNativeFire.effect(level,back); }
+        catch(RuntimeException failure) { feedbackFailure=failure; }
+        try { sound(level,back,SoundEvents.PISTON_EXTEND,1f,.6f); }
+        catch(RuntimeException failure) {
+            if(feedbackFailure==null)feedbackFailure=failure;
+            else if(feedbackFailure!=failure)feedbackFailure.addSuppressed(failure);
+        }
+        if(feedbackFailure!=null)be.feedbackFailed(level,back,feedbackFailure);
         return true;
     }
 }

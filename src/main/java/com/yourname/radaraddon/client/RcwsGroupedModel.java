@@ -128,8 +128,8 @@ public final class RcwsGroupedModel {
             float[] yp = com.yourname.radaraddon.rcws.RcwsMountPose.yawPivot(false);
             float[] pp = com.yourname.radaraddon.rcws.RcwsMountPose.legacyPitchPivot();
             return new RcwsGroupedModel(fixed, yaw, pitch, null, yp[0], yp[1], yp[2], pp[0], pp[1], pp[2]);
-        } catch (Throwable t) {
-            RadarAddonMod.LOGGER.warn("[rcws] Type-1 green grouped model could not be loaded: {}", t.toString());
+        } catch (RuntimeException failure) {
+            RadarAddonMod.LOGGER.warn("[rcws] Type-1 green grouped model could not be loaded", failure);
             return null;
         }
     }

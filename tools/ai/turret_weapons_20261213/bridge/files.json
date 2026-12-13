@@ -100,7 +100,7 @@
     {
       "path": "src/main/java/com/yourname/radaraddon/mixin/create/MixinContraptionWeapons.java",
       "baselineBlob": null,
-      "sha256": "8b61fcaf9fb0ee74ec75a8f08528ed3b94ccce01179ac0db687006579e412d86"
+      "sha256": "d99ed106128ed655c18045617eb13c4b4421651a119b7ce9cb3c505cb6aa5386"
     },
     {
       "path": "src/main/java/com/yourname/radaraddon/mixin/create/MixinMountedWeaponStorage.java",
@@ -125,7 +125,12 @@
     {
       "path": "src/main/resources/mixins.radaraddon.json",
       "baselineBlob": "a5c77115f99f7ab50853cb91c2f82beee6f62d67",
-      "sha256": "53d8edca323200f68dfb249b68754c77f0634961a207d5dfeb2dff4f9ef1881c"
+      "sha256": "c6ca5c56b8624fb5aad42805a71a465db8e1e276ddf7e8277e464a942dc362db"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/create/MixinContraptionWeaponClientState.java",
+      "baselineBlob": null,
+      "sha256": "0c322f23beda39092745b35bb7550923e3afdbf1df3d172b0e27050786011dd0"
     }
   ],
   "unchangedFetchedFiles": {
@@ -135,5 +140,6 @@
   },
   "validation": "tools/ai/turret_weapons_20261213/bridge/check.py",
   "remoteWrites": false,
-  "deployed": false
+  "deployed": false,
+  "independentReviewCorrection": "Client-only handleBlockChange hook split; 17-side-target contract and rejected original candidate recorded in evidence/server-target-result.json"
 }

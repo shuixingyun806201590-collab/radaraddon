@@ -37,10 +37,6 @@ public abstract class MixinContraptionWeapons {
     private void radaraddon$weaponsState(BlockPos pos,net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo info,CallbackInfo ci) {
         radaraddon$weapon("invalidate",this,null,null,null,null);
     }
-    @Inject(method="handleBlockChange",at=@At("TAIL"),require=1)
-    private void radaraddon$weaponsClientState(BlockPos pos,net.minecraft.world.level.block.state.BlockState state,CallbackInfo ci) {
-        radaraddon$weapon("invalidate",this,null,null,null,null);
-    }
     @Inject(method={"remove","m_142687_"},at=@At("HEAD"),require=1)
     private void radaraddon$weaponsRemove(Entity.RemovalReason reason,CallbackInfo ci) {
         radaraddon$weapon("flush",this,null,null,null,null);

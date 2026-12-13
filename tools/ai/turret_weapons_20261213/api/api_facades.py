@@ -84,7 +84,7 @@ for name in ['GroundNavMap','GroundNavRules']:MANUAL['ai.ground.nav.'+name]='pub
 for name in ['AirborneRadarBlockEntity','AirborneFcrBlockEntity']:
     MANUAL['block.entity.'+name]='public class '+name+' extends net.minecraft.world.level.block.entity.BlockEntity {public '+name+'(net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState s){super(null,p,s);} }'
 MANUAL['bread.rpg.BreadRpgReloadPacket']='public class BreadRpgReloadPacket {public static void register(){} }'
-for name in ['RequestEnterCannonTurretPacket','RcwsShotPacket','RcwsImpactPacket']:
+for name in ['RequestEnterCannonTurretPacket']:
     MANUAL['network.'+name]='public class '+name+' {public static void encode('+name+' p,net.minecraft.network.FriendlyByteBuf b){} public static '+name+' decode(net.minecraft.network.FriendlyByteBuf b){return null;}public static void handle('+name+' p,java.util.function.Supplier<net.minecraftforge.network.NetworkEvent.Context> c){} }'
 
 def write(build,base,production,java,call,reuse):
@@ -107,7 +107,9 @@ def write(build,base,production,java,call,reuse):
         if simple in picked:
             p=build/(simple+'-members.txt');p.write_text('\n'.join(picked[simple]));return p
         if simple not in ['CrewGun','TurretFrames','TurretSignals','VS2ReflectionHelper','VsPhysics','ExistingBlockEntities','IncomingMunitionFilter',
-                          'RcwsCues','RcwsFeel','RcwsKeys','RcwsText','RcwsHudPaint','RcwsFeedCapture']:
+                          'RcwsCues','RcwsFeel','RcwsKeys','RcwsText','RcwsHudPaint','RcwsFeedCapture',
+                          'VsShipCache','RcwsRoundBook','DsShotReceipts','RcwsFireFx','RcwsGuns','RcwsShellFlight',
+                          'HitSfxProbe','HitSfxService','ShipAnchor']:
             return identifiers
         p=build/(simple+'-members.txt');p.write_text('\n'.join(sorted(set(re.findall(r'\b'+simple+r'\.(\w+)',text)))))
         return p
@@ -159,4 +161,11 @@ def write(build,base,production,java,call,reuse):
         origins.append({'class':fq,'source':'src/main/java/com/yourname/radaraddon/'+rel,'sha256':hashlib.sha256(src.read_bytes()).hexdigest(),'signatureExtraction':'JDK parser; method bodies removed'})
     manifest=build/'signature-jobs.tsv';manifest.write_text('\n'.join('\t'.join(map(str,j)) for j in jobs))
     call([java,'-cp',build/'generator','SignatureSources','--batch',manifest])
+    # This wildcard was used only by the removed implementation; the declared API uses ServerLevel and UUID.
+    receipts=root/'com/yourname/radaraddon/deadlystrike/DsShotReceipts.java'
+    if receipts.exists():
+        receipts.write_text(receipts.read_text().replace('import com.yourname.radaraddon.deadlystrike.learn.*;\n',''))
+        for origin in origins:
+            if origin['class']==PREFIX+'deadlystrike.DsShotReceipts':
+                origin['unusedImplementationImportOmitted']='com.yourname.radaraddon.deadlystrike.learn.*'
     return generated,origins,extracts
