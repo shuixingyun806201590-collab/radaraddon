@@ -3,7 +3,7 @@
 - 独立审查：本任务 independent_review 会话；实现者不自填审查通过。
 - 构建负责人：本会话尝试容器构建与专项验证；原机发行由现有构建流程完成。
 - 基线：integrate-sead-dead-20261210 @ ab8e07bf7db3ecbc24d4021ddbc3eb640ffa4494。
-- 源码分支：fix/rpg-aps-feedback-20261213；源码提交：待本次推送回填，PR #52。
+- 源码分支：fix/rpg-aps-feedback-20261213；源码提交：25f5f03e5234583f89cbf8548b304e3bf744558b；合线前正常合并上游73bda2cc至4d6cb05c；PR #52已合，merge70a3ddefa27010c691df3cae38541c5ecab2214f。
 
 ## 1. 用户问题与本阶段交付
 portable_rpg_item_2 命中无 APS / 爆反车辆看不到爆炸；命中爆反只掉装甲；APS 拦截反馈少。
@@ -48,7 +48,7 @@ APS 实际有弹但模型显示空仓；VMOD 保存 / 放置后又显示无弹�
 | 1–2 命中与拦截反馈 | 768格世界视点粒子；声音沿原范围；ERA纯效果；APS单次收尾。效果80断言，旧源3个真实行为反例失败 | 实际联网、BSL / 雾 / 可见距离、玩家感受 |
 | 3–5 库存和外观 | APS8场景198断言；旧源晚NBT反例失败；176状态映射/38模型引用存在；无库存制造 | 实际VMOD .vschem、VS / Create拆装、用户安装版本 |
 | 6 编译 | 6生产类真实MC1.20.1/Forge47.2 API局部编译通过；独立原生包编码/解码10项通过 | 整包与原生依赖启动 |
-| 7 交付 | PR #52，最终远端blob与合线树待本轮收尾记录 | 原机发行验收 |
+| 7 交付 | PR #52已合；66个预期变更路径/6生产blob一致，无删除；合并完整树f50b35f0与独立审查候选完全相同 | 原机发行验收 |
 
 真实构建命令 bash gradlew reobfJar --offline 已执行一次：wrapper下载Gradle8.1.1失败，Network is unreachable。未到reobf/seal，未生成新jar、未部署、未运行用户整合包。局部API编译使用已核实Forge声明补丁及明确的Create / 其他服务声明边界，台架使用引擎/容器/网络替身，不冒充实机。
 
@@ -61,5 +61,9 @@ APS 实际有弹但模型显示空仓；VMOD 保存 / 放置后又显示无弹�
 - 存量蓝图若Items仍在，放置后按库存校正外观；若原蓝图未含库存（包括VMOD容器开关关闭），不从模型造弹，须重新保存实际装弹原车。
 
 ## 8. 证据与独立审查
-目录 tools/ai/rpg_aps_feedback_20261213：aps、effects、api、asset-audit.json、build-attempt。独立会话复跑198+80，并核实原生包10项、Forge/VMOD载入顺序；最终报告将收入本目录。生产哈希全部与API编译、专项和审查版本一致。
+目录 tools/ai/rpg_aps_feedback_20261213：aps、effects、api、asset-audit.json、build-attempt。独立会话复跑198+80，并核实原生包10项、Forge/VMOD载入顺序；最终报告已收入本目录independent/，含首次候选及同步上游后的远端复核。生产哈希全部与API编译、专项和审查版本一致。
 后续原机检查：无防护/ERA/APS三种目标，近距/64/300/600格，步行与坐车；六种APS部分装填后关闭、VMOD保存/重放、射掉一发再保存、重进世界和companion拆装。
+
+## 9. 合线回执
+2026-12-13 15:24:20（UTC+8）收尾：原候选25f5f03e；施工期间整合线推进到73bda2cc，仅交接文件重叠，按正常双亲合并生成4d6cb05c，完整保留上游16路径（含履带、近卫坦克师、VMod原件和BlockEntity官方/SRG命名修复）。独立复审确认6生产blob不变、65源码/证据payload加交接共66路径无遗漏/无删除。PR #52合并70a3ddef，树f50b35f0aa9d70f841894a5b6de020ebb664ca92等于已审组合树，未重跑无关检查。
+本任务源码施工占用释放；发行包、原机VMOD/VS/Create/光影/多人实机验收继续保留，未记PASS。用户运行包须由原机按现有发行流程reobf/seal并更换后重启；存量蓝图库存条件见第7段。

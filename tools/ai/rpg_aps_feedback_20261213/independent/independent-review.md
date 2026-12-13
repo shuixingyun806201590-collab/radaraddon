@@ -45,3 +45,7 @@ The final independent feedback run includes the corrected APS kill Javadoc and a
 ## Boundaries still unverified
 
 Native VMOD .vschem save/place on the user's exact installed version; actual VS/Create/TAOV/Mixin execution; in-game audio/graphics with the user's shaders; multiplayer playback; ForgeGradle reobfJar/sealCores and deployed jar. The root reported its required full-build attempt blocked by the Gradle distribution network failure. Source approval is not a statement that a new game jar was built or deployed.
+
+## Remote source attestation
+
+Independently retrieved candidate `25f5f03e5234583f89cbf8548b304e3bf744558b` (tree `b0456b9888618e648feb0d6b3cea9f9e6c9b0174`) from GitHub after publication. All six remote production Git blobs exactly match the final independently reviewed local SHA256 manifest. The commit changes exactly those six files under `src/`; other changed files are task, evidence and test material. `remote-attestation.json` records all blob IDs and URLs. Source merge approved; release-build and native gameplay boundaries above remain unchanged.
