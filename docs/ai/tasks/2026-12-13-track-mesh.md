@@ -32,4 +32,4 @@ c14b1f7c3 合并 4e23423d8 和履带上传线。6c700ae42 的 ChunkHolderIndex �
 
 ServerTickStallProbe 每 100 ms 检查一次活跃 tick，超过 250 ms 才采样，间隔至少一秒，每 tick 至多六组。日志搜 [TickStall]，含服务端栈及找到的 Physics thread。仅覆盖 Forge START 至 END，不能回溯全 JVM 暂停。-Dradaraddon.disableTickStallProbe=true 可关闭。check_tick_stall.py 模拟事件验证空闲、阻塞、配对和重进。未改物理步长或队列。
 
-reobfJar、sealCores、ZIP、版本和关键类通过。D:/CodexBuilds/releases/track-6c700ae42/early-warning-0.1.7.0.jar SHA256 0eaab7a86f4bfdacb6b544f664e696258e075e8357a9f9aa48b7009cf3d5af1e。已备份同目录 previous-e38a7f616-early-warning-0.1.7.0.jar，旧 FC8E1E1C。游戏运行中未覆盖，未部署专服，实机待验。
+reobfJar、sealCores、ZIP、版本和关键类通过。D:/CodexBuilds/releases/track-6c700ae42/early-warning-0.1.7.0.jar SHA256 0eaab7a86f4bfdacb6b544f664e696258e075e8357a9f9aa48b7009cf3d5af1e。已备份同目录 previous-e38a7f616-early-warning-0.1.7.0.jar，旧 FC8E1E1C。游戏退出后已覆盖海猴并核对 SHA256 和 ZIP，未部署专服，实机待验。
