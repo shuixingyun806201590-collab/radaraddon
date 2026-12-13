@@ -102,6 +102,9 @@ public final class AirdropOps {
         if (no != null) return no;
         ServerLevel l = player.serverLevel();
         int count = Mth.clamp(n, 1, AirdropCatalog.SEATS);
+        int room = com.yourname.radaraddon.campaign.soldier.FriendGroup.paraRoom(player.getUUID());
+        if (room == 0) return "§c空降增援编制已满，未扣券";
+        count = Math.min(count, room);
         int cost = pay ? AirdropCatalog.cost(count) : 0;
         if (pay) {
             if (!ChequeCurrency.itemsPresent()) return "§c未安装绿宝石券（taov_core:emerald_cheque）";

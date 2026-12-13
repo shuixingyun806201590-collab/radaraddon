@@ -27,6 +27,15 @@ public final class FriendlySoldier extends SoldierMob {
     static final String HOLD_YAW = "FsHoldYaw";
 
     /** Server: whose it is, its squad (FriendGroup's id, -1 = none) and place in it, its point. */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> AIRBORNE =
+        net.minecraft.network.syncher.SynchedEntityData.defineId(FriendlySoldier.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+    @Override protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(AIRBORNE, false);
+    }
+    public boolean paratrooper() { return entityData.get(AIRBORNE); }
+    void markParatrooper() { entityData.set(AIRBORNE, true); }
+
     UUID owner;
     // Siege garrisons share the player's side, but their squad register and lifetime belong to their point.
     UUID postGroup;
@@ -152,6 +161,7 @@ public final class FriendlySoldier extends SoldierMob {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         if (owner != null) tag.putUUID(OWNER, owner);
+        if (paratrooper()) tag.putBoolean("FsPara", true);
         tag.putByte(KIND, (byte) SoldierKind.friendly(kind()));
         if (hold != null) tag.putLong(HOLD, hold.asLong());
         if (hold != null) tag.putFloat(HOLD_YAW, holdYaw);
@@ -160,6 +170,7 @@ public final class FriendlySoldier extends SoldierMob {
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        if (!isAddedToWorld()) entityData.set(AIRBORNE, tag.getBoolean("FsPara"));
         UUID was = owner;
         owner = tag.hasUUID(OWNER) ? tag.getUUID(OWNER) : null;
         // an owner changed while in a level (/data merge): leave the old owner's register and squad, join the new one's

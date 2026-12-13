@@ -94,11 +94,18 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
     private static final ResourceLocation STRIPES=new ResourceLocation("minecraft","textures/block/yellow_wool.png");
 
     /** Reuse the final interpolated pose, including stride, crouch and fall, without sampling another clip. */
-    static void uniform(boolean rig,float[] frame,int level,PoseStack pose,MultiBufferSource buffers,int light,int overlay) {
-        if(frame==null || level>=2)return;
+    private static final ResourceLocation PARA_SKIN = new ResourceLocation("radaraddon","textures/entity/paratrooper.png");
+
+    static boolean para(SoldierMob s) {
+        return s instanceof com.yourname.radaraddon.campaign.soldier.FriendlySoldier f && f.paratrooper();
+    }
+
+    static void uniform(SoldierMob s,boolean rig,float[] frame,int level,PoseStack pose,MultiBufferSource buffers,int light,int overlay) {
+        if(frame==null || level>=2 || !(s.grenadier() || para(s)))return;
         String id=rig?"soldier_grenadier_uniform_rig":"soldier_grenadier_uniform";
+        if(para(s))id=rig?"soldier_para_uniform_rig":"soldier_para_uniform";
         if(SamModels.ready(id) && SamModels.soldierNodes(id)*9==frame.length)
-            SamModels.drawSoldierRig(id,frame,level,SoldierLod.EDGE,pose,buffers,light,overlay,STRIPES);
+            SamModels.drawSoldierRig(id,frame,level,SoldierLod.EDGE,pose,buffers,light,overlay,para(s)?PARA_SKIN:STRIPES);
     }
 
     /**
@@ -108,7 +115,7 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
     private void friendlyTag(SoldierMob soldier, PoseStack pose, MultiBufferSource buffers, int light) {
         if (entityRenderDispatcher.distanceToSqr(soldier) > com.yourname.radaraddon.campaign.soldier.SoldierShout.RANGE * com.yourname.radaraddon.campaign.soldier.SoldierShout.RANGE) return;
         boolean shouting = com.yourname.radaraddon.campaign.soldier.SoldierShout.showing(soldier.shoutCode(), soldier.level().getGameTime());
-        net.minecraft.network.chat.Component text = net.minecraft.network.chat.Component.translatable("radaraddon.soldier.friendly_tag");
+        net.minecraft.network.chat.Component text = net.minecraft.network.chat.Component.translatable(para(soldier)?"entity.radaraddon.paratrooper":"radaraddon.soldier.friendly_tag");
         pose.pushPose();
         pose.translate(0, soldier.getBbHeight() + (shouting ? 0.65 : 0.35), 0);
         pose.mulPose(entityRenderDispatcher.cameraOrientation());
@@ -226,7 +233,7 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
             grenadeDrawn = false;
             drawn = SamModels.rawSoldierBlend(hold, SoldierPose.mod(age, SoldierPose.HOLD_LOOP), soldier.blendFrom, w, soldier.blendLast, level, SoldierLod.EDGE, pose, buffers, light, overlay);
         }
-        if (drawn && soldier.grenadier()) uniform(false,soldier.blendLast,level,pose,buffers,light,overlay);
+        if (drawn) uniform(soldier,false,soldier.blendLast,level,pose,buffers,light,overlay);
         if (drawn) SoldierGrenadeRenderer.draw(soldier, id, soldier.blendLast, grenadeDrawn, partial, level, pose, buffers, light, overlay);
         if (drawn && soldier.blendLast != null) soldier.blendModel = drawKey;   // a blend starts only from something actually drawn
         soldier.blendChanged = soldier.clientChanged();

@@ -138,7 +138,31 @@ public class ParatrooperEntity extends PathfinderMob {
     }
 
     @Override
+    public void tick() {
+        super.tick();
+        if (!awaitingSquad || level().isClientSide || !isAlive() || tickCount < retryAt
+                || isPassenger() || !onGround() || state == BOARDING || state == SEATED
+                || ParaRally.busy(getUUID()) || ParaBoarding.get(getUUID()) != null) return;
+        retryAt = tickCount + 100;
+        if (com.yourname.radaraddon.campaign.soldier.FriendGroup.enlist(this)) {
+            ParaJumps.log("player jumper %s joined owner %s on ground", getUUID(), owner);
+        } else if (!reportedWait) {
+            reportedWait = true;
+            ParaJumps.log("player jumper %s waiting for ground squad room for owner %s", getUUID(), owner);
+        }
+    }
+
+    private boolean awaitingSquad, reportedWait;
+    private int retryAt;
+
+    void landedForOwner() {
+        if (owner != null && getTags().stream().noneMatch(k -> k.startsWith("radaraddon_pa4_site_")))
+            awaitingSquad = true;
+    }
+
+    @Override
     public void addAdditionalSaveData(CompoundTag tag) {
+        if (awaitingSquad) tag.putBoolean("ParaAwaitSquad", true);
         super.addAdditionalSaveData(tag);
         if (owner != null) tag.putUUID(K_OWNER, owner);
         tag.putByte(K_STATE, (byte) (state == IDLE ? IDLE : FOLLOW));
@@ -148,6 +172,8 @@ public class ParatrooperEntity extends PathfinderMob {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         owner = tag.hasUUID(K_OWNER) ? tag.getUUID(K_OWNER) : null;
+        awaitingSquad = false;
+        if (tag.getBoolean("ParaAwaitSquad")) landedForOwner();
         state = tag.getByte(K_STATE) == IDLE ? IDLE : FOLLOW;
     }
 

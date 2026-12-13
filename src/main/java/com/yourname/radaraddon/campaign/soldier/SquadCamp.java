@@ -103,6 +103,7 @@ public final class SquadCamp extends SavedData {
         data.setDirty();
     }
     static void fallen(FriendlySoldier s){
+        if(s.paratrooper())return;
         if(!(s.level() instanceof ServerLevel l)||s.owner==null||s.idle||l.dimension()!=Level.OVERWORLD)return;
         SquadCamp data=get(l);
         CompoundTag row=data.entry(s.owner);

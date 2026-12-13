@@ -43,6 +43,9 @@ public final class SoldierChecks {
     }
 
     public static void main(String[] a) throws Exception {
+        check(!FriendRules.full(true,11,31) && FriendRules.full(true,12,12), "one transport per player");
+        check(!FriendRules.full(false,14,31) && FriendRules.full(false,15,15), "independent regular cap");
+        check(FriendRules.full(true,0,32) && FriendRules.full(false,0,32), "server caps");
         root = Path.of(a.length > 0 ? a[0] : ".");
         Set<String> only = new HashSet<>(Arrays.asList(a).subList(Math.min(1, a.length), a.length));
         if (only.isEmpty() || only.contains("motor")) motor();

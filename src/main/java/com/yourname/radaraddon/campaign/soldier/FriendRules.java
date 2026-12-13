@@ -10,6 +10,10 @@ import java.util.List;
  */
 public final class FriendRules {
     /** PL-022 #7: soldiers an owner / the server may have. */
+    public static final int PARA_OWNER = 12, PARA_ALL = 32;
+    public static boolean full(boolean para, int own, int all) {
+        return own >= (para ? PARA_OWNER : PER_OWNER) || all >= (para ? PARA_ALL : ALL);
+    }
     public static final int PER_OWNER = 15, ALL = 32;
     /** Squad size; squad ids start here (the campaign's squad ids are small numbers per town). */
     public static final int SQUAD = 5, SQUAD_BASE = 1_000_000;
