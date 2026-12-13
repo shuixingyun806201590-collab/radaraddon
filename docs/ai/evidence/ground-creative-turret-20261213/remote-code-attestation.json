@@ -1,0 +1,219 @@
+{
+  "head": "197b9b52671ca5472398b11a1e4a450908c81dcc",
+  "tree": "f1a901cd82d813ee196a45f0e2a80a4aa082d003",
+  "directories": 30,
+  "verified": 35,
+  "errors": [],
+  "blobs": [
+    {
+      "path": "AGENTS_HANDOFF.md",
+      "sha": "c60d434f6a8ccd0e9180a8c2843a1ce8ebe512f8",
+      "expected": "c60d434f6a8ccd0e9180a8c2843a1ce8ebe512f8",
+      "match": true
+    },
+    {
+      "path": "工作经验/INDEX.md",
+      "sha": "82cdc87018412a75df430de63f94e336a59a65c6",
+      "expected": "82cdc87018412a75df430de63f94e336a59a65c6",
+      "match": true
+    },
+    {
+      "path": "工作经验/lessons/guard-tank-combat.md",
+      "sha": "6e4a86bf6eea52a6542c1ac77c9cfe3cae2324d6",
+      "expected": "6e4a86bf6eea52a6542c1ac77c9cfe3cae2324d6",
+      "match": true
+    },
+    {
+      "path": "tools/ai/guards_blueprint.py",
+      "sha": "8080e27c46764bda2fa32b2f5966c95109b327a1",
+      "expected": "8080e27c46764bda2fa32b2f5966c95109b327a1",
+      "match": true
+    },
+    {
+      "path": "tools/ai/test_guards_blueprint.py",
+      "sha": "caade1b5fa36b94c93b3cc185c4608e35ed9016d",
+      "expected": "caade1b5fa36b94c93b3cc185c4608e35ed9016d",
+      "match": true
+    },
+    {
+      "path": "docs/ai/tasks/2026-12-13-ground-creative-turret.md",
+      "sha": "cc9037acbaea0d2b61f35f506e4c8c03fca4330d",
+      "expected": "cc9037acbaea0d2b61f35f506e4c8c03fca4330d",
+      "match": true
+    },
+    {
+      "path": "tools/ai/creative_guard_fire_20261213/GuardCreativeChecks.java",
+      "sha": "af08eb883ef73fad2967010ef616b62632f66e99",
+      "expected": "af08eb883ef73fad2967010ef616b62632f66e99",
+      "match": true
+    },
+    {
+      "path": "tools/ai/creative_guard_fire_20261213/README.md",
+      "sha": "12b7b13044750a32902482b850ce19aa43793f5f",
+      "expected": "12b7b13044750a32902482b850ce19aa43793f5f",
+      "match": true
+    },
+    {
+      "path": "tools/ai/creative_guard_fire_20261213/check.py",
+      "sha": "4cbaaeba1478af72d2f6efe4c5cbf972df065a5c",
+      "expected": "4cbaaeba1478af72d2f6efe4c5cbf972df065a5c",
+      "match": true
+    },
+    {
+      "path": "tools/ai/creative_guard_fire_20261213/compile_api.py",
+      "sha": "f23461b3999546555f180819d9e682b0ff4fb650",
+      "expected": "f23461b3999546555f180819d9e682b0ff4fb650",
+      "match": true
+    },
+    {
+      "path": "tools/ai/ifv8_targets/run.py",
+      "sha": "06d63fecef66202f472c59755b1411809ac78149",
+      "expected": "06d63fecef66202f472c59755b1411809ac78149",
+      "match": true
+    },
+    {
+      "path": "tools/ai/creative_turret_fix_20261213/README.md",
+      "sha": "5ae7747e5b5cf2c8eee78ff565eef060063883af",
+      "expected": "5ae7747e5b5cf2c8eee78ff565eef060063883af",
+      "match": true
+    },
+    {
+      "path": "tools/ai/creative_turret_fix_20261213/baseline-negative.json",
+      "sha": "67801003681b0f44eacdef2f9366b5383e81fc6d",
+      "expected": "67801003681b0f44eacdef2f9366b5383e81fc6d",
+      "match": true
+    },
+    {
+      "path": "tools/ai/creative_turret_fix_20261213/check.py",
+      "sha": "37239eb66874eec772a2545dc509568e7288576b",
+      "expected": "37239eb66874eec772a2545dc509568e7288576b",
+      "match": true
+    },
+    {
+      "path": "tools/ai/creative_turret_fix_20261213/current.json",
+      "sha": "d1dae9fa7fff48a16ca851faa442339111cd22e4",
+      "expected": "d1dae9fa7fff48a16ca851faa442339111cd22e4",
+      "match": true
+    },
+    {
+      "path": "tools/ai/creative_turret_fix_20261213/resource-delta.json",
+      "sha": "cc3481d1ae41840412e2f2ca5eae661a220a3f6a",
+      "expected": "cc3481d1ae41840412e2f2ca5eae661a220a3f6a",
+      "match": true
+    },
+    {
+      "path": "tools/ai/ifv8_infantry_20261213/InfantryChecks.java",
+      "sha": "4fcb7ed886ed73e5675a21d46716324856a82d11",
+      "expected": "4fcb7ed886ed73e5675a21d46716324856a82d11",
+      "match": true
+    },
+    {
+      "path": "tools/ai/ifv8_infantry_20261213/run.py",
+      "sha": "721b2c5cfa53be68c88d97951de020d79275b83f",
+      "expected": "721b2c5cfa53be68c88d97951de020d79275b83f",
+      "match": true
+    },
+    {
+      "path": "tools/ai/creative_ground_targets_20261213/README.md",
+      "sha": "e2d3383409833fd66baf0b57c752ba16d6815a46",
+      "expected": "e2d3383409833fd66baf0b57c752ba16d6815a46",
+      "match": true
+    },
+    {
+      "path": "tools/ai/creative_ground_targets_20261213/baseline-result.json",
+      "sha": "8df1b9fb2a2d20502bf44718736ec7a02edca805",
+      "expected": "8df1b9fb2a2d20502bf44718736ec7a02edca805",
+      "match": true
+    },
+    {
+      "path": "tools/ai/creative_ground_targets_20261213/result.json",
+      "sha": "d5807cdb79e61cce2a74971ada0aff05ebbe61d6",
+      "expected": "d5807cdb79e61cce2a74971ada0aff05ebbe61d6",
+      "match": true
+    },
+    {
+      "path": "tools/ai/creative_ground_targets_20261213/review.md",
+      "sha": "1ccbd4ef717d896071e21f1412e1061b8362ec37",
+      "expected": "1ccbd4ef717d896071e21f1412e1061b8362ec37",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/ground-creative-turret-20261213/reobf-attempt.json",
+      "sha": "df8fcb4af2ed29d29837f3a8d0da7376c0b2cf3f",
+      "expected": "df8fcb4af2ed29d29837f3a8d0da7376c0b2cf3f",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/ground-creative-turret-20261213/reobf-attempt.txt",
+      "sha": "91d68d4442ff3520ce537aacd7f4f96581f039a6",
+      "expected": "91d68d4442ff3520ce537aacd7f4f96581f039a6",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/ground-creative-turret-20261213/source-review.json",
+      "sha": "6406db540b574e7a8a1827a7f065610a71ac1853",
+      "expected": "6406db540b574e7a8a1827a7f065610a71ac1853",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/ground-creative-turret-20261213/turret-independent-baseline.json",
+      "sha": "67801003681b0f44eacdef2f9366b5383e81fc6d",
+      "expected": "67801003681b0f44eacdef2f9366b5383e81fc6d",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/ground-creative-turret-20261213/turret-independent-current.json",
+      "sha": "d1dae9fa7fff48a16ca851faa442339111cd22e4",
+      "expected": "d1dae9fa7fff48a16ca851faa442339111cd22e4",
+      "match": true
+    },
+    {
+      "path": "docs/ai/evidence/ground-creative-turret-20261213/turret-review-runs.json",
+      "sha": "3458c052d61c3d0ff9840c5b14d7328774912546",
+      "expected": "3458c052d61c3d0ff9840c5b14d7328774912546",
+      "match": true
+    },
+    {
+      "path": "tools/ai/creative_guard_fire_20261213/evidence/api-result.json",
+      "sha": "a0d287e2c1ba2aba4442564a1e5752b1764f81be",
+      "expected": "a0d287e2c1ba2aba4442564a1e5752b1764f81be",
+      "match": true
+    },
+    {
+      "path": "tools/ai/creative_guard_fire_20261213/evidence/baseline.json",
+      "sha": "219809661e95330d5a6306f0ce499bc49d7b682f",
+      "expected": "219809661e95330d5a6306f0ce499bc49d7b682f",
+      "match": true
+    },
+    {
+      "path": "tools/ai/creative_guard_fire_20261213/evidence/result.json",
+      "sha": "f0efb86e202b348260355ca204582330bcd6f7aa",
+      "expected": "f0efb86e202b348260355ca204582330bcd6f7aa",
+      "match": true
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/ai_schematics/radaraddon-n90m.nbt",
+      "sha": "59955f5efe9208b242db893326487cd0a40ee978",
+      "expected": "59955f5efe9208b242db893326487cd0a40ee978",
+      "match": true
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/ground_blueprints/n90m.nbt",
+      "sha": "673004f154fc55ad2a8788be82c7baf238f453ba",
+      "expected": "673004f154fc55ad2a8788be82c7baf238f453ba",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombat.java",
+      "sha": "96c5efbd59391285c0bda694ae7e87e04ace5e3d",
+      "expected": "96c5efbd59391285c0bda694ae7e87e04ace5e3d",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargets.java",
+      "sha": "8b186451614907237e352ece9f5f9aad6be1546a",
+      "expected": "8b186451614907237e352ece9f5f9aad6be1546a",
+      "match": true
+    }
+  ]
+}

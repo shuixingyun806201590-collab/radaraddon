@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- 【施工中 CREATIVE-TURRET】GPT ba11ae7bb8f9：2026-12-13 17:27（UTC+8）登记；fix/ground-creative-targets-20261213 自 integrate-sead-dead-20261210@9ee8e095。占用 GroundIfvTargets、N90M 胶合生成/NBT及专项；修创造玩家所属步兵/VS载具索敌与按T72锚点连接原炮塔，保留车体管理块/APS/其它任务。[任务卡](docs/ai/tasks/2026-12-13-ground-creative-turret.md)。
 - 【源码已合线/占用释放 NZ90M-COMBAT】GPT c18f53f938e7：2026-12-13 16:15（UTC+8）开始；[PR53](https://github.com/shuixingyun806201590-collab/radaraddon/pull/53) → integrate-sead-dead-20261210，merge02020faa9f05 / 源码057477884f80。两个管理块入车体、原生主副火控/玩家友军步兵索敌、MG8秒/炮5.5秒、每车持久四发免电APS；29生产blob和合并完整树一致，独立复审/原生NBT/关键炮335/APS239及全链51等通过，35类MC/Forge API通过。完整Gradle构建阻塞，无新jar/部署/实机结论。[任务卡](docs/ai/tasks/2026-12-13-nz90m-combat.md)。
 - 【源码已补合/占用释放 RPG-COLLISION】GPT c18f53f938e7：12-13 用户要求补合早前会话，旧[PR17](https://github.com/shuixingyun806201590-collab/radaraddon/pull/17)经[PR54](https://github.com/shuixingyun806201590-collab/radaraddon/pull/54)合入 integrate-sead-dead-20261210，mergecd6b549b6870 / 源码1ee84ea7d041，原PR17头在祖先链。11生产增量保留PR52效果与当前VS/loadedChunk；原123断言及旧源3反例独立复验通过，45远端blob和合并整树一致。已关闭遗留PR17/36/37。完整包/游戏待验，无新jar/部署；[补合卡](docs/ai/tasks/2026-12-13-rpg-collision-integration.md)。
 - 【源码已合线/占用释放 RPG-APS-FEEDBACK】GPT c4c02b9f52ff：12-13 15:06:35登记、15:24:20合线收尾（UTC+8）；[PR52](https://github.com/shuixingyun806201590-collab/radaraddon/pull/52) → integrate-sead-dead-20261210，merge70a3ddefa270 / 源码25f5f03e5234。RPG/ERA/APS声光与APS蓝图弹药外观，6生产类独立复审、198+80专项/10原生包/API通过；66路径与合并完整树一致，保留最新履带/近卫坦克师/炮塔dirty命名。整包Gradle下载阻塞，无本轮jar/部署/实机结论。[任务卡](docs/ai/tasks/2026-12-13-rpg-aps-feedback.md)。

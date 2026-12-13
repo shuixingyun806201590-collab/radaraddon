@@ -1,0 +1,23 @@
+{
+  "remote_baseline": "9ee8e095d48d2686871438862ca7cf81002f5832",
+  "local_verified_snapshot": "36e57b06481c8797e9c3ffd767ddb1c2b9bea0ed",
+  "resources": [
+    {
+      "path": "src/main/resources/data/radaraddon/ai_schematics/radaraddon-n90m.nbt",
+      "remote_baseline_blob": "cfbd67090910adef8beb70d896280f0c9788bf75",
+      "new_sha256": "bcbf510eb42d90beae8a380c02f08af06bc58aacc571569ae0eed3495cf5cf7d",
+      "non_glue_nbt_unchanged": true,
+      "original_glue_preserved": true,
+      "extra_glue_boxes": 2
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/ground_blueprints/n90m.nbt",
+      "remote_baseline_blob": "08116c82fa1bff852114b46e05a678a70aef6cdc",
+      "new_sha256": "47136be3b7e5329709fb0a82a2e75d32465a5ecfe6587518f22975b9a9333366",
+      "non_glue_nbt_unchanged": true,
+      "original_glue_preserved": true,
+      "extra_glue_boxes": 2
+    }
+  ],
+  "result": "PASS"
+}

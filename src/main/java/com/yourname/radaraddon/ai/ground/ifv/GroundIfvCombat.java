@@ -123,7 +123,7 @@ public final class GroundIfvCombat {
         GroundIfvTarget target = state.target;
         if (target == null) {
             state.gun.hold(); // also runs the existing finite-ammo box reload
-            state.status = state.gun.manualControl() ? "玩家正在操作炮塔" : "搜索生存模式敌方目标；" + state.gun.blockReason();
+            state.status = state.gun.manualControl() ? "玩家正在操作炮塔" : "搜索敌方玩家、载具与玩家友军步兵；" + state.gun.blockReason();
             return;
         }
         boolean direct = visible(state, muzzle, target.position());

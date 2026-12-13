@@ -26,8 +26,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.util.FakePlayer;
 
-/** IFV8-only target policy. Never uses the campaign's engage_creative switch.
- * Connected survival players, their loaded hulls, native owned infantry and explicitly registered player-AI are eligible.
+/** Shared IFV8/N90M/Z90M target policy. Never uses the campaign's engage_creative switch.
+ * Player bodies require survival; loaded hulls and owned AI also accept a connected creative owner.
  * Native infantry is connected automatically; optional providers keep their own namespace and registration budget.
  * All methods run on the server thread, query existing entities/ships only, and never load terrain.
  */
@@ -139,6 +139,7 @@ public final class GroundIfvTargets {
     }
 
     /** Per-shot protected-player/explicit-player-AI veto on a world-space line, including the selected target after a mode change.
+     * Callers must refresh the target before firing. Creative passengers do not shield their selected hostile hull.
      * The gun still performs its own world/VS ray and friendly-hull checks. This method does not prove terrain visibility.
      * More players than the safety budget, a saturated provider, or a failed provider withholds fire conservatively.
      */
@@ -160,7 +161,13 @@ public final class GroundIfvTargets {
         if (players.size() > MAX_PLAYER_CHECKS) return true;
         for (ServerPlayer player : players) {
             if (player == null || player instanceof FakePlayer || !player.isAlive() || player.isRemoved() || player.serverLevel() != level) continue;
-            if (eligible(level, player) && !friendlyOwner(level, ownShipId, ownOwner, player)) continue;
+            if (!friendlyOwner(level, ownShipId, ownOwner, player)) {
+                if (eligible(level, player)) continue;
+                // Creative protects the person, not the hostile hull they currently occupy. Keep unrelated
+                // creative bystanders and actual allied passengers protected, even when aboard another hull.
+                if (target != null && target.shipId() > 0 && player.isCreative() && eligibleAssetOwner(level, player)
+                        && CampaignIntel.playerShip(player) == target.shipId()) continue;
+            }
             GroundIfvTargetBody body = playerBody(level, player);
             if (body == null || intersects(body.bounds(), path)) return true;
         }
@@ -199,9 +206,10 @@ public final class GroundIfvTargets {
 
     private static GroundIfvTarget player(ServerLevel level, long ownShipId, UUID ownOwner,
             ServerPlayer player, Vec3 center, double reach) {
-        if (!eligible(level, player) || friendlyOwner(level, ownShipId, ownOwner, player)) return null;
+        if (!eligibleAssetOwner(level, player) || friendlyOwner(level, ownShipId, ownOwner, player)) return null;
         long shipId = CampaignIntel.playerShip(player);
         if (shipId == ownShipId || shipId < 0 || shipId > 0 && friendlyShip(level, ownShipId, shipId)) return null;
+        if (shipId == 0 && !eligible(level, player)) return null;
         GroundIfvTargetBody body = shipId == 0 ? playerBody(level, player) : shipBody(level, shipId);
         if (body == null || !within(body.position(), center, reach)) return null;
         String key = shipId == 0 ? "player:" + player.getUUID() : "ship:" + shipId;
@@ -218,7 +226,7 @@ public final class GroundIfvTargets {
             return nativeTarget != null && Objects.equals(ref.owner(), nativeTarget.owner()) ? nativeTarget : null;
         }
         ServerPlayer owner = connected(level, ref.owner());
-        if (!eligible(level, owner) || friendlyOwner(level, ownShipId, ownOwner, owner)) return null;
+        if (!eligibleAssetOwner(level, owner) || friendlyOwner(level, ownShipId, ownOwner, owner)) return null;
         if (ref.shipId() > 0 && friendlyShip(level, ownShipId, ref.shipId())) return null;
         GroundIfvTargetBody body = body(level, ref.shipId(), ref.entityUuid());
         if (body == null || !within(body.position(), center, reach)) return null;
@@ -237,10 +245,10 @@ public final class GroundIfvTargets {
         if (soldier instanceof FriendlySoldier friendly) {
             ownerId = friendly.owner();
             ServerPlayer owner = connected(level, ownerId);
-            if (!eligible(level, owner) || friendlyOwner(level, ownShipId, ownOwner, owner)) return null;
+            if (!eligibleAssetOwner(level, owner) || friendlyOwner(level, ownShipId, ownOwner, owner)) return null;
         } else if (soldier.side() == SoldierSide.ENEMY) {
             ServerPlayer owner = connected(level, ownOwner);
-            if (!eligible(level, owner) || owner.isAlliedTo(soldier)) return null;
+            if (!eligibleAssetOwner(level, owner) || owner.isAlliedTo(soldier)) return null;
             ownerId = null; // Native campaign infantry has no player owner; its UUID is the target identity.
         } else return null;
         GroundIfvTargetBody body = body(level, 0L, soldier.getUUID());
@@ -283,9 +291,16 @@ public final class GroundIfvTargets {
     }
 
     private static boolean eligible(ServerLevel level, ServerPlayer player) {
-        return player != null && !(player instanceof FakePlayer) && player.isAlive() && !player.isRemoved() && player.serverLevel() == level
-                && connected(level, player.getUUID()) == player && !player.isCreative() && !player.isSpectator()
+        return eligibleAssetOwner(level, player) && !player.isCreative()
                 && player.gameMode.getGameModeForPlayer() == GameType.SURVIVAL;
+    }
+
+    /** A player's game-mode invulnerability must not propagate to their independently damageable units. */
+    private static boolean eligibleAssetOwner(ServerLevel level, ServerPlayer player) {
+        return player != null && !(player instanceof FakePlayer) && player.isAlive() && !player.isRemoved() && player.serverLevel() == level
+                && connected(level, player.getUUID()) == player && !player.isSpectator()
+                && (player.gameMode.getGameModeForPlayer() == GameType.SURVIVAL
+                    || player.gameMode.getGameModeForPlayer() == GameType.CREATIVE);
     }
 
     private static ServerPlayer connected(ServerLevel level, UUID uuid) {
@@ -300,7 +315,7 @@ public final class GroundIfvTargets {
         if (TaovAllyIff.isFriendlyPlayer(level, ownShipId, player)) return true;
         if (ownOwner == null) return false;
         ServerPlayer own = connected(level, ownOwner);
-        return !eligible(level, own) || ownOwner.equals(player.getUUID()) || own.isAlliedTo(player);
+        return !eligibleAssetOwner(level, own) || ownOwner.equals(player.getUUID()) || own.isAlliedTo(player);
     }
 
     private static boolean friendlyShip(ServerLevel level, long ownShipId, long other) {

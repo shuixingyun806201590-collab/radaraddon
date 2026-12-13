@@ -21,12 +21,14 @@ COORD_KEYS = ('x','y','z','KineticPos','Source','Network')
 EXPECTED = {
     'n90m': {'ai': ((0,-1,0),(1,-1,0)), 'core': (3,-1,0), 'old_core': (5,-1,0),
              'mount': (2,-2,0), 'tel': (2,-2,0), 'kind': 'cbc', 'elevation': (-5.,25.),
+             'glue_bridges': ((2,-1,0,3,0,2),(2,-1,1,3,1,2)),
              'old_ai': ((-2,0,-1),(-2,0,1)), 'weapons': {
                  'radaraddon:heavymachinegunstandlow': 1,
                  'radaraddon:weapon_station_type_1_green': 1,
                  'createbigcannons:steel_quickfiring_breech': 1}},
     'z90m': {'ai': ((-1,-1,0),(0,-1,0)), 'core': (3,0,0), 'old_core': (3,0,0),
              'mount': (1,1,0), 'tel': (1,-1,0), 'kind': 'rcws', 'elevation': (-60.,60.),
+             'glue_bridges': (),
              'old_ai': ((3,1,0),(4,1,0)), 'weapons': {
                  'radaraddon:heavycannonweaponstation': 1,
                  'radaraddon:ur77_launcher': 4}},
@@ -133,7 +135,8 @@ def check(name, fixture, baseline=None):
 
     glue = c['super_glue'][1]
     entities = [e for group in source['entityData'][1].values() for e in group[1][1]]
-    assert glue['count'][1]==fixture['entities']==len(entities)
+    assert fixture['entities']==len(entities)
+    assert glue['count'][1]==len(entities)+len(expect['glue_bridges'])
     bounds = []
     for i,item in enumerate(entities):
         assert item['entity'][1]['id']==(8,'create:super_glue')
@@ -146,6 +149,12 @@ def check(name, fixture, baseline=None):
                 assert dbl(box[key+axis.upper()][1])==original_coord-center[j]
                 original_bounds.append(original_coord)
         bounds.append(original_bounds)
+    for i,bridge in enumerate(expect['glue_bridges'],len(entities)):
+        box = glue[f'element_{i}'][1]
+        actual = [dbl(box[key][1])+center[j%3] for j,key in
+                  enumerate(('minX','minY','minZ','maxX','maxY','maxZ'))]
+        assert actual==list(bridge), ('Bearing anchor bridge differs',i,actual)
+        bounds.append(actual)
     for pos in (center,manager,expect['core']):
         assert all(not all(b[j]<=pos[j]<b[j+3] for j in range(3)) for b in bounds), ('Controller joins moving turret',pos)
 
@@ -174,7 +183,8 @@ def check(name, fixture, baseline=None):
     for (_,box),src in zip(boxes,bounds):
         assert box==[int(src[j])-lo[j%3]-(1 if j>=3 else 0) for j in range(6)]
     print(f'{name}: {len(cells)} body cells; hidden controllers; core retained on hull; '
-          f'{len(entities)} original glue regions; weapons/NBT preserved; sealed APS 4; {expect["kind"]} metadata PASS')
+          f'{len(entities)} original glue regions + {len(expect["glue_bridges"])} bearing joins; '
+          f'weapons/NBT preserved; sealed APS 4; {expect["kind"]} metadata PASS')
 
 
 if __name__=='__main__':
