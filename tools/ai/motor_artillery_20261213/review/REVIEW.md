@@ -67,3 +67,6 @@ python tools/ai/motor_artillery_20261213/tests/test_spawn.py --jdk /workspace/sc
 [行为结果](../tests/evidence/behavior-result.json)、[生成结果](../tests/evidence/spawn-result.json)、[API 结果](../api-evidence/api-result.json) 明列实际编译源、显式边界和哈希。API overlay 只提供真实 Forge 签名，不能运行作完整 patched jar。完整 `SiegeInfantry` 全类、edited CBC 实现、真实存档 I/O、性能和客户端/服务端实机行为均不在已证明范围内。
 
 合并之前需保留真实基线与本次 9 个生产 blob；合并之后核对整合树和任务证据不被其他分支覆盖。实际 jar 仍依原机 `reobfJar` / `sealCores` 与游戏验收产出。
+
+## 主会话补充：合并结果
+2026-12-13 13:02:37 UTC+8，PR #49 已合入整合线，merge `b82a573fbbe87db30988a856d3dee5a316a11a24`。GitHub 预合并树、最终合并树与审查候选树全部等于 `f81fb95337dee45e1557c917fc2cdda81755500b`；9 个生产 blob 回读一致。针对该相同生产源的合并门禁复跑仍为 14 场景/8186 断言及 spawn 227 断言通过，旧源反例仍失败。无合并引入的源码差异。见 [合并回执](merge-receipt.json)。本补充不改变上述完整构建和原机验收边界。
