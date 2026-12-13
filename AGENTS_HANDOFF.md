@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex 帧稳施工中，combat-client，client/perf、客户端光照与插值 mixin、注册表。
 - Codex integrate-track-20261213 [混合材质缓存](工作经验/lessons/mixed-frozen.md) c21a39eb2d60 含扩城与快照修复，已覆盖海猴 4ED2F976，实机待验。
 - Codex 00809e131 已推，Xaero 复用战略分区，摩托化 IFV8 改双槽独立补员，旧 ifvIssued 阻断重下单。/campaign siege status 看虚实。4495 回归及 MotorRosterChecks 通过。候选 ifvcity-20261214-011339 SHA 66340BDC，游戏运行中未覆盖，部署以 deploy-log 为准。
 - Codex 队包 948dddd45 已和城区 428974c35 一起安装至海猴 5AC3C548。主世界扳手 30 秒、直属阵亡每 30 秒补 1、绑定临时复活点。补齐离线依赖，16403 项通过；需实机确认交互和重生。[队包](docs/ai/tasks/2026-12-14-squad-camp.md)

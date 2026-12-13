@@ -11,11 +11,16 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
 public final class FlightFrameMonitor {
     private static Object world;
+    private static java.lang.ref.WeakReference<Object> active = new java.lang.ref.WeakReference<>(null);
 
     @SubscribeEvent
     public static void render(TickEvent.RenderTickEvent event) {
         if (event.phase != TickEvent.Phase.START) return;
         Minecraft mc = Minecraft.getInstance();
+        boolean changed = active.get() != mc.level;
+        if (changed) active = new java.lang.ref.WeakReference<>(mc.level);
+        RenderPacing.frame(System.nanoTime(), changed || mc.level == null || mc.player == null
+                || mc.isPaused() || !mc.isWindowActive());
         if (mc.level == null || mc.player == null || mc.isPaused() || mc.screen != null || !mc.isWindowActive()) {
             FlightFramePressure.reset();
             world = null;
