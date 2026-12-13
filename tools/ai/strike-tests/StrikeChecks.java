@@ -578,9 +578,9 @@ public final class StrikeChecks {
     static void packet() {
         CompanyHallActionPacket.Action[] v = CompanyHallActionPacket.Action.values();
         String[] old = {"REFRESH", "CREATE", "RENAME", "INVITE", "ACCEPT_INVITE", "LEAVE", "ACCEPT_OFFER", "COMPLETE", "ABANDON"};
-        boolean same = v.length == old.length + 1;
+        boolean same = v.length == old.length + 2;
         for (int i = 0; i < old.length && same; i++) same = v[i].name().equals(old[i]);
-        check(same && v[v.length - 1] == CompanyHallActionPacket.Action.STRIKE_PHOTO, "codec_action_strike_photo_appended");
+        check(same && v[old.length] == CompanyHallActionPacket.Action.STRIKE_PHOTO && v[old.length + 1] == CompanyHallActionPacket.Action.CLAIM_CAMPAIGN, "codec_action_strike_photo_appended");
         UUID target = UUID.randomUUID();
         CompanyHallActionPacket pk = new CompanyHallActionPacket(CompanyHallActionPacket.Action.STRIKE_PHOTO, target, 0, "", new BlockPos(1, 2, 3));
         FriendlyByteBuf b = new FriendlyByteBuf();
@@ -598,12 +598,45 @@ public final class StrikeChecks {
         CompanyHallActionPacket.handle(new CompanyHallActionPacket(CompanyHallActionPacket.Action.REFRESH, null, 2, "", new BlockPos(1, 2, 3)), () -> ctx);
         Object lite = RadarAddonNetwork.INSTANCE.sent.isEmpty() ? null : RadarAddonNetwork.INSTANCE.sent.get(0);
         check(lite instanceof CompanyHallSyncPacket lp && !lp.snapshot.withPhotos, "codec_refresh_2_is_lite_sync");
+        var rows = com.yourname.radaraddon.campaign.CampaignRewards.rows;
+        var p = ctx.sender;
+        UUID key = UUID.randomUUID();
+        var row = new net.minecraft.nbt.CompoundTag();
+        row.putUUID("player", p.id); row.putInt("money", 580); row.putInt("rp", 7);
+        rows.put(key, row);
+        var other = new ServerPlayer();
+        check(CompanySnapshot.build(other).pendingMoney == 0, "campaign_personal_balance");
+        var claim = new CompanyHallActionPacket(CompanyHallActionPacket.Action.CLAIM_CAMPAIGN, other.id, 999, "", new BlockPos(1,2,3));
+        var book = new net.minecraft.nbt.CompoundTag();
+        book.putBoolean(key + "r", true);
+        var persisted = new net.minecraft.nbt.CompoundTag();
+        persisted.put("CampaignRewards", book); p.tag.put("persistent", persisted);
+        int notices = p.said.size();
+        CompanyHallActionPacket.handle(claim, () -> ctx);
+        check(p.money == 0 && p.rp == 0 && CompanySnapshot.build(p).pendingMoney == 580, "campaign_full_legacy_rp");
+        p.items.add(new ServerPlayer.Item(0,0));
+        CompanyHallActionPacket.handle(claim, () -> ctx);
+        var partial = CompanySnapshot.build(p);
+        partial.claimFeedback = "已领";
+        var decoded = CompanySnapshot.read(new FriendlyByteBuf(nbtRoundTripBuf(partial::write)));
+        check(p.money == 576 && decoded.pendingMoney == 4 && decoded.pendingRp == 0 && decoded.claimFeedback.equals("已领"), "campaign_partial_and_wire");
+        CompanyHallActionPacket.handle(claim, () -> ctx);
+        CompanyHallActionPacket.handle(claim, () -> ctx);
+        check(p.money == 580 && p.rp == 0 && rows.isEmpty() && p.said.size() == notices, "campaign_no_repeat_no_chat");
+        rows.put(UUID.randomUUID(), row);
+        p.bridge = false;
+        CompanyHallActionPacket.handle(claim, () -> ctx);
+        check(CompanySnapshot.build(p).pendingRp == 7, "campaign_missing_bridge_retains_rp");
+        p.bridge = true;
+        CompanyHallActionPacket.handle(claim, () -> ctx);
+        check(p.money == 1160 && p.rp == 7 && rows.isEmpty(), "campaign_restored_bridge");
+
     }
 
     static void protocol(Path root) throws Exception {
         // Source check (the network class needs Forge to compile): the main channel version carries this change.
         String src = Files.readString(root.resolve("src/main/java/com/yourname/radaraddon/network/RadarAddonNetwork.java"));
-        check(src.contains("PROTOCOL_VERSION = \"377\""), "protocol_main_channel_377");
+        check(src.contains("PROTOCOL_VERSION = \"386\""), "protocol_main_channel_386");
     }
 
     // ------------------------------------------------------------------ real town + previews
