@@ -154,7 +154,8 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 				ibL, ibL > 0 ? ibSlot(be) : null, be.ibLift());
 		if (models.size() >= 4 && !models.containsKey(model)) models.clear();
 		current = FAST ? models.computeIfAbsent(model, BoneCache::new) : null;
-		perspectiveCull = CULL && current != null && current.opaque && !ShaderPipelineCompat.packInUse()
+		perspectiveCull = CULL && current != null && current.opaque
+				&& com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(be.getLevel()) && !ShaderPipelineCompat.packInUse()
 				&& !ShaderPipelineCompat.shadowPass();
 		for (int i = 0; i < TrackBones.NAMES.length; i++)
 			apply(current == null ? model.getBone(TrackBones.NAMES[i]).orElse(null) : current.bones[i], b, i);
@@ -196,6 +197,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	private int layoutLoop(TrackBlockEntity be, float partial, int ownLight) {
 		WheelKind kind = be.kind();
 		int n = Math.max(1, be.rowCells());
+		boolean live = com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(be.getLevel());
 		double[] us = new double[n], usA = new double[n], usB = new double[n];
 		if (cellLight.length < n) cellLight = new int[n];
 		if (cellBelt.length < n) cellBelt = new double[n];
@@ -210,7 +212,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			usB[i] = c == null ? 0.0 : c.tickLift(true);
 			// TR-5 负重轮打坏的格不进环带（与物理 TRACK_LOST 同：那格不接地）
 			lost[i] = n > 1 && c != null && !(c.roadHp() > 0);
-			cellLight[i] = c == null || c.getLevel() == null ? ownLight : LevelRenderer.getLightColor(c.getLevel(), c.getBlockPos());
+			cellLight[i] = !live || c == null || c.getLevel() == null ? ownLight : LevelRenderer.getLightColor(c.getLevel(), c.getBlockPos());
 			cellBelt[i] = c == null ? TrackDamage.FULL : c.beltHp();
 			if (c != null && c.beltOff()) off = true;
 			if (c != null && !(c.beltHp() > 0) && breakCell < 0) breakCell = i;

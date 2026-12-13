@@ -1733,15 +1733,23 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	}
 
 	private TrackBlockEntity leader() {
-		if (level == null) return this;
+		if (!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)) return this;
 		refreshRow();
 		BlockEntity be = level.getBlockEntity(leaderPos);
 		return be instanceof TrackBlockEntity t ? t : this;
 	}
 
 	private void refreshRow() {
-		long now = level.getGameTime();
-		if (leaderPos != null && frontPos != null && now - leaderCheck < 20 && now >= leaderCheck) return;
+		if (level == null) {
+			frontPos = leaderPos = worldPosition;
+			rowCells = 1;
+			leaderCheck = Long.MIN_VALUE;
+			return;
+		}
+		// VMod schematics supply a block palette but no level data or game clock.
+		boolean live = com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level);
+		long now = live ? level.getGameTime() : Long.MIN_VALUE;
+		if (leaderPos != null && frontPos != null && (live ? leaderCheck != Long.MIN_VALUE && now >= leaderCheck && now - leaderCheck < 20 : leaderCheck == Long.MIN_VALUE)) return;
 		leaderCheck = now;
 		leaderPos = walk(worldPosition, false);
 		frontPos = walk(leaderPos, true);
