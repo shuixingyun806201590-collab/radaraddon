@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex 9577cdb45 已覆盖海猴 0320B7DD，含 4ac0291c3 GPU、随机残骸、摩托化攻城每计划一辆 IFV8、支援事件提示；旧日志 8605 仅证明已呼叫，载具实体化与效果待验。
 - Codex 残骸伪装材质 e38a7f616 已部署 FC8E1E1C。回放材质适配与 [debris-skin] 两端探针，旧版 latest.log 16543/16544 只证明复制与分离成功。实机待验。
 - Codex 残骸外观与车体交接 b0d95cd7c 已覆盖海猴 2A84263E，物理 653 项通过。实机待验：新生成残骸材质/亮度、30 秒烟雾、原 VS 回收，见 virtual-render-dirty.md。
 - Codex 客户端虚拟世界 d33bdc8ab 已部署海猴 4F9B57AC，Copycats 读材质触发 VirtualChunk 强转，实机待验。
