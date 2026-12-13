@@ -237,5 +237,11 @@
     36,
     37
   ],
-  "pending_pr17": "True missing collision chain; safely transplanting separately, keeping PR52 feedback."
+  "pr17_result": {
+    "status": "merged via PR54",
+    "merge": "cd6b549b687056e81a780a0c4aeb70702662ca8e",
+    "original_head_in_ancestry": true,
+    "old_pr_state": "closed"
+  },
+  "pr17_pending_at_initial_audit": "True missing collision chain; safely transplanting separately, keeping PR52 feedback."
 }

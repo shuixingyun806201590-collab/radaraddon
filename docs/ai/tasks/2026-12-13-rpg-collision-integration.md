@@ -4,7 +4,7 @@
 - 执行：root c18f53f938e7 统筹；blueprints 按固定旧增量移植；independent_review 独立复核。
 - 整合目标：integrate-sead-dead-20261210；起点为PR53合并02020faa9f05054bdff6743b9b3af195ee242687。
 - 原PR17头：a5286d78ca18ff6fd84f62cb51499e2355fc1c63；与原整合ed9a比较分支缺2提交。
-- 状态：安全移植、回归与独立源码复审通过，待执行合线；无发行jar/部署/实机结论。
+- 状态：安全移植、回归与独立源码复审通过，已通过PR54合线；无发行jar/部署/实机结论。
 
 ## 审计发现
 
@@ -21,5 +21,9 @@ PR31–52相关近期合并均已在整合线祖先中。遗留草稿PR36（PAC/
 - [x] 原始增量与当前代码三方比对，保留今天的效果与新VS查询。
 - [x] 原123条回归及旧源3条缺陷反例。
 - [x] 独立复审固定11生产指纹；原123断言及旧版3反例独立重跑通过，24个既有未改DDA方法保留，见[最终审查](../evidence/rpg-collision-transplant-20261213/review/FINAL.md)。
-- [ ] 推送、远端逐blob核对、合线完整tree核对。
+- [x] 源码1ee84ea7d041f9f8799b8a33335e8e36d12dba17，PR54合并cd6b549b687056e81a780a0c4aeb70702662ca8e；45路径blob一致，合并tree fcee4b97391130e94fd64f88e3d71a848fa72361与冻结候选一致；原PR17头为最终整合线祖先且遗留草稿已关闭。
 - [ ] 原机完整reobfJar/sealCores和实际移动船体/近墙RPG验收。
+
+## 收尾
+
+最终合线后 N90M/Z90M 的29生产路径未被这次补合修改；原PR17、PR36、PR37提交头均再次核对为整合线祖先。见[远端回执](../evidence/rpg-collision-transplant-20261213/remote-attestation.json)。
