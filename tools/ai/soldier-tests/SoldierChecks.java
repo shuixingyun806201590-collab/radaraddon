@@ -1614,9 +1614,12 @@ public final class SoldierChecks {
         String fs = code(src("campaign/soldier/FriendlySoldier.java"));
         String save = body(fs, "public void addAdditionalSaveData(CompoundTag tag)");
         // SOLDIER-4B3 (card r1 approved): FsHoldYaw added, written only with FsHold
-        check(save.contains("super.addAdditionalSaveData(tag);") && save.split("tag\\.put", -1).length - 1 == 4 && save.contains("OWNER") && save.contains("KIND") && save.contains("HOLD")
+        check(save.contains("super.addAdditionalSaveData(tag);") && save.split("tag\\.put", -1).length - 1 == 5
+                        && save.contains("if (paratrooper()) tag.putBoolean(\"FsPara\", true);")
+                        && fs.contains("entityData.set(AIRBORNE, tag.getBoolean(\"FsPara\"))")
+                        && save.contains("OWNER") && save.contains("KIND") && save.contains("HOLD")
                         && save.contains("if (hold != null) tag.putFloat(HOLD_YAW, holdYaw);") && fs.contains("HOLD_YAW = \"FsHoldYaw\""),
-                "4d2a: contract: saves super, then only FsOwner / FsKind / FsHold / FsHoldYaw (with FsHold only)");
+                "4d2a: contract: saves super, then only FsOwner / FsKind / optional FsPara / FsHold / FsHoldYaw (with FsHold only)");
         check(fs.contains("OWNER = \"FsOwner\", KIND = \"FsKind\", HOLD = \"FsHold\""), "4d2a: contract: the three keys' names");
         check(body(fs, "public boolean removeWhenFarAway(double distance)").contains("return false;") && fs.contains("public void checkDespawn()")
                 && body(fs, "public boolean canBeLeashed(").contains("return false;") && body(fs, "public boolean canChangeDimensions()").contains("return false;"),
