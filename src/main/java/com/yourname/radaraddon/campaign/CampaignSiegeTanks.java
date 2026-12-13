@@ -299,8 +299,13 @@ public final class CampaignSiegeTanks {
 		}
 		if (BOARD.pending().isEmpty()) return;
 		int[][] already = new int[SiegeTankBoard.ZONES][];
+        int activeTown = OperationBoard.get(l).active();
+        SPAWNER.guardsTown = CampaignCitySiege.mechanized(l,activeTown) ? activeTown : -1;
+        SPAWNER.hasN90 = false;
 		for (CampaignUnit u : d.units.values()) {
 			if (!siege(u) || !u.alive() || u.siegeSector < 0) continue;
+            if ("radaraddon:n90m".equals(u.blueprint) && SiegeTankPlan.zoneOf(u.group)==SPAWNER.guardsTown)
+                SPAWNER.hasN90 = true;
 			int zone = SiegeTankPlan.zoneOf(u.group);
 			SiegeTankTown t = BOARD.town(zone);
 			if (t == null || u.siegeSector >= t.count()) continue;
@@ -322,8 +327,13 @@ public final class CampaignSiegeTanks {
 		int[] liveBefore = new int[SiegeTankBoard.ZONES];
 		for (int z = 0; z < SiegeTankBoard.ZONES; z++) liveBefore[z] = BOARD.liveTanks(z);
 		SPAWNER.d = d;
-		SiegeTankPlan.consume(BOARD, already, px, pz, px.length, SPAWNER);
-		SPAWNER.d = null;
+		try {
+            SiegeTankPlan.consume(BOARD, already, px, pz, px.length, SPAWNER);
+        } finally {
+            SPAWNER.d = null;
+            SPAWNER.guardsTown = -1;
+            SPAWNER.hasN90 = false;
+        }
 		for (SiegeTankOrder o : before) {
 			if (BOARD.pending().contains(o)) {
 				if (REPORTED.add(o)) RadarAddonMod.LOGGER.info("[Siege] town {} tanks: order x{} -> spawned 0 / waiting: {}", o.zone, o.count, whyNot(d, o));

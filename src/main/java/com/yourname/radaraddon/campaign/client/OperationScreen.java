@@ -217,7 +217,7 @@ public final class OperationScreen extends Screen {
             g.drawString(font,corps.title,x+60,96,PAPER,false);
             int y=120;
             for(var line:lines){g.drawString(font,line,x+8,y,PAPER,false);y+=11;}
-            g.drawString(font,corps==CityCorps.MECHANIZED?"6 人步兵班 · T-72":"摩托化步兵班 · 13 人",x+8,y+4,C_AMBER,false);
+            g.drawString(font,corps==CityCorps.MECHANIZED?"6 人班 · N90M / Z90M":"摩托化步兵班 · 13 人",x+8,y+4,C_AMBER,false);
         }
     }
     private boolean inside(double x,double y){return x>=map.x&&x<map.x+map.w&&y>=map.y&&y<map.y+map.h;}

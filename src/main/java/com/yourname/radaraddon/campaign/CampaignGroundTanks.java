@@ -96,6 +96,15 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class CampaignGroundTanks {
 	public static final String BLUEPRINT = "t72";
+
+    // The existing saved campaign key survives unload, rejoin and virtual travel.
+    private static String hullModel(CampaignUnit u) {
+        if (CampaignSiegeTanks.siege(u)) {
+            if ("radaraddon:n90m".equals(u.blueprint)) return "n90m";
+            if ("radaraddon:z90m".equals(u.blueprint)) return "z90m";
+        }
+        return BLUEPRINT;
+    }
 	public static final String HOLD_TASK = "GV_HOLD";
 	/** Saved on a dead T-72 (its diagnostic) once its wreck was laid. */
 	static final String WRECK_LAID = "gv_wreck";
@@ -596,9 +605,10 @@ public final class CampaignGroundTanks {
 	}
 
 	private static boolean startBuild(ServerLevel l, CampaignSavedData d, CampaignUnit u, CampaignGroundTank rt, CampaignGroundPlatoon p) {
-		GroundBlueprint bp = GroundTankSpawner.blueprint(l, BLUEPRINT);
+		String model = hullModel(u);
+		GroundBlueprint bp = GroundTankSpawner.blueprint(l, model);
 		if (bp == null) {
-			rt.why = "没有蓝图 " + BLUEPRINT;
+			rt.why = "没有蓝图 " + model;
 			return false;
 		}
 		boolean defender = CampaignSiegeTanks.siege(u);
@@ -614,9 +624,9 @@ public final class CampaignGroundTanks {
 			BlockState s = l.getBlockState(c);
 			if (s.getBlock() instanceof CampaignVehicleBlock && s.getValue(CampaignVehicleBlock.WRECK)) l.setBlock(c, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
 		}
-		GroundTankBuild b = GroundTankSpawner.request(l, BLUEPRINT, ground, 0.0);
+		GroundTankBuild b = GroundTankSpawner.request(l, model, ground, 0.0);
 		if (b == null) {
-			rt.why = "建造队列已满";
+			rt.why = model + " 建造队列已满或 TAOV 模板不可用";
 			return false;
 		}
 		rt.build = b;
@@ -906,7 +916,7 @@ public final class CampaignGroundTanks {
 			u.gvTel = tel.asLong();
 			d.setDirty();
 		}
-		createTac(l, u, rt, u.shipId, tel, GroundTankSpawner.blueprint(l, BLUEPRINT));
+		createTac(l, u, rt, u.shipId, tel, GroundTankSpawner.blueprint(l, hullModel(u)));
 		RadarAddonMod.LOGGER.info("[GV-5] T-72 {} re-attached to ship {} (turret {})", u.contact, u.shipId, tel == null ? "not found" : tel.toShortString());
 	}
 
@@ -925,7 +935,8 @@ public final class CampaignGroundTanks {
 
 	private static void createTac(ServerLevel l, CampaignUnit u, CampaignGroundTank rt, long sid, @Nullable BlockPos tel, @Nullable GroundBlueprint bp) {
 		rt.shipId = sid;
-		GroundGunEntry gun = tel == null ? GroundGunRegistry.get(sid) : GroundGunRegistry.attach(l, sid, tel, bp);
+		boolean driverOnly = !BLUEPRINT.equals(hullModel(u));
+        GroundGunEntry gun = driverOnly ? null : tel == null ? GroundGunRegistry.get(sid) : GroundGunRegistry.attach(l, sid, tel, bp);
 		int id = rt.pilotId >= 0 ? rt.pilotId : allocPilot();
 		if (id < 0) {
 			rt.why = "导航槽已满";
@@ -933,7 +944,8 @@ public final class CampaignGroundTanks {
 		}
 		rt.pilotId = id;
 		GroundNavPilot pilot = new GroundNavPilot(id, GroundModel.T72, map, reservations);
-		rt.tac = new GroundTacUnit(sid, id, pilot, tacRules, gun, navBudget);
+		rt.tac = driverOnly ? GroundTacUnit.driver(sid, id, pilot, tacRules, navBudget)
+                : new GroundTacUnit(sid, id, pilot, tacRules, gun, navBudget);
 		rt.tac.label = String.valueOf(u.contact);   // GV-21 P4: the id the log lines name
 		rt.tac.home(u.home.x, u.home.z);
 		rt.tac.zone = zoneOf(CampaignSavedData.get(l), u);

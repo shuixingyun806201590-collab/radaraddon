@@ -29,7 +29,7 @@ public final class GroundTaovSpawn {
 	public static String keyFor(String blueprint) {
 		return switch (blueprint) {
 			case "ifv8" -> "radaraddon:ifv8";
-			case "truck" -> "radaraddon:truck";
+			case "truck", "n90m", "z90m" -> "radaraddon:" + blueprint;
 			case "t72" -> T72;
 			case "ifv" -> IFV;
 			case "ifv_wheeled" -> IFV_WHEELED;
