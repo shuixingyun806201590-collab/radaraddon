@@ -9,6 +9,7 @@ import com.mojang.logging.LogUtils;
 import com.yourname.radaraddon.ai.ground.debris.ThrownTurretEntity;
 import com.yourname.radaraddon.ai.ground.debris.TurretDebrisPart;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -32,6 +33,12 @@ public final class ThrownTurretRenderer extends EntityRenderer<ThrownTurretEntit
             for(TurretDebrisPart part:key.snapshot().parts())result.add(new TurretDebrisRenderPart(key.level(),part));
             return result;
         });
+        // The centre is often inside an opaque block. Sample air above the wreck once per draw.
+        BlockPos top=BlockPos.containing(entity.getX(),entity.getY()+entity.snapshot().radius()+1,entity.getZ());
+        if(entity.level().hasChunkAt(top)){
+            int outside=net.minecraft.client.renderer.LevelRenderer.getLightColor(entity.level(),top);
+            light=Math.max(light&0xffff,outside&0xffff) | Math.max(light>>>16,outside>>>16)<<16;
+        }
         float[] q=entity.renderQuaternion(partial);
         pose.pushPose();
         try{
@@ -41,6 +48,7 @@ public final class ThrownTurretRenderer extends EntityRenderer<ThrownTurretEntit
         super.render(entity,yaw,partial,pose,buffers,light);
     }
     private static void draw(TurretDebrisRenderPart data,PoseStack pose,MultiBufferSource buffers,int light){
+        data.world.externalLight=light;
         TurretDebrisPart p=data.part;
         Vec3 x=p.x().normalize(),y=p.y().normalize(),z=p.z().normalize();
         Matrix3f rotation=new Matrix3f().m00((float)x.x).m01((float)x.y).m02((float)x.z)

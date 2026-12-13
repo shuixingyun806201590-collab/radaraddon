@@ -60,7 +60,14 @@ public final class GroundTurretBlowoff {
                     if(++count>TurretDebrisSnapshot.MAX_BLOCKS)return false;
                     CompoundTag visual=info.nbt();
                     BlockEntity live=part.getContraption().presentBlockEntities.get(entry.getKey());
-                    if(live!=null && live.getBlockState().getBlock()==info.state().getBlock())visual=live.saveWithFullMetadata();
+                    if(live!=null && live.getBlockState().getBlock()==info.state().getBlock()){
+                        CompoundTag current=live.saveWithFullMetadata();
+                        // A partially initialized virtual BE must not erase the original skin.
+                        if(visual!=null)for(String field:List.of("Material","material_data","EnableCT"))
+                            if(visual.contains(field)&&(!current.contains(field)||(!field.equals("EnableCT")&&current.getCompound(field).isEmpty())))
+                                current.put(field,visual.get(field).copy());
+                        visual=current;
+                    }
                     cells.add(new TurretDebrisCell(entry.getKey(),info.state(),visual));
                     Vec3 center=Vec3.atCenterOf(entry.getKey());
                     sum=sum.add(origin).add(x.scale(center.x)).add(y.scale(center.y)).add(z.scale(center.z));

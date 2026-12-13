@@ -200,6 +200,12 @@ public final class GroundGuardCasualties {
         if (Double.isFinite(mass) && mass > 0) AiCombatMass.sinkNow(state.level, state.shipId, mass);
         boolean detached = "n90m".equals(state.model) && state.mount != null
                 && com.yourname.radaraddon.ai.ground.debris.GroundTurretBlowoff.detach(state.level, state.shipId, state.mount);
+        // Capture before native settlement can return the ship to its pool. Never
+        // remove a VS structure from inside a block replacement callback.
+        if(detached || "z90m".equals(state.model)){
+            state.hullWreck=com.yourname.radaraddon.ai.ground.debris.HullDebris.create(state.level,state.ship,state.shipId);
+            if(state.hullWreck==null)RadarAddonMod.LOGGER.warn("[debris] no complete hull snapshot for {}, retaining normal cleanup",state.shipId);
+        }
         if (center != null && Double.isFinite(center.lengthSqr()) && Math.abs(center.x) < 27_000_000 && Math.abs(center.z) < 27_000_000)
             ShellrackexplodeProcedure.execute(state.level, center.x, center.y, center.z);
         // Native battle notification may retire a hull; transfer its turret and capture the world effect before that callback.
@@ -251,11 +257,30 @@ public final class GroundGuardCasualties {
                     CampaignCombat.damage(state.level, unit, unit.hp, null);
             }
             long age = state.level.getGameTime() - state.deadAt;
-            if (age < 0 || age >= CLEANUP_TICKS) {
+            boolean copied=state.hullWreck!=null && !state.hullWreck.isRemoved();
+            if(copied && (VsPhysics.loadedShipById(state.level,state.shipId)!=state.ship || TaovAiBridge.pooled(state.shipId))){
+                PENDING.remove(state);
+                continue;
+            }
+            if (copied || age < 0 || age >= CLEANUP_TICKS) {
                 // The exact old hull must still own the dead core/manager. A repaired pool incarnation is not this wreck.
                 boolean tagged = state.core.getPersistentData().getBoolean(DEAD)
                         && (state.manager == null || state.manager.getPersistentData().getBoolean(DEAD));
-                if (tagged && !state.cleanupDone) { state.cleanupDone = true; AiCombatMass.discardAi(state.level, state.shipId); }
+                if(copied){
+                    var current=ExistingBlockEntities.get(state.level,state.core.getBlockPos());
+                    if(!tagged || (current!=null && current!=state.core) || AiCombatMass.canonical(state.level,state.shipId)!=state.shipId){
+                        state.hullWreck.discard();
+                        PENDING.remove(state);
+                        continue;
+                    }
+                    if(!AiCombatMass.discardAi(state.level,state.shipId)){
+                        state.hullWreck.discard();
+                        state.hullWreck=null;
+                        RadarAddonMod.LOGGER.warn("[debris] hull {} retirement failed, reverted duplicate",state.shipId);
+                        continue;
+                    }
+                    state.cleanupDone=true;
+                }else if (tagged && !state.cleanupDone) { state.cleanupDone = true; AiCombatMass.discardAi(state.level, state.shipId); }
                 PENDING.remove(state);
             }
         }

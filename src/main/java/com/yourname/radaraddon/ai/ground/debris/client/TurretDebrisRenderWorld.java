@@ -10,5 +10,10 @@ final class TurretDebrisRenderWorld extends VirtualRenderWorld {
     // Copycats calls setChanged while restoring its visual tag. This snapshot has
     // no persistence: Level.blockEntityChanged would ask for a real LevelChunk.
     @Override public void blockEntityChanged(BlockPos pos) {}
+    int externalLight;
+    @Override public int getBrightness(net.minecraft.world.level.LightLayer layer,BlockPos pos){
+        int sample=layer==net.minecraft.world.level.LightLayer.SKY ? (externalLight>>20)&15 : (externalLight>>4)&15;
+        return Math.max(sample,super.getBrightness(layer,pos));
+    }
     @Override public boolean supportsFlywheel(){return false;}
 }

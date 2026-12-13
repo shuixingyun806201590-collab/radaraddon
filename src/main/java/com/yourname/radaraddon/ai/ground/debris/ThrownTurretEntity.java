@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.ai.ground.debris;
 
 import java.util.UUID;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
 import com.yourname.radaraddon.vehicle.wheel.WheelDebrisGround;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.nbt.CompoundTag;
@@ -39,7 +40,24 @@ public final class ThrownTurretEntity extends Entity implements IEntityAdditiona
     private TurretDebrisBody body;
     private WheelDebrisGround ground;
     private boolean invalid;
-    private long expiresAt,sourceShip;
+    private long expiresAt,sourceShip,smokeUntil;
+    void startSmoke(){smokeUntil=level().getGameTime()+600;}
+    private void smoke(){
+        long left=smokeUntil-level().getGameTime();
+        if(left<=0 || left>600 || tickCount%(left>400?2:5)!=0)return;
+        var rng=getRandom();
+        double x=getX()+rng.nextGaussian()*.85,z=getZ()+rng.nextGaussian()*.85,y=getY()+1.35;
+        var type=left>240&&rng.nextBoolean()?MianbaosModernwarfareModParticleTypes.SHELLRACKEXPLODEPRACTICLEBLACKSMALL:
+                MianbaosModernwarfareModParticleTypes.SHELLRACKEXPLODEPRACTICLEGRAY;
+        if(type.isPresent())level().addParticle(type.get(),x,y,z,rng.nextGaussian()*.035,.28+rng.nextDouble()*.25,rng.nextGaussian()*.035);
+        if(left>530 && MianbaosModernwarfareModParticleTypes.SHELLRACKEXPLODEPRACTICLEORANGESMALL.isPresent())
+            level().addParticle(MianbaosModernwarfareModParticleTypes.SHELLRACKEXPLODEPRACTICLEORANGESMALL.get(),x,y-.35,z,0,.24,0);
+    }
+    private CompoundTag visualSnapshot(){
+        CompoundTag data=snapshot.save();
+        if(smokeUntil>0)data.putLong("HullSmokeUntil",smokeUntil);
+        return data;
+    }
     private UUID sourceGun;
     private int lerpSteps,soundWait;
     private double lerpX,lerpY,lerpZ;
@@ -72,6 +90,7 @@ public final class ThrownTurretEntity extends Entity implements IEntityAdditiona
     @Override public void tick(){
         super.tick();
         if(level().isClientSide){
+            smoke();
             System.arraycopy(display,0,previous,0,4);
             if(lerpSteps>0){setPos(getX()+(lerpX-getX())/lerpSteps,getY()+(lerpY-getY())/lerpSteps,getZ()+(lerpZ-getZ())/lerpSteps);lerpSteps--;}
             slerp(display,new float[]{entityData.get(QW),entityData.get(QX),entityData.get(QY),entityData.get(QZ)},.6f,display);
@@ -120,13 +139,14 @@ public final class ThrownTurretEntity extends Entity implements IEntityAdditiona
 
     @Override protected void addAdditionalSaveData(CompoundTag tag){
         if(snapshot==null || body==null)return;
-        tag.put("Snapshot",snapshot.save());tag.putLong("ExpiresAt",expiresAt);tag.putLong("SourceShip",sourceShip);
+        tag.put("Snapshot",visualSnapshot());tag.putLong("ExpiresAt",expiresAt);tag.putLong("SourceShip",sourceShip);
         if(sourceGun!=null)tag.putUUID("SourceGun",sourceGun);
         ListTag data=new ListTag();for(double value:body.save())data.add(DoubleTag.valueOf(value));tag.put("Body",data);
     }
     @Override protected void readAdditionalSaveData(CompoundTag tag){
         try{
             snapshot=TurretDebrisSnapshot.read(tag.getCompound("Snapshot"));
+            smokeUntil=tag.getCompound("Snapshot").getLong("HullSmokeUntil");
             ListTag data=tag.getList("Body",Tag.TAG_DOUBLE);
             if(data.size()!=TurretDebrisBody.SAVE_SIZE)throw new IllegalArgumentException("turret body length");
             double[] state=new double[data.size()];for(int i=0;i<state.length;i++)state[i]=data.getDouble(i);
@@ -138,12 +158,14 @@ public final class ThrownTurretEntity extends Entity implements IEntityAdditiona
     }
     @Override public Packet<ClientGamePacketListener> getAddEntityPacket(){return NetworkHooks.getEntitySpawningPacket(this);}
     @Override public void writeSpawnData(FriendlyByteBuf buffer){
-        buffer.writeNbt(snapshot==null?new CompoundTag():snapshot.save());
+        buffer.writeNbt(snapshot==null?new CompoundTag():visualSnapshot());
         buffer.writeFloat(entityData.get(QW));buffer.writeFloat(entityData.get(QX));buffer.writeFloat(entityData.get(QY));buffer.writeFloat(entityData.get(QZ));
     }
     @Override public void readSpawnData(FriendlyByteBuf buffer){
         try{
-            snapshot=TurretDebrisSnapshot.read(buffer.readNbt());
+            CompoundTag data=buffer.readNbt();
+            snapshot=TurretDebrisSnapshot.read(data);
+            smokeUntil=data.getLong("HullSmokeUntil");
             for(int i=0;i<4;i++){float value=buffer.readFloat();if(!Float.isFinite(value))throw new IllegalArgumentException("turret spawn rotation");display[i]=previous[i]=value;}
             entityData.set(QW,display[0]);entityData.set(QX,display[1]);entityData.set(QY,display[2]);entityData.set(QZ,display[3]);
         }catch(RuntimeException failure){invalid=true;snapshot=null;}

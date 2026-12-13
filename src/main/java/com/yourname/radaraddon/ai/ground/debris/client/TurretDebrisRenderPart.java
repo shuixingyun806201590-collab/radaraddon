@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import com.jozufozu.flywheel.core.virtual.VirtualRenderWorld;
+import com.jozufozu.flywheel.core.model.ModelUtil;
 import com.yourname.radaraddon.ai.ground.debris.TurretDebrisPart;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -16,7 +16,7 @@ import net.minecraftforge.client.model.data.ModelData;
 /** Copycat material model data and frozen fittings, constructed only inside the client renderer and never ticked. */
 final class TurretDebrisRenderPart {
     final TurretDebrisPart part;
-    final VirtualRenderWorld world;
+    final TurretDebrisRenderWorld world;
     final Map<BlockPos,BlockEntity> entities=new HashMap<>();
     final Map<BlockPos,ModelData> models=new HashMap<>();
     final Set<BlockPos> failed=new HashSet<>();
@@ -30,6 +30,7 @@ final class TurretDebrisRenderPart {
             try {
                 BlockEntity be=factory.newBlockEntity(cell.pos(),cell.state());
                 if(be==null)continue;
+                if(be instanceof com.simibubi.create.foundation.blockEntity.SmartBlockEntity smart)smart.markVirtual();
                 be.setLevel(world);
                 if(!cell.visual().isEmpty())be.load(cell.visual().copy());
                 entities.put(cell.pos(),be);
@@ -43,6 +44,7 @@ final class TurretDebrisRenderPart {
             BlockEntity be=entities.get(cell.pos());
             try {
                 ModelData base=be==null?ModelData.EMPTY:be.getModelData();
+                base=base.derive().with(ModelUtil.VIRTUAL_PROPERTY,true).build();
                 var model=Minecraft.getInstance().getBlockRenderer().getBlockModel(cell.state());
                 models.put(cell.pos(),model.getModelData(world,cell.pos(),cell.state(),base));
             } catch(RuntimeException error) {
