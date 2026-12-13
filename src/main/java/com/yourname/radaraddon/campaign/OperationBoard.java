@@ -39,8 +39,20 @@ final class OperationBoard extends SavedData {
         counts.putInt(id.toString(),LandingRules.PARTY-remaining(id)+made);
         plan.put("parties",counts); setDirty();
     }
-    boolean ifvIssued(){return plan.getBoolean("ifvIssued");}
-    void markIfv(){plan.putBoolean("ifvIssued",true);setDirty();}
+    long motorWait(long now){return MotorRoster.waitTicks(plan.getLongArray("ifvSlots"),now);}
+    void countMotor(CampaignSavedData d){
+        long a=0,b=0;
+        for(CampaignUnit u:d.units.values()){
+            if(!u.alive()||!CampaignSiegeTanks.siege(u)||!"radaraddon:ifv8".equals(u.blueprint)
+                    ||com.yourname.radaraddon.campaign.siege.SiegeTankPlan.zoneOf(u.group)!=active())continue;
+            if(a==0)a=u.contact;else {b=u.contact;break;}
+        }
+        long[] old=plan.getLongArray("ifvSlots"),next=MotorRoster.reconcile(old,d.clock,a,b);
+        if(!Arrays.equals(old,next)){
+            plan.putLongArray("ifvSlots",next);plan.remove("ifvIssued");setDirty();
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Siege] IFV8 town {} contacts {},{} ready {},{} clock {}",active(),next[0],next[1],next[2],next[3],d.clock);
+        }
+    }
     int absent;
     void away(boolean started){
         absent=Math.min(61,absent+1);
@@ -167,7 +179,7 @@ final class OperationBoard extends SavedData {
     private void reply(ServerPlayer p,OperationRequest q,String msg){
         CompoundTag t=new CompoundTag();
         if(q.atlas()!=map.version) {t.put("atlas",map.atlas); t.putLong("version",map.version);}
-        if(q.action()!=READ||q.plan()!=revision) {var snapshot=plan.copy();snapshot.remove("parties");t.put("plan",snapshot);t.putLong("rev",revision);}
+        if(q.action()!=READ||q.plan()!=revision) {var snapshot=plan.copy();snapshot.remove("parties");snapshot.remove("ifvSlots");t.put("plan",snapshot);t.putLong("rev",revision);}
         if(active()>=0)t.putInt("left",plan.getInt("left"));
         t.putBoolean("available",available(p.serverLevel().getServer().overworld().getGameTime()));
         if(!msg.isEmpty())t.putString("msg",msg);

@@ -4,7 +4,8 @@ import com.yourname.radaraddon.shipyard.ChequeCurrency;
 import com.yourname.radaraddon.compat.taov.TaovFactionBridge;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.*;
-import net.minecraft.network.chat.Component;
+import com.yourname.radaraddon.shipyard.ShipYardConfig;
+import net.minecraft.world.entity.player.Player;
 import java.util.*;
 
 public final class CampaignRewards {
@@ -19,31 +20,101 @@ public final class CampaignRewards {
         int top=0;for(int i=1;i<shares.size();i++)if(shares.get(i).getValue()>shares.get(top).getValue())top=i;
         boolean notify=l!=null&&KillFeed.claim(l,u.shipId); // one notice per hull: TAOV's destruction hook may report the same kill
         for(int i=0;i<shares.size();i++){var s=shares.get(i);boolean last=i==shares.size()-1;int m=last?remainingMoney:(int)Math.floor(money*s.getValue()/total),r=last?remainingRp:(int)Math.floor(rp*s.getValue()/total);remainingMoney-=m;remainingRp-=r;
-            UUID id=UUID.nameUUIDFromBytes((u.id+":"+s.getKey()).getBytes(java.nio.charset.StandardCharsets.UTF_8));CompoundTag w=new CompoundTag();w.putUUID("player",s.getKey());w.putInt("money",m);w.putInt("rp",r);w.putBoolean("paid",false);d.rewards.putIfAbsent(id,w);
+            UUID id=UUID.nameUUIDFromBytes((u.id+":"+s.getKey()).getBytes(java.nio.charset.StandardCharsets.UTF_8));CompoundTag w=new CompoundTag();w.putUUID("player",s.getKey());w.putInt("money",m);w.putInt("rp",r);w.putBoolean("paid",false);if(m>0||r>0)d.rewards.putIfAbsent(id,w);
             ServerPlayer killer=!notify?null:l.getServer().getPlayerList().getPlayer(s.getKey());if(killer!=null)CampaignNetwork.sendKill(killer,new CampaignKillPacket((byte)u.kind.ordinal(),CampaignKillPacket.visual(u),i!=top,m,r));
         }d.setDirty();
     }
-    private static boolean room(ServerPlayer p,int points){
-        int big=points/com.yourname.radaraddon.shipyard.ShipYardConfig.STACK_TO_CHEQUE,small=points%com.yourname.radaraddon.shipyard.ShipYardConfig.STACK_TO_CHEQUE,empty=0;
-        for(var item:p.getInventory().items){if(item.isEmpty()){empty++;continue;}if(item.hasTag())continue;int free=Math.max(0,item.getMaxStackSize()-item.getCount());if(item.is(ChequeCurrency.stackItem()))big=Math.max(0,big-free);else if(item.is(ChequeCurrency.chequeItem()))small=Math.max(0,small-free);}
-        return (big+63)/64+(small+63)/64<=empty;
+    public record Balance(long money, long research) {}
+
+    private static CompoundTag receipts(ServerPlayer player) {
+        return player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound("CampaignRewards");
     }
-    public static void deliver(ServerLevel l,CampaignSavedData d){
-        boolean changed=false;
-        // Paid rows are dropped: the player's persisted receipts already block a repeat, and a settled unit never re-issues rewards.
-        for(var it=d.rewards.entrySet().iterator();it.hasNext();){var row=it.next();
-            CompoundTag w=row.getValue();if(w.getBoolean("paid")){it.remove();d.setDirty();continue;}ServerPlayer p=l.getServer().getPlayerList().getPlayer(w.getUUID("player"));if(p==null)continue;
-            CompoundTag persisted=p.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);CompoundTag receipts=persisted.getCompound("CampaignRewards");String key=row.getKey().toString();CompoundTag before=receipts.copy();
-            // Money and research points settle independently: a full inventory no longer holds the points back, and a missing bridge/currency never blocks forever.
-            if(!receipts.getBoolean(key+"m")){int money=w.getInt("money");
-                if(money<=0||!ChequeCurrency.itemsPresent()){receipts.putBoolean(key+"m",true);w.putInt("money",0);} // nothing to give without the currency mod
-                else if(room(p,money)){ChequeCurrency.giveChequePoints(p,money);receipts.putBoolean(key+"m",true);}
-                else if(!w.getBoolean("fullNotified")){w.putBoolean("fullNotified",true);d.setDirty();p.sendSystemMessage(Component.literal("§e战役战果：背包已满，"+money+" 券待领（腾出空位后自动发放）"));}}
-            if(!receipts.getBoolean(key+"r")){int rp=w.getInt("rp");if(rp<=0||TaovFactionBridge.giveResearchPoints(p,rp))receipts.putBoolean(key+"r",true);else if(!TaovFactionBridge.available()){receipts.putBoolean(key+"r",true);w.putInt("rp",0);}} // the message reports only what was given
-            persisted.put("CampaignRewards",receipts);p.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG,persisted);
-            changed|=!before.equals(receipts);
-            if(receipts.getBoolean(key+"m")&&receipts.getBoolean(key+"r")){w.putBoolean("paid",true);p.sendSystemMessage(Component.literal("战役战果：+"+w.getInt("money")+" 券，+"+w.getInt("rp")+" 研发点"));it.remove();d.setDirty();}
+
+    // Legacy deliveries could already have paid either half. Keep the original row immutable
+    // until both halves are complete, including when only part of a large balance fits.
+    private static int owing(CompoundTag row, CompoundTag book, String key, String field) {
+        String part = key + field.charAt(0);
+        if (book.getBoolean(part)) return 0;
+        return Math.max(0, row.getInt(field) - Math.max(0, book.getInt(part + "Taken")));
+    }
+
+    private static boolean mine(CompoundTag row, UUID player) {
+        return !row.getBoolean("paid") && row.hasUUID("player") && player.equals(row.getUUID("player"));
+    }
+
+    public static Balance pending(ServerPlayer player) {
+        var data = CampaignSavedData.get(player.server.overworld());
+        CompoundTag book = receipts(player);
+        long money = 0, research = 0;
+        for (var entry : data.rewards.entrySet()) {
+            CompoundTag row = entry.getValue();
+            if (!mine(row, player.getUUID())) continue;
+            String key = entry.getKey().toString();
+            money += owing(row, book, key, "money");
+            research += owing(row, book, key, "rp");
         }
-        if(changed)l.getServer().getPlayerList().saveAll();
+        return new Balance(money, research);
+    }
+
+    // Match giveChequePoints: packed stacks first, then the remainder in loose cheques.
+    private static int fits(ServerPlayer player, long total) {
+        if (total <= 0 || !ChequeCurrency.itemsPresent()) return 0;
+        int empty = 0, packed = 0, loose = 0;
+        for (var item : player.getInventory().items) {
+            if (item.isEmpty()) { empty++; continue; }
+            if (item.hasTag()) continue;
+            int free = Math.max(0, item.getMaxStackSize() - item.getCount());
+            if (item.is(ChequeCurrency.stackItem())) packed += free;
+            else if (item.is(ChequeCurrency.chequeItem())) loose += free;
+        }
+        int rate = ShipYardConfig.STACK_TO_CHEQUE;
+        int size = Math.min(64, ChequeCurrency.stackItem().getMaxStackSize());
+        int big = (int)Math.min(total / rate, packed + empty * size);
+        int slots = empty - (Math.max(0, big - packed) + size - 1) / size;
+        int small = (int)Math.min(total - (long)big * rate, rate - 1);
+        return big * rate + Math.min(small, loose + slots * ChequeCurrency.chequeItem().getMaxStackSize());
+    }
+
+    private static int debit(CompoundTag book, String part, int due, int available) {
+        int take = Math.min(due, available);
+        if (take == due) {
+            book.putBoolean(part, true);
+            book.remove(part + "Taken");
+        } else if (take > 0) {
+            book.putInt(part + "Taken", book.getInt(part + "Taken") + take);
+        }
+        return available - take;
+    }
+
+    /** Only called by the server after validating the company hall and the sender. */
+    public static Balance claim(ServerPlayer player) {
+        Balance due = pending(player);
+        int money = fits(player, due.money());
+        int rp = (int)Math.min(due.research(), Integer.MAX_VALUE - Math.max(0, TaovFactionBridge.researchPoints(player)));
+        if (rp > 0 && !TaovFactionBridge.giveResearchPoints(player, rp)) rp = 0;
+        if (money > 0) ChequeCurrency.giveChequePoints(player, money);
+        Balance granted = new Balance(money, rp);
+        if (money == 0 && rp == 0) return granted;
+
+        var data = CampaignSavedData.get(player.server.overworld());
+        CompoundTag persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        CompoundTag book = persisted.getCompound("CampaignRewards");
+        for (var it = data.rewards.entrySet().iterator(); it.hasNext();) {
+            var entry = it.next();
+            CompoundTag row = entry.getValue();
+            if (!mine(row, player.getUUID())) continue;
+            String key = entry.getKey().toString();
+            money = debit(book, key + "m", owing(row, book, key, "money"), money);
+            rp = debit(book, key + "r", owing(row, book, key, "rp"), rp);
+            if (book.getBoolean(key + "m") && book.getBoolean(key + "r")) it.remove();
+            if (money == 0 && rp == 0) break;
+        }
+        persisted.put("CampaignRewards", book);
+        player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
+        data.setDirty();
+        player.getInventory().setChanged();
+        player.containerMenu.broadcastChanges();
+        player.server.getPlayerList().saveAll();
+        return granted;
     }
 }

@@ -52,6 +52,10 @@ public class FriendlyByteBuf {
  private static RuntimeException io(IOException e){return new RuntimeException(e);}
  public void writeVarInt(int v){try{while((v&~0x7F)!=0){out.writeByte((v&0x7F)|0x80);v>>>=7;}out.writeByte(v);}catch(IOException e){throw io(e);}}
  public int readVarInt(){try{int r=0,s=0;byte b;do{b=in.readByte();r|=(b&0x7F)<<s;s+=7;if(s>35)throw new RuntimeException("VarInt too big");}while((b&0x80)!=0);return r;}catch(IOException e){throw io(e);}}
+ public void writeByte(int b){try{out.writeByte(b);}catch(IOException e){throw io(e);}}
+ public byte readByte(){try{return in.readByte();}catch(IOException e){throw io(e);}}
+ public void writeVarLong(long v){while((v&~127L)!=0){writeByte((int)v&127|128);v>>>=7;}writeByte((int)v);}
+ public long readVarLong(){long v=0;for(int i=0;i<64;i+=7){int b=readByte();v|=(long)(b&127)<<i;if(b>=0)return v;}throw new RuntimeException();}
  public void writeInt(int v){try{out.writeInt(v);}catch(IOException e){throw io(e);}} public int readInt(){try{return in.readInt();}catch(IOException e){throw io(e);}}
  public void writeLong(long v){try{out.writeLong(v);}catch(IOException e){throw io(e);}} public long readLong(){try{return in.readLong();}catch(IOException e){throw io(e);}}
  public void writeDouble(double v){try{out.writeDouble(v);}catch(IOException e){throw io(e);}} public double readDouble(){try{return in.readDouble();}catch(IOException e){throw io(e);}}
@@ -85,9 +89,22 @@ public final class GpsObservedSampler { public static int samples;
   int wx=(chunk.cx<<4)+(index&15), wz=(chunk.cz<<4)+(index>>4); return new GpsMapSample(wx,wz,1,0xff8a7f6a,70);} }'''
 # CompanySnapshot dependencies
 S['com/yourname/radaraddon/compat/taov/TaovFactionBridge.java'] = '''package com.yourname.radaraddon.compat.taov; public final class TaovFactionBridge {
+ public static int researchPoints(net.minecraft.server.level.ServerPlayer p){return p.rp;}
+ public static boolean giveResearchPoints(net.minecraft.server.level.ServerPlayer p,int n){if(!p.bridge)return false;p.rp+=n;return true;}
  public record Contact(long islandKey,long factionId,String name,String factionName,String ethics,String status,int x,int z,int dist,int level,double friendliness,boolean ally,boolean metro,boolean war,double food,double luxury,double steel,double parts,double bm){} }'''
 S['com/yourname/radaraddon/economy/CommodityIds.java'] = 'package com.yourname.radaraddon.economy; public final class CommodityIds { public static String displayName(String id){return id;} }'
 S['net/minecraft/server/level/ServerPlayer.java'] = '''package net.minecraft.server.level; public class ServerPlayer { public java.util.List<String> said=new java.util.ArrayList<>();
+ public int money,rp; public boolean bridge=true; public java.util.UUID id=java.util.UUID.randomUUID();
+ public java.util.UUID getUUID(){return id;} public ServerPlayer server=this, containerMenu=this;
+ public ServerPlayer getPlayerList(){return this;} public void saveAll(){} public void broadcastChanges(){}
+ public ServerLevel overworld(){return level();} public ServerPlayer getInventory(){return this;} public void setChanged(){}
+ public net.minecraft.nbt.CompoundTag tag=new net.minecraft.nbt.CompoundTag();
+ public net.minecraft.nbt.CompoundTag getPersistentData(){return tag;}
+ public java.util.List<Item> items=new java.util.ArrayList<>();
+ public record Item(int type,int count){
+  public boolean isEmpty(){return type==0;} public boolean hasTag(){return false;} public int getCount(){return count;}
+  public boolean is(Item it){return type==it.type;} public int getMaxStackSize(){return 64;}
+ }
  public void displayClientMessage(net.minecraft.network.chat.Component c,boolean b){said.add(c.getString());} public ServerLevel level(){return new ServerLevel();} }'''
 S['net/minecraft/server/level/ServerLevel.java'] = '''package net.minecraft.server.level; public class ServerLevel {
  public net.minecraft.world.level.block.state.BlockState getBlockState(net.minecraft.core.BlockPos p){return new net.minecraft.world.level.block.state.BlockState();} }'''
@@ -140,6 +157,26 @@ def main() -> int:
     work = pathlib.Path(tempfile.mkdtemp(prefix='strike1-'))
     try:
         stub_dir = work / 'src'
+        reward = (src / "campaign/CampaignRewards.java").read_text(encoding="utf8")
+        S["com/yourname/radaraddon/campaign/CampaignRewards.java"] = """package com.yourname.radaraddon.campaign;
+import java.util.*; import net.minecraft.nbt.*; import net.minecraft.server.level.ServerPlayer;
+import com.yourname.radaraddon.compat.taov.TaovFactionBridge;
+class Player { static final String PERSISTED_NBT_TAG="persistent"; }
+class ShipYardConfig {static final int STACK_TO_CHEQUE=9;}
+class ChequeCurrency {
+ static boolean itemsPresent(){return true;}
+ static ServerPlayer.Item stackItem(){return new ServerPlayer.Item(1,0);}
+ static ServerPlayer.Item chequeItem(){return new ServerPlayer.Item(2,0);}
+ static void giveChequePoints(ServerPlayer p,int n){p.money+=n;}
+}
+class CampaignSavedData {
+ static CampaignSavedData get(Object level){return new CampaignSavedData();}
+ Map<UUID,CompoundTag> rewards=CampaignRewards.rows;
+ void setDirty(){}
+}
+public class CampaignRewards {
+ public static final Map<UUID,CompoundTag> rows=new LinkedHashMap<>();
+""" + reward[reward.index("    public record Balance"):]
         for rel, body in S.items():
             p = stub_dir / rel
             p.parent.mkdir(parents=True, exist_ok=True)

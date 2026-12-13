@@ -11,7 +11,20 @@ public final class NpcJumpRules {
 	/** Hooked: stay hooked, come off the cable, or out of the door - the pack armed. */
 	public static final int KEEP = 0, UNHOOK = 1, ARM = 2;
 	/** Armed: falling free, the arming dropped, or open the pack now. */
-	public static final int FALL = 0, DISARM = 1, OPEN = 2;
+	public static final double TROOPER_DROP = 12.0, TROOPER_AGL = 80.0;
+
+    public static double probeRange(boolean trooper, double speed) {
+        return Math.max(trooper ? TROOPER_AGL : 0, StaticLineMath.safeHeight(speed)) + 4;
+    }
+
+    public static int falling(boolean sameDim, boolean riding, boolean onGround, boolean inFluid, boolean packWorn,
+                              double drop, double groundBelow, double speed, boolean canDeploy, boolean trooper) {
+        int normal = falling(sameDim, riding, onGround, inFluid, packWorn, drop, groundBelow, speed, canDeploy);
+        if (normal != FALL || !trooper || !canDeploy) return normal;
+        return drop >= TROOPER_DROP || groundBelow <= TROOPER_AGL ? OPEN : FALL;
+    }
+
+    public static final int FALL = 0, DISARM = 1, OPEN = 2;
 	/** Reload: nothing, hook again, armed again, open at once. */
 	public static final int RESUME_NONE = 0, RESUME_HOOK = 1, RESUME_ARM = 2, RESUME_OPEN = 3;
 	/** The saved phases (Forge persistent data "radaraddon_jump" / "Phase"). */

@@ -285,6 +285,8 @@ public final class CampaignSiegeTanks {
 			live[zone]++;
 		}
 		BOARD.live(live);
+        OperationBoard motorBoard=OperationBoard.get(l);
+        if(CampaignCitySiege.motorized(l,motorBoard.active()))motorBoard.countMotor(d);
 		if (d.clock % 200 == 0) {   // user 11-12 ("they do not move in town"): every 10 s, what each defender is doing and what holds it
 			for (CampaignUnit u : d.units.values()) {
 				if (!siege(u) || !u.alive()) continue;
@@ -343,7 +345,7 @@ public final class CampaignSiegeTanks {
 			}
 			REPORTED.remove(o);
 			int k = BOARD.liveTanks(o.zone) - liveBefore[o.zone];
-            if(k>0&&CampaignCitySiege.motorized(l,o.zone))OperationBoard.get(l).markIfv();
+            if(k>0&&CampaignCitySiege.motorized(l,o.zone))motorBoard.countMotor(d);
 			liveBefore[o.zone] = BOARD.liveTanks(o.zone);
 			RadarAddonMod.LOGGER.info("[Siege] town {} tanks: order x{} -> spawned {}{} (alive {}/{}; virtual until a player is within 800 m, then built on the spot)",
 					o.zone, o.count, k, k < o.count ? " / " + (BOARD.liveTotal() >= SiegeTankPlan.CAP ? "cap " + SiegeTankPlan.CAP : "no clear way in") : "",

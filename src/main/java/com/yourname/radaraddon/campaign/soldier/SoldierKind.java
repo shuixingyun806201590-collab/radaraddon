@@ -33,7 +33,7 @@ public final class SoldierKind {
     /** Magazine (rounds); VERBA: one missile in the tube, the next after the cooldown (RELOAD). */
     public static final int[] MAGAZINE = {30, 100, 10, 1, 1};
     /** Reload ticks: the art's reload clip is 64 ticks (3.2 s); the MG box takes the same clip. VERBA: launcher cooldown. */
-    public static final int[] RELOAD = {64, 64, 64, 600, 160};
+    public static final int[] RELOAD = {64, 64, 64, 600, 120};
     /** Engagement range in blocks. VERBA: the man-portable seeker's lock range. */
     public static final double[] RANGE = {72, 96, 140, 400, 90};
     /** Aim scatter, one standard deviation in degrees, standing still. Walking doubles it. */

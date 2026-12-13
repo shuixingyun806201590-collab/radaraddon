@@ -43,6 +43,9 @@ public final class SoldierChecks {
     }
 
     public static void main(String[] a) throws Exception {
+        check(!FriendRules.full(true,11,31) && FriendRules.full(true,12,12), "one transport per player");
+        check(!FriendRules.full(false,14,31) && FriendRules.full(false,15,15), "independent regular cap");
+        check(FriendRules.full(true,0,32) && FriendRules.full(false,0,32), "server caps");
         root = Path.of(a.length > 0 ? a[0] : ".");
         Set<String> only = new HashSet<>(Arrays.asList(a).subList(Math.min(1, a.length), a.length));
         if (only.isEmpty() || only.contains("motor")) motor();
@@ -947,6 +950,15 @@ public final class SoldierChecks {
         for (int i = 0; i < 200; i++) adv |= rpg.step(rs, rng).state == SoldierBrain.ADVANCE;
         check(!adv, "RPG: no rifle-style moving up");
         check(rpg.gun.fired >= 1 && rpg.gun.fired <= 2, "RPG: fires its rocket, then the long reload (" + rpg.gun.fired + ")");
+        SoldierBrain steady = new SoldierBrain(SoldierKind.RPG);
+        SoldierSense contact = new SoldierSense();
+        contact.target = contact.seen = true;
+        contact.targetDist = 35;
+        contact.stoppedTicks = 10;
+        java.util.Random replayRandom = new java.util.Random(31L);
+        for (int tick = 0; tick < 1200; tick++) steady.step(contact, replayRandom);
+        check(steady.gun.fired >= 9 && steady.gun.fired <= 10,
+                "RPG: continuous visible contact over 1200 ticks (" + steady.gun.fired + ")");
 
         // contract
         String goal = src("campaign/soldier/SoldierBrainGoal.java"), fire = src("campaign/soldier/SoldierFire.java");

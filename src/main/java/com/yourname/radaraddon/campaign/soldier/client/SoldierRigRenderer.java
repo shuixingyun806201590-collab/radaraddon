@@ -329,7 +329,7 @@ public final class SoldierRigRenderer {
             pose.mulPose(Axis.XP.rotationDegrees(-90f * r.flat));
         }
         boolean drawn = SamModels.drawSoldierRig(base, r.frame, level, SoldierLod.EDGE, pose, buffers, light, overlay);
-        if (drawn && s.grenadier()) SiegeSoldierRenderer.uniform(true,r.frame,level,pose,buffers,light,overlay);
+        if (drawn) SiegeSoldierRenderer.uniform(s,true,r.frame,level,pose,buffers,light,overlay);
         if (drawn) SoldierGrenadeRenderer.draw(s, base, r.frame, grenade, partial, level, pose, buffers, light, overlay);
         pose.popPose();
         if (drawn) r.drawnAge = age;

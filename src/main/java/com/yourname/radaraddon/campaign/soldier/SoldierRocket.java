@@ -20,7 +20,7 @@ public final class SoldierRocket {
      * no older than {@link #SHELL_FRESH} ticks, {@link #MIN_RANGE}..range away, in clear line, with no soldier within
      * {@link #SHELL_CLEAR} blocks of it - and then only with chance {@link #SHELL_CHANCE} each {@link #SHELL_EVERY} ticks.
      */
-    public static final int SHELL_FRESH = 160, SHELL_EVERY = 100, SHELL_HOLD = 60;
+    public static final int SHELL_FRESH = 160, SHELL_EVERY = 60, SHELL_HOLD = 60;
     public static final double SHELL_CHANCE = 0.12, SHELL_CLEAR = 7;
 
     /** One chance (every SHELL_EVERY ticks) to shell a player's last seen spot. */

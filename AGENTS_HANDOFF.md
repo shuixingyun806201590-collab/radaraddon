@@ -4,8 +4,9 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex 00809e131 已推，Xaero 复用战略分区，摩托化 IFV8 改双槽独立补员，旧 ifvIssued 阻断重下单。/campaign siege status 看虚实。4495 回归及 MotorRosterChecks 通过。候选 ifvcity-20261214-011339 SHA 66340BDC，游戏运行中未覆盖，部署以 deploy-log 为准。
 - Codex 队包 948dddd45 已和城区 428974c35 一起安装至海猴 5AC3C548。主世界扳手 30 秒、直属阵亡每 30 秒补 1、绑定临时复活点。补齐离线依赖，16403 项通过；需实机确认交互和重生。[队包](docs/ai/tasks/2026-12-14-squad-camp.md)
-- Codex urban [步坦](docs/ai/tasks/2026-12-13-urban.md) integrate-urban-20261213@bff6ad86d601 已推并替换海猴 9F4AF352，含 428974c35、251a8bbbc。自动护送、回防与 NPC 阵营修复，campaign 20，实机待验。
+- Codex urban [步坦](docs/ai/tasks/2026-12-13-urban.md) integrate-urban-20261213@59a8044760a2 已推。步兵识别支援车，含 ffd7a0875、106eb701a。用户要求只留候选 E670EADC，海猴仍 bff6ad86d601 / 9F4AF352，实机待验。
 - Codex 9577cdb45 已覆盖海猴 0320B7DD，含 4ac0291c3 GPU、随机残骸、摩托化攻城每计划一辆 IFV8、支援事件提示；旧日志 8605 仅证明已呼叫，载具实体化与效果待验。
 - Codex 残骸伪装材质 e38a7f616 已部署 FC8E1E1C。回放材质适配与 [debris-skin] 两端探针，旧版 latest.log 16543/16544 只证明复制与分离成功。实机待验。
 - Codex 残骸外观与车体交接 b0d95cd7c 已覆盖海猴 2A84263E，物理 653 项通过。实机待验：新生成残骸材质/亮度、30 秒烟雾、原 VS 回收，见 virtual-render-dirty.md。

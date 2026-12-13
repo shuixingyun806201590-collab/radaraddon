@@ -23,6 +23,9 @@ public final class CompanySnapshot {
     public int tradeRep;
     public int treasury;
     public int chequePoints;
+    public int walletRp;
+    public long pendingMoney, pendingRp;
+    public String claimFeedback = "";
     public int dayNetProfit;
     public int dailyCap;
     public int maxActive;
@@ -37,7 +40,12 @@ public final class CompanySnapshot {
     public static final int MAX_PHOTOS = 4;
 
     public static CompanySnapshot build(ServerPlayer player) {
-        return CompanyOps.snapshot(player);
+        CompanySnapshot snap = CompanyOps.snapshot(player);
+        var pending = com.yourname.radaraddon.campaign.CampaignRewards.pending(player);
+        snap.pendingMoney = pending.money();
+        snap.pendingRp = pending.research();
+        snap.walletRp = TaovFactionBridge.researchPoints(player);
+        return snap;
     }
 
     public void write(FriendlyByteBuf buf) {
@@ -72,6 +80,10 @@ public final class CompanySnapshot {
         }
         buf.writeLong(gameTime);
         buf.writeBoolean(withPhotos);
+        buf.writeVarLong(pendingMoney);
+        buf.writeVarLong(pendingRp);
+        buf.writeVarInt(walletRp);
+        buf.writeUtf(claimFeedback, 100);
     }
 
     public static CompanySnapshot read(FriendlyByteBuf buf) {
@@ -102,6 +114,10 @@ public final class CompanySnapshot {
         for (int i = 0; i < kn; i++) s.contracts.add(CompanyContract.read(buf));
         s.gameTime = buf.readLong();
         s.withPhotos = buf.readBoolean();
+        s.pendingMoney = buf.readVarLong();
+        s.pendingRp = buf.readVarLong();
+        s.walletRp = buf.readVarInt();
+        s.claimFeedback = buf.readUtf(100);
         return s;
     }
 

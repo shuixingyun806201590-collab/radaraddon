@@ -58,6 +58,8 @@ public final class ParaEvents {
 
     @SubscribeEvent
     public static void onLand(ParachuteLandEvent e) {
+        if (e.jumper instanceof ParatrooperEntity t && t.isAlive()
+                && e.outcome == com.yourname.radaraddon.parachute.ParachuteEntity.LANDED) t.landedForOwner();
         ParaJumps.landed(e);
         ParaRally.landed(e);                             // PA-3: a paratrooper of a stick, or an owner of one
     }

@@ -392,7 +392,7 @@ public final class CampaignCitySiege {
     }
 
     private static void requestMotorVehicle(ServerLevel l,CampaignSavedData d,int slot,SiegeCity city,SiegeSectors sec){
-        if(OperationBoard.get(l).ifvIssued()||CampaignSiegeTanks.BOARD.liveTanks(slot)>0
+        if(OperationBoard.get(l).motorWait(d.clock)>0||CampaignSiegeTanks.BOARD.liveTanks(slot)>=2
                 ||tankOrders.stream().anyMatch(o->o.town==slot)
                 ||CampaignSiegeTanks.BOARD.pending().stream().anyMatch(o->o.zone==slot))return;
         int sector=city.squareSector();
@@ -893,7 +893,18 @@ public final class CampaignCitySiege {
         SiegeSectors sec = SECTORS[slot];
         StringBuilder b = new StringBuilder();
         if(motorized(l,slot)&&infantry!=null)b.append("摩托化部队 · 13 人班 · 在场 ").append(infantry.alive(l,slot)).append("/").append(infantryLimit(slot)).append("\n");
-        if(motorized(l,slot))b.append("IFV8 · ").append(CampaignSiegeTanks.BOARD.liveTanks(slot)>0?"已编入战场":board.ifvIssued()?"已离场":"等待生成").append("\n");
+        if(motorized(l,slot)){
+            CampaignSavedData data=CampaignSavedData.get(l);
+            int count=0,real=0;
+            for(CampaignUnit u:data.units.values())if(u.alive()&&CampaignSiegeTanks.siege(u)&&"radaraddon:ifv8".equals(u.blueprint)
+                    &&com.yourname.radaraddon.campaign.siege.SiegeTankPlan.zoneOf(u.group)==slot){
+                count++;if(u.live())real++;
+            }
+            long wait=board.motorWait(data.clock);
+            b.append("IFV8 ").append(count).append("/2 · 实体 ").append(real).append(" · 虚拟/构建 ").append(count-real);
+            if(count<2&&wait!=Long.MAX_VALUE)b.append(wait==0?" · 等待入场":" · 下次补充 "+((wait+19)/20)+" 秒");
+            b.append("\n");
+        }
         if(board.active()==slot && CityCorps.forTown(slot)==CityCorps.MECHANIZED)
             b.append(CityCorps.MECHANIZED.title).append(" · 6 人班 · 在场 ").append(infantry==null?0:infantry.alive(l,slot)).append("/").append(infantryLimit(slot)).append(" · 存活装甲 ").append(CampaignSiegeTanks.BOARD.liveTanks(slot))
              .append(" · 全局上限 ").append(SiegeDirector.TANK_CAP).append("\n");
