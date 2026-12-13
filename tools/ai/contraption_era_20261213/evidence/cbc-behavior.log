@@ -1,0 +1,4 @@
+Exception in thread "main" java.lang.AssertionError: CBC entry must absorb ERA even with an empty legacy registry
+	at com.yourname.radaraddon.contraption.weapon.PanelChecks.check(PanelChecks.java:29)
+	at com.yourname.radaraddon.contraption.weapon.PanelChecks.cbc(PanelChecks.java:54)
+	at com.yourname.radaraddon.contraption.weapon.PanelChecks.main(PanelChecks.java:173)

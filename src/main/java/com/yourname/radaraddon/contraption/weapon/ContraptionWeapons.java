@@ -64,10 +64,14 @@ public final class ContraptionWeapons {
         if(result.invalid || result.identity!=System.identityHashCode(c) || result.size!=c.getBlocks().size()) {
             result.invalid=false; result.identity=System.identityHashCode(c); result.size=c.getBlocks().size();
             result.devices.clear();
-            for(var entry:c.getBlocks().entrySet()) if(supported(entry.getValue().state())) result.devices.add(entry.getKey().immutable());
+            result.panels=false;
+            for(var entry:c.getBlocks().entrySet()) {
+                if(supported(entry.getValue().state())) result.devices.add(entry.getKey().immutable());
+                if(entry.getValue().state().getBlock() instanceof com.yourname.radaraddon.bread.block.SingleUsePanel) result.panels=true;
+            }
             result.cells.keySet().removeIf(local->!c.getBlocks().containsKey(local));
         }
-        if(!result.indexed && !result.devices.isEmpty()) {
+        if(!result.indexed && (!result.devices.isEmpty() || result.panels)) {
             result.indexed=true;
             LEVELS.computeIfAbsent(entity.level(),l->new CopyOnWriteArrayList<>()).add(new WeakReference<>(entity));
         }
@@ -193,6 +197,21 @@ public final class ContraptionWeapons {
             for(BlockPos pos:List.copyOf(layout(e).devices)) { WeaponMount m=at(e,pos);if(m!=null)result.add(m); }
         }
         return result;
+    }
+    /** Same loaded-entity lifecycle as weapons; includes a bare ERA shell with no device block entity. */
+    public static List<AbstractContraptionEntity> panelParts(Level level) {
+        List<AbstractContraptionEntity> result=new ArrayList<>();
+        if(!VsPhysics.isLiveLevel(level) || level.isClientSide)return result;
+        var list=LEVELS.get(level);if(list==null)return result;
+        list.removeIf(ref->{var e=ref.get();return !usable(e)||e.level()!=level;});
+        for(var ref:List.copyOf(list)) {
+            var entity=ref.get();
+            if(carriesPanels(entity))result.add(entity);
+        }
+        return result;
+    }
+    public static boolean carriesPanels(AbstractContraptionEntity entity) {
+        return usable(entity) && frameReady(entity) && layout(entity).panels;
     }
     public static WeaponMount current(Level level) {
         WeaponMount mount=SCOPE.get(); return mount!=null && mount.level()==level && usable(mount.entity()) ? mount : null;

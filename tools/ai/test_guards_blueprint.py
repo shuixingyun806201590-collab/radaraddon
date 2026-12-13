@@ -22,6 +22,7 @@ EXPECTED = {
     'n90m': {'ai': ((0,-1,0),(1,-1,0)), 'core': (3,-1,0), 'old_core': (5,-1,0),
              'mount': (2,-2,0), 'tel': (2,-2,0), 'kind': 'cbc', 'elevation': (-5.,25.),
              'glue_bridges': ((2,-1,0,3,0,2),(2,-1,1,3,1,2)),
+             'glue_trims': {(5,-1,-2,6,2,2): (5,0,-2,6,2,2)},
              'old_ai': ((-2,0,-1),(-2,0,1)), 'weapons': {
                  'radaraddon:heavymachinegunstandlow': 1,
                  'radaraddon:weapon_station_type_1_green': 1,
@@ -29,6 +30,7 @@ EXPECTED = {
     'z90m': {'ai': ((-1,-1,0),(0,-1,0)), 'core': (3,0,0), 'old_core': (3,0,0),
              'mount': (1,1,0), 'tel': (1,-1,0), 'kind': 'rcws', 'elevation': (-60.,60.),
              'glue_bridges': (),
+             'glue_trims': {},
              'old_ai': ((3,1,0),(4,1,0)), 'weapons': {
                  'radaraddon:heavycannonweaponstation': 1,
                  'radaraddon:ur77_launcher': 4}},
@@ -138,17 +140,25 @@ def check(name, fixture, baseline=None):
     assert fixture['entities']==len(entities)
     assert glue['count'][1]==len(entities)+len(expect['glue_bridges'])
     bounds = []
+    trimmed_sources = set()
     for i,item in enumerate(entities):
         assert item['entity'][1]['id']==(8,'create:super_glue')
         box = glue[f'element_{i}'][1]
         original_bounds = []
-        for side,key in [('From','min'),('To','max')]:
+        for side in ('From','To'):
             for j,axis in enumerate('xyz'):
                 local = dbl(item['pos'+axis][1])+(0 if axis=='y' else .5)
                 original_coord = local+dbl(item['entity'][1][side][1][1][j])
-                assert dbl(box[key+axis.upper()][1])==original_coord-center[j]
                 original_bounds.append(original_coord)
-        bounds.append(original_bounds)
+        original_bounds = tuple(original_bounds)
+        expected_bounds = expect['glue_trims'].get(original_bounds,original_bounds)
+        if original_bounds in expect['glue_trims']:
+            trimmed_sources.add(original_bounds)
+        actual = [dbl(box[key][1])+center[j%3] for j,key in
+                  enumerate(('minX','minY','minZ','maxX','maxY','maxZ'))]
+        assert actual==list(expected_bounds), ('Source glue boundary differs',i,actual,expected_bounds)
+        bounds.append(actual)
+    assert trimmed_sources==set(expect['glue_trims']), 'Expected rear-hull glue trim missing'
     for i,bridge in enumerate(expect['glue_bridges'],len(entities)):
         box = glue[f'element_{i}'][1]
         actual = [dbl(box[key][1])+center[j%3] for j,key in
@@ -183,7 +193,8 @@ def check(name, fixture, baseline=None):
     for (_,box),src in zip(boxes,bounds):
         assert box==[int(src[j])-lo[j%3]-(1 if j>=3 else 0) for j in range(6)]
     print(f'{name}: {len(cells)} body cells; hidden controllers; core retained on hull; '
-          f'{len(entities)} original glue regions + {len(expect["glue_bridges"])} bearing joins; '
+          f'{len(entities)} source glue regions ({len(expect["glue_trims"])} hull trim) '
+          f'+ {len(expect["glue_bridges"])} bearing joins; '
           f'weapons/NBT preserved; sealed APS 4; {expect["kind"]} metadata PASS')
 
 

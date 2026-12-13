@@ -90,6 +90,12 @@ public final class BreadRpgCollision {
         if (!finite(from) || !finite(to) || velocity.lengthSqr() < 1.0e-12) return null;
         HitResult best = clipBlocks(level, from, to, rocket, true);
         double bestSq = best == null ? Double.POSITIVE_INFINITY : from.distanceToSqr(best.getLocation());
+        // Create entities are not pickable; trace their actual ERA cells, not an entity AABB or their old build cells.
+        var panel = com.yourname.radaraddon.contraption.weapon.ContraptionPanels.clip(rocket, from, to);
+        if (panel != null && from.distanceToSqr(panel.getLocation()) < bestSq) {
+            best = panel;
+            bestSq = from.distanceToSqr(panel.getLocation());
+        }
         AABB search = rocket.getBoundingBox().expandTowards(velocity).inflate(1.0);
         for (Entity entity : level.getEntities(rocket, search, canHit)) {
             // A VS proxy's empty AABB must never beat its actual hull; ship blocks were already traced above.

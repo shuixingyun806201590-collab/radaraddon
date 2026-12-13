@@ -1232,15 +1232,15 @@ public final class CampaignGroundTanks {
 		Object ship = VsPhysics.shipById(l, sid);
 		if (ship == null) return;
 		ServerLevel yard = VS2ReflectionHelper.resolveShipyardLevel(ship, l);
-		if (tel != 0 && yard != null && ExistingBlockEntities.get(yard, BlockPos.of(tel)) instanceof com.verr1.taov.mixinduck.ICannonAccess t && t.taov$isAssembled()) {
-			try {
-				t.taov$disassemble();
-			} catch (RuntimeException e) {
-				RadarAddonMod.LOGGER.warn("[GV-5] turret of ship {} did not disassemble: {}", sid, e.toString());
-			}
-		}
 		CampaignBodies.TEARDOWN.add(sid);
 		try {
+			if (tel != 0 && yard != null && ExistingBlockEntities.get(yard, BlockPos.of(tel)) instanceof com.verr1.taov.mixinduck.ICannonAccess t && t.taov$isAssembled()) {
+				try {
+					t.taov$disassemble();
+				} catch (RuntimeException e) {
+					RadarAddonMod.LOGGER.warn("[GV-5] turret of ship {} did not disassemble: {}", sid, e.toString());
+				}
+			}
 			VS2ShipOps.deleteShipById(l, sid);
 		} finally {
 			CampaignBodies.TEARDOWN.remove(sid);
@@ -1345,6 +1345,7 @@ public final class CampaignGroundTanks {
 		double heading = rt != null && rt.tac != null ? rt.tac.picture.heading : 0.0;
 		long sid = u.shipId != 0 ? u.shipId : rt == null ? 0L : rt.shipId;
 		if (sid != 0) {
+			if (u.hp <= 0) com.yourname.radaraddon.ai.ground.guards.GroundGuardCasualties.campaignDeath(l, sid);
 			Object ship = VsPhysics.shipById(l, sid);
 			Vec3 at = ship == null ? null : VsPhysics.worldPos(ship);
 			if (at != null && Double.isFinite(at.lengthSqr())) u.pos = at;

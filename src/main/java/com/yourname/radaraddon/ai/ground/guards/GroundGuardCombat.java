@@ -31,6 +31,7 @@ import net.minecraftforge.fml.common.Mod;
 public final class GroundGuardCombat {
     private static final Map<ServerLevel, Map<Long, GroundGuardState>> WORLDS = new IdentityHashMap<>();
     private static final Map<ServerLevel, Set<Long>> REJECTED = new IdentityHashMap<>();
+    private static final int SIGHT_CHECKS_PER_TICK = 8;
     private GroundGuardCombat() {}
     public static boolean supports(String model) { return GroundGuardRules.supports(model); }
 
@@ -59,7 +60,7 @@ public final class GroundGuardCombat {
         state.lastTick = now;
         state.center = VsPhysics.worldPos(ship);
         if (!finite(state.center) || state.sight == null || GroundTankSpawner.building(level, id)) {
-            state.clear("等待 TAOV 车体初始化"); return;
+            state.searchNow(now, "等待 TAOV 车体初始化"); return;
         }
         // APS stays active during targeting, reloads, explicit attack-off and manual gun control.
         state.devices.defend(level, now);
@@ -69,7 +70,7 @@ public final class GroundGuardCombat {
             if (state.gun != null) state.gun.release();
             state.nextFind = now + GroundGuardRules.DEVICE_SCAN_INTERVAL;
             state.gun = "n90m".equals(model) ? GroundGuardCannon.find(level, id, core) : GroundGuardHeavyGun.find(level, id);
-            state.clear(state.gun == null ? "等待原生主武器" : "主武器已连接");
+            state.searchNow(now, state.gun == null ? "等待原生主武器" : "主武器已连接");
         }
         if (core.getPersistentData().getBoolean("GuardAttackDisabled")) { stop(state, now, "攻击关闭，APS保持激活"); return; }
         if (state.gun != null && state.gun.manual()) { stop(state, now, "玩家操作主炮，攻击让权"); return; }
@@ -81,15 +82,14 @@ public final class GroundGuardCombat {
         if (!finite(origin)) { stop(state, now, "炮口坐标未就绪"); return; }
         if (state.target != null) {
             state.target = GroundIfvTargets.refresh(level, id, state.center, GroundGuardRules.RANGE, state.target);
-            if (state.target == null) state.clear("目标资格变化");
+            if (state.target == null) state.searchNow(now, "目标资格变化，立即转移");
+            else if (!visible(state, origin, state.target.position())) state.searchNow(now, "目标被遮挡，重新索敌");
         }
         if (state.target == null && now >= state.nextScan) {
-            state.nextScan = now + GroundGuardRules.SCAN_INTERVAL;
-            acquire(state, origin);
+            acquire(state, origin, now);
         }
         GroundIfvTarget target = state.target;
-        if (target == null) { stop(state, now, "搜索敌方玩家、载具与玩家友军步兵"); return; }
-        if (!visible(state, origin, target.position())) { stop(state, now, "目标被遮挡，重新索敌"); return; }
+        if (target == null) { waitForTarget(state, now, "搜索敌方玩家、载具与玩家友军步兵"); return; }
         boolean acquired = state.gate.observe(now, target.key(), true, true);
         if (state.gun != null) state.gun.aim(target);
         state.devices.attack(level, now, state.center, target, acquired);
@@ -98,7 +98,7 @@ public final class GroundGuardCombat {
             state.status = "主武器当前目标无可用射击解";
             if (now - state.unsolvedSince >= 20) {
                 state.rejectedKey = target.key(); state.rejectUntil = now + 40;
-                state.clear("短暂跳过无法命中的目标");
+                state.searchNow(now, "短暂跳过无法命中的目标");
             }
             return;
         }
@@ -117,22 +117,37 @@ public final class GroundGuardCombat {
         if (state.gun.fire()) { state.gate.fired(now); state.shots++; state.status = "主武器开火"; }
     }
 
-    private static void acquire(GroundGuardState state, Vec3 origin) {
-        int count = GroundIfvTargets.gather(state.level, state.shipId, state.center, GroundGuardRules.RANGE, state.candidates);
-        int checked = Math.min(count, 8), start = count == 0 ? 0 : Math.floorMod(state.scanCursor, count);
+    private static void acquire(GroundGuardState state, Vec3 origin, long now) {
+        int count = GroundIfvTargets.gatherNearest(state.level, state.shipId, state.center,
+                GroundGuardRules.RANGE, state.candidates);
         GroundIfvTarget best = null;
-        double nearest = Double.POSITIVE_INFINITY;
-        for (int i = 0; i < checked; i++) {
-            GroundIfvTarget candidate = state.candidates[(start + i) % count];
-            if (candidate.key().equals(state.rejectedKey) && state.level.getGameTime() < state.rejectUntil) continue;
-            double distance = origin.distanceToSqr(candidate.position());
-            if (distance < nearest && visible(state, origin, candidate.position())) { best = candidate; nearest = distance; }
+        int checked = 0;
+        boolean more = false;
+        // Re-gather live identities in distance order each slice. Keep checked identities, not
+        // list indices: a dead contact can compact the next list and hide its nearest successor.
+        for (int i = 0; i < count; i++) {
+            GroundIfvTarget candidate = state.candidates[i];
+            if (state.scanChecked.contains(candidate.key())) continue;
+            if (checked >= SIGHT_CHECKS_PER_TICK || state.scanChecked.size() >= GroundIfvTargets.MAX_CANDIDATES) {
+                more = true; break;
+            }
+            state.scanChecked.add(candidate.key());
+            checked++;
+            if (candidate.key().equals(state.rejectedKey) && now < state.rejectUntil) continue;
+            if (visible(state, origin, candidate.position())) { best = candidate; break; }
         }
-        state.scanCursor = start + checked;
+        // A changing crowd must not grow the retained identities or the failed-pass budget.
+        more = best == null && more && state.scanChecked.size() < GroundIfvTargets.MAX_CANDIDATES;
+        if (!more) state.scanChecked.clear();
+        state.nextScan = now + (more ? 1 : GroundGuardRules.SCAN_INTERVAL);
         state.target = best; state.gate.clear(); Arrays.fill(state.candidates, null);
     }
 
     private static void stop(GroundGuardState state, long now, String why) {
+        state.searchNow(now, why);
+        waitForTarget(state, now, why);
+    }
+    private static void waitForTarget(GroundGuardState state, long now, String why) {
         state.clear(why);
         if (state.gun != null) state.gun.idle();
         state.devices.attack(state.level, now, state.center, null, false);
@@ -174,7 +189,7 @@ public final class GroundGuardCombat {
         } else if (pos != null && ExistingBlockEntities.get(level, pos) instanceof GroundCoreBlockEntity core)
             core.setGuardCombatBlocked(!success);
         GroundGuardState state = get(level, shipId);
-        if (state != null) state.clear(success ? "车体生成完成" : "生成失败，持久停火");
+        if (state != null) state.searchNow(level.getGameTime(), success ? "车体生成完成" : "生成失败，持久停火");
     }
 
     public static void forget(long shipId) {
@@ -205,7 +220,7 @@ public final class GroundGuardCombat {
         if (state == null) return false;
         state.core.getPersistentData().putBoolean("GuardAttackDisabled", !enabled);
         state.core.setChanged();
-        state.clear(enabled ? "攻击开启" : "攻击关闭，APS保持激活");
+        state.searchNow(level.getGameTime(), enabled ? "攻击开启" : "攻击关闭，APS保持激活");
         if (!enabled && state.gun != null) state.gun.release();
         return true;
     }

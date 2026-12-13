@@ -1,0 +1,3 @@
+[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/34 because it is locked by another process (errno = 11)
+[18:32:35] [main/INFO]: [GV-11] tank ship 500: turret hit (turret) by Entity at (12, 65, 0), TAOV bar -4%
+PASS production ERA/CBC/RPG assertions=60; native MC voxel shapes + exact Create transforms; engine boundaries declared

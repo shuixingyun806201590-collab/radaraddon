@@ -54,6 +54,9 @@ public final class GroundTurretArmor {
 	/** CBC onClip hook: true = the round struck a tank turret here and is spent. */
 	public static boolean tryHitClip(Entity projectile, Vec3 a, Vec3 b) {
 		if (projectile == null || !(projectile.level() instanceof ServerLevel sl) || a == null || b == null) return false;
+		// A single-use plate belongs to its moving contraption, including Guard/player turrets outside this registry.
+		var panel = com.yourname.radaraddon.contraption.weapon.ContraptionPanels.clip(projectile, a, b);
+		if (panel != null && com.yourname.radaraddon.contraption.weapon.ContraptionPanels.consume(panel)) return true;
 		if (GroundGunRegistry.entries().isEmpty()) return false;
 		long now = sl.getGameTime();
 		double sx0 = Math.min(a.x, b.x) - 1.0, sy0 = Math.min(a.y, b.y) - 1.0, sz0 = Math.min(a.z, b.z) - 1.0;
@@ -72,6 +75,7 @@ public final class GroundTurretArmor {
 			double cx = 0.5 * (s.minX + s.maxX), cy = 0.5 * (s.minY + s.maxY), cz = 0.5 * (s.minZ + s.maxZ);
 			if (projectile.tickCount <= MUZZLE_TICKS && a.distanceToSqr(cx, cy, cz) < MUZZLE_R * MUZZLE_R) continue;
 			for (int i = 0; i < s.n; i++) {
+				if (!(s.part[i] instanceof AbstractContraptionEntity part) || !armorCell(part, BlockPos.of(s.local[i]))) continue;
 				double t = sphereT(a, b, s.x[i], s.y[i], s.z[i], BLOCK_R);
 				if (t < bestT) {
 					bestT = t;
@@ -167,12 +171,21 @@ public final class GroundTurretArmor {
 			if (part.getContraption() == null) continue;
 			boolean isGun = part == gunEntity;
 			for (BlockPos lp : part.getContraption().getBlocks().keySet()) {
+				if (!armorCell(part, lp)) continue;
 				Vec3 yard = part.toGlobalVector(Vec3.atCenterOf(lp), 0.0F);
 				Vec3 w = VsPhysics.pointToWorld(ship, yard, false);
 				if (w != null) s.add(w.x, w.y, w.z, isGun, part, lp.asLong());
 			}
 		}
 		return s;
+	}
+
+	/** ERA uses its exact moving shape above; spent cells must not survive in this tick's cached armour proxy. */
+	private static boolean armorCell(AbstractContraptionEntity part, BlockPos local) {
+		if (part.isRemoved() || part.getContraption() == null || part.getContraption().disassembled) return false;
+		var info = part.getContraption().getBlocks().get(local);
+		return info != null && !info.state().isAir()
+				&& !(info.state().getBlock() instanceof com.yourname.radaraddon.bread.block.SingleUsePanel);
 	}
 
 	/**

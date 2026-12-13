@@ -1,0 +1,7 @@
+{
+  "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCombat.java": "9cba078edae68d25e01c34046188e3eb7d1c17fca096d1846922b32fa55568ba",
+  "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardState.java": "d9fa32ef5c5aa58453e65628aa66ae06ddac866b4bcb113926e9f9ba2dbcf2f9",
+  "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargets.java": "be8420e09874c06e5a5039c0fe2a30d95cd237bb6ccc22c57dcd6d6ee1e0f857",
+  "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCannon.java": "325e3cbe4a1dde90a6a29c7c69701ec4f5383334ae6a28ed9b1dda839660cf12",
+  "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunnery.java": "93396d2f2de8bcc53431ca3d273e970720c63244a0c4aeaca6e7ea3709dc4d05"
+}

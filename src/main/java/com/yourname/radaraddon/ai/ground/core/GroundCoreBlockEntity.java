@@ -3,6 +3,7 @@ package com.yourname.radaraddon.ai.ground.core;
 import com.yourname.radaraddon.ai.ground.GroundPilots;
 import com.yourname.radaraddon.ai.ground.ifv.GroundIfvCombat;
 import com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat;
+import com.yourname.radaraddon.ai.ground.guards.GroundGuardCasualties;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,6 +29,8 @@ public class GroundCoreBlockEntity extends BlockEntity {
 	/** 服务端 tick（{@link GroundCoreTicker}）。 */
 	void serverTick() {
 		if (level == null || level.isClientSide || !VsPhysics.isLiveLevel(level)) return;
+		if (level instanceof net.minecraft.server.level.ServerLevel server
+				&& !GroundGuardCasualties.tick(server, this, driveModel)) return;
 		GroundPilots.coreTick(level, worldPosition, facing(), driveModel);
 		if ("ifv8".equals(driveModel) && level instanceof net.minecraft.server.level.ServerLevel server) {
 			if (ifvCombatBlocked) GroundIfvCombat.coreRemoved(level, worldPosition);
@@ -41,7 +44,10 @@ public class GroundCoreBlockEntity extends BlockEntity {
 
 	@Override
 	public void load(net.minecraft.nbt.CompoundTag tag) {
-		if (level != null && !level.isClientSide) GroundGuardCombat.coreRemoved(level, worldPosition);
+		if (level != null && !level.isClientSide) {
+			GroundGuardCombat.coreRemoved(level, worldPosition);
+			GroundGuardCasualties.coreUnloaded(level, worldPosition);
+		}
 		super.load(tag);
 		driveModel = tag.getString("DriveModel");
 		ifvCombatBlocked = tag.getBoolean("IfvCombatBlocked");
@@ -88,6 +94,7 @@ public class GroundCoreBlockEntity extends BlockEntity {
 		if (level != null && !level.isClientSide) {
 			GroundIfvCombat.coreRemoved(level, worldPosition);
 			GroundGuardCombat.coreRemoved(level, worldPosition);
+			GroundGuardCasualties.coreUnloaded(level, worldPosition);
 			GroundCores.removed(level, worldPosition);
 			// 区块卸载也会走到这里：只有真被拆 / 打掉才让 AI 放手并驻车
 			if (!unloading && VsPhysics.isLiveLevel(level)) GroundPilots.coreBroken(level, worldPosition, facing());
@@ -101,6 +108,7 @@ public class GroundCoreBlockEntity extends BlockEntity {
 		if (level != null && !level.isClientSide) {
 			GroundIfvCombat.coreRemoved(level, worldPosition);
 			GroundGuardCombat.coreRemoved(level, worldPosition);
+			GroundGuardCasualties.coreUnloaded(level, worldPosition);
 			GroundCores.removed(level, worldPosition);
 			GroundPilots.coreUnloaded(level, worldPosition);
 		}

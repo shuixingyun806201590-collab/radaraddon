@@ -1,0 +1,23 @@
+[18:31:00] [main/ERROR]: [contraption-weapons] storage f208bd6f-5225-4bea-adc7-2ad01aa0b975/BlockPos{x=0, y=0, z=0}
+java.lang.IllegalStateException: injected setter failure
+	at com.yourname.radaraddon.contraption.weapon.SimBe.setItem(SimBe.java:7) ~[classes/:?]
+	at com.yourname.radaraddon.contraption.weapon.WeaponStorage.claim(WeaponStorage.java:42) ~[classes/:?]
+	at com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.load(ContraptionWeapons.java:147) ~[classes/:?]
+	at com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.at(ContraptionWeapons.java:107) ~[classes/:?]
+	at com.yourname.radaraddon.contraption.weapon.BridgeChecks.inventory(BridgeChecks.java:94) ~[classes/:?]
+	at com.yourname.radaraddon.contraption.weapon.BridgeChecks.main(BridgeChecks.java:34) ~[classes/:?]
+[18:31:00] [main/ERROR]: [contraption-weapons] storage 42908a28-de66-4c15-99ae-d7cfec82b609/BlockPos{x=0, y=0, z=0}
+java.lang.IllegalStateException: Cannot reconcile mounted weapon inventory at BlockPos{x=0, y=0, z=0}
+	at com.yourname.radaraddon.contraption.weapon.WeaponStorage.claim(WeaponStorage.java:38) ~[classes/:?]
+	at com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.load(ContraptionWeapons.java:147) ~[classes/:?]
+	at com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.at(ContraptionWeapons.java:107) ~[classes/:?]
+	at com.yourname.radaraddon.contraption.weapon.BridgeChecks.inventory(BridgeChecks.java:102) ~[classes/:?]
+	at com.yourname.radaraddon.contraption.weapon.BridgeChecks.main(BridgeChecks.java:34) ~[classes/:?]
+[18:31:00] [main/ERROR]: [contraption-weapons] storage 42c22112-2688-4cd9-bd8f-f9cba700fce0/BlockPos{x=0, y=0, z=0}
+java.lang.IllegalStateException: Mounted weapon inventory rejected slot 0 at BlockPos{x=0, y=0, z=0}
+	at com.yourname.radaraddon.contraption.weapon.WeaponStorage.claim(WeaponStorage.java:46) ~[classes/:?]
+	at com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.load(ContraptionWeapons.java:147) ~[classes/:?]
+	at com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.at(ContraptionWeapons.java:107) ~[classes/:?]
+	at com.yourname.radaraddon.contraption.weapon.BridgeChecks.inventory(BridgeChecks.java:108) ~[classes/:?]
+	at com.yourname.radaraddon.contraption.weapon.BridgeChecks.main(BridgeChecks.java:34) ~[classes/:?]
+PASS bridge scenarios=8 assertions=16287 geometryCases=3240 originalFrameFailures=2700

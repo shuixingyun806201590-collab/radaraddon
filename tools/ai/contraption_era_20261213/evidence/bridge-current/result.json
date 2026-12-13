@@ -1,0 +1,46 @@
+{
+  "compileExitCode": 0,
+  "runtimeExitCode": 0,
+  "sightCompileExitCode": 0,
+  "sightRuntimeExitCode": 0,
+  "productionSources": {
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/ContraptionWeapons.java": "8591d20505298e0c17727b4357e615b4737413a1c902e20398596c557c63cb15",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponMount.java": "dc9c8c4aee6008b1a30630021837578a9d643c3951e93fa28aafdd8c672eb59c",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponAddress.java": "cc8280b5498ebc0d42a723852623900e1c810d8ea6c0d9fc12998c581c81e27f",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponDevice.java": "f631091af4f564ff65ff18cab11ca4010beb44ebb9a2a75490e724b3ae76b2ac",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponBinding.java": "86966c79396b9e1342cb68dc936f7375159bca12d096711289a4fa705e12a6e4",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponCell.java": "8522bd195664836253b9878f3fca0fca942405a3beebee39954d067b1c06b975",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponLayout.java": "04f0584fd1fe329e2af28fbf75a39719e851bbd040c1aae8e1b31bf995b79772",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponStorage.java": "d388e8733b30705d40d244e118e86d0daea633174a93e0939d07c52dacd0115c",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/TaovCompanionPose.java": "11ccef29330bbbf7f5157defe9c1b68eef96a4084401e109d768e04504e3c532",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/TaovCompanionFields.java": "928489b00d7d89730fb34ecc02c723e2b94d26956165c023d568753534dabcd6",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/TaovCompanionFieldCache.java": "037a8f66e92278a3ec44de16ffab59939231167f6040351e60fc17f46083b9b3",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponSight.java": "b939fd74ca715d26cd427e887c8b98a7e3df44ce1de760b8b9640ee197dd319e",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ChunkLineLoaded.java": "08b1fdefb24e787d6a5aec78aa759f2bb561716631581c18ba5c7a5d15cf43ba"
+  },
+  "unchangedDuringRun": true,
+  "engineBoundary": "World, BE, storage containers and outbound network are explicit deterministic facades; no real modded server or Mixin application claimed.",
+  "realMathAndNbt": "MC 1.20.1 Vec3/BlockPos/Direction/CompoundTag, JOML 1.10.5; exact Create 0.5.1.j VecHelper.rotate and ACE forward/inverse method bodies.",
+  "sourceProof": "Actual ContraptionMatrices uses raw entity xyz and native applyLocalTransforms, so the corrected getAnchorVec does not add left twice to rendering.",
+  "references": [
+    {
+      "repository": "Creators-of-Create/Create",
+      "ref": "d39f89983a6c36dcacda6635c2094c826703ed49",
+      "path": "src/main/java/com/simibubi/create/content/contraptions/AbstractContraptionEntity.java",
+      "sha": "e9ffc950eb5a21b2ddceffefaa124897ca87fa81"
+    },
+    {
+      "repository": "Creators-of-Create/Create",
+      "ref": "d39f89983a6c36dcacda6635c2094c826703ed49",
+      "path": "src/main/java/com/simibubi/create/foundation/utility/VecHelper.java",
+      "sha": "1d92c888e00a352dc8ace500270a4ba07bd09f4b"
+    },
+    {
+      "repository": "Creators-of-Create/Create",
+      "ref": "d39f89983a6c36dcacda6635c2094c826703ed49",
+      "path": "src/main/java/com/simibubi/create/content/contraptions/render/ContraptionMatrices.java",
+      "sha": "2bee34e8d4a03be3daeadfef4fee34a9cbddfaa7"
+    }
+  ],
+  "behaviorLogSha256": "3954389f9b3cc2d147144e50cd9852430642deeef0d94f57dfad2d0bcfd5ea99"
+}

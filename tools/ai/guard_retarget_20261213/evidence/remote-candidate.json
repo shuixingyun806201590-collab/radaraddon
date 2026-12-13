@@ -1,0 +1,26 @@
+{
+  "checkedDate": "2026-12-13",
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "commit": "dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5",
+  "method": "Independently fetched each complete path at the immutable commit with github_fetch_file and compared its Git blob ID to the frozen 30-scenario reviewed sources.",
+  "matchesFrozenProduction": true,
+  "testRerun": false,
+  "testRerunReason": "All three production Git blob IDs are identical to the 30-scenario/164-assertion frozen run.",
+  "sources": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCombat.java",
+      "gitBlob": "83d3493652793b4fc1c82fe771a98b81671c00f4",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCombat.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardState.java",
+      "gitBlob": "d7284c37ba2659cc555004ecec6a0e67ccbf24bc",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardState.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargets.java",
+      "gitBlob": "edc507645d1e9eb3ca894b930ece53f79229e81b",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargets.java"
+    }
+  ]
+}

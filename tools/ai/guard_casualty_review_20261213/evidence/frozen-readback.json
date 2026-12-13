@@ -1,0 +1,458 @@
+{
+  "review_scope": "Root-owned guard casualty source and cross-module wiring; owned ERA/rear/native helper files are hash-checked only, their independent approval belongs to root.",
+  "candidate": "dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5",
+  "candidate_tree": "cba6aa54f447c5fc2cdd0a3013db3c7a6f695d6d",
+  "candidate_parent": "4c7e4adc948e898a7966cb15cecd655bccbf0864",
+  "base": "9cb522697f991731edfbb631b792a9d679ee3e13",
+  "ancestry": {
+    "status": "ahead",
+    "ahead_by": 3,
+    "behind_by": 0,
+    "merge_base": "9cb522697f991731edfbb631b792a9d679ee3e13",
+    "total_commits": 3
+  },
+  "direct_readbacks": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/ContraptionWeapons.java",
+      "remote_sha": "0386daa0474a566d33beba0efdd98dcc43165264",
+      "local_sha": "0386daa0474a566d33beba0efdd98dcc43165264",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/contraption/weapon/ContraptionWeapons.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponLayout.java",
+      "remote_sha": "7ddf40da11ded131febf32505a866af25d372401",
+      "local_sha": "7ddf40da11ded131febf32505a866af25d372401",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponLayout.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponMount.java",
+      "remote_sha": "3ee2268ee233986c1255a0c6c94b1893e0ff738b",
+      "local_sha": "3ee2268ee233986c1255a0c6c94b1893e0ff738b",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponMount.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/ContraptionPanels.java",
+      "remote_sha": "5429fb227dc93f6efe368af2796102b3b20678b2",
+      "local_sha": "5429fb227dc93f6efe368af2796102b3b20678b2",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/contraption/weapon/ContraptionPanels.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/ContraptionPanelHit.java",
+      "remote_sha": "68df85319948f262b7b789bf653b73d23af8397b",
+      "local_sha": "68df85319948f262b7b789bf653b73d23af8397b",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/contraption/weapon/ContraptionPanelHit.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretArmor.java",
+      "remote_sha": "5fa06a1aaf2b6b3b87b52230f1d17da6ce3c1c90",
+      "local_sha": "5fa06a1aaf2b6b3b87b52230f1d17da6ce3c1c90",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretArmor.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgCollision.java",
+      "remote_sha": "3460e90b3ddf10ff6bf49829865c6e544138fbef",
+      "local_sha": "3460e90b3ddf10ff6bf49829865c6e544138fbef",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgCollision.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgTerminal.java",
+      "remote_sha": "4d2188a074abe0e9dc8322a22457d0b7eed693df",
+      "local_sha": "4d2188a074abe0e9dc8322a22457d0b7eed693df",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgTerminal.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerGuardCasualty.java",
+      "remote_sha": "82c81fe0c73c551c4e93f43f7edaff92619e351f",
+      "local_sha": "82c81fe0c73c551c4e93f43f7edaff92619e351f",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerGuardCasualty.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardNativeDeath.java",
+      "remote_sha": "af82aeeac0bf5eaa82366617b152a82c580cc77d",
+      "local_sha": "af82aeeac0bf5eaa82366617b152a82c580cc77d",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardNativeDeath.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCasualties.java",
+      "remote_sha": "d8cb052400a07dd95672d1cda281d535b6abe1bc",
+      "local_sha": "d8cb052400a07dd95672d1cda281d535b6abe1bc",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCasualties.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardLife.java",
+      "remote_sha": "4a0ded4ec5a1553dda0faf0fcfb2039383d8b352",
+      "local_sha": "4a0ded4ec5a1553dda0faf0fcfb2039383d8b352",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardLife.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/core/GroundCoreBlockEntity.java",
+      "remote_sha": "c47b60f9656c9140f60c44d2b0a4f5eab5a557a3",
+      "local_sha": "c47b60f9656c9140f60c44d2b0a4f5eab5a557a3",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/ai/ground/core/GroundCoreBlockEntity.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/GroundShipReset.java",
+      "remote_sha": "494c4b1a417162f2d8cc8cfd065d2a02c65260ef",
+      "local_sha": "494c4b1a417162f2d8cc8cfd065d2a02c65260ef",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/ai/ground/GroundShipReset.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/MixinGuardCriticalBlocks.java",
+      "remote_sha": "64017dbd88f9760a3ee0e6f9518b2d9d2b867656",
+      "local_sha": "64017dbd88f9760a3ee0e6f9518b2d9d2b867656",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/mixin/MixinGuardCriticalBlocks.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+      "remote_sha": "ce5d8022c16ab1eb7cea075ab378a5e0bd48ede1",
+      "local_sha": "ce5d8022c16ab1eb7cea075ab378a5e0bd48ede1",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignGroundTanks.java",
+      "remote_sha": "f185723a1e1268f7473889ad7e5f6005d184ec18",
+      "local_sha": "f185723a1e1268f7473889ad7e5f6005d184ec18",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/campaign/CampaignGroundTanks.java"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/ai_schematics/radaraddon-n90m.nbt",
+      "remote_sha": "3eb21bd32ccaa5cff9e0ba5277b2794fb3c13b57",
+      "local_sha": "3eb21bd32ccaa5cff9e0ba5277b2794fb3c13b57",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/resources/data/radaraddon/ai_schematics/radaraddon-n90m.nbt"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/ground_blueprints/n90m.nbt",
+      "remote_sha": "dbc8dd235ab7a67c827cda57070925384786de18",
+      "local_sha": "dbc8dd235ab7a67c827cda57070925384786de18",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/resources/data/radaraddon/ground_blueprints/n90m.nbt"
+    },
+    {
+      "path": "tools/ai/guards_blueprint.py",
+      "remote_sha": "b5d214ae1f28b522aaf7ac8f3fcb6fafc768de0b",
+      "local_sha": "b5d214ae1f28b522aaf7ac8f3fcb6fafc768de0b",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/tools/ai/guards_blueprint.py"
+    },
+    {
+      "path": "tools/ai/test_guards_blueprint.py",
+      "remote_sha": "f7930c8b1799221a53b69b29c6a77a736cef368d",
+      "local_sha": "f7930c8b1799221a53b69b29c6a77a736cef368d",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/tools/ai/test_guards_blueprint.py"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/cbc/MixinPartialBlockDamageManager.java",
+      "remote_sha": "41575633104bf8677939f31ab23fcdb18b708bb4",
+      "local_sha": "41575633104bf8677939f31ab23fcdb18b708bb4",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/java/com/yourname/radaraddon/mixin/cbc/MixinPartialBlockDamageManager.java"
+    },
+    {
+      "path": "src/main/resources/mixins.radaraddon.json",
+      "remote_sha": "f3912df88e2f1fd7e135aea7f93d17a658b16612",
+      "local_sha": "f3912df88e2f1fd7e135aea7f93d17a658b16612",
+      "match": true,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/src/main/resources/mixins.radaraddon.json"
+    },
+    {
+      "path": "docs/ai/evidence/guard-retarget-rear-20261213/source-manifest.json",
+      "remote_sha": "eb39fa1794da837d287853490e437d0c7453c6b1",
+      "local_sha": null,
+      "match": null,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/docs/ai/evidence/guard-retarget-rear-20261213/source-manifest.json"
+    },
+    {
+      "path": "docs/ai/tasks/2026-12-13-guard-retarget-rear.md",
+      "remote_sha": "e562cc37cb9289da3e749f0e6346312368823f51",
+      "local_sha": null,
+      "match": null,
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/dbb8fde5d7f16c920feb76f6d62bedebaf95e2f5/docs/ai/tasks/2026-12-13-guard-retarget-rear.md"
+    }
+  ],
+  "manifest_all_production_check": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/GroundShipReset.java",
+      "manifest_sha": "494c4b1a417162f2d8cc8cfd065d2a02c65260ef",
+      "remote_compare_sha": "494c4b1a417162f2d8cc8cfd065d2a02c65260ef",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/core/GroundCoreBlockEntity.java",
+      "manifest_sha": "c47b60f9656c9140f60c44d2b0a4f5eab5a557a3",
+      "remote_compare_sha": "c47b60f9656c9140f60c44d2b0a4f5eab5a557a3",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/debris/GroundTurretBlowoff.java",
+      "manifest_sha": "b51ef3f5500b6de02ef60c2c4ace55a7f353c7ef",
+      "remote_compare_sha": "b51ef3f5500b6de02ef60c2c4ace55a7f353c7ef",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/debris/ThrownTurretContent.java",
+      "manifest_sha": "2a4440194966ac92772f73a3fdbd5ce4cdabe8ef",
+      "remote_compare_sha": "2a4440194966ac92772f73a3fdbd5ce4cdabe8ef",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/debris/ThrownTurretEntity.java",
+      "manifest_sha": "448842035f126dca6c8028ae9351ef3345071d9f",
+      "remote_compare_sha": "448842035f126dca6c8028ae9351ef3345071d9f",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/debris/TurretDebrisBody.java",
+      "manifest_sha": "748bab40a3931ba638c93fa321eb6d135b82cfa5",
+      "remote_compare_sha": "748bab40a3931ba638c93fa321eb6d135b82cfa5",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/debris/TurretDebrisBudget.java",
+      "manifest_sha": "ad7c3a0e92ed750b868143cf0138a539fd0c75b3",
+      "remote_compare_sha": "ad7c3a0e92ed750b868143cf0138a539fd0c75b3",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/debris/TurretDebrisCell.java",
+      "manifest_sha": "3cb1420ce1efd6068bff0459131432932588c671",
+      "remote_compare_sha": "3cb1420ce1efd6068bff0459131432932588c671",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/debris/TurretDebrisPart.java",
+      "manifest_sha": "183e3634581ea3725c2dd6194f6d8c3bfb58ab04",
+      "remote_compare_sha": "183e3634581ea3725c2dd6194f6d8c3bfb58ab04",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/debris/TurretDebrisSnapshot.java",
+      "manifest_sha": "ae7576949fefcc5462cd1c615b36bc672ede3194",
+      "remote_compare_sha": "ae7576949fefcc5462cd1c615b36bc672ede3194",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/debris/TurretNativeDetach.java",
+      "manifest_sha": "3911414891e367e4a34ad89a22e67612c86364e8",
+      "remote_compare_sha": "3911414891e367e4a34ad89a22e67612c86364e8",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/debris/client/ThrownTurretClient.java",
+      "manifest_sha": "dc28eeeceff3cb5dca949556e0ac5b1d37923278",
+      "remote_compare_sha": "dc28eeeceff3cb5dca949556e0ac5b1d37923278",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/debris/client/ThrownTurretRenderer.java",
+      "manifest_sha": "be109693d119900147f1210424a48517c8338c71",
+      "remote_compare_sha": "be109693d119900147f1210424a48517c8338c71",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/debris/client/TurretDebrisRenderPart.java",
+      "manifest_sha": "10f1ed872741c056b2055d9e64fd58727f87af9c",
+      "remote_compare_sha": "10f1ed872741c056b2055d9e64fd58727f87af9c",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/debris/client/TurretDebrisRenderWorld.java",
+      "manifest_sha": "6ef1d01ce34b9465b98d1bf5422b8be95d06fd81",
+      "remote_compare_sha": "6ef1d01ce34b9465b98d1bf5422b8be95d06fd81",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCannon.java",
+      "manifest_sha": "25a4f0ec00f8ab8bebabf214c78e349020fbfc6f",
+      "remote_compare_sha": "25a4f0ec00f8ab8bebabf214c78e349020fbfc6f",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCasualties.java",
+      "manifest_sha": "d8cb052400a07dd95672d1cda281d535b6abe1bc",
+      "remote_compare_sha": "d8cb052400a07dd95672d1cda281d535b6abe1bc",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCombat.java",
+      "manifest_sha": "83d3493652793b4fc1c82fe771a98b81671c00f4",
+      "remote_compare_sha": "83d3493652793b4fc1c82fe771a98b81671c00f4",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardLife.java",
+      "manifest_sha": "4a0ded4ec5a1553dda0faf0fcfb2039383d8b352",
+      "remote_compare_sha": "4a0ded4ec5a1553dda0faf0fcfb2039383d8b352",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardNativeDeath.java",
+      "manifest_sha": "af82aeeac0bf5eaa82366617b152a82c580cc77d",
+      "remote_compare_sha": "af82aeeac0bf5eaa82366617b152a82c580cc77d",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardState.java",
+      "manifest_sha": "d7284c37ba2659cc555004ecec6a0e67ccbf24bc",
+      "remote_compare_sha": "d7284c37ba2659cc555004ecec6a0e67ccbf24bc",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunnery.java",
+      "manifest_sha": "63a364ce3bb22d683c3dc6d6fb740c70efa5c4a8",
+      "remote_compare_sha": "63a364ce3bb22d683c3dc6d6fb740c70efa5c4a8",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretArmor.java",
+      "manifest_sha": "5fa06a1aaf2b6b3b87b52230f1d17da6ce3c1c90",
+      "remote_compare_sha": "5fa06a1aaf2b6b3b87b52230f1d17da6ce3c1c90",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargets.java",
+      "manifest_sha": "edc507645d1e9eb3ca894b930ece53f79229e81b",
+      "remote_compare_sha": "edc507645d1e9eb3ca894b930ece53f79229e81b",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgBlockBreak.java",
+      "manifest_sha": "7fdde948366ff338ca5b04aefd03684c97c8245c",
+      "remote_compare_sha": "7fdde948366ff338ca5b04aefd03684c97c8245c",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgCollision.java",
+      "manifest_sha": "3460e90b3ddf10ff6bf49829865c6e544138fbef",
+      "remote_compare_sha": "3460e90b3ddf10ff6bf49829865c6e544138fbef",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgTerminal.java",
+      "manifest_sha": "4d2188a074abe0e9dc8322a22457d0b7eed693df",
+      "remote_compare_sha": "4d2188a074abe0e9dc8322a22457d0b7eed693df",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+      "manifest_sha": "ce5d8022c16ab1eb7cea075ab378a5e0bd48ede1",
+      "remote_compare_sha": "ce5d8022c16ab1eb7cea075ab378a5e0bd48ede1",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignGroundTanks.java",
+      "manifest_sha": "f185723a1e1268f7473889ad7e5f6005d184ec18",
+      "remote_compare_sha": "f185723a1e1268f7473889ad7e5f6005d184ec18",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/ContraptionPanelHit.java",
+      "manifest_sha": "68df85319948f262b7b789bf653b73d23af8397b",
+      "remote_compare_sha": "68df85319948f262b7b789bf653b73d23af8397b",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/ContraptionPanels.java",
+      "manifest_sha": "5429fb227dc93f6efe368af2796102b3b20678b2",
+      "remote_compare_sha": "5429fb227dc93f6efe368af2796102b3b20678b2",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/ContraptionWeapons.java",
+      "manifest_sha": "0386daa0474a566d33beba0efdd98dcc43165264",
+      "remote_compare_sha": "0386daa0474a566d33beba0efdd98dcc43165264",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponLayout.java",
+      "manifest_sha": "7ddf40da11ded131febf32505a866af25d372401",
+      "remote_compare_sha": "7ddf40da11ded131febf32505a866af25d372401",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponMount.java",
+      "manifest_sha": "3ee2268ee233986c1255a0c6c94b1893e0ff738b",
+      "remote_compare_sha": "3ee2268ee233986c1255a0c6c94b1893e0ff738b",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/MixinGuardCriticalBlocks.java",
+      "manifest_sha": "64017dbd88f9760a3ee0e6f9518b2d9d2b867656",
+      "remote_compare_sha": "64017dbd88f9760a3ee0e6f9518b2d9d2b867656",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/cbc/MixinPartialBlockDamageManager.java",
+      "manifest_sha": "41575633104bf8677939f31ab23fcdb18b708bb4",
+      "remote_compare_sha": "41575633104bf8677939f31ab23fcdb18b708bb4",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerGuardCasualty.java",
+      "manifest_sha": "82c81fe0c73c551c4e93f43f7edaff92619e351f",
+      "remote_compare_sha": "82c81fe0c73c551c4e93f43f7edaff92619e351f",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/GiantArmor.java",
+      "manifest_sha": "6fcaf7c2fa5b98504f8cd5f1223bad933f46d280",
+      "remote_compare_sha": "6fcaf7c2fa5b98504f8cd5f1223bad933f46d280",
+      "match": true
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackArmor.java",
+      "manifest_sha": "0ddc46eb10af54810b2b91a6680cae852d69e048",
+      "remote_compare_sha": "0ddc46eb10af54810b2b91a6680cae852d69e048",
+      "match": true
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/ai_schematics/radaraddon-n90m.nbt",
+      "manifest_sha": "3eb21bd32ccaa5cff9e0ba5277b2794fb3c13b57",
+      "remote_compare_sha": "3eb21bd32ccaa5cff9e0ba5277b2794fb3c13b57",
+      "match": true
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/ground_blueprints/n90m.nbt",
+      "manifest_sha": "dbc8dd235ab7a67c827cda57070925384786de18",
+      "remote_compare_sha": "dbc8dd235ab7a67c827cda57070925384786de18",
+      "match": true
+    },
+    {
+      "path": "src/main/resources/mixins.radaraddon.json",
+      "manifest_sha": "f3912df88e2f1fd7e135aea7f93d17a658b16612",
+      "remote_compare_sha": "f3912df88e2f1fd7e135aea7f93d17a658b16612",
+      "match": true
+    }
+  ],
+  "removed_files": [],
+  "original_pool_reset": {
+    "ref": "9cb522697f991731edfbb631b792a9d679ee3e13",
+    "blob_sha": "db8f6ff27242d5235e89e373e19c1c11fcc610fd",
+    "local_snapshot_ref": "a3f8d0dd0bd0a5e89c47ea0bc9c66727b361d3f3",
+    "same_blob_verified": true
+  },
+  "limits": [
+    "No complete Forge Gradle build claimed",
+    "No ASM transformer run claimed",
+    "No real Minecraft client or server gameplay claimed",
+    "Task-card final delivery/merge records belong to root; frozen candidate still labels task as in progress"
+  ]
+}

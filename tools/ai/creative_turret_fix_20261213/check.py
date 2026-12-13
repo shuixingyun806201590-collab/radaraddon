@@ -150,6 +150,11 @@ def main():
         # of the converter's bridge boxes and graph traversal.
         expected_shell = {p for p,name in original.items() if p[1] >= 0 and not name.startswith('createbigcannons:')}
         assert len(expected_shell) == 59
+        bearing_supports = {(2,-1,0), (2,-1,1)}
+        rear_hull = {(5,-1,z) for z in range(-2,2)}
+        assert all(p in original for p in bearing_supports | rear_hull)
+        expected_capture = expected_shell | bearing_supports
+        assert len(expected_capture) == 61
         captures = []
         for kind, path in [('TAOV', DATA/'ai_schematics/radaraddon-n90m.nbt'),
                            ('ground', DATA/'ground_blueprints/n90m.nbt')]:
@@ -164,7 +169,9 @@ def main():
             captured = {add(p,shift) for p in seen}
             missing = expected_shell-captured
             assert not missing, f'{kind}: shell is disconnected from bearing anchor; captured={len(seen)}, missing={sorted(missing)}'
-            assert len(cells) == 222 and len(guns) == 11 and len(captured) == 65
+            assert not captured & rear_hull, f'{kind}: moving shell captured fixed rear hull cells {sorted(captured & rear_hull)}'
+            assert captured == expected_capture, f'{kind}: wrong moving shell; missing={sorted(expected_capture-captured)}, extra={sorted(captured-expected_capture)}'
+            assert len(cells) == 222 and len(guns) == 11 and len(captured) == 61
             assert len(boxes) == 10, 'Original eight boxes plus two anchor joins expected'
             for name in ('radaraddon:heavymachinegunstandlow', 'radaraddon:weapon_station_type_1_green',
                          'radaraddon:aps_basic_green', 'radaraddon:aps_type_2_green'):

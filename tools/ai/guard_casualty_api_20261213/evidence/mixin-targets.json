@@ -1,0 +1,19 @@
+{
+  "TAOV.tickAI": "protected native void tickAI();",
+  "TAOV.scheduleDiscardEvaluation": "public native void scheduleDiscardEvaluation(VariableTicker.TickCallback callback);",
+  "TAOV.scheduleCrash": "protected native void scheduleCrash();",
+  "TAOV.discardOnCondition": "public native void discardOnCondition(VariableTicker.TickCallback callback, AIVehicleBlackboard blackboard);",
+  "TAOV.selfExplode": "public native void selfExplode();",
+  "TAOV.massDeadline": "public native double massDeadline();",
+  "TAOV.initialMass": "protected double",
+  "TAOV.discardOnCondition.scheduleCrash": "Archived NO_MASS branch invokes this.scheduleCrash(); AFTER gate selector matches owner and ()V",
+  "MC.LevelChunk.setBlockState": "(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;",
+  "CBC.damageBlock": "public native boolean damageBlock(BlockPos pos, int added, BlockState state, Level level);\npublic native boolean damageBlock(BlockPos pos, int added, BlockState state, Level level, BiConsumer<Level, BlockPos> onDestroy);",
+  "CBC.floatCompatibilitySelector": "Not present in official 5.8.3 reference; optional require=0 injection remains an explicit unvalidated compatibility path.",
+  "compiledReflection.hit": "(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V",
+  "compiledReflection.beforeBlockChange": "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V",
+  "compiledReflection.managerTick": "(Ljava/lang/Object;DD)V",
+  "compiledReflection.managerCrash": "(Ljava/lang/Object;)V",
+  "compiledReflection.replacesExplosion": "(Ljava/lang/Object;)Z",
+  "compiledReflection.forget": "(J)V"
+}

@@ -1,0 +1,17 @@
+{
+  "scope": "Real production mixin callbacks + native settlement helper; explicit native host queue, no ASM or live Forge run.",
+  "mutation_control": false,
+  "production_sources": {
+    "src/main/java/com/yourname/radaraddon/mixin/taov/MixinAIManagerGuardCasualty.java": "b51f55fd2ba4d2e3fb6f06446ac5099539e377593f3f1be3ac56ba4d62a99a1a",
+    "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardNativeDeath.java": "64f14ade179c63279cba08029e9675cdcee929a0fc615c5b41ffb61a5643d357"
+  },
+  "compile": {
+    "exit": 0,
+    "output": ""
+  },
+  "behavior": {
+    "exit": 0,
+    "output": "PASS HP-zero guard cancels native evaluation queues\nPASS native buff fatal path cannot enqueue outer stale discard\nPASS healthy guard and unrelated native manager retain native behavior\nPASS external native crash uses same cancellation\nPASS native settlement preserves notification loot protection and passengers once\nPASS reentrant native notification cannot duplicate settlement\nPASS dropLoots false suppresses native rewards and protection\nPASS manager loot flags and count preserve native conditions\nPASS missing blackboard retains native default precedence\nPASS live removed off-thread and synthetic manager gates\nPASS persistent settlement does not replay after manager reload\n[18:50:33] [main/WARN]: [GuardCasualty] could not notify native battle for ship 42\njava.lang.IllegalStateException: fixture notification failure\n\tat com.verr1.taov.blocks.ai_manager.AIManagerBlockEntity.sendDestructionMessage(AIManagerBlockEntity.java:17) ~[classes/:?]\n\tat com.yourname.radaraddon.ai.ground.guards.GroundGuardNativeDeath.settle(GroundGuardNativeDeath.java:35) ~[classes/:?]\n\tat com.yourname.radaraddon.ai.ground.guards.NativeDeathChecks.settle(NativeDeathChecks.java:43) ~[classes/:?]\n\tat com.yourname.radaraddon.ai.ground.guards.NativeDeathChecks.lambda$main$12(NativeDeathChecks.java:76) ~[classes/:?]\n\tat com.yourname.radaraddon.ai.ground.guards.NativeDeathChecks.scenario(NativeDeathChecks.java:15) ~[classes/:?]\n\tat com.yourname.radaraddon.ai.ground.guards.NativeDeathChecks.main(NativeDeathChecks.java:76) ~[classes/:?]\nPASS native notification failure keeps death one-shot and still grants permitted rewards\nNativeDeathChecks scenarios=12 assertions=32 failures=0\n"
+  },
+  "production_unchanged_during_run": true
+}

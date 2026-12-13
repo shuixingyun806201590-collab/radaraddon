@@ -1,0 +1,20 @@
+{
+  "scope": "Actual guard core/lifecycle/casualty logic; real MC geometry, explicit world/TAOV/effect/debris boundaries.",
+  "baseline_ref": "a3f8d0dd0bd0a5e89c47ea0bc9c66727b361d3f3",
+  "baseline_reset_ref": null,
+  "production_sources": {
+    "src/main/java/com/yourname/radaraddon/ai/ground/core/GroundCoreBlockEntity.java": "f343686f95d8c6f78033f84bc66a3ab7d60db9f0029ec4ec5b71f3607b01f32c",
+    "src/main/java/com/yourname/radaraddon/ai/ground/GroundShipReset.java": "09c57435a2e66f42d6c2137e34c53d12a82880841d0f1e28b244bf3fa3c34d1b",
+    "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardRules.java": "2cdee222ca683e463ca43b904f91eff38d8a78057acd030bd39e8d37cedcb5cb",
+    "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardLife.java": "1d2aa455476e6c6e5aad8fc54119f3245d7f67b76d5448bf48df1c179e0ac91e",
+    "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCasualties.java": "4a7ad634c8a1f1489b9e2a440cf43668c39fcbfb748a87be547897157d69d138"
+  },
+  "compile": {
+    "exit": 0,
+    "output": "[0.001s][warning][perf,memops] Cannot use file /tmp/hsperfdata_agent/6 because it is locked by another process (errno = 11)\n"
+  },
+  "behavior": {
+    "exit": 1,
+    "output": "FAIL n90m exact HP zero enters same terminal path: cookoff must start exactly once\nFAIL n90m direct core hit without block removal: cookoff must start exactly once\nFAIL n90m manager and schematic are critical cores: cookoff must start exactly once\nPASS n90m teardown unload pool and spawning stay quiet\nFAIL n90m saved wreck does not rearm or replay: saved wreck resumed\nPASS n90m fresh pool incarnation is not deleted by old timer\nFAIL n90m campaign bar settles once and unload clears pending: campaign HP not zero\nFAIL z90m exact HP zero enters same terminal path: cookoff must start exactly once\nFAIL z90m direct core hit without block removal: cookoff must start exactly once\nFAIL z90m manager and schematic are critical cores: cookoff must start exactly once\nPASS z90m teardown unload pool and spawning stay quiet\nFAIL z90m saved wreck does not rearm or replay: saved wreck resumed\nPASS z90m fresh pool incarnation is not deleted by old timer\nFAIL z90m campaign bar settles once and unload clears pending: campaign HP not zero\nFAIL mount replacement is fatal before native removal; property change is not: cookoff must start exactly once\nPASS non-guard and ordinary armor never inherit catastrophic rule\nFAIL failed debris spawn cannot replay cookoff or revive AI: cookoff must start exactly once\nFAIL no-damage or canceled projectile events do not detonate a core: cookoff must start exactly once\nFAIL protected or canceled mining is quiet; actual core attack is fatal: cookoff must start exactly once\nPASS real pool-reset cancels a dead guard timer before same-ship non-guard reuse\nGuardCasualtyChecks scenarios=20 assertions=32 failures=14\nException in thread \"main\" java.lang.AssertionError: guard casualty regressions\n\tat com.yourname.radaraddon.ai.ground.core.GuardCasualtyChecks.main(GuardCasualtyChecks.java:161)\n"
+  }
+}

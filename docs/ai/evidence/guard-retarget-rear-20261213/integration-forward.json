@@ -1,0 +1,75 @@
+{
+  "base": "4c7e4adc948e898a7966cb15cecd655bccbf0864",
+  "current": "453ac7aeb398647eecee9d46dc65f2a734b5e1c1",
+  "commits": [
+    "8ce380078fc740435878f27e2a903797ca0c96cc",
+    "5feb37cfc4b4db0009f32e92c5153046bbaf345e",
+    "453ac7aeb398647eecee9d46dc65f2a734b5e1c1"
+  ],
+  "files": [
+    {
+      "path": "AGENTS_HANDOFF.md",
+      "sha": "5c2f326e64ab36258ef247adf0b560cd335d9140",
+      "status": "modified"
+    },
+    {
+      "path": "docs/ai/tasks/2026-12-13-coastal-plan.md",
+      "sha": "3844d44761f5fcfb78d4ff6c53f7e1985dfbbec3",
+      "status": "added"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignCitySiege.java",
+      "sha": "f834f3b96e987f281b61069a2ad62cf05650b3d5",
+      "status": "modified"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/LandingRules.java",
+      "sha": "640c408cb084292aacf385b76db61adbe82fa81d",
+      "status": "added"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/OperationAtlas.java",
+      "sha": "23ace30d08f9c14b676146f81dbc4ebf0f772903",
+      "status": "modified"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/OperationBoard.java",
+      "sha": "fc4f2511d1b721d40c178177db4b7f89a3289989",
+      "status": "modified"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/client/OperationScreen.java",
+      "sha": "63d0b50a1f3b73586d1d7edfe048e65facc026d8",
+      "status": "modified"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/FriendGroup.java",
+      "sha": "6cc1a905b1080d0234e6ce4c1691371179301f14",
+      "status": "modified"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SiegeInfantry.java",
+      "sha": "d61cd6f76f502b31d1db1325330ef1a8571c4909",
+      "status": "modified"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierCommands.java",
+      "sha": "0fb519465c86ce4fb69bd80abbda7ff0de322958",
+      "status": "modified"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SquadTemplate.java",
+      "sha": "24e159748fb51f30c8bb8d00de670ca83af9102c",
+      "status": "modified"
+    },
+    {
+      "path": "tools/ai/LandingChecks.java",
+      "sha": "fd50d7098d0a80e967ba48181674f9094e29797b",
+      "status": "added"
+    }
+  ],
+  "overlap": [
+    "AGENTS_HANDOFF.md"
+  ],
+  "resolution": "Use current full integration tree, preserve every coastal blob, merge only our handoff line into the fresh handoff; all 42 tested guard production blobs remain unchanged."
+}
