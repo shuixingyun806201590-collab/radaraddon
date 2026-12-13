@@ -7,6 +7,7 @@ package com.yourname.radaraddon.campaign.siege;
 public final class SiegeDirectorInput {
     /** Players in the town (radius + 200), alive or not. */
     public int players;
+    public boolean mechanized;
     /** Sectors held by the players / all sectors. */
     public int held, sectors;
     /** Sectors the players took / lost since the last step. */

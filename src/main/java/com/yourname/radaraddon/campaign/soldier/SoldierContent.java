@@ -24,10 +24,15 @@ public final class SoldierContent {
     public static final ResourceLocation FRIENDLY_ID = new ResourceLocation("radaraddon", "friendly_soldier");
     public static EntityType<FriendlySoldier> FRIENDLY;
 
+    static net.minecraft.world.item.Item KIT_PROP;
     private SoldierContent() {}
 
     @SubscribeEvent
     public static void register(RegisterEvent e) {
+        e.register(Registries.ITEM, h -> {
+            KIT_PROP = new net.minecraft.world.item.Item(new net.minecraft.world.item.Item.Properties().stacksTo(1));
+            h.register(new ResourceLocation("radaraddon","mechanized_kit_prop"), KIT_PROP);
+        });
         e.register(Registries.ENTITY_TYPE, h -> {
             SOLDIER = EntityType.Builder.<SiegeSoldier>of(SiegeSoldier::new, MobCategory.MISC)
                     .sized(0.6f, 1.95f).clientTrackingRange(10).updateInterval(3).build(ID.toString());

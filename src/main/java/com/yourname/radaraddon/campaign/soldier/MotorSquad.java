@@ -38,14 +38,18 @@ public final class MotorSquad {
 
     /** Compact ring search on one loaded floor. No stacking on blocked cells. */
     public static int[][] cells(SoldierGround world, int x, int y, int z) {
-        int[][] result = new int[SIZE][2];
+        return cells(world,x,y,z,SIZE);
+    }
+
+    static int[][] cells(SoldierGround world, int x, int y, int z, int count) {
+        int[][] result = new int[count][2];
         int found = 0;
         for (int r=0;r<=4;r++) {
             for (int i=-r;i<=r;i++) for (int j=-r;j<=r;j++) {
                 if (Math.max(Math.abs(i), Math.abs(j)) != r || !world.standable(x+i,y,z+j)) continue;
                 result[found][0] = x+i;
                 result[found++][1] = z+j;
-                if (found == SIZE) return result;
+                if (found == count) return result;
             }
         }
         return null;

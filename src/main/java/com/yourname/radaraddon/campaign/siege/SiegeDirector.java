@@ -92,10 +92,14 @@ public final class SiegeDirector {
         cycDamage = 0;
     }
 
+    private static int minimumSquad(SiegeDirectorInput in) {
+        return in.mechanized ? SQUAD_MAX : SQUAD_MIN;
+    }
+
     private int cheapest(SiegeDirectorInput in) {
         int c = COST[GUN_HELI];
         if (in.liveTanks < TANK_CAP) c = Math.min(c, COST[TANKS]);
-        if (in.infantry && in.liveInfantry + SQUAD_MIN <= INFANTRY_CAP) c = Math.min(c, COST[INFANTRY] * SQUAD_MIN);
+        if (in.infantry && in.liveInfantry + minimumSquad(in) <= INFANTRY_CAP) c = Math.min(c, COST[INFANTRY] * minimumSquad(in));
         return c;
     }
 
@@ -104,7 +108,7 @@ public final class SiegeDirector {
         double money = forced ? COST[GUN_HELI] : budget;
         boolean late = clock >= (in.capital ? SOFT_CAPITAL : SOFT_TOWN);
         boolean tanks = !late && in.liveTanks < TANK_CAP && money >= COST[TANKS] && in.frontTarget >= 0;
-        boolean foot = !late && in.infantry && in.liveInfantry + SQUAD_MIN <= INFANTRY_CAP && money >= COST[INFANTRY] * SQUAD_MIN && in.frontTarget >= 0;
+        boolean foot = !late && in.infantry && in.liveInfantry + minimumSquad(in) <= INFANTRY_CAP && money >= COST[INFANTRY] * minimumSquad(in) && in.frontTarget >= 0;
         int kind;
         if ((tanks || foot) && rand() < 0.55) kind = tanks && (!foot || rand() < 0.6) ? TANKS : INFANTRY;
         else {

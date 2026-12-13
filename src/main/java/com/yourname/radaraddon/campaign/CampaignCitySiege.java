@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.campaign.soldier.MotorSquad;
+import com.yourname.radaraddon.campaign.soldier.MechanizedSquad;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.city.CityParams;
 import com.yourname.radaraddon.campaign.city.CityPlan;
@@ -330,23 +331,26 @@ public final class CampaignCitySiege {
         return slot>=0 && OperationBoard.get(l).active()==slot && CityCorps.forTown(slot)==CityCorps.MOTORIZED;
     }
 
+    public static boolean mechanized(ServerLevel l,int slot) {
+        return slot>=0 && OperationBoard.get(l).active()==slot && CityCorps.forTown(slot)==CityCorps.MECHANIZED;
+    }
+
     private static void garrison(ServerLevel l, CampaignSavedData d, int slot, SiegeCity city, SiegeSectors sec, int inTown) {
         int players = Math.max(1, inTown);
         int soldiers = 0;
-        boolean motor=motorized(l,slot);
+        boolean motor=motorized(l,slot), mechanized=mechanized(l,slot);
         if (infantry != null && infantry.available(l, slot)) {
             for (int[] sq : city.garrisonSquads()) {
                 SiegeZone t = sec.zones.get(sq[0]);
-                int size=motor?MotorSquad.SIZE:sq[1];
-                infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot, motor?MotorSquad.ORDER:0, size, sq[0], t.x + .5, t.z + .5, d.clock));
+                int size=motor?MotorSquad.SIZE:mechanized?MechanizedSquad.SIZE:sq[1];
+                infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot, motor?MotorSquad.ORDER:mechanized?MechanizedSquad.ORDER:0, size, sq[0], t.x + .5, t.z + .5, d.clock));
                 soldiers += size;
-                if (motor && soldiers>=MotorSquad.LIMIT) break;
+                if ((motor && soldiers>=MotorSquad.LIMIT) || (mechanized && soldiers>=MechanizedSquad.LIMIT)) break;
             }
         }
         if(motor)return;
         // A planned mechanized garrison requests the existing cap. S5 still checks
         // global capacity and safe sectors before admitting any virtual vehicle.
-        boolean mechanized=OperationBoard.get(l).active()==slot && CityCorps.forTown(slot)==CityCorps.MECHANIZED;
         int sq = city.squareSector(), tanks = mechanized ? SiegeDirector.TANK_CAP : SiegeDirector.garrison(players, city.capital);
         if (sq >= 0) {
             SiegeZone t = sec.zones.get(sq);
@@ -721,7 +725,7 @@ public final class CampaignCitySiege {
         StringBuilder b = new StringBuilder();
         if(motorized(l,slot)&&infantry!=null)b.append("摩托化部队 · 13 人班 · 在场 ").append(infantry.alive(l,slot)).append("/").append(MotorSquad.LIMIT).append("\n");
         if(board.active()==slot && CityCorps.forTown(slot)==CityCorps.MECHANIZED)
-            b.append("机械化部队 · 存活装甲 ").append(CampaignSiegeTanks.BOARD.liveTanks(slot))
+            b.append("机械化部队 · 6 人班 · 在场 ").append(infantry==null?0:infantry.alive(l,slot)).append("/").append(MechanizedSquad.LIMIT).append(" · 存活装甲 ").append(CampaignSiegeTanks.BOARD.liveTanks(slot))
              .append(" · 全局上限 ").append(SiegeDirector.TANK_CAP).append("\n");
         if(board.active()==slot)b.append(board.status()).append("\n");
         b.append("§e").append(townName(cd, slot)).append("（城位 ").append(slot).append("）攻城 ").append(Math.round(city.clock) / 60).append(" 分钟")
@@ -806,6 +810,7 @@ public final class CampaignCitySiege {
         // PL-016 S5 (11-12 audit): the town's own defenders (as the S5 cap counts them); every T-72 near the town counted node tanks too,
         // and a town beside a node's tank group never got a counterattack
         in.liveTanks = CampaignSiegeTanks.BOARD.liveTanks(slot);
+        in.mechanized = mechanized(l,slot);
         in.infantry = infantry != null && infantry.available(l, slot);
         in.liveInfantry = infantry != null ? infantry.alive(l, slot) : 0;
         if(motorized(l,slot)){
@@ -841,7 +846,7 @@ public final class CampaignCitySiege {
             case SiegeDirector.INFANTRY: {
                 if (o.target < 0 || o.target >= sec.zones.size()) return;
                 SiegeZone t = sec.zones.get(o.target);
-                infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot, 0, o.count, o.target, t.x + .5, t.z + .5, d.clock));
+                infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot, in.mechanized ? MechanizedSquad.ORDER : 0, o.count, o.target, t.x + .5, t.z + .5, d.clock));
                 break;
             }
             default:
