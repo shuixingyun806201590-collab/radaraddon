@@ -3,6 +3,8 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+
+- `GroundTacGun.ammo IFV8 遥测空指针` → [车辆状态崩溃](lessons/ground-telemetry-null.md)
 - [履带预览时钟](lessons/track-preview-clock.md)
 - [Copycats VirtualChunk 强转 LevelChunk 渲染崩溃](lessons/virtual-render-dirty.md)
 - `RPG 穿墙 穿船 首tick 枪口 12格` → [碰撞](lessons/rpg-collision.md)
