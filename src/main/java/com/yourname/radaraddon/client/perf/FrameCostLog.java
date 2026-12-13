@@ -24,7 +24,28 @@ public final class FrameCostLog {
     private static final FrameTail tail=new FrameTail();
     private static long atlasNs,atlasFrame,atlasMax,worstAtlas;
     private static int skipped;
+    private static final long[] pageNs=new long[StreamPages.COUNT];
+    private static final int[] pageCalls=new int[StreamPages.COUNT];
+    private static int parkedMask, avoided, avoidedFallback;
     private static Object world;
+
+    static void page(QuadStream stream,boolean success){
+        if(last==0)return;
+        parkedMask=stream.parkedMask();
+        if(stream.avoided()){
+            avoided++;
+            if(!success)avoidedFallback++;
+        }
+        if(success){
+            int i=stream.page();
+            pageNs[i]+=stream.copyNs();
+            pageCalls[i]++;
+        }
+    }
+
+    private static long pageUs(int i){
+        return pageCalls[i]==0?-1:pageNs[i]/pageCalls[i]/1000;
+    }
 
     public static void atlas(long ns){
         if(last==0)return;
@@ -112,16 +133,20 @@ public final class FrameCostLog {
         int p95=0,sum=0;
         while(p95<1000 && (sum+=bins[p95])*100L<95L*frames)p95++;
         long tick=longestTick.getAndSet(0);
-        RadarAddonMod.LOGGER.info("[FrameCost] frames={} fps={} p95Ms={} worstMs={} over50={} integratedTickMaxMs={} blockUsPerFrame={} cachedCells={} originalCells={} namedKiB={} namedUs={} streamKiB={} streamUs={} streamDraws={} busy={} largeStreams={} lightUsPerFrame={} lightPeakUs={} lightQueueMax={} lightYields={} pacedFrames={} guiFrames={} namedMaxKiB={} streamMaxKiB={} over4MiB={} uploadPeakUs={} worstFrameUploadUs={} low1={} minSecond={} below70={} worstUs={} atlasUsPerFrame={} atlasPeakUs={} worstFrameAtlasUs={} skippedInterpolations={}",
+        RadarAddonMod.LOGGER.info("[FrameCost] frames={} fps={} p95Ms={} worstMs={} over50={} integratedTickMaxMs={} blockUsPerFrame={} cachedCells={} originalCells={} namedKiB={} namedUs={} streamKiB={} streamUs={} streamDraws={} busy={} largeStreams={} lightUsPerFrame={} lightPeakUs={} lightQueueMax={} lightYields={} pacedFrames={} guiFrames={} namedMaxKiB={} streamMaxKiB={} over4MiB={} uploadPeakUs={} worstFrameUploadUs={} low1={} minSecond={} below70={} worstUs={} atlasUsPerFrame={} atlasPeakUs={} worstFrameAtlasUs={} skippedInterpolations={} pageUs={}/{}/{}/{} parkedMask={} avoided={} avoidedFallback={}",
                 frames,Math.round(frames*1e10/elapsed)/10.0,p95,worst/1_000_000,slow,tick/1_000_000,
                 blockNs/frames/1000,hit,miss,uploadBytes/1024,uploadNs/1000,streamBytes/1024,streamNs/1000,streamDraws,streamBusy,largeStreams,
                 lightNs/frames/1000,lightPeak/1000,lightQueue,lightYields,pacedFrames,guiFrames,
                 namedMax/1024,streamMax/1024,expandedDraws,uploadPeak/1000,worstUploads/1000,
                 tenths(tail.low()),tenths(tail.minimum()),tail.misses(),worst/1000,
-                atlasNs/frames/1000,atlasMax/1000,worstAtlas/1000,skipped);
+                atlasNs/frames/1000,atlasMax/1000,worstAtlas/1000,skipped,
+                pageUs(0),pageUs(1),pageUs(2),pageUs(3),parkedMask,avoided,avoidedFallback);
     }
 
     private static void reset(){
+        Arrays.fill(pageNs,0);
+        Arrays.fill(pageCalls,0);
+        parkedMask=avoided=avoidedFallback=0;
         atlasNs=atlasFrame=atlasMax=worstAtlas=0;
         skipped=0;
         namedMax=streamMax=expandedDraws=0;

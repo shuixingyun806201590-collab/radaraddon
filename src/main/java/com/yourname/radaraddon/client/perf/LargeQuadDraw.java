@@ -87,6 +87,7 @@ public final class LargeQuadDraw extends VertexBuffer {
         if (data.remaining()!=bytes) return false;
         long frameStart = FrameCostLog.start();
         int base = stream.append(data,layout.getVertexSize());
+        FrameCostLog.page(stream,base>=0);
         if (base < 0) {
             FrameCostLog.busy();
             if (start!=0) CombatPerfProbe.count(CombatPerfProbe.STREAM_BUSY);
