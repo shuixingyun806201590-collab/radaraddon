@@ -23,6 +23,23 @@ public class UrbanChecks {
         expect(take < FriendRules.objectiveCost(1,false,false,false,true,true),"split squads");
         expect(take > FriendRules.objectiveCost(195,false,false,false,false,true),"stable assignment");
         expect(Double.isInfinite(FriendRules.objectiveCost(257,false,false,false,false,true)),"local area only");
+        SiegeStrength wave = new SiegeStrength();
+        for (int i=0;i<15;i++) {
+            expect(wave.due(i,i)==Math.min(5,15-i),"initial cohort");
+            wave.joined();
+        }
+        expect(wave.due(5999,10)==0,"no early refill");
+        expect(wave.due(6000,10)==5,"replace five missing");
+        for (int i=0;i<5;i++) wave.joined();
+        expect(wave.due(6001,12)==0,"new losses wait for next wave");
+        expect(wave.due(12000,15)==0,"complete cohort has no refill");
+        expect(SiegeStrength.enemyLimit(0,16)==15 && SiegeStrength.enemyLimit(1,15)==15,"opening");
+        expect(SiegeStrength.enemyLimit(2,14)==30 && SiegeStrength.enemyLimit(8,8)==120,"growth to parity");
+        expect(SiegeStrength.enemyLimit(13,3)==45 && SiegeStrength.enemyLimit(15,1)==0,"decline and cutoff");
+        expect(SiegeStrength.enemyLimit(16,0)==0,"no opponents");
+        expect(3*SiegeStrength.POST+FriendRules.PER_OWNER==60,"three posts plus direct force");
+        expect(SoldierRoster.spawnOrder(0,new boolean[4][4],new int[]{-1,-1,-1,-1},
+                new boolean[]{true,false,false,true},new double[4],new double[4]).equals(java.util.List.of(3)),"blocked and destination excluded");
         SoldierClaims c = new SoldierClaims();
         c.claim(.5,64,.5,1,1);
         expect(!c.free(.5,65,.5,2,3), "same stair landing conflicts");

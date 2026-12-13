@@ -132,7 +132,7 @@ public final class SiegeInfantry {
     // ---------------- SiegeInfantrySource (through SoldierSource) ----------------
 
     static boolean available(ServerLevel l, int town) {
-        return VS2ReflectionHelper.isLiveMinecraftLevel(l) && SoldierContent.SOLDIER != null && SoldierSquads.canOrder(alive(town));
+        return VS2ReflectionHelper.isLiveMinecraftLevel(l) && SoldierContent.SOLDIER != null && alive(town) < CampaignCitySiege.infantryLimit(town);
     }
 
     /** Each live soldier into the tally, in the sector polygon it stands in (ground from loaded chunks only). */
@@ -192,10 +192,12 @@ public final class SiegeInfantry {
         enabled = CampaignCitySiege.enabled(d);
         if (!enabled) {
             // the siege's tick returns early with city_siege off and never calls end(): clear here
-            if (!BY_TOWN.isEmpty()) clearAll();
+            if (!BY_TOWN.isEmpty() || !SECTORS.isEmpty() || !REINFORCEMENTS.isEmpty()) clearAll();
             return;
         }
         tanks = lanes(l, d);
+        WAITING.entrySet().removeIf(e -> e.getValue().isEmpty() || alive(e.getKey()) >= CampaignCitySiege.infantryLimit(e.getKey()));
+        CampaignCitySiege.infantryOrders.removeIf(o -> CampaignCitySiege.infantryLimit(o.town) == 0);
         // SOLDIER-4A: spark baseline helper - the peak rays per tick over the last second (debug switch only)
         if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] rays peak/tick {} (budget {}), soldiers {}", SoldierPathBudget.peakRays(), SoldierPathBudget.RAYS_PER_TICK, countAlive());
         List<CampaignSiegeInfantryOrder> dropped = new ArrayList<>();
@@ -231,7 +233,7 @@ public final class SiegeInfantry {
         for (Integer town : new ArrayList<>(WAITING.keySet())) {
             java.util.ArrayDeque<CampaignSiegeInfantryOrder> q = WAITING.get(town);
             SiegeSectors sec = SECTORS.get(town);
-            if (q == null || q.isEmpty() || !CampaignCitySiege.besieged(town)) { WAITING.remove(town); continue; }
+            if (q == null || q.isEmpty() || !CampaignCitySiege.besieged(town) || alive(town) >= CampaignCitySiege.infantryLimit(town)) { WAITING.remove(town); continue; }
             if (sec == null) continue;
             for (int n = q.size(); n > 0 && spawned < SoldierRoster.PER_SECOND; n--) {
                 CampaignSiegeInfantryOrder o = q.pollFirst();
@@ -243,6 +245,8 @@ public final class SiegeInfantry {
 
     /** True when the squad is done (spawned, or the town is full); false when it found no place (the caller keeps it). */
     private static boolean spawnSquad(ServerLevel l, CampaignSiegeInfantryOrder o, SiegeSectors sec, boolean retry) {
+        int room = CampaignCitySiege.infantryLimit(o.town) - alive(o.town);
+        if (room <= 0 || o.sector < 0 || o.sector >= sec.zones.size()) return true;
         List<ServerPlayer> near = new ArrayList<>();
         boolean flying = false;
         CampaignSavedData d = CampaignSavedData.get(l);
@@ -259,13 +263,21 @@ public final class SiegeInfantry {
         boolean vehicles = false;
         for (ServerPlayer p : near) if (CampaignIntel.playerShip(p) != 0 && !CampaignIntel.airborne(l, p)) vehicles = true;
         SquadTemplate template = SquadTemplate.forOrder(o.kind);
-        int[] kinds = template != null ? template.roster(alive(o.town)) : SoldierRoster.squad(o.count, players, alive(o.town), flying, vehicles);
+        // Preserve complete special squads. Small remaining vacancies use the ordinary five-member roster.
+        if (template != null && template.roster(0).length > room) {
+            o = new CampaignSiegeInfantryOrder(o.town,0,o.count,o.sector,o.x,o.z,o.at);
+            template = null;
+        }
+        int[] kinds = template != null ? template.roster(0) : java.util.Arrays.copyOf(
+                SoldierSquads.compose(SiegeStrength.SQUAD,flying,vehicles), Math.min(room,SiegeStrength.SQUAD));
         int squad = ++squads, made = 0;
         int[] why = new int[WHY.length];
         BlockPos at = kinds.length == 0 ? null : spawnPoint(l, o.town, sec, o.sector, near, why);
         if (at != null && template != null) {
             int[][] spots = MotorSquad.cells(new SoldierWorld(l),at.getX(),at.getY(),at.getZ(),kinds.length);
             if (spots==null || (template != SquadTemplate.MOTORIZED && !testSpace(l,spots,at.getY()))) return false;
+            int source = sec.at(at.getX(),at.getZ());
+            for (int[] spot : spots) if (sec.at(spot[0],spot[1]) != source) return false;
             for (int i=0;i<kinds.length;i++) {
                 BlockPos pos=new BlockPos(spots[i][0],at.getY(),spots[i][1]);
                 if (spawn(l,o,kinds[i],squad,i,kinds.length,pos)) made++;
@@ -276,7 +288,12 @@ public final class SiegeInfantry {
                     return false;
                 }
             }
-        } else if (at != null) for (int i = 0; i < kinds.length; i++) if (spawn(l, o, kinds[i], squad, i, kinds.length, at)) made++;
+        } else if (at != null) {
+            int source = sec.at(at.getX(),at.getZ());
+            for (int i = 0; i < kinds.length; i++)
+                if (sec.at(at.getX()+i%3-1,at.getZ()+i/3) != source) return false;
+            for (int i = 0; i < kinds.length; i++) if (spawn(l,o,kinds[i],squad,i,kinds.length,at)) made++;
+        }
         if (kinds.length == 0) {
             RadarAddonMod.LOGGER.info("[Siege] town {} infantry squad {}: none spawned -> sector {} (town full: {} alive)", o.town, squad, o.sector, alive(o.town));
             return true;
@@ -288,8 +305,10 @@ public final class SiegeInfantry {
                     o.town, squad, java.util.Arrays.toString(kinds), o.sector, near.size(), s);
         } else {
             long waited = Math.max(0, CampaignSavedData.get(l).clock - o.at) / 20;
-            RadarAddonMod.LOGGER.info("[Siege] town {} infantry squad {}: {} of {} spawned {} -> sector {} at {} ({} alive in town) {} s after its order{} (players {} in town, flying {}, vehicles {})", o.town, squad, made,
-                    kinds.length, java.util.Arrays.toString(kinds), o.sector, at.toShortString(), alive(o.town), waited, retry ? " (had waited for a player)" : "", players, flying, vehicles);
+            RadarAddonMod.LOGGER.info("[Siege] town {} infantry squad {}: {} of {} spawned {} from sector {} -> sector {} at {} ({} alive in town) {} s after its order{} (players {} in town, flying {}, vehicles {})", o.town, squad, made,
+                    kinds.length, java.util.Arrays.toString(kinds), sec.at(at.getX(),at.getZ()), o.sector, at.toShortString(), alive(o.town), waited, retry ? " (had waited for a player)" : "", players, flying, vehicles);
+            SiegeStrength wave = REINFORCEMENTS.get(o.town);
+            if (wave != null) for (int i=0; i<made; i++) wave.joined();
             if (made > 0 && FIRST.add(o.town))
                 RadarAddonMod.LOGGER.info("[Siege] town {} first soldiers on the ground {} s after they were ordered (the garrison is ordered when the siege begins)", o.town, waited);
             return true;
@@ -595,11 +614,10 @@ public final class SiegeInfantry {
     static boolean relocate(ServerLevel l, SiegeSoldier s) {
         SiegeSectors sec = SECTORS.get(s.town);
         if (sec == null) return false;
-        SoldierSquad q = squad(s);
-        int target = q != null && q.objective >= 0 ? q.objective : sec.at(Mth.floor(s.getX()), Mth.floor(s.getZ()));
+        int target = sec.at(Mth.floor(s.getX()), Mth.floor(s.getZ()));
         if (target < 0) return false;
         int[] why = new int[WHY.length];
-        BlockPos at = spawnPoint(l, s.town, sec, target, SoldierPlayers.of(l), why);
+        BlockPos at = spawnPoint(l, s.town, sec, target, SoldierPlayers.of(l), why, true);
         if (at == null) return false;
         s.teleportTo(at.getX() + .5, at.getY(), at.getZ() + .5);
         RadarAddonMod.LOGGER.info("[Siege] town {} soldier {} was shut in: placed again at {}", s.town, s.getId(), at.toShortString());
@@ -607,6 +625,20 @@ public final class SiegeInfantry {
     }
 
     /** Towns the siege has counted since this server run began (or since their siege last ended). */
+    private static final Map<Integer, SiegeStrength> REINFORCEMENTS = new HashMap<>();
+
+    /** A larger front earns a new wave. Do not queue duplicates when an earlier squad has nowhere to spawn. */
+    static void reinforce(int town, SiegeSectors sec, int target, long clock) {
+        int limit = CampaignCitySiege.infantryLimit(town);
+        SiegeStrength wave = REINFORCEMENTS.computeIfAbsent(town,k -> new SiegeStrength());
+        int due = wave.due(clock,alive(town),limit);
+        if (due == 0 || sec.zones.isEmpty() || WAITING.containsKey(town)) return;
+        for (CampaignSiegeInfantryOrder order : CampaignCitySiege.infantryOrders) if (order.town == town) return;
+        if (target < 0 || target >= sec.zones.size()) target = 0;
+        SiegeZone z = sec.zones.get(target);
+        CampaignCitySiege.infantryOrders.addLast(new CampaignSiegeInfantryOrder(town,0,due,target,z.x+.5,z.z+.5,clock));
+    }
+
     private static final Set<Integer> SEEN = new java.util.HashSet<>();
 
     /**
@@ -617,7 +649,7 @@ public final class SiegeInfantry {
      * sector the enemy still holds, the square first, within 24 (SoldierRoster.resumeGarrison), through the normal intake.
      */
     private static void resume(ServerLevel l, int town, SiegeSectors sec) {
-        if (alive(town) > 0) return;
+        if (alive(town) > 0 || CampaignCitySiege.infantryLimit(town) == 0) return;
         for (CampaignSiegeInfantryOrder o : CampaignCitySiege.infantryOrders) if (o.town == town) return;
         java.util.ArrayDeque<CampaignSiegeInfantryOrder> waiting = WAITING.get(town);
         if (waiting != null && !waiting.isEmpty()) return;
@@ -691,25 +723,47 @@ public final class SiegeInfantry {
     static final int FLOODS = 12;
 
     /**
-     * A spawn cell in town (SOLDIER-2, user 11-09 "刷在无路可走的房子里面"): sectors in SoldierRoster.spawnOrder - the squad's own
-     * enemy-held sector, or when its chunk is not loaded the nearest loaded enemy-held one; first a cell under open sky, then an
+     * A spawn cell in town (SOLDIER-2, user 11-09 "刷在无路可走的房子里面"): other quiet, loaded enemy-held sectors only; first a cell under open sky, then an
      * indoor cell with a way out; every candidate must reach the open by walking (SoldierReach, at most FLOODS floods a search,
      * cells from the shared per-tick budget). Floors near the sector's level (not a roof), loaded chunks only, away from every
      * player but within reach, not on a ship.
      */
     static BlockPos spawnPoint(ServerLevel l, int town, SiegeSectors sec, int target, List<ServerPlayer> near, int[] why) {
+        return spawnPoint(l,town,sec,target,near,why,false);
+    }
+
+    private static BlockPos spawnPoint(ServerLevel l, int town, SiegeSectors sec, int target, List<ServerPlayer> near,
+                                       int[] why, boolean relocation) {
         int n = sec.zones.size();
+        if (target < 0 || target >= n) return null;
         int[] holder = new int[n];
         boolean[] loaded = new boolean[n];
         double[] sx = new double[n], sz = new double[n];
         for (int i = 0; i < n; i++) {
             SiegeZone z = sec.zones.get(i);
             holder[i] = CampaignCitySiege.holder(town, i);
-            loaded[i] = l.getChunkSource().getChunkNow(z.x >> 4, z.z >> 4) != null;
+            loaded[i] = CampaignCitySiege.quietSector(town,i)
+                    && l.getChunkSource().getChunkNow(z.x >> 4, z.z >> 4) != null;
             sx[i] = z.x;
             sz[i] = z.z;
         }
-        List<Integer> order = SoldierRoster.spawnOrder(target, sec.touch, holder, loaded, sx, sz);
+        // The siege tally updates once a second. Exclude newly occupied polygons before placing anyone.
+        for (ServerPlayer p : SoldierPlayers.of(l)) {
+            if (!p.isAlive() || p.isSpectator()) continue;
+            var pos = SoldierPlayers.at(l,p);
+            if (pos == null) continue;
+            int i = sec.at(Mth.floor(pos.x),Mth.floor(pos.z));
+            if (i >= 0) loaded[i] = false;
+        }
+        for (FriendlySoldier s : FriendGroup.all(l)) {
+            if (!s.isAlive() || s.idle) continue;
+            int i = sec.at(Mth.floor(s.getX()),Mth.floor(s.getZ()));
+            if (i >= 0) loaded[i] = false;
+        }
+        // Unsticking an existing entity never transfers it to another sector.
+        List<Integer> order = relocation
+                ? (holder[target] == SoldierRoster.FOE && loaded[target] ? List.of(target) : List.of())
+                : SoldierRoster.spawnOrder(target, sec.touch, holder, loaded, sx, sz);
         double[][] pts = SoldierPlayers.points(l, near);   // SOLDIER-FIX1: world positions, once (not per try)
         SoldierWorld w = new SoldierWorld(l);
         long now = l.getGameTime();
@@ -983,6 +1037,8 @@ public final class SiegeInfantry {
 
     /** Discards every soldier of the town (taken, siege over, town gone) and forgets it. */
     public static void clear(int town) {
+        REINFORCEMENTS.remove(town);
+        SiegePosts.clearTown(town);
         MotorArtillery.cancelTown(town);
         SEEN.remove(town);
         SEARCH.remove(town);
@@ -999,6 +1055,8 @@ public final class SiegeInfantry {
 
     /** Every town (city_siege switched off). CZ-G: a stronghold's soldiers stay (they do not depend on city_siege). */
     public static void clearAll() {
+        REINFORCEMENTS.clear();
+        SiegePosts.clearAll();
         for (Integer town : new ArrayList<>(BY_TOWN.keySet())) if (!testTown(town) && !ContestGroundPlan.isSoldierKey(town)) clear(town);
         SECTORS.clear();
         WAITING.clear();
@@ -1008,6 +1066,8 @@ public final class SiegeInfantry {
     @SubscribeEvent
     public static void unload(LevelEvent.Unload e) {
         if (!(e.getLevel() instanceof ServerLevel l) || l.dimension() != Level.OVERWORLD) return;
+        REINFORCEMENTS.clear();
+        SiegePosts.reset();
         BY_TOWN.clear();
         SECTORS.clear();
         WAITING.clear();

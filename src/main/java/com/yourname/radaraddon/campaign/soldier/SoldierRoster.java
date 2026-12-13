@@ -56,37 +56,24 @@ public final class SoldierRoster {
     /** SiegeCapture.FOE (kept here so the rule stays free of the siege runtime): enemy-held sector. */
     static final int FOE = -1;
 
-    /**
-     * Sectors to try for a squad's spawn, best first. A target the enemy holds (the siege's opening garrison, a reinforcement)
-     * is the only place: the squad starts where it defends, or waits. A counterattack on a sector the players hold tries enemy-held sectors touching the target, other enemy-held sectors,
-     * other sectors touching the target, then the target itself (holder[i]: SiegeCapture holder, or anything else when unknown).
-     */
-    /**
-     * SOLDIER-2: as {@link #spawnOrder(int, boolean[][], int[])}, and when the target is enemy-held but its seed's chunk is not
-     * loaded, the loaded enemy-held sectors nearest the target's seed instead (the siege session's 11-06 ask); none loaded: empty
-     * (the squad waits). loaded[i]: sector i's seed chunk is loaded; sx/sz: seed coordinates.
-     */
-    public static java.util.List<Integer> spawnOrder(int target, boolean[][] touch, int[] holder, boolean[] loaded, double[] sx, double[] sz) {
-        int n = holder.length;
-        if (target < 0 || target >= n || holder[target] != FOE || loaded[target]) return spawnOrder(target, touch, holder);
-        java.util.List<Integer> out = new ArrayList<>();
-        for (int i = 0; i < n; i++) if (i != target && holder[i] == FOE && loaded[i]) out.add(i);
-        out.sort(java.util.Comparator.comparingDouble(i -> Math.hypot(sx[i] - sx[target], sz[i] - sz[target])));
+    /** A siege squad always walks from a different quiet, loaded enemy sector. No fallback into combat. */
+    public static List<Integer> spawnOrder(int target, boolean[][] touch, int[] holder, boolean[] eligible, double[] sx, double[] sz) {
+        List<Integer> out = spawnOrder(target,touch,holder);
+        out.removeIf(i -> !eligible[i]);
+        out.sort(java.util.Comparator.<Integer>comparingInt(i -> touch[target][i] ? 0 : 1)
+                .thenComparingDouble(i -> Math.hypot(sx[i]-sx[target],sz[i]-sz[target])));
         return out;
     }
 
-    public static java.util.List<Integer> spawnOrder(int target, boolean[][] touch, int[] holder) {
+    public static List<Integer> spawnOrder(int target, boolean[][] touch, int[] holder) {
+        List<Integer> out = new ArrayList<>();
         int n = holder.length;
-        java.util.List<Integer> out = new ArrayList<>();
-        boolean t = target >= 0 && target < n;
-        // user 11-06 log: three garrison squads for the square, A and B all spawned in B beside the player - the squad for a sector
-        // the enemy holds stands in that sector or waits (parked, retried) until it can; it never falls back next to the player
-        if (t && holder[target] == FOE) { out.add(target); return out; }
-        for (int i = 0; i < n; i++) if (i != target && holder[i] == FOE && t && touch[target][i]) out.add(i);
-        for (int i = 0; i < n; i++) if (i != target && holder[i] == FOE && !out.contains(i)) out.add(i);
-        for (int i = 0; i < n; i++) if (i != target && t && touch[target][i] && !out.contains(i)) out.add(i);
-        if (t && !out.contains(target)) out.add(target);
-        if (out.isEmpty()) for (int i = 0; i < n; i++) out.add(i);
+        if (target < 0 || target >= n) return out;
+        int count = 0;
+        for (int h : holder) if (h == FOE) count++;
+        if (count < 2) return out;
+        for (int i = 0; i < n; i++) if (i != target && holder[i] == FOE) out.add(i);
+        out.sort(java.util.Comparator.comparingInt(i -> touch[target][i] ? 0 : 1));
         return out;
     }
 

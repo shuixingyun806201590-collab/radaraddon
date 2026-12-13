@@ -385,11 +385,13 @@ public final class SoldierChecks {
         boolean[][] touch = new boolean[5][5];
         touch[0][1] = touch[1][0] = touch[0][2] = touch[2][0] = true;
         int[] holder = {1, 1, -1, -1, 0};   // target 0 ours; 1 ours (touching); 2 foe (touching); 3 foe; 4 neutral
-        check(SoldierRoster.spawnOrder(0, touch, holder).equals(List.of(2, 3, 1, 0)), "spawn: foe touching, other foe, touching, target (" + SoldierRoster.spawnOrder(0, touch, holder) + ")");
-        check(SoldierRoster.spawnOrder(0, touch, new int[]{-2, -2, -2, -2, -2}).equals(List.of(1, 2, 0)), "spawn: unknown holders fall back to touching sectors, then the target");
-        int[] opening = {-1, -1, -1, -1, -1};   // siege start: the enemy holds everything; the garrison squad for sector 0
-        check(SoldierRoster.spawnOrder(0, touch, opening).get(0) == 0, "spawn: a garrison squad starts in its own enemy-held sector (" + SoldierRoster.spawnOrder(0, touch, opening) + ")");
-        check(SoldierRoster.spawnOrder(0, touch, opening).equals(List.of(0)), "spawn: a garrison squad only ever spawns in its own sector (else it waits), never beside the player");
+        check(SoldierRoster.spawnOrder(0,touch,holder).equals(List.of(2,3)), "spawn: only enemy zones, adjacent first");
+        check(SoldierRoster.spawnOrder(0,touch,new int[]{-2,-2,-2,-2,-2}).isEmpty(), "spawn: unknown is not enemy");
+        int[] opening = {-1,-1,-1,-1,-1};
+        check(SoldierRoster.spawnOrder(0,touch,opening).equals(List.of(1,2,3,4)), "spawn: walk from other zones");
+        check(SoldierRoster.spawnOrder(0,touch,new int[]{1,-1,1,0,1}).isEmpty(), "spawn: no final sector reinforcements");
+        check(SoldierRoster.spawnOrder(0,touch,new int[]{-1,1,1,0,1}).isEmpty(), "spawn: no final sector garrison");
+        check(SoldierRoster.spawnOrder(-1,touch,opening).isEmpty(), "spawn: invalid destination");
         // a resumed siege (soldiers are not saved) re-garrisons the enemy-held sectors, square first, within 24
         int[] rk = {4, 4, 0, 2, 4, 4, 4, 4};          // sector kinds: the square is sector 2
         int[] rh = {-1, 1, -1, -1, 0, -1, -1, -1};    // sector 1 ours, sector 4 neutral
@@ -641,7 +643,7 @@ public final class SoldierChecks {
         double[] sx = {0, 100, 40, 10}, sz = {0, 0, 0, 0};
         check(SoldierRoster.spawnOrder(0, touch, foe, new boolean[]{false, true, true, true}, sx, sz).equals(List.of(2, 1)),
                 "spawn: unloaded target -> nearest loaded enemy-held sectors (" + SoldierRoster.spawnOrder(0, touch, foe, new boolean[]{false, true, true, true}, sx, sz) + ")");
-        check(SoldierRoster.spawnOrder(0, touch, foe, new boolean[]{true, true, true, true}, sx, sz).equals(List.of(0)), "spawn: loaded target -> its own sector");
+        check(SoldierRoster.spawnOrder(0, touch, foe, new boolean[]{true, true, true, true}, sx, sz).equals(List.of(2,1)), "spawn: never use loaded target");
         check(SoldierRoster.spawnOrder(0, touch, foe, new boolean[]{false, false, false, true}, sx, sz).isEmpty(), "spawn: nothing enemy-held loaded -> wait");
 
         // stuck: no headway for 5 s -> repath; three in 30 s -> rescue; moving resets
@@ -1550,7 +1552,7 @@ public final class SoldierChecks {
         int[][] as = FriendRules.assign(new int[]{R, R, L, R, R, R, R, L});
         int[] per = new int[2];
         for (int[] x : as) per[x[0]]++;
-        check(per[0] == 4 && per[1] == 4, "4d2a: 8 soldiers -> 2 squads of 4");
+        check(per[0] == 5 && per[1] == 3, "4d2a: 8 soldiers -> 5+3");
         check(as[2][0] == 0 && as[2][1] == 0 && as[7][1] == 0, "4d2a: the MG gunner takes member 0");
         double[] be = FriendRules.behind(10, 20, 0);   // facing +z
         check(near(be[0], 10, 1e-9) && near(be[1], 16, 1e-9), "4d2a: 4 blocks behind someone facing +z");
@@ -1577,8 +1579,8 @@ public final class SoldierChecks {
         check(SoldierShot.march(0.5, 1.5, 0.5, new double[]{0, 0, 1}, 0.5, 64, hole) == null, "4d2a: an unloaded chunk first: no point");
         check(SoldierShot.march(0.5, 1.5, 0.5, new double[]{0, 0, 1}, 0.5, 64, (x, y, z) -> SoldierShot.CELL_FREE) == null, "4d2a: nothing within 64: no point");
         // 5 room and path budget
-        check(FriendRules.room(0, 0, 4) == 4 && FriendRules.room(6, 0, 4) == 2 && FriendRules.room(0, 30, 4) == 2 && FriendRules.room(8, 0, 1) == 0 && FriendRules.room(0, 0, 12) == 8,
-                "4d2a: room - 8 each, 32 in all, at most 8 at once");
+        check(FriendRules.room(0, 0, 4) == 4 && FriendRules.room(13, 0, 4) == 2 && FriendRules.room(0, 58, 4) == 2 && FriendRules.room(15, 0, 1) == 0 && FriendRules.room(0, 0, 18) == 15,
+                "4d2a: room - 15 each, 60 direct in all");
         SoldierPathBudget.clear();
         long t = 777;
         int got = 0;

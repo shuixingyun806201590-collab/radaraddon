@@ -599,6 +599,8 @@ public final class CampaignCitySiege {
         LAST_P[slot] = tally.players;
         LAST_E[slot] = tally.enemies;
         city.step(tally.players, tally.enemies, !inTown.isEmpty(), !near.isEmpty(), 1);
+        if (infantry != null && !city.won())
+            com.yourname.radaraddon.campaign.soldier.SiegePosts.step(l,slot,sec,city,near,d.clock);
         Map<UUID, Integer> here = new HashMap<>();
         for (ServerPlayer p : inTown) here.put(p.getUUID(), 1);
         if (events(l, d, cd, slot, city, sec, recent, here, town)) { finish(l, d, sd, slot, true); return; }
@@ -737,13 +739,28 @@ public final class CampaignCitySiege {
 
     public static final int NO_SIEGE = -2;
 
+    public static int infantryLimit(int slot) {
+        if (!besieged(slot)) return 0;
+        int enemy = 0;
+        for (SiegeCapture cap : CITY[slot].cap) if (cap.holder == SiegeCapture.FOE) enemy++;
+        return com.yourname.radaraddon.campaign.soldier.SiegeStrength.enemyLimit(CITY[slot].held(),enemy);
+    }
+
+    public static boolean quietSector(int slot, int sector) {
+        if (holder(slot,sector) == NO_SIEGE) return false;
+        int[] occupants = LAST_P[slot];
+        return CITY[slot].cap[sector].status == SiegeCapture.IDLE
+                && (occupants == null || sector >= occupants.length || occupants[sector] == 0);
+    }
+
     /** Read the public objective state, never enemy positions. This does not award a capture or load chunks. */
     public static Vec3 friendlyPoint(ServerLevel level, Vec3 from, Vec3 previous, boolean reserve,
-                                     java.util.Set<Long> assigned) {
+                                     java.util.Set<Long> assigned, int homeTown) {
         if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return null;
         double best = Double.POSITIVE_INFINITY;
         Vec3 choice = null;
         for (int slot = 0; slot < MAX_SLOTS; slot++) {
+            if (homeTown >= 0 && homeTown != slot) continue;
             SiegeSectors sectors = sectorsOf(slot);
             if (sectors == null) continue;
             SiegeCity city = CITY[slot];
@@ -875,10 +892,10 @@ public final class CampaignCitySiege {
         SiegeCity city = CITY[slot];
         SiegeSectors sec = SECTORS[slot];
         StringBuilder b = new StringBuilder();
-        if(motorized(l,slot)&&infantry!=null)b.append("摩托化部队 · 13 人班 · 在场 ").append(infantry.alive(l,slot)).append("/").append(MotorSquad.LIMIT).append("\n");
+        if(motorized(l,slot)&&infantry!=null)b.append("摩托化部队 · 13 人班 · 在场 ").append(infantry.alive(l,slot)).append("/").append(infantryLimit(slot)).append("\n");
         if(motorized(l,slot))b.append("IFV8 · ").append(CampaignSiegeTanks.BOARD.liveTanks(slot)>0?"已编入战场":board.ifvIssued()?"已离场":"等待生成").append("\n");
         if(board.active()==slot && CityCorps.forTown(slot)==CityCorps.MECHANIZED)
-            b.append(CityCorps.MECHANIZED.title).append(" · 6 人班 · 在场 ").append(infantry==null?0:infantry.alive(l,slot)).append("/").append(MechanizedSquad.LIMIT).append(" · 存活装甲 ").append(CampaignSiegeTanks.BOARD.liveTanks(slot))
+            b.append(CityCorps.MECHANIZED.title).append(" · 6 人班 · 在场 ").append(infantry==null?0:infantry.alive(l,slot)).append("/").append(infantryLimit(slot)).append(" · 存活装甲 ").append(CampaignSiegeTanks.BOARD.liveTanks(slot))
              .append(" · 全局上限 ").append(SiegeDirector.TANK_CAP).append("\n");
         if(board.active()==slot)b.append(board.status()).append("\n");
         b.append("§e").append(townName(cd, slot)).append("（城位 ").append(slot).append("）攻城 ").append(Math.round(city.clock) / 60).append(" 分钟")
@@ -969,7 +986,7 @@ public final class CampaignCitySiege {
         if(motorized(l,slot)){
             if(!inTown.isEmpty())requestMotorVehicle(l,d,slot,city,sec);
             int sector=in.frontTarget;
-            if(in.infantry&&sector>=0&&sector<city.sectors&&MotorSquad.room(in.liveInfantry)
+            if(in.infantry&&sector>=0&&sector<city.sectors&&in.liveInfantry<infantryLimit(slot)
                     &&!inTown.isEmpty()&&((int)city.clock)%45<5&&city.clock>=45
                     &&infantryOrders.stream().noneMatch(q->q.town==slot)){
                 SiegeZone t=sec.zones.get(sector);

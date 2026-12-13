@@ -28,6 +28,11 @@ public final class FriendlySoldier extends SoldierMob {
 
     /** Server: whose it is, its squad (FriendGroup's id, -1 = none) and place in it, its point. */
     UUID owner;
+    // Siege garrisons share the player's side, but their squad register and lifetime belong to their point.
+    UUID postGroup;
+    int homeTown = -1, homeSector = -1;
+    UUID groupId() { return postGroup == null ? owner : postGroup; }
+    @Override public boolean shouldBeSaved() { return postGroup == null && super.shouldBeSaved(); }
     int squad = -1, member;
     double goalX, goalZ;
     boolean hasGoal;
@@ -45,7 +50,7 @@ public final class FriendlySoldier extends SoldierMob {
     /** SOLDIER-4B3: the way it watches while holding (the owner's look at the hold order, owner -> point at the attack order). */
     float holdYaw;
     Vec3 attack;
-    /** Over the owner's 8 / the server's 32 when it joined: does not think (FriendGroup). */
+    /** Over the owner's / the server's limit when it joined: does not think (FriendGroup). */
     boolean idle;
     /** Following and over 12 blocks from the owner (its path searches go first). */
     boolean catchingUp;
