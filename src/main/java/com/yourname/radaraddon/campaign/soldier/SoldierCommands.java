@@ -49,6 +49,7 @@ public final class SoldierCommands {
                             src.sendSuccess(() -> Component.literal("已命令 " + n + " 名步兵撤回集合"),false);
                             return n;
                         }))
+                        .then(Commands.literal("auto").executes(c -> order(c.getSource(), "auto")))
                         .then(Commands.literal("hold").executes(c -> order(c.getSource(), "hold")))
                         .then(Commands.literal("follow").executes(c -> order(c.getSource(), "follow")))
                         .then(Commands.literal("dismiss").executes(c -> order(c.getSource(), "dismiss")))
@@ -79,7 +80,8 @@ public final class SoldierCommands {
 
     private static int order(CommandSourceStack src, String what) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         int n = FriendGroup.order(src.getPlayerOrException(), what);
-        src.sendSuccess(() -> Component.translatable("radaraddon.soldier.squad." + what, n), true);
+        if (what.equals("auto")) src.sendSuccess(() -> Component.literal(n + " 名步兵恢复自主攻守"), true);
+        else src.sendSuccess(() -> Component.translatable("radaraddon.soldier.squad." + what, n), true);
         return 1;
     }
 

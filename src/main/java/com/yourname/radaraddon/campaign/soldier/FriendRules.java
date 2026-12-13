@@ -19,6 +19,14 @@ public final class FriendRules {
 
     private FriendRules() {}
 
+    /** Lower wins. A single squad keeps taking sectors. Additional squads can hold ground already gained. */
+    public static double objectiveCost(double distance, boolean ours, boolean threatened, boolean reserve,
+                                       boolean assigned, boolean current) {
+        if (!Double.isFinite(distance) || distance > 256) return Double.POSITIVE_INFINITY;
+        int rank = ours && threatened ? 0 : ours == reserve ? 1 : 2;
+        return rank * 512 + (assigned ? 1536 : 0) + distance - (current ? 32 : 0);
+    }
+
     /** Next squad id (from SQUAD_BASE, never repeated until the server stops: FriendGroup resets it then). */
     public static int nextSquadId() {
         return nextSquad++;

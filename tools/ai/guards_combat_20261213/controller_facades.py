@@ -5,7 +5,7 @@ def add(name,body):
 N='net.minecraft.'; G='com.yourname.radaraddon.ai.ground.'
 add(N+'nbt.CompoundTag','''public class CompoundTag {public final java.util.Map<String,Object> values=new java.util.HashMap<>();
  public long getLong(String k){return values.get(k) instanceof Number n?n.longValue():0;}public void putLong(String k,long v){values.put(k,v);}public int getInt(String k){return (int)getLong(k);}public void putInt(String k,int v){putLong(k,v);}
- public boolean contains(String k){return values.containsKey(k);}public void remove(String k){values.remove(k);}public boolean getBoolean(String k){return Boolean.TRUE.equals(values.get(k));}public void putBoolean(String k,boolean b){values.put(k,b);}
+ public boolean hasUUID(String k){return values.get(k) instanceof java.util.UUID;}public boolean contains(String k){return values.containsKey(k);}public void remove(String k){values.remove(k);}public boolean getBoolean(String k){return Boolean.TRUE.equals(values.get(k));}public void putBoolean(String k,boolean b){values.put(k,b);}
  public String getString(String k){return values.get(k) instanceof String s?s:"";}public void putString(String k,String s){values.put(k,s);}public void put(String k,CompoundTag t){values.put(k,t.copy());}public CompoundTag getCompound(String k){return values.get(k) instanceof CompoundTag t?t:new CompoundTag();}
  public CompoundTag copy(){var r=new CompoundTag();for(var e:values.entrySet())r.values.put(e.getKey(),e.getValue() instanceof CompoundTag t?t.copy():e.getValue());return r;}
 }''')
@@ -37,7 +37,7 @@ add(G+'body.GroundTankSpawner','public class GroundTankSpawner {public static bo
 add(G+'GroundTacSight','public class GroundTacSight {public static GroundTacSight of(net.minecraft.server.level.ServerLevel l){return new GroundTacSight();}public void own(long id,net.minecraft.world.phys.AABB box){}}')
 add(G+'GroundOpticalSight','public class GroundOpticalSight {final net.minecraft.server.level.ServerLevel level;public GroundOpticalSight(net.minecraft.server.level.ServerLevel l,GroundTacSight t){level=l;}public boolean rayClear(double a,double b,double c,double d,double e,double f){return level.visible;}}')
 add(G+'ifv.GroundIfvTargets','''public class GroundIfvTargets {public static final java.util.List<GroundIfvTarget> feed=new java.util.ArrayList<>();public static boolean friendly,valid=true;public static int gathers,refreshes;
- public static int gather(net.minecraft.server.level.ServerLevel l,long id,net.minecraft.world.phys.Vec3 p,double range,GroundIfvTarget[] out){gathers++;int n=Math.min(feed.size(),out.length);for(int i=0;i<n;i++)out[i]=feed.get(i);return n;}
+ public static final int MAX_CANDIDATES=32; public static int gatherNearest(net.minecraft.server.level.ServerLevel l,long id,net.minecraft.world.phys.Vec3 p,double range,GroundIfvTarget[] out){gathers++;int n=Math.min(feed.size(),out.length);for(int i=0;i<n;i++)out[i]=feed.get(i);return n;}
  public static GroundIfvTarget refresh(net.minecraft.server.level.ServerLevel l,long id,net.minecraft.world.phys.Vec3 p,double range,GroundIfvTarget t){refreshes++;return valid&&feed.contains(t)?t:null;}
  public static boolean friendlyInPath(net.minecraft.server.level.ServerLevel l,long id,net.minecraft.world.phys.Vec3[] path,GroundIfvTarget t){return friendly;}
 }''')
@@ -61,4 +61,8 @@ add('net.minecraftforge.fml.common.Mod','public @interface Mod {public @interfac
 add(G+'guards.GroundGuardCasualties','''public final class GroundGuardCasualties {
  public static boolean tick(net.minecraft.server.level.ServerLevel l,com.yourname.radaraddon.ai.ground.core.GroundCoreBlockEntity c,String model){return true;}
  public static void coreUnloaded(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p){}
+}''')
+
+add('com.yourname.radaraddon.campaign.FriendlyArmor','''public final class FriendlyArmor {
+ public static boolean ready(net.minecraft.server.level.ServerLevel l,long id,com.yourname.radaraddon.ai.ground.core.GroundCoreBlockEntity c){return !c.getPersistentData().getBoolean("SupportCease");}
 }''')

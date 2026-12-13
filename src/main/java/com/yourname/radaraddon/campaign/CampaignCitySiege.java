@@ -184,7 +184,7 @@ public final class CampaignCitySiege {
         int made=FriendGroup.land(p,left);
         if(made==0)return "§c请面向前方 6–10 格的平整空地，或检查友军上限。未扣名额";
         b.deployed(p.getUUID(),made);
-        return "§b[登陆战] "+made+" 人已上岸，剩余 "+(left-made)+" 人。带队进入城区，占领全部区域。/campaign squad hold 驻守，follow 跟随";
+        return "§b[登陆战] "+made+" 人已上岸，剩余 "+(left-made)+" 人。步兵自主攻守。/campaign squad follow 跟随，auto 恢复自主";
     }
 
     private static boolean present(ServerLevel l,CampaignSavedData d,CampaignCityData cd,int slot) {
@@ -736,6 +736,34 @@ public final class CampaignCitySiege {
     }
 
     public static final int NO_SIEGE = -2;
+
+    /** Read the public objective state, never enemy positions. This does not award a capture or load chunks. */
+    public static Vec3 friendlyPoint(ServerLevel level, Vec3 from, Vec3 previous, boolean reserve,
+                                     java.util.Set<Long> assigned) {
+        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return null;
+        double best = Double.POSITIVE_INFINITY;
+        Vec3 choice = null;
+        for (int slot = 0; slot < MAX_SLOTS; slot++) {
+            SiegeSectors sectors = sectorsOf(slot);
+            if (sectors == null) continue;
+            SiegeCity city = CITY[slot];
+            for (int i = 0; i < Math.min(city.sectors, sectors.zones.size()); i++) {
+                SiegeZone zone = sectors.zones.get(i);
+                SiegeCapture cap = city.cap[i];
+                boolean threatened = cap.v < 1 || cap.status == SiegeCapture.CONTESTED || cap.status == SiegeCapture.BLOCKED;
+                double x = zone.x + .5, z = zone.z + .5;
+                double cost = com.yourname.radaraddon.campaign.soldier.FriendRules.objectiveCost(
+                        Math.hypot(x-from.x,z-from.z), cap.holder == SiegeCapture.OURS, threatened, reserve,
+                        assigned.contains(net.minecraft.core.BlockPos.asLong(zone.x,0,zone.z)),
+                        previous != null && previous.x == x && previous.z == z);
+                if (cost >= best || level.getChunkSource().getChunkNow(zone.x >> 4, zone.z >> 4) == null
+                        || !level.getWorldBorder().isWithinBounds(new net.minecraft.core.BlockPos(zone.x,0,zone.z))) continue;
+                best = cost;
+                choice = new Vec3(x, zone.level, z);
+            }
+        }
+        return choice;
+    }
 
     /** PL-016 S5: the sectors of the town under siege (null when not under siege or not cut yet). Read-only. */
     public static SiegeSectors sectorsOf(int slot) {

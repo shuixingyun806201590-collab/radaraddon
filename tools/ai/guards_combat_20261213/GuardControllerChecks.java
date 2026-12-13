@@ -31,6 +31,23 @@ public final class GuardControllerChecks {
     static GroundCoreBlockEntity armed(ServerLevel l,String model){var c=core(l,model,0);GroundIfvTargets.feed.add(target("player:enemy",50));run(l,c,0,40);return c;}
     public static void main(String[] args){
         {
+            var l=reset();var c=core(l,"n90m",0);
+            c.getPersistentData().values.put("SupportOwner",java.util.UUID.randomUUID());
+            var hull=new GroundIfvTarget("campaignTank:1",null,1,null,"","",new Vec3(0,2,30),Vec3.ZERO,2);
+            var uuid=java.util.UUID.randomUUID();
+            var npc=new GroundIfvTarget("infantry:"+uuid,null,0,uuid,"","",new Vec3(0,2,42),Vec3.ZERO,.5);
+            GroundIfvTargets.feed.add(hull);GroundIfvTargets.feed.add(npc);run(l,c,0,24);
+            check(hull.key().equals(NativeGunBoundary.lastTarget),"primary retains vehicle");
+            check(npc.key().equals(GroundGuardDevices.lastTarget)&&GroundGuardDevices.authorized>0,"independent infantry contact");
+            int seen=GroundGuardDevices.authorized;
+            l.visible=false;tick(l,c,25);check(GroundGuardDevices.authorized==seen,"no contact through wall");
+            l.visible=true;run(l,c,26,32);check(GroundGuardDevices.authorized>seen,"reacquire on sight");
+            c.getPersistentData().putBoolean("SupportCease",true);tick(l,c,33);
+            check(GroundGuardDevices.lastTarget==null,"cease clears both");
+            c.getPersistentData().putBoolean("SupportCease",false);GroundIfvTargets.feed.remove(npc);tick(l,c,34);
+            check(!npc.key().equals(GroundGuardDevices.lastTarget),"lost identity not reused");
+        }
+        {
             var l=reset();var c=core(l,"t72",0);tick(l,c,0);check(GroundGuardCombat.model(l,42).isEmpty(),"unchanged model never binds new controller");
             c=core(l,"n90m",0);GroundIfvTargets.feed.add(target("player:enemy",50));run(l,c,0,19);
             check(GroundGuardDevices.defenses==20,"APS maintenance during20tick warmup");check(NativeGunBoundary.fires==0&&NativeGunBoundary.finds==0,"warmup prohibits native gun takeover");

@@ -8,6 +8,21 @@ public class UrbanChecks {
         checks++;
     }
     public static void main(String[] args) {
+        double diag = Math.sqrt(.5);
+        expect(SoldierYield.blocksDrive(6,0,6,diag,diag,20),"person in diagonal corridor");
+        expect(!SoldierYield.blocksDrive(7,0,0,diag,diag,20),"outside diagonal corridor");
+        expect(!SoldierYield.blocksDrive(-1,0,0,1,0,20),"person behind");
+        expect(!SoldierYield.blocksDrive(10,0,0,1,0,4),"beyond stop");
+        expect(!SoldierYield.blocksDrive(2,4,0,1,0,20),"separate floor");
+        expect(SoldierYield.blocksDrive(2,0,2.6,1,0,20),"lane edge");
+        double take = FriendRules.objectiveCost(180,false,false,false,false,false);
+        expect(take < FriendRules.objectiveCost(0,true,false,false,false,true),"single squad advances");
+        expect(take > FriendRules.objectiveCost(200,true,true,false,false,false),"contested post");
+        expect(FriendRules.objectiveCost(150,true,false,true,false,false)
+                < FriendRules.objectiveCost(5,false,false,true,false,true),"second squad holds");
+        expect(take < FriendRules.objectiveCost(1,false,false,false,true,true),"split squads");
+        expect(take > FriendRules.objectiveCost(195,false,false,false,false,true),"stable assignment");
+        expect(Double.isInfinite(FriendRules.objectiveCost(257,false,false,false,false,true)),"local area only");
         SoldierClaims c = new SoldierClaims();
         c.claim(.5,64,.5,1,1);
         expect(!c.free(.5,65,.5,2,3), "same stair landing conflicts");

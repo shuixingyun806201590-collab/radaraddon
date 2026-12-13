@@ -635,7 +635,7 @@ public final class SoldierBrainGoal extends Goal {
 
     private void windows(ServerLevel l, SoldierSquad squad, long now) {
         if (squad == null || SoldierKind.launcher(brain.kind) || sense.fallback || body.followPriority()
-                || s instanceof FriendlySoldier f && f.hold == null && f.attack == null
+                || s instanceof FriendlySoldier f && f.following
                 || sense.yieldTank || now < pathRetry) {
             if (window != null) leaveWindow(squad, now);
             return;
@@ -645,6 +645,8 @@ public final class SoldierBrainGoal extends Goal {
             if (house != null) squad.district.contest(SoldierDistrict.key(house.doorX,house.doorZ),now);
         }
         Vec3 watch = window != null ? windowWatch : lastSeen != null && now - seenAt <= 160 ? lastSeen
+                : s instanceof FriendlySoldier auto && auto.objective != null && auto.objective.distanceToSqr(s.position()) > 81
+                    ? new Vec3(auto.objective.x,s.getY()+1.4,auto.objective.z)
                 : s instanceof FriendlySoldier friend && friend.attack != null ? friend.attack.add(0,1.4,0) : body.watchPoint(l);
         if (watch == null && body.hasGoal() && Math.hypot(body.goalX()-s.getX(), body.goalZ()-s.getZ()) > 9)
             watch = new Vec3(body.goalX(), s.getY()+1.4, body.goalZ());

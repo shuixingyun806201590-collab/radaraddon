@@ -15,7 +15,7 @@ import java.util.UUID;
 
 /**
  * SOLDIER-4D2a (PL-022 4D2, ground part): a player's soldier (radaraddon:friendly_soldier) - the same brain as the campaign's,
- * on the FRIENDLY side: it follows its owner, holds a spot or moves on a point (SoldierCommands), sees and fights the campaign's
+ * on the FRIENDLY side: it works siege objectives or obeys a manual order (SoldierCommands), sees and fights the campaign's
  * soldiers only, and is spared only by its own side (players - its owner too - and the campaign hurt it). Rifleman or MG gunner
  * only (PL-022 #1). Saved with its chunk under three keys of its own (FsOwner, FsKind, FsHold); squad and member are given again
  * when it joins a level (FriendGroup). One without an owner (a /summon, a broken save) leaves at once. Never despawns, never
@@ -31,7 +31,16 @@ public final class FriendlySoldier extends SoldierMob {
     int squad = -1, member;
     double goalX, goalZ;
     boolean hasGoal;
-    /** Hold here (null: follow the owner); move on this point (null: none; not saved). */
+    // Only an explicit follow order tracks the player. Transient orders return to auto on reload.
+    boolean following;
+    Vec3 objective, localPost;
+    boolean autonomous() { return !following && hold == null && attack == null; }
+    void resetOrder(boolean follow) {
+        following = follow;
+        attack = objective = localPost = null;
+        hold = null;
+        catchingUp = false;
+    }
     BlockPos hold;
     /** SOLDIER-4B3: the way it watches while holding (the owner's look at the hold order, owner -> point at the attack order). */
     float holdYaw;
@@ -108,7 +117,7 @@ public final class FriendlySoldier extends SoldierMob {
     @Override
     public Vec3 watchPoint(ServerLevel l) {
         float yaw;
-        if (hold != null) yaw = holdYaw;
+        if (!following) yaw = holdYaw;
         else {
             net.minecraft.world.entity.player.Player p = owner == null ? null : l.getPlayerByUUID(owner);
             if (p == null) return null;
@@ -157,6 +166,7 @@ public final class FriendlySoldier extends SoldierMob {
             if (VS2ReflectionHelper.isLiveMinecraftLevel(l)) FriendGroup.join(this);
         }
         setKind(SoldierKind.friendly(tag.getByte(KIND)));
+        resetOrder(false);
         hold = tag.contains(HOLD) ? BlockPos.of(tag.getLong(HOLD)) : null;
         // an older save: the body's way (Entity.load set yBodyRot from the saved yRot before this)
         holdYaw = tag.contains(HOLD_YAW) ? tag.getFloat(HOLD_YAW) : yBodyRot;
