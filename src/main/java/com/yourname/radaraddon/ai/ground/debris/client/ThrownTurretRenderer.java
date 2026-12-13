@@ -30,7 +30,7 @@ public final class ThrownTurretRenderer extends EntityRenderer<ThrownTurretEntit
         if(entity.snapshot()==null)return;
         List<TurretDebrisRenderPart> parts=cache.computeIfAbsent(entity,key->{
             List<TurretDebrisRenderPart> result=new ArrayList<>();
-            for(TurretDebrisPart part:key.snapshot().parts())result.add(new TurretDebrisRenderPart(key.level(),part));
+            for(TurretDebrisPart part:key.snapshot().parts())result.add(new TurretDebrisRenderPart(key.level(),part,key.getId()));
             return result;
         });
         // The centre is often inside an opaque block. Sample air above the wreck once per draw.

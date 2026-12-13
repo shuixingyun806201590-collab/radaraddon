@@ -63,15 +63,14 @@ public final class GroundTurretBlowoff {
                     if(live!=null && live.getBlockState().getBlock()==info.state().getBlock()){
                         CompoundTag current=live.saveWithFullMetadata();
                         // A partially initialized virtual BE must not erase the original skin.
-                        if(visual!=null)for(String field:List.of("Material","material_data","EnableCT"))
-                            if(visual.contains(field)&&(!current.contains(field)||(!field.equals("EnableCT")&&current.getCompound(field).isEmpty())))
-                                current.put(field,visual.get(field).copy());
+                        DebrisSkins.merge(current,visual);
                         visual=current;
                     }
                     cells.add(new TurretDebrisCell(entry.getKey(),info.state(),visual));
                     Vec3 center=Vec3.atCenterOf(entry.getKey());
                     sum=sum.add(origin).add(x.scale(center.x)).add(y.scale(center.y)).add(z.scale(center.z));
                 }
+                DebrisSkins.report(shipId,"flying-"+captured.size(),cells);
                 if(!cells.isEmpty())captured.add(new TurretDebrisPart(origin,x,y,z,cells));
             }
             if(count==0)return false;
@@ -85,7 +84,7 @@ public final class GroundTurretBlowoff {
             if(velocity.length()>40)velocity=velocity.normalize().scale(40);
             // The airburst is deterministic for this native gun. No projectile, inventory or live weapon enters the wreck.
             double angle=(binding.gun.getUUID().getLeastSignificantBits()&65535)*Math.PI*2/65536.0;
-            Vec3 launch=velocity.add(3*Math.cos(angle),10,3*Math.sin(angle));
+            Vec3 launch=velocity.add(3*Math.cos(angle),12,3*Math.sin(angle));
             wreck=new ThrownTurretEntity(ThrownTurretContent.TURRET,level);
             wreck.initialize(snapshot,center,launch,new Vec3(1.05,.35,.65),shipId,binding.gun.getUUID());
             if(!binding.current() || !level.addFreshEntity(wreck) || wreck.isRemoved())return false;

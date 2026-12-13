@@ -46,6 +46,7 @@ public final class HullDebris {
                 }
             }
             if(cells.isEmpty())return null;
+            DebrisSkins.report(id,"hull",cells);
             var part=new TurretDebrisPart(origin,x,y,z,cells);
             Vec3 center=part.point(sum.scale(1.0/cells.size()));
             if(!TurretDebrisSnapshot.finite(center)||!level.getWorldBorder().isWithinBounds(BlockPos.containing(center)))return null;
