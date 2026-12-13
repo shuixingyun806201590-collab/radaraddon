@@ -4,13 +4,15 @@
   "vehicles": {
     "N90M": {
       "role": "坦克",
-      "file": "N90M.vschem",
-      "sha256": "3f7226e0f93d40d37216f7c4589e47ae4792d0490627c53ced7a6d7a47f98506"
+      "file": "N90M_.vschem",
+      "sha256": "70765013f19614c3b4c5765ae5a63e4637976353370058b7dd17e7a0b9f368b5",
+      "entities": 8
     },
     "Z90M": {
       "role": "步战车",
-      "file": "Z90M.vschem",
-      "sha256": "c30339dd9bd709c4f7369120d37e6417726f7446cf4eab05ca7ed86af7bea348"
+      "file": "Z90M_.vschem",
+      "sha256": "9880942944ca2e84b5ca22486da986d444c64d4d23dc2a1503b6da9545582fec",
+      "entities": 0
     }
   }
 }
