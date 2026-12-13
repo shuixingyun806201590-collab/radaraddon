@@ -71,6 +71,8 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	private static final boolean FAST = !Boolean.getBoolean("radaraddon.disableTrackMesh");
 	private final java.util.IdentityHashMap<BakedGeoModel, BoneCache> models = new java.util.IdentityHashMap<>();
 	private BoneCache current;
+	private boolean perspectiveCull;
+	private static final boolean CULL = !Boolean.getBoolean("radaraddon.disableTrackBackfaces");
 
 	private static final class BoneCache {
 		final GeoBone[] bones = new GeoBone[TrackBones.NAMES.length];
@@ -152,6 +154,8 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 				ibL, ibL > 0 ? ibSlot(be) : null, be.ibLift());
 		if (models.size() >= 4 && !models.containsKey(model)) models.clear();
 		current = FAST ? models.computeIfAbsent(model, BoneCache::new) : null;
+		perspectiveCull = CULL && current != null && current.opaque && !ShaderPipelineCompat.packInUse()
+				&& !ShaderPipelineCompat.shadowPass();
 		for (int i = 0; i < TrackBones.NAMES.length; i++)
 			apply(current == null ? model.getBone(TrackBones.NAMES[i]).orElse(null) : current.bones[i], b, i);
 		stubBone = b.stub < 0 ? null : TrackBones.NAMES[b.stub];
@@ -424,7 +428,9 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			if (bone.isHidden() || bone.getCubes().isEmpty()) return;
 			TrackRigidMesh mesh = current == null ? null : current.mesh(bone);
 			if (mesh != null) {
-				mesh.draw(poseStack.last(), buffer, packedLight, packedOverlay, red, green, blue, alpha);
+				mesh.draw(poseStack.last(), buffer, packedLight, packedOverlay, red, green, blue, alpha,
+						perspectiveCull ? com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix() : null,
+						perspectiveCull ? com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix() : null);
 				return;
 			}
 			super.renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, red, green, blue, alpha);
