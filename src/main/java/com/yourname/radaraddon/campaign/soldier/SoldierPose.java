@@ -87,6 +87,9 @@ public final class SoldierPose {
         // (AIM after AIM only happens in the renderer's fallback for SIGNAL / THROW: same rule)
         if (pose == AIM && (before == SIGNAL || before == THROW || before == AIM)) return new float[]{AIM, SHOULDERED};
         if (pose == AIM) return new float[]{AIM, since < RAISE_END ? since : SHOULDERED};
+        // An interjected gesture starts now; AIM's 24-tick lowering used to swallow an entire 18-tick throw.
+        if (pose == SIGNAL) return new float[]{SIGNAL, Math.min(SIGNAL_LEN, since)};
+        if (pose == THROW) return new float[]{THROW, Math.min(THROW_LEN, since)};
         if (before == AIM) {
             float lower = pose == RELOAD ? LOWER_FAST : LOWER;
             if (since < lower) return new float[]{AIM, LOWER_START + since * (LOWER / lower)};
@@ -114,3 +117,4 @@ public final class SoldierPose {
         return r < 0 ? r + m : r;
     }
 }
+

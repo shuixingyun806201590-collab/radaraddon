@@ -123,6 +123,15 @@ public final class SamModels {
   for(SamNode node:model){int f=node.findSoldier(name);if(f>=0)return f;}
   return -1;
  }
+ /** Attach to the final drawn soldier skeleton. Caller must surround this call and its item draw with pushPose/popPose. */
+ public static boolean attachSoldier(String id,String name,float[] values,PoseStack p){
+  if(values==null)return false;
+  int target=soldierNode(id,name);
+  List<SamNode> model=MODELS.get(id);
+  if(target<0||model==null||soldierNodes(id)*9!=values.length)return false;
+  for(SamNode node:model)if(node.attachSoldier(target,values,p))return true;
+  return false;
+ }
  public static ResourceLocation texture(String id){return new ResourceLocation("radaraddon","textures/sam/"+id+".png");}
  private static List<SamNode> load(String id){
   var location=new ResourceLocation("radaraddon","sam_models/"+id+".json");
