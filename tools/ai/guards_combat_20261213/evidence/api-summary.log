@@ -1,0 +1,325 @@
+{"exit": 1, "production_classes": 32, "unchanged": true}
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:3: error: package com.simibubi.create.content.contraptions.glue does not exist
+import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
+                                                    ^
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:7: error: package com.yourname.radaraddon.munitions does not exist
+import com.yourname.radaraddon.munitions.AiCombatMass;
+                                        ^
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:8: error: package com.yourname.radaraddon.blueprint does not exist
+import com.yourname.radaraddon.blueprint.BlueprintBlockNbt;
+                                        ^
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:9: error: package com.yourname.radaraddon.ordnance does not exist
+import com.yourname.radaraddon.ordnance.OrdinanceTelBlockEntity;
+                                       ^
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:11: error: cannot find symbol
+import com.yourname.radaraddon.vs2.VS2ShipOps;
+                                  ^
+  symbol:   class VS2ShipOps
+  location: package com.yourname.radaraddon.vs2
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:3: error: package com.verr1.taov.blocks.ai_spawner does not exist
+import com.verr1.taov.blocks.ai_spawner.AIVehicleUnit;
+                                       ^
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:4: error: package com.verr1.taov.foundation.ai.targeting does not exist
+import com.verr1.taov.foundation.ai.targeting.AITargetingTypes;
+                                             ^
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:5: error: package com.verr1.taov.foundation.data.battles does not exist
+import com.verr1.taov.foundation.data.battles.AIVehicleBlackboard;
+                                             ^
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:6: error: package com.verr1.taov.unstable.management does not exist
+import com.verr1.taov.unstable.management.AISpawnResult;
+                                         ^
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:7: error: package com.verr1.taov.util does not exist
+import com.verr1.taov.util.TaovAISpawningUtils;
+                          ^
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:9: error: cannot find symbol
+import com.yourname.radaraddon.campaign.CampaignBodies;
+                                       ^
+  symbol:   class CampaignBodies
+  location: package com.yourname.radaraddon.campaign
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:182: error: cannot find symbol
+    private static FireControlPitchResult solvePitch(Vec3 gun, Vec3 gunVel, Vec3 tgt,
+                   ^
+  symbol:   class FireControlPitchResult
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:372: error: cannot find symbol
+    static FireControlSimHit simulate(Vec3 gun, Vec3 gunVel, Vec3 tgt,
+           ^
+  symbol:   class FireControlSimHit
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:449: error: cannot find symbol
+    private static FireControlSimHit simulateRocketEuler(Vec3 gun, Vec3 gunVel, Vec3 tgt,
+                   ^
+  symbol:   class FireControlSimHit
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:182: error: cannot find symbol
+		ship = VS2ShipOps.createShipWithBlocks(level, center, placed);
+		       ^
+  symbol:   variable VS2ShipOps
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:191: error: cannot find symbol
+		telYard = BlueprintBlockNbt.toShipyardPos(ship, center, center);
+		          ^
+  symbol:   variable BlueprintBlockNbt
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:192: error: cannot find symbol
+		if (bp.rcws()) telYard = BlueprintBlockNbt.toShipyardPos(ship, center, o.offset(bp.mount));   // GV-15: the heavy RCWS, not the hull cell under it
+		                         ^
+  symbol:   variable BlueprintBlockNbt
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:193: error: cannot find symbol
+		VS2ShipOps.renameShip(ship, "ai_ground_" + bp.name + "_" + shipId);
+		^
+  symbol:   variable VS2ShipOps
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:204: error: cannot find symbol
+		return BlueprintBlockNbt.toShipyardPos(ship, center, placed.get(i));
+		       ^
+  symbol:   variable BlueprintBlockNbt
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:282: error: cannot find symbol
+			BlockPos lo = BlueprintBlockNbt.toShipyardPos(ship, center, o.offset(b[0], b[1], b[2]));
+			              ^
+  symbol:   variable BlueprintBlockNbt
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:283: error: cannot find symbol
+			BlockPos hi = BlueprintBlockNbt.toShipyardPos(ship, center, o.offset(b[3], b[4], b[5]));
+			              ^
+  symbol:   variable BlueprintBlockNbt
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:286: error: cannot find symbol
+			yard.addFreshEntity(new SuperGlueEntity(yard, box));
+			                        ^
+  symbol:   class SuperGlueEntity
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:294: error: cannot find symbol
+		if (be instanceof OrdinanceTelBlockEntity tel) {
+		                  ^
+  symbol:   class OrdinanceTelBlockEntity
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:299: error: cannot find symbol
+				if (!GroundTurretProbe.gunMounted(tel)) {
+				     ^
+  symbol:   variable GroundTurretProbe
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:302: error: cannot find symbol
+					turretWhy = GroundTurretWhy.GUN_MISSING;
+					            ^
+  symbol:   variable GroundTurretWhy
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:303: error: cannot find symbol
+					finish(false, "turret did not assemble: " + turretWhy + " (" + GroundTurretWhy.text(turretWhy) + ") | telYard " + telYard.toShortString()
+					                                                               ^
+  symbol:   variable GroundTurretWhy
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:315: error: cannot find symbol
+		String[] why = GroundTurretProbe.explain(this, yard);
+		               ^
+  symbol:   variable GroundTurretProbe
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:317: error: cannot find symbol
+			LOG.warn("[GV-8] tank {} ship {}: turret assembly attempt 1 failed: {} ({}) | {}", bp.name, shipId, why[0], GroundTurretWhy.text(why[0]), why[1]);
+			                                                                                                            ^
+  symbol:   variable GroundTurretWhy
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:322: error: cannot find symbol
+		finish(false, "turret did not assemble after " + tries + " attempts: " + why[0] + " (" + GroundTurretWhy.text(why[0]) + ") | " + why[1]);
+		                                                                                         ^
+  symbol:   variable GroundTurretWhy
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:371: error: cannot find symbol
+            String hp = core ? GroundTaovTurret.rebaseline(yard(), ship, mass) : "not reset (no ground core)";
+                                               ^
+  symbol:   method rebaseline(ServerLevel,@org.jetbrains.annotations.Nullable Object,double)
+  location: class GroundTaovTurret
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:390: error: cannot find symbol
+					+ " kg, TAOV full-health mass " + GroundTaovTurret.rebaseline(yard(), ship, mass));
+					                                                  ^
+  symbol:   method rebaseline(ServerLevel,@org.jetbrains.annotations.Nullable Object,double)
+  location: class GroundTaovTurret
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:409: error: cannot find symbol
+		if ("t72".equals(bp.name) && !grafted && !GroundTurretGraft.gunPresent(yard, telYard)
+		                                          ^
+  symbol:   variable GroundTurretGraft
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:412: error: cannot find symbol
+			String g = GroundTurretGraft.graft(yard, telYard);
+			           ^
+  symbol:   variable GroundTurretGraft
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:448: error: cannot find symbol
+			if (be instanceof ICannonAccess && !(be instanceof OrdinanceTelBlockEntity)) return p.immutable();
+			                                                   ^
+  symbol:   class OrdinanceTelBlockEntity
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:457: error: cannot find symbol
+			AiCombatMass.clear(shipId);
+			^
+  symbol:   variable AiCombatMass
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:459: error: cannot find symbol
+			if (m > 1.0 && Double.isFinite(m)) AiCombatMass.noteHpSpan(shipId, m * (1.0 - GroundTacCrew.MASS_DEADLINE));
+			                                                                                           ^
+  symbol:   variable MASS_DEADLINE
+  location: class GroundTacCrew
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java:459: error: cannot find symbol
+			if (m > 1.0 && Double.isFinite(m)) AiCombatMass.noteHpSpan(shipId, m * (1.0 - GroundTacCrew.MASS_DEADLINE));
+			                                   ^
+  symbol:   variable AiCombatMass
+  location: class GroundTankBuild
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:42: error: cannot find symbol
+		return CampaignBodies.find(key) != null;
+		       ^
+  symbol:   variable CampaignBodies
+  location: class GroundTaovSpawn
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:47: error: cannot find symbol
+		AIVehicleUnit template = CampaignBodies.find(key);
+		^
+  symbol:   class AIVehicleUnit
+  location: class GroundTaovSpawn
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:47: error: cannot find symbol
+		AIVehicleUnit template = CampaignBodies.find(key);
+		                         ^
+  symbol:   variable CampaignBodies
+  location: class GroundTaovSpawn
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:51: error: cannot find symbol
+		if (!TaovAiBridge.ensurePoolSlot(level)) {
+		                 ^
+  symbol:   method ensurePoolSlot(ServerLevel)
+  location: class TaovAiBridge
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:54: error: cannot find symbol
+		AIVehicleBlackboard bb = AIVehicleBlackboard.getDefault();
+		^
+  symbol:   class AIVehicleBlackboard
+  location: class GroundTaovSpawn
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:54: error: cannot find symbol
+		AIVehicleBlackboard bb = AIVehicleBlackboard.getDefault();
+		                         ^
+  symbol:   variable AIVehicleBlackboard
+  location: class GroundTaovSpawn
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:65: error: cannot find symbol
+		bb.targetingType = AITargetingTypes.NORMAL;
+		                   ^
+  symbol:   variable AITargetingTypes
+  location: class GroundTaovSpawn
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:67: error: cannot find symbol
+		AISpawnResult r;
+		^
+  symbol:   class AISpawnResult
+  location: class GroundTaovSpawn
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:68: error: cannot find symbol
+		com.yourname.radaraddon.compat.taov.TaovBuildScope.enter(level); // 11-06: no neighbour shape updates / TAOV debug lines while it builds
+		                                   ^
+  symbol:   class TaovBuildScope
+  location: package com.yourname.radaraddon.compat.taov
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:70: error: cannot find symbol
+			r = TaovAISpawningUtils.spawnVehicleFromUnit(template, pos, level, bb);
+			    ^
+  symbol:   variable TaovAISpawningUtils
+  location: class GroundTaovSpawn
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:72: error: cannot find symbol
+			com.yourname.radaraddon.compat.taov.TaovBuildScope.exit(level);
+			                                   ^
+  symbol:   class TaovBuildScope
+  location: package com.yourname.radaraddon.compat.taov
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java:74: error: package AISpawnResult does not exist
+		if (r == null || r.status != AISpawnResult.Status.SUCCESS || r.id <= 0) {
+		                                          ^
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/GroundTruckTest.java:52: error: cannot find symbol
+        double[] nearest = GroundCores.nearest(source.getLevel(), source.getPosition());
+                                      ^
+  symbol:   method nearest(ServerLevel,Vec3)
+  location: class GroundCores
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/ai/ground/GroundTruckTest.java:53: error: cannot find symbol
+        if (nearest == null || nearest[4] > GroundCommands.RANGE
+                                            ^
+  symbol:   variable GroundCommands
+  location: class GroundTruckTest
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:102: error: cannot find symbol
+            FireControlPitchResult pr = solvePitch(gun, gunVel, lead, muzzle, g, d, quadratic, baseYaw, cap,
+            ^
+  symbol:   class FireControlPitchResult
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:121: error: cannot find symbol
+        FireControlPitchResult pr = solvePitch(gun, gunVel, lead, muzzle, g, d, quadratic, baseYaw, cap,
+        ^
+  symbol:   class FireControlPitchResult
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:177: error: cannot find symbol
+        FireControlSimHit hit = simulate(gun, gunVel, tgt, muzzle, guess, yaw, g, drag, quadratic, maxTicks);
+        ^
+  symbol:   class FireControlSimHit
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:219: error: cannot find symbol
+                    FireControlSimHit h = simulate(gun, gunVel, tgt, muzzle, p, yawHint, g, drag, quadratic, maxTicks);
+                    ^
+  symbol:   class FireControlSimHit
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:239: error: cannot find symbol
+                FireControlSimHit h = simulate(gun, gunVel, tgt, muzzle, p, yawHint, g, drag, quadratic, maxTicks);
+                ^
+  symbol:   class FireControlSimHit
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:250: error: cannot find symbol
+                FireControlSimHit h = simulate(gun, gunVel, tgt, muzzle, p, yawHint, g, drag, quadratic, maxTicks);
+                ^
+  symbol:   class FireControlSimHit
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:263: error: cannot find symbol
+                FireControlSimHit h = simulate(gun, gunVel, tgt, muzzle, p, yawHint, g, drag, quadratic, maxTicks);
+                ^
+  symbol:   class FireControlSimHit
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:273: error: cannot find symbol
+            FireControlSimHit h = simulate(gun, gunVel, tgt, muzzle, bestPitch, yawHint + dyaw, g, drag, quadratic, maxTicks);
+            ^
+  symbol:   class FireControlSimHit
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:285: error: cannot find symbol
+            return new FireControlPitchResult(false, 0, 0, 0, "弹道打不到");
+                       ^
+  symbol:   class FireControlPitchResult
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:288: error: cannot find symbol
+            return new FireControlPitchResult(false, 0, 0, 0, "仰角超限");
+                       ^
+  symbol:   class FireControlPitchResult
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:290: error: cannot find symbol
+        return new FireControlPitchResult(true, bestPitch, bestYaw, bestTicks, "");
+                   ^
+  symbol:   class FireControlPitchResult
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:322: error: cannot find symbol
+        double hint = FireControlWarmStart.hint(bankKey, gun, target, charge, gravity, drag, quadratic,
+                      ^
+  symbol:   variable FireControlWarmStart
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:327: error: cannot find symbol
+            FireControlWarmStart.remember(bankKey, gun, target, charge, gravity, drag, quadratic,
+            ^
+  symbol:   variable FireControlWarmStart
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:331: error: cannot find symbol
+        FireControlWarmStart.forget(bankKey);
+        ^
+  symbol:   variable FireControlWarmStart
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:350: error: cannot find symbol
+            FireControlSimHit h = simulate(gun, gunVel == null ? Vec3.ZERO : gunVel, far, muzzle, p, yaw, g, d, quadratic, cap);
+            ^
+  symbol:   class FireControlSimHit
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:425: error: cannot find symbol
+        return new FireControlSimHit(best, bestT, yawDeg);
+                   ^
+  symbol:   class FireControlSimHit
+  location: class FireControlSolver
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java:482: error: cannot find symbol
+        return new FireControlSimHit(best, bestT, yawDeg);
+                   ^
+  symbol:   class FireControlSimHit
+  location: class FireControlSolver
+Note: /workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsLauncherBlock.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+68 errors
+

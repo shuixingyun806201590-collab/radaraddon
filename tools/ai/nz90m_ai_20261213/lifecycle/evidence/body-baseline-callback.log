@@ -1,0 +1,6 @@
+[16:36:07] [main/WARN]: [GV-9] tank ship 23: mount assembly attempt 1 failed: assembly-observation-failed
+[16:36:07] [main/INFO]: [GV-3] tank n90m build failed: turret did not assemble after 40 attempts: mount-assembly | assembly-observation-failed
+Exception in thread "main" [16:36:07] [main/INFO]: [STDERR]: java.lang.AssertionError: failed guard assembly must notify combat exactly once with false
+[16:36:07] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.body.GroundBodyChecks.check(GroundBodyChecks.java:25)
+[16:36:07] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.body.GroundBodyChecks.callbacks(GroundBodyChecks.java:103)
+[16:36:07] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.body.GroundBodyChecks.main(GroundBodyChecks.java:132)

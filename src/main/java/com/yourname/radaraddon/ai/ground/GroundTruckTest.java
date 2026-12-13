@@ -3,6 +3,9 @@ package com.yourname.radaraddon.ai.ground;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ai.ground.body.GroundTankBuild;
 import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
+import com.yourname.radaraddon.ai.ground.core.GroundCores;
+import com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -21,7 +24,7 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 
-/** Explicit TAOV spawns: trucks remain movement-only; IFV8 cores also run their native heavy-RCWS combat controller. */
+/** Explicit TAOV spawns and per-vehicle combat diagnostics. Core controllers keep driving and combat ownership separate. */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class GroundTruckTest {
     private static final Map<UUID, GroundTankBuild> PENDING = new HashMap<>();
@@ -30,10 +33,36 @@ public final class GroundTruckTest {
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("radar_ai").requires(s -> s.hasPermission(2))
-                .then(Commands.literal("n90m").then(Commands.literal("spawn").executes(c -> spawn(c.getSource(),"n90m"))))
-                .then(Commands.literal("z90m").then(Commands.literal("spawn").executes(c -> spawn(c.getSource(),"z90m"))))
+                .then(guardCommands("n90m"))
+                .then(guardCommands("z90m"))
                 .then(Commands.literal("truck").then(Commands.literal("spawn").executes(c -> spawn(c.getSource(),"truck"))))
                 .then(Commands.literal("ifv8").then(Commands.literal("spawn").executes(c -> spawn(c.getSource(),"ifv8")))));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> guardCommands(String model) {
+        return Commands.literal(model)
+                .then(Commands.literal("spawn").executes(c -> spawn(c.getSource(), model)))
+                .then(Commands.literal("status").executes(c -> guardControl(c.getSource(), model, null)))
+                .then(Commands.literal("combat")
+                        .then(Commands.literal("on").executes(c -> guardControl(c.getSource(), model, true)))
+                        .then(Commands.literal("off").executes(c -> guardControl(c.getSource(), model, false))));
+    }
+
+    private static int guardControl(CommandSourceStack source, String model, Boolean enabled) {
+        double[] nearest = GroundCores.nearest(source.getLevel(), source.getPosition());
+        if (nearest == null || nearest[4] > GroundCommands.RANGE
+                || !model.equals(GroundGuardCombat.model(source.getLevel(), (long) nearest[0]))) {
+            source.sendFailure(Component.literal("请靠近已完成生成的 " + model.toUpperCase(java.util.Locale.ROOT) + " 再执行"));
+            return 0;
+        }
+        long shipId = (long) nearest[0];
+        if (enabled != null && !GroundGuardCombat.setAttackEnabled(source.getLevel(), shipId, enabled)) {
+            source.sendFailure(Component.literal("车辆核心已卸载，请稍后重试"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal(GroundGuardCombat.status(source.getLevel(), shipId)
+                + (enabled == null ? "" : enabled ? "；自动攻击已开启" : "；自动攻击已关闭，APS保持激活")), false);
+        return 1;
     }
 
     private static int spawn(CommandSourceStack source,String model) {
@@ -81,6 +110,9 @@ public final class GroundTruckTest {
                     ? "测试车已生成（船" + GroundTankSpawner.shipId(build) + "）。先等待落地，再走到目标位置输入 /radar_ai ground goto ~ ~ ~ 4；状态 /radar_ai ground status，刹停 /radar_ai ground stop"
                         + ("ifv8".equals(GroundTankSpawner.blueprintOf(build).name)
                             ? "。八轮车默认索敌并向生存敌人开火；创造/旁观豁免。战斗状态 /radar_ai ifv8 status，测试停火 /radar_ai ifv8 combat off" : "")
+                        + (GroundGuardCombat.supports(GroundTankSpawner.blueprintOf(build).name)
+                            ? "。默认攻击敌方生存玩家、载具和玩家友军步兵；APS共4发且无法装填。/radar_ai "
+                                + GroundTankSpawner.blueprintOf(build).name + " status 查看战斗与APS余弹，combat off 可停止攻击。" : "")
                     : "测试车生成失败：" + GroundTankSpawner.result(build)));
             it.remove();
         }

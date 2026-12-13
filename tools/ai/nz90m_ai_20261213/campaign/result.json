@@ -1,0 +1,11 @@
+{
+  "baseline": false,
+  "compileExit": 0,
+  "runExit": 0,
+  "sourceSha256": {
+    "/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/campaign/CampaignUnit.java": "0be9f23683b1deb62ef5bf66316a624bbcd476becaf2faa083ddd9e72d90725a",
+    "/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/campaign/CampaignKind.java": "91d3ba2fd5532c4406daec1b283a653f54fc0f91844bbc37939155a238f0002d"
+  },
+  "output": "CampaignGuardBudgetChecks: 43 assertions PASS (real Minecraft NBT)\n",
+  "scope": "Full CampaignUnit and CampaignKind; actual Minecraft compressed NBT. SAM unrelated branches are explicit boundaries."
+}

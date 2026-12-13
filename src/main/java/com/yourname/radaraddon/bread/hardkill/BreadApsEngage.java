@@ -56,6 +56,12 @@ public final class BreadApsEngage {
 	}
 
 	private static void tickVehicle(ServerLevel level, BlockPos pos, BlockState state, BreadApsBlockEntity be, boolean ai) {
+		// A guard tank keeps its switch on, but a sealed empty launcher cannot scan or intercept another threat.
+		if (be.sealedMagazine() && be.rounds() <= 0) {
+			be.tickCooldown();
+			be.noCandidate();
+			return;
+		}
 		// B2A-2 3.3: 400 FE every 20 ticks while on; cannot pay -> switch off
 		if (!ai && BreadApsPower.standbyTick(level.getGameTime(), pos.asLong())) {
 			BreadApsShipPower.refill(level, pos, be); // 3.3a: neighbours, then the ship's batteries
@@ -124,8 +130,10 @@ public final class BreadApsEngage {
 	}
 
 	private static void fire(ServerLevel level, BlockPos pos, BlockState state, BreadApsBlockEntity be, Entity target, boolean ai) {
-		if (!ai) {
+		if (!ai || be.sealedMagazine()) {
 			if (!be.spendRound()) return;
+		}
+		if (!ai) {
 			be.setEnergy(be.energy() - BreadApsPower.SHOT_COST);
 		}
 		be.setCooldown(COOLDOWN);

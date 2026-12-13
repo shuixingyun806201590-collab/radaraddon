@@ -1,0 +1,83 @@
+{
+  "upstream": {
+    "repo": "Cannoneers-of-Create/CreateBigCannons",
+    "ref": "ee4b636",
+    "blob": "9816cfee136ed2574d3dbd1dc95557e1182ac639",
+    "url": "https://github.com/Cannoneers-of-Create/CreateBigCannons/blob/ee4b636/src/main/java/rbasamoyai/createbigcannons/cannon_control/contraption/MountedBigCannonContraption.java"
+  },
+  "originalFixtureSha256": "70765013f19614c3b4c5765ae5a63e4637976353370058b7dd17e7a0b9f368b5",
+  "anchor": [
+    2,
+    0,
+    0
+  ],
+  "boreCells": [
+    [
+      2,
+      0,
+      0
+    ],
+    [
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      -1,
+      0,
+      0
+    ],
+    [
+      -2,
+      0,
+      0
+    ],
+    [
+      -3,
+      0,
+      0
+    ],
+    [
+      -4,
+      0,
+      0
+    ],
+    [
+      -5,
+      0,
+      0
+    ],
+    [
+      -6,
+      0,
+      0
+    ],
+    [
+      -7,
+      0,
+      0
+    ]
+  ],
+  "firstEmptyCell": [
+    -8,
+    0,
+    0
+  ],
+  "nativeProjectileCenter": [
+    -6.5,
+    0.5,
+    0.5
+  ],
+  "nativeOffset": 9.0,
+  "currentOffset": 9.0,
+  "preReviewOffset": 8.0,
+  "currentPassed": true,
+  "preReviewCounterexampleRejected": true,
+  "currentSourceSha256": "dcca22fdbff3015c46e504b2239bd7a571cfe775e80d7587a55ad923f6b13bba",
+  "boundary": "Independent immutable VMod geometry and fixed upstream CBC 5.8.3 source contract. Edited mod binary is unavailable; not native game execution."
+}

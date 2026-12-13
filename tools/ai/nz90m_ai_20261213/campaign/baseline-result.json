@@ -1,0 +1,11 @@
+{
+  "baseline": true,
+  "compileExit": 0,
+  "runExit": 1,
+  "sourceSha256": {
+    "/workspace/scratch/c18f53f938e7/campaign-budget-baseline/CampaignUnit.java": "cf71d2ad366f108d237d78b91d2247ad35ba7d20b61f3e5ecfe58d7aae4fb55b",
+    "/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/src/main/java/com/yourname/radaraddon/campaign/CampaignKind.java": "91d3ba2fd5532c4406daec1b283a653f54fc0f91844bbc37939155a238f0002d"
+  },
+  "output": "Exception in thread \"main\" java.lang.AssertionError: exhausted same campaign tank must preserve zero across native NBT save/load\n\tat CampaignGuardBudgetChecks.check(CampaignGuardBudgetChecks.java:16)\n\tat CampaignGuardBudgetChecks.main(CampaignGuardBudgetChecks.java:34)\n",
+  "scope": "Full CampaignUnit and CampaignKind; actual Minecraft compressed NBT. SAM unrelated branches are explicit boundaries."
+}

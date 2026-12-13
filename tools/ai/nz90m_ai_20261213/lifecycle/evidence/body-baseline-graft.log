@@ -1,0 +1,5 @@
+[16:36:03] [main/INFO]: [GV-12] tank ship 9: blueprint had no turret (saved with it assembled?); grafted the reference turret: fixture turret
+Exception in thread "main" [16:36:03] [main/INFO]: [STDERR]: java.lang.AssertionError: guard must never receive the reference T72 turret graft
+[16:36:03] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.body.GroundBodyChecks.check(GroundBodyChecks.java:25)
+[16:36:03] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.body.GroundBodyChecks.graft(GroundBodyChecks.java:91)
+[16:36:03] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.body.GroundBodyChecks.main(GroundBodyChecks.java:131)
