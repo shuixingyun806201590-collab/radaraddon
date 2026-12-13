@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex 客户端虚拟世界 d33bdc8ab 已部署海猴 4F9B57AC，Copycats 读材质触发 VirtualChunk 强转，实机待验。
 - Codex 登陆战 8ce380078：战略图、攻城与班组已整合，已合 PR56，补齐 LevelChunk 双环境映射，海猴已部署 4d474623b (F26C27BA)，实机待验。见 [登陆试玩](docs/ai/tasks/2026-12-13-coastal-plan.md)。
 - 【源码已合线/占用释放 GUARD-RETARGET-REAR】GPT ba11ae7bb8f9：12-13 18:02开工、19:00收尾（UTC+8）；[PR56](https://github.com/shuixingyun806201590-collab/radaraddon/pull/56) → integrate-sead-dead-20261210，merge d7fbb705df63 / 源 dbb8fde5d7f1。接敌保角/车尾四格、结构ERA、RPG原生断带、HP/核心/炮座判毁与单次弹药架殉爆、N90M物理残骸已实现。42生产blob冻结，20场景154死亡/23场景720履带/802弹塔及API、旧源反例和独审通过；合并完整树等于已审树，登陆战453ac7ae完整保留。本轮reobf阻塞在Gradle下载，无新jar/部署/实机结论；原机需构建seal并安全换包重启，旧N90M重生应用胶区。[任务卡](docs/ai/tasks/2026-12-13-guard-retarget-rear.md)。
 - 【源码已合线/占用释放 CREATIVE-TURRET】GPT ba11ae7bb8f9：12-13 17:27登记、17:41收尾（UTC+8）；[PR55](https://github.com/shuixingyun806201590-collab/radaraddon/pull/55) → integrate-sead-dead-20261210，merge6c66ea9c6d33 / 源码197b9b52671c。创造主人所属步兵/VS船体索敌、所选敌船乘员阻线及N90M按T72锚点补2胶桥；235目标/24场景72开火/8类MC-Forge API及旧源反例、NBT独立图过，合并完整树等于已审树。整包Gradle下载阻塞，无新jar/部署/实机结论；旧N90M需更新后重生。[任务卡](docs/ai/tasks/2026-12-13-ground-creative-turret.md)。

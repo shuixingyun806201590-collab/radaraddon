@@ -1,0 +1,8 @@
+# Copycats 材质加载触发 VirtualChunk 强转
+2026-12-13 海猴客户端 Forge 1.20.1 / Flywheel 0.6.11-13。来源 crash-2026-12-13_19.20.22-client.txt，粘贴日志 57–73 行。提交 d33bdc8ab。
+
+## 根因
+残骸首次建立渲染缓存时，Copycats 的 read 经 setCTEnabled、notifyUpdate 触发 blockEntityChanged，原版 getChunkAt 要求 LevelChunk。Flywheel 只提供 VirtualChunk。已有 draw 异常隔离覆盖不到创建缓存的阶段，关闭 supportsFlywheel 也不阻断这条通知。
+
+## 修复和验证
+仅在无持久化的 TurretDebrisRenderWorld 覆盖脏标记通知。单格读 NBT 或模型数据异常时保留基础模型，不全局改变 Level。构建和封存通过，javap 确认覆盖为空，发布包确认 m_151543_。实机待重进原存档、重复观察 Copycats 材质和排查 [debris] 回退日志。
