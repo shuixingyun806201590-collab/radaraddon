@@ -77,9 +77,9 @@ public final class SiegeInfantry {
     static final int RETRY = 5 * 20;
     private static volatile List<double[]> tanks = List.of();
     // Outside both city slots and stronghold keys. Transient like the soldiers themselves.
-    private static final int MECH_TEST = ContestGroundPlan.SOLDIER_BASE - 2;
-    private static boolean testTown(int town) { return town==MOTOR_TEST || town==MECH_TEST; }
-    private static final int MOTOR_TEST = ContestGroundPlan.SOLDIER_BASE - 1;
+    private static boolean testTown(int town) {
+        return SquadTemplate.testOffset(ContestGroundPlan.SOLDIER_BASE-town);
+    }
     private static boolean enabled;
     private static final Random RNG = new Random();
     private static int squads;
@@ -210,7 +210,7 @@ public final class SiegeInfantry {
                 continue;
             }
             if (!spawnSquad(l, o, sec, false)) park(o);
-            spawned += (o.kind==MotorSquad.ORDER || o.kind==MechanizedSquad.ORDER) ? SoldierRoster.PER_SECOND : 1;
+            spawned += SquadTemplate.forOrder(o.kind)!=null ? SoldierRoster.PER_SECOND : 1;
         }
         if (l.getGameTime() % RETRY == 3) retryWaiting(l, spawned);
         objectives(l, l.getGameTime());
@@ -236,7 +236,7 @@ public final class SiegeInfantry {
             for (int n = q.size(); n > 0 && spawned < SoldierRoster.PER_SECOND; n--) {
                 CampaignSiegeInfantryOrder o = q.pollFirst();
                 if (!spawnSquad(l, o, sec, true)) q.addLast(o);
-                spawned += (o.kind==MotorSquad.ORDER || o.kind==MechanizedSquad.ORDER) ? SoldierRoster.PER_SECOND : 1;
+                spawned += SquadTemplate.forOrder(o.kind)!=null ? SoldierRoster.PER_SECOND : 1;
             }
         }
     }
@@ -258,19 +258,18 @@ public final class SiegeInfantry {
         int players = SoldierWhere.count(SoldierPlayers.points(l, near), o.x, o.z, IN_TOWN);
         boolean vehicles = false;
         for (ServerPlayer p : near) if (CampaignIntel.playerShip(p) != 0 && !CampaignIntel.airborne(l, p)) vehicles = true;
-        boolean motor = o.kind==MotorSquad.ORDER;
-        boolean mech = o.kind==MechanizedSquad.ORDER;
-        int[] kinds = motor ? MotorSquad.roster(alive(o.town)) : mech ? MechanizedSquad.roster(alive(o.town)) : SoldierRoster.squad(o.count, players, alive(o.town), flying, vehicles);
+        SquadTemplate template = SquadTemplate.forOrder(o.kind);
+        int[] kinds = template != null ? template.roster(alive(o.town)) : SoldierRoster.squad(o.count, players, alive(o.town), flying, vehicles);
         int squad = ++squads, made = 0;
         int[] why = new int[WHY.length];
         BlockPos at = kinds.length == 0 ? null : spawnPoint(l, o.town, sec, o.sector, near, why);
-        if (at != null && (motor || mech)) {
+        if (at != null && template != null) {
             int[][] spots = MotorSquad.cells(new SoldierWorld(l),at.getX(),at.getY(),at.getZ(),kinds.length);
-            if (spots==null || (mech && !testSpace(l,spots,at.getY()))) return false;
+            if (spots==null || (template != SquadTemplate.MOTORIZED && !testSpace(l,spots,at.getY()))) return false;
             for (int i=0;i<kinds.length;i++) {
                 BlockPos pos=new BlockPos(spots[i][0],at.getY(),spots[i][1]);
                 if (spawn(l,o,kinds[i],squad,i,kinds.length,pos)) made++;
-                else if (mech) {
+                else if (template != SquadTemplate.MOTORIZED) {
                     for (SiegeSoldier member : new ArrayList<>(of(o.town)))
                         if (member.squad==squad) member.discard();
                     SQUADS.remove(squad);
@@ -640,8 +639,9 @@ public final class SiegeInfantry {
         if (s == null) return false;
         double[] off = SoldierSquads.offset(i, n);
         // members side by side round the spawn cell, each on a cell a soldier can stand in (else on the spawn cell itself)
-        boolean motor=o.kind==MotorSquad.ORDER, mech=o.kind==MechanizedSquad.ORDER;
-        int bx = at.getX() + (motor||mech?0:i % 3 - 1), bz = at.getZ() + (motor||mech?0:i / 3);
+        SquadTemplate template = SquadTemplate.forOrder(o.kind);
+        boolean motor = template == SquadTemplate.MOTORIZED;
+        int bx = at.getX() + (template!=null?0:i % 3 - 1), bz = at.getZ() + (template!=null?0:i / 3);
         if (!new SoldierWorld(l).standable(bx, at.getY(), bz)) { bx = at.getX(); bz = at.getZ(); }
         double x = bx + .5, z = bz + .5;
         float yaw = (float) (Mth.atan2(o.z - z, o.x - x) * Mth.RAD_TO_DEG) - 90f;
@@ -649,9 +649,11 @@ public final class SiegeInfantry {
         s.yBodyRot = yaw;
         s.yHeadRot = yaw;
         s.setKind(kind);
-        if (motor) s.setCustomName(net.minecraft.network.chat.Component.literal("摩托化 · "+MotorSquad.label(i,s.roleId())));
-        if (mech) {
-            s.setCustomName(net.minecraft.network.chat.Component.literal(CityCorps.MECHANIZED.title+" · "+MechanizedSquad.label(i)));
+        if (template != null) {
+            String title = template == SquadTemplate.MECHANIZED ? CityCorps.MECHANIZED.title : template.title;
+            s.setCustomName(net.minecraft.network.chat.Component.literal(title+" · "+template.label(i,s.roleId())));
+        }
+        if (template == SquadTemplate.MECHANIZED) {
             if (MechanizedSquad.hasProp(i)) {
                 var offhand=net.minecraft.world.entity.EquipmentSlot.OFFHAND;
                 s.setItemSlot(offhand,new net.minecraft.world.item.ItemStack(SoldierContent.KIT_PROP));
@@ -777,26 +779,28 @@ public final class SiegeInfantry {
     // ---------------- test command ----------------
 
     /** A single independent, non-persistent squad. Never enable or mutate a campaign to run this test. */
-    static String squadTest(ServerPlayer player, String action, boolean mech) {
-        int testId=mech?MECH_TEST:MOTOR_TEST;
-        int size=mech?MechanizedSquad.SIZE:MotorSquad.SIZE;
-        String title=mech?CityCorps.MECHANIZED.title:"摩托化";
-        String command=mech?"mechanized":"motorized";
+    static String squadTest(ServerPlayer player, String action, SquadTemplate template) {
+        int testId=ContestGroundPlan.SOLDIER_BASE-template.testOffset;
+        int[] roster=template.roster(0);
+        int size=roster.length;
+        String title=template==SquadTemplate.MECHANIZED?CityCorps.MECHANIZED.title:template.title;
+        String command=template.command;
+        String group=title.endsWith("班")?title:title+"测试班";
         ServerLevel l = player.serverLevel();
         if (l.dimension()!=Level.OVERWORLD || !VS2ReflectionHelper.isLiveMinecraftLevel(l))
             return "§c请在主世界执行"+title+"测试";
         int alive = alive(testId);
         if ("clear".equals(action)) {
             clear(testId);
-            return "§a已清理"+title+"测试班，移除 "+alive+" 名存活士兵";
+            return "§a已清理"+group+"，移除 "+alive+" 名存活士兵";
         }
         if ("status".equals(action)) {
-            if (alive==0) return "当前没有存活的"+title+"测试兵" + (mech?"":"；"+MotorArtillery.status(l));
+            if (alive==0) return "当前没有存活的"+group+"成员" + (template==SquadTemplate.MOTORIZED?"；"+MotorArtillery.status(l):"");
             Map<String,Integer> roles=new java.util.LinkedHashMap<>();
-            for (SiegeSoldier s:of(testId)) if (s.isAlive()) roles.merge(mech?MechanizedSquad.label(s.member):MotorSquad.label(s.member,s.roleId()),1,Integer::sum);
+            for (SiegeSoldier s:of(testId)) if (s.isAlive()) roles.merge(template.label(s.member,s.roleId()),1,Integer::sum);
             var names=new java.util.StringJoiner("  ");
             roles.forEach((name,n)->names.add(name+" ×"+n));
-            return title+"测试班 "+alive+"/"+size+"  "+names+(mech?"":"；"+MotorArtillery.status(l));
+            return group+" "+alive+"/"+size+"  "+names+(template==SquadTemplate.MOTORIZED?"；"+MotorArtillery.status(l):"");
         }
         if (alive>0) return "§c已有测试班，剩余 "+alive+" 人。先执行 /campaign siege "+command+" clear";
         if (!player.isAlive() || player.isPassenger() || !SoldierWhere.inWorld(player.getX(),player.getZ()))
@@ -812,8 +816,7 @@ public final class SiegeInfantry {
             int[][] cells=MotorSquad.cells(world,x,y,z,size);
             if (cells==null || !testSpace(l,cells,y)) continue;
             clear(testId);
-            int[] roster=mech?MechanizedSquad.roster(0):MotorSquad.roster(0);
-            var order=new CampaignSiegeInfantryOrder(testId,mech?MechanizedSquad.ORDER:MotorSquad.ORDER,roster.length,0,x+.5,z+.5,0);
+            var order=new CampaignSiegeInfantryOrder(testId,template.order,roster.length,0,x+.5,z+.5,0);
             int squad=++squads;
             for (int i=0;i<roster.length;i++) {
                 BlockPos at=new BlockPos(cells[i][0],y,cells[i][1]);
@@ -822,7 +825,7 @@ public final class SiegeInfantry {
                     return "§c生成未完成，已撤回本次测试班";
                 }
             }
-            return "§a"+title+"测试班已生成 "+size+"/"+size+"  坐标 "+x+" "+y+" "+z+"，查看 /campaign siege "+command+" status";
+            return "§a"+group+"已生成 "+size+"/"+size+"  坐标 "+x+" "+y+" "+z+"，查看 /campaign siege "+command+" status";
         }
         return "§c前方没有足够的平地，请在已加载的开阔地面朝空地重试";
     }
