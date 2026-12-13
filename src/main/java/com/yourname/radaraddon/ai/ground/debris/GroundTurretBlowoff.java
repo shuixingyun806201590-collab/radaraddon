@@ -82,11 +82,10 @@ public final class GroundTurretBlowoff {
             Vec3 velocity=VsPhysics.pointVelocity(ship,center);
             if(!TurretDebrisSnapshot.finite(velocity))return false;
             if(velocity.length()>40)velocity=velocity.normalize().scale(40);
-            // The airburst is deterministic for this native gun. No projectile, inventory or live weapon enters the wreck.
-            double angle=(binding.gun.getUUID().getLeastSignificantBits()&65535)*Math.PI*2/65536.0;
-            Vec3 launch=velocity.add(3*Math.cos(angle),12,3*Math.sin(angle));
+            var motion=DebrisTumble.sample(java.util.concurrent.ThreadLocalRandom.current());
+            Vec3 launch=velocity.add(motion.x(),12,motion.z());
             wreck=new ThrownTurretEntity(ThrownTurretContent.TURRET,level);
-            wreck.initialize(snapshot,center,launch,new Vec3(1.05,.35,.65),shipId,binding.gun.getUUID());
+            wreck.initialize(snapshot,center,launch,new Vec3(motion.roll(),motion.yaw(),motion.pitch()),shipId,binding.gun.getUUID());
             if(!binding.current() || !level.addFreshEntity(wreck) || wreck.isRemoved())return false;
             // EntityJoinLevel callbacks can mutate controllers; do not retire a replacement gun after such a callback.
             if(!binding.current())return false;
