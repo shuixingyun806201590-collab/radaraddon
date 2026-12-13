@@ -25,7 +25,7 @@ import java.util.zip.GZIPOutputStream;
  */
 final class CampaignRoadJournal {
     /** VERSION 2 (JRN-1): the states by name (CampaignStateNames); 1, their run-time numbers, still read. */
-    private static final int MAGIC = 0x52445231, VERSION = 2, CAP = 2_000_000;
+    private static final int MAGIC = 0x52445231, VERSION = 2, CAP = 24_000_000;
     final int zone;
     Long2IntOpenHashMap prior = new Long2IntOpenHashMap(), placed = new Long2IntOpenHashMap();
     boolean dirty, loaded;
@@ -101,7 +101,7 @@ final class CampaignRoadJournal {
     void note(BlockPos pos, BlockState before, BlockState after) {
         long k = pos.asLong();
         stale.remove(k);
-        if (prior.size() < CAP) prior.putIfAbsent(k, Block.getId(before));
+        prior.putIfAbsent(k, Block.getId(before));
         placed.put(k, Block.getId(after));
         dirty = true;
     }
@@ -187,8 +187,8 @@ final class CampaignRoadJournal {
             // Records arrive in the writer's hash-table iteration order, not random order.
             // Growing from tiny tables causes long probe chains at intermediate sizes.
             if (n > 16 && prior.isEmpty() && placed.isEmpty()) {
-                prior = new Long2IntOpenHashMap(n);
-                placed = new Long2IntOpenHashMap(n);
+                prior = new Long2IntOpenHashMap(Math.min(n, 4_000_000));
+                placed = new Long2IntOpenHashMap(Math.min(n, 4_000_000));
                 prior.defaultReturnValue(-1);
                 placed.defaultReturnValue(-1);
             }
@@ -223,6 +223,8 @@ final class CampaignRoadJournal {
      * entries out (three arrays, in the map's order); naming the states, compressing and writing happen on
      * {@link CampaignFileWriter}'s thread, to a side file moved over the old one when whole. The file is byte for byte what it was.
      */
+    boolean persisted() { return !dirty && !CampaignFileWriter.busy() && !writeFailed.get(); }
+
     void save(MinecraftServer server) {
         if (writeFailed.getAndSet(false)) dirty = true;
         if (!dirty) return;

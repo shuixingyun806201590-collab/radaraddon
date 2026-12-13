@@ -23,6 +23,7 @@ import org.joml.Quaternionf;
 
 /** Full captured shell, copycat skins, fixed CBC bore elevation and frozen fitting models follow one wreck quaternion. */
 public final class ThrownTurretRenderer extends EntityRenderer<ThrownTurretEntity> {
+    private static final boolean COMPARE=Boolean.getBoolean("radaraddon.compareFrozenBlocks");
     private static final boolean FAST=!Boolean.getBoolean("radaraddon.disableFrozenBlocks")
             && net.minecraftforge.fml.ModList.get().isLoaded("embeddium")
             && java.nio.ByteOrder.nativeOrder()==java.nio.ByteOrder.LITTLE_ENDIAN;
@@ -74,19 +75,23 @@ public final class ThrownTurretRenderer extends EntityRenderer<ThrownTurretEntit
                 data.bakeNs=System.nanoTime()-begin;
                 if(data.mesh==null)LogUtils.getLogger().info("[FrozenMesh] id={} cells={} fallback bakeUs={}",
                         data.renderId,p.cells().size(),data.bakeNs/1000);
+                else LogUtils.getLogger().info("[FrozenMesh] id={} cells={} cachedModels={} fallbackModels={} liveCells={} vertices={} translucentVertices={} bakeUs={}",
+                        data.renderId,p.cells().size(),data.mesh.cachedCells,data.mesh.uncached.size(),data.mesh.live.size(),
+                        data.mesh.vertices,data.mesh.sortedVertices,data.bakeNs/1000);
             }
             // Interleave one original draw and one cached draw, never duplicate a scene.
-            boolean compare=eligible && data.mesh!=null && data.samples<36;
+            boolean compare=COMPARE && eligible && data.mesh!=null && data.samples<36;
             boolean use=eligible && data.mesh!=null && (!compare || (data.samples&1)==1);
             long begin=System.nanoTime();
             if(use)data.mesh.draw(pose.last(),buffers,light);
-            if(!use || !data.entities.isEmpty())
-            for(var cell:p.cells()){
-                if((use && !data.entities.containsKey(cell.pos())) || data.failed.contains(cell.pos()))continue;
+            var cells=use?data.mesh.live:p.cells();
+            for(int i=0;i<cells.size();i++){
+                var cell=cells.get(i);
+                if(!data.failed.isEmpty() && data.failed.contains(cell.pos()))continue;
                 pose.pushPose();
                 try{
                     pose.translate(cell.pos().getX(),cell.pos().getY(),cell.pos().getZ());
-                    if(!use && cell.state().getRenderShape()==RenderShape.MODEL)
+                    if((!use || data.mesh.uncached.contains(cell)) && cell.state().getRenderShape()==RenderShape.MODEL)
                         Minecraft.getInstance().getBlockRenderer().renderSingleBlock(cell.state(),pose,buffers,light,OverlayTexture.NO_OVERLAY,data.models.get(cell.pos()),null);
                     var be=data.entities.get(cell.pos());
                     if(be!=null){
@@ -99,7 +104,8 @@ public final class ThrownTurretRenderer extends EntityRenderer<ThrownTurretEntit
                 }finally{pose.popPose();}
             }
             long elapsed=System.nanoTime()-begin;
-            FrameCostLog.blocks(use,elapsed,p.cells().size());
+            FrameCostLog.blocks(use,elapsed,use?data.mesh.cachedCells:p.cells().size());
+            if(use && !data.mesh.uncached.isEmpty())FrameCostLog.blocks(false,0,data.mesh.uncached.size());
             if(compare){
                 int draw=data.samples++;
                 if(draw>=6)(use?data.cached:data.baseline)[(draw-6)/2]=elapsed;

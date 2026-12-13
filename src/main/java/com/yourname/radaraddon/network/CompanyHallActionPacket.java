@@ -27,7 +27,8 @@ public class CompanyHallActionPacket {
         COMPLETE,
         ABANDON,
         /** STRIKE-1：补领侦察照片（只在尾部追加，按序号编码）。 */
-        STRIKE_PHOTO
+        STRIKE_PHOTO,
+        CLAIM_CAMPAIGN
     }
 
     public final Action action;
@@ -73,6 +74,10 @@ public class CompanyHallActionPacket {
             }
             String msg = switch (pkt.action) {
                 case REFRESH -> pkt.intArg == 1 ? CompanyOps.refreshOffers(player) : null;
+                case CLAIM_CAMPAIGN -> {
+                    var paid = com.yourname.radaraddon.campaign.CampaignRewards.claim(player);
+                    yield "已领 " + paid.money() + " 券 · " + paid.research() + " 研发点";
+                }
                 case STRIKE_PHOTO -> CompanyOps.strikePhoto(player, pkt.targetId);
                 case CREATE -> CompanyOps.create(player, pkt.strArg);
                 case RENAME -> CompanyOps.rename(player, pkt.strArg);
@@ -83,6 +88,10 @@ public class CompanyHallActionPacket {
                 case COMPLETE -> CompanyOps.complete(player, pkt.targetId);
                 case ABANDON -> CompanyOps.abandon(player, pkt.targetId);
             };
+            if (pkt.action == Action.CLAIM_CAMPAIGN) {
+                sync(player, false, msg);
+                return;
+            }
             if (msg != null) {
                 player.displayClientMessage(Component.literal(msg), false);
             }
@@ -104,7 +113,16 @@ public class CompanyHallActionPacket {
     }
 
     public static void sync(ServerPlayer player, boolean withPhotos) {
+        sync(player, withPhotos, "");
+    }
+
+    private static void sync(ServerPlayer player, boolean withPhotos, String feedback) {
         CompanySnapshot snap = CompanySnapshot.build(player);
+        if (!feedback.isEmpty()) {
+            if (snap.pendingMoney > 0) feedback += " · 券未领完，请腾出背包空间";
+            if (snap.pendingRp > 0) feedback += " · 研发点暂存";
+            snap.claimFeedback = feedback;
+        }
         snap.withPhotos = withPhotos;
         RadarAddonNetwork.INSTANCE.send(
                 PacketDistributor.PLAYER.with(() -> player),

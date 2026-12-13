@@ -13,12 +13,7 @@ import com.yourname.radaraddon.campaign.rail.RailGeom;
 import com.yourname.radaraddon.campaign.rail.RailParams;
 import com.yourname.radaraddon.campaign.rail.RailPlanner;
 import com.yourname.radaraddon.campaign.rail.RailTerrain;
-import com.yourname.radaraddon.campaign.road.RoadEdge;
-import com.yourname.radaraddon.campaign.road.RoadGraph;
 import com.yourname.radaraddon.campaign.road.RoadGroundProbe;
-import com.yourname.radaraddon.campaign.road.RoadKind;
-import com.yourname.radaraddon.munition.terrain.AmmoChunkLeases;
-import com.yourname.radaraddon.munition.terrain.LeasePurpose;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
@@ -38,7 +33,7 @@ import java.util.concurrent.CompletableFuture;
 /**
  * RAIL-2 part B (user 11-05 "还要包括对路和铁路的升级 其我们做首都的技术和思想得运用在路和铁路上 比如说主动修改地形等等"): railway lines
  * between the campaign's towns, with {@code rails 1} (on by default since 11-06; cities on too). Each town that stands (BUILT) with a station
- * gets a line to the nearest other such town within LINE_MAX it has none to. A line is planned on the planner's thread from the
+ * gets a line to the nearest unconnected network within LINE_MAX. A line is planned on the planner's thread from the
  * generator's heights (RailPlanner.link: from one station's outer end into the other's, the RAIL-1 earthworks), run virtually against
  * the real blocks a batch of chunks at a time (someone's block: its column kept out and planned again, up to MAX_ATTEMPTS), then
  * frozen (its route saved: the plan is rebuilt from it the same every time) and built like a town's plan (CampaignCityWork: loaded
@@ -48,8 +43,8 @@ import java.util.concurrent.CompletableFuture;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class CampaignRailLines {
     /** How far apart two towns a line joins at most; how often the lines are looked at; how many lines at most. */
-    static final int LINE_MAX = 3500, EVERY = 40, MAX_LINES = 48;
-    static final int MAX_ATTEMPTS = 3, VERIFY_PER_TICK = 6000, BATCH = 96;
+    static final int LINE_MAX = 24000, EVERY = 40, MAX_LINES = 48;
+    static final int MAX_ATTEMPTS = 3, VERIFY_PER_TICK = 6000, BATCH = 1;
     /**
      * The route keeps TOWN_MARGIN off a town's disc but along a station's corridor (CORRIDOR across, CORRIDOR_OUT out from its
      * outer end, which is 2 past the rim); the line's earthworks keep TOWN_KEEP off it (the town writes its station's track out to
@@ -75,11 +70,17 @@ public final class CampaignRailLines {
         List<Long> chunks = new ArrayList<>();
         /** The batch of chunks being run virtually, the chunk of it and the block in that chunk next looked at. */
         int batch, at, in;
-        boolean requested, loaded, blockedSome;
+        boolean requested, blockedSome;
         long since;
         final java.util.Set<Long> blocked = new java.util.HashSet<>();
         int attempts;
         final UUID owner;
+        CampaignCityFarWork remote;
+        CampaignCityFarWork access(ServerLevel level) {
+            if (remote == null) remote = new CampaignCityFarWork(level, 0, 0, 1, owner);
+            return remote;
+        }
+        void release(ServerLevel level) { if (remote != null) remote.release(level); }
 
         Work(int id) {
             this.id = id;
@@ -116,29 +117,40 @@ public final class CampaignRailLines {
             budget -= j.undo(l, budget);
             if (j.size() == 0) RadarAddonMod.LOGGER.info("Campaign rail line {} removed", ln.id);
         }
-        if (!enabled(d) || !d.initialized) return;
+        if (!enabled(d) || !d.initialized || !CampaignConstruction.enabled(l)) {
+            for (Work w : WORK.values()) w.release(l);
+            return;
+        }
         CampaignCityData cd = CampaignCityData.get(l);
         if (l.getGameTime() % EVERY == 0) { stations(l, cd, rd); newLines(l, cd, rd); }
         rd.lines.removeIf(ln -> {                                  // a line not begun whose towns moved or went: dropped
             if (ln.state != CampaignRailData.NONE && ln.state != CampaignRailData.PLANNING || current(cd, rd, ln)) return false;
             Work w = WORK.remove(ln.id);
-            if (w != null) AmmoChunkLeases.release(l, w.owner);
+            if (w != null) w.release(l);
             RadarAddonMod.LOGGER.info("Campaign rails: line {} dropped (town {} or {} no longer stands where it was planned)", ln.id, ln.a, ln.b);
             rd.setDirty();
             return true;
         });
+        if (!CampaignConstruction.hasBudget(l)) {
+            for (Work w : WORK.values()) w.release(l);
+            return;
+        }
+        if (budget == 96 && d.config.get("rail_blocks_tick") == 96 && l.getServer().getAverageTickTime() < 16) budget = 768;
         CampaignRailData.Line busy = null;                         // one line planned or run virtually at a time
         for (CampaignRailData.Line ln : rd.lines) {
             Work w = WORK.get(ln.id);
             if (ln.state == CampaignRailData.PLANNING && w != null && w.phase > 0) { busy = ln; break; }
         }
         for (CampaignRailData.Line ln : rd.lines) {
-            if (ln.state == CampaignRailData.BUILDING) { budget -= build(l, rd, ln, budget); continue; }
+            if (ln.state == CampaignRailData.BUILDING) {
+                build(l, rd, ln, budget);
+                return;
+            }
             if (ln.state != CampaignRailData.NONE && ln.state != CampaignRailData.PLANNING) continue;
             if (busy != null && busy != ln) continue;
             Work w = WORK.computeIfAbsent(ln.id, Work::new);
             prepare(l, d, cd, rd, ln, w);
-            if (w.phase > 0) busy = ln;
+            if (w.phase > 0) return;
         }
     }
 
@@ -196,42 +208,51 @@ public final class CampaignRailLines {
         RadarAddonMod.LOGGER.info("Campaign rails: town {}'s station ends at {},{} level {} heading {}", k, s.x, s.z, s.y, s.h);
     }
 
-    /** Each built town with a station gets a line to the nearest other such town within LINE_MAX it has none to (one a look). */
-    private static void newLines(ServerLevel l, CampaignCityData cd, CampaignRailData rd) {
-        if (rd.lines.size() >= MAX_LINES) return;
-        for (int a = 0; a < CampaignCityData.SLOTS; a++) {
-            if (cd.state[a] != CampaignCityData.BUILT) continue;
-            CampaignRailData.Station sa = rd.station(a, cd.x[a], cd.z[a]);
-            if (sa == null) continue;
-            int best = -1;
-            double bd = LINE_MAX;
-            for (int b = 0; b < CampaignCityData.SLOTS; b++) {
-                if (b == a || cd.state[b] != CampaignCityData.BUILT) continue;
-                CampaignRailData.Station sb = rd.station(b, cd.x[b], cd.z[b]);
-                if (sb == null) continue;
-                double dd = Math.hypot(sb.x - sa.x, sb.z - sa.z);
-                if (dd < bd) { bd = dd; best = b; }
-            }
-            if (best < 0) continue;
-            CampaignRailData.Station sb = rd.station(best, cd.x[best], cd.z[best]);
-            if (rd.linked(sa, sb)) continue;
-            CampaignRailData.Line ln = new CampaignRailData.Line();
-            ln.id = rd.nextId++;
-            ln.a = a; ln.b = best;
-            ln.ends = new int[]{sa.x, sa.y, sa.z, sa.h, sb.x, sb.y, sb.z, sb.h};
-            rd.lines.add(ln);
-            rd.setDirty();
-            RadarAddonMod.LOGGER.info("Campaign rails: line {} from town {} to town {} ({} apart)", ln.id, a, best, (int) bd);
-            return;
-        }
+    static void completed(ServerLevel l, CampaignCityData cd, int slot, CityStation station) {
+        CampaignRailData rd = CampaignRailData.get(l);
+        if (rd.station(slot,cd.x[slot],cd.z[slot]) == null) record(rd,cd,slot,station);
     }
 
-    // ------------------------------------------------------------------ planning and the virtual run
+    // Join different connected components. A failed or explicitly undone pair stays excluded.
+    private static void newLines(ServerLevel l, CampaignCityData cd, CampaignRailData rd) {
+        if (rd.lines.size() >= MAX_LINES) return;
+        int n = CampaignCityData.SLOTS;
+        int[] group = new int[n];
+        for (int i=0; i<n; i++) group[i]=i;
+        for (var line : rd.lines) {
+            if (line.state == CampaignRailData.UNDONE || line.state == CampaignRailData.FAILED || !current(cd,rd,line)) continue;
+            int from=group[line.b], to=group[line.a];
+            for (int i=0; i<n; i++) if (group[i]==from) group[i]=to;
+        }
+        int a=-1, b=-1;
+        double best=LINE_MAX;
+        for (int i=0; i<n; i++) {
+            if (cd.state[i]!=CampaignCityData.BUILT) continue;
+            var start=rd.station(i,cd.x[i],cd.z[i]);
+            if(start==null) continue;
+            for(int j=i+1; j<n; j++) {
+                if(group[i]==group[j] || cd.state[j]!=CampaignCityData.BUILT) continue;
+                var end=rd.station(j,cd.x[j],cd.z[j]);
+                if(end==null || rd.linked(start,end)) continue;
+                double distance=Math.hypot(start.x-end.x,start.z-end.z);
+                if(distance<best) { a=i; b=j; best=distance; }
+            }
+        }
+        if(a<0) return;
+        var sa=rd.stations.get(a);
+        var sb=rd.stations.get(b);
+        CampaignRailData.Line ln = new CampaignRailData.Line();
+        ln.id = rd.nextId++;
+        ln.a = a; ln.b = b;
+        ln.ends = new int[]{sa.x, sa.y, sa.z, sa.h, sb.x, sb.y, sb.z, sb.h};
+        rd.lines.add(ln);
+        rd.setDirty();
+        RadarAddonMod.LOGGER.info("Campaign rails: line {} from town {} to town {} ({} apart)", ln.id, a, b, (int) best);
+    }
 
     private static void prepare(ServerLevel l, CampaignSavedData d, CampaignCityData cd, CampaignRailData rd, CampaignRailData.Line ln, Work w) {
         switch (w.phase) {
             case 0 -> {
-                if (!near(l, ln.ends[0], ln.ends[2], 600) && !near(l, ln.ends[4], ln.ends[6], 600) && !nearLine(l, ln)) return;   // planned when a player is near either end
                 ln.state = CampaignRailData.PLANNING;
                 w.future = plan(l, d, cd, rd, ln, w.blocked);
                 w.phase = 1;
@@ -243,11 +264,11 @@ public final class CampaignRailLines {
                 w.future = null;
                 if (got[0] == null) { fail(l, rd, ln, "没有能走的线（" + got[2] + "）"); return; }
                 w.build = (RailBuild) got[0];
-                w.plan = (CityPlan) got[1];
+                w.plan = ((CampaignCityWork.Index) got[1]).plan;
                 w.work = new CampaignCityWork();
-                w.work.unpack(w.plan);                                // the plan's blocks by chunk: run virtually, then built
-                w.chunks = new ArrayList<>(chunksOf(w.plan));         // along the line (the plan's own order), a batch at a time
-                w.batch = 0; w.at = 0; w.in = 0; w.requested = false; w.loaded = false; w.blockedSome = false;
+                w.work.install((CampaignCityWork.Index) got[1]);
+                w.chunks = new ArrayList<>(w.work.order);         // along the line (the plan's own order), a batch at a time
+                w.batch = 0; w.at = 0; w.in = 0; w.requested = false; w.blockedSome = false;
                 w.phase = 2;
             }
             case 2 -> verify(l, rd, ln, w);
@@ -261,7 +282,9 @@ public final class CampaignRailLines {
      * that route again on the generator's own height of every column ({@link #exactTerrain}: what a restart builds them on again).
      */
     private static CompletableFuture<Object[]> plan(ServerLevel l, CampaignSavedData d, CampaignCityData cd, CampaignRailData rd, CampaignRailData.Line ln, java.util.Set<Long> blocked) {
-        RailTerrain coarse = terrain(l, CampaignCities.genTerrain(l), d, cd, ln, blocked), fine = terrain(l, exactTerrain(l), d, cd, ln, blocked);
+        CampaignRailRoads roads = new CampaignRailRoads(l);
+        RailTerrain coarse = terrain(l, CampaignCities.genTerrain(l), d, cd, ln, blocked, roads);
+        RailTerrain fine = terrain(l, exactTerrain(l), d, cd, ln, blocked, roads);
         int[] e = ln.ends;
         CityRailLine.Keep keep = keepOut(cd);
         return CompletableFuture.supplyAsync(() -> {
@@ -274,7 +297,7 @@ public final class CampaignRailLines {
             b.expanded = route.expanded;
             b.log.addAll(route.log);
             b.log.add(String.format(java.util.Locale.ROOT, "earthworks on every column's own height: %d ms, viaduct %d, tunnel %d, crossings %d", (System.nanoTime() - t0) / 1_000_000, b.viaduct, b.tunnel, b.crossings));
-            return new Object[]{b, CityRailLine.plan(b, CityStation.TRACK_BLOCK, keep), ""};
+            return indexed(b,keep);
         }, CampaignCityBuild.pool());
     }
 
@@ -306,6 +329,7 @@ public final class CampaignRailLines {
         p.flatCrossings = true;   // CITY-28: a level crossing level over the road's paving, else a bridge over it
         p.overbridge = true;
         p.greed = 1.5;
+        p.trunkWeight = 1.5;
         return p;
     }
 
@@ -321,42 +345,24 @@ public final class CampaignRailLines {
      * stations' corridors out from the two ends, near campaign nodes and where the virtual run met someone's block; the roads'
      * paving (a level crossing on it, else a bridge over it; a road's own bridge blocked).
      */
-    private static RailTerrain terrain(ServerLevel l, CityTerrain g, CampaignSavedData d, CampaignCityData cd, CampaignRailData.Line ln, java.util.Set<Long> blocked) {
+    private static RailTerrain terrain(ServerLevel l, CityTerrain g, CampaignSavedData d, CampaignCityData cd, CampaignRailData.Line ln, java.util.Set<Long> blocked, CampaignRailRoads roads) {
         List<int[]> towns = new ArrayList<>();
         for (int k = 0; k < CampaignCityData.SLOTS; k++) if (cd.vertex(k)) towns.add(new int[]{cd.x[k], cd.z[k], cd.radius[k] + TOWN_MARGIN});
         List<double[]> nodes = new ArrayList<>();
         for (CampaignNode n : d.nodes.values()) if (!n.disabled && Double.isFinite(n.pos.lengthSqr())) nodes.add(new double[]{n.pos.x, n.pos.z});
-        Map<Long, Integer> road = new HashMap<>();
-        java.util.Set<Long> roadBridge = new java.util.HashSet<>();
-        int hard = CampaignRoads.PARAMS.halfWidth + CampaignRoads.PARAMS.shoulders();
-        for (RoadGraph rg : CampaignRoadData.get(l).graphs) {
-            if (rg == null) continue;
-            for (RoadEdge e : rg.edges) {
-                if (!e.usable()) continue;
-                for (int i = 0; i < e.px.length; i++) {
-                    if (!RoadKind.built(e.kind[i])) continue;
-                    for (int dx = -hard; dx <= hard; dx++)
-                        for (int dz = -hard; dz <= hard; dz++) {
-                            if (dx * dx + dz * dz > hard * hard) continue;
-                            long c = CityPlan.cell(e.px[i] + dx, e.pz[i] + dz);
-                            if (RoadKind.elevated(e.kind[i])) roadBridge.add(c); else road.merge(c, e.py[i] - 1, Math::max);
-                        }
-                }
-            }
-        }
         java.util.Set<Long> keep = new java.util.HashSet<>(blocked);
         int[] e = ln.ends;
         return new RailTerrain() {
             @Override public int ground(int x, int z) { return g.ground(x, z); }
             @Override public int water(int x, int z) { return g.water(x, z); }
             @Override public boolean blocked(int x, int z) {
-                if (keep.contains(CityPlan.cell(x, z)) || roadBridge.contains(CityPlan.cell(x, z))) return true;
+                if (keep.contains(CityPlan.cell(x, z)) || roads.elevated(x,z)) return true;
                 if (corridor(x, z, e[0], e[2], e[3]) || corridor(x, z, e[4], e[6], e[7])) return false;
                 for (int[] q : towns) if (Math.hypot(x - q[0], z - q[1]) < q[2]) return true;
                 for (double[] q : nodes) if (Math.hypot(x - q[0], z - q[1]) < 64) return true;
                 return false;
             }
-            @Override public int road(int x, int z) { Integer y = road.get(CityPlan.cell(x, z)); return y == null ? Integer.MIN_VALUE : y; }
+            @Override public int road(int x, int z) { return roads.height(x,z); }
         };
     }
 
@@ -367,10 +373,9 @@ public final class CampaignRailLines {
         return along >= -1 && along <= CORRIDOR_OUT && across <= CORRIDOR;
     }
 
-    private static java.util.Set<Long> chunksOf(CityPlan p) {
-        java.util.Set<Long> out = new java.util.LinkedHashSet<>();
-        p.forEach((x, y, z, id) -> out.add(ChunkPos.asLong(x >> 4, z >> 4)));
-        return out;
+    private static Object[] indexed(RailBuild b, CityRailLine.Keep keep) {
+        var plan = CityRailLine.plan(b, CityStation.TRACK_BLOCK, keep);
+        return new Object[]{b, new CampaignCityWork.Index(plan), ""};
     }
 
     /**
@@ -380,19 +385,14 @@ public final class CampaignRailLines {
     private static void verify(ServerLevel l, CampaignRailData rd, CampaignRailData.Line ln, Work w) {
         if (w.batch * BATCH < w.chunks.size()) {
             List<Long> batch = w.chunks.subList(w.batch * BATCH, Math.min(w.chunks.size(), (w.batch + 1) * BATCH));
-            if (!w.requested || l.getGameTime() % 20 == 0) {
-                for (long c : batch) AmmoChunkLeases.request(l, w.owner, new ChunkPos(ChunkPos.getX(c), ChunkPos.getZ(c)), LeasePurpose.PREPARATION, 1);
+            long key = batch.get(0);
+            if (!w.access(l).claim(l, key)) {
                 if (!w.requested) { w.requested = true; w.since = l.getGameTime(); }
-            }
-            if (!w.loaded) {
-                boolean ready = true;
-                for (long c : batch) if (l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)) == null) { ready = false; break; }
-                if (!ready) {
-                    if (l.getGameTime() - w.since > 6000) { AmmoChunkLeases.release(l, w.owner); reset(rd, ln, w, "区块 5 分钟没加载上，稍后再来"); }
-                    return;
+                if (l.getGameTime() - w.since > 6000) {
+                    w.release(l);
+                    reset(rd, ln, w, "沿线区块暂不可用，稍后重试");
                 }
-                w.loaded = true;
-                w.at = 0; w.in = 0;
+                return;
             }
             CampaignCityWork cw = w.work;
             CampaignRoadGround ground = new CampaignRoadGround(l);
@@ -411,8 +411,8 @@ public final class CampaignRailLines {
                     if (!CampaignRoads.placedByRoads(l, pos, cur)) w.blockedSome |= w.blocked.add(CityPlan.cell(x, z));
                 }
             }
-            AmmoChunkLeases.release(l, w.owner);
-            w.batch++; w.at = 0; w.in = 0; w.requested = false; w.loaded = false;
+            w.release(l);
+            w.batch++; w.at = 0; w.in = 0; w.requested = false;
             return;
         }
         if (w.blockedSome) {
@@ -437,7 +437,7 @@ public final class CampaignRailLines {
 
     private static void fail(ServerLevel l, CampaignRailData rd, CampaignRailData.Line ln, String why) {
         Work w = WORK.get(ln.id);
-        if (w != null) AmmoChunkLeases.release(l, w.owner);
+        if (w != null) w.release(l);
         ln.state = CampaignRailData.FAILED;
         ln.why = why;
         rd.setDirty();
@@ -446,7 +446,7 @@ public final class CampaignRailLines {
     }
 
     private static void reset(CampaignRailData rd, CampaignRailData.Line ln, Work w, String why) {
-        w.phase = 0; w.plan = null; w.build = null; w.work = null; w.requested = false; w.loaded = false; w.batch = 0; w.at = 0; w.in = 0;
+        w.phase = 0; w.plan = null; w.build = null; w.work = null; w.requested = false; w.batch = 0; w.at = 0; w.in = 0;
         ln.state = CampaignRailData.NONE;
         ln.why = why;
         rd.setDirty();
@@ -463,25 +463,35 @@ public final class CampaignRailLines {
                 CampaignCityData cd = CampaignCityData.get(l);
                 java.util.Set<Long> blocked = new java.util.HashSet<>();
                 for (long c : ln.blocked) blocked.add(c);
-                RailTerrain t = terrain(l, exactTerrain(l), d, cd, ln, blocked);
+                RailTerrain t = terrain(l, exactTerrain(l), d, cd, ln, blocked, new CampaignRailRoads(l));
                 List<int[]> nodes = ln.route();
                 CityRailLine.Keep keep = keepOut(cd);
                 w.future = CompletableFuture.supplyAsync(() -> {
                     RailBuild b = new RailPlanner(t, params(), null).buildLevelled(nodes);
-                    return new Object[]{b, CityRailLine.plan(b, CityStation.TRACK_BLOCK, keep), ""};
+                    return indexed(b,keep);
                 }, CampaignCityBuild.pool());
                 return 0;
             }
             if (!w.future.isDone()) return 0;
-            try { Object[] got = w.future.get(); w.build = (RailBuild) got[0]; w.plan = (CityPlan) got[1]; } catch (Exception ex) { RadarAddonMod.LOGGER.warn("Campaign rails: line {} could not be rebuilt: {}", ln.id, ex.toString()); w.future = null; return 0; }
+            try {
+                Object[] got = w.future.get();
+                w.build = (RailBuild) got[0];
+                var index = (CampaignCityWork.Index) got[1];
+                w.plan = index.plan;
+                w.work = new CampaignCityWork();
+                w.work.install(index);
+            } catch (Exception ex) {
+                RadarAddonMod.LOGGER.warn("Campaign rails: line {} could not be rebuilt: {}", ln.id, ex.toString());
+                w.future = null;
+                return 0;
+            }
             w.future = null;
-            w.work = new CampaignCityWork();
-            w.work.unpack(w.plan);
             w.phase = 5;
         }
         CampaignCityWork cw = w.work;
         long now = l.getGameTime();
-        if (now - cw.orderedAt >= 20) {
+        if (cw.orderedAt == Long.MIN_VALUE || now - cw.orderedAt >= 100) {
+            cw.order.removeIf(ln.done::contains);
             cw.order.sort(java.util.Comparator.comparingDouble(c -> nearest(l, ChunkPos.getX(c) * 16 + 8, ChunkPos.getZ(c) * 16 + 8)));
             cw.orderedAt = now;
         }
@@ -492,13 +502,23 @@ public final class CampaignRailLines {
         long t0 = System.nanoTime();
         for (long c : cw.order) {
             if (written >= budget || System.nanoTime() - t0 > TICK_NANOS) break;
-            if (ln.done.contains(c) || l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)) == null) continue;
-            if (nearest(l, ChunkPos.getX(c) * 16 + 8, ChunkPos.getZ(c) * 16 + 8) > 256) break;   // near a player only (the order is nearest first)
-            written += cw.write(l, j, ground, c, budget - written, id -> CampaignCityBuild.state(cw.plan.palette.get(id)), done, ln.done);
-            if (done[0]) { ln.done.add(c); rd.setDirty(); cw.reshape(l, c, ln.done); }
+            if (ln.done.contains(c)) continue;
+            if (!w.access(l).claim(l,c)) break;
+            written += cw.write(l, j, ground, c, budget - written, cw::state, done, ln.done);
+            if (done[0]) {
+                ln.done.add(c);
+                rd.setDirty();
+                cw.reshape(l, c, ln.done);
+                CampaignFarPreparation.changed(l,ChunkPos.getX(c),ChunkPos.getZ(c));
+                w.release(l);
+            }
+            break;
         }
-        int left = cw.plan.railCurves.isEmpty() ? 0 : cw.curves(l, ln.done);
+        int left = cw.plan.railCurves.size() - cw.curvesDone.size();
+        if (left > 0 && ln.done.size() >= cw.byChunk.size())
+            left = w.access(l).curves(l,cw,ln.done,true);
         if (ln.done.size() >= cw.byChunk.size() && left == 0) {
+            w.release(l);
             ln.state = CampaignRailData.BUILT;
             rd.setDirty();
             WORK.remove(ln.id);
@@ -545,18 +565,19 @@ public final class CampaignRailLines {
     static String status(ServerLevel l) {
         CampaignRailData rd = CampaignRailData.get(l);
         StringBuilder sb = new StringBuilder();
+        sb.append("车站 ").append(rd.stations.size()).append(" 座，线路 ").append(rd.lines.size()).append(" 条\n");
         if (!enabled(CampaignSavedData.get(l))) sb.append("城际铁路未开启（/campaign config rails 1，城镇也要开）\n");
         for (CampaignRailData.Line ln : rd.lines) {
             sb.append("铁路").append(ln.id).append("：城").append(ln.a).append(" — 城").append(ln.b).append(' ').append(CampaignRailData.STATES[Math.min(ln.state, CampaignRailData.STATES.length - 1)]);
             Work w = WORK.get(ln.id);
             if (w != null && ln.state == CampaignRailData.PLANNING) sb.append(w.phase == 1 ? " 定线中" : w.phase == 2 ? " 虚拟施工 第" + (w.batch + 1) + "批" : "");
             if (w != null && w.work != null && ln.state == CampaignRailData.BUILDING) sb.append(" 区块 ").append(ln.done.size()).append('/').append(w.work.byChunk.size());
-            if (ln.state == CampaignRailData.NONE) sb.append(" 等人走近任一头");
+            if (ln.state == CampaignRailData.NONE) sb.append(" 等待后台施工");
             if (!ln.why.isEmpty() && ln.state != CampaignRailData.BUILT) sb.append("（").append(ln.why).append("）");
             if (ln.state == CampaignRailData.UNDONE && journal(l, ln.id).size() > 0) sb.append(" 拆除中 还剩 ").append(journal(l, ln.id).size()).append(" 格");
             sb.append('\n');
         }
-        if (rd.lines.isEmpty()) sb.append("还没有铁路（两座有车站的城都建成后自动连）\n");
+        if (rd.lines.isEmpty()) sb.append("还没有铁路（两座有车站的城都建成后自动连，最大站距 24000 格）\n");
         return sb.toString();
     }
 
@@ -565,7 +586,7 @@ public final class CampaignRailLines {
         CampaignRailData.Line ln = rd.line(id);
         if (ln == null || ln.state == CampaignRailData.UNDONE) return "没有铁路 " + id;
         Work w = WORK.remove(id);
-        if (w != null) AmmoChunkLeases.release(l, w.owner);
+        if (w != null) w.release(l);
         ln.state = CampaignRailData.UNDONE;
         ln.why = "已拆除，这两座城不再自动连";
         rd.setDirty();

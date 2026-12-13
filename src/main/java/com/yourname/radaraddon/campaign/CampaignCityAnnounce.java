@@ -43,7 +43,7 @@ final class CampaignCityAnnounce {
             IN.put(id, at);
             if (who[0].isEmpty()) continue;
             pl.connection.send(new ClientboundSetTitlesAnimationPacket(10, 60, 20));
-            pl.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(CityIdentity.zh(who[1], who[2], cd.radius[at] >= CityParams.CAPITAL_SAVED)).withStyle(ChatFormatting.GRAY)));
+            pl.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(CityIdentity.zh(who[1], who[2], CityParams.capitalRadius(cd.radius[at]))).withStyle(ChatFormatting.GRAY)));
             pl.connection.send(new ClientboundSetTitleTextPacket(Component.literal(who[0]).withStyle(ChatFormatting.GOLD)));
         }
     }

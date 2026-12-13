@@ -73,7 +73,9 @@ public class CompanyHallScreen extends Screen {
     private int briefingX, briefingY, briefingW, briefingH;
 
     private RadarGuiTheme.LobbySlantButton railTalk, railTech, railFactory, railNews, railContracts, railOperations, railRoulette;
-    private Button btnRefresh, btnBack;
+    private Button btnRefresh, btnBack, btnCampaign;
+    private String claimFeedback = "";
+    private int feedbackTicks;
     private Button btnFund, btnFundRp, btnFundItems, btnDeliver, btnMake, btnTake, btnFactoryAll;
     private Button btnAccept, btnClaim, btnAbandon, btnNewOffers, btnPhoto, btnPhotoBig;
     private int contractTick;
@@ -86,6 +88,10 @@ public class CompanyHallScreen extends Screen {
 
     public void applySnapshot(CompanySnapshot s) {
         this.snap = s == null ? new CompanySnapshot() : s;
+        if (!snap.claimFeedback.isEmpty()) {
+            claimFeedback = snap.claimFeedback;
+            feedbackTicks = 80;
+        }
         for (CompanyContract c : snap.contracts) {
             if (c.strike != null && c.strike.photo != null && c.strike.photo.length > 0) ReconPhotoTextures.remember(c.id, c.strike.photo);
         }
@@ -230,6 +236,7 @@ public class CompanyHallScreen extends Screen {
         removeIfPresent(btnAccept);
         removeIfPresent(btnClaim);
         removeIfPresent(btnAbandon);
+        removeIfPresent(btnCampaign);
         removeIfPresent(btnNewOffers);
         removeIfPresent(btnPhoto);
         removeIfPresent(btnPhotoBig);
@@ -274,6 +281,9 @@ public class CompanyHallScreen extends Screen {
                 CompanyContract c = selectedContractObj();
                 if (c != null) RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.ABANDON, c.id, 0, ""));
             }));
+            btnCampaign = addRenderableWidget(new RadarGuiTheme.PrimaryButton(panelX,
+                    RadarGuiTheme.letterboxH(height) + 8, 90, 18, Component.literal("领取战役奖励"),
+                    b -> RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.CLAIM_CAMPAIGN, null, 0, ""))));
             btnNewOffers = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 172, y, 64, 16, Component.literal("刷新合同"),
                     b -> RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.REFRESH, null, 1, ""))));
             btnPhoto = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 240, y, 64, 16, Component.literal("补领照片"), b -> {
@@ -332,6 +342,7 @@ public class CompanyHallScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        if (feedbackTicks > 0) feedbackTicks--;
         if (tab == Tab.CONTRACTS) {
             // 合同页每 2 秒轻量同步（不带照片字节）：倒计时、已投当量、精度
             if (++contractTick >= 40) {
@@ -392,8 +403,13 @@ public class CompanyHallScreen extends Screen {
         } else {
             int chipRight = width - 16;
             int chipY = topBar + 4;
-            chipRight -= RadarGuiTheme.drawResourceChip(g, font, "研发点 ", String.valueOf(tech.walletRp), chipRight, chipY);
-            RadarGuiTheme.drawResourceChip(g, font, "绿宝石券 ", String.valueOf(tech.walletCheque), chipRight, chipY);
+            boolean contracts = tab == Tab.CONTRACTS;
+            boolean compact = contracts && width < 410;
+            chipRight -= RadarGuiTheme.drawResourceChip(g, font, compact ? "研 " : "研发点 ",
+                    String.valueOf(contracts ? snap.walletRp : tech.walletRp), chipRight, chipY);
+            chipRight -= RadarGuiTheme.drawResourceChip(g, font, compact ? "券 " : "绿宝石券 ",
+                    String.valueOf(contracts ? snap.chequePoints : tech.walletCheque), chipRight, chipY);
+            if (contracts) renderCampaignBalance(chipRight);
             String en = tab == Tab.FACTORY ? "FACTORY  //  PRODUCTION" : tab == Tab.CONTRACTS ? "CONTRACTS  //  ORDERS" : "WORLD TECH  //  TREE";
             String zh = tab == Tab.FACTORY ? "制造序列" : tab == Tab.CONTRACTS ? "合同板" : "全服科技";
             RadarGuiTheme.drawEpicPanel(g, panelX, panelY, panelW, panelH, en, zh, font);
@@ -408,6 +424,24 @@ public class CompanyHallScreen extends Screen {
             }
         }
         super.render(g, mx, my, pt);
+        if (tab == Tab.CONTRACTS && btnCampaign.isHovered()) {
+            String detail = "战役待领  " + snap.pendingMoney + " 券 · " + snap.pendingRp + " 研发点";
+            if (feedbackTicks > 0) detail += "\n" + claimFeedback;
+            g.renderTooltip(font, font.split(Component.literal(detail), Math.min(210, width - 32)), mx, my);
+        }
+    }
+
+    private void renderCampaignBalance(int right) {
+        btnCampaign.active = snap.pendingMoney > 0 || snap.pendingRp > 0;
+        String balance = snap.pendingMoney + " 券 · " + snap.pendingRp + " 研发点";
+        String summary = btnCampaign.active ? "领取战役奖励   " + balance : "暂无战役奖励";
+        String label = feedbackTicks > 0 ? claimFeedback : summary;
+        int space = right - panelX - 4;
+        if (font.width(label) + 16 > space) label = summary;
+        if (font.width(label) + 16 > space) label = btnCampaign.active ? "领取战役奖励" : "暂无奖励";
+        if (font.width(label) + 16 > space) label = btnCampaign.active ? "领取" : "无奖励";
+        btnCampaign.setWidth(Math.min(Math.max(40, space), font.width(label) + 16));
+        btnCampaign.setMessage(Component.literal(label));
     }
 
     private void renderHomeChrome(GuiGraphics g) {

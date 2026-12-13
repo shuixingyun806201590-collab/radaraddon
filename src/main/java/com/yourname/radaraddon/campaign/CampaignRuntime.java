@@ -49,7 +49,7 @@ public final class CampaignRuntime {
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.prepare(l);
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.drain(l);
         if(!d.initialized)initialize(l,d);
-        if(CampaignPacTest.prepare(l,d)){CampaignRewards.deliver(l,d);return;}
+        if(CampaignPacTest.prepare(l,d))return;
         long t=System.nanoTime();
         CampaignCombat.tick(l,d);t=CampaignBudget.mark(CampaignBudget.COMBAT,t);CampaignThreats.tick(l,d);t=CampaignBudget.mark(CampaignBudget.THREATS,t);boolean moved=false;
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
@@ -89,7 +89,6 @@ public final class CampaignRuntime {
         CampaignBodies.schedule(l,d);t=CampaignBudget.mark(CampaignBudget.SCHEDULE,t);
         CampaignIntel.tick(l,d);t=CampaignBudget.mark(CampaignBudget.INTEL,t);
         if(!CampaignPacTest.active(d))CampaignRaids.tick(l,d);t=CampaignBudget.mark(CampaignBudget.RAIDS,t);
-        CampaignRewards.deliver(l,d);t=CampaignBudget.mark(CampaignBudget.REWARDS,t);
         CampaignPoolWarm.tick(l,d);CampaignBudget.mark(CampaignBudget.POOL,t);
         d.prune();
         // Moving units, live battles and node state changes persist; an idle campaign only persists its clock once a minute.

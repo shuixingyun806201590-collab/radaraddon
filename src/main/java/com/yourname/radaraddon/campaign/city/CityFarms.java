@@ -81,6 +81,7 @@ public final class CityFarms {
                 if (dist[c] < GAP || dist[c] == Integer.MAX_VALUE) continue;
                 double d = Math.hypot(x - cx, z - cz), a = Math.atan2(z - cz, x - cx);
                 double w = 0.5 + 0.25 * Math.cos(3 * a + wave[0]) + 0.15 * Math.cos(5 * a + wave[1]) + 0.1 * Math.cos(9 * a + wave[2]);
+                if (r >= CityParams.TOWN_RADIUS && d > r - 6) continue; // future roads can skirt the town before their routes are known
                 if (d > r + OUT * (0.3 + 0.7 * w)) continue;          // the outer limit wavers: R + 7 to R + 24
                 int g = u.ground(x, z), l = s.at(x, z);
                 if (u.water(x, z) > g || u.blocked(x, z) || (l != Integer.MIN_VALUE && l != g)) continue;

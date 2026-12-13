@@ -5,9 +5,11 @@
 
 ## 当前任务与范围
 - Codex 伞兵 2a3ee0546 含 00809e131、681054870，候选 parasquad-20261214-014716 SHA 8BAF3D77，游戏中未覆盖。/radar_para airdrop 12，落地集结转友军，FsPara 分开计数，12/人 32/服；步兵 16407、NPC 跳伞 78、两骨架服装校验通过，待实测。
+- Codex [帧稳](工作经验/lessons/render-pacing.md) 326e89f9acf1 已覆盖海猴 4BE23BD0，旧包 4ED2F976 已备份，实机待验。
+- Codex integrate-track-20261213 [混合材质缓存](工作经验/lessons/mixed-frozen.md) c21a39eb2d60 含扩城与快照修复，已覆盖海猴 4ED2F976，实机待验。
 - Codex 00809e131 已推，Xaero 复用战略分区，摩托化 IFV8 改双槽独立补员，旧 ifvIssued 阻断重下单。/campaign siege status 看虚实。4495 回归及 MotorRosterChecks 通过。候选 ifvcity-20261214-011339 SHA 66340BDC，游戏运行中未覆盖，部署以 deploy-log 为准。
 - Codex 队包 948dddd45 已和城区 428974c35 一起安装至海猴 5AC3C548。主世界扳手 30 秒、直属阵亡每 30 秒补 1、绑定临时复活点。补齐离线依赖，16403 项通过；需实机确认交互和重生。[队包](docs/ai/tasks/2026-12-14-squad-camp.md)
-- Codex urban [步坦](docs/ai/tasks/2026-12-13-urban.md) integrate-urban-20261213@59a8044760a2 已推。步兵识别支援车，含 ffd7a0875、106eb701a。用户要求只留候选 E670EADC，海猴仍 bff6ad86d601 / 9F4AF352，实机待验。
+- Codex urban [步坦/合同](docs/ai/tasks/2026-12-13-urban.md) integrate-urban-20261213@d66d382df1c8 主386。战役奖励改合同页自领，含 59a804476、0f9eef189。用户只留候选 4ADA1F17，海猴仍 bff6ad86d601，实机待验。
 - Codex 9577cdb45 已覆盖海猴 0320B7DD，含 4ac0291c3 GPU、随机残骸、摩托化攻城每计划一辆 IFV8、支援事件提示；旧日志 8605 仅证明已呼叫，载具实体化与效果待验。
 - Codex 残骸伪装材质 e38a7f616 已部署 FC8E1E1C。回放材质适配与 [debris-skin] 两端探针，旧版 latest.log 16543/16544 只证明复制与分离成功。实机待验。
 - Codex 残骸外观与车体交接 b0d95cd7c 已覆盖海猴 2A84263E，物理 653 项通过。实机待验：新生成残骸材质/亮度、30 秒烟雾、原 VS 回收，见 virtual-render-dirty.md。
@@ -34,6 +36,7 @@
 - 【源码审查通过，占用释放】L/F吊舱固定激光点 / GPT 230481cf11d2：12-13 03:34–04:03 UTC+8，feat/eo-laser-hold-20261213自542704c8；17生产文件74f9fdef已推，[PR48](https://github.com/shuixingyun806201590-collab/radaraddon/pull/48)，[卡](docs/ai/tasks/2026-12-13-eo-flight-overlay.md)第10段。真实同机吊舱、F世界定点、逐tick机械角/5km撤源、退出T/I续照与跨adapter旧nonce拒绝。客户端350、运行时51+93、几何336通过；laser_path_review独立重跑及25类联合23项通过，17远端blob一致。整包环境原阻塞，无新jar/部署；保留PR46运镜。仅本卡光电范围占用释放。
 - Codex 大陆城镇 d5d569362 已部署 ED94F7A1，待实机 [任务卡](docs/ai/tasks/2026-12-12-town-fill.md)
 - Codex 战略计划 P1/P2 1cde989d2 已部署 CAD1A513，campaign 14，待实机 [任务卡](docs/ai/tasks/2026-12-12-operations.md)
+- Codex / integrate-track-20261213 [扩城、道路避让、铁路](docs/ai/tasks/2026-12-14-city-scale.md)，已随 c21a39eb2d60 覆盖海猴。
 - Codex / integrate-track-20261213 [履带与上传](docs/ai/tasks/2026-12-13-track-mesh.md) [残骸显存缓存](docs/ai/tasks/2026-12-13-frozen-mesh.md) 4ac0291c3 已覆盖。[施工记录读取](docs/ai/tasks/2026-12-14-journal-load.md) 实机 17 次中位 20 ms。[布局快照](工作经验/lessons/layout-snapshot.md) b31095d74 并发回归通过，原档待验。
 - 【源码审查通过，占用释放】大陆地表/水系v3 / GPT 20230d39fc63：12-12 19:59 UTC+8开始，源码f2ee1da5dabf已推，[PR43](https://github.com/shuixingyun806201590-collab/radaraddon/pull/43)；[卡](docs/ai/tasks/2026-12-12-continent-hydrology-v3.md)。土墙/露天洞、大江/雪山湖/巨湖、树木村庄避水；23生产blob远端复核一致，49真源编译、原生专项/Mixin过。本机 bc22010b5 已覆盖海猴，隔离实机湖心及河道采样通过，旧v2不迁移。仅本任务continent、对应Mixin和DhGroundContinent占用释放。
 - Codex 单大陆公路分段开放 865fd4075 已部署 8396275F，待实机 [任务卡](docs/ai/tasks/2026-12-12-road-first.md)

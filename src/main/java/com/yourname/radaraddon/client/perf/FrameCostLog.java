@@ -16,8 +16,18 @@ public final class FrameCostLog {
     private static final int[] bins=new int[1001];
     private static final AtomicLong longestTick=new AtomicLong();
     private static long tickStart, last, elapsed, worst, blockNs, uploadNs, uploadBytes, streamBytes, streamNs;
-    private static int frames,slow,hit,miss,streamDraws,streamBusy;
+    private static int frames,slow,hit,miss,streamDraws,streamBusy,largeStreams;
+    private static long lightNs, lightPeak;
+    private static int lightQueue, lightYields, pacedFrames, guiFrames;
     private static Object world;
+
+    public static void light(long ns,int size,boolean deferred){
+        if(last==0)return;
+        lightNs+=ns;
+        lightPeak=Math.max(lightPeak,ns);
+        lightQueue=Math.max(lightQueue,size);
+        if(deferred)lightYields++;
+    }
     private FrameCostLog(){}
 
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent e){
@@ -39,6 +49,7 @@ public final class FrameCostLog {
         if(stream){streamDraws++;streamBytes+=bytes;streamNs+=ns;}
         else {uploadBytes+=bytes;uploadNs+=ns;}
     }
+    public static void largeStream(){if(last!=0)largeStreams++;}
     public static void busy(){if(last!=0)streamBusy++;}
 
     @SubscribeEvent public static void frame(TickEvent.RenderTickEvent e){
@@ -46,7 +57,7 @@ public final class FrameCostLog {
         Minecraft mc=Minecraft.getInstance();
         FrozenBlockGpu.collect(mc.level==null);
         if(OFF)return;
-        if(mc.level==null || mc.player==null || mc.screen!=null || !mc.isWindowActive() || mc.isPaused()){
+        if(mc.level==null || mc.player==null || !mc.isWindowActive() || mc.isPaused()){
             if(last!=0){reset();last=0;world=null;}
             return;
         }
@@ -56,6 +67,8 @@ public final class FrameCostLog {
         last=now;
         elapsed+=delta;
         frames++;
+        if(mc.screen!=null)guiFrames++;
+        if(RenderPacing.stressed())pacedFrames++;
         worst=Math.max(worst,delta);
         if(delta>=50_000_000L)slow++;
         bins[(int)Math.min(1000,delta/1_000_000)]++;
@@ -63,16 +76,19 @@ public final class FrameCostLog {
         int p95=0,sum=0;
         while(p95<1000 && (sum+=bins[p95])*100L<95L*frames)p95++;
         long tick=longestTick.getAndSet(0);
-        RadarAddonMod.LOGGER.info("[FrameCost] frames={} fps={} p95Ms={} worstMs={} over50={} integratedTickMaxMs={} blockUsPerFrame={} cachedCells={} originalCells={} namedKiB={} namedUs={} streamKiB={} streamUs={} streamDraws={} busy={}",
+        RadarAddonMod.LOGGER.info("[FrameCost] frames={} fps={} p95Ms={} worstMs={} over50={} integratedTickMaxMs={} blockUsPerFrame={} cachedCells={} originalCells={} namedKiB={} namedUs={} streamKiB={} streamUs={} streamDraws={} busy={} largeStreams={} lightUsPerFrame={} lightPeakUs={} lightQueueMax={} lightYields={} pacedFrames={} guiFrames={}",
                 frames,Math.round(frames*1e10/elapsed)/10.0,p95,worst/1_000_000,slow,tick/1_000_000,
-                blockNs/frames/1000,hit,miss,uploadBytes/1024,uploadNs/1000,streamBytes/1024,streamNs/1000,streamDraws,streamBusy);
+                blockNs/frames/1000,hit,miss,uploadBytes/1024,uploadNs/1000,streamBytes/1024,streamNs/1000,streamDraws,streamBusy,largeStreams,
+                lightNs/frames/1000,lightPeak/1000,lightQueue,lightYields,pacedFrames,guiFrames);
         reset();
     }
 
     private static void reset(){
+        lightNs=lightPeak=0;
+        lightQueue=lightYields=pacedFrames=guiFrames=0;
         Arrays.fill(bins,0);
         longestTick.set(0);
-        frames=slow=hit=miss=streamDraws=streamBusy=0;
+        frames=slow=hit=miss=streamDraws=streamBusy=largeStreams=0;
         elapsed=worst=blockNs=uploadNs=uploadBytes=streamBytes=streamNs=0;
     }
 }

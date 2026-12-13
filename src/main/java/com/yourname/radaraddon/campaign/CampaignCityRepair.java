@@ -87,6 +87,7 @@ final class CampaignCityRepair {
     private static int jSlot = -1, lastPick = -1;
     private static long nextPick;
     private static CampaignRoadJournal journal;
+    static boolean usesJournal(CampaignRoadJournal candidate) { return journal == candidate; }
     private static CompletableFuture<CampaignRoadJournal> loading;
 
     // ------------------------------------------------------------------ recording

@@ -25,7 +25,7 @@ public final class LargeQuadDraw extends VertexBuffer {
     private static LargeQuadDraw entity, block;
     private static int elements;
     private final VertexFormat layout;
-    private int first, indices;
+    private int first, vertices;
 
     private LargeQuadDraw(VertexFormat layout) {
         super(Usage.DYNAMIC);
@@ -38,7 +38,7 @@ public final class LargeQuadDraw extends VertexBuffer {
 
     @Override public VertexFormat getFormat() { return layout; }
     @Override public void draw() {
-        glDrawElementsBaseVertex(GL_TRIANGLES,indices,GL_UNSIGNED_SHORT,0L,first);
+        QuadStream.draw(first,vertices);
     }
 
     private static boolean ready() {
@@ -70,14 +70,14 @@ public final class LargeQuadDraw extends VertexBuffer {
         if (OFF || drawing || !RenderSystem.isOnRenderThread()) return false;
         var state = batch.drawState();
         int vertices = state.vertexCount();
-        if (vertices < 29000 || vertices > 65532 || (vertices & 3)!=0 || !state.sequentialIndex()
+        if (vertices < 29000 || vertices > PAGE/32 || (vertices & 3)!=0 || !state.sequentialIndex()
                 || state.indexOnly() || state.mode()!=VertexFormat.Mode.QUADS || state.indexCount()!=vertices/4*6)
             return false;
         VertexFormat layout = state.format();
         boolean isEntity = layout == DefaultVertexFormat.NEW_ENTITY && layout.getVertexSize()==36;
         if (!isEntity && !(layout == DefaultVertexFormat.BLOCK && layout.getVertexSize()==32)) return false;
         int bytes = vertices * layout.getVertexSize();
-        if (bytes < (1<<20)) return false;
+        if (bytes < (1<<20) || bytes > PAGE - 4 * layout.getVertexSize() + 1) return false;
         long start = CombatPerfProbe.start();
         var shader = RenderSystem.getShader();
         if (shader == null || shader.getClass()!=ShaderInstance.class || ShaderPipelineCompat.packInUse()
@@ -92,6 +92,7 @@ public final class LargeQuadDraw extends VertexBuffer {
             return false;
         }
         FrameCostLog.uploaded(frameStart,bytes,true);
+        if (vertices > 65532) FrameCostLog.largeStream();
         drawing = true;
         int oldArray = glGetInteger(GL_ARRAY_BUFFER_BINDING);
         int oldVao = glGetInteger(GL_VERTEX_ARRAY_BINDING);
@@ -101,7 +102,7 @@ public final class LargeQuadDraw extends VertexBuffer {
             LargeQuadDraw buffer = isEntity ? entity : block;
             buffer.bind();
             buffer.first = base;
-            buffer.indices = state.indexCount();
+            buffer.vertices = vertices;
             if (start!=0) {
                 CombatPerfProbe.count(CombatPerfProbe.STREAM_CALLS);
                 CombatPerfProbe.add(CombatPerfProbe.STREAM_BYTES,bytes);

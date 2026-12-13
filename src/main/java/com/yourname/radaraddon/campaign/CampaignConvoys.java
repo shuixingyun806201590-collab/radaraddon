@@ -262,7 +262,7 @@ public final class CampaignConvoys {
         var d=CampaignSavedData.get(l);double dealt=Math.min(u.hp,amount);u.hp-=dealt;u.lastHit=d.clock;
         if(owner!=null)u.damage.merge(owner,dealt,Double::sum);
         for(var c:CampaignConvoyData.get(l).convoys)for(var v:c.vehicles)if(v.unit==u){c.lastCombat=d.clock;c.summaryPending=true;}
-        if(u.hp<=0){CampaignRewards.destroyed(l,d,u);CampaignRewards.deliver(l,d);}
+        if(u.hp<=0){CampaignRewards.destroyed(l,d,u);}
         CampaignConvoyData.get(l).setDirty();
     }
     static boolean nativeRounds(ServerLevel l,Vec3 p){
