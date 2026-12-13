@@ -1,0 +1,6 @@
+{
+  "path": "src/main/java/com/yourname/radaraddon/rcws/RcwsCrewServo.java",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "sha": "380d65520b2616d3f10b917e280f87ee7fce4417",
+  "content": "package com.yourname.radaraddon.rcws;\n\n/** Crew-operated RCWS traverse, in the real station's local angles (positive pitch down). One step per game tick. */\npublic final class RcwsCrewServo {\n    private long lastTick=Long.MIN_VALUE;\n    public boolean claim(long tick) { if(lastTick==tick) return false;lastTick=tick;return true; }\n    public void reset() { lastTick=Long.MIN_VALUE; }\n    public static final float YAW_PER_TICK=45f/20f,PITCH_PER_TICK=30f/20f;\n    public static float[] step(float yaw,float pitch,float wantYaw,float wantPitch,float floor,float ceiling) {\n        if(!Float.isFinite(yaw) || !Float.isFinite(pitch) || !Float.isFinite(wantYaw) || !Float.isFinite(wantPitch)\n            || !Float.isFinite(floor) || !Float.isFinite(ceiling) || floor>ceiling) return null;\n        float dy=RcwsAimSolver.wrap(RcwsAimSolver.wrap(wantYaw)-RcwsAimSolver.wrap(yaw)),dp=RcwsAimSolver.clamp(wantPitch,floor,ceiling)-pitch;\n        return new float[]{RcwsAimSolver.wrap(yaw+RcwsAimSolver.clamp(dy,-YAW_PER_TICK,YAW_PER_TICK)),\n            RcwsAimSolver.clamp(pitch+RcwsAimSolver.clamp(dp,-PITCH_PER_TICK,PITCH_PER_TICK),floor,ceiling)};\n    }\n}\n"
+}

@@ -1,0 +1,1535 @@
+{
+  "scope": "Actual MC 1.20.1/Forge 47.2 APIs; official signature-only augmentation; Create/CBC/sibling declarations are explicit boundaries",
+  "compileExitCode": 0,
+  "completeProductionFileCount": 112,
+  "completeProductionSources": {
+    "src/main/java/com/yourname/radaraddon/ai/ground/ChunkLineLoaded.java": "08b1fdefb24e787d6a5aec78aa759f2bb561716631581c18ba5c7a5d15cf43ba",
+    "src/main/java/com/yourname/radaraddon/ai/ground/GroundTacUnit.java": "93a512ea59c4b55bf5d760721871eddb59b1d5dde2729796ffd6cb242a520c8c",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryBallistics.java": "93bc03d6a7ceb1a521e66cc6ac8fe0486962b7e00c976c53fb76bc7ca6a56913",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryGuns.java": "461bad61c1a72420600f80f19f198bb092940dbd26c7c5f75b55718c91efafeb",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryLine.java": "797edcd34e4c962f85803a11ee93c095f37c25148b45e9e9a8d66dce1d74ba6e",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryMounts.java": "12dc69ac9d293cd3b3c2c7d1dfe87f9bf125e505547872f660402e0567bd2924",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryRef.java": "fadd6d50865ce3f2055b66bf68ad1c86ccf94f8bfb9ab80a5f6620711ff7e36e",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryReload.java": "0f88edd15dcbf2eea053fa087fbadfb90a316b26e72397c8751aeff1dd74a333",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryRules.java": "448ed903676832ee89e0af54e1f144cedb3586e65906f17080b4244b6687f7ec",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondarySolution.java": "3cec526be5ed487c85f54d1a995970b3c0aa4fd1c522366e3b4027bab6a74b96",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryWeapons.java": "1c29e77a4178740e2587b9d2b50d7030316bfe49a2782af46daaed8f83c55172",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankAps.java": "6548c8ef0486c4d9ab30130fc530ab247c951acf08c4b032a7dd309016867cb4",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankApsLease.java": "9ec419991b5c1c6bf95e47d7b3d3101f1798df5ad7ef0ba586f96768b170bf05",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundUr77Corridor.java": "40ea6bf75d9e0ffd032065f17401a6e6b49f1209a43ef0a2304939034e9f3894",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundUr77Guns.java": "cecc38f048598fc65c2c801586018042f6f9a36716459ae854d58d4352ab57ff",
+    "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundObs.java": "1428979bee8395844ea7043d7cbc06677e084a8ce9bb2735cd21267cf36fb2c2",
+    "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundTrack.java": "9e27838e109595fdaed7f151cdb750f86050b450df9b598889f2253a33637882",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgAccess.java": "eaa7b1cee8d593b757432b9896b000e358d47ddb27d351cea8ca9fb23cc7c83e",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgAim.java": "075bed5cfbd6fb74fc0e88884d4f25a8166fb2b8f599aadcb69097f9ebbe6e3b",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgAmmo.java": "959fe56e9dda4a6a7931319859bb5fb8049aa68b767184e16919a72fb26e63c7",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgBlock.java": "1296ab6aa0ad931d57650f2cc280a25190557bfe81ecb6932d7e4aedebdb598f",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgCbcRound.java": "c263f5b38cb22c556ff47ecf1e176b918cf85df41c774f32515a7c8a1f23ae3a",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgContraptionDevice.java": "4c5086a4d3275d3be62a11ec73766078df60dc81eefe3b1a4bdedffdd2c04c26",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgControl.java": "adfc0bab4c4a3730a042c1255a96f9c5902db402ee6005b632f2e74b7afed342",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgFire.java": "b142d4065d70a2b2d09f67a44a97abd1d8ecb9bd48776e2c297b39eec2a4696b",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgGun.java": "be9813930d5b14e4cd635e29d6198a65fddeebba628597f1d5948c59a7655660",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgRules.java": "492872d95d6e1a1ff7279a6479c1f2d1e9564680758b5fc69099e7bdc3f06579",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgStandBlock.java": "ba602c729b98ce3606759cb4e7ad483f7b70fcd0cd275d8592f903395be94e11",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadStaticSpec.java": "aa5c0114f569bfbf14b6549f48f1b398146a46d38049783529f3fe5357a6edc1",
+    "src/main/java/com/yourname/radaraddon/bread/block/entity/Heavymachinegun2BlockEntity.java": "1aa9d993cad22e1357d065607b3891143a93bdab6d30ec6a7f9139a68853ef75",
+    "src/main/java/com/yourname/radaraddon/bread/block/entity/Heavymachinegun3BlockEntity.java": "0808305bd553ed8e9592717c78a6e2ec5822d45c2215bf41ca97960b02ca6478",
+    "src/main/java/com/yourname/radaraddon/bread/block/entity/HeavymachinegunBlockEntity.java": "a4e8a392acccb2216274a71b373584ad2fa3a4c57f734054260ebb1bebd1fc18",
+    "src/main/java/com/yourname/radaraddon/bread/client/renderer/BreadApsHeadRenderer.java": "2e093b1c170c63f78ec689c14b649abfa6ba461e505ad66a8c40e9dcc6e24c76",
+    "src/main/java/com/yourname/radaraddon/bread/entity/BreadHmgSeatEntity.java": "f549466e756944e7499fbc4488758a11ecd49a54a9c16a6e0967ce0d6ad898e7",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBaseBlock.java": "24218f54d1468a581e5ee04b69a01c32ddb870feab7e211361acda4047c7d384",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBlockEntity.java": "6702e77962bf9492b2f769d595a222089eafa5c9fc2785735d3ba06d63b18bd7",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsColor.java": "c009e1d0ab161b9b10bafc467702c4e1b8da0cf29afcb28a1609d81560a6e6a1",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsContraptionDevice.java": "c881ff7a1bf420c4d62fb2471e9f4d3f7d5ec926ed8486b9be999cc4004cf032",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEligibility.java": "6cf523fdd229d40b45b4950ca4073298d22114967faae511948603550d12fe24",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEngage.java": "f9d58f98ddb6ba906ceb9c33a07e68fa07a0f11b8502c31ee6eeb98691a3b6cd",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsFrame.java": "dcd393ada9abcae48eea510a9e313a195b6149c5727bffef4e35fd3ca50395be",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsKind.java": "33ed734835f10afb9cdc632ed0fbbca0d6f9669aca7a345ce0a557ea0233894c",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsLauncherBlock.java": "10cf51df0de970db0b599cf5f36ba0da9f1f19685d91248b73999def5e5a2c66",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsPower.java": "ec3f71bedc1b978b0ed02d6d69dd757941c7285b0b5d1ded4a6b2482d4a20d73",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsRules.java": "bc002a1894bbb083d0fe5de8827ba361a80a860aa7c0764970f9912feb1b82bb",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsShipPower.java": "b6e8138c0d6c3d14bd0314e73622a77bca1884b9650178aaed4f828712e77cff",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsThreats.java": "b25e3b46859955d0c4e2f5cdeee15f958897f7143296eb4112b3a6080fc60832",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadPortableApsBlock.java": "6aada5a2390446b9566e172784442ec5f4eb90b24a451289e7bb4a4ef80b17ba",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadPortableApsBlockEntity.java": "19ab3ec74f240fbb8911c76b4bb8946b19975325f4f0c4d504edb36121d21940",
+    "src/main/java/com/yourname/radaraddon/bread/network/BreadHmgNetwork.java": "5c410810c9143d20f8ad2c652af5c664f2e623c1560d7beb7702eca0eb253cfe",
+    "src/main/java/com/yourname/radaraddon/bread/world/inventory/HeavymachinegunguiMenu.java": "295e837a4cf99e1ea9878c2bcbf1da19023cc16721fd03cdc645be7890ceec37",
+    "src/main/java/com/yourname/radaraddon/client/RcwsGroupedModel.java": "7fdcc6c8abdcc76b3bb4da64fabdcb13b0b831358a2546ab5dd07e086ca97514",
+    "src/main/java/com/yourname/radaraddon/client/RcwsStationRenderer.java": "71e105bc9556a51bec487c06bd9d2781945a73b86d5ed576bfce71b6b9ba00b8",
+    "src/main/java/com/yourname/radaraddon/client/bread/BreadHmgClient.java": "cc9ebb21489704253f11f66923736bdf88693019633ebf3102d57348622cdf5a",
+    "src/main/java/com/yourname/radaraddon/client/bread/BreadHmgRenderer.java": "ab60c0978349d830ac6357400a31d66bd675d71eca8bec550af0ad94b8ac8bcf",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/ContraptionWeapons.java": "8794fbb7ff76cc42a7fb9cdd35ae54cdb0bc1c8c68d662d973bdbec1c82a6158",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/TaovCompanionFieldCache.java": "037a8f66e92278a3ec44de16ffab59939231167f6040351e60fc17f46083b9b3",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/TaovCompanionFields.java": "928489b00d7d89730fb34ecc02c723e2b94d26956165c023d568753534dabcd6",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/TaovCompanionPose.java": "11ccef29330bbbf7f5157defe9c1b68eef96a4084401e109d768e04504e3c532",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponAddress.java": "cc8280b5498ebc0d42a723852623900e1c810d8ea6c0d9fc12998c581c81e27f",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponBinding.java": "86966c79396b9e1342cb68dc936f7375159bca12d096711289a4fa705e12a6e4",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponCell.java": "8522bd195664836253b9878f3fca0fca942405a3beebee39954d067b1c06b975",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponClick.java": "f413c32f98e1ea6853291121452fa3b60352c7f61d1b9fc4d67e2592b63ef1d2",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponClient.java": "e75bb7beabfdec6b966ef964678e84dae893e55d50daf1eb5c6e302138183a94",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponDevice.java": "f631091af4f564ff65ff18cab11ca4010beb44ebb9a2a75490e724b3ae76b2ac",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponEvents.java": "3caf87af2f8fc33d4fdbd25e2a758e873b1b4acd753cf9ac64a0c2e84665ee51",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponHooks.java": "726f3e8b14fd33577e47b0f096f246b7138802ecf94a95fe8a4768fa445ce5c2",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponLayout.java": "905532d2aa7471f68095702026fed6c42670aff3770c924900b7baae1cfba07e",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponMount.java": "6c0f8ed52f9bdba3ee1bc5f7662b5c15d4b91da6dbcc30cf00b4c4bf9c0d95cf",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponNetwork.java": "31dd0434935189c75eb6179fa18f7f24b771e5dd9bc779ff1ba556d816966c4a",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponSetup.java": "ad1d43a702e0672c398f67cba644df87933bc39b12ba82ece2fe0f5c6f7f5d10",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponSight.java": "b939fd74ca715d26cd427e887c8b98a7e3df44ce1de760b8b9640ee197dd319e",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponSnapshot.java": "ba00bcc7916538cbb8591f3363d9af06bd064245ef3061106c78721176ba7fec",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponStorage.java": "d388e8733b30705d40d244e118e86d0daea633174a93e0939d07c52dacd0115c",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeBlastPacket.java": "337ac6c6551dc60038b24037fd23e9c9e71b40fb90e52e59cfde8412092b7047",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeBudget.java": "bd89111717604bc7717c50536596ddb30c8cf7322374b65da1954d89b0ab2d09",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeContraptionDevice.java": "155c8d69b9d3d9e66a34b94248440926b23c6f776d2ff865feadd05a232f8f78",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeGeometry.java": "30860ca0010a96aabe799cd30b9796ab933fc57e90bd9570e9e15a11b08993d5",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLaunchPose.java": "a1d9f62f7ea64d77cd53099b3eb2f522f2ca723709979215731e37d78e19112f",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLauncherBlock.java": "ee5dbd035f8919640b126c9eeffc33806aca51e40bd58a2b8f0cc2196a17ab4f",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLauncherBlockEntity.java": "5b9f8a7b4eaf360c2a68ea01e217db381525485e6fe85a44b9a06e01185ca817",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLine.java": "7810acd11389c868912fe10132743d1a29dc8c0506a57b26e12878f230857a92",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLineNbt.java": "0369e2f34101b55b41a5cfc6356c0393fb40169934e71a88c524756fc331e493",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeNetwork.java": "4819a493b7e2c1f69f4efa1670f8b5729dc84dec42533027475fdc9598fa9172",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargePart.java": "ac04e1a7318ea4101cda2396b18f309db607ffecbd74083b4e3d053d1ec8416b",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeRegistry.java": "9c72e35f45bff2e4a90bc1e83e84d02eee99bb8eb179d4e1f069f035ef63a24b",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeRun.java": "6bbba489056d1a85276516de2e42adde615b137f576bdbf15ec58326d0321265",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeSavedData.java": "28af0d8ca60bb1406796fa7d428a43e88ba50f4913b14477bcdb229463aeb97d",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeServer.java": "cd71ed313d972a119e4b9bb124c05c42c55b7d27a74ffe4516c081f24a43e406",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeSyncPacket.java": "8385050501fe4122f1f32f8f9149062fdfd29b1e8b17ff8e2f12068437cde1db",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeTarget.java": "d93863096daf438ad3376c2d6038ff90c3ca29b6c86b770e46a6362b4382f380",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeWorld.java": "c1e642aa53afee58e47ffb028ffe3ee41a69bc15c554f240e06c5e1aec0de3fa",
+    "src/main/java/com/yourname/radaraddon/linecharge/client/LineChargeLauncherRenderer.java": "1292ce550d027b4533383582bf02b620067ed246327fda397fec9b42cc12a056",
+    "src/main/java/com/yourname/radaraddon/mixin/create/MixinBlockEntityWeaponDirty.java": "04c28d6507ebcc398cf1e5643fb9a5b13390a6b9cc1b237560db77f6f54bbc2c",
+    "src/main/java/com/yourname/radaraddon/mixin/create/MixinContraptionWeaponClicks.java": "3fc0d3c74df01a64864cbaf3ef7858ed83d86f1dd9abdd349638c2b9bf8e7da2",
+    "src/main/java/com/yourname/radaraddon/mixin/create/MixinContraptionWeapons.java": "8b61fcaf9fb0ee74ec75a8f08528ed3b94ccce01179ac0db687006579e412d86",
+    "src/main/java/com/yourname/radaraddon/mixin/create/MixinMountedWeaponStorage.java": "81252fe00a401f2e51f4ddcfef3ed5b99ae46dd3a0b688e33810ab0ce6cb76fc",
+    "src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonCompanionWeapons.java": "056658ebbdcf3d54906135433adaaaea70eb7349e468878bc03e2e18e18298af",
+    "src/main/java/com/yourname/radaraddon/network/RcwsActionPacket.java": "15bd31ad88c807c589ad91070316dc42c9a9cbfb33dbd951fce958aec27f5bdd",
+    "src/main/java/com/yourname/radaraddon/network/RcwsNetwork.java": "35d87779c5f64698236e9fa30d72297887f3b099dfed42096100d5c51ce9f8b9",
+    "src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java": "752e9822b7bd29c5e3ef767c494aeda33c50df79392b2fa74a69127bf22de13d",
+    "src/main/java/com/yourname/radaraddon/rcws/LegacyMgRcwsBlock.java": "d7d19fea2fc867f774d77c9b2ef7d9809f575fe25b78bc5941636447e088f9bd",
+    "src/main/java/com/yourname/radaraddon/rcws/MgRcwsBlock.java": "06a25257a5546c2a871a8c09e7a97b25c93202edd1ba617ee6972740ad3da355",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsBallistics.java": "00e915be8256fac70802ea6ed661fc1083b33e1d21cf206453ffcf3870b2c09e",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsContraptionDevice.java": "22f627a3f59bbe6616ef3046113b53579de8e6e965138f1c6f200e4c2946207d",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsContraptionFrame.java": "5bca6f1cc11cb8c8fb1d4a75fa7eafb2a33eca4a722bcd9e1e54f3c03a043667",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsCrewControl.java": "c274dab91540203658465f520d8187bc415a2029b7f982385f3dad75780d108f",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsMountPose.java": "54e9ff4e958a3a28a4376a675af279b93b21470823c940966b901222973743fc",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsStationBlockEntity.java": "cbf955352cbd1e57c9227fba993456cc7712dfa7158ffc874584f289818dcde4",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsStationMenu.java": "9ce5ff70738e5be9f9516df5412c75ac593748e51c9696449a5a3e9de4d18395",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsStationOpener.java": "32dd0a39deb3e4b7fac52e7414bd6e966614a299fa1013452f89f6d7ab0e1e8e",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsTurretFrame.java": "338571b5bf01de63c8a6f7c67d90a0a3544ba049200721a41838d70321970351"
+  },
+  "allVerifiedSources": {
+    "src/main/java/com/yourname/radaraddon/ai/ground/ChunkLineLoaded.java": "08b1fdefb24e787d6a5aec78aa759f2bb561716631581c18ba5c7a5d15cf43ba",
+    "src/main/java/com/yourname/radaraddon/ai/ground/GroundTacUnit.java": "93a512ea59c4b55bf5d760721871eddb59b1d5dde2729796ffd6cb242a520c8c",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryBallistics.java": "93bc03d6a7ceb1a521e66cc6ac8fe0486962b7e00c976c53fb76bc7ca6a56913",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryGuns.java": "461bad61c1a72420600f80f19f198bb092940dbd26c7c5f75b55718c91efafeb",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryLine.java": "797edcd34e4c962f85803a11ee93c095f37c25148b45e9e9a8d66dce1d74ba6e",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryMounts.java": "12dc69ac9d293cd3b3c2c7d1dfe87f9bf125e505547872f660402e0567bd2924",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryRef.java": "fadd6d50865ce3f2055b66bf68ad1c86ccf94f8bfb9ab80a5f6620711ff7e36e",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryReload.java": "0f88edd15dcbf2eea053fa087fbadfb90a316b26e72397c8751aeff1dd74a333",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryRules.java": "448ed903676832ee89e0af54e1f144cedb3586e65906f17080b4244b6687f7ec",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondarySolution.java": "3cec526be5ed487c85f54d1a995970b3c0aa4fd1c522366e3b4027bab6a74b96",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryWeapons.java": "1c29e77a4178740e2587b9d2b50d7030316bfe49a2782af46daaed8f83c55172",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankAps.java": "6548c8ef0486c4d9ab30130fc530ab247c951acf08c4b032a7dd309016867cb4",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankApsLease.java": "9ec419991b5c1c6bf95e47d7b3d3101f1798df5ad7ef0ba586f96768b170bf05",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundUr77Corridor.java": "40ea6bf75d9e0ffd032065f17401a6e6b49f1209a43ef0a2304939034e9f3894",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundUr77Guns.java": "cecc38f048598fc65c2c801586018042f6f9a36716459ae854d58d4352ab57ff",
+    "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundObs.java": "1428979bee8395844ea7043d7cbc06677e084a8ce9bb2735cd21267cf36fb2c2",
+    "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundTrack.java": "9e27838e109595fdaed7f151cdb750f86050b450df9b598889f2253a33637882",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgAccess.java": "eaa7b1cee8d593b757432b9896b000e358d47ddb27d351cea8ca9fb23cc7c83e",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgAim.java": "075bed5cfbd6fb74fc0e88884d4f25a8166fb2b8f599aadcb69097f9ebbe6e3b",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgAmmo.java": "959fe56e9dda4a6a7931319859bb5fb8049aa68b767184e16919a72fb26e63c7",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgBlock.java": "1296ab6aa0ad931d57650f2cc280a25190557bfe81ecb6932d7e4aedebdb598f",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgCbcRound.java": "c263f5b38cb22c556ff47ecf1e176b918cf85df41c774f32515a7c8a1f23ae3a",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgContraptionDevice.java": "4c5086a4d3275d3be62a11ec73766078df60dc81eefe3b1a4bdedffdd2c04c26",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgControl.java": "adfc0bab4c4a3730a042c1255a96f9c5902db402ee6005b632f2e74b7afed342",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgFire.java": "b142d4065d70a2b2d09f67a44a97abd1d8ecb9bd48776e2c297b39eec2a4696b",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgGun.java": "be9813930d5b14e4cd635e29d6198a65fddeebba628597f1d5948c59a7655660",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgRules.java": "492872d95d6e1a1ff7279a6479c1f2d1e9564680758b5fc69099e7bdc3f06579",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgStandBlock.java": "ba602c729b98ce3606759cb4e7ad483f7b70fcd0cd275d8592f903395be94e11",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadStaticSpec.java": "aa5c0114f569bfbf14b6549f48f1b398146a46d38049783529f3fe5357a6edc1",
+    "src/main/java/com/yourname/radaraddon/bread/block/entity/Heavymachinegun2BlockEntity.java": "1aa9d993cad22e1357d065607b3891143a93bdab6d30ec6a7f9139a68853ef75",
+    "src/main/java/com/yourname/radaraddon/bread/block/entity/Heavymachinegun3BlockEntity.java": "0808305bd553ed8e9592717c78a6e2ec5822d45c2215bf41ca97960b02ca6478",
+    "src/main/java/com/yourname/radaraddon/bread/block/entity/HeavymachinegunBlockEntity.java": "a4e8a392acccb2216274a71b373584ad2fa3a4c57f734054260ebb1bebd1fc18",
+    "src/main/java/com/yourname/radaraddon/bread/client/renderer/BreadApsHeadRenderer.java": "2e093b1c170c63f78ec689c14b649abfa6ba461e505ad66a8c40e9dcc6e24c76",
+    "src/main/java/com/yourname/radaraddon/bread/entity/BreadHmgSeatEntity.java": "f549466e756944e7499fbc4488758a11ecd49a54a9c16a6e0967ce0d6ad898e7",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBaseBlock.java": "24218f54d1468a581e5ee04b69a01c32ddb870feab7e211361acda4047c7d384",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBlockEntity.java": "6702e77962bf9492b2f769d595a222089eafa5c9fc2785735d3ba06d63b18bd7",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsColor.java": "c009e1d0ab161b9b10bafc467702c4e1b8da0cf29afcb28a1609d81560a6e6a1",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsContraptionDevice.java": "c881ff7a1bf420c4d62fb2471e9f4d3f7d5ec926ed8486b9be999cc4004cf032",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEligibility.java": "6cf523fdd229d40b45b4950ca4073298d22114967faae511948603550d12fe24",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEngage.java": "f9d58f98ddb6ba906ceb9c33a07e68fa07a0f11b8502c31ee6eeb98691a3b6cd",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsFrame.java": "dcd393ada9abcae48eea510a9e313a195b6149c5727bffef4e35fd3ca50395be",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsKind.java": "33ed734835f10afb9cdc632ed0fbbca0d6f9669aca7a345ce0a557ea0233894c",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsLauncherBlock.java": "10cf51df0de970db0b599cf5f36ba0da9f1f19685d91248b73999def5e5a2c66",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsPower.java": "ec3f71bedc1b978b0ed02d6d69dd757941c7285b0b5d1ded4a6b2482d4a20d73",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsRules.java": "bc002a1894bbb083d0fe5de8827ba361a80a860aa7c0764970f9912feb1b82bb",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsShipPower.java": "b6e8138c0d6c3d14bd0314e73622a77bca1884b9650178aaed4f828712e77cff",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsThreats.java": "b25e3b46859955d0c4e2f5cdeee15f958897f7143296eb4112b3a6080fc60832",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadPortableApsBlock.java": "6aada5a2390446b9566e172784442ec5f4eb90b24a451289e7bb4a4ef80b17ba",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadPortableApsBlockEntity.java": "19ab3ec74f240fbb8911c76b4bb8946b19975325f4f0c4d504edb36121d21940",
+    "src/main/java/com/yourname/radaraddon/bread/network/BreadHmgNetwork.java": "5c410810c9143d20f8ad2c652af5c664f2e623c1560d7beb7702eca0eb253cfe",
+    "src/main/java/com/yourname/radaraddon/bread/world/inventory/HeavymachinegunguiMenu.java": "295e837a4cf99e1ea9878c2bcbf1da19023cc16721fd03cdc645be7890ceec37",
+    "src/main/java/com/yourname/radaraddon/client/RcwsGroupedModel.java": "7fdcc6c8abdcc76b3bb4da64fabdcb13b0b831358a2546ab5dd07e086ca97514",
+    "src/main/java/com/yourname/radaraddon/client/RcwsStationRenderer.java": "71e105bc9556a51bec487c06bd9d2781945a73b86d5ed576bfce71b6b9ba00b8",
+    "src/main/java/com/yourname/radaraddon/client/bread/BreadHmgClient.java": "cc9ebb21489704253f11f66923736bdf88693019633ebf3102d57348622cdf5a",
+    "src/main/java/com/yourname/radaraddon/client/bread/BreadHmgRenderer.java": "ab60c0978349d830ac6357400a31d66bd675d71eca8bec550af0ad94b8ac8bcf",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/ContraptionWeapons.java": "8794fbb7ff76cc42a7fb9cdd35ae54cdb0bc1c8c68d662d973bdbec1c82a6158",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/TaovCompanionFieldCache.java": "037a8f66e92278a3ec44de16ffab59939231167f6040351e60fc17f46083b9b3",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/TaovCompanionFields.java": "928489b00d7d89730fb34ecc02c723e2b94d26956165c023d568753534dabcd6",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/TaovCompanionPose.java": "11ccef29330bbbf7f5157defe9c1b68eef96a4084401e109d768e04504e3c532",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponAddress.java": "cc8280b5498ebc0d42a723852623900e1c810d8ea6c0d9fc12998c581c81e27f",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponBinding.java": "86966c79396b9e1342cb68dc936f7375159bca12d096711289a4fa705e12a6e4",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponCell.java": "8522bd195664836253b9878f3fca0fca942405a3beebee39954d067b1c06b975",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponClick.java": "f413c32f98e1ea6853291121452fa3b60352c7f61d1b9fc4d67e2592b63ef1d2",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponClient.java": "e75bb7beabfdec6b966ef964678e84dae893e55d50daf1eb5c6e302138183a94",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponDevice.java": "f631091af4f564ff65ff18cab11ca4010beb44ebb9a2a75490e724b3ae76b2ac",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponEvents.java": "3caf87af2f8fc33d4fdbd25e2a758e873b1b4acd753cf9ac64a0c2e84665ee51",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponHooks.java": "726f3e8b14fd33577e47b0f096f246b7138802ecf94a95fe8a4768fa445ce5c2",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponLayout.java": "905532d2aa7471f68095702026fed6c42670aff3770c924900b7baae1cfba07e",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponMount.java": "6c0f8ed52f9bdba3ee1bc5f7662b5c15d4b91da6dbcc30cf00b4c4bf9c0d95cf",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponNetwork.java": "31dd0434935189c75eb6179fa18f7f24b771e5dd9bc779ff1ba556d816966c4a",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponSetup.java": "ad1d43a702e0672c398f67cba644df87933bc39b12ba82ece2fe0f5c6f7f5d10",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponSight.java": "b939fd74ca715d26cd427e887c8b98a7e3df44ce1de760b8b9640ee197dd319e",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponSnapshot.java": "ba00bcc7916538cbb8591f3363d9af06bd064245ef3061106c78721176ba7fec",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponStorage.java": "d388e8733b30705d40d244e118e86d0daea633174a93e0939d07c52dacd0115c",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeBlastPacket.java": "337ac6c6551dc60038b24037fd23e9c9e71b40fb90e52e59cfde8412092b7047",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeBudget.java": "bd89111717604bc7717c50536596ddb30c8cf7322374b65da1954d89b0ab2d09",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeContraptionDevice.java": "155c8d69b9d3d9e66a34b94248440926b23c6f776d2ff865feadd05a232f8f78",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeGeometry.java": "30860ca0010a96aabe799cd30b9796ab933fc57e90bd9570e9e15a11b08993d5",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLaunchPose.java": "a1d9f62f7ea64d77cd53099b3eb2f522f2ca723709979215731e37d78e19112f",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLauncherBlock.java": "ee5dbd035f8919640b126c9eeffc33806aca51e40bd58a2b8f0cc2196a17ab4f",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLauncherBlockEntity.java": "5b9f8a7b4eaf360c2a68ea01e217db381525485e6fe85a44b9a06e01185ca817",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLine.java": "7810acd11389c868912fe10132743d1a29dc8c0506a57b26e12878f230857a92",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLineNbt.java": "0369e2f34101b55b41a5cfc6356c0393fb40169934e71a88c524756fc331e493",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeNetwork.java": "4819a493b7e2c1f69f4efa1670f8b5729dc84dec42533027475fdc9598fa9172",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargePart.java": "ac04e1a7318ea4101cda2396b18f309db607ffecbd74083b4e3d053d1ec8416b",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeRegistry.java": "9c72e35f45bff2e4a90bc1e83e84d02eee99bb8eb179d4e1f069f035ef63a24b",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeRun.java": "6bbba489056d1a85276516de2e42adde615b137f576bdbf15ec58326d0321265",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeSavedData.java": "28af0d8ca60bb1406796fa7d428a43e88ba50f4913b14477bcdb229463aeb97d",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeServer.java": "cd71ed313d972a119e4b9bb124c05c42c55b7d27a74ffe4516c081f24a43e406",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeSyncPacket.java": "8385050501fe4122f1f32f8f9149062fdfd29b1e8b17ff8e2f12068437cde1db",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeTarget.java": "d93863096daf438ad3376c2d6038ff90c3ca29b6c86b770e46a6362b4382f380",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeWorld.java": "c1e642aa53afee58e47ffb028ffe3ee41a69bc15c554f240e06c5e1aec0de3fa",
+    "src/main/java/com/yourname/radaraddon/linecharge/client/LineChargeLauncherRenderer.java": "1292ce550d027b4533383582bf02b620067ed246327fda397fec9b42cc12a056",
+    "src/main/java/com/yourname/radaraddon/mixin/create/MixinBlockEntityWeaponDirty.java": "04c28d6507ebcc398cf1e5643fb9a5b13390a6b9cc1b237560db77f6f54bbc2c",
+    "src/main/java/com/yourname/radaraddon/mixin/create/MixinContraptionWeaponClicks.java": "3fc0d3c74df01a64864cbaf3ef7858ed83d86f1dd9abdd349638c2b9bf8e7da2",
+    "src/main/java/com/yourname/radaraddon/mixin/create/MixinContraptionWeapons.java": "8b61fcaf9fb0ee74ec75a8f08528ed3b94ccce01179ac0db687006579e412d86",
+    "src/main/java/com/yourname/radaraddon/mixin/create/MixinMountedWeaponStorage.java": "81252fe00a401f2e51f4ddcfef3ed5b99ae46dd3a0b688e33810ab0ce6cb76fc",
+    "src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonCompanionWeapons.java": "056658ebbdcf3d54906135433adaaaea70eb7349e468878bc03e2e18e18298af",
+    "src/main/java/com/yourname/radaraddon/network/RcwsActionPacket.java": "15bd31ad88c807c589ad91070316dc42c9a9cbfb33dbd951fce958aec27f5bdd",
+    "src/main/java/com/yourname/radaraddon/network/RcwsNetwork.java": "35d87779c5f64698236e9fa30d72297887f3b099dfed42096100d5c51ce9f8b9",
+    "src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java": "752e9822b7bd29c5e3ef767c494aeda33c50df79392b2fa74a69127bf22de13d",
+    "src/main/java/com/yourname/radaraddon/rcws/LegacyMgRcwsBlock.java": "d7d19fea2fc867f774d77c9b2ef7d9809f575fe25b78bc5941636447e088f9bd",
+    "src/main/java/com/yourname/radaraddon/rcws/MgRcwsBlock.java": "06a25257a5546c2a871a8c09e7a97b25c93202edd1ba617ee6972740ad3da355",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsBallistics.java": "00e915be8256fac70802ea6ed661fc1083b33e1d21cf206453ffcf3870b2c09e",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsContraptionDevice.java": "22f627a3f59bbe6616ef3046113b53579de8e6e965138f1c6f200e4c2946207d",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsContraptionFrame.java": "5bca6f1cc11cb8c8fb1d4a75fa7eafb2a33eca4a722bcd9e1e54f3c03a043667",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsCrewControl.java": "c274dab91540203658465f520d8187bc415a2029b7f982385f3dad75780d108f",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsMountPose.java": "54e9ff4e958a3a28a4376a675af279b93b21470823c940966b901222973743fc",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsStationBlockEntity.java": "cbf955352cbd1e57c9227fba993456cc7712dfa7158ffc874584f289818dcde4",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsStationMenu.java": "9ce5ff70738e5be9f9516df5412c75ac593748e51c9696449a5a3e9de4d18395",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsStationOpener.java": "32dd0a39deb3e4b7fac52e7414bd6e966614a299fa1013452f89f6d7ab0e1e8e",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsTurretFrame.java": "338571b5bf01de63c8a6f7c67d90a0a3544ba049200721a41838d70321970351",
+    "src/main/java/com/yourname/radaraddon/client/screen/RcwsStationScreen.java": "b69cce696eccef6326c027221b0146a4f6755a597248748729d8336fdc50e304"
+  },
+  "extractedProductionMethods": [
+    {
+      "source": "src/main/java/com/yourname/radaraddon/client/screen/RcwsStationScreen.java",
+      "method": "containerTick",
+      "sha256": "b63ab65d1b804362b7e9aa5f4047853a781c19dea366a4a24f09438e298bcc08",
+      "extraction": "JDK parser source span, no body edits; surrounding unchanged UI declarations only"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/client/screen/RcwsStationScreen.java",
+      "method": "trackLock",
+      "sha256": "eaa6829351ab88e964d40aa1b4efdac59f5d0ea67ddce3597d6497704e3de27e",
+      "extraction": "JDK parser source span, no body edits; surrounding unchanged UI declarations only"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/client/screen/RcwsStationScreen.java",
+      "method": "holdStab",
+      "sha256": "4521094963be55728f330858900220c8f8bf528574e2d2eb69519455541100fa",
+      "extraction": "JDK parser source span, no body edits; surrounding unchanged UI declarations only"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/client/screen/RcwsStationScreen.java",
+      "method": "captureStab",
+      "sha256": "2d7acfebd87614cc12f54d18e7f3f87bd3df71099fa0aa3e768607e21ea4a9b8",
+      "extraction": "JDK parser source span, no body edits; surrounding unchanged UI declarations only"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/client/screen/RcwsStationScreen.java",
+      "method": "probeRange",
+      "sha256": "d5431e1bae3df8353cc4c9b75ae8eee4ab0ba3bf7b78a73b66291699de00db1e",
+      "extraction": "JDK parser source span, no body edits; surrounding unchanged UI declarations only"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/client/screen/RcwsStationScreen.java",
+      "method": "toggleStab",
+      "sha256": "8f07d9ecd39fb04c1528579f23ab90c75b011f06ecb76c93786ea48fbaf1fa84",
+      "extraction": "JDK parser source span, no body edits; surrounding unchanged UI declarations only"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/client/screen/RcwsStationScreen.java",
+      "method": "drawLead",
+      "sha256": "583c9f17476cb26e12500d4bde9d410634210d95618ed5e7d15e984851c13eaa",
+      "extraction": "JDK parser source span, no body edits; surrounding unchanged UI declarations only"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/client/screen/RcwsStationScreen.java",
+      "method": "station",
+      "sha256": "87192ec204827cf1c2303e30f929fed688efcd4af4892ba6fb025f3a74b24a42",
+      "extraction": "JDK parser source span, no body edits; surrounding unchanged UI declarations only"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/client/screen/RcwsStationScreen.java",
+      "method": "worldLook",
+      "sha256": "80e3c01733670f3daa3624d088051c063a8b7a044c4a3214cf8784125283c410",
+      "extraction": "JDK parser source span, no body edits; surrounding unchanged UI declarations only"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/client/screen/RcwsStationScreen.java",
+      "method": "sendWorldAim",
+      "sha256": "2da55830a3c6772293f7b80a4d7ec7eda6a7b36a7cea1fb1499583c84f3482f4",
+      "extraction": "JDK parser source span, no body edits; surrounding unchanged UI declarations only"
+    }
+  ],
+  "sourceUnchangedDuringVerification": true,
+  "declarationSources": [
+    {
+      "class": "com.yourname.radaraddon.client.screen.RcwsStationScreen",
+      "origin": "Ten exact production methods, remaining unchanged screen declarations as explicit context boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.RadarAddonMod",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.bread.MianbaosModernwarfareMod",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.bread.init.BreadStaticBlocks",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.bread.entity.ShrapnelEntity",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.ActiveMissileIndex",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.MissileChaseChunkSupport",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.IffRegistry",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.network.RadarAddonNetwork",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.network.ScreenShakePacket",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.network.NetworkGuards",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.cannon.ModernCannonScopeBind",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.block.entity.ModernCannonScopeBlockEntity",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.campaign.CampaignSavedData",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.campaign.CampaignIntel",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.campaign.soldier.SiegeSoldier",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.guidance.LaserIlluminationIndex",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.guidance.LaserIlluminationSnap",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.rcws.CannonTurretBlock",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.bread.network.HeavymachinegunguiButtonMessage",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.turret.TurretRingBlockEntity",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.nav.GroundNavMap",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.nav.GroundNavRules",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.block.entity.AirborneFcrBlockEntity",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.bread.rpg.BreadRpgReloadPacket",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.network.RequestEnterCannonTurretPacket",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.network.RcwsShotPacket",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.network.RcwsImpactPacket",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.simibubi.create.content.contraptions.AbstractContraptionEntity",
+      "origin": "Unavailable Create 0.5.1.j / CBC 5.8.3 binary: source-derived declarations only"
+    },
+    {
+      "class": "com.simibubi.create.content.contraptions.Contraption",
+      "origin": "Unavailable Create 0.5.1.j / CBC 5.8.3 binary: source-derived declarations only"
+    },
+    {
+      "class": "com.simibubi.create.content.contraptions.ContraptionWorld",
+      "origin": "Unavailable Create 0.5.1.j / CBC 5.8.3 binary: source-derived declarations only"
+    },
+    {
+      "class": "com.simibubi.create.content.contraptions.MountedStorage",
+      "origin": "Unavailable Create 0.5.1.j / CBC 5.8.3 binary: source-derived declarations only"
+    },
+    {
+      "class": "com.simibubi.create.content.contraptions.MountedStorageManager",
+      "origin": "Unavailable Create 0.5.1.j / CBC 5.8.3 binary: source-derived declarations only"
+    },
+    {
+      "class": "com.simibubi.create.content.contraptions.StructureTransform",
+      "origin": "Unavailable Create 0.5.1.j / CBC 5.8.3 binary: source-derived declarations only"
+    },
+    {
+      "class": "com.simibubi.create.content.contraptions.BlockMovementChecks",
+      "origin": "Unavailable Create 0.5.1.j / CBC 5.8.3 binary: source-derived declarations only"
+    },
+    {
+      "class": "com.simibubi.create.foundation.utility.VecHelper",
+      "origin": "Unavailable Create 0.5.1.j / CBC 5.8.3 binary: source-derived declarations only"
+    },
+    {
+      "class": "com.simibubi.create.foundation.utility.Pair",
+      "origin": "Unavailable Create 0.5.1.j / CBC 5.8.3 binary: source-derived declarations only"
+    },
+    {
+      "class": "com.simibubi.create.foundation.utility.Couple",
+      "origin": "Unavailable Create 0.5.1.j / CBC 5.8.3 binary: source-derived declarations only"
+    },
+    {
+      "class": "com.simibubi.create.content.contraptions.ContraptionHandlerClient",
+      "origin": "Unavailable Create 0.5.1.j / CBC 5.8.3 binary: source-derived declarations only"
+    },
+    {
+      "class": "com.simibubi.create.content.contraptions.sync.ContraptionInteractionPacket",
+      "origin": "Unavailable Create 0.5.1.j / CBC 5.8.3 binary: source-derived declarations only"
+    },
+    {
+      "class": "rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile",
+      "origin": "Unavailable Create 0.5.1.j / CBC 5.8.3 binary: source-derived declarations only"
+    },
+    {
+      "class": "rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile",
+      "origin": "Unavailable Create 0.5.1.j / CBC 5.8.3 binary: source-derived declarations only"
+    },
+    {
+      "class": "javax.annotation.Nullable",
+      "origin": "Annotation declaration only"
+    },
+    {
+      "class": "javax.annotation.NotNull",
+      "origin": "Annotation declaration only"
+    },
+    {
+      "class": "org.jetbrains.annotations.Nullable",
+      "origin": "Annotation declaration only"
+    },
+    {
+      "class": "org.jetbrains.annotations.NotNull",
+      "origin": "Annotation declaration only"
+    },
+    {
+      "class": "com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlockEntities",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.bread.init.MianbaosModernwarfareModMenus",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities",
+      "origin": "Manual declaration of unrelated project registration/service boundary"
+    },
+    {
+      "class": "com.yourname.radaraddon.client.bread.BreadHmgAnim",
+      "source": "src/main/java/com/yourname/radaraddon/client/bread/BreadHmgAnim.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "b7b9d87b2d1153b9543658136b7edfb98c6607c5",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.bread.block.BreadStaticFacing",
+      "source": "src/main/java/com/yourname/radaraddon/bread/block/BreadStaticFacing.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "c4f92354a5e63e48cccea75e84e588235fbd5727",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.crew.CrewGun",
+      "source": "src/main/java/com/yourname/radaraddon/crew/CrewGun.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "ea1d81a106aa2e081ada8b83fc872eef9d45beb7",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.crew.CrewShipScan",
+      "source": "src/main/java/com/yourname/radaraddon/crew/CrewShipScan.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "ad626912a89666c97e322695d3c256b88a438b6d",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.world.ExistingBlockEntities",
+      "source": "src/main/java/com/yourname/radaraddon/world/ExistingBlockEntities.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "da0df7cb091e0c14f94b201e804d652f4b27d9e1",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.nav.GroundContact",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/nav/GroundContact.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "efbe60f6ba1348496a77f0a47967c7e6de8715e3",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.tac.GroundCrewPort",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundCrewPort.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "2e6ec15fea16dda7b0bdd0fe9b78fcce8dfdff04",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.tac.GroundDrivable",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundDrivable.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "e4ad0bdc2dd3f218da768ef4590551b02f84dc7d",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/nav/GroundDriveIntent.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "8d0018414712c81b0d5fd860d9e481b8940e582d",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.tac.GroundGunPort",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundGunPort.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "9fc436e2449c47701094d4a088977bf15537e22c",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.gun.GroundGunRegistry",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunRegistry.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "0352d267f9ed1491c91871e2b3937ed0bc29f8f0",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.gun.GroundGunnery",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunnery.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "6620c8e0e0b89562a082d68ad98e56686d53686e",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.tac.GroundMemory",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundMemory.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "ad91f4db2df45d564d6af370cefa58834519c04b",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.tac.GroundMode",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundMode.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "180ae18dbb2533acb5044ed720f9add0a0311d3d",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.nav.GroundNavBudget",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/nav/GroundNavBudget.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "83c196549ddbb5996f3d5571f365d3444e75f617",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.GroundNavLink",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/GroundNavLink.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "89fab638b32180da9957dda12dfa15bb3e488d24",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.nav.GroundNavPilot",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/nav/GroundNavPilot.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "a2e2f397636f05b5f6105a564709b57658ed9f0c",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.tac.GroundNavPort",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundNavPort.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "922e7a273485dbaf025ae93de75277dffe20e6d5",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.nav.GroundNavState",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/nav/GroundNavState.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "5d7edc60bb6847b5e27ced333591549a16a26175",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.GroundOpticalSight",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/GroundOpticalSight.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "4d0726a617365f108bb04a8ce4e4397967db0288",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.tac.GroundOrder",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundOrder.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "490492afd18e9920e5320ab53c88328fb0e94523",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.tac.GroundPicture",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundPicture.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "3ed9e2f104a18baa9cfd055db286c1699a48bd8b",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.tac.GroundPlanner",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundPlanner.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "26ea29f8e07ba3202feaa84d9f4b11c8681ba5df",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.nav.GroundPlatoon",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/nav/GroundPlatoon.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "45664e1bac6df7e453df5d058fa9e960e3c22aab",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.tac.GroundPlatoonNet",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundPlatoonNet.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "757eaef880b8d8e6a62bece184c8aac4d6eb8aca",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.tac.GroundRoadGraph",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundRoadGraph.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "4a1bfd594cba5265e0be81651b3b92d76355dd5b",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.tac.GroundSight",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundSight.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "b8d320c36bdd405315c53cadc962f8cbfb2d1284",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.tac.GroundSightBudget",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundSightBudget.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "050466f399fc6efe15de869be9aeceab9500dcf6",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.GroundTacCrew",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/GroundTacCrew.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "1865a1cb055e89e85502421e7c520e5b44c44b71",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.GroundTacDrivable",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/GroundTacDrivable.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "fa3cc9d9a3570f24670da15ccaa2a6cc7c10b178",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.GroundTacGun",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/GroundTacGun.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "b379c8c21293301b06af3853a9a541cdb6b32b91",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.GroundTacNav",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/GroundTacNav.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "527fa77b66e14d84f5383c24d8f27a2d8fd44130",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.GroundTacNoGun",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/GroundTacNoGun.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "f26643459b7421c46ae1da0d5f778ad7109c86db",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.tac.GroundTacRules",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundTacRules.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "03a0c612d11e9a37ba68427c2da0e9748395ecf2",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.GroundTacTelemetry",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/GroundTacTelemetry.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "169f8ff432c95da97f4be6789a5a19c103432432",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.tac.GroundTactician",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundTactician.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "99db5a20d03b3cda5f589101b96afd1df8e77ec8",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.rcws.GunPodCbc",
+      "source": "src/main/java/com/yourname/radaraddon/rcws/GunPodCbc.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "2079779f9be211e3c7d3eb34f7a31614d6c34b79",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.rcws.HeavyRcwsBlock",
+      "source": "src/main/java/com/yourname/radaraddon/rcws/HeavyRcwsBlock.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "15a77fbb78693480a0da2b741e2d1e781144f9f7",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.combat.IncomingMunitionFilter",
+      "source": "src/main/java/com/yourname/radaraddon/combat/IncomingMunitionFilter.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "8a941c42bb610f9eec8af9ac5b037ddc4663a145",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.energy.InsertOnlyEnergy",
+      "source": "src/main/java/com/yourname/radaraddon/energy/InsertOnlyEnergy.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "3e7b7807c3fa3be3b5739a8a839302649a7bce51",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.combat.LaunchIdentity",
+      "source": "src/main/java/com/yourname/radaraddon/combat/LaunchIdentity.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "c69d2b6971e3e59e87ff3f200a848065d7c857c3",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.bread.procedures.Portable_aps_lifeProcedure",
+      "source": "src/main/java/com/yourname/radaraddon/bread/procedures/Portable_aps_lifeProcedure.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "bf6f18a38708f0d70c8f5ee7ee4faca04d00b9d6",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.bread.procedures.Portable_aps_particalProcedure",
+      "source": "src/main/java/com/yourname/radaraddon/bread/procedures/Portable_aps_particalProcedure.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "539d01b23fb3efd8a1899133a13f38cff23eb2e1",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.bread.cannon.RackNativeFire",
+      "source": "src/main/java/com/yourname/radaraddon/bread/cannon/RackNativeFire.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "e81983292137db684c193a9c06c5047d78a15662",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.energy.RadarFeBuffer",
+      "source": "src/main/java/com/yourname/radaraddon/energy/RadarFeBuffer.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "0a9c837d61f1bade95ec63e0b07ee4e819553f99",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.rcws.RcwsAimFrame",
+      "source": "src/main/java/com/yourname/radaraddon/rcws/RcwsAimFrame.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "a942297f67236813b2e665cfa8c301287a1f5284",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.rcws.RcwsAimProbe",
+      "source": "src/main/java/com/yourname/radaraddon/rcws/RcwsAimProbe.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "b2646d967e365a3e766d74a704697e1a33f41a5a",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.rcws.RcwsAimSolver",
+      "source": "src/main/java/com/yourname/radaraddon/rcws/RcwsAimSolver.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "be63071ec6d17cf6c626f3c1ed6331512d34c0ac",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.rcws.RcwsAimState",
+      "source": "src/main/java/com/yourname/radaraddon/rcws/RcwsAimState.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "b0ced417b21b2f328e9de612c86e0c37b6d51cbe",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.rcws.RcwsCrewServo",
+      "source": "src/main/java/com/yourname/radaraddon/rcws/RcwsCrewServo.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "380d65520b2616d3f10b917e280f87ee7fce4417",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.client.rcws.RcwsCues",
+      "source": "src/main/java/com/yourname/radaraddon/client/rcws/RcwsCues.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "249ff3bc2a0306c9f4b57757bf04bccb765e5db7",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.client.rcws.RcwsElement",
+      "source": "src/main/java/com/yourname/radaraddon/client/rcws/RcwsElement.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "d76879cf4e912b6d8e9ade40557a2205405618b1",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.client.display.RcwsFeedCapture",
+      "source": "src/main/java/com/yourname/radaraddon/client/display/RcwsFeedCapture.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "46bcab52ab7b5847c9a8514ce84ac7a367aeed6d",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.client.rcws.RcwsFeel",
+      "source": "src/main/java/com/yourname/radaraddon/client/rcws/RcwsFeel.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "150901b0a97f6d24b0a1444b9ab84b0047c96bd2",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.rcws.RcwsGroundFrame",
+      "source": "src/main/java/com/yourname/radaraddon/rcws/RcwsGroundFrame.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "14cd49572a282c604855b3e7f5cb5aa3d8bd0c2e",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.rcws.RcwsHeatGuide",
+      "source": "src/main/java/com/yourname/radaraddon/rcws/RcwsHeatGuide.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "a8ee08a66939fb01354cba48cfa62e7c42599b58",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.client.screen.RcwsHudPaint",
+      "source": "src/main/java/com/yourname/radaraddon/client/screen/RcwsHudPaint.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "acb3c3a205441954af441b7ecd4d9f16eecfe247",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.client.rcws.RcwsKeys",
+      "source": "src/main/java/com/yourname/radaraddon/client/rcws/RcwsKeys.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "67cfd6188cf0ffb549699b78b830e593edd1b098",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.client.RcwsPartBaker",
+      "source": "src/main/java/com/yourname/radaraddon/client/RcwsPartBaker.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "31ff024c9e1fedb1bf01e9d3adc14f0491011349",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.rcws.RcwsPerf",
+      "source": "src/main/java/com/yourname/radaraddon/rcws/RcwsPerf.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "59a814caa93d45801e31fefa4ecd0812dd17a881",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.rcws.RcwsRoundService",
+      "source": "src/main/java/com/yourname/radaraddon/rcws/RcwsRoundService.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "26246ca5a925a824cdd1915ab88258b8074649e3",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.rcws.RcwsShipFrame",
+      "source": "src/main/java/com/yourname/radaraddon/rcws/RcwsShipFrame.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "c26202fe65792107e0b91f6e4378aed14fed70ae",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.client.rcws.RcwsStationKind",
+      "source": "src/main/java/com/yourname/radaraddon/client/rcws/RcwsStationKind.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "0b1558dd568c1ec1703a64d8fa5feab983193ef6",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.client.rcws.RcwsText",
+      "source": "src/main/java/com/yourname/radaraddon/client/rcws/RcwsText.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "2f2df3e940d20514e391cd1167011e88a3c8e0fc",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.network.SafeClientDispatch",
+      "source": "src/main/java/com/yourname/radaraddon/network/SafeClientDispatch.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "22ef95c44ca3b50b3a1a430aafdd19c084a9c27f",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.turret.TurretFrames",
+      "source": "src/main/java/com/yourname/radaraddon/turret/TurretFrames.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "413b35add39bc4ca083570ee2b09abc37a01c74f",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.turret.TurretSignals",
+      "source": "src/main/java/com/yourname/radaraddon/turret/TurretSignals.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "2e9e93cc4e3dda394b52db8f3d8c88f3faab447e",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.vs2.WorldShipRayCheck",
+      "source": "src/main/java/com/yourname/radaraddon/vs2/WorldShipRayCheck.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "d629a2b1a4c9def5a3aefdbaca611f305ab31ada",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.vs2.WorldShipRayClip",
+      "source": "src/main/java/com/yourname/radaraddon/vs2/WorldShipRayClip.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "79e77a573656a371a7fa983ac7873b4be5c52bc9",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.vs2.WorldShipRayHit",
+      "source": "src/main/java/com/yourname/radaraddon/vs2/WorldShipRayHit.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "fcdf31c62dfce66be943b0bc9747041083a6b1c8",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.vs2.WorldShipRayKind",
+      "source": "src/main/java/com/yourname/radaraddon/vs2/WorldShipRayKind.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "f93a0d5eb9194546ef83325005514cd58a2aac01",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.vs2.WorldShipRayTarget",
+      "source": "src/main/java/com/yourname/radaraddon/vs2/WorldShipRayTarget.java",
+      "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+      "gitBlobSha": "c8a5c80ee8d385c3567692469fca03fa4a96ef6a",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.vs2.VS2ReflectionHelper",
+      "source": "src/main/java/com/yourname/radaraddon/vs2/VS2ReflectionHelper.java",
+      "sha256": "9780e287ce051f0ad065135009334383f96b0b02858b9c9ccec9c72abe78ba30",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.vs2.VsPhysics",
+      "source": "src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java",
+      "sha256": "c94f245c9d6839bf5b7c4b2d132c0fb4436b4e8f2f39404f35b6f0da00ec04c6",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.GroundRcwsGun",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/GroundRcwsGun.java",
+      "sha256": "87af3f25babc5f62023811d9897b148baedc23acbd1a8fabe76f8241dd87036c",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.GroundTacSight",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/GroundTacSight.java",
+      "sha256": "c1d1d306cd54a19c817521412aab27627423559783972d75733a7ac2e24cd19c",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.ai.ground.gun.GroundGunEntry",
+      "source": "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunEntry.java",
+      "sha256": "f5b12e5d3c172c99238b8e8005e62f415090ea73e09203ce430e95cb968f6b2c",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.linecharge.LineChargeLevelWorld",
+      "source": "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLevelWorld.java",
+      "sha256": "62f736920d1033c3552ea4a37a76b911fcd07ad6028c5e98f6991946a4742d33",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.linecharge.LineChargeLauncherItem",
+      "source": "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLauncherItem.java",
+      "sha256": "0a67f2f094ae20816a6fcc88dc9d027ac04709bd7e65b1d465afc39cac17db43",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.linecharge.LineChargeAmmoItem",
+      "source": "src/main/java/com/yourname/radaraddon/linecharge/LineChargeAmmoItem.java",
+      "sha256": "3defc65ed40340ad452afb110c7f3489ccb9bbf83013731f9fb9260190a2bd5b",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    },
+    {
+      "class": "com.yourname.radaraddon.linecharge.client.Ur77Model",
+      "source": "src/main/java/com/yourname/radaraddon/linecharge/client/Ur77Model.java",
+      "sha256": "19a7961b168202439457f2045ab67d5a5a3f50243edee7b21c65704aa341d35d",
+      "signatureExtraction": "JDK parser; method bodies removed"
+    }
+  ],
+  "signatureFacades": {
+    "com/yourname/radaraddon/client/screen/RcwsStationScreen.java": "840055939809cb6a13ade592352882e7bacb91596ed7fc1f3833ffcfb282801e",
+    "com/yourname/radaraddon/RadarAddonMod.java": "53c5fba3d4e8f0fd095844392f5510846f30dc84cdbf368f34b9fbb69e7221cb",
+    "com/yourname/radaraddon/bread/MianbaosModernwarfareMod.java": "71d07f059b52912b9e7d687436e5143fd37c682061dabd6bcdbaa84c71431d92",
+    "com/yourname/radaraddon/bread/init/BreadStaticBlocks.java": "44909f5683dca4e35ee335f09d4e2ca8e9b0c3378f2d3c05b8a32e87a78d1090",
+    "com/yourname/radaraddon/bread/entity/ShrapnelEntity.java": "d8563d10fe20b8de566c07b5728e76b414479a2218be73394133f25678a8a0b1",
+    "com/yourname/radaraddon/ActiveMissileIndex.java": "a7ec31b1b48e3a7de75326b0b4673dd2d9cba5b521ce3ee5dee1609ea7e6bf59",
+    "com/yourname/radaraddon/MissileChaseChunkSupport.java": "f6b8cd273e54dc5b88dd703f18f9546184442c612609cbe5d42607dafd4561f5",
+    "com/yourname/radaraddon/IffRegistry.java": "2d7e13c338a511a6c39c97f2b36d50993387c9373bc51e743f58c75e63c798eb",
+    "com/yourname/radaraddon/network/RadarAddonNetwork.java": "8ab17d9ddf4662a137678e7c0bd97e5c255535ebb0d601192c3f3ce317fcf5ba",
+    "com/yourname/radaraddon/network/ScreenShakePacket.java": "2954e69e551996536f32585a4960939578012873b0fad8fb9ecce1fac8ff7568",
+    "com/yourname/radaraddon/network/NetworkGuards.java": "9751c311ff4a2d28714ebb3ebe5afe5bd7f395335db334d8f9e70afcb72e654e",
+    "com/yourname/radaraddon/cannon/ModernCannonScopeBind.java": "875e1efd4123ef6122b40b1014de49a7878a2244b507ac3081fbb0e981d2ab20",
+    "com/yourname/radaraddon/block/entity/ModernCannonScopeBlockEntity.java": "98a35ca25d5c6f5834b6cef14ee1dbc89b1bae9d0d8bba8ebf5ac19eb1bcbe40",
+    "com/yourname/radaraddon/campaign/CampaignSavedData.java": "4b59b7e71e74c90c2387480247710aa567448680fa0d0a3dc72d8db5d60c5608",
+    "com/yourname/radaraddon/campaign/CampaignIntel.java": "4de316105022423dddbb265b5675443cf66e980106688cc5a6d1070e8110db79",
+    "com/yourname/radaraddon/campaign/soldier/SiegeSoldier.java": "09d14c9251eb85d6b64351b346313c8097f901397dead9ad61fca5d277a9d15b",
+    "com/yourname/radaraddon/guidance/LaserIlluminationIndex.java": "98fb27bc0a9af98c61264b784841745d7855701790f04ddecc54422f13c211b3",
+    "com/yourname/radaraddon/guidance/LaserIlluminationSnap.java": "55cddd5b29ec284761105ab5563966a10872911cfec674eb237bfc6bcbd1394e",
+    "com/yourname/radaraddon/rcws/CannonTurretBlock.java": "e1dcbd17faeb4794b87b123d2f319efd08e4741eeef58426503fd279fa13eb26",
+    "com/yourname/radaraddon/bread/network/HeavymachinegunguiButtonMessage.java": "176894672b81fe895532f9ca9cd890530a3f275fee35e37f9ba569ea24f2752c",
+    "com/yourname/radaraddon/turret/TurretRingBlockEntity.java": "6c1a1572bf8c41a9b0208fc94009b42b53c5de6583dcadec02b5a5f51861fe59",
+    "com/yourname/radaraddon/ai/ground/nav/GroundNavMap.java": "e5374178cc3b9700a0b314b94c7c11aa16e746c76f9c669fe5e8b428de4cbaf2",
+    "com/yourname/radaraddon/ai/ground/nav/GroundNavRules.java": "bcb4bc08b509d341ec5379cdd35d2603a823b39f6f715f21ec3ff9d00dc2b236",
+    "com/yourname/radaraddon/block/entity/AirborneRadarBlockEntity.java": "3e8fbab43f624ae9815e0bffcddb4be87e51697a8a5a9d97fd31afdec0fa7bd5",
+    "com/yourname/radaraddon/block/entity/AirborneFcrBlockEntity.java": "cbf1d511fe7cd482f45970304caf6141f9e317d7b51d31db301d5e3d1e8210e0",
+    "com/yourname/radaraddon/bread/rpg/BreadRpgReloadPacket.java": "fa13fa7b613205549828dccbab0844033ee4ed588bcb35814d9b0fd8dd9a4c7d",
+    "com/yourname/radaraddon/network/RequestEnterCannonTurretPacket.java": "8de3b1ad92d614587a897c27d7817132a0e50a4ddb930699f4817702feba4202",
+    "com/yourname/radaraddon/network/RcwsShotPacket.java": "0e5789bdea064d05276a60b6b7edb71c117927c82ac904b58ceee9403eef53da",
+    "com/yourname/radaraddon/network/RcwsImpactPacket.java": "f5707e1ad219d0a33d5a1e0cf854345a85b4613ed9ce8d5804e63849b0514e5e",
+    "com/simibubi/create/content/contraptions/AbstractContraptionEntity.java": "2ead190da9c100ea7adacbe68c0dcd0e569c009f2f06da739943473e1d30ad28",
+    "com/simibubi/create/content/contraptions/Contraption.java": "5a10e30ea90bd2d4eb92e5c464fa37ca51bd2b90de4b7314df6ed380b9d085ae",
+    "com/simibubi/create/content/contraptions/ContraptionWorld.java": "958e4067495cc8f7d02ae75ae86cbb5c2de1e2f3e5968ac6eb33f546a2635c02",
+    "com/simibubi/create/content/contraptions/MountedStorage.java": "915a860ea00bed5a2e64655aed36bf3d6745f86aecebb07f1642c1934ae2d421",
+    "com/simibubi/create/content/contraptions/MountedStorageManager.java": "670ac4696840f95370580aaa11e8a0f647ba9cf0d9b60299a6e6c6ccbcc4dc19",
+    "com/simibubi/create/content/contraptions/StructureTransform.java": "0ae5520aff2ea876d405758834f8622000f067f1b162c97a4900ea4fad6995b6",
+    "com/simibubi/create/content/contraptions/BlockMovementChecks.java": "a827ac931e167558ae849fc63cf273c86df422fe8feb517ad42a12d304acab4d",
+    "com/simibubi/create/foundation/utility/VecHelper.java": "c43a7338fba093d0062be09e1303b29799e50a2ca4f54af76abeaff7928613c8",
+    "com/simibubi/create/foundation/utility/Pair.java": "cb1e1c19ad6feb713b4312a9b4ebf7e898aca044c9bdc412c52806d5c86b76e9",
+    "com/simibubi/create/foundation/utility/Couple.java": "70e1fc25129ca289421bcc975cd96154cbc205e2a7921f59c834bc8fbcaf0d37",
+    "com/simibubi/create/content/contraptions/ContraptionHandlerClient.java": "7ea0d327290505171885992c7ab842111a424e013fcc44b9db4bb58ad61dc011",
+    "com/simibubi/create/content/contraptions/sync/ContraptionInteractionPacket.java": "e0a3469de273f9a2790efb8865795bdb83b2549ea4d7a89dc3c803b621a01b0b",
+    "rbasamoyai/createbigcannons/munitions/AbstractCannonProjectile.java": "e936972c302bc41a463d5ce941a5ce960072a7b31acce7304f9ddb959796e8e6",
+    "rbasamoyai/createbigcannons/munitions/autocannon/AbstractAutocannonProjectile.java": "8d58c4755ba190501448392949e651cd2d703c341b061f43537a6f4c1a4561ee",
+    "javax/annotation/Nullable.java": "1eade46d3128f97152f280dd5f01164ac7469e3bc885ee61b00c9cad5adf7caf",
+    "javax/annotation/NotNull.java": "d39684f012466e08ef2e8d2f98a31d575e3eea7bd1b8e0842e97d369b6b4aab5",
+    "org/jetbrains/annotations/Nullable.java": "f5cb2cf36702fe8e41c7bb120f845068993b7012811320adbcd192cbea8cf979",
+    "org/jetbrains/annotations/NotNull.java": "2119d7a47488857392bf4f7b813452927bc96cf836093cadcd1f3707bb056c8b",
+    "com/yourname/radaraddon/bread/init/MianbaosModernwarfareModItems.java": "41c276a484f5cbcdf5cfa8ec0b5b7a1a93011b065cfdd8f9ae11c33ea80ef689",
+    "com/yourname/radaraddon/bread/init/MianbaosModernwarfareModBlocks.java": "d517a179e4767ce9ace255d6bb402c2e023ed2816128f8e6e518509743a48a22",
+    "com/yourname/radaraddon/bread/init/MianbaosModernwarfareModParticleTypes.java": "98111a4041ad4b927b785b48fddf57572f9caae162cbe8e877b1fbfce36a367c",
+    "com/yourname/radaraddon/bread/init/MianbaosModernwarfareModSounds.java": "85664f4b597a44712385f6439d211fe8af921a8526b81fb2e92185ec143063e1",
+    "com/yourname/radaraddon/bread/init/MianbaosModernwarfareModBlockEntities.java": "90e280ca5182d63128af757f9e15d627eed540bc9ec99537ea242fae67a1e91e",
+    "com/yourname/radaraddon/bread/init/MianbaosModernwarfareModMenus.java": "3d1cc9b75628cc09e03473f48a64d2c084e5cc695af41eeea86973ecb5db0c4d",
+    "com/yourname/radaraddon/bread/init/MianbaosModernwarfareModEntities.java": "b9ab35773b85a93b9c275f7759466e487ad4d85cb3a7ccbc65396ecd6bb39b35",
+    "com/yourname/radaraddon/client/bread/BreadHmgAnim.java": "2fc8ba6e1b1cb6c9b6429076db90caac90c8f1102d2f2d58fb6fd82c7b1ba4fa",
+    "com/yourname/radaraddon/bread/block/BreadStaticFacing.java": "a62706eff92e91c01e8b6cdf3d00711d3760422011d9ad1a588e2f929e8fecc4",
+    "com/yourname/radaraddon/crew/CrewGun.java": "b06a659c13ac864dad988e0423be53d41386215cb4816995152052ff392499e3",
+    "com/yourname/radaraddon/crew/CrewShipScan.java": "56d32ddd4a4ad9ad4e540f589b057b83babf15ffe3280f3337358eddeefdd4b2",
+    "com/yourname/radaraddon/world/ExistingBlockEntities.java": "a0ad8291d497069aaf90fc05ccc6c7480d59d51a46e8f8ff15d88d5c440bbdd4",
+    "com/yourname/radaraddon/ai/ground/nav/GroundContact.java": "4b0a28798d3213b6f306c9928d049f7ddcf0aa06b2761c28f5cbd1dff7a0fe1b",
+    "com/yourname/radaraddon/ai/ground/tac/GroundCrewPort.java": "6c1bafad746ee8d16057858d041a62457f650e12bfab0a84c7081d8647486f8d",
+    "com/yourname/radaraddon/ai/ground/tac/GroundDrivable.java": "f2a8c70dc2a1730d54bd359d3554706f157b78716a4590dc08b227bee96f7dc7",
+    "com/yourname/radaraddon/ai/ground/nav/GroundDriveIntent.java": "97e70b6937d2bfe94556f550b595328fdb7f9838a76b0fd03a6b33f6d14dea26",
+    "com/yourname/radaraddon/ai/ground/tac/GroundGunPort.java": "4a7a559003ab1195a2b4fd58b318972a740ed7018a882df4912aafbecb5e079e",
+    "com/yourname/radaraddon/ai/ground/gun/GroundGunRegistry.java": "941f277581349a863121cbfad1e431a9ad74cabdf722f1fde78536cbf5fa6ecd",
+    "com/yourname/radaraddon/ai/ground/gun/GroundGunnery.java": "2fa7aaa2a04e0f8bd6af5a324d3fa60358dade979f2fe0dc378851556c06bb92",
+    "com/yourname/radaraddon/ai/ground/tac/GroundMemory.java": "2e63e242219472074809932d68e160f98e0ff83db5de4751c56e096bb460a3d4",
+    "com/yourname/radaraddon/ai/ground/tac/GroundMode.java": "023abb7edadcf73777bab9af46d3f6fd8c89788f647d4864487010d6de6079c2",
+    "com/yourname/radaraddon/ai/ground/nav/GroundNavBudget.java": "47bbaa653e0ea7e8f537bb0cb7c6c947a5ee094511df03a7b15ab7485f979de3",
+    "com/yourname/radaraddon/ai/ground/GroundNavLink.java": "939c92ca2d05deb279299d64652bfffebda4be6252488aa7b91207a98d28e4b2",
+    "com/yourname/radaraddon/ai/ground/nav/GroundNavPilot.java": "025078fb43acf8432c15340398675ce8fd98e80fad64faa742b0f4c2eb58e990",
+    "com/yourname/radaraddon/ai/ground/tac/GroundNavPort.java": "df952a16483f0c5f46a09b28e29202bc57af48c5225ddfabf6c9365108285d64",
+    "com/yourname/radaraddon/ai/ground/nav/GroundNavState.java": "3a59cbd7433b01c1c05dafb23866218611591c8eda9181674a30f89559c0d476",
+    "com/yourname/radaraddon/ai/ground/GroundOpticalSight.java": "7657f08679ae7119e28b30a42c06b373d469123c8c2fba275d050b19e886d3fa",
+    "com/yourname/radaraddon/ai/ground/tac/GroundOrder.java": "2fbf7d6444dbbb72bb2fad9b09463f76f066c4c8a380ee3a121e155410a6a9c9",
+    "com/yourname/radaraddon/ai/ground/tac/GroundPicture.java": "66e42603a7f442fdad5c8375b4eaa9e0a28ad0ed6d69e9108496d386eb7c9e91",
+    "com/yourname/radaraddon/ai/ground/tac/GroundPlanner.java": "9ecd44909b94ec39d0a42e79e9868404cc9c55dc635183bc69c569542e4c04d8",
+    "com/yourname/radaraddon/ai/ground/nav/GroundPlatoon.java": "a69be328e38ac61e9477a597938946779b181037d7e013701136e0419ffbe5aa",
+    "com/yourname/radaraddon/ai/ground/tac/GroundPlatoonNet.java": "c1461d86c75362af9fd303414a2a47482b5978a7a2a015a18ed216a1e3b1127d",
+    "com/yourname/radaraddon/ai/ground/tac/GroundRoadGraph.java": "2cef7f93ccb58612d6f942bd24e4be3cc10706274323dfe9bddba363cea45f1a",
+    "com/yourname/radaraddon/ai/ground/tac/GroundSight.java": "fd241cb406995e2ab27efa2d417c775a5e8e1675ab56481356eec640c1fb321a",
+    "com/yourname/radaraddon/ai/ground/tac/GroundSightBudget.java": "8d854e0071752ae38f14769929bdca7034a6c026372f8aaf06f89a0d20c0bc41",
+    "com/yourname/radaraddon/ai/ground/GroundTacCrew.java": "11918f5853f9033614b98b28f780bf3d99c73005d152497b1b62a8a65ae7d91a",
+    "com/yourname/radaraddon/ai/ground/GroundTacDrivable.java": "13803665b16654300495c6417a1d815e812fb0db155539eb749657e63cd49a36",
+    "com/yourname/radaraddon/ai/ground/GroundTacGun.java": "6c94bf139901e934b9f6b2bb3ffa137d6509fc78da5bc9c1f57c026a8d9f445a",
+    "com/yourname/radaraddon/ai/ground/GroundTacNav.java": "ded896fb4dd16c495173d1a1f2bc6924f0695e91d80f039dee2fdf044f67ecdc",
+    "com/yourname/radaraddon/ai/ground/GroundTacNoGun.java": "20913571eb043c5ed2eb3a1820f935c851fac589df3d7397ad9b7c6fa3cf5c4b",
+    "com/yourname/radaraddon/ai/ground/tac/GroundTacRules.java": "b350482e19ef05a9841e447a76a7443faf285720e53c26b431c91fe33e4d109c",
+    "com/yourname/radaraddon/ai/ground/GroundTacTelemetry.java": "e0b51da8b68a01d6cb7dc8c213bf55c0b4fb4590a7cfa9a9e1d57e6368fbc1d8",
+    "com/yourname/radaraddon/ai/ground/tac/GroundTactician.java": "450876aeb30233c1af783b25459dafdcae279f45e2096cb921ea14a19d82fc38",
+    "com/yourname/radaraddon/rcws/GunPodCbc.java": "89deb1c402a01a7fe06548c979c26a0bf5cc22668443efc880b1b84bcc90e912",
+    "com/yourname/radaraddon/rcws/HeavyRcwsBlock.java": "791deefe9c02bdd46db80f9ea6d1634e3a8ab05ec14695683b207070bc009789",
+    "com/yourname/radaraddon/combat/IncomingMunitionFilter.java": "0a9ce125aecb43aafd696492ecd5538fcaa34107064f6ff989d0f423bc9a4e71",
+    "com/yourname/radaraddon/energy/InsertOnlyEnergy.java": "7d8dbfeb154db1871e9aef342b7cf02752827a636b625689fcf72cef7aa40100",
+    "com/yourname/radaraddon/combat/LaunchIdentity.java": "75e9abf6a33f5280c48392b6f417143f6e88d49e6e739ebdb56504e21541dffe",
+    "com/yourname/radaraddon/bread/procedures/Portable_aps_lifeProcedure.java": "afe3bcad173496217506264c06aab2f246003081c9aa39ae2095a99cc1152da3",
+    "com/yourname/radaraddon/bread/procedures/Portable_aps_particalProcedure.java": "50d090ec758999ef9fb08f621c3349d4661b5d54e59b95742faf05bf197ee390",
+    "com/yourname/radaraddon/bread/cannon/RackNativeFire.java": "bfd451c67a91d279303e80cce35dc8c029d29b895768abe7110e569800b111d3",
+    "com/yourname/radaraddon/energy/RadarFeBuffer.java": "0298d242e22eaeb5344e48c7ed381aee0b0ec2580fc04542d70310b5f68e7570",
+    "com/yourname/radaraddon/rcws/RcwsAimFrame.java": "234ab5088fa5bb53874c2f18eaa4ce2bbefe28dff3c4aba89805771e2b701cf3",
+    "com/yourname/radaraddon/rcws/RcwsAimProbe.java": "595638382b74cb044fd5e4bdff460ae2ede4c9364d6245b360edcff77bf81258",
+    "com/yourname/radaraddon/rcws/RcwsAimSolver.java": "983bc23c0554b35dc2c22e5a3f288ad84f7f9b990363b40bd714eb6ac5d2f5ec",
+    "com/yourname/radaraddon/rcws/RcwsAimState.java": "6e34bade51506c9da7a8a022c6acf456e2370e67433b081ea5785bdf3c993c57",
+    "com/yourname/radaraddon/rcws/RcwsCrewServo.java": "19a94466eca64a40f60837f9387d69969589d60c592a58cb2699d66c0d1668ec",
+    "com/yourname/radaraddon/client/rcws/RcwsCues.java": "cd1e02fce7b46430902df91d6a1270cba1553a5bef244fc3360b6efe335fb5fb",
+    "com/yourname/radaraddon/client/rcws/RcwsElement.java": "b4e0479e573bb6de75169d56aa442f75af85ef95289ba6294a8a0704438b388e",
+    "com/yourname/radaraddon/client/display/RcwsFeedCapture.java": "764eb8bd1e2ded442ffb4ff2fd6e280660d988e7672622e29779756b87b8e4cf",
+    "com/yourname/radaraddon/client/rcws/RcwsFeel.java": "4a8d7de86bb938494e5fb85b1f6942c5e613ae8f5dbef35e34c1bce9ed4d227d",
+    "com/yourname/radaraddon/rcws/RcwsGroundFrame.java": "a6bf660863ab2a0b141d4ee8df45ad463240d69c4049360904dd0af643bd613a",
+    "com/yourname/radaraddon/rcws/RcwsHeatGuide.java": "4b332502be477399d495342a7417029c5f5883b43667eec36508637bacdb1a4b",
+    "com/yourname/radaraddon/client/screen/RcwsHudPaint.java": "645d6ca9191b03a0bac9204957a846a01ced0572a70b391b76371a9d687fa38a",
+    "com/yourname/radaraddon/client/rcws/RcwsKeys.java": "02346506dabf01476d104cf73d3b8fc1032fce40357a729b96e45a54e491c4b1",
+    "com/yourname/radaraddon/client/RcwsPartBaker.java": "a453ad320d95f18666bced70637361be5fc2d35336519cfbfab946c5395ea730",
+    "com/yourname/radaraddon/rcws/RcwsPerf.java": "e3e109f5b8a3c47ec037de525e8016516e6a7aa2d60d5602e285f6cdbde67de2",
+    "com/yourname/radaraddon/rcws/RcwsRoundService.java": "cb683dfa3744fefe635463dbe2599efcc6fe436901bd3ecf085d95cd9aa0cfc3",
+    "com/yourname/radaraddon/rcws/RcwsShipFrame.java": "091550a20a14dfe3eeadc8944e0e283c8acfa35fe885a6bdff80708c6bc6e66c",
+    "com/yourname/radaraddon/client/rcws/RcwsStationKind.java": "56a734bcf2da61288ed7442a8c6b10e79e78a669ed6a2c7ac89b0e92d40a2950",
+    "com/yourname/radaraddon/client/rcws/RcwsText.java": "f65e93a7b81abb4a4bc01c9f7fdc016eec274cadd50b5a561b755c77170f760d",
+    "com/yourname/radaraddon/network/SafeClientDispatch.java": "37c5dd81722c4ab459d2c19e5d0c5803ef5db67a4ae37e21e01227b2baa8b582",
+    "com/yourname/radaraddon/turret/TurretFrames.java": "1f6b1f3ac39ae44462118380207b997a114bf2f673c0eeed6bdb6b3ce44b5ee1",
+    "com/yourname/radaraddon/turret/TurretSignals.java": "b49604912ea4b1e197f958e57e50daf71214c71ab5775437f10ae7057f2cd48c",
+    "com/yourname/radaraddon/vs2/WorldShipRayCheck.java": "f3a77219f3fe093320cc2136f69e0da6d205ae676d94420d2c750b2c8c805620",
+    "com/yourname/radaraddon/vs2/WorldShipRayClip.java": "9399ed1098bdcef81dd0ee1ad171dc3cbe47b8d5e021959bc25b18045b3d1ee0",
+    "com/yourname/radaraddon/vs2/WorldShipRayHit.java": "2d6d8b83adc178592c6a99fb979f5bba1931ba30a90aef6c984d349a249c83e3",
+    "com/yourname/radaraddon/vs2/WorldShipRayKind.java": "03c04e643f35c243f427ff011d70e2cdb44f6c342581ef1bd5fdf6b3f6c0017c",
+    "com/yourname/radaraddon/vs2/WorldShipRayTarget.java": "c7eea42044782ff4814b587126770dd971757a516fd4ef656aa82820dcc9b551",
+    "com/yourname/radaraddon/vs2/VS2ReflectionHelper.java": "aa980da4cf61e8a0ceb97244dc8048b278be77cff1b8971dfabac6bd57fbce3c",
+    "com/yourname/radaraddon/vs2/VsPhysics.java": "593a405549fd1104123252a7f8921f02f4e03c8b5d76e64e6b7cbe556ad00df7",
+    "com/yourname/radaraddon/ai/ground/GroundRcwsGun.java": "e3bdd957210dd6596da02b4eed3fa8091632439506d780a66b56df3797d58c4e",
+    "com/yourname/radaraddon/ai/ground/GroundTacSight.java": "cf4983e943aec76482ba24676ad30eac3f060ba0779c571620f38c0586b64276",
+    "com/yourname/radaraddon/ai/ground/gun/GroundGunEntry.java": "7c187f3582466a1b1e8a170affa2d579b7451e6ef1011d03c6c0d71952e06b8a",
+    "com/yourname/radaraddon/linecharge/LineChargeLevelWorld.java": "5a24e544bcf74413784bc0908873a8e2f0c8cb8255ee438ad5479de5e78a81b5",
+    "com/yourname/radaraddon/linecharge/LineChargeLauncherItem.java": "ac8d221ceb2761e31c49e0f1ee2079e97f0056e529d86ef03eecb16afa69190f",
+    "com/yourname/radaraddon/linecharge/LineChargeAmmoItem.java": "d7ed3e72996f1fe30dc25d317c33ace1927c8cf68c215cc31a437b6f9a130fdf",
+    "com/yourname/radaraddon/linecharge/client/Ur77Model.java": "5cf85e7c7d12e1b7385f250c7ff257cfdb5401a92a0256227084303a7d5aecd4"
+  },
+  "engineAugmentation": {
+    "source": "ForgeSignatures.java",
+    "sha256": "c28e4de350b4c619d583dcc485e7825d42029b5f4f9d339f6ee1a46fab95b1d1",
+    "jarSha256": "18a5c16e7de5c09de89e050438627b401048dc55bb1c6f849ab22177bd41672f",
+    "methodBodiesAdded": 0,
+    "note": "Native declarations only (including constructor declaration); cannot run as Forge. BlockEntity superclass signature matches official patch; original constructor code is intentionally not transformed.",
+    "sourcePatches": [
+      {
+        "path": "patches/minecraft/net/minecraft/world/level/block/entity/BlockEntity.java.patch",
+        "sha": "e8c6eb212e0a638c51271875064dabf098e65a61",
+        "url": "https://github.com/MinecraftForge/MinecraftForge/blob/1.20.1/patches/minecraft/net/minecraft/world/level/block/entity/BlockEntity.java.patch"
+      },
+      {
+        "path": "patches/minecraft/net/minecraft/world/level/block/Block.java.patch",
+        "sha": "a26ec916e12c035b051130a50a252afe1e9f187c",
+        "url": "https://github.com/MinecraftForge/MinecraftForge/blob/1.20.1/patches/minecraft/net/minecraft/world/level/block/Block.java.patch"
+      },
+      {
+        "path": "patches/minecraft/net/minecraft/world/level/block/state/BlockBehaviour.java.patch",
+        "sha": "fc2dd6155cadb9c49cbfe8cedd53f02a81d4f5fb",
+        "url": "https://github.com/MinecraftForge/MinecraftForge/blob/1.20.1/patches/minecraft/net/minecraft/world/level/block/state/BlockBehaviour.java.patch"
+      },
+      {
+        "path": "patches/minecraft/net/minecraft/client/KeyMapping.java.patch",
+        "sha": "a1b6d6ce6aadef728f04370db1a1d5644cf6e77b",
+        "url": "https://github.com/MinecraftForge/MinecraftForge/blob/1.20.1/patches/minecraft/net/minecraft/client/KeyMapping.java.patch"
+      },
+      {
+        "path": "patches/minecraft/net/minecraft/client/resources/model/BakedModel.java.patch",
+        "sha": "aa068367d69386c4c4edebbfe3c89cfe77fd5400",
+        "url": "https://github.com/MinecraftForge/MinecraftForge/blob/1.20.1/patches/minecraft/net/minecraft/client/resources/model/BakedModel.java.patch"
+      },
+      {
+        "path": "patches/minecraft/net/minecraft/client/renderer/block/ModelBlockRenderer.java.patch",
+        "sha": "1d90c4ade1f07bc18f38dfb6ee358d363c6693d3",
+        "url": "https://github.com/MinecraftForge/MinecraftForge/blob/1.20.1/patches/minecraft/net/minecraft/client/renderer/block/ModelBlockRenderer.java.patch"
+      },
+      {
+        "path": "patches/minecraft/net/minecraft/world/level/block/state/BlockState.java.patch",
+        "sha": "180564bd00edb2d79c2cce50b9b35f7b2e783a22",
+        "url": "https://github.com/MinecraftForge/MinecraftForge/blob/1.20.1/patches/minecraft/net/minecraft/world/level/block/state/BlockState.java.patch"
+      },
+      {
+        "path": "patches/minecraft/net/minecraft/world/entity/Entity.java.patch",
+        "sha": "17e5587035c4b550c027f7b7288e3bbe2c15e647",
+        "url": "https://github.com/MinecraftForge/MinecraftForge/blob/1.20.1/patches/minecraft/net/minecraft/world/entity/Entity.java.patch"
+      },
+      {
+        "path": "patches/minecraft/net/minecraft/client/resources/model/ModelManager.java.patch",
+        "sha": "3513236bac9e600d8678118d697e05d01749c604",
+        "url": "https://github.com/MinecraftForge/MinecraftForge/blob/1.20.1/patches/minecraft/net/minecraft/client/resources/model/ModelManager.java.patch"
+      }
+    ],
+    "accessTransformerRules": [
+      "protected net.minecraft.world.entity.projectile.Projectile <init>(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/Level;)V",
+      "public net.minecraft.world.level.block.entity.BlockEntityType$BlockEntitySupplier"
+    ]
+  },
+  "dependencies": [
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/client-mojmap-1.20.1.jar",
+      "sha256": "5dc6eda896a45300ba92ea90d0da894c82f389be11967590da79374b682a05b0"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/github/oshi/oshi-core/6.2.2/oshi-core-6.2.2.jar",
+      "sha256": "efbca93df18f3eb16964a92d8342f0674dd5d90da575ef8e04ef2e4eabec6910"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/google/code/gson/gson/2.10/gson-2.10.jar",
+      "sha256": "0cdd163ce3598a20fc04eee71b140b24f6f2a3b35f0a499dbbdd9852e83fbfaf"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/google/guava/failureaccess/1.0.1/failureaccess-1.0.1.jar",
+      "sha256": "a171ee4c734dd2da837e4b16be9df4661afab72a41adaf31eb84dfdaf936ca26"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/google/guava/guava/31.1-jre/guava-31.1-jre.jar",
+      "sha256": "a42edc9cab792e39fe39bb94f3fca655ed157ff87a8af78e1d6ba5b07c4a00ab"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/ibm/icu/icu4j/71.1/icu4j-71.1.jar",
+      "sha256": "91c4f8ebf0ceb489547098fe9d5c09a65eb419caea6ed714867f5280800bcf1a"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/authlib/4.0.43/authlib-4.0.43.jar",
+      "sha256": "697043d19e0b84b04f011dbec1bec3d80c04d8c468e7e4c6b221c0183bc1c0ef"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar",
+      "sha256": "830bfd639c8db49236bbd8e45d3a2b8c96c56ff654a10118654958a6235d4c44"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar",
+      "sha256": "cf65afa612fffbe4dc976115dac0312f48b9c84b3ddaf58bec8018a9454440d7"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/datafixerupper/6.0.8/datafixerupper-6.0.8.jar",
+      "sha256": "6e38e9fc5404be7e45189aa14ca6058bc85df20d6760a212b6d48e666abf0fef"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/logging/1.1.1/logging-1.1.1.jar",
+      "sha256": "c1756eaf0685da94142bacc84309bb7ccddf65e004638c3299ab645710b5938c"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/patchy/2.2.10/patchy-2.2.10.jar",
+      "sha256": "16d70e7968b45caffc81576268eb000f473fb60bf257182d3447dea8ec919d5a"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/text2speech/1.17.9/text2speech-1.17.9.jar",
+      "sha256": "c2a95b499e76fada7dd63e9b0ec797b678d411c2b0ee6f37f4dc674662bfb0af"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/commons-codec/commons-codec/1.15/commons-codec-1.15.jar",
+      "sha256": "b3e9f6d63a790109bf0d056611fbed1cf69055826defeb9894a71369d246ed63"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/commons-io/commons-io/2.11.0/commons-io-2.11.0.jar",
+      "sha256": "961b2f6d87dbacc5d54abf45ab7a6e2495f89b75598962d8c723cea9bc210908"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/commons-logging/commons-logging/1.2/commons-logging-1.2.jar",
+      "sha256": "daddea1ea0be0f56978ab3006b8ac92834afeefbd9b7e4e6316fca57df0fa636"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-buffer/4.1.82.Final/netty-buffer-4.1.82.Final.jar",
+      "sha256": "a7ce7f6d8c1e82b044cd56765dab4338251596416de03b1f9a05d7402429c29d"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-codec/4.1.82.Final/netty-codec-4.1.82.Final.jar",
+      "sha256": "170c0ce091c2e1cc1d952d87a6a30deb773922507bbc609b962b539f03f53407"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-common/4.1.82.Final/netty-common-4.1.82.Final.jar",
+      "sha256": "d5923db1cc68b26baf5368f1f76ec2c6100d12db8406c6de00eb6dbc08052550"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-handler/4.1.82.Final/netty-handler-4.1.82.Final.jar",
+      "sha256": "31015505983dc57eec491ad4873411ba51f0f3beb24d22d509336c72511019cb"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-resolver/4.1.82.Final/netty-resolver-4.1.82.Final.jar",
+      "sha256": "4cfeba7ec535964a35722178aeecc87ec186dba0203d04389a850e8e62575383"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport-classes-epoll/4.1.82.Final/netty-transport-classes-epoll-4.1.82.Final.jar",
+      "sha256": "73f827fca18870959b9581c6875130576e5de684cfb4e6f346f8c1c266840ba3"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport-native-epoll/4.1.82.Final/netty-transport-native-epoll-4.1.82.Final-linux-x86_64.jar",
+      "sha256": "d4651f6082fb60f4218f100322de33e350184f5287900d163698298cf72ddbe7"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport-native-unix-common/4.1.82.Final/netty-transport-native-unix-common-4.1.82.Final.jar",
+      "sha256": "1096f16527a51dd5f44ced90636110a429cc7359a9a8a91db25000b747793429"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport/4.1.82.Final/netty-transport-4.1.82.Final.jar",
+      "sha256": "c210069be4ab4120f5ac7cb5e4a126d3a007e78a64fd44c9971220e013dbaef1"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/it/unimi/dsi/fastutil/8.5.9/fastutil-8.5.9.jar",
+      "sha256": "9578bf2a1700cf20d21746a2ee89e57ba1abbd37fa9feda68ff5e9a28473a7f9"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/net/java/dev/jna/jna-platform/5.12.1/jna-platform-5.12.1.jar",
+      "sha256": "8ce969116cac95bd61b07a8d5e07174b352e63301473caac72c395e3c08488d2"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/net/java/dev/jna/jna/5.12.1/jna-5.12.1.jar",
+      "sha256": "91a814ac4f40d60dee91d842e1a8ad874c62197984403d0e3c30d39e55cf53b3"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar",
+      "sha256": "df26cc58f235f477db07f753ba5a3ab243ebe5789d9f89ecf68dd62ea9a66c28"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/commons/commons-compress/1.21/commons-compress-1.21.jar",
+      "sha256": "6aecfd5459728a595601cfa07258d131972ffc39b492eb48bdd596577a2f244a"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/commons/commons-lang3/3.12.0/commons-lang3-3.12.0.jar",
+      "sha256": "d919d904486c037f8d193412da0c92e22a9fa24230b9d67a57855c5c31c7e94e"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/httpcomponents/httpclient/4.5.13/httpclient-4.5.13.jar",
+      "sha256": "6fe9026a566c6a5001608cf3fc32196641f6c1e5e1986d1037ccdbd5f31ef743"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/httpcomponents/httpcore/4.4.15/httpcore-4.4.15.jar",
+      "sha256": "3cbaed088c499a10f96dde58f39dc0e7985171abd88138ca1655a872011bb142"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/logging/log4j/log4j-api/2.19.0/log4j-api-2.19.0.jar",
+      "sha256": "5ccb24ad9f92e768d0bc456d3061a737951262df803e004d2cad096b75a88d60"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/logging/log4j/log4j-core/2.19.0/log4j-core-2.19.0.jar",
+      "sha256": "b4a1796fab7bfc36df015c1b4052459147997e8d215a7199d71d05f9e747e4f4"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/logging/log4j/log4j-slf4j2-impl/2.19.0/log4j-slf4j2-impl-2.19.0.jar",
+      "sha256": "825605eacb2d5605b105c53d4108c18125e0f82f62960d0be583278b9c524f3c"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/joml/joml/1.10.5/joml-1.10.5.jar",
+      "sha256": "cac9f22f83a7aa33eebda73c16ff5261e3cb4911b6bafcf4c79ea486099d0c9a"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1-natives-linux.jar",
+      "sha256": "65ed04bff7d07fec9b7fde7c3b11c405286c8d66e4eb4f4c9b792e267ece5b06"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1.jar",
+      "sha256": "08bbc34eb752f863e37f83ab1c7b0c22f7cb26d0f8fb0a4a4a8c6028ac45b385"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1-natives-linux.jar",
+      "sha256": "9b79af5c7fd0d94906ee1d2a53a3420a27507d66224b4ff46b9f6772645ded34"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1.jar",
+      "sha256": "ee49fc0a8d9456452e54cd6f777823eda666e2c63fc14d65b2fd2cc2cfed5dbe"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1-natives-linux.jar",
+      "sha256": "0b7381f51edc610cb607245dc34a762d2b21b7447814044068a1a6003bb87838"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1.jar",
+      "sha256": "7325ee1b91a8a10c0626c69b557a88f2df6ac1bdca0e52e2a92d324249f2cad0"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1-natives-linux.jar",
+      "sha256": "bcfcd9f8dfd229488ad9ec353d48c7b02de5ca21badd4092f1902239a1ed0690"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1.jar",
+      "sha256": "e436d2144f3a36fff772fd64233316809b795f390defd4d55660fc686e7c2834"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1-natives-linux.jar",
+      "sha256": "f81b998e8c5d623d571e2fcd46fcb87b7d30ed25df77de63aec8cfedb34c4a70"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1.jar",
+      "sha256": "64e5ccce2fc7cbcf0c834a5be8642d9e2498ce3fe31c14ff1df741878a3f8121"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1-natives-linux.jar",
+      "sha256": "7bd70b28233f46219da1989ac3e9f6eef72ebf211ce3752ff1e645cea418a4cf"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1.jar",
+      "sha256": "488f51ed95f0fac48d1d87cb0e3bac08c012dcbf6ef3c1688685d708cdbccd56"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar",
+      "sha256": "22ef2afa31a1740a337ec9c6806c6b8d97e931a63e2c43270cbaf14fb3f6fc4e"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1.jar",
+      "sha256": "cf83f90e32fb973ff5edfca4ef35f55ca51bb70a579b6a1f290744f552e8e484"
+    },
+    {
+      "path": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/slf4j/slf4j-api/2.0.1/slf4j-api-2.0.1.jar",
+      "sha256": "b36b99b8d99ea7857554d9b25dfdbd1fb25378c926f7b9e0249983c99335b2c4"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/eventbus.jar",
+      "sha256": "ae8bd4ea6b32509ace6dba904698b52e13d222625488c8291a05ab870e66c1dd"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/fmlcore.jar",
+      "sha256": "e3085cb83e160e237f9632c645dc787a1f58579f622945c167be86bde01214ad"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/fmlloader.jar",
+      "sha256": "ed24dc77caa01a715021b0f47217ba46296949ea6b92046986c1be0573f0a93a"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/forge-universal.jar",
+      "sha256": "0d946979dfb4095df826709dc5169ae1066d61006dc49cceec6ce61119dda693"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/forgespi.jar",
+      "sha256": "2298eaba25d066afd9b329de7f75e7bf78ef47f3045e6ecb0e40428d875e4b84"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/javafmllanguage.jar",
+      "sha256": "55c3d3e02c711ade58b3790eac94d1d6cff7f9fe5c089505c85909e36fa883b7"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/mixin.jar",
+      "sha256": "ca15a907e4d1f6b38cefed51d7df96a83347dcfb0bc8ced53111519e991d887d"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/night-config-core.jar",
+      "sha256": "1bc71c67b54ba9c8e5030b3ddaef7dee16ae43fee6850368f76b0cffef819700"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/dependencies/mergetool-1.1.5-api.jar",
+      "sha256": "39d9a3d9277c1402b8e7b97f917ce278241cf1796312aec85b87f19a376dd99a"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/validation-runtime/dependencies/night-config-core-3.6.4.jar",
+      "sha256": "1bc71c67b54ba9c8e5030b3ddaef7dee16ae43fee6850368f76b0cffef819700"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/surface-mixin-deps/asm.jar",
+      "sha256": "adf46d5e34940bdf148ecdd26a9ee8eea94496a72034ff7141066b3eea5c4e9d"
+    },
+    {
+      "path": "/workspace/scratch/20230d39fc63/surface-mixin-deps/asm-tree.jar",
+      "sha256": "62f4b3bc436045c1acb5c3ba2d8ec556ec3369093d7f5d06c747eb04b56d52b1"
+    }
+  ],
+  "jdk": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2",
+  "command": "evidence/command.json",
+  "logSha256": "41e987ca785ec4bbcb7a3af559c056de99a911f3e5877805c2bee8b111332c94",
+  "notValidated": [
+    "ForgeGradle/reobfJar/sealCores",
+    "Actual Create/CBC/TAOV/VS binaries and Mixin application",
+    "Implementation of sibling service/registration boundaries",
+    "Native saved-world, client/server, assembly/disassembly gameplay and FPS"
+  ]
+}

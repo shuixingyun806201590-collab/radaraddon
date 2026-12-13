@@ -170,6 +170,10 @@
         "create.MixinFluidTankBoilerRecount",
         "create.MixinContraptionTelPassenger",
         "create.MixinContraptionRackInteract",
+        "create.MixinContraptionWeapons",
+        "create.MixinMountedWeaponStorage",
+        "create.MixinBlockEntityWeaponDirty",
+        "taov.MixinCannonCompanionWeapons",
         "create.MixinContraptionBlockChangeBe",
         "create.MixinControlledContraptionTelNest",
         "cc.MixinTurtlePlaceCommand",
@@ -275,6 +279,7 @@
         "client.MixinSingleQuadParticleFarDepth",
         "client.MixinParticleEngineWater",
         "create.MixinControlledContraptionTelNestRender",
+        "create.MixinContraptionWeaponClicks",
         "controlcraft.MixinCameraClientChunkCacheExtension",
         "taov.MixinIslandStatusScreenMiner",
         "taov.MixinEconomyDailyFigure",
@@ -291,3 +296,4 @@
         "defaultRequire": 1
     }
 }
+

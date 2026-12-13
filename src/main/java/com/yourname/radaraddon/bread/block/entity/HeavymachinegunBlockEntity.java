@@ -88,6 +88,7 @@ public class HeavymachinegunBlockEntity extends BlockEntity implements BreadHmgG
 		tag.putDouble("HmgPitch", aimPitch);
 		tag.putInt("HmgBelt", belt);
 		tag.putLong("HmgShot", lastShotTick);
+		tag.putLong("HmgReload", reloadUntil);
 		tag.putBoolean("FIRING FLASH", firingFlash);
 	}
 
@@ -99,6 +100,7 @@ public class HeavymachinegunBlockEntity extends BlockEntity implements BreadHmgG
 		aimPitch = tag.getDouble("HmgPitch");
 		belt = Math.max(0,Math.min(com.yourname.radaraddon.bread.block.BreadHmgRules.BELT,tag.getInt("HmgBelt")));
 		lastShotTick = tag.getLong("HmgShot");
+		reloadUntil = tag.contains("HmgReload") ? tag.getLong("HmgReload") : Long.MIN_VALUE;
 		firingFlash = !tag.contains("FIRING FLASH") || tag.getBoolean("FIRING FLASH");
 		prevYaw = aimYaw;
 		prevPitch = aimPitch;

@@ -252,9 +252,8 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         RcwsStationBlockEntity station = station();
         RcwsCues.tick(station == null ? 0L : station.lockShip(), station != null && station.lasing(), cues);
         if (station != null && minecraft.level != null) {
-            Vec3 eye = RcwsMountPose.worldPoint(minecraft.level, menu.pos(),
-                    RcwsMountPose.optic(menu.pos(), station.getBlockState(), yaw, pitch));
-            Vec3 dir = RcwsMountPose.worldLook(minecraft.level, menu.pos(), yaw, pitch);
+            Vec3 eye = station.worldOptic(yaw, pitch);
+            Vec3 dir = worldLook();
             if (stab && slewing) captureStab(eye, dir);
             else probeRange(eye, dir);
             float[] cam = RcwsMountPose.yawPitch(dir);
@@ -276,12 +275,11 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         }
         if (aim == null) aim = com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipPos(ship);
         if (aim == null) return null;
-        Vec3 eye = RcwsMountPose.worldPoint(minecraft.level, menu.pos(),
-                RcwsMountPose.optic(menu.pos(), station.getBlockState(), yaw, pitch));
+        Vec3 eye = station.worldOptic(yaw, pitch);
         if (eye == null) return null;
         Vec3 to = aim.subtract(eye);
         if (to.lengthSqr() < 1.0E-4) return null;
-        Vec3 local = RcwsMountPose.localDir(minecraft.level, menu.pos(), to.normalize());
+        Vec3 local = station.localDirection(to.normalize());
         if (local == null) return null;
         float[] yp = RcwsMountPose.yawPitch(local);
         yp[1] = Mth.clamp(yp[1], pitchLo(), pitchHi());
@@ -293,12 +291,11 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         if (minecraft == null || minecraft.level == null || stabPoint == null) return null;
         RcwsStationBlockEntity station = station();
         if (station == null) return null;
-        Vec3 eye = RcwsMountPose.worldPoint(minecraft.level, menu.pos(),
-                RcwsMountPose.optic(menu.pos(), station.getBlockState(), yaw, pitch));
+        Vec3 eye = station.worldOptic(yaw, pitch);
         if (eye == null) return null;
         Vec3 to = stabPoint.subtract(eye);
         if (to.lengthSqr() < 1.0E-4) return null;
-        Vec3 local = RcwsMountPose.localDir(minecraft.level, menu.pos(), to.normalize());
+        Vec3 local = station.localDirection(to.normalize());
         if (local == null) return null;
         float[] yp = RcwsMountPose.yawPitch(local);
         yp[1] = Mth.clamp(yp[1], pitchLo(), pitchHi());
@@ -310,7 +307,7 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
             return;
         }
         Vec3 aim = dir.normalize();
-        long skip = RcwsMountPose.ownShip(minecraft.level, menu.pos());
+        long skip = station() == null ? 0L : station().hostShipId();
         WorldShipRayHit hit = WorldShipRayClip.clip(minecraft.level, eye, eye.add(aim.scale(256.0)), skip);
         stabPoint = hit.miss() ? eye.add(aim.scale(256.0)) : hit.location();
         rangeM = hit.miss() ? -1 : (int) eye.distanceTo(hit.location());
@@ -321,7 +318,7 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
             rangeM = -1;
             return;
         }
-        long skip = RcwsMountPose.ownShip(minecraft.level, menu.pos());
+        long skip = station() == null ? 0L : station().hostShipId();
         WorldShipRayHit hit = WorldShipRayClip.clip(minecraft.level, eye,
                 eye.add(dir.normalize().scale(256.0)), skip);
         rangeM = hit.miss() ? -1 : (int) eye.distanceTo(hit.location());
@@ -382,9 +379,8 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         if (stab) {
             RcwsStationBlockEntity station = station();
             if (station != null && minecraft != null && minecraft.level != null) {
-                Vec3 eye = RcwsMountPose.worldPoint(minecraft.level, menu.pos(),
-                        RcwsMountPose.optic(menu.pos(), station.getBlockState(), yaw, pitch));
-                captureStab(eye, RcwsMountPose.worldLook(minecraft.level, menu.pos(), yaw, pitch));
+                Vec3 eye = station.worldOptic(yaw, pitch);
+                captureStab(eye, worldLook());
             }
         } else {
             stabPoint = null;
@@ -720,11 +716,9 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
         if (target == null) return;
         Vec3 vel = station.lockVel();
         if (vel == null) vel = Vec3.ZERO;
-        Vec3 muzzle = RcwsMountPose.worldPoint(minecraft.level, menu.pos(),
-                RcwsMountPose.muzzle(menu.pos(), station.getBlockState(), yaw, pitch));
-        Vec3 eye = RcwsMountPose.worldPoint(minecraft.level, menu.pos(),
-                RcwsMountPose.optic(menu.pos(), station.getBlockState(), yaw, pitch));
-        Vec3 forward = RcwsMountPose.worldLook(minecraft.level, menu.pos(), yaw, pitch);
+        Vec3 muzzle = station.worldMuzzle(yaw, pitch);
+        Vec3 eye = station.worldOptic(yaw, pitch);
+        Vec3 forward = worldLook();
         if (muzzle == null || eye == null || forward == null || forward.lengthSqr() < 1.0E-8) return;
         forward = forward.normalize();
         int[] tgt = projectSight(eye, forward, target);
@@ -1107,10 +1101,12 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
 
     private RcwsStationBlockEntity station() {
         if (minecraft == null) return null;
-        if (ExistingBlockEntities.sensorAt(minecraft.level, menu.pos()) instanceof RcwsStationBlockEntity station) {
-            return station;
-        }
-        return null;
+        return menu.stationOf(minecraft.player);
+    }
+
+    private Vec3 worldLook() {
+        RcwsStationBlockEntity station=station();
+        return station==null?null:station.worldLook(yaw,pitch);
     }
 
     private void send(int op, float a, float b) {
@@ -1120,9 +1116,10 @@ public class RcwsStationScreen extends AbstractContainerScreen<RcwsStationMenu> 
     /** What the operator sees, as a world direction (this client's pose of the station's own ship). */
     private void sendWorldAim(int op) {
         if (minecraft == null || minecraft.level == null) return;
-        Vec3 dir = RcwsMountPose.worldLook(minecraft.level, menu.pos(), yaw, pitch);
+        Vec3 dir = worldLook();
         if (dir == null || dir.lengthSqr() < 1.0E-8) return;
         float[] world = RcwsMountPose.yawPitch(dir);
         send(op, world[0], world[1]);
     }
 }
+

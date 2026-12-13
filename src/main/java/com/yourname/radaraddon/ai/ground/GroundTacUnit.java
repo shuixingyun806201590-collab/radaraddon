@@ -36,6 +36,8 @@ public final class GroundTacUnit {
 	public final GroundPicture picture = new GroundPicture();
 	/** GV-11: health / hits / smoke / track repair of this hull. */
 	public final GroundTacCrew crew;
+	/** Installed HMG / green station / UR77 plus automatic tank APS, beside the existing main gun and coax. */
+	public final com.yourname.radaraddon.ai.ground.secondary.GroundSecondaryWeapons secondary;
 	private GroundOpticalSight smokeSight;
 	private final GroundNavState navState = new GroundNavState();
 	/**
@@ -75,6 +77,7 @@ public final class GroundTacUnit {
 		this.gun = new GroundTacGun(gunEntry == null ? null : gunEntry.gunnery(), shipId);
 		this.drivable = new GroundTacDrivable(pilot.map, pilot.rules, navBudget);
 		this.crew = new GroundTacCrew(shipId);
+		this.secondary = new com.yourname.radaraddon.ai.ground.secondary.GroundSecondaryWeapons(shipId);
 		if (gunEntry != null) GroundGunRegistry.external(shipId, true);
 	}
 
@@ -149,6 +152,7 @@ public final class GroundTacUnit {
 		} else {
 			tac.tick(p, obs, nObs, smokeSight, sightBudget, drivable, roads, net, member, gun, nav, crew);
 		}
+		if (rcws == null) secondary.tick(level, gameTime, tac, p, obs, nObs);
 		if (platoon != null && rank > 0 && rank - 1 < platoon.detached.length) platoon.detached[rank - 1] = fighting();
 		nav.drive(navState, contacts, nContacts, navBudget, gameTime);
 		GroundTacTelemetry.sample(this, gameTime);   // GV-21 P4
@@ -163,6 +167,6 @@ public final class GroundTacUnit {
 					+ String.format(java.util.Locale.ROOT, " %.3f ms/拍", tac.msPerTick());
 		}
 		return "船 " + shipId + " " + tac.memory.mode.label + " " + tac.order.why + " 目标 " + tac.memory.targetId + " 弹 " + gun.ammo() + " 炮 " + gun.blockReason()
-				+ " 导航 " + pilot.mode + " " + crew.status() + " " + String.format(java.util.Locale.ROOT, "%.3f ms/拍", tac.msPerTick());
+				+ " 导航 " + pilot.mode + " " + crew.status() + " " + secondary.status() + " " + String.format(java.util.Locale.ROOT, "%.3f ms/拍", tac.msPerTick());
 	}
 }

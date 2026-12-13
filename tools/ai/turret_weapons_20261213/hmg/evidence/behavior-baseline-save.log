@@ -1,0 +1,5 @@
+Exception in thread "main" java.lang.AssertionError: save/load preserves in-progress reload timer: -9223372036854775808 != 340
+	at tests.HmgBehaviorTest.yes(HmgBehaviorTest.java:21)
+	at tests.HmgBehaviorTest.eq(HmgBehaviorTest.java:22)
+	at tests.HmgBehaviorTest.reloadAndPersistence(HmgBehaviorTest.java:89)
+	at tests.HmgBehaviorTest.main(HmgBehaviorTest.java:146)

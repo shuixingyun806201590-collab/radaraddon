@@ -1,0 +1,4 @@
+Exception in thread "main" java.lang.AssertionError: Create moving removal must not orphan original line
+	at com.yourname.radaraddon.linecharge.Ur77AdapterTest.ok(Ur77AdapterTest.java:27)
+	at com.yourname.radaraddon.linecharge.Ur77AdapterTest.assemblyRemoval(Ur77AdapterTest.java:93)
+	at com.yourname.radaraddon.linecharge.Ur77AdapterTest.main(Ur77AdapterTest.java:113)

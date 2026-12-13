@@ -1,0 +1,4 @@
+Exception in thread "main" java.lang.AssertionError: NBT roundtrip preserves captured UUID/local
+	at com.yourname.radaraddon.linecharge.Ur77AdapterTest.ok(Ur77AdapterTest.java:27)
+	at com.yourname.radaraddon.linecharge.Ur77AdapterTest.movingIdentity(Ur77AdapterTest.java:77)
+	at com.yourname.radaraddon.linecharge.Ur77AdapterTest.main(Ur77AdapterTest.java:113)

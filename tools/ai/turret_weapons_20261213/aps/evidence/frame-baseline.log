@@ -1,0 +1,2 @@
+Exception in thread "main" java.lang.AssertionError: captured APS world origin must follow the Create frame; actual=102.5,41.5,103.5
+	at com.yourname.radaraddon.bread.hardkill.FrameRegression.main(FrameRegression.java:12)

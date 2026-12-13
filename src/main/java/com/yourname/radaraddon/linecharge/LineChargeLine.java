@@ -30,6 +30,9 @@ public final class LineChargeLine {
     public UUID owner;
     /** Root cell of the launcher that fired it (BlockPos.asLong, shipyard cell on a ship); Long.MIN_VALUE unknown. */
     public long launcher=Long.MIN_VALUE;
+    /** Optional exact moving launcher identity; server entity numbers are deliberately not persisted. */
+    public UUID launcherEntity;
+    public long launcherLocal=Long.MIN_VALUE;
     /** When the rope started fading out (launcher broken, or the linger after the blast ran out); 0 = not fading. */
     public long fadeTick;
     public int state=DEPLOYING;

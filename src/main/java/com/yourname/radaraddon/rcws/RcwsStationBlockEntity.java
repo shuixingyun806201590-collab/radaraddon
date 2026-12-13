@@ -592,14 +592,29 @@ public class RcwsStationBlockEntity extends BlockEntity {
                 && Math.abs(from.x) <= 8.0E6 && Math.abs(from.z) <= 8.0E6;
     }
 
-    public Vec3 worldMuzzle() {
-        ensureAimed();
-        return RcwsMountPose.worldPoint(level, worldPosition, muzzle());
+    public Vec3 worldMuzzle() {ensureAimed();return worldPoint(muzzle());}
+    public Vec3 worldMuzzle(float viewYaw,float viewPitch) {
+        return worldPoint(RcwsMountPose.muzzle(worldPosition,getBlockState(),viewYaw,viewPitch));
     }
-
-    public Vec3 worldLook() {
-        ensureAimed();
-        return RcwsMountPose.worldLook(level, worldPosition, yaw, pitch);
+    public Vec3 worldOptic(float viewYaw,float viewPitch) {
+        return worldPoint(RcwsMountPose.optic(worldPosition,getBlockState(),viewYaw,viewPitch));
+    }
+    public Vec3 worldPoint(Vec3 built) {
+        var mount=com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.byBE(this);
+        return mount!=null?mount.localPoint(built):RcwsMountPose.worldPoint(level,worldPosition,built);
+    }
+    public Vec3 worldLook() {ensureAimed();return worldLook(yaw,pitch);}
+    public Vec3 worldLook(float viewYaw,float viewPitch) {
+        var mount=com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.byBE(this);
+        return mount!=null?mount.direction(RcwsMountPose.look(viewYaw,viewPitch)):RcwsMountPose.worldLook(level,worldPosition,viewYaw,viewPitch);
+    }
+    public Vec3 localDirection(Vec3 world) {
+        var mount=com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.byBE(this);
+        return mount!=null?mount.directionToBuilt(world):RcwsMountPose.localDir(level,worldPosition,world);
+    }
+    public long hostShipId() {
+        var mount=com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.byBE(this);
+        return mount!=null?mount.motherShipId():RcwsMountPose.ownShip(level,worldPosition);
     }
 
     /** 激光当前落点。照射中每次都会重打射线。 */
@@ -649,6 +664,8 @@ public class RcwsStationBlockEntity extends BlockEntity {
 
     /** Ground stations get the identity frame; a ship station whose ship cannot be found stays in yard space. */
     RcwsAimFrame stationFrame(ServerLevel level) {
+        var mount=com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.byBE(this);
+        if(mount!=null)return new RcwsContraptionFrame(mount);
         Object ship = stationShip(level);
         RcwsAimFrame carrier = ship == null ? RcwsGroundFrame.INSTANCE : new RcwsShipFrame(ship);
         // PL-023 P1b: on an active turret the station turns with it first (identity otherwise)
@@ -656,6 +673,8 @@ public class RcwsStationBlockEntity extends BlockEntity {
     }
 
     private Object stationShip(ServerLevel level) {
+        var mount=com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.byBE(this);
+        if(mount!=null)return mount.motherShip();
         if (level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return null;
         Object ship = VS2ReflectionHelper.getShipManagingPos(level, worldPosition);
         if (ship != null) return ship;
@@ -667,7 +686,7 @@ public class RcwsStationBlockEntity extends BlockEntity {
     }
 
     private long ownShip(ServerLevel level) {
-        return RcwsMountPose.ownShip(level, worldPosition);
+        return hostShipId();
     }
 
     private void ensureAimed() {
@@ -712,6 +731,7 @@ public class RcwsStationBlockEntity extends BlockEntity {
 
     private void flushSync() {
         if (!syncPending) return;
+        if (com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.changed(this)) {syncPending=false;broadcastPending=false;return;}
         if (!(level instanceof ServerLevel sl)) return;
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
         long now = sl.getGameTime();

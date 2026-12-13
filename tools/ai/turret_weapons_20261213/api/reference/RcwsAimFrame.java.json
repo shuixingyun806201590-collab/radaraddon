@@ -1,0 +1,6 @@
+{
+  "path": "src/main/java/com/yourname/radaraddon/rcws/RcwsAimFrame.java",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "sha": "a942297f67236813b2e665cfa8c301287a1f5284",
+  "content": "package com.yourname.radaraddon.rcws;\n\n/**\n * The weapon station's own carrier, as the server sees it this tick. Directions have no translation.\n * Any method may return null when the carrier transform is not available.\n * Always built from the station's block position, never from where the operator stands.\n */\npublic interface RcwsAimFrame {\n\n    RcwsBallistics.Vec3d dirToWorld(RcwsBallistics.Vec3d local);\n\n    RcwsBallistics.Vec3d dirToLocal(RcwsBallistics.Vec3d world);\n\n    RcwsBallistics.Vec3d pointToWorld(RcwsBallistics.Vec3d yard);\n}\n"
+}

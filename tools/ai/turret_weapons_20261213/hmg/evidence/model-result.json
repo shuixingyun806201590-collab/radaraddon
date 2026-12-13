@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "productionFile": "src/main/java/com/yourname/radaraddon/client/RcwsGroupedModel.java",
+  "sourceSha256": "7fdcc6c8abdcc76b3bb4da64fabdcb13b0b831358a2546ab5dd07e086ca97514",
+  "extractedMethods": [
+    {
+      "declaration": "static JsonArray[] legacyParts(JsonObject root)",
+      "sha256": "c600909b37d818310df8315cc8eeb414630af3c10c220dde2a8bdd92838589b5"
+    },
+    {
+      "declaration": "private static boolean walkLegacy(JsonElement node, JsonArray elements, JsonArray[] parts, boolean[] seen, int bucket)",
+      "sha256": "d08d78a87ea53f01d2a1e2477fb8757b6772e609bfff27c50e65a1e4b98e44af"
+    }
+  ],
+  "sourceUnchangedDuringTest": true,
+  "resource": "src/main/resources/assets/radaraddon/models/custom/yao_kong_wu_qi_zhan__xing_lu_se_.json",
+  "immutableBaseline": "863789e6b86a354ce432184222c224ae12f94d29",
+  "resourceGitBlob": "3a6a6a288449d4b928d81bf2b25e8dd7507745b6",
+  "resourceSha256": "2fc4dda66d70f2e97452356af7471490e4271a298bff8a2200756cb08b64f84d",
+  "gsonSha256": "0cdd163ce3598a20fc04eee71b140b24f6f2a3b35f0a499dbbdd9852e83fbfaf",
+  "jdk": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2",
+  "compileExitCode": 0,
+  "testExitCode": 0,
+  "notValidated": [
+    "Minecraft block model baking/OpenGL rendering",
+    "Native texture atlas loading"
+  ]
+}

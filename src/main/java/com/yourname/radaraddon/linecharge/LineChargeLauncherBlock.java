@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.linecharge;
 
+import com.yourname.radaraddon.contraption.weapon.ContraptionWeapons;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -82,7 +83,7 @@ public class LineChargeLauncherBlock extends HorizontalDirectionalBlock implemen
     }
     /** The root cell going away (mined, blown up, replaced) takes its rope with it: disarmed, or fading out (UR77-2). */
     @Override public void onRemove(BlockState s,Level level,BlockPos pos,BlockState next,boolean moving){
-        if(!s.is(next.getBlock())&&level instanceof ServerLevel sl&&s.getValue(PART)==LineChargePart.BACK)LineChargeServer.launcherRemoved(sl,pos);
+        if(!moving&&!s.is(next.getBlock())&&level instanceof ServerLevel sl&&s.getValue(PART)==LineChargePart.BACK)LineChargeServer.launcherRemoved(sl,pos);
         super.onRemove(s,level,pos,next,moving);
     }
     /** Breaking the front cell breaks the root too, so the root's loot (launcher, charge if loaded) drops once. */
@@ -95,9 +96,10 @@ public class LineChargeLauncherBlock extends HorizontalDirectionalBlock implemen
     }
 
     @Override public InteractionResult use(BlockState s,Level level,BlockPos pos,Player player,InteractionHand hand,BlockHitResult hit){
+        if(!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level))return InteractionResult.PASS;
         ItemStack stack=player.getItemInHand(hand);
         BlockPos back=backOf(s,pos);
-        BlockState root=level.getBlockState(back);
+        BlockState root=ContraptionWeapons.state(level,back);
         if(!root.is(this))return InteractionResult.PASS;
         if(!stack.is(LineChargeRegistry.CHARGE.get())){
             if(!stack.isEmpty())return InteractionResult.PASS;
@@ -108,20 +110,42 @@ public class LineChargeLauncherBlock extends HorizontalDirectionalBlock implemen
             if(!level.isClientSide)player.displayClientMessage(Component.translatable("block.radaraddon.ur77_launcher.loaded"),true);
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
-        if(!(level.getBlockEntity(back) instanceof LineChargeLauncherBlockEntity be))return InteractionResult.PASS;
+        if(!(ContraptionWeapons.blockEntity(level,back) instanceof LineChargeLauncherBlockEntity be))return InteractionResult.PASS;
         if(!be.mayReload(level.getGameTime()))return InteractionResult.CONSUME;
         if(!level.isClientSide){
-            setLoaded(level,back,root,true);be.reloaded();
+            if(!(level instanceof ServerLevel sl)||!reload(sl,back))return InteractionResult.CONSUME;
             if(!player.getAbilities().instabuild)stack.shrink(1);
-            level.playSound(null,back,SoundEvents.IRON_DOOR_CLOSE,SoundSource.BLOCKS,.8f,.8f);
+            sound(level,back,SoundEvents.IRON_DOOR_CLOSE,.8f,.8f);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
     static void setLoaded(Level level,BlockPos back,BlockState root,boolean loaded){
-        level.setBlock(back,root.setValue(LOADED,loaded),3);
+        ContraptionWeapons.setState(level,back,root.setValue(LOADED,loaded),3);
         BlockPos front=back.relative(root.getValue(FACING));
-        BlockState f=level.getBlockState(front);
-        if(f.is(root.getBlock()))level.setBlock(front,f.setValue(LOADED,loaded),3);
+        BlockState f=ContraptionWeapons.state(level,front);
+        if(partner(root,f))ContraptionWeapons.setState(level,front,f.setValue(LOADED,loaded),3);
+    }
+
+    private static boolean partner(BlockState back,BlockState front){
+        return front.is(back.getBlock())&&front.getValue(PART)==LineChargePart.FRONT&&front.getValue(FACING)==back.getValue(FACING);
+    }
+
+    /** Native single-charge admission shared by a real player's item and the authorized AI cooldown supply. */
+    public static boolean reload(ServerLevel level,BlockPos rackPos){
+        if(!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level))return false;
+        BlockState s=ContraptionWeapons.state(level,rackPos);
+        if(!(s.getBlock() instanceof LineChargeLauncherBlock))return false;
+        BlockPos back=backOf(s,rackPos);BlockState root=ContraptionWeapons.state(level,back);
+        if(!(root.getBlock() instanceof LineChargeLauncherBlock)||root.getValue(PART)!=LineChargePart.BACK||root.getValue(LOADED)
+                ||!partner(root,ContraptionWeapons.state(level,back.relative(root.getValue(FACING)))))return false;
+        if(!(ContraptionWeapons.blockEntity(level,back) instanceof LineChargeLauncherBlockEntity be)||!be.mayReload(level.getGameTime()))return false;
+        setLoaded(level,back,root,true);be.reloaded();return true;
+    }
+
+    private static void sound(Level level,BlockPos back,net.minecraft.sounds.SoundEvent event,float volume,float pitch){
+        var mount=ContraptionWeapons.current(level);
+        if(mount==null)level.playSound(null,back,event,SoundSource.BLOCKS,volume,pitch);
+        else {var at=mount.point(net.minecraft.world.phys.Vec3.atCenterOf(back));level.playSound(null,at.x,at.y,at.z,event,SoundSource.BLOCKS,volume,pitch);}
     }
 
     @Override public void neighborChanged(BlockState s,Level level,BlockPos pos,Block block,BlockPos from,boolean moving){
@@ -138,19 +162,23 @@ public class LineChargeLauncherBlock extends HorizontalDirectionalBlock implemen
 
     /** Fire-control / redstone entry. rackPos may be either cell. False (nothing consumed) when it cannot fire. */
     public static boolean fire(ServerLevel level,BlockPos rackPos,@Nullable java.util.UUID owner){
-        BlockState s=level.getBlockState(rackPos);
+        if(!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level))return false;
+        BlockState s=ContraptionWeapons.state(level,rackPos);
         if(!(s.getBlock() instanceof LineChargeLauncherBlock))return false;
         BlockPos back=backOf(s,rackPos);
         if(com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(level,back))return false;
-        BlockState root=level.getBlockState(back);
+        BlockState root=ContraptionWeapons.state(level,back);
         if(!(root.getBlock() instanceof LineChargeLauncherBlock)||!root.getValue(LOADED))return false;
-        if(!(level.getBlockEntity(back) instanceof LineChargeLauncherBlockEntity be))return false;
+        if(root.getValue(PART)!=LineChargePart.BACK||!partner(root,ContraptionWeapons.state(level,back.relative(root.getValue(FACING)))))return false;
+        if(!(ContraptionWeapons.blockEntity(level,back) instanceof LineChargeLauncherBlockEntity be))return false;
         var crew=com.yourname.radaraddon.bread.cannon.RackNativeFire.operator(level,back);
         if(!LineChargeServer.fire(level,back,root.getValue(FACING),crew!=null?crew.getUUID():owner))return false;
-        com.yourname.radaraddon.bread.cannon.RackNativeFire.effect(level,back);
+        // The SavedData task already exists. Commit the single charge before optional feedback;
+        // an effect failure must never leave a loaded bay that can launch that charge again.
         setLoaded(level,back,root,false);
         be.fired(level.getGameTime());
-        level.playSound(null,back,SoundEvents.PISTON_EXTEND,SoundSource.BLOCKS,1f,.6f);
+        try { com.yourname.radaraddon.bread.cannon.RackNativeFire.effect(level,back); } catch(RuntimeException ignored) {}
+        try { sound(level,back,SoundEvents.PISTON_EXTEND,1f,.6f); } catch(RuntimeException ignored) {}
         return true;
     }
 }

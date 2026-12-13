@@ -14,6 +14,8 @@ import net.minecraft.world.phys.AABB;
  * The rope itself is LineChargeSavedData's, independent of this block being loaded or still there.
  */
 public class LineChargeLauncherBlockEntity extends BlockEntity {
+    /** The first native tick at which another charge may enter the bay. */
+    public static final int RELOAD_TICKS=LineChargeGeometry.RELEASE_TICKS+9;
     /** Game time of the last fire command; -1 = stowed. */
     private long fireTick=-1;
     private boolean powered;
@@ -22,11 +24,12 @@ public class LineChargeLauncherBlockEntity extends BlockEntity {
     boolean powered(){return powered;}
     void powered(boolean on){if(powered!=on){powered=on;setChanged();}}
     /** Reload is refused while the rocket is still leaving the bay. */
-    boolean mayReload(long now){return fireTick<0||now-fireTick>LineChargeGeometry.RELEASE_TICKS+8;}
+    public boolean mayReload(long now){return fireTick<0||now>=fireTick&&now-fireTick>=RELOAD_TICKS;}
     void fired(long now){fireTick=now;changed();}
     void reloaded(){fireTick=-1;changed();}
     private void changed(){
         setChanged();
+        if(com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.changed(this))return;
         if(level!=null&&!level.isClientSide)level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),3);
     }
     @Override protected void saveAdditional(CompoundTag n){super.saveAdditional(n);n.putLong("Ur77Fire",fireTick);n.putBoolean("Ur77Powered",powered);}
