@@ -54,14 +54,14 @@ public final class GroundSecondaryGuns {
             return false;
         }
         if (be instanceof BreadHmgGun gun) {
-            boolean fired = hmg(live, shipId, be, gun, address,
+            boolean fired = hmg(ref, live, shipId, be, gun, address,
                     mount == null ? be.getBlockState() : mount.state(), target, velocity, range, now, shotSafety);
             if (fired && reloadTicks > 0) GroundSecondaryReload.service(be, now, reloadTicks);
             return fired;
         }
         if (be instanceof RcwsStationBlockEntity station) {
             if (!ref.controlled) { RcwsCrewControl.begin(station, live); ref.controlled = true; }
-            boolean fired = station(live, shipId, station, target, velocity, shotSafety);
+            boolean fired = station(ref, live, shipId, station, target, velocity, shotSafety);
             if (fired && reloadTicks > 0) GroundSecondaryReload.service(be, now, reloadTicks);
             return fired;
         }
@@ -78,7 +78,7 @@ public final class GroundSecondaryGuns {
         return false;
     }
 
-    private static boolean hmg(ServerLevel level, long shipId, BlockEntity be, BreadHmgGun gun, BlockPos pos,
+    private static boolean hmg(GroundSecondaryRef ref, ServerLevel level, long shipId, BlockEntity be, BreadHmgGun gun, BlockPos pos,
             net.minecraft.world.level.block.state.BlockState state, Vec3 target,
             Vec3 targetMps, double range, long now, java.util.function.Predicate<Vec3[]> shotSafety) {
         if (gun.belt() <= 0) return false;
@@ -104,7 +104,7 @@ public final class GroundSecondaryGuns {
             changed(be);
         }
         Vec3[] after = BreadHmgAim.pose(level, pos, facing, gun.aimYaw(), gun.aimPitch());
-        if (!pose(after) || error(after[1], desired) > GroundSecondaryRules.AIM_TOLERANCE
+        if (!pose(after) || error(after[1], desired) > (ref.supportNpc == null ? GroundSecondaryRules.AIM_TOLERANCE : 2.5)
                 || !GroundSecondaryRules.cooled(now, gun.lastShotTick(), gun.fireIntervalTicks())) return false;
         Vec3 spawn = after[0].add(after[1].normalize().scale(BreadHmgCbcRound.SPAWN_AHEAD));
         Vec3 launch = after[1].normalize().scale(BreadHmgCbcRound.SPEED).add(own);
@@ -112,13 +112,13 @@ public final class GroundSecondaryGuns {
         Vec3[] path = new Vec3[segments + 1];
         path[0] = after[0];
         for (int i = 1; i <= segments; i++) path[i] = mc(GunPodBallistics.position(v(spawn), v(launch), solved.ticks() * i / segments));
-        if (!GroundSecondaryLine.clear(level, shipId, path) || shotSafety != null && !shotSafety.test(path)) return false;
+        if (!GroundSecondaryLine.clear(level, shipId, path, shotSafety == null ? null : ref.supportNpc) || shotSafety != null && !shotSafety.test(path)) return false;
         boolean fired = BreadHmgFire.fire(level, pos, state, be);
         if (fired) changed(be);
         return fired;
     }
 
-    private static boolean station(ServerLevel level, long shipId, RcwsStationBlockEntity station, Vec3 target, Vec3 velocity,
+    private static boolean station(GroundSecondaryRef ref, ServerLevel level, long shipId, RcwsStationBlockEntity station, Vec3 target, Vec3 velocity,
             java.util.function.Predicate<Vec3[]> shotSafety) {
         Vec3 from = station.worldMuzzle();
         if (!GroundSecondaryLine.finite(from) || from.distanceToSqr(target) > RcwsBallistics.MG.rangeBlocks() * RcwsBallistics.MG.rangeBlocks()) return false;
@@ -130,10 +130,10 @@ public final class GroundSecondaryGuns {
         from = station.worldMuzzle();
         Vec3 look = station.worldLook();
         if (!GroundSecondaryLine.finite(from) || !GroundSecondaryLine.finite(look) || look.lengthSqr() < 1e-8
-                || error(look, desired) > GroundSecondaryRules.AIM_TOLERANCE || station.gunAmmo() <= 0 || station.gunLeft() > 0) return false;
+                || error(look, desired) > (ref.supportNpc == null ? GroundSecondaryRules.AIM_TOLERANCE : 2.5) || station.gunAmmo() <= 0 || station.gunLeft() > 0) return false;
         Vec3 end = from.add(look.normalize().scale(.45 + solved.ticks() * RcwsBallistics.MG.speedPerTick()));
         Vec3[] path = {from, end};
-        if (!GroundSecondaryLine.clear(level, shipId, path) || shotSafety != null && !shotSafety.test(path)) return false;
+        if (!GroundSecondaryLine.clear(level, shipId, path, shotSafety == null ? null : ref.supportNpc) || shotSafety != null && !shotSafety.test(path)) return false;
         int before = station.gunAmmo();
         station.fireGun(level, null);
         boolean fired = station.gunAmmo() < before;

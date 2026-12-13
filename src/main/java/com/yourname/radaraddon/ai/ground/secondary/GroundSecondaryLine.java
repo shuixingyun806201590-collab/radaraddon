@@ -13,6 +13,10 @@ import net.minecraft.world.phys.Vec3;
 public final class GroundSecondaryLine {
     private GroundSecondaryLine() {}
     public static boolean clear(ServerLevel level, long ownShip, Vec3[] path) {
+        return clear(level,ownShip,path,null);
+    }
+
+    static boolean clear(ServerLevel level, long ownShip, Vec3[] path, java.util.UUID supportNpc) {
         if (level == null || path == null || path.length < 2 || path.length > 9) return false;
         AABB box = null;
         for (Vec3 point : path) {
@@ -35,6 +39,8 @@ public final class GroundSecondaryLine {
             traveled += from.distanceTo(to);
             double margin = .4 + Math.min(2.5, traveled * .007);
             for (SiegeSoldier soldier : friends) {
+                // Only the current support NPC can be exempted. The caller rechecks live faction and identity.
+                if (supportNpc != null && supportNpc.equals(soldier.getUUID())) continue;
                 AABB body = soldier.getBoundingBox().inflate(margin);
                 if (body.contains(from) || body.contains(to) || body.clip(from, to).isPresent()) return false;
             }

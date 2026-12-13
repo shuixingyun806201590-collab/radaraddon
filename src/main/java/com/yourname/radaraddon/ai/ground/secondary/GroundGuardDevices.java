@@ -102,10 +102,19 @@ public final class GroundGuardDevices {
     public void attack(ServerLevel level, long now, Vec3 center, GroundIfvTarget target, boolean mayFire) {
         // Only infantry uses the installed machine guns. The native main gun handles armoured hulls.
         GroundIfvTarget foot = mayFire && target != null && target.shipId() == 0 ? target : null;
+        boolean sweep = foot != null && foot.key().startsWith("infantry:") && !foot.fromProvider()
+                && foot.entityUuid() != null && core.getPersistentData().hasUUID("SupportOwner");
+        Vec3 point = foot == null ? null : foot.position();
+        if (sweep) {
+            Vec3 delta = point.subtract(center);
+            Vec3 side = new Vec3(-delta.z,0,delta.x).normalize();
+            point = point.add(side.scale(.85 * Math.sin((now + shipId) * Math.PI / 14)));
+        }
         for (GroundSecondaryRef ref : devices) {
             var be = GroundSecondaryMounts.resolve(level, shipId, ref);
             if (be == null || GroundTankAps.supported(be)) continue;
-            if (GroundSecondaryGuns.service(level, shipId, ref, foot == null ? null : foot.position(),
+            ref.supportNpc = sweep ? foot.entityUuid() : null;
+            if (GroundSecondaryGuns.service(level, shipId, ref, point,
                     foot == null ? Vec3.ZERO : foot.velocity(), GroundGuardRules.RANGE, now,
                     GroundGuardRules.MACHINE_GUN_RELOAD, path -> {
                         GroundIfvTarget current = foot == null ? null : GroundIfvTargets.refresh(level, shipId, center,

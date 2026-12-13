@@ -5,7 +5,7 @@ import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
-/** One player support order. Loaded hulls restore in hold mode, never resume stale navigation. */
+/** One player support order. Restore automatic escort only when requested. Never reuse a stale route. */
 final class FriendlyTank {
     final UUID owner, token;
     final ServerLevel level;
@@ -17,7 +17,9 @@ final class FriendlyTank {
     String mode = "hold", driveStatus = "驻守";
     int retries;
     long nextNotice;
-    Vec3 goal, routed;
+    Vec3 goal, routed, home;
+    boolean returning;
+    long regroup;
     int escort = Integer.MIN_VALUE;
     boolean cease;
     FriendlyTank(ServerLevel level, UUID owner, UUID token, String team) {

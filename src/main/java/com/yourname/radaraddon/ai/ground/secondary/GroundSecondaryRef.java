@@ -9,6 +9,7 @@ public final class GroundSecondaryRef {
     final WeakReference<BlockEntity> block;
     final WeaponAddress address;
     boolean controlled;
+    java.util.UUID supportNpc;
     GroundSecondaryRef(BlockEntity block, WeaponAddress address) {
         this.block = new WeakReference<>(block);
         this.address = address;

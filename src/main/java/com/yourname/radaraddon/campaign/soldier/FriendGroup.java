@@ -64,10 +64,30 @@ public final class FriendGroup implements SoldierGroup {
         return best;
     }
 
+    /** Prefer an advancing squad. Once assigned, never silently switch when its last member disappears. */
+    public static FriendlySoldier autoEscort(ServerLevel l, UUID owner, int preferred, Vec3 from) {
+        FriendlySoldier best = null;
+        double score = Double.POSITIVE_INFINITY;
+        for (FriendlySoldier s : all(l)) {
+            if (!s.isAlive() || s.idle || s.squadData == null || s.isPassenger()
+                    || (s.postGroup == null && !owner.equals(s.owner))) continue;
+            if (preferred != Integer.MIN_VALUE) {
+                if (s.squad == preferred) return s;
+                continue;
+            }
+            double d = s.position().distanceToSqr(from);
+            if (d > 160*160 || s.hold != null || s.following || s.squadData.skipPick(l.getGameTime())) continue;
+            if (s.attack == null && s.objective == null) continue;
+            if (s.attack == null && s.objective.distanceToSqr(s.position()) < 100) d += 160*160;
+            if (d < score) { best = s; score = d; }
+        }
+        return best;
+    }
+
     public static Vec3 escortCenter(ServerLevel l,FriendlySoldier leader) {
         Vec3 total = Vec3.ZERO;
         int n = 0;
-        for (FriendlySoldier s : of(l,leader.owner())) {
+        for (FriendlySoldier s : of(l,leader.groupId())) {
             if (!s.isAlive() || s.idle || s.squad != leader.squad || s.isPassenger()) continue;
             total = total.add(s.position());
             n++;
