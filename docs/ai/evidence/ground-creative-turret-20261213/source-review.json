@@ -44,14 +44,15 @@
     "reason": "Partial checkout missing legacy scripts/linked files; pre-existing shared handoff/index exceed limits; unrelated content preserved",
     "baselineBytes": {
       "AGENTS_HANDOFF.md": 30958,
-      "工作经验/INDEX.md": 10817
+      "工作经验/INDEX.md": 10899
     },
     "currentBytes": {
       "AGENTS_HANDOFF.md": 31369,
-      "工作经验/INDEX.md": 10870
+      "工作经验/INDEX.md": 10952
     }
   },
   "nativeGameplay": "NOT_RUN",
   "fullBuild": "BLOCKED before compilation: missing Gradle8.1.1 distribution and unreachable download network",
-  "deployment": "NOT_RUN"
+  "deployment": "NOT_RUN",
+  "indexPreservation": "Rebased the one owned search-key line onto exact upstream index; retained existing RPG collision entry."
 }

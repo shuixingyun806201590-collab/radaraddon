@@ -42,7 +42,7 @@
 | 游戏实机 / 部署 / 专服 | 未运行、未部署；本会话不能访问原Windows游戏实例 |
 | workspace.py check | 未通过：部分源码快照缺历史链接/脚本，既有共享交接与经验索引已超预算；本轮保留他人条目，未伪报通过 |
 
-证据：[目标策略](../../../tools/ai/creative_ground_targets_20261213/README.md)、[控制器链](../../../tools/ai/creative_guard_fire_20261213/README.md)、[炮塔资源](../../../tools/ai/creative_turret_fix_20261213/README.md)、[根会话独立复核](../evidence/ground-creative-turret-20261213/source-review.json)、[实际打包失败](../evidence/ground-creative-turret-20261213/reobf-attempt.txt)。候选代码/资源已冻结，远端提交与合并结果在收尾时登记。
+证据：[目标策略](../../../tools/ai/creative_ground_targets_20261213/README.md)、[控制器链](../../../tools/ai/creative_guard_fire_20261213/README.md)、[炮塔资源](../../../tools/ai/creative_turret_fix_20261213/README.md)、[根会话独立复核](../evidence/ground-creative-turret-20261213/source-review.json)、[实际打包失败](../evidence/ground-creative-turret-20261213/reobf-attempt.txt)。候选代码/资源已冻结并推送：源码 `197b9b52671ca5472398b11a1e4a450908c81dcc`，完整树 `f1a901cd82d813ee196a45f0e2a80a4aa082d003`；35份候选blob已逐一远端回读一致。合并前把经验索引本次关键词行应用到精确上游，保留其RPG碰撞条目；生产代码/蓝图未再变化。合并结果在收尾时登记。
 
 ## 更新与实机验收
 
