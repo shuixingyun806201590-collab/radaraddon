@@ -14,6 +14,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -26,6 +27,12 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = "radaraddon")
 public final class MotorArtillery {
     private MotorArtillery() {}
+
+    @SubscribeEvent
+    public static void started(ServerStartedEvent event) {
+        // Load the small persistent ledger at startup, before the tick/request path needs it.
+        if (event.getServer().overworld() != null) MotorArtilleryData.get(event.getServer());
+    }
 
     static boolean eligible(ServerLevel level, SiegeSoldier soldier) {
         if (level == null || soldier == null || soldier.level() != level || !soldier.isAlive()
@@ -81,6 +88,7 @@ public final class MotorArtillery {
             return;
         }
         if (!mission.due(now)) return;
+        long sourceStamp = caller.stamp();
         UUID[] attempted = {null};
         Entity launched;
         try {
@@ -91,7 +99,7 @@ public final class MotorArtillery {
                 if (!worldPoint(from) || !worldPoint(hit) || !level.getWorldBorder().isWithinBounds(BlockPos.containing(hit))
                         || !ChunkLineLoaded.all(from.x, from.z, hit.x, hit.z,
                         (x, z) -> level.getChunkSource().getChunkNow(x, z) != null)) return false;
-                tag.putBoolean("CampaignSource", true);
+                tag.putLong("CampaignSource", sourceStamp);
                 tag.putUUID(MotorArtilleryData.PROJECTILE_MISSION, mission.id);
                 attempted[0] = entity.getUUID();
                 data.track(entity, mission.id);
@@ -125,7 +133,8 @@ public final class MotorArtillery {
         Entity entity = round.entity;
         if (entity != null) {
             data.locate(round, entity);
-            if (!entity.isRemoved()) return;
+            // Join events run before admission. A later handler may cancel them without removing the candidate.
+            if (!entity.isRemoved() && entity.isAddedToWorld()) return;
             Entity.RemovalReason reason = entity.getRemovalReason();
             if (reason != null && reason.shouldDestroy()) { data.terminal(round.id); return; }
             round.entity = null;
@@ -138,6 +147,11 @@ public final class MotorArtillery {
         if (found != null && !found.isRemoved()) { data.track(found, round.mission); return; }
         if (!level.areEntitiesLoaded(round.chunkKey())) {
             round.waitForUnload = false;
+            round.absentChecks = 0;
+            return;
+        }
+        // The UUID lookup contains accessible entities only; LOADED+HIDDEN is not proof that a shell is absent.
+        if (!level.isPositionEntityTicking(new BlockPos(round.chunkX << 4, 0, round.chunkZ << 4))) {
             round.absentChecks = 0;
             return;
         }
@@ -162,9 +176,12 @@ public final class MotorArtillery {
         Entity entity = event.getEntity();
         if (!entity.getPersistentData().hasUUID(MotorArtilleryData.PROJECTILE_MISSION)) return;
         MotorArtilleryData data = MotorArtilleryData.get(level.getServer());
+        MotorArtilleryRound round = data.rounds.get(entity.getUUID());
+        // Dimension transfer admits the replacement (same UUID) before the old instance leaves.
+        if (round != null && round.entity != null && round.entity != entity
+                && !round.entity.isRemoved() && round.entity.isAddedToWorld()) return;
         Entity.RemovalReason reason = entity.getRemovalReason();
         if (reason != null && reason.shouldDestroy()) { data.terminal(entity.getUUID()); return; }
-        MotorArtilleryRound round = data.rounds.get(entity.getUUID());
         if (round != null) {
             data.locate(round, entity);
             round.entity = null;
