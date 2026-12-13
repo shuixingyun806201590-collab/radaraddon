@@ -39,6 +39,8 @@ final class OperationBoard extends SavedData {
         counts.putInt(id.toString(),LandingRules.PARTY-remaining(id)+made);
         plan.put("parties",counts); setDirty();
     }
+    boolean ifvIssued(){return plan.getBoolean("ifvIssued");}
+    void markIfv(){plan.putBoolean("ifvIssued",true);setDirty();}
     int absent;
     void away(boolean started){
         absent=Math.min(61,absent+1);

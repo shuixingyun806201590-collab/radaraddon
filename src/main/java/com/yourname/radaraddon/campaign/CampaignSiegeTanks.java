@@ -288,7 +288,7 @@ public final class CampaignSiegeTanks {
 		if (d.clock % 200 == 0) {   // user 11-12 ("they do not move in town"): every 10 s, what each defender is doing and what holds it
 			for (CampaignUnit u : d.units.values()) {
 				if (!siege(u) || !u.alive()) continue;
-				RadarAddonMod.LOGGER.info("[Siege] S5 town {} T-72 {}: {}", SiegeTankPlan.zoneOf(u.group), u.contact, CampaignGroundTanks.siegeStatus(l, u));
+				RadarAddonMod.LOGGER.info("[Siege] S5 town {} {} {}: {}", SiegeTankPlan.zoneOf(u.group), u.blueprint, u.contact, CampaignGroundTanks.siegeStatus(l, u));
 			}
 		}
 		for (SiegeTankOrder o : new ArrayList<>(BOARD.pending())) {
@@ -300,6 +300,7 @@ public final class CampaignSiegeTanks {
 		if (BOARD.pending().isEmpty()) return;
 		int[][] already = new int[SiegeTankBoard.ZONES][];
         int activeTown = OperationBoard.get(l).active();
+        SPAWNER.motorTown = CampaignCitySiege.motorized(l,activeTown) ? activeTown : -1;
         SPAWNER.guardsTown = CampaignCitySiege.mechanized(l,activeTown) ? activeTown : -1;
         SPAWNER.hasN90 = false;
 		for (CampaignUnit u : d.units.values()) {
@@ -331,6 +332,7 @@ public final class CampaignSiegeTanks {
             SiegeTankPlan.consume(BOARD, already, px, pz, px.length, SPAWNER);
         } finally {
             SPAWNER.d = null;
+            SPAWNER.motorTown = -1;
             SPAWNER.guardsTown = -1;
             SPAWNER.hasN90 = false;
         }
@@ -341,6 +343,7 @@ public final class CampaignSiegeTanks {
 			}
 			REPORTED.remove(o);
 			int k = BOARD.liveTanks(o.zone) - liveBefore[o.zone];
+            if(k>0&&CampaignCitySiege.motorized(l,o.zone))OperationBoard.get(l).markIfv();
 			liveBefore[o.zone] = BOARD.liveTanks(o.zone);
 			RadarAddonMod.LOGGER.info("[Siege] town {} tanks: order x{} -> spawned {}{} (alive {}/{}; virtual until a player is within 800 m, then built on the spot)",
 					o.zone, o.count, k, k < o.count ? " / " + (BOARD.liveTotal() >= SiegeTankPlan.CAP ? "cap " + SiegeTankPlan.CAP : "no clear way in") : "",

@@ -377,6 +377,27 @@ public final class CampaignCitySiege {
         return true;
     }
 
+    public static void supportNotice(ServerLevel l,int slot){
+        if(!motorized(l,slot)||!besieged(slot))return;
+        CampaignCityData cd=CampaignCityData.get(l);
+        for(ServerPlayer p:players(l,CampaignSavedData.get(l),centre(cd,slot),cd.radius[slot]+IN_TOWN))
+            p.sendSystemMessage(Component.literal("§6[攻城] "+townName(cd,slot)+" · 敌方摩托化部队已呼叫火炮支援"));
+    }
+
+    private static void requestMotorVehicle(ServerLevel l,CampaignSavedData d,int slot,SiegeCity city,SiegeSectors sec){
+        if(OperationBoard.get(l).ifvIssued()||CampaignSiegeTanks.BOARD.liveTanks(slot)>0
+                ||tankOrders.stream().anyMatch(o->o.town==slot)
+                ||CampaignSiegeTanks.BOARD.pending().stream().anyMatch(o->o.zone==slot))return;
+        int sector=city.squareSector();
+        if(sector<0||city.cap[sector].holder!=SiegeCapture.FOE){
+            sector=0;
+            while(sector<city.sectors&&city.cap[sector].holder!=SiegeCapture.FOE)sector++;
+            if(sector==city.sectors)return;
+        }
+        SiegeZone t=sec.zones.get(sector);
+        tankOrders.addLast(new CampaignSiegeTankOrder(slot,1,sector,t.x+.5,t.z+.5,d.clock));
+    }
+
     private static void garrison(ServerLevel l, CampaignSavedData d, int slot, SiegeCity city, SiegeSectors sec, int inTown) {
         int players = Math.max(1, inTown);
         int soldiers = 0;
@@ -392,7 +413,7 @@ public final class CampaignCitySiege {
                 if ((motor && soldiers>=MotorSquad.LIMIT) || (mechanized && soldiers>=MechanizedSquad.LIMIT)) break;
             }
         }
-        if(motor)return;
+        if(motor){requestMotorVehicle(l,d,slot,city,sec);return;}
         // A planned mechanized garrison requests the existing cap. S5 still checks
         // global capacity and safe sectors before admitting any virtual vehicle.
         int sq = city.squareSector(), tanks = mechanized ? SiegeDirector.TANK_CAP : SiegeDirector.garrison(players, city.capital);
@@ -786,6 +807,7 @@ public final class CampaignCitySiege {
         SiegeSectors sec = SECTORS[slot];
         StringBuilder b = new StringBuilder();
         if(motorized(l,slot)&&infantry!=null)b.append("摩托化部队 · 13 人班 · 在场 ").append(infantry.alive(l,slot)).append("/").append(MotorSquad.LIMIT).append("\n");
+        if(motorized(l,slot))b.append("IFV8 · ").append(CampaignSiegeTanks.BOARD.liveTanks(slot)>0?"已编入战场":board.ifvIssued()?"已离场":"等待生成").append("\n");
         if(board.active()==slot && CityCorps.forTown(slot)==CityCorps.MECHANIZED)
             b.append(CityCorps.MECHANIZED.title).append(" · 6 人班 · 在场 ").append(infantry==null?0:infantry.alive(l,slot)).append("/").append(MechanizedSquad.LIMIT).append(" · 存活装甲 ").append(CampaignSiegeTanks.BOARD.liveTanks(slot))
              .append(" · 全局上限 ").append(SiegeDirector.TANK_CAP).append("\n");
@@ -876,6 +898,7 @@ public final class CampaignCitySiege {
         in.infantry = infantry != null && infantry.available(l, slot);
         in.liveInfantry = infantry != null ? infantry.alive(l, slot) : 0;
         if(motorized(l,slot)){
+            if(!inTown.isEmpty())requestMotorVehicle(l,d,slot,city,sec);
             int sector=in.frontTarget;
             if(in.infantry&&sector>=0&&sector<city.sectors&&MotorSquad.room(in.liveInfantry)
                     &&!inTown.isEmpty()&&((int)city.clock)%45<5&&city.clock>=45

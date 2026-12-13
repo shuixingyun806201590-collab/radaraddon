@@ -12,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
  */
 final class CampaignSiegeSpawner implements SiegeTankSpawner {
 	CampaignSavedData d;
+    int motorTown = -1;
     int guardsTown = -1;
     boolean hasN90;
 
@@ -22,7 +23,8 @@ final class CampaignSiegeSpawner implements SiegeTankSpawner {
 		Vec3 at = new Vec3(town.seedX[in], town.seedY(in), town.seedZ[in]);   // 11-12 audit: a quarter's seed has no street level (was y 1)
 		CampaignUnit u = CampaignRuntime.newUnit(d, owner, CampaignKind.T72, at);
 		u.group = SiegeTankPlan.group(town.zone);
-        if (town.zone == guardsTown) {
+        if(town.zone==motorTown)u.blueprint="radaraddon:ifv8";
+        else if (town.zone == guardsTown) {
             u.blueprint = hasN90 ? "radaraddon:z90m" : "radaraddon:n90m";
             hasN90 = true;
         }
