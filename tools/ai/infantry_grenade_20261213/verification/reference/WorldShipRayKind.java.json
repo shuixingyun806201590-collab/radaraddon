@@ -1,0 +1,7 @@
+{
+  "content": "package com.yourname.radaraddon.vs2;\n\n/** 射线落点种类。独立顶层枚举，禁止塞回 {@link WorldShipRayClip}。 */\npublic enum WorldShipRayKind {\n\tMISS,\n\tBLOCK,\n\tSHIP\n}\n",
+  "encoding": "utf-8",
+  "sha": "f93a0d5eb9194546ef83325005514cd58a2aac01",
+  "display_url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/0628258acf616c049fb0111a967ec58ce242ba57/src/main/java/com/yourname/radaraddon/vs2/WorldShipRayKind.java",
+  "display_title": "WorldShipRayKind.java"
+}

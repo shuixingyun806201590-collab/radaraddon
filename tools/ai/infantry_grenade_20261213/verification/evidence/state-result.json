@@ -1,0 +1,17 @@
+{
+  "scope": "Actual production finite inventory/action and squad reservation classes; explicit cancellation, duplicate callback, timeout, save/restore boundary scenarios",
+  "exitCode": 0,
+  "sources": {
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeState.java": "ec0c74bd5ec458b075d9be5a5ad3f03c977701462cdb11ff9a71f354738fade1",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadeGate.java": "ce0ff3dd73acd54e8b77720ec88f5ef2c0fc1767ecdf0c19af604e56e55417c0",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierGrenadePose.java": "6ce7282f1c116ba1dca3fe0578ffdebf1ec4b9996c02283f1d8d03590dcc07ce",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierBlend.java": "338a3a9d1960a6272c555bf0e6358ea66690bc610e0541d09cfd4c2d28a785af",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierPose.java": "b37cb451597ef11c1eb373cfa2bc96e3028b4b9126473272eab8dab2953d2abd"
+  },
+  "sourceUnchanged": true,
+  "output": "GrenadeStateChecks PASS assertions=442\n",
+  "notValidated": [
+    "Minecraft entity/NBT adapter integration",
+    "live AI selection or friend safety"
+  ]
+}

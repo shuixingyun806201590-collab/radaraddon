@@ -1,0 +1,224 @@
+{
+  "scope": "Evidence packaging only; no tests rerun and no production changes",
+  "markdownDocuments": [
+    "tools/ai/infantry_grenade_20261213/adapter_checks/README.md",
+    "tools/ai/infantry_grenade_20261213/verification/review.md",
+    "docs/ai/tasks/2026-12-13-infantry-grenades.md"
+  ],
+  "localLinks": [
+    {
+      "document": "tools/ai/infantry_grenade_20261213/adapter_checks/README.md",
+      "target": "evidence/pre-swept-containment-fix-adapter-result.json",
+      "resolved": "tools/ai/infantry_grenade_20261213/adapter_checks/evidence/pre-swept-containment-fix-adapter-result.json",
+      "exists": true,
+      "ignored": false,
+      "kind": "inline evidence path"
+    },
+    {
+      "document": "tools/ai/infantry_grenade_20261213/adapter_checks/README.md",
+      "target": "evidence/adapter-result.json",
+      "resolved": "tools/ai/infantry_grenade_20261213/adapter_checks/evidence/adapter-result.json",
+      "exists": true,
+      "ignored": false,
+      "kind": "inline evidence path"
+    },
+    {
+      "document": "tools/ai/infantry_grenade_20261213/adapter_checks/README.md",
+      "target": "evidence/adapter.log",
+      "resolved": "tools/ai/infantry_grenade_20261213/adapter_checks/evidence/adapter.log",
+      "exists": true,
+      "ignored": false,
+      "kind": "inline evidence path"
+    },
+    {
+      "document": "tools/ai/infantry_grenade_20261213/verification/review.md",
+      "target": "evidence/final-files-readback.json",
+      "resolved": "tools/ai/infantry_grenade_20261213/verification/evidence/final-files-readback.json",
+      "exists": true,
+      "ignored": false
+    },
+    {
+      "document": "tools/ai/infantry_grenade_20261213/verification/review.md",
+      "target": "evidence/candidate-baseline-compare.json",
+      "resolved": "tools/ai/infantry_grenade_20261213/verification/evidence/candidate-baseline-compare.json",
+      "exists": true,
+      "ignored": false
+    },
+    {
+      "document": "tools/ai/infantry_grenade_20261213/verification/review.md",
+      "target": "evidence/final-integration-compare.json",
+      "resolved": "tools/ai/infantry_grenade_20261213/verification/evidence/final-integration-compare.json",
+      "exists": true,
+      "ignored": false
+    },
+    {
+      "document": "tools/ai/infantry_grenade_20261213/verification/review.md",
+      "target": "evidence/state-result.json",
+      "resolved": "tools/ai/infantry_grenade_20261213/verification/evidence/state-result.json",
+      "exists": true,
+      "ignored": false
+    },
+    {
+      "document": "tools/ai/infantry_grenade_20261213/verification/review.md",
+      "target": "evidence/ballistics-result.json",
+      "resolved": "tools/ai/infantry_grenade_20261213/verification/evidence/ballistics-result.json",
+      "exists": true,
+      "ignored": false
+    },
+    {
+      "document": "tools/ai/infantry_grenade_20261213/verification/review.md",
+      "target": "evidence/adapter-independent.json",
+      "resolved": "tools/ai/infantry_grenade_20261213/verification/evidence/adapter-independent.json",
+      "exists": true,
+      "ignored": false
+    },
+    {
+      "document": "tools/ai/infantry_grenade_20261213/verification/review.md",
+      "target": "evidence/attachment-result.json",
+      "resolved": "tools/ai/infantry_grenade_20261213/verification/evidence/attachment-result.json",
+      "exists": true,
+      "ignored": false
+    },
+    {
+      "document": "tools/ai/infantry_grenade_20261213/verification/review.md",
+      "target": "evidence/animation-counterexample-independent.json",
+      "resolved": "tools/ai/infantry_grenade_20261213/verification/evidence/animation-counterexample-independent.json",
+      "exists": true,
+      "ignored": false
+    },
+    {
+      "document": "tools/ai/infantry_grenade_20261213/verification/review.md",
+      "target": "evidence/joint-api-result.json",
+      "resolved": "tools/ai/infantry_grenade_20261213/verification/evidence/joint-api-result.json",
+      "exists": true,
+      "ignored": false
+    },
+    {
+      "document": "tools/ai/infantry_grenade_20261213/verification/review.md",
+      "target": "evidence/full-build-result.json",
+      "resolved": "tools/ai/infantry_grenade_20261213/verification/evidence/full-build-result.json",
+      "exists": true,
+      "ignored": false
+    },
+    {
+      "document": "tools/ai/infantry_grenade_20261213/verification/review.md",
+      "target": "evidence/full-build.log",
+      "resolved": "tools/ai/infantry_grenade_20261213/verification/evidence/full-build.log",
+      "exists": true,
+      "ignored": false
+    },
+    {
+      "document": "tools/ai/infantry_grenade_20261213/verification/review.md",
+      "target": "evidence/projectile-api-result.json",
+      "resolved": "tools/ai/infantry_grenade_20261213/verification/evidence/projectile-api-result.json",
+      "exists": true,
+      "ignored": false
+    },
+    {
+      "document": "tools/ai/infantry_grenade_20261213/verification/review.md",
+      "target": "../adapter_checks/evidence/pre-swept-containment-fix-adapter.log",
+      "resolved": "tools/ai/infantry_grenade_20261213/adapter_checks/evidence/pre-swept-containment-fix-adapter.log",
+      "exists": true,
+      "ignored": false
+    },
+    {
+      "document": "tools/ai/infantry_grenade_20261213/verification/review.md",
+      "target": "evidence/adapter-independent.log",
+      "resolved": "tools/ai/infantry_grenade_20261213/verification/evidence/adapter-independent.log",
+      "exists": true,
+      "ignored": false
+    },
+    {
+      "document": "tools/ai/infantry_grenade_20261213/verification/review.md",
+      "target": "evidence/final-fix-compare.json",
+      "resolved": "tools/ai/infantry_grenade_20261213/verification/evidence/final-fix-compare.json",
+      "exists": true,
+      "ignored": false
+    },
+    {
+      "document": "docs/ai/tasks/2026-12-13-infantry-grenades.md",
+      "target": "../../../tools/ai/infantry_grenade_20261213/verification/evidence/final-files-readback.json",
+      "resolved": "tools/ai/infantry_grenade_20261213/verification/evidence/final-files-readback.json",
+      "exists": true,
+      "ignored": false
+    },
+    {
+      "document": "docs/ai/tasks/2026-12-13-infantry-grenades.md",
+      "target": "../../../tools/ai/infantry_grenade_20261213/verification/review.md",
+      "resolved": "tools/ai/infantry_grenade_20261213/verification/review.md",
+      "exists": true,
+      "ignored": false
+    },
+    {
+      "document": "docs/ai/tasks/2026-12-13-infantry-grenades.md",
+      "target": "../../../tools/ai/infantry_grenade_20261213/verification/review.md",
+      "resolved": "tools/ai/infantry_grenade_20261213/verification/review.md",
+      "exists": true,
+      "ignored": false
+    }
+  ],
+  "logsRequiredWithEvidence": [
+    {
+      "path": "tools/ai/infantry_grenade_20261213/adapter_checks/evidence/adapter.log",
+      "bytes": 1371,
+      "ignored": false,
+      "listedForCommit": true
+    },
+    {
+      "path": "tools/ai/infantry_grenade_20261213/adapter_checks/evidence/compile.log",
+      "bytes": 0,
+      "ignored": false,
+      "listedForCommit": true
+    },
+    {
+      "path": "tools/ai/infantry_grenade_20261213/adapter_checks/evidence/pre-swept-containment-fix-adapter.log",
+      "bytes": 2179,
+      "ignored": false,
+      "listedForCommit": true
+    },
+    {
+      "path": "tools/ai/infantry_grenade_20261213/verification/evidence/adapter-independent.log",
+      "bytes": 1371,
+      "ignored": false,
+      "listedForCommit": true
+    },
+    {
+      "path": "tools/ai/infantry_grenade_20261213/verification/evidence/attachment.log",
+      "bytes": 78,
+      "ignored": false,
+      "listedForCommit": true
+    },
+    {
+      "path": "tools/ai/infantry_grenade_20261213/verification/evidence/ballistics.log",
+      "bytes": 74,
+      "ignored": false,
+      "listedForCommit": true
+    },
+    {
+      "path": "tools/ai/infantry_grenade_20261213/verification/evidence/full-build.log",
+      "bytes": 2207,
+      "ignored": false,
+      "listedForCommit": true
+    },
+    {
+      "path": "tools/ai/infantry_grenade_20261213/verification/evidence/joint-api.log",
+      "bytes": 0,
+      "ignored": false,
+      "listedForCommit": true
+    },
+    {
+      "path": "tools/ai/infantry_grenade_20261213/verification/evidence/projectile-api.log",
+      "bytes": 0,
+      "ignored": false,
+      "listedForCommit": true
+    },
+    {
+      "path": "tools/ai/infantry_grenade_20261213/verification/evidence/state.log",
+      "bytes": 39,
+      "ignored": false,
+      "listedForCommit": true
+    }
+  ],
+  "allLinksExistAndPublishable": true,
+  "allLogsListedForCommit": true
+}
