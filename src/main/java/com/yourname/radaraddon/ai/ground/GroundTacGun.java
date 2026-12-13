@@ -46,7 +46,8 @@ public final class GroundTacGun implements GroundGunPort {
 
 	@Override
 	public int ammo() {
-		return gunnery.ammo();
+		// A valid navigation-only unit has an adapter but no local backend.
+		return gunnery == null ? GroundTacNoGun.INSTANCE.ammo() : gunnery.ammo();
 	}
 
 	@Override
@@ -56,7 +57,7 @@ public final class GroundTacGun implements GroundGunPort {
 
 	@Override
 	public String blockReason() {
-		return gunnery.blockReason();
+		return gunnery == null ? GroundTacNoGun.INSTANCE.blockReason() : gunnery.blockReason();
 	}
 
 	@Override

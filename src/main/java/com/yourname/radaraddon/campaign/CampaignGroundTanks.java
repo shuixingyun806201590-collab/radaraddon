@@ -587,7 +587,7 @@ public final class CampaignGroundTanks {
 			turretFailsInRow = 0;
 			turretTrips = 0;
 			createTac(l, u, rt, sid, GroundTankSpawner.telYard(b), GroundTankSpawner.blueprintOf(b));
-			RadarAddonMod.LOGGER.info("[GV-5] T-72 {} is real: ship {}", u.contact, sid);
+			RadarAddonMod.LOGGER.info("[GV-5] {} {} is real: ship {}", hullModel(u), u.contact, sid);
 		}
 		if (d.clock < pauseUntil) return;   // GV-8 turret breaker open: no new builds (a town's defenders may still be running)
 		for (CampaignGroundPlatoon p : PLATOONS.values()) {
@@ -784,8 +784,8 @@ public final class CampaignGroundTanks {
 				if (v != SiegeSpotCheck.OK) continue;
 				rt.siegeOrigin = 0;
 				String what = o == 0 && inTown ? "where it stood" : "sector " + town.sectors.at(ox, oz) + "'s seed";
-				RadarAddonMod.LOGGER.info("[Siege] S5 T-72 {} hull at {},{} ground y {} in town {} sector {} (street {}, {} m from {}, nearest player {} m, {} level squares tried): {}",
-						u.contact, cx, cz, floor, town.zone, sector, town.streetLevel(sector) == Integer.MIN_VALUE ? "unknown" : String.valueOf(town.streetLevel(sector)), Math.round(Math.hypot(cx - ox, cz - oz)), what,
+				RadarAddonMod.LOGGER.info("[Siege] S5 {} {} hull at {},{} ground y {} in town {} sector {} (street {}, {} m from {}, nearest player {} m, {} level squares tried): {}",
+						hullModel(u), u.contact, cx, cz, floor, town.zone, sector, town.streetLevel(sector) == Integer.MIN_VALUE ? "unknown" : String.valueOf(town.streetLevel(sector)), Math.round(Math.hypot(cx - ox, cz - oz)), what,
 						Double.isFinite(playerGap) ? Math.round(playerGap) : -1, squares, SiegeSpotCheck.WHY[v]);
 				return new Vec3(cx + 0.5, floor, cz + 0.5);
 			}
@@ -918,7 +918,7 @@ public final class CampaignGroundTanks {
 			d.setDirty();
 		}
 		createTac(l, u, rt, u.shipId, tel, GroundTankSpawner.blueprint(l, hullModel(u)));
-		RadarAddonMod.LOGGER.info("[GV-5] T-72 {} re-attached to ship {} (turret {})", u.contact, u.shipId, tel == null ? "not found" : tel.toShortString());
+		RadarAddonMod.LOGGER.info("[GV-5] {} {} re-attached to ship {} (turret {})", hullModel(u), u.contact, u.shipId, tel == null ? "not found" : tel.toShortString());
 	}
 
 	@Nullable

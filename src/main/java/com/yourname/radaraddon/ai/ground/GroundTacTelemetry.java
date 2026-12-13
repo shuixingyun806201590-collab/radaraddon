@@ -34,9 +34,11 @@ public final class GroundTacTelemetry {
 		if (ev == null) return;
 		GroundRoute r = u.pilot.route();
 		boolean rcws = u.rcws != null;
+		int ammo = rcws ? u.rcws.ammo() : u.gun.ammo();
+		String state = u.driverOnly() ? "driver-only" : rcws ? u.rcws.blockReason() : u.gun.blockReason();
 		String line = GroundTacStatusLine.json(ev, u.shipId, u.label, u.picture, m, u.tac.order, u.tac.rules, gameTime, u.pilot.mode,
 				r == null ? -1 : r.status, r == null ? Double.NaN : r.length(), u.pilot.follower.progress, u.pilot.partial, u.pilot.stuckEventsTotal,
-				rcws ? u.rcws.ammo() : u.gun.ammo(), rcws ? u.rcws.blockReason() : u.gun.blockReason(), (int) shots);
+				ammo, state, (int) shots);
 		WorldTelemetry.appendWorldLine(line);
 	}
 }

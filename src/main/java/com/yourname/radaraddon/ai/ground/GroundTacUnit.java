@@ -42,6 +42,11 @@ public final class GroundTacUnit {
 	private final GroundNavState navState = new GroundNavState();
     private boolean driverOnly;
 
+    /** This layer owns navigation only. Its counters do not describe the separate vehicle controller. */
+    boolean driverOnly() {
+        return driverOnly;
+    }
+
     public static GroundTacUnit driver(long sid, int id, GroundNavPilot pilot, GroundTacRules rules, GroundNavBudget budget) {
         GroundTacUnit unit = new GroundTacUnit(sid,id,pilot,rules,null,null,budget);
         unit.driverOnly = true;
