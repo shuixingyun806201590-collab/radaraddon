@@ -27,19 +27,28 @@ final class TurretDebrisRenderPart {
         for(var cell:part.cells())world.setBlock(cell.pos(),cell.state(),0);
         for(var cell:part.cells()){
             if(!(cell.state().getBlock() instanceof EntityBlock factory))continue;
-            BlockEntity be=factory.newBlockEntity(cell.pos(),cell.state());
-            if(be==null)continue;
-            be.setLevel(world);
-            if(!cell.visual().isEmpty())be.load(cell.visual().copy());
-            entities.put(cell.pos(),be);
+            try {
+                BlockEntity be=factory.newBlockEntity(cell.pos(),cell.state());
+                if(be==null)continue;
+                be.setLevel(world);
+                if(!cell.visual().isEmpty())be.load(cell.visual().copy());
+                entities.put(cell.pos(),be);
+            } catch(RuntimeException error) {
+                com.mojang.logging.LogUtils.getLogger().warn("[debris] Cannot restore visual data for {}, using block model",cell.state(),error);
+            }
         }
         world.setBlockEntities(entities.values());
         world.runLightEngine();
         for(var cell:part.cells()){
             BlockEntity be=entities.get(cell.pos());
-            ModelData base=be==null?ModelData.EMPTY:be.getModelData();
-            var model=Minecraft.getInstance().getBlockRenderer().getBlockModel(cell.state());
-            models.put(cell.pos(),model.getModelData(world,cell.pos(),cell.state(),base));
+            try {
+                ModelData base=be==null?ModelData.EMPTY:be.getModelData();
+                var model=Minecraft.getInstance().getBlockRenderer().getBlockModel(cell.state());
+                models.put(cell.pos(),model.getModelData(world,cell.pos(),cell.state(),base));
+            } catch(RuntimeException error) {
+                models.put(cell.pos(),ModelData.EMPTY);
+                com.mojang.logging.LogUtils.getLogger().warn("[debris] Cannot resolve model data for {}, using default",cell.state(),error);
+            }
         }
         // No live-world addBlockEntity, no actors, no storage, no ticker and no simulated weapon devices.
     }
