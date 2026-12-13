@@ -1,0 +1,42 @@
+{
+  "baseline": "055729b",
+  "baselineGitBlobs": {
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBlockEntity.java": "37b6c147bb7c2aeca6432aa11ab8f62812a69a71",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEngage.java": "419452b7d8da9e72fab35032a72d60a7f200a2be",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankAps.java": "3b062bb20fc79224890d7a5ee648c6616a3c017e",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsLauncherBlock.java": "6ee24b6c99b5536e458a31181a8dab053ca216bd"
+  },
+  "sourceSha256": {
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBlockEntity.java": "4b0a1277604ae483ab2dd2d2ccbd3a5415dce462e6716fed8b67747e7ae470fb",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsContraptionDevice.java": "aa7b6aef8a78b3450c53f1e5fe5891d2525e324e15a56ee12cf2bda2f783b88d",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsFrame.java": "dcd393ada9abcae48eea510a9e313a195b6149c5727bffef4e35fd3ca50395be",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEngage.java": "e4d1db41d3ec80c1bcb3a725855d254450f041943579f673eda6ae0eb3fa7d9a",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsShipPower.java": "b6e8138c0d6c3d14bd0314e73622a77bca1884b9650178aaed4f828712e77cff",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsPower.java": "ec3f71bedc1b978b0ed02d6d69dd757941c7285b0b5d1ded4a6b2482d4a20d73",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsRules.java": "bc002a1894bbb083d0fe5de8827ba361a80a860aa7c0764970f9912feb1b82bb",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsKind.java": "33ed734835f10afb9cdc632ed0fbbca0d6f9669aca7a345ce0a557ea0233894c",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsColor.java": "c009e1d0ab161b9b10bafc467702c4e1b8da0cf29afcb28a1609d81560a6e6a1",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEligibility.java": "6cf523fdd229d40b45b4950ca4073298d22114967faae511948603550d12fe24",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankAps.java": "8dfdc82071fee8e3f83ac43fb4fe19d741093d0b56c40dc27e8d6ee208e9a1c3",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankApsLease.java": "9ec419991b5c1c6bf95e47d7b3d3101f1798df5ad7ef0ba586f96768b170bf05",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsLauncherBlock.java": "28c9d18690e79811f2f04bf9e3233c51682fcfa02acef590739757fd85230b9e",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBaseBlock.java": "24218f54d1468a581e5ee04b69a01c32ddb870feab7e211361acda4047c7d384"
+  },
+  "exactLauncherMethodsSha256": {
+    "public static IntegerProperty roundsProperty(int capacity)": "8277d06bdff444509b9d8d99e722beb74fdbd4c5880931f02443313a4898e48a",
+    "public IntegerProperty roundsProperty()": "d0fa769797dfeddefadff33f5f1b4244e0582fb27c510bbb97c3dc3285d70c06",
+    "public BreadApsColor color()": "885d52a9b265cdadbba15700b0c99006b8b34aa269ff2deca1b2f486853c8746",
+    "public int capacity()": "e6ff3d95bf2d09782b1a25369c7d7625df5bf89a87871453b8d93ced2d21e353",
+    "public BreadApsKind kind()": "6099199eb90b9b2a24ba41aafa50e30fcb50f353c2d2e01d8f518e856eea0a8d",
+    "public <T extends BlockEntity> BlockEntityTicker<T> getTicker(": "94a68d3ded332cfbc7cb97750292f484e4085f648eeed2ab7c9920f01baa9644",
+    "public InteractionResult use(": "81622ecde7587cb002d39138a3ce442f2469530cce2ed677424100737a311a77",
+    "private void reload(": "2fe2d2b5096bd15101622c57b6dd2b8907f46f726965ba5271f3f93b1303d2fe",
+    "void toggle(": "6e9ba28c2ef1983ab107cbda05ff8bca44d619fd38cc7cdec2c911a8d5e2eb3d",
+    "public static void status(": "0860a7fb8fdb181c90b7e3406fcf8e647d137b53677ddf062f960e92655d6dc3"
+  },
+  "currentExit": 0,
+  "baselineExit": 1,
+  "oldSourceFifthShotCounterexample": true,
+  "sourcesUnchangedDuringTest": true,
+  "boundary": "Twelve complete production APS classes plus exact launcher/base interaction methods. Engine, NBT container, VS/Create frames and campaign persistence are declared fixtures; this is not a native game, VMOD, disk restart or ForgeGradle build."
+}

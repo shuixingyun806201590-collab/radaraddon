@@ -1,0 +1,182 @@
+[
+  {
+    "key": "native:TaovAIBase",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/TaovAIBase.java",
+    "upstream_path": "docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/blocks/TaovAIBase.java",
+    "upstream_blob": "173cc0b11db1b6d506ace528665deeb1dfe6fcfa",
+    "ref": "research/taov-controlcraft-ai-20261025",
+    "repo": "shuixingyun806201590-collab/radaraddon",
+    "sha256": "3d5548d901a2b833494ab9b4f15411d23cbe3f1c9db7282ecdd0fcd81f0f5ecb"
+  },
+  {
+    "key": "native:TaovBlockEntityBase",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/TaovBlockEntityBase.java",
+    "upstream_path": "docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/blocks/TaovBlockEntityBase.java",
+    "upstream_blob": "bba037954374e9d60d6c4e359bb56e164ca0ef39",
+    "ref": "research/taov-controlcraft-ai-20261025",
+    "repo": "shuixingyun806201590-collab/radaraddon",
+    "sha256": "7683542df737835d96ce99e41e962fe3192d134b14a22676e56cdbf9f50c6d6a"
+  },
+  {
+    "key": "native:AIVehicleBlackboard",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/AIVehicleBlackboard.java",
+    "upstream_path": "docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/foundation/data/battles/AIVehicleBlackboard.java",
+    "upstream_blob": "532e2eb432c76a60e904fe2585a7eae4c96215d3",
+    "ref": "research/taov-controlcraft-ai-20261025",
+    "repo": "shuixingyun806201590-collab/radaraddon",
+    "sha256": "9355f68c25011e47466d8b12347a7b78b984521331cd6398578307c1e2b27852"
+  },
+  {
+    "key": "native:TaovAISpawningUtils",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/TaovAISpawningUtils.java",
+    "upstream_path": "docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/util/TaovAISpawningUtils.java",
+    "upstream_blob": "23e71f2e91311acfad59da8733032fa38975dc1b",
+    "ref": "research/taov-controlcraft-ai-20261025",
+    "repo": "shuixingyun806201590-collab/radaraddon",
+    "sha256": "c4e815445723684b4fc0c73d4a0d3be721ca97fca23b6213f9accb138ec1c465"
+  },
+  {
+    "key": "native:AIBlockNetwork",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/AIBlockNetwork.java",
+    "upstream_path": "docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/unstable/valkyrienskies/attachments/AIBlockNetwork.java",
+    "upstream_blob": "3629ba8b67bf0cd7278e48fa0c7645b956c47b5e",
+    "ref": "research/taov-controlcraft-ai-20261025",
+    "repo": "shuixingyun806201590-collab/radaraddon",
+    "sha256": "f885e9aae2011720ae3bad5cdc452599756956a8062b3874b602e9fecca5cd63"
+  },
+  {
+    "key": "native:Blackboard",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/Blackboard.java",
+    "upstream_path": "docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/unstable/ai/core/Blackboard.java",
+    "upstream_blob": "ccc7150ce4884f887f52bf913f98c61b93bdfcee",
+    "ref": "research/taov-controlcraft-ai-20261025",
+    "repo": "shuixingyun806201590-collab/radaraddon",
+    "sha256": "32e9ff758af05ea1dd0762d12d353e15f75cd3f4f1f39978a6d81fbbb7b50b33"
+  },
+  {
+    "key": "native:Address",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/Address.java",
+    "upstream_path": "docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/unstable/ai/core/Address.java",
+    "upstream_blob": "392b11ea32e12879bc23754b5d1ba8e2710549cb",
+    "ref": "research/taov-controlcraft-ai-20261025",
+    "repo": "shuixingyun806201590-collab/radaraddon",
+    "sha256": "47d31588c4905f2dbf16f79205fdb060e9c206c8874d6501ddfacef815d6325a"
+  },
+  {
+    "key": "native:AIDestroyType",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/AIDestroyType.java",
+    "upstream_path": "docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/foundation/data/battles/AIDestroyType.java",
+    "upstream_blob": "3630ec64bbe1e941c8dcd2ee38d7583265983e52",
+    "ref": "36b8bfeab652ae9c6427ce4d2d2d989962125d71",
+    "repo": "shuixingyun806201590-collab/radaraddon",
+    "sha256": "26ea72bc91af1709c8f46951883c5668e23361fd52df93d7af65681c89a078a0"
+  },
+  {
+    "key": "native:TaovEffects",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/TaovEffects.java",
+    "upstream_path": "docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/index/TaovEffects.java",
+    "upstream_blob": "f21e62702070fed29f711aa8e9dec47952683f56",
+    "ref": "36b8bfeab652ae9c6427ce4d2d2d989962125d71",
+    "repo": "shuixingyun806201590-collab/radaraddon",
+    "sha256": "a1f25466856ef1c254ce5e88492e4e4126c7da8fa06ca9b4e77108d5a534d531"
+  },
+  {
+    "key": "native:PartialBlockDamageManager",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/PartialBlockDamageManager.java",
+    "upstream_path": "src/main/java/rbasamoyai/createbigcannons/base/PartialBlockDamageManager.java",
+    "upstream_blob": "76495e6edc611a7d3186545a9f499eec321136b8",
+    "ref": "ee4b636780aaf4d28478f9b6580c9d3eaa4dfaea",
+    "repo": "Cannoneers-of-Create/CreateBigCannons",
+    "sha256": "039919332a4e638d42d1aa6b1671bbd240187a7dd15409a4dfc384fab78a48fc"
+  },
+  {
+    "key": "native:RegistryEntry",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/native/RegistryEntry.java",
+    "upstream_path": "src/main/java/com/tterrag/registrate/util/entry/RegistryEntry.java",
+    "upstream_blob": "787e7412ef0486cd39c0edea2b1337908c847b11",
+    "ref": "075509f797fdb98b75a82f3f3590f870b91709a3",
+    "repo": "tterrag1098/Registrate",
+    "sha256": "61203380d7be30f0b2db63e11c262ea8d7df884d4108644c576b85dfe89cf21a"
+  },
+  {
+    "key": "project:RadarAddonMod.java",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/RadarAddonMod.java",
+    "upstream_path": "src/main/java/com/yourname/radaraddon/RadarAddonMod.java",
+    "upstream_blob": "ae1c8c78e8ff25d9a7521cf42a0737c9c66b8071",
+    "ref": "9cb522697f991731edfbb631b792a9d679ee3e13",
+    "repo": "shuixingyun806201590-collab/radaraddon",
+    "sha256": "9b2b3c27055439f2f1e4399c347e5944fd3f42fc694bf9bbfc4dc5a85140513b"
+  },
+  {
+    "key": "project:world/ExistingBlockEntities.java",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/world/ExistingBlockEntities.java",
+    "upstream_path": "src/main/java/com/yourname/radaraddon/world/ExistingBlockEntities.java",
+    "upstream_blob": "da0df7cb091e0c14f94b201e804d652f4b27d9e1",
+    "ref": "9cb522697f991731edfbb631b792a9d679ee3e13",
+    "repo": "shuixingyun806201590-collab/radaraddon",
+    "sha256": "03af0492399915c25133fbe9a5ac387042c62cacc3727ab03ddd14dcdfabfa27"
+  },
+  {
+    "key": "project:diag/RadarDiagGate.java",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/diag/RadarDiagGate.java",
+    "upstream_path": "src/main/java/com/yourname/radaraddon/diag/RadarDiagGate.java",
+    "upstream_blob": "668a30ea6412af2ec92d4c8d950a2d9722c457c6",
+    "ref": "9cb522697f991731edfbb631b792a9d679ee3e13",
+    "repo": "shuixingyun806201590-collab/radaraddon",
+    "sha256": "6787cfe930e42aeb6a9a9be9c40dedef4ddf78133084300b55093dd76b89f974"
+  },
+  {
+    "key": "project:diag/RadarDiagWeapons.java",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/diag/RadarDiagWeapons.java",
+    "upstream_path": "src/main/java/com/yourname/radaraddon/diag/RadarDiagWeapons.java",
+    "upstream_blob": "23e18841547cf26b708477f7bd509a3a59d3e034",
+    "ref": "9cb522697f991731edfbb631b792a9d679ee3e13",
+    "repo": "shuixingyun806201590-collab/radaraddon",
+    "sha256": "bed35dd27fe5281d48b94f3ddc1a7dbb006410b3f73577411f0c3808ece60e35"
+  },
+  {
+    "key": "project:strike/StrikeZoneOps.java",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/strike/StrikeZoneOps.java",
+    "upstream_path": "src/main/java/com/yourname/radaraddon/strike/StrikeZoneOps.java",
+    "upstream_blob": "0ef9e6114e6890cdeaeac315e3d268d757af0a72",
+    "ref": "9cb522697f991731edfbb631b792a9d679ee3e13",
+    "repo": "shuixingyun806201590-collab/radaraddon",
+    "sha256": "f478f12fe3b70ee6fc39082d14c1506632e307428ebcc658879c25d3fbda9ba7"
+  },
+  {
+    "key": "project:magazine/MagazineBreakCause.java",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/magazine/MagazineBreakCause.java",
+    "upstream_path": "src/main/java/com/yourname/radaraddon/magazine/MagazineBreakCause.java",
+    "upstream_blob": "5fb4fc71618de4b6c0238701fce6a4a486fcb580",
+    "ref": "9cb522697f991731edfbb631b792a9d679ee3e13",
+    "repo": "shuixingyun806201590-collab/radaraddon",
+    "sha256": "dcc883b7fa0ea48bbd7cd33786c00408c2bcc1d436a62d4273e210699767878b"
+  },
+  {
+    "key": "project:magazine/MagazineDiagLog.java",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/magazine/MagazineDiagLog.java",
+    "upstream_path": "src/main/java/com/yourname/radaraddon/magazine/MagazineDiagLog.java",
+    "upstream_blob": "5d40616cec5a2bf9496af0c6990ad270fa0c97d8",
+    "ref": "9cb522697f991731edfbb631b792a9d679ee3e13",
+    "repo": "shuixingyun806201590-collab/radaraddon",
+    "sha256": "5ee1c6a457b98cf95a0d0f924d4319d6a459b0dadf50fe290846aabc487f5a6b"
+  },
+  {
+    "key": "project:block/entity/MagazineBlockEntity.java",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/block/entity/MagazineBlockEntity.java",
+    "upstream_path": "src/main/java/com/yourname/radaraddon/block/entity/MagazineBlockEntity.java",
+    "upstream_blob": "f50b4d7dc906655e5fa0282e192664e10ba01dd2",
+    "ref": "9cb522697f991731edfbb631b792a9d679ee3e13",
+    "repo": "shuixingyun806201590-collab/radaraddon",
+    "sha256": "a32a7f3035a22c01a7d0966368659d55f7c1e4a89e59a9f540492f5ff6654661"
+  },
+  {
+    "key": "project:vehicle/wheel/TrackCrushQueue.java",
+    "path": "/workspace/scratch/ba11ae7bb8f9/guard-casualty-api-reference/project/vehicle/wheel/TrackCrushQueue.java",
+    "upstream_path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackCrushQueue.java",
+    "upstream_blob": "b833bdc7ed939ced4fe770ac85944a1216374e91",
+    "ref": "9cb522697f991731edfbb631b792a9d679ee3e13",
+    "repo": "shuixingyun806201590-collab/radaraddon",
+    "sha256": "133fe603fdd9c60b137c3d2cf4652fbc10be1741d901d28160e7434e92dbb92b"
+  }
+]

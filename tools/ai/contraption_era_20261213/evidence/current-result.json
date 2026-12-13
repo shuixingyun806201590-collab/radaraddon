@@ -1,0 +1,38 @@
+{
+  "mode": "current",
+  "compile_exit": 0,
+  "production_sources": {
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/ContraptionWeapons.java": "8591d20505298e0c17727b4357e615b4737413a1c902e20398596c557c63cb15",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponMount.java": "dc9c8c4aee6008b1a30630021837578a9d643c3951e93fa28aafdd8c672eb59c",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponAddress.java": "cc8280b5498ebc0d42a723852623900e1c810d8ea6c0d9fc12998c581c81e27f",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponDevice.java": "f631091af4f564ff65ff18cab11ca4010beb44ebb9a2a75490e724b3ae76b2ac",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponBinding.java": "86966c79396b9e1342cb68dc936f7375159bca12d096711289a4fa705e12a6e4",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponCell.java": "8522bd195664836253b9878f3fca0fca942405a3beebee39954d067b1c06b975",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponLayout.java": "04f0584fd1fe329e2af28fbf75a39719e851bbd040c1aae8e1b31bf995b79772",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponStorage.java": "d388e8733b30705d40d244e118e86d0daea633174a93e0939d07c52dacd0115c",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/TaovCompanionPose.java": "11ccef29330bbbf7f5157defe9c1b68eef96a4084401e109d768e04504e3c532",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/TaovCompanionFields.java": "928489b00d7d89730fb34ecc02c723e2b94d26956165c023d568753534dabcd6",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/TaovCompanionFieldCache.java": "037a8f66e92278a3ec44de16ffab59939231167f6040351e60fc17f46083b9b3",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/ContraptionPanels.java": "7c1cf3ea186ac6c4ce206ddc5d7c56467d50b52544147275d7fc1a4d3873082c",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/ContraptionPanelHit.java": "fdc28d2c8cea660200ee9eb8a1637ccd2d1e8132c8a57db0b14bc045a2591aaf",
+    "src/main/java/com/yourname/radaraddon/contraption/ContraptionBlockEntitySwap.java": "8c763de3dc87b0f939139fffce54c275f498a4877023866ff6c1cb3e1bef4be6",
+    "src/main/java/com/yourname/radaraddon/bread/block/SingleUsePanel.java": "3755ac66e6d0af7aac912174e3af098a61538a993b8d8d8bcf2209101c331436",
+    "src/main/java/com/yourname/radaraddon/turret/TurretRay.java": "02df73b1204e327eee79f09c6589097a12b0605afc68bf87df28897a431bfc61",
+    "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretArmor.java": "1caefd3c37aa326498fa394ade5ac9b46611dd48e0c67490b114880d17bca8dc",
+    "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretArmorShape.java": "b10eaa432dd9c39f2bc6a2a4e83eaf176bc4b4deabd4c162cd7a942a642a5aca",
+    "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgCollision.java": "b9d204a3a99917bcd98740125191788101dda2a89dfc50f9c3208c10619183db",
+    "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgTerminal.java": "7e23f291f9e26b4b7fea8139da12434d348d03eec7d1878ea72aaf83b6eb7895"
+  },
+  "scope": "Actual production class bodies; MC 1.20.1 vector/AABB/voxel shape/BlockHitResult/NBT binaries and exact Create 0.5.1.j forward/inverse transforms.",
+  "boundaries": "World/BE/residency, Forge event dispatch, network transport, effects, terminal own-ship policy and legacy damage sink are deterministic explicit facades. Not a modded server, Mixin application or actual save/load run.",
+  "baseline": null,
+  "run_exit": 0,
+  "status": "PASS",
+  "behavior_sha256": "f8f76c417666ccb0c96d37d5e42e8b81f7251bd8c66966f4eee25cb06b57de1f",
+  "unchanged_during_run": true,
+  "harness_sha256": {
+    "check.py": "8283bbd9e53c43dd0b87c80ef9aa5fbff40b7c047d319696a0476e406b8cf7fb",
+    "facades.py": "b1d7f6466cf22b36cfef694aba3b2e9cb5c731383610d25d690984f16b443021",
+    "PanelChecks.java": "99d1fa65bf70c8a9119b1e1861d61611a40782b3c075b7391f2e98a5483cd8b0"
+  }
+}

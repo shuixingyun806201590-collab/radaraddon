@@ -6,6 +6,8 @@
     "refmap": "mixins.radaraddon.refmap.json",
     "plugin": "com.yourname.radaraddon.mixin.RadarMixinPlugin",
     "mixins": [
+        "MixinGuardCriticalBlocks",
+        "taov.MixinAIManagerGuardCasualty",
         "perf.MixinDhEmptyEventDispatch",
         "vs.MixinImpactShipWatch",
         "vs.MixinNativeShipRayPhase",

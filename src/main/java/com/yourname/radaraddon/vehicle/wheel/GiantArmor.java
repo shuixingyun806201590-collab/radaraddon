@@ -13,6 +13,7 @@ import javax.annotation.Nullable;
  * 规则同普通履带：只吃大炮穿甲 / 机炮穿甲 / 破甲射流（{@link TrackDamage#damage}，巨型没有侧裙）；部件格永远不拆（爆炸 / CBC 弹丸 /
  * 本模组破坏都护住：拆一格整个部件就没了）。命中点换成船坞坐标后交给这条履带的主动轮主块（{@link GiantSprocketBlockEntity#applyHit}）；
  * 部件还没成形（没有主块）→ 不伤，只护住方块。
+ * 2026-12-13：RPG 直击 HE / HEAT 经 {@link #rpgImpact} 复用此损伤流程；HE 爆炸波及仍免疫。
  */
 public final class GiantArmor {
 	private GiantArmor() {}
@@ -33,12 +34,21 @@ public final class GiantArmor {
 
 	/** 本模组破甲射流打穿了这一格：{@code entry} = 射流进这一格的点（船坞坐标；null / 不在这格边上 = 格中心），按打在什么上算（同穿甲）。 */
 	public static boolean heat(Level level, BlockPos pos, @Nullable Vec3 entry) {
+		return warhead(level, pos, entry, true);
+	}
+
+	/** RPG 直接命中：沿用原生破甲损伤量 / 部位判定；HE 只换命中效果，爆炸波及仍由 TrackExplosionGuard 免疫。 */
+	public static boolean rpgImpact(Level level, BlockPos pos, @Nullable Vec3 entry, boolean heat) {
+		return warhead(level, pos, entry, heat);
+	}
+
+	private static boolean warhead(Level level, BlockPos pos, @Nullable Vec3 entry, boolean heat) {
 		if (level == null || level.isClientSide || !isGiant(level.getBlockState(pos))) return false;
 		GiantSprocketBlockEntity sp = GiantParts.master(level, pos);
 		if (sp == null) return true;
 		Vec3 c = Vec3.atCenterOf(pos);
 		Vec3 p = entry != null && entry.distanceToSqr(c) <= 0.76 ? entry : c;
-		sp.applyHit(p, TrackDamage.damage(TrackDamage.HEAT, false, false), true, false, false);
+		sp.applyHit(p, TrackDamage.damage(TrackDamage.HEAT, false, false), heat, false, false);
 		return true;
 	}
 

@@ -1,0 +1,146 @@
+--- a/src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgBlockBreak.java
++++ b/src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgBlockBreak.java
+@@ -15,7 +15,9 @@
+ import net.minecraft.world.phys.BlockHitResult;
+ import net.minecraft.world.phys.Vec3;
+ 
++import com.yourname.radaraddon.ai.ground.guards.GroundGuardCasualties;
+ import com.yourname.radaraddon.destruction.WeaponDestructionService;
++import com.yourname.radaraddon.vehicle.wheel.TrackArmor;
+ import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+ import com.yourname.radaraddon.vs2.VsPhysics;
+ 
+@@ -23,7 +25,8 @@
+  * BREAD-B2A 3.2a (review r4): the RPG's own block damage. Never WeaponDestruction / its service, never an
+  * ExplosionEvent or level.explode, never ShipDamageEvents: a hit takes out at most 4 cells and at most 24 explosion
+  * resistance (each cell costs max(resistance, 1): iron 6 -> exactly 4, obsidian none), and the blocks just go
+- * (destroyBlock without drops). Nothing here touches any vehicle / ship / campaign HP.
++ * (destroyBlock without drops). Custom tracks keep their support blocks and receive native track damage; a direct
++ * N90M / Z90M core hit is handed to their casualty handler. Other vehicle / ship / campaign HP is untouched.
+  */
+ public final class BreadRpgBlockBreak {
+ 	public static final int MAX_CELLS = 4;
+@@ -86,14 +89,38 @@
+ 			BlockState s = level.getBlockState(p);
+ 			res[i] = s.getBlock().getExplosionResistance();
+ 			kind[i] = classify(level, p, s);
++			// HE splash never damages track supports or their native running gear.
++			if (!heat && i > 0 && TrackArmor.isTrack(s)) kind[i] = BreadRpgCell.BLOCKED;
++		}
++		if (kind[0] != BreadRpgCell.AIR && kind[0] != BreadRpgCell.BLOCKED) GroundGuardCasualties.hit(level, origin);
++		// A direct warhead acts on the running gear even if its support block exceeds the block-break budget.
++		// Surface protection still applies; the origin is handled once, not again if pick also selects it.
++		BlockState direct = level.getBlockState(origin);
++		if (kind[0] == BreadRpgCell.SOLID && TrackArmor.isTrack(direct)) {
++			TrackArmor.rpgImpact(level, origin, localImpact(level, ship, hit.getLocation()), heat);
+ 		}
+ 		int n = 0;
+ 		for (int i : pick(kind, res, heat)) {
+-			if (level.destroyBlock(cells.get(i), false)) {
++			BlockPos p = cells.get(i);
++			if (i > 0) GroundGuardCasualties.hit(level, p);
++			if (TrackArmor.isTrack(level.getBlockState(p))) {
++				if (heat && i > 0) TrackArmor.rpgImpact(level, p, Vec3.atCenterOf(p), true);
++				continue;
++			}
++			if (level.destroyBlock(p, false)) {
+ 				n++;
+ 			}
+ 		}
+ 		return n;
++	}
++
++	/** The VS hit carries a shipyard block position but usually a world impact point. */
++	private static Vec3 localImpact(ServerLevel level, Object ship, Vec3 at) {
++		if (ship != null && VsPhysics.shipAt(level, BlockPos.containing(at)) == null) {
++			Vec3 local = VsPhysics.pointToLocal(ship, at, false);
++			if (local != null) return local;
++		}
++		return at;
+ 	}
+ 
+ 	private static BreadRpgCell classify(ServerLevel level, BlockPos p, BlockState s) {
+@@ -140,11 +167,7 @@
+ 
+ 	/** Hit cell plus the 3 neighbours in the hit face's plane nearest the impact point. */
+ 	private static List<BlockPos> face(ServerLevel level, Object ship, BlockPos origin, BlockHitResult hit) {
+-		Vec3 at = hit.getLocation();
+-		if (ship != null && VsPhysics.shipAt(level, BlockPos.containing(at)) == null) {
+-			Vec3 local = VsPhysics.pointToLocal(ship, at, false);
+-			if (local != null) at = local;
+-		}
++		Vec3 at = localImpact(level, ship, hit.getLocation());
+ 		Direction.Axis axis = hit.getDirection().getAxis();
+ 		List<BlockPos> ring = new ArrayList<>();
+ 		for (int a = -1; a <= 1; a++) {
+--- a/src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackArmor.java
++++ b/src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackArmor.java
+@@ -24,6 +24,7 @@
+  * </ul>
+  * CBC 那边经 {@link TrackArmorBridge} 按类名反射调用（外部 Mixin 不硬引本模组实现）。
+  * GT-1 R1：巨型履带部件格也算履带格（{@link #isTrack}），{@link #hit} / {@link #heat} 转给 {@link GiantArmor}（整条损伤记在主动轮主块）。
++ * 2026-12-13：RPG 弹头直击另经 {@link #rpgImpact} 接原生损伤；其中 HE 的直击例外不扩大到爆炸波及 / CBC 高爆弹。
+  */
+ public final class TrackArmor {
+ 	private TrackArmor() {}
+@@ -104,12 +105,25 @@
+ 	 * = 格中心（照旧）。部位照旧按履带板算。
+ 	 */
+ 	public static boolean heat(Level level, BlockPos pos, @Nullable Vec3 entry) {
++		return warhead(level, pos, entry, true);
++	}
++
++	/**
++	 * RPG 弹头直接命中（2026-12-13）：HE / HEAT 都按既有破甲的履带板伤害处理，交给原生断带 / 铺链 / 甩带流程；
++	 * {@code heat} 只区分命中效果。不是爆炸波及入口；HE 邻格仍不伤履带。entry 与 {@link #heat} 一样用船坞坐标。
++	 */
++	public static boolean rpgImpact(Level level, BlockPos pos, @Nullable Vec3 entry, boolean heat) {
++		return warhead(level, pos, entry, heat);
++	}
++
++	private static boolean warhead(Level level, BlockPos pos, @Nullable Vec3 entry, boolean heat) {
++		if (level == null || level.isClientSide) return false;
+ 		BlockState s = level.getBlockState(pos);
+-		if (GiantArmor.isGiant(s)) return GiantArmor.heat(level, pos, entry);
++		if (GiantArmor.isGiant(s)) return GiantArmor.rpgImpact(level, pos, entry, heat);
+ 		if (!isTrack(s) || !(level.getBlockEntity(pos) instanceof TrackBlockEntity t)) return false;
+ 		Vec3 c = Vec3.atCenterOf(pos);
+ 		Vec3 at = entry != null && entry.distanceToSqr(c) <= 0.76 ? entry : c;
+-		t.applyHit(TrackDamage.BELT, TrackDamage.damage(TrackDamage.HEAT, false, false), at, true);
++		t.applyHit(TrackDamage.BELT, TrackDamage.damage(TrackDamage.HEAT, false, false), at, heat);
+ 		return true;
+ 	}
+ }
+--- a/src/main/java/com/yourname/radaraddon/vehicle/wheel/GiantArmor.java
++++ b/src/main/java/com/yourname/radaraddon/vehicle/wheel/GiantArmor.java
+@@ -13,6 +13,7 @@
+  * 规则同普通履带：只吃大炮穿甲 / 机炮穿甲 / 破甲射流（{@link TrackDamage#damage}，巨型没有侧裙）；部件格永远不拆（爆炸 / CBC 弹丸 /
+  * 本模组破坏都护住：拆一格整个部件就没了）。命中点换成船坞坐标后交给这条履带的主动轮主块（{@link GiantSprocketBlockEntity#applyHit}）；
+  * 部件还没成形（没有主块）→ 不伤，只护住方块。
++ * 2026-12-13：RPG 直击 HE / HEAT 经 {@link #rpgImpact} 复用此损伤流程；HE 爆炸波及仍免疫。
+  */
+ public final class GiantArmor {
+ 	private GiantArmor() {}
+@@ -33,12 +34,21 @@
+ 
+ 	/** 本模组破甲射流打穿了这一格：{@code entry} = 射流进这一格的点（船坞坐标；null / 不在这格边上 = 格中心），按打在什么上算（同穿甲）。 */
+ 	public static boolean heat(Level level, BlockPos pos, @Nullable Vec3 entry) {
++		return warhead(level, pos, entry, true);
++	}
++
++	/** RPG 直接命中：沿用原生破甲损伤量 / 部位判定；HE 只换命中效果，爆炸波及仍由 TrackExplosionGuard 免疫。 */
++	public static boolean rpgImpact(Level level, BlockPos pos, @Nullable Vec3 entry, boolean heat) {
++		return warhead(level, pos, entry, heat);
++	}
++
++	private static boolean warhead(Level level, BlockPos pos, @Nullable Vec3 entry, boolean heat) {
+ 		if (level == null || level.isClientSide || !isGiant(level.getBlockState(pos))) return false;
+ 		GiantSprocketBlockEntity sp = GiantParts.master(level, pos);
+ 		if (sp == null) return true;
+ 		Vec3 c = Vec3.atCenterOf(pos);
+ 		Vec3 p = entry != null && entry.distanceToSqr(c) <= 0.76 ? entry : c;
+-		sp.applyHit(p, TrackDamage.damage(TrackDamage.HEAT, false, false), true, false, false);
++		sp.applyHit(p, TrackDamage.damage(TrackDamage.HEAT, false, false), heat, false, false);
+ 		return true;
+ 	}
+ 

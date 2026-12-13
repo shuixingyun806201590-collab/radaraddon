@@ -1,0 +1,4 @@
+Exception in thread "main" [16:35:54] [main/INFO]: [STDERR]: java.lang.AssertionError: armed imported guard must retain WEST local heading from actual generated kind
+[16:35:54] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.body.GroundBodyChecks.check(GroundBodyChecks.java:25)
+[16:35:54] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.body.GroundBodyChecks.heading(GroundBodyChecks.java:66)
+[16:35:54] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.body.GroundBodyChecks.main(GroundBodyChecks.java:129)

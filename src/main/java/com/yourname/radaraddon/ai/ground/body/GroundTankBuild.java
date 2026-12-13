@@ -406,7 +406,8 @@ public final class GroundTankBuild {
 		ServerLevel yard = yard();
 		// GV-12: a blueprint saved by TAOV's ai_schematic with the turret assembled has no gun / turret shell on the hull: put the
 		// reference turret back before assembling (only into empty cells; GroundTurretGraft)
-		if (!grafted && !GroundTurretGraft.gunPresent(yard, telYard) && !(GroundTaovTurret.isAssembled(yard, telYard))) {
+		if ("t72".equals(bp.name) && !grafted && !GroundTurretGraft.gunPresent(yard, telYard)
+				&& !GroundTaovTurret.isAssembled(yard, telYard)) {
 			grafted = true;
 			String g = GroundTurretGraft.graft(yard, telYard);
 			if (g.startsWith("!")) LOG.warn("[GV-12] tank ship {}: blueprint has no turret and the reference could not be grafted: {}", shipId, g.substring(1));

@@ -21,22 +21,25 @@ public final class SoldierCommands {
     public static void register(RegisterCommandsEvent e) {
         e.getDispatcher().register(Commands.literal("campaign")
                 .then(Commands.literal("siege").requires(s -> s.hasPermission(2))
-                        .then(Commands.literal("motorized")
-                                .executes(c -> testSquad(c.getSource(), false, "spawn"))
-                                .then(Commands.literal("status").executes(c -> testSquad(c.getSource(), false, "status")))
-                                .then(Commands.literal("clear").executes(c -> testSquad(c.getSource(), false, "clear"))))
-                        .then(Commands.literal("mechanized")
-                                .executes(c -> testSquad(c.getSource(), true, "spawn"))
-                                .then(Commands.literal("status").executes(c -> testSquad(c.getSource(), true, "status")))
-                                .then(Commands.literal("clear").executes(c -> testSquad(c.getSource(), true, "clear"))))
+                        .then(testCommand(SquadTemplate.MOTORIZED))
+                        .then(testCommand(SquadTemplate.MECHANIZED))
+                        .then(testCommand(SquadTemplate.INFANTRY))
+                        .then(testCommand(SquadTemplate.ANTI_AIR))
+                        .then(testCommand(SquadTemplate.ANTI_TANK))
                         .then(Commands.literal("soldiers")
                                 .executes(c -> run(c.getSource(), 4))
                                 .then(Commands.argument("n", IntegerArgumentType.integer(1, SoldierSquads.MAX))
                                         .executes(c -> run(c.getSource(), IntegerArgumentType.getInteger(c, "n")))))));
-        // SOLDIER-4D2a (PL-022 #7, OP 2 as /campaign siege): the player's own soldiers
+        // Only unrestricted spawning requires OP. Orders affect the caller’s own squad.
         e.getDispatcher().register(Commands.literal("campaign")
-                .then(Commands.literal("squad").requires(s -> s.hasPermission(2))
-                        .then(Commands.literal("spawn")
+                .then(Commands.literal("squad")
+                        .then(Commands.literal("land").executes(c -> {
+                            var src=c.getSource();
+                            String msg=com.yourname.radaraddon.campaign.CampaignCitySiege.land(src.getPlayerOrException());
+                            if(msg.startsWith("§c")){src.sendFailure(Component.literal(msg));return 0;}
+                            src.sendSuccess(()->Component.literal(msg),false);return 1;
+                        }))
+                        .then(Commands.literal("spawn").requires(s -> s.hasPermission(2))
                                 .executes(c -> reply(c.getSource(), FriendGroup.spawn(c.getSource().getPlayerOrException(), 4)))
                                 .then(Commands.argument("n", IntegerArgumentType.integer(1, FriendGroup.PER_OWNER))
                                         .executes(c -> reply(c.getSource(), FriendGroup.spawn(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "n"))))))
@@ -46,8 +49,15 @@ public final class SoldierCommands {
                         .then(Commands.literal("attack").executes(c -> reply(c.getSource(), FriendGroup.attack(c.getSource().getPlayerOrException()))))));
     }
 
-    private static int testSquad(CommandSourceStack src, boolean mech, String action) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        String message = SiegeInfantry.squadTest(src.getPlayerOrException(), action, mech);
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> testCommand(SquadTemplate template) {
+        return Commands.literal(template.command)
+                .executes(c -> testSquad(c.getSource(), template, "spawn"))
+                .then(Commands.literal("status").executes(c -> testSquad(c.getSource(), template, "status")))
+                .then(Commands.literal("clear").executes(c -> testSquad(c.getSource(), template, "clear")));
+    }
+
+    private static int testSquad(CommandSourceStack src, SquadTemplate template, String action) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        String message = SiegeInfantry.squadTest(src.getPlayerOrException(), action, template);
         if (message.startsWith("§c")) {
             src.sendFailure(Component.literal(message));
             return 0;

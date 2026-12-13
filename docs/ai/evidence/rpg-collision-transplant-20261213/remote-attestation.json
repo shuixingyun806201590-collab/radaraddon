@@ -1,0 +1,42 @@
+{
+  "base": "02020faa9f05054bdff6743b9b3af195ee242687",
+  "candidate": "1ee84ea7d041f9f8799b8a33335e8e36d12dba17",
+  "merge": "cd6b549b687056e81a780a0c4aeb70702662ca8e",
+  "merge_tree": "fcee4b97391130e94fd64f88e3d71a848fa72361",
+  "candidate_tree": "fcee4b97391130e94fd64f88e3d71a848fa72361",
+  "exact_all_changed_blobs": 45,
+  "reviewed_production_paths": 11,
+  "tree_identical": true,
+  "original_pr17_retained_as_ancestor": true,
+  "closed_stale_prs": [
+    17,
+    36,
+    37
+  ],
+  "ancestor_proof": [
+    {
+      "label": "PR17",
+      "head": "a5286d78ca18ff6fd84f62cb51499e2355fc1c63",
+      "status": "ahead",
+      "behind": 0,
+      "merge_base": "a5286d78ca18ff6fd84f62cb51499e2355fc1c63"
+    },
+    {
+      "label": "PR36",
+      "head": "266d1edc520528f99aa25db39f1f313e3a860c74",
+      "status": "ahead",
+      "behind": 0,
+      "merge_base": "266d1edc520528f99aa25db39f1f313e3a860c74"
+    },
+    {
+      "label": "PR37",
+      "head": "17953189074ef4fb9912e3d3c3d2e728e78a4655",
+      "status": "ahead",
+      "behind": 0,
+      "merge_base": "17953189074ef4fb9912e3d3c3d2e728e78a4655"
+    }
+  ],
+  "nz_pr": 53,
+  "nz_merge": "02020faa9f05054bdff6743b9b3af195ee242687",
+  "unchanged_nz_production_paths": 29
+}

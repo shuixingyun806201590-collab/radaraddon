@@ -1,0 +1,13 @@
+{
+  "src/main/java/com/yourname/radaraddon/BreadMissileVsSafety.java": "9c39c69084b62fb3875f58a9da65c30d7f80fd45442242502339576fc3fe1651",
+  "src/main/java/com/yourname/radaraddon/bread/entity/Portableantitankrockettanshe2Entity.java": "25f147a0b37de33e8b468af4b20ea9c736073777472c2cf97e49b11c83bfa69b",
+  "src/main/java/com/yourname/radaraddon/bread/entity/PortableantitankrockettansheEntity.java": "26170f78e3655ee065bbb405c09c9c9373a4eda0121c219003ba43f807c8ec64",
+  "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgCollision.java": "860c8dc28949f87dd48a1cbef8bc90f5753eb3b54451a71a9c86a9a92689ab0f",
+  "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgFire.java": "0b17ac11ab914f93548d1cd50eb7b606884e8e6b6b36a3b934215cb68e551a85",
+  "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgFlight.java": "20419a220ce243cd3fd18015887818962070320236d4360ff6cfd962e78b9651",
+  "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgRocketOps.java": "fda00f1b24fe8a1902f06a88f565b43468c1137fde350b9a632e79cf91fab052",
+  "src/main/java/com/yourname/radaraddon/mixin/MixinAbstractArrowMunitionLife.java": "0ac3b36297c82e60be2fa3772691b4e7b401b6dd7a77636a2763c67827c996b0",
+  "src/main/java/com/yourname/radaraddon/munition/HullContactFuze.java": "d575a3f15556e68d0802628bb3a671a19268be52e56e8c87a8f22618416b6e3a",
+  "src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java": "ab7d0b524a486b8ab2604adb30c0fbd10e956cba99062cf3f5bd13178871b55a",
+  "src/main/java/com/yourname/radaraddon/vs2/WorldShipRayClip.java": "a5f54c1c8a0d324ddf00af6bb3c48153aa5eb9e2c24bdd545b87286bf8c30314"
+}

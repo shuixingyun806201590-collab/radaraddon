@@ -1,0 +1,13 @@
+{
+  "command": [
+    "bash",
+    "gradlew",
+    "reobfJar",
+    "--offline",
+    "--console=plain"
+  ],
+  "exit": 1,
+  "stage": "wrapper/bootstrap; see log for actual reach",
+  "jar_built": false,
+  "deployed": false
+}

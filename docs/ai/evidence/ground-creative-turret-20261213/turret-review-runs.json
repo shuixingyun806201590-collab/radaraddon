@@ -1,0 +1,17 @@
+{
+  "check_sha256": "0c9899183f24322a846e74c62f0048b8400cc44f0b7852a0f3eb43cd86a3af68",
+  "runs": [
+    {
+      "label": "current",
+      "exit": 0,
+      "expected": 0,
+      "output": "working T72 reference: 63 cells, 5 glue, 8 CBC gun blocks, 18 shell blocks, anchor=(-1, 1, 3)\nN90M TAOV: 222 cells, 10 glue, 11 CBC gun blocks, 65 shell blocks, anchor=(2, 0, 0)\nN90M ground: 222 cells, 10 glue, 11 CBC gun blocks, 65 shell blocks, anchor=(9, 1, 3)\nPASS native bundled resource/assembly-graph regression; actual game NOT_RUN\n"
+    },
+    {
+      "label": "baseline",
+      "exit": 1,
+      "expected": 1,
+      "output": "working T72 reference: 63 cells, 5 glue, 8 CBC gun blocks, 18 shell blocks, anchor=(-1, 1, 3)\nN90M TAOV: 222 cells, 8 glue, 11 CBC gun blocks, 1 shell blocks, anchor=(2, 0, 0)\nFAIL TAOV: shell is disconnected from bearing anchor; captured=1, missing=[(-1, 0, -1), (-1, 0, 1), (0, 0, -2), (0, 0, -1), (0, 0, 1), (0, 0, 2), (0, 1, 0), (1, 0, -2), (1, 0, -1), (1, 0, 1), (1, 0, 2), (1, 1, -2), (1, 1, -1), (1, 1, 0), (1, 1, 1), (1, 1, 2), (2, 0, -2), (2, 0, -1), (2, 0, 1), (2, 0, 2), (2, 1, -2), (2, 1, -1), (2, 1, 0), (2, 1, 1), (2, 1, 2), (3, 0, -2), (3, 0, -1), (3, 0, 1), (3, 0, 2), (3, 1, -2), (3, 1, -1), (3, 1, 0), (3, 1, 1), (3, 1, 2), (4, 0, -2), (4, 0, -1), (4, 0, 0), (4, 0, 1), (4, 0, 2), (4, 1, -2), (4, 1, -1), (4, 1, 0), (4, 1, 1), (4, 1, 2), (4, 2, 1), (5, 0, -1), (5, 0, 0), (5, 0, 1), (5, 1, -2), (5, 1, -1), (5, 1, 0), (5, 1, 1), (5, 1, 2), (6, 0, -1), (6, 0, 0), (6, 0, 1), (6, 1, -1), (6, 1, 0), (6, 1, 1)]\n"
+    }
+  ]
+}

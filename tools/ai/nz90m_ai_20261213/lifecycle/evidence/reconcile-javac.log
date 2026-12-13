@@ -1,0 +1,10 @@
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/tools/ai/nz90m_ai_20261213/lifecycle/CampaignReconcileChecks.java:28: warning: Unsafe is internal proprietary API and may be removed in a future release
+        Field uf = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); uf.setAccessible(true);
+                           ^
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/tools/ai/nz90m_ai_20261213/lifecycle/CampaignReconcileChecks.java:29: warning: Unsafe is internal proprietary API and may be removed in a future release
+        sun.misc.Unsafe unsafe = (sun.misc.Unsafe) uf.get(null);
+                ^
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/tools/ai/nz90m_ai_20261213/lifecycle/CampaignReconcileChecks.java:29: warning: Unsafe is internal proprietary API and may be removed in a future release
+        sun.misc.Unsafe unsafe = (sun.misc.Unsafe) uf.get(null);
+                                          ^
+3 warnings

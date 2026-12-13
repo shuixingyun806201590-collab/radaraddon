@@ -12,6 +12,7 @@ final class WeaponLayout {
     int size = -1;
     boolean invalid = true;
     boolean indexed;
+    boolean panels;
     long motherShipId = Long.MIN_VALUE;
     final List<BlockPos> devices = new ArrayList<>();
     final Map<BlockPos, WeaponCell> cells = new HashMap<>();

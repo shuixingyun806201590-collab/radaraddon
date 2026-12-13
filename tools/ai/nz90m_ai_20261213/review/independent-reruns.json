@@ -1,0 +1,205 @@
+{
+  "sourceVerifiedSuites": {
+    "aux": [
+      "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryBallistics.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondarySolution.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryRules.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryRef.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryMounts.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryLine.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryGuns.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryWeapons.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryReload.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundGuardDevices.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardRules.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundTrack.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/tac/GroundTacRules.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/ChunkLineLoaded.java",
+      "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgRules.java",
+      "src/main/java/com/yourname/radaraddon/rcws/GunPodBallistics.java",
+      "src/main/java/com/yourname/radaraddon/rcws/RcwsBallistics.java"
+    ],
+    "core": [
+      "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCombat.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardState.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardRules.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardGun.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/core/GroundCoreBlockEntity.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTarget.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvFireGate.java"
+    ],
+    "aps": [
+      "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBlockEntity.java",
+      "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsContraptionDevice.java",
+      "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsFrame.java",
+      "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEngage.java",
+      "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsShipPower.java",
+      "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsPower.java",
+      "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsRules.java",
+      "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsKind.java",
+      "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsColor.java",
+      "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEligibility.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankAps.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankApsLease.java",
+      "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsLauncherBlock.java",
+      "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBaseBlock.java"
+    ],
+    "cannon": [
+      "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCannon.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardGun.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardRules.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunnery.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunFrame.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunSpec.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunHold.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretPort.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTarget.java",
+      "src/main/java/com/yourname/radaraddon/firecontrol/FireControlPitchResult.java",
+      "src/main/java/com/yourname/radaraddon/firecontrol/FireControlSimHit.java",
+      "src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolution.java",
+      "src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java",
+      "src/main/java/com/yourname/radaraddon/firecontrol/FireControlWarmEntry.java",
+      "src/main/java/com/yourname/radaraddon/firecontrol/FireControlWarmStart.java"
+    ],
+    "api": [
+      "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCannon.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCombat.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardGun.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardHeavyGun.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardRules.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardState.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundGuardDevices.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryGuns.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryReload.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankAps.java",
+      "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBlockEntity.java",
+      "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEngage.java",
+      "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsLauncherBlock.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/core/GroundCoreBlockEntity.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunRegistry.java",
+      "src/main/java/com/yourname/radaraddon/campaign/CampaignGuardAps.java",
+      "src/main/java/com/yourname/radaraddon/campaign/CampaignUnit.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundBlueprint.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankSpawner.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/GroundShipReset.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/GroundTruckTest.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunFrame.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunnery.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunSpec.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretPort.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunEntry.java",
+      "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunHold.java",
+      "src/main/java/com/yourname/radaraddon/campaign/CampaignKind.java",
+      "src/main/java/com/yourname/radaraddon/firecontrol/FireControlPitchResult.java",
+      "src/main/java/com/yourname/radaraddon/firecontrol/FireControlSimHit.java",
+      "src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolution.java",
+      "src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java",
+      "src/main/java/com/yourname/radaraddon/firecontrol/FireControlWarmEntry.java",
+      "src/main/java/com/yourname/radaraddon/firecontrol/FireControlWarmStart.java"
+    ]
+  },
+  "apiExit": 0,
+  "runs": [
+    {
+      "name": "core",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-ea",
+        "-cp",
+        "tools/ai/guards_combat_20261213/build/controller/classes",
+        "com.yourname.radaraddon.ai.ground.core.GuardControllerChecks"
+      ],
+      "exit": 0,
+      "expectedFailure": null,
+      "passed": true,
+      "output": "PASS production guard controller/core: 9 scenarios / 38 assertions; native weapons/engine/feed are explicit boundaries\n"
+    },
+    {
+      "name": "secondary-regression",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-ea",
+        "-cp",
+        "tools/ai/guards_combat_20261213/build/aux/classes",
+        "com.yourname.radaraddon.ai.ground.secondary.SecondaryBehaviorChecks"
+      ],
+      "exit": 0,
+      "expectedFailure": null,
+      "passed": true,
+      "output": "PASS full tank secondary production classes: 11 scenarios / 69 assertions; explicit engine and native-shot boundaries\n"
+    },
+    {
+      "name": "guard-aux",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-ea",
+        "-cp",
+        "tools/ai/guards_combat_20261213/build/aux/classes",
+        "com.yourname.radaraddon.ai.ground.secondary.GuardAuxChecks"
+      ],
+      "exit": 0,
+      "expectedFailure": null,
+      "passed": true,
+      "output": "PASS guard auxiliary production paths: 33 assertions; native engine and shot bodies are explicit facades\n"
+    },
+    {
+      "name": "aps-native",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-ea",
+        "-cp",
+        "tools/ai/nz90m_20261213/aps/build/classes",
+        "com.yourname.radaraddon.bread.hardkill.SealedApsChecks"
+      ],
+      "exit": 0,
+      "expectedFailure": null,
+      "passed": true,
+      "output": "PASS four-round native interception limit\nPASS real rounds displayed through native cooldown\nPASS friends and obstruction preserve finite ammunition\nPASS captured save restore keeps remaining rounds\nPASS manual creative hopper container and helper refills refused\nPASS legacy sealing captures only existing stock and budgets only decrease\nPASS invalid serialized budgets fail closed\nPASS same-tick campaign debit and replacement budget\nPASS lease expiry restores switch without refilling finite magazine\nPASS ordinary player APS and ordinary AI retain previous rules\nSealedApsChecks scenarios=10 assertions=239 failures=0\n"
+    },
+    {
+      "name": "aps-original-negative",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-ea",
+        "-cp",
+        "tools/ai/nz90m_20261213/aps/build/baseline-classes:tools/ai/nz90m_20261213/aps/build/classes",
+        "com.yourname.radaraddon.bread.hardkill.SealedApsChecks",
+        "limit"
+      ],
+      "exit": 1,
+      "expectedFailure": "fifth incoming round must survive",
+      "passed": true,
+      "output": "Exception in thread \"main\" java.lang.AssertionError: fifth incoming round must survive the exhausted sealed APS\n\tat com.yourname.radaraddon.bread.hardkill.SealedApsChecks.check(SealedApsChecks.java:24)\n\tat com.yourname.radaraddon.bread.hardkill.SealedApsChecks.fifth(SealedApsChecks.java:65)\n\tat com.yourname.radaraddon.bread.hardkill.SealedApsChecks.scenario(SealedApsChecks.java:30)\n\tat com.yourname.radaraddon.bread.hardkill.SealedApsChecks.main(SealedApsChecks.java:72)\n"
+    },
+    {
+      "name": "cannon",
+      "command": [
+        "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+        "-ea",
+        "-cp",
+        "/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/tools/ai/guards_combat_20261213/cannon/build/classes:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/client-mojmap-1.20.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/github/oshi/oshi-core/6.2.2/oshi-core-6.2.2.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/google/code/gson/gson/2.10/gson-2.10.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/google/guava/failureaccess/1.0.1/failureaccess-1.0.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/google/guava/guava/31.1-jre/guava-31.1-jre.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/ibm/icu/icu4j/71.1/icu4j-71.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/authlib/4.0.43/authlib-4.0.43.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/brigadier/1.1.8/brigadier-1.1.8.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/datafixerupper/6.0.8/datafixerupper-6.0.8.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/logging/1.1.1/logging-1.1.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/patchy/2.2.10/patchy-2.2.10.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/com/mojang/text2speech/1.17.9/text2speech-1.17.9.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/commons-codec/commons-codec/1.15/commons-codec-1.15.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/commons-io/commons-io/2.11.0/commons-io-2.11.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/commons-logging/commons-logging/1.2/commons-logging-1.2.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-buffer/4.1.82.Final/netty-buffer-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-codec/4.1.82.Final/netty-codec-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-common/4.1.82.Final/netty-common-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-handler/4.1.82.Final/netty-handler-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-resolver/4.1.82.Final/netty-resolver-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport-classes-epoll/4.1.82.Final/netty-transport-classes-epoll-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport-native-epoll/4.1.82.Final/netty-transport-native-epoll-4.1.82.Final-linux-x86_64.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport-native-unix-common/4.1.82.Final/netty-transport-native-unix-common-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/io/netty/netty-transport/4.1.82.Final/netty-transport-4.1.82.Final.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/it/unimi/dsi/fastutil/8.5.9/fastutil-8.5.9.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/net/java/dev/jna/jna-platform/5.12.1/jna-platform-5.12.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/net/java/dev/jna/jna/5.12.1/jna-5.12.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/commons/commons-compress/1.21/commons-compress-1.21.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/commons/commons-lang3/3.12.0/commons-lang3-3.12.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/httpcomponents/httpclient/4.5.13/httpclient-4.5.13.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/httpcomponents/httpcore/4.4.15/httpcore-4.4.15.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/logging/log4j/log4j-api/2.19.0/log4j-api-2.19.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/logging/log4j/log4j-core/2.19.0/log4j-core-2.19.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/apache/logging/log4j/log4j-slf4j2-impl/2.19.0/log4j-slf4j2-impl-2.19.0.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/joml/joml/1.10.5/joml-1.10.5.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-glfw/3.3.1/lwjgl-glfw-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-jemalloc/3.3.1/lwjgl-jemalloc-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-openal/3.3.1/lwjgl-openal-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-opengl/3.3.1/lwjgl-opengl-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-stb/3.3.1/lwjgl-stb-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl-tinyfd/3.3.1/lwjgl-tinyfd-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1.jar:/workspace/scratch/6437c2debb1a/weather-vis3-runtime/libraries/org/slf4j/slf4j-api/2.0.1/slf4j-api-2.0.1.jar:/workspace/scratch/20230d39fc63/validation-runtime/eventbus.jar:/workspace/scratch/20230d39fc63/validation-runtime/fmlcore.jar:/workspace/scratch/20230d39fc63/validation-runtime/fmlloader.jar:/workspace/scratch/20230d39fc63/validation-runtime/forge-universal.jar:/workspace/scratch/20230d39fc63/validation-runtime/forgespi.jar:/workspace/scratch/20230d39fc63/validation-runtime/javafmllanguage.jar:/workspace/scratch/20230d39fc63/validation-runtime/mixin.jar:/workspace/scratch/20230d39fc63/validation-runtime/night-config-core.jar:/workspace/scratch/20230d39fc63/validation-runtime/dependencies/mergetool-1.1.5-api.jar:/workspace/scratch/20230d39fc63/validation-runtime/dependencies/night-config-core-3.6.4.jar",
+        "com.yourname.radaraddon.ai.ground.guards.GuardCannonChecks"
+      ],
+      "exit": 0,
+      "expectedFailure": null,
+      "passed": true,
+      "output": "GuardCannonChecks: 335 assertions PASS (complete cannon/gunnery/solver; native NBT; controlled external turret port)\n"
+    },
+    {
+      "name": "target-iff",
+      "command": [
+        "python",
+        "tools/ai/ifv8_infantry_20261213/run.py",
+        "--output",
+        "/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/tools/ai/nz90m_ai_20261213/review/independent-iff-result.json"
+      ],
+      "exit": 0,
+      "expectedFailure": null,
+      "passed": true,
+      "output": "TargetPolicyCheck: [16:41:32] [main/WARN]: [IFV8] target provider test:allies failed in test:world; firing is withheld until it is unregistered/re-registered\njava.lang.IllegalStateException: expected adapter failure\n\tat TargetPolicyCheck$Provider.collect(TargetPolicyCheck.java:36) ~[classes/:?]\n\tat com.yourname.radaraddon.ai.ground.ifv.GroundIfvTargets.collect(GroundIfvTargets.java:334) ~[classes/:?]\n\tat com.yourname.radaraddon.ai.ground.ifv.GroundIfvTargets.friendlyInPath(GroundIfvTargets.java:184) ~[classes/:?]\n\tat com.yourname.radaraddon.ai.ground.ifv.GroundIfvTargets.friendlyInLine(GroundIfvTargets.java:146) ~[classes/:?]\n\tat TargetPolicyCheck.lane(TargetPolicyCheck.java:30) ~[classes/:?]\n\tat TargetPolicyCheck.main(TargetPolicyCheck.java:110) ~[classes/:?]\nPASS 127 production target-policy state assertions; real Minecraft Vec3/AABB; world/entity/VS/IFF boundary fakes\nInfantryChecks: PASS 58 native infantry state/geometry/budget assertions; real MC geometry and EntityTypeTest; controlled world/entity boundaries\n"
+    }
+  ],
+  "allPassed": true,
+  "scope": "Independent rerun after source-hash verification. The explicit engine/mod boundaries of each original suite remain; this is not a native game or complete ForgeGradle build."
+}

@@ -34,12 +34,16 @@ public final class WeaponMount {
         return localPoint(built.subtract(Vec3.atLowerCornerOf(entity.getContraption().anchor)));
     }
     public Vec3 localPoint(Vec3 point) {
+        return localPoint(entity,point);
+    }
+    static Vec3 localPoint(AbstractContraptionEntity entity,Vec3 point) {
         Vec3 carried = entity.toGlobalVector(point,1);
-        Object ship=motherShip();
+        Level level=entity.level();
+        Object ship=ContraptionWeapons.motherShip(entity);
         // VS can already put an entity in world coordinates; never transform those a second time.
-        Object carriedShip=VS2ReflectionHelper.getShipManagingPos(level(),BlockPos.containing(carried));
+        Object carriedShip=VS2ReflectionHelper.getShipManagingPos(level,BlockPos.containing(carried));
         if (ship != null && carriedShip!=null && VS2ReflectionHelper.getShipId(ship)==VS2ReflectionHelper.getShipId(carriedShip)) {
-            Vec3 world=VsPhysics.pointToWorld(ship,carried,level().isClientSide);
+            Vec3 world=VsPhysics.pointToWorld(ship,carried,level.isClientSide);
             if (world != null) return world;
         }
         return carried;
@@ -49,13 +53,17 @@ public final class WeaponMount {
         return localPoint(center.add(builtDirection)).subtract(localPoint(center));
     }
     public Vec3 worldToBuilt(Vec3 point) {
-        Vec3 carried=point; Object ship=motherShip();
-        Object carriedShip=VS2ReflectionHelper.getShipManagingPos(level(),BlockPos.containing(entity.getAnchorVec()));
+        return worldToLocal(entity,point).add(Vec3.atLowerCornerOf(entity.getContraption().anchor));
+    }
+    static Vec3 worldToLocal(AbstractContraptionEntity entity,Vec3 point) {
+        Level level=entity.level();
+        Vec3 carried=point; Object ship=ContraptionWeapons.motherShip(entity);
+        Object carriedShip=VS2ReflectionHelper.getShipManagingPos(level,BlockPos.containing(entity.getAnchorVec()));
         if (ship != null && carriedShip!=null && VS2ReflectionHelper.getShipId(ship)==VS2ReflectionHelper.getShipId(carriedShip)) {
-            Vec3 inShip=VsPhysics.pointToLocal(ship,point,level().isClientSide);
+            Vec3 inShip=VsPhysics.pointToLocal(ship,point,level.isClientSide);
             if (inShip != null) carried=inShip;
         }
-        return entity.toLocalVector(carried,1).add(Vec3.atLowerCornerOf(entity.getContraption().anchor));
+        return entity.toLocalVector(carried,1);
     }
     public Vec3 directionToBuilt(Vec3 direction) {
         Vec3 center=localPoint(Vec3.atCenterOf(local));

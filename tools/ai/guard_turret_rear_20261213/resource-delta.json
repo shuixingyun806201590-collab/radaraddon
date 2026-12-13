@@ -1,0 +1,176 @@
+{
+  "upstream_baseline": "9cb522697f991731edfbb631b792a9d679ee3e13",
+  "local_equivalent_baseline": "a3f8d0dd0bd0a5e89c47ea0bc9c66727b361d3f3",
+  "verified_upstream_blobs": {
+    "tools/ai/guards_blueprint.py": "8080e27c46764bda2fa32b2f5966c95109b327a1",
+    "tools/ai/test_guards_blueprint.py": "caade1b5fa36b94c93b3cc185c4608e35ed9016d",
+    "src/main/resources/data/radaraddon/ai_schematics/radaraddon-n90m.nbt": "59955f5efe9208b242db893326487cd0a40ee978",
+    "src/main/resources/data/radaraddon/ground_blueprints/n90m.nbt": "673004f154fc55ad2a8788be82c7baf238f453ba"
+  },
+  "scope": "Decoded bundled-resource and Create glue-adjacency checks, not a game run",
+  "resources": [
+    {
+      "path": "src/main/resources/data/radaraddon/ai_schematics/radaraddon-n90m.nbt",
+      "before_sha256": "bcbf510eb42d90beae8a380c02f08af06bc58aacc571569ae0eed3495cf5cf7d",
+      "after_sha256": "378f3c4a3a356a24dfb970d9203459741b64dd0dfd55fccaa58a57c4c79eb17e",
+      "before_blob": "59955f5efe9208b242db893326487cd0a40ee978",
+      "after_blob": "3eb21bd32ccaa5cff9e0ba5277b2794fb3c13b57",
+      "all_222_cells_and_nbt_unchanged": true,
+      "all_non_glue_nbt_unchanged": true,
+      "changed_glue_index": 5,
+      "old_box_local": [
+        5.0,
+        0.0,
+        -2.0,
+        6.0,
+        3.0,
+        2.0
+      ],
+      "new_box_local": [
+        5.0,
+        1.0,
+        -2.0,
+        6.0,
+        3.0,
+        2.0
+      ],
+      "old_box_original": [
+        5,
+        -1,
+        -2,
+        6,
+        2,
+        2
+      ],
+      "new_box_original": [
+        5,
+        0,
+        -2,
+        6,
+        2,
+        2
+      ],
+      "other_9_boxes_unchanged": true,
+      "shell_before": 65,
+      "shell_after": 61,
+      "cbc_blocks_unchanged": 11,
+      "removed_from_moving_shell_original_coords": [
+        [
+          5,
+          -1,
+          -2
+        ],
+        [
+          5,
+          -1,
+          -1
+        ],
+        [
+          5,
+          -1,
+          0
+        ],
+        [
+          5,
+          -1,
+          1
+        ]
+      ],
+      "added_to_moving_shell": [],
+      "four_rear_cells_retained_in_full_body": true
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/ground_blueprints/n90m.nbt",
+      "before_sha256": "47136be3b7e5329709fb0a82a2e75d32465a5ecfe6587518f22975b9a9333366",
+      "after_sha256": "9c7f70235f7d300a487750df183210dfc240ffd00eb7b7e29695e632e09edc1c",
+      "before_blob": "673004f154fc55ad2a8788be82c7baf238f453ba",
+      "after_blob": "dbc8dd235ab7a67c827cda57070925384786de18",
+      "all_222_cells_and_nbt_unchanged": true,
+      "all_non_glue_nbt_unchanged": true,
+      "changed_glue_index": 5,
+      "old_box_local": [
+        12,
+        1,
+        1,
+        13,
+        4,
+        5
+      ],
+      "new_box_local": [
+        12,
+        2,
+        1,
+        13,
+        4,
+        5
+      ],
+      "old_box_original": [
+        5,
+        -1,
+        -2,
+        6,
+        2,
+        2
+      ],
+      "new_box_original": [
+        5,
+        0,
+        -2,
+        6,
+        2,
+        2
+      ],
+      "other_9_boxes_unchanged": true,
+      "shell_before": 65,
+      "shell_after": 61,
+      "cbc_blocks_unchanged": 11,
+      "removed_from_moving_shell_original_coords": [
+        [
+          5,
+          -1,
+          -2
+        ],
+        [
+          5,
+          -1,
+          -1
+        ],
+        [
+          5,
+          -1,
+          0
+        ],
+        [
+          5,
+          -1,
+          1
+        ]
+      ],
+      "added_to_moving_shell": [],
+      "four_rear_cells_retained_in_full_body": true
+    }
+  ],
+  "unchanged": [
+    {
+      "path": "src/main/resources/data/radaraddon/ai_schematics/default-T72.nbt",
+      "sha256": "067dcb3e72061f4968a5005200504004aa1045ded847bade2ff6c1192b040b22"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/ai_schematics/radaraddon-z90m.nbt",
+      "sha256": "873cfceff3194999f4785c7f4a03597c1cb67857a8433c25634265026eb83600"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/ground_blueprints/z90m.nbt",
+      "sha256": "57993d355848de9cefdb1d9f6832248f31c69d2fbf583ba82874b57e6ac15ff2"
+    },
+    {
+      "path": "tools/ai/fixtures/guards/N90M_.vschem",
+      "sha256": "70765013f19614c3b4c5765ae5a63e4637976353370058b7dd17e7a0b9f368b5"
+    },
+    {
+      "path": "tools/ai/fixtures/guards/Z90M_.vschem",
+      "sha256": "9880942944ca2e84b5ca22486da986d444c64d4d23dc2a1503b6da9545582fec"
+    }
+  ],
+  "result": "PASS"
+}

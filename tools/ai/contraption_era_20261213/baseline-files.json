@@ -1,0 +1,68 @@
+{
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "ref": "9cb522697f991731edfbb631b792a9d679ee3e13",
+  "files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/ContraptionWeapons.java",
+      "sha": "b629ee154c2cfd4ff0f49ae74eb662408fd72fca"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponLayout.java",
+      "sha": "064cb04a95f4ee94d780a262cc369bacb5c08c7f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponMount.java",
+      "sha": "0b9357a23527c9f8ce1c7a05224251bd83bf2a5c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretArmor.java",
+      "sha": "6e403709730df3544b33fcfdee98bf84626a4457"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgCollision.java",
+      "sha": "efd2464118250d9fff502613f6a6fff25486b430"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgTerminal.java",
+      "sha": "cd20f2550ae8f130b01048b1d9a23356df061b21"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/block/SingleUsePanel.java",
+      "sha": "3229ccf122df49fbdf9add610c90b9f5e5ebf283"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/init/BreadPanels.java",
+      "sha": "12897938a65a6c56e7b99dba421510404e6eeb34"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/turret/TurretRay.java",
+      "sha": "2216faeb463afd89d97da7cf2800e95395402b02"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/cbc/MixinAbstractBigCannonProjectile.java",
+      "sha": "8b7f11ef240f167f8fb0daf77d372132ea3e1422"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/cbc/MixinAbstractAutocannonProjectile.java",
+      "sha": "9d4f032fbfd52c0300236630263f6be84ff52ba4"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/cbc/MixinAbstractCannonProjectileTurretArmor.java",
+      "sha": "838ce6213aeaabb3331f1b191517053d3d1e4c08"
+    }
+  ],
+  "native": [
+    {
+      "repository": "Creators-of-Create/Create",
+      "ref": "d39f89983a6c36dcacda6635c2094c826703ed49",
+      "path": "src/main/java/com/simibubi/create/content/contraptions/AbstractContraptionEntity.java",
+      "sha": "e9ffc950eb5a21b2ddceffefaa124897ca87fa81"
+    },
+    {
+      "repository": "Creators-of-Create/Create",
+      "ref": "d39f89983a6c36dcacda6635c2094c826703ed49",
+      "path": "src/main/java/com/simibubi/create/content/contraptions/Contraption.java",
+      "sha": "8c0697b3a648143cae105758ccd0783317164a8f"
+    }
+  ]
+}

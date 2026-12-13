@@ -1,0 +1,6 @@
+PASS real FE load does not dirty inventory as a side effect
+Exception in thread "main" java.lang.AssertionError: post-NBT next tick repairs appearance count
+	at com.yourname.radaraddon.bread.hardkill.ApsStateChecks.check(ApsStateChecks.java:20)
+	at com.yourname.radaraddon.bread.hardkill.ApsStateChecks.lambda$main$2(ApsStateChecks.java:63)
+	at com.yourname.radaraddon.bread.hardkill.ApsStateChecks.scenario(ApsStateChecks.java:24)
+	at com.yourname.radaraddon.bread.hardkill.ApsStateChecks.main(ApsStateChecks.java:56)

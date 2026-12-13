@@ -40,6 +40,13 @@ public final class GroundTacUnit {
 	public final com.yourname.radaraddon.ai.ground.secondary.GroundSecondaryWeapons secondary;
 	private GroundOpticalSight smokeSight;
 	private final GroundNavState navState = new GroundNavState();
+    private boolean driverOnly;
+
+    public static GroundTacUnit driver(long sid, int id, GroundNavPilot pilot, GroundTacRules rules, GroundNavBudget budget) {
+        GroundTacUnit unit = new GroundTacUnit(sid,id,pilot,rules,null,null,budget);
+        unit.driverOnly = true;
+        return unit;
+    }
 	/**
 	 * Set by GV-5 from the TR-4 track hook ({@code TrackRowWatch}: a belt broken / thrown, a sprocket shot away). GV-5: no longer inferred
 	 * from a navigation that failed on stuck events — a stuck but healthy tank re-plans instead of fighting where it stands.
@@ -144,7 +151,9 @@ public final class GroundTacUnit {
 		// GV-11: the sight sees through terrain as before and is blocked by the mod's optical smoke field; the crew reads health / hits
 		if (smokeSight == null || smokeSight.base != sight) smokeSight = new GroundOpticalSight(level, sight);
 		crew.update(level, sight, tac.rules, p.x, p.y, p.z, p.heading, gameTime);
-		if (rcws != null) {
+		if (driverOnly) {
+            tac.tick(p, obs, 0, smokeSight, sightBudget, drivable, roads, null, member, GroundTacNoGun.INSTANCE, nav, crew);
+        } else if (rcws != null) {
 			rcws.hullHeading = p.heading;
 			tac.tick(p, obs, nObs, smokeSight, sightBudget, drivable, roads, net, member, rcws, nav, crew);
 		} else if (gun.gunnery == null) {
@@ -152,7 +161,7 @@ public final class GroundTacUnit {
 		} else {
 			tac.tick(p, obs, nObs, smokeSight, sightBudget, drivable, roads, net, member, gun, nav, crew);
 		}
-		if (rcws == null) secondary.tick(level, gameTime, tac, p, obs, nObs);
+		if (!driverOnly && rcws == null) secondary.tick(level, gameTime, tac, p, obs, nObs);
 		if (platoon != null && rank > 0 && rank - 1 < platoon.detached.length) platoon.detached[rank - 1] = fighting();
 		nav.drive(navState, contacts, nContacts, navBudget, gameTime);
 		GroundTacTelemetry.sample(this, gameTime);   // GV-21 P4
@@ -161,6 +170,7 @@ public final class GroundTacUnit {
 
 	/** One line for /radar_ai ground status (GV-5 command). */
 	public String status() {
+        if (driverOnly) return "船 " + shipId + " 近卫履带车 · 导航 " + pilot.mode + " " + tac.order.why;
 		if (rcws != null) {
 			return "船 " + shipId + " 步战车 " + tac.memory.mode.label + " " + tac.order.why + " 目标 " + tac.memory.targetId + " 机炮弹 " + rcws.ammo() + " 导弹 "
 					+ rcws.missiles() + "（已发 " + tac.missiles + "）武器站 " + rcws.blockReason() + " 导航 " + pilot.mode + " " + crew.status()

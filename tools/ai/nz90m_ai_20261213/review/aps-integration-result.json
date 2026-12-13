@@ -1,0 +1,33 @@
+{
+  "compileExit": 0,
+  "runExit": 0,
+  "productionClasses": 23,
+  "sourceSha256": {
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBlockEntity.java": "4b0a1277604ae483ab2dd2d2ccbd3a5415dce462e6716fed8b67747e7ae470fb",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsContraptionDevice.java": "aa7b6aef8a78b3450c53f1e5fe5891d2525e324e15a56ee12cf2bda2f783b88d",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsFrame.java": "dcd393ada9abcae48eea510a9e313a195b6149c5727bffef4e35fd3ca50395be",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEngage.java": "e4d1db41d3ec80c1bcb3a725855d254450f041943579f673eda6ae0eb3fa7d9a",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsShipPower.java": "b6e8138c0d6c3d14bd0314e73622a77bca1884b9650178aaed4f828712e77cff",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsPower.java": "ec3f71bedc1b978b0ed02d6d69dd757941c7285b0b5d1ded4a6b2482d4a20d73",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsRules.java": "bc002a1894bbb083d0fe5de8827ba361a80a860aa7c0764970f9912feb1b82bb",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsKind.java": "33ed734835f10afb9cdc632ed0fbbca0d6f9669aca7a345ce0a557ea0233894c",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsColor.java": "c009e1d0ab161b9b10bafc467702c4e1b8da0cf29afcb28a1609d81560a6e6a1",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEligibility.java": "6cf523fdd229d40b45b4950ca4073298d22114967faae511948603550d12fe24",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankAps.java": "8dfdc82071fee8e3f83ac43fb4fe19d741093d0b56c40dc27e8d6ee208e9a1c3",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankApsLease.java": "9ec419991b5c1c6bf95e47d7b3d3101f1798df5ad7ef0ba586f96768b170bf05",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundGuardDevices.java": "397fc866ab4da69fbd636005a5b6ef22aa8087b5b22fbfc4922cfd2ef2eea0c2",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryMounts.java": "12dc69ac9d293cd3b3c2c7d1dfe87f9bf125e505547872f660402e0567bd2924",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryRef.java": "fadd6d50865ce3f2055b66bf68ad1c86ccf94f8bfb9ab80a5f6620711ff7e36e",
+    "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCombat.java": "8965f2e7a0314585500fab8f26e512292136ab855fc8c213e763aa7897289772",
+    "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardState.java": "0eb981d33a2b67a6d243d8c3d4a896166971c21ec2dc4f73b6615532d32d2929",
+    "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardRules.java": "2cdee222ca683e463ca43b904f91eff38d8a78057acd030bd39e8d37cedcb5cb",
+    "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardGun.java": "a7352bcb249bb2dbf08de9618b30810a3fda67c1e882967fc259e6365970c893",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvFireGate.java": "4ffb6c9129a76a4868a7123318b31bf018844cb2fa2fbd80b09492d0baf6aad6",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignGuardAps.java": "bf2c1b48d709dbaa467b1c53c2165c0ede1cdd04737f87156553331792897b8a",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignUnit.java": "0be9f23683b1deb62ef5bf66316a624bbcd476becaf2faa083ddd9e72d90725a",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignKind.java": "91d3ba2fd5532c4406daec1b283a653f54fc0f91844bbc37939155a238f0002d"
+  },
+  "sourcesUnchanged": true,
+  "output": "PASS native intercept synchronously debits core and campaign\nPASS multiple launchers share aggregate without recursive debit\nPASS campaign cap and smaller actual stock reconcile in first service\nPASS virtualization and new core retain same identity budget\nPASS new identity on same pool ship starts fresh once\nPASS stale detached launcher cannot debit replacement\nPASS loaded core budget survives absent launcher and identity save\nApsIntegrationChecks: 7 scenarios / 51 assertions PASS\n",
+  "boundary": "Actual 23 complete production classes across APS/core/campaign. Engine/NBT storage, ship/Create registries, sight/target feeds, unused offensive guns are fixtures; no real gameplay or disk restart claim."
+}

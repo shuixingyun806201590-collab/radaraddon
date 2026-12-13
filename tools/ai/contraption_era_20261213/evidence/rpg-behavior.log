@@ -1,0 +1,4 @@
+Exception in thread "main" java.lang.AssertionError: RPG terminal must be absorbed by moving ERA
+	at com.yourname.radaraddon.contraption.weapon.PanelChecks.check(PanelChecks.java:29)
+	at com.yourname.radaraddon.contraption.weapon.PanelChecks.rpg(PanelChecks.java:134)
+	at com.yourname.radaraddon.contraption.weapon.PanelChecks.main(PanelChecks.java:173)

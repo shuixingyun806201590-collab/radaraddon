@@ -1,0 +1,5 @@
+Exception in thread "main" java.lang.NullPointerException: Cannot invoke "net.minecraft.server.level.ServerPlayer$Listener.send(net.minecraft.network.protocol.Packet)" because "<local8>.connection" is null
+	at com.yourname.radaraddon.bread.fx.BreadCombatEffects.send(BreadCombatEffects.java:53)
+	at com.yourname.radaraddon.bread.fx.BreadCombatEffects.particles(BreadCombatEffects.java:29)
+	at com.yourname.radaraddon.bread.fx.FeedbackChecks.audience(FeedbackChecks.java:110)
+	at com.yourname.radaraddon.bread.fx.FeedbackChecks.main(FeedbackChecks.java:191)

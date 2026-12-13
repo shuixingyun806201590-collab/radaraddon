@@ -1,0 +1,166 @@
+{
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "pr": 55,
+  "base": "9ee8e095d48d2686871438862ca7cf81002f5832",
+  "sourceCommit": "197b9b52671ca5472398b11a1e4a450908c81dcc",
+  "reviewedHead": "30ed7f7c6a8d352d88c88d1cc64b4e92104a1183",
+  "mergeCommit": "6c66ea9c6d335525d1892490e922cc884af40bd9",
+  "reviewedTree": "29365e213f88ef0d73b792cb9b14238efe77b060",
+  "mergeTree": "29365e213f88ef0d73b792cb9b14238efe77b060",
+  "identicalCompleteTrees": true,
+  "finalCandidateChangedPaths": [
+    {
+      "path": "AGENTS_HANDOFF.md",
+      "status": "modified"
+    },
+    {
+      "path": "docs/ai/evidence/ground-creative-turret-20261213/remote-code-attestation.json",
+      "status": "added"
+    },
+    {
+      "path": "docs/ai/evidence/ground-creative-turret-20261213/reobf-attempt.json",
+      "status": "added"
+    },
+    {
+      "path": "docs/ai/evidence/ground-creative-turret-20261213/reobf-attempt.txt",
+      "status": "added"
+    },
+    {
+      "path": "docs/ai/evidence/ground-creative-turret-20261213/source-review.json",
+      "status": "added"
+    },
+    {
+      "path": "docs/ai/evidence/ground-creative-turret-20261213/turret-independent-baseline.json",
+      "status": "added"
+    },
+    {
+      "path": "docs/ai/evidence/ground-creative-turret-20261213/turret-independent-current.json",
+      "status": "added"
+    },
+    {
+      "path": "docs/ai/evidence/ground-creative-turret-20261213/turret-review-runs.json",
+      "status": "added"
+    },
+    {
+      "path": "docs/ai/tasks/2026-12-13-ground-creative-turret.md",
+      "status": "added"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvCombat.java",
+      "status": "modified"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargets.java",
+      "status": "modified"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/ai_schematics/radaraddon-n90m.nbt",
+      "status": "modified"
+    },
+    {
+      "path": "src/main/resources/data/radaraddon/ground_blueprints/n90m.nbt",
+      "status": "modified"
+    },
+    {
+      "path": "tools/ai/creative_ground_targets_20261213/README.md",
+      "status": "added"
+    },
+    {
+      "path": "tools/ai/creative_ground_targets_20261213/baseline-result.json",
+      "status": "added"
+    },
+    {
+      "path": "tools/ai/creative_ground_targets_20261213/result.json",
+      "status": "added"
+    },
+    {
+      "path": "tools/ai/creative_ground_targets_20261213/review.md",
+      "status": "added"
+    },
+    {
+      "path": "tools/ai/creative_guard_fire_20261213/GuardCreativeChecks.java",
+      "status": "added"
+    },
+    {
+      "path": "tools/ai/creative_guard_fire_20261213/README.md",
+      "status": "added"
+    },
+    {
+      "path": "tools/ai/creative_guard_fire_20261213/check.py",
+      "status": "added"
+    },
+    {
+      "path": "tools/ai/creative_guard_fire_20261213/compile_api.py",
+      "status": "added"
+    },
+    {
+      "path": "tools/ai/creative_guard_fire_20261213/evidence/api-result.json",
+      "status": "added"
+    },
+    {
+      "path": "tools/ai/creative_guard_fire_20261213/evidence/baseline.json",
+      "status": "added"
+    },
+    {
+      "path": "tools/ai/creative_guard_fire_20261213/evidence/result.json",
+      "status": "added"
+    },
+    {
+      "path": "tools/ai/creative_turret_fix_20261213/README.md",
+      "status": "added"
+    },
+    {
+      "path": "tools/ai/creative_turret_fix_20261213/baseline-negative.json",
+      "status": "added"
+    },
+    {
+      "path": "tools/ai/creative_turret_fix_20261213/check.py",
+      "status": "added"
+    },
+    {
+      "path": "tools/ai/creative_turret_fix_20261213/current.json",
+      "status": "added"
+    },
+    {
+      "path": "tools/ai/creative_turret_fix_20261213/resource-delta.json",
+      "status": "added"
+    },
+    {
+      "path": "tools/ai/guards_blueprint.py",
+      "status": "modified"
+    },
+    {
+      "path": "tools/ai/ifv8_infantry_20261213/InfantryChecks.java",
+      "status": "modified"
+    },
+    {
+      "path": "tools/ai/ifv8_infantry_20261213/run.py",
+      "status": "modified"
+    },
+    {
+      "path": "tools/ai/ifv8_targets/run.py",
+      "status": "modified"
+    },
+    {
+      "path": "tools/ai/test_guards_blueprint.py",
+      "status": "modified"
+    },
+    {
+      "path": "工作经验/INDEX.md",
+      "status": "modified"
+    },
+    {
+      "path": "工作经验/lessons/guard-tank-combat.md",
+      "status": "modified"
+    }
+  ],
+  "removedFiles": 0,
+  "productionAndTestTreesUnchangedAfterReview": true,
+  "verification": "35 source/test/doc blobs were read back after source publication; final index restored to exact upstream plus the owned keyword line; production/test subtrees unchanged in final candidate. GitHub merge full tree equals reviewed full tree.",
+  "fullBuild": "BLOCKED before compilation; Gradle8.1.1 distribution unavailable/network unreachable",
+  "sealCores": "NOT_RUN",
+  "deployment": "NOT_RUN",
+  "nativeGameplay": "NOT_RUN",
+  "oldN90m": "Regenerate after installing a correctly reobfuscated/sealed new jar; no in-world migration",
+  "closedAt": "2026-12-13 17:41 UTC+8"
+}

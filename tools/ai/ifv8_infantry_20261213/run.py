@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Actual IFV target and infantry policy checks with real Minecraft geometry/EntityTypeTest.
 
-Reuses all 127 preceding target-policy assertions without changing them. New server/entity
-boundary fakes add a bounded spatial query and native soldier identity. This is not native
+Reuses the target-policy suite plus the native infantry identity and bounded spatial query
+checks. Creative-owner expectations were corrected for the 2026-12-13 targeting bug; see
+tools/ai/creative_ground_targets_20261213/README.md for changed requirements. This is not native
 Minecraft/VS gameplay, and is not a complete mod build. --baseline-ref substitutes only the
 old production GroundIfvTargets, so the same new regression must fail behaviorally.
 """

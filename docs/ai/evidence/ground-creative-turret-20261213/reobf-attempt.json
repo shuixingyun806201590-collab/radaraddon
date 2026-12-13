@@ -1,0 +1,17 @@
+{
+  "command": [
+    "bash",
+    "./gradlew",
+    "--no-daemon",
+    "reobfJar",
+    "--offline"
+  ],
+  "exitCode": 1,
+  "sealCores": "NOT_REACHED",
+  "deployment": "NOT_RUN",
+  "nativeGameplay": "NOT_RUN",
+  "log": "reobf-attempt.txt",
+  "firstFailure": "Gradle wrapper requires gradle-8.1.1-bin.zip; network unreachable before compilation",
+  "javaCompilation": "NOT_REACHED",
+  "jar": "NOT_CREATED"
+}

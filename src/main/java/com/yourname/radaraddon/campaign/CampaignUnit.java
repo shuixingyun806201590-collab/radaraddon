@@ -48,6 +48,8 @@ public final class CampaignUnit {
     /** GV-5 地面 AI 坦克（CampaignGroundTanks，可选键，0 = 无）：gvTel = 实体化坦克炮塔 TEL 的船坞坐标（BlockPos.asLong，读档后重新接管火控用）；
      *  gvBuild = 正在建造、还没交给本单位的船号（中途停服后读档删掉这条半成品）。 */
     public long gvTel,gvBuild;
+    /** Guard APS budget follows this identity through virtual travel; -1 means an older unit has not been observed yet. */
+    public int guardApsRemaining=-1;
     /** PL-016 S5: a town defender's sector (CampaignSiegeTanks; -1 = not a defender). Optional key "siegeSector". */
     public int siegeSector=-1;
     public CompoundTag pending=new CompoundTag();
@@ -64,6 +66,12 @@ public final class CampaignUnit {
      */
     public boolean armed(){return ammo>0||kind==CampaignKind.FIGHTER||kind==CampaignKind.SHIP||kind==CampaignKind.HELI;}
     public boolean live(){return shipId>0&&representation.equals("LIVE");}
+    /** Observation may consume or cap the four-round magazine, never refill the same campaign vehicle. */
+    public int keepGuardApsBudget(int observed){
+        int available=Math.max(0,Math.min(4,observed));
+        guardApsRemaining=guardApsRemaining<0?available:Math.min(Math.max(0,Math.min(4,guardApsRemaining)),available);
+        return guardApsRemaining;
+    }
     public CompoundTag save(){
         CompoundTag t=new CompoundTag();t.putUUID("id",id);t.putLong("contact",contact);t.putInt("node",node);t.putInt("faction",faction);t.putString("kind",kind.name());
         t.putDouble("qx",rotation.x);t.putDouble("qy",rotation.y);t.putDouble("qz",rotation.z);t.putDouble("qw",rotation.w);t.putInt("hullBlocks",hullBlocks);t.putInt("battleNode",battleNode);vector(t,"home",home);vector(t,"p",pos);vector(t,"v",vel);vector(t,"known",lastKnown);
@@ -73,6 +81,7 @@ public final class CampaignUnit {
         if(ace)t.putBoolean("ace",true);t.putBoolean("loadoutKnown",loadoutKnown);t.putBoolean("shell",shell);t.putInt("bvr",bvr);t.putBoolean("pausedHeld",pausedHeld);t.putBoolean("destroyed",destroyed);t.putBoolean("settled",settled);t.putBoolean("radiating",radiating);t.putBoolean("reinforcement",reinforcement);t.putBoolean("retired",retired);t.putLong("hit",lastHit);t.putLong("ended",endedAt);
         // Legacy "hull" snapshots are no longer written: every materialization spawns from the TAOV template.
         if(hostile!=null)t.putUUID("hostile",hostile);t.put("pending",pending.copy());if(gvTel!=0)t.putLong("gvTel",gvTel);if(gvBuild!=0)t.putLong("gvBuild",gvBuild);if(siegeSector>=0)t.putInt("siegeSector",siegeSector);
+        if(guardApsRemaining>=0)t.putInt("guardApsRemaining",Math.min(4,guardApsRemaining));
         ListTag shares=new ListTag();damage.forEach((who,value)->{CompoundTag s=new CompoundTag();s.putUUID("who",who);s.putDouble("damage",value);shares.add(s);});t.put("damage",shares);return t;
     }
     public static CampaignUnit load(CompoundTag t){
@@ -83,6 +92,7 @@ public final class CampaignUnit {
         u.hp=t.getDouble("hp");u.fuel=t.getDouble("fuel");u.skill=t.getDouble("skill");u.ammo=t.getInt("ammo");if(CampaignPacCycle.launcher(u.kind))u.ammo=Math.min(CampaignPacCycle.capacity(u.kind),u.ammo);u.decoys=t.getInt("decoys");u.group=t.getInt("group");u.route=t.getInt("route");u.leg=t.getInt("leg");if(u.route<0||u.route>2)u.route=0;
         u.ace=t.getBoolean("ace");u.loadoutKnown=t.getBoolean("loadoutKnown");u.shell=t.getBoolean("shell");u.bvr=Math.max(0,t.getInt("bvr"));u.pausedHeld=t.getBoolean("pausedHeld");u.destroyed=t.getBoolean("destroyed");u.settled=t.getBoolean("settled");u.radiating=t.getBoolean("radiating");u.reinforcement=t.getBoolean("reinforcement");u.retired=t.getBoolean("retired");u.lastHit=t.contains("hit")?t.getLong("hit"):-1000;u.endedAt=t.contains("ended")?t.getLong("ended"):-1;
         if(t.hasUUID("hostile"))u.hostile=t.getUUID("hostile");u.pending=t.getCompound("pending").copy();u.gvTel=t.getLong("gvTel");u.gvBuild=t.getLong("gvBuild");u.siegeSector=t.contains("siegeSector")?t.getInt("siegeSector"):-1; // a schema-1 "hull" key is ignored
+        if(t.contains("guardApsRemaining",Tag.TAG_INT))u.guardApsRemaining=Math.max(0,Math.min(4,t.getInt("guardApsRemaining")));
         for(Tag tag:t.getList("damage",Tag.TAG_COMPOUND)){CompoundTag s=(CompoundTag)tag;double amount=s.getDouble("damage");if(!Double.isFinite(amount)||amount<0)throw new IllegalArgumentException("Invalid contribution");u.damage.put(s.getUUID("who"),amount);}
         if(u.node<0||u.node>=16||u.faction<0||u.faction>=4||!Double.isFinite(u.home.lengthSqr())||!Double.isFinite(u.hp)||u.hp<0||!Double.isFinite(u.fuel)||u.fuel<0||!Double.isFinite(u.skill)||u.skill<0||u.skill>1||u.ammo<0||u.decoys<0||!Double.isFinite(u.pos.lengthSqr())||!Double.isFinite(u.vel.lengthSqr())||!Double.isFinite(u.lastKnown.lengthSqr()))throw new IllegalArgumentException("Invalid campaign unit");return u;
     }

@@ -15,7 +15,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
+import com.yourname.radaraddon.ai.ground.guards.GroundGuardCasualties;
 import com.yourname.radaraddon.destruction.WeaponDestructionService;
+import com.yourname.radaraddon.vehicle.wheel.TrackArmor;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
 
@@ -23,7 +25,8 @@ import com.yourname.radaraddon.vs2.VsPhysics;
  * BREAD-B2A 3.2a (review r4): the RPG's own block damage. Never WeaponDestruction / its service, never an
  * ExplosionEvent or level.explode, never ShipDamageEvents: a hit takes out at most 4 cells and at most 24 explosion
  * resistance (each cell costs max(resistance, 1): iron 6 -> exactly 4, obsidian none), and the blocks just go
- * (destroyBlock without drops). Nothing here touches any vehicle / ship / campaign HP.
+ * (destroyBlock without drops). Custom tracks keep their support blocks and receive native track damage; a direct
+ * N90M / Z90M core hit is handed to their casualty handler. Other vehicle / ship / campaign HP is untouched.
  */
 public final class BreadRpgBlockBreak {
 	public static final int MAX_CELLS = 4;
@@ -86,14 +89,38 @@ public final class BreadRpgBlockBreak {
 			BlockState s = level.getBlockState(p);
 			res[i] = s.getBlock().getExplosionResistance();
 			kind[i] = classify(level, p, s);
+			// HE splash never damages track supports or their native running gear.
+			if (!heat && i > 0 && TrackArmor.isTrack(s)) kind[i] = BreadRpgCell.BLOCKED;
+		}
+		if (kind[0] != BreadRpgCell.AIR && kind[0] != BreadRpgCell.BLOCKED) GroundGuardCasualties.hit(level, origin);
+		// A direct warhead acts on the running gear even if its support block exceeds the block-break budget.
+		// Surface protection still applies; the origin is handled once, not again if pick also selects it.
+		BlockState direct = level.getBlockState(origin);
+		if (kind[0] == BreadRpgCell.SOLID && TrackArmor.isTrack(direct)) {
+			TrackArmor.rpgImpact(level, origin, localImpact(level, ship, hit.getLocation()), heat);
 		}
 		int n = 0;
 		for (int i : pick(kind, res, heat)) {
-			if (level.destroyBlock(cells.get(i), false)) {
+			BlockPos p = cells.get(i);
+			if (i > 0) GroundGuardCasualties.hit(level, p);
+			if (TrackArmor.isTrack(level.getBlockState(p))) {
+				if (heat && i > 0) TrackArmor.rpgImpact(level, p, Vec3.atCenterOf(p), true);
+				continue;
+			}
+			if (level.destroyBlock(p, false)) {
 				n++;
 			}
 		}
 		return n;
+	}
+
+	/** The VS hit carries a shipyard block position but usually a world impact point. */
+	private static Vec3 localImpact(ServerLevel level, Object ship, Vec3 at) {
+		if (ship != null && VsPhysics.shipAt(level, BlockPos.containing(at)) == null) {
+			Vec3 local = VsPhysics.pointToLocal(ship, at, false);
+			if (local != null) return local;
+		}
+		return at;
 	}
 
 	private static BreadRpgCell classify(ServerLevel level, BlockPos p, BlockState s) {
@@ -140,11 +167,7 @@ public final class BreadRpgBlockBreak {
 
 	/** Hit cell plus the 3 neighbours in the hit face's plane nearest the impact point. */
 	private static List<BlockPos> face(ServerLevel level, Object ship, BlockPos origin, BlockHitResult hit) {
-		Vec3 at = hit.getLocation();
-		if (ship != null && VsPhysics.shipAt(level, BlockPos.containing(at)) == null) {
-			Vec3 local = VsPhysics.pointToLocal(ship, at, false);
-			if (local != null) at = local;
-		}
+		Vec3 at = localImpact(level, ship, hit.getLocation());
 		Direction.Axis axis = hit.getDirection().getAxis();
 		List<BlockPos> ring = new ArrayList<>();
 		for (int a = -1; a <= 1; a++) {

@@ -1,0 +1,13 @@
+{
+  "command": [
+    "bash",
+    "gradlew",
+    "reobfJar",
+    "--offline"
+  ],
+  "exit": 1,
+  "reobfCompleted": false,
+  "sealCoresCompleted": false,
+  "newJarProduced": false,
+  "log": "reobf.log"
+}

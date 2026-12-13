@@ -40,7 +40,7 @@ import com.yourname.radaraddon.contraption.weapon.ContraptionWeapons;
 
 /**
  * Vehicle APS launcher (aps_type_{1,2,3}_{green,sand}). Bread 2.7.0 states (facing, powered) and properties; switching
- * is tightened to a redstone rising edge, plus sneak + empty hand. It ticks only while powered (no scheduleTick).
+ * is tightened to a redstone rising edge, plus sneak + empty hand. Off launchers only reconcile dirty display state.
  */
 public class BreadApsLauncherBlock extends Block implements EntityBlock {
 	public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
@@ -147,14 +147,19 @@ public class BreadApsLauncherBlock extends Block implements EntityBlock {
 	@Override
 	@SuppressWarnings("unchecked")
 	public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-		if (!state.getValue(POWERED) || type != entityType.get()) {
+		if (type != entityType.get()) {
 			return null;
 		}
 		if (level.isClientSide()) {
 			// the client turns its own head toward the synced target (no per-tick packets)
-			return kind == BreadApsKind.ROTATING ? (l, p, s, be) -> ((BreadApsBlockEntity) be).turnHead() : null;
+			return state.getValue(POWERED) && kind == BreadApsKind.ROTATING ? (l, p, s, be) -> ((BreadApsBlockEntity) be).turnHead() : null;
 		}
-		return (l, p, s, be) -> BreadApsEngage.tick(l, p, s, (BreadApsBlockEntity) be);
+		return (l, p, s, be) -> {
+			BreadApsBlockEntity aps = (BreadApsBlockEntity) be;
+			aps.syncRoundsIfNeeded();
+			BlockState current = aps.getBlockState();
+			if (current.getValue(POWERED)) BreadApsEngage.tick(l, p, current, aps);
+		};
 	}
 
 	@Override
@@ -200,6 +205,10 @@ public class BreadApsLauncherBlock extends Block implements EntityBlock {
 	}
 
 	private void reload(BlockState state, Player player, ItemStack held, BreadApsBlockEntity be) {
+		if (be.sealedMagazine()) {
+			player.displayClientMessage(Component.translatable("message.radaraddon.bread_aps.sealed_status", be.rounds(), be.cooldown()), true);
+			return;
+		}
 		if (be.getLevel() instanceof ServerLevel level) {
 			com.yourname.radaraddon.ai.ground.secondary.GroundTankAps.active(be, level.getGameTime());
 			state = be.getBlockState();
@@ -256,6 +265,10 @@ public class BreadApsLauncherBlock extends Block implements EntityBlock {
 
 	/** Action bar: "power x / 40000 FE, n rounds, on / off". */
 	public static void status(Player player, BlockState state, BreadApsBlockEntity be) {
+		if (be.sealedMagazine()) {
+			player.displayClientMessage(Component.translatable("message.radaraddon.bread_aps.sealed_status", be.rounds(), be.cooldown()), true);
+			return;
+		}
 		if (be.getLevel() instanceof ServerLevel level && com.yourname.radaraddon.ai.ground.secondary.GroundTankAps.active(be, level.getGameTime())) {
 			player.displayClientMessage(Component.translatable("message.radaraddon.bread_aps.ai_status", be.cooldown(), be.rounds(), be.energy()), true);
 			return;

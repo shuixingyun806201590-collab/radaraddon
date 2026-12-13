@@ -1,0 +1,37 @@
+{
+  "overlay": "/workspace/scratch/c4c02b9f52ff/review-rpg-aps/helper-api/forge-connection-signatures-only.jar",
+  "overlaySHA256": "add5e61abbb17524d7970ece350ca29212f6dd62b317bfbffc23f95931e5dfa0",
+  "inputMinecraftSHA256": "5dc6eda896a45300ba92ea90d0da894c82f389be11967590da79374b682a05b0",
+  "forgeJarSHA256": "0d946979dfb4095df826709dc5169ae1066d61006dc49cceec6ce61119dda693",
+  "accessTransformerRule": "public net.minecraft.server.network.ServerGamePacketListenerImpl f_9742_ # connection",
+  "officialConnectionPatch": {
+    "repository": "MinecraftForge/MinecraftForge",
+    "ref": "1.20.1",
+    "path": "patches/minecraft/net/minecraft/network/Connection.java.patch",
+    "sha": "79b466003d7e001e04eef1e39169ab02a6f06e1a",
+    "display_url": "https://github.com/MinecraftForge/MinecraftForge/blob/1.20.1/patches/minecraft/net/minecraft/network/Connection.java.patch"
+  },
+  "generatorSHA256": "1e1eb7f67a1ce6f405972e51d19df31a425c0367f536386edbf62ea5732d97dc",
+  "augmentation": "Listener.connection public field per official Forge AT; Connection.channel() public native signature only per official Forge patch; no method bodies added",
+  "runtimeUsable": false,
+  "commands": [
+    [
+      "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/javac",
+      "--release",
+      "17",
+      "-cp",
+      "/workspace/scratch/20230d39fc63/surface-mixin-deps/asm.jar:/workspace/scratch/20230d39fc63/surface-mixin-deps/asm-tree.jar",
+      "-d",
+      "/workspace/scratch/c4c02b9f52ff/review-rpg-aps/helper-api/generator",
+      "/workspace/scratch/c4c02b9f52ff/review-rpg-aps/helper-api/ForgeConnectionSignatures.java"
+    ],
+    [
+      "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2/bin/java",
+      "-cp",
+      "/workspace/scratch/c4c02b9f52ff/review-rpg-aps/helper-api/generator:/workspace/scratch/20230d39fc63/surface-mixin-deps/asm.jar:/workspace/scratch/20230d39fc63/surface-mixin-deps/asm-tree.jar",
+      "ForgeConnectionSignatures",
+      "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/client-mojmap-1.20.1.jar",
+      "/workspace/scratch/c4c02b9f52ff/review-rpg-aps/helper-api/forge-connection-signatures-only.jar"
+    ]
+  ]
+}

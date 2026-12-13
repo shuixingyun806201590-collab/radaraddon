@@ -1,5 +1,5 @@
 {
-  "item.radaraddon.mechanized_kit_prop": "Grenade (Mechanized Squad Prop)",
+  "item.radaraddon.mechanized_kit_prop": "Grenade (Guards Tank Division Prop)",
   "block.radaraddon.heavy_era_lvse": "Heavy Reactive Armor 1 (Green, Vertical)",
   "block.radaraddon.heavy_era_lvse_2": "Heavy Reactive Armor 2 (Green, Vertical)",
   "block.radaraddon.heavy_era_lvse_3": "Heavy Reactive Armor 3 (Green, Vertical)",
@@ -3606,6 +3606,7 @@
   "message.radaraddon.bread_aps.no_power": "Not enough power: %s FE (switching on needs %s FE)",
   "message.radaraddon.bread_aps.status": "Power %s / %s FE, %s rounds, %s",
   "message.radaraddon.bread_aps.ai_status": "AI active protection · cooldown %s ticks · stored rounds %s · stored energy %s FE",
+  "message.radaraddon.bread_aps.sealed_status": "Sealed APS: %s / 4 rounds remaining, cooldown %s ticks, cannot reload",
   "message.radaraddon.bread_aps.on": "on",
   "message.radaraddon.bread_aps.off": "off",
   "message.radaraddon.bread_aps.power_out": "Out of power: switched off",

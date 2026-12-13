@@ -178,15 +178,16 @@ public final class TargetPolicyCheck {
         reset();ServerPlayer first=player(100,0),second=player(100,0);hull(7,100,0);first.shipId=second.shipId=7;
         check(gather()==1,"two survival players on same hull coalesce");GroundIfvTarget ship=OUT[0];check(ship.key().equals("ship:7"),"hull namespace");
         world.hulls.get(7L).velocity=new Vec3(8,0,2);check(fresh(ship).velocity().equals(new Vec3(8,0,2)),"VS velocity not tick-scaled");
-        first.gameMode.mode=GameType.CREATIVE;check(fresh(ship)==null,"snapshot owner mode change revokes even with another survival occupant");
-        check(gather()==1&&OUT[0].owner().equals(second.getUUID()),"remaining survival occupant can be reacquired");
-        check(lane(OUT[0]),"creative passenger on shot line blocks shot at shared hostile hull");first.pos=new Vec3(100,0,10);check(!lane(OUT[0]),"creative passenger off shot line does not globally block");
-        GroundIfvTarget current=OUT[0];second.shipId=0;check(fresh(current)==null,"dismount changes identity");second.shipId=7;
+        // 2026-12-13: creative protects the player body, not the occupied combat hull.
+        first.gameMode.mode=GameType.CREATIVE;check(fresh(ship)!=null,"occupied hull survives owner switching to creative");
+        check(gather()==1&&OUT[0].owner().equals(first.getUUID()),"creative occupant remains a valid hull identity without requiring survival passenger");
+        check(!lane(OUT[0]),"hostile creative passenger does not shield the selected hull");first.pos=new Vec3(100,0,10);check(!lane(OUT[0]),"creative passenger off shot line does not globally block");
+        GroundIfvTarget current=OUT[0];first.shipId=0;check(fresh(current)==null,"dismount changes identity");first.shipId=7;
         IffRegistry.FRIENDS.add(7L);check(fresh(current)==null&&gather()==0,"IFF change revokes and prevents reacquisition");IffRegistry.FRIENDS.clear();
         TaovAllyIff.SHIPS.add(7L);check(fresh(current)==null,"TAOV relation change revokes");TaovAllyIff.SHIPS.clear();
         world.hulls.get(7L).loaded=false;check(fresh(current)==null,"unloaded hull rejected");world.hulls.get(7L).loaded=true;
-        second.shipId=SELF;check(gather()==0,"source hull excluded");
-        second.shipId=7;ServerPlayer foot=player(20,10);foot.testId=7;check(gather()==2,"player entity numeric id cannot collide with ship id");
+        first.shipId=second.shipId=SELF;check(gather()==0,"source hull excluded for creative and survival occupants");
+        first.shipId=second.shipId=7;ServerPlayer foot=player(20,10);foot.testId=7;check(gather()==2,"player entity numeric id cannot collide with ship id");
 
         reset();ServerPlayer target=player(100,0);check(gather()==1,"lane target");GroundIfvTarget aimed=OUT[0];
         ServerPlayer crossing=player(50,0);crossing.gameMode.mode=GameType.CREATIVE;check(lane(aimed),"creative crossing blocks");
@@ -201,7 +202,9 @@ public final class TargetPolicyCheck {
         provider.refs.put("81",GroundIfvTargetRef.ship("81",owner.getUUID(),81));
         check(supplied()==null,"no provider auto fleet scan");check(GroundIfvTargets.register(world,provider),"world provider registered");
         GroundIfvTarget ai=supplied();check(ai!=null&&ai.shipId()==81,"explicit player AI supplied");check(fresh(ai)!=null,"provider resolve refresh");
-        owner.gameMode.mode=GameType.CREATIVE;check(fresh(ai)==null,"AI owner creative revokes");check(lane(ai),"AI with exempt owner blocks shot line");
+        owner.gameMode.mode=GameType.CREATIVE;check(fresh(ai)!=null,"AI hull owner creative retains contact");check(!lane(ai),"hostile AI hull is not protected by owner's creative mode");
+        for(GameType mode:new GameType[]{GameType.SPECTATOR,GameType.ADVENTURE}){
+            owner.gameMode.mode=mode;check(fresh(ai)==null&&lane(ai),"AI hull owner "+mode+" still revokes and protects");}
         owner.gameMode.mode=GameType.SURVIVAL;owner.alive=false;check(fresh(ai)==null,"AI owner death revokes");owner.alive=true;
         world.remove(owner);check(fresh(ai)==null,"AI owner offline revokes");world.add(owner);owner.world=other;check(fresh(ai)==null,"AI owner dimension revokes");owner.world=world;
         provider.refs.remove("81");check(fresh(ai)==null,"AI pooled/removed membership revokes");
@@ -222,7 +225,8 @@ public final class TargetPolicyCheck {
         ai=supplied();check(ai!=null&&ai.shipId()==0&&ai.entityUuid().equals(npc.getUUID()),"registered loaded NPC acquired");
         npc.removed=true;check(fresh(ai)==null,"NPC removed revoke");npc.removed=false;npc.carried=new Object();check(fresh(ai)==null,"NPC raw carried transform not guessed");npc.carried=null;
         world.loaded=false;check(fresh(ai)==null,"NPC unloaded chunk rejected without loading");world.loaded=true;
-        newOwner.gameMode.mode=GameType.CREATIVE;check(lane(ai),"exempt-owned NPC blocks shot line");newOwner.gameMode.mode=GameType.SURVIVAL;
+        newOwner.gameMode.mode=GameType.CREATIVE;check(fresh(ai)!=null&&!lane(ai),"hostile NPC stays targetable when owner switches to creative");
+        TaovAllyIff.PLAYERS.add(newOwner.getUUID());check(fresh(ai)==null&&lane(ai),"actual allied creative-owned NPC remains protected");TaovAllyIff.PLAYERS.clear();newOwner.gameMode.mode=GameType.SURVIVAL;
         provider.refs.put("npc",GroundIfvTargetRef.entity("npc",newOwner.getUUID(),targetId(world)));check(supplied()==null,"nonexistent entity rejected");
         provider.refs.put("npc",GroundIfvTargetRef.entity("npc",newOwner.getUUID(),newOwner.getUUID()));check(supplied()==null,"provider cannot masquerade player as NPC");
         provider.overflow=true;check(lane(ai),"incomplete provider withholds shot");provider.overflow=false;
@@ -252,8 +256,11 @@ public final class TargetPolicyCheck {
         world.remove(protectedPlayer);ServerPlayer aiOwner=player(200,20);aiOwner.gameMode.mode=GameType.CREATIVE;
         Provider pathProvider=new Provider("test:path");LivingEntity pathNpc=new LivingEntity(world,id());pathNpc.pos=new Vec3(25,.5,1.75);
         world.entities.put(pathNpc.getUUID(),pathNpc);pathProvider.refs.put("npc",GroundIfvTargetRef.entity("npc",aiOwner.getUUID(),pathNpc.getUUID()));
-        GroundIfvTargets.register(world,pathProvider);check(!lane(null),"barrel chord misses protected NPC");pathProvider.visits=0;
+        GroundIfvTargets.register(world,pathProvider);
+        check(!GroundIfvTargets.friendlyInPath(world,SELF,curved,null),"hostile creative-owned NPC does not become protected on curved path");
+        TaovAllyIff.PLAYERS.add(aiOwner.getUUID());check(!lane(null),"barrel chord misses protected NPC");pathProvider.visits=0;
         check(GroundIfvTargets.friendlyInPath(world,SELF,curved,null),"curved path catches protected owned NPC");check(pathProvider.visits==1,"one provider collection for entire curved path");
+        TaovAllyIff.PLAYERS.clear();
         pathProvider.refs.clear();hull(91,50,3.5);aiOwner.gameMode.mode=GameType.SURVIVAL;
         pathProvider.refs.put("hull",GroundIfvTargetRef.ship("hull",aiOwner.getUUID(),91));IffRegistry.FRIENDS.add(91L);
         check(!lane(null),"barrel chord misses provider friendly hull");check(GroundIfvTargets.friendlyInPath(world,SELF,curved,null),"curved path catches provider friendly hull");
@@ -270,7 +277,42 @@ public final class TargetPolicyCheck {
         List<Provider> batch=new ArrayList<>();batch.add(pathProvider);for(int i=0;i<3;i++){Provider pr=new Provider("test:budget"+i);batch.add(pr);GroundIfvTargets.register(world,pr);}
         for(Provider pr:batch)pr.visits=0;check(!GroundIfvTargets.friendlyInPath(world,SELF,longCurve,null),"four-provider empty path clear");
         for(Provider pr:batch)check(pr.visits==1,"each provider queried once independent of segment count");
+        creativeHullChecks();
         System.out.println("PASS "+checks+" production target-policy state assertions; real Minecraft Vec3/AABB; world/entity/VS/IFF boundary fakes");
+    }
+    static void creativeHullChecks(){
+        reset();ServerPlayer pilot=player(100,0);pilot.gameMode.mode=GameType.CREATIVE;pilot.shipId=7;hull(7,100,0);
+        check(gather()==1,"single creative occupant acquires loaded VS hull from cold start");GroundIfvTarget ship=OUT[0];
+        check(ship.shipId()==7&&ship.entityUuid()==null&&ship.key().equals("ship:7"),"creative occupant supplies hull identity rather than invulnerable player body");
+        check(!lane(ship),"single hostile creative occupant on hull aim point does not veto native shot");
+        check(lane(null),"missing selected hull does not exempt creative bodies");
+        GroundIfvTarget wrongHull=new GroundIfvTarget("ship:8",pilot.getUUID(),8,null,"","",new Vec3(80,1,0),Vec3.ZERO,2);
+        check(lane(wrongHull),"creative occupant of another hull remains protected on the path");
+        ServerPlayer observer=player(50,0);observer.gameMode.mode=GameType.CREATIVE;
+        check(lane(ship),"unrelated on-foot creative observer still blocks hostile hull shot");observer.pos=new Vec3(50,0,4);
+        check(!lane(ship),"off-path observer does not disable unrelated hull combat");
+        observer.shipId=7;observer.pos=new Vec3(100,0,0);TaovAllyIff.PLAYERS.add(observer.getUUID());
+        check(lane(ship),"actual friendly creative passenger in hostile selected hull still protects corridor");
+        TaovAllyIff.PLAYERS.clear();check(!lane(ship),"hostile creative passengers no longer veto selected hull");world.remove(observer);
+        for(GameType mode:new GameType[]{GameType.SPECTATOR,GameType.ADVENTURE}){
+            pilot.gameMode.mode=mode;check(gather()==0&&fresh(ship)==null&&lane(ship),"occupied hull mode "+mode+" keeps prior exemption");}
+        pilot.gameMode.mode=GameType.CREATIVE;pilot.shipId=0;check(gather()==0&&fresh(ship)==null&&lane(ship),"creative pilot dismount revokes old hull and protects on-foot body");
+        pilot.shipId=7;check(gather()==1,"creative pilot reboarding reacquires hull");
+        pilot.alive=false;check(gather()==0&&fresh(ship)==null,"dead creative occupant does not retain hull contact");pilot.alive=true;
+        world.remove(pilot);check(gather()==0&&fresh(ship)==null,"offline creative occupant does not retain hull contact");world.add(pilot);
+        pilot.world=other;check(gather()==0&&fresh(ship)==null,"cross-dimension creative occupant does not retain hull contact");pilot.world=world;
+        IffRegistry.FRIENDS.add(7L);check(gather()==0&&fresh(ship)==null&&lane(ship),"creative occupied hull honors current explicit IFF");IffRegistry.FRIENDS.clear();
+        TaovAllyIff.SHIPS.add(7L);check(gather()==0&&fresh(ship)==null&&lane(ship),"creative occupied hull honors TAOV team IFF");TaovAllyIff.SHIPS.clear();
+        ServerPlayer own=player(200,20);own.gameMode.mode=GameType.CREATIVE;ShipCores.OWNERS.put(SELF,own.getUUID());
+        check(fresh(ship)!=null&&!lane(ship),"creative source owner can engage another player's hostile hull");
+        own.team=pilot.team="blue";check(fresh(ship)==null&&lane(ship),"creative source and target scoreboard teammates remain friendly");own.team=pilot.team="";
+        ShipCores.OWNERS.put(SELF,pilot.getUUID());check(fresh(ship)==null&&lane(ship),"same creative owner never attacks own occupied hull");ShipCores.OWNERS.put(SELF,own.getUUID());
+        for(GameType mode:new GameType[]{GameType.SPECTATOR,GameType.ADVENTURE}){
+            own.gameMode.mode=mode;check(fresh(ship)==null&&lane(ship),"source owner "+mode+" retains existing combat exemption");}
+        own.gameMode.mode=GameType.CREATIVE;world.remove(own);check(fresh(ship)==null&&lane(ship),"offline source owner remains protected");world.add(own);
+        pilot.shipId=0;pilot.gameMode.mode=GameType.SURVIVAL;check(gather()==1&&OUT[0].entityUuid().equals(pilot.getUUID()),"creative source ownership does not suppress real hostile survival player body");
+        world.remove(pilot);FakePlayer fake=new FakePlayer(world,id());fake.shipId=7;fake.gameMode.mode=GameType.CREATIVE;fake.pos=new Vec3(100,0,0);world.add(fake);
+        check(gather()==0,"creative fake pilot cannot supply a player hull target");
     }
     static UUID targetId(ServerLevel ignored){return id();}
 }

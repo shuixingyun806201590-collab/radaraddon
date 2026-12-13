@@ -1,0 +1,50 @@
+[
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/GiantSprocketBlockEntity.java",
+    "baseline_ref": "9cb522697f991731edfbb631b792a9d679ee3e13",
+    "upstream_blob": "a0fafe43a37a1f15d51e271725aacd4124186dc4",
+    "sha256": "aaee1a3e923a377ac6e004048b7caeec03bbd773686c562dce35a29c443af072",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-api-pinned-reads/src/main/java/com/yourname/radaraddon/vehicle/wheel/GiantSprocketBlockEntity.java",
+    "materialized_in_checkout": false
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/destruction/WeaponDestructionService.java",
+    "baseline_ref": "9cb522697f991731edfbb631b792a9d679ee3e13",
+    "upstream_blob": "d12d3b7fdf913927e3b23659e9670c2cf61fa9c4",
+    "sha256": "afd625a8aa300ab3847cb5d766fdb8dd1fc8eb3566ff02cb0682789ada168cac",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-api-pinned-reads/src/main/java/com/yourname/radaraddon/destruction/WeaponDestructionService.java",
+    "materialized_in_checkout": false
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignBases.java",
+    "baseline_ref": "9cb522697f991731edfbb631b792a9d679ee3e13",
+    "upstream_blob": "440d5b73e7958a74138769c8c56eea966d0871fc",
+    "sha256": "635879ef63b9807314a316d19a8c2a5552224873d6f9fec1f544f83c48a98a31",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-api-pinned-reads/src/main/java/com/yourname/radaraddon/campaign/CampaignBases.java",
+    "materialized_in_checkout": false
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/campaign/CampaignUnit.java",
+    "baseline_ref": "9cb522697f991731edfbb631b792a9d679ee3e13",
+    "upstream_blob": "16582d8f72bfbb577fbeb40564f7cc22ed6c031b",
+    "sha256": "0be9f23683b1deb62ef5bf66316a624bbcd476becaf2faa083ddd9e72d90725a",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-api-pinned-reads/src/main/java/com/yourname/radaraddon/campaign/CampaignUnit.java",
+    "materialized_in_checkout": false
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java",
+    "baseline_ref": "9cb522697f991731edfbb631b792a9d679ee3e13",
+    "upstream_blob": "66980bd41e35580b64d6b5ca948255270172b82e",
+    "sha256": "ab7d0b524a486b8ab2604adb30c0fbd10e956cba99062cf3f5bd13178871b55a",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-api-pinned-reads/src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java",
+    "materialized_in_checkout": false
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/GiantParts.java",
+    "baseline_ref": "9cb522697f991731edfbb631b792a9d679ee3e13",
+    "upstream_blob": "15ba7fdb396659b4916c8eede6f496b732e0d9cc",
+    "sha256": "80f856ddc5ebdf3576fb20ae885592c2b82f325f6501134f041be037447548ef",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-api-pinned-reads/src/main/java/com/yourname/radaraddon/vehicle/wheel/GiantParts.java",
+    "materialized_in_checkout": false
+  }
+]

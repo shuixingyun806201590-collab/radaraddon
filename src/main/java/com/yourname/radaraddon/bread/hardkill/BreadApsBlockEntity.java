@@ -32,6 +32,10 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 	private NonNullList<ItemStack> stacks = NonNullList.withSize(1, ItemStack.EMPTY);
 	private int cooldown;
 	private int signal;
+	/** N90M/Z90M's one launcher has a sealed four-round magazine. -1 retains ordinary player/AI rules. */
+	private int sealedRemaining = -1;
+	/** NBT may arrive after onLoad (VMOD paste); reconcile on the next server tick, including while switched off. */
+	private boolean roundsDirty = true;
 	// B2A-2 3.2: head bearing relative to facing (degrees, 0 = ahead); NBT aps_yaw / aps_yaw_t
 	private float headYaw;
 	private float targetYaw;
@@ -61,6 +65,8 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 			stacks = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);
 		}
 		ContainerHelper.loadAllItems(tag, stacks);
+		sealedRemaining = tag.getBoolean("aps_sealed") ? Math.max(0, Math.min(4, tag.getInt("aps_sealed_remaining"))) : -1;
+		clampSealedRounds();
 		cooldown = tag.getInt("aps_cd");
 		signal = tag.getInt("aps_sig");
 		headYaw = tag.getFloat("aps_yaw");
@@ -71,6 +77,8 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 			headYaw = oldHead;
 			prevHeadYaw = oldPrev;
 		}
+		// Do not write the world while loading. The BE may not have its final owner/state yet.
+		roundsDirty = true;
 	}
 
 	@Override
@@ -84,6 +92,11 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 		tag.putFloat("aps_yaw", headYaw);
 		tag.putFloat("aps_yaw_t", targetYaw);
 		tag.putInt("aps_fe", energy.getEnergyStored());
+		if (sealedMagazine()) {
+			tag.putBoolean("aps_sealed", true);
+			// Save the actual surviving rounds; removing ammunition is never a way to replenish it later.
+			tag.putInt("aps_sealed_remaining", rounds());
+		}
 	}
 
 	@Override
@@ -235,12 +248,20 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 
 	@Override
 	protected void setItems(NonNullList<ItemStack> items) {
+		if (sealedMagazine()) return;
 		stacks = items;
+	}
+
+	@Override
+	public void setItem(int index, ItemStack stack) {
+		if (sealedMagazine()) return;
+		super.setItem(index, stack);
 	}
 
 	/** Hoppers / commands changing the slot also update the look. */
 	@Override
 	public void setChanged() {
+		roundsDirty = true;
 		if (ContraptionWeapons.changed(this)) {
 			// The local BE address must never dirty or load a real-world chunk at those local coordinates.
 			syncRounds();
@@ -255,6 +276,7 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 
 	@Override
 	public boolean canPlaceItem(int index, ItemStack stack) {
+		if (sealedMagazine()) return false;
 		return !(getBlockState().getBlock() instanceof BreadApsLauncherBlock) || stack.is(MianbaosModernwarfareModItems.AP_SAMMO.get());
 	}
 
@@ -274,8 +296,45 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 	}
 
 	public int rounds() {
+		int count = nativeRounds();
+		return sealedMagazine() ? Math.min(sealedRemaining, count) : count;
+	}
+
+	private int nativeRounds() {
 		ItemStack s = stacks.get(0);
 		return s.is(MianbaosModernwarfareModItems.AP_SAMMO.get()) ? s.getCount() : 0;
+	}
+
+	public boolean sealedMagazine() {
+		return sealedRemaining >= 0;
+	}
+
+	/** Guard-tank ownership is checked by the caller. Capture existing rounds once; never issue or refill ammunition. */
+	public void sealMagazine() {
+		if (sealedMagazine() || !(getBlockState().getBlock() instanceof BreadApsLauncherBlock launcher)
+				|| launcher.color() != BreadApsColor.GREEN || launcher.capacity() != 4) return;
+		sealedRemaining = Math.min(4, nativeRounds());
+		clampSealedRounds();
+		setChanged();
+		syncRounds();
+	}
+
+	/** Restore a surviving vehicle's budget after re-materialization; this operation can only remove rounds. */
+	public void capSealedRounds(int remaining) {
+		sealMagazine();
+		if (!sealedMagazine()) return;
+		int limit = Math.max(0, Math.min(rounds(), remaining));
+		if (sealedRemaining == limit && nativeRounds() == limit) return;
+		sealedRemaining = limit;
+		clampSealedRounds();
+		setChanged();
+		syncRounds();
+	}
+
+	private void clampSealedRounds() {
+		if (!sealedMagazine()) return;
+		int excess = nativeRounds() - sealedRemaining;
+		if (excess > 0) stacks.get(0).shrink(excess);
 	}
 
 	/**
@@ -283,7 +342,7 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 	 * no neighbour updates. Nothing reads the property for behaviour.
 	 */
 	public void syncRounds() {
-		if (level == null || level.isClientSide() || isRemoved()) {
+		if (level == null || level.isClientSide() || isRemoved() || !com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level)) {
 			return;
 		}
 		var mount = ContraptionWeapons.byBE(this);
@@ -292,6 +351,11 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 		} else {
 			syncRoundsAt(worldPosition);
 		}
+	}
+
+	/** Constant-time idle path: an off launcher never scans threats or draws power just to repair its model. */
+	public void syncRoundsIfNeeded() {
+		if (roundsDirty) syncRounds();
 	}
 
 	private void syncRoundsAt(BlockPos pos) {
@@ -304,6 +368,7 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 		if (!state.hasProperty(prop)) {
 			return;
 		}
+		roundsDirty = false;
 		int want = Math.max(0, Math.min(launcher.capacity(), com.yourname.radaraddon.ai.ground.secondary.GroundTankAps.displayedRounds(this, rounds())));
 		// Expiry may have restored POWERED (and the displayed count) inside displayedRounds.
 		// Never write the pre-restoration state back while updating this appearance-only property.
@@ -315,15 +380,9 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 		}
 	}
 
-	/** Deferred sync: after a chunk load, or after someone else wrote a state with a stale count. */
+	/** Queue reconciliation for a real tick; MinecraftServer.execute may run inline on the server thread. */
 	private void syncLater() {
-		if (ContraptionWeapons.byBE(this) != null) {
-			syncRounds();
-			return;
-		}
-		if (level instanceof net.minecraft.server.level.ServerLevel server) {
-			server.getServer().execute(this::syncRounds);
-		}
+		roundsDirty = true;
 	}
 
 	@Override
@@ -356,6 +415,7 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 	}
 
 	public void addRounds(int n) {
+		if (sealedMagazine()) return;
 		ItemStack s = stacks.get(0);
 		if (s.isEmpty()) {
 			stacks.set(0, new ItemStack(MianbaosModernwarfareModItems.AP_SAMMO.get(), n));
@@ -371,6 +431,10 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 			return false;
 		}
 		stacks.get(0).shrink(1);
+		if (sealedMagazine()) {
+			sealedRemaining--;
+			com.yourname.radaraddon.ai.ground.secondary.GroundTankAps.roundSpent(this);
+		}
 		setChanged();
 		syncRounds();
 		return true;

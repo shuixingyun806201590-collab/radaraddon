@@ -4,6 +4,7 @@ import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
@@ -22,6 +23,7 @@ import com.yourname.radaraddon.MissileChaseChunkSupport;
 import com.yourname.radaraddon.bread.entity.ShrapnelEntity;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
+import com.yourname.radaraddon.bread.fx.BreadCombatEffects;
 import com.yourname.radaraddon.combat.IncomingMunitionFilter;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -54,6 +56,12 @@ public final class BreadApsEngage {
 	}
 
 	private static void tickVehicle(ServerLevel level, BlockPos pos, BlockState state, BreadApsBlockEntity be, boolean ai) {
+		// A guard tank keeps its switch on, but a sealed empty launcher cannot scan or intercept another threat.
+		if (be.sealedMagazine() && be.rounds() <= 0) {
+			be.tickCooldown();
+			be.noCandidate();
+			return;
+		}
 		// B2A-2 3.3: 400 FE every 20 ticks while on; cannot pay -> switch off
 		if (!ai && BreadApsPower.standbyTick(level.getGameTime(), pos.asLong())) {
 			BreadApsShipPower.refill(level, pos, be); // 3.3a: neighbours, then the ship's batteries
@@ -122,13 +130,15 @@ public final class BreadApsEngage {
 	}
 
 	private static void fire(ServerLevel level, BlockPos pos, BlockState state, BreadApsBlockEntity be, Entity target, boolean ai) {
-		if (!ai) {
+		if (!ai || be.sealedMagazine()) {
 			if (!be.spendRound()) return;
+		}
+		if (!ai) {
 			be.setEnergy(be.energy() - BreadApsPower.SHOT_COST);
 		}
-		play(level, pos, "aps_fire", 3.0F);
 		be.setCooldown(COOLDOWN);
 		kill(level, target);
+		play(level, pos, "aps_fire", 3.0F);
 		if (!ai && be.rounds() <= 0) {
 			switchOff(level, pos, ContraptionWeapons.state(level, pos), be);
 		}
@@ -160,10 +170,11 @@ public final class BreadApsEngage {
 		if (threats.isEmpty() || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
 		Entity target = pick(level, pos, Vec3.ZERO, BreadApsKind.PORTABLE, threats);
 		if (target == null) return;
-		play(level, pos, "aps_fire", 3.0F);
 		kill(level, target);
+		play(level, pos, "aps_fire", 3.0F);
 		if (be.countKill() >= BreadPortableApsBlockEntity.LIFE) {
-			level.sendParticles(MianbaosModernwarfareModParticleTypes.EXPLOSIONSMALL.get(), pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 6, 0.3, 0.3, 0.3, 0.02);
+			Vec3 at = BreadApsFrame.worldPoint(level, pos, Vec3.atCenterOf(pos));
+			if (at != null) BreadCombatEffects.particles(level, MianbaosModernwarfareModParticleTypes.EXPLOSIONSMALL.get(), at, 6, 0.3, 0.3, 0.3, 0.02);
 			level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
 		}
 	}
@@ -223,14 +234,21 @@ public final class BreadApsEngage {
 		return new Entity[] {best, track};
 	}
 
-	/** Hard kill: bread's smoke burst and three harmless fragments (no explosion: review r4, 3.2a item 5), then the CIWS-style end. */
+	/** Hard kill: CIWS-style end, then bread's smoke burst and three harmless fragments (no explosion: review r4, 3.2a item 5). */
 	public static void kill(ServerLevel level, Entity threat) {
+		if (level == null || threat == null || threat.level() != level || !threat.isAlive() || threat.isRemoved()) return;
 		Vec3 p = threat.position();
 		Vec3 v = threat.getDeltaMovement();
+		// Commit the interception before optional sound/visual work; a repeated kill cannot create another burst.
+		ActiveMissileIndex.remove(level, threat.getUUID());
+		MissileChaseChunkSupport.notifyDestroyed(level, threat.getId());
+		threat.discard();
+		BreadApsThreats.noteKill();
 		playWorld(level, p, "smokeexplode", 4.0F);
 		playWorld(level, p, "explode_far_sound", 16.0F);
-		level.sendParticles(MianbaosModernwarfareModParticleTypes.EXPLOSIONSMALL.get(), p.x, p.y, p.z, 12, 0.4, 0.4, 0.4, 0.05);
-		level.sendParticles(MianbaosModernwarfareModParticleTypes.SHRAPNELTRAILPARTICLE_2.get(), p.x, p.y, p.z, 10, 0.2, 0.2, 0.2, 0.5);
+		BreadCombatEffects.particles(level, ParticleTypes.FLASH, p, 1, 0, 0, 0, 0);
+		BreadCombatEffects.particles(level, MianbaosModernwarfareModParticleTypes.EXPLOSIONSMALL.get(), p, 12, 0.4, 0.4, 0.4, 0.05);
+		BreadCombatEffects.particles(level, MianbaosModernwarfareModParticleTypes.SHRAPNELTRAILPARTICLE_2.get(), p, 10, 0.2, 0.2, 0.2, 0.5);
 		for (int i = 0; i < 3; i++) {
 			ShrapnelEntity s = new ShrapnelEntity(MianbaosModernwarfareModEntities.SHRAPNEL.get(), p.x, p.y, p.z, level);
 			s.setBaseDamage(0.0);
@@ -238,10 +256,6 @@ public final class BreadApsEngage {
 			s.setDeltaMovement(v.add(level.random.nextDouble() * 4 - 2, level.random.nextDouble() * 4 - 2, level.random.nextDouble() * 4 - 2).scale(0.25));
 			level.addFreshEntity(s);
 		}
-		ActiveMissileIndex.remove(level, threat.getUUID());
-		MissileChaseChunkSupport.notifyDestroyed(level, threat.getId());
-		threat.discard();
-		BreadApsThreats.noteKill();
 	}
 
 	static void play(ServerLevel level, BlockPos pos, String id, float volume) {
@@ -253,7 +267,7 @@ public final class BreadApsEngage {
 	private static void playWorld(ServerLevel level, Vec3 at, String id, float volume) {
 		SoundEvent sound = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon", id));
 		if (sound != null) {
-			level.playSound(null, at.x, at.y, at.z, sound, SoundSource.BLOCKS, volume, 0.9F + level.random.nextFloat() * 0.2F);
+			BreadCombatEffects.sound(level, sound, SoundSource.BLOCKS, at, volume, 0.9F + level.random.nextFloat() * 0.2F);
 		}
 	}
 }

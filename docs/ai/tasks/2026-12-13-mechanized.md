@@ -10,3 +10,8 @@
 - 战略计划开战、回城恢复和增援使用完整 6 人班，24 人上限。班长和五名步枪兵，其中四人副手为展示道具，不含投掷。保留普通和摩托化分支。测试 /campaign siege mechanized，子命令 status 和 clear。
 - 工具检查 MechanizedChecks 及 12692 个增援订单通过，test_soldier_rules.py --no-mutants 16344 通过。马首盾徽、物品模型、贴图与成品一致。未验证客户端自定义士兵渲染是否显示副手。
 - campaign 18，D:/CodexBuilds/releases/mechanized6-20261213-133628/early-warning-0.1.7.0.jar，E2A92197，客户端正在运行，未部署。
+
+## 近卫坦克师移动版 84c326dfd
+- 仅使用 tools/ai/fixtures/guards 修订原件。python tools/ai/guards_blueprint.py --check 和 python tools/ai/test_guards_blueprint.py 离线反查 222/150 原始方块、状态、局部坐标、保留标签及 8/0 个胶区，另加两个 TAOV 管理块，保留原驾驶核心。两车权重 0。
+- /radar_ai n90m spawn 或 /radar_ai z90m spawn，主世界 OP2 测试；生成后独立车等候 /radar_ai ground goto ~ ~ ~ 4。战略计划新建近卫守军优先补一辆 N90M，余下 Z90M，沿用全局 3 辆上限、旧存档 blueprint 字段和虚拟回收。旧存量车辆不强换。此版只接驾驶导航，未接武器。
+- 6A55E16B 已安装，旧包 3BA33537 备份见 deploy-log。仍须实机检查落地、移动、重进存档及城内回收。

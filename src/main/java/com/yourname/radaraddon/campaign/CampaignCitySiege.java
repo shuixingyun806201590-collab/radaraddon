@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.campaign.soldier.MotorSquad;
+import com.yourname.radaraddon.campaign.soldier.SquadTemplate;
+import com.yourname.radaraddon.campaign.soldier.FriendGroup;
 import com.yourname.radaraddon.campaign.soldier.MechanizedSquad;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.city.CityParams;
@@ -156,11 +158,36 @@ public final class CampaignCitySiege {
         if(!enabled(d)){d.config.values.put("city_siege",1d);d.setDirty();}
         board.start();
         all(l,"§6[攻城] "+townName(CampaignCityData.get(l),slot)+" 作战开始，2 小时内须占领新区域");
+        if(board.landing(slot)){
+            CampaignCityData cd=CampaignCityData.get(l);
+            all(l,"§b[登陆战] "+board.destination()+" · 城心 "+cd.x[slot]+", "+cd.z[slot]+"。下船站稳，面向空地输入 /campaign squad land 集合步兵。");
+        }
         return "计划已施行";
     }
 
+    public static String land(ServerPlayer p){
+        ServerLevel l=p.serverLevel();
+        if(l!=l.getServer().overworld()||!p.isAlive()||p instanceof net.minecraftforge.common.util.FakePlayer)return "§c请在主世界登陆";
+        OperationBoard b=OperationBoard.get(l);
+        int slot=b.active();
+        if(!b.landing(slot))return "§c当前没有施行中的登陆战";
+        CampaignSavedData d=CampaignSavedData.get(l);
+        CampaignCityData cd=CampaignCityData.get(l);
+        if(!d.enabled||!d.initialized||d.paused||!enabled(d)||!b.matches(cd,slot)||cd.state[slot]!=CampaignCityData.BUILT)return "§c战役暂停或城市尚未建成";
+        if(CampaignIntel.exempt(d,p))return "§c请切换生存模式参加登陆战";
+        if(!LandingRules.near(p.getX()-cd.x[slot],p.getZ()-cd.z[slot],cd.radius[slot]))
+            return "§c请靠近 "+townName(cd,slot)+"（城心 "+cd.x[slot]+", "+cd.z[slot]+"），"+b.destination();
+        if(!p.onGround()||p.isPassenger()||p.isInWater()||CampaignIntel.playerShip(p)!=0)return "§c请先下船，在岸上站稳";
+        int left=b.remaining(p.getUUID());
+        if(left==0)return "§c本次登陆的步兵已全部派出";
+        int made=FriendGroup.land(p,left);
+        if(made==0)return "§c请面向前方 6–10 格的平整空地，或检查友军上限。未扣名额";
+        b.deployed(p.getUUID(),made);
+        return "§b[登陆战] "+made+" 人已上岸，剩余 "+(left-made)+" 人。带队进入城区，占领全部区域。/campaign squad hold 驻守，follow 跟随";
+    }
+
     private static boolean present(ServerLevel l,CampaignSavedData d,CampaignCityData cd,int slot) {
-        for(ServerPlayer p:players(l,d,centre(cd,slot),cd.radius[slot]+(CITY[slot]==null?0:16)))
+        for(ServerPlayer p:players(l,d,centre(cd,slot),cd.radius[slot]+(OperationBoard.get(l).landing(slot)?LandingRules.BUFFER:(CITY[slot]==null?0:16))))
             if(p.isAlive()&&!(p instanceof net.minecraftforge.common.util.FakePlayer))return true;
         return false;
     }
@@ -335,12 +362,29 @@ public final class CampaignCitySiege {
         return slot>=0 && OperationBoard.get(l).active()==slot && CityCorps.forTown(slot)==CityCorps.MECHANIZED;
     }
 
+    public static boolean landingGarrison(ServerLevel l,int slot,SiegeSectors sec,Iterable<int[]> groups,long clock){
+        if(!OperationBoard.get(l).landing(slot))return false;
+        int index=0,total=0;
+        for(int[] group:groups){
+            SquadTemplate t=SquadTemplate.landing(motorized(l,slot),slot/(2*CampaignCityData.ZONES),index++);
+            if(t==null)break;
+            int size=t.roster(total).length;
+            if(size==0)break;
+            SiegeZone z=sec.zones.get(group[0]);
+            infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot,t.order,size,group[0],z.x+.5,z.z+.5,clock));
+            total+=size;
+        }
+        return true;
+    }
+
     private static void garrison(ServerLevel l, CampaignSavedData d, int slot, SiegeCity city, SiegeSectors sec, int inTown) {
         int players = Math.max(1, inTown);
         int soldiers = 0;
         boolean motor=motorized(l,slot), mechanized=mechanized(l,slot);
         if (infantry != null && infantry.available(l, slot)) {
-            for (int[] sq : city.garrisonSquads()) {
+            int[][] groups=city.garrisonSquads();
+            if(!landingGarrison(l,slot,sec,java.util.Arrays.asList(groups),d.clock))
+            for (int[] sq : groups) {
                 SiegeZone t = sec.zones.get(sq[0]);
                 int size=motor?MotorSquad.SIZE:mechanized?MechanizedSquad.SIZE:sq[1];
                 infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot, motor?MotorSquad.ORDER:mechanized?MechanizedSquad.ORDER:0, size, sq[0], t.x + .5, t.z + .5, d.clock));
@@ -501,6 +545,24 @@ public final class CampaignCitySiege {
         }
         if (infantry != null) { infantry.count(l, slot, sec, tally); contact += infantry.contact(l, slot, CONTACT); }   // S8 soldiers count as enemies in their sectors and as contact
 
+        if(OperationBoard.get(l).landing(slot) && d.clock%100==0){
+            for(ServerPlayer p:inTown){
+                Vec3 pos=CampaignIntel.playerPos(p);
+                SiegeZone next=null;
+                double best=Double.POSITIVE_INFINITY;
+                for(int i=0;i<city.sectors;i++){
+                    if(city.cap[i].holder==SiegeCapture.OURS)continue;
+                    SiegeZone z=sec.zones.get(i);
+                    double distance=Math.hypot(pos.x-z.x,pos.z-z.z);
+                    if(distance<best){best=distance;next=z;}
+                }
+                if(next!=null){
+                    String hint="§b[登陆] "+city.held()+"/"+city.sectors+"  §f"+next.name()+"  "+(int)best+" m  X "+next.x+" Z "+next.z;
+                    if(OperationBoard.get(l).remaining(p.getUUID())==LandingRules.PARTY)hint+="  §e/campaign squad land";
+                    p.displayClientMessage(Component.literal(hint),true);
+                }
+            }
+        }
         LAST_P[slot] = tally.players;
         LAST_E[slot] = tally.enemies;
         city.step(tally.players, tally.enemies, !inTown.isEmpty(), !near.isEmpty(), 1);
@@ -725,7 +787,7 @@ public final class CampaignCitySiege {
         StringBuilder b = new StringBuilder();
         if(motorized(l,slot)&&infantry!=null)b.append("摩托化部队 · 13 人班 · 在场 ").append(infantry.alive(l,slot)).append("/").append(MotorSquad.LIMIT).append("\n");
         if(board.active()==slot && CityCorps.forTown(slot)==CityCorps.MECHANIZED)
-            b.append("机械化部队 · 6 人班 · 在场 ").append(infantry==null?0:infantry.alive(l,slot)).append("/").append(MechanizedSquad.LIMIT).append(" · 存活装甲 ").append(CampaignSiegeTanks.BOARD.liveTanks(slot))
+            b.append(CityCorps.MECHANIZED.title).append(" · 6 人班 · 在场 ").append(infantry==null?0:infantry.alive(l,slot)).append("/").append(MechanizedSquad.LIMIT).append(" · 存活装甲 ").append(CampaignSiegeTanks.BOARD.liveTanks(slot))
              .append(" · 全局上限 ").append(SiegeDirector.TANK_CAP).append("\n");
         if(board.active()==slot)b.append(board.status()).append("\n");
         b.append("§e").append(townName(cd, slot)).append("（城位 ").append(slot).append("）攻城 ").append(Math.round(city.clock) / 60).append(" 分钟")
