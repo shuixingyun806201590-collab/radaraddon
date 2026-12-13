@@ -21,7 +21,7 @@ final class FriendlyTank {
     boolean returning;
     long regroup;
     int escort = Integer.MIN_VALUE;
-    boolean cease;
+    boolean cease, airDelivery;
     FriendlyTank(ServerLevel level, UUID owner, UUID token, String team) {
         this.level = level;
         this.owner = owner;

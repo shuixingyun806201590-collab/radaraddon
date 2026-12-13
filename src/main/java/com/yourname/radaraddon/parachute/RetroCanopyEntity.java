@@ -210,7 +210,9 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 			return;
 		}
 		Object ship = VsPhysics.shipAt(level(), attach);
-		if (ship == null || VsPhysics.shipId(ship) != shipId || !(level().getBlockEntity(attach) instanceof RetroChuteBlockEntity)) {
+        if (ship == null) ship = VsPhysics.loadedShipById(level(),shipId);
+		Level yard = VsPhysics.shipLevel(level(),ship);
+		if (ship == null || VsPhysics.shipId(VsPhysics.shipAt(yard,attach)) != shipId || !(yard.getBlockEntity(attach) instanceof RetroChuteBlockEntity)) {
 			cut(getY());                                                    // the pack or its ship is gone: let go
 			return;
 		}
@@ -284,7 +286,9 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 		}
 		entityData.set(GROUND_Y, (float) groundY);
 		setState(CUT);
-		if (level().getBlockEntity(attach) instanceof RetroChuteBlockEntity be) {
+		Object ship = VsPhysics.shipAt(level(),attach);
+        if (ship == null) ship = VsPhysics.loadedShipById(level(),shipId);
+		if (ship != null && VsPhysics.shipId(ship)==shipId && VsPhysics.shipLevel(level(),ship).getBlockEntity(attach) instanceof RetroChuteBlockEntity be) {
 			be.spent();
 		}
 		level().playSound(null, getX(), getY(), getZ(), SoundEvents.WOOL_BREAK, SoundSource.BLOCKS, 2.0F, 0.6F);

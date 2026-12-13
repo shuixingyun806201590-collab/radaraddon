@@ -23,7 +23,7 @@ public class RadioNetOpPacket {
     public static final byte OP_SUMMON = 3;
     public static final byte OP_SUPPORT_STRIKE = 4;
     public static final byte OP_SUPPORT_DISMISS = 5;
-    /** PA-4: mission = paratroopers 1..12, x/y/z = the drop point. */
+    /** PA-4: mission = 0 for N90M or paratroopers 1..12, x/y/z = the drop point. */
     public static final byte OP_AIRDROP = 6;
 
     public final byte op;

@@ -122,6 +122,30 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         return 1;
     }
 
+    public static String dropRefusal(ServerPlayer p,String team) {
+        ServerLevel l=p.serverLevel();
+        if (l.dimension()!=Level.OVERWORLD || !VsPhysics.isLiveLevel(l) || p.isSpectator() || !p.isAlive()) return "仅限主世界存活玩家";
+        if (team==null || team.isBlank() || !team.equals(TaovFactionBridge.teamKey(p)) || !GroundIfvTargets.register(l,INDEX)) return "友军身份尚未就绪";
+        if (ORDERS.containsKey(p.getUUID()) || ORDERS.size()>=8) return "已有支援车或支援名额已满";
+        if (GroundTankSpawner.blueprint(l,"n90m")==null || TaovAiBridge.schematicMissing("radaraddon-n90m")) return "缺少 N90M 蓝图";
+        return null;
+    }
+
+    public static boolean drop(ServerPlayer p,String team,Vec3 zone,Object plane,double heading) {
+        Vec3 pos=VsPhysics.worldPos(plane);
+        if (pos==null || Math.hypot(pos.x-zone.x,pos.z-zone.z)>80 || dropRefusal(p,team)!=null) return false;
+        ServerLevel l=p.serverLevel();
+        Vec3 where=ArmorDelivery.release(l,plane,zone,heading);
+        if (where==null) return false;
+        FriendlyTank t=new FriendlyTank(l,p.getUUID(),UUID.randomUUID(),team);
+        t.airDelivery=true;
+        t.build=GroundTankSpawner.ally(l,where,team);
+        if (t.build==null) return false;
+        ORDERS.put(t.owner,t);
+        p.sendSystemMessage(Component.literal("IL-76 正在投放 N90M，落区 "+(int)where.x+", "+(int)where.z));
+        return true;
+    }
+
     private static int fail(CommandSourceStack src,String reason) {
         src.sendFailure(Component.literal(reason));
         return 0;
@@ -179,17 +203,26 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             t.ship = GroundTankSpawner.shipId(t.build);
             GroundCoreBlockEntity core = t.ship > 0 && GroundTankSpawner.ok(t.build) ? findCore(t) : null;
             ServerPlayer p = l.getPlayerByUUID(t.owner) instanceof ServerPlayer player ? player : null;
-            if (!GroundTankSpawner.ok(t.build) || core == null || !valid(t)) {
+            boolean complete = GroundTankSpawner.ok(t.build) && core != null && valid(t);
+            net.minecraft.core.BlockPos pack = complete && t.airDelivery && p != null
+                    && t.team.equals(TaovFactionBridge.teamKey(p)) ? ArmorDelivery.deliver(t,p) : null;
+            if (!complete || (t.airDelivery && pack == null)) {
+                if (t.airDelivery) com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[ArmorDrop] delivery failed id={} built={} online={} reason={}",t.ship,complete,p!=null,GroundTankSpawner.result(t.build));
                 ORDERS.remove(t.owner,t);
                 if (valid(t)) {
                     GroundGuardCombat.buildFinished(l,t.ship,null,false);
                     TaovAiBridge.release(t.ship);
                 }
-                if (p != null) p.sendSystemMessage(Component.literal("友军车初始化失败 " + GroundTankSpawner.result(t.build)));
+                if (p != null) p.sendSystemMessage(Component.literal(t.airDelivery ? "N90M 投放失败，检查伞包安装位置及券余额，未扣券" : "友军车初始化失败 " + GroundTankSpawner.result(t.build)));
                 continue;
             }
             var data = core.getPersistentData();
             t.corePos = core.getBlockPos().immutable();
+            data.remove("SupportDropPack");
+            if (pack!=null) {
+                data.putLong("SupportDropPack",pack.asLong());
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[ArmorDrop] N90M {} chute opened at {}",t.ship,pack);
+            }
             data.putUUID("SupportOwner",t.owner);
             data.putUUID("SupportOrder",t.token);
             data.putLong("SupportHull",t.ship);
@@ -202,7 +235,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             t.build = null;
             t.seen = l.getGameTime();
             ACTIVE.put(t.ship,t);
-            if (p != null) p.sendSystemMessage(Component.literal("N90M 自动支援步兵，/campaign tank hold 驻守"));
+            if (p != null) p.sendSystemMessage(Component.literal(t.airDelivery ? "N90M 反推伞已展开，落地后自动支援步兵" : "N90M 自动支援步兵，/campaign tank hold 驻守"));
         }
     }
 
@@ -236,6 +269,22 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         }
         if (t.level != l || !t.corePos.equals(core.getBlockPos()) || !t.team.equals(tag.getString("SupportTeam")) || !t.token.equals(tag.getUUID("SupportOrder")) || !t.owner.equals(owner) || !valid(t)) return false;
         t.seen = l.getGameTime();
+        if (tag.contains("SupportDropPack")) {
+            t.driveStatus = "空降中";
+            net.minecraft.core.BlockPos pack = net.minecraft.core.BlockPos.of(tag.getLong("SupportDropPack"));
+            Object hull = VsPhysics.loadedShipById(l,id);
+            if (hull==null || !(VsPhysics.shipLevel(l,hull) instanceof ServerLevel yard) || !yard.hasChunkAt(pack)) return false;
+            if (yard.getBlockEntity(pack) instanceof com.yourname.radaraddon.parachute.RetroChuteBlockEntity be && be.deployed()) return false;
+            if (com.yourname.radaraddon.parachute.RetroCanopyEntity.airBelow(l,hull)>3
+                    || Math.abs(VsPhysics.linearVelocity(hull).y)>1) return false;
+            if (VsPhysics.shipId(VsPhysics.shipAt(yard,pack))==id) ArmorDelivery.remove(yard,pack);
+            tag.remove("SupportDropPack");
+            core.setChanged();
+            t.home=VsPhysics.worldPos(hull);
+            t.driveStatus="等待步兵班";
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[ArmorDrop] N90M {} landed at {}",id,t.home);
+            if (l.getPlayerByUUID(owner) instanceof ServerPlayer caller) caller.sendSystemMessage(Component.literal("N90M 已着陆，开始支援"));
+        }
         if (tag.getBoolean("SupportAuto") != t.mode.equals("auto")) {
             tag.putBoolean("SupportAuto",t.mode.equals("auto"));
             core.setChanged();
