@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [履带预览时钟](lessons/track-preview-clock.md)
 - [TAOV 蓝图错位](lessons/taov-palette.md)
 - 土墙/洞口/河湖/泡水→[地表水系](lessons/continent-surface-hydrology-v3.md)
 - `云影 时间回退`→[天气云影](lessons/weather-rain-thunder-scope.md)

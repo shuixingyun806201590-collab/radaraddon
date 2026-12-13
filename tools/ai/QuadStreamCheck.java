@@ -57,6 +57,31 @@ class QuadStreamCheck {
     glGetNamedBufferSubData(q.buffer(),(long)base*stride,check);
     if(!check.equals(data)||glGetError()!=0)throw new AssertionError("bad read");
    }
+   // Verify non-zero base vertices, both strides, and high unsigned-short indices via actual pixels.
+   glViewport(0,0,32,32);
+   for(int stride:new int[]{32,36}){
+    int temp=setup(q.buffer(),ebo);
+    glVertexAttribPointer(0,3,GL_FLOAT,false,stride,0L);
+    ByteBuffer sample=ByteBuffer.allocateDirect(65532*stride).order(ByteOrder.nativeOrder());
+    for(int corner=0;corner<4;corner++){
+     int pos=(65528+corner)*stride;
+     sample.putFloat(pos,corner==0||corner==3?-.5f:.5f);
+     sample.putFloat(pos+4,corner<2?-.5f:.5f);
+    }
+    int base=q.append(sample,stride);
+    if(base<0)throw new AssertionError("stream busy after readback");
+    glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);
+    glDrawElementsBaseVertex(GL_TRIANGLES,65532/4*6,GL_UNSIGNED_SHORT,0L,base);
+    ByteBuffer pixels=ByteBuffer.allocateDirect(32*32*4);
+    glReadPixels(0,0,32,32,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+    for(int y=0;y<32;y++)for(int x=0;x<32;x++){
+     int want=x>=8&&x<24&&y>=8&&y<24?255:0;
+     if((pixels.get(4*(32*y+x))&255)!=want)throw new AssertionError("pixel mismatch "+stride+" "+x+" "+y);
+    }
+    if(glGetError()!=0)throw new AssertionError("raster failure");
+    glDeleteVertexArrays(temp);
+   }
+   System.out.println("Readback and both 32x32 raster checks passed");
    glEnable(GL_RASTERIZER_DISCARD);
    for(int n:new int[]{96,1024,4096,16384,32768,65532}){
     int count=Math.max(8,160000/n);fallbacks=0;

@@ -13,3 +13,13 @@ Owner：Codex ｜ 2026-12-13 ｜ integrate-track-20261213 从 0628258ac 快进�
 aadcd80b1 合入 origin/integrate-sead-dead-20261210 的 ab8e07bf7，含 PR #50 的 52969e985bfc。a0abc28b6 按 build/createMcpToSrg/output.tsrg 处理无参 BlockEntity.setChanged 的开发名和 SRG 名，避免注解处理器缺少映射。履带 36 视角回归、离线 reobfJar、sealCores、成品类与注册、ZIP 和 SHA256 检查通过。海猴已覆盖，专服未部署，实机启动与 FPS 待验。
 
 正式包 D:/CodexBuilds/releases/track-a0abc28b6/early-warning-0.1.7.0.jar，SHA256 3ba3353781a66d39386bc00aaf2fe4f5d9501963d0ba7a209bf2d97647bbcedc。同目录 previous-0f4c43814-early-warning-0.1.7.0.jar 用于回退。
+
+## 共享缓冲与履带缓存
+
+海猴 a0abc28b6 已启动。[客户端报告](https://spark.lucko.me/0ddJLZ9ppa) 渲染线程 1168.144 秒，上传 225.048 秒，其中 150.880 秒的栈经过 ShaoLib 的共享缓冲提交，无法推断这段数据全由它生成。保留第三方 flush 顺序。服务器仅有时间窗统计，没有服务端调用栈，未定位运动回跳。
+
+57b502326 为本机 RTX 5060 Laptop GL4.5 大批次复用 4 × 4 MiB 持久映射页，按页插入 fence，忙则原路提交。限原生 ShaderInstance、无光影包、NEW_ENTITY 或 BLOCK、顺序四边形、1 MiB 起且至多 65532 顶点。-Dradaraddon.disableQuadStream=true 可禁用。帧记录追加 quad_stream_calls、quad_stream_bytes、quad_stream_ns 和 quad_stream_busy。替换为显存中转再拷贝的方案在本机变慢，已排除。履带按前后两条环带和完整形状输入缓存，距离仍逐帧计算。
+
+- QuadStreamCheck 实机独立 GL 上下文读回、跨页与 32/36 字节两种布局各 1024 像素校验通过。关闭光栅的合成 32768 顶点中位 522575 到 248525 ns，65532 顶点 906175 到 556087 ns，后者 112 次尝试中有 20 次回退。LWJGL 有 JNI 版本提示。未验整合包实际命中与帧率。
+- check_track_shape.py 与 a0abc28b6 比较 10500 组逐位一致，24 项静态检查、check_track_mesh.py 通过。e6df45467 修复预览时钟，check_track_preview.py 通过。另有 Copycats 预览光照异常，未修改。
+- reobfJar、sealCores、ZIP、Mixins 注册和版本核验通过。D:/CodexBuilds/releases/track-e6df45467/early-warning-0.1.7.0.jar SHA256 145b9b81a18f62c2f92c285db0cc226835125fc13a0b093aa0b57b47c8b87157。同目录 previous-a0abc28b6-early-warning-0.1.7.0.jar 为旧包。海猴仍运行，待退出后校验旧包并覆盖。专服未部署，实机待验。
