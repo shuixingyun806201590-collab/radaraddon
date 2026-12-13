@@ -2,6 +2,7 @@ package com.yourname.radaraddon.campaign.soldier;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.CampaignCitySiege;
+import com.yourname.radaraddon.campaign.CityCorps;
 import com.yourname.radaraddon.campaign.CampaignContestGround;
 import com.yourname.radaraddon.campaign.CampaignIntel;
 import com.yourname.radaraddon.campaign.CampaignKind;
@@ -650,7 +651,7 @@ public final class SiegeInfantry {
         s.setKind(kind);
         if (motor) s.setCustomName(net.minecraft.network.chat.Component.literal("摩托化 · "+MotorSquad.label(i,s.roleId())));
         if (mech) {
-            s.setCustomName(net.minecraft.network.chat.Component.literal("机械化 · "+MechanizedSquad.label(i)));
+            s.setCustomName(net.minecraft.network.chat.Component.literal(CityCorps.MECHANIZED.title+" · "+MechanizedSquad.label(i)));
             if (MechanizedSquad.hasProp(i)) {
                 var offhand=net.minecraft.world.entity.EquipmentSlot.OFFHAND;
                 s.setItemSlot(offhand,new net.minecraft.world.item.ItemStack(SoldierContent.KIT_PROP));
@@ -779,7 +780,7 @@ public final class SiegeInfantry {
     static String squadTest(ServerPlayer player, String action, boolean mech) {
         int testId=mech?MECH_TEST:MOTOR_TEST;
         int size=mech?MechanizedSquad.SIZE:MotorSquad.SIZE;
-        String title=mech?"机械化":"摩托化";
+        String title=mech?CityCorps.MECHANIZED.title:"摩托化";
         String command=mech?"mechanized":"motorized";
         ServerLevel l = player.serverLevel();
         if (l.dimension()!=Level.OVERWORLD || !VS2ReflectionHelper.isLiveMinecraftLevel(l))

@@ -725,7 +725,7 @@ public final class CampaignCitySiege {
         StringBuilder b = new StringBuilder();
         if(motorized(l,slot)&&infantry!=null)b.append("摩托化部队 · 13 人班 · 在场 ").append(infantry.alive(l,slot)).append("/").append(MotorSquad.LIMIT).append("\n");
         if(board.active()==slot && CityCorps.forTown(slot)==CityCorps.MECHANIZED)
-            b.append("机械化部队 · 6 人班 · 在场 ").append(infantry==null?0:infantry.alive(l,slot)).append("/").append(MechanizedSquad.LIMIT).append(" · 存活装甲 ").append(CampaignSiegeTanks.BOARD.liveTanks(slot))
+            b.append(CityCorps.MECHANIZED.title).append(" · 6 人班 · 在场 ").append(infantry==null?0:infantry.alive(l,slot)).append("/").append(MechanizedSquad.LIMIT).append(" · 存活装甲 ").append(CampaignSiegeTanks.BOARD.liveTanks(slot))
              .append(" · 全局上限 ").append(SiegeDirector.TANK_CAP).append("\n");
         if(board.active()==slot)b.append(board.status()).append("\n");
         b.append("§e").append(townName(cd, slot)).append("（城位 ").append(slot).append("）攻城 ").append(Math.round(city.clock) / 60).append(" 分钟")
