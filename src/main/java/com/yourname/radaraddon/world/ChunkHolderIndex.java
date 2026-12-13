@@ -54,8 +54,8 @@ public final class ChunkHolderIndex {
     /** An updateFutures has reached this index (the ChunkHolder half of the mixin is in). */
     private boolean seen;
     private long answers;
-    /** Bumped by every note and every forgotten position: a cached holder list is only valid for one version. */
-    private long version;
+    /** Invalidate on notes that can affect each list, including same-position holder replacement. */
+    private long version, tickingVersion;
     private final ChunkHolderList fullList = new ChunkHolderList();
     private final ChunkHolderList tickingList = new ChunkHolderList();
     /** Diagnostics: holder lists built / handed out again. */
@@ -137,12 +137,19 @@ public final class ChunkHolderIndex {
     }
 
     private synchronized void note(long pos, boolean isFull, boolean isTicking) {
+        // Ticket churn outside both lists cannot change either snapshot. Never skip a live
+        // note: a replacement holder can have exactly the same level and position.
+        if (seen && !isFull && !isTicking && !full.contains(pos) && !ticking.contains(pos)) return;
         seen = true;
         version++;
         if (isFull) full.add(pos);
         else full.remove(pos);
-        if (isTicking) ticking.add(pos);
-        else ticking.remove(pos);
+        if (isTicking) {
+            ticking.add(pos);
+            tickingVersion++;
+        } else if (ticking.remove(pos)) {
+            tickingVersion++;
+        }
     }
 
     /**
@@ -151,8 +158,9 @@ public final class ChunkHolderIndex {
      */
     private Iterable<ChunkHolder> holders(Long2ObjectMap<?> visible, boolean tickingOnly, boolean verify) {
         ChunkHolderList cache = tickingOnly ? tickingList : fullList;
+        long revision = tickingOnly ? tickingVersion : version;
         int size = visible.size();
-        if (reuse && cache.matches(version, visible, size)) {
+        if (reuse && cache.matches(revision, visible, size)) {
             if (!verify) {
                 reused++;
                 return cache.list;
@@ -170,7 +178,7 @@ public final class ChunkHolderIndex {
             return fresh;
         }
         List<ChunkHolder> fresh = build(visible, tickingOnly);
-        if (reuse) cache.set(version, visible, size, fresh);
+        if (reuse) cache.set(revision, visible, size, fresh);
         return fresh;
     }
 
@@ -206,7 +214,7 @@ public final class ChunkHolderIndex {
                 long pos = it.nextLong();
                 if (visible.get(pos) != null) continue;
                 full.remove(pos);
-                ticking.remove(pos);
+                if (ticking.remove(pos)) tickingVersion++;
                 version++;
             }
             absent.clear();

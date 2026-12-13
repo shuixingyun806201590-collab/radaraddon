@@ -129,7 +129,9 @@ public abstract class DistanceManager { protected DistanceManager(Executor a,Exe
     "net/minecraft/server/level/ChunkMap.java": """package net.minecraft.server.level;
 import it.unimi.dsi.fastutil.longs.*; import java.util.*; import net.minecraft.world.level.ChunkPos;
 import com.yourname.radaraddon.world.ChunkHolderIndex; import com.yourname.radaraddon.world.ChunkIndexHost;
-public class ChunkMap implements ChunkIndexHost {
+public class ChunkMap {
+ // Only the runtime subclass has the injected interface. Java 17 rejects a redundant instanceof pattern.
+ public static final class WovenMap extends ChunkMap implements ChunkIndexHost {}
  private final Long2ObjectLinkedOpenHashMap<ChunkHolder> updatingChunkMap=new Long2ObjectLinkedOpenHashMap<>();
  private volatile Long2ObjectLinkedOpenHashMap<ChunkHolder> visibleChunkMap=new Long2ObjectLinkedOpenHashMap<>();
  final Long2ObjectLinkedOpenHashMap<ChunkHolder> pendingUnloads=new Long2ObjectLinkedOpenHashMap<>();
@@ -158,7 +160,7 @@ public class ChunkMap implements ChunkIndexHost {
   pendingUnloads.values().removeIf(h->r.nextInt(4)==0);} }""",
     "net/minecraft/server/level/ServerChunkCache.java": """package net.minecraft.server.level;
 import java.util.*; import net.minecraft.world.level.ChunkPos; import net.minecraft.world.level.chunk.LevelChunk;
-public class ServerChunkCache { public final ChunkMap chunkMap=new ChunkMap(); public final Set<Long> extraLoaded=new HashSet<>(); public int iterated;
+public class ServerChunkCache { public final ChunkMap chunkMap=new ChunkMap.WovenMap(); public final Set<Long> extraLoaded=new HashSet<>(); public int iterated;
  /** vanilla: a LevelChunk only for a holder at a loaded (FULL) level whose chunk is in */
  public LevelChunk getChunkNow(int x,int z){long p=ChunkPos.asLong(x,z);ChunkHolder h=chunkMap.visible(p);
   if(h!=null&&ChunkLevel.fullStatus(h.getTicketLevel()).isOrAfter(FullChunkStatus.FULL)&&h.liveFull())return h.chunk;
