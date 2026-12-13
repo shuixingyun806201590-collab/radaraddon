@@ -4,7 +4,7 @@ import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL45.*;
 import com.yourname.radaraddon.client.perf.*;
 class QuadStreamCheck {
- static ByteBuffer data=ByteBuffer.allocateDirect(4<<20);
+ static ByteBuffer data=ByteBuffer.allocateDirect(8<<20);
  static int vao, normal, ring, fallbacks;
  static long run(QuadStream stream,int vertices,int count){
   glFinish();
@@ -38,7 +38,7 @@ class QuadStreamCheck {
   glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);
   long win=glfwCreateWindow(32,32,"test",0,0);glfwMakeContextCurrent(win);
   org.lwjgl.opengl.GL.createCapabilities();System.out.println(glGetString(GL_RENDERER));
-  try(QuadStream q=new QuadStream(4<<20)){
+  try(QuadStream q=new QuadStream(8<<20)){
    short[] ix=new short[6*16384];
    int j=0;for(int i=0;i<65536;i+=4)for(int k:new int[]{0,1,2,2,3,0})ix[j++]=(short)(i+k);
    int ebo=glCreateBuffers();glNamedBufferData(ebo,ix,GL_STATIC_DRAW);
@@ -59,7 +59,7 @@ class QuadStreamCheck {
    }
    // Verify non-zero base vertices, both strides, and high unsigned-short indices via actual pixels.
    glViewport(0,0,32,32);
-   for(int stride:new int[]{32,36})for(int vertices:new int[]{65532,65536,100000}){
+   for(int stride:new int[]{32,36})for(int vertices:new int[]{65532,65536,100000,150000,232000}){
     int temp=setup(q.buffer(),ebo);
     glVertexAttribPointer(0,3,GL_FLOAT,false,stride,0L);
     ByteBuffer sample=ByteBuffer.allocateDirect(vertices*stride).order(ByteOrder.nativeOrder());
@@ -81,9 +81,9 @@ class QuadStreamCheck {
     if(glGetError()!=0)throw new AssertionError("raster failure");
     glDeleteVertexArrays(temp);
    }
-   System.out.println("Readback and all six 32x32 raster checks passed");
+   System.out.println("Readback and all ten 32x32 raster checks passed");
    glEnable(GL_RASTERIZER_DISCARD);
-   for(int n:new int[]{96,1024,4096,16384,32768,65532,82000,110000}){
+   for(int n:new int[]{96,1024,4096,16384,32768,65532,82000,110000,150000,200000,232000}){
     int count=Math.max(8,160000/n);fallbacks=0;
     long[][] samples=new long[2][11];
     for(int j1=-3;j1<11;j1++)for(int k=0;k<2;k++){

@@ -17,9 +17,22 @@ public final class FrameCostLog {
     private static final AtomicLong longestTick=new AtomicLong();
     private static long tickStart, last, elapsed, worst, blockNs, uploadNs, uploadBytes, streamBytes, streamNs;
     private static int frames,slow,hit,miss,streamDraws,streamBusy,largeStreams;
+    private static int namedMax, streamMax, expandedDraws;
+    private static long uploadPeak, frameUploads, worstUploads;
     private static long lightNs, lightPeak;
     private static int lightQueue, lightYields, pacedFrames, guiFrames;
+    private static final FrameTail tail=new FrameTail();
+    private static long atlasNs,atlasFrame,atlasMax,worstAtlas;
+    private static int skipped;
     private static Object world;
+
+    public static void atlas(long ns){
+        if(last==0)return;
+        atlasNs+=ns;
+        atlasFrame+=ns;
+    }
+    public static void skippedInterpolation(){if(last!=0)skipped++;}
+    private static double tenths(double value){return Math.round(value*10.0)/10.0;}
 
     public static void light(long ns,int size,boolean deferred){
         if(last==0)return;
@@ -46,8 +59,16 @@ public final class FrameCostLog {
     public static void uploaded(long start,int bytes,boolean stream){
         if(start==0)return;
         long ns=System.nanoTime()-start;
-        if(stream){streamDraws++;streamBytes+=bytes;streamNs+=ns;}
-        else {uploadBytes+=bytes;uploadNs+=ns;}
+        frameUploads+=ns;
+        uploadPeak=Math.max(uploadPeak,ns);
+        if(stream){
+            streamDraws++;streamBytes+=bytes;streamNs+=ns;
+            streamMax=Math.max(streamMax,bytes);
+            if(bytes>(4<<20))expandedDraws++;
+        }else{
+            uploadBytes+=bytes;uploadNs+=ns;
+            namedMax=Math.max(namedMax,bytes);
+        }
     }
     public static void largeStream(){if(last!=0)largeStreams++;}
     public static void busy(){if(last!=0)streamBusy++;}
@@ -56,34 +77,55 @@ public final class FrameCostLog {
         if(e.phase!=TickEvent.Phase.START)return;
         Minecraft mc=Minecraft.getInstance();
         FrozenBlockGpu.collect(mc.level==null);
+        boolean playing=mc.level!=null && mc.player!=null && mc.isWindowActive() && !mc.isPaused();
+        AtlasBudget.frame(playing);
         if(OFF)return;
-        if(mc.level==null || mc.player==null || !mc.isWindowActive() || mc.isPaused()){
-            if(last!=0){reset();last=0;world=null;}
+        if(!playing){
+            if(last!=0){finish(true);last=0;world=null;}
             return;
         }
         long now=System.nanoTime();
-        if(world!=mc.level){reset();world=mc.level;last=now;return;}
+        if(world!=mc.level){finish(true);world=mc.level;last=now;return;}
         long delta=now-last;
         last=now;
+        tail.record(delta);
         elapsed+=delta;
         frames++;
         if(mc.screen!=null)guiFrames++;
         if(RenderPacing.stressed())pacedFrames++;
-        worst=Math.max(worst,delta);
+        if(delta>worst){worst=delta;worstUploads=frameUploads;worstAtlas=atlasFrame;}
+        atlasMax=Math.max(atlasMax,atlasFrame);
+        atlasFrame=0;
+        frameUploads=0;
         if(delta>=50_000_000L)slow++;
         bins[(int)Math.min(1000,delta/1_000_000)]++;
-        if(elapsed<10_000_000_000L)return;
-        int p95=0,sum=0;
-        while(p95<1000 && (sum+=bins[p95])*100L<95L*frames)p95++;
-        long tick=longestTick.getAndSet(0);
-        RadarAddonMod.LOGGER.info("[FrameCost] frames={} fps={} p95Ms={} worstMs={} over50={} integratedTickMaxMs={} blockUsPerFrame={} cachedCells={} originalCells={} namedKiB={} namedUs={} streamKiB={} streamUs={} streamDraws={} busy={} largeStreams={} lightUsPerFrame={} lightPeakUs={} lightQueueMax={} lightYields={} pacedFrames={} guiFrames={}",
-                frames,Math.round(frames*1e10/elapsed)/10.0,p95,worst/1_000_000,slow,tick/1_000_000,
-                blockNs/frames/1000,hit,miss,uploadBytes/1024,uploadNs/1000,streamBytes/1024,streamNs/1000,streamDraws,streamBusy,largeStreams,
-                lightNs/frames/1000,lightPeak/1000,lightQueue,lightYields,pacedFrames,guiFrames);
+        if(elapsed>=10_000_000_000L)finish(false);
+    }
+
+    private static void finish(boolean discontinuity){
+        if(frames>0)report();
+        tail.reset(discontinuity);
         reset();
     }
 
+    private static void report(){
+        int p95=0,sum=0;
+        while(p95<1000 && (sum+=bins[p95])*100L<95L*frames)p95++;
+        long tick=longestTick.getAndSet(0);
+        RadarAddonMod.LOGGER.info("[FrameCost] frames={} fps={} p95Ms={} worstMs={} over50={} integratedTickMaxMs={} blockUsPerFrame={} cachedCells={} originalCells={} namedKiB={} namedUs={} streamKiB={} streamUs={} streamDraws={} busy={} largeStreams={} lightUsPerFrame={} lightPeakUs={} lightQueueMax={} lightYields={} pacedFrames={} guiFrames={} namedMaxKiB={} streamMaxKiB={} over4MiB={} uploadPeakUs={} worstFrameUploadUs={} low1={} minSecond={} below70={} worstUs={} atlasUsPerFrame={} atlasPeakUs={} worstFrameAtlasUs={} skippedInterpolations={}",
+                frames,Math.round(frames*1e10/elapsed)/10.0,p95,worst/1_000_000,slow,tick/1_000_000,
+                blockNs/frames/1000,hit,miss,uploadBytes/1024,uploadNs/1000,streamBytes/1024,streamNs/1000,streamDraws,streamBusy,largeStreams,
+                lightNs/frames/1000,lightPeak/1000,lightQueue,lightYields,pacedFrames,guiFrames,
+                namedMax/1024,streamMax/1024,expandedDraws,uploadPeak/1000,worstUploads/1000,
+                tenths(tail.low()),tenths(tail.minimum()),tail.misses(),worst/1000,
+                atlasNs/frames/1000,atlasMax/1000,worstAtlas/1000,skipped);
+    }
+
     private static void reset(){
+        atlasNs=atlasFrame=atlasMax=worstAtlas=0;
+        skipped=0;
+        namedMax=streamMax=expandedDraws=0;
+        uploadPeak=frameUploads=worstUploads=0;
         lightNs=lightPeak=0;
         lightQueue=lightYields=pacedFrames=guiFrames=0;
         Arrays.fill(bins,0);
