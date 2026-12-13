@@ -1,0 +1,7 @@
+{
+  "compileExit": 0,
+  "source": "/workspace/scratch/c4c02b9f52ff/radaraddon-rpg-aps-20261213/src/main/java/com/yourname/radaraddon/bread/fx/BreadCombatEffects.java",
+  "sourceSHA256": "bb4ec76c4b090a0c7447c00fca34d56ba2d613b4251b517e06b1220858b93aec",
+  "dependency": "Actual MC 1.20.1 with actual bundled libs, actual Forge47.2 FakePlayer, verified Forge network signature overlay",
+  "boundary": "VsPhysics signature-only; Forge listener field access and native channel() signature only; not native VS/Forge runtime validation"
+}

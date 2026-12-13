@@ -1,0 +1,4 @@
+Exception in thread "main" java.lang.AssertionError: ordinary RPG impact beyond 32 m must deliver flash/fire/sparks
+	at com.yourname.radaraddon.bread.fx.FeedbackChecks.check(FeedbackChecks.java:35)
+	at com.yourname.radaraddon.bread.fx.FeedbackChecks.ordinary(FeedbackChecks.java:126)
+	at com.yourname.radaraddon.bread.fx.FeedbackChecks.main(FeedbackChecks.java:188)

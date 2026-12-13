@@ -28,8 +28,10 @@ public final class BreadApsContraptionDevice implements WeaponDevice {
         if (!(mount.blockEntity() instanceof BreadApsBlockEntity be)) return;
         ContraptionWeapons.run(mount, () -> {
             BlockState state = mount.state();
-            if (!(state.getBlock() instanceof BreadApsLauncherBlock launcher)
-                    || !state.getValue(BreadApsLauncherBlock.POWERED)) return;
+            if (!(state.getBlock() instanceof BreadApsLauncherBlock launcher)) return;
+            if (!mount.level().isClientSide()) be.syncRoundsIfNeeded();
+            state = mount.state();
+            if (!state.getValue(BreadApsLauncherBlock.POWERED)) return;
             if (mount.level().isClientSide()) {
                 if (launcher.kind() == BreadApsKind.ROTATING) be.turnHead();
             } else {

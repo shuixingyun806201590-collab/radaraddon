@@ -3,7 +3,7 @@
 - 独立审查：本任务 independent_review 会话；实现者不自填审查通过。
 - 构建负责人：本会话尝试容器构建与专项验证；原机发行由现有构建流程完成。
 - 基线：integrate-sead-dead-20261210 @ ab8e07bf7db3ecbc24d4021ddbc3eb640ffa4494。
-- 源码分支：fix/rpg-aps-feedback-20261213；源码提交：施工中，完成后补充。
+- 源码分支：fix/rpg-aps-feedback-20261213；源码提交：待本次推送回填，PR #52。
 
 ## 1. 用户问题与本阶段交付
 portable_rpg_item_2 命中无 APS / 爆反车辆看不到爆炸；命中爆反只掉装甲；APS 拦截反馈少。
@@ -41,4 +41,25 @@ APS 实际有弹但模型显示空仓；VMOD 保存 / 放置后又显示无弹�
 - VMOD 上游 SchematicActionsQueue 先 addAndRegisterBlockEntity 再 load；当前整合包版本另待核对，不把上游实现等同已验用户安装包。
 
 ## 6. 验证与发布
-施工中；未完成整包构建、未生成发行 jar、未部署、未运行用户整合包。
+实现已完成，源码独立审查无阻断；保留全部第4段验收，源码结果与实机待验分别记录。
+
+| 验收 | 源码 / 离线结论 | 仍待原机 |
+|---|---|---|
+| 1–2 命中与拦截反馈 | 768格世界视点粒子；声音沿原范围；ERA纯效果；APS单次收尾。效果80断言，旧源3个真实行为反例失败 | 实际联网、BSL / 雾 / 可见距离、玩家感受 |
+| 3–5 库存和外观 | APS8场景198断言；旧源晚NBT反例失败；176状态映射/38模型引用存在；无库存制造 | 实际VMOD .vschem、VS / Create拆装、用户安装版本 |
+| 6 编译 | 6生产类真实MC1.20.1/Forge47.2 API局部编译通过；独立原生包编码/解码10项通过 | 整包与原生依赖启动 |
+| 7 交付 | PR #52，最终远端blob与合线树待本轮收尾记录 | 原机发行验收 |
+
+真实构建命令 bash gradlew reobfJar --offline 已执行一次：wrapper下载Gradle8.1.1失败，Network is unreachable。未到reobf/seal，未生成新jar、未部署、未运行用户整合包。局部API编译使用已核实Forge声明补丁及明确的Create / 其他服务声明边界，台架使用引擎/容器/网络替身，不冒充实机。
+
+## 7. 实际改动
+6个生产文件：BreadCombatEffects（新增）、BreadRpgTerminal、BreadApsEngage、BreadApsBlockEntity、BreadApsLauncherBlock、BreadApsContraptionDevice。Registry ID、NBT键、协议与伤害数值不变。
+- RPG和APS继续使用原有烟火/碎屑及声音资源，添加一枚短闪光；粒子接收范围768格覆盖现有约600格最大飞行距离，仍受客户端地形/雾/粒子预算影响。
+- 新发送器先排除Forge/TAOV假玩家及无效网络连接，再解析世界视点；去掉该生产保护会重现空指针。
+- 声音按实际世界视点投递，仍使用sound.getRange(volume)和原音量/音调。
+- APS关闭时只处理一次待同步标记；干净100tick无读世界/无新包，模型由真实库存和既有AI租约共同决定。
+- 存量蓝图若Items仍在，放置后按库存校正外观；若原蓝图未含库存（包括VMOD容器开关关闭），不从模型造弹，须重新保存实际装弹原车。
+
+## 8. 证据与独立审查
+目录 tools/ai/rpg_aps_feedback_20261213：aps、effects、api、asset-audit.json、build-attempt。独立会话复跑198+80，并核实原生包10项、Forge/VMOD载入顺序；最终报告将收入本目录。生产哈希全部与API编译、专项和审查版本一致。
+后续原机检查：无防护/ERA/APS三种目标，近距/64/300/600格，步行与坐车；六种APS部分装填后关闭、VMOD保存/重放、射掉一发再保存、重进世界和companion拆装。

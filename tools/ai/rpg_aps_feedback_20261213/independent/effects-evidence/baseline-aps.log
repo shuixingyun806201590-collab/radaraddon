@@ -1,0 +1,4 @@
+Exception in thread "main" java.lang.AssertionError: repeated APS kill must not duplicate feedback or fragments
+	at com.yourname.radaraddon.bread.fx.FeedbackChecks.check(FeedbackChecks.java:35)
+	at com.yourname.radaraddon.bread.fx.FeedbackChecks.aps(FeedbackChecks.java:172)
+	at com.yourname.radaraddon.bread.fx.FeedbackChecks.main(FeedbackChecks.java:190)
