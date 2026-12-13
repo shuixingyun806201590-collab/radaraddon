@@ -4,6 +4,7 @@ Create lifecycle fields and world/BE/network ownership are observable test bound
 not substituted evidence that the real mod binaries or Mixins ran.
 """
 FACADES={
+'com/yourname/radaraddon/bread/block/SingleUsePanel': 'public class SingleUsePanel extends net.minecraft.world.level.block.Block {public SingleUsePanel(){super("era");}}',
 'net/minecraft/world/level/Level': '''
 public class Level {
  public boolean isClientSide,fake,loaded=true,shipLoaded=true;public long time;public int worldReads,worldWrites;

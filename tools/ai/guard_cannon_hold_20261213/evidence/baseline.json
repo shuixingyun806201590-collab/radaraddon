@@ -1,0 +1,52 @@
+{
+  "scope": "Complete N90M cannon and gunnery/solver with an observed native turret-port boundary.\n\nThe unchanged prior cannon regression runs alongside the new waiting-pose cases.\nMinecraft Vec3/BlockPos/NBT are genuine. Native CBC actuation and VS/world observations\nare controlled boundaries; no running game, projectile damage or turret physics is claimed.",
+  "baseline_ref": "a3f8d0dd0bd0a5e89c47ea0bc9c66727b361d3f3",
+  "production_classes": 15,
+  "production_sources": {
+    "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCannon.java": "dcca22fdbff3015c46e504b2239bd7a571cfe775e80d7587a55ad923f6b13bba",
+    "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardGun.java": "a7352bcb249bb2dbf08de9618b30810a3fda67c1e882967fc259e6365970c893",
+    "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardRules.java": "2cdee222ca683e463ca43b904f91eff38d8a78057acd030bd39e8d37cedcb5cb",
+    "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunnery.java": "bdfd793a46c1dcd6c25ed96bdec2e927f14483c3d826f9ab563b4044569e75dd",
+    "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunFrame.java": "3ce932ba2f5834dca93ea068ca2187997e4a798c045cdeee28b528a0fe69303d",
+    "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunSpec.java": "fe983f98c87556f099c167dc71332e12d13376fdfbc0cde2d24ab198e64a5743",
+    "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunHold.java": "d6157a1312a9f390ec47b19a982840771f1f3a60a8331f1566abb19a94c4cd83",
+    "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretPort.java": "c629239def7fb45be51839fbebcd00f1342a254bc7f33b012e7b1cb262a22d65",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTarget.java": "b7ab6728fd26ad35f4356ef88bd7d147d16dca4898986c594b003a2574668254",
+    "src/main/java/com/yourname/radaraddon/firecontrol/FireControlPitchResult.java": "de0bb72e733f9f1da9326e190415ad29efa8c619a40bf59067fb3a98fef03946",
+    "src/main/java/com/yourname/radaraddon/firecontrol/FireControlSimHit.java": "45e14a5599273f5773ef17238e98e936a3f3ac3c0f91ae1efd6d86e74d08fdd4",
+    "src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolution.java": "0f94d25dca1cfc2fdbbb06fefdb8984368570ed241a09ae0e90fb2abb9d634b1",
+    "src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java": "597b467ac87f347e74090dd2471f7d81681f638dc8edc41a324b2d83e90df693",
+    "src/main/java/com/yourname/radaraddon/firecontrol/FireControlWarmEntry.java": "019c6567de0c3a706cd61b8478617a448c4f1cf73bdfa2b0c7c310ab76350823",
+    "src/main/java/com/yourname/radaraddon/firecontrol/FireControlWarmStart.java": "0ee14e784648861d14d8b17a4a13b22ad31efa8ec0380e98edb54d0e1a31c6db"
+  },
+  "results": [
+    {
+      "suite": "GuardCannonChecks",
+      "exit": 0,
+      "output": "GuardCannonChecks: 335 assertions PASS (complete cannon/gunnery/solver; native NBT; controlled external turret port)\n"
+    },
+    {
+      "suite": "GuardCannonHoldChecks",
+      "exit": 1,
+      "output": "FAIL N90M waits at physical nonzero axes and updates muzzle: waiting yaw drifted actual=90.85943669269624 expected=43.0\nFAIL lost contact cancels pending command without homing: waiting reused target/home yaw actual=90.0 expected=35.0\nFAIL full110tick reload continues while waiting and later aim resumes: reload wait yaw homed actual=90.0 expected=-35.0\nFAIL same target reacquisition forces fresh command from actual pitch: resume slewed from stale pitch rather than actual pose\nFAIL manual ownership quiet and physical pose retained on return: return restored a pre-manual yaw actual=90.0 expected=83.0\nPASS legacy T72 hold still homes nose and level\nGuardCannonHoldChecks scenarios=6 assertions=48 failures=5\nException in thread \"main\" java.lang.AssertionError: failed waiting-pose scenarios: 5\n\tat com.yourname.radaraddon.ai.ground.guards.GuardCannonHoldChecks.main(GuardCannonHoldChecks.java:132)\n"
+    }
+  ],
+  "boundaries": {
+    "boundary/net/minecraft/server/level/ServerLevel.java": "19e7e4c644ef14c9cd856adda9bbd960c937a3423af9a019a9bd7420b5e3cee6",
+    "boundary/net/minecraft/world/level/block/state/BlockState.java": "18d2175cb8b119b57e29e16e67f90ac50cef8ba66ec12dfb600644b0b68f0436",
+    "boundary/net/minecraft/world/level/block/entity/BlockEntity.java": "078240b5ee244ba702521b278e06298a3a2f94114e8e9833d5eacae3691d703f",
+    "boundary/net/minecraftforge/registries/ForgeRegistries.java": "68277ae938f7f12af92c39b63355e8ce9aab879df3b6e2bd2e0816f3368a11c9",
+    "boundary/com/verr1/taov/mixinduck/ICannonAccess.java": "88b4a885de2203902e417a0216ed76c9fc111bf63d3947523b87a4a3f446f963",
+    "boundary/com/yourname/radaraddon/ai/ground/body/GroundTaovTurret.java": "ed665903e88f2dd4abdcf601d5bc40c47849cbf857e2129972714c7825ae3717",
+    "boundary/com/yourname/radaraddon/crew/CrewGun.java": "a17bddd37f6263fc7139ebfb60537c33fdda0e6e2e5c7881024a5361d38f8b1c",
+    "boundary/com/yourname/radaraddon/crew/CrewShipScan.java": "cc537561c7cd828256147edb78b84f17db7e30cd7eefcde3bedd7ba04962b0de",
+    "boundary/com/yourname/radaraddon/vs2/VsPhysics.java": "8a6be174d30f7fd7eb76f8ec4642f5528e11488955708471a560fa6080a42b6c",
+    "boundary/com/yourname/radaraddon/world/ExistingBlockEntities.java": "5ad38e57db8d5c30af2eaf67b7f2d365d03f86bdd42c26988b9a08846d947eb6",
+    "boundary/com/yourname/radaraddon/ai/ground/gun/GroundTurretMount.java": "e621b0d81aaf26ea1f003c92904008ae59113e953843fe8db7b24392c467c1f9"
+  },
+  "compile": {
+    "exit": 0,
+    "output": ""
+  },
+  "sources_unchanged": true
+}

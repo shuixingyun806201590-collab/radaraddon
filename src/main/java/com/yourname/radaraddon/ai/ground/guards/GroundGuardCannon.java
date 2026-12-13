@@ -79,7 +79,7 @@ final class GroundGuardCannon implements GroundGuardGun {
         gun.tick();
     }
 
-    public void idle() { if (available() && !manual()) { gun.hold(); gun.tick(); } }
+    public void idle() { if (available() && !manual()) { gun.holdCurrent(); gun.tick(); } }
     public Vec3 muzzle() { double[] p = gun.muzzle(); return p == null ? null : new Vec3(p[0], p[1], p[2]); }
 
     public Vec3[] path() {

@@ -41,7 +41,9 @@ public final class BreadRpgTerminal {
 			return null;
 		}
 		if (hit != null && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
-                && com.yourname.radaraddon.bread.block.SingleUsePanel.consume(level, hit.getBlockPos())) {
+                && (hit instanceof com.yourname.radaraddon.contraption.weapon.ContraptionPanelHit panel
+                    ? com.yourname.radaraddon.contraption.weapon.ContraptionPanels.consume(panel)
+                    : com.yourname.radaraddon.bread.block.SingleUsePanel.consume(level, hit.getBlockPos()))) {
             rocket.discard();
             // The panel absorbs the damaging terminal, not its visible/audible impact.
             effects(level, at);

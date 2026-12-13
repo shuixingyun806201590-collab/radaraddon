@@ -57,3 +57,8 @@ add('net.minecraftforge.event.level.LevelEvent','public class LevelEvent {public
 add('net.minecraftforge.event.server.ServerStoppedEvent','public class ServerStoppedEvent {}')
 add('net.minecraftforge.eventbus.api.SubscribeEvent','public @interface SubscribeEvent {}')
 add('net.minecraftforge.fml.common.Mod','public @interface Mod {public @interface EventBusSubscriber {String modid();Bus bus();public enum Bus {FORGE}}}')
+# New terminal-damage module has its own real-core integration suite; ordinary targeting cases use a healthy vehicle.
+add(G+'guards.GroundGuardCasualties','''public final class GroundGuardCasualties {
+ public static boolean tick(net.minecraft.server.level.ServerLevel l,com.yourname.radaraddon.ai.ground.core.GroundCoreBlockEntity c,String model){return true;}
+ public static void coreUnloaded(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p){}
+}''')

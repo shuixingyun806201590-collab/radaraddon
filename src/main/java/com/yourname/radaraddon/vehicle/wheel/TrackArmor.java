@@ -24,6 +24,7 @@ import net.minecraft.world.phys.Vec3;
  * </ul>
  * CBC 那边经 {@link TrackArmorBridge} 按类名反射调用（外部 Mixin 不硬引本模组实现）。
  * GT-1 R1：巨型履带部件格也算履带格（{@link #isTrack}），{@link #hit} / {@link #heat} 转给 {@link GiantArmor}（整条损伤记在主动轮主块）。
+ * 2026-12-13：RPG 弹头直击另经 {@link #rpgImpact} 接原生损伤；其中 HE 的直击例外不扩大到爆炸波及 / CBC 高爆弹。
  */
 public final class TrackArmor {
 	private TrackArmor() {}
@@ -104,12 +105,25 @@ public final class TrackArmor {
 	 * = 格中心（照旧）。部位照旧按履带板算。
 	 */
 	public static boolean heat(Level level, BlockPos pos, @Nullable Vec3 entry) {
+		return warhead(level, pos, entry, true);
+	}
+
+	/**
+	 * RPG 弹头直接命中（2026-12-13）：HE / HEAT 都按既有破甲的履带板伤害处理，交给原生断带 / 铺链 / 甩带流程；
+	 * {@code heat} 只区分命中效果。不是爆炸波及入口；HE 邻格仍不伤履带。entry 与 {@link #heat} 一样用船坞坐标。
+	 */
+	public static boolean rpgImpact(Level level, BlockPos pos, @Nullable Vec3 entry, boolean heat) {
+		return warhead(level, pos, entry, heat);
+	}
+
+	private static boolean warhead(Level level, BlockPos pos, @Nullable Vec3 entry, boolean heat) {
+		if (level == null || level.isClientSide) return false;
 		BlockState s = level.getBlockState(pos);
-		if (GiantArmor.isGiant(s)) return GiantArmor.heat(level, pos, entry);
+		if (GiantArmor.isGiant(s)) return GiantArmor.rpgImpact(level, pos, entry, heat);
 		if (!isTrack(s) || !(level.getBlockEntity(pos) instanceof TrackBlockEntity t)) return false;
 		Vec3 c = Vec3.atCenterOf(pos);
 		Vec3 at = entry != null && entry.distanceToSqr(c) <= 0.76 ? entry : c;
-		t.applyHit(TrackDamage.BELT, TrackDamage.damage(TrackDamage.HEAT, false, false), at, true);
+		t.applyHit(TrackDamage.BELT, TrackDamage.damage(TrackDamage.HEAT, false, false), at, heat);
 		return true;
 	}
 }

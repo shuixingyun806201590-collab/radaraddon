@@ -1,0 +1,154 @@
+package com.yourname.radaraddon.ai.ground.debris;
+
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
+import net.minecraft.world.phys.Vec3;
+
+/** Bounded, versioned visual snapshot. Reloading it never creates a server block entity or a weapon. */
+public final class TurretDebrisSnapshot {
+    public static final int MAX_PARTS = 4, MAX_BLOCKS = 512, MAX_BYTES = 262144;
+    public static final double MAX_RADIUS = 32;
+    private final List<TurretDebrisPart> parts;
+    private final double[] points;
+    private final double radius;
+    private final CompoundTag encoded;
+
+    public TurretDebrisSnapshot(List<TurretDebrisPart> parts) {
+        if (parts.isEmpty() || parts.size() > MAX_PARTS) throw new IllegalArgumentException("turret part count");
+        this.parts = List.copyOf(parts);
+        int cells = 0;
+        for (TurretDebrisPart part : parts) {
+            validFrame(part);
+            cells += part.cells().size();
+        }
+        if (cells == 0 || cells > MAX_BLOCKS) throw new IllegalArgumentException("turret cell count");
+        points = new double[cells * 24];
+        int i = 0;
+        double r2 = 0;
+        for (TurretDebrisPart part : parts) for (TurretDebrisCell cell : part.cells()) {
+            if (cell.state().isAir() || Math.abs(cell.pos().getX()) > 64 || Math.abs(cell.pos().getY()) > 64
+                    || Math.abs(cell.pos().getZ()) > 64) throw new IllegalArgumentException("turret cell");
+            // Conservative voxel corners: the collision body includes the entire actual barrel and shell.
+            for (int corner = 0; corner < 8; corner++) {
+                Vec3 p = part.point(Vec3.atLowerCornerOf(cell.pos()).add(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1));
+                if (!finite(p) || p.lengthSqr() > MAX_RADIUS * MAX_RADIUS) throw new IllegalArgumentException("turret radius");
+                points[i++] = p.x; points[i++] = p.y; points[i++] = p.z;
+                r2 = Math.max(r2, p.lengthSqr());
+            }
+        }
+        radius = Math.sqrt(r2);
+        encoded = encode();
+        if (bytes(encoded) > MAX_BYTES) throw new IllegalArgumentException("turret snapshot size");
+    }
+
+    public List<TurretDebrisPart> parts() { return parts; }
+    public double[] points() { return points.clone(); }
+    public double radius() { return radius; }
+    public CompoundTag save() { return encoded.copy(); }
+
+    private CompoundTag encode() {
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("Version", 1);
+        ListTag list = new ListTag();
+        for (TurretDebrisPart part : parts) {
+            CompoundTag p = new CompoundTag();
+            p.put("Origin", vector(part.origin())); p.put("X", vector(part.x()));
+            p.put("Y", vector(part.y())); p.put("Z", vector(part.z()));
+            ListTag cells = new ListTag();
+            for (TurretDebrisCell cell : part.cells()) {
+                CompoundTag c = new CompoundTag();
+                c.putLong("Pos", cell.pos().asLong()); c.put("State", NbtUtils.writeBlockState(cell.state()));
+                if (!cell.visual().isEmpty()) c.put("Visual", cell.visual().copy());
+                cells.add(c);
+            }
+            p.put("Cells", cells); list.add(p);
+        }
+        tag.put("Parts", list);
+        return tag;
+    }
+
+    public static TurretDebrisSnapshot read(CompoundTag tag) {
+        if (tag == null || tag.getInt("Version") != 1 || bytes(tag) > MAX_BYTES) throw new IllegalArgumentException("turret snapshot format");
+        ListTag list = tag.getList("Parts", Tag.TAG_COMPOUND);
+        if (list.isEmpty() || list.size() > MAX_PARTS) throw new IllegalArgumentException("turret part count");
+        List<TurretDebrisPart> parts = new ArrayList<>();
+        int count = 0;
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag p = list.getCompound(i);
+            ListTag cells = p.getList("Cells", Tag.TAG_COMPOUND);
+            count += cells.size();
+            if (count > MAX_BLOCKS) throw new IllegalArgumentException("turret cell count");
+            List<TurretDebrisCell> data = new ArrayList<>();
+            for (int j = 0; j < cells.size(); j++) {
+                CompoundTag c = cells.getCompound(j);
+                data.add(new TurretDebrisCell(BlockPos.of(c.getLong("Pos")),
+                        NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), c.getCompound("State")), c.getCompound("Visual")));
+            }
+            parts.add(new TurretDebrisPart(vector(p, "Origin"), vector(p, "X"), vector(p, "Y"), vector(p, "Z"), data));
+        }
+        return new TurretDebrisSnapshot(parts);
+    }
+
+    /** Explicit visual fields only. Item stacks, ForgeCaps, weapon state and storage never enter a wreck. */
+    public static CompoundTag visualOnly(CompoundTag source) {
+        CompoundTag result = new CompoundTag();
+        if (source == null) return result;
+        for (String key : new String[]{"id", "Material", "material_data", "EnableCT", "Connections", "Welds", "Facing",
+                "OpenProgress", "OpenDirection", "HmgYaw", "HmgPitch", "aps_yaw", "aps_yaw_t"}) {
+            Tag value = source.get(key);
+            if (value != null) result.put(key, value.copy());
+        }
+        if(result.contains("material_data",Tag.TAG_COMPOUND)) {
+            CompoundTag materials=result.getCompound("material_data");
+            for(String key:List.copyOf(materials.getAllKeys())) {
+                CompoundTag old=materials.getCompound(key),clean=new CompoundTag();
+                if(old.contains("material",Tag.TAG_COMPOUND))clean.put("material",old.getCompound("material").copy());
+                clean.putBoolean("enableCT",old.getBoolean("enableCT"));
+                materials.put(key,clean);
+            }
+        }
+        // Copycats' consumedItem is unnecessary for material rendering and is deliberately absent.
+        return result;
+    }
+
+    private static void validFrame(TurretDebrisPart p) {
+        if (!finite(p.origin()) || !finite(p.x()) || !finite(p.y()) || !finite(p.z()) || p.cells().isEmpty())
+            throw new IllegalArgumentException("turret frame");
+        for (Vec3 axis : List.of(p.x(), p.y(), p.z())) if (axis.length() < .25 || axis.length() > 4)
+            throw new IllegalArgumentException("turret scale");
+        Vec3 x = p.x().normalize(), y = p.y().normalize(), z = p.z().normalize();
+        if (Math.abs(x.dot(y)) > .001 || Math.abs(x.dot(z)) > .001 || Math.abs(y.dot(z)) > .001 || x.cross(y).dot(z) < .999)
+            throw new IllegalArgumentException("turret non-rigid frame");
+    }
+
+    public static boolean finite(Vec3 p) { return p != null && Double.isFinite(p.x) && Double.isFinite(p.y) && Double.isFinite(p.z); }
+    private static ListTag vector(Vec3 p) {
+        ListTag t = new ListTag(); t.add(DoubleTag.valueOf(p.x)); t.add(DoubleTag.valueOf(p.y)); t.add(DoubleTag.valueOf(p.z)); return t;
+    }
+    private static Vec3 vector(CompoundTag t, String key) {
+        ListTag v = t.getList(key, Tag.TAG_DOUBLE);
+        if (v.size() != 3) throw new IllegalArgumentException("turret vector");
+        return new Vec3(v.getDouble(0), v.getDouble(1), v.getDouble(2));
+    }
+    private static int bytes(CompoundTag tag) {
+        // StringTag.write logs/empties an overlong UTF string instead of propagating its exception; check the
+        // native in-memory size first as well, so malformed visual NBT cannot evade the payload bound that way.
+        if(tag.sizeInBytes()>MAX_BYTES)return MAX_BYTES+1;
+        try {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            NbtIo.write(tag, new DataOutputStream(bytes));
+            return bytes.size();
+        } catch (IOException e) { throw new IllegalArgumentException("turret snapshot serialization", e); }
+    }
+}

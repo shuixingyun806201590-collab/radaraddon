@@ -1,0 +1,19 @@
+{
+  "baseline_ref": "9cb522697f991731edfbb631b792a9d679ee3e13",
+  "production_files": {
+    "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgBlockBreak.java": "d2a776c122a79925ea70776bb0cd110a4b7f21fa3937e4ebdd8eeddb2d3d90c2",
+    "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackArmor.java": "9696cfecaaea640beec8c06c83c48eecb9ca13c262edce229f9803f4602c1419",
+    "src/main/java/com/yourname/radaraddon/vehicle/wheel/GiantArmor.java": "33699f57afa9a2f08f33b0c85d967631af0a6f72ef45f4e7adaf7ba1da087fa1"
+  },
+  "native_production_class_count": 42,
+  "behavior": "RESULT scenarios=23 assertions=720 failures=0",
+  "negative_control": [
+    "RESULT scenarios=23 assertions=72 failures=17",
+    "Exception in thread \"main\" java.lang.AssertionError: 17 scenarios failed",
+    "\tat com.yourname.radaraddon.vehicle.wheel.RpgTrackChecks.main(RpgTrackChecks.java:404)"
+  ],
+  "negative_control_exit": 1,
+  "api_compile_exit": 0,
+  "sources_unchanged": true,
+  "boundaries": "Complete production track BE, plates and unwind; genuine MC geometry/NBT; controlled world/Create base/VS pose/terrain/FX/entity registration. Giant master and critical-death implementation observed as call boundaries. No in-game, native physics body, renderer, network, or ForgeGradle validation."
+}

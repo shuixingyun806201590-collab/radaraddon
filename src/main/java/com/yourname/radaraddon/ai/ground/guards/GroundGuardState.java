@@ -6,6 +6,8 @@ import com.yourname.radaraddon.ai.ground.core.GroundCoreBlockEntity;
 import com.yourname.radaraddon.ai.ground.ifv.GroundIfvFireGate;
 import com.yourname.radaraddon.ai.ground.ifv.GroundIfvTarget;
 import com.yourname.radaraddon.ai.ground.secondary.GroundGuardDevices;
+import java.util.HashSet;
+import java.util.Set;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
@@ -20,13 +22,13 @@ final class GroundGuardState {
     final GroundOpticalSight sight;
     final GroundIfvFireGate gate = new GroundIfvFireGate();
     final GroundIfvTarget[] candidates = new GroundIfvTarget[GroundGuardRules.SCAN_INTERVAL * 8];
+    final Set<String> scanChecked = new HashSet<>();
     GroundGuardGun gun;
     GroundIfvTarget target;
     Vec3 center;
     long lastTick = Long.MIN_VALUE, nextScan, nextFind, shots;
     long unsolvedSince = Long.MIN_VALUE, rejectUntil;
     String rejectedKey;
-    int scanCursor;
     String status = "等待车体与炮塔";
 
     GroundGuardState(ServerLevel level, long shipId, GroundCoreBlockEntity core, String model, long now) {
@@ -38,6 +40,7 @@ final class GroundGuardState {
     }
 
     void clear(String why) { target = null; gate.clear(); unsolvedSince = Long.MIN_VALUE; status = why; }
+    void searchNow(long now, String why) { clear(why); scanChecked.clear(); nextScan = now; }
     void release(String why) {
         clear(why);
         if (gun != null) gun.release();

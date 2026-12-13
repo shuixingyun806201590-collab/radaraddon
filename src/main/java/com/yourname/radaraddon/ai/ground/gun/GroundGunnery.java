@@ -54,6 +54,8 @@ public final class GroundGunnery {
 	private boolean loadedCached;
 
 	private boolean hasTarget;
+	/** Explicit waiting mode for controllers that must keep the gun's physical pose between contacts. */
+	private boolean holdingCurrent;
 	private final double[] tPos = new double[3];
 	private final double[] tVel = new double[3];
 	private double tRadius = DEFAULT_RADIUS;
@@ -142,6 +144,10 @@ public final class GroundGunnery {
 			hold();
 			return;
 		}
+		if (holdingCurrent) {
+			holdingCurrent = false;
+			resetCommand();
+		}
 		boolean jump = !hasTarget || sq(worldPos[0] - tPos[0], worldPos[1] - tPos[1], worldPos[2] - tPos[2]) > 25.0;
 		System.arraycopy(worldPos, 0, tPos, 0, 3);
 		if (velMps != null) {
@@ -160,9 +166,28 @@ public final class GroundGunnery {
 
 	/** No target: turret back to the travel position (nose, level). */
 	public void hold() {
+		holdingCurrent = false;
 		hasTarget = false;
 		solOk = false;
 		stable = 0;
+	}
+
+	/** No target: stop at the physical local pose while frame updates and the existing reload cycle continue.
+	 * Unlike {@link #hold}, this does not send the turret to its travel position or preserve a stale target command.
+	 */
+	public void holdCurrent() {
+		if (!holdingCurrent) resetCommand();
+		holdingCurrent = true;
+		hasTarget = false;
+		solOk = false;
+		stable = 0;
+		nextSolve = Long.MIN_VALUE;
+	}
+
+	private void resetCommand() {
+		cmdInit = false;
+		sentYaw = sentPitch = Double.NaN;
+		sentAt = Long.MIN_VALUE;
 	}
 
 	/** Loaded, solved, on target for {@link #STABLE_TICKS} ticks, hull steady. */
@@ -313,6 +338,27 @@ public final class GroundGunnery {
 		double[] spawn = GroundGunFrame.add(trunnion, cur, spec.spawnOffset);
 		System.arraycopy(spawn, 0, muzzle, 0, 3);
 		muzzleOk = true;
+		if (!hasTarget && holdingCurrent) {
+			// Waiting is local to the real mount. Applying the stabilizer's hull prediction here would gradually turn
+			// a stationary waiting gun; using the previous command would continue slewing toward the lost contact.
+			double yaw = port.gunYawLocal(), pitch = port.gunPitchLocal();
+			if (!Double.isFinite(yaw) || !Double.isFinite(pitch)) {
+				barrelHeading = Double.NaN;
+				aimErr = 180.0;
+				muzzleOk = false;
+				stable = 0;
+				return;
+			}
+			cmdPitch = pitch;
+			cmdInit = true;
+			System.arraycopy(cur, 0, want, 0, 3);
+			send(now, yaw, pitch);
+			barrelHeading = Math.hypot(cur[0], cur[2]) > 1.0e-6 ? Math.atan2(cur[0], cur[2]) : Double.NaN;
+			aimErr = 0.0;
+			limit = null;
+			stable = 0;
+			return;
+		}
 		double[] wantDir;
 		if (hasTarget) {
 			double dt = (now - tSet) / 20.0;

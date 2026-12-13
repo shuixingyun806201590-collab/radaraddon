@@ -1,0 +1,65 @@
+{
+  "scope": "Pinned official source and user TAOV decompilation references; not edited CBC jar/runtime validation",
+  "sources": [
+    {
+      "key": "taov-companion",
+      "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+      "ref": "36b8bfeab652ae9c6427ce4d2d2d989962125d71",
+      "path": "docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/blocks/cannon_companion/CannonCompanionBlockEntity.java",
+      "sha": "eb842effdeb8906c2f596d392b159738c095361b",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/36b8bfeab652ae9c6427ce4d2d2d989962125d71/docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/blocks/cannon_companion/CannonCompanionBlockEntity.java",
+      "localReference": "/workspace/scratch/b77c4cd2036e/turret-chain-reference/docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/blocks/cannon_companion/CannonCompanionBlockEntity.java",
+      "localGitBlob": "eb842effdeb8906c2f596d392b159738c095361b",
+      "exactArchiveMatch": true,
+      "archiveDifference": "none"
+    },
+    {
+      "key": "taov-cannon-mixin",
+      "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+      "ref": "36b8bfeab652ae9c6427ce4d2d2d989962125d71",
+      "path": "docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/mixin/MixinCannonMountBlockEntity.java",
+      "sha": "be6b0894e9af633b07e6800df1676e16be095cc6",
+      "url": "https://github.com/shuixingyun806201590-collab/radaraddon/blob/36b8bfeab652ae9c6427ce4d2d2d989962125d71/docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/mixin/MixinCannonMountBlockEntity.java",
+      "localReference": "/workspace/scratch/b77c4cd2036e/turret-chain-reference/docs/ai/reference/decompiled/taov-0.7.21/src/com/verr1/taov/mixin/MixinCannonMountBlockEntity.java",
+      "localGitBlob": "be6b0894e9af633b07e6800df1676e16be095cc6",
+      "exactArchiveMatch": true,
+      "archiveDifference": "none"
+    },
+    {
+      "key": "cbc-mount",
+      "repository_full_name": "Cannoneers-of-Create/CreateBigCannons",
+      "ref": "ee4b636780aaf4d28478f9b6580c9d3eaa4dfaea",
+      "path": "src/main/java/rbasamoyai/createbigcannons/cannon_control/cannon_mount/CannonMountBlockEntity.java",
+      "sha": "918c338cf6d38892ce35a2748f7b69213f150870",
+      "url": "https://github.com/Cannoneers-of-Create/CreateBigCannons/blob/ee4b636780aaf4d28478f9b6580c9d3eaa4dfaea/src/main/java/rbasamoyai/createbigcannons/cannon_control/cannon_mount/CannonMountBlockEntity.java",
+      "localReference": "/workspace/scratch/b77c4cd2036e/turret-chain-reference/upstream/Cannoneers-of-Create/CreateBigCannons/src/main/java/rbasamoyai/createbigcannons/cannon_control/cannon_mount/CannonMountBlockEntity.java",
+      "localGitBlob": "7be168e14d2ca6f60e072cb6dd3e799c39eda776",
+      "exactArchiveMatch": false,
+      "archiveDifference": "extra terminal newline only (fresh pinned source diff verified)"
+    },
+    {
+      "key": "create-entity",
+      "repository_full_name": "Creators-of-Create/Create",
+      "ref": "d39f89983a6c36dcacda6635c2094c826703ed49",
+      "path": "src/main/java/com/simibubi/create/content/contraptions/AbstractContraptionEntity.java",
+      "sha": "e9ffc950eb5a21b2ddceffefaa124897ca87fa81",
+      "url": "https://github.com/Creators-of-Create/Create/blob/d39f89983a6c36dcacda6635c2094c826703ed49/src/main/java/com/simibubi/create/content/contraptions/AbstractContraptionEntity.java",
+      "localReference": "/workspace/scratch/b77c4cd2036e/turret-chain-reference/upstream/Creators-of-Create/Create/src/main/java/com/simibubi/create/content/contraptions/AbstractContraptionEntity.java",
+      "localGitBlob": "d2313d9ba5c0788bcd9a1992752871f95cf63d45",
+      "exactArchiveMatch": false,
+      "archiveDifference": "extra terminal newline only (fresh pinned source diff verified)"
+    },
+    {
+      "key": "create-render",
+      "repository_full_name": "Creators-of-Create/Create",
+      "ref": "d39f89983a6c36dcacda6635c2094c826703ed49",
+      "path": "src/main/java/com/simibubi/create/content/contraptions/render/ContraptionRenderDispatcher.java",
+      "sha": "eb41e43f58da1bf7bc14e5f21d3611d09c9e9360",
+      "url": "https://github.com/Creators-of-Create/Create/blob/d39f89983a6c36dcacda6635c2094c826703ed49/src/main/java/com/simibubi/create/content/contraptions/render/ContraptionRenderDispatcher.java",
+      "localReference": "/workspace/scratch/b77c4cd2036e/turret-chain-reference/upstream/Creators-of-Create/Create/src/main/java/com/simibubi/create/content/contraptions/render/ContraptionRenderDispatcher.java",
+      "localGitBlob": "60ec699983ffe239f1daccfe6749921413e693f2",
+      "exactArchiveMatch": false,
+      "archiveDifference": "extra terminal newline only (fresh pinned source diff verified)"
+    }
+  ]
+}

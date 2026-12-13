@@ -155,6 +155,7 @@ public class MixinPartialBlockDamageManager {
                 return;
             }
         } catch (Throwable ignored) {}
+        if (added > 0 && level instanceof ServerLevel server && state != null) radar$guardCoreHit(server, pos, state);
         // TR-4 兜底：履带格不攒 CBC 裂纹（穿甲在弹丸命中处已按履带耐久算，爆炸不伤履带）；按注册名判，不硬引本模组实现
         if (state != null && radar$isTrack(state)) {
             cir.setReturnValue(false);
@@ -167,5 +168,33 @@ public class MixinPartialBlockDamageManager {
         }
         if (state == null || !state.is(RadarAddonMod.AMMO_MAGAZINE.get())) return;
         com.yourname.radaraddon.magazine.MagazineBreakCause.markAp(pos);
+    }
+
+    @org.spongepowered.asm.mixin.Unique private static java.lang.reflect.Method radar$guardHit;
+    @org.spongepowered.asm.mixin.Unique private static boolean radar$guardLooked, radar$guardWarned;
+
+    /** A damaged core is fatal even when this partial-damage contribution did not remove its block. */
+    @org.spongepowered.asm.mixin.Unique
+    private static void radar$guardCoreHit(ServerLevel level, BlockPos pos, BlockState state) {
+        String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+        if (!"radaraddon:ground_ai_core".equals(id) && !"taov_core:ai_manager".equals(id)
+                && !"taov_core:ai_schematic".equals(id) && !"vscontrolcraft:ai_manager".equals(id)
+                && !"vscontrolcraft:ai_schematic".equals(id)) return;
+        try {
+            if (!radar$guardLooked) {
+                radar$guardLooked = true;
+                Object mod = net.minecraftforge.fml.ModList.get().getModContainerById("radaraddon")
+                        .map(net.minecraftforge.fml.ModContainer::getMod).orElse(null);
+                ClassLoader cl = mod == null ? Thread.currentThread().getContextClassLoader() : mod.getClass().getClassLoader();
+                radar$guardHit = Class.forName("com.yourname.radaraddon.ai.ground.guards.GroundGuardCasualties", true, cl)
+                        .getMethod("hit", ServerLevel.class, BlockPos.class);
+            }
+            if (radar$guardHit != null) radar$guardHit.invoke(null, level, pos);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException error) {
+            if (!radar$guardWarned) {
+                radar$guardWarned = true;
+                org.slf4j.LoggerFactory.getLogger("radaraddon").warn("Guard CBC core-hit hook failed", error);
+            }
+        }
     }
 }

@@ -1,0 +1,10 @@
+{
+  "exit": 1,
+  "partial_snapshot": true,
+  "known_baseline_issues": [
+    "Existing handoff and experience index exceed their limits",
+    "Partial checkout does not contain every linked task, lesson or existing ai-sense checker"
+  ],
+  "new_documents": "Check changed-task/lesson links separately after all suite READMEs land",
+  "log": "workspace-check.log"
+}

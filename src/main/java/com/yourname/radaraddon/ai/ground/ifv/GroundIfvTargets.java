@@ -74,6 +74,18 @@ public final class GroundIfvTargets {
      * A hull occupied by several players, or also supplied by a provider, appears once. No fake-player pilots are candidates.
      */
     public static int gather(ServerLevel level, long ownShipId, Vec3 center, double reach, GroundIfvTarget[] out) {
+        return gather(level, ownShipId, center, reach, out, false);
+    }
+
+    /** Guard handoff scans all native infantry buckets within the same fixed entity budget.
+     * The resulting candidates are ordered by distance from the hull; no terrain is loaded.
+     */
+    public static int gatherNearest(ServerLevel level, long ownShipId, Vec3 center, double reach, GroundIfvTarget[] out) {
+        return gather(level, ownShipId, center, reach, out, true);
+    }
+
+    private static int gather(ServerLevel level, long ownShipId, Vec3 center, double reach,
+            GroundIfvTarget[] out, boolean allInfantryBuckets) {
         if (out == null) return 0;
         int cap = Math.min(MAX_CANDIDATES, out.length);
         Arrays.fill(out, 0, cap, null);
@@ -94,8 +106,11 @@ public final class GroundIfvTargets {
         state.playerCursor = size == 0 ? 0 : (start + checks) % size;
         AABB infantryArea = new AABB(center.x - reach, center.y - reach, center.z - reach,
                 center.x + reach, center.y + reach, center.z + reach);
-        int infantryBucket = Math.floorMod(Math.floorDiv(level.getGameTime(), 4L) + ownShipId, GroundIfvInfantry.SENSE_BUCKETS);
+        int infantryBucket = allInfantryBuckets ? -1
+                : Math.floorMod(Math.floorDiv(level.getGameTime(), 4L) + ownShipId, GroundIfvInfantry.SENSE_BUCKETS);
+        int infantryChecks = 0;
         for (SoldierMob soldier : GroundIfvInfantry.nearby(level, infantryArea, infantryBucket)) {
+            if (infantryChecks++ >= GroundIfvInfantry.MAX_CHECKS) break;
             count = offer(out, count, cap, infantry(level, ownShipId, ownOwner, soldier, center, reach), center);
         }
         for (String id : state.order) {

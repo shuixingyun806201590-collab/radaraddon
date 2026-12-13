@@ -42,6 +42,8 @@ public final class CampaignBodies {
     /** Hulls inside TAOV's AIPool.discard right now: a kill settled from there must not discard/delete the same hull again (next schedule tick does). */
     static final Set<Long> DISCARDING=java.util.concurrent.ConcurrentHashMap.newKeySet();
     static boolean discarding(long id){return DISCARDING.contains(id);}
+    /** Damage hooks must ignore both a pool callback and the campaign's administrative hull teardown. */
+    public static boolean isRetiring(long id){return TEARDOWN.contains(id)||DISCARDING.contains(id);}
     /**
      * Called from TAOV's AIPool.discard (mixin). Never blocks (blocking left pooled hulls "live" underground holding every live slot):
      * the hull goes back to TAOV and the unit returns to the virtual layer at a sane altitude, with a spawn backoff so a repeated pooling

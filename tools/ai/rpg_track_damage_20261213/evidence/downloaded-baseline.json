@@ -1,0 +1,387 @@
+[
+  {
+    "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgBlockBreak.java",
+    "upstream_blob": "807b3917a2d1c60ca400d8d3409256c40493f370",
+    "upstream_sha256": "b79b2c6489fd920f66ac41bc739783f50812b454f84d642b2a74f09df66d5362",
+    "local_blob_at_read": "807b3917a2d1c60ca400d8d3409256c40493f370",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/bread/rpg/BreadRpgBlockBreak.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgCollision.java",
+    "upstream_blob": "efd2464118250d9fff502613f6a6fff25486b430",
+    "upstream_sha256": "860c8dc28949f87dd48a1cbef8bc90f5753eb3b54451a71a9c86a9a92689ab0f",
+    "local_blob_at_read": "efd2464118250d9fff502613f6a6fff25486b430",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/bread/rpg/BreadRpgCollision.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgTerminal.java",
+    "upstream_blob": "cd20f2550ae8f130b01048b1d9a23356df061b21",
+    "upstream_sha256": "fd4eff324e1881ce5db8eddd2819ceccb85be1d792f33a6fed24b389ebd8d2ac",
+    "local_blob_at_read": "cd20f2550ae8f130b01048b1d9a23356df061b21",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/bread/rpg/BreadRpgTerminal.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgFlight.java",
+    "upstream_blob": "aa5922423d679805efeb9766316ee11ae30ffa52",
+    "upstream_sha256": "20419a220ce243cd3fd18015887818962070320236d4360ff6cfd962e78b9651",
+    "local_blob_at_read": "aa5922423d679805efeb9766316ee11ae30ffa52",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/bread/rpg/BreadRpgFlight.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgCell.java",
+    "upstream_blob": "48eac359f90abd3773b84fe9f3bfc65021a99f81",
+    "upstream_sha256": "212f105c070d75914e510b7fd4dfc760c0b1bc2800a5446f4136ed398c690c32",
+    "local_blob_at_read": "48eac359f90abd3773b84fe9f3bfc65021a99f81",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/bread/rpg/BreadRpgCell.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackDamage.java",
+    "upstream_blob": "41ce40e92df46d602a6b60d302c15e24e9ecb6e0",
+    "upstream_sha256": "c3d0fe48df57d77d02782a42a8604d93c2bc8347e1b9e2d14490351ffc7a8746",
+    "local_blob_at_read": "41ce40e92df46d602a6b60d302c15e24e9ecb6e0",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackDamage.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackArmorBridge.java",
+    "upstream_blob": "cd85a7ea2128df590841270427e511fbf5aa7602",
+    "upstream_sha256": "cfa6fcc47d3ddb33d195c345f9f3d173ce8a97def106cf91aed8bb84fe69541c",
+    "local_blob_at_read": "cd85a7ea2128df590841270427e511fbf5aa7602",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackArmorBridge.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackShellScope.java",
+    "upstream_blob": "592def946e2e7f0a025441898dec024580b27123",
+    "upstream_sha256": "a5bb1f3f5ccb4e8d4e44c30169369f24a1019243dc9b341f77c7eacf33aea4ae",
+    "local_blob_at_read": "592def946e2e7f0a025441898dec024580b27123",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackShellScope.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackWheelKick.java",
+    "upstream_blob": "d0115d7cf6b8bacf776f3244d7135f77af844ed4",
+    "upstream_sha256": "9d6fa4195e374fab4033d799da0c1d6fa8ca214a400e618d9d10e85ddc13e2c0",
+    "local_blob_at_read": "d0115d7cf6b8bacf776f3244d7135f77af844ed4",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackWheelKick.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackExplosionGuard.java",
+    "upstream_blob": "44ab8d9f5b1168f9af892a8d84ef011803eae06f",
+    "upstream_sha256": "b5747aebe290c20c827c704f2cda28917c0283c065986c9dbe2121a2c68b2886",
+    "local_blob_at_read": "44ab8d9f5b1168f9af892a8d84ef011803eae06f",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackExplosionGuard.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackDamageFx.java",
+    "upstream_blob": "9947df912c65edbd0103bf9cfe5a871dbc2c55f8",
+    "upstream_sha256": "82c4b49ac02fa08f5d479fa66466b0785d5abb1d874f8e85f3801bff2dcee086",
+    "local_blob_at_read": "9947df912c65edbd0103bf9cfe5a871dbc2c55f8",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackDamageFx.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackArmor.java",
+    "upstream_blob": "c23d3335f2cec15687c511dc88f18d162d886bba",
+    "upstream_sha256": "76c26c9f329bef46085b0e8e4cd9bcf32a0c4d807009079a9d43a53b82b5e91e",
+    "local_blob_at_read": "c23d3335f2cec15687c511dc88f18d162d886bba",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackArmor.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackBlockEntity.java",
+    "upstream_blob": "8347e9c43dd28c0b394bec022b52d53f98602324",
+    "upstream_sha256": "ef4293577290e9cdf083ee9bb3d505decbac2fb3890c5743294f0794a2f662ba",
+    "local_blob_at_read": "8347e9c43dd28c0b394bec022b52d53f98602324",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackBlockEntity.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackBlock.java",
+    "upstream_blob": "169a9eddec2125a3c401488db0d21234536ac5fd",
+    "upstream_sha256": "d9b57bf80655efa4fb2f8a9e92446e0adacefefeb1181c1f05e0c3b1c2db4045",
+    "local_blob_at_read": "169a9eddec2125a3c401488db0d21234536ac5fd",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackBlock.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/WheelKind.java",
+    "upstream_blob": "e16955a9d872616a1103f8014c74fb301ec49e82",
+    "upstream_sha256": "ff889a1388cf538d98a58093c1dd8cd69956dd6631360f29f0086fd263bca688",
+    "local_blob_at_read": "e16955a9d872616a1103f8014c74fb301ec49e82",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/WheelKind.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackRowWatch.java",
+    "upstream_blob": "c7eb8fa5cfb64308b7041f8032955ec7bef0f9e4",
+    "upstream_sha256": "03349da1313c556dfb2d990d4888df596916f7e749eb5942e840a8ff136fad1d",
+    "local_blob_at_read": "c7eb8fa5cfb64308b7041f8032955ec7bef0f9e4",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackRowWatch.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackUnwind.java",
+    "upstream_blob": "1ea61f06b29b48a887113eeb235a9d5ba8aeba22",
+    "upstream_sha256": "e2f1d55cfcaccf39ceccf09d46c50eb3f4e25d783a258d6f0426471839b4a579",
+    "local_blob_at_read": "1ea61f06b29b48a887113eeb235a9d5ba8aeba22",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackUnwind.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackPose.java",
+    "upstream_blob": "6e95a13a882b998123010fd6833ba81b33512f34",
+    "upstream_sha256": "786d9abf19af90716e036da549e54a6c40babcc4366cd5fd7dcf27b223093b6d",
+    "local_blob_at_read": "6e95a13a882b998123010fd6833ba81b33512f34",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackPose.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackLoop.java",
+    "upstream_blob": "aecd91d8059f1753eb385b5926a4afeea1dae5dd",
+    "upstream_sha256": "8b7659cf00ffbee69dedcb9380c9f36106f7a164a843222b8863ba3771beb2c5",
+    "local_blob_at_read": "aecd91d8059f1753eb385b5926a4afeea1dae5dd",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackLoop.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackPlates.java",
+    "upstream_blob": "fca1f7117bd99cbaff14b71056e707c77468648e",
+    "upstream_sha256": "3d5053ed510c5fae648de8ff4cd49fb406f5ebc5e9f5baccd82f4c3db9a8145f",
+    "local_blob_at_read": "fca1f7117bd99cbaff14b71056e707c77468648e",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackPlates.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackChain.java",
+    "upstream_blob": "e27eb6fb350c269ff164094adc87db3767af00d0",
+    "upstream_sha256": "04d383cf380a1da6a9a92b0655cd137cc4efe5322d73d1a58e6cc09ca8a0c834",
+    "local_blob_at_read": "e27eb6fb350c269ff164094adc87db3767af00d0",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackChain.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackChainLayer.java",
+    "upstream_blob": "f980b8fdea6e43a31ff0f61397d2055dd5e27f5b",
+    "upstream_sha256": "2d519656ecf3651cef594dbc686e7d85044ef4798680bb980c2941292e85b90b",
+    "local_blob_at_read": "f980b8fdea6e43a31ff0f61397d2055dd5e27f5b",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackChainLayer.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackChainProbe.java",
+    "upstream_blob": "5f9f125a23f7132e0410b014af1bf87d9168ad56",
+    "upstream_sha256": "b65db9086f9abc5ec2ce3ea23fd8b4170db8a196e3cf3bae045b37ad53c78b84",
+    "local_blob_at_read": "5f9f125a23f7132e0410b014af1bf87d9168ad56",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackChainProbe.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackChainPbd.java",
+    "upstream_blob": "c2a3087ba9e05037df3118af3557cb9d97f9c875",
+    "upstream_sha256": "6a93d5937527d87de7d9e396d70422597d39e9274f7c75a11a7a6d04022443ef",
+    "local_blob_at_read": "c2a3087ba9e05037df3118af3557cb9d97f9c875",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackChainPbd.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackShoeChain.java",
+    "upstream_blob": "601c07d67e7cbee2f90e395217962470e13f10ae",
+    "upstream_sha256": "58ece155b24f3405d441bcee94d9aed8e0ab886d2b288f8e964b3028d454ba74",
+    "local_blob_at_read": "601c07d67e7cbee2f90e395217962470e13f10ae",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackShoeChain.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackPegTrial.java",
+    "upstream_blob": "c110dc716703b43c6709512532660f365222b463",
+    "upstream_sha256": "b7d5210b3a1bc81c52658263bf17ef5f372f53f2a633469a9f5c0fb2444aa50e",
+    "local_blob_at_read": "c110dc716703b43c6709512532660f365222b463",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackPegTrial.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackBogie.java",
+    "upstream_blob": "931c61a3c82b1b7ec1fb9ba6d4edd01565f0e0db",
+    "upstream_sha256": "8e17824263a7750789d7d28b371b2aefb69ca9a44162da1ad1a78d48984af5a9",
+    "local_blob_at_read": "931c61a3c82b1b7ec1fb9ba6d4edd01565f0e0db",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackBogie.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackSlackEnd.java",
+    "upstream_blob": "5bba92d364dd4e3d3d1a0bb18a7a8494dd6f4597",
+    "upstream_sha256": "2b1fda16a2da3b5de7405662dcf118938b0bc84c3e6f2474fe9d5308dd5478bc",
+    "local_blob_at_read": "5bba92d364dd4e3d3d1a0bb18a7a8494dd6f4597",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackSlackEnd.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/WheelVec.java",
+    "upstream_blob": "ad031f69cc21f79b90754c012439f1303391b66b",
+    "upstream_sha256": "59af0428c7b08ddc97dc19f58a3b36c203d1c67ea470d0acfce2db37cd2d6667",
+    "local_blob_at_read": "ad031f69cc21f79b90754c012439f1303391b66b",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/WheelVec.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/WheelFrame.java",
+    "upstream_blob": "867c86b1b7fe2fcea1eb6434afff8053f8beb40a",
+    "upstream_sha256": "b8834787eb43ba0158f04b02c5769688990739f55312c92a554ce78f4ec8b82b",
+    "local_blob_at_read": "867c86b1b7fe2fcea1eb6434afff8053f8beb40a",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/WheelFrame.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/WheelTuning.java",
+    "upstream_blob": "26cd7cb652a2fd42c4ebeb3ec2865214cf022e91",
+    "upstream_sha256": "4eb44099eee89cd6b853b76d00d36312e70067af9f78547ea0d41468df2a4b42",
+    "local_blob_at_read": "26cd7cb652a2fd42c4ebeb3ec2865214cf022e91",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/WheelTuning.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/WheelCommand.java",
+    "upstream_blob": "56f61c2da09fc8021a34fbfabcf0a295c84b04c7",
+    "upstream_sha256": "d004ecfea95dce45335c8999999935a55b5c1b7c5a99e23d0c3e4f5bcc56aaa0",
+    "local_blob_at_read": "56f61c2da09fc8021a34fbfabcf0a295c84b04c7",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/WheelCommand.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/WheelSpec.java",
+    "upstream_blob": "e7f0523931434d867c3de38ff0d5fe6b9dccc05f",
+    "upstream_sha256": "d267e2f56f43579999f56b1db77da7fe246f1db9efe819f1c8e724c82478efac",
+    "local_blob_at_read": "e7f0523931434d867c3de38ff0d5fe6b9dccc05f",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/WheelSpec.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/WheelTune.java",
+    "upstream_blob": "7caf828bfe607d59bec76756c217bc43a651e899",
+    "upstream_sha256": "e6d89d37b4f70fd8b1b7c990d525e5a721f08ea8c19964681ab12c2388136804",
+    "local_blob_at_read": "7caf828bfe607d59bec76756c217bc43a651e899",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/WheelTune.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/WheelGround.java",
+    "upstream_blob": "91d4d4881a21d6a7a5a6244808c51847f98a55af",
+    "upstream_sha256": "fee8310a808be41fc370940f2ad4b8fc7c26152e2ad063022f31dd1e90003746",
+    "local_blob_at_read": "91d4d4881a21d6a7a5a6244808c51847f98a55af",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/WheelGround.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackLoopCache.java",
+    "upstream_blob": "a9fa7274ce39663580e81955d4e7a4785af96dc0",
+    "upstream_sha256": "95caa9fcb579b44a944b6a7702fa4ebd227d904376d5d7fbf769a93b59661d9f",
+    "local_blob_at_read": "a9fa7274ce39663580e81955d4e7a4785af96dc0",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackLoopCache.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackBeltSpeed.java",
+    "upstream_blob": "df9f3af548ccd7bb7067150a3f1eda6e71251fb5",
+    "upstream_sha256": "c601fca33eaa8a199b2827be9c58e03e31fe7023d7f7b7ee7ab859f73504371c",
+    "local_blob_at_read": "df9f3af548ccd7bb7067150a3f1eda6e71251fb5",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackBeltSpeed.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/CarTireMount.java",
+    "upstream_blob": "75394d1fb1808d7714b24fe2072d5cd91390c3a2",
+    "upstream_sha256": "1819f29210af63125ef86a50b2d5683c526aa95e844fa716a11c633baee0cc41",
+    "local_blob_at_read": "75394d1fb1808d7714b24fe2072d5cd91390c3a2",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/CarTireMount.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackHydro.java",
+    "upstream_blob": "dc8fffe5682ad8ff131121ac1b93b05704e8ebd2",
+    "upstream_sha256": "e1e2b975f09fd34b685fb2eced3511420afd0107c1426f8b9ea26514e9cd3b95",
+    "local_blob_at_read": "dc8fffe5682ad8ff131121ac1b93b05704e8ebd2",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackHydro.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/TrackGearbox.java",
+    "upstream_blob": "4464aeccbf89a5628adb72785a07746c5446dde2",
+    "upstream_sha256": "7af32bab869a65374d1703560895f72af9ff0641d2a3f858c31c163d4efff272",
+    "local_blob_at_read": "4464aeccbf89a5628adb72785a07746c5446dde2",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/TrackGearbox.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/GiantArmor.java",
+    "upstream_blob": "40b3732371a5fbcb9dcc0615ea3946419bde679d",
+    "upstream_sha256": "c4dca9e7c6e79ffd0bc2b62405df7eef4bd9d95a5e388d67e49ea88ea3a948ff",
+    "local_blob_at_read": "40b3732371a5fbcb9dcc0615ea3946419bde679d",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/GiantArmor.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/WheelContact.java",
+    "upstream_blob": "4e679fc4502383a81691c2a66cbd37c7f4c7b31f",
+    "upstream_sha256": "5c4a82e1ee871e90993cf63b3ed1d87207b8fffe9de60456f16a815090e08654",
+    "local_blob_at_read": "4e679fc4502383a81691c2a66cbd37c7f4c7b31f",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/WheelContact.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/WheelControlBus.java",
+    "upstream_blob": "a099e8e4e65833eeb7492f2d3879e4257576dc72",
+    "upstream_sha256": "2e4a3de9614019ebdd1d7086c15b6e23a0f4eaa99b7962628ae18c79b9c7405d",
+    "local_blob_at_read": "a099e8e4e65833eeb7492f2d3879e4257576dc72",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/WheelControlBus.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/WheelControls.java",
+    "upstream_blob": "a982af8f4521f9d52a62a5e520a929c008ed0df9",
+    "upstream_sha256": "d676e7493b473e9198cb8b5706cd2ed06f2507b88e08b21abdab020ca83b8b87",
+    "local_blob_at_read": "a982af8f4521f9d52a62a5e520a929c008ed0df9",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/WheelControls.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/GearSequencer.java",
+    "upstream_blob": "59d4d46d98b821fa407ac9f017eb1c9e0582afd7",
+    "upstream_sha256": "bdd2bdf77c00d5ad807e9e8eac14dcd2127241d3768bf3107da3c1124f798c89",
+    "local_blob_at_read": "59d4d46d98b821fa407ac9f017eb1c9e0582afd7",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/GearSequencer.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/LandingGearPose.java",
+    "upstream_blob": "2a2a27d6fbea40c00955cbbdedd8cec96d3a951b",
+    "upstream_sha256": "35c89b9b8d15623214ac2036f1470ec8994ea4884cd38e52e919a7579c4a4aab",
+    "local_blob_at_read": "2a2a27d6fbea40c00955cbbdedd8cec96d3a951b",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/LandingGearPose.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/WheelColumnMemo.java",
+    "upstream_blob": "ab1385598384d1385effc6bfdb3b463d0b2bb0bc",
+    "upstream_sha256": "7e4406d7ffd18e960c980ea8ad86ef87c9b78e18176d3bbff87814101c4890e9",
+    "local_blob_at_read": "ab1385598384d1385effc6bfdb3b463d0b2bb0bc",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/WheelColumnMemo.java",
+    "matches_upstream": true
+  },
+  {
+    "path": "src/main/java/com/yourname/radaraddon/vehicle/wheel/WheelHeightProbe.java",
+    "upstream_blob": "35c562133401c708021d52364101ecd8a7c69f74",
+    "upstream_sha256": "23cbe3ce1c80f8c3fffd031aa9373927c18666f30c5c80a897a643ac0c8dc58f",
+    "local_blob_at_read": "35c562133401c708021d52364101ecd8a7c69f74",
+    "original_read": "/workspace/scratch/ba11ae7bb8f9/rpg-track-pinned-reads/vehicle/wheel/WheelHeightProbe.java",
+    "matches_upstream": true,
+    "obtained_from": "already materialized by sibling; verified against pinned vehicle tree"
+  }
+]
