@@ -233,9 +233,16 @@ public final class MiluStrikeOps {
             job.audioVolleysLeft = 0;
             return;
         }
+        playOneVolley(sl, job);
+        job.audioVolleysLeft--;
+    }
+
+    /** Shared launch sound for one volley; does not touch player orders or their counters. */
+    public static void playOneVolley(ServerLevel sl, MiluStrikeJob job) {
+        if (sl == null || job == null || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
+        if (MiluStrikeVolleyAudio.soundFor(job.kind, job.ammo) == null) return;
         Vec3 from = spawnPos(sl, job, job.aim == null ? job.origin : job.aim, sl.getRandom());
         MiluStrikeVolleyAudio.playFar(sl, job, from);
-        job.audioVolleysLeft--;
     }
 
     private static void tickJob(ServerLevel sl, MiluStrikeJob job) {
@@ -298,6 +305,10 @@ public final class MiluStrikeOps {
     }
 
     private static boolean fireOne(ServerLevel sl, MiluStrikeJob job) {
+        if (job.kind == MiluStrikeCatalog.KIND_CANNON) {
+            Entity owner = sl.getServer().getPlayerList().getPlayer(job.player);
+            return fireCannon(sl, job, owner, null) != null;
+        }
         MiluStrikeAmmo ammo = MiluStrikeCatalog.byId(job.ammo);
         if (ammo == null || ammo.type == null) return false;
         EntityType<?> type = ammo.type.get();
@@ -308,10 +319,6 @@ public final class MiluStrikeOps {
         RandomSource rng = sl.getRandom();
         Vec3 hit = sheafHit(job, rng);
         Vec3 from = spawnPos(sl, job, hit, rng);
-        if (job.kind == MiluStrikeCatalog.KIND_CANNON) {
-            Vec3 vel = mortarBallistic(from, hit.add(0.0, 0.4, 0.0)).scale(1.35);
-            return MiluStrikeCannon.launch(sl, job, ammo, spawned, from, hit, owner, vel);
-        }
         spawned.setPos(from.x, from.y, from.z);
         spawned.setNoGravity(true);
         Vec3 vel;
@@ -357,6 +364,31 @@ public final class MiluStrikeOps {
         if (!sl.addFreshEntity(spawned)) return false;
         WeaponFlightChunkSupport.pulse(sl, spawned);
         return true;
+    }
+
+    /**
+     * Shared native HE launch, including the radio's scatter and trajectory. The caller owns scheduling and
+     * lifetime tracking; this does not enter the player job map, charge currency, or send player hold state.
+     * The gate sees the positioned, owned and stamped projectile before it enters the level, so a caller
+     * can check loaded terrain and record its UUID before join hooks run. A rejected launch returns null.
+     */
+    @Nullable
+    public static Entity fireCannon(ServerLevel sl, MiluStrikeJob job, @Nullable Entity owner,
+                                   @Nullable java.util.function.Predicate<Entity> beforeSpawn) {
+        if (sl == null || job == null || job.kind != MiluStrikeCatalog.KIND_CANNON
+                || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return null;
+        MiluStrikeAmmo ammo = MiluStrikeCatalog.byId(job.ammo);
+        if (ammo == null || ammo.kind != MiluStrikeCatalog.KIND_CANNON || ammo.type == null) return null;
+        EntityType<?> type = ammo.type.get();
+        if (type == null) return null;
+        Entity spawned = type.create(sl);
+        if (spawned == null) return null;
+        RandomSource rng = sl.getRandom();
+        Vec3 hit = sheafHit(job, rng);
+        Vec3 from = spawnPos(sl, job, hit, rng);
+        Vec3 vel = mortarBallistic(from, hit.add(0.0, 0.4, 0.0)).scale(1.35);
+        return MiluStrikeCannon.launch(sl, job, ammo, spawned, from, hit, owner, vel, beforeSpawn)
+                ? spawned : null;
     }
 
     private static Vec3 sheafHit(MiluStrikeJob job, RandomSource rng) {

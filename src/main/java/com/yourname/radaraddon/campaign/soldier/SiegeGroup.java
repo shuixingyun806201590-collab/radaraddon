@@ -63,6 +63,7 @@ public final class SiegeGroup implements SoldierGroup {
     @Override
     public void sighted(SoldierBody b, Vec3 aim, UUID person, long ship, ServerLevel l, long now) {
         SiegeSoldier s = of(b);
+        if (aim != null) MotorArtillery.sighted(l, s, aim, now);
         if (person != null && aim != null) SiegeInfantry.sighted(s, aim.x, aim.z, now);
         if (aim != null && s.town() >= 0) {
             ServerPlayer seen = person == null || l.getServer() == null ? null : l.getServer().getPlayerList().getPlayer(person);

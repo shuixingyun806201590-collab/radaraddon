@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- 【施工 MOTOR-ARTY】GPT b77c4cd2036e，12-13 12:40 UTC+8 起，feat/motor-artillery-20261213；占用 SoldierSquad/SiegeInfantry/SiegeGroup 的摩托化支援接线、独立 MotorArtillery* 与 MiluStrikeOps/MiluStrikeCannon 共享入口。[卡](docs/ai/tasks/2026-12-13-motor-artillery.md)。小口径HE一轮5发、80m、全服单名额；原生弹终结/卸载账本；其他战区/载具任务保留。
 - Codex 枪榴弹兵 542704c8f，0080C491 待退出换包，campaign 16 [卡](docs/ai/tasks/2026-12-13-grenadier.md)
 - 【已合线/占用释放 IFV8-COMBAT2】GPT d9965c3b6f9a：12-13 03:30起、03:49:29完成（UTC+8），[PR47](https://github.com/shuixingyun806201590-collab/radaraddon/pull/47) → integrate-sead-dead-20261210，merge 0be22ebf0721 / 源码 97bcb4ab967b。玩家FriendlySoldier实际索敌、同侧步兵阻线、4秒目视/2秒声音记忆、24m冲刺/64m内响声及原生掩体压制。385断言/22真MC+Forge局部API/独立审查过，66远端blob一致且合并树等于已测树。[卡](docs/ai/tasks/2026-12-13-ifv8.md)。本轮无新jar/部署/实机结论；待原机发行。ifv与专项范围释放。
 - Codex 摩托化独立测试指令 54115a855，海猴 E25EA060，实机待验 [卡](docs/ai/tasks/2026-12-13-motor-squad.md)

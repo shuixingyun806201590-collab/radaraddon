@@ -1,0 +1,15 @@
+PASS permission and global slot
+PASS production observation hook
+PASS world point and radio range
+PASS one five-round volley and terminal release
+PASS rejected/missing/unloaded/partial failures
+PASS exceptions before/after native insertion
+PASS cancellation and surviving squad members
+PASS native unload and same UUID reload
+PASS persisted ledger and independent server
+PASS loaded absence proof and recovery tags
+PASS dimension transfer and world unload
+PASS hidden entities and cancelled joins
+PASS actual teleport join-before-leave order
+PASS player radio regression and disk scatter
+MotorBehaviorChecks scenarios=14 assertions=8186 failures=0
