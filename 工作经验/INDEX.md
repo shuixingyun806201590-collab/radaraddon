@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [首都千米跑道与规划分配](lessons/city52.md)
 - [单 JAR 上传自适应](lessons/upload-tuning.md)
 - [四页轮转慢帧](lessons/stream-pages.md)
 - [海猴 PCL GC 与大批绘制](lessons/pace8.md)

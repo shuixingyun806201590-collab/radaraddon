@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex 规划分配峰值，combat-client，campaign/city/CityPlanner、CityHeights、CityCellSet 与 CampaignRailLines 铁路地形、回归；另含 CityAirport、CityParams、首都跑道 v52。
+- Codex [首都千米跑道与规划分配](工作经验/lessons/city52.md) 8a0c57952237 已覆盖海猴 488C78CD，旧包 8AAF3800 已备份，实机帧率待验。
 - Codex IL-76 171223b278ac 已覆盖海猴 8AAF3800。空车起飞先校正航向，未知山地按建造上限留余量；[ArmorDrop] 记录距离/飞控/拒放原因。旧日志 7411、7432、7471、7619 不足以断定撞山，d 是最近玩家距离（含假玩家）。PA4/PA5、7 航向模拟通过，待实机。
 - Codex [单 JAR 自适应](工作经验/lessons/upload-tuning.md) 7c3658fcf4d8 海猴 F78E58FB，旧包 A90A97F2 已备份，跨显卡实机待验。
 - Codex [四页轮转](工作经验/lessons/stream-pages.md) e701c4753084 已覆盖海猴 A90A97F2，旧包 323377EC 已备份，PCL 已重启，GC 和帧率待验。
