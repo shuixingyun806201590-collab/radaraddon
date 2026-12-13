@@ -1,7 +1,7 @@
 # 机械化守军首版
 
-- 合线 1b8907edb80a，campaign 17。战略板和服务端都按 slot / CampaignCityData.ZONES 的零基序号交替，首个摩托化，第二个机械化。现有城位同样适用，未改占领记录。老存档中已在场的守军不强制替换。
+- 合线 4d5da70cdac9，campaign 17。战略板和服务端都按 slot / CampaignCityData.ZONES 的零基序号交替，首个摩托化，第二个机械化。现有城位同样适用，未改占领记录。老存档中已在场的守军不强制替换。
 - 机械化使用原 S5 守军，申请三辆，全局共享三辆上限。沿用普通步兵和旧增援导演。履带步战车等待蓝图，不用轮式替代。专精介绍为设定，实际车型见计划板下方。
 - 24 款面包护甲沿用现有模型，新增独立方块、物品、掉落和游戏命中消耗。未改旧 era 标签。实机待查创造栏、旋转、一次消耗、同格第二次命中及 VS 存读。动态结构交互未改动。
 - Java 17 城位枚举 64/64，python tools/ai/test_siege_tanks.py --no-mutants 4495/4495，资源 24 套，reobfJar、封存、jar CRC、提交号和资源核对通过。无客户端实机结论。
-- 候选包 D:/CodexBuilds/releases/mechanized-20261213-130146/early-warning-0.1.7.0.jar，F0D9BE21，游戏仍运行时不替换。
+- 候选包 D:/CodexBuilds/releases/mechanized-20261213-130720/early-warning-0.1.7.0.jar，BECE1D59，游戏仍运行时不替换。
