@@ -27,7 +27,7 @@ final class CampaignRoadJournal {
     /** VERSION 2 (JRN-1): the states by name (CampaignStateNames); 1, their run-time numbers, still read. */
     private static final int MAGIC = 0x52445231, VERSION = 2, CAP = 2_000_000;
     final int zone;
-    final Long2IntOpenHashMap prior = new Long2IntOpenHashMap(), placed = new Long2IntOpenHashMap();
+    Long2IntOpenHashMap prior = new Long2IntOpenHashMap(), placed = new Long2IntOpenHashMap();
     boolean dirty, loaded;
 
     CampaignRoadJournal(int zone) {
@@ -186,8 +186,12 @@ final class CampaignRoadJournal {
             if (n < 0 || n > CAP) throw new IOException("road journal size " + n);
             // Records arrive in the writer's hash-table iteration order, not random order.
             // Growing from tiny tables causes long probe chains at intermediate sizes.
-            prior.ensureCapacity(n);
-            placed.ensureCapacity(n);
+            if (n > 16 && prior.isEmpty() && placed.isEmpty()) {
+                prior = new Long2IntOpenHashMap(n);
+                placed = new Long2IntOpenHashMap(n);
+                prior.defaultReturnValue(-1);
+                placed.defaultReturnValue(-1);
+            }
             byte[] bytes = new byte[Math.min(n, 4096) * 16];
             java.nio.ByteBuffer records = java.nio.ByteBuffer.wrap(bytes); // big endian, as DataOutputStream
             for (int left = n; left > 0; ) {
