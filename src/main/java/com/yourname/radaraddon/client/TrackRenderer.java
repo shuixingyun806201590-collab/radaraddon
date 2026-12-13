@@ -68,6 +68,40 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	private static final double CURL = 0.5, HANG = 1.2;
 	private static final int GAP_LINKS = 2;
 
+	private static final boolean FAST = !Boolean.getBoolean("radaraddon.disableTrackMesh");
+	private final java.util.IdentityHashMap<BakedGeoModel, BoneCache> models = new java.util.IdentityHashMap<>();
+	private BoneCache current;
+
+	private static final class BoneCache {
+		final GeoBone[] bones = new GeoBone[TrackBones.NAMES.length];
+		final GeoBone link;
+		final java.util.IdentityHashMap<GeoBone, TrackRigidMesh> meshes = new java.util.IdentityHashMap<>();
+		final boolean opaque;
+		BoneCache(BakedGeoModel model) {
+			for (int i = 0; i < bones.length; i++) bones[i] = model.getBone(TrackBones.NAMES[i]).orElse(null);
+			link = model.getBone("link").orElse(null);
+			opaque = originalTexture();
+		}
+		private static boolean originalTexture() {
+			try (var in = net.minecraft.client.Minecraft.getInstance().getResourceManager().open(TrackGeoModel.TEXTURE)) {
+				byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(in.readAllBytes());
+				return java.util.HexFormat.of().formatHex(digest).equals("01aae62ad74f9951351fd9eb581a844df8cb3c4085f897f34f225f3f085abdb5");
+			} catch (java.io.IOException | java.security.NoSuchAlgorithmException ignored) { return false; }
+		}
+		TrackRigidMesh mesh(GeoBone bone) {
+			if (!meshes.containsKey(bone)) {
+				for (GeoCube cube : bone.getCubes()) {
+					if (cube.size().x() == 0 || cube.size().y() == 0 || cube.size().z() == 0) {
+						meshes.put(bone, null);
+						return null;
+					}
+				}
+				meshes.put(bone, new TrackRigidMesh(bone.getCubes(), opaque));
+			}
+			return meshes.get(bone);
+		}
+	}
+
 	public TrackRenderer(BlockEntityRendererProvider.Context ctx) {
 		super(new TrackGeoModel());
 	}
@@ -116,10 +150,13 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		TrackBones b = TrackBones.of(be.kind(), p, be.rightSide(), mate != null, bg, roadDead, be.lostRestPx(), endDead, be.endGone(),
 				be.sprocketTurn(partialTick), il, il ? ilSlot(be) : null, christie(s), vv, be.vvRollerUp(), vvb, bigLead >= 0,
 				ibL, ibL > 0 ? ibSlot(be) : null, be.ibLift());
-		for (int i = 0; i < TrackBones.NAMES.length; i++) apply(model, b, i);
+		if (models.size() >= 4 && !models.containsKey(model)) models.clear();
+		current = FAST ? models.computeIfAbsent(model, BoneCache::new) : null;
+		for (int i = 0; i < TrackBones.NAMES.length; i++)
+			apply(current == null ? model.getBone(TrackBones.NAMES[i]).orElse(null) : current.bones[i], b, i);
 		stubBone = b.stub < 0 ? null : TrackBones.NAMES[b.stub];
 		linkCount = isReRender ? linkCount : (be.isLeader() ? layoutLoop(be, partialTick, packedLight) : 0);
-		bone(model, "link", 0.0, 0.0, 0.0, linkCount == 0);
+		bone(current == null ? model.getBone("link").orElse(null) : current.link, 0.0, 0.0, 0.0, linkCount == 0);
 		super.preRender(poseStack, be, model, bufferSource, buffer, isReRender, partialTick,
 				packedLight, packedOverlay, red, green, blue, alpha);
 	}
@@ -384,6 +421,12 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	public void renderCubesOfBone(PoseStack poseStack, GeoBone bone, VertexConsumer buffer, int packedLight, int packedOverlay,
 			float red, float green, float blue, float alpha) {
 		if (stubBone == null || !stubBone.equals(bone.getName())) {
+			if (bone.isHidden() || bone.getCubes().isEmpty()) return;
+			TrackRigidMesh mesh = current == null ? null : current.mesh(bone);
+			if (mesh != null) {
+				mesh.draw(poseStack.last(), buffer, packedLight, packedOverlay, red, green, blue, alpha);
+				return;
+			}
 			super.renderCubesOfBone(poseStack, bone, buffer, packedLight, packedOverlay, red, green, blue, alpha);
 			return;
 		}
@@ -489,8 +532,8 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	}
 
 	/** M1 照搬 {@link TrackBones} 第 i 个骨骼：posX / posY / posZ（px，GeckoLib 约定）+ rotX / rotY / rotZ（模型空间右手）+ 沿 z 拉伸 + 显隐。 */
-	private static void apply(BakedGeoModel model, TrackBones t, int i) {
-		model.getBone(TrackBones.NAMES[i]).ifPresent(b -> {
+	private static void apply(GeoBone b, TrackBones t, int i) {
+		if (b != null) {
 			b.setPosX((float) t.posX[i]);
 			b.setPosY((float) t.posY[i]);
 			b.setPosZ((float) t.posZ[i]);
@@ -502,19 +545,19 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			b.setScaleZ((float) t.scaleZ[i]);
 			b.markScaleAsChanged();
 			b.setHidden(t.hidden[i]);
-		});
+		}
 	}
 
 	/** posY / posZ（px，GeckoLib posZ 不取反）+ rotX（模型空间右手）+ 显隐。 */
-	private static void bone(BakedGeoModel model, String name, double posY, double posZ, double rotX, boolean hidden) {
-		model.getBone(name).ifPresent(b -> {
+	private static void bone(GeoBone b, double posY, double posZ, double rotX, boolean hidden) {
+		if (b != null) {
 			b.setPosY((float) posY);
 			b.setPosZ((float) posZ);
 			b.markPositionAsChanged();
 			b.setRotX((float) rotX);
 			b.markRotationAsChanged();
 			b.setHidden(hidden);
-		});
+		}
 	}
 
 	@Override
