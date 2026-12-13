@@ -42,6 +42,11 @@ public final class RcwsMountPose {
         return new float[]{0.5F, 21.5F / 16.0F, 11.0F / 16.0F};
     }
 
+    /** The unchanged type-1 green model's gun group pivots at (8,20,8). */
+    public static float[] legacyPitchPivot() {
+        return new float[]{0.5F, 20.0F / 16.0F, 0.5F};
+    }
+
     /** 吊舱转台中心。立方体都绕这一点摆，偏航必须绕它。组原点 (0,-1.5,2) 不是转轴。 */
     public static float[] podYawPivot() {
         return new float[]{8.0F / 16.0F, 8.47929F / 16.0F, 8.05F / 16.0F};
@@ -65,15 +70,16 @@ public final class RcwsMountPose {
             return tip.add(look(yaw, pitch).scale(AHEAD));
         }
         boolean heavy = state.getBlock() instanceof HeavyRcwsBlock;
+        boolean legacy = state.getBlock() instanceof LegacyMgRcwsBlock;
         Vec3 local = heavy
                 ? new Vec3(0.5, 23.0 / 16.0, -37.0 / 16.0)
-                : new Vec3(0.5, 21.5 / 16.0, -1.0);
+                : new Vec3(0.5, (legacy ? 21.0 : 21.5) / 16.0, -1.0);
         Direction facing = Direction.NORTH;
         if (state.hasProperty(MgRcwsBlock.FACING)) {
             facing = state.getValue(MgRcwsBlock.FACING);
         }
         float[] yawPivot = yawPivot(heavy);
-        float[] pitchPivot = pitchPivot(heavy);
+        float[] pitchPivot = legacy ? legacyPitchPivot() : pitchPivot(heavy);
         Vec3 point = spinX(local, pitchPivot[0], pitchPivot[1], pitchPivot[2], -pitch);
         point = spinY(point, yawPivot[0], yawPivot[1], yawPivot[2], -(yaw - restYaw(facing)));
         point = spinY(point, 0.5, 0.5, 0.5, -faceYaw(facing));
@@ -100,8 +106,10 @@ public final class RcwsMountPose {
             Vec3 local = new Vec3(19.5 / 16.0, 14.5 / 16.0, -4.5 / 16.0);
             point = spinY(local, yawPivot[0], yawPivot[1], yawPivot[2], -(yaw - restYaw(facing)));
         } else {
-            Vec3 local = new Vec3(0.5, 23.5 / 16.0, 2.0 / 16.0);
-            float[] pitchPivot = pitchPivot(false);
+            boolean legacy = state.getBlock() instanceof LegacyMgRcwsBlock;
+            Vec3 local = legacy ? new Vec3(0.5, 24.0 / 16.0, 4.0 / 16.0)
+                    : new Vec3(0.5, 23.5 / 16.0, 2.0 / 16.0);
+            float[] pitchPivot = legacy ? legacyPitchPivot() : pitchPivot(false);
             point = spinX(local, pitchPivot[0], pitchPivot[1], pitchPivot[2], -pitch);
             point = spinY(point, yawPivot[0], yawPivot[1], yawPivot[2], -(yaw - restYaw(facing)));
         }

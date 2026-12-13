@@ -1,0 +1,2 @@
+distinct-host groups=2 maxWidth=32.0 maxDepth=2.0
+PASS round grouping 34 assertions; 4 complete production files and exact BE.roundSource method

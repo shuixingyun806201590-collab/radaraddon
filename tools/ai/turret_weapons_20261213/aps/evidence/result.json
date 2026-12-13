@@ -1,0 +1,88 @@
+{
+  "boundary": "Deterministic Minecraft/Forge/VS/common contraption-bridge facades; not native Create/CBC or game/save-file execution",
+  "completeProductionClasses": [
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBlockEntity.java",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsContraptionDevice.java",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsFrame.java",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEngage.java",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsShipPower.java",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsPower.java",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsRules.java",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsKind.java",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsColor.java",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEligibility.java",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankAps.java",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankApsLease.java"
+  ],
+  "sourceSha256": {
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBlockEntity.java": "6702e77962bf9492b2f769d595a222089eafa5c9fc2785735d3ba06d63b18bd7",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsContraptionDevice.java": "c881ff7a1bf420c4d62fb2471e9f4d3f7d5ec926ed8486b9be999cc4004cf032",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsFrame.java": "dcd393ada9abcae48eea510a9e313a195b6149c5727bffef4e35fd3ca50395be",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEngage.java": "f9d58f98ddb6ba906ceb9c33a07e68fa07a0f11b8502c31ee6eeb98691a3b6cd",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsShipPower.java": "b6e8138c0d6c3d14bd0314e73622a77bca1884b9650178aaed4f828712e77cff",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsPower.java": "ec3f71bedc1b978b0ed02d6d69dd757941c7285b0b5d1ded4a6b2482d4a20d73",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsRules.java": "bc002a1894bbb083d0fe5de8827ba361a80a860aa7c0764970f9912feb1b82bb",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsKind.java": "33ed734835f10afb9cdc632ed0fbbca0d6f9669aca7a345ce0a557ea0233894c",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsColor.java": "c009e1d0ab161b9b10bafc467702c4e1b8da0cf29afcb28a1609d81560a6e6a1",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEligibility.java": "6cf523fdd229d40b45b4950ca4073298d22114967faae511948603550d12fe24",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankAps.java": "6548c8ef0486c4d9ab30130fc530ab247c951acf08c4b032a7dd309016867cb4",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankApsLease.java": "9ec419991b5c1c6bf95e47d7b3d3101f1798df5ad7ef0ba586f96768b170bf05",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsLauncherBlock.java": "10cf51df0de970db0b599cf5f36ba0da9f1f19685d91248b73999def5e5a2c66",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBaseBlock.java": "24218f54d1468a581e5ee04b69a01c32ddb870feab7e211361acda4047c7d384"
+  },
+  "exactProductionMethods": {
+    "public static IntegerProperty roundsProperty(int capacity)": {
+      "source": "BreadApsLauncherBlock.java",
+      "sha256": "8277d06bdff444509b9d8d99e722beb74fdbd4c5880931f02443313a4898e48a"
+    },
+    "public IntegerProperty roundsProperty()": {
+      "source": "BreadApsLauncherBlock.java",
+      "sha256": "d0fa769797dfeddefadff33f5f1b4244e0582fb27c510bbb97c3dc3285d70c06"
+    },
+    "public BreadApsColor color()": {
+      "source": "BreadApsLauncherBlock.java",
+      "sha256": "885d52a9b265cdadbba15700b0c99006b8b34aa269ff2deca1b2f486853c8746"
+    },
+    "public int capacity()": {
+      "source": "BreadApsLauncherBlock.java",
+      "sha256": "e6ff3d95bf2d09782b1a25369c7d7625df5bf89a87871453b8d93ced2d21e353"
+    },
+    "public BreadApsKind kind()": {
+      "source": "BreadApsLauncherBlock.java",
+      "sha256": "6099199eb90b9b2a24ba41aafa50e30fcb50f353c2d2e01d8f518e856eea0a8d"
+    },
+    "public <T extends BlockEntity> BlockEntityTicker<T> getTicker(": {
+      "source": "BreadApsLauncherBlock.java",
+      "sha256": "0a3383e193a32fc0011919cf711ecfeed87a42ea103fe3d671bd2dbc37532861"
+    },
+    "public InteractionResult use(": {
+      "source": "BreadApsLauncherBlock.java",
+      "sha256": "81622ecde7587cb002d39138a3ce442f2469530cce2ed677424100737a311a77"
+    },
+    "private void reload(": {
+      "source": "BreadApsLauncherBlock.java",
+      "sha256": "de005d78db0b62e2654cfe7ae726c8e1925bb1f563906a82bb847df1754186b4"
+    },
+    "void toggle(": {
+      "source": "BreadApsLauncherBlock.java",
+      "sha256": "6e9ba28c2ef1983ab107cbda05ff8bca44d619fd38cc7cdec2c911a8d5e2eb3d"
+    },
+    "public static void status(": {
+      "source": "BreadApsLauncherBlock.java",
+      "sha256": "a37e6267ad1f1f6ec7c1afbaf0b77699379cd3c907e2a7c80a6db9ec6f674135"
+    },
+    "base.use": {
+      "source": "BreadApsBaseBlock.java",
+      "sha256": "92c7947edab6216d48a3b09b562cfe27d0cbce7fd6740650db9a4b4e1e55b19f"
+    }
+  },
+  "compileExit": 0,
+  "behaviorExit": 0,
+  "currentFrameExit": 0,
+  "oldSourceFrameExit": 1,
+  "oldSourceFrameRegressionExpected": true,
+  "oldSourceGitBlob": "87a9e3bebf118344e4f378afeaa713636e3ab790",
+  "baselineRef": "8c0e6ae",
+  "realIntegrationBaseline": "863789e6b86a354ce432184222c224ae12f94d29",
+  "sourceUnchangedDuringTest": true
+}

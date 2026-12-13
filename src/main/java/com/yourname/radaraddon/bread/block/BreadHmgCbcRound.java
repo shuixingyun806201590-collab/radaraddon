@@ -25,12 +25,12 @@ public final class BreadHmgCbcRound {
 	/** CBC entity ids, first one registered wins. */
 	static final String[] ROUND_IDS = { "ap_autocannon", "machine_gun_bullet" };
 	/** Muzzle speed, blocks / tick (the bread procedure's 8). */
-	static final float SPEED = 8.0F;
+	public static final float SPEED = 8.0F;
 	static final float SPREAD = 0.4F;
 	/** Ticks a round lives (8 blocks / tick -> about 800 blocks). */
-	static final int LIFE = 100;
+	public static final int LIFE = 100;
 	/** The round is made this far in front of the muzzle point. */
-	static final double SPAWN_AHEAD = 0.2;
+	public static final double SPAWN_AHEAD = 0.2;
 
 	public enum Result { FIRED, NO_ROUND, BLOCKED }
 

@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.linecharge;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.contraption.weapon.ContraptionWeapons;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.ArrayList;
@@ -53,29 +54,44 @@ public final class LineChargeServer {
      * NOMINAL_CLIMB up), tilted with its ship; its world elevation sets the climb and the ballistic range, its plan direction
      * the rope's line. False when it cannot be fired.
      */
-    public static boolean fire(ServerLevel level,BlockPos back,Direction facing,UUID owner){
-        if(!VS2ReflectionHelper.isLiveMinecraftLevel(level))return false;
+    public static LineChargeLaunchPose launchPose(ServerLevel level,BlockPos back,Direction facing){
+        if(!VS2ReflectionHelper.isLiveMinecraftLevel(level))return null;
         Vec3 base=Vec3.atBottomCenterOf(back).add(facing.getStepX()*.5,0,facing.getStepZ()*.5);
         Vec3 exit=exitOf(back,facing);
         double up=LineChargeGeometry.NOMINAL_CLIMB;
         Vec3 axis=new Vec3(facing.getStepX(),up,facing.getStepZ());
         long shipId=0;
-        Object ship=VsPhysics.shipAt(level,back);
-        if(ship!=null){
+        var mount=ContraptionWeapons.current(level);
+        Object ship=mount==null?VsPhysics.shipAt(level,back):mount.motherShip();
+        if(mount!=null){
+            exit=mount.point(exit);base=mount.point(base);axis=mount.direction(axis);shipId=mount.motherShipId();
+        }else if(ship!=null){
             Vec3 w=VsPhysics.pointToWorld(ship,exit,false),b=VsPhysics.pointToWorld(ship,base,false),d=VsPhysics.directionToWorld(ship,axis,false);
-            if(w==null||b==null||d==null)return false;
+            if(w==null||b==null||d==null)return null;
             exit=w;base=b;axis=d;shipId=VsPhysics.shipId(ship);
         }
         double plan=Math.hypot(axis.x,axis.z),len=axis.length();
-        if(!(len>1e-9)||plan/len<.3)return false; // launcher tipped too far (over ~72 deg) to lay a rope along the ground
+        if(!finite(exit)||!finite(base)||!finite(axis)||!(len>1e-9)||plan/len<.3)return null; // launcher tipped too far to lay a rope
         double climb=axis.y/plan;
         double ground=new LineChargeLevelWorld(level).ground(exit.x,exit.z,exit.y,shipId);
         double range=LineChargeGeometry.range(climb,exit.y-(Double.isFinite(ground)?ground:Math.floor(base.y+1e-6)));
-        LineChargeLine line=LineChargeLine.create(UUID.randomUUID(),level.dimension().location().toString(),level.getGameTime(),exit.x,exit.y,exit.z,axis.x,axis.z,Math.floor(base.y+1e-6));
-        line.launchShip=shipId;line.owner=owner;line.launcher=back.asLong();line.climb=climb;line.range=range;
+        return new LineChargeLaunchPose(base,exit,axis,shipId,climb,range);
+    }
+
+    private static boolean finite(Vec3 point){return point!=null&&Double.isFinite(point.x)&&Double.isFinite(point.y)&&Double.isFinite(point.z);}
+
+    /** The unchanged native line record and admission cap remain the authority for a successful fire command. */
+    public static boolean fire(ServerLevel level,BlockPos back,Direction facing,UUID owner){
+        LineChargeLaunchPose pose=launchPose(level,back,facing);
+        if(pose==null)return false;
+        Vec3 exit=pose.exit(),axis=pose.axis();
+        LineChargeLine line=LineChargeLine.create(UUID.randomUUID(),level.dimension().location().toString(),level.getGameTime(),exit.x,exit.y,exit.z,axis.x,axis.z,Math.floor(pose.base().y+1e-6));
+        line.launchShip=pose.shipId();line.owner=owner;line.launcher=back.asLong();line.climb=pose.climb();line.range=pose.range();
+        var mount=ContraptionWeapons.current(level);
+        if(mount!=null){line.launcherEntity=mount.entity().getUUID();line.launcherLocal=mount.local().asLong();}
         if(!LineChargeSavedData.get(level).add(line))return false;
         RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT,"[line-charge] fired %s at %.1f %.1f %.1f dir %.2f %.2f climb %.2f range %.0f ship=%d",
-            line.id,line.ox,line.oy,line.oz,line.dx,line.dz,climb,range,shipId));
+            line.id,line.ox,line.oy,line.oz,line.dx,line.dz,line.climb,line.range,line.launchShip));
         return true;
     }
 
@@ -87,7 +103,21 @@ public final class LineChargeServer {
     static void tether(ServerLevel level,LineChargeLevelWorld world,LineChargeLine line){
         Vec3 exit=null;
         Object ship=VsPhysics.shipById(level,line.launchShip);
-        if(ship!=null&&line.launcher!=Long.MIN_VALUE){
+        if(line.launcherEntity!=null){
+            var entity=level.getEntity(line.launcherEntity);
+            if(entity instanceof com.simibubi.create.content.contraptions.AbstractContraptionEntity contraption){
+                var mount=ContraptionWeapons.at(contraption,BlockPos.of(line.launcherLocal));
+                if(mount!=null&&mount.blockEntity() instanceof LineChargeLauncherBlockEntity
+                        &&mount.state().getValue(LineChargeLauncherBlock.PART)==LineChargePart.BACK){
+                    exit=mount.point(exitOf(mount.original(),mount.state().getValue(LineChargeLauncherBlock.FACING)));
+                }else if(contraption.getContraption()!=null){
+                    var info=contraption.getContraption().getBlocks().get(BlockPos.of(line.launcherLocal));
+                    if(info==null||!(info.state().getBlock() instanceof LineChargeLauncherBlock)){
+                        LineChargeRun.orphan(line,level.getGameTime());return;
+                    }
+                }
+            }
+        }else if(ship!=null&&line.launcher!=Long.MIN_VALUE){
             BlockPos back=BlockPos.of(line.launcher);
             if(level.getChunkSource().getChunkNow(back.getX()>>4,back.getZ()>>4)!=null){
                 var s=level.getBlockState(back);
@@ -104,7 +134,12 @@ public final class LineChargeServer {
         if(!VS2ReflectionHelper.isLiveMinecraftLevel(level))return;
         LineChargeSavedData data=LineChargeSavedData.get(level);
         long key=back.asLong(),now=level.getGameTime();
-        for(LineChargeLine line:data.all())if(line.launcher==key){LineChargeRun.orphan(line,now);data.setDirty();}
+        var mount=ContraptionWeapons.current(level);
+        for(LineChargeLine line:data.all()){
+            boolean same=mount==null?line.launcherEntity==null&&line.launcher==key
+                    :mount.entity().getUUID().equals(line.launcherEntity)&&mount.local().asLong()==line.launcherLocal;
+            if(same){LineChargeRun.orphan(line,now);data.setDirty();}
+        }
     }
 
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent event){
@@ -123,7 +158,7 @@ public final class LineChargeServer {
             long now=level.getGameTime();
             for(int k=0;k<n;k++){
                 LineChargeLine line=lines.get((start+k)%n);
-                if(line.launchShip!=0&&!line.detached&&line.fadeTick==0&&(now+k)%5==0){
+                if((line.launchShip!=0||line.launcherEntity!=null)&&!line.detached&&line.fadeTick==0&&(now+k)%5==0){
                     try{tether(level,world,line);}
                     catch(RuntimeException ex){
                         // The rope itself is fine; without a usable ship transform it is let go of where it lies.

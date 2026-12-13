@@ -1,0 +1,1130 @@
+{
+  "commit": "9cbde1855dd2cdbb6f7dd955442f375d5f6edfae",
+  "tree": "7216a9756428a6095aec779c925320cdf9ef0113",
+  "files": 280,
+  "production": 86,
+  "calls": 59,
+  "mismatches": [],
+  "expected": [
+    {
+      "path": "AGENTS_HANDOFF.md",
+      "sha": "9906e7718b61d6dc19c11bcd2e357fd111e1bc03"
+    },
+    {
+      "path": "docs/ai/tasks/2026-12-13-turret-weapons.md",
+      "sha": "e699d0ffe3bc60b9be3bf2869381769a56e55718"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/RadarAddonMod.java",
+      "sha": "ae1c8c78e8ff25d9a7521cf42a0737c9c66b8071"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/GroundTacUnit.java",
+      "sha": "7d7e34eed05c73fe3c710635bff129bf4366a66b"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryBallistics.java",
+      "sha": "122a11654ebe87c40c5a1f3916affc833143c5d0"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryGuns.java",
+      "sha": "1e71c68f75bd3a85523f04964868d58f49b32ec2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryLine.java",
+      "sha": "4e731bf16789adf0043d5ba8dffbc6ae71c78ed9"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryMounts.java",
+      "sha": "0412296c89aecc562ba108ea537a9b8296ac9f0a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryRef.java",
+      "sha": "2e83e75d02c8f4b4525ab15c09f2f1b59e070167"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryReload.java",
+      "sha": "f967c54e3a93694b791771f137263e008118da22"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryRules.java",
+      "sha": "2c6c9a1b336351d0daacaaf503f9cae85115ebc1"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondarySolution.java",
+      "sha": "5efa75e07977b232666b568667fdcda9bc158c92"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundSecondaryWeapons.java",
+      "sha": "b4a9589af9836e1ac46d3d3ff3c52a42da4831f4"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankAps.java",
+      "sha": "3b062bb20fc79224890d7a5ee648c6616a3c017e"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankApsLease.java",
+      "sha": "f75be3f534370ba78045eb6191e95b2b4f57c955"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundUr77Corridor.java",
+      "sha": "54e7aada82df7e70a880b19336675ba57eea3151"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundUr77Guns.java",
+      "sha": "e53c330098d32186fc9ddec1481a15332f62a878"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/MianbaosModernwarfareMod.java",
+      "sha": "124d9ea1420ff69e912e4fa81be3ed26712bc7e3"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgAccess.java",
+      "sha": "4fccc55438536ad60fe6cc7c40ac82d0ca1cfcf3"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgAim.java",
+      "sha": "65110fe616017a4b9dac76bf196994d544732d36"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgAmmo.java",
+      "sha": "b095c251e78565d485cd353361218ac952d085ed"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgCbcRound.java",
+      "sha": "b8c77da0328093fe45f6753910f5eddb225db191"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgContraptionDevice.java",
+      "sha": "4097e03dbecbb97116da6fb4f4e6ca6b4610bdc0"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgControl.java",
+      "sha": "0898d611ded0d50e30072fd7f2487c19ae809916"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgFire.java",
+      "sha": "456e59a83485dc0c5707ac413dc22b12b583563d"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/block/entity/HeavymachinegunBlockEntity.java",
+      "sha": "113ff99cc4b2452e61923030c4da60eb17552c5f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/client/renderer/BreadApsHeadRenderer.java",
+      "sha": "7ca37a4ad6713bd11664684db1b307c4f68ee831"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/entity/BreadHmgSeatEntity.java",
+      "sha": "0a9b3255b771a2e4863d12a3d5887182b6750ec3"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBaseBlock.java",
+      "sha": "26fda952322f7aa238af073d1ddb590ab1d514ee"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBlockEntity.java",
+      "sha": "4247e8ccef76120b0bf9502340e76ef25351b495"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsContraptionDevice.java",
+      "sha": "89c1980c6b8cb0eea5ba053be82d5a308309d941"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEngage.java",
+      "sha": "461cecbb3f1691ce4f17e1f557d52614edefab70"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsFrame.java",
+      "sha": "0c24bd90dc458a2cccb2df3dc5d6fd6d4799b0aa"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsLauncherBlock.java",
+      "sha": "d055a7191357f645e6d6d8eefc387635876b43e1"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsShipPower.java",
+      "sha": "29031b1d40963f1766e201b32cbf05b868baab96"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/init/BreadStaticBlocks.java",
+      "sha": "7f41795ead1cad8ff94f544c4303847d29a95445"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/network/BreadHmgNetwork.java",
+      "sha": "e905a8a96af91b7b01caefd01ed27e8a2bfaf82f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/world/inventory/HeavymachinegunguiMenu.java",
+      "sha": "e786275efb285ed6bbe8354489cb1267e21bc661"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/RcwsGroupedModel.java",
+      "sha": "c612630a140a9769cf1aaf0d20a43ee61657a071"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/RcwsStationRenderer.java",
+      "sha": "7520b96a319316e198c900da910dc0f4cad8d998"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/bread/BreadHmgClient.java",
+      "sha": "4f4adc1bac031b3ea06b8c447c8dcd74e1eb2e7b"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/bread/BreadHmgRenderer.java",
+      "sha": "997bc275584605af38713766b39f2b6d3e81dd5d"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/screen/RcwsStationScreen.java",
+      "sha": "49673c70a8b8863ef0dd3568538e2c4502a2e3e1"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/ContraptionWeapons.java",
+      "sha": "b629ee154c2cfd4ff0f49ae74eb662408fd72fca"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/TaovCompanionFieldCache.java",
+      "sha": "c5634df4570f38607540f571ec9e87ef077ad848"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/TaovCompanionFields.java",
+      "sha": "e7d73891859a6bbee73966e1bd106f90db835ef2"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/TaovCompanionPose.java",
+      "sha": "3d8f34482ef303afdb9e30725be7ed27ee79b535"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponAddress.java",
+      "sha": "53e46b0802c9f36f0b4d31861f001dcb950f8683"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponBinding.java",
+      "sha": "a7210bf0a56458b0f938db81090db0ac98096770"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponCell.java",
+      "sha": "f06c7994517622addc481b501fe106cb6c495ed1"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponClick.java",
+      "sha": "2a55155d428034077fbac06221ce456bd3b1dd1d"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponClient.java",
+      "sha": "ed1c7fc91493038b939854fddf7dbc10a4194a6b"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponDevice.java",
+      "sha": "a0fd407f5b2ded668d7180fa392fa6d63e795c15"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponEvents.java",
+      "sha": "0c83e7b54e428eef118875cb31299c427dc96a89"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponHooks.java",
+      "sha": "89d23429549648595fe07880c7a984c6b1d03846"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponLayout.java",
+      "sha": "064cb04a95f4ee94d780a262cc369bacb5c08c7f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponMount.java",
+      "sha": "0b9357a23527c9f8ce1c7a05224251bd83bf2a5c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponNetwork.java",
+      "sha": "d8728446755dfd6e7d2e3f342c5d14139f8714b5"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponSetup.java",
+      "sha": "9d4e36d25fd81e417e018f0d7363a2034b1ccc79"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponSight.java",
+      "sha": "9408fd6ca065337be94bb33ef3489e2b59b5152a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponSnapshot.java",
+      "sha": "12626d9d13b6e30301def8c2181f1cda65b89fc7"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponStorage.java",
+      "sha": "eb2ce740122f92ccf9f8f104755bd8943b5b533f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/linecharge/LineChargeContraptionDevice.java",
+      "sha": "b4780c3a0694c23120d7804a15fca5064581e9e6"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLaunchPose.java",
+      "sha": "a6158e30fa2502d3f228fa24ebc4d0cfd80d456a"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLauncherBlock.java",
+      "sha": "b4336e0a36b501050597ecc65e244c62735a2e27"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLauncherBlockEntity.java",
+      "sha": "ae383c37c98b981d8d404670b269fe543a156f4f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLine.java",
+      "sha": "6e2e8348b86d1ebe93e4accaeec40dff151f5396"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLineNbt.java",
+      "sha": "286f85741212d25694ee9033fbc30a1052f7dc2e"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/linecharge/LineChargeServer.java",
+      "sha": "d969defd967cd1a073ee2f1a3a9cdd603244d995"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/linecharge/client/LineChargeLauncherRenderer.java",
+      "sha": "df4b75bf12e15246012050a9b5d702298ec64d6f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/create/MixinBlockEntityWeaponDirty.java",
+      "sha": "edb07ececea1c6f3799d6a545c0dc790fa47fa1b"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/create/MixinContraptionWeaponClicks.java",
+      "sha": "a3efe53e67f27b850baa63256af60c3bc18abcbb"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/create/MixinContraptionWeapons.java",
+      "sha": "9c54e452e1c6cde0564f174eceb6f19396f33d7c"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/create/MixinMountedWeaponStorage.java",
+      "sha": "6759db8a283f078d23da30d30a56a73742e36f31"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/mixin/taov/MixinCannonCompanionWeapons.java",
+      "sha": "f7d6cbf7d59ba4e5fa76483e9f390218c72296b7"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/network/RcwsActionPacket.java",
+      "sha": "11566a76c9a9b5a00ba95002587438e87985f120"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/network/RcwsNetwork.java",
+      "sha": "9c5a97579d9b5e1fd4ecd3cbfc20e88f5d6c2c5b"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/rcws/LegacyMgRcwsBlock.java",
+      "sha": "9e80b6b4c504a3093f2cdeb0c0e4c8c402bdf686"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/rcws/MgRcwsBlock.java",
+      "sha": "19599545d98d4fdebdde0fd414f5d97aedeab32b"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/rcws/RcwsContraptionDevice.java",
+      "sha": "f3df9037e974c9fd075ad4d0ab869a849d909611"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/rcws/RcwsContraptionFrame.java",
+      "sha": "e87aa8b5b1d3f2392ec11ad17e6bd293026397b7"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/rcws/RcwsMountPose.java",
+      "sha": "cfb70844af1552b969dcd49936a2996fd21d9741"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/rcws/RcwsStationBlockEntity.java",
+      "sha": "39faf349a15a0c358dedb9d598153fea70a01c7b"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/rcws/RcwsStationMenu.java",
+      "sha": "f2a31c6c4d7e7bd32c78900efed1f88409c4f2ca"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/rcws/RcwsStationOpener.java",
+      "sha": "9c10cb4e354b6ad83e0a5b840a00fbe2bff5efe1"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/lang/en_us.json",
+      "sha": "03afb7ea76100a35664b97551dcc56c112c0bbca"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/lang/zh_cn.json",
+      "sha": "fd51594211f0a6da98cc7f8725b620fadd9c96b4"
+    },
+    {
+      "path": "src/main/resources/mixins.radaraddon.json",
+      "sha": "e9fd0e6267c3e15467c0d7003117c130c688caca"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/.gitignore",
+      "sha": "4cd85eff5e9a43b8506c501b0226bf93d226cce2"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/.gitignore",
+      "sha": "82f4bb93ae92306cf6ecd20b8b67ef77c4896e56"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/ExactMethods.java",
+      "sha": "ea65ea0aa23d035621c242076aa5ba2f2a2214e5"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/ForgeSignatures.java",
+      "sha": "7e17dc3acd0836dc7f068285e9ff633ef1dc016a"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/README.md",
+      "sha": "773faa52371bac3c566125d6717ca50b68e89479"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/SignatureSources.java",
+      "sha": "3134eb159cad97ed719d7cb1c065eb4fe2235f84"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/api_facades.py",
+      "sha": "da105304394760a59ff42f64d5ac4ac1866ec528"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/compile_api.py",
+      "sha": "c633f10d5fb73b56391af6f3f19e85ba3ab9e40a"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/evidence/command.json",
+      "sha": "3f8b8b0ee7ae196eb407f88187f05bb38b48ffb4"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/evidence/forge-blockstate-patch.json",
+      "sha": "2e5d21f0026aced5207ed7c68099d323ea4fd27b"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/evidence/forge-extra-patches.json",
+      "sha": "eb14e62a5c01b3e421255107a8311536283dcc9f"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/evidence/forge-patches.json",
+      "sha": "5aa933cedf9f4e65987b565b94478d94c1f60693"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/evidence/frozen-sources.json",
+      "sha": "00e5423c8557a344751bf9734c32fbe3b3d087ab"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/evidence/javac.log",
+      "sha": "b96895f5c8ec9313313b90b2a1e900947dd3f50e"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/evidence/result.json",
+      "sha": "8023721b7b78d42d61871882221771b428104c03"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/BreadHmgAnim.java.json",
+      "sha": "5464df48aff70a79436fb52236b9b983653f6818"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/BreadStaticFacing.java.json",
+      "sha": "d233d12b2ed13908197fded7f09b0a6b55ccade4"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/CrewGun.java.json",
+      "sha": "185a9165b08dcfcccd2066e465596419fc4094df"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/CrewShipScan.java.json",
+      "sha": "c7d90397cf8da51e1f24d630b151c1cecf6a4c39"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/ExistingBlockEntities.java.json",
+      "sha": "4ca9569dc922cf2504364b6cd9f90cdd569a2539"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundContact.java.json",
+      "sha": "0a8e3d62b660b5ebbd10869d85f31e7283df44e3"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundCrewPort.java.json",
+      "sha": "e0bd105867cd8bb5abae09407c7a8f60117cb0cc"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundDrivable.java.json",
+      "sha": "b5bc095464b0195dec2a1d864f46fb278fcbeaa7"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundDriveIntent.java.json",
+      "sha": "0b0791a19e8244ca2abd3b687c86b0d7cbf731fe"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundGunPort.java.json",
+      "sha": "9188598a6a509b3e9565eb82c390e699307e5f3e"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundGunRegistry.java.json",
+      "sha": "2e1b8907b0b27a3623d748af20eeab039683a182"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundGunnery.java.json",
+      "sha": "6ed27b1b27e038a06b01130990b160cc92d9e10a"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundMemory.java.json",
+      "sha": "ecc0f17892108e9b131a79fb53b27ad85156e1ed"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundMode.java.json",
+      "sha": "6a369f50fbb0f7d7d45d0cba4dcc2c3a28c8e6bf"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundNavBudget.java.json",
+      "sha": "5af6b9e1618698d6ec55a468ec901ac87e05f5b5"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundNavLink.java.json",
+      "sha": "6cecfb6c531ba41e1751b4899758d704a2981c36"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundNavPilot.java.json",
+      "sha": "6a9fc359ddb38dc67c3d054ed82c1fcfe7e25dff"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundNavPort.java.json",
+      "sha": "3ee2ddf7f730f0c5d2f883dc5e97830f8b15387f"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundNavState.java.json",
+      "sha": "de3578d05397568ad676b42c8ee0f83661994128"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundOpticalSight.java.json",
+      "sha": "7d74ad1f5517d931b0b787bfe053db9c1a160832"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundOrder.java.json",
+      "sha": "ab8a934988e6a9765e077ac71506abdfa22c34fb"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundPicture.java.json",
+      "sha": "b283666f9c0d12a645ae0c8f71d2274cc74b4fc0"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundPlanner.java.json",
+      "sha": "c70046eee8ae020990bc998ca3dc6e62cf029446"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundPlatoon.java.json",
+      "sha": "b71c117679ae615029d9d41cd686b7c5863c70fd"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundPlatoonNet.java.json",
+      "sha": "8325e4167f5c8f87174b05417640f71c2279eee9"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundRoadGraph.java.json",
+      "sha": "17fafaee769abad6c9ffcfa5783898b021b84119"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundSight.java.json",
+      "sha": "5486e095e23c7be330af9d1544719eb71be19916"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundSightBudget.java.json",
+      "sha": "86310f401a942cb11bb56520ce28f1d98f5e40ad"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundTacCrew.java.json",
+      "sha": "4e3ecf015fcdb8eed5cf09be163a162b35a79072"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundTacDrivable.java.json",
+      "sha": "4fd3fc7f33c6013b9cb6e9349c1f67a17e10320c"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundTacGun.java.json",
+      "sha": "a7c1174920f8671804bc94977c87eb475f6198e1"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundTacNav.java.json",
+      "sha": "cb511f7615e85e02a6680b65e83c3f289f60ff23"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundTacNoGun.java.json",
+      "sha": "a89d4aea8716372ed09d4d379bcf0a3db4ce1bdb"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundTacRules.java.json",
+      "sha": "d9f8b8e21521db2fdd90f818c86b9ca990bae288"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundTacTelemetry.java.json",
+      "sha": "cdf8275c95d35a8d8960c9751683560974f7e044"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GroundTactician.java.json",
+      "sha": "5ea8f302d6886b19135f5f1ce7a57223bde71c85"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/GunPodCbc.java.json",
+      "sha": "61833e6bc9eac043c23b00b7c84e8b7c1b05478e"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/HeavyRcwsBlock.java.json",
+      "sha": "2c1788176b6279471ab7b7a39d063a4646947b02"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/IncomingMunitionFilter.java.json",
+      "sha": "994bc6f7d19b24b0ae81b3226d53de64b1255ed7"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/InsertOnlyEnergy.java.json",
+      "sha": "85a19c639ebd19f9f980ffd236fd3a9635364f1c"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/LaunchIdentity.java.json",
+      "sha": "b099fe8ba6dd87a06e0a15b3ad3f6459128729e8"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/Portable_aps_lifeProcedure.java.json",
+      "sha": "1021415d4fb63ee4bdd9f0ef210a099697746175"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/Portable_aps_particalProcedure.java.json",
+      "sha": "16c660ca29036ad1be5bf4d509b6f100f344552a"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RackNativeFire.java.json",
+      "sha": "1df2849cd49f0324b6a32ca7640db7c35aa010c1"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RadarFeBuffer.java.json",
+      "sha": "f37582af539dafb014eab85bef5c6fbf64082fd8"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsAimFrame.java.json",
+      "sha": "abd9ab4f8b441058ce300a6e7bb11b006ec1c05b"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsAimProbe.java.json",
+      "sha": "7b92ba7e0b868b99a525efb2a21367902edce024"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsAimSolver.java.json",
+      "sha": "b201138fd08a2ec2550cde7b5be6b32d0673572b"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsAimState.java.json",
+      "sha": "da700e94604270cf5c4278a8c33a6055922457b0"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsCrewServo.java.json",
+      "sha": "31cd65569d4e05585ced57ce29d532b6cc1a1309"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsCues.java.json",
+      "sha": "be753744ae4a4ba6ee7cfdfb54254a9f63787750"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsElement.java.json",
+      "sha": "31ed8aeb3fe01588afcdcc8136f1f051fe4e0238"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsFeedCapture.java.json",
+      "sha": "ec1d30a42a6ae2eef809e938c19dfe1405073e51"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsFeel.java.json",
+      "sha": "6cc33e1f35859ab890bd234947fbe6f915f3d441"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsGroundFrame.java.json",
+      "sha": "e367c3c57c9d32a9099e99583038263795a54adc"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsHeatGuide.java.json",
+      "sha": "278a4720e3ed8efce0de9a2cc498e1f4e52bb99e"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsHudPaint.java.json",
+      "sha": "3b2ddf09550ae236660b37c23ddac69f222f9c39"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsKeys.java.json",
+      "sha": "0fba81288ce2ded74e84fac4deca3d08c66a4c73"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsPartBaker.java.json",
+      "sha": "1177b35760005d4630cb5a93a3d0f468edcb0160"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsPerf.java.json",
+      "sha": "ba79964bb8023e91659f0d2d52e7ade28f309354"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsRoundService.java.json",
+      "sha": "945177a8bbb0122506d4983a91499170ef220f98"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsShipFrame.java.json",
+      "sha": "4654dacf7353e65aacfaa0a2a9e006236a2dcfeb"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsStationKind.java.json",
+      "sha": "2e59d439cb1f425467051d2cf5f0bad523830483"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/RcwsText.java.json",
+      "sha": "307a26ef0380b98d801f793e0a82e9d36a66f464"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/SafeClientDispatch.java.json",
+      "sha": "338a4b75a65860d4530a3f2140676111ac05df05"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/TurretFrames.java.json",
+      "sha": "8c0391f277e3cf6d152483cc0f156bb0ddf45bd1"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/TurretSignals.java.json",
+      "sha": "e182d3fb1f9f84116b6fd9b284667165446ae749"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/WorldShipRayCheck.java.json",
+      "sha": "ce9dd19cbfce4e102715d4e565f6fc2321f57fc2"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/WorldShipRayClip.java.json",
+      "sha": "483b1576a313861113c9838a0eef8f409b51602a"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/WorldShipRayHit.java.json",
+      "sha": "dc00c0c521f387766e2820ffa51a849aaaa28f56"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/WorldShipRayKind.java.json",
+      "sha": "0fb281a490d4e10e5033d68c1c8a93bd59dd5d9d"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/WorldShipRayTarget.java.json",
+      "sha": "a457018cd9263bdb675ea3283bc5015933a0c845"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/upstream/AbstractAutocannonProjectile.java.json",
+      "sha": "592d191c78ba271b3514ef1ff46a2f8e08c9da50"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/upstream/AbstractCannonProjectile.java.json",
+      "sha": "a35ba0a42bccc3e8f4bb3484c054d34b29de2a08"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/upstream/ContraptionInteractionPacket.java.json",
+      "sha": "7166cd6bbf0003426ed58f23eb6a72e256a28b03"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/upstream/ContraptionWorld.java.json",
+      "sha": "10f38d7967beaa864eebfe67f9742a6b8caf81fd"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/upstream/Couple.java.json",
+      "sha": "f10ff93f48786448cfb064b54c000e695d60d643"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/upstream/Pair.java.json",
+      "sha": "6ea92d0520c7d53e5f4991f7fa1d8eb1b0d28cc9"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/upstream/StructureTransform.java.json",
+      "sha": "5fae520de54d7dbe18ad92fdd58a4e59c82719bd"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/reference/upstream/VecHelper.java.json",
+      "sha": "77194a4ea3573760deb8c24495ed61084d1eea7d"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/api/screen_methods.py",
+      "sha": "c1a03d6c1e4e9938c3c4a09cd01c15530e8d3ad2"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/aps/.gitignore",
+      "sha": "82f4bb93ae92306cf6ecd20b8b67ef77c4896e56"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/aps/AiApsChecks.java",
+      "sha": "aea50f0bb67dc809109e11d2c86c35bff65cffb1"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/aps/ApsChecks.java",
+      "sha": "d74cc17754a2abc197a5f5369b6dcf1a92f8017e"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/aps/FrameRegression.java",
+      "sha": "e87f6a049690c2c2c5da0e99824ded61da675b93"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/aps/README.md",
+      "sha": "ba19fda1937523a3d789da27f49bfb42c41e98dc"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/aps/ai_facades.py",
+      "sha": "a30d56e4534b66c4d2dc00fb67bcf720d7f2b34c"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/aps/bridge_facades.py",
+      "sha": "dd4e731b8cbacd2fdfe5aed91dfcf23ac8480c6a"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/aps/check.py",
+      "sha": "e4161a7cdfe0eab4179b8d7aeb076faa0e4329a8"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/aps/evidence/baseline-javac.log",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/aps/evidence/behavior.log",
+      "sha": "b5a1d7cad86cd571f4d07d61b119f36a8b90b098"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/aps/evidence/command.json",
+      "sha": "65153bc0c318173fcab25ba5d658c2829f94577a"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/aps/evidence/frame-baseline.log",
+      "sha": "9d6f03a3ae7e9e342b80984015e88dc232bd4c45"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/aps/evidence/frame-current.log",
+      "sha": "ff19da825c657068e8d13fe3ba98384a3eae5062"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/aps/evidence/javac.log",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/aps/evidence/pre-fix-rounds-expiry.log",
+      "sha": "6a3f94088b85319552e7b2e9c9259bb21388bfa3"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/aps/evidence/result.json",
+      "sha": "b6f297dd72d79396c35f3110136e01838e581bdf"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/aps/facades.py",
+      "sha": "cfba9cdaff756f87b23ddf2cf43050404be9c5dd"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/aps/files.json",
+      "sha": "c01815822fbdaf6bb8b32edb6c0366f1ee24eac5"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/bridge/BridgeChecks.java",
+      "sha": "5963d252d74cd4b80f2c8459d80596a8880e728e"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/bridge/README.md",
+      "sha": "69b7235a7c9a500e765fbc8e3f1cfda6d6a82e6f"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/bridge/SightChecks.java",
+      "sha": "6ca52adebf88aa16d31ac3ab233b67e687c4c460"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/bridge/check.py",
+      "sha": "a0f56b4ae63ff5c353abc038fe61e75f9cf33bc0"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/bridge/evidence/behavior.log",
+      "sha": "781cbca785bb40e280e7adf0c32d9b6818ab13e1"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/bridge/evidence/compile-command.json",
+      "sha": "8627042e0955dfccbd80d66fdcf21af722609951"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/bridge/evidence/javac.log",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/bridge/evidence/result.json",
+      "sha": "91f750854b286e483228e499450acbbf5b4fb6de"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/bridge/evidence/sight-javac.log",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/bridge/evidence/sight.log",
+      "sha": "8ae06a48b835c5d25dc75715a0831b48d06ad7cd"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/bridge/facades.py",
+      "sha": "50f5aa236945882a218e053c036566f38eac2d6f"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/bridge/files.json",
+      "sha": "f866fbe4a4a041156abbb036609b8929a279b138"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/bridge/helpers.py",
+      "sha": "6ddace79458d5be7dae30db7f7f60d1bb189d6fc"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/bridge/reference/ace.json",
+      "sha": "9be117448604b3c552be0076122477030dc25b35"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/bridge/reference/matrices.json",
+      "sha": "c45983961be13f840de970c488cb2d727f699ca9"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/bridge/reference/vec-helper.json",
+      "sha": "c52d442bff7cdac8ed26c6e36559643c0597e705"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/bridge/sight_facades.py",
+      "sha": "0f12f143d661d90de873bf8c8b861e11ec8d8656"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/build-evidence/README.md",
+      "sha": "f80179de30b6d80b2ccd1b946dd22493170584ad"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/build-evidence/reobfJar.log",
+      "sha": "d23c20903a22e87bcc1571ab45b53db930d58f95"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg-ur77-final-files.json",
+      "sha": "69d94191438f8ac5b5f27b7ed13e54d1bb9cac90"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/HmgBehaviorTest.java",
+      "sha": "dc85c89a9fdcd8933734b2e95d79c1816bbb38fd"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/ModelPartitionTest.java",
+      "sha": "386bf45a239928108d66328feac159a2e0212351"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/README.md",
+      "sha": "95b34af1b93b45f5c3ebbe50fd6654e29bd992e6"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/baseline-reference.json",
+      "sha": "0e9aa90dadc45e53e95d2fa07ce9cce516d10c75"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/evidence/behavior-baseline-fire.log",
+      "sha": "9af3c63f7deeb4ea88b86e80036eaafadbd0e9a5"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/evidence/behavior-baseline-frame.log",
+      "sha": "487b88ba31d06cd6f40c6b839681c2b080a31de4"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/evidence/behavior-baseline-save.log",
+      "sha": "cb20ae95b5edc9b7a75b64b46805e72703ddbe86"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/evidence/behavior-current.log",
+      "sha": "81ac0fbe0fdf6f51aabf3cd14e418b5dd3ab8927"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/evidence/behavior-result.json",
+      "sha": "5c2783698b096c6f16a4615bdad8685eee0c0e06"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/evidence/compile-baseline-fire.log",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/evidence/compile-baseline-frame.log",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/evidence/compile-baseline-save.log",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/evidence/compile-current.log",
+      "sha": "ab628dd1eb6eda5f7ca6fcfd5e19de20148d767d"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/evidence/compile-model.log",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/evidence/model-result.json",
+      "sha": "9d94f68d10785fd08acd12ebeee7307a0a3a437c"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/evidence/model-result.log",
+      "sha": "69d277622d3b051491540e28d8091728ec7296ff"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/facades.py",
+      "sha": "134309bea2ab5cfa6cfadbab408ec754ac5b42c4"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/prepare_baseline.py",
+      "sha": "838e22768566aa62c561e247961881c06c4f5eaa"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/run_behavior.py",
+      "sha": "c3aad3c107c7f2bfd46578c515c700910a31cafd"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/hmg/run_model.py",
+      "sha": "ed887d5f4e861fa7e19fc86fcbf6accd29661f9c"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/secondary/README.md",
+      "sha": "91e7ed2a007c577487e9ac795f3faa9263b032cb"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/secondary/SecondaryBehaviorChecks.java",
+      "sha": "39f5843a51eecf3d537640aff08feef232d163b9"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/secondary/SecondaryEntryChecks.java",
+      "sha": "4500f46ad05b204634c1c1717e9ba3c4f0b8e73f"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/secondary/SecondaryMathChecks.java",
+      "sha": "aaf941f933016654d6441b95f81066838bd6ffab"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/secondary/behavior_facades.py",
+      "sha": "88f75c7b16e29558fca2d529fe95e4ca9ee5a4d8"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/secondary/check.py",
+      "sha": "241b0d4748d68a263a5ea628b812961ab309aa8c"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/secondary/entry_facades.py",
+      "sha": "49e3277d6f398e144dd03b78d0c2fe64066f7b1d"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/secondary/evidence/behavior-javac.log",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/secondary/evidence/behavior.log",
+      "sha": "23af29600a4e54702a1558f355fac97e33606cc7"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/secondary/evidence/entry-baseline-javac.log",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/secondary/evidence/entry-baseline.log",
+      "sha": "36e80f9df0ee106d6e0e203bf17cbfee3a0f93c6"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/secondary/evidence/entry-current-javac.log",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/secondary/evidence/entry-current.log",
+      "sha": "22e4e28dd375bec7104b7df298f67afb3c701854"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/secondary/evidence/math-javac.log",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/secondary/evidence/math.log",
+      "sha": "06ffe71f07d09e6a74deaeffd9d2710319d175bf"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/secondary/evidence/result.json",
+      "sha": "c00c0c5120f9aa723532925a5ea89f9060056cf4"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/README.md",
+      "sha": "3283118a25c74c015e8f4adcdbc3c3af4fb35d25"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/Ur77AdapterTest.java",
+      "sha": "bdb1c195bebecf2846ac4898ffc11a48ebcfc5e9"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/baseline-reference.json",
+      "sha": "38ad5ecad58e3dfcf47a328f0cec26cca5e6a337"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/evidence/behavior-baseline-assembly.log",
+      "sha": "6f7a04a63a1b86fea66494096ff5eea70808019c"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/evidence/behavior-baseline-fault.log",
+      "sha": "c08d974b5f2015e6f4324174dc534b42dcc4f502"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/evidence/behavior-baseline-frame.log",
+      "sha": "06cf50a367c8971fc1b64509f8238192b7041cb1"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/evidence/behavior-baseline-nbt.log",
+      "sha": "657351138c52e1ff4ce8f2da4f7a29617e673d5c"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/evidence/behavior-current.log",
+      "sha": "8ba8deb94921c55d948c2c69ed3b778b1acbb4ed"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/evidence/behavior-result.json",
+      "sha": "a849280a246b984e57d23ade794a8f4fc0a75aed"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/evidence/compile-baseline-assembly.log",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/evidence/compile-baseline-fault.log",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/evidence/compile-baseline-frame.log",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/evidence/compile-baseline-nbt.log",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/evidence/compile-current.log",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/evidence/native-compile.log",
+      "sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/evidence/native-model.log",
+      "sha": "f552c2fdd4e2bce09cf6d84472f3bb5969476a3f"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/evidence/native-result.json",
+      "sha": "d9955d2026c4eb26d03ef387eb93b860246468cb"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/facades.py",
+      "sha": "3b16d538d16511f0aca4980e7588daf650be6d01"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/native-reference.json",
+      "sha": "e91cd45dfb853dbcd545c2d6bd0fd12530f81d4c"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/prepare_baseline.py",
+      "sha": "7a4ed70b220edf4d2b023ba0910c380fd778b19a"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/run_behavior.py",
+      "sha": "106b30e92874ae387f480f65a27b76da5d436dbd"
+    },
+    {
+      "path": "tools/ai/turret_weapons_20261213/ur77/run_native_model.py",
+      "sha": "20873eed6383fbfcba97a37576ef568ce3c6d5ac"
+    }
+  ]
+}

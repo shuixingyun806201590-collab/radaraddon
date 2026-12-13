@@ -19,6 +19,7 @@ import com.yourname.radaraddon.bread.hardkill.BreadApsBaseBlock;
 import com.yourname.radaraddon.bread.hardkill.BreadApsBlockEntity;
 import com.yourname.radaraddon.bread.hardkill.BreadApsLauncherBlock;
 import com.yourname.radaraddon.turret.TurretFrames;
+import com.yourname.radaraddon.contraption.weapon.ContraptionWeapons;
 
 /**
  * B2A-2 3.2 / 3.4: draws an APS base or launcher from its block-state model. On a live turret everything is first turned
@@ -39,7 +40,8 @@ public class BreadApsHeadRenderer implements BlockEntityRenderer<BreadApsBlockEn
 		Minecraft mc = Minecraft.getInstance();
 		BlockPos pos = be.getBlockPos();
 		BakedModel model = mc.getBlockRenderer().getBlockModel(state);
-		double[] turn = TurretFrames.renderTurn(be.getLevel(), pos, partialTick);
+		// Create already supplied this captured BE's local→world pose. Only real retained turret blocks need the extra turn.
+		double[] turn = ContraptionWeapons.byBE(be) == null ? TurretFrames.renderTurn(be.getLevel(), pos, partialTick) : null;
 		int lit = turn == null ? light : LevelRenderer.getLightColor(be.getLevel(), BlockPos.containing(TurretFrames.point(be.getLevel(), pos, Vec3.atCenterOf(pos), partialTick)));
 		pose.pushPose();
 		if (turn != null) {

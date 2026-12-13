@@ -23,7 +23,9 @@ public class LineChargeLauncherRenderer implements BlockEntityRenderer<LineCharg
         boolean loaded=state.getValue(LineChargeLauncherBlock.LOADED);
         long fire=be.fireTick();
         float seconds=-1;
-        if(fire>=0&&be.getLevel()!=null)seconds=Math.max(0,(be.getLevel().getGameTime()-fire+partial)/20f);
+        var mount=com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.byBE(be);
+        var level=mount==null?be.getLevel():mount.level();
+        if(fire>=0&&level!=null)seconds=Math.max(0,(level.getGameTime()-fire+partial)/20f);
         boolean rocket=fire<0?loaded:seconds*20<LineChargeGeometry.RELEASE_TICKS;
         p.pushPose();
         p.translate(.5+f.getStepX()*.5,0,.5+f.getStepZ()*.5);

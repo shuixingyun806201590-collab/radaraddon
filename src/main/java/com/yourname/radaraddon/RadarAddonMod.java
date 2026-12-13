@@ -2029,11 +2029,11 @@ public class RadarAddonMod {
       "rcws_station",
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
                com.yourname.radaraddon.rcws.RcwsStationBlockEntity::new,
-               new Block[]{(Block)MG_RCWS.get(), (Block)HEAVY_RCWS.get()}
+               com.yourname.radaraddon.rcws.LegacyMgRcwsBlock.validBlocks((Block)MG_RCWS.get(), (Block)HEAVY_RCWS.get())
             ).build(null)
    );
    public static final RegistryObject<MenuType<com.yourname.radaraddon.rcws.RcwsStationMenu>> RCWS_MENU = MENUS.register(
-      "rcws_station", () -> IForgeMenuType.create((windowId, inv, data) -> new com.yourname.radaraddon.rcws.RcwsStationMenu(windowId, inv, data.readBlockPos(), data.readBlockPos()))
+      "rcws_station", () -> IForgeMenuType.create((windowId, inv, data) -> new com.yourname.radaraddon.rcws.RcwsStationMenu(windowId, inv, data))
    );
    public static final RegistryObject<Block> SHIP_RECYCLE_BIN = BLOCKS.register("ship_recycle_bin", ShipRecycleBinBlock::new);
    public static final RegistryObject<Item> SHIP_RECYCLE_BIN_ITEM = ITEMS.register(
@@ -2929,3 +2929,4 @@ public class RadarAddonMod {
       }
    }
 }
+

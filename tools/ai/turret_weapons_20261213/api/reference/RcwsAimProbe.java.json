@@ -1,0 +1,6 @@
+{
+  "path": "src/main/java/com/yourname/radaraddon/rcws/RcwsAimProbe.java",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "sha": "b2646d967e365a3e766d74a704697e1a33f41a5a",
+  "content": "package com.yourname.radaraddon.rcws;\n\n/** Server sight ray for the stabiliser: the world point the sight rests on, or null when it sees nothing. */\npublic interface RcwsAimProbe {\n\n    RcwsBallistics.Vec3d hit(RcwsBallistics.Vec3d eye, RcwsBallistics.Vec3d dir);\n}\n"
+}

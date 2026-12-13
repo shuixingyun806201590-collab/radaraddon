@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "exitCode": 0,
+  "sourceUnchangedDuringExecution": true,
+  "immutableHarnessPath": "tools/ai/test_ur77_line_charge.py",
+  "immutableGitRef": "863789e6b86a354ce432184222c224ae12f94d29",
+  "immutableGitBlobSha": "a755aa24d1ee4d59695bee4c5b34ae171c7dccd4",
+  "harnessSha256": "bb59008cfe85ec9b55a81e4609e7645706d88f77aa3390bcee73e4513f288a76",
+  "nbtStubSha256": "1e11d6e4bd48ecf21d1dd7681f9ce3a288383f80c0f0ff43498597ab2742f6d8",
+  "completeProductionSources": {
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeGeometry.java": "30860ca0010a96aabe799cd30b9796ab933fc57e90bd9570e9e15a11b08993d5",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLine.java": "7810acd11389c868912fe10132743d1a29dc8c0506a57b26e12878f230857a92",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeBudget.java": "bd89111717604bc7717c50536596ddb30c8cf7322374b65da1954d89b0ab2d09",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeTarget.java": "d93863096daf438ad3376c2d6038ff90c3ca29b6c86b770e46a6362b4382f380",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeWorld.java": "c1e642aa53afee58e47ffb028ffe3ee41a69bc15c554f240e06c5e1aec0de3fa",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeRun.java": "6bbba489056d1a85276516de2e42adde615b137f576bdbf15ec58326d0321265",
+    "src/main/java/com/yourname/radaraddon/linecharge/LineChargeLineNbt.java": "0369e2f34101b55b41a5cfc6356c0393fb40169934e71a88c524756fc331e493"
+  },
+  "scope": "Only the seven actual native Java production model files against the original immutable Java harness and NBT boundary. Not the original Python source-contract checks or native Minecraft runtime."
+}

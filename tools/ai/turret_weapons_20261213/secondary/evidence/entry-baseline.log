@@ -1,0 +1,3 @@
+Exception in thread "main" java.lang.AssertionError: tank tick must reach secondary weapon controller
+	at com.yourname.radaraddon.ai.ground.secondary.SecondaryEntryChecks.check(SecondaryEntryChecks.java:9)
+	at com.yourname.radaraddon.ai.ground.secondary.SecondaryEntryChecks.main(SecondaryEntryChecks.java:14)

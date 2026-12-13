@@ -1,0 +1,82 @@
+{
+  "status": "PASS",
+  "productionSources": {
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgGun.java": "be9813930d5b14e4cd635e29d6198a65fddeebba628597f1d5948c59a7655660",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgRules.java": "492872d95d6e1a1ff7279a6479c1f2d1e9564680758b5fc69099e7bdc3f06579",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgAim.java": "075bed5cfbd6fb74fc0e88884d4f25a8166fb2b8f599aadcb69097f9ebbe6e3b",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgAccess.java": "eaa7b1cee8d593b757432b9896b000e358d47ddb27d351cea8ca9fb23cc7c83e",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgAmmo.java": "959fe56e9dda4a6a7931319859bb5fb8049aa68b767184e16919a72fb26e63c7",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgFire.java": "b142d4065d70a2b2d09f67a44a97abd1d8ecb9bd48776e2c297b39eec2a4696b",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgControl.java": "adfc0bab4c4a3730a042c1255a96f9c5902db402ee6005b632f2e74b7afed342",
+    "src/main/java/com/yourname/radaraddon/bread/block/BreadHmgContraptionDevice.java": "4c5086a4d3275d3be62a11ec73766078df60dc81eefe3b1a4bdedffdd2c04c26",
+    "src/main/java/com/yourname/radaraddon/bread/block/entity/HeavymachinegunBlockEntity.java": "a4e8a392acccb2216274a71b373584ad2fa3a4c57f734054260ebb1bebd1fc18",
+    "src/main/java/com/yourname/radaraddon/bread/block/entity/Heavymachinegun2BlockEntity.java": "1aa9d993cad22e1357d065607b3891143a93bdab6d30ec6a7f9139a68853ef75",
+    "src/main/java/com/yourname/radaraddon/bread/block/entity/Heavymachinegun3BlockEntity.java": "0808305bd553ed8e9592717c78a6e2ec5822d45c2215bf41ca97960b02ca6478",
+    "src/main/java/com/yourname/radaraddon/bread/entity/BreadHmgSeatEntity.java": "2f7c082ff85ea78e272923803a1d9674705f4a151a3948b3774c364c50ac3300",
+    "src/main/java/com/yourname/radaraddon/bread/world/inventory/HeavymachinegunguiMenu.java": "295e837a4cf99e1ea9878c2bcbf1da19023cc16721fd03cdc645be7890ceec37",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponAddress.java": "cc8280b5498ebc0d42a723852623900e1c810d8ea6c0d9fc12998c581c81e27f",
+    "src/main/java/com/yourname/radaraddon/contraption/weapon/WeaponDevice.java": "f631091af4f564ff65ff18cab11ca4010beb44ebb9a2a75490e724b3ae76b2ac",
+    "src/main/java/com/yourname/radaraddon/rcws/MgRcwsBlock.java": "06a25257a5546c2a871a8c09e7a97b25c93202edd1ba617ee6972740ad3da355",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsContraptionDevice.java": "22f627a3f59bbe6616ef3046113b53579de8e6e965138f1c6f200e4c2946207d",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsBallistics.java": "00e915be8256fac70802ea6ed661fc1083b33e1d21cf206453ffcf3870b2c09e",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsMountPose.java": "54e9ff4e958a3a28a4376a675af279b93b21470823c940966b901222973743fc",
+    "src/main/java/com/yourname/radaraddon/rcws/RcwsContraptionFrame.java": "5bca6f1cc11cb8c8fb1d4a75fa7eafb2a33eca4a722bcd9e1e54f3c03a043667"
+  },
+  "completeProductionFileCount": 20,
+  "currentTestExitCode": 0,
+  "unchangedDuringExecution": true,
+  "counterexamples": [
+    {
+      "replacedProductionPath": "bread/block/BreadHmgFire.java",
+      "immutableBaseline": "863789e6b86a354ce432184222c224ae12f94d29",
+      "oldSourceSha256": "6769896f33723a8c0678d4beba001c652d967217f2fa2466bcf7a1b774e09299",
+      "oldGitBlobSha": "1f21c3e73b276ba7aab842714cfacf7ac26ad2ea",
+      "compileExitCode": 0,
+      "testExitCode": 1,
+      "expectedAssertion": "same-tick duplicate is denied",
+      "behavioralCounterexample": true
+    },
+    {
+      "replacedProductionPath": "bread/block/BreadHmgAim.java",
+      "immutableBaseline": "863789e6b86a354ce432184222c224ae12f94d29",
+      "oldSourceSha256": "04c35c86523219ec53d839b1ad5a6bef35de5e09d7a02353de85f873e8fabbe8",
+      "oldGitBlobSha": "5b5b17aca83cad3f1ea96e66c1dcf899f9234ce5",
+      "compileExitCode": 0,
+      "testExitCode": 1,
+      "expectedAssertion": "captured model kind",
+      "behavioralCounterexample": true
+    },
+    {
+      "replacedProductionPath": "bread/block/entity/HeavymachinegunBlockEntity.java",
+      "immutableBaseline": "863789e6b86a354ce432184222c224ae12f94d29",
+      "oldSourceSha256": "2a39a0684fed0c588ddbc24be806bf5681cd0241a3c55539662b9e3e5e985bf5",
+      "oldGitBlobSha": "45ab0906e92b81fff9bc361a74259d609c2bf5e3",
+      "compileExitCode": 0,
+      "testExitCode": 1,
+      "expectedAssertion": "save/load preserves in-progress reload timer",
+      "behavioralCounterexample": true
+    },
+    {
+      "replacedProductionPath": "bread/entity/BreadHmgSeatEntity.java",
+      "immutableBaseline": "9cbde1855dd2cdbb6f7dd955442f375d5f6edfae",
+      "oldSourceSha256": "f549466e756944e7499fbc4488758a11ecd49a54a9c16a6e0967ce0d6ad898e7",
+      "oldGitBlobSha": "0a9b3255b771a2e4863d12a3d5887182b6750ec3",
+      "compileExitCode": 0,
+      "testExitCode": 1,
+      "expectedAssertion": "old empty seat cannot clear a newly mounted seat's operator",
+      "behavioralCounterexample": true
+    }
+  ],
+  "jdk": "/workspace/scratch/6437c2debb1a/weather-vis3-runtime/jdk/jdk-17.0.21.1+2",
+  "engineBoundary": "Deterministic engine, shared bridge, registered block markers, and CBC acceptance facades; no engine or Create runtime behavior claimed",
+  "facadesSha256": "0e3aa23f56ec0cfc7246d7f130a90d38c8620bb079f1c6c8725cc1b59eb89852",
+  "harnessSha256": "78d9ba72e1712005f401a25932f124449dd2c7fcf8f1b60f1557d0238ce8ab4b",
+  "notValidated": [
+    "Real Minecraft/Forge runtime",
+    "Create and TAOV capture/flush/disassembly implementation",
+    "Real CBC projectile constructor and addFreshEntity integration",
+    "Native UI/OpenGL/game rendering",
+    "Network transport timing",
+    "Native multiplayer or save-directory I/O"
+  ]
+}

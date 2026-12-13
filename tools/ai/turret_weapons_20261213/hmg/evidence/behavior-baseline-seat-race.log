@@ -1,0 +1,4 @@
+Exception in thread "main" java.lang.AssertionError: old empty seat cannot clear a newly mounted seat's operator
+	at tests.HmgBehaviorTest.yes(HmgBehaviorTest.java:21)
+	at tests.HmgBehaviorTest.seatReplacement(HmgBehaviorTest.java:161)
+	at tests.HmgBehaviorTest.main(HmgBehaviorTest.java:179)

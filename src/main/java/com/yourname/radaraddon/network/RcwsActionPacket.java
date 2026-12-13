@@ -56,9 +56,8 @@ public class RcwsActionPacket {
             if (player == null || !(player.level() instanceof ServerLevel level)) return;
             if (!(player.containerMenu instanceof RcwsStationMenu menu) || !menu.pos().equals(pkt.pos)) return;
             if (!menu.stillValid(player)) return;
-            net.minecraft.world.level.block.entity.BlockEntity raw = ExistingBlockEntities.sensorAt(level, pkt.pos);
-            if (raw == null) raw = ExistingBlockEntities.sensorFor(player, pkt.pos);
-            if (!(raw instanceof RcwsStationBlockEntity station)) return;
+            RcwsStationBlockEntity station = menu.stationOf(player);
+            if (station == null) return;
             ServerLevel yard = station.getLevel() instanceof ServerLevel sl ? sl : level;
             if (pkt.op == 1) station.fireGun(yard, player);
             else if (pkt.op == 2) station.lockAlongSight(yard);
@@ -81,3 +80,4 @@ public class RcwsActionPacket {
         ModernCannonScopeBind.writeSensitivity(hand, sens);
     }
 }
+

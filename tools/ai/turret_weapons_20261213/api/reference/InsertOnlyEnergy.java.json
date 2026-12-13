@@ -1,0 +1,6 @@
+{
+  "path": "src/main/java/com/yourname/radaraddon/energy/InsertOnlyEnergy.java",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "sha": "3e7b7807c3fa3be3b5739a8a839302649a7bce51",
+  "content": "package com.yourname.radaraddon.energy;\n\nimport net.minecraftforge.energy.IEnergyStorage;\n\n/**\n * 对外只收不抽。必须独立顶层类，禁止 BE 匿名 {@code IEnergyStorage}。\n */\npublic final class InsertOnlyEnergy implements IEnergyStorage {\n\tprivate final IEnergyStorage inner;\n\n\tpublic InsertOnlyEnergy(IEnergyStorage inner) {\n\t\tthis.inner = inner;\n\t}\n\n\t@Override\n\tpublic int receiveEnergy(int maxReceive, boolean simulate) {\n\t\treturn inner.receiveEnergy(maxReceive, simulate);\n\t}\n\n\t@Override\n\tpublic int extractEnergy(int maxExtract, boolean simulate) {\n\t\treturn 0;\n\t}\n\n\t@Override\n\tpublic int getEnergyStored() {\n\t\treturn inner.getEnergyStored();\n\t}\n\n\t@Override\n\tpublic int getMaxEnergyStored() {\n\t\treturn inner.getMaxEnergyStored();\n\t}\n\n\t@Override\n\tpublic boolean canExtract() {\n\t\treturn false;\n\t}\n\n\t@Override\n\tpublic boolean canReceive() {\n\t\treturn true;\n\t}\n}\n"
+}

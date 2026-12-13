@@ -1,0 +1,6 @@
+{
+  "path": "src/main/java/com/yourname/radaraddon/ai/ground/GroundTacNoGun.java",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "sha": "f26643459b7421c46ae1da0d5f778ad7109c86db",
+  "content": "package com.yourname.radaraddon.ai.ground;\n\nimport com.yourname.radaraddon.ai.ground.tac.GroundGunPort;\n\n/** GV-4 游戏侧：没有炮塔（被打掉 / 未组装）的单位用的空火控：永远不 ready、不开火。顶层类，单例。 */\npublic final class GroundTacNoGun implements GroundGunPort {\n\tpublic static final GroundTacNoGun INSTANCE = new GroundTacNoGun();\n\n\tprivate GroundTacNoGun() {\n\t}\n\n\t@Override\n\tpublic void aimAt(double[] worldPos, double[] velMps, double radius) {\n\t}\n\n\t@Override\n\tpublic void hold() {\n\t}\n\n\t@Override\n\tpublic boolean ready() {\n\t\treturn false;\n\t}\n\n\t@Override\n\tpublic boolean fire() {\n\t\treturn false;\n\t}\n\n\t@Override\n\tpublic int ammo() {\n\t\treturn 0;\n\t}\n\n\t@Override\n\tpublic double aimError() {\n\t\treturn 180.0;\n\t}\n\n\t@Override\n\tpublic String blockReason() {\n\t\treturn \"no turret\";\n\t}\n}\n"
+}

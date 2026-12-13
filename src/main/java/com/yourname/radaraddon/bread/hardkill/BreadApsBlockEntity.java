@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
+import com.yourname.radaraddon.contraption.weapon.ContraptionWeapons;
 
 /**
  * One slot of ap_sammo, in bread 2.7.0's container NBT ("Items", RandomizableContainerBlockEntity), so old saves read as
@@ -51,6 +52,10 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 
 	@Override
 	public void load(CompoundTag tag) {
+		// Existing moving render BEs keep interpolating toward the new target; initial NBT is read before binding.
+		boolean movingUpdate = level != null && level.isClientSide() && ContraptionWeapons.byBE(this) != null
+				&& getBlockState().hasProperty(BreadApsLauncherBlock.POWERED) && getBlockState().getValue(BreadApsLauncherBlock.POWERED);
+		float oldHead = headYaw, oldPrev = prevHeadYaw;
 		super.load(tag);
 		if (!tryLoadLootTable(tag)) {
 			stacks = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);
@@ -62,6 +67,10 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 		prevHeadYaw = headYaw;
 		targetYaw = tag.getFloat("aps_yaw_t");
 		energy.setStored(tag.getInt("aps_fe"));
+		if (movingUpdate) {
+			headYaw = oldHead;
+			prevHeadYaw = oldPrev;
+		}
 	}
 
 	@Override
@@ -104,14 +113,25 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 			if (getBlockState().getBlock() instanceof BreadApsLauncherBlock) {
 				return energyCap.cast();
 			}
-			if (getBlockState().getBlock() instanceof BreadApsBaseBlock base && level != null
-					&& level.getBlockState(worldPosition.above()).getBlock() instanceof BreadApsLauncherBlock l && l.color() == base.color()
-					&& level.getBlockEntity(worldPosition.above()) instanceof BreadApsBlockEntity above) {
-				return above.getCapability(cap, Direction.DOWN);
+			if (getBlockState().getBlock() instanceof BreadApsBaseBlock base && level != null) {
+				var mount = ContraptionWeapons.byBE(this);
+				if (mount != null) {
+					return ContraptionWeapons.call(mount, () -> energyAbove(cap, base, mount.original()));
+				}
+				return energyAbove(cap, base, worldPosition);
 			}
 			return net.minecraftforge.common.util.LazyOptional.empty();
 		}
 		return super.getCapability(cap, side);
+	}
+
+	private <T> net.minecraftforge.common.util.LazyOptional<T> energyAbove(net.minecraftforge.common.capabilities.Capability<T> cap,
+			BreadApsBaseBlock base, BlockPos pos) {
+		if (ContraptionWeapons.state(level, pos.above()).getBlock() instanceof BreadApsLauncherBlock launcher && launcher.color() == base.color()
+				&& ContraptionWeapons.blockEntity(level, pos.above()) instanceof BreadApsBlockEntity above) {
+			return above.getCapability(cap, Direction.DOWN);
+		}
+		return net.minecraftforge.common.util.LazyOptional.empty();
 	}
 
 	@Override
@@ -160,7 +180,7 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 		targetYaw = yaw;
 		if (send && level != null && !level.isClientSide()) {
 			yawSyncs++;
-			level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
+			if (!ContraptionWeapons.changed(this)) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
 		}
 	}
 
@@ -221,6 +241,11 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 	/** Hoppers / commands changing the slot also update the look. */
 	@Override
 	public void setChanged() {
+		if (ContraptionWeapons.changed(this)) {
+			// The local BE address must never dirty or load a real-world chunk at those local coordinates.
+			syncRounds();
+			return;
+		}
 		super.setChanged();
 		if (level != null && !level.isClientSide() && getBlockState().getBlock() instanceof BreadApsLauncherBlock l && getBlockState().hasProperty(l.roundsProperty())
 				&& getBlockState().getValue(l.roundsProperty()) != Math.max(0, Math.min(l.capacity(), rounds()))) {
@@ -258,10 +283,20 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 	 * no neighbour updates. Nothing reads the property for behaviour.
 	 */
 	public void syncRounds() {
-		if (level == null || level.isClientSide() || isRemoved() || level.getBlockEntity(worldPosition) != this) {
+		if (level == null || level.isClientSide() || isRemoved()) {
 			return;
 		}
-		BlockState state = level.getBlockState(worldPosition);
+		var mount = ContraptionWeapons.byBE(this);
+		if (mount != null) {
+			ContraptionWeapons.run(mount, () -> syncRoundsAt(mount.original()));
+		} else {
+			syncRoundsAt(worldPosition);
+		}
+	}
+
+	private void syncRoundsAt(BlockPos pos) {
+		if (ContraptionWeapons.blockEntity(level, pos) != this) return;
+		BlockState state = ContraptionWeapons.state(level, pos);
 		if (!(state.getBlock() instanceof BreadApsLauncherBlock launcher)) {
 			return;
 		}
@@ -269,14 +304,23 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 		if (!state.hasProperty(prop)) {
 			return;
 		}
-		int want = Math.max(0, Math.min(launcher.capacity(), rounds()));
+		int want = Math.max(0, Math.min(launcher.capacity(), com.yourname.radaraddon.ai.ground.secondary.GroundTankAps.displayedRounds(this, rounds())));
+		// Expiry may have restored POWERED (and the displayed count) inside displayedRounds.
+		// Never write the pre-restoration state back while updating this appearance-only property.
+		if (ContraptionWeapons.blockEntity(level, pos) != this) return;
+		state = ContraptionWeapons.state(level, pos);
+		if (state.getBlock() != launcher || !state.hasProperty(prop)) return;
 		if (state.getValue(prop) != want) {
-			level.setBlock(worldPosition, state.setValue(prop, want), 2);
+			ContraptionWeapons.setState(level, pos, state.setValue(prop, want), 2);
 		}
 	}
 
 	/** Deferred sync: after a chunk load, or after someone else wrote a state with a stale count. */
 	private void syncLater() {
+		if (ContraptionWeapons.byBE(this) != null) {
+			syncRounds();
+			return;
+		}
 		if (level instanceof net.minecraft.server.level.ServerLevel server) {
 			server.getServer().execute(this::syncRounds);
 		}
@@ -285,7 +329,9 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 	@Override
 	public void onLoad() {
 		super.onLoad();
+		com.yourname.radaraddon.ai.ground.secondary.GroundTankAps.loaded(this);
 		syncLater();
+		if (ContraptionWeapons.byBE(this) != null) return;
 		// B2A-2: sand bases had no block entity before; one under a launcher is created now so the client can draw it
 		if (level instanceof net.minecraft.server.level.ServerLevel server && getBlockState().getBlock() instanceof BreadApsLauncherBlock) {
 			BlockPos below = worldPosition.below();
@@ -304,7 +350,7 @@ public class BreadApsBlockEntity extends RandomizableContainerBlockEntity implem
 		super.setBlockState(state);
 		// a state written from an older copy (e.g. the auto switch-off after the last round) can carry a stale count
 		if (level != null && !level.isClientSide() && state.getBlock() instanceof BreadApsLauncherBlock launcher && state.hasProperty(launcher.roundsProperty())
-				&& state.getValue(launcher.roundsProperty()) != Math.max(0, Math.min(launcher.capacity(), rounds()))) {
+				&& state.getValue(launcher.roundsProperty()) != Math.max(0, Math.min(launcher.capacity(), com.yourname.radaraddon.ai.ground.secondary.GroundTankAps.displayedRounds(this, rounds())))) {
 			syncLater();
 		}
 	}

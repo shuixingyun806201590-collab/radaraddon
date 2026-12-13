@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- 【返修复审通过/待合线 TURRET-WEAPONS】GPT b77c4cd2036e 12-13 13:16起，3e5a295bcf60 14:21接续、14:25复审通过（UTC+8）。[PR50](https://github.com/shuixingyun806201590-collab/radaraddon/pull/50)候选99244a52c0e0；五项源码返修关闭，325路径/93生产blob及完整整合树核验一致，保留机械化/IFV/炮援/步兵。Create/TAOV桥、HMG/APS、green、UR77与坦克AI三武器/CD补弹/APS常开见[卡](docs/ai/tasks/2026-12-13-turret-weapons.md)。本轮无新生产改动；reobf/seal受原环境阻塞，无jar/部署，实机待验；合线收尾中。
 - 【源码已合入 INF-GRENADE；发行/实机待验】GPT 94e4cc9cb643：2026-12-13 13:45:37 开始，2026-12-13 14:09:15 源码收尾（UTC+8）；步兵手榴弹含完整动画，PR #51 → 8723007515d3。独立源码审查、规则与真实API检查通过；完整打包卡在Gradle下载，无新jar/部署。原机游戏验收待办，施工占用已释放。[任务卡](docs/ai/tasks/2026-12-13-infantry-grenades.md)。
 - Codex 机械化六人班 393c8a969，campaign 18，E2A92197 已封存待退出换包。[卡](docs/ai/tasks/2026-12-13-mechanized.md)
 - Codex 机械化首版 4d5da70cdac9，campaign 17，BECE1D59 已被六人班版替代，含 542704c8f。[卡](docs/ai/tasks/2026-12-13-mechanized.md)

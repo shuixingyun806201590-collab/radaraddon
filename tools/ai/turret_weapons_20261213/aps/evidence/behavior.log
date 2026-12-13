@@ -1,0 +1,27 @@
+PASS vehicle scope and exact moving interaction
+PASS captured base authority and unconditional switch off
+PASS moving frame, inverse bearing and existing stationary frames
+PASS real APS tick intercepts at the moved point and conserves resources
+PASS friendly and blocked threats do not consume ammo
+PASS cooldown, scan budget and off-state work
+PASS moving energy neighbours and captured batteries share one budget
+PASS parent ship supply, source limit and room limit
+PASS standby power loss shuts down only captured state
+PASS initial NBT and moving client target interpolation
+PASS stationary block use remains authoritative
+PASS whitelist exclusions and immutable consumption constants
+PASS AI empty native APS intercepts with no inventory or FE mutation
+PASS AI lease expiry restores original off state before scan
+PASS AI expiry during rounds sync cannot replay an old powered snapshot
+PASS AI original on state restores normal player resource rules
+PASS AI standby bypass never drains structure or mother batteries
+PASS AI expiry and first player interaction share current switch state
+PASS AI host and captured instance identities are strict
+PASS AI save reload marker restores power and never authorizes resources
+PASS AI world block load restores original switch and exact instance
+PASS AI orphan restoration does not overwrite a legitimate original on switch
+PASS AI resources retain IFF, scan and ray budget
+PASS AI client lifecycle cannot access a server lease or mutate world
+PASS AI support excludes bases and portable devices
+PASS AI vehicle variants retain green sand capacities and native fire
+ApsChecks scenarios=26 assertions=203 failures=0

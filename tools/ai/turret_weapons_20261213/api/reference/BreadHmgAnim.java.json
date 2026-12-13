@@ -1,0 +1,6 @@
+{
+  "path": "src/main/java/com/yourname/radaraddon/client/bread/BreadHmgAnim.java",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "sha": "b7b9d87b2d1153b9543658136b7edfb98c6607c5",
+  "content": "package com.yourname.radaraddon.client.bread;\n\n/** Recoil and reload dip. Pure numbers so the offline test can compile this class alone. */\npublic final class BreadHmgAnim {\n\tprivate BreadHmgAnim() {}\n\n\tpublic static double recoil(double ticksSinceShot) {\n\t\tif (Double.isNaN(ticksSinceShot) || ticksSinceShot < 0 || ticksSinceShot >= 3) return 0;\n\t\treturn 1.5 * (1.0 - ticksSinceShot / 3.0);\n\t}\n\n\tpublic static double reloadDip(double ticksIntoReload, int reloadTicks) {\n\t\tif (reloadTicks <= 0 || ticksIntoReload < 0 || ticksIntoReload > reloadTicks) return 0;\n\t\tif (ticksIntoReload <= 10) return 20.0 * (ticksIntoReload / 10.0);\n\t\tif (ticksIntoReload >= reloadTicks - 10) return 20.0 * ((reloadTicks - ticksIntoReload) / 10.0);\n\t\treturn 20;\n\t}\n}\n"
+}

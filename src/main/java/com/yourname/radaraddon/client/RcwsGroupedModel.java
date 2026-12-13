@@ -44,9 +44,11 @@ public final class RcwsGroupedModel {
     private static RcwsGroupedModel mg;
     private static RcwsGroupedModel heavy;
     private static RcwsGroupedModel pod;
+    private static RcwsGroupedModel legacy;
     private static boolean mgFailed;
     private static boolean heavyFailed;
     private static boolean podFailed;
+    private static boolean legacyFailed;
 
     private final BakedModel fixed;
     private final BakedModel yawParts;
@@ -97,6 +99,86 @@ public final class RcwsGroupedModel {
             podFailed = pod == null;
         }
         return pod;
+    }
+
+    /** Keep the existing type-1 green model, including its own gun trunnion and texture. */
+    public static RcwsGroupedModel legacyGreen() {
+        if (legacy == null && !legacyFailed) {
+            legacy = loadLegacy();
+            legacyFailed = legacy == null;
+        }
+        return legacy;
+    }
+
+    private static RcwsGroupedModel loadLegacy() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getResourceManager() == null) return null;
+        try {
+            JsonObject root = readJson("models/custom/yao_kong_wu_qi_zhan__xing_lu_se_.json");
+            JsonArray[] parts = legacyParts(root);
+            if (parts == null) return null;
+            Function<Material, TextureAtlasSprite> sprites = mat -> mc.getTextureAtlas(InventoryMenu.BLOCK_ATLAS)
+                    .apply(mat.texture());
+            RcwsPartBaker baker = new RcwsPartBaker(sprites);
+            String texture = "radaraddon:block/yao_kong_wu_qi_zhan__xing_lu_se_";
+            BakedModel fixed = bake(baker, sprites, texture, parts[0], "legacy_rcws_fixed");
+            BakedModel yaw = bake(baker, sprites, texture, parts[1], "legacy_rcws_yaw");
+            BakedModel pitch = bake(baker, sprites, texture, parts[2], "legacy_rcws_pitch");
+            if (fixed == null || yaw == null || pitch == null) return null;
+            float[] yp = com.yourname.radaraddon.rcws.RcwsMountPose.yawPivot(false);
+            float[] pp = com.yourname.radaraddon.rcws.RcwsMountPose.legacyPitchPivot();
+            return new RcwsGroupedModel(fixed, yaw, pitch, null, yp[0], yp[1], yp[2], pp[0], pp[1], pp[2]);
+        } catch (RuntimeException failure) {
+            RadarAddonMod.LOGGER.warn("[rcws] Type-1 green grouped model could not be loaded", failure);
+            return null;
+        }
+    }
+
+    /** Each original element occurs exactly once; preserve geometry, rotations and UVs verbatim. */
+    static JsonArray[] legacyParts(JsonObject root) {
+        if (root == null) return null;
+        JsonArray elements = root.getAsJsonArray("elements");
+        JsonArray groups = root.getAsJsonArray("groups");
+        if (elements == null || groups == null) return null;
+        JsonArray[] parts = {new JsonArray(), new JsonArray(), new JsonArray()};
+        boolean[] seen = new boolean[elements.size()];
+        for (JsonElement node : groups) {
+            if (!walkLegacy(node, elements, parts, seen, 0)) return null;
+        }
+        for (boolean present : seen) if (!present) return null;
+        return parts;
+    }
+
+    private static boolean walkLegacy(JsonElement node, JsonArray elements, JsonArray[] parts, boolean[] seen, int bucket) {
+        if (node == null || node.isJsonNull()) return false;
+        if (node.isJsonPrimitive() && node.getAsJsonPrimitive().isNumber()) {
+            int index = node.getAsInt();
+            if (index < 0 || index >= elements.size() || seen[index] || !elements.get(index).isJsonObject()) return false;
+            seen[index] = true;
+            JsonObject cube = elements.get(index).getAsJsonObject().deepCopy();
+            JsonObject faces = cube.getAsJsonObject("faces");
+            if (faces == null) return false;
+            for (Map.Entry<String, JsonElement> face : faces.entrySet()) {
+                if (!face.getValue().isJsonObject()) return false;
+                face.getValue().getAsJsonObject().addProperty("texture", "#0");
+            }
+            parts[bucket].add(cube);
+            return true;
+        }
+        if (!node.isJsonObject()) return false;
+        JsonObject group = node.getAsJsonObject();
+        if (group.has("name")) {
+            String name = group.get("name").getAsString();
+            if ("底部".equals(name)) bucket = 0;
+            else if ("支座".equals(name)) bucket = 1;
+            else if ("枪".equals(name)) bucket = 2;
+        }
+        JsonArray children = group.getAsJsonArray("children");
+        if (children == null) return false;
+        for (JsonElement child : children) {
+            if (!walkLegacy(child, elements, parts, seen, bucket)) return false;
+        }
+        return true;
     }
 
     public void render(PoseStack pose, MultiBufferSource buffer, int light, float yawDelta, float pitch) {
@@ -365,3 +447,4 @@ public final class RcwsGroupedModel {
         }
     }
 }
+

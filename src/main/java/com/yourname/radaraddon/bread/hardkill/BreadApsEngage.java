@@ -25,6 +25,7 @@ import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
 import com.yourname.radaraddon.combat.IncomingMunitionFilter;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.contraption.weapon.ContraptionWeapons;
 
 /**
  * BREAD-B2A 3.3 per-APS tick: threat table empty -> return; cooldown; own world frame (VS ship aware); up to 32
@@ -40,9 +41,21 @@ public final class BreadApsEngage {
 
 	/** Vehicle APS ticker (server, powered only): power standby, then the fixed (VEHICLE) or turning (ROTATING) flow. */
 	public static void tick(Level world, BlockPos pos, BlockState state, BreadApsBlockEntity be) {
-		if (!(world instanceof ServerLevel level)) return;
+		if (!(world instanceof ServerLevel level) || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+		boolean ai = com.yourname.radaraddon.ai.ground.secondary.GroundTankAps.active(be, level.getGameTime());
+		// An expired AI lease restores its original switch before any scan, resource draw or intercept.
+		state = ContraptionWeapons.state(level, pos);
+		if (!(state.getBlock() instanceof BreadApsLauncherBlock) || !state.getValue(BreadApsLauncherBlock.POWERED)) return;
+		try {
+			tickVehicle(level, pos, state, be, ai);
+		} finally {
+			if (ai) be.syncRounds();
+		}
+	}
+
+	private static void tickVehicle(ServerLevel level, BlockPos pos, BlockState state, BreadApsBlockEntity be, boolean ai) {
 		// B2A-2 3.3: 400 FE every 20 ticks while on; cannot pay -> switch off
-		if (BreadApsPower.standbyTick(level.getGameTime(), pos.asLong())) {
+		if (!ai && BreadApsPower.standbyTick(level.getGameTime(), pos.asLong())) {
 			BreadApsShipPower.refill(level, pos, be); // 3.3a: neighbours, then the ship's batteries
 			int left = BreadApsPower.afterStandby(be.energy());
 			if (left < 0) {
@@ -53,7 +66,7 @@ public final class BreadApsEngage {
 		}
 		boolean rotating = state.getBlock() instanceof BreadApsLauncherBlock l && l.kind() == BreadApsKind.ROTATING;
 		if (rotating) {
-			tickRotating(level, pos, state, be);
+			tickRotating(level, pos, state, be, ai);
 			return;
 		}
 		// the cooldown runs down whether or not anything is in flight (a second rocket a second later must meet a ready APS)
@@ -67,10 +80,10 @@ public final class BreadApsEngage {
 		Direction facing = state.getValue(BreadApsLauncherBlock.FACING);
 		Entity target = pick(level, pos, new Vec3(facing.getStepX(), facing.getStepY(), facing.getStepZ()), BreadApsKind.VEHICLE, threats);
 		if (target == null) return;
-		if (!BreadApsPower.canFire(be.energy())) return;
+		if (!ai && !BreadApsPower.canFire(be.energy())) return;
 		double speed = target.getDeltaMovement().length();
 		if (level.random.nextDouble() >= BreadApsRules.rate(speed)) return;
-		fire(level, pos, state, be, target);
+		fire(level, pos, state, be, target, ai);
 	}
 
 	/**
@@ -78,7 +91,7 @@ public final class BreadApsEngage {
 	 * roll once within 15 deg. The head keeps turning during the cooldown; with no candidate for 40 ticks it goes back to
 	 * ahead. No threats in flight: one empty check plus the idle counter.
 	 */
-	private static void tickRotating(ServerLevel level, BlockPos pos, BlockState state, BreadApsBlockEntity be) {
+	private static void tickRotating(ServerLevel level, BlockPos pos, BlockState state, BreadApsBlockEntity be, boolean ai) {
 		if (be.cooldown() > 0) be.tickCooldown();
 		List<Entity> threats = BreadApsThreats.live(level);
 		Entity shoot = null, follow = null;
@@ -103,25 +116,27 @@ public final class BreadApsEngage {
 			}
 		}
 		be.turnHead();
-		if (shoot == null || be.cooldown() > 0 || !BreadApsRules.aligned(be.headYaw(), want) || !BreadApsPower.canFire(be.energy())) return;
+		if (shoot == null || be.cooldown() > 0 || !BreadApsRules.aligned(be.headYaw(), want) || !ai && !BreadApsPower.canFire(be.energy())) return;
 		if (level.random.nextDouble() >= BreadApsRules.rate(shoot.getDeltaMovement().length())) return;
-		fire(level, pos, state, be, shoot);
+		fire(level, pos, state, be, shoot, ai);
 	}
 
-	private static void fire(ServerLevel level, BlockPos pos, BlockState state, BreadApsBlockEntity be, Entity target) {
-		if (!be.spendRound()) return;
-		be.setEnergy(be.energy() - BreadApsPower.SHOT_COST);
+	private static void fire(ServerLevel level, BlockPos pos, BlockState state, BreadApsBlockEntity be, Entity target, boolean ai) {
+		if (!ai) {
+			if (!be.spendRound()) return;
+			be.setEnergy(be.energy() - BreadApsPower.SHOT_COST);
+		}
 		play(level, pos, "aps_fire", 3.0F);
 		be.setCooldown(COOLDOWN);
 		kill(level, target);
-		if (be.rounds() <= 0) {
-			switchOff(level, pos, level.getBlockState(pos), be);
+		if (!ai && be.rounds() <= 0) {
+			switchOff(level, pos, ContraptionWeapons.state(level, pos), be);
 		}
 	}
 
 	private static void switchOff(ServerLevel level, BlockPos pos, BlockState state, BreadApsBlockEntity be) {
 		if (state.hasProperty(BreadApsLauncherBlock.POWERED)) {
-			level.setBlock(pos, state.setValue(BreadApsLauncherBlock.POWERED, false), 3);
+			ContraptionWeapons.setState(level, pos, state.setValue(BreadApsLauncherBlock.POWERED, false), 3);
 		}
 		be.resetHead();
 		play(level, pos, "aps_off", 1.0F);
@@ -168,7 +183,7 @@ public final class BreadApsEngage {
 		Vec3 o = BreadApsFrame.worldPoint(level, pos, Vec3.atCenterOf(pos));
 		Vec3 f = localFacing.lengthSqr() > 0 ? BreadApsFrame.worldDir(level, pos, localFacing) : localFacing;
 		if (o == null || f == null) return null;
-		Object ship = VsPhysics.shipAt(level, pos);
+		Object ship = BreadApsFrame.ship(level, pos);
 		long ownShipId = ship == null ? 0L : VsPhysics.shipId(ship);
 		Entity best = null, track = null;
 		double bestD2 = Double.MAX_VALUE, trackD2 = Double.MAX_VALUE;
@@ -212,9 +227,8 @@ public final class BreadApsEngage {
 	public static void kill(ServerLevel level, Entity threat) {
 		Vec3 p = threat.position();
 		Vec3 v = threat.getDeltaMovement();
-		BlockPos at = BlockPos.containing(p);
-		play(level, at, "smokeexplode", 4.0F);
-		play(level, at, "explode_far_sound", 16.0F);
+		playWorld(level, p, "smokeexplode", 4.0F);
+		playWorld(level, p, "explode_far_sound", 16.0F);
 		level.sendParticles(MianbaosModernwarfareModParticleTypes.EXPLOSIONSMALL.get(), p.x, p.y, p.z, 12, 0.4, 0.4, 0.4, 0.05);
 		level.sendParticles(MianbaosModernwarfareModParticleTypes.SHRAPNELTRAILPARTICLE_2.get(), p.x, p.y, p.z, 10, 0.2, 0.2, 0.2, 0.5);
 		for (int i = 0; i < 3; i++) {
@@ -231,9 +245,15 @@ public final class BreadApsEngage {
 	}
 
 	static void play(ServerLevel level, BlockPos pos, String id, float volume) {
+		Vec3 at = BreadApsFrame.worldPoint(level, pos, Vec3.atCenterOf(pos));
+		if (at != null) playWorld(level, at, id, volume);
+	}
+
+	/** Threat effects already have a world position; never apply the launcher's moving frame twice. */
+	private static void playWorld(ServerLevel level, Vec3 at, String id, float volume) {
 		SoundEvent sound = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon", id));
 		if (sound != null) {
-			level.playSound(null, pos, sound, SoundSource.BLOCKS, volume, 0.9F + level.random.nextFloat() * 0.2F);
+			level.playSound(null, at.x, at.y, at.z, sound, SoundSource.BLOCKS, volume, 0.9F + level.random.nextFloat() * 0.2F);
 		}
 	}
 }

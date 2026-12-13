@@ -46,9 +46,10 @@ public class BreadHmgRenderer implements BlockEntityRenderer<HeavymachinegunBloc
 		double yaw = be.aimYaw();
 		double pitch = be.aimPitch();
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.player != null && mc.player.getVehicle() instanceof BreadHmgSeatEntity seat && be.getBlockPos().equals(seat.gun())) {
+		if (mc.player != null && mc.player.getVehicle() instanceof BreadHmgSeatEntity seat && seat.weapon() == be) {
 			Vec3 look = mc.player.getLookAngle();
-			Vec3 built = com.yourname.radaraddon.bread.block.BreadHmgAim.toBuilt(be.getLevel(), be.getBlockPos(), look);
+			Vec3 built = com.yourname.radaraddon.bread.block.BreadHmgAccess.with(be, () -> com.yourname.radaraddon.bread.block.BreadHmgAim.toBuilt(
+                com.yourname.radaraddon.bread.block.BreadHmgAccess.level(be), com.yourname.radaraddon.bread.block.BreadHmgAccess.position(be), look));
 			double[] rel = BreadHmgRules.relAim(built.x, built.y, built.z, be.getBlockState().getValue(BreadHmgBlock.FACING).toYRot());
 			double[] clamped = BreadHmgRules.clampAim(rel[0], rel[1]);
 			yaw = clamped[0];
@@ -63,9 +64,10 @@ public class BreadHmgRenderer implements BlockEntityRenderer<HeavymachinegunBloc
 		double[] c=BreadHmgRules.PIVOT[k];
         Vec3 pivot = new Vec3(c[0],c[1],c[2]);
 		BlockPos pos = be.getBlockPos();
-		int lit = LevelRenderer.getLightColor(be.getLevel(), BlockPos.containing(TurretFrames.point(be.getLevel(), pos, Vec3.atCenterOf(pos), partial)));
+		var mounted = com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.byBE(be);
+		int lit = mounted != null ? light : LevelRenderer.getLightColor(be.getLevel(), BlockPos.containing(TurretFrames.point(be.getLevel(), pos, Vec3.atCenterOf(pos), partial)));
 		pose.pushPose();
-		double[] turn = TurretFrames.renderTurn(be.getLevel(), pos, partial);
+		double[] turn = mounted != null ? null : TurretFrames.renderTurn(be.getLevel(), pos, partial);
 		if (turn != null) {
 			pose.translate(turn[0], turn[1], turn[2]);
 			pose.mulPose(Axis.YP.rotationDegrees((float) -turn[3]));
@@ -100,3 +102,4 @@ public class BreadHmgRenderer implements BlockEntityRenderer<HeavymachinegunBloc
 		return m == Minecraft.getInstance().getModelManager().getMissingModel() ? null : m;
 	}
 }
+

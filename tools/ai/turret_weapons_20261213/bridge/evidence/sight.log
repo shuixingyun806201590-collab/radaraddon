@@ -1,0 +1,1 @@
+PASS production WeaponSight assertions=18 (native MC VoxelShape/clip/DDA; world/ship residency and clip service are explicit boundaries)

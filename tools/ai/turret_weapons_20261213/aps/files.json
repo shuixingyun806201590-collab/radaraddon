@@ -1,0 +1,17 @@
+{
+  "owner": "turret_aps_audit",
+  "productionSources": {
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBaseBlock.java": "24218f54d1468a581e5ee04b69a01c32ddb870feab7e211361acda4047c7d384",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBlockEntity.java": "6702e77962bf9492b2f769d595a222089eafa5c9fc2785735d3ba06d63b18bd7",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsContraptionDevice.java": "c881ff7a1bf420c4d62fb2471e9f4d3f7d5ec926ed8486b9be999cc4004cf032",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEngage.java": "f9d58f98ddb6ba906ceb9c33a07e68fa07a0f11b8502c31ee6eeb98691a3b6cd",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsFrame.java": "dcd393ada9abcae48eea510a9e313a195b6149c5727bffef4e35fd3ca50395be",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsLauncherBlock.java": "10cf51df0de970db0b599cf5f36ba0da9f1f19685d91248b73999def5e5a2c66",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsShipPower.java": "b6e8138c0d6c3d14bd0314e73622a77bca1884b9650178aaed4f828712e77cff",
+    "src/main/java/com/yourname/radaraddon/bread/client/renderer/BreadApsHeadRenderer.java": "2e093b1c170c63f78ec689c14b649abfa6ba461e505ad66a8c40e9dcc6e24c76",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankAps.java": "6548c8ef0486c4d9ab30130fc530ab247c951acf08c4b032a7dd309016867cb4",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankApsLease.java": "9ec419991b5c1c6bf95e47d7b3d3101f1798df5ad7ef0ba586f96768b170bf05"
+  },
+  "behavior": "26 scenarios / 203 assertions / 0 failures; current frame passes; unchanged integration frame expected failure; pre-fix expiry state-replay failure reproduced and corrected",
+  "boundaries": "Deterministic engine/common-bridge behavior facades; actual MC/Forge API coverage separately in ../api"
+}

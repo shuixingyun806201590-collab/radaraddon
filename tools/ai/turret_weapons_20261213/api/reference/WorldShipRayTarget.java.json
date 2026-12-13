@@ -1,0 +1,6 @@
+{
+  "path": "src/main/java/com/yourname/radaraddon/vs2/WorldShipRayTarget.java",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "sha": "c8a5c80ee8d385c3567692469fca03fa4a96ef6a",
+  "content": "package com.yourname.radaraddon.vs2;\n\nimport net.minecraft.world.phys.AABB;\n\n/** Main-thread, one-tick ship broadphase snapshot. Never handed to background workers. */\npublic record WorldShipRayTarget(Object ship, long id, AABB bounds) {}\n"
+}

@@ -1,0 +1,6 @@
+{
+  "path": "src/main/java/com/yourname/radaraddon/bread/procedures/Portable_aps_lifeProcedure.java",
+  "ref": "863789e6b86a354ce432184222c224ae12f94d29",
+  "sha": "bf6f18a38708f0d70c8f5ee7ee4faca04d00b9d6",
+  "content": "package com.yourname.radaraddon.bread.procedures;\n\nimport net.minecraft.world.phys.Vec3;\nimport net.minecraft.world.phys.Vec2;\nimport net.minecraft.world.level.block.Blocks;\nimport net.minecraft.world.level.LevelAccessor;\nimport net.minecraft.world.level.Level;\nimport net.minecraft.util.RandomSource;\nimport net.minecraft.util.Mth;\nimport net.minecraft.server.level.ServerLevel;\nimport net.minecraft.network.chat.Component;\nimport net.minecraft.core.BlockPos;\nimport net.minecraft.commands.CommandSourceStack;\nimport net.minecraft.commands.CommandSource;\n\npublic class Portable_aps_lifeProcedure {\n\tpublic static void execute(LevelAccessor world, double x, double y, double z) {\n\t\tif (Math.random() < 0.5) {\n\t\t\tworld.setBlock(BlockPos.containing(x, y, z), Blocks.AIR.defaultBlockState(), 3);\n\t\t\tif (world instanceof Level _level && !_level.isClientSide())\n\t\t\t\t_level.explode(null, (x + 0.5), (y + 0.5), (z + 0.5), 1, Level.ExplosionInteraction.NONE);\n\t\t\t\n\t\t}\n\t}\n}\n"
+}
