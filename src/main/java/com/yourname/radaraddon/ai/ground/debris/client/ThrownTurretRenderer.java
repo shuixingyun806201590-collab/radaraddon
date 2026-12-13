@@ -17,17 +17,23 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix3f;
+import com.yourname.radaraddon.client.ShaderPipelineCompat;
+import com.yourname.radaraddon.client.perf.FrameCostLog;
 import org.joml.Quaternionf;
 
 /** Full captured shell, copycat skins, fixed CBC bore elevation and frozen fitting models follow one wreck quaternion. */
 public final class ThrownTurretRenderer extends EntityRenderer<ThrownTurretEntity> {
+    private static final boolean FAST=!Boolean.getBoolean("radaraddon.disableFrozenBlocks")
+            && net.minecraftforge.fml.ModList.get().isLoaded("embeddium")
+            && java.nio.ByteOrder.nativeOrder()==java.nio.ByteOrder.LITTLE_ENDIAN;
+    private Object generation;
     private final Map<ThrownTurretEntity,List<TurretDebrisRenderPart>> cache=new WeakHashMap<>();
     public ThrownTurretRenderer(EntityRendererProvider.Context context){super(context);shadowRadius=0;}
     @Override public ResourceLocation getTextureLocation(ThrownTurretEntity entity){return TextureAtlas.LOCATION_BLOCKS;}
     @Override public void render(ThrownTurretEntity entity,float yaw,float partial,PoseStack pose,MultiBufferSource buffers,int light){
         if(entity.snapshot()==null)return;
+        Object atlas=Minecraft.getInstance().getModelManager().getMissingModel();
+        if(generation!=atlas){cache.clear();generation=atlas;}
         List<TurretDebrisRenderPart> parts=cache.computeIfAbsent(entity,key->{
             List<TurretDebrisRenderPart> result=new ArrayList<>();
             for(TurretDebrisPart part:key.snapshot().parts())result.add(new TurretDebrisRenderPart(key.level(),part,key.getId()));
@@ -43,27 +49,44 @@ public final class ThrownTurretRenderer extends EntityRenderer<ThrownTurretEntit
         pose.pushPose();
         try{
             pose.mulPose(new Quaternionf(q[1],q[2],q[3],q[0]));
-            for(TurretDebrisRenderPart data:parts)draw(data,pose,buffers,light);
+            boolean fast=FAST && !ShaderPipelineCompat.packInUse() && !ShaderPipelineCompat.shadowPass()
+                    && com.mojang.blaze3d.vertex.DefaultVertexFormat.NEW_ENTITY.getVertexSize()==36;
+            for(TurretDebrisRenderPart data:parts)draw(data,pose,buffers,light,fast);
         }finally{pose.popPose();}
         super.render(entity,yaw,partial,pose,buffers,light);
     }
-    private static void draw(TurretDebrisRenderPart data,PoseStack pose,MultiBufferSource buffers,int light){
+    private static void draw(TurretDebrisRenderPart data,PoseStack pose,MultiBufferSource buffers,int light,boolean fast){
         data.world.externalLight=light;
         TurretDebrisPart p=data.part;
-        Vec3 x=p.x().normalize(),y=p.y().normalize(),z=p.z().normalize();
-        Matrix3f rotation=new Matrix3f().m00((float)x.x).m01((float)x.y).m02((float)x.z)
-                .m10((float)y.x).m11((float)y.y).m12((float)y.z).m20((float)z.x).m21((float)z.y).m22((float)z.z);
         pose.pushPose();
         try{
             pose.translate(p.origin().x,p.origin().y,p.origin().z);
-            pose.mulPose(new Quaternionf().setFromNormalized(rotation));
-            pose.scale((float)p.x().length(),(float)p.y().length(),(float)p.z().length());
+            pose.mulPose(data.orientation);
+            pose.scale(data.sx,data.sy,data.sz);
+            boolean eligible=fast && p.cells().size()>=8;
+            if(eligible && !data.attempted){
+                data.attempted=true;
+                long begin=System.nanoTime();
+                try{data.mesh=FrozenBlockMesh.bake(data);}
+                catch(RuntimeException | LinkageError ex){
+                    LogUtils.getLogger().warn("[FrozenMesh] capture unavailable, retaining per-cell drawing",ex);
+                }
+                data.bakeNs=System.nanoTime()-begin;
+                if(data.mesh==null)LogUtils.getLogger().info("[FrozenMesh] id={} cells={} fallback bakeUs={}",
+                        data.renderId,p.cells().size(),data.bakeNs/1000);
+            }
+            // Interleave one original draw and one cached draw, never duplicate a scene.
+            boolean compare=eligible && data.mesh!=null && data.samples<36;
+            boolean use=eligible && data.mesh!=null && (!compare || (data.samples&1)==1);
+            long begin=System.nanoTime();
+            if(use)data.mesh.draw(pose.last(),buffers,light);
+            if(!use || !data.entities.isEmpty())
             for(var cell:p.cells()){
-                if(data.failed.contains(cell.pos()))continue;
+                if((use && !data.entities.containsKey(cell.pos())) || data.failed.contains(cell.pos()))continue;
                 pose.pushPose();
                 try{
                     pose.translate(cell.pos().getX(),cell.pos().getY(),cell.pos().getZ());
-                    if(cell.state().getRenderShape()==RenderShape.MODEL)
+                    if(!use && cell.state().getRenderShape()==RenderShape.MODEL)
                         Minecraft.getInstance().getBlockRenderer().renderSingleBlock(cell.state(),pose,buffers,light,OverlayTexture.NO_OVERLAY,data.models.get(cell.pos()),null);
                     var be=data.entities.get(cell.pos());
                     if(be!=null){
@@ -74,6 +97,20 @@ public final class ThrownTurretRenderer extends EntityRenderer<ThrownTurretEntit
                     data.failed.add(cell.pos());
                     LogUtils.getLogger().warn("[turret-blowoff] render-only cell {} failed",cell.state(),failure);
                 }finally{pose.popPose();}
+            }
+            long elapsed=System.nanoTime()-begin;
+            FrameCostLog.blocks(use,elapsed,p.cells().size());
+            if(compare){
+                int draw=data.samples++;
+                if(draw>=6)(use?data.cached:data.baseline)[(draw-6)/2]=elapsed;
+                if(data.samples==36){
+                    java.util.Arrays.sort(data.cached);
+                    java.util.Arrays.sort(data.baseline);
+                    long base=data.baseline[7],hit=data.cached[7];
+                    LogUtils.getLogger().info("[FrozenMesh] id={} cells={} vertices={} bakeUs={} baselineNs={} cachedNs={} speedup={}x pairs=15",
+                            data.renderId,p.cells().size(),data.mesh.vertices,data.bakeNs/1000,base,hit,
+                            Math.round(base*100.0/Math.max(1,hit))/100.0);
+                }
             }
         }finally{pose.popPose();}
     }

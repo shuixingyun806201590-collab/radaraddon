@@ -84,11 +84,14 @@ public final class LargeQuadDraw extends VertexBuffer {
                 || ShaderPipelineCompat.shadowPass() || !ready()) return false;
         var data = batch.vertexBuffer();
         if (data.remaining()!=bytes) return false;
+        long frameStart = FrameCostLog.start();
         int base = stream.append(data,layout.getVertexSize());
         if (base < 0) {
+            FrameCostLog.busy();
             if (start!=0) CombatPerfProbe.count(CombatPerfProbe.STREAM_BUSY);
             return false;
         }
+        FrameCostLog.uploaded(frameStart,bytes,true);
         drawing = true;
         int oldArray = glGetInteger(GL_ARRAY_BUFFER_BINDING);
         int oldVao = glGetInteger(GL_VERTEX_ARRAY_BINDING);

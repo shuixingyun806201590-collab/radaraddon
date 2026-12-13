@@ -1,0 +1,76 @@
+package com.yourname.radaraddon.client.perf;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import net.minecraft.client.Minecraft;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicLong;
+
+/** Bounded 10 s windows of active gameplay. No per-frame strings, stack walks or disk writes. */
+@Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT)
+public final class FrameCostLog {
+    private static final boolean OFF=Boolean.getBoolean("radaraddon.disableFrameCostLog");
+    private static final int[] bins=new int[1001];
+    private static final AtomicLong longestTick=new AtomicLong();
+    private static long tickStart, last, elapsed, worst, blockNs, uploadNs, uploadBytes, streamBytes, streamNs;
+    private static int frames,slow,hit,miss,streamDraws,streamBusy;
+    private static Object world;
+    private FrameCostLog(){}
+
+    @SubscribeEvent public static void tick(TickEvent.ServerTickEvent e){
+        if(OFF)return;
+        if(e.phase==TickEvent.Phase.START)tickStart=System.nanoTime();
+        else if(tickStart!=0)longestTick.accumulateAndGet(System.nanoTime()-tickStart,Math::max);
+    }
+
+    public static void blocks(boolean cached,long ns,int cells){
+        if(last==0)return;
+        blockNs+=ns;
+        if(cached)hit+=cells;else miss+=cells;
+    }
+
+    public static long start(){return last==0?0:System.nanoTime();}
+    public static void uploaded(long start,int bytes,boolean stream){
+        if(start==0)return;
+        long ns=System.nanoTime()-start;
+        if(stream){streamDraws++;streamBytes+=bytes;streamNs+=ns;}
+        else {uploadBytes+=bytes;uploadNs+=ns;}
+    }
+    public static void busy(){if(last!=0)streamBusy++;}
+
+    @SubscribeEvent public static void frame(TickEvent.RenderTickEvent e){
+        if(OFF || e.phase!=TickEvent.Phase.START)return;
+        Minecraft mc=Minecraft.getInstance();
+        if(mc.level==null || mc.player==null || mc.screen!=null || !mc.isWindowActive() || mc.isPaused()){
+            if(last!=0){reset();last=0;world=null;}
+            return;
+        }
+        long now=System.nanoTime();
+        if(world!=mc.level){reset();world=mc.level;last=now;return;}
+        long delta=now-last;
+        last=now;
+        elapsed+=delta;
+        frames++;
+        worst=Math.max(worst,delta);
+        if(delta>=50_000_000L)slow++;
+        bins[(int)Math.min(1000,delta/1_000_000)]++;
+        if(elapsed<10_000_000_000L)return;
+        int p95=0,sum=0;
+        while(p95<1000 && (sum+=bins[p95])*100L<95L*frames)p95++;
+        long tick=longestTick.getAndSet(0);
+        RadarAddonMod.LOGGER.info("[FrameCost] frames={} fps={} p95Ms={} worstMs={} over50={} integratedTickMaxMs={} blockUsPerFrame={} cachedCells={} originalCells={} namedKiB={} namedUs={} streamKiB={} streamUs={} streamDraws={} busy={}",
+                frames,Math.round(frames*1e10/elapsed)/10.0,p95,worst/1_000_000,slow,tick/1_000_000,
+                blockNs/frames/1000,hit,miss,uploadBytes/1024,uploadNs/1000,streamBytes/1024,streamNs/1000,streamDraws,streamBusy);
+        reset();
+    }
+
+    private static void reset(){
+        Arrays.fill(bins,0);
+        longestTick.set(0);
+        frames=slow=hit=miss=streamDraws=streamBusy=0;
+        elapsed=worst=blockNs=uploadNs=uploadBytes=streamBytes=streamNs=0;
+    }
+}
