@@ -196,7 +196,7 @@ public final class SiegeInfantry {
             return;
         }
         tanks = lanes(l, d);
-        WAITING.entrySet().removeIf(e -> e.getValue().isEmpty() || alive(e.getKey()) >= CampaignCitySiege.infantryLimit(e.getKey()));
+        WAITING.entrySet().removeIf(entry -> entry.getValue().isEmpty() || alive(entry.getKey()) >= CampaignCitySiege.infantryLimit(entry.getKey()));
         CampaignCitySiege.infantryOrders.removeIf(o -> CampaignCitySiege.infantryLimit(o.town) == 0);
         // SOLDIER-4A: spark baseline helper - the peak rays per tick over the last second (debug switch only)
         if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] rays peak/tick {} (budget {}), soldiers {}", SoldierPathBudget.peakRays(), SoldierPathBudget.RAYS_PER_TICK, countAlive());
