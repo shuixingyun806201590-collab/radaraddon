@@ -2,6 +2,8 @@
 
 ## 审查对象与当前结论
 
+最新结论：**五项源码返修复审通过，PR50 已于 2026-12-13 14:28:43 UTC+8 合线。** 原包发行与实机仍待验；详细复审与合并回执见文末。
+
 首轮结论：**修后合；待修复提交复核，当前尚未放行。**
 
 - 主审：`/root/turret_independent_review`，未参与实现；公共桥子审 `bridge_review`，HMG/RCWS 子审 `hmg_review`，均为本轮新会话。
@@ -66,3 +68,7 @@
 - `reobfJar` 既有实际尝试仍为 **BLOCKED（Gradle 8.1.1 wrapper 未缓存且下载失败）**；`sealCores`、发行 jar、部署、实际客户端/专服 **NOT_RUN**。源码放行不改变这些状态。
 
 完整复审与原始证据：[HMG / RCWS](../../../tools/ai/turret_weapons_20261213/review-resume/hmg-rcws-review.md)、[Mixin / UR77 / green](../../../tools/ai/turret_weapons_20261213/review-resume/mixin-ur77-review.md)、[远端与整树核验](../../../tools/ai/turret_weapons_20261213/review-resume/candidate-readback.json)。
+
+## 合线回执
+
+[PR50](https://github.com/shuixingyun806201590-collab/radaraddon/pull/50) 已合入 `integrate-sead-dead-20261210`，merge `52969e985bfc41111e619d601ece0f1100a18c0f`。真实双亲是原整合线 `8e4c3bb270fd8c4fe75fa5a67f4a92a24b314728` 与复审记录提交 `b25195d3a860fc08d54f96174a74fb00809b2b03`；合并后 tree `a5999d833e367203387fd0ace3f64f7f78e56a57` 精确等于合前已核验树。`src` 子树保持 `32749ecfbd5a85dbf5e255a9da6cabe056126229`，没有在复审或合线时追加未验证生产改动。[机器可读回执](../../../tools/ai/turret_weapons_20261213/review-resume/merge-receipt.json)。本任务施工范围已释放。

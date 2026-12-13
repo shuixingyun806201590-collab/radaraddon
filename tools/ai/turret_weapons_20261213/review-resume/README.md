@@ -4,6 +4,8 @@ Reviewed production commit: `99244a52c0e053709233e7a26aacaab5f2df0308`.
 Reviewed complete tree: `d4d200044b6a806cef3d5314ec8502db7b5b7195`.
 Integration parent: `8e4c3bb270fd8c4fe75fa5a67f4a92a24b314728`.
 
+PR #50 merged at 2026-12-13 14:28:43 UTC+8 as `52969e985bfc41111e619d601ece0f1100a18c0f`. The actual merge tree exactly equals the verified review tree; see `merge-receipt.json`. Source ownership is released. Build/deployment/game-runtime limitations below remain unchanged.
+
 This continuation changed review records only. The original implementation and all five review fixes were already present in the reviewed commit. Both independent reviewers used isolated copies, verified actual source bytes, and reran only affected checks.
 
 ## Evidence
