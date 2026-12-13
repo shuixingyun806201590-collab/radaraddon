@@ -1,0 +1,11 @@
+{
+  "compileExit": 0,
+  "runExit": 0,
+  "sourceSha256": {
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignGuardAps.java": "bf2c1b48d709dbaa467b1c53c2165c0ede1cdd04737f87156553331792897b8a",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignUnit.java": "0be9f23683b1deb62ef5bf66316a624bbcd476becaf2faa083ddd9e72d90725a",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignKind.java": "91d3ba2fd5532c4406daec1b283a653f54fc0f91844bbc37939155a238f0002d"
+  },
+  "sourcesUnchanged": true,
+  "boundary": "Complete CampaignGuardAps, CampaignUnit and CampaignKind; real MC NBT and native getServer/isSameThread on reflectively initialized identity-only server objects. Actual world tick, SavedData ship lookup, sealed launcher and core observations are not executed."
+}

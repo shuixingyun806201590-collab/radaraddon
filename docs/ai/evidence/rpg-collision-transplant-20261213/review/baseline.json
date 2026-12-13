@@ -1,0 +1,232 @@
+{
+  "expected_regressions_reproduced": 3,
+  "expected": 3,
+  "fail": 0,
+  "baseline_ref": "1222aca39f392bb4bce5bbfebe25afe11b652b33",
+  "production_sources": [
+    {
+      "source": "src/main/java/com/yourname/radaraddon/bread/entity/PortableantitankrockettansheEntity.java",
+      "sha256": "c264f04c32748e84ab9bb660309ca3597e15a156586212e965f7e5fabb372a1b"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/bread/entity/Portableantitankrockettanshe2Entity.java",
+      "sha256": "93b8fbdb26325fb5869b1a85b6b873f5171638dd675e9662d20da7c818cf721b"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgFire.java",
+      "sha256": "20c0257b7f77e62c13d6ee5ee1098cd7e22ec679e6e8bd9c7deba3c471bfcb92"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgRocketOps.java",
+      "sha256": "7642cb6effab8b6a2e3c204a2ebc5d4e7d7f45dbb1f5c2edb0def6b9a4677726"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgTerminal.java",
+      "sha256": "fd4eff324e1881ce5db8eddd2819ceccb85be1d792f33a6fed24b389ebd8d2ac"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgBlockBreak.java",
+      "sha256": "b79b2c6489fd920f66ac41bc739783f50812b454f84d642b2a74f09df66d5362"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgRules.java",
+      "sha256": "12ecef038cca428558dea826bc834016e63620055797862b9a1ecd8d183765b3"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgLoad.java",
+      "sha256": "4d8dcabd4dfcab36a286ae3dc5c70fa67cbba620110b03fd26ea4818a14e194f"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgCell.java",
+      "sha256": "212f105c070d75914e510b7fd4dfc760c0b1bc2800a5446f4136ed398c690c32"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/bread/procedures/PortableRpgHeatExplode.java",
+      "sha256": "603180a651ddaa835792dbff144b94916ab79db23f87c1cf9859dc6f7018f6fb"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/bread/procedures/PortableRpgHeExplode.java",
+      "sha256": "841233ef6aa18abe3f37c79c08a8139fee5780e7953c16bbe038416f23d6b0c3"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/destruction/BlastWorldPoint.java",
+      "sha256": "a1b52f153ba072942b1429f624f5cbd7491163ab5851e1b0299c53fce18938c2"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/OwnShipGuard.java",
+      "sha256": "b92fa7c46364c2f661e7757f8c44bfd4e3f431ff846a2fcdfdb143f5da3ad68e"
+    }
+  ],
+  "extracted_production_methods": [
+    {
+      "source": "src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java",
+      "method": "mountedShip",
+      "sha256": "85d6e5dfaa689da1a0b56bd68ecc336ef1f93473eaee4fa052047a98f3f49eb6"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/BreadMissileVsSafety.java",
+      "method": "markLaunchNoclip",
+      "sha256": "9a9a813b377bcf63c9bb0500a8d52dea571d534b4e06ccfa1b7a80ad10b4a322"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/BreadMissileVsSafety.java",
+      "method": "onClientJoin",
+      "sha256": "9b92e3cbc9705591695b36cdb1657729da93cb7dc31e5cf515a366896bb13afd"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/BreadMissileVsSafety.java",
+      "method": "skipLaunchHit",
+      "sha256": "8c87216f049f039062a360d43458f93dc07fcc257fed39857c526b7a51266147"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/BreadMissileVsSafety.java",
+      "method": "shouldIgnoreImpact",
+      "sha256": "0c903c0bf44241d7f4ce6eb8e241ebeb7d4bac6d0945c95b4b8f8070cb78ffb0"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/BreadMissileVsSafety.java",
+      "method": "isArmed",
+      "sha256": "061e59ba8c770f1e8b6ac31f3ddc594af2bafa267949372773d5a2daecf3ef01"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/BreadMissileVsSafety.java",
+      "method": "isOwnShipHit",
+      "sha256": "f8bdce540d12954bf2cd18208b6d87fe4e3a7924dd32cb2db40ac80204920f37"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/BreadMissileVsSafety.java",
+      "method": "isOwnShipBlast",
+      "sha256": "996a0736ae93f22bf5da2f1b06d36f03892b6b149f8996920c46bec1062ff930"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/BreadMissileVsSafety.java",
+      "method": "ownShipBlastWindow",
+      "sha256": "ae5e322f9d5ed518f2dc1c1ba13ef0d82550e76801549443195de82db57c53e1"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/BreadMissileVsSafety.java",
+      "method": "launchShipId",
+      "sha256": "4c2cc669045dbbb67cc2ad040836e62667909792b96161b582b5c0249505c571"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/vs2/WorldShipRayClip.java",
+      "method": "clipWorldBlock",
+      "sha256": "5864e4921715af2a48159a91582b76096eaa401b7aa414aa18749937b60f1ca9"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/vs2/WorldShipRayClip.java",
+      "method": "clipShipBlock",
+      "sha256": "9bfad5ed9bb7e7842d10437d7a027bea635e14331c86923ca57be98d9f71e6e9"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/vs2/WorldShipRayClip.java",
+      "method": "clipOneShipBlock",
+      "sha256": "d7d778b32eb0f9cc1a957c628c38a382ad34072d44c372dd6502fd4eca380d33"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/vs2/WorldShipRayClip.java",
+      "method": "clipSegmentToBox",
+      "sha256": "0121550aa7e96c1713ed531128c81d6c99b2c4cb32a95d7145d7501d2822ad8b"
+    },
+    {
+      "source": "src/main/java/com/yourname/radaraddon/vs2/WorldShipRayClip.java",
+      "method": "yardLevel",
+      "sha256": "9ce6e5bf803b1fee0c4d4917d204f9f7b373fc4864937711ad1dc375f7f4f2c4"
+    }
+  ],
+  "assertions": [
+    "EXPECTED_BASELINE_FAIL real false entity tick crosses near wall under real launch-noclip method",
+    "EXPECTED_BASELINE_FAIL real true entity tick crosses near wall under real launch-noclip method",
+    "EXPECTED_BASELINE_FAIL real shouldIgnoreImpact rejects valid near-wall hit in twelve-block window"
+  ],
+  "evidence_level": "actual Java RPG sources with deterministic Minecraft/Forge/VS boundary doubles",
+  "not_run": [
+    "full Forge/VS DDA and chunk loading",
+    "full shared safety class",
+    "full mod Gradle/reobf/seal",
+    "real game",
+    "Windows deployment"
+  ],
+  "boundaries": [
+    "com/yourname/radaraddon/AamDropSafe.java",
+    "com/yourname/radaraddon/BombDropSafe.java",
+    "com/yourname/radaraddon/IffRegistry.java",
+    "com/yourname/radaraddon/LaunchClearance.java",
+    "com/yourname/radaraddon/RadarAddonLog.java",
+    "com/yourname/radaraddon/bread/block/SingleUsePanel.java",
+    "com/yourname/radaraddon/bread/fx/BreadCombatEffects.java",
+    "com/yourname/radaraddon/bread/init/MianbaosModernwarfareModEntities.java",
+    "com/yourname/radaraddon/bread/init/MianbaosModernwarfareModItems.java",
+    "com/yourname/radaraddon/bread/init/MianbaosModernwarfareModParticleTypes.java",
+    "com/yourname/radaraddon/bread/rpg/BreadRpgBackblastFx.java",
+    "com/yourname/radaraddon/bread/rpg/BreadRpgItem.java",
+    "com/yourname/radaraddon/campaign/CampaignBases.java",
+    "com/yourname/radaraddon/campaign/CampaignUnit.java",
+    "com/yourname/radaraddon/combat/MunitionFlightBudget.java",
+    "com/yourname/radaraddon/destruction/TerminalDiag.java",
+    "com/yourname/radaraddon/destruction/WeaponDestructionService.java",
+    "com/yourname/radaraddon/fleet/FleetLauncherBlock.java",
+    "com/yourname/radaraddon/fleet/FleetPartBlock.java",
+    "com/yourname/radaraddon/guidance/aam/CountermeasureCloud.java",
+    "com/yourname/radaraddon/item/LaserPointerOps.java",
+    "com/yourname/radaraddon/vs2/ShipyardBand.java",
+    "com/yourname/radaraddon/vs2/VS2ReflectionHelper.java",
+    "com/yourname/radaraddon/vs2/VsMountedShip.java",
+    "com/yourname/radaraddon/vs2/VsPhysics.java",
+    "com/yourname/radaraddon/wingman/WingmanContactRegistry.java",
+    "javax/annotation/Nullable.java",
+    "net/minecraft/core/BlockPos.java",
+    "net/minecraft/core/Direction.java",
+    "net/minecraft/core/particles/ParticleTypes.java",
+    "net/minecraft/core/registries/Registries.java",
+    "net/minecraft/nbt/CompoundTag.java",
+    "net/minecraft/network/chat/Component.java",
+    "net/minecraft/network/protocol/Packet.java",
+    "net/minecraft/network/protocol/game/ClientGamePacketListener.java",
+    "net/minecraft/resources/ResourceKey.java",
+    "net/minecraft/resources/ResourceLocation.java",
+    "net/minecraft/server/level/ServerLevel.java",
+    "net/minecraft/server/level/ServerPlayer.java",
+    "net/minecraft/sounds/SoundEvent.java",
+    "net/minecraft/sounds/SoundSource.java",
+    "net/minecraft/tags/TagKey.java",
+    "net/minecraft/util/Mth.java",
+    "net/minecraft/world/InteractionHand.java",
+    "net/minecraft/world/damagesource/DamageSources.java",
+    "net/minecraft/world/entity/Entity.java",
+    "net/minecraft/world/entity/EntityType.java",
+    "net/minecraft/world/entity/LivingEntity.java",
+    "net/minecraft/world/entity/player/Player.java",
+    "net/minecraft/world/entity/projectile/AbstractArrow.java",
+    "net/minecraft/world/entity/projectile/ItemSupplier.java",
+    "net/minecraft/world/entity/projectile/Projectile.java",
+    "net/minecraft/world/entity/projectile/ProjectileUtil.java",
+    "net/minecraft/world/item/Item.java",
+    "net/minecraft/world/item/ItemStack.java",
+    "net/minecraft/world/level/ClipContext.java",
+    "net/minecraft/world/level/Level.java",
+    "net/minecraft/world/level/block/Block.java",
+    "net/minecraft/world/level/block/state/BlockState.java",
+    "net/minecraft/world/level/material/FluidState.java",
+    "net/minecraft/world/phys/AABB.java",
+    "net/minecraft/world/phys/BlockHitResult.java",
+    "net/minecraft/world/phys/EntityHitResult.java",
+    "net/minecraft/world/phys/HitResult.java",
+    "net/minecraft/world/phys/Vec3.java",
+    "net/minecraft/world/phys/shapes/VoxelShape.java",
+    "net/minecraftforge/api/distmarker/Dist.java",
+    "net/minecraftforge/api/distmarker/OnlyIn.java",
+    "net/minecraftforge/common/MinecraftForge.java",
+    "net/minecraftforge/event/ForgeEventFactory.java",
+    "net/minecraftforge/event/TickEvent.java",
+    "net/minecraftforge/event/entity/ProjectileImpactEvent.java",
+    "net/minecraftforge/eventbus/api/SubscribeEvent.java",
+    "net/minecraftforge/fml/common/Mod.java",
+    "net/minecraftforge/network/NetworkHooks.java",
+    "net/minecraftforge/network/PlayMessages.java",
+    "net/minecraftforge/registries/ForgeRegistries.java",
+    "org/jetbrains/annotations/Nullable.java",
+    "test/Fixture.java"
+  ],
+  "jvm": "Java 21 compiler module, -source 17 -target 17; ct.sym absent, no Java 17 standard-library ABI verification"
+}

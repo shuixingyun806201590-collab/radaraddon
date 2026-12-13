@@ -20,6 +20,7 @@ public final class GroundShipReset {
 		if (shipId <= 0L) return;
 		try {
 			com.yourname.radaraddon.ai.ground.ifv.GroundIfvCombat.forget(shipId);
+			com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat.forget(shipId);
 			boolean test = GroundTacTest.forget(shipId);
 			GroundCrewHits.forget(shipId);
 			GroundTurretArmor.forget(shipId);

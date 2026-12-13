@@ -1,0 +1,13 @@
+[16:35:48] [main/WARN]: [GV-9] tank ship 9: mount assembly attempt 1 failed: missing guard gun
+[16:35:48] [main/INFO]: [GV-12] tank ship 10: blueprint had no turret (saved with it assembled?); grafted the reference turret: fixture turret
+[16:35:48] [main/INFO]: [GV-3] tank t72 build done: ship 10 TAOV hull, turret assembled
+[16:35:48] [main/WARN]: [GV-9] tank ship 23: mount assembly attempt 1 failed: assembly-observation-failed
+[16:35:48] [main/INFO]: [GV-3] tank n90m build failed: turret did not assemble after 40 attempts: mount-assembly | assembly-observation-failed
+[16:35:48] [main/INFO]: [GV-3] tank z90m build done: ship 24 TAOV hull, turret assembled
+[16:35:48] [main/INFO]: [GV-3] tank n90m build failed: exception java.lang.IllegalStateException: observed assembly failure
+[16:35:48] [main/WARN]: [GV-3] tank build failed at step 3
+java.lang.IllegalStateException: observed assembly failure
+	at com.yourname.radaraddon.ai.ground.body.GroundBodyChecks.callbacks(GroundBodyChecks.java:110) ~[classes/:?]
+	at com.yourname.radaraddon.ai.ground.body.GroundBodyChecks.main(GroundBodyChecks.java:132) ~[classes/:?]
+[16:35:48] [main/INFO]: [GV-3] tank z90m build failed: IFV hull 26: no heavy RCWS found on the TAOV ship
+[16:35:48] [main/INFO]: [STDOUT]: GroundBodyChecks all: 46 assertions PASS (native MC state/heading, external TAOV observations)

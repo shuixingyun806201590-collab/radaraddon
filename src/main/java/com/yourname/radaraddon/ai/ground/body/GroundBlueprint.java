@@ -139,9 +139,12 @@ public final class GroundBlueprint {
 
 	public boolean unarmed() { return "unarmed".equals(kind); }
 
-	/** Unarmed imported hulls retain their original block orientation. */
+	/** Imported Guards tanks use the original hull orientation even after their guns are enabled. */
+	public boolean guardTank() { return "n90m".equals(name) || "z90m".equals(name); }
+
+	/** Imported hulls retain their original core-facing block orientation. */
 	public double localHeading() {
-		if (unarmed()) {
+		if (unarmed() || guardTank()) {
 			int i = positions.indexOf(core);
 			if (i >= 0 && states.get(i).hasProperty(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING))
 				return states.get(i).getValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING).toYRot();

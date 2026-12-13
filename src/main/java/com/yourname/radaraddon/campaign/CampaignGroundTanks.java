@@ -1176,6 +1176,7 @@ public final class CampaignGroundTanks {
 	/** The unit goes virtual where its hull stands; the hull (and any build) is deleted. */
 	private static void toVirtual(ServerLevel l, CampaignSavedData d, CampaignUnit u, CampaignGroundTank rt) {
 		long sid = u.shipId != 0 ? u.shipId : rt.shipId;
+		CampaignGuardAps.capture(l, d, u, sid);
 		if (sid != 0) {
 			Object ship = VsPhysics.shipById(l, sid);
 			Vec3 at = ship == null ? null : VsPhysics.worldPos(ship);
@@ -1200,6 +1201,7 @@ public final class CampaignGroundTanks {
 	/** The hull vanished under a real unit (deleted by an admin, other dimension): the unit goes virtual, nothing is deleted. */
 	private static void lost(ServerLevel l, CampaignSavedData d, CampaignUnit u, CampaignGroundTank rt, String why) {
 		RadarAddonMod.LOGGER.warn("[GV-5] T-72 {} lost ship {} ({}); back to virtual", u.contact, rt.shipId, why);
+		CampaignGuardAps.capture(l, d, u, rt.shipId);
 		release(l, rt);
 		u.shipId = 0;
 		u.representation = "VIRTUAL";

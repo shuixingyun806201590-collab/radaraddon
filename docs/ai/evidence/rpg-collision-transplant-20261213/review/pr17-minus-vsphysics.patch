@@ -1,0 +1,776 @@
+diff --git a/src/main/java/com/yourname/radaraddon/BreadMissileVsSafety.java b/src/main/java/com/yourname/radaraddon/BreadMissileVsSafety.java
+--- a/src/main/java/com/yourname/radaraddon/BreadMissileVsSafety.java
++++ b/src/main/java/com/yourname/radaraddon/BreadMissileVsSafety.java
+@@ -1,5 +1,6 @@
+ package com.yourname.radaraddon;
+ 
++import com.yourname.radaraddon.bread.rpg.BreadRpgFlight;
+ import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+ import com.yourname.radaraddon.vs2.VsShipCache;
+ import com.yourname.radaraddon.vs2.WorldShipRayClip;
+@@ -111,7 +112,8 @@ public static void rememberLaunchContext(Entity entity) {
+ 		// whenever it is 0 stamped the TARGET as the launch ship once the round stood in the target's shipyard (an
+ 		// AbstractArrow hit moves it there), and isOwnShipBlast then cancelled the hit (logs 11-01: 65 blasts, "hits on AI
+ 		// ships break nothing"). A ground launch stays 0 for good.
+-		if (first && !nbt.getBoolean(NBT_CTX_LATE) && nbt.getLong(NBT_LAUNCH_SHIP) == 0L) {
++		// Handheld RPGs stamp their carrier at launch; a target hull must never become their launch ship.
++		if (first && !BreadRpgFlight.isRocket(entity) && !nbt.getBoolean(NBT_CTX_LATE) && nbt.getLong(NBT_LAUNCH_SHIP) == 0L) {
+ 			Object ship = VS2ReflectionHelper.getShipManagingPos(entity.level(), BlockPos.containing(entity.position()));
+ 			long id = ship != null ? VS2ReflectionHelper.getShipId(ship) : 0L;
+ 			if (id != 0L) nbt.putLong(NBT_LAUNCH_SHIP, id);
+@@ -226,6 +228,7 @@ public static boolean stillInVlsTube(Entity entity) {
+ 
+ 	public static void onClientJoin(Entity entity) {
+ 		if (entity == null || entity.level() == null || !entity.level().isClientSide()) return;
++		if (BreadRpgFlight.isRocket(entity)) return;
+ 		if (!isMunition(entity)) return;
+ 		rememberLaunchContext(entity);
+ 		CLIENT_NOCLIP.put(entity.getUUID(), entity);
+@@ -245,6 +248,12 @@ public static void tickClientNoclip(Level level) {
+ 				it.remove();
+ 				continue;
+ 			}
++			// RPG flight owns its arrow movement flag; this pool must neither enable nor disable it.
++			if (BreadRpgFlight.isRocket(ent)) {
++				ent.getPersistentData().remove(NBT_NOCLIP);
++				it.remove();
++				continue;
++			}
+ 			rememberLaunchContext(ent);
+ 			// RLV-4: the client has no launch ship, so wantsLaunchNoclip ends at 8 ticks while the server may still hold
+ 			// (holdForHullClearance). The client arrow then hit the hull locally: inGround -> dud (no exhaust) during
+@@ -278,6 +287,7 @@ public static boolean rejectsFireControlLock(Entity entity) {
+ 		if (entity == null) {
+ 			return true;
+ 		}
++		if (BreadRpgFlight.isRocket(entity)) return true;
+ 		if (entity instanceof com.yourname.radaraddon.fleet.S25RocketEntity) return true;
+ 		String n = entity.getClass().getSimpleName().toLowerCase();
+ 		if (n.contains("rocketstanshewu")) {
+@@ -364,6 +374,7 @@ public static void stampPodRocketFuse(Entity entity, Level level, BlockPos rack)
+ 	 */
+ 	public static void markLaunchNoclip(Entity entity) {
+ 		if (entity == null || entity.level().isClientSide() || isFlameProjectile(entity) || isDecoyProjectile(entity)) return;
++		if (BreadRpgFlight.isRocket(entity)) return;
+ 		rememberLaunchContext(entity);
+ 		entity.getPersistentData().putBoolean(NBT_NOCLIP, true);
+ 		if (entity instanceof AbstractArrow arrow) {
+@@ -387,6 +398,11 @@ public static void tickLaunchNoclip(ServerLevel level) {
+ 				it.remove();
+ 				continue;
+ 			}
++			if (BreadRpgFlight.isRocket(ent)) {
++				ent.getPersistentData().remove(NBT_NOCLIP);
++				it.remove();
++				continue;
++			}
+ 			boolean keep = wantsLaunchNoclip(ent);
+ 			if (aabbPassActive(ent)) {
+ 				long sid = ent.getPersistentData().getLong(NBT_AABB_SHIP);
+@@ -489,6 +505,8 @@ private static void applyLaunchInertia(Entity entity, boolean immediate) {
+ 
+ 	private static void applyLaunchInertia(Entity entity, boolean immediate, boolean barrelBoost) {
+ 		if (entity == null || entity.level().isClientSide()) return;
++		// RPG launch prepares its platform velocity itself; never shift its already checked flight segment.
++		if (BreadRpgFlight.isRocket(entity)) return;
+ 		if (!isRadaraddonEntity(entity)) return;
+ 		CompoundTag nbt = entity.getPersistentData();
+ 		if (nbt.getBoolean(NBT_INERTIA)) return;
+@@ -693,6 +711,7 @@ public static boolean occupyingLaunchShip(Entity entity) {
+ 	/** 出膛 noclip：短窗口，或还嵌在发射舰方块里。垂发按出管距离，不要 24 tick 就关（陆基会嵌进地、客户端 discard）。 */
+ 	public static boolean wantsLaunchNoclip(Entity entity) {
+ 		if (entity == null) return false;
++		if (BreadRpgFlight.isRocket(entity)) return false;
+ 		if (aabbPassActive(entity)) return true;
+ 		if (isVlsLike(entity) && stillInVlsTube(entity)) return true;
+ 		if (isPodRocket(entity)) {
+@@ -839,6 +858,7 @@ public static boolean aabbPassActive(Entity entity) {
+ 	 */
+ 	public static void beginAabbPass(Entity projectile, long shipId) {
+ 		if (projectile == null || projectile.level() == null) return;
++		if (BreadRpgFlight.isRocket(projectile)) return;
+ 		CompoundTag nbt = projectile.getPersistentData();
+ 		nbt.putLong(NBT_AABB_PASS_UNTIL, projectile.level().getGameTime() + 12L);
+ 		if (shipId != 0L) nbt.putLong(NBT_AABB_SHIP, shipId);
+@@ -1074,6 +1094,7 @@ public static boolean shouldIgnoreImpact(Entity projectile, HitResult hit) {
+ 		if (projectile == null || hit == null) return false;
+ 		Level level = projectile.level();
+ 		if (level == null) return false;
++		if (BreadRpgFlight.isRocket(projectile)) return BreadRpgFlight.ignoreImpact(projectile, hit);
+ 		rememberLaunchContext(projectile);
+ 
+ 		if (isOwnShipHit(projectile, hit)) return true;
+@@ -1202,6 +1223,7 @@ private static boolean dudOnForeignHull(Entity projectile, HitResult hit, long h
+ 
+ 	public static boolean isOwnShipHit(Entity projectile, HitResult hit) {
+ 		if (projectile == null || hit == null || projectile.level() == null) return false;
++		if (BreadRpgFlight.isRocket(projectile)) return BreadRpgFlight.ignoreImpact(projectile, hit);
+ 		rememberLaunchContext(projectile);
+ 		Level level = projectile.level();
+ 		long launch = launchShipId(projectile);
+@@ -1408,3 +1430,4 @@ public static long shipAt(Level level, Vec3 pos) {
+ 		return ship != null ? VS2ReflectionHelper.getShipId(ship) : 0L;
+ 	}
+ }
++
+diff --git a/src/main/java/com/yourname/radaraddon/bread/entity/Portableantitankrockettanshe2Entity.java b/src/main/java/com/yourname/radaraddon/bread/entity/Portableantitankrockettanshe2Entity.java
+--- a/src/main/java/com/yourname/radaraddon/bread/entity/Portableantitankrockettanshe2Entity.java
++++ b/src/main/java/com/yourname/radaraddon/bread/entity/Portableantitankrockettanshe2Entity.java
+@@ -15,8 +15,9 @@
+ import net.minecraft.world.level.Level;
+ import net.minecraft.world.phys.BlockHitResult;
+ import net.minecraft.world.phys.EntityHitResult;
++import net.minecraft.world.phys.HitResult;
+ 
+-import com.yourname.radaraddon.BreadMissileVsSafety;
++import com.yourname.radaraddon.bread.rpg.BreadRpgCollision;
+ import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
+ import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
+ import com.yourname.radaraddon.bread.rpg.BreadRpgLoad;
+@@ -61,30 +62,27 @@ protected ItemStack getPickupItem() {
+ 
+ 	@Override
+ 	protected void onHitEntity(EntityHitResult hit) {
+-		if (BreadMissileVsSafety.skipLaunchHit(this, hit)) {
+-			return;
+-		}
+-		BreadRpgRocketOps.terminal(this, LOAD, null);
++		BreadRpgRocketOps.impact(this, LOAD, hit);
+ 	}
+ 
+ 	@Override
+ 	protected void onHitBlock(BlockHitResult hit) {
+-		if (BreadMissileVsSafety.skipLaunchHit(this, hit)) {
+-			return;
+-		}
+-		super.onHitBlock(hit);
+-		BreadRpgRocketOps.terminal(this, LOAD, hit);
++		BreadRpgRocketOps.impact(this, LOAD, hit);
+ 	}
+ 
+ 	@Override
+ 	public void tick() {
+-		super.tick();
+-		BreadRpgRocketOps.tick(this, LOAD, this.inGround);
+-		if (this.inGround && this.isAlive()) {
+-			if (BreadMissileVsSafety.skipLaunchInGround(this)) {
+-				return;
+-			}
+-			this.discard();
++		if (!this.isAlive()) return;
++		// Keep HE and HEAT on the same authoritative swept-collision path.
++		this.inGround = false;
++		this.setNoPhysics(true);
++		HitResult hit = BreadRpgCollision.sweepWithEvents(this, this::canHitEntity);
++		if (hit != null) {
++			this.onHit(hit);
+ 		}
++		if (!this.isAlive()) return;
++		super.tick();
++		BreadRpgRocketOps.tick(this, LOAD, false);
+ 	}
+ }
++
+diff --git a/src/main/java/com/yourname/radaraddon/bread/entity/PortableantitankrockettansheEntity.java b/src/main/java/com/yourname/radaraddon/bread/entity/PortableantitankrockettansheEntity.java
+--- a/src/main/java/com/yourname/radaraddon/bread/entity/PortableantitankrockettansheEntity.java
++++ b/src/main/java/com/yourname/radaraddon/bread/entity/PortableantitankrockettansheEntity.java
+@@ -15,8 +15,9 @@
+ import net.minecraft.world.level.Level;
+ import net.minecraft.world.phys.BlockHitResult;
+ import net.minecraft.world.phys.EntityHitResult;
++import net.minecraft.world.phys.HitResult;
+ 
+-import com.yourname.radaraddon.BreadMissileVsSafety;
++import com.yourname.radaraddon.bread.rpg.BreadRpgCollision;
+ import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
+ import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
+ import com.yourname.radaraddon.bread.rpg.BreadRpgLoad;
+@@ -61,30 +62,28 @@ protected ItemStack getPickupItem() {
+ 
+ 	@Override
+ 	protected void onHitEntity(EntityHitResult hit) {
+-		if (BreadMissileVsSafety.skipLaunchHit(this, hit)) {
+-			return;
+-		}
+-		BreadRpgRocketOps.terminal(this, LOAD, null);
++		BreadRpgRocketOps.impact(this, LOAD, hit);
+ 	}
+ 
+ 	@Override
+ 	protected void onHitBlock(BlockHitResult hit) {
+-		if (BreadMissileVsSafety.skipLaunchHit(this, hit)) {
+-			return;
+-		}
+-		super.onHitBlock(hit);
+-		BreadRpgRocketOps.terminal(this, LOAD, hit);
++		BreadRpgRocketOps.impact(this, LOAD, hit);
+ 	}
+ 
+ 	@Override
+ 	public void tick() {
+-		super.tick();
+-		BreadRpgRocketOps.tick(this, LOAD, this.inGround);
+-		if (this.inGround && this.isAlive()) {
+-			if (BreadMissileVsSafety.skipLaunchInGround(this)) {
+-				return;
+-			}
+-			this.discard();
++		if (!this.isAlive()) return;
++		// RPG owns collision from the first tick; the arrow parent only advances/animates the flight.
++		// This also handles a loaded round whose old rack-launch state still has noclip set.
++		this.inGround = false;
++		this.setNoPhysics(true);
++		HitResult hit = BreadRpgCollision.sweepWithEvents(this, this::canHitEntity);
++		if (hit != null) {
++			this.onHit(hit);
+ 		}
++		if (!this.isAlive()) return;
++		super.tick();
++		BreadRpgRocketOps.tick(this, LOAD, false);
+ 	}
+ }
++
+diff --git a/src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgCollision.java b/src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgCollision.java
+new file mode 100644
+--- /dev/null
++++ b/src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgCollision.java
+@@ -0,0 +1,115 @@
++package com.yourname.radaraddon.bread.rpg;
++
++import java.util.function.Predicate;
++import java.util.HashSet;
++import java.util.Set;
++
++import com.yourname.radaraddon.BreadMissileVsSafety;
++import com.yourname.radaraddon.vs2.VsPhysics;
++import com.yourname.radaraddon.vs2.WorldShipRayClip;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.world.entity.Entity;
++import net.minecraft.world.entity.projectile.AbstractArrow;
++import net.minecraft.world.phys.AABB;
++import net.minecraft.world.phys.BlockHitResult;
++import net.minecraft.world.phys.EntityHitResult;
++import net.minecraft.world.phys.HitResult;
++import net.minecraft.world.phys.Vec3;
++import net.minecraftforge.common.MinecraftForge;
++import net.minecraftforge.event.entity.ProjectileImpactEvent;
++
++/**
++ * Handheld RPG continuous collision at the server's current ship poses. The whole movement segment is checked before
++ * the arrow moves, independently of the rack-launch noclip / arming windows. Ship AABBs are only a broadphase: the
++ * existing loaded-voxel DDA decides contact. No tickets, world generation, position pinning or hull rewind.
++ */
++public final class BreadRpgCollision {
++
++    private BreadRpgCollision() {}
++
++    /** Forge gets one event per candidate. A skipped entity must not hide a wall later in the same movement. */
++    public static HitResult sweepWithEvents(AbstractArrow rocket, Predicate<Entity> canHit) {
++        Set<Entity> skipped = new HashSet<>();
++        while (rocket.isAlive()) {
++            HitResult hit = sweep(rocket, entity -> !skipped.contains(entity) && canHit.test(entity));
++            if (hit == null) return null;
++            ProjectileImpactEvent event = new ProjectileImpactEvent(rocket, hit);
++            if (MinecraftForge.EVENT_BUS.post(event)) return null;
++            switch (event.getImpactResult()) {
++                case SKIP_ENTITY -> {
++                    if (hit instanceof EntityHitResult entityHit) {
++                        skipped.add(entityHit.getEntity());
++                        continue;
++                    }
++                    return hit;
++                }
++                case STOP_AT_CURRENT_NO_DAMAGE -> {
++                    Vec3 at = hit.getLocation();
++                    rocket.setPos(at.x, at.y, at.z);
++                    rocket.discard();
++                    return null;
++                }
++                case DEFAULT, STOP_AT_CURRENT -> { return hit; }
++            }
++        }
++        return null;
++    }
++
++    /**
++     * Nearest solid world / ship block. A ship hit has a world-space location and ship-local block position AND face.
++     * Muzzle checks pass null/false: a wall on the shooter's own deck must still prevent spawning behind that wall.
++     */
++    public static BlockHitResult clipBlocks(ServerLevel level, Vec3 from, Vec3 to,
++                                            Entity projectile, boolean skipOwn) {
++        if (!VsPhysics.isLiveLevel(level) || !finite(from) || !finite(to)) return null;
++        BlockHitResult best = WorldShipRayClip.clipWorldBlock(level, from, to);
++        double bestSq = best == null ? Double.POSITIVE_INFINITY : from.distanceToSqr(best.getLocation());
++        for (Object ship : VsPhysics.rayShips(level, from, to)) {
++            if (VsPhysics.knownElsewhere(level, ship)) continue;
++            long id = VsPhysics.shipId(ship);
++            if (id == 0L || id == -1L || (skipOwn && BreadRpgFlight.isOwnShip(projectile, id))) continue;
++            BlockHitResult hit = WorldShipRayClip.clipShipBlock(level, id, from, to);
++            if (hit == null) continue;
++            double d = from.distanceToSqr(hit.getLocation());
++            if (d < bestSq) {
++                best = hit;
++                bestSq = d;
++            }
++        }
++        return best;
++    }
++
++    /** Nearest valid block or entity on this exact tick's flight segment. Server authority; clients only animate. */
++    public static HitResult sweep(AbstractArrow rocket, Predicate<Entity> canHit) {
++        if (!rocket.isAlive() || !(rocket.level() instanceof ServerLevel level) || !VsPhysics.isLiveLevel(level)) {
++            return null;
++        }
++        Vec3 from = rocket.position();
++        Vec3 velocity = rocket.getDeltaMovement();
++        Vec3 to = from.add(velocity);
++        if (!finite(from) || !finite(to) || velocity.lengthSqr() < 1.0e-12) return null;
++        HitResult best = clipBlocks(level, from, to, rocket, true);
++        double bestSq = best == null ? Double.POSITIVE_INFINITY : from.distanceToSqr(best.getLocation());
++        AABB search = rocket.getBoundingBox().expandTowards(velocity).inflate(1.0);
++        for (Entity entity : level.getEntities(rocket, search, canHit)) {
++            // A VS proxy's empty AABB must never beat its actual hull; ship blocks were already traced above.
++            if (BreadMissileVsSafety.isVsCollider(entity)) continue;
++            AABB box = entity.getBoundingBox().inflate(0.3);
++            Vec3 at = box.contains(from) ? from : box.clip(from, to).orElse(null);
++            if (at == null) continue;
++            EntityHitResult hit = new EntityHitResult(entity, at);
++            if (BreadRpgFlight.ignoreImpact(rocket, hit)) continue;
++            double d = from.distanceToSqr(at);
++            // A solid block wins an exact tie. Comparing in world coordinates is essential for ship hits.
++            if (d < bestSq) {
++                best = hit;
++                bestSq = d;
++            }
++        }
++        return best;
++    }
++
++    private static boolean finite(Vec3 point) {
++        return point != null && Double.isFinite(point.x) && Double.isFinite(point.y) && Double.isFinite(point.z);
++    }
++}
+diff --git a/src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgFire.java b/src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgFire.java
+--- a/src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgFire.java
++++ b/src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgFire.java
+@@ -14,21 +14,16 @@
+ import net.minecraft.world.entity.projectile.AbstractArrow;
+ import net.minecraft.world.item.Item;
+ import net.minecraft.world.item.ItemStack;
+-import net.minecraft.world.level.ClipContext;
+-import net.minecraft.world.phys.HitResult;
+ import net.minecraft.world.phys.Vec3;
+ import net.minecraftforge.event.TickEvent;
+ import net.minecraftforge.eventbus.api.SubscribeEvent;
+ import net.minecraftforge.fml.common.Mod;
+ import net.minecraftforge.registries.ForgeRegistries;
+ 
+-import com.yourname.radaraddon.IffRegistry;
+ import com.yourname.radaraddon.bread.entity.Portableantitankrockettanshe2Entity;
+ import com.yourname.radaraddon.bread.entity.PortableantitankrockettansheEntity;
+ import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
+ import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
+-import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
+-import com.yourname.radaraddon.item.LaserPointerOps;
+ import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+ 
+ /**
+@@ -110,34 +105,26 @@ public static boolean fire(Player player, BreadRpgLoad load) {
+ 		Vec3 look = player.getLookAngle();
+ 		Vec3 eye = player.getEyePosition();
+ 		Vec3 muzzleEnd = eye.add(look.scale(BreadRpgRules.MUZZLE_CLEAR));
+-		if (server.clip(new ClipContext(eye, muzzleEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() != HitResult.Type.MISS) {
++		Vec3 muzzleRoot = eye.add(0, -0.25, 0);
++		Vec3 from = muzzleRoot.add(look.scale(BreadRpgRules.MUZZLE_CLEAR));
++		// Check the eye line and the real lower muzzle path. Include the end surface without moving the spawn;
++		// an eye-clear slab/wall top must not let the rocket appear inside or beyond a solid block.
++		if (muzzleBlocked(server, eye, muzzleEnd) || muzzleBlocked(server, eye, muzzleRoot)
++				|| muzzleBlocked(server, muzzleRoot, from)) {
+ 			player.displayClientMessage(Component.translatable("message.radaraddon.portable_rpg.too_close"), true);
+ 			return false;
+ 		}
+ 		AbstractArrow rocket = load == BreadRpgLoad.HEAT
+ 				? new PortableantitankrockettansheEntity(MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(), player, server)
+ 				: new Portableantitankrockettanshe2Entity(MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE_2.get(), player, server);
+-		Vec3 from = eye.add(0, -0.25, 0).add(look.scale(BreadRpgRules.MUZZLE_CLEAR));
+ 		rocket.setPos(from.x, from.y, from.z);
+ 		rocket.setOwner(player);
+ 		rocket.shoot(look.x, look.y, look.z, BreadRpgRules.SPEED, server.random.nextFloat() * BreadRpgRules.MAX_SPREAD);
+ 		rocket.setNoGravity(true);
+ 		rocket.setSilent(true);
+ 		rocket.setCritArrow(false);
+ 		rocket.pickup = AbstractArrow.Pickup.DISALLOWED;
+-		BlockPos feet = player.blockPosition();
+-		RackVsLaunch.stampShipVelocityBeforeSpawn(rocket, server, feet);
+-		Object ship = VS2ReflectionHelper.getShipManagingPos(server, feet);
+-		if (ship != null) {
+-			long sid = VS2ReflectionHelper.getShipId(ship);
+-			if (sid != 0L) {
+-				rocket.getPersistentData().putLong("launch_ship", sid);
+-				int iff = IffRegistry.get(server, sid);
+-				if (iff != 0) {
+-					rocket.getPersistentData().putInt(LaserPointerOps.NBT_LAUNCH_IFF, iff);
+-				}
+-			}
+-		}
++		BreadRpgFlight.prepare(rocket, player);
+ 		if (!server.addFreshEntity(rocket)) {
+ 			player.displayClientMessage(Component.translatable("message.radaraddon.portable_rpg.spawn_failed"), true);
+ 			return false;
+@@ -153,10 +140,17 @@ public static boolean fire(Player player, BreadRpgLoad load) {
+ 		return true;
+ 	}
+ 
++	private static boolean muzzleBlocked(ServerLevel level, Vec3 from, Vec3 to) {
++		Vec3 segment = to.subtract(from);
++		Vec3 end = segment.lengthSqr() > 1.0e-12 ? to.add(segment.normalize().scale(1.0e-6)) : to;
++		return BreadRpgCollision.clipBlocks(level, from, end, null, false) != null;
++	}
++
+ 	static void play(ServerLevel level, BlockPos pos, String id, float volume) {
+ 		SoundEvent sound = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon", id));
+ 		if (sound != null) {
+ 			level.playSound(null, pos, sound, SoundSource.PLAYERS, volume, 0.9F + level.random.nextFloat() * 0.2F);
+ 		}
+ 	}
+ }
++
+diff --git a/src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgFlight.java b/src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgFlight.java
+new file mode 100644
+--- /dev/null
++++ b/src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgFlight.java
+@@ -0,0 +1,146 @@
++package com.yourname.radaraddon.bread.rpg;
++
++import com.yourname.radaraddon.BreadMissileVsSafety;
++import com.yourname.radaraddon.IffRegistry;
++import com.yourname.radaraddon.OwnShipGuard;
++import com.yourname.radaraddon.bread.entity.Portableantitankrockettanshe2Entity;
++import com.yourname.radaraddon.bread.entity.PortableantitankrockettansheEntity;
++import com.yourname.radaraddon.combat.MunitionFlightBudget;
++import com.yourname.radaraddon.item.LaserPointerOps;
++import com.yourname.radaraddon.vs2.VsPhysics;
++import com.yourname.radaraddon.vs2.WorldShipRayClip;
++import net.minecraft.core.BlockPos;
++import net.minecraft.nbt.CompoundTag;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.world.entity.Entity;
++import net.minecraft.world.entity.player.Player;
++import net.minecraft.world.entity.projectile.AbstractArrow;
++import net.minecraft.world.entity.projectile.Projectile;
++import net.minecraft.world.level.Level;
++import net.minecraft.world.phys.AABB;
++import net.minecraft.world.phys.BlockHitResult;
++import net.minecraft.world.phys.EntityHitResult;
++import net.minecraft.world.phys.HitResult;
++import net.minecraft.world.phys.Vec3;
++
++/** Handheld RPG launch identity and collision exemptions. No rack ejection or blanket launch grace period. */
++public final class BreadRpgFlight {
++    private BreadRpgFlight() {}
++
++    public static boolean isRocket(Entity entity) {
++        return entity instanceof PortableantitankrockettansheEntity
++                || entity instanceof Portableantitankrockettanshe2Entity;
++    }
++
++    /** Only the ship fixed at launch and its connected assembly are own; an impact never infers a launch ship. */
++    public static boolean isOwnShip(Entity projectile, long hitShip) {
++        if (projectile == null || hitShip == 0L) return false;
++        long launch = projectile.getPersistentData().getLong(BreadMissileVsSafety.NBT_LAUNCH_SHIP);
++        if (launch == 0L) return false;
++        long[] group = projectile.level() instanceof ServerLevel level
++                ? BreadMissileVsSafety.launchGroup(level, launch) : null;
++        return OwnShipGuard.ownHull(hitShip, launch, 0L, group);
++    }
++
++    /** Actual owner / shared mount / own hull only. VS proxy entities defer to the real voxel sweep. */
++    public static boolean ignoreImpact(Entity projectile, HitResult hit) {
++        if (!isRocket(projectile) || hit == null || hit.getType() == HitResult.Type.MISS) return false;
++        if (hit instanceof EntityHitResult entityHit) {
++            Entity target = entityHit.getEntity();
++            Entity owner = projectile instanceof Projectile round ? round.getOwner() : null;
++            if (owner != null && (target == owner || target.getRootVehicle() == owner.getRootVehicle())) return true;
++            // A ship proxy's bounding box is not solid: another hull or a wall inside it still has to be tested.
++            if (BreadMissileVsSafety.isVsCollider(target)) return true;
++            Object ship = storageShip(projectile.level(), target.blockPosition());
++            return isOwnShip(projectile, VsPhysics.shipId(ship));
++        }
++        if (hit instanceof BlockHitResult blockHit) {
++            // The block id is local for a VS hit even though its hit location is world-space. Never use the latter
++            // to guess ownership: a world wall inside a launch ship's empty AABB remains a world wall.
++            Object ship = storageShip(projectile.level(), blockHit.getBlockPos());
++            return isOwnShip(projectile, VsPhysics.shipId(ship));
++        }
++        return false;
++    }
++
++    /**
++     * Called after shoot/setPos, before addFreshEntity. Records the actual muzzle point, then adds platform point
++     * velocity exactly once. Unlike RackVsLaunch this neither moves the muzzle forward nor enables no-physics.
++     */
++    public static void prepare(AbstractArrow rocket, Player shooter) {
++        if (!isRocket(rocket) || shooter == null || !(rocket.level() instanceof ServerLevel level)
++                || !VsPhysics.isLiveLevel(level)) return;
++        CompoundTag tag = rocket.getPersistentData();
++        if (tag.contains(BreadMissileVsSafety.NBT_SPAWN_X) && tag.getBoolean(BreadMissileVsSafety.NBT_INERTIA)) return;
++
++        Vec3 from = rocket.position();
++        // Stamp before any shared Join/safety hook: ground launches must stay ground launches near an enemy ship.
++        tag.putDouble(BreadMissileVsSafety.NBT_SPAWN_X, from.x);
++        tag.putDouble(BreadMissileVsSafety.NBT_SPAWN_Y, from.y);
++        tag.putDouble(BreadMissileVsSafety.NBT_SPAWN_Z, from.z);
++        tag.remove(BreadMissileVsSafety.NBT_CTX_LATE);
++        Object platform = launchPlatform(shooter);
++        long shipId = VsPhysics.shipId(platform);
++        tag.putLong(BreadMissileVsSafety.NBT_LAUNCH_SHIP, shipId);
++        if (shipId != 0L) {
++            int iff = IffRegistry.get(level, shipId);
++            if (iff != 0) tag.putInt(LaserPointerOps.NBT_LAUNCH_IFF, iff);
++        }
++
++        Vec3 muzzle = rocket.getDeltaMovement();
++        Vec3 velocity = VsPhysics.pointVelocity(platform, from);
++        Vec3 inherited = finite(velocity) ? velocity.scale(1.0 / 20.0) : Vec3.ZERO;
++        rocket.setDeltaMovement(muzzle.add(inherited));
++        rocket.hasImpulse = true;
++        tag.putDouble(BreadMissileVsSafety.NBT_VS_SPD, inherited.length());
++        Vec3 axis = muzzle.lengthSqr() > 1.0e-10 ? muzzle.normalize() : shooter.getLookAngle();
++        tag.putDouble(BreadMissileVsSafety.NBT_MUZZLE_DX, axis.x);
++        tag.putDouble(BreadMissileVsSafety.NBT_MUZZLE_DY, axis.y);
++        tag.putDouble(BreadMissileVsSafety.NBT_MUZZLE_DZ, axis.z);
++        // The global impact event still calls applyLaunchInertia: this prevents its .55-block forward nudge.
++        tag.putBoolean(BreadMissileVsSafety.NBT_INERTIA, true);
++        MunitionFlightBudget.resetLaunch(rocket);
++    }
++
++    private static Object launchPlatform(Player shooter) {
++        // A true VS riding association also covers world-coordinate seats whose rider is not onGround.
++        Object mounted = VsPhysics.mountedShip(shooter);
++        if (mounted != null) return mounted;
++        Object candidate = VsPhysics.entityShip(shooter);
++        if (candidate != null && confirmedPlatform(shooter, candidate)) return candidate;
++        // Seat positions can be ship-local. The fallback requires a storage claim, not a world bounding box.
++        for (Entity at = shooter; at != null; at = at.getVehicle()) {
++            Object ship = storageShip(shooter.level(), at.blockPosition());
++            if (ship != null) return ship;
++        }
++        return null;
++    }
++
++    private static boolean confirmedPlatform(Player shooter, Object candidate) {
++        if (VsPhysics.knownElsewhere(shooter.level(), candidate)) return false;
++        long id = VsPhysics.shipId(candidate);
++        if (id == 0L) return false;
++        for (Entity at = shooter; at != null; at = at.getVehicle()) {
++            Object stored = storageShip(shooter.level(), at.blockPosition());
++            if (VsPhysics.shipId(stored) == id) return true;
++        }
++        // VsEntityShip can fall back to shipAt(world position). Require a real supporting voxel so standing on
++        // ground beside a ship cannot turn that target into an immune launch hull.
++        if (!shooter.onGround()) return false;
++        Vec3 feet = shooter.position();
++        return WorldShipRayClip.clipShipBlock(shooter.level(), id,
++                feet.add(0.0, 0.1, 0.0), feet.add(0.0, -0.3, 0.0)) != null;
++    }
++
++    private static Object storageShip(Level level, BlockPos pos) {
++        Object ship = VsPhysics.shipAt(level, pos);
++        if (ship == null || VsPhysics.knownElsewhere(level, ship)) return null;
++        if (VsPhysics.isShipyardBlock(level, pos)) return ship;
++        AABB local = VsPhysics.localBounds(ship);
++        return local != null && local.contains(Vec3.atCenterOf(pos)) ? ship : null;
++    }
++
++    private static boolean finite(Vec3 v) {
++        return v != null && Double.isFinite(v.x) && Double.isFinite(v.y) && Double.isFinite(v.z);
++    }
++}
+diff --git a/src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgRocketOps.java b/src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgRocketOps.java
+--- a/src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgRocketOps.java
++++ b/src/main/java/com/yourname/radaraddon/bread/rpg/BreadRpgRocketOps.java
+@@ -3,23 +3,41 @@
+ import net.minecraft.world.entity.projectile.AbstractArrow;
+ import net.minecraft.world.level.Level;
+ import net.minecraft.world.phys.BlockHitResult;
++import net.minecraft.world.phys.HitResult;
+ import net.minecraft.world.phys.Vec3;
+ 
+ import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
+ import com.yourname.radaraddon.bread.procedures.PortableRpgHeExplode;
+ import com.yourname.radaraddon.bread.procedures.PortableRpgHeatExplode;
++import com.yourname.radaraddon.destruction.BlastWorldPoint;
+ 
+-/** Flight shared by both RPG rockets: constant speed, client trail, air burst at end of life. No pinning, no re-positioning. */
++/** Flight shared by both RPG rockets: constant speed, exact contact terminal, client trail and lifetime air burst. */
+ public final class BreadRpgRocketOps {
+ 	private BreadRpgRocketOps() {}
+ 
++	/** Resolve an actual contact without AbstractArrow's embedding step (which overwrites the incoming velocity). */
++	public static void impact(AbstractArrow rocket, BreadRpgLoad load, HitResult hit) {
++		if (rocket.level().isClientSide() || !rocket.isAlive() || hit == null || hit.getType() == HitResult.Type.MISS) return;
++		if (BreadRpgFlight.ignoreImpact(rocket, hit)) {
++			com.yourname.radaraddon.BreadMissileVsSafety.noteIgnoredHit(rocket, hit);
++			return;
++		}
++		Vec3 world = BlastWorldPoint.worldOrNull(rocket.level(), hit.getLocation());
++		if (world == null) return;
++		// This is the real impact, not a recurring world/shipyard pin or a retry in front of the hull.
++		// Entity terminals otherwise use the tick-start position, up to a whole flight step behind the target.
++		rocket.setPos(world.x, world.y, world.z);
++		terminal(rocket, load, hit instanceof BlockHitResult block ? block : null);
++	}
++
+ 	public static void tick(AbstractArrow rocket, BreadRpgLoad load, boolean inGround) {
+ 		Level level = rocket.level();
+ 		if (!inGround) {
+ 			Vec3 v = rocket.getDeltaMovement();
+ 			double s = v.length();
+ 			if (s > 1.0e-3) {
+ 				rocket.setDeltaMovement(v.scale(BreadRpgRules.SPEED / s));
++				alignFlightOrientation(rocket, v);
+ 			}
+ 			if (level.isClientSide()) {
+ 				trail(level, rocket);
+@@ -30,6 +48,20 @@ public static void tick(AbstractArrow rocket, BreadRpgLoad load, boolean inGroun
+ 		}
+ 	}
+ 
++	private static void alignFlightOrientation(AbstractArrow rocket, Vec3 velocity) {
++		// Minecraft 1.20.1's noPhysics arrow branch points yaw against its velocity. RPG uses that branch only for
++		// transport, so restore the forward flight pose on both sides after the parent tick. At the vertical pole,
++		// retain the previous valid yaw; interpolate across angle wrap by the shortest arc.
++		double horizontal = Math.hypot(velocity.x, velocity.z);
++		float yaw = horizontal > 1.0e-8
++				? (float) Math.toDegrees(Math.atan2(velocity.x, velocity.z)) : rocket.yRotO;
++		float pitch = (float) Math.toDegrees(Math.atan2(velocity.y, horizontal));
++		rocket.setYRot(yaw);
++		rocket.setXRot(pitch);
++		rocket.yRotO = yaw + (float) Math.IEEEremainder(rocket.yRotO - yaw, 360.0);
++		rocket.xRotO = pitch + (float) Math.IEEEremainder(rocket.xRotO - pitch, 360.0);
++	}
++
+ 	public static void terminal(AbstractArrow rocket, BreadRpgLoad load, BlockHitResult hit) {
+ 		if (rocket.level().isClientSide()) {
+ 			return;
+@@ -50,3 +82,4 @@ private static void trail(Level level, AbstractArrow rocket) {
+ 		}
+ 	}
+ }
++
+diff --git a/src/main/java/com/yourname/radaraddon/mixin/MixinAbstractArrowMunitionLife.java b/src/main/java/com/yourname/radaraddon/mixin/MixinAbstractArrowMunitionLife.java
+--- a/src/main/java/com/yourname/radaraddon/mixin/MixinAbstractArrowMunitionLife.java
++++ b/src/main/java/com/yourname/radaraddon/mixin/MixinAbstractArrowMunitionLife.java
+@@ -35,6 +35,8 @@ public abstract class MixinAbstractArrowMunitionLife {
+ 
+     public boolean vs$shouldDrag() {
+         Entity self = (Entity) (Object) this;
++        // Handheld RPGs sweep in world space before moving; VS must not drag them into target shipyard sections.
++        if (com.yourname.radaraddon.bread.rpg.BreadRpgFlight.isRocket(self)) return false;
+         if (!WeaponFlightChunkSupport.isChunkloadWeapon(self)) {
+             return true;
+         }
+@@ -210,3 +212,4 @@ public abstract class MixinAbstractArrowMunitionLife {
+         MunitionAirburst.applyHits(target, CombatRangeConfig.AIRBURST_AUTO_HITS, true, self);
+     }
+ }
++
+diff --git a/src/main/java/com/yourname/radaraddon/munition/HullContactFuze.java b/src/main/java/com/yourname/radaraddon/munition/HullContactFuze.java
+--- a/src/main/java/com/yourname/radaraddon/munition/HullContactFuze.java
++++ b/src/main/java/com/yourname/radaraddon/munition/HullContactFuze.java
+@@ -1,6 +1,7 @@
+ package com.yourname.radaraddon.munition;
+ 
+ import com.yourname.radaraddon.BreadMissileVsSafety;
++import com.yourname.radaraddon.bread.rpg.BreadRpgFlight;
+ import com.yourname.radaraddon.vs2.VsPhysics;
+ import com.yourname.radaraddon.vs2.WorldShipRayClip;
+ import com.yourname.radaraddon.vs2.WorldShipRayHit;
+@@ -37,6 +38,7 @@ private HullContactFuze() {}
+      */
+     public static void afterArrowTick(AbstractArrow arrow) {
+         if (arrow == null || arrow.level().isClientSide() || arrow.isRemoved()
++                || BreadRpgFlight.isRocket(arrow)
+                 || arrow instanceof com.yourname.radaraddon.bread.entity.CruisemissiletansheEntity
+                 || !BreadMissileVsSafety.isRadaraddonEntity(arrow) || !BreadMissileVsSafety.isMunition(arrow)
+                 || BreadMissileVsSafety.isInGround(arrow)
+@@ -66,6 +68,7 @@ public static void afterArrowTick(AbstractArrow arrow) {
+     @Nullable
+     public static BlockHitResult sweep(AbstractArrow missile) {
+         if (missile == null || missile.isRemoved() || !(missile.level() instanceof ServerLevel level)
++                || BreadRpgFlight.isRocket(missile)
+                 || !VsPhysics.isLiveLevel(level) || !BreadMissileVsSafety.isArmed(missile)) {
+             return null;
+         }
+@@ -111,3 +114,4 @@ public static BlockHitResult sweep(AbstractArrow missile) {
+         return best == null ? null : best.toBlockHit();
+     }
+ }
++
+diff --git a/src/main/java/com/yourname/radaraddon/vs2/WorldShipRayClip.java b/src/main/java/com/yourname/radaraddon/vs2/WorldShipRayClip.java
+--- a/src/main/java/com/yourname/radaraddon/vs2/WorldShipRayClip.java
++++ b/src/main/java/com/yourname/radaraddon/vs2/WorldShipRayClip.java
+@@ -165,6 +165,21 @@ public static WorldShipRayHit clipShip(Level level, long shipId, Vec3 worldFrom,
+         return clipOneShipVoxels(level, worldFrom, worldTo, ship, shipId);
+     }
+ 
++    /**
++     * A real loaded ship voxel, preserving its hit face for contact weapons. The location is in world space;
++     * BlockPos and Direction remain in the ship's local frame. No match returns null, and no chunks are loaded.
++     */
++    @Nullable
++    public static BlockHitResult clipShipBlock(Level level, long shipId, Vec3 worldFrom, Vec3 worldTo) {
++        if (level == null || worldFrom == null || worldTo == null || shipId == 0L || shipId == -1L
++                || !VS2ReflectionHelper.isVS2Present() || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
++            return null;
++        }
++        Object ship = VS2ReflectionHelper.getLoadedShipById(level, shipId);
++        if (ship == null || VsPhysics.knownElsewhere(level, ship)) return null;
++        return clipOneShipBlock(level, worldFrom, worldTo, ship);
++    }
++
+     /**
+      * 船坞坐标版指定船 DDA，供稳定锚点候选射线使用。
+      */
+@@ -242,6 +257,14 @@ public static WorldShipRayHit clipWorld(Level level, Vec3 from, Vec3 to) {
+                 : new WorldShipRayHit(to, WorldShipRayKind.MISS, 0L, BlockPos.containing(to));
+     }
+ 
++    /** Loaded world blocks only, with the actual collision face. No match returns null. */
++    @Nullable
++    public static BlockHitResult clipWorldBlock(Level level, Vec3 from, Vec3 to) {
++        if (level == null || from == null || to == null || from.distanceToSqr(to) < 1.0e-12) return null;
++        BlockHitResult hit = clipBlocks(level, from, to);
++        return hit == null || hit.getType() == HitResult.Type.MISS ? null : hit;
++    }
++
+     /**
+      * 先按 16 格的区块段走。段里只有空气或液体就跳过；有可能碰撞的段仍逐格
+      * {@link BlockGetter#traverseBlocks}。未加载区块当空气，不调用 {@code Level.clip}。
+@@ -434,6 +457,12 @@ private static boolean broadphase(Vec3 from, Vec3 limit, AABB search, @Nullable
+ 
+     @Nullable
+     private static WorldShipRayHit clipOneShipVoxels(Level world, Vec3 worldFrom, Vec3 worldTo, Object ship, long shipId) {
++        BlockHitResult hit = clipOneShipBlock(world, worldFrom, worldTo, ship);
++        return hit == null ? null : new WorldShipRayHit(hit.getLocation(), WorldShipRayKind.SHIP, shipId, hit.getBlockPos());
++    }
++
++    @Nullable
++    private static BlockHitResult clipOneShipBlock(Level world, Vec3 worldFrom, Vec3 worldTo, Object ship) {
+         Vec3 yFrom = VS2ReflectionHelper.worldPosToShipyard(ship, worldFrom.x, worldFrom.y, worldFrom.z);
+         Vec3 yTo = VS2ReflectionHelper.worldPosToShipyard(ship, worldTo.x, worldTo.y, worldTo.z);
+         if (yFrom == null || yTo == null) return null;
+@@ -449,7 +478,7 @@ private static WorldShipRayHit clipOneShipVoxels(Level world, Vec3 worldFrom, Ve
+         Vec3 yl = voxel.getLocation();
+         Vec3 worldHit = VS2ReflectionHelper.shipyardPosToWorld(ship, yl.x, yl.y, yl.z);
+         if (worldHit == null) return null;
+-        return new WorldShipRayHit(worldHit, WorldShipRayKind.SHIP, shipId, voxel.getBlockPos());
++        return new BlockHitResult(worldHit, voxel.getDirection(), voxel.getBlockPos(), voxel.isInside());
+     }
+ 
+     /**
+@@ -532,3 +561,4 @@ private static Vec3[] clipSegmentToBox(Vec3 from, Vec3 to, AABB box) {
+         return new Vec3[]{enter.get(), exit.orElse(to)};
+     }
+ }
++

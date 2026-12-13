@@ -1,0 +1,7 @@
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/tools/ai/nz90m_ai_20261213/lifecycle/GroundBodyChecks.java:126: warning: Unsafe is internal proprietary API and may be removed in a future release
+        Field uf = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); uf.setAccessible(true);
+                           ^
+/workspace/scratch/c18f53f938e7/radaraddon-nz90m-20261213/tools/ai/nz90m_ai_20261213/lifecycle/GroundBodyChecks.java:127: warning: Unsafe is internal proprietary API and may be removed in a future release
+        world = (ServerLevel) ((sun.misc.Unsafe) uf.get(null)).allocateInstance(ServerLevel.class);
+                                        ^
+2 warnings

@@ -27,31 +27,43 @@ public final class GroundSecondaryGuns {
 
     public static boolean service(ServerLevel level, long shipId, GroundSecondaryRef ref, Vec3 target, Vec3 velocity,
             double range, long now) {
+        return service(level, shipId, ref, target, velocity, range, now, 0, null);
+    }
+
+    /** Vehicle-specific resupply and an additional current-shot ownership/friendly-infantry veto. */
+    public static boolean service(ServerLevel level, long shipId, GroundSecondaryRef ref, Vec3 target, Vec3 velocity,
+            double range, long now, int reloadTicks, java.util.function.Predicate<Vec3[]> shotSafety) {
         BlockEntity be = GroundSecondaryMounts.resolve(level, shipId, ref);
         if (be == null) { ref.controlled = false; return false; }
         WeaponMount mount = ref.address == null ? null : ContraptionWeapons.resolve(level, ref.address);
         if (ref.address != null && mount == null) { ref.controlled = false; return false; }
-        return mount == null ? operate(level, shipId, ref, be, null, target, velocity, range, now)
-                : ContraptionWeapons.call(mount, () -> operate(level, shipId, ref, be, mount, target, velocity, range, now));
+        return mount == null ? operate(level, shipId, ref, be, null, target, velocity, range, now, reloadTicks, shotSafety)
+                : ContraptionWeapons.call(mount, () -> operate(level, shipId, ref, be, mount, target, velocity, range, now, reloadTicks, shotSafety));
     }
 
     private static boolean operate(ServerLevel level, long shipId, GroundSecondaryRef ref, BlockEntity be, WeaponMount mount,
-            Vec3 target, Vec3 velocity, double range, long now) {
+            Vec3 target, Vec3 velocity, double range, long now, int reloadTicks, java.util.function.Predicate<Vec3[]> shotSafety) {
         if (!(be.getLevel() instanceof ServerLevel live) || live.getServer() != level.getServer()) return false;
         BlockPos pos = be.getBlockPos(), address = mount == null ? pos : mount.original();
         if (manual(live, be, address)) { ref.controlled = false; return false; }
         if (GroundUr77Guns.supported(be)) return GroundUr77Guns.service(live, shipId, be, mount, target, velocity, now);
-        GroundSecondaryReload.service(be, now);
+        GroundSecondaryReload.service(be, now, reloadTicks);
         if (target == null || !GroundSecondaryLine.finite(target) || !GroundSecondaryLine.finite(velocity)) {
             if (ref.controlled && be instanceof RcwsStationBlockEntity station) RcwsCrewControl.end(station, live);
             ref.controlled = false;
             return false;
         }
-        if (be instanceof BreadHmgGun gun) return hmg(live, shipId, be, gun, address,
-                mount == null ? be.getBlockState() : mount.state(), target, velocity, range, now);
+        if (be instanceof BreadHmgGun gun) {
+            boolean fired = hmg(live, shipId, be, gun, address,
+                    mount == null ? be.getBlockState() : mount.state(), target, velocity, range, now, shotSafety);
+            if (fired && reloadTicks > 0) GroundSecondaryReload.service(be, now, reloadTicks);
+            return fired;
+        }
         if (be instanceof RcwsStationBlockEntity station) {
             if (!ref.controlled) { RcwsCrewControl.begin(station, live); ref.controlled = true; }
-            return station(live, shipId, station, target, velocity);
+            boolean fired = station(live, shipId, station, target, velocity, shotSafety);
+            if (fired && reloadTicks > 0) GroundSecondaryReload.service(be, now, reloadTicks);
+            return fired;
         }
         return false;
     }
@@ -68,7 +80,7 @@ public final class GroundSecondaryGuns {
 
     private static boolean hmg(ServerLevel level, long shipId, BlockEntity be, BreadHmgGun gun, BlockPos pos,
             net.minecraft.world.level.block.state.BlockState state, Vec3 target,
-            Vec3 targetMps, double range, long now) {
+            Vec3 targetMps, double range, long now, java.util.function.Predicate<Vec3[]> shotSafety) {
         if (gun.belt() <= 0) return false;
         if (gun.reloadUntil() > now) return false;
         if (!state.hasProperty(BreadHmgBlock.FACING)) return false;
@@ -100,13 +112,14 @@ public final class GroundSecondaryGuns {
         Vec3[] path = new Vec3[segments + 1];
         path[0] = after[0];
         for (int i = 1; i <= segments; i++) path[i] = mc(GunPodBallistics.position(v(spawn), v(launch), solved.ticks() * i / segments));
-        if (!GroundSecondaryLine.clear(level, shipId, path)) return false;
+        if (!GroundSecondaryLine.clear(level, shipId, path) || shotSafety != null && !shotSafety.test(path)) return false;
         boolean fired = BreadHmgFire.fire(level, pos, state, be);
         if (fired) changed(be);
         return fired;
     }
 
-    private static boolean station(ServerLevel level, long shipId, RcwsStationBlockEntity station, Vec3 target, Vec3 velocity) {
+    private static boolean station(ServerLevel level, long shipId, RcwsStationBlockEntity station, Vec3 target, Vec3 velocity,
+            java.util.function.Predicate<Vec3[]> shotSafety) {
         Vec3 from = station.worldMuzzle();
         if (!GroundSecondaryLine.finite(from) || from.distanceToSqr(target) > RcwsBallistics.MG.rangeBlocks() * RcwsBallistics.MG.rangeBlocks()) return false;
         var solved = GroundSecondaryBallistics.rcws(v(from), v(target), v(velocity));
@@ -119,7 +132,8 @@ public final class GroundSecondaryGuns {
         if (!GroundSecondaryLine.finite(from) || !GroundSecondaryLine.finite(look) || look.lengthSqr() < 1e-8
                 || error(look, desired) > GroundSecondaryRules.AIM_TOLERANCE || station.gunAmmo() <= 0 || station.gunLeft() > 0) return false;
         Vec3 end = from.add(look.normalize().scale(.45 + solved.ticks() * RcwsBallistics.MG.speedPerTick()));
-        if (!GroundSecondaryLine.clear(level, shipId, new Vec3[]{from, end})) return false;
+        Vec3[] path = {from, end};
+        if (!GroundSecondaryLine.clear(level, shipId, path) || shotSafety != null && !shotSafety.test(path)) return false;
         int before = station.gunAmmo();
         station.fireGun(level, null);
         boolean fired = station.gunAmmo() < before;

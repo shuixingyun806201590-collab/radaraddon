@@ -1,0 +1,16 @@
+{
+  "local_ref": "4ad1744",
+  "remote_equivalent": "ed9a201e6e3e0a3ff41f6fea7c6690ade97a9681",
+  "checks": [
+    {
+      "model": "N90M",
+      "failed_as_expected": true,
+      "reason": "Visible AI blocks must move inside the existing hull cells"
+    },
+    {
+      "model": "Z90M",
+      "failed_as_expected": true,
+      "reason": "Visible AI blocks must move inside the existing hull cells"
+    }
+  ]
+}

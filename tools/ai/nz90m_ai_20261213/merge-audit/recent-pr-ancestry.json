@@ -1,0 +1,247 @@
+{
+  "target": "ed9a201e6e3e0a3ff41f6fea7c6690ade97a9681",
+  "target_branch": "integrate-sead-dead-20261210",
+  "prs": [
+    {
+      "n": 52,
+      "title": "修复 RPG 命中反馈、APS 弹药外观和 VMOD 恢复",
+      "source": "70a3ddefa27010c691df3cae38541c5ecab2214f",
+      "merged_at": "2026-12-13T07:23:27Z",
+      "status": "ahead",
+      "ahead": 4,
+      "behind": 0,
+      "mergeBase": "70a3ddefa27010c691df3cae38541c5ecab2214f"
+    },
+    {
+      "n": 50,
+      "title": "Fix moving turret weapons and add tank HMG / UR77 / automatic APS support",
+      "source": "52969e985bfc41111e619d601ece0f1100a18c0f",
+      "merged_at": "2026-12-13T06:28:43Z",
+      "status": "ahead",
+      "ahead": 17,
+      "behind": 0,
+      "mergeBase": "52969e985bfc41111e619d601ece0f1100a18c0f"
+    },
+    {
+      "n": 51,
+      "title": "实现步兵手榴弹投掷及同步取弹、离手动画",
+      "source": "8723007515d3373b3faaee7d552a4a9eeca9c6b3",
+      "merged_at": "2026-12-13T06:08:57Z",
+      "status": "ahead",
+      "ahead": 25,
+      "behind": 0,
+      "mergeBase": "8723007515d3373b3faaee7d552a4a9eeca9c6b3"
+    },
+    {
+      "n": 49,
+      "title": "feat: 摩托化班组全服唯一小口径 HE 炮火支援",
+      "source": "b82a573fbbe87db30988a856d3dee5a316a11a24",
+      "merged_at": "2026-12-13T05:01:40Z",
+      "status": "ahead",
+      "ahead": 51,
+      "behind": 0,
+      "mergeBase": "b82a573fbbe87db30988a856d3dee5a316a11a24"
+    },
+    {
+      "n": 48,
+      "title": "光电：L/F 固定激光点与翼侧真实吊舱接入",
+      "source": "3383a0d96f8c5ba6242522f5c4a581732d260720",
+      "merged_at": "2026-12-12T20:05:26Z",
+      "status": "ahead",
+      "ahead": 58,
+      "behind": 0,
+      "mergeBase": "3383a0d96f8c5ba6242522f5c4a581732d260720"
+    },
+    {
+      "n": 47,
+      "title": "feat: connect IFV8 player infantry targets and bounded fire into cover",
+      "source": "0be22ebf07214d0c8cc8d98ef3321c9cb3d64ef8",
+      "merged_at": "2026-12-12T19:49:01Z",
+      "status": "ahead",
+      "ahead": 58,
+      "behind": 0,
+      "mergeBase": "0be22ebf07214d0c8cc8d98ef3321c9cb3d64ef8"
+    },
+    {
+      "n": 46,
+      "title": "恢复翼侧平滑运镜并分离导引头视窗与飞行指向",
+      "source": "15abeac236a6735eb4c5cad4ce684560a77973db",
+      "merged_at": "2026-12-12T18:49:20Z",
+      "status": "ahead",
+      "ahead": 83,
+      "behind": 0,
+      "mergeBase": "15abeac236a6735eb4c5cad4ce684560a77973db"
+    },
+    {
+      "n": 45,
+      "title": "接入 IFV8 八轮步战车生存玩家索敌与原生机炮战斗",
+      "source": "f92dcad85008f78f2ebff03b29633a4b8085028c",
+      "merged_at": "2026-12-12T18:42:36Z",
+      "status": "ahead",
+      "ahead": 84,
+      "behind": 0,
+      "mergeBase": "f92dcad85008f78f2ebff03b29633a4b8085028c"
+    },
+    {
+      "n": 44,
+      "title": "中央导引头随飞行白圈，同时保留鼠标驾驶",
+      "source": "081e004dd5a0f473ee1a13fd2b5edb99d0f34c11",
+      "merged_at": "2026-12-12T17:32:37Z",
+      "status": "ahead",
+      "ahead": 92,
+      "behind": 0,
+      "mergeBase": "081e004dd5a0f473ee1a13fd2b5edb99d0f34c11"
+    },
+    {
+      "n": 43,
+      "title": "修复大陆土墙和露天坑，新增 v3 大江、雪山源头湖与巨湖",
+      "source": "85abbfdbf4a24625fb45b3a5cc1feb702b55f0b5",
+      "merged_at": "2026-12-12T12:27:43Z",
+      "status": "ahead",
+      "ahead": 132,
+      "behind": 0,
+      "mergeBase": "85abbfdbf4a24625fb45b3a5cc1feb702b55f0b5"
+    },
+    {
+      "n": 42,
+      "title": "perf(SEAD R4): 减少多船体爆炸事件重复扫描与无效粒子事件",
+      "source": "4a93cc7728d82788d3cd886468e7558517b92cff",
+      "merged_at": "2026-12-11T14:24:31Z",
+      "status": "ahead",
+      "ahead": 172,
+      "behind": 0,
+      "mergeBase": "4a93cc7728d82788d3cd886468e7558517b92cff"
+    },
+    {
+      "n": 41,
+      "title": "perf(SEAD R3): 减少机载武器栏重复 GL 状态与每帧分组",
+      "source": "5d7db6f9d0e5427249caaa2b34201a1016b02ed7",
+      "merged_at": "2026-12-11T14:24:31Z",
+      "status": "ahead",
+      "ahead": 176,
+      "behind": 0,
+      "mergeBase": "5d7db6f9d0e5427249caaa2b34201a1016b02ed7"
+    },
+    {
+      "n": 39,
+      "title": "perf(SEAD): 合批绘制雷达 HUD 虚线网格，减少逐段 GuiGraphics.fill",
+      "source": "375b26dbb42f5eaf67b87000aa08c2bf7f7a407e",
+      "merged_at": "2026-12-11T14:24:31Z",
+      "status": "ahead",
+      "ahead": 179,
+      "behind": 0,
+      "mergeBase": "375b26dbb42f5eaf67b87000aa08c2bf7f7a407e"
+    },
+    {
+      "n": 40,
+      "title": "perf(SEAD R2): 低空错峰视觉区块预生成 + 导弹高度预取批处理",
+      "source": "1de665dac45edc6661f6369837c4d15c2261baee",
+      "merged_at": "2026-12-11T13:46:56Z",
+      "status": "ahead",
+      "ahead": 185,
+      "behind": 0,
+      "mergeBase": "1de665dac45edc6661f6369837c4d15c2261baee"
+    },
+    {
+      "n": 35,
+      "title": "SEAD：减少无效选址采样与限定道路粗网格计算",
+      "source": "6eb8f403197361a58dba9493a03135b40784824d",
+      "merged_at": "2026-12-11T11:44:34Z",
+      "status": "ahead",
+      "ahead": 231,
+      "behind": 0,
+      "mergeBase": "6eb8f403197361a58dba9493a03135b40784824d"
+    },
+    {
+      "n": 38,
+      "title": "WX-VIS-3: softer rain and local storm sky flashes",
+      "source": "710126944a5576991588c4ee628d25ca7b0df37d",
+      "merged_at": "2026-12-11T11:29:07Z",
+      "status": "ahead",
+      "ahead": 298,
+      "behind": 0,
+      "mergeBase": "710126944a5576991588c4ee628d25ca7b0df37d"
+    },
+    {
+      "n": 34,
+      "title": "WX-RAIN-2: stronger rain, cloud-local thunder and rarer storms",
+      "source": "426f210a1e6473e7c9a21f32d94a3878cff5bd46",
+      "merged_at": "2026-12-11T09:50:02Z",
+      "status": "ahead",
+      "ahead": 306,
+      "behind": 0,
+      "mergeBase": "426f210a1e6473e7c9a21f32d94a3878cff5bd46"
+    },
+    {
+      "n": 33,
+      "title": "docs(perf): 云影性能实测与未通过候选撤回",
+      "source": "ee0e22b30e512b5c99b33f643ee4859a74d3c1b0",
+      "merged_at": "2026-12-10T15:00:54Z",
+      "status": "ahead",
+      "ahead": 316,
+      "behind": 0,
+      "mergeBase": "ee0e22b30e512b5c99b33f643ee4859a74d3c1b0"
+    },
+    {
+      "n": 32,
+      "title": "fix(weather): 修复雨滴与雨雷声、可见闪电并增加有界地面云影",
+      "source": "1e31611bdcff52d48ae0aaf19944692954bbb07f",
+      "merged_at": "2026-12-10T13:12:24Z",
+      "status": "ahead",
+      "ahead": 320,
+      "behind": 0,
+      "mergeBase": "1e31611bdcff52d48ae0aaf19944692954bbb07f"
+    },
+    {
+      "n": 31,
+      "title": "DH 原生远景与战区城市、静态据点提前准备",
+      "source": "20d9b76576a382522ce604ada09b846adfba97e3",
+      "merged_at": "2026-12-10T13:11:45Z",
+      "status": "ahead",
+      "ahead": 324,
+      "behind": 0,
+      "mergeBase": "20d9b76576a382522ce604ada09b846adfba97e3"
+    },
+    {
+      "n": 37,
+      "title": "SEAD低空资源优先级：飞行时让路城规划和视觉地形生成退让",
+      "source": "17953189074ef4fb9912e3d3c3d2e728e78a4655",
+      "merged_at": null,
+      "status": "ahead",
+      "ahead": 247,
+      "behind": 0,
+      "mergeBase": "17953189074ef4fb9912e3d3c3d2e728e78a4655"
+    },
+    {
+      "n": 36,
+      "title": "fix(campaign): PAC 与道尔单发制导限制（失导 10 秒），猎豹不变",
+      "source": "266d1edc520528f99aa25db39f1f313e3a860c74",
+      "merged_at": null,
+      "status": "ahead",
+      "ahead": 236,
+      "behind": 0,
+      "mergeBase": "266d1edc520528f99aa25db39f1f313e3a860c74"
+    },
+    {
+      "n": 17,
+      "title": "fix(rpg): 修复首段飞行穿墙与穿 VS 船体",
+      "source": "a5286d78ca18ff6fd84f62cb51499e2355fc1c63",
+      "merged_at": null,
+      "status": "diverged",
+      "ahead": 533,
+      "behind": 2,
+      "mergeBase": "c22af195df7057c101ba764daa1e101fa82dceb8"
+    }
+  ],
+  "closed_stale_drafts": [
+    36,
+    37
+  ],
+  "pr17_result": {
+    "status": "merged via PR54",
+    "merge": "cd6b549b687056e81a780a0c4aeb70702662ca8e",
+    "original_head_in_ancestry": true,
+    "old_pr_state": "closed"
+  },
+  "pr17_pending_at_initial_audit": "True missing collision chain; safely transplanting separately, keeping PR52 feedback."
+}

@@ -19,7 +19,7 @@ import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** AI-only power lease. Real ammunition and FE remain untouched; the native APS ticker owns each intercept. */
+/** AI-only power lease. Sealed guard launchers spend their real rounds; the native ticker owns every intercept. */
 @Mod.EventBusSubscriber(modid = "radaraddon")
 public final class GroundTankAps {
     /** A restoration instruction only. This key never authorizes free power or ammunition. */
@@ -56,9 +56,20 @@ public final class GroundTankAps {
             }
         }
         old.touched = now;
+        if (be.sealedMagazine()) com.yourname.radaraddon.campaign.CampaignGuardAps.reconcile(level, shipId, be);
         power(be, true);
         be.syncRounds();
         return true;
+    }
+
+    /** Commit a sealed round immediately, so virtualization later this tick cannot restore it from an older budget. */
+    public static void roundSpent(BreadApsBlockEntity be) {
+        GroundTankApsLease lease = LIVE.get(be);
+        if (lease == null) return;
+        ServerLevel controller = lease.controller.get();
+        if (controller == null || !active(be, controller.getGameTime())) return;
+        com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat.apsRoundSpent(controller, lease.ship, be);
+        com.yourname.radaraddon.campaign.CampaignGuardAps.reconcile(controller, lease.ship, be);
     }
 
     /** Native ticker first: expiry restores the old switch before the caller decides whether to engage. */
@@ -82,6 +93,7 @@ public final class GroundTankAps {
     /** The displayed tubes are ready after the native intercept cooldown; the inventory is never copied or refilled. */
     public static int displayedRounds(BreadApsBlockEntity be, int stored) {
         if (!(be.getLevel() instanceof ServerLevel level) || !active(be, level.getGameTime())) return stored;
+        if (be.sealedMagazine()) return stored;
         BreadApsLauncherBlock block = (BreadApsLauncherBlock) be.getBlockState().getBlock();
         return be.cooldown() > 0 ? 0 : block.capacity();
     }

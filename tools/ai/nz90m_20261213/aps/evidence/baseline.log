@@ -1,0 +1,5 @@
+Exception in thread "main" java.lang.AssertionError: fifth incoming round must survive the exhausted sealed APS
+	at com.yourname.radaraddon.bread.hardkill.SealedApsChecks.check(SealedApsChecks.java:24)
+	at com.yourname.radaraddon.bread.hardkill.SealedApsChecks.fifth(SealedApsChecks.java:65)
+	at com.yourname.radaraddon.bread.hardkill.SealedApsChecks.scenario(SealedApsChecks.java:30)
+	at com.yourname.radaraddon.bread.hardkill.SealedApsChecks.main(SealedApsChecks.java:72)

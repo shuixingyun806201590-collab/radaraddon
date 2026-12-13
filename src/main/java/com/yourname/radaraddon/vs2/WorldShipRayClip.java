@@ -167,6 +167,21 @@ public final class WorldShipRayClip {
     }
 
     /**
+     * A real loaded ship voxel, preserving its hit face for contact weapons. The location is in world space;
+     * BlockPos and Direction remain in the ship's local frame. No match returns null, and no chunks are loaded.
+     */
+    @Nullable
+    public static BlockHitResult clipShipBlock(Level level, long shipId, Vec3 worldFrom, Vec3 worldTo) {
+        if (level == null || worldFrom == null || worldTo == null || shipId == 0L || shipId == -1L
+                || !VS2ReflectionHelper.isVS2Present() || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+            return null;
+        }
+        Object ship = VS2ReflectionHelper.getLoadedShipById(level, shipId);
+        if (ship == null || VsPhysics.knownElsewhere(level, ship)) return null;
+        return clipOneShipBlock(level, worldFrom, worldTo, ship);
+    }
+
+    /**
      * 船坞坐标版指定船 DDA，供稳定锚点候选射线使用。
      */
     @Nullable
@@ -241,6 +256,14 @@ public final class WorldShipRayClip {
         return groundHit
                 ? new WorldShipRayHit(limit, WorldShipRayKind.BLOCK, 0L, ground.getBlockPos())
                 : new WorldShipRayHit(to, WorldShipRayKind.MISS, 0L, BlockPos.containing(to));
+    }
+
+    /** Loaded world blocks only, with the actual collision face. No match returns null. */
+    @Nullable
+    public static BlockHitResult clipWorldBlock(Level level, Vec3 from, Vec3 to) {
+        if (level == null || from == null || to == null || from.distanceToSqr(to) < 1.0e-12) return null;
+        BlockHitResult hit = clipBlocks(level, from, to);
+        return hit == null || hit.getType() == HitResult.Type.MISS ? null : hit;
     }
 
     /**
@@ -435,6 +458,12 @@ public final class WorldShipRayClip {
 
     @Nullable
     private static WorldShipRayHit clipOneShipVoxels(Level world, Vec3 worldFrom, Vec3 worldTo, Object ship, long shipId) {
+        BlockHitResult hit = clipOneShipBlock(world, worldFrom, worldTo, ship);
+        return hit == null ? null : new WorldShipRayHit(hit.getLocation(), WorldShipRayKind.SHIP, shipId, hit.getBlockPos());
+    }
+
+    @Nullable
+    private static BlockHitResult clipOneShipBlock(Level world, Vec3 worldFrom, Vec3 worldTo, Object ship) {
         Vec3 yFrom = VS2ReflectionHelper.worldPosToShipyard(ship, worldFrom.x, worldFrom.y, worldFrom.z);
         Vec3 yTo = VS2ReflectionHelper.worldPosToShipyard(ship, worldTo.x, worldTo.y, worldTo.z);
         if (yFrom == null || yTo == null) return null;
@@ -450,7 +479,7 @@ public final class WorldShipRayClip {
         Vec3 yl = voxel.getLocation();
         Vec3 worldHit = VS2ReflectionHelper.shipyardPosToWorld(ship, yl.x, yl.y, yl.z);
         if (worldHit == null) return null;
-        return new WorldShipRayHit(worldHit, WorldShipRayKind.SHIP, shipId, voxel.getBlockPos());
+        return new BlockHitResult(worldHit, voxel.getDirection(), voxel.getBlockPos(), voxel.isInside());
     }
 
     /**

@@ -1,0 +1,40 @@
+{
+  "currentExit": 0,
+  "baseline": "4533d06",
+  "oldGitBlobs": {
+    "GroundBlueprint.java": "b93586010d8d19a6e9ded11e001f0dc1edf0f265",
+    "GroundTankBuild.java": "644efb211041834a4a7dc8607a52e4241c119eba",
+    "GroundTankSpawner.java": "7829a38d9d74eafc845fc48c2f79d18135619282",
+    "GroundShipReset.java": "3304d52ed3e6390dbd2ee1b5a85b5d4a0149a639"
+  },
+  "oldCounterexamples": {
+    "heading": {
+      "exit": 1,
+      "expected": true
+    },
+    "template": {
+      "exit": 1,
+      "expected": true
+    },
+    "graft": {
+      "exit": 1,
+      "expected": true
+    },
+    "callback": {
+      "exit": 1,
+      "expected": true
+    },
+    "pool": {
+      "exit": 1,
+      "expected": true
+    }
+  },
+  "sourceSha256": {
+    "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundBlueprint.java": "964befcc5c836c1beda6a4c5c5e29eab7b93b0e04a5371c98855c7d4460c6232",
+    "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java": "9c2c87e9d2e8cab9fa4a5decf550d418072ad9e4cd6ea94a0ae659e0dc7cd2ab",
+    "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankSpawner.java": "d963d7429f999725c7c4ea1ab265f69cab5e3c17ba5e2e9e949736e51e2135cd",
+    "src/main/java/com/yourname/radaraddon/ai/ground/GroundShipReset.java": "d40ecb1df90509749cfc897b0c4cd80e92b0c8b8a6e8619a8fa98a4fbca76400"
+  },
+  "sourceUnchanged": true,
+  "boundary": "Four complete production classes. MC BlockState, Direction, positions and bootstrapped vanilla registry are real; uninitialized ServerLevel is identity only, no world methods are executed. TAOV/VS and sibling callbacks are explicit observations, not simulated engine compatibility."
+}
