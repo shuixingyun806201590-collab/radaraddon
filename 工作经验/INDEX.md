@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [混合材质缓存](lessons/mixed-frozen.md)
 - [扩城与铁路](lessons/city-scale-rail.md)
 - [列表复制崩溃](lessons/layout-snapshot.md)
 - [施工记录长 tick](lessons/journal-load.md)
