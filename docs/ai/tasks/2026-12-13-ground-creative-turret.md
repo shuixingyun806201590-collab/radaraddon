@@ -42,10 +42,14 @@
 | 游戏实机 / 部署 / 专服 | 未运行、未部署；本会话不能访问原Windows游戏实例 |
 | workspace.py check | 未通过：部分源码快照缺历史链接/脚本，既有共享交接与经验索引已超预算；本轮保留他人条目，未伪报通过 |
 
-证据：[目标策略](../../../tools/ai/creative_ground_targets_20261213/README.md)、[控制器链](../../../tools/ai/creative_guard_fire_20261213/README.md)、[炮塔资源](../../../tools/ai/creative_turret_fix_20261213/README.md)、[根会话独立复核](../evidence/ground-creative-turret-20261213/source-review.json)、[实际打包失败](../evidence/ground-creative-turret-20261213/reobf-attempt.txt)。候选代码/资源已冻结并推送：源码 `197b9b52671ca5472398b11a1e4a450908c81dcc`，完整树 `f1a901cd82d813ee196a45f0e2a80a4aa082d003`；35份候选blob已逐一远端回读一致。合并前把经验索引本次关键词行应用到精确上游，保留其RPG碰撞条目；生产代码/蓝图未再变化。合并结果在收尾时登记。
+证据：[目标策略](../../../tools/ai/creative_ground_targets_20261213/README.md)、[控制器链](../../../tools/ai/creative_guard_fire_20261213/README.md)、[炮塔资源](../../../tools/ai/creative_turret_fix_20261213/README.md)、[根会话独立复核](../evidence/ground-creative-turret-20261213/source-review.json)、[实际打包失败](../evidence/ground-creative-turret-20261213/reobf-attempt.txt)。候选代码/资源已冻结并推送：源码 `197b9b52671ca5472398b11a1e4a450908c81dcc`，完整树 `f1a901cd82d813ee196a45f0e2a80a4aa082d003`；35份候选blob已逐一远端回读一致。合并前把经验索引本次关键词行应用到精确上游，保留其RPG碰撞条目；生产代码/蓝图未再变化。[PR55](https://github.com/shuixingyun806201590-collab/radaraddon/pull/55) 已合入整合线，合并提交 `6c66ea9c6d335525d1892490e922cc884af40bd9`，合并完整树与独立复核候选 `29365e213f88ef0d73b792cb9b14238efe77b060` 完全一致。
 
 ## 更新与实机验收
 
 需要在完整本机整合线执行reobfJar/sealCores后换包，双端同版全退再进。没有新增网络协议或存档schema。蓝图改动仅作用于新生成/重新放置的N90M，现有旧车不会自动补两胶盒；更新后重新生成测试车，检查外壳/HMG/RCWS/APS随方位旋转、炮管独立俯仰、车体管理块保留及四发APS耗尽不补。保持创造模式放玩家FriendlySoldier、乘坐VS载具，观察N90M/Z90M索敌及主副武器实际命中；实际效果待游戏验证。T72与Z90M蓝图未改。
 
 当前自动玩家船体源仍是玩家实际所在的已加载VS船体；显式provider可提供额外玩家AI。没有新增对所有无人玩家船体的归属扫描，不应扩大宣传。
+
+## 收尾状态
+
+2026-12-13 17:41（UTC+8）源码与蓝图已合线，施工占用释放；只剩原机完整发行构建、换包与游戏实机验收。原有其它会话条目和RPG碰撞索引保持，生产代码与资源未在审查后继续修改。
