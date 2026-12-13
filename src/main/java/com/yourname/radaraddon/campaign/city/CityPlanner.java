@@ -847,7 +847,7 @@ public final class CityPlanner {
             if (axis != null) return axis;
             plan.log.add("square: no straight axis through the centre, the main street grown as in any town");
         }
-        List<double[]> in = grow(ex, ez, entry + Math.PI, cx, cz, 120, null);
+        List<double[]> in = grow(ex, ez, entry + Math.PI, cx, cz, p.radius < CityParams.TOWN_RADIUS ? 120 : p.radius / 2 + 32, null);
         if (in.isEmpty() || Math.hypot(in.get(in.size() - 1)[0] - cx, in.get(in.size() - 1)[1] - cz) > 6) {
             double[] e = in.isEmpty() ? new double[]{ex, ez} : in.get(in.size() - 1);
             plan.log.add("main street from " + (int) ex + "," + (int) ez + " stopped at " + (int) e[0] + "," + (int) e[1] + " after " + in.size() + " steps, " + (int) Math.hypot(e[0] - cx, e[1] - cz) + " short of the centre");
@@ -1439,7 +1439,7 @@ public final class CityPlanner {
     private CityPlan.Street axisThrough(double ex, double ez, int sx, int sz, int ax, int az, int r) {
         int run = ETOILE_R + AXIS_RUN, px = sx - ax * run, pz = sz - az * run;
         for (int k = 0; k <= run + r + 12; k += 3) if (!inside(px + ax * k, pz + az * k) || !clear(px + ax * k, pz + az * k)) return null;
-        List<double[]> in = grow(ex, ez, Math.atan2(az, ax), px, pz, 120, null);
+        List<double[]> in = grow(ex, ez, Math.atan2(az, ax), px, pz, p.radius < CityParams.TOWN_RADIUS ? 120 : p.radius / 2 + 32, null);
         if (in.isEmpty() || Math.hypot(in.get(in.size() - 1)[0] - px, in.get(in.size() - 1)[1] - pz) > 0.5) return null;
         for (double[] pt : in) if (Math.hypot(pt[0] - sx, pt[1] - sz) < r + 12) return null;   // the way to it crosses the square's ground
         List<double[]> pts = new ArrayList<>(in);
@@ -1708,22 +1708,34 @@ public final class CityPlanner {
         int cap = p.capital ? GAP_STREETS_CAPITAL : GAP_STREETS, laid = 0, left = 0, unreached = 0, lastDk = -1, lastN = -1;
         boolean[] tried = new boolean[size * size], roomy = new boolean[size * size];
         int[] dist = new int[size * size], comp = new int[size * size];
-        for (int k = 0; k < size * size; k++) {                 // room for a street: no water within its half width and pavement
-            int x = x0 + k % size, z = z0 + k / size;
-            roomy[k] = clear(x, z);
+        // Dilate the wet mask once, including the halo inspected by clear().
+        int reach = dry();
+        java.util.Arrays.fill(roomy, true);
+        for (int j = -reach; j < size + reach; j++) for (int i = -reach; i < size + reach; i++) {
+            if (!inside(x0+i,z0+j) || !wet(x0+i,z0+j)) continue;
+            for (int dz = -reach; dz <= reach; dz++) {
+                if (j+dz < 0 || j+dz >= size) continue;
+                int width = (int)Math.sqrt(reach*reach-dz*dz);
+                int lo = Math.max(0,i-width), hi = Math.min(size,i+width+1);
+                if (lo < hi) java.util.Arrays.fill(roomy,(j+dz)*size+lo,(j+dz)*size+hi,false);
+            }
         }
         int[] queue = new int[size * size];
+        boolean[] openGround = new boolean[size * size];
+        for (int k=0; k<openGround.length; k++) {
+            int x=x0+k%size, z=z0+k/size;
+            openGround[k]=gapFree(x,z,CityPlan.cell(x,z));
+        }
         for (int round = 0; laid < cap && round < 3 * cap; round++) {
             // how far each free cell is from a street (8 ways round, through free ground and streets only)
             java.util.Arrays.fill(dist, Integer.MAX_VALUE);
-            boolean[] free = new boolean[size * size];
+            boolean[] free = openGround.clone();
             int head = 0, tail = 0;
-            for (int k = 0; k < size * size; k++) {
-                int x = x0 + k % size, z = z0 + k / size;
-                long c = CityPlan.cell(x, z);
-                if (plan.street.containsKey(c)) { dist[k] = 0; queue[tail++] = k; continue; }
-                free[k] = gapFree(x, z, c);
+            for (long c : plan.street.keySet()) {
+                int i = CityPlan.cellX(c)-x0, j = CityPlan.cellZ(c)-z0;
+                if (i>=0 && j>=0 && i<size && j<size) { dist[j*size+i]=0; free[j*size+i]=false; }
             }
+            for (int k=0; k<dist.length; k++) if (dist[k]==0) queue[tail++]=k;
             while (head < tail) {
                 int k = queue[head++], kx = k % size, kz = k / size;
                 for (int dz = -1; dz <= 1; dz++)

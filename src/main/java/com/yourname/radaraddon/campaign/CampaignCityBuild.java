@@ -82,6 +82,11 @@ final class CampaignCityBuild {
             return n;
         }
         int st = cd.state[zone];
+        if (st == CampaignCityData.BUILT && cd.radius[zone] >= CityParams.TOWN_RADIUS
+                && JOURNALS[zone] != null && JOURNALS[zone].size() > 500_000 && JOURNALS[zone].persisted()
+                && !CampaignCityRoofFix.usesJournal(JOURNALS[zone]) && !CampaignCityWireFix.usesJournal(JOURNALS[zone])
+                && !CampaignCityRepair.usesJournal(JOURNALS[zone]))
+            JOURNALS[zone] = null;
         if (st == CampaignCityData.BUILT && !EMPTY_CHECKED[zone]) {   // RD-5: a city "built" from an empty plan by an older build
             EMPTY_CHECKED[zone] = true;
             if (cd.doneChunks[zone].isEmpty() && cd.fixtures[zone].isEmpty() && journal(l, zone).size() == 0) {
@@ -115,9 +120,9 @@ final class CampaignCityBuild {
                 if (!close && (!remote || !CampaignCityFarWork.hasBudget(l, cd.x[zone], cd.z[zone], size))) return 0;
                 // CITY-21: a test capital's way in, as /campaign cities capital gave it, also after a restart (it lies CAPITAL_WAY_IN past
                 // the rim; a capital whose stored way in is a road's end there loses nothing by keeping it)
-                boolean byCommand = FORCED[zone] || cd.radius[zone] >= CityParams.CAPITAL_SAVED
+                boolean byCommand = FORCED[zone] || CityParams.capitalRadius(cd.radius[zone])
                         && Math.abs(Math.hypot(cd.ex[zone] - cd.x[zone], cd.ez[zone] - cd.z[zone]) - (r + CampaignCities.CAPITAL_WAY_IN)) < 1.5;
-                if (preparing(zone, !close)) return 0;                // one remote preparation; nearby player work may take priority
+                if (preparing(zone, !close) || largeBuildBusy(cd, zone)) return 0;                // one remote preparation; nearby player work may take priority
                 int[] entry = byCommand ? new int[]{cd.ex[zone], cd.ez[zone], cd.ey[zone]} : roadEnd(l, zone, cd);
                 // CITY-31 (user 11-05 "开始做自动刷出了"): no road fixed to it yet - the town does not wait: its own way in, chosen when it was
                 // sited (towards the player it was sited for), or for a town sited before CITY-31 worked out now towards the nearest player
@@ -139,6 +144,7 @@ final class CampaignCityBuild {
                 }
                 cd.ex[zone] = entry[0]; cd.ez[zone] = entry[1]; cd.ey[zone] = entry[2];
                 w.heights = new CityHeights(x0, z0, size, l.getSeaLevel());
+                reserveRoads(l, w.heights, entry[0], entry[1]);
                 if (!close || CampaignConstruction.enabled(l)) w.far = new CampaignCityFarWork(l, x0, z0, size, OWNERS[zone]);
                 w.attempts = 0; w.snapX = 0; w.phase = 1; w.band = 0; w.requested = false; w.loaded = false;
                 CampaignCities.tell(l, zone, "开始准备" + (cd.own[zone] ? "（还没有路通到，自己开进城口）" : "")
@@ -175,7 +181,7 @@ final class CampaignCityBuild {
             case 3: {
                 if (!w.future.isDone()) return 0;
                 try { w.install(w.future.get()); w.future = null; } catch (Exception ex) { RadarAddonMod.LOGGER.warn("Campaign city zone {} planning failed: {}", zone, ex.toString()); reset(l, zone, w); return 0; }
-                if (FORCED[zone] && cd.radius[zone] >= CityParams.CAPITAL_SAVED && (w.plan.airport == null || w.ox.length == 0
+                if (FORCED[zone] && CityParams.capitalRadius(cd.radius[zone]) && (w.plan.airport == null || w.ox.length == 0
                         || w.plan.houses.size() < CampaignCities.CAPITAL_MIN_HOUSES && CampaignCities.capitalTriesLeft())) {   // CITY-21: a test capital wants its airport (§11: and a town round it)
                     String why = why(w.plan);
                     int sx = cd.x[zone], sz = cd.z[zone];
@@ -254,6 +260,18 @@ final class CampaignCityBuild {
         }
     }
 
+    // Snapshot planned as well as completed roads. The gate itself must stay open for the main street.
+    private static void reserveRoads(ServerLevel level, CityHeights h, int ex, int ez) {
+        int pad = CampaignRoads.PARAMS.halfWidth + CampaignRoads.PARAMS.shoulders() + 3;
+        for (var graph : CampaignRoadData.get(level).graphs) if (graph != null)
+            for (var edge : graph.edges) if (edge.usable())
+                for (int i=0; i<edge.points(); i++) {
+                    int x=edge.px[i], z=edge.pz[i];
+                    if (x<h.x0-pad || x>=h.x0+h.size+pad || z<h.z0-pad || z>=h.z0+h.size+pad) continue;
+                    h.reserveRoad(x,z,pad,ex,ez);
+                }
+    }
+
     private static void startPlan(CampaignCityData cd, int zone, CampaignCityWork w) {
         CityHeights h = w.heights;
         int x = cd.x[zone], z = cd.z[zone], ex = cd.ex[zone], ez = cd.ez[zone], ey = cd.ey[zone];
@@ -308,7 +326,7 @@ final class CampaignCityBuild {
         CityParams params = CampaignCities.PARAMS.copy();
         params.radius = cd.radius[zone];                    // CITY-8: the site's own radius (larger on water and hills)
         params.province = CampaignCityData.zoneOf(zone);    // CITY-11: each zone a province with its own style (CITY-31: the place's zone)
-        params.capital = cd.radius[zone] >= CityParams.CAPITAL_SAVED;   // CITY-21: the capital (zone 0, sited with room for it) has the airport
+        params.capital = CityParams.capitalRadius(cd.radius[zone]);   // CITY-21: the capital (zone 0, sited with room for it) has the airport
         // CITY-32: a town planned by an older planner this one makes again exactly (v38: its narrower main street) is planned as it was
         if (cd.state[zone] >= CampaignCityData.BUILDING) CityPlanner.forVersion(params, cd.planner[zone]);
         // CITY-36: the land's climate round the site (v42: its fringe's nature, its earthworks' turf, its hedges)
@@ -464,6 +482,10 @@ final class CampaignCityBuild {
             if (w.localShapes != null) { w.localShapes.release(l); w.localShapes = null; }
             w.releasePondDependencies();
             cd.state[zone] = CampaignCityData.BUILT;
+            if (cd.radius[zone] >= CityParams.TOWN_RADIUS) {
+                CampaignRailLines.completed(l, cd, zone, w.plan.station);
+                WORK[zone] = null; // let later metadata requests use the saved snapshot
+            }
             cd.setDirty();
             RadarAddonMod.LOGGER.info("Campaign city of zone {} complete ({} blocks journaled)", zone, j.size());
             CampaignCities.tell(l, zone, w.plan.name + " 建成了");
@@ -575,6 +597,13 @@ final class CampaignCityBuild {
     }
 
     /** CITY-31: another city is in its preparation (borrowing chunks, reading the ground, planning, its virtual run). */
+    private static boolean largeBuildBusy(CampaignCityData cd, int slot) {
+        if (cd.radius[slot] < CityParams.TOWN_RADIUS) return false;
+        for (int i=0; i<SLOTS; i++) if (i!=slot && cd.radius[i]>=CityParams.TOWN_RADIUS
+                && WORK[i]!=null && WORK[i].phase>0) return true;
+        return false;
+    }
+
     private static boolean preparing(int self, boolean remote) {
         for (int k = 0; k < SLOTS; k++) {
             CampaignCityWork w = WORK[k];
@@ -653,7 +682,7 @@ final class CampaignCityBuild {
             // CITY-39: the planner it is (to be) built with - a town begun under an older one keeps that one's plan (the user's 11-14 capital: v38/39)
             if (cd.state[z] == CampaignCityData.BUILDING || cd.state[z] == CampaignCityData.BUILT) sb.append(" 规划v").append(cd.planner[z]);
             String[] who = cd.state[z] == CampaignCityData.BUILDING || cd.state[z] == CampaignCityData.BUILT ? who(cd, z) : null;
-            if (who != null && !who[0].isEmpty()) sb.append(' ').append(who[0]).append('（').append(CityIdentity.zh(who[1], who[2], cd.radius[z] >= CityParams.CAPITAL_SAVED)).append('）');
+            if (who != null && !who[0].isEmpty()) sb.append(' ').append(who[0]).append('（').append(CityIdentity.zh(who[1], who[2], CityParams.capitalRadius(cd.radius[z]))).append('）');
             CampaignCityWork w = WORK[z];
             boolean live = cd.state[z] == CampaignCityData.SITED || cd.state[z] == CampaignCityData.BUILDING;
             if (w != null && live) sb.append(' ').append(phases[Math.min(w.phase, phases.length - 1)]).append(w.plan != null ? " 房" + w.plan.houses.size() + " 块" + w.plan.size() : "");

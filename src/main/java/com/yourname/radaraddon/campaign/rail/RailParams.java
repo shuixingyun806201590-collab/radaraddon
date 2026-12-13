@@ -33,6 +33,8 @@ public final class RailParams {
     public boolean townWorks;
     /** CITY-28: the weight of a levelled route's distance estimate (above 1: a quicker search, a route a little longer). */
     public double greed = 1;
+    /** Only intercity trunks opt into weighted A*. */
+    public double trunkWeight = 1;
     public int mutation = -1;
 
     public static final int MUT_STEEP = 1, MUT_SHARP = 2, MUT_NO_BRIDGE = 3, MUT_LOW_CLEARANCE = 4, MUT_NO_ROAD = 5, MUT_GAP = 6,

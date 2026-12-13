@@ -62,6 +62,14 @@ public final class CityHeights implements CityTerrain {
 
     @Override public boolean blocked(int x, int z) { return blocked.contains(CityPlan.cell(x, z)); }
 
+    public void reserveRoad(int x, int z, int pad, int ex, int ez) {
+        for (int a=Math.max(x0,x-pad); a<=Math.min(x0+size-1,x+pad); a++)
+            for (int b=Math.max(z0,z-pad); b<=Math.min(z0+size-1,z+pad); b++) {
+                if (Math.abs(a-ex)<=12 && Math.abs(b-ez)<=12) continue;
+                blocked.add(CityPlan.cell(a,b));
+            }
+    }
+
     public long[] blockedArray() {
         long[] out = new long[blocked.size()];
         int k = 0;

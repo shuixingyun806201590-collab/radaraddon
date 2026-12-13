@@ -2,8 +2,9 @@ package com.yourname.radaraddon.campaign.city;
 
 /** CITY-1 planner parameters (blocks). Streets that tanks use have a 9-wide carriageway (user 10-31: tanks need 8 or more). */
 public final class CityParams {
-    /** City radius round its centre. CITY-16 (user 11-03 "城市还可以再大一点 反正一个世界就4个城市 一个城市就只花费了1分钟不到就生成完毕了"): 120, was 90. */
-    public int radius = 120;
+    /** New sites scale by area: round(120 * sqrt(10)) and round(300 * sqrt(5)). */
+    public static final int TOWN_RADIUS = 380;
+    public int radius = 120; // preserve standalone previews and legacy defaults
     /**
      * Carriageway half width and pavement width each side, for main and side streets. CITY-46 (user 11-17 "扩大街道 还是感觉街道不够宽
      * 导致ai坦克之类的寻路困难"): 2 * 5 + 1 = 11 and 2 (15 wall to wall; was 9 and 1, 11: a tank's centre had a band of 3 to keep to).
@@ -168,12 +169,17 @@ public final class CityParams {
      * CITY-34 (user 11-12 "那其实可以把范围再扩大"): 300 - the round rings only round the old town, a grid of blocks beyond them out
      * to an uneven edge. A capital keeps the radius it was saved with (CampaignCityData), so one sited before is planned as it was.
      */
-    public static final int CAPITAL_RADIUS = 300;
+    public static final int CAPITAL_RADIUS = 671;
     /**
      * CITY-24: a saved town of this radius or more is the capital (230 before CITY-24, 260 since; a market town grows to
      * 120 x CitySiting.MAX_GROWTH = 174 at most): a capital sited before keeps its airport.
      */
     public static final int CAPITAL_SAVED = 200;
+
+    // Old capitals span 200..300. New towns span 380..551 including terrain compensation.
+    public static boolean capitalRadius(int radius) {
+        return radius >= CAPITAL_SAVED && radius < TOWN_RADIUS || radius >= CAPITAL_RADIUS;
+    }
 
     public boolean mut(int m) {
         return mutation == m;

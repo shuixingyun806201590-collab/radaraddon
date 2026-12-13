@@ -141,7 +141,7 @@ public final class RailPlanner {
         PriorityQueue<double[]> open = new PriorityQueue<>((a, b) -> Double.compare(a[0], b[0]));
         long s0 = state(x0, z0, h0, 1);   // the first move leaves the station straight
         g.put(s0, 0.0);
-        open.add(new double[]{Math.hypot(gx - x0, gz - z0), Double.longBitsToDouble(s0)});
+        open.add(new double[]{p.trunkWeight * Math.hypot(gx - x0, gz - z0), Double.longBitsToDouble(s0)});
         long best = s0;
         double bestD = Math.hypot(gx - x0, gz - z0);
         int expanded = 0;
@@ -151,7 +151,7 @@ public final class RailPlanner {
             long s = Double.doubleToRawLongBits(top[1]);
             int x = sx(s), z = sz(s), h = sh(s);
             double gs = g.get(s);
-            if (top[0] > gs + Math.hypot(gx - x, gz - z) + 1e-6) continue;   // stale entry
+            if (top[0] > gs + p.trunkWeight * Math.hypot(gx - x, gz - z) + 1e-6) continue;   // stale entry
             expanded++;
             double d = Math.hypot(gx - x, gz - z);
             if (d < bestD) { bestD = d; best = s; }
@@ -190,12 +190,12 @@ public final class RailPlanner {
         return nodes;
     }
 
-    private static void relax(long s, long n, double gn, int gx, int gz, Map<Long, Double> g, Map<Long, Long> from, PriorityQueue<double[]> open) {
+    private void relax(long s, long n, double gn, int gx, int gz, Map<Long, Double> g, Map<Long, Long> from, PriorityQueue<double[]> open) {
         Double old = g.get(n);
         if (old != null && old <= gn) return;
         g.put(n, gn);
         from.put(n, s);
-        open.add(new double[]{gn + Math.hypot(gx - sx(n), gz - sz(n)), Double.longBitsToDouble(n)});
+        open.add(new double[]{gn + p.trunkWeight * Math.hypot(gx - sx(n), gz - sz(n)), Double.longBitsToDouble(n)});
     }
 
     // ------------------------------------------------------------------ route with its levels (CITY-28)

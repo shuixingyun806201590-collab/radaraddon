@@ -16,7 +16,7 @@ public final class CityPlan {
     public final List<String> palette = new ArrayList<>();
     private final Map<String, Integer> index = new HashMap<>();
     /** packed (x, y, z) → palette index; a later write replaces an earlier one. */
-    private final LinkedHashMap<Long, Integer> blocks = new LinkedHashMap<>();
+    private final CityWrites blocks = new CityWrites();
 
     /** Street / plaza cell → paved level; and its kind: 0 carriageway, 1 pavement, 2 plaza. */
     public final LinkedHashMap<Long, Integer> street = new LinkedHashMap<>();
@@ -211,14 +211,13 @@ public final class CityPlan {
         Integer i = index.get(id);
         if (i == null) { i = palette.size(); palette.add(id); index.put(id, i); }
         long k = pack(x, y, z);
-        blocks.remove(k);   // keep "last write wins" in insertion order
         blocks.put(k, i);
     }
 
     /** Block state string at (x, y, z), or null when the plan leaves it alone. */
     public String get(int x, int y, int z) {
-        Integer i = blocks.get(pack(x, y, z));
-        return i == null ? null : palette.get(i);
+        int i = blocks.get(pack(x, y, z));
+        return i < 0 ? null : palette.get(i);
     }
 
     public int size() {
@@ -227,10 +226,7 @@ public final class CityPlan {
 
     /** Visits every block in write order: (x, y, z, block state string). */
     public void forEach(BlockVisitor v) {
-        for (Map.Entry<Long, Integer> e : blocks.entrySet()) {
-            long k = e.getKey();
-            v.visit(unpackX(k), unpackY(k), unpackZ(k), palette.get(e.getValue()));
-        }
+        blocks.visit(v, palette);
     }
 
     public interface BlockVisitor {

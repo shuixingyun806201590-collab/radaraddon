@@ -32,6 +32,7 @@ public final class CampaignCities {
     /** Every this many ticks the towns are looked at (a search runs on its own thread meanwhile). */
     static final int SCORE_EVERY = 10;
     static final CityParams PARAMS = new CityParams();
+    static { PARAMS.radius = CityParams.TOWN_RADIUS; }
     /** CITY-21: the test command's way in for a capital lies this far past its rim (inside the snapshot; CampaignCityBuild knows it by that). */
     static final int CAPITAL_WAY_IN = CitySiting.CAPITAL_WAY_IN;
     /** CITY-31: players this near a town hear about it (sited, begun, planned, built). */
@@ -79,7 +80,7 @@ public final class CampaignCities {
      */
     private static boolean capitalStands(ServerLevel l, CampaignCityData cd) {
         for (int k = 0; k < CampaignCityData.SLOTS; k++) {
-            if (cd.radius[k] < CityParams.CAPITAL_SAVED) continue;
+            if (!CityParams.capitalRadius(cd.radius[k])) continue;
             int st = cd.state[k];
             if (st == CampaignCityData.BUILDING || st == CampaignCityData.BUILT) return true;
             if (st != CampaignCityData.SITED) continue;
@@ -186,7 +187,7 @@ public final class CampaignCities {
         int replace = -1;
         if (s[4] >= 0 && s[4] < TOWN_PLACES.length) {               // the zone was full: a town only sited far from everyone gives its place up
             int k = TOWN_PLACES[s[4]];
-            if (cd.state[k] == CampaignCityData.SITED && !CampaignCityBuild.begun(k) && CampaignCityBuild.roadEnd(l, k, cd) == null && cd.radius[k] < CityParams.CAPITAL_SAVED) {
+            if (cd.state[k] == CampaignCityData.SITED && !CampaignCityBuild.begun(k) && CampaignCityBuild.roadEnd(l, k, cd) == null && !CityParams.capitalRadius(cd.radius[k])) {
                 replace = k;
             }
         }
@@ -305,7 +306,7 @@ public final class CampaignCities {
         if (!enabled(d) || d.regions.size() != d.zoneCount()) return "战役城镇未开启（先 /campaign config cities 1）";
         CampaignCityData cd = CampaignCityData.get(l);
         for (int z = 0; z < CampaignCityData.SLOTS; z++)
-            if ((cd.state[z] == CampaignCityData.BUILDING || cd.state[z] == CampaignCityData.BUILT) && cd.radius[z] >= CityParams.CAPITAL_SAVED)
+            if ((cd.state[z] == CampaignCityData.BUILDING || cd.state[z] == CampaignCityData.BUILT) && CityParams.capitalRadius(cd.radius[z]))
                 return "城 " + z + " 已是首都（" + CampaignCityData.STATES[cd.state[z]] + "），先 /campaign cities undo " + z + "，拆完再试";
         int per = perZone(d);
         if (only >= 0) {
@@ -374,7 +375,7 @@ public final class CampaignCities {
         int free = cd.freeSlot(zone, per);
         if (free >= 0) return free;
         for (int k = zone; k < CampaignCityData.SLOTS; k += ZONES)
-            if (cd.state[k] == CampaignCityData.SITED && !CampaignCityBuild.begun(k) && !CampaignCityBuild.undoing(k) && cd.radius[k] < CityParams.CAPITAL_SAVED
+            if (cd.state[k] == CampaignCityData.SITED && !CampaignCityBuild.begun(k) && !CampaignCityBuild.undoing(k) && !CityParams.capitalRadius(cd.radius[k])
                     && CampaignCityBuild.roadEnd(l, k, cd) == null) {
                 if (take) {
                     RadarAddonMod.LOGGER.info("Campaign cities: town {} at {},{} (only sited) gives its place up to the capital", k, cd.x[k], cd.z[k]);
@@ -464,7 +465,7 @@ public final class CampaignCities {
         }
         java.util.List<Integer> abandoned = new java.util.ArrayList<>();
         for (int k = 0; k < CampaignCityData.SLOTS; k++)
-            if (k != slot && cd.state[k] == CampaignCityData.SITED && cd.radius[k] >= CityParams.CAPITAL_SAVED) abandoned.add(k);
+            if (k != slot && cd.state[k] == CampaignCityData.SITED && CityParams.capitalRadius(cd.radius[k])) abandoned.add(k);
         if (!CampaignCityBuild.forced(l, slot, abandoned)) {
             tell(l, -1, "城市填土记录尚未安全保存，保留原选址与计划；稍后重试 /campaign cities capital");
             return;
@@ -522,7 +523,7 @@ public final class CampaignCities {
     static void tell(ServerLevel l, int slot, String msg) {
         RadarAddonMod.LOGGER.info("Campaign cities: city {}: {}", slot, msg);
         CampaignCityData cd = CampaignCityData.get(l);
-        boolean capital = slot < 0 || cd.radius[slot] >= CityParams.CAPITAL_SAVED;
+        boolean capital = slot < 0 || CityParams.capitalRadius(cd.radius[slot]);
         net.minecraft.network.chat.Component line = net.minecraft.network.chat.Component.literal((capital ? "[首都] " : "[城镇] ") + msg);
         java.util.UUID by = CAPITAL_BY;
         net.minecraft.server.level.ServerPlayer p = by == null ? null : l.getServer().getPlayerList().getPlayer(by);

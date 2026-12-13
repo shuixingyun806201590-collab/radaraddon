@@ -230,7 +230,7 @@ public final class CitySiting {
         double far = TOWN_DROP;
         for (int i = 0; i < towns.size(); i++) {
             int[] t = towns.get(i);
-            if (t[3] != 1 || t[4] != 0 || t[2] >= CityParams.CAPITAL_SAVED) continue;
+            if (t[3] != 1 || t[4] != 0 || CityParams.capitalRadius(t[2])) continue;
             double near = Double.POSITIVE_INFINITY;
             for (int[] p : players) near = Math.min(near, Math.hypot(t[0] - p[0], t[1] - p[1]));
             if (near > far) { far = near; pick = i; }

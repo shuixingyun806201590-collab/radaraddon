@@ -84,7 +84,7 @@ public final class CampaignCityGuns {
         int how = cd.gunState[k];
         if (how == CampaignCityData.GUNS_UNKNOWN) return;
         int[] g = cd.guns[k];
-        boolean capital = cd.radius[k] >= CityParams.CAPITAL_SAVED;
+        boolean capital = CityParams.capitalRadius(cd.radius[k]);
         for (int b = 0; b + CampaignCityData.GUN_INTS <= g.length; b += CampaignCityData.GUN_INTS) {
             if (g[b + 6] == 0) continue;                                                 // an ornament
             boolean built = switch (how) {
@@ -244,7 +244,7 @@ public final class CampaignCityGuns {
 
     private static void found(ServerLevel l, CampaignCityData cd, int k, List<int[]> barrels) {
         List<int[]> guns = CityGuns.fromBarrels(barrels);
-        boolean capital = cd.radius[k] >= CityParams.CAPITAL_SAVED;
+        boolean capital = CityParams.capitalRadius(cd.radius[k]);
         if (!guns.isEmpty()) {
             boolean[] on = capital ? CityGuns.enabled(guns, CityGuns.CAPITAL_LIGHT_SITES) : null;
             cd.guns(k, CampaignCityData.GUNS_FOUND, guns, on);

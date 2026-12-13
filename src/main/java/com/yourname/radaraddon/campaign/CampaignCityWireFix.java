@@ -33,6 +33,7 @@ final class CampaignCityWireFix {
     private static int slot = -1, at, takenHere, waiting, takenRound;
     private static List<int[]> links;
     private static CampaignRoadJournal journal;
+    static boolean usesJournal(CampaignRoadJournal candidate) { return journal == candidate; }
     private static CompletableFuture<List<int[]>> finding;
     private static CompletableFuture<CampaignRoadJournal> loading;
     private static long resumeAt;

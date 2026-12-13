@@ -122,7 +122,7 @@ public final class CampaignCitySiege {
     }
 
     static boolean capital(CampaignCityData cd, int slot) {
-        return cd.radius[slot] >= CityParams.CAPITAL_SAVED;
+        return CityParams.capitalRadius(cd.radius[slot]);
     }
 
     /** Level unload: forget everything transient (the saved state is in CampaignSiegeData). */

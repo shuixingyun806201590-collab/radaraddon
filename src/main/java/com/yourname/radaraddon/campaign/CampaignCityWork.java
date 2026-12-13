@@ -123,14 +123,33 @@ final class CampaignCityWork {
             for (int i = 0; i < n; i++) if (mod[oid[i]]) nf++;
             fixtures = new long[nf];
             for (int i = 0, f = 0; i < n; i++) if (mod[oid[i]]) fixtures[f++] = BlockPos.asLong(ox[i], oy[i], oz[i]);
-            Map<Long, List<Integer>> groups = new HashMap<>();
-            for (int i = 0; i < n; i++) groups.computeIfAbsent(ChunkPos.asLong(ox[i] >> 4, oz[i] >> 4), q -> new ArrayList<>()).add(i);
-            for (Map.Entry<Long, List<Integer>> e : groups.entrySet()) {
-                List<Integer> idx = e.getValue();
-                idx.sort(java.util.Comparator.comparingInt(i -> oy[i]));
-                int[] list = new int[idx.size() + 1];
-                for (int q = 0; q < idx.size(); q++) list[q + 1] = idx.get(q);
-                byChunk.put(e.getKey(), list);
+            // Stable counting sort per chunk. Avoid one boxed index per planned block.
+            var counts = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
+            for (int i = 0; i < n; i++) counts.addTo(ChunkPos.asLong(ox[i] >> 4, oz[i] >> 4), 1);
+            var groups = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<int[]>();
+            for (var e : counts.long2IntEntrySet()) {
+                int[] list = new int[e.getIntValue() + 1];
+                groups.put(e.getLongKey(), list);
+                byChunk.put(e.getLongKey(), list);
+            }
+            for (int i = 0; i < n; i++) {
+                int[] list = groups.get(ChunkPos.asLong(ox[i] >> 4, oz[i] >> 4));
+                list[++list[0]] = i;
+            }
+            int[] tmp = new int[0];
+            for (int[] list : groups.values()) {
+                int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+                for (int i = 1; i < list.length; i++) {
+                    low = Math.min(low, oy[list[i]]); high = Math.max(high, oy[list[i]]);
+                }
+                int[] next = new int[high - low + 1];
+                for (int i = 1; i < list.length; i++) next[oy[list[i]] - low]++;
+                int at = 1;
+                for (int i = 0; i < next.length; i++) { int length = next[i]; next[i] = at; at += length; }
+                if (tmp.length < list.length) tmp = new int[list.length];
+                for (int i = 1; i < list.length; i++) tmp[next[oy[list[i]] - low]++] = list[i];
+                System.arraycopy(tmp, 1, list, 1, list.length - 1);
+                list[0] = 0;
             }
         }
     }
@@ -230,6 +249,8 @@ final class CampaignCityWork {
                 if (journal.placed.containsKey(pos.asLong()) && !CampaignCityPonds.preparedPondBlock(journal, pos.asLong(), l.getBlockState(pos))) continue; // written once; prepared pond ground can receive its planned block
                 if (ground.classify(ox[i], oy[i], oz[i]) == RoadGroundProbe.KEEP && !CampaignRoads.placedByRoads(l, pos, l.getBlockState(pos))) continue;  // someone's since
                 BlockState want = stateOf.apply(oid[i]), cur = l.getBlockState(pos);
+                if (plan.radius > 0 && (plan.farm.contains(CityPlan.cell(ox[i],oz[i])) || soft[i])
+                        && CampaignRoads.placedByRoads(l, pos, cur)) continue;
                 if (want == null) continue;
                 if (ponds.skipScenery(chunk, soft[i], plan.embankment.contains(CityPlan.cell(ox[i], oz[i])), want)
                         || !CampaignCityPonds.waterSupport(l, pos, want, cur)) continue;

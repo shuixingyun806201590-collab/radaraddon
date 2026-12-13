@@ -33,6 +33,7 @@ final class CampaignCityRoofFix {
     private static int slot = -1, at, fixedHere, waiting, fixedRound;
     private static long[] keys;
     private static CampaignRoadJournal journal;
+    static boolean usesJournal(CampaignRoadJournal candidate) { return journal == candidate; }
     private static CompletableFuture<CampaignRoadJournal> loading;
     private static long resumeAt;
     /** Set by the lookup when a neighbour's chunk is not loaded (the stair waits). */

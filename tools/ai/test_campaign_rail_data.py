@@ -16,7 +16,11 @@ PACKAGE = 'com.yourname.radaraddon.campaign'
 spec = importlib.util.spec_from_file_location('city_fixtures', ROOT / 'tools/ai/test_campaign_city_fixtures.py')
 fx = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fx)
-STUB = dict(fx.STUB)
+STUB = {'net.minecraft.world.level.saveddata.SavedData': fx.STUB['net.minecraft.world.level.saveddata.SavedData'],
+        'net.minecraft.server.level.ServerLevel': """public class ServerLevel {
+          public ServerLevel getDataStorage(){return this;}
+          public <T>T computeIfAbsent(java.util.function.Function<net.minecraft.nbt.CompoundTag,T> read,java.util.function.Supplier<T> make,String key){return make.get();}
+        }"""}
 # a superset of the fixtures' CompoundTag: string keys, key listing, lists of compounds
 STUB['net.minecraft.nbt.Tag'] = '''public abstract class Tag{public static final int TAG_COMPOUND=10;}'''
 STUB['net.minecraft.nbt.ListTag'] = '''public class ListTag extends Tag{final java.util.List<Tag> l=new java.util.ArrayList<>();
@@ -114,14 +118,41 @@ def run(mutant=None):
         for name, body in STUB.items():
             p = tmp / Path(name.replace('.', '/') + '.java'); p.parent.mkdir(parents=True, exist_ok=True); p.write_text('package ' + name.rsplit('.', 1)[0] + ';' + body); files.append(p)
         base = ROOT / 'src/main/java/com/yourname/radaraddon/campaign'
-        for n in ('CampaignRoadGround', 'CampaignNatural', 'CampaignRoadJournal', 'CampaignFileWriter', 'CampaignCityWork', 'CampaignCityFelling', 'CampaignCityFellLevel', 'CampaignCityFellWorld', 'CampaignCityData', 'CampaignCityLock', 'CampaignRailData'):
+        for n in ('CampaignRailData',):
             src = (base / (n + '.java')).read_text()
             if mutant and n == 'CampaignRailData':
                 assert MUTANTS[mutant][0] in src, 'mutant ' + mutant + ': its pattern is stale'
                 src = src.replace(MUTANTS[mutant][0], MUTANTS[mutant][1])
             p = tmp / (n + '.java'); p.write_text(src); files.append(p)
-        p = tmp / 'RailDataCheck.java'; p.write_text(HARNESS); files.append(p)
-        files += sorted((base / 'road').glob('*.java')) + sorted((base / 'city').glob('*.java')) + sorted((base / 'rail').glob('*.java'))
+        p = tmp / 'RailDataCheck.java'; lines=(base / 'CampaignRailLines.java').read_text(encoding='utf8')
+        def method(name):
+            start=lines.index("    private static "+name+"(")
+            return lines[start:lines.index("\n    }",start)+6]
+        network = """
+  static final int MAX_LINES=48,LINE_MAX=24000;
+  static class CampaignCityData {
+    static final int BUILT=4,SLOTS=4;
+    int[] x={0,1000,6500,7500}, z=new int[4], state={4,4,4,4};
+  }
+  static class RadarAddonMod { static final RadarAddonMod LOGGER=new RadarAddonMod();void info(String msg,Object... values){} }
+  static void networkCheck(){
+    var city=new CampaignCityData();
+    var rd=new CampaignRailData();
+    for(int i=0;i<4;i++)rd.stations.put(i,st(city.x[i],0,city.x[i],71,0,0));
+    for(int i=0;i<5;i++)newLines(null,city,rd);
+    check(rd.lines.size()==3,"four towns in two groups connected by three lines");
+    var bridge=rd.lines.get(2);
+    check(bridge.a==1 && bridge.b==2,"nearest bridge across 5500 blocks");
+    bridge.state=CampaignRailData.FAILED;
+    newLines(null,city,rd);
+    check(rd.lines.size()==4 && rd.lines.get(3).a!=1,"failed pair bypassed");
+  }
+""" + method("boolean current") + method("void newLines")
+        harness=HARNESS
+        if not mutant:
+            harness=harness.replace("  static int checks;", "  static int checks;"+network).replace("main(String[] a){","main(String[] a){networkCheck();").replace("import java.util.*;", "import java.util.*; import net.minecraft.server.level.ServerLevel;")
+        p.write_text(harness); files.append(p)
+        files += sorted((base / 'rail').glob('*.java'))
         subprocess.run(['javac', '-nowarn', '-encoding', 'UTF-8', '-cp', cp, '-d', str(tmp / 'classes'), *map(str, files)], check=True)
         res = str(ROOT / 'src/main/resources')
         return subprocess.run(['java', '-Xmx512m', '-cp', str(tmp / 'classes') + os.pathsep + res + os.pathsep + cp, PACKAGE + '.RailDataCheck'], capture_output=True, text=True)
