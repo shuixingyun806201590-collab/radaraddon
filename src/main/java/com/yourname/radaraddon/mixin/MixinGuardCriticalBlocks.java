@@ -19,7 +19,8 @@ public abstract class MixinGuardCriticalBlocks {
     @Unique private static Method radarGuard$change;
     @Unique private static boolean radarGuard$looked, radarGuard$warned;
 
-    @Inject(method = "setBlockState", at = @At("HEAD"))
+    @Inject(method = {"setBlockState(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;",
+            "m_6978_(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;"}, at = @At("HEAD"), remap = false)
     private void radarGuard$beforeRemove(BlockPos pos, BlockState next, boolean moving, CallbackInfoReturnable<BlockState> cir) {
         LevelChunk chunk = (LevelChunk) (Object) this;
         if (!(chunk.getLevel() instanceof ServerLevel level)) return;
