@@ -42,14 +42,26 @@ public final class CityAirport {
     public static final int SV_A0 = 18, SV_A1 = 64, SV_B1 = 104, SV_PAD = 66, SV_LINK = 41;
     static final String COPPER = "minecraft:waxed_weathered_cut_copper", SANDBAG = "minecraft:mud_bricks", GRASS = "minecraft:grass_block[snowy=false]";
 
+    // Preserve terminal-local coordinates, extending both thresholds equally.
+    public static final int EXTENSION = 350;
     public final int ox, oz, ux, uz, vx, vz, floor;
+    public final int extension, first, last;
+    public int length() { return last - first + 1; }
+    boolean covers(int a, int b) { return in(a, b, extension); }
 
     public CityAirport(int ox, int oz, int ux, int uz, int vx, int vz, int floor) {
+        this(ox,oz,ux,uz,vx,vz,floor,0);
+    }
+
+    CityAirport(int ox, int oz, int ux, int uz, int vx, int vz, int floor, int extension) {
+        this.extension=extension;
+        first=RUN_A0-extension;
+        last=RUN_A1+extension;
         this.ox = ox; this.oz = oz; this.ux = ux; this.uz = uz; this.vx = vx; this.vz = vz; this.floor = floor;
     }
 
     public CityAirport at(int floor) {
-        return new CityAirport(ox, oz, ux, uz, vx, vz, floor);
+        return new CityAirport(ox, oz, ux, uz, vx, vz, floor, extension);
     }
 
     public int x(int a, int b) { return ox + ux * a + vx * b; }
@@ -99,14 +111,14 @@ public final class CityAirport {
         return a >= ENT_A0 && a <= ENT_A1 && b > ENT_B1 && b <= COURT_B1;
     }
 
-    static boolean runway(int a, int b) {
-        return a >= RUN_A0 && a <= RUN_A1 && b >= RUN_B0 && b <= RUN_B1;
+    boolean runway(int a, int b) {
+        return a >= first && a <= last && b >= RUN_B0 && b <= RUN_B1;
     }
 
     /** The parallel taxiway, its links to the runway (both ends and the middle) and to the apron (the middle and either side). */
-    static boolean taxiway(int a, int b) {
-        if (b >= TAXI_B0 && b <= TAXI_B1) return a >= RUN_A0 + 4 && a <= RUN_A1 - 4;
-        if (b > RUN_B1 && b < TAXI_B0) return a >= RUN_A0 + 4 && a <= RUN_A0 + 11 || a >= RUN_A1 - 11 && a <= RUN_A1 - 4 || Math.abs(a + 0.5 - AC) <= 4;
+    boolean taxiway(int a, int b) {
+        if (b >= TAXI_B0 && b <= TAXI_B1) return a >= first + 4 && a <= last - 4;
+        if (b > RUN_B1 && b < TAXI_B0) return a >= first + 4 && a <= first + 11 || a >= last - 11 && a <= last - 4 || Math.abs(a + 0.5 - AC) <= 4;
         if (b > TAXI_B1 && b < FIELD) return Math.abs(a + 0.5 - AC) <= 4 || Math.abs(Math.abs(a + 0.5 - AC) - 65) <= 4
                 || Math.abs(a - SV_LINK) <= 4 || Math.abs(a - (LEN - SV_LINK)) <= 4;            // CITY-22: to the service pads
         return false;
@@ -118,14 +130,19 @@ public final class CityAirport {
     }
 
     /** CITY-22: the approach lights in the grass past either threshold: the centre line every other block, a cross bar. */
-    static boolean approach(int a, int b) {
-        int d = a < RUN_A0 ? RUN_A0 - a : a > RUN_A1 ? a - RUN_A1 : -1, mid = (RUN_B0 + RUN_B1) / 2;
+    boolean approach(int a, int b) {
+        int d = a < first ? first - a : a > last ? a - last : -1, mid = (RUN_B0 + RUN_B1) / 2;
         if (d < 4 || d > 14) return false;
         return (b == mid || b == mid + 1) && d % 2 == 0 || d == 9 && Math.abs(b - mid - 0.5) <= 9 && Math.floorMod(b - mid, 3) == 0;
     }
 
     /** The airport's own ground (graded to one level). */
     public static boolean in(int a, int b) {
+        return in(a,b,0);
+    }
+
+    private static boolean in(int a, int b, int extension) {
+        if (extension > 0 && a >= -extension && a <= LEN + extension && b >= 0 && b < FIELD) return true;
         if (a < 0 || a > LEN || b < 0) return false;
         if (rad(a, b) < R + DEPTH || service(a, b)) return true;
         return a >= ENT_A0 - WING && a <= ENT_A1 + WING && b <= COURT_B1;
@@ -133,12 +150,13 @@ public final class CityAirport {
 
     /** The local cells of the ground kept from the streets (the airport's with a margin of two for its slopes), as (a, b) pairs. */
     private static final class Zone {
-        static final int[] AB = make();
+        static final int[] AB = make(0);
+        static final int[] LONG = make(EXTENSION);
 
-        private static int[] make() {
-            int na = LEN + 5, nb = COURT_B1 + 5;
+        private static int[] make(int extension) {
+            int na = LEN + 2 * extension + 5, nb = COURT_B1 + 5;
             boolean[][] own = new boolean[na][nb];
-            for (int a = 0; a < na; a++) for (int b = 0; b < nb; b++) own[a][b] = in(a - 2, b - 2);
+            for (int a = 0; a < na; a++) for (int b = 0; b < nb; b++) own[a][b] = in(a - 2 - extension, b - 2, extension);
             int[] out = new int[na * nb * 2];
             int n = 0;
             for (int a = 0; a < na; a++)
@@ -149,7 +167,7 @@ public final class CityAirport {
                             int i = a + da, j = b + db;
                             near = i >= 0 && i < na && j >= 0 && j < nb && own[i][j];
                         }
-                    if (near) { out[n++] = a - 2; out[n++] = b - 2; }
+                    if (near) { out[n++] = a - 2 - extension; out[n++] = b - 2; }
                 }
             return java.util.Arrays.copyOf(out, n);
         }
@@ -160,8 +178,12 @@ public final class CityAirport {
         return Zone.AB;
     }
 
+    static int[] zoneAB(int extension) {
+        return extension == 0 ? Zone.AB : Zone.LONG;
+    }
+
     public Set<Long> zone() {
-        int[] ab = Zone.AB;
+        int[] ab = zoneAB(extension);
         Set<Long> out = new LinkedHashSet<>(ab.length);
         for (int i = 0; i < ab.length; i += 2) out.add(CityPlan.cell(x(ab[i], ab[i + 1]), z(ab[i], ab[i + 1])));
         return out;
@@ -194,13 +216,13 @@ public final class CityAirport {
     }
 
     /** The runway's surface: concrete, its centre line dashed, side stripes, threshold bars at both ends, aiming marks. */
-    static String runwayTop(int a, int b) {
-        int fromEnd = Math.min(a - RUN_A0, RUN_A1 - a), mid = (RUN_B0 + RUN_B1) / 2;
+    String runwayTop(int a, int b) {
+        int fromEnd = Math.min(a - first, last - a), mid = (RUN_B0 + RUN_B1) / 2;
         if (b == RUN_B0 + 1 || b == RUN_B1 - 1) return fromEnd >= 2 ? WHITE : CONCRETE;                       // side stripes
         if (fromEnd >= 2 && fromEnd <= 11 && b >= RUN_B0 + 3 && b <= RUN_B1 - 3 && Math.abs(b - mid - 0.5) > 2
                 && Math.floorMod(b - RUN_B0 - 3, 4) < 2) return WHITE;                                          // threshold bars
         if (fromEnd >= 40 && fromEnd <= 55 && (b >= RUN_B0 + 8 && b <= RUN_B0 + 11 || b >= RUN_B1 - 11 && b <= RUN_B1 - 8)) return WHITE;   // aiming marks
-        if ((b == mid || b == mid + 1) && fromEnd >= 22 && Math.floorMod(a - RUN_A0, 14) < 8) return WHITE;   // centre line
+        if ((b == mid || b == mid + 1) && fromEnd >= 22 && Math.floorMod(a - first, 14) < 8) return WHITE;   // centre line
         return CONCRETE;
     }
 
@@ -209,9 +231,9 @@ public final class CityAirport {
         Built out = new Built();
         int f = floor;
         // the ground: one level, the surface by use, earth below, the air cleared over the natural ground
-        for (int a = 0; a <= LEN; a++)
+        for (int a = -extension; a <= LEN + extension; a++)
             for (int b = 0; b <= COURT_B1; b++) {
-                if (!in(a, b)) continue;
+                if (!covers(a, b)) continue;
                 int x = x(a, b), z = z(a, b), g = ground.applyAsInt(x, z);
                 for (int y = Math.min(g, f - 2); y <= f - 2; y++) plan.set(x, y, z, b < FIELD ? "minecraft:dirt" : "minecraft:stone");
                 String top;
@@ -219,11 +241,11 @@ public final class CityAirport {
                     top = runwayTop(a, b);
                     out.runway.add(CityPlan.cell(x, z));
                 } else if (taxiway(a, b)) {
-                    boolean line = b == (TAXI_B0 + TAXI_B1) / 2 && a >= RUN_A0 + 12 && a <= RUN_A1 - 12 && Math.floorMod(a, 6) < 3;
+                    boolean line = b == (TAXI_B0 + TAXI_B1) / 2 && a >= first + 12 && a <= last - 12 && Math.floorMod(a, 6) < 3;
                     boolean hold = b == RUN_B1 + 3 && !bare;                                                // CITY-22: hold short of the runway
                     top = line || hold ? "minecraft:yellow_concrete" : PAVE;
-                } else if ((b == RUN_B0 - 1 || b == RUN_B1 + 1) && a >= RUN_A0 && a <= RUN_A1 && Math.floorMod(a - RUN_A0, 10) == 0
-                        || (a == RUN_A0 - 2 || a == RUN_A1 + 2) && b >= RUN_B0 && b <= RUN_B1 && Math.floorMod(b - RUN_B0, 3) == 0
+                } else if ((b == RUN_B0 - 1 || b == RUN_B1 + 1) && a >= first && a <= last && Math.floorMod(a - first, 10) == 0
+                        || (a == first - 2 || a == last + 2) && b >= RUN_B0 && b <= RUN_B1 && Math.floorMod(b - RUN_B0, 3) == 0
                         || !bare && approach(a, b)) {
                     top = "minecraft:sea_lantern";                 // edge, threshold and approach lights set in the grass
                 } else if (b < FIELD) {
@@ -360,10 +382,10 @@ public final class CityAirport {
             }
         // the field's furniture: a wind sock by the runway's threshold (CITY-22: off the taxiway's link, where it stood), a beacon at
         // the far end, a low fence on the rim
-        windSock(plan, out, RUN_A0 + 16, 1);
-        for (int y = f; y <= f + 8; y++) put(plan, LEN - 6, 2, y, "minecraft:iron_bars");
-        put(plan, LEN - 6, 2, f + 9, "minecraft:sea_lantern");
-        for (int a = 0; a <= LEN; a++) put(plan, a, 0, f, Math.floorMod(a, 4) != 0 ? "minecraft:iron_bars" : "minecraft:andesite_wall");
+        windSock(plan, out, first + 16, 1);
+        for (int y = f; y <= f + 8; y++) put(plan, LEN + extension - 6, 2, y, "minecraft:iron_bars");
+        put(plan, LEN + extension - 6, 2, f + 9, "minecraft:sea_lantern");
+        for (int a = -extension; a <= LEN+extension; a++) put(plan, a, 0, f, Math.floorMod(a, 4) != 0 ? "minecraft:iron_bars" : "minecraft:andesite_wall");
         // four trimotors parked at the canopy, noses to the field, tails under it
         for (int d : new int[]{-60, -26, 26, 60}) plane(plan, (int) AC + d, FIELD + 2);
         if (!bare) facilities(plan, out);
@@ -466,7 +488,7 @@ public final class CityAirport {
             car(plan, out, ENT_A0 + 3 + 3 * i, ENT_B1 + 3, paint[i]);
             car(plan, out, ENT_A1 - 4 - 3 * i, ENT_B1 + 3, paint[(i + 1) % 3]);
         }
-        windSock(plan, out, LEN - RUN_A0 - 16, -1);
+        windSock(plan, out, LEN + extension - RUN_A0 - 16, -1);
     }
 
     /** A maintenance hangar of the 1930s, w along a and d deep from b0 (its open doors toward the field): limestone walls, an arched

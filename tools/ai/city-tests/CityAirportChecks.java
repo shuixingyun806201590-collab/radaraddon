@@ -25,7 +25,7 @@ final class CityAirportChecks {
         if (ap == null) return;
         int f = ap.floor, run = 0, flat = 0, over = 0;
         String where = "";
-        for (int a = CityAirport.RUN_A0; a <= CityAirport.RUN_A1; a++)
+        for (int a = ap.first; a <= ap.last; a++)
             for (int b = CityAirport.RUN_B0; b <= CityAirport.RUN_B1; b++) {
                 int x = ap.x(a, b), z = ap.z(a, b);
                 String top = plan.get(x, f - 1, z);
@@ -36,8 +36,8 @@ final class CityAirportChecks {
                     if (o != null && !o.endsWith(":air")) { over++; if (where.isEmpty()) where = o + " at " + x + "," + y + "," + z; }
                 }
             }
-        int cells = (CityAirport.RUN_A1 - CityAirport.RUN_A0 + 1) * (CityAirport.RUN_B1 - CityAirport.RUN_B0 + 1);
-        CityChecks.check(cells >= 300 * 40 && run == cells && flat == cells, n + ": CITY-21 a concrete runway " + (CityAirport.RUN_A1 - CityAirport.RUN_A0 + 1) + " x " + (CityAirport.RUN_B1 - CityAirport.RUN_B0 + 1) + " on one level (" + run + "/" + cells + ")");
+        int cells = ap.length() * (CityAirport.RUN_B1 - CityAirport.RUN_B0 + 1);
+        CityChecks.check(cells == (p.version >= 52 && p.radius >= CityParams.CAPITAL_RADIUS ? 1000 : 300) * 40 && run == cells && flat == cells, n + ": CITY-21 a concrete runway " + ap.length() + " x " + (CityAirport.RUN_B1 - CityAirport.RUN_B0 + 1) + " on one level (" + run + "/" + cells + ")");
         CityChecks.check(over == 0, n + ": CITY-21 nothing on or over the runway up to 12 (" + over + (where.isEmpty() ? "" : ", first " + where) + ")");
         // the band: its hangar front glazed and its canopy over the apron, the length of the arc
         int glass = 0, canopy = 0;
@@ -62,7 +62,7 @@ final class CityAirportChecks {
         List<String> short_ = new ArrayList<>();
         for (Map.Entry<String, Integer> e : want.entrySet()) if (kinds.getOrDefault(e.getKey(), 0) < e.getValue()) short_.add(e.getKey() + " " + kinds.getOrDefault(e.getKey(), 0) + "/" + e.getValue());
         int approach = 0;
-        for (int a = 0; a < CityAirport.RUN_A0 - 3; a++) for (int b = CityAirport.RUN_B0; b <= CityAirport.RUN_B1; b++) if ("minecraft:sea_lantern".equals(plan.get(ap.x(a, b), f - 1, ap.z(a, b)))) approach++;
+        for (int a = -ap.extension; a < ap.first - 3; a++) for (int b = CityAirport.RUN_B0; b <= CityAirport.RUN_B1; b++) if ("minecraft:sea_lantern".equals(plan.get(ap.x(a, b), f - 1, ap.z(a, b)))) approach++;
         CityChecks.check(short_.isEmpty() && lost.isEmpty() && approach >= 8, n + ": CITY-22 the airport's facilities, all standing (missing " + short_ + ", overwritten " + lost.stream().limit(3).toList() + ", approach lights " + approach + " >= 8)");
         System.out.println("  " + n + " airport facilities: " + kinds + ", approach lights " + approach);
         // CITY-23 (user 11-04 "正好把航站楼里面的内购做一下"): the terminal within - furnished, its stairs and ladders climbing, and a way on

@@ -284,7 +284,7 @@ public final class CampaignRailLines {
     private static CompletableFuture<Object[]> plan(ServerLevel l, CampaignSavedData d, CampaignCityData cd, CampaignRailData rd, CampaignRailData.Line ln, java.util.Set<Long> blocked) {
         CampaignRailRoads roads = new CampaignRailRoads(l);
         RailTerrain coarse = terrain(l, CampaignCities.genTerrain(l), d, cd, ln, blocked, roads);
-        RailTerrain fine = terrain(l, exactTerrain(l), d, cd, ln, blocked, roads);
+        RailTerrain fine = terrain(l, railTerrain(l), d, cd, ln, blocked, roads);
         int[] e = ln.ends;
         CityRailLine.Keep keep = keepOut(cd);
         return CompletableFuture.supplyAsync(() -> {
@@ -305,13 +305,22 @@ public final class CampaignRailLines {
      * The generator's heights column by column, kept for one plan (no grid: the earthworks meet every column's ground). The same
      * every time (world generation's own base heights), so a restart rebuilds the frozen line's blocks as they were planned.
      */
-    static com.yourname.radaraddon.campaign.city.CityTerrain exactTerrain(ServerLevel l) {
+    private static CityTerrain railTerrain(ServerLevel l) {
+        // Capture once on the main thread. Use exact columns, never the coarse city-search grid.
+        return exactTerrain(l, CampaignCityNoise.capture(l));
+    }
+
+    static CityTerrain exactTerrain(ServerLevel l) {
+        return exactTerrain(l, null);
+    }
+
+    private static CityTerrain exactTerrain(ServerLevel l, CampaignCityNoise noise) {
         java.util.concurrent.ConcurrentHashMap<Long, Integer> floor = new java.util.concurrent.ConcurrentHashMap<>(), top = new java.util.concurrent.ConcurrentHashMap<>();
         return new com.yourname.radaraddon.campaign.city.CityTerrain() {
             private int h(java.util.concurrent.ConcurrentHashMap<Long, Integer> m, int x, int z, net.minecraft.world.level.levelgen.Heightmap.Types type) {
                 long k = CityPlan.cell(x, z);
                 Integer v = m.get(k);
-                if (v == null) { v = CampaignTerrain.genRaw(l, x, z, type); m.putIfAbsent(k, v); }
+                if (v == null) { v = noise == null ? CampaignTerrain.genRaw(l, x, z, type) : noise.height(x, z, type); m.putIfAbsent(k, v); }
                 return v;
             }
             @Override public int ground(int x, int z) { return h(floor, x, z, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG) - 1; }
@@ -463,7 +472,7 @@ public final class CampaignRailLines {
                 CampaignCityData cd = CampaignCityData.get(l);
                 java.util.Set<Long> blocked = new java.util.HashSet<>();
                 for (long c : ln.blocked) blocked.add(c);
-                RailTerrain t = terrain(l, exactTerrain(l), d, cd, ln, blocked, new CampaignRailRoads(l));
+                RailTerrain t = terrain(l, railTerrain(l), d, cd, ln, blocked, new CampaignRailRoads(l));
                 List<int[]> nodes = ln.route();
                 CityRailLine.Keep keep = keepOut(cd);
                 w.future = CompletableFuture.supplyAsync(() -> {

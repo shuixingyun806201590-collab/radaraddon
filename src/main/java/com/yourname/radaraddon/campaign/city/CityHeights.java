@@ -1,6 +1,5 @@
 package com.yourname.radaraddon.campaign.city;
 
-import java.util.HashSet;
 import java.util.Set;
 
 /**
@@ -11,7 +10,8 @@ import java.util.Set;
 public final class CityHeights implements CityTerrain {
     public final int x0, z0, size, sea;
     public final int[] ground, water;
-    public final Set<Long> blocked = new HashSet<>();
+    private final CityCellSet blockedCells = new CityCellSet();
+    public final Set<Long> blocked = blockedCells;
 
     public CityHeights(int x0, int z0, int size, int sea) {
         this.x0 = x0;
@@ -60,7 +60,7 @@ public final class CityHeights implements CityTerrain {
 
     @Override public int seaLevel() { return sea; }
 
-    @Override public boolean blocked(int x, int z) { return blocked.contains(CityPlan.cell(x, z)); }
+    @Override public boolean blocked(int x, int z) { return blockedCells.contains(CityPlan.cell(x, z)); }
 
     public void reserveRoad(int x, int z, int pad, int ex, int ez) {
         for (int a=Math.max(x0,x-pad); a<=Math.min(x0+size-1,x+pad); a++)

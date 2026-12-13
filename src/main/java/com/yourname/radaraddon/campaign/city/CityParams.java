@@ -161,7 +161,7 @@ public final class CityParams {
     public int province = -1;
     /**
      * CITY-21 (user 11-04 "太小了 可能跑道就要300格 40宽", one capital per world): the capital - a town of CAPITAL_RADIUS with the
-     * airport (its runway 300 x 40) in its outer ring. The campaign makes zone 0's town the capital when a site there has room.
+     * airport (v52 full-size runway 1000 x 40, legacy 300 x 40) in its outer ring. The campaign makes zone 0's town the capital when a site there has room.
      */
     public boolean capital;
     /**

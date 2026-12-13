@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex 规划分配峰值，combat-client，campaign/city/CityPlanner、CityHeights、CityCellSet 与 CampaignRailLines 铁路地形、回归；另含 CityAirport、CityParams、首都跑道 v52。
 - Codex [单 JAR 自适应](工作经验/lessons/upload-tuning.md) 7c3658fcf4d8 海猴 F78E58FB，旧包 A90A97F2 已备份，跨显卡实机待验。
 - Codex [四页轮转](工作经验/lessons/stream-pages.md) e701c4753084 已覆盖海猴 A90A97F2，旧包 323377EC 已备份，PCL 已重启，GC 和帧率待验。
 - Codex IL-76 支援 60208edd7999 含 385f5e9e4 已覆盖海猴 323377EC。电台队友机 N90M 使用 OP_AIRDROP mission=0，开伞扣 120 券，落地自动护送。查 [ArmorDrop]；反推伞 124 项、落区边界通过，实机待验。
