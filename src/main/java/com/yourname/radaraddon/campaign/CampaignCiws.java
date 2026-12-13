@@ -90,12 +90,30 @@ public final class CampaignCiws {
         if(diagnostic!=null){diagnostic.bottom=box.minY;diagnostic.floor=floor;diagnostic.terrainLoaded=c!=null;}
         return CampaignIntel.airborne(box.minY,floor);
     }
+    /** Ground infantry only. Preserve the general vehicle filters for every other caller. */
+    public static java.util.List<CiwsVsTargeting.Aim> infantryGround(ServerLevel l,Vec3 eye,long keep,double range) {
+        CampaignSavedData d = CampaignSavedData.get(l);
+        var candidates = new java.util.ArrayList<CiwsVsTargeting.Aim>();
+        for (var hull : VsShipCache.queryAround(l,eye,range+64,Double.NEGATIVE_INFINITY)) {
+            boolean support = FriendlyArmor.campaignToken(l,hull.id()) != null;
+            var a = support ? contact(l,d,eye,hull,range,true) : aim(l,d,eye,hull,range);
+            if (a != null && !a.aircraft() && !airborne(l,a.shipId())) candidates.add(a);
+        }
+        candidates.sort(java.util.Comparator.comparingDouble(a -> a.shipId()==keep ? -1 : a.dist()));
+        return candidates;
+    }
+
     @Nullable private static CiwsVsTargeting.Aim aim(ServerLevel l,CampaignSavedData d,Vec3 muzzle,VsShipCache.CachedShip s,double range){
         long id=s.id();if(id<=0||CampaignRuntime.unit(l,id)!=null||com.yourname.radaraddon.munitions.AiCombatMass.isTaovAi(id))return null;
-        Object raw=VS2ReflectionHelper.getLoadedShipById(l,id);if(raw==null)raw=VS2ReflectionHelper.getShipById(l,id);
-        if(raw==null||com.yourname.radaraddon.shipyard.ShipYardOps.isAiOrSystemShip(raw))return null;
+        return contact(l,d,muzzle,s,range,false);
+    }
+    @Nullable private static CiwsVsTargeting.Aim contact(ServerLevel l,CampaignSavedData d,Vec3 muzzle,VsShipCache.CachedShip s,double range,boolean support) {
+        long id = s.id();
+        Object raw=VS2ReflectionHelper.getLoadedShipById(l,id);
+        if(raw==null && !support)raw=VS2ReflectionHelper.getShipById(l,id);
+        if(raw==null||!support && com.yourname.radaraddon.shipyard.ShipYardOps.isAiOrSystemShip(raw))return null;
         for(ServerPlayer p:l.players())if(CampaignIntel.playerShip(p)==id&&CampaignIntel.exempt(d,p))return null; // never engage an exempt player's vehicle
-        AABB box=VS2ReflectionHelper.getShipAABB(raw);Vec3 pos=box!=null?CiwsVsTargeting.closestOnAabb(box,muzzle):s.pos();
+        AABB box=VS2ReflectionHelper.getShipAABB(raw);Vec3 pos=support ? s.pos() : box!=null?CiwsVsTargeting.closestOnAabb(box,muzzle):s.pos();
         double dist=muzzle.distanceTo(pos);if(dist>range)return null;
         Vec3 vel=s.vel()!=null?s.vel():Vec3.ZERO;
         return new CiwsVsTargeting.Aim(id,pos,vel.scale(1.0/20.0),com.yourname.radaraddon.compat.taov.TaovAllyIff.isAircraft(l,id),dist);

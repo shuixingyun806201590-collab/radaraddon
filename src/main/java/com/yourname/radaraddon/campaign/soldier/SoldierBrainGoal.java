@@ -56,7 +56,7 @@ public final class SoldierBrainGoal extends Goal {
     private long nextLook, nextPath;
     private int lastGo = -1;
     // target as of the last look
-    private UUID person;
+    private UUID person, supportToken;
     /** SOLDIER-4D2a: the target is another side's soldier (its UUID; never the town's memory). */
     private UUID npc;
     private long ship;
@@ -169,7 +169,16 @@ public final class SoldierBrainGoal extends Goal {
             rng = new Random(s.getUUID().getLeastSignificantBits() ^ s.getUUID().getMostSignificantBits());
             world = new SoldierWorld(l);
             // launchers cast no shot ray (the missile / rocket flies on its own); gunners' hitscan casts one per round
-            sense.shotRay = SoldierKind.launcher(brain.kind) ? () -> true : () -> {
+            sense.shotRay = SoldierKind.launcher(brain.kind) ? () -> {
+                if (supportToken == null || ship == 0) return true;
+                if (!supportToken.equals(com.yourname.radaraddon.campaign.FriendlyArmor.campaignToken(l,ship))) {
+                    nextLook = l.getGameTime();
+                    return false;
+                }
+                for (ServerPlayer p : l.players()) if (CampaignIntel.playerShip(p) == ship
+                        && CampaignIntel.exempt(CampaignSavedData.get(l),p)) return false;
+                return aim != null && sees(l,s.getEyePosition(),aim,ship);
+            } : () -> {
                 long tick = l.getGameTime();
                 if (tick < settleUntil || crawl) return false;
                 if (!deploy) return SoldierPathBudget.ray(tick, 1);
@@ -779,9 +788,16 @@ public final class SoldierBrainGoal extends Goal {
         List<Vec3> points = new ArrayList<>();
         long keep = SoldierTargets.keepId(person != null ? bits(person) : 0, npc != null ? bits(npc) : 0, ship);
         if (SoldierKind.antiArmor(kind)) {
-            // SOLDIER-3: the RPG soldier only looks for players' ground / surface VS vehicles, at its full range
-            CiwsVsTargeting.Aim a = CampaignCiws.pickGround(l, eye, ship, range);
-            if (a != null) add(contacts, refs, points, new SoldierContact(SoldierContact.GROUND, a.shipId(), a.dist(), sees(l, eye, a.pos(), a.shipId()), false), a.shipId(), a.pos());
+            // The first sight check is in lookRays. Charge extra candidates to the same world budget.
+            int checked = 0;
+            for (var a : CampaignCiws.infantryGround(l,eye,ship,range)) {
+                if (a.dist() < SoldierRocket.MIN_RANGE) continue;
+                if (checked >= 4 || checked > 0 && !SoldierPathBudget.ray(tickNow,1)) break;
+                checked++;
+                if (!sees(l,eye,a.pos(),a.shipId())) continue;
+                add(contacts,refs,points,new SoldierContact(SoldierContact.GROUND,a.shipId(),a.dist(),true,false),a.shipId(),a.pos());
+                break;
+            }
         } else if (SoldierKind.antiAir(kind)) {
             CiwsVsTargeting.Aim a = CampaignCiws.pickAir(l, eye, ship, range);
             if (a != null) add(contacts, refs, points, new SoldierContact(SoldierContact.AIR, a.shipId(), a.dist(), sees(l, eye, a.pos(), a.shipId()), false), a.shipId(), a.pos());
@@ -800,6 +816,7 @@ public final class SoldierBrainGoal extends Goal {
             addSoldiers(l, eye, range, contacts, refs, points);   // SOLDIER-4D2a: the nearest of the player's soldiers
         }
         int pick = SoldierTargets.pick(kind, contacts, keep);
+        supportToken = null;
         person = null;
         npc = null;
         ship = 0;
@@ -819,7 +836,10 @@ public final class SoldierBrainGoal extends Goal {
             else if (ref instanceof UUID u) person = u;
             else {
                 ship = (Long) ref;
+                if (SoldierKind.antiArmor(kind))
+                    supportToken = com.yourname.radaraddon.campaign.FriendlyArmor.campaignToken(l,ship);
                 var c = VsShipCache.get(l, ship);
+                shipVel = c.isPresent() && c.get().vel() != null ? c.get().vel().scale(.05) : Vec3.ZERO;
                 shipRef = c.isPresent() ? c.get().pos() : null;
             }
         }
@@ -852,6 +872,7 @@ public final class SoldierBrainGoal extends Goal {
         long keep = SoldierTargets.keepId(0, npc != null ? bits(npc) : 0, 0);
         if (!SoldierKind.launcher(kind)) addSoldiers(l, eye, range, contacts, refs, points);
         int pick = SoldierTargets.pick(kind, contacts, keep);
+        supportToken = null;
         person = null;
         npc = null;
         ship = 0;

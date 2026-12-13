@@ -416,6 +416,16 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                 && t.token.equals(core.getPersistentData().getUUID("SupportOrder"))) forget(id);
     }
 
+    /** Current spawn identity for campaign NPCs. Never classify a hull just by its model or recycled ship id. */
+    public static UUID campaignToken(ServerLevel level, long id) {
+        FriendlyTank t = ACTIVE.get(id);
+        if (t == null || t.level != level || t.build != null || level.getGameTime() < t.seen
+                || level.getGameTime()-t.seen > 5 || !valid(t) || !ownsCore(t)) return null;
+        if (!(level.getPlayerByUUID(t.owner) instanceof ServerPlayer owner) || !owner.isAlive()
+                || owner.isSpectator() || !t.team.equals(TaovFactionBridge.teamKey(owner))) return null;
+        return t.token;
+    }
+
     public static void forget(long id) {
         FriendlyTank t = ACTIVE.remove(id);
         if (t != null) ORDERS.remove(t.owner,t);
