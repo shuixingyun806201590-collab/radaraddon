@@ -27,3 +27,5 @@
 - /campaign tank status 区分导航、玩家挡路与尚无物理采样。指令回显不证明开始行驶。仅本车乘客从前方车道判断中排除，不能用玩家进入船体包围盒直接判为乘客。
 - CBC 5.8.3edited 的物品提示读取嵌套字段，组装后按 BlockEntity.loadStatic 恢复，需要类型 id。手拼子字段会产生空 id，交给 BlockItem.setBlockEntityData 写入完整数据。
 - 据点编制按 postGroup 计算，与当前所在扇区、玩家直属名单分离。队包不能登记驻军阵亡。测试、旧包和部署记录见[步坦任务](../../docs/ai/tasks/2026-12-13-urban.md)。
+
+更正 bff6ad86d601 已取消行人停车。副武器检查还会按 SiegeSoldier 类拦截当前 NPC 本身。支援车只对本次已识别目标 UUID 例外，仍须在动作前刷新身份和同阵营路径。

@@ -81,7 +81,11 @@ public final class SecondaryBehaviorChecks {
             check(!fire(l,r)&&g.rounds==5,"current native barrel corridor blocked by terrain or hull");WorldShipRayClip.blocked=false;
             l.terrain=false;int before=l.clipCount;check(!fire(l,r)&&l.clipCount==before,"unloaded segment refused before native ray can load terrain");l.terrain=true;
             var friend=new SiegeSoldier();friend.body=new AABB(new Vec3(-.4,-1,20),new Vec3(.4,2,21));l.friends.add(friend);
-            check(!fire(l,r)&&g.rounds==5,"friendly infantry in spread corridor");l.friends.clear();
+            check(!fire(l,r)&&g.rounds==5,"friendly infantry in spread corridor");
+            Vec3[] corridor={Vec3.ZERO,new Vec3(0,0,20)};
+            check(GroundSecondaryLine.clear(l,42,corridor,friend.getUUID()),"support contact does not block itself");
+            check(!GroundSecondaryLine.clear(l,42,corridor,java.util.UUID.randomUUID()),"different body still blocks");
+            l.friends.clear();
             check(!GroundSecondaryGuns.service(l,42,r,new Vec3(40,0,0),Vec3.ZERO,350,l.time),"HMG yaw limit prevents impossible sideways shot");
             check(!GroundSecondaryGuns.service(l,42,r,new Vec3(0,0,351),Vec3.ZERO,350,l.time),"tank secondary range retained");
             for(int i=0;i<129;i++)l.friends.add(new SiegeSoldier());
