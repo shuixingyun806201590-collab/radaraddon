@@ -1,0 +1,54 @@
+# MOTOR-ARTY 摩托化班组共用一轮小口径 HE 支援
+
+- 状态：进行中；2026-12-13 12:40 UTC+8 登记。
+- 来源：用户直接指定本会话接手：战术电台的小口径 HE，一轮，80m 误差；所有摩托化班组同时只能有一次，仅摩托化班组能呼叫。
+- 执行/构建检查：GPT 本会话 b77c4cd2036e；用户指定优先于旧模型分工。radionet 共享入口由独立子会话实现；整体由独立子会话审查。
+- 准入：真实 GitHub 基线、独立稀疏工作区、源码推送和可用环境验证；缺少原 Windows 整合包和 edited CBC jar，不冒充完整发行/实机。
+- 基线：integrate-sead-dead-20261210@1965b4b4192b3254ad567de08502cccd930126e3；分支 feat/motor-artillery-20261213。
+- 构建负责人：本会话完成可用检查；原机发行依 AGENTS_DEV_ENV；源码提交待 §5 更新。
+- 范围：campaign/soldier 的显式身份、SiegeGroup 目视回调、摩托化炮击协调/账本；radionet/MiluStrikeOps、MiluStrikeCannon 共享入口；专项测试及本卡。
+- 不改：玩家电台付费/轮数/界面、普通步兵编制、步战车、网络协议、注册 ID、其他任务源码和部署目录。
+
+## 1 目标
+摩托化班组看到现有索敌逻辑认可的敌人后，使用同一服务器唯一名额呼叫 5 发原生 CBC 小口径 HE。目标固定为呼叫时的观察点，随机散布半径 80m。等待、发射和在飞炮弹都占名额。
+
+## 2 证据及不变量
+- MiluStrikeCatalog：KIND_CANNON、AMMO_CBC_HE、roundsPerVolley=5、SCATTER_HUGE=80m；MiluStrikeOps 的 sqrt(U) 为圆盘均匀散布、FIRST_DELAY=600 tick、轮内 8 tick。
+- 原玩家任务最后一发创建即 finish，不跟踪炮弹。MiluStrikeCannon 原来忽略 addFreshEntity(false)。AI 必须有独立生命周期，不能复用玩家 JOBS/UUID/扣券。
+- MotorSquad.ORDER=13；SiegeInfantry.spawn 知道订单类型，但此前没有服务器显式身份；不得按名字、枪种、当前人数猜权限。
+- 已读技术索引、TK-004 与 projectile-shipyard：世界点必须有限并通过世界坐标校验，玩家目标沿用既有世界坐标观察；不能把船坞位置当世界点，不能通过 pin/discard CBC 炮弹修坐标。
+- 原生 CBC HE 不保证触发 Forge ExplosionEvent.Detonate；终结按实体 shouldDestroy，UNLOADED_TO_CHUNK 不等于爆炸。
+
+## 3 实现约定
+- SoldierSquad.motorized 只由 MotorSquad.ORDER 生成路径写入，默认 false；SiegeGroup.sighted 调服务端协调器，复用原目标可见性和阵营判断，正式班/独立测试班一致。
+- 全服账本放 overworld 的独立 SavedData，所有维度共用。待发任务为瞬态，重启取消未发部分；已接受炮弹 UUID/任务标识/维度/最后区块持久化，原生弹入世前加独立标记以恢复追踪。
+- 只有实际 addFreshEntity 接受才消耗本轮弹数；失败有限重试，停止未发部分时仍追踪已发炮弹。班组清理/来源消失只取消未发弹。
+- 不强制加载地形；发射前检查已有区块路径。原生弹卸载保留名额，重新加载后继续追踪；区块实体已完成读取且 UUID 确实缺失时才清理过时记录。
+- 新增存档 radaraddon_motor_artillery（独立 schema 1）和炮弹 radaraddon_motor_artillery_mission UUID 标签；旧存档无该数据时空闲。沿用 CampaignSource 友军来源标签。无协议或注册 ID 变更。
+
+## 4 固定验收
+1. 正式/独立测试摩托化允许；普通班、名字伪装、非成员/已清理/死兵拒绝，且不消耗名额。
+2. 多班/多城/同 tick/跨维度只能接受一项；在飞未终结时不得释放。
+3. 固定小口径 CBC HE、一轮 5 发、80m 圆盘散布、600 tick 等待与 8 tick 间隔，复用电台原入口。
+4. addFreshEntity(false)、缺弹种、未加载路径不能假成功；有限重试无空等永久锁；部分已发只停止未发部分。
+5. 真实终结释放；卸载/维度切换、重载、保存读取、服务器切档隔离均正确，不删除/pin 原生炮弹、不强制生成地形。
+6. 玩家电台旧行为保持；无额外收费/玩家任务串用；普通步兵/现有角色/观测行为回归。
+7. 专项执行生产代码，至少一个旧源反例；真实 MC/Forge API 范围编译；完整 reobfJar --offline/sealCores 如受环境阻塞必须写实际结果。
+8. 原机待验：两个城市多个摩托班同时交战、独立测试班、玩家友军 AI 目标、最后一弹落地前禁止新呼叫、清班/卸载/重进档、玩家电台同时使用。
+
+## 5 自检
+- [ ] 推送、源码 SHA。
+- [ ] 专项/旧源反例和原生 API 编译证据。
+- [ ] 整包 reobf/seal 与实机状态如实记录。
+- [ ] 生命周期/独立存档/无新增协议核查。
+- [ ] 远端基线、完整树保留和合并后源 blob 核对。
+
+## 6 结果
+进行中。
+
+## 7 风险与未知
+- edited CBC 5.8.3 实际寿命不可在本环境证明，不能以超时视为所有炮弹终结。暂时卸载的炮弹保留名额，需其区块恢复后继续结算。
+- 原机 Gradle/edited 依赖和真实运行未在本容器具备；源码/模拟/API 编译不等于整包或游戏验收。
+
+## 8 独立审查
+待审。
