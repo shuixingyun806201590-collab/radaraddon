@@ -1,0 +1,120 @@
+{
+  "independentReviewer": "/root/independent_review",
+  "compare": {
+    "repository_full_name": "shuixingyun806201590-collab/radaraddon",
+    "base": "1965b4b4192b3254ad567de08502cccd930126e3",
+    "head": "3dc824b11cb7b3ecbb1ced6a590be42ee885885d",
+    "status": "ahead",
+    "ahead_by": 3,
+    "behind_by": 0,
+    "total_commits": 3,
+    "too_large": null,
+    "base_commit": {
+      "sha": "1965b4b4192b3254ad567de08502cccd930126e3",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/1965b4b4192b3254ad567de08502cccd930126e3",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/1965b4b4192b3254ad567de08502cccd930126e3"
+    },
+    "merge_base_commit": {
+      "sha": "1965b4b4192b3254ad567de08502cccd930126e3",
+      "url": "https://api.github.com/repos/shuixingyun806201590-collab/radaraddon/commits/1965b4b4192b3254ad567de08502cccd930126e3",
+      "html_url": "https://github.com/shuixingyun806201590-collab/radaraddon/commit/1965b4b4192b3254ad567de08502cccd930126e3"
+    },
+    "files": [
+      {
+        "filename": "AGENTS_HANDOFF.md",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "docs/ai/tasks/2026-12-13-motor-artillery.md",
+        "status": "added",
+        "additions": 54,
+        "deletions": 0,
+        "changes": 54,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/MotorArtillery.java",
+        "status": "added",
+        "additions": 228,
+        "deletions": 0,
+        "changes": 228,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/MotorArtilleryData.java",
+        "status": "added",
+        "additions": 107,
+        "deletions": 0,
+        "changes": 107,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/MotorArtilleryMission.java",
+        "status": "added",
+        "additions": 40,
+        "deletions": 0,
+        "changes": 40,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/MotorArtilleryRound.java",
+        "status": "added",
+        "additions": 29,
+        "deletions": 0,
+        "changes": 29,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SiegeGroup.java",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 0,
+        "changes": 1,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SiegeInfantry.java",
+        "status": "modified",
+        "additions": 5,
+        "deletions": 3,
+        "changes": 8,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierSquad.java",
+        "status": "modified",
+        "additions": 2,
+        "deletions": 0,
+        "changes": 2,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/radionet/MiluStrikeCannon.java",
+        "status": "modified",
+        "additions": 10,
+        "deletions": 3,
+        "changes": 13,
+        "previous_filename": null
+      },
+      {
+        "filename": "src/main/java/com/yourname/radaraddon/radionet/MiluStrikeOps.java",
+        "status": "modified",
+        "additions": 37,
+        "deletions": 5,
+        "changes": 42,
+        "previous_filename": null
+      }
+    ]
+  },
+  "criticalFile": {
+    "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/MotorArtillery.java",
+    "remoteBlob": "0a73ae979b050de67af335ab8ec0956e65fb52c1",
+    "localBlob": "0a73ae979b050de67af335ab8ec0956e65fb52c1",
+    "match": true
+  },
+  "scope": "Read-only GitHub API comparison of real upstream commits, plus critical coordinator exact blob match; local synthetic sparse commits were not pushed."
+}
