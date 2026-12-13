@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [列表复制崩溃](lessons/layout-snapshot.md)
 - [施工记录长 tick](lessons/journal-load.md)
 
 - `GroundTacGun.ammo IFV8 遥测空指针` → [车辆状态崩溃](lessons/ground-telemetry-null.md)
