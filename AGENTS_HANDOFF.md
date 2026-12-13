@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex 大批上传退化修复，combat-client，LargeQuadDraw、QuadStream、FrameCostLog 与对应检查。
+- Codex [四页轮转](工作经验/lessons/stream-pages.md) e701c4753084 已覆盖海猴 A90A97F2，旧包 323377EC 已备份，PCL 已重启，GC 和帧率待验。
 - Codex IL-76 支援 60208edd7999 含 385f5e9e4 已覆盖海猴 323377EC。电台队友机 N90M 使用 OP_AIRDROP mission=0，开伞扣 120 券，落地自动护送。查 [ArmorDrop]；反推伞 124 项、落区边界通过，实机待验。
 - Codex 伞兵 2a3ee0546 含 00809e131、681054870，候选 parasquad-20261214-014716 SHA 8BAF3D77，游戏中未覆盖。/radar_para airdrop 12，落地集结转友军，FsPara 分开计数，12/人 32/服；步兵 16407、NPC 跳伞 78、两骨架服装校验通过，待实测。
 - Codex [自动低帧与动画预算](工作经验/lessons/pace8.md) 385f5e9e40b9 已覆盖海猴 BEFFA669，旧包 3BCFB28A 已备份，70/30 实机待验。
