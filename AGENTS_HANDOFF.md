@@ -30,7 +30,7 @@
 - 【源码审查通过，占用释放】L/F吊舱固定激光点 / GPT 230481cf11d2：12-13 03:34–04:03 UTC+8，feat/eo-laser-hold-20261213自542704c8；17生产文件74f9fdef已推，[PR48](https://github.com/shuixingyun806201590-collab/radaraddon/pull/48)，[卡](docs/ai/tasks/2026-12-13-eo-flight-overlay.md)第10段。真实同机吊舱、F世界定点、逐tick机械角/5km撤源、退出T/I续照与跨adapter旧nonce拒绝。客户端350、运行时51+93、几何336通过；laser_path_review独立重跑及25类联合23项通过，17远端blob一致。整包环境原阻塞，无新jar/部署；保留PR46运镜。仅本卡光电范围占用释放。
 - Codex 大陆城镇 d5d569362 已部署 ED94F7A1，待实机 [任务卡](docs/ai/tasks/2026-12-12-town-fill.md)
 - Codex 战略计划 P1/P2 1cde989d2 已部署 CAD1A513，campaign 14，待实机 [任务卡](docs/ai/tasks/2026-12-12-operations.md)
-- Codex / integrate-track-20261213 [履带与上传](docs/ai/tasks/2026-12-13-track-mesh.md) 合线 4e23423d8，Codex 占用 ChunkHolderIndex、ServerTickStallProbe。
+- Codex / integrate-track-20261213 [履带与上传](docs/ai/tasks/2026-12-13-track-mesh.md) [残骸显存缓存](docs/ai/tasks/2026-12-13-frozen-mesh.md) 4ac0291c3 已覆盖海猴 ED429681，实机待验。
 - 【源码审查通过，占用释放】大陆地表/水系v3 / GPT 20230d39fc63：12-12 19:59 UTC+8开始，源码f2ee1da5dabf已推，[PR43](https://github.com/shuixingyun806201590-collab/radaraddon/pull/43)；[卡](docs/ai/tasks/2026-12-12-continent-hydrology-v3.md)。土墙/露天洞、大江/雪山湖/巨湖、树木村庄避水；23生产blob远端复核一致，49真源编译、原生专项/Mixin过。本机 bc22010b5 已覆盖海猴，隔离实机湖心及河道采样通过，旧v2不迁移。仅本任务continent、对应Mixin和DhGroundContinent占用释放。
 - Codex 单大陆公路分段开放 865fd4075 已部署 8396275F，待实机 [任务卡](docs/ai/tasks/2026-12-12-road-first.md)
 - Codex 客户端掉落物和远景上传 e915aad2f 已部署 25056DDD，待实机 [任务卡](docs/ai/tasks/2026-12-12-client-stalls.md)

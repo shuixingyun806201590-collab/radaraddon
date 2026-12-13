@@ -216,14 +216,15 @@ public class Probe {
   long staleDiff=0, staleTried=0, walks0=0;
   TICKETS.clear(); TICKETS.add(new int[]{0,0,31}); TICKETS.add(new int[]{20,-10,31}); TICKETS.add(new int[]{-30,25,31}); TICKETS.add(new int[]{12,30,30});
   // quiet: a stationary world; a loader inside the big ticket's halo toggles its level, so chunks change FULL status with no holder added or removed
-  boolean quiet=mode.equals("quiet"); if(quiet){TICKETS.clear();TICKETS.add(new int[]{0,0,31});TICKETS.add(new int[]{3,3,34});}
+  boolean quiet=mode.equals("quiet")||mode.equals("halo"); if(quiet){TICKETS.clear();TICKETS.add(new int[]{0,0,31});TICKETS.add(new int[]{3,3,34});}
   int swaps=0;
   int ticks=160; long diffTick=0, diffVs=0, diffScan=0, wholeTick=0, wholeVs=0, other=0, otherWhole=0, dropDiff=0, dropAsked=0;
   boolean diverged=false; long afterDiverge=0, wrongAfter=0, diffOff=0;
   for(int t=0;t<ticks;t++){ level.time=t;
    // players walk / fly, the AI dashes, the ship stays
    // (tickets move on one tick in four, like walking across chunk borders; futures keep completing every tick)
-   if(quiet){if(t%6==0)TICKETS.get(1)[2]=TICKETS.get(1)[2]==22?34:22;}
+   if(mode.equals("halo"))map.setLevel(ChunkPos.asLong(6,6),36+(t%2));
+   else if(quiet){if(t%6==0)TICKETS.get(1)[2]=TICKETS.get(1)[2]==22?34:22;}
    else if(t%4==0){TICKETS.get(0)[0]+=r.nextInt(3)-1; TICKETS.get(0)[1]+=r.nextInt(3)-1; TICKETS.get(1)[0]+=r.nextInt(5)-2;
    TICKETS.get(3)[0]+=(t/20)%2==0?2:-2;} if(!quiet&&t%37==0) TICKETS.get(2)[2]=TICKETS.get(2)[2]==31?33:31;
    for(int x=-R;x<=R;x++)for(int z=-R;z<=R;z++)map.setLevel(ChunkPos.asLong(x,z),want(x,z));
@@ -324,7 +325,7 @@ public class Probe {
  }
 
  public static void main(String[] a){
-  if(a[0].equals("world")||a[0].equals("missed")||a[0].equals("diverge")||a[0].equals("unwoven")||a[0].equals("inplace")||a[0].equals("quiet"))System.out.println("WORLD "+world(a[0]));
+  if(a[0].equals("world")||a[0].equals("missed")||a[0].equals("diverge")||a[0].equals("unwoven")||a[0].equals("inplace")||a[0].equals("quiet")||a[0].equals("halo"))System.out.println("WORLD "+world(a[0]));
   if(a[0].equals("cbc"))System.out.println(cbc());
   if(a[0].equals("wreck"))System.out.println(wreck());
  } }
@@ -345,7 +346,7 @@ def kv(line):
     return out
 
 
-MODES = ("world", "missed", "diverge", "unwoven", "inplace", "quiet", "cbc", "wreck")
+MODES = ("world", "missed", "diverge", "unwoven", "inplace", "quiet", "halo", "cbc", "wreck")
 
 
 def runtime(edits=None, modes=MODES):
@@ -410,6 +411,9 @@ if res is not None:
         check(int(w.get("walksAfterWarm", 99999)) <= 2 * ticks_after + int(w.get("staleTried", 0)),
               "PERF-2b: tickChunks' marked call is not stack-walked (only VS and other callers are)")
         print(f"REUSE built {w.get('built')} reused {w.get('reused')}")
+        halo = next((kv(ln) for ln in res["halo"].splitlines() if ln.startswith("WORLD")), {})
+        check(halo.get("diffTick") == "0" and halo.get("diffVs") == "0" and halo.get("warn") == "0"
+              and int(halo.get("reused", 0)) > 3 * int(halo.get("built", 0)), "halo churn preserves live holder lists")
         qt = next((kv(ln) for ln in res["quiet"].splitlines() if ln.startswith("WORLD")), {})
         check(int(w.get("reused", 0)) >= 0.4 * (int(w.get("reused", 0)) + int(w.get("built", 0))) and int(w.get("swaps", 0)) > 0,
               "PERF-2b: answers between ticket moves hand the holder list out again (world with holder swaps)")

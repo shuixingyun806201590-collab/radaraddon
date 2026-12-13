@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.yourname.radaraddon.client.perf.DynamicVertexUpload;
 import com.yourname.radaraddon.debug.CombatPerfProbe;
+import com.yourname.radaraddon.client.perf.FrameCostLog;
 import java.nio.ByteBuffer;
 import org.lwjgl.opengl.GL15;
 import org.spongepowered.asm.mixin.Mixin;
@@ -27,8 +28,10 @@ public abstract class MixinDynamicVertexUpload {
         }
         RenderSystem.assertOnRenderThreadOrInit();
         long start = CombatPerfProbe.start();
+        long frameStart = FrameCostLog.start();
         boolean named = DynamicVertexUpload.tryUpload(target, data, usage);
         if (!named) RenderSystem.glBufferData(target, data, usage);
+        else FrameCostLog.uploaded(frameStart,data.remaining(),false);
         if (start != 0) CombatPerfProbe.upload(named, data.remaining(), System.nanoTime() - start);
     }
 }

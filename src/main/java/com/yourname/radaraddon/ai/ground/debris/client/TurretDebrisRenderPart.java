@@ -24,6 +24,14 @@ import net.minecraftforge.client.model.data.ModelData;
 /** Copycat material model data and frozen fittings, constructed only inside the client renderer and never ticked. */
 final class TurretDebrisRenderPart {
     final TurretDebrisPart part;
+    final int renderId;
+    final long[] baseline=new long[15],cached=new long[15];
+    int samples;
+    boolean attempted;
+    FrozenBlockMesh mesh;
+    long bakeNs;
+    final org.joml.Quaternionf orientation;
+    final float sx,sy,sz;
     final TurretDebrisRenderWorld world;
     final Map<BlockPos,BlockEntity> entities=new HashMap<>();
     final Map<BlockPos,ModelData> models=new HashMap<>();
@@ -31,6 +39,17 @@ final class TurretDebrisRenderPart {
 
     TurretDebrisRenderPart(Level level,TurretDebrisPart part,int entity){
         this.part=part;
+        renderId=entity;
+        var x=part.x().normalize();
+        var y=part.y().normalize();
+        var z=part.z().normalize();
+        orientation=new org.joml.Quaternionf().setFromNormalized(new org.joml.Matrix3f()
+                .m00((float)x.x).m01((float)x.y).m02((float)x.z)
+                .m10((float)y.x).m11((float)y.y).m12((float)y.z)
+                .m20((float)z.x).m21((float)z.y).m22((float)z.z));
+        sx=(float)part.x().length();
+        sy=(float)part.y().length();
+        sz=(float)part.z().length();
         world=new TurretDebrisRenderWorld(level);
         for(var cell:part.cells())world.setBlock(cell.pos(),cell.state(),0);
         for(var cell:part.cells()){

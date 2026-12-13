@@ -1,0 +1,1 @@
+package net.caffeinemc.mods.sodium.api.vertex.format; public interface VertexFormatRegistry {static VertexFormatRegistry instance(){return v->null;}VertexFormatDescription get(com.mojang.blaze3d.vertex.VertexFormat f);}
