@@ -7,7 +7,7 @@ import pathlib, shutil, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PKG = "src/main/java/com/yourname/radaraddon/campaign"
-PURE = ["SquadTemplate", "MechanizedSquad", "SoldierGrenadeGate", "SoldierGrenadePose", "MotorSquad", "SoldierKind", "SoldierPose", "SoldierGun", "SoldierShot", "SoldierContact", "SoldierTargets", "SoldierSense", "SoldierBrain",
+PURE = ["SoldierDistrict", "SoldierRelay", "SiegeStrength", "SquadTemplate", "MechanizedSquad", "SoldierGrenadeGate", "SoldierGrenadePose", "MotorSquad", "SoldierKind", "SoldierPose", "SoldierGun", "SoldierShot", "SoldierContact", "SoldierTargets", "SoldierSense", "SoldierBrain",
         "SoldierGround", "SoldierCover", "SoldierYield", "SoldierPathBudget", "SoldierSquads", "SoldierRoster",
         "SoldierReach", "SoldierObjective", "SoldierSquad", "SoldierStuck", "SoldierSearch", "SoldierPatrol", "SoldierDuel", "SoldierRocket",
         "SoldierShout", "SoldierThreats", "SoldierDuck", "SoldierRoof", "SoldierSide",
@@ -249,7 +249,7 @@ def compile_and_run(root: pathlib.Path, sections, quiet=False) -> int:
     out = pathlib.Path(tempfile.mkdtemp(prefix="soldier-"))
     try:
         src = root / PKG
-        sources = [str(src / "soldier" / (n + ".java")) for n in PURE] + [str(src / "CampaignSiegeInfantryOrder.java")]
+        sources = [str(src / "soldier" / (n + ".java")) for n in PURE] + [str(src / "CampaignSiegeInfantryOrder.java"), str(src / "SiegeHouses.java")]
         sources += [str(p) for p in sorted((src / "siege").glob("*.java")) + sorted((src / "city").glob("*.java")) + sorted((src / "rail").glob("*.java"))]
         sources += [str(p) for p in sorted((ROOT / "tools/ai/soldier-tests").glob("*.java"))]
         sources.append(str(ROOT / "src/main/java/com/yourname/radaraddon/crew/CrewRules.java"))   # SOLDIER-FIX1: WORLD_LIMIT pinned against it (read only)
@@ -308,7 +308,7 @@ def main() -> int:
         out = pathlib.Path(tempfile.mkdtemp(prefix="soldier-oldc-"))
         try:
             src = ROOT / PKG
-            sources = [str(src / "soldier" / (n + ".java")) for n in PURE] + [str(src / "CampaignSiegeInfantryOrder.java")]
+            sources = [str(src / "soldier" / (n + ".java")) for n in PURE] + [str(src / "CampaignSiegeInfantryOrder.java"), str(src / "SiegeHouses.java")]
             sources += [str(p) for p in sorted((src / "siege").glob("*.java")) + sorted((src / "city").glob("*.java")) + sorted((src / "rail").glob("*.java"))]
             sources += [str(p) for p in sorted((ROOT / "tools/ai/soldier-tests").glob("*.java"))]
             sources.append(str(ROOT / "src/main/java/com/yourname/radaraddon/crew/CrewRules.java"))
