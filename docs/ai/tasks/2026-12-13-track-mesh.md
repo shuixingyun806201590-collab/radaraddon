@@ -23,3 +23,13 @@ aadcd80b1 合入 origin/integrate-sead-dead-20261210 的 ab8e07bf7，含 PR #50 
 - QuadStreamCheck 实机独立 GL 上下文读回、跨页与 32/36 字节两种布局各 1024 像素校验通过。关闭光栅的合成 32768 顶点中位 522575 到 248525 ns，65532 顶点 906175 到 556087 ns，后者 112 次尝试中有 20 次回退。LWJGL 有 JNI 版本提示。未验整合包实际命中与帧率。
 - check_track_shape.py 与 a0abc28b6 比较 10500 组逐位一致，24 项静态检查、check_track_mesh.py 通过。e6df45467 修复预览时钟，check_track_preview.py 通过。另有 Copycats 预览光照异常，未修改。
 - reobfJar、sealCores、ZIP、Mixins 注册和版本核验通过。D:/CodexBuilds/releases/track-e6df45467/early-warning-0.1.7.0.jar SHA256 145b9b81a18f62c2f92c285db0cc226835125fc13a0b093aa0b57b47c8b87157。同目录 previous-a0abc28b6-early-warning-0.1.7.0.jar 为旧包。海猴仍运行，待退出后校验旧包并覆盖。专服未部署，实机待验。
+
+## 服务器长 tick 与整合包
+
+Codex，2026-12-13。海猴运行 e38a7f616d09，20:27:04 日志报落后 16015 ms，之前有 11 次物理积压警告。[服务端采样](https://spark.lucko.me/A9rkTvbKvw) 从 20:27:15 才开始。[客户端采样](https://spark.lucko.me/NdWoeq7Gud) 只有渲染线程。两者无法确认长停顿的起因。
+
+c14b1f7c3 合并 4e23423d8 和履带上传线。6c700ae42 的 ChunkHolderIndex 将 VS ticking 列表版本与 full 分开，忽略两个集合外仍未加载的通知。同位置替换仍失效，保留自检和退回原版。test_chunk_index.py 56 项通过，包含三个变异检查。外围票据反复变化的固定场景重建 196 → 75，普通移动 204 → 204，两个调用方均无遗漏。这不是整服 TPS 倍率。
+
+ServerTickStallProbe 每 100 ms 检查一次活跃 tick，超过 250 ms 才采样，间隔至少一秒，每 tick 至多六组。日志搜 [TickStall]，含服务端栈及找到的 Physics thread。仅覆盖 Forge START 至 END，不能回溯全 JVM 暂停。-Dradaraddon.disableTickStallProbe=true 可关闭。check_tick_stall.py 模拟事件验证空闲、阻塞、配对和重进。未改物理步长或队列。
+
+reobfJar、sealCores、ZIP、版本和关键类通过。D:/CodexBuilds/releases/track-6c700ae42/early-warning-0.1.7.0.jar SHA256 0eaab7a86f4bfdacb6b544f664e696258e075e8357a9f9aa48b7009cf3d5af1e。已备份同目录 previous-e38a7f616-early-warning-0.1.7.0.jar，旧 FC8E1E1C。游戏运行中未覆盖，未部署专服，实机待验。
