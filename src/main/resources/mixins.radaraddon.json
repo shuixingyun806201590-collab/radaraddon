@@ -246,6 +246,7 @@
         "client.MixinDynamicVertexUpload",
         "client.MixinLargeQuadDraw",
         "client.MixinClientLightBudget",
+        "client.MixinTextureAtlasPacing",
         "client.MixinSpriteInterpolation",
         "client.MixinParticleAircLight",
         "client.MixinEntityRendererAircLight",
