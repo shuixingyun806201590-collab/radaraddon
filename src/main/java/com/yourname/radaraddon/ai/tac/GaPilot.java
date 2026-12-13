@@ -252,6 +252,10 @@ public final class GaPilot {
 		if (c.mode != was) note(l, c.mode.label + "：" + c.why);
 		passLog(l, p, wasPhase, c);
 		steering = TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.PROGRAM, c.dir.x, c.dir.y, c.dir.z, c.speed);
+        if (drop != null) {
+            drop.steering = steering;
+            drop.lastSteerTick = now;
+        }
 		if (target != null && (GaFlight.busy(memory.phase) || memory.phase == GaMode.DIVE)) passMinR = Math.min(passMinR, target.dist);
 		if (c.fireRockets || c.fireGun || c.fireHeavy || c.fireBomb || c.fireJdam || c.fireNuke) passWant++;
 		if (c.fireAgm && agm.rounds > 0 && agmT != null) {

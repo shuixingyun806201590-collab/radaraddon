@@ -35,6 +35,11 @@ public final class AirdropSortie {
     public long seatedAt = -1;
     /** Game time the stick was all off the aircraft, for the campaign's 1200-tick conversion. */
     public long offShipAt = -1;
+    long nextAlign, nextReport, lastMotion;
+    double routeHeight;
+    Vec3 motionAnchor;
+    int lastPhase = -1;
+    String failure = "未进入投放区";
     public boolean armor() { return seats == 0 && campaignSite < 0 && owner != null; }
 
     public AirdropSortie(long id, UUID owner, String ownerName, ResourceKey<Level> dim, int iff, String team,

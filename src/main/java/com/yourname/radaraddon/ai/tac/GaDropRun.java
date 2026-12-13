@@ -85,6 +85,16 @@ public final class GaDropRun {
         return Math.max(25, v) / TURN_RATE;
     }
 
+    /** World yaw from the current nose (+Z at zero), used only while staging an empty transport. */
+    public static double stagingYaw(double course, double noseX, double noseZ) {
+        return wrap(course - Math.atan2(noseX,noseZ));
+    }
+
+    /** Missing terrain must not be treated as sea level on a cargo route. */
+    public static double clearance(double ground, int ceiling) {
+        return Double.isFinite(ground) ? ground + 90 : ceiling + 45.0;
+    }
+
     /** Angle a - b wrapped to (-pi, pi]. */
     public static double wrap(double a) {
         a = a % (2 * Math.PI);
@@ -169,7 +179,7 @@ public final class GaDropRun {
         if (!Double.isFinite(o.cmdHeading)) o.cmdHeading = noseH;
         o.cmdHeading = turn(o.cmdHeading, want, noseH, dt);
         double speed = speed(o.phase, cruise);
-        o.climbCmd = climb(o.climbCmd, p.pos.y, targetY(o.zone, p.pos.y, p.agl, p.aglAhead), p.vel.len() > 5 ? p.vel.len() : speed, dt);
+        o.climbCmd = climb(o.climbCmd, p.pos.y, Math.max(o.terrainFloor, targetY(o.zone, p.pos.y, p.agl, p.aglAhead)), p.vel.len() > 5 ? p.vel.len() : speed, dt);
         double flat = Math.sqrt(Math.max(0, 1 - o.climbCmd * o.climbCmd));
         String why = switch (o.phase) {
             case RUN -> "空投通场";
