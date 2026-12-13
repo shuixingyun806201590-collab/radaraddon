@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- 【施工 TURRET-WEAPONS】GPT b77c4cd2036e，12-13 13:16 UTC+8起，fix/turret-weapons-20261213；占用公共Create/TAOV companion设备桥与姿态、bread HMG/hardkill、旧绿色机枪站及ai/ground副武器接入，必要网络/客户端/注册。[卡](docs/ai/tasks/2026-12-13-turret-weapons.md)。修装配后交互/运行/保存，并接坦克AI两指定机枪；保留机械化/IFV/炮援他会话改动。
+- 【施工 TURRET-WEAPONS】GPT b77c4cd2036e，12-13 13:16 UTC+8起，13:42追加UR77及AI虚空CD补弹；fix/turret-weapons-20261213。占用Create/TAOV设备桥与姿态、bread HMG/hardkill、旧绿色机枪站、UR77及ai/ground副武器，必要网络/客户端/注册。[卡](docs/ai/tasks/2026-12-13-turret-weapons.md)。修装配交互/运行/保存，接坦克AI三实物；保留机械化/IFV/炮援改动。
 - Codex 机械化首版 4d5da70cdac9，campaign 17，BECE1D59 已封存待退出换包，含 542704c8f。[卡](docs/ai/tasks/2026-12-13-mechanized.md)
 - Codex 枪榴弹兵 542704c8f，0080C491 已被合线版替代，campaign 16 [卡](docs/ai/tasks/2026-12-13-grenadier.md)
 - 【已合线/占用释放 MOTOR-ARTY】GPT b77c4cd2036e：12-13 12:40起、13:02:37完成（UTC+8），[PR49](https://github.com/shuixingyun806201590-collab/radaraddon/pull/49) → integrate-sead-dead-20261210，merge b82a573fbbe8 / 源码3dc824b11cb7。仅摩托化可叫原电台小口径HE一轮5发/80m，全服等待与在飞共用名额；14场景8186断言+生成227/API局部编译/独立审查过，9生产blob及合并树一致。[卡](docs/ai/tasks/2026-12-13-motor-artillery.md)。本轮无新jar/部署/实机结论；待原机reobf/seal及游戏验收。
