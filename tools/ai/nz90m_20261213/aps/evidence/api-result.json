@@ -1,0 +1,19 @@
+{
+  "exit": 0,
+  "sources": {
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBlockEntity.java": "4b0a1277604ae483ab2dd2d2ccbd3a5415dce462e6716fed8b67747e7ae470fb",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsEngage.java": "e4d1db41d3ec80c1bcb3a725855d254450f041943579f673eda6ae0eb3fa7d9a",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsLauncherBlock.java": "28c9d18690e79811f2f04bf9e3233c51682fcfa02acef590739757fd85230b9e",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankAps.java": "8dfdc82071fee8e3f83ac43fb4fe19d741093d0b56c40dc27e8d6ee208e9a1c3"
+  },
+  "sourcesUnchangedDuringCompile": true,
+  "engine": "Actual Minecraft 1.20.1 Mojmap and Forge 47.2 jars with inherited documented Forge signature overlays",
+  "declarationOnlyBoundaries": [
+    "campaign.CampaignGuardAps",
+    "ai.ground.guards.GroundGuardCombat"
+  ],
+  "referenceCommand": "/workspace/scratch/c4c02b9f52ff/radaraddon-rpg-aps-20261213/tools/ai/rpg_aps_feedback_20261213/api/evidence/command.json",
+  "notValidated": [
+    "Native runtime, full ForgeGradle reobf/seal, actual campaign/guard callback implementations"
+  ]
+}

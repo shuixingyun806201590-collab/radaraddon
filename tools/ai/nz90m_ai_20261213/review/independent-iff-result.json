@@ -1,0 +1,30 @@
+{
+  "scope": "Actual IFV target and infantry policy checks with real Minecraft geometry/EntityTypeTest.\n\nReuses all 127 preceding target-policy assertions without changing them. New server/entity\nboundary fakes add a bounded spatial query and native soldier identity. This is not native\nMinecraft/VS gameplay, and is not a complete mod build. --baseline-ref substitutes only the\nold production GroundIfvTargets, so the same new regression must fail behaviorally.",
+  "baseline_ref": null,
+  "source_sha256": {
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTarget.java": "b7ab6728fd26ad35f4356ef88bd7d147d16dca4898986c594b003a2574668254",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargetRef.java": "f0bbd12a587ba38c99c546d8c4350246b2bbc7b6af3a4002f26b0a8631db77ec",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargetProvider.java": "6ae4535addeabde55c021c56c81a63fba7da4c2f4dda3b11439dee879ddd6888",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargetBody.java": "a27815f99858e6e58225e6c5f9ba4e742b2bc34cb4d545afad2e8be9f8b6182d",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargetWorld.java": "8a967034f372c897fe0c4787a88cff9581108b0d7e25738122b6cdc95f3378b2",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTargets.java": "4e8774baa009da559a94c6975b42130b84cb3f823da3288522f555219e039a1a",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvInfantry.java": "d84764f941a329db379dd2832447fadba810de3de46d1b7f70ece1fe7604b7a1",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierSide.java": "2793131c4a9cecc23bbeaeae65846712ef26691ee7dfa270b6c74bdb86253398"
+  },
+  "results": [
+    {
+      "suite": "TargetPolicyCheck",
+      "exit": 0,
+      "output": "[16:41:32] [main/WARN]: [IFV8] target provider test:allies failed in test:world; firing is withheld until it is unregistered/re-registered\njava.lang.IllegalStateException: expected adapter failure\n\tat TargetPolicyCheck$Provider.collect(TargetPolicyCheck.java:36) ~[classes/:?]\n\tat com.yourname.radaraddon.ai.ground.ifv.GroundIfvTargets.collect(GroundIfvTargets.java:334) ~[classes/:?]\n\tat com.yourname.radaraddon.ai.ground.ifv.GroundIfvTargets.friendlyInPath(GroundIfvTargets.java:184) ~[classes/:?]\n\tat com.yourname.radaraddon.ai.ground.ifv.GroundIfvTargets.friendlyInLine(GroundIfvTargets.java:146) ~[classes/:?]\n\tat TargetPolicyCheck.lane(TargetPolicyCheck.java:30) ~[classes/:?]\n\tat TargetPolicyCheck.main(TargetPolicyCheck.java:110) ~[classes/:?]\nPASS 127 production target-policy state assertions; real Minecraft Vec3/AABB; world/entity/VS/IFF boundary fakes\n"
+    },
+    {
+      "suite": "InfantryChecks",
+      "exit": 0,
+      "output": "PASS 58 native infantry state/geometry/budget assertions; real MC geometry and EntityTypeTest; controlled world/entity boundaries\n"
+    }
+  ],
+  "compile": {
+    "exit": 0,
+    "output": ""
+  }
+}

@@ -1,0 +1,4 @@
+Exception in thread "main" [16:36:11] [main/INFO]: [STDERR]: java.lang.AssertionError: pool reset must forget guard combat state
+[16:36:11] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.body.GroundBodyChecks.check(GroundBodyChecks.java:25)
+[16:36:11] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.body.GroundBodyChecks.pooled(GroundBodyChecks.java:121)
+[16:36:11] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.body.GroundBodyChecks.main(GroundBodyChecks.java:133)

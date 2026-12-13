@@ -1,0 +1,11 @@
+PASS four-round native interception limit
+PASS real rounds displayed through native cooldown
+PASS friends and obstruction preserve finite ammunition
+PASS captured save restore keeps remaining rounds
+PASS manual creative hopper container and helper refills refused
+PASS legacy sealing captures only existing stock and budgets only decrease
+PASS invalid serialized budgets fail closed
+PASS same-tick campaign debit and replacement budget
+PASS lease expiry restores switch without refilling finite magazine
+PASS ordinary player APS and ordinary AI retain previous rules
+SealedApsChecks scenarios=10 assertions=239 failures=0

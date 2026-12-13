@@ -205,6 +205,10 @@ public class BreadApsLauncherBlock extends Block implements EntityBlock {
 	}
 
 	private void reload(BlockState state, Player player, ItemStack held, BreadApsBlockEntity be) {
+		if (be.sealedMagazine()) {
+			player.displayClientMessage(Component.translatable("message.radaraddon.bread_aps.sealed_status", be.rounds(), be.cooldown()), true);
+			return;
+		}
 		if (be.getLevel() instanceof ServerLevel level) {
 			com.yourname.radaraddon.ai.ground.secondary.GroundTankAps.active(be, level.getGameTime());
 			state = be.getBlockState();
@@ -261,6 +265,10 @@ public class BreadApsLauncherBlock extends Block implements EntityBlock {
 
 	/** Action bar: "power x / 40000 FE, n rounds, on / off". */
 	public static void status(Player player, BlockState state, BreadApsBlockEntity be) {
+		if (be.sealedMagazine()) {
+			player.displayClientMessage(Component.translatable("message.radaraddon.bread_aps.sealed_status", be.rounds(), be.cooldown()), true);
+			return;
+		}
 		if (be.getLevel() instanceof ServerLevel level && com.yourname.radaraddon.ai.ground.secondary.GroundTankAps.active(be, level.getGameTime())) {
 			player.displayClientMessage(Component.translatable("message.radaraddon.bread_aps.ai_status", be.cooldown(), be.rounds(), be.energy()), true);
 			return;

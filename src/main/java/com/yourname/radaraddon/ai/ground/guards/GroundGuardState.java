@@ -1,0 +1,51 @@
+package com.yourname.radaraddon.ai.ground.guards;
+
+import com.yourname.radaraddon.ai.ground.GroundOpticalSight;
+import com.yourname.radaraddon.ai.ground.GroundTacSight;
+import com.yourname.radaraddon.ai.ground.core.GroundCoreBlockEntity;
+import com.yourname.radaraddon.ai.ground.ifv.GroundIfvFireGate;
+import com.yourname.radaraddon.ai.ground.ifv.GroundIfvTarget;
+import com.yourname.radaraddon.ai.ground.secondary.GroundGuardDevices;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+
+/** State belongs to a specific loaded core instance, not a reusable TAOV pool ship number. */
+final class GroundGuardState {
+    final ServerLevel level;
+    final long shipId, createdAt;
+    final GroundCoreBlockEntity core;
+    final String model;
+    final GroundGuardDevices devices;
+    final GroundTacSight terrain;
+    final GroundOpticalSight sight;
+    final GroundIfvFireGate gate = new GroundIfvFireGate();
+    final GroundIfvTarget[] candidates = new GroundIfvTarget[GroundGuardRules.SCAN_INTERVAL * 8];
+    GroundGuardGun gun;
+    GroundIfvTarget target;
+    Vec3 center;
+    long lastTick = Long.MIN_VALUE, nextScan, nextFind, shots;
+    long unsolvedSince = Long.MIN_VALUE, rejectUntil;
+    String rejectedKey;
+    int scanCursor;
+    String status = "等待车体与炮塔";
+
+    GroundGuardState(ServerLevel level, long shipId, GroundCoreBlockEntity core, String model, long now) {
+        this.level = level; this.shipId = shipId; this.core = core; this.model = model; this.createdAt = now;
+        devices = new GroundGuardDevices(shipId, core);
+        terrain = GroundTacSight.of(level);
+        sight = terrain == null ? null : new GroundOpticalSight(level, terrain);
+        nextScan = now + Math.floorMod(shipId, GroundGuardRules.SCAN_INTERVAL);
+    }
+
+    void clear(String why) { target = null; gate.clear(); unsolvedSince = Long.MIN_VALUE; status = why; }
+    void release(String why) {
+        clear(why);
+        if (gun != null) gun.release();
+        devices.release(level, level.getGameTime());
+    }
+    String describe() {
+        return model.toUpperCase(java.util.Locale.ROOT) + " 船" + shipId + "；" + status + "；目标 "
+                + (target == null ? "无" : target.key()) + "；主武器已发 " + shots + "；副武器已发 " + devices.shots()
+                + "；APS " + devices.apsRemaining() + "/4";
+    }
+}

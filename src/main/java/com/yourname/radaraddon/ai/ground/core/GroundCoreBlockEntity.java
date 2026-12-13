@@ -2,6 +2,7 @@ package com.yourname.radaraddon.ai.ground.core;
 
 import com.yourname.radaraddon.ai.ground.GroundPilots;
 import com.yourname.radaraddon.ai.ground.ifv.GroundIfvCombat;
+import com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -18,6 +19,7 @@ public class GroundCoreBlockEntity extends BlockEntity {
 	private String driveModel="";
 	/** A failed IFV8 build must not arm itself later merely because it left the spawn queue. */
 	private boolean ifvCombatBlocked;
+	private boolean guardCombatBlocked;
 
 	public GroundCoreBlockEntity(BlockPos pos, BlockState state) {
 		super(GroundCoreRegistry.CORE_BE.get(), pos, state);
@@ -31,13 +33,19 @@ public class GroundCoreBlockEntity extends BlockEntity {
 			if (ifvCombatBlocked) GroundIfvCombat.coreRemoved(level, worldPosition);
 			else GroundIfvCombat.coreTick(server, worldPosition, driveModel);
 		}
+		if (GroundGuardCombat.supports(driveModel) && level instanceof net.minecraft.server.level.ServerLevel server) {
+			if (guardCombatBlocked) GroundGuardCombat.coreRemoved(level, worldPosition);
+			else GroundGuardCombat.coreTick(server, worldPosition, driveModel);
+		}
 	}
 
 	@Override
 	public void load(net.minecraft.nbt.CompoundTag tag) {
+		if (level != null && !level.isClientSide) GroundGuardCombat.coreRemoved(level, worldPosition);
 		super.load(tag);
 		driveModel = tag.getString("DriveModel");
 		ifvCombatBlocked = tag.getBoolean("IfvCombatBlocked");
+		guardCombatBlocked = tag.getBoolean("GuardCombatBlocked");
 	}
 
 	@Override
@@ -46,12 +54,20 @@ public class GroundCoreBlockEntity extends BlockEntity {
 		if (!driveModel.isEmpty()) tag.putString("DriveModel", driveModel);
 		if (ifvCombatBlocked) tag.putBoolean("IfvCombatBlocked", true);
 		else tag.remove("IfvCombatBlocked");
+		if (guardCombatBlocked) tag.putBoolean("GuardCombatBlocked", true);
+		else tag.remove("GuardCombatBlocked");
 	}
 
 	/** Spawn-result latch, persisted only when blocked; old successful cores keep their existing default-on behavior. */
 	public void setIfvCombatBlocked(boolean blocked) {
 		if (ifvCombatBlocked == blocked) return;
 		ifvCombatBlocked = blocked;
+		setChanged();
+	}
+
+	public void setGuardCombatBlocked(boolean blocked) {
+		if (guardCombatBlocked == blocked) return;
+		guardCombatBlocked = blocked;
 		setChanged();
 	}
 
@@ -71,6 +87,7 @@ public class GroundCoreBlockEntity extends BlockEntity {
 	public void setRemoved() {
 		if (level != null && !level.isClientSide) {
 			GroundIfvCombat.coreRemoved(level, worldPosition);
+			GroundGuardCombat.coreRemoved(level, worldPosition);
 			GroundCores.removed(level, worldPosition);
 			// 区块卸载也会走到这里：只有真被拆 / 打掉才让 AI 放手并驻车
 			if (!unloading && VsPhysics.isLiveLevel(level)) GroundPilots.coreBroken(level, worldPosition, facing());
@@ -83,6 +100,7 @@ public class GroundCoreBlockEntity extends BlockEntity {
 		unloading = true;
 		if (level != null && !level.isClientSide) {
 			GroundIfvCombat.coreRemoved(level, worldPosition);
+			GroundGuardCombat.coreRemoved(level, worldPosition);
 			GroundCores.removed(level, worldPosition);
 			GroundPilots.coreUnloaded(level, worldPosition);
 		}

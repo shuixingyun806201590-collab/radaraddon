@@ -17,17 +17,22 @@ public final class GroundSecondaryReload {
 
     /** Called only after exact ownership and the player's manual control have been checked. */
     public static void service(BlockEntity be, long now) {
+        service(be, now, 0);
+    }
+
+    /** A positive override belongs to the owning vehicle profile; zero preserves the existing weapon defaults. */
+    public static void service(BlockEntity be, long now, int reloadTicks) {
         if (be instanceof BreadHmgGun gun) {
             if (gun.belt() > 0) { reset(be); return; }
             // A player-initiated native reload keeps its own timer and inventory rules.
             if (gun.reloadUntil() != Long.MIN_VALUE) return;
-            if (ready(be, now, BreadHmgRules.RELOAD_TICKS)) {
+            if (ready(be, now, reloadTicks > 0 ? reloadTicks : BreadHmgRules.RELOAD_TICKS)) {
                 gun.setBelt(BreadHmgRules.BELT);
                 reset(be);
             }
         } else if (be instanceof RcwsStationBlockEntity station && !station.heavy()) {
             if (station.gunAmmo() > 0) { reset(be); return; }
-            if (ready(be, now, MG_RELOAD_TICKS) && station.loadGun(RcwsStationBlockEntity.MG_BOX)) reset(be);
+            if (ready(be, now, reloadTicks > 0 ? reloadTicks : MG_RELOAD_TICKS) && station.loadGun(RcwsStationBlockEntity.MG_BOX)) reset(be);
         }
     }
 

@@ -1,0 +1,24 @@
+{
+  "compileExit": 0,
+  "runExit": 0,
+  "completeProductionClasses": 15,
+  "sourceSha256": {
+    "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardCannon.java": "dcca22fdbff3015c46e504b2239bd7a571cfe775e80d7587a55ad923f6b13bba",
+    "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardGun.java": "a7352bcb249bb2dbf08de9618b30810a3fda67c1e882967fc259e6365970c893",
+    "src/main/java/com/yourname/radaraddon/ai/ground/guards/GroundGuardRules.java": "2cdee222ca683e463ca43b904f91eff38d8a78057acd030bd39e8d37cedcb5cb",
+    "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunnery.java": "bdfd793a46c1dcd6c25ed96bdec2e927f14483c3d826f9ab563b4044569e75dd",
+    "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunFrame.java": "3ce932ba2f5834dca93ea068ca2187997e4a798c045cdeee28b528a0fe69303d",
+    "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunSpec.java": "fe983f98c87556f099c167dc71332e12d13376fdfbc0cde2d24ab198e64a5743",
+    "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunHold.java": "d6157a1312a9f390ec47b19a982840771f1f3a60a8331f1566abb19a94c4cd83",
+    "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretPort.java": "c629239def7fb45be51839fbebcd00f1342a254bc7f33b012e7b1cb262a22d65",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ifv/GroundIfvTarget.java": "b7ab6728fd26ad35f4356ef88bd7d147d16dca4898986c594b003a2574668254",
+    "src/main/java/com/yourname/radaraddon/firecontrol/FireControlPitchResult.java": "de0bb72e733f9f1da9326e190415ad29efa8c619a40bf59067fb3a98fef03946",
+    "src/main/java/com/yourname/radaraddon/firecontrol/FireControlSimHit.java": "45e14a5599273f5773ef17238e98e936a3f3ac3c0f91ae1efd6d86e74d08fdd4",
+    "src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolution.java": "0f94d25dca1cfc2fdbbb06fefdb8984368570ed241a09ae0e90fb2abb9d634b1",
+    "src/main/java/com/yourname/radaraddon/firecontrol/FireControlSolver.java": "597b467ac87f347e74090dd2471f7d81681f638dc8edc41a324b2d83e90df693",
+    "src/main/java/com/yourname/radaraddon/firecontrol/FireControlWarmEntry.java": "019c6567de0c3a706cd61b8478617a448c4f1cf73bdfa2b0c7c310ab76350823",
+    "src/main/java/com/yourname/radaraddon/firecontrol/FireControlWarmStart.java": "0ee14e784648861d14d8b17a4a13b22ad31efa8ec0380e98edb54d0e1a31c6db"
+  },
+  "sourcesUnchanged": true,
+  "boundary": "Full N90M cannon entry, complete GroundGunnery/Frame/Spec/Hold/Port and six FireControl classes. Actual MC Vec3/BlockPos/CompoundTag and compressed NBT. External native turret/ownership/world are declared controllable observations; no actual CBC shot, VS motion or assembly is simulated or claimed."
+}

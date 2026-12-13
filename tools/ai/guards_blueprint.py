@@ -1,4 +1,9 @@
-"""Pack the two Guards VMod hulls for TAOV and the movement-only GV driver."""
+"""Pack Guards combat hulls, keeping their controllers inside the fixed body.
+
+Original VMod files are immutable. Only the explicitly listed interior armour
+cells are replaced; the N90M drive core is exchanged with an interior cell so
+that the original super-glue cannot take it into the moving turret.
+"""
 import copy
 import hashlib
 import json
@@ -12,8 +17,18 @@ from jar_ai_blueprint import read_nbt, write_nbt
 
 FIXTURES = Path(__file__).parent / 'fixtures/guards'
 DATA = ROOT / 'src/main/resources/data/radaraddon'
-# Two free cells on the original hull; never replace an existing player block.
-SLOTS = {'n90m': ((-2,0,-1),(-2,0,1)), 'z90m': ((3,1,0),(4,1,0))}
+HULL = 'railways:light_gray_flat_riveted_locometal'
+CORE = 'radaraddon:ground_ai_core'
+# Original VMod coordinates. These cells lie below the roof and outside every
+# turret glue region; no weapon, wheel, mount or companion is replaced.
+SLOTS = {'n90m': ((0,-1,0),(1,-1,0)), 'z90m': ((-1,-1,0),(0,-1,0))}
+CORE_CELLS = {'n90m': (3,-1,0), 'z90m': (3,0,0)}
+MOUNTS = {'n90m': (2,-2,0), 'z90m': (1,1,0)}
+# CBC's tel is its mount. RCWS tel is the body floor below the station;
+# GroundTankBuild uses gv.mount for the weapon and gv.tel for drop clearance.
+ANCHORS = {'n90m': (2,-2,0), 'z90m': (1,-1,0)}
+KINDS = {'n90m': 'cbc', 'z90m': 'rcws'}
+ELEVATION = {'n90m': (-5.,25.), 'z90m': (-60.,60.)}
 
 
 def ints(values):
@@ -37,11 +52,24 @@ def generate(model, source):
     lo = tuple(map(min, zip(*coords)))
     hi = tuple(map(max, zip(*coords)))
     center, manager = SLOTS[model]
+    by_pos = dict(zip(coords, entries))
+    original_core = next(p for p,b in by_pos.items() if palette[b['pid'][1]]['Name'][1]==CORE)
+    core_pos = CORE_CELLS[model]
+    core_cell = by_pos[original_core]
+    core_state = palette[core_cell['pid'][1]]
+    assert core_cell['edi'][1]>=0
+    core_tag = copy.deepcopy(extra[core_cell['edi'][1]])
+    replacements = [center, manager] + ([core_pos] if core_pos!=original_core else [])
+    for pos in replacements:
+        cell = by_pos[pos]
+        assert palette[cell['pid'][1]]['Name'][1]==HULL and cell['edi'][1]<0, pos
+    hull_state = palette[by_pos[center]['pid'][1]]
     def offset(pos):
         return tuple(a-b for a,b in zip(pos,lo))
     def inside(pos):
         return all(l <= p <= h for l,p,h in zip(lo,pos,hi))
-    assert all(inside(x) and x not in coords for x in (center, manager))
+    assert len({center,manager,core_pos})==3
+    assert all(inside(x) for x in (center,manager,core_pos))
     states, blocks, cores, origins = [], [], [], set()
     def add(pos, state, tag):
         if state not in states:
@@ -57,10 +85,24 @@ def generate(model, source):
         if tag is not None:
             if all(k in tag for k in 'xyz'):
                 origins.add(tuple(tag[k][1]-pos[j] for j,k in enumerate('xyz')))
+        if pos in (center,manager):
+            continue
+        if pos==core_pos:
+            state,tag = core_state,copy.deepcopy(core_tag)
+            tag['DriveModel'] = (8,model)
+        elif pos==original_core:
+            state,tag = hull_state,None
+        if tag is not None:
             for k in ('x','y','z','KineticPos','Source','Network'):
                 tag.pop(k,None)
-        if state['Name'][1]=='radaraddon:ground_ai_core':
+        if state['Name'][1]==CORE:
             cores.append(offset(pos))
+        if state['Name'][1]=='radaraddon:aps_type_2_green':
+            assert tag is not None
+            rounds = tag['Items'][1][1]
+            assert len(rounds)==1 and rounds[0]['id'][1]=='radaraddon:ap_sammo' and rounds[0]['Count'][1]==4
+            tag['aps_sealed'] = (1,1)
+            tag['aps_sealed_remaining'] = (3,4)
         add(pos,state,tag)
     assert len(cores)==len(origins)==1
     origin = origins.pop()
@@ -84,11 +126,17 @@ def generate(model, source):
             assert inside(bounds[:3]) and inside([x-1 for x in bounds[3:]])
             boxes.append(bounds)
     assert len(boxes)==source['entities']
-    anchor = tuple((h-l)//2 if i!=1 else 0 for i,(h,l) in enumerate(zip(hi,lo)))
+    # A controller glued to the turret disappears from the hull on assembly.
+    for pos in (center,manager,core_pos):
+        assert all(not all(b[i]<=pos[i]<b[i+3] for i in range(3)) for b in boxes), pos
+    assert len(blocks)==len(entries), 'Only exchange existing interior cells'
+    anchor = offset(ANCHORS[model])
     root = {'DataVersion':(3,3465),'palette':(9,(10,states)),'blocks':(9,(10,blocks)),
             'size':ints(h-l+1 for h,l in zip(hi,lo)),
-            'gv':(10,{'version':(3,1),'kind':(8,'unarmed'),'core':ints(cores[0]),
-            'mount':ints(cores[0]),'tel':ints(anchor),'profileStep':(3,5),
+            'gv':(10,{'version':(3,1),'kind':(8,KINDS[model]),'core':ints(cores[0]),
+            'mount':ints(offset(MOUNTS[model])),'tel':ints(anchor),'profileStep':(3,5),
+            'elevMin':(5,struct.pack('>f',ELEVATION[model][0])),
+            'elevMax':(5,struct.pack('>f',ELEVATION[model][1])),
             'glue':(9,(9,[ints((*offset(b[:3]),*offset([i-1 for i in b[3:]])))[1] for b in boxes])),
             'comAll':(9,(5,[struct.pack('>f',x) for x in (0.,(hi[1]-lo[1]+1)/2.,0.)]))})}
     taov = taov_root(root,model)

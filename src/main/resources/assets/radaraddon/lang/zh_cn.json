@@ -3667,6 +3667,7 @@
   "message.radaraddon.bread_aps.no_power": "电量不足：%s FE（开机需 %s FE）",
   "message.radaraddon.bread_aps.status": "电量 %s / %s FE，弹药 %s 发，%s",
   "message.radaraddon.bread_aps.ai_status": "AI 主动防御 · 冷却 %s tick · 原有弹药 %s · 原有电量 %s FE",
+  "message.radaraddon.bread_aps.sealed_status": "固定弹药 APS：剩余 %s / 4 发，冷却 %s tick，不能装填",
   "message.radaraddon.bread_aps.on": "开",
   "message.radaraddon.bread_aps.off": "关",
   "message.radaraddon.bread_aps.power_out": "电量耗尽，已关机",

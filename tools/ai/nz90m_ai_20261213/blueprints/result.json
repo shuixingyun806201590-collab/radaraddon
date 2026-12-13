@@ -1,0 +1,29 @@
+{
+  "commands": [
+    {
+      "command": [
+        "python",
+        "tools/ai/guards_blueprint.py",
+        "--check"
+      ],
+      "exit": 0
+    },
+    {
+      "command": [
+        "python",
+        "tools/ai/test_guards_blueprint.py"
+      ],
+      "exit": 0
+    }
+  ],
+  "negative_models": 2,
+  "original_fixture_bytes_unchanged": true,
+  "source_hashes": {
+    "tools/ai/guards_blueprint.py": "a6678be58724b21919ff4599a939ed64750a5d5ae136860e8a8a3741114ad52f",
+    "tools/ai/test_guards_blueprint.py": "a5a9a9ba7e9738abb97c26a9394023a05d420d4713f0a44357207e2857ee5fb8",
+    "src/main/resources/data/radaraddon/ground_blueprints/n90m.nbt": "d514e7f21edff01b8240eba8bf296eb177024fe7146da3a99f9bff53696b1b83",
+    "src/main/resources/data/radaraddon/ground_blueprints/z90m.nbt": "57993d355848de9cefdb1d9f6832248f31c69d2fbf583ba82874b57e6ac15ff2",
+    "src/main/resources/data/radaraddon/ai_schematics/radaraddon-n90m.nbt": "91ae2a8ddba3dfc0df592432467a0771ee4a6dbba002e55b212a26ae79bd3923",
+    "src/main/resources/data/radaraddon/ai_schematics/radaraddon-z90m.nbt": "873cfceff3194999f4785c7f4a03597c1cb67857a8433c25634265026eb83600"
+  }
+}

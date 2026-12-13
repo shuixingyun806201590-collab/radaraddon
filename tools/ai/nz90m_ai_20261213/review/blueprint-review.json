@@ -1,0 +1,125 @@
+{
+  "reviewer": "independent_review",
+  "scope": "offline blueprint resources only; gameplay not run",
+  "baselineRemote": "ed9a201e6e3e0a3ff41f6fea7c6690ade97a9681",
+  "baselineLocal": "4ad1744",
+  "commands": [
+    {
+      "command": [
+        "python",
+        "tools/ai/guards_blueprint.py",
+        "--check"
+      ],
+      "exit": 0,
+      "output": "n90m 222 original blocks, 222 packed, 8 glue regions\nz90m 150 original blocks, 150 packed, 0 glue regions\n"
+    },
+    {
+      "command": [
+        "python",
+        "tools/ai/test_guards_blueprint.py"
+      ],
+      "exit": 0,
+      "output": "N90M: 222 body cells; hidden controllers; core retained on hull; 8 original glue regions; weapons/NBT preserved; sealed APS 4; cbc metadata PASS\nZ90M: 150 body cells; hidden controllers; core retained on hull; 0 original glue regions; weapons/NBT preserved; sealed APS 4; rcws metadata PASS\n"
+    }
+  ],
+  "oldResourcesRejected": [
+    {
+      "model": "N90M",
+      "rejected": true,
+      "reason": "Visible AI blocks must move inside the existing hull cells"
+    },
+    {
+      "model": "Z90M",
+      "rejected": true,
+      "reason": "Visible AI blocks must move inside the existing hull cells"
+    }
+  ],
+  "interiorGeometry": [
+    {
+      "model": "n90m",
+      "internalCells": [
+        {
+          "position": [
+            0,
+            -1,
+            0
+          ],
+          "original": "railways:light_gray_flat_riveted_locometal",
+          "neighbours": {
+            "east": "railways:light_gray_flat_riveted_locometal",
+            "west": "railways:light_gray_flat_riveted_locometal",
+            "north": "railways:light_gray_flat_riveted_locometal",
+            "south": "railways:light_gray_flat_riveted_locometal",
+            "roof": "createbigcannons:steel_cannon_chamber",
+            "below": "railways:light_gray_flat_riveted_locometal"
+          }
+        },
+        {
+          "position": [
+            1,
+            -1,
+            0
+          ],
+          "original": "railways:light_gray_flat_riveted_locometal",
+          "neighbours": {
+            "east": "railways:light_gray_flat_riveted_locometal",
+            "west": "railways:light_gray_flat_riveted_locometal",
+            "north": "railways:light_gray_flat_riveted_locometal",
+            "south": "railways:light_gray_flat_riveted_locometal",
+            "roof": "createbigcannons:steel_cannon_chamber",
+            "below": "railways:light_gray_flat_riveted_locometal"
+          }
+        }
+      ]
+    },
+    {
+      "model": "z90m",
+      "internalCells": [
+        {
+          "position": [
+            -1,
+            -1,
+            0
+          ],
+          "original": "railways:light_gray_flat_riveted_locometal",
+          "neighbours": {
+            "east": "railways:light_gray_flat_riveted_locometal",
+            "west": "railways:light_gray_flat_riveted_locometal",
+            "north": "railways:light_gray_flat_riveted_locometal",
+            "south": "railways:light_gray_flat_riveted_locometal",
+            "roof": "railways:light_gray_flat_riveted_locometal",
+            "below": null
+          }
+        },
+        {
+          "position": [
+            0,
+            -1,
+            0
+          ],
+          "original": "railways:light_gray_flat_riveted_locometal",
+          "neighbours": {
+            "east": "railways:light_gray_flat_riveted_locometal",
+            "west": "railways:light_gray_flat_riveted_locometal",
+            "north": "railways:light_gray_flat_riveted_locometal",
+            "south": "taov_core:cannon_companion",
+            "roof": "railways:light_gray_flat_riveted_locometal",
+            "below": null
+          }
+        }
+      ]
+    }
+  ],
+  "sourceSha256": {
+    "tools/ai/guards_blueprint.py": "a6678be58724b21919ff4599a939ed64750a5d5ae136860e8a8a3741114ad52f",
+    "tools/ai/test_guards_blueprint.py": "a5a9a9ba7e9738abb97c26a9394023a05d420d4713f0a44357207e2857ee5fb8",
+    "tools/ai/fixtures/guards/N90M_.vschem": "70765013f19614c3b4c5765ae5a63e4637976353370058b7dd17e7a0b9f368b5",
+    "tools/ai/fixtures/guards/Z90M_.vschem": "9880942944ca2e84b5ca22486da986d444c64d4d23dc2a1503b6da9545582fec",
+    "tools/ai/fixtures/guards/manifest.json": "cc06029eb6ad576ceeccd415284fe930281c6cd65880592b39cc5004d017170e",
+    "src/main/resources/data/radaraddon/ground_blueprints/n90m.nbt": "d514e7f21edff01b8240eba8bf296eb177024fe7146da3a99f9bff53696b1b83",
+    "src/main/resources/data/radaraddon/ground_blueprints/z90m.nbt": "57993d355848de9cefdb1d9f6832248f31c69d2fbf583ba82874b57e6ac15ff2",
+    "src/main/resources/data/radaraddon/ai_schematics/radaraddon-n90m.nbt": "91ae2a8ddba3dfc0df592432467a0771ee4a6dbba002e55b212a26ae79bd3923",
+    "src/main/resources/data/radaraddon/ai_schematics/radaraddon-z90m.nbt": "873cfceff3194999f4785c7f4a03597c1cb67857a8433c25634265026eb83600"
+  },
+  "blockingFindings": []
+}

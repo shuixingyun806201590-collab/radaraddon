@@ -1,0 +1,4 @@
+Exception in thread "main" [16:35:58] [main/INFO]: [STDERR]: java.lang.AssertionError: armed guard with absent TAOV template must not fall back: n90m
+[16:35:58] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.body.GroundBodyChecks.check(GroundBodyChecks.java:25)
+[16:35:58] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.body.GroundBodyChecks.missingTemplate(GroundBodyChecks.java:81)
+[16:35:58] [main/INFO]: [STDERR]: 	at com.yourname.radaraddon.ai.ground.body.GroundBodyChecks.main(GroundBodyChecks.java:130)
