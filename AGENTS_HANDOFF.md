@@ -6,6 +6,7 @@
 ## 当前任务与范围
 - Codex 机械化首版 1b8907edb80a，campaign 17，F0D9BE21 已封存待退出换包，含 542704c8f。[卡](docs/ai/tasks/2026-12-13-mechanized.md)
 - Codex 枪榴弹兵 542704c8f，0080C491 已被合线版替代，campaign 16 [卡](docs/ai/tasks/2026-12-13-grenadier.md)
+- 【已合线/占用释放 MOTOR-ARTY】GPT b77c4cd2036e：12-13 12:40起、13:02:37完成（UTC+8），[PR49](https://github.com/shuixingyun806201590-collab/radaraddon/pull/49) → integrate-sead-dead-20261210，merge b82a573fbbe8 / 源码3dc824b11cb7。仅摩托化可叫原电台小口径HE一轮5发/80m，全服等待与在飞共用名额；14场景8186断言+生成227/API局部编译/独立审查过，9生产blob及合并树一致。[卡](docs/ai/tasks/2026-12-13-motor-artillery.md)。本轮无新jar/部署/实机结论；待原机reobf/seal及游戏验收。
 - 【已合线/占用释放 IFV8-COMBAT2】GPT d9965c3b6f9a：12-13 03:30起、03:49:29完成（UTC+8），[PR47](https://github.com/shuixingyun806201590-collab/radaraddon/pull/47) → integrate-sead-dead-20261210，merge 0be22ebf0721 / 源码 97bcb4ab967b。玩家FriendlySoldier实际索敌、同侧步兵阻线、4秒目视/2秒声音记忆、24m冲刺/64m内响声及原生掩体压制。385断言/22真MC+Forge局部API/独立审查过，66远端blob一致且合并树等于已测树。[卡](docs/ai/tasks/2026-12-13-ifv8.md)。本轮无新jar/部署/实机结论；待原机发行。ifv与专项范围释放。
 - Codex 摩托化独立测试指令 54115a855，海猴 E25EA060，实机待验 [卡](docs/ai/tasks/2026-12-13-motor-squad.md)
 - Codex 八轮车 TAOV 调色板 e4f9342d8 已部署 CBB4677E，移动测试待验 [任务卡](docs/ai/tasks/2026-12-13-ifv8.md)

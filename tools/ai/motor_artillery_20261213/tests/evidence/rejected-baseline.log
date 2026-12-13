@@ -1,0 +1,2 @@
+Exception in thread "main" java.lang.AssertionError: rejected addFreshEntity must report failure; old implementation falsely reported success
+	at CannonRejectedCheck.main(CannonRejectedCheck.java:21)

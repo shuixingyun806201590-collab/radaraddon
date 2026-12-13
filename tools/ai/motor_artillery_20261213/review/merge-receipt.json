@@ -1,0 +1,81 @@
+{
+  "completed_at": "2026-12-13 13:02:37 UTC+8",
+  "repository": "shuixingyun806201590-collab/radaraddon",
+  "base_branch": "integrate-sead-dead-20261210",
+  "feature_branch": "feat/motor-artillery-20261213",
+  "pull_request": 49,
+  "pull_request_url": "https://github.com/shuixingyun806201590-collab/radaraddon/pull/49",
+  "baseline": "1965b4b4192b3254ad567de08502cccd930126e3",
+  "reviewed_source": "3dc824b11cb7b3ecbb1ced6a590be42ee885885d",
+  "evidence_commit": "4dceb58ebcb2053cc64ca46a79b1abf1c902dcf8",
+  "reviewed_candidate": "2a33e9c0c4bea8b1feb6e34c915d9150357a1ccd",
+  "github_trial_merge": "358cbdda3f8975a08dc28daffe74efe5c3ae4dc2",
+  "trial_tree": "f81fb95337dee45e1557c917fc2cdda81755500b",
+  "merge_commit": "b82a573fbbe87db30988a856d3dee5a316a11a24",
+  "merge_tree": "f81fb95337dee45e1557c917fc2cdda81755500b",
+  "candidate_tree": "f81fb95337dee45e1557c917fc2cdda81755500b",
+  "all_trees_equal": true,
+  "merge_parents": [
+    "1965b4b4192b3254ad567de08502cccd930126e3",
+    "2a33e9c0c4bea8b1feb6e34c915d9150357a1ccd"
+  ],
+  "changed_files": 43,
+  "unexpected_files": [],
+  "deleted_files": [],
+  "production_blobs_verified": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/MotorArtillery.java",
+      "sha": "0a73ae979b050de67af335ab8ec0956e65fb52c1"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/MotorArtilleryData.java",
+      "sha": "a1c008ec0072f701b9b8732037cdec45c61d49d1"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/MotorArtilleryMission.java",
+      "sha": "294e8759ab22844e18e307d2acd41213922b00de"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/MotorArtilleryRound.java",
+      "sha": "72f6e4e8f01554b1d1ae049577390e8c5cc72db5"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SiegeGroup.java",
+      "sha": "7ea6018b9730e928000ab75657b986a04bc1bd1f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SiegeInfantry.java",
+      "sha": "ae3516bb6e4aba8c444afe932f6d0509a130c456"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierSquad.java",
+      "sha": "7efb20a4a2b74633573006369aa8aeb3def51361"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radionet/MiluStrikeOps.java",
+      "sha": "35c7d0ec2daa5e68dcc454882b406dd7d4f3074f"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/radionet/MiluStrikeCannon.java",
+      "sha": "256b3b45e80895b13b93b5547d0a281da239b167"
+    }
+  ],
+  "trial_tree_tests": {
+    "local_source_equal_to_merge": true,
+    "behavior_scenarios": 14,
+    "behavior_assertions": 8186,
+    "spawn_assertions": 227,
+    "failures": 0,
+    "baseline_rejected_insertion_exit": 1,
+    "baseline_failure_expected": true,
+    "engine_boundaries": "Explicit deterministic facades; not native edited CBC or world-save IO"
+  },
+  "release_status": {
+    "targeted_actual_mc_forge_api_compile": "PASS with documented Forge signature overlay and external-project/CBC boundaries",
+    "reobfJar": "BLOCKED: missing Gradle 8.1.1 cache, network unreachable",
+    "sealCores": "NOT RUN",
+    "jar_created": false,
+    "deployed": false,
+    "native_game_validation": "NOT RUN"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "scope": "Exact production SiegeInfantry.spawn method dynamic execution; 14 complete production classes with explicit engine/project boundaries; not native gameplay",
+  "compileExit": 0,
+  "behaviorExit": 0,
+  "productionUnchangedDuringRun": true,
+  "productionSources": {
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SiegeInfantry.java": "dbf5f5f4c5252cd539aa96bf6a8189e645060b2161fba78a85bc67854d171894",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/MotorArtillery.java": "1f9894afdda6310d26207165c64a751d95143d17dfd7aca11d2618501aed8b01",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/MotorArtilleryData.java": "64e4a976bc44f909062c06612450ca30abd0d2671f14958f1bd80dc32756c436",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/MotorArtilleryMission.java": "ccb189b187706662ae5c8598c3abf8d94aa4ce1d10a4547d78112d6c39ba3214",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/MotorArtilleryRound.java": "b53f643be7654b20c6b0a2290a5a2355eddb889583b9286226bcc92845034a04",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierSquad.java": "6b49f439fb82521b3109e1bd6c153999753800cf24d81900976020bb99403d50",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SiegeGroup.java": "d207e4ae8c6d2908c7d01c5d022992b79eca16687d9e8650340d86a1154cc98e",
+    "src/main/java/com/yourname/radaraddon/ai/ground/ChunkLineLoaded.java": "981acb0113fa4650d42320291b75fc45082fae68f4ac287305f1b306c3eec0c7",
+    "src/main/java/com/yourname/radaraddon/radionet/MiluStrikeOps.java": "6633932c37a3c039a2a1403d5a091a32b04530113ab1c254598157faab324afe",
+    "src/main/java/com/yourname/radaraddon/radionet/MiluStrikeCannon.java": "b36117ee8193832326699ae67e2ab0a766f6ad4cf681d1b12ffa5af5b6879e43",
+    "src/main/java/com/yourname/radaraddon/radionet/MiluStrikeJob.java": "f1ccdd7501d1806eb3a12f7dd97c80e37a2c9b76bd927c23b83e540dcda9b465",
+    "src/main/java/com/yourname/radaraddon/radionet/MiluStrikeAmmo.java": "ac3d1491f49f50c037dc9d04caaf8e866017e94399faa258b6f1f3de91f4738f",
+    "src/main/java/com/yourname/radaraddon/radionet/MiluStrikeCatalog.java": "994dfc80d705f6ca3fad4a30a886cb0bf53b73d587b1417fba5ba18fda13a9a0",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/MotorSquad.java": "850f7d6376b48ec30bead679d7ebf3eba1b6469493c8a1328c1f7b31ad409bd1",
+    "src/main/java/com/yourname/radaraddon/campaign/soldier/SoldierKind.java": "5e5299d6d2015b2e96936bb3a2713c4167895b729d56f7823b3595e7e92ff002"
+  },
+  "method": {
+    "source": "src/main/java/com/yourname/radaraddon/campaign/soldier/SiegeInfantry.java",
+    "declaration": "private static boolean spawn(ServerLevel l, CampaignSiegeInfantryOrder o, int kind, int squad, int i, int n, BlockPos at)",
+    "sha256": "9cf5ef57b12fb1e1a6676f851f5cebacc5f97eaa93972861c4fc6a9762ff9a29",
+    "bytes": 1596,
+    "rewritten": false
+  },
+  "surroundingClassBoundary": "SiegeInfantry SQUADS and unrelated query methods provided by tests/facades.py; only exact private spawn method is production",
+  "facadeDefinitionsSha256": "2dc2e5205c22f16484c12b70c5b118aaf6afb9f5d68eaa5b7dae91ff3abe52e4",
+  "spawnDriverSha256": "7ed9350191333fc6c1460007758c5bdb5b2e8f14f3b08cb958a8536bd6ab2c8f",
+  "nativeGame": "NOT_RUN"
+}
