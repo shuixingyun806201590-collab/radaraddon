@@ -45,7 +45,7 @@ public final class ThrownTurretEntity extends Entity implements IEntityAdditiona
     private void smoke(){
         long left=smokeUntil-level().getGameTime();
         if(left<=0 || left>600 || tickCount%(left>400?2:5)!=0)return;
-        var rng=getRandom();
+        var rng=level().random;
         double x=getX()+rng.nextGaussian()*.85,z=getZ()+rng.nextGaussian()*.85,y=getY()+1.35;
         var type=left>240&&rng.nextBoolean()?MianbaosModernwarfareModParticleTypes.SHELLRACKEXPLODEPRACTICLEBLACKSMALL:
                 MianbaosModernwarfareModParticleTypes.SHELLRACKEXPLODEPRACTICLEGRAY;
