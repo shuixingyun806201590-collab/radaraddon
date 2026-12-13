@@ -175,7 +175,7 @@ public final class SoldierBrainGoal extends Goal {
                     nextLook = l.getGameTime();
                     return false;
                 }
-                for (ServerPlayer p : l.players()) if (CampaignIntel.playerShip(p) == ship
+                for (ServerPlayer p : SoldierPlayers.of(l)) if (CampaignIntel.playerShip(p) == ship
                         && CampaignIntel.exempt(CampaignSavedData.get(l),p)) return false;
                 return aim != null && sees(l,s.getEyePosition(),aim,ship);
             } : () -> {
