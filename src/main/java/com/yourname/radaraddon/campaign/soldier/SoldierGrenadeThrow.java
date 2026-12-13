@@ -88,15 +88,17 @@ public final class SoldierGrenadeThrow {
                 if (body == thrower) continue; // native Projectile ignores its owner until it has left the owner's box
                 boolean protect = protectedBody(thrower, body);
                 AABB box = body.getBoundingBox().inflate((double) 0.3F);
-                var hit = box.clip(position, to);
+                Vec3 entityContact = box.contains(position) ? position : box.clip(position, to).orElse(null);
                 if (protect) {
                     Vec3 movement = prediction(body, tick);
                     // Current and swept next positions: a friendly crossing the arc cancels the throw.
-                    if (box.expandTowards(movement).inflate(0.2).clip(position, to).isPresent()) return null;
+                    AABB swept = box.expandTowards(movement).inflate(0.2);
+                    // AABB.clip only reports an entering face. A segment already inside the swept body is unsafe too.
+                    if (swept.contains(position) || swept.clip(position, to).isPresent()) return null;
                 }
-                if (hit.isPresent() && position.distanceToSqr(hit.get()) < nearest) {
+                if (entityContact != null && position.distanceToSqr(entityContact) < nearest) {
                     if (protect) return null;
-                    contact = hit.get();
+                    contact = entityContact;
                     nearest = position.distanceToSqr(contact);
                 }
             }

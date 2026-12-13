@@ -16,8 +16,8 @@ public final class SoldierGrenadeWorld {
     private SoldierGrenadeWorld() {}
 
     public static boolean finite(Vec3 p) {
-        return p != null && Double.isFinite(p.x) && Double.isFinite(p.y) && Double.isFinite(p.z)
-                && Math.abs(p.x) < 29_999_984 && Math.abs(p.z) < 29_999_984;
+        // Infantry world coordinates deliberately stop before VS's 2.8e7 shipyard storage area (TK-004).
+        return p != null && Double.isFinite(p.y) && SoldierWhere.inWorld(p.x, p.z);
     }
 
     /** Every column touched by this padded segment must already exist. Never requests a chunk or a ticket. */
