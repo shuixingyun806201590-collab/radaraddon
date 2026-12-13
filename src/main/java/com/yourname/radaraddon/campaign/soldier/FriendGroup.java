@@ -102,32 +102,63 @@ public final class FriendGroup implements SoldierGroup {
         return v == null ? Collections.emptyList() : Collections.unmodifiableList(v);
     }
 
-    static int countAll() {
+    static int countAll() { return count(null, false); }
+    static int countOwner(UUID owner) { return count(owner, false); }
+
+    private static int count(UUID group, boolean para) {
         int n = 0;
-        for (Map<UUID, List<FriendlySoldier>> m : REG.values()) for (List<FriendlySoldier> v : m.values()) if (!v.isEmpty() && v.get(0).postGroup == null) n += v.size();
+        for (var byOwner : REG.values()) for (var entry : byOwner.entrySet()) {
+            if (group != null && !group.equals(entry.getKey())) continue;
+            for (FriendlySoldier member : entry.getValue())
+                if (member.paratrooper() == para && (group != null || member.postGroup == null)) n++;
+        }
         return n;
     }
 
-    static int countOwner(UUID owner) {
-        int n = 0;
-        for (Map<UUID, List<FriendlySoldier>> m : REG.values()) { List<FriendlySoldier> v = m.get(owner); if (v != null) n += v.size(); }
-        return n;
+    public static int paraRoom(UUID owner) {
+        return Math.max(0, Math.min(FriendRules.PARA_OWNER-count(owner,true), FriendRules.PARA_ALL-count(null,true)));
+    }
+
+    /** Called only after a player's parachute landing and rally. Never remove a jumper on failed admission. */
+    public static boolean enlist(com.yourname.radaraddon.para.ParatrooperEntity jumper) {
+        UUID owner = jumper.owner();
+        if (owner == null || !jumper.isAlive() || !(jumper.level() instanceof ServerLevel l)
+                || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(l)
+                || SoldierContent.FRIENDLY == null || paraRoom(owner) == 0) return false;
+        FriendlySoldier s = SoldierContent.FRIENDLY.create(l);
+        if (s == null) return false;
+        s.owner = owner;
+        s.markParatrooper();
+        s.setKind(SoldierKind.RIFLE);
+        s.moveTo(jumper.getX(), jumper.getY(), jumper.getZ(), jumper.getYRot(), jumper.getXRot());
+        s.yBodyRot = jumper.yBodyRot;
+        s.yHeadRot = jumper.yHeadRot;
+        s.setCustomName(jumper.getCustomName());
+        s.setCustomNameVisible(jumper.isCustomNameVisible());
+        s.setHealth(s.getMaxHealth() * (jumper.getHealth()/jumper.getMaxHealth()));
+        s.resetOrder(jumper.paraState() == com.yourname.radaraddon.para.ParatrooperEntity.FOLLOW);
+        if (!l.addFreshEntity(s)) return false;
+        if (s.squadData == null) { s.discard(); return false; }
+        jumper.discard();
+        return true;
     }
 
     /** A soldier added to a live level: registered; over the limits it stays idle, else it takes a squad slot. */
     static void join(FriendlySoldier s) {
         if (s.owner == null || !(s.level() instanceof ServerLevel l)) return;
-        int own = countOwner(s.groupId()), all = s.postGroup == null ? countAll() : 0;
+        boolean para = s.paratrooper();
+        int own = count(s.groupId(), para), all = s.postGroup == null ? count(null, para) : 0;
         REG.computeIfAbsent(l, k -> new LinkedHashMap<>()).computeIfAbsent(s.groupId(), k -> new ArrayList<>()).add(s);
-        if (own >= PER_OWNER || all >= ALL) {
+        if (FriendRules.full(para, own, all)) {
             s.idle = true;
-            RadarAddonMod.LOGGER.info("[Soldier] friendly soldier {} of {} idle: over the limit ({} of {}, {} of {} in all)", s.getId(), s.owner, own, PER_OWNER, all, ALL);
+            RadarAddonMod.LOGGER.info("[Soldier] friendly soldier {} of {} idle: over the limit ({} of {}, {} of {} in all)", s.getId(), s.owner, own, para ? FriendRules.PARA_OWNER : PER_OWNER, all, para ? FriendRules.PARA_ALL : ALL);
             return;
         }
         s.idle = false;
         List<FriendlySoldier[]> squads = SLOTS.computeIfAbsent(l, k -> new LinkedHashMap<>()).computeIfAbsent(s.groupId(), k -> new ArrayList<>());
         boolean mg = s.kind() == SoldierKind.LMG;
         for (FriendlySoldier[] q : squads) {
+            if (java.util.Arrays.stream(q).anyMatch(member -> member != null && member.paratrooper() != para)) continue;
             int m = FriendRules.slot(taken(q), mg);
             if (m >= 0) { place(s, q, m); return; }
         }

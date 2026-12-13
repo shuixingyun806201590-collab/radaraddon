@@ -79,6 +79,13 @@ public class Pc7Harness {
     ok(bad == 0 && n == 3584, "A1 the same as the player's rules on " + n + " cases (" + bad + " differ " + first + ")");
     // A2
     final int FA = NpcJumpRules.FALL, D = NpcJumpRules.DISARM, O = NpcJumpRules.OPEN;
+    ok(NpcJumpRules.falling(true,false,false,false,true,12,100,1,true,true)==O
+       && NpcJumpRules.falling(true,false,false,false,true,11.99,80.1,1,true,true)==FA
+       && NpcJumpRules.falling(true,false,false,false,true,1,80,1,true,true)==O
+       && NpcJumpRules.falling(true,false,false,false,true,12,80,1,true,false)==FA
+       && NpcJumpRules.falling(true,false,false,false,true,12,80,1,false,true)==FA
+       && NpcJumpRules.falling(true,true,false,false,true,12,80,1,true,true)==D
+       && NpcJumpRules.probeRange(true,1)>=80, "player trooper early opening and disarm");
     ok(NpcJumpRules.falling(false, false, false, false, true, 60, 1e9, 2, true) == D && NpcJumpRules.falling(true, true, false, false, true, 60, 1e9, 2, true) == D
        && NpcJumpRules.falling(true, false, true, false, true, 60, 1e9, 2, true) == D && NpcJumpRules.falling(true, false, false, true, true, 60, 1e9, 2, true) == D
        && NpcJumpRules.falling(true, false, false, false, false, 60, 1e9, 2, true) == D, "A2 another level / riding / ground / fluid / pack off: disarmed");

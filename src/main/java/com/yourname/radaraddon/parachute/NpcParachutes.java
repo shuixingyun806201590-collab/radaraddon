@@ -370,9 +370,10 @@ public final class NpcParachutes {
 	static void tickFall(LivingEntity mob, StaticLineFall f, ServerLevel level) {
 		double y = mob.getY(), speed = Math.max(0.0, f.lastY - y), drop = f.exitY - y;
 		f.lastY = y;
-		double ground = StaticLineHooks.groundBelow(level, mob.position(), StaticLineMath.safeHeight(speed) + 4.0);
+		boolean trooper = mob instanceof com.yourname.radaraddon.para.ParatrooperEntity;
+        double ground = StaticLineHooks.groundBelow(level, mob.position(), NpcJumpRules.probeRange(trooper, speed));
 		int act = NpcJumpRules.falling(f.dim.equals(level.dimension()), mob.isPassenger(), mob.onGround(), mob.isInWater() || mob.isInLava(),
-				ParachutePacks.worn(mob), drop, ground, speed, ParachuteItem.canDeploy(mob));
+				ParachutePacks.worn(mob), drop, ground, speed, ParachuteItem.canDeploy(mob), trooper);
 		if (act == NpcJumpRules.DISARM) {
 			ARMED.remove(mob.getUUID());
 			clearTag(mob);
