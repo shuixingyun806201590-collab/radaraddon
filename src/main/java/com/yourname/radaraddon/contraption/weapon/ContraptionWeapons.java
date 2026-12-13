@@ -56,30 +56,34 @@ public final class ContraptionWeapons {
             && !c.getClass().getName().equals("com.yourname.radaraddon.turret.TurretContraption");
     }
     private static WeaponLayout layout(AbstractContraptionEntity entity) {
-        WeaponLayout result=LAYOUTS.get(entity);
-        if(result==null) {
-            result=new WeaponLayout(); LAYOUTS.put(entity,result);
-        }
-        Contraption c=entity.getContraption();
-        if(result.invalid || result.identity!=System.identityHashCode(c) || result.size!=c.getBlocks().size()) {
-            result.invalid=false; result.identity=System.identityHashCode(c); result.size=c.getBlocks().size();
-            result.devices.clear();
-            result.panels=false;
-            for(var entry:c.getBlocks().entrySet()) {
-                if(supported(entry.getValue().state())) result.devices.add(entry.getKey().immutable());
-                if(entry.getValue().state().getBlock() instanceof com.yourname.radaraddon.bread.block.SingleUsePanel) result.panels=true;
+        WeaponLayout result=LAYOUTS.computeIfAbsent(entity, ignored -> new WeaponLayout());
+        synchronized(result) {
+            Contraption c=entity.getContraption();
+            int identity=System.identityHashCode(c), size=c.getBlocks().size();
+            if(result.invalid || result.identity!=identity || result.size!=size) {
+                List<BlockPos> next=new ArrayList<>();
+                boolean panels=false;
+                for(var entry:c.getBlocks().entrySet()) {
+                    if(supported(entry.getValue().state())) next.add(entry.getKey().immutable());
+                    if(entry.getValue().state().getBlock() instanceof com.yourname.radaraddon.bread.block.SingleUsePanel) panels=true;
+                }
+                result.cells.keySet().removeIf(local->!c.getBlocks().containsKey(local));
+                result.devices=List.copyOf(next);
+                result.panels=panels;
+                result.identity=identity;
+                result.size=size;
+                result.invalid=false;
             }
-            result.cells.keySet().removeIf(local->!c.getBlocks().containsKey(local));
-        }
-        if(!result.indexed && (!result.devices.isEmpty() || result.panels)) {
-            result.indexed=true;
-            LEVELS.computeIfAbsent(entity.level(),l->new CopyOnWriteArrayList<>()).add(new WeakReference<>(entity));
+            if(!result.indexed && (!result.devices.isEmpty() || result.panels)) {
+                LEVELS.computeIfAbsent(entity.level(),l->new CopyOnWriteArrayList<>()).add(new WeakReference<>(entity));
+                result.indexed=true;
+            }
         }
         return result;
     }
     public static void admit(AbstractContraptionEntity entity) {
         if(!usable(entity))return;
-        for(BlockPos local:List.copyOf(layout(entity).devices))load(entity,local,true);
+        for(BlockPos local:layout(entity).devices)load(entity,local,true);
     }
     static Object motherShip(AbstractContraptionEntity entity) {
         if(!usable(entity))return null;
@@ -99,7 +103,7 @@ public final class ContraptionWeapons {
         return value.motherShipId==Long.MIN_VALUE || ship!=null;
     }
     public static void invalidate(AbstractContraptionEntity entity) {
-        WeaponLayout layout=LAYOUTS.get(entity); if(layout!=null) layout.invalid=true;
+        WeaponLayout layout=LAYOUTS.get(entity); if(layout!=null) synchronized(layout) { layout.invalid=true; }
     }
     public static WeaponMount at(AbstractContraptionEntity entity,BlockPos local) {
         if(!usable(entity)||local==null) return null;
@@ -194,7 +198,7 @@ public final class ContraptionWeapons {
         list.removeIf(ref->{AbstractContraptionEntity e=ref.get();return !usable(e)||e.level()!=level;});
         for(var ref:List.copyOf(list)) {
             AbstractContraptionEntity e=ref.get(); if(!usable(e)||!frameReady(e)) continue;
-            for(BlockPos pos:List.copyOf(layout(e).devices)) { WeaponMount m=at(e,pos);if(m!=null)result.add(m); }
+            for(BlockPos pos:layout(e).devices) { WeaponMount m=at(e,pos);if(m!=null)result.add(m); }
         }
         return result;
     }
@@ -302,7 +306,7 @@ public final class ContraptionWeapons {
     public static void tick(AbstractContraptionEntity entity) {
         if(!usable(entity)||!frameReady(entity)) return;
         WeaponLayout layout=layout(entity); long now=entity.level().getGameTime();
-        for(BlockPos local:List.copyOf(layout.devices)) {
+        for(BlockPos local:layout.devices) {
             WeaponMount m=at(entity,local); if(m==null)continue;
             WeaponCell cell=layout.cells.get(local);
             if(cell.lastTick==now)continue; cell.lastTick=now;
@@ -349,7 +353,7 @@ public final class ContraptionWeapons {
     }
     public static void track(AbstractContraptionEntity entity,ServerPlayer player) {
         if(!usable(entity))return;
-        for(BlockPos local:List.copyOf(layout(entity).devices)){WeaponMount m=at(entity,local);if(m!=null)sync(m,player);}
+        for(BlockPos local:layout(entity).devices){WeaponMount m=at(entity,local);if(m!=null)sync(m,player);}
     }
     public static void apply(Level level,WeaponSnapshot snapshot) {
         if(level==null || !level.isClientSide || !VsPhysics.isLiveLevel(level))return;
