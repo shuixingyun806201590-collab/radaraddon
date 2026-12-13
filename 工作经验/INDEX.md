@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- `RPG打中无特效 爆反只消失 APS有弹空模型 VMOD蓝图`→[命中反馈与弹药外观恢复](lessons/rpg-aps-feedback.md)；源码/台架/API已验，实机待验
 - [TAOV 蓝图错位](lessons/taov-palette.md)
 - 土墙/洞口/河湖/泡水→[地表水系](lessons/continent-surface-hydrology-v3.md)
 - `云影 时间回退`→[天气云影](lessons/weather-rain-thunder-scope.md)

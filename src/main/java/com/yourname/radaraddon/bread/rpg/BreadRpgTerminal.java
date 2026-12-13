@@ -1,6 +1,6 @@
 package com.yourname.radaraddon.bread.rpg;
 
-import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
@@ -13,6 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
+import com.yourname.radaraddon.bread.fx.BreadCombatEffects;
 import com.yourname.radaraddon.destruction.BlastWorldPoint;
 
 /**
@@ -42,6 +43,8 @@ public final class BreadRpgTerminal {
 		if (hit != null && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
                 && com.yourname.radaraddon.bread.block.SingleUsePanel.consume(level, hit.getBlockPos())) {
             rocket.discard();
+            // The panel absorbs the damaging terminal, not its visible/audible impact.
+            effects(level, at);
             return null;
         }
         return at;
@@ -71,17 +74,17 @@ public final class BreadRpgTerminal {
 	}
 
 	public static void effects(ServerLevel level, Vec3 at) {
-		BlockPos pos = BlockPos.containing(at);
-		play(level, pos, "new_rocket_explode", 6.0F);
-		play(level, pos, "explode_far_sound", 24.0F);
-		level.sendParticles(MianbaosModernwarfareModParticleTypes.EXPLOSIONSMALL.get(), at.x, at.y, at.z, 24, 0.6, 0.6, 0.6, 0.05);
-		level.sendParticles(MianbaosModernwarfareModParticleTypes.SHRAPNELTRAILPARTICLE_2.get(), at.x, at.y, at.z, 20, 0.3, 0.3, 0.3, 0.6);
+		play(level, at, "new_rocket_explode", 6.0F);
+		play(level, at, "explode_far_sound", 24.0F);
+		BreadCombatEffects.particles(level, ParticleTypes.FLASH, at, 1, 0, 0, 0, 0);
+		BreadCombatEffects.particles(level, MianbaosModernwarfareModParticleTypes.EXPLOSIONSMALL.get(), at, 24, 0.6, 0.6, 0.6, 0.05);
+		BreadCombatEffects.particles(level, MianbaosModernwarfareModParticleTypes.SHRAPNELTRAILPARTICLE_2.get(), at, 20, 0.3, 0.3, 0.3, 0.6);
 	}
 
-	private static void play(ServerLevel level, BlockPos pos, String id, float volume) {
+	private static void play(ServerLevel level, Vec3 at, String id, float volume) {
 		SoundEvent sound = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("radaraddon", id));
 		if (sound != null) {
-			level.playSound(null, pos, sound, SoundSource.NEUTRAL, volume, 0.85F + level.random.nextFloat() * 0.2F);
+			BreadCombatEffects.sound(level, sound, SoundSource.NEUTRAL, at, volume, 0.85F + level.random.nextFloat() * 0.2F);
 		}
 	}
 }

@@ -1,0 +1,4 @@
+Exception in thread "main" java.lang.AssertionError: ERA absorption must retain cosmetic impact feedback
+	at com.yourname.radaraddon.bread.fx.FeedbackChecks.check(FeedbackChecks.java:35)
+	at com.yourname.radaraddon.bread.fx.FeedbackChecks.era(FeedbackChecks.java:146)
+	at com.yourname.radaraddon.bread.fx.FeedbackChecks.main(FeedbackChecks.java:189)

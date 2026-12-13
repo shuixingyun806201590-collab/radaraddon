@@ -1,0 +1,30 @@
+{
+  "boundary": "Deterministic engine, NBT container helper and Create binding facades. Complete production APS BE/device/AI lease and actual RadarFeBuffer; launcher ticker extracted verbatim. No native game or VMOD .vschem execution.",
+  "sourceSha256": {
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsBlockEntity.java": "1cedede1215b830d4118c25d38434127f496b46f4dd74e732fcbd768ea8e15f6",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsContraptionDevice.java": "aa7b6aef8a78b3450c53f1e5fe5891d2525e324e15a56ee12cf2bda2f783b88d",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsRules.java": "bc002a1894bbb083d0fe5de8827ba361a80a860aa7c0764970f9912feb1b82bb",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsPower.java": "ec3f71bedc1b978b0ed02d6d69dd757941c7285b0b5d1ded4a6b2482d4a20d73",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsColor.java": "c009e1d0ab161b9b10bafc467702c4e1b8da0cf29afcb28a1609d81560a6e6a1",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsKind.java": "33ed734835f10afb9cdc632ed0fbbca0d6f9669aca7a345ce0a557ea0233894c",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankAps.java": "6548c8ef0486c4d9ab30130fc530ab247c951acf08c4b032a7dd309016867cb4",
+    "src/main/java/com/yourname/radaraddon/ai/ground/secondary/GroundTankApsLease.java": "9ec419991b5c1c6bf95e47d7b3d3101f1798df5ad7ef0ba586f96768b170bf05",
+    "src/main/java/com/yourname/radaraddon/energy/RadarFeBuffer.java": "5084b7042fbb1d037ce7d97d368b29139a64621f3a3b03810fc94bea8cd262fa",
+    "src/main/java/com/yourname/radaraddon/bread/hardkill/BreadApsLauncherBlock.java": "a57aa5581c9eff9db8e494ae8bc9d65a7f2fb64e50b2b0eb45f0fb3969248607"
+  },
+  "cases": {
+    "current": {
+      "compileExit": 0,
+      "runExit": 0,
+      "log": "PASS real FE load does not dirty inventory as a side effect\nPASS VMOD register-onLoad then delayed Items load across six launchers\nPASS load before world attachment and client packet/state correction\nPASS missing container NBT never creates ammo from a full-looking palette\nPASS captured off launcher reconciles late NBT without world-local writes\nPASS settled world launcher adds no repeated scans or packets\nPASS detached old instance and fake world have no state write authority\nPASS AI virtual tubes remain lease-owned and never enter saved Items\nApsStateChecks scenarios=8 assertions=198 failures=0\n"
+    },
+    "baseline": {
+      "compileExit": 0,
+      "runExit": 1,
+      "log": "PASS real FE load does not dirty inventory as a side effect\nException in thread \"main\" java.lang.AssertionError: post-NBT next tick repairs appearance count\n\tat com.yourname.radaraddon.bread.hardkill.ApsStateChecks.check(ApsStateChecks.java:20)\n\tat com.yourname.radaraddon.bread.hardkill.ApsStateChecks.lambda$main$2(ApsStateChecks.java:63)\n\tat com.yourname.radaraddon.bread.hardkill.ApsStateChecks.scenario(ApsStateChecks.java:24)\n\tat com.yourname.radaraddon.bread.hardkill.ApsStateChecks.main(ApsStateChecks.java:56)\n"
+    }
+  },
+  "baselineRef": "b673103",
+  "baselineDetected": true,
+  "sourceUnchangedDuringTest": true
+}

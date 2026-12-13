@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- 【源码已合线/占用释放 RPG-APS-FEEDBACK】GPT c4c02b9f52ff：12-13 15:06:35登记、15:24:20合线收尾（UTC+8）；[PR52](https://github.com/shuixingyun806201590-collab/radaraddon/pull/52) → integrate-sead-dead-20261210，merge70a3ddefa270 / 源码25f5f03e5234。RPG/ERA/APS声光与APS蓝图弹药外观，6生产类独立复审、198+80专项/10原生包/API通过；66路径与合并完整树一致，保留最新履带/近卫坦克师/炮塔dirty命名。整包Gradle下载阻塞，无本轮jar/部署/实机结论。[任务卡](docs/ai/tasks/2026-12-13-rpg-aps-feedback.md)。
 - 【已合线/占用释放 TURRET-WEAPONS】GPT b77c4cd2036e 12-13 13:16起，3e5a295bcf60 14:21接续、14:28:43合线（UTC+8）。[PR50](https://github.com/shuixingyun806201590-collab/radaraddon/pull/50) → integrate-sead-dead-20261210，merge52969e985bfc / 生产99244a52c0e0；五项返修独立复审、325路径/93生产blob及合并完整树一致。Create/TAOV桥、HMG/APS、green、UR77、坦克AI三武器/CD补弹/APS常开见[卡](docs/ai/tasks/2026-12-13-turret-weapons.md)。保留机械化/IFV/炮援/步兵，施工范围释放。整包reobf/seal受环境阻塞，无新jar/部署/实机结论，待原机发行验收。
 - 【源码已合入 INF-GRENADE；发行/实机待验】GPT 94e4cc9cb643：2026-12-13 13:45:37 开始，2026-12-13 14:09:15 源码收尾（UTC+8）；步兵手榴弹含完整动画，PR #51 → 8723007515d3。独立源码审查、规则与真实API检查通过；完整打包卡在Gradle下载，无新jar/部署。原机游戏验收待办，施工占用已释放。[任务卡](docs/ai/tasks/2026-12-13-infantry-grenades.md)。
 - Codex 近卫坦克师移动版 84c326dfd，海猴 6A55E16B，N90M_/Z90M_ TAOV 驾驶与驻防；实机待验。[卡](docs/ai/tasks/2026-12-13-mechanized.md)

@@ -1,0 +1,133 @@
+{
+  "baseline": "ab8e07bf7db3ecbc24d4021ddbc3eb640ffa4494",
+  "variants": 176,
+  "modelRefs": [
+    "radaraddon:block/bread_aps/t1_green_r0",
+    "radaraddon:block/bread_aps/t1_green_r1",
+    "radaraddon:block/bread_aps/t1_green_r2",
+    "radaraddon:block/bread_aps/t1_green_r1_on",
+    "radaraddon:block/bread_aps/t1_green_r2_on",
+    "radaraddon:block/bread_aps/t1_sand_r0",
+    "radaraddon:block/bread_aps/t1_sand_r1",
+    "radaraddon:block/bread_aps/t1_sand_r2",
+    "radaraddon:block/bread_aps/t1_sand_r1_on",
+    "radaraddon:block/bread_aps/t1_sand_r2_on",
+    "radaraddon:block/bread_aps/t2_green_r0",
+    "radaraddon:block/bread_aps/t2_green_r1",
+    "radaraddon:block/bread_aps/t2_green_r2",
+    "radaraddon:block/bread_aps/t2_green_r3",
+    "radaraddon:block/bread_aps/t2_green_r4",
+    "radaraddon:block/bread_aps/t2_green_r1_on",
+    "radaraddon:block/bread_aps/t2_green_r2_on",
+    "radaraddon:block/bread_aps/t2_green_r3_on",
+    "radaraddon:block/bread_aps/t2_green_r4_on",
+    "radaraddon:block/bread_aps/t2_sand_r0",
+    "radaraddon:block/bread_aps/t2_sand_r1",
+    "radaraddon:block/bread_aps/t2_sand_r2",
+    "radaraddon:block/bread_aps/t2_sand_r3",
+    "radaraddon:block/bread_aps/t2_sand_r4",
+    "radaraddon:block/bread_aps/t2_sand_r1_on",
+    "radaraddon:block/bread_aps/t2_sand_r2_on",
+    "radaraddon:block/bread_aps/t2_sand_r3_on",
+    "radaraddon:block/bread_aps/t2_sand_r4_on",
+    "radaraddon:block/bread_aps/t3_green_r0",
+    "radaraddon:block/bread_aps/t3_green_r1",
+    "radaraddon:block/bread_aps/t3_green_r2",
+    "radaraddon:block/bread_aps/t3_green_r1_on",
+    "radaraddon:block/bread_aps/t3_green_r2_on",
+    "radaraddon:block/bread_aps/t3_sand_r0",
+    "radaraddon:block/bread_aps/t3_sand_r1",
+    "radaraddon:block/bread_aps/t3_sand_r2",
+    "radaraddon:block/bread_aps/t3_sand_r1_on",
+    "radaraddon:block/bread_aps/t3_sand_r2_on"
+  ],
+  "errors": [],
+  "states": [
+    {
+      "path": "src/main/resources/assets/radaraddon/blockstates/aps_type_1_green.json",
+      "sha": "c451ba5f0b81e65c1e2c07d04b929bb9c2b6cab4",
+      "variants": 24
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/blockstates/aps_type_1_sand.json",
+      "sha": "070da34436dd91c716463ee375d56f9976d0de5e",
+      "variants": 24
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/blockstates/aps_type_2_green.json",
+      "sha": "1df5b153785d80f317e4abbe102065966d1f8a2f",
+      "variants": 40
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/blockstates/aps_type_2_sand.json",
+      "sha": "9d342f7ce301e80987e1b3798cec81fee2c47b26",
+      "variants": 40
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/blockstates/aps_type_3_green.json",
+      "sha": "8365f594d68f3ea1a0ed0830cba95370edf8bb9c",
+      "variants": 24
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/blockstates/aps_type_3_sand.json",
+      "sha": "f192585d6b40707d83d91bc1632a697cdd032d3f",
+      "variants": 24
+    }
+  ],
+  "sounds": [
+    {
+      "event": "new_rocket_explode",
+      "files": [
+        {
+          "path": "xin_huo_jian_dan_bao_zha_.ogg",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "event": "explode_far_sound",
+      "files": [
+        {
+          "path": "yuan_chu_bao_zha_.ogg",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "event": "smokeexplode",
+      "files": [
+        {
+          "path": "yan_wu_dan_bao_zha_.ogg",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "event": "aps_fire",
+      "files": [
+        {
+          "path": "apsfa_she_.ogg",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "event": "aps_on",
+      "files": [
+        {
+          "path": "apsqi_dong_.ogg",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "event": "aps_off",
+      "files": [
+        {
+          "path": "apsguan_bi_.ogg",
+          "exists": true
+        }
+      ]
+    }
+  ]
+}
