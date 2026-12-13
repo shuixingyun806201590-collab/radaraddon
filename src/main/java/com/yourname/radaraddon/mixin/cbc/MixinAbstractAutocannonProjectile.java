@@ -53,6 +53,12 @@ public abstract class MixinAbstractAutocannonProjectile {
     ) {
         if (state == null || blockHitResult == null) return;
         AbstractAutocannonProjectile self = (AbstractAutocannonProjectile) (Object) this;
+        if (!self.level().isClientSide && radar$consumePanel(state, self.level(), blockHitResult.getBlockPos())) {
+            com.yourname.radaraddon.munitions.WeaponFxGate.leaveOurFx(self);
+            cir.setReturnValue(new AbstractCannonProjectile.ImpactResult(
+                    AbstractCannonProjectile.ImpactResult.KinematicOutcome.STOP, true));
+            return;
+        }
         // 战役节点部件：按弹速扣血、记功，弹停下；不进 CBC partial 破块（攒满会抹掉部件方块，整件秒杀且没人记功）。
         if (!self.level().isClientSide && radar$campaignKinetic(self, blockHitResult.getBlockPos(), false)) {
             com.yourname.radaraddon.munitions.WeaponFxGate.leaveOurFx(self); // cancelling here skips the RETURN hook
@@ -159,6 +165,19 @@ public abstract class MixinAbstractAutocannonProjectile {
         try {
             return Boolean.TRUE.equals(m.invoke(null, self, pos, big));
         } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private static boolean radar$consumePanel(BlockState state, net.minecraft.world.level.Level level, BlockPos pos) {
+        Class<?> type = state.getBlock().getClass();
+        if (!type.getName().equals("com.yourname.radaraddon.bread.block.SingleUsePanel")) return false;
+        try {
+            return Boolean.TRUE.equals(type.getMethod("consume", net.minecraft.world.level.Level.class, BlockPos.class)
+                    .invoke(null, level, pos));
+        } catch (ReflectiveOperationException ex) {
+            com.mojang.logging.LogUtils.getLogger().warn("Panel callback failed at {}", pos, ex);
             return false;
         }
     }

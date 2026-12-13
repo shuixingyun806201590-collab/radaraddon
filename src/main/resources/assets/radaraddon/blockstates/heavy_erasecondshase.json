@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/heavy_erasecondshase"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/heavy_erasecondshase",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/heavy_erasecondshase",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/heavy_erasecondshase",
+      "y": 270
+    }
+  }
+}

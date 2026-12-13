@@ -272,6 +272,7 @@ public final class RadarAddonCreativeTabs {
 
 	/** BREAD-B1: the generated shape-only bread blocks, in the jar's order (colour families stay together). */
 	private static void fillBreadStatic(CreativeModeTab.Output out, Set<Item> seen) {
+		for (var item : com.yourname.radaraddon.bread.init.BreadPanels.items()) add(out, seen, item);
 		for (RegistryObject<Item> item : com.yourname.radaraddon.bread.init.BreadStaticBlocks.ITEMS) {
 			add(out, seen, item);
 		}

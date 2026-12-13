@@ -75,7 +75,7 @@ public final class CreativeSubTabRules {
 		rule(CreativeSubTab.SHIPYARD, "shipyard", "recycle", "slide_rail", "fueler", "^naval_core",
 				"^naval_corner", "^naval_edge", "^naval_panel", "airdrop_crate", "supply_pallet");
 		rule(CreativeSubTab.ARMOR, "armour", "armor", "^nera", "sandbag", "hatch", "^aps", "#aps", "second_ap_s", "third_ap_s", "ap_sammo", "spaced",
-				"reactive", "heavy_er", "heavey_er", "medium_er", "#era", "laserpressing");
+				"reactive", "light_era", "heavy_er", "heavey_er", "medium_er", "#era", "laserpressing");
 		rule(CreativeSubTab.GUNS, "cannon", "barrel", "breech", "rcws", "ciws", "turret", "scope", "autoloader",
 				"#gun", "machinegun", "lance", "weapon_station");
 		rule(CreativeSubTab.SENSORS, "radar", "antenna", "sonar", "#esm", "warning", "#ew", "electrooptical",
@@ -128,7 +128,7 @@ public final class CreativeSubTabRules {
 		section(CreativeSubTab.SHIPYARD, "hull", "^naval_");
 		section(CreativeSubTab.SHIPYARD, "facility", "company_hall", "industry_gate", "recycle", "slide_rail");
 		section(CreativeSubTab.SHIPYARD, "logistics", "crate", "pallet", "magazine", "fueler", "route", "adventure", "roster");
-		section(CreativeSubTab.ARMOR, "era", "#era", "heavy_er", "heavey_er", "medium_er");
+		section(CreativeSubTab.ARMOR, "era", "#era", "light_era", "heavy_er", "heavey_er", "medium_er");
 		section(CreativeSubTab.ARMOR, "aps", "^aps", "#aps", "second_ap_s", "third_ap_s", "ap_sammo", "laserpressing");
 		section(CreativeSubTab.ARMOR, "works", "sandbag", "torpedo_net");
 		section(CreativeSubTab.ARMOR, "hatch", "hatch");

@@ -39,7 +39,12 @@ public final class BreadRpgTerminal {
 			rocket.discard();
 			return null;
 		}
-		return at;
+		if (hit != null && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                && com.yourname.radaraddon.bread.block.SingleUsePanel.consume(level, hit.getBlockPos())) {
+            rocket.discard();
+            return null;
+        }
+        return at;
 	}
 
 	/** World-space burst point: the hit point (shipyard or world) moved to world, else the rocket's own position. */
