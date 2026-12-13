@@ -24,6 +24,10 @@ public interface GroundIfvTargetProvider {
     /** Resolve current ownership/identity from the integration's index. Return null after removal, pooling or ownership loss. */
     GroundIfvTargetRef resolve(ServerLevel level, String key);
 
-    /** Optional ownership of the firing hull, for a future player-owned IFV. Null means this provider has no claim. */
+    /** Campaign support only. Ids and incarnation keys come from the campaign roster, never ambient hulls. */
+    default long[] campaignHulls(ServerLevel level) { return new long[0]; }
+    default String campaignKey(ServerLevel level, long shipId) { return null; }
+
+    /** Null means this provider has no ownership claim. */
     default UUID ownerOfShip(ServerLevel level, long shipId) { return null; }
 }

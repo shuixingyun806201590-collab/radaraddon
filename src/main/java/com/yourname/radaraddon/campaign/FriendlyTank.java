@@ -1,0 +1,28 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.ai.ground.body.GroundTankBuild;
+import java.util.UUID;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+
+/** One player support order. Loaded hulls restore in hold mode, never resume stale navigation. */
+final class FriendlyTank {
+    final UUID owner, token;
+    final ServerLevel level;
+    final String team;
+    GroundTankBuild build;
+    long ship, nextDrive, seen, laneUntil;
+    net.minecraft.core.BlockPos corePos;
+    Vec3 laneOrigin, laneDirection;
+    String mode = "hold";
+    Vec3 goal, routed;
+    int escort = Integer.MIN_VALUE;
+    boolean cease;
+    FriendlyTank(ServerLevel level, UUID owner, UUID token, String team) {
+        this.level = level;
+        this.owner = owner;
+        this.token = token;
+        this.team = team;
+        seen = level.getGameTime();
+    }
+}

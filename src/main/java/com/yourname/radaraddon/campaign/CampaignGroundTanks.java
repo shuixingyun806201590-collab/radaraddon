@@ -1498,8 +1498,12 @@ public final class CampaignGroundTanks {
 
 	// ------------------------------------------------------------------ commands / report
 
-	@Nullable
-	public static CampaignGroundTank byShip(long shipId) {
+	static java.util.Collection<CampaignGroundTank> deployedTanks() {
+        return java.util.Collections.unmodifiableCollection(TANKS.values());
+    }
+
+    @Nullable
+    public static CampaignGroundTank byShip(long shipId) {
 		for (CampaignGroundTank rt : TANKS.values()) if (rt.shipId == shipId && shipId != 0) return rt;
 		return null;
 	}

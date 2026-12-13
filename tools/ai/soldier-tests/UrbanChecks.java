@@ -1,0 +1,96 @@
+import com.yourname.radaraddon.campaign.soldier.*;
+import java.util.Random;
+
+public class UrbanChecks {
+    static int checks;
+    static void expect(boolean ok,String reason) {
+        if (!ok) throw new AssertionError(reason);
+        checks++;
+    }
+    public static void main(String[] args) {
+        SoldierClaims c = new SoldierClaims();
+        c.claim(.5,64,.5,1,1);
+        expect(!c.free(.5,65,.5,2,3), "same stair landing conflicts");
+        expect(c.free(.5,67,.5,2,3), "independent upper floor");
+        c.refresh(1,.5,67,.5,150);
+        expect(c.free(.5,64,.5,2,202), "wrong level never renews");
+        SoldierRelay r = new SoldierRelay();
+        expect(!r.mayStart(1,false,false,50), "no movement before ready");
+        r.report(0,51,true);
+        expect(r.mayStart(1,false,false,51), "cover ready");
+        r.moving(1,false,51);
+        expect(r.supporting(0,51), "cover role");
+        for (int i=52;i<104;i++) {
+            r.moving(1,false,i);
+            r.report(0,i,true);
+            expect(!r.mayStart(0,false,false,i),"clock cannot swap while moving");
+        }
+        r.finish(1,true);
+        expect(!r.mayStart(0,false,false,104),"arrival without readiness");
+        for (int i=105;i<115;i++) r.report(1,i,true);
+        expect(r.handoffs()==1 && r.mayStart(0,true,false,114), "MG follows a confirmed handoff");
+        r.report(1,114,false);
+        expect(!r.mayStart(0,true,false,114),"reload blocks next move");
+        r.report(1,115,true);
+        r.moving(0,false,115);
+        r.remove(0);
+        expect(!r.supporting(1,116) && r.failures()==1 && r.handoffs()==1, "loss releases wait without credit");
+        SoldierRelay fallback = new SoldierRelay();
+        fallback.report(1,1,true);
+        expect(!fallback.mayStart(0,true,false,1) && fallback.mayStart(0,true,true,1),"MG may withdraw first");
+        fallback.moving(0,true,1);
+        fallback.finish(0,false);
+        expect(!fallback.supporting(1,2) && fallback.handoffs()==0,"failed path does not report arrival");
+        SoldierBrain b = new SoldierBrain(SoldierKind.RIFLE);
+        SoldierSense s = new SoldierSense();
+        Random rng = new Random(11);
+        s.target = s.coverNear = s.sprint = s.proactive = true;
+        b.step(s,rng);
+        expect(b.go==SoldierBrain.GO_COVER && b.pose==SoldierPose.RUSH && !b.fire,"open contact before damage");
+        s.target = s.proactive = false;
+        s.committedCover = s.floorMove = true;
+        for(int i=0;i<90;i++) expect(b.step(s,rng).state==SoldierBrain.COVER,"retain upstairs path");
+        s.arrived = s.posted = true;
+        expect(b.step(s,rng).state==SoldierBrain.ANGLE && !b.fire,"post on actual floor");
+        s = new SoldierSense();
+        s.target = s.relayMove = true;
+        s.mayMove = false;
+        for(int i=0;i<48;i++) b.step(s,rng);
+        s.tacticPoint = s.mayMove = true;
+        expect(b.step(s,rng).state==SoldierBrain.ADVANCE,"accepted bound");
+        s.target = s.mayMove = false;
+        expect(b.step(s,rng).state==SoldierBrain.ADVANCE,"temporary occlusion");
+        s.arrived = true;
+        expect(b.step(s,rng).state!=SoldierBrain.ADVANCE,"stop on arrival");
+        SoldierDistrict d = new SoldierDistrict();
+        expect(d.scan(0,64,0,1) && !d.scan(1,64,0,1), "scan once per squad tick");
+        d.arrived(1,0,0,2);
+        for(int tick=3;tick<=152;tick++) d.arrived(1,0,0,tick);
+        expect(d.hold(1,152) && !d.hold(2,152),"sentry remains behind");
+        expect(d.progress(2,9,0,16,0,152)>d.progress(2,-9,0,16,0,152),"prefer progress between buildings");
+        expect(!d.hold(1,193),"missing sentry expires");
+        long a = SoldierDistrict.key(1,1), bld = SoldierDistrict.key(10,1);
+        d = new SoldierDistrict();
+        for(int i=1;i<=155;i++) d.arrived(1,1,1,a,i);
+        expect(d.priority(a,2,6,1,20,1,155)<-10,"do not loop back into same house");
+        expect(d.priority(bld,2,10,1,20,1,155)>0,"advance one house");
+        d.arrived(2,10,1,bld,156);
+        expect(d.priority(a,1,1,1,20,1,157)<-10,"released sentry avoids old lot");
+        d.contest(a,158);
+        expect(d.priority(a,1,1,1,20,1,159)>0,"fresh enemy report reopens old lot");
+        expect(!d.contested(a,239),"old sighting expires");
+        SoldierRelay reduced = new SoldierRelay();
+        reduced.report(0,1,true);
+        reduced.report(2,1,false);
+        expect(reduced.mayStart(2,false,false,2),"two survivors of same team split roles");
+        reduced.moving(2,false,2);
+        expect(reduced.supporting(0,2),"survivor covers substitute");
+        reduced.resetOrder();
+        reduced.remove(0);
+        expect(reduced.unsupported(3),"single survivor released from wait");
+        SoldierSense alone = new SoldierSense();
+        alone.target=alone.retreating=alone.breakContact=alone.goal=alone.fallback=true;
+        expect(new SoldierBrain(SoldierKind.LMG).step(alone,rng).go == SoldierBrain.GO_GOAL,"lone retreat despite contact");
+        System.out.println("Urban checks passed: "+checks);
+    }
+}

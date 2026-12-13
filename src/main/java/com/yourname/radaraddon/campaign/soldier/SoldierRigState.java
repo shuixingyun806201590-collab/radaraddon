@@ -13,6 +13,7 @@ public final class SoldierRigState {
     public float[] lowerFrom, upperFrom, last, lower, upper, frame;
     public float lowerAt, upperAt;
     public boolean[] isUpper;
+    public final int[] proneNodes = new int[8];
     public int spine = -1, torso = -1, pelvis = -1;
     /** SOLDIER-ANIM-P: the legs' turn toward the movement (Minecraft degrees, + right; SoldierGait.legOffset). */
     public float legOffset;

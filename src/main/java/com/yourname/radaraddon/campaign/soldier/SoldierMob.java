@@ -174,7 +174,26 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     @Override
     public void setSoldierPose(int pose) {
         byte b = (byte) SoldierPose.clamp(pose);
-        if (entityData.get(DATA_POSE) != b) entityData.set(DATA_POSE, b);
+        if (entityData.get(DATA_POSE) == b) return;
+        if (low && b != SoldierPose.PRONE && !canStand()) return;
+        entityData.set(DATA_POSE, b);
+    }
+
+    private boolean low;
+
+    boolean canStand() {
+        return !low || isPassenger() || level().noCollision(this,
+                net.minecraft.world.entity.EntityDimensions.scalable(.6f, 1.95f).makeBoundingBox(position()).deflate(.001));
+    }
+
+    @Override
+    public net.minecraft.world.entity.EntityDimensions getDimensions(net.minecraft.world.entity.Pose pose) {
+        return low ? net.minecraft.world.entity.EntityDimensions.scalable(.6f, .67f) : super.getDimensions(pose);
+    }
+
+    @Override
+    protected float getStandingEyeHeight(net.minecraft.world.entity.Pose pose, net.minecraft.world.entity.EntityDimensions size) {
+        return low ? .56f : super.getStandingEyeHeight(pose, size);
     }
 
     /** SOLDIER-4A: says a line (server; the squad's rate is checked by the caller). Debug log behind -Dradaraddon.soldier.debug=true. */
@@ -282,6 +301,10 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
+        if (key == DATA_POSE && low != (pose() == SoldierPose.PRONE)) {
+            low = pose() == SoldierPose.PRONE;
+            refreshDimensions();
+        }
         // SOLDIER-4A-S: a shot (not the value that came with the spawn): kick from wherever the last kick is now
         if (key == DATA_FIRE && level().isClientSide && SoldierBlend.shot(tickCount)) {
             clientKickFrom = SoldierBlend.kick(tickCount - clientShotAt, clientKickFrom);

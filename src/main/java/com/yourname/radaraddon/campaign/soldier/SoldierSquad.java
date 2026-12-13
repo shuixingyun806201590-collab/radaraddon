@@ -36,12 +36,12 @@ public final class SoldierSquad {
 
     public void bounding(int member, long now) {
         boundingUntil = now + 2;
-        boundTeam = team(member);
+        boundTeam = relay.teamFor(member);
     }
 
     /** This member covers a squad mate of the other team who is moving up right now. */
     public boolean overwatch(int member, long now) {
-        return now <= boundingUntil && boundTeam >= 0 && team(member) != boundTeam;
+        return now <= boundingUntil && boundTeam >= 0 && relay.teamFor(member) != boundTeam;
     }
 
     /** May the squad call this line now; if so records it. */
@@ -100,6 +100,9 @@ public final class SoldierSquad {
 
     // ---- SOLDIER-4B3 (not saved) ----
     /** Claimed cover / firing cells, one per member. */
+    public final SoldierDistrict district = new SoldierDistrict();
+    public final SoldierRelay relay = new SoldierRelay();
+    public long retreatRetry;
     public final SoldierClaims claims = new SoldierClaims();
     /** INF-GRENADE: one wind-up per squad; no static world or entity references. */
     public final SoldierGrenadeGate grenades = new SoldierGrenadeGate();
@@ -171,7 +174,13 @@ public final class SoldierSquad {
     public static final int FALL_NONE = 0, FALL_ON = 1, FALL_OVER = 2;
 
     /** The fall-back starts now toward (x, z) (once per squad); the patrol loop is dropped. */
+    public void cancelRetreat() {
+        relay.resetOrder();
+        retreatSince = holdUntil = Long.MIN_VALUE / 2;
+    }
+
     public void startRetreat(long now, double x, double z) {
+        relay.resetOrder();
         retreatDone = true;
         retreatX = x;
         retreatZ = z;

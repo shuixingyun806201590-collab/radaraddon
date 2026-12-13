@@ -95,6 +95,11 @@ public final class GroundIfvTargets {
         UUID ownOwner = sourceOwner(level, ownShipId, state);
         if (UNKNOWN_OWNER.equals(ownOwner)) return 0;
         int count = 0;
+        if (support(level, ownShipId)) {
+            if (!eligibleAssetOwner(level, connected(level, ownOwner))) return 0;
+            for (long id : state.providers.get("radaraddon:armor_support").campaignHulls(level))
+                count = offer(out, count, cap, campaignTank(level, ownShipId, id, center, reach), center);
+        }
         List<ServerPlayer> players = level.players();
         int size = players.size(), checks = Math.min(size, MAX_PLAYER_CHECKS);
         int start = size == 0 ? 0 : Math.floorMod(state.playerCursor, size);
@@ -136,7 +141,10 @@ public final class GroundIfvTargets {
         UUID ownOwner = sourceOwner(level, ownShipId, state);
         if (UNKNOWN_OWNER.equals(ownOwner)) return null;
         GroundIfvTarget fresh;
-        if (!previous.fromProvider() && previous.key().startsWith("infantry:")) {
+        if (previous.key().startsWith("campaignTank:")) {
+            if (!support(level, ownShipId) || !eligibleAssetOwner(level, connected(level, ownOwner))) return null;
+            fresh = campaignTank(level, ownShipId, previous.shipId(), center, reach);
+        } else if (!previous.fromProvider() && previous.key().startsWith("infantry:")) {
             Entity entity = previous.entityUuid() == null ? null : level.getEntity(previous.entityUuid());
             fresh = entity instanceof SoldierMob soldier ? infantry(level, ownShipId, ownOwner, soldier, center, reach) : null;
             // /data owner replacement invalidates the old contact even when the entity UUID is unchanged.
@@ -324,7 +332,23 @@ public final class GroundIfvTargets {
         return player != null && player.serverLevel() == level ? player : null;
     }
 
+    private static boolean support(ServerLevel level,long shipId) {
+        GroundIfvTargetProvider index = state(level).providers.get("radaraddon:armor_support");
+        return index != null && index.ownerOfShip(level,shipId) != null;
+    }
+
+    private static GroundIfvTarget campaignTank(ServerLevel level,long own,long id,Vec3 center,double reach) {
+        if (id <= 0 || id == own) return null;
+        String key = state(level).providers.get("radaraddon:armor_support").campaignKey(level,id);
+        if (key == null || friendlyShip(level,own,id) || sourceOwner(level,id,state(level)) != null) return null;
+        GroundIfvTargetBody hull = shipBody(level,id);
+        if (hull == null || !within(hull.position(),center,reach)) return null;
+        return new GroundIfvTarget("campaignTank:"+key+":"+id,null,id,null,"","",
+                hull.position(),hull.velocity(),hull.radius());
+    }
+
     private static boolean friendlyOwner(ServerLevel level, long ownShipId, UUID ownOwner, ServerPlayer player) {
+        if (support(level, ownShipId)) return true;
         long aboard = CampaignIntel.playerShip(player);
         if (aboard > 0 && friendlyShip(level, ownShipId, aboard)) return true;
         if (TaovAllyIff.isFriendlyPlayer(level, ownShipId, player)) return true;

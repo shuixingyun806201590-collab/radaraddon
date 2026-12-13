@@ -59,6 +59,7 @@ public final class SoldierSense {
     public boolean weak;
     /** SOLDIER-4B3: fighting in the open with a firing position near (the goal's cover is set to it). */
     public boolean firePosNear;
+    public boolean committedCover, proactive, relayMove, breakContact, arrived, supporting, floorMove, sprint, posted;
     /** SOLDIER-4B3: a lost soldier's last spot is known (seenSoldier && lastSeen): the angle may be held without a hunt point. */
     public boolean lastKnown;
     /** SOLDIER-4B3: a watch look out from cover this tick (a shoulder peek to the lean-out cell); and how long to look (ticks). */

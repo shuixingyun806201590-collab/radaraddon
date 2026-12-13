@@ -47,7 +47,15 @@ public final class GroundTankSpawner {
 	}
 
 	@Nullable
-	public static GroundBlueprint blueprint(ServerLevel level, String name) {
+    public static GroundTankBuild ally(ServerLevel level, Vec3 at, String team) {
+        if (team == null || team.isBlank()) return null;
+        GroundTankBuild build = request(level, "n90m", at, 0);
+        if (build != null) build.alliedTeam = team;
+        return build;
+    }
+
+    @Nullable
+    public static GroundBlueprint blueprint(ServerLevel level, String name) {
 		GroundBlueprint bp = CACHE.computeIfAbsent(name, n -> GroundBlueprint.load(level, n));
 		if (bp == null) {
 			CACHE.remove(name);

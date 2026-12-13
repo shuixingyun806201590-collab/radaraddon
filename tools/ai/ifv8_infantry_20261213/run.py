@@ -8,6 +8,7 @@ Minecraft/VS gameplay, and is not a complete mod build. --baseline-ref substitut
 old production GroundIfvTargets, so the same new regression must fail behaviorally.
 """
 import argparse
+import os
 import hashlib
 import importlib.util
 import json
@@ -99,7 +100,7 @@ def main():
             print(result.stdout+result.stderr)
         else:
             for cls in ('TargetPolicyCheck','InfantryChecks'):
-                result=subprocess.run([java,'-ea','-cp',str(classes)+':'+cp,cls],capture_output=True,text=True)
+                result=subprocess.run([java,'-ea','-cp',str(classes)+os.pathsep+cp,cls],capture_output=True,text=True)
                 evidence['results'].append({'suite':cls,'exit':result.returncode,'output':result.stdout+result.stderr})
                 print(cls+': '+(result.stdout+result.stderr).strip())
     output=args.output or HERE/'evidence'/('baseline.json' if args.baseline_ref else 'result.json')

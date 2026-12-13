@@ -1,0 +1,354 @@
+package com.yourname.radaraddon.campaign;
+
+import com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork;
+import com.verr1.taov.util.TaovAISpawningUtils;
+import com.yourname.radaraddon.ai.ground.GroundDriveIntent;
+import com.yourname.radaraddon.ai.ground.GroundNavGoto;
+import com.yourname.radaraddon.ai.ground.GroundPilots;
+import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
+import com.yourname.radaraddon.ai.ground.core.GroundCoreBlockEntity;
+import com.yourname.radaraddon.ai.ground.ifv.*;
+import com.yourname.radaraddon.arena.TaovAiBridge;
+import com.yourname.radaraddon.campaign.soldier.FriendlySoldier;
+import com.yourname.radaraddon.campaign.soldier.SoldierYield;
+import com.yourname.radaraddon.campaign.soldier.FriendGroup;
+import com.yourname.radaraddon.crew.CrewShipScan;
+import com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat;
+import com.yourname.radaraddon.compat.taov.TaovFactionBridge;
+import com.yourname.radaraddon.radionet.AirSupportIdentity;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
+import java.util.*;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.coordinates.Vec3Argument;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.valkyrienskies.core.api.ships.ServerShip;
+
+/** Player-owned N90M orders. Only the ground driver writes motion and the guard core owns combat. */
+@Mod.EventBusSubscriber(modid="radaraddon")
+public final class FriendlyArmor implements GroundIfvTargetProvider {
+    private static final FriendlyArmor INDEX = new FriendlyArmor();
+    private static final Map<UUID, FriendlyTank> ORDERS = new HashMap<>();
+    private static final Map<Long, FriendlyTank> ACTIVE = new HashMap<>();
+    private FriendlyArmor() {}
+
+    @SubscribeEvent
+    public static void register(RegisterCommandsEvent event) {
+        var root = Commands.literal("tank");
+        root.then(Commands.literal("spawn").requires(c -> c.hasPermission(2))
+                .executes(c -> order(c.getSource(),"spawn",null)));
+        for (String verb : List.of("status","hold","follow","escort","withdraw","cease","resume","dismiss"))
+            root.then(Commands.literal(verb).executes(c -> order(c.getSource(),verb,null)));
+        for (String verb : List.of("goto","attack"))
+            root.then(Commands.literal(verb).then(Commands.argument("point", Vec3Argument.vec3())
+                    .executes(c -> order(c.getSource(),verb,Vec3Argument.getVec3(c,"point")))));
+        event.getDispatcher().register(Commands.literal("campaign").then(root));
+    }
+
+    private static int order(CommandSourceStack src, String mode, Vec3 point)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer p = src.getPlayerOrException();
+        ServerLevel l = p.serverLevel();
+        if (!VsPhysics.isLiveLevel(l) || l.dimension() != Level.OVERWORLD) return fail(src,"只支持主世界");
+        FriendlyTank t = ORDERS.get(p.getUUID());
+        if (mode.equals("spawn")) {
+            if (t != null || ORDERS.size() >= 8) return fail(src,"已有支援车或支援名额已满");
+            if (p.isPassenger() || p.isSpectator()) return fail(src,"请站在地面呼叫支援");
+            String team = TaovFactionBridge.teamKey(p);
+            if (team == null || team.isBlank() || !GroundIfvTargets.register(l, INDEX)) return fail(src,"友军身份尚未就绪");
+            var bp = GroundTankSpawner.blueprint(l, "n90m");
+            if (bp == null || TaovAiBridge.schematicMissing("radaraddon-n90m")) return fail(src,"缺少 N90M 蓝图");
+            Vec3 at = p.position().add(p.getLookAngle().multiply(1,0,1).normalize().scale(16));
+            Vec3 ground = CampaignGroundTanks.spot(l,bp,at.x,at.z);
+            if (ground == null || Math.abs(ground.y-p.getY()) > 5 || !l.getWorldBorder().isWithinBounds(net.minecraft.core.BlockPos.containing(ground)))
+                return fail(src,"附近没有可用平地");
+            AABB box = new AABB(ground,ground.add(0,10,0)).inflate(8,0,8);
+            if (!l.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,box).isEmpty()) return fail(src,"生成点有人");
+            for (Object hull : VsPhysics.loadedShips(l)) {
+                AABB bounds = VsPhysics.worldBounds(hull);
+                if (bounds != null && bounds.intersects(box)) return fail(src,"生成点有载具");
+            }
+            t = new FriendlyTank(l,p.getUUID(),UUID.randomUUID(),team);
+            t.build = GroundTankSpawner.ally(l,ground,team);
+            if (t.build == null) return fail(src,"车体队列已满或模板未加载");
+            ORDERS.put(t.owner,t);
+            p.sendSystemMessage(Component.literal("友军 N90M 正在生成，完成后原地驻守"));
+            return 1;
+        }
+        if (t == null || t.level != l || t.build != null) return fail(src,"没有已就绪的支援车");
+        if (mode.equals("status")) {
+            p.sendSystemMessage(Component.literal("N90M #" + t.ship + " " + t.mode + (t.cease ? " 停火" : "")
+                    + " " + com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat.status(l,t.ship)));
+            return 1;
+        }
+        if (!t.team.equals(TaovFactionBridge.teamKey(p)) || !valid(t) || !ownsCore(t)
+                || TaovAiBridge.availableNow().contains(t.ship) || l.getGameTime()-t.seen > 5) return fail(src,"车体未加载或归属已变化");
+        if (point != null && (!Double.isFinite(point.x+point.z) || point.distanceToSqr(CampaignIntel.playerPos(p)) > 256*256
+                || !l.getWorldBorder().isWithinBounds(net.minecraft.core.BlockPos.containing(point))
+                || !CampaignChunks.loaded(l,net.minecraft.core.BlockPos.containing(point)))) return fail(src,"目标必须在附近已加载区域内");
+        if (mode.equals("dismiss")) {
+            for (ServerPlayer rider : l.players()) if (CampaignIntel.playerShip(rider)==t.ship) return fail(src,"请先离车");
+            stop(t);
+            t.cease = true;
+            TaovAiBridge.release(t.ship);
+            if (!TaovAiBridge.availableNow().contains(t.ship) && VsPhysics.loadedShipById(l,t.ship) != null)
+                return fail(src,"等待载具回池，已停火");
+            forget(t.ship);
+        } else if (mode.equals("cease") || mode.equals("resume")) t.cease = mode.equals("cease");
+        else {
+            stop(t);
+            t.mode = mode;
+            t.escort = Integer.MIN_VALUE;
+            t.goal = mode.equals("withdraw") ? CampaignIntel.playerPos(p) : point;
+            t.nextDrive = 0;
+        }
+        p.sendSystemMessage(Component.literal("N90M 已接收指令 " + mode));
+        return 1;
+    }
+
+    private static int fail(CommandSourceStack src,String reason) {
+        src.sendFailure(Component.literal(reason));
+        return 0;
+    }
+
+    private static boolean ownsCore(FriendlyTank t) {
+        Object ship = VsPhysics.loadedShipById(t.level,t.ship);
+        if (ship == null || t.corePos == null) return false;
+        Level yard = VsPhysics.shipLevel(t.level,ship);
+        if (!(ExistingBlockEntities.get(yard,t.corePos) instanceof GroundCoreBlockEntity core)
+                || core.isRemoved() || VsPhysics.shipId(VsPhysics.shipAt(yard,t.corePos)) != t.ship) return false;
+        var data = core.getPersistentData();
+        return data.hasUUID("SupportOrder") && t.token.equals(data.getUUID("SupportOrder"))
+                && data.hasUUID("SupportOwner") && t.owner.equals(data.getUUID("SupportOwner"))
+                && data.getLong("SupportHull") == t.ship && t.team.equals(data.getString("SupportTeam"));
+    }
+
+    private static GroundCoreBlockEntity findCore(FriendlyTank t) {
+        Object ship = VsPhysics.loadedShipById(t.level,t.ship);
+        if (ship == null || !(VsPhysics.shipLevel(t.level,ship) instanceof ServerLevel yard)) return null;
+        List<GroundCoreBlockEntity> cores = new ArrayList<>();
+        CrewShipScan.forEach(yard,ship,be -> {
+            if (be instanceof GroundCoreBlockEntity core && !core.isRemoved()
+                    && VsPhysics.shipId(VsPhysics.shipAt(yard,core.getBlockPos())) == t.ship) cores.add(core);
+        });
+        return cores.size() == 1 ? cores.get(0) : null;
+    }
+
+    private static boolean valid(FriendlyTank t) {
+        if (t.ship <= 0 || (t.build == null ? TaovAiBridge.pooled(t.ship) : TaovAiBridge.availableNow().contains(t.ship)) || CampaignGroundTanks.byShip(t.ship) != null) return false;
+        if (!(VsPhysics.loadedShipById(t.level,t.ship) instanceof ServerShip ship)) return false;
+        var info = AIBlockNetwork.getOrCreate(ship).getAttachedData().get(TaovAISpawningUtils.AI_INFO);
+        return info != null && "n90m".equalsIgnoreCase(info.name) && "radaraddon".equals(info.namespace)
+                && AirSupportIdentity.ok(t.team,info.team,info.allies,info.hired,info.isFriendly);
+    }
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || ORDERS.isEmpty()) return;
+        for (FriendlyTank t : List.copyOf(ORDERS.values())) {
+            ServerLevel l = t.level;
+            if (t.build == null) {
+                long age = l.getGameTime()-t.seen;
+                if (age > 5 && t.routed != null) {
+                    if (ownsCore(t)) stop(t);
+                    t.routed = null;
+                    t.mode = "hold";
+                }
+                if (age > 100 && age % 40 == 0 && (TaovAiBridge.availableNow().contains(t.ship)
+                        || VsPhysics.shipById(l,t.ship) == null)) forget(t.ship);
+                continue;
+            }
+            if (!GroundTankSpawner.done(t.build)) continue;
+            t.ship = GroundTankSpawner.shipId(t.build);
+            GroundCoreBlockEntity core = t.ship > 0 && GroundTankSpawner.ok(t.build) ? findCore(t) : null;
+            ServerPlayer p = l.getPlayerByUUID(t.owner) instanceof ServerPlayer player ? player : null;
+            if (!GroundTankSpawner.ok(t.build) || core == null || !valid(t)) {
+                ORDERS.remove(t.owner,t);
+                if (valid(t)) {
+                    GroundGuardCombat.buildFinished(l,t.ship,null,false);
+                    TaovAiBridge.release(t.ship);
+                }
+                if (p != null) p.sendSystemMessage(Component.literal("友军车初始化失败 " + GroundTankSpawner.result(t.build)));
+                continue;
+            }
+            var data = core.getPersistentData();
+            t.corePos = core.getBlockPos().immutable();
+            data.putUUID("SupportOwner",t.owner);
+            data.putUUID("SupportOrder",t.token);
+            data.putLong("SupportHull",t.ship);
+            data.putString("SupportTeam",t.team);
+            core.setChanged();
+            t.build = null;
+            t.seen = l.getGameTime();
+            ACTIVE.put(t.ship,t);
+            if (p != null) p.sendSystemMessage(Component.literal("N90M 已就绪，使用 /campaign tank follow 跟随"));
+        }
+    }
+
+    public static boolean ready(ServerLevel l,long id,GroundCoreBlockEntity core) {
+        var tag = core.getPersistentData();
+        FriendlyTank t = ACTIVE.get(id);
+        if (!tag.hasUUID("SupportOwner")) {
+            if (t != null) return false;
+            for (FriendlyTank pending : ORDERS.values())
+                if (pending.build != null && GroundTankSpawner.shipId(pending.build)==id) return false;
+            if (VsPhysics.loadedShipById(l,id) instanceof ServerShip hull) {
+                var bb = AIBlockNetwork.getOrCreate(hull).getAttachedData().get(TaovAISpawningUtils.AI_INFO);
+                if (bb != null && "radaraddon".equals(bb.namespace) && "n90m".equalsIgnoreCase(bb.name)
+                        && (bb.isFriendly || bb.hired)) return false;
+            }
+            return true;
+        }
+        if (tag.getLong("SupportHull") != id || !tag.hasUUID("SupportOrder")) return false;
+        UUID owner = tag.getUUID("SupportOwner");
+        if (t == null) {
+            if (ORDERS.containsKey(owner) || !GroundIfvTargets.register(l, INDEX)) return false;
+            t = new FriendlyTank(l, owner, tag.getUUID("SupportOrder"),tag.getString("SupportTeam"));
+            t.ship = id;
+            t.corePos = core.getBlockPos().immutable();
+            if (!valid(t)) return false;
+            t.cease = tag.getBoolean("SupportCease");
+            ACTIVE.put(id,t);
+            ORDERS.put(owner,t);
+        }
+        if (t.level != l || !t.corePos.equals(core.getBlockPos()) || !t.team.equals(tag.getString("SupportTeam")) || !t.token.equals(tag.getUUID("SupportOrder")) || !t.owner.equals(owner) || !valid(t)) return false;
+        t.seen = l.getGameTime();
+        if (tag.getBoolean("SupportCease") != t.cease) {
+            tag.putBoolean("SupportCease",t.cease);
+            core.setChanged();
+        }
+        if (!(l.getPlayerByUUID(owner) instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()
+                || !t.team.equals(TaovFactionBridge.teamKey(player))) {
+            if (t.routed != null) stop(t);
+            t.mode = "hold";
+            return false;
+        }
+        if (t.seen >= t.nextDrive && !t.mode.equals("hold")) drive(t,player);
+        return !t.cease && !t.mode.equals("goto");
+    }
+
+    private static void stop(FriendlyTank t) {
+        GroundNavGoto.stop(t.ship);
+        GroundPilots.post(t.ship, GroundDriveIntent.STOP,t.level.getGameTime());
+        t.routed = null;
+        t.laneOrigin = null;
+    }
+
+    public static double[] aside(FriendlySoldier soldier) {
+        if (!(soldier.level() instanceof ServerLevel level) || soldier.owner() == null) return null;
+        FriendlyTank t = ORDERS.get(soldier.owner());
+        if (t == null || t.level != level || t.laneOrigin == null || level.getGameTime() > t.laneUntil
+                || Math.abs(soldier.getY()-t.laneOrigin.y) > 3) return null;
+        double x=soldier.getX(), z=soldier.getZ(), tx=t.laneOrigin.x, tz=t.laneOrigin.z;
+        double dx=t.laneDirection.x, dz=t.laneDirection.z;
+        return SoldierYield.inWay(x,z,tx,tz,dx,dz) ? SoldierYield.aside(x,z,tx,tz,dx,dz) : null;
+    }
+
+    private static void drive(FriendlyTank t, ServerPlayer p) {
+        t.nextDrive = t.seen + 10;
+        Vec3 here = VsPhysics.worldPos(VsPhysics.loadedShipById(t.level,t.ship));
+        boolean follow = t.mode.equals("follow");
+        Vec3 goal = follow ? CampaignIntel.playerPos(p) : t.goal;
+        if (here != null && t.mode.equals("escort")) {
+            FriendlySoldier leader = FriendGroup.escortLeader(t.level, t.owner, t.escort, here);
+            if (leader == null) {
+                stop(t);
+                t.mode = "hold";
+                p.sendSystemMessage(Component.literal("附近没有可护送的步兵班，已驻守"));
+                return;
+            }
+            t.escort = leader.squad();
+            goal = FriendGroup.escortCenter(t.level,leader);
+            follow = true;
+        }
+        if (!CampaignIntel.inWorld(here) || !CampaignIntel.inWorld(goal)
+                || !CampaignChunks.loaded(t.level,net.minecraft.core.BlockPos.containing(goal))) { stop(t); return; }
+        Vec3 delta = goal.subtract(here).multiply(1,0,1);
+        if (delta.length() < (follow ? 14 : t.mode.equals("withdraw") ? 14 : 4)) {
+            stop(t);
+            if (!follow) t.mode = "hold";
+            return;
+        }
+        Vec3 aim = follow ? goal.subtract(delta.normalize().scale(10)) : goal;
+        AABB lane = new AABB(here,here.add(delta.normalize().scale(9))).inflate(2.7,3,2.7);
+        if (!t.level.getEntitiesOfClass(FriendlySoldier.class,lane).isEmpty()
+                || t.level.players().stream().anyMatch(o -> !o.isSpectator() && lane.contains(CampaignIntel.playerPos(o)))) {
+            stop(t);
+            t.laneOrigin = here;
+            t.laneDirection = delta.normalize();
+            t.laneUntil = t.seen + 12;
+            return;
+        }
+        t.laneOrigin = here;
+        t.laneDirection = delta.normalize();
+        t.laneUntil = t.seen + 12;
+        if (t.routed != null && t.routed.distanceToSqr(aim)<16 && GroundNavGoto.active(t.ship)) return;
+        String error = GroundNavGoto.start(t.level,t.ship,aim.x,aim.z,5);
+        if (error == null) t.routed = aim;
+        else {
+            stop(t);
+            t.mode = "hold";
+            p.sendSystemMessage(Component.literal("N90M 已停下，"+error));
+        }
+    }
+
+    public static void lost(long id, GroundCoreBlockEntity core) {
+        FriendlyTank t = ACTIVE.get(id);
+        if (t != null && t.corePos.equals(core.getBlockPos())
+                && t.token.equals(core.getPersistentData().getUUID("SupportOrder"))) forget(id);
+    }
+
+    public static void forget(long id) {
+        FriendlyTank t = ACTIVE.remove(id);
+        if (t != null) ORDERS.remove(t.owner,t);
+    }
+
+    @SubscribeEvent public static void unload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel l) {
+            ACTIVE.values().removeIf(t -> t.level == l);
+            ORDERS.values().removeIf(t -> t.level == l);
+        }
+    }
+
+    @Override public long[] campaignHulls(ServerLevel l) {
+        return CampaignGroundTanks.deployedTanks().stream().filter(t -> t.shipId > 0 && t.build == null)
+                .mapToLong(t -> t.shipId).toArray();
+    }
+
+    @Override public String campaignKey(ServerLevel l,long id) {
+        CampaignGroundTank tank = CampaignGroundTanks.byShip(id);
+        return tank == null || tank.build != null || TaovAiBridge.pooled(id) ? null : tank.unit.toString();
+    }
+
+    @Override public String id() { return "radaraddon:armor_support"; }
+    @Override public UUID ownerOfShip(ServerLevel l,long id) {
+        FriendlyTank t = ACTIVE.get(id);
+        return t == null || t.level != l ? null : t.owner;
+    }
+    @Override public int collect(ServerLevel l,Vec3 center,double reach,GroundIfvTargetRef[] out) {
+        int n = 0;
+        for (FriendlyTank t : ACTIVE.values()) {
+            if (t.level != l || l.getGameTime()-t.seen > 5) continue;
+            if (n == out.length) return -1;
+            out[n++] = GroundIfvTargetRef.ship(t.token.toString(),t.owner,t.ship);
+        }
+        return n;
+    }
+    @Override public GroundIfvTargetRef resolve(ServerLevel l,String key) {
+        for (FriendlyTank t : ACTIVE.values())
+            if (t.level == l && t.token.toString().equals(key) && l.getGameTime()-t.seen <= 5 && valid(t))
+                return GroundIfvTargetRef.ship(key,t.owner,t.ship);
+        return null;
+    }
+}

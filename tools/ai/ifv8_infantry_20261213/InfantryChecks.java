@@ -37,7 +37,43 @@ public final class InfantryChecks {
         public int collect(ServerLevel l,Vec3 c,double r,GroundIfvTargetRef[] out){int i=0;for(GroundIfvTargetRef ref:refs.values())out[i++]=ref;return i;}
         public GroundIfvTargetRef resolve(ServerLevel l,String key){return refs.get(key);}
     }
+    static final class Armor extends Provider {
+        UUID commander;
+        String key = "unit1";
+        public String id(){return "radaraddon:armor_support";}
+        public UUID ownerOfShip(ServerLevel l,long id){return id==SELF ? commander : null;}
+        public long[] campaignHulls(ServerLevel l){return new long[]{72};}
+        public String campaignKey(ServerLevel l,long id){return id==72 ? key : null;}
+    }
+    static void supportChecks() {
+        reset();
+        ServerPlayer commander=player(180,20), otherPlayer=player(100,18);
+        Armor armor=new Armor();
+        armor.commander=commander.getUUID();
+        check(GroundIfvTargets.register(world,armor),"support bridge");
+        FriendlySoldier own=friendly(commander,45,0), ally=friendly(otherPlayer,50,0);
+        SoldierMob enemy=campaign(90,0);
+        check(nativeTarget(own.getUUID())==null && nativeTarget(ally.getUUID())==null && lane(),"protect both players' infantry");
+        check(nativeTarget(enemy.getUUID())!=null,"support sees opposing soldiers");
+        world.hulls.put(72L,new com.yourname.radaraddon.vs2.VsPhysics.Hull(80,1,22));
+        GroundIfvTargets.gatherNearest(world,SELF,CENTER,220,OUT);
+        GroundIfvTarget hull=null;
+        for(GroundIfvTarget target:OUT) if(target!=null) {
+            check(target.shipId()==72 || enemy.getUUID().equals(target.entityUuid()),"no player target");
+            if(target.shipId()==72) hull=target;
+        }
+        check(hull!=null && fresh(hull)!=null,"confirmed campaign hull");
+        armor.key="unit2";
+        check(fresh(hull)==null,"reused ship id cannot inherit target");
+        armor.key="unit1";
+        TaovAllyIff.SHIPS.add(72L);
+        check(fresh(hull)==null,"IFF veto on recheck");
+        TaovAllyIff.SHIPS.clear();
+        armor.commander=null;
+        check(fresh(hull)==null,"withdrawn support order");
+    }
     public static void main(String[] args){
+        supportChecks();
         reset();ServerPlayer owner=player(180,20);FriendlySoldier soldier=friendly(owner,60,0);
         GroundIfvTarget target=nativeTarget(soldier.getUUID());check(target!=null,"native FriendlySoldier is acquired with no external registration");
         check(target.key().equals("infantry:"+soldier.getUUID())&&!target.fromProvider(),"native infantry has stable distinct UUID namespace");

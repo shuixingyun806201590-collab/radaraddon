@@ -72,6 +72,9 @@ public final class GroundGuardCombat {
             state.gun = "n90m".equals(model) ? GroundGuardCannon.find(level, id, core) : GroundGuardHeavyGun.find(level, id);
             state.searchNow(now, state.gun == null ? "等待原生主武器" : "主武器已连接");
         }
+        if (!com.yourname.radaraddon.campaign.FriendlyArmor.ready(level, id, core)) {
+            stop(state, now, "友军归属或指挥员未就绪"); return;
+        }
         if (core.getPersistentData().getBoolean("GuardAttackDisabled")) { stop(state, now, "攻击关闭，APS保持激活"); return; }
         if (state.gun != null && state.gun.manual()) { stop(state, now, "玩家操作主炮，攻击让权"); return; }
         Vec3 origin = state.gun == null ? state.center.add(0, 2, 0) : state.gun.muzzle();

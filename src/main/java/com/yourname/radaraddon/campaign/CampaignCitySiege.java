@@ -127,6 +127,7 @@ public final class CampaignCitySiege {
 
     /** Level unload: forget everything transient (the saved state is in CampaignSiegeData). */
     public static void clear() {
+        HOUSES.clear();
         java.util.Arrays.fill(SECTORS, null);
         java.util.Arrays.fill(PREP, null);
         java.util.Arrays.fill(REPLAN, null);
@@ -236,6 +237,7 @@ public final class CampaignCitySiege {
                         int id=slot;
                         infantryOrders.removeIf(o->o.town==id);
                         if(infantry!=null)infantry.end(l,slot);
+                        HOUSES.remove(slot);
                         CITY[slot]=null;
                         SHAPES_SENT.remove(slot);
                     }
@@ -273,6 +275,7 @@ public final class CampaignCitySiege {
             if (!known) continue;
             sd.forget(s);
             if (infantry != null) infantry.end(l, s);
+            HOUSES.remove(s);
             SECTORS[s] = null;
             PREP[s] = null;
             REPLAN[s] = null;
@@ -344,6 +347,10 @@ public final class CampaignCitySiege {
         if (sec == null) return false;   // still cutting (planner pool) or waiting for a plan; next second
         SiegeCity city = SiegeCity.of(slot, capital(cd, slot), sec, cd.x[slot], cd.z[slot], cd.seed[slot]);
         CITY[slot] = city;
+        if (!HOUSES.containsKey(slot)) {
+            CityPlan plan = CampaignCityBuild.planOf(slot);
+            indexHouses(slot, plan == null ? CampaignCityBuild.replan(cd, slot) : CompletableFuture.completedFuture(plan));
+        }
         sd.siege.put(slot, city.pack());
         sd.setDirty();
         garrison(l, d, slot, city, sec, players(l, d, centre(cd, slot), cd.radius[slot] + IN_TOWN).size());
@@ -434,6 +441,10 @@ public final class CampaignCitySiege {
         SiegeCity city = SiegeCity.of(slot, capital(cd, slot), sec, cd.x[slot], cd.z[slot], cd.seed[slot]);
         if (!city.unpack(saved)) RadarAddonMod.LOGGER.warn("[Siege] town {} saved siege does not fit its sectors; its sectors start fresh", slot);
         CITY[slot] = city;
+        if (!HOUSES.containsKey(slot)) {
+            CityPlan plan = CampaignCityBuild.planOf(slot);
+            indexHouses(slot, plan == null ? CampaignCityBuild.replan(cd, slot) : CompletableFuture.completedFuture(plan));
+        }
         return city;
     }
 
@@ -461,6 +472,7 @@ public final class CampaignCitySiege {
         }
         if (plan != null) {
             CityPlan from = plan;
+            indexHouses(slot, CompletableFuture.completedFuture(from));
             PREP[slot] = CompletableFuture.supplyAsync(() -> SiegeSectors.cut(SiegeSeeds.of(from), SiegeSeeds.disc(cx, cz, r)), CampaignCityBuild.pool());
             return null;
         }
@@ -639,6 +651,7 @@ public final class CampaignCitySiege {
         if (won) sd.taken.add(slot);
         sd.siege.remove(slot);
         sd.setDirty();
+        HOUSES.remove(slot);
         CITY[slot] = null;
         TOWN.remove(slot);
         RECENT_IN.remove(slot);
@@ -738,6 +751,34 @@ public final class CampaignCitySiege {
         if (!enabled(d) || slot < 0 || slot >= MAX_SLOTS) return false;
         CampaignSiegeData sd = CampaignSiegeData.get(l);
         return sd.siege.containsKey(slot) && !sd.taken.contains(slot);
+    }
+
+    private static final java.util.Map<Integer,CompletableFuture<SiegeHouses>> HOUSES = new java.util.HashMap<>();
+
+    private static void indexHouses(int slot, CompletableFuture<CityPlan> plan) {
+        if (plan == null || HOUSES.containsKey(slot)) return;
+        HOUSES.put(slot, plan.thenApplyAsync(SiegeHouses::new, CampaignCityBuild.pool()).exceptionally(e -> {
+            RadarAddonMod.LOGGER.warn("[Siege] no house map for {}", slot, e);
+            return null;
+        }));
+    }
+
+    private static SiegeHouses houses(int x, int z) {
+        for (var entry : HOUSES.entrySet()) {
+            SiegeSectors sectors = sectorsOf(entry.getKey());
+            if (sectors != null && sectors.at(x,z) >= 0) return entry.getValue().getNow(null);
+        }
+        return null;
+    }
+
+    public static CityPlan.House houseAt(int x,int z) {
+        SiegeHouses map = houses(x,z);
+        return map == null ? null : map.at(x,z);
+    }
+
+    public static boolean plannedWindow(net.minecraft.core.BlockPos pos, boolean pane) {
+        SiegeHouses map = houses(pos.getX(),pos.getZ());
+        return map != null && map.window(pos.getX(),pos.getY(),pos.getZ(),pane);
     }
 
     /** The town is under siege right now. */

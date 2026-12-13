@@ -43,6 +43,12 @@ public final class SoldierCommands {
                                 .executes(c -> reply(c.getSource(), FriendGroup.spawn(c.getSource().getPlayerOrException(), 4)))
                                 .then(Commands.argument("n", IntegerArgumentType.integer(1, FriendGroup.PER_OWNER))
                                         .executes(c -> reply(c.getSource(), FriendGroup.spawn(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "n"))))))
+                        .then(Commands.literal("withdraw").executes(c -> {
+                            var src = c.getSource();
+                            int n = FriendGroup.order(src.getPlayerOrException(), "withdraw");
+                            src.sendSuccess(() -> Component.literal("已命令 " + n + " 名步兵撤回集合"),false);
+                            return n;
+                        }))
                         .then(Commands.literal("hold").executes(c -> order(c.getSource(), "hold")))
                         .then(Commands.literal("follow").executes(c -> order(c.getSource(), "follow")))
                         .then(Commands.literal("dismiss").executes(c -> order(c.getSource(), "dismiss")))

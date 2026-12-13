@@ -28,7 +28,8 @@ public final class GroundShipReset {
 			GroundGunRegistry.forget(shipId);
 			TrackRowWatch.forget(shipId);
 			com.yourname.radaraddon.vehicle.wheel.TrackCrushQueue.forget(shipId);
-			GroundNavGoto.stop(shipId);       // stop before removing the old pilot
+			com.yourname.radaraddon.campaign.FriendlyArmor.forget(shipId);
+            GroundNavGoto.stop(shipId);       // stop before removing the old pilot
 			GroundPilots.forget(shipId);      // discard pinned model, intent and driver together
 			if (test) RadarAddonMod.LOGGER.info("[GV-12] ship {} went back to TAOV's pool: its test-tank AI and ground state dropped", shipId);
 		} catch (RuntimeException e) {

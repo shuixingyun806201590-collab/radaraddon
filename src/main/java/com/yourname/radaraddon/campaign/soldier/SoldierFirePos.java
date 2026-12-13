@@ -120,7 +120,7 @@ public final class SoldierFirePos {
                 if (d < rMin || d > rMax || (ox * ux + oz * uz) < d * cosHalf - 1e-9) continue;
                 looked++;
                 int cx = x + ox, cz = z + oz;
-                if (claims != null && !claims.free(cx + .5, cz + .5, member, now)) continue;
+                if (claims != null && !claims.free(cx + .5, y, cz + .5, member, now)) continue;
                 int[] c = at(g, cx, y, cz, tx, tz);
                 if (c == null) continue;
                 double score = Math.hypot(cx + .5 - ix, cz + .5 - iz) + Math.abs(c[1] - y);
@@ -145,7 +145,7 @@ public final class SoldierFirePos {
                     if (Math.max(Math.abs(ox), Math.abs(oz)) != ring) continue;
                     looked++;
                     int cx = x + ox, cz = z + oz;
-                    if (claims != null && !claims.free(cx + .5, cz + .5, member, now)) continue;
+                    if (claims != null && !claims.free(cx + .5, y, cz + .5, member, now)) continue;
                     int[] c = at(g, cx, y, cz, tx, tz);
                     if (c == null) continue;
                     double d = Math.hypot(ox, oz);

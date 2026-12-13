@@ -109,6 +109,8 @@ public final class SoldierRigRenderer {
             r.spine = SamModels.soldierNode(base, "spine");
             r.torso = SamModels.soldierNode(base, "torso");
             r.pelvis = SamModels.soldierNode(base, "pelvis");
+            String[] nodes = {"right_leg", "left_leg", "right_shin", "left_shin", "right_arm", "left_arm", "weapon", "head"};
+            for (int i = 0; i < nodes.length; i++) r.proneNodes[i] = SamModels.soldierNode(base, nodes[i]);
             r.lower = new float[n * 9];
             r.upper = new float[n * 9];
             r.frame = new float[n * 9];
@@ -138,6 +140,10 @@ public final class SoldierRigRenderer {
         float[] up = SoldierRigPlan.upperPick(kind, want, since, age, f[0], f[1]);
         int upperClip = (int) up[0];
         float upperTick = up[1];
+        if (want == SoldierPose.PRONE && kind == SoldierKind.LMG) {
+            upperClip = SoldierRigPlan.AIM;
+            upperTick = SoldierPose.SHOULDERED;
+        }
         if (grenade) upperTick = SoldierGrenadePose.clipTick(s.grenadeThrowAge(partial));
         r.flat = grenade ? first ? 0 : Math.max(0, r.flat - Math.max(0, dt) / SoldierGrenadePose.DRAW)
                 : SoldierRig.flatStep(r.flat, want, dt, first);
@@ -295,6 +301,22 @@ public final class SoldierRigRenderer {
         SoldierRig.lean(r.frame, r.spine, -e[1]);   // + side = the soldier's right = model -Rz (model faces -z)
         SoldierRig.apply(r.frame, r.spine, r.torso, e[0], e[2]);
         SoldierRig.turnLegs(r.frame, r.pelvis, r.spine, r.legOffset);
+        if (r.flat > 0 && !dead) {
+            float stroke = moving ? Mth.sin(s.walkAnimation.position(partial) * 1.5f) : 0;
+            for (int i = 0; i < r.proneNodes.length; i++) {
+                int bone = r.proneNodes[i];
+                if (bone < 0) continue;
+                int j = bone * 9;
+                float phase = (i % 2 == 0 ? stroke : -stroke);
+                if (i < 2) r.frame[j+5] += r.flat * (i == 0 ? 1 : -1) * (11 + 10 * phase);
+                else if (i < 4) r.frame[j+3] -= r.flat * (12 + 16 * phase);
+                else {
+                    r.frame[j+3] += r.flat * (i == 7 ? 68 : 90);
+                    if (i < 6) r.frame[j+1] += r.flat * phase * .10f;
+                    if (i == 6) r.frame[j+1] -= r.flat * .05f * kick;
+                }
+            }
+        }
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(180f - r.pelvisYaw));
         if (dead) {

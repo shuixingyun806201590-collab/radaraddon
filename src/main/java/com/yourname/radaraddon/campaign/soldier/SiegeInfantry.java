@@ -368,6 +368,7 @@ public final class SiegeInfantry {
         q.tradeAt = now;
         q.tradeKnown = known;   // SOLDIER-4B1: a fall-back runs away from a real killer's spot only
         q.tradeSoldier = known && killer instanceof SoldierMob;   // SOLDIER-4B3: trade offsets only against a soldier
+        q.relay.remove(s.member);
         q.claims.release(s.member);
         q.leanClaims.release(s.member);
         if (player && known) sighted(s, at.x, at.z, now);
@@ -499,8 +500,10 @@ public final class SiegeInfantry {
             if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] squad {} leaves its fall-back point", q.id);
             return false;
         }
+        if (now < q.retreatRetry) return false;
+        if (q.retreatDone && now - q.lastContact > SoldierRetreat.CONTACT_WINDOW) q.retreatDone = false;
         if (!SoldierRetreat.trigger(m.size(), q.size, now - q.lastContact, q.retreatDone)) return false;
-        q.retreatDone = true;
+        q.retreatRetry = now + 100;
         double[][] seen = new double[m.size()][];
         long[] seenAt = new long[m.size()];
         for (int i = 0; i < seen.length; i++) {

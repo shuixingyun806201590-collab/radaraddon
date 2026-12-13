@@ -88,6 +88,7 @@ public final class GroundTankBuild {
 	 * (+ cannon_companion), which GV assembles and lays itself. Steps: spawn → wait for the hull, turn it → find the mount → assemble.
 	 */
 	boolean taov;
+    String alliedTeam;
 	/** GV-16: the TAOV schematic ({@link GroundTaovSpawn#keyFor}); null on the old path. */
 	@Nullable
 	String taovKey;
@@ -329,7 +330,7 @@ public final class GroundTankBuild {
 				return;
 			}
 			long[] id = new long[1];
-			String why = GroundTaovSpawn.spawn(level, taovKey == null ? GroundTaovSpawn.T72 : taovKey, ground.add(0.0, taovLift(bp), 0.0), id);
+			String why = GroundTaovSpawn.spawn(level, taovKey == null ? GroundTaovSpawn.T72 : taovKey, ground.add(0.0, taovLift(bp), 0.0), id, alliedTeam);
 			if (why != null) {
 				finish(false, why);
 				return;

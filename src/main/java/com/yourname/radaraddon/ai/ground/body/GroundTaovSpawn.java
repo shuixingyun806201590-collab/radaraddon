@@ -44,6 +44,10 @@ public final class GroundTaovSpawn {
 
 	/** Spawns {@code key} at {@code pos}; {@code out[0]} gets the ship id. Returns null when TAOV accepted it, else why not. */
 	static String spawn(ServerLevel level, String key, Vec3 pos, long[] out) {
+        return spawn(level, key, pos, out, null);
+    }
+
+    static String spawn(ServerLevel level, String key, Vec3 pos, long[] out, String alliedTeam) {
 		AIVehicleUnit template = CampaignBodies.find(key);
 		if (template == null) {
 			return "TAOV 没有蓝图 " + key;
@@ -62,6 +66,12 @@ public final class GroundTaovSpawn {
 		bb.maxTime = -1;
 		bb.isInBattle = false;
 		bb.isFriendly = false;
+        if (alliedTeam != null) {
+            bb.team = alliedTeam;
+            bb.isFriendly = true;
+            bb.hired = true;
+            bb.allies = com.yourname.radaraddon.radionet.AirSupportIdentity.withAlly(bb.allies, alliedTeam);
+        }
 		bb.targetingType = AITargetingTypes.NORMAL;
 		bb.generateDistance = 4000;
 		AISpawnResult r;

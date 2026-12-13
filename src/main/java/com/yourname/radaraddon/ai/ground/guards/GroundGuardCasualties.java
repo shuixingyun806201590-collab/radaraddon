@@ -214,6 +214,8 @@ public final class GroundGuardCasualties {
     }
 
     private static void park(GroundGuardLife state) {
+        if (state.core.getPersistentData().hasUUID("SupportOrder"))
+            com.yourname.radaraddon.campaign.FriendlyArmor.lost(state.shipId, state.core);
         GroundGuardCombat.coreRemoved(state.level, state.core.getBlockPos());
         BlockState block = state.core.getBlockState();
         Direction facing = block.hasProperty(HorizontalDirectionalBlock.FACING) ? block.getValue(HorizontalDirectionalBlock.FACING) : Direction.NORTH;

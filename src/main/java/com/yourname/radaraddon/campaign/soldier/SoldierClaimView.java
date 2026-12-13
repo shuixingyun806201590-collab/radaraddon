@@ -24,7 +24,7 @@ public final class SoldierClaimView implements SoldierGround {
 
     @Override
     public boolean standable(int x, int y, int z) {
-        return g.standable(x, y, z) && claims.free(x + .5, z + .5, member, now);
+        return g.standable(x, y, z) && claims.free(x + .5, y, z + .5, member, now);
     }
 
     @Override

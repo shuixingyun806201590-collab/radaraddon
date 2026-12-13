@@ -12,34 +12,49 @@ import java.util.Map;
 public final class SoldierClaims {
     public static final double SPACING = 2, ARRIVE = 1, LEAVE = 3;
     public static final int EXPIRE = 200;
-    /** member -> {x, z, renewed tick, arrived (0 / 1)} */
+    /** member -> {x, z, renewed tick, arrived (0 / 1), floor} */
     private final Map<Integer, double[]> claims = new HashMap<>();
 
     public boolean free(double x, double z, int member, long now) {
+        return free(x, Double.NaN, z, member, now);
+    }
+
+    public boolean free(double x, double y, double z, int member, long now) {
         for (Map.Entry<Integer, double[]> e : claims.entrySet()) {
             if (e.getKey() == member) continue;
             double[] c = e.getValue();
             if (now - (long) c[2] > EXPIRE) continue;
+            if (Math.abs(c[4] - y) >= 2) continue;
             if (Math.hypot(c[0] - x, c[1] - z) < SPACING) return false;
         }
         return true;
     }
 
     public void take(double x, double z, int member, long now) {
-        claims.put(member, new double[]{x, z, now, 0});
+        claims.put(member, new double[]{x, z, now, 0, Double.NaN});
     }
 
     /** take() only when the member's claim is elsewhere (or none): a claim kept as it is keeps its arrival and renewal. */
     public void claim(double x, double z, int member, long now) {
+        claim(x, Double.NaN, z, member, now);
+    }
+
+    public void claim(double x, double y, double z, int member, long now) {
         double[] c = claims.get(member);
-        if (c == null || c[0] != x || c[1] != z) take(x, z, member, now);
+        if (c == null || c[0] != x || c[1] != z || Double.compare(c[4], y) != 0 || now - (long)c[2] > EXPIRE)
+            claims.put(member, new double[]{x, z, now, 0, y});
     }
 
     public void refresh(int member, double px, double pz, long now) {
+        refresh(member, px, Double.NaN, pz, now);
+    }
+
+    public void refresh(int member, double px, double py, double pz, long now) {
         double[] c = claims.get(member);
         if (c == null) return;
         if (now - (long) c[2] > EXPIRE) { claims.remove(member); return; }
         double d = Math.hypot(c[0] - px, c[1] - pz);
+        if (Math.abs(c[4] - py) >= 2) d = Double.POSITIVE_INFINITY;
         if (d <= ARRIVE) { c[3] = 1; c[2] = now; }
         else if (c[3] > 0 && d > LEAVE) claims.remove(member);
     }

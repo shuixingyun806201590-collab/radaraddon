@@ -53,6 +53,28 @@ public final class FriendGroup implements SoldierGroup {
         return out;
     }
 
+    /** A single squad's live centre. A tank keeps its chosen squad until the last member leaves. */
+    public static FriendlySoldier escortLeader(ServerLevel l, UUID owner, int preferred, Vec3 from) {
+        FriendlySoldier best = null;
+        for (FriendlySoldier s : of(l,owner)) {
+            if (!s.isAlive() || s.idle || s.squadData == null || s.isPassenger()) continue;
+            if (s.squad == preferred) return s;
+            if (best == null || s.position().distanceToSqr(from) < best.position().distanceToSqr(from)) best = s;
+        }
+        return best;
+    }
+
+    public static Vec3 escortCenter(ServerLevel l,FriendlySoldier leader) {
+        Vec3 total = Vec3.ZERO;
+        int n = 0;
+        for (FriendlySoldier s : of(l,leader.owner())) {
+            if (!s.isAlive() || s.idle || s.squad != leader.squad || s.isPassenger()) continue;
+            total = total.add(s.position());
+            n++;
+        }
+        return n == 0 ? null : total.scale(1.0/n);
+    }
+
     /** An owner's loaded soldiers in this level (never null). */
     static List<FriendlySoldier> of(ServerLevel l, UUID owner) {
         Map<UUID, List<FriendlySoldier>> m = REG.get(l);
@@ -105,6 +127,9 @@ public final class FriendGroup implements SoldierGroup {
         q[m] = s;
         SoldierSquad data = SQUADS.get(q);
         s.squadData = data;
+        int present = 0;
+        for (FriendlySoldier slot : q) if (slot != null) present++;
+        data.size = Math.max(present, data.size);
         s.squad = data.id;
         s.member = m;
     }
@@ -121,6 +146,11 @@ public final class FriendGroup implements SoldierGroup {
             for (FriendlySoldier[] q : squads) for (int i = 0; i < q.length; i++) if (q[i] == s) q[i] = null;
             squads.removeIf(q -> { boolean empty = true; for (FriendlySoldier o : q) if (o != null) empty = false; if (empty) SQUADS.remove(q); return empty; });
             if (squads.isEmpty()) byOwner.remove(s.owner);
+        }
+        if (s.squadData != null) {
+            s.squadData.relay.remove(s.member);
+            s.squadData.claims.release(s.member);
+            s.squadData.leanClaims.release(s.member);
         }
         s.squadData = null;
         s.squad = -1;
@@ -173,12 +203,25 @@ public final class FriendGroup implements SoldierGroup {
             for (int i = 0; i < xs.length; i++) { xs[i] = pos.get(i)[0]; zs[i] = pos.get(i)[1]; }
             if (SoldierPatrol.arrived(a.x, a.z, xs, zs)) for (FriendlySoldier s : q) if (s != null && s.attack != null) { s.hold = BlockPos.containing(s.attack); s.attack = null; }
         }
+        for (FriendlySoldier[] slots : squads) {
+            SoldierSquad q = SQUADS.get(slots);
+            if (q == null || !q.skipPick(l.getGameTime())) continue;
+            double distance = 0;
+            for (FriendlySoldier member : slots) if (member != null && member.isAlive())
+                distance = Math.max(distance, Math.hypot(member.getX()-q.retreatX,member.getZ()-q.retreatZ));
+            q.fallStep(l.getGameTime(), distance);
+        }
         for (FriendlySoldier s : list) {
             if (s.idle || !s.isAlive()) continue;
             int n = 0;
             for (FriendlySoldier[] q : squads) for (FriendlySoldier o : q) if (o == s) for (FriendlySoldier p : q) if (p != null) n++;
             double[] g = FriendRules.goal(s.attack == null ? null : new double[]{s.attack.x, s.attack.z}, s.hold == null ? null : new double[]{s.hold.getX() + .5, s.hold.getZ() + .5},
                     ok, ok ? at.x : 0, ok ? at.z : 0, owner == null ? 0 : owner.getYRot(), s.getX(), s.getZ(), s.member, n);
+            if (s.squadData != null && s.squadData.skipPick(l.getGameTime())) {
+                double[] offset = SoldierSquads.offset(s.member,Math.max(n,SoldierSquads.MIN));
+                g[0] = s.squadData.retreatX + offset[0];
+                g[1] = s.squadData.retreatZ + offset[1];
+            }
             s.goalX = g[0];
             s.goalZ = g[1];
             s.hasGoal = true;
@@ -247,6 +290,18 @@ public final class FriendGroup implements SoldierGroup {
         if (!(p.level() instanceof ServerLevel l)) return 0;
         int n = 0;
         for (FriendlySoldier s : new ArrayList<>(of(l, p.getUUID()))) {
+            if (what.equals("withdraw")) {
+                if (s.squadData == null || seated(p)) continue;
+                Vec3 at = SoldierPlayers.at(l,p);
+                if (at == null || !SoldierWhere.inWorld(at.x,at.z)) continue;
+                s.squadData.startRetreat(l.getGameTime(),at.x,at.z);
+                s.hold = BlockPos.containing(at);
+                s.holdYaw = p.getYRot();
+                s.attack = null;
+                n++;
+                continue;
+            }
+            if (s.squadData != null) s.squadData.cancelRetreat();
             switch (what) {
                 case "hold" -> { s.hold = s.blockPosition(); s.attack = null; s.holdYaw = p.getYRot(); }
                 case "follow" -> { s.hold = null; s.attack = null; }
@@ -273,7 +328,7 @@ public final class FriendGroup implements SoldierGroup {
         Vec3 at = new Vec3(c[0] + .5, c[1], c[2] + .5);
         int n = 0;
         float yaw = (float) (Math.toDegrees(Math.atan2(at.z - p.getZ(), at.x - p.getX())) - 90);   // SOLDIER-4B3: owner -> point
-        for (FriendlySoldier s : of(l, p.getUUID())) { s.attack = at; s.hold = null; s.holdYaw = yaw; n++; }
+        for (FriendlySoldier s : of(l, p.getUUID())) { if (s.squadData != null) s.squadData.cancelRetreat(); s.attack = at; s.hold = null; s.holdYaw = yaw; n++; }
         return new FriendReply("radaraddon.soldier.squad.attack", n, c[0], c[1], c[2]);
     }
 
@@ -290,11 +345,20 @@ public final class FriendGroup implements SoldierGroup {
             q.tradeAt = now;
             q.tradeSoldier = true;   // SOLDIER-4B3
         }
+        q.relay.remove(s.member());
         q.claims.release(s.member());
         q.leanClaims.release(s.member());
         if (!(s.level() instanceof ServerLevel l)) return;
         List<FriendlySoldier> mates = new ArrayList<>();
         for (FriendlySoldier o : of(l, s.owner)) if (o != s && o.isAlive() && o.squad == s.squad) mates.add(o);
+        if (SoldierRetreat.trigger(mates.size(),q.size,now-q.lastContact,q.skipPick(now) || now < q.retreatRetry)
+                && l.getPlayerByUUID(s.owner) instanceof ServerPlayer owner && !seated(owner)) {
+            Vec3 rally = SoldierPlayers.at(l,owner);
+            if (rally != null && SoldierWhere.inWorld(rally.x,rally.z) && rally.distanceToSqr(s.position()) > 36) {
+                q.startRetreat(now, rally.x,rally.z);
+                q.retreatRetry = now + 1200;
+            }
+        }
         double[] dist = new double[mates.size()];
         for (int i = 0; i < dist.length; i++) dist[i] = mates.get(i).distanceTo(s);
         int i = SoldierShout.nearestWithin(dist, SoldierShout.MAN_DOWN_RANGE);
@@ -321,7 +385,7 @@ public final class FriendGroup implements SoldierGroup {
 
     @Override
     public double[] aside(SoldierBody b) {
-        return null;
+        return com.yourname.radaraddon.campaign.FriendlyArmor.aside(f(b));
     }
 
     @Override
