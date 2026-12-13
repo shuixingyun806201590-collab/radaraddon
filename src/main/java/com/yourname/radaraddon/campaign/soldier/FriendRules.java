@@ -10,7 +10,7 @@ import java.util.List;
  */
 public final class FriendRules {
     /** PL-022 #7: soldiers an owner / the server may have. */
-    public static final int PER_OWNER = 15, ALL = 60;
+    public static final int PER_OWNER = 15, ALL = 32;
     /** Squad size; squad ids start here (the campaign's squad ids are small numbers per town). */
     public static final int SQUAD = 5, SQUAD_BASE = 1_000_000;
     /** Following: this far behind the owner; over CATCH_UP blocks off its path searches go first. */

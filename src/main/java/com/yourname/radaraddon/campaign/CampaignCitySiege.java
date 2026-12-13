@@ -902,10 +902,14 @@ public final class CampaignCitySiege {
                 .append(city.paused() ? "（暂停）" : "").append("，已占 ").append(city.held()).append("/").append(city.sectors)
                 .append("，持续收益 ").append(city.income.holdPaid).append("/").append(city.income.holdCap())
                 .append("，导演阶段 ").append(city.director.phase).append(" 难度 ").append(String.format("%.2f", city.director.m));
+        if (infantry != null) b.append("\n敌军步兵 ").append(infantry.alive(l,slot))
+                .append(" · 补员上限 ").append(infantryLimit(slot));
         String[] holder = {"敌", "中", "我"};
         for (int i = 0; i < city.sectors; i++) {
             int p = LAST_P[slot] != null && i < LAST_P[slot].length ? LAST_P[slot][i] : 0, e = LAST_E[slot] != null && i < LAST_E[slot].length ? LAST_E[slot][i] : 0;
             b.append("\n #").append(i).append(" ").append(sec.zones.get(i).name()).append("  ").append(holder[city.cap[i].holder + 1])
+                     .append(city.cap[i].holder == SiegeCapture.OURS ? "  编制 " +
+                            com.yourname.radaraddon.campaign.soldier.SiegePosts.alive(l,slot,i) + "/15" : "")
                     .append("  ").append(Math.round(city.cap[i].v * 100)).append("%  我方 ").append(p).append(" / 敌方 ").append(e)
                     .append(statusWords(city.cap[i].status).isEmpty() ? "" : "  " + statusWords(city.cap[i].status));
         }

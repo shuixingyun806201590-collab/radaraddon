@@ -62,6 +62,9 @@ public final class TrackRepairClient {
 		HitResult hr = mc.hitResult;
 		if (!(hr instanceof BlockHitResult bh) || hr.getType() != HitResult.Type.BLOCK) return null;
 		BlockPos p = bh.getBlockPos();
+        var state=mc.level.getBlockState(p);
+        if(state.getBlock() instanceof com.yourname.radaraddon.block.TacticalRadioBlock
+                && !state.getValue(com.yourname.radaraddon.block.TacticalRadioBlock.PACK))return p;
 		if (GiantArmor.isGiant(mc.level.getBlockState(p))) {
 			GiantSprocketBlockEntity sp = GiantParts.master(mc.level, p);
 			return sp != null && sp.damaged() ? p : null;
@@ -74,6 +77,10 @@ public final class TrackRepairClient {
 		Minecraft mc = Minecraft.getInstance();
 		BlockPos p = target;
 		if (p == null || mc.level == null || mc.options.hideGui) return;
+        if(mc.level.getBlockEntity(p) instanceof com.yourname.radaraddon.radionet.TacticalRadioBlockEntity radio){
+            if("crosshair".equals(e.getOverlay().id().getPath()))bar(e,mc,radio.campProgress(),"radaraddon.camp.build");
+            return;
+        }
 		if (GiantArmor.isGiant(mc.level.getBlockState(p))) {   // 巨型负重轮根格的方块实体也是车轮基类：先认巨型
 			giantOverlay(e, mc, p);
 			return;

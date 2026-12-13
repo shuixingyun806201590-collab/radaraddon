@@ -1,8 +1,34 @@
 {
   "variants": {
-    "facing=north": { "model": "radaraddon:block/radio" },
-    "facing=east":  { "model": "radaraddon:block/radio", "y": 90 },
-    "facing=south": { "model": "radaraddon:block/radio", "y": 180 },
-    "facing=west":  { "model": "radaraddon:block/radio", "y": 270 }
+    "facing=north,squad_pack=false": {
+      "model": "radaraddon:block/radio"
+    },
+    "facing=north,squad_pack=true": {
+      "model": "radaraddon:block/squad_pack"
+    },
+    "facing=east,squad_pack=false": {
+      "model": "radaraddon:block/radio",
+      "y": 90
+    },
+    "facing=east,squad_pack=true": {
+      "model": "radaraddon:block/squad_pack",
+      "y": 90
+    },
+    "facing=south,squad_pack=false": {
+      "model": "radaraddon:block/radio",
+      "y": 180
+    },
+    "facing=south,squad_pack=true": {
+      "model": "radaraddon:block/squad_pack",
+      "y": 180
+    },
+    "facing=west,squad_pack=false": {
+      "model": "radaraddon:block/radio",
+      "y": 270
+    },
+    "facing=west,squad_pack=true": {
+      "model": "radaraddon:block/squad_pack",
+      "y": 270
+    }
   }
 }

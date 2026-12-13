@@ -28,6 +28,14 @@ public final class SiegePosts {
 
     private SiegePosts() {}
 
+    public static int alive(ServerLevel l, int town, int sector) {
+        SiegePosts[] posts = TOWNS.get(town);
+        if (posts == null || sector < 0 || sector >= posts.length || posts[sector] == null) return 0;
+        int alive = 0;
+        for (FriendlySoldier s : FriendGroup.of(l,posts[sector].group)) if (s.isAlive() && !s.idle) alive++;
+        return alive;
+    }
+
     static Vec3 home(FriendlySoldier s) {
         SiegeSectors sec = CampaignCitySiege.sectorsOf(s.homeTown);
         if (sec == null || CampaignCitySiege.holder(s.homeTown,s.homeSector) != SiegeCapture.OURS) return null;
@@ -50,9 +58,7 @@ public final class SiegePosts {
             if (posts[i] == null) posts[i] = new SiegePosts();
             if (attempts >= 2 || near.isEmpty() || SoldierContent.FRIENDLY == null) continue;
             SiegePosts post = posts[i];
-            List<FriendlySoldier> group = FriendGroup.of(l,post.group);
-            int alive = 0;
-            for (FriendlySoldier s : group) if (s.isAlive()) alive++;
+            int alive = alive(l,town,i);
             int due = post.wave.due(now,alive);
             if (due == 0 || city.cap[i].status != SiegeCapture.IDLE) continue;
             SiegeZone zone = sec.zones.get(i);
