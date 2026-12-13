@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** A captured BE's local position must never dirty or load an unrelated real-world chunk. */
 @Mixin(BlockEntity.class)
 public abstract class MixinBlockEntityWeaponDirty {
-    @Inject(method="setChanged()V",at=@At("HEAD"),cancellable=true,require=1)
+    @Inject(method={"setChanged()V","m_6596_()V"},remap=false,at=@At("HEAD"),cancellable=true,require=1)
     private void radaraddon$weaponDirty(CallbackInfo ci) {
         if(Boolean.TRUE.equals(radaraddon$weapon("dirty",this,null,null,null,null)))ci.cancel();
     }

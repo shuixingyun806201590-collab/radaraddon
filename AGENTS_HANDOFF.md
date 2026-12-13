@@ -4,9 +4,10 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- 【施工中 RPG-APS-FEEDBACK】GPT c4c02b9f52ff：2026-12-13 15:06:35登记（UTC+8）；独立 fix/rpg-aps-feedback-20261213 自 ab8e07bf。占用 RPG 终点视觉、BreadApsEngage 视觉、APS BE/launcher/contraption 弹药外观恢复；保留既有炮塔桥和 AI 租约。详见[任务卡](docs/ai/tasks/2026-12-13-rpg-aps-feedback.md)，独立审查会话执行复核。
+- 【源码已推/待合线 RPG-APS-FEEDBACK】GPT c4c02b9f52ff：2026-12-13 15:06:35登记（UTC+8）；源码25f5f03e5234，[PR52](https://github.com/shuixingyun806201590-collab/radaraddon/pull/52)。RPG/ERA/APS声光及APS蓝图弹药外观，6生产类独立审查/198+80专项/10原生包/API通过；已接续73bda2cc上游，保留履带、炮塔dirty命名及近卫坦克师。整包下载Gradle阻塞，无新jar/部署/实机结论。[任务卡](docs/ai/tasks/2026-12-13-rpg-aps-feedback.md)。
 - 【已合线/占用释放 TURRET-WEAPONS】GPT b77c4cd2036e 12-13 13:16起，3e5a295bcf60 14:21接续、14:28:43合线（UTC+8）。[PR50](https://github.com/shuixingyun806201590-collab/radaraddon/pull/50) → integrate-sead-dead-20261210，merge52969e985bfc / 生产99244a52c0e0；五项返修独立复审、325路径/93生产blob及合并完整树一致。Create/TAOV桥、HMG/APS、green、UR77、坦克AI三武器/CD补弹/APS常开见[卡](docs/ai/tasks/2026-12-13-turret-weapons.md)。保留机械化/IFV/炮援/步兵，施工范围释放。整包reobf/seal受环境阻塞，无新jar/部署/实机结论，待原机发行验收。
 - 【源码已合入 INF-GRENADE；发行/实机待验】GPT 94e4cc9cb643：2026-12-13 13:45:37 开始，2026-12-13 14:09:15 源码收尾（UTC+8）；步兵手榴弹含完整动画，PR #51 → 8723007515d3。独立源码审查、规则与真实API检查通过；完整打包卡在Gradle下载，无新jar/部署。原机游戏验收待办，施工占用已释放。[任务卡](docs/ai/tasks/2026-12-13-infantry-grenades.md)。
+- Codex 近卫坦克师 fbbfee53f 改名包 0987DA48 待退出换包。tools/ai/fixtures/guards 采用 N90M_、Z90M_ 修订原件，未接入生成，完整保留 entityData。
 - Codex 机械化六人班 393c8a969，campaign 18，E2A92197 已封存待退出换包。[卡](docs/ai/tasks/2026-12-13-mechanized.md)
 - Codex 机械化首版 4d5da70cdac9，campaign 17，BECE1D59 已被六人班版替代，含 542704c8f。[卡](docs/ai/tasks/2026-12-13-mechanized.md)
 - Codex 枪榴弹兵 542704c8f，0080C491 已被合线版替代，campaign 16 [卡](docs/ai/tasks/2026-12-13-grenadier.md)
@@ -19,7 +20,7 @@
 - 【源码审查通过，占用释放】L/F吊舱固定激光点 / GPT 230481cf11d2：12-13 03:34–04:03 UTC+8，feat/eo-laser-hold-20261213自542704c8；17生产文件74f9fdef已推，[PR48](https://github.com/shuixingyun806201590-collab/radaraddon/pull/48)，[卡](docs/ai/tasks/2026-12-13-eo-flight-overlay.md)第10段。真实同机吊舱、F世界定点、逐tick机械角/5km撤源、退出T/I续照与跨adapter旧nonce拒绝。客户端350、运行时51+93、几何336通过；laser_path_review独立重跑及25类联合23项通过，17远端blob一致。整包环境原阻塞，无新jar/部署；保留PR46运镜。仅本卡光电范围占用释放。
 - Codex 大陆城镇 d5d569362 已部署 ED94F7A1，待实机 [任务卡](docs/ai/tasks/2026-12-12-town-fill.md)
 - Codex 战略计划 P1/P2 1cde989d2 已部署 CAD1A513，campaign 14，待实机 [任务卡](docs/ai/tasks/2026-12-12-operations.md)
-- Codex / town-pipeline-20261213 [城镇与飞行帧率](docs/ai/tasks/2026-12-13-town-flight.md) 0f4c43814 海猴 682FC375。实机 FPS 和 TPS 待验。
+- Codex / integrate-track-20261213 [履带与 PR50 构建](docs/ai/tasks/2026-12-13-track-mesh.md) 海猴 a0abc28b6 3BA33537 已覆盖，实机待验。
 - 【源码审查通过，占用释放】大陆地表/水系v3 / GPT 20230d39fc63：12-12 19:59 UTC+8开始，源码f2ee1da5dabf已推，[PR43](https://github.com/shuixingyun806201590-collab/radaraddon/pull/43)；[卡](docs/ai/tasks/2026-12-12-continent-hydrology-v3.md)。土墙/露天洞、大江/雪山湖/巨湖、树木村庄避水；23生产blob远端复核一致，49真源编译、原生专项/Mixin过。本机 bc22010b5 已覆盖海猴，隔离实机湖心及河道采样通过，旧v2不迁移。仅本任务continent、对应Mixin和DhGroundContinent占用释放。
 - Codex 单大陆公路分段开放 865fd4075 已部署 8396275F，待实机 [任务卡](docs/ai/tasks/2026-12-12-road-first.md)
 - Codex 客户端掉落物和远景上传 e915aad2f 已部署 25056DDD，待实机 [任务卡](docs/ai/tasks/2026-12-12-client-stalls.md)
