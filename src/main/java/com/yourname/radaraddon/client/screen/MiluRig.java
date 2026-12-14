@@ -65,8 +65,8 @@ final class MiluRig {
         push=beat*(part==FACE ? 22 : 10)+stroke*9;
         flick=part==EAR ? beat*48 : 0;
         curl=(part==HAIR ? 46*beat*side : 0)+stroke*16*Math.sin(time*4);
-        pupilX=7.2*gazeX;
-        pupilY=4*gazeY;
+        pupilX=3.3*gazeX;
+        pupilY=2.1*gazeY;
         long ms=(long)(time*1000);
         if (ms>=nextBlink) {
             blinkStart=ms;
@@ -110,6 +110,10 @@ final class MiluRig {
             double t=(u-ex)/53;
             double dist=v-ey+.22*(u-ex);
             double w=ramp((1.23-Math.abs(t))/.55)*ramp((44-Math.abs(dist))/21);
+            // Let the iris travel with the pupil, tapering out before the frames.
+            double iris=ramp((36-Math.abs(u-ex))/16)*ramp((22-Math.abs(dist))/13);
+            x+=iris*pupilX*.88*openness;
+            y+=iris*(pupilY-.19*pupilX)*.55*openness;
             y+=w*(1-openness)*(3-8*t*t-dist)*.94;
         }
     }
