@@ -70,7 +70,7 @@ public final class PhysicsLoadGovernor {
                 // 单人/专用服一致：极致默认关，避免 PhysTPS/岛峰误冻 + 推力假死
                 extremeMode = false;
                 // 自动休眠默认关：远船 setStatic 可手动开；默认与单人体验对齐
-                ShipQosManager.setAutoSleep(false);
+                // Server startup sets the default. A first diagnostic sample must not undo a user toggle.
                 lastNote = server.isDedicatedServer()
                         ? "专用服：极致/自动休眠默认关（防推力假死）"
                         : "单人：极致/自动休眠默认关";
@@ -86,7 +86,7 @@ public final class PhysicsLoadGovernor {
     private static void sampleIslandPeak() {
         try {
             PhysicsIslandSnap snap = PhysicsIslandTelemetry.peek();
-            if (snap != null && snap.islandStepNsMax() > 0) {
+            if (snap != null) {
                 lastIslandPeakMs = snap.islandStepNsMax() / 1.0e6;
             }
         } catch (Throwable ignored) {}
@@ -246,7 +246,8 @@ public final class PhysicsLoadGovernor {
     public static long idleTicksRequired(ShipQosManager.Life life) {
         PhysicsLoad lv = load();
         if (!extremeMode) {
-            if (life == ShipQosManager.Life.FAR || life == ShipQosManager.Life.PARKED) {
+            if (life == ShipQosManager.Life.FAR) return 20L * 60;
+            if (life == ShipQosManager.Life.PARKED) {
                 return ShipQosManager.IDLE_FREEZE_TICKS;
             }
             return Long.MAX_VALUE;

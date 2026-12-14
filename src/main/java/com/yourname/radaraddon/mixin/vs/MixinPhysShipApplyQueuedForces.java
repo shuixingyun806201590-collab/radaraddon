@@ -1,47 +1,37 @@
 package com.yourname.radaraddon.mixin.vs;
 
-import com.yourname.radaraddon.vs2.PhysicsIslandTelemetry;
-import com.yourname.radaraddon.vs2.PhysicsLoadGovernor;
-import com.yourname.radaraddon.vs2.PhysicsThreadBooster;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.valkyrienskies.physics_api.PhysicsBodyReference;
 
-/**
- * 施力队列刷入 native（applyQueuedForces）：
- * bodyId↔shipId 绑定；仅非法隔离 / 极致热诱导稀释时跳过 flush。
- * 不因 FROZEN 跳过（否则 GUI 出力、船不动，且 VMod/浮力仍正常）。
- */
+/** Observation only. Never suppress, defer or replay queued forces. */
 @Mixin(targets = "org.valkyrienskies.core.impl.game.ships.PhysShipImpl", remap = false)
 public abstract class MixinPhysShipApplyQueuedForces {
+    @Shadow @Final private long id;
+    @Shadow @Final private PhysicsBodyReference<?> rigidBodyReference;
+    @Unique private static MethodHandle radar$observeBody;
+    @Unique private static boolean radar$observeFailed;
 
-    @Inject(method = "applyQueuedForces", at = @At("HEAD"), cancellable = true, remap = false)
-    private void radar$forceFlush(CallbackInfo ci) {
-        PhysicsThreadBooster.applyToCurrentThread();
-        PhysicsIslandTelemetry.recordForceFlush();
-        long shipId = 0;
-        int bodyId = -1;
+    @Inject(method = "applyQueuedForces()V", at = @At("RETURN"), require = 1, remap = false)
+    private void radar$flushed(CallbackInfo ci) {
+        if (radar$observeFailed) return;
         try {
-            Object self = this;
-            try {
-                Object id = self.getClass().getMethod("getId").invoke(self);
-                if (id instanceof Number n) shipId = n.longValue();
-            } catch (Throwable ignored) {}
-            try {
-                Object body = self.getClass().getMethod("getRigidBodyReference").invoke(self);
-                if (body != null) {
-                    Object bid = body.getClass().getMethod("getPhysicsBodyId").invoke(body);
-                    if (bid instanceof Number n) bodyId = n.intValue();
-                }
-            } catch (Throwable ignored) {}
-            if (shipId > 0 && bodyId >= 0) {
-                PhysicsIslandTelemetry.bindBody(bodyId, shipId);
-            }
-        } catch (Throwable ignored) {}
-
-        if (PhysicsLoadGovernor.shouldSkipForceFlush(shipId)) {
-            ci.cancel();
+            if (radar$observeBody == null) radar$observeBody = MethodHandles.publicLookup().findStatic(
+                    Class.forName("com.yourname.radaraddon.vs2.PhysicsIslandTelemetry"), "observe",
+                    MethodType.methodType(void.class, Object.class, long.class));
+            radar$observeBody.invokeExact((Object) rigidBodyReference, id);
+        } catch (Throwable error) {
+            if (error instanceof VirtualMachineError fatal) throw fatal;
+            radar$observeFailed = true;
+            System.getLogger("radaraddon").log(System.Logger.Level.ERROR, "Krunch body telemetry disabled", error);
         }
     }
 }

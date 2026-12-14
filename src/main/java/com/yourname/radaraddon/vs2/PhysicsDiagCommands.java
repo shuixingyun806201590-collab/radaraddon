@@ -27,7 +27,95 @@ public final class PhysicsDiagCommands {
     /** 重遥测/实验默认关；/vsphys diag on 或跑分时开启 */
     public static volatile boolean heavyDiagEnabled = false;
 
+    private static int islandUntil;
+    private static final java.util.Map<String, java.util.List<String>> islandPages = new java.util.HashMap<>();
+
     private PhysicsDiagCommands() {}
+
+    private static int idle(CommandSourceStack src, Boolean value) {
+        if (value != null) ShipQosManager.setAutoSleep(value);
+        if (Boolean.FALSE.equals(value)) IdleShipGate.releaseDisabled();
+        double tps = VS2ReflectionHelper.samplePipeline(src.getServer()).tps();
+        String reading = String.format(java.util.Locale.ROOT, " · PhysTPS %s · MSPT %.2f",
+                tps < 0 ? "未知" : String.format(java.util.Locale.ROOT, "%.1f", tps),
+                src.getServer().getAverageTickTime());
+        String counts = IdleShipGate.counts(src.getServer());
+        src.sendSuccess(() -> Component.literal("[vsphys] " + IdleShipGate.status() + reading
+                + " · 普通模式距船体 72 格内保护，超 160 格静止 60 秒，其余 120 秒"), false);
+        src.sendSuccess(() -> Component.literal(counts), false);
+        return 1;
+    }
+
+    private static int islands(CommandSourceStack src, int page) {
+        int tick = src.getServer().getTickCount();
+        islandUntil = tick + 1200;
+        PhysicsIslandTelemetry.configure(true, true);
+        String key = src.getTextName();
+        if (page == 1 || !islandPages.containsKey(key)) {
+            var rows = new java.util.ArrayList<String>();
+            var snap = PhysicsIslandTelemetry.peek();
+            int frames = PhysicsIslandTelemetry.frames();
+            if (frames == 0) {
+                src.sendSuccess(() -> Component.literal("[vsphys] 已开启 60 秒采样，请 1 秒后重试。持续无帧请检查 VS 版本和物理线程。"), false);
+                islandPages.remove(key);
+                return 0;
+            }
+            rows.add(String.format(java.util.Locale.ROOT,
+                    "tick %d · %d 世界步 · 分岛累计 %.3f ms · 施力队列 %d 次 · 各世界峰值帧内耗时占比",
+                    tick, frames, snap.worldPreNs()/1e6, snap.forceFlushHits()));
+            for (IslandCost r : PhysicsIslandTelemetry.details()) {
+                String name = "W" + r.world() + " 岛 " + r.island();
+                rows.add(String.format(java.util.Locale.ROOT, "%s · %d 刚体 · %.3f ms · %.1f%% · 已映射 %d",
+                        name, r.bodies(), r.nanos()/1e6, 100.0*r.nanos()/r.frameWork(), r.ships().size()));
+                for (int i = 0; i < r.ships().size(); i += 12)
+                    rows.add(name + " 船 " + r.ships().subList(i, Math.min(i+12, r.ships().size())));
+            }
+            if (rows.size() == 1) rows.add(snap.islandCount() == 0
+                    ? "此窗口未观测到非空动态岛" : "详细采样刚开启，请 1 秒后重试");
+            islandPages.put(key, rows);
+        }
+        var rows = islandPages.get(key);
+        int pages = (rows.size()+7)/8;
+        if (page > pages) {
+            src.sendFailure(Component.literal("本次采样共 " + pages + " 页"));
+            return 0;
+        }
+        src.sendSuccess(() -> Component.literal("[vsphys] " + page + "/" + pages
+                + (page < pages ? " · /vsphys islands " + (page+1) : "")), false);
+        for (String line : rows.subList((page-1)*8, Math.min(page*8, rows.size())))
+            src.sendSuccess(() -> Component.literal(line), false);
+        return 1;
+    }
+
+    private static void changed(Object world, net.minecraft.core.BlockPos pos) {
+        if (world instanceof ServerLevel level && IdleShipGate.tracking() && VsPhysics.isLiveLevel(level)
+                && VsPhysics.isShipyardBlock(level, pos)) VsPhysics.wake(VsPhysics.shipAt(level, pos));
+    }
+
+    @SubscribeEvent
+    public static void onPlace(net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent event) {
+        changed(event.getLevel(), event.getPos());
+    }
+
+    @SubscribeEvent
+    public static void onBreak(net.minecraftforge.event.level.BlockEvent.BreakEvent event) {
+        changed(event.getLevel(), event.getPos());
+    }
+
+    @SubscribeEvent
+    public static void onInteract(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        changed(event.getLevel(), event.getPos());
+    }
+
+    @SubscribeEvent
+    public static void onMount(net.minecraftforge.event.entity.EntityMountEvent event) {
+        var seat = event.getEntityBeingMounted();
+        if (event.isMounting() && seat != null && seat.level() instanceof ServerLevel level
+                && IdleShipGate.tracking() && VsPhysics.isLiveLevel(level)) {
+            VsPhysics.wake(VsPhysics.entityShip(seat));
+            changed(level, seat.blockPosition());
+        }
+    }
 
     @SubscribeEvent
     public static void onTick(TickEvent.ServerTickEvent event) {
@@ -37,6 +125,15 @@ public final class PhysicsDiagCommands {
 
         // 物理线程施力只排队唤醒，这里在服务端线程执行（不在物理线程遍历维度/改 static）
         ShipQosManager.drainPendingControlWakes();
+        if (VS2ReflectionHelper.isVS2Present()) {
+            if (tc % 5 == 0) {
+                boolean detail = heavyDiagEnabled || scoreBusy || tc < islandUntil;
+                if (tc >= islandUntil && !islandPages.isEmpty()) islandPages.clear();
+                PhysicsIslandTelemetry.configure(detail || ShipQosManager.isAutoSleep(), detail);
+                PhysicsIslandTelemetry.publish();
+            }
+            IdleShipGate.tick(event.getServer());
+        }
 
         // 跑分施力：仅忙碌时每 tick；空闲几乎零开销
         for (ServerLevel level : event.getServer().getAllLevels()) {
@@ -99,6 +196,9 @@ public final class PhysicsDiagCommands {
 
     @SubscribeEvent
     public static void onStart(ServerStartingEvent event) {
+        IdleShipGate.clear();
+        islandUntil = 0;
+        islandPages.clear();
         try {
             VsPhysInvasiveToggles.migrateOnce(event.getServer());
         } catch (Throwable ignored) {
@@ -122,6 +222,8 @@ public final class PhysicsDiagCommands {
         } catch (Throwable t) {
             RadarAddonMod.LOGGER.warn("[vsphys] releaseOwnFreezes failed", t);
         }
+        PhysicsIslandTelemetry.configure(false, false);
+        islandPages.clear();
         VsPhysics.releaseAllStaticHolds();
         ShipQosManager.clearPendingControlWakes();
         try {
@@ -152,6 +254,14 @@ public final class PhysicsDiagCommands {
         event.getDispatcher().register(
                 Commands.literal("vsphys")
                         .requires(s -> s.hasPermission(3))
+                        .then(Commands.literal("idle")
+                                .executes(ctx -> idle(ctx.getSource(), null))
+                                .then(Commands.literal("on").executes(ctx -> idle(ctx.getSource(), true)))
+                                .then(Commands.literal("off").executes(ctx -> idle(ctx.getSource(), false))))
+                        .then(Commands.literal("islands")
+                                .executes(ctx -> islands(ctx.getSource(), 1))
+                                .then(Commands.argument("page", IntegerArgumentType.integer(1))
+                                        .executes(ctx -> islands(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "page")))))
                         .then(Commands.literal("gui").executes(ctx -> {
                             ServerPlayer p = ctx.getSource().getPlayerOrException();
                             PhysDiagActionPacket.open(p);

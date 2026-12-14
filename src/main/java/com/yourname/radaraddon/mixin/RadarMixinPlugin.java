@@ -207,13 +207,18 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.contains("MixinGameTickForceApplier")) {
             return resourcePresent("org/valkyrienskies/mod/common/util/GameTickForceApplier.class");
         }
-        if (mixinClassName.contains("MixinPhysShipApplyQueuedForces")) {
-            // 2.4 PhysShipImpl 队列语义变了；缺类则跳过
-            return resourcePresent("org/valkyrienskies/core/impl/game/ships/PhysShipImpl.class");
+        // Exact 2.3 beta.10 ABI: all three probes or none. No native overloads or force cancellation.
+        if (mixinClassName.endsWith(".MixinPhysShipApplyQueuedForces")
+                || mixinClassName.endsWith(".MixinKrunchIslandTiming")
+                || mixinClassName.endsWith(".MixinKrunchWorldPreStep")) {
+            return matchesResource("org/valkyrienskies/core/impl/game/ships/PhysShipImpl.class",
+                    "b6bd981576731ff1ebde17a16bfd5b6ab38a8291c4a2f89c73dbcfc7b6b81bb1")
+                    && matchesResource("org/valkyrienskies/physics_api_krunch/KrunchNativePhysicsWorldIsland.class",
+                    "ea1ffce62a60f914e6e953614018a2d72ed12eb7393113852281695fc10b4cde")
+                    && matchesResource("org/valkyrienskies/physics_api_krunch/KrunchNativePhysicsWorldReference.class",
+                    "36457ac0c48b05314ace7a3592389db2d0aefc4b1fa65b0ea4bb4a7fc9e3fd7c");
         }
-        if (mixinClassName.contains("MixinKrunchIslandTiming")
-                || mixinClassName.contains("MixinKrunchWorldPreStep")
-                || mixinClassName.contains("MixinKrunchQueuedSnapshot")
+        if (mixinClassName.contains("MixinKrunchQueuedSnapshot")
                 || mixinClassName.contains("MixinKrunchVoxelChunkCloseSafe")
                 || mixinClassName.contains("MixinVsPhysicsThreadBoost")
                 || mixinClassName.contains("MixinVsPhysicsTickBoost")

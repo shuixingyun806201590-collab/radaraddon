@@ -179,6 +179,21 @@ public final class ForceBus {
       }
    }
 
+   /** Only bind an existing attachment. Never create an applier or touch its static flag during a survey. */
+   public static boolean observeLegacyApplier(Object ship, long id) {
+      if (!VsVersion.hasGameTickForceApplier()) return false;
+      try {
+         Class<?> type = ReflectCache.classVia(ship.getClass(), "org.valkyrienskies.mod.common.util.GameTickForceApplier");
+         Method getter = ReflectCache.publicMethod(ship.getClass(), "getAttachment", Class.class);
+         if (type == null || getter == null) return false;
+         Object applier = getter.invoke(ship, type);
+         if (applier != null) ShipForceLedger.bindApplier(applier, id);
+         return true;
+      } catch (ReflectiveOperationException | RuntimeException ignored) {
+         return false;
+      }
+   }
+
    public static void syncStatic(@Nullable Object ship, boolean value) {
       if (ship != null) {
          try {

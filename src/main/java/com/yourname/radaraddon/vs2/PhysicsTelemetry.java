@@ -184,7 +184,7 @@ public final class PhysicsTelemetry {
         st.physThreadCpuPct = samplePhysThreadCpuPct();
         PhysicsLoadGovernor.publishPhysTps(gt, st.physTps);
         st.forceSnaps = ShipForceLedger.snapshotAndReset();
-        st.islandSnap = PhysicsIslandTelemetry.snapshotAndReset();
+        st.islandSnap = PhysicsIslandTelemetry.peek();
 
         // 管线停滞：曾运动后异常集体冻结，且 PhysTPS 明显掉了才算。
         // 停泊/怠速船静止 + PhysTPS≈60 时绝不是管线卡死（旧逻辑会把计数刷到成百上千）。
@@ -266,8 +266,7 @@ public final class PhysicsTelemetry {
             if (t.parked || qosFrozen) parked++;
             ShipForceSnap fs = st.forceSnaps.getOrDefault(e.getKey(), ShipForceSnap.ZERO);
             boolean hot = fs.inducerHot();
-            boolean islandHot = st.islandSnap.hottestIslandShipId() > 0
-                    && e.getKey() == st.islandSnap.hottestIslandShipId();
+            boolean islandHot = PhysicsIslandTelemetry.isHottestIslandShip(e.getKey());
             double score = suspectScore(t, speed, huge, overAabb, realStall, qosFrozen, fs, islandHot);
             PhysicsTelemetryRisk risk = riskOf(t, huge, overAabb, score, realStall, qosFrozen, hot);
             String tag = buildTag(t, huge, overAabb, realStall, qosFrozen, hot, islandHot);

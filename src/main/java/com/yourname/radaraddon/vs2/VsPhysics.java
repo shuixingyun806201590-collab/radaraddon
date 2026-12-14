@@ -290,6 +290,19 @@ public final class VsPhysics {
       ServerLevel yard = ship == null ? null : VS2ReflectionHelper.getShipyardLevel(ship);
       return yard != null ? yard : fallback;
    }
+   /** Sleep requires both actual readings. A compatibility fallback of ZERO is not evidence of rest. */
+   static boolean stationaryForSleep(Object ship) {
+      try {
+         Method v = ReflectCache.publicMethod(ship.getClass(), "getVelocity");
+         Method w = ReflectCache.publicMethod(ship.getClass(), "getOmega");
+         return v != null && w != null && v.invoke(ship) instanceof org.joml.Vector3dc velocity
+               && w.invoke(ship) instanceof org.joml.Vector3dc omega
+               && IdleProof.stationary(velocity.lengthSquared(), omega.lengthSquared());
+      } catch (ReflectiveOperationException | RuntimeException ignored) {
+         return false;
+      }
+   }
+
    /** Centre-of-mass linear velocity (world, blocks/s); ZERO when unknown. */
    public static Vec3 linearVelocity(@Nullable Object ship) {
       Vec3 v = ship == null ? null : VS2ReflectionHelper.getShipVelocity(ship);
