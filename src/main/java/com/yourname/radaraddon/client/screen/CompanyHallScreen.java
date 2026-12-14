@@ -372,10 +372,12 @@ public class CompanyHallScreen extends Screen {
             renderBackground(g);
             g.fillGradient(0, 0, width, height, 0xE0010302, 0xF8020806);
             g.fillGradient(0, height / 4, width, height, 0x00000000, 0xE0031208);
-            RadarGuiTheme.drawHexWash(g, 0, 0, width, height);
+            g.drawManaged(() -> RadarGuiTheme.drawHexWash(g, 0, 0, width, height));
             RadarGuiTheme.drawScanlines(g, 0, 0, width, height);
-            RadarGuiTheme.drawLetterbox(g, width, height);
-            RadarGuiTheme.drawCinematicFrame(g, width, height);
+            g.drawManaged(() -> {
+                RadarGuiTheme.drawLetterbox(g, width, height);
+                RadarGuiTheme.drawCinematicFrame(g, width, height);
+            });
             int topBar = RadarGuiTheme.letterboxH(height) + 4;
             int chipRight = width - 16;
             int chipY = topBar + 4;
@@ -431,10 +433,12 @@ public class CompanyHallScreen extends Screen {
         long now = net.minecraft.Util.getMillis();
         g.fillGradient(0,0,width,height,0xff061916,0xff010907);
         int step = Math.max(14,height/18);
-        for (int x=briefingX%step; x<railX; x+=step) g.fill(x,24,x+1,height,0x103bf792);
-        for (int y=26; y<height; y+=step) g.fill(0,y,railX,y+1,0x103bf792);
-        g.fill(8,22,width-8,23,0xff205843);
-        g.fill(8,22,68,24,MINT);
+        g.drawManaged(() -> {
+            for (int x=briefingX%step; x<railX; x+=step) g.fill(x,24,x+1,height,0x103bf792);
+            for (int y=26; y<height; y+=step) g.fill(0,y,railX,y+1,0x103bf792);
+            g.fill(8,22,width-8,23,0xff205843);
+            g.fill(8,22,68,24,MINT);
+        });
         g.drawString(font,width>=520 ? "指挥大厅   /   CHANNEL 07" : "指挥大厅",9,7,PALE,false);
         String funds = "券 "+snap.chequePoints+"    研发 "+tech.walletRp+"    声望 "+snap.tradeRep;
         int fx = Math.max(width>=520 ? 169 : 66,width-9-font.width(funds));
@@ -471,20 +475,22 @@ public class CompanyHallScreen extends Screen {
     // North is -Z. Only the player's heading is shown, never simulated contacts.
     private void drawCompass(GuiGraphics g,int x,int y,int r) {
         double yaw = minecraft.player == null ? 0 : Math.toRadians(minecraft.player.getYRot());
-        g.fill(x-r,y,x+r,y+1,0xff20513e);
-        g.fill(x,y-r,x+1,y+r,0xff20513e);
-        for (int i=0;i<72;i++) {
-            double a=i*Math.PI/36;
-            int dx=(int)Math.round(Math.sin(a)*r), dy=(int)Math.round(Math.cos(a)*r);
-            int d=i%9==0 ? 2 : 1;
-            g.fill(x+dx,y+dy,x+dx+d,y+dy+d,d==2 ? MINT : 0xff398363);
-            if (r>25) g.fill(x+dx/2,y+dy/2,x+dx/2+1,y+dy/2+1,0xff256047);
-        }
-        for (int i=0;i<r-2;i++) {
-            int px=x-(int)Math.round(Math.sin(yaw)*i), py=y+(int)Math.round(Math.cos(yaw)*i);
-            g.fill(px,py,px+2,py+2,MINT);
-        }
-        g.fill(x-2,y-2,x+3,y+3,PALE);
+        g.drawManaged(() -> {
+            g.fill(x-r,y,x+r,y+1,0xff20513e);
+            g.fill(x,y-r,x+1,y+r,0xff20513e);
+            for (int i=0;i<72;i++) {
+                double a=i*Math.PI/36;
+                int dx=(int)Math.round(Math.sin(a)*r), dy=(int)Math.round(Math.cos(a)*r);
+                int d=i%9==0 ? 2 : 1;
+                g.fill(x+dx,y+dy,x+dx+d,y+dy+d,d==2 ? MINT : 0xff398363);
+                if (r>25) g.fill(x+dx/2,y+dy/2,x+dx/2+1,y+dy/2+1,0xff256047);
+            }
+            for (int i=0;i<r-2;i++) {
+                int px=x-(int)Math.round(Math.sin(yaw)*i), py=y+(int)Math.round(Math.cos(yaw)*i);
+                g.fill(px,py,px+2,py+2,MINT);
+            }
+            g.fill(x-2,y-2,x+3,y+3,PALE);
+        });
         if (r>22) g.drawString(font,"N",x-3,y-r+4,PALE,false);
     }
 
@@ -814,7 +820,10 @@ public class CompanyHallScreen extends Screen {
     private void treeEdge(GuiGraphics g,String parent,String child,boolean lit) {
         int x=mapX(parent)+CARD,y=mapY(parent)+HIGH/2;
         int u=mapX(child),v=mapY(child)+HIGH/2;
-        if(u<=x) return;
+        // Long links rise to the shared gutter even when both cards are below the viewport.
+        if(u<=x || u*techZoom+techPanX<0 || x*techZoom+techPanX>treeW()
+                || (Math.max(y,v)+2)*techZoom+techPanY<0
+                || (u-x>PITCH ? -5 : Math.min(y,v)-1)*techZoom+techPanY>treeH()) return;
         int color=lit ? 0xff86ffc1 : 0xff31604f;
         int join=x+10;
         g.fill(x,y,join+1,y+1,color);
@@ -845,20 +854,24 @@ public class CompanyHallScreen extends Screen {
             g.drawCenteredString(font,name,a+tabWidth()/2,top-17,on ? PALE : DIM);
         }
         g.enableScissor(x,top,x+treeW(),bot);
-        g.fill(x,top,x+treeW(),bot,0xff041511);
-        for(int a=x+Math.floorMod(techPanX,18);a<x+treeW();a+=18)
-            g.fill(a,top,a+1,bot,0xff0b271f);
-        for(int b=top+Math.floorMod(techPanY,18);b<bot;b+=18) g.fill(x,b,x+treeW(),b+1,0xff0b271f);
+        g.drawManaged(() -> {
+            g.fill(x,top,x+treeW(),bot,0xff041511);
+            for(int a=x+Math.floorMod(techPanX,18);a<x+treeW();a+=18)
+                g.fill(a,top,a+1,bot,0xff0b271f);
+            for(int b=top+Math.floorMod(techPanY,18);b<bot;b+=18) g.fill(x,b,x+treeW(),b+1,0xff0b271f);
+        });
         String hover=treeHit(mx,my), focus=hover==null ? selectedNodeId : hover;
         g.pose().pushPose();
         g.pose().translate(x+techPanX,top+techPanY,0);
         g.pose().scale(techZoom,techZoom,1);
-        for(int pass=0;pass<2;pass++) for(String id:diagram.columns.keySet()) {
-            for(String pre:tech.node(id).prereqs) {
-                boolean lit=id.equals(focus)||pre.equals(focus);
-                if(diagram.columns.containsKey(pre) && lit==(pass==1)) treeEdge(g,pre,id,lit);
+        g.drawManaged(() -> {
+            for(int pass=0;pass<2;pass++) for(String id:diagram.columns.keySet()) {
+                for(String pre:tech.node(id).prereqs) {
+                    boolean lit=id.equals(focus)||pre.equals(focus);
+                    if(diagram.columns.containsKey(pre) && lit==(pass==1)) treeEdge(g,pre,id,lit);
+                }
             }
-        }
+        });
         for(String id:diagram.columns.keySet()) {
             var n=tech.node(id);
             int a=mapX(id), b=mapY(id);
@@ -866,9 +879,11 @@ public class CompanyHallScreen extends Screen {
                     || (b+HIGH)*techZoom+techPanY<0 || b*techZoom+techPanY>treeH()) continue;
             boolean selected=id.equals(selectedNodeId);
             int tint=n.complete ? MINT : !n.unlocked ? 0xff73958d : phases.isCore(id) ? 0xffffcc76 : 0xff82dfff;
-            g.fill(a,b,a+CARD,b+HIGH,selected ? MINT : id.equals(hover) ? PALE : 0xff285145);
-            g.fill(a+1,b+1,a+CARD-1,b+HIGH-1,selected ? 0xff144d37 : n.unlocked ? 0xff0d2c25 : 0xff091c19);
-            g.fill(a,b,a+3,b+HIGH,tint);
+            g.drawManaged(() -> {
+                g.fill(a,b,a+CARD,b+HIGH,selected ? MINT : id.equals(hover) ? PALE : 0xff285145);
+                g.fill(a+1,b+1,a+CARD-1,b+HIGH-1,selected ? 0xff144d37 : n.unlocked ? 0xff0d2c25 : 0xff091c19);
+                g.fill(a,b,a+3,b+HIGH,tint);
+            });
             blitTechIcon(g,id,a+6,b+7,1.1f);
             label(g,n.name,a+28,b+5,CARD-31,n.unlocked ? PALE : DIM);
             label(g,(phases.stage(id)+1)+(phases.isCore(id) ? " 核心 " : "  ")+statusOf(n),a+28,b+18,CARD-31,tint);

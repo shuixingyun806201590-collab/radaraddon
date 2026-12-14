@@ -222,6 +222,11 @@ public final class CampaignRoads {
             }
         }
         if (on && budget > 0 && !l.players().isEmpty()) {
+            // Only new construction may borrow idle capacity. Keep undo and teardown bounded.
+            int regular = budget;
+            if (budget == 160 && d.zoneCount() == 1 && d.config.get("road_blocks_tick") == 160)
+                budget = MainlandBudget.roadBlocks(budget, CampaignConstruction.spareConstruction(l));
+            int extra = budget - regular;
             CampaignRoadGround ground = null;
             for (int k = 0; k < d.zoneCount() && budget > 0; k++) {
                 int z = (int) ((now + k) % d.zoneCount());
@@ -238,6 +243,7 @@ public final class CampaignRoads {
                 budget -= b.tick(l, rd.graphs[z], journal(l, z), ground, budget, dirty, edge -> retained(zone,edge.id) && CampaignRoadVerify.allowed(zone, edge));
                 if (dirty[0]) rd.setDirty();
             }
+            budget = Math.max(0, budget - extra);
             // RD-3 rebuild: what the old plan placed and the new one did not rewrite goes back to what it was, chunk by chunk once the
             // builder has nothing left to do there
             for (int z = 0; z < ZONES && budget > 0; z++) {

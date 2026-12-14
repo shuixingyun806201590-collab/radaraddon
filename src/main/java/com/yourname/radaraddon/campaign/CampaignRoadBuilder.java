@@ -415,7 +415,8 @@ final class CampaignRoadBuilder {
                 }
                 if (CampaignProtection.locked(l, pos)) continue;
                 BlockState cur = l.getBlockState(pos);
-                BlockState want = CampaignRoadStyle.block(CampaignRoadStyle.style(l, x, y, z), kind, x, y, z, curOps[o + 4], sea);
+                BlockState want = kind == RoadKind.OP_CLEAR ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
+                        : CampaignRoadStyle.block(CampaignRoadStyle.style(l, x, y, z), kind, x, y, z, curOps[o + 4], sea);
                 if (cur == want || (kind == RoadKind.OP_CLEAR && cur.isAir())) { journal.keep(pos); continue; }
                 if (kind == RoadKind.OP_CLEAR && !cur.getFluidState().isEmpty() && !(cur.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)) continue; // waterlogged: not ours
                 journal.note(pos, cur, want);

@@ -98,6 +98,9 @@ public final class CampaignConstruction {
         }
         return workAllowed && System.nanoTime()<deadline;
     }
+    static boolean spareConstruction(ServerLevel level) {
+        return previousTick < 38_000_000L && elapsed(System.nanoTime()) < 28_000_000L && citySpare(level);
+    }
     static boolean citySpare(ServerLevel level) {
         return MainlandBudget.spare(level.getServer().getAverageTickTime(),
                 FlightWorkPressure.active() || com.yourname.radaraddon.world.FlightFramePressure.recent(System.nanoTime())!=0,

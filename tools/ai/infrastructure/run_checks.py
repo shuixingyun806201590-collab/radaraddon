@@ -38,7 +38,7 @@ P+'campaign/CampaignSavedData.java':'package com.yourname.radaraddon.campaign;im
 P+'world/FlightFramePressure.java':'package com.yourname.radaraddon.world;public class FlightFramePressure{public static int recent(long n){return 0;}}',
 P+'world/FlightWorkPressure.java':'package com.yourname.radaraddon.world;public class FlightWorkPressure{public static boolean active(){return false;}}',
 }
-files=['campaign/MainlandBudget','campaign/CampaignConstruction','campaign/CampaignConstructionBatch','campaign/CampaignConstructionFocus','campaign/CampaignConstructionRequest','campaign/CampaignConstructionBackend','world/FlightVisualBudget','dhground/DhGroundObjectPrepareQueue','dhground/DhGroundObjectPrepareEntry','dhground/DhGroundObjectPrepareKey','dhground/DhGroundObjectPrepareBackend']
+files=['campaign/CityDispatch','campaign/MainlandBudget','campaign/CampaignConstruction','campaign/CampaignConstructionBatch','campaign/CampaignConstructionFocus','campaign/CampaignConstructionRequest','campaign/CampaignConstructionBackend','world/FlightVisualBudget','dhground/DhGroundObjectPrepareQueue','dhground/DhGroundObjectPrepareEntry','dhground/DhGroundObjectPrepareKey','dhground/DhGroundObjectPrepareBackend']
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix='construction-checks-') as temp:
      t=Path(temp)
