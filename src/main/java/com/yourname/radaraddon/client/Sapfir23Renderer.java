@@ -16,7 +16,7 @@ public final class Sapfir23Renderer implements BlockEntityRenderer<Sapfir23Block
     @Override
     public void render(Sapfir23BlockEntity be, float partialTick, PoseStack pose,
                        MultiBufferSource buffers, int light, int overlay) {
-        Sapfir23Model.INSTANCE.render(pose, buffers, light, be.getBlockState().getValue(AesaArrayBlock.FACING));
+        Sapfir23Model.INSTANCE.render(pose, buffers, light, be.getBlockState().getValue(AesaArrayBlock.FACING), be, partialTick);
     }
 
     @Override
