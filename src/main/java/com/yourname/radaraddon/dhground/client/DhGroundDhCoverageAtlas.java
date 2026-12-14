@@ -10,6 +10,8 @@ final class DhGroundDhCoverageAtlas {
     private static final long CELL_MASK = (1L << 28) - 1;
     private long[] previous = new long[0], pending = new long[0];
     private int previousCount = -1;
+    private int[] input = new int[0];
+    private int inputCount=-1, lastDh, lastNear, lastFine, lastSurface, lastLimit;
     private final int[] minimumX = new int[MAX_LEVELS], minimumZ = new int[MAX_LEVELS];
     private final int[] maximumX = new int[MAX_LEVELS], maximumZ = new int[MAX_LEVELS];
     private final int[] columns = new int[MAX_LEVELS], rows = new int[MAX_LEVELS], offset = new int[MAX_LEVELS];
@@ -47,6 +49,12 @@ final class DhGroundDhCoverageAtlas {
         if (count < 0 || count > MAX_RECTANGLES || (long) count * 3 > rectangles.length)
             throw new IllegalArgumentException("DH ownership rectangle capacity: " + count);
         if (maxTextureSize < MAX_LEVELS) throw new IllegalArgumentException("DH ownership texture limit: " + maxTextureSize);
+        // Compare the ordered input before packing/sorting. No hash collisions or
+        // accidental reuse when only the owner boundaries or the GL limit changed.
+        if (inputCount==count && lastDh==dhCount && lastNear==nearCount && lastFine==fineCount
+                && lastSurface==coarseSurfaceCount && lastLimit==maxTextureSize
+                && Arrays.equals(input,0,count*3,rectangles,0,count*3)) return false;
+        inputCount=-1;
         if (pending.length < count) pending = new long[count];
         for (int i = 0; i < count; i++) {
             int x = rectangles[i * 3], z = rectangles[i * 3 + 1], size = rectangles[i * 3 + 2];
@@ -61,7 +69,10 @@ final class DhGroundDhCoverageAtlas {
         Arrays.sort(pending, 0, count);
         int unique = 0;
         for (int i = 0; i < count; i++) if (unique == 0 || pending[i] != pending[unique - 1]) pending[unique++] = pending[i];
-        if (unique == previousCount && Arrays.equals(pending, 0, unique, previous, 0, unique)) return false;
+        if (unique == previousCount && lastLimit==maxTextureSize && Arrays.equals(pending, 0, unique, previous, 0, unique)) {
+            remember(rectangles,count,maxTextureSize,dhCount,nearCount,fineCount,coarseSurfaceCount);
+            return false;
+        }
         Arrays.fill(used, false);
         Arrays.fill(minimumX, Integer.MAX_VALUE); Arrays.fill(minimumZ, Integer.MAX_VALUE);
         Arrays.fill(maximumX, Integer.MIN_VALUE); Arrays.fill(maximumZ, Integer.MIN_VALUE);
@@ -100,6 +111,7 @@ final class DhGroundDhCoverageAtlas {
             pixels[((offset[level] + cz) * nextWidth + cx) * 4 + (int) ((key >>> 61) & 3)] |= key < 0 ? 2 : 1;
         }
         long[] old = previous; previous = pending; pending = old;
+        remember(rectangles,count,maxTextureSize,dhCount,nearCount,fineCount,coarseSurfaceCount);
         previousCount = unique; width = nextWidth; height = nextHeight; levels = nextLevels;
         long fingerprint = 0xcbf29ce484222325L;
         for (int i = 0; i < unique; i++) if (((previous[i] >>> 61) & 3) < 2)
@@ -110,7 +122,14 @@ final class DhGroundDhCoverageAtlas {
 
     private static int x(long key) { return ((int) ((key >>> 33) & CELL_MASK) << 4) >> 4; }
     private static int z(long key) { return ((int) ((key >>> 5) & CELL_MASK) << 4) >> 4; }
-    void invalidate() { previousCount = -1; }
+    private void remember(int[] source,int count,int limit,int dh,int near,int fine,int surface) {
+        if(input.length<count*3)input=new int[count*3];
+        System.arraycopy(source,0,input,0,count*3);
+        lastDh=dh; lastNear=near; lastFine=fine; lastSurface=surface; lastLimit=limit;
+        inputCount=count;
+    }
+
+    void invalidate() { inputCount=previousCount=-1; }
     int width() { return width; }
     int height() { return height; }
     int levels() { return levels; }

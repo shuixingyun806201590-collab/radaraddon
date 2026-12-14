@@ -79,6 +79,7 @@ public final class LimbHingeBaked {
 	public static void onStitch(net.minecraftforge.client.event.TextureStitchEvent.Post e) {
 		if (e.getAtlas().location().equals(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS)) {
 			cacheGen = -1;
+			LimbHingeGpu.retire();
 		}
 	}
 

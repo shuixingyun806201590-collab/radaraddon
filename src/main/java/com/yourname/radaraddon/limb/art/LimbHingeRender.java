@@ -55,7 +55,7 @@ public final class LimbHingeRender {
 					be.facing(),be.slideEnd(),slide.sections,Mth.lerp(pt,(float)slide.previous,(float)slide.mm)*0.001f);
 		}
 		TextureAtlas atlas = Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS);
-		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+		VertexConsumer vc = null;
 		Matrix4f pose = ms.last().pose();
 		Matrix3f normal = ms.last().normal();
 		boolean perspective = !com.yourname.radaraddon.client.ShaderPipelineCompat.shadowPass()
@@ -64,6 +64,8 @@ public final class LimbHingeRender {
 		Matrix4f clip = perspective && !com.yourname.radaraddon.client.ShaderPipelineCompat.packInUse()
 				? new Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix())
 						.mul(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()).mul(pose) : null;
+		boolean resident = clip!=null && LimbHingeGpu.allowed(buffers);
+		LimbHingeGpu batch = null;
 		double[] body = new double[16], frame = new double[16], turn = new double[16], model = new double[16];
 		for (int j = 0; j < parts.size() && 2 * j + 1 < servo.size(); j++) {
 			CranePartEntity p = parts.get(j);
@@ -84,6 +86,17 @@ public final class LimbHingeRender {
 			LimbHingePose.mulInto(scale(n), LimbHingePose.toModel(), model);
 			LimbHingePose.mulInto(facingTurn(hinge), model, turn);
 			LimbHingePose.mulInto(partFrame(p, pt, origin, pivot(p)), turn, frame);
+			var mesh = resident ? LimbHingeGpu.get(hb.wide(),art,atlas) : null;
+			if (mesh != batch) {
+				if (batch != null) batch.flush(ms.last(),light);
+				batch = mesh;
+				if (batch != null) batch.resetBatch();
+			}
+			if (batch != null) {
+				batch.append(frame,rel,body,clip,ms.last(),light);
+				continue;
+			}
+			if (vc == null) vc = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
 			for (int i = 0; i < LimbHingePose.COUNT; i++) {
 				if (rel[i] != null) {
 					LimbHingePose.mulInto(frame, rel[i], body);
@@ -91,6 +104,7 @@ public final class LimbHingeRender {
 				}
 			}
 		}
+		if (batch != null) batch.flush(ms.last(),light);
 	}
 
 	/** The leg's base when {@code part} is one of its parts (client), else null. */

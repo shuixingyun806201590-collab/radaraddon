@@ -19,7 +19,14 @@ public final class FrameCostLog {
     private static int frames,slow,hit,miss,streamDraws,streamBusy,largeStreams;
     private static int namedMax, streamMax, expandedDraws;
     private static long plainBytes, plainNs, eligibleBytes, deferredBytes, excludedBytes;
-    private static int mediumDraws;
+    private static int mediumDraws, jointCalls, jointCount;
+    private static long jointFaces;
+    public static void joints(int instances,int faces){
+        if(last==0)return;
+        jointCalls++;
+        jointCount+=instances;
+        jointFaces+=(long)instances*faces;
+    }
     static void streamCandidate(int bytes){if(last!=0)eligibleBytes+=bytes;}
     static void streamDeferred(int bytes){if(last!=0)deferredBytes+=bytes;}
     static void streamExcluded(int bytes){if(last!=0)excludedBytes+=bytes;}
@@ -140,6 +147,7 @@ public final class FrameCostLog {
 
     private static void finish(boolean discontinuity){
         if(frames>0)report();
+        if(!discontinuity) AllocationWindow.request();
         MeshCost.finish(frames);
         tail.reset(discontinuity);
         reset();
@@ -149,7 +157,7 @@ public final class FrameCostLog {
         int p95=0,sum=0;
         while(p95<1000 && (sum+=bins[p95])*100L<95L*frames)p95++;
         long tick=longestTick.getAndSet(0);
-        RadarAddonMod.LOGGER.info("[FrameCost] frames={} fps={} p95Ms={} worstMs={} over50={} integratedTickMaxMs={} blockUsPerFrame={} cachedCells={} originalCells={} namedKiB={} namedUs={} streamKiB={} streamUs={} streamDraws={} busy={} largeStreams={} lightUsPerFrame={} lightPeakUs={} lightQueueMax={} lightYields={} pacedFrames={} guiFrames={} namedMaxKiB={} streamMaxKiB={} over4MiB={} uploadPeakUs={} worstFrameUploadUs={} low1={} minSecond={} below70={} worstUs={} atlasUsPerFrame={} atlasPeakUs={} worstFrameAtlasUs={} skippedInterpolations={} pageUs={}/{}/{}/{} parkedMask={} avoided={} avoidedFallback={} pageMiB={} dynamicMask={} staticMask={} streamMask={} heapTight={} plainKiB={} plainUs={} eligibleKiB={} deferredHeapKiB={} excludedShaderOrGLKiB={} mediumDraws={}",
+        RadarAddonMod.LOGGER.info("[FrameCost] frames={} fps={} p95Ms={} worstMs={} over50={} integratedTickMaxMs={} blockUsPerFrame={} cachedCells={} originalCells={} namedKiB={} namedUs={} streamKiB={} streamUs={} streamDraws={} busy={} largeStreams={} lightUsPerFrame={} lightPeakUs={} lightQueueMax={} lightYields={} pacedFrames={} guiFrames={} namedMaxKiB={} streamMaxKiB={} over4MiB={} uploadPeakUs={} worstFrameUploadUs={} low1={} minSecond={} below70={} worstUs={} atlasUsPerFrame={} atlasPeakUs={} worstFrameAtlasUs={} skippedInterpolations={} pageUs={}/{}/{}/{} parkedMask={} avoided={} avoidedFallback={} pageMiB={} dynamicMask={} staticMask={} streamMask={} heapTight={} plainKiB={} plainUs={} eligibleKiB={} deferredHeapKiB={} excludedShaderOrGLKiB={} mediumDraws={} hingeDraws={} hingeInstances={} hingeFaces={}",
                 frames,Math.round(frames*1e10/elapsed)/10.0,p95,worst/1_000_000,slow,tick/1_000_000,
                 blockNs/frames/1000,hit,miss,uploadBytes/1024,uploadNs/1000,streamBytes/1024,streamNs/1000,streamDraws,streamBusy,largeStreams,
                 lightNs/frames/1000,lightPeak/1000,lightQueue,lightYields,pacedFrames,guiFrames,
@@ -159,7 +167,7 @@ public final class FrameCostLog {
                 pageUs(0),pageUs(1),pageUs(2),pageUs(3),parkedMask,avoided,avoidedFallback,
                 LargeQuadDraw.PAGE>>20,DynamicVertexUpload.dynamicMask(),
                 DynamicVertexUpload.staticMask(),LargeQuadDraw.selectedMask(),ClientCapacity.tight(),
-                plainBytes/1024,plainNs/1000,eligibleBytes/1024,deferredBytes/1024,excludedBytes/1024,mediumDraws);
+                plainBytes/1024,plainNs/1000,eligibleBytes/1024,deferredBytes/1024,excludedBytes/1024,mediumDraws,jointCalls,jointCount,jointFaces);
     }
 
     private static void reset(){
@@ -169,7 +177,8 @@ public final class FrameCostLog {
         atlasNs=atlasFrame=atlasMax=worstAtlas=0;
         skipped=0;
         plainBytes=plainNs=eligibleBytes=deferredBytes=excludedBytes=0;
-        mediumDraws=0;
+        jointCalls=jointCount=mediumDraws=0;
+        jointFaces=0;
         namedMax=streamMax=expandedDraws=0;
         uploadPeak=frameUploads=worstUploads=0;
         lightNs=lightPeak=0;

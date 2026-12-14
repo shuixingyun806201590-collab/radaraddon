@@ -35,13 +35,13 @@ final class CampaignStateNames {
      * entries by {@link #index} again (the same index). -1 (nothing recorded) stays -1 and takes no place.
      */
     static final class Out {
-        private final java.util.HashMap<Integer, Integer> index = new java.util.HashMap<>();
+        private final it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap index = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap();
         private final java.util.ArrayList<Integer> ids = new java.util.ArrayList<>();
 
         int index(int id) {
             if (id < 0) return -1;
-            Integer i = index.get(id);
-            if (i == null) {
+            int i = index.getOrDefault(id,-1);
+            if (i < 0) {
                 i = ids.size();
                 ids.add(id);
                 index.put(id, i);
