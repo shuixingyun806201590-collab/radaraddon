@@ -85,7 +85,7 @@ public class CompanyHallScreen extends Screen {
     private Button btnRefresh, btnBack, btnCampaign;
     private String claimFeedback = "";
     private int feedbackTicks;
-    private Button btnFund, btnFundRp, btnFundItems, btnDeliver, btnMake, btnTake, btnFactoryAll;
+    private Button btnFund, btnFundRp, btnFundItems, btnDeliver, btnMake, btnTake, btnFactoryAll, btnPark;
     private Button btnAccept, btnClaim, btnAbandon, btnNewOffers, btnPhoto, btnPhotoBig;
     private int contractTick;
 
@@ -219,6 +219,7 @@ public class CompanyHallScreen extends Screen {
         removeIfPresent(btnMake);
         removeIfPresent(btnTake);
         removeIfPresent(btnFactoryAll);
+        removeIfPresent(btnPark);
         removeIfPresent(btnAccept);
         removeIfPresent(btnClaim);
         removeIfPresent(btnAbandon);
@@ -288,6 +289,8 @@ public class CompanyHallScreen extends Screen {
             btnPhotoBig = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 308, y, 56, 16, Component.literal("看大图"),
                     b -> openBigPhoto()));
         } else if (tab == Tab.FACTORY) {
+            btnPark = addRenderableWidget(new RadarGuiTheme.StyledButton(x+218,y,60,16,Component.literal("工业园"),
+                    b -> minecraft.setScreen(new com.yourname.radaraddon.campaign.client.ParkScreen(this))));
             btnMake = addRenderableWidget(new RadarGuiTheme.PrimaryButton(x, y, 72, 16,
                     Component.literal("开工"),
                     b -> RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.MAKE, selectedRecipeId))));
@@ -524,7 +527,7 @@ public class CompanyHallScreen extends Screen {
 
     private String briefingFactory() {
         int busy = 0;
-        int total = TechCatalog.MAX_LINES;
+        int total = Math.max(1,tech.lines.size());
         for (TechSnapshot.LineView line : tech.lines) {
             if (line != null && line.busy) busy++;
         }
@@ -1003,7 +1006,7 @@ public class CompanyHallScreen extends Screen {
         int idle = 0;
         int busy = 0;
         int ready = 0;
-        for (int i = 0; i < TechCatalog.MAX_LINES; i++) {
+        for (int i = 0; i < tech.lines.size(); i++) {
             TechSnapshot.LineView line = i < tech.lines.size() ? tech.lines.get(i) : null;
             if (line == null || (!line.busy && line.outputReady <= 0)) idle++;
             else if (line.outputReady > 0) ready++;
@@ -1012,7 +1015,7 @@ public class CompanyHallScreen extends Screen {
         int tileW = Math.max(86, (panelW - 48) / 3);
         int tileH = 32;
         RadarGuiTheme.drawMetricTile(g, font, panelX + 10, contentTop + 4, tileW, tileH,
-                "空闲", idle + "/" + TechCatalog.MAX_LINES, RadarGuiTheme.C_MUTED);
+                "空闲", idle + "/" + Math.max(1,tech.lines.size()), RadarGuiTheme.C_MUTED);
         RadarGuiTheme.drawLamp(g, panelX + 10 + tileW - 12, contentTop + 10, 6, RadarGuiTheme.C_MUTED, idle > 0);
         RadarGuiTheme.drawMetricTile(g, font, panelX + 16 + tileW, contentTop + 4, tileW, tileH,
                 "运转", String.valueOf(busy), busy > 0 ? RadarGuiTheme.C_AMBER : RadarGuiTheme.C_MUTED);
@@ -1053,7 +1056,7 @@ public class CompanyHallScreen extends Screen {
                 blitItemId(g, rec.outputId(), panelX + 19, y + 9, 1.15f);
                 g.drawString(font, clip(rec.name(), 12), panelX + 42, y + 6,
                         sel ? RadarGuiTheme.C_ACCENT : RadarGuiTheme.C_TEXT, false);
-                String time = unlocked ? TechCatalog.formatSecShort(rec.seconds()) : "锁定";
+                String time = unlocked ? TechCatalog.formatSecShort(rec.seconds() * (tech.lines.size()==1?2:1)) : "锁定";
                 g.drawString(font, time, panelX + 10 + listW - 8 - font.width(time), y + 6,
                         unlocked ? RadarGuiTheme.C_AMBER : RadarGuiTheme.C_MUTED, false);
                 int ix = panelX + 42;
@@ -1112,7 +1115,7 @@ public class CompanyHallScreen extends Screen {
                 ix += 28;
             }
             int arrowW = Math.min(78, Math.max(48, rightW / 4));
-            int totalSec = selRec.seconds() * factoryQty;
+            int totalSec = selRec.seconds() * factoryQty * (tech.lines.size()==1?2:1);
             RadarGuiTheme.drawCraftArrow(g, font, ix + 4, wellY, arrowW, 20,
                     TechCatalog.formatSecShort(totalSec), unlocked);
             int outX = ix + 8 + arrowW;
@@ -1138,7 +1141,7 @@ public class CompanyHallScreen extends Screen {
         }
 
         RadarGuiTheme.drawSectionLabel(g, font, "产线  //  BAYS", rightX, bayTop, rightW);
-        for (int i = 0; i < TechCatalog.MAX_LINES; i++) {
+        for (int i = 0; i < tech.lines.size(); i++) {
             int y = bayTop + 14 + i * bayEach;
             TechSnapshot.LineView line = i < tech.lines.size() ? tech.lines.get(i) : null;
             String title;
@@ -1169,8 +1172,8 @@ public class CompanyHallScreen extends Screen {
                 led = RadarGuiTheme.C_AMBER;
                 if (rec != null) {
                     iconId = rec.outputId();
-                    int total = Math.max(1, rec.seconds() * 20 * batches);
-                    prog = 1f - line.ticksLeft / (float) total;
+                    int total = Math.max(1, rec.seconds() * 20 * batches * (tech.lines.size()==1?2:1));
+                    prog = Math.max(0,1f - line.ticksLeft / (float) total);
                 } else {
                     prog = 0.15f;
                 }
@@ -1404,7 +1407,7 @@ public class CompanyHallScreen extends Screen {
             int rightX = split + 2;
             int rightW = panelX + panelW - 12 - rightX;
             if (mx >= rightX && mx <= rightX + rightW) {
-                for (int i = 0; i < TechCatalog.MAX_LINES; i++) {
+                for (int i = 0; i < tech.lines.size(); i++) {
                     int y = bayTop + 14 + i * bayEach;
                     if (my >= y && my < y + bayEach - 3) {
                         TechSnapshot.LineView line = i < tech.lines.size() ? tech.lines.get(i) : null;

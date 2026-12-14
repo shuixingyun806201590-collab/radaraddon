@@ -3900,5 +3900,6 @@
   "item.radaraddon.bundle_silica": "Refined Silica Bundle",
   "item.radaraddon.raw_carbon": "Carbon Ore",
   "item.radaraddon.stock_carbon": "Industrial Carbon",
-  "item.radaraddon.bundle_carbon": "Industrial Carbon Bundle"
+  "item.radaraddon.bundle_carbon": "Industrial Carbon Bundle",
+  "block.radaraddon.park_console": "Industrial Park Console"
 }

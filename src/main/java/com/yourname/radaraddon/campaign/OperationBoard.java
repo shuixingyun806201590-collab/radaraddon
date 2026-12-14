@@ -108,6 +108,10 @@ final class OperationBoard extends SavedData {
         UUID user=player.getUUID();
         if(now<limit.getOrDefault(user,-1L)) return;
         limit.put(user,now+(edit?1:8));
+        if(q.action()==13) {
+            com.yourname.radaraddon.industry.ParkOps.handle(player,q.points(),false);
+            return;
+        }
         if(!edit && q.id()==-9) {
             CompoundTag survey=new CompoundTag();
             survey.putIntArray("minerals",com.yourname.radaraddon.industry.IndustrialData.get(l)

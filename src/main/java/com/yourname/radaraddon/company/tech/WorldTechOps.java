@@ -212,20 +212,22 @@ public final class WorldTechOps {
         qty = Math.max(1, Math.min(TechCatalog.MAX_FACTORY_BATCH, qty));
         List<WorldTechSavedData.LineState> lines = data.linesOf(player.getUUID());
         WorldTechSavedData.LineState free = null;
-        for (WorldTechSavedData.LineState line : lines) {
+        int capacity=com.yourname.radaraddon.industry.ParkData.lines(player.serverLevel(),player.getUUID());
+        for (WorldTechSavedData.LineState line : lines.subList(0,Math.min(capacity,lines.size()))) {
             if (!line.busy && line.outputReady <= 0) {
                 free = line;
                 break;
             }
         }
-        if (free == null) return "§e三条产线都在忙或有成品未取";
+        if (free == null) return "§e可用产线忙碌或有成品未取，扩建生产厂房可增加产线";
         if (!takeRecipe(player, rec, qty)) return "§e材料不够（×" + qty + "）";
         free.recipeId = rec.id();
         free.batchQty = qty;
-        free.ticksLeft = rec.seconds() * 20 * qty;
+        int speedCost=capacity==1?2:1;
+        free.ticksLeft = rec.seconds() * 20 * qty * speedCost;
         free.busy = true;
         data.setDirty();
-        int sec = rec.seconds() * qty;
+        int sec = rec.seconds() * qty * speedCost;
         int items = rec.outputCount() * qty;
         return "§a产线开工：「" + rec.name() + "」×" + items + "  约 " + sec + " 秒";
     }
