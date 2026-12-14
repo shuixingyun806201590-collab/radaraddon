@@ -52,6 +52,8 @@ public final class LimbHingeRender {
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
 		Matrix4f pose = ms.last().pose();
 		Matrix3f normal = ms.last().normal();
+		boolean perspective = !com.yourname.radaraddon.client.ShaderPipelineCompat.shadowPass()
+				&& com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix().m32() < -0.99f;
 		for (int j = 0; j < parts.size() && 2 * j + 1 < servo.size(); j++) {
 			CranePartEntity p = parts.get(j);
 			BlockState hinge = p == null ? null : hingeOf(p);
@@ -72,7 +74,7 @@ public final class LimbHingeRender {
 					LimbHingePose.mul(scale(n), LimbHingePose.toModel())));
 			for (int i = 0; i < LimbHingePose.COUNT; i++) {
 				if (rel[i] != null) {
-					draw(vc, pose, normal, LimbHingePose.mul(g, rel[i]), art.bodies.get(i), atlas, light);
+					draw(vc, pose, normal, LimbHingePose.mul(g, rel[i]), art.bodies.get(i), atlas, light, perspective);
 				}
 			}
 		}
@@ -142,9 +144,9 @@ public final class LimbHingeRender {
 	}
 
 	/** LIMB-IK2 perf: the body's baked quads (LimbHingeBaked) at {@code m} - the same vertices as the per-quad path had. */
-	private static void draw(VertexConsumer vc, Matrix4f pose, Matrix3f normal, double[] m, List<LimbHingeQuad> quads, TextureAtlas atlas, int light) {
+	private static void draw(VertexConsumer vc, Matrix4f pose, Matrix3f normal, double[] m, List<LimbHingeQuad> quads, TextureAtlas atlas, int light, boolean perspective) {
 		if (!quads.isEmpty()) {
-			LimbHingeBaked.of(quads, atlas).draw(vc, pose, normal, m, light);
+			LimbHingeBaked.of(quads, atlas).draw(vc, pose, normal, m, light, perspective);
 		}
 	}
 
