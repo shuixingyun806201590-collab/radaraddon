@@ -54,7 +54,7 @@ public final class CorePlanner {
 	/** A planted foot stays within this share of its leg's reach (the hull goes no higher). */
 	public static final double REACH_KEEP = 0.97;
 	/** The hull's up turns this share of the way to the plane of the terrain under the feet. */
-	public static final double TILT_FOLLOW = 0.3;
+	public static final double TILT_FOLLOW = 0.9;
 	/** Swing: least lift and clearance over what lies under its path (blocks). */
 	public static final double LIFT_MIN = 0.4, CLEAR = 0.35;
 	/** Standing, a foot this far off its neutral point steps back to it (blocks). */
@@ -403,6 +403,15 @@ public final class CorePlanner {
 					|| mode[i] == CoreTargets.FOOT_PLANTED && pending[i] && now >= t1[i] - 1.0e-9;
 			if (due && hull != null) {
 				double[] at = hull.landedAt(i);
+				if (at != null && jump == JUMP_NONE && readyN[i] != null && readyN[i][1] > 0.9) {
+					// Physics projects the foot at its current XZ. The predicted column can now be a different stair.
+					double top = g.top((int) Math.floor(at[0]), (int) Math.floor(at[2]));
+					if (!Double.isFinite(top) || Math.abs(top + legs[i].footR - at[1]) > STEP_MAX) {
+						at = null;
+					} else {
+						at = snap(at[0], at[2], g, legs[i].footR);
+					}
+				}
 				if (at != null) {
 					anchor[i] = at;
 					nrmA[i] = readyN[i] != null && jump == JUMP_NONE ? readyN[i].clone() : CoreForces.UP.clone();
@@ -495,6 +504,11 @@ public final class CorePlanner {
 				} else if ((now - t0[i]) / (t1[i] - t0[i]) < 0.5) {
 					aim(i, s, t1[i] - now, tsOf[i], g);
 				}
+			}
+			// A missed landing must not keep the opposite group waiting indefinitely.
+			if (mode[i] == CoreTargets.FOOT_READY && now - t1[i] >= 0.15 && lgF == null
+					&& surfN[1] > 0.9 && (readyN[i] == null || readyN[i][1] > 0.9)) {
+				lift(i, now, now, s, SETTLE_SWING, 0.0, g);
 			}
 			busy |= pending[i] || mode[i] == CoreTargets.FOOT_SWING;
 		}
@@ -1206,7 +1220,9 @@ public final class CorePlanner {
 				}
 				double[] hw = s.toWorld(legs[i].hip);
 				double dxz = Math.hypot(hw[0] - anchor[i][0], hw[2] - anchor[i][2]), r = REACH_KEEP * legs[i].reachMax;
-				if (dxz < r) {
+				// A foot already beyond full extension cannot push the body down.
+				// At running speed keep the stroke guard through the brief flight between steps.
+				if (dxz < r && (Math.abs(vCmd) > FAST * 2 || Math.hypot(dxz, hw[1] - anchor[i][1]) <= legs[i].reachMax + CoreLeg.REACH_TOL)) {
 					yRef = Math.min(yRef, anchor[i][1] + Math.sqrt(r * r - dxz * dxz) - (hw[1] - s.p[1]));
 				}
 			}
@@ -1247,6 +1263,11 @@ public final class CorePlanner {
 			vt = sign * cap;
 		}
 		double[] vT = {dl > 0 ? dw[0] / dl * vt : 0.0, 0.0, dl > 0 ? dw[2] / dl * vt : 0.0};
+		// Feed forward the uphill component of actual travel. Damping against zero vertical
+		// speed otherwise costs 0.4 blocks of clearance per m/s of climb.
+		if (jump == JUMP_NONE && !lying && lgF == null && surfN[1] > 0.9) {
+			vT[1] = Math.min(3.0, Math.max(0.0, a * s.v[0] + b * s.v[2]));
+		}
 		int m = switch (jump) {
 			case JUMP_PUSH -> CoreTargets.PUSH;
 			case JUMP_AIR -> CoreTargets.AIR;

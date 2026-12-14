@@ -189,7 +189,7 @@ public final class CoreHull {
 			}
 			ay = (JUMP_PEAK - 1.0) * G;
 		} else {
-			ay = H_W * H_W * (t.yRef - s.p[1]) - 2.0 * H_Z * H_W * s.v[1];
+			ay = H_W * H_W * (t.yRef - s.p[1]) - 2.0 * H_Z * H_W * (s.v[1] - t.vT[1]);
 			if (t.mode == CoreTargets.LAND && s.v[1] < 0.0) {
 				double room = Math.max(0.25, s.p[1] - t.yLandMin);
 				ay = Math.max(ay, 1.15 * s.v[1] * s.v[1] / (2.0 * room));
