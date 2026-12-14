@@ -16,6 +16,7 @@ final class ParkConsole extends Block {
         super(Properties.of().strength(4,3600000).sound(SoundType.METAL).pushReaction(PushReaction.BLOCK).lightLevel(s->7).noLootTable());
     }
     @Override public InteractionResult use(BlockState state,Level level,BlockPos pos,Player p,InteractionHand hand,BlockHitResult hit) {
+        if(!Industry.ENABLED) return InteractionResult.PASS;
         if(p instanceof ServerPlayer player && Industry.valid(level)) {
             if(p.getUUID().equals(ParkData.get(player.serverLevel()).owners.get(pos.asLong()))) ParkOps.open(player);
             else Industry.hint(p,"私人园区");

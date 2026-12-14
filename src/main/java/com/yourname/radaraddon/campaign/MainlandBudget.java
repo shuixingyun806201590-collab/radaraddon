@@ -27,6 +27,10 @@ final class MainlandBudget {
                 || !Double.isFinite(ms) || ms < 0 || ms >= 20) return 1;
         return ms < 12 && elapsed < 16_000_000L ? 4 : 2;
     }
+    static int roadBlocks(int configured, boolean spare) {
+        return spare && configured == 160 ? 1600 : configured;
+    }
+    static int shapeSteps(boolean spare) { return spare ? 64 : 16; }
     static int blocks(int configured,boolean idle) {
         return idle && configured==128 ? 40000 : configured;
     }

@@ -13,6 +13,7 @@ public final class ParkData extends SavedData {
         return l.getDataStorage().computeIfAbsent(ParkData::load,ParkData::new,"radaraddon_industrial_parks");
     }
     public static int lines(ServerLevel l,UUID id) {
+        if(!Industry.ENABLED) return com.yourname.radaraddon.company.tech.TechCatalog.MAX_LINES;
         Park p=get(l.getServer().overworld()).parks.get(id);
         return p==null?1:p.lines();
     }

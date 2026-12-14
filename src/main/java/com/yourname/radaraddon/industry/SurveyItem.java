@@ -15,6 +15,7 @@ final class SurveyItem extends Item {
 
     @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack=player.getItemInHand(hand);
+        if(!Industry.ENABLED) return InteractionResultHolder.pass(stack);
         if(!Industry.valid(level)) {
             Industry.hint(player,"勘探仪仅支持主世界");
             return InteractionResultHolder.fail(stack);
@@ -27,6 +28,7 @@ final class SurveyItem extends Item {
     }
 
     @Override public void appendHoverText(ItemStack stack,Level level,List<Component> lines,TooltipFlag flag) {
+        if(!Industry.ENABLED) return;
         lines.add(Component.literal("§a对空扫描  /  潜行对空打开资源地图"));
         lines.add(Component.literal("§7右键矿场天然地表采集  ·  /mineral 查看指南"));
     }

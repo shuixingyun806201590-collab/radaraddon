@@ -16,6 +16,9 @@ public final class ConstructionChecks {
  static void waitIssued(ServerLevel l,int n)throws Exception {long until=System.nanoTime()+2_000_000_000L;while(l.cache.issued<n&&System.nanoTime()<until)Thread.sleep(1);ok(l.cache.issued>=n,"async dispatcher issued");}
  public static void main(String[] args)throws Exception {
   ServerLevel l=new ServerLevel();UUID a=UUID.randomUUID(),b=UUID.randomUUID(),child=UUID.randomUUID();boolean ready=false;
+  ok(MainlandBudget.roadBlocks(160,true)==1600 && MainlandBudget.roadBlocks(160,false)==160,"road spare only");
+  for(int i=1;i<=4000;i++) if(i!=160) ok(MainlandBudget.roadBlocks(i,true)==i,"custom road cap");
+  ok(MainlandBudget.shapeSteps(true)==64 && MainlandBudget.shapeSteps(false)==16,"shape slices");
   ok(MainlandBudget.blocks(128,true)==40000 && MainlandBudget.blocks(128,false)==128,"idle throughput");
   ok(MainlandBudget.blocks(64,true)==64 && MainlandBudget.blocks(4000,true)==4000,"custom budget");
   ok(MainlandBudget.cityNanos(10,false,false)==20000000L && MainlandBudget.cityNanos(24,false,false)==14000000L,"headroom");

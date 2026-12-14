@@ -158,8 +158,9 @@ public final class OperationScreen extends Screen {
         g.fill(0,0,width,height,BASE);
         g.fill(6,6,9,23,C_ACCENT);
         g.drawString(font,"战略计划",15,10,PAPER,false);
-        button(g,72,5,47,19,"资源",false,mx>=72&&mx<119&&my<25);
-        if(width>505)g.drawString(font,"OPERATIONS   /   "+(target()<0?"STANDBY":"PLANNING"),127,11,MUTED,false);
+        boolean industry=com.yourname.radaraddon.industry.Industry.ENABLED;
+        if(industry) button(g,72,5,47,19,"资源",false,mx>=72&&mx<119&&my<25);
+        if(width>(industry?505:435))g.drawString(font,"OPERATIONS   /   "+(target()<0?"STANDBY":"PLANNING"),industry?127:76,11,MUTED,false);
         if(target()>=0)g.drawString(font,"◆ "+(city(target())==null?"":city(target()).getString("name")),width-150,10,C_AMBER,false);
         button(g,width-47,5,41,19,"返回",false,mx>=width-47&&my<25);
         g.enableScissor(map.x,map.y,map.x+map.w,map.y+map.h);
@@ -249,7 +250,7 @@ public final class OperationScreen extends Screen {
     }
     @Override public boolean mouseClicked(double x,double y,int b){
         if(anchor!=null){if(b==1)finish(false);else super.mouseClicked(x,y,b);return true;}
-        if(y<26&&x>=72&&x<119) {minecraft.setScreen(new MineralScreen(this));return true;}
+        if(com.yourname.radaraddon.industry.Industry.ENABLED && y<26&&x>=72&&x<119) {minecraft.setScreen(new MineralScreen(this));return true;}
         if(y<26&&x>=width-47){onClose();return true;}
         if(y>=bar){
             int i=Math.max(0,Math.min(9,(int)(x*10/width)));

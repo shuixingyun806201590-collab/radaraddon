@@ -108,6 +108,7 @@ final class OperationBoard extends SavedData {
         UUID user=player.getUUID();
         if(now<limit.getOrDefault(user,-1L)) return;
         limit.put(user,now+(edit?1:8));
+        if(!com.yourname.radaraddon.industry.Industry.ENABLED && (q.action()==13 || (!edit && q.id()==-9))) return;
         if(q.action()==13) {
             com.yourname.radaraddon.industry.ParkOps.handle(player,q.points(),false);
             return;
