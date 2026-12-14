@@ -15,6 +15,7 @@ public final class CoreTargets {
 
 	public final int mode;
 	public boolean crossSlope;
+	public double brakeAccel;
 	public final double yRef, vTakeoff, yLandMin, wyT;
 	public final double[] upT, vT;
 	public final int[] foot;

@@ -36,6 +36,7 @@ public final class LimbJointsPacket {
 	 */
 	public final byte[] flags;
 	public final int[] slides;
+	public final byte[][] groups;
 	public static final int CONTACT = 1;
 
 	public LimbJointsPacket(long[] bases, float[][] rows, float[] claws, byte[] held, float[] speeds, byte[] flags) {
@@ -46,6 +47,7 @@ public final class LimbJointsPacket {
 		this.speeds = speeds;
 		this.flags = flags;
 		slides=new int[bases.length];
+		groups=new byte[bases.length][];
 	}
 
 	/** Server: the angles of the legs at {@code bases} to whoever tracks the chunk of {@code at}. */
@@ -83,8 +85,10 @@ public final class LimbJointsPacket {
 		var packet=new LimbJointsPacket(b,rows,c,hd,sp,fl);
 		for (int i=0;i<n;i++) {
 			BlockPos pos=BlockPos.of(b[i]);
-			if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof LimbBaseBlockEntity be && be.slide.sections>0)
-				packet.slides[i]=(be.slide.segment<<20)|(be.slide.sections<<15)|be.slide.mm;
+			if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof LimbBaseBlockEntity be && be.slide.sections>0) {
+				packet.slides[i]=be.slide.mm;
+				packet.groups[i]=be.slide.counts();
+			}
 		}
 		LimbDriveNetwork.CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() -> level.getChunkAt(at)), packet);
 	}
@@ -101,7 +105,11 @@ public final class LimbJointsPacket {
 			buf.writeByte(m.held[i]);
 			buf.writeFloat(m.speeds[i]);
 			buf.writeByte(m.flags[i]);
-			buf.writeVarInt(m.slides[i]);
+			if (m.groups[i]==null) buf.writeVarInt(0);
+			else {
+				buf.writeByteArray(m.groups[i]);
+				buf.writeVarInt(m.slides[i]);
+			}
 		}
 	}
 
@@ -131,7 +139,8 @@ public final class LimbJointsPacket {
 			held[i] = buf.readByte();
 			speeds[i] = buf.readFloat();
 			flags[i] = buf.readByte();
-			packet.slides[i]=buf.readVarInt();
+			packet.groups[i]=buf.readByteArray(LimbChain.MAX_JOINTS-1);
+			if (packet.groups[i].length!=0) packet.slides[i]=buf.readVarInt();
 		}
 		return packet;
 	}

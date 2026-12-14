@@ -49,10 +49,12 @@ public final class LimbHingeRender {
 		}
 		Vec3 origin = new Vec3(Mth.lerp(pt, part.xo, part.getX()), Mth.lerp(pt, part.yo, part.getY()), Mth.lerp(pt, part.zo, part.getZ()));
 		var slide=be.slide;
-		if (slide.segment>=0 && slide.segment+1<be.jointCount() && slide.segment<parts.size()
-				&& parts.get(slide.segment)!=null && slide.sections>0) {
-			com.yourname.radaraddon.client.CraneRigRenderer.limbSleeve(parts.get(slide.segment),origin,pt,ms,buffers,
-					be.facing(),be.slideEnd(),slide.sections,Mth.lerp(pt,(float)slide.previous,(float)slide.mm)*0.001f);
+		for (int j=0;j+1<be.jointCount() && j<parts.size();j++) {
+			int count=slide.count(j);
+			if (parts.get(j)==null || count==0) continue;
+			float extension=Mth.lerp(pt,(float)slide.previous,(float)slide.mm)*0.001f*count/slide.sections;
+			com.yourname.radaraddon.client.CraneRigRenderer.limbSleeve(parts.get(j),origin,pt,ms,buffers,
+					be.facing(),be.slideEnd(j),count,extension);
 		}
 		TextureAtlas atlas = Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS);
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));

@@ -2,16 +2,32 @@ package com.yourname.radaraddon.limb;
 
 import com.yourname.radaraddon.crane.TelescopicBoomMath;
 
-/** One inline slide between two revolute joints. Never modify assembly coordinates or persisted cells. */
+/** One or more inline slides. Each joint receives the accumulated upstream travel. */
 public final class LimbSlide {
-	public int segment=-1, sections;
-	public int mm,previous;
+	private byte[] groups=new byte[0];
+	public int sections, mm, previous;
+	public void configure(byte[] counts) {
+		if (java.util.Arrays.equals(counts,groups)) return;
+		int total=0;
+		for (byte count:counts) {
+			if (count<0 || count>TelescopicBoomMath.MAX_SECTIONS) throw new IllegalArgumentException("boom count");
+			total+=count;
+		}
+		groups=counts.clone();
+		sections=total;
+		mm=previous=0;
+	}
+	byte[] counts(){ return groups.clone(); }
+	public int count(int i){ return i>=0 && i<groups.length ? groups[i] : 0; }
 	public int[][] geometry(int[][] rows) {
-		if (mm==0 || segment<0 || segment+1>=rows.length) return rows;
+		if (mm==0 || sections==0 || groups.length!=rows.length-1) return rows;
 		int[][] out=rows.clone();
-		for (int i=segment+1;i<out.length;i++) {
+		int upstream=0;
+		for (int i=1;i<out.length;i++) {
+			upstream+=count(i-1);
+			if (upstream==0) continue;
 			out[i]=java.util.Arrays.copyOf(rows[i],6);
-			out[i][5]=mm;
+			out[i][5]=(int)Math.round((double)mm*upstream/sections);
 		}
 		return out;
 	}

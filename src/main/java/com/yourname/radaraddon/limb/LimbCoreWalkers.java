@@ -129,6 +129,7 @@ public final class LimbCoreWalkers {
 					continue;
 				}
 				if (level.getGameTime() - w.cmdTick > LimbDriveLogic.LEASE_TICKS) {
+					w.cmd.brake = false;
 					w.cmd.speed = 0.0;   // nobody drives it: it stops and stands
 					w.cmd.turn = 0.0;
 				}
@@ -163,7 +164,9 @@ public final class LimbCoreWalkers {
 		if (fresh && keys != 0 && w.pilot != null) w.stopPilot();
 		if (w.pilot != null) return fresh;
 		CorePlanner plan = w.planner();
-		boolean fwd = (keys & LimbDriveLogic.W) != 0, brake = (keys & LimbDriveLogic.S) != 0 && !fwd;
+		boolean brake = fresh && (keys & LimbDriveLogic.S) != 0;
+		boolean fwd = !brake && (keys & LimbDriveLogic.W) != 0;
+		w.cmd.brake = brake;
 		boolean jump = (keys & LimbDriveLogic.JUMP) != 0, sprint = (keys & LimbDriveLogic.SPRINT) != 0;
 		int turn = ((keys & LimbDriveLogic.D) != 0 ? 1 : 0) - ((keys & LimbDriveLogic.A) != 0 ? 1 : 0);
 		boolean press = jump && !d.state.jumpWas;

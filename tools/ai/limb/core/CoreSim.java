@@ -210,6 +210,7 @@ public class CoreSim {
 			double t = step * DT;
 			// ---- server tick ------------------------------------------------------------------------------------------
 			if (step % 3 == 0) {
+				cmd.brake = Boolean.getBoolean("brake") && t>=stopAt;
 				cmd.speed = t >= 1.0 && (Double.isNaN(stopAt) || t < stopAt) ? speed : 0.0;
 				cmd.turn = t >= turnAt && (Double.isNaN(stopAt) || t < stopAt) ? turn : spin != 0 && t >= 1.0 ? spin : 0.0;
 				cmd.jump = Double.isFinite(jumpAt) && t >= jumpAt && t < jumpAt + 0.2;
