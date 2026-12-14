@@ -429,3 +429,4 @@
 2026-12-14 海猴 17ba12ac314e / 065D6669 米露大厅网格，含 a153d0973 与 839aaa7ffeb2，备份 D:/CodexBuilds/releases/milu-17ba12ac314e/before-3E9CDF314F12.jar.bak。PoseCheck 900帧通过，游戏待验。
 2026-12-14 海猴 bad7daa1b378 / 9B9FCE0B 米露虹膜，备份 D:/CodexBuilds/releases/milu-bad7daa1b378/before-065D6669020C.jar.bak。PoseCheck 900帧通过，静态预览完成，游戏待验。
 | 2026-12-14 16:42:30 | `大冒险海权论V2.3 海猴V1.0/mods/early-warning-0.1.7.0.jar` | 112287404 | `AB640C72D20AB47285ECA92C83E9CE9C58012233D868446CDDABDFDD5E04D5DD` | main=386 eo=10 munition=11 ext=16 rcws=4 radionet=5 track=7 dsAsset=7 dsFigurine=5 dsPolicy=11 bread=5 | bc1ed1b2a91d80c23ab94a33827c0ef761d60e89 | Multi-leg drive and VS limb anchors, parachute 2, campaign 19. Live gameplay pending. Backup D:\CodexBuilds\releases\limb14dec-20261214-164011\previous-early-warning-0.1.7.0.jar |
+2026-12-14 海猴 1cc953a29c2c / 5049A439，全服阶段科技，含机械肢 bc1ed1b2a91d。旧包 D:/CodexBuilds/releases/research-1cc953a29c2c/before-AB640C72D20A.jar.bak。实机待验。
