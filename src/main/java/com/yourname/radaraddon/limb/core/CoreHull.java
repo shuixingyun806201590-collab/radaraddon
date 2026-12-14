@@ -54,7 +54,7 @@ public final class CoreHull {
 	public final double[] airTau = new double[3];
 	/** Where each foot pushed from last step (null: it did not). */
 	public final double[][] lastAt;
-	public int lastUsed;
+	public volatile int lastUsed;
 
 	public CoreHull(int feet) {
 		landed = new boolean[feet];
@@ -287,8 +287,8 @@ public final class CoreHull {
 		}
 		// A diagonal pair cannot supply the requested moment around its contact line.
 		// Limit the missing moment to the ankle couple available under load.
-		if (k>=2 && t.mode==CoreTargets.NORMAL && t.crossSlope && ut[1]<0.998) {
-			double bound=mg*Math.min(1.0,lever*0.35);
+		if (k>0 && t.mode==CoreTargets.NORMAL && (t.crossSlope || tl>22)) {
+			double bound=mg*lever*(k==1 ? 0.95 : 0.5);
 			for (int axis=0;axis<3;axis++)
 				airTau[axis]=Math.max(-bound,Math.min(bound,tau[axis]-lastTau[axis]));
 		}

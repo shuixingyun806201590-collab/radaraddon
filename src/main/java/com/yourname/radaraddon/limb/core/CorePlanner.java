@@ -461,8 +461,63 @@ public final class CorePlanner {
 				if (Double.isFinite(y)) fw[1]=Math.max(fw[1],y+legs[i].footR);
 			}
 			poses[i] = fw == null ? null : legs[i].solve(s.toBody(fw));
+			if (fw!=null && lgF==null && surfN[1]>0.9 && !lying && jump!=JUMP_PUSH)
+				poses[i]=clearPose(i,s,g,fw,poses[i]);
 		}
 		return targets(s, g);
+	}
+
+	/** Check actual IK, including the shank and the edges of the shoe against block columns. */
+	private static double intrusion(CorePose pose, CoreLeg leg, CoreState s, CoreGround g) {
+		// Cover motion between the sampled body and the following tick (VS and game clocks differ).
+		double dt=Math.min(DT,1.0/Math.max(1,Math.hypot(s.v[0],s.v[2])));
+		double moveX=dt*s.v[0],moveZ=dt*s.v[2];
+		double worst=0;
+		double[] b=s.toWorld(pose.foot);
+		for (int j=pose.points.length-2;j>=0;j--) {
+			double[] a=s.toWorld(pose.points[j]);
+			double dx=a[0]-b[0],dy=a[1]-b[1],dz=a[2]-b[2];
+			int steps=Math.max(1,(int)Math.ceil(Math.sqrt(dx*dx+dy*dy+dz*dz)*3));
+			for (int i=0;i<=steps;i++) {
+				double u=(double)i/steps,x=b[0]+u*dx,y=b[1]+u*dy,z=b[2]+u*dz;
+				double r=i==0 && j==pose.points.length-2 ? leg.footR : leg.radius;
+				for(int sample=0;sample<2;sample++) {
+					if(sample==1) {
+						if(Math.abs(moveX)+Math.abs(moveZ)<0.08) break;
+						x+=moveX;z+=moveZ;y+=Math.min(0,dt*s.v[1]);
+					}
+					for(int cx=(int)Math.floor(x-r);cx<=Math.floor(x+r);cx++) {
+						double ex=Math.max(0,Math.max(cx-x,x-cx-1));
+						for(int cz=(int)Math.floor(z-r);cz<=Math.floor(z+r);cz++) {
+							double ez=Math.max(0,Math.max(cz-z,z-cz-1));
+							double rr=r*r-ex*ex-ez*ez;
+							if(rr<=0) continue;
+							double top=g.top(cx,cz);
+							if(Double.isFinite(top)) worst=Math.max(worst,top-y+Math.sqrt(rr));
+						}
+					}
+				}
+			}
+			b=a;
+		}
+		return worst;
+	}
+
+	private CorePose clearPose(int i, CoreState s, CoreGround g, double[] target, CorePose pose) {
+		CoreLeg leg=legs[i];
+		double depth=intrusion(pose,leg,s,g);
+		if(depth<=0.035) return pose;
+		double lift=0;
+		for(int j=0;j<3 && depth>0.035;j++) {
+			lift=Math.min(leg.length*0.45,lift+depth+0.04);
+			double[] raised={target[0],target[1]+lift,target[2]};
+			CorePose candidate=leg.solve(s.toBody(raised));
+			double next=intrusion(candidate,leg,s,g);
+			if(next>=depth || CoreClip.hull(candidate.points,leg.radius,hullBoxes,leg.hip,0.9)>CLIP_OK) break;
+			pose=candidate;
+			depth=next;
+		}
+		return pose;
 	}
 
 	// ---- command ramps ----------------------------------------------------------------------------------------------
@@ -631,8 +686,16 @@ public final class CorePlanner {
 			// steps at its turn (a wave gait, as climbing robots walk), the group's feet in turn (the one longest since its last
 			// lift); the stroke and reach limits slow the hull to match
 			boolean climbing = lgF != null || surfN[1] < 0.9;
+			int outside=0;
+			if (!climbing && n==4) {
+				for (int j=0;j<n;j++) {
+					if (group[j]==gi || mode[j]!=CoreTargets.FOOT_PLANTED || pending[j]) continue;
+					double[] h=s.toWorld(legs[j].hip), pad=anchor[j];
+					if (pad!=null && sq3(h[0]-pad[0],h[1]-pad[1],h[2]-pad[2])>sq(legs[j].reachMax+CoreHull.REACH_SLACK)) outside++;
+				}
+			}
 			int only = -1;
-			if (climbing) {
+			if (climbing || outside>0) {
 				double oldest = Double.POSITIVE_INFINITY;
 				for (int i = 0; i < n; i++) {
 					boolean free = mode[i] == CoreTargets.FOOT_PLANTED && !pending[i] || mode[i] == CoreTargets.FOOT_READY;
@@ -644,7 +707,7 @@ public final class CorePlanner {
 			}
 			for (int i = 0; i < n; i++) {
 				boolean free = mode[i] == CoreTargets.FOOT_PLANTED && !pending[i] || mode[i] == CoreTargets.FOOT_READY;
-				if (group[i] == gi && free && (moving || urgent == gi || offNeutral(i, s) > 0.15) && (!climbing || i == only)) {
+				if (group[i] == gi && free && (moving || urgent == gi || offNeutral(i, s) > 0.15) && (only<0 || i == only)) {
 					lift(i, now, tc, s, sw, moving ? ts : 0.0, g);
 				}
 			}
