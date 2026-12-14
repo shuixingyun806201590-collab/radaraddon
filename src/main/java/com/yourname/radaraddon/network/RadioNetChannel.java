@@ -13,6 +13,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class RadioNetChannel {
 
     /**
+     * 7: bounded multi-group map commands and friendly unit positions.
      * 6: regional orders and private status snapshots.
      * 5: op 6 airdrop (mission = paratroopers 1..12, x/y/z = the drop point). Layout otherwise unchanged.
      * 4: op 4 (support strike) reads mission as the attack-from clock hour 1..12, 0 = any (RW-3 map clock dial); layout unchanged.
@@ -20,7 +21,7 @@ public final class RadioNetChannel {
      * 2: RadioNetOpPacket (C2S, D7: call with chosen marks / addressee marks done / caller cancels).
      * 1: RadioNetDeltaPacket (S2C, per-net incremental marks/stations for subscribed players).
      */
-    private static final String PROTOCOL = "6";
+    private static final String PROTOCOL = "7";
     public static String protocol() { return PROTOCOL; }
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "radionet"),
