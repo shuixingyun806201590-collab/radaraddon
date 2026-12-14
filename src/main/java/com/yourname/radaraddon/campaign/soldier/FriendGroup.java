@@ -238,6 +238,11 @@ public final class FriendGroup implements SoldierGroup {
         }
     }
 
+    public static void refreshOrder(ServerLevel l, UUID ownerId) {
+        List<FriendlySoldier> group=of(l,ownerId);
+        if(!group.isEmpty())refresh(l,ownerId,group);
+    }
+
     private static void refresh(ServerLevel l, UUID ownerId, List<FriendlySoldier> list) {
         ServerPlayer owner = l.getServer().getPlayerList().getPlayer(ownerId);
         // TK-004: the owner's world position only when standing in this level's world (never a seat's shipyard position)
@@ -257,7 +262,14 @@ public final class FriendGroup implements SoldierGroup {
         java.util.Set<Long> assigned = new java.util.HashSet<>();
         for (FriendlySoldier[] slots : squads) {
             SoldierSquad q = SQUADS.get(slots);
-            if (q != null && !q.skipPick(l.getGameTime())) assign(l, slots, assigned);
+            if (q != null && !q.skipPick(l.getGameTime())) {
+                Vec3 point=RegionSquads.goal(l,"F"+q.id,0);
+                if(point==null) assign(l, slots, assigned);
+                else for(FriendlySoldier member:slots) if(member!=null && member.autonomous()) {
+                    member.objective=new Vec3(point.x,member.getY(),point.z);
+                    member.localPost=null;
+                }
+            }
             if (q == null || !q.skipPick(l.getGameTime())) continue;
             double distance = 0;
             for (FriendlySoldier member : slots) if (member != null && member.isAlive())

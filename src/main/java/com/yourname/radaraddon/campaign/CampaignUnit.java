@@ -7,6 +7,7 @@ import java.util.*;
 /** Server-owned identity; representation IDs may change but this UUID and contact ID never do. */
 public final class CampaignUnit {
     public final UUID id;
+    transient Vec3 regionGoal;
     public final long contact;
     public final int node,faction;
     public final CampaignKind kind;

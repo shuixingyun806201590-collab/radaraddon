@@ -60,6 +60,11 @@ public final class LimbHingeRender {
 		Matrix3f normal = ms.last().normal();
 		boolean perspective = !com.yourname.radaraddon.client.ShaderPipelineCompat.shadowPass()
 				&& com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix().m32() < -0.99f;
+		// A long arm may intersect the view while most individual links are outside.
+		Matrix4f clip = perspective && !com.yourname.radaraddon.client.ShaderPipelineCompat.packInUse()
+				? new Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix())
+						.mul(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()).mul(pose) : null;
+		double[] body = new double[16], frame = new double[16], turn = new double[16], model = new double[16];
 		for (int j = 0; j < parts.size() && 2 * j + 1 < servo.size(); j++) {
 			CranePartEntity p = parts.get(j);
 			BlockState hinge = p == null ? null : hingeOf(p);
@@ -76,11 +81,13 @@ public final class LimbHingeRender {
 			// R3h: a wide-angle joint placed to bend up is the one bending down turned over about the leg, at the negated angles
 			double[][] rel = up(hinge) ? LimbHingePose.turnedOver(art.pose.inChild(-pitch, -yaw)) : art.pose.inChild(pitch, yaw);
 			// part frame at the pivot (the hinge cube's centre), the block state's turn, the hinge's size, the preview's frame
-			double[] g = LimbHingePose.mul(partFrame(p, pt, origin, pivot(p)), LimbHingePose.mul(facingTurn(hinge),
-					LimbHingePose.mul(scale(n), LimbHingePose.toModel())));
+			LimbHingePose.mulInto(scale(n), LimbHingePose.toModel(), model);
+			LimbHingePose.mulInto(facingTurn(hinge), model, turn);
+			LimbHingePose.mulInto(partFrame(p, pt, origin, pivot(p)), turn, frame);
 			for (int i = 0; i < LimbHingePose.COUNT; i++) {
 				if (rel[i] != null) {
-					draw(vc, pose, normal, LimbHingePose.mul(g, rel[i]), art.bodies.get(i), atlas, light, perspective);
+					LimbHingePose.mulInto(frame, rel[i], body);
+					draw(vc, pose, normal, body, art.bodies.get(i), atlas, light, perspective, clip);
 				}
 			}
 		}
@@ -150,9 +157,11 @@ public final class LimbHingeRender {
 	}
 
 	/** LIMB-IK2 perf: the body's baked quads (LimbHingeBaked) at {@code m} - the same vertices as the per-quad path had. */
-	private static void draw(VertexConsumer vc, Matrix4f pose, Matrix3f normal, double[] m, List<LimbHingeQuad> quads, TextureAtlas atlas, int light, boolean perspective) {
+	private static void draw(VertexConsumer vc, Matrix4f pose, Matrix3f normal, double[] m, List<LimbHingeQuad> quads, TextureAtlas atlas, int light, boolean perspective, Matrix4f clip) {
 		if (!quads.isEmpty()) {
-			LimbHingeBaked.of(quads, atlas).draw(vc, pose, normal, m, light, perspective);
+			var baked = LimbHingeBaked.of(quads, atlas);
+			if (clip == null || baked.faces.visible(clip,m))
+				baked.draw(vc, pose, normal, m, light, perspective);
 		}
 	}
 

@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [中型顶点流和关节](lessons/medium-stream.md)
 - [大厅、城镇公路与关节渲染](lessons/hall-road.md)
 - [首都优先和地形续读](lessons/city-dispatch.md)
 - [城市收尾与上传](lessons/city-tail.md)

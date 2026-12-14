@@ -191,7 +191,7 @@ public final class OperationScreen extends Screen {
             g.flush();
             if(atlas.getList("cities",10).isEmpty())g.drawCenteredString(font,version==0?"同步战区中…":"暂无已选址的城市",rail/2,height/2,PAPER);
             String note=System.currentTimeMillis()<until?notice:anchor!=null?"回车提交文字，Esc 取消":
-                tool==2?"拖动绘制直箭头，按住 Shift 绘制曲线":tool==6?"右键图章切换  ·  "+STAMPS[stamp]:tool==0?"滚轮缩放  /  拖动平移  /  再点城市放大":"右键拖动平移";
+                tool==2?"拖动绘制直箭头，按住 Shift 绘制曲线":tool==6?"右键图章切换  ·  "+STAMPS[stamp]:tool==0?"Shift + 右键 区域指挥  /  滚轮缩放  /  拖动平移":"右键拖动平移";
             if(executing()&&plan.getBoolean("landing")&&tool==0&&System.currentTimeMillis()>=until)
                 note=(plan.contains("shoreX")?"上岸参考 "+plan.getInt("shoreX")+", "+plan.getInt("shoreZ")+"  ·  ":"")+"下船后 /campaign squad land";
             g.drawString(font,font.plainSubstrByWidth(note,map.w-10),12,36,0xffe9e7ce,true);
@@ -275,6 +275,11 @@ public final class OperationScreen extends Screen {
             return true;
         }
         if(!inside(x,y))return false;
+        if(b==1 && hasShiftDown()) {
+            minecraft.setScreen(new com.yourname.radaraddon.client.screen.RegionScreen(this,
+                com.yourname.radaraddon.network.RegionRequest.HALL,hall,new BlockPos(map.wx(x),0,map.wz(y))));
+            return true;
+        }
         if(b!=0||tool==0){
             if(b==0&&layers[0]){
                 double best=Double.MAX_VALUE;int hit=-1;

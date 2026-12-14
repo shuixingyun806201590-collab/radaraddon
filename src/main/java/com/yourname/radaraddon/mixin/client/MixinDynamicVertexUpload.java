@@ -33,6 +33,7 @@ public abstract class MixinDynamicVertexUpload {
             else lane.record(named, data.remaining(), System.nanoTime() - begin);
         }
         if (dynamic && named) FrameCostLog.uploaded(frameStart,data.remaining(),false);
+        if (dynamic && !named) FrameCostLog.plain(frameStart,data.remaining());
         if (start != 0) CombatPerfProbe.upload(named, data.remaining(), System.nanoTime() - start);
     }
 }

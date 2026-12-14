@@ -44,6 +44,7 @@ public final class GaSupport {
 	public final int driver;
 	/** 召唤点（盘旋中心）。 */
 	public final TacV anchor;
+	public transient TacV regionAnchor;
 	/** 服务器 PvP 开关（RadioServerConfig），电台侧每秒写入。 */
 	public boolean pvp;
 	/** 本网新鲜敌对标记（世界坐标），电台侧每秒刷新。 */
@@ -113,7 +114,7 @@ public final class GaSupport {
 	/** 本 tick 的巡逻中心（制空 / 直升机呼叫时飞到呼叫点；返航时是离场点）。 */
 	public TacV centre() {
 		if (setup && striking && !rtb && strikePoint != null) return SupportOrbit.setupWaypoint(TacSense.v(strikePoint), lastPos, ingressHour, setupDist());
-		return SupportOrbit.centre(anchor, rtb, egress, striking, driver != GA, strikePoint == null ? null : TacSense.v(strikePoint));
+		return SupportOrbit.centre(regionAnchor != null && canStrike() ? regionAnchor : anchor, rtb, egress, striking, driver != GA, strikePoint == null ? null : TacSense.v(strikePoint));
 	}
 
 	double setupDist() {

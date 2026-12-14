@@ -20,12 +20,15 @@ public final class LargeQuadDraw extends VertexBuffer {
             || Boolean.getBoolean("radaraddon.disableDynamicUpload");
     static final int PAGE = Boolean.getBoolean("radaraddon.smallQuadPages")
             ? Math.min(4 << 20, ClientCapacity.PAGE) : ClientCapacity.PAGE;
+    // Only try smaller batches on measured local wins. Keep a separate history for each stride.
+    private static final int MIN_BYTES = 32 << 10;
+    private static UploadTuner blockTuner = new UploadTuner();
     private static UploadTuner tuner = new UploadTuner();
     private static UploadTuner.Lane pending;
     private static int identity, pendingBytes;
     private static long pendingStart;
 
-    static int selectedMask() { return tuner.selectedMask(); }
+    static int selectedMask() { return tuner.selectedMask() | blockTuner.selectedMask(); }
 
     public static void finishBaseline(BufferBuilder.RenderedBuffer batch) {
         if (pending == null || identity != System.identityHashCode(batch)) return;
@@ -63,6 +66,7 @@ public final class LargeQuadDraw extends VertexBuffer {
             entity = block = null;
             elements = 0;
             tuner = new UploadTuner();
+            blockTuner = new UploadTuner();
             pending = null;
             supported = caps.OpenGL45 && caps.glNamedBufferStorage != 0
                     && caps.glMapNamedBufferRange != 0 && caps.glDrawElementsBaseVertex != 0
@@ -104,21 +108,29 @@ public final class LargeQuadDraw extends VertexBuffer {
         if (OFF || drawing || !RenderSystem.isOnRenderThread()) return false;
         var state = batch.drawState();
         int vertices = state.vertexCount();
-        if (vertices < 29000 || vertices > PAGE/32 || (vertices & 3)!=0 || !state.sequentialIndex()
+        if (vertices < MIN_BYTES/36 || vertices > PAGE/32 || (vertices & 3)!=0 || !state.sequentialIndex()
                 || state.indexOnly() || state.mode()!=VertexFormat.Mode.QUADS || state.indexCount()!=vertices/4*6)
             return false;
         VertexFormat layout = state.format();
         boolean isEntity = layout == DefaultVertexFormat.NEW_ENTITY && layout.getVertexSize()==36;
         if (!isEntity && !(layout == DefaultVertexFormat.BLOCK && layout.getVertexSize()==32)) return false;
         int bytes = vertices * layout.getVertexSize();
-        if (bytes < (1<<20) || bytes > PAGE - 4 * layout.getVertexSize() + 1) return false;
+        if (bytes < MIN_BYTES || bytes > PAGE - 4 * layout.getVertexSize() + 1) return false;
         long start = CombatPerfProbe.start();
         var shader = RenderSystem.getShader();
         if (shader == null || shader.getClass()!=ShaderInstance.class || ShaderPipelineCompat.packInUse()
-                || ShaderPipelineCompat.shadowPass() || !capable()) return false;
+                || ShaderPipelineCompat.shadowPass() || !capable()) {
+            FrameCostLog.streamExcluded(bytes);
+            return false;
+        }
         var data = batch.vertexBuffer();
         if (data.remaining()!=bytes) return false;
-        var lane = tuner.lane(bytes);
+        FrameCostLog.streamCandidate(bytes);
+        if (stream == null && ClientCapacity.tight()) {
+            FrameCostLog.streamDeferred(bytes);
+            return false;
+        }
+        var lane = (isEntity ? tuner : blockTuner).lane(bytes);
         if (!lane.choose()) {
             pending = lane;
             identity = System.identityHashCode(batch);
