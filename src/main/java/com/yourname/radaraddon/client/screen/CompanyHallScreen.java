@@ -14,6 +14,7 @@ import com.yourname.radaraddon.company.strike.StrikeResult;
 import com.yourname.radaraddon.company.strike.StrikeScoring;
 import com.yourname.radaraddon.company.strike.StrikeTarget;
 import com.yourname.radaraddon.company.tech.TechCatalog;
+import com.yourname.radaraddon.company.tech.ResearchStages;
 import com.yourname.radaraddon.company.tech.TechSnapshot;
 import com.yourname.radaraddon.compat.taov.TaovFactionBridge;
 import com.yourname.radaraddon.economy.CommodityIds;
@@ -56,6 +57,10 @@ public class CompanyHallScreen extends Screen {
     private String selectedNodeId = "radar_search";
     private String selectedRecipeId = "search_radar";
     private int techTick;
+    private ResearchStages phases=new ResearchStages(java.util.Map.of(),id->false);
+    private final List<TechSnapshot.NodeView> studies=new java.util.ArrayList<>();
+    private int studyStage=-1,studyScroll;
+    private boolean classicTree;
     private int techPanX;
     private int techPanY;
     private float techZoom = 1f;
@@ -106,10 +111,11 @@ public class CompanyHallScreen extends Screen {
     public void applyTech(TechSnapshot s) {
         this.tech = s == null ? new TechSnapshot() : s;
         this.tech.installClientCatalog();
+        updateResearch();
         if (tech.node(selectedNodeId) == null && !tech.nodes.isEmpty()) {
             selectedNodeId = tech.nodes.get(0).id;
         }
-        if (tech.recipe(selectedRecipeId) == null && !tech.recipes.isEmpty()) {
+        if (tech.recipe(selectedRecipeId) == null && !tech.recipes.isEmpty() && factoryShowAll) {
             selectedRecipeId = tech.recipes.get(0).id;
         }
     }
@@ -195,6 +201,7 @@ public class CompanyHallScreen extends Screen {
 
     private void setTab(Tab t) {
         tab = t;
+        if(t==Tab.TECH && !classicTree && phases.enabled) browseStage(phases.current);
         if (t == Tab.TECH || t == Tab.FACTORY) {
             RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.REFRESH, ""));
         }
@@ -232,6 +239,14 @@ public class CompanyHallScreen extends Screen {
         int y = panelY + panelH - 22;
         int x = panelX + 10;
         if (tab == Tab.TECH) {
+            addRenderableWidget(new RadarGuiTheme.StyledButton(x+244,y,Math.min(66,panelW-256),16,
+                    Component.literal(classicTree ? "阶段" : "树图"),b->{
+                        classicTree=!classicTree;
+                        studyStage=phases.stage(selectedNodeId);
+                        filterStudy();
+                        studyScroll=Math.max(0,studies.indexOf(tech.node(selectedNodeId)));
+                        init();
+                    }));
             btnFund = addRenderableWidget(new RadarGuiTheme.PrimaryButton(x, y, 56, 16,
                     Component.literal("投券"),
                     b -> RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.FUND, selectedNodeId))));
@@ -499,6 +514,7 @@ public class CompanyHallScreen extends Screen {
                 return clip(label, 12);
             }
         }
+        if(phases.enabled) return phases.title(phases.current);
         return "待机";
     }
 
@@ -511,7 +527,194 @@ public class CompanyHallScreen extends Screen {
         return busy + "/" + total + " 运转";
     }
 
+    private void updateResearch() {
+        var graph=new java.util.LinkedHashMap<String,List<String>>();
+        for(var n:tech.nodes) graph.put(n.id,n.prereqs);
+        phases=new ResearchStages(graph,id->tech.node(id).complete);
+        if(tech.nodes.isEmpty()) { studies.clear(); studyStage=-1; return; }
+        if(studyStage<0 || tech.node(selectedNodeId)==null) browseStage(phases.current);
+        studyStage=phases.stage(selectedNodeId);
+        filterStudy();
+    }
+
+    private void filterStudy() {
+        studies.clear();
+        for(var n:tech.nodes) if(phases.stage(n.id)==studyStage) studies.add(n);
+        studies.sort(java.util.Comparator.comparingInt(n->phases.isCore(n.id)?0:1));
+    }
+
+    private void chooseStudy(String id) {
+        selectedNodeId=id;
+        var recipes=TechCatalog.recipesForTech(id);
+        selectedRecipeId=recipes.isEmpty() ? "" : recipes.get(0).id();
+        factoryScroll=0;
+    }
+
+    private void browseStage(int stage) {
+        studyStage=stage;
+        studyScroll=0;
+        filterStudy();
+        if(!studies.isEmpty()) {
+            var first=studies.stream().filter(n->n.unlocked && !n.complete).findFirst().orElse(studies.get(0));
+            chooseStudy(first.id);
+            studyScroll=studies.indexOf(first);
+        }
+    }
+
+    private String statusOf(TechSnapshot.NodeView n) {
+        if(n.complete) return "完成";
+        if(!n.unlocked) return phases.stage(n.id)>phases.current ? "未开放" : "缺前置";
+        return n.time+n.cheque+n.rp+n.mat>0 ? "研究中" : "可研究";
+    }
+
+    private TechSnapshot.NodeView missing(TechSnapshot.NodeView n) {
+        for(String id:n.prereqs) {
+            var p=tech.node(id);
+            if(p!=null && !p.complete) return p;
+        }
+        return null;
+    }
+
+    private int studySplit() { return panelX+panelW*42/100; }
+    private int stageWidth() { return (panelW-16)/(phases.enabled ? 4 : 1); }
+    private int studyHeight(int top,int bot) { return Mth.clamp((bot-top-43)/7,22,38); }
+    private int studyRows(int top,int bot) { return Math.max(1,(bot-top-43)/studyHeight(top,bot)); }
+
+    private void meter(GuiGraphics g,int x,int y,int w,String name,int value,int need,int color) {
+        String count=need==0 ? "无需" : value+" / "+need;
+        g.drawString(font,name,x,y,DIM,false);
+        g.drawString(font,count,x+w-font.width(count),y,PALE,false);
+        g.fill(x,y+11,x+w,y+14,0xff193d34);
+        g.fill(x,y+11,x+(need==0 ? w : (int)(w*Mth.clamp(value/(float)need,0,1))),y+14,color);
+    }
+
+    private void renderStudies(GuiGraphics g,int top,int bot,int mx,int my) {
+        int x=panelX+8, right=panelX+panelW-8, split=studySplit();
+        int count=phases.enabled ? 4 : 1;
+        for(int i=0;i<count;i++) {
+            int a=x+i*stageWidth();
+            boolean hot=i==studyStage;
+            g.fill(a,top,a+stageWidth()-2,top+19,hot ? 0xff226347 : 0xff0c2c26);
+            if(i==phases.current) g.fill(a,top+18,a+stageWidth()-2,top+20,MINT);
+            label(g,phases.title(i),a+5,top+5,stageWidth()-8,i>phases.current ? DIM : PALE);
+        }
+        label(g,"全服 "+(phases.current+1)+"  /  "+phases.summary(phases.current)
+                +(phases.enabled && studyStage>phases.current ? "   ·   预览" : ""),x,top+26,right-x,MINT);
+        int y=top+42, row=studyHeight(top,bot), rows=studyRows(top,bot);
+        studyScroll=Mth.clamp(studyScroll,0,Math.max(0,studies.size()-rows));
+        for(int i=0;i<rows && i+studyScroll<studies.size();i++) {
+            var n=studies.get(i+studyScroll);
+            int a=y+i*row;
+            boolean selected=n.id.equals(selectedNodeId), core=phases.isCore(n.id);
+            boolean hover=mx>=x && mx<split && my>=a && my<a+row;
+            int accent=core ? 0xffffd486 : n.complete ? MINT : n.unlocked ? PALE : DIM;
+            g.fill(x,a,split-5,a+row-2,selected ? 0xff18543e : hover ? 0xff123e30 : 0xff09221f);
+            g.fill(x,a,x+2,a+row-2,accent);
+            blitTechIcon(g,n.id,x+5,a+(row-18)/2,1);
+            int ty=a+(row>=29 ? 4 : (row-11)/2);
+            label(g,n.name,x+25,ty,split-x-68,accent);
+            String state=statusOf(n);
+            g.drawString(font,state,split-10-font.width(state),ty,n.unlocked ? MINT : DIM,false);
+            if(row>=29) label(g,core ? "核心" : phases.isChoice(n.id) ? "自选" : "扩展",x+25,a+16,split-x-35,DIM);
+        }
+        if(studies.size()>rows) {
+            int sy=y+row*rows*studyScroll/studies.size();
+            g.fill(split-4,sy,split-2,sy+row*rows*rows/studies.size(),MINT);
+        }
+        var n=tech.node(selectedNodeId);
+        if(n==null || phases.stage(n.id)!=studyStage) return;
+        g.fill(split,y,right,bot,0xf008201d);
+        int dx=split+7,w=right-dx-7,space=bot-y;
+        var pre=missing(n);
+        String role=phases.isCore(n.id) ? "核心" : phases.isChoice(n.id) ? "自选" : "扩展";
+        label(g,role+"  /  "+n.name,dx,y+5,w,PALE);
+        String hint=pre!=null ? "前置  >  "+pre.name : !n.unlocked ? "需进入阶段 "+(studyStage+1)
+                : n.complete ? "已完成 · 全服共享" : "可由多名玩家共同投入";
+        label(g,hint,dx,y+19,w,pre!=null ? 0xffffd486 : DIM);
+        int next;
+        if(space<100) {
+            label(g,"券 "+n.cheque+"/"+n.chequeNeed+"   点 "+n.rp+"/"+n.rpNeed,dx,y+32,w,PALE);
+            meter(g,dx,y+44,w,"秒",n.time,n.timeNeed,MINT);
+            next=y+60;
+        } else {
+            int gap=Mth.clamp((space-67)/2,16,25);
+            meter(g,dx,y+33,w,"券",n.cheque,n.chequeNeed,MINT);
+            meter(g,dx,y+33+gap,w,"研发点",n.rp,n.rpNeed,0xff6cd9f4);
+            meter(g,dx,y+33+2*gap,w,"时间 / 秒",n.time,n.timeNeed,0xffffcd79);
+            next=y+50+2*gap;
+        }
+        if(n.matNeed>0 && next+10<bot-19) {
+            label(g,"材料 "+n.mat+"/"+n.matNeed,dx,next,w,DIM);
+            next+=13;
+        }
+        if(n.questNeed>0 && next+10<bot-19) {
+            label(g,questLine(TechCatalog.node(n.id),tech.questFor(n.id)),dx,next,w,DIM);
+            next+=13;
+        }
+        for(var line:font.split(Component.literal(n.blurb),w)) {
+            if(next+10>bot-20) break;
+            g.drawString(font,line,dx,next,DIM,false);
+            next+=11;
+        }
+        var recipes=TechCatalog.recipesForTech(n.id);
+        if(!recipes.isEmpty()) {
+            g.fill(split+3,bot-19,right-3,bot-2,0xff15513e);
+            label(g,"工厂  >  "+recipes.get(0).name()+"  ("+recipes.size()+")",dx,bot-15,w,MINT);
+        }
+        if(mx>=split && mx<right && my>=y && my<bot-19) {
+            var lines=new java.util.ArrayList<String>();
+            if(!n.blurb.isBlank()) lines.add(n.blurb);
+            for(String id:n.prereqs) {
+                var p=tech.node(id);
+                if(p!=null) lines.add("前置 "+p.name+" · "+statusOf(p));
+            }
+            for(var c:n.extraMats) lines.add(itemZh(c.itemId())+" × "+c.count());
+            if(n.questNeed>0) lines.add(questLine(TechCatalog.node(n.id),tech.questFor(n.id)));
+            if(!lines.isEmpty() && my<y+17) RadarGuiTheme.drawTnoTooltip(g,font,mx,my,width,height,n.name,
+                    lines.toArray(String[]::new),n.media);
+        }
+    }
+
+    private boolean clickStudy(double mx,double my,int top,int bot) {
+        int x=panelX+8,split=studySplit();
+        if(mx<x || mx>=panelX+panelW-8 || my<top || my>=bot) return false;
+        if(my<top+20) {
+            browseStage(Math.min(phases.enabled ? 3 : 0,(int)(mx-x)/stageWidth()));
+            return true;
+        }
+        int y=top+42;
+        if(my<y) return false;
+        if(mx<split) {
+            int i=(int)(my-y)/studyHeight(top,bot);
+            if(i<studyRows(top,bot) && i+studyScroll<studies.size()) chooseStudy(studies.get(i+studyScroll).id);
+            return true;
+        }
+        var n=tech.node(selectedNodeId);
+        if(n==null || phases.stage(n.id)!=studyStage) return false;
+        var pre=missing(n);
+        if(my>=y+16 && my<y+31 && pre!=null) {
+            browseStage(phases.stage(pre.id));
+            chooseStudy(pre.id);
+            studyScroll=studies.indexOf(pre);
+        } else if(my>=bot-19 && !TechCatalog.recipesForTech(n.id).isEmpty()) {
+            chooseStudy(n.id);
+            factoryShowAll=false;
+            setTab(Tab.FACTORY);
+        }
+        return true;
+    }
+
     private void renderTech(GuiGraphics g, int contentTop, int contentBot, int mx, int my) {
+        var selected=tech.node(selectedNodeId);
+        boolean can=selected!=null && selected.unlocked && !selected.complete
+                && (classicTree || phases.stage(selected.id)==studyStage);
+        btnFund.active=can && selected.cheque<selected.chequeNeed;
+        btnFundRp.active=can && selected.rp<selected.rpNeed;
+        btnFundItems.active=can && selected.mat<selected.matNeed;
+        if(!classicTree) {
+            renderStudies(g,contentTop,contentBot,mx,my);
+            return;
+        }
         int gridBot = techGridBot(contentBot);
         clampTechPan();
         RadarGuiTheme.drawTnoGrid(g, panelX + 6, contentTop + 2, panelW - 12, gridBot - contentTop - 4,
@@ -642,6 +845,7 @@ public class CompanyHallScreen extends Screen {
         for (TechCatalog.Node n : TechCatalog.nodes().values()) {
             if (n.row() != row) continue;
             String b = n.branch();
+            if ("industry".equals(b)) return "工业";
             if ("missile".equals(b)) missile++;
             else if ("bomb".equals(b)) bomb++;
             else if ("ecm".equals(b)) ecm++;
@@ -1116,9 +1320,9 @@ public class CompanyHallScreen extends Screen {
 
     private boolean hitNode(double mx, double my, String id, int x, int y, int w, int h) {
         if (mx >= x && mx <= x + w && my >= y && my < y + h) {
-            selectedNodeId = id;
+            chooseStudy(id);
             TechCatalog.Node def = TechCatalog.node(id);
-            if (def != null && !def.unlockRecipe().isBlank()) {
+            if (def != null && tech.recipe(def.unlockRecipe())!=null) {
                 selectedRecipeId = def.unlockRecipe();
             }
             return true;
@@ -1148,6 +1352,7 @@ public class CompanyHallScreen extends Screen {
             return clickContractTab(mx, my, contentTop, contentBot);
         }
         if (tab == Tab.TECH) {
+            if(!classicTree) return clickStudy(mx,my,contentTop,contentBot);
             int gridBot = techGridBot(contentBot);
             if (my >= contentTop && my < gridBot && mx >= panelX + 6 && mx <= panelX + panelW - 6) {
                 for (TechCatalog.Node n : TechCatalog.nodes().values()) {
@@ -1210,7 +1415,7 @@ public class CompanyHallScreen extends Screen {
             applyFactoryQty(mx);
             return true;
         }
-        if (tab == Tab.TECH && techDrag && button == 0) {
+        if (tab == Tab.TECH && classicTree && techDrag && button == 0) {
             techPanX += (int) Math.round(mx - techDragMx);
             techPanY += (int) Math.round(my - techDragMy);
             techDragMx = mx;
@@ -1233,6 +1438,11 @@ public class CompanyHallScreen extends Screen {
         int contentTop = panelY + 26;
         int contentBot = panelY + panelH - 28;
         if (tab == Tab.TECH && mx >= panelX && mx <= panelX + panelW && my >= contentTop && my <= contentBot) {
+            if(!classicTree) {
+                studyScroll=Mth.clamp(studyScroll-(int)Math.signum(delta),0,
+                        Math.max(0,studies.size()-studyRows(contentTop,contentBot)));
+                return true;
+            }
             if (Screen.hasShiftDown()) {
                 int step = (int) Math.round(delta * 36);
                 techPanX += step;

@@ -15,6 +15,9 @@ final class MiluProjection {
     private static final int[] V=axis(1600,340,540);
     private final float[] px=new float[U.length*V.length], py=new float[px.length];
 
+    private final MiluIris left=new MiluIris(0), right=new MiluIris(1);
+    private final float[] ix=new float[right.u.length], iy=new float[right.u.length];
+
     private static int[] axis(int end,int start,int stop) {
         return java.util.stream.IntStream.rangeClosed(0,end)
                 .filter(i->i==end || i%40==0 || i>=start-280 && i<start && i%20==0 || i>=start && i<=stop && i%5==0).toArray();
@@ -54,8 +57,8 @@ final class MiluProjection {
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
             RenderSystem.disableCull();
             b.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
-            eye(b,matrix,510,444);
-            eye(b,matrix,651,413);
+            eye(b,matrix,left);
+            eye(b,matrix,right);
             lips(b,matrix);
             if (rig.shine>.01) {
                 rig.pose(610,727);
@@ -74,7 +77,8 @@ final class MiluProjection {
         b.vertex(m,px[k],py[k],0).uv(U[i]/1200f,V[j]/1600f).endVertex();
     }
 
-    private void eye(BufferBuilder b,Matrix4f m,double ex,double ey) {
+    private void eye(BufferBuilder b,Matrix4f m,MiluIris iris) {
+        int ex=iris.ex, ey=iris.ey;
         double open=rig.openness;
         if (open<.38) {
             int opacity=(int)(230*(1-open/.38));
@@ -86,11 +90,23 @@ final class MiluProjection {
             }
         }
         if (open<.09) return;
-        rig.pose(ex+rig.pupilX,ey+rig.pupilY-.22*rig.pupilX);
-        double cx=rig.x,cy=rig.y;
-        oval(b,m,cx,cy,7,12*open,0x04291c,240);
-        oval(b,m,cx-4,cy-6*open,3.4,3.4*open,0xeaffee,255);
-        oval(b,m,cx+6,cy+5*open,1.8,1.8*open,0xaaffd7,210);
+        iris.shade(rig.pupilX,rig.pupilY,open);
+        int opacity=(int)(255*Math.min(1,(open-.09)/.19));
+        int stride=MiluIris.ROWS;
+        for(int k=0;k<iris.u.length;k++) {
+            rig.pose(ex+iris.u[k],ey+iris.v[k]);
+            ix[k]=(float)rig.x;
+            iy[k]=(float)rig.y;
+            if(k<stride || k%stride==0) continue;
+            irisPoint(b,m,iris,k-stride-1,opacity);
+            irisPoint(b,m,iris,k-stride,opacity);
+            irisPoint(b,m,iris,k,opacity);
+            irisPoint(b,m,iris,k-1,opacity);
+        }
+    }
+
+    private void irisPoint(BufferBuilder b,Matrix4f m,MiluIris iris,int k,int opacity) {
+        color(b,m,ix[k],iy[k],iris.rgb[k],opacity);
     }
 
     private void lid(BufferBuilder b,Matrix4f m,double ex,double ey,int i,int offset,int opacity) {

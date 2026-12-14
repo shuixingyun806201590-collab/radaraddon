@@ -106,6 +106,34 @@ public final class CorePlanner {
 	public double phase, vCmd, wCmd, strideMax, vMax, crouch, jumpT, vTakeoff;
 	public int jump;
 	public boolean lying;
+	private int missing;
+
+	/** Return a repaired foot through the normal touchdown path, never plant it in mid-air. */
+	public void restore(int i, CoreState s, CoreGround g) {
+		if (mode[i] != CoreTargets.FOOT_LOST) return;
+		missing--;
+		pending[i] = noHold[i] = false;
+		readyB[i] = home(i);
+		double[] w = s.toWorld(readyB[i]);
+		anchor[i] = snap(w[0], w[2], g, legs[i].footR);
+		ground[i] = anchor[i][1] - legs[i].footR;
+		readyN[i] = CoreForces.UP.clone();
+		readyTol[i] = TOUCH_TOL;
+		t1[i] = tickNow;
+		mode[i] = CoreTargets.FOOT_READY;
+	}
+
+	/** Uneven support: lift one foot at a time, preferring feet that have waited longest. */
+	private int waveFoot(CoreState s) {
+		int best = -1;
+		for (int i = 0; i < n; i++) {
+			if (pending[i] || mode[i] == CoreTargets.FOOT_SWING) return -1;
+			if (mode[i] != CoreTargets.FOOT_PLANTED && mode[i] != CoreTargets.FOOT_READY) continue;
+			if (best >= 0 && t0[i] >= t0[best]) continue;
+			if (supportMargin(s, i, -1) >= 0.0) best = i;
+		}
+		return best;
+	}
 	private double[] dirB = {0.0, 0.0, -1.0};
 	private double headErr;
 	/** U15: a fall is detected after no planted foot reached for this long (s) while dropping faster than FALL_V (m/s) or tipped past FALL_TILT (deg). */
@@ -340,9 +368,12 @@ public final class CorePlanner {
 
 	/** Leg {@code i} is lost: it holds nothing from now on; the walker lies down unless the rest hold the mass. */
 	public void lose(int i, CoreState s) {
+		if (mode[i] == CoreTargets.FOOT_LOST) return;
+		missing++;
+		jumpWanted = false;
 		mode[i] = CoreTargets.FOOT_LOST;
 		pending[i] = false;
-		if (supportMargin(s, -1, -1) < SUPPORT_SLOW) {
+		if (n - missing < 3 || supportMargin(s, -1, -1) < SUPPORT_SLOW) {
 			lying = true;
 		}
 	}
@@ -416,6 +447,10 @@ public final class CorePlanner {
 
 	private void ramp(CoreCommand c, double dt) {
 		double want = Math.max(-BACK_MAX, Math.min(vMax, c.speed));
+		if (missing > 0) {
+			double limit = n - missing >= 4 ? Math.min(1.25, strideMax / n) : 0.0;
+			want = Math.max(-limit, Math.min(limit, want));
+		}
 		if (lying) {
 			want = 0.0;
 		} else if (jump != JUMP_NONE) {
@@ -428,6 +463,7 @@ public final class CorePlanner {
 		vCmd = toward(vCmd, want, rate * dt);
 		aCmd = dt > 0.0 ? (vCmd - before) / dt : 0.0;
 		double wMax = Math.min(SPIN_MAX, Math.abs(vCmd) > 0.1 ? LAT_MAX / Math.abs(vCmd) : SPIN_MAX);
+		if (missing > 0) wMax = n - missing >= 4 ? Math.min(wMax, 0.25) : 0.0;
 		double wWant = jump != JUMP_NONE || lying ? 0.0 : Math.max(-wMax, Math.min(wMax, Math.toRadians(c.turn)));
 		wCmd = toward(wCmd, wWant, TURN_ACC * dt);
 	}
@@ -530,7 +566,9 @@ public final class CorePlanner {
 						|| mode[j] == CoreTargets.FOOT_READY && now - t1[j] < DT;
 				hold += down ? 1 : 0;
 			}
-			if (hold < Math.max(2, others - 1) || !moving && supportMargin(s, -1, gi) < SUPPORT_TROT) {
+			boolean wave = missing > 0 && lgF == null && surfN[1] >= 0.9;
+			int next = wave ? waveFoot(s) : -1;
+			if (wave ? next < 0 : hold < Math.max(2, others - 1) || !moving && supportMargin(s, -1, gi) < SUPPORT_TROT) {
 				owed[gi] = moving || urgent == gi;   // walking: it goes when they are down
 				lastCross[gi] = tc;
 				continue;
@@ -540,6 +578,12 @@ public final class CorePlanner {
 				owed[gi] = false;
 			}
 			lastCross[gi] = tc;
+			if (wave) {
+				if (moving || urgent >= 0 || offNeutral(next, s) > 0.15) {
+					lift(next, now, tc, s, sw, moving ? ts : 0.0, g);
+				}
+				continue;
+			}
 			// LIMB-9: on a wall / ceiling / round a ledge the feet hold the weight by their grip alone - one foot of the group
 			// steps at its turn (a wave gait, as climbing robots walk), the group's feet in turn (the one longest since its last
 			// lift); the stroke and reach limits slow the hull to match
@@ -983,7 +1027,7 @@ public final class CorePlanner {
 				for (int i = 0; i < n; i++) {
 					all &= mode[i] == CoreTargets.FOOT_PLANTED && !pending[i] || mode[i] == CoreTargets.FOOT_LOST;
 				}
-				jumpWanted |= c.jump && !lying;
+				jumpWanted |= c.jump && !lying && missing == 0;
 				boolean home = true;
 				for (int i = 0; i < n && jumpWanted; i++) {
 					home &= mode[i] != CoreTargets.FOOT_PLANTED || offNeutral(i, s) <= SETTLE;

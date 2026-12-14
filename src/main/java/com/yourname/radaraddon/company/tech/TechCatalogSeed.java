@@ -17,12 +17,62 @@ final class TechCatalogSeed {
     private TechCatalogSeed() {}
 
     static void install() {
+        engineering();
         radarMain();
         radarAux();
         missilesAir();
         missilesStrike();
         bombs();
         ecm();
+    }
+
+    private static void engineering() {
+        n("ind_build","基础工程建设","industry",List.of(),8,4,90,0,NONE,
+                "ind_store","minecraft:barrel","解锁仓储木桶。后续园区建设的前置研究。",0,-2);
+        n("ind_tools","精密加工","industry",List.of("ind_build"),24,16,480,0,NONE,
+                "ind_feed","minecraft:hopper","解锁漏斗，支持自动装卸物品。",4,-2);
+        n("ind_freight","轨道物流","industry",List.of("ind_tools"),48,32,1200,0,NONE,
+                "ind_rail","minecraft:powered_rail","解锁动力铁轨与运输矿车。",8,-2);
+        n("ind_control","自动化控制","industry",List.of("ind_freight"),96,64,2400,0,NONE,
+                "ind_sensor","minecraft:observer","解锁侦测器。",12,-2);
+        n("eng_storage","仓储管理","industry",List.of("ind_build"),8,4,90,0,NONE,
+                "eng_storage","minecraft:chest","解锁工厂生产储物箱。",0,-3);
+        r("eng_storage","储物箱","eng_storage",List.of(cost("minecraft:oak_planks",8)),"minecraft:chest",1,15);
+        n("eng_survey","地表测绘","industry",List.of("ind_build"),10,6,120,0,NONE,
+                "eng_survey","minecraft:compass","解锁工厂生产指南针。",0,-4);
+        r("eng_survey","指南针","eng_survey",List.of(cost("minecraft:iron_ingot",4), cost("minecraft:redstone",1)),"minecraft:compass",1,15);
+        n("eng_casting","冶金工艺","industry",List.of("ind_tools"),22,14,480,0,NONE,
+                "eng_casting","minecraft:blast_furnace","解锁工厂生产高炉。",4,-3);
+        r("eng_casting","高炉","eng_casting",List.of(cost("minecraft:iron_ingot",5), cost("minecraft:furnace",1), cost("minecraft:smooth_stone",3)),"minecraft:blast_furnace",1,30);
+        n("eng_cutting","材料切削","industry",List.of("ind_tools"),18,12,360,0,NONE,
+                "eng_cutting","minecraft:stonecutter","解锁工厂生产切石机。",4,-4);
+        r("eng_cutting","切石机","eng_cutting",List.of(cost("minecraft:iron_ingot",1), cost("minecraft:stone",3)),"minecraft:stonecutter",1,30);
+        n("eng_cart","车体装配","industry",List.of("ind_tools"),20,12,420,0,NONE,
+                "eng_cart","minecraft:minecart","解锁工厂生产矿车。",4,-5);
+        r("eng_cart","矿车","eng_cart",List.of(cost("minecraft:iron_ingot",5)),"minecraft:minecart",1,30);
+        n("eng_mapping","地图制图","industry",List.of("ind_tools"),18,10,300,0,NONE,
+                "eng_mapping","minecraft:cartography_table","解锁工厂生产制图台。",4,-6);
+        r("eng_mapping","制图台","eng_mapping",List.of(cost("minecraft:paper",2), cost("minecraft:oak_planks",4)),"minecraft:cartography_table",1,30);
+        n("eng_signal","线路信号","industry",List.of("ind_freight"),38,28,900,0,NONE,
+                "eng_signal","minecraft:detector_rail","解锁工厂生产探测铁轨。",8,-3);
+        r("eng_signal","探测铁轨","eng_signal",List.of(cost("minecraft:iron_ingot",6), cost("minecraft:stone_pressure_plate",1), cost("minecraft:redstone",1)),"minecraft:detector_rail",6,45);
+        n("eng_transfer","移动装卸","industry",List.of("ind_freight"),42,30,960,0,NONE,
+                "eng_transfer","minecraft:hopper_minecart","解锁工厂生产漏斗矿车。",8,-4);
+        r("eng_transfer","漏斗矿车","eng_transfer",List.of(cost("minecraft:hopper",1), cost("minecraft:minecart",1)),"minecraft:hopper_minecart",1,45);
+        n("eng_switch","机械传动","industry",List.of("ind_freight"),36,24,800,0,NONE,
+                "eng_switch","minecraft:piston","解锁工厂生产活塞。",8,-5);
+        r("eng_switch","活塞","eng_switch",List.of(cost("minecraft:oak_planks",3), cost("minecraft:cobblestone",4), cost("minecraft:iron_ingot",1), cost("minecraft:redstone",1)),"minecraft:piston",1,45);
+        n("eng_sort","分拣控制","industry",List.of("ind_freight"),48,32,1200,0,NONE,
+                "eng_sort","minecraft:comparator","解锁工厂生产红石比较器。",8,-6);
+        r("eng_sort","红石比较器","eng_sort",List.of(cost("minecraft:stone",3), cost("minecraft:redstone_torch",3), cost("minecraft:quartz",1)),"minecraft:comparator",1,45);
+        n("eng_relay","信号中继","industry",List.of("ind_freight"),40,26,960,0,NONE,
+                "eng_relay","minecraft:repeater","解锁工厂生产红石中继器。",8,-7);
+        r("eng_relay","红石中继器","eng_relay",List.of(cost("minecraft:stone",3), cost("minecraft:redstone_torch",2), cost("minecraft:redstone",1)),"minecraft:repeater",1,45);
+        r("ind_store","仓储木桶","ind_build",List.of(cost("minecraft:oak_planks",7)),"minecraft:barrel",1,10);
+        r("ind_feed","漏斗","ind_tools",List.of(cost("minecraft:iron_ingot",5),cost("minecraft:chest",1)),"minecraft:hopper",1,20);
+        r("ind_rail","动力铁轨","ind_freight",List.of(cost("minecraft:gold_ingot",6),cost("minecraft:redstone",1),cost("minecraft:stick",1)),"minecraft:powered_rail",6,30);
+        r("ind_cart","运输矿车","ind_freight",List.of(cost("minecraft:iron_ingot",5),cost("minecraft:chest",1)),"minecraft:chest_minecart",1,30);
+        r("ind_sensor","侦测器","ind_control",List.of(cost("minecraft:cobblestone",6),cost("minecraft:redstone",2),cost("minecraft:quartz",1)),"minecraft:observer",1,20);
     }
 
     private static void radarMain() {

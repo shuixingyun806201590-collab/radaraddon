@@ -118,6 +118,12 @@ public final class TentacleIk2Test {
 					for (int c = 0; c < 20 && r > 0.3; c++) {
 						r = ik.solveTick(f2, h, grip, v, target, null, null, null, cf);
 					}
+					double[] contact = new double[v.length];
+					double error = Double.POSITIVE_INFINITY;
+					for (int j = 0; j < 20 && error > 0.3; j++) {
+						error = ik.motion(f2, h, grip, contact, target, null, null, null, null, null, true, j > 0, false, true);
+					}
+					if (!(error < 0.5) || overLimit(h, contact) > 1e-9) throw new AssertionError("contact " + error);
 					worst = Math.max(worst, r);
 					ok += r <= 0.3 ? 1 : 0;
 					lim = Math.max(lim, overLimit(h, v));

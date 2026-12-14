@@ -19,11 +19,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * LIMB-7b (PL-026 H4): which walkers run on the new core, and their {@link LimbCoreWalker}s. A switch per ship
- * ({@code /radar_limb core new|old}), the old core by default; runtime only (not saved: a server restart is back on the
- * old core). Every server tick each switched walker plans (LimbDriveEvents); a seated driver's keys become its command
- * ({@link #drive}, from LimbDrive). Gone with the ship's pooling (VsPhysics#onShipPooled, TK-018), the server stopping
- * or its last leg. Server main thread (the pool listener only queues). Top-level class.
+ * Seated walkers with four or more legs use the terrain planner. Manual overrides last until
+ * pooling or server stop. Reject an unsupported assembly once, not every driver tick.
  */
 public final class LimbCoreWalkers {
 	/**
@@ -39,6 +36,21 @@ public final class LimbCoreWalkers {
 	private static final Map<Long, LimbCoreWalker> BY_SHIP = new HashMap<>();
 	private static final Set<Long> POOLED = ConcurrentHashMap.newKeySet();
 	private static boolean listening;
+	private static final Set<Long> manualOld = new java.util.HashSet<>();
+	private static final Set<Long> failed = new java.util.HashSet<>();
+
+	private static void listen() {
+		if (!listening) {
+			listening = true;
+			VsPhysics.onShipPooled(POOLED::add);
+		}
+	}
+
+	static void auto(ServerLevel level, long id, List<LimbBaseBlockEntity> legs) {
+		if (legs.size() < 4 || id < 0 || BY_SHIP.containsKey(id) || manualOld.contains(id) || failed.contains(id)) return;
+		listen();
+		BY_SHIP.put(id, new LimbCoreWalker(id, level.dimension(), legs.get(0).getBlockPos().immutable()));
+	}
 
 	private LimbCoreWalkers() {}
 
@@ -59,14 +71,14 @@ public final class LimbCoreWalkers {
 		if (ship == null || id < 0L || LimbWalk.legs(level, base).isEmpty()) {
 			return Component.translatable("message.radaraddon.limb_core.no_walker");
 		}
-		if (!listening) {
-			listening = true;
-			VsPhysics.onShipPooled(POOLED::add);
-		}
+		listen();
+		failed.remove(id);
 		if (on) {
+			manualOld.remove(id);
 			BY_SHIP.computeIfAbsent(id, k -> new LimbCoreWalker(k, level.dimension(), base));
 			return Component.translatable("message.radaraddon.limb_core.on");
 		}
+		manualOld.add(id);
 		remove(level, id);
 		return Component.translatable("message.radaraddon.limb_core.off");
 	}
@@ -74,8 +86,12 @@ public final class LimbCoreWalkers {
 	/** The walker of ship {@code id} back on the old core: the physics drops the new core's targets at once. */
 	private static void remove(@Nullable ServerLevel level, long id) {
 		LimbCoreWalker w = BY_SHIP.remove(id);
-		if (w != null && level != null) {
-			VsFootInducer ind = VsPhysics.footControllerIfPresent(VsPhysics.shipAt(level, w.anchor()));
+		if (w != null) release(level, w);
+	}
+
+	private static void release(@Nullable ServerLevel level, LimbCoreWalker w) {
+		if (level != null) {
+			VsFootInducer ind = VsPhysics.footControllerIfPresent(VsPhysics.shipById(level, w.ship));
 			if (ind != null) {
 				ind.dropCore();
 			}
@@ -85,6 +101,8 @@ public final class LimbCoreWalkers {
 	/** Server stopping / a new world: none. */
 	public static void clear() {
 		BY_SHIP.clear();
+		manualOld.clear();
+		failed.clear();
 		POOLED.clear();
 	}
 
@@ -92,8 +110,10 @@ public final class LimbCoreWalkers {
 	public static void tick(MinecraftServer server) {
 		for (Long id : POOLED) {
 			BY_SHIP.remove(id);
+			manualOld.remove(id);
+			failed.remove(id);
+			POOLED.remove(id);
 		}
-		POOLED.clear();
 		Iterator<LimbCoreWalker> it = BY_SHIP.values().iterator();
 		while (it.hasNext()) {
 			LimbCoreWalker w = it.next();
@@ -108,13 +128,16 @@ public final class LimbCoreWalkers {
 					w.cmd.turn = 0.0;
 				}
 				if (!w.tick(level)) {
+					if (w.unsupported) failed.add(w.ship);
+					release(level, w);
 					it.remove();
 				}
 			} catch (RuntimeException e) {
 				// this walker failed: back on the old core (its legs are their own again in two ticks), the rest plan on
 				RadarAddonMod.LOGGER.error("[limb_core] walker of ship {} dropped", w.ship, e);
 				it.remove();
-				remove(level, w.ship);
+				failed.add(w.ship);
+				release(level, w);
 			}
 		}
 	}
