@@ -202,11 +202,23 @@ public final class LimbCoreWalkers {
 			boolean aligned = desired == null || desired[0]*w.cmd.dir[0]+desired[2]*w.cmd.dir[2] > 0.99;
 			w.gear = side ? 2.0 : sprint ? TOP : CRUISE;
 			double speed = moving && aligned ? w.gear : 0.0;
-			if (speed != w.cmd.speed) {
+			if ((speed>0)!=(w.cmd.speed>0) || speed>=TOP && w.cmd.speed<CRUISE && !d.mouse) {
 				said = speed > 0.0 ? (speed >= TOP ? "walk_fast" : "walk") : "stop";
 			}
 			w.cmd.speed = speed;
 			w.cmd.turn = turn * (fwd ? LimbDriveLogic.turnRate(w.gear) : TURN_SPIN);
+			if (fresh && d.mouse && p!=null && fwd && turn==0 && ship!=null && !side) {
+				Vec3 face = VsPhysics.directionToWorld(ship,d.look,false);
+				Vec3 look = Vec3.directionFromRotation(0,p.getYRot());
+				if (face != null && Math.hypot(face.x,face.z)>0.25) {
+					double err=Math.atan2(face.x*look.z-face.z*look.x,face.x*look.x+face.z*look.z);
+					if (Double.isFinite(err)) {
+						double yaw=Math.toDegrees(err);
+						w.cmd.turn=Math.abs(yaw)<1.2 ? 0 : Math.max(-TURN_SPIN, Math.min(TURN_SPIN,yaw*2.6));
+						w.cmd.speed*=Math.max(0, Math.cos(err));
+					}
+				}
+			}
 			if (press) {
 				w.cmd.jump = true;
 				said = "jump";

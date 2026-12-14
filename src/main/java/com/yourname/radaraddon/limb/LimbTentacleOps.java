@@ -80,7 +80,28 @@ public final class LimbTentacleOps {
 			return;
 		}
 		switch (m.order) {
-			case LimbTentacleWheel.GRAB -> grab(p, ts, mob);
+			case LimbTentacleWheel.GRAB -> grab(p, ts, mob,false);
+			case LimbTentacleWheel.EXTRACT -> {
+				if (!solid || VsPhysics.shipId(other)==VsPhysics.shipId(ship) || !p.mayBuild()) return;
+				Vec3 surface=onShip?VsPhysics.pointToWorld(other,Vec3.atCenterOf(block),false):Vec3.atCenterOf(block);
+				if (surface==null || surface.distanceTo(hit)>1.8) return;
+				Vec3 into=Vec3.atLowerCornerOf(face.getNormal()).scale(-1);
+				if (onShip) into=VsPhysics.directionToWorld(other,into,false);
+				if (into==null) return;
+				LivingEntity best=null;
+				double score=Double.POSITIVE_INFINITY;
+				for (LivingEntity unit:level.getEntitiesOfClass(LivingEntity.class,new net.minecraft.world.phys.AABB(hit,hit.add(into.scale(9))).inflate(3))) {
+					if (unit==p || !unit.isAlive() || unit.isSpectator() || p.isAlliedTo(unit)
+							|| unit.distanceTo(p)>RANGE || cannotGrab(p,unit)!=null
+							|| VsPhysics.shipId(VsPhysics.entityShip(unit))==VsPhysics.shipId(ship)) continue;
+					Vec3 rel=unit.getBoundingBox().getCenter().subtract(hit);
+					double depth=rel.dot(into), lateral=rel.subtract(into.scale(depth)).length();
+					if (depth>0 && depth<9 && lateral<2.75 && depth+lateral*3<score) {
+						score=depth+lateral*3; best=unit;
+					}
+				}
+				if (best!=null) grab(p,ts,best,true); else say(p,"no_extract");
+			}
 			case LimbTentacleWheel.SLAM -> eachHolding(ts, c -> {
 				if (c.holding() == LimbTentacleWheel.HOLD_SHIP) {
 					c.slamShip(p);   // LIMB-10 D: again and again, each landing damaging the ship
@@ -276,13 +297,18 @@ public final class LimbTentacleOps {
 		Vec3 sideLocal = face.getAxis() == net.minecraft.core.Direction.Axis.X ? new Vec3(0, 0, 1) : new Vec3(1, 0, 0);
 		for (int i = 0; i < free.size(); i++) {
 			double off = i == 0 ? 0.0 : (i % 2 == 1 ? 1 : -1) * SWARM_SPREAD * ((i + 1) / 2);
-			free.get(i).sting(other, local.add(sideLocal.scale(off)), dir, true, p);
+			Vec3 spot=local.add(sideLocal.scale(off));
+			BlockPos solidCell=BlockPos.containing(spot.add(Vec3.atLowerCornerOf(face.getNormal()).scale(-0.15)));
+			if (!level.isLoaded(solidCell) || level.getBlockState(solidCell).isAir()
+					|| VsPhysics.shipId(VsPhysics.shipAt(level,solidCell))!=VsPhysics.shipId(other)) spot=local;
+			free.get(i).sting(other, spot, dir, true, p);
+			free.get(i).stagger(i*3);
 		}
 		say(p, "swarm");
 	}
 
 	/** A formation's stingers this far apart along the face (blocks: the same block for the first three). */
-	public static final double SWARM_SPREAD = 0.3;
+	public static final double SWARM_SPREAD = 1.25;
 
 	/** At most this many tentacles count toward lifting one ship (LIMB-10 D: its mass under this ship's times them). */
 	public static final int MAX_HOLDERS = 4;
@@ -332,7 +358,7 @@ public final class LimbTentacleOps {
 	}
 
 	/** A grab: the nearest free tentacle that reaches the living thing. */
-	private static void grab(ServerPlayer p, List<LimbBaseBlockEntity> ts, @Nullable LivingEntity mob) {
+	private static void grab(ServerPlayer p, List<LimbBaseBlockEntity> ts, @Nullable LivingEntity mob, boolean breach) {
 		if (mob == null) {
 			return;
 		}
@@ -347,7 +373,8 @@ public final class LimbTentacleOps {
 		for (LimbBaseBlockEntity b : ts) {
 			LimbTentacle t = b.tentacleControl();
 			Vec3 base = t == null ? null : LimbTentacle.toWorld(VsPhysics.shipAt(p.serverLevel(), b.getBlockPos()), b.getBlockPos(), new double[] {0.5, 0.5, 0.5});
-			if (t == null || base == null || t.busy() || t.holding() != LimbTentacleWheel.HOLD_NONE) {
+			if (t == null || base == null || t.busy() || t.holding() != LimbTentacleWheel.HOLD_NONE
+					|| t.task()==LimbTentacle.TASK_GRAB || t.task()==LimbTentacle.TASK_STING) {
 				continue;
 			}
 			double d = base.distanceTo(c);
@@ -362,6 +389,7 @@ public final class LimbTentacleOps {
 			return;
 		}
 		best.grab(mob, p);
+		if (breach) best.extract();
 		say(p, "grab");
 	}
 

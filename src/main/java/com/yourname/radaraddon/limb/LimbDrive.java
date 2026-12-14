@@ -90,7 +90,8 @@ public final class LimbDrive {
 			if (until != null && now < until) {
 				return;   // looked through lately: no legs
 			}
-			if (LimbWalk.legs(level, at).isEmpty()) {
+			if (LimbWalk.legs(level, at).isEmpty() && (!(p.getVehicle() instanceof CrewSeatEntity)
+					|| LimbTentacleOps.tentacles(level,at).size() <= LimbCrawlPlan.MIN_GRIPS)) {
 				if (NO_LEGS.size() > 256) {
 					NO_LEGS.values().removeIf(u -> u <= now);
 				}
@@ -111,6 +112,7 @@ public final class LimbDrive {
 		}
 		d.seq = seq;
 		d.lastTick = now;
+		d.mouse = (keys & 64) != 0 && p.getVehicle() instanceof CrewSeatEntity;
 		d.keys = keys & LimbDriveLogic.ALL;
 		d.seat = at.immutable();
 		d.look = p.getVehicle() instanceof CrewSeatEntity seat ? Vec3.atLowerCornerOf(seat.seatFacing().getNormal()) : lookOnShip(level, ship, p);
@@ -156,14 +158,30 @@ public final class LimbDrive {
 		}
 		long now = level.getGameTime();
 		List<LimbBaseBlockEntity> legs = LimbWalk.legs(level, d.seat);
-		if (legs.isEmpty()) {
-			return false;
-		}
 		ServerPlayer p = server.getPlayerList().getPlayer(d.driver);
 		boolean seated = p != null && p.level().dimension() == d.dim && d.seat.equals(LimbSeat.authorized(p))
 				&& VsPhysics.shipId(VsPhysics.shipAt(level, d.seat)) == d.ship;
 		boolean fresh = seated && LimbDriveLogic.fresh(now, d.lastTick);
 		int keys = fresh ? d.keys : 0;
+		if (legs.isEmpty()) {
+			int forward = ((keys & LimbDriveLogic.W)!=0 ? 1:0) - ((keys & LimbDriveLogic.S)!=0 ? 1:0);
+			int right = ((keys & LimbDriveLogic.D)!=0 ? 1:0) - ((keys & LimbDriveLogic.A)!=0 ? 1:0);
+			if ((forward|right)==0 || !(p.getVehicle() instanceof CrewSeatEntity)) {
+				if (d.crawling) LimbCrawl.hold(d.ship);
+				d.crawling=false;
+				return fresh;
+			}
+			if (!d.crawling || now%4==0) {
+				Object hull = VsPhysics.shipAt(level,d.seat);
+				Vec3 f = d.mouse ? Vec3.directionFromRotation(0,p.getYRot()) : VsPhysics.directionToWorld(hull,d.look,false);
+				if (f == null) return false;
+				Vec3 dir = new Vec3(f.x*forward-f.z*right,0,f.z*forward+f.x*right).normalize();
+				d.crawling = LimbCrawl.steer(level,d.seat,hull,d.ship,dir);
+				if (!d.crawling) return false;
+			}
+			return true;
+		}
+		if (d.crawling) { LimbCrawl.stop(level,d.seat); d.crawling=false; }
 		if (fresh && keys != 0) LimbCoreWalkers.auto(level, d.ship, legs);
 		if (LimbCoreWalkers.enabled(d.ship)) {
 			// LIMB-7b: on the new core the keys are its command (LimbCoreWalkers#drive), not LimbWalk's actions

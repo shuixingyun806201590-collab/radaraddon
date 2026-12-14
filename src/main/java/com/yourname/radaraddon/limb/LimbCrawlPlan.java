@@ -20,13 +20,13 @@ public final class LimbCrawlPlan {
 	/** Arms taking part at most (the rest stay free for other orders). */
 	public static final int MAX_CRAWL = 5;
 	/** The hull's target speed (blocks/s); how near the goal counts as there (blocks). */
-	public static final double SPEED = 1.5, ARRIVE = 1.5;
+	public static final double SPEED = 3.6, ARRIVE = 1.5;
 	/**
 	 * A new hold within REACH_USE of an arm's reach from its base now and from where it will be LOOK_AHEAD seconds on; a
 	 * gripping arm steps once the target pose would stretch it past STEP_AT of its reach; the target waits while any hold
 	 * would pass FOLLOW_MAX.
 	 */
-	public static final double REACH_USE = 0.8, STEP_AT = 0.72, FOLLOW_MAX = 0.9, LOOK_AHEAD = 1.0;
+	public static final double REACH_USE = 0.8, STEP_AT = 0.72, FOLLOW_MAX = 0.9, LOOK_AHEAD = 1.5 / SPEED;
 	/** A gripping arm steps once its hold is this much of its reach from its ideal point (the gait's stride). */
 	public static final double STEP_DEV = 0.4;
 	/**
@@ -403,7 +403,9 @@ public final class LimbCrawlPlan {
 			arrived = true;
 			return;
 		}
-		double step = Math.min(SPEED * dt, l);
+		// Keep the original shift, climb and re-grip cadence. Cruise only on settled contacts.
+		double cruise=grips()>=4 && supportMargin(com)>Math.max(0.75,halfH*0.55) && Math.abs(d[1])<0.12 && halfH<2.4 && dist(target,com)<0.65 ? SPEED : 1.5;
+		double step = Math.min(cruise * dt, l);
 		double[] dir = scale(d, 1.0 / l);
 		double[] flat = new double[] {dir[0], 0.0, dir[2]};
 		double fl = len(flat);
@@ -583,7 +585,7 @@ public final class LimbCrawlPlan {
 		if (blockedAhead(probe, new double[] {dx / d, 0.0, dz / d})) {
 			return;   // not into what is in the way (offline cliff: the lean took the hull into the cliff's face, 56 degrees over)
 		}
-		double step = Math.min(d, SPEED * dt);
+		double step = Math.min(d, 1.5 * dt);
 		double[] save = target.clone();
 		target[0] += dx / d * step;
 		target[2] += dz / d * step;

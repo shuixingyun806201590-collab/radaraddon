@@ -18,7 +18,7 @@ public final class LimbSeat {
 	public static BlockPos cell(@Nullable Player p) {
 		if (p == null || !p.isAlive() || p.isSpectator()) return null;
 		if (p.getVehicle() instanceof SeatEntity seat) return seat.blockPosition();
-		if (p.getVehicle() instanceof CrewSeatEntity seat && seat.seatRole() == CrewSeatAssign.ROLE_DRIVER)
+		if (p.getVehicle() instanceof CrewSeatEntity seat && (seat.seatRole() == CrewSeatAssign.ROLE_DRIVER || seat.seatRole() == CrewSeatAssign.ROLE_COMMANDER))
 			return seat.seatCell();
 		return null;
 	}

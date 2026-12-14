@@ -2935,6 +2935,8 @@
   "message.radaraddon.limb_station.key.anchor": "Brace / hang",
   "message.radaraddon.limb_station.key.swarm": "Swarm",
   "message.radaraddon.limb_station.key.retract": "Draw back",
+  "message.radaraddon.limb_tentacle.act.extract": "Breach and retrieve",
+  "message.radaraddon.limb_tentacle.no_extract": "No eligible target behind this surface",
   "message.radaraddon.limb_tentacle.act.move": "Crawl there",
   "key.radaraddon.limb_move": "Tentacles: crawl to the crosshair",
   "message.radaraddon.limb_station.key.move": "Crawl there",

@@ -71,6 +71,20 @@ public final class LimbTentacleClient {
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer p = mc.player;
 		BlockPos at = LimbSeat.cell(p);
+		if (at!=null && mc.level!=null && mc.screen==null && !mc.options.keyUse.isDown()
+				&& held>0 && held<HOLD_TICKS && !crewWheelsTurn(mc,p) && !LimbTentacleOverlay.isOpen()
+				&& p.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity) {
+			var arms=tentacles(mc.level,at);
+			if (!arms.isEmpty()) {
+				long id=com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.shipAt(mc.level,at));
+				LimbAimHit hit=aim(mc,p,id);
+				boolean carrying=arms.stream().anyMatch(b->b.clawHeld()!=LimbTentacleWheel.HOLD_NONE);
+				int action=carrying ? LimbTentacleWheel.RELEASE : hit.aim==LimbTentacleWheel.AIM_SHIP ?
+						LimbTentacleWheel.LIFT_SHIP : hit.aim==LimbTentacleWheel.AIM_MOB ? LimbTentacleWheel.GRAB : -1;
+				if (action>=0) com.yourname.radaraddon.limb.LimbDriveNetwork.CHANNEL.sendToServer(
+						new com.yourname.radaraddon.limb.LimbTentaclePacket(action,hit.aim,hit.hit.x,hit.hit.y,hit.hit.z,hit.block,hit.face,hit.entity));
+			}
+		}
 		if (at == null || mc.level == null || mc.screen != null || !mc.options.keyUse.isDown()
 				|| crewWheelsTurn(mc, p)) {
 			held = 0;
@@ -122,7 +136,11 @@ public final class LimbTentacleClient {
 	 * not the player, nor one riding the same seat.
 	 */
 	static LimbAimHit aim(Minecraft mc, LocalPlayer p, long skipShip) {
-		Vec3 eye = p.getEyePosition(1.0F), look = p.getViewVector(1.0F), end = eye.add(look.scale(RANGE));
+		boolean orbit=com.yourname.radaraddon.crew.client.CrewGunnerCam.active();
+		var cam=mc.gameRenderer.getMainCamera();
+		Vec3 eye = orbit ? cam.getPosition() : p.getEyePosition(1.0F);
+		Vec3 look = orbit ? Vec3.directionFromRotation(cam.getXRot(),cam.getYRot()) : p.getViewVector(1.0F);
+		Vec3 end = eye.add(look.scale(RANGE+eye.distanceTo(p.getEyePosition())));
 		BlockHitResult bh = RaycastUtilsKt.clipIncludeShips(mc.level, new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p), true,
 				skipShip > 0L ? skipShip : null);
 		Vec3 blockAt = bh == null || bh.getType() == HitResult.Type.MISS ? null : bh.getLocation();

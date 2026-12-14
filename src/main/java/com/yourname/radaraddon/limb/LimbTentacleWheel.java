@@ -12,9 +12,9 @@ public final class LimbTentacleWheel {
 	/** What the ship's tentacles hold. */
 	public static final int HOLD_NONE = 0, HOLD_MOB = 1, HOLD_SHIP = 2;
 	/** Orders (packet ids: never renumber - limb_drive protocol). */
-	public static final int RETRACT = 0, BRACE = 1, HANG = 2, GRAB = 3, PLACE = 4, SLAM = 5, FLING = 6, RELEASE = 7, LIFT_SHIP = 8, STING = 9, SWARM = 10, MOVE = 11;
+	public static final int RETRACT = 0, BRACE = 1, HANG = 2, GRAB = 3, PLACE = 4, SLAM = 5, FLING = 6, RELEASE = 7, LIFT_SHIP = 8, STING = 9, SWARM = 10, MOVE = 11, EXTRACT = 12;
 	/** Each order's lang key suffix (message.radaraddon.limb_tentacle.act.*). */
-	public static final String[] KEYS = {"retract", "brace", "hang", "grab", "place", "slam", "fling", "release", "lift_ship", "sting", "swarm", "move"};
+	public static final String[] KEYS = {"retract", "brace", "hang", "grab", "place", "slam", "fling", "release", "lift_ship", "sting", "swarm", "move", "extract"};
 	/** The furthest an order's target may be from the driver's eye (blocks). */
 	public static final double RANGE = 64.0;
 
@@ -53,10 +53,10 @@ public final class LimbTentacleWheel {
 			return aim == AIM_GROUND ? new int[] {SLAM, PLACE, RELEASE, MOVE} : onBlock ? new int[] {SLAM, RELEASE, MOVE} : new int[] {SLAM, RELEASE};
 		}
 		return switch (aim) {
-			case AIM_GROUND -> new int[] {MOVE, BRACE, RETRACT};   // LIMB-12: MOVE - a hull with only tentacles crawls there
-			case AIM_CEILING, AIM_WALL -> onBlock ? new int[] {MOVE, HANG, RETRACT} : new int[] {RETRACT};
+			case AIM_GROUND -> new int[] {MOVE, BRACE, RETRACT, EXTRACT};   // LIMB-12: MOVE - a hull with only tentacles crawls there
+			case AIM_CEILING, AIM_WALL -> onBlock ? new int[] {MOVE, HANG, RETRACT, EXTRACT} : new int[] {RETRACT};
 			case AIM_MOB -> new int[] {GRAB, RETRACT};
-			case AIM_SHIP -> new int[] {LIFT_SHIP, STING, SWARM, RETRACT};
+			case AIM_SHIP -> new int[] {LIFT_SHIP, STING, SWARM, RETRACT, EXTRACT};
 			default -> new int[] {RETRACT};
 		};
 	}

@@ -38,7 +38,7 @@ public final class CorePlanner {
 	/** Raibert velocity-error gain (s): a share of the capture point's sqrt(h / g) (MIT Cheetah's foothold rule). */
 	public static final double K_RAIBERT = 0.6;
 	/** Command ramps: speed up / down (m/s²; U9: braking ~4, 20 m/s stops in ~5 s); turn (rad/s²); most sideways acceleration of a walking turn (m/s²); spin (rad/s). */
-	public static final double ACCEL = 8.0, BRAKE = 8.0, TURN_ACC = Math.toRadians(360.0), LAT_MAX = 6.0, SPIN_MAX = Math.toRadians(90.0);
+	public static final double ACCEL = 8.0, BRAKE = 8.0, TURN_ACC = Math.toRadians(560.0), LAT_MAX = 6.0, SPIN_MAX = Math.toRadians(90.0);
 	/** U10 (user 11-18, 「动物级」): the hull leans into its acceleration (share of a / g): forward speeding up, back braking, in on a turn. */
 	public static final double LEAN = 0.25;
 	/** A jump asked for on the move stops first (hard, BRAKE) and steps its feet home (m/s it counts as stopped): a crouch
@@ -714,8 +714,11 @@ public final class CorePlanner {
 		// the hull, the ground and the neighbours at touchdown, mid-stance and the stance's end. None clear: the stance centre.
 		double[] best = null;
 		java.util.Set<Long> seen = new java.util.HashSet<>();
-		for (int ring = -1; ring < RINGS.length && best == null; ring++) {
-			for (int w = 0; w < (ring < 0 ? 1 : 8) && best == null; w++) {
+		double score = Double.POSITIVE_INFINITY;
+		double[] ideal = at.toWorld(tb);
+		boolean walk = lgF == null && surfN[1] > 0.9 && jump == JUMP_NONE && !lying;
+		for (int ring = -1; ring < RINGS.length && (best == null || walk && ring == 0 && score > 0.18); ring++) {
+			for (int w = 0; w < (ring < 0 ? 1 : 8) && (walk || best == null); w++) {
 				double cang = w * Math.PI / 4.0, rr = ring < 0 ? 0.0 : RINGS[ring];
 				double ca = rr * Math.cos(cang), cl = rr * Math.sin(cang);
 				double[] cb = clampStroke(i, new double[] {tb[0] + dirB[0] * ca + lat[0] * cl, tb[1], tb[2] + dirB[2] * ca + lat[2] * cl});
@@ -724,7 +727,20 @@ public final class CorePlanner {
 						|| !clearLanding(i, at, c, g, Math.abs(vCmd) * ts)) {
 					continue;
 				}
-				best = c;
+				// Keep edge and reach reserve across the stance, even if the first IK solution clears.
+				double cost=0;
+				if (walk && (Math.abs(wCmd)>0.04 || Math.abs(vCmd)>7.0)) {
+					cost=0.55*Math.hypot(c[0]-ideal[0],c[2]-ideal[2])+0.12*Math.abs(c[1]-ideal[1]);
+					double[] hip=at.toWorld(l.hip);
+					double stretch=Math.sqrt(sq3(hip[0]-c[0],hip[1]-c[1],hip[2]-c[2]))/l.reachMax;
+					cost+=Math.max(0,stretch-0.82)*3;
+					for (int q=0;q<4;q++) {
+						double edge=g.top((int)Math.floor(c[0]+(q==0?0.42:q==1?-0.42:0)),
+								(int)Math.floor(c[2]+(q==2?0.42:q==3?-0.42:0)));
+						if (!Double.isFinite(edge) || Math.abs(edge+l.footR-c[1])>0.51) cost+=0.5;
+					}
+				}
+				if (cost<score) {best=c; score=cost;}
 			}
 		}
 		if (best == null) {
@@ -938,6 +954,13 @@ public final class CorePlanner {
 	 */
 	double[] swingAt(int i, double now, CoreState s) {
 		double u = Math.max(0.0, Math.min(1.0, (now - t0[i]) / Math.max(1.0e-6, t1[i] - t0[i])));
+		if (lgF==null && surfN[1]>0.9 && jump==JUMP_NONE && !lying && from[i]!=null && to[i]!=null && !noHold[i]) {
+			// Endpoints stay in world space. The old body interpolation dragged the shoe at hull velocity at contact.
+			double[] a=from[i], b=to[i];
+			double t=smooth(u), arch=16*u*u*(1-u)*(1-u);
+			double y=a[1]+(b[1]-a[1])*smooth(b[1]>a[1]?u*1.65:1-(1-u)*1.65);
+			return new double[]{a[0]+(b[0]-a[0])*t,y+lift[i]*arch,a[2]+(b[2]-a[2])*t};
+		}
 		double hu = smooth((u - 0.15) / 0.7);
 		double up = smooth(Math.min(1.0, Math.min(u / 0.25, (1.0 - u) / 0.25)));
 		double[] a = fromB[i], b = toB[i];

@@ -89,6 +89,26 @@ public final class LimbCrawl {
 	}
 
 	@Nullable
+	static void hold(long id) {
+		LimbCrawl c = BY_SHIP.get(id);
+		if (c!=null) c.plan.go(null);
+	}
+
+	static boolean steer(ServerLevel sl, BlockPos at, Object ship, long id, Vec3 dir) {
+		Vec3 local = VsPhysics.centerOfMassInShip(ship);
+		Vec3 com = local == null ? null : VsPhysics.pointToWorld(ship,local,false);
+		if (com == null || !Double.isFinite(dir.x+dir.z)) return false;
+		Vec3 to = com.add(dir.scale(6));
+		LimbCrawl active = BY_SHIP.get(id);
+		if (active==null) {
+			if (go(sl,at,to,new Vec3(0,1,0))!=null) return false;
+			active=BY_SHIP.get(id);
+		}
+		double top = new LimbCoreGround(sl,com.y).top((int)Math.floor(to.x),(int)Math.floor(to.z));
+		active.plan.go(Double.isFinite(top) ? new double[]{to.x,top+active.plan.halfH()+LimbCrawlPlan.HOVER,to.z} : null);
+		return true;
+	}
+
 	private static LimbCrawl make(ServerLevel level, Object ship, long id, List<LimbBaseBlockEntity> ts) {
 		Vec3 comShip = VsPhysics.centerOfMassInShip(ship);
 		if (comShip == null) {

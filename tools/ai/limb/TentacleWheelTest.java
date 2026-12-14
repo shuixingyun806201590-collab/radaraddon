@@ -74,7 +74,7 @@ public final class TentacleWheelTest {
 		check("cannot_grab".equals(LimbTentacleWheel.refusal(true, 5, true, false, true, true, true)), "refused: grab a creative player");
 		check(LimbTentacleWheel.refusal(true, 5, true, false, true, true, false) == null, "allowed: grab a player with PvP on");
 		check(LimbTentacleWheel.refusal(true, 5, true, false, false, false, false) == null, "allowed: grab a sheep (PvP is about players)");
-		check(LimbTentacleWheel.KEYS.length == LimbTentacleWheel.MOVE + 1, "every order has a lang key (LIMB-12: the last, MOVE)");
+		check(LimbTentacleWheel.KEYS.length == LimbTentacleWheel.EXTRACT + 1, "every order has a lang key");
 		// LIMB-10 C: a tentacle's hold (LimbTentacleAnchor#force), ship mass 1000, g 9.81: weight 9810
 		double m = 1000, g = 9.81, max = com.yourname.radaraddon.limb.LimbTentacleAnchor.MAX_WEIGHTS * m * g;
 		com.yourname.radaraddon.limb.LimbTentacleAnchor br = new com.yourname.radaraddon.limb.LimbTentacleAnchor(

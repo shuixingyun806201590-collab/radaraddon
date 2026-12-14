@@ -154,6 +154,9 @@ public final class CrewGunnerCam {
         boolean on = wants(mc);
         Object sh = on ? seatShip(mc) : null;
         int m = on ? CrewSightRules.seatCam(role(mc)) : CrewSightRules.CAM_ORBIT;
+        var limbs = on ? com.yourname.radaraddon.client.LimbStationClient.state() : null;
+        if (limbs!=null && (limbs.legs>0 || limbs.tasks.length>0)
+                && com.yourname.radaraddon.limb.LimbSeat.cell(mc.player)!=null) m=CrewSightRules.CAM_ORBIT;
         long id = sh == null ? Long.MIN_VALUE : VsPhysics.shipId(sh);
         if (!on || id != shipFor || m != mode) {
             px = py = pz = dist = Double.NaN;
@@ -256,9 +259,9 @@ public final class CrewGunnerCam {
                 pz = CrewSightRules.follow(pz, target.z, d, CrewSightRules.GUNNER_PIVOT_TAU);
                 double base = CrewSightRules.gunnerCamBase(Math.max(lb.getXsize(), lb.getZsize()));
                 var walker = com.yourname.radaraddon.client.LimbStationClient.state();
-                if (!turret && walker != null && walker.legs>0 && mc.player.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity seat
+                if (!turret && walker != null && (walker.legs>0 || walker.tasks.length>0) && mc.player.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity seat
                         && seat.seatCell()!=null && seat.seatCell().asLong()==walker.station) {
-                    base += Math.min(18.0, walker.span*1.2);
+                    base += Math.min(18.0, Math.max(walker.span*1.2,walker.tasks.length>0?6.0:0.0));
                 }
                 dist = CrewSightRules.follow(dist, turret ? base * CrewSightRules.TURRET_CAM_SHARE : base * zoom, d, CrewSightRules.GUNNER_ZOOM_TAU);
                 Vec3 pivot = new Vec3(px, py, pz);

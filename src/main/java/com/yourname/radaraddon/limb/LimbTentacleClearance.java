@@ -49,6 +49,7 @@ public final class LimbTentacleClearance {
 	public static final double INSET_IK = 0.4;
 	private static final double[][] OFF_IK = offsets(INSET_IK), CENTRE = {{0, 0, 0}};
 
+	private static final double[][] PAD = offsets(0.32);
 	private static double[][] offsets(double d) {
 		return new double[][] {{0, 0, 0}, {d, 0, 0}, {-d, 0, 0}, {0, d, 0}, {0, -d, 0}, {0, 0, d}, {0, 0, -d}};
 	}
@@ -94,7 +95,7 @@ public final class LimbTentacleClearance {
 			}
 			return 0;
 		}
-		List<List<double[]>> cells = cells(parts, CENTRE);
+		List<List<double[]>> cells = cells(parts, PAD);
 		Object ship = VsPhysics.shipAt(level, base);
 		double[][] before = LimbKinematics.solve(facing2d, hinges, old);
 		int m = Math.min(cells.size(), before.length);   // LIMB-14c: the claw's segment too (its claw block at the centre)
@@ -108,7 +109,7 @@ public final class LimbTentacleClearance {
 		for (int k = 0; k < m; k++) {
 			was[k] = dp.of(before[k], cells.get(k));
 			if (freeIn && was[k] > 0.0) {
-				was[k] = Double.POSITIVE_INFINITY;   // stuck in already (the hull fell on it): free to work its way out
+				was[k] += 0.03; // never grant an unlimited pass through a wall
 			}
 		}
 		int held = 0;
@@ -155,6 +156,21 @@ public final class LimbTentacleClearance {
 			// (real client L: the slide's hinge went uncounted - held read 0, so neither the detour nor the let-through came and
 			// the arm stood still for good)
 			held += fix >= 0 ? slid + pin(s, smooth, n, old, 2 * fix, Math.min(n, 2 * fix + 2)) : pin(s, smooth, n, old, 0, Math.min(n, 2 * k + 2));
+		}
+		// A large joint step can cross a thin wall with both endpoint poses clear.
+		double travel=0;
+		for (int j=0;j<n;j++) travel+=Math.abs(s.value(j)-old[j]);
+		int slices=Math.min(6,(int)Math.ceil(travel/5));
+		if (slices>1) {
+			double[] mid=new double[n];
+			outer: for (int j=1;j<slices;j++) {
+				for (int i=0;i<n;i++) mid[i]=old[i]+(s.value(i)-old[i])*j/slices;
+				double[][] pose=LimbKinematics.solve(facing2d,hinges,mid);
+				for (int q=0;q<m;q++) if (dp.of(pose[q],cells.get(q))>was[q]+DEEPER) {
+					held+=pin(s,smooth,n,old,0,n);
+					break outer;
+				}
+			}
 		}
 		if (anyNew(s, facing2d, hinges, dp, cells, was, m)) {
 			held += pin(s, smooth, n, old, 0, n);   // still into a block after every round: the whole step back
@@ -296,17 +312,17 @@ public final class LimbTentacleClearance {
 		// the ship's frame read once (four points; pointToWorld itself inverts the transform a call): shipyard -> world as
 		// o + M * (p - base), world directions back by M's inverse
 		double[] m = ship == null ? null : frame(ship, base);
+		Vec3 origin = m==null ? Vec3.atCenterOf(base) : new Vec3(m[0],m[1],m[2]);
+		var nearby = LimbSpace.near(level,origin,65,ship);
 		return (x, y, z) -> {
 			double px = base.getX() + x, py = base.getY() + y, pz = base.getZ() + z;
 			double[] o = out(level, own, px, py, pz);
-			if (o != null || m == null) {
-				return o;
-			}
+			if (o != null) return o;
+			if (m==null) return foreign(level,nearby,world,px,py,pz);
 			double wx = m[0] + m[3] * x + m[4] * y + m[5] * z, wy = m[1] + m[6] * x + m[7] * y + m[8] * z, wz = m[2] + m[9] * x + m[10] * y + m[11] * z;
 			double[] ow = out(level, world, wx, wy, wz);
-			if (ow == null) {
-				return null;
-			}
+			if (ow == null) ow=foreign(level,nearby,world,wx,wy,wz);
+			if (ow == null) return null;
 			double dx = m[12] * ow[0] + m[13] * ow[1] + m[14] * ow[2], dy = m[15] * ow[0] + m[16] * ow[1] + m[17] * ow[2],
 					dz = m[18] * ow[0] + m[19] * ow[1] + m[20] * ow[2];
 			double l = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -319,6 +335,18 @@ public final class LimbTentacleClearance {
 	 * M's inverse row by row}; null when unreadable.
 	 */
 	@Nullable
+	private static double[] foreign(Level level,List<LimbSpace> spaces,it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<AABB[]> cache,double x,double y,double z) {
+		for (var space:spaces) {
+			if (!space.bounds.contains(x,y,z)) continue;
+			Vec3 p=space.local(x,y,z);
+			double[] hit=out(level,cache,p.x,p.y,p.z);
+			if (hit==null) continue;
+			Vec3 n=VsPhysics.directionToWorld(space.ship,new Vec3(hit[0],hit[1],hit[2]),false);
+			if (n!=null) return new double[]{n.x,n.y,n.z,hit[3]};
+		}
+		return null;
+	}
+
 	private static double[] frame(Object ship, BlockPos base) {
 		Vec3 o = VsPhysics.pointToWorld(ship, new Vec3(base.getX(), base.getY(), base.getZ()), false);
 		Vec3 ex = VsPhysics.pointToWorld(ship, new Vec3(base.getX() + 1, base.getY(), base.getZ()), false);

@@ -42,6 +42,8 @@ public final class LimbDriveClient {
 			last = 0;   // not connected (kicked, left): nothing to send to; the server lets the keys go after its lease
 			return;
 		}
+		if (keys != 0 && com.yourname.radaraddon.crew.client.CrewGunnerCam.active()
+				&& !net.minecraft.client.gui.screens.Screen.hasAltDown()) keys |= 64;
 		if (keys != last || keys != 0 && since >= RESEND) {
 			LimbDriveNetwork.send(keys, ++seq);
 			last = keys;

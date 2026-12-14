@@ -2997,6 +2997,8 @@
   "message.radaraddon.limb_station.key.anchor": "撑地 / 悬吊",
   "message.radaraddon.limb_station.key.swarm": "编队围攻",
   "message.radaraddon.limb_station.key.retract": "收回",
+  "message.radaraddon.limb_tentacle.act.extract": "破障抓取",
+  "message.radaraddon.limb_tentacle.no_extract": "缺口后方没有合适的目标",
   "message.radaraddon.limb_tentacle.act.move": "爬过去",
   "key.radaraddon.limb_move": "触手：爬到准星处",
   "message.radaraddon.limb_station.key.move": "爬过去",

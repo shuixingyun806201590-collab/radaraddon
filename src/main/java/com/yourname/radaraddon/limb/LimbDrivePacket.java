@@ -13,7 +13,7 @@ public final class LimbDrivePacket {
 	public final int keys, seq;
 
 	public LimbDrivePacket(int keys, int seq) {
-		this.keys = keys & LimbDriveLogic.ALL;
+		this.keys = keys & (LimbDriveLogic.ALL | 64);
 		this.seq = seq;
 	}
 

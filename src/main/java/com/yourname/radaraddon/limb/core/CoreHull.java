@@ -199,6 +199,14 @@ public final class CoreHull {
 		}
 		// horizontal
 		double ax = V_K * (t.vT[0] - s.v[0]), az = V_K * (t.vT[2] - s.v[2]);
+		// Reject sideways skid and rollback on uneven supports without accelerating the forward command.
+		if (k>=2 && t.mode==CoreTargets.NORMAL && (Math.hypot(s.v[0],s.v[2])<1.0 || s.v[0]*t.vT[0]+s.v[2]*t.vT[2] < 0)) {
+			double len=Math.hypot(t.vT[0],t.vT[2]);
+			double x=len>0.1 ? t.vT[0]/len : 0, z=len>0.1 ? t.vT[2]/len : 0;
+			double along=Math.max(0,s.v[0]*x+s.v[2]*z);
+			ax-=2.5*(s.v[0]-along*x);
+			az-=2.5*(s.v[2]-along*z);
+		}
 		double ah = Math.hypot(ax, az);
 		if (ah > V_ACC) {
 			ax *= V_ACC / ah;
