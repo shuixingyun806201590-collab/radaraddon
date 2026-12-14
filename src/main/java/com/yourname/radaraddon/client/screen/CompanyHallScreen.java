@@ -71,12 +71,9 @@ public class CompanyHallScreen extends Screen {
     private int panelX, panelY, panelW, panelH;
     private int portraitX, portraitY, portraitW, portraitH;
     private int briefingX, briefingW;
-    private long reactionAt;
-    private int reaction;
-    private float lookX, lookY;
-    private long lastFrame;
-    private static final String[] REPLIES = {"", "耳朵听得见哦。", "镜片上有指纹了。", "我在听，指挥官。", "要检查我的徽章吗？", "头发都要打结了。"};
-    private static final String[] FACES = {"idle", "wonder", "idle_pout", "talk_pout", "smile", "wry"};
+    private final MiluProjection projection = new MiluProjection();
+    private boolean petting;
+    private static final String[] REPLIES = {"", "耳朵听得见哦。", "镜片上有指纹了。", "我在听，指挥官。", "要检查我的徽章吗？", "头发都要打结了。", "再摸一下就好。"};
 
     private HallTerminalButton railTalk, railTech, railFactory, railNews, railContracts, railOperations, railRoulette;
     private Button btnRefresh, btnBack, btnCampaign;
@@ -165,6 +162,7 @@ public class CompanyHallScreen extends Screen {
     protected void init() {
         if (openAt == 0L) openAt = System.currentTimeMillis();
         layout();
+        petting=false;
         clearWidgets();
 
         int pitch = (height - 34) / 8;
@@ -468,44 +466,27 @@ public class CompanyHallScreen extends Screen {
         if (r>22) g.drawString(font,"N",x-3,y-r+4,PALE,false);
     }
 
+    private double artX(double mx) { return (mx-portraitX)*1200/portraitW; }
+    private double artY(double my) { return (my-portraitY)*1600/portraitH; }
+
     private int hitPart(double mx,double my) {
-        double u=(mx-portraitX-lookX)/portraitW, v=(my-portraitY-lookY)/portraitH;
-        double dx=Math.abs(u-.50);
-        if (v<.02 || v>.82) return 0;
-        if (v<.17 && dx<.19) return 1;
-        if (v>.235 && v<.304 && dx<.11) return 2;
-        if (v<.37 && dx<.10) return 3;
-        if (v>.40 && v<.50 && dx<.055) return 4;
-        if (dx>.10 && dx<.16+Math.max(0,v-.27)*.46 && v>.17) return 5;
-        return 0;
+        return projection.rig.hit(artX(mx),artY(my));
     }
 
     private void drawProjection(GuiGraphics g,int mx,int my,long now) {
-        float dt = Mth.clamp((now-lastFrame)/1000f,0f,.1f);
-        lastFrame=now;
-        float follow=1f-(float)Math.exp(-7*dt);
-        long age=now-reactionAt;
-        int part=age<2600 ? reaction : 0;
-        double pulse=part==0 ? 0 : Math.sin(age*.012)*Math.exp(-age*.004);
-        float breath=(float)Math.sin(now*.00165);
-        lookX+=follow*((mx/(float)width-.5f)*6-lookX);
-        lookY+=follow*((my/(float)height-.5f)*3+breath*1.4f-lookY);
         int x=portraitX,y=portraitY,w=portraitW,h=portraitH;
+        int hover=hitPart(mx,my);
+        boolean stroke=petting && (hover==MiluRig.HEAD || hover==MiluRig.EAR);
+        int part=projection.rig.advance(now,artX(mx),artY(my),stroke);
         g.fillGradient(x,y,x+w,y+h,0x001aff8f,0x3423ff8b);
-        g.pose().pushPose();
-        g.pose().translate(x+w*.5+lookX,y+h+lookY,0);
-        g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees((float)(pulse*(part==1 ? 3 : -1.6))));
-        g.pose().scale(1f,1f+.004f*breath+(float)pulse*.012f,1f);
-        String face=part==0 && now%6400<165 ? "gentle" : FACES[part];
-        RadarGuiTheme.blitBroker(g,face,-w/2,-h,w,h,.25f+.75f*enterT());
-        g.pose().popPose();
+        projection.draw(g,x,y,w,h,.25f+.75f*enterT());
         int scan=y+(int)((now%4800)*h/4800);
         g.fillGradient(x,scan-9,x+w,scan,0x003bff90,0x163bff90);
         g.fill(x,scan,x+w,scan+1,0x353bff90);
         g.fillGradient(4,y+h-32,briefingX-4,y+h+4,0x00030e0c,0xff030e0c);
         g.fill(x+w/6,y+h,x+w*5/6,y+h+1,MINT);
-        int hover=hitPart(mx,my);
-        String line=part!=0 ? REPLIES[part] : hover!=0 ? "点击互动" : "频道已接通";
+        String line=stroke ? "嗯……" : part!=0 ? REPLIES[part] :
+                hover==MiluRig.HEAD ? "按住摸头" : hover!=0 ? "点击互动" : "频道已接通";
         g.drawString(font,"米露",8,height-17,MINT,false);
         label(g,line,35,height-17,briefingX-39,PALE);
     }
@@ -1157,8 +1138,8 @@ public class CompanyHallScreen extends Screen {
         if (tab == Tab.HALL) {
             int part = hitPart(mx, my);
             if (part == 0) return false;
-            reaction = part;
-            reactionAt = net.minecraft.Util.getMillis();
+            projection.rig.touch(part,artX(mx));
+            petting=part==MiluRig.HEAD || part==MiluRig.EAR;
             return true;
         }
         int contentTop = panelY + 26;
@@ -1241,6 +1222,7 @@ public class CompanyHallScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double mx, double my, int button) {
+        if (button == 0) petting=false;
         techDrag = false;
         factoryQtyDrag = false;
         return super.mouseReleased(mx, my, button);
