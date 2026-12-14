@@ -18,3 +18,6 @@ LimbCoreWalker 原来只记录丢腿，修复未重置。修复脚应从 READY �
 
 ## 2026-12-15 侧坡和伸缩
 横坡漂移回归用 python tools/ai/limb/check_banks.py，观察 yawDrift 和 volGround（R 行索引 4 和 8）。对角双支撑沿接触连线无法完整提供姿态力矩，侧坡按承载限制残余力矩，支撑脚复核地面升降。伸缩量只改运行时下游枢轴和末端，保留装配锚点，避免拆卸错位。见 docs/ai/tasks/2026-12-15-limb-slide.md。
+
+## 2026-12-15 高速停步和跨关节伸缩
+支撑复核应和 CoreHull.reach + REACH_SLACK 一致。规划减速过早停止换步会在机身惯性滑动时丢光所有支点，用 check_brakes.py 复测，检查真实速度和目标是否分离。滑臂扫描不可命中第一组就返回，FK 用上游累计偏移，每组套筒用相邻偏移差。实机看 [limb-slip]，见 docs/ai/tasks/2026-12-15-limb-brake.md。
