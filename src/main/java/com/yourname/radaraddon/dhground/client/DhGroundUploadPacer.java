@@ -18,6 +18,11 @@ final class DhGroundUploadPacer {
         if(median>0 && speed>=250 && backlog>0 && last>=33_000_000L && last>=median*1.6) return CRUISE_RECOVERY_NS;
         return 0;
     }
+    // Stable slow frames are invisible to a spike-only detector. Leave headroom
+    // for the rest of the frame and keep round-robin progress through all lanes.
+    static boolean sustained(long last, long median) {
+        return last >= 20_000_000L && median >= 20_000_000L;
+    }
     static long budget(long normal,long spent) {
         return Math.max(250_000L,Math.min(normal,1_000_000L-Math.max(0,spent)));
     }

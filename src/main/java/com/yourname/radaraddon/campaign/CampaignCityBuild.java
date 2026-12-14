@@ -237,6 +237,7 @@ final class CampaignCityBuild {
                 cd.fixtures(zone, w.fixtures);                       // locked from the first block on (CITY-4 economy review M1)
                 cd.guns(zone, CampaignCityData.GUNS_PLANNED, w.plan.guns, null);   // PL-016 S4a: its guns' muzzles for the campaign's shells
                 cd.planner[zone] = CityPlanner.VERSION;              // the version it is built with (a restart re-plans with it only)
+                cd.shapeCursor[zone] = cd.shapeTotal[zone] = 0;
                 cd.doneChunks[zone].clear();
                 cd.state[zone] = CampaignCityData.BUILDING;
                 cd.setDirty();
@@ -319,7 +320,7 @@ final class CampaignCityBuild {
      */
     static CityPlan planOf(int slot) {
         CampaignCityWork w = WORK[slot];
-        return w == null || w.phase < 5 ? null : w.plan;
+        return w == null || w.phase < 5 || w.finishing ? null : w.plan;
     }
 
     static CityParams params(CampaignCityData cd, int zone) {
@@ -420,6 +421,10 @@ final class CampaignCityBuild {
             }
         }
         if (l.players().isEmpty()) return 0;
+        if (w.finishing) {
+            w.remoteWriting = w.far != null && remote;
+            return finishConnections(l, cd, zone, w, remote, 0);
+        }
         long now = l.getGameTime();
         if (w.orderedAt == Long.MIN_VALUE || now - w.orderedAt >= 20) {                            // nearest chunks first, re-sorted once a second
             w.order.removeIf(cd.doneChunks[zone]::contains);
@@ -461,13 +466,24 @@ final class CampaignCityBuild {
         } finally {
             CampaignCityLock.writing = -1;
         }
+        if (cd.doneChunks[zone].size() >= w.byChunk.size() && cd.doneChunks[zone].containsAll(w.byChunk.keySet()))
+            w.beginShapes();
+        return finishConnections(l, cd, zone, w, remote, written);
+    }
+
+    private static int finishConnections(ServerLevel l, CampaignCityData cd, int zone, CampaignCityWork w, boolean remote, int written) {
         // CITY-28: the freight line's curves into their end blocks once both are built (the city stays building until they are in)
         int curvesLeft = w.plan.railCurves.isEmpty() ? 0
                 : w.far != null && remote && cd.doneChunks[zone].size() >= w.byChunk.size()
                     ? w.far.curves(l, w, cd.doneChunks[zone], !farPairBusy(zone)) : w.curves(l, cd.doneChunks[zone]);
         if (w.remoteWriting && !CampaignConstruction.cityWork(l)) return written;
-        boolean shaped = false;
-        if (cd.doneChunks[zone].size() >= w.byChunk.size() && curvesLeft == 0) {
+        if (!w.finishing || curvesLeft != 0) return written;
+        return finishShapes(l, cd, zone, w, remote, written);
+    }
+
+    private static int finishShapes(ServerLevel l, CampaignCityData cd, int zone, CampaignCityWork w, boolean remote, int written) {
+        boolean shaped;
+        {
             CampaignCityFarWork finishing = w.far;
             if (finishing == null) {
                 if (w.localShapes == null) w.localShapes = CampaignCityFarWork.loadedShapes(UUID.nameUUIDFromBytes(
@@ -475,9 +491,19 @@ final class CampaignCityBuild {
                 finishing = w.localShapes;
             }
             boolean remoteShapes = w.far != null && remote;
+            int total = w.byChunk.size();
+            if (cd.shapeTotal[zone] != total || cd.shapeCursor[zone] >= total) {
+                cd.shapeCursor[zone] = 0;
+                cd.shapeTotal[zone] = total;
+            }
+            finishing.resumeShapes(cd.shapeCursor[zone], total);
             shaped = finishing.shapes(l, w, !remoteShapes || !farPairBusy(zone), remoteShapes);
+            if (finishing.completedShapes() > cd.shapeCursor[zone]) {
+                cd.shapeCursor[zone] = finishing.completedShapes();
+                cd.setDirty();
+            }
         }
-        if (shaped && curvesLeft == 0) {
+        if (shaped) {
             if (w.far != null) w.far.release(l);
             if (w.localShapes != null) { w.localShapes.release(l); w.localShapes = null; }
             w.releasePondDependencies();
@@ -487,7 +513,7 @@ final class CampaignCityBuild {
                 WORK[zone] = null; // let later metadata requests use the saved snapshot
             }
             cd.setDirty();
-            RadarAddonMod.LOGGER.info("Campaign city of zone {} complete ({} blocks journaled)", zone, j.size());
+            RadarAddonMod.LOGGER.info("Campaign city of zone {} complete ({} blocks journaled)", zone, journal(l, zone).size());
             CampaignCities.tell(l, zone, w.plan.name + " 建成了");
         }
         return written;
@@ -587,7 +613,7 @@ final class CampaignCityBuild {
         }
         if (w.localShapes != null) { w.localShapes.release(l); w.localShapes = null; }
         w.clearPondWork(); // explicit undo/drop/forced paths retire the persistent intent before reaching this reset
-        w.phase = 0; w.plan = null; w.future = null; w.heights = null; w.requested = false; w.band = 0; w.loaded = false; w.vorder = null; w.vstart = null;
+        w.finishing = false; w.phase = 0; w.plan = null; w.future = null; w.heights = null; w.requested = false; w.band = 0; w.loaded = false; w.vorder = null; w.vstart = null;
     }
 
     /** CITY-31: the city's preparation has begun (this server run): its place is not given up to another. */
@@ -599,8 +625,11 @@ final class CampaignCityBuild {
     /** CITY-31: another city is in its preparation (borrowing chunks, reading the ground, planning, its virtual run). */
     private static boolean largeBuildBusy(CampaignCityData cd, int slot) {
         if (cd.radius[slot] < CityParams.TOWN_RADIUS) return false;
+        int tails = 0;
         for (int i=0; i<SLOTS; i++) if (i!=slot && cd.radius[i]>=CityParams.TOWN_RADIUS
-                && WORK[i]!=null && WORK[i].phase>0) return true;
+                && WORK[i]!=null && WORK[i].phase>0) {
+            if (!WORK[i].finishing || ++tails >= 2) return true;
+        }
         return false;
     }
 
@@ -686,7 +715,7 @@ final class CampaignCityBuild {
             if (who != null && !who[0].isEmpty()) sb.append(' ').append(who[0]).append('（').append(CityIdentity.zh(who[1], who[2], CityParams.capitalRadius(cd.radius[z]))).append('）');
             CampaignCityWork w = WORK[z];
             boolean live = cd.state[z] == CampaignCityData.SITED || cd.state[z] == CampaignCityData.BUILDING;
-            if (w != null && live) sb.append(' ').append(phases[Math.min(w.phase, phases.length - 1)]).append(w.plan != null ? " 房" + w.plan.houses.size() + " 块" + w.plan.size() : "");
+            if (w != null && live) sb.append(' ').append(phases[Math.min(w.phase, phases.length - 1)]).append(w.plan != null ? " 房" + (w.finishing ? w.finalHouses : w.plan.houses.size()) + " 块" + (w.finishing ? w.finalBlocks : w.plan.size()) : "");
             if (at != null && cd.sited(z)) {
                 int dist = (int) Math.hypot(at.x - cd.x[z], at.z - cd.z[z]), need = cd.radius[z] + NEAR;
                 sb.append(" 离你 ").append(dist).append(" 格");
@@ -704,6 +733,11 @@ final class CampaignCityBuild {
                 else sb.append(" 第").append(Math.min(w.band + 1, bands(cd.x[z] - size / 2, size))).append('/').append(bands(cd.x[z] - size / 2, size)).append("片");
             }
             if (cd.state[z] >= CampaignCityData.BUILDING && w != null && w.byChunk != null) sb.append(" 区块 ").append(cd.doneChunks[z].size()).append('/').append(w.byChunk.size());
+            if (w != null && cd.state[z] == CampaignCityData.BUILDING && w.plan != null) {
+                if (w.finishing && w.curvesDone.size() == w.plan.railCurves.size()) sb.append(" 连接校正 ").append(cd.shapeCursor[z]).append('/').append(w.byChunk.size());
+                else if (cd.doneChunks[z].size() >= w.byChunk.size())
+                    sb.append(" 铁路连接 ").append(w.curvesDone.size()).append('/').append(w.plan.railCurves.size());
+            }
             sb.append(CampaignCityGuns.words(cd, z));                // PL-016 S4a: its air defence
             sb.append(CampaignCityRepair.status(z));                  // CITY-33: damage still to mend
             if (UNDO[z]) sb.append(" 拆除中");
