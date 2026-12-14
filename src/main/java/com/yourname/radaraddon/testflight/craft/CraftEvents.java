@@ -9,6 +9,9 @@ import net.minecraftforge.fml.common.Mod;
 public final class CraftEvents {
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent e){if(e.phase==TickEvent.Phase.END)CraftSessions.tick(e.getServer());}
     @SubscribeEvent public static void dismount(net.minecraftforge.event.entity.EntityMountEvent e){
+        if(e.isDismounting() && e.getEntityMounting() instanceof ServerPlayer pilot
+                && e.getEntityBeingMounted() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity seat)
+            CraftSessions.departing(pilot,seat.getUUID());
         if(!e.getLevel().isClientSide() && e.isDismounting() && e.getEntityBeingMounted() instanceof EscapeSeat seat
                 && seat.carrying() && !seat.isRemoved() && e.getEntityMounting().isAlive()
                 && e.getEntityMounting().isShiftKeyDown())e.setCanceled(true);

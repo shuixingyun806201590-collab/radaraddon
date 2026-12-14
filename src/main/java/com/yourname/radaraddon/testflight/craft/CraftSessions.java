@@ -7,6 +7,7 @@ import java.util.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
 public final class CraftSessions {
@@ -22,8 +23,48 @@ public final class CraftSessions {
         if(server!=player.getServer()){shutdown();server=player.getServer();}
         pending.put(player.getUUID(),pos);
     }
+    // A destruction job can report the actual broken blocks after the mount has gone.
+    private static final Map<Long,CraftLease> DEPARTING=new HashMap<>();
+    static void departing(ServerPlayer pilot,UUID seat){
+        var s=ACTIVE.get(pilot.getUUID());
+        if(s==null)s=GRACE.get(pilot.getUUID());
+        if(s!=null && s.flightSeat && s.seat.equals(seat) && pilot.serverLevel()==s.origin){
+            s.departedAt=s.origin.getGameTime();
+            DEPARTING.put(s.shipId,s);
+        }
+    }
+    public static boolean missileSource(String type){
+        if(type==null)return false;
+        String path=type.toLowerCase(Locale.ROOT);
+        return path.contains("missile") || path.contains("portableantiair");
+    }
+    public static void missileDamage(ServerLevel level,long id){
+        for(var s:ACTIVE.values())if(s.shipId==id && s.origin==level && s.flightSeat)s.missileHit=true;
+        for(var s:GRACE.values())if(s.shipId==id && s.origin==level && s.flightSeat)s.missileHit=true;
+        var leaving=DEPARTING.get(id);
+        if(leaving!=null && leaving.origin==level)leaving.missileHit=true;
+    }
+    private static void checkDepartures(MinecraftServer current){
+        if(DEPARTING.isEmpty())return;
+        for(var s:new ArrayList<>(DEPARTING.values())){
+            var p=current.getPlayerList().getPlayer(s.player);
+            long age=s.origin.getGameTime()-s.departedAt;
+            if(age<0 || age>40 || p==null || p.serverLevel()!=s.origin
+                    || p.getVehicle()!=null && p.getVehicle().getUUID().equals(s.seat)){
+                DEPARTING.remove(s.shipId,s);
+                continue;
+            }
+            if(!s.missileHit)continue;
+            try {
+                if(CrashFlight.record(p,s))DEPARTING.remove(s.shipId,s);
+            } catch(RuntimeException failure){
+                RadarAddonMod.LOGGER.warn("[CrashRide] could not register ship {}",s.shipId,failure);
+            }
+        }
+    }
     static void damage(com.yourname.radaraddon.combat.ShipDamageEvent event){
         if(!(event.amount>0) || event.kind==com.yourname.radaraddon.combat.ShipDamageKind.SINK)return;
+        if(missileSource(event.sourceEntityType))missileDamage(event.level,event.targetShipId);
         for(var s:GRACE.values())if(s.shipId==event.targetShipId && s.origin==event.level)
             s.distress.damage(event.gameTime,event.kind==com.yourname.radaraddon.combat.ShipDamageKind.MASS_FRACTION?event.amount:0);
         for(var s:ACTIVE.values())if(s.shipId==event.targetShipId && s.origin==event.level && s.flightSeat)
@@ -159,7 +200,9 @@ public final class CraftSessions {
             sync(p,s);return null;
         }catch(Exception|LinkageError ex){RadarAddonMod.LOGGER.warn("[CraftFly] activation refused",ex);return "控制学接管失败："+ex.getMessage();}
     }
-    static void ejected(ServerPlayer p){
+    static void ejected(ServerPlayer p,CraftLease s){
+        s.departedAt=s.origin.getGameTime();
+        DEPARTING.put(s.shipId,s);
         if(!stop(p,3))CraftNetwork.send(p,new CraftStatePacket(0,3,0,0));
     }
     private static void damagedRelease(ServerPlayer p,CraftLease s){
@@ -183,7 +226,7 @@ public final class CraftSessions {
         try {if(!s.bus.isRemoved())CraftController.neutral(s.bus);}catch(ReflectiveOperationException|RuntimeException e){RadarAddonMod.LOGGER.warn("[CraftFly] neutral handback failed",e);}
         CraftHooks.BUSES.remove(s.bus,s);CraftHooks.COMPUTERS.remove(s.component,s);
     }
-    public static void shutdown(){for(CraftLease s:ACTIVE.values())release(s);ACTIVE.clear();pending.clear();GRACE.clear();CrashFlight.clear();server=null;}
+    public static void shutdown(){for(CraftLease s:ACTIVE.values())release(s);ACTIVE.clear();pending.clear();GRACE.clear();DEPARTING.clear();CrashFlight.clear();server=null;}
     private static boolean riding(ServerPlayer p,CraftLease s) {
         return p!=null && p.isAlive() && !p.isSpectator() && (s.automaticSeat || p.hasPermissions(2)) && p.getVehicle()!=null
             && p.getVehicle().getUUID().equals(s.seat) && (s.bus==null || p.level()==s.bus.getLevel() && !s.bus.isRemoved())
@@ -262,7 +305,8 @@ public final class CraftSessions {
     }
     public static void tick(MinecraftServer current) {
         if(server!=null && server!=current){shutdown();return;}
-        CrashFlight.tick();
+        checkDepartures(current);
+        CrashFlight.tick(current);
         if(!pending.isEmpty()){
             var boarding=new LinkedHashMap<>(pending);
             pending.clear();
@@ -277,6 +321,11 @@ public final class CraftSessions {
         }
         if(!GRACE.isEmpty())for(var s:new ArrayList<>(GRACE.values())){
             ServerPlayer p=current.getPlayerList().getPlayer(s.player);
+            // If damage disconnected the controller but left the pilot sitting, keep their
+            // exact seat association until exit. This never extends control authority.
+            if(p!=null && p.serverLevel()==s.origin && p.isAlive() && s.missileHit
+                    && s.origin.getGameTime()>s.graceUntil && p.getVehicle()!=null
+                    && s.seat.equals(p.getVehicle().getUUID()))continue;
             if(p==null || p.serverLevel()!=s.origin || !p.isAlive() || s.origin.getGameTime()>s.graceUntil
                    || p.getVehicle()!=null && !s.seat.equals(p.getVehicle().getUUID())){
                 GRACE.remove(s.player);

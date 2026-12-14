@@ -74,12 +74,12 @@ final class EjectionSystem {
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[EscapeRide] id={} auto={} speed={} columnReady={} mountedMs={}",
             chair.getId(),auto,Math.round(v.length()),level.getChunkSource().getChunkNow(chair.chunkPosition().x,chair.chunkPosition().z)!=null,
             (System.nanoTime()-started)/1_000_000L);
-        CraftSessions.ejected(p);
+        CraftSessions.ejected(p,s);
         VsPhysics.clearShipDrag(p);
         p.resetFallDistance();
         p.displayClientMessage(Component.literal(auto?"§6机体重损 · 自动弹射":"§e座椅弹射 · 自动开伞"),true);
         FlightEffect.sendExcept(level,FlightEffect.LAUNCH,at,at,p);
-        if(loaded)try {CrashFlight.abandon(p,s,box);}
+        if(loaded || s.missileHit)try {CrashFlight.abandon(p,s,box);}
         catch(RuntimeException ex){com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[CraftFly] could not start crash effects",ex);}
         return true;
     }
