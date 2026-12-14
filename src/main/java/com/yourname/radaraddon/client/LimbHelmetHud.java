@@ -165,6 +165,7 @@ public final class LimbHelmetHud {
 			help=mc.player.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity
 					? hint("wheel",mc.options.keyUse.getTranslatedKeyMessage()) : hint("helmet");
 		}
+		if (LimbDriveClient.suspended(s)) help=hint("suspended");
 		String state="";
 		if (id>=0) {
 			String status=(flags&ClawGuide.HEAVY)!=0 ? hint("heavy") : (flags&ClawGuide.BLOCKED)!=0 ? hint("blocked")

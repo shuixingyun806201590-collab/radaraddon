@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex 触手举升与悬吊，limb、LimbDriveClient、LimbHelmetHud、语言，limb_drive=15。
 - Codex combat-client 客户端 tick、分区查询和分配压力。
 - Codex [触手直控第二阶段](docs/ai/tasks/2026-12-15-claw-guide.md) 海猴 9a789a52f314 / B2727C43 已含触手直控，limb_drive=14，实机待验。
 - Codex [天空与上传](docs/ai/tasks/2026-12-15-sky-stream.md) 279516032bb6 海猴 12FD8594，小批次实机命中，同路线帧率待验。
