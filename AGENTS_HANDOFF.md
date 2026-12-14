@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex combat-client 远景天空上传和近景覆盖采样。
 - Codex [街区步行与触手](docs/ai/tasks/2026-12-15-walker-urban.md) 3852D212 启动失败。负责 MixinVsInducerMeter 与 VSafe 兼容及复测，勿再部署 3852D212。
 - Codex [弹射座椅动画](docs/ai/tasks/2026-12-15-ejection.md) urban，78793caca720 已封装 B6B74D10 含 6261bdb0ad53，craft_input=6，海猴运行中未覆盖，实机待验。
 - Codex [铁路交汇及关节](docs/ai/tasks/2026-12-15-rail-junction.md) b04b2d194a5f 已覆盖海猴 A4018385，含 6261bdb0ad53，实机待验。

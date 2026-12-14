@@ -100,6 +100,8 @@ public final class DhGroundNearCoverage {
     private static void clearCache() {
         emptyUntil = -1;
         reuseAbsent = false;
+        Arrays.fill(absentUntil, -1L);
+        Arrays.fill(foundFrame, -1L);
         Arrays.fill(chunks, null);
         Arrays.fill(heights, null);
         Arrays.fill(sections, null);
@@ -143,7 +145,7 @@ public final class DhGroundNearCoverage {
         long reset = resets.get();
         if (suspended != reuseAbsent || reset != sampledReset || rd != radius || !supported)
             Arrays.fill(absentUntil, -1L);
-        if (!sameWindow || reset!=sampledReset || suspended!=reuseAbsent || !supported)
+        if (rd!=radius || reset!=sampledReset || suspended!=reuseAbsent || !supported)
             Arrays.fill(foundFrame,-1L);
         sampledReset = reset;
         reuseAbsent = suspended;
@@ -186,9 +188,12 @@ public final class DhGroundNearCoverage {
             // Cached columns only compare the small packed heightmap and their required compiled sections.
             // At most 128 changed/new heightmaps decode all 256 surface columns in one frame.
             int candidates = diameter * diameter;
+            int centerSlotX = Math.floorMod(cx,SIDE), centerSlotZ = Math.floorMod(cz,SIDE);
             for (int i = 0; i < candidates; i++) {
                 int x = cx + scanX[i], z = cz + scanZ[i];
-                int slot = Math.floorMod(x, SIDE) + Math.floorMod(z, SIDE) * SIDE;
+                int sx = centerSlotX + scanX[i], sz = centerSlotZ + scanZ[i];
+                int slot = (sx<0 ? sx+SIDE : sx>=SIDE ? sx-SIDE : sx)
+                        + (sz<0 ? sz+SIDE : sz>=SIDE ? sz-SIDE : sz)*SIDE;
                 long key = ((long) x << 32) | (z & 0xffffffffL);
                 // Keep the immediate 13x13 fully live. A load invalidates only its own slot,
                 // including a same-frame arrival. Never cache positive ownership.
@@ -200,12 +205,13 @@ public final class DhGroundNearCoverage {
                     saved++;
                     continue;
                 }
-                // Only reuse a reference outside the immediate 13x13 for one extra frame.
-                // Chunk load/unload, window changes and suspension invalidate it. Height and
-                // compiled-section proofs are always read again, even on a reference hit.
+                // Stagger revalidation over four frames instead of hammering the entire outer
+                // ring on alternate frames. Load/unload revisions invalidate the affected slot
+                // immediately. Never reuse the height or compiled-section verdict.
                 LevelChunk chunk;
                 if (!suspended && i>=169 && chunks[slot]!=null && chunkX[slot]==x && chunkZ[slot]==z
-                        && foundFrame[slot]==frame-1 && foundRevision[slot]==revision) {
+                        && foundFrame[slot]>=0 && frame-foundFrame[slot]<4
+                        && ((frame+slot)&3)!=0 && foundRevision[slot]==revision) {
                     chunk=chunks[slot];
                     saved++;
                 } else {

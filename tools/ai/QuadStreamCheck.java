@@ -48,7 +48,7 @@ class QuadStreamCheck {
    glLinkProgram(p);glUseProgram(p);
    if(q.append(ByteBuffer.allocate(144),36)!=-1||q.append(data.limit(33),36)!=-1)throw new AssertionError();
    for(int i=0;i<96;i++){
-    int stride=i%2==0?36:32;
+    int stride=16+4*(i%6);
     data.clear().limit(12+stride*8192).position(12);
     for(int k=12;k<data.limit();k++)data.put(k,(byte)(k+i));
     int base=q.append(data,stride);
@@ -57,9 +57,9 @@ class QuadStreamCheck {
     glGetNamedBufferSubData(q.buffer(),(long)base*stride,check);
     if(!check.equals(data)||glGetError()!=0)throw new AssertionError("bad read");
    }
-   // Verify non-zero base vertices, both strides, and high unsigned-short indices via actual pixels.
+   // Verify non-zero base vertices, all six strides, and high unsigned-short indices via actual pixels.
    glViewport(0,0,32,32);
-   for(int stride:new int[]{32,36})for(int vertices:new int[]{1024,4096,16384,25024,65532,65536,100000,150000,232000}){
+   for(int stride:new int[]{16,20,24,28,32,36})for(int vertices:new int[]{4,8,64,1024,4096,16384,25024,65532,65536,100000,150000,232000}){
     int temp=setup(q.buffer(),ebo);
     glVertexAttribPointer(0,3,GL_FLOAT,false,stride,0L);
     ByteBuffer sample=ByteBuffer.allocateDirect(vertices*stride).order(ByteOrder.nativeOrder());
@@ -81,7 +81,7 @@ class QuadStreamCheck {
     if(glGetError()!=0)throw new AssertionError("raster failure");
     glDeleteVertexArrays(temp);
    }
-   System.out.println("Readback and all eighteen 32x32 raster checks passed");
+   System.out.println("Readback and all 72 32x32 raster checks passed");
    glEnable(GL_RASTERIZER_DISCARD);
    for(int n:new int[]{96,1024,4096,16384,25024,32768,65532,82000,110000,150000,200000,232000}){
     int count=Math.max(8,160000/n);fallbacks=0;
