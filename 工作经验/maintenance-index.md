@@ -2,6 +2,8 @@
 
 [返回总索引](INDEX.md)
 
+- `VS Krunch 物理岛 刚体0 闲置 休眠 唤醒`→[分岛计时和休眠](lessons/vs-idle-islands.md)，独立台架已验，游戏待验
+
 - `气室 浮力 自由液面 稳心高 buoyantFactor 舱 破口`→[AIRC 静水](lessons/airc-hydrostatics.md)；`进水 满舱 困气 分段线性 水重 质心 allShips`→[AIRC 进水](lessons/airc-flooding-solver.md)；离线过，运行待验
 - `真VS 容器 水下干舱 流体高度表 区块到达 遮罩深度 窗外水面 常驻力 施力器`→[AIRC 真 VS 实跑](lessons/airc-real-vs-run.md)；容器真 VS 已验
 - `结构部件发黑 光照体积 glTexSubImage3D GPULightVolume 吊机部件 机械肢`→[Flywheel 光盒变大](lessons/flywheel-light-volume-grow.md)；容器真机已验
