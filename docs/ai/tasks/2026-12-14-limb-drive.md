@@ -8,3 +8,7 @@ Java 离线 StationRulesTest、TentacleIkTest、TentacleIk2Test、CrawlSimTest�
 
 驾驶座用 CrewSeatEntity.seatCell 和驾驶员角色，服务器复核 AI 驾驶权。机械腿优先，只有臂的车辆保留原驾驶。待实机检查多人换座、头盔切换、轮盘和坡面抬脚。
 原触地取当前 XZ 配预测列高度，跨阶后可能落错层。改为接地复查、失足重试、坡向倾斜与垂速补偿。单改倾角仍会在 5 m/s 陡坡卡住，已越界的后脚也不能持续压低机体。python tools/ai/limb/check_slopes.py 完整 10 组通过。四足 speed=6 secs=12 的 hill/steep 速度统计由 1.083/1.620 到 5.266/4.941，仍有非零地面重叠。整合包实机待验。
+
+## 2026-12-14 步行机 P1–P6
+
+a4247094f。驾驶座 Ctrl+A/D 静止横移、冲刺换挡、F5、姿态与离线腿显示。举起 VS 质量比 25% 尝试双臂、75% 静止时尝试支撑。/walker inspect、goto x z（512 格）、follow、halt，已装配蓝图按几何变化重算，局部选路不加载区块。离线 check_slopes.py 10 组、WalkerPathTest 5 组、驾驶/IK/爬行/平滑 152 项通过；CoreSim 四六八足 2 m/s 横移和单格深沟通过。10 格垂直墙四足约 y9.8 停滞，六八足到顶后未稳定走远。reobfJar + sealCores 4211d8ae9 通过，海猴 4898e36e6f50 已包含此改动，126 个相关类逐字节一致。main=387 campaign=22 limb_drive=8。未测实机与专服。
