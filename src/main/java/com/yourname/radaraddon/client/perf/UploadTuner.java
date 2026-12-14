@@ -58,15 +58,18 @@ public final class UploadTuner {
             }
             if (alternative < SAMPLES || ordinary < SAMPLES) return;
             if ((calls & 7) != 0) return;
-            long regular = median(baseline), trial = median(candidate);
+            long regular = cost(baseline), trial = cost(candidate);
             // Switch only on a clear win, return to vanilla on a sustained regression.
             preferred = trial * 100 < regular * (preferred ? 105 : 92);
         }
 
-        private long median(long[] values) {
+        private long cost(long[] values) {
             System.arraycopy(values, 0, scratch, 0, SAMPLES);
             Arrays.sort(scratch);
-            return scratch[SAMPLES / 2];
+            // A lone stall is noisy. Repeated stalls in a nine-draw window can
+            // outweigh up to a 2x difference in median cost, never an unbounded spike.
+            long median = scratch[SAMPLES / 2];
+            return 3*median + Math.min(5*median,scratch[SAMPLES-2]);
         }
     }
 }

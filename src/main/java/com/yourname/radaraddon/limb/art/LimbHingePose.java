@@ -161,7 +161,11 @@ public final class LimbHingePose {
 	}
 
 	public static double[] mul(double[] a, double[] b) {
-		double[] o = new double[16];
+		return mulInto(a,b,new double[16]);
+	}
+
+	/** Output is owned by the caller and must not alias either input. */
+	static double[] mulInto(double[] a, double[] b, double[] o) {
 		for (int c = 0; c < 4; c++) {
 			for (int r = 0; r < 4; r++) {
 				double s = 0.0;

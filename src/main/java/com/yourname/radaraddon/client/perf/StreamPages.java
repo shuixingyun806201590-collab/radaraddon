@@ -15,10 +15,10 @@ final class StreamPages {
     int mask() { return mask; }
 
     void record(int page, int bytes, long start, long end) {
-        if (OFF || bytes < (1 << 20)) return;
+        if (OFF || bytes < (32 << 10)) return;
         // 4.62 MB uploads measured ~0.53 ms vs ~8.84 ms in alternating pairs.
         // Ignore isolated outliers. Retest parked pages after 30 seconds.
-        if (end - start > bytes * 3L / 4) {
+        if (end - start > Math.max(100_000L, bytes * 3L / 4)) {
             if (++strikes[page] >= 3) {
                 mask |= 1 << page;
                 retry[page] = end + 30_000_000_000L;

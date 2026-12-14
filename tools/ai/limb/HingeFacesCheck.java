@@ -11,11 +11,22 @@ public final class HingeFacesCheck {
                 .getAsJsonObject().getAsJsonObject("kinds");
         for (String kind : new String[]{"std","wide"}) {
             var art = LimbHingeArt.parse(kinds.getAsJsonObject(kind));
-            int tested=0, skipped=0;
+            int tested=0, skipped=0, rejected=0;
+            var clip = new org.joml.Matrix4f().perspective(1.1f,1.7f,0.05f,512);
+            double[] body=new double[16];
             for (var qs : art.bodies) {
                 var runs=new LimbFaceRuns(qs);
                 if (runs.outside(0,0,0) || runs.outside(Double.NaN,0,0)) throw new AssertionError();
                 for (int a=0; a<72; a++) {
+                    LimbHingePose.mulInto(LimbHingePose.translate(new double[]{a-36,0,-12}),LimbHingePose.rotY(a),body);
+                    if(!runs.visible(clip,body)) {
+                        rejected++;
+                        for(var q:qs) for(int k=0;k<12;k+=3) {
+                            double[] v=q.pos;
+                            var pt=LimbHingePose.apply(body,v[k],v[k+1],v[k+2]);
+                            if(clip.testPoint((float)pt[0],(float)pt[1],(float)pt[2])) throw new AssertionError("visible corner");
+                        }
+                    }
                     double x=16*Math.cos(a), y=9*Math.sin(a*0.7), z=16*Math.sin(a);
                     if (!runs.outside(x,y,z)) throw new AssertionError();
                     for (int i=0; i<qs.size();) {
@@ -35,8 +46,8 @@ public final class HingeFacesCheck {
                     }
                 }
             }
-            if (skipped<tested*0.4) throw new AssertionError();
-            System.out.println(kind+" skipped="+skipped+" tested="+tested);
+            if (rejected==0 || skipped<tested*0.4) throw new AssertionError();
+            System.out.println(kind+" skipped="+skipped+" tested="+tested+" rejected="+rejected);
         }
     }
 }

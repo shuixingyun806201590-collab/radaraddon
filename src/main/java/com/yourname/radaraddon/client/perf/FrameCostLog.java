@@ -18,6 +18,18 @@ public final class FrameCostLog {
     private static long tickStart, last, elapsed, worst, blockNs, uploadNs, uploadBytes, streamBytes, streamNs;
     private static int frames,slow,hit,miss,streamDraws,streamBusy,largeStreams;
     private static int namedMax, streamMax, expandedDraws;
+    private static long plainBytes, plainNs, eligibleBytes, deferredBytes, excludedBytes;
+    private static int mediumDraws;
+    static void streamCandidate(int bytes){if(last!=0)eligibleBytes+=bytes;}
+    static void streamDeferred(int bytes){if(last!=0)deferredBytes+=bytes;}
+    static void streamExcluded(int bytes){if(last!=0)excludedBytes+=bytes;}
+    public static void plain(long start,int bytes){
+        if(start==0)return;
+        long ns=System.nanoTime()-start;
+        plainBytes+=bytes;plainNs+=ns;
+        frameUploads+=ns;
+        uploadPeak=Math.max(uploadPeak,ns);
+    }
     private static long uploadPeak, frameUploads, worstUploads;
     private static long lightNs, lightPeak;
     private static int lightQueue, lightYields, pacedFrames, guiFrames;
@@ -83,6 +95,7 @@ public final class FrameCostLog {
         frameUploads+=ns;
         uploadPeak=Math.max(uploadPeak,ns);
         if(stream){
+            if(bytes<(1<<20))mediumDraws++;
             streamDraws++;streamBytes+=bytes;streamNs+=ns;
             streamMax=Math.max(streamMax,bytes);
             if(bytes>(4<<20))expandedDraws++;
@@ -136,7 +149,7 @@ public final class FrameCostLog {
         int p95=0,sum=0;
         while(p95<1000 && (sum+=bins[p95])*100L<95L*frames)p95++;
         long tick=longestTick.getAndSet(0);
-        RadarAddonMod.LOGGER.info("[FrameCost] frames={} fps={} p95Ms={} worstMs={} over50={} integratedTickMaxMs={} blockUsPerFrame={} cachedCells={} originalCells={} namedKiB={} namedUs={} streamKiB={} streamUs={} streamDraws={} busy={} largeStreams={} lightUsPerFrame={} lightPeakUs={} lightQueueMax={} lightYields={} pacedFrames={} guiFrames={} namedMaxKiB={} streamMaxKiB={} over4MiB={} uploadPeakUs={} worstFrameUploadUs={} low1={} minSecond={} below70={} worstUs={} atlasUsPerFrame={} atlasPeakUs={} worstFrameAtlasUs={} skippedInterpolations={} pageUs={}/{}/{}/{} parkedMask={} avoided={} avoidedFallback={} pageMiB={} dynamicMask={} staticMask={} streamMask={} heapTight={}",
+        RadarAddonMod.LOGGER.info("[FrameCost] frames={} fps={} p95Ms={} worstMs={} over50={} integratedTickMaxMs={} blockUsPerFrame={} cachedCells={} originalCells={} namedKiB={} namedUs={} streamKiB={} streamUs={} streamDraws={} busy={} largeStreams={} lightUsPerFrame={} lightPeakUs={} lightQueueMax={} lightYields={} pacedFrames={} guiFrames={} namedMaxKiB={} streamMaxKiB={} over4MiB={} uploadPeakUs={} worstFrameUploadUs={} low1={} minSecond={} below70={} worstUs={} atlasUsPerFrame={} atlasPeakUs={} worstFrameAtlasUs={} skippedInterpolations={} pageUs={}/{}/{}/{} parkedMask={} avoided={} avoidedFallback={} pageMiB={} dynamicMask={} staticMask={} streamMask={} heapTight={} plainKiB={} plainUs={} eligibleKiB={} deferredHeapKiB={} excludedShaderOrGLKiB={} mediumDraws={}",
                 frames,Math.round(frames*1e10/elapsed)/10.0,p95,worst/1_000_000,slow,tick/1_000_000,
                 blockNs/frames/1000,hit,miss,uploadBytes/1024,uploadNs/1000,streamBytes/1024,streamNs/1000,streamDraws,streamBusy,largeStreams,
                 lightNs/frames/1000,lightPeak/1000,lightQueue,lightYields,pacedFrames,guiFrames,
@@ -145,7 +158,8 @@ public final class FrameCostLog {
                 atlasNs/frames/1000,atlasMax/1000,worstAtlas/1000,skipped,
                 pageUs(0),pageUs(1),pageUs(2),pageUs(3),parkedMask,avoided,avoidedFallback,
                 LargeQuadDraw.PAGE>>20,DynamicVertexUpload.dynamicMask(),
-                DynamicVertexUpload.staticMask(),LargeQuadDraw.selectedMask(),ClientCapacity.tight());
+                DynamicVertexUpload.staticMask(),LargeQuadDraw.selectedMask(),ClientCapacity.tight(),
+                plainBytes/1024,plainNs/1000,eligibleBytes/1024,deferredBytes/1024,excludedBytes/1024,mediumDraws);
     }
 
     private static void reset(){
@@ -154,6 +168,8 @@ public final class FrameCostLog {
         parkedMask=avoided=avoidedFallback=0;
         atlasNs=atlasFrame=atlasMax=worstAtlas=0;
         skipped=0;
+        plainBytes=plainNs=eligibleBytes=deferredBytes=excludedBytes=0;
+        mediumDraws=0;
         namedMax=streamMax=expandedDraws=0;
         uploadPeak=frameUploads=worstUploads=0;
         lightNs=lightPeak=0;
