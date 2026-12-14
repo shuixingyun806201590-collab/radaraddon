@@ -317,8 +317,14 @@ public final class SoldierRigRenderer {
                 }
             }
         }
+        float yaw=r.pelvisYaw;
+        if(!dead && s.getVehicle() instanceof com.yourname.radaraddon.campaign.DeckSeat seat){
+            com.yourname.radaraddon.ai.coordination.DeckMotion.pose(r.frame,r.pelvis,r.spine,r.proneNodes,seat.progress(partial));
+            r.flat=0;
+            yaw=Mth.rotLerp(partial,seat.yRotO,seat.getYRot());
+        }
         pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(180f - r.pelvisYaw));
+        pose.mulPose(Axis.YP.rotationDegrees(180f - yaw));
         if (dead) {
             float d = Mth.sqrt((s.deathTime + partial - 1f) / 20f * 1.6f);
             pose.mulPose(Axis.ZP.rotationDegrees(Math.min(1f, d) * 90f));

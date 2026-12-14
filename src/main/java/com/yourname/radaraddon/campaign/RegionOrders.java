@@ -22,13 +22,15 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.util.*;
 
-/** Per-overworld server scheduler. It borrows movement goals, never creates entities or loads chunks. */
+/** Per-overworld server scheduler. Player ground trips own a bounded sliding chunk window. */
 @Mod.EventBusSubscriber(modid=RadarAddonMod.MOD_ID)
 public final class RegionOrders extends SavedData {
     final Map<UUID,RegionTask> plans=new LinkedHashMap<>();
     private final Map<Integer,RegionTask> campaign=new HashMap<>();
     final Map<String,Participant> units=new LinkedHashMap<>();
     final Map<UUID,Long> requests=new HashMap<>(), edits=new HashMap<>();
+    private final RegionTransit transit=new RegionTransit();
+    static boolean highway(ServerLevel l,String key){return get(l).transit.highway.contains(key);}
     final RegionAir air=new RegionAir();
     private final Map<UUID,List<Participant>> owners=new HashMap<>();
     private final Map<Integer,List<Participant>> towns=new HashMap<>();
@@ -167,7 +169,7 @@ public final class RegionOrders extends SavedData {
             for(Participant u:owners.getOrDefault(owner,List.of())) {
                 if(!air.allowed(u.key(),t.team,t.iff))continue;
                 if(t.active.containsKey(u.key()) || t.selected.contains(u.key()) ||
-                    t.goal.distance(u.x(),u.z())<=(u.air()?8192:1536))pool.add(u);
+                    t.goal.distance(u.x(),u.z())<=(u.air()?8192:32768))pool.add(u);
             }
         }
         return pool;
@@ -184,6 +186,7 @@ public final class RegionOrders extends SavedData {
             CampaignSavedData d=CampaignSavedData.get(l);
             if(now-lastAuto>=20 || urgent){auto(d);lastAuto=now;}
             if(plans.isEmpty() && campaign.isEmpty() && goals.isEmpty()) {
+                transit.clear(l);
                 lastScan=now; lastSnapshot=-100; urgent=false; pending.clear(); air.clear(); units.clear(); owners.clear(); towns.clear();
                 return;
             }
@@ -225,20 +228,20 @@ public final class RegionOrders extends SavedData {
                 setDirty();
             }
         }
-        boolean arrived=TeamPlanner.update(t,local,now,loaded);
+        boolean arrived=TeamPlanner.update(t,local,now,loaded,t.leader!=null);
         if(t.needsUpdate(now) || hash!=t.rosterHash) {
             t.rosterHash=hash;
             TeamPlanner.form(t,pool,Set.of(),now);
-            arrived=TeamPlanner.update(t,local,now,loaded);
+            arrived=TeamPlanner.update(t,local,now,loaded,t.leader!=null);
             if(t.leader!=null)setDirty();
         }
         if(t.reselect)t.phase="重新选择成员";
         else if(t.leader!=null && !ready.contains(t.leader))t.phase="发起人离线";
-        else if(t.order==RegionTask.ADVANCE && t.leader!=null && arrived) {
+        else if(t.order==RegionTask.ADVANCE && t.leader!=null && arrived && !transit.enRoute(t,local)) {
             boolean captured=CampaignCitySiege.holder(t.goal.town(),t.goal.sector())==SiegeCapture.OURS;
             if(t.complete(arrived,captured,()->next(t.goal))) {
                 if(t.order==RegionTask.ADVANCE) {
-                    TeamPlanner.update(t,local,now,CampaignChunks.loaded(l,new BlockPos(t.goal.x(),0,t.goal.z())));
+                    TeamPlanner.update(t,local,now,CampaignChunks.loaded(l,new BlockPos(t.goal.x(),0,t.goal.z())),true);
                     urgent=true;
                 }
                 setDirty();
@@ -254,6 +257,10 @@ public final class RegionOrders extends SavedData {
         Set<Integer> sites=new HashSet<>();
         Set<String> old=new HashSet<>(goals.keySet());
         List<RegionTask> work=new ArrayList<>(plans.values()); work.addAll(campaign.values());
+        transit.begin();
+        for(RegionTask t:plans.values())if(enabled && ready.contains(t.leader))
+            transit.apply(l,t,units,p->p.available() && t.permits(p) && ready.contains(p.owner()) && air.allowed(p.key(),t.team,t.iff));
+        transit.finish(l);
         for(RegionTask t:work)for(var entry:t.active.entrySet()) {
             String key=entry.getKey();
             Participant p=units.get(key);

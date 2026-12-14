@@ -44,12 +44,24 @@ public final class FriendlySoldier extends SoldierMob {
     @Override public boolean shouldBeSaved() { return postGroup == null && super.shouldBeSaved(); }
     int squad = -1, member;
     double goalX, goalZ;
+    private Vec3 marchPoint;
+    private long marchUntil;
+    private boolean boarding;
+    public void march(Vec3 point,long until,boolean approach) {
+        marchPoint=point; marchUntil=until; boarding=approach;
+    }
+    boolean marching() {
+        return marchPoint!=null && autonomous() && !isPassenger() && level().getGameTime()<=marchUntil
+            && squadData!=null && !squadData.skipPick(level().getGameTime());
+    }
+    boolean boarding(){return boarding && marching();}
     boolean hasGoal;
     // Only an explicit follow order tracks the player. Transient orders return to auto on reload.
     boolean following;
     Vec3 objective, localPost;
     boolean autonomous() { return !following && hold == null && attack == null; }
     void resetOrder(boolean follow) {
+        marchPoint=null;
         following = follow;
         attack = objective = localPost = null;
         hold = null;
@@ -105,12 +117,12 @@ public final class FriendlySoldier extends SoldierMob {
 
     @Override
     public double goalX() {
-        return goalX;
+        return marching()?marchPoint.x:goalX;
     }
 
     @Override
     public double goalZ() {
-        return goalZ;
+        return marching()?marchPoint.z:goalZ;
     }
 
     @Override

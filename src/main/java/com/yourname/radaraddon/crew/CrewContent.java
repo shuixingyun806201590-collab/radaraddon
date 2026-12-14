@@ -23,6 +23,7 @@ public final class CrewContent {
     public static CrewSeatBlock SEAT_DRIVER, SEAT_GUNNER, SEAT_COMMANDER;
     public static BlockEntityType<CrewSeatBlockEntity> SEAT_BE;
     public static EntityType<CrewSeatEntity> SEAT_ENTITY;
+    public static EntityType<com.yourname.radaraddon.campaign.DeckSeat> DECK;
     public static EntityType<CrewMember> CREW_MEMBER;
     public static CrewRosterItem ROSTER;
     /** CREW-L1 (PL-027): the carousel autoloader (block / item / block entity {@code crew_autoloader}, additions only). */
@@ -92,6 +93,10 @@ public final class CrewContent {
                     .sized(0.1F, 0.1F).noSummon().fireImmune().clientTrackingRange(10).updateInterval(20)
                     .build("radaraddon:crew_seat");
             h.register(id("crew_seat"), SEAT_ENTITY);
+            DECK = EntityType.Builder.<com.yourname.radaraddon.campaign.DeckSeat>of(com.yourname.radaraddon.campaign.DeckSeat::new, MobCategory.MISC)
+                    .sized(.1f,.1f).noSummon().fireImmune().clientTrackingRange(10).updateInterval(1)
+                    .build("radaraddon:deck_seat");
+            h.register(id("deck_seat"), DECK);
             CREW_MEMBER = EntityType.Builder.<CrewMember>of(CrewMember::new, MobCategory.MISC)
                     .sized(0.6F, 1.95F).clientTrackingRange(10).updateInterval(1)   // P1c: carried climbs / hatches sent every tick (smooth)
                     .build("radaraddon:crew_member");

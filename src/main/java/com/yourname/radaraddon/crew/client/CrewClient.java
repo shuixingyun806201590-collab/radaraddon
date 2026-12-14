@@ -19,6 +19,7 @@ public final class CrewClient {
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers e) {
         e.registerEntityRenderer(CrewContent.SEAT_ENTITY, NoopRenderer::new);
+        e.registerEntityRenderer(CrewContent.DECK, NoopRenderer::new);
         e.registerEntityRenderer(CrewContent.CREW_MEMBER, CrewMemberRenderer::new);
         e.registerBlockEntityRenderer(CrewContent.AUTOLOADER_BE, CrewAutoloaderRenderer::new);   // CREW-L1
     }

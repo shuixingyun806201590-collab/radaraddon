@@ -193,9 +193,10 @@ public final class SoldierBrainGoal extends Goal {
         if (s instanceof SoldierMob m && !SoldierFire.settle(l, m, burstOver())) return;
         throwStep(l, now);   // SOLDIER-4B1: before the sleep check - a due throw is never missed
         double near = body.group().referenceDistance(body, l);
-        if (SoldierPathBudget.asleep(near)) {
+        if (SoldierPathBudget.asleep(near) || s instanceof FriendlySoldier walker && walker.boarding()) {
             if (grenades != null) grenades.cancel(now);
-            s.getNavigation().stop();
+            if(s instanceof FriendlySoldier walker && walker.marching()) march(l,now);
+            else s.getNavigation().stop();
             body.setSoldierPose(SoldierPose.HOLD);
             poseNow = SoldierPose.HOLD;   // SOLDIER-4A-S: keep the settle clock in step with what was written
             poseHeld = 0;
@@ -1406,6 +1407,20 @@ public final class SoldierBrainGoal extends Goal {
     }
 
     /** Ground under a point if its chunk is loaded and it is not a roof well above the soldier; else the soldier's own height. */
+    private long nextMarch;
+    private void march(ServerLevel l,long now) {
+        if(s.isInWater())s.getJumpControl().jump();
+        double dx=body.goalX()-s.getX(),dz=body.goalZ()-s.getZ(),d=Math.hypot(dx,dz);
+        if(d<.8){s.getNavigation().stop();return;}
+        if(now<nextMarch || !SoldierPathBudget.take(now))return;
+        nextMarch=now+15;
+        double step=Math.min(1,16/d);
+        double x=s.getX()+dx*step,z=s.getZ()+dz*step;
+        int deck=com.yourname.radaraddon.campaign.CampaignRoadQuery.deckY(l,Mth.floor(x),Mth.floor(z));
+        double y=deck==com.yourname.radaraddon.campaign.road.RoadDeck.NONE?groundY(l,x,z):deck;
+        s.getNavigation().moveTo(x,y,z,RUN);
+    }
+
     private double groundY(ServerLevel l, double x, double z) {
         int bx = Mth.floor(x), bz = Mth.floor(z);
         if (l.getChunkSource().getChunkNow(bx >> 4, bz >> 4) == null) return s.getY();
