@@ -325,6 +325,13 @@ public final class NearCoverageProbe {
         check(area()==0,"unload clears proof");
         DhGroundFlightRadius.off=false;
         ground(1,0,64);nextFrame();sample();check(owns(1,0),"resume without event");
+        setup(13);sample();int before=mc.level.source.queries;
+        nextFrame();sample();check(mc.level.source.queries==before+169,"active view rechecks immediate ring");
+        ground(-9,7,64);DhGroundNearCoverage.chunkChanged(-9,7);sample();
+        check(owns(-9,7)&&mc.level.source.queries==before+339,"targeted arrival in active view");
+        nextFrame();sample();check(owns(-9,7),"positive rechecked");
+        ground(10,8,64);nextFrame();sample();nextFrame();sample();
+        check(owns(10,8),"fallback refresh after missed event");
         extentAndSurface();lifetimeAndAlias();remapAndCompression();sodium();budget();int[] fixture=gpuFixture();
         System.out.println("{\"checks\":"+checks+",\"passed\":"+checks+",\"failed\":0,\"gpu_fixture_rectangles\":"+Arrays.toString(fixture)+"}");
     }
