@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:blasting",
+  "ingredient": {
+    "item": "radaraddon:raw_carbon"
+  },
+  "result": "radaraddon:stock_carbon",
+  "experience": 0.1,
+  "cookingtime": 100
+}

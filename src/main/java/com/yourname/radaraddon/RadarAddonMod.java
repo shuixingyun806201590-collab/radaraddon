@@ -2512,6 +2512,7 @@ public class RadarAddonMod {
    // CTAB-1: bread_deco / fleet_missiles / heavy_bombs tabs folded into RADAR_ADDON_TAB (sub-category buttons).
 
    public RadarAddonMod() {
+      com.yourname.radaraddon.industry.Industry.init();
       com.yourname.radaraddon.quad.QuadRegistry.init();
       com.yourname.radaraddon.campaign.CampaignNetwork.init();
       IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();

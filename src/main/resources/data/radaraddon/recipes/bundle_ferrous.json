@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MMM",
+    "MMM",
+    "MMM"
+  ],
+  "key": {
+    "M": {
+      "item": "radaraddon:stock_ferrous"
+    }
+  },
+  "result": {
+    "item": "radaraddon:bundle_ferrous"
+  }
+}

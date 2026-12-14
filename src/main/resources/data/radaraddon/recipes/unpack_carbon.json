@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "radaraddon:bundle_carbon"
+    }
+  ],
+  "result": {
+    "item": "radaraddon:stock_carbon",
+    "count": 9
+  }
+}

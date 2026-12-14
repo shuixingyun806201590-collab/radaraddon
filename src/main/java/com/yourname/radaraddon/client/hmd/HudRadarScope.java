@@ -25,7 +25,7 @@ import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.network.SetAirborneChannelPacket;
 import com.yourname.radaraddon.network.SetAirborneModePacket;
 import com.yourname.radaraddon.radar.AirborneScanRaster;
-import com.yourname.radaraddon.radar.AirborneScanSchedule;
+import com.yourname.radaraddon.client.AirborneBeam;
 import com.yourname.radaraddon.network.SetHudCuesPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -1029,10 +1029,7 @@ public final class HudRadarScope {
         float cAz = HmdSymbology.wrap180(w.volAzWorld - centerAz);
         // Use the same fit-specific dwell and interleaved search clock as the server.
         double tick = (mc.level != null ? mc.level.getGameTime() : 0L) + mc.getFrameTime();
-        int dwellTicks = AirborneRadarProfile.fromId(w.profileId).dwellTicks;
-        double beamTick = tick + w.stagger;
-        if (w.interleaved && !w.following) beamTick = AirborneScanSchedule.searchTick(beamTick, dwellTicks);
-        float[] beam = AirborneScanRaster.beamAt(beamTick, w.volAzHalf, w.volElHalf, dwellTicks);
+        float[] beam = AirborneBeam.sample(w, tick);
         int bars = AirborneScanRaster.bars(w.volElHalf);
         int boxCol = HmdSymbology.withAlpha(w.following ? HmdSymbology.CUE : HmdSymbology.AMBER, alpha * 0.7f);
         int beamCol = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.85f);

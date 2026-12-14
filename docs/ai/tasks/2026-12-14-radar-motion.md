@@ -1,0 +1,9 @@
+# 机头雷达动画
+执行与构建负责人 Codex，用户指定。独立审查待定。源码提交 integrate-radar-motion-20261214 基线 8c3c0930c。
+六款 BER 和模型、HudRadarScope 共用扫描采样。保留物品、贴图和静态机架。按型号与绑定选择近期画面，掉电、失联、无画面回中。机械扫掠、分层、跟踪，相控阵显示电子扫描。无新增网络或存档。
+检查六套网格、时钟、方向、停机、打包与封存。飞行中近景、帧率和多人待实机。
+
+源码 f67bf6c00bfe 已推送。client/RadarMotion、RadarMesh、AirborneBeam 与 Sapfir23、N001、TieredAirborneRadar 各模型和渲染器、hmd/HudRadarScope。电子扫描以阵面顶点着色表现，按显式绑定、同机型号或天线原点匹配。没有近期 HUD 画面不模拟扫描。同机多副同型号自动绑定时无法唯一识别。
+离线替身环境跑实际动作和光栅代码，六型锁定、侧倾、停机、过期、交替时钟通过。build/radar-motion.mp4 为原网格离线预览，非游戏录像。未测游戏内帧率、穿模与多人。
+首次 List.getFirst 改为 Java 17 接口；默认堆不足，本轮单次 3G 构建。unknown 已按 windows-gradle-git-identity 处理。reobfJar --offline 与 sealCores、包内提交、dirty=false、资源及 CRC 通过。主协议 387 未改。SHA256 0b01b26f29ac1402072cf83ced3db016eb24a74b500c8fbea85428106a1102d4。
+海猴单人游戏运行，5F5EB68F 未替换，须全退后再核对基线备份部署。其他两目录不存在，未同步专服。无存档改动。workspace check 既有交接和索引超预算、旧卡断链，未改其他任务。
