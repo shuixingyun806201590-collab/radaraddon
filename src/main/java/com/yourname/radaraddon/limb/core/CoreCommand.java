@@ -6,7 +6,8 @@ package com.yourname.radaraddon.limb.core;
  * legs'), a jump (one press: a full jump, U3), lie down. Plain data. Top-level class.
  */
 public final class CoreCommand {
-	public double speed, turn;
+	public double speed, turn, side;
+	public boolean dash, low, manual;
 	public double[] dir = {0.0, 0.0, -1.0};
 	public boolean jump, lie, brake;
 }

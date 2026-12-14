@@ -18,6 +18,7 @@ public final class LimbDriver {
 	public BlockPos seat;
 	public int keys;
 	public boolean mouse, crawling;
+	final LimbManeuver maneuver=new LimbManeuver();
 	/** Game time of the last packet taken; its sequence number (Integer.MIN_VALUE: none yet). */
 	public long lastTick = Long.MIN_VALUE;
 	public int seq = Integer.MIN_VALUE;

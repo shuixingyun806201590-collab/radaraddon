@@ -52,7 +52,7 @@ public final class LimbHingeRender {
 		for (int j=0;j+1<be.jointCount() && j<parts.size();j++) {
 			int count=slide.count(j);
 			if (parts.get(j)==null || count==0) continue;
-			float extension=Mth.lerp(pt,(float)slide.previous,(float)slide.mm)*0.001f*count/slide.sections;
+			float extension=Mth.lerp(pt,(float)slide.prior(j),(float)slide.travel(j))*0.001f;
 			com.yourname.radaraddon.client.CraneRigRenderer.limbSleeve(parts.get(j),origin,pt,ms,buffers,
 					be.facing(),be.slideEnd(j),count,extension);
 		}
