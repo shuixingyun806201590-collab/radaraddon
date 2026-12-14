@@ -16,7 +16,7 @@ public final class N001Renderer implements BlockEntityRenderer<N001BlockEntity> 
     @Override
     public void render(N001BlockEntity be, float partialTick, PoseStack pose,
                        MultiBufferSource buffers, int light, int overlay) {
-        N001Model.INSTANCE.render(pose, buffers, light, be.getBlockState().getValue(AesaArrayBlock.FACING));
+        N001Model.INSTANCE.render(pose, buffers, light, be.getBlockState().getValue(AesaArrayBlock.FACING), be, partialTick);
     }
 
     @Override

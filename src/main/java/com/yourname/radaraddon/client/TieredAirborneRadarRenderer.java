@@ -15,7 +15,7 @@ public final class TieredAirborneRadarRenderer implements BlockEntityRenderer<Ti
     public void render(TieredAirborneRadarBlockEntity be, float partialTick, PoseStack pose,
                        MultiBufferSource buffers, int light, int overlay) {
         TieredAirborneRadarModels.INSTANCE.render(be.hardware(), pose, buffers, light,
-                be.getBlockState().getValue(AesaArrayBlock.FACING));
+                be.getBlockState().getValue(AesaArrayBlock.FACING), be, partialTick);
     }
 
     @Override
