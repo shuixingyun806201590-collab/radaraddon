@@ -132,6 +132,14 @@ public final class CraftClient {
     public static void receive(CraftStatePacket p){
         var mc=Minecraft.getInstance();
         if(p.mode()==3){
+            boolean pod=com.yourname.radaraddon.client.LaserPodClientController.isActive();
+            if(pod)com.yourname.radaraddon.client.LaserPodClientController.exit();
+            if(state!=null && state.mode()==1 && mc.player!=null){
+                float yaw=(float)(pod?aim.yaw():view.yaw()),pitch=(float)(pod?aim.pitch():view.pitch());
+                mc.player.setYRot(yaw);mc.player.yRotO=yaw;
+                mc.player.setXRot(pitch);mc.player.xRotO=pitch;
+                if(!pod)EscapeSeatRenderer.takeView(mc);
+            }
             com.yourname.radaraddon.client.HeadTrackRenderer.deactivate();
             com.yourname.radaraddon.client.HeadTrackRenderer.deactivateFcr();
             if(mc.player!=null)com.yourname.radaraddon.vs2.VsPhysics.clearShipDrag(mc.player);

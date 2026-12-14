@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex [弹射座椅动画](docs/ai/tasks/2026-12-15-ejection.md) urban，飞控、独立实体、降落伞注册、远距特效。
 - Codex [全向步行机](docs/ai/tasks/2026-12-15-omni-walker.md) 7d4e9fca1 含 bc85889fb，limb_drive=12，32c47ed0 海猴运行中未覆盖，实机待验。
 - Codex [VS 物理岛和闲置休眠](docs/ai/tasks/2026-12-15-vs-idle.md) d2be645cf6dd 封存 EDA0E50D，海猴游戏运行中未替换，实机待验。
 - Codex [座椅弹射](docs/ai/tasks/2026-12-15-ejection.md) 490a6c0aee77 含 54d8bb103，已覆盖海猴 1D5B933A。craft_input=5，实飞待验。
