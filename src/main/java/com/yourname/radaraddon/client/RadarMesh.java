@@ -37,7 +37,7 @@ final class RadarMesh {
                 if (!(child instanceof BBMesh mesh) || child.origin.lengthSquared() != 0
                         || child.rotation.lengthSquared() != 0 || mesh.enableCulling()) return;
                 for (var face : mesh.faces) {
-                    if (face.texture != model.textures.getFirst()) return;
+                    if (face.texture != model.getTexture(0)) return;
                     (moving ? array : base).add(face);
                 }
             }
@@ -45,7 +45,7 @@ final class RadarMesh {
         if (pivot == null || array.isEmpty()) return;
         fixed = base.toArray(BBFace[]::new);
         dish = array.toArray(BBFace[]::new);
-        layer = RenderType.entityCutoutNoCull(model.textures.getFirst().location);
+        layer = RenderType.entityCutoutNoCull(model.getTexture(0).location);
     }
 
     void render(PoseStack pose, MultiBufferSource buffers, int light,
