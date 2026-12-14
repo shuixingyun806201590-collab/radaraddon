@@ -234,6 +234,11 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
                     && resourcePresent(vsMixin)
                     && !resourceHasUtf8(vsMixin, "getSquaredDistance");
         }
+        if (mixinClassName.endsWith(".MixinEmbeddiumMeshBudget")) {
+            String manager = "me/jellysquid/mods/sodium/client/render/chunk/RenderSectionManager.class";
+            return resourcePresent(manager) && resourceHasUtf8(manager, "submitRebuildTasks")
+                    && resourceHasUtf8(manager, "awaitCompletion") && resourceHasUtf8(manager, "createRebuildTask");
+        }
         if (mixinClassName.contains(".embeddium.")) {
             // 禁止 Class.forName(DefaultChunkRenderer)：会提前加载目标 → MixinTargetAlreadyLoadedException
             return resourcePresent("me/jellysquid/mods/sodium/client/SodiumClientMod.class")

@@ -54,8 +54,18 @@ public final class DhGroundNearCoverage {
     // need an exact position check because flight can cross a full window in a frame.
     private static final long[] absentUntil = new long[SLOTS], absentKey = new long[SLOTS];
     private static boolean reuseAbsent;
+    private static final java.util.concurrent.atomic.AtomicLongArray revisions =
+            new java.util.concurrent.atomic.AtomicLongArray(SLOTS);
+    private static final long[] absentRevision = new long[SLOTS];
+    private static final AtomicLong resets = new AtomicLong();
+    private static long sampledReset;
 
-    static void chunksChanged() { chunkChanges.incrementAndGet(); }
+    static void chunkChanged(int x, int z) {
+        revisions.incrementAndGet(Math.floorMod(x, SIDE) + Math.floorMod(z, SIDE) * SIDE);
+        chunkChanges.incrementAndGet();
+    }
+
+    static void chunksChanged() { resets.incrementAndGet(); chunkChanges.incrementAndGet(); }
 
     private static long frame, sampledFrame = Long.MIN_VALUE;
     private static int left, north, diameter, radius, centreX, centreZ, cameraSection;
@@ -129,8 +139,10 @@ public final class DhGroundNearCoverage {
         boolean sameWindow = centreX == cx && centreZ == cz && radius == rd && sampledChanges == changes;
         boolean suspended = DhGroundFlightRadius.suspended();
         if (sampledFrame == frame && sameWindow && cameraSection == cy && suspended == reuseAbsent) return supported;
-        if (suspended && (!reuseAbsent || changes != sampledChanges || rd != radius || !supported))
+        long reset = resets.get();
+        if (suspended != reuseAbsent || reset != sampledReset || rd != radius || !supported)
             Arrays.fill(absentUntil, -1L);
+        sampledReset = reset;
         reuseAbsent = suspended;
         sampledChanges = changes;
         // A fast whole-window hit expires with the oldest proof it contains.
@@ -175,15 +187,22 @@ public final class DhGroundNearCoverage {
                 int x = cx + scanX[i], z = cz + scanZ[i];
                 int slot = Math.floorMod(x, SIDE) + Math.floorMod(z, SIDE) * SIDE;
                 long key = ((long) x << 32) | (z & 0xffffffffL);
-                if (suspended && absentUntil[slot] >= frame && absentKey[slot] == key) {
+                // Keep the immediate 13x13 fully live. A load invalidates only its own slot,
+                // including a same-frame arrival. Never cache positive ownership.
+                boolean cacheMiss = suspended || i >= 13 * 13;
+                long revision = cacheMiss ? revisions.get(slot) : 0;
+                if (cacheMiss && absentUntil[slot] >= frame && absentKey[slot] == key
+                        && absentRevision[slot] == revision) {
                     oldest = Math.min(oldest, absentUntil[slot]);
                     saved++;
                     continue;
                 }
                 LevelChunk chunk = current.getChunkSource().getChunkNow(x, z);
-                if (suspended) {
+                absentUntil[slot] = -1;
+                if (cacheMiss && chunk == null) {
+                    absentRevision[slot] = revision;
                     absentKey[slot] = key;
-                    absentUntil[slot] = chunk == null ? frame + 7 : -1;
+                    absentUntil[slot] = frame + (suspended ? 7 : 3);
                 }
                 if (chunk != null) present = true;
                 if (chunk == null || chunk.isEmpty()) { clear(slot); continue; }

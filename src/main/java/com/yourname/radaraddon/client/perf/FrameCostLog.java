@@ -110,6 +110,7 @@ public final class FrameCostLog {
         if(world!=mc.level){finish(true);world=mc.level;last=now;return;}
         long delta=now-last;
         last=now;
+        MeshCost.frame(delta);
         tail.record(delta);
         elapsed+=delta;
         frames++;
@@ -126,6 +127,7 @@ public final class FrameCostLog {
 
     private static void finish(boolean discontinuity){
         if(frames>0)report();
+        MeshCost.finish(frames);
         tail.reset(discontinuity);
         reset();
     }
