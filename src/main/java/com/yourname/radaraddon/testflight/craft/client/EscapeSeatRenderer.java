@@ -18,6 +18,7 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderPlayerEvent;
+import net.minecraftforge.client.event.RenderBlockScreenEffectEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -29,6 +30,10 @@ import org.joml.Vector3f;
 @Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT)
 public final class EscapeSeatRenderer extends EntityRenderer<EscapeSeat> {
     private static final float PIVOT=.525f;
+    @SubscribeEvent public static void cabinOverlay(RenderBlockScreenEffectEvent e){
+        if(e.getOverlayType()==RenderBlockScreenEffectEvent.OverlayType.BLOCK && e.getPlayer()!=null
+                && EscapeSeat.carryingPilot(e.getPlayer()))e.setCanceled(true);
+    }
     private static boolean cameraError;
     private static Vec3 entry,entryOffset;
     private static long entryTime;
@@ -111,8 +116,15 @@ public final class EscapeSeatRenderer extends EntityRenderer<EscapeSeat> {
         Vector3f eye=tilt(seat,pt).transform(new Vector3f(0,mc.player.getEyeHeight()-.025f-PIVOT,0));
         Vec3 at=centre.add(eye.x,eye.y,eye.z);
         if(!first){
-            // Preserve vanilla third-person orbit, reversed view and collision-shortened boom.
-            at=at.add(event.getCamera().getPosition().subtract(mc.player.getEyePosition(pt)));
+            // A closed canopy collapses the vanilla camera boom onto the pilot. During
+            // ignition retain the orbit in either F5 direction, then restore terrain clipping.
+            Vec3 boom=event.getCamera().getPosition().subtract(mc.player.getEyePosition(pt));
+            if(age<8 && boom.lengthSqr()<16){
+                var look=event.getCamera().getLookVector();
+                var orbit=new Vec3(-look.x*4,-look.y*4,-look.z*4);
+                boom=orbit.lerp(boom,EscapeMotion.cameraClipWeight(age));
+            }
+            at=at.add(boom);
             if(entry!=null && age<9 && System.nanoTime()-entryTime<1_000_000_000L && entry.distanceToSqr(at)<48*48){
                 // Blend the old camera OFFSET, never a fixed world point behind a fast jet.
                 if(entryOffset==null)entryOffset=entry.subtract(at);

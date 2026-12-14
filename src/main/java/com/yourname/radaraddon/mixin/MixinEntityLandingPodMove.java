@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.mixin;
 
+import com.yourname.radaraddon.testflight.craft.EscapeSeat;
+
 import com.yourname.radaraddon.munitions.big_cannon.NavalLandingPodProjectile;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
@@ -27,7 +29,7 @@ public abstract class MixinEntityLandingPodMove {
 	)
 	private void radaraddon$skipMoveOnLandingPod(MoverType type, Vec3 movement, CallbackInfo ci) {
 		Entity self = (Entity) (Object) this;
-		if (self.getVehicle() instanceof NavalLandingPodProjectile) {
+		if (self.getVehicle() instanceof NavalLandingPodProjectile || EscapeSeat.carryingPilot(self)) {
 			ci.cancel();
 		}
 	}
@@ -41,7 +43,7 @@ public abstract class MixinEntityLandingPodMove {
 	)
 	private void radaraddon$notInWallOnLandingPod(CallbackInfoReturnable<Boolean> cir) {
 		Entity self = (Entity) (Object) this;
-		if (self.getVehicle() instanceof NavalLandingPodProjectile) {
+		if (self.getVehicle() instanceof NavalLandingPodProjectile || EscapeSeat.carryingPilot(self)) {
 			cir.setReturnValue(false);
 		}
 	}

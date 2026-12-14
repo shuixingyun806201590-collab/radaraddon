@@ -16,6 +16,12 @@ public class EscapeMotionCheck {
             check(Math.abs(EscapeMotion.bank(EscapeMotion.RELEASE,bank))<.01);
             check(Math.abs(EscapeMotion.pitch(EscapeMotion.RELEASE,pitch))<=5);
         }
+        for(int frame=0;frame<=128;frame++){
+            double tick=frame/4d,weight=EscapeMotion.cameraClipWeight(tick);
+            check(weight>=0 && weight<=1 && weight>=EscapeMotion.cameraClipWeight(tick-.25));
+            if(tick<=4)check(weight==0);
+            if(tick>=8)check(weight==1);
+        }
         double y=0,v=0,x=0,drift=2.5;
         int peak=0;
         for(int tick=1;tick<=EscapeMotion.RELEASE;tick++){
