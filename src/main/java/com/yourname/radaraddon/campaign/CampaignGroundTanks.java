@@ -51,6 +51,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import com.yourname.radaraddon.campaign.contest.ContestGroundPlan;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.level.ExplosionEvent;
 import net.minecraftforge.event.level.LevelEvent;
@@ -485,6 +486,8 @@ public final class CampaignGroundTanks {
 		CampaignUnit lead = d.units.get(p.members.get(0).unit);
 		if (lead == null || p.members.get(0).immobile || HOLD_TASK.equals(lead.task)) return;
 		double gx = Double.isNaN(p.goalX) ? p.homeX : p.goalX, gz = Double.isNaN(p.goalZ) ? p.homeZ : p.goalZ;
+        Vec3 shared=RegionOrders.location(l,"P"+p.key,0);
+        if(shared!=null){gx=shared.x;gz=shared.z;}
 		if (Math.hypot(gx - lead.pos.x, gz - lead.pos.z) < 30.0 && !p.march.active()) return;
 		if (!p.march.active() || Math.hypot(p.march.goalX - gx, p.march.goalZ - gz) > 30.0) {
 			GroundRoadNet net = p.node < 0 && !p.contest ? null : ROADS.get(p.zone);   // PL-016 S5: in town, straight; CZ-G: on the road net
@@ -966,7 +969,25 @@ public final class CampaignGroundTanks {
 
 	// ------------------------------------------------------------------ real platoon, every tick
 
-	private static boolean tickPlatoon(ServerLevel l, CampaignSavedData d, CampaignGroundPlatoon p) {
+    static void collectRegion(CampaignSavedData d, java.util.function.Consumer<com.yourname.radaraddon.ai.coordination.Participant> sink) {
+        for(CampaignGroundPlatoon p:ORDER) {
+            if(p.members.isEmpty() || p.node>=0)continue;
+            CampaignUnit u=d.units.get(p.members.get(0).unit);
+            if(u==null || !u.alive() || !CampaignIntel.inWorld(u.pos))continue;
+            int town;
+            if(p.contest) {
+                if(CampaignContestGround.standDown(d,u))continue;
+                town=ContestGroundPlan.soldierKey(ContestGroundPlan.siteOf(u.group));
+            } else {
+                if(!CampaignSiegeTanks.siege(u) || CampaignSiegeTanks.standDown(u))continue;
+                town=com.yourname.radaraddon.campaign.siege.SiegeTankPlan.zoneOf(u.group);
+            }
+            sink.accept(new com.yourname.radaraddon.ai.coordination.Participant("P"+p.key,null,town,2,
+                    u.pos.x,u.pos.z,p.members.size(),!p.members.get(0).immobile && !HOLD_TASK.equals(u.task),u.live()));
+        }
+    }
+
+    private static boolean tickPlatoon(ServerLevel l, CampaignSavedData d, CampaignGroundPlatoon p) {
 		int ready = 0;
 		for (CampaignGroundTank rt : p.members) if (rt.tac != null) ready++;
 		if (ready == 0) return false;
@@ -1040,7 +1061,9 @@ public final class CampaignGroundTanks {
 			rt.immobile = broken || HOLD_TASK.equals(u.task);
 			rt.tac.immobile = rt.immobile;
 			rt.tac.rank = rank;
-			rt.tac.march(rank == 0 ? p.goalX : Double.NaN, rank == 0 ? p.goalZ : Double.NaN);
+			Vec3 shared=rank==0 ? RegionOrders.location(l,"P"+p.key,0) : null;
+            rt.tac.march(rank == 0 ? (shared==null?p.goalX:shared.x) : Double.NaN,
+                    rank == 0 ? (shared==null?p.goalZ:shared.z) : Double.NaN);
 			int nc = contacts(rt);
 			sight.own(rt.shipId, rt.box);
 			try {

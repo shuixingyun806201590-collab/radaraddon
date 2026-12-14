@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex [区域协同](docs/ai/tasks/2026-12-15-coordination.md) integrate-coordination-20261215@85251bf5b，独立树，范围 ai/coordination、campaign 班组与载具、支援机导航、三个电台入口和 radionet。
 - Codex [机械肢侧坡与伸缩](docs/ai/tasks/2026-12-15-limb-slide.md) 3af7864af0ec9a1578199d144f712f7e6c14e711 含固定翼，limb_drive=10，34771c8f 已覆盖，实机待验。
 - Codex [固定翼飞控](docs/ai/tasks/2026-12-15-flight.md) fb5ee240db69 含 881e0629f，craft_input=4。C1C82D14 已封装，海猴运行中未覆盖，实飞待验。
 - Codex [步行机与触手](docs/ai/tasks/2026-12-15-claw-route.md) fd3bc361e 已部署海猴 D9AAA473，含 ce861937b 与工业暂隐。limb_drive=9，实机待验。

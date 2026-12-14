@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.campaign.soldier;
 
+import net.minecraft.world.phys.Vec3;
+
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.CampaignCitySiege;
 import com.yourname.radaraddon.campaign.CityCorps;
@@ -446,6 +448,19 @@ public final class SiegeInfantry {
      * taking (players in it, not theirs yet), nearest first, else the sector it was ordered to - and its members' points follow
      * (seed + formation offset). Squads with nobody left are dropped.
      */
+    public static void applyRegion(ServerLevel level,int town) {
+        for(SiegeSoldier s:of(town)) {
+            SoldierSquad q=squad(s);
+            if(q==null || s.level()!=level || !s.isAlive() || q.skipPick(level.getGameTime())) continue;
+            Vec3 point=RegionSquads.goal(level,"S"+q.id,s.getY());
+            if(point==null)continue;
+            double[] off=SoldierSquads.offset(s.member,SoldierSquads.MAX);
+            q.goalX=point.x; q.goalZ=point.z; q.route=null;
+            q.forcePick=true; q.lastPick=Long.MIN_VALUE/2;
+            s.goalX=point.x+off[0]; s.goalZ=point.z+off[1]; s.hasGoal=true;
+        }
+    }
+
     private static void objectives(ServerLevel l, long now) {
         SQUADS.values().removeIf(q -> !testTown(q.town) && !CampaignCitySiege.besieged(q.town));
         Map<Integer, List<SiegeSoldier>> members = new HashMap<>();
@@ -458,9 +473,10 @@ public final class SiegeInfantry {
             SiegeSectors sec = SECTORS.get(q.town);
             // SOLDIER-4B1: falling back / holding the fall-back point - before the patrol and the REPICK gate; no pick meanwhile
             boolean back = m != null && !m.isEmpty() && sec != null && fallBack(l, q, m, sec, now);
-            if (!back && m != null && !m.isEmpty() && sec != null) patrolAndSearch(q, m, sec, now);
+            boolean grouped=RegionSquads.goal(l,"S"+q.id,0)!=null;
+            if (!back && !grouped && m != null && !m.isEmpty() && sec != null) patrolAndSearch(q, m, sec, now);
             if (m != null && !m.isEmpty()) SoldierThreatEvents.air(l, q, m, now);   // SOLDIER-4A #14
-            if (back) continue;
+            if (back || grouped) continue;
             if (m == null || m.isEmpty() || sec == null || now - q.lastPick < SoldierObjective.REPICK) continue;
             q.lastPick = now;
             int n = sec.zones.size();

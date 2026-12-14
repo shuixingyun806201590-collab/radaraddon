@@ -1,0 +1,211 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.ai.coordination.*;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
+import com.yourname.radaraddon.network.*;
+import com.yourname.radaraddon.radionet.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.*;
+
+import static com.yourname.radaraddon.network.RegionRequest.*;
+
+/** Every entry point uses server-side membership, a task revision and the physical device check. */
+public final class RegionControl {
+    private RegionControl() {}
+    private static boolean access(ServerPlayer p,RegionRequest r) {
+        if(p.isSpectator() || !p.isAlive() || p.serverLevel()!=p.getServer().overworld())return false;
+        return switch(r.source()) {
+            case RADIO -> RadioNetOps.nearRadio(p,r.station());
+            case HALL -> CompanyHallActionPacket.requireNearHall(p,r.station());
+            case HAND -> p.isHolding(MianbaosModernwarfareModItems.FIRESUPPORTCALLERMORTAR.get());
+            default -> false;
+        };
+    }
+
+    private static int network(ServerPlayer p,RegionRequest r) {
+        RadioStationSnap near=r.source()==RADIO?RadioNetIndex.get(p.serverLevel(),r.station()):RadioNetOps.findNear(p);
+        if(near!=null)return near.iff;
+        BlockPos last=RadioWornStation.last(p.getUUID());
+        if(last==null)return 0;
+        RadioStationSnap old=RadioNetIndex.get(p.serverLevel(),last);
+        if(old==null || old.iff<=0)return 0;
+        return RadioNetFeed.listeners(p.level().dimension(),old.iff,p.level().getGameTime()).contains(p.getUUID())?old.iff:0;
+    }
+
+    private static boolean allowedPoint(ServerPlayer p,RegionRequest r,int iff) {
+        ServerLevel l=p.serverLevel();
+        Vec3 point=new Vec3(r.x()+.5,0,r.z()+.5);
+        if(!CampaignIntel.inWorld(point) || !l.getWorldBorder().isWithinBounds(BlockPos.containing(point)))return false;
+        if(r.source()!=HAND)return true;
+        Vec3 at=CampaignIntel.playerPos(p);
+        if(at!=null && Math.hypot(point.x-at.x,point.z-at.z)<=AirSupportWheel.AIM_RANGE+2)return true;
+        if(iff<=0)return false;
+        for(RadioMarkSnap m:RadioNetView.marks(RadioNetSavedData.get(l).marks,iff,p.getUUID()))
+            if(Math.floor(m.x)==r.x() && Math.floor(m.z)==r.z())return true;
+        return false;
+    }
+
+    public static void receive(ServerPlayer p,RegionRequest r) {
+        if(p.getServer()==null || p.serverLevel()!=p.getServer().overworld())return;
+        ServerLevel l=p.serverLevel();
+        long now=l.getGameTime();
+        RegionOrders service=RegionOrders.get(l);
+        boolean reading=r.action().equals("read");
+        Map<UUID,Long> limits=reading?service.requests:service.edits;
+        if(now-limits.getOrDefault(p.getUUID(),-100L)<(reading?4:1))return;
+        limits.put(p.getUUID(),now);
+        CompoundTag data=new CompoundTag();
+        if(!service.enabled || !access(p,r))data.putString("error",service.enabled?"请靠近设备或手持对讲机":"区域协同已关闭");
+        else {
+            int iff=network(p,r);
+            if(service.plans.isEmpty() && r.source()==RADIO && service.snapshotDue(now))
+                service.scan(l,CampaignSavedData.get(l),now);
+            String reply=apply(p,r,service,iff);
+            data.putString("reply",reply);
+            data.putInt("iff",iff);
+            snapshot(p,service,data,iff,r.source()==RADIO);
+        }
+        RadioNetChannel.sendTo(p,new RegionSnapshot(r.screen(),data));
+    }
+
+    private static String apply(ServerPlayer p,RegionRequest r,RegionOrders service,int iff) {
+        String op=r.action();
+        if(op.equals("read"))return "";
+        UUID me=p.getUUID();
+        String team=RegionOrders.team(p);
+        RegionTask own=service.membership(me);
+        RegionTask t=service.plans.get(r.id());
+        if(t==null && !NEW.equals(r.id()) || t!=null && (t.version!=r.version() || !t.team.equals(team)))
+            return "任务已变化，请按最新状态操作";
+        if(op.equals("join")) {
+            if(own!=null || t==null || t.joined.size()>=16 || !availableLeader(p,t))return "无法加入";
+            t.joined.add(me);
+            service.changed(t,"成员加入");
+            return "已加入，可随时退出";
+        }
+        if(own!=t)return "请先退出当前任务";
+        if(t!=null && !me.equals(t.leader)) {
+            if(!op.equals("leave"))return "仅发起人可修改任务";
+            t.joined.remove(me);
+            service.changed(t,"成员退出");
+            return "已退出";
+        }
+        int mode=switch(op) {
+            case "advance" -> RegionTask.ADVANCE;
+            case "hold" -> RegionTask.HOLD;
+            case "gather" -> RegionTask.GATHER;
+            case "return" -> RegionTask.RETURN;
+            default -> -1;
+        };
+        if(mode>=0 || op.equals("enqueue")) {
+            if(!allowedPoint(p,r,iff))return "请选世界内的有效坐标或同网标记";
+            RegionGoal goal=mode>0?new RegionGoal(r.x(),r.z(),-1,-1):RegionOrders.point(r.x(),r.z());
+            if(op.equals("enqueue")) {
+                if(r.source()!=RADIO || t==null || t.order!=RegionTask.ADVANCE)return "请先下达推进指令";
+                if(t.queue.size()>=RegionTask.MAX_QUEUE)return "队列上限为 12 个区域";
+                if(!t.append(goal))return "与上一目标相同";
+                service.changed(t,"追加区域");
+                return "已追加至队尾";
+            }
+            if(t==null) {
+                t=new RegionTask(UUID.randomUUID(),me,team,goal,mode);
+                service.plans.put(t.id,t);
+            } else {
+                t.queue.clear();
+                t.move(goal,mode);
+            }
+            if(iff>0 || r.source()==RADIO)t.iff=iff;
+            service.changed(t,"新指令");
+            return "已下达，自动接入可用成员";
+        }
+        if(t==null)return "请先下达区域指令";
+        if(op.equals("cancel")) {
+            service.plans.remove(t.id);
+            service.changed(t,"取消");
+            return "已解除协同";
+        }
+        if(r.source()!=RADIO)return "请在战术电台调整编组";
+        switch(op) {
+            case "pop" -> t.queue.pollLast();
+            case "priority" -> t.priority=(t.priority+1)%3;
+            case "type" -> {
+                int bit=switch(r.arg()) {
+                    case "1" -> 1; case "2" -> 2; case "4" -> 4; case "8" -> 8; case "16" -> 16; default -> 0;
+                };
+                if(bit==0 || t.mask==bit)return "至少保留一个类别";
+                t.mask^=bit;
+            }
+            case "auto" -> {t.selected.clear();t.reselect=false;t.iff=iff;}
+            case "unit" -> {
+                Participant u=service.units.get(r.arg());
+                if(t.selected.contains(r.arg())) {
+                    t.selected.remove(r.arg());
+                    if(t.selected.isEmpty())t.reselect=true;
+                } else {
+                    if(u==null || !t.joined.contains(u.owner()) || !service.air.allowed(u.key(),team,iff) ||
+                        !u.available() || (t.mask & u.type())==0)return "成员已不可用，或所属类别未开启";
+                    if(t.selected.size()>=RegionTask.MAX_GROUPS)return "最多选择 8 组";
+                    t.selected.add(u.key()); t.reselect=false;
+                }
+                t.iff=iff;
+            }
+            default -> {return "无效请求";}
+        }
+        service.changed(t,op);
+        return "调整已保存";
+    }
+
+    private static boolean availableLeader(ServerPlayer p,RegionTask t) {
+        ServerPlayer leader=p.getServer().getPlayerList().getPlayer(t.leader);
+        return leader!=null && leader.level()==p.level() && !leader.isSpectator() && t.team.equals(RegionOrders.team(leader));
+    }
+
+    private static void snapshot(ServerPlayer p,RegionOrders s,CompoundTag data,int iff,boolean advanced) {
+        String team=RegionOrders.team(p);
+        RegionTask own=s.membership(p.getUUID());
+        if(own!=null && !team.equals(own.team))own=null;
+        if(own!=null) {
+            data.put("plan",RegionPlanData.describe(own));
+            data.putBoolean("leader",own.leader.equals(p.getUUID()));
+            data.putBoolean("manual",own.reselect || !own.selected.isEmpty());
+        } else {
+            ListTag options=new ListTag();
+            for(RegionTask t:s.plans.values())if(options.size()<32 && t.team.equals(team) && availableLeader(p,t)) {
+                CompoundTag row=RegionPlanData.describe(t);
+                row.putString("name",p.getServer().getPlayerList().getPlayer(t.leader).getScoreboardName());
+                options.add(row);
+            }
+            data.put("options",options);
+        }
+        if(!advanced)return;
+        ListTag rows=new ListTag();
+        for(Participant u:s.units.values()) {
+            if(u.owner()==null || !(own==null?p.getUUID().equals(u.owner()):own.joined.contains(u.owner())))continue;
+            ServerPlayer owner=p.getServer().getPlayerList().getPlayer(u.owner());
+            if(owner==null || !team.equals(RegionOrders.team(owner)) || !s.air.allowed(u.key(),team,own==null?iff:own.iff))continue;
+            Assignment a=own==null?null:own.active.get(u.key());
+            CompoundTag row=new CompoundTag();
+            row.putString("key",u.key()); row.putString("name",owner.getScoreboardName()+" · "+u.label()+" ×"+u.size());
+            row.putBoolean("chosen",own!=null && own.selected.contains(u.key()));
+            String status=u.available()?"待命":"独立指令";
+            if(own!=null) {
+                status=own.exits.getOrDefault(u.key(),status);
+                row.putInt("distance",(int)own.goal.distance(u.x(),u.z()));
+            }
+            row.putString("state",a==null?status:a.state());
+            rows.add(row);
+            if(rows.size()>=96)break;
+        }
+        if(own!=null && own.leader.equals(p.getUUID()))for(var exit:own.exits.entrySet())if(!s.units.containsKey(exit.getKey())) {
+            CompoundTag row=new CompoundTag();
+            row.putString("name","离队 "+exit.getKey().substring(0,Math.min(7,exit.getKey().length())));
+            row.putString("state",exit.getValue()); rows.add(row);
+        }
+        data.put("members",rows);
+    }
+}

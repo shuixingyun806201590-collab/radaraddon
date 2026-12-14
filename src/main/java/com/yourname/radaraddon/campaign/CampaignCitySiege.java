@@ -833,6 +833,13 @@ public final class CampaignCitySiege {
 
     // ---------------- OP test commands (/campaign siege, CampaignSiegeCommands) ----------------
 
+    /** Read only. SiegeCity.fill consumes the main director's capture events. */
+    static int regionalSector(int slot) {
+        if (!besieged(slot)) return -1;
+        int sector = CITY[slot].frontTarget();
+        return sector >= 0 ? sector : SiegeCity.busiest(LAST_P[slot]);
+    }
+
     /** The town under siege now, -1 none. */
     static int activeSlot() {
         for (int s = 0; s < MAX_SLOTS; s++) if (CITY[s] != null && !CITY[s].won()) return s;

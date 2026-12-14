@@ -246,6 +246,7 @@ public final class CampaignBodies {
         if(u.task.equals("RETAKE")||u.task.equals("SUPPLY"))return u.lastKnown.add(0,40,0);
         if(u.task.equals("EGRESS"))return new Vec3(u.lastKnown.x,u.pos.y,u.lastKnown.z);
         if(u.hostile!=null)return u.lastKnown.add(0,u.kind==CampaignKind.HELI?40:100,0);
+        if(u.regionGoal!=null && RegionAir.available(u))return u.regionGoal;
         Vec3 wp=CampaignPatrol.point(d,u);if(wp!=null)return wp;
         double phase=d.clock/2400d+u.group*.9;return u.home.add(Math.cos(phase)*1400,0,Math.sin(phase)*1400);
     }

@@ -194,6 +194,12 @@ public class TacticalRadioScreen extends Screen {
         drawNet(g, mouseX, mouseY);
         drawInbox(g, mouseX, mouseY);
         super.render(g, mouseX, mouseY, partialTick);
+        if (!RadioCopHandoff.isOpen() && mouseX>=mapX && mouseX<mapX+mapW && mouseY>=mapY && mouseY<mapY+mapH) {
+            String hint="Shift + 右键  区域指挥";
+            int x=mapX+mapW-font.width(hint)-7, y=mapY+mapH-29;
+            g.fill(x-3,y-3,mapX+mapW-4,y+11,0xdb142125);
+            g.drawString(font,hint,x,y,0xffb3f2db,false);
+        }
         RadioCopHandoff.draw(g, this.font, mouseX, mouseY);
         if (MiluHoldClient.holding()) {
             g.drawString(this.font, "场外支援待命：右键地图选「开始打击」 · 激光指示器左键开火", 8, height - 11,
@@ -389,6 +395,11 @@ public class TacticalRadioScreen extends Screen {
         if (iff != null && iff.clickDigits(this, mouseX, mouseY)) return true;
         if (cs != null && cs.clickCells(this, mouseX, mouseY)) return true;
         if (button == 1 && mouseX >= mapX && mouseX <= mapX + mapW && mouseY >= mapY && mouseY <= mapY + mapH) {
+            if (hasShiftDown()) {
+                Vec3 goal=mapView.screenToWorld(mouseX,mouseY,mapX,mapY,mapW,mapH);
+                minecraft.setScreen(new RegionScreen(this,com.yourname.radaraddon.network.RegionRequest.RADIO,radio,BlockPos.containing(goal)));
+                return true;
+            }
             RadioMarkSnap m = RadioNetMarksOverlay.hitMark(mouseX, mouseY, mapX, mapY, mapW, mapH, mapView);
             if (m != null) {
                 selectedMarkCode = m.code;

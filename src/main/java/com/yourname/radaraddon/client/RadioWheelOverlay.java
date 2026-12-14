@@ -110,6 +110,7 @@ public final class RadioWheelOverlay {
     private static final int KIND_WING_MARK = 29;
     private static final int KIND_WING_DISMISS = 30;
     private static final int KIND_ARMOR_DROP = 39;
+    private static final int KIND_REGION = 40;
     private static final int KIND_AIRDROP = 38;
     /** 轮盘重置（11-05）：一步快标、我的标记、修改。 */
     private static final int KIND_QUICK = 31;
@@ -211,7 +212,7 @@ public final class RadioWheelOverlay {
 
     /** 松开右键就执行的项：标记、改敌友、移动、回执。付费 / 删除 / 清除 / 发送 / 进子菜单都不在内。 */
     private static boolean releaseExecutes(int kind) {
-        return kind == KIND_QUICK || kind == KIND_NATO_FN || kind == KIND_NATO_NOW || kind == KIND_ACK
+        return kind == KIND_REGION || kind == KIND_QUICK || kind == KIND_NATO_FN || kind == KIND_NATO_NOW || kind == KIND_ACK
                 || kind == KIND_EDIT_AFF || kind == KIND_EDIT_MOVE;
     }
 
@@ -567,6 +568,7 @@ public final class RadioWheelOverlay {
             add("我的标记…", KIND_MINE);
             add("呼叫支援…", KIND_CALL);
             add("回复已收到", KIND_ACK);
+            add("区域指挥…", KIND_REGION);
         } else if (layer == LAYER_MINE) {
             Player me = Minecraft.getInstance().player;
             double px = me == null ? 0 : me.getX(), pz = me == null ? 0 : me.getZ();
@@ -748,6 +750,14 @@ public final class RadioWheelOverlay {
         Player player = mc.player;
         BlockPos radio = RadioNetClient.radio;
         switch (kind) {
+            case KIND_REGION -> {
+                Vec3 point=aimNow(mc);
+                closeWheel();
+                consumeHold=true;
+                mc.setScreen(new com.yourname.radaraddon.client.screen.RegionScreen(null,
+                        com.yourname.radaraddon.network.RegionRequest.HAND,radio,point==null?null:BlockPos.containing(point)));
+                return;
+            }
             case KIND_MARK -> {
                 resumeLayer = 4;
             }
