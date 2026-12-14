@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex [机械肢控制](工作经验/lessons/limb-drive.md) bc1ed1b2a91d 海猴 AB640C72，备份 9B9FCE0B，四腿起自动驾驶核心，VS 同步抓取与爬行待实机。
 - Codex 839aaa7ffeb2 合入大厅 b5dd8cab3，海猴已覆盖 3E9CDF31，旧包 2A71EB1E 已备份。反推伞 2km 远显（parachute=2 双端），IL76 重载进场/投放 100/75 m/s，伞具 127 项与运输机测试通过，待实机。
 - Codex [地形与 VS 网格分帧](工作经验/lessons/mesh52.md) 92ff80215 已随 17ba12ac314e 覆盖海猴，实机待验。[街区多样性计划](docs/ai/city-districts-52.md)。
 - Codex [首都千米跑道与规划分配](工作经验/lessons/city52.md) 8a0c57952237 已覆盖海猴 488C78CD，旧包 8AAF3800 已备份，实机帧率待验。
