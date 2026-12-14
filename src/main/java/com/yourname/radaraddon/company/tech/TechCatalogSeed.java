@@ -24,6 +24,7 @@ final class TechCatalogSeed {
         missilesStrike();
         bombs();
         ecm();
+        equipment();
     }
 
     private static void engineering() {
@@ -73,6 +74,253 @@ final class TechCatalogSeed {
         r("ind_rail","动力铁轨","ind_freight",List.of(cost("minecraft:gold_ingot",6),cost("minecraft:redstone",1),cost("minecraft:stick",1)),"minecraft:powered_rail",6,30);
         r("ind_cart","运输矿车","ind_freight",List.of(cost("minecraft:iron_ingot",5),cost("minecraft:chest",1)),"minecraft:chest_minecart",1,30);
         r("ind_sensor","侦测器","ind_control",List.of(cost("minecraft:cobblestone",6),cost("minecraft:redstone",2),cost("minecraft:quartz",1)),"minecraft:observer",1,20);
+    }
+
+    private static void equipment() {
+        n("dev_radio","野外通信","field",List.of("ind_build"),12,8,180,0,NONE,
+                "dev_radio_0","radaraddon:tactical_radio","工厂新增 2 项产品，点击配方查看完整目录。",4,17);
+        r("dev_radio_0","战术电台","dev_radio",sen(5, 2, 3),"radaraddon:tactical_radio",1,15);
+        r("dev_radio_1","背负电台（放置）","dev_radio",sen(5, 2, 3),"radaraddon:backpack_radio",1,15);
+        n("dev_rescue","高空作业","field",List.of("ind_build"),12,8,180,0,NONE,
+                "dev_rescue_0","radaraddon:parachute","工厂新增 4 项产品，点击配方查看完整目录。",4,18);
+        r("dev_rescue_0","降落伞包","dev_rescue",sen(5, 2, 3),"radaraddon:parachute",1,15);
+        r("dev_rescue_1","滑翔伞","dev_rescue",sen(5, 2, 3),"radaraddon:paraglider",1,15);
+        r("dev_rescue_2","战斗机登机梯","dev_rescue",sen(5, 2, 3),"radaraddon:boarding_ladder",1,15);
+        r("dev_rescue_3","绳降挂架","dev_rescue",sen(5, 2, 3),"radaraddon:rappel_anchor",1,15);
+        n("dev_cargo","空投运输","field",List.of("dev_rescue"),28,18,600,0,NONE,
+                "dev_cargo_0","radaraddon:cargo_chute","工厂新增 5 项产品，点击配方查看完整目录。",8,19);
+        r("dev_cargo_0","物资空投伞","dev_cargo",sen(10, 5, 4),"radaraddon:cargo_chute",1,60);
+        r("dev_cargo_1","重型空投伞","dev_cargo",sen(10, 5, 4),"radaraddon:heavy_cargo_chute",1,60);
+        r("dev_cargo_2","空投物资箱","dev_cargo",sen(10, 5, 4),"radaraddon:airdrop_crate",1,60);
+        r("dev_cargo_3","伞兵钢索","dev_cargo",sen(10, 5, 4),"radaraddon:static_line_cable",1,60);
+        r("dev_cargo_4","跳伞指示灯","dev_cargo",sen(10, 5, 4),"radaraddon:jump_light",1,60);
+        n("dev_rig","吊装机械","field",List.of("ind_tools"),28,18,600,0,NONE,
+                "dev_rig_0","radaraddon:crane_base","工厂新增 7 项产品，点击配方查看完整目录。",8,20);
+        r("dev_rig_0","吊机回转座","dev_rig",sen(10, 5, 4),"radaraddon:crane_base",1,60);
+        r("dev_rig_1","伸缩钢臂","dev_rig",sen(10, 5, 4),"radaraddon:telescopic_boom",1,60);
+        r("dev_rig_2","传动控制座","dev_rig",sen(10, 5, 4),"radaraddon:crane_drive",1,60);
+        r("dev_rig_3","变幅铰座","dev_rig",sen(10, 5, 4),"radaraddon:boom_luff_hinge",1,60);
+        r("dev_rig_4","吊臂头","dev_rig",sen(10, 5, 4),"radaraddon:crane_boom_head",1,60);
+        r("dev_rig_5","吊钩","dev_rig",sen(10, 5, 4),"radaraddon:crane_hook",1,60);
+        r("dev_rig_6","拉索滑轮","dev_rig",sen(10, 5, 4),"radaraddon:crane_cable_sheave",1,60);
+        n("dev_yard","龙门起重","field",List.of("dev_rig"),56,36,1500,0,NONE,
+                "dev_yard_0","radaraddon:crane_gantry_base","工厂新增 6 项产品，点击配方查看完整目录。",12,21);
+        r("dev_yard_0","龙门吊行走座","dev_yard",gold(16, 8, 3),"radaraddon:crane_gantry_base",1,135);
+        r("dev_yard_1","龙门吊行走台车","dev_yard",gold(16, 8, 3),"radaraddon:crane_gantry_bogie",1,135);
+        r("dev_yard_2","龙门吊小车座","dev_yard",gold(16, 8, 3),"radaraddon:crane_trolley",1,135);
+        r("dev_yard_3","龙门吊重轨","dev_yard",gold(16, 8, 3),"radaraddon:crane_rail",1,135);
+        r("dev_yard_4","滑轨","dev_yard",gold(16, 8, 3),"radaraddon:slide_rail",1,135);
+        r("dev_yard_5","驱动滑轨","dev_yard",gold(16, 8, 3),"radaraddon:slide_rail_drive",1,135);
+        n("dev_limb","机械肢","field",List.of("eng_switch"),56,36,1500,0,NONE,
+                "dev_limb_0","radaraddon:limb_base","工厂新增 9 项产品，点击配方查看完整目录。",12,22);
+        r("dev_limb_0","机械肢基座","dev_limb",gold(16, 8, 3),"radaraddon:limb_base",1,135);
+        r("dev_limb_1","机械爪","dev_limb",gold(16, 8, 3),"radaraddon:limb_claw",1,135);
+        r("dev_limb_2","肢体控制头盔","dev_limb",gold(16, 8, 3),"radaraddon:limb_helmet",1,135);
+        r("dev_limb_3","机械肢关节","dev_limb",gold(16, 8, 3),"radaraddon:limb_joint",1,135);
+        r("dev_limb_4","机械肢关节 2x2","dev_limb",gold(16, 8, 3),"radaraddon:limb_joint_2",1,135);
+        r("dev_limb_5","机械肢关节 3x3","dev_limb",gold(16, 8, 3),"radaraddon:limb_joint_3",1,135);
+        r("dev_limb_6","机械肢关节 5x5","dev_limb",gold(16, 8, 3),"radaraddon:limb_joint_5",1,135);
+        r("dev_limb_7","大角度机械肢关节","dev_limb",gold(16, 8, 3),"radaraddon:limb_joint_wide",1,135);
+        r("dev_limb_8","肢体控制站","dev_limb",gold(16, 8, 3),"radaraddon:limb_station",1,135);
+        n("dev_wheel","轮式底盘","vehicle",List.of("ind_build"),12,8,180,0,NONE,
+                "dev_wheel_0","radaraddon:standard_wheel","工厂新增 4 项产品，点击配方查看完整目录。",4,23);
+        r("dev_wheel_0","标准车轮","dev_wheel",sen(5, 2, 3),"radaraddon:standard_wheel",1,15);
+        r("dev_wheel_1","小型汽车轮胎（半径 0.7 格）","dev_wheel",sen(5, 2, 3),"radaraddon:car_tire_small",1,15);
+        r("dev_wheel_2","中型汽车轮胎（半径 1 格）","dev_wheel",sen(5, 2, 3),"radaraddon:car_tire_medium",1,15);
+        r("dev_wheel_3","大型汽车轮胎（半径 1.5 格）","dev_wheel",sen(5, 2, 3),"radaraddon:car_tire_large",1,15);
+        n("dev_track","履带底盘","vehicle",List.of("dev_wheel"),28,18,600,0,NONE,
+                "dev_track_0","radaraddon:track_big_idler","工厂新增 10 项产品，点击配方查看完整目录。",8,24);
+        r("dev_track_0","大诱导轮（放在重型履带排车头格前面 / 车尾格","dev_track",sen(10, 5, 4),"radaraddon:track_big_idler",1,60);
+        r("dev_track_1","大主动轮（放在重型履带排车头格前面 / 车尾格","dev_track",sen(10, 5, 4),"radaraddon:track_big_sprocket",1,60);
+        r("dev_track_2","重型履带","dev_track",sen(10, 5, 4),"radaraddon:track_heavy",1,60);
+        r("dev_track_3","重型克里斯蒂悬挂履带","dev_track",sen(10, 5, 4),"radaraddon:track_heavy_christie",1,60);
+        r("dev_track_4","重型交错负重轮履带","dev_track",sen(10, 5, 4),"radaraddon:track_heavy_interleave",1,60);
+        r("dev_track_5","大号交错负重轮履带（虎式，拿同一个方块点它加一","dev_track",sen(10, 5, 4),"radaraddon:track_heavy_interleave_big",1,60);
+        r("dev_track_6","重型 VVSS 履带（模块式，谢尔曼式蜗卷弹簧","dev_track",sen(10, 5, 4),"radaraddon:track_heavy_vvss",1,60);
+        r("dev_track_7","大号重型 VVSS 履带（模块式，4 格一组，","dev_track",sen(10, 5, 4),"radaraddon:track_heavy_vvss_big",1,60);
+        r("dev_track_8","轻型履带","dev_track",sen(10, 5, 4),"radaraddon:track_light",1,60);
+        r("dev_track_9","轻型克里斯蒂悬挂履带","dev_track",sen(10, 5, 4),"radaraddon:track_light_christie",1,60);
+        n("dev_heavy","大型底盘","vehicle",List.of("dev_track"),56,36,1500,0,NONE,
+                "dev_heavy_0","radaraddon:track_giant_idler","工厂新增 4 项产品，点击配方查看完整目录。",12,25);
+        r("dev_heavy_0","巨型履带诱导轮（3×3×4）","dev_heavy",gold(16, 8, 3),"radaraddon:track_giant_idler",1,135);
+        r("dev_heavy_1","巨型履带负重轮（2×2×4，正上方要放悬挂）","dev_heavy",gold(16, 8, 3),"radaraddon:track_giant_road",1,135);
+        r("dev_heavy_2","巨型履带主动轮（3×3×4，轴线两头哪头都能接","dev_heavy",gold(16, 8, 3),"radaraddon:track_giant_sprocket",1,135);
+        r("dev_heavy_3","巨型履带悬挂（2×1×4，放在负重轮正上方）","dev_heavy",gold(16, 8, 3),"radaraddon:track_giant_suspension",1,135);
+        n("dev_landing","起落装置","vehicle",List.of("dev_wheel"),28,18,600,0,NONE,
+                "dev_landing_0","radaraddon:landing_gear_flat","工厂新增 9 项产品，点击配方查看完整目录。",8,26);
+        r("dev_landing_0","半砖平收起落架","dev_landing",sen(10, 5, 4),"radaraddon:landing_gear_flat",1,60);
+        r("dev_landing_1","主起落架","dev_landing",sen(10, 5, 4),"radaraddon:landing_gear_main",1,60);
+        r("dev_landing_2","大轮主起落架","dev_landing",sen(10, 5, 4),"radaraddon:landing_gear_main_big",1,60);
+        r("dev_landing_3","前起落架","dev_landing",sen(10, 5, 4),"radaraddon:landing_gear_nose",1,60);
+        r("dev_landing_4","大轮前起落架","dev_landing",sen(10, 5, 4),"radaraddon:landing_gear_nose_big",1,60);
+        r("dev_landing_5","重型侧边多轮起落架","dev_landing",sen(10, 5, 4),"radaraddon:landing_gear_pod",1,60);
+        r("dev_landing_6","尾轮","dev_landing",sen(10, 5, 4),"radaraddon:landing_gear_tail",1,60);
+        r("dev_landing_7","大轮尾轮","dev_landing",sen(10, 5, 4),"radaraddon:landing_gear_tail_big",1,60);
+        r("dev_landing_8","重型串列双轮主起落架","dev_landing",sen(10, 5, 4),"radaraddon:landing_gear_tandem",1,60);
+        n("dev_recovery","减速回收","vehicle",List.of("dev_landing"),56,36,1500,0,NONE,
+                "dev_recovery_0","radaraddon:retro_chute","工厂新增 5 项产品，点击配方查看完整目录。",12,27);
+        r("dev_recovery_0","火箭反推伞包","dev_recovery",gold(16, 8, 3),"radaraddon:retro_chute",1,135);
+        r("dev_recovery_1","战斗机减速伞舱","dev_recovery",gold(16, 8, 3),"radaraddon:drag_chute",1,135);
+        r("dev_recovery_2","双减速伞舱","dev_recovery",gold(16, 8, 3),"radaraddon:twin_drag_chute",1,135);
+        r("dev_recovery_3","尾钩","dev_recovery",gold(16, 8, 3),"radaraddon:tailhook",1,135);
+        r("dev_recovery_4","菲涅尔着舰透镜","dev_recovery",gold(16, 8, 3),"radaraddon:landing_lens",1,135);
+        n("dev_heli","旋翼工程","vehicle",List.of("ind_tools"),56,36,1500,0,NONE,
+                "dev_heli_0","radaraddon:heli_rotor","工厂新增 11 项产品，点击配方查看完整目录。",12,28);
+        r("dev_heli_0","主旋翼（2桨）","dev_heli",gold(16, 8, 3),"radaraddon:heli_rotor",1,135);
+        r("dev_heli_1","主旋翼（3桨）","dev_heli",gold(16, 8, 3),"radaraddon:heli_rotor_3_blade",1,135);
+        r("dev_heli_2","主旋翼（4桨）","dev_heli",gold(16, 8, 3),"radaraddon:heli_rotor_4_blade",1,135);
+        r("dev_heli_3","主旋翼（5桨）","dev_heli",gold(16, 8, 3),"radaraddon:heli_rotor_5_blade",1,135);
+        r("dev_heli_4","主旋翼（6桨）","dev_heli",gold(16, 8, 3),"radaraddon:heli_rotor_6_blade",1,135);
+        r("dev_heli_5","大型主旋翼（2桨）","dev_heli",gold(16, 8, 3),"radaraddon:large_heli_rotor",1,135);
+        r("dev_heli_6","大型主旋翼（3桨）","dev_heli",gold(16, 8, 3),"radaraddon:large_heli_rotor_3_blade",1,135);
+        r("dev_heli_7","大型主旋翼（4桨）","dev_heli",gold(16, 8, 3),"radaraddon:large_heli_rotor_4_blade",1,135);
+        r("dev_heli_8","大型主旋翼（5桨）","dev_heli",gold(16, 8, 3),"radaraddon:large_heli_rotor_5_blade",1,135);
+        r("dev_heli_9","大型主旋翼（6桨）","dev_heli",gold(16, 8, 3),"radaraddon:large_heli_rotor_6_blade",1,135);
+        r("dev_heli_10","尾桨","dev_heli",gold(16, 8, 3),"radaraddon:tail_rotor",1,135);
+        n("dev_ship","船舶操控","vehicle",List.of("ind_tools"),28,18,600,0,NONE,
+                "dev_ship_0","radaraddon:airc_pump","工厂新增 5 项产品，点击配方查看完整目录。",8,29);
+        r("dev_ship_0","舱底泵","dev_ship",sen(10, 5, 4),"radaraddon:airc_pump",1,60);
+        r("dev_ship_1","舵机","dev_ship",sen(10, 5, 4),"radaraddon:steering_gear",1,60);
+        r("dev_ship_2","车钟","dev_ship",sen(10, 5, 4),"radaraddon:engine_telegraph",1,60);
+        r("dev_ship_3","潜艇深度控制器","dev_ship",sen(10, 5, 4),"radaraddon:submersible_controller",1,60);
+        r("dev_ship_4","悬停转向器","dev_ship",sen(10, 5, 4),"radaraddon:hover_yaw",1,60);
+        n("dev_deck","甲板调度","vehicle",List.of("dev_ship"),56,36,1500,0,NONE,
+                "dev_deck_0","radaraddon:arrest_sheave","工厂新增 3 项产品，点击配方查看完整目录。",12,30);
+        r("dev_deck_0","阻拦索滑轮座（阻拦机）","dev_deck",gold(16, 8, 3),"radaraddon:arrest_sheave",1,135);
+        r("dev_deck_1","电磁弹射轨道","dev_deck",gold(16, 8, 3),"radaraddon:emals_track",1,135);
+        r("dev_deck_2","电磁弹射控制台","dev_deck",gold(16, 8, 3),"radaraddon:emals_controller",1,135);
+        n("dev_quad","模块飞行器","vehicle",List.of("ind_tools"),56,36,1500,0,NONE,
+                "dev_quad_0","radaraddon:quad_modular_charge","工厂新增 7 项产品，点击配方查看完整目录。",12,31);
+        r("dev_quad_0","四联装模块化导弹 · 装药段","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_charge",1,135);
+        r("dev_quad_1","四联装模块化导弹 · 集束弹头","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_cluster",1,135);
+        r("dev_quad_2","四联装模块化导弹 · 发动机","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_engine",1,135);
+        r("dev_quad_3","四联装模块化导弹 · 拼接框","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_frame",1,135);
+        r("dev_quad_4","四联装模块化导弹 · 燃料段","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_fuel",1,135);
+        r("dev_quad_5","四联装模块化导弹 · GPS 制导段","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_gps",1,135);
+        r("dev_quad_6","四联装模块化导弹 · 高爆弹头","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_he",1,135);
+        n("dev_scan","机载扫描","radar",List.of("radar_airborne"),56,36,1500,0,NONE,
+                "dev_scan_0","radaraddon:sapfir_23","工厂新增 3 项产品，点击配方查看完整目录。",12,32);
+        r("dev_scan_0","机载雷达","dev_scan",gold(16, 8, 3),"radaraddon:sapfir_23",1,135);
+        r("dev_scan_1","倒卡雷达","dev_scan",gold(16, 8, 3),"radaraddon:n001",1,135);
+        r("dev_scan_2","机械扫描雷达","dev_scan",gold(16, 8, 3),"radaraddon:zhuk_me",1,135);
+        n("dev_array","先进阵列","radar",List.of("radar_aesa"),96,64,3600,0,NONE,
+                "dev_array_0","radaraddon:n011m_bars","工厂新增 3 项产品，点击配方查看完整目录。",16,33);
+        r("dev_array_0","无源相控阵雷达","dev_array",diaRed(24, 12, 1),"radaraddon:n011m_bars",1,240);
+        r("dev_array_1","高性能无源相控阵雷达","dev_array",diaRed(24, 12, 1),"radaraddon:n035_irbis",1,240);
+        r("dev_array_2","有源相控阵雷达","dev_array",diaRed(24, 12, 1),"radaraddon:n036_byelka",1,240);
+        n("dev_counter","机载对抗","ecm",List.of("ecm_rwr"),56,36,1500,0,NONE,
+                "dev_counter_0","radaraddon:heli_ircm_pod","工厂新增 5 项产品，点击配方查看完整目录。",12,34);
+        r("dev_counter_0","球头吊舱（外观）","dev_counter",gold(16, 8, 3),"radaraddon:heli_ircm_pod",1,135);
+        r("dev_counter_1","翼尖吊舱（左，外观）","dev_counter",gold(16, 8, 3),"radaraddon:heli_ircm_wingtip_left",1,135);
+        r("dev_counter_2","翼尖吊舱（右，外观）","dev_counter",gold(16, 8, 3),"radaraddon:heli_ircm_wingtip_right",1,135);
+        r("dev_counter_3","电子战吊舱","dev_counter",gold(16, 8, 3),"radaraddon:ew_pod",1,135);
+        r("dev_counter_4","地面干扰站","dev_counter",gold(16, 8, 3),"radaraddon:ground_ew",1,135);
+        n("dev_defence","末端防御","ecm",List.of("ecm_ciws"),96,64,3600,0,NONE,
+                "dev_defence_0","radaraddon:searam","工厂新增 2 项产品，点击配方查看完整目录。",16,35);
+        r("dev_defence_0","海拉姆近程反导系统","dev_defence",diaRed(24, 12, 1),"radaraddon:searam",1,240);
+        r("dev_defence_1","小型光束近防塔","dev_defence",diaRed(24, 12, 1),"radaraddon:beam_pd",1,240);
+        n("dev_naval","舰载装备","missile",List.of("msl_vls"),56,36,1500,0,NONE,
+                "dev_naval_0","radaraddon:rgm84_rack","工厂新增 12 项产品，点击配方查看完整目录。",12,36);
+        r("dev_naval_0","通用挂架（中型反舰导弹）","dev_naval",gold(16, 8, 3),"radaraddon:rgm84_rack",1,135);
+        r("dev_naval_1","重型反舰飞弹轨架","dev_naval",gold(16, 8, 3),"radaraddon:p15_rack",1,135);
+        r("dev_naval_2","重型反舰飞弹箱式发射器","dev_naval",gold(16, 8, 3),"radaraddon:p15_launcher",1,135);
+        r("dev_naval_3","中型舰空导弹单元","dev_naval",gold(16, 8, 3),"radaraddon:mk41_essm_cell",1,135);
+        r("dev_naval_4","中型舰空导弹八单元垂发","dev_naval",gold(16, 8, 3),"radaraddon:mk41_essm_vls",1,135);
+        r("dev_naval_5","重型舰空导弹单元","dev_naval",gold(16, 8, 3),"radaraddon:mk41_sm6_cell",1,135);
+        r("dev_naval_6","重型舰空导弹八单元垂发","dev_naval",gold(16, 8, 3),"radaraddon:mk41_sm6_vls",1,135);
+        r("dev_naval_7","海麻雀四联装发射箱","dev_naval",gold(16, 8, 3),"radaraddon:sea_sparrow_quad",1,135);
+        r("dev_naval_8","中型反舰导弹","dev_naval",gold(16, 8, 3),"radaraddon:rgm84_harpoon",1,135);
+        r("dev_naval_9","重型反舰飞弹","dev_naval",gold(16, 8, 3),"radaraddon:p15_termit",1,135);
+        r("dev_naval_10","中型舰空导弹","dev_naval",gold(16, 8, 3),"radaraddon:rim162_essm",1,135);
+        r("dev_naval_11","中型反导导弹（海麻雀）","dev_naval",gold(16, 8, 3),"radaraddon:rim7_sea_sparrow",1,135);
+        n("dev_ocean","远洋装备","missile",List.of("dev_naval"),96,64,3600,0,NONE,
+                "dev_ocean_0","radaraddon:p800_canister","工厂新增 6 项产品，点击配方查看完整目录。",16,37);
+        r("dev_ocean_0","重型反舰导弹发射筒","dev_ocean",diaRed(24, 12, 1),"radaraddon:p800_canister",1,240);
+        r("dev_ocean_1","重型反舰导弹双联发射器","dev_ocean",diaRed(24, 12, 1),"radaraddon:p800_twin_launcher",1,240);
+        r("dev_ocean_2","3S14 八单元垂直发射系统","dev_ocean",diaRed(24, 12, 1),"radaraddon:3s14_vls",1,240);
+        r("dev_ocean_3","重型舰空导弹发射筒","dev_ocean",diaRed(24, 12, 1),"radaraddon:sm6_canister",1,240);
+        r("dev_ocean_4","重型反舰导弹","dev_ocean",diaRed(24, 12, 1),"radaraddon:p800_oniks",1,240);
+        r("dev_ocean_5","重型舰空导弹","dev_ocean",diaRed(24, 12, 1),"radaraddon:sm6_standard",1,240);
+        n("dev_tactical","战术装备","missile",List.of("msl_agm"),56,36,1500,0,NONE,
+                "dev_tactical_0","radaraddon:spike_nlos_box","工厂新增 9 项产品，点击配方查看完整目录。",12,38);
+        r("dev_tactical_0","轻型光学飞弹发射箱","dev_tactical",gold(16, 8, 3),"radaraddon:spike_nlos_box",1,135);
+        r("dev_tactical_1","轻型光学飞弹双联架","dev_tactical",gold(16, 8, 3),"radaraddon:spike_nlos_twin",1,135);
+        r("dev_tactical_2","通用挂架（KH38MT）","dev_tactical",gold(16, 8, 3),"radaraddon:kh38mt_rack",1,135);
+        r("dev_tactical_3","APU-6 六联装发射架（旋风）","dev_tactical",gold(16, 8, 3),"radaraddon:vikhr_apu6",1,135);
+        r("dev_tactical_4","O-25 单管火箭发射筒","dev_tactical",gold(16, 8, 3),"radaraddon:o25_launcher",1,135);
+        r("dev_tactical_5","轻型光学制导飞弹","dev_tactical",gold(16, 8, 3),"radaraddon:spike_nlos",1,135);
+        r("dev_tactical_6","KH38MT","dev_tactical",gold(16, 8, 3),"radaraddon:kh38mt",1,135);
+        r("dev_tactical_7","旋风 激光反坦克导弹","dev_tactical",gold(16, 8, 3),"radaraddon:vikhr",1,135);
+        r("dev_tactical_8","S-25-O 重型航空火箭弹","dev_tactical",gold(16, 8, 3),"radaraddon:s25o",1,135);
+        n("dev_air","先进空战","missile",List.of("msl_arh"),96,64,3600,0,NONE,
+                "dev_air_0","radaraddon:aim54c_rack","工厂新增 6 项产品，点击配方查看完整目录。",16,39);
+        r("dev_air_0","通用挂架（重型远距离空空导弹）","dev_air",diaRed(24, 12, 1),"radaraddon:aim54c_rack",1,240);
+        r("dev_air_1","通用挂架（中型远距离空空导弹）","dev_air",diaRed(24, 12, 1),"radaraddon:aim260a_rack",1,240);
+        r("dev_air_2","通用挂架（重型远距离空空导弹2型）","dev_air",diaRed(24, 12, 1),"radaraddon:r37m_rack",1,240);
+        r("dev_air_3","重型远距离空空导弹","dev_air",diaRed(24, 12, 1),"radaraddon:aim54c",1,240);
+        r("dev_air_4","中型远距离空空导弹","dev_air",diaRed(24, 12, 1),"radaraddon:aim260a",1,240);
+        r("dev_air_5","重型远距离空空导弹2型","dev_air",diaRed(24, 12, 1),"radaraddon:r37m",1,240);
+        n("dev_strike","远程装备","missile",List.of("msl_cruise"),96,64,3600,0,NONE,
+                "dev_strike_0","radaraddon:kh35u_rack","工厂新增 6 项产品，点击配方查看完整目录。",16,40);
+        r("dev_strike_0","通用挂架（Kh-35U 反舰导弹）","dev_strike",diaRed(24, 12, 1),"radaraddon:kh35u_rack",1,240);
+        r("dev_strike_1","通用挂架（Kh-32 超音速反舰导弹）","dev_strike",diaRed(24, 12, 1),"radaraddon:kh32_rack",1,240);
+        r("dev_strike_2","通用挂架（空射中型反舰导弹）","dev_strike",diaRed(24, 12, 1),"radaraddon:air_medium_antiship_rack",1,240);
+        r("dev_strike_3","Kh-35U 亚音速反舰导弹","dev_strike",diaRed(24, 12, 1),"radaraddon:kh35u",1,240);
+        r("dev_strike_4","Kh-32 超音速反舰导弹","dev_strike",diaRed(24, 12, 1),"radaraddon:kh32",1,240);
+        r("dev_strike_5","空射中型反舰导弹","dev_strike",diaRed(24, 12, 1),"radaraddon:air_medium_antiship",1,240);
+        n("dev_special","特种装备","missile",List.of("msl_arm"),96,64,3600,0,NONE,
+                "dev_special_0","radaraddon:ld10_rack","工厂新增 6 项产品，点击配方查看完整目录。",16,41);
+        r("dev_special_0","通用挂架（轻型反辐射导弹）","dev_special",diaRed(24, 12, 1),"radaraddon:ld10_rack",1,240);
+        r("dev_special_1","通用挂架（重型反辐射导弹）","dev_special",diaRed(24, 12, 1),"radaraddon:kh58_rack",1,240);
+        r("dev_special_2","通用挂架（重型高速反辐射导弹）","dev_special",diaRed(24, 12, 1),"radaraddon:kh31p_rack",1,240);
+        r("dev_special_3","轻型反辐射导弹","dev_special",diaRed(24, 12, 1),"radaraddon:ld10",1,240);
+        r("dev_special_4","重型反辐射导弹","dev_special",diaRed(24, 12, 1),"radaraddon:kh58",1,240);
+        r("dev_special_5","重型高速反辐射导弹","dev_special",diaRed(24, 12, 1),"radaraddon:kh31p",1,240);
+        n("dev_sam","区域防空","missile",List.of("msl_vls"),96,64,3600,0,NONE,
+                "dev_sam_0","radaraddon:s400_quad_40n6","工厂新增 14 项产品，点击配方查看完整目录。",16,42);
+        r("dev_sam_0","S-400 40N6 四联装发射架","dev_sam",diaRed(24, 12, 1),"radaraddon:s400_quad_40n6",1,240);
+        r("dev_sam_1","S-400 48N6 四联装发射架","dev_sam",diaRed(24, 12, 1),"radaraddon:s400_quad_48n6",1,240);
+        r("dev_sam_2","S-400 40N6 单筒发射架","dev_sam",diaRed(24, 12, 1),"radaraddon:s400_single_40n6",1,240);
+        r("dev_sam_3","S-400 48N6 单筒发射架","dev_sam",diaRed(24, 12, 1),"radaraddon:s400_single_48n6",1,240);
+        r("dev_sam_4","S-400 9M96E2 单筒发射架","dev_sam",diaRed(24, 12, 1),"radaraddon:s400_single_9m96e2",1,240);
+        r("dev_sam_5","爱国者 PAC-2 四联装发射架","dev_sam",diaRed(24, 12, 1),"radaraddon:patriot_launcher_pac2",1,240);
+        r("dev_sam_6","爱国者 PAC-3 MSE 十二联装发射架","dev_sam",diaRed(24, 12, 1),"radaraddon:patriot_launcher_pac3_mse",1,240);
+        r("dev_sam_7","爱国者 PAC-2 单筒发射架","dev_sam",diaRed(24, 12, 1),"radaraddon:patriot_single_pac2",1,240);
+        r("dev_sam_8","爱国者 PAC-3 MSE 单筒发射架","dev_sam",diaRed(24, 12, 1),"radaraddon:patriot_single_pac3_mse",1,240);
+        r("dev_sam_9","S-400 40N6 远程防空导弹","dev_sam",diaRed(24, 12, 1),"radaraddon:s400_40n6",1,240);
+        r("dev_sam_10","S-400 48N6 防空导弹","dev_sam",diaRed(24, 12, 1),"radaraddon:s400_48n6",1,240);
+        r("dev_sam_11","S-400 9M96E2 防空导弹","dev_sam",diaRed(24, 12, 1),"radaraddon:s400_9m96e2",1,240);
+        r("dev_sam_12","爱国者 PAC-2 防空导弹","dev_sam",diaRed(24, 12, 1),"radaraddon:patriot_pac2",1,240);
+        r("dev_sam_13","爱国者 PAC-3 MSE 防空导弹","dev_sam",diaRed(24, 12, 1),"radaraddon:patriot_pac3_mse",1,240);
+        n("dev_rack","航空挂载","bomb",List.of("bmb_he"),28,18,600,0,NONE,
+                "dev_rack_0","radaraddon:norden_bombsight","工厂新增 7 项产品，点击配方查看完整目录。",8,43);
+        r("dev_rack_0","诺顿投弹瞄准器","dev_rack",sen(10, 5, 4),"radaraddon:norden_bombsight",1,60);
+        r("dev_rack_1","航弹挂架","dev_rack",sen(10, 5, 4),"radaraddon:kg_bomb_rack",1,60);
+        r("dev_rack_2","大型六发弹舱（110/240/540/870K","dev_rack",sen(10, 5, 4),"radaraddon:kg110_bomb_bay",1,60);
+        r("dev_rack_3","110KG 航弹","dev_rack",sen(10, 5, 4),"radaraddon:kg110_bomb",1,60);
+        r("dev_rack_4","240KG 航弹","dev_rack",sen(10, 5, 4),"radaraddon:kg240_bomb",1,60);
+        r("dev_rack_5","540KG 航弹","dev_rack",sen(10, 5, 4),"radaraddon:kg540_bomb",1,60);
+        r("dev_rack_6","870KG 航弹","dev_rack",sen(10, 5, 4),"radaraddon:kg870_bomb",1,60);
+        n("dev_payload","特种挂载","bomb",List.of("bmb_cluster"),56,36,1500,0,NONE,
+                "dev_payload_0","radaraddon:fire250_bomb","工厂新增 6 项产品，点击配方查看完整目录。",12,44);
+        r("dev_payload_0","250KG 燃烧航弹","dev_payload",gold(16, 8, 3),"radaraddon:fire250_bomb",1,135);
+        r("dev_payload_1","500KG 燃烧航弹","dev_payload",gold(16, 8, 3),"radaraddon:fire500_bomb",1,135);
+        r("dev_payload_2","1000KG 燃烧航弹","dev_payload",gold(16, 8, 3),"radaraddon:fire1000_bomb",1,135);
+        r("dev_payload_3","250KG 常规集束航弹","dev_payload",gold(16, 8, 3),"radaraddon:cluster250_bomb",1,135);
+        r("dev_payload_4","500KG 常规集束航弹","dev_payload",gold(16, 8, 3),"radaraddon:cluster500_bomb",1,135);
+        r("dev_payload_5","1000KG 常规集束航弹","dev_payload",gold(16, 8, 3),"radaraddon:cluster1000_bomb",1,135);
+        n("dev_large","重型挂载","bomb",List.of("bmb_glide"),96,64,3600,0,NONE,
+                "dev_large_0","radaraddon:fab3000","工厂新增 5 项产品，点击配方查看完整目录。",16,45);
+        r("dev_large_0","FAB-3000 M54 航弹","dev_large",diaRed(24, 12, 1),"radaraddon:fab3000",1,240);
+        r("dev_large_1","FAB-9000 M54 航弹","dev_large",diaRed(24, 12, 1),"radaraddon:fab9000",1,240);
+        r("dev_large_2","GBU-57A/B 巨型钻地弹","dev_large",diaRed(24, 12, 1),"radaraddon:gbu57",1,240);
+        r("dev_large_3","FAB-3000 UMPK 滑翔炸弹","dev_large",diaRed(24, 12, 1),"radaraddon:fab3000_umpk",1,240);
+        r("dev_large_4","FAB-9000 UMPK 滑翔炸弹","dev_large",diaRed(24, 12, 1),"radaraddon:fab9000_umpk",1,240);
+        n("dev_marine","海上布设","bomb",List.of("bmb_mine"),56,36,1500,0,NONE,
+                "dev_marine_0","radaraddon:mk62_rack","工厂新增 3 项产品，点击配方查看完整目录。",12,46);
+        r("dev_marine_0","通用挂架（空投水雷）","dev_marine",gold(16, 8, 3),"radaraddon:mk62_rack",1,135);
+        r("dev_marine_1","空投水雷","dev_marine",gold(16, 8, 3),"radaraddon:mk62_quickstrike",1,135);
+        r("dev_marine_2","触发式水雷","dev_marine",gold(16, 8, 3),"radaraddon:ww2_contact_mine",1,135);
     }
 
     private static void radarMain() {

@@ -15,6 +15,7 @@ import com.yourname.radaraddon.company.strike.StrikeScoring;
 import com.yourname.radaraddon.company.strike.StrikeTarget;
 import com.yourname.radaraddon.company.tech.TechCatalog;
 import com.yourname.radaraddon.company.tech.ResearchStages;
+import com.yourname.radaraddon.company.tech.ResearchLayout;
 import com.yourname.radaraddon.company.tech.TechSnapshot;
 import com.yourname.radaraddon.compat.taov.TaovFactionBridge;
 import com.yourname.radaraddon.economy.CommodityIds;
@@ -60,7 +61,7 @@ public class CompanyHallScreen extends Screen {
     private ResearchStages phases=new ResearchStages(java.util.Map.of(),id->false);
     private final List<TechSnapshot.NodeView> studies=new java.util.ArrayList<>();
     private int studyStage=-1,studyScroll;
-    private boolean classicTree;
+    private boolean treeView;
     private int techPanX;
     private int techPanY;
     private float techZoom = 1f;
@@ -112,6 +113,7 @@ public class CompanyHallScreen extends Screen {
         this.tech = s == null ? new TechSnapshot() : s;
         this.tech.installClientCatalog();
         updateResearch();
+        rebuildTree();
         if (tech.node(selectedNodeId) == null && !tech.nodes.isEmpty()) {
             selectedNodeId = tech.nodes.get(0).id;
         }
@@ -169,6 +171,7 @@ public class CompanyHallScreen extends Screen {
         if (openAt == 0L) openAt = System.currentTimeMillis();
         layout();
         petting=false;
+        centerTree=true;
         clearWidgets();
 
         int pitch = (height - 34) / 8;
@@ -201,7 +204,7 @@ public class CompanyHallScreen extends Screen {
 
     private void setTab(Tab t) {
         tab = t;
-        if(t==Tab.TECH && !classicTree && phases.enabled) browseStage(phases.current);
+        if(t==Tab.TECH && !treeView && phases.enabled) browseStage(phases.current);
         if (t == Tab.TECH || t == Tab.FACTORY) {
             RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.REFRESH, ""));
         }
@@ -240,8 +243,9 @@ public class CompanyHallScreen extends Screen {
         int x = panelX + 10;
         if (tab == Tab.TECH) {
             addRenderableWidget(new RadarGuiTheme.StyledButton(x+244,y,Math.min(66,panelW-256),16,
-                    Component.literal(classicTree ? "阶段" : "树图"),b->{
-                        classicTree=!classicTree;
+                    Component.literal(treeView ? "阶段" : "树图"),b->{
+                        treeView=!treeView;
+                        rebuildTree();
                         studyStage=phases.stage(selectedNodeId);
                         filterStudy();
                         studyScroll=Math.max(0,studies.indexOf(tech.node(selectedNodeId)));
@@ -707,216 +711,240 @@ public class CompanyHallScreen extends Screen {
     private void renderTech(GuiGraphics g, int contentTop, int contentBot, int mx, int my) {
         var selected=tech.node(selectedNodeId);
         boolean can=selected!=null && selected.unlocked && !selected.complete
-                && (classicTree || phases.stage(selected.id)==studyStage);
+                && (treeView || phases.stage(selected.id)==studyStage);
         btnFund.active=can && selected.cheque<selected.chequeNeed;
         btnFundRp.active=can && selected.rp<selected.rpNeed;
         btnFundItems.active=can && selected.mat<selected.matNeed;
-        if(!classicTree) {
+        if(!treeView) {
             renderStudies(g,contentTop,contentBot,mx,my);
             return;
         }
-        int gridBot = techGridBot(contentBot);
-        clampTechPan();
-        RadarGuiTheme.drawTnoGrid(g, panelX + 6, contentTop + 2, panelW - 12, gridBot - contentTop - 4,
-                -techPanX, -techPanY);
-        g.enableScissor(panelX + 6, contentTop + 2, panelX + panelW - 6, gridBot);
-
-        for (TechCatalog.Node n : TechCatalog.nodes().values()) {
-            for (String pre : n.prereqs()) {
-                if (TechCatalog.node(pre) != null) linkNodes(g, pre, n.id(), contentTop);
-            }
-        }
-
-        String hoverId = null;
-        for (TechCatalog.Node n : TechCatalog.nodes().values()) {
-            int[] b = nodeBox(n.id(), contentTop);
-            paintNode(g, n.id(), b[0], b[1], b[2], b[3]);
-            if (mx >= b[0] && mx <= b[0] + b[2] && my >= b[1] && my <= b[1] + b[3] + 11
-                    && my < gridBot && mx > panelX + 6 && mx < panelX + panelW - 6) {
-                hoverId = n.id();
-            }
-        }
-        drawRowLabels(g, contentTop, gridBot);
-        g.disableScissor();
-
-        int detailY = contentBot - 62;
-        RadarGuiTheme.drawTnoNode(g, panelX + 8, detailY, panelW - 16, 58, false, false, false, false, 0f);
-        TechCatalog.Node def = TechCatalog.node(selectedNodeId);
-        TechSnapshot.NodeView nv = tech.node(selectedNodeId);
-        blitTechIcon(g, selectedNodeId, panelX + 16, detailY + 10, 2.2f);
-        String title = def == null ? selectedNodeId : def.name();
-        g.drawString(font, title, panelX + 56, detailY + 6, RadarGuiTheme.C_TNO, false);
-        int chequeNeed = def == null ? 1 : Math.max(0, def.chequeNeed());
-        int rpNeed = def == null ? 1 : Math.max(0, def.rpNeed());
-        int timeNeed = def == null ? 1 : Math.max(1, def.timeNeed());
-        int matNeed = def == null ? 0 : def.extraMatTotal();
-        int questNeed = def == null ? 0 : def.questNeed();
-        int cheque = nv == null ? 0 : nv.cheque;
-        int rp = nv == null ? 0 : nv.rp;
-        int time = nv == null ? 0 : nv.time;
-        int quest = nv == null ? 0 : nv.quest;
-        int mat = nv == null ? 0 : nv.mat;
-        int barW = Math.min(130, Math.max(70, panelW / 4));
-        RadarGuiTheme.drawLabeledBar(g, font, "券", panelX + 56, detailY + 18, barW,
-                chequeNeed <= 0 ? 1f : cheque / (float) chequeNeed, RadarGuiTheme.C_AMBER,
-                cheque + "/" + chequeNeed, RadarGuiTheme.C_TEXT);
-        RadarGuiTheme.drawLabeledBar(g, font, "点", panelX + 56, detailY + 30, barW,
-                rpNeed <= 0 ? 1f : rp / (float) rpNeed, RadarGuiTheme.C_TNO,
-                rp + "/" + rpNeed, RadarGuiTheme.C_TEXT);
-        int remain = Math.max(0, timeNeed - time);
-        boolean funded = cheque > 0 || rp > 0 || mat > 0;
-        RadarGuiTheme.drawLabeledBar(g, font, "时", panelX + 56 + barW + 60, detailY + 18, barW,
-                funded ? time / (float) timeNeed : 0f, RadarGuiTheme.C_GREEN,
-                funded
-                        ? TechCatalog.formatSec(time) + "/" + TechCatalog.formatSec(timeNeed)
-                        + (remain > 0 ? " 剩" + TechCatalog.formatSec(remain) : "")
-                        : "需 " + TechCatalog.formatSec(timeNeed),
-                RadarGuiTheme.C_TEXT);
-        if (matNeed > 0) {
-            RadarGuiTheme.drawLabeledBar(g, font, "料", panelX + 56 + barW + 60, detailY + 30, barW,
-                    mat / (float) matNeed, RadarGuiTheme.C_GREEN, mat + "/" + matNeed, RadarGuiTheme.C_TEXT);
-        } else if (questNeed > 0) {
-            RadarGuiTheme.drawLabeledBar(g, font, "任", panelX + 56 + barW + 60, detailY + 30, barW,
-                    quest / (float) questNeed, RadarGuiTheme.C_GREEN, quest + "/" + questNeed, RadarGuiTheme.C_TEXT);
-        }
-        String blurb = def == null || def.blurb().isBlank() ? questLine(def, tech.questFor(selectedNodeId)) : def.blurb();
-        int maxChars = Math.max(28, (panelW - 80) / 6);
-        g.drawString(font, clip(blurb, maxChars),
-                panelX + 56, detailY + 44, RadarGuiTheme.C_MUTED, false);
-
-        if (hoverId != null) {
-            TechCatalog.Node hd = TechCatalog.node(hoverId);
-            TechSnapshot.NodeView hv = tech.node(hoverId);
-            String st = hv != null && hv.complete ? "已研发" : (hv != null && hv.unlocked ? "可研究" : "未解锁");
-            String product = hd == null || hd.iconId().isBlank() ? "无指定产品" : "产品 " + itemZh(hd.iconId());
-            RadarGuiTheme.drawTnoTooltip(g, font, mx, my, width, height,
-                    (hd == null ? hoverId : hd.name()) + "  " + st,
-                    new String[]{
-                            hd == null || hd.blurb().isBlank() ? "" : hd.blurb(),
-                            "绿宝石券 " + (hv == null ? 0 : hv.cheque) + "/" + (hd == null ? 0 : hd.chequeNeed()),
-                            "研发点 " + (hv == null ? 0 : hv.rp) + "/" + (hd == null ? 0 : hd.rpNeed()),
-                            "时间 " + TechCatalog.formatSec(hv == null ? 0 : hv.time)
-                                    + "/" + TechCatalog.formatSec(hd == null ? 0 : hd.timeNeed()),
-                            hd != null && hd.extraMatTotal() > 0 ? "物品材料 " + (hv == null ? 0 : hv.mat) + "/" + hd.extraMatTotal() : "",
-                            product
-                    },
-                    hd == null ? "" : hd.media());
-        }
+        renderTree(g,mx,my);
     }
 
-    private int techGridBot(int contentBot) {
-        return contentBot - 66;
+    private final java.util.List<String> branches=new java.util.ArrayList<>();
+    private ResearchLayout diagram;
+    private String branch="";
+    private boolean centerTree=true;
+    private static final int PITCH=128, ROW=46, CARD=104, HIGH=32;
+
+    private static String branchName(String s) {
+        return switch(s) {
+            case "industry" -> "工业";
+            case "field" -> "工具";
+            case "vehicle" -> "载具";
+            case "radar" -> "雷达";
+            case "ecm" -> "电子战";
+            case "missile" -> "导弹";
+            case "bomb" -> "航弹";
+            default -> "扩展";
+        };
     }
 
-    private int techNodeStepX() {
-        return Math.max(28, Math.round(68 * techZoom));
-    }
-
-    private int techNodeStepY() {
-        return Math.max(26, Math.round(62 * techZoom));
-    }
-
-    private int techLabelW() {
-        return 30;
-    }
-
-    private void drawRowLabels(GuiGraphics g, int contentTop, int gridBot) {
-        int minRow = Integer.MAX_VALUE;
-        int maxRow = Integer.MIN_VALUE;
-        for (TechCatalog.Node n : TechCatalog.nodes().values()) {
-            minRow = Math.min(minRow, n.row());
-            maxRow = Math.max(maxRow, n.row());
+    private void rebuildTree() {
+        branches.clear();
+        for (var n:tech.nodes) {
+            String group=branchName(n.branch);
+            if(!branches.contains(group)) branches.add(group);
         }
-        if (minRow == Integer.MAX_VALUE) return;
-        for (int row = minRow; row <= maxRow; row++) {
-            int y = contentTop + 8 + row * techNodeStepY() + techPanY + 14;
-            if (y + 8 < contentTop + 2 || y > gridBot - 4) continue;
-            String lab = rowBranchLabel(row);
-            if (lab.isEmpty()) continue;
-            g.drawString(font, lab, panelX + 8, y, RadarGuiTheme.C_MUTED, false);
-        }
+        var selected=tech.node(selectedNodeId);
+        String next=selected==null ? "" : branchName(selected.branch);
+        if(!next.equals(branch)) centerTree=true;
+        branch=next;
+        var graph=new java.util.LinkedHashMap<String,List<String>>();
+        for(var n:tech.nodes) if(branchName(n.branch).equals(branch)) graph.put(n.id,n.prereqs);
+        diagram=new ResearchLayout(graph,phases);
     }
 
-    private static String rowBranchLabel(int row) {
-        int radar = 0;
-        int missile = 0;
-        int bomb = 0;
-        int ecm = 0;
-        for (TechCatalog.Node n : TechCatalog.nodes().values()) {
-            if (n.row() != row) continue;
-            String b = n.branch();
-            if ("industry".equals(b)) return "工业";
-            if ("missile".equals(b)) missile++;
-            else if ("bomb".equals(b)) bomb++;
-            else if ("ecm".equals(b)) ecm++;
-            else radar++;
-        }
-        int best = Math.max(Math.max(radar, missile), Math.max(bomb, ecm));
-        if (best <= 0) return "";
-        if (radar == best) return "雷达";
-        if (missile == best) return "导弹";
-        if (bomb == best) return "航弹";
-        return "电子战";
+    private void focusTree(String id) {
+        chooseStudy(id);
+        studyStage=phases.stage(id);
+        filterStudy();
+        rebuildTree();
+        centerTree=true;
     }
 
-    private int[] nodeBox(String id, int contentTop) {
-        TechCatalog.Node def = TechCatalog.node(id);
-        int w = Math.max(24, Math.round(52 * techZoom));
-        int h = Math.max(18, Math.round(40 * techZoom));
-        int ox = panelX + 12 + techLabelW();
-        int col = def == null ? 0 : def.col();
-        int row = def == null ? 0 : def.row();
-        int y = contentTop + 8 + row * techNodeStepY() + techPanY;
-        return new int[]{ox + col * techNodeStepX() + techPanX, y, w, h};
+    private int tabWidth() { return (panelW-16)/(branches.size()+1); }
+    private int treeTop() { return panelY+48; }
+    private int treeBottom() { return panelY+panelH-28-treeHFooter(); }
+    private int treeX() { return panelX+8; }
+    private int treeW() { return panelW-16; }
+    private int treeH() { return treeBottom()-treeTop(); }
+    private int mapX(String id) { return diagram.columns.get(id)*PITCH; }
+    private int mapY(String id) { return diagram.halfRows.get(id)*ROW/2; }
+
+    private static int constrain(int pan,int view,int extent) {
+        return extent+12<=view ? (view-extent)/2 : Mth.clamp(pan,view-extent-6,6);
     }
 
     private void clampTechPan() {
-        int lim = TechCatalog.LAYOUT_COORD_MAX * Math.max(techNodeStepX(), techNodeStepY());
-        techPanX = Mth.clamp(techPanX, -lim, lim);
-        techPanY = Mth.clamp(techPanY, -lim, lim);
+        if(diagram==null || diagram.columns.isEmpty()) return;
+        if(centerTree && diagram.columns.containsKey(selectedNodeId)) {
+            techPanX=Math.round(treeW()/2f-(mapX(selectedNodeId)+CARD/2)*techZoom);
+            techPanY=Math.round(treeH()/2f-(mapY(selectedNodeId)+HIGH/2)*techZoom);
+            centerTree=false;
+        }
+        techPanX=constrain(techPanX,treeW(),Math.round(((diagram.width-1)*PITCH+CARD)*techZoom));
+        techPanY=constrain(techPanY,treeH(),Math.round(((diagram.height-1)*ROW+HIGH)*techZoom));
     }
 
-    private void applyTechZoom(double mx, double my, double delta) {
-        if (delta == 0) return;
-        int contentTop = panelY + 26;
-        int ox = panelX + 12 + techLabelW();
-        int oldX = techNodeStepX();
-        int oldY = techNodeStepY();
-        float next = Mth.clamp(techZoom * (delta > 0 ? 1.12f : 1f / 1.12f), 0.35f, 2.2f);
-        if (Math.abs(next - techZoom) < 0.001f) return;
-        double wx = (mx - ox - techPanX) / (double) Math.max(1, oldX);
-        double wy = (my - contentTop - 8 - techPanY) / (double) Math.max(1, oldY);
-        techZoom = next;
-        techPanX = (int) Math.round(mx - ox - wx * techNodeStepX());
-        techPanY = (int) Math.round(my - (contentTop + 8) - wy * techNodeStepY());
+    private void applyTechZoom(double mx,double my,double delta) {
+        if (delta==0 || my<treeTop() || my>=treeBottom()) return;
+        float next=Mth.clamp(techZoom*(delta>0 ? 1.12f : 1/1.12f),.62f,1.65f);
+        double ratio=next/techZoom;
+        techPanX=(int)Math.round(mx-treeX()-(mx-treeX()-techPanX)*ratio);
+        techPanY=(int)Math.round(my-treeTop()-(my-treeTop()-techPanY)*ratio);
+        techZoom=next;
         clampTechPan();
     }
 
-    private void linkNodes(GuiGraphics g, String from, String to, int contentTop) {
-        int[] a = nodeBox(from, contentTop);
-        int[] b = nodeBox(to, contentTop);
-        int color = RadarGuiTheme.C_TNO_DIM;
-        RadarGuiTheme.drawOrthoLink(g,
-                a[0] + a[2] / 2, a[1] + a[3] / 2,
-                b[0] + b[2] / 2, b[1] + b[3] / 2, color);
+    private String treeHit(double mx,double my) {
+        if(mx<treeX() || mx>=treeX()+treeW() || my<treeTop() || my>=treeBottom()) return null;
+        double x=(mx-treeX()-techPanX)/techZoom, y=(my-treeTop()-techPanY)/techZoom;
+        for(String id:diagram.columns.keySet())
+            if(x>=mapX(id) && x<mapX(id)+CARD && y>=mapY(id) && y<mapY(id)+HIGH) return id;
+        return null;
     }
 
-    private void paintNode(GuiGraphics g, String id, int x, int y, int w, int h) {
-        TechSnapshot.NodeView nv = tech.node(id);
-        TechCatalog.Node def = TechCatalog.node(id);
-        boolean locked = nv == null || !nv.unlocked;
-        boolean owned = nv != null && nv.complete;
-        boolean building = nv != null && nv.unlocked && !nv.complete && (nv.cheque > 0 || nv.rp > 0 || nv.mat > 0);
-        boolean sel = id.equals(selectedNodeId);
-        float prog = 0f;
-        if (def != null && nv != null && def.timeNeed() > 0 && building) {
-            prog = nv.time / (float) def.timeNeed();
+    private void treeEdge(GuiGraphics g,String parent,String child,boolean lit) {
+        int x=mapX(parent)+CARD,y=mapY(parent)+HIGH/2;
+        int u=mapX(child),v=mapY(child)+HIGH/2;
+        if(u<=x) return;
+        int color=lit ? 0xff86ffc1 : 0xff31604f;
+        int join=x+10;
+        g.fill(x,y,join+1,y+1,color);
+        if(u-x>PITCH) {
+            // Route long links above intermediate cards, on a shared gutter.
+            int lane=-5;
+            g.fill(join,lane,join+1,y+1,color);
+            g.fill(join,lane,u-9,lane+1,color);
+            join=u-10;
+            y=lane;
         }
-        String name = def == null ? id : def.name();
-        RadarGuiTheme.drawTnoNode(g, x, y, w, h, sel, locked, owned, building, prog);
-        blitTechIcon(g, id, x + w / 2 - Math.max(6, (int) (16 * techZoom)),
-                y + h / 2 - Math.max(5, (int) (14 * techZoom)), Math.max(0.8f, 1.6f * techZoom));
-        g.drawString(font, clip(name, techZoom < 0.7f ? 4 : 6), x, y + h + 2, sel ? RadarGuiTheme.C_ACCENT : RadarGuiTheme.C_TEXT, false);
+        g.fill(join,Math.min(y,v),join+1,Math.max(y,v)+1,color);
+        g.fill(join,v,u,v+1,color);
+        g.fill(u-4,v-1,u-2,v+2,color);
+    }
+
+    private void renderTree(GuiGraphics g,int mx,int my) {
+        if(diagram==null) rebuildTree();
+        clampTechPan();
+        int x=treeX(), top=treeTop(), bot=treeBottom();
+        for(int i=0;i<=branches.size();i++) {
+            int a=x+i*tabWidth();
+            String name=i==branches.size() ? "定位" : branches.get(i);
+            boolean on=name.equals(branch);
+            boolean hover=mx>=a && mx<a+tabWidth() && my>=top-22 && my<top;
+            g.fill(a,top-22,a+tabWidth()-2,top-4,on ? 0xff226347 : hover ? 0xff194639 : 0xff0b2923);
+            if(on) g.fill(a,top-5,a+tabWidth()-2,top-3,MINT);
+            g.drawCenteredString(font,name,a+tabWidth()/2,top-17,on ? PALE : DIM);
+        }
+        g.enableScissor(x,top,x+treeW(),bot);
+        g.fill(x,top,x+treeW(),bot,0xff041511);
+        for(int a=x+Math.floorMod(techPanX,18);a<x+treeW();a+=18)
+            g.fill(a,top,a+1,bot,0xff0b271f);
+        for(int b=top+Math.floorMod(techPanY,18);b<bot;b+=18) g.fill(x,b,x+treeW(),b+1,0xff0b271f);
+        String hover=treeHit(mx,my), focus=hover==null ? selectedNodeId : hover;
+        g.pose().pushPose();
+        g.pose().translate(x+techPanX,top+techPanY,0);
+        g.pose().scale(techZoom,techZoom,1);
+        for(int pass=0;pass<2;pass++) for(String id:diagram.columns.keySet()) {
+            for(String pre:tech.node(id).prereqs) {
+                boolean lit=id.equals(focus)||pre.equals(focus);
+                if(diagram.columns.containsKey(pre) && lit==(pass==1)) treeEdge(g,pre,id,lit);
+            }
+        }
+        for(String id:diagram.columns.keySet()) {
+            var n=tech.node(id);
+            int a=mapX(id), b=mapY(id);
+            if((a+CARD)*techZoom+techPanX<0 || a*techZoom+techPanX>treeW()
+                    || (b+HIGH)*techZoom+techPanY<0 || b*techZoom+techPanY>treeH()) continue;
+            boolean selected=id.equals(selectedNodeId);
+            int tint=n.complete ? MINT : !n.unlocked ? 0xff73958d : phases.isCore(id) ? 0xffffcc76 : 0xff82dfff;
+            g.fill(a,b,a+CARD,b+HIGH,selected ? MINT : id.equals(hover) ? PALE : 0xff285145);
+            g.fill(a+1,b+1,a+CARD-1,b+HIGH-1,selected ? 0xff144d37 : n.unlocked ? 0xff0d2c25 : 0xff091c19);
+            g.fill(a,b,a+3,b+HIGH,tint);
+            blitTechIcon(g,id,a+6,b+7,1.1f);
+            label(g,n.name,a+28,b+5,CARD-31,n.unlocked ? PALE : DIM);
+            label(g,(phases.stage(id)+1)+(phases.isCore(id) ? " 核心 " : "  ")+statusOf(n),a+28,b+18,CARD-31,tint);
+            if(n.time>0 && n.timeNeed>0) g.fill(a,b+HIGH-2,a+Math.min(CARD,Math.round(CARD*n.time/(float)n.timeNeed)),b+HIGH,tint);
+        }
+        g.pose().popPose();
+        g.disableScissor();
+        var n=tech.node(selectedNodeId);
+        if(n==null) return;
+        var pre=missing(n);
+        if(pre==null && !n.prereqs.isEmpty()) pre=tech.node(n.prereqs.get(0));
+        int end=x+treeW();
+        g.fill(x,bot+2,end,bot+treeHFooter(),0xff0c2821);
+        label(g,n.name+"  /  "+statusOf(n),x+6,bot+7,treeW()-119,PALE);
+        var recipes=TechCatalog.recipesForTech(n.id);
+        if(!recipes.isEmpty()) {
+            g.fill(end-102,bot+5,end-3,bot+20,0xff18543e);
+            g.drawCenteredString(font,"工厂配方  "+recipes.size()+"  >",end-52,bot+8,MINT);
+        }
+        String info="券 "+n.cheque+"/"+n.chequeNeed+"   点 "+n.rp+"/"+n.rpNeed+"   剩余 "+TechCatalog.formatSec(Math.max(0,n.timeNeed-n.time));
+        if(n.matNeed>0) info+="   料 "+n.mat+"/"+n.matNeed;
+        if(n.questNeed>0) info+="   任务 "+n.quest+"/"+n.questNeed;
+        label(g,info,x+6,bot+21,treeW()-10,DIM);
+        label(g,pre==null ? "起始研究" : "前置  >  "+pre.name+"  ·  "+branchName(pre.branch),x+6,bot+33,treeW()-10,pre==null ? DIM : 0xffffd38c);
+        if(treeHFooter()>44) label(g,n.blurb,x+6,bot+46,treeW()-10,DIM);
+        if(hover!=null) {
+            var hn=tech.node(hover);
+            var lines=new java.util.ArrayList<String>();
+            lines.add(phases.title(phases.stage(hover))+"   "+statusOf(hn));
+            for(String id:hn.prereqs) if(tech.node(id)!=null) lines.add("前置 "+tech.node(id).name+" · "+statusOf(tech.node(id)));
+            for(var cost:hn.extraMats) lines.add(itemZh(cost.itemId())+" × "+cost.count());
+            if(hn.questNeed>0) lines.add(questLine(TechCatalog.node(hover),tech.questFor(hover)));
+            var list=TechCatalog.recipesForTech(hover);
+            for(int i=0;i<Math.min(4,list.size());i++) lines.add("· "+list.get(i).name());
+            if(list.size()>4) lines.add("共 "+list.size()+" 项，点击工厂配方查看");
+            RadarGuiTheme.drawTnoTooltip(g,font,mx,my,width,height,hn.name,lines.toArray(String[]::new),hn.media);
+        }
+    }
+
+    private int treeHFooter() { return panelH<215 ? 44 : 61; }
+
+    private boolean clickTree(double mx,double my) {
+        if(diagram==null || mx<treeX() || mx>=treeX()+treeW()) return false;
+        if(my>=treeTop()-22 && my<treeTop()) {
+            int index=(int)(mx-treeX())/tabWidth();
+            if(index>=branches.size()) {
+                techZoom=1;
+                centerTree=true;
+            } else {
+                String group=branches.get(index);
+                var choices=tech.nodes.stream().filter(n->branchName(n.branch).equals(group)).toList();
+                focusTree(choices.stream().filter(n->n.unlocked&&!n.complete).findFirst().orElse(choices.get(0)).id);
+            }
+            return true;
+        }
+        if(my>=treeTop() && my<treeBottom()) {
+            String id=treeHit(mx,my);
+            if(id!=null) chooseStudy(id);
+            else {
+                techDrag=true;
+                techDragMx=mx;
+                techDragMy=my;
+            }
+            return true;
+        }
+        var n=tech.node(selectedNodeId);
+        if(n==null) return false;
+        if(my>=treeBottom()+32 && my<treeBottom()+45) {
+            var pre=missing(n);
+            if(pre==null && !n.prereqs.isEmpty()) pre=tech.node(n.prereqs.get(0));
+            if(pre!=null) focusTree(pre.id);
+            return true;
+        }
+        if(my>=treeBottom()+5 && my<treeBottom()+20 && mx>=treeX()+treeW()-102
+                && !TechCatalog.recipesForTech(n.id).isEmpty()) {
+            chooseStudy(n.id);
+            factoryShowAll=false;
+            setTab(Tab.FACTORY);
+            return true;
+        }
+        return false;
     }
 
     private void blitTechIcon(GuiGraphics g, String nodeId, int x, int y, float scale) {
@@ -1318,18 +1346,6 @@ public class CompanyHallScreen extends Screen {
         RadarAddonNetwork.sendToServer(new GalActionPacket(GalActionPacket.Op.PLAY, "welcome", "", ""));
     }
 
-    private boolean hitNode(double mx, double my, String id, int x, int y, int w, int h) {
-        if (mx >= x && mx <= x + w && my >= y && my < y + h) {
-            chooseStudy(id);
-            TechCatalog.Node def = TechCatalog.node(id);
-            if (def != null && tech.recipe(def.unlockRecipe())!=null) {
-                selectedRecipeId = def.unlockRecipe();
-            }
-            return true;
-        }
-        return false;
-    }
-
     private List<TechCatalog.Recipe> factoryRecipes() {
         if (factoryShowAll) return TechCatalog.recipes();
         return TechCatalog.recipesForTech(selectedNodeId);
@@ -1352,19 +1368,8 @@ public class CompanyHallScreen extends Screen {
             return clickContractTab(mx, my, contentTop, contentBot);
         }
         if (tab == Tab.TECH) {
-            if(!classicTree) return clickStudy(mx,my,contentTop,contentBot);
-            int gridBot = techGridBot(contentBot);
-            if (my >= contentTop && my < gridBot && mx >= panelX + 6 && mx <= panelX + panelW - 6) {
-                for (TechCatalog.Node n : TechCatalog.nodes().values()) {
-                    int[] b = nodeBox(n.id(), contentTop);
-                    if (hitNode(mx, my, n.id(), b[0], b[1], b[2], b[3] + 12)) return true;
-                }
-                techDrag = true;
-                techDragMx = mx;
-                techDragMy = my;
-                return true;
-            }
-            return false;
+            if(!treeView) return clickStudy(mx,my,contentTop,contentBot);
+            return clickTree(mx,my);
         }
         if (tab == Tab.FACTORY) {
             List<TechCatalog.Recipe> recs = factoryRecipes();
@@ -1415,7 +1420,7 @@ public class CompanyHallScreen extends Screen {
             applyFactoryQty(mx);
             return true;
         }
-        if (tab == Tab.TECH && classicTree && techDrag && button == 0) {
+        if (tab == Tab.TECH && treeView && techDrag && button == 0) {
             techPanX += (int) Math.round(mx - techDragMx);
             techPanY += (int) Math.round(my - techDragMy);
             techDragMx = mx;
@@ -1438,7 +1443,7 @@ public class CompanyHallScreen extends Screen {
         int contentTop = panelY + 26;
         int contentBot = panelY + panelH - 28;
         if (tab == Tab.TECH && mx >= panelX && mx <= panelX + panelW && my >= contentTop && my <= contentBot) {
-            if(!classicTree) {
+            if(!treeView) {
                 studyScroll=Mth.clamp(studyScroll-(int)Math.signum(delta),0,
                         Math.max(0,studies.size()-studyRows(contentTop,contentBot)));
                 return true;

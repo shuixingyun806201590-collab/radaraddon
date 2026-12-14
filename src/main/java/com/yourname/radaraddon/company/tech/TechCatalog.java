@@ -108,7 +108,7 @@ public final class TechCatalog {
     }
     /** 快照条数；扩树后必须 ≥ 内置节点/配方 + MAX_CUSTOM。 */
     public static final int SYNC_MAX_NODES = 128;
-    public static final int SYNC_MAX_RECIPES = 192;
+    public static final int SYNC_MAX_RECIPES = 384;
 
     private static final Map<String, Node> BUILTIN_NODES = new LinkedHashMap<>();
     private static final Map<String, Recipe> BUILTIN_RECIPES = new LinkedHashMap<>();

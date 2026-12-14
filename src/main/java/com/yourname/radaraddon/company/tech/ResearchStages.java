@@ -9,15 +9,19 @@ public final class ResearchStages {
     private static final int[] TARGETS = {2,4,5,0};
     private static final List<String> CORES = List.of("ind_build","ind_tools","ind_freight","ind_control");
     private static final List<Set<String>> CHOICES = List.of(
-        Set.of("eng_storage","eng_survey",
+        Set.of("dev_radio","dev_rescue","dev_wheel",
+                "eng_storage","eng_survey",
                 "radar_search","radar_ant","radar_sonar","radar_disp","msl_ir","msl_rkt","bmb_small","bmb_he"),
-        Set.of("eng_casting","eng_cutting","eng_cart","eng_mapping",
+        Set.of("dev_cargo","dev_rig","dev_track","dev_landing","dev_ship","dev_rack",
+                "eng_casting","eng_cutting","eng_cart","eng_mapping",
                 "radar_track","radar_feed","radar_gps","radar_fuel","radar_nfc","msl_sarh","msl_agm",
                 "msl_pads","msl_torp","bmb_med","bmb_fire","bmb_mine","ecm_esm","ecm_smoke"),
-        Set.of("eng_signal","eng_transfer","eng_switch","eng_sort","eng_relay",
+        Set.of("dev_yard","dev_limb","dev_heavy","dev_recovery","dev_heli","dev_deck","dev_quad","dev_scan","dev_counter","dev_naval","dev_tactical","dev_payload","dev_marine",
+                "eng_signal","eng_transfer","eng_switch","eng_sort","eng_relay",
                 "radar_airborne","radar_scope","radar_cbr","msl_arh","msl_laser","msl_tv","msl_vls",
                 "bmb_cluster","bmb_gas","bmb_jdam","bmb_pen","ecm_rwr","ecm_cm","ecm_gun"),
-        Set.of("radar_aesa","radar_fcr","radar_eopt","msl_arm","msl_cruise","msl_ncruise",
+        Set.of("dev_array","dev_defence","dev_ocean","dev_air","dev_strike","dev_special","dev_sam","dev_large",
+                "radar_aesa","radar_fcr","radar_eopt","msl_arm","msl_cruise","msl_ncruise",
                 "bmb_glide","bmb_nuke","ecm_ciws","ecm_spec")
     );
     public static final int COUNT=4;
