@@ -25,6 +25,20 @@ public final class EscapeSeat extends Entity implements IEntityAdditionalSpawnDa
     private Vec3 target=Vec3.ZERO;
     private Vec3 launchOrigin,launchVelocity;
     private boolean localRide;
+    private long originId;
+    private Object originHull;
+    void airframe(long id,Object hull){originId=id;originHull=hull;}
+    // A steep climb can carry the original canopy into the planned release point.
+    // Only inspect that same VS instance, never load chunks or edit the player's blocks.
+    private boolean insideAirframe(){
+        if(originHull==null || VsPhysics.loadedShipById(level(),originId)!=originHull)return false;
+        var at=position().add(0,1,0);
+        var local=VsPhysics.pointToLocal(originHull,at,false);
+        var bounds=VsPhysics.localBounds(originHull);
+        if(local!=null && bounds!=null)return bounds.inflate(1.6).contains(local);
+        var box=VsPhysics.worldBounds(originHull);
+        return box!=null && box.inflate(1.6).contains(at);
+    }
     // Both entity section managers must track this no-save entity even with terrain suspended.
     @Override public boolean isAlwaysTicking(){return true;}
     public int rideTickIndex(){return age;}
@@ -56,6 +70,11 @@ public final class EscapeSeat extends Entity implements IEntityAdditionalSpawnDa
     public float pitch(float pt){return EscapeMotion.pitch(age(pt),pitch)+Math.max(0,empty+pt-1)*9;}
     public float bank(float pt){return EscapeMotion.bank(age(pt),bank)+Math.max(0,empty+pt-1)*5;}
     public boolean carrying(){return empty<0;}
+    /** Only the actual passenger, and only until the separation tick. No player flags survive the ride. */
+    public static boolean carryingPilot(Entity entity){
+        return entity.getVehicle() instanceof EscapeSeat seat && seat.carrying() && !seat.isRemoved()
+                && seat.getFirstPassenger()==entity && entity.isAlive();
+    }
     @Override public double getPassengersRidingOffset(){return .325;}
     @Override protected void positionRider(Entity passenger,Entity.MoveFunction move){
         super.positionRider(passenger,move);
@@ -69,8 +88,12 @@ public final class EscapeSeat extends Entity implements IEntityAdditionalSpawnDa
         firstTick=false;
         if(level().isClientSide && localRide && isVehicle() && launchOrigin!=null){
             // Do not chase delayed lerp/velocity packets. The server owns separation.
-            age=Math.min(EscapeMotion.RELEASE,age+1);
-            setPos(ridePoint(age));
+            if(age<EscapeMotion.RELEASE){
+                setPos(ridePoint(++age));
+            }else if(steps>0 && target.y>getY() && target.y>ridePoint(EscapeMotion.RELEASE).y+1){
+                // Follow a server clearance extension without rewinding for late ascent packets.
+                setPos(position().lerp(target,1d/steps));steps--;
+            }
             return;
         }
         age++;
@@ -90,18 +113,21 @@ public final class EscapeSeat extends Entity implements IEntityAdditionalSpawnDa
             return;
         }
         VsPhysics.clearShipDrag(rider);
-        Vec3 prev=position(),next=ridePoint(age),v=next.subtract(prev);
+        Vec3 prev=position(),next=age<=EscapeMotion.RELEASE?ridePoint(age):age<=EscapeMotion.RELEASE+16?prev.add(0,3,0):prev;
+        Vec3 v=next.subtract(prev);
         setDeltaMovement(v);
         setPos(next);
         // ServerLevel.tickPassenger will position the rider once, after their tick.
         if(age<=EscapeMotion.BURN)FlightEffect.sendExcept(l,FlightEffect.BOOST,prev,position(),rider);
         if(age>=EscapeMotion.RELEASE){
+            if(age<EscapeMotion.RELEASE+16 && insideAirframe())return;
+            originHull=null;
             empty=0;
             positionRider(rider);
             rider.removeVehicle();
             if(rider.isPassenger()){empty=-1;return;}
             l.getChunkSource().broadcast(this,new net.minecraft.network.protocol.game.ClientboundSetPassengersPacket(this));
-            rider.setDeltaMovement(v.scale(.6));
+            rider.setDeltaMovement(age>EscapeMotion.RELEASE?Vec3.ZERO:v.scale(.6));
             rider.resetFallDistance();
             FlightEffect.send(l,FlightEffect.SEPARATE,position(),position());
             double yaw=Math.toRadians(getYRot());

@@ -58,6 +58,7 @@ final class EjectionSystem {
         }
         long started=System.nanoTime();
         chair.prepare(at,v,yaw,pitch,bank);
+        if(loaded)chair.airframe(s.shipId,s.ship);
         if(!level.addFreshEntity(chair))return false;
         // Never route a seat-to-seat transfer through LivingEntity.dismountVehicle. It finds
         // a standing location, potentially synchronously reading terrain under a fast VS ship.
