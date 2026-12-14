@@ -28,6 +28,25 @@ public final class LimbDriveClient {
 
 	private LimbDriveClient() {}
 
+	static boolean suspended(com.yourname.radaraddon.limb.LimbStationStatePacket state) {
+		if (state==null) return false;
+		for(int i=0;i<state.tasks.length;i++)
+			if (state.tasks[i]==com.yourname.radaraddon.limb.LimbTentacle.TASK_HANG
+					&& (state.roles[i]&com.yourname.radaraddon.limb.ClawGuide.BRACE)!=0) return true;
+		return false;
+	}
+
+	@SubscribeEvent
+	public static void suspensionKey(net.minecraftforge.client.event.InputEvent.Key event) {
+		Minecraft mc=Minecraft.getInstance();
+		if (mc.screen!=null || mc.player==null || LimbSeat.cell(mc.player)==null
+				|| event.getAction()==0 || (event.getKey()!=81 && event.getKey()!=69)
+				|| !suspended(LimbStationClient.state())) return;
+		// Only drain the vanilla binding on the physical Q/E used in this mode.
+		for (var binding:new net.minecraft.client.KeyMapping[]{mc.options.keyDrop,mc.options.keyInventory})
+			if (binding.matches(event.getKey(),event.getScanCode())) while(binding.consumeClick()) {}
+	}
+
 	@SubscribeEvent
 	public static void onClientTick(TickEvent.ClientTickEvent e) {
 		if (e.phase != TickEvent.Phase.END) {
@@ -46,6 +65,12 @@ public final class LimbDriveClient {
 				&& !(net.minecraft.client.gui.screens.Screen.hasControlDown()
 					&& (!mc.options.keySprint.isDown() || (keys&15)==0))
 				&& !net.minecraft.client.gui.screens.Screen.hasAltDown()) keys |= 64;
+		if (at!=null && mc.screen==null && mc.isWindowActive() && suspended(LimbStationClient.state())) {
+			long window=mc.getWindow().getWindow();
+			keys=128|(keys&15);
+			if (com.mojang.blaze3d.platform.InputConstants.isKeyDown(window,69)) keys|=16;
+			if (com.mojang.blaze3d.platform.InputConstants.isKeyDown(window,81)) keys|=32;
+		}
 		if (keys != last || keys != 0 && since >= RESEND) {
 			LimbDriveNetwork.send(keys, ++seq);
 			last = keys;

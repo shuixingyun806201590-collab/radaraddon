@@ -5,6 +5,9 @@ import com.yourname.radaraddon.ai.ground.nav.GroundNavBudget;
 import com.yourname.radaraddon.ai.ground.nav.GroundNavPilot;
 import com.yourname.radaraddon.ai.ground.nav.GroundNavState;
 import com.yourname.radaraddon.ai.ground.nav.GroundRoute;
+import com.yourname.radaraddon.ai.ground.nav.GroundSpacing;
+import com.yourname.radaraddon.ai.ground.tac.GroundObs;
+import com.yourname.radaraddon.ai.ground.tac.GroundTrack;
 import com.yourname.radaraddon.ai.ground.tac.GroundNavPort;
 
 /**
@@ -17,6 +20,8 @@ public final class GroundTacNav implements GroundNavPort {
 	public final GroundNavPilot pilot;
 	private double face = Double.NaN, cap = Double.NaN, backX = Double.NaN, backZ = Double.NaN, backSpeed;
 	private GroundRoute lastRoute;
+	private final GroundSpacing spacing = new GroundSpacing();
+	private GroundContact[] traffic = new GroundContact[0], nearby = new GroundContact[0];
 	private com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent lastIntent;
 
 	public GroundTacNav(long shipId, GroundNavPilot pilot) {
@@ -81,6 +86,45 @@ public final class GroundTacNav implements GroundNavPort {
 	/** The nav intent of the last {@link #drive} (debug). */
 	public com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent lastIntent() {
 		return lastIntent;
+	}
+
+	/** Use nearby game objects as physical obstacles even for a driver-only model. */
+	boolean giveSpace(GroundNavState own, GroundContact[] friends, int n, GroundObs[] obs, int count,
+			GroundNavBudget budget, long now, boolean immobile) {
+		if (immobile || Double.isFinite(backX) || GroundNavLink.driverBusy(shipId)) {
+			spacing.reset();
+			return false;
+		}
+		int used = 0;
+		for (int i = 0; i < count; i++) {
+			GroundObs o = obs[i];
+			if (o.kind != GroundTrack.FOOT && o.kind != GroundTrack.VEHICLE) continue;
+			if (o.kind == GroundTrack.VEHICLE && o.id == shipId) continue;
+			if (Math.abs(o.y - own.y) > 4.0 + o.height * 0.5 || Math.abs(o.x - own.x) > 36 || Math.abs(o.z - own.z) > 36) continue;
+			if (nearby.length < count) {
+				nearby = new GroundContact[count];
+				for (int j = 0; j < count; j++) nearby[j] = new GroundContact();
+			}
+			GroundContact c = nearby[used++];
+			c.kind = GroundContact.OTHER;
+			c.x = o.x;
+			c.z = o.z;
+			c.vx = o.vx;
+			c.vz = o.vz;
+			c.radius = o.radius;
+		}
+		if (used == 0) {
+			spacing.reset();
+			return false;
+		}
+		if (traffic.length < used + n) traffic = new GroundContact[nearby.length + friends.length];
+		System.arraycopy(nearby, 0, traffic, 0, used);
+		System.arraycopy(friends, 0, traffic, used, n);
+		var move = spacing.step(pilot, own, traffic, used + n, budget, now);
+		if (move == null) return false;
+		lastIntent = move;
+		GroundNavLink.post(shipId, move, own, false, now);
+		return true;
 	}
 
 	/** One tick: nav → (cap) → driver. {@code own} was filled by {@code GroundNavLink.feed} this tick. */

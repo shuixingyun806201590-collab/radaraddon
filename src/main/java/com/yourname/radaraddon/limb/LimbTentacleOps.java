@@ -168,16 +168,20 @@ public final class LimbTentacleOps {
 				// LIMB-10 C: the nearest free tentacle reaching the face's point holds the hull up from it / hangs it there
 				Vec3 n = Vec3.atLowerCornerOf(face.getNormal());
 				Vec3 on = new Vec3(block.getX() + 0.5, block.getY() + 0.5, block.getZ() + 0.5).add(n.scale(0.5));
+				if (other!=null || on.distanceTo(hit)>1.6) {say(p,"out_of_reach");return;}
+				LimbCrawl.stop(level,at);
 				LimbTentacle t = nearestFree(p, ts, on);
 				if (t == null) {
 					t = nearestAnchoring(p, ts, on);   // none free: a bracing / hanging one moves its hold here
 				}
 				if (t == null) {
 					say(p, "out_of_reach");
-				} else if (m.order == LimbTentacleWheel.BRACE) {
-					t.brace(on, n, p);
-					say(p, "brace");
 				} else {
+					// One position servo per hull. Automatic ship-lifting braces remain separate.
+					for (var base:ts) {
+						var old=base.tentacleControl();
+						if (old!=null && old!=t && old.task()==LimbTentacle.TASK_HANG) old.rest();
+					}
 					t.hang(on, n, block, p);
 					say(p, "hang");
 				}

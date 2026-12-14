@@ -11,7 +11,7 @@ import net.minecraft.world.level.GameRules;
 /** One task, server only. Plans in world space, checks moving hulls anew before each step. */
 final class ClawPassage {
 	private final ArrayDeque<Vec3> path=new ArrayDeque<>();
-	private Vec3 entrance,goal,checkpoint;
+	private Vec3 goal,checkpoint;
 	private long lastProgress;
 	private long nextPlan,nextBreak;
 	private int broken;
@@ -68,12 +68,14 @@ final class ClawPassage {
 		}
 		return null;
 	}
-	Vec3 next(ServerLevel sl,Object own,BlockPos base,ServerPlayer player,Vec3 grip,Entity entity,double reach,boolean returning) {
+	Vec3 next(ServerLevel sl,Object own,BlockPos base,ServerPlayer player,Vec3 grip,Entity entity,double reach,Vec3 carry) {
+		boolean returning=carry!=null;
 		double r=Math.max(radius,entity.getBbWidth()/2+0.005), h=Math.max(radius,entity.getBbHeight()/2-0.005);
-		if (exiting!=returning) {exiting=returning;path.clear();goal=null;}
+		if (exiting!=returning) {exiting=returning;path.clear();goal=null;checkpoint=null;nextPlan=0;}
 		if (r>2 || h>3 || !Double.isFinite(reach)) {failed=true;return grip;}
-		if (entrance==null) entrance=grip;
-		Vec3 dest=returning?entrance:entity.getBoundingBox().getCenter();
+		Vec3 dest=returning?carry:entity.getBoundingBox().getCenter();
+		// A wide claw must not dig the floor under a short target.
+		if (!returning) dest=dest.add(0,Math.max(0,h-entity.getBbHeight()/2),0);
 		if (returning && grip.distanceTo(dest)<0.85) return null;
 		Vec3 root=VsPhysics.pointToWorld(own,Vec3.atCenterOf(base),false);
 		if (root==null || root.distanceTo(dest)>reach+2) {failed=true;return grip;}
@@ -83,13 +85,14 @@ final class ClawPassage {
 		} else if (now-lastProgress>24) {
 			// The wrist or elbow can pin behind a jamb even when the tip has clearance.
 			path.clear(); nextPlan=0; lastProgress=now;
-			radius=Math.min(1.45,radius+0.12);
+			// Retry with the measured envelope. Growing it on every stall sealed narrow exits.
 		}
 		var spaces=LimbSpace.near(sl,root,reach+4,null);
 		if (goal==null || goal.distanceTo(dest)>0.85) {path.clear();goal=dest;nextPlan=0;}
 		while (!path.isEmpty() && grip.distanceTo(path.peek())<0.48) path.remove();
-		if (path.isEmpty() && sweep(sl,spaces,grip,dest,r,h)==null) return dest;
-		if (path.isEmpty() && now>=nextPlan) {
+		if ((returning || path.isEmpty()) && sweep(sl,spaces,grip,dest,r,h)==null) return returning ? null : dest;
+		boolean replanned=path.isEmpty() && now>=nextPlan;
+		if (replanned) {
 			nextPlan=now+10;
 			BlockPos a=BlockPos.containing(grip.x,grip.y-h+0.1,grip.z);
 			BlockPos b=BlockPos.containing(dest.x,dest.y-h+0.1,dest.z);
@@ -99,14 +102,14 @@ final class ClawPassage {
 				if (point.distanceTo(root)>reach+0.25) return -1;
 				BlockPos hit=blocked(sl,spaces,point,r,h);
 				if (hit==null) return 0;
-				return breach && !returning && canBreak(sl,player,hit,own)?1:-1;
+				return breach && canBreak(sl,player,hit,own)?1:-1;
 			});
-			for (int[] v:ClawRoute.find(a.getX(),a.getY(),a.getZ(),b.getX(),b.getY(),b.getZ(),cost,breach && !returning))
+			for (int[] v:ClawRoute.find(a.getX(),a.getY(),a.getZ(),b.getX(),b.getY(),b.getZ(),cost,breach))
 				path.add(new Vec3(v[0]+0.5,v[1]+h+0.025,v[2]+0.5));
 		}
 		if (path.isEmpty()) {
 			// A small entrance may occupy the same grid cell as the target.
-			if (breach && !returning && dest.distanceTo(grip)<1.5) path.add(dest);
+			if (breach && replanned && dest.distanceTo(grip)<1.5) path.add(dest);
 			else return grip;
 		}
 		Vec3 point=path.peek();
@@ -120,7 +123,7 @@ final class ClawPassage {
 			while (path.peek()!=point) path.remove();
 			return point;
 		}
-		if (!breach || returning || !canBreak(sl,player,obstacle,own)) {
+		if (!breach || !canBreak(sl,player,obstacle,own)) {
 			if (now>=nextPlan) path.clear();
 			return grip;
 		}
@@ -129,8 +132,8 @@ final class ClawPassage {
 		if (target!=null) center=VsPhysics.pointToWorld(target,center,false);
 		if (center==null || center.distanceTo(grip)>Math.max(1.85,r+0.9)) return point;
 		if (now>=nextBreak) {
-			if (broken>=8 || !player.gameMode.destroyBlock(obstacle)) {failed=true;return grip;}
-			broken++; nextBreak=now+6;
+			if (broken>=16 || !player.gameMode.destroyBlock(obstacle)) {failed=true;return grip;}
+			broken++; nextBreak=now+3;
 		}
 		return grip;
 	}

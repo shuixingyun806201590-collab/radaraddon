@@ -10,6 +10,8 @@ final class CraftLease {
     final DistressWindow distress=new DistressWindow();
     final net.minecraft.server.level.ServerLevel origin;
     final boolean flightSeat;
+    boolean missileHit;
+    long departedAt;
     net.minecraft.world.phys.Vec3 lastSeatPoint;
     final long shipId, token;
     final Object ship, component;

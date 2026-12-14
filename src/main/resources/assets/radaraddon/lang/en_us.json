@@ -2986,6 +2986,7 @@
   "message.radaraddon.limb_tentacle.hint.release": "Release the right button to order",
   "message.radaraddon.limb_tentacle.hint.cancel": "Crosshair %s blocks · release in the middle to cancel",
   "message.radaraddon.limb_tentacle.hint.foot": "Hold right on the seat · move the mouse to pick · release (or left click) to order",
+  "message.radaraddon.limb_hand.suspended": "Anchored  WASD move · E up Q down · Release to hover · Retract to detach",
   "message.radaraddon.limb_hand.tap": "Tap [%s] %s   Hold to steer",
   "message.radaraddon.limb_hand.depth": "Target %s m   Scroll for depth",
   "message.radaraddon.limb_hand.wheel": "Hold [%s] for wheel   Alt for keys",

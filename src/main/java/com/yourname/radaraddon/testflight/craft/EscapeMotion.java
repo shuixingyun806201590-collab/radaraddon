@@ -21,6 +21,7 @@ public final class EscapeMotion {
         t=Math.max(0,Math.min(1,t));
         return t*t*(3-2*t);
     }
+    public static double cameraClipWeight(double age){return ease((age-4)/4);}
     public static double vertical(int tick,double last){
         if(tick<=5)return .28+1.84*ease(tick/5d);
         if(tick<=BURN)return last*.982;

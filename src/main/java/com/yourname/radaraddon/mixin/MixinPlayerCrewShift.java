@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.mixin;
 
+import com.yourname.radaraddon.testflight.craft.EscapeSeat;
+
 import com.yourname.radaraddon.crew.CrewShiftGate;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,6 +22,7 @@ public abstract class MixinPlayerCrewShift {
 	private void radaraddon$crewShiftHold(CallbackInfoReturnable<Boolean> cir) {
 		Player self = (Player) (Object) this;
 		if (!self.level().isClientSide) CrewShiftGate.hooked = true;
-		if (CrewShiftGate.holds(self)) cir.setReturnValue(false);
+		// Player.rideTick skips passenger positioning on a rejected Shift dismount.
+		if (EscapeSeat.carryingPilot(self) || CrewShiftGate.holds(self)) cir.setReturnValue(false);
 	}
 }
