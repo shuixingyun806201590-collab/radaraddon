@@ -306,7 +306,12 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         return !t.cease && !t.mode.equals("goto");
     }
 
-    private static void stop(FriendlyTank t) {
+    static FriendlyTank transport(ServerLevel l,String key,UUID owner) {
+        FriendlyTank t=ORDERS.get(owner);
+        return t!=null && t.level==l && t.mode.equals("auto") && !t.returning && key.equals("T"+t.token)?t:null;
+    }
+
+    static void stop(FriendlyTank t) {
         GroundNavGoto.stop(t.ship);
         GroundPilots.post(t.ship, GroundDriveIntent.STOP,t.level.getGameTime());
         t.routed = null;
@@ -459,6 +464,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             if (!GroundNavGoto.needsRetry(t.ship)) return;
             stop(t);
             if (++t.retries > 2) {
+                if(shared!=null){t.retries=0;t.nextDrive=t.seen+20;t.driveStatus="重算路段";return;}
                 t.mode = "hold";
                 t.driveStatus = "无法到达，已驻守";
                 p.sendSystemMessage(Component.literal("N90M " + t.driveStatus));
@@ -468,13 +474,14 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             t.nextDrive = t.seen + 20;
             return;
         }
-        String error = GroundNavGoto.start(t.level,t.ship,aim.x,aim.z,5);
+        String error = GroundNavGoto.start(t.level,t.ship,aim.x,aim.z,shared!=null && RegionOrders.highway(t.level,"T"+t.token)?8:5);
         if (error == null) {
             t.routed = aim;
             t.driveStatus = shared!=null ? "区域协同" : auto ? (t.returning ? "步兵班失联，回防中" : "自动护送班 " + t.escort) : "导航中";
         }
         else {
             stop(t);
+            if(shared!=null){t.nextDrive=t.seen+20;t.driveStatus=error;return;}
             t.mode = "hold";
             t.driveStatus = error;
             p.sendSystemMessage(Component.literal("N90M 已停下，"+error));

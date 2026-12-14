@@ -546,6 +546,6 @@ public final class FriendGroup implements SoldierGroup {
 
     @Override
     public boolean mayThink(SoldierBody b) {
-        return !f(b).idle;
+        return !f(b).idle && !(f(b).getVehicle() instanceof com.yourname.radaraddon.campaign.DeckSeat);
     }
 }

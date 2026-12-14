@@ -90,6 +90,10 @@ public final class TeamPlanner {
 
     /** Only a grounded group may complete a mixed task. No waiting for a missing type. */
     public static boolean update(RegionTask t, Map<String,Participant> units, long now, boolean loaded) {
+        return update(t,units,now,loaded,false);
+    }
+
+    public static boolean update(RegionTask t, Map<String,Participant> units, long now, boolean loaded, boolean marching) {
         double behind=0;
         int ground=0, arrived=0, airHere=0;
         for(String k:List.copyOf(t.active.keySet())) {
@@ -114,7 +118,7 @@ public final class TeamPlanner {
                 long since=t.waiting.computeIfAbsent(key,k->now);
                 pause=now-since<50;
             } else t.waiting.remove(key);
-            if(here || pause || !loaded || !u.real() || d<t.best.getOrDefault(key,Double.MAX_VALUE)-2) {
+            if((marching && !u.air() && d>56) || here || pause || !loaded || !u.real() || d<t.best.getOrDefault(key,Double.MAX_VALUE)-2) {
                 t.progress.put(key,now); t.best.put(key,d);
             } else if(now-t.progress.getOrDefault(key,now)>(u.air()?600:300)) {
                 t.release(key,"移动超时"); t.blocked.put(key,now+200); continue;

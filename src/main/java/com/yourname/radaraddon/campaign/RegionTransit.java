@@ -1,0 +1,157 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.ai.coordination.*;
+import com.yourname.radaraddon.ai.ground.tac.GroundRoadGraph;
+import com.yourname.radaraddon.campaign.road.*;
+import com.yourname.radaraddon.campaign.soldier.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import java.util.*;
+import java.util.function.Predicate;
+
+/** Server thread only. Assign each walker a separate cursor, including the ones left behind. */
+final class RegionTransit {
+    final Set<String> highway=new HashSet<>();
+    private final MarchWindow window=new MarchWindow();
+    private final Map<String,MarchPath> paths=new HashMap<>();
+    private final Map<String,Boarding> rides=new HashMap<>();
+    private final Set<String> used=new HashSet<>();
+    private GroundRoadGraph roads;
+    private long refresh;
+    private final Set<UUID> lagging=new HashSet<>();
+
+    void begin(){used.clear();highway.clear();window.begin();}
+    void finish(ServerLevel l) {
+        window.finish(l);
+        paths.keySet().retainAll(used);
+        rides.entrySet().removeIf(e->{
+            if(used.contains(e.getKey()))return false;
+            e.getValue().cancel();return true;
+        });
+        lagging.removeIf(id->!used.contains(id.toString()));
+    }
+    void clear(ServerLevel l){begin();finish(l);roads=null;}
+
+    boolean enRoute(RegionTask t,Map<String,Participant> pool) {
+        return lagging.contains(t.id) || t.active.keySet().stream().map(pool::get).filter(Objects::nonNull)
+            .anyMatch(p->!p.air() && t.goal.distance(p.x(),p.z())>56);
+    }
+
+    private GroundRoadGraph graph(ServerLevel l,long now) {
+        if(roads!=null && now<refresh)return roads;
+        refresh=now+200;
+        roads=new GroundRoadGraph();
+        int zones=CampaignSavedData.get(l).zoneCount();
+        for(int zone=0;zone<zones;zone++){
+            RoadGraph g=CampaignRoadQuery.graph(l,zone);
+            if(g==null)continue;
+            Map<Integer,Integer> ids=new HashMap<>();
+            for(var v:g.vertices)ids.put(v.id,roads.addVertex(v.x+.5,v.z+.5));
+            for(RoadEdge e:g.edges) {
+                if(e==null || !e.usable() || e.state==RoadEdge.FERRY || e.blockedSections>0 || e.a==e.b
+                    || e.px.length<2 || e.px.length!=e.pz.length || !ids.containsKey(e.a) || !ids.containsKey(e.b))continue;
+                double[] line=new double[2*e.px.length];
+                for(int i=0;i<e.px.length;i++){line[2*i]=e.px[i]+.5;line[2*i+1]=e.pz[i]+.5;}
+                roads.addEdge(ids.get(e.a),ids.get(e.b),line);
+            }
+        }
+        return roads;
+    }
+
+    private Assignment leg(ServerLevel l,String key,double x,double z,RegionGoal goal) {
+        used.add(key);
+        long now=l.getGameTime();
+        MarchPath path=paths.get(key);
+        if(path==null || !path.destination.equals(goal) || path.stalled(now)) {
+            boolean bypass=path!=null && path.destination.equals(goal) && path.road;
+            path=new MarchPath(bypass || goal.distance(x,z)<96?null:graph(l,now),x,z,goal,now);
+            paths.put(key,path);
+        }
+        RegionGoal next=path.leg(x,z,now);
+        boolean ok=window.request(l,x,z) & window.request(l,next.x()+.5,next.z()+.5);
+        if(!ok){path.reset(now);return new Assignment(next,true,"预载前路");}
+        if(key.startsWith("T") && path.onRoad(x,z) && CampaignRoadQuery.builtClass(l,(int)Math.floor(x),(int)Math.floor(z))==CampaignRoadQuery.ROAD)
+            highway.add(key);
+        return new Assignment(next,false,path.road?"沿公路机动":"分段转移");
+    }
+
+    void apply(ServerLevel l,RegionTask t,Map<String,Participant> units,Predicate<Participant> allowed) {
+        List<Participant> groups=t.active.keySet().stream().map(units::get)
+            .filter(p->p!=null && !p.air() && allowed.test(p)).toList();
+        if(groups.isEmpty())return;
+        used.add(t.id.toString());
+        lagging.remove(t.id);
+        Map<String,List<FriendlySoldier>> squads=new LinkedHashMap<>();
+        List<FriendlySoldier> all=new ArrayList<>();
+        for(Participant p:groups)if(p.type()==Participant.FOOT){
+            var members=RegionSquads.members(l,p);
+            squads.put(p.key(),members);all.addAll(members);
+        }
+        Set<UUID> reserved=new HashSet<>();
+        boolean local=CampaignChunks.loaded(l,new BlockPos(t.goal.x(),0,t.goal.z()));
+        String status=null;
+        for(Participant p:groups)if(p.type()==Participant.VEHICLE){
+            String key=p.key();
+            FriendlyTank tank=FriendlyArmor.transport(l,key,p.owner());
+            if(tank==null)continue;
+            double d=t.goal.distance(p.x(),p.z());
+            Boarding ride=rides.get(key);
+            if(ride==null && MarchPath.pickup(d,0) && !all.isEmpty()){
+                ride=new Boarding(tank,t.goal,l.getGameTime());
+                rides.put(key,ride);
+            }
+            if(ride!=null){
+                used.add(key);
+                String stop=ride.update(t.goal,d,all,reserved);
+                if(stop!=null){
+                    window.request(l,p.x(),p.z());FriendlyArmor.stop(tank);
+                    t.active.put(key,new Assignment(t.goal,true,stop));
+                    paths.remove(key);status=stop;continue;
+                }
+            }
+            if(d>56 || !local){
+                Assignment a=leg(l,key,p.x(),p.z(),t.goal);
+                t.active.put(key,a);if(status==null)status=a.state();
+            }else if(d>12){
+                window.request(l,p.x(),p.z());window.request(l,t.goal.x(),t.goal.z());
+            }
+        }
+        for(var e:squads.entrySet()){
+            Assignment report=null;
+            int aboard=0,waiting=0;
+            double far=-1;
+            Assignment original=t.active.get(e.getKey());
+            boolean split=e.getValue().stream().anyMatch(s->s.isPassenger() || t.goal.distance(s.getX(),s.getZ())>56);
+            for(FriendlySoldier s:e.getValue()){
+                if(s.getVehicle() instanceof DeckSeat){aboard++;continue;}
+                if(reserved.contains(s.getUUID())){waiting++;window.request(l,s.getX(),s.getZ());continue;}
+                double d=t.goal.distance(s.getX(),s.getZ());
+                if(d>56)lagging.add(t.id);
+                if(local && d<=12){
+                    if(split){
+                        s.march(s.position(),l.getGameTime()+10,false);
+                        window.request(l,s.getX(),s.getZ());
+                    }
+                    continue;
+                }
+                // A dismounted member may be hundreds of blocks ahead of its walking squadmates.
+                RegionGoal end=split || original.goal().town()!=t.goal.town() || original.goal().distance(t.goal.x(),t.goal.z())>20
+                    ?t.goal:original.goal();
+                Assignment a=leg(l,"W"+s.getUUID(),s.getX(),s.getZ(),end);
+                Vec3 at=a.waiting()?s.position():new Vec3(a.goal().x()+.5,s.getY(),a.goal().z()+.5);
+                if(split || !local || d>28 || s.level().getNearestPlayer(s,160)==null)
+                    s.march(at,l.getGameTime()+10,false);
+                if(d>far){far=d;report=a;}
+            }
+            if(waiting>0 || aboard>0){
+                String label=waiting>0?"正在登车":report==null?"搭乘中":"搭乘 "+aboard+" · 步行 "+(e.getValue().size()-aboard);
+                t.active.put(e.getKey(),new Assignment(report==null?t.goal:report.goal(),report==null || report.waiting(),label));
+                if(status==null)status=label;
+            }else if(report!=null && (far>56 || !local)){
+                t.active.put(e.getKey(),report);if(status==null)status=report.state();
+            }
+        }
+        if(status!=null && !status.equals(t.phase))t.phase=status;
+    }
+}
