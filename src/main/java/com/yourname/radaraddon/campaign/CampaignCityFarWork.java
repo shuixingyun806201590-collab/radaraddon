@@ -231,11 +231,13 @@ final class CampaignCityFarWork {
     }
 
     boolean shapes(ServerLevel level, CampaignCityWork work, boolean groupAvailable, boolean remote) {
+        int steps = MainlandBudget.shapeSteps(construction && remote && CampaignConstruction.moreCityWork()
+                && CampaignConstruction.spareConstruction(level));
         for (int step = 0; ; step++) {
             int index = shapeIndex, scan = shapeScanAt, at = shapeAt;
             if (shapeSlice(level, work, groupAvailable, remote)) return true;
             if ((shapeIndex == index && shapeScanAt == scan && shapeAt == at)
-                    || step >= 15 || !CampaignConstruction.moreCityWork()) return false;
+                    || step + 1 >= steps || !CampaignConstruction.moreCityWork()) return false;
         }
     }
 
@@ -258,8 +260,18 @@ final class CampaignCityFarWork {
         }
         shapeHeld.add(key);
         remoteLease = remote;
-        if (remote ? !shapeReady(level, key)
-                : level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)) == null) {
+        boolean currentReady = remote ? shapeReady(level, key)
+                : level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)) != null;
+        // Overlap cold reads inside the existing four-chunk lease, never past its release boundary.
+        if (!currentReady && construction && remote && CampaignConstruction.moreCityWork()
+                && CampaignConstruction.spareConstruction(level)) {
+            int end = Math.min(shapeChunks.size(), (shapeIndex / SHAPE_BATCH + 1) * SHAPE_BATCH);
+            for (int i=shapeIndex+1; i<end; i++) {
+                long next=shapeChunks.get(i);
+                if (!lease.holds(next) && !resident(level,next)) lease.prepare(level,next);
+            }
+        }
+        if (!currentReady) {
             if (remote && level.getGameTime()-pairSince >= 100) {
                 release(level);
                 curveRetryAt = level.getGameTime()+20;

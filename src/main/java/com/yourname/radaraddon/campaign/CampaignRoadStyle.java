@@ -62,6 +62,17 @@ final class CampaignRoadStyle {
         };
     }
 
+    // Private read-only palettes. Public helpers still return independent arrays.
+    private static final class Palettes {
+        static final Block[][] STONE_SET = new Block[SAVANNA+1][], WOOD_SET = new Block[SAVANNA+1][];
+        static {
+            for (int i=0; i<=SAVANNA; i++) {
+                STONE_SET[i]=masonry(i);
+                WOOD_SET[i]=wood(i);
+            }
+        }
+    }
+
     static int hash(int x, int y, int z) {
         long h = x * 0x9E3779B97F4A7C15L ^ y * 0xBF58476D1CE4E5B9L ^ z * 0xC2B2AE3D27D4EB4FL;
         h ^= h >>> 31; h *= 0x7FB5D329728EA185L; h ^= h >>> 27;
@@ -94,7 +105,8 @@ final class CampaignRoadStyle {
     static BlockState block(int style, int op, int x, int y, int z, int lateral, int sea) {
         int r = hash(x, y, z) % 100;
         double n = patch(x, z, 7, 11) + (r - 50) / 330.0;
-        Block[] m = masonry(style), w = wood(style);
+        int index = style >= DIRT && style <= SAVANNA ? style : DIRT;
+        Block[] m = Palettes.STONE_SET[index], w = Palettes.WOOD_SET[index];
         switch (op) {
             case RoadKind.OP_CLEAR: return Blocks.AIR.defaultBlockState();
             case RoadKind.OP_DECK: return (n > 0.82 ? m[1] : n < 0.12 ? m[2] : m[0]).defaultBlockState();

@@ -484,7 +484,17 @@ final class CampaignCityBuild {
         long now = l.getGameTime();
         if (w.orderedAt == Long.MIN_VALUE || now - w.orderedAt >= 20) {                            // nearest chunks first, re-sorted once a second
             w.order.removeIf(cd.doneChunks[zone]::contains);
-            w.order.sort(java.util.Comparator.comparingDouble(c -> nearest(l, ChunkPos.getX(c) * 16 + 8, ChunkPos.getZ(c) * 16 + 8)));
+            // Resolve moving VS positions once, so sorting sees a consistent snapshot.
+            var players = l.players().stream().filter(CampaignCities::cityPlayer).map(CampaignIntel::playerPos).toList();
+            w.order.sort(java.util.Comparator.comparingDouble(c -> {
+                int x = ChunkPos.getX(c)*16+8, z = ChunkPos.getZ(c)*16+8;
+                double best = Double.MAX_VALUE;
+                for (var player : players) {
+                    double dx = player.x-x, dz = player.z-z;
+                    best = Math.min(best, dx*dx + dz*dz);
+                }
+                return best;
+            }));
             w.orderedAt = now;
         }
         CampaignRoadJournal j = journal(l, zone);
