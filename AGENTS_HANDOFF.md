@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex [固定翼飞控](docs/ai/tasks/2026-12-15-flight.md) urban，seatblock、testflight/craft、控制学端口，合入 881e0629f，正在验证。
+- Codex [固定翼飞控](docs/ai/tasks/2026-12-15-flight.md) fb5ee240db69 含 881e0629f，craft_input=4。C1C82D14 已封装，海猴运行中未覆盖，实飞待验。
 - Codex [步行机与触手](docs/ai/tasks/2026-12-15-claw-route.md) fd3bc361e 已部署海猴 D9AAA473，含 ce861937b 与工业暂隐。limb_drive=9，实机待验。
 - Codex [大厅、施工与关节](工作经验/lessons/hall-road.md) ce861937b8dc 覆盖海猴 075768D4，含 4898e36e6f50，实机待验。
 - Codex [工业暂隐](docs/ai/tasks/2026-12-15-hide-industry.md) 7eb565474a68 已封装 19740418，海猴运行中未覆盖，后续打包合入。
