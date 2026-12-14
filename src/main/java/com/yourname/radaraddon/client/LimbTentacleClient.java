@@ -59,7 +59,14 @@ public final class LimbTentacleClient {
 	private static double depth=8;
 	private static Vec3 previous;
 
-	static int handDepth() { return handTicks>=4 ? (int)Math.round(depth) : 0; }
+	static int handTicks() { return handTicks; }
+	static double handDepth() { return depth; }
+	static boolean waitingForGrip() { return tapOrder!=LimbTentacleWheel.RETRACT && LimbStationClient.hold()==0; }
+	private static long tappedUntil;
+	static int recentTap() {
+		return handTicks==0 && net.minecraft.Util.getMillis()<tappedUntil && handStation!=null
+				&& handStation.equals(LimbStationClient.station()) ? tapOrder : -1;
+	}
 
 	private static boolean available(Minecraft mc) {
 		var state=LimbStationClient.state();
@@ -94,6 +101,7 @@ public final class LimbTentacleClient {
 			LimbAimHit hit=LimbStationClient.aim();
 			if (hit==null) return;
 			handStation=LimbStationClient.station();
+			tappedUntil=0;
 			tapOrder=LimbTentacleWheel.quick(hit.aim,LimbStationClient.hold());
 			previous=null;
 			if (tapOrder==LimbTentacleWheel.GRAB || tapOrder==LimbTentacleWheel.LIFT_SHIP) {
@@ -104,6 +112,7 @@ public final class LimbTentacleClient {
 				depth=hit.aim==LimbTentacleWheel.AIM_NONE ? 8 : Math.max(2,Math.min(RANGE-1,eye.distanceTo(hit.hit)));
 		}
 		if (!mc.options.keyPickItem.isDown()) {
+			if (handTicks<4) tappedUntil=net.minecraft.Util.getMillis()+650;
 			if (handTicks<4 && (tapOrder==LimbTentacleWheel.RELEASE || tapOrder==LimbTentacleWheel.RETRACT)) {
 				LimbDriveNetwork.CHANNEL.sendToServer(new LimbTentaclePacket(tapOrder,0,eye.x,eye.y,eye.z,0,-1,-1));
 			} else if (previous!=null) sendHand(0,eye);
