@@ -106,7 +106,7 @@ public final class CrewDrive {
         @Nullable Direction fwd = driverFacing(c.level(), c.seat());
         boolean driver = fwd != null && driverPresent(c.level(), c.seat());
         CrewDriveBackend b = backend;
-        if (com.yourname.radaraddon.limb.LimbDrive.drives(shipId)) {
+        if (com.yourname.radaraddon.limb.LimbDrive.drives(shipId) || com.yourname.radaraddon.limb.LimbCoreWalkers.navigating(shipId)) {
             if (s.driving) stop(shipId, s, now, "walker controls");
             s.intent = CrewDriveIntent.ZERO;
             return;

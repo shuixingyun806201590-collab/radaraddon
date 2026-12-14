@@ -130,7 +130,7 @@ public final class LimbTentacleOps {
 					say(p, "hang");
 				}
 			}
-			case LimbTentacleWheel.LIFT_SHIP, LimbTentacleWheel.STING, LimbTentacleWheel.SWARM -> ship(p, ship, ts, other, hit, face, m.order);
+			case LimbTentacleWheel.LIFT_SHIP, LimbTentacleWheel.STING, LimbTentacleWheel.SWARM -> ship(p, ship, ts, other, hit, block, face, m.order);
 			default -> say(p, "not_offered");
 		}
 	}
@@ -216,7 +216,7 @@ public final class LimbTentacleOps {
 	 * pulling out and slamming whoever the breach shows. (Real client 11-18: stingers a whole block apart on a 3-wide cabin
 	 * hit its corners and dug along the side walls, never into it.)
 	 */
-	static void ship(ServerPlayer p, Object own, List<LimbBaseBlockEntity> ts, @Nullable Object other, Vec3 hit, net.minecraft.core.Direction face, int order) {
+	static void ship(ServerPlayer p, Object own, List<LimbBaseBlockEntity> ts, @Nullable Object other, Vec3 hit, BlockPos block, net.minecraft.core.Direction face, int order) {
 		if (other == null) {
 			return;
 		}
@@ -235,6 +235,7 @@ public final class LimbTentacleOps {
 				return;
 			}
 			t.grabShip(other, local, true, p);
+			if (p.getVehicle() instanceof CrewSeatEntity) cooperate(p, ts, t, other, local, block);
 			say(p, "lift_ship");
 			return;
 		}
@@ -285,6 +286,50 @@ public final class LimbTentacleOps {
 
 	/** At most this many tentacles count toward lifting one ship (LIMB-10 D: its mass under this ship's times them). */
 	public static final int MAX_HOLDERS = 4;
+
+	/** Separate solid grip points. Reserve at most one helper and one idle outrigger. */
+	private static void cooperate(ServerPlayer p, List<LimbBaseBlockEntity> ts, LimbTentacle main, Object other, Vec3 local, BlockPos block) {
+		if (ts.size() < 2) return;
+		ServerLevel level = p.serverLevel();
+		Object own = VsPhysics.shipAt(level,ts.get(0).getBlockPos());
+		if (own == null || LimbCrawl.of(level, ts.get(0).getBlockPos()) != null) return;
+		double ratio = VsPhysics.inertiaMassOrNaN(other) / VsPhysics.inertiaMassOrNaN(own);
+		if (!(ratio >= 0.25)) return;
+		boolean assisted = false;
+		for (var b : ts) {
+			var arm = b.tentacleControl();
+			if (arm == null || arm == main || arm.task()!=LimbTentacle.TASK_NONE || arm.busy() || !(arm.reach()>0)) continue;
+			Vec3 base = VsPhysics.pointToWorld(own, Vec3.atCenterOf(b.getBlockPos()),false);
+			if (base == null) continue;
+			if (!assisted) {
+				for (var dir : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+					BlockPos cell=block.relative(dir,2);
+					if (!level.isLoaded(cell) || VsPhysics.shipId(VsPhysics.shipAt(level,cell))!=VsPhysics.shipId(other)
+							|| level.getBlockState(cell).getCollisionShape(level,cell).isEmpty()) continue;
+					Vec3 second=Vec3.atCenterOf(cell);
+					Vec3 world=VsPhysics.pointToWorld(other,second,false);
+					if (world==null || base.distanceTo(world)>arm.reach()) continue;
+					arm.grabShip(other,second,true,p);
+					arm.assist(main,second.subtract(local));
+					assisted=true;
+					break;
+				}
+				if (assisted) continue;
+			}
+			if (ratio < 0.75 || VsPhysics.linearVelocity(own).length()>0.4) continue;
+			Vec3 outside=VsPhysics.directionToWorld(own,Vec3.atLowerCornerOf(b.facing().getNormal()),false);
+			if (outside==null) continue;
+			Vec3 sample=base.add(outside.scale(Math.min(4,arm.reach()*0.3)));
+			var g=new LimbCoreGround(level,base.y);
+			double top=g.top((int)Math.floor(sample.x),(int)Math.floor(sample.z));
+			Vec3 foot=new Vec3(sample.x,top,sample.z);
+			if (Double.isFinite(top) && top<base.y && base.distanceTo(foot)<arm.reach()*0.85) {
+				arm.brace(foot,new Vec3(0,1,0),p);
+				arm.support(main);
+				break;
+			}
+		}
+	}
 
 	/** A grab: the nearest free tentacle that reaches the living thing. */
 	private static void grab(ServerPlayer p, List<LimbBaseBlockEntity> ts, @Nullable LivingEntity mob) {

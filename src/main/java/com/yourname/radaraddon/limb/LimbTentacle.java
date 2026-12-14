@@ -142,6 +142,24 @@ public final class LimbTentacle {
 	private double[] gripLocal;
 	// LIMB-10 D: the target ship (its id), the claw's point on it (its shipyard), the sting's way in (world), the formation flag
 	private long shipId = -1L;
+	private LimbTentacle lead;
+	private Vec3 spacing;
+	private LimbTentacle supporting;
+
+	void assist(LimbTentacle main, Vec3 delta) {
+		lead = main;
+		spacing = delta;
+	}
+
+	void support(LimbTentacle main) {
+		supporting = main;
+	}
+
+	private long lastActive;
+	private boolean lifting(ServerLevel level) {
+		if (level.getGameTime()-lastActive>2) return false;
+		return task == TASK_SHIPGRAB || task == TASK_SHIPHOLD;
+	}
 	/** LIMB-11: the ship's station settings this tick (no station: LimbStationSettings#DEFAULT). */
 	private LimbStationSettings set = LimbStationSettings.DEFAULT;
 	@Nullable
@@ -209,6 +227,8 @@ public final class LimbTentacle {
 
 	/** Back to standing by (a held thing stays held: carried). */
 	public void rest() {
+		lead = supporting = null;
+		spacing = null;
 		ik2.reset();
 		stuck.reset();
 		mode = REST;
@@ -463,6 +483,8 @@ public final class LimbTentacle {
 	private UUID grabId;
 
 	private void start(int t, @Nullable ServerPlayer driver) {
+		lead = supporting = null;
+		spacing = null;
 		task = t;
 		stage = 0;
 		stageTicks = 0;
@@ -480,6 +502,7 @@ public final class LimbTentacle {
 
 	/** One server tick (LimbBaseBlockEntity#tick, before the joints follow): the task, solve, drive, tell the clients. */
 	void tick(ServerLevel level, LimbBaseBlockEntity be, CraneRigServo s) {
+		lastActive = level.getGameTime();
 		int[][] h = be.hinges();
 		int[] cell = be.footCell();
 		if (h.length == 0 || cell == null) {
@@ -823,6 +846,10 @@ public final class LimbTentacle {
 				}
 			}
 			case TASK_BRACE -> {
+				if (supporting != null && (!supporting.lifting(level) || ship == null || VsPhysics.linearVelocity(ship).length() > 1.0)) {
+					rest();
+					return;
+				}
 				if (point == null || normal == null) {
 					task = TASK_NONE;
 					return;
@@ -968,6 +995,18 @@ public final class LimbTentacle {
 		}
 		claw(false);
 		Vec3 carry = carryPoint(level, ship, pos, f2);
+		if (lead != null && task == TASK_SHIPHOLD) {
+			if (!lead.lifting(level) || lead.shipId != shipId || lead.grip == null) {
+				release();
+				return;
+			}
+			Vec3 delta = VsPhysics.directionToWorld(target, spacing, false);
+			if (delta != null) carry = lead.grip.add(delta);
+			if (point != null && delta != null) {
+				aim(point.add(0,1.5,0).add(delta), null, SPEED * 0.4);
+				return;
+			}
+		}
 		if (task == TASK_SHIPHOLD) {
 			if (point != null) {
 				// putting it down: the claw over the place, a little above; let go once there

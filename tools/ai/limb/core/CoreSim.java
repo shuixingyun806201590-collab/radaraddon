@@ -17,6 +17,7 @@ public class CoreSim {
 		int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
 		int u = -bz - 12;
 		switch (terrain) {
+			case "gap": return u==1 ? -8 : 0;
 			case "hill": {
 				if (u < 0) return 0;
 				if (u < 18) return u / 3 + 1;
@@ -179,7 +180,7 @@ public class CoreSim {
 		CoreState[] hist = new CoreState[8];
 		for (int k = 0; k < hist.length; k++) hist[k] = s.copy();
 		CoreCommand cmd = new CoreCommand();
-		cmd.dir = dir;
+		cmd.dir = Boolean.getBoolean("side") ? new double[] {1,0,0} : dir;
 		double[][] forces = new double[n][3];
 		CoreTargets tg = plan.tick(0.0, s, cmd, ground, hull);
 		double standY = s.p[1];
@@ -422,7 +423,7 @@ public class CoreSim {
 		lyingEnd = plan.lying;
 		double[] dw = s.dirToWorld(dir);
 		double prog = (s.p[0] - start[0]) * dir[0] + (s.p[2] - start[2]) * dir[2];
-		prog = -(s.p[2] - start[2]);   // north
+		prog = Boolean.getBoolean("side") ? s.p[0] - start[0] : -(s.p[2] - start[2]);
 		if (Double.isFinite(repairAt) && (!restored || plan.mode[loseLeg] == CoreTargets.FOOT_LOST
 				|| plan.poses[loseLeg] == null || lyingEnd || !(s.tilt() < 20))) throw new AssertionError("repair");
 		System.out.printf(java.util.Locale.ROOT, "W maxY %.2f y %.2f z %.2f fell %d relTilt %.1f ceil %.2f surf %.0f/%.0f/%.0f%n", wMaxY, s.p[1], s.p[2], wFell, wRelTilt, wCeil,

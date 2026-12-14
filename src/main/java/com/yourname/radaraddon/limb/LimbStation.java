@@ -248,10 +248,32 @@ public final class LimbStation {
 		Vec3 fwd = VsPhysics.directionToWorld(ship, new Vec3(f.getStepX(), 0, f.getStepZ()), false);
 		float heading = fwd == null ? 0F : (float) Math.toDegrees(Math.atan2(-fwd.x, fwd.z));
 		LimbCrawl crawl = LimbCrawl.of(level, at);   // LIMB-12: a hull crawling on its tentacles
-		return new LimbStationStatePacket(at.asLong(), (byte) LimbStationRules.OK, (byte) Math.min(127, legs.size()),
+		var snapshot = new LimbStationStatePacket(at.asLong(), (byte) LimbStationRules.OK, (byte) Math.min(127, legs.size()),
 				(byte) gait, (float) v.length(), heading, tasks, holds,
 				(byte) (crawl == null ? -1 : Math.min(127, crawl.grips())), crawl == null ? Float.NaN : (float) crawl.left(),
 				crawl == null ? 0 : LimbStationStatePacket.why(crawl.why()));
+		Vec3 side = VsPhysics.directionToWorld(ship, new Vec3(-f.getStepZ(),0,f.getStepX()),false);
+		if (fwd != null) snapshot.pitch=(float)Math.toDegrees(Math.asin(Math.max(-1,Math.min(1,fwd.y))));
+		if (side != null) snapshot.roll=(float)Math.toDegrees(Math.asin(Math.max(-1,Math.min(1,side.y))));
+		if (plan != null) {
+			for (int i=0; i<plan.n; i++) {
+				if (i<32 && plan.mode[i]==com.yourname.radaraddon.limb.core.CoreTargets.FOOT_LOST) snapshot.failed |= 1<<i;
+				if (plan.mode[i]==com.yourname.radaraddon.limb.core.CoreTargets.FOOT_PLANTED) snapshot.planted++;
+				snapshot.span=Math.max(snapshot.span,(float)plan.legs[i].reachMax);
+			}
+			if (walker.pilot != null) snapshot.nav=(byte)(walker.pilot.escort ? 2 : 1);
+		}
+		long prior=-1;
+		for (var base:ts) {
+			var arm=base.tentacleControl();
+			if (arm==null || arm.task()!=LimbTentacle.TASK_SHIPHOLD || arm.targetShip()==prior) continue;
+			prior=arm.targetShip();
+			var target=VsPhysics.shipById(level,prior);
+			if (target==null) continue;
+			double ratio=VsPhysics.inertiaMassOrNaN(target)/VsPhysics.inertiaMassOrNaN(ship);
+			if (Double.isFinite(ratio)) snapshot.load=Math.max(snapshot.load,(float)ratio);
+		}
+		return snapshot;
 	}
 
 	static void say(ServerPlayer p, String key) {

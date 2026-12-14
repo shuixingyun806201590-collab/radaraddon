@@ -206,6 +206,8 @@ public final class CorePlanner {
 	/** The walk direction (body frame, horizontal): groups, stride and the top speed follow it. */
 	public void setDirection(double[] comB, double[] d) {
 		double len = Math.hypot(d[0], d[2]);
+		if (!(len > 1e-6) || !Double.isFinite(len)) return;
+		headRef = Double.NaN;
 		dirB = new double[] {d[0] / len, 0.0, d[2] / len};
 		double[] rt = {-dirB[2], 0.0, dirB[0]};
 		// groups: each side sorted front to back, alternating; the right side starts the other way
@@ -406,6 +408,11 @@ public final class CorePlanner {
 				if (at != null && jump == JUMP_NONE && readyN[i] != null && readyN[i][1] > 0.9) {
 					// Physics projects the foot at its current XZ. The predicted column can now be a different stair.
 					double top = g.top((int) Math.floor(at[0]), (int) Math.floor(at[2]));
+					if (Double.isFinite(top) && top+legs[i].footR < at[1]-STEP_MAX && to[i]!=null
+							&& Math.hypot(at[0]-to[i][0],at[2]-to[i][2])<1.0) {
+						at=to[i].clone();
+						top=g.top((int)Math.floor(at[0]),(int)Math.floor(at[2]));
+					}
 					if (!Double.isFinite(top) || Math.abs(top + legs[i].footR - at[1]) > STEP_MAX) {
 						at = null;
 					} else {
@@ -509,6 +516,20 @@ public final class CorePlanner {
 			if (mode[i] == CoreTargets.FOOT_READY && now - t1[i] >= 0.15 && lgF == null
 					&& surfN[1] > 0.9 && (readyN[i] == null || readyN[i][1] > 0.9)) {
 				lift(i, now, now, s, SETTLE_SWING, 0.0, g);
+			}
+			// A floor can disappear after touchdown. Do not retain support on air.
+			if (mode[i] == CoreTargets.FOOT_PLANTED && !pending[i] && nrmA[i] != null && nrmA[i][1] > 0.9
+					&& lgF == null && surfN[1] > 0.9) {
+				double[] foot = anchor[i];
+				double floor = g.top((int)Math.floor(foot[0]), (int)Math.floor(foot[2]));
+				if (!Double.isFinite(floor) || floor < foot[1] - legs[i].footR - 0.2) {
+					mode[i] = CoreTargets.FOOT_READY;
+					readyB[i] = s.toBody(foot);
+					ground[i] = Double.NaN;
+					noHold[i] = true;
+					t1[i] = now;
+					readyN[i] = null;
+				}
 			}
 			busy |= pending[i] || mode[i] == CoreTargets.FOOT_SWING;
 		}
@@ -751,7 +772,7 @@ public final class CorePlanner {
 		if (hit != null) {
 			hits.add(hit);
 		}
-		if (hit == null) {
+		if (hit == null && onWall) {
 			// nothing below: back along the walk from below the target (round an edge: wall top to plateau, wall to ceiling)
 			double[] wd = at.dirToWorld(dirB);
 			double wl = Math.sqrt(wd[0] * wd[0] + wd[1] * wd[1] + wd[2] * wd[2]);
@@ -763,6 +784,15 @@ public final class CorePlanner {
 			}
 		}
 		if (onWall) {
+			// A ray through the projected target can miss both faces at a convex lip.
+			if (lgF != null && Math.abs(dot(lgF,tw)-lgCF-lgH) < l.reachMax) {
+				double[] lip = (n<=4 ? h : tw).clone();
+				double inset = dot(lgT,lip)-lgCT + l.footR + 0.1;
+				double lift = lgCF+lgH+1.0-dot(lgF,lip);
+				for (int c=0;c<3;c++) lip[c] += lift*lgF[c]-inset*lgT[c];
+				double[] top = g.cast(lip,neg(lgF),1.1);
+				if (top!=null && top[6]>0) hits.add(top);
+			}
 			// on a wall / round a ledge: also the nearest face to the target along each axis (the procedural spider's fan)
 			for (int ax = 0; ax < 6; ax++) {
 				double[] dir = new double[3];
@@ -886,12 +916,13 @@ public final class CorePlanner {
 		int k = Math.max(2, (int) Math.ceil(len * 4.0) + 1);
 		double need = LIFT_MIN;
 		double r = legs[i].footR;
+		double pad = r * 0.95;
 		for (int j = 0; j < k; j++) {
 			double u = j / (double) (k - 1);
 			double x = a[0] + (b[0] - a[0]) * u, z = a[2] + (b[2] - a[2]) * u, base = a[1] + (b[1] - a[1]) * u;
 			for (int dx = -1; dx <= 1; dx++) {
 				for (int dz = -1; dz <= 1; dz++) {
-					double top = g.top((int) Math.floor(x + dx * 0.4), (int) Math.floor(z + dz * 0.4));
+					double top = g.top((int) Math.floor(x + dx * pad), (int) Math.floor(z + dz * pad));
 					if (Double.isFinite(top)) {
 						need = Math.max(need, top + r + CLEAR - base);
 					}
@@ -1195,6 +1226,14 @@ public final class CorePlanner {
 			double[] w = s.toWorld(home(i));
 			double x = w[0] + lx, z = w[2] + lz;
 			double top = g.top((int) Math.floor(x), (int) Math.floor(z));
+			// A narrow trench does not change the body reference plane. Only the
+			// attitude estimator bridges the two banks; contacts still need real ground.
+			if (Double.isFinite(top) && top < s.p[1]-h0-STEP_MAX && dll > 0.1) {
+				double ex = dwl[0]/dll, ez = dwl[2]/dll;
+				double before = g.top((int)Math.floor(x-ex), (int)Math.floor(z-ez));
+				double after = g.top((int)Math.floor(x+ex), (int)Math.floor(z+ez));
+				if (Math.min(before,after) > top+STEP_MAX && Math.abs(before-after)<=1) top=(before+after)*0.5;
+			}
 			if (Double.isFinite(top)) {
 				pts[k++] = new double[] {x - s.p[0], top, z - s.p[2]};
 			}
@@ -1252,7 +1291,7 @@ public final class CorePlanner {
 		if (Math.abs(vCmd) > 0.05 && jump == JUMP_NONE && !lying) {
 			double cap = Math.abs(vCmd), sign = Math.signum(vCmd);
 			for (int i = 0; i < n; i++) {
-				if (mode[i] != CoreTargets.FOOT_PLANTED) {
+				if (mode[i] != CoreTargets.FOOT_PLANTED || lgF != null || surfN[1]<0.9) {
 					continue;
 				}
 				double[] fbb = s.toBody(anchor[i]), hm = home(i);
@@ -1345,6 +1384,10 @@ public final class CorePlanner {
 				// the reach limit (as the stroke limit, for a hull turning round a ledge or moving off its feet across the
 				// walk): no planted foot is left past its reach before its lift
 				double vs = Math.sqrt(dot(vT, vT));
+				if (vs>0.9) {
+					for (int j=0;j<3;j++) vT[j]*=0.9/vs;
+					vs=0.9;
+				}
 				if (vs > 1.0e-6) {
 					double kcap = 1.0;
 					for (int i = 0; i < n; i++) {
@@ -1524,8 +1567,12 @@ public final class CorePlanner {
 			// on the face, away from both arcs, the hull crouches to the wall (#hOn); back to h0 over the last two blocks to either
 			double hh = h0;
 			if ((int) c[2] == FREE_FACE) {
-				hh = h0 - (h0 - hOn()) * smooth(Math.min(v - lgR, lgH - v) / 2.0);
+				hh = h0 - (h0 - hOn()) * smooth((v - lgR) / 2.0);
+			} else if ((int)c[2] == FREE_EDGE || (int)c[2] == FREE_TOP) {
+				hh = hOn() + (h0-hOn()) * smooth((1.0-u/h0)*0.5);
 			}
+			if (n<=4 && lgF[1]>0.9 && v>lgH-3 && u>0)
+				hh -= Math.min(1.25,hh*0.4)*smooth((v-lgH+3)/2)*smooth(u/2);
 			double hD = dot(up, p) + dl - (lgR - hh);
 			cornerTh = Math.acos(Math.max(-1.0, Math.min(1.0, dot(up, lgF))));
 			int region = (int) c[2];
