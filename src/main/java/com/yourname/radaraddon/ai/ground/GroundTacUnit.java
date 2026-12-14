@@ -168,7 +168,8 @@ public final class GroundTacUnit {
 		}
 		if (!driverOnly && rcws == null) secondary.tick(level, gameTime, tac, p, obs, nObs);
 		if (platoon != null && rank > 0 && rank - 1 < platoon.detached.length) platoon.detached[rank - 1] = fighting();
-		nav.drive(navState, contacts, nContacts, navBudget, gameTime, tac.memory.mode == GroundMode.MARCH);
+		if (!nav.giveSpace(navState, contacts, nContacts, obs, nObs, navBudget, gameTime, immobile))
+			nav.drive(navState, contacts, nContacts, navBudget, gameTime, tac.memory.mode == GroundMode.MARCH);
 		GroundTacTelemetry.sample(this, gameTime);   // GV-21 P4
 		return true;
 	}
