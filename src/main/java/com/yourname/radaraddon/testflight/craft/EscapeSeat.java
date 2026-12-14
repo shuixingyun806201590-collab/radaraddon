@@ -23,6 +23,21 @@ public final class EscapeSeat extends Entity implements IEntityAdditionalSpawnDa
     private int age,empty=-1,steps;
     private float pitch,bank;
     private Vec3 target=Vec3.ZERO;
+    private Vec3 launchOrigin,launchVelocity;
+    private boolean localRide;
+    // Both entity section managers must track this no-save entity even with terrain suspended.
+    @Override public boolean isAlwaysTicking(){return true;}
+    public int rideTickIndex(){return age;}
+    public Vec3 launchOrigin(){return launchOrigin;}
+    @Override protected void addPassenger(Entity passenger){
+        super.addPassenger(passenger);
+        if(level().isClientSide && passenger instanceof net.minecraft.world.entity.player.Player player && player.isLocalPlayer() && !localRide){
+            localRide=true;
+            VsPhysics.clearShipDrag(passenger);
+            positionRider(passenger);
+            passenger.setOldPosAndRot();
+        }
+    }
     public EscapeSeat(EntityType<? extends EscapeSeat> type,Level level){
         super(type,level);
         noPhysics=true;
@@ -33,6 +48,8 @@ public final class EscapeSeat extends Entity implements IEntityAdditionalSpawnDa
         moveTo(at.x,at.y,at.z,heading,0);
         var drift=new Vec3(velocity.x,0,velocity.z).scale(.045);
         if(drift.lengthSqr()>6.25)drift=drift.normalize().scale(2.5);
+        launchOrigin=at;
+        launchVelocity=drift;
         setDeltaMovement(drift);
     }
     public float age(float pt){return Math.max(0,age-1+pt);}
@@ -48,7 +65,14 @@ public final class EscapeSeat extends Entity implements IEntityAdditionalSpawnDa
         }
     }
     @Override public void tick(){
-        super.tick();
+        // Kinematic, no portal or fluid interaction. Entity.baseTick reads terrain on this path.
+        firstTick=false;
+        if(level().isClientSide && localRide && isVehicle() && launchOrigin!=null){
+            // Do not chase delayed lerp/velocity packets. The server owns separation.
+            age=Math.min(EscapeMotion.RELEASE,age+1);
+            setPos(ridePoint(age));
+            return;
+        }
         age++;
         if(level().isClientSide){
             if(steps>0){setPos(position().lerp(target,1d/steps));steps--;}
@@ -57,7 +81,7 @@ public final class EscapeSeat extends Entity implements IEntityAdditionalSpawnDa
             return;
         }
         ServerLevel l=(ServerLevel)level();
-        if(!(getFirstPassenger() instanceof ServerPlayer rider) || !rider.isAlive()){
+        if(launchOrigin==null || !(getFirstPassenger() instanceof ServerPlayer rider) || !rider.isAlive()){
             if(empty<0)empty=0;
             if(++empty>=42 || age>84){discard();return;}
             var v=getDeltaMovement().scale(.98).add(0,-.09,0);
@@ -66,18 +90,17 @@ public final class EscapeSeat extends Entity implements IEntityAdditionalSpawnDa
             return;
         }
         VsPhysics.clearShipDrag(rider);
-        Vec3 prev=position(),v=getDeltaMovement();
-        double drag=EscapeMotion.drag(age);
-        v=new Vec3(v.x*drag,EscapeMotion.vertical(age,v.y),v.z*drag);
+        Vec3 prev=position(),next=ridePoint(age),v=next.subtract(prev);
         setDeltaMovement(v);
-        setPos(prev.add(v));
-        positionRider(rider);
-        if(age<=EscapeMotion.BURN)FlightEffect.send(l,FlightEffect.BOOST,prev,position());
+        setPos(next);
+        // ServerLevel.tickPassenger will position the rider once, after their tick.
+        if(age<=EscapeMotion.BURN)FlightEffect.sendExcept(l,FlightEffect.BOOST,prev,position(),rider);
         if(age>=EscapeMotion.RELEASE){
             empty=0;
-            rider.stopRiding();
+            positionRider(rider);
+            rider.removeVehicle();
             if(rider.isPassenger()){empty=-1;return;}
-            rider.setPos(getX(),getY(),getZ());
+            l.getChunkSource().broadcast(this,new net.minecraft.network.protocol.game.ClientboundSetPassengersPacket(this));
             rider.setDeltaMovement(v.scale(.6));
             rider.resetFallDistance();
             FlightEffect.send(l,FlightEffect.SEPARATE,position(),position());
@@ -91,6 +114,10 @@ public final class EscapeSeat extends Entity implements IEntityAdditionalSpawnDa
             }
         }
     }
+    private Vec3 ridePoint(int tick){
+        double drift=EscapeMotion.drift(tick);
+        return launchOrigin.add(launchVelocity.x*drift,EscapeMotion.rise(tick),launchVelocity.z*drift);
+    }
     @Override public void lerpTo(double x,double y,double z,float yaw,float pitch,int steps,boolean teleport){
         target=new Vec3(x,y,z);
         this.steps=teleport?1:2;
@@ -98,9 +125,19 @@ public final class EscapeSeat extends Entity implements IEntityAdditionalSpawnDa
     }
     @Override public void writeSpawnData(FriendlyByteBuf buf){
         buf.writeVarInt(age);buf.writeInt(empty);buf.writeFloat(pitch);buf.writeFloat(bank);
+        buf.writeBoolean(launchOrigin!=null);
+        if(launchOrigin!=null){
+            buf.writeDouble(launchOrigin.x);buf.writeDouble(launchOrigin.y);buf.writeDouble(launchOrigin.z);
+            buf.writeDouble(launchVelocity.x);buf.writeDouble(launchVelocity.z);
+        }
     }
     @Override public void readSpawnData(FriendlyByteBuf buf){
         age=buf.readVarInt();empty=buf.readInt();pitch=buf.readFloat();bank=buf.readFloat();
+        if(buf.readBoolean()){
+            launchOrigin=new Vec3(buf.readDouble(),buf.readDouble(),buf.readDouble());
+            launchVelocity=new Vec3(buf.readDouble(),0,buf.readDouble());
+        }
+        setOldPosAndRot();
     }
     @Override protected void defineSynchedData(){}
     @Override protected void readAdditionalSaveData(CompoundTag tag){}

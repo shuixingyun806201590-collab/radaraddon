@@ -26,6 +26,7 @@ public final class RiderWorldHeight {
 
     public static boolean isFlightSeat(Entity seat) {
         if (seat == null) return false;
+        if (seat instanceof com.yourname.radaraddon.testflight.craft.EscapeSeat chair) return chair.carrying();
         ResourceLocation type = BuiltInRegistries.ENTITY_TYPE.getKey(seat.getType());
         return SEAT.equals(type) || FLIGHT_SEAT.equals(type);
     }
@@ -52,7 +53,9 @@ public final class RiderWorldHeight {
             return false;
         // Preserve each ready column's installed block reader, including modded LevelChunks.
         if (level.getChunkSource().getChunkNow(cx, cz) != null) return false;
-        return VsPhysics.isShipyardBlock(level, seat.blockPosition()) && !VsPhysics.isShipyardBlock(level, feet)
+        boolean escape = seat instanceof com.yourname.radaraddon.testflight.craft.EscapeSeat
+                && seat.getFirstPassenger() == player && seat.distanceToSqr(player) < 36;
+        return (escape || VsPhysics.isShipyardBlock(level, seat.blockPosition())) && !VsPhysics.isShipyardBlock(level, feet)
                 && !VS2ReflectionHelper.isOfficialShipyardChunk(level, cx, cz);
     }
 

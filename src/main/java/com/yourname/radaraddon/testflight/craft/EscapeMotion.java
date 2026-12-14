@@ -4,6 +4,19 @@ package com.yourname.radaraddon.testflight.craft;
 public final class EscapeMotion {
     public static final int BURN=11, RELEASE=32;
     private EscapeMotion(){}
+    // Absolute displacements keep the same curve after a dropped frame or a burst of network updates.
+    private static final double[] RISE=new double[RELEASE+1],DRIFT=new double[RELEASE+1];
+    static {
+        double dy=0,dx=1;
+        for(int i=1;i<=RELEASE;i++){
+            dy=vertical(i,dy);
+            dx*=drag(i);
+            RISE[i]=RISE[i-1]+dy;
+            DRIFT[i]=DRIFT[i-1]+dx;
+        }
+    }
+    public static double drift(int age){return DRIFT[Math.max(0,Math.min(age,RELEASE))];}
+    public static double rise(int age){return RISE[Math.max(0,Math.min(age,RELEASE))];}
     private static double ease(double t){
         t=Math.max(0,Math.min(1,t));
         return t*t*(3-2*t);
