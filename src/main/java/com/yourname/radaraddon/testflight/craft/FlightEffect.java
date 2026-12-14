@@ -1,0 +1,42 @@
+package com.yourname.radaraddon.testflight.craft;
+
+import com.yourname.radaraddon.network.SafeClientDispatch;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import java.util.function.Supplier;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.network.NetworkEvent;
+import net.minecraftforge.network.PacketDistributor;
+
+/** Send a world-space segment, independent of entity tracking, chunk tracking and particle settings. */
+public record FlightEffect(int kind,ResourceLocation dimension,Vec3 from,Vec3 to) {
+    public static final int LAUNCH=0, BOOST=1, FALL=2, IMPACT=3, SEPARATE=4;
+    public static final double RANGE=5000;
+    static void send(ServerLevel level,int kind,Vec3 from,Vec3 to){
+        if(!Double.isFinite(from.lengthSqr()+to.lengthSqr()))return;
+        var event=new FlightEffect(kind,level.dimension().location(),from,to);
+        for(var viewer:level.players()){
+            Vec3 eye=VsPhysics.viewerPosition(viewer);
+            if(eye!=null && eye.distanceToSqr(to)<=RANGE*RANGE
+                    && CraftNetwork.CHANNEL.isRemotePresent(viewer.connection.connection))
+                CraftNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(()->viewer),event);
+        }
+    }
+    static void encode(FlightEffect f,FriendlyByteBuf buf){
+        buf.writeByte(f.kind);buf.writeResourceLocation(f.dimension);
+        buf.writeDouble(f.from.x);buf.writeDouble(f.from.y);buf.writeDouble(f.from.z);
+        buf.writeDouble(f.to.x);buf.writeDouble(f.to.y);buf.writeDouble(f.to.z);
+    }
+    static FlightEffect decode(FriendlyByteBuf buf){
+        return new FlightEffect(buf.readUnsignedByte(),buf.readResourceLocation(),
+            new Vec3(buf.readDouble(),buf.readDouble(),buf.readDouble()),
+            new Vec3(buf.readDouble(),buf.readDouble(),buf.readDouble()));
+    }
+    static void handle(FlightEffect event,Supplier<NetworkEvent.Context> context){
+        var ctx=context.get();
+        ctx.enqueueWork(()->SafeClientDispatch.run("com.yourname.radaraddon.client.EscapeEffects","receive",FlightEffect.class,event));
+        ctx.setPacketHandled(true);
+    }
+}

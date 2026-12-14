@@ -1,7 +1,18 @@
 import com.yourname.radaraddon.limb.LimbManeuver;
 import com.yourname.radaraddon.limb.core.CoreCommand;
+import static com.yourname.radaraddon.limb.LimbTentacleWheel.*;
 public class ManeuverTest {
 	public static void main(String[] args) {
+		for (int aim=AIM_NONE;aim<=AIM_SHIP;aim++) {
+			for (int hold=HOLD_NONE;hold<=HOLD_SHIP;hold++) {
+				int action=quick(aim,hold);
+				assert offered(action,aim,hold) && !offered(GUIDE,aim,hold);
+				if (hold!=HOLD_NONE) assert action==RELEASE;
+				else if (aim==AIM_MOB) assert action==GRAB;
+				else if (aim==AIM_SHIP) assert action==LIFT_SHIP;
+				else assert action==RETRACT;
+			}
+		}
 		LimbManeuver m=new LimbManeuver();
 		CoreCommand c=new CoreCommand();
 		m.update(c,1,0,0); assert c.speed==5;

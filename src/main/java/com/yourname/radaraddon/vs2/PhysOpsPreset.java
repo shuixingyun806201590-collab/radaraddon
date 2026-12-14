@@ -5,7 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * 运维预设流水线（不删船）：
- * 开极致 → 开自动休眠 → 休眠停泊 → 启动智能自动归因。
+ * 开极致 → 开自动休眠 → 休眠停泊 → 开启只读采样。
  */
 public final class PhysOpsPreset {
 
@@ -34,12 +34,8 @@ public final class PhysOpsPreset {
             sb.append("软调档已开 · ");
         }
 
-        boolean ok = PhysAttributionExperiment.startAuto(level);
-        if (ok) {
-            sb.append("已启动智能归因 #").append(PhysAttributionExperiment.targetShipId());
-        } else {
-            sb.append(PhysAttributionExperiment.conclusion());
-        }
+        IslandProfiler.observe(level.getServer());
+        sb.append("启动 60 秒只读采样，/vsphys profile 查看");
         return sb.toString();
     }
 }

@@ -20,14 +20,23 @@ public abstract class MixinPhysShipApplyQueuedForces {
     @Unique private static MethodHandle radar$observeBody;
     @Unique private static boolean radar$observeFailed;
 
+    @Unique private int radar$forces;
+    @Unique private int radar$torques;
+    @Inject(method={"applyInvariantForce","applyRotDependentForce","applyInvariantForceToPos","applyRotDependentForceToPos"},
+        at=@At("RETURN"), require=4, remap=false)
+    private void radar$countForce(CallbackInfo ci) { radar$forces++; }
+    @Inject(method={"applyInvariantTorque","applyRotDependentTorque"},at=@At("RETURN"), require=2, remap=false)
+    private void radar$countTorque(CallbackInfo ci) { radar$torques++; }
+
     @Inject(method = "applyQueuedForces()V", at = @At("RETURN"), require = 1, remap = false)
     private void radar$flushed(CallbackInfo ci) {
         if (radar$observeFailed) return;
         try {
             if (radar$observeBody == null) radar$observeBody = MethodHandles.publicLookup().findStatic(
                     Class.forName("com.yourname.radaraddon.vs2.PhysicsIslandTelemetry"), "observe",
-                    MethodType.methodType(void.class, Object.class, long.class));
-            radar$observeBody.invokeExact((Object) rigidBodyReference, id);
+                    MethodType.methodType(void.class, Object.class, long.class, int.class, int.class));
+            radar$observeBody.invokeExact((Object) rigidBodyReference, id, radar$forces, radar$torques);
+            radar$forces = radar$torques = 0;
         } catch (Throwable error) {
             if (error instanceof VirtualMachineError fatal) throw fatal;
             radar$observeFailed = true;

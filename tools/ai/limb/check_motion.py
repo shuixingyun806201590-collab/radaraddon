@@ -29,3 +29,13 @@ with tempfile.TemporaryDirectory() as out:
         if name in ("hop","fastHop"): assert float(row[11])>1
         if name=="spin": assert float(row[-1])>50
         if name=="turn": assert float(row[-1])>8
+
+    for layout in ("four","longside","hexside"):
+        for speed in (4,7,10):
+            lines=subprocess.check_output(["java","-Dmanual=true","-cp",out,
+                "com.yourname.radaraddon.limb.core.CoreSim","layout="+layout,"legs3",
+                "terrain=village","speed="+str(speed),"secs=15","lagjit=2"],cwd=root,text=True).splitlines()
+            row=lines[-1].split()
+            print("village",layout,speed,"progress",row[17],"tilt",row[3],"overlap",row[8],flush=True)
+            assert float(row[17])>44 and float(row[3])<15 and row[19]=="0"
+            assert float(row[8])<0.01

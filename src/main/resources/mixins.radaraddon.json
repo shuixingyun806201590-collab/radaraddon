@@ -120,6 +120,8 @@
         "vs.MixinGameTickForceApplier",
         "vs.MixinKrunchWorldPreStep",
         "vs.MixinKrunchIslandTiming",
+        "vs.MixinVsInducerMeter",
+        "vs.MixinVsIslandBudget",
         "vs.MixinPhysShipApplyQueuedForces",
         "vs.MixinKrunchQueuedSnapshot",
         "vs.MixinKrunchVoxelChunkCloseSafe",

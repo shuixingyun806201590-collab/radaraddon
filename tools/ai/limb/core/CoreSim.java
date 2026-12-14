@@ -17,6 +17,14 @@ public class CoreSim {
 		int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
 		int u = -bz - 12;
 		switch (terrain) {
+			case "village": {
+				if (u<0 || u>=32) return 0;
+				int row=u%16;
+				if (row==3) return 1.5; // fence across the street
+				if (row>=6 && row<=9) return (row==6 || row==9) ? 0.5 : 1;
+				if (row==12 && bx<2) return 2; // end of a low wall
+				return row==14 ? -1 : 0;
+			}
 			case "diagonal": return Math.max(-6,Math.min(6,Math.floorDiv(bx-2,3))) + Math.floor(2*Math.sin(u*0.16));
 			case "reversebank": return -Math.max(-6,Math.min(6,Math.floorDiv(bx-2,3)));
 			case "bank": return Math.max(-6,Math.min(6,Math.floorDiv(bx-2,3)));
@@ -83,6 +91,7 @@ public class CoreSim {
 	/** Course length (blocks north of the start) of each terrain: progress past it counts as through. */
 	static double courseEnd() {
 		return switch (terrain) {
+			case "village" -> 44;
 			case "hill" -> 12 + 48 + 4;
 			case "steep" -> 12 + 32 + 4;
 			case "logs" -> 12 + 36 + 4;
@@ -255,6 +264,8 @@ public class CoreSim {
 					final double fr = legs[i].footR + 0.05;
 					double vg0 = volGround, vgi = CoreClip.volume(wps[i], legs[i].radius, 0.12, (x, y, z) -> {
 						if (Math.pow(x - footW[0], 2) + Math.pow(y - footW[1], 2) + Math.pow(z - footW[2], 2) < fr * fr) return false;
+						// Volume on fractional-height obstacles must use the actual surface, not ceil(top).
+						if ("village".equals(terrain)) return y-1.0e-6 < groundAt(x,z);
 						return solidAt((int) Math.floor(x), (int) Math.floor(y - 1.0e-6), (int) Math.floor(z));
 					});
 					volGround = Math.max(volGround, vgi);

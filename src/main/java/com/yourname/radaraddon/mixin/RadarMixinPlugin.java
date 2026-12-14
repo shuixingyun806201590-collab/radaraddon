@@ -31,7 +31,13 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith(".MixinEntityWetAirNoWait"))
             return matchesResource("com/possible_triangle/sliceanddice/mixins/EntityMixin.class",
                     "f7c6d1aab81d8ac4b14ce49c819faa9f01869e4febcd7c8afa9960aeeb9e71fe");
-        if (mixinClassName.endsWith(".MixinNativeShipRayPhase"))
+        if (mixinClassName.endsWith(".MixinVsIslandBudget"))
+            return matchesResource("org/valkyrienskies/core/impl/shadow/Aq$d$a$1$a.class",
+                    "dad458f8c63f3d2db2e92649beadbed19ee1525fd4ee0632db47f273743f8c5f")
+                    && matchesResource("org/valkyrienskies/physics_api_krunch/KrunchPhysicsWorldSettings.class",
+                    "06c843667012e76cfe5240bc3d0b5d937c18ca285e5c4d0c07c25193ad8fab73")
+                    && shouldApplyMixin(targetClassName,"vs.MixinKrunchIslandTiming");
+        if (mixinClassName.endsWith(".MixinNativeShipRayPhase") || mixinClassName.endsWith(".MixinVsInducerMeter"))
             return matchesResource("org/valkyrienskies/core/impl/shadow/Aq.class",
                     "15676a04b2efe8925374ef27c6f2627f9507cc4da09e0c88f2b2c1383a949f00");
         if (mixinClassName.endsWith(".MixinDhLazyGlTask"))

@@ -232,7 +232,7 @@ public class PhysDiagActionPacket {
                     boolean ok = PhysAttributionExperiment.start(sl, pkt.shipId, false);
                     player.displayClientMessage(Component.literal(ok
                             ? "§b开始归因实验：#" + pkt.shipId
-                            : "§c无法开始归因"), false);
+                            : "§c"+PhysAttributionExperiment.conclusion()), false);
                     sync(player, sl);
                 }
                 case ATTRIB_AUTO -> {

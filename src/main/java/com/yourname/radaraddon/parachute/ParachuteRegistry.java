@@ -39,7 +39,10 @@ public final class ParachuteRegistry {
 	public static final RegistryObject<Item> HEAVY_CARGO_CHUTE = ITEMS.register("heavy_cargo_chute", () -> new CargoChuteItem(true));
 	public static final RegistryObject<Item> AIRDROP_CRATE = ITEMS.register("airdrop_crate", AirdropCrateItem::new);
 	/** The jumper's box (the canopy is drawn above it); tracked like a boat, every 2 ticks. */
-	public static final RegistryObject<EntityType<ParachuteEntity>> PARACHUTE = ENTITIES.register("parachute",
+	public static final RegistryObject<EntityType<com.yourname.radaraddon.testflight.craft.EscapeSeat>> ESCAPE_SEAT = ENTITIES.register("escape_seat",
+            () -> EntityType.Builder.<com.yourname.radaraddon.testflight.craft.EscapeSeat>of(com.yourname.radaraddon.testflight.craft.EscapeSeat::new, MobCategory.MISC)
+                .sized(.95f,1.65f).noSave().fireImmune().clientTrackingRange(32).updateInterval(1).build("radaraddon:escape_seat"));
+    public static final RegistryObject<EntityType<ParachuteEntity>> PARACHUTE = ENTITIES.register("parachute",
 			() -> EntityType.Builder.<ParachuteEntity>of(ParachuteEntity::new, MobCategory.MISC).sized(0.6F, 1.8F)
 					.clientTrackingRange(10).updateInterval(2).build("radaraddon:parachute"));
 	/** A crate's box (the block is drawn in it, the canopy above); the server flies it, tracked every 2 ticks. */
