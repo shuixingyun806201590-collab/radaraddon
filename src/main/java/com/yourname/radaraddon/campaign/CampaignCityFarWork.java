@@ -219,6 +219,12 @@ final class CampaignCityFarWork {
     boolean holdsCurvePair() { return remoteLease && (secondHeld != Long.MIN_VALUE || !shapeHeld.isEmpty()); }
 
     /** Final connections use only this chunk and the cardinal neighbours actually touched by its panes/walls/stairs. */
+    int completedShapes() { return shapeIndex; }
+
+    void resumeShapes(int done, int total) {
+        if (shapeChunks == null && done > 0 && done < total) shapeIndex = done;
+    }
+
     boolean shapes(ServerLevel level, CampaignCityWork work, boolean groupAvailable, boolean remote) {
         for (int step = 0; ; step++) {
             int index = shapeIndex, scan = shapeScanAt, at = shapeAt;
@@ -255,6 +261,9 @@ final class CampaignCityFarWork {
             long started = System.nanoTime();
             while (shapeScanAt < indices.length && count < 256 && (count == 0 || System.nanoTime() - started < SLICE_NANOS)) {
                 int i = indices[shapeScanAt++], x = work.ox[i], z = work.oz[i]; count++;
+                // Interior cells cannot introduce a dependency on any other chunk.
+                // The apply pass still reads the current state of every cell.
+                if ((x & 15) != 0 && (x & 15) != 15 && (z & 15) != 0 && (z & 15) != 15) continue;
                 if (!CampaignCityWork.connects(level.getBlockState(work.pos.set(x, work.oy[i], z)))) continue;
                 shapeNeighbours(x, z);
             }
@@ -279,8 +288,10 @@ final class CampaignCityFarWork {
             // The pre-scan spans ticks: another server action can introduce a new pane/wall/stair afterwards.
             // Register its current dependencies and keep this exact operation pending until they are loaded.
             // The remote path prepares newly discovered dependencies on its next bounded step.
-            shapeNeighbours(work.ox[i], work.oz[i]);
-            if (!CampaignCityWork.shapeNeighboursLoaded(level, work.pos)) {
+            int x = work.ox[i], z = work.oz[i];
+            boolean edge = (x & 15) == 0 || (x & 15) == 15 || (z & 15) == 0 || (z & 15) == 15;
+            if (edge) shapeNeighbours(x, z);
+            if (edge && !CampaignCityWork.shapeNeighboursLoaded(level, work.pos)) {
                 pairSince = level.getGameTime();
                 break;
             }

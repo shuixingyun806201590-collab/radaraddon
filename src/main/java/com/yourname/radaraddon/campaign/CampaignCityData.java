@@ -29,6 +29,7 @@ public final class CampaignCityData extends SavedData {
     final boolean[] own = new boolean[SLOTS];
     final CityHeights[] heights = new CityHeights[SLOTS];
     @SuppressWarnings("unchecked")
+    final int[] shapeCursor = new int[SLOTS], shapeTotal = new int[SLOTS];
     final java.util.Set<Long>[] doneChunks = new java.util.Set[SLOTS];
     /** CITY-4 economy review M1 (key {@code fixtures}, added; an older file reads empty): the positions of the city's Create / CBC
      *  blocks, locked while the city is building or built (not mined, used, pushed or blown up), freed by undo. */
@@ -65,6 +66,10 @@ public final class CampaignCityData extends SavedData {
             c.putInt("x", x[i]); c.putInt("z", z[i]); c.putInt("radius", radius[i]); c.putLong("seed", seed[i]); c.putInt("state", state[i]);
             c.putInt("ex", ex[i]); c.putInt("ey", ey[i]); c.putInt("ez", ez[i]);
             c.putInt("planner", planner[i]);
+            if (state[i] == BUILDING && shapeCursor[i] > 0) {
+                c.putInt("shapeCursor", shapeCursor[i]);
+                c.putInt("shapeTotal", shapeTotal[i]);
+            }
             if (own[i]) c.putInt("own", 1);
             CityHeights h = heights[i];
             if (h != null) {
@@ -103,6 +108,8 @@ public final class CampaignCityData extends SavedData {
                     d.heights[i] = h;
                 }
             }
+            d.shapeTotal[i] = c.getInt("shapeTotal");
+            d.shapeCursor[i] = Math.max(0, c.getInt("shapeCursor"));
             for (long done : c.getLongArray("done")) d.doneChunks[i].add(done);
             for (long f : c.getLongArray("fixtures")) d.fixtures[i].add(f);
             int[] g = c.getIntArray("guns"), gs = c.getIntArray("gunSites");
@@ -132,6 +139,7 @@ public final class CampaignCityData extends SavedData {
     void unsite(int slot) {
         state[slot] = NONE;
         heights[slot] = null;
+        shapeCursor[slot] = shapeTotal[slot] = 0;
         doneChunks[slot].clear();
         fixtures[slot].clear();
         clearGuns(slot);

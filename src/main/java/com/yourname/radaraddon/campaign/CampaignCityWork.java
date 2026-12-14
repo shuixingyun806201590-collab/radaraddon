@@ -116,7 +116,11 @@ final class CampaignCityWork {
             for (int i = 0; i < p.palette.size(); i++) pal.put(p.palette.get(i), i);
             p.forEach((x, y, z, id) -> { int i = k[0]++; ox[i] = x; oy[i] = y; oz[i] = z; oid[i] = pal.get(id); });
             soft = new boolean[n];
-            if (!p.nature.isEmpty()) for (int i = 0; i < n; i++) soft[i] = p.nature.contains(CityPlan.cell(ox[i], oz[i]));
+            if (!p.nature.isEmpty()) {
+                // Millions of block lookups, one immutable set of columns for this index.
+                var nature = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(p.nature);
+                for (int i = 0; i < n; i++) soft[i] = nature.contains(CityPlan.cell(ox[i], oz[i]));
+            }
             boolean[] mod = new boolean[p.palette.size()];
             int nf = 0;
             for (int i = 0; i < mod.length; i++) mod[i] = !p.palette.get(i).startsWith("minecraft:");
@@ -161,7 +165,30 @@ final class CampaignCityWork {
         if (ready == null) paletteStates[index] = ready = CampaignCityBuild.state(plan.palette.get(index));
         return ready;
     }
+    boolean finishing;
+    int finalHouses, finalBlocks;
+
+    // Only the coordinate arrays, chunk index and station are needed for final shapes.
+    // Never expose this metadata as a complete plan through planOf().
+    void beginShapes() {
+        if (finishing) return;
+        finalHouses = plan.houses.size();
+        finalBlocks = plan.size();
+        CityPlan summary = new CityPlan(plan.cx, plan.cz, plan.radius);
+        summary.name = plan.name;
+        summary.kind = plan.kind;
+        summary.province = plan.province;
+        summary.station = plan.station;
+        summary.railCurves.addAll(plan.railCurves);
+        plan = summary;
+        oid = null; soft = null; paletteStates = null;
+        vorder = null; vstart = null;
+        felling.clear(); softLeft.clear(); order.clear();
+        finishing = true;
+    }
+
     void install(Index data) {
+        finishing = false;
         paletteStates = new BlockState[data.plan.palette.size()];
         plan = data.plan;
         ox = data.ox; oy = data.oy; oz = data.oz; oid = data.oid;

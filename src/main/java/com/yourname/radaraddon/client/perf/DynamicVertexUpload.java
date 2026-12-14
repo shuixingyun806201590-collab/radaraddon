@@ -35,12 +35,11 @@ public final class DynamicVertexUpload {
 
     private DynamicVertexUpload() {}
 
-    public static boolean tryUpload(int target, ByteBuffer data, int usage) {
+    public static boolean tryUpload(int bound, int target, ByteBuffer data, int usage) {
         if (DISABLED || target != GL_ARRAY_BUFFER || (usage != GL_DYNAMIC_DRAW && usage != GL_STATIC_DRAW)
                 || data == null || data.remaining() < 64 || !data.isDirect()) return false;
         if (!available()) return false;
-        int bound = glGetInteger(GL_ARRAY_BUFFER_BINDING);
-        if (bound == 0) return false;
+        if (bound <= 0) return false;
         glNamedBufferData(bound, data, usage);
         return true;
     }
