@@ -15,7 +15,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 @Mod.EventBusSubscriber(modid="radaraddon",bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class IslandProfileChannel {
     private IslandProfileChannel() {}
-    public static final String VERSION="2";
+    public static final String VERSION="3";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
         new ResourceLocation("radaraddon","island_profile"),()->VERSION,IslandProfileChannel::accept,IslandProfileChannel::accept);
     private static boolean accept(String v) {
@@ -23,18 +23,22 @@ public final class IslandProfileChannel {
     }
     @SubscribeEvent public static void setup(FMLCommonSetupEvent e) {
         e.enqueueWork(()->{ CHANNEL.registerMessage(0,IslandProfilePacket.class,IslandProfilePacket::encode,
-                IslandProfilePacket::decode,IslandProfileChannel::handle,Optional.of(NetworkDirection.PLAY_TO_CLIENT)); });
+                IslandProfilePacket::decode,IslandProfileChannel::handle,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+            CHANNEL.registerMessage(1,IslandHeatPacket.class,IslandHeatPacket::encode,
+                IslandHeatPacket::decode,IslandProfileChannel::handle,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        });
     }
-    static boolean send(ServerPlayer player,IslandProfilePacket packet) {
+    static boolean send(ServerPlayer player,Object packet) {
         if (!CHANNEL.isRemotePresent(player.connection.connection)) return false;
         CHANNEL.send(PacketDistributor.PLAYER.with(()->player),packet);
         return true;
     }
-    private static void handle(IslandProfilePacket p,Supplier<NetworkEvent.Context> ctx) {
+    private static void handle(Object p,Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(()->{
             try {
-                Class.forName("com.yourname.radaraddon.client.screen.IslandProfileScreen")
-                        .getMethod("accept",IslandProfilePacket.class).invoke(null,p);
+                String target=p instanceof IslandHeatPacket?"IslandHeatOverlay":"IslandProfileScreen";
+                Class.forName("com.yourname.radaraddon.client.screen."+target)
+                        .getMethod("accept",p.getClass()).invoke(null,p);
             } catch (ReflectiveOperationException ex) {
                 RadarAddonMod.LOGGER.error("Unable to open VS profile",ex);
             }
