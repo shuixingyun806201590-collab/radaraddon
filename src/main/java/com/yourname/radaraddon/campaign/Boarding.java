@@ -13,6 +13,7 @@ final class Boarding {
     private final Map<UUID,DeckSeat> riding=new HashMap<>();
     private RegionGoal goal;
     private long start;
+    private long stoppedSince=-1,rollUntil;
     private boolean assigned,unloading;
 
     Boarding(FriendlyTank tank,RegionGoal goal,long now){this.tank=tank;this.goal=goal;start=now;}
@@ -37,7 +38,16 @@ final class Boarding {
         if(MarchPath.drop(distance) || unloading){
             unloading=true;queue.clear();
             if(riding.isEmpty())return null;
-            if(stopped)cancel();
+            if(now<rollUntil && distance>20)return null;
+            if(stopped){
+                if(stoppedSince<0)stoppedSince=now;
+                // No dry landing on this part of a bridge. Move a little, then check again.
+                if(now-stoppedSince>=80 && distance>20 && riding.values().stream().noneMatch(DeckSeat::descending)){
+                    rollUntil=now+60;stoppedSince=-1;
+                    return null;
+                }
+                cancel();
+            }else stoppedSince=-1;
             return stopped?"正在下车":"停车下客";
         }
         if(now-start>=MarchPath.WAIT || !assigned && !MarchPath.pickup(distance,now-start)){queue.clear();assigned=true;}

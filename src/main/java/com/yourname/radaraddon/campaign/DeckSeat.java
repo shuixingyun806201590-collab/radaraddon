@@ -34,6 +34,7 @@ public final class DeckSeat extends Entity {
     }
     void renew(){until=level().getGameTime()+20;}
     void release(){until=-1;}
+    boolean descending(){return exiting;}
     boolean seated(){return !exiting && entityData.get(FRAME)==MarchPath.CLIMB;}
     @Override protected void defineSynchedData(){entityData.define(FRAME,0);}
     @Override protected boolean canAddPassenger(Entity e){return e instanceof FriendlySoldier && !isVehicle();}
@@ -67,6 +68,11 @@ public final class DeckSeat extends Entity {
             exitAttempt=l.getGameTime()+10;
             Vec3 at=DeckSpot.ground(l,top,out,s,true);
             if(at!=null){ground=at;exiting=true;}
+        }
+        // A direct manual order can move the vehicle while the passenger is stepping down.
+        // Detach at the last safe landing rather than dragging the rider between two frames.
+        if(exiting && top.distanceToSqr(ground)>64 && l.noCollision(s,DeckSpot.space(ground))){
+            leave(s,ground);return;
         }
         int frame=Math.max(0,Math.min(MarchPath.CLIMB,previous+(exiting?-1:1)));
         if(exiting && frame==0){
