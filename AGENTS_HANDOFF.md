@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex combat-client 铁路交汇断轨、采样复核。
+- Codex [铁路交汇及关节](docs/ai/tasks/2026-12-15-rail-junction.md) b04b2d194a5f 已覆盖海猴 A4018385，含 6261bdb0ad53，实机待验。
 - Codex [全向步行机](docs/ai/tasks/2026-12-15-omni-walker.md) 6261bdb0ad53 含步行机、VS 休眠和新版战术电台，limb_drive=12、radionet=7、craft_input=5，已覆盖海猴 6C5E3D19，实机待验。
 - Codex [VS 物理岛和闲置休眠](docs/ai/tasks/2026-12-15-vs-idle.md) d2be645cf6dd 封存 EDA0E50D，海猴游戏运行中未替换，实机待验。
 - Codex [座椅弹射](docs/ai/tasks/2026-12-15-ejection.md) 490a6c0aee77 含 54d8bb103，已覆盖海猴 1D5B933A。craft_input=5，实飞待验。

@@ -7,3 +7,5 @@ tools/ai/limb/HingeInstancesCheck.java 用 1.20.1 client-extra.jar 和实际两�
 DhGroundNearCoverage 外圈引用最多复用一帧，仍逐帧检查高度和编译，近场 13×13 保持原逻辑。near_coverage_probe.py 195/195，CoverageReuseCheck 4096 矩形稳定调用约 85→1.2 微秒，含换序、分类变化、失效、限额失败恢复。存档保留原编码，fastIterator 和原始整数调色板减少临时对象，PaletteChurnCheck 200 万查询约 15 KiB 线程分配。
 
 AllocationWindow 约十秒后台读取一次，记录两次均存在线程的分配量与最高线程，无法证明存活对象、泄漏或暂停归因。首窗只记基准，JVM 不支持时关闭。合入多关节 0c7d7d9226e1，已备份原包。实机复测需观察末段低帧及堆压力。
+
+后续 42Ghwlsjg3 采样仍有 CPU 绘制，日志中 hingeInstances 为 0。JOML 的标准透视矩阵 m23 才是 -1，m32 随近远平面变化，旧门槛会拒绝常规主视角。已改并增加透视、正交和 NaN 回归。着色器能执行不能证明游戏走过该路径，仍需核对实机窗口统计。
