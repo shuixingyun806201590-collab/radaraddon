@@ -5,6 +5,7 @@
 
 ## 当前任务与范围
 - Codex combat-client 首都优先、地形续读及施工队列 CampaignCities、CampaignCityBuild/Data/FarWork、CampaignConstruction。
+- Codex [机头雷达动画](docs/ai/tasks/2026-12-14-radar-motion.md) 六款客户端模型与 HUD 扫描。
 - Codex [顶点上传启动崩溃](工作经验/lessons/city-tail.md) 2148065b19ee 已覆盖海猴 5F5EB68F，含工业 fd60b15cd902。恢复绑定查询，两个类与 f401fe4e3c8f 逐字节一致，实机待验。
 - Codex [城市收尾与上传](工作经验/lessons/city-tail.md) f9e71312768f 已覆盖海猴 752C458F，保留 f401fe4e3c8f。城0完工和帧率待验。
 - Codex f401fe4e3 驾驶座统一机械肢、坡面接触。海猴 2E2DCBFA，备份 DA463516，main=387。坡道离线 10 组通过，实机待验。
