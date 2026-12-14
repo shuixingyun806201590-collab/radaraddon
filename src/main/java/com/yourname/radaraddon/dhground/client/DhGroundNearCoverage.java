@@ -195,23 +195,23 @@ public final class DhGroundNearCoverage {
                 int slot = (sx<0 ? sx+SIDE : sx>=SIDE ? sx-SIDE : sx)
                         + (sz<0 ? sz+SIDE : sz>=SIDE ? sz-SIDE : sz)*SIDE;
                 long key = ((long) x << 32) | (z & 0xffffffffL);
-                // Keep the immediate 13x13 fully live. A load invalidates only its own slot,
-                // including a same-frame arrival. Never cache positive ownership.
+                // Always check misses in the immediate 13x13, and all references in the
+                // nearest 5x5. A load or unload invalidates its slot even within this frame.
                 boolean cacheMiss = suspended || i >= 13 * 13;
-                long revision = cacheMiss ? revisions.get(slot) : 0;
+                long revision = suspended || i >= 25 ? revisions.get(slot) : 0;
                 if (cacheMiss && absentUntil[slot] >= frame && absentKey[slot] == key
                         && absentRevision[slot] == revision) {
                     oldest = Math.min(oldest, absentUntil[slot]);
                     saved++;
                     continue;
                 }
-                // Stagger revalidation over four frames instead of hammering the entire outer
-                // ring on alternate frames. Load/unload revisions invalidate the affected slot
-                // immediately. Never reuse the height or compiled-section verdict.
+                // Reuse only the reference. Still verify height bits and compiled sections on
+                // every frame. Stagger the fallback lookup independently of event invalidation.
                 LevelChunk chunk;
-                if (!suspended && i>=169 && chunks[slot]!=null && chunkX[slot]==x && chunkZ[slot]==z
-                        && foundFrame[slot]>=0 && frame-foundFrame[slot]<4
-                        && ((frame+slot)&3)!=0 && foundRevision[slot]==revision) {
+                int period = i < 169 ? 4 : 8;
+                if (!suspended && i >= 25 && chunks[slot] != null && chunkX[slot] == x && chunkZ[slot] == z
+                        && foundFrame[slot] >= 0 && frame - foundFrame[slot] < period
+                        && ((frame + slot) & (period - 1)) != 0 && foundRevision[slot] == revision) {
                     chunk=chunks[slot];
                     saved++;
                 } else {
@@ -261,8 +261,7 @@ public final class DhGroundNearCoverage {
             if (saved != 0) CombatPerfProbe.add(CombatPerfProbe.NEAR_SAVED, saved);
             emptyUntil = suspended && !present ? oldest : -1;
             supported = true;
-            state = (sodium ? "Embeddium" : "vanilla") + " " + ownedColumns + " compiled columns / " + count + " rectangles; "
-                    + pendingColumns + " awaiting full surface proof; " + fullScans + " heightmaps scanned; radius " + rd;
+            state = null; // Format this diagnostic only when requested.
             return true;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
             // A failed sampler may never leave last frame's positive ownership visible to the atlas.
@@ -379,5 +378,9 @@ public final class DhGroundNearCoverage {
 
     static int count() { return supported ? count : 0; }
     static void copyRectangles(int[] target, int offset) { System.arraycopy(rectangles, 0, target, offset, count() * 3); }
-    static String status() { return state; }
+    static String status() {
+        if (state != null) return state;
+        return (sodium ? "Embeddium" : "vanilla") + " " + ownedColumns + " compiled columns / " + count + " rectangles; "
+                + pendingColumns + " awaiting full surface proof; " + fullScans + " heightmaps scanned; radius " + radius;
+    }
 }

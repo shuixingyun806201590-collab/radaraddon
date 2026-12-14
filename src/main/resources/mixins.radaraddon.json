@@ -242,6 +242,7 @@
         "dh.MixinDhLazyGlTask",
         "dh.MixinDhFreshStorage",
         "dh.MixinDhOptifinePresence",
+        "dh.MixinDhGenerationPressure",
         "dh.MixinDhTerrainOwnership",
         "dh.MixinDhOpaqueFootprint",
         "MixinTransientChunkFreeAudit",
