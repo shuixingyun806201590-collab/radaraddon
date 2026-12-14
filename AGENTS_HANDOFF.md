@@ -12,7 +12,7 @@
 - Codex [弹射座椅动画](docs/ai/tasks/2026-12-15-ejection.md) urban，舱盖兼容，范围 EjectionSystem、EscapeSeat、EscapeSeatRenderer、MixinEntityLandingPodMove、MixinPlayerCrewShift。
 - Codex [铁路交汇及关节](docs/ai/tasks/2026-12-15-rail-junction.md) b04b2d194a5f 已覆盖海猴 A4018385，含 6261bdb0ad53，实机待验。
 - Codex [全向步行机](docs/ai/tasks/2026-12-15-omni-walker.md) 6261bdb0ad53 含步行机、VS 休眠和新版战术电台，limb_drive=12、radionet=7、craft_input=5，已覆盖海猴 6C5E3D19，实机待验。
-- Codex [结构耗时与来源](docs/ai/tasks/2026-12-15-vs-idle.md) 方块热点，IslandSourceTrace、耗时页、island_profile=3。
+- Codex [结构耗时与来源](docs/ai/tasks/2026-12-15-vs-idle.md) 方块热点 9e821d78cfce / 68153A39，含 773be4fce、bfb978624 和 6313cc65b。island_profile=3，海猴运行中待覆盖。
 - Codex [座椅弹射](docs/ai/tasks/2026-12-15-ejection.md) 490a6c0aee77 含 54d8bb103，已覆盖海猴 1D5B933A。craft_input=5，实飞待验。
 - Codex [关节实例绘制](工作经验/lessons/hinge-instances.md) 54d8bb103cb7 覆盖海猴 1A0D0103，含 0c7d7d9226e1，双 GPU 验证，实机待验。
 - Codex [机械肢制动和跨关节伸缩](docs/ai/tasks/2026-12-15-limb-brake.md) 0c7d7d922 含 f92738071，limb_drive=11，a2a52038 已覆盖，实机待验。
