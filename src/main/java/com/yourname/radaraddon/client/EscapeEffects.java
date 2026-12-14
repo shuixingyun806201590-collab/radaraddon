@@ -5,6 +5,8 @@ import com.mojang.blaze3d.vertex.*;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds;
 import com.yourname.radaraddon.dhground.client.FarFxDepth;
 import com.yourname.radaraddon.testflight.craft.FlightEffect;
+import com.yourname.radaraddon.testflight.craft.EscapeSeat;
+import com.yourname.radaraddon.testflight.craft.EscapeMotion;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
@@ -43,8 +45,29 @@ public final class EscapeEffects {
     private static final Random RANDOM=new Random();
     private static ClientLevel world;
     private static long clock;
+    private static EscapeSeat pilotSeat;
+    private static int lastBurn;
+    private static void pilotEffects(Minecraft mc){
+        if(mc.player==null || !(mc.player.getVehicle() instanceof EscapeSeat seat)
+                || seat.level()!=world || seat.launchOrigin()==null){
+            pilotSeat=null;
+            return;
+        }
+        var dim=world.dimension().location();
+        if(pilotSeat!=seat){
+            pilotSeat=seat;
+            lastBurn=0;
+            if(seat.rideTickIndex()<=EscapeMotion.BURN)
+                receive(new FlightEffect(FlightEffect.LAUNCH,dim,seat.launchOrigin(),seat.launchOrigin()));
+        }
+        int tick=seat.rideTickIndex();
+        if(tick>lastBurn && tick<=EscapeMotion.BURN){
+            receive(new FlightEffect(FlightEffect.BOOST,dim,seat.getPosition(0),seat.position()));
+            lastBurn=tick;
+        }
+    }
     private static void world(ClientLevel level){
-        if(world!=level){world=level;clock=0;CLOUD.clear();VISIBLE.clear();}
+        if(world!=level){world=level;pilotSeat=null;clock=0;CLOUD.clear();VISIBLE.clear();}
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
         if(event.phase!=TickEvent.Phase.END)return;
@@ -52,6 +75,7 @@ public final class EscapeEffects {
         world(mc.level);
         if(world==null || mc.isPaused())return;
         clock++;
+        pilotEffects(mc);
         CLOUD.removeIf(p->clock-p.birth>p.life);
     }
     private static void add(int style,Vec3 pos,Vec3 drift,int delay,int life,double size){

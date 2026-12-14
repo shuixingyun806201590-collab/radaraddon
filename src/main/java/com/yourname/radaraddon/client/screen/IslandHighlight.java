@@ -19,15 +19,17 @@ public final class IslandHighlight {
     private static long until;
     private static Object connection;
     private IslandHighlight() {}
-    static void show(IslandProfileRow selected,List<IslandProfileRow> rows) {
+    static void show(IslandProfileRow selected,List<IslandProfileRow> rows, IslandProfileRow leader) {
         colors.clear();
-        for(var row:rows) colors.put(row.id(),row.peakMs()>=8?0xff695b:row.peakMs()>=2?0xffad40:0x5ed591);
+        for(var row:rows) colors.put(row.id(),0x5ed591);
         for(long id:selected.group()) colors.put(id,0xffad40);
+        if(leader!=null) colors.put(leader.id(),0xff695b);
         colors.put(selected.id(),0x66efff);
         until=System.nanoTime()+20_000_000_000L;
         var mc=Minecraft.getInstance();
         connection=mc.getConnection();
-        if(mc.player!=null) mc.player.displayClientMessage(Component.literal("20 秒高亮 · 青色选中 · 橙色同岛或中负载 · 红色高负载 · 绿色低负载"),false);
+        if(mc.player!=null) mc.player.displayClientMessage(Component.literal("20 秒 · 青色选中 #"+selected.id()+" "+selected.name()
+                +(leader==null?"":leader.id()==selected.id()?"（榜首）":" · 红色榜首 #"+leader.id())+" · 橙色峰值同组 · 绿色其他"),false);
     }
     @SubscribeEvent public static void logout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) {
         colors.clear(); connection=null;

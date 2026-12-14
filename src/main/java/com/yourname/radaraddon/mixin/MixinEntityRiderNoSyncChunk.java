@@ -70,6 +70,12 @@ public abstract class MixinEntityRiderNoSyncChunk {
 			LevelChunk now = sl.getChunkSource().getChunkNow(cx, cz);
 			if (now != null) return now;
 			Entity moved = (Entity) (Object) this;
+			// A no-save escape seat follows a short world-space curve. Never synchronously
+			// generate terrain for the seat or the pilot being positioned by that seat.
+			if (moved instanceof com.yourname.radaraddon.testflight.craft.EscapeSeat
+					|| (moved instanceof ServerPlayer && moved.getVehicle() instanceof com.yourname.radaraddon.testflight.craft.EscapeSeat chair
+						&& chair.getFirstPassenger() == moved && chair.chunkPosition().x == cx && chair.chunkPosition().z == cz))
+				return null;
 			// Forge's setPosRaw check only ensures residency. The runtime has already swept
 			// this move and separately requests exact terrain for contacts that need it.
 			if (ChunkFreeWeapons.active(moved) || (ChunkFreeWeapons.supportsLogicalFlight(moved) && MunitionRuntime.managed(moved))

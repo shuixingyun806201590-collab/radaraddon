@@ -56,18 +56,29 @@ final class EjectionSystem {
             pitch=(float)Math.toDegrees(Math.asin(FlightLaw.clamp(-forward.y,-1,1)));
             bank=(float)Math.toDegrees(Math.atan2(side.y,up.y));
         }
+        long started=System.nanoTime();
         chair.prepare(at,v,yaw,pitch,bank);
         if(!level.addFreshEntity(chair))return false;
-        if(!p.startRiding(chair,true) || p.getVehicle()!=chair){
+        // Never route a seat-to-seat transfer through LivingEntity.dismountVehicle. It finds
+        // a standing location, potentially synchronously reading terrain under a fast VS ship.
+        var previous=p.getVehicle();
+        if(previous!=null)p.removeVehicle(); // still honours Forge dismount cancellation
+        if(p.isPassenger() || !p.startRiding(chair,true) || p.getVehicle()!=chair){
             chair.discard();
+            if(!p.isPassenger() && previous!=null && !previous.isRemoved())p.startRiding(previous,true);
             return false;
         }
-        chair.positionRider(p);
+        // The ordinary passenger diff can wait for another tracker tick. Pair now, after spawn
+        // and before handing the view back, only for connections already tracking this chair.
+        level.getChunkSource().broadcast(chair,new net.minecraft.network.protocol.game.ClientboundSetPassengersPacket(chair));
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[EscapeRide] id={} auto={} speed={} columnReady={} mountedMs={}",
+            chair.getId(),auto,Math.round(v.length()),level.getChunkSource().getChunkNow(chair.chunkPosition().x,chair.chunkPosition().z)!=null,
+            (System.nanoTime()-started)/1_000_000L);
         CraftSessions.ejected(p);
         VsPhysics.clearShipDrag(p);
         p.resetFallDistance();
         p.displayClientMessage(Component.literal(auto?"§6机体重损 · 自动弹射":"§e座椅弹射 · 自动开伞"),true);
-        FlightEffect.send(level,FlightEffect.LAUNCH,at,at);
+        FlightEffect.sendExcept(level,FlightEffect.LAUNCH,at,at,p);
         if(loaded)try {CrashFlight.abandon(p,s,box);}
         catch(RuntimeException ex){com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[CraftFly] could not start crash effects",ex);}
         return true;

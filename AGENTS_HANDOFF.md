@@ -7,14 +7,14 @@
 - Codex 触手直控第二阶段，负责 limb、LimbHelmetHud、LimbStationClient、LimbTentacleClient、语言键与触手测试，limb_drive=14。
 - Codex [天空与上传](docs/ai/tasks/2026-12-15-sky-stream.md) 279516032bb6 海猴 12FD8594，小批次实机命中，同路线帧率待验。
 - Codex [街区步行与触手](docs/ai/tasks/2026-12-15-walker-urban.md) 海猴 279516032bb6 / 12FD8594 已过 VS 初始化，limb_drive=13，中键拖动与滚轮调距待体验。勿回滚 3852D212 或 BB7583B5。
-- Codex [弹射座椅动画](docs/ai/tasks/2026-12-15-ejection.md) urban，78793caca720 已封装 B6B74D10 含 6261bdb0ad53，craft_input=6，海猴运行中未覆盖，实机待验。
+- Codex [弹射座椅动画](docs/ai/tasks/2026-12-15-ejection.md) urban，基于已装 279516032bb6，修复起跳人椅不同步，范围 craft、EscapeEffects、RiderWorldHeight/RiderChunkGate 和原乘员移动、实体更新 Mixin。
 - Codex [铁路交汇及关节](docs/ai/tasks/2026-12-15-rail-junction.md) b04b2d194a5f 已覆盖海猴 A4018385，含 6261bdb0ad53，实机待验。
 - Codex [全向步行机](docs/ai/tasks/2026-12-15-omni-walker.md) 6261bdb0ad53 含步行机、VS 休眠和新版战术电台，limb_drive=12、radionet=7、craft_input=5，已覆盖海猴 6C5E3D19，实机待验。
-- Codex [VS 物理岛](docs/ai/tasks/2026-12-15-vs-idle.md) 279516032bb6 海猴 12FD8594，VSafe 共存，实机通过 CONSTRUCT。
+- Codex [VS 物理岛](docs/ai/tasks/2026-12-15-vs-idle.md) 负责 IslandProfileScreen、IslandHighlight 与 IslandProfiler 排行展示。
 - Codex [座椅弹射](docs/ai/tasks/2026-12-15-ejection.md) 490a6c0aee77 含 54d8bb103，已覆盖海猴 1D5B933A。craft_input=5，实飞待验。
 - Codex [关节实例绘制](工作经验/lessons/hinge-instances.md) 54d8bb103cb7 覆盖海猴 1A0D0103，含 0c7d7d9226e1，双 GPU 验证，实机待验。
 - Codex [机械肢制动和跨关节伸缩](docs/ai/tasks/2026-12-15-limb-brake.md) 0c7d7d922 含 f92738071，limb_drive=11，a2a52038 已覆盖，实机待验。
-- Codex [区域协同](docs/ai/tasks/2026-12-15-coordination.md) ae7882b03b51 含 279516032bb6，公路提速和局部终点恢复。封存 E1EDF0EC，海猴运行中未替换，实机待验。
+- Codex [区域协同](docs/ai/tasks/2026-12-15-coordination.md) ae7882b03b51 公路提速待部署，修复 CampaignGroundTanks / CampaignBases 旧残骸。
 - Codex [机械肢侧坡与伸缩](docs/ai/tasks/2026-12-15-limb-slide.md) 3af7864af0ec9a1578199d144f712f7e6c14e711 含固定翼，limb_drive=10，34771c8f 已覆盖，实机待验。
 - Codex [中型顶点流和关节](工作经验/lessons/medium-stream.md) 05defd96bfa1 覆盖海猴 FF4FE3B3，含 3af7864af0ec，双 GPU 离线通过，实机待验。
 - Codex [固定翼飞控](docs/ai/tasks/2026-12-15-flight.md) fb5ee240db69 含 881e0629f，craft_input=4。C1C82D14 已封装，海猴运行中未覆盖，实飞待验。

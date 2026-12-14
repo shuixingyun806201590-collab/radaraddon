@@ -30,10 +30,12 @@ import org.joml.Vector3f;
 public final class EscapeSeatRenderer extends EntityRenderer<EscapeSeat> {
     private static final float PIVOT=.525f;
     private static boolean cameraError;
-    private static Vec3 entry;
+    private static Vec3 entry,entryOffset;
     private static long entryTime;
+    private static int lastRideId=-1;
     static void takeView(Minecraft mc){
         entry=mc.options.getCameraType().isFirstPerson()?null:mc.gameRenderer.getMainCamera().getPosition();
+        entryOffset=null;
         entryTime=System.nanoTime();
     }
     public EscapeSeatRenderer(EntityRendererProvider.Context context){super(context);}
@@ -48,6 +50,13 @@ public final class EscapeSeatRenderer extends EntityRenderer<EscapeSeat> {
         pose.translate(0,-height,0);
     }
     @Override public void render(EscapeSeat seat,float yaw,float pt,PoseStack pose,MultiBufferSource buffers,int light){
+        // A terrain section can be uncompiled at speed. Draw the occupied local chair in
+        // the player's pass so a visible third-person rider cannot lose their cushion.
+        var mc=Minecraft.getInstance();
+        if(mc.player!=null && mc.player.getVehicle()==seat && !mc.options.getCameraType().isFirstPerson())return;
+        draw(seat,pt,pose,buffers,light);
+    }
+    private static void draw(EscapeSeat seat,float pt,PoseStack pose,MultiBufferSource buffers,int light){
         pose.pushPose();
         try{
             rotate(pose,seat,pt,PIVOT);
@@ -63,7 +72,19 @@ public final class EscapeSeatRenderer extends EntityRenderer<EscapeSeat> {
     public static void before(RenderPlayerEvent.Pre event){
         if(event.getEntity().getVehicle() instanceof EscapeSeat seat){
             event.getPoseStack().pushPose();
-            rotate(event.getPoseStack(),seat,event.getPartialTick(),PIVOT+.025f);
+            var player=event.getEntity();
+            float pt=event.getPartialTick();
+            var mc=Minecraft.getInstance();
+            if(player==mc.player && !mc.options.getCameraType().isFirstPerson()){
+                var pose=event.getPoseStack();
+                // Use the same interpolated centre even if a late vanilla position correction
+                // updated the player's previous position in the middle of this frame.
+                var delta=seat.getPosition(pt).subtract(player.getPosition(pt));
+                pose.translate(delta.x,delta.y,delta.z);
+                draw(seat,pt,pose,event.getMultiBufferSource(),event.getPackedLight());
+                pose.translate(0,seat.getPassengersRidingOffset()+player.getMyRidingOffset(),0);
+            }
+            rotate(event.getPoseStack(),seat,pt,PIVOT+.025f);
         }
     }
     @SubscribeEvent(priority=EventPriority.HIGHEST)
@@ -77,6 +98,11 @@ public final class EscapeSeatRenderer extends EntityRenderer<EscapeSeat> {
         if(mc.player==null || !(mc.player.getVehicle() instanceof EscapeSeat seat)
                 || event.getCamera()!=mc.gameRenderer.getMainCamera() || mc.getCameraEntity()!=mc.player
                 || CameraOwnership.detachedWorldCamera() || CameraOwnership.observerBlocked())return;
+        if(lastRideId!=seat.getId()){
+            lastRideId=seat.getId();
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[EscapeRide] id={} firstCameraTick={} view={}",
+                lastRideId,seat.rideTickIndex(),mc.options.getCameraType());
+        }
         VsPhysics.clearShipDrag(mc.player);
         float pt=(float)event.getPartialTick();
         double age=seat.age(pt),boost=EscapeMotion.impulse(age);
@@ -87,9 +113,11 @@ public final class EscapeSeatRenderer extends EntityRenderer<EscapeSeat> {
         if(!first){
             // Preserve vanilla third-person orbit, reversed view and collision-shortened boom.
             at=at.add(event.getCamera().getPosition().subtract(mc.player.getEyePosition(pt)));
-            if(entry!=null && age<9 && System.nanoTime()-entryTime<1_000_000_000L && entry.distanceToSqr(at)<128*128){
+            if(entry!=null && age<9 && System.nanoTime()-entryTime<1_000_000_000L && entry.distanceToSqr(at)<48*48){
+                // Blend the old camera OFFSET, never a fixed world point behind a fast jet.
+                if(entryOffset==null)entryOffset=entry.subtract(at);
                 double t=age/9;
-                at=entry.lerp(at,t*t*(3-2*t));
+                at=at.add(entryOffset.scale(1-t*t*(3-2*t)));
             }else entry=null;
         }
         event.setRoll(event.getRoll()+(first?.88f:.28f)*seat.bank(pt)+(float)(Math.sin(age*2.7)*boost*.7));
