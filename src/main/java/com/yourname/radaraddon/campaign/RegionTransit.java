@@ -12,7 +12,6 @@ import java.util.function.Predicate;
 
 /** Server thread only. Assign each walker a separate cursor, including the ones left behind. */
 final class RegionTransit {
-    final Set<String> highway=new HashSet<>();
     private final MarchWindow window=new MarchWindow();
     private final Map<String,MarchPath> paths=new HashMap<>();
     private final Map<String,Boarding> rides=new HashMap<>();
@@ -21,7 +20,7 @@ final class RegionTransit {
     private long refresh;
     private final Set<UUID> lagging=new HashSet<>();
 
-    void begin(){used.clear();highway.clear();window.begin();}
+    void begin(){used.clear();window.begin();}
     void finish(ServerLevel l) {
         window.finish(l);
         paths.keySet().retainAll(used);
@@ -68,11 +67,11 @@ final class RegionTransit {
             path=new MarchPath(bypass || goal.distance(x,z)<96?null:graph(l,now),x,z,goal,now);
             paths.put(key,path);
         }
-        RegionGoal next=path.leg(x,z,now);
+        boolean vehicle=key.startsWith("T");
+        RegionGoal next=vehicle?path.driveLeg(x,z,now):path.leg(x,z,now);
         boolean ok=window.request(l,x,z) & window.request(l,next.x()+.5,next.z()+.5);
-        if(!ok){path.reset(now);return new Assignment(next,true,"预载前路");}
-        if(key.startsWith("T") && path.onRoad(x,z) && CampaignRoadQuery.builtClass(l,(int)Math.floor(x),(int)Math.floor(z))==CampaignRoadQuery.ROAD)
-            highway.add(key);
+        if(vehicle && next.distance(x,z)>30)ok &= window.request(l,(x+next.x()+.5)*.5,(z+next.z()+.5)*.5);
+        if(!ok){path.waitForLoad(now);return new Assignment(next,true,"预载前路");}
         return new Assignment(next,false,path.road?"沿公路机动":"分段转移");
     }
 

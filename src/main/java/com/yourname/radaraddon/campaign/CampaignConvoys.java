@@ -198,11 +198,13 @@ public final class CampaignConvoys {
                         if(snapshot!=null){v.hull=snapshot;v.phase="SLEEPING";data.setDirty();if(remove(l,v)){v.phase="VIRTUAL";u.representation="VIRTUAL";u.vel=Vec3.ZERO;v.quietSince=-1;}continue;}
                         u.diagnostic="等待船坞区块完成损伤保存";
                     }
-                    int goal=Math.min(c.x.length-1,v.sample+24);
+                    // A heavy car enters final approach at ~21 m. Renew its target before reaching that range.
+                    int goal=Math.min(c.x.length-1,v.sample+56);
+                    if(!roadReady(l,c,v.sample-8,goal+12))goal=Math.min(c.x.length-1,v.sample+24);
                     boolean close=leader!=null&&leader.unit.pos.distanceToSqr(u.pos)<44*44;
                     if(!CampaignConvoyHull.movable(v.hull)||close||!roadReady(l,c,v.sample-8,goal+12)||v.sample>=c.x.length-8){stop(l,v);u.diagnostic=close?"保持车距":"等待路面或已到达终点";}
-                    else if(v.goal<0||Math.abs(goal-v.goal)>=12||!GroundNavGoto.active(u.shipId)){
-                        Vec3 q=c.point(goal);String fail=GroundNavGoto.start(l,u.shipId,q.x,q.z,4);v.goal=fail==null?goal:-1;u.diagnostic=fail==null?"沿公路机动":fail;
+                    else if(v.goal<0||Math.abs(goal-v.goal)>=16||!GroundNavGoto.active(u.shipId)){
+                        Vec3 q=c.point(goal);String fail=GroundNavGoto.travel(l,u.shipId,q.x,q.z,4);v.goal=fail==null?goal:-1;u.diagnostic=fail==null?"沿公路机动":fail;
                     }
                     leader=v;continue;
                 }

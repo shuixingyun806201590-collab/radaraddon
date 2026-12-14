@@ -15,6 +15,9 @@ public interface GroundTerrain {
 	/** One of the {@link GroundCell} classes for the column. */
 	int cellClass(int x, int z);
 
+	/** Campaign road mask only. Paving in a yard or on a bridge does not grant fast travel. */
+	default boolean cruiseRoad(int x, int z) { return false; }
+
 	/**
 	 * Blocks of water above {@link #height} (0 when dry) for {@link GroundCell#WATER}; for {@link GroundCell#CRUSH} the approach speed (m/s)
 	 * the tracks need to crush the column (GV-13); otherwise not meaningful.

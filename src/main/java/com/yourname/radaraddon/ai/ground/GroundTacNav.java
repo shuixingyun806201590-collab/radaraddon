@@ -84,10 +84,11 @@ public final class GroundTacNav implements GroundNavPort {
 	}
 
 	/** One tick: nav → (cap) → driver. {@code own} was filled by {@code GroundNavLink.feed} this tick. */
-	public void drive(GroundNavState own, GroundContact[] contacts, int nContacts, GroundNavBudget budget, long gameTime) {
+	public void drive(GroundNavState own, GroundContact[] contacts, int nContacts, GroundNavBudget budget, long gameTime, boolean marching) {
+		pilot.roadBase = marching ? cap : Double.NaN;
 		if (GroundNavLink.driverBusy(shipId)) pilot.follower.touchProgress(budget.tick);
 		com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent in = pilot.tick(own, contacts, nContacts, budget);
-		GroundNavBridge.cap(in, cap);
+		if (!marching) GroundNavBridge.cap(in, cap);
 		lastIntent = in;
 		GroundRoute r = pilot.route();
 		if (r != lastRoute) {

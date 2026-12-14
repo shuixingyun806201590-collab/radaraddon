@@ -17,8 +17,8 @@ public final class GroundCampRules {
 	public int maxLive = 8, maxBuilding = 2;
 	/** Platoon size (GV-2 formation: 1 leader + up to 3 followers). */
 	public int platoonMax = 4;
-	/** Virtual march speed m/s on a road / cross-country (the real tank: 10 m/s march, 6 m/s patrol, GroundTacRules). */
-	public double virtualRoad = 8.0, virtualOff = 4.0;
+	/** Virtual march speed m/s on a road / cross-country (slightly below unobstructed live road cruise). */
+	public double virtualRoad = 12.0, virtualOff = 4.0;
 	/** Virtual column: followers this far behind each other along the route (GV-2 column 15 m). */
 	public double columnGap = 15.0;
 	/** Road-graph waypoint spacing and snap distance for the virtual march (GroundRoadGraph.waypoints). */
