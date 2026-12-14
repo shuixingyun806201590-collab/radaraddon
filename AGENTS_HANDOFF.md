@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex combat-client 机械关节常驻网格、远景和内存压力。
+- Codex [关节实例绘制](工作经验/lessons/hinge-instances.md) 54d8bb103cb7 覆盖海猴 1A0D0103，含 0c7d7d9226e1，双 GPU 验证，实机待验。
 - Codex 机械肢长腿制动、支撑复核、跨关节伸缩，limb_drive=11，含 f92738071。
 - Codex [区域协同](docs/ai/tasks/2026-12-15-coordination.md) integrate-coordination-20261215@f92738071f80 含 05defd96bfa1。海猴 6CD1D915 已覆盖，radionet=6，首都切区超时与实机待验。
 - Codex [机械肢侧坡与伸缩](docs/ai/tasks/2026-12-15-limb-slide.md) 3af7864af0ec9a1578199d144f712f7e6c14e711 含固定翼，limb_drive=10，34771c8f 已覆盖，实机待验。

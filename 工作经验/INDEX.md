@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [关节实例绘制与远景复用](lessons/hinge-instances.md)
 - [中型顶点流和关节](lessons/medium-stream.md)
 - [大厅、城镇公路与关节渲染](lessons/hall-road.md)
 - [首都优先和地形续读](lessons/city-dispatch.md)
