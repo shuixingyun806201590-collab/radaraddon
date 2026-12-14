@@ -29,6 +29,20 @@ public final class TransportSim {
             if (Math.abs(GaDropRun.wrap(nose+yaw-course))>1e-7) throw new AssertionError(i);
         }
         TacV zone = new TacV(0, ground(0, 0), 0);
+        for (boolean cargo : new boolean[]{false,true}) {
+            GaPicture test = new GaPicture();
+            test.pos=new TacV(0,180,-2400);
+            test.nose=new TacV(0,0,1);
+            test.vel=test.nose.scale(55);
+            test.drop=new GaDropOrder(zone,0);
+            test.drop.since=1;
+            test.drop.heavyCargo=cargo;
+            test.cruise=cargo?GaDropRun.CARGO_CRUISE:55;
+            test.dt=0.05;
+            if(GaDropRun.command(test,new GaMemory()).speed!=(cargo?100:55))throw new AssertionError("cruise");
+            test.drop.phase=GaDropRun.RUN;
+            if(GaDropRun.command(test,new GaMemory()).speed!=(cargo?75:35))throw new AssertionError("drop");
+        }
         double hdgRun = Math.toRadians(30);
         GaDropOrder o = new GaDropOrder(zone, hdgRun);
         o.since = 1;

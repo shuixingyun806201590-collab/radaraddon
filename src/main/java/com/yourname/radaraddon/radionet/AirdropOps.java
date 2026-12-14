@@ -311,7 +311,7 @@ public final class AirdropOps {
         }
         if (s.armor()) {
             GaDropOrder order = GaDriver.dropOf(s.shipId);
-            if (order != null) order.terrainFloor = s.routeHeight;
+            if (order != null) { order.heavyCargo = true; order.terrainFloor = s.routeHeight; }
         }
         if (!s.armor()) s.zone = ParaZones.set(s.dim, s.point.x, s.point.z, AirdropCatalog.ZONE_R);
         s.phase = AirdropSortie.FLY;

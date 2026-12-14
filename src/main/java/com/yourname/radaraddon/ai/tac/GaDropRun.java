@@ -11,6 +11,7 @@ import com.yourname.radaraddon.radionet.AirdropCatalog;
 public final class GaDropRun {
     public static final int INBOUND = 0, RUN = 1, EGRESS = 2, GONE = 3;
     /** Horizontal metres: inbound becomes the drop run inside this of the initial point. */
+    public static final double CARGO_CRUISE = 100, CARGO_RUN = 75;
     public static final double IP_GATE = 300;
 
     private GaDropRun() {}
@@ -178,7 +179,7 @@ public final class GaDropRun {
         double noseH = nf.len() > 0.2 ? Math.atan2(nf.x, nf.z) : want;
         if (!Double.isFinite(o.cmdHeading)) o.cmdHeading = noseH;
         o.cmdHeading = turn(o.cmdHeading, want, noseH, dt);
-        double speed = speed(o.phase, cruise);
+        double speed = o.heavyCargo && o.phase == RUN ? CARGO_RUN : speed(o.phase, cruise);
         o.climbCmd = climb(o.climbCmd, p.pos.y, Math.max(o.terrainFloor, targetY(o.zone, p.pos.y, p.agl, p.aglAhead)), p.vel.len() > 5 ? p.vel.len() : speed, dt);
         double flat = Math.sqrt(Math.max(0, 1 - o.climbCmd * o.climbCmd));
         String why = switch (o.phase) {

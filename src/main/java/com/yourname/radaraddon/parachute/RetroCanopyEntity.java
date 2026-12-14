@@ -203,6 +203,7 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 		if (!VsPhysics.isLiveLevel(level())) {
 			return;
 		}
+        if ((tickCount & 3) == 1 || stateAge == 1) RetroViewPacket.broadcast(this);
 		if (state() == CUT) {
 			if (stateAge > CUT_LIFE) {
 				discard();
@@ -377,6 +378,10 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 	public boolean shouldBeSaved() {
 		return false;
 	}
+
+    @Override public boolean shouldRenderAtSqrDistance(double sq) {
+        return sq <= RetroViewPacket.RANGE_SQ;
+    }
 
 	/** The cluster towers over the tank: never culled by the entity's own small box. */
 	@Override
