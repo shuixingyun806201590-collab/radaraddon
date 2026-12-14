@@ -35,7 +35,7 @@ public final class LimbJointsPacket {
 	 * never sets it (every task is held off blocks, no arm let through); a client still honours it.
 	 */
 	public final byte[] flags;
-	public final int[] slides;
+	public final int[][] slides;
 	public final byte[][] groups;
 	public static final int CONTACT = 1;
 
@@ -46,7 +46,7 @@ public final class LimbJointsPacket {
 		this.held = held;
 		this.speeds = speeds;
 		this.flags = flags;
-		slides=new int[bases.length];
+		slides=new int[bases.length][];
 		groups=new byte[bases.length][];
 	}
 
@@ -86,7 +86,7 @@ public final class LimbJointsPacket {
 		for (int i=0;i<n;i++) {
 			BlockPos pos=BlockPos.of(b[i]);
 			if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof LimbBaseBlockEntity be && be.slide.sections>0) {
-				packet.slides[i]=be.slide.mm;
+				packet.slides[i]=be.slide.snapshot();
 				packet.groups[i]=be.slide.counts();
 			}
 		}
@@ -108,7 +108,7 @@ public final class LimbJointsPacket {
 			if (m.groups[i]==null) buf.writeVarInt(0);
 			else {
 				buf.writeByteArray(m.groups[i]);
-				buf.writeVarInt(m.slides[i]);
+				for (int mm:m.slides[i]) buf.writeVarInt(mm);
 			}
 		}
 	}
@@ -140,7 +140,8 @@ public final class LimbJointsPacket {
 			speeds[i] = buf.readFloat();
 			flags[i] = buf.readByte();
 			packet.groups[i]=buf.readByteArray(LimbChain.MAX_JOINTS-1);
-			if (packet.groups[i].length!=0) packet.slides[i]=buf.readVarInt();
+			packet.slides[i]=new int[packet.groups[i].length];
+			for(int j=0;j<packet.slides[i].length;j++) packet.slides[i][j]=buf.readVarInt();
 		}
 		return packet;
 	}

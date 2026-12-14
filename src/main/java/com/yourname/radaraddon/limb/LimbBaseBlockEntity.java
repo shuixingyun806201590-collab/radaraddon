@@ -134,19 +134,24 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	}
 
 	void adjustSlide(double wanted) {
-		slide.previous=slide.mm;
-		int next=slide.approach(wanted);
-		if (next==slide.mm || servo==null) return;
-		slide.mm=next;
+		adjustSlide(wanted*0.5,wanted*0.5);
+	}
+	void adjustSlide(double drop,double stride) {
+		if (servo==null) return;
+		slide.apply(slide.targets(drop,stride));
+		if (!slide.changed()) return;
 		int f=facing().get2DDataValue();
 		int[][] h=slide.geometry(hinges);
 		Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,worldPosition);
 		// A slide must not move a downstream link through a wall even when its angles are unchanged.
 		var movingParts=boundParts();
 		if (LimbTentacleClearance.buried(level,ship,worldPosition,f,h,servo.values(),movingParts)) {
-			slide.mm=slide.previous;
-			if (next<slide.previous && LimbTentacleClearance.buried(level,ship,worldPosition,f,slide.geometry(hinges),servo.values(),movingParts))
-				slide.mm=next; // permit escape from an existing overlap
+			boolean retract=true;
+			for(int i=0;i<hinges.length-1;i++) retract &= slide.travel(i)<=slide.prior(i);
+			slide.undo();
+			if (retract && LimbTentacleClearance.buried(level,ship,worldPosition,f,slide.geometry(hinges),servo.values(),movingParts))
+				slide.undo();
+			else slide.apply(slide.snapshot());
 		}
 	}
 

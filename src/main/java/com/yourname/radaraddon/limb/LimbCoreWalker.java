@@ -41,6 +41,7 @@ public final class LimbCoreWalker {
 	boolean unsupported;
 	private long retryAt;
 	private long nextSlipReport;
+	final LimbClimbAssist assist=new LimbClimbAssist();
 	private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
 	private int retries;
 	private boolean[] lost = new boolean[0];
@@ -52,7 +53,8 @@ public final class LimbCoreWalker {
 	LimbPilot pilot;
 	void stopPilot() {
 		pilot=null;
-		cmd.speed=cmd.turn=0;
+		cmd.speed=cmd.turn=cmd.side=0;
+		cmd.manual=cmd.dash=cmd.low=cmd.brake=false;
 		cmd.jump=cmd.lie=false;
 	}
 	public long cmdTick = Long.MIN_VALUE;
@@ -164,13 +166,22 @@ public final class LimbCoreWalker {
 				double distance=Math.hypot(vertical,Math.hypot(hip[0]-pad[0],hip[2]-pad[2]));
 				wanted=LimbSlide.legTravel(vertical,old.standH,distance,rest,b.slide.extension());
 			}
-			b.adjustSlide(wanted);
-			if (b.slide.previous!=b.slide.mm) {
+			double speed=Math.hypot(plan.vCmd,plan.sideCmd);
+			double[] forward=s.dirToWorld(plan.direction());
+			double outer=plan.wCmd*((hip[2]-s.p[2])*forward[0]-(hip[0]-s.p[0])*forward[2]);
+			double stride=Math.min(rest*0.14,Math.max(0,speed-4)*0.045+Math.max(0,-outer)*0.09);
+			if(plan.jump==CorePlanner.JUMP_LAND || cmd.low || plan.lying()) {
+				stride=0;
+				wanted*=0.6;
+			}
+			b.adjustSlide(wanted,stride);
+			if (b.slide.changed()) {
 				BlockPos p=b.getBlockPos();
 				plan.legs[i]=new CoreLeg(new double[]{p.getX(),p.getY(),p.getZ()},b.facing().get2DDataValue(),b.hinges(),b.footCell(),false);
 			}
 		}
 		CoreTargets tg = plan.tick(t, s, cmd, ground, hull);
+		assist.tick(level,anchor,plan,s,ground,cmd);
 		if (hull!=null && tg.mode==CoreTargets.NORMAL && level.getGameTime()>=nextSlipReport) {
 			double miss=0;
 			for (CorePose pose:plan.poses) if (pose!=null) miss=Math.max(miss,pose.miss);
@@ -204,7 +215,7 @@ public final class LimbCoreWalker {
 		if (k > 0) {
 			LimbJointsPacket.send(level, all.get(0).getBlockPos(), Arrays.copyOf(sent, k), Arrays.copyOf(angles, k));
 		}
-		if (cmd.speed != 0.0 || cmd.turn != 0.0) {
+		if (cmd.speed != 0.0 || cmd.side!=0 || cmd.turn != 0.0) {
 			VsPhysics.wake(shipObj);   // a walker on the move is never frozen idle (QoS)
 		}
 		return true;

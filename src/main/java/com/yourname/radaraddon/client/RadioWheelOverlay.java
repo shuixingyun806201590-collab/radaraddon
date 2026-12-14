@@ -110,7 +110,44 @@ public final class RadioWheelOverlay {
     private static final int KIND_WING_MARK = 29;
     private static final int KIND_WING_DISMISS = 30;
     private static final int KIND_ARMOR_DROP = 39;
-    private static final int KIND_REGION = 40;
+    private static final int KIND_REGION=40, KIND_ORDER=41, KIND_POINT=42, KIND_EXIT=43,
+        KIND_JOIN_REGION=44, KIND_NEXT_REGION=45, LAYER_REGION=19;
+    private static RegionLink region;
+    private static final List<BlockPos> regionPoints=new java.util.ArrayList<>();
+    private static final List<String> regionNames=new java.util.ArrayList<>();
+    private static int regionPoint,regionOption;
+    private static boolean confirmExit;
+    private static net.minecraft.nbt.CompoundTag joinOption;
+    private static String regionStatus="";
+
+    private static void startRegion(Minecraft mc,BlockPos radio) {
+        region=new RegionLink(com.yourname.radaraddon.network.RegionRequest.HAND,radio);
+        regionPoint=regionOption=0;confirmExit=false;
+        regionPoints.clear();regionNames.clear();
+        Vec3 aim=aimNow(mc);
+        if(aim!=null){regionPoints.add(BlockPos.containing(aim));regionNames.add("准星");}
+        for(RadioMarkSnap m:RadioNetClient.marks)if(m.iff>0 && m.iff==RadioNetClient.iff()) {
+            regionPoints.add(BlockPos.containing(m.x,m.y,m.z));
+            regionNames.add("标记 "+m.code);
+        }
+        resumeLayer=LAYER_REGION;
+    }
+
+    private static void regionSlices() {
+        regionStatus=region.status();
+        if(region.mayOrder()) {
+            if(!regionPoints.isEmpty())for(String name:RegionLink.PRESETS)add(name,KIND_ORDER);
+            else add("准星无落点",KIND_NOP);
+            if(regionPoints.size()>1)add("切换落点",KIND_POINT);
+        }
+        if(region.active())add(region.leader()?(confirmExit?"确认取消":"取消任务"):"退出编组",KIND_EXIT);
+        else if(!region.options().isEmpty()) {
+            joinOption=region.options().getCompound(regionOption%region.options().size());
+            add("加入 "+joinOption.getString("name"),KIND_JOIN_REGION);
+            if(region.options().size()>1)add("下一队",KIND_NEXT_REGION);
+        }
+        add("返回",KIND_BACK);
+    }
     private static final int KIND_AIRDROP = 38;
     /** 轮盘重置（11-05）：一步快标、我的标记、修改。 */
     private static final int KIND_QUICK = 31;
@@ -212,7 +249,7 @@ public final class RadioWheelOverlay {
 
     /** 松开右键就执行的项：标记、改敌友、移动、回执。付费 / 删除 / 清除 / 发送 / 进子菜单都不在内。 */
     private static boolean releaseExecutes(int kind) {
-        return kind == KIND_REGION || kind == KIND_QUICK || kind == KIND_NATO_FN || kind == KIND_NATO_NOW || kind == KIND_ACK
+        return kind == KIND_ORDER || kind == KIND_QUICK || kind == KIND_NATO_FN || kind == KIND_NATO_NOW || kind == KIND_ACK
                 || kind == KIND_EDIT_AFF || kind == KIND_EDIT_MOVE;
     }
 
@@ -242,6 +279,10 @@ public final class RadioWheelOverlay {
         if (mc.player == null) {
             closeWheel();
             return;
+        }
+        if(layer==LAYER_REGION && region!=null) {
+            region.tick();
+            if(!regionStatus.equals(region.status()) && (hover<0 || kinds.size()==1))rebuild();
         }
         driveFreeze(mc);
     }
@@ -309,6 +350,17 @@ public final class RadioWheelOverlay {
             else if (isLeafKind(k) || k == KIND_SEND) hint = "左键执行";
             else hint = "左键进入";
         }
+        if(layer==LAYER_REGION && region!=null) {
+            if(hover<0) {
+                head=region.status();
+                if(regionPoints.isEmpty())hint="准星无落点";
+                else {
+                    BlockPos p=regionPoints.get(regionPoint);
+                    hint=regionNames.get(regionPoint)+"  "+p.getX()+", "+p.getZ();
+                }
+            } else if(kinds.get(hover)==KIND_ORDER)hint="松开右键 · "+regionNames.get(regionPoint);
+            else if(kinds.get(hover)!=KIND_BACK)hint="左键选择";
+        }
         int tw = font.width(head);
         int boxW = Math.max(Math.max(tw, font.width(hint)), font.width("松开右键关闭")) + 16;
         g.fill(cx - boxW / 2, cy - 16, cx + boxW / 2, cy + 18, withAlpha(0xAA000000, t));
@@ -316,6 +368,10 @@ public final class RadioWheelOverlay {
         g.drawCenteredString(font, hint, cx, cy + 2, withAlpha(hover >= 0 ? 0xFFFFFFFF : 0xFF888888, t));
         g.pose().popPose();
         int foot = cy + wheelOuter(w, h) + 8;
+        if(layer==LAYER_REGION && region!=null) {
+            g.drawCenteredString(font,region.status()+"   /   左键切换 · 松开下令",cx,Math.min(h-14,foot),withAlpha(0xffdddddd,t));
+            return;
+        }
         g.drawCenteredString(font, "轻点右键 = 快速标敌 · 长按选择 · 松开执行", cx, foot, withAlpha(0xFF888888, t));
         foot += 12;
         if (RadioNetClient.iff() <= 0) {
@@ -412,6 +468,7 @@ public final class RadioWheelOverlay {
     private static void drawSliceIcon(GuiGraphics g, Font font, int lx, int ly, int kind, byte b) {
         byte aff, fn;
         switch (kind) {
+            case KIND_REGION -> { aff=RadioMarkSnap.AFF_FRIEND; fn=RadioMarkSnap.FN_C2; }
             case KIND_QUICK -> { aff = RadioMarkSnap.AFF_HOSTILE; fn = b; }
             case KIND_NATO_AFF -> { aff = b; fn = RadioNatoPick.fn; }
             case KIND_NATO_FN -> { aff = iconAff(); fn = b; }
@@ -492,6 +549,7 @@ public final class RadioWheelOverlay {
         open = false;
         patching = false;
         aimHold = null;
+        region=null;joinOption=null;regionPoints.clear();regionNames.clear();
         resumeLayer = 0;
         layer = 0;
         hover = -1;
@@ -568,7 +626,9 @@ public final class RadioWheelOverlay {
             add("我的标记…", KIND_MINE);
             add("呼叫支援…", KIND_CALL);
             add("回复已收到", KIND_ACK);
-            add("区域指挥…", KIND_REGION);
+            add("区域指挥", KIND_REGION);
+        } else if(layer==LAYER_REGION && region!=null) {
+            regionSlices();
         } else if (layer == LAYER_MINE) {
             Player me = Minecraft.getInstance().player;
             double px = me == null ? 0 : me.getX(), pz = me == null ? 0 : me.getZ();
@@ -750,13 +810,23 @@ public final class RadioWheelOverlay {
         Player player = mc.player;
         BlockPos radio = RadioNetClient.radio;
         switch (kind) {
-            case KIND_REGION -> {
-                Vec3 point=aimNow(mc);
-                closeWheel();
-                consumeHold=true;
-                mc.setScreen(new com.yourname.radaraddon.client.screen.RegionScreen(null,
-                        com.yourname.radaraddon.network.RegionRequest.HAND,radio,point==null?null:BlockPos.containing(point)));
-                return;
+            case KIND_REGION -> startRegion(mc,radio);
+            case KIND_POINT -> {regionPoint=(regionPoint+1)%regionPoints.size();confirmExit=false;}
+            case KIND_NEXT_REGION -> regionOption++;
+            case KIND_ORDER -> {
+                if(region.mayOrder() && hover<RegionLink.ORDERS.length && !regionPoints.isEmpty())
+                    region.send(RegionLink.ORDERS[hover],regionPoints.get(regionPoint),"");
+                closeWheel(); consumeHold=true; return;
+            }
+            case KIND_JOIN_REGION -> {
+                region.join(joinOption);closeWheel();consumeHold=true;return;
+            }
+            case KIND_EXIT -> {
+                if(region.leader() && !confirmExit)confirmExit=true;
+                else {
+                    region.send(region.leader()?"cancel":"leave",null,"");
+                    closeWheel();consumeHold=true;return;
+                }
             }
             case KIND_MARK -> {
                 resumeLayer = 4;
@@ -1037,6 +1107,7 @@ public final class RadioWheelOverlay {
         int next = resumeLayer;
         boolean fade = kind == KIND_PAGE || next != layer
                 || isLeafKind(kind) || (kind == KIND_SEND && next == 0);
+        if(layer==LAYER_REGION || next==LAYER_REGION)stickX=stickY=0;
         layer = next;
         rebuild();
         hover = -1;

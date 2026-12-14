@@ -129,7 +129,8 @@ public final class CorePlanner {
 		for (int i = 0; i < n; i++) {
 			if (pending[i] || mode[i] == CoreTargets.FOOT_SWING) return -1;
 			if (mode[i] != CoreTargets.FOOT_PLANTED && mode[i] != CoreTargets.FOOT_READY) continue;
-			if (best >= 0 && t0[i] >= t0[best]) continue;
+			if (best >= 0 && t0[i]-Math.min(0.75,offNeutral(i,s)*0.4)
+					>= t0[best]-Math.min(0.75,offNeutral(best,s)*0.4)) continue;
 			if (supportMargin(s, i, -1) >= 0.0) best = i;
 		}
 		return best;
@@ -146,7 +147,38 @@ public final class CorePlanner {
 	/** U10: a jump asked for while walking - it starts once the feet in the air are down (no new step meanwhile). */
 	private boolean jumpWanted;
 	/** The command ramp's acceleration this tick (m/s², along the walk), for the lean. */
-	private double aCmd;
+	private double aCmd, sideAccel, squat, grade, reserve=1;
+	public double sideCmd;
+	public boolean needsGrip(){return lgF!=null || surfN[1]<0.9 || grade>0.35;}
+	private boolean manual, dash, runningJump;
+	private double hopUntil=-1;
+	private double travelSpeed() {return Math.hypot(vCmd,sideCmd);}
+	private double[] travelAxis() {
+		double speed=travelSpeed();
+		if (speed<1e-6) return dirB;
+		return new double[]{(dirB[0]*vCmd-dirB[2]*sideCmd)/speed,0,(dirB[2]*vCmd+dirB[0]*sideCmd)/speed};
+	}
+	private int supported(CoreState s) {
+		int count=0;
+		for(int i=0;i<n;i++) if(mode[i]==CoreTargets.FOOT_PLANTED && !pending[i] && anchor[i]!=null) {
+			double[] h=s.toWorld(legs[i].hip),p=anchor[i];
+			if(sq3(h[0]-p[0],h[1]-p[1],h[2]-p[2])<=sq(legs[i].reachMax+CoreHull.REACH_SLACK)) count++;
+		}
+		return count;
+	}
+	private void evaluate(CoreCommand cmd,CoreState s,CoreHull hull,double dt) {
+		manual=cmd.manual;
+		dash=manual && cmd.dash && jump==JUMP_NONE && !lying && missing==0 && s.tilt()<20;
+		if(!manual) { reserve=1; squat=0; return; }
+		double weight=hull==null?1:hull.mobility;
+		double contacts=Math.min(1,(supported(s)+0.5)/Math.max(2,n*0.5));
+		double stability=Math.min(1,1.25-grade*0.6-Math.max(0,s.tilt()-18)*0.018);
+		double stroke=Math.min(1,strideMax/2.1);
+		reserve=toward(reserve,Math.max(0.38,Math.min(weight,Math.min(contacts,stability))*stroke),dt*2);
+		double lower=cmd.low ? 0.8 : cmd.brake ? 0.33 : cmd.dash ? 0.23 : Math.min(0.24,Math.abs(wCmd)*travelSpeed()*0.035);
+		if(jump==JUMP_LAND) lower=0.55;
+		squat=toward(squat,lower*crouchDepth,dt*3);
+	}
 	private double last = Double.NaN, rFar, crouchDepth, legRise;
 	/** The height target handed to the hull last tick (world y). */
 	private double lastYRef = Double.NaN;
@@ -436,6 +468,7 @@ public final class CorePlanner {
 		if (jump != JUMP_NONE || lying) {
 			period = Double.POSITIVE_INFINITY;
 		}
+		evaluate(c,s,hull,dt);
 		ramp(c, dt, s);
 		double head = s.yawOf(dirB);
 		headRef = Double.isFinite(headRef) ? headRef - wCmd * dt : head;
@@ -526,6 +559,13 @@ public final class CorePlanner {
 	private double brakeAccel;
 	private void ramp(CoreCommand c, double dt, CoreState s) {
 		double want = Math.max(-BACK_MAX, Math.min(vMax, c.speed));
+		double lateral=manual && !lying && !jumpWanted && missing==0 && lgF==null && surfN[1]>0.9 ? c.side : 0;
+		if (manual) {
+			double cap=Math.min(vMax,18)*reserve;
+			double scale=Math.min(1,cap/Math.max(0.01,Math.hypot(want,lateral)));
+			want*=scale;
+			lateral*=scale;
+		}
 		if (missing > 0) {
 			double limit = n - missing >= 4 ? Math.min(1.25, strideMax / n) : 0.0;
 			want = Math.max(-limit, Math.min(limit, want));
@@ -539,19 +579,25 @@ public final class CorePlanner {
 		}
 		double rate = Math.abs(want) > Math.abs(vCmd) && Math.signum(want) == Math.signum(vCmd) || vCmd == 0.0 ? ACCEL : BRAKE;
 		double before = vCmd;
+		double prevSide=sideCmd;
+		if (jump==JUMP_NONE) sideCmd=toward(sideCmd,lateral,dt*(dash?15:8)*reserve);
+		if (manual && !c.brake) rate*=reserve*(dash?1.65:1);
 		vCmd = toward(vCmd, want, rate * dt);
 		aCmd = dt > 0.0 ? (vCmd - before) / dt : 0.0;
 		// Keep stepping with the coasting body. The hull gets its own stop target.
 		double actual=Math.hypot(s.v[0],s.v[2]);
 		brakeAccel=0;
-		if (want==0 && jump==JUMP_NONE && !lying && lgF==null && surfN[1]>0.9 && actual>0.35) {
+		if (want==0 && lateral==0 && jump==JUMP_NONE && !lying && lgF==null && surfN[1]>0.9 && actual>0.35) {
 			brakeAccel=c.brake ? V_BRAKE : 5.0;
 			double[] f=s.dirToWorld(dirB);
 			double along=(s.v[0]*f[0]+s.v[2]*f[2])/Math.max(0.25,Math.hypot(f[0],f[2]));
 			vCmd=Math.max(-vMax,Math.min(vMax,toward(along,0,brakeAccel*dt)));
+			if(manual) sideCmd=toward((s.v[2]*f[0]-s.v[0]*f[2])/Math.max(0.25,Math.hypot(f[0],f[2])),0,brakeAccel*dt);
 			aCmd=-Math.copySign(Math.min(brakeAccel,Math.abs(along)*3),along);
 		}
-		double wMax = Math.min(SPIN_MAX, Math.abs(vCmd) > 0.1 ? LAT_MAX / Math.abs(vCmd) : SPIN_MAX);
+		sideAccel=dt>0?Math.max(-10,Math.min(10,(sideCmd-prevSide)/dt)):0;
+		double wMax = Math.min(SPIN_MAX,LAT_MAX/Math.max(0.1,travelSpeed()))*reserve;
+		if(manual) wMax=Math.min(wMax,Math.max(0.16,(vMax-0.65*travelSpeed())/Math.max(1,rFar)));
 		if (missing > 0) wMax = n - missing >= 4 ? Math.min(wMax, 0.25) : 0.0;
 		double wWant = jump != JUMP_NONE || lying ? 0.0 : Math.max(-wMax, Math.min(wMax, Math.toRadians(c.turn)));
 		wCmd = toward(wCmd, wWant, TURN_ACC * dt);
@@ -564,7 +610,7 @@ public final class CorePlanner {
 	// ---- gait -------------------------------------------------------------------------------------------------------
 
 	private void stepGait(double now, double dt, CoreState s, CoreGround g) {
-		double vEff = Math.abs(vCmd) + Math.abs(wCmd) * rFar;
+		double vEff = travelSpeed() + Math.abs(wCmd) * rFar;
 		boolean moving = vEff > 0.05;
 		double ts = Math.max(TS_MIN, Math.min(TS_MAX, 0.85 * strideMax / Math.max(vEff, 0.3)));
 		double a = Math.max(0.0, Math.min(1.0, vEff / FAST));
@@ -676,7 +722,8 @@ public final class CorePlanner {
 						|| mode[j] == CoreTargets.FOOT_READY && now - t1[j] < DT;
 				hold += down ? 1 : 0;
 			}
-			boolean wave = missing > 0 && lgF == null && surfN[1] >= 0.9;
+			boolean wave = (missing > 0 || manual && n>=4 && moving && vEff<1.55 && supported(s)>=3 && !dash)
+					&& lgF == null && surfN[1] >= 0.9;
 			int next = wave ? waveFoot(s) : -1;
 			if (wave ? next < 0 : hold < Math.max(2, others - 1) || !moving && supportMargin(s, -1, gi) < SUPPORT_TROT) {
 				owed[gi] = moving || urgent == gi;   // walking: it goes when they are down
@@ -775,10 +822,10 @@ public final class CorePlanner {
 		CoreLeg l = legs[i];
 		// the hull at touchdown (LIMB-9: in 3D - on a wall too): on by the mean of its velocity and the commanded one, turned
 		// by its angular velocity
-		double[] dwv = s.dirToWorld(dirB);
+		double[] dwv = s.dirToWorld(travelAxis());
 		CoreState at = s.copy();
 		for (int c = 0; c < 3; c++) {
-			at.p[c] += 0.5 * (s.v[c] + dwv[c] * vCmd) * tr;
+			at.p[c] += 0.5 * (s.v[c] + dwv[c] * travelSpeed()) * tr;
 		}
 		double[] dq = {0.0, s.w[0] * tr * 0.5, s.w[1] * tr * 0.5, s.w[2] * tr * 0.5};
 		double[] qd = CraneRigMath.mul(dq, s.q);
@@ -790,7 +837,7 @@ public final class CorePlanner {
 		double kr = K_RAIBERT * Math.sqrt(h0 / CoreHull.G), wy = -wCmd;
 		double[] nb = home(i);
 		double rx = nb[0] - s.comB[0], rz = nb[2] - s.comB[2];
-		double al = vCmd * ts * 0.5 + kr * (vAl - vCmd), lt = kr * vLat;
+		double al = vCmd * ts * 0.5 + kr * (vAl - vCmd), lt = sideCmd*ts*0.5 + kr * (vLat-sideCmd);
 		double[] tb = {nb[0] + dirB[0] * al + lat[0] * lt + wy * rz * ts * 0.5, nb[1], nb[2] + dirB[2] * al + lat[2] * lt - wy * rx * ts * 0.5};
 		// the foothold (ANYmal's online foothold choice, simplified): the Raibert point first, then candidates on rings around
 		// it nearest first, each kept inside the leg's stroke and laid on the surface found by LIMB-9's rays; the first clear of
@@ -799,6 +846,21 @@ public final class CorePlanner {
 		java.util.Set<Long> seen = new java.util.HashSet<>();
 		double score = Double.POSITIVE_INFINITY;
 		double[] ideal = at.toWorld(tb);
+		// When a planned foothold falls in a narrow trench, prefer the far lip within reach.
+		if(manual && lgF==null && surfN[1]>0.9 && travelSpeed()>0.5) {
+			double y=g.top((int)Math.floor(ideal[0]),(int)Math.floor(ideal[2]));
+			if(Double.isFinite(y) && y<at.p[1]-h0-STEP_MAX) {
+				double[] axis=travelAxis();
+				for(double step=0.5;step<=Math.min(3,strideMax);step+=0.5) {
+					double[] trial=clampStroke(i,new double[]{tb[0]+axis[0]*step,tb[1],tb[2]+axis[2]*step});
+					double[] w=at.toWorld(trial);
+					double top=g.top((int)Math.floor(w[0]),(int)Math.floor(w[2]));
+					if(Double.isFinite(top) && Math.abs(top-at.p[1]+h0)<STEP_MAX) {
+						tb=trial; ideal=w; break;
+					}
+				}
+			}
+		}
 		boolean walk = lgF == null && surfN[1] > 0.9 && jump == JUMP_NONE && !lying;
 		for (int ring = -1; ring < RINGS.length && (best == null || walk && ring == 0 && score > 0.18); ring++) {
 			for (int w = 0; w < (ring < 0 ? 1 : 8) && (walk || best == null); w++) {
@@ -807,12 +869,12 @@ public final class CorePlanner {
 				double[] cb = clampStroke(i, new double[] {tb[0] + dirB[0] * ca + lat[0] * cl, tb[1], tb[2] + dirB[2] * ca + lat[2] * cl});
 				double[] c = foothold(i, at, at.toWorld(cb), g);
 				if (c == null || !seen.add(Math.round(c[0] * 20.0) * 1_000_003L + Math.round(c[1] * 20.0) * 7919L + Math.round(c[2] * 20.0))
-						|| !clearLanding(i, at, c, g, Math.abs(vCmd) * ts)) {
+						|| !clearLanding(i, at, c, g, travelSpeed() * ts)) {
 					continue;
 				}
 				// Keep edge and reach reserve across the stance, even if the first IK solution clears.
 				double cost=0;
-				if (walk && (Math.abs(wCmd)>0.04 || Math.abs(vCmd)>7.0)) {
+				if (walk && (Math.abs(wCmd)>0.04 || travelSpeed()>7.0 || Math.abs(sideCmd)>0.3)) {
 					cost=0.55*Math.hypot(c[0]-ideal[0],c[2]-ideal[2])+0.12*Math.abs(c[1]-ideal[1]);
 					double[] hip=at.toWorld(l.hip);
 					double stretch=Math.sqrt(sq3(hip[0]-c[0],hip[1]-c[1],hip[2]-c[2]))/l.reachMax;
@@ -958,12 +1020,12 @@ public final class CorePlanner {
 			return true;
 		}
 		// mid-stance and where the stance ends: the hull moved on by half and all of the stance's travel
-		double[] dw = at.dirToWorld(dirB);
+		double[] dw = at.dirToWorld(travelAxis());
 		double dl = Math.hypot(dw[0], dw[2]);
 		for (double share : new double[] {0.5, 1.0}) {
 			CoreState end = at.copy();
-			end.p[0] += dw[0] / dl * travel * share * Math.signum(vCmd);
-			end.p[2] += dw[2] / dl * travel * share * Math.signum(vCmd);
+			end.p[0] += dw[0] / dl * travel * share;
+			end.p[2] += dw[2] / dl * travel * share;
 			if (!clearPose(i, end, c, g)) {
 				return false;
 			}
@@ -1178,7 +1240,20 @@ public final class CorePlanner {
 				for (int i = 0; i < n; i++) {
 					all &= mode[i] == CoreTargets.FOOT_PLANTED && !pending[i] || mode[i] == CoreTargets.FOOT_LOST;
 				}
-				jumpWanted |= c.jump && !lying && missing == 0;
+				// A running jump uses current contacts and carries horizontal momentum.
+				if(manual && c.jump && !lying && missing==0 && lgF==null && surfN[1]>0.9
+						&& Math.hypot(s.v[0],s.v[2])>1.5) hopUntil=now+0.32;
+				if(hopUntil>=now && supported(s)>=2 && s.tilt()<22 && !lying && missing==0 && lgF==null && surfN[1]>0.9) {
+					runningJump=true;
+					jumpWanted=false;
+					hopUntil=-1;
+					jump=JUMP_PUSH;
+					jumpT=now;
+					vTakeoff=Math.sqrt(2*CoreHull.G*Math.min(3.5,0.75*h0));
+					for(int j=0;j<n;j++) pending[j]=false;
+					return;
+				}
+				jumpWanted |= c.jump && hopUntil<now && !lying && missing == 0;
 				boolean home = true;
 				for (int i = 0; i < n && jumpWanted; i++) {
 					home &= mode[i] != CoreTargets.FOOT_PLANTED || offNeutral(i, s) <= SETTLE;
@@ -1203,8 +1278,8 @@ public final class CorePlanner {
 				}
 			}
 			case JUMP_PUSH -> {
-				crouch = -crouchDepth;
-				if (hull != null && hull.launched() || s.v[1] >= vTakeoff || now - jumpT > 1.5) {
+				crouch = runningJump?0:-crouchDepth;
+				if (hull != null && hull.launched() || s.v[1] >= vTakeoff || now - jumpT > (runningJump?0.25:1.5)) {
 					jump = JUMP_AIR;
 					jumpT = now;
 					for (int i = 0; i < n; i++) {
@@ -1241,11 +1316,18 @@ public final class CorePlanner {
 				boolean settled = all && Math.abs(s.v[1]) < 0.3;
 				boolean done = falling ? settled || now - jumpT > 3.0 && s.tilt() < 30.0 && 2 * down >= alive && Math.abs(s.v[1]) < 0.3
 						: settled || now - jumpT > 2.5;
+				if(runningJump && jump==JUMP_LAND && down>=2 && s.v[1]>-2) done=true;
 				if (jump == JUMP_LAND && done) {
+					boolean resumeRun=runningJump;
+					if(runningJump) {
+						runningJump=false;
+						squat=0.55*crouchDepth;
+						for(int j=0;j<n;j++) if(mode[j]==CoreTargets.FOOT_READY) t1[j]=now-0.2;
+					}
 					jump = JUMP_NONE;
 					falling = false;
 					for (int i = 0; i < n; i++) {
-						if (mode[i] == CoreTargets.FOOT_READY) {
+						if (mode[i] == CoreTargets.FOOT_READY && !resumeRun) {
 							double[] w = s.toWorld(readyB[i]);
 							anchor[i] = snap(w[0], w[2], g, legs[i].footR);
 							mode[i] = CoreTargets.FOOT_PLANTED;
@@ -1320,9 +1402,9 @@ public final class CorePlanner {
 		// body reference from the height map under the footholds, not the plane of the feet still down - on a descent those
 		// stand on the crest and held the hull up there, the front feet hanging short of the ground below): the ground under
 		// each leg's stance centre, ahead by TERRAIN_LOOK of the commanded speed
-		double[] dwl = s.dirToWorld(dirB);
+		double[] dwl = s.dirToWorld(travelAxis());
 		double dll = Math.hypot(dwl[0], dwl[2]);
-		double lx = dll > 0 ? dwl[0] / dll * vCmd * TERRAIN_LOOK : 0.0, lz = dll > 0 ? dwl[2] / dll * vCmd * TERRAIN_LOOK : 0.0;
+		double lx = dll > 0 ? dwl[0] / dll * travelSpeed() * TERRAIN_LOOK : 0.0, lz = dll > 0 ? dwl[2] / dll * travelSpeed() * TERRAIN_LOOK : 0.0;
 		double[][] pts = new double[n][];
 		int k = 0;
 		for (int i = 0; i < n; i++) {
@@ -1354,7 +1436,8 @@ public final class CorePlanner {
 			a = pl[1];
 			b = pl[2];
 		}
-		double yRef = c0 + h0 + crouch;
+		grade=Math.hypot(a,b);
+		double yRef = c0 + h0 + crouch - (jump==JUMP_NONE?squat:0);
 		if (lying) {
 			yRef = c0 + bellyHeight(s);
 		} else if (jump == JUMP_NONE) {
@@ -1380,6 +1463,8 @@ public final class CorePlanner {
 		// walk, the turn's centripetal (yaw rate x velocity) - by LEAN of a / g, at most 0.15 (8.5 deg)
 		double dux = dl > 0 ? dw[0] / dl : 0.0, duz = dl > 0 ? dw[2] / dl : 0.0, wy = -wCmd;
 		double gx = dux * aCmd + wy * duz * vCmd, gz = duz * aCmd - wy * dux * vCmd;
+		gx-=duz*sideAccel+wy*dux*sideCmd;
+		gz+=dux*sideAccel-wy*duz*sideCmd;
 		double qx = LEAN * gx / CoreHull.G, qz = LEAN * gz / CoreHull.G, ql = Math.hypot(qx, qz);
 		if (ql > 0.15) {
 			qx *= 0.15 / ql;
@@ -1407,7 +1492,8 @@ public final class CorePlanner {
 			}
 			vt = sign * cap;
 		}
-		double[] vT = {dl > 0 ? dw[0] / dl * vt : 0.0, 0.0, dl > 0 ? dw[2] / dl * vt : 0.0};
+		double vsTarget=brakeAccel>0 || lying ? 0 : sideCmd;
+		double[] vT = {dux*vt-duz*vsTarget,0,duz*vt+dux*vsTarget};
 		// Feed forward the bounded vertical component of actual travel. Damping against zero vertical
 		// speed otherwise costs 0.4 blocks of clearance per m/s of climb.
 		if (jump == JUMP_NONE && !lying && lgF == null && surfN[1] > 0.9) {
@@ -1523,6 +1609,7 @@ public final class CorePlanner {
 		}
 		CoreTargets out = new CoreTargets(m, yRef, up, vT, -wCmd + K_HEAD * headErr, vTakeoff, landMin, foot, anc, hips, reach, ready, gr, tol, liftAt, readyAt);
 		out.brakeAccel=brakeAccel;
+		out.dash=dash;
 		out.crossSlope=Math.abs(a*duz-b*dux)>0.1;
 		out.normal = new double[n][];
 		out.surf = new double[n][];

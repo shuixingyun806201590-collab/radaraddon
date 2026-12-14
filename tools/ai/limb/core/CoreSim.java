@@ -189,6 +189,8 @@ public class CoreSim {
 		CoreState[] hist = new CoreState[8];
 		for (int k = 0; k < hist.length; k++) hist[k] = s.copy();
 		CoreCommand cmd = new CoreCommand();
+		cmd.manual=Boolean.getBoolean("manual");
+		double strafe=Double.parseDouble(System.getProperty("strafe","0"));
 		cmd.dir = Boolean.getBoolean("side") ? new double[] {1,0,0} : dir;
 		double[][] forces = new double[n][3];
 		CoreTargets tg = plan.tick(0.0, s, cmd, ground, hull);
@@ -212,6 +214,8 @@ public class CoreSim {
 			if (step % 3 == 0) {
 				cmd.brake = Boolean.getBoolean("brake") && t>=stopAt;
 				cmd.speed = t >= 1.0 && (Double.isNaN(stopAt) || t < stopAt) ? speed : 0.0;
+				cmd.dash=Boolean.getBoolean("dash") && t>=1 && t<1.65;
+				cmd.side=t>=1 && (Double.isNaN(stopAt)||t<stopAt) && (!Boolean.getBoolean("dash")||cmd.dash)?strafe:0;
 				cmd.turn = t >= turnAt && (Double.isNaN(stopAt) || t < stopAt) ? turn : spin != 0 && t >= 1.0 ? spin : 0.0;
 				cmd.jump = Double.isFinite(jumpAt) && t >= jumpAt && t < jumpAt + 0.2;
 				if (loseLeg >= 0 && !lost && t >= loseAt) {
@@ -438,6 +442,8 @@ public class CoreSim {
 				|| plan.poses[loseLeg] == null || lyingEnd || !(s.tilt() < 20))) throw new AssertionError("repair");
 		System.out.printf(java.util.Locale.ROOT, "W maxY %.2f y %.2f z %.2f fell %d relTilt %.1f ceil %.2f surf %.0f/%.0f/%.0f%n", wMaxY, s.p[1], s.p[2], wFell, wRelTilt, wCeil,
 				plan.surfaceNormal()[0], plan.surfaceNormal()[1], plan.surfaceNormal()[2]);
+		if(cmd.manual) System.out.printf(java.util.Locale.ROOT,"M %.3f %.3f %.3f %.3f %d%n",
+				s.p[0]-start[0],start[2]-s.p[2],Math.hypot(s.v[0],s.v[2]),s.tilt(),plan.jump);
 		System.out.printf(java.util.Locale.ROOT,
 				"R %s %.3f %.2f %.2f %.3f %.4f %.4f %.4f %.3f %.2f %.2f %.3f %.2f %.2f %.2f %.2f %.2f %.3f %d %.3f %.3f %.3f %.1f%n",
 				layout, vN > 0 ? vSum / vN : 0.0, tiltMax, yawDrift, beltSecs, volHull, volLegs, volGround, missMax, loadMax, rise,

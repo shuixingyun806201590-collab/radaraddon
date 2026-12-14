@@ -30,6 +30,7 @@ public final class OperationScreen extends Screen {
     private int[] stroke,anchor;
     private boolean centered,pan,curve;
     private long confirm;
+    private com.yourname.radaraddon.client.worldmap.RegionMapMenu region;
     public OperationScreen(Screen parent,BlockPos hall){
         super(Component.literal("战略计划"));this.parent=parent;this.hall=hall;
     }
@@ -42,6 +43,7 @@ public final class OperationScreen extends Screen {
         WorldMapEngine.INSTANCE.mapOpen=true;poll();
     }
     @Override public void tick(){
+        if(region!=null)region.tick();
         if(++counter%20==0)poll();
         if(anchor!=null)text.tick();
         if(!centered&&!atlas.getList("regions",11).isEmpty()){fit();centered=true;selected=target();}
@@ -217,6 +219,7 @@ public final class OperationScreen extends Screen {
             button(g,a+1,bar,b-a-2,21,TOOLS[i],tool==i,my>=bar&&mx>=a&&mx<b);
         }
         super.render(g,mx,my,partial);
+        if(region!=null){region.draw(g,font,width,height,mx,my);return;}
         var chosen=city(selected);
         if(chosen!=null&&!chosen.getBoolean("held")&&mx>=rail&&my>=94&&my<Math.min(150,bar-48)){
             var corps=com.yourname.radaraddon.campaign.CityCorps.forTown(selected);
@@ -249,6 +252,7 @@ public final class OperationScreen extends Screen {
         }else if(available)send(TAKE,0,new int[0],"");
     }
     @Override public boolean mouseClicked(double x,double y,int b){
+        if(region!=null){region.click(x,y,b);if(region.closed)region=null;return true;}
         if(anchor!=null){if(b==1)finish(false);else super.mouseClicked(x,y,b);return true;}
         if(com.yourname.radaraddon.industry.Industry.ENABLED && y<26&&x>=72&&x<119) {minecraft.setScreen(new MineralScreen(this));return true;}
         if(y<26&&x>=width-47){onClose();return true;}
@@ -276,8 +280,8 @@ public final class OperationScreen extends Screen {
         }
         if(!inside(x,y))return false;
         if(b==1 && hasShiftDown()) {
-            minecraft.setScreen(new com.yourname.radaraddon.client.screen.RegionScreen(this,
-                com.yourname.radaraddon.network.RegionRequest.HALL,hall,new BlockPos(map.wx(x),0,map.wz(y))));
+            region=new com.yourname.radaraddon.client.worldmap.RegionMapMenu(hall,
+                new BlockPos(map.wx(x),0,map.wz(y)),(int)x,(int)y);
             return true;
         }
         if(b!=0||tool==0){
@@ -340,6 +344,7 @@ public final class OperationScreen extends Screen {
         return super.mouseReleased(x,y,b);
     }
     @Override public boolean mouseScrolled(double x,double y,double delta){
+        if(region!=null)return true;
         if(!inside(x,y))return false;
         double a=camera.camX+(x-map.x-map.w*.5)/camera.pxPerBlock,b=camera.camZ+(y-map.y-map.h*.5)/camera.pxPerBlock;
         camera.pxPerBlock=Math.max(.0001,Math.min(8,camera.pxPerBlock*Math.pow(1.25,delta)));
@@ -351,6 +356,7 @@ public final class OperationScreen extends Screen {
         text.setFocused(false);text.setVisible(false);setFocused(null);anchor=null;
     }
     @Override public boolean keyPressed(int key,int scan,int mods){
+        if(region!=null){if(key==256)region=null;return true;}
         if(anchor!=null&&(key==257||key==335||key==256)){finish(key!=256);return true;}
         return super.keyPressed(key,scan,mods);
     }

@@ -46,6 +46,13 @@ public final class ShipForceLedger {
         APPLIER_SHIP_OBJ.put(applier, ship);
     }
 
+    public static void queuedControl(Object applier) {
+        if (IdleShipGate.tracking()) {
+            long id = shipIdOfApplier(applier);
+            if (id > 0) ShipQosManager.ensureAwakeForControl(id);
+        }
+    }
+
     public static long shipIdOfApplier(Object applier) {
         if (applier == null) return 0L;
         Long id = APPLIER_SHIP.get(applier);

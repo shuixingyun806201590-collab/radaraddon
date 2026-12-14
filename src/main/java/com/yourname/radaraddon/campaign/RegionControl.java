@@ -65,8 +65,13 @@ public final class RegionControl {
             int iff=network(p,r);
             if(service.plans.isEmpty() && r.source()==RADIO && service.snapshotDue(now))
                 service.scan(l,CampaignSavedData.get(l),now);
+            RegionTask before=service.membership(p.getUUID());
+            long version=before==null?0:before.version;
             String reply=apply(p,r,service,iff);
+            RegionTask after=service.membership(p.getUUID());
+            data.putBoolean("accepted",before!=after || after!=null && after.version!=version);
             data.putString("reply",reply);
+            data.putString("op",r.action());
             data.putInt("iff",iff);
             snapshot(p,service,data,iff,r.source()==RADIO);
         }
@@ -112,6 +117,25 @@ public final class RegionControl {
                 service.changed(t,"追加区域");
                 return "已追加至队尾";
             }
+            // One command, one server decision. Never turn a stale selection into an all-units order.
+            Set<String> picked=new LinkedHashSet<>();
+            if(!r.arg().isEmpty()) {
+                if(r.source()!=RADIO)return "请使用战术电台";
+                if(!r.arg().equals("*")) {
+                    String[] keys=r.arg().split(",",-1);
+                    if(keys.length>RegionTask.MAX_GROUPS)return "最多选择 8 组";
+                    for(String key:keys) {
+                        Participant u=service.units.get(key);
+                        if(u==null || u.owner()==null || !u.available() || !picked.add(key) ||
+                           !(t==null?me.equals(u.owner()):t.joined.contains(u.owner())) ||
+                           !service.air.allowed(key,team,iff) || t!=null && (t.mask & u.type())==0)
+                            return "编组有变化，请重新选择";
+                        ServerPlayer owner=p.getServer().getPlayerList().getPlayer(u.owner());
+                        if(owner==null || owner.level()!=p.level() || !team.equals(RegionOrders.team(owner)))
+                            return "成员已离队";
+                    }
+                }
+            }
             if(t==null) {
                 t=new RegionTask(UUID.randomUUID(),me,team,goal,mode);
                 service.plans.put(t.id,t);
@@ -119,9 +143,14 @@ public final class RegionControl {
                 t.queue.clear();
                 t.move(goal,mode);
             }
+            if(!r.arg().isEmpty()) {
+                t.selected.clear();
+                t.selected.addAll(picked);
+                t.reselect=false;
+            }
             if(iff>0 || r.source()==RADIO)t.iff=iff;
             service.changed(t,"新指令");
-            return "已下达，自动接入可用成员";
+            return t.reselect?"请在战术电台重选成员":t.selected.isEmpty()?"已下达 · 自动编组":"已下达 · "+t.selected.size()+" 组";
         }
         if(t==null)return "请先下达区域指令";
         if(op.equals("cancel")) {
@@ -191,6 +220,11 @@ public final class RegionControl {
             Assignment a=own==null?null:own.active.get(u.key());
             CompoundTag row=new CompoundTag();
             row.putString("key",u.key()); row.putString("name",owner.getScoreboardName()+" · "+u.label()+" ×"+u.size());
+            row.putDouble("x",u.x()); row.putDouble("z",u.z());
+            row.putInt("type",u.type()); row.putInt("count",u.size());
+            row.putString("owner",owner.getScoreboardName());
+            row.putBoolean("available",u.available());
+            row.putBoolean("active",a!=null);
             row.putBoolean("chosen",own!=null && own.selected.contains(u.key()));
             String status=u.available()?"待命":"独立指令";
             if(own!=null) {

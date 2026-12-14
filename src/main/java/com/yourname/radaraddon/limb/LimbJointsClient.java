@@ -28,8 +28,7 @@ public final class LimbJointsClient {
 				if (counts.length==0 || counts.length+1==base.jointCount()) {
 					var slide=base.slide;
 					slide.configure(counts);
-					slide.previous=slide.mm;
-					slide.mm=Math.max(0,Math.min(m.slides[i],slide.sections*1000));
+					slide.apply(m.slides[i]);
 				}
 				float[] r = m.rows[i];
 				double[] t = new double[r.length];

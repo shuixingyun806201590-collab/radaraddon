@@ -19,6 +19,35 @@ import com.yourname.radaraddon.vs2.PhysicsLoad;
 @Mixin(targets = "org.valkyrienskies.mod.common.util.GameTickForceApplier", remap = false)
 public abstract class MixinGameTickForceApplier {
 
+    @org.spongepowered.asm.mixin.Unique private static java.lang.invoke.MethodHandle radar$wakeHook;
+    @org.spongepowered.asm.mixin.Unique private static boolean radar$wakeFailed;
+
+    @Inject(method = {"applyInvariantForce", "applyInvariantTorque", "applyRotDependentForce",
+            "applyRotDependentTorque"}, at = @At("RETURN"), require = 0, remap = false)
+    private void radar$queuedVector(Vector3dc v, CallbackInfo ci) {
+        radar$notifyQueued(v);
+    }
+
+    @Inject(method = "applyInvariantForceToPos", at = @At("RETURN"), require = 0, remap = false)
+    private void radar$queuedPoint(Vector3dc v, Vector3dc pos, CallbackInfo ci) {
+        radar$notifyQueued(v);
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private void radar$notifyQueued(Vector3dc v) {
+        if (radar$wakeFailed || v == null || !v.isFinite() || v.lengthSquared() <= 0) return;
+        try {
+            if (radar$wakeHook == null) radar$wakeHook = java.lang.invoke.MethodHandles.publicLookup().findStatic(
+                    Class.forName("com.yourname.radaraddon.vs2.ShipForceLedger"), "queuedControl",
+                    java.lang.invoke.MethodType.methodType(void.class, Object.class));
+            radar$wakeHook.invokeExact((Object) this);
+        } catch (Throwable error) {
+            if (error instanceof VirtualMachineError fatal) throw fatal;
+            radar$wakeFailed = true;
+            System.getLogger("radaraddon").log(System.Logger.Level.ERROR, "VS force wake unavailable", error);
+        }
+    }
+
     @Inject(method = "applyInvariantForce", at = @At("HEAD"), cancellable = true, remap = false)
     private void radar$forceHead(Vector3dc force, CallbackInfo ci) {
         if (reject(force, false)) {

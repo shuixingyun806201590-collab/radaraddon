@@ -55,6 +55,8 @@ public final class CoreHull {
 	/** Where each foot pushed from last step (null: it did not). */
 	public final double[][] lastAt;
 	public volatile int lastUsed;
+	// Dimensionless steering reserve from mass per leg and yaw radius of gyration.
+	public volatile double mobility=1;
 
 	public CoreHull(int feet) {
 		landed = new boolean[feet];
@@ -165,6 +167,10 @@ public final class CoreHull {
 			k++;
 		}
 		lastUsed = k;
+		if (s.mass>0 && Double.isFinite(s.inertia[4])) {
+			double radius=Math.sqrt(Math.max(0,s.inertia[4]/s.mass));
+			mobility=Math.max(0.55,Math.min(1,Math.sqrt(14000*n/s.mass)*Math.min(1,5/Math.max(1,radius))));
+		}
 		double tl = s.tilt();
 		if (t.mode == CoreTargets.AIR || t.right && tl > 5.0 || k == 0 && tl > 45.0 && t.mode != CoreTargets.PUSH) {
 			right(s, t.rightRate > 0.0 ? t.rightRate : RIGHT_SLOW);
@@ -208,7 +214,7 @@ public final class CoreHull {
 			az-=2.5*(s.v[2]-along*z);
 		}
 		double ah = Math.hypot(ax, az);
-		double cap=t.brakeAccel>0 ? t.brakeAccel : V_ACC;
+		double cap=t.brakeAccel>0 ? t.brakeAccel : t.dash && k>=2 ? 12 : V_ACC;
 		if (ah > cap) {
 			ax *= cap / ah;
 			az *= cap / ah;
@@ -216,7 +222,7 @@ public final class CoreHull {
 		// zero-moment point (Vukobratovic; Kajita): the ground force passes through com - h a / (g + ay); ask no more
 		// acceleration than keeps it inside the feet that push. A trot's diagonal pair then speeds up along its line only -
 		// across it the load moving back would roll the hull (the quadruped's 6 deg at 8 m/s). Not in a jump's push.
-		if (t.brakeAccel==0 && t.mode != CoreTargets.PUSH && (ax != 0.0 || az != 0.0)) {
+		if (!t.dash && t.brakeAccel==0 && t.mode != CoreTargets.PUSH && (ax != 0.0 || az != 0.0)) {
 			double[][] pts = new double[k][];
 			double fy = 0.0;
 			for (int j = 0; j < k; j++) {
@@ -288,7 +294,7 @@ public final class CoreHull {
 		}
 		// A diagonal pair cannot supply the requested moment around its contact line.
 		// Limit the missing moment to the ankle couple available under load.
-		if (k>0 && t.mode==CoreTargets.NORMAL && (t.brakeAccel>0 || t.crossSlope || tl>8 || ut[1]<0.995)) {
+		if (k>0 && t.mode==CoreTargets.NORMAL && (t.dash || t.brakeAccel>0 || t.crossSlope || tl>8 || ut[1]<0.995)) {
 			double bound=mg*lever*(k==1 ? 0.95 : 0.5);
 			for (int axis=0;axis<3;axis++)
 				airTau[axis]=Math.max(-bound,Math.min(bound,tau[axis]-lastTau[axis]));

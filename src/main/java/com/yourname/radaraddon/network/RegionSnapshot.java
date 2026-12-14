@@ -19,7 +19,7 @@ public record RegionSnapshot(UUID screen,CompoundTag data) {
     static void handle(RegionSnapshot p,Supplier<NetworkEvent.Context> ctx) {
         var c=ctx.get();
         if(FMLEnvironment.dist==Dist.CLIENT && p.data!=null)
-            c.enqueueWork(()->com.yourname.radaraddon.client.screen.RegionScreen.receive(p));
+            c.enqueueWork(()->com.yourname.radaraddon.client.RegionLink.receive(p));
         c.setPacketHandled(true);
     }
 }

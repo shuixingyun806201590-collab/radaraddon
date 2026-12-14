@@ -65,7 +65,7 @@ public final class ShipQosManager {
      * (VS command, VMod) must never be cleared by us (user 10-21 review: every stop and every boarding cleared it).
      */
     private static final Set<Long> OWN_STATIC = ConcurrentHashMap.newKeySet();
-    private static boolean autoSleepParked = false; // 默认关；与单人一致，诊断台可开
+    private static volatile boolean autoSleepParked = false; // 默认关；与单人一致，诊断台可开
     private static volatile long lastRecoveryUnfreezeAt = -1;
     private static volatile long lastClosePairCalmAt = -1;
     private static volatile long lastAutoSafeAt = -1;
@@ -74,7 +74,13 @@ public final class ShipQosManager {
 
     public static boolean isAutoSleep() { return autoSleepParked; }
 
-    public static void setAutoSleep(boolean v) { autoSleepParked = v; }
+    public static void setAutoSleep(boolean v) {
+        if (!v && (autoSleepParked || IdleShipGate.tracking())) {
+            IdleShipGate.disabled();
+            IDLE_SINCE.clear();
+        }
+        autoSleepParked = v;
+    }
 
     public static boolean isFrozen(long id) { return FROZEN.contains(id); }
 
@@ -148,7 +154,7 @@ public final class ShipQosManager {
     public static boolean freezeShip(ServerLevel level, long shipId, FreezeReason reason) {
         Object ship = VS2ReflectionHelper.getShipById(level, shipId);
         if (ship == null) return false;
-        return markFrozen(ship, shipId, reason == null ? FreezeReason.MANUAL : reason);
+        return markFrozen(level, ship, shipId, reason == null ? FreezeReason.MANUAL : reason);
     }
 
     /**
@@ -158,18 +164,22 @@ public final class ShipQosManager {
         Object ship = VS2ReflectionHelper.getShipById(level, shipId);
         if (ship == null) return false;
         INVALID.add(shipId);
-        return markFrozen(ship, shipId, FreezeReason.INVALID);
+        return markFrozen(level, ship, shipId, FreezeReason.INVALID);
     }
 
     public static boolean unfreezeShip(ServerLevel level, long shipId) {
         Object ship = VS2ReflectionHelper.getShipById(level, shipId);
+        if (OWN_STATIC.contains(shipId) && !VsPhysics.isStaticHeld(shipId)
+                && (ship == null || !clearOwnStatic(ship, shipId))) return false;
+        IdleShipGate.woke(shipId);
         FROZEN.remove(shipId);
         REASONS.remove(shipId);
         IDLE_SINCE.remove(shipId);
         // 手动解冻也可清非法标记（玩家明确操作）
         INVALID.remove(shipId);
         if (ship == null) return false;
-        return clearOwnStatic(ship, shipId);
+        if (VsPhysics.isStaticHeld(shipId)) OWN_STATIC.remove(shipId);
+        return !VsPhysics.isStaticHeld(shipId);
     }
 
     /** Undo a static flag QoS set (zero velocity first, as when it froze). Any other static ship is left alone. */
@@ -180,8 +190,9 @@ public final class ShipQosManager {
             OWN_STATIC.remove(shipId);
             return false;
         }
-        VS2ReflectionHelper.setShipVelocityQuiet(ship, Vec3.ZERO);
+        if (VsPhysics.isStaticNow(ship)) VS2ReflectionHelper.setShipVelocityQuiet(ship, Vec3.ZERO);
         boolean ok = trySetStatic(ship, false);
+        ok = ok && !VsPhysics.isStaticNow(ship);
         if (ok) OWN_STATIC.remove(shipId);
         return ok;
     }
@@ -204,6 +215,7 @@ public final class ShipQosManager {
                 }
             }
         }
+        IdleShipGate.clear();
         OWN_STATIC.clear();
         FROZEN.clear();
         REASONS.clear();
@@ -245,33 +257,25 @@ public final class ShipQosManager {
 
     /** 一键休眠：仅 FAR/远距 PARK，近玩家/有人/AI 一律跳过 */
     public static int sleepAllParked(ServerLevel level) {
+        return parkNow(level, FreezeReason.IDLE);
+    }
+
+    /** A one-shot operator/benchmark request still checks motion, contacts and ownership. */
+    private static int parkNow(ServerLevel level, FreezeReason reason) {
+        if (!VsPhysics.isLiveLevel(level)) return 0;
+        var loaded = VsPhysics.loadedShips(level);
+        var nearby = IdleShipGate.contacts(loaded);
         int n = 0;
-        for (Object ship : shipsOf(level)) {
-            long id = VS2ReflectionHelper.getShipId(ship);
-            if (id <= 0) continue;
-            if (!calmEligible(level, ship, true)) continue;
-            Vec3 vel = VS2ReflectionHelper.getShipVelocity(ship);
-            double speed = vel == null ? 0 : vel.length();
-            if (speed >= IDLE_SPEED_EPS) continue;
-            if (freezeShip(level, id, FreezeReason.IDLE)) n++;
+        for (Object ship : loaded) {
+            long id = VsPhysics.shipId(ship);
+            if (id <= 0 || nearby.contains(id) || !calmEligible(level, ship, true)) continue;
+            if (markFrozen(level, ship, id, reason, true)) n++;
         }
         return n;
     }
 
-    /**
-     * 压测收尾/PhysTPS 救急：无人且远离玩家的船清速度 + setStatic。
-     * 近玩家/有人船跳过，避免测完后身边船冻死。
-     */
     public static int forceCalmAll(ServerLevel level) {
-        if (level == null) return 0;
-        int n = 0;
-        for (Object ship : shipsOf(level)) {
-            long id = VS2ReflectionHelper.getShipId(ship);
-            if (id <= 0) continue;
-            if (!calmEligible(level, ship, true)) continue;
-            if (calmOne(ship, id, FreezeReason.EMERGENCY)) n++;
-        }
-        return n;
+        return parkNow(level, FreezeReason.EMERGENCY);
     }
 
     /**
@@ -338,16 +342,27 @@ public final class ShipQosManager {
             long id = VS2ReflectionHelper.getShipId(ship);
             if (id <= 0) continue;
             if (!calmEligible(level, ship, includeParked)) continue;
-            if (calmOne(ship, id, FreezeReason.CRITICAL_CALM)) n++;
+            if (calmOne(level, ship, id, FreezeReason.CRITICAL_CALM)) n++;
         }
         return n;
     }
 
-    private static boolean calmOne(Object ship, long id, FreezeReason reason) {
-        return markFrozen(ship, id, reason == null ? FreezeReason.CRITICAL_CALM : reason);
+    private static boolean calmOne(ServerLevel level, Object ship, long id, FreezeReason reason) {
+        return markFrozen(level, ship, id, reason == null ? FreezeReason.CRITICAL_CALM : reason);
     }
 
-    private static boolean markFrozen(Object ship, long id, FreezeReason reason) {
+    private static boolean markFrozen(ServerLevel level, Object ship, long id, FreezeReason reason) {
+        return markFrozen(level, ship, id, reason, false);
+    }
+
+    private static boolean markFrozen(ServerLevel level, Object ship, long id, FreezeReason reason, boolean oneShot) {
+        boolean automatic = reason != FreezeReason.MANUAL && reason != FreezeReason.INVALID;
+        if (automatic) {
+            // Include emergency paths. A hot island or high pressure alone never proves a hull is idle.
+            if ((!oneShot && !IdleShipGate.ready(level, id, 200)) || !IdleShipGate.eligibleNow(level, id)) return false;
+            ship = VsPhysics.loadedShipById(level, id);
+            if (ship == null) return false;
+        }
         // 自动路径不冻 AI 船；诊断台手动冻结 / 非法隔离仍允许
         if (isAiNamedShip(ship)
                 && reason != FreezeReason.MANUAL
@@ -367,6 +382,10 @@ public final class ShipQosManager {
             if (wasStatic && reason != FreezeReason.INVALID) return false;
             // 先 static：失败则不记 FROZEN（除非非法隔离必须钉死）
             boolean staticOk = !wasStatic && trySetStatic(ship, true);
+            if (staticOk && automatic && !VsPhysics.isStaticNow(ship)) {
+                trySetStatic(ship, false);
+                return false;
+            }
             if (staticOk) OWN_STATIC.add(id);
             if (!staticOk && reason != FreezeReason.INVALID && reason != FreezeReason.MANUAL) {
                 return false;
@@ -376,6 +395,14 @@ public final class ShipQosManager {
             }
             FROZEN.add(id);
             REASONS.put(id, reason);
+            if (automatic) {
+                IdleShipGate.slept(id, level);
+                if (PENDING_CONTROL_WAKES.contains(id) || IdleShipGate.interrupted(id)) {
+                    unfreezeShip(level, id);
+                    return false;
+                }
+            }
+            else IdleShipGate.woke(id); // a manual/invalid hold now owns this flag
             IDLE_SINCE.remove(id);
             return true;
         } catch (Throwable t) {
@@ -430,7 +457,7 @@ public final class ShipQosManager {
                     || (hotRep > 0 && id == hotRep)
                     || PhysicsIslandTelemetry.isHottestIslandShip(id);
             if (!onHot) continue;
-            if (calmOne(ship, id, FreezeReason.CRITICAL_CALM)) n++;
+            if (calmOne(level, ship, id, FreezeReason.CRITICAL_CALM)) n++;
         }
         return n;
     }
@@ -456,7 +483,7 @@ public final class ShipQosManager {
             Object ship = pick == a ? sa : sb;
             // 近玩家保护：拆对也不能冻身边船（否则 VMod/驾驶立刻废）
             if (!calmEligible(level, ship, true)) continue;
-            if (calmOne(ship, pick, FreezeReason.CLOSE_PAIR)) {
+            if (calmOne(level, ship, pick, FreezeReason.CLOSE_PAIR)) {
                 done.add(a);
                 done.add(b);
                 n++;
@@ -649,16 +676,23 @@ public final class ShipQosManager {
 
         // seen covers every dimension (the pruning below must not drop another dimension's freezes);
         // the loop itself only judges this dimension's ships against this dimension's players
-        Set<Long> seen = ConcurrentHashMap.newKeySet();
-        for (Object any : VS2ReflectionHelper.getAllShips(level)) {
+        if (!autoSleepParked && FROZEN.isEmpty() && OWN_STATIC.isEmpty() && INVALID.isEmpty()) return;
+        Set<Long> seen = new java.util.HashSet<>();
+        List<Object> all = VS2ReflectionHelper.getAllShips(level);
+        if (all.isEmpty()) return;
+        for (Object any : all) {
             long anyId = VS2ReflectionHelper.getShipId(any);
             if (anyId > 0) seen.add(anyId);
         }
 
-        for (Object ship : shipsOf(level)) {
+        for (Object ship : all) {
+            if (!VsPhysics.isShipInDimension(level, ship)) continue;
             long id = VS2ReflectionHelper.getShipId(ship);
             if (id <= 0) continue;
-            seen.add(id);
+            if (!FROZEN.contains(id) && !OWN_STATIC.contains(id) && !IdleShipGate.candidate(id)) {
+                IDLE_SINCE.remove(id);
+                continue;
+            }
 
             // 已被自动冻住的 AI 船：立刻解冻，避免旧会话残留
             if (isAiNamedShip(ship) && FROZEN.contains(id) && !INVALID.contains(id)
@@ -731,7 +765,7 @@ public final class ShipQosManager {
                 continue;
             }
 
-            // 体素暴涨时 FAR 立即冻（仍受近玩家保护区约束）
+            // 体素压力只缩短等待，仍需通过连续静止和近玩家检查。
             if (PhysicsVoxelGovernor.isVoxelElevated() && life == Life.FAR
                     && PhysicsLoadGovernor.rawLoad() != PhysicsLoad.OK
                     && calmEligible(level, ship, false)) {
@@ -740,7 +774,7 @@ public final class ShipQosManager {
 
             IDLE_SINCE.putIfAbsent(id, gt);
             long idleFor = gt - IDLE_SINCE.getOrDefault(id, gt);
-            if (idleFor >= need) {
+            if (idleFor >= need && IdleShipGate.ready(level, id, need)) {
                 freezeShip(level, id, FreezeReason.IDLE);
             }
         }
@@ -835,6 +869,7 @@ public final class ShipQosManager {
      */
     public static boolean ensureAwakeForControl(long shipId) {
         if (shipId <= 0) return true;
+        IdleShipGate.activity(shipId);
         if (!mayClearStatic(shipId)) return false;
         boolean frozen = FROZEN.contains(shipId);
         // Not frozen by QoS and no static flag of ours left: a static ship is someone else's choice, nothing to wake.

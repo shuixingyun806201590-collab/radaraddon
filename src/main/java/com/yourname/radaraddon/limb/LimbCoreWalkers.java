@@ -95,6 +95,7 @@ public final class LimbCoreWalkers {
 	}
 
 	private static void release(@Nullable ServerLevel level, LimbCoreWalker w) {
+		w.assist.clear();
 		if (level != null) {
 			VsFootInducer ind = VsPhysics.footControllerIfPresent(VsPhysics.shipById(level, w.ship));
 			if (ind != null) {
@@ -129,7 +130,8 @@ public final class LimbCoreWalkers {
 					continue;
 				}
 				if (level.getGameTime() - w.cmdTick > LimbDriveLogic.LEASE_TICKS) {
-					w.cmd.brake = false;
+					w.cmd.brake = w.cmd.dash = w.cmd.manual = w.cmd.low = false;
+					w.cmd.side = 0;
 					w.cmd.speed = 0.0;   // nobody drives it: it stops and stands
 					w.cmd.turn = 0.0;
 				}
@@ -162,11 +164,19 @@ public final class LimbCoreWalkers {
 		}
 		long now = level.getGameTime();
 		if (fresh && keys != 0 && w.pilot != null) w.stopPilot();
-		if (w.pilot != null) return fresh;
+		if (w.pilot != null) {
+			w.cmd.manual=w.cmd.dash=w.cmd.low=false;
+			w.cmd.side=0;
+			return fresh;
+		}
 		CorePlanner plan = w.planner();
 		boolean brake = fresh && (keys & LimbDriveLogic.S) != 0;
 		boolean fwd = !brake && (keys & LimbDriveLogic.W) != 0;
 		w.cmd.brake = brake;
+		w.cmd.side=0;
+		w.cmd.low=w.cmd.dash=false;
+		boolean crew=p!=null && p.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity;
+		w.cmd.manual=crew;
 		boolean jump = (keys & LimbDriveLogic.JUMP) != 0, sprint = (keys & LimbDriveLogic.SPRINT) != 0;
 		int turn = ((keys & LimbDriveLogic.D) != 0 ? 1 : 0) - ((keys & LimbDriveLogic.A) != 0 ? 1 : 0);
 		boolean press = jump && !d.state.jumpWas;
@@ -176,7 +186,7 @@ public final class LimbCoreWalkers {
 		double speedNow = Math.hypot(v.x, v.z);
 		String said = null;
 		if (plan != null && plan.lying()) {
-			com.yourname.radaraddon.limb.core.CoreState s = (fwd || turn != 0 || press) && ship != null ? LimbCoreWalker.state(ship) : null;
+			com.yourname.radaraddon.limb.core.CoreState s = (fwd || turn != 0 || press || crew && brake && (keys&LimbDriveLogic.W)==0) && ship != null ? LimbCoreWalker.state(ship) : null;
 			if (s != null) {
 				plan.standUp(s, new LimbCoreGround(level, s.p[1]));
 				w.riseUntil = now + RISE_TICKS;
@@ -188,45 +198,32 @@ public final class LimbCoreWalkers {
 			w.cmd.speed = 0.0;   // getting up: the keys walk it once it has risen
 			w.cmd.turn = 0.0;
 		} else {
-			// Sprint + A/D from rest sidesteps without rotating the hull. Stop before
-			// changing stroke axes so a planted foot never teleports across the body.
-			boolean side = sprint && !fwd && !brake && turn != 0;
-			double[] desired = axisNearest(ship, d.look);
-			if (p != null && !(p.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity)
-					&& !side && fwd && speedNow >= STILL) desired = w.cmd.dir;
-			if (side && desired != null) {
-				desired = new double[] {-turn * desired[2], 0, turn * desired[0]};
-				turn = 0;
-			}
-			boolean moving = fwd || side;
-			if (moving && desired != null && speedNow < STILL && Math.abs(plan == null ? 0 : plan.vCmd) < STILL) {
-				w.cmd.dir = desired;
-			}
-			boolean aligned = desired == null || desired[0]*w.cmd.dir[0]+desired[2]*w.cmd.dir[2] > 0.99;
-			w.gear = side ? 2.0 : sprint ? TOP : CRUISE;
-			double speed = moving && aligned ? w.gear : 0.0;
-			if ((speed>0)!=(w.cmd.speed>0) || speed>=TOP && w.cmd.speed<CRUISE && !d.mouse) {
-				said = speed > 0.0 ? (speed >= TOP ? "walk_fast" : "walk") : "stop";
-			}
-			w.cmd.speed = speed;
-			w.cmd.turn = turn * (fwd ? LimbDriveLogic.turnRate(w.gear) : TURN_SPIN);
-			if (fresh && d.mouse && p!=null && fwd && turn==0 && ship!=null && !side) {
-				Vec3 face = VsPhysics.directionToWorld(ship,d.look,false);
-				Vec3 look = Vec3.directionFromRotation(0,p.getYRot());
-				if (face != null && Math.hypot(face.x,face.z)>0.25) {
-					double err=Math.atan2(face.x*look.z-face.z*look.x,face.x*look.x+face.z*look.z);
-					if (Double.isFinite(err)) {
-						double yaw=Math.toDegrees(err);
-						w.cmd.turn=Math.abs(yaw)<1.2 ? 0 : Math.max(-TURN_SPIN, Math.min(TURN_SPIN,yaw*2.6));
-						w.cmd.speed*=Math.max(0, Math.cos(err));
+			double[] desired=axisNearest(ship,d.look);
+			if (desired!=null && (crew || speedNow<STILL && fwd)) w.cmd.dir=desired;
+			w.cmd.turn=0;
+			if (crew) {
+				d.maneuver.update(w.cmd,fresh?keys:0,now,speedNow);
+				if (!fresh) {w.cmd.speed=w.cmd.side=0; w.cmd.dash=false;}
+				if (fresh && d.mouse && ship!=null && !w.cmd.low && !w.cmd.brake) {
+					Vec3 face=VsPhysics.directionToWorld(ship,d.look,false);
+					Vec3 look=Vec3.directionFromRotation(0,p.getYRot());
+					if (face!=null && Math.hypot(face.x,face.z)>0.25) {
+						double yaw=Math.toDegrees(Math.atan2(face.x*look.z-face.z*look.x,face.x*look.x+face.z*look.z));
+						if (Double.isFinite(yaw) && Math.abs(yaw)>1.5) {
+							w.cmd.turn=Math.max(-85,Math.min(85,yaw*3.1));
+							if (Math.abs(yaw)>52) w.cmd.speed*=Math.max(0.25,1-(Math.abs(yaw)-52)/95);
+						}
 					}
 				}
+			} else {
+				w.cmd.speed=fwd?(sprint?TOP:CRUISE):0;
+				w.cmd.turn=turn*(fwd?30:60);
 			}
 			if (press) {
 				w.cmd.jump = true;
 				said = "jump";
 			}
-			if (brake && speedNow < STILL && turn == 0) {
+			if ((crew?w.cmd.low:brake) && speedNow < STILL && turn == 0) {
 				if (d.state.parkHeld++ >= LimbDriveLogic.PARK_TICKS) {
 					w.cmd.lie = true;
 					d.state.parkHeld = 0;
