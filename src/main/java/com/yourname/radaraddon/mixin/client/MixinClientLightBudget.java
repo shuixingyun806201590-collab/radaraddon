@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.mixin.client;
 
+import com.yourname.radaraddon.debug.CombatPerfProbe;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.yourname.radaraddon.client.perf.FrameCostLog;
 import com.yourname.radaraddon.client.perf.RenderPacing;
@@ -13,6 +14,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = ClientLevel.class, remap = false)
 abstract class MixinClientLightBudget {
+    @Unique private long radaraddon$entityTickStart;
+
+    @Inject(method = {"tickEntities", "m_104804_"}, at = @At("HEAD"), remap = false, require = 0)
+    private void radaraddon$beginEntities(CallbackInfo ci) {
+        radaraddon$entityTickStart = CombatPerfProbe.start();
+    }
+
+    @Inject(method = {"tickEntities", "m_104804_"}, at = @At("RETURN"), remap = false, require = 0)
+    private void radaraddon$endEntities(CallbackInfo ci) {
+        CombatPerfProbe.end(CombatPerfProbe.CLIENT_ENTITY_NS, radaraddon$entityTickStart);
+        radaraddon$entityTickStart = 0;
+    }
+
     @Unique private long radaraddon$started;
     @Unique private int radaraddon$size;
     @Unique private int radaraddon$done;

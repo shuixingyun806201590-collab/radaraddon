@@ -10,11 +10,14 @@ public final class CombatPerfProbe {
             CHUNK_LOADS=18, CHUNK_UNLOADS=19, PRESSURE=20, COMPACT_ICONS=21, DEBRIS_SKIPPED=22, ITEM_DEFER=23, SPRITE_DEFER=24,
             SHIP_SPILLS=25, ITEM_JOINS=26, ITEM_DRAWS=27, ITEM_DRAW_NS=28, GEAR_TERRAIN_OFF=29, SHIP_STACKS=30, DYNAMIC_CALLS=31,
             DYNAMIC_BYTES=32, DYNAMIC_NS=33, NAMED_CALLS=34, NAMED_BYTES=35, NAMED_NS=36,
-            NEAR_SAVED=37, STREAM_CALLS=38, STREAM_BYTES=39, STREAM_NS=40, STREAM_BUSY=41, WIDTH=42;
+            NEAR_SAVED=37, STREAM_CALLS=38, STREAM_BYTES=39, STREAM_NS=40, STREAM_BUSY=41,
+            CLIENT_PRE_NS=42, CLIENT_POST_NS=43, CLIENT_ENTITY_NS=44, CHUNK_PACKET_NS=45,
+            CHUNK_PACKET_COUNT=46, DH_TICK_NS=47, CLIENT_TICK_MAX_NS=48, CLIENT_TICK_ALLOC_BYTES=49, WIDTH=50;
     public static final String CSV="combat_server_burst_ns,combat_server_burst_calls,combat_sam_events,combat_client_fx_ns,combat_client_fx_calls,combat_stores_ns,combat_icon_ns,combat_shock_ns,combat_pac_events,combat_pac_self_destructs"
             +",hmd_ns,icon_count,launcher_model_ns,launcher_model_count,client_tick_ns,client_ticks,integrated_tick_max_ns,integrated_ticks,client_chunk_loads,client_chunk_unloads,frame_pressure_tier,compact_icons,debris_skipped,resting_items_deferred,sprite_interpolations_skipped"
             +",integrated_ship_spills_blocked,client_item_joins,item_draws,item_draw_ns,gear_terrain_off,integrated_ship_stacks_consumed"
-            +",dynamic_upload_calls,dynamic_upload_bytes,dynamic_upload_ns,named_upload_calls,named_upload_bytes,named_upload_ns,near_queries_saved,quad_stream_calls,quad_stream_bytes,quad_stream_ns,quad_stream_busy";
+            +",dynamic_upload_calls,dynamic_upload_bytes,dynamic_upload_ns,named_upload_calls,named_upload_bytes,named_upload_ns,near_queries_saved,quad_stream_calls,quad_stream_bytes,quad_stream_ns,quad_stream_busy"
+            +",client_pre_ns,client_post_ns,client_entities_ns,chunk_packet_ns,chunk_packet_calls,dh_client_tick_ns,client_tick_max_ns,client_tick_alloc_bytes";
     private static final AtomicLongArray VALUES=new AtomicLongArray(WIDTH);
     private static volatile boolean enabled;
     private CombatPerfProbe() {}

@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.dhground.client;
 
+import com.yourname.radaraddon.debug.CombatPerfProbe;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.dhground.DhGroundAskPacket;
 import com.yourname.radaraddon.dhground.DhGroundConfig;
@@ -115,7 +116,12 @@ public final class DhGroundClient {
 	@SubscribeEvent
 	public static void onClientTick(TickEvent.ClientTickEvent e) {
 		if (e.phase != TickEvent.Phase.END) return;
-		Minecraft mc = Minecraft.getInstance();
+		long start = CombatPerfProbe.start();
+		tickClientTerrain(Minecraft.getInstance());
+		CombatPerfProbe.end(CombatPerfProbe.DH_TICK_NS, start);
+	}
+
+	private static void tickClientTerrain(Minecraft mc) {
 		DhPoiClient.tick(mc);
 		// Native/off never enters the old terrain/object pipeline, including its rough-box fallback.
 		// Cleanup belongs to the transition; repeatedly clearing each tick would churn shared cloud resources.

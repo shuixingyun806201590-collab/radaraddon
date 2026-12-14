@@ -20,6 +20,7 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
 public final class DhGroundFlightEntities {
     private static final LongOpenHashSet kept = new LongOpenHashSet(), seen = new LongOpenHashSet();
+    private static final LongOpenHashSet visited = new LongOpenHashSet();
     private static ClientLevel world;
     private static TransientEntitySectionManager<Entity> entities;
     private static Field field;
@@ -62,16 +63,18 @@ public final class DhGroundFlightEntities {
         boolean active = DhGroundFlightRadius.active();
         if ((!active && kept.isEmpty()) || !bind(mc.level)) return;
         seen.clear();
+        visited.clear();
         if (active && mc.player != null) {
             var at = VsPhysics.viewerPosition(mc.player);
             int cx = (int) Math.floor(at.x / 16), cz = (int) Math.floor(at.z / 16), view = DhGroundFlightRadius.original();
             for (Entity entity : world.entitiesForRendering()) {
                 if (entity.isRemoved()) continue;
                 ChunkPos pos = entity.chunkPosition();
-                if (!ChunkMap.isChunkInRange(pos.x, pos.z, cx, cz, view)) continue;
-                if (world.getChunkSource().getChunkNow(pos.x, pos.z) != null) continue;
                 long key = pos.toLong();
-                if (seen.add(key) && kept.add(key)) entities.startTicking(pos);
+                if (!visited.add(key) || !ChunkMap.isChunkInRange(pos.x, pos.z, cx, cz, view)) continue;
+                if (world.getChunkSource().getChunkNow(pos.x, pos.z) != null) continue;
+                seen.add(key);
+                if (kept.add(key)) entities.startTicking(pos);
             }
         }
         var it = kept.iterator();
