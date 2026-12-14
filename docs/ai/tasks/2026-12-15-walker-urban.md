@@ -1,7 +1,8 @@
 # 街区跨障和触手直控
 
 执行 Codex，复核为本会话离线测试，实机待玩家验证。范围为机械肢、头显、输入、语言和离线模拟。
-构建 e2b50ed377a267b710b9287fe265491487c6b009，含铁路与关节、弹射、VS 物理岛，limb_drive 13、craft_input 6、island_profile 1。海猴客户端与封存包 SHA256 均为 3852d2125fb9d44c9aee3ea04e7678ff3df3044224a6e94d6c87de701499da39，同步部署记录见 464225629，未动专服。备份 D:/CodexBuilds/releases/walkerurban-20261215-043556/previous-early-warning-0.1.7.0.jar。
+最终海猴运行 279516032bb6，SHA256 12FD859484F342A8E917ABBBD842E83EC6DB892BEC784814D1BB9F1E7B5103BB，limb_drive 13、craft_input 6、island_profile 1、radionet 8。含铁路与关节、弹射、VS 物理岛、队伍机动与渲染更新，未动专服。137 个机械肢及相关客户端类与已测构建一致，语言键和整包 CRC 已校验。
+原 3852D212 的 VS 施力统计与 VSafe 1.1.1 的两个 Redirect 冲突，部署旧包的 latest.log 384–385、422 行，离线可复现。BB7583B5 同样包含旧实现。最终使用 8179fb3fb 的 WrapOperation 组合两层调用，保留本任务新增的双顺序校验。用安装包运行 tools/ai/vs_idle/run.py，VSafe 优先、后加载、无 VSafe 三条路径及原生物理测试通过。04:52:34 新启动日志 1018 行 build=279516032bb6，已过 CONSTRUCT。备份位于 D:/CodexBuilds/releases/vs-abc-279516032bb6/previous-BB7583B5.jar.bak，因上述冲突不建议使用。
 
 - 驾驶模式校正半砖、路面和栅栏的落脚高度。窄高点降低候选优先级，机身姿态跨过孤立窄脊，脚和底盘保留真实高度。腿长、负载和速度影响踏地声与尘土，每四 tick 最多一次。
 - 连接有触手的驾驶座或头盔。短按选取方块键，准星对生物抓取、对 VS 举起、空处收回，已持物则放手。按到第 4 tick 持续控制一条空臂或自己抓取的主臂，滚轮改变准星目标距离，松开后空爪恢复待机，持物恢复携带。旧 Alt 组合与轮盘保留。第三人称使用相机射线，服务端复核座位、距离和占用，控制包最多 10 Hz，8 tick 无刷新退出。保持原有支撑与载重规则。目标距离不代表爪尖已抵达。
