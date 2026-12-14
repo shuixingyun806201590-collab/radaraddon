@@ -42,5 +42,5 @@ public final class CampaignConvoyRules {
         }
         return -1;
     }
-    public static int advance(int sample,int length,boolean movable){return Math.min(length-1,Math.max(0,sample)+(movable?4:0));}
+    public static int advance(int sample,int length,boolean movable){return Math.min(length-1,Math.max(0,sample)+(movable?9:0));}
 }

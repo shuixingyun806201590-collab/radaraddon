@@ -78,6 +78,11 @@ public final class GroundTerrainLevel implements GroundTerrain {
 	private int lastX = Integer.MIN_VALUE, lastZ = Integer.MIN_VALUE, lastClass;
 	private double lastHeight, lastDepth;
 
+	@Override
+	public boolean cruiseRoad(int x, int z) {
+		return CampaignRoadQuery.builtClass(level, x, z) == CampaignRoadQuery.ROAD;
+	}
+
 	private GroundTerrainLevel(ServerLevel level) {
 		this.level = level;
 		this.crushLevel = new TrackCrushLevel(level);
