@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex 大厅科技树渲染、城镇公路施工提速、机械臂关节渲染，combat-client。
+- Codex [大厅、施工与关节](工作经验/lessons/hall-road.md) ce861937b8dc 覆盖海猴 075768D4，含 4898e36e6f50，实机待验。
 - Codex [首都优先和地形续读](工作经验/lessons/city-dispatch.md) 10993023ab10 覆盖海猴 21247E2C，含 6ada72eeef94，城 8 实际进度待验。
 - Codex [工业一期](docs/ai/tasks/2026-12-14-industry.md) fd60b15cd902 覆盖海猴 E9B11B49，含 f9e71312768f。main=387 campaign=21，实机待验。
 - Codex f401fe4e3 驾驶座统一机械肢、坡面接触。海猴 2E2DCBFA，备份 DA463516，main=387。坡道离线 10 组通过，实机待验。
