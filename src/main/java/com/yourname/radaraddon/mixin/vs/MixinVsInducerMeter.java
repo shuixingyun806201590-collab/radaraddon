@@ -9,7 +9,9 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.valkyrienskies.core.api.ships.PhysShip;
 import org.valkyrienskies.core.api.ships.ShipForcesInducer;
 
-@Mixin(targets="org.valkyrienskies.core.impl.shadow.Aq", remap=false)
+// Timing is optional. Let VSafe own its two guarded callbacks regardless of config
+// discovery order. The independent queue sample at HEAD must still run.
+@Mixin(targets="org.valkyrienskies.core.impl.shadow.Aq", priority=900, remap=false)
 public abstract class MixinVsInducerMeter {
     @org.spongepowered.asm.mixin.Shadow @org.spongepowered.asm.mixin.Final private java.util.concurrent.ConcurrentLinkedQueue<?> c;
     @Unique private static volatile MethodHandle radar$queue;
@@ -55,14 +57,14 @@ public abstract class MixinVsInducerMeter {
         System.getLogger("radaraddon").log(System.Logger.Level.ERROR,"VS inducer meter disabled",t);
     }
 
-    @Redirect(method="a(Lorg/joml/Vector3dc;DZ)Lorg/valkyrienskies/core/impl/shadow/Ao;",require=1,allow=1,remap=false,
+    @Redirect(method="a(Lorg/joml/Vector3dc;DZ)Lorg/valkyrienskies/core/impl/shadow/Ao;",require=0,expect=0,allow=1,remap=false,
             at=@At(value="INVOKE",target="Lorg/valkyrienskies/core/api/ships/ShipForcesInducer;applyForces(Lorg/valkyrienskies/core/api/ships/PhysShip;)V"))
     private void radar$plain(ShipForcesInducer source, PhysShip ship) {
         long start=radar$begin();
         try { source.applyForces(ship); } finally { radar$end(start,ship,source); }
     }
 
-    @Redirect(method="a(Lorg/joml/Vector3dc;DZ)Lorg/valkyrienskies/core/impl/shadow/Ao;",require=1,allow=1,remap=false,
+    @Redirect(method="a(Lorg/joml/Vector3dc;DZ)Lorg/valkyrienskies/core/impl/shadow/Ao;",require=0,expect=0,allow=1,remap=false,
             at=@At(value="INVOKE",target="Lorg/valkyrienskies/core/api/ships/ShipForcesInducer;applyForcesAndLookupPhysShips(Lorg/valkyrienskies/core/api/ships/PhysShip;Lkotlin/jvm/functions/Function1;)V"))
     private void radar$lookup(ShipForcesInducer source, PhysShip ship, Function1<? super Long,? extends PhysShip> lookup) {
         long start=radar$begin();

@@ -37,6 +37,25 @@ config = dict(required=True, minVersion='0.8.5', package='com.yourname.radaraddo
 java = ['java','-ea','-Xmx384m','-Djava.library.path='+str(out),'-cp',classpath]
 javac = ['javac','-encoding','UTF-8','-proc:none','-cp',classpath,'-d',str(out)]
 subprocess.run(javac+[tests/'ProbeService.java'], cwd=out, check=True)
+# Also weave the pack's actual thread-fix redirects, in both discovery orders.
+# Use a separate destination to keep the standalone callback tests unchanged.
+vsafe = next((pack/'mods').glob('vsafe-forge-1201-*.jar'), None)
+if vsafe:
+    with zipfile.ZipFile(vsafe) as jar:
+        conf = json.loads(jar.read('vsafe-common.mixins.json'))
+    compat = dict(required=True, minVersion='0.8.5', package=conf['package'],
+                  compatibilityLevel='JAVA_17', mixins=['threadfix.VSPhysicsPipelineStageMixin'])
+    (out/'vsafe.probe.json').write_text(json.dumps(compat))
+    for order in ['before','after']:
+        dest = out/('vsafe-'+order)
+        subprocess.run(java[:-1]+[classpath+os.pathsep+str(vsafe),'ProbeService',dest,order],cwd=out,check=True)
+        code = subprocess.check_output(['javap','-p','-c','-classpath',str(dest),
+                'org.valkyrienskies.core.impl.shadow.Aq'],cwd=out,text=True)
+        calls = [line for line in code.splitlines() if 'invoke' in line and '// Method' in line]
+        assert sum('vsafe_ApplyForces' in line for line in calls)==2
+        assert not any('radar$plain' in line or 'radar$lookup' in line for line in calls)
+        assert any('radar$backlog' in line for line in calls)
+        print('PASS VSafe',order,'both guarded callbacks, backlog active',flush=True)
 subprocess.run(java+['ProbeService',woven], cwd=out, check=True)
 # Reuse the repository's native test world, unchanged collision parameters and voxel builder.
 base = (tests.parent/'NativeProbe.java').read_text(encoding='utf8').split('   var a=body(')[0]
