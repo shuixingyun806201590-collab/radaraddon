@@ -13,7 +13,7 @@ import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLCapabilities;
 import static org.lwjgl.opengl.GL45.*;
 
-/** Large unsorted vanilla quad batches only. Keep vanilla shader setup and draw order. */
+/** Unsorted vanilla quad batches only. Keep vanilla shader setup and draw order. */
 @Mod.EventBusSubscriber(modid="radaraddon", value=Dist.CLIENT)
 public final class LargeQuadDraw extends VertexBuffer {
     private static final boolean OFF = Boolean.getBoolean("radaraddon.disableQuadStream")
@@ -21,14 +21,44 @@ public final class LargeQuadDraw extends VertexBuffer {
     static final int PAGE = Boolean.getBoolean("radaraddon.smallQuadPages")
             ? Math.min(4 << 20, ClientCapacity.PAGE) : ClientCapacity.PAGE;
     // Only try smaller batches on measured local wins. Keep a separate history for each stride.
-    private static final int MIN_BYTES = 32 << 10;
-    private static UploadTuner blockTuner = new UploadTuner();
-    private static UploadTuner tuner = new UploadTuner();
+    private static final int MEDIUM = 32 << 10;
+    private static final boolean SMALL = !Boolean.getBoolean("radaraddon.disableSmallQuadStream");
+    private static final UploadTuner[] tuners = new UploadTuner[6];
+    private static final LargeQuadDraw[] buffers = new LargeQuadDraw[tuners.length];
+
+    private static int slot(VertexFormat layout) {
+        if (layout==DefaultVertexFormat.NEW_ENTITY && layout.getVertexSize()==36) return 0;
+        if (layout==DefaultVertexFormat.BLOCK && layout.getVertexSize()==32) return 1;
+        if (!SMALL) return -1;
+        if (layout==DefaultVertexFormat.POSITION_COLOR && layout.getVertexSize()==16) return 2;
+        if (layout==DefaultVertexFormat.POSITION_TEX && layout.getVertexSize()==20) return 3;
+        if (layout==DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP && layout.getVertexSize()==28) return 4;
+        if (layout==DefaultVertexFormat.POSITION_COLOR_TEX && layout.getVertexSize()==24) return 5;
+        return -1;
+    }
+
+    // The base vertex is nonzero, so keep unknown shaders that may read gl_VertexID on vanilla.
+    private static boolean knownShader(String name) {
+        return switch (name) {
+            case "position_color", "position_tex", "position_color_tex", "rendertype_gui",
+                    "rendertype_text", "rendertype_text_intensity", "rendertype_text_see_through",
+                    "rendertype_text_intensity_see_through", "rendertype_text_background",
+                    "rendertype_entity_cutout", "rendertype_entity_cutout_no_cull",
+                    "rendertype_entity_solid", "rendertype_entity_translucent",
+                    "rendertype_item_entity_translucent_cull", "rendertype_solid", "rendertype_cutout",
+                    "rendertype_cutout_mipped" -> true;
+            default -> false;
+        };
+    }
     private static UploadTuner.Lane pending;
     private static int identity, pendingBytes;
     private static long pendingStart;
 
-    static int selectedMask() { return tuner.selectedMask() | blockTuner.selectedMask(); }
+    static int selectedMask() {
+        int mask = 0;
+        for (var tuner : tuners) if (tuner!=null) mask |= tuner.selectedMask();
+        return mask;
+    }
 
     public static void finishBaseline(BufferBuilder.RenderedBuffer batch) {
         if (pending == null || identity != System.identityHashCode(batch)) return;
@@ -38,7 +68,6 @@ public final class LargeQuadDraw extends VertexBuffer {
     private static GLCapabilities context;
     private static boolean supported, drawing;
     private static QuadStream stream;
-    private static LargeQuadDraw entity, block;
     private static int elements;
     private final VertexFormat layout;
     private int first, vertices;
@@ -63,10 +92,9 @@ public final class LargeQuadDraw extends VertexBuffer {
             // Names and mappings from another context must never be reused.
             context = caps;
             stream = null;
-            entity = block = null;
+            java.util.Arrays.fill(buffers,null);
             elements = 0;
-            tuner = new UploadTuner();
-            blockTuner = new UploadTuner();
+            java.util.Arrays.fill(tuners,null);
             pending = null;
             supported = caps.OpenGL45 && caps.glNamedBufferStorage != 0
                     && caps.glMapNamedBufferRange != 0 && caps.glDrawElementsBaseVertex != 0
@@ -108,17 +136,19 @@ public final class LargeQuadDraw extends VertexBuffer {
         if (OFF || drawing || !RenderSystem.isOnRenderThread()) return false;
         var state = batch.drawState();
         int vertices = state.vertexCount();
-        if (vertices < MIN_BYTES/36 || vertices > PAGE/32 || (vertices & 3)!=0 || !state.sequentialIndex()
+        if (vertices < 4 || vertices > PAGE/16 || (vertices & 3)!=0 || !state.sequentialIndex()
                 || state.indexOnly() || state.mode()!=VertexFormat.Mode.QUADS || state.indexCount()!=vertices/4*6)
             return false;
         VertexFormat layout = state.format();
-        boolean isEntity = layout == DefaultVertexFormat.NEW_ENTITY && layout.getVertexSize()==36;
-        if (!isEntity && !(layout == DefaultVertexFormat.BLOCK && layout.getVertexSize()==32)) return false;
+        int slot = slot(layout);
+        if (slot<0) return false;
         int bytes = vertices * layout.getVertexSize();
-        if (bytes < MIN_BYTES || bytes > PAGE - 4 * layout.getVertexSize() + 1) return false;
+        if ((!SMALL && bytes<MEDIUM) || bytes > PAGE - 4 * layout.getVertexSize() + 1) return false;
         long start = CombatPerfProbe.start();
         var shader = RenderSystem.getShader();
-        if (shader == null || shader.getClass()!=ShaderInstance.class || ShaderPipelineCompat.packInUse()
+        if (shader == null || shader.getClass()!=ShaderInstance.class
+                || ((slot>=2 || bytes<MEDIUM) && !knownShader(shader.getName()))
+                || ShaderPipelineCompat.packInUse()
                 || ShaderPipelineCompat.shadowPass() || !capable()) {
             FrameCostLog.streamExcluded(bytes);
             return false;
@@ -130,7 +160,8 @@ public final class LargeQuadDraw extends VertexBuffer {
             FrameCostLog.streamDeferred(bytes);
             return false;
         }
-        var lane = (isEntity ? tuner : blockTuner).lane(bytes);
+        if (tuners[slot]==null) tuners[slot]=new UploadTuner();
+        var lane = tuners[slot].lane(bytes);
         if (!lane.choose()) {
             pending = lane;
             identity = System.identityHashCode(batch);
@@ -155,9 +186,8 @@ public final class LargeQuadDraw extends VertexBuffer {
         int oldArray = glGetInteger(GL_ARRAY_BUFFER_BINDING);
         int oldVao = glGetInteger(GL_VERTEX_ARRAY_BINDING);
         try {
-            if (isEntity && entity==null) entity = new LargeQuadDraw(layout);
-            if (!isEntity && block==null) block = new LargeQuadDraw(layout);
-            LargeQuadDraw buffer = isEntity ? entity : block;
+            LargeQuadDraw buffer = buffers[slot];
+            if (buffer==null) buffers[slot]=buffer=new LargeQuadDraw(layout);
             buffer.bind();
             buffer.first = base;
             buffer.vertices = vertices;
@@ -179,11 +209,10 @@ public final class LargeQuadDraw extends VertexBuffer {
 
     @SubscribeEvent public static void shutdown(GameShuttingDownEvent event) {
         if (stream == null || !RenderSystem.isOnRenderThread() || context!=GL.getCapabilities()) return;
-        if (entity!=null) entity.close();
-        if (block!=null) block.close();
+        for (var buffer : buffers) if (buffer!=null) buffer.close();
         glDeleteBuffers(elements);
         stream.close();
         stream=null;
-        entity=block=null;
+        java.util.Arrays.fill(buffers,null);
     }
 }

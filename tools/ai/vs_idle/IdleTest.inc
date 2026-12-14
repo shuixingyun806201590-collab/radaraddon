@@ -151,7 +151,7 @@
    var cost=ShipCostMeter.last().get(123L);
    assert cost.chunks>0;
    System.out.println("PASS governor, control wake and island merge "+cost.change);
-   // Invoke the actual redirect handlers, including lookup callbacks and physical force counters.
+   // Invoke the actual timing wrappers, including lookup callbacks and physical force counters.
    var ship=new org.valkyrienskies.core.impl.game.ships.PhysShipImpl(123L,candidate,List.of(),
            new org.valkyrienskies.core.impl.game.ships.PhysInertia(10,new Matrix3d()),candidate.getPoseVel(),0,pipeline,
            new org.valkyrienskies.core.impl.game.ships.WingManagerImpl());
@@ -162,9 +162,17 @@
           p.applyInvariantTorque(new Vector3d(0,1,0));
       }
    };
+   com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> plain = a -> {
+       assert a.length==2 && a[0]==source && a[1]==ship;
+       source.applyForces(ship); return null;
+   };
+   com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> lookupOp = a -> {
+       assert a.length==3 && a[0]==source && a[1]==ship && a[2]==null;
+       source.applyForcesAndLookupPhysShips(ship,null); return null;
+   };
    for(var m:aq.getClass().getDeclaredMethods()) {
-       if(m.getName().contains("radar$plain")) {m.setAccessible(true);m.invoke(aq,source,ship);}
-       if(m.getName().contains("radar$lookup")) {m.setAccessible(true);m.invoke(aq,source,ship,null);}
+       if(m.getName().contains("radar$plain")) {m.setAccessible(true);m.invoke(aq,source,ship,plain);}
+       if(m.getName().contains("radar$lookup")) {m.setAccessible(true);m.invoke(aq,source,ship,null,lookupOp);}
    }
    ship.applyQueuedForces();step();PhysicsIslandTelemetry.publish();
    cost=ShipCostMeter.last().get(123L);

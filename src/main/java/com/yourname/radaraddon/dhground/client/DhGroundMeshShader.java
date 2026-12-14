@@ -48,7 +48,12 @@ public final class DhGroundMeshShader {
 		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_cloud"), DefaultVertexFormat.POSITION_COLOR), s -> cloud = s);
 		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_high_sky"), DefaultVertexFormat.POSITION_COLOR), s -> highSky = s);
 		if(DhGroundMeshClouds.DYNAMIC_GPU) e.registerShader(new ShaderInstance(e.getResourceProvider(),new ResourceLocation("radaraddon","far_cloud_dynamic"),DefaultVertexFormat.POSITION_COLOR),s->cloudDynamic=s);
-		if(DhGroundSkyGpu.ENABLED) e.registerShader(new ShaderInstance(e.getResourceProvider(),new ResourceLocation("radaraddon","far_sky_cached"),DefaultVertexFormat.POSITION_COLOR),s->skyCached=s);
+		skyCached=null;
+		if(DhGroundSkyGpu.ENABLED) try {
+			e.registerShader(new ShaderInstance(e.getResourceProvider(),new ResourceLocation("radaraddon","far_sky_cached"),DefaultVertexFormat.POSITION_COLOR),s->skyCached=s);
+		} catch (IOException | RuntimeException ex) {
+			com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[DhGround] Cached sky unavailable, using CPU strips",ex);
+		}
 	}
 }
 

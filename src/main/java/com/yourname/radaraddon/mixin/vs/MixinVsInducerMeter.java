@@ -5,7 +5,8 @@ import kotlin.jvm.functions.Function1;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.valkyrienskies.core.api.ships.PhysShip;
 import org.valkyrienskies.core.api.ships.ShipForcesInducer;
 
@@ -55,17 +56,19 @@ public abstract class MixinVsInducerMeter {
         System.getLogger("radaraddon").log(System.Logger.Level.ERROR,"VS inducer meter disabled",t);
     }
 
-    @Redirect(method="a(Lorg/joml/Vector3dc;DZ)Lorg/valkyrienskies/core/impl/shadow/Ao;",require=1,allow=1,remap=false,
+    // VSafe redirects both invocations. Time the composed call, including its safety checks.
+    @WrapOperation(method="a(Lorg/joml/Vector3dc;DZ)Lorg/valkyrienskies/core/impl/shadow/Ao;",require=1,allow=1,remap=false,
             at=@At(value="INVOKE",target="Lorg/valkyrienskies/core/api/ships/ShipForcesInducer;applyForces(Lorg/valkyrienskies/core/api/ships/PhysShip;)V"))
-    private void radar$plain(ShipForcesInducer source, PhysShip ship) {
+    private void radar$plain(ShipForcesInducer source, PhysShip ship, Operation<Void> original) {
         long start=radar$begin();
-        try { source.applyForces(ship); } finally { radar$end(start,ship,source); }
+        try { original.call(source,ship); } finally { radar$end(start,ship,source); }
     }
 
-    @Redirect(method="a(Lorg/joml/Vector3dc;DZ)Lorg/valkyrienskies/core/impl/shadow/Ao;",require=1,allow=1,remap=false,
+    @WrapOperation(method="a(Lorg/joml/Vector3dc;DZ)Lorg/valkyrienskies/core/impl/shadow/Ao;",require=1,allow=1,remap=false,
             at=@At(value="INVOKE",target="Lorg/valkyrienskies/core/api/ships/ShipForcesInducer;applyForcesAndLookupPhysShips(Lorg/valkyrienskies/core/api/ships/PhysShip;Lkotlin/jvm/functions/Function1;)V"))
-    private void radar$lookup(ShipForcesInducer source, PhysShip ship, Function1<? super Long,? extends PhysShip> lookup) {
+    private void radar$lookup(ShipForcesInducer source, PhysShip ship, Function1<? super Long,? extends PhysShip> lookup,
+                              Operation<Void> original) {
         long start=radar$begin();
-        try { source.applyForcesAndLookupPhysShips(ship,lookup); } finally { radar$end(start,ship,source); }
+        try { original.call(source,ship,lookup); } finally { radar$end(start,ship,source); }
     }
 }

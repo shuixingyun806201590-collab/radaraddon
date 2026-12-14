@@ -1,0 +1,153 @@
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.lwjgl.opengl.*;
+import java.nio.*;
+import java.nio.file.*;
+import java.util.zip.*;
+import static org.lwjgl.glfw.GLFW.*;
+import static org.lwjgl.opengl.GL33.*;
+
+class SkyStrips {
+    static final int W=384,H=216;
+    static int program(String vertex,String fragment) {
+        int program=glCreateProgram();
+        int stage=GL_VERTEX_SHADER;
+        for (String source:new String[]{vertex,fragment}) {
+            int sh=glCreateShader(stage);
+            glShaderSource(sh,source);glCompileShader(sh);
+            if(glGetShaderi(sh,GL_COMPILE_STATUS)==0)throw new AssertionError(glGetShaderInfoLog(sh));
+            glAttachShader(program,sh);stage=GL_FRAGMENT_SHADER;
+        }
+        glBindAttribLocation(program,0,"Position");glBindAttribLocation(program,1,"Color");
+        glLinkProgram(program);
+        if(glGetProgrami(program,GL_LINK_STATUS)==0)throw new AssertionError(glGetProgramInfoLog(program));
+        return program;
+    }
+    static String asset(ZipFile z,String ext)throws Exception{
+        return new String(z.getInputStream(z.getEntry("assets/minecraft/shaders/core/position_color."+ext)).readAllBytes());
+    }
+    public static void main(String[] args)throws Exception {
+        if(!glfwInit())throw new AssertionError();
+        glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);
+        long win=glfwCreateWindow(W,H,"sky test",0,0);
+        glfwMakeContextCurrent(win);org.lwjgl.opengl.GL.createCapabilities();
+        System.out.println(glGetString(GL_RENDERER));
+        try (var jar=new ZipFile(args[0])) {
+            String base="src/main/resources/assets/radaraddon/shaders/core/far_sky_cached.";
+            var gpu=new ShaderInstance(program(Files.readString(Path.of(base+"vsh")),Files.readString(Path.of(base+"fsh"))));
+            BufferUploader.cpu=new ShaderInstance(program(asset(jar,"vsh"),asset(jar,"fsh")));
+            glViewport(0,0,W,H);
+            int worst=0,errors=0,covered=0;
+            for(int n=0;n<48;n++){
+                var a=frame(n,null);var b=frame(n,gpu);
+                int diff=0;
+                for(int i=0;i<a.capacity();i++) {
+                    int delta=Math.abs((a.get(i)&255)-(b.get(i)&255));
+                    worst=Math.max(delta,worst);
+                    if(delta>1)diff++;
+                    if(i%4==0 && a.get(i)!=0)covered++;
+                }
+                if(diff>W*H/1000)throw new AssertionError("image "+n+" changed "+diff);
+                errors+=diff;
+            }
+            System.out.println(DhGroundSkyGpu.status()+" pixels="+covered+" maxDelta="+worst+" channelsOver1="+errors);
+            if(covered<W*H || !DhGroundSkyGpu.status().endsWith("48/2"))throw new AssertionError();
+            DhGroundSkyGpu.release();
+        } finally { glfwDestroyWindow(win);glfwTerminate(); }
+    }
+    static ByteBuffer frame(int n,ShaderInstance gpu) {
+        DhGroundMeshShader.instance=gpu;
+        boolean haze=n%2==1;
+        glDisable(GL_BLEND);glDisable(GL_DEPTH_TEST);glDepthMask(true);
+        glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        if(n%4>=2)glEnable(GL_CULL_FACE);else glDisable(GL_CULL_FACE);
+        if(haze && n%3==1){
+            glEnable(GL_SCISSOR_TEST);glScissor(0,0,W/2,H);
+            glClearDepth(0.1);glClear(GL_DEPTH_BUFFER_BIT);glClearDepth(1);
+            glDisable(GL_SCISSOR_TEST);
+        }
+        var pose=new Matrix4f().rotateX((n%6-3)*0.12f).rotateY(n*0.339f);
+        var proj=new Matrix4f().perspective(1.25f,16f/9f,0.1f,30000);
+        float[] fog={0.65f,0.8f,0.9f},sun={0.94f,0.6f,0.28f};
+        DhGroundMesh.SUNSET_GLOW=n%5*0.25f;
+        if(haze) DhGroundMeshSky.hazeBand(pose,proj,0.007*n,sun,fog,n%4-2,300+n*180,0.87f);
+        else DhGroundMeshSky.tint(pose,proj,0.007*n,fog,0.88f);
+        if(glGetError()!=0 || glIsEnabled(GL_BLEND) || glIsEnabled(GL_DEPTH_TEST)
+                || !glGetBoolean(GL_DEPTH_WRITEMASK) || glGetInteger(GL_CURRENT_PROGRAM)!=0
+                || glGetInteger(GL_VERTEX_ARRAY_BINDING)!=0)throw new AssertionError("GL state");
+        ByteBuffer result=ByteBuffer.allocateDirect(W*H*4);
+        glReadPixels(0,0,W,H,GL_RGBA,GL_UNSIGNED_BYTE,result);
+        return result;
+    }
+}
+class ShaderInstance {
+    int id;
+    int getId(){return id;}
+    ShaderInstance(int id){this.id=id;}
+    Matrix4f MODEL_VIEW_MATRIX=new Matrix4f(),PROJECTION_MATRIX=new Matrix4f();
+    org.joml.Vector4f COLOR_MODULATOR=new org.joml.Vector4f(1);
+    void apply(){
+        glUseProgram(id);
+        glUniformMatrix4fv(glGetUniformLocation(id,"ModelViewMat"),false,MODEL_VIEW_MATRIX.get(new float[16]));
+        glUniformMatrix4fv(glGetUniformLocation(id,"ProjMat"),false,PROJECTION_MATRIX.get(new float[16]));
+        glUniform4f(glGetUniformLocation(id,"ColorModulator"),1,1,1,1);
+    }
+    void clear(){glUseProgram(0);}
+}
+class VertexFormat {enum Mode {TRIANGLE_STRIP}}
+class DefaultVertexFormat {static int POSITION_COLOR;}
+class VertexSorting {static int DISTANCE_TO_ORIGIN;}
+class VertexBuffer {
+    enum Usage {STATIC}
+    int vao=glGenVertexArrays(), vbo=glGenBuffers(),count;
+    VertexBuffer(Usage usage){}
+    void bind(){glBindVertexArray(vao);}
+    static void unbind(){glBindVertexArray(0);}
+    void upload(ByteBuffer data){
+        count=data.remaining()/16;
+        glBindBuffer(GL_ARRAY_BUFFER,vbo);glBufferData(GL_ARRAY_BUFFER,data,GL_STATIC_DRAW);
+        glVertexAttribPointer(0,3,GL_FLOAT,false,16,0L);glEnableVertexAttribArray(0);
+        glVertexAttribPointer(1,4,GL_UNSIGNED_BYTE,true,16,12L);glEnableVertexAttribArray(1);
+    }
+    void draw(){glDrawArrays(GL_TRIANGLE_STRIP,0,count);}
+    void close(){glDeleteBuffers(vbo);glDeleteVertexArrays(vao);}
+}
+class BufferBuilder {
+    ByteBuffer data=ByteBuffer.allocateDirect(65536).order(ByteOrder.nativeOrder());
+    void begin(VertexFormat.Mode m,int i){data.clear();}
+    BufferBuilder vertex(Matrix4f p,float x,float y,float z){var v=p.transformPosition(new Vector3f(x,y,z));return vertex(v.x,v.y,v.z);}
+    BufferBuilder vertex(float x,float y,float z){data.putFloat(x).putFloat(y).putFloat(z);return this;}
+    BufferBuilder color(int r,int g,int b,int a){data.put((byte)r).put((byte)g).put((byte)b).put((byte)a);return this;}
+    BufferBuilder color(float r,float g,float b,float a){return color((int)(r*255),(int)(g*255),(int)(b*255),(int)(a*255));}
+    void endVertex(){}
+    ByteBuffer end(){return data.flip();}
+}
+class Tesselator {
+    static Tesselator getInstance(){return new Tesselator();}
+    BufferBuilder getBuilder(){return new BufferBuilder();}
+}
+class BufferUploader {
+    static ShaderInstance cpu;
+    static void drawWithShader(ByteBuffer data){
+        var v=new VertexBuffer(VertexBuffer.Usage.STATIC);v.bind();v.upload(data);
+        cpu.apply();v.draw();cpu.clear();VertexBuffer.unbind();v.close();
+    }
+}
+class RenderSystem {
+    static void enableBlend(){glEnable(GL_BLEND);}
+    static void disableBlend(){glDisable(GL_BLEND);}
+    static void defaultBlendFunc(){glBlendFuncSeparate(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,GL_ONE,GL_ZERO);}
+    static void enableDepthTest(){glEnable(GL_DEPTH_TEST);}
+    static void disableDepthTest(){glDisable(GL_DEPTH_TEST);}
+    static void depthMask(boolean v){glDepthMask(v);}
+    static void setShader(Runnable r){}
+    static void backupProjectionMatrix(){}
+    static void setProjectionMatrix(Matrix4f p,int sort){BufferUploader.cpu.PROJECTION_MATRIX.set(p);}
+    static void restoreProjectionMatrix(){}
+    static Matrix4f getModelViewMatrix(){return new Matrix4f();}
+    static float[] getShaderColor(){return new float[]{1,1,1,1};}
+}
+class GameRenderer {static void getPositionColorShader(){}}
+class Compat {static boolean packInUse(){return false;}static boolean shadowPass(){return false;}}
+class DhGroundMesh {static float SUNSET_GLOW;}
+class DhGroundMeshShader {static ShaderInstance instance;static ShaderInstance skyCached(){return instance;}}
