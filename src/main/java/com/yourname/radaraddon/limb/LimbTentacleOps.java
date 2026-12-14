@@ -1,6 +1,6 @@
 package com.yourname.radaraddon.limb;
 
-import com.simibubi.create.content.contraptions.actors.seat.SeatEntity;
+import com.yourname.radaraddon.crew.CrewSeatEntity;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.world.LoadedBlocks;
 import java.util.ArrayList;
@@ -141,10 +141,9 @@ public final class LimbTentacleOps {
 	 */
 	@Nullable
 	static BlockPos controlAt(ServerPlayer p) {
-		if (p.getVehicle() instanceof SeatEntity seat && VsPhysics.shipAt(p.serverLevel(), seat.blockPosition()) != null
-				&& !tentacles(p.serverLevel(), seat.blockPosition()).isEmpty()) {
-			return seat.blockPosition();
-		}
+		BlockPos at = LimbSeat.authorized(p);
+		if (at != null && VsPhysics.shipAt(p.serverLevel(), at) != null && !tentacles(p.serverLevel(), at).isEmpty()) return at;
+		if (p.getVehicle() instanceof CrewSeatEntity && LimbSeat.cell(p) != null) return null;
 		LimbStationBlockEntity st = LimbStation.link(p);
 		return st == null ? null : st.getBlockPos();
 	}

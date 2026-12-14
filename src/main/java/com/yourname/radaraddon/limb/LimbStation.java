@@ -83,6 +83,7 @@ public final class LimbStation {
 	}
 
 	/** Each ship's station settings (by ship id), as its tentacles read them; emptied when the server stops. */
+	private static final java.util.Map<Long, Long> emptyUntil = new java.util.HashMap<>();
 	private static final java.util.Map<Long, LimbStationSettings> BY_SHIP = new java.util.concurrent.ConcurrentHashMap<>();
 
 	/** The settings the tentacles on ship {@code shipId} use at game time {@code now} (no fresh station: the defaults). */
@@ -93,6 +94,7 @@ public final class LimbStation {
 
 	static void clear() {
 		BY_SHIP.clear();
+		emptyUntil.clear();
 	}
 
 	/** A station's tick (every LimbStationRules#INTERCEPT_TICKS): its settings to its ship's tentacles; the automatic grab. */
@@ -194,6 +196,21 @@ public final class LimbStation {
 			return;
 		}
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			if (p.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity seat && LimbSeat.cell(p) != null) {
+				BlockPos at = LimbSeat.authorized(p);
+				if (at == null) continue;
+				ServerLevel level = p.serverLevel();
+				long id = VsPhysics.shipId(VsPhysics.shipAt(level, at));
+				if (id < 0 || emptyUntil.getOrDefault(id, -1L) > level.getGameTime()) continue;
+				LimbStationStatePacket snapshot = state(level, at, seat.seatFacing());
+				if (snapshot.tasks.length == 0 && snapshot.legs == 0) {
+					if (emptyUntil.size() >= 256) emptyUntil.clear();
+					emptyUntil.put(id, level.getGameTime() + 40);
+					continue;
+				}
+				LimbDriveNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), snapshot);
+				continue;
+			}
 			if (LimbHelmetItem.worn(p).isEmpty()) {
 				continue;
 			}
@@ -207,7 +224,10 @@ public final class LimbStation {
 
 	/** What the HUD shows of the station's ship: its legs (count, gait), speed, heading, each tentacle's task and hold. */
 	static LimbStationStatePacket state(ServerLevel level, LimbStationBlockEntity be) {
-		BlockPos at = be.getBlockPos();
+		return state(level, be.getBlockPos(), be.getBlockState().getValue(LimbStationBlock.FACING));
+	}
+
+	private static LimbStationStatePacket state(ServerLevel level, BlockPos at, net.minecraft.core.Direction f) {
 		List<LimbBaseBlockEntity> legs = LimbWalk.legs(level, at);
 		List<LimbBaseBlockEntity> ts = LimbTentacleOps.tentacles(level, at);
 		int n = Math.min(ts.size(), LimbStationStatePacket.MAX_TENTACLES);
@@ -219,12 +239,17 @@ public final class LimbStation {
 		}
 		Object ship = VsPhysics.shipAt(level, at);
 		Vec3 v = VsPhysics.linearVelocity(ship);
-		net.minecraft.core.Direction f = be.getBlockState().getValue(LimbStationBlock.FACING);
+		LimbCoreWalker walker = LimbCoreWalkers.walker(VsPhysics.shipId(ship));
+		var plan = walker == null ? null : walker.planner();
+		int gait = plan == null ? (legs.isEmpty() ? LimbDriveLogic.LYING : LimbDrive.walkerState(legs))
+				: plan.lying() ? LimbDriveLogic.LYING : plan.jump != 0 ? LimbDriveLogic.BUSY
+				: Math.abs(plan.vCmd) > 0.05 ? LimbDriveLogic.WALKING
+				: Math.abs(plan.wCmd) > 0.05 ? LimbDriveLogic.SPINNING : LimbDriveLogic.STANDING;
 		Vec3 fwd = VsPhysics.directionToWorld(ship, new Vec3(f.getStepX(), 0, f.getStepZ()), false);
 		float heading = fwd == null ? 0F : (float) Math.toDegrees(Math.atan2(-fwd.x, fwd.z));
 		LimbCrawl crawl = LimbCrawl.of(level, at);   // LIMB-12: a hull crawling on its tentacles
 		return new LimbStationStatePacket(at.asLong(), (byte) LimbStationRules.OK, (byte) Math.min(127, legs.size()),
-				(byte) (legs.isEmpty() ? LimbDriveLogic.LYING : LimbDrive.walkerState(legs)), (float) v.length(), heading, tasks, holds,
+				(byte) gait, (float) v.length(), heading, tasks, holds,
 				(byte) (crawl == null ? -1 : Math.min(127, crawl.grips())), crawl == null ? Float.NaN : (float) crawl.left(),
 				crawl == null ? 0 : LimbStationStatePacket.why(crawl.why()));
 	}
