@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex combat-client 远景生成调速、区块覆盖和内存分组。
+- Codex [远景调速](docs/ai/tasks/2026-12-15-dh-pressure.md) 0809e4d5963e 已覆盖海猴 E2624C58，含 9e821d78c，待实测。
 - Codex 触手举升与悬吊，limb、LimbDriveClient、LimbHelmetHud、语言，limb_drive=15。
 - Codex [客户端更新](docs/ai/tasks/2026-12-15-client-tick.md) 9a789a52f314 已覆盖海猴 B2727C43，含 1dde1a595 和 VS 诊断，待同路线实测。
 - Codex [触手直控第二阶段](docs/ai/tasks/2026-12-15-claw-guide.md) 海猴 9a789a52f314 / B2727C43 已含触手直控，limb_drive=14，实机待验。
