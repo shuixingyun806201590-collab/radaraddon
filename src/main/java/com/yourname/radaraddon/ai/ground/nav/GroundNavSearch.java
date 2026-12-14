@@ -507,7 +507,9 @@ public final class GroundNavSearch {
 			for (int d = 0; d < 8; d++) {
 				int vx = ux + DX[d], vz = uz + DZ[d];
 				GroundNavChunk cv = (vx >> 4) == cu.cx && (vz >> 4) == cu.cz ? cu : map.peek(vx >> 4, vz >> 4);
-				if (cv == null || !cv.derivedDone || !inCorridor(cv.key)) continue;
+				// The seed chunk is in the corridor. Each transition between chunks checks
+				// membership, so adjacent cells within this same chunk need no binary search.
+				if (cv != cu && (cv == null || !cv.derivedDone || !inCorridor(cv.key))) continue;
 				int iv = GroundNavChunk.index(vx & 15, vz & 15);
 				if ((cv.clear8[iv] & 0xff) < need) continue;
 				long key = GroundNavMath.chunkKey(vx, vz);

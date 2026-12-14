@@ -49,6 +49,15 @@ public final class GroundNavGoto {
 
 	/** Starts (or re-aims) a routed drive; null = started, else why not. */
 	public static String start(ServerLevel level, long shipId, double x, double z, double speed) {
+		return start(level,shipId,x,z,speed,false);
+	}
+
+	/** An AI travel order. The pilot re-evaluates road eligibility every tick. */
+	public static String travel(ServerLevel level, long shipId, double x, double z, double offRoad) {
+		return start(level,shipId,x,z,offRoad,true);
+	}
+
+	private static String start(ServerLevel level, long shipId, double x, double z, double speed, boolean travel) {
 		if (!ensureWorld(level)) {
 			return "这个维度不能寻路";
 		}
@@ -61,7 +70,9 @@ public final class GroundNavGoto {
 			p = new GroundNavPilot(slot, GroundPilots.modelOf(shipId), map, reservations);  // GV-10：轮胎车按汽车模型（不原地转）
 			PILOTS.put(shipId, p);
 		}
-		SPEED.put(shipId, speed);
+		p.roadBase = travel ? speed : Double.NaN;
+		p.trip = travel ? new com.yourname.radaraddon.ai.ground.nav.GroundRoadTrip(x,z) : null;
+		SPEED.put(shipId, travel ? Double.NaN : speed);
 		MODE.remove(shipId);
 		p.goTo(x, z);
 		GroundNavLink.replanned(shipId);
@@ -81,7 +92,7 @@ public final class GroundNavGoto {
 	/** A partial endpoint cannot advance without a new request. Normal arrival still uses the driver. */
 	public static boolean needsRetry(long shipId) {
 		GroundNavPilot p = PILOTS.get(shipId);
-		return p != null && (p.failed() || (p.arrived() && p.partial));
+		return p != null && p.trip == null && (p.failed() || (p.arrived() && p.partial));
 	}
 
 	public static boolean active(long shipId) {
@@ -123,7 +134,13 @@ public final class GroundNavGoto {
             if (!p.arrived() && GroundPilots.modelOf(sid) == GroundModel.TRUCK)
                 com.yourname.radaraddon.campaign.CampaignConstruction.focus(world,sid,STATE.x,STATE.z,p.goalX,p.goalZ);
             else com.yourname.radaraddon.campaign.CampaignConstruction.forget(sid);
-			if (GroundNavLink.driverBusy(sid)) p.follower.touchProgress(budget.tick);
+			boolean busy=GroundNavLink.driverBusy(sid);
+			if (busy) p.follower.touchProgress(budget.tick);
+			if (p.trip!=null && p.trip.update(p,STATE,now,busy)) {
+				GroundNavLink.replanned(sid);
+				RadarAddonMod.LOGGER.info("[GV-9] travel {} replan at ({}, {}) via ({}, {}) to ({}, {})",sid,
+						Math.round(STATE.x),Math.round(STATE.z),Math.round(p.goalX),Math.round(p.goalZ),Math.round(p.trip.x),Math.round(p.trip.z));
+			}
 			com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent in = p.tick(STATE, NONE, 0, budget);
 			GroundNavBridge.cap(in, SPEED.getOrDefault(sid, Double.NaN));
 			GroundRoute r = p.route();

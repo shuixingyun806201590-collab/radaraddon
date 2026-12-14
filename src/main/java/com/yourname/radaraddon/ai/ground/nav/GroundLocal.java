@@ -107,6 +107,11 @@ public final class GroundLocal {
 	public double kTurnDist = 3.0, kTurnSpeed = 1.5, kTurnLook = 8.0, kTurnAngle = Math.toRadians(20.0);
 	/** Debug aid (harness only): print every candidate's outcome of the next decision. */
 	public boolean trace;
+	/** Roll out the same finite braking distance used by the route follower on short travel legs. */
+	boolean roadTravel;
+	private static final double[] TURN = { 0.0, -0.3, 0.3, -0.6, 0.6, -1.0, 1.0 };
+	private static final double[] REVERSE_TURN = { 0.0, -0.5, 0.5 };
+	private final double[] speeds = new double[4];
 	/** Outputs of the last decision. */
 	public boolean blocked, staticBlocked, decided;
 	/** GV-21 P4: this decision's static block is a parked hull (the pilot penalises a hull-sized area at it, as a stuck spot). */
@@ -263,7 +268,9 @@ public final class GroundLocal {
 		int idx = 0;
 		double bestV = 0.0, bestOmega = 0.0, bestH1 = own.heading;
 		// 1. pursuit
-		double[] speeds = { cap, 0.6 * cap, 0.3 * cap };
+		speeds[0] = cap;
+		speeds[1] = .6 * cap;
+		speeds[2] = .3 * cap;
 		for (int s = 0; s < 3; s++, idx++) {
 			if (reverseOnly) continue;
 			double sc = rollout(own, true, 0.0, speeds[s], budget);
@@ -277,12 +284,10 @@ public final class GroundLocal {
 			}
 		}
 		// 2. constant yaw then pursuit
-		double[] fracs = { 0.0, -0.3, 0.3, -0.6, 0.6, -1.0, 1.0 };
-		double[] speeds4 = { cap, 0.6 * cap, 0.3 * cap, 0.0 };
-		for (int f = 0; f < fracs.length; f++) {
+		for (int f = 0; f < TURN.length; f++) {
 			for (int s = 0; s < 4; s++, idx++) {
 				if (reverseOnly) continue;
-				double sc = rollout(own, false, fracs[f], speeds4[s], budget);
+				double sc = rollout(own, false, TURN[f], speeds[s], budget);
 				if (sc > bestScore) {
 					bestScore = sc;
 					bestIndex = idx;
@@ -294,9 +299,8 @@ public final class GroundLocal {
 			}
 		}
 		// 3. reverse
-		double[] rf = { 0.0, -0.5, 0.5 };
 		for (int f = 0; f < 3; f++, idx++) {
-			double sc = rollout(own, false, rf[f], -reverseSpeed, budget);
+			double sc = rollout(own, false, REVERSE_TURN[f], -reverseSpeed, budget);
 			if (sc > bestScore) {
 				bestScore = sc;
 				bestIndex = idx;
@@ -441,6 +445,15 @@ public final class GroundLocal {
 		bestCount = STEPS + 1;
 	}
 
+	// A constant-speed eight-second prediction runs past a short waypoint and scores a
+	// fictitious U-turn. Reserve 1.5 m for settling, within the follower's arrival radius.
+	private double approachSpeed(double requested, double travelled, double brake) {
+		double left = Math.max(0, follower.remaining() - travelled - 1.5);
+		double step = brake * dt;
+		if (2 * brake * left >= requested * (requested + 2 * step)) return requested;
+		return Math.sqrt(step * step + 2 * brake * left) - step;
+	}
+
 	/** Rolls one candidate out; returns its score or -inf when rejected. */
 	private double rollout(GroundNavState own, boolean pursuit, double frac, double vTarget, GroundNavBudget budget) {
 		double x = own.x, z = own.z, h = own.heading, v = own.speed;
@@ -466,6 +479,7 @@ public final class GroundLocal {
 			// speed toward target; a seek candidate that has reached its (moving) station settles to the station's speed instead of
 			// overshooting and turning back, so a fast approach is scored by its approach, not by the U-turn after it
 			double vt = vTarget;
+			if (roadTravel && hasRoute && vt > 0) vt = approachSpeed(vt, travelled, brake);
 			// GV-20: a k-turn leg stops after its distance
 			if (travelled >= rolloutMaxTravel) vt = 0.0;
 			if (!hasRoute && vTarget > 0.0) {
@@ -478,8 +492,9 @@ public final class GroundLocal {
 			double vm = 0.5 * (v + nv);
 			double nh = h + omega * dt;
 			double hm = 0.5 * (h + nh);
-			x += Math.sin(hm) * vm * dt;
-			z += Math.cos(hm) * vm * dt;
+			double sinH = Math.sin(hm), cosH = Math.cos(hm);
+			x += sinH * vm * dt;
+			z += cosH * vm * dt;
 			h = nh;
 			v = nv;
 			travelled += Math.abs(vm) * dt;
@@ -514,7 +529,7 @@ public final class GroundLocal {
 				}
 			}
 			if (!hit && stepLen > 1.0e-6) {
-				double dirX = Math.sin(hm), dirZ = Math.cos(hm);
+				double dirX = sinH, dirZ = cosH;
 				if (v < 0.0) {
 					dirX = -dirX;
 					dirZ = -dirZ;
