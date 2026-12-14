@@ -7,10 +7,10 @@
 - Codex f401fe4e3 驾驶座统一机械肢、坡面接触。海猴 2E2DCBFA，备份 DA463516，main=387。坡道离线 10 组通过，实机待验。
 - Codex [城市收尾与上传](工作经验/lessons/city-tail.md) f9e71312768f 已覆盖海猴 752C458F，保留 f401fe4e3c8f。城0完工和帧率待验。
 - Codex [首都优先和地形续读](工作经验/lessons/city-dispatch.md) 10993023ab10 覆盖海猴 21247E2C，含 6ada72eeef94，城 8 实际进度待验。
+- Codex [工业一期](docs/ai/tasks/2026-12-14-industry.md) fd60b15cd902 覆盖海猴 E9B11B49，含 f9e71312768f。main=387 campaign=21，实机待验。
+- Codex combat-client 首都优先、地形续读及施工队列 CampaignCities、CampaignCityBuild/Data/FarWork、CampaignConstruction。
 - Codex [机头雷达动画](docs/ai/tasks/2026-12-14-radar-motion.md) 六款客户端模型与 HUD 扫描。
 - Codex [顶点上传启动崩溃](工作经验/lessons/city-tail.md) 2148065b19ee 已覆盖海猴 5F5EB68F，含工业 fd60b15cd902。恢复绑定查询，两个类与 f401fe4e3c8f 逐字节一致，实机待验。
-- Codex [城市收尾与上传](工作经验/lessons/city-tail.md) f9e71312768f 已覆盖海猴 752C458F，保留 f401fe4e3c8f。城0完工和帧率待验。
-- Codex f401fe4e3 驾驶座统一机械肢、坡面接触。海猴 2E2DCBFA，备份 DA463516，main=387。坡道离线 10 组通过，实机待验。
 - Codex [v53 街区与首都选址](工作经验/lessons/city53.md) c744e61bd2b3 已覆盖海猴 928E609B，保留 1cc953a29c2c，实机待验。
 - Codex [机械肢控制](工作经验/lessons/limb-drive.md) bc1ed1b2a91d 海猴 AB640C72，备份 9B9FCE0B，四腿起自动驾驶核心，VS 同步抓取与爬行待实机。
 - Codex 839aaa7ffeb2 合入大厅 b5dd8cab3，海猴已覆盖 3E9CDF31，旧包 2A71EB1E 已备份。反推伞 2km 远显（parachute=2 双端），IL76 重载进场/投放 100/75 m/s，伞具 127 项与运输机测试通过，待实机。
