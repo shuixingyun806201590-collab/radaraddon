@@ -46,8 +46,14 @@ final class RadarMotion {
         return best;
     }
 
+    // Only these models have exposed moving parts. HUD sampling is independent.
+    static boolean hasMovingParts(AirborneRadarProfile fit) {
+        return fit == AirborneRadarProfile.ZHUK_ME || fit == AirborneRadarProfile.N011M_BARS
+                || fit == AirborneRadarProfile.N035_IRBIS;
+    }
+
     void update(AesaArrayBlockEntity be, Direction facing, float partial) {
-        if (be.radarProfile() == AirborneRadarProfile.N036_BYELKA) return;
+        if (!hasMovingParts(be.radarProfile())) return;
         long tick = be.getLevel().getGameTime();
         double time = tick + partial;
         if (last == time) return;
@@ -116,8 +122,7 @@ final class RadarMotion {
         } else if (bars) {
             targetYaw = -14 * beyondCenter(x);
         } else {
-            float travel = fit == AirborneRadarProfile.ZHUK_ME ? 11 :
-                    fit == AirborneRadarProfile.SAPFIR_23 ? 10 : 20;
+            float travel = 11; // Zhuk-ME
             targetYaw = -travel * x;
             targetPitch = travel * 0.52f * y;
         }
