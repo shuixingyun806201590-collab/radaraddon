@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex combat-client 启动崩溃 MixinDynamicVertexUpload、DynamicVertexUpload，恢复 GL 绑定查询。
+- Codex [顶点上传启动崩溃](工作经验/lessons/city-tail.md) 2148065b19ee 已覆盖海猴 5F5EB68F，含工业 fd60b15cd902。恢复绑定查询，两个类与 f401fe4e3c8f 逐字节一致，实机待验。
 - Codex [城市收尾与上传](工作经验/lessons/city-tail.md) f9e71312768f 已覆盖海猴 752C458F，保留 f401fe4e3c8f。城0完工和帧率待验。
 - Codex f401fe4e3 驾驶座统一机械肢、坡面接触。海猴 2E2DCBFA，备份 DA463516，main=387。坡道离线 10 组通过，实机待验。
 - Codex [v53 街区与首都选址](工作经验/lessons/city53.md) c744e61bd2b3 已覆盖海猴 928E609B，保留 1cc953a29c2c，实机待验。
