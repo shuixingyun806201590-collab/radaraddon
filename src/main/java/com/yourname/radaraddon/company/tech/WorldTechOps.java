@@ -24,10 +24,25 @@ public final class WorldTechOps {
     private WorldTechOps() {}
 
     public static boolean unlocked(WorldTechSavedData data, String nodeId) {
-        TechCatalog.Node def = TechCatalog.node(data, nodeId);
-        if (def == null) return false;
+        var catalog=TechCatalog.merged(data);
+        return unlocked(data,catalog,stages(data,catalog),nodeId);
+    }
+
+    static ResearchStages stages(WorldTechSavedData data, java.util.Map<String,TechCatalog.Node> catalog) {
+        var graph=new java.util.LinkedHashMap<String,List<String>>();
+        catalog.forEach((id,n)->graph.put(id,n.prereqs()));
+        return new ResearchStages(graph,id->data.nodes.containsKey(id) && data.nodes.get(id).complete);
+    }
+
+    static boolean unlocked(WorldTechSavedData data, java.util.Map<String,TechCatalog.Node> catalog,
+                            ResearchStages stages,String nodeId) {
+        TechCatalog.Node def=catalog.get(nodeId);
+        if(def==null) return false;
+        var prior=data.nodes.get(nodeId);
+        if(prior!=null && prior.complete) return true;
+        if(!stages.allows(nodeId,prior!=null && (started(prior)||prior.timePts>0||prior.questPts>0))) return false;
         for (String pre : def.prereqs()) {
-            if (TechCatalog.node(data, pre) == null) continue;
+            if (!catalog.containsKey(pre)) continue;
             WorldTechSavedData.NodeState st = data.nodes.get(pre);
             if (st == null || !st.complete) return false;
         }
@@ -36,6 +51,10 @@ public final class WorldTechOps {
 
     public static boolean recipeUnlocked(WorldTechSavedData data, String recipeId) {
         TechCatalog.Recipe r = TechCatalog.recipe(data, recipeId);
+        return recipeAvailable(data,r);
+    }
+
+    static boolean recipeAvailable(WorldTechSavedData data, TechCatalog.Recipe r) {
         if (r == null) return false;
         if (r.techId() == null || r.techId().isBlank()) return true;
         WorldTechSavedData.NodeState st = data.nodes.get(r.techId());
@@ -51,7 +70,7 @@ public final class WorldTechOps {
         WorldTechSavedData data = WorldTechSavedData.get(player.server);
         TechCatalog.Node def = TechCatalog.node(data, nodeId);
         if (def == null) return "§c没有这条科技";
-        if (!unlocked(data, nodeId)) return "§e前置未完成";
+        if (!unlocked(data, nodeId)) return "§e全服阶段或前置科技尚未满足";
         WorldTechSavedData.NodeState st = data.node(nodeId);
         if (st.complete) return "§e已经研究完";
         int remain = Math.max(0, def.chequeNeed() - st.chequePts);
@@ -71,7 +90,7 @@ public final class WorldTechOps {
         WorldTechSavedData data = WorldTechSavedData.get(player.server);
         TechCatalog.Node def = TechCatalog.node(data, nodeId);
         if (def == null) return "§c没有这条科技";
-        if (!unlocked(data, nodeId)) return "§e前置未完成";
+        if (!unlocked(data, nodeId)) return "§e全服阶段或前置科技尚未满足";
         WorldTechSavedData.NodeState st = data.node(nodeId);
         if (st.complete) return "§e已经研究完";
         int remain = Math.max(0, def.rpNeed() - st.rpPts);
@@ -90,8 +109,11 @@ public final class WorldTechOps {
         WorldTechSavedData data = WorldTechSavedData.get(server);
         boolean dirty = false;
         long now = System.currentTimeMillis();
-        for (TechCatalog.Node def : TechCatalog.merged(data).values()) {
-            if (!unlocked(data, def.id())) continue;
+        var catalog=TechCatalog.merged(data);
+        var phase=stages(data,catalog);
+        boolean completed=false;
+        for (TechCatalog.Node def : catalog.values()) {
+            if (!unlocked(data,catalog,phase,def.id())) continue;
             WorldTechSavedData.NodeState st = data.node(def.id());
             if (st.complete) continue;
             if (!started(st)) {
@@ -108,9 +130,14 @@ public final class WorldTechOps {
             }
             if (isDone(def, st)) {
                 st.complete = true;
+                completed=true;
                 dirty = true;
                 broadcast(server, "§b全服科技完成：「" + def.name() + "」· 工厂已可生产");
             }
+        }
+        if (completed) {
+            var next=stages(data,catalog);
+            if(next.current>phase.current) broadcast(server,"§a全服研究进入阶段 "+next.title(next.current));
         }
         dirty |= pruneQuests(data, now);
         dirty |= tickLines(data);
@@ -243,7 +270,7 @@ public final class WorldTechOps {
         WorldTechSavedData data = WorldTechSavedData.get(player.server);
         TechCatalog.Node def = TechCatalog.node(data, nodeId);
         if (def == null) return "§c没有这条科技";
-        if (!unlocked(data, nodeId)) return "§e前置未完成";
+        if (!unlocked(data, nodeId)) return "§e全服阶段或前置科技尚未满足";
         WorldTechSavedData.NodeState st = data.node(nodeId);
         if (st.complete) return "§e已经研究完";
         int need = def.extraMatTotal();
@@ -259,10 +286,12 @@ public final class WorldTechOps {
 
     public static String status(ServerPlayer player) {
         WorldTechSavedData data = WorldTechSavedData.get(player.server);
-        StringBuilder sb = new StringBuilder("§b全服科技\n");
-        for (TechCatalog.Node def : TechCatalog.merged(data).values()) {
+        var catalog=TechCatalog.merged(data);
+        var phase=stages(data,catalog);
+        StringBuilder sb = new StringBuilder("§b全服科技 "+phase.title(phase.current)+"  "+phase.summary(phase.current)+"\n");
+        for (TechCatalog.Node def : catalog.values()) {
             WorldTechSavedData.NodeState st = data.nodes.get(def.id());
-            boolean open = unlocked(data, def.id());
+            boolean open = unlocked(data,catalog,phase,def.id());
             String mark = st != null && st.complete ? "§a完成"
                     : (!open ? "§8锁" : "§e推");
             int cheque = st == null ? 0 : st.chequePts;

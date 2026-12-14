@@ -119,14 +119,16 @@ public class TechSnapshot {
         TechSnapshot snap = new TechSnapshot();
         if (player == null || player.server == null) return snap;
         WorldTechSavedData data = WorldTechSavedData.get(player.server);
-        for (TechCatalog.Node def : TechCatalog.merged(data).values()) {
+        var catalog=TechCatalog.merged(data);
+        var phase=WorldTechOps.stages(data,catalog);
+        for (TechCatalog.Node def : catalog.values()) {
             WorldTechSavedData.NodeState st = data.nodes.get(def.id());
             NodeView n = new NodeView();
             n.id = def.id();
             n.name = def.name();
             n.branch = def.branch();
             n.prereqs.addAll(def.prereqs());
-            n.unlocked = WorldTechOps.unlocked(data, def.id());
+            n.unlocked = WorldTechOps.unlocked(data,catalog,phase,def.id());
             n.complete = st != null && st.complete;
             n.cheque = st == null ? 0 : st.chequePts;
             n.rp = st == null ? 0 : st.rpPts;
@@ -185,7 +187,7 @@ public class TechSnapshot {
             v.id = rec.id();
             v.name = rec.name();
             v.techId = rec.techId();
-            v.unlocked = WorldTechOps.recipeUnlocked(data, rec.id());
+            v.unlocked = WorldTechOps.recipeAvailable(data, rec);
             v.inputs.addAll(rec.inputs());
             v.outputId = rec.outputId();
             v.outputCount = rec.outputCount();
