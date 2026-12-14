@@ -18,7 +18,7 @@ final class RadarMotion {
     private long checked = Long.MIN_VALUE;
     private double last = Double.NaN;
     private AirborneFeed feed;
-    float yaw, pitch, band, height, intensity;
+    float yaw, pitch, roll;
 
     private static AirborneFeed resolve(AesaArrayBlockEntity be, long now) {
         AirborneFeed best = null;
@@ -46,7 +46,14 @@ final class RadarMotion {
         return best;
     }
 
+    // Only these models have exposed moving parts. HUD sampling is independent.
+    static boolean hasMovingParts(AirborneRadarProfile fit) {
+        return fit == AirborneRadarProfile.ZHUK_ME || fit == AirborneRadarProfile.N011M_BARS
+                || fit == AirborneRadarProfile.N035_IRBIS;
+    }
+
     void update(AesaArrayBlockEntity be, Direction facing, float partial) {
+        if (!hasMovingParts(be.radarProfile())) return;
         long tick = be.getLevel().getGameTime();
         double time = tick + partial;
         if (last == time) return;
@@ -61,7 +68,9 @@ final class RadarMotion {
         boolean live = f != null && f.powered && f.fromRadar && f.scan.rfReady
                 && f.mode != AirborneMode.HMS && now - f.observationUpdatedAtMs <= 2000;
         var fit = be.radarProfile();
-        boolean electronic = fit.interleavedTws;
+        boolean bars = fit == AirborneRadarProfile.N011M_BARS;
+        boolean irbis = fit == AirborneRadarProfile.N035_IRBIS;
+        boolean electronic = bars || irbis;
         float x = 0, y = 0;
         if (live) {
             var w = f.scan;
@@ -71,7 +80,12 @@ final class RadarMotion {
             if (live) {
                 float az = raster ? w.volAzWorld : AirbornePpiGeom.scanAzCenter(f, (float) f.antennaAngle);
                 float el = raster ? w.volElWorld : AirbornePpiGeom.scanElCenter(f);
-                if (raster) {
+                // A brief electronic dwell should not drag the physical carriage across the nose.
+                if (raster && electronic && w.interleaved && Float.isFinite(w.userAzWorld)) {
+                    az = w.userAzWorld;
+                    el = w.userElWorld;
+                }
+                if (raster && !electronic) {
                     float[] beam = AirborneBeam.sample(w, time);
                     az += beam[0];
                     el += beam[1];
@@ -99,17 +113,27 @@ final class RadarMotion {
         }
         x = Mth.clamp(x, -1, 1);
         y = Mth.clamp(y, -1, 1);
-        // Gimbal travel is deliberately smaller than the electronic field of view.
-        float travel = fit == AirborneRadarProfile.N036_BYELKA ? 0 :
-                fit == AirborneRadarProfile.N035_IRBIS ? 10 :
-                fit == AirborneRadarProfile.N011M_BARS ? 7 :
-                fit == AirborneRadarProfile.ZHUK_ME ? 11 :
-                fit == AirborneRadarProfile.SAPFIR_23 ? 13 : 20;
-        float blend = (float) -Math.expm1(-dt * (live ? (electronic ? 0.48 : 1.5) : 0.35));
-        yaw += (-travel * x - yaw) * blend;
-        pitch += (travel * 0.52f * y - pitch) * blend;
-        band = x;
-        height = y;
-        intensity += ((live && electronic ? 1 : 0) - intensity) * (float) -Math.expm1(-dt);
+        // Art limits in model space. Leave small offsets to the electronic beam.
+        float targetYaw, targetPitch = 0, targetRoll = 0;
+        if (irbis) {
+            // Roll the plate in its own plane, independently of the yaw pedestal.
+            targetYaw = -18 * beyondCenter(x);
+            targetRoll = -24 * beyondCenter(y);
+        } else if (bars) {
+            targetYaw = -14 * beyondCenter(x);
+        } else {
+            float travel = 11; // Zhuk-ME
+            targetYaw = -travel * x;
+            targetPitch = travel * 0.52f * y;
+        }
+        float blend = (float) -Math.expm1(-dt * (live ? (electronic ? 0.20 : 1.5) : 0.35));
+        float step = 3 * (float) dt;
+        yaw += Mth.clamp((targetYaw - yaw) * blend, -step, step);
+        pitch += (targetPitch - pitch) * blend;
+        roll += (targetRoll - roll) * blend;
+    }
+
+    private static float beyondCenter(float offset) {
+        return Math.copySign(Math.max(0, Math.abs(offset) - 0.20f) / 0.80f, offset);
     }
 }
