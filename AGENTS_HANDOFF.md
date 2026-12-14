@@ -5,13 +5,13 @@
 
 ## 当前任务与范围
 - Codex [客户端更新](docs/ai/tasks/2026-12-15-client-tick.md) 9a789a52f314 已覆盖海猴 B2727C43，含 1dde1a595 和 VS 诊断，待同路线实测。
-- Codex 触手直控第二阶段，负责 limb、LimbHelmetHud、LimbStationClient、LimbTentacleClient、语言键与触手测试，limb_drive=14。
+- Codex [触手直控第二阶段](docs/ai/tasks/2026-12-15-claw-guide.md) 418340b9cd2b，7D10D512，limb_drive=14，海猴仍运行旧包，未覆盖。
 - Codex [天空与上传](docs/ai/tasks/2026-12-15-sky-stream.md) 279516032bb6 海猴 12FD8594，小批次实机命中，同路线帧率待验。
 - Codex [街区步行与触手](docs/ai/tasks/2026-12-15-walker-urban.md) 海猴 279516032bb6 / 12FD8594 已过 VS 初始化，limb_drive=13，中键拖动与滚轮调距待体验。勿回滚 3852D212 或 BB7583B5。
 - Codex [弹射座椅动画](docs/ai/tasks/2026-12-15-ejection.md) urban，dfc367bfe7b7 含公路 ae7882b03，海猴已换 A7885CE3。高速换座与人椅同步，craft_input=7，实飞待验。
 - Codex [铁路交汇及关节](docs/ai/tasks/2026-12-15-rail-junction.md) b04b2d194a5f 已覆盖海猴 A4018385，含 6261bdb0ad53，实机待验。
 - Codex [全向步行机](docs/ai/tasks/2026-12-15-omni-walker.md) 6261bdb0ad53 含步行机、VS 休眠和新版战术电台，limb_drive=12、radionet=7、craft_input=5，已覆盖海猴 6C5E3D19，实机待验。
-- Codex [VS 物理岛](docs/ai/tasks/2026-12-15-vs-idle.md) 负责耗时页、IslandProfiler、施力与方块实体计时、profile 命令和通道。
+- Codex [结构耗时与来源](docs/ai/tasks/2026-12-15-vs-idle.md) 9a789a52f314 海猴 B2727C43，island_profile=2，实机待验。
 - Codex [座椅弹射](docs/ai/tasks/2026-12-15-ejection.md) 490a6c0aee77 含 54d8bb103，已覆盖海猴 1D5B933A。craft_input=5，实飞待验。
 - Codex [关节实例绘制](工作经验/lessons/hinge-instances.md) 54d8bb103cb7 覆盖海猴 1A0D0103，含 0c7d7d9226e1，双 GPU 验证，实机待验。
 - Codex [机械肢制动和跨关节伸缩](docs/ai/tasks/2026-12-15-limb-brake.md) 0c7d7d922 含 f92738071，limb_drive=11，a2a52038 已覆盖，实机待验。
