@@ -5,7 +5,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.yourname.radaraddon.block.entity.AesaArrayBlockEntity;
 import com.yourname.radaraddon.client.bb.*;
-import com.yourname.radaraddon.radar.AirborneRadarProfile;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -65,7 +64,7 @@ final class RadarMesh {
             return;
         }
         RadarMotion state = null;
-        if (be != null && be.radarProfile() != AirborneRadarProfile.N036_BYELKA
+        if (be != null && RadarMotion.hasMovingParts(be.radarProfile())
                 && be.getLevel() != null && VS2ReflectionHelper.isLiveMinecraftLevel(be.getLevel())) {
             state = states.computeIfAbsent(be, ignored -> new RadarMotion());
             state.update(be, facing, partial);
