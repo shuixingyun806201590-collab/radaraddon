@@ -4,6 +4,7 @@
 
 ## 定位
 - [跨城等待区块](lessons/region-march.md)
+- [VSafe 施力计时冲突](lessons/vs-inducer-vsafe.md)
 - [铁路交汇](lessons/rail-junction.md)
 - [关节实例绘制与远景复用](lessons/hinge-instances.md)
 - [中型顶点流和关节](lessons/medium-stream.md)
