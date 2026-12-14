@@ -209,7 +209,7 @@ public final class GaPilot {
 		}
 		p.blocked = blocked;
 		p.breakSide = breakSide;
-		p.cruise = cruise;
+		p.cruise = drop != null && drop.heavyCargo ? GaDropRun.CARGO_CRUISE : cruise;
 		p.drop = drop;
 		p.hasTarget = target != null;
 		if (target != null) {

@@ -52,26 +52,32 @@ public final class RetroCanopyRenderer extends EntityRenderer<RetroCanopyEntity>
 		if (at == null) {
 			at = base;
 		}
-		boolean cut = e.state() == RetroCanopyEntity.CUT;
-		double deploy = e.deployTicks(pt), time = e.deployTicks(pt), collapse = e.collapse(pt);
-		double k = RetroCanopyEntity.SCALE;
-		ms.pushPose();
-		ms.translate(at.x - base.x, at.y - base.y, at.z - base.z);         // the pack's top, as this client draws the ship
+		int canopyLight = ParachuteRenderer.brighter(light, LevelRenderer.getLightColor(e.level(), BlockPos.containing(at.add(0.0, RetroCanopyEntity.LIFT + 8.0, 0.0))));
+        ms.pushPose();
+        ms.translate(at.x-base.x,at.y-base.y,at.z-base.z);
+        draw(ms,buffers,light,canopyLight,at,ship,e.liftPoints(),e.color(),e.deployTicks(pt),
+                e.state()==RetroCanopyEntity.CUT,e.collapse(pt),e.groundY());
+        ms.popPose();
+        super.render(e,entityYaw,pt,ms,buffers,light);
+    }
+
+    static void draw(PoseStack ms,MultiBufferSource buffers,int light,int canopyLight,Vec3 at,Object ship,
+                     Vec3[] lift,int color,double deploy,boolean cut,double collapse,double groundY) {
+        double time=deploy,k=RetroCanopyEntity.SCALE;
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(RoundCanopyDraw.TEX));
 		AABB lb = ship == null ? null : VsPhysics.localBounds(ship);
 		double raise = RetroCanopyEntity.RAISE;                             // the cluster's frame: RAISE over the pack's top, a size up
-		double[][] corners = tankCorners(e.liftPoints(), ship, at, raise, k);
-		double ground = cut ? (e.groundY() - at.y - raise) / k + 0.03 : Double.NEGATIVE_INFINITY;
+		double[][] corners = tankCorners(lift, ship, at, raise, k);
+		double ground = cut ? (groundY - at.y - raise) / k + 0.03 : Double.NEGATIVE_INFINITY;
 		double[] sw = RoundShape.swing(time, deploy);
 		double calm = 0.3 * (1.0 - collapse);                               // tens of tonnes swing little
 		double pitch = sw[0] * calm, bank = sw[1] * calm;
-		int canopyLight = ParachuteRenderer.brighter(light, LevelRenderer.getLightColor(e.level(), BlockPos.containing(at.add(0.0, RetroCanopyEntity.LIFT + 8.0, 0.0))));
 		double drape = cut ? RoundShape.drape(collapse) : 0.0;
 		// the cluster, its long slings and the confluence (the rocket pack well over the tank), a size up
 		ms.pushPose();
 		ms.translate(0.0, raise, 0.0);
 		ms.scale((float) k, (float) k, (float) k);
-		RoundCanopyDraw.drawCluster(vc, ms.last().pose(), ms.last().normal(), deploy, time, pitch, bank, collapse, drape, ground, e.color(),
+		RoundCanopyDraw.drawCluster(vc, ms.last().pose(), ms.last().normal(), deploy, time, pitch, bank, collapse, drape, ground, color,
 				canopyLight, light, corners);
 		ms.popPose();
 		Matrix4f m = ms.last().pose();
@@ -81,8 +87,6 @@ public final class RetroCanopyRenderer extends EntityRenderer<RetroCanopyEntity>
 		if (!cut && ship != null && lb != null) {
 			probes(vc, m, nm, ship, lb, at, light);
 		}
-		ms.popPose();
-		super.render(e, entityYaw, pt, ms, buffers, light);
 	}
 
 	/**

@@ -36,7 +36,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import java.util.List;
 import java.util.UUID;
 
-/** 呼叫电台（原公司电台；CALL-1 起合同按个人结算）：明日方舟主界面比例——大立绘 + 右侧跳转。 */
+/** 全息电台与公司业务入口。 */
 public class CompanyHallScreen extends Screen {
 
     private enum Tab { HALL, TECH, FACTORY, CONTRACTS }
@@ -70,9 +70,15 @@ public class CompanyHallScreen extends Screen {
     private int railX;
     private int panelX, panelY, panelW, panelH;
     private int portraitX, portraitY, portraitW, portraitH;
-    private int briefingX, briefingY, briefingW, briefingH;
+    private int briefingX, briefingW;
+    private long reactionAt;
+    private int reaction;
+    private float lookX, lookY;
+    private long lastFrame;
+    private static final String[] REPLIES = {"", "耳朵听得见哦。", "镜片上有指纹了。", "我在听，指挥官。", "要检查我的徽章吗？", "头发都要打结了。"};
+    private static final String[] FACES = {"idle", "wonder", "idle_pout", "talk_pout", "smile", "wry"};
 
-    private RadarGuiTheme.LobbySlantButton railTalk, railTech, railFactory, railNews, railContracts, railOperations, railRoulette;
+    private HallTerminalButton railTalk, railTech, railFactory, railNews, railContracts, railOperations, railRoulette;
     private Button btnRefresh, btnBack, btnCampaign;
     private String claimFeedback = "";
     private int feedbackTicks;
@@ -123,20 +129,13 @@ public class CompanyHallScreen extends Screen {
     private void layout() {
         int lb = RadarGuiTheme.letterboxH(height);
         if (tab == Tab.HALL) {
-            int titleReserve = lb + 52;
-            railX = width - 220;
-            briefingW = 190;
-            briefingH = 128;
-            briefingX = railX - 16 - briefingW;
-            briefingY = titleReserve + 8;
-            portraitY = titleReserve;
-            portraitH = Math.max(120, height - portraitY - lb - 4);
-            portraitW = Math.max(1, portraitH * GalPortraits.TEX_W / GalPortraits.TEX_H);
-            portraitX = 10;
-            int portraitRight = briefingX - 10;
-            if (portraitX + portraitW > portraitRight) {
-                portraitX = Math.max(-portraitW / 8, portraitRight - portraitW);
-            }
+            railX = width - Math.max(94, Math.min(224, width / 4)) - 8;
+            briefingW = Math.max(92, (railX - 24) * 40 / 100);
+            briefingX = railX - 10 - briefingW;
+            portraitH = Math.min(height - 56, (briefingX - 12) * GalPortraits.TEX_H / GalPortraits.TEX_W);
+            portraitW = portraitH * GalPortraits.TEX_W / GalPortraits.TEX_H;
+            portraitX = (briefingX - portraitW) / 2;
+            portraitY = 29 + (height - 56 - portraitH) / 2;
             panelX = 0;
             panelY = 0;
             panelW = 0;
@@ -168,53 +167,32 @@ public class CompanyHallScreen extends Screen {
         layout();
         clearWidgets();
 
-        int lb = RadarGuiTheme.letterboxH(height);
-        int railY = Math.min(Math.max(lb + 42, (int) (height * 0.18f)), Math.max(30, height - lb - 7 * 54 - 32));
-        if (height < 460) railY = lb + 32;
-        int pitch = Math.min(54, Math.max(15, (height - lb - railY - 28) / 7));
-        int rowH = pitch - Math.min(8, pitch / 7);
-        railTalk = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
-                railX, railY, 196, rowH, Component.literal("对话"), "TALK / LESSON",
-                true, () -> false, "01",
-                b -> RadarAddonNetwork.sendToServer(new GalActionPacket(GalActionPacket.Op.PLAY, "welcome", "", ""))));
-        railTech = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
-                railX, railY + pitch * 1, 196, rowH, Component.literal("科技"), "TECH TREE",
-                false, () -> tab == Tab.TECH, "02",
-                b -> setTab(Tab.TECH)));
-        railFactory = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
-                railX, railY + pitch * 2, 196, rowH, Component.literal("工厂"), "FACTORY",
-                false, () -> tab == Tab.FACTORY, "03",
-                b -> setTab(Tab.FACTORY)));
-        railNews = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
-                railX, railY + pitch * 3, 196, rowH, Component.literal("报纸"), "DAILY",
-                false, () -> false, "04",
-                b -> RadarAddonNetwork.sendToServer(new GalActionPacket(GalActionPacket.Op.NEWS_OPEN, "", "", "auto"))));
-        railContracts = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
-                railX, railY + pitch * 4, 196, rowH, Component.literal("合同"), "CONTRACTS",
-                false, () -> tab == Tab.CONTRACTS, "05",
-                b -> setTab(Tab.CONTRACTS)));
-        railOperations = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
-                railX, railY + pitch * 5, 196, rowH, Component.literal("战略计划"), "OPERATIONS",
-                false, () -> false, "06",
-                b -> minecraft.setScreen(new com.yourname.radaraddon.campaign.client.OperationScreen(this, hallPos))));
-        // ROULETTE-1 (user 11-10): 磷光轮盘 with 米露
-        railRoulette = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
-                railX, railY + pitch * 6, 196, rowH, Component.literal("轮盘"), "ROULETTE",
-                false, () -> false, "07",
-                b -> { if (minecraft != null) minecraft.setScreen(new RouletteScreen(this, hallPos)); }));
-        int syncY = Math.min(height - RadarGuiTheme.letterboxH(height) - 30, railY + pitch * 7);
-        btnRefresh = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
-                railX, syncY, 196, 26, Component.literal("同步"), "SYNC",
-                false, () -> false, "",
-                b -> RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.REFRESH, null, 0, ""))));
+        int pitch = (height - 34) / 8;
+        int railY = 28 + (height - 34 - pitch * 8) / 2;
+        int rowH = pitch - Math.min(6, pitch / 8);
+        int w = width - railX - 8;
+        railTalk = addRenderableWidget(new HallTerminalButton(railX, railY, w, rowH, 0, "对话", "CHANNEL 07", b -> playTalk()));
+        railTech = addRenderableWidget(new HallTerminalButton(railX, railY+pitch, w, rowH, 1, "科技", "RESEARCH", b -> setTab(Tab.TECH)));
+        railFactory = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*2, w, rowH, 2, "工厂", "PRODUCTION", b -> setTab(Tab.FACTORY)));
+        railNews = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*3, w, rowH, 3, "报纸", "DAILY", b ->
+                RadarAddonNetwork.sendToServer(new GalActionPacket(GalActionPacket.Op.NEWS_OPEN, "", "", "auto"))));
+        railContracts = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*4, w, rowH, 4, "合同", "CONTRACTS", b -> setTab(Tab.CONTRACTS)));
+        railOperations = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*5, w, rowH, 5, "战略计划", "OPERATIONS", b ->
+                minecraft.setScreen(new com.yourname.radaraddon.campaign.client.OperationScreen(this, hallPos))));
+        railRoulette = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*6, w, rowH, 6, "轮盘", "ROULETTE", b ->
+                minecraft.setScreen(new RouletteScreen(this, hallPos))));
+        btnRefresh = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*7, w, rowH, 7, "同步", "REFRESH", b -> syncHall()));
 
         btnBack = addRenderableWidget(new RadarGuiTheme.StyledButton(
                 Math.max(panelX + 8, panelX + panelW - 64), panelY + 2, 52, 14, Component.literal("← 大厅"), b -> setTab(Tab.HALL)));
 
         rebuildActions();
-        if (tab == Tab.HALL) {
-            RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.REFRESH, ""));
-        }
+        if (tab == Tab.HALL) syncHall();
+    }
+
+    private void syncHall() {
+        RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.REFRESH, ""));
+        RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.REFRESH, null, 0, ""));
     }
 
     private void setTab(Tab t) {
@@ -368,39 +346,17 @@ public class CompanyHallScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         layout();
-        renderBackground(g);
-        g.fillGradient(0, 0, width, height, 0xE0010302, 0xF8020806);
-        g.fillGradient(0, height / 4, width, height, 0x00000000, 0xE0031208);
-        RadarGuiTheme.drawHexWash(g, 0, 0, width, height);
-        RadarGuiTheme.drawScanlines(g, 0, 0, width, height);
-        RadarGuiTheme.drawLetterbox(g, width, height);
-        RadarGuiTheme.drawCinematicFrame(g, width, height);
-        boolean home = tab == Tab.HALL;
-        if (home) {
-            RadarGuiTheme.drawRailColumn(g, railX - 18, width, height);
-            float enter = enterT();
-            float slide = (1f - enter) * 90f;
-            g.pose().pushPose();
-            g.pose().translate(0, slide, 0);
-            drawBroker(g, portraitX, portraitY, portraitW, portraitH, 0.55f + 0.45f * enter);
-            g.pose().popPose();
-        }
-
-        int lb = RadarGuiTheme.letterboxH(height);
-        int topBar = lb + 4;
-        if (home) {
-            int stripeX = 16;
-            stripeX += RadarGuiTheme.drawChip(g, font, "CLASSIFIED", stripeX, topBar + 2, RadarGuiTheme.C_ACCENT) + 6;
-            RadarGuiTheme.drawChip(g, font, "PHOSPHOR", stripeX, topBar + 2, RadarGuiTheme.C_ACCENT);
-            RadarGuiTheme.drawHudTitle(g, font, 16, topBar + 16, "CALL RADIO  //  CHANNEL 07", "呼叫电台");
-            int chipRight = railX - 24;
-            int chipY = topBar + 4;
-            chipRight -= RadarGuiTheme.drawResourceChip(g, font, "声望 ", String.valueOf(snap.tradeRep), chipRight, chipY,
-                    RadarGuiTheme.C_AMBER);
-            RadarGuiTheme.drawResourceChip(g, font, "券 ", String.valueOf(snap.chequePoints), chipRight, chipY,
-                    RadarGuiTheme.C_AMBER);
-            renderHomeChrome(g);
+        if (tab == Tab.HALL) {
+            renderTerminal(g, mx, my);
         } else {
+            renderBackground(g);
+            g.fillGradient(0, 0, width, height, 0xE0010302, 0xF8020806);
+            g.fillGradient(0, height / 4, width, height, 0x00000000, 0xE0031208);
+            RadarGuiTheme.drawHexWash(g, 0, 0, width, height);
+            RadarGuiTheme.drawScanlines(g, 0, 0, width, height);
+            RadarGuiTheme.drawLetterbox(g, width, height);
+            RadarGuiTheme.drawCinematicFrame(g, width, height);
+            int topBar = RadarGuiTheme.letterboxH(height) + 4;
             int chipRight = width - 16;
             int chipY = topBar + 4;
             boolean contracts = tab == Tab.CONTRACTS;
@@ -444,19 +400,114 @@ public class CompanyHallScreen extends Screen {
         btnCampaign.setMessage(Component.literal(label));
     }
 
-    private void renderHomeChrome(GuiGraphics g) {
-        RadarGuiTheme.drawBriefingStrip(g, font, briefingX, briefingY, briefingW, briefingH,
-                snap.taovOk ? "LIVE" : "NO CORE", briefingResearch(), briefingFactory());
-        int plateW = Math.max(font.width("米露"), font.width("BROKER")) + 28;
-        int plateX = portraitX + Math.max(12, portraitW / 5);
-        if (plateX + plateW > briefingX - 8) {
-            plateX = Math.max(portraitX + 8, briefingX - 8 - plateW);
+    private static final int MINT = 0xff71ffb2, PALE = 0xffdaffeb, DIM = 0xff86b9a2;
+
+    private void label(GuiGraphics g, String value, int x, int y, int limit, int color) {
+        String fit = font.width(value) <= limit ? value : font.plainSubstrByWidth(value, Math.max(0,limit-9))+"…";
+        g.drawString(font,fit,x,y,color,false);
+    }
+
+    private void renderTerminal(GuiGraphics g, int mx, int my) {
+        long now = net.minecraft.Util.getMillis();
+        g.fillGradient(0,0,width,height,0xff061916,0xff010907);
+        int step = Math.max(14,height/18);
+        for (int x=briefingX%step; x<railX; x+=step) g.fill(x,24,x+1,height,0x103bf792);
+        for (int y=26; y<height; y+=step) g.fill(0,y,railX,y+1,0x103bf792);
+        g.fill(8,22,width-8,23,0xff205843);
+        g.fill(8,22,68,24,MINT);
+        g.drawString(font,width>=520 ? "指挥大厅   /   CHANNEL 07" : "指挥大厅",9,7,PALE,false);
+        String funds = "券 "+snap.chequePoints+"    研发 "+tech.walletRp+"    声望 "+snap.tradeRep;
+        int fx = Math.max(width>=520 ? 169 : 66,width-9-font.width(funds));
+        label(g,funds,fx,7,width-fx-8,MINT);
+
+        boolean ready = snap.pendingMoney > 0 || snap.pendingRp > 0;
+        railContracts.alert = ready;
+        int x=briefingX, w=briefingW;
+        int row = Math.min(45,(height-34)/6);
+        int bottom=height-9, base=bottom-row*3;
+        g.fill(x,28,x+w,bottom,0xe3061916);
+        g.fill(x,28,x+w,29,0xff327656);
+        label(g,snap.taovOk ? "CH 07  /  在线" : "缺少 taov_core",x+6,35,w-10,snap.taovOk ? MINT : 0xffffbc77);
+        int radius=Math.min((w-16)/2,(base-62)/2);
+        int cx=x+w/2, cy=49+radius+(base-62-radius*2)/2;
+        if (radius>=12) drawCompass(g,cx,cy,radius);
+        if (minecraft.player != null) {
+            String pos="X "+minecraft.player.getBlockX()+"   Z "+minecraft.player.getBlockZ();
+            label(g,pos,x+Math.max(4,(w-font.width(pos))/2),base-12,w-8,DIM);
         }
-        int plateY = portraitY + portraitH - 36;
-        RadarGuiTheme.drawNameplate(g, font, plateX, plateY, "米露", "BROKER");
-        if (!snap.taovOk) {
-            g.drawString(font, "§c需要 taov_core", 16, RadarGuiTheme.letterboxH(height) + 52, RadarGuiTheme.C_WARN, false);
+        terminalRow(g,base,row,"研究",briefingResearch(),PALE);
+        terminalRow(g,base+row,row,"生产",briefingFactory(),PALE);
+        terminalRow(g,base+2*row,row,"合同",ready ? "战役奖励待领" : "暂无待领奖励",ready ? 0xffffcf73 : DIM);
+        drawProjection(g,mx,my,now);
+    }
+
+    private void terminalRow(GuiGraphics g,int y,int h,String title,String value,int color) {
+        int x=briefingX, w=briefingW;
+        g.fill(x,y,x+w,y+1,0xff194536);
+        g.drawString(font,title,x+6,y+5,DIM,false);
+        label(g,value,x+6,y+h-13,w-10,color);
+    }
+
+    // North is -Z. Only the player's heading is shown, never simulated contacts.
+    private void drawCompass(GuiGraphics g,int x,int y,int r) {
+        double yaw = minecraft.player == null ? 0 : Math.toRadians(minecraft.player.getYRot());
+        g.fill(x-r,y,x+r,y+1,0xff20513e);
+        g.fill(x,y-r,x+1,y+r,0xff20513e);
+        for (int i=0;i<72;i++) {
+            double a=i*Math.PI/36;
+            int dx=(int)Math.round(Math.sin(a)*r), dy=(int)Math.round(Math.cos(a)*r);
+            int d=i%9==0 ? 2 : 1;
+            g.fill(x+dx,y+dy,x+dx+d,y+dy+d,d==2 ? MINT : 0xff398363);
+            if (r>25) g.fill(x+dx/2,y+dy/2,x+dx/2+1,y+dy/2+1,0xff256047);
         }
+        for (int i=0;i<r-2;i++) {
+            int px=x-(int)Math.round(Math.sin(yaw)*i), py=y+(int)Math.round(Math.cos(yaw)*i);
+            g.fill(px,py,px+2,py+2,MINT);
+        }
+        g.fill(x-2,y-2,x+3,y+3,PALE);
+        if (r>22) g.drawString(font,"N",x-3,y-r+4,PALE,false);
+    }
+
+    private int hitPart(double mx,double my) {
+        double u=(mx-portraitX-lookX)/portraitW, v=(my-portraitY-lookY)/portraitH;
+        double dx=Math.abs(u-.50);
+        if (v<.02 || v>.82) return 0;
+        if (v<.17 && dx<.19) return 1;
+        if (v>.235 && v<.304 && dx<.11) return 2;
+        if (v<.37 && dx<.10) return 3;
+        if (v>.40 && v<.50 && dx<.055) return 4;
+        if (dx>.10 && dx<.16+Math.max(0,v-.27)*.46 && v>.17) return 5;
+        return 0;
+    }
+
+    private void drawProjection(GuiGraphics g,int mx,int my,long now) {
+        float dt = Mth.clamp((now-lastFrame)/1000f,0f,.1f);
+        lastFrame=now;
+        float follow=1f-(float)Math.exp(-7*dt);
+        long age=now-reactionAt;
+        int part=age<2600 ? reaction : 0;
+        double pulse=part==0 ? 0 : Math.sin(age*.012)*Math.exp(-age*.004);
+        float breath=(float)Math.sin(now*.00165);
+        lookX+=follow*((mx/(float)width-.5f)*6-lookX);
+        lookY+=follow*((my/(float)height-.5f)*3+breath*1.4f-lookY);
+        int x=portraitX,y=portraitY,w=portraitW,h=portraitH;
+        g.fillGradient(x,y,x+w,y+h,0x001aff8f,0x3423ff8b);
+        g.pose().pushPose();
+        g.pose().translate(x+w*.5+lookX,y+h+lookY,0);
+        g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees((float)(pulse*(part==1 ? 3 : -1.6))));
+        g.pose().scale(1f,1f+.004f*breath+(float)pulse*.012f,1f);
+        String face=part==0 && now%6400<165 ? "gentle" : FACES[part];
+        RadarGuiTheme.blitBroker(g,face,-w/2,-h,w,h,.25f+.75f*enterT());
+        g.pose().popPose();
+        int scan=y+(int)((now%4800)*h/4800);
+        g.fillGradient(x,scan-9,x+w,scan,0x003bff90,0x163bff90);
+        g.fill(x,scan,x+w,scan+1,0x353bff90);
+        g.fillGradient(4,y+h-32,briefingX-4,y+h+4,0x00030e0c,0xff030e0c);
+        g.fill(x+w/6,y+h,x+w*5/6,y+h+1,MINT);
+        int hover=hitPart(mx,my);
+        String line=part!=0 ? REPLIES[part] : hover!=0 ? "点击互动" : "频道已接通";
+        g.drawString(font,"米露",8,height-17,MINT,false);
+        label(g,line,35,height-17,briefingX-39,PALE);
     }
 
     private String briefingResearch() {
@@ -1024,18 +1075,6 @@ public class CompanyHallScreen extends Screen {
                 c.food(), c.luxury(), c.steel(), c.parts(), c.bm()), dx + 4, y, RadarGuiTheme.C_MUTED, false);
     }
 
-    private void drawBroker(GuiGraphics g, int x, int y, int w, int h, float a) {
-        RadarGuiTheme.drawPortraitBloom(g, x, y, w, h);
-        try {
-            RadarGuiTheme.blitBroker(g, "idle", x, y, w, h, a);
-        } catch (Throwable ignored) {
-            g.fill(x, y, x + w, y + h, 0xFF152030);
-        }
-        g.fillGradient(x, y + h - 72, x + w, y + h, 0x00000000, 0xCC021008);
-        int plateH = 36;
-        g.fillGradient(x, y + h - plateH - 8, x + w, y + h - 8, 0x00000000, 0x66021008);
-    }
-
     private void drawFriendliness(GuiGraphics g, int x, int y, int w, double v) {
         int fill = (int) (Math.max(0, Math.min(1, v)) * (w - 2));
         g.fill(x, y, x + w, y + 8, 0xFF102018);
@@ -1116,12 +1155,11 @@ public class CompanyHallScreen extends Screen {
         if (super.mouseClicked(mx, my, button)) return true;
         if (button != 0) return false;
         if (tab == Tab.HALL) {
-            if (mx >= portraitX && mx <= portraitX + portraitW && my >= portraitY && my <= portraitY + portraitH
-                    && mx < briefingX - 4) {
-                playTalk();
-                return true;
-            }
-            return false;
+            int part = hitPart(mx, my);
+            if (part == 0) return false;
+            reaction = part;
+            reactionAt = net.minecraft.Util.getMillis();
+            return true;
         }
         int contentTop = panelY + 26;
         int contentBot = panelY + panelH - 28;

@@ -417,12 +417,21 @@ us = body(CB, "public InteractionResult use(")
 check("held.is(ParachuteRegistry.HEAVY_CARGO_CHUTE.get())" in us and "!player.getAbilities().instabuild" in us and "held.shrink(1);" in us
       and "state.setValue(PACKED, true)" in us and "displayClientMessage(" in us, "S7 spent: a heavy cargo chute packs it again; else its state")
 check("be.pulse();" in body(CB, "public void neighborChanged(") and "powered && state.getValue(PACKED)" in CB, "S7 redstone: the rising edge")
-rr = body(CR, "public void render(")
+native, draw = CR.split("static void draw(", 1)
+rr = native[native.index("public void render("):]
+shared = draw.split("\n\t}\n", 1)[0]
+rv, packet = rd("client/RetroView.java"), rd("parachute/RetroViewPacket.java")
+check("RANGE_SQ=2000*2000" in packet and "PacketDistributor.NEAR" in packet and "2000,e.level().dimension()" in packet
+      and "sq <= RetroViewPacket.RANGE_SQ" in CE and "RetroViewPacket.RANGE_SQ" in rv, "S8 2 km canopy visibility")
+check("world.getEntity(p.id()) instanceof RetroCanopyEntity)continue" in rv and "dt>16" in rv and "it.remove()" in rv
+      and "RetroCanopyRenderer.draw(" in rv, "S8 skip tracked canopies and expire stale remote samples")
+check("draw(ms,buffers,light,canopyLight,at,ship,e.liftPoints(),e.color(),e.deployTicks(pt)," in rr
+      and "e.collapse(pt),e.groundY()" in rr, "S8 native renderer forwards ship anchors and ground to shared draw")
 check("VsPhysics.isLiveLevel(e.level()) ? VsPhysics.shipAt(e.level(), e.attach()) : null" in rr, "S8 the renderer checks the live level first")
-check("RetroCanopyEntity.attachWorld(ship, e.attach(), true)" in rr and "ms.translate(at.x - base.x, at.y - base.y, at.z - base.z);" in rr,
+check("RetroCanopyEntity.attachWorld(ship, e.attach(), true)" in rr and "ms.translate(at.x-base.x,at.y-base.y,at.z-base.z);" in rr.replace(" ", ""),
       "S8 drawn on this client's render of the ship (never trailing the tank)")
-check("RoundCanopyDraw.drawCluster(" in rr and "ms.scale((float) k, (float) k, (float) k);" in rr and "rocketPack(" in rr
-      and "probes(" in rr and "if (!cut && ship != null && lb != null) {" in rr, "S8 the cluster a size up, the rocket pack, the probes until cut")
+check("RoundCanopyDraw.drawCluster(" in shared and "ms.scale((float) k, (float) k, (float) k);" in shared and "rocketPack(" in shared
+      and "probes(" in shared and "if (!cut && ship != null && lb != null) {" in shared, "S8 the cluster a size up, the rocket pack, the probes until cut")
 check("FLAME" not in CR and "LightTexture" not in CR and "ParticleTypes" not in CE and "sendParticles" not in CE,
       "S8 no flames of our own: the exhaust is the bread arsenal's particles")
 check("ParachuteRegistry.RETRO_FLAME.get()" in EX and "ParachuteRegistry.RETRO_SMOKE.get()" in EX and "ParachuteRegistry.RETRO_DUST.get()" in EX
@@ -456,12 +465,12 @@ lp = body(CE, "static Vec3 liftPoint(")
 check("!level.getBlockState(p.set(x, y, z)).isAir()" in lp and "for (int y = top; y >= bottom; y--) {" in lp and "in <= LIFT_INSET" in lp
       and "VsPhysics.pointToWorld(ship, lift[i], true)" in CR, "S8 slings to the hull's corner blocks (not the box's empty corners)")
 check(lp.index("if (!level.hasChunk(x >> 4, z >> 4)) {") < lp.index("level.getBlockState("), "S8 PERF-4: a column not loaded is air (no read loads a chunk)")
-check("getBlockState" not in CR and "tankCorners(e.liftPoints(), ship, at, raise, k)" in CR
+check("getBlockState" not in CR and "tankCorners(lift, ship, at, raise, k)" in shared
       and "if (lift == null || tickCount % LIFT_REFRESH == 0) {\n\t\t\t\tlift = findLift();" in body(CE, "public void tick() {"),
       "S8 the corner blocks are looked for in the client tick now and then, never in the render loop")
 check("public static final double SCALE = 1.6, LIFT = 10.0, RAISE = LIFT - RoundShape.CONFLUENCE * SCALE;" in CE
-      and "ms.translate(0.0, raise, 0.0);" in rr and "(w.y - at.y - raise) / k" in CR and "(e.groundY() - at.y - raise) / k" in rr
-      and "new double[] {0.0, raise, 0.0}" in rr and "return new Vec3(at.x, at.y + RetroCanopyEntity.LIFT - EXIT, at.z);" in EX,
+      and "ms.translate(0.0, raise, 0.0);" in shared and "(w.y - at.y - raise) / k" in CR and "(groundY - at.y - raise) / k" in shared
+      and "new double[] {0.0, raise, 0.0}" in shared and "return new Vec3(at.x, at.y + RetroCanopyEntity.LIFT - EXIT, at.z);" in EX,
       "S8 the rocket pack 10 m over the tank on long slings (cluster, slings, ground, pack and exhaust all raised alike)")
 check("TANK.LIFT - RS.CONFLUENCE * TANK.SCALE" in PAGE and "cy = at[1] + TANK.LIFT - 1.0" in PAGE, "D2 the demo hangs the rocket pack as high")
 check("static final double PROBE_LEN = 1.5;" in CR, "S8 the probes: short altimeter heads (the firing height comes from the sink)")
