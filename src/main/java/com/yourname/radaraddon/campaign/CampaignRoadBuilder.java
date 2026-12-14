@@ -415,6 +415,7 @@ final class CampaignRoadBuilder {
                 }
                 if (CampaignProtection.locked(l, pos)) continue;
                 BlockState cur = l.getBlockState(pos);
+                if (CampaignRailBlocks.track(cur)) continue;
                 BlockState want = kind == RoadKind.OP_CLEAR ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
                         : CampaignRoadStyle.block(CampaignRoadStyle.style(l, x, y, z), kind, x, y, z, curOps[o + 4], sea);
                 if (cur == want || (kind == RoadKind.OP_CLEAR && cur.isAir())) { journal.keep(pos); continue; }

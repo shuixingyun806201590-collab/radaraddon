@@ -349,7 +349,8 @@ final class CampaignCityFarWork {
     int curves(ServerLevel level, CampaignCityWork work, java.util.Set<Long> finished, boolean pairAvailable) {
         int left = work.plan.railCurves.size() - work.curvesDone.size();
         if (left == 0 || !pairAvailable || level.getGameTime() < curveRetryAt) return left;
-        for (int i = 0; i < work.plan.railCurves.size(); i++) {
+        for (int n = 0; n < work.plan.railCurves.size(); n++) {
+            int i = (work.curveCursor + n) % work.plan.railCurves.size();
             if (work.curvesDone.contains(i)) continue;
             double[] curve = work.plan.railCurves.get(i);
             long a = ChunkPos.asLong((int) Math.floor(curve[0]) >> 4, (int) Math.floor(curve[2]) >> 4);
@@ -359,7 +360,7 @@ final class CampaignCityFarWork {
             remoteLease = true;
             boolean readyA = lease.prepare(level, a);
             boolean readyB = lease.prepare(level, b);
-            if (readyA && readyB && CampaignRailBlocks.curve(level, curve)) {
+            if (readyA && readyB && work.attach(level, i, curve)) {
                 work.curvesDone.add(i);
                 CampaignFarPreparation.changed(level, ChunkPos.getX(a), ChunkPos.getZ(a));
                 CampaignFarPreparation.changed(level, ChunkPos.getX(b), ChunkPos.getZ(b));
