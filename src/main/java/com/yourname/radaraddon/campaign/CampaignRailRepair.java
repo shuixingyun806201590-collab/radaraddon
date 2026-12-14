@@ -122,7 +122,7 @@ final class CampaignRailRepair {
     }
     private static boolean restore(ServerLevel l,BlockPos pos,RailRepairPatch patch) {
         BlockState old=l.getBlockState(pos);
-        if (CampaignProtection.locked(l,pos) || !CampaignStateNames.name(Block.getId(old)).equals(patch.after())) return false;
+        if (CampaignProtection.locked(l,pos) || !patch.matches(CampaignStateNames.name(Block.getId(old)))) return false;
         BlockState rail=CampaignCityBuild.state(CityStation.TRACK_BLOCK+"[shape="+patch.shape()+",turn="+patch.turn()+",waterlogged=false]");
         if (!CampaignRailBlocks.track(rail)) return false;
         if (CampaignRailBlocks.track(old)) rail=CampaignRailBlocks.merge(old,rail);

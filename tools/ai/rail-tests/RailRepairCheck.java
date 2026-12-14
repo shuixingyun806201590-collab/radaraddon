@@ -10,6 +10,10 @@ public class RailRepairCheck {
         }
         if (!RailJunction.shape(3).equals("cr_o") || !RailJunction.shape(6).equals("cr_pdz")
                 || !RailJunction.shape(12).equals("cr_d") || RailJunction.axes("ascending")!=0) throw new AssertionError();
+        var fence = new RailRepairPatch(0,"minecraft:spruce_fence[east=false,north=false,south=false,waterlogged=false,west=false]","xo",false);
+        if (!fence.matches(fence.after().replace("south=false","south=true").replace("north=false","north=true"))
+                || fence.matches("minecraft:air") || fence.matches(fence.after().replace("spruce","oak"))
+                || fence.matches(fence.after().replace("waterlogged=false","waterlogged=true"))) throw new AssertionError("fence guard");
         if (args.length==0) return;
         Map<Integer,List<int[]>> routes = new TreeMap<>();
         for (String line : Files.readAllLines(Path.of(args[0]))) {
