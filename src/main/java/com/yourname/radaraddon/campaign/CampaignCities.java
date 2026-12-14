@@ -258,8 +258,10 @@ public final class CampaignCities {
         boolean fast = CampaignConstruction.beginCities(l, d.zoneCount() == 1);
         try {
             budget = MainlandBudget.blocks(budget, fast);
+            int priority = enabled(d) && !d.paused ? CampaignCityBuild.nextSite(l, cd) : -1;
+            int first = CampaignCityData.turn(l.getGameTime(), 0);
             for (int k = 0; k < CampaignCityData.SLOTS && budget > 0; k++) {   // CITY-31: every place, not the four zones' first ones
-                int slot = CampaignCityData.turn(l.getGameTime(), k);
+                int slot = CityDispatch.swap(CampaignCityData.turn(l.getGameTime(), k), first, priority);
                 if(cd.state[slot]==CampaignCityData.NONE && !CampaignCityBuild.undoing(slot))continue;
                 if ((!enabled(d) || d.paused) && !CampaignCityBuild.undoing(slot)) continue;   // cities off: nothing is prepared or built (undo still runs)
                 boolean undo = CampaignCityBuild.undoing(slot);

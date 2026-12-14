@@ -29,6 +29,9 @@ public final class CampaignCityData extends SavedData {
     final boolean[] own = new boolean[SLOTS];
     final CityHeights[] heights = new CityHeights[SLOTS];
     @SuppressWarnings("unchecked")
+    // Separate from committed heights. A partial survey must never be used as a plan.
+    final CityHeights[] capture = new CityHeights[SLOTS];
+    final int[] captureAt = new int[SLOTS];
     final int[] shapeCursor = new int[SLOTS], shapeTotal = new int[SLOTS];
     final java.util.Set<Long>[] doneChunks = new java.util.Set[SLOTS];
     /** CITY-4 economy review M1 (key {@code fixtures}, added; an older file reads empty): the positions of the city's Create / CBC
@@ -71,6 +74,15 @@ public final class CampaignCityData extends SavedData {
                 c.putInt("shapeTotal", shapeTotal[i]);
             }
             if (own[i]) c.putInt("own", 1);
+            if (state[i] == SITED && captureAt[i] > 0 && capture[i] != null) {
+                CityHeights survey = capture[i];
+                c.putInt("surveyAt",captureAt[i]);
+                c.putInt("surveySea",survey.sea);
+                c.putInt("surveyVersion",CityPlanner.VERSION);
+                c.putIntArray("surveyGround",survey.ground);
+                c.putIntArray("surveyWater",survey.water);
+                c.putLongArray("surveyBlocked",survey.blockedArray());
+            }
             CityHeights h = heights[i];
             if (h != null) {
                 c.putInt("hx0", h.x0); c.putInt("hz0", h.z0); c.putInt("hsize", h.size); c.putInt("hsea", h.sea);
@@ -108,6 +120,18 @@ public final class CampaignCityData extends SavedData {
                     d.heights[i] = h;
                 }
             }
+            if (d.state[i] == SITED && c.getInt("surveyVersion")==CityPlanner.VERSION && c.getInt("surveyAt")>0) {
+                int n = CityHeights.span(d.radius[i]);
+                int[] ground=c.getIntArray("surveyGround"), water=c.getIntArray("surveyWater");
+                int x0=d.x[i]-n/2, z0=d.z[i]-n/2;
+                if (CityFarWindow.valid(x0,z0,n) && ground.length==n*n && water.length==n*n
+                        && c.getInt("surveyAt")<=new CityFarWindow(x0,z0,n).chunks()) {
+                    CityHeights survey=new CityHeights(x0,z0,n,c.getInt("surveySea"),ground,water);
+                    for (long key:c.getLongArray("surveyBlocked")) survey.blocked.add(key);
+                    d.capture[i]=survey;
+                    d.captureAt[i]=c.getInt("surveyAt");
+                }
+            }
             d.shapeTotal[i] = c.getInt("shapeTotal");
             d.shapeCursor[i] = Math.max(0, c.getInt("shapeCursor"));
             for (long done : c.getLongArray("done")) d.doneChunks[i].add(done);
@@ -139,6 +163,7 @@ public final class CampaignCityData extends SavedData {
     void unsite(int slot) {
         state[slot] = NONE;
         heights[slot] = null;
+        capture[slot]=null; captureAt[slot]=0;
         shapeCursor[slot] = shapeTotal[slot] = 0;
         doneChunks[slot].clear();
         fixtures[slot].clear();
