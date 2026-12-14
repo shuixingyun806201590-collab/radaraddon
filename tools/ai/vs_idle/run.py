@@ -20,7 +20,7 @@ for mod in [vs, kotlin]:
                 if name.endswith('.jar'):
                     cp.append(path)
 for folder in ['org/joml/joml','it/unimi/dsi/fastutil','com/google/guava/guava/31.1-jre',
-               'org/apache/logging/log4j/log4j-api','org/slf4j/slf4j-api','org/apache/commons/commons-lang3',
+               'org/apache/logging/log4j/log4j-api','org/apache/logging/log4j/log4j-core','org/slf4j/slf4j-api','org/apache/commons/commons-lang3',
                'com/google/code/gson/gson','org/spongepowered/mixin/0.8.5']:
     cp.extend((lib/folder).rglob('*.jar'))
 cp.extend((lib/'org/ow2/asm').glob('*/9.7.1/*.jar'))

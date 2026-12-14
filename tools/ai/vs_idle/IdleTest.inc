@@ -203,6 +203,39 @@
 
    world=KrunchBootstrap.INSTANCE.createKrunchPhysicsWorld();
    KrunchBootstrap.INSTANCE.setKrunchSettings(world,settings);
+   var mixed=new ArrayList<PhysicsBodyReference<?>>();
+   var plan=new HashMap<Long,Integer>();
+   for(int k=0;k<48;k++) {
+      mixed.add(body(true,32*k,0,0));
+      if(k>=8)plan.put(1000L+k,8);
+   }
+   long[][] med=new long[2][9];
+   PhysicsIslandTelemetry.configure(true,false);
+   for(int pair=-1;pair<9;pair++) for(int alt=0;alt<2;alt++) {
+      int reduced=(pair+alt)&1;
+      IslandScheduler.publish(reduced==1?plan:Map.of());
+      long saved=IslandScheduler.saved();
+      long start=0;
+      for(int k=-20;k<100;k++){
+         if(k==0) start=System.nanoTime();
+         if(k%40==0)IslandScheduler.publish(reduced==1?plan:Map.of());
+         for(int j=0;j<48;j++)PhysicsIslandTelemetry.observe(mixed.get(j),1000L+j);
+         for(var i:world.preStep(ZERO,DT)){
+            Object job=ctor.newInstance(i,ZERO,DT,true,aq,DT/16,cont);
+            assert method.invoke(job,kotlin.Unit.INSTANCE)==kotlin.Unit.INSTANCE;
+         }
+         world.postStep();
+         if(k%10==0)PhysicsIslandTelemetry.publish();
+      }
+      if(pair>=0) med[reduced][pair]=(System.nanoTime()-start)/100;
+      assert IslandScheduler.saved()-saved==reduced*40*8*120;
+   }
+   Arrays.sort(med[0]);Arrays.sort(med[1]);
+   System.out.printf(Locale.ROOT,"MIXED median ns/step all16=%d eight16+forty8=%d change=%.1f%%%n",
+     med[0][4],med[1][4],100.0*(med[1][4]/(double)med[0][4]-1));
+   IslandScheduler.reset();PhysicsIslandTelemetry.configure(false,false);
+   world=KrunchBootstrap.INSTANCE.createKrunchPhysicsWorld();
+   KrunchBootstrap.INSTANCE.setKrunchSettings(world,settings);
 
 
  }
