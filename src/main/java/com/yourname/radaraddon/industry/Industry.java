@@ -27,6 +27,12 @@ import java.util.*;
 
 @Mod.EventBusSubscriber(modid="radaraddon")
 public final class Industry {
+    public static final boolean ENABLED=Industry.class.getResource("/radaraddon/industry.enabled")!=null;
+    public static boolean hidden(String path) {
+        if(ENABLED) return false;
+        return path.equals("geo_scanner") || path.equals("field_extractor") || path.equals("park_console")
+                || path.matches("(raw|stock|bundle)_(ferrous|cupric|silica|carbon)");
+    }
     static final List<RegistryObject<Item>> ORES=new ArrayList<>();
     static final List<RegistryObject<Item>> PRODUCTS=new ArrayList<>();
     static final RegistryObject<Item> METER=RadarAddonMod.ITEMS.register("geo_scanner",SurveyItem::new);
@@ -86,6 +92,7 @@ public final class Industry {
     }
 
     @SubscribeEvent public static void collect(PlayerInteractEvent.RightClickBlock event) {
+        if(!ENABLED) return;
         if(!valid(event.getLevel()) || event.getEntity().isSpectator() || !event.getEntity().mayBuild()) return;
         if(!event.getLevel().isClientSide && !CampaignChunks.loaded(event.getLevel(),event.getPos())) return;
         if(!event.getLevel().getBlockState(event.getPos()).is(DRILL.get()) && event.getItemStack().isEmpty() && event.getHand()==net.minecraft.world.InteractionHand.MAIN_HAND
@@ -113,6 +120,7 @@ public final class Industry {
     }
 
     @SubscribeEvent public static void trace(TickEvent.PlayerTickEvent event) {
+        if(!ENABLED) return;
         if(event.phase!=TickEvent.Phase.END || !(event.player instanceof ServerPlayer p)
                 || p.tickCount%16!=0 || !valid(p.serverLevel()) || p.isSpectator()) return;
         var l=p.serverLevel();
@@ -147,6 +155,7 @@ public final class Industry {
     }
 
     @SubscribeEvent public static void commands(RegisterCommandsEvent e) {
+        if(!ENABLED) return;
         e.getDispatcher().register(Commands.literal("park").executes(c->{
             ParkOps.open(c.getSource().getPlayerOrException());
             return 1;

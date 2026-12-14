@@ -21,7 +21,7 @@ final class ExtractorBlock extends Block {
     @Override public BlockState getStateForPlacement(BlockPlaceContext ctx) {
         Level level=ctx.getLevel();
         Player owner=ctx.getPlayer();
-        if(owner==null || !Industry.valid(level)) return null;
+        if(!Industry.ENABLED || owner==null || !Industry.valid(level)) return null;
         if(level instanceof ServerLevel l) {
             BlockPos pos=ctx.getClickedPos();
             var data=IndustrialData.get(l);
@@ -55,6 +55,7 @@ final class ExtractorBlock extends Block {
     }
 
     @Override public InteractionResult use(BlockState state,Level level,BlockPos pos,Player p,InteractionHand hand,BlockHitResult hit) {
+        if(!Industry.ENABLED) return InteractionResult.PASS;
         if(!(level instanceof ServerLevel l) || !Industry.valid(l)) return InteractionResult.SUCCESS;
         var data=IndustrialData.get(l);
         var d=data.field(l,pos.getX(),pos.getZ());

@@ -219,7 +219,7 @@ public final class WorldTechOps {
                 break;
             }
         }
-        if (free == null) return "§e可用产线忙碌或有成品未取，扩建生产厂房可增加产线";
+        if (free == null) return capacity<TechCatalog.MAX_LINES ? "§e可用产线忙碌或有成品未取，扩建生产厂房可增加产线" : "§e三条产线都在忙或有成品未取";
         if (!takeRecipe(player, rec, qty)) return "§e材料不够（×" + qty + "）";
         free.recipeId = rec.id();
         free.batchQty = qty;

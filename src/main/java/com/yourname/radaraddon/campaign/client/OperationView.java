@@ -31,6 +31,7 @@ public final class OperationView {
     }
     static void message(String s){notice=s;until=System.currentTimeMillis()+3200;}
     public static void receive(CompoundTag t){
+        if(!com.yourname.radaraddon.industry.Industry.ENABLED && (t.contains("industrialPark") || t.contains("minerals"))) return;
         if(t.contains("industrialPark")) { ParkScreen.receive(t.getCompound("industrialPark")); return; }
         if(t.contains("minerals")) { MineralScreen.receive(t.getIntArray("minerals")); return; }
         if(t.contains("atlas")){

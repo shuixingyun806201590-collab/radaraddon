@@ -156,6 +156,15 @@ sourceSets {
         }
         resources {
             srcDir 'build/generated/buildinfo'
+            // Keep registry entries for old worlds. Reopen both phases with the same marker as Industry.
+            if (!project.file('src/main/resources/radaraddon/industry.enabled').exists()) {
+                exclude 'data/radaraddon/recipes/geo_scanner.json'
+                ['ferrous','cupric','silica','carbon'].each { material ->
+                    ['field_extractor','smelting_stock','blasting_stock','bundle','unpack'].each { prefix ->
+                        exclude "data/radaraddon/recipes/${prefix}_${material}.json"
+                    }
+                }
+            }
         }
     }
     sealtool {

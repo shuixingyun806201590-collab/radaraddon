@@ -289,7 +289,7 @@ public class CompanyHallScreen extends Screen {
             btnPhotoBig = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 308, y, 56, 16, Component.literal("看大图"),
                     b -> openBigPhoto()));
         } else if (tab == Tab.FACTORY) {
-            btnPark = addRenderableWidget(new RadarGuiTheme.StyledButton(x+218,y,60,16,Component.literal("工业园"),
+            if(com.yourname.radaraddon.industry.Industry.ENABLED) btnPark = addRenderableWidget(new RadarGuiTheme.StyledButton(x+218,y,60,16,Component.literal("工业园"),
                     b -> minecraft.setScreen(new com.yourname.radaraddon.campaign.client.ParkScreen(this))));
             btnMake = addRenderableWidget(new RadarGuiTheme.PrimaryButton(x, y, 72, 16,
                     Component.literal("开工"),

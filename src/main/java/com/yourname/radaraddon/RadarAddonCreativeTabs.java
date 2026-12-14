@@ -293,7 +293,7 @@ public final class RadarAddonCreativeTabs {
 	}
 
 	private static boolean hidden(String path) {
-		return path.startsWith("rocketpod_")
+		return com.yourname.radaraddon.industry.Industry.hidden(path) || path.startsWith("rocketpod_")
 				|| "warium_frag".equals(path)
 				|| "jetradar".equals(path)
 				|| "runway".equals(path)
