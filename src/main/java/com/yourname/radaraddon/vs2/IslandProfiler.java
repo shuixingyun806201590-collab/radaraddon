@@ -120,25 +120,13 @@ final class IslandProfiler {
         });
         return 1;
     }
-    private static double rank(Deque<IslandHistoryPoint> h,int tick) {
-        long work=0,java=0,peak=0;
-        int count=0;
-        for(var p:h) if(tick-p.tick()<=40) {
-            work+=p.totalIslandNs(); java+=p.javaNs(); count+=p.samples(); peak=Math.max(peak,p.peakIslandNs());
-        }
-        return Math.max(Math.max(work,java)/(double)Math.max(1,count),peak*0.15);
-    }
     private static List<IslandProfileRow> rows(MinecraftServer server,long focus,int limit) {
         int tick=server.getTickCount();
-        var ids=new ArrayList<Long>();
-        Map<Long,Double> scores=new HashMap<>();
+        var latest=new HashMap<Long,IslandHistoryPoint>();
         history.forEach((id,h)->{
-            if(tick-h.getLast().tick()<=20 || id==focus) {
-                ids.add(id);
-                scores.put(id,id==focus?Double.MAX_VALUE:rank(h,tick));
-            }
+            if(tick-h.getLast().tick()<=20) latest.put(id,h.getLast());
         });
-        ids.sort(Comparator.<Long>comparingDouble(scores::get).reversed().thenComparingLong(Long::longValue));
+        var ids=IslandRanking.shortlist(latest,focus,limit);
         var out=new ArrayList<IslandProfileRow>();
         Map<Object,Map<?,?>> constraints=new IdentityHashMap<>();
         Map<Object,Map<Long,Integer>> neighbors=new IdentityHashMap<>();

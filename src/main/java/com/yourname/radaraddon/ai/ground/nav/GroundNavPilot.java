@@ -78,6 +78,34 @@ public final class GroundNavPilot {
 	/** GV-18: this vehicle's team on a shared map (0 = none): it pays only its own team's danger discs ({@link GroundNavMap#viewTeam}). */
 	public int team;
 
+	/** Finite only for travel orders. Does not change a manual speed limit or a formation slot. */
+	public double roadBase = Double.NaN;
+	public GroundRoadTrip trip;
+	private double travelLimit;
+	private final double[] roadPoint = new double[2];
+
+	private boolean paved(double x, double z) {
+		return map.classAt(x,z) == GroundCell.ROAD && map.terrain.cruiseRoad(GroundNavMath.floor(x), GroundNavMath.floor(z));
+	}
+
+	// Sample the current route, not the straight line to the city. Decelerate before the road ends
+	// or a bend begins. All original grade, corner, traffic and terminal caps still apply.
+	private double roadLimit() {
+		double normal = model.heavyWheeled() ? Math.min(roadBase,6.0) : roadBase;
+		if (!paved(own.x,own.z) || follower.route == null || mode != FOLLOWING || escapeTicks > 0) return normal;
+		double fast = model.roadSpeed();
+		double brake = model.brakeDecel * .65;
+		double look = Math.min(follower.remaining(), (fast*fast-normal*normal)/(2*brake) + 6);
+		for (double d=0; d<=look; d+=3) {
+			double s=follower.progress+d;
+			follower.route.pointAt(s,roadPoint);
+			if (!paved(roadPoint[0],roadPoint[1]) ||
+					Math.abs(GroundNavMath.wrap(follower.route.headingAt(s)-own.heading)) > .20)
+				return Math.min(fast,Math.sqrt(normal*normal+2*brake*Math.max(0,d-6)));
+		}
+		return fast;
+	}
+
 	public GroundNavPilot(int id, GroundModel model, GroundNavMap map, GroundReservations reservations) {
 		this.id = id;
 		this.priority = id;
@@ -179,8 +207,12 @@ public final class GroundNavPilot {
 
 	/** Runs the navigation for this tick; {@code contacts[0..n)} are the dynamic obstacles within range (friends carry reservations). */
 	public GroundDriveIntent tick(GroundNavState state, GroundContact[] contacts, int nContacts, GroundNavBudget budget) {
+		local.roadTravel = Double.isFinite(roadBase);
+		travelLimit = local.roadTravel ? roadBase : Double.POSITIVE_INFINITY;
+		if (model.heavyWheeled()) travelLimit = Math.min(6.0,travelLimit);
 		map.viewTeam = team;
 		GroundDriveIntent in = step(state, contacts, nContacts, budget);
+		if (in.mode == GroundDriveIntent.DRIVE && in.speed > travelLimit) in.speed = travelLimit;
 		in.stopClear = stopClear(in.stopX, in.stopZ, contacts, nContacts);
 		// GV-10: the driver takes a car's last metres — also after its back-and-fill carried the hull a little further out
 		in.settle = model.car() ? 2.0 * carArriveReach() + 2.0 : Double.NaN;
@@ -400,7 +432,8 @@ public final class GroundNavPilot {
 			targetX = follower.lookX;
 			targetZ = follower.lookZ;
 			targetHeading = follower.lookHeading;
-			cap = follower.cap;
+			if (Double.isFinite(roadBase)) travelLimit = roadLimit();
+			cap = Math.min(follower.cap,travelLimit);
 			if (follower.remaining() <= finalApproach && follower.route != null) {
 				// final approach: seek the end point itself (stop there), so the hull does not overshoot and circle back
 				targetX = follower.route.goalX;

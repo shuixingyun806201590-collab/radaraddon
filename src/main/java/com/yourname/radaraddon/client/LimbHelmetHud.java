@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.limb.ClawGuide;
+import com.yourname.radaraddon.client.hmd.HudWorldProjector;
 import com.yourname.radaraddon.client.hmd.HmdSymbology;
 import com.yourname.radaraddon.limb.LimbStationRules;
 import com.yourname.radaraddon.limb.LimbStationStatePacket;
@@ -39,12 +41,12 @@ public final class LimbHelmetHud {
 	}
 
 	@SubscribeEvent
-	public static void onHud(RenderGuiOverlayEvent.Post e) {
-		if (e.getOverlay() != VanillaGuiOverlay.HOTBAR.type() || !LimbStationClient.wearing()) {
+	public static void onHud(net.minecraftforge.client.event.RenderGuiEvent.Post e) {
+		if (!LimbStationClient.wearing()) {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.player == null || LimbTentacleOverlay.isOpen()) {
+		if (mc.player == null || mc.screen!=null || mc.options.hideGui || LimbTentacleOverlay.isOpen() || LimbTentacleClient.crewWheelsTurn(mc,mc.player)) {
 			return;
 		}
 		HmdSymbology.applyHudPalette();
@@ -77,7 +79,9 @@ public final class LimbHelmetHud {
 
 	/** The walker and its tentacles, top left. */
 	private static void panel(GuiGraphics g, Font font, LimbStationStatePacket s, int x, int y) {
-		int lines = 6 + s.tasks.length;
+		int count=Math.min(s.tasks.length,Math.max(1,(g.guiHeight()-174)/10));
+		int start=Math.max(0,Math.min(s.focus-count/2,s.tasks.length-count));
+		int lines = 6 + count;
 		int pw = 132, ph = 10 * lines + 8;
 		g.fill(x - 4, y - 4, x + pw, y + ph - 4, 0x66020406);
 		HmdSymbology.corners(g, x - 4, y - 4, pw + 4, ph, 4, HmdSymbology.DIM);
@@ -111,17 +115,87 @@ public final class LimbHelmetHud {
 		g.drawString(font, Component.translatable("message.radaraddon.limb_station.hud.tentacles", s.tasks.length).getString(), x, y,
 				s.tasks.length > 0 ? HmdSymbology.PHOS : HmdSymbology.DIM, false);
 		y += 10;
-		for (int i = 0; i < s.tasks.length; i++) {
+		for (int i = start; i < start+count; i++) {
 			int task = Math.max(0, Math.min(LimbTentacle.TASK_GRIP, s.tasks[i]));
 			boolean idle = task == 0 && s.holds[i] == LimbTentacleWheel.HOLD_NONE;
 			String line = String.format(Locale.ROOT, " T%d %s", i + 1, Component.translatable("message.radaraddon.limb_station.task." + task).getString());
 			if (s.holds[i] != LimbTentacleWheel.HOLD_NONE) {
 				line += " · " + Component.translatable("message.radaraddon.limb_station.hold." + s.holds[i]).getString();
 			}
+			int role=s.roles[i]&255;
+			if ((role&ClawGuide.DIRECT)!=0) line=" T"+(i+1)+" "+hint("drag");
+			if ((role&ClawGuide.ASSIST)!=0) line=" T"+(i+1)+" "+hint("assist");
+			if ((role&ClawGuide.BRACE)!=0) line=" T"+(i+1)+" "+hint("brace");
+			if ((role&ClawGuide.OTHER)!=0) line=" T"+(i+1)+" "+hint("other");
+			if (i==s.focus) {
+				g.fill(x-1,y-1,x+pw-3,y+9,0x66347855);
+				g.fill(x-2,y-1,x,y+9,HmdSymbology.PHOS);
+				idle=false;
+			}
 			boolean strike = s.holds[i] != LimbTentacleWheel.HOLD_NONE || task >= 3 && task != LimbTentacle.TASK_GRIP;
 			g.drawString(font, line, x, y, idle ? HmdSymbology.DIM : strike ? HmdSymbology.AMBER : HmdSymbology.PHOS, false);
 			y += 10;
 		}
+	}
+
+	private static String hint(String key,Object... args) {
+		return Component.translatable("message.radaraddon.limb_hand."+key,args).getString();
+	}
+
+	private static String action(int order) {
+		return Component.translatable("message.radaraddon.limb_tentacle.act."+LimbTentacleWheel.KEYS[order]).getString();
+	}
+
+	private static void handHud(GuiGraphics g,Minecraft mc,Font font,LimbStationStatePacket s,int aim,int hold) {
+		int ticks=LimbTentacleClient.handTicks(), id=s.focus;
+		int flags=id<0 ? 0 : s.roles[id]&255;
+		boolean direct=(flags&ClawGuide.DIRECT)!=0;
+		boolean warn=(flags&(ClawGuide.LIMIT|ClawGuide.BLOCKED|ClawGuide.HEAVY))!=0;
+		int accent=warn ? HmdSymbology.AMBER : HmdSymbology.PHOS;
+		int w=g.guiWidth(),h=g.guiHeight();
+		String key=mc.options.keyPickItem.getTranslatedKeyMessage().getString();
+		String tap=action(LimbTentacleWheel.quick(aim,hold));
+		String title, help;
+		int recent=LimbTentacleClient.recentTap();
+		if (ticks>=4) {
+			title=hint("depth",String.format(Locale.ROOT,"%.1f",LimbTentacleClient.handDepth()));
+			help=hint(hold==0 ? "free" : "carry");
+		} else {
+			title=hint("tap",key,tap);
+			help=mc.player.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity
+					? hint("wheel",mc.options.keyUse.getTranslatedKeyMessage()) : hint("helmet");
+		}
+		String state="";
+		if (id>=0) {
+			String status=(flags&ClawGuide.HEAVY)!=0 ? hint("heavy") : (flags&ClawGuide.BLOCKED)!=0 ? hint("blocked")
+					: (flags&ClawGuide.LIMIT)!=0 ? hint("limit") : (flags&ClawGuide.DETOUR)!=0 ? hint("around")
+					: direct ? hint(s.error<0.45?"arrived":"drag") : hint(s.holds[id]!=0?"holding":"reaching");
+			state=String.format(Locale.ROOT,"T%d  %s   %.1f / %.1f m",id+1,status,s.extension,s.reach);
+			if (direct) state+="   "+hint("error",String.format(Locale.ROOT,"%.1f",s.error));
+			int[] tip=HudWorldProjector.projectOnScreen(mc,LimbStationClient.tip(s),w,h);
+			if (tip!=null) {
+				int u=tip[0],v=tip[1];
+				HmdSymbology.corners(g,u-6,v-6,12,12,4,accent);
+				g.drawString(font,"T"+(id+1),u+8,v-5,accent,true);
+			}
+		}
+		if (ticks>=4 && !direct && id<0) {
+			state=hint(LimbTentacleClient.waitingForGrip() ? "waiting" : ticks<12 ? "sync" : "busy");
+			if (ticks>=12) accent=HmdSymbology.AMBER;
+		} else if (recent>=0 && id<0) state=hint("sent",action(recent));
+		int width=Math.min(w-12,Math.max(174,Math.max(font.width(state),Math.max(font.width(title),font.width(help)))+18));
+		int x=(w-width)/2, bottom=h-50, top=bottom-(state.isEmpty()?30:44);
+		g.fill(x,top,x+width,bottom,0xD0081718);
+		HmdSymbology.corners(g,x,top,width,bottom-top,5,accent);
+		int y=top+5;
+		if (!state.isEmpty()) {
+			g.drawString(font,font.plainSubstrByWidth(state,width-12),x+7,y,accent,false);
+			y+=14;
+		}
+		g.drawString(font,font.plainSubstrByWidth(title,width-12),x+7,y,HmdSymbology.PHOS,false);
+		g.drawString(font,font.plainSubstrByWidth(help,width-12),x+7,y+11,0xFFBBDED4,false);
+		float portion=ticks>0 && ticks<4 ? ticks/4f : id>=0 ? Math.min(1,s.extension/s.reach) : 0;
+		if (portion>0) g.fill(x+6,bottom-3,x+6+(int)((width-12)*portion),bottom-2,accent);
 	}
 
 	/** The reticle, what it is on and the keys that act on it. */
@@ -142,15 +216,10 @@ public final class LimbHelmetHud {
 		g.drawString(font, what, cx - font.width(what) / 2, cy + 18, col, false);
 		int hold = LimbStationClient.hold();
 		int x = cx + 26, y = cy - 22;
-		if (!net.minecraft.client.gui.screens.Screen.hasAltDown()) {
-			int depth=LimbTentacleClient.handDepth();
-			int order=LimbTentacleWheel.quick(aim,hold);
-			String label=Component.translatable("message.radaraddon.limb_tentacle.act."+LimbTentacleWheel.KEYS[order]).getString();
-			String hint=depth>0 ? Component.translatable("message.radaraddon.limb_hand.depth",depth).getString()
-					: Component.translatable("message.radaraddon.limb_hand.tap",mc.options.keyPickItem.getTranslatedKeyMessage(),label).getString();
-			g.drawString(font,hint,Math.max(2,Math.min(x,g.guiWidth()-font.width(hint)-4)),cy-4,HmdSymbology.PHOS,false);
-			return;
-		}
+		LimbStationStatePacket state=LimbStationClient.state();
+		if (state==null) return;
+		handHud(g,mc,font,state,aim,hold);
+		if (!net.minecraft.client.gui.screens.Screen.hasAltDown()) return;
 		for (int i = 0; i < LimbTentacleWheel.KEY_COUNT; i++) {
 			int order = LimbTentacleWheel.keyOrder(i, aim, hold);
 			if (order < 0) {

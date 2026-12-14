@@ -405,13 +405,33 @@ public final class GroundNavMap {
 				}
 			}
 		}
+		computeClearance(c);
+		c.derivedDone = true;
+		c.derivedDirty = false;
+		c.derivedSerial++;
+		c.graphDirty = true;
+		for (int s = 0; s < 4; s++) {
+			GroundNavChunk m = peek(c.cx + SX[s], c.cz + SZ[s]);
+			if (m != null) m.graphDirty = true;
+		}
+		derivedBuilt++;
+	}
+
+	private void computeClearance(GroundNavChunk c) {
 		// 3. chamfer 3-4 distance transform over the 32 x 32 window; cells beyond the window are irrelevant (cap = 8 cells = 24 units)
 		int cap = 24;
+		boolean obstacle = false;
 		for (int z = 0; z < DW; z++) {
 			for (int x = 0; x < DW; x++) {
 				int wi = (z + HALO - DT_HALO) * W + x + HALO - DT_HALO;
+				obstacle |= wblocked[wi];
 				wdist[z * DW + x] = wblocked[wi] ? 0 : cap;
 			}
+		}
+		// An unobstructed window (including the entire halo) has constant capped clearance.
+		if (!obstacle) {
+			java.util.Arrays.fill(c.clear8, (byte) 64);
+			return;
 		}
 		for (int z = 0; z < DW; z++) {
 			for (int x = 0; x < DW; x++) {
@@ -447,15 +467,6 @@ public final class GroundNavMap {
 				c.clear8[GroundNavChunk.index(lx, lz)] = (byte) e;
 			}
 		}
-		c.derivedDone = true;
-		c.derivedDirty = false;
-		c.derivedSerial++;
-		c.graphDirty = true;
-		for (int s = 0; s < 4; s++) {
-			GroundNavChunk m = peek(c.cx + SX[s], c.cz + SZ[s]);
-			if (m != null) m.graphDirty = true;
-		}
-		derivedBuilt++;
 	}
 
 	/** Windowed central-difference gradient along one window axis (stride 1 or W) using valid neighbours only; 0 when none. */
@@ -484,12 +495,14 @@ public final class GroundNavMap {
 			return den == 0.0 ? 0.0 : num / den;
 		}
 		double maxStep = rules.maxStep + 0.05;
+		// Both callers use a cardinal axis. Bound the span once per side and walk the flat array.
+		int coord = sx == 1 ? wx : wz;
+		int stride = sx + sz * W;
 		for (int side = -1; side <= 1; side += 2) {
 			double prev = h0;
-			for (int k = 1; k <= rules.gradSpan; k++) {
-				int ax = wx + side * k * sx, az = wz + side * k * sz;
-				if (ax < 0 || ax >= W || az < 0 || az >= W) break;
-				int a = az * W + ax;
+			int end = Math.min(rules.gradSpan, side < 0 ? coord : W - 1 - coord);
+			int step = side * stride;
+			for (int k = 1, a = w0 + step; k <= end; k++, a += step) {
 				// past a cliff (or a hole in the data) the ground is another surface: it must not tilt this one
 				if (!wvalid[a] || Math.abs(wh[a] - prev) > maxStep) break;
 				prev = wh[a];

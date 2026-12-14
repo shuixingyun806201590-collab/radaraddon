@@ -89,7 +89,7 @@ import java.util.UUID;
  * <li><b>Old saves</b>: static {@code campaign_t72} blocks are taken off the pad when their chunk is loaded (the pad stays: the tank is
  * built on it); {@code ground_ai 0} sends every tank back to virtual at home, and {@link CampaignBases} lays the static blocks again.</li>
  * <li><b>Damage</b>: same ledger as the old T-72 — a CBC round on the hull charges the same kinetic damage
- * ({@link CampaignCbcHits#kinetic}), track hits break the belt (TR-4 → {@link TrackRowWatch} → immobile), a kill leaves the same
+ * ({@link CampaignCbcHits#kinetic}), track hits break the belt (TR-4 → {@link TrackRowWatch} → immobile), only the original T-72 leaves a
  * burning {@code campaign_t72} wreck ({@link #died}).</li>
  * </ul>
  * Top-level class (event subscriber), no lambdas on the tick path.
@@ -107,6 +107,12 @@ public final class CampaignGroundTanks {
         }
         return BLUEPRINT;
     }
+
+	/** Siege variants share the T72 ledger, but the legacy wreck block depicts only the original hull. */
+	static boolean usesLegacyWreck(CampaignUnit u) {
+		return u.kind != CampaignKind.T72 || BLUEPRINT.equals(hullModel(u));
+	}
+
 	public static final String HOLD_TASK = "GV_HOLD";
 	/** Saved on a dead T-72 (its diagnostic) once its wreck was laid. */
 	static final String WRECK_LAID = "gv_wreck";
@@ -1359,8 +1365,7 @@ public final class CampaignGroundTanks {
 	}
 
 	/**
-	 * CampaignBases.destroy for a T-72 (kill, or its node going down): the hull goes (if CampaignCombat did not already delete it) and the
-	 * old burning {@code campaign_t72} wreck is laid where it stood (unprotected, salvage as before, cleared by the replacement's build).
+	 * Release every hull, including variants. Only the original T-72 gets a salvage block.
 	 */
 	static void died(ServerLevel l, CampaignSavedData d, CampaignUnit u) {
 		if (u.kind != CampaignKind.T72) return;
@@ -1378,10 +1383,11 @@ public final class CampaignGroundTanks {
 			d.shipsChanged();
 		}
 		if (rt != null) drop(l, d, u, rt, true);   // the hull was deleted above
-		boolean lay = GroundCampLedger.layWreck(laid, rt != null, sid, owns(d, u), pendingMigration(d, u));
 		u.gvTel = 0;
 		u.gvBuild = 0;
-		if (!lay) return;
+		// Re-evaluate from the saved model even on later destroy ticks, when the runtime and ship are gone.
+		if (!usesLegacyWreck(u)) return;
+		if (!GroundCampLedger.layWreck(laid, rt != null, sid, owns(d, u), pendingMigration(d, u))) return;
 		u.diagnostic = WRECK_LAID;   // once: CampaignBases.tick calls destroy for a dead unit every second until it is pruned
 		d.setDirty();
 		BlockPos col = BlockPos.containing(u.pos);

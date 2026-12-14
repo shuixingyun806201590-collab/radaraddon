@@ -25,6 +25,13 @@ public final class LimbStationClient {
 	@Nullable
 	private static LimbStationStatePacket state;
 	private static long stateAt;
+	private static net.minecraft.world.phys.Vec3 oldTip;
+	static net.minecraft.world.phys.Vec3 tip(LimbStationStatePacket m) {
+		if (m.focus<0 || m!=state) return null;
+		var current=new net.minecraft.world.phys.Vec3(m.tipX,m.tipY,m.tipZ);
+		if (oldTip==null) return current;
+		return oldTip.lerp(current,Math.min(1,(Util.getMillis()-stateAt)/135.0));
+	}
 	private static net.minecraft.client.multiplayer.ClientLevel source;
 	private static boolean fromSeat;
 
@@ -43,6 +50,9 @@ public final class LimbStationClient {
 		BlockPos at = driverSeat();
 		if (at != null && at.asLong() != m.station) return;
 		if (state == null || state.station != m.station || source != Minecraft.getInstance().level) aim = null;
+		oldTip = state!=null && m.focus>=0 && m.focus==state.focus && state.station==m.station
+				&& source==Minecraft.getInstance().level && Util.getMillis()-stateAt<500 ? tip(state) : null;
+		if (oldTip!=null && oldTip.distanceToSqr(m.tipX,m.tipY,m.tipZ)>100) oldTip=null;
 		source = Minecraft.getInstance().level;
 		fromSeat = at != null;
 		state = m;
