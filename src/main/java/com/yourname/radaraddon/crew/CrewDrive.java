@@ -106,6 +106,11 @@ public final class CrewDrive {
         @Nullable Direction fwd = driverFacing(c.level(), c.seat());
         boolean driver = fwd != null && driverPresent(c.level(), c.seat());
         CrewDriveBackend b = backend;
+        if (com.yourname.radaraddon.limb.LimbDrive.drives(shipId)) {
+            if (s.driving) stop(shipId, s, now, "walker controls");
+            s.intent = CrewDriveIntent.ZERO;
+            return;
+        }
         int verdict = CrewDriveRules.decide(b.aiCore(c.level(), c.ship()), driver);
         ServerPlayer p = c.player();
         boolean keys = p.zza != 0 || p.xxa != 0 || jumping(p);

@@ -44,7 +44,9 @@ public final class LimbHelmetKeys {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
-		boolean on = mc.player != null && mc.screen == null && LimbStationClient.wearing();
+		var snapshot = LimbStationClient.state();
+		boolean on = mc.player != null && mc.screen == null && !LimbTentacleOverlay.isOpen() && LimbStationClient.wearing()
+				&& (snapshot == null || snapshot.status != LimbStationRules.OK || snapshot.tasks.length > 0);
 		for (int i = 0; i < KEYS.length; i++) {
 			while (KEYS[i].consumeClick()) {
 				if (on) {

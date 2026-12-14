@@ -1,6 +1,6 @@
 package com.yourname.radaraddon.client;
 
-import com.simibubi.create.content.contraptions.actors.seat.SeatEntity;
+import com.yourname.radaraddon.limb.LimbSeat;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.limb.LimbBaseBlockEntity;
 import com.yourname.radaraddon.limb.LimbTentacleWheel;
@@ -53,8 +53,9 @@ public final class LimbTentacleClient {
 	@SubscribeEvent
 	public static void onUse(net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered e) {
 		Minecraft mc = Minecraft.getInstance();
-		if (e.isUseItem() && mc.player != null && mc.level != null && mc.player.getVehicle() instanceof SeatEntity seat
-				&& !tentacles(mc.level, seat.blockPosition()).isEmpty()) {
+		BlockPos at = LimbSeat.cell(mc.player);
+		if (e.isUseItem() && at != null && mc.level != null && !crewWheelsTurn(mc, mc.player)
+				&& !tentacles(mc.level, at).isEmpty()) {
 			e.setCanceled(true);
 			e.setSwingHand(false);
 		}
@@ -69,7 +70,8 @@ public final class LimbTentacleClient {
 		}
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer p = mc.player;
-		if (p == null || mc.level == null || mc.screen != null || !(p.getVehicle() instanceof SeatEntity seat) || !mc.options.keyUse.isDown()
+		BlockPos at = LimbSeat.cell(p);
+		if (at == null || mc.level == null || mc.screen != null || !mc.options.keyUse.isDown()
 				|| crewWheelsTurn(mc, p)) {
 			held = 0;
 			return;
@@ -77,8 +79,8 @@ public final class LimbTentacleClient {
 		if (++held != HOLD_TICKS || LimbTentacleOverlay.isOpen()) {
 			return;
 		}
-		seatShip = com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.shipAt(mc.level, seat.blockPosition()));
-		List<LimbBaseBlockEntity> ts = tentacles(mc.level, seat.blockPosition());
+		seatShip = com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.shipAt(mc.level, at));
+		List<LimbBaseBlockEntity> ts = tentacles(mc.level, at);
 		if (ts.isEmpty()) {
 			return;
 		}
@@ -103,7 +105,9 @@ public final class LimbTentacleClient {
 
 	/** The player sits on a Create seat (the wheel shuts when they get up). */
 	static boolean seated(Minecraft mc) {
-		return mc.player != null && mc.player.getVehicle() instanceof SeatEntity;
+		BlockPos at = LimbSeat.cell(mc.player);
+		return at != null && mc.level != null && seatShip >= 0
+				&& com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.shipAt(mc.level, at)) == seatShip;
 	}
 
 	/** The wheel on what the crosshair is on now. */

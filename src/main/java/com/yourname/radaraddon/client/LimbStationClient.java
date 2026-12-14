@@ -25,6 +25,14 @@ public final class LimbStationClient {
 	@Nullable
 	private static LimbStationStatePacket state;
 	private static long stateAt;
+	private static net.minecraft.client.multiplayer.ClientLevel source;
+	private static boolean fromSeat;
+
+	private static BlockPos driverSeat() {
+		var p = Minecraft.getInstance().player;
+		return p != null && p.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity
+				? com.yourname.radaraddon.limb.LimbSeat.cell(p) : null;
+	}
 	@Nullable
 	private static LimbAimHit aim;
 
@@ -32,6 +40,11 @@ public final class LimbStationClient {
 
 	/** The server's state (LimbStationStatePacket#handle, client thread). */
 	public static void accept(LimbStationStatePacket m) {
+		BlockPos at = driverSeat();
+		if (at != null && at.asLong() != m.station) return;
+		if (state == null || state.station != m.station || source != Minecraft.getInstance().level) aim = null;
+		source = Minecraft.getInstance().level;
+		fromSeat = at != null;
 		state = m;
 		stateAt = Util.getMillis();
 	}
@@ -56,13 +69,19 @@ public final class LimbStationClient {
 	/** The player wears a control helmet. */
 	public static boolean wearing() {
 		Minecraft mc = Minecraft.getInstance();
-		return mc.player != null && !LimbHelmetItem.worn(mc.player).isEmpty();
+		return driverSeat() != null ? state() != null : mc.player != null && !LimbHelmetItem.worn(mc.player).isEmpty();
 	}
 
 	/** The last state while fresh and the helmet is on (null: none). */
 	@Nullable
 	public static LimbStationStatePacket state() {
-		return wearing() && state != null && Util.getMillis() - stateAt <= LimbStationRules.FRESH_MS ? state : null;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null || source != mc.level || state == null || Util.getMillis() - stateAt > LimbStationRules.FRESH_MS) return null;
+		BlockPos at = driverSeat();
+		if (at != null) return fromSeat && at.asLong() == state.station ? state : null;
+		if (fromSeat || LimbHelmetItem.worn(mc.player).isEmpty()) return null;
+		BlockPos bound = LimbHelmetItem.station(LimbHelmetItem.worn(mc.player));
+		return state.status != LimbStationRules.OK || bound != null && bound.asLong() == state.station ? state : null;
 	}
 
 	/** The link's status now (no fresh state: the helmet's own view - unbound or no word from the server yet). */
@@ -109,8 +128,13 @@ public final class LimbStationClient {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
+		if (source != mc.level) {
+			state = null;
+			source = null;
+			view = null;
+		}
 		BlockPos st = station();
-		if (mc.player == null || mc.level == null || st == null) {
+		if (mc.player == null || mc.level == null || st == null || state.tasks.length == 0) {
 			aim = null;
 			return;
 		}

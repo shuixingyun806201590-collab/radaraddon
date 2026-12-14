@@ -31,7 +31,9 @@ public final class LimbHelmetHud {
 
 	@SubscribeEvent
 	public static void onCrosshair(RenderGuiOverlayEvent.Pre e) {
-		if (e.getOverlay() == VanillaGuiOverlay.CROSSHAIR.type() && LimbStationClient.linked() && !LimbTentacleOverlay.isOpen()) {
+		if (e.getOverlay() != VanillaGuiOverlay.CROSSHAIR.type()) return;
+		var snapshot = LimbStationClient.state();
+		if (snapshot != null && snapshot.status == LimbStationRules.OK && snapshot.tasks.length > 0 && !LimbTentacleOverlay.isOpen()) {
 			e.setCanceled(true);
 		}
 	}
@@ -70,7 +72,7 @@ public final class LimbHelmetHud {
 		HmdSymbology.drawHeadingTape(g, font, cx, 4, Math.min(220, w - 40), mc.player.getYRot(), s.heading, HmdSymbology.PHOS,
 				Component.translatable("message.radaraddon.limb_helmet.hud.hull").getString());
 		panel(g, font, s, 8, 28);
-		reticle(g, mc, font, cx, cy);
+		if (s.tasks.length > 0) reticle(g, mc, font, cx, cy);
 	}
 
 	/** The walker and its tentacles, top left. */

@@ -1,6 +1,6 @@
 package com.yourname.radaraddon.client;
 
-import com.simibubi.create.content.contraptions.actors.seat.SeatEntity;
+import com.yourname.radaraddon.limb.LimbSeat;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.limb.LimbDriveLogic;
 import com.yourname.radaraddon.limb.LimbDriveNetwork;
@@ -35,7 +35,8 @@ public final class LimbDriveClient {
 		}
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer p = mc.player;
-		int keys = p != null && mc.screen == null && p.getVehicle() instanceof SeatEntity seat && onShip(seat) ? keys(p.input, mc) : 0;
+		BlockPos at = LimbSeat.cell(p);
+		int keys = at != null && mc.screen == null && onShip(p, at) ? keys(p.input, mc) : 0;
 		since++;
 		if (mc.getConnection() == null) {
 			last = 0;   // not connected (kicked, left): nothing to send to; the server lets the keys go after its lease
@@ -61,8 +62,7 @@ public final class LimbDriveClient {
 	}
 
 	/** The seat is in a VS shipyard chunk (a ship's seat; false without VS). */
-	private static boolean onShip(SeatEntity seat) {
-		BlockPos at = seat.blockPosition();
+	private static boolean onShip(LocalPlayer seat, BlockPos at) {
 		return VS2ReflectionHelper.isOfficialShipyardChunk(seat.level(), at.getX() >> 4, at.getZ() >> 4);
 	}
 }
