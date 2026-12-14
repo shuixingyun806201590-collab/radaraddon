@@ -12,6 +12,13 @@ public class UploadTunerCheck {
         return used;
     }
     public static void main(String[] args) {
+        var spikes = new UploadTuner();
+        var lane = spikes.lane(65536);
+        for(int i=0;i<18;i++){
+            boolean fast=lane.choose();
+            lane.record(fast,65536,fast ? 11000 : i==2 || i==10 ? 9000000 : 10000);
+        }
+        assert spikes.selectedMask()!=0;
         var tuner = new UploadTuner();
         var small = tuner.lane(1024);
         var large = tuner.lane(5<<20);

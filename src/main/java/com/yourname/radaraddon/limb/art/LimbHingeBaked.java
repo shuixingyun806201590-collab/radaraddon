@@ -34,7 +34,7 @@ public final class LimbHingeBaked {
 	/** The face normal, once a quad. */
 	final float[] nrm;
 	final int quads;
-	private final LimbFaceRuns faces;
+	final LimbFaceRuns faces;
 
 	private LimbHingeBaked(List<LimbHingeQuad> qs, TextureAtlas atlas) {
 		quads = qs.size();

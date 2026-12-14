@@ -29,6 +29,15 @@ final class LimbFaceRuns {
         safeRadius2 = Math.pow(Math.sqrt(radius2)+0.25, 2);
     }
 
+    // Frobenius norm bounds the maximum stretch, including nonuniform VS transforms.
+    boolean visible(org.joml.Matrix4f clip, double[] m) {
+        double stretch2=0;
+        for(int i=0;i<12;i+=4)
+            stretch2+=m[i]*m[i]+m[i+1]*m[i+1]+m[i+2]*m[i+2];
+        float radius=(float)Math.sqrt(safeRadius2*stretch2);
+        return !Float.isFinite(radius) || clip.testSphere((float)m[12],(float)m[13],(float)m[14],radius);
+    }
+
     boolean outside(double x, double y, double z) {
         double r2 = x*x+y*y+z*z;
         return Double.isFinite(r2) && r2 > safeRadius2;

@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex combat-client 中型顶点流、关节提交和上传诊断。
 - Codex 侧坡稳定和机械肢伸缩，limb、CraneRigRenderer、limb_drive=10。
 - Codex [固定翼飞控](docs/ai/tasks/2026-12-15-flight.md) fb5ee240db69 含 881e0629f，craft_input=4。C1C82D14 已封装，海猴运行中未覆盖，实飞待验。
 - Codex [步行机与触手](docs/ai/tasks/2026-12-15-claw-route.md) fd3bc361e 已部署海猴 D9AAA473，含 ce861937b 与工业暂隐。limb_drive=9，实机待验。
