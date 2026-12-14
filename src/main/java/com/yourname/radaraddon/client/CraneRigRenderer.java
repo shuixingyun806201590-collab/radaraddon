@@ -179,7 +179,19 @@ public final class CraneRigRenderer {
 		Direction travel = Direction.from3DDataValue(child.cut);
 		Vec3 t = Vec3.atLowerCornerOf(travel.getNormal());
 		Vec3 face = VecHelper.getCenterOf(child.jointRel.subtract(row.pivotRel)).add(t.scale(0.5));
-		float[][] cells = TelescopicBoomMath.sleeves(child.maxSlide, extension);
+		drawSlide(part,child.maxSlide,extension,level,pt,m,nm,map,buffers,travel,t,face);
+	}
+
+	public static void limbSleeve(CranePartEntity part, Vec3 origin,float pt,PoseStack stack,MultiBufferSource buffers,
+			Direction travel,BlockPos tip,int sections,float extension) {
+		Vec3 t=Vec3.atLowerCornerOf(travel.getNormal());
+		drawSlide(part,sections,extension,part.level(),pt,stack.last().pose(),stack.last().normal(),
+				l->part.renderPoint(l,pt).subtract(origin),buffers,travel,t,Vec3.atCenterOf(tip).add(t.scale(0.5)));
+	}
+
+	private static void drawSlide(CranePartEntity part,int sections,float extension,Level level,float pt,
+			Matrix4f m,Matrix3f nm,UnaryOperator<Vec3> map,MultiBufferSource buffers,Direction travel,Vec3 t,Vec3 face) {
+		float[][] cells = TelescopicBoomMath.sleeves(sections, extension);
 		for (float[] c : cells) {
 			// RIG-8: half a pixel in from the outer sections - at 7 px the inner section's chords lay in the section model's
 			// chord faces (z-fighting along the whole boom; the same frame, so they never part)

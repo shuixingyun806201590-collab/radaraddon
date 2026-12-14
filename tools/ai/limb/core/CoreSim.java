@@ -17,6 +17,9 @@ public class CoreSim {
 		int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
 		int u = -bz - 12;
 		switch (terrain) {
+			case "reversebank": return -Math.max(-6,Math.min(6,Math.floorDiv(bx-2,3)));
+			case "bank": return Math.max(-6,Math.min(6,Math.floorDiv(bx-2,3)));
+			case "descent": return -Math.max(0,Math.min(9,(u+2)/3));
 			case "gap": return u==1 ? -8 : 0;
 			case "hill": {
 				if (u < 0) return 0;

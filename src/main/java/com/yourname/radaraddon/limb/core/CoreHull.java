@@ -285,6 +285,13 @@ public final class CoreHull {
 			lastTau[1] += r[j][2] * f[j][0] - r[j][0] * f[j][2];
 			lastTau[2] += r[j][0] * f[j][1] - r[j][1] * f[j][0];
 		}
+		// A diagonal pair cannot supply the requested moment around its contact line.
+		// Limit the missing moment to the ankle couple available under load.
+		if (k>=2 && t.mode==CoreTargets.NORMAL && t.crossSlope && ut[1]<0.998) {
+			double bound=mg*Math.min(1.0,lever*0.35);
+			for (int axis=0;axis<3;axis++)
+				airTau[axis]=Math.max(-bound,Math.min(bound,tau[axis]-lastTau[axis]));
+		}
 		return k;
 	}
 

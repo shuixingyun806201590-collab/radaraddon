@@ -98,6 +98,66 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 
 	private final List<UUID> parts = new ArrayList<>();
 	private int[][] hinges = new int[0][];
+	public final LimbSlide slide=new LimbSlide();
+	private long slideScan=Long.MIN_VALUE;
+	private void resetSlide() {
+		slide.mm=slide.previous=slide.sections=0;
+		slide.segment=-1;
+		slideScan=Long.MIN_VALUE;
+	}
+
+	// Read the actual captured blocks. The outer tube ends immediately before the next joint.
+	void discoverSlide() {
+		if (level==null || hinges.length<2 || slideScan>level.getGameTime()) return;
+		slideScan=level.getGameTime()+40;
+		var partsNow=boundParts();
+		int f=facing().get2DDataValue();
+		for (int i=0;i+1<hinges.length && i<partsNow.size();i++) {
+			var part=partsNow.get(i);
+			if (part==null || part.getContraption()==null) return;
+			var blocks=part.getContraption().getBlocks();
+			int[] origin=LimbKinematics.anchorCell(f,hinges[i]);
+			int[] child=LimbKinematics.anchorCell(f,hinges[i+1]);
+			BlockPos end=new BlockPos(child[0]-origin[0],child[1]-origin[1],child[2]-origin[2])
+					.relative(facing().getOpposite(),(hinges[i+1][3]-1)/2+1);
+			int count=0;
+			while (count<com.yourname.radaraddon.crane.TelescopicBoomMath.MAX_SECTIONS) {
+				var info=blocks.get(end.relative(facing().getOpposite(),count));
+				if (info==null || com.yourname.radaraddon.crane.TelescopicBoomBlock.facingOf(info.state())!=facing()) break;
+				count++;
+			}
+			if (count>0) {
+				if (slide.segment!=i || slide.sections!=count) resetSlide();
+				slide.segment=i; slide.sections=count;
+				slideScan=level.getGameTime()+40;
+				return;
+			}
+		}
+		if (slide.sections>0) resetSlide();
+	}
+	public BlockPos slideEnd() {
+		int f=facing().get2DDataValue(), i=slide.segment;
+		int[] a=LimbKinematics.anchorCell(f,hinges[i]), b=LimbKinematics.anchorCell(f,hinges[i+1]);
+		return new BlockPos(b[0]-a[0],b[1]-a[1],b[2]-a[2]).relative(facing().getOpposite(),(hinges[i+1][3]-1)/2+1);
+	}
+
+	void adjustSlide(double wanted) {
+		slide.previous=slide.mm;
+		int next=slide.approach(wanted);
+		if (next==slide.mm || servo==null) return;
+		slide.mm=next;
+		int f=facing().get2DDataValue();
+		int[][] h=slide.geometry(hinges);
+		Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,worldPosition);
+		// A slide must not move a downstream link through a wall even when its angles are unchanged.
+		var movingParts=boundParts();
+		if (LimbTentacleClearance.buried(level,ship,worldPosition,f,h,servo.values(),movingParts)) {
+			slide.mm=slide.previous;
+			if (next<slide.previous && LimbTentacleClearance.buried(level,ship,worldPosition,f,slide.geometry(hinges),servo.values(),movingParts))
+				slide.mm=next; // permit escape from an existing overlap
+		}
+	}
+
 	private boolean assembled;
 	/** LIMB-4: the leg's damage state ({@link LimbDamage#NBT}, add-only; the art / damage session's class). */
 	private final LimbDamage damage = new LimbDamage();
@@ -388,7 +448,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		for (int i = 0; i < h.length; i++) {
 			h[i] = hinges[i].clone();
 		}
-		return h;
+		return slide.geometry(h);
 	}
 
 	/** LIMB-7b: the foot cell found at assembly (null: none - not a leg). */
@@ -576,7 +636,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	@Nullable
 	private double[][] currentPose() {
 		CraneRigServo s = servo;
-		return s == null || s.size() != 2 * hinges.length ? null : LimbKinematics.solve(facing().get2DDataValue(), hinges, s.values());
+		return s == null || s.size() != 2 * hinges.length ? null : LimbKinematics.solve(facing().get2DDataValue(), slide.geometry(hinges), s.values());
 	}
 
 	private Map<UUID, CranePartEntity> boundNow() {
@@ -646,6 +706,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 				glue.addAll(o.glue);
 				parts.clear();
 				parts.addAll(o.parts);
+				resetSlide();
 				hinges = o.hinges.clone();
 				foot = o.foot == null ? null : o.foot.clone();
 				claw = o.claw;   // LIMB-10
@@ -669,6 +730,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		out = new boolean[0];
 		glue.clear();
 		parts.clear();
+		resetSlide();
 		hinges = new int[0][];
 		assembled = false;
 		servo = null;
@@ -1453,11 +1515,11 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		if (claw && core && !coreContact && !anyOut()) {
 			// LIMB-14: a tentacle's segments stop against solid blocks - the world's, its own hull's (both sides alike)
-			LimbTentacleClearance.keep(level, worldPosition, facing().get2DDataValue(), hinges, s, boundParts(), smooth);
+			LimbTentacleClearance.keep(level, worldPosition, facing().get2DDataValue(), slide.geometry(hinges), s, boundParts(), smooth);
 		} else if (claw && !client) {
 			LimbTentacleClearance.idle(worldPosition);   // not tried this tick: nothing held back (no stale count for the detour)
 		}
-		double[][] pose = LimbKinematics.solve(facing().get2DDataValue(), hinges, s.values());
+		double[][] pose = LimbKinematics.solve(facing().get2DDataValue(), slide.geometry(hinges), s.values());
 		if (!client && level.getGameTime() % LimbPartChunks.EVERY == 0L) {
 			// LB-2: the chunks the parts stand in load with the base (on a ship VS loads only the ship chunks with blocks)
 			LimbPartChunks.keep((ServerLevel) level, worldPosition, pose, LimbKinematics.rest(facing().get2DDataValue(), hinges));

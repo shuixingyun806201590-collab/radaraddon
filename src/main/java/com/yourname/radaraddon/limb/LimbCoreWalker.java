@@ -147,6 +147,27 @@ public final class LimbCoreWalker {
 		CoreHull hull = ind == null ? null : ind.coreHull(all.size());
 		double t = level.getGameTime() / 20.0;
 		if (pilot != null) pilot.step(this,level,shipObj,s,ground);
+		for (int i=0;i<all.size();i++) {
+			var b=all.get(i);
+			b.discoverSlide();
+			if (b.slide.sections==0 || lost[i]) continue;
+			var old=plan.legs[i];
+			double[] hip=s.toWorld(old.hip);
+			double[] pad=plan.anchor[i]!=null && plan.mode[i]==CoreTargets.FOOT_PLANTED ? plan.anchor[i] : s.toWorld(plan.home(i));
+			double floor=ground.top((int)Math.floor(pad[0]),(int)Math.floor(pad[2]));
+			double rest=old.length-b.slide.extension();
+			double wanted=0;
+			if (Double.isFinite(floor) && !plan.lying()) {
+				double vertical=hip[1]-floor-old.footR;
+				double distance=Math.hypot(vertical,Math.hypot(hip[0]-pad[0],hip[2]-pad[2]));
+				wanted=LimbSlide.legTravel(vertical,old.standH,distance,rest,b.slide.extension());
+			}
+			b.adjustSlide(wanted);
+			if (b.slide.previous!=b.slide.mm) {
+				BlockPos p=b.getBlockPos();
+				plan.legs[i]=new CoreLeg(new double[]{p.getX(),p.getY(),p.getZ()},b.facing().get2DDataValue(),b.hinges(),b.footCell(),false);
+			}
+		}
 		CoreTargets tg = plan.tick(t, s, cmd, ground, hull);
 		cmd.jump = false;
 		cmd.lie = false;

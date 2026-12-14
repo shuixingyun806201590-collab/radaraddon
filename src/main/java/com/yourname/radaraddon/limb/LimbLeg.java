@@ -250,7 +250,8 @@ public final class LimbLeg {
 		}
 		double[] f = LimbKinematics.forward(facing2d), s = LimbKinematics.right(facing2d);
 		double[] p0 = LimbKinematics.pivot(facing2d, hinges[0]), p1 = LimbKinematics.pivot(facing2d, hinges[1]);
-		double[] ft = {0.5 + f[0] * footCell[0] + s[0] * footCell[1], 0.5 + footCell[2], 0.5 + f[2] * footCell[0] + s[2] * footCell[1]};
+		double end=footCell[0]+LimbKinematics.offset(hinges[hinges.length-1]);
+		double[] ft = {0.5 + f[0] * end + s[0] * footCell[1], 0.5 + footCell[2], 0.5 + f[2] * end + s[2] * footCell[1]};
 		double x1 = along(f, p0, p1), y1 = p1[1] - p0[1];
 		double l1 = Math.hypot(x1, y1);
 		if (hinges.length >= 3) {

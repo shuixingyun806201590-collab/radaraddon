@@ -95,7 +95,7 @@ public final class LimbTentacleClearance {
 			}
 			return 0;
 		}
-		List<List<double[]>> cells = cells(parts, PAD);
+		List<List<double[]>> cells = cells(parts, PAD, facing2d, hinges);
 		Object ship = VsPhysics.shipAt(level, base);
 		double[][] before = LimbKinematics.solve(facing2d, hinges, old);
 		int m = Math.min(cells.size(), before.length);   // LIMB-14c: the claw's segment too (its claw block at the centre)
@@ -233,7 +233,7 @@ public final class LimbTentacleClearance {
 	 * Each part's points tried, as offsets from the part's pivot cell: every block's centre and {@code off} out along its
 	 * axes; a claw block's centre only (LIMB-14c).
 	 */
-	private static List<List<double[]>> cells(List<CranePartEntity> parts, double[][] off) {
+	private static List<List<double[]>> cells(List<CranePartEntity> parts, double[][] off, int facing, int[][] hinges) {
 		List<List<double[]>> out = new ArrayList<>(parts.size());
 		for (CranePartEntity e : parts) {
 			List<double[]> list = new ArrayList<>();
@@ -243,6 +243,20 @@ public final class LimbTentacleClearance {
 					double[][] d = b.getValue().state().getBlock() instanceof LimbClawBlock ? CENTRE : off;
 					for (double[] o : d) {
 						list.add(new double[] {b.getKey().getX() + o[0], b.getKey().getY() + o[1], b.getKey().getZ() + o[2]});
+					}
+				}
+			}
+			int j=out.size();
+			if (j+1<hinges.length) {
+				double slide=LimbKinematics.offset(hinges[j+1])-LimbKinematics.offset(hinges[j]);
+				if (slide>0) {
+					int[] start=LimbKinematics.anchorCell(facing,hinges[j]), end=LimbKinematics.anchorCell(facing,hinges[j+1]);
+					double[] dir=LimbKinematics.forward(facing);
+					int steps=(int)Math.ceil(slide*2);
+					for (int i=0;i<steps;i++) {
+						double along=slide*(i+0.5)/steps-0.5-(hinges[j+1][3]-1)/2;
+						for (double[] delta:off) list.add(new double[]{end[0]-start[0]+dir[0]*along+delta[0],
+								end[1]-start[1]+delta[1],end[2]-start[2]+dir[2]*along+delta[2]});
 					}
 				}
 			}
@@ -260,7 +274,7 @@ public final class LimbTentacleClearance {
 		if (parts.isEmpty() || hinges.length == 0) {
 			return false;
 		}
-		List<List<double[]>> cells = cells(parts, CENTRE);
+		List<List<double[]>> cells = cells(parts, CENTRE, facing2d, hinges);
 		double[][] pose = LimbKinematics.solve(facing2d, hinges, values);
 		LimbTentacleDepth dp = new LimbTentacleDepth(solidFor(level, ship, base));
 		for (int k = 0; k < Math.min(cells.size(), pose.length); k++) {
@@ -286,7 +300,7 @@ public final class LimbTentacleClearance {
 		if (parts.isEmpty() || hinges.length == 0) {
 			return null;
 		}
-		List<List<double[]>> cells = cells(parts, OFF_IK);
+		List<List<double[]>> cells = cells(parts, OFF_IK, facing2d, hinges);
 		double[][][] out = new double[Math.min(cells.size(), hinges.length)][][];
 		for (int k = 0; k < out.length; k++) {
 			// a part's block at contraption cell c rests at its anchor cell + 0.5 + c (LimbKinematics#solve / #carry)
@@ -295,7 +309,9 @@ public final class LimbTentacleClearance {
 			out[k] = new double[l.size()][];
 			for (int i = 0; i < l.size(); i++) {
 				double[] c = l.get(i);
-				out[k][i] = new double[] {a[0] + 0.5 + c[0], a[1] + 0.5 + c[1], a[2] + 0.5 + c[2]};
+				double extension=LimbKinematics.offset(hinges[k]);
+				double[] f=extension==0?null:LimbKinematics.forward(facing2d);
+				out[k][i] = new double[] {a[0] + 0.5 + c[0]+(f==null?0:f[0]*extension), a[1] + 0.5 + c[1], a[2] + 0.5 + c[2]+(f==null?0:f[2]*extension)};
 			}
 		}
 		return out;

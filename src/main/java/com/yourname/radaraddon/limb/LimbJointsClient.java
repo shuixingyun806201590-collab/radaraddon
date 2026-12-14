@@ -24,6 +24,14 @@ public final class LimbJointsClient {
 		for (int i = 0; i < m.bases.length; i++) {
 			BlockEntity be = level.getBlockEntity(BlockPos.of(m.bases[i]));
 			if (be instanceof LimbBaseBlockEntity base) {
+				int code=m.slides[i], seg=code>>>20, sections=(code>>>15)&31;
+				if (sections<=16 && (sections==0 || seg+1<base.jointCount())) {
+					var slide=base.slide;
+					slide.previous=slide.mm;
+					slide.mm=Math.min(code&32767,sections*1000);
+					slide.segment=sections==0?-1:seg;
+					slide.sections=sections;
+				}
 				float[] r = m.rows[i];
 				double[] t = new double[r.length];
 				for (int j = 0; j < r.length; j++) {

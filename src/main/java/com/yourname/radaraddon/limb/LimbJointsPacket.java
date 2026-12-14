@@ -35,6 +35,7 @@ public final class LimbJointsPacket {
 	 * never sets it (every task is held off blocks, no arm let through); a client still honours it.
 	 */
 	public final byte[] flags;
+	public final int[] slides;
 	public static final int CONTACT = 1;
 
 	public LimbJointsPacket(long[] bases, float[][] rows, float[] claws, byte[] held, float[] speeds, byte[] flags) {
@@ -44,6 +45,7 @@ public final class LimbJointsPacket {
 		this.held = held;
 		this.speeds = speeds;
 		this.flags = flags;
+		slides=new int[bases.length];
 	}
 
 	/** Server: the angles of the legs at {@code bases} to whoever tracks the chunk of {@code at}. */
@@ -78,7 +80,13 @@ public final class LimbJointsPacket {
 			sp[i] = speeds != null && i < speeds.length ? speeds[i] : Float.NaN;
 			fl[i] = flags != null && i < flags.length ? flags[i] : 0;
 		}
-		LimbDriveNetwork.CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() -> level.getChunkAt(at)), new LimbJointsPacket(b, rows, c, hd, sp, fl));
+		var packet=new LimbJointsPacket(b,rows,c,hd,sp,fl);
+		for (int i=0;i<n;i++) {
+			BlockPos pos=BlockPos.of(b[i]);
+			if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof LimbBaseBlockEntity be && be.slide.sections>0)
+				packet.slides[i]=(be.slide.segment<<20)|(be.slide.sections<<15)|be.slide.mm;
+		}
+		LimbDriveNetwork.CHANNEL.send(PacketDistributor.TRACKING_CHUNK.with(() -> level.getChunkAt(at)), packet);
 	}
 
 	public static void encode(LimbJointsPacket m, FriendlyByteBuf buf) {
@@ -93,6 +101,7 @@ public final class LimbJointsPacket {
 			buf.writeByte(m.held[i]);
 			buf.writeFloat(m.speeds[i]);
 			buf.writeByte(m.flags[i]);
+			buf.writeVarInt(m.slides[i]);
 		}
 	}
 
@@ -107,6 +116,7 @@ public final class LimbJointsPacket {
 		byte[] held = new byte[n];
 		float[] speeds = new float[n];
 		byte[] flags = new byte[n];
+		var packet=new LimbJointsPacket(bases,rows,claws,held,speeds,flags);
 		for (int i = 0; i < n; i++) {
 			bases[i] = buf.readLong();
 			int m = buf.readVarInt();
@@ -121,8 +131,9 @@ public final class LimbJointsPacket {
 			held[i] = buf.readByte();
 			speeds[i] = buf.readFloat();
 			flags[i] = buf.readByte();
+			packet.slides[i]=buf.readVarInt();
 		}
-		return new LimbJointsPacket(bases, rows, claws, held, speeds, flags);
+		return packet;
 	}
 
 	public static void handle(LimbJointsPacket m, Supplier<NetworkEvent.Context> ctx) {

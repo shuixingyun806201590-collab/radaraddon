@@ -85,16 +85,24 @@ public final class LimbKinematics {
 	}
 
 	/** Rest pivot of a hinge relative to the base block's corner. */
+	public static double offset(int[] row) {
+		return row.length>5 ? row[5]*0.001 : 0;
+	}
+
 	public static double[] pivot(int facing2d, int[] hinge) {
+		return pivot(facing2d,hinge,offset(hinge));
+	}
+
+	private static double[] pivot(int facing2d, int[] hinge,double slide) {
 		double[] f = forward(facing2d), s = right(facing2d);
 		double half = (hinge[3] - 1) / 2.0;
-		double k = hinge[0] + half, a = hinge[1] + half, b = hinge[2] + half;
+		double k = hinge[0] + half + slide, a = hinge[1] + half, b = hinge[2] + half;
 		return new double[] {0.5 + f[0] * k + s[0] * a, 0.5 + b, 0.5 + f[2] * k + s[2] * a};
 	}
 
 	/** The part's anchor block relative to the base block (its centre is the pivot, or half a cell below on each axis). */
 	public static int[] anchorCell(int facing2d, int[] hinge) {
-		double[] p = pivot(facing2d, hinge);
+		double[] p = pivot(facing2d, hinge,0);
 		return new int[] {(int) Math.floor(p[0] - 0.5 + 1.0e-9), (int) Math.floor(p[1] - 0.5 + 1.0e-9), (int) Math.floor(p[2] - 0.5 + 1.0e-9)};
 	}
 
@@ -127,7 +135,9 @@ public final class LimbKinematics {
 			q = CraneRigMath.normalize(CraneRigMath.mul(q, CraneRigMath.mul(CraneRigMath.axisAngle(0.0, 1.0, 0.0, -yaw),
 					CraneRigMath.axisAngle(s[0], s[1], s[2], pitch))));
 			int[] a = anchorCell(facing2d, hinges[j]);
-			double[] o = CraneRigMath.rotate(q, a[0] + 0.5 - p[0], a[1] + 0.5 - p[1], a[2] + 0.5 - p[2]);
+			// Move the pivot in the parent's frame; the child's anchor remains fixed relative to its own pivot.
+			double[] original=offset(hinges[j])==0?p:pivot(facing2d,hinges[j],0);
+			double[] o = CraneRigMath.rotate(q, a[0] + 0.5 - original[0], a[1] + 0.5 - original[1], a[2] + 0.5 - original[2]);
 			out[j] = new double[] {w[0] - 0.5 + o[0], w[1] - 0.5 + o[1], w[2] - 0.5 + o[2], q[0], q[1], q[2], q[3]};
 		}
 		return out;

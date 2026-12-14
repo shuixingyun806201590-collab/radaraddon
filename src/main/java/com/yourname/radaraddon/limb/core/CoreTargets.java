@@ -14,6 +14,7 @@ public final class CoreTargets {
 	public static final int FOOT_SWING = 0, FOOT_PLANTED = 1, FOOT_READY = 2, FOOT_LOST = 3;
 
 	public final int mode;
+	public boolean crossSlope;
 	public final double yRef, vTakeoff, yLandMin, wyT;
 	public final double[] upT, vT;
 	public final int[] foot;

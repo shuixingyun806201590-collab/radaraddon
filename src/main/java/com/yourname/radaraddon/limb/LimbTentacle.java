@@ -526,6 +526,7 @@ public final class LimbTentacle {
 	/** One server tick (LimbBaseBlockEntity#tick, before the joints follow): the task, solve, drive, tell the clients. */
 	void tick(ServerLevel level, LimbBaseBlockEntity be, CraneRigServo s) {
 		lastActive = level.getGameTime();
+		be.discoverSlide();
 		int[][] h = be.hinges();
 		int[] cell = be.footCell();
 		if (h.length == 0 || cell == null) {
@@ -535,10 +536,23 @@ public final class LimbTentacle {
 		BlockPos pos = be.getBlockPos();
 		int f2 = be.facing().get2DDataValue();
 		double[] gripRest = LimbTentacleIK.gripRest(f2, cell);
-		if (!Double.isFinite(reach)) {
-			reach = reachOf(f2, h, gripRest);
-		}
 		Object ship = VsPhysics.shipAt(level, pos);
+		if (be.slide.sections>0) {
+			double[] f=LimbKinematics.forward(f2);
+			double before=be.slide.extension();
+			gripRest[0]+=f[0]*before; gripRest[2]+=f[2]*before;
+			double length=reachOf(f2,h,gripRest)-before;
+			reach=length+be.slide.sections;
+			Vec3 root=toWorld(ship,pos,LimbKinematics.pivot(f2,h[0]));
+			Vec3 dest=target;
+			if (task==TASK_GRAB && grabId!=null && level.getEntity(grabId)!=null) dest=level.getEntity(grabId).getBoundingBox().getCenter();
+			if (task==TASK_SHIPGRAB && shipLocal!=null && targetShipNow(level)!=null)
+				dest=VsPhysics.pointToWorld(targetShipNow(level),shipLocal,false);
+			be.adjustSlide(root!=null && dest!=null && mode==AIM ? root.distanceTo(dest)/0.92-length : 0);
+			h=be.hinges();
+			gripRest[0]+=f[0]*(be.slide.extension()-before);
+			gripRest[2]+=f[2]*(be.slide.extension()-before);
+		} else reach = reachOf(f2,h,gripRest);
 		long now = level.getGameTime();
 		set = LimbStation.settings(VsPhysics.shipId(ship), now);   // LIMB-11: the ship's station (swing, attack, stand-by pose)
 		claw += Math.max(-CLAW_STEP, Math.min(CLAW_STEP, clawWant - claw));

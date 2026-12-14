@@ -440,7 +440,9 @@ public final class CorePlanner {
 		double head = s.yawOf(dirB);
 		headRef = Double.isFinite(headRef) ? headRef - wCmd * dt : head;
 		headErr = wrap(headRef - head);
-		if (Math.abs(headErr) > 0.5) {
+		if (lgF==null && surfN[1]>0.9 && jump==JUMP_NONE && !lying && Math.abs(headErr)>0.5) {
+			headErr=Math.copySign(0.5,headErr);
+		} else if (Math.abs(headErr) > 0.5) {
 			headRef = head;   // knocked far round: hold the new heading, do not swing back
 			headErr = 0.0;
 		}
@@ -454,6 +456,10 @@ public final class CorePlanner {
 		// poses for the bench / renderers
 		for (int i = 0; i < n; i++) {
 			double[] fw = footWorld(i, now, s);
+			if (fw!=null && lgF==null && surfN[1]>0.9 && jump==JUMP_NONE && !lying) {
+				double y=g.top((int)Math.floor(fw[0]),(int)Math.floor(fw[2]));
+				if (Double.isFinite(y)) fw[1]=Math.max(fw[1],y+legs[i].footR);
+			}
 			poses[i] = fw == null ? null : legs[i].solve(s.toBody(fw));
 		}
 		return targets(s, g);
@@ -522,7 +528,9 @@ public final class CorePlanner {
 					&& lgF == null && surfN[1] > 0.9) {
 				double[] foot = anchor[i];
 				double floor = g.top((int)Math.floor(foot[0]), (int)Math.floor(foot[2]));
-				if (!Double.isFinite(floor) || floor < foot[1] - legs[i].footR - 0.2) {
+				if (Double.isFinite(floor) && floor+legs[i].footR>foot[1]+0.02) {
+					anchor[i]=snap(foot[0],foot[2],g,legs[i].footR);
+				} else if (!Double.isFinite(floor) || floor < foot[1] - legs[i].footR - 0.2) {
 					mode[i] = CoreTargets.FOOT_READY;
 					readyB[i] = s.toBody(foot);
 					ground[i] = Double.NaN;
@@ -1439,6 +1447,7 @@ public final class CorePlanner {
 			surfHead = null;
 		}
 		CoreTargets out = new CoreTargets(m, yRef, up, vT, -wCmd + K_HEAD * headErr, vTakeoff, landMin, foot, anc, hips, reach, ready, gr, tol, liftAt, readyAt);
+		out.crossSlope=Math.abs(a*duz-b*dux)>0.1;
 		out.normal = new double[n][];
 		out.surf = new double[n][];
 		for (int i = 0; i < n; i++) {
