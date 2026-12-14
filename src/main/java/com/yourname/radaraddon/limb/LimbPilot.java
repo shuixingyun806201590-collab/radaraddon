@@ -70,6 +70,7 @@ final class LimbPilot {
 			return;
 		}
 		w.cmdTick = now;
+		w.cmd.brake = false;
 		if (escort && p.isPassenger()) { w.cmd.speed=w.cmd.turn=0; return; }
 		Vec3 dest = escort ? p.position() : goal;
 		double dx = dest.x-s.p[0], dz = dest.z-s.p[2], dist = Math.hypot(dx,dz);

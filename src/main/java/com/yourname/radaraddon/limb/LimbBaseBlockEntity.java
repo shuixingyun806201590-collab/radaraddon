@@ -101,8 +101,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	public final LimbSlide slide=new LimbSlide();
 	private long slideScan=Long.MIN_VALUE;
 	private void resetSlide() {
-		slide.mm=slide.previous=slide.sections=0;
-		slide.segment=-1;
+		slide.configure(new byte[0]);
 		slideScan=Long.MIN_VALUE;
 	}
 
@@ -111,32 +110,25 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		if (level==null || hinges.length<2 || slideScan>level.getGameTime()) return;
 		slideScan=level.getGameTime()+40;
 		var partsNow=boundParts();
-		int f=facing().get2DDataValue();
+		byte[] counts=new byte[hinges.length-1];
+		if (partsNow.size()<counts.length) return;
 		for (int i=0;i+1<hinges.length && i<partsNow.size();i++) {
 			var part=partsNow.get(i);
 			if (part==null || part.getContraption()==null) return;
 			var blocks=part.getContraption().getBlocks();
-			int[] origin=LimbKinematics.anchorCell(f,hinges[i]);
-			int[] child=LimbKinematics.anchorCell(f,hinges[i+1]);
-			BlockPos end=new BlockPos(child[0]-origin[0],child[1]-origin[1],child[2]-origin[2])
-					.relative(facing().getOpposite(),(hinges[i+1][3]-1)/2+1);
+			BlockPos end=slideEnd(i);
 			int count=0;
 			while (count<com.yourname.radaraddon.crane.TelescopicBoomMath.MAX_SECTIONS) {
 				var info=blocks.get(end.relative(facing().getOpposite(),count));
 				if (info==null || com.yourname.radaraddon.crane.TelescopicBoomBlock.facingOf(info.state())!=facing()) break;
 				count++;
 			}
-			if (count>0) {
-				if (slide.segment!=i || slide.sections!=count) resetSlide();
-				slide.segment=i; slide.sections=count;
-				slideScan=level.getGameTime()+40;
-				return;
-			}
+			counts[i]=(byte)count;
 		}
-		if (slide.sections>0) resetSlide();
+		slide.configure(counts);
 	}
-	public BlockPos slideEnd() {
-		int f=facing().get2DDataValue(), i=slide.segment;
+	public BlockPos slideEnd(int i) {
+		int f=facing().get2DDataValue();
 		int[] a=LimbKinematics.anchorCell(f,hinges[i]), b=LimbKinematics.anchorCell(f,hinges[i+1]);
 		return new BlockPos(b[0]-a[0],b[1]-a[1],b[2]-a[2]).relative(facing().getOpposite(),(hinges[i+1][3]-1)/2+1);
 	}

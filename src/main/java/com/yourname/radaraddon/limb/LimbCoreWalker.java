@@ -40,6 +40,8 @@ public final class LimbCoreWalker {
 	private int[] joints = new int[0];
 	boolean unsupported;
 	private long retryAt;
+	private long nextSlipReport;
+	private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
 	private int retries;
 	private boolean[] lost = new boolean[0];
 	@Nullable
@@ -169,6 +171,16 @@ public final class LimbCoreWalker {
 			}
 		}
 		CoreTargets tg = plan.tick(t, s, cmd, ground, hull);
+		if (hull!=null && tg.mode==CoreTargets.NORMAL && level.getGameTime()>=nextSlipReport) {
+			double miss=0;
+			for (CorePose pose:plan.poses) if (pose!=null) miss=Math.max(miss,pose.miss);
+			if (s.tilt()>31 || miss>1.5 || (hull.lastUsed<2 && Math.hypot(s.v[0],s.v[2])>1)) {
+				nextSlipReport=level.getGameTime()+40;
+				LOG.info("[limb-slip] ship={} tick={} tilt={} support={} modes={} reach={} speed={} brake={} turn={} velocity={} omega={} miss={}",
+						ship,level.getGameTime(),s.tilt(),hull.lastUsed,Arrays.toString(tg.foot),Arrays.toString(tg.reach),
+						cmd.speed,tg.brakeAccel,cmd.turn,Arrays.toString(s.v),Arrays.toString(s.w),miss);
+			}
+		}
 		cmd.jump = false;
 		cmd.lie = false;
 		last = tg;

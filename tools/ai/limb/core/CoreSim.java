@@ -17,6 +17,7 @@ public class CoreSim {
 		int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
 		int u = -bz - 12;
 		switch (terrain) {
+			case "diagonal": return Math.max(-6,Math.min(6,Math.floorDiv(bx-2,3))) + Math.floor(2*Math.sin(u*0.16));
 			case "reversebank": return -Math.max(-6,Math.min(6,Math.floorDiv(bx-2,3)));
 			case "bank": return Math.max(-6,Math.min(6,Math.floorDiv(bx-2,3)));
 			case "descent": return -Math.max(0,Math.min(9,(u+2)/3));
@@ -146,6 +147,11 @@ public class CoreSim {
 				f2 = new int[] {2, 2, 0, 0};
 			}
 		}
+		if (layout.equals("longside")) {
+			f2 = new int[] {1,3,1,3};
+			hinges = new int[][] {{1,0,0,1},{4,0,0,1},{7,0,0,1}};
+			footCell = new int[] {10,0,0};
+		}
 		int n = bases.length;
 		CoreLeg[] legs = new CoreLeg[n];
 		for (int i = 0; i < n; i++) {
@@ -204,6 +210,7 @@ public class CoreSim {
 			double t = step * DT;
 			// ---- server tick ------------------------------------------------------------------------------------------
 			if (step % 3 == 0) {
+				cmd.brake = Boolean.getBoolean("brake") && t>=stopAt;
 				cmd.speed = t >= 1.0 && (Double.isNaN(stopAt) || t < stopAt) ? speed : 0.0;
 				cmd.turn = t >= turnAt && (Double.isNaN(stopAt) || t < stopAt) ? turn : spin != 0 && t >= 1.0 ? spin : 0.0;
 				cmd.jump = Double.isFinite(jumpAt) && t >= jumpAt && t < jumpAt + 0.2;

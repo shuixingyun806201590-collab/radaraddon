@@ -24,13 +24,12 @@ public final class LimbJointsClient {
 		for (int i = 0; i < m.bases.length; i++) {
 			BlockEntity be = level.getBlockEntity(BlockPos.of(m.bases[i]));
 			if (be instanceof LimbBaseBlockEntity base) {
-				int code=m.slides[i], seg=code>>>20, sections=(code>>>15)&31;
-				if (sections<=16 && (sections==0 || seg+1<base.jointCount())) {
+				byte[] counts=m.groups[i];
+				if (counts.length==0 || counts.length+1==base.jointCount()) {
 					var slide=base.slide;
+					slide.configure(counts);
 					slide.previous=slide.mm;
-					slide.mm=Math.min(code&32767,sections*1000);
-					slide.segment=sections==0?-1:seg;
-					slide.sections=sections;
+					slide.mm=Math.max(0,Math.min(m.slides[i],slide.sections*1000));
 				}
 				float[] r = m.rows[i];
 				double[] t = new double[r.length];

@@ -55,7 +55,7 @@ public final class LimbDriveClient {
 	static int keys(Input in, Minecraft mc) {
 		int k = 0;
 		if (in != null) {
-			k |= in.forwardImpulse > 0.0F ? LimbDriveLogic.W : in.forwardImpulse < 0.0F ? LimbDriveLogic.S : 0;
+			k |= in.up && in.down ? LimbDriveLogic.W | LimbDriveLogic.S : in.forwardImpulse > 0.0F ? LimbDriveLogic.W : in.forwardImpulse < 0.0F ? LimbDriveLogic.S : 0;
 			k |= in.leftImpulse > 0.0F ? LimbDriveLogic.A : in.leftImpulse < 0.0F ? LimbDriveLogic.D : 0;
 			k |= in.jumping ? LimbDriveLogic.JUMP : 0;
 		}

@@ -3,10 +3,11 @@ public class SlideTest {
 	public static void main(String[] args) {
 		if (LimbSlide.legTravel(3,4,5,7,0)!=0 || LimbSlide.legTravel(5,4,6,7,0)<0.5) throw new AssertionError("terrain");
 		int count=0;
-		for (int f=0;f<4;f++) for (int joint=0;joint<2;joint++) for (int mm:new int[]{100,750,1750,2000}) {
-			LimbSlide slide=new LimbSlide();slide.sections=2;slide.segment=joint;slide.mm=mm;
+		for (int f=0;f<4;f++) for (int joint=0;joint<3;joint++) for (int mm:new int[]{100,750,1750,2000}) {
+			LimbSlide slide=new LimbSlide();slide.configure(joint==0?new byte[]{2,0}:joint==1?new byte[]{0,2}:new byte[]{1,1});slide.mm=mm;
 			int[][] h={{1,0,0,1},{4,0,0,1},{7,0,0,1}};
 			int[][] ext=slide.geometry(h);
+			if(joint==2 && (ext[1][5]!=mm/2 || ext[2][5]!=mm)) throw new AssertionError("cumulative");
 			int[] foot={10,0,0};
 			double[] q={34,13,-40,0,20,0};
 			double[] tip=LimbTentacleIK.gripRest(f,foot), axis=LimbKinematics.forward(f);
