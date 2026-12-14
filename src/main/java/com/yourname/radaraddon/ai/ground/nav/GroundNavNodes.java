@@ -44,23 +44,23 @@ final class GroundNavNodes {
 		return (int) k;
 	}
 
-	/** Index of the node for key, or -1. */
-	int find(long key) {
+	/** Index of the node, or the complemented free slot until the next insertion. */
+	int probe(long key) {
 		int i = hash(key) & mask;
 		while (table[i] >= 0) {
 			if (keys[table[i]] == key) return table[i];
 			i = (i + 1) & mask;
 		}
-		return -1;
+		return ~i;
 	}
 
 	/** Index of the node for key, inserting it (cost +inf, no parent) when absent. */
 	int get(long key, int x, int z) {
-		int i = hash(key) & mask;
-		while (table[i] >= 0) {
-			if (keys[table[i]] == key) return table[i];
-			i = (i + 1) & mask;
-		}
+		int found = probe(key);
+		return found >= 0 ? found : insert(key, x, z, found);
+	}
+
+	int insert(long key, int x, int z, int probe) {
 		if (size == keys.length) grow();
 		int n = size++;
 		keys[n] = key;
@@ -70,9 +70,7 @@ final class GroundNavNodes {
 		g[n] = Double.POSITIVE_INFINITY;
 		closed[n] = false;
 		if ((size + 1) * 2 > table.length) rehash(table.length * 2);
-		i = hash(key) & mask;
-		while (table[i] >= 0) i = (i + 1) & mask;
-		table[i] = n;
+		else table[~probe] = n; // rehash already inserted all size entries, including n
 		return n;
 	}
 

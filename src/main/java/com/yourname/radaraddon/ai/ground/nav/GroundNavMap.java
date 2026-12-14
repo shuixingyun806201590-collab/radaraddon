@@ -953,7 +953,15 @@ public final class GroundNavMap {
 		slopeMaxCross = 0.0;
 		slopeMaxAlong = 0.0;
 		for (int guard = 0; guard < 256; guard++) {
-			double gx = gradXAt(x + 0.5, z + 0.5), gz = gradZAt(x + 0.5, z + 0.5);
+			// Both components are stored together. The supercover walk already has integer
+			// cell coordinates, so neither a refloor nor a second chunk lookup is needed.
+			GroundNavChunk c = peek(x >> 4, z >> 4);
+			double gx = 0.0, gz = 0.0;
+			if (c != null && c.derivedDone) {
+				int cell = GroundNavChunk.index(x & 15, z & 15);
+				gx = c.gradX[cell] / 64.0;
+				gz = c.gradZ[cell] / 64.0;
+			}
 			double cr = GroundNavRules.cross(dirX, dirZ, gx, gz), al = Math.abs(GroundNavRules.along(dirX, dirZ, gx, gz));
 			if (cr > slopeMaxCross) slopeMaxCross = cr;
 			if (al > slopeMaxAlong) slopeMaxAlong = al;

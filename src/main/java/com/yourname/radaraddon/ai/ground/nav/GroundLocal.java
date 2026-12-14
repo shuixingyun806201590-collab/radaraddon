@@ -488,6 +488,8 @@ public final class GroundLocal {
 	private double rollout(GroundNavState own, boolean pursuit, double frac, double vTarget, GroundNavBudget budget) {
 		double x = own.x, z = own.z, h = own.heading, v = own.speed;
 		double accel = model.accel, brake = model.brakeDecel, latA = model.lateralAccel;
+		double margin = goal0 > 12.0 ? rules.clearNeed : 0.0;
+		double preferred8 = margin > 0.0 ? (margin + 2.5) * 8.0 : 0.0;
 		double minClear = Double.POSITIVE_INFINITY, travelled = 0.0, freeDist = 0.0, extraCost = 0.0, lateralMax = 0.0;
 		int collideStep = -1;
 		boolean dynamicHit = false;
@@ -532,32 +534,9 @@ public final class GroundLocal {
 			budget.local(1);
 			// static: clearance at the sample point and at points between it and the previous sample; the slope rule on every cell the
 			// centre passes through (a corner clip of one steep cell is a rollover risk on integer terrain)
-			boolean hit = false;
-			int e = -1;
 			double stepLen = GroundNavMath.hypot(x - prevX, z - prevZ);
-			int subs = stepLen > subSample ? (int) Math.ceil(stepLen / subSample) : 1;
-			for (int q = 1; q <= subs && !hit; q++) {
-				double f = (double) q / subs;
-				double qx = prevX + (x - prevX) * f, qz = prevZ + (z - prevZ) * f, qh = prevH + GroundNavMath.wrap(h - prevH) * f;
-				int eq = centreClear8(qx, qz);
-				if (q == subs) e = eq;
-				budget.local(q == subs ? 0 : 1);
-				if (eq < needNow) {
-					hit = true;
-					if (trace) System.out.println(String.format(java.util.Locale.ROOT, "    hit centre %d < %d at (%.2f,%.2f)", eq, needNow, qx, qz));
-					break;
-				}
-				if (eq < skip8 && cornerClearNow(qx, qz, qh) < cornerNeedNow) {
-					hit = true;
-					if (trace) System.out.println(String.format(java.util.Locale.ROOT, "    hit corner %.1f < %.1f at (%.2f,%.2f)", cornerClearNow(qx, qz, qh), cornerNeedNow, qx, qz));
-				}
-				// GV-13: a crushable obstacle (fence, garden wall) only gives way to a hull running into it fast enough (TR-6 G); slower
-				// it is a wall — no creeping or pivoting into it
-				if (!hit && crushHere && crushOutline(qx, qz, qh, Math.abs(vm), false)) {
-					hit = true;
-					if (trace) System.out.println(String.format(java.util.Locale.ROOT, "    hit crush at (%.2f,%.2f)", qx, qz));
-				}
-			}
+			int e = segmentClear8(prevX, prevZ, prevH, x, z, h, vm, stepLen, budget);
+			boolean hit = e < 0;
 			if (!hit && stepLen > 1.0e-6) {
 				double dirX = sinH, dirZ = cosH;
 				if (v < 0.0) {
@@ -606,8 +585,7 @@ public final class GroundLocal {
 			if (map.penaltyCount() > 0) stepCost += Math.min(penaltyCap, map.penaltyAt(x, z, tick));
 			// A starting pose next to a wall gives every trajectory the same minimum. Reward
 			// gaining space over the full path as well, without closing off narrow passages.
-			double spare = e * 0.125 - rules.clearNeed;
-			if (spare < 2.5 && goal0 > 12.0) stepCost += 0.10 * (2.5 - Math.max(0.0, spare));
+			if (e < preferred8) stepCost += 0.10 * Math.min(2.5, (preferred8 - e) * 0.125);
 			extraCost += (stepCost - 1.0) * stepLen;
 			if (hasRoute && (k & 3) == 0) {
 				follower.progressOf(x, z, proj);
@@ -680,7 +658,7 @@ public final class GroundLocal {
 		if (minClear == Double.POSITIVE_INFINITY) minClear = 0.0;
 		if (nContacts > 0 && reservations != null && inPriorityCorridor(x, z)) penalty += wCorridor;
 		penalty += wTerrain * extraCost + wLateralMax * lateralMax;
-		double score = progress - wLateral * lateral - wHeading * hErr - wSpeed * Math.abs(vTarget - cap) + wClear * Math.min(goal0 > 12.0 ? Math.max(0.0, minClear - rules.clearNeed) : minClear, 3.0) - penalty;
+		double score = progress - wLateral * lateral - wHeading * hErr - wSpeed * Math.abs(vTarget - cap) + wClear * Math.min(Math.max(0.0, minClear - margin), 3.0) - penalty;
 		// after waitEscalateTicks of waiting on terrain (not traffic), backing off is the way out: reversing stops costing, waiting does
 		boolean waited = waitTicks >= waitEscalateTicks || yieldTicks >= waitEscalateTicks || reverseOnly || parkedSince >= 0 && tick - parkedSince >= parkedYieldTicks;   // GV-21 P4: parked hull ahead: back out
 		if (vTarget < 0.0 && !waited) score -= wReverse;
@@ -806,6 +784,35 @@ public final class GroundLocal {
 			if (!already && speed < map.waterDepthAt(px, pz)) return true;
 		}
 		return false;
+	}
+
+	/** End clearance, or -1 if any part of the swept hull fails. Open ground
+	 * needs only the centre samples, without interpolating a heading. */
+	private int segmentClear8(double ax, double az, double ah, double x, double z, double h,
+			double speed, double length, GroundNavBudget budget) {
+		int subs = length > subSample ? (int) Math.ceil(length / subSample) : 1;
+		int e = -1;
+		for (int q = 1; q <= subs; q++) {
+			double f = (double) q / subs;
+			double qx = ax + (x - ax) * f, qz = az + (z - az) * f;
+			e = centreClear8(qx, qz);
+			if (q < subs) budget.local(1);
+			if (e < needNow) {
+				if (trace) System.out.println(String.format(java.util.Locale.ROOT, "    hit centre %d < %d at (%.2f,%.2f)", e, needNow, qx, qz));
+				return -1;
+			}
+			if (e >= skip8 && !crushHere) continue;
+			double qh = ah + GroundNavMath.wrap(h - ah) * f;
+			if (e < skip8 && cornerClearNow(qx, qz, qh) < cornerNeedNow) {
+				if (trace) System.out.println(String.format(java.util.Locale.ROOT, "    hit corner %.1f < %.1f at (%.2f,%.2f)", cornerClearNow(qx, qz, qh), cornerNeedNow, qx, qz));
+				return -1;
+			}
+			if (crushHere && crushOutline(qx, qz, qh, Math.abs(speed), false)) {
+				if (trace) System.out.println(String.format(java.util.Locale.ROOT, "    hit crush at (%.2f,%.2f)", qx, qz));
+				return -1;
+			}
+		}
+		return e;
 	}
 
 	/**
