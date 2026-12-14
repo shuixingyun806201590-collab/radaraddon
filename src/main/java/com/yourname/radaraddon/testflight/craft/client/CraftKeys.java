@@ -25,6 +25,7 @@ public final class CraftKeys {
         BANK_LEFT=pilot("飞行：左滚",GLFW.GLFW_KEY_A),BANK_RIGHT=pilot("飞行：右滚",GLFW.GLFW_KEY_D),
         RUDDER_LEFT=pilot("飞行：左舵",GLFW.GLFW_KEY_Q),RUDDER_RIGHT=pilot("飞行：右舵",GLFW.GLFW_KEY_E),
         THROTTLE=pilot("飞行：自动速度 / 手动油门",GLFW.GLFW_KEY_RIGHT_CONTROL),
+        EJECT=pilot("飞行：长按弹射逃生",GLFW.GLFW_KEY_DELETE),
         PANEL=pilot("飞行：飞机管理",GLFW.GLFW_KEY_HOME);
-    @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){for(var k:new KeyMapping[]{UP,DOWN,PITCH_UP,PITCH_DOWN,LEFT,RIGHT,MODE,LEVEL,NOSE_UP,NOSE_DOWN,BANK_LEFT,BANK_RIGHT,RUDDER_LEFT,RUDDER_RIGHT,THROTTLE,PANEL})e.register(k);}
+    @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){for(var k:new KeyMapping[]{UP,DOWN,PITCH_UP,PITCH_DOWN,LEFT,RIGHT,MODE,LEVEL,NOSE_UP,NOSE_DOWN,BANK_LEFT,BANK_RIGHT,RUDDER_LEFT,RUDDER_RIGHT,THROTTLE,PANEL,EJECT})e.register(k);}
 }

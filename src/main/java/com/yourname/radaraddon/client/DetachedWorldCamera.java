@@ -13,6 +13,18 @@ public final class DetachedWorldCamera {
 
 	private DetachedWorldCamera() {}
 
+    private static final StackWalker CALLER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
+
+    // VS 2.3 calls the same lookup from preRender, the dispatcher and its camera wrapper.
+    // Match just the immediate GameRenderer wrapper (MixinExtras prefixes its method name).
+    public static boolean mountedCameraLookup(net.minecraft.world.entity.Entity passenger,Float partialTicks) {
+        if(!(passenger.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity))return true;
+        if(partialTicks==null)return false;
+        return CALLER.walk(frames -> frames.limit(7).anyMatch(f ->
+            f.getDeclaringClass() == net.minecraft.client.renderer.GameRenderer.class
+                && f.getMethodName().contains("setupCameraWithMountedShip")));
+    }
+
 	public static boolean skipVsShipMountedCamera() {
 		return CameraOwnership.detachedWorldCamera();
 	}

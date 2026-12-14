@@ -24,6 +24,8 @@ public final class CraftClient {
     }
     private static Object level;
     private static double wheel;
+    static int ejectTicks;
+    static final int EJECT_HOLD=8;
     private static final CraftAim aim=new CraftAim();
     private static final CraftAim view=new CraftAim();
     private static boolean detached;
@@ -129,13 +131,18 @@ public final class CraftClient {
     }
     public static void receive(CraftStatePacket p){
         var mc=Minecraft.getInstance();
+        if(p.mode()==3){
+            com.yourname.radaraddon.client.HeadTrackRenderer.deactivate();
+            com.yourname.radaraddon.client.HeadTrackRenderer.deactivateFcr();
+            if(mc.player!=null)com.yourname.radaraddon.vs2.VsPhysics.clearShipDrag(mc.player);
+        }
         boolean changed=state==null || state.token()!=p.token();
         if(changed || state.mode()!=p.mode() || state.nose()!=p.nose()){
             com.yourname.radaraddon.client.eo.RackSeekerTile.stopFlightFollow();
             wheel=0;cameraBroken=false;FlightPhotoView.reset();
             aim.set(p.yaw(),p.pitch());aimReady=true;detached=false;view.set(p.yaw(),p.pitch());
         }
-        if(changed){layout=new net.minecraft.nbt.CompoundTag(); FlightPanel.clearNavigation();}
+        if(changed){ejectTicks=0;layout=new net.minecraft.nbt.CompoundTag(); FlightPanel.clearNavigation();}
         if(p.layout()!=null)layout=p.layout();
         state=p.mode()==1 || p.mode()==2?p:null;
         level=mc.level;
@@ -161,6 +168,11 @@ public final class CraftClient {
             com.yourname.radaraddon.client.eo.RackSeekerTile.stopFlightFollow();
         }
         initAim();
+        while(CraftKeys.EJECT.consumeClick()){}
+        if(mc.screen!=null || !mc.isWindowActive() || !CraftKeys.EJECT.isDown()
+                || !(mc.player.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity))ejectTicks=0;
+        else if(ejectTicks<EJECT_HOLD && ++ejectTicks==EJECT_HOLD)
+            CraftNetwork.CHANNEL.sendToServer(new CraftSetting(state.token(),10,0));
         int keys=0;
         boolean panel=CraftKeys.PANEL.consumeClick(),toggle=CraftKeys.MODE.consumeClick(),
             levelKey=CraftKeys.LEVEL.consumeClick(),throttle=CraftKeys.THROTTLE.consumeClick();

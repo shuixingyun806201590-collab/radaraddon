@@ -41,6 +41,16 @@ public final class CraftFlightHud {
         if(active()&&e.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id()))e.setCanceled(true);
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST) public static void draw(RenderGuiEvent.Post e){
+        var mc=Minecraft.getInstance();
+        if(CraftClient.state!=null && mc.screen==null && mc.player!=null && !mc.options.hideGui
+                && mc.player.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity){
+            var hud=e.getGuiGraphics();
+            int x=hud.guiWidth()-9,y=hud.guiHeight()-26;
+            String text="长按 "+CraftKeys.EJECT.getTranslatedKeyMessage().getString()+" 弹射";
+            int start=x-mc.font.width(text);
+            hud.drawString(mc.font,text,start,y,CraftClient.ejectTicks>0?0xffff9966:0xffbed0c8);
+            if(CraftClient.ejectTicks>0)hud.fill(start,y+11,start+(x-start)*CraftClient.ejectTicks/CraftClient.EJECT_HOLD,y+13,0xffff9966);
+        }
         telemetry(e.getGuiGraphics());
         if(!active())return;
         GuiGraphics g=e.getGuiGraphics();int cx=g.guiWidth()/2,cy=g.guiHeight()/2;
