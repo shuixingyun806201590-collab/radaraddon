@@ -15,6 +15,7 @@
         "perf.MixinAiPilotEntityAudience",
         "MixinDensityAddScratch",
         "MixinNoiseChunkWrapped",
+        "controlcraft.MixinFlightField",
         "controlcraft.MixinCraftLuaInput",
         "controlcraft.MixinCraftAeroBatch",
         "controlcraft.MixinCraftAeroForce",

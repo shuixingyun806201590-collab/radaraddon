@@ -55,6 +55,8 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
             return matchesResource("com/verr1/controlcraft/content/valkyrienskies/attachments/FlapForceInducer.class", "318dbb869c61aac77257810f8df100a710283501c4518e2d365d298439875516") && matchesResource("com/verr1/controlcraft/content/valkyrienskies/controls/InducerControls.class", "0adad63d2809c41fcde49ae4d227cdb713f3bc93b371c82a708732840b791e74");
         if (mixinClassName.endsWith(".MixinDensityAddScratch"))
             return Boolean.getBoolean("radar.perf.ap2Reuse");
+        if (mixinClassName.endsWith(".MixinFlightField"))
+            return matchesResource("com/verr1/controlcraft/foundation/data/SynchronizedField.class", "39c51286a0faedcf709a5f4b6d7b7eb5fd6a5a66917dce260a2ddde06fab402a");
         if (mixinClassName.endsWith(".MixinCraftLuaInput") || mixinClassName.endsWith(".MixinCraftLuaBus"))
             return matchesResource("com/verr1/controlcraft/content/links/integration/LuaBlockEntity.class", "b69fb24df17b1d5580b6f38dfdefdd406f41c8acf5cecfa4050dcfe5f09c50cc") &&
                     matchesResource("com/verr1/controlcraft/foundation/cimulink/core/components/luacuit/Luacuit.class", "7654e318f474f8f8f90721f759cc7d02f41e92009f0a15ecf7acafa59dc75a13");

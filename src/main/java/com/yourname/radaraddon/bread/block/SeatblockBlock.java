@@ -106,6 +106,9 @@ public class SeatblockBlock extends Block {
 			seat.moveTo(at.x, at.y, at.z, state.getValue(FACING).toYRot(), 0);
 			world.addFreshEntity(seat);
 		}
-		player.startRiding(seat, true);
+		if (seat.isVehicle()) return;
+        if (player.startRiding(seat, true) && player instanceof net.minecraft.server.level.ServerPlayer pilot) {
+            com.yourname.radaraddon.testflight.craft.CraftSessions.board(pilot,pos.immutable());
+        }
 	}
 }

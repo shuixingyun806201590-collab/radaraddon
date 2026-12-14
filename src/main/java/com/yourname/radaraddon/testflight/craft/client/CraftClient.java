@@ -8,11 +8,42 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT)
 public final class CraftClient {
-    private static CraftStatePacket state;
+    static CraftStatePacket state;
+    static net.minecraft.nbt.CompoundTag layout=new net.minecraft.nbt.CompoundTag();
+    static net.minecraft.world.phys.Vec3 nose(){
+        return net.minecraft.world.phys.Vec3.atLowerCornerOf(net.minecraft.core.Direction.from2DDataValue(state.nose()).getNormal());
+    }
+    static boolean observing(){
+        return com.yourname.radaraddon.client.CameraOwnership.observerBlocked()
+            || com.yourname.radaraddon.client.eo.RackSeekerTile.controlling()
+            || com.yourname.radaraddon.client.observer.ObserverController.active();
+    }
+    private static void swallow(net.minecraft.client.KeyMapping key){
+        if(key.getKey().equals(CraftKeys.RUDDER_LEFT.getKey()) || key.getKey().equals(CraftKeys.RUDDER_RIGHT.getKey()))
+            while(key.consumeClick()){}
+    }
     private static Object level;
     private static double wheel;
     private static final CraftAim aim=new CraftAim();
+    private static final CraftAim view=new CraftAim();
+    private static boolean detached;
+    private static long lastView;
     private static boolean aimReady;
+    private static void updateView(){
+        long now=System.nanoTime();
+        double dt=lastView==0?1:Math.min(.2,(now-lastView)*1e-9);
+        lastView=now;
+        if(FlightPhotoView.selected()){
+            if(!detached)view.set(aim.yaw(),aim.pitch());
+            detached=true;
+        }else if(detached){
+            double dx=Math.IEEEremainder(aim.yaw()-view.yaw(),360),dy=aim.pitch()-view.pitch();
+            double blend=1-Math.exp(-dt*12);
+            view.move(dx*blend,dy*blend);
+            if(Math.hypot(dx,dy)<.08)detached=false;
+        }
+        if(!detached)view.set(aim.yaw(),aim.pitch());
+    }
     private static boolean cameraBroken;
     private static java.lang.reflect.Method cameraRotation;
     public static boolean ownsView(){
@@ -38,13 +69,18 @@ public final class CraftClient {
         var mc=Minecraft.getInstance();
         if(!ownsView()||mc.screen!=null||!mc.isWindowActive())return false;
         if(com.yourname.radaraddon.client.HeadTrackRenderer.captureCraftHudMouse(yaw*.15,pitch*.15))return true;
-        initAim();aim.move(yaw*.15,pitch*.15);return true;
+        initAim();double factor=.075*Math.max(1,layout.getInt("sense"));
+        if(FlightPhotoView.selected()){
+            if(!detached)view.set(aim.yaw(),aim.pitch());
+            detached=true;view.move(yaw*factor,pitch*factor);
+        }else aim.move(yaw*factor,pitch*factor);
+        return true;
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void camera(net.minecraftforge.client.event.ViewportEvent.ComputeCameraAngles e){
         var mc=Minecraft.getInstance();
         if(!ownsView()||e.getCamera()!=mc.gameRenderer.getMainCamera())return;
-        initAim();
+        initAim();updateView();
         try {
             var ship=com.yourname.radaraddon.vs2.VsPhysics.seatedShip(mc.player);
             net.minecraft.world.phys.Vec3 at;
@@ -56,8 +92,8 @@ public final class CraftClient {
                 var bounds=com.yourname.radaraddon.vs2.VsPhysics.localBounds(ship);if(bounds==null)return;
                 var pivot=com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship,bounds.getCenter(),true);if(pivot==null)return;
                 double distance=CraftMix.clamp(Math.max(bounds.getXsize(),bounds.getZsize())*.9,12,64);
-                var look=net.minecraft.world.phys.Vec3.directionFromRotation((float)aim.pitch(),(float)aim.yaw());
-                var up=net.minecraft.world.phys.Vec3.directionFromRotation((float)aim.pitch()-90,(float)aim.yaw());
+                var look=net.minecraft.world.phys.Vec3.directionFromRotation((float)view.pitch(),(float)view.yaw());
+                var up=net.minecraft.world.phys.Vec3.directionFromRotation((float)view.pitch()-90,(float)view.yaw());
                 at=pivot.subtract(look.scale(distance)).add(up.scale(distance*.16)).add(0,6,0);
                 // Same loaded client-side ray as the crew orbit camera, excluding our own aircraft.
                 var hit=org.valkyrienskies.mod.common.world.RaycastUtilsKt.clipIncludeShips(mc.level,
@@ -69,13 +105,13 @@ public final class CraftClient {
                 }
             }
             if(at==null)return;
-            at=FlightPhotoView.position(mc,ship,at,(float)aim.pitch(),(float)aim.yaw());
+            at=FlightPhotoView.position(mc,ship,at,(float)view.pitch(),(float)view.yaw());
             com.yourname.radaraddon.client.CameraPositions.set(e.getCamera(),at);
             // Viewport angles alone change the render matrix, not Camera's look/up vectors used by HUDs and weapons.
             if(cameraRotation==null)cameraRotation=net.minecraftforge.fml.util.ObfuscationReflectionHelper.findMethod(
                 net.minecraft.client.Camera.class,"m_90572_",float.class,float.class);
-            cameraRotation.invoke(e.getCamera(),(float)aim.yaw(),(float)aim.pitch());
-            e.setYaw((float)aim.yaw());e.setPitch((float)aim.pitch());e.setRoll(0);
+            cameraRotation.invoke(e.getCamera(),(float)view.yaw(),(float)view.pitch());
+            e.setYaw((float)view.yaw());e.setPitch((float)view.pitch());e.setRoll(0);
         }catch(ReflectiveOperationException|RuntimeException ex){
             cameraBroken=true;
             state=null; // Stop heartbeat: the server safely releases the lease if view ownership fails.
@@ -85,38 +121,68 @@ public final class CraftClient {
     @SubscribeEvent public static void scroll(net.minecraftforge.client.event.InputEvent.MouseScrollingEvent e){
         var mc=Minecraft.getInstance();
         if(state==null || mc.level!=level || mc.player==null || mc.player.getVehicle()==null || mc.screen!=null || !mc.isWindowActive())return;
-        if(com.yourname.radaraddon.client.HeadTrackRenderer.altInteractionWanted())return;
+        if(com.yourname.radaraddon.client.HeadTrackRenderer.altInteractionWanted()){wheel=0;return;}
         if(FlightPhotoView.scroll(e.getScrollDelta())){wheel=0;e.setCanceled(true);return;}
+        if(observing()){wheel=0;return;}
         if(Double.isFinite(e.getScrollDelta()))wheel=CraftMix.clamp(wheel+e.getScrollDelta(),-8,8);
         e.setCanceled(true);
     }
-    public static void receive(CraftStatePacket p){if(state==null || state.token()!=p.token()||state.mode()!=p.mode()){com.yourname.radaraddon.client.eo.RackSeekerTile.stopFlightFollow();wheel=0;aimReady=false;cameraBroken=false;FlightPhotoView.reset();}state=p.mode()==1 || p.mode()==2?p:null;level=Minecraft.getInstance().level;}
+    public static void receive(CraftStatePacket p){
+        var mc=Minecraft.getInstance();
+        boolean changed=state==null || state.token()!=p.token();
+        if(changed || state.mode()!=p.mode() || state.nose()!=p.nose()){
+            com.yourname.radaraddon.client.eo.RackSeekerTile.stopFlightFollow();
+            wheel=0;cameraBroken=false;FlightPhotoView.reset();
+            aim.set(p.yaw(),p.pitch());aimReady=true;detached=false;view.set(p.yaw(),p.pitch());
+        }
+        if(changed){layout=new net.minecraft.nbt.CompoundTag(); FlightPanel.clearNavigation();}
+        if(p.layout()!=null)layout=p.layout();
+        state=p.mode()==1 || p.mode()==2?p:null;
+        level=mc.level;
+        if(mc.screen instanceof FlightPanel screen){
+            if(state==null)screen.onClose();
+            else if(p.layout()!=null)screen.refresh();
+        }
+    }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
-        if(e.phase!=TickEvent.Phase.END)return;var mc=Minecraft.getInstance();
+        var mc=Minecraft.getInstance();
+        if(state==null)return;
+        if(mc.level!=level || mc.player==null || mc.player.getVehicle()==null || mc.getConnection()==null){
+            state=null;wheel=0;aimReady=false;FlightPhotoView.reset();return;
+        }
+        if(e.phase==TickEvent.Phase.START){
+            if(mc.screen==null && mc.isWindowActive()){
+                swallow(mc.options.keyDrop);swallow(mc.options.keyInventory);
+            }
+            return;
+        }
         if(!ownsView()||mc.screen!=null||!mc.isWindowActive()){
             FlightPhotoView.reset();
             com.yourname.radaraddon.client.eo.RackSeekerTile.stopFlightFollow();
         }
-        boolean levelKey=false;while(CraftKeys.LEVEL.consumeClick())levelKey=true;
-        boolean toggle=false;while(CraftKeys.MODE.consumeClick())toggle=true;
-        if(state==null){wheel=0;aimReady=false;return;}
-        if(mc.level!=level || mc.player==null || mc.player.getVehicle()==null || mc.getConnection()==null){state=null;wheel=0;aimReady=false;return;}
         initAim();
         int keys=0;
-        if(mc.screen==null && mc.isWindowActive()){
+        boolean panel=CraftKeys.PANEL.consumeClick(),toggle=CraftKeys.MODE.consumeClick(),
+            levelKey=CraftKeys.LEVEL.consumeClick(),throttle=CraftKeys.THROTTLE.consumeClick();
+        if(mc.screen==null && mc.isWindowActive() && panel)mc.setScreen(new FlightPanel());
+        if(mc.screen==null && mc.isWindowActive() && !com.yourname.radaraddon.client.observer.ObserverController.active()){
             if(CraftKeys.UP.isDown())keys|=1;if(CraftKeys.DOWN.isDown())keys|=2;
-            if(CraftKeys.PITCH_UP.isDown())keys|=4;if(CraftKeys.PITCH_DOWN.isDown())keys|=8;
-            if(CraftKeys.LEFT.isDown())keys|=16;if(CraftKeys.RIGHT.isDown())keys|=32;if(toggle)keys|=64;if(levelKey)keys|=128;
+            if(CraftKeys.PITCH_UP.isDown()||CraftKeys.NOSE_UP.isDown())keys|=4;
+            if(CraftKeys.PITCH_DOWN.isDown()||CraftKeys.NOSE_DOWN.isDown())keys|=8;
+            if(CraftKeys.LEFT.isDown()||CraftKeys.BANK_LEFT.isDown())keys|=16;
+            if(CraftKeys.RIGHT.isDown()||CraftKeys.BANK_RIGHT.isDown())keys|=32;
+            if(toggle)keys|=64;if(levelKey)keys|=128;
+            if(CraftKeys.RUDDER_LEFT.isDown())keys|=256;
+            if(CraftKeys.RUDDER_RIGHT.isDown())keys|=512;
+            if(throttle)keys|=1024;
         }
         int steps=0;
-        if(mc.screen==null && mc.isWindowActive()&&!com.yourname.radaraddon.client.HeadTrackRenderer.altInteractionWanted()){steps=(int)wheel;wheel-=steps;}else wheel=0;
+        if(!observing() && mc.screen==null && mc.isWindowActive()&&!com.yourname.radaraddon.client.HeadTrackRenderer.altInteractionWanted()){steps=(int)wheel;wheel-=steps;}else wheel=0;
         if((keys&128)!=0&&state.mode()==1){
             var ship=com.yourname.radaraddon.vs2.VsPhysics.seatedShip(mc.player);
-            var forward=com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship,new net.minecraft.world.phys.Vec3(0,0,1),true);
+            var forward=com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship,nose(),true);
             if(forward!=null&&Math.hypot(forward.x,forward.z)>.05)aim.set(Math.toDegrees(Math.atan2(-forward.x,forward.z)),0);
         }
         CraftNetwork.CHANNEL.sendToServer(new CraftInputPacket(state.token(),keys,steps,(float)aim.yaw(),(float)aim.pitch()));
-        if(mc.player.tickCount%10==0)mc.player.displayClientMessage(Component.literal(String.format(java.util.Locale.ROOT,
-            "控制学 · %s  |  油门 %.0f%%",state.mode()==1?(FlightPhotoView.selected()?"翼侧观察 · 滚轮变焦 · PgUp/PgDn 油门":state.speed()>0?String.format(java.util.Locale.ROOT,"鼠标辅助 · 控速 %.0f m/s",state.speed()):"鼠标辅助 · 滚轮油门 · H回平"):"键盘手动",state.throttle()*100)),true);
     }
 }
