@@ -417,10 +417,10 @@ public final class CampaignBases {
         if(n.blocks.containsValue(u.id))com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l,u.id,new net.minecraft.world.level.ChunkPos(BlockPos.containing(u.pos)),com.yourname.radaraddon.munition.terrain.LeasePurpose.EVENT,2);
         for(var row:new ArrayList<>(n.blocks.entrySet()))if(row.getValue().equals(u.id)&&CampaignChunks.loaded(l,row.getKey())){BlockPos root=BlockPos.containing(u.pos);BlockState expected=state(u);
             // Vehicles (10-21) leave their burning hulk: no longer a campaign block (unprotected), cleared when the replacement's pad is laid.
-            if(CampaignVehicles.vehicle(u.kind)&&row.getKey().equals(root)&&l.getBlockState(root).getBlock() instanceof CampaignVehicleBlock){l.setBlock(root,l.getBlockState(root).setValue(CampaignVehicleBlock.WRECK,true),3);if(l.getBlockEntity(root) instanceof CampaignVehicleBlockEntity be)be.markWreck(l);}
+            if(CampaignVehicles.vehicle(u.kind)&&CampaignGroundTanks.usesLegacyWreck(u)&&row.getKey().equals(root)&&l.getBlockState(root).getBlock() instanceof CampaignVehicleBlock){l.setBlock(root,l.getBlockState(root).setValue(CampaignVehicleBlock.WRECK,true),3);if(l.getBlockEntity(root) instanceof CampaignVehicleBlockEntity be)be.markWreck(l);}
             else if((row.getKey().equals(root)&&expected!=null&&l.getBlockState(root).is(expected.getBlock()))||FleetStructure.owns(l,row.getKey(),root))l.removeBlock(row.getKey(),false);n.blocks.remove(row.getKey());}
         CampaignVehicles.forget(l,u);
-        if(u.kind==CampaignKind.T72)CampaignGroundTanks.died(l,d,u); // GV-5: a ground AI tank's hull goes and leaves the same wreck block (once)
+        if(u.kind==CampaignKind.T72)CampaignGroundTanks.died(l,d,u); // Also handles repeated cleanup after the hull is gone.
         if(u.kind==CampaignKind.RADAR){RadiatingEmitterIndex.remove(l,BlockPos.containing(u.pos));CampaignEmcon.forget(u.id);}
     }
 }
