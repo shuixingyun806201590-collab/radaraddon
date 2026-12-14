@@ -42,3 +42,13 @@
 - 战略地图 Shift 右键打开原地短菜单。旧 RegionScreen 已移除。服务端原子校验单次选组的权限、可用性和版本，失效时拒绝整条命令。radionet 6 → 7，双方都要更新。
 - RadioSelectionChecks 22 项通过。test_radio_rose.py --quick 29 项及原契约通过。RegionPacketChecks 覆盖 8 组同时下令，RegionSaveChecks 通过。使用临时离线测试替代图形设备和联网环境，执行真实 RadioCommandMap、WorldMapView 和 RegionLink 的输入路径。320×240、543×360 和 960×360 通过框选、快捷组、右键、追加回执、平移、定位、只读与返回。首轮与编译并行时 class 目录未就绪，后续奇数地图宽用半像素原点修正测试的坐标期望。没有实机画面证据。
 - rosepack.log 第 335、341、349 行为重映射、封存及构建通过。归档完整，核对新类、旧面板缺席、协议、构建号、三项封存及明文移除。产物 D:/CodexBuilds/releases/coordination-rose-20261215-a702897cb/early-warning-0.1.7.0.jar，SHA256 为 ee952ab90024d05dd43cacb81bc6b8e8e3c5968af3fd16677b88dec8ecf473d5。海猴运行中，未替换或同步专服。部署前再核对当前包及其他会话上线顺序。
+
+## 10 跨城机动与临时搭乘
+
+原验收保留。用户要求解决远城等待区块、沿公路快速转移、步兵坐在后部平台、上下车和距目标 200 米下车。分支 integrate-coordination-20261215，功能 4c526c409，合入海猴目录已安装的 e2b50ed377a2，最终 653026ad339c。radionet 7 → 8，新增 deck_seat 实体，双端同更。
+
+- RegionTransit 仅接玩家任务，取战役公路图，投影后走 Dijkstra，跳过渡运和封闭边，路网不连通时用分段本地导航。公路上直行速度上限从 5 到 8，桥和接入段仍按普通导航。每段最多约 28 格，短期票最多 48 个中心，单次最多新增 8 个。退出、离线、取消及时释放，未加载的远城不作整队起步条件。
+- 自定超过 320 米、车旁 48 米内申请搭车，排队最多 240 tick，实际攀爬另计 32 tick。车尾按核心朝向、承载面、净空和占用选位，复用 CrewSeats.stand。只使用友军自动 N90M，车组岗位不变。下车和上车共用可反向的骨骼动作。距目标 200 米停车，找不到落脚处时尝试短移。空位不足或错过接车者继续步行。读档不恢复临时预约，残存乘客找落脚点。
+- MarchChecks 4110 次断言、CoordinationChecks 369、RadioSelectionChecks 22、步兵 16410、轮盘 29 及契约均通过。第一次上路投影折返已修复。临时 D:/CodexBuilds/coord15-local/march-sim.py 执行真实 RegionTransit、Boarding 和 TeamPlanner，模拟世界、物理和座位，覆盖 6 人 2 座、无法接近超时、200 米受阻后短移下车。请求和 NBT 测试与编译并发时类未生成，类就绪后 RegionPacketChecks 与 RegionSaveChecks 均通过。
+- 实机待验为截图中的跨城路线、复杂地形与动态车顶、满员及分队、上下车穿模与客户端插值、跨区块、归队、取消与重新进服。独立审查仍待安排。
+- marchfinal.log 334、341、349 行确认重映射、封存和构建。核对 ZIP、构建号、协议、三项封存及明文移除。首轮构建期间运行目录版本从 6261bdb0ad53 更新到 e2b50ed377a2，合入后重新打包。游戏退出后校验旧包并备份，部署海猴，未同步专服。产物与 previous 备份在 D:/CodexBuilds/releases/coordination-march-20261215-653026ad3，新包 SHA256 为 bb7583b5cf9227b4454fa1d9725a052e9d40c3726571751c631d1c6c583cec8a。
