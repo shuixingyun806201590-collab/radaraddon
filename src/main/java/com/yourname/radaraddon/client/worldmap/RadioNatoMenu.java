@@ -166,6 +166,12 @@ public final class RadioNatoMenu {
         return true;
     }
 
+    public static void frame(GuiGraphics g, Font font, int left, int top, int width, int height, String caption) {
+        g.fill(left,top,left+width,top+height,0xF2101418);
+        g.fill(left,top,left+3,top+height,RadarWorkstationUi.MIL_AMBER);
+        g.drawString(font,font.plainSubstrByWidth(caption,width-12),left+8,top+4,RadarWorkstationUi.MIL_PHOS,false);
+    }
+
     public static void draw(GuiGraphics g, Font font, int mouseX, int mouseY) {
         if (!open || g == null || font == null) return;
         if (stage == ST_DIAL) {
@@ -176,9 +182,7 @@ public final class RadioNatoMenu {
         visH = vis * ROW;
         int h = HEAD + visH + PAD;
         clamp(Minecraft.getInstance());
-        g.fill(x, y, x + W, y + h, 0xF2101418);
-        g.fill(x, y, x + 3, y + h, RadarWorkstationUi.MIL_AMBER);
-        g.drawString(font, title, x + 8, y + 4, RadarWorkstationUi.MIL_PHOS, false);
+        frame(g,font,x,y,W,h,title);
         for (int i = 0; i < vis; i++) {
             int idx = scroll + i;
             int ry = y + HEAD + i * ROW;
