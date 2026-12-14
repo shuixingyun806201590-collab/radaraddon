@@ -11,6 +11,8 @@ import net.minecraft.world.phys.Vec3;
 
 public final class CraftSessions {
     private static final Map<UUID,CraftLease> ACTIVE=new HashMap<>();
+    // A seat/actuator can disappear one physics update before the mass loss reaches the server.
+    private static final Map<UUID,CraftLease> GRACE=new HashMap<>();
     private static MinecraftServer server;
     private static long serial;
     private CraftSessions() {}
@@ -19,6 +21,13 @@ public final class CraftSessions {
         if(!VsPhysics.isLiveLevel(player.level()) || !player.isAlive() || player.isSpectator())return;
         if(server!=player.getServer()){shutdown();server=player.getServer();}
         pending.put(player.getUUID(),pos);
+    }
+    static void damage(com.yourname.radaraddon.combat.ShipDamageEvent event){
+        if(!(event.amount>0) || event.kind==com.yourname.radaraddon.combat.ShipDamageKind.SINK)return;
+        for(var s:GRACE.values())if(s.shipId==event.targetShipId && s.origin==event.level)
+            s.distress.damage(event.gameTime,event.kind==com.yourname.radaraddon.combat.ShipDamageKind.MASS_FRACTION?event.amount:0);
+        for(var s:ACTIVE.values())if(s.shipId==event.targetShipId && s.origin==event.level && s.flightSeat)
+            s.distress.damage(event.gameTime,event.kind==com.yourname.radaraddon.combat.ShipDamageKind.MASS_FRACTION?event.amount:0);
     }
     static void changed(net.minecraftforge.event.level.BlockEvent event){
         if(!(event.getLevel() instanceof net.minecraft.server.level.ServerLevel level) || ACTIVE.isEmpty()
@@ -80,6 +89,7 @@ public final class CraftSessions {
         s.pitchServo.reset();s.rollServo.reset();s.yawServo.reset();
     }
     private static void attach(CraftLease s){
+        GRACE.remove(s.player);
         ACTIVE.put(s.player,s);
         if(s.bus!=null){CraftHooks.BUSES.put(s.bus,s);CraftHooks.COMPUTERS.put(s.component,s);}
     }
@@ -87,6 +97,10 @@ public final class CraftSessions {
         if(p==null)return;
         var s=ACTIVE.get(p.getUUID());
         if(s==null || req.token()!=s.token || !riding(p,s))return;
+        if(req.action()==10){
+            EjectionSystem.launch(p,s,false);
+            return;
+        }
         long now=p.serverLevel().getGameTime();
         if(s.lastSetting==now)return;
         s.lastSetting=now;
@@ -145,9 +159,20 @@ public final class CraftSessions {
             sync(p,s);return null;
         }catch(Exception|LinkageError ex){RadarAddonMod.LOGGER.warn("[CraftFly] activation refused",ex);return "控制学接管失败："+ex.getMessage();}
     }
-    public static boolean stop(ServerPlayer p) {
-        if(p==null)return false;pending.remove(p.getUUID());CraftLease s=ACTIVE.remove(p.getUUID());if(s==null)return false;
-        release(s);CraftNetwork.send(p,new CraftStatePacket(0,0,0,0));return true;
+    static void ejected(ServerPlayer p){
+        if(!stop(p,3))CraftNetwork.send(p,new CraftStatePacket(0,3,0,0));
+    }
+    private static void damagedRelease(ServerPlayer p,CraftLease s){
+        stop(p);
+        if(s.flightSeat && p.isAlive() && p.serverLevel()==s.origin && s.lastSeatPoint!=null){
+            s.graceUntil=s.origin.getGameTime()+DistressWindow.TICKS;
+            GRACE.put(s.player,s);
+        }
+    }
+    public static boolean stop(ServerPlayer p) {return stop(p,0);}
+    private static boolean stop(ServerPlayer p,int mode) {
+        if(p==null)return false;pending.remove(p.getUUID());GRACE.remove(p.getUUID());CraftLease s=ACTIVE.remove(p.getUUID());if(s==null)return false;
+        release(s);CraftNetwork.send(p,new CraftStatePacket(0,mode,0,0));return true;
     }
     private static void release(CraftLease s) {
         VsPhysics.craftAeroLease(s.shipId,false);
@@ -158,7 +183,7 @@ public final class CraftSessions {
         try {if(!s.bus.isRemoved())CraftController.neutral(s.bus);}catch(ReflectiveOperationException|RuntimeException e){RadarAddonMod.LOGGER.warn("[CraftFly] neutral handback failed",e);}
         CraftHooks.BUSES.remove(s.bus,s);CraftHooks.COMPUTERS.remove(s.component,s);
     }
-    public static void shutdown(){for(CraftLease s:ACTIVE.values())release(s);ACTIVE.clear();pending.clear();server=null;}
+    public static void shutdown(){for(CraftLease s:ACTIVE.values())release(s);ACTIVE.clear();pending.clear();GRACE.clear();EjectionSystem.clear();server=null;}
     private static boolean riding(ServerPlayer p,CraftLease s) {
         return p!=null && p.isAlive() && !p.isSpectator() && (s.automaticSeat || p.hasPermissions(2)) && p.getVehicle()!=null
             && p.getVehicle().getUUID().equals(s.seat) && (s.bus==null || p.level()==s.bus.getLevel() && !s.bus.isRemoved())
@@ -237,6 +262,7 @@ public final class CraftSessions {
     }
     public static void tick(MinecraftServer current) {
         if(server!=null && server!=current){shutdown();return;}
+        EjectionSystem.tick(current);
         if(!pending.isEmpty()){
             var boarding=new LinkedHashMap<>(pending);
             pending.clear();
@@ -249,10 +275,26 @@ public final class CraftSessions {
                 }
             });
         }
+        if(!GRACE.isEmpty())for(var s:new ArrayList<>(GRACE.values())){
+            ServerPlayer p=current.getPlayerList().getPlayer(s.player);
+            if(p==null || p.serverLevel()!=s.origin || !p.isAlive() || s.origin.getGameTime()>s.graceUntil
+                   || p.getVehicle()!=null && !s.seat.equals(p.getVehicle().getUUID())){
+                GRACE.remove(s.player);
+                continue;
+            }
+            if(s.distress.recent(s.origin.getGameTime())){
+                try {EjectionSystem.emergency(p,s);}
+                catch(RuntimeException ex){
+                    GRACE.remove(s.player);
+                    RadarAddonMod.LOGGER.warn("[CraftFly] late ejection failed",ex);
+                }
+            }
+        }
         if(ACTIVE.isEmpty())return;
         for(CraftLease s:new ArrayList<>(ACTIVE.values())) {
             ServerPlayer p=current.getPlayerList().getPlayer(s.player);long now=System.nanoTime();
             try {
+                if(EjectionSystem.emergency(p,s))continue;
                 String failure=null;
                 if(!riding(p,s))failure="已离座、切换世界或其他控制器接管。";
                 else if(s.inputDeadline.expired(now,s.lastInput,2000000000L))failure="客户端输入已失联。";
@@ -261,7 +303,11 @@ public final class CraftSessions {
                 if(failure!=null){
                     RadarAddonMod.LOGGER.info("[CraftFly] release ship={} reason={} inputAgeMs={} outputAgeMs={}",
                             s.shipId,failure,(now-s.lastInput)/1e6,(now-Math.max(s.born,s.lastOutput))/1e6);
-                    if(p!=null){stop(p);p.sendSystemMessage(Component.literal(failure+" 已解除控制学辅助。"));}else{ACTIVE.remove(s.player);release(s);}continue;}
+                    if(p!=null){
+                        if(s.flightSeat && (!Airframe.isSeat(p.serverLevel(),s.plane.seat,s.shipId)
+                                || s.distress.recent(s.origin.getGameTime())))damagedRelease(p,s);
+                        else stop(p);
+                        p.sendSystemMessage(Component.literal(failure+" 已解除控制学辅助。"));}else{ACTIVE.remove(s.player);release(s);}continue;}
                 VsPhysics.craftAeroLease(s.shipId,true);
                 boolean altered=s.rebuildAt<=p.serverLevel().getGameTime()
                     || s.plane.parts.stream().anyMatch(part->part.be.isRemoved())
@@ -269,7 +315,7 @@ public final class CraftSessions {
                 if(altered){
                     var previous=s.plane;
                     if(previous.legacy){
-                        stop(p);
+                        damagedRelease(p,s);
                         p.displayClientMessage(Component.literal("飞控部件变化 · 请检查原机电路后重新入座"),true);
                         continue;
                     }
@@ -277,7 +323,7 @@ public final class CraftSessions {
                     s.plane=new Airframe(p,s.ship,previous.seat,false);
                     s.rebuildAt=Long.MAX_VALUE;
                     if(!s.plane.usable() || !s.plane.refresh(p.serverLevel())){
-                        stop(p);
+                        damagedRelease(p,s);
                         p.displayClientMessage(Component.literal("飞控已断开 · 请检查动力和舵面后重新入座"),true);
                         continue;
                     }

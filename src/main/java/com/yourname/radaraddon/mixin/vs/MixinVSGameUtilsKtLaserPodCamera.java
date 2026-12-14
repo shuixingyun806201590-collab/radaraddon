@@ -31,7 +31,9 @@ public class MixinVSGameUtilsKtLaserPodCamera {
 			CallbackInfoReturnable<ShipMountedToData> cir) {
 		if (!(passenger instanceof LocalPlayer)) return;
 		if (!passenger.level().isClientSide) return;
-		if (!DetachedWorldCamera.skipVsShipMountedCamera()) return;
+		if (cir.getReturnValue() == null || !DetachedWorldCamera.skipVsShipMountedCamera()) return;
+        // Keep the mount transform for local rider interpolation and player model rotation.
+        if (!DetachedWorldCamera.mountedCameraLookup(passenger,partialTicks)) return;
 		cir.setReturnValue(null);
 	}
 }

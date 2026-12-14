@@ -157,7 +157,7 @@ public final class FlightPanel extends Screen {
                     if(cfg.getBoolean("legacy"))label(g,a,130,"沿用原机混控",DIM);
                 }
             }else{
-                String[] rows={"驾驶指引","W / S    抬头 / 低头","A / D    左右滚转","Q / E    方向舵","滚轮    调速 / 油门","右 Ctrl    切换控速","右 Alt    切换驾驶","H    水平飞行","Home    管理页"};
+                String[] rows={"驾驶指引","W / S    抬头 / 低头","A / D    左右滚转","Q / E    方向舵","滚轮    调速 / 油门","右 Ctrl    切换控速","右 Alt    切换驾驶","H    水平飞行","Home    管理页","长按 "+CraftKeys.EJECT.getTranslatedKeyMessage().getString()+"    弹射开伞"};
                 for(int i=0;i<rows.length;i++)label(g,13,56+i*17,rows[i],i==0?MINT:INK);
             }
         }

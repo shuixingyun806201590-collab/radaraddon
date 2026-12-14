@@ -7,6 +7,10 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 /** Main-thread mutable state, with only the immutable frame published to CC's worker. */
 final class CraftLease {
     final UUID player, seat;
+    final DistressWindow distress=new DistressWindow();
+    final net.minecraft.server.level.ServerLevel origin;
+    final boolean flightSeat;
+    net.minecraft.world.phys.Vec3 lastSeatPoint;
     final long shipId, token;
     final Object ship, component;
     final BlockEntity bus;
@@ -17,6 +21,7 @@ final class CraftLease {
     volatile long lastOutput;
     boolean manual, autoThrottle,automaticSeat;
     Airframe plane;
+    long graceUntil;
     long lastSetting=-1, rebuildAt=Long.MAX_VALUE;
     double previousSpeed,accel;
     double pitchKey, rollKey, yawKey;
@@ -28,6 +33,9 @@ final class CraftLease {
         this.player=p.getUUID();this.seat=p.getVehicle().getUUID();this.shipId=id;this.ship=ship;
         this.bus=bus;this.component=component;this.token=token;this.manual=manual;this.autoThrottle=!manual;this.targetSpeed=speed;
         lastInput=born;
+        origin=p.serverLevel();
+        flightSeat=p.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity;
+        if(flightSeat)distress.sample(origin.getGameTime(),com.yourname.radaraddon.vs2.VsPhysics.inertiaMassOrNaN(ship));
         var look=p.getLookAngle();aimYaw=Math.toDegrees(Math.atan2(-look.x,look.z));
         aimPitch=Math.toDegrees(Math.asin(-CraftMix.clamp(look.y,-1,1)));
         frame=new CraftFrame(born+1500000000L,manual,0,0,0,look.x,look.y,look.z);
