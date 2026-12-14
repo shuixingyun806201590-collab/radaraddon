@@ -1,6 +1,6 @@
 package com.yourname.radaraddon.limb;
 
-import com.simibubi.create.content.contraptions.actors.seat.SeatEntity;
+import com.yourname.radaraddon.crew.CrewSeatEntity;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.HashMap;
@@ -62,10 +62,11 @@ public final class LimbDrive {
 	 * only from the walker's driver while the lease holds.
 	 */
 	public static void receive(ServerPlayer p, int keys, int seq) {
-		if (p == null || !p.isAlive() || p.isSpectator() || !(p.level() instanceof ServerLevel level) || !(p.getVehicle() instanceof SeatEntity seat)) {
+		if (p == null || !p.isAlive() || p.isSpectator() || !(p.level() instanceof ServerLevel level)) {
 			return;
 		}
-		BlockPos at = seat.blockPosition();
+		BlockPos at = LimbSeat.authorized(p);
+		if (at == null) return;
 		Object ship = VsPhysics.shipAt(level, at);
 		if (ship == null) {
 			return;
@@ -112,7 +113,7 @@ public final class LimbDrive {
 		d.lastTick = now;
 		d.keys = keys & LimbDriveLogic.ALL;
 		d.seat = at.immutable();
-		d.look = lookOnShip(level, ship, p);
+		d.look = p.getVehicle() instanceof CrewSeatEntity seat ? Vec3.atLowerCornerOf(seat.seatFacing().getNormal()) : lookOnShip(level, ship, p);
 	}
 
 	/** Where {@code p} looks in the ship's frame, horizontal (TK-004: a seated player may be in the shipyard or in the world). */
@@ -159,8 +160,8 @@ public final class LimbDrive {
 			return false;
 		}
 		ServerPlayer p = server.getPlayerList().getPlayer(d.driver);
-		boolean seated = p != null && p.level().dimension() == d.dim && p.getVehicle() instanceof SeatEntity s
-				&& VsPhysics.shipId(VsPhysics.shipAt(level, s.blockPosition())) == d.ship;
+		boolean seated = p != null && p.level().dimension() == d.dim && d.seat.equals(LimbSeat.authorized(p))
+				&& VsPhysics.shipId(VsPhysics.shipAt(level, d.seat)) == d.ship;
 		boolean fresh = seated && LimbDriveLogic.fresh(now, d.lastTick);
 		int keys = fresh ? d.keys : 0;
 		if (fresh && keys != 0) LimbCoreWalkers.auto(level, d.ship, legs);
