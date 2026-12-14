@@ -52,7 +52,7 @@ public class ProbeService extends MixinServiceAbstract implements IClassProvider
         var transformer = svc.getInternal(IMixinTransformerFactory.class).createTransformer();
         for (String suffix : List.of("physics_api_krunch.KrunchNativePhysicsWorldIsland",
                 "physics_api_krunch.KrunchNativePhysicsWorldReference","core.impl.game.ships.PhysShipImpl",
-                "mod.common.util.GameTickForceApplier")) {
+                "mod.common.util.GameTickForceApplier","core.impl.shadow.Aq","core.impl.shadow.Aq$d$a$1$a")) {
             String name = "org.valkyrienskies."+suffix;
             String path = name.replace('.','/')+".class";
             byte[] raw = svc.getResourceAsStream(path).readAllBytes();

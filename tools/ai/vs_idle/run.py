@@ -24,7 +24,7 @@ for folder in ['org/joml/joml','it/unimi/dsi/fastutil','com/google/guava/guava/3
                'com/google/code/gson/gson','org/spongepowered/mixin/0.8.5']:
     cp.extend((lib/folder).rglob('*.jar'))
 cp.extend((lib/'org/ow2/asm').glob('*/9.7.1/*.jar'))
-cp.append(Path('build/classes/java/main').resolve())
+cp.append(Path(sys.argv[3] if len(sys.argv)>3 else 'build/classes/java/main').resolve())
 classpath = os.pathsep.join(map(str,cp))
 services = out/'META-INF/services'
 services.mkdir(parents=True)
@@ -32,7 +32,7 @@ for name in ['IMixinService','IGlobalPropertyService']:
     (services/('org.spongepowered.asm.service.'+name)).write_text('ProbeService\n')
 config = dict(required=True, minVersion='0.8.5', package='com.yourname.radaraddon.mixin.vs',
               compatibilityLevel='JAVA_17', mixins=['MixinKrunchWorldPreStep','MixinKrunchIslandTiming',
-              'MixinPhysShipApplyQueuedForces','MixinGameTickForceApplier'])
+              'MixinPhysShipApplyQueuedForces','MixinGameTickForceApplier','MixinVsInducerMeter','MixinVsIslandBudget'])
 (out/'probe.mixins.json').write_text(json.dumps(config))
 java = ['java','-ea','-Xmx384m','-Djava.library.path='+str(out),'-cp',classpath]
 javac = ['javac','-encoding','UTF-8','-proc:none','-cp',classpath,'-d',str(out)]

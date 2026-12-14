@@ -47,7 +47,7 @@ public final class ShipForceLedger {
     }
 
     public static void queuedControl(Object applier) {
-        if (IdleShipGate.tracking()) {
+        if (IdleShipGate.tracking() || IslandScheduler.active()) {
             long id = shipIdOfApplier(applier);
             if (id > 0) ShipQosManager.ensureAwakeForControl(id);
         }
@@ -155,6 +155,16 @@ public final class ShipForceLedger {
     }
 
     /** 取出窗口快照并清零计数（保留 applier 绑定）；同步刷新热诱导集合 */
+    static void endSession() {
+        sampled=Map.of(); sampledTick=Integer.MIN_VALUE;
+        HOT_INDUCERS.clear(); ACC.clear(); APPLIER_SHIP.clear(); APPLIER_SHIP_OBJ.clear();
+    }
+    private static int sampledTick=Integer.MIN_VALUE;
+    private static Map<Long,ShipForceSnap> sampled=Map.of();
+    static Map<Long,ShipForceSnap> snapshotForTick(int tick) {
+        if (sampledTick!=tick) { sampled=snapshotAndReset(); sampledTick=tick; }
+        return sampled;
+    }
     public static Map<Long, ShipForceSnap> snapshotAndReset() {
         Map<Long, ShipForceSnap> out = new ConcurrentHashMap<>();
         Set<Long> hot = ConcurrentHashMap.newKeySet();

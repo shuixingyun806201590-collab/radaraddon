@@ -155,17 +155,17 @@ public final class PhysicsAdvisor {
         String ap = snap.attribPhase() == null ? "IDLE" : snap.attribPhase();
         if ((tpsWarn || snap.pipelineStall()) && ("IDLE".equals(ap) || "DONE".equals(ap))) {
             out.add(item("ops_preset", 96, AssetRisk.SAFE,
-                    "运维预设：极致→休眠→智能归因",
+                    "运维预设：极致、休眠、软调档与采样",
                     "PhysTPS 偏低时，按固定流水线止血并自动找拖物理的船（不删船）。",
-                    "一键执行：开极致、开自动休眠、休眠停泊/远船、启动智能归因队列。",
+                    "一键执行：开极致、开自动休眠、休眠停泊/远船、开启软调档和 60 秒只读采样。",
                     PhysDiagActionPacket.Action.OPS_PRESET, 0L, true));
             out.add(item("attrib_auto", 88, AssetRisk.SAFE,
-                    "自动归因：冻结对比找拖 PhysTPS 的船",
+                    "测试环境专用 · 临时隔离与恢复对照",
                     "PhysTPS 偏低时，可通过冻结嫌疑船前后对比 TPS 变化，自动推理哪艘在拖物理。"
                             + (snap.hottestIslandShipId() > 0
                             ? " 当前最热岛代表船 #" + snap.hottestIslandShipId() + "。"
                             : ""),
-                    "点智诊底栏「自动归因」。优先测 HOT/ISLAND/CLOSE；证据不足会解冻并试下一艘。",
+                    "使用独立测试存档，启用 radaraddon.vsTestWorld 并关闭其他调档。每轮均恢复。",
                     PhysDiagActionPacket.Action.ATTRIB_AUTO, 0L, true));
         }
         if (snap.attribConclusion() != null && !snap.attribConclusion().isEmpty()
@@ -240,18 +240,18 @@ public final class PhysicsAdvisor {
                 out.add(item("island_" + s.id(), 82, AssetRisk.LOW,
                         "最热物理岛 ISLAND #" + s.id() + " " + safeName(s),
                         String.format(Locale.ROOT,
-                                "Krunch 岛步进峰值≈%.2fms（岛#%d，体%d）。该船为岛内代表；同岛多船共享耗时。",
+                                "Krunch 岛峰值≈%.2fms（岛#%d，窗口最大岛 %d 体）。同岛成员共享耗时。",
                                 snap.islandStepNsMax() / 1.0e6,
                                 snap.hottestIslandId(),
                                 snap.islandBodyCountMax()),
-                        "优先「测此船」归因；或冻结止血。若仍卡，拉开同岛碰撞对。",
+                        "先看「耗时」页成员与施力器。仅独立测试存档能运行隔离对照。",
                         PhysDiagActionPacket.Action.ATTRIB_SHIP, s.id(), true));
             }
             if (s.closePair() && s.closeWith() > 0) {
                 out.add(item("close_pair_" + s.id(), 72, AssetRisk.LOW,
                         "碰撞对 CLOSE #" + s.id() + "↔#" + s.closeWith(),
                         "两船碰撞盒贴近，易互卡并拖垮 PhysTPS。",
-                        "拉开或冻结其中一艘；可用自动归因验证谁更拖。",
+                        "查看「耗时」页的成员变化；接近或已连接的结构不做隔离。",
                         PhysDiagActionPacket.Action.FREEZE, s.id(), true));
             }
             if (s.nan()) {

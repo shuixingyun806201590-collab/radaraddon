@@ -79,6 +79,7 @@ public final class PhysicsTelemetry {
         List<PhysicsTelemetryTrack> list = new ArrayList<>();
 
         for (Object ship : VS2ReflectionHelper.getAllShips(level)) {
+            if (!VsPhysics.isShipInDimension(level,ship)) continue;
             long id = VS2ReflectionHelper.getShipId(ship);
             if (id <= 0) continue;
             Vec3 pos = VS2ReflectionHelper.getShipPos(ship);
@@ -183,7 +184,7 @@ public final class PhysicsTelemetry {
         st.physEntityCount = VS2ReflectionHelper.countPhysicsEntities(level);
         st.physThreadCpuPct = samplePhysThreadCpuPct();
         PhysicsLoadGovernor.publishPhysTps(gt, st.physTps);
-        st.forceSnaps = ShipForceLedger.snapshotAndReset();
+        st.forceSnaps = ShipForceLedger.snapshotForTick(level.getServer().getTickCount());
         st.islandSnap = PhysicsIslandTelemetry.peek();
 
         // 管线停滞：曾运动后异常集体冻结，且 PhysTPS 明显掉了才算。

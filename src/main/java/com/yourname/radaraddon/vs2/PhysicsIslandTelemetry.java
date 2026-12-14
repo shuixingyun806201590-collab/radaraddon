@@ -10,7 +10,7 @@ import org.valkyrienskies.physics_api.PhysicsBodyReference;
 public final class PhysicsIslandTelemetry {
     private static final Map<Object, IslandWorldWindow> worlds = new WeakHashMap<>();
     private static int serial;
-    private static Field bodyWorld, islandId, elapsed, bodies;
+    private static Field islandWorld, bodyWorld, islandId, elapsed, bodies;
     private static volatile PhysicsIslandSnap published = PhysicsIslandSnap.ZERO;
     private static volatile Set<Long> hot = Set.of();
     private static volatile List<IslandCost> details = List.of();
@@ -29,7 +29,34 @@ public final class PhysicsIslandTelemetry {
         return worlds.computeIfAbsent(world, ignored -> new IslandWorldWindow(++serial));
     }
 
+    public static int steps(Object island, int base, double dt) throws ReflectiveOperationException {
+        if (!enabled || (!ShipCostMeter.enabled() && !IslandScheduler.active())) return base;
+        synchronized (worlds) {
+            if (islandWorld==null) islandWorld=field(island,"krunchPhysicsWorld");
+            var w=worlds.get(islandWorld.get(island));
+            if (w==null) return base;
+            if (bodies==null) initFields(island);
+            IntList ids=(IntList)bodies.get(island);
+            // Multiple dynamic bodies, an unresolved owner or a missing mapping always get full steps.
+            if (ids.size()!=1) return base;
+            long id=w.owners.get(ids.getInt(0));
+            if (id<=0) return base;
+            int n=IslandScheduler.choose(id,base,dt);
+            if (ShipCostMeter.enabled()) ShipCostMeter.scheduled(id,base,n);
+            return n;
+        }
+    }
+
+    private static void initFields(Object island) throws ReflectiveOperationException {
+        islandId = field(island, "islandId");
+        elapsed = field(island, "radar$islandElapsedNs");
+        bodies = field(island, "bodies");
+    }
+
     public static void observe(Object body, long shipId) throws ReflectiveOperationException {
+        observe(body, shipId, 0, 0);
+    }
+    public static void observe(Object body, long shipId, int forces, int torques) throws ReflectiveOperationException {
         if (!enabled) return;
         synchronized (worlds) {
             if (bodyWorld == null) bodyWorld = field(body, "physicsWorldReference");
@@ -38,6 +65,7 @@ public final class PhysicsIslandTelemetry {
             int id = ((PhysicsBodyReference<?>) body).getPhysicsBodyId();
             if (id >= 0 && shipId > 0) w.owners.put(id, shipId);
             w.flushes++;
+            if (ShipCostMeter.enabled()) ShipCostMeter.body(shipId,(PhysicsBodyReference<?>)body,forces,torques);
         }
     }
 
@@ -51,15 +79,12 @@ public final class PhysicsIslandTelemetry {
             int count = 0;
             boolean capture = detailed && w.frames == 1;
             for (Object island : islands) {
-                if (bodies == null) {
-                    islandId = field(island, "islandId");
-                    elapsed = field(island, "radar$islandElapsedNs");
-                    bodies = field(island, "bodies");
-                }
+                if (bodies == null) initFields(island);
                 IntList ids = (IntList) bodies.get(island);
                 if (ids.isEmpty()) continue; // Krunch returns an empty sentinel even without dynamic bodies
                 long ns = elapsed.getLong(island);
                 if (ns <= 0) continue;
+                if (ShipCostMeter.enabled()) ShipCostMeter.island(w.number,ids.size(),w.ships(ids),ns);
                 count++;
                 frameWork += ns;
                 w.maxBodies = Math.max(w.maxBodies, ids.size());
@@ -105,6 +130,7 @@ public final class PhysicsIslandTelemetry {
     public static void publish() {
         synchronized (worlds) {
             if (!enabled) return;
+            if (ShipCostMeter.enabled()) ShipCostMeter.publish();
             int n = 0, count = 0, maxBodies = 0, flushes = 0, peakId = -1;
             long pre = 0, total = 0, peak = 0;
             Set<Long> ships = Set.of();
