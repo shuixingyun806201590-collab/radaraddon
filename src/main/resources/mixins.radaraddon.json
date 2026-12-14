@@ -121,6 +121,7 @@
         "vs.MixinKrunchWorldPreStep",
         "vs.MixinKrunchIslandTiming",
         "vs.MixinVsInducerMeter",
+        "vs.MixinShipBlockTimer",
         "vs.MixinVsIslandBudget",
         "vs.MixinPhysShipApplyQueuedForces",
         "vs.MixinKrunchQueuedSnapshot",

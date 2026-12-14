@@ -15,14 +15,14 @@ import static com.yourname.radaraddon.client.screen.RadarGuiTheme.*;
 
 public final class IslandProfileScreen extends Screen {
     private static final String[] MODES={"单次最慢","平均耗时","施力耗时"};
-    private static final String[] VIEWS={"趋势","地图","明细"};
+    private static final String[] VIEWS={"趋势","地图","明细","来源"};
     private static final int PALE=0xff90b69b, HOT=0xffffbf45;
     private IslandProfilePacket data;
     private List<IslandProfileRow> rows;
     private final Map<Long,Vec3> points=new HashMap<>();
     private final Map<Long,String> costs=new HashMap<>();
     private long pinned, mapHover;
-    private int zoom,mode,view,offset,age,x,y,w,h,split,rowH,start,end,mx,my;
+    private int sourceOffset,zoom,mode,view,offset,age,x,y,w,h,split,rowH,start,end,mx,my;
     private Button locate,highlight;
     private String tip;
     private IslandProfileScreen(IslandProfilePacket p) {
@@ -75,7 +75,7 @@ public final class IslandProfileScreen extends Screen {
     }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void tick() { if(++age%60==0) run("profile watch"); }
-    private void follow() { pinned=0; offset=0; zoom=0; }
+    private void follow() { if(view==3) view=0; pinned=0; offset=0; zoom=0; }
     private void sort(int i) {
         mode=i;
         update(data);
@@ -96,11 +96,11 @@ public final class IslandProfileScreen extends Screen {
         addRenderableWidget(new SelectableButton(x+8+3*unit,y+23,unit-2,16,Component.literal(w<360?"跟随":"跟随第一"),
                 b->follow(),()->pinned==0));
         addRenderableWidget(new StyledButton(x+8+4*unit,y+23,w-16-4*unit,16,Component.literal("诊断台"),b->run("gui")));
-        int right=split+3,tab=(x+w-8-right)/3;
-        for(int i=0;i<3;i++) {
+        int right=split+3,tab=(x+w-8-right)/VIEWS.length;
+        for(int i=0;i<VIEWS.length;i++) {
             int n=i;
             addRenderableWidget(new SelectableButton(right+i*tab,y+78,tab-2,15,Component.literal(VIEWS[i]),
-                    b->view=n,()->view==n));
+                    b->openView(n),()->view==n));
         }
         int u=(w-16)/6;
         String[] names={"高亮","传送","导出","调度开","调度关","退出"};
@@ -113,6 +113,16 @@ public final class IslandProfileScreen extends Screen {
             addRenderableWidget(btn);
             if(i==0) highlight=btn;
             if(i==1) locate=btn;
+        }
+    }
+    private void openView(int n) {
+        sourceOffset=0;
+        view=n;
+        if(n!=3) return;
+        var r=current();
+        if(r!=null) {
+            pinned=r.id();
+            run("profile trace "+pinned);
         }
     }
     private void action(int n) {
@@ -157,7 +167,7 @@ public final class IslandProfileScreen extends Screen {
         drawInsetPanel(g,left,start-2,span,end-start+4);
         if(r!=null) detail(g,r,left+5,span-10);
         else line(g,pinned==0?"等待有效采样…":"#"+pinned+" 已离榜，点跟随",left+6,start+7,span-12,C_AMBER);
-        String help=view==1?"上北下南 · 滚轮缩放 · 点标记选船":mode==2?"每 5 tick 合计 · 仅统计这艘船的施力回调":
+        String help=view==3?"滚轮看来源 · 方块更新影响 TPS，施力影响物理帧":view==1?"上北下南 · 滚轮缩放 · 点标记选船":mode==2?"每 5 tick 合计 · 仅统计这艘船的施力回调":
                 r!=null && shared(r)?"整组共同计算，不能只算在一艘船上":"点选锁定船号 · 高亮在世界中标记 20 秒";
         if(!data.experiment().isBlank()) help=data.experiment();
         line(g,help,x+9,y+h-37,w-18,C_TEXT);
@@ -236,6 +246,23 @@ public final class IslandProfileScreen extends Screen {
         line(g,location(r),l,t+12,span,C_TEXT);
         int a=t+26;
         if(view==1) { map(g,r,l,a,span,end-a-3); return; }
+        if(view==3) {
+            String report=data.traceId()==r.id()?data.trace():"等待服务器采样，点来源重试";
+            String[] lines=report.split("\n");
+            int step=11, count=Math.max(1,(end-a)/step);
+            sourceOffset=Mth.clamp(sourceOffset,0,Math.max(0,lines.length-count));
+            for(int j=0;j<count && j+sourceOffset<lines.length;j++) {
+                int i=j+sourceOffset;
+                String s=lines[i];
+                boolean title=s.startsWith("物理线程") || s.startsWith("服务器");
+                boolean first=i>0 && (lines[i-1].startsWith("物理线程") || lines[i-1].startsWith("服务器"));
+                int top=a+j*step;
+                if(title) g.fill(l,top-1,l+span-4,top+9,C_BTN_SELECTED);
+                line(g,s,l,top,span-6,title?C_GREEN:s.startsWith("  ")?PALE:first||i==0?HOT:C_TEXT);
+            }
+            drawScrollbar(g,l+span-2,a,end-a,sourceOffset,lines.length,count);
+            return;
+        }
         if(view==2) {
             String[] info={r.structure(),r.membership(),"峰值同组 "+Arrays.toString(r.group()),r.change(),
                     "施力 "+ms(r.javaMs())+" / 5 tick · 回调 "+r.calls(),"力 "+r.forces()+" 次 · 力矩 "+r.torques()+" 次",
@@ -327,6 +354,10 @@ public final class IslandProfileScreen extends Screen {
         drawCornerBox(g,cx,cy,13,3,1,0xffffffff);
     }
     @Override public boolean mouseScrolled(double mouseX,double mouseY,double delta) {
+        if(view==3 && mouseX>=split && mouseX<x+w-8 && mouseY>=start && mouseY<end) {
+            sourceOffset=Math.max(0,sourceOffset+(delta>0?-1:1));
+            return true;
+        }
         if(view==1 && mouseX>=split && mouseX<x+w-8 && mouseY>=start && mouseY<end) {
             zoom=Mth.clamp(zoom+(delta>0?1:-1),0,12);
             mapHover=0;
@@ -340,7 +371,7 @@ public final class IslandProfileScreen extends Screen {
             if(mouseY>=y+42 && mouseY<y+75 && mouseX>=x+8 && mouseX<x+w-8) {follow();return true;}
             if(mouseX>=x+8 && mouseX<split-4 && mouseY>=start && mouseY<start+visible()*rowH) {
                 int i=offset+(int)(mouseY-start)/rowH;
-                if(i<rows.size()) pinned=rows.get(i).id();
+                if(i<rows.size()) { pinned=rows.get(i).id(); if(view==3) openView(3); }
                 return true;
             }
             if(view==1 && mapHover!=0 && mouseX>=split && mouseY>=start && mouseY<end) {

@@ -23,12 +23,14 @@ final class IslandProfiler {
     static boolean active(int tick) { return tick<until || PhysAttributionExperiment.busy(); }
     static void clear() {
         history.clear(); viewers.clear(); focuses.clear(); waiting.clear(); until=0; lastExport=-1000;
+        IslandSourceTrace.clear();
         ShipCostMeter.configure(false);
         IslandControl.enable(false);
     }
     static void sample(MinecraftServer server, int tick) {
         if (!active(tick)) {
             if (!history.isEmpty()) history.clear();
+            IslandSourceTrace.clear();
             viewers.clear(); focuses.clear(); waiting.clear();
             return;
         }
@@ -39,6 +41,7 @@ final class IslandProfiler {
             if (h.size()>=48) h.removeFirst();
             h.addLast(IslandHistoryPoint.from(tick,entry.getValue()));
         }
+        IslandSourceTrace.sample(server,tick,viewers);
         if (tick%20!=0 && waiting.isEmpty()) return;
         viewers.entrySet().removeIf(e->{
             ServerPlayer player=server.getPlayerList().getPlayer(e.getKey());
@@ -52,7 +55,10 @@ final class IslandProfiler {
             var player=server.getPlayerList().getPlayer(id);
             long focus=focuses.getOrDefault(id,0L);
             var visible=focus>0 && data.stream().noneMatch(r->r.id()==focus) ? rows(server,focus,48) : data;
-            packet(false,0,summary,visible).send(player);
+            var trace=IslandSourceTrace.get(id);
+            if(trace==null) packet(false,0,summary,visible).send(player);
+            else new IslandProfilePacket(false,0,summary,IslandControl.status(),PhysAttributionExperiment.conclusion(),
+                    visible,trace.id(),trace.report()).send(player);
         }
         waiting.clear();
     }

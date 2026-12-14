@@ -6,12 +6,16 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 
 public record IslandProfilePacket(boolean open, long focus, String summary, String policy, String experiment,
-                                  List<IslandProfileRow> rows) {
+                                  List<IslandProfileRow> rows,long traceId,String trace) {
+    public IslandProfilePacket(boolean open,long focus,String summary,String policy,String experiment,List<IslandProfileRow> rows) {
+        this(open,focus,summary,policy,experiment,rows,0,"");
+    }
     public boolean send(ServerPlayer player) { return IslandProfileChannel.send(player,this); }
     private static void text(FriendlyByteBuf b,String s) { b.writeUtf(s.substring(0,Math.min(s.length(),240)),240); }
     public static void encode(IslandProfilePacket p,FriendlyByteBuf b) {
         b.writeBoolean(p.open); b.writeLong(p.focus);
         text(b,p.summary); text(b,p.policy); text(b,p.experiment);
+        b.writeLong(p.traceId); b.writeUtf(p.trace.substring(0,Math.min(2048,p.trace.length())),2048);
         b.writeVarInt(p.rows.size());
         for (var r:p.rows) {
             b.writeLong(r.id());
@@ -28,6 +32,7 @@ public record IslandProfilePacket(boolean open, long focus, String summary, Stri
     public static IslandProfilePacket decode(FriendlyByteBuf b) {
         boolean open=b.readBoolean(); long focus=b.readLong();
         String summary=b.readUtf(240),policy=b.readUtf(240),experiment=b.readUtf(240);
+        long traceId=b.readLong(); String trace=b.readUtf(2048);
         int size=b.readVarInt();
         if(size<0 || size>48) throw new IllegalArgumentException("profile rows");
         var rows=new ArrayList<IslandProfileRow>(size);
@@ -43,6 +48,6 @@ public record IslandProfilePacket(boolean open, long focus, String summary, Stri
             rows.add(new IslandProfileRow(id,name,loc,structure,members,change,controller,group,values,
                 b.readFloat(),b.readFloat(),b.readFloat(),b.readInt(),b.readLong(),b.readLong(),b.readInt(),b.readInt()));
         }
-        return new IslandProfilePacket(open,focus,summary,policy,experiment,rows);
+        return new IslandProfilePacket(open,focus,summary,policy,experiment,rows,traceId,trace);
     }
 }
