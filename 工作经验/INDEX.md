@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [首都优先和地形续读](lessons/city-dispatch.md)
 - [城市收尾与上传](lessons/city-tail.md)
 - [v53 街区与首都选址](lessons/city53.md)
 - [机械肢控制与 VS 抓取](lessons/limb-drive.md)

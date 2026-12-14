@@ -73,6 +73,34 @@ final class CampaignCityBuild {
         return WORK[zone];
     }
 
+    // Select only the next unstarted site. Active builds and undo retain their round-robin slots.
+    static int nextSite(ServerLevel level, CampaignCityData cd) {
+        int tails = 0;
+        for (int k=0;k<SLOTS;k++) {
+            CampaignCityWork w = WORK[k];
+            if (w == null || w.phase == 0) {
+                if (cd.state[k] == CampaignCityData.BUILDING && !UNDO[k] && cd.replanAllowed(k)) return -1;
+                continue;
+            }
+            if (cd.state[k] == CampaignCityData.BUILT || UNDO[k]) continue;
+            if (!w.finishing || ++tails >= 2) return -1;
+        }
+        int best = -1;
+        double score = Double.POSITIVE_INFINITY;
+        for (ServerPlayer pl : level.players()) {
+            if (!CampaignCities.cityPlayer(pl)) continue;
+            var pos = CampaignIntel.playerPos(pl);
+            for (int k=0;k<SLOTS;k++) {
+                if (cd.state[k]!=CampaignCityData.SITED || UNDO[k]) continue;
+                double distance = Math.hypot(pos.x-cd.x[k],pos.z-cd.z[k]);
+                double rank = CityDispatch.rank(distance,cd.radius[k],CityParams.capitalRadius(cd.radius[k]),
+                        FORCED[k],cd.captureAt[k]>0,NEAR);
+                if (rank < score) { score = rank; best = k; }
+            }
+        }
+        return best;
+    }
+
     /** One step for one zone (called by CampaignCities on the server thread). Returns blocks written. */
     static int tick(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int zone, int budget) {
         if (UNDO[zone]) {
@@ -123,6 +151,12 @@ final class CampaignCityBuild {
                 boolean byCommand = FORCED[zone] || CityParams.capitalRadius(cd.radius[zone])
                         && Math.abs(Math.hypot(cd.ex[zone] - cd.x[zone], cd.ez[zone] - cd.z[zone]) - (r + CampaignCities.CAPITAL_WAY_IN)) < 1.5;
                 if (preparing(zone, !close) || largeBuildBusy(cd, zone)) return 0;                // one remote preparation; nearby player work may take priority
+                // A previous job can enter finishing in the middle of this tick.
+                // The newly free slot must still go to the preferred site.
+                if (CampaignConstruction.enabled(l)) {
+                    int preferred = nextSite(l, cd);
+                    if (preferred < 0 || zone != preferred) return 0;
+                }
                 int[] entry = byCommand ? new int[]{cd.ex[zone], cd.ez[zone], cd.ey[zone]} : roadEnd(l, zone, cd);
                 // CITY-31 (user 11-05 "开始做自动刷出了"): no road fixed to it yet - the town does not wait: its own way in, chosen when it was
                 // sited (towards the player it was sited for), or for a town sited before CITY-31 worked out now towards the nearest player
@@ -143,16 +177,37 @@ final class CampaignCityBuild {
                     RadarAddonMod.LOGGER.info("Campaign city {} at {},{}: no road to it yet, its own way in at {},{}", zone, cd.x[zone], cd.z[zone], entry[0], entry[1]);
                 }
                 cd.ex[zone] = entry[0]; cd.ez[zone] = entry[1]; cd.ey[zone] = entry[2];
-                w.heights = new CityHeights(x0, z0, size, l.getSeaLevel());
+                CityHeights saved = cd.capture[zone];
+                boolean resume = saved != null && saved.x0==x0 && saved.z0==z0 && saved.size==size
+                        && saved.sea==l.getSeaLevel() && (!close || CampaignConstruction.enabled(l));
+                w.heights = resume ? saved : new CityHeights(x0, z0, size, l.getSeaLevel());
+                if (!resume) { cd.capture[zone]=null; cd.captureAt[zone]=0; }
                 reserveRoads(l, w.heights, entry[0], entry[1]);
                 if (!close || CampaignConstruction.enabled(l)) w.far = new CampaignCityFarWork(l, x0, z0, size, OWNERS[zone]);
                 w.attempts = 0; w.snapX = 0; w.phase = 1; w.band = 0; w.requested = false; w.loaded = false;
+                if (resume && w.far != null) {
+                    w.far.chunkIndex=cd.captureAt[zone];
+                    CampaignCities.tell(l, zone, "恢复地形读取 " + w.far.chunkIndex + "/" + w.far.window.chunks());
+                    return 0;
+                }
                 CampaignCities.tell(l, zone, "开始准备" + (cd.own[zone] ? "（还没有路通到，自己开进城口）" : "")
                         + (w.far == null ? "：分 " + bands(x0, size) + " 片读取地形，然后规划" : "：提前逐区块读取地形，完成后规划并施工"));
                 return 0;
             }
             case 1: {                                                // CITY-21: borrow the band's chunks (renewed every 20 ticks), wait until all are loaded
-                if (w.far != null) { if (w.far.snapshot(l, w)) startPlan(cd, zone, w); return 0; }
+                if (w.far != null) {
+                    boolean complete=w.far.snapshot(l,w);
+                    int at=w.far.chunkIndex;
+                    if (at != cd.captureAt[zone]) {
+                        if (at/256!=cd.captureAt[zone]/256 || complete)
+                            RadarAddonMod.LOGGER.info("Campaign city {} terrain {}/{}",zone,at,w.far.window.chunks());
+                        cd.capture[zone]=w.heights;
+                        cd.captureAt[zone]=at;
+                        cd.setDirty();
+                    }
+                    if (complete) startPlan(cd, zone, w);
+                    return 0;
+                }
                 if (borrow(l, zone, w, x0, z0, size)) w.phase = 2;
                 return 0;
             }
@@ -233,6 +288,7 @@ final class CampaignCityBuild {
                     if (forced) CampaignCities.capitalFailed(l, zone, sx, sz, why);
                     return 0;
                 }
+                cd.capture[zone]=null; cd.captureAt[zone]=0;
                 cd.heights[zone] = w.heights;
                 cd.fixtures(zone, w.fixtures);                       // locked from the first block on (CITY-4 economy review M1)
                 cd.guns(zone, CampaignCityData.GUNS_PLANNED, w.plan.guns, null);   // PL-016 S4a: its guns' muzzles for the campaign's shells
@@ -626,7 +682,7 @@ final class CampaignCityBuild {
     private static boolean largeBuildBusy(CampaignCityData cd, int slot) {
         if (cd.radius[slot] < CityParams.TOWN_RADIUS) return false;
         int tails = 0;
-        for (int i=0; i<SLOTS; i++) if (i!=slot && cd.radius[i]>=CityParams.TOWN_RADIUS
+        for (int i=0; i<SLOTS; i++) if (i!=slot && cd.radius[i]>=CityParams.TOWN_RADIUS && cd.state[i]!=CampaignCityData.BUILT
                 && WORK[i]!=null && WORK[i].phase>0) {
             if (!WORK[i].finishing || ++tails >= 2) return true;
         }
@@ -724,6 +780,8 @@ final class CampaignCityBuild {
                     else sb.append("（走到 ").append(need).append(" 格内可开始准备）");
                 }
             }
+            if (cd.state[z] == CampaignCityData.SITED && (w == null || w.phase == 0) && cd.captureAt[z] > 0)
+                sb.append(" 地形待续 ").append(cd.captureAt[z]);
             if (w != null && (w.phase == 1 || w.phase == 2 || w.phase == 4) && cd.state[z] == CampaignCityData.SITED) {   // CITY-21: which band of the square
                 int size = CityHeights.span(cd.radius[z]);
                 if (w.far != null) {

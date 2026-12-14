@@ -97,6 +97,11 @@ final class CampaignCityFarWork {
         } else release(level);
     }
 
+    // Rotate after bounded batches. The construction backend still owns the
+    // global FULL concurrency limit, and no asynchronous result is waited on.
+    private static final int SURVEY_BATCH = 16;
+    private static final int SHAPE_BATCH = 4;
+
     private static boolean resident(ServerLevel l,long key){
         int x=ChunkPos.getX(key),z=ChunkPos.getZ(key);
         return CampaignConstruction.valid(l,x,z) && l.getChunkSource().getChunkNow(x,z)!=null;
@@ -104,16 +109,16 @@ final class CampaignCityFarWork {
     // Release a batch at a fixed boundary so roads and other cities get a turn.
     private boolean captureChunk(ServerLevel l){
         long current=window.key(chunkIndex);
-        if(!construction || !CampaignConstruction.moreCityWork()) return claim(l,current);
+        if(!construction) return claim(l,current);
         if(heldLevel!=l || held!=current) { release(l);heldLevel=l;held=current; }
-        if(!lease.holds(current) && resident(l,current))return true;
-        remoteLease=true;
-        boolean ready=lease.prepare(l,current);
-        int end=Math.min(window.chunks(),(chunkIndex/4+1)*4);
+        boolean ready=(!lease.holds(current) && resident(l,current)) || lease.prepare(l,current);
+        int end=Math.min(window.chunks(),(chunkIndex/SURVEY_BATCH+1)*SURVEY_BATCH);
+        end=Math.min(end,chunkIndex+4);
         for(int i=chunkIndex+1;i<end;i++){
             long next=window.key(i);
             if(!resident(l,next))lease.prepare(l,next);
         }
+        remoteLease=lease.any();
         return ready;
     }
 
@@ -159,7 +164,7 @@ final class CampaignCityFarWork {
         }
         if (columnAt == window.cells(chunkIndex)) {
             columnAt=0;chunkIndex++;
-            if(construction && remoteLease && chunkIndex<window.chunks() && chunkIndex%4!=0 && CampaignConstruction.moreCityWork()){
+            if(construction && remoteLease && chunkIndex<window.chunks() && chunkIndex%SURVEY_BATCH!=0){
                 lease.release(held);held=window.key(chunkIndex);remoteLease=lease.any();
             } else release(level);
         }
@@ -254,7 +259,13 @@ final class CampaignCityFarWork {
         shapeHeld.add(key);
         remoteLease = remote;
         if (remote ? !shapeReady(level, key)
-                : level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)) == null) return false;
+                : level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key)) == null) {
+            if (remote && level.getGameTime()-pairSince >= 100) {
+                release(level);
+                curveRetryAt = level.getGameTime()+20;
+            }
+            return false;
+        }
         int[] indices = work.byChunk.get(key);
         if (!shapeNeighboursKnown) {
             int count = 0;
@@ -300,7 +311,18 @@ final class CampaignCityFarWork {
             shapeAt++;
         }
         if (changed) CampaignFarPreparation.changed(level, ChunkPos.getX(key), ChunkPos.getZ(key));
-        if (shapeAt >= indices.length) { release(level); shapeIndex++; shapeAt = 1; }
+        if (shapeAt >= indices.length) {
+            shapeIndex++;
+            shapeAt = shapeScanAt = 1;
+            shapeNeighboursKnown = false;
+            // Adjacent columns commonly share the same border dependencies.
+            // Keep their leases for at most four chunks (<=20 distinct keys).
+            if (construction && remote && shapeIndex < shapeChunks.size() && shapeIndex % SHAPE_BATCH != 0) {
+                held = shapeChunks.get(shapeIndex);
+                pairSince = level.getGameTime();
+                shapeHeld.clear();
+            } else release(level);
+        }
         return shapeIndex == shapeChunks.size();
     }
 
