@@ -113,10 +113,15 @@ public final class CampaignConstruction {
                 FlightWorkPressure.active() || com.yourname.radaraddon.world.FlightFramePressure.recent(now) != 0,
                 hasFocus(level)) : 0;
         long spent = elapsed(now);
+        // During sustained client pressure keep one small survey slice alive.
+        // Preserve the configured block budget on these recovery turns.
+        boolean recovery = slice == 0 && mainland && enabled(level) && !hasFocus(level)
+                && CityDispatch.recovery(level.getServer().getTickCount(),level.getServer().getAverageTickTime(),spent,previousTick);
+        if (recovery) slice = 500_000L;
         slice = MainlandBudget.remaining(slice, spent, previousTick);
         cityBlocked = mainland && spent >= 38_000_000L;
         cityDeadline = slice > 0 ? now + slice : 0;
-        return slice > 0;
+        return slice > 0 && !recovery;
     }
     static void endCities() { cityDeadline = 0; cityBlocked = false; }
     static boolean moreCityWork() { return cityDeadline != 0 && System.nanoTime() - cityDeadline < 0; }
@@ -230,6 +235,8 @@ public final class CampaignConstruction {
         if (city && spent < 28_000_000L && previousTick < 38_000_000L
                 && !FlightWorkPressure.active() && com.yourname.radaraddon.world.FlightFramePressure.recent(now) == 0)
             ceiling = Math.max(ceiling, 32);
+        if (city && CityDispatch.recovery(active.level.getServer().getTickCount(),active.level.getServer().getAverageTickTime(),spent,previousTick))
+            ceiling = Math.max(ceiling, 35);
         BACKEND.limit(width);
         // Always retire completed/expired tickets. An expensive tick admits no new city work.
         QUEUE.tick(tick, width, city && spent >= 38_000_000L ? -1 : ceiling, width);
