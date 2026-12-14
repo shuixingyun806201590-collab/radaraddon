@@ -332,6 +332,29 @@ public final class NearCoverageProbe {
         nextFrame();sample();check(owns(-9,7),"positive rechecked");
         ground(10,8,64);nextFrame();sample();nextFrame();sample();
         check(owns(10,8),"fallback refresh after missed event");
+        setup(13);
+        for(int z=-13;z<=13;z++)for(int x=-13;x<=13;x++)ground(x,z,64);
+        for(int i=0;i<8;i++){nextFrame();sample();}
+        int q=mc.level.source.queries;
+        for(int i=0;i<8;i++){
+            int old=mc.level.source.queries;nextFrame();sample();
+            check(mc.level.source.queries-old<=318,"outer ring staggered without a query burst");
+            check(area()==729,"entire stable window still visible");
+        }
+        int queries=mc.level.source.queries-q;
+        check(queries==8*169+2*560,"one background refresh per slot every four frames");
+        System.err.println("8 steady samples at rd=13, source lookups="+queries);
+        mc.level.source.loaded.remove(ClientChunkCache.key(-9,7));
+        DhGroundNearCoverage.chunkChanged(-9,7);sample();
+        check(!owns(-9,7),"unloading invalidates the exact outer proof in the same frame");
+        LevelChunk far=ground(-9,7,64);
+        DhGroundNearCoverage.chunkChanged(-9,7);sample();
+        check(owns(-9,7),"replacement outer chunk visible immediately");
+        far.heightmap.set(2,3,112);nextFrame();sample();
+        check(!owns(-9,7),"height change on a reused reference revokes ownership");
+        setup(13);sample();
+        mc.level=new ClientLevel();ground(11,0,64);nextFrame();sample();
+        check(owns(11,0),"same-position world change invalidates all absent proofs");
         extentAndSurface();lifetimeAndAlias();remapAndCompression();sodium();budget();int[] fixture=gpuFixture();
         System.out.println("{\"checks\":"+checks+",\"passed\":"+checks+",\"failed\":0,\"gpu_fixture_rectangles\":"+Arrays.toString(fixture)+"}");
     }

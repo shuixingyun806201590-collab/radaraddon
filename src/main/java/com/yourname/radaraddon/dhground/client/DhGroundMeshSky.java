@@ -210,7 +210,7 @@ final class DhGroundMeshSky {
 		vertex(bb, pose, 1000f, cosine, sine, az, colour[0], colour[1], colour[2], colour[3]);
 	}
 
-	private static void tintColour(double elevation, float lum, float glow, float strength, float[] out) {
+	static void tintColour(double elevation, float lum, float glow, float strength, float[] out) {
 		skyGrade(elevation, out);
 		float scale = capScale(out, lum);
 		for (int i = 0; i < 3; i++) {
