@@ -15,9 +15,14 @@ public record FlightEffect(int kind,ResourceLocation dimension,Vec3 from,Vec3 to
     public static final int LAUNCH=0, BOOST=1, FALL=2, IMPACT=3, SEPARATE=4;
     public static final double RANGE=5000;
     static void send(ServerLevel level,int kind,Vec3 from,Vec3 to){
+        sendExcept(level,kind,from,to,null);
+    }
+    // The pilot emits ignition and thrust locally from the same clock as the seat.
+    static void sendExcept(ServerLevel level,int kind,Vec3 from,Vec3 to,net.minecraft.server.level.ServerPlayer pilot){
         if(!Double.isFinite(from.lengthSqr()+to.lengthSqr()))return;
         var event=new FlightEffect(kind,level.dimension().location(),from,to);
         for(var viewer:level.players()){
+            if(viewer==pilot)continue;
             Vec3 eye=VsPhysics.viewerPosition(viewer);
             if(eye!=null && eye.distanceToSqr(to)<=RANGE*RANGE
                     && CraftNetwork.CHANNEL.isRemotePresent(viewer.connection.connection))

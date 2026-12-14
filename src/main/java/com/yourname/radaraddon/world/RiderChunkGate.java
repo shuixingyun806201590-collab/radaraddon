@@ -306,6 +306,8 @@ public final class RiderChunkGate {
 
 	/** Latest actual VS carrier-speed sample for this exact mount, without the movement gate's linger. */
 	public static boolean movingSeat(ServerPlayer player, Entity seat) {
+		if (seat instanceof com.yourname.radaraddon.testflight.craft.EscapeSeat chair)
+			return chair.carrying() && chair.getFirstPassenger() == player && player.getVehicle() == chair;
 		RiderTrack was = PLAYERS.get(player);
 		return was != null && was.movingSeat == seat.getId() && was.ownTick >= tick - 1
 				&& was.dimension == player.level().dimension().hashCode();
