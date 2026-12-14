@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.campaign.rail.RailJunction;
 import com.yourname.radaraddon.campaign.city.CityPlan;
 import com.yourname.radaraddon.campaign.city.CityStation;
 import net.minecraft.core.BlockPos;
@@ -22,6 +23,51 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 final class CampaignRailBlocks {
     private CampaignRailBlocks() {}
+
+    static boolean track(BlockState state) {
+        if (state.isAir() || state.getBlock().getStateDefinition().getProperty("turn")==null) return false;
+        var id=BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        return id!=null && (id.toString().equals("create:track") ||
+                id.getNamespace().equals("railways") && id.getPath().startsWith("track_"));
+    }
+
+    private static <T extends Comparable<T>> String value(BlockState state,net.minecraft.world.level.block.state.properties.Property<T> prop) {
+        return prop.getName(state.getValue(prop));
+    }
+    private static <T extends Comparable<T>> BlockState set(BlockState state,net.minecraft.world.level.block.state.properties.Property<T> prop,String value) {
+        return prop.getValue(value).map(v -> state.setValue(prop,v)).orElse(state);
+    }
+
+    static int axes(BlockState state) {
+        var shape=state.getBlock().getStateDefinition().getProperty("shape");
+        return shape==null ? 0 : RailJunction.axes(value(state,shape));
+    }
+
+    static BlockState merge(BlockState old,BlockState planned) {
+        if (!track(planned) || old.getBlock()!=planned.getBlock()) return old;
+        var def=old.getBlock().getStateDefinition();
+        var shape=def.getProperty("shape");
+        var turn=def.getProperty("turn");
+        if (shape==null || turn==null) return old;
+        int a=RailJunction.axes(value(old,shape)), b=RailJunction.axes(value(planned,shape));
+        String crossing=RailJunction.shape(a|b);
+        if (a==0 || b==0 || crossing.isEmpty()) return old;
+        BlockState result=set(old,shape,crossing);
+        if (!value(result,shape).equals(crossing)) return old;
+        return value(planned,turn).equals("true") ? set(result,turn,"true") : result;
+    }
+
+    private static boolean endpoint(ServerLevel level,BlockPos pos) {
+        BlockState old=level.getBlockState(pos);
+        if (!track(old)) return false;
+        var turn=old.getBlock().getStateDefinition().getProperty("turn");
+        if (!value(old,turn).equals("true")) {
+            if (CampaignProtection.locked(level,pos)) return false;
+            BlockState updated=set(old,turn,"true");
+            if (updated==old || !level.setBlock(pos,updated,CampaignCityWork.FLAGS)) return false;
+        }
+        return level.getBlockEntity(pos)!=null;
+    }
 
     /**
      * Binds the block just written at {@code pos} when it is a train station or buffer stop of the plan: CITY-28's goods siding's
@@ -76,23 +122,27 @@ final class CampaignRailBlocks {
      * a2z, kind) into the block entities of its two end blocks (track blocks with turn=true), as TrackPlacement leaves them: a
      * BezierConnection in each one's "Connections", keyed by the other end (the first end's the primary), positions and curve
      * starts relative to the block, unit axes into the curve, normals up, the track's material. Then both blocks tick, so
-     * Create's TrackPropagator puts the curve into the track graph. Called once both ends' chunks are built: true when done with
-     * it - written, already there, or nothing to write it into (an end not Create's track: the pack lacks Create, or someone's
-     * block stood there and was kept).
+     * Create's TrackPropagator puts the curve into the track graph. Called once both ends' chunks are built: a missing end cannot certify a connection.
+     * Packs without either track material still use the decorative fallback.
      */
     static boolean curve(ServerLevel l, double[] c) {
         BlockPos a = BlockPos.containing(c[0], c[1], c[2]), b = BlockPos.containing(c[3], c[4], c[5]);
+        if (!track(CampaignCityBuild.state(CityStation.TRACK_BLOCK+"[shape=xo,turn=true,waterlogged=false]"))) return true;
+        if (!track(l.getBlockState(a)) || !track(l.getBlockState(b))
+                || CampaignProtection.locked(l,a) || CampaignProtection.locked(l,b)) return false;
+        if (!endpoint(l,a) || !endpoint(l,b)) return false;
         BlockEntity ea = l.getBlockEntity(a), eb = l.getBlockEntity(b);
-        if (ea == null || eb == null) return true;
+        if (ea == null || eb == null) return false;
         try {
             CompoundTag ta = ea.saveWithoutMetadata(), tb = eb.saveWithoutMetadata();
-            if (!ta.contains("Connections") || !tb.contains("Connections")) return true;   // not Create's track block entity
+            if (!ta.contains("Connections") || !tb.contains("Connections")) return false;   // not Create's track block entity
             String material = material(l.getBlockState(a));
             boolean wrote = connect(ta, a, b, new double[]{c[6], c[7], c[8]}, new double[]{c[9], c[10], c[11]}, new double[]{c[12], 0, c[13]}, new double[]{c[14], 0, c[15]}, true, material);
             wrote |= connect(tb, b, a, new double[]{c[9], c[10], c[11]}, new double[]{c[6], c[7], c[8]}, new double[]{c[14], 0, c[15]}, new double[]{c[12], 0, c[13]}, false, material);
             if (!wrote) return true;
             ea.load(ta);
             eb.load(tb);
+            if (!connected(ea.saveWithoutMetadata(),a,b) || !connected(eb.saveWithoutMetadata(),b,a)) return false;
             for (BlockPos q : new BlockPos[]{a, b}) {
                 BlockState s = l.getBlockState(q);
                 l.getBlockEntity(q).setChanged();
@@ -102,18 +152,25 @@ final class CampaignRailBlocks {
             return true;
         } catch (RuntimeException ex) {
             RadarAddonMod.LOGGER.warn("Campaign city: track curve {} - {} not written ({})", a, b, ex.toString());
-            return true;
+            return false;
         }
+    }
+
+    private static boolean connected(CompoundTag tag, BlockPos here, BlockPos other) {
+        var list = tag.getList("Connections", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        BlockPos rel = other.subtract(here);
+        for (int i = 0; i < list.size(); i++) {
+            var pos = list.getCompound(i).getList("Positions", net.minecraft.nbt.Tag.TAG_COMPOUND);
+            if (pos.size() == 2 && NbtUtils.readBlockPos(pos.getCompound(1)).equals(rel)) return true;
+        }
+        return false;
     }
 
     /** Adds the connection from {@code here} to {@code other} unless one to it is there already; true when added. */
     private static boolean connect(CompoundTag tag, BlockPos here, BlockPos other, double[] start, double[] otherStart, double[] axis, double[] otherAxis, boolean primary, String material) {
         net.minecraft.nbt.ListTag list = tag.getList("Connections", net.minecraft.nbt.Tag.TAG_COMPOUND);
         BlockPos rel = other.subtract(here);
-        for (int i = 0; i < list.size(); i++) {
-            net.minecraft.nbt.ListTag pos = list.getCompound(i).getList("Positions", net.minecraft.nbt.Tag.TAG_COMPOUND);
-            if (pos.size() == 2 && NbtUtils.readBlockPos(pos.getCompound(1)).equals(rel)) return false;
-        }
+        if (connected(tag,here,other)) return false;
         CompoundTag con = new CompoundTag();
         con.putBoolean("Girder", false);
         con.putBoolean("Primary", primary);

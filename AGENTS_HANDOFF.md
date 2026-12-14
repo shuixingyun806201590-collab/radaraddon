@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex combat-client 铁路交汇断轨、采样复核。
 - Codex [关节实例绘制](工作经验/lessons/hinge-instances.md) 54d8bb103cb7 覆盖海猴 1A0D0103，含 0c7d7d9226e1，双 GPU 验证，实机待验。
 - Codex [座椅弹射](docs/ai/tasks/2026-12-15-ejection.md) urban，基于 df8f036b9。testflight/craft、VS 本地乘员渲染与独立相机。
 - Codex [机械肢制动和跨关节伸缩](docs/ai/tasks/2026-12-15-limb-brake.md) 0c7d7d922 含 f92738071，limb_drive=11，a2a52038 已覆盖，实机待验。

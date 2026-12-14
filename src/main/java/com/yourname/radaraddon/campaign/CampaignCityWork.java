@@ -62,6 +62,19 @@ final class CampaignCityWork {
     /** CITY-28: the plan's track curves (CityPlan#railCurves) not written into their end blocks yet (not saved: a restart writes
      *  again what is missing, a curve already there is kept). */
     final java.util.Set<Integer> curvesDone = new java.util.HashSet<>();
+    int pendingCurve = -1, curveCursor;
+
+    boolean attach(ServerLevel l, int index, double[] curve) {
+        if (CampaignRailBlocks.curve(l,curve)) return true;
+        // A blocked optional goods siding must not prevent an entire city from finishing.
+        if (plan.radius > 0) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign city: obstructed siding at {},{},{}",curve[0],curve[1],curve[2]);
+            return true;
+        }
+        pendingCurve = index;
+        curveCursor = (index + 1) % plan.railCurves.size();
+        return false;
+    }
 
     /**
      * CITY-28: each of the plan's curves whose two end blocks' chunks are finished and loaded goes into their block entities
@@ -75,7 +88,7 @@ final class CampaignCityWork {
             long ca = ChunkPos.asLong((int) Math.floor(c[0]) >> 4, (int) Math.floor(c[2]) >> 4), cb = ChunkPos.asLong((int) Math.floor(c[3]) >> 4, (int) Math.floor(c[5]) >> 4);
             boolean ready = (finished.contains(ca) || !byChunk.containsKey(ca)) && (finished.contains(cb) || !byChunk.containsKey(cb))
                     && l.getChunkSource().getChunkNow(ChunkPos.getX(ca), ChunkPos.getZ(ca)) != null && l.getChunkSource().getChunkNow(ChunkPos.getX(cb), ChunkPos.getZ(cb)) != null;
-            if (ready && CampaignRailBlocks.curve(l, c)) {
+            if (ready && attach(l, i, c)) {
                 curvesDone.add(i);
                 CampaignFarPreparation.changed(l, ChunkPos.getX(ca), ChunkPos.getZ(ca));
                 CampaignFarPreparation.changed(l, ChunkPos.getX(cb), ChunkPos.getZ(cb));
@@ -276,6 +289,11 @@ final class CampaignCityWork {
                 if (journal.placed.containsKey(pos.asLong()) && !CampaignCityPonds.preparedPondBlock(journal, pos.asLong(), l.getBlockState(pos))) continue; // written once; prepared pond ground can receive its planned block
                 if (ground.classify(ox[i], oy[i], oz[i]) == RoadGroundProbe.KEEP && !CampaignRoads.placedByRoads(l, pos, l.getBlockState(pos))) continue;  // someone's since
                 BlockState want = stateOf.apply(oid[i]), cur = l.getBlockState(pos);
+                if (CampaignRailBlocks.track(cur)) {
+                    if (journal.zone < 200 || want == null || !CampaignRailBlocks.track(want)) continue;
+                    want = CampaignRailBlocks.merge(cur,want);
+                    if (want == cur) continue;
+                }
                 if (plan.radius > 0 && (plan.farm.contains(CityPlan.cell(ox[i],oz[i])) || soft[i])
                         && CampaignRoads.placedByRoads(l, pos, cur)) continue;
                 if (want == null) continue;

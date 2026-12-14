@@ -68,6 +68,9 @@ public final class CampaignRailData extends SavedData {
     final Map<Integer, Station> stations = new LinkedHashMap<>();
     final List<Line> lines = new ArrayList<>();
     int nextId;
+    int repairBefore;
+    final Set<Long> linked = new HashSet<>();
+    final Set<Long> restored = new HashSet<>();
 
     public static CampaignRailData get(ServerLevel l) {
         return l.getDataStorage().computeIfAbsent(CampaignRailData::load, CampaignRailData::new, "radaraddon_campaign_rails");
@@ -102,6 +105,9 @@ public final class CampaignRailData extends SavedData {
     @Override public CompoundTag save(CompoundTag t) {
         t.putInt("schema", 1);
         t.putInt("next", nextId);
+        t.putInt("repairBefore",repairBefore);
+        t.putLongArray("linkedTracks",linked.stream().mapToLong(Long::longValue).toArray());
+        t.putLongArray("restoredTracks",restored.stream().mapToLong(Long::longValue).toArray());
         CompoundTag st = new CompoundTag();
         for (Map.Entry<Integer, Station> e : stations.entrySet()) {
             Station s = e.getValue();
@@ -129,6 +135,9 @@ public final class CampaignRailData extends SavedData {
     static CampaignRailData load(CompoundTag t) {
         CampaignRailData d = new CampaignRailData();
         d.nextId = t.getInt("next");
+        d.repairBefore = t.contains("repairBefore") ? t.getInt("repairBefore") : d.nextId;
+        for(long k:t.getLongArray("linkedTracks")) d.linked.add(k);
+        for(long k:t.getLongArray("restoredTracks")) d.restored.add(k);
         CompoundTag st = t.getCompound("stations");
         for (String k : st.getAllKeys()) {
             int[] v = st.getIntArray(k);
