@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(value = VertexBuffer.class, priority = 900)
 public abstract class MixinDynamicVertexUpload {
     // In 1.20.1 uploadVertexBuffer binds this buffer on both format paths.
-    @org.spongepowered.asm.mixin.Shadow private int vertexBufferId;
+    @org.spongepowered.asm.mixin.Shadow(aliases = "f_231217_", remap = false) private int vertexBufferId;
 
     @Redirect(method = {
             "uploadVertexBuffer(Lcom/mojang/blaze3d/vertex/BufferBuilder$DrawState;Ljava/nio/ByteBuffer;)Lcom/mojang/blaze3d/vertex/VertexFormat;",
