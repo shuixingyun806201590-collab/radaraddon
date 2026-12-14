@@ -35,6 +35,7 @@ public final class LimbCoreWalker {
 	public final long ship;
 	public final ResourceKey<Level> dim;
 	private BlockPos anchor;
+	private int layout;
 	private long[] keys = new long[0];
 	private int[] joints = new int[0];
 	boolean unsupported;
@@ -46,6 +47,12 @@ public final class LimbCoreWalker {
 	private boolean started;
 	/** What the driver (or nobody: standing) asks; the game time it was last asked. */
 	public final CoreCommand cmd = new CoreCommand();
+	LimbPilot pilot;
+	void stopPilot() {
+		pilot=null;
+		cmd.speed=cmd.turn=0;
+		cmd.jump=cmd.lie=false;
+	}
 	public long cmdTick = Long.MIN_VALUE;
 	/** The game time a walker got up from lying is left to rise until (LimbCoreWalkers#drive). */
 	long riseUntil = Long.MIN_VALUE;
@@ -97,7 +104,9 @@ public final class LimbCoreWalker {
 		if (s == null) {
 			return true;   // not readable this tick: the physics drops the stale targets on its own
 		}
-		if (plan == null || !Arrays.equals(now, keys)) {
+		int shape = 1;
+		for (var b : all) shape = 31 * shape + b.geometryKey();
+		if (plan == null || layout != shape || !Arrays.equals(now, keys)) {
 			if (level.getGameTime() < retryAt) return true;
 			boolean standing = plan != null && !plan.lying();
 			int built = build(level, shipObj, all);
@@ -107,6 +116,7 @@ public final class LimbCoreWalker {
 				return !unsupported;   // its blocks not readable yet: again next tick; legs it cannot plan: gone
 			}
 			retries = 0;
+			layout = shape;
 			keys = now;
 			if (standing) {
 				plan.plantAll(s, new LimbCoreGround(level, s.p[1]));
@@ -136,6 +146,7 @@ public final class LimbCoreWalker {
 		VsFootInducer ind = VsPhysics.footController(shipObj);
 		CoreHull hull = ind == null ? null : ind.coreHull(all.size());
 		double t = level.getGameTime() / 20.0;
+		if (pilot != null) pilot.step(this,level,shipObj,s,ground);
 		CoreTargets tg = plan.tick(t, s, cmd, ground, hull);
 		cmd.jump = false;
 		cmd.lie = false;

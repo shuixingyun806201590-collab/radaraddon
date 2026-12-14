@@ -255,6 +255,11 @@ public final class CrewGunnerCam {
                 py = CrewSightRules.follow(py, target.y, d, CrewSightRules.GUNNER_PIVOT_TAU_Y);
                 pz = CrewSightRules.follow(pz, target.z, d, CrewSightRules.GUNNER_PIVOT_TAU);
                 double base = CrewSightRules.gunnerCamBase(Math.max(lb.getXsize(), lb.getZsize()));
+                var walker = com.yourname.radaraddon.client.LimbStationClient.state();
+                if (!turret && walker != null && walker.legs>0 && mc.player.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity seat
+                        && seat.seatCell()!=null && seat.seatCell().asLong()==walker.station) {
+                    base += Math.min(18.0, walker.span*1.2);
+                }
                 dist = CrewSightRules.follow(dist, turret ? base * CrewSightRules.TURRET_CAM_SHARE : base * zoom, d, CrewSightRules.GUNNER_ZOOM_TAU);
                 Vec3 pivot = new Vec3(px, py, pz);
                 double[] c = CrewSightRules.orbitCam(new double[]{pivot.x, pivot.y, pivot.z}, new double[]{look.x, look.y, look.z}, dist,
