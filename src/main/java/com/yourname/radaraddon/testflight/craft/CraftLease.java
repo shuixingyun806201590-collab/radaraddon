@@ -15,8 +15,12 @@ final class CraftLease {
     final CraftActivityDeadline outputDeadline = new CraftActivityDeadline(born);
     volatile CraftFrame frame;
     volatile long lastOutput;
-    boolean manual, autoThrottle;
-    int keys;
+    boolean manual, autoThrottle,automaticSeat;
+    Airframe plane;
+    long lastSetting=-1, rebuildAt=Long.MAX_VALUE;
+    double previousSpeed,accel;
+    double pitchKey, rollKey, yawKey;
+    int keys,edges,steps;
     long lastInput, lastPacketTick=Long.MIN_VALUE;
     double targetSpeed, throttle, aimYaw, aimPitch;
     final CraftRateServo pitchServo=new CraftRateServo(),rollServo=new CraftRateServo(),yawServo=new CraftRateServo();

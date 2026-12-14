@@ -8,6 +8,12 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid="radaraddon")
 public final class CraftEvents {
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent e){if(e.phase==TickEvent.Phase.END)CraftSessions.tick(e.getServer());}
+    @SubscribeEvent public static void placed(net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent e){
+        CraftSessions.changed(e);
+    }
+    @SubscribeEvent public static void broken(net.minecraftforge.event.level.BlockEvent.BreakEvent e){
+        CraftSessions.changed(e);
+    }
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){if(e.getEntity() instanceof ServerPlayer p)CraftSessions.stop(p);}
     @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){if(e.getEntity() instanceof ServerPlayer p)CraftSessions.stop(p);}
     @SubscribeEvent public static void stop(ServerStoppingEvent e){CraftSessions.shutdown();}

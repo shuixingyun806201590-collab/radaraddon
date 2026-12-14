@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.testflight.craft.client;
 
 import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.testflight.craft.FlightLaw;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.phys.Vec3;
@@ -12,7 +13,7 @@ import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
-/** Third-person mouse target ring and actual nose marker, projected from this frame's rendered VS pose. */
+/** Cockpit and third-person mouse target ring and actual nose marker, projected from this frame's rendered VS pose. */
 @Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT)
 public final class CraftFlightHud {
     private static final Matrix4f view=new Matrix4f();
@@ -21,13 +22,13 @@ public final class CraftFlightHud {
     private static boolean behind,valid;
     private static long sampled;
     private static final int[] BIG=ring(10),SMALL=ring(4);
-    private static boolean active(){var mc=Minecraft.getInstance();return CraftClient.ownsView()&&(FlightPhotoView.visible()||com.yourname.radaraddon.client.eo.RackSeekerTile.flightFollowing()||!mc.options.getCameraType().isFirstPerson())&&!mc.options.hideGui;}
+    private static boolean active(){var mc=Minecraft.getInstance();return CraftClient.ownsView()&&mc.screen==null&&!mc.options.hideGui;}
     @SubscribeEvent public static void sample(RenderLevelStageEvent e){
         if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES
             ||com.yourname.radaraddon.client.ShaderPipelineCompat.shadowPass())return;
         valid=false;if(!active())return;
         var mc=Minecraft.getInstance();var ship=VsPhysics.seatedShip(mc.player);
-        Vec3 nose=VsPhysics.directionToWorld(ship,new Vec3(0,0,1),true);if(nose==null)return;
+        Vec3 nose=VsPhysics.directionToWorld(ship,CraftClient.nose(),true);if(nose==null)return;
         // Forge AFTER_LEVEL has a projection-building PoseStack. Use the actual world view at particles instead.
         view.set(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()).mul(e.getPoseStack().last().pose());
         projected.set((float)nose.x,(float)nose.y,(float)nose.z,0);view.transform(projected);e.getProjectionMatrix().transform(projected);
@@ -40,6 +41,7 @@ public final class CraftFlightHud {
         if(active()&&e.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id()))e.setCanceled(true);
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST) public static void draw(RenderGuiEvent.Post e){
+        telemetry(e.getGuiGraphics());
         if(!active())return;
         GuiGraphics g=e.getGuiGraphics();int cx=g.guiWidth()/2,cy=g.guiHeight()/2;
         g.drawManaged(() -> drawReticles(g,cx,cy));
@@ -55,6 +57,44 @@ public final class CraftFlightHud {
         int colour=!clipped&&Math.hypot(dx,dy)<6?0xFFAAE8B0:0xEEDDE8EE;
         if(!clipped)paint(g,x,y,SMALL,colour);
         else for(int i=-4;i<=4;i++){int h=4-Math.abs(i);g.fill(x+i,y-h,x+i+1,y-h+1,colour);g.fill(x+i,y+h,x+i+1,y+h+1,colour);}
+    }
+    private static void telemetry(GuiGraphics g){
+        var state=CraftClient.state;
+        var mc=Minecraft.getInstance();
+        if(state==null || mc.player==null || mc.screen!=null || mc.options.hideGui || CraftClient.observing())return;
+        var ship=VsPhysics.seatedShip(mc.player);
+        if(ship==null)return;
+        var vel=VsPhysics.linearVelocity(ship);
+        var pos=VsPhysics.worldPos(ship);
+        var axis=CraftClient.nose();
+        var forward=VsPhysics.directionToWorld(ship,axis,true);
+        var up=VsPhysics.directionToWorld(ship,new Vec3(0,1,0),true);
+        var side=VsPhysics.directionToWorld(ship,new Vec3(axis.z,0,-axis.x),true);
+        if(pos==null || up==null || side==null || forward==null)return;
+        var font=mc.font;
+        int w=g.guiWidth(),cy=g.guiHeight()/2,tone=0xff9bffce,ink=0xffddf6ed,warn=0xffffcd76;
+        int bank=(int)Math.round(Math.toDegrees(Math.atan2(side.y,up.y)));
+        g.drawString(font,"SPD "+Math.round(vel.length())+" m/s",9,cy-34,ink);
+        g.drawString(font,state.automatic()?"SET "+Math.round(state.speed()):"MAN THR",9,cy-22,tone);
+        g.drawString(font,"THR "+Math.round(state.throttle()*100)+"%",9,cy-10,tone);
+        g.fill(9,cy+2,65,cy+4,0x90213737);
+        g.fill(9,cy+2,9+(int)(state.throttle()*56),cy+4,tone);
+        g.drawString(font,"ALT "+Math.round(pos.y),w-74,cy-34,ink);
+        g.drawString(font,"V/S "+Math.round(vel.y),w-74,cy-22,tone);
+        g.drawString(font,"BANK "+bank+"°",w-74,cy-10,tone);
+        int count=CraftClient.layout.getInt("engines");
+        g.drawString(font,(state.mode()==1?"ASSIST":"MANUAL")+"  "+state.live()+"/"+count,9,cy+11,state.live()<count?warn:tone);
+        if(state.live()<count || CraftClient.layout.getBoolean("uncertain"))
+            g.drawString(font,state.live()<count?"动力异常":"自动推断 · Home",9,cy+23,warn);
+        Vec3 point=FlightPanel.waypoint;
+        if(point!=null){
+            double x=point.x-pos.x,z=point.z-pos.z;
+            double yaw=Math.atan2(forward.x,forward.z)-Math.atan2(x,z);
+            double delta=Math.atan2(Math.sin(yaw),Math.cos(yaw));
+            int u=w/2+(int)(FlightLaw.clamp(delta/Math.toRadians(45),-1,1)*(w/2-52));
+            String arrow=delta<-.78?"◀ ":delta>.78?"▶ ":"◇ ";
+            g.drawCenteredString(font,arrow+"NAV "+Math.round(Math.hypot(x,z))+"m",u,28,warn);
+        }
     }
     private static void paint(GuiGraphics g,int x,int y,int[] points,int colour){for(int i=0;i<points.length;i+=2)g.fill(x+points[i],y+points[i+1],x+points[i]+1,y+points[i+1]+1,colour);}
     private static int[] ring(int radius){
