@@ -27,11 +27,12 @@ import java.util.*;
 
 @Mod.EventBusSubscriber(modid="radaraddon")
 public final class Industry {
-    private static final List<RegistryObject<Item>> ORES=new ArrayList<>();
-    private static final List<RegistryObject<Item>> PRODUCTS=new ArrayList<>();
+    static final List<RegistryObject<Item>> ORES=new ArrayList<>();
+    static final List<RegistryObject<Item>> PRODUCTS=new ArrayList<>();
     static final RegistryObject<Item> METER=RadarAddonMod.ITEMS.register("geo_scanner",SurveyItem::new);
     static final RegistryObject<Block> DRILL=RadarAddonMod.BLOCKS.register("field_extractor",ExtractorBlock::new);
     private static final int[] COLORS={0xe59669,0x50e4bd,0xabeaff,0xafa1d0};
+    static final RegistryObject<Block> CONSOLE=RadarAddonMod.BLOCKS.register("park_console",ParkConsole::new);
     public static void init() {
         for(String name:List.of("ferrous","cupric","silica","carbon")) {
             ORES.add(RadarAddonMod.ITEMS.register("raw_"+name,()->new Item(new Item.Properties())));
@@ -131,6 +132,10 @@ public final class Industry {
     }
 
     @SubscribeEvent public static void protect(BlockEvent.BreakEvent e) {
+        if(e.getState().is(CONSOLE.get()) && e.getLevel() instanceof ServerLevel world && valid(world)) {
+            ParkOps.protect(e,world);
+            return;
+        }
         if(!e.getState().is(DRILL.get()) || !(e.getLevel() instanceof ServerLevel l) || !valid(l)) return;
         var pos=e.getPos();
         var pool=IndustrialData.get(l).pools.get(Deposit.key(pos.getX(),pos.getZ()));
@@ -142,6 +147,10 @@ public final class Industry {
     }
 
     @SubscribeEvent public static void commands(RegisterCommandsEvent e) {
+        e.getDispatcher().register(Commands.literal("park").executes(c->{
+            ParkOps.open(c.getSource().getPlayerOrException());
+            return 1;
+        }));
         e.getDispatcher().register(Commands.literal("mineral")
             .executes(c->{
                 c.getSource().sendSystemMessage(Component.literal("勘探仪：工作台上排 玻璃板 / 指南针 / 玻璃板，下排 铜锭 / 红石粉 / 铜锭。对空扫描，潜行对空查看地图，右键天然地表采集，或双手空着潜行右键。原矿熔炼后用四份同类材料围住铁镐制作矿机。手持8份对应精料潜行右键矿机升级。9份精料可打包。站在已勘探矿场使用 /mineral share 玩家名 或 /mineral publish。"));

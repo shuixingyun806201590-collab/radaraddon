@@ -310,17 +310,13 @@ public final class CoreHull {
 		double kp = A_W * A_W, kd = 2.0 * A_Z * A_W, yaw = YAW_K * (t.wyT - wu);
 		double[] alpha = {kp * ee[0] - kd * wt[0] + yaw * u[0], kp * ee[1] - kd * wt[1] + yaw * u[1], kp * ee[2] - kd * wt[2] + yaw * u[2]};
 		double[] tau = CoreState.mul(s.inertia, alpha);
-		int alive = 0;
-		for (int i = 0; i < t.foot.length; i++) {
-			alive += t.foot[i] != CoreTargets.FOOT_LOST ? 1 : 0;
-		}
 		double[] nMax = new double[k], grip = new double[k];
 		double[][] nrm = new double[k][];
 		double lever = 0.0;
 		for (int j = 0; j < k; j++) {
 			int i = idx[j];
 			nMax[j] = PEAK * mg / k * (k > 1 ? 1.5 : 1.0);
-			grip[j] = GRIP * mg / Math.max(1, alive);
+			grip[j] = GRIP * mg / Math.max(2, k);
 			nrm[j] = t.normal != null && t.normal[i] != null ? t.normal[i] : CoreForces.UP;
 			lever = Math.max(lever, Math.sqrt(r[j][0] * r[j][0] + r[j][1] * r[j][1] + r[j][2] * r[j][2]));
 		}
@@ -337,6 +333,11 @@ public final class CoreHull {
 			lastTau[0] += r[j][1] * f[j][2] - r[j][2] * f[j][1];
 			lastTau[1] += r[j][2] * f[j][0] - r[j][0] * f[j][2];
 			lastTau[2] += r[j][0] * f[j][1] - r[j][1] * f[j][0];
+		}
+		// Limited ankle moment with redundant magnetic contacts on a transition.
+		if (k >= 3 || (k == 2 && out.length >= 6)) {
+			double limit = mg * lever * 0.35;
+			for (int c=0;c<3;c++) airTau[c] = Math.max(-limit, Math.min(limit, tau[c]-lastTau[c]));
 		}
 		return k;
 	}

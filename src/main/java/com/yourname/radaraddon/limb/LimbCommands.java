@@ -48,6 +48,15 @@ public final class LimbCommands {
 	}
 
 	static void register(CommandDispatcher<CommandSourceStack> d) {
+		d.register(Commands.literal("walker")
+				.then(Commands.literal("inspect").executes(c -> LimbPilot.order(c.getSource().getPlayerOrException(),"inspect",null)))
+				.then(Commands.literal("halt").executes(c -> LimbPilot.order(c.getSource().getPlayerOrException(),"halt",null)))
+				.then(Commands.literal("follow").executes(c -> LimbPilot.order(c.getSource().getPlayerOrException(),"follow",null)))
+				.then(Commands.literal("goto").then(Commands.argument("x", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
+						.then(Commands.argument("z", com.mojang.brigadier.arguments.IntegerArgumentType.integer()).executes(c -> {
+							var p = c.getSource().getPlayerOrException();
+							return LimbPilot.order(p,"goto",new net.minecraft.world.phys.Vec3(c.getArgument("x",Integer.class),p.getY(),c.getArgument("z",Integer.class)));
+						})))));
 		d.register(Commands.literal("radar_limb").requires(s -> s.hasPermission(2))
 				.then(Commands.literal("joints").executes(LimbCommands::joints))
 				.then(Commands.literal("joint")

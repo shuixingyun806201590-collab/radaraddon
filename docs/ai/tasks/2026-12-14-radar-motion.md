@@ -15,3 +15,5 @@ dcfc2e059bb5 已构建封存覆盖海猴 DA166A75，核对来源、CRC、三项�
 
 ## 用户指定最终表现
 N001、Sapfir-23 外部固定，继续显示 HUD。Zhuk-ME 保留机械扫描，Bars 保留方位，Irbis 保留支架和阵面动作，Byelka 保留固定阵面和 HUD 电子扫描。仅 RadarMotion、RadarMesh 改动。
+
+最终源码 6ada72eeef94，离线 320 帧逐型号对比，两个外部模型保持静止，其余四款和六组 HUD 方位与前版一致。build/radar-motion-v3.mp4。reobfJar、sealCores、CRC、干净提交号和部署哈希通过。海猴 5E37B573，备份 DA166A75。另两目录不存在，手记单包部署。未同步专服，游戏内待验，启动生效，无需重新入库。

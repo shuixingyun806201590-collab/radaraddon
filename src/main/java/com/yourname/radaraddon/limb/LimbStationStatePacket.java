@@ -16,6 +16,10 @@ public final class LimbStationStatePacket {
 	/** The most tentacles sent (the HUD lists these). */
 	public static final int MAX_TENTACLES = 16;
 	public final long station;
+	public float pitch, roll, load;
+	public int failed, planted;
+	public byte nav;
+	public float span;
 	public final byte status, legs, walk;
 	public final float speed, heading;
 	public final byte[] tasks, holds;
@@ -58,6 +62,13 @@ public final class LimbStationStatePacket {
 		buf.writeByte(m.crawlGrips);
 		buf.writeFloat(m.crawlLeft);
 		buf.writeByte(m.crawlWhy);
+		buf.writeFloat(m.pitch);
+		buf.writeFloat(m.roll);
+		buf.writeFloat(m.load);
+		buf.writeInt(m.failed);
+		buf.writeInt(m.planted);
+		buf.writeByte(m.nav);
+		buf.writeFloat(m.span);
 	}
 
 	/** LIMB-12: a WHY index for a plan's reason (0: none or unknown). */
@@ -83,8 +94,16 @@ public final class LimbStationStatePacket {
 		byte cg = buf.readByte();
 		float cl = buf.readFloat();
 		byte cw = buf.readByte();
-		return new LimbStationStatePacket(station, status, legs, walk, speed, heading, tasks, holds, cg, cl,
+		var m = new LimbStationStatePacket(station, status, legs, walk, speed, heading, tasks, holds, cg, cl,
 				(byte) Math.max(0, Math.min(WHY.length - 1, cw)));
+		m.pitch=buf.readFloat();
+		m.roll=buf.readFloat();
+		m.load=buf.readFloat();
+		m.failed=buf.readInt();
+		m.planted=buf.readInt();
+		m.nav=buf.readByte();
+		m.span=buf.readFloat();
+		return m;
 	}
 
 	public static void handle(LimbStationStatePacket m, Supplier<NetworkEvent.Context> ctx) {

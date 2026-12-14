@@ -210,6 +210,10 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
 	}
 
+	int geometryKey() {
+		return 31 * (31 * java.util.Arrays.deepHashCode(hinges) + java.util.Arrays.hashCode(foot)) + facing().ordinal();
+	}
+
 	public Direction facing() {
 		BlockState st = getBlockState();
 		return st.hasProperty(LimbBaseBlock.FACING) ? st.getValue(LimbBaseBlock.FACING) : Direction.NORTH;

@@ -60,6 +60,11 @@ public final class LimbCoreWalkers {
 	}
 
 	@Nullable
+	public static boolean navigating(long ship) {
+		var w = BY_SHIP.get(ship);
+		return w != null && w.pilot != null;
+	}
+
 	public static LimbCoreWalker walker(long ship) {
 		return BY_SHIP.get(ship);
 	}
@@ -155,6 +160,8 @@ public final class LimbCoreWalkers {
 			return false;
 		}
 		long now = level.getGameTime();
+		if (fresh && keys != 0 && w.pilot != null) w.stopPilot();
+		if (w.pilot != null) return fresh;
 		CorePlanner plan = w.planner();
 		boolean fwd = (keys & LimbDriveLogic.W) != 0, brake = (keys & LimbDriveLogic.S) != 0 && !fwd;
 		boolean jump = (keys & LimbDriveLogic.JUMP) != 0, sprint = (keys & LimbDriveLogic.SPRINT) != 0;
@@ -178,16 +185,23 @@ public final class LimbCoreWalkers {
 			w.cmd.speed = 0.0;   // getting up: the keys walk it once it has risen
 			w.cmd.turn = 0.0;
 		} else {
-			if (fwd && w.cmd.speed == 0.0 && speedNow < STILL) {
-				// setting off: the gear is the start's (as the old core: sprint let go, it runs on; a late key packet mid-walk
-				// does not choose it again), the walk toward the ship's axis nearest the look
-				w.gear = sprint ? TOP : CRUISE;
-				double[] dir = axisNearest(ship, d.look);
-				if (dir != null) {
-					w.cmd.dir = dir;
-				}
+			// Sprint + A/D from rest sidesteps without rotating the hull. Stop before
+			// changing stroke axes so a planted foot never teleports across the body.
+			boolean side = sprint && !fwd && !brake && turn != 0;
+			double[] desired = axisNearest(ship, d.look);
+			if (p != null && !(p.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity)
+					&& !side && fwd && speedNow >= STILL) desired = w.cmd.dir;
+			if (side && desired != null) {
+				desired = new double[] {-turn * desired[2], 0, turn * desired[0]};
+				turn = 0;
 			}
-			double speed = fwd ? w.gear : 0.0;
+			boolean moving = fwd || side;
+			if (moving && desired != null && speedNow < STILL && Math.abs(plan == null ? 0 : plan.vCmd) < STILL) {
+				w.cmd.dir = desired;
+			}
+			boolean aligned = desired == null || desired[0]*w.cmd.dir[0]+desired[2]*w.cmd.dir[2] > 0.99;
+			w.gear = side ? 2.0 : sprint ? TOP : CRUISE;
+			double speed = moving && aligned ? w.gear : 0.0;
 			if (speed != w.cmd.speed) {
 				said = speed > 0.0 ? (speed >= TOP ? "walk_fast" : "walk") : "stop";
 			}

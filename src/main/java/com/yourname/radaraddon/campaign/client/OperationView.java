@@ -31,6 +31,7 @@ public final class OperationView {
     }
     static void message(String s){notice=s;until=System.currentTimeMillis()+3200;}
     public static void receive(CompoundTag t){
+        if(t.contains("industrialPark")) { ParkScreen.receive(t.getCompound("industrialPark")); return; }
         if(t.contains("minerals")) { MineralScreen.receive(t.getIntArray("minerals")); return; }
         if(t.contains("atlas")){
             CompoundTag updated=t.getCompound("atlas");

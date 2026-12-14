@@ -3961,5 +3961,6 @@
   "item.radaraddon.bundle_silica": "精制硅料捆包",
   "item.radaraddon.raw_carbon": "碳质矿",
   "item.radaraddon.stock_carbon": "工业碳素",
-  "item.radaraddon.bundle_carbon": "工业碳素捆包"
+  "item.radaraddon.bundle_carbon": "工业碳素捆包",
+  "block.radaraddon.park_console": "工业园控制台"
 }

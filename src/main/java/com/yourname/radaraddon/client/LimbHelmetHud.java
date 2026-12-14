@@ -77,12 +77,20 @@ public final class LimbHelmetHud {
 
 	/** The walker and its tentacles, top left. */
 	private static void panel(GuiGraphics g, Font font, LimbStationStatePacket s, int x, int y) {
-		int lines = 4 + s.tasks.length;
+		int lines = 6 + s.tasks.length;
 		int pw = 132, ph = 10 * lines + 8;
 		g.fill(x - 4, y - 4, x + pw, y + ph - 4, 0x66020406);
 		HmdSymbology.corners(g, x - 4, y - 4, pw + 4, ph, 4, HmdSymbology.DIM);
 		g.drawString(font, Component.translatable("message.radaraddon.limb_station.hud.title").getString(), x, y, HmdSymbology.PHOS, false);
 		y += 12;
+		g.drawString(font, String.format(Locale.ROOT, "P %+.0f°  R %+.0f°", s.pitch, s.roll), x,y,
+				Math.max(Math.abs(s.pitch),Math.abs(s.roll))>30 ? HmdSymbology.AMBER : HmdSymbology.PHOS,false);
+		y += 10;
+		String mode = s.nav==2 ? "FOLLOW" : s.nav==1 ? "NAV" : "MAN";
+		String health = s.failed==0 ? mode+"  "+s.planted+"/"+s.legs : "OFF "+Integer.toUnsignedString(s.failed,2);
+		g.drawString(font, health + (s.load>0 ? String.format(Locale.ROOT,"  %.2fx",s.load) : ""), x,y,
+				s.failed!=0 || s.load>1 ? HmdSymbology.AMBER : HmdSymbology.DIM,false);
+		y += 10;
 		String legs = s.legs <= 0 ? Component.translatable("message.radaraddon.limb_station.hud.no_legs").getString()
 				: Component.translatable("message.radaraddon.limb_station.hud.legs", s.legs,
 						Component.translatable("message.radaraddon.limb_station.walk." + Math.max(0, Math.min(4, s.walk)))).getString();

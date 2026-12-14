@@ -29,7 +29,7 @@ final class TechCatalogSeed {
 
     private static void engineering() {
         n("ind_build","基础工程建设","industry",List.of(),8,4,90,0,NONE,
-                "ind_store","minecraft:barrel","解锁仓储木桶。后续园区建设的前置研究。",0,-2);
+                "ind_store","minecraft:barrel","解锁仓储木桶。在已占城市辖区内使用 /park 建造工业园。",0,-2);
         n("ind_tools","精密加工","industry",List.of("ind_build"),24,16,480,0,NONE,
                 "ind_feed","minecraft:hopper","解锁漏斗，支持自动装卸物品。",4,-2);
         n("ind_freight","轨道物流","industry",List.of("ind_tools"),48,32,1200,0,NONE,
