@@ -73,6 +73,8 @@ final class DhGroundDhCoverageAtlas {
             remember(rectangles,count,maxTextureSize,dhCount,nearCount,fineCount,coarseSurfaceCount);
             return false;
         }
+        // A failed resize below may already have changed the layout arrays.
+        previousCount=-1;
         Arrays.fill(used, false);
         Arrays.fill(minimumX, Integer.MAX_VALUE); Arrays.fill(minimumZ, Integer.MAX_VALUE);
         Arrays.fill(maximumX, Integer.MIN_VALUE); Arrays.fill(maximumZ, Integer.MIN_VALUE);
