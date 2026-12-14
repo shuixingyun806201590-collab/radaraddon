@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "radaraddon:block/field_extractor"
+    }
+  }
+}
