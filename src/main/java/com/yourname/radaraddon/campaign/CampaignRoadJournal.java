@@ -237,7 +237,14 @@ final class CampaignRoadJournal {
         int n = placed.size(), i = 0;
         long[] keys = new long[n];
         int[] before = new int[n], after = new int[n];
-        for (Long2IntMap.Entry e : placed.long2IntEntrySet()) { keys[i] = e.getLongKey(); before[i] = prior.get(keys[i]); after[i] = e.getIntValue(); i++; }
+        // Millions of entries per city. Copy primitive values immediately from the reusable cursor.
+        var entries = placed.long2IntEntrySet().fastIterator();
+        while (entries.hasNext()) {
+            var e = entries.next();
+            keys[i] = e.getLongKey();
+            before[i] = prior.get(keys[i]);
+            after[i++] = e.getIntValue();
+        }
         CampaignFileWriter.write(file(server), raw -> write(raw, keys, before, after), failed);
     }
 

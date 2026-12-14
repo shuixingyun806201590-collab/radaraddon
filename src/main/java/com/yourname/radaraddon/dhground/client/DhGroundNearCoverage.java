@@ -56,6 +56,7 @@ public final class DhGroundNearCoverage {
     private static boolean reuseAbsent;
     private static final java.util.concurrent.atomic.AtomicLongArray revisions =
             new java.util.concurrent.atomic.AtomicLongArray(SLOTS);
+    private static final long[] foundRevision = new long[SLOTS], foundFrame = new long[SLOTS];
     private static final long[] absentRevision = new long[SLOTS];
     private static final AtomicLong resets = new AtomicLong();
     private static long sampledReset;
@@ -142,6 +143,8 @@ public final class DhGroundNearCoverage {
         long reset = resets.get();
         if (suspended != reuseAbsent || reset != sampledReset || rd != radius || !supported)
             Arrays.fill(absentUntil, -1L);
+        if (!sameWindow || reset!=sampledReset || suspended!=reuseAbsent || !supported)
+            Arrays.fill(foundFrame,-1L);
         sampledReset = reset;
         reuseAbsent = suspended;
         sampledChanges = changes;
@@ -197,7 +200,19 @@ public final class DhGroundNearCoverage {
                     saved++;
                     continue;
                 }
-                LevelChunk chunk = current.getChunkSource().getChunkNow(x, z);
+                // Only reuse a reference outside the immediate 13x13 for one extra frame.
+                // Chunk load/unload, window changes and suspension invalidate it. Height and
+                // compiled-section proofs are always read again, even on a reference hit.
+                LevelChunk chunk;
+                if (!suspended && i>=169 && chunks[slot]!=null && chunkX[slot]==x && chunkZ[slot]==z
+                        && foundFrame[slot]==frame-1 && foundRevision[slot]==revision) {
+                    chunk=chunks[slot];
+                    saved++;
+                } else {
+                    chunk=current.getChunkSource().getChunkNow(x,z);
+                    foundFrame[slot]=frame;
+                    foundRevision[slot]=revision;
+                }
                 absentUntil[slot] = -1;
                 if (cacheMiss && chunk == null) {
                     absentRevision[slot] = revision;
