@@ -16,7 +16,7 @@ import net.minecraftforge.fml.common.Mod;
 /**
  * OP（权限 2）{@code /radar_ai ground}（GV-1 实机验收用）：作用于离执行者最近（{@link #RANGE} m 内）的带 {@code ground_ai_core} 的车。
  * <ul>
- *   <li>{@code ground goto <x y z> [速度]}：开到该点停住（速度 m/s，默认 6）；GV-9 起前进走 GV-2 寻路（{@link GroundNavGoto}，挑缓坡、绕障碍、堵了重规划），负速度 = 倒车直线开过去；</li>
+ *   <li>{@code ground goto <x y z> [速度]}：开到该点停住（速度 m/s，默认普通路段 6、公路自动提速）；GV-9 起前进走 GV-2 寻路（{@link GroundNavGoto}，挑缓坡、绕障碍、堵了重规划），负速度 = 倒车直线开过去；</li>
  *   <li>{@code ground stop}：刹停驻车；</li>
  *   <li>{@code ground status}：状态 / 车速 / 姿态 / 两侧指令 / 距停车点 / 脱困次数 / 主线程平均耗时；战役坦克另加 GV-4 战术行与所在排；</li>
  *   <li>GV-5 战役坦克（作用于离执行者最近的排，虚拟的也算）：{@code ground campaign} 总览（实体 / 建造 / 虚拟数、每车 ms/tick、射线 / tick）、
@@ -39,9 +39,9 @@ public final class GroundCommands {
 				.requires(s -> s.hasPermission(2))
 				.then(Commands.literal("ground")
 						.then(Commands.literal("goto").then(Commands.argument("pos", Vec3Argument.vec3())
-								.executes(c -> go(c.getSource(), Vec3Argument.getVec3(c, "pos"), 6.0))
+								.executes(c -> go(c.getSource(), Vec3Argument.getVec3(c, "pos"), 6.0, true))
 								.then(Commands.argument("speed", DoubleArgumentType.doubleArg(-8.0, 15.0))
-										.executes(c -> go(c.getSource(), Vec3Argument.getVec3(c, "pos"), DoubleArgumentType.getDouble(c, "speed"))))))
+										.executes(c -> go(c.getSource(), Vec3Argument.getVec3(c, "pos"), DoubleArgumentType.getDouble(c, "speed"), false)))))
 						.then(Commands.literal("stop").executes(c -> stop(c.getSource())))
 						.then(Commands.literal("status").executes(c -> status(c.getSource())))
 						.then(Commands.literal("campaign").executes(c -> campaign(c.getSource())))
@@ -65,15 +65,16 @@ public final class GroundCommands {
 		return n;
 	}
 
-	private static int go(CommandSourceStack src, Vec3 pos, double speed) {
+	private static int go(CommandSourceStack src, Vec3 pos, double speed, boolean travel) {
 		double[] n = nearest(src);
 		if (n == null) return 0;
 		long sid = (long) n[0];
 		if (speed > 0) {
 			// GV-9：前进走 GV-2 寻路（坡度 / 台阶 / 水 / 障碍代价，堵了重规划），同战役坦克
-			String why = GroundNavGoto.start(src.getLevel(), sid, pos.x, pos.z, speed);
+			String why = travel ? GroundNavGoto.travel(src.getLevel(),sid,pos.x,pos.z,speed)
+                    : GroundNavGoto.start(src.getLevel(), sid, pos.x, pos.z, speed);
 			if (why == null) {
-				say(src, String.format(Locale.ROOT, "船%d（%.0f m 外）寻路开往 (%.1f, %.1f)，最高 %.1f m/s；/radar_ai ground status 看路线", sid, n[4], pos.x, pos.z, speed));
+				say(src, String.format(Locale.ROOT, "船%d（%.0f m 外）寻路开往 (%.1f, %.1f)，"+(travel?"公路自动提速，普通路段":"最高 ")+"%.1f m/s；/radar_ai ground status 看路线", sid, n[4], pos.x, pos.z, speed));
 				return 1;
 			}
 			src.sendFailure(Component.literal("寻路没开始（" + why + "），改直线开"));

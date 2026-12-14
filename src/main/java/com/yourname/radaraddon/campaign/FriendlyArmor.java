@@ -474,7 +474,9 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             t.nextDrive = t.seen + 20;
             return;
         }
-        String error = GroundNavGoto.start(t.level,t.ship,aim.x,aim.z,shared!=null && RegionOrders.highway(t.level,"T"+t.token)?8:5);
+        String error = shared!=null || (!follow && !t.returning)
+                ? GroundNavGoto.travel(t.level,t.ship,aim.x,aim.z,5)
+                : GroundNavGoto.start(t.level,t.ship,aim.x,aim.z,5);
         if (error == null) {
             t.routed = aim;
             t.driveStatus = shared!=null ? "区域协同" : auto ? (t.returning ? "步兵班失联，回防中" : "自动护送班 " + t.escort) : "导航中";

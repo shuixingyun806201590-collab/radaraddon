@@ -30,7 +30,6 @@ public final class RegionOrders extends SavedData {
     final Map<String,Participant> units=new LinkedHashMap<>();
     final Map<UUID,Long> requests=new HashMap<>(), edits=new HashMap<>();
     private final RegionTransit transit=new RegionTransit();
-    static boolean highway(ServerLevel l,String key){return get(l).transit.highway.contains(key);}
     final RegionAir air=new RegionAir();
     private final Map<UUID,List<Participant>> owners=new HashMap<>();
     private final Map<Integer,List<Participant>> towns=new HashMap<>();

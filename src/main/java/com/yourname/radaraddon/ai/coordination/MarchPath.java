@@ -92,34 +92,52 @@ public final class MarchPath {
     }
     public boolean onRoad(double x,double z) {
         if(!road || next<2 || next>=points.length-2)return false;
-        double ax=points[next-2],az=points[next-1],dx=points[next]-ax,dz=points[next+1]-az;
+        // The cursor enters the next segment up to 8 m early. Keep the incoming one eligible
+        // so the look-ahead does not alternate between 28 and 52 m at every dense sample.
+        return nearSegment(next,x,z) || next>=4 && nearSegment(next-2,x,z);
+    }
+    private boolean nearSegment(int i,double x,double z) {
+        double ax=points[i-2],az=points[i-1],dx=points[i]-ax,dz=points[i+1]-az;
         double f=Math.min(1,Math.max(0,((x-ax)*dx+(z-az)*dz)/Math.max(.001,dx*dx+dz*dz)));
         return Math.hypot(x-ax-f*dx,z-az-f*dz)<5;
     }
     public void reset(long now){progress=now;best=Double.MAX_VALUE;prior=null;}
+    public void waitForLoad(long now){progress=now;}
     public boolean stalled(long now){return now-progress>400;}
-    public RegionGoal leg(double x,double z,long now) {
+    public RegionGoal leg(double x,double z,long now) {return leg(x,z,now,false);}
+    public RegionGoal driveLeg(double x,double z,long now) {return leg(x,z,now,true);}
+    private RegionGoal leg(double x,double z,long now,boolean driving) {
         touched=now;
         int old=next;
         while(next+2<points.length) {
             double dx=points[next+2]-points[next],dz=points[next+3]-points[next+1];
             double len=Math.hypot(dx,dz),sx=x-points[next],sz=z-points[next+1];
             boolean passed=len>0 && sx*dx+sz*dz>0 && Math.abs(sx*dz-sz*dx)<5*len && Math.hypot(sx,sz)<32;
-            if(!passed && Math.hypot(sx,sz)>=8)break;
+            if(!passed && Math.hypot(sx,sz)>8)break;
             next+=2;
         }
         double remaining=Math.hypot(points[next]-x,points[next+1]-z);
         if(next!=old || remaining+1<best){progress=now;best=remaining;}
-        if(next==old && prior!=null && prior.distance(x,z)>11 && prior.distance(x,z)<40)return prior;
+        boolean cruise=driving && onRoad(x,z);
+        // Crossing a polyline sample does not invalidate a waypoint further down the same road.
+        if(prior!=null && (next==old || driving) && prior.distance(x,z)>(cruise?24:11)
+            && prior.distance(x,z)<(driving?58:40) && (prior.x()+.5-x)*(points[next]-x)+(prior.z()+.5-z)*(points[next+1]-z)>0)return prior;
         // Limit the local navigation query to one loaded window and skip dense collinear samples.
-        double reach=28,px=x,pz=z;
+        double reach=cruise?52:28,px=x,pz=z;
         for(int i=next;i<points.length;i+=2) {
             double dx=points[i]-px,dz=points[i+1]-pz,len=Math.hypot(dx,dz);
             if(len>reach){px+=dx*reach/len;pz+=dz*reach/len;break;}
             px=points[i];pz=points[i+1];reach-=len;
             if(reach<10 || i+2>=points.length || i==0)break;
             double vx=points[i+2]-px,vz=points[i+3]-pz;
-            if(dx*vx+dz*vz<.94*len*Math.hypot(vx,vz))break;
+            if(dx*vx+dz*vz<.94*len*Math.hypot(vx,vz)){
+                // A short bend must not become a stop every 6 m. Aim just beyond it, still on the road.
+                if(cruise && Math.hypot(px-x,pz-z)<15 && dx*vx+dz*vz>0){
+                    double f=Math.min(1,10/Math.max(.01,Math.hypot(vx,vz)));
+                    px+=vx*f;pz+=vz*f;
+                }
+                break;
+            }
         }
         return prior=new RegionGoal((int)Math.floor(px),(int)Math.floor(pz),-1,-1);
     }
