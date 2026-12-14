@@ -302,11 +302,17 @@ public final class RailPlanner {
 
     /** CITY-28: track and earthworks along levelled nodes (x, z, heading, move, track level; moves 0-3) as they stand. */
     public RailBuild buildLevelled(List<int[]> nodes) {
+        RailBuild out = trackOnly(nodes);
+        works(out);
+        return out;
+    }
+
+    /** Replay only the frozen geometry. No terrain access or earthwork generation. */
+    public RailBuild trackOnly(List<int[]> nodes) {
         RailBuild out = new RailBuild();
         out.reached = true;
         for (int[] nd : nodes) out.nodes.add(new int[]{nd[0], nd[1], nd[2], nd[4], nd[3]});
         track(out);
-        works(out);
         return out;
     }
 
