@@ -152,6 +152,6 @@ final class RegionTransit {
                 t.active.put(e.getKey(),report);if(status==null)status=report.state();
             }
         }
-        if(status!=null && !status.equals(t.phase))t.phase=status;
+        if(status!=null)t.phase=status;
     }
 }
