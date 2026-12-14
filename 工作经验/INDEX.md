@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [地形与 VS 网格分帧](lessons/mesh52.md)
 - [首都千米跑道与规划分配](lessons/city52.md)
 - [单 JAR 上传自适应](lessons/upload-tuning.md)
 - [四页轮转慢帧](lessons/stream-pages.md)
