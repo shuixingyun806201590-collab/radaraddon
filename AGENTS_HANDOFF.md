@@ -5,6 +5,7 @@
 
 ## 当前任务与范围
 - Codex [街区步行与触手](docs/ai/tasks/2026-12-15-walker-urban.md) 负责 limb、LimbHelmetHud、LimbTentacleClient、语言键和离线模拟，limb_drive=13，待验。
+- Codex [弹射座椅动画](docs/ai/tasks/2026-12-15-ejection.md) urban，78793caca720 已封装 B6B74D10 含 6261bdb0ad53，craft_input=6，海猴运行中未覆盖，实机待验。
 - Codex [全向步行机](docs/ai/tasks/2026-12-15-omni-walker.md) 6261bdb0ad53 含步行机、VS 休眠和新版战术电台，limb_drive=12、radionet=7、craft_input=5，已覆盖海猴 6C5E3D19，实机待验。
 - Codex [VS 物理岛和闲置休眠](docs/ai/tasks/2026-12-15-vs-idle.md) ABC 41ee987aed12，island_profile=1，封存 0795A6C4。海猴 6C5E3D19 运行中未替换，实机待验。
 - Codex [座椅弹射](docs/ai/tasks/2026-12-15-ejection.md) 490a6c0aee77 含 54d8bb103，已覆盖海猴 1D5B933A。craft_input=5，实飞待验。

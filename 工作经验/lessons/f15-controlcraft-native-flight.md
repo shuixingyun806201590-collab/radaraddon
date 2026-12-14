@@ -17,6 +17,7 @@
 - R5原机110秒实飞+截图、失败轮次与未验范围见任务卡。普通70°保持末误差0.557°；更大复合转向20秒仍3.946°，不能写成所有目标立即贴合或战雷完整教官复刻。
 
 ## 飞行员在第三人称漂离座椅（12-15，实机待验）
+- 旧弹射广播先按 480 格过滤，之后仍走 sendParticles。第二版改走 craft_input 6 独立事件与面包图集绘制。排查远距效果时分别核对事件半径、相机远平面、实体追踪与地形遮挡。
 - 海猴 VS 2.3.0-beta.10 中，javap 核对 MixinGameRenderer.preRender、setupCameraWithMountedShip 和 MixinEntityRenderDispatcher.render 均使用 VSGameUtilsKt.getShipMountedToData。旧版独立镜头期间把本地玩家所有这类查询置空，连带移除了人物的插值和滚转姿态。
 - 固定翼 Seat2Entity 仅让相机包装方法跳过挂载。保留实体渲染与插值查询，不给玩家叠加第二次船体变换。VS 升级或包装方法改名后先复核调用栈，模拟调用不能代替真实渲染验证。见[弹射任务](../../docs/ai/tasks/2026-12-15-ejection.md)。
 

@@ -2857,6 +2857,7 @@
   "item.radaraddon.airdrop_crate.holds": "装着：%s",
   "item.radaraddon.airdrop_crate.tip1": "对着空中右键扔出去：拉绳开伞，落地变回箱子",
   "item.radaraddon.airdrop_crate.tip2": "对着方块右键：原地放回",
+  "entity.radaraddon.escape_seat": "弹射座椅",
   "entity.radaraddon.parachute": "降落伞",
   "entity.radaraddon.airdrop_crate": "空投物资箱",
   "item.radaraddon.heavy_cargo_chute": "重型空投伞",

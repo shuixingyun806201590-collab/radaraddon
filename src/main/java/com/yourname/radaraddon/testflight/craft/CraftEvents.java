@@ -8,6 +8,11 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid="radaraddon")
 public final class CraftEvents {
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent e){if(e.phase==TickEvent.Phase.END)CraftSessions.tick(e.getServer());}
+    @SubscribeEvent public static void dismount(net.minecraftforge.event.entity.EntityMountEvent e){
+        if(!e.getLevel().isClientSide() && e.isDismounting() && e.getEntityBeingMounted() instanceof EscapeSeat seat
+                && seat.carrying() && !seat.isRemoved() && e.getEntityMounting().isAlive()
+                && e.getEntityMounting().isShiftKeyDown())e.setCanceled(true);
+    }
     @SubscribeEvent public static void damage(com.yourname.radaraddon.combat.ShipDamageEvent e){
         CraftSessions.damage(e);
     }
@@ -17,7 +22,7 @@ public final class CraftEvents {
     @SubscribeEvent public static void broken(net.minecraftforge.event.level.BlockEvent.BreakEvent e){
         CraftSessions.changed(e);
     }
-    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){if(e.getEntity() instanceof ServerPlayer p){CraftSessions.stop(p);EjectionSystem.forget(p.getUUID());}}
-    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){if(e.getEntity() instanceof ServerPlayer p){CraftSessions.stop(p);EjectionSystem.forget(p.getUUID());}}
+    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){if(e.getEntity() instanceof ServerPlayer p)CraftSessions.stop(p);}
+    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){if(e.getEntity() instanceof ServerPlayer p)CraftSessions.stop(p);}
     @SubscribeEvent public static void stop(ServerStoppingEvent e){CraftSessions.shutdown();}
 }

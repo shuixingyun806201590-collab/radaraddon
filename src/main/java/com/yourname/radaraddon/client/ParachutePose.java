@@ -17,6 +17,21 @@ public final class ParachutePose {
 	private ParachutePose() {}
 
 	public static void apply(HumanoidModel<?> model, LivingEntity entity, float age) {
+        if(entity.getVehicle() instanceof com.yourname.radaraddon.testflight.craft.EscapeSeat seat){
+            float t=seat.age(Mth.clamp(age-entity.tickCount,0,1));
+            float lift=(float)com.yourname.radaraddon.testflight.craft.EscapeMotion.impulse(t);
+            float reach=Mth.clamp((t-25)/7f,0,1);
+            // Brace in the cushion, then reach up as the existing round canopy takes the load.
+            model.rightArm.xRot=model.leftArm.xRot=-.88f-.24f*lift-1.74f*reach;
+            model.rightArm.yRot=-.31f*(1-reach);
+            model.leftArm.yRot=-model.rightArm.yRot;
+            model.rightArm.zRot=.10f+.19f*reach;
+            model.leftArm.zRot=-model.rightArm.zRot;
+            model.rightLeg.xRot=model.leftLeg.xRot=-1.39f-.13f*lift+.63f*reach;
+            model.rightLeg.yRot=.15f;model.leftLeg.yRot=-.15f;
+            model.head.xRot+=.12f*lift;
+            return;
+        }
 		if (!(entity.getVehicle() instanceof ParachuteEntity chute) || chute.state() != ParachuteEntity.FLYING) {
 			door(model, entity);
 			return;
