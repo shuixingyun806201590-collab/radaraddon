@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [远景查询与客户端更新](lessons/client-tick.md)
 - [天空和小批次上传](lessons/sky-stream.md)
 - [跨城等待区块](lessons/region-march.md)
 - [VSafe 施力计时冲突](lessons/vs-inducer-vsafe.md)
