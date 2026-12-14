@@ -163,6 +163,7 @@ public final class LimbDrive {
 				&& VsPhysics.shipId(VsPhysics.shipAt(level, s.blockPosition())) == d.ship;
 		boolean fresh = seated && LimbDriveLogic.fresh(now, d.lastTick);
 		int keys = fresh ? d.keys : 0;
+		if (fresh && keys != 0) LimbCoreWalkers.auto(level, d.ship, legs);
 		if (LimbCoreWalkers.enabled(d.ship)) {
 			// LIMB-7b: on the new core the keys are its command (LimbCoreWalkers#drive), not LimbWalk's actions
 			return LimbCoreWalkers.drive(level, d, keys, fresh, seated ? p : null) || now - d.lastTick <= ORPHAN_TICKS && fresh;

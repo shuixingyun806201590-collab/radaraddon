@@ -202,15 +202,12 @@ public final class VsFootInducer implements ShipForcesInducer {
 	public void applyForces(PhysShip physShip) {
 		LimbCoreSnapshot cs = core.get();
 		boolean coreOn = cs != null && System.nanoTime() - cs.nanos <= LimbFootSpec.STALE_NANOS;
-		if (physShip == null || feet.isEmpty() && !coreOn && holds.isEmpty()) {
+		if (physShip == null || feet.isEmpty() && !coreOn) {
 			return;
 		}
 		try {
 			if (physShip.isStatic()) {
 				return;
-			}
-			if (!holds.isEmpty()) {
-				stepAnchors(physShip);   // LIMB-10 C: tentacles bracing / hanging, beside either core's feet
 			}
 			if (coreOn) {
 				stepCore(physShip, cs);
@@ -302,8 +299,23 @@ public final class VsFootInducer implements ShipForcesInducer {
 		}
 	}
 
-	/** LIMB-10 C: each fresh tentacle hold's force at its claw (LimbTentacleAnchor#force), with its turn about the centre of mass. */
-	private void stepAnchors(PhysShip physShip) {
+	/** VS invokes both callbacks. Run feet in applyForces and anchors only here. */
+	@Override
+	public void applyForcesAndLookupPhysShips(PhysShip ship, kotlin.jvm.functions.Function1<? super Long, ? extends PhysShip> lookup) {
+		if (holds.isEmpty()) {
+			pairLast.clear();
+			lastHoldForce = null;
+			return;
+		}
+		if (ship == null || ship.isStatic()) return;
+		try {
+			stepAnchors(ship, lookup);
+		} catch (RuntimeException ex) {
+			logOnce("stepAnchors", ex);
+		}
+	}
+
+	private void stepAnchors(PhysShip physShip, kotlin.jvm.functions.Function1<? super Long, ? extends PhysShip> lookup) {
 		ShipTransform tf = physShip.getTransform();
 		Vector3dc[] vw = VsWheelInducer.kinematics(physShip);
 		double mass = VsWheelInducer.massOf(physShip, 0.0);
@@ -312,7 +324,6 @@ public final class VsFootInducer implements ShipForcesInducer {
 		}
 		long now = System.nanoTime();
 		Vector3dc com = tf.getPositionInWorld();
-		publishLive(physShip, tf, vw, now);
 		double fx = 0, fy = 0, fz = 0, tx = 0, ty = 0, tz = 0;
 		for (Map.Entry<Long, LimbTentacleAnchor> e : holds.entrySet()) {
 			LimbTentacleAnchor a = e.getValue();
@@ -324,12 +335,15 @@ public final class VsFootInducer implements ShipForcesInducer {
 			double rx = p.x - com.x(), ry = p.y - com.y(), rz = p.z - com.z();
 			Vector3dc v = vw[0], w = vw[1];
 			double vx = v.x() + w.y() * rz - w.z() * ry, vy = v.y() + w.z() * rx - w.x() * rz, vz = v.z() + w.x() * ry - w.y() * rx;
-			double[] h = a.other >= 0L ? liveHold(a, tf, now) : null;
-			// LIMB-14c: a hold on another ship from that ship's last physics step; else the main thread's point carried on
+			double[] h = a.other >= 0L ? liveHold(a, tf, w, lookup.invoke(a.other)) : null;
+			if (a.other >= 0 && h == null) {
+				pairLast.remove(e.getKey());
+				continue;
+			}
 			double[] f = h != null ? a.forceAt(p.x, p.y, p.z, vx, vy, vz, mass, 9.81, h[0], h[1], h[2], h[3], h[4], h[5])
 					: a.force(p.x, p.y, p.z, vx, vy, vz, mass, 9.81, (now - a.nanos) * 1.0e-9);
 			if (a.pair()) {
-				f = slew(e.getKey(), f, LimbTentacleAnchor.PAIR_SLEW * mass * 9.81);
+				f = slew(e.getKey(), f, LimbTentacleAnchor.PAIR_SLEW * mass * a.scale * 9.81);
 			}
 			if (!(Double.isFinite(f[0]) && Double.isFinite(f[1]) && Double.isFinite(f[2]))) {
 				continue;
@@ -341,7 +355,7 @@ public final class VsFootInducer implements ShipForcesInducer {
 			ty += rz * f[0] - rx * f[2];
 			tz += rx * f[1] - ry * f[0];
 		}
-		if (fx != 0 || fy != 0 || fz != 0) {
+		if (fx != 0 || fy != 0 || fz != 0 || tx != 0 || ty != 0 || tz != 0) {
 			physShip.applyInvariantForce(new Vector3d(fx, fy, fz));
 			physShip.applyInvariantTorque(new Vector3d(tx, ty, tz));
 		}
@@ -359,48 +373,19 @@ public final class VsFootInducer implements ShipForcesInducer {
 		}
 	}
 
-	/**
-	 * LIMB-14c: each ship with tentacle holds, as of its last physics step - {com world x y z, com shipyard x y z, rotation w x
-	 * y z, velocity x y z, spin x y z, nanos} by ship id (physics thread; another ship's hold reads it: LimbTentacleAnchor#other).
-	 */
-	private static final ConcurrentHashMap<Long, double[]> LIVE = new ConcurrentHashMap<>();
-	/** A ship's step older than this is not read (ns): the main thread's point then. */
-	static final long LIVE_NANOS = 100_000_000L;
-
-	private static void publishLive(PhysShip ship, ShipTransform tf, Vector3dc[] vw, long now) {
-		Vector3dc cw = tf.getPositionInWorld(), cs = tf.getPositionInShip();
-		Quaterniondc q = tf.getShipToWorldRotation();
-		if (cw == null || cs == null || q == null) {
-			return;
-		}
-		LIVE.put(ship.getId(), new double[] {cw.x(), cw.y(), cw.z(), cs.x(), cs.y(), cs.z(), q.w(), q.x(), q.y(), q.z(), vw[0].x(), vw[0].y(), vw[0].z(), vw[1].x(),
-				vw[1].y(), vw[1].z(), now});
-		if (LIVE.size() > 64) {
-			LIVE.values().removeIf(l -> now - (long) l[16] > 10L * LIVE_NANOS);
-		}
-	}
-
-	/**
-	 * LIMB-14c: anchor {@code a}'s hold on its other ship now - {x, y, z, vx, vy, vz} (world): that ship's point {@code a.o}
-	 * from its last physics step, plus {@code a.f} turned as this ship ({@code self}) is; null when that ship has no fresh step.
-	 */
+	/** Current substep. The extra lift offset rotates with self, independent of the other body's spin. */
 	@Nullable
-	private static double[] liveHold(LimbTentacleAnchor a, ShipTransform self, long now) {
-		double[] l = LIVE.get(a.other);
-		if (l == null || now - (long) l[16] > LIVE_NANOS) {
-			return null;
-		}
-		org.joml.Quaterniond q = new org.joml.Quaterniond(l[7], l[8], l[9], l[6]);
-		Vector3d r = q.transform(new Vector3d(a.ox - l[3], a.oy - l[4], a.oz - l[5]));
-		double hx = l[0] + r.x, hy = l[1] + r.y, hz = l[2] + r.z;
-		double vx = l[10] + l[14] * r.z - l[15] * r.y, vy = l[11] + l[15] * r.x - l[13] * r.z, vz = l[12] + l[13] * r.y - l[14] * r.x;
-		if (a.fx != 0 || a.fy != 0 || a.fz != 0) {
-			Vector3d f = self.getShipToWorldRotation().transform(new Vector3d(a.fx, a.fy, a.fz));
-			hx += f.x;
-			hy += f.y;
-			hz += f.z;
-		}
-		return new double[] {hx, hy, hz, vx, vy, vz};
+	private static double[] liveHold(LimbTentacleAnchor a, ShipTransform self, Vector3dc spin, @Nullable PhysShip other) {
+		if (other == null) return null;
+		ShipTransform tf = other.getTransform();
+		Vector3dc[] vw = VsWheelInducer.kinematics(other);
+		if (tf == null || vw == null || tf.getPositionInWorld() == null) return null;
+		Vector3d point = tf.getShipToWorld().transformPosition(new Vector3d(a.ox, a.oy, a.oz));
+		Vector3d offset = self.getShipToWorldRotation().transform(new Vector3d(a.fx, a.fy, a.fz));
+		Vector3d r = new Vector3d(point).sub(tf.getPositionInWorld());
+		Vector3d velocity = new Vector3d(vw[1]).cross(r).add(vw[0]).add(new Vector3d(spin).cross(offset));
+		point.add(offset);
+		return new double[] {point.x, point.y, point.z, velocity.x, velocity.y, velocity.z};
 	}
 
 	/** Physics thread: each two-ship hold's force last step, by key. */

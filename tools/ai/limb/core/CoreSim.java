@@ -193,7 +193,8 @@ public class CoreSim {
 		double stopTime = Double.NaN, vSum = 0, vN = 0, yawDrift = 0, settleT = Double.NaN, landTilt = 0, landT = Double.NaN;
 		double tiltAfterLose = 0, yawStart = Double.NaN, spun = 0, lastYaw = startYaw, spinT = Double.NaN;
 		double accT = Double.NaN, turned1 = Double.NaN, yawAtTurn = Double.NaN;
-		boolean lost = false, lyingEnd = false;
+		boolean lost = false, lyingEnd = false, restored = false;
+		double repairAt = Double.parseDouble(System.getProperty("repairAt", "Infinity"));
 		int steps = (int) Math.round(secs / DT);
 		for (int step = 0; step <= steps; step++) {
 			double t = step * DT;
@@ -205,6 +206,10 @@ public class CoreSim {
 				if (loseLeg >= 0 && !lost && t >= loseAt) {
 					plan.lose(loseLeg, s);
 					lost = true;
+				}
+				if (lost && !restored && t >= repairAt) {
+					plan.restore(loseLeg, s, ground);
+					restored = true;
 				}
 				int lag = lagJit > 0 ? rnd.nextInt(lagJit + 1) : 0;
 				CoreState seen = hist[Math.min(hist.length - 1, lag)];
@@ -418,6 +423,8 @@ public class CoreSim {
 		double[] dw = s.dirToWorld(dir);
 		double prog = (s.p[0] - start[0]) * dir[0] + (s.p[2] - start[2]) * dir[2];
 		prog = -(s.p[2] - start[2]);   // north
+		if (Double.isFinite(repairAt) && (!restored || plan.mode[loseLeg] == CoreTargets.FOOT_LOST
+				|| plan.poses[loseLeg] == null || lyingEnd || !(s.tilt() < 20))) throw new AssertionError("repair");
 		System.out.printf(java.util.Locale.ROOT, "W maxY %.2f y %.2f z %.2f fell %d relTilt %.1f ceil %.2f surf %.0f/%.0f/%.0f%n", wMaxY, s.p[1], s.p[2], wFell, wRelTilt, wCeil,
 				plan.surfaceNormal()[0], plan.surfaceNormal()[1], plan.surfaceNormal()[2]);
 		System.out.printf(java.util.Locale.ROOT,

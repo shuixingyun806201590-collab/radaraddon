@@ -37,6 +37,9 @@ public final class LimbCoreWalker {
 	private BlockPos anchor;
 	private long[] keys = new long[0];
 	private int[] joints = new int[0];
+	boolean unsupported;
+	private long retryAt;
+	private int retries;
 	private boolean[] lost = new boolean[0];
 	@Nullable
 	private CorePlanner plan;
@@ -95,11 +98,20 @@ public final class LimbCoreWalker {
 			return true;   // not readable this tick: the physics drops the stale targets on its own
 		}
 		if (plan == null || !Arrays.equals(now, keys)) {
+			if (level.getGameTime() < retryAt) return true;
+			boolean standing = plan != null && !plan.lying();
 			int built = build(level, shipObj, all);
 			if (built != BUILT) {
-				return built == NOT_YET;   // its blocks not readable yet: again next tick; legs it cannot plan: gone
+				unsupported = built == CANNOT || ++retries >= 5;
+				retryAt = level.getGameTime() + 5;
+				return !unsupported;   // its blocks not readable yet: again next tick; legs it cannot plan: gone
 			}
+			retries = 0;
 			keys = now;
+			if (standing) {
+				plan.plantAll(s, new LimbCoreGround(level, s.p[1]));
+				started = true;
+			}
 		}
 		LimbCoreGround ground = new LimbCoreGround(level, s.p[1]);
 		if (!started) {
@@ -112,6 +124,10 @@ public final class LimbCoreWalker {
 		for (int i = 0; i < all.size(); i++) {
 			LimbBaseBlockEntity b = all.get(i);
 			boolean gone = !b.legUsable() || b.anyOut();
+			if (!gone && lost[i]) {
+				lost[i] = false;
+				plan.restore(i, s, ground);
+			}
 			if (gone && !lost[i]) {
 				lost[i] = true;
 				plan.lose(i, s);
@@ -177,6 +193,7 @@ public final class LimbCoreWalker {
 		if (plan != null) {
 			fresh.setDirection(new double[] {com.x, com.y, com.z}, plan.direction());
 		}
+		if (!(fresh.strideMax > 0.0)) return CANNOT;
 		plan = fresh;
 		lost = new boolean[legs.length];
 		started = false;

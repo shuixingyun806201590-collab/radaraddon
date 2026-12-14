@@ -307,7 +307,7 @@ public final class LimbTentacleOps {
 				continue;
 			}
 			double d = base.distanceTo(c);
-			double score = LimbCrawl.of(p.serverLevel(), b.getBlockPos()) != null ? d : cost(t, d, c);   // a crawling hull: the old choice
+			double score = cost(t, d, c);
 			if (score < bestD && (!Double.isFinite(t.reach()) || d <= t.reach() + REACH_SLACK)) {
 				best = t;
 				bestD = score;

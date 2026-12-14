@@ -52,6 +52,29 @@ public final class LimbTentacleIK2 {
 	/** Forget the guide (a new order, a reset of the joints). */
 	public void reset() {
 		guide = null;
+		lastTarget = null;
+		still = 0;
+	}
+
+	/** All tasks share the measured-pose tracking and joint profile. A loaded contact may
+	 * not switch branches while tracking. For a new contact, try the warm pose first,
+	 * then recover from a fold only when it leaves a large position error. */
+	public double motion(int facing, int[][] h, double[] rest, double[] pose, double[] target, double[] axis,
+			double[][][] cells, LimbTentacleSolid solid, double[] comfort, double[][] others,
+			boolean constrained, boolean measured, boolean blocked, boolean avoid) {
+		if (!constrained && !measured) {
+			return solveTick(facing, h, rest, pose, target, axis, cells, solid, comfort, others);
+		}
+		guide = null;
+		LimbIkPosture post = !constrained && avoid ? follow(facing, h, comfort, pose, target, others) : null;
+		int rounds = blocked ? LimbTentacleIK.ROUNDS_NEAR : measured ? LimbTentacleWay.ROUNDS : LimbTentacleIK.ROUNDS;
+		double error = LimbTentacleIK.solve(facing, h, rest, pose, target, axis, cells, solid, rounds, post);
+		if (measured || !(error > LimbTentacleIK.RESTART_ERR)) return error;
+		double[] retry = new double[pose.length];
+		double candidate = LimbTentacleIK.solve(facing, h, rest, retry, target, axis, cells, solid, rounds, null);
+		if (candidate + LimbTentacleIK.RESTART_GAIN >= error || !Double.isFinite(candidate)) return error;
+		System.arraycopy(retry, 0, pose, 0, pose.length);
+		return candidate;
 	}
 
 	/**
