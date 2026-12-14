@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.limb.LimbSeat;
+import com.yourname.radaraddon.limb.LimbDriveNetwork;
+import com.yourname.radaraddon.limb.LimbTentaclePacket;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.limb.LimbBaseBlockEntity;
 import com.yourname.radaraddon.limb.LimbTentacleWheel;
@@ -43,6 +45,88 @@ public final class LimbTentacleClient {
 	/** Tentacles are looked for this far round the seat (blocks, in the ship's yard). */
 	static final int AROUND = 48;
 	private static int held;
+	private static int handTicks, tapOrder, lastSent;
+	private static BlockPos handStation;
+	private static boolean pickClick;
+	// Pick-block can be skipped by vanilla on a ray miss. Catch that edge too,
+	// but keep the key mapping in charge of held state and user rebindings.
+	@SubscribeEvent
+	public static void pickPress(net.minecraftforge.client.event.InputEvent.MouseButton.Pre e) {
+		Minecraft mc=Minecraft.getInstance();
+		if (e.getAction()==org.lwjgl.glfw.GLFW.GLFW_PRESS && mc.options.keyPickItem.matchesMouse(e.getButton())
+				&& available(mc)) pickClick=true;
+	}
+	private static double depth=8;
+	private static Vec3 previous;
+
+	static int handDepth() { return handTicks>=4 ? (int)Math.round(depth) : 0; }
+
+	private static boolean available(Minecraft mc) {
+		var state=LimbStationClient.state();
+		return mc.player!=null && mc.level!=null && mc.screen==null && mc.isWindowActive()
+				&& state!=null && state.tasks.length>0 && LimbStationClient.linked()
+				&& !LimbTentacleOverlay.isOpen() && !crewWheelsTurn(mc,mc.player);
+	}
+
+	@SubscribeEvent
+	public static void scroll(net.minecraftforge.client.event.InputEvent.MouseScrollingEvent e) {
+		if (handTicks==0 || !available(Minecraft.getInstance())) return;
+		depth=Math.max(2,Math.min(RANGE-1,depth+e.getScrollDelta()*Math.max(0.5,depth*0.1)));
+		e.setCanceled(true);
+	}
+
+	private static void sendHand(int kind, Vec3 at) {
+		LimbDriveNetwork.CHANNEL.sendToServer(new LimbTentaclePacket(LimbTentacleWheel.GUIDE,kind,
+				at.x,at.y,at.z,handStation.asLong(),-1,-1));
+	}
+
+	private static void handTick(Minecraft mc) {
+		boolean click=pickClick;
+		pickClick=false;
+		if (handTicks==0 && !click) return;
+		if (!available(mc) || handTicks>0 && !handStation.equals(LimbStationClient.station())) {
+			handTicks=0;
+			return; // server lease expires even on disconnect / dismount
+		}
+		LocalPlayer p=mc.player;
+		Vec3 eye=p.getEyePosition();
+		if (handTicks==0) {
+			LimbAimHit hit=LimbStationClient.aim();
+			if (hit==null) return;
+			handStation=LimbStationClient.station();
+			tapOrder=LimbTentacleWheel.quick(hit.aim,LimbStationClient.hold());
+			previous=null;
+			if (tapOrder==LimbTentacleWheel.GRAB || tapOrder==LimbTentacleWheel.LIFT_SHIP) {
+				LimbDriveNetwork.CHANNEL.sendToServer(new LimbTentaclePacket(tapOrder,hit.aim,hit.hit.x,hit.hit.y,
+						hit.hit.z,hit.block,hit.face,hit.entity));
+			}
+			if (tapOrder!=LimbTentacleWheel.RELEASE)
+				depth=hit.aim==LimbTentacleWheel.AIM_NONE ? 8 : Math.max(2,Math.min(RANGE-1,eye.distanceTo(hit.hit)));
+		}
+		if (!mc.options.keyPickItem.isDown()) {
+			if (handTicks<4 && (tapOrder==LimbTentacleWheel.RELEASE || tapOrder==LimbTentacleWheel.RETRACT)) {
+				LimbDriveNetwork.CHANNEL.sendToServer(new LimbTentaclePacket(tapOrder,0,eye.x,eye.y,eye.z,0,-1,-1));
+			} else if (previous!=null) sendHand(0,eye);
+			handTicks=0;
+			return;
+		}
+		if (++handTicks<4 || previous!=null && handTicks-lastSent<2) return;
+		boolean carry=tapOrder!=LimbTentacleWheel.RETRACT;
+		if (carry && LimbStationClient.hold()==LimbTentacleWheel.HOLD_NONE) return;
+		// Same sight line as aiming, even with the orbit camera behind the hull.
+		Vec3 goal=eye.add(p.getViewVector(1).scale(depth));
+		if (com.yourname.radaraddon.crew.client.CrewGunnerCam.active()) {
+			var cam=mc.gameRenderer.getMainCamera();
+			Vec3 look=Vec3.directionFromRotation(cam.getXRot(),cam.getYRot());
+			Vec3 origin=cam.getPosition();
+			Vec3 offset=origin.add(look.scale(eye.subtract(origin).dot(look))).subtract(eye);
+			goal=eye.add(offset.add(look.scale(Math.sqrt(Math.max(0.01,depth*depth-offset.lengthSqr())))).normalize().scale(depth));
+		}
+		if (previous!=null && handTicks-lastSent<4 && goal.distanceToSqr(previous)<0.0025) return;
+		sendHand(carry?2:1,goal);
+		previous=goal;
+		lastSent=handTicks;
+	}
 	/** The ship the seat is on (its own blocks are not targets: the crosshair looks past them). */
 	private static long seatShip = -1L;
 
@@ -54,6 +138,12 @@ public final class LimbTentacleClient {
 	public static void onUse(net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered e) {
 		Minecraft mc = Minecraft.getInstance();
 		BlockPos at = LimbSeat.cell(mc.player);
+		if (e.isPickBlock() && available(mc)) {
+			pickClick=true;
+			e.setCanceled(true);
+			e.setSwingHand(false);
+			return;
+		}
 		if (e.isUseItem() && at != null && mc.level != null && !crewWheelsTurn(mc, mc.player)
 				&& !tentacles(mc.level, at).isEmpty()) {
 			e.setCanceled(true);
@@ -69,6 +159,7 @@ public final class LimbTentacleClient {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
+		handTick(mc);
 		LocalPlayer p = mc.player;
 		BlockPos at = LimbSeat.cell(p);
 		if (at!=null && mc.level!=null && mc.screen==null && !mc.options.keyUse.isDown()

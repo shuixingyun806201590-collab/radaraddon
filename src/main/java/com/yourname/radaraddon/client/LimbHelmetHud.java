@@ -142,6 +142,15 @@ public final class LimbHelmetHud {
 		g.drawString(font, what, cx - font.width(what) / 2, cy + 18, col, false);
 		int hold = LimbStationClient.hold();
 		int x = cx + 26, y = cy - 22;
+		if (!net.minecraft.client.gui.screens.Screen.hasAltDown()) {
+			int depth=LimbTentacleClient.handDepth();
+			int order=LimbTentacleWheel.quick(aim,hold);
+			String label=Component.translatable("message.radaraddon.limb_tentacle.act."+LimbTentacleWheel.KEYS[order]).getString();
+			String hint=depth>0 ? Component.translatable("message.radaraddon.limb_hand.depth",depth).getString()
+					: Component.translatable("message.radaraddon.limb_hand.tap",mc.options.keyPickItem.getTranslatedKeyMessage(),label).getString();
+			g.drawString(font,hint,Math.max(2,Math.min(x,g.guiWidth()-font.width(hint)-4)),cy-4,HmdSymbology.PHOS,false);
+			return;
+		}
 		for (int i = 0; i < LimbTentacleWheel.KEY_COUNT; i++) {
 			int order = LimbTentacleWheel.keyOrder(i, aim, hold);
 			if (order < 0) {

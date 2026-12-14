@@ -18,6 +18,14 @@ public final class LimbTentacleWheel {
 	/** The furthest an order's target may be from the driver's eye (blocks). */
 	public static final double RANGE = 64.0;
 
+	// Direct manipulation is a held input, never a radial-menu option.
+	public static final int GUIDE = 13;
+	public static final int GUIDE_TIMEOUT = 8;
+	public static int quick(int aim, int hold) {
+		if (hold!=HOLD_NONE) return RELEASE;
+		return aim==AIM_MOB ? GRAB : aim==AIM_SHIP ? LIFT_SHIP : RETRACT;
+	}
+
 	private LimbTentacleWheel() {}
 
 	/** What a hit is: a block face (its normal's y: up 1, down -1, a side 0), on a ship or not; a living thing; nothing. */

@@ -874,7 +874,7 @@ public final class CorePlanner {
 				}
 				// Keep edge and reach reserve across the stance, even if the first IK solution clears.
 				double cost=0;
-				if (walk && (Math.abs(wCmd)>0.04 || travelSpeed()>7.0 || Math.abs(sideCmd)>0.3)) {
+				if (walk && (Math.abs(wCmd)>0.04 || travelSpeed()>7.0 || manual && travelSpeed()>5.0 && Math.abs(c[1]-ideal[1])>0.6 || Math.abs(sideCmd)>0.3)) {
 					cost=0.55*Math.hypot(c[0]-ideal[0],c[2]-ideal[2])+0.12*Math.abs(c[1]-ideal[1]);
 					double[] hip=at.toWorld(l.hip);
 					double stretch=Math.sqrt(sq3(hip[0]-c[0],hip[1]-c[1],hip[2]-c[2]))/l.reachMax;
@@ -884,6 +884,12 @@ public final class CorePlanner {
 								(int)Math.floor(c[2]+(q==2?0.42:q==3?-0.42:0)));
 						if (!Double.isFinite(edge) || Math.abs(edge+l.footR-c[1])>0.51) cost+=0.5;
 					}
+				}
+				if (manual && walk && c[4]>0.9 && travelSpeed()>0.5) {
+					// A fence or a one-column gutter is a poor stance even at walking speed.
+					int x=(int)Math.floor(c[0]), z=(int)Math.floor(c[2]);
+					double y=c[1]-l.footR;
+					if (isolated(y,g.top(x-1,z),g.top(x+1,z)) || isolated(y,g.top(x,z-1),g.top(x,z+1))) cost+=travelSpeed()>5 ? 0.85 : 1.35;
 				}
 				if (cost<score) {best=c; score=cost;}
 			}
@@ -988,13 +994,19 @@ public final class CorePlanner {
 		double nx = hit[3], ny = hit[4], nz = hit[5];
 		int cx = (int) Math.floor(hit[0] - nx * 0.5), cz = (int) Math.floor(hit[2] - nz * 0.5);
 		double colTop = g.top(cx, cz);
-		boolean top = ny > 0.9 && Math.abs(colTop - hit[1]) < 0.01;
+		// DDA hits the voxel lid. Fractional collision tops (paths, slabs, fences)
+		// belong to that same cell. Never snap a cave floor to the roof above it.
+		boolean top = ny > 0.9 && colTop > hit[1]-1.0 && colTop <= hit[1]+0.5;
 		boolean lowStep = Math.abs(ny) < 0.1 && up[1] > 0.8 && Double.isFinite(colTop) && colTop - hit[1] <= STEP_MAX;
 		if (top || lowStep) {
 			double[] c = snap(hit[0] - nx * 0.5, hit[2] - nz * 0.5, g, l.footR);
 			return new double[] {c[0], c[1], c[2], 0.0, 1.0, 0.0};
 		}
 		return new double[] {hit[0] + nx * l.footR, hit[1] + ny * l.footR, hit[2] + nz * l.footR, nx, ny, nz};
+	}
+
+	private static boolean isolated(double y, double a, double b) {
+		return Math.abs(a-b)<=0.51 && (y>Math.max(a,b)+0.75 || y<Math.min(a,b)-0.75);
 	}
 
 	private static double sq3(double x, double y, double z) {
@@ -1416,6 +1428,13 @@ public final class CorePlanner {
 			double top = g.top((int) Math.floor(x), (int) Math.floor(z));
 			// A narrow trench does not change the body reference plane. Only the
 			// attitude estimator bridges the two banks; contacts still need real ground.
+			if (manual && lgF==null && surfN[1]>0.9 && dll>0.1 && travelSpeed()>0.5 && Double.isFinite(top)) {
+				// Keep the attitude stable across a narrow ridge. Feet and belly see its real height.
+				double ex=dwl[0]/dll, ez=dwl[2]/dll;
+				double prev=g.top((int)Math.floor(x-ex),(int)Math.floor(z-ez));
+				double next=g.top((int)Math.floor(x+ex),(int)Math.floor(z+ez));
+				if (isolated(top,prev,next)) top=(prev+next)*0.5;
+			}
 			if (Double.isFinite(top) && top < s.p[1]-h0-STEP_MAX && dll > 0.1) {
 				double ex = dwl[0]/dll, ez = dwl[2]/dll;
 				double before = g.top((int)Math.floor(x-ex), (int)Math.floor(z-ez));
@@ -1441,6 +1460,17 @@ public final class CorePlanner {
 		if (lying) {
 			yRef = c0 + bellyHeight(s);
 		} else if (jump == JUMP_NONE) {
+			if (manual && lgF==null && surfN[1]>0.9 && dll>0.1 && travelSpeed()>0.5 && crouch>=0) {
+				// Probe between the leg lanes too. Only ask for clearance over low steps,
+				// before applying the stance reach cap; never chase a building roof.
+				double belly=bellyHeight(s), ahead=Math.min(4,1+travelSpeed()*0.32);
+				for (double d=0;d<=ahead;d+=0.75) {
+					double x=d*dwl[0]/dll, z=d*dwl[2]/dll;
+					double y=g.top((int)Math.floor(s.p[0]+x),(int)Math.floor(s.p[2]+z));
+					if (Double.isFinite(y) && y-c0<=STEP_MAX)
+						yRef=Math.max(yRef,Math.min(c0+h0+0.85,y+belly+0.24));
+				}
+			}
 			// no higher than every planted foot is still in reach of its hip
 			for (int i = 0; i < n; i++) {
 				if (mode[i] != CoreTargets.FOOT_PLANTED) {

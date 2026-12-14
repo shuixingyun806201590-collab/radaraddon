@@ -3047,6 +3047,8 @@
   "message.radaraddon.limb_tentacle.hint.release": "松开右键执行",
   "message.radaraddon.limb_tentacle.hint.cancel": "准星 %s 格 · 回中心松开取消",
   "message.radaraddon.limb_tentacle.hint.foot": "座椅上长按右键 · 鼠标选择 · 松开右键（或左键）执行",
+  "message.radaraddon.limb_hand.tap": "[%s] %s · 按住拖动 · Alt 更多",
+  "message.radaraddon.limb_hand.depth": "爪尖目标 %s m · 滚轮调远近",
   "message.radaraddon.limb_tentacle.act.retract": "收回",
   "message.radaraddon.limb_tentacle.act.brace": "撑起",
   "message.radaraddon.limb_tentacle.act.hang": "悬吊",
