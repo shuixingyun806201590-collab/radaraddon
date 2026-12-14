@@ -22,7 +22,7 @@ public final class IslandProfileScreen extends Screen {
     private final Map<Long,Vec3> points=new HashMap<>();
     private final Map<Long,String> costs=new HashMap<>();
     private long pinned, mapHover;
-    private int mode,view,offset,age,x,y,w,h,split,rowH,start,end,mx,my;
+    private int zoom,mode,view,offset,age,x,y,w,h,split,rowH,start,end,mx,my;
     private Button locate,highlight;
     private String tip;
     private IslandProfileScreen(IslandProfilePacket p) {
@@ -75,7 +75,7 @@ public final class IslandProfileScreen extends Screen {
     }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void tick() { if(++age%60==0) run("profile watch"); }
-    private void follow() { pinned=0; offset=0; }
+    private void follow() { pinned=0; offset=0; zoom=0; }
     private void sort(int i) {
         mode=i;
         update(data);
@@ -157,7 +157,7 @@ public final class IslandProfileScreen extends Screen {
         drawInsetPanel(g,left,start-2,span,end-start+4);
         if(r!=null) detail(g,r,left+5,span-10);
         else line(g,pinned==0?"等待有效采样…":"#"+pinned+" 已离榜，点跟随",left+6,start+7,span-12,C_AMBER);
-        String help=view==1?"上北下南 · 点地图标记选船":mode==2?"每 5 tick 合计 · 仅统计这艘船的施力回调":
+        String help=view==1?"上北下南 · 滚轮缩放 · 点标记选船":mode==2?"每 5 tick 合计 · 仅统计这艘船的施力回调":
                 r!=null && shared(r)?"整组共同计算，不能只算在一艘船上":"点选锁定船号 · 高亮在世界中标记 20 秒";
         if(!data.experiment().isBlank()) help=data.experiment();
         line(g,help,x+9,y+h-37,w-18,C_TEXT);
@@ -196,7 +196,7 @@ public final class IslandProfileScreen extends Screen {
         String gap="";
         if(!tie && rows.size()>1 && value(rows.get(1))>=0 && !shared(r))
             gap="   比第二名多 "+ms(value(r)-value(rows.get(1)));
-        line(g,shared(r)?"整组计时 · 不能单独归因给 #"+r.id():location(r)+gap,l+8,t+20,num-l-12,C_TEXT);
+        line(g,shared(r)?"整组计时 · 不能单独归因给 #"+r.id():location(r)+(font.width(location(r)+gap)<=num-l-12?gap:""),l+8,t+20,num-l-12,C_TEXT);
         if(in(l,t,w-16,33)) tip=MODES[mode]+"  "+cost+"\n"+identity(r)+"\n"+location(r)+gap+"\n点击跟随第一名";
     }
     private void ranking(GuiGraphics g,IslandProfileRow first,IslandProfileRow active) {
@@ -286,14 +286,15 @@ public final class IslandProfileScreen extends Screen {
         var center=points.get(r.id());
         if(center==null || height<20) { line(g,"位置未知",l,t,span,PALE); return; }
         String dim=r.location().split(" ",2)[0];
-        double extent=24;
+        double scale=Math.min(span,height)/32.0;
         for(var item:rows) {
             Vec3 p=points.get(item.id());
             if(p==null || !item.location().startsWith(dim+" ")) continue;
-            extent=Math.max(extent,Math.max(Math.abs(p.x-center.x),Math.abs(p.z-center.z)));
+            scale=Math.min(scale,Math.min((span-18)*0.5/Math.max(1,Math.abs(p.x-center.x)),
+                    (height-18)*0.5/Math.max(1,Math.abs(p.z-center.z))));
         }
         int cx=l+span/2,cy=t+height/2;
-        double scale=(Math.min(span,height)-16)*0.5/extent;
+        scale*=1<<zoom;
         g.fill(l,t,l+span,t+height,C_BG);
         for(int i=-4;i<=4;i++) {
             int dx=i*span/8,dz=i*height/8;
@@ -301,17 +302,22 @@ public final class IslandProfileScreen extends Screen {
             g.fill(l,cy+dz,l+span,cy+dz+1,i==0?C_BORDER:C_GRID);
         }
         line(g,"北",l+2,t+2,12,PALE);
-        line(g,"中心 #"+r.id(),l+2,t+height-11,span-4,PALE);
+        line(g,"中心 #"+r.id()+"   ×"+(1<<zoom),l+2,t+height-11,span-4,PALE);
         double best=36;
         for(int i=rows.size()-1;i>=0;i--) {
             var item=rows.get(i);
             var p=points.get(item.id());
             if(p==null || !item.location().startsWith(dim+" ")) continue;
             int u=cx+(int)Math.round((p.x-center.x)*scale),v=cy+(int)Math.round((p.z-center.z)*scale);
+            if(u<l+5 || u>=l+span-5 || v<t+5 || v>=t+height-5) continue;
             boolean top=item==leader();
             int size=top?4:2;
             g.fill(u-size,v-size,u+size+1,v+size+1,top?HOT:C_GREEN);
-            if(top) line(g,"#"+item.id(),u+6,v-4,l+span-u-6,HOT);
+            if(top) {
+                String id="#"+item.id();
+                int label=u+6+font.width(id)<=l+span ? u+6 : u-6-font.width(id);
+                line(g,id,label,v-4,font.width(id)+1,HOT);
+            }
             double dist=(mx-u)*(mx-u)+(my-v)*(my-v);
             if(dist<best) {
                 best=dist; mapHover=item.id();
@@ -321,6 +327,11 @@ public final class IslandProfileScreen extends Screen {
         drawCornerBox(g,cx,cy,13,3,1,0xffffffff);
     }
     @Override public boolean mouseScrolled(double mouseX,double mouseY,double delta) {
+        if(view==1 && mouseX>=split && mouseX<x+w-8 && mouseY>=start && mouseY<end) {
+            zoom=Mth.clamp(zoom+(delta>0?1:-1),0,12);
+            mapHover=0;
+            return true;
+        }
         offset=Mth.clamp(offset+(delta<0?1:-1),0,Math.max(0,rows.size()-visible()));
         return true;
     }
