@@ -281,6 +281,8 @@ public final class PhysicsDiagCommands {
                 Commands.literal("vsphys")
                         .requires(s -> s.hasPermission(3))
                         .then(Commands.literal("profile")
+                                .then(Commands.literal("trace").then(Commands.argument("ship",LongArgumentType.longArg(1))
+                                        .executes(ctx -> IslandSourceTrace.request(ctx.getSource(),LongArgumentType.getLong(ctx,"ship")))))
                                 .executes(ctx -> IslandProfiler.open(ctx.getSource(),0,false))
                                 .then(Commands.literal("watch").executes(ctx -> IslandProfiler.open(ctx.getSource(),0,true)))
                                 .then(Commands.argument("ship",LongArgumentType.longArg(1)).executes(ctx ->

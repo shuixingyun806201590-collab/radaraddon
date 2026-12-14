@@ -15,7 +15,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 @Mod.EventBusSubscriber(modid="radaraddon",bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class IslandProfileChannel {
     private IslandProfileChannel() {}
-    public static final String VERSION="1";
+    public static final String VERSION="2";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
         new ResourceLocation("radaraddon","island_profile"),()->VERSION,IslandProfileChannel::accept,IslandProfileChannel::accept);
     private static boolean accept(String v) {

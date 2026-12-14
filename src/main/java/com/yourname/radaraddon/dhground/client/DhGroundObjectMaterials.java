@@ -7,7 +7,6 @@ import com.yourname.radaraddon.dhground.DhGroundObjectBiomeTint;
 import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
-import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.model.BakedQuad;
@@ -32,6 +31,7 @@ final class DhGroundObjectMaterials {
     private static Field sourceImage;
     private static boolean imageBound, dirty, warned;
     private static long baked;
+    private static Object epoch = new Object();
     private DhGroundObjectMaterials() {}
     static String canonical(String id) {
         if (id.isEmpty()) return "";
@@ -59,12 +59,14 @@ final class DhGroundObjectMaterials {
     static boolean prepare(DhGroundObjectCoarseChunk[] chunks) {
         long deadline = System.nanoTime() + 500_000L;
         int made = 0;
-        for (DhGroundObjectCoarseChunk chunk : chunks) if (chunk != null)
+        for (DhGroundObjectCoarseChunk chunk : chunks) if (chunk != null && chunk.preparedMaterials != epoch) {
             for (int columnIndex = 0; columnIndex < (chunk.compact ? 1 : 4); columnIndex++) for (String id : chunk.columns[columnIndex].materials) {
                 if (id.isEmpty() || CACHE.containsKey(id) || CACHE.size() >= MAX_MATERIALS) continue;
                 if (made >= 8 || (made > 0 && System.nanoTime() >= deadline)) return false;
                 bake(id); made++;
             }
+            chunk.preparedMaterials = epoch;
+        }
         return true;
     }
 
@@ -80,10 +82,21 @@ final class DhGroundObjectMaterials {
             BlockState state = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), id, false).blockState();
             BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
             float[][] out = new float[6][6];
+            float[][] sums = new float[6][7];
             for (int face = 0; face < 6; face++) {
-                float[] sum = new float[7];
-                collect(model.getQuads(state, FACES[face], RandomSource.create(42)), FACES[face], false, sum);
-                collect(model.getQuads(state, null, RandomSource.create(42)), FACES[face], true, sum);
+                for (BakedQuad q : model.getQuads(state, FACES[face], RandomSource.create(42)))
+                    accumulate(q, sums[face]);
+            }
+            // The same seeded, unculled list used to be fetched once per side.
+            // Preserve the order of additions within each face, including tinted quads.
+            for (BakedQuad q : model.getQuads(state, null, RandomSource.create(42))) {
+                for (int face = 0; face < 6; face++) if (q.getDirection() == FACES[face]) {
+                    accumulate(q, sums[face]);
+                    break;
+                }
+            }
+            for (int face = 0; face < 6; face++) {
+                float[] sum = sums[face];
                 if (sum[6] < 1e-5f) {
                     float[] particle = sprite(model.getParticleIcon());
                     int offset = state.is(net.minecraft.tags.BlockTags.LEAVES) ? 3 : 0;
@@ -101,15 +114,12 @@ final class DhGroundObjectMaterials {
         CACHE.put(id, result); dirty = true;
     }
 
-    private static void collect(List<BakedQuad> quads, Direction face, boolean filter, float[] sum) throws IllegalAccessException {
-        for (BakedQuad quad : quads) {
-            if (filter && quad.getDirection() != face) continue;
-            float[] sample = sprite(quad.getSprite());
-            float weight = sample[3];
-            int offset = quad.isTinted() ? 3 : 0;
-            for (int c = 0; c < 3; c++) sum[offset + c] += sample[c] * weight;
-            sum[6] += weight;
-        }
+    private static void accumulate(BakedQuad quad, float[] sum) throws IllegalAccessException {
+        float[] sample = sprite(quad.getSprite());
+        float weight = sample[3];
+        int offset = quad.isTinted() ? 3 : 0;
+        for (int c = 0; c < 3; c++) sum[offset + c] += sample[c] * weight;
+        sum[6] += weight;
     }
 
     private static float[] sprite(TextureAtlasSprite sprite) throws IllegalAccessException {
@@ -149,6 +159,6 @@ final class DhGroundObjectMaterials {
         if (material == null || !material.valid) return fallback;
         return material.color(face, fallback, tint != 0);
     }
-    static void reset() { CACHE.clear(); SPRITES.clear(); IDENTITIES.clear(); identityBytes = 0; immutable = Map.of(); dirty = warned = false; }
+    static void reset() { epoch = new Object(); CACHE.clear(); SPRITES.clear(); IDENTITIES.clear(); identityBytes = 0; immutable = Map.of(); dirty = warned = false; }
     static String status() { return "materials " + CACHE.size() + " baked " + baked; }
 }

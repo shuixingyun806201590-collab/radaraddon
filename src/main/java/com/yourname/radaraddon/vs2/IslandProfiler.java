@@ -23,12 +23,14 @@ final class IslandProfiler {
     static boolean active(int tick) { return tick<until || PhysAttributionExperiment.busy(); }
     static void clear() {
         history.clear(); viewers.clear(); focuses.clear(); waiting.clear(); until=0; lastExport=-1000;
+        IslandSourceTrace.clear();
         ShipCostMeter.configure(false);
         IslandControl.enable(false);
     }
     static void sample(MinecraftServer server, int tick) {
         if (!active(tick)) {
             if (!history.isEmpty()) history.clear();
+            IslandSourceTrace.clear();
             viewers.clear(); focuses.clear(); waiting.clear();
             return;
         }
@@ -39,6 +41,7 @@ final class IslandProfiler {
             if (h.size()>=48) h.removeFirst();
             h.addLast(IslandHistoryPoint.from(tick,entry.getValue()));
         }
+        IslandSourceTrace.sample(server,tick,viewers);
         if (tick%20!=0 && waiting.isEmpty()) return;
         viewers.entrySet().removeIf(e->{
             ServerPlayer player=server.getPlayerList().getPlayer(e.getKey());
@@ -52,7 +55,10 @@ final class IslandProfiler {
             var player=server.getPlayerList().getPlayer(id);
             long focus=focuses.getOrDefault(id,0L);
             var visible=focus>0 && data.stream().noneMatch(r->r.id()==focus) ? rows(server,focus,48) : data;
-            packet(false,0,summary,visible).send(player);
+            var trace=IslandSourceTrace.get(id);
+            if(trace==null) packet(false,0,summary,visible).send(player);
+            else new IslandProfilePacket(false,0,summary,IslandControl.status(),PhysAttributionExperiment.conclusion(),
+                    visible,trace.id(),trace.report()).send(player);
         }
         waiting.clear();
     }
@@ -120,25 +126,13 @@ final class IslandProfiler {
         });
         return 1;
     }
-    private static double rank(Deque<IslandHistoryPoint> h,int tick) {
-        long work=0,java=0,peak=0;
-        int count=0;
-        for(var p:h) if(tick-p.tick()<=40) {
-            work+=p.totalIslandNs(); java+=p.javaNs(); count+=p.samples(); peak=Math.max(peak,p.peakIslandNs());
-        }
-        return Math.max(Math.max(work,java)/(double)Math.max(1,count),peak*0.15);
-    }
     private static List<IslandProfileRow> rows(MinecraftServer server,long focus,int limit) {
         int tick=server.getTickCount();
-        var ids=new ArrayList<Long>();
-        Map<Long,Double> scores=new HashMap<>();
+        var latest=new HashMap<Long,IslandHistoryPoint>();
         history.forEach((id,h)->{
-            if(tick-h.getLast().tick()<=20 || id==focus) {
-                ids.add(id);
-                scores.put(id,id==focus?Double.MAX_VALUE:rank(h,tick));
-            }
+            if(tick-h.getLast().tick()<=20) latest.put(id,h.getLast());
         });
-        ids.sort(Comparator.<Long>comparingDouble(scores::get).reversed().thenComparingLong(Long::longValue));
+        var ids=IslandRanking.shortlist(latest,focus,limit);
         var out=new ArrayList<IslandProfileRow>();
         Map<Object,Map<?,?>> constraints=new IdentityHashMap<>();
         Map<Object,Map<Long,Integer>> neighbors=new IdentityHashMap<>();

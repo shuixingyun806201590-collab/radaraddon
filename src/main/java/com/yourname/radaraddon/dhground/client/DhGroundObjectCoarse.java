@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -25,7 +25,8 @@ final class DhGroundObjectCoarse {
     static final int MAX_CHUNKS = 262144, MAX_GROUPS = 1024;
     static final long MAX_CPU_BYTES = 64L << 20, MAX_GPU_BYTES = 32L << 20;
     private static final Object GATE = new Object();
-    private static final Map<Long, DhGroundObjectCoarseChunk> CACHE = new LinkedHashMap<>();
+    // Mix both halves of packed X/Z keys, retaining insertion order for deterministic eviction.
+    private static final Long2ObjectLinkedOpenHashMap<DhGroundObjectCoarseChunk> CACHE = new Long2ObjectLinkedOpenHashMap<>();
     private static final Map<Long, DhGroundObjectLive> LIVE = new HashMap<>();
     private static final Map<Long, Long> VERSIONS = new HashMap<>();
     private static final Map<Long, Integer> STEPS = new HashMap<>(), MINIMUM_STEP = new HashMap<>();
@@ -213,14 +214,15 @@ final class DhGroundObjectCoarse {
         return externallyCovered(key, null);
     }
     private static boolean externallyCovered(long key, long[] liveMembers) {
+        if (!DhGroundObjectClient.hasPriorityCoverage()) return false;
         if (liveMembers != null) {
-            for (long member : liveMembers) if (!DhGroundObjectClient.externallyOwned(DhGroundObjectChunk.x(member), DhGroundObjectChunk.z(member))) return false;
+            for (long member : liveMembers) if (!DhGroundObjectClient.ownsColumn(DhGroundObjectChunk.x(member), DhGroundObjectChunk.z(member))) return false;
             return liveMembers.length > 0;
         }
         int x = DhGroundObjectChunk.x(key) * 16, z = DhGroundObjectChunk.z(key) * 16; boolean any = false;
         for (int dx = 0; dx < 16; dx++) for (int dz = 0; dz < 16; dz++) {
             if (!CACHE.containsKey(DhGroundObjectChunk.key(x + dx, z + dz))) continue;
-            any = true; if (!DhGroundObjectClient.externallyOwned(x + dx, z + dz)) return false;
+            any = true; if (!DhGroundObjectClient.ownsColumn(x + dx, z + dz)) return false;
         }
         return any;
     }
@@ -229,11 +231,13 @@ final class DhGroundObjectCoarse {
         Iterator<Long> it = DIRTY.iterator();
         while (it.hasNext()) {
             long key = it.next();
-            if (externallyCovered(key)) { it.remove(); WAITING.add(key); continue; }
+            // Skip up to 256 member lookups for pages that cannot beat this candidate.
             double score = distance(key, camera);
-            // Fill uncovered pages before refining already visible ones.
+            if (score >= best) continue;
             if (LIVE.containsKey(key)) score += 1e12;
-            if (score < best) { best = score; nearest = key; }
+            if (score >= best) continue;
+            if (externallyCovered(key)) { it.remove(); WAITING.add(key); continue; }
+            best = score; nearest = key;
         }
         if (!Double.isFinite(best)) return;
         DhGroundObjectCoarseChunk[] chunks = members(nearest);
