@@ -202,7 +202,7 @@ public final class LimbStation {
 				ServerLevel level = p.serverLevel();
 				long id = VsPhysics.shipId(VsPhysics.shipAt(level, at));
 				if (id < 0 || emptyUntil.getOrDefault(id, -1L) > level.getGameTime()) continue;
-				LimbStationStatePacket snapshot = state(level, at, seat.seatFacing());
+				LimbStationStatePacket snapshot = state(level, at, seat.seatFacing(),p);
 				if (snapshot.tasks.length == 0 && snapshot.legs == 0) {
 					if (emptyUntil.size() >= 256) emptyUntil.clear();
 					emptyUntil.put(id, level.getGameTime() + 40);
@@ -218,16 +218,16 @@ public final class LimbStation {
 			LimbStationBlockEntity be = st == LimbStationRules.OK ? stationOf(p) : null;
 			LimbDriveNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), be == null
 					? new LimbStationStatePacket(0L, (byte) st, (byte) 0, (byte) 0, 0F, 0F, new byte[0], new byte[0])
-					: state(p.serverLevel(), be));
+					: state(p.serverLevel(), be.getBlockPos(), be.getBlockState().getValue(LimbStationBlock.FACING),p));
 		}
 	}
 
 	/** What the HUD shows of the station's ship: its legs (count, gait), speed, heading, each tentacle's task and hold. */
 	static LimbStationStatePacket state(ServerLevel level, LimbStationBlockEntity be) {
-		return state(level, be.getBlockPos(), be.getBlockState().getValue(LimbStationBlock.FACING));
+		return state(level, be.getBlockPos(), be.getBlockState().getValue(LimbStationBlock.FACING),null);
 	}
 
-	private static LimbStationStatePacket state(ServerLevel level, BlockPos at, net.minecraft.core.Direction f) {
+	private static LimbStationStatePacket state(ServerLevel level, BlockPos at, net.minecraft.core.Direction f, ServerPlayer viewer) {
 		List<LimbBaseBlockEntity> legs = LimbWalk.legs(level, at);
 		List<LimbBaseBlockEntity> ts = LimbTentacleOps.tentacles(level, at);
 		int n = Math.min(ts.size(), LimbStationStatePacket.MAX_TENTACLES);
@@ -262,6 +262,29 @@ public final class LimbStation {
 				snapshot.span=Math.max(snapshot.span,(float)plan.legs[i].reachMax);
 			}
 			if (walker.pilot != null) snapshot.nav=(byte)(walker.pilot.escort ? 2 : 1);
+		}
+		int priority=0;
+		for (int i=0;i<n;i++) {
+			var arm=ts.get(i).tentacleControl();
+			if (arm==null) continue;
+			int role=arm.handFlags(viewer);
+			snapshot.roles[i]=(byte)role;
+			int rank=(role&ClawGuide.DIRECT)!=0 ? 3 :
+					viewer!=null && arm.movableBy(viewer) ? (holds[i]!=0 ? 2 :
+					(tasks[i]==LimbTentacle.TASK_GRAB || tasks[i]==LimbTentacle.TASK_SHIPGRAB ? 1 : 0)) : 0;
+			if (rank<=priority || arm.grip()==null || !Double.isFinite(arm.reach()) || arm.reach()<=0) continue;
+			Vec3 root=VsPhysics.pointToWorld(ship,Vec3.atCenterOf(ts.get(i).getBlockPos()),false);
+			if (root==null) continue;
+			Vec3 tip=arm.grip();
+			double length=tip.distanceTo(root), error=arm.handError();
+			if (!Double.isFinite(length+error)) continue;
+			priority=rank;
+			if (arm.atLimit(root)) snapshot.roles[i]|=ClawGuide.LIMIT;
+			snapshot.focus=i;
+			snapshot.tipX=tip.x; snapshot.tipY=tip.y; snapshot.tipZ=tip.z;
+			snapshot.extension=(float)length;
+			snapshot.reach=(float)arm.reach();
+			snapshot.error=(float)error;
 		}
 		long prior=-1;
 		for (var base:ts) {

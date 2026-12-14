@@ -22,7 +22,11 @@ public final class LimbStationStatePacket {
 	public float span;
 	public final byte status, legs, walk;
 	public final float speed, heading;
-	public final byte[] tasks, holds;
+	public final byte[] tasks, holds, roles;
+	// One measured tip for the viewer. Flags apply to the matching arm in the sorted snapshot.
+	public int focus=-1;
+	public double tipX,tipY,tipZ;
+	public float extension, reach, error;
 	/** LIMB-12: why a crawl waits, as sent (LimbCrawlPlan OK, FEW_ARMS, BLOCKED, NO_HOLDS). */
 	public static final String[] WHY = {LimbCrawlPlan.OK, LimbCrawlPlan.FEW_ARMS, LimbCrawlPlan.BLOCKED, LimbCrawlPlan.NO_HOLDS};
 	public final byte crawlGrips, crawlWhy;
@@ -44,6 +48,7 @@ public final class LimbStationStatePacket {
 		this.speed = speed;
 		this.heading = heading;
 		this.tasks = tasks;
+		this.roles = new byte[tasks.length];
 		this.holds = holds;
 	}
 
@@ -58,6 +63,7 @@ public final class LimbStationStatePacket {
 		for (int i = 0; i < m.tasks.length; i++) {
 			buf.writeByte(m.tasks[i]);
 			buf.writeByte(m.holds[i]);
+			buf.writeByte(m.roles[i]);
 		}
 		buf.writeByte(m.crawlGrips);
 		buf.writeFloat(m.crawlLeft);
@@ -69,6 +75,11 @@ public final class LimbStationStatePacket {
 		buf.writeInt(m.planted);
 		buf.writeByte(m.nav);
 		buf.writeFloat(m.span);
+		buf.writeByte(m.focus);
+		if (m.focus>=0) {
+			buf.writeDouble(m.tipX); buf.writeDouble(m.tipY); buf.writeDouble(m.tipZ);
+			buf.writeFloat(m.extension); buf.writeFloat(m.reach); buf.writeFloat(m.error);
+		}
 	}
 
 	/** LIMB-12: a WHY index for a plan's reason (0: none or unknown). */
@@ -85,11 +96,14 @@ public final class LimbStationStatePacket {
 		long station = buf.readLong();
 		byte status = buf.readByte(), legs = buf.readByte(), walk = buf.readByte();
 		float speed = buf.readFloat(), heading = buf.readFloat();
-		int n = Math.max(0, Math.min(MAX_TENTACLES, buf.readUnsignedByte()));
+		int n=buf.readUnsignedByte();
+		if (n>MAX_TENTACLES) throw new IllegalArgumentException("Too many arm states");
+		byte[] roles=new byte[n];
 		byte[] tasks = new byte[n], holds = new byte[n];
 		for (int i = 0; i < n; i++) {
 			tasks[i] = buf.readByte();
 			holds[i] = buf.readByte();
+			roles[i]=buf.readByte();
 		}
 		byte cg = buf.readByte();
 		float cl = buf.readFloat();
@@ -103,6 +117,15 @@ public final class LimbStationStatePacket {
 		m.planted=buf.readInt();
 		m.nav=buf.readByte();
 		m.span=buf.readFloat();
+		System.arraycopy(roles,0,m.roles,0,n);
+		m.focus=buf.readByte();
+		if (m.focus < -1 || m.focus>=n) throw new IllegalArgumentException("Invalid arm index");
+		if (m.focus>=0) {
+			m.tipX=buf.readDouble(); m.tipY=buf.readDouble(); m.tipZ=buf.readDouble();
+			m.extension=buf.readFloat(); m.reach=buf.readFloat(); m.error=buf.readFloat();
+			if (!Double.isFinite(m.tipX+m.tipY+m.tipZ+m.extension+m.reach+m.error)
+					|| !(m.reach>0) || m.extension<0 || m.error<0) throw new IllegalArgumentException("Invalid grip");
+		}
 		return m;
 	}
 

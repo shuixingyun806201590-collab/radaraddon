@@ -128,6 +128,20 @@ public final class LimbTentacle {
 	@Nullable
 	private UUID heldId, driverId;
 	private UUID handUser;
+	private final ClawGuide handMotion=new ClawGuide();
+
+	int handFlags(ServerPlayer viewer) {
+		int f=lead!=null ? ClawGuide.ASSIST : supporting!=null ? ClawGuide.BRACE : 0;
+		if (handUser==null) return f;
+		if (viewer==null || !guidedBy(viewer)) return f|ClawGuide.OTHER;
+		if (task==TASK_SHIPHOLD && holdMode==HOLD_LIFTED) f|=ClawGuide.HEAVY;
+		return f|ClawGuide.DIRECT|handMotion.flags;
+	}
+
+	double handError() {return handGoal==null || grip==null ? 0 : grip.distanceTo(handGoal);}
+	boolean freeGuide() {return task==TASK_NONE && heldId==null;}
+	boolean atLimit(Vec3 root) {return handGoal!=null && root.distanceTo(handGoal)>0.92*reach;}
+	boolean movableBy(ServerPlayer player) {return player.getUUID().equals(driverId) && lead==null && supporting==null;}
 	private Vec3 handGoal;
 	private long handUntil;
 
@@ -141,7 +155,7 @@ public final class LimbTentacle {
 
 	void guide(ServerPlayer p, @Nullable Vec3 dest) {
 		if (dest==null) { endGuide(); return; }
-		if (handUser==null) { guided=null; stuck.reset(); }
+		if (handUser==null) { guided=null; stuck.reset(); handMotion.reset(); blocked=0; detour=false; }
 		handUser=p.getUUID();
 		handUntil=p.serverLevel().getGameTime()+LimbTentacleWheel.GUIDE_TIMEOUT;
 		handGoal=dest;
@@ -643,7 +657,7 @@ public final class LimbTentacle {
 				endGuide();
 			} else if (task==TASK_NONE) {
 				claw(true);
-				aim(pursue(handPoint(mount),0.88),null,SPEED);
+				aim(handPoint(mount),null,SPEED);
 			}
 		}
 		runTask(level, be, ship, pos, f2);
@@ -671,7 +685,11 @@ public final class LimbTentacle {
 				// villager south of it and stuck under the hull, 3.8 short). Not a ship grab: with it the walker of real client V
 				// that took the heavier ship was pulled 21 blocks along and the heavier one rose 0.75 (without: 3-6 and 0.00,
 				// three runs each) - why is open (card LIMB-14c)
-				boolean routed=passage!=null && (task==TASK_GRAB || task==TASK_HOLD);
+				boolean manual=handGoal!=null && gripLocal!=null && (task==TASK_NONE || task==TASK_HOLD);
+				// A lifted VS already has a physical constraint and its own load-dependent
+				// pursuit. It must not be mistaken for a wall by the free-hand probes.
+				if (manual) handMotion.step(gripLocal,t,loadFactor(level),solid,others,held);
+				boolean routed=manual || passage!=null && (task==TASK_GRAB || task==TASK_HOLD);
 				if (routed) {detour=false;blocked=0;}
 				boolean reaching = !routed && heldId == null && task == TASK_GRAB && gripLocal != null;
 				if (!reaching) {
@@ -720,7 +738,7 @@ public final class LimbTentacle {
 					// a reach, or following something held (a carried mob, a held ship - the hull lifted by the heavier one moves under
 					// the claw): from the real joints too, a few more steps, no restart (LimbTentacleWay#ROUNDS; real client Q: a
 					// restart while the hull hung on the heavier ship swung the arm through its own hull, 13 blocks in)
-					boolean follow = !contact() && (reaching || heldId != null || task == TASK_SHIPHOLD || task == TASK_PLACE);
+					boolean follow = !contact() && (manual || reaching || heldId != null || task == TASK_SHIPHOLD || task == TASK_PLACE);
 					boolean measured = (held || follow) && values.length == s.size();
 					if (measured) System.arraycopy(s.values(), 0, values, 0, values.length);
 					if (p1On && task == TASK_NONE && !measured && stuck.frozen(t)) {
@@ -735,7 +753,7 @@ public final class LimbTentacle {
 								held ? LimbTentacleIK.ROUNDS_NEAR : LimbTentacleWay.ROUNDS, null)
 								: LimbTentacleIK.solveTick(f2, h, gripRest, values, t, a, cells, solid);
 					}
-					if (p1On && !contact() && task == TASK_NONE) {   // a plain aim (a crawl grip presses on blocks by design; a grab has its own time-out)
+					if (p1On && !manual && !contact() && task == TASK_NONE) {   // a plain aim (a crawl grip presses on blocks by design; a grab has its own time-out)
 						String said = stuck.tick(t, residual, LimbKinematics.pivot(f2, h[0]), reach, LimbTentacleClearance.heldLast(pos) > 0);
 						if (said != null) {
 							say(level, said);
@@ -884,7 +902,7 @@ public final class LimbTentacle {
 				// carried up and ahead of the base, swaying with the stand-by wave
 				Vec3 carry = carryPoint(level, ship, pos, f2);
 				if (carry != null) {
-					aim(pursue(carry.add(lag.scale(0.55)),0.62), null, SPEED);
+					aim(handGoal!=null ? carry : pursue(carry.add(lag.scale(0.55)),0.62), null, SPEED);
 				}
 				claw(false);
 			}

@@ -65,24 +65,31 @@ public final class LimbTentacleOps {
 			return;
 		}
 		if (m.order==LimbTentacleWheel.GUIDE) {
-			// Retain one arm throughout the gesture. Never borrow a supporting grip or
-			// override the lead/follower spacing of a multi-arm lift.
-			LimbTentacle best=null;
-			double distance=Double.POSITIVE_INFINITY;
+			// A free arm may hand off only beyond its comfortable reach, with
+			// hysteresis. Never transfer a live hold or a supporting contact.
+			LimbTentacle current=null, best=null;
+			double score=Double.POSITIVE_INFINITY;
 			for (LimbBaseBlockEntity b:ts) {
 				LimbTentacle arm=b.tentacleControl();
 				if (arm==null) continue;
-				if (arm.guidedBy(p)) {
-					arm.guide(p,m.aim==0 ? null : hit);
-					return;
+				boolean owned=arm.guidedBy(p);
+				if (owned) {
+					current=arm;
+					if (m.aim==0) {arm.guide(p,null); return;}
+					if (!arm.freeGuide()) {arm.guide(p,hit); return;}
 				}
-				if (m.aim==0 || !arm.canGuide(p,m.aim==2)) continue;
+				if (m.aim==0 || !owned && !arm.canGuide(p,m.aim==2)) continue;
 				Vec3 base=LimbTentacle.toWorld(ship,b.getBlockPos(),new double[]{0.5,0.5,0.5});
-				if (base==null || arm.reach()<=0) continue;
-				double d=base.distanceTo(hit)/arm.reach();
-				if (d<distance) { best=arm; distance=d; }
+				if (base==null || arm.grip()==null) continue;
+				double d=base.distanceTo(hit);
+				if (owned && d<=arm.reach()*0.92) {arm.guide(p,hit); return;}
+				double rank=ClawGuide.score(arm.reach(),d,arm.grip().distanceTo(hit),owned);
+				if (rank<score) {best=arm; score=rank;}
 			}
-			if (best!=null) best.guide(p,hit);
+			if (best!=null) {
+				if (current!=null && current!=best) current.guide(p,null);
+				best.guide(p,hit);
+			}
 			return;
 		}
 		// what the crosshair is on, as the server sees it
