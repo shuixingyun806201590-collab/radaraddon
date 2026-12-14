@@ -19,19 +19,31 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Transient, by instance. Never chase a hull through unloading, recycling, dimension changes or a new pilot. */
 final class CrashFlight {
     private static final ConcurrentHashMap<Long,CrashFlight> ACTIVE=new ConcurrentHashMap<>();
-    static {VsPhysics.onShipPooled(ACTIVE::remove);}
+    static {VsPhysics.onShipPooled(id->{ACTIVE.remove(id);CrashLedger.pooled(id);});}
     private final Object ship;
     private final long id,start;
     private final UUID pilot;
     private final boolean localOwner;
     private final ServerLevel level;
     private Vec3 last;
+    private long impact=-1;
+    static long impactTime(long id){
+        var flight=ACTIVE.get(id);
+        return flight==null?-1:flight.impact;
+    }
     private CrashFlight(ServerPlayer p,CraftLease s,Vec3 centre){
         level=p.serverLevel();start=level.getGameTime();
         ship=s.ship;id=s.shipId;pilot=s.player;last=centre;
         localOwner=level.getServer().isSingleplayerOwner(p.getGameProfile());
     }
+    static boolean record(ServerPlayer p,CraftLease s){
+        if(!s.missileHit || !s.flightSeat || s.plane==null || s.shipId<=0 || p.serverLevel()!=s.origin)return false;
+        boolean accepted=CrashLedger.record(p,s);
+        if(accepted)ACTIVE.remove(s.shipId);
+        return accepted;
+    }
     static void abandon(ServerPlayer p,CraftLease s,AABB box){
+        if(s.missileHit){record(p,s);return;}
         if(box==null || !s.flightSeat || !s.automaticSeat && !s.plane.legacy)return;
         var wreck=new CrashFlight(p,s,box.getCenter());
         if(!wreck.safe() || !wreck.authorized())return;
@@ -41,6 +53,9 @@ final class CrashFlight {
         ACTIVE.put(s.shipId,wreck);
     }
     private boolean authorized(){
+        return authorized(level,id,pilot,localOwner);
+    }
+    static boolean authorized(ServerLevel level,long id,UUID pilot,boolean localOwner){
         var data=ShipYardSavedData.get(level);
         UUID claim=data.worldClaims.get(id),insured=data.insuredLive.get(id),core=ShipCores.ownerOf(level,id);
         if(CampaignBodies.member(level,id))return false;
@@ -51,6 +66,9 @@ final class CrashFlight {
         if(!VsPhysics.isLiveLevel(level) || VsPhysics.loadedShipById(level,id)!=ship
                 || VsPhysics.isStaticHeld(id) || VsPhysics.isStaticNow(ship)
                 || VsPhysics.testFlightActive(id) || VsPhysics.cruiseStepsPerSecond(ship)>=0)return false;
+        return vacant(level,id);
+    }
+    static boolean vacant(ServerLevel level,long id){
         for(var rider:level.players()){
             if(rider.getVehicle()==null || rider.getVehicle() instanceof EscapeSeat)continue;
             if(VsPhysics.shipId(VsPhysics.seatedShip(rider))==id
@@ -58,7 +76,8 @@ final class CrashFlight {
         }
         return true;
     }
-    private double surface(Vec3 p){
+    private double surface(Vec3 p){return surface(level,p);}
+    static double surface(ServerLevel level,Vec3 p){
         BlockPos pos=BlockPos.containing(p);
         var chunk=level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
         if(chunk==null)return Double.NaN;
@@ -76,6 +95,13 @@ final class CrashFlight {
         double kg=VsPhysics.inertiaMassOrNaN(ship);
         if(!Double.isFinite(kg) || !Double.isFinite(velocity.lengthSqr()))return false;
         if((age%10==0 || age==1) && !authorized())return false;
+        if(impact>=0){
+            if(level.getGameTime()-impact<54)return true;
+            if(!safe() || !authorized() || ACTIVE.get(id)!=this)return false;
+            if(!VS2ShipOps.deleteShipConfirmed(level,ship,ShipLostReason.DISCARDED))
+                RadarAddonMod.LOGGER.warn("[CraftFly] crash cleanup refused for hull {}",id);
+            return false;
+        }
         FlightEffect.send(level,FlightEffect.FALL,last,pos);
         double floor=surface(pos);
         boolean descending=pos.y<=last.y+.15 || velocity.y<=0;
@@ -83,17 +109,20 @@ final class CrashFlight {
         if(CrashRules.contact(box.minY,floor,descending)){
             if(!safe() || !authorized() || ACTIVE.get(id)!=this)return false;
             Vec3 contact=new Vec3(pos.x,floor+.6,pos.z);
-            if(VS2ShipOps.deleteShipConfirmed(level,ship,ShipLostReason.DISCARDED)){
-                FlightEffect.send(level,FlightEffect.IMPACT,contact,contact);
-            }else RadarAddonMod.LOGGER.warn("[CraftFly] crash cleanup refused for hull {}",id);
-            return false;
+            FlightEffect.send(level,FlightEffect.IMPACT,contact,contact);
+            impact=level.getGameTime();
+            return true;
         }
         // Let the actual hull fall under VS gravity. Drag bleeds residual speed and limits the dive.
-        var force=new Vec3(-velocity.x*.6,-FlightLaw.clamp(13+velocity.y*.32,-20,40),-velocity.z*.6);
-        VsPhysics.applyForce(ship,force.scale(kg));
+        slow(ship,velocity,kg);
         return true;
     }
-    static void tick(){
+    static void slow(Object ship,Vec3 velocity,double kg){
+        var force=new Vec3(-velocity.x*.6,-FlightLaw.clamp(13+velocity.y*.32,-20,40),-velocity.z*.6);
+        VsPhysics.applyForce(ship,force.scale(kg));
+    }
+    static void tick(net.minecraft.server.MinecraftServer server){
+        CrashLedger.tick(server);
         ACTIVE.forEach((id,flight)->{
             try {if(!flight.advance())ACTIVE.remove(id,flight);}
             catch(RuntimeException ex){
@@ -102,5 +131,5 @@ final class CrashFlight {
             }
         });
     }
-    static void clear(){ACTIVE.clear();}
+    static void clear(){ACTIVE.clear();CrashLedger.clear();}
 }

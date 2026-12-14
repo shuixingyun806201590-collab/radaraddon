@@ -5,18 +5,18 @@
 
 ## 当前任务与范围
 - Codex 触手举升与悬吊，limb、LimbDriveClient、LimbHelmetHud、语言，limb_drive=15。
-- Codex combat-client 客户端 tick、分区查询和分配压力。
+- Codex [客户端更新](docs/ai/tasks/2026-12-15-client-tick.md) 9a789a52f314 已覆盖海猴 B2727C43，含 1dde1a595 和 VS 诊断，待同路线实测。
 - Codex [触手直控第二阶段](docs/ai/tasks/2026-12-15-claw-guide.md) 海猴 9a789a52f314 / B2727C43 已含触手直控，limb_drive=14，实机待验。
 - Codex [天空与上传](docs/ai/tasks/2026-12-15-sky-stream.md) 279516032bb6 海猴 12FD8594，小批次实机命中，同路线帧率待验。
 - Codex [街区步行与触手](docs/ai/tasks/2026-12-15-walker-urban.md) 海猴 279516032bb6 / 12FD8594 已过 VS 初始化，limb_drive=13，中键拖动与滚轮调距待体验。勿回滚 3852D212 或 BB7583B5。
-- Codex [弹射座椅动画](docs/ai/tasks/2026-12-15-ejection.md) urban，dfc367bfe7b7 含公路 ae7882b03，海猴已换 A7885CE3。高速换座与人椅同步，craft_input=7，实飞待验。
+- Codex [弹射座椅动画](docs/ai/tasks/2026-12-15-ejection.md) urban，75c271524219 含 9a789a52f314、672565d4c。命中后弃机持久清理 EA825706 已封装，海猴运行中未覆盖。
 - Codex [铁路交汇及关节](docs/ai/tasks/2026-12-15-rail-junction.md) b04b2d194a5f 已覆盖海猴 A4018385，含 6261bdb0ad53，实机待验。
 - Codex [全向步行机](docs/ai/tasks/2026-12-15-omni-walker.md) 6261bdb0ad53 含步行机、VS 休眠和新版战术电台，limb_drive=12、radionet=7、craft_input=5，已覆盖海猴 6C5E3D19，实机待验。
 - Codex [结构耗时与来源](docs/ai/tasks/2026-12-15-vs-idle.md) 9a789a52f314 海猴 B2727C43，island_profile=2，实机待验。
 - Codex [座椅弹射](docs/ai/tasks/2026-12-15-ejection.md) 490a6c0aee77 含 54d8bb103，已覆盖海猴 1D5B933A。craft_input=5，实飞待验。
 - Codex [关节实例绘制](工作经验/lessons/hinge-instances.md) 54d8bb103cb7 覆盖海猴 1A0D0103，含 0c7d7d9226e1，双 GPU 验证，实机待验。
 - Codex [机械肢制动和跨关节伸缩](docs/ai/tasks/2026-12-15-limb-brake.md) 0c7d7d922 含 f92738071，limb_drive=11，a2a52038 已覆盖，实机待验。
-- Codex [区域协同](docs/ai/tasks/2026-12-15-coordination.md) ae7882b03b51 公路提速待部署，修复 CampaignGroundTanks / CampaignBases 旧残骸。
+- Codex [区域协同](docs/ai/tasks/2026-12-15-coordination.md) de285a6a9 旧残骸，含 dfc367bfe7b7，继续 GroundLocal / GroundNavRules / GroundTacNav / GroundTacUnit 倒车与贴墙。
 - Codex [机械肢侧坡与伸缩](docs/ai/tasks/2026-12-15-limb-slide.md) 3af7864af0ec9a1578199d144f712f7e6c14e711 含固定翼，limb_drive=10，34771c8f 已覆盖，实机待验。
 - Codex [中型顶点流和关节](工作经验/lessons/medium-stream.md) 05defd96bfa1 覆盖海猴 FF4FE3B3，含 3af7864af0ec，双 GPU 离线通过，实机待验。
 - Codex [固定翼飞控](docs/ai/tasks/2026-12-15-flight.md) fb5ee240db69 含 881e0629f，craft_input=4。C1C82D14 已封装，海猴运行中未覆盖，实飞待验。

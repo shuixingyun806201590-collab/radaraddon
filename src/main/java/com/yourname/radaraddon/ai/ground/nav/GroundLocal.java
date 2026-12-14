@@ -23,7 +23,7 @@ import com.yourname.radaraddon.ai.ground.GroundModel;
  * ({@code contactMargin + marginGrowth x t}). A candidate that fails at step k is still admissible when the free distance before k is
  * enough to stop (its ordered speed is cut so it brakes short of the obstacle); one failing at the first step is rejected.
  * <p>Score = progress along the route (or toward the seek target) − {@code wLateral} x lateral deviation − {@code wHeading} x heading
- * error at the end − {@code wSpeed} x |speed − cap| + {@code wClear} x min clearance (capped 3 m) − {@code wTerrain} x extra terrain /
+ * error at the end − {@code wSpeed} x |speed − cap| + {@code wClear} x spare clearance (capped 3 m) − {@code wTerrain} x extra terrain /
  * penalty cost along the rollout − {@code wLateralMax} x largest lateral deviation − penalties for reversing, stopping,
  * turning, truncation and for ending inside the intended path of a higher-priority vehicle that is closing on us ({@code wCorridor}:
  * a yielding vehicle backs off a bridge instead of stopping nose to nose). Candidates are evaluated in a fixed order and ties keep the
@@ -101,6 +101,8 @@ public final class GroundLocal {
 	private boolean relaxedPass;
 	// GV-20 k-turn: rollout mode (constant yaw for the whole horizon, stop after a distance) and its outputs
 	private boolean rolloutHold, kTurned;
+	/** A short, checked reverse only. Never substitute a pivot or a forward move. */
+	boolean separating;
 	private double rolloutMaxTravel = Double.POSITIVE_INFINITY, lastEndHeading, lastFree, kTurnLeft, kTurnSign, kTurnX, kTurnZ;
 	private long kTurnTick;
 	/** GV-20 (car) multi-point turn: leg length m (0 = off), back-up speed m/s, route heading this far ahead m, minimum heading error. */
@@ -231,7 +233,7 @@ public final class GroundLocal {
 		}
 		if (!relaxedPass) {
 			for (int i = 0; i < nContacts; i++) {
-				predictContact(i);
+				predictContact(i, own);
 				touchDist[i] = GroundNavMath.hypot(contacts[i].x - own.x, contacts[i].z - own.z);
 				touching[i] = false;
 			}
@@ -241,6 +243,34 @@ public final class GroundLocal {
 		// pivot rule: large heading error at low speed
 		double aim = GroundNavMath.headingOf(tx - own.x, tz - own.z);
 		double err = GroundNavMath.wrap(aim - own.heading);
+		// A nearby point directly behind the hull need not cost a half-turn. Check the whole
+		// short leg against terrain, corners and moving contacts before bypassing the pivot.
+		boolean nearRear = !reverseOnly && !relaxedPass && cap > 0.3 && v0 < 0.6 && dist0 > 1.5
+				&& goal0 <= 10.0 && Math.abs(err) > Math.toRadians(158) && Math.abs(targetSpeed) < 0.2
+				&& Math.abs(Math.sin(err) * dist0) < 1.4 && kTurnLeft <= 0.0;
+		if (nearRear || separating) {
+			rolloutHold = true;
+			rolloutMaxTravel = dist0;
+			double v = Math.min(reverseSpeed, Math.min(cap, Math.max(0.7, dist0 * 0.55)));
+			double score = rollout(own, false, 0.0, -v, budget);
+			rolloutHold = false;
+			rolloutMaxTravel = Double.POSITIVE_INFINITY;
+			if (Double.isFinite(score) && !lastDynamicHit && lastFree >= (separating ? Math.min(2.5, dist0 - 0.25) : dist0 - 0.25) && effSpeed < -0.05) {
+				bestIndex = CANDIDATES - 3;
+				bestScore = score;
+				keepBest();
+				intent.drive(effSpeed, 0.0, own.heading, "short-reverse");
+				waitTicks = yieldTicks = 0;
+				return;
+			}
+		}
+		if (separating) {
+			intent.stop("rear-blocked", true);
+			bestX[0] = own.x;
+			bestZ[0] = own.z;
+			bestCount = 1;
+			return;
+		}
 		if (!model.car() && !reverseOnly && Math.abs(v0) < 1.0 && dist0 > 1.5 && Math.abs(err) > pivotAngle && cap > 0.3
 				&& pivotFeasible(own.x, own.z, own.heading, aim)) {
 			intent.pivot(aim, "pivot");
@@ -574,6 +604,10 @@ public final class GroundLocal {
 			if (stepCost == Double.POSITIVE_INFINITY) stepCost = 1.0;
 			// penalties are capped here: they steer the sampler off a wall the planner avoided, but never veto a route that has to cross one
 			if (map.penaltyCount() > 0) stepCost += Math.min(penaltyCap, map.penaltyAt(x, z, tick));
+			// A starting pose next to a wall gives every trajectory the same minimum. Reward
+			// gaining space over the full path as well, without closing off narrow passages.
+			double spare = e * 0.125 - rules.clearNeed;
+			if (spare < 2.5 && goal0 > 12.0) stepCost += 0.10 * (2.5 - Math.max(0.0, spare));
 			extraCost += (stepCost - 1.0) * stepLen;
 			if (hasRoute && (k & 3) == 0) {
 				follower.progressOf(x, z, proj);
@@ -646,7 +680,7 @@ public final class GroundLocal {
 		if (minClear == Double.POSITIVE_INFINITY) minClear = 0.0;
 		if (nContacts > 0 && reservations != null && inPriorityCorridor(x, z)) penalty += wCorridor;
 		penalty += wTerrain * extraCost + wLateralMax * lateralMax;
-		double score = progress - wLateral * lateral - wHeading * hErr - wSpeed * Math.abs(vTarget - cap) + wClear * Math.min(minClear, 3.0) - penalty;
+		double score = progress - wLateral * lateral - wHeading * hErr - wSpeed * Math.abs(vTarget - cap) + wClear * Math.min(goal0 > 12.0 ? Math.max(0.0, minClear - rules.clearNeed) : minClear, 3.0) - penalty;
 		// after waitEscalateTicks of waiting on terrain (not traffic), backing off is the way out: reversing stops costing, waiting does
 		boolean waited = waitTicks >= waitEscalateTicks || yieldTicks >= waitEscalateTicks || reverseOnly || parkedSince >= 0 && tick - parkedSince >= parkedYieldTicks;   // GV-21 P4: parked hull ahead: back out
 		if (vTarget < 0.0 && !waited) score -= wReverse;
@@ -823,8 +857,14 @@ public final class GroundLocal {
 	 * Predicts contact i at every rollout step (its reserved pose when it is a friend that outranks us, else constant velocity) with the
 	 * margin that applies, once per decision.
 	 */
-	private void predictContact(int i) {
+	private void predictContact(int i, GroundNavState own) {
 		GroundContact c = contacts[i];
+		// For straight separation, the object pressing against the nose cannot continue
+		// through the hull for eight seconds. Re-sample it each tick. Still predict all
+		// rear, side and reserved traffic for the full horizon.
+		boolean nose = separating && c.kind == GroundContact.OTHER
+				&& (c.x - own.x) * Math.sin(own.heading) + (c.z - own.z) * Math.cos(own.heading) > 0
+				&& Math.abs((c.x - own.x) * Math.cos(own.heading) - (c.z - own.z) * Math.sin(own.heading)) <= rules.halfWidth + c.radius;
 		int base = i * (STEPS + 1);
 		boolean reserved = predictContacts && c.kind == GroundContact.FRIEND && reservations != null && c.priority < selfPriority;
 		boolean yields = predictContacts && c.kind == GroundContact.FRIEND && c.priority > selfPriority;
@@ -833,7 +873,7 @@ public final class GroundLocal {
 		for (int k = 0; k <= STEPS; k++) {
 			double t = k * dt;
 			double px, pz, ph = c.heading;
-			if (!predictContacts) {
+			if (!predictContacts || nose) {
 				px = c.x;
 				pz = c.z;
 			} else if (reserved && reservations.posAt(c.id, tick, t, pt)) {
