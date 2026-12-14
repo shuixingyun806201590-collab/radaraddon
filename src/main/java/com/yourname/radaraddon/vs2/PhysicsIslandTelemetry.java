@@ -29,6 +29,18 @@ public final class PhysicsIslandTelemetry {
         return worlds.computeIfAbsent(world, ignored -> new IslandWorldWindow(++serial));
     }
 
+    // Mixin 0.8.5 AP tries to parse field descriptors of this anonymous coroutine as method
+    // descriptors. Resolve the two fields once, only on the exact fingerprint admitted by the plugin.
+    private static volatile Field jobIsland, jobDt;
+    public static int workerSteps(Object job,int base) throws ReflectiveOperationException {
+        if (!enabled || (!ShipCostMeter.enabled() && !IslandScheduler.active())) return base;
+        if (jobIsland==null) {
+            jobDt=field(job,"f");
+            jobIsland=field(job,"d");
+        }
+        return steps(jobIsland.get(job),base,jobDt.getDouble(job));
+    }
+
     public static int steps(Object island, int base, double dt) throws ReflectiveOperationException {
         if (!enabled || (!ShipCostMeter.enabled() && !IslandScheduler.active())) return base;
         synchronized (worlds) {
