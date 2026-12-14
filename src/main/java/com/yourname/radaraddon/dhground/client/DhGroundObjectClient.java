@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -36,7 +36,8 @@ public final class DhGroundObjectClient {
     static final int MAX_CHUNKS = 4096, MAX_GROUPS = 192;
     static final long MAX_CPU_BYTES = 64L << 20, MAX_GPU_BYTES = 32L << 20;
     private static final Object GATE = new Object();
-    private static final LinkedHashMap<Long, DhGroundObjectChunk> CACHE = new LinkedHashMap<>();
+    // Mix both halves of packed X/Z keys, retaining insertion order for deterministic eviction.
+    private static final Long2ObjectLinkedOpenHashMap<DhGroundObjectChunk> CACHE = new Long2ObjectLinkedOpenHashMap<>();
     private static final Set<Long> AUTHORITATIVE = new HashSet<>(), FINE_REJECTED = new HashSet<>();
     private static final Map<Long, Long> VERSIONS = new HashMap<>();
     private static final Set<Long> DIRTY = new HashSet<>();
@@ -277,7 +278,12 @@ public final class DhGroundObjectClient {
     }
     static boolean externallyOwned(int cx, int cz) {
         // A previous frame may inform residency for at most one second; it never creates or removes a draw mask.
-        if (priorityAtlas == null || priorityCamera == null || System.nanoTime() - priorityAt > 1_000_000_000L) return false;
+        return hasPriorityCoverage() && ownsColumn(cx, cz);
+    }
+    static boolean hasPriorityCoverage() {
+        return priorityAtlas != null && priorityCamera != null && System.nanoTime() - priorityAt <= 1_000_000_000L;
+    }
+    static boolean ownsColumn(int cx, int cz) {
         int owners = priorityAtlas.owners(cx, cz);
         if ((owners & 2) != 0) return true;
         if ((owners & 1) == 0 || priorityDhRadius <= 0) return false;
@@ -286,18 +292,19 @@ public final class DhGroundObjectClient {
         return x * x + z * z < (double) priorityDhRadius * priorityDhRadius;
     }
     private static double groupScore(long group, Vec3 cam, long[] liveMembers) {
+        if (!hasPriorityCoverage()) return distance(group, cam);
         boolean any = false, covered = true;
         if (liveMembers != null) {
             for (long member : liveMembers) {
                 any = true;
-                if (!externallyOwned(DhGroundObjectChunk.x(member), DhGroundObjectChunk.z(member))) { covered = false; break; }
+                if (!ownsColumn(DhGroundObjectChunk.x(member), DhGroundObjectChunk.z(member))) { covered = false; break; }
             }
         } else {
             int x = DhGroundObjectChunk.x(group) * 4, z = DhGroundObjectChunk.z(group) * 4;
             for (int dx = 0; dx < 4 && covered; dx++) for (int dz = 0; dz < 4; dz++) {
                 if (!CACHE.containsKey(DhGroundObjectChunk.key(x + dx, z + dz))) continue;
                 any = true;
-                if (!externallyOwned(x + dx, z + dz)) { covered = false; break; }
+                if (!ownsColumn(x + dx, z + dz)) { covered = false; break; }
             }
         }
         return distance(group, cam) + (any && covered ? 1e18 : 0);
@@ -358,9 +365,9 @@ public final class DhGroundObjectClient {
             if(dx*dx+dz*dz<16*16)return;
         }
         lastPrune=camera;pruneRadius=reach;pruneDelay=0;
-        Iterator<Map.Entry<Long, DhGroundObjectChunk>> cache = CACHE.entrySet().iterator();
+        Iterator<DhGroundObjectChunk> cache = CACHE.values().iterator();
         while (cache.hasNext()) {
-            DhGroundObjectChunk chunk = cache.next().getValue();
+            DhGroundObjectChunk chunk = cache.next();
             if (nearChunk(chunk.chunkX, chunk.chunkZ, camera, reach + 128)) continue;
             cache.remove(); AUTHORITATIVE.remove(chunk.key()); cpuBytes -= bytes(chunk); evicted++;
             changed(group(chunk.chunkX, chunk.chunkZ));
@@ -385,13 +392,17 @@ public final class DhGroundObjectClient {
         Iterator<Long> candidates = DIRTY.iterator();
         while (candidates.hasNext()) {
             long key = candidates.next();
+            // Coverage only increases the score. Defer checking a losing group until it
+            // can actually win, preserving equal-distance order and rechecking on demand.
+            if (distance(key, camera) >= best) continue;
             double d = groupScore(key, camera, null);
             if (d >= 1e18) { candidates.remove(); WAITING_ROOM.add(key); continue; }
             if (d < best) { best = d; nearest = key; }
         }
         if (!Double.isFinite(best)) return;
-        DhGroundObjectJob job = new DhGroundObjectJob(generation, nearest, VERSIONS.get(nearest), members(nearest));
-        if (!DhGroundObjectMaterials.prepare(job.chunks)) return;
+        DhGroundObjectChunk[] chunks = members(nearest);
+        if (!DhGroundObjectMaterials.prepare(chunks)) return;
+        DhGroundObjectJob job = new DhGroundObjectJob(generation, nearest, VERSIONS.get(nearest), chunks);
         job.materials = DhGroundObjectMaterials.snapshot();
         job.sources = new byte[job.chunks.length];
         for (int i = 0; i < job.chunks.length; i++) if (job.chunks[i] != null)

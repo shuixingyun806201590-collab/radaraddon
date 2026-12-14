@@ -16,6 +16,8 @@ final class DhGroundObjectCoarseChunk {
     final int aggregateMinimum;
     final DhGroundObjectCoarseColumn aggregate;
     final long bytes;
+    // Client thread only. Mark immutable columns only after a full material pass.
+    Object preparedMaterials;
     DhGroundObjectCoarseChunk(DhGroundObjectChunk chunk, boolean authoritative) {
         this(chunk, authoritative, false);
     }

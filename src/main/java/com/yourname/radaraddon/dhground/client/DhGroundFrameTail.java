@@ -21,15 +21,34 @@ public final class DhGroundFrameTail {
     private static final long[] stamps=new long[5];
     private static final ThreadMXBean MX=ManagementFactory.getThreadMXBean();
     private static volatile boolean active;
-    private static long clientStart,serverStart;
+    private static long clientStart,serverStart,postStart,allocStart;
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void clientTick(TickEvent.ClientTickEvent e) {
         if(!active)return;
-        if(e.phase==TickEvent.Phase.START) clientStart=System.nanoTime();
-        else if(clientStart!=0) {
-            CombatPerfProbe.end(CombatPerfProbe.CLIENT_TICK_NS,clientStart);
+        if(e.phase==TickEvent.Phase.START) {
+            allocStart=DhGroundFrameClock.threadAllocated();
+            clientStart=System.nanoTime();
+            postStart=0;
+        } else if(clientStart!=0) {
+            // Keep the old endpoint so existing traces remain comparable.
+            postStart=System.nanoTime();
+            CombatPerfProbe.add(CombatPerfProbe.CLIENT_TICK_NS,postStart-clientStart);
             CombatPerfProbe.count(CombatPerfProbe.CLIENT_TICKS);
-            clientStart=0;
+        }
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void clientTickTail(TickEvent.ClientTickEvent e) {
+        if(!active || clientStart==0)return;
+        if(e.phase==TickEvent.Phase.START) {
+            CombatPerfProbe.end(CombatPerfProbe.CLIENT_PRE_NS,clientStart);
+        } else if(postStart!=0) {
+            long now=System.nanoTime();
+            CombatPerfProbe.add(CombatPerfProbe.CLIENT_POST_NS,now-postStart);
+            CombatPerfProbe.max(CombatPerfProbe.CLIENT_TICK_MAX_NS,now-clientStart);
+            long allocated=DhGroundFrameClock.threadAllocated();
+            if(allocStart>=0 && allocated>=allocStart)
+                CombatPerfProbe.add(CombatPerfProbe.CLIENT_TICK_ALLOC_BYTES,allocated-allocStart);
+            clientStart=postStart=0;
         }
     }
     @SubscribeEvent(priority=EventPriority.HIGHEST)
@@ -57,8 +76,8 @@ public final class DhGroundFrameTail {
     private static Thread owner;
     private static long sky,flipStart,pollStart,flip,poll,flipN,pollN,cpu0,levelN;
     private DhGroundFrameTail() {}
-    static void start() { owner=Thread.currentThread(); clientStart=serverStart=0; active=true; boundary(0); }
-    static void stop() { active=false; owner=null; }
+    static void start() { owner=Thread.currentThread(); clientStart=postStart=serverStart=0; active=true; boundary(0); }
+    static void stop() { active=false; clientStart=postStart=0; owner=null; }
     private static boolean valid() { return active && sky!=0 && Thread.currentThread()==owner; }
     private static long cpu() {
         return MX.isCurrentThreadCpuTimeSupported() && MX.isThreadCpuTimeEnabled()?MX.getCurrentThreadCpuTime():-1;
