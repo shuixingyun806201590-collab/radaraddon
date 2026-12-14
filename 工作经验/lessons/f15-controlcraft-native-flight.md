@@ -16,6 +16,10 @@
 - 旧积分会在换目标后抵消新指令，表现为差几度停住。大幅目标改变重置，静止且旧积分反向抵消新需求时清除；持续慢积分补偿偏置。“只允许近目标积分”在弱舵效回归中反而卡在门槛外，已拒绝。
 - R5原机110秒实飞+截图、失败轮次与未验范围见任务卡。普通70°保持末误差0.557°；更大复合转向20秒仍3.946°，不能写成所有目标立即贴合或战雷完整教官复刻。
 
+## 飞行员在第三人称漂离座椅（12-15，实机待验）
+- 海猴 VS 2.3.0-beta.10 中，javap 核对 MixinGameRenderer.preRender、setupCameraWithMountedShip 和 MixinEntityRenderDispatcher.render 均使用 VSGameUtilsKt.getShipMountedToData。旧版独立镜头期间把本地玩家所有这类查询置空，连带移除了人物的插值和滚转姿态。
+- 固定翼 Seat2Entity 仅让相机包装方法跳过挂载。保留实体渲染与插值查询，不给玩家叠加第二次船体变换。VS 升级或包装方法改名后先复核调用栈，模拟调用不能代替真实渲染验证。见[弹射任务](../../docs/ai/tasks/2026-12-15-ejection.md)。
+
 ## 通用固定翼适配（12-15，离线验证）
 - 控制学 2.25.6 的 CompactFlap.getRotateAxis 使用 frontLocal，Jet 的角度字段为弧度，PropellerController 的转速字段为 Double。用 javap 核对字段读路径和实际类型，不能把螺旋桨本体当作控制器。已知 F15 继续走原 Lua 适配，未知脚本的接管与回交待实飞。
 - 同 tick 驾驶员换座必须先释放旧控制，再发布新租约，避免旧控制释放时清空新输出。离线证据与待验列表见[固定翼接管](../../docs/ai/tasks/2026-12-15-flight.md)。

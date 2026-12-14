@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [关节实例绘制与远景复用](lessons/hinge-instances.md)
 - [中型顶点流和关节](lessons/medium-stream.md)
 - [大厅、城镇公路与关节渲染](lessons/hall-road.md)
 - [首都优先和地形续读](lessons/city-dispatch.md)
@@ -87,7 +88,7 @@
 - [DH radius bounds and distinct vanilla ownership](lessons/dh-radius-bound.md)
 - `飞行落地不加载 个人重连恢复 CHUNK-R1 未来圈互等`→[扩圈恢复](lessons/flight-radius-recovery-liveness.md)；策略已验，专服待验
 
-- `F15 控制学 seatblock 通用固定翼 俯仰反向 油门超调 高速翻摆 隐式气动阻尼`→[实飞校准](lessons/f15-controlcraft-native-flight.md)
+- `F15 控制学 seatblock 乘员漂移 弹射 通用固定翼 俯仰反向 油门超调 高速翻摆 隐式气动阻尼`→[实飞校准](lessons/f15-controlcraft-native-flight.md)
 
 - `摩托化 火炮 HE 全服名额 原生炮弹 卸载/维度交接` → [支援生命周期](lessons/motor-artillery-lifetime.md)；源码/台架/API已验，原机待验。
 
