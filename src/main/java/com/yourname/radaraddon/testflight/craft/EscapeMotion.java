@@ -1,0 +1,27 @@
+package com.yourname.radaraddon.testflight.craft;
+
+/** Game animation time in ticks. All transforms pivot about the seat cushion. */
+public final class EscapeMotion {
+    public static final int BURN=11, RELEASE=32;
+    private EscapeMotion(){}
+    private static double ease(double t){
+        t=Math.max(0,Math.min(1,t));
+        return t*t*(3-2*t);
+    }
+    public static double vertical(int tick,double last){
+        if(tick<=5)return .28+1.84*ease(tick/5d);
+        if(tick<=BURN)return last*.982;
+        return Math.max(-2.8,last*.973-.084);
+    }
+    public static double drag(int tick){return tick<6?.976:tick<18?.917:.885;}
+    public static float pitch(double age,float initial){
+        return (float)(initial*(1-ease(age/12))-13*ease(age/7)*(1-ease((age-10)/14))
+            +4*ease((age-21)/10));
+    }
+    public static float bank(double age,float initial){
+        return (float)(initial*(1-ease(age/13))+4*Math.sin(age*.31)*ease(age/6)*(1-ease((age-13)/16)));
+    }
+    public static double impulse(double age){
+        return ease(age/3)*(1-ease((age-6)/10));
+    }
+}

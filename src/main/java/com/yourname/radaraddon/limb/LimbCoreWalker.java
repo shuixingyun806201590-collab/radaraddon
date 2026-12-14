@@ -40,7 +40,37 @@ public final class LimbCoreWalker {
 	private int[] joints = new int[0];
 	boolean unsupported;
 	private long retryAt;
-	private long nextSlipReport;
+	private long nextSlipReport, nextStepSound;
+
+	// A group landing in the same stride makes one impact at a real support point.
+	private void footfall(ServerLevel level, CoreState s, CoreTargets tg, CoreHull hull) {
+		if (last==null || last.foot.length!=tg.foot.length || level.getGameTime()<nextStepSound
+				|| (tg.mode!=CoreTargets.NORMAL && tg.mode!=CoreTargets.LAND)) return;
+		double speed=Math.hypot(s.v[0],s.v[2]);
+		boolean landing=tg.mode==CoreTargets.LAND || last.mode==CoreTargets.AIR;
+		if (!landing && speed<0.7 && Math.abs(s.w[1])<0.25) return;
+		for (int i=0;i<tg.foot.length;i++) {
+			if (tg.foot[i]!=CoreTargets.FOOT_PLANTED || last.foot[i]==CoreTargets.FOOT_PLANTED
+					|| last.foot[i]==CoreTargets.FOOT_LOST || tg.anchor[i]==null
+					|| tg.normal!=null && tg.normal[i]!=null && tg.normal[i][1]<0.75) continue;
+			double[] at=tg.anchor[i];
+			double y=at[1]-plan.legs[i].footR;
+			BlockPos floor=BlockPos.containing(at[0],y-0.05,at[2]);
+			if (!level.hasChunkAt(floor)) continue;
+			var state=level.getBlockState(floor);
+			if (state.isAir()) state=level.getBlockState(floor.below());
+			if (state.isAir()) continue;
+			double weight=Math.min(1,Math.max(0,(plan.legs[i].length-4)/10.0)+(1-hull.mobility));
+			double power=Math.min(1,0.18+0.48*weight+speed*0.035+(landing?0.4:0));
+			level.playSound(null,at[0],y,at[2],power>0.62 ? net.minecraft.sounds.SoundEvents.IRON_GOLEM_STEP
+					: net.minecraft.sounds.SoundEvents.STONE_STEP,net.minecraft.sounds.SoundSource.BLOCKS,
+					(float)(0.25+power*0.85),(float)(1.03-weight*0.4+level.random.nextFloat()*0.07));
+			if (power>0.42) level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+					net.minecraft.core.particles.ParticleTypes.BLOCK,state),at[0],y+0.08,at[2],(int)(power*9),0.32,0.07,0.32,0.055*power);
+			nextStepSound=level.getGameTime()+4;
+			break;
+		}
+	}
 	final LimbClimbAssist assist=new LimbClimbAssist();
 	private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
 	private int retries;
@@ -182,6 +212,7 @@ public final class LimbCoreWalker {
 		}
 		CoreTargets tg = plan.tick(t, s, cmd, ground, hull);
 		assist.tick(level,anchor,plan,s,ground,cmd);
+		if (cmd.manual && hull!=null) footfall(level,s,tg,hull);
 		if (hull!=null && tg.mode==CoreTargets.NORMAL && level.getGameTime()>=nextSlipReport) {
 			double miss=0;
 			for (CorePose pose:plan.poses) if (pose!=null) miss=Math.max(miss,pose.miss);

@@ -179,7 +179,7 @@ public class PhysDiagScreen extends Screen {
                 () -> false));
 
         addRenderableWidget(new RadarGuiTheme.StyledButton(
-                left + W - 72, top + 24, 64, 16, Component.literal("刷新"),
+                left + W - 37, top + 24, 31, 16, Component.literal("刷新"),
                 b -> {
                     RadarAddonNetwork.INSTANCE.sendToServer(
                             new PhysDiagActionPacket(PhysDiagActionPacket.Action.REFRESH, 0, ""));
@@ -187,8 +187,11 @@ public class PhysDiagScreen extends Screen {
                 }));
 
         addRenderableWidget(new RadarGuiTheme.StyledButton(
-                left + 282, top + 24, 48, 16, Component.literal("官方HUD"),
+                left + 318, top + 24, 29, 16, Component.literal("HUD"),
                 b -> toggleOfficialVsHud()));
+        addRenderableWidget(new RadarGuiTheme.StyledButton(
+                left + 349, top + 24, 32, 16, Component.literal("耗时"),
+                b -> { if(minecraft!=null && minecraft.player!=null) minecraft.player.connection.sendCommand("vsphys profile"); }));
 
         addRenderableWidget(new RadarGuiTheme.PrimaryButton(
                 left + W - 72, top + H - 24, 64, 16, Component.literal("退出"),

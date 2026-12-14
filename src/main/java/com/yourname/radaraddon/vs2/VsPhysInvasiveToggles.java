@@ -13,6 +13,7 @@ public final class VsPhysInvasiveToggles {
     private VsPhysInvasiveToggles() {}
 
     public static String allOff(MinecraftServer server) {
+        IslandControl.enable(false);
         PhysicsLoadGovernor.setExtremeMode(false);
         ShipQosManager.setAutoSleep(false);
         VSPhysicsSoftTuner.setEnabled(false);

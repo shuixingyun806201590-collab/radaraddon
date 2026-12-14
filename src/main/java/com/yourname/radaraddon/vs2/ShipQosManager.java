@@ -36,7 +36,8 @@ public final class ShipQosManager {
         CRITICAL_CALM,
         CLOSE_PAIR,
         INVALID,
-        MANUAL
+        MANUAL,
+        EXPERIMENT
     }
 
     /** 约 2 分钟（20 TPS）— 仅作 OK 负载下 PARKED 默认 */
@@ -261,6 +262,12 @@ public final class ShipQosManager {
     }
 
     /** A one-shot operator/benchmark request still checks motion, contacts and ownership. */
+    static boolean isolate(ServerLevel level,long id) {
+        Object ship=VsPhysics.loadedShipById(level,id);
+        return ship!=null && !IdleShipGate.contacts(VsPhysics.loadedShips(level)).contains(id)
+                && markFrozen(level,ship,id,FreezeReason.EXPERIMENT,true);
+    }
+
     private static int parkNow(ServerLevel level, FreezeReason reason) {
         if (!VsPhysics.isLiveLevel(level)) return 0;
         var loaded = VsPhysics.loadedShips(level);
@@ -869,6 +876,7 @@ public final class ShipQosManager {
      */
     public static boolean ensureAwakeForControl(long shipId) {
         if (shipId <= 0) return true;
+        IslandScheduler.cancel(shipId);
         IdleShipGate.activity(shipId);
         if (!mayClearStatic(shipId)) return false;
         boolean frozen = FROZEN.contains(shipId);

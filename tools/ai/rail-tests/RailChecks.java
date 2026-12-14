@@ -22,6 +22,7 @@ final class RailChecks {
     }
 
     public static void main(String[] args) throws Exception {
+        RailRepairCheck.main(new String[0]);
         File blocks = null;
         int only = -1;
         for (int i = 0; i < args.length; i++) {
@@ -190,7 +191,8 @@ final class RailChecks {
     static int HALF = 200;
 
     static void scene(CityChecks.Scene s, CityParams sp, CityPlan plan, CityStation st, RailParams rp, File blocks) throws Exception {
-        HALF = s.name.startsWith("mc-") ? 360 : 460;   // the terrain dumps reach 204: beyond, their edge goes on
+        // Keep the same distance outside the city as in the original 120-block town scene.
+        HALF = Math.max(s.name.startsWith("mc-") ? 360 : 460, sp.radius + (s.name.startsWith("mc-") ? 240 : 340));
         double ex = Math.cos(s.entry), ez = Math.sin(s.entry);
         // the road's way in: a straight line from the town's edge out along the entry (the campaign road arrives that way)
         List<int[]> road = new ArrayList<>();

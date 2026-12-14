@@ -41,7 +41,10 @@ public final class LimbTentacleOps {
 			return;
 		}
 		ServerLevel level = p.serverLevel();
-		BlockPos at = controlAt(p);
+		// A held input can arrive every other tick. Scan the authorized hull once.
+		BlockPos at = m.order==LimbTentacleWheel.GUIDE ? LimbSeat.authorized(p) : null;
+		if (at==null) at=controlAt(p);
+		if (m.order==LimbTentacleWheel.GUIDE && (at==null || at.asLong()!=m.block || m.aim<0 || m.aim>2)) return;
 		if (at == null) {
 			say(p, LimbTentacleWheel.refusal(false, 0.0, false, false, false, false, false));
 			return;
@@ -59,6 +62,27 @@ public final class LimbTentacleOps {
 		String far = LimbTentacleWheel.refusal(true, Double.isFinite(m.x + m.y + m.z) ? hit.distanceTo(p.getEyePosition()) : Double.NaN, false, false, false, false, false);
 		if (far != null) {
 			say(p, far);
+			return;
+		}
+		if (m.order==LimbTentacleWheel.GUIDE) {
+			// Retain one arm throughout the gesture. Never borrow a supporting grip or
+			// override the lead/follower spacing of a multi-arm lift.
+			LimbTentacle best=null;
+			double distance=Double.POSITIVE_INFINITY;
+			for (LimbBaseBlockEntity b:ts) {
+				LimbTentacle arm=b.tentacleControl();
+				if (arm==null) continue;
+				if (arm.guidedBy(p)) {
+					arm.guide(p,m.aim==0 ? null : hit);
+					return;
+				}
+				if (m.aim==0 || !arm.canGuide(p,m.aim==2)) continue;
+				Vec3 base=LimbTentacle.toWorld(ship,b.getBlockPos(),new double[]{0.5,0.5,0.5});
+				if (base==null || arm.reach()<=0) continue;
+				double d=base.distanceTo(hit)/arm.reach();
+				if (d<distance) { best=arm; distance=d; }
+			}
+			if (best!=null) best.guide(p,hit);
 			return;
 		}
 		// what the crosshair is on, as the server sees it

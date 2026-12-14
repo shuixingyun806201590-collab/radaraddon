@@ -13,6 +13,10 @@ public final class HingeFacesCheck {
             var art = LimbHingeArt.parse(kinds.getAsJsonObject(kind));
             int tested=0, skipped=0, rejected=0;
             var clip = new org.joml.Matrix4f().perspective(1.1f,1.7f,0.05f,512);
+            if (!LimbFaceRuns.perspective(clip)
+                    || LimbFaceRuns.perspective(new org.joml.Matrix4f().ortho(-1,1,-1,1,0.5f,1f))
+                    || LimbFaceRuns.perspective(new org.joml.Matrix4f().m23(Float.NaN)))
+                throw new AssertionError("projection gate");
             double[] body=new double[16];
             for (var qs : art.bodies) {
                 var runs=new LimbFaceRuns(qs);

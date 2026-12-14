@@ -2,24 +2,19 @@ package com.yourname.radaraddon.testflight.craft;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ai.ship.core.ShipCores;
-import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
 import com.yourname.radaraddon.campaign.CampaignBodies;
 import com.yourname.radaraddon.combat.ShipLostReason;
 import com.yourname.radaraddon.shipyard.ShipYardSavedData;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.VS2ShipOps;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import static com.yourname.radaraddon.testflight.craft.EjectionSystem.effects;
 
 /** Transient, by instance. Never chase a hull through unloading, recycling, dimension changes or a new pilot. */
 final class CrashFlight {
@@ -57,7 +52,7 @@ final class CrashFlight {
                 || VsPhysics.isStaticHeld(id) || VsPhysics.isStaticNow(ship)
                 || VsPhysics.testFlightActive(id) || VsPhysics.cruiseStepsPerSecond(ship)>=0)return false;
         for(var rider:level.players()){
-            if(rider.getVehicle()==null)continue;
+            if(rider.getVehicle()==null || rider.getVehicle() instanceof EscapeSeat)continue;
             if(VsPhysics.shipId(VsPhysics.seatedShip(rider))==id
                     || VsPhysics.shipId(VsPhysics.shipAt(level,rider.getVehicle().blockPosition()))==id)return false;
         }
@@ -81,12 +76,7 @@ final class CrashFlight {
         double kg=VsPhysics.inertiaMassOrNaN(ship);
         if(!Double.isFinite(kg) || !Double.isFinite(velocity.lengthSqr()))return false;
         if((age%10==0 || age==1) && !authorized())return false;
-        int count=Math.min(6,1+(int)(last.distanceTo(pos)/2));
-        for(int i=0;i<count;i++){
-            Vec3 at=pos.lerp(last,i/(double)count);
-            effects(level,at,MianbaosModernwarfareModParticleTypes.NEWTRAILSMOKEBLACK.get(),2,.65,.05);
-        }
-        if(age%3==0)effects(level,pos,ParticleTypes.FLAME,6,.85,.09);
+        FlightEffect.send(level,FlightEffect.FALL,last,pos);
         double floor=surface(pos);
         boolean descending=pos.y<=last.y+.15 || velocity.y<=0;
         last=pos;
@@ -94,10 +84,7 @@ final class CrashFlight {
             if(!safe() || !authorized() || ACTIVE.get(id)!=this)return false;
             Vec3 contact=new Vec3(pos.x,floor+.6,pos.z);
             if(VS2ShipOps.deleteShipConfirmed(level,ship,ShipLostReason.DISCARDED)){
-                level.playSound(null,contact.x,contact.y,contact.z,SoundEvents.GENERIC_EXPLODE,SoundSource.BLOCKS,5f,.72f);
-                effects(level,contact,ParticleTypes.EXPLOSION_EMITTER,1,0,0);
-                effects(level,contact,ParticleTypes.FLAME,65,2,.36);
-                effects(level,contact.add(0,1,0),MianbaosModernwarfareModParticleTypes.NEWTRAILSMOKEBLACK.get(),34,2.2,.23);
+                FlightEffect.send(level,FlightEffect.IMPACT,contact,contact);
             }else RadarAddonMod.LOGGER.warn("[CraftFly] crash cleanup refused for hull {}",id);
             return false;
         }

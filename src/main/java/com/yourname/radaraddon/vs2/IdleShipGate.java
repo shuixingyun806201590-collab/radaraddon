@@ -77,7 +77,7 @@ final class IdleShipGate {
                 + (warned ? " · 约束表读取异常，暂停新休眠" : "");
     }
 
-    private static Map<?, ?> constraints(ServerLevel level) {
+    static Map<?, ?> constraints(ServerLevel level) {
         try {
             Object world = VS2ShipOps.getShipObjectWorld(level);
             if (world == null) return null;
@@ -94,7 +94,7 @@ final class IdleShipGate {
         }
     }
 
-    private static boolean safe(ServerLevel level, Object ship, long id, Map<?, ?> attached) {
+    static boolean independent(ServerLevel level, Object ship, long id, Map<?, ?> attached) {
         if (attached == null || ship == null
                 || !VsPhysics.isShipInDimension(level, ship) || KinematicShipVelocity.has(id)
                 || VsPhysics.testFlightActive(id) || VsPhysics.cruiseStepsPerSecond(ship) >= 0
@@ -103,7 +103,11 @@ final class IdleShipGate {
                 || !ShipQosManager.mayClearStatic(id)) return false;
         Object constraints = attached.get(id);
         if (constraints != null && (!(constraints instanceof Collection<?> set) || !set.isEmpty())) return false;
-        if (!VsPhysics.stationaryForSleep(ship)) return false;
+        return true;
+    }
+
+    private static boolean safe(ServerLevel level, Object ship, long id, Map<?, ?> attached) {
+        if (!independent(level,ship,id,attached) || !VsPhysics.stationaryForSleep(ship)) return false;
         if (!com.yourname.radaraddon.vs2.facade.ForceBus.observeLegacyApplier(ship, id)) return false;
         Vec3 pos = VsPhysics.worldPos(ship);
         return pos != null && VsPhysics.worldBounds(ship) != null && !ShipQosManager.isOccupied(level, ship)
@@ -112,23 +116,27 @@ final class IdleShipGate {
 
     /** Swept bounds for approaching hulls. Sorting avoids an unconditional all-pairs check. */
     static Set<Long> contacts(List<Object> loaded) {
+        return contactCounts(loaded,true).keySet();
+    }
+
+    static Map<Long,Integer> contactCounts(List<Object> loaded,boolean swept) {
         var boxes = new ArrayList<Map.Entry<Long,AABB>>(loaded.size());
         for (Object ship : loaded) {
             var box = VsPhysics.worldBounds(ship);
             if (box == null) continue;
-            Vec3 velocity = VsPhysics.linearVelocity(ship);
-            boxes.add(Map.entry(VsPhysics.shipId(ship), box.expandTowards(velocity.scale(0.35)).inflate(0.5)));
+            if(swept) box=box.expandTowards(VsPhysics.linearVelocity(ship).scale(0.6));
+            boxes.add(Map.entry(VsPhysics.shipId(ship), box.inflate(0.5)));
         }
         boxes.sort(Comparator.comparingDouble(e -> e.getValue().minX));
-        var nearby = new HashSet<Long>();
+        var nearby = new HashMap<Long,Integer>();
         for (int i = 0; i < boxes.size(); i++) {
             var a = boxes.get(i);
             for (int j = i + 1; j < boxes.size(); j++) {
                 var b = boxes.get(j);
                 if (b.getValue().minX > a.getValue().maxX) break;
                 if (a.getValue().intersects(b.getValue())) {
-                    nearby.add(a.getKey());
-                    nearby.add(b.getKey());
+                    nearby.merge(a.getKey(),1,Integer::sum);
+                    nearby.merge(b.getKey(),1,Integer::sum);
                 }
             }
         }

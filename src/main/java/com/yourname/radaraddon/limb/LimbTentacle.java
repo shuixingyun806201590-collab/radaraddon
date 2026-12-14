@@ -127,6 +127,37 @@ public final class LimbTentacle {
 	private int task = TASK_NONE, stage, stageTicks;
 	@Nullable
 	private UUID heldId, driverId;
+	private UUID handUser;
+	private Vec3 handGoal;
+	private long handUntil;
+
+	boolean guidedBy(ServerPlayer p) { return p.getUUID().equals(handUser); }
+
+	boolean canGuide(ServerPlayer p, boolean carrying) {
+		if (handUser!=null || lead!=null || supporting!=null || passage!=null) return false;
+		if (!carrying) return task==TASK_NONE && mode==REST && heldId==null;
+		return p.getUUID().equals(driverId) && (task==TASK_HOLD || task==TASK_SHIPHOLD && lift && point==null);
+	}
+
+	void guide(ServerPlayer p, @Nullable Vec3 dest) {
+		if (dest==null) { endGuide(); return; }
+		if (handUser==null) { guided=null; stuck.reset(); }
+		handUser=p.getUUID();
+		handUntil=p.serverLevel().getGameTime()+LimbTentacleWheel.GUIDE_TIMEOUT;
+		handGoal=dest;
+	}
+
+	private void endGuide() {
+		handGoal=null;
+		handUser=null;
+		if (task==TASK_NONE) rest();
+	}
+
+	private Vec3 handPoint(Vec3 base) {
+		Vec3 delta=handGoal.subtract(base);
+		double cap=Math.max(0.25,reach*0.92);
+		return delta.lengthSqr()>cap*cap ? base.add(delta.normalize().scale(cap)) : handGoal;
+	}
 	@Nullable
 	private Vec3 point, top;
 	private double reach = Double.NaN;
@@ -228,6 +259,8 @@ public final class LimbTentacle {
 
 	/** Back to standing by (a held thing stays held: carried). */
 	public void rest() {
+		handGoal=null;
+		handUser=null;
 		lead = supporting = null;
 		spacing = null;
 		ik2.reset();
@@ -402,7 +435,7 @@ public final class LimbTentacle {
 
 	/** Busy with a target (grabbing, striking, putting down, holding a ship) - not free for a new one. */
 	public boolean busy() {
-		return task != TASK_NONE && task != TASK_HOLD || heldId != null;
+		return handUser!=null || task != TASK_NONE && task != TASK_HOLD || heldId != null;
 	}
 
 	/** What it holds: LimbTentacleWheel HOLD_NONE / HOLD_MOB / HOLD_SHIP. */
@@ -504,6 +537,8 @@ public final class LimbTentacle {
 
 
 	private void start(int t, @Nullable ServerPlayer driver) {
+		handGoal=null;
+		handUser=null;
 		guided=null;
 		passage=null;
 		lead = supporting = null;
@@ -601,6 +636,14 @@ public final class LimbTentacle {
 					java.util.Arrays.sort(hi);
 					passage.radius=0.44+hi[1]*0.5;
 				}
+			}
+		}
+		if (handGoal!=null) {
+			if (now>=handUntil || ship==null || mount==null || grip==null || task!=TASK_NONE && task!=TASK_HOLD && task!=TASK_SHIPHOLD) {
+				endGuide();
+			} else if (task==TASK_NONE) {
+				claw(true);
+				aim(pursue(handPoint(mount),0.88),null,SPEED);
 			}
 		}
 		runTask(level, be, ship, pos, f2);
@@ -1565,6 +1608,10 @@ public final class LimbTentacle {
 	@Nullable
 	private Vec3 carryPoint(ServerLevel level, @Nullable Object ship, BlockPos pos, int f2) {
 		double[] f = LimbKinematics.forward(f2);
+		if (handGoal!=null) {
+			Vec3 base=toWorld(ship,pos,new double[]{0.5,0.5,0.5});
+			if (base!=null) return handPoint(base);
+		}
 		double k = reach * 0.3, u = reach * 0.35;
 		return toWorld(ship, pos, new double[] {0.5 + f[0] * k, 0.5 + u, 0.5 + f[2] * k});
 	}

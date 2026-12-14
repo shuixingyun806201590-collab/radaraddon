@@ -74,6 +74,7 @@ public final class CampaignRailLines {
         long since;
         final java.util.Set<Long> blocked = new java.util.HashSet<>();
         int attempts;
+        long retryAt;
         final UUID owner;
         CampaignCityFarWork remote;
         CampaignCityFarWork access(ServerLevel level) {
@@ -135,6 +136,7 @@ public final class CampaignRailLines {
             for (Work w : WORK.values()) w.release(l);
             return;
         }
+        CampaignRailRepair.tick(l, cd, rd);
         if (budget == 96 && d.config.get("rail_blocks_tick") == 96 && l.getServer().getAverageTickTime() < 16) budget = 768;
         CampaignRailData.Line busy = null;                         // one line planned or run virtually at a time
         for (CampaignRailData.Line ln : rd.lines) {
@@ -143,6 +145,8 @@ public final class CampaignRailLines {
         }
         for (CampaignRailData.Line ln : rd.lines) {
             if (ln.state == CampaignRailData.BUILDING) {
+                Work previous = WORK.get(ln.id);
+                if (previous != null && previous.retryAt > l.getGameTime()) continue;
                 build(l, rd, ln, budget);
                 return;
             }
@@ -155,7 +159,7 @@ public final class CampaignRailLines {
     }
 
     /** Both towns stand (built) where the line was planned, their stations' ends as they were. */
-    private static boolean current(CampaignCityData cd, CampaignRailData rd, CampaignRailData.Line ln) {
+    static boolean current(CampaignCityData cd, CampaignRailData rd, CampaignRailData.Line ln) {
         if (ln.a < 0 || ln.b < 0 || ln.a >= CampaignCityData.SLOTS || ln.b >= CampaignCityData.SLOTS) return false;
         if (cd.state[ln.a] != CampaignCityData.BUILT || cd.state[ln.b] != CampaignCityData.BUILT) return false;
         CampaignRailData.Station sa = rd.station(ln.a, cd.x[ln.a], cd.z[ln.a]), sb = rd.station(ln.b, cd.x[ln.b], cd.z[ln.b]);
@@ -413,11 +417,21 @@ public final class CampaignRailLines {
                 for (; list != null && w.in < list.length - 1; w.in++) {
                     if (looked++ >= VERIFY_PER_TICK || (looked & 63) == 0 && System.nanoTime() - t0 > TICK_NANOS) return;   // on next tick
                     int i = list[1 + w.in], x = cw.ox[i], y = cw.oy[i], z = cw.oz[i];
-                    if (ground.classify(x, y, z) != RoadGroundProbe.KEEP) continue;
+                    boolean keep = ground.classify(x,y,z) == RoadGroundProbe.KEEP;
+                    String name = cw.plan.palette.get(cw.oid[i]);
+                    if (!keep && !name.startsWith(CityStation.TRACK_BLOCK+"[")) continue;
                     pos.set(x, y, z);
-                    net.minecraft.world.level.block.state.BlockState cur = l.getBlockState(pos);
-                    if (cur == CampaignCityBuild.state(cw.plan.palette.get(cw.oid[i]))) continue;   // already as planned (the town's own track at its station's end)
-                    if (!CampaignRoads.placedByRoads(l, pos, cur)) w.blockedSome |= w.blocked.add(CityPlan.cell(x, z));
+                    var cur = l.getBlockState(pos);
+                    var target = CampaignCityBuild.state(name);
+                    if (cur == target) continue;   // already as planned (the town's own track at its station's end)
+                    if (CampaignRailBlocks.track(cur) && CampaignRailBlocks.track(target)) {
+                        int axis=CampaignRailBlocks.axes(target);
+                        if (!keep && cur.getBlock()==target.getBlock() && axis!=0 && (CampaignRailBlocks.axes(CampaignRailBlocks.merge(cur,target)) & axis)==axis) continue;
+                        // Three axes in one block or an incompatible material cannot make a Create crossing.
+                        w.blockedSome |= w.blocked.add(CityPlan.cell(x,z));
+                        continue;
+                    }
+                    if (keep && !CampaignRoads.placedByRoads(l, pos, cur)) w.blockedSome |= w.blocked.add(CityPlan.cell(x, z));
                 }
             }
             w.release(l);
@@ -526,8 +540,22 @@ public final class CampaignRailLines {
         int left = cw.plan.railCurves.size() - cw.curvesDone.size();
         if (left > 0 && ln.done.size() >= cw.byChunk.size())
             left = w.access(l).curves(l,cw,ln.done,true);
+        if (cw.pendingCurve >= 0) {
+            double[] curve = cw.plan.railCurves.get(cw.pendingCurve);
+            cw.pendingCurve = -1;
+            w.release(l);
+            w.retryAt = now + 200;
+            String reason = "待接轨 " + net.minecraft.core.BlockPos.containing(curve[0],curve[1],curve[2])
+                    + " → " + net.minecraft.core.BlockPos.containing(curve[3],curve[4],curve[5]);
+            if (!reason.equals(ln.why)) {
+                ln.why = reason;
+                rd.setDirty();
+                RadarAddonMod.LOGGER.warn("Campaign rails: line {} {}", ln.id, reason);
+            }
+        }
         if (ln.done.size() >= cw.byChunk.size() && left == 0) {
             w.release(l);
+            ln.why = "";
             ln.state = CampaignRailData.BUILT;
             rd.setDirty();
             WORK.remove(ln.id);
@@ -617,6 +645,7 @@ public final class CampaignRailLines {
 
     @SubscribeEvent
     public static void stopped(ServerStoppedEvent e) {
+        CampaignRailRepair.clear();
         WORK.clear(); JOURNALS.clear(); NO_STATION.clear();
         if (STATION_JOB != null) STATION_JOB.cancel(true);
         STATION_JOB = null; STATION_FOR = -1;

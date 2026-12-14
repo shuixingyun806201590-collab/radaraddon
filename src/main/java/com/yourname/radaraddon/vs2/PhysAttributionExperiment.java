@@ -1,175 +1,106 @@
 package com.yourname.radaraddon.vs2;
 
+import java.util.*;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-
-/**
- * 自动归因：冻结嫌疑船前后对比 PhysTPS，推理该船是否拖物理。
- * 不删船；实验结束可自动解冻（未确认有罪时）。
- * <p>
- * 自动队列优先级：HOT / 最热岛船 / CLOSE / 高嫌疑分 / 施力密集。
- */
+/** Explicit A/B/A diagnostic in a test world. The governor never starts this experiment. */
 public final class PhysAttributionExperiment {
-
-    public enum Phase { IDLE, BASELINE, FROZEN, DONE }
-
-    private static volatile Phase phase = Phase.IDLE;
-    private static volatile long targetShipId;
-    private static volatile double tpsBefore = -1;
-    private static volatile double tpsAfter = -1;
-    private static volatile int waitLeft;
-    private static volatile String conclusion = "";
-    private static volatile boolean autoMode;
-    private static volatile int autoTried;
-    private static final int WAIT_TICKS = 40; // ~2s; diag tick every 5 game ticks
-    private static final int MAX_AUTO = 4;
-    private static volatile boolean wasFrozenBefore;
-    private static final java.util.Set<Long> TRIED = new java.util.HashSet<>();
-
+    public enum Phase { IDLE, BASELINE, FROZEN, RECOVERY, DONE }
+    private static volatile Phase phase=Phase.IDLE;
+    private static volatile long id;
+    private static volatile String result="";
+    private static ServerLevel owner;
+    private static int started;
+    private static boolean auto;
+    private static final Deque<Long> pending=new ArrayDeque<>();
+    private static final List<Double> work=new ArrayList<>(), rates=new ArrayList<>();
+    private static double before=-1,after=-1,baseWork,isolatedWork;
     private PhysAttributionExperiment() {}
-
-    public static Phase phase() { return phase; }
-    public static long targetShipId() { return targetShipId; }
-    public static double tpsBefore() { return tpsBefore; }
-    public static double tpsAfter() { return tpsAfter; }
-    public static String conclusion() { return conclusion == null ? "" : conclusion; }
-    public static boolean autoMode() { return autoMode; }
-
-    public static synchronized void clear(ServerLevel level) {
-        if (phase == Phase.FROZEN && targetShipId > 0 && !wasFrozenBefore) {
-            ShipQosManager.unfreezeShip(level, targetShipId);
-        }
-        phase = Phase.IDLE;
-        targetShipId = 0;
-        tpsBefore = tpsAfter = -1;
-        waitLeft = 0;
-        conclusion = "";
-        autoMode = false;
-        autoTried = 0;
-        wasFrozenBefore = false;
-        TRIED.clear();
+    public static Phase phase(){return phase;}
+    public static long targetShipId(){return id;}
+    public static double tpsBefore(){return before;}
+    public static double tpsAfter(){return after;}
+    public static String conclusion(){return result;}
+    public static boolean autoMode(){return auto;}
+    static boolean busy(){return phase==Phase.BASELINE || phase==Phase.FROZEN || phase==Phase.RECOVERY;}
+    private static boolean allowed(ServerLevel level) {
+        return level!=null && Boolean.getBoolean("radaraddon.vsTestWorld")
+                && level.getServer().getPlayerCount()<=1 && !ShipQosManager.isAutoSleep()
+                && !PhysScoreRunner.busy() && !VSPhysicsSoftTuner.isEnabled() && !PhysicsLoadGovernor.isExtremeMode();
     }
-
-    public static synchronized boolean start(ServerLevel level, long shipId, boolean auto) {
-        if (shipId <= 0) return false;
-        if (phase != Phase.IDLE && phase != Phase.DONE) {
-            clear(level);
-        }
-        Object ship = VS2ReflectionHelper.getShipById(level, shipId);
-        if (ship == null) {
-            conclusion = "找不到船 #" + shipId;
-            phase = Phase.DONE;
-            return false;
-        }
-        autoMode = auto;
-        targetShipId = shipId;
-        TRIED.add(shipId);
-        tpsBefore = tpsAfter = -1;
-        wasFrozenBefore = ShipQosManager.isFrozen(shipId);
-        waitLeft = WAIT_TICKS;
-        phase = Phase.BASELINE;
-        conclusion = "采样基线 PhysTPS 中… 目标 #" + shipId;
+    private static boolean owns() { return ShipQosManager.reason(id)==ShipQosManager.FreezeReason.EXPERIMENT; }
+    private static boolean release() {
+        if (!owns()) return true;
+        ShipQosManager.unfreezeShip(owner,id);
+        return !owns();
+    }
+    public static void clear(ServerLevel level){
+        if(!release()) { result="释放失败，正在重试"; return; }
+        pending.clear(); auto=false; owner=null; id=0; before=after=-1; phase=Phase.IDLE; result="";
+    }
+    private static void next(Phase p) {
+        started=owner.getServer().getTickCount(); phase=p;
+        work.clear(); rates.clear();
+    }
+    private static boolean begin(ServerLevel level,long candidate) {
+        if(candidate<=0 || !IdleShipGate.eligibleNow(level,candidate)
+                || IdleShipGate.contacts(VsPhysics.loadedShips(level)).contains(candidate)) return false;
+        id=candidate; owner=level; before=after=-1;
+        next(Phase.BASELINE); result="隔离对照 #"+id+" · 正在采集基线"; return true;
+    }
+    public static boolean start(ServerLevel level,long candidate,boolean automatic) {
+        if(busy()) return false;
+        clear(level);
+        if(!allowed(level)) { result="仅独立测试存档可用，须启用 radaraddon.vsTestWorld 并关闭休眠及其他调档"; return false; }
+        if(!begin(level,candidate)) { result="结构未加载、正在运动或受保护"; return false; }
         return true;
     }
-
-    /** 智能自动归因：按加权队列试嫌疑船 */
-    public static synchronized boolean startAuto(ServerLevel level) {
-        autoTried = 0;
-        TRIED.clear();
-        return startNextAuto(level);
+    public static boolean startAuto(ServerLevel level) {
+        if(busy()) return false;
+        clear(level);
+        if(!allowed(level)) { result="仅独立测试存档可用，须启用 radaraddon.vsTestWorld 并关闭休眠及其他调档";return false; }
+        for(var row:PhysicsTelemetry.snapshot(level).topSuspects())
+            if(!row.frozen() && pending.size()<4) pending.add(row.id());
+        while(!pending.isEmpty()) if(begin(level,pending.remove())) {auto=true;return true;}
+        result="没有可安全隔离的结构";return false;
     }
-
-    private static boolean startNextAuto(ServerLevel level) {
-        var snap = PhysicsTelemetry.snapshot(level);
-        long hotIslandShip = snap.hottestIslandShipId();
-        List<PhysicsTelemetryShipSample> ranked = new ArrayList<>();
-        for (var s : snap.topSuspects()) {
-            if (s.frozen() || TRIED.contains(s.id())) continue;
-            // 有人在开的 ACTIVE 船降权但仍可测（放队列后部）
-            ranked.add(s);
-        }
-        ranked.sort(Comparator.comparingDouble((PhysicsTelemetryShipSample s) ->
-                attribPriority(s, hotIslandShip)).reversed());
-
-        if (!ranked.isEmpty()) {
-            autoTried++;
-            var pick = ranked.get(0);
-            boolean ok = start(level, pick.id(), true);
-            if (ok) {
-                conclusion = String.format("智能归因队列：试 #%d（%s）…",
-                        pick.id(), pick.riskTag());
-            }
-            return ok;
-        }
-        phase = Phase.DONE;
-        conclusion = "自动归因：没有可测的活跃嫌疑船";
-        return false;
+    private static double median(List<Double> v) { v.sort(Double::compare);return v.get(v.size()/2); }
+    private static void end(String text) {
+        result=text;
+        if(!release()) { result="释放失败，正在重试";return; }
+        phase=Phase.DONE; owner=null;auto=false;pending.clear();
     }
-
-    /** 越高越优先测 */
-    static double attribPriority(PhysicsTelemetryShipSample s, long hotIslandShip) {
-        double p = s.suspectScore();
-        if (s.inducerHot()) p += 1000;
-        if (hotIslandShip > 0 && s.id() == hotIslandShip) p += 300;
-        if (s.islandHot()) p += 250;
-        if (s.closePair() || s.closeWith() > 0) p += 150;
-        p += (s.forceHits() + s.torqueHits()) * 3.0;
-        p += Math.min(80, s.forceMag() / 100000.0);
-        p += s.risk().ordinal() * 200.0;
-        if ("ACTIVE".equals(s.life())) p -= 400; // 有人开船：后测
-        if ("FAR".equals(s.life()) || "PARKED".equals(s.life())) p += 80;
-        return p;
-    }
-
-    public static synchronized void tick(ServerLevel level) {
-        if (phase == Phase.IDLE || phase == Phase.DONE) return;
-        double tps = PhysicsLoadGovernor.lastPhysTps();
-        if (waitLeft > 0) {
-            waitLeft -= 5; // diag tick every 5 game ticks
-            return;
+    static void tick(MinecraftServer server) {
+        if(!busy()) return;
+        if(!allowed(owner) || owner.getServer()!=server || server.getLevel(owner.dimension())!=owner
+                || VsPhysics.loadedShipById(owner,id)==null || (phase==Phase.FROZEN && !owns())) {
+            end("隔离中断，环境改变或目标已唤醒"); return;
         }
-        if (phase == Phase.BASELINE) {
-            tpsBefore = tps;
-            if (!wasFrozenBefore) {
-                ShipQosManager.freezeShip(level, targetShipId);
-            }
-            waitLeft = WAIT_TICKS;
-            phase = Phase.FROZEN;
-            conclusion = String.format("基线 PhysTPS=%.1f，已冻结 #%d，复测中…", tpsBefore, targetShipId);
-            return;
+        int elapsed=server.getTickCount()-started;
+        if(elapsed<20)return;
+        var p=VS2ReflectionHelper.samplePipeline(server);
+        int frames=PhysicsIslandTelemetry.frames();
+        if(frames>0 && p.running() && p.tps()>0) {
+            rates.add(p.tps());
+            work.add(PhysicsIslandTelemetry.peek().islandStepNsTotal()/1e6/frames);
         }
-        if (phase == Phase.FROZEN) {
-            tpsAfter = tps;
-            double delta = (tpsAfter >= 0 && tpsBefore >= 0) ? (tpsAfter - tpsBefore) : 0;
-            // 结合岛耗时：冻后若最热岛消失/总岛耗时明显下降，也算有罪
-            var isle = PhysicsIslandTelemetry.peek();
-            boolean islandDrop = isle.islandStepNsMax() > 0
-                    && isle.hottestIslandShipId() != targetShipId
-                    && delta >= 1.0;
-            boolean guilty = delta >= 2.5
-                    || (tpsBefore >= 0 && tpsBefore < 45 && tpsAfter >= tpsBefore + 1.5)
-                    || islandDrop && delta >= 1.5;
-            if (guilty) {
-                conclusion = String.format(
-                        "§a归因：#%d 高嫌疑 — 冻结后 PhysTPS %.1f → %.1f (Δ%+.1f)。建议保持冻结或智诊处理。",
-                        targetShipId, tpsBefore, tpsAfter, delta);
-                phase = Phase.DONE;
-            } else {
-                conclusion = String.format(
-                        "§e归因：#%d 证据不足 — 冻结后 PhysTPS %.1f → %.1f (Δ%+.1f)。",
-                        targetShipId, tpsBefore, tpsAfter, delta);
-                if (!wasFrozenBefore) {
-                    ShipQosManager.unfreezeShip(level, targetShipId);
-                }
-                if (autoMode && autoTried < MAX_AUTO) {
-                    phase = Phase.IDLE;
-                    if (startNextAuto(level)) return;
-                }
-                phase = Phase.DONE;
-            }
+        if(elapsed<80)return;
+        if(rates.size()<8) { end("有效样本不足，已停止对照");return; }
+        double ms=median(work), tps=median(rates);
+        if(phase==Phase.BASELINE) {
+            baseWork=ms;before=tps;
+            if(!ShipQosManager.isolate(owner,id)) { end("目标已不满足隔离条件");return; }
+            next(Phase.FROZEN);result="隔离对照 #"+id+" · 暂时静态";
+        } else if(phase==Phase.FROZEN) {
+            isolatedWork=ms;after=tps;
+            if(!release()) { end("释放失败");return; }
+            next(Phase.RECOVERY);result="隔离对照 #"+id+" · 恢复复测";
+        } else {
+            String text=String.format(Locale.ROOT,"#%d 全岛 ms/世界步 %.3f→%.3f→%.3f · PhysTPS %.1f→%.1f→%.1f · 仅对照",id,baseWork,isolatedWork,ms,before,after,tps);
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[vsphys] {}",text);
+            if(auto) while(!pending.isEmpty()) if(begin(owner,pending.remove())) return;
+            end(text);
         }
     }
 }

@@ -4,6 +4,11 @@ import java.util.List;
 
 /** One plane per box face, including all bevel and tiled quads emitted by LimbHingeMesh.face. */
 final class LimbFaceRuns {
+    static boolean perspective(org.joml.Matrix4f projection) {
+        // JOML indexes column first. m32 holds the near/far depth term.
+        return Math.abs(projection.m23()+1f)<1e-5f && Math.abs(projection.m33())<1e-5f;
+    }
+
     final int[] end;
     private final double[] plane;
     private final double safeRadius2;

@@ -290,6 +290,17 @@ public final class VsPhysics {
       ServerLevel yard = ship == null ? null : VS2ReflectionHelper.getShipyardLevel(ship);
       return yard != null ? yard : fallback;
    }
+   static int budgetForMotion(Object ship, double distance, int pressure) {
+      try {
+         Method v = ReflectCache.publicMethod(ship.getClass(), "getVelocity");
+         Method w = ReflectCache.publicMethod(ship.getClass(), "getOmega");
+         if (v != null && w != null && v.invoke(ship) instanceof org.joml.Vector3dc velocity
+               && w.invoke(ship) instanceof org.joml.Vector3dc omega)
+            return IslandScheduler.tier(distance,velocity.length(),omega.length(),pressure);
+      } catch (ReflectiveOperationException | RuntimeException ignored) {}
+      return 0;
+   }
+
    /** Sleep requires both actual readings. A compatibility fallback of ZERO is not evidence of rest. */
    static boolean stationaryForSleep(Object ship) {
       try {

@@ -20,7 +20,8 @@ public final class ParachuteClientSetup {
 
 	@SubscribeEvent
 	public static void renderers(EntityRenderersEvent.RegisterRenderers e) {
-		e.registerEntityRenderer(ParachuteRegistry.PARACHUTE.get(), ParachuteRenderer::new);
+		e.registerEntityRenderer(ParachuteRegistry.ESCAPE_SEAT.get(), com.yourname.radaraddon.testflight.craft.client.EscapeSeatRenderer::new);
+        e.registerEntityRenderer(ParachuteRegistry.PARACHUTE.get(), ParachuteRenderer::new);
 		e.registerEntityRenderer(ParachuteRegistry.AIRDROP.get(), AirdropCrateRenderer::new);
 		e.registerEntityRenderer(ParachuteRegistry.RETRO_CANOPY.get(), RetroCanopyRenderer::new);
 		e.registerEntityRenderer(ParachuteRegistry.DRAG_CANOPY.get(), DragCanopyRenderer::new);

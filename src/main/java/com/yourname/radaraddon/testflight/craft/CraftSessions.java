@@ -183,7 +183,7 @@ public final class CraftSessions {
         try {if(!s.bus.isRemoved())CraftController.neutral(s.bus);}catch(ReflectiveOperationException|RuntimeException e){RadarAddonMod.LOGGER.warn("[CraftFly] neutral handback failed",e);}
         CraftHooks.BUSES.remove(s.bus,s);CraftHooks.COMPUTERS.remove(s.component,s);
     }
-    public static void shutdown(){for(CraftLease s:ACTIVE.values())release(s);ACTIVE.clear();pending.clear();GRACE.clear();EjectionSystem.clear();server=null;}
+    public static void shutdown(){for(CraftLease s:ACTIVE.values())release(s);ACTIVE.clear();pending.clear();GRACE.clear();CrashFlight.clear();server=null;}
     private static boolean riding(ServerPlayer p,CraftLease s) {
         return p!=null && p.isAlive() && !p.isSpectator() && (s.automaticSeat || p.hasPermissions(2)) && p.getVehicle()!=null
             && p.getVehicle().getUUID().equals(s.seat) && (s.bus==null || p.level()==s.bus.getLevel() && !s.bus.isRemoved())
@@ -262,7 +262,7 @@ public final class CraftSessions {
     }
     public static void tick(MinecraftServer current) {
         if(server!=null && server!=current){shutdown();return;}
-        EjectionSystem.tick(current);
+        CrashFlight.tick();
         if(!pending.isEmpty()){
             var boarding=new LinkedHashMap<>(pending);
             pending.clear();

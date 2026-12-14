@@ -32,6 +32,18 @@ public final class PhysicsDiagCommands {
 
     private PhysicsDiagCommands() {}
 
+    private static int lod(CommandSourceStack source,Boolean value) {
+        if (value!=null) IslandControl.enable(value);
+        source.sendSuccess(()->Component.literal(IslandControl.status()),false);
+        return 1;
+    }
+
+    private static int isolate(CommandSourceStack source,long id) {
+        boolean ok=PhysAttributionExperiment.start(source.getLevel(),id,false);
+        source.sendSuccess(()->Component.literal(PhysAttributionExperiment.conclusion()),false);
+        return ok?1:0;
+    }
+
     private static int idle(CommandSourceStack src, Boolean value) {
         if (value != null) ShipQosManager.setAutoSleep(value);
         if (Boolean.FALSE.equals(value)) IdleShipGate.releaseDisabled();
@@ -88,7 +100,7 @@ public final class PhysicsDiagCommands {
     }
 
     private static void changed(Object world, net.minecraft.core.BlockPos pos) {
-        if (world instanceof ServerLevel level && IdleShipGate.tracking() && VsPhysics.isLiveLevel(level)
+        if (world instanceof ServerLevel level && (IdleShipGate.tracking() || IslandControl.enabled()) && VsPhysics.isLiveLevel(level)
                 && VsPhysics.isShipyardBlock(level, pos)) VsPhysics.wake(VsPhysics.shipAt(level, pos));
     }
 
@@ -111,7 +123,7 @@ public final class PhysicsDiagCommands {
     public static void onMount(net.minecraftforge.event.entity.EntityMountEvent event) {
         var seat = event.getEntityBeingMounted();
         if (event.isMounting() && seat != null && seat.level() instanceof ServerLevel level
-                && IdleShipGate.tracking() && VsPhysics.isLiveLevel(level)) {
+                && (IdleShipGate.tracking() || IslandControl.enabled()) && VsPhysics.isLiveLevel(level)) {
             VsPhysics.wake(VsPhysics.entityShip(seat));
             changed(level, seat.blockPosition());
         }
@@ -127,10 +139,21 @@ public final class PhysicsDiagCommands {
         ShipQosManager.drainPendingControlWakes();
         if (VS2ReflectionHelper.isVS2Present()) {
             if (tc % 5 == 0) {
+                boolean profiling=IslandProfiler.active(tc);
+                if (profiling!=ShipCostMeter.enabled()) ShipCostMeter.configure(profiling);
                 boolean detail = heavyDiagEnabled || scoreBusy || tc < islandUntil;
                 if (tc >= islandUntil && !islandPages.isEmpty()) islandPages.clear();
-                PhysicsIslandTelemetry.configure(detail || ShipQosManager.isAutoSleep(), detail);
+                PhysicsIslandTelemetry.configure(detail || profiling || IslandControl.enabled() || ShipQosManager.isAutoSleep(), detail);
                 PhysicsIslandTelemetry.publish();
+                try {
+                    PhysAttributionExperiment.tick(event.getServer());
+                    IslandControl.tick(event.getServer());
+                    IslandProfiler.sample(event.getServer(),tc);
+                } catch (RuntimeException failure) {
+                    PhysAttributionExperiment.clear(event.getServer().overworld());
+                    IslandProfiler.clear();
+                    RadarAddonMod.LOGGER.error("[vsphys] reset profile and island schedule",failure);
+                }
             }
             IdleShipGate.tick(event.getServer());
         }
@@ -173,7 +196,6 @@ public final class PhysicsDiagCommands {
         for (ServerLevel level : event.getServer().getAllLevels()) {
             PhysicsTelemetry.tick(level);
             TaovControlLoadGovernor.tick(level);
-            PhysAttributionExperiment.tick(level);
             try {
                 PhysBenchExperiment.tick(level);
             } catch (Throwable t) {
@@ -196,6 +218,7 @@ public final class PhysicsDiagCommands {
 
     @SubscribeEvent
     public static void onStart(ServerStartingEvent event) {
+        IslandProfiler.clear();
         IdleShipGate.clear();
         islandUntil = 0;
         islandPages.clear();
@@ -222,10 +245,13 @@ public final class PhysicsDiagCommands {
         } catch (Throwable t) {
             RadarAddonMod.LOGGER.warn("[vsphys] releaseOwnFreezes failed", t);
         }
+        PhysAttributionExperiment.clear(event.getServer().overworld());
+        IslandProfiler.clear();
         PhysicsIslandTelemetry.configure(false, false);
         islandPages.clear();
         VsPhysics.releaseAllStaticHolds();
         ShipQosManager.clearPendingControlWakes();
+        ShipForceLedger.endSession();
         try {
             com.yourname.radaraddon.debug.WorldTelemetry.stop();
         } catch (Throwable ignored) {
@@ -254,6 +280,32 @@ public final class PhysicsDiagCommands {
         event.getDispatcher().register(
                 Commands.literal("vsphys")
                         .requires(s -> s.hasPermission(3))
+                        .then(Commands.literal("profile")
+                                .executes(ctx -> IslandProfiler.open(ctx.getSource(),0,false))
+                                .then(Commands.literal("watch").executes(ctx -> IslandProfiler.open(ctx.getSource(),0,true)))
+                                .then(Commands.argument("ship",LongArgumentType.longArg(1)).executes(ctx ->
+                                        IslandProfiler.open(ctx.getSource(),LongArgumentType.getLong(ctx,"ship"),false))))
+                        .then(Commands.literal("locate").then(Commands.argument("ship",LongArgumentType.longArg(1)).executes(ctx -> {
+                            var p=ctx.getSource().getPlayerOrException();
+                            String err=VS2ShipOps.teleportPlayerToShip(p,LongArgumentType.getLong(ctx,"ship"),"",0,0,0);
+                            if(err!=null) ctx.getSource().sendFailure(Component.literal(err));
+                            return err==null?1:0;
+                        })))
+                        .then(Commands.literal("export").executes(ctx -> IslandProfiler.export(ctx.getSource())))
+                        .then(Commands.literal("lod")
+                                .executes(ctx -> lod(ctx.getSource(),null))
+                                .then(Commands.literal("on").executes(ctx -> lod(ctx.getSource(),true)))
+                                .then(Commands.literal("off").executes(ctx -> lod(ctx.getSource(),false))))
+                        .then(Commands.literal("isolate")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendSuccess(()->Component.literal(PhysAttributionExperiment.conclusion()),false);
+                                    return 1;
+                                })
+                                .then(Commands.literal("cancel").executes(ctx -> {
+                                    PhysAttributionExperiment.clear(ctx.getSource().getLevel());return 1;
+                                }))
+                                .then(Commands.argument("ship",LongArgumentType.longArg(1)).executes(ctx ->
+                                        isolate(ctx.getSource(),LongArgumentType.getLong(ctx,"ship")))))
                         .then(Commands.literal("idle")
                                 .executes(ctx -> idle(ctx.getSource(), null))
                                 .then(Commands.literal("on").executes(ctx -> idle(ctx.getSource(), true)))
