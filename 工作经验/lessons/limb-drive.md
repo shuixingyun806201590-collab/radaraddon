@@ -21,3 +21,6 @@ LimbCoreWalker 原来只记录丢腿，修复未重置。修复脚应从 READY �
 
 ## 2026-12-15 高速停步和跨关节伸缩
 支撑复核应和 CoreHull.reach + REACH_SLACK 一致。规划减速过早停止换步会在机身惯性滑动时丢光所有支点，用 check_brakes.py 复测，检查真实速度和目标是否分离。滑臂扫描不可命中第一组就返回，FK 用上游累计偏移，每组套筒用相邻偏移差。实机看 [limb-slip]，见 docs/ai/tasks/2026-12-15-limb-brake.md。
+
+## 2026-12-15 全向步行
+座位轴保持机身航向参考，运动向量驱动步频、预测和候选落脚。切换横移不要重算 setDirection。制动按真实纵横速度继续换步。按每组行程同步，套筒用本段，关节用上游累加。运行 tools/ai/limb/check_motion.py 检查实际位移和转角，见 docs/ai/tasks/2026-12-15-omni-walker.md。
