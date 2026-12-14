@@ -125,27 +125,27 @@ final class TechCatalogSeed {
         n("dev_wheel","轮式底盘","vehicle",List.of("ind_build"),12,8,180,0,NONE,
                 "dev_wheel_0","radaraddon:standard_wheel","工厂新增 4 项产品，点击配方查看完整目录。",4,23);
         r("dev_wheel_0","标准车轮","dev_wheel",sen(5, 2, 3),"radaraddon:standard_wheel",1,15);
-        r("dev_wheel_1","小型汽车轮胎（半径 0.7 格）","dev_wheel",sen(5, 2, 3),"radaraddon:car_tire_small",1,15);
-        r("dev_wheel_2","中型汽车轮胎（半径 1 格）","dev_wheel",sen(5, 2, 3),"radaraddon:car_tire_medium",1,15);
-        r("dev_wheel_3","大型汽车轮胎（半径 1.5 格）","dev_wheel",sen(5, 2, 3),"radaraddon:car_tire_large",1,15);
+        r("dev_wheel_1","小型汽车轮胎","dev_wheel",sen(5, 2, 3),"radaraddon:car_tire_small",1,15);
+        r("dev_wheel_2","中型汽车轮胎","dev_wheel",sen(5, 2, 3),"radaraddon:car_tire_medium",1,15);
+        r("dev_wheel_3","大型汽车轮胎","dev_wheel",sen(5, 2, 3),"radaraddon:car_tire_large",1,15);
         n("dev_track","履带底盘","vehicle",List.of("dev_wheel"),28,18,600,0,NONE,
                 "dev_track_0","radaraddon:track_big_idler","工厂新增 10 项产品，点击配方查看完整目录。",8,24);
-        r("dev_track_0","大诱导轮（放在重型履带排车头格前面 / 车尾格","dev_track",sen(10, 5, 4),"radaraddon:track_big_idler",1,60);
-        r("dev_track_1","大主动轮（放在重型履带排车头格前面 / 车尾格","dev_track",sen(10, 5, 4),"radaraddon:track_big_sprocket",1,60);
+        r("dev_track_0","大诱导轮","dev_track",sen(10, 5, 4),"radaraddon:track_big_idler",1,60);
+        r("dev_track_1","大主动轮","dev_track",sen(10, 5, 4),"radaraddon:track_big_sprocket",1,60);
         r("dev_track_2","重型履带","dev_track",sen(10, 5, 4),"radaraddon:track_heavy",1,60);
         r("dev_track_3","重型克里斯蒂悬挂履带","dev_track",sen(10, 5, 4),"radaraddon:track_heavy_christie",1,60);
         r("dev_track_4","重型交错负重轮履带","dev_track",sen(10, 5, 4),"radaraddon:track_heavy_interleave",1,60);
-        r("dev_track_5","大号交错负重轮履带（虎式，拿同一个方块点它加一","dev_track",sen(10, 5, 4),"radaraddon:track_heavy_interleave_big",1,60);
-        r("dev_track_6","重型 VVSS 履带（模块式，谢尔曼式蜗卷弹簧","dev_track",sen(10, 5, 4),"radaraddon:track_heavy_vvss",1,60);
-        r("dev_track_7","大号重型 VVSS 履带（模块式，4 格一组，","dev_track",sen(10, 5, 4),"radaraddon:track_heavy_vvss_big",1,60);
+        r("dev_track_5","大号交错负重轮履带","dev_track",sen(10, 5, 4),"radaraddon:track_heavy_interleave_big",1,60);
+        r("dev_track_6","重型 VVSS 履带","dev_track",sen(10, 5, 4),"radaraddon:track_heavy_vvss",1,60);
+        r("dev_track_7","大号重型 VVSS 履带","dev_track",sen(10, 5, 4),"radaraddon:track_heavy_vvss_big",1,60);
         r("dev_track_8","轻型履带","dev_track",sen(10, 5, 4),"radaraddon:track_light",1,60);
         r("dev_track_9","轻型克里斯蒂悬挂履带","dev_track",sen(10, 5, 4),"radaraddon:track_light_christie",1,60);
         n("dev_heavy","大型底盘","vehicle",List.of("dev_track"),56,36,1500,0,NONE,
                 "dev_heavy_0","radaraddon:track_giant_idler","工厂新增 4 项产品，点击配方查看完整目录。",12,25);
-        r("dev_heavy_0","巨型履带诱导轮（3×3×4）","dev_heavy",gold(16, 8, 3),"radaraddon:track_giant_idler",1,135);
-        r("dev_heavy_1","巨型履带负重轮（2×2×4，正上方要放悬挂）","dev_heavy",gold(16, 8, 3),"radaraddon:track_giant_road",1,135);
-        r("dev_heavy_2","巨型履带主动轮（3×3×4，轴线两头哪头都能接","dev_heavy",gold(16, 8, 3),"radaraddon:track_giant_sprocket",1,135);
-        r("dev_heavy_3","巨型履带悬挂（2×1×4，放在负重轮正上方）","dev_heavy",gold(16, 8, 3),"radaraddon:track_giant_suspension",1,135);
+        r("dev_heavy_0","巨型履带诱导轮","dev_heavy",gold(16, 8, 3),"radaraddon:track_giant_idler",1,135);
+        r("dev_heavy_1","巨型履带负重轮","dev_heavy",gold(16, 8, 3),"radaraddon:track_giant_road",1,135);
+        r("dev_heavy_2","巨型履带主动轮","dev_heavy",gold(16, 8, 3),"radaraddon:track_giant_sprocket",1,135);
+        r("dev_heavy_3","巨型履带悬挂","dev_heavy",gold(16, 8, 3),"radaraddon:track_giant_suspension",1,135);
         n("dev_landing","起落装置","vehicle",List.of("dev_wheel"),28,18,600,0,NONE,
                 "dev_landing_0","radaraddon:landing_gear_flat","工厂新增 9 项产品，点击配方查看完整目录。",8,26);
         r("dev_landing_0","半砖平收起落架","dev_landing",sen(10, 5, 4),"radaraddon:landing_gear_flat",1,60);
@@ -191,13 +191,13 @@ final class TechCatalogSeed {
         r("dev_deck_2","电磁弹射控制台","dev_deck",gold(16, 8, 3),"radaraddon:emals_controller",1,135);
         n("dev_quad","模块飞行器","vehicle",List.of("ind_tools"),56,36,1500,0,NONE,
                 "dev_quad_0","radaraddon:quad_modular_charge","工厂新增 7 项产品，点击配方查看完整目录。",12,31);
-        r("dev_quad_0","四联装模块化导弹 · 装药段","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_charge",1,135);
-        r("dev_quad_1","四联装模块化导弹 · 集束弹头","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_cluster",1,135);
-        r("dev_quad_2","四联装模块化导弹 · 发动机","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_engine",1,135);
-        r("dev_quad_3","四联装模块化导弹 · 拼接框","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_frame",1,135);
-        r("dev_quad_4","四联装模块化导弹 · 燃料段","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_fuel",1,135);
-        r("dev_quad_5","四联装模块化导弹 · GPS 制导段","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_gps",1,135);
-        r("dev_quad_6","四联装模块化导弹 · 高爆弹头","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_he",1,135);
+        r("dev_quad_0","四联装 · 装药段","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_charge",1,135);
+        r("dev_quad_1","四联装 · 集束弹头","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_cluster",1,135);
+        r("dev_quad_2","四联装 · 发动机","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_engine",1,135);
+        r("dev_quad_3","四联装 · 拼接框","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_frame",1,135);
+        r("dev_quad_4","四联装 · 燃料段","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_fuel",1,135);
+        r("dev_quad_5","四联装 · GPS 制导段","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_gps",1,135);
+        r("dev_quad_6","四联装 · 高爆弹头","dev_quad",gold(16, 8, 3),"radaraddon:quad_modular_he",1,135);
         n("dev_scan","机载扫描","radar",List.of("radar_airborne"),56,36,1500,0,NONE,
                 "dev_scan_0","radaraddon:sapfir_23","工厂新增 3 项产品，点击配方查看完整目录。",12,32);
         r("dev_scan_0","机载雷达","dev_scan",gold(16, 8, 3),"radaraddon:sapfir_23",1,135);
@@ -296,7 +296,7 @@ final class TechCatalogSeed {
                 "dev_rack_0","radaraddon:norden_bombsight","工厂新增 7 项产品，点击配方查看完整目录。",8,43);
         r("dev_rack_0","诺顿投弹瞄准器","dev_rack",sen(10, 5, 4),"radaraddon:norden_bombsight",1,60);
         r("dev_rack_1","航弹挂架","dev_rack",sen(10, 5, 4),"radaraddon:kg_bomb_rack",1,60);
-        r("dev_rack_2","大型六发弹舱（110/240/540/870K","dev_rack",sen(10, 5, 4),"radaraddon:kg110_bomb_bay",1,60);
+        r("dev_rack_2","大型六发弹舱","dev_rack",sen(10, 5, 4),"radaraddon:kg110_bomb_bay",1,60);
         r("dev_rack_3","110KG 航弹","dev_rack",sen(10, 5, 4),"radaraddon:kg110_bomb",1,60);
         r("dev_rack_4","240KG 航弹","dev_rack",sen(10, 5, 4),"radaraddon:kg240_bomb",1,60);
         r("dev_rack_5","540KG 航弹","dev_rack",sen(10, 5, 4),"radaraddon:kg540_bomb",1,60);

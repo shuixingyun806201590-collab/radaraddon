@@ -747,6 +747,8 @@ public class CompanyHallScreen extends Screen {
             String group=branchName(n.branch);
             if(!branches.contains(group)) branches.add(group);
         }
+        var order=List.of("工业","工具","载具","雷达","电子战","导弹","航弹","扩展");
+        branches.sort(java.util.Comparator.comparingInt(order::indexOf));
         var selected=tech.node(selectedNodeId);
         String next=selected==null ? "" : branchName(selected.branch);
         if(!next.equals(branch)) centerTree=true;
@@ -888,7 +890,11 @@ public class CompanyHallScreen extends Screen {
         if(n.questNeed>0) info+="   任务 "+n.quest+"/"+n.questNeed;
         label(g,info,x+6,bot+21,treeW()-10,DIM);
         label(g,pre==null ? "起始研究" : "前置  >  "+pre.name+"  ·  "+branchName(pre.branch),x+6,bot+33,treeW()-10,pre==null ? DIM : 0xffffd38c);
-        if(treeHFooter()>44) label(g,n.blurb,x+6,bot+46,treeW()-10,DIM);
+        if(treeHFooter()>44) {
+            int help=treeW()>470 ? 158 : 0;
+            label(g,n.blurb,x+6,bot+46,treeW()-10-help,DIM);
+            if(help>0) label(g,"拖动画布  /  滚轮缩放",end-help,bot+46,help-4,DIM);
+        }
         if(hover!=null) {
             var hn=tech.node(hover);
             var lines=new java.util.ArrayList<String>();
