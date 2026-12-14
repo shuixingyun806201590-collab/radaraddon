@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex combat-client 城市收尾 CampaignCityBuild、CampaignCityWork、CampaignCityData、CampaignCityFarWork，客户端 DH 上传与动态顶点。
+- Codex [城市收尾与上传](工作经验/lessons/city-tail.md) f9e71312768f 已覆盖海猴 752C458F，保留 f401fe4e3c8f。城0完工和帧率待验。
 - Codex [v53 街区与首都选址](工作经验/lessons/city53.md) c744e61bd2b3 已覆盖海猴 928E609B，保留 1cc953a29c2c，实机待验。
 - Codex [机械肢控制](工作经验/lessons/limb-drive.md) bc1ed1b2a91d 海猴 AB640C72，备份 9B9FCE0B，四腿起自动驾驶核心，VS 同步抓取与爬行待实机。
 - Codex 839aaa7ffeb2 合入大厅 b5dd8cab3，海猴已覆盖 3E9CDF31，旧包 2A71EB1E 已备份。反推伞 2km 远显（parachute=2 双端），IL76 重载进场/投放 100/75 m/s，伞具 127 项与运输机测试通过，待实机。
