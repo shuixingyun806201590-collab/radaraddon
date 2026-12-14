@@ -61,7 +61,7 @@ public final class LimbHingeRender {
 		Matrix4f pose = ms.last().pose();
 		Matrix3f normal = ms.last().normal();
 		boolean perspective = !com.yourname.radaraddon.client.ShaderPipelineCompat.shadowPass()
-				&& com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix().m32() < -0.99f;
+				&& LimbFaceRuns.perspective(com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix());
 		// A long arm may intersect the view while most individual links are outside.
 		Matrix4f clip = perspective && !com.yourname.radaraddon.client.ShaderPipelineCompat.packInUse()
 				? new Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix())

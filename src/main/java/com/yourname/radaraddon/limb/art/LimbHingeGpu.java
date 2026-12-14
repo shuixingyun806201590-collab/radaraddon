@@ -46,7 +46,8 @@ public final class LimbHingeGpu extends VertexBuffer {
                         && loaded.getUniform("OutsideLight")!=null) {
                     location=slot;
                     shader=loaded;
-                }
+                    RadarAddonMod.LOGGER.info("[Hinge] instance shader ready");
+                } else RadarAddonMod.LOGGER.warn("[Hinge] missing shader uniforms, using CPU vertices");
             });
         } catch(IOException | RuntimeException failure) {
             RadarAddonMod.LOGGER.warn("[Hinge] shader unavailable, using CPU vertices",failure);
