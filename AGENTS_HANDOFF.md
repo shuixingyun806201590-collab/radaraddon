@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex 步行机与触手二轮，limb、client/Limb*、CrewGunnerCam，运动、接触与交互。
+- Codex [步行机与触手](docs/ai/tasks/2026-12-15-claw-route.md) fd3bc361e 已部署海猴 D9AAA473，含 ce861937b 与工业暂隐。limb_drive=9，实机待验。
 - Codex [大厅、施工与关节](工作经验/lessons/hall-road.md) ce861937b8dc 覆盖海猴 075768D4，含 4898e36e6f50，实机待验。
 - Codex [工业暂隐](docs/ai/tasks/2026-12-15-hide-industry.md) 7eb565474a68 已封装 19740418，海猴运行中未覆盖，后续打包合入。
 - Codex 步行机 P1–P6 a4247094f，已随 4898e36e6f50 部署海猴，126 个类比对一致。四足 10 格墙沿停滞，详见 docs/ai/tasks/2026-12-14-limb-drive.md。
