@@ -422,21 +422,37 @@ public final class CitySiting {
             }
         int[] got = tryAll(t, p, px, pz, prefer, near, failed, s, 1, Integer.MAX_VALUE, ex);
         if (got != null || s.cancel) return got;
-        List<int[]> far = new ArrayList<>();
+        s.stage = 9;
+        s.done.set(0);
+        // Keep nearest sites without storing and sorting an entire mainland.
+        java.util.Comparator<int[]> byRange = java.util.Comparator.<int[]>comparingDouble(
+                q -> Math.hypot((double) q[0] - px, (double) q[1] - pz))
+                .thenComparingInt(q -> q[2]).thenComparingInt(q -> q[0]).thenComparingInt(q -> q[1]);
+        java.util.PriorityQueue<int[]> candidates = new java.util.PriorityQueue<>(ZONE_SCORED, byRange.reversed());
         for (int k = 0; k < zx.length; k++) {
             if (!usable[k] || only >= 0 && k != only) continue;
             double minX = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
             for (int i = 0; i < zx[k].length; i++) { minX = Math.min(minX, zx[k][i]); maxX = Math.max(maxX, zx[k][i]); minZ = Math.min(minZ, zz[k][i]); maxZ = Math.max(maxZ, zz[k][i]); }
-            for (double x = Math.ceil(minX / ZONE_GRID) * ZONE_GRID; x <= maxX; x += ZONE_GRID)
+            for (double x = Math.ceil(minX / ZONE_GRID) * ZONE_GRID; x <= maxX; x += ZONE_GRID) {
+                if (s.cancel) return null;
+                s.done.incrementAndGet();
                 for (double z = Math.ceil(minZ / ZONE_GRID) * ZONE_GRID; z <= maxZ; z += ZONE_GRID) {
+                    if (candidates.size() == ZONE_SCORED) {
+                        int[] last = candidates.peek();
+                        if (Math.hypot(x - px, z - pz) >= Math.hypot((double) last[0] - px, (double) last[1] - pz)) continue;
+                    }
                     if (!inside(zx[k], zz[k], x, z) || border(zx[k], zz[k], x, z) < CityParams.CAPITAL_RADIUS + BORDER) continue;
                     boolean clear = true;
                     for (double[] a : avoid.get(k)) if (Math.hypot(a[0] - x, a[1] - z) < a[2] + CityParams.CAPITAL_RADIUS) { clear = false; break; }
-                    if (clear) far.add(new int[]{(int) x, (int) z, k});
+                    if (clear) {
+                        if (candidates.size() == ZONE_SCORED) candidates.poll();
+                        candidates.add(new int[]{(int) x, (int) z, k});
+                    }
                 }
+            }
         }
-        far.sort(java.util.Comparator.comparingDouble(q -> Math.hypot(q[0] - px, q[1] - pz)));
-        if (far.size() > ZONE_SCORED) far = new ArrayList<>(far.subList(0, ZONE_SCORED));
+        List<int[]> far = new ArrayList<>(candidates);
+        far.sort(byRange);
         got = tryAll(t, p, px, pz, prefer, far, failed, s, 3, ZONE_TRIES, ex);
         if (got != null || s.cancel) return got;
         got = terraform(t, p, px, pz, prefer, near, failed, s, 5, ex);   // CITY-21 §11: no ground will do as it is: make it, round the player first

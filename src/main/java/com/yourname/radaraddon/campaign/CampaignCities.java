@@ -62,9 +62,14 @@ public final class CampaignCities {
         if (TOWN_JOB != null) { townStep(l, d, cd); return; }  // CITY-31: a player's town being looked for
         if (l.getGameTime() % SCORE_EVERY != 0) return;
         List<net.minecraft.server.level.ServerPlayer> players = new ArrayList<>();
-        for (net.minecraft.server.level.ServerPlayer pl : l.players()) if (!pl.isSpectator()) players.add(pl);
+        for (net.minecraft.server.level.ServerPlayer pl : l.players()) if (cityPlayer(pl)) players.add(pl);
         if (players.isEmpty()) return;
-        if (!CAPITAL_HELD && !capitalStands(l, cd)) { autoCapital(l, d, cd, players.get(0)); return; }
+        if (!CAPITAL_HELD && !capitalStands(l, cd)) {
+            if (l.getGameTime() >= retryAt) {
+                autoCapital(l, d, cd, players.get(misses % players.size()));
+                return;
+            }
+        }
         if (l.getGameTime() < TOWN_NEXT) return;
         if(d.zoneCount()==1 && (d.paused || !d.enabled || cd.freeSlot(0,perZone(d))<0 ||
                 !MainlandBudget.canSearch(l.getServer().getAverageTickTime())))return;
@@ -90,9 +95,22 @@ public final class CampaignCities {
         return false;
     }
 
+    static boolean cityPlayer(net.minecraft.server.level.ServerPlayer pl) {
+        return !pl.isSpectator() && pl.isAlive() && !(pl instanceof net.minecraftforge.common.util.FakePlayer)
+                && !pl.getClass().getName().equals("com.verr1.taov.unstable.blocks.AiBoundFakePlayer")
+                && pl.getServer() != null && pl.getServer().getPlayerList().getPlayer(pl.getUUID()) == pl;
+    }
+
+    private static long retryAt;
+    private static int misses;
+    private static void backoff(ServerLevel level) {
+        retryAt = level.getGameTime() + (1200L << Math.min(3, misses));
+        misses = Math.min(4, misses + 1);
+    }
+
     private static double nearestPlayer(ServerLevel l, double x, double z) {
         double best = Double.MAX_VALUE;
-        for (net.minecraft.server.level.ServerPlayer pl : l.players()) { var q = CampaignIntel.playerPos(pl); best = Math.min(best, Math.hypot(q.x - x, q.z - z)); }
+        for (net.minecraft.server.level.ServerPlayer pl : l.players()) { if (!cityPlayer(pl)) continue; var q = CampaignIntel.playerPos(pl); best = Math.min(best, Math.hypot(q.x - x, q.z - z)); }
         return best;
     }
 
@@ -432,6 +450,8 @@ public final class CampaignCities {
         CitySiting.CapitalSearch s = j.progress;
         String[] what = {"", "看你周围的地面", "在你周围试机场位置", "看各区的地面", "在各区试机场位置",
                 "没有现成的地方，准备在你周围改地形", "准备在各区改地形", "在你周围算改地形的土方", "在各区算改地形的土方"};
+        if (s.stage == 9) return "正在筛选各区候选地块，已扫描 " + s.done.get() + " 列";
+        if (s.total == 0) return "正在准备首都候选地块";
         return "正在找首都选址：" + what[Math.max(1, Math.min(8, s.stage))] + " " + s.done.get() + "/" + s.total;
     }
 
@@ -448,15 +468,19 @@ public final class CampaignCities {
         try {
             pick = j.future.get();
         } catch (Exception ex) {
+            if (AUTO) backoff(l);
             RadarAddonMod.LOGGER.warn("Campaign cities: the capital search failed", ex);
             tell(l, -1, "找首都选址时出错（" + ex.getCause() + "），见服务器日志");
             return;
         }
         if (pick == null) {
-            if (AUTO) CAPITAL_HELD = true;                        // CITY-31: not looked for by itself again this run
-            tell(l, -1, (AUTO ? "首都：" : "你") + "周围和" + (CAPITAL_ONLY < 0 ? "四个区" : "区 " + CAPITAL_ONLY) + "里连改地形的地方都没有（城中心和进城的路至少要在干地上），把 latest.log 发给开发者");
+            if (AUTO) backoff(l);
+            tell(l, -1, "首都暂未找到合适的干地与进城道路。" + (AUTO ?
+                    "约 " + (retryAt - l.getGameTime()) / 20 + " 秒后自动重试，普通城镇可继续选址。" : "请换个位置再试。"));
             return;
         }
+        retryAt = 0;
+        misses = 0;
         int x = pick[0], z = pick[1], zone = pick[3], ex = x + pick[4], ez = z + pick[5];
         int slot = place(l, cd, zone, perZone(CampaignSavedData.get(l)), false); // select only; retire intents before changing any site
         if (slot < 0) {
@@ -632,7 +656,7 @@ public final class CampaignCities {
         if (TOWN_JOB != null) TOWN_JOB.cancel(true);
         rateTicks = rateWrites = recentWrites = peak = recentPeak = 0;
         rateNanos = recentNanos = 0;
-        TOWN_JOB = null; TOWN_FOR = null; TOWN_PLACES = new int[0]; TOWN_NEXT = 0; TOWN_TURN = 0;
+        TOWN_JOB = null; TOWN_FOR = null; TOWN_PLACES = new int[0]; TOWN_NEXT = 0; TOWN_TURN = 0; retryAt = 0; misses = 0;
         CampaignCityBuild.clear();
     }
 }

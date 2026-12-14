@@ -34,7 +34,7 @@ public class CityRunwayCheck {
     public static void main(String[] args) {
         CityParams p=new CityParams();p.radius=671;p.capital=true;
         if(!CityPlanner.compatible(51))throw new AssertionError("old save");
-        for(int version:new int[]{51,52}) {
+        for(int version:new int[]{51,52,53}) {
             p.version=version;
             for(double angle:new double[]{0,Math.PI/4,Math.PI/2,Math.PI*1.25}) {
                 CityAirport ap=CityPlanner.airportSite(terrain,p,0,0,angle,k->false,1,true,Integer.MAX_VALUE,12,8);
