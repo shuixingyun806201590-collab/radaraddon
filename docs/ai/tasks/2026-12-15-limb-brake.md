@@ -1,5 +1,5 @@
 # 步行机制动与分段伸缩
-0c7d7d9226e12150d8347b6175de32a81ffa92e7 含 f92738071。limb_drive 11、radionet 6，需两端同步。海猴运行中未覆盖，实机待验。
+0c7d7d9226e12150d8347b6175de32a81ffa92e7 含 f92738071。limb_drive 11、radionet 6，需两端同步。已覆盖，实机待验。
 包 D:\CodexBuilds\releases\limbbrake-20261215-030532\early-warning-0.1.7.0.jar SHA256 a2a5203800637ab19b8a28008dddf3882f16addcf8536345e9ad98fa829123a2
 
 - CoreSim 三关节侧装长腿，lagjit=3，speed=18 stop=6。松 W 按实速继续换步，S 优先制动，停稳长按保留趴下。平地、复合坡、碎地滑停 4.25/5.10/5.35 秒，S 制动 2.90/3.50/3.55 秒。仿真一次停稳定义为水平速度低于 0.3 且指令归零。
