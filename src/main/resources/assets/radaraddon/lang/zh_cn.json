@@ -3947,5 +3947,19 @@
   "gui.radaraddon.airborne.hud.state.jam_memory": "受扰记忆",
   "gui.radaraddon.airborne.hud.state.acquiring": "捕获中 %s",
   "gui.radaraddon.airborne.hud.target_range": "距离 %s km",
-  "gui.radaraddon.airborne.hud.overload_short": "过载"
+  "gui.radaraddon.airborne.hud.overload_short": "过载",
+  "block.radaraddon.field_extractor": "简易采矿机",
+  "item.radaraddon.geo_scanner": "地质勘探仪",
+  "item.radaraddon.raw_ferrous": "铁砂",
+  "item.radaraddon.stock_ferrous": "工业铁坯",
+  "item.radaraddon.bundle_ferrous": "工业铁坯捆包",
+  "item.radaraddon.raw_cupric": "铜矿",
+  "item.radaraddon.stock_cupric": "工业铜料",
+  "item.radaraddon.bundle_cupric": "工业铜料捆包",
+  "item.radaraddon.raw_silica": "石英矿",
+  "item.radaraddon.stock_silica": "精制硅料",
+  "item.radaraddon.bundle_silica": "精制硅料捆包",
+  "item.radaraddon.raw_carbon": "碳质矿",
+  "item.radaraddon.stock_carbon": "工业碳素",
+  "item.radaraddon.bundle_carbon": "工业碳素捆包"
 }

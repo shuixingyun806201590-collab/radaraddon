@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "radaraddon:bundle_ferrous"
+    }
+  ],
+  "result": {
+    "item": "radaraddon:stock_ferrous",
+    "count": 9
+  }
+}

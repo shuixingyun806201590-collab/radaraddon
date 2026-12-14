@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:blasting",
+  "ingredient": {
+    "item": "radaraddon:raw_cupric"
+  },
+  "result": "radaraddon:stock_cupric",
+  "experience": 0.1,
+  "cookingtime": 100
+}

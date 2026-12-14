@@ -3886,5 +3886,19 @@
   "gui.radaraddon.airborne.hud.state.jam_memory": "Jammed memory",
   "gui.radaraddon.airborne.hud.state.acquiring": "Acquiring %s",
   "gui.radaraddon.airborne.hud.target_range": "R %s km",
-  "gui.radaraddon.airborne.hud.overload_short": "OVL"
+  "gui.radaraddon.airborne.hud.overload_short": "OVL",
+  "block.radaraddon.field_extractor": "Field Extractor",
+  "item.radaraddon.geo_scanner": "Field Survey Meter",
+  "item.radaraddon.raw_ferrous": "Iron Sand",
+  "item.radaraddon.stock_ferrous": "Industrial Billet",
+  "item.radaraddon.bundle_ferrous": "Industrial Billet Bundle",
+  "item.radaraddon.raw_cupric": "Copper Ore Sample",
+  "item.radaraddon.stock_cupric": "Industrial Copper",
+  "item.radaraddon.bundle_cupric": "Industrial Copper Bundle",
+  "item.radaraddon.raw_silica": "Quartz Ore",
+  "item.radaraddon.stock_silica": "Refined Silica",
+  "item.radaraddon.bundle_silica": "Refined Silica Bundle",
+  "item.radaraddon.raw_carbon": "Carbon Ore",
+  "item.radaraddon.stock_carbon": "Industrial Carbon",
+  "item.radaraddon.bundle_carbon": "Industrial Carbon Bundle"
 }

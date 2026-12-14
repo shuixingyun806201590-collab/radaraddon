@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:blasting",
+  "ingredient": {
+    "item": "radaraddon:raw_silica"
+  },
+  "result": "radaraddon:stock_silica",
+  "experience": 0.1,
+  "cookingtime": 100
+}
