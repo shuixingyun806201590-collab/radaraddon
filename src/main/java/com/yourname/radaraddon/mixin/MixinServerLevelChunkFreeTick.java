@@ -16,12 +16,14 @@ public abstract class MixinServerLevelChunkFreeTick {
         at = @At(value="INVOKE", target="Lnet/minecraft/server/level/DistanceManager;m_183913_(J)Z"),
         remap=false, require=0)
     private boolean radaraddon$chunkFreeRangeSrg(DistanceManager manager, long chunk, ProfilerFiller profiler, Entity entity) {
-        return ChunkFreeWeapons.active(entity) || manager.inEntityTickingRange(chunk);
+        return entity instanceof com.yourname.radaraddon.testflight.craft.EscapeSeat
+            || ChunkFreeWeapons.active(entity) || manager.inEntityTickingRange(chunk);
     }
     @Redirect(method = "name=/^(m_184063_|lambda\\$tick\\$[0-9]+)$/ desc=/^\\(Lnet\\/minecraft\\/util\\/profiling\\/ProfilerFiller;Lnet\\/minecraft\\/world\\/entity\\/Entity;\\)V$/",
         at = @At(value="INVOKE", target="Lnet/minecraft/server/level/DistanceManager;inEntityTickingRange(J)Z"),
         remap=false, require=0)
     private boolean radaraddon$chunkFreeRangeMoj(DistanceManager manager, long chunk, ProfilerFiller profiler, Entity entity) {
-        return ChunkFreeWeapons.active(entity) || manager.inEntityTickingRange(chunk);
+        return entity instanceof com.yourname.radaraddon.testflight.craft.EscapeSeat
+            || ChunkFreeWeapons.active(entity) || manager.inEntityTickingRange(chunk);
     }
 }

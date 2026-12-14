@@ -5,11 +5,11 @@
 
 ## 当前任务与范围
 - Codex combat-client 远景天空上传和近景覆盖采样。
-- Codex [街区步行与触手](docs/ai/tasks/2026-12-15-walker-urban.md) 3852D212 启动失败。负责 MixinVsInducerMeter 与 VSafe 兼容及复测，勿再部署 3852D212。
-- Codex [弹射座椅动画](docs/ai/tasks/2026-12-15-ejection.md) urban，78793caca720 已封装 B6B74D10 含 6261bdb0ad53，craft_input=6，海猴运行中未覆盖，实机待验。
+- Codex [街区步行与触手](docs/ai/tasks/2026-12-15-walker-urban.md) 海猴 279516032bb6 / 12FD8594 已过 VS 初始化，limb_drive=13，中键拖动与滚轮调距待体验。勿回滚 3852D212 或 BB7583B5。
+- Codex [弹射座椅动画](docs/ai/tasks/2026-12-15-ejection.md) urban，基于已装 279516032bb6，修复起跳人椅不同步，范围 craft、EscapeEffects、RiderWorldHeight/RiderChunkGate 和原乘员移动、实体更新 Mixin。
 - Codex [铁路交汇及关节](docs/ai/tasks/2026-12-15-rail-junction.md) b04b2d194a5f 已覆盖海猴 A4018385，含 6261bdb0ad53，实机待验。
 - Codex [全向步行机](docs/ai/tasks/2026-12-15-omni-walker.md) 6261bdb0ad53 含步行机、VS 休眠和新版战术电台，limb_drive=12、radionet=7、craft_input=5，已覆盖海猴 6C5E3D19，实机待验。
-- Codex [VS 物理岛和闲置休眠](docs/ai/tasks/2026-12-15-vs-idle.md) 海猴 3852D212 启动冲突，负责 MixinVsInducerMeter 和 vs_idle 兼容测试。
+- Codex [VS 物理岛](docs/ai/tasks/2026-12-15-vs-idle.md) 279516032bb6 海猴 12FD8594，VSafe 共存，实机通过 CONSTRUCT。
 - Codex [座椅弹射](docs/ai/tasks/2026-12-15-ejection.md) 490a6c0aee77 含 54d8bb103，已覆盖海猴 1D5B933A。craft_input=5，实飞待验。
 - Codex [关节实例绘制](工作经验/lessons/hinge-instances.md) 54d8bb103cb7 覆盖海猴 1A0D0103，含 0c7d7d9226e1，双 GPU 验证，实机待验。
 - Codex [机械肢制动和跨关节伸缩](docs/ai/tasks/2026-12-15-limb-brake.md) 0c7d7d922 含 f92738071，limb_drive=11，a2a52038 已覆盖，实机待验。

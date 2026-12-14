@@ -51,6 +51,7 @@ public final class CraftClient {
     public static boolean ownsView(){
         var mc=Minecraft.getInstance();
         return !cameraBroken&&state!=null&&state.mode()==1&&mc.level==level&&mc.player!=null&&mc.player.getVehicle()!=null
+                && !(mc.player.getVehicle() instanceof com.yourname.radaraddon.testflight.craft.EscapeSeat)
             &&!com.yourname.radaraddon.client.CameraOwnership.observerBlocked()
             &&!com.yourname.radaraddon.client.CameraOwnership.feedCapturing()
             &&!com.yourname.radaraddon.client.observer.ObserverController.active();
