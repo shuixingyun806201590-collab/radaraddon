@@ -624,6 +624,7 @@ final class CampaignCityBuild {
     static double towardsNearest(ServerLevel l, int x, int z) {
         double best = Double.MAX_VALUE, a = 0;
         for (ServerPlayer pl : l.players()) {
+            if (!CampaignCities.cityPlayer(pl)) continue;
             var q = CampaignIntel.playerPos(pl);
             double d = Math.hypot(q.x - x, q.z - z);
             if (d < best) { best = d; a = Math.atan2(q.z - z, q.x - x); }
@@ -643,7 +644,7 @@ final class CampaignCityBuild {
 
     private static double nearest(ServerLevel l, int x, int z) {
         double best = Double.MAX_VALUE;
-        for (ServerPlayer pl : l.players()) { var q = CampaignIntel.playerPos(pl); best = Math.min(best, Math.hypot(q.x - x, q.z - z)); }
+        for (ServerPlayer pl : l.players()) { if (!CampaignCities.cityPlayer(pl)) continue; var q = CampaignIntel.playerPos(pl); best = Math.min(best, Math.hypot(q.x - x, q.z - z)); }
         return best;
     }
 

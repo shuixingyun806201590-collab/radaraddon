@@ -413,11 +413,11 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 52;  // v52 extends the capital runway. v51 CITY-46: the streets wide enough for a tank to find its way (side streets 15 wall to wall, the main street 19; was 11, 15), nothing standing in the mouth of a street (v50: CITY-43: the houses lit within (no dark corner a zombie spawns in), their banners hung on a wall, their lanterns on a chain, their paths and plants where they stay; CITY-45: the capital as Stalingrad was - its mill a ruin, a block of flats fallen in at one end, its theatre and cathedral each behind a square of its own; no showpiece a solid mass a bomb's repair takes for ground (v49: CITY-44: a city's showpieces with its big buildings - a Gothic department store with its corner tower and spire, a theatre behind its portico, the House of Specialists, a grain elevator, a cathedral of onion domes (v48: CITY-42: the big buildings of a city fought over street by street - the department store on a street corner (its corner rounded, a rotunda over it), a store of ribbon windows, blocks of flats, a steam mill - before the houses (v47: CITY-41: the yards behind the houses built on - workshops, stables and storehouses, a path to each from the street (v46: CITY-40: the capital's grid no side street alongside another nearer than a block of two rows of houses back to back; a turned house on a diagonal front its door in a bay (v45: CITY-39: the ground far from every street given a street of its own (gap streets: the sectors a bay or a pond cut off the rings) (v44: CITY-38: high buildings - the capital 4, a big town 1 - near the middle on the main street, the square and the avenues (v43: CITY-37: a few lots in every town a building site (a pit, piles, walls going up, topped out) (v42: CITY-36: the land round the town as its biome has it - woods, a tree row on the road out, reeds and willows by the water, boulders, dry plants - written softly in the game; earthworks turfed and fields hedged as the land is (v41: CITY-35: every town's edge uneven, not the capital's alone (v40: CITY-34: the grade given back where nothing is built, the capital's rings round its old town only, a grid of blocks beyond out to an uneven edge (radius 300), fields round the town, a tram's span wire only on two masts (v39 and v38 made again as they were: forVersion) (v39: CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors))))))))))))))
+    public static final int VERSION = 53; // v53 neighbourhoods  // v52 extends the capital runway. v51 CITY-46: the streets wide enough for a tank to find its way (side streets 15 wall to wall, the main street 19; was 11, 15), nothing standing in the mouth of a street (v50: CITY-43: the houses lit within (no dark corner a zombie spawns in), their banners hung on a wall, their lanterns on a chain, their paths and plants where they stay; CITY-45: the capital as Stalingrad was - its mill a ruin, a block of flats fallen in at one end, its theatre and cathedral each behind a square of its own; no showpiece a solid mass a bomb's repair takes for ground (v49: CITY-44: a city's showpieces with its big buildings - a Gothic department store with its corner tower and spire, a theatre behind its portico, the House of Specialists, a grain elevator, a cathedral of onion domes (v48: CITY-42: the big buildings of a city fought over street by street - the department store on a street corner (its corner rounded, a rotunda over it), a store of ribbon windows, blocks of flats, a steam mill - before the houses (v47: CITY-41: the yards behind the houses built on - workshops, stables and storehouses, a path to each from the street (v46: CITY-40: the capital's grid no side street alongside another nearer than a block of two rows of houses back to back; a turned house on a diagonal front its door in a bay (v45: CITY-39: the ground far from every street given a street of its own (gap streets: the sectors a bay or a pond cut off the rings) (v44: CITY-38: high buildings - the capital 4, a big town 1 - near the middle on the main street, the square and the avenues (v43: CITY-37: a few lots in every town a building site (a pit, piles, walls going up, topped out) (v42: CITY-36: the land round the town as its biome has it - woods, a tree row on the road out, reeds and willows by the water, boulders, dry plants - written softly in the game; earthworks turfed and fields hedged as the land is (v41: CITY-35: every town's edge uneven, not the capital's alone (v40: CITY-34: the grade given back where nothing is built, the capital's rings round its old town only, a grid of blocks beyond out to an uneven edge (radius 300), fields round the town, a tram's span wire only on two masts (v39 and v38 made again as they were: forVersion) (v39: CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors))))))))))))))
 
     /** CITY-32: a town planned by this version or by v39 / v38, whose plan this planner makes again exactly (forVersion). */
     public static boolean compatible(int version) {
-        return version == VERSION || version == 51 || version == 50 || version == 49 || version == 48 || version == 47 || version == 46 || version == 45 || version == 44 || version == 43 || version == 42 || version == 41 || version == 40 || version == 39 || version == 38;
+        return version == VERSION || version == 52 || version == 51 || version == 50 || version == 49 || version == 48 || version == 47 || version == 46 || version == 45 || version == 44 || version == 43 || version == 42 || version == 41 || version == 40 || version == 39 || version == 38;
     }
 
     /** CITY-32: the parameters a town planned by {@code version} was planned with (v38: the main street as wide as the others). */
@@ -3878,7 +3878,7 @@ public final class CityPlanner {
     private void placed(String type) {
         switch (CityHouses.kindOf(type)) {
             case "church": churches--; break;
-            case "park": parks--; break;
+            case "park": if (p.version < 53 || parks > 0) parks--; break;
             case "tram": tramStops--; break;
             case "industry": factories--; break;
             case "tower": towers--; break;                         // CITY-38
@@ -6926,7 +6926,54 @@ public final class CityPlanner {
      * Pearl Harbor in 1941 (control tower, seaplane hangars, escape training tower, fuel tanks, barracks, the hammerhead crane);
      * every other street picks as before.
      */
-    private String pickHouse(boolean main, boolean nearCentre, boolean byPlaza, boolean harbour) {
+    private enum District { CENTRE, STATION, QUAY, OLD, MODERN, GARDEN }
+
+    // Sample behind the pavement so opposite frontages can belong to different blocks.
+    private District neighbourhood(CityPlan.Street st, int i, int side, boolean harbour) {
+        if (p.version < 53 || navyStreet || p.mut(CityParams.MUT_MONOTONE)) return null;
+        if (harbour) return District.QUAY;
+        int x = (int)Math.round(st.x[i] - side * 18 * st.dz[i]);
+        int z = (int)Math.round(st.z[i] + side * 18 * st.dx[i]);
+        if (station != null && Math.hypot(x - station.x(CityStation.MID, 0), z - station.z(CityStation.MID, 0)) < 76)
+            return District.STATION;
+        double r = Math.hypot(x - cx, z - cz) / p.radius;
+        if (r < .27) return District.CENTRE;
+        long tile = CitySites.mix(seed, Math.floorDiv(x - cx, 94), Math.floorDiv(z - cz, 94));
+        if (r > .74 + ((tile >>> 12) & 15) * .009) return District.GARDEN;
+        return (tile & 1) == 0 ? District.OLD : District.MODERN;
+    }
+
+    private String pickHouse(District district, boolean main, boolean nearCentre, boolean byPlaza, boolean harbour) {
+        if (district != null && !byPlaza) {
+            int n = rng.nextInt(100);
+            // The legacy "branch" pool also contains 33-block flats. Select by actual
+            // model for a low skyline at the forest and wider, flat roofs in new blocks.
+            String model = switch (district) {
+                case GARDEN -> n < 54 ? "kiefhoek" : null;
+                case MODERN -> n < 46 ? "flats" : null;
+                case STATION -> n < 12 ? "hotel" : null;
+                case QUAY -> n < 44 ? "warehouse" : null;
+                default -> null;
+            };
+            if (model != null) {
+                var choices = CityTemplates.kind(district == District.GARDEN || district == District.MODERN ? "branch" : "harbour");
+                int start = rng.nextInt(choices.size());
+                for (int k = 0; k < choices.size(); k++) {
+                    var t = choices.get((start + k) % choices.size());
+                    if (t.name.startsWith(model)) return CityHouses.type(t);
+                }
+            }
+            String kind = switch (district) {
+                case QUAY -> n < 68 ? "harbour" : n < 85 ? "industry" : "main";
+                case STATION -> n < 77 ? "main" : "cliff";
+                case CENTRE -> n < 37 ? "cliff" : "main";
+                case OLD -> n < 68 ? "upper" : n < 88 ? "main" : "branch";
+                case MODERN -> n < 71 ? "cliff" : n < 88 ? "main" : "upper";
+                case GARDEN -> n < 82 ? "branch" : "upper";
+            };
+            String t = CityHouses.ofKind(rng, kind);
+            if (t != null) return t;
+        }
         if (navyStreet) {
             String t = navyPick();
             if (t != null) return t;
@@ -6951,12 +6998,20 @@ public final class CityPlanner {
             String prevType = null;                         // CITY-9: the template last placed on this side (not again next to it)
             Set<String> onStreet = usedOn.computeIfAbsent(st, k -> new HashSet<>());   // CITY-11: and not again along this street if another will do
             while (i < st.n() - 6) {
+                // Short breaks in continuous frontage, including the second infill pass.
+                if (p.version >= 53 && !main && !grand && !landmarksOnly && !navyStreet) {
+                    District area = neighbourhood(st, i, s, harbour);
+                    int period = area == District.GARDEN ? 40 : 88;
+                    int gap = area == District.GARDEN ? 11 : area == District.QUAY ? 9 : area == District.MODERN ? 7 : 0;
+                    if (gap > 0 && Math.floorMod(i + 13 * s + (int)CitySites.mix(seed, (int)st.x[0], (int)st.z[0]), period) < gap) { i++; continue; }
+                }
                 // CITY-8 (user 11-03 "学习一下那种mc斜着线不同角度的房子怎么建"): where the street runs off the compass, a house turned to it
                 if (landmarksOnly && landmark(st, i, main, harbour, centre, true) == null) { i += 2; continue; }
                 if (along && !landmarksOnly && Math.min(Math.abs(st.dx[i]), Math.abs(st.dz[i])) > 0.17) {
                     int used = angledLot(st, i, s, hw, main, harbour, infill);
                     if (used > 0) { i += used; continue; }
                 }
+                District district = neighbourhood(st, i, s, harbour);
                 boolean nearCentre = Math.hypot(st.x[i] - cx, st.z[i] - cz) < p.radius * 0.4;
                 // CITY-6: the prototype's buildings are deeper (back yards) and wider; a lot that does not fit tries two others first
                 String type = null;
@@ -6979,9 +7034,17 @@ public final class CityPlanner {
                 int forcedTries = navyTry != null ? navyTry.size() : 1 + stopShifts;
                 for (int attempt = 0; attempt < (landmarksOnly ? 1 : (infill || navyStreet ? 8 : 3) + (forced != null ? forcedTries : 0)) && rect == null; attempt++) {   // a landmark's try is extra; the base's buildings differ much in size
                 boolean isForced = forced != null && attempt < forcedTries;
-                type = isForced ? (navyTry != null ? navyTry.get(attempt) : forced) : pickHouse(main || grand, nearCentre, centre >= 0 && Math.abs(i - centre) < plazaReach() + 12, harbour);
+                type = isForced ? (navyTry != null ? navyTry.get(attempt) : forced) : pickHouse(district, main || grand, nearCentre, centre >= 0 && Math.abs(i - centre) < plazaReach() + 12, harbour);
                 if (p.mut(CityParams.MUT_MONOTONE) && prevType != null && forced == null) type = prevType;
-                else for (int re = 0; re < 3 && (type.equals(prevType) || onStreet.contains(type)) && !isForced; re++) type = pickHouse(main || grand, nearCentre, centre >= 0 && Math.abs(i - centre) < plazaReach() + 12, harbour);
+                else for (int re = 0; re < 3 && (type.equals(prevType) || onStreet.contains(type)) && !isForced; re++) type = pickHouse(district, main || grand, nearCentre, centre >= 0 && Math.abs(i - centre) < plazaReach() + 12, harbour);
+                if (!isForced && forced == null && attempt == 0 && !infill && !main && !grand &&
+                        (district == District.GARDEN || district == District.MODERN || district == District.STATION)) {
+                    long key = CitySites.mix(seed ^ s, (int)st.x[i], (int)st.z[i]);
+                    if (Math.floorMod(key, 100) < (district == District.GARDEN ? 14 : 7)) {
+                        String green = CityHouses.ofKind(rng, "park");
+                        if (green != null && !green.equals(prevType)) type = green;
+                    }
+                }
                 w = CityHouses.width(type);
                 ci = i + (isForced && stopShifts > 0 ? 2 * attempt : 0) + (along ? (int) Math.round((w / 2) / f0) : w / 2);   // its centre: lots of different widths meet edge to edge
                 if (ci >= st.n() - 6) { if (isForced && attempt > 0) continue; overflow = attempt == 0 && !infill; if (infill) continue; break; }
@@ -7306,6 +7369,14 @@ public final class CityPlanner {
         if (p.mut(CityParams.MUT_MONOTONE)) return new CityAngled.Design("house", 0, CityAngled.STEPPED, CityAngled.HOME, 0, 3, 3, 0);
         double r = Math.hypot(st.x[ci] - cx, st.z[ci] - cz) / p.radius;
         String district = harbour ? "quay" : main || r < 0.35 ? "core" : r < 0.65 ? "inner" : "outer";
+        District area = neighbourhood(st, ci, side, harbour);
+        if (area != null) district = switch (area) {
+            case QUAY -> "quay";
+            case CENTRE, STATION -> "core";
+            case GARDEN -> "garden";
+            case MODERN -> "modern";
+            case OLD -> "inner";
+        };
         String key = System.identityHashCode(st) + ":" + side;
         CityAngled.Design prev = lastDesign.get(key), out = null;
         for (int tries = 0; tries < 6; tries++) {
@@ -7320,6 +7391,8 @@ public final class CityPlanner {
         double x = drng.nextDouble();
         String type;
         switch (district) {
+            case "garden": type = width >= 8 ? "villa" : x < .7 ? "house" : "modern"; break;
+            case "modern": type = width >= 9 && x < .5 ? "flats" : "modern"; break;
             case "quay": type = width >= 9 ? "warehouse" : x < 0.6 ? "merchant" : "shop"; break;
             case "core": type = width >= 9 ? (x < 0.5 ? "flats" : "shop") : x < 0.45 ? "shop" : x < 0.8 ? "merchant" : "house"; break;
             case "inner": type = width >= 9 ? (x < 0.6 ? "flats" : x < 0.8 ? "villa" : "modern") : x < 0.55 ? "house" : x < 0.75 ? "merchant" : x < 0.9 ? "shop" : "modern"; break;
@@ -7342,6 +7415,8 @@ public final class CityPlanner {
         if (type.equals("warehouse") && palette != 0 && palette != 5 && palette != 6) palette = new int[]{0, 5, 6}[drng.nextInt(3)];
         if (type.equals("modern")) palette = drng.nextDouble() < 0.6 ? 7 : new int[]{2, 3, 4}[drng.nextInt(3)];
         else if (palette == 7) palette = palOrder[0] == 7 ? 0 : palOrder[0];
+        if (district.equals("garden")) floors = 2;
+        if (district.equals("modern")) floors = 3 + drng.nextInt(2);
         return new CityAngled.Design(type, palette, roof, ground, lintel, bay, floors, wood);
     }
 
