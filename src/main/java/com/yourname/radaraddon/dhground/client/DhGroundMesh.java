@@ -1961,7 +1961,7 @@ public final class DhGroundMesh {
 			long hold=DhGroundUploadPacer.recoveryHold(lastWhole,whole,Math.hypot(wayX,wayZ),traceBacklog);
 			if (hold>0) recoveryUntil=Math.max(recoveryUntil,start+hold);
 		}
-		uploadPressure=LAND_PACER && (DhGroundUploadPacer.pressured(lastWhole,whole,start<landingUntil) || start<recoveryUntil || lowCruise);
+		uploadPressure=LAND_PACER && (DhGroundUploadPacer.pressured(lastWhole,whole,start<landingUntil) || DhGroundUploadPacer.sustained(lastWhole,whole) || start<recoveryUntil || lowCruise);
 		if (lowCruise && uploadPressure) cruisePacedFrames++;
 		tracePaced=uploadPressure;
 		if(uploadPressure) { budget=DhGroundUploadPacer.budget(budget,DhGroundFrameClock.spent()); pressuredFrames++; }

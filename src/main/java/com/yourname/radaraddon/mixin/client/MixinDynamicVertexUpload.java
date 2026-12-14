@@ -13,6 +13,9 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(value = VertexBuffer.class, priority = 900)
 public abstract class MixinDynamicVertexUpload {
+    // In 1.20.1 uploadVertexBuffer binds this buffer on both format paths.
+    @org.spongepowered.asm.mixin.Shadow private int vertexBufferId;
+
     @Redirect(method = {
             "uploadVertexBuffer(Lcom/mojang/blaze3d/vertex/BufferBuilder$DrawState;Ljava/nio/ByteBuffer;)Lcom/mojang/blaze3d/vertex/VertexFormat;",
             "m_231218_(Lcom/mojang/blaze3d/vertex/BufferBuilder$DrawState;Ljava/nio/ByteBuffer;)Lcom/mojang/blaze3d/vertex/VertexFormat;"
@@ -26,7 +29,7 @@ public abstract class MixinDynamicVertexUpload {
         var lane = RenderSystem.isOnRenderThreadOrInit() ? DynamicVertexUpload.lane(target, data, usage) : null;
         boolean trial = lane != null && lane.choose();
         long begin = lane == null ? 0 : System.nanoTime();
-        boolean named = trial && DynamicVertexUpload.tryUpload(target, data, usage);
+        boolean named = trial && DynamicVertexUpload.tryUpload(vertexBufferId, target, data, usage);
         if (!named) RenderSystem.glBufferData(target, data, usage);
         if (lane != null) {
             if (trial && !named) lane.unavailable();
