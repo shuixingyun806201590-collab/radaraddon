@@ -5,13 +5,13 @@
 
 ## 当前任务与范围
 - Codex [DH 临时地形验证](docs/ai/tasks/2026-12-15-dh-column.md) radar-motion，DH 2.4.5-b 直供列、候选排序、撤回三轮 GPU 台架通过，仅工具，未接入游戏。
-- Codex combat-client 远景生成调速、区块覆盖和内存分组。
+- Codex [远景调速](docs/ai/tasks/2026-12-15-dh-pressure.md) 0809e4d5963e 已覆盖海猴 E2624C58，含 9e821d78c，待实测。
 - Codex 触手举升与悬吊，limb、LimbDriveClient、LimbHelmetHud、语言，limb_drive=15。
 - Codex [客户端更新](docs/ai/tasks/2026-12-15-client-tick.md) 9a789a52f314 已覆盖海猴 B2727C43，含 1dde1a595 和 VS 诊断，待同路线实测。
 - Codex [触手直控第二阶段](docs/ai/tasks/2026-12-15-claw-guide.md) 海猴 9a789a52f314 / B2727C43 已含触手直控，limb_drive=14，实机待验。
 - Codex [天空与上传](docs/ai/tasks/2026-12-15-sky-stream.md) 279516032bb6 海猴 12FD8594，小批次实机命中，同路线帧率待验。
 - Codex [街区步行与触手](docs/ai/tasks/2026-12-15-walker-urban.md) 海猴 279516032bb6 / 12FD8594 已过 VS 初始化，limb_drive=13，中键拖动与滚轮调距待体验。勿回滚 3852D212 或 BB7583B5。
-- Codex [弹射座椅动画](docs/ai/tasks/2026-12-15-ejection.md) urban，舱盖兼容，范围 EjectionSystem、EscapeSeat、EscapeSeatRenderer、MixinEntityLandingPodMove、MixinPlayerCrewShift。
+- Codex [弹射座椅动画](docs/ai/tasks/2026-12-15-ejection.md) urban，舱盖兼容 773be4fcebf2 含弃机清理，已封装 565CC480。海猴运行中未覆盖，实飞待验。
 - Codex [铁路交汇及关节](docs/ai/tasks/2026-12-15-rail-junction.md) b04b2d194a5f 已覆盖海猴 A4018385，含 6261bdb0ad53，实机待验。
 - Codex [全向步行机](docs/ai/tasks/2026-12-15-omni-walker.md) 6261bdb0ad53 含步行机、VS 休眠和新版战术电台，limb_drive=12、radionet=7、craft_input=5，已覆盖海猴 6C5E3D19，实机待验。
 - Codex [结构耗时与来源](docs/ai/tasks/2026-12-15-vs-idle.md) 方块热点 9e821d78cfce / 68153A39，含 773be4fce、bfb978624 和 6313cc65b。island_profile=3，海猴运行中待覆盖。
