@@ -134,7 +134,11 @@ class ServerPlayer extends FriendlySoldier {
  boolean isAlive(){return true;}boolean isSpectator(){return false;}
  boolean isAlliedTo(ServerPlayer other){return other.friend;}
  ServerLevel serverLevel(){return l;}
- void displayClientMessage(String s,boolean b){}
+ int ready,moved;
+ void displayClientMessage(String s,boolean b){
+  if(s.contains("绳降通道就绪"))ready++;
+  if(s.contains("绳降不通"))moved++;
+ }
 }
 class FriendlySoldier extends LivingEntity {
  Vec3 position(){return new Vec3(0,0,0);}
@@ -167,6 +171,10 @@ record DeckSpot(BlockPos p,Direction dir) {
 }
 class CabinRopes {
  static boolean down,broken,playerOnLine;
+ static Vec3 stepSurface(ServerLevel l,Vec3 p){return null;}
+ static void reconcile(ServerLevel l,Object ship,long id,Map<UUID,DeckSeat> riders){
+  for(var seat:DeckSeat.all)if(seat.isAlive() && seat.l==l)riders.put(seat.s.id,seat);
+ }
  static boolean descending(ServerLevel l,Object b,BlockPos p,ServerPlayer who){return playerOnLine;}
  static void deploy(ServerLevel l,Object b,BlockPos p,boolean value){down=value;}
  static BlockPos anchor(BlockPos p,int lane){return p.offset(4,2,lane==0?-2:-5);}
@@ -375,6 +383,30 @@ public class LiftProbe {
   CabinRopes.playerOnLine=false;
   for(int n=0;n<25;n++){l.t++;p.taxi.tick(l,l,p);}
   assert !CabinRopes.down;
+  // Player walks off during a failed rope attempt. All four riders must still be delivered.
+  l.uneven=false;CabinRopes.broken=true;DeckSeat.all.clear();RegionSquads.squad.clear();
+  int announcements=owner.ready;
+  for(int i=0;i<4;i++)RegionSquads.squad.add(new FriendlySoldier());
+  assert AirTaxi.land(owner,0,3,"").startsWith("§a");
+  owner.x=1;
+  for(int i=0;i<60;i++){l.t++;p.taxi.tick(l,l,p);}
+  assert DeckSeat.all.size()==4 && p.carrying;
+  assert AirTaxi.land(owner,0,30,"").startsWith("§a");
+  l.uneven=true;
+  for(int i=0;i<48;i++){l.t++;p.taxi.tick(l,l,p);}
+  owner.x=20;
+  for(int i=0;i<75;i++){l.t++;p.taxi.tick(l,l,p);}
+  assert owner.ready==announcements && owner.moved==1 && !CabinRopes.down && p.carrying;
+  l.uneven=false;
+  for(int i=0;i<18;i++){l.t++;p.taxi.tick(l,l,p);}
+  assert p.order.landingY()<3 && DeckSeat.all.stream().allMatch(DeckSeat::descending);
+  for(int i=0;i<3;i++)DeckSeat.all.get(i).s.riding=false;
+  for(int i=0;i<35;i++){l.t++;p.taxi.tick(l,l,p);}
+  assert p.carrying && AirTaxi.extending(flight);
+  DeckSeat.all.get(3).s.riding=false;
+  for(int i=0;i<25;i++){l.t++;p.taxi.tick(l,l,p);}
+  assert !p.carrying && owner.moved==1;
+  System.out.println("PASS bad ropes -> dry pad, player leaves before four riders, no false ready or early completion");
   l.uneven=false;l.water=true;p.landed=false;
   assert AirTaxi.land(owner,0,12,"").startsWith("§a");
   for(int n=0;n<660;n++){l.t++;p.taxi.tick(l,l,p);}

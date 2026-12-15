@@ -110,9 +110,11 @@ final class AirLift {
     String state(){return releaseAt>=0?"下机 "+seats.size():pickup?"接人 "+seats.size()+"/"+(seats.size()+queue.size()):"空运 "+seats.size()+"/6";}
 
     static Vec3 step(ServerLevel l,Vec3 top,Vec3 out,LivingEntity s,boolean exit){
-        for(int n=0;n<(exit?8:5);n++){
-            Vec3 p=top.add(out.scale(4.7+n*.6));
+        for(int n=0;n<(exit?24:5);n++){
+            double offset=n<8?0:n<16?1.25:-1.25;
+            Vec3 p=top.add(out.scale(4.7+(n%8)*.6)).add(new Vec3(-out.z*offset,0,out.x*offset));
             Vec3 feet=CrewSeats.stand(l,p.x,top.y-2,p.z);
+            if(feet==null && exit)feet=CabinRopes.stepSurface(l,p);
             if(feet==null || feet.y>top.y+.5 || feet.y<top.y-4.5 || !l.getWorldBorder().isWithinBounds(BlockPos.containing(feet)))continue;
             var box=DeckSpot.space(feet);
             if(l.noCollision(s,box) && (!exit || l.getEntities(s,box,e->e instanceof LivingEntity).isEmpty()))return feet;

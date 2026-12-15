@@ -5,6 +5,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex [CH-53 卸客复查](docs/ai/tasks/2026-12-16-rts.md) coord15，AirTaxi、CabinRopes、DeckSeat、AirLift、HeliFlight、离线回归。
 - Codex [陆空 RTS](docs/ai/tasks/2026-12-16-rts.md) integrate-coordination-20261215@b9ddb5b3781f 含 90ccca0b32a7，海猴 DFC1BA03 已装，radionet=13，本机已登记，待实测。
 - Codex [机械肢姿态与驾驶](docs/ai/tasks/2026-12-16-limb-pose.md) integrate-sead-dead-20261210@cb0b6f9bab42，复查 limb、cannon/lance 关节限位与持续跟随。
 - Codex [光矛触手](docs/ai/tasks/2026-12-15-limb-lance.md) integrate-sead-dead-20261210@a8241bd26dcb，含 d20b39184，候选 5AFB557C 已安排退出后覆盖，核查 D:/CodexBuilds/releases/limbtip-a8241bd26dcb/after-exit.txt，待实测。

@@ -23,6 +23,7 @@ public final class DeckSeat extends Entity {
     public int descent(){return entityData.get(DESCENT);}
     int lane(BlockPos origin){return spot.base().getZ()>=origin.getZ()-3?0:1;}
     boolean onLine(){return rope!=null;}
+    boolean inAircraft(long id){return cabin && ship==id && isAlive() && isVehicle();}
     void rappel(BlockPos anchor,long start){
         if(rope!=null || exiting)return;
         rope=anchor;slideAt=start;
@@ -61,7 +62,7 @@ public final class DeckSeat extends Entity {
         return seat;
     }
     private int previous;
-    private long exitAttempt;
+    private long exitAttempt,exitStarted;
     public DeckSeat(EntityType<? extends DeckSeat> type,Level l){
         super(type,l);noPhysics=true;setNoGravity(true);
     }
@@ -116,7 +117,7 @@ public final class DeckSeat extends Entity {
         if(!exiting && l.getGameTime()>=exitAttempt && (l.getGameTime()>until || !cabin && tickCount%10==0 && !validRoof(l,body))){
             exitAttempt=l.getGameTime()+10;
             Vec3 at=cabin?AirLift.step(l,top,out,s,true):DeckSpot.ground(l,top,out,s,true);
-            if(at!=null){ground=at;exiting=true;}
+            if(at!=null){ground=at;exiting=true;exitStarted=l.getGameTime();}
         }
         // A direct manual order can move the vehicle while the passenger is stepping down.
         // Detach at the last safe landing rather than dragging the rider between two frames.
@@ -126,11 +127,16 @@ public final class DeckSeat extends Entity {
         int frame=Math.max(0,Math.min(MarchPath.CLIMB,previous+(exiting?-1:1)));
         if(exiting && frame==0){
             Vec3 check=com.yourname.radaraddon.crew.CrewSeats.stand(l,ground.x,ground.y,ground.z);
+            if(cabin && !ground.equals(check))check=CabinRopes.floor(l,ground);
             if(ground.equals(check) && l.noCollision(s,DeckSpot.space(ground)) && l.getEntities(s,DeckSpot.space(ground),e->e instanceof LivingEntity).isEmpty()){
                 leave(s,ground);return;
             }
             Vec3 free=cabin?AirLift.step(l,top,out,s,true):DeckSpot.ground(l,top,out,s,true);
-            if(free!=null)ground=free;
+            if(free!=null && (!cabin || l.getGameTime()-exitStarted<=60))ground=free;
+            else if(cabin && l.getGameTime()-exitStarted>60){
+                // Reverse the animation back to the cabin so the pilot can try another stop.
+                exiting=false;exitAttempt=l.getGameTime()+40;renew();
+            }
             return;
         }
         entityData.set(FRAME,frame);
@@ -157,7 +163,11 @@ public final class DeckSeat extends Entity {
         Vec3 at=CabinRopes.feet(l,line,s);
         if(!sliding && at==null){
             if(now-slideAt<30 && top!=null){setPos(top);return true;}
-            rope=null;release();return false;
+            rope=null;entityData.set(DESCENT,0);
+            if(cabin && top!=null){
+                setPos(top);entityData.set(FRAME,MarchPath.CLIMB);renew();return true;
+            }
+            release();return false;
         }
         if(!sliding){
             int frame=(int)(now-slideAt);

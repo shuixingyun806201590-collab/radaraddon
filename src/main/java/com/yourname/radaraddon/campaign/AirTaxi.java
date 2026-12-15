@@ -25,7 +25,10 @@ public final class AirTaxi {
     private final Map<UUID,Vec3> remaining=new LinkedHashMap<>();
     private final Deque<ShuttleOrder> orders=new ArrayDeque<>();
     private TacV drop;
-    private long checking=-1,chosen,released;
+    private long checking=-1,chosen,released,lastProgress,deployedAt;
+    private double closest;
+    private boolean ropeFailed,ropeReady,announced,playerOnLine;
+    private final long[] nextLane=new long[2];
     private boolean collecting,moving,finished,expanded,ropes;
     private TacV goal,pad;
     private long id=Long.MIN_VALUE/2,search,started,boardedAt=-1;
@@ -38,6 +41,7 @@ public final class AirTaxi {
     }
     private void destination(double x,double z,long now){
         resetBoarding();cabin.resetSearch();
+        ropeFailed=ropeReady=announced=false;
         goal=new TacV(x,0,z);pad=null;search=started=now;notified=hover=moving=expanded=false;checking=-1;id++;
     }
     public static boolean aboard(ServerPlayer player){
@@ -96,6 +100,10 @@ public final class AirTaxi {
         if(now>=s.untilTick && (t==null || !t.committed() || !delivery || !groups.isEmpty() || append))
             return "§e留空时间已到，仅可调整本次卸载点";
         if(t==null && pilot.carrying)return "§e请先等步兵下机";
+        if(t!=null && !append && delivery && groups.isEmpty() && t.departed && t.unloading &&
+            !t.exiting() && !t.playerOnLine && now-t.released>=60){
+            t.stow(l,VsPhysics.loadedShipById(l,s.shipId));t.unloading=false;
+        }
         if(t!=null && !append && t.busyCabin() && !(delivery && t.collecting && groups.isEmpty()))
             return "§e正在上下机，请等乘员就绪";
         if(t!=null && !append && !groups.isEmpty() && (t.committed() || pilot.carrying))
@@ -161,9 +169,10 @@ public final class AirTaxi {
     void describe(CompoundTag row){
         if(goal==null)return;
         row.putBoolean("active",!finished);
-        String phase=finished?"已完成":moving?"转移":hover?"悬停":unloading?(cabin.ropeStop?"绳降":"下机"):
+        String phase=finished?(moving?"到位":"待命"):moving?"转移":hover?"悬停":
+            unloading?(cabin.ropeStop?(ropeReady?"绳降 ":"验绳 "):"下机 ")+riders.size():
             departed && notified?"等玩家离舱":collecting?"接人 "+riders.size()+"/6":notified?"等登机":departed?"送达":"降落";
-        if(!moving && pad==null && checking>=0)phase=(expanded?"扩搜 ":"搜索 ")+cabin.radius()+"m";
+        if(!moving && pad==null && checking>=0)phase=ropeFailed?"另寻平地":(expanded?"扩搜 ":"搜索 ")+cabin.radius()+"m";
         row.putString("state",phase);
         CompoundTag route=mark(goal);
         ListTag queue=new ListTag();
@@ -235,49 +244,36 @@ public final class AirTaxi {
     private void onGround(ServerLevel l,Object body,boolean inside,boolean occupied,ServerPlayer owner,long now){
         if(!notified){
             notified=true;
-            message(l,departed?(cabin.ropeStop?"CH-53 已放绳，可自行下机":"CH-53 已落稳，可自由下机"):
-                collecting?"CH-53 正在接人":"CH-53 已落稳，从侧门走入机舱即可");
-            if(departed){unloading=true;released=now;}
-        }
-        if(departed){
-            if(unloading && cabin.ropeStop){
-                if(!ropes){
-                    CabinRopes.deploy(l,body,cabin.origin,true);
-                    ropes=true;released=now;
-                }
-                if(now-released<12)return;
-                int[] slots={0,0};
-                boolean usable=false;
-                for(int lane=0;lane<2;lane++){
-                    BlockPos anchor=CabinRopes.anchor(cabin.origin,lane);
-                    if(CabinRopes.feet(l,CabinRopes.line(l,body,anchor),null)!=null)usable=true;
-                }
-                for(DeckSeat seat:riders.values()){
-                    if(seat.onLine() || !(seat.getFirstPassenger() instanceof LivingEntity s))continue;
-                    int lane=seat.lane(cabin.origin);
-                    for(int attempt=0;attempt<2;attempt++,lane=1-lane){
-                        BlockPos anchor=CabinRopes.anchor(cabin.origin,lane);
-                        if(CabinRopes.feet(l,CabinRopes.line(l,body,anchor),s)==null)continue;
-                        seat.rappel(anchor,now+slots[lane]++*24);break;
-                    }
-                }
-                if(!usable && now-released>45 && riders.values().stream().noneMatch(DeckSeat::onLine)){
-                    retry(l,body,now);return;
+            if(!departed)message(l,collecting?"CH-53 正在接人":"CH-53 已落稳，从侧门走入机舱即可");
+            if(departed){
+                unloading=true;released=now;
+                if(!cabin.ropeStop && !announced){
+                    message(l,"CH-53 已落稳，可自由下机");announced=true;
                 }
             }
+        }
+        if(departed){
+            if(unloading && cabin.ropeStop && !lower(l,body,now))return;
             if(!riders.isEmpty()){
-                if(now-released>160 && riders.values().stream().noneMatch(s->s.descending() || s.onLine()))
-                    retry(l,body,now);
+                outsideTicks=0;
+                if(now-released>160 && !exiting() && !playerOnLine)failedStop(l,body,now);
                 return;
             }
             unloading=false;
             if(occupied){outsideTicks=0;return;}
+            // A missing rider for a single tick (seat transfer/chunk transition) isn't an empty cabin.
             if(++outsideTicks<20)return;
             stow(l,body);
             departed=false;resetBoarding();
             if(!remaining.isEmpty()){pickup(l,now);return;}
             drop=null;
-            if(!next(l,now))finished=true;
+            if(!next(l,now)){
+                finished=true;
+                if(cabin.ropeStop){
+                    // End at a normal hover, not an active landing lease above the rope site.
+                    goal=pad.flat();pad=null;moving=true;id++;
+                }
+            }
             return;
         }
         if(!collecting){
@@ -310,9 +306,53 @@ public final class AirTaxi {
         hover=true;pad=pad.add(new TacV(0,18,0));id++;
         message(l,"CH-53 起飞悬停 · 按 U 指定卸载点");
     }
+    private boolean exiting(){
+        return riders.values().stream().anyMatch(s->s.onLine() || s.descending());
+    }
+    private boolean lower(ServerLevel l,Object body,long now){
+        if(!ropes){
+            CabinRopes.deploy(l,body,cabin.origin,true);
+            ropes=true;deployedAt=now;
+            Arrays.fill(nextLane,now);
+        }
+        if(now-deployedAt<12)return false;
+        // A deployed block flag is not evidence that a usable rope reaches the ground.
+        boolean valid=false;
+        for(int lane=0;lane<2;lane++){
+            var line=CabinRopes.line(l,body,CabinRopes.anchor(cabin.origin,lane));
+            if(CabinRopes.feet(l,line,null)!=null)valid=true;
+        }
+        if(!valid){
+            if(exiting() || playerOnLine)return false;
+            if(now-released>=60)failedStop(l,body,now);
+            return false;
+        }
+        ropeReady=true;
+        if(!announced){message(l,"CH-53 绳降通道就绪，可自行下机");announced=true;}
+        for(DeckSeat seat:riders.values()){
+            if(seat.onLine() || seat.descending() || !(seat.getFirstPassenger() instanceof LivingEntity s))continue;
+            int lane=seat.lane(cabin.origin);
+            for(int attempt=0;attempt<2;attempt++,lane=1-lane){
+                BlockPos anchor=CabinRopes.anchor(cabin.origin,lane);
+                if(CabinRopes.feet(l,CabinRopes.line(l,body,anchor),s)==null)continue;
+                long start=Math.max(now,nextLane[lane]);
+                seat.rappel(anchor,start);
+                nextLane[lane]=start+24;
+                break;
+            }
+        }
+        return true;
+    }
+    private void failedStop(ServerLevel l,Object body,long now){
+        if(cabin.ropeStop){
+            ropeFailed=true;
+            message(l,"CH-53 绳降不通，改找可降落的空地");
+        }
+        retry(l,body,now);
+    }
     private void stow(ServerLevel l,Object ship){
         if(ropes && ship!=null)CabinRopes.deploy(l,ship,cabin.origin,false);
-        ropes=false;
+        ropes=ropeReady=false;
     }
     private void retry(ServerLevel l,Object ship,long now){
         stow(l,ship);resetBoarding();
@@ -341,7 +381,13 @@ public final class AirTaxi {
     }
     public void tick(ServerLevel l,Object ship,HeliPilot p){
         long now=l.getGameTime();
+        int previous=riders.size();
         riders.entrySet().removeIf(e->!e.getValue().isAlive() || !e.getValue().isVehicle());
+        if(departed && (now%10==0 || previous!=riders.size())){
+            // Reconcile runtime seat references before deciding whether to leave this stop.
+            CabinRopes.reconcile(l,ship,sortie.shipId,riders);
+        }
+        if(riders.size()!=previous && unloading)released=now;
         if(cabin.origin==null){
             BlockPos flight=TaovAirFlightBridge.flightBlock(l,ship);
             if(flight==null)return;
@@ -352,12 +398,11 @@ public final class AirTaxi {
         ServerPlayer owner=l.getServer().getPlayerList().getPlayer(sortie.owner);
         if(owner!=null && owner.serverLevel()!=l)owner=null;
         boolean inside=cabin.inCabin(ship,owner,true);
-        boolean occupied=false;
+        boolean occupied=false;playerOnLine=false;
         for(ServerPlayer player:l.players()){
             if(player.position().distanceToSqr(pos)>3600)continue;
-            if(cabin.inCabin(ship,player,false) || ropes && CabinRopes.descending(l,ship,cabin.origin,player)){
-                occupied=true;break;
-            }
+            if(ropes && CabinRopes.descending(l,ship,cabin.origin,player))playerOnLine=true;
+            occupied|=playerOnLine || cabin.inCabin(ship,player,false);
         }
         if(now>=sortie.untilTick && !committed() && !occupied){close(l,p);return;}
         if(now%5==0){
@@ -376,9 +421,9 @@ public final class AirTaxi {
             if(!moving && pad==null && now>=search && (checking>=0 || goal.sub(here).flat().len()<85)){
                 if(checking<0)checking=now;
                 expanded=now-checking>=600;
-                pad=cabin.findStop(l,ship,goal,departed,window,now);
+                pad=cabin.findStop(l,ship,goal,departed && !ropeFailed,window,now);
                 search=now+5;
-                if(pad!=null){id++;chosen=now;}
+                if(pad!=null){id++;chosen=lastProgress=now;closest=Double.POSITIVE_INFINITY;}
             }
             window.finish(l);
         }
@@ -386,9 +431,16 @@ public final class AirTaxi {
         boolean down=!hover && pad!=null && p.settled(id);
         if(moving && p.settled(id)){
             if(!next(l,now))finished=true;
-        }else if(down)onGround(l,ship,inside,occupied,owner,now);
-        else if(!hover && pad!=null && !notified && now-chosen>500 && Math.hypot(pos.x-pad.x,pos.z-pad.z)<12){
-            retry(l,ship,now);
+        }else if(down){
+            lastProgress=now;
+            onGround(l,ship,inside,occupied,owner,now);
+        }
+        else if(!hover && pad!=null && !finished && !exiting() && !playerOnLine){
+            double error=Math.hypot(Math.hypot(pos.x-pad.x,pos.z-pad.z),pos.y-pad.y);
+            if(error+1<closest){closest=error;lastProgress=now;}
+            if(now-lastProgress>200 && (!notified || unloading || collecting)){
+                if(unloading)failedStop(l,ship,now);else retry(l,ship,now);
+            }else if(!notified && now-chosen>500 && error<12)retry(l,ship,now);
         }
         for(var seat:riders.values()){
             if(unloading && down && !cabin.ropeStop || seat.descending())seat.release();else seat.renew();

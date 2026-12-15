@@ -63,8 +63,22 @@ public class HeliChecks {
         }
         check(nav.arrived && Math.abs(b.pos.y-3)<.2,"reload and unload at destination "+b.pos);
     }
+    static void approachStall(){
+        HeliFlight nav=new HeliFlight();
+        HeliBody b=new HeliBody(new TacV(0,21,0),TacV.ZERO,0,0);
+        HeliOrder o=order(33,0,16,3);
+        for(int tick=0;tick<1200 && !nav.arrived;tick++){
+            HeliPicture p=new HeliPicture();p.pos=b.pos;p.vel=b.vel;p.agl=p.pos.y;p.t=tick*.05;
+            HeliCommand c=new HeliCommand(HeliMode.PATROL,TacV.ZERO,0,"");
+            // Traffic holds the final approach outside the 10m descent gate until we climb clear.
+            TacV traffic=p.pos.y<31 && p.pos.z<6?new TacV(0,0,-8):TacV.ZERO;
+            nav.update(o,p,(x,z)->0,tick,true,true,traffic,c);
+            b.step(c.vel,c.yaw,c.pitch,true);
+        }
+        check(nav.arrived && nav.recoveries>0,"stalled outside pad: "+b.pos);
+    }
     public static void main(String[] args){
-        radio();boundary();
+        radio();boundary();approachStall();
         for(int d:new int[]{500,1000,2000})simulate("flat"+d,(x,z)->0,d,false,false);
         simulate("reroute",(x,z)->0,1000,false,true);
         simulate("pad",(x,z)->0,500,true,false);
