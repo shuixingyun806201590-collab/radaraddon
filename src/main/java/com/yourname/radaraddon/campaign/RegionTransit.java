@@ -12,6 +12,8 @@ import java.util.function.Predicate;
 
 /** Server thread only. Assign each walker a separate cursor, including the ones left behind. */
 final class RegionTransit {
+    final RadioBuildings buildings=new RadioBuildings();
+    private final RadioGarrison garrison=new RadioGarrison();
     private final MarchWindow window=new MarchWindow();
     private final Map<String,MarchPath> paths=new HashMap<>();
     private final Map<String,RegionGoal> direct=new HashMap<>();
@@ -23,17 +25,17 @@ final class RegionTransit {
 
     private final Map<UUID,List<FriendlySoldier>> passengers=new HashMap<>();
     private final Set<UUID> reserved=new HashSet<>();
-    void begin(){used.clear();window.begin();passengers.clear();reserved.clear();}
+    void begin(){garrison.begin();used.clear();window.begin();passengers.clear();reserved.clear();}
     void prepare(ServerLevel l,RegionTask route,Map<String,Participant> units){
         if(!route.individual)return;
-        for(String key:route.active.keySet()){
+        for(String key:route.goal.fast()?route.selected:route.active.keySet()){
             Participant p=units.get(key);
             if(p!=null && p.available() && route.permits(p) && p.type()==Participant.FOOT)
                 passengers.computeIfAbsent(route.cohort,k->new ArrayList<>()).addAll(RegionSquads.members(l,p));
         }
     }
     void finish(ServerLevel l) {
-        window.finish(l);
+        garrison.finish(l.getGameTime());window.finish(l);
         paths.keySet().retainAll(used);
         direct.keySet().retainAll(used);
         rides.entrySet().removeIf(e->{
@@ -49,17 +51,33 @@ final class RegionTransit {
             .anyMatch(p->!p.air() && t.goal.distance(p.x(),p.z())>56);
     }
 
+    private static int[] from(double x,double z,MarchPath path){
+        if(path==null || !path.road)return new int[0];
+        int[] line=path.preview(),full=new int[line.length+2];
+        full[0]=(int)Math.floor(x);full[1]=(int)Math.floor(z);
+        System.arraycopy(line,0,full,2,line.length);
+        return full;
+    }
+    int[] remaining(Participant u){
+        return from(u.x(),u.z(),paths.get(u.key()));
+    }
+
     int[] roadPlan(ServerLevel l,double x,double z,RegionGoal goal){
-        if(goal.distance(x,z)<96)return new int[0];
-        return new MarchPath(graph(l,l.getGameTime()),x,z,goal,l.getGameTime()).preview();
+        if(goal.distance(x,z)<(goal.fast()?28:96))return new int[0];
+        return from(x,z,new MarchPath(graph(l,l.getGameTime()),x,z,goal,l.getGameTime()));
     }
 
     boolean forming(ServerLevel l,RegionTask t,Map<String,Participant> pool){
-        if(!t.individual || !t.goal.line() && t.queue.isEmpty())return false;
+        if(!t.individual)return false;
+        Boarding ride=rides.get(t.selected.iterator().next());
+        if(ride!=null && ride.occupied())return true;
+        if(!t.goal.line() && !t.goal.building() && t.queue.isEmpty())return false;
         Participant p=pool.get(t.selected.iterator().next());
         if(p==null || p.type()!=Participant.FOOT)return false;
         var group=RegionSquads.members(l,p);
         if(group.size()!=p.size())return true;
+        if(t.goal.building())return !garrison.settled(l,group,buildings.at(l,t.goal.x(),t.goal.z()));
+        if(group.stream().anyMatch(garrison::leaving))return true;
         for(int i=0;i<group.size();i++){
             var s=group.get(i);
             if(s.isPassenger() || RadioMoves.pending(t.goal,i,group.size(),s.getX(),s.getZ()))return true;
@@ -94,7 +112,7 @@ final class RegionTransit {
         MarchPath path=paths.get(key);
         if(path==null || !path.destination.equals(goal) || path.stalled(now)) {
             boolean bypass=path!=null && path.destination.equals(goal) && path.road;
-            path=new MarchPath(bypass || goal.distance(x,z)<96?null:graph(l,now),x,z,goal,now);
+            path=new MarchPath(bypass || goal.distance(x,z)<(goal.fast()?28:96)?null:graph(l,now),x,z,goal,now);
             paths.put(key,path);
         }
         boolean vehicle=key.startsWith("T");
@@ -102,7 +120,7 @@ final class RegionTransit {
         boolean ok=window.request(l,x,z) & window.request(l,next.x()+.5,next.z()+.5);
         if(vehicle && next.distance(x,z)>30)ok &= window.request(l,(x+next.x()+.5)*.5,(z+next.z()+.5)*.5);
         if(!ok){path.waitForLoad(now);return new Assignment(next,true,"预载前路");}
-        return new Assignment(next,false,path.road?"沿公路机动":"分段转移");
+        return new Assignment(next,false,path.road?"沿公路机动":goal.fast()?"直接机动":"分段转移");
     }
 
     void apply(ServerLevel l,RegionTask t,Map<String,Participant> units,Set<UUID> flying,Predicate<Participant> allowed) {
@@ -127,7 +145,7 @@ final class RegionTransit {
             if(tank==null)continue;
             double d=t.goal.distance(p.x(),p.z());
             Boarding ride=rides.get(key);
-            if(ride==null && MarchPath.pickup(d,0) && !all.isEmpty()){
+            if(ride==null && MarchPath.pickup(t.goal,d,0) && !all.isEmpty()){
                 ride=new Boarding(tank,t.goal,l.getGameTime());
                 rides.put(key,ride);
             }
@@ -140,7 +158,7 @@ final class RegionTransit {
                     paths.remove(key);status=stop;continue;
                 }
             }
-            if(!MarchPath.directApproach(d,local,t.goal.equals(direct.get(key)))){
+            if(t.goal.fast()?(!local || d>18):!MarchPath.directApproach(d,local,t.goal.equals(direct.get(key)))){
                 direct.remove(key);
                 Assignment a=leg(l,key,p.x(),p.z(),t.goal);
                 t.active.put(key,a);if(status==null)status=a.state();
@@ -159,6 +177,8 @@ final class RegionTransit {
             double far=-1;
             Assignment original=t.active.get(e.getKey());
             boolean split=e.getValue().stream().anyMatch(s->s.isPassenger() || t.goal.distance(s.getX(),s.getZ())>56);
+            var house=t.goal.building()?buildings.at(l,t.goal.x(),t.goal.z()):null;
+            boolean blocked=false,leaving=false,near=false;
             int slot=-1;
             for(FriendlySoldier s:e.getValue()){
                 slot++;
@@ -166,6 +186,18 @@ final class RegionTransit {
                 if(reserved.contains(s.getUUID())){waiting++;window.request(l,s.getX(),s.getZ());continue;}
                 double d=t.goal.distance(s.getX(),s.getZ());
                 if(d>56)lagging.add(t.id);
+                if(garrison.exit(l,s,house)){
+                    window.request(l,s.getX(),s.getZ());leaving=true;continue;
+                }
+                if(t.goal.building() && local && d<=36){
+                    near=true;
+                    window.request(l,s.getX(),s.getZ());
+                    if(house!=null){
+                        window.request(l,house.doorX,house.doorZ);
+                        if(!garrison.enter(l,s,house))blocked=true;
+                    }else s.march(s.position(),l.getGameTime()+12,false);
+                    continue;
+                }
                 if(local && t.goal.line() && d<=42){
                     int count=e.getValue().size();
                     double sx=t.goal.slotX(slot,count),sz=t.goal.slotZ(slot,count);
@@ -185,13 +217,17 @@ final class RegionTransit {
                 // A dismounted member may be hundreds of blocks ahead of its walking squadmates.
                 RegionGoal end=split || original.goal().town()!=t.goal.town() || original.goal().distance(t.goal.x(),t.goal.z())>20
                     ?t.goal:original.goal();
+                if(end.fast())end=new RegionGoal(end.x(),end.z(),-1,-1);
                 Assignment a=leg(l,"W"+s.getUUID(),s.getX(),s.getZ(),end);
                 Vec3 at=a.waiting()?s.position():new Vec3(a.goal().x()+.5,s.getY(),a.goal().z()+.5);
                 if(split || !local || d>28 || s.level().getNearestPlayer(s,160)==null)
                     s.march(at,l.getGameTime()+10,false);
                 if(d>far){far=d;report=a;}
             }
-            if(waiting>0 || aboard>0){
+            if(leaving || near){
+                status=leaving?"正在出楼":garrison.state(l,e.getValue(),house,blocked);
+                t.active.put(e.getKey(),new Assignment(t.goal,false,status));
+            }else if(waiting>0 || aboard>0){
                 if(e.getValue().stream().anyMatch(s->flying.contains(s.getUUID()))){
                     lagging.add(t.id);
                     t.active.put(e.getKey(),new Assignment(t.goal,true,"空运 "+aboard+" · 等候 "+waiting));

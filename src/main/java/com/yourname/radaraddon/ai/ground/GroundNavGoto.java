@@ -38,6 +38,23 @@ public final class GroundNavGoto {
 	private static GroundNavMap map;
 	private static GroundReservations reservations;
 	private static GroundNavBudget budget;
+	public static int[] preview(long shipId,double x,double z) {
+		GroundNavPilot pilot=PILOTS.get(shipId);
+		GroundRoute route=pilot==null?null:pilot.route();
+		if(route==null || !route.usable())return new int[0];
+		int start=route.segmentAt(pilot.follower.progress)+1;
+		int n=Math.min(48,route.n()-start);
+		if(n<=0)return new int[0];
+		int[] points=new int[2*n+2];
+		points[0]=(int)Math.floor(x);points[1]=(int)Math.floor(z);
+		for(int i=0;i<n;i++){
+			int j=start+i*(route.n()-1-start)/Math.max(1,n-1);
+			points[2*i+2]=(int)Math.floor(route.x[j]);
+			points[2*i+3]=(int)Math.floor(route.z[j]);
+		}
+		return points;
+	}
+
 	private static final Map<Long, GroundNavPilot> PILOTS = new HashMap<>();
 	private static final Map<Long, Double> SPEED = new HashMap<>();
 	private static final Map<Long, GroundRoute> ROUTE = new HashMap<>();

@@ -223,7 +223,7 @@ public final class SoldierBrainGoal extends Goal {
 
         if (SoldierKind.antiArmor(brain.kind)) shell(l, now);
         Vec3 fireAt = aim != null ? aim : shellAt;
-        if(fireAt==null && s instanceof FriendlySoldier walker && walker.inLine()){
+        if(fireAt==null && s instanceof FriendlySoldier walker && (walker.inLine() || walker.indoors())){
             march(l,now);
             body.setSoldierPose(SoldierPose.HOLD);
             poseNow=SoldierPose.HOLD;poseHeld=0;
@@ -1415,6 +1415,16 @@ public final class SoldierBrainGoal extends Goal {
     /** Ground under a point if its chunk is loaded and it is not a roof well above the soldier; else the soldier's own height. */
     private long nextMarch;
     private void march(ServerLevel l,long now) {
+        openDoor(l);
+        if(s instanceof FriendlySoldier walker && walker.indoors()){
+            if(s.distanceToSqr(body.goalX(),walker.indoorY(),body.goalZ())<.64){
+                s.getNavigation().stop();
+            }else if(now>=nextMarch && SoldierPathBudget.take(now)){
+                nextMarch=now+12;
+                s.getNavigation().moveTo(body.goalX(),walker.indoorY(),body.goalZ(),RUN);
+            }
+            return;
+        }
         if(s.isInWater())s.getJumpControl().jump();
         double dx=body.goalX()-s.getX(),dz=body.goalZ()-s.getZ(),d=Math.hypot(dx,dz);
         if(d<.8){

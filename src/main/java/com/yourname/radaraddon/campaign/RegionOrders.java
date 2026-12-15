@@ -198,6 +198,7 @@ public final class RegionOrders extends SavedData {
     private void run(ServerLevel l,long now) {
         if(!urgent && pending.isEmpty() && now-lastScan<5)return;
         if(now%200<5) {
+            transit.buildings.queries.entrySet().removeIf(e->now-e.getValue()>1200);
             probes.entrySet().removeIf(e->now-e.getValue()>1200);
             requests.entrySet().removeIf(e->now-e.getValue()>1200);
             edits.entrySet().removeIf(e->now-e.getValue()>1200);

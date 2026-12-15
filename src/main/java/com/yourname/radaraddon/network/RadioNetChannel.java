@@ -13,6 +13,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class RadioNetChannel {
 
     /**
+     * 15: quick moves, navigation polylines and individual buildings.
      * 14: radio squad layout, route edits, roster changes and path probes.
      * 13: scoped RTS routes, transport orders and actual stop markers.
      * 12: CH-53 orders specify landing sites. Only infantry take seats.
@@ -25,7 +26,7 @@ public final class RadioNetChannel {
      * 2: RadioNetOpPacket (C2S, D7: call with chosen marks / addressee marks done / caller cancels).
      * 1: RadioNetDeltaPacket (S2C, per-net incremental marks/stations for subscribed players).
      */
-    private static final String PROTOCOL = "14";
+    private static final String PROTOCOL = "15";
     public static String protocol() { return PROTOCOL; }
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "radionet"),
