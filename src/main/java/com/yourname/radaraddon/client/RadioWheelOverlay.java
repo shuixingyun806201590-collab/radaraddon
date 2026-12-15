@@ -392,7 +392,7 @@ public final class RadioWheelOverlay {
         if (layer == LAYER_WING || layer == LAYER_WING_MARK || wingHover) {
             g.drawCenteredString(font, layer == LAYER_WING_MARK
                             ? "选本网标记：对地机下一轮进场打，制空 / 直升机飞过去交战"
-                            : "队友机 " + AirSupportCatalog.COST + "券 · 油量8分钟 · 弹药不限 · 召唤点=准星落点（看天则在头顶）",
+                            : "队友机 " + AirSupportCatalog.COST + "券 · CH-53 自动接送 · 准星选目的地，看天登机后悬停",
                     cx, foot, withAlpha(0xFFB0B0B0, t));
             foot += 12;
         } else if (layer >= LAYER_MILU_KIND && layer <= LAYER_MILU_GRIEF) {
@@ -715,7 +715,7 @@ public final class RadioWheelOverlay {
             add(com.yourname.radaraddon.radionet.AirdropCatalog.ARMOR_LABEL, KIND_ARMOR_DROP);
             add("返回", KIND_BACK);
         } else if(layer==LAYER_LIFT){
-            addNato("来接我",KIND_LIFT,(byte)0);
+            addNato("自动接我和步兵",KIND_LIFT,(byte)0);
             addNato("准星处降落",KIND_LIFT,(byte)1);
             addNato("登机",KIND_LIFT,(byte)2);
             addNato("下机",KIND_LIFT,(byte)3);

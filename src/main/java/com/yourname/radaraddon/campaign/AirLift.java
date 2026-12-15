@@ -36,7 +36,7 @@ final class AirLift {
     String state(){return releaseAt>=0?"下机 "+seats.size():pickup?"接人 "+seats.size()+"/"+(seats.size()+queue.size()):"空运 "+seats.size()+"/6";}
 
     static Vec3 step(ServerLevel l,Vec3 top,Vec3 out,LivingEntity s,boolean exit){
-        for(int n=0;n<(exit?8:1);n++){
+        for(int n=0;n<(exit?8:5);n++){
             Vec3 p=top.add(out.scale(4.7+n*.6));
             Vec3 feet=CrewSeats.stand(l,p.x,top.y-2,p.z);
             if(feet==null || feet.y>top.y+.5 || feet.y<top.y-4.5 || !l.getWorldBorder().isWithinBounds(BlockPos.containing(feet)))continue;

@@ -76,6 +76,11 @@ public class RadioNetOpPacket {
         return new RadioNetOpPacket(OP_SUMMON, radio, BlockPos.ZERO, type, 0, null, "", "", x, y, z);
     }
 
+    public static RadioNetOpPacket shuttle(BlockPos radio, double x, double z, String groups) {
+        return new RadioNetOpPacket(OP_SUMMON,radio,BlockPos.ZERO,
+                com.yourname.radaraddon.radionet.AirSupportCatalog.SHUTTLE,0,null,groups,"",x,0,z);
+    }
+
     public static RadioNetOpPacket supportStrike(BlockPos radio, int markCode) {
         return supportStrike(radio, markCode, 0);
     }
@@ -135,7 +140,9 @@ public class RadioNetOpPacket {
                         pkt.phrases, pkt.remark);
                 case OP_COMPLETE -> RadioNetOps.complete(player, pkt.radio, pkt.callId);
                 case OP_CANCEL -> RadioNetOps.cancel(player, pkt.radio, pkt.callId);
-                case OP_SUMMON -> com.yourname.radaraddon.radionet.AirSupportOps.summon(player, pkt.radio, pkt.mission,
+                case OP_SUMMON -> pkt.mission==com.yourname.radaraddon.radionet.AirSupportCatalog.SHUTTLE
+                        ? com.yourname.radaraddon.radionet.AirSupportOps.shuttle(player,pkt.radio,pkt.x,pkt.z,pkt.phrases)
+                        : com.yourname.radaraddon.radionet.AirSupportOps.summon(player, pkt.radio, pkt.mission,
                         new net.minecraft.world.phys.Vec3(pkt.x, pkt.y, pkt.z));
                 case OP_SUPPORT_STRIKE -> com.yourname.radaraddon.radionet.AirSupportOps.strike(player, pkt.radio, pkt.callId, pkt.mission);
                 case OP_LIFT -> com.yourname.radaraddon.campaign.AirTaxi.command(player,pkt.mission,pkt.x,pkt.z);

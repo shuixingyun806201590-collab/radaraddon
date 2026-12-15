@@ -23,6 +23,9 @@ public final class AirSupportSortie {
     /** 蓝图（AI_INFO 名，例 jh17）与 TAOV 键（default:jh17）。 */
     public final String blueprint, key, team;
     public final Vec3 anchor;
+    // Set only on an explicit passenger request. Consumed once the pilot is available.
+    Vec3 shuttleTarget;
+    String shuttleGroups;
     public final int cost;
     public final long startTick, untilTick;
     public long shipId;
