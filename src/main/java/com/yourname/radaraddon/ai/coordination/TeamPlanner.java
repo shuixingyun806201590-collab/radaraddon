@@ -109,7 +109,7 @@ public final class TeamPlanner {
             double radius=u.air() ? (u.type()==Participant.HELI?90:250)
                 : t.order==RegionTask.GATHER?12:t.goal.sector()<0?48:16;
             boolean flying=t.flightState.containsKey(key);
-            if(t.individual && !u.air())radius=12;
+            if(t.individual && !u.air())radius=t.goal.building()?36:12;
             boolean here=(flying?t.settled.contains(key):d<=radius) && u.real() && (loaded || u.air());
             boolean pause=false;
             if(here) {

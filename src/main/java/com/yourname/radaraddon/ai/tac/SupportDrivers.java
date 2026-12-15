@@ -28,6 +28,17 @@ public final class SupportDrivers {
 		};
 	}
 
+	/** Fixed-wing pilots command a direction each tick. They have no stored list of future nodes. */
+	public static TacV heading(int driver,long sid){
+		if(driver==GaSupport.TAC){
+			TacPilot p=TacDriver.pilot(sid);
+			return p==null || !p.steering || p.lastCmd==null?null:p.lastCmd.dir;
+		}
+		if(driver!=GaSupport.GA)return null;
+		GaPilot p=GaDriver.pilot(sid);
+		return p==null || !p.steering || p.lastCmd==null?null:p.lastCmd.dir;
+	}
+
 	public static GaSupport supportOf(int driver, long sid) {
 		return switch (driver) {
 			case GaSupport.TAC -> TacDriver.supportOf(sid);

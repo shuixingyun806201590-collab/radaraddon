@@ -73,6 +73,10 @@ final class RegionAir {
         AirSupportSortie s=flights.get(key);
         return s!=null && "ch53-lift".equals(s.blueprint)?s:null;
     }
+    TacV heading(String key){
+        var flight=flights.get(key);
+        return flight==null?null:SupportDrivers.heading(flight.driver,flight.shipId);
+    }
     long hull(String key){
         if(flights.containsKey(key))return flights.get(key).shipId;
         CampaignUnit unit=nativeFlights.get(key);

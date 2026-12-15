@@ -107,6 +107,12 @@ public final class SiegeInfantry {
     }
 
     /** SOLDIER-4D2a: every campaign soldier of every town (read only; the player's soldiers look for targets here). */
+    public static boolean present(net.minecraft.server.level.ServerLevel level,java.util.function.Predicate<SiegeSoldier> test){
+        for(var group:BY_TOWN.values())for(var s:group)
+            if(s.level()==level && s.isAlive() && test.test(s))return true;
+        return false;
+    }
+
     static List<SiegeSoldier> everyone() {
         List<SiegeSoldier> out = new ArrayList<>();
         for (Set<SiegeSoldier> set : BY_TOWN.values()) out.addAll(set);

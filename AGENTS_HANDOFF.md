@@ -6,6 +6,7 @@
 
 ## 当前任务与范围
 - Codex [大陆聚落 V54](docs/ai/tasks/2026-12-16-city54.md) integrate-city54-20261216，campaign/city、CampaignCityBuild、沿路聚落、独立台架。
+- Codex [电台快速机动与驻楼](docs/ai/tasks/2026-12-16-radio-fast.md) integrate-coordination-20261215，电台地图、行军、城市驻楼。
 - Codex [电台步兵与队形](docs/ai/tasks/2026-12-16-radio-squads.md) integrate-coordination-20261215@564ceceba498 含 f26c074b2e52、[CH-53](docs/ai/tasks/2026-12-16-rts.md)，海猴 F42DB9F2 已装，radionet=14，本机登记，待实测。
 - Codex [机械肢全身协调](docs/ai/tasks/2026-12-16-limb-studio.md) integrate-sead-dead-20261210@f26c074b2e52 已推并通知，海猴 dbc4ada23e61 / 2BF9AB81 已核，limb_drive 16，实机待测。
 - Codex [机械肢姿态与驾驶](docs/ai/tasks/2026-12-16-limb-pose.md) integrate-sead-dead-20261210@cb0b6f9bab42，复查 limb、cannon/lance 关节限位与持续跟随。

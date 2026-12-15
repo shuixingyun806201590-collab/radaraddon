@@ -14,10 +14,13 @@ final class RadioSquadOrders {
     static final Set<String> OPS=Set.of("split","merge","balance","line","lineAdd","omit","earlier","place");
 
     private static boolean allowed(ServerPlayer p,RegionOrders service,RegionTask parent,Participant u,int iff){
-        if(u==null || u.owner()==null || !u.available() || !u.key().startsWith("F") || u.type()!=Participant.FOOT)return false;
+        return u!=null && u.type()==Participant.FOOT && u.key().startsWith("F") && visible(p,service,parent,u,iff);
+    }
+    private static boolean visible(ServerPlayer p,RegionOrders service,RegionTask parent,Participant u,int iff){
+        if(u==null || u.owner()==null || !u.available())return false;
         var owner=p.getServer().getPlayerList().getPlayer(u.owner());
         return owner!=null && owner.level()==p.level() && RegionOrders.team(p).equals(RegionOrders.team(owner))
-            && (parent==null?p.getUUID().equals(u.owner()):parent.joined.contains(u.owner()) && (parent.mask&Participant.FOOT)!=0)
+            && (parent==null?p.getUUID().equals(u.owner()):parent.joined.contains(u.owner()) && (parent.mask&u.type())!=0)
             && service.air.allowed(u.key(),RegionOrders.team(p),iff);
     }
     private static boolean point(ServerPlayer p,int x,int z){
@@ -31,8 +34,15 @@ final class RadioSquadOrders {
         out.putString("probe",r.arg());out.putInt("x",r.x());out.putInt("z",r.z());
         var t=service.membership(p.getUUID());
         Participant u=service.units.get(r.arg());
-        if(!allowed(p,service,t,u,iff) || !point(p,r.x(),r.z()) || t!=null && !t.leader.equals(p.getUUID()))return;
+        if(!visible(p,service,t,u,iff) || !point(p,r.x(),r.z()) || t!=null && !t.leader.equals(p.getUUID()))return;
         var l=p.serverLevel();
+        if(u.type()==Participant.VEHICLE){
+            var goal=new RegionGoal(r.x(),r.z(),-1,-1).rapid(r.screen());
+            out.putIntArray("path",service.transit.roadPlan(l,u.x(),u.z(),goal));
+            out.putBoolean("road",true);
+            return;
+        }
+        if(u.type()!=Participant.FOOT)return;
         var walker=RegionSquads.members(l,u).stream().filter(s->!s.isPassenger()).min(
             Comparator.comparingDouble(s->Math.hypot(s.getX()-u.x(),s.getZ()-u.z()))).orElse(null);
         if(walker==null)return;
@@ -121,7 +131,7 @@ final class RadioSquadOrders {
         for(var s:group){
             if(s.isPassenger()){aboard++;continue;}
             if(route.goal.distance(s.getX(),s.getZ())-best>24)lag++;
-            if(s.radioStalled(route.id,route.stage,route.goal.line()?
+            if(!route.goal.building() && s.radioStalled(route.id,route.stage,route.goal.line()?
                 RadioMoves.pending(route.goal,group.indexOf(s),group.size(),s.getX(),s.getZ()):route.goal.distance(s.getX(),s.getZ())>5))stuck++;
             var path=s.getNavigation().getPath();
             if(path==null || path.isDone() || row.contains("walk"))continue;

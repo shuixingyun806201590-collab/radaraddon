@@ -76,6 +76,14 @@ public final class FriendlySoldier extends SoldierMob {
     boolean meetingTransport(){
         return pickupUntil>0 && level().getGameTime()<=pickupUntil && !isPassenger();
     }
+    private Vec3 interior;
+    public void throughDoor(Vec3 target,long until){
+        if(meetingTransport())return;
+        march(target,until,false);
+        interior=target;
+    }
+    boolean indoors(){return interior!=null && interior==marchPoint && marching();}
+    double indoorY(){return interior.y;}
     private boolean boarding;
     public void march(Vec3 point,long until,boolean approach) {
         if(meetingTransport())return;
