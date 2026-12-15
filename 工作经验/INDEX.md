@@ -3,7 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
-- [远景调速与内存分组](lessons/dh-pressure.md)
+- [远景调速与内存分组](lessons/dh-pressure.md) · [铁路排队与渲染提交](lessons/rail-pacing.md)
 - [远景查询与客户端更新](lessons/client-tick.md)
 - [天空和小批次上传](lessons/sky-stream.md)
 - [跨城、转向、测试车身份与旧残骸](lessons/region-march.md)
@@ -98,3 +98,5 @@
 
 - `摩托化 火炮 HE 全服名额 原生炮弹 卸载/维度交接` → [支援生命周期](lessons/motor-artillery-lifetime.md)；源码/台架/API已验，原机待验。
 
+
+- [头盔 HUD C 飞控读数与雷达重叠](lessons/helmet-hud-c.md)

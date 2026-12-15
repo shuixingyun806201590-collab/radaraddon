@@ -52,6 +52,23 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     /** GUI / 飞控指令推力（牛顿，可负）。 */
     private double commandedThrust;
     private double deliveredThrust;
+    // Runtime only. Keep the original redstone/CC setpoint for handback.
+    private long pilotUntil = Long.MIN_VALUE;
+    private double pilotFraction;
+
+    public void seatDrive(double fraction) {
+        pilotUntil = level.getGameTime() + 2;
+        pilotFraction = Mth.clamp(fraction, 0.0, 1.0);
+    }
+
+    public void releaseSeatDrive() {
+        pilotUntil = Long.MIN_VALUE;
+        pilotFraction = 0;
+    }
+
+    public double seatCapacity() {
+        return integrity >= .05f ? kineticFactor() * integrity * maxThrustNewtons() : 0;
+    }
     private double horizontalTilt;
     private double verticalTilt;
     private float bladeAngle;
@@ -346,6 +363,14 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     private void tickServer() {
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
 
+        if (level.getGameTime() <= pilotUntil) {
+            // One bounded disk force at the physics step replaces per-block impulses.
+            deliveredThrust = pilotFraction * seatCapacity();
+            if (level instanceof ServerLevel sl) spinSync.tick(sl, worldPosition, spinRatio());
+            syncContainerData();
+            if (syncCooldown-- <= 0) { syncCooldown = 12; sendData(); }
+            return;
+        }
         int analog = analogCommand();
         if (analog > 0) {
             commandedThrust = (analog / 15.0) * maxThrustNewtons();
@@ -453,7 +478,7 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     @Override
     protected void write(CompoundTag tag, boolean clientPacket) {
         super.write(tag, clientPacket);
-        tag.putDouble("CmdThrust", commandedThrust);
+        tag.putDouble("CmdThrust", clientPacket && level != null && level.getGameTime() <= pilotUntil ? pilotFraction * maxThrustNewtons() : commandedThrust);
         tag.putDouble("HTilt", horizontalTilt);
         tag.putDouble("VTilt", verticalTilt);
         tag.putFloat("Integrity", integrity);

@@ -256,8 +256,10 @@ public final class AirborneHmdHud {
             HudRadarLayout scope = HudRadarScope.lastLayout();
             if (scope != null && rej == REJ_NORM) y = Math.max(33, Math.min(y, scope.y - 75));
             int w = Mth.clamp(Math.round(68 * ts), 63, Math.min(100, sw/4));
-            readout(g, font, 9, y, w, "IAS", Math.round(ias), HudLayoutPrefs.Piece.IAS);
-            readout(g, font, sw-9-w, y, w, "AGL", Math.round(alt), HudLayoutPrefs.Piece.ALT);
+            if(!com.yourname.radaraddon.testflight.craft.client.CraftFlightHud.rotary()){
+                readout(g, font, 9, y, w, "IAS", Math.round(ias), HudLayoutPrefs.Piece.IAS);
+                readout(g, font, sw-9-w, y, w, "AGL", Math.round(alt), HudLayoutPrefs.Piece.ALT);
+            }
             com.yourname.radaraddon.testflight.craft.client.CraftFlightHud.helmet(y + 18, w);
         } else {
             int tapeH = Math.max(48, Math.round(90 * ts));
