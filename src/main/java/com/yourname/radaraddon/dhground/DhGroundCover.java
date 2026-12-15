@@ -114,6 +114,20 @@ public final class DhGroundCover {
 		return out;
 	}
 
+	/** Gaps in a coarser ring, restricted to the active tree. Never request a
+	 * coarser replacement for a region already covered by a parent or children. */
+	public static long[] uncovered(long[] keys, Set<Long> wanted, Set<Long> split, LongPredicate have) {
+		long[] missing = new long[keys.length];
+		int n = 0;
+		Map<Long, Boolean> memo = new HashMap<>();
+		for (long k : keys) {
+			if (!wanted.contains(k) && !split.contains(k)) continue;
+			if (have.test(k) || hadAbove(k, have) || whole(k, wanted, split, have, memo)) continue;
+			missing[n++] = k;
+		}
+		return java.util.Arrays.copyOf(missing, n);
+	}
+
 	private static boolean hadAbove(long k, LongPredicate have) {
 		for (long p = DhGroundTile.parent(k); p != DhGroundTile.NONE_KEY; p = DhGroundTile.parent(p)) if (have.test(p)) return true;
 		return false;

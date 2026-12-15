@@ -11,9 +11,75 @@ public final class LimbToolPose {
     private double lastScore;
     private static final double[][] PROBES={{0,0,0},{0,-.54,0},{0,.48,0},{.46,0,0},{-.46,0,0},{0,0,.46},{0,0,-.46}};
 
+    // Bound angular lag independently of range. Hits always use the actual animated axis.
     public static boolean aligned(double dot,double distance,boolean emitting) {
-        return distance>.05 && dot>=Math.cos(Math.toRadians(Math.min(emitting?2.5:1.6,
-            Math.toDegrees(Math.atan2(emitting?.55:.35,distance)))));
+        return distance>.05 && dot>=Math.cos(Math.toRadians(emitting?7:3.5));
+    }
+
+    private static double yaw(double value) {
+        return LimbKinematics.clamp(value,-LimbKinematics.YAW_MAX,LimbKinematics.YAW_MAX);
+    }
+
+    // Aim the whole chain. In each parent frame compute the angular residual at the
+    // tool pivot, then spread it across hinges that can still move in that direction.
+    private static void aim(int f,int[][] h,double[] rest,double[] v,double[] goal,double[][] pivots,double[][] pre) {
+        int k=h.length-1;
+        double[] forward=LimbKinematics.forward(f), right=LimbKinematics.right(f);
+        for(int round=0;round<6;round++) {
+            LimbTentacleIK.forward(f,h,v,rest,pivots,pre);
+            double[] p=pivots[k];
+            double[] g=CraneRigMath.unrotate(pre[k],goal[0]-p[0],goal[1]-p[1],goal[2]-p[2]);
+            double a=g[0]*forward[0]+g[2]*forward[2], b=g[0]*right[0]+g[2]*right[2];
+            double y=Math.toDegrees(Math.atan2(b,a));
+            double pitch=Math.toDegrees(Math.atan2(g[1],Math.hypot(a,b)));
+            v[2*k+1]=yaw(y);
+            v[2*k]=LimbKinematics.clamp(pitch,LimbKinematics.pitchMin(h[k]),LimbKinematics.pitchMax(h[k]));
+            if (round==5 || k==0) break;
+            double dy=y-v[2*k+1], dp=pitch-v[2*k];
+            if (Math.abs(dy)+Math.abs(dp)<.001) break;
+            double distance=Math.max(1,Math.sqrt(a*a+b*b+g[1]*g[1]));
+            boolean moved=false;
+            for(int j=k-1;j>=0;j--) {
+                double leverage=1+Math.max(0,h[k][0]-h[j][0])/distance;
+                double oldYaw=v[2*j+1], oldPitch=v[2*j];
+                double step=1.08/((j+1)*leverage);
+                v[2*j+1]=yaw(oldYaw+dy*step);
+                v[2*j]=LimbKinematics.clamp(oldPitch+dp*step,LimbKinematics.pitchMin(h[j]),LimbKinematics.pitchMax(h[j]));
+                dy-=(v[2*j+1]-oldYaw)*leverage;
+                dp-=(v[2*j]-oldPitch)*leverage;
+                moved|=Math.abs(v[2*j+1]-oldYaw)+Math.abs(v[2*j]-oldPitch)>.0001;
+            }
+            if(!moved) break;
+        }
+    }
+
+    // Prevent a folded tool from cutting through an earlier link. Exclude the
+    // common knuckle, but test the rest of the tool against all previous links.
+    static boolean foldedAt(int f,int[][] h,double[] angles,double[] rest) {
+        double bend=0;
+        for(int i=2;i<angles.length;i++) bend+=Math.abs(angles[i]);
+        if (bend<85) return false;
+        double[][] joints=new double[h.length][];
+        double[] tip=LimbTentacleIK.forward(f,h,angles,rest,joints,null);
+        return folded(joints,tip);
+    }
+
+    static boolean folded(double[][] joints,double[] tip) {
+        int k=joints.length-1;
+        double[] root=joints[k];
+        double dx=tip[0]-root[0],dy=tip[1]-root[1],dz=tip[2]-root[2];
+        int steps=(int)Math.ceil(2*Math.sqrt(dx*dx+dy*dy+dz*dz));
+        for(int n=3;n<=steps;n++) {
+            double u=(double)n/steps;
+            for(int j=0;j<k;j++) {
+                double[] p=joints[j],q=joints[j+1];
+                double x=root[0]+dx*u-p[0],y=root[1]+dy*u-p[1],z=root[2]+dz*u-p[2];
+                double a=q[0]-p[0],b=q[1]-p[1],c=q[2]-p[2];
+                double t=LimbKinematics.clamp((x*a+y*b+z*c)/Math.max(.0001,a*a+b*b+c*c),0,1);
+                if (sq(x-t*a)+sq(y-t*b)+sq(z-t*c)<1.05*1.05) return true;
+            }
+        }
+        return false;
     }
 
     // Pivot to tool tip, sampled at most half a block apart.
@@ -51,26 +117,27 @@ public final class LimbToolPose {
             double distance=goal==null?100:Math.sqrt(sq(goal[0]-root[0])+sq(goal[1]-root[1])+sq(goal[2]-root[2]));
             double span=Math.max(1,h[count-1][0]-h[0][0]);
             double close=Math.max(0,Math.min(1,1-distance/(span+4)));
-            double lift=switch(route) {case 1->65; case 4->80; default->32;};
+            double[] ahead=LimbKinematics.forward(f), right=LimbKinematics.right(f);
+            double xz=goal==null?0:Math.toDegrees(Math.atan2((goal[0]-root[0])*right[0]+(goal[2]-root[2])*right[2],
+                    (goal[0]-root[0])*ahead[0]+(goal[2]-root[2])*ahead[2]));
+            double lift=switch(route) {case 1->65; case 4->80; case 3->12; default->32;};
             lift=Math.min(84,lift+close*24);
             for(int j=0;j<count-1;j++) {
-                double pitch=j==0?lift:(j==1 && count>2 ? -lift*(route==4?0.18:0.72):0);
+                double pitch=j==0?lift:(j==1 ? -lift*(route==4?1.08:route==1?1:.72):0);
+                if (route==4 && j==2) pitch=-26;
                 v[2*j]=LimbKinematics.clamp(pitch,LimbKinematics.pitchMin(h[j]),LimbKinematics.pitchMax(h[j]));
-                v[2*j+1]=(route==2?1:route==3?-1:0)*Math.min(18,52.0/count);
+                double bias=(route==2?1:route==3?-1:0)*Math.min(10,30.0/count);
+                v[2*j+1]=yaw(xz/count + (j==0?bias:-bias/Math.max(1,count-2)));
             }
             int k=count-1;
-            LimbTentacleIK.forward(f,h,v,rest,pivots,pre);
+            if (goal!=null) aim(f,h,rest,v,goal,pivots,pre);
+            else v[2*k]=LimbKinematics.clamp(14,LimbKinematics.pitchMin(h[k]),LimbKinematics.pitchMax(h[k]));
+            double[] tip=LimbTentacleIK.forward(f,h,v,rest,pivots,null);
             double[] p=pivots[k];
-            if (goal!=null) {
-                double[] local=CraneRigMath.unrotate(pre[k],goal[0]-p[0],goal[1]-p[1],goal[2]-p[2]);
-                double[] ahead=LimbKinematics.forward(f),right=LimbKinematics.right(f);
-                double yaw=Math.toDegrees(Math.atan2(local[0]*right[0]+local[2]*right[2],
-                        local[0]*ahead[0]+local[2]*ahead[2]));
-                double pitch=Math.toDegrees(Math.atan2(local[1],Math.hypot(local[0],local[2])));
-                v[2*k]=LimbKinematics.clamp(pitch,LimbKinematics.pitchMin(h[k]),LimbKinematics.pitchMax(h[k]));
-                v[2*k+1]=LimbKinematics.clamp(yaw,-LimbKinematics.yawLimit(h[k]),LimbKinematics.yawLimit(h[k]));
-            } else v[2*k]=LimbKinematics.clamp(14,LimbKinematics.pitchMin(h[k]),LimbKinematics.pitchMax(h[k]));
-            double[] tip=LimbTentacleIK.forward(f,h,v,rest,null,null);
+            if (folded(pivots,tip)) {
+                if(attempts==1) attempts=5;
+                continue;
+            }
             double cost=route==choice?0:.12;
             if (goal!=null) {
                 double x=goal[0]-tip[0],y=goal[1]-tip[1],z=goal[2]-tip[2];
@@ -81,9 +148,11 @@ public final class LimbToolPose {
             for(int j=0;j<k;j++) if(obstructed(pivots[j],pivots[j+1],solid)) cost+=700;
             for(int j=0;j<v.length;j++) cost+=sq((v[j]-current[j])/180.0)*.25;
             if (trapped && route==choice) cost+=3;
+            if (cost>=700 && !trapped && attempts==1 && lastScore<700) attempts=5;
             if (cost<best) { best=cost; result=v; selected=route; }
             if (pass==0 && !trapped && cost<.01) break;
         }
+        if(result==null || best>=700) result=current.clone();
         choice=selected;
         last=result.clone();
         lastScore=best;

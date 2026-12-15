@@ -31,6 +31,8 @@ public final class LimbLance {
     private boolean starved, manualActive, paused, obstructed, rotating, routeBlocked;
     private long checkAt;
     private int traceStatus=-1;
+    private final LimbBeamCycle cycle=new LimbBeamCycle();
+    private long nextNote;
 
     public boolean paused() { return paused; }
     public Vec3 goal() { return goal; }
@@ -43,6 +45,7 @@ public final class LimbLance {
         craft=null;
         run=null;
         input.reset();
+        cycle.reset();
         preview=null;
         previewOnly=false;
         previewEnd=autoEnd=checkAt=0;
@@ -152,6 +155,7 @@ public final class LimbLance {
         if (!part.getUUID().equals(partId)) {
             if (part.getContraption()==null) return;
             partId=part.getUUID();
+            cycle.reset();
             run=scan(part);
         }
         if (run==null) return;
@@ -170,31 +174,56 @@ public final class LimbLance {
         pose.dir=forward;
         double range=goal==null?0:goal.distanceTo(pose.muzzle);
         double dot=goal==null?0:goal.subtract(pose.muzzle).normalize().dot(forward);
-        boolean firing=run.core.phase()==LancePhase.FIRING;
-        rotating=goal!=null && !LimbToolPose.aligned(dot,range,firing);
-        obstructed=now<checkAt || routeBlocked || LimbTentacleClearance.heldLast(base.getBlockPos())>0;
-        boolean trigger=!previewOnly && goal!=null && !rotating && !obstructed && (!firing || run.core.fireTicks()<100);
+        LancePhase before=run.core.phase();
+        boolean firing=before==LancePhase.FIRING;
+        boolean requested=!previewOnly && goal!=null;
+        int held=LimbTentacleClearance.heldLast(base.getBlockPos());
+        boolean capped=firing && run.core.fireTicks()>=LimbBeamCycle.LIMIT;
+        rotating=goal!=null && !LimbToolPose.aligned(dot,range,firing || before==LancePhase.CHARGING);
+        obstructed=now<checkAt || routeBlocked || held>0;
         com.yourname.radaraddon.vs2.WorldShipRayHit hitTest=null;
-        // Reuse the original loaded-world trace, including on the first visible frame.
-        if (trigger && run.core.phase()!=LancePhase.COOLING && (firing || run.core.chargeTicks()>=LanceTuning.CHARGE_TICKS-1
-                || (now+part.getId())%5==0 || run.core.phase()==LancePhase.IDLE)) {
+        double free=-1;
+        if (requested && !rotating && !obstructed && !capped && before!=LancePhase.COOLING &&
+                (firing || run.core.chargeTicks()>=LanceTuning.CHARGE_TICKS-1 || (now+part.getId())%5==0 || before==LancePhase.IDLE)) {
             hitTest=LanceServer.ray(level,pose);
-            double free=hitTest.location().distanceTo(pose.muzzle);
-            if (free+.4<range) { checkAt=now+4; obstructed=true; trigger=false; }
+            free=hitTest.location().distanceTo(pose.muzzle);
+            // At a grazing angle the terrain can meet the real axis several blocks
+            // before the cursor. Check cursor visibility separately, never redirect the beam.
+            if (free+.4<range) {
+                boolean blocked=true;
+                if (manualActive && free>.5) {
+                    var sight=new LanceServer.Pose();
+                    sight.shipId=pose.shipId;
+                    sight.muzzle=pose.muzzle;
+                    sight.receiver=pose.receiver;
+                    sight.dir=goal.subtract(pose.muzzle).normalize();
+                    blocked=LanceServer.ray(level,sight).location().distanceTo(pose.muzzle)+.4<range;
+                }
+                if (blocked) { checkAt=now+2; obstructed=true; }
+            }
         }
-        if (Boolean.getBoolean("radaraddon.limbTrace") && (status()!=traceStatus || now%10==0)) {
-            traceStatus=status();
-            com.mojang.logging.LogUtils.getLogger().info("[limb-tip] t={} base={} source={} status={} dot={} errorDeg={} range={} gate={} held={}",
-                    now,base.getBlockPos(),manualActive?"manual":paused?"hold":previewOnly?"view":goal==null?"idle":"auto",
-                    traceStatus,dot,Math.toDegrees(Math.acos(Math.max(-1,Math.min(1,dot)))),range,trigger,LimbTentacleClearance.heldLast(base.getBlockPos()));
-        }
+        boolean clear=!rotating && !obstructed;
+        boolean wasHolding=cycle.holding();
         starved=false;
         var power=LanceEnergyAttach.energyOf(base);
-        var step=run.core.tick(trigger,run.layout.radiators,amount->{
+        var step=cycle.tick(run.core,requested,clear,run.layout.radiators,amount->{
             boolean ok=power.take(amount);
             starved=!ok;
             return ok;
         });
+        boolean lost=wasHolding!=cycle.holding() || step.stopped || step.aborted || step.noPower;
+        boolean diagnostic=com.yourname.radaraddon.limb.LimbToolTrace.ON;
+        if ((diagnostic && (status()!=traceStatus || now%10==0)) || (lost && now>=nextNote)
+                || (manualActive && (!clear || starved) && now>=nextNote+70)) {
+            traceStatus=status();
+            nextNote=now+10;
+            String reason=starved || step.noPower?"power":!requested?paused?"released":"no-request":capped?"duration":
+                    held>0?"collision":routeBlocked?"pose":obstructed?"occlusion":rotating?"angle":"tracking";
+            com.mojang.logging.LogUtils.getLogger().info("[limb-tip] t={} base={} source={} status={} reason={} phase={}->{} charge={} fire={} errorDeg={} range={} free={} paused={}",
+                    now,base.getBlockPos(),manualActive?"manual":paused?"hold":previewOnly?"view":goal==null?"idle":"auto",
+                    traceStatus,reason,before,run.core.phase(),run.core.chargeTicks(),run.core.fireTicks(),
+                    Math.toDegrees(Math.acos(Math.max(-1,Math.min(1,dot)))),range,free,cycle.holding());
+        }
         Vec3 end=pose.muzzle;
         boolean hit=false;
         if (step.beamOn) {

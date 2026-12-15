@@ -702,11 +702,12 @@ public final class LimbTentacle {
             if (reroute) nextRoute=now+8;
             values=toolPose.solve(f2,h,gripRest,current,gaze,solid,refresh,be.emitter.paused(),reroute);
             be.emitter.routeBlocked(toolPose.blocked());
-            be.coreSpeed(SPEED);
+            double followSpeed=dest==null ? SPEED : 280;
+            be.coreSpeed(followSpeed);
             be.coreDrive(values, now+LimbCoreWalker.HOLD_TICKS);
             if (sentTool==null || !java.util.Arrays.equals(values,sentTool) || (now+pos.hashCode())%2==0) {
                 LimbJointsPacket.send(level,pos,new long[]{pos.asLong()},new double[][]{values},new float[]{0},
-                    new byte[]{0},new float[]{(float)SPEED},new byte[]{0});
+                    new byte[]{0},new float[]{(float)followSpeed},new byte[]{0});
                 sentTool=values.clone();
             }
             return;
