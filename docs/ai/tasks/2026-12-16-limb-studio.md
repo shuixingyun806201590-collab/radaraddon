@@ -16,3 +16,5 @@ StudioTest、check_motion、check_slopes、check_banks、check_brakes 和 192 �
 
 ## 单腿直操复测
 StudioTest 复核旧版迁移、畸形值、独立复制、四节转三节、落点参与规划以及八种场景。实机待测 F9 与改键、缩放和遮挡、VS 大坐标模型与关节对齐、着色器、控制站与 VMod 重载。仅取已载入机身方块模型，最大预览范围 49×25×49、1536 个机身方块、1024 个腿段方块。动态 BE 特效和未同步的段不复刻，缺段显示骨架。无额外加载票。
+
+功能 cb9e51232a5c，合线 3c11d87c4d73。StudioTest 通过，8 场景各 100 tick，含旧版迁移、复制与异常值验证。reobfJar、sealCores 通过，清单 29/29。已推并通知城市、区块、RTS、呼叫电台。海猴 E2D5B9E3，旧包 8685419B 备份 D:/CodexBuilds/releases/limb-studio-3c11d87c4d73/previous-8685419B.jar。未同步专服，实际游戏待验。

@@ -8,7 +8,7 @@
 - Codex [大陆聚落 V54](docs/ai/tasks/2026-12-16-city54.md) integrate-city54-20261216，campaign/city、CampaignCityBuild、沿路聚落、独立台架。
 - Codex [电台快速机动与驻楼](docs/ai/tasks/2026-12-16-radio-fast.md) integrate-coordination-20261215，电台地图、行军、城市驻楼。
 - Codex [电台步兵与队形](docs/ai/tasks/2026-12-16-radio-squads.md) integrate-coordination-20261215@564ceceba498 含 f26c074b2e52、[CH-53](docs/ai/tasks/2026-12-16-rts.md)，海猴 F42DB9F2 已装，radionet=14，本机登记，待实测。
-- Codex [机械肢全身协调](docs/ai/tasks/2026-12-16-limb-studio.md) integrate-sead-dead-20261210，正在改步态直操、单腿复制、VS 预览和座位快捷键，范围 client/Limb*、limb/core。
+- Codex [机械肢全身协调](docs/ai/tasks/2026-12-16-limb-studio.md) integrate-sead-dead-20261210@3c11d87c4d73 已推/登记/通知，含 c62c9bc90dc4 和城市 V54。单腿直操、VS 预览、F9，limb_drive 17，海猴 E2D5B9E3 已装，待实机。
 - Codex [机械肢姿态与驾驶](docs/ai/tasks/2026-12-16-limb-pose.md) integrate-sead-dead-20261210@cb0b6f9bab42，复查 limb、cannon/lance 关节限位与持续跟随。
 - Codex [光矛触手](docs/ai/tasks/2026-12-15-limb-lance.md) integrate-sead-dead-20261210@a8241bd26dcb，含 d20b39184，候选 5AFB557C 已安排退出后覆盖，核查 D:/CodexBuilds/releases/limbtip-a8241bd26dcb/after-exit.txt，待实测。
 - Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) integrate-urban-20261213，海猴限速与阻力，RotorLaw、VsRotorInducer、飞行回归。
