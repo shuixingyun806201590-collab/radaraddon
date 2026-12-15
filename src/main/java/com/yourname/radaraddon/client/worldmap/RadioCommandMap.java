@@ -21,6 +21,18 @@ import static com.yourname.radaraddon.radionet.RadioMarkSnap.*;
 public final class RadioCommandMap {
     private final RadioSelection selection;
     private final RadioRoster roster;
+    private final RadioMovement movement;
+    private final java.util.function.Consumer<Float> cue;
+    private double pressX,pressY;
+    private boolean right,shiftOrder;
+    private int editIndex,flash=-30,rosterUntil,rosterChangedAt;
+    private String editKey="",placeArgs="",pendingRoster="";
+    private static final String[] ORGANIZE={"split","merge","balance"};
+    private List<CompoundTag> targets(){return rows.stream().filter(this::selected).toList();}
+    private boolean footOnly(){return !selection.automatic() && types(true)==1 && link.mayOrder() && !handheld;}
+    private void clearTools(){
+        placeArgs=pendingRoster="";editIndex=0;right=false;movement.cancel();movement.follow=false;
+    }
     private List<CompoundTag> rows=List.of();
     private String lastPick="";
     private int pickTick=-20,groupTick=-20,lastGroup;
@@ -55,31 +67,43 @@ public final class RadioCommandMap {
         this(view,station,null);
     }
     public RadioCommandMap(WorldMapView view,BlockPos station,Object world) {
+        this(view,station,world,pitch->{});
+    }
+    public RadioCommandMap(WorldMapView view,BlockPos station,Object world,java.util.function.Consumer<Float> sound) {
         this.view=view; this.station=station;
+        this.cue=sound;movement=new RadioMovement(view);
         roster=RadioRoster.in(world);
         selection=new RadioSelection(roster.groups);
     }
     public void layout(int x,int y,int w,int h,int rail,int rw) {
         this.x=x;this.y=y;this.w=w;this.h=h;this.rail=rail;this.rw=rw;
-        box=pan=false;
+        box=pan=right=false;movement.layout(x,y,w,h);
     }
     public boolean enabled(){return link!=null;}
     public void toggle() {
-        RadioCopHandoff.close();
+        RadioCopHandoff.close();clearTools();
         link=enabled()?null:new RegionLink(handheld?RegionRequest.CABIN:RegionRequest.RADIO,station);
         selection.clear();rows=List.of();lastPick="";lastGroup=0;badges.clear();waypoints.clear();inFlight=null;echo=null;initialized=box=pan=false;landing=false;
         mode=tab=scroll=noticeUntil=confirm=revision=0;planId=null;
     }
+    private void removeDependent(String keys){
+        String members=keys.split("[|]",2)[0];
+        waypoints.removeIf(q->(q.action().startsWith("+") || q.action().equals("lineAdd"))
+            && q.keys().split("[|]",2)[0].equals(members));
+    }
     public void tick() {
         if(!enabled())return;
         age++;link.tick();
-        if(!link.ready()){waypoints.clear();inFlight=null;rows=List.of();return;}
+        if(!link.ready()){waypoints.clear();inFlight=null;rows=List.of();clearTools();return;}
         if(inFlight!=null && !link.busy() && !inFlight.action().equals(link.data.getString("op"))){
             String keys=inFlight.keys();
-            waypoints.removeIf(q->q.action().startsWith("+") && q.keys().equals(keys));
+            removeDependent(keys);
             inFlight=null;rejected=true;note("未收到回执，请核对路线");
         }
         if(revision!=link.generation)sync();
+        var active=targets();
+        movement.tick(age,mx,my,!box && !pan && !right && !landing && !switchHit(mx,my),active,link,
+            footOnly() && placeArgs.isEmpty() && badges.values().stream().noneMatch(p->Math.abs(mx-p[0])<11 && Math.abs(my-p[1])<11));
         if(!waypoints.isEmpty() && !link.busy() && age>=waitUntil) {
             MapOrder next=waypoints.peekFirst();
             if(link.send(next.action(),next.point(),next.keys())){
@@ -106,9 +130,17 @@ public final class RadioCommandMap {
         if(!reply.isEmpty())note(reply);
         if(inFlight!=null && inFlight.action().equals(link.data.getString("op"))){
             rejected=!link.data.getBoolean("accepted");
+            cue.accept(rejected?.62f:1.35f);
+            if(!rejected){
+                flash=age;
+                if(link.data.contains("roster") && age-rosterChangedAt<50 && selectionStillMatches(inFlight.keys())){
+                    selection.pick(Arrays.asList(link.data.getString("roster").split(",")),false,false);clearTools();reveal();
+                }
+                if(Set.of("place","omit","earlier").contains(inFlight.action()))editIndex=0;
+            }
             if(rejected){
                 String keys=inFlight.keys();
-                waypoints.removeIf(q->q.action().startsWith("+") && q.keys().equals(keys));
+                removeDependent(keys);
             }
             inFlight=null;
         }
@@ -166,6 +198,7 @@ public final class RadioCommandMap {
     }
     private void shortcut(int n){
         if(!link.ready() || !initialized){note("等待成员同步");return;}
+        clearTools();
         if(Screen.hasControlDown()){
             List<String> targets=new ArrayList<>();
             for(var u:rows)if(selected(u) && selectable(u))targets.add(u.getString("key"));
@@ -221,7 +254,20 @@ public final class RadioCommandMap {
         }
         return null;
     }
+    private List<CompoundTag> editable(){
+        return rows.stream().filter(u->selected(u) && u.getInt("type")==1 && u.getCompound("route").hasUUID("id")).toList();
+    }
+    private CompoundTag editing(){
+        var list=editable();
+        if(list.isEmpty())return null;
+        for(var u:list)if(editKey.equals(u.getString("key")))return u;
+        return list.get(0);
+    }
     private CompoundTag route(){
+        if(tab==1){
+            var current=editing();
+            if(current!=null)return current.getCompound("route");
+        }
         for(var u:rows){
             if(selected(u) && u.contains("route"))return u.getCompound("route");
         }
@@ -256,7 +302,19 @@ public final class RadioCommandMap {
         if(link.ready()){
             if(selection.automatic())route(g,f,route());
             for(var row:rows){
-                if(selected(row))route(g,f,row.getCompound("route"));
+                if(selected(row)){
+                    CompoundTag plan=row.getCompound("route");
+                    route(g,f,plan);
+                    if(plan.contains("sx")){
+                        var goal=new com.yourname.radaraddon.ai.coordination.RegionGoal(plan.getInt("x"),plan.getInt("z"),-1,-1,plan.getInt("sx"),plan.getInt("sz"));
+                        int slots=Math.min(5,row.getInt("count"));
+                        for(int i=0;i<slots;i++){
+                            int[] slot=view.worldToScreen(goal.slotX(i,slots),goal.slotZ(i,slots),x,y,w,h);
+                            if(inside(slot[0],slot[1]))g.renderOutline(slot[0]-2,slot[1]-2,5,5,MIL_AMBER);
+                        }
+                    }
+                    if(row.contains("walk"))movement.trail(g,row.getIntArray("walk"),MIL_FRIEND);
+                }
                 if(row.contains("stop")){
                     int[] dest=pixel(row.getCompound("stop"));
                     if(inside(dest[0],dest[1])){
@@ -299,7 +357,7 @@ public final class RadioCommandMap {
             boolean marked=preview?projected.contains(key):selected;
             boolean overRow=tab==0 && a>=rail && a<rail+rw && i>=scroll && i<scroll+visible()
                 && b>=y+52+(i-scroll)*rowHeight() && b<y+52+(i-scroll+1)*rowHeight();
-            if((marked || hot || overRow) && u.contains("route") && !u.contains("legX")){
+            if((marked || hot || overRow) && u.contains("route") && !u.contains("legX") && u.getInt("type")!=1){
                 int[] target=pixel(u.getCompound("route"));
                 int steps=(int)Math.min(w+h,Math.hypot((double)target[0]-raw[0],(double)target[1]-raw[1])/6);
                 for(int j=2;j<steps;j++){
@@ -309,6 +367,7 @@ public final class RadioCommandMap {
                 }
             }
             badge(g,f,u,p[0],p[1],marked,hot || overRow);
+            if(marked && age-flash<7)RadioCopChrome.ring(g,p[0],p[1],12+age-flash,1,MIL_PHOS);
             if(marked || hot || overRow){
                 String id=Integer.toString(roster.number(u));
                 int tx=p[0]+10-f.width(id),ty=p[1]-11;
@@ -325,8 +384,10 @@ public final class RadioCommandMap {
                 }
                 if(inside(next[0],next[1]) && steps>2)RadioCopChrome.ring(g,next[0],next[1],4,1,MIL_FRIEND);
             }
-            if(hot)hover=roster.number(u)+"  "+u.getString("name")+"  "+u.getString("state")+(u.getInt("eta")>0?" · 约 "+u.getInt("eta")+" 秒":"");
+            if(hot)hover=roster.number(u)+"  "+u.getString("name")+"  "+u.getString("state")+" "+u.getString("detail")+(u.getInt("eta")>0?" · 约 "+u.getInt("eta")+" 秒":"");
         }
+        var active=targets();
+        if(link.ready() && !landing && !box && !pan)movement.draw(g,f,a,b,link,active.isEmpty()?0:roster.number(active.get(0)));
         if(box) {
             int l=Math.min(startX,a),t=Math.min(startY,b),right=Math.max(startX,a),bottom=Math.max(startY,b);
             g.fill(l,t,right,bottom,0x303cff6a);
@@ -350,7 +411,7 @@ public final class RadioCommandMap {
     private int bottom(){return y+h-74;}
     private int visible(){return Math.max(1,(bottom()-y-54)/rowHeight());}
     private int total(){return switch(tab) {
-        case 0 -> rows.size();
+        case 0,3 -> rows.size();
         case 1 -> hasRoute()?queue().size()+1:link.options().size();
         default -> link.active()?6:0;
     };}
@@ -375,7 +436,7 @@ public final class RadioCommandMap {
         if(!hot)g.fill(left,top,right,end,on?0xff133721:0xff111d1a);
         if(linked)g.fill(left,top,left+2,end,on?MIL_PHOS:MIL_PHOS_DIM);
         badge(g,f,u,left+12,top+rowHeight()/2,false,false);
-        String state=u.getString("state");
+        String state=u.contains("detail")?u.getString("detail"):u.getString("state");
         String id=roster.number(u)+" "+label(u)+" ×"+u.getInt("count");
         int tx=left+24,ty=top+(large?3:5);
         if(large){
@@ -395,7 +456,7 @@ public final class RadioCommandMap {
         String status=f.plainSubstrByWidth(state,large?right-tx-4:rw/3);
         int sx=large?tx:right-2-f.width(status);
         if(!large)g.drawString(f,f.plainSubstrByWidth(id,sx-tx-2),tx,ty,color,false);
-        g.drawString(f,status,sx,ty,!enabled?MIL_MUTED:u.getBoolean("active")?MIL_PHOS:MIL_TEXT,false);
+        g.drawString(f,status,sx,ty,!enabled?MIL_MUTED:u.contains("detail")?MIL_AMBER:u.getBoolean("active")?MIL_PHOS:MIL_TEXT,false);
     }
     public void draw(GuiGraphics g,Font f,int a,int b) {
         mx=a;my=b;
@@ -416,9 +477,10 @@ public final class RadioCommandMap {
         String summary=blocked>0?"不可用 "+blocked+" 组，请重选":count==0?link.status():count>1?
             "执行 "+active+"   待命 "+(count-active):hasRoute()?"执行中   后续 "+queue().size():"右键移动   F 定位";
         line(g,f,8,y+18,link.ready()?summary:link.status(),link.ready() && blocked==0?MIL_TEXT:MIL_AMBER);
-        cell(g,f,y+32,0,3,"编组",tab==0,true);
-        cell(g,f,y+32,1,3,hasRoute()?"路线":"同队",tab==1,true);
-        cell(g,f,y+32,2,3,"调度",tab==2,true);
+        cell(g,f,y+32,0,4,"班组",tab==0,true);
+        cell(g,f,y+32,1,4,hasRoute()?"路线":"同队",tab==1,true);
+        cell(g,f,y+32,2,4,"调度",tab==2,true);
+        cell(g,f,y+32,3,4,"编制",tab==3,!handheld);
         clamp();
         if(total()==0)line(g,f,8,y+60,tab==0?"暂无可用成员":tab==1?"暂无同队任务":"下令后可调度",MIL_MUTED);
         for(int i=0;i<visible() && i+scroll<total();i++) {
@@ -426,7 +488,7 @@ public final class RadioCommandMap {
             boolean hot=a>=rail && a<rail+rw && b>=top && b<top+rowHeight();
             if(hot)g.fill(rail+3,top,rail+rw,top+rowHeight(),0x88c87818);
             int color=hot?MIL_AMBER:MIL_TEXT;
-            if(tab==0) {
+            if(tab==0 || tab==3) {
                 CompoundTag u=rows.get(index);
                 String k=u.getString("key");
                 if(k.isEmpty()){line(g,f,8,top+5,u.getString("name")+" · "+u.getString("state"),MIL_MUTED);continue;}
@@ -434,6 +496,10 @@ public final class RadioCommandMap {
             } else if(tab==1) {
                 CompoundTag p=hasRoute()?(index==0?route():queue().getCompound(index-1)):link.options().getCompound(index);
                 String head=hasRoute()?(index==0?"当前":Integer.toString(index)):"加入 "+p.getString("name");
+                if(editing()!=null){
+                    if(index==editIndex)g.fill(rail+4,top,rail+rw-3,top+18,0x553cff6a);
+                    head+=" "+RegionLink.PRESETS[Math.max(0,Math.min(3,p.getInt("order")))];
+                }
                 line(g,f,9,top+5,head+"   "+p.getInt("x")+", "+p.getInt("z"),color);
             } else {
                 int priority=link.plan.getInt("priority");
@@ -464,27 +530,104 @@ public final class RadioCommandMap {
             g.fill(rail+rw-3,y+52+length*scroll/total(),rail+rw,y+52+length*(scroll+visible())/total(),MIL_AMBER);
         }
 
-        for(int i=0;i<4;i++)cell(g,f,bottom(),i,4,i==0?"移动":RegionLink.PRESETS[i],!landing && mode==i,link.mayOrder());
-        cell(g,f,bottom()+19,0,3,"自动",selection.automatic(),link.mayOrder());
-        cell(g,f,bottom()+19,1,3,"撤尾",false,link.mayOrder()&&!queue().isEmpty());
-        cell(g,f,bottom()+19,2,3,link.mayOrder()?(age<confirm?"确认":"取消"):"退出",false,link.active() || hasRoute());
-        boolean board=(types(true)&1)!=0 && lift(false)!=null;
-        boolean unload=lift(true)!=null || selection.automatic() && !handheld;
-        if(unload)cell(g,f,bottom()+38,0,board?2:1,lift(true)!=null?"U 降落 / 卸载":"呼叫 CH-53",landing,true);
-        if(board)cell(g,f,bottom()+38,unload?1:0,unload?2:1,"登机",false,link.mayOrder());
-        if(!unload && !board){
-            cell(g,f,bottom()+38,0,2,"I 选步兵",false,true);
-            cell(g,f,bottom()+38,1,2,"F 定位",false,count>0);
+        if(tab==3 || tab==1 && editing()!=null)drawTools(g,f);
+        else {
+            for(int i=0;i<4;i++)cell(g,f,bottom(),i,4,i==0?"移动":RegionLink.PRESETS[i],!landing && mode==i,link.mayOrder());
+            cell(g,f,bottom()+19,0,3,"自动",selection.automatic(),link.mayOrder());
+            cell(g,f,bottom()+19,1,3,"撤尾",false,link.mayOrder()&&!queue().isEmpty());
+            cell(g,f,bottom()+19,2,3,link.mayOrder()?(age<confirm?"确认":"取消"):"退出",false,link.active() || hasRoute());
+            boolean board=(types(true)&1)!=0 && lift(false)!=null;
+            boolean unload=lift(true)!=null || selection.automatic() && !handheld;
+            if(unload)cell(g,f,bottom()+38,0,board?2:1,lift(true)!=null?"U 降落 / 卸载":"呼叫 CH-53",landing,true);
+            if(board)cell(g,f,bottom()+38,unload?1:0,unload?2:1,"登机",false,link.mayOrder());
+            if(!unload && !board){
+                cell(g,f,bottom()+38,0,2,"I 选步兵",false,true);
+                cell(g,f,bottom()+38,1,2,"F 定位",false,count>0);
+            }
+            line(g,f,7,bottom()+59,age<noticeUntil?notice:landing?"点选降落位置":tab==0?"单击选组 · 右击定位":tab==1?"左击定位或加入":"滚轮浏览 · 点击切换",MIL_AMBER);
         }
-        line(g,f,7,bottom()+59,age<noticeUntil?notice:landing?"点选降落位置":tab==0?"单击选组 · 右击定位":tab==1?"左击定位或加入":"滚轮浏览 · 点击切换",MIL_AMBER);
         g.fill(x,y+h-19,x+w,y+h,0xe8101418);
         String hint=landing?"左键指定降落点  ·  Esc 取消"+(lift(false)==null?"  ·  新机 "+AirSupportCatalog.COST+" 券":""):
             link.mayOrder()?"框选  ·  右键"+(mode==0?"移动":RegionLink.PRESETS[mode])+"  ·  Shift 追加  ·  双击选同类  ·  中键平移":"区域指挥  /  "+link.status();
         if(!landing && link.mayOrder() && f.width(hint)>w-10)
             hint="右键"+(mode==0?"移动":RegionLink.PRESETS[mode])+"   Shift 追加";
+        if(!placeArgs.isEmpty())hint="左键指定新位置   Esc 取消";
+        else if(movement.follow)hint="跟随中   G 解除跟随";
+        else if(footOnly())hint=w<320?"右拖队形  G 跟随":"右拖队形   悬停预览   G 跟随   B 边缘平移";
         g.drawString(f,f.plainSubstrByWidth(hint,w-10),x+5,y+h-14,MIL_TEXT,false);
     }
 
+    private boolean selectionStillMatches(String keys){
+        StringJoiner ids=new StringJoiner(",");
+        for(var u:rows)if(selected(u))ids.add(u.getString("key"));
+        // Old squads usually disappear in the same snapshot as the reorganization acknowledgement.
+        return selection.size()==keys.split(",").length && Arrays.stream(keys.split(",")).allMatch(selection::contains)
+            || ids.toString().equals(keys);
+    }
+    private boolean canOrganize(int col){
+        if(!footOnly() || inFlight!=null || !waypoints.isEmpty())return false;
+        int n=0,men=0;
+        for(var u:rows)if(selected(u)){
+            if(!u.getBoolean("mine") || !selectable(u))return false;
+            men+=u.getInt("count");n++;
+        }
+        return col==0?n==1 && men>1:n>1 && (col==2 || men<=5);
+    }
+    private void drawTools(GuiGraphics g,Font f){
+        if(tab==3){
+            String[] names={"拆班","合班","均分"};
+            for(int i=0;i<3;i++){
+                boolean armed=age<rosterUntil && pendingRoster.equals(ORGANIZE[i]);
+                cell(g,f,bottom(),i,3,armed?"确认":names[i],armed,canOrganize(i));
+            }
+            line(g,f,8,bottom()+22,"拆一班 · 合班上限 5 人",MIL_TEXT);
+            line(g,f,8,bottom()+38,"均分保留班数，重排成员",MIL_TEXT);
+            line(g,f,8,bottom()+57,age<noticeUntil?notice:"仅限自己的步兵",MIL_AMBER);
+            return;
+        }
+        CompoundTag row=editing();
+        if(row==null)return;
+        int size=queue().size();
+        editIndex=Math.min(editIndex,size);
+        cell(g,f,bottom(),0,2,roster.number(row)+" 班",true,true);
+        cell(g,f,bottom(),1,2,"切换班组",false,editable().size()>1);
+        boolean ok=link.mayOrder() && selectable(row);
+        cell(g,f,bottom()+19,0,3,"改点",!placeArgs.isEmpty(),ok);
+        cell(g,f,bottom()+19,1,3,"前移",false,ok && editIndex>1);
+        cell(g,f,bottom()+19,2,3,editIndex==0?"跳过":"删除",false,ok && size>0);
+        line(g,f,8,bottom()+41,"当前目标 + "+size+" 个后续点",MIL_TEXT);
+        line(g,f,8,bottom()+56,age<noticeUntil?notice:"点击节点选择并定位",MIL_AMBER);
+    }
+    private void toolClick(int col,double a,double b){
+        if(tab==3){
+            if(b>=bottom()+17 || !canOrganize(col)){note("请检查归属、人数和选组");return;}
+            String op=ORGANIZE[col];
+            if(age<rosterUntil && op.equals(pendingRoster)){
+                rosterChangedAt=age;submit(op,null,recipients(false),false);pendingRoster="";
+            }else{
+                pendingRoster=op;rosterUntil=age+48;note("重编清除本组路线，再点确认");
+            }
+            return;
+        }
+        CompoundTag row=editing();
+        if(row==null)return;
+        if(b<bottom()+17){
+            if(a<rail+rw/2)view.center(row.getDouble("x"),row.getDouble("z"));
+            else{
+                var list=editable();
+                editKey=list.get((list.indexOf(row)+1)%list.size()).getString("key");
+                scroll=editIndex=0;placeArgs="";
+            }
+            return;
+        }
+        if(b<bottom()+19 || b>=bottom()+36 || !link.mayOrder() || !selectable(row))return;
+        CompoundTag t=row.getCompound("route");
+        String args=row.getString("key")+"|"+t.getUUID("id")+"|"+t.getLong("version")+"|"+editIndex;
+        placeArgs="";
+        if(col==0){placeArgs=args;noticeUntil=0;}
+        else if(col==1 && editIndex>1)submit("earlier",null,args,false);
+        else if(col==2 && !queue().isEmpty())submit("omit",null,args,false);
+    }
     private boolean selectable(CompoundTag u) {
         return !u.getString("key").isEmpty() && u.getBoolean("available") &&
             (!link.active() || (link.plan.getInt("mask")&u.getInt("type"))!=0);
@@ -518,12 +661,13 @@ public final class RadioCommandMap {
             if(!action.equals("advance")){note("请先选中单位");return;}
             action="enqueue";keys="";
         }else if(append)action="+"+action;
+        cue.accept(1.05f);
         MapOrder click=new MapOrder(action,point,keys);
         if(waypoints.isEmpty() && !link.busy() && age>=waitUntil && link.send(action,point,keys)){
             inFlight=click;waitUntil=age+2;
         }else waypoints.addLast(click);
         echo=point;orderTick=age;rejected=false;
-        echoText=action.endsWith("board")?"登机":action.endsWith("unload")?"降落":
+        echoText=action.startsWith("line")?"队形":action.equals("place")?"改点":action.endsWith("board")?"登机":action.endsWith("unload")?"降落":
             (append?"追加 ":"")+(mode==0?"移动":RegionLink.PRESETS[mode]);
     }
     private void issue(double a,double b,boolean append) {
@@ -548,7 +692,7 @@ public final class RadioCommandMap {
         pick(keys,add,false);reveal();
     }
     private void pick(List<String> keys,boolean add,boolean toggle) {
-        confirm=0;
+        confirm=0;clearTools();cue.accept(.93f);flash=age;
         if(!selection.pick(keys,add,toggle))note("每次最多 8 组");
         else if(selection.size()==0)selection.restore(List.of(),true);
         mode=0;landing=false;
@@ -566,7 +710,15 @@ public final class RadioCommandMap {
     private void sideClick(double a,double b,int button) {
         int rel=(int)b-y;
         int col=Math.min(2,Math.max(0,(int)((a-rail-4)*3/(rw-4))));
-        if(rel>=32 && rel<49){tab=col;scroll=0;confirm=0;return;}
+        if(rel>=32 && rel<49){
+            int next=Math.min(3,Math.max(0,(int)((a-rail-4)*4/(rw-4))));
+            if(next==3 && handheld)return;
+            tab=next;scroll=confirm=0;clearTools();cue.accept(1f);return;
+        }
+        if(b>=bottom() && (tab==3 || tab==1 && editing()!=null)){
+            if(button==0)toolClick(col,a,b);
+            return;
+        }
         if(button==0 && b>=bottom() && b<bottom()+17 && link.mayOrder()) {
             landing=false;mode=Math.min(3,Math.max(0,(int)((a-rail-4)*4/(rw-4))));return;
         }
@@ -603,15 +755,16 @@ public final class RadioCommandMap {
         if(rel<52 || rel>=52+visible()*rowHeight())return;
         int i=scroll+(rel-52)/rowHeight();
         if(i>=total())return;
-        if(tab==0) {
+        if(tab==0 || tab==3) {
             CompoundTag u=rows.get(i);
             if(u.getString("key").isEmpty())return;
             lastPick="";
-            if(button==1)view.center(u.getDouble("x"),u.getDouble("z"));
+            if(button==1){movement.follow=false;view.center(u.getDouble("x"),u.getDouble("z"));}
             else if(selectable(u))pick(List.of(u.getString("key")),Screen.hasShiftDown(),true);
             else note("独立指令或类别未启用");
         } else if(tab==1) {
             if(!hasRoute()){if(button==0)link.join(link.options().getCompound(i));return;}
+            editIndex=i;placeArgs="";movement.follow=false;
             CompoundTag p=i==0?route():queue().getCompound(i-1);
             view.center(p.getInt("x"),p.getInt("z"));
         } else if(link.leader() && button==0)link.send(i==5?"priority":"type",null,""+(1<<i));
@@ -624,11 +777,21 @@ public final class RadioCommandMap {
         }
         if(a>=rail && b>=y){if(a<rail+rw && b<y+h && button<=1)sideClick(a,b,button);return true;}
         if(!inside(a,b))return b>=y;
-        if(button==2){pan=true;return true;}
+        if(button==2){pan=true;right=false;movement.cancel();movement.follow=false;return true;}
         if(b>=y+h-19)return true;
+        if(!placeArgs.isEmpty()){
+            var point=view.screenToWorld(a,b,x,y,w,h);
+            if(button==0 && point!=null)submit("place",BlockPos.containing(point),placeArgs,false);
+            placeArgs="";return true;
+        }
         if(landing && button==0){requestShuttle(a,b);return true;}
         if(button==1 && landing){landing=false;return true;}
-        if(button==1)issue(a,b,Screen.hasShiftDown());
+        if(button==1 && footOnly()){
+            String recipients=recipients(false);
+            if(recipients==null){note("请重选可用班组");return true;}
+            pressX=a;pressY=b;right=true;shiftOrder=Screen.hasShiftDown();
+            movement.start(a,b,recipients,targets().stream().map(u->u.getInt("count")).toList(),shiftOrder);
+        }else if(button==1)issue(a,b,Screen.hasShiftDown());
         else if(button==0) {
             startX=(int)a;startY=(int)b;extend=Screen.hasShiftDown();box=true;
         }
@@ -636,9 +799,20 @@ public final class RadioCommandMap {
     }
     public boolean drag(double dx,double dy) {
         if(pan)view.panPixels(dx,dy);
-        return box || pan;
+        return box || pan || right;
     }
     public boolean release(double a,double b,int button) {
+        if(button==1 && right){
+            right=false;
+            if(Math.hypot(a-pressX,b-pressY)<5){
+                String start=movement.keys();movement.cancel();
+                if(start.equals(recipients(false)))issue(pressX,pressY,shiftOrder);else note("班组已变化，请重选");
+            }else if(movement.dragging()){
+                MapOrder line=movement.finish(a,b,mode);
+                if(line!=null){submit(line.action(),line.point(),line.keys(),false);mode=0;}
+            }
+            return true;
+        }
         if(button==2 && pan){pan=false;return true;}
         if(!box || button!=0)return false;
         box=false;
@@ -672,14 +846,23 @@ public final class RadioCommandMap {
     }
     public boolean key(int key) {
         if(key==256){
+            if(!placeArgs.isEmpty() || right || age<rosterUntil && !pendingRoster.isEmpty()){
+                clearTools();noticeUntil=0;return true;
+            }
             if(landing || box || mode!=0 || confirm>age){landing=box=false;mode=confirm=0;}
             else toggle();
             return true;
         }
+        if(key==71){
+            if(targets().isEmpty())note("请先选中班组");
+            else{movement.follow=!movement.follow;if(movement.follow)centerSelection();}
+            return true;
+        }
+        if(key==66){movement.edge=!movement.edge;note(movement.edge?"边缘平移已开":"边缘平移已关");return true;}
         if(key==70){centerSelection();return true;}
         if(key==73 && !handheld){pickType(1,Screen.hasShiftDown());return true;}
         if(key==258){
-            lastPick="";
+            clearTools();lastPick="";
             List<String> keys=new ArrayList<>();
             for(var u:rows)if(selection.contains(u.getString("key")))keys.add(u.getString("key"));
             selection.cycle(types(false),keys);confirm=0;landing=false;mode=0;reveal();

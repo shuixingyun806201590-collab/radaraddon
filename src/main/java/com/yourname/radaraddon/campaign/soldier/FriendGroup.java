@@ -168,6 +168,49 @@ public final class FriendGroup implements SoldierGroup {
         place(s, q, FriendRules.slot(taken(q), mg));
     }
 
+    /** Validate the entire operation before detaching a single slot. REG and entities stay intact. */
+    public static String reorganize(ServerLevel l,UUID owner,java.util.Set<String> keys,String action,List<String> result){
+        List<FriendlySoldier[]> squads=SLOTS.getOrDefault(l,Map.of()).get(owner);
+        if(squads==null || keys.isEmpty())return "没有可调整的步兵班";
+        List<FriendlySoldier[]> old=new ArrayList<>();
+        List<FriendlySoldier> members=new ArrayList<>();
+        for(String key:keys){
+            FriendlySoldier[] q=squads.stream().filter(a->key.equals("F"+SQUADS.get(a).id)).findFirst().orElse(null);
+            if(q==null)return "只能调整自己的步兵班";
+            old.add(q);
+            for(FriendlySoldier s:q)if(s!=null){
+                if(!s.isAlive() || !owner.equals(s.owner) || s.idle || s.postGroup!=null || s.isPassenger()
+                    || s.boarding() || s.meetingTransport() || !s.autonomous() || s.squadData.skipPick(l.getGameTime()))
+                    return "请等成员离开载具并结束独立指令";
+                if(!members.isEmpty() && members.get(0).paratrooper()!=s.paratrooper())return "不同类型的步兵请分别编组";
+                members.add(s);
+            }
+        }
+        int[] sizes=SquadLayout.sizes(action,old.size(),members.size(),SQUAD);
+        if(sizes.length==0)return switch(action){
+            case "split"->"拆分需要一个至少两人的班";
+            case "merge"->"合班需至少两班且合计不超过 "+SQUAD+" 人";
+            default->"请选择至少两个班进行均分";
+        };
+        for(var q:old){squads.remove(q);SQUADS.remove(q);}
+        // Round-robin distribution also changes composition for two equally sized squads.
+        int i=0;
+        for(int count:sizes){
+            var q=new FriendlySoldier[SQUAD];
+            FriendlySoldier first=members.get(i);
+            SoldierSquad data=new SoldierSquad(FriendRules.nextSquadId(),-1,-1,first.getX(),first.getZ());
+            squads.add(q);SQUADS.put(q,data);
+            for(int n=0;n<count;n++){
+                FriendlySoldier s=members.get(i+n*sizes.length);
+                s.resetOrder(false);s.getNavigation().stop();
+                place(s,q,FriendRules.slot(taken(q),s.kind()==SoldierKind.LMG));
+            }
+            i++;result.add("F"+data.id);
+        }
+        refreshOrder(l,owner);
+        return "§a已重编 "+members.size()+" 人 · "+sizes.length+" 班";
+    }
+
     private static boolean[] taken(FriendlySoldier[] q) {
         boolean[] t = new boolean[q.length];
         for (int i = 0; i < q.length; i++) t[i] = q[i] != null;

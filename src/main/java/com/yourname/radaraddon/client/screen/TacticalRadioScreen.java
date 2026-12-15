@@ -68,7 +68,9 @@ public class TacticalRadioScreen extends Screen {
         super(Component.translatable("block.radaraddon.tactical_radio"));
         this.radio = radio == null ? BlockPos.ZERO : radio.immutable();
         this.parent = parent;
-        command=new com.yourname.radaraddon.client.worldmap.RadioCommandMap(mapView,this.radio,net.minecraft.client.Minecraft.getInstance().level);
+        command=new com.yourname.radaraddon.client.worldmap.RadioCommandMap(mapView,this.radio,net.minecraft.client.Minecraft.getInstance().level,
+            pitch->net.minecraft.client.Minecraft.getInstance().getSoundManager().play(
+                net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK,pitch)));
         if(this.radio.equals(BlockPos.ZERO) && RadioNetClient.self==null)command.openCabinMap();
     }
 

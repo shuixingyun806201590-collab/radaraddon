@@ -56,6 +56,15 @@ public final class RegionControl {
         ServerLevel l=p.serverLevel();
         long now=l.getGameTime();
         RegionOrders service=RegionOrders.get(l);
+        if(r.action().equals("probe")){
+            if(r.source()!=RADIO || !service.enabled || !access(p,r) || now-service.probes.getOrDefault(p.getUUID(),-100L)<8)return;
+            service.probes.put(p.getUUID(),now);
+            if(service.plans.isEmpty() && service.snapshotDue(now))service.scan(l,CampaignSavedData.get(l),now);
+            CompoundTag path=new CompoundTag();
+            RadioSquadOrders.probe(p,r,service,network(p,r),path);
+            RadioNetChannel.sendTo(p,new RegionSnapshot(r.screen(),path));
+            return;
+        }
         boolean reading=r.action().equals("read");
         Map<UUID,Long> limits=reading?service.requests:service.edits;
         if(now-limits.getOrDefault(p.getUUID(),-100L)<(reading?4:1))return;
@@ -86,7 +95,7 @@ public final class RegionControl {
                 service.scan(l,CampaignSavedData.get(l),now);
             RegionTask before=service.membership(p.getUUID());
             long version=before==null?0:before.version;
-            String reply=apply(p,r,service,iff);
+            String reply=apply(p,r,service,iff,data);
             RegionTask after=service.membership(p.getUUID());
             data.putBoolean("accepted",reply.startsWith("§a") || before!=after || after!=null && after.version!=version);
             data.putString("reply",reply);
@@ -97,7 +106,7 @@ public final class RegionControl {
         RadioNetChannel.sendTo(p,new RegionSnapshot(r.screen(),data));
     }
 
-    private static String apply(ServerPlayer p,RegionRequest r,RegionOrders service,int iff) {
+    private static String apply(ServerPlayer p,RegionRequest r,RegionOrders service,int iff,CompoundTag data) {
         String op=r.action();
         if(op.equals("read"))return "";
         UUID me=p.getUUID();
@@ -119,6 +128,7 @@ public final class RegionControl {
             service.changed(t,"成员退出");
             return "已退出";
         }
+        if(RadioSquadOrders.OPS.contains(op))return RadioSquadOrders.apply(p,r,service,t,iff,data);
         boolean append=op.startsWith("+");
         if(append)op=op.substring(1);
         int mode=switch(op) {
@@ -265,7 +275,7 @@ public final class RegionControl {
         for(String key:picked){
             RegionTask route=parent.routes.get(key);
             if(op.equals("pop")){
-                if(route!=null){route.queue.pollLast();route.modes.pollLast();}
+                if(route!=null){route.queue.pollLast();route.modes.pollLast();route.version++;}
             }else if(op.equals("cancel")){
                 parent.routes.remove(key);
             }else parent.direct(key,target,mode,append,batch);
@@ -321,6 +331,7 @@ public final class RegionControl {
                 if(route.individual)row.put("route",RegionPlanData.describe(route));
             }
             row.putString("state",a==null?status:a.state());
+            if(u.type()==Participant.FOOT)RadioSquadOrders.report(p,u,route,row);
             if(u.type()==com.yourname.radaraddon.ai.coordination.Participant.HELI){
                 var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.air.hull(u.key()));
                 if(pilot!=null && pilot.transport()){
