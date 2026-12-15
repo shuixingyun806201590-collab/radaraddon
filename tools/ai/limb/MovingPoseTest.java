@@ -6,7 +6,7 @@ import java.util.Arrays;
 /** Exercise the actual servo and state machine over a moving ground reticle. */
 public final class MovingPoseTest {
     static double[] hit={0,1,0,.2};
-    static void moving(int f,int length,int distance,LimbJointFollower servo) {
+    static void moving(int f,int length,int distance,LimbJointFollower servo,int start) {
         int[][] h=LimbKinematics.lineHinges(new int[]{1,4,9,10});
         double[] rest=LimbTentacleIK.gripRest(f,new int[]{10+length,0,0});
         double[] axis=LimbKinematics.forward(f),side=LimbKinematics.right(f);
@@ -18,8 +18,9 @@ public final class MovingPoseTest {
         int longest=0,count=0,oldLongest=0,oldCount=0;
         double peak=0;
         for(int t=0;t<240;t++) {
-            double floor=-5+.3*Math.sin(.18*t);
-            double yaw=Math.toRadians(12*Math.sin(.052*t)+1.2*Math.sin(t*.23));
+            int run=Math.max(0,t-start);
+            double floor=-5+.3*Math.sin(.18*run);
+            double yaw=Math.toRadians(12*Math.sin(.052*run)+1.2*Math.sin(run*.23));
             double a=distance*Math.cos(yaw), b=distance*Math.sin(yaw);
             double[] goal={.5+axis[0]*a+side[0]*b,floor,.5+axis[2]*a+side[2]*b};
             double[] wanted=arm.solve(f,h,rest,cur,goal,(x,y,z)->y<floor?hit:null,t%5==0,false,false);
@@ -54,14 +55,16 @@ public final class MovingPoseTest {
             oldCount=degrees<=Math.min(1.6,Math.toDegrees(Math.atan2(.35,range))) && groundRange+.4>=range ? oldCount+1 : 0;
             oldLongest=Math.max(oldLongest,oldCount);
         }
-        if (f==0) System.out.printf("%s length=%d ground=%d old stable ticks=%d peak=%.2f continuous=%d%n",
+        if (f==0 && start==0) System.out.printf("%s length=%d ground=%d old stable ticks=%d peak=%.2f continuous=%d%n",
                 servo.getClass().getSimpleName(),length,distance,oldLongest,peak,longest);
         assert longest>=100 : "f="+f+" distance="+distance+" consecutive="+longest;
     }
     public static void main(String[] args) {
         for(int f=0;f<4;f++) for(int len:new int[]{4,5}) for(int d:new int[]{8,10,12,14,24,50}) {
-            moving(f,len,d,new LimbJointProfile());
-            moving(f,len,d,new LimbJointSmooth());
+            for(int start:new int[]{0,100}) {
+                moving(f,len,d,new LimbJointProfile(),start);
+                moving(f,len,d,new LimbJointSmooth(),start);
+            }
         }
         var core=new LanceCore(); var gate=new LimbBeamCycle();
         for(int t=0;t<69;t++) gate.tick(core,true,true,1,x->true);
@@ -76,6 +79,6 @@ public final class MovingPoseTest {
         for(int i=0;i<=LimbBeamCycle.MAX_PAUSE;i++) gate.tick(core,true,false,1,x->true);
         assert core.phase()==LancePhase.IDLE && core.chargeTicks()==0;
         assert LimbToolPose.folded(new double[][]{{0,0,0},{0,0,6}},new double[]{0,0,1});
-        System.out.println("96 moving trials, blocked pose, resume, release and self-overlap passed");
+        System.out.println("192 moving trials, blocked pose, resume, release and self-overlap passed");
     }
 }
