@@ -46,6 +46,11 @@ public class AirTest {
             int shift = d - 4;
             assert DhGroundObjectAirBridge.pos(d, -x, -z) == DhSectionPos.encode((byte)d, -x >> shift, -z >> shift);
         }
+        var preview = new DhGroundObjectAirColumns(source.withRevision(0), source::color);
+        long[] nativeData = new long[4096];
+        nativeData[0] = 0x12345678L;
+        preview.write(nativeData, 1, 0, 0, 1);
+        assert nativeData[0] == 0x12345678L && nativeData[1] != 0L;
         DhGroundObjectAirBridge.put(source.key(), packed);
     }
 }

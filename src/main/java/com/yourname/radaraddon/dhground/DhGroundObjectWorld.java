@@ -8,6 +8,9 @@ final class DhGroundObjectWorld {
     final DhGroundObjectStore store;
     final long epoch;
     long lastWanted;
+    final DhGroundObjectSurface surface = new DhGroundObjectSurface();
+    final it.unimi.dsi.fastutil.longs.Long2LongLinkedOpenHashMap nextSurface =
+            new it.unimi.dsi.fastutil.longs.Long2LongLinkedOpenHashMap();
     DhGroundObjectWorld(ServerLevel level, DhGroundObjectStore store, long epoch, long tick) {
         this.level = level; this.store = store; this.epoch = epoch; this.lastWanted = tick;
     }

@@ -18,8 +18,7 @@ final class DhGroundObjectWatch {
     int radius, anchorX, anchorZ, turns, pendingBytes, sentThisTick;
     double x, z;
     boolean positioned;
-    private double forwardX, forwardZ;
-    private int aheadIndex, aheadX, aheadZ;
+    private final DhGroundObjectFlightScan forward = new DhGroundObjectFlightScan();
     private boolean renewPending;
     private long pendingSubscription;
     private int pendingRadius;
@@ -43,14 +42,7 @@ final class DhGroundObjectWatch {
         if (renewPending && tick - lastDemand >= 10) renew(pendingRadius, pendingSubscription, tick);
     }
     void position(double x, double z, int nearRadius) {
-        double dx = x - this.x, dz = z - this.z;
-        if (!positioned || dx * dx + dz * dz > 4096) {
-            forwardX = forwardZ = 0;
-            aheadIndex = 0;
-        } else {
-            forwardX = forwardX * .75 + dx * .25;
-            forwardZ = forwardZ * .75 + dz * .25;
-        }
+        forward.position(x, z, positioned);
         this.x = x; this.z = z;
         int cx = (int) Math.floor(x / 16), cz = (int) Math.floor(z / 16);
         if (!positioned || Math.abs((long) cx - anchorX) >= 8 || Math.abs((long) cz - anchorZ) >= 8) {
@@ -68,20 +60,7 @@ final class DhGroundObjectWatch {
     long next() {
         int lane = ++turns & 3;
         if (lane == 0) return far.next();
-        // Spend one existing scan slot in four on a complete 64-block page along actual travel.
-        // Never take coordinates from the client. The caller enforces the same interest circle.
-        double speed2 = forwardX * forwardX + forwardZ * forwardZ;
-        if (lane != 2 || speed2 < .25 || radius < 320) return near.next();
-        int cell = aheadIndex & 15;
-        if (cell == 0) {
-            int pages = Math.min(12, (radius - 256) / 64 + 1);
-            double along = (224 + 64 * ((aheadIndex >>> 4) % pages)) / Math.sqrt(speed2);
-            aheadX = (int) Math.floor((x + forwardX * along) / 64) * 4;
-            aheadZ = (int) Math.floor((z + forwardZ * along) / 64) * 4;
-        }
-        aheadIndex++;
-        int cx = aheadX + (cell >> 2), cz = aheadZ + (cell & 3);
-        return within(cx, cz) ? DhGroundObjectChunk.key(cx, cz) : near.next();
+        return lane == 2 ? forward.next(radius, near) : near.next();
     }
     static int wireBytes(DhGroundObjectChunk c) { return 1024 + DhGroundObjectCodec.encodedSize(c); }
     double distance(DhGroundObjectChunk c) {
@@ -107,7 +86,8 @@ final class DhGroundObjectWatch {
     DhGroundObjectChunk take(int allowance) {
         DhGroundObjectChunk nearest = null;
         for (DhGroundObjectChunk c : pending.values())
-            if (wireBytes(c) <= allowance && (nearest == null || distance(c) < distance(nearest))) nearest = c;
+            if (wireBytes(c) <= allowance && (nearest == null || (nearest.revision == 0 && c.revision > 0)
+                    || ((nearest.revision == 0) == (c.revision == 0) && distance(c) < distance(nearest)))) nearest = c;
         if (nearest != null) { pending.remove(nearest.key()); pendingBytes -= wireBytes(nearest); }
         return nearest;
     }
