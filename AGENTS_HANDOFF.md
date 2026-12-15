@@ -5,8 +5,9 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex [CH-53 卸客复查](docs/ai/tasks/2026-12-16-rts.md) coord15，AirTaxi、CabinRopes、DeckSeat、AirLift、HeliFlight、离线回归。
-- Codex [陆空 RTS](docs/ai/tasks/2026-12-16-rts.md) integrate-coordination-20261215@b9ddb5b3781f 含 90ccca0b32a7，海猴 DFC1BA03 已装，radionet=13，本机已登记，待实测。
+- Codex [机械肢全身协调](docs/ai/tasks/2026-12-16-limb-studio.md) integrate-sead-dead-20261210@d0c4e9c99，含 0c9c36fe84f5，limb_drive 16，联调待测。
+- Codex [电台班组操控](docs/ai/tasks/2026-12-16-radio-squads.md) coord15，RadioCommandMap、RadioSelection、RadioRoster、TacticalRadioScreen 和离线回归。
+- Codex [陆空 RTS 和 CH-53 卸客](docs/ai/tasks/2026-12-16-rts.md) integrate-coordination-20261215@8dd53ec9e545 含 ec76287c98c7，海猴 C27A28DB 已核，radionet=13，本机登记，待实测。
 - Codex [机械肢姿态与驾驶](docs/ai/tasks/2026-12-16-limb-pose.md) integrate-sead-dead-20261210@cb0b6f9bab42，复查 limb、cannon/lance 关节限位与持续跟随。
 - Codex [光矛触手](docs/ai/tasks/2026-12-15-limb-lance.md) integrate-sead-dead-20261210@a8241bd26dcb，含 d20b39184，候选 5AFB557C 已安排退出后覆盖，核查 D:/CodexBuilds/releases/limbtip-a8241bd26dcb/after-exit.txt，待实测。
 - Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) integrate-urban-20261213，海猴弹射座椅崩溃，FlightEffect、CraftNetwork、CraftSessions 和连接回归。

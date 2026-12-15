@@ -68,7 +68,7 @@ public class TacticalRadioScreen extends Screen {
         super(Component.translatable("block.radaraddon.tactical_radio"));
         this.radio = radio == null ? BlockPos.ZERO : radio.immutable();
         this.parent = parent;
-        command=new com.yourname.radaraddon.client.worldmap.RadioCommandMap(mapView,this.radio);
+        command=new com.yourname.radaraddon.client.worldmap.RadioCommandMap(mapView,this.radio,net.minecraft.client.Minecraft.getInstance().level);
         if(this.radio.equals(BlockPos.ZERO) && RadioNetClient.self==null)command.openCabinMap();
     }
 
@@ -171,12 +171,10 @@ public class TacticalRadioScreen extends Screen {
         if (ClientDisconnectGuard.closeIfSessionGone()) return;
         g.fill(0, 0, width, height, 0xCC020604);
         RadarWorkstationUi.drawMilFrame(g, 2, 2, width - 4, height - 4);
-        int iffCode = RadioNetClient.iff();
-        String csName = RadioNetClient.self == null ? "" : RadioNetClient.self.callsign;
-        int railX = 8 + IffXpdrPanel.W + 6 + RadioCallsignPanel.W + 8;
-        RadioCopChrome.drawStatusRail(g, this.font, railX, 6, iffCode, csName, RadioNetClient.ownMarkCount());
-        if (iff != null) iff.draw(g, this.font, iffCode);
-        if (cs != null) cs.draw(g, this.font, csName);
+        boolean network=!command.enabled();
+        iff.box.visible=iff.setBtn.visible=iff.clrBtn.visible=network;
+        cs.box.visible=cs.setBtn.visible=cs.clrBtn.visible=network;
+        if(network)drawStationHeader(g);
         WorldMapEngine.INSTANCE.mapOpen = true;
         g.enableScissor(mapX, mapY, mapX + mapW, mapY + mapH);
         WorldMapShips.beginQuiet();
@@ -190,6 +188,20 @@ public class TacticalRadioScreen extends Screen {
             RadioCopChrome.drawRangeAndCompass(g, this.font, mapX, mapY, mapW, mapH, mapView,
                     p.x, p.z, RadioNetMarksOverlay.ownshipYaw(minecraft));
         }
+        drawLayers(g,mouseX,mouseY,partialTick);
+    }
+
+    private void drawStationHeader(GuiGraphics g) {
+        int iffCode = RadioNetClient.iff();
+        String csName = RadioNetClient.self == null ? "" : RadioNetClient.self.callsign;
+        int railX = 8 + IffXpdrPanel.W + 6 + RadioCallsignPanel.W + 8;
+        RadioCopChrome.drawStatusRail(g, this.font, railX, 6, iffCode, csName, RadioNetClient.ownMarkCount());
+        if (iff != null) iff.draw(g, this.font, iffCode);
+        if (cs != null) cs.draw(g, this.font, csName);
+    }
+
+    private void drawLayers(GuiGraphics g,int mouseX,int mouseY,float partialTick) {
+        int iffCode = RadioNetClient.iff();
         new com.yourname.radaraddon.campaign.client.OperationView(mapView,mapX,mapY,mapW,mapH).tactical(g);
         RadioNetMarksOverlay.draw(g, this.font, mapX, mapY, mapW, mapH, mapView,
                 selectedMarkCode, selectedStation, mouseX, mouseY);
@@ -207,8 +219,9 @@ public class TacticalRadioScreen extends Screen {
         super.render(g, mouseX, mouseY, partialTick);
         RadioCopHandoff.draw(g, this.font, mouseX, mouseY);
         if(command.enabled()) {
-            g.drawString(font,font.plainSubstrByWidth("Shift 多选  ·  Ctrl + 1–9 编组  ·  数字键选组  ·  U 降落  ·  Esc 返回",width-16),
-                8,height-11,RadarWorkstationUi.MIL_TEXT,false);
+            String keys=width<440?"Ctrl + 数字存组   连按定位   Tab 轮选   Esc 返回":
+                "I 选步兵   Ctrl + 数字存组   Shift + 数字加选   连按定位   F 居中   Tab 轮选   Esc 返回";
+            g.drawString(font,font.plainSubstrByWidth(keys,width-16),8,height-13,RadarWorkstationUi.MIL_TEXT,false);
         } else if (MiluHoldClient.holding()) {
             g.drawString(this.font, "场外支援待命：右键地图选「开始打击」 · 激光指示器左键开火", 8, height - 11,
                     RadarWorkstationUi.MIL_AMBER, false);
@@ -400,8 +413,8 @@ public class TacticalRadioScreen extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (ClientDisconnectGuard.closeIfSessionGone()) return true;
         if (RadioCopHandoff.isOpen() && RadioCopHandoff.click(mouseX, mouseY, button)) return true;
-        if (iff != null && iff.clickDigits(this, mouseX, mouseY)) return true;
-        if (cs != null && cs.clickCells(this, mouseX, mouseY)) return true;
+        if (!command.enabled() && iff != null && iff.clickDigits(this, mouseX, mouseY)) return true;
+        if (!command.enabled() && cs != null && cs.clickCells(this, mouseX, mouseY)) return true;
         if (button==0 && command.switchHit(mouseX,mouseY)) {
             mapDragging=false;
             setFocused(null);
@@ -549,7 +562,7 @@ public class TacticalRadioScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if(command.enabled() && command.scroll(mouseX,mouseY,delta))return true;
-        if (cs != null && cs.scroll(mouseX, mouseY, delta)) return true;
+        if (!command.enabled() && cs != null && cs.scroll(mouseX, mouseY, delta)) return true;
         if (mouseX >= mapX && mouseX <= mapX + mapW && mouseY >= mapY && mouseY <= mapY + mapH) {
             if (RadioNatoMenu.scroll(mouseX, mouseY, delta)) return true;
             mapView.zoomAt(mouseX, mouseY, mapX, mapY, mapW, mapH, delta > 0 ? 1.25 : 0.8);

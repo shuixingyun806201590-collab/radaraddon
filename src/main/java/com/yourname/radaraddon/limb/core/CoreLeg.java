@@ -24,6 +24,7 @@ public final class CoreLeg {
 	/** The leg in its own plane. */
 	public final LimbLeg leg;
 	/** Most hip yaw either way (degrees); a segment's half thickness (blocks); the foot ball's radius. */
+	public final JointChain links;
 	public final double yawMax, radius, footR = LimbLeg.RADIUS;
 	/** Hip-to-foot length when straight, and the farthest the foot may be put (a little short of it). */
 	public final double length, reachMax;
@@ -50,7 +51,8 @@ public final class CoreLeg {
 			n = Math.max(n, h[3]);
 		}
 		this.radius = 0.5 * n;
-		this.length = l.length();
+		links = new JointChain(facing2d, hinges, footCell);
+		this.length = links.count()>3 ? links.length : l.length();
 		this.reachMax = 0.95 * length;
 		this.standH = l.arch() ? l.standHeight() : STAND_SHARE * length;
 		double flat = Math.sqrt(Math.max(0.0, reachMax * reachMax - standH * standH));
@@ -67,7 +69,9 @@ public final class CoreLeg {
 	 * right), the pitches (LimbLeg#joints), the foot it really reaches and how far that is from the target, and the joint
 	 * points hip → … → foot (body frame) for the clipping checks.
 	 */
-	public CorePose solve(double[] t) {
+	public CorePose solve(double[] t) { return solve(t,null); }
+
+    public CorePose solve(double[] t, double[] bias) {
 		double dx = t[0] - hip[0], dy = t[1] - hip[1], dz = t[2] - hip[2];
 		double df = dx * fwd[0] + dz * fwd[2], ds = dx * right[0] + dz * right[2];
 		double yaw = Math.toDegrees(Math.atan2(ds, df));
@@ -75,7 +79,11 @@ public final class CoreLeg {
 		double a = Math.toRadians(yc), ca = Math.cos(a), sa = Math.sin(a);
 		double x = df * ca + ds * sa;
 		double[] q = leg.joints(x, dy, 1.0);
-		double[][] plane = chain(q);
+		double[][] plane;
+        if (links.count()>3 || bias!=null) {
+            q=java.util.Arrays.copyOf(q,links.count());
+            plane=links.fit(q,bias,x,dy);
+        } else plane=chain(q);
 		double[] end = plane[plane.length - 1];
 		double[] px = {fwd[0] * ca + right[0] * sa, 0.0, fwd[2] * ca + right[2] * sa};
 		double[][] pts = new double[plane.length + 1][];

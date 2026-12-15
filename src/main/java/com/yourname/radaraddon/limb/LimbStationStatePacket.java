@@ -17,7 +17,8 @@ public final class LimbStationStatePacket {
 	public static final int MAX_TENTACLES = 16;
 	public final long station;
 	public float pitch, roll, load;
-	public int failed, planted;
+	public String footHint="";
+    public int failed, planted;
 	public byte nav;
 	public float span;
 	public final byte status, legs, walk;
@@ -53,7 +54,8 @@ public final class LimbStationStatePacket {
 	}
 
 	public static void encode(LimbStationStatePacket m, FriendlyByteBuf buf) {
-		buf.writeLong(m.station);
+		buf.writeUtf(m.footHint,96);
+        buf.writeLong(m.station);
 		buf.writeByte(m.status);
 		buf.writeByte(m.legs);
 		buf.writeByte(m.walk);
@@ -93,7 +95,8 @@ public final class LimbStationStatePacket {
 	}
 
 	public static LimbStationStatePacket decode(FriendlyByteBuf buf) {
-		long station = buf.readLong();
+		String footHint=buf.readUtf(96);
+        long station = buf.readLong();
 		byte status = buf.readByte(), legs = buf.readByte(), walk = buf.readByte();
 		float speed = buf.readFloat(), heading = buf.readFloat();
 		int n=buf.readUnsignedByte();
@@ -126,7 +129,8 @@ public final class LimbStationStatePacket {
 			if (!Double.isFinite(m.tipX+m.tipY+m.tipZ+m.extension+m.reach+m.error)
 					|| !(m.reach>0) || m.extension<0 || m.error<0) throw new IllegalArgumentException("Invalid grip");
 		}
-		return m;
+		m.footHint=footHint;
+        return m;
 	}
 
 	public static void handle(LimbStationStatePacket m, Supplier<NetworkEvent.Context> ctx) {

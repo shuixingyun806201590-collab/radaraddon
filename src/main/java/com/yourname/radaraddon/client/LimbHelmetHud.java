@@ -101,6 +101,7 @@ public final class LimbHelmetHud {
 		HmdSymbology.drawHeadingTape(g, font, cx, 4, Math.min(220, w - 40), mc.player.getYRot(), s.heading, HmdSymbology.PHOS,
 				Component.translatable("message.radaraddon.limb_helmet.hud.hull").getString());
 		panel(g, font, s, 8, 28);
+        if(s.legs>0) g.drawString(font,s.footHint.isEmpty()?(LimbFootInput.enabled()?"[R] 落脚  长按+滚轮 摆腿  [G] 退出":"[G] 步态 / 分工"):s.footHint,8,h-48,HmdSymbology.PHOS,true);
 		if (s.tasks.length > 0) reticle(g, mc, font, cx, cy);
 	}
 

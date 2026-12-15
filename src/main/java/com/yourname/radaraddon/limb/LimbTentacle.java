@@ -132,13 +132,53 @@ public final class LimbTentacle {
 	@Nullable
 	private UUID heldId, driverId;
 	private UUID handUser;
+    private boolean waitingForRoom;
+    void transferControl(UUID next) {
+        if(handUser!=null) endGuide();
+        if(next!=null && (task==TASK_HOLD || task==TASK_SHIPHOLD || task==TASK_HANG))driverId=next;
+    }
+
+    // Project an intended move into the available space without rewinding the current pose.
+    private double[] avoidCrossing(int facing,int[][] h,double[] rest,double[] current,double[] target,double[][] other){
+        waitingForRoom=false;
+        if(other==null || current.length!=target.length || task==TASK_HANG || task==TASK_GRIP)return target;
+        double before=clearance(facing,h,rest,current,other);
+        double[] next=current.clone();
+        double threshold=Math.min(.85,before-.002);
+        for(double fraction:new double[]{.25,.5,.75,1}){
+            for(int j=0;j<next.length;j++)next[j]=current[j]+fraction*(target[j]-current[j]);
+            if(clearance(facing,h,rest,next,other)<threshold){
+                waitingForRoom=true;
+                for(int j=0;j<next.length;j++) next[j]=current[j]+(fraction-.25)*(target[j]-current[j]);
+                return next;
+            }
+        }
+        return target;
+    }
+    private static double clearance(int facing,int[][] h,double[] rest,double[] angles,double[][] other){
+        double[][] a=new double[h.length+1][];
+        a[h.length]=LimbTentacleIK.forward(facing,h,angles,rest,a,null);
+        double nearest=1;
+        for(int i=1;i<a.length;i++){
+            double[] p=a[i-1],q=a[i];
+            double x=q[0]-p[0],y=q[1]-p[1],z=q[2]-p[2],l=Math.max(.0001,x*x+y*y+z*z);
+            for(double[] r:other){
+                double dx=r[0]-p[0],dy=r[1]-p[1],dz=r[2]-p[2];
+                double u=Math.min(1,Math.max(0,(dx*x+dy*y+dz*z)/l));
+                dx-=u*x;dy-=u*y;dz-=u*z;
+                nearest=Math.min(nearest,dx*dx+dy*dy+dz*dz);
+            }
+        }
+        return Math.sqrt(nearest);
+    }
 	private final ClawGuide handMotion=new ClawGuide();
 
 	int handFlags(ServerPlayer viewer) {
 		int f=lead!=null ? ClawGuide.ASSIST : supporting!=null ? ClawGuide.BRACE : 0;
 		if (task==TASK_HANG && stage==1)
 			return viewer!=null && viewer.getUUID().equals(driverId)?ClawGuide.BRACE:ClawGuide.OTHER;
-		if (handUser==null) return f;
+		if(waitingForRoom) f|=ClawGuide.BLOCKED;
+        if (handUser==null) return f;
 		if (viewer==null || !guidedBy(viewer)) return f|ClawGuide.OTHER;
 		if (task==TASK_SHIPHOLD && holdMode==HOLD_LIFTED) f|=ClawGuide.HEAVY;
 		return f|ClawGuide.DIRECT|handMotion.flags;
@@ -713,14 +753,19 @@ public final class LimbTentacle {
             return;
         }
         boolean ik2On = LimbTentacleConfig.ik2();
-		double[][] pivots = ik2On ? new double[h.length][] : null;
+		double[][] pivots = new double[h.length+1][];
 		gripLocal = LimbTentacleIK.forward(f2, h, s.values(), gripRest, pivots, null);
-		double[][] others = null;
+		if(ship!=null && handUser!=null && handGoal!=null){
+            var walker=LimbCoreWalkers.walker(VsPhysics.shipId(ship));
+            if(walker!=null)walker.assistReach(now,mount,grip,handGoal,LimbCoreWalker.state(ship),reach);
+        }
+        double[][] others = null;
 		boolean p1On = LimbTentacleConfig.p1();
 		if (p1On) {
 			// LIMB-IK2 P1-A: this arm where its joints are, for the others on the ship; theirs, to keep off
 			long shipId = VsPhysics.shipId(ship);
-			LimbTentacleSpace.publish(level, pos, shipId, LimbTentacleSpace.samples(pivots), now);
+			pivots[h.length]=gripLocal;
+            LimbTentacleSpace.publish(level, pos, shipId, LimbTentacleSpace.samples(pivots), now);
 			others = LimbTentacleSpace.others(level, pos, shipId, 2.0 * reach + 2.0, now);
 		}
 		grip = toWorld(ship, pos, gripLocal);
@@ -923,7 +968,8 @@ public final class LimbTentacle {
 		publishShipHold(level, pos);
 		// a fast order (strike, slam, sting) keeps its speed: its damage and landing were tuned on it
 		double sp = p1On && !strike() ? speed * loadFactor(level) : speed;
-		be.coreSpeed(sp);
+		if(p1On)values=avoidCrossing(f2,h,gripRest,s.values(),values,others);
+        be.coreSpeed(sp);
 		be.coreDrive(values, now + LimbCoreWalker.HOLD_TICKS);
 		// LIMB-14c: never sent with LimbJointsPacket#CONTACT now - both sides hold the segments off blocks in every task
 		LimbJointsPacket.send(level, pos, new long[] {pos.asLong()}, new double[][] {values}, new float[] {clawWant}, new byte[] {(byte) holding()},
