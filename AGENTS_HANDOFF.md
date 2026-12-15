@@ -5,7 +5,7 @@
 
 ## 当前任务与范围
 - Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) 普通姿态/悬停、尾桨联动，craft、VsRotor、rotor。
-- Codex [玩家接送与机降](docs/ai/tasks/2026-12-15-lift.md) integrate-coordination-20261215，海猴自动接送与 RTS 入口，AirTaxi、RegionSquads、AirSupportOps、RadioCommandMap 和 radionet。
+- Codex [玩家接送与机降](docs/ai/tasks/2026-12-15-lift.md) integrate-coordination-20261215，自动接送与 RTS 07c9cbcf5，海猴 d20b39184 / D632EBFC，radionet=11，待重启实测。本机未推送，未跨会话发信。
 - Codex [光矛触手](docs/ai/tasks/2026-12-15-limb-lance.md) eac5a94c63be，海猴运行中，候选 2DACE7C7 待覆盖。
 - Codex [上传分流与近景优先](docs/ai/tasks/2026-12-15-stream-recovery.md) d3aefb9448fd 海猴 594911EE，实机待验。
 - Codex [铁路与渲染调度](docs/ai/tasks/2026-12-15-rail-pacing.md) 5de0e4a6d1a4 已覆盖海猴 590C9B12，实机待验。
