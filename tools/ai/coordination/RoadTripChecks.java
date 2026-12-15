@@ -91,7 +91,52 @@ public final class RoadTripChecks implements GroundTerrain {
         throw new AssertionError("rolling "+car.z);
     }
 
+    void cityTurn(){
+        // Simulate a paved street that is absent from the highway cruise graph.
+        terrain.fill(-30,-19,30,18,GroundCell.ROAD);
+        terrain.computeHardDist();
+        var model=GroundModel.T72;
+        var map=new GroundNavMap(this,new GroundNavRules(model));
+        var budget=new GroundNavBudget();
+        var pilot=new GroundNavPilot(0,model,map,new GroundReservations(4));
+        var state=new GroundNavState();
+        state.set(.5,.5,64,Math.PI/2,0,0);
+        for(int i=0;i<40;i++){
+            budget.beginTick();
+            map.ensureDerivedAround(.5,.5,1,budget);
+        }
+        GroundRoadTrip trip=new GroundRoadTrip(45.5,20.5);
+        pilot.goTo(trip.x,trip.z);
+        pilot.mode=GroundNavPilot.FOLLOWING;
+        boolean switched=false;
+        for(int i=0;i<=40;i++){
+            state.yawRate=i/8%2==0?.3:-.3;
+            boolean change=trip.update(pilot,state,i,false);
+            check(!change || !switched && i>=24,"switch chatter");
+            if(change)switched=true;
+        }
+        check(switched && pilot.goalX>8 && pilot.goalX<22 && Math.abs(pilot.goalZ)<4,"no forward street leg");
+        state.x=pilot.goalX;state.z=pilot.goalZ;
+        check(trip.update(pilot,state,42,false) && pilot.goalX==trip.x && pilot.goalZ==trip.z,"lost original goal");
+        pilot.mode=GroundNavPilot.FOLLOWING;
+        state.yawRate=-.4;
+        for(int i=43;i<120;i++)check(!trip.update(pilot,state,i,false),"normal U-turn interrupted");
+        pilot.mode=GroundNavPilot.FAILED;
+        check(trip.update(pilot,state,120,false),"blocked retry");
+        check(pilot.goalX!=trip.x || pilot.goalZ!=trip.z,"same failed destination");
+        pilot.mode=GroundNavPilot.FAILED;
+        check(!trip.update(pilot,state,123,false),"immediate retry");
+        boolean direct=false;
+        for(double d:new double[]{55.9,56.2,55,60,65}){
+            direct=MarchPath.directApproach(d,true,direct);
+            check(direct,"boundary chatter");
+        }
+        check(!MarchPath.directApproach(69,true,true) && !MarchPath.directApproach(45,false,true),"lost load guard");
+        System.out.println("PASS street recovery, handoff, cooldown and ordinary turn");
+    }
+
     public static void main(String[] args){
+        new RoadTripChecks().cityTurn();
         int slow=new RoadTripChecks().rolling(false);
         check(new RoadTripChecks().rolling(true)<slow*.8,"rolling speed");
         for(var m:new GroundModel[]{GroundModel.T72,GroundModel.TRUCK,GroundModel.IFV8,GroundModel.IFV_W}){

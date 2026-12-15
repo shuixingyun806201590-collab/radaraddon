@@ -105,6 +105,8 @@ public final class GroundTruckTest {
             Map.Entry<UUID, GroundTankBuild> entry = it.next();
             GroundTankBuild build = entry.getValue();
             if (!GroundTankSpawner.done(build)) continue;
+            if (GroundTankSpawner.ok(build) && GroundTankSpawner.blueprintOf(build).guardTank())
+                com.yourname.radaraddon.campaign.FriendlyArmor.registerTestVehicle(build);
             ServerPlayer player = GroundTankSpawner.level(build).getServer().getPlayerList().getPlayer(entry.getKey());
             if (player != null) player.sendSystemMessage(Component.literal(GroundTankSpawner.ok(build)
                     ? "测试车已生成（船" + GroundTankSpawner.shipId(build) + "）。先等待落地，再走到目标位置输入 /radar_ai ground goto ~ ~ ~ 4；状态 /radar_ai ground status，刹停 /radar_ai ground stop"
