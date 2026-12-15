@@ -131,6 +131,19 @@ public class CoordinationChecks {
     }
     public static void main(String[] args) {
         seeds(); permissions(); barriers(); stages();
+        RegionTask parent=task(80);
+        UUID batch=UUID.randomUUID();
+        parent.direct("F1",WILD,0,false,batch);
+        parent.direct("T2",WILD,0,false,batch);
+        parent.direct("T2",CITY,2,true,batch);
+        check(parent.route("F1").queue.isEmpty(),"separate queue");
+        check(!parent.permits(group("T2",2,2)),"no fallback overlap");
+        var truck=parent.route("T2");
+        parent.direct("F1",CITY,3,false,UUID.randomUUID());
+        check(parent.route("T2")==truck && truck.queue.size()==1,"no overwrite");
+        check(truck.complete(true,false,()->null) && truck.order==2 && truck.goal.equals(CITY),"mixed modes");
+        check(!truck.complete(true,true,()->null) && truck.phase.equals("集结完成"),"no automatic city advance");
+        check(parent.route("F1").order==3,"independent return");
         List<Participant> pool=new ArrayList<>();
         for(int i=0;i<48;i++)pool.add(group("k"+i,1<<(i%5),i*9));
         long[] times=new long[2000];

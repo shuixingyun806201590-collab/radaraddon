@@ -371,7 +371,8 @@ public final class AirSupportOps {
                 Vec3 ep = enemy == null ? null : VsPhysics.worldPos(enemy);
                 if (ep != null && SupportDrivers.strike(l, s.driver, s.shipId, ep) == null) s.lastCaller = s.owner;
             }
-            if (s.state == AirSupportSortie.LOITER && now >= s.untilTick && (!g.passengers || now>=s.untilTick+800)) {
+            if (s.state == AirSupportSortie.LOITER && now >= s.untilTick &&
+                !com.yourname.radaraddon.campaign.AirTaxi.extending(s) && (!g.passengers || now>=s.untilTick+800)) {
                 g.rtb(pos, now);
                 s.state = AirSupportSortie.RTB;
                 mark(s, 6, now);
@@ -383,6 +384,7 @@ public final class AirSupportOps {
             } else if (s.state == AirSupportSortie.LOITER) {
                 // 留空提示：50% / 2 分钟 / 1 分钟 / 30 秒各一次（一秒内跨几个节点只出一行）
                 long total = s.untilTick - s.startTick, left = s.untilTick - now;
+                if(left<=0)continue;
                 int was = s.fuelNoted;
                 s.fuelNoted = AirSupportFuel.next(was, left, total);
                 if (s.fuelNoted != was) fuelNote(l, s, AirSupportFuel.line(s.label(), left, total), now, fuel, owners);

@@ -45,6 +45,19 @@ public final class DhGroundObjectFlightScan {
         return Math.min(d2, 96 * 96 + d2 * .05 + side * side * .25);
     }
 
+    /** 64-block DH pages. Keep a second look out of the first-read band. */
+    public boolean distantPage(int px, int pz) {
+        double dx = px * 64.0 + 32 - x, dz = pz * 64.0 + 32 - z;
+        return moving() && dx * dirX + dz * dirZ >= 480 && Math.abs(dx * dirZ - dz * dirX) <= 112;
+    }
+
+    public double approachRank(int px, int pz) {
+        double dx = px * 64.0 + 32 - x, dz = pz * 64.0 + 32 - z;
+        double along = dx * dirX + dz * dirZ, side = Math.abs(dx * dirZ - dz * dirX);
+        if (along < 96 || along > 352 || side > 96) return Double.POSITIVE_INFINITY;
+        return Math.abs(along - 256) + 3 * side;
+    }
+
     public long sampleChunk(int ahead, int lateral) {
         return DhGroundObjectChunk.key((int)Math.floor((x + dirX * ahead - dirZ * lateral) / 16),
                 (int)Math.floor((z + dirZ * ahead + dirX * lateral) / 16));

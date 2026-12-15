@@ -16,3 +16,8 @@
 
 - 看 AllocationWindow 的区间和分配量、FrameCost、TickStall，再看工作线程栈。导入成功不代表单块代价低。起伏地形按侧光切段可能超过输入段数加 512，此时退回整块展开，每块要走近十万格。先合并相同材质和侧光的邻段，再按需扩容。模组材质的地图颜色需要真实邻列，用脱离世界的列查询，不能用空壳。RunBench.irregularTerrain 应触发扩容且不走 dense。
 - 慢帧会串行执行多次客户端 tick。视觉工作按帧限制，不能阻断订阅、取消和释放。超时看工作线程完成时间，消费延后也要核对世界和会话。服务端发送的性能用同一块新旧编码逐字节对照，避免协议漂移。
+
+## 进世界或切回旧版网格，先看到断墙再逐渐恢复
+
+- 查截图当局的 build 和 generation。FarMeshWorld 的 answered 可能重复，tiles 是缓存量，last 混有物件调用。FarMeshFlight 的 ahead=off 也可能只是镜头静止。用 FarMeshHorizon 分看 baseDraws、objectDraws、pending、previewReady 和 viewBuffers。后者取当前视线前方 512、1024、2048、4096 格各五个采样点的已发布网格键，不能代替最终像素。
+- 只调整请求顺序没有保证。旧上传队列把全部待细化的父块排到精细块之后。用当前地形树的稀疏层级填补空白，请求、着色、发布的在途量一起算，保留精细更新名额。回归见 tools/ai/FarMeshHorizonTest.java，覆盖停留、转向、旧键清理、限流、收敛及关闭配额。冷启动还要单独看 AllocationWindow 的城市线程和 DH 分配，并区分累计分配与堆常驻。

@@ -29,7 +29,7 @@ public final class FarMeshHorizonTest {
         for (int step=0;step<1000;step++) {
             time+=100_000_000L;
             int limit=Math.min(48,256-q.size());
-            if(preview) limit=DhGroundHorizon.limit(limit,inFlight.size(),true);
+            if(preview) limit=DhGroundHorizon.requestBudget(limit,inFlight.size(),step,65_000_000,42_000_000,true,false);
             if (limit>0) {
                 long[] ask=h.ask(order,w,s,ready::contains,inFlight::contains,top,limit);
                 check(ask.length<=limit);
@@ -76,8 +76,72 @@ public final class FarMeshHorizonTest {
         if(verbose)System.out.println("First complete="+first+" received="+serial+" peak="+peak+" final="+w.size());
         return first;
     }
+    // Move and turn before the queue drains. This checks key ownership and
+    // resident terrain under a fixed throughput budget, not on-screen pixels.
+    static int moving(int speed, boolean preview) {
+        double x=-18622, z=-840;
+        Set<Long> w=new HashSet<>(), s=new HashSet<>(), ready=new HashSet<>(), inFlight=new HashSet<>();
+        Set<Long> live=Set.of();
+        DhGroundQueue q=new DhGroundQueue();
+        DhGroundHorizon h=new DhGroundHorizon();
+        long[] order={};
+        int hits=0, samples=0;
+        long serial=0;
+        for(int step=0; step<150; step++) {
+            double vx=step<75?speed:0, vz=step<75?0:-speed;
+            x+=vx*0.1; z+=vz*0.1;
+            long time=1L+100_000_000L*step;
+            if(step%5==0) {
+                order=DhGroundCover.byWay(DhGroundRings.tiers(x,z,DhGroundRings.radii(9,0,48)),x,z,vx,vz,3,1);
+                w.clear();s.clear();
+                for(long k:order) {
+                    w.add(k);
+                    for(long p=DhGroundTile.parent(k);p!=DhGroundTile.NONE_KEY && s.add(p);p=DhGroundTile.parent(p)) {}
+                }
+                ready.removeIf(k->!w.contains(k)&&!s.contains(k));
+                if(preview)h.plan(x,z,0,8,48,w,s,ready::contains,true);
+            }
+            q.camera(x,z,vx,vz,time);
+            int limit=DhGroundHorizon.requestBudget(32,inFlight.size(),step,0,0,true,true);
+            if(limit>0) {
+                for(long k:h.ask(order,w,s,ready::contains,inFlight::contains,8,limit)) {
+                    check(inFlight.add(k) && (s.contains(k)||w.contains(k)));
+                    q.ask(k,time);
+                }
+            }
+            check(inFlight.size()<=128);
+            for(int n=0;n<14;n++) {
+                long k=q.take(time);
+                if(k==DhGroundQueue.NONE)break;
+                h.add(item(k,serial++),w,true);
+            }
+            for(int n=0;n<4 && h.size()>0;) {
+                long k=((DhGroundTile)h.peek()[0]).key();
+                h.poll();
+                check(inFlight.remove(k));
+                if(w.contains(k)||s.contains(k)) {ready.add(k);n++;}
+            }
+            live=DhGroundCover.drawn(w,s,ready::contains,live,live::contains,8);
+            for(int r=512;r<=4096;r*=2) {
+                double tx=x+vx/speed*r,tz=z+vz/speed*r;
+                if(DhGroundHorizon.resident(tx,tz,live::contains))hits++;
+                samples++;
+            }
+        }
+        System.out.println("moving speed="+speed+" preview="+preview+" hits="+hits+"/"+samples);
+        return hits;
+    }
+
     public static void main(String[] args) {
-        check(DhGroundHorizon.limit(48,512,false)==48);
+        for(int speed:new int[]{120,300}) check(moving(speed,true)>moving(speed,false));
+        check(DhGroundHorizon.limit(48,512,false)==0);
+        check(DhGroundHorizon.requestBudget(48,1429,3600,0,0,true,true)==0);
+        check(DhGroundHorizon.requestBudget(48,125,30,0,0,true,false)==3);
+        check(DhGroundHorizon.requestBudget(48,125,3600,0,0,true,true)==3);
+        check(DhGroundHorizon.requestBudget(48,125,3600,0,0,true,false)==48);
+        check(DhGroundHorizon.requestBudget(48,125,3600,0,34_000_000,true,false)==3);
+        check(DhGroundHorizon.requestBudget(48,254,3600,0,0,true,false)==2);
+        check(DhGroundHorizon.requestBudget(48,1429,3600,0,0,false,true)==48);
         check(DhGroundHorizon.limit(48,512,true)==0);
         check(DhGroundHorizon.limit(48,127,true)==1);
         for (double[] coord:new double[][]{{-18622,-840},{0,0},{-1.25,-8191.5},{381.5,127.75}}) {

@@ -10,7 +10,7 @@ import java.util.function.Supplier;
 
 public record RegionRequest(int source,BlockPos station,UUID screen,String action,int x,int z,
                             UUID id,long version,String arg) {
-    public static final int RADIO=0,HALL=1,HAND=2;
+    public static final int RADIO=0,HALL=1,HAND=2,CABIN=3;
     public static final UUID NEW=new UUID(0,0);
 
     static void encode(RegionRequest p,FriendlyByteBuf b) {

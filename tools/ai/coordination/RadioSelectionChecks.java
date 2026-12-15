@@ -14,6 +14,9 @@ public final class RadioSelectionChecks {
         expect(s.pick(List.of("F1"),false,true));
         expect(s.pick(List.of("T3"),true,true));
         expect("F1,T3".equals(s.encode(all)));
+        s.cycle(3);expect(s.includes("F1",1) && !s.includes("T3",2));
+        s.cycle(3);expect(!s.includes("F1",1) && s.includes("T3",2));
+        s.cycle(3);expect(s.includes("F1",1) && s.includes("T3",2));
         expect(s.shortcut(1,true));
         expect(s.pick(List.of("F1","F2"),true,false) && s.size()==3);
         expect(s.pick(List.of("F1"),true,true) && !s.contains("F1"));

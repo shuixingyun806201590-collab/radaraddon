@@ -25,6 +25,8 @@ public final class DhGroundObjectDhSource {
     private static final DhGroundObjectScan NEAR = new DhGroundObjectScan(), FAR = new DhGroundObjectScan();
     private static final LinkedHashMap<Long, Long> cooldown = new LinkedHashMap<>();
     private static final java.util.ArrayDeque<DhGroundObjectDhPrepared> ready = new java.util.ArrayDeque<>();
+    private static final DhGroundObjectApproach approach = new DhGroundObjectApproach();
+    private static long retryChunks, recovered;
     private static ClientLevel world;
     private static Object connection;
     private static DhGroundObjectDhContext context;
@@ -65,7 +67,8 @@ public final class DhGroundObjectDhSource {
         boolean limited = DhGroundUploadPacer.limitedDh(DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian());
         // The worker now prepares the expensive coarse samples. Spend the same time
         // budget on a contiguous page so successive ticks do not invalidate half-built meshes.
-        int allowance = limited ? 6 : BATCH;
+        boolean flying = FLIGHT.moving();
+        int allowance = limited && !flying ? 6 : BATCH;
         long until = System.nanoTime() + (limited ? 180_000L : 450_000L);
         while (!ready.isEmpty() && allowance-- > 0 && System.nanoTime() < until) {
             DhGroundObjectDhPrepared result = ready.removeFirst();
@@ -74,7 +77,9 @@ public final class DhGroundObjectDhSource {
                     && DhGroundObjectClient.acceptImported(world, connection, chunk, result.coarse())) imports++;
             else rejected++;
         }
-        if (ready.size() > (limited ? 2 : 8) || active != null || READER.physicallyBusy() || tick < resumeAt) return;
+        // Overlap one worker read with consumption. One queued page plus
+        // its successor at most, preserving the 180/450 us handoff deadline.
+        if (ready.size() > (flying ? BATCH : limited ? 2 : 8) || active != null || READER.physicallyBusy() || tick < resumeAt) return;
         if (tick >= nextProbe || context == null) {
             if (tick < nextProbe) return;
             context = select(); nextProbe = tick + (context == null ? 100 : 200);
@@ -87,14 +92,19 @@ public final class DhGroundObjectDhSource {
         // opportunity for near/far coverage. A covered first choice must not send
         // the other three attempts straight back underneath a moving player.
         turns++;
+        boolean rereading = false;
         for (int tries = 0; tries < 4 && keys.isEmpty(); tries++) {
-            long page = FLIGHT.candidate(radius, NEAR, FAR, turns, tries);
+            long page = tries == 0 ? approach.take(FLIGHT, turns, tick, MISS_TICKS) : DhGroundObjectApproach.NONE;
+            rereading = page != DhGroundObjectApproach.NONE;
+            if (!rereading) page = FLIGHT.candidate(radius, NEAR, FAR, turns, tries);
             int ox = DhGroundObjectChunk.x(page) << 2, oz = DhGroundObjectChunk.z(page) << 2;
             for (int i = 0; i < BATCH; i++) {
                 int x = ox + (i >> 2), z = oz + (i & 3);
                 long key = DhGroundObjectChunk.key(x, z);
+                long untilTick = cooldown.getOrDefault(key, Long.MIN_VALUE);
+                if (rereading ? !approach.selected(i, untilTick, MISS_TICKS) : untilTick > tick) continue;
                 if (!DhGroundObjectScan.within(x, z, camera.x, camera.z, radius)
-                        || cooldown.getOrDefault(key, Long.MIN_VALUE) > tick || DhGroundObjectClient.hasObserved(x, z)
+                        || DhGroundObjectClient.hasObserved(x, z)
                         || VS2ReflectionHelper.isShipyardClaimChunk(world, x, z)) continue;
                 keys.add(key);
             }
@@ -112,7 +122,7 @@ public final class DhGroundObjectDhSource {
             return prepared;
         });
         if (read != null) {
-            active = new DhGroundObjectDhWork(world, connection, epoch, captured, immutableKeys, read);
+            active = new DhGroundObjectDhWork(world, connection, epoch, captured, immutableKeys, rereading, read);
         }
     }
 
@@ -140,6 +150,19 @@ public final class DhGroundObjectDhSource {
         try {
             List<DhGroundObjectDhPrepared> data = work.read.result.getNow(List.of());
             misses += work.keys.size() - data.size();
+            if (work.rereading) {
+                retryChunks += work.keys.size();
+                recovered += data.size();
+            } else if (data.size() < work.keys.size() && FLIGHT.moving()) {
+                int px = DhGroundObjectChunk.x(work.keys.get(0)) >> 2;
+                int pz = DhGroundObjectChunk.z(work.keys.get(0)) >> 2;
+                if (FLIGHT.distantPage(px, pz)) {
+                    int mask = 0;
+                    for (long key : work.keys) mask |= bit(DhGroundObjectChunk.x(key), DhGroundObjectChunk.z(key));
+                    for (var result : data) mask &= ~bit(result.chunk().chunkX, result.chunk().chunkZ);
+                    approach.remember(DhGroundObjectChunk.key(px, pz), mask, tick);
+                }
+            }
             ready.addAll(data);
         } catch (RuntimeException failure) {
             failures++; resumeAt = tick + 20;
@@ -148,6 +171,7 @@ public final class DhGroundObjectDhSource {
             }
         }
     }
+    private static int bit(int x, int z) { return 1 << ((x & 3) * 4 + (z & 3)); }
     private static void remember(long key, long until) {
         cooldown.remove(key); cooldown.put(key, until);
         while (cooldown.size() > MAX_COOLDOWN) { var it = cooldown.entrySet().iterator(); it.next(); it.remove(); }
@@ -156,13 +180,14 @@ public final class DhGroundObjectDhSource {
     public static void clear() {
         epoch++; cancel(); world = null; connection = null; context = null; positioned = false;
         cooldown.clear(); ready.clear(); nextProbe = resumeAt = 0;
+        approach.clear(); retryChunks = recovered = 0;
         turns = 0;
         imports = misses = rejected = failures = timeouts = 0;
     }
     public static String status() {
         return "dhImport=" + imports + " miss=" + misses + " stale=" + rejected + " timeout=" + timeouts
                 + " failure=" + failures + " busy=" + READER.physicallyBusy() + " api=" + DhGroundObjectDhAccess.status()
-                + " dhLevel=" + (context == null ? "none" : context.minY() + ".." + context.maxY()) + " ready=" + ready.size()
+                + " dhLevel=" + (context == null ? "none" : context.minY() + ".." + context.maxY()) + " ready=" + ready.size() + " recovered=" + recovered + "/" + retryChunks
                 + DhGroundObjectDhAccess.pageStatus();
     }
 }
