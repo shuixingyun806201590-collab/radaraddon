@@ -46,3 +46,7 @@ LimbCoreWalker 原来只记录丢腿，修复未重置。修复脚应从 READY �
 ## 光矛末段
 
 关节数不能证明末端被捕获。CBC BigCannonBaseBlock 设置 PushReaction.BLOCK，通用移动检查可能提前结束扫描。只在 LimbWorldCells 识别自有模块，移块前验证末段布局与实际捕获。查 [limb-lance]，见[回归](../../docs/ai/tasks/2026-12-15-limb-lance.md)。
+
+## 光矛姿态与输入
+
+朝向由末段实际姿态给出。用 LimbKinematics.carry 对照 LimbTentacleIK.forward 的前后点，检查伺服限位、读档和渲染插值。命令目标与实际位置要分开记录。碰撞对本船用局部坐标，对地形用前后机体变换，脱困时不能因已有重叠豁免整条触手。排查松键要对照输入序号、制动位、实际速度和接管时刻。见[多臂测试与诊断](../../docs/ai/tasks/2026-12-16-limb-pose.md)。

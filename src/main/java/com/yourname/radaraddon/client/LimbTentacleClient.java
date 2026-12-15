@@ -75,7 +75,7 @@ public final class LimbTentacleClient {
         activeStation=LimbStationClient.station().asLong();
         boolean held=mc.options.keyAttack.isDown();
         boolean preview=!held && !firing;
-        if (preview && mc.player.tickCount%3!=0 || held && firing && mc.player.tickCount%2!=0) return;
+        if (preview && mc.player.tickCount%3!=0) return;
         Vec3 eye=mc.player.getEyePosition();
         var hit=LimbStationClient.aim();
         Vec3 point=(held || preview) && hit!=null ? hit.hit : eye;
