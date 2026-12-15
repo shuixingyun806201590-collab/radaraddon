@@ -86,7 +86,7 @@ final class DhGroundObjectCoarseGeometry {
                 low = step == 16 ? neighbour.aggregateMinimum : neighbour.minimumTop[(nx & 1) * 2 + (nz & 1)];
             }
             int skirt = Math.max(next, low);
-            if (skirt < top) face(axis, plane, u, skirt, top, own, span);
+            if (skirt < top) exposed(axis, plane, u, skirt, top, own, span, c);
             top = Math.min(top, skirt);
         }
         if (c != null) for (int i = 0; i < c.size() && next < top; i++) {
@@ -95,15 +95,31 @@ final class DhGroundObjectCoarseGeometry {
             if (c.bottoms[i] > next) face(axis, plane, u, next, Math.min(c.bottoms[i], top), own, span);
             next = Math.max(next, c.tops[i]);
         }
-        if (next < top) face(axis, plane, u, next, top, own, span);
+        if (next < top) exposed(axis, plane, u, next, top, own, span, c);
     }
+    private void exposed(int axis, int plane, int u, int bottom, int top, DhGroundObjectCoarseColumn own,
+                         int span, DhGroundObjectCoarseColumn neighbour) {
+        int light = Byte.toUnsignedInt(own.lights[span * 6 + axis]);
+        // A column from inside a hill can have zero side sky even across several material changes.
+        // Only the part above the adjacent surface sees that surface's sky. Keep cavern faces and block light.
+        if ((light & 240) == 0 && neighbour != null && neighbour.size() > 0) {
+            int last = neighbour.size() - 1;
+            int edge = neighbour.tops[last], sky = neighbour.lights[last * 6 + DhGroundObjectChunk.UP] & 240;
+            if (sky != 0 && top > edge) {
+                if (bottom < edge) face(axis, plane, u, bottom, edge, own, span);
+                bottom = Math.max(bottom, edge);
+                light |= sky;
+            }
+        }
+        emit(axis, plane, u, bottom, top, own, span, light);
+    }
+
     private void face(int face, int plane, int u, int v0, int v1, DhGroundObjectCoarseColumn c, int span) {
+        emit(face, plane, u, v0, v1, c, span, Byte.toUnsignedInt(c.lights[span * 6 + face]));
+    }
+
+    private void emit(int face, int plane, int u, int v0, int v1, DhGroundObjectCoarseColumn c, int span, int light) {
         int rgb = DhGroundObjectMaterials.color(materials, c.materials[span], face, c.colors[span], c.tints[span]);
-        int light = Byte.toUnsignedInt(c.lights[span * 6 + face]);
-        // Median sampling can expose a formerly buried face. Borrow sky only on an open surface.
-        if (face != DhGroundObjectChunk.UP && face != DhGroundObjectChunk.DOWN && (light & 240) == 0
-                && span == c.size() - 1 && v1 == c.tops[span])
-            light |= c.lights[span * 6 + DhGroundObjectChunk.UP] & 240;
         batch.face(face, plane, u, v0, v1, rgb, c.kinds[span], light, 15);
     }
 }
