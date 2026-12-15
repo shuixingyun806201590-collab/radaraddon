@@ -5,13 +5,16 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex [光矛触手](docs/ai/tasks/2026-12-15-limb-lance.md) integrate-sead-dead-20261210@2b8e11dc8，已入城市线 d8f637ee2。海猴 d3aefb944 缺此项，待组包方合入两线。旧候选 2DACE7C7 缺渲染更新，不直接覆盖。
+- Codex [光矛触手](docs/ai/tasks/2026-12-15-limb-lance.md) 25597271351d 实测末段脱离，排查 LimbAssembler 与末段捕获。
+- Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) 普通姿态/悬停、尾桨联动，craft、VsRotor、rotor。
+- Codex [玩家接送与机降](docs/ai/tasks/2026-12-15-lift.md) integrate-coordination-20261215，自动接送与 RTS 07c9cbcf5，海猴 d20b39184 / D632EBFC，radionet=11，待重启实测。本机未推送，未跨会话发信。
+- Codex [上传分流与近景优先](docs/ai/tasks/2026-12-15-stream-recovery.md) d3aefb9448fd 海猴 594911EE，实机待验。
 - Codex [铁路与渲染调度](docs/ai/tasks/2026-12-15-rail-pacing.md) 5de0e4a6d1a4 已覆盖海猴 590C9B12，实机待验。
 - Codex [机械肢存档与蓝图重绑定](docs/ai/tasks/2026-12-15-limb-save.md) 27cdca5be46d 已覆盖海猴 1D649093，待实机。
 - Codex [机械腿跑跳和触手自动攻击](docs/ai/tasks/2026-12-15-bound.md) 3e306a6f2d50 海猴 CAEA60B9，实机待测。
 - Codex [直升机六阶段](docs/ai/tasks/2026-12-15-heli.md) 3dce94caa 已安装海猴 3A207896，含 fe4ebcaca，radionet=9，编队与运输实机待验。
 - Codex 极简头盔 HUD C，client/hmd、CraftFlightHud，仅客户端显示。
-- Codex [DH 空中地景](docs/ai/tasks/2026-12-15-dh-column.md) radar-motion，空中城区二期，dhground 采集、DH 导入和覆盖、far_mesh、测试及海猴相关配置。
+- Codex [海猴 DH 三期](docs/ai/tasks/2026-12-15-dh-column.md) radar-motion@25597271351d，待退出覆盖、实飞。
 - Codex [远景调速](docs/ai/tasks/2026-12-15-dh-pressure.md) 0809e4d5963e 已覆盖海猴 E2624C58，含 9e821d78c，待实测。
 - Codex [触手举升与悬吊](docs/ai/tasks/2026-12-15-claw-lift.md) 6313cc65bdc2 / 98b82c91，limb_drive=15，已含在海猴 E2624C58。
 - Codex [客户端更新](docs/ai/tasks/2026-12-15-client-tick.md) 9a789a52f314 已覆盖海猴 B2727C43，含 1dde1a595 和 VS 诊断，待同路线实测。

@@ -21,6 +21,36 @@ public final class GenerationPressure {
         contention = 0;
         return n;
     }
+    private static int arrivals, recentFrames, recentLate, bursts;
+    private static long recentStart;
+
+    static void chunkArrived() {
+        if (!OFF && !unsupported && last != 0 && arrivals < 4096) arrivals++;
+    }
+
+    static int drainBursts() {
+        int n = bursts;
+        bursts = 0;
+        return n;
+    }
+
+    // Live chunk arrivals can precede a heap/GC response by a full second.
+    // Throttle only additional distant work, and only during repeated late frames.
+    private static void arrivalWindow(long now, long delta) {
+        recentFrames++;
+        if (delta >= 33_000_000L) recentLate++;
+        long span = now - recentStart;
+        if (span < 250_000_000L) return;
+        if (recentLate >= 2 && recentLate * 4 >= recentFrames &&
+                arrivals * 1_000_000_000L >= 32L * span) {
+            bursts++;
+            if (limit != 1 || relaxAt - now < 1_250_000_000L) relaxAt = now + 1_250_000_000L;
+            expires = now + 2_500_000_000L;
+            limit = 1;
+        }
+        recentStart = now;
+        arrivals = recentFrames = recentLate = 0;
+    }
     private static boolean unsupported;
 
     private GenerationPressure() {}
@@ -38,11 +68,13 @@ public final class GenerationPressure {
             previousGc = -1;
             limit = frames = slow = 0;
             expires = relaxAt = 0;
-            nextPoll = now;
+            nextPoll = recentStart = now;
+            arrivals = recentFrames = recentLate = 0;
             busyPolls = polls = 0;
             return;
         }
         last = now;
+        arrivalWindow(now, delta);
         frames++;
         if (delta >= 33_000_000L) slow++;
         if (now - nextPoll >= 0) {

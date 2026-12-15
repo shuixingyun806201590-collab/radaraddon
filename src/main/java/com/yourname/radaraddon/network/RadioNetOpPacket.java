@@ -24,6 +24,10 @@ public class RadioNetOpPacket {
     public static final byte OP_SUPPORT_STRIKE = 4;
     public static final byte OP_SUPPORT_DISMISS = 5;
     /** PA-4: mission = 0 for N90M or paratroopers 1..12, x/y/z = the drop point. */
+    public static final byte OP_LIFT = 7;
+    public static RadioNetOpPacket lift(int action,double x,double z){
+        return new RadioNetOpPacket(OP_LIFT,BlockPos.ZERO,BlockPos.ZERO,action,0,null,"","",x,0,z);
+    }
     public static final byte OP_AIRDROP = 6;
 
     public final byte op;
@@ -70,6 +74,11 @@ public class RadioNetOpPacket {
 
     public static RadioNetOpPacket summon(BlockPos radio, int type, double x, double y, double z) {
         return new RadioNetOpPacket(OP_SUMMON, radio, BlockPos.ZERO, type, 0, null, "", "", x, y, z);
+    }
+
+    public static RadioNetOpPacket shuttle(BlockPos radio, double x, double z, String groups) {
+        return new RadioNetOpPacket(OP_SUMMON,radio,BlockPos.ZERO,
+                com.yourname.radaraddon.radionet.AirSupportCatalog.SHUTTLE,0,null,groups,"",x,0,z);
     }
 
     public static RadioNetOpPacket supportStrike(BlockPos radio, int markCode) {
@@ -131,9 +140,12 @@ public class RadioNetOpPacket {
                         pkt.phrases, pkt.remark);
                 case OP_COMPLETE -> RadioNetOps.complete(player, pkt.radio, pkt.callId);
                 case OP_CANCEL -> RadioNetOps.cancel(player, pkt.radio, pkt.callId);
-                case OP_SUMMON -> com.yourname.radaraddon.radionet.AirSupportOps.summon(player, pkt.radio, pkt.mission,
+                case OP_SUMMON -> pkt.mission==com.yourname.radaraddon.radionet.AirSupportCatalog.SHUTTLE
+                        ? com.yourname.radaraddon.radionet.AirSupportOps.shuttle(player,pkt.radio,pkt.x,pkt.z,pkt.phrases)
+                        : com.yourname.radaraddon.radionet.AirSupportOps.summon(player, pkt.radio, pkt.mission,
                         new net.minecraft.world.phys.Vec3(pkt.x, pkt.y, pkt.z));
                 case OP_SUPPORT_STRIKE -> com.yourname.radaraddon.radionet.AirSupportOps.strike(player, pkt.radio, pkt.callId, pkt.mission);
+                case OP_LIFT -> com.yourname.radaraddon.campaign.AirTaxi.command(player,pkt.mission,pkt.x,pkt.z);
                 case OP_SUPPORT_DISMISS -> com.yourname.radaraddon.radionet.AirSupportOps.dismiss(player);
                 case OP_AIRDROP -> com.yourname.radaraddon.radionet.AirdropOps.summon(player, pkt.radio,
                         new net.minecraft.world.phys.Vec3(pkt.x, pkt.y, pkt.z), pkt.mission);

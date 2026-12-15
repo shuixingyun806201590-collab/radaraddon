@@ -708,6 +708,10 @@ public final class VsPhysics {
    }
 
    /** Physics-thread-safe, bounded-lifetime check used by the opt-in ControlCraft compatibility gate. */
+   public static VsRotorInducer rotorController(Object ship) {
+      return VsRotorInducer.acquire(ship);
+   }
+
    public static boolean testFlightActive(long shipId) { return VsTestFlightInducer.active(shipId); }
 
    public static String testFlightError(@Nullable Object ship, long token) {

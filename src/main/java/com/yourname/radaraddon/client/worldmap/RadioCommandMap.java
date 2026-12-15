@@ -3,6 +3,9 @@ package com.yourname.radaraddon.client.worldmap;
 import com.yourname.radaraddon.client.RadioSelection;
 import com.yourname.radaraddon.client.RegionLink;
 import com.yourname.radaraddon.network.RegionRequest;
+import com.yourname.radaraddon.network.RadioNetChannel;
+import com.yourname.radaraddon.network.RadioNetOpPacket;
+import com.yourname.radaraddon.radionet.AirSupportCatalog;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -24,6 +27,7 @@ public final class RadioCommandMap {
     private int x,y,w,h,rail,rw,mode,tab,scroll,age,noticeUntil,confirm,revision;
     private int startX,startY;
     private boolean box,pan,extend,initialized;
+    private int transfer; // 0 normal, 1 passenger shuttle, 2 land existing helicopter
     private final Deque<BlockPos> waypoints=new ArrayDeque<>();
     private int orderTick=-100;
     private BlockPos echo;
@@ -46,7 +50,7 @@ public final class RadioCommandMap {
     public void toggle() {
         RadioCopHandoff.close();
         link=enabled()?null:new RegionLink(RegionRequest.RADIO,station);
-        selection.clear();badges.clear();waypoints.clear();echo=null;initialized=box=pan=false;
+        selection.clear();badges.clear();waypoints.clear();echo=null;initialized=box=pan=false;transfer=0;
         mode=tab=scroll=noticeUntil=confirm=revision=0;planId=null;
     }
     public void tick() {
@@ -175,7 +179,7 @@ public final class RadioCommandMap {
         }
     }
 
-    private int bottom(){return y+h-55;}
+    private int bottom(){return y+h-74;}
     private int visible(){return Math.max(1,(bottom()-y-54)/ROW);}
     private int total(){return switch(tab) {
         case 0 -> link.members().size();
@@ -240,13 +244,15 @@ public final class RadioCommandMap {
             g.fill(rail+rw-3,y+52+length*scroll/total(),rail+rw,y+52+length*(scroll+visible())/total(),MIL_AMBER);
         }
 
-        for(int i=0;i<4;i++)cell(g,f,bottom(),i,4,RegionLink.PRESETS[i],mode==i,link.mayOrder());
+        for(int i=0;i<4;i++)cell(g,f,bottom(),i,4,RegionLink.PRESETS[i],transfer==0 && mode==i,link.mayOrder());
         cell(g,f,bottom()+19,0,3,"自动",selection.automatic(),link.mayOrder());
         cell(g,f,bottom()+19,1,3,"撤尾",false,link.leader()&&!link.queue().isEmpty());
         cell(g,f,bottom()+19,2,3,link.leader()?(age<confirm?"确认":"取消"):"退出",false,link.active());
-        line(g,f,7,bottom()+40,age<noticeUntil?notice:tab==0?"单击选组 · 右击定位":tab==1?"左击定位或加入":"滚轮浏览 · 点击切换",MIL_AMBER);
+        cell(g,f,bottom()+38,0,2,"CH-53 接送",transfer==1,link.ready());
+        cell(g,f,bottom()+38,1,2,"指定降落",transfer==2,link.ready());
+        line(g,f,7,bottom()+59,age<noticeUntil?notice:transfer==1?"点目的地 · 新机 "+AirSupportCatalog.COST+" 券":transfer==2?"点地图让现有运输机降落":tab==0?"单击选组 · 右击定位":tab==1?"左击定位或加入":"滚轮浏览 · 点击切换",MIL_AMBER);
         g.fill(x,y+h-19,x+w,y+h,0xe8101418);
-        String hint=link.mayOrder()?"左键框选  ·  右键"+RegionLink.PRESETS[mode]+"  ·  Shift 追加  ·  中键平移":"区域指挥  /  "+link.status();
+        String hint=transfer==2?"点击降落点  ·  Esc 取消":transfer==1?"点地图指定目的地  ·  自己和最多 5 名步兵  ·  已有运输机免费改点  ·  Esc 取消":link.mayOrder()?"左键框选  ·  右键"+RegionLink.PRESETS[mode]+"  ·  Shift 追加  ·  中键平移":"区域指挥  /  "+link.status();
         g.drawString(f,f.plainSubstrByWidth(hint,w-10),x+5,y+h-14,MIL_TEXT,false);
     }
 
@@ -277,17 +283,43 @@ public final class RadioCommandMap {
     private void pick(List<String> keys,boolean add,boolean toggle) {
         if(!selection.pick(keys,add,toggle))note("每次最多 8 组");
     }
+    private void requestShuttle(double a,double b) {
+        if(!link.ready()){note(link.status());return;}
+        Vec3 at=view.screenToWorld(a,b,x,y,w,h);
+        if(at==null)return;
+        if(transfer==2){
+            RadioNetChannel.sendToServer(RadioNetOpPacket.lift(1,at.x,at.z));
+            transfer=0;echo=BlockPos.containing(at);orderTick=age;note("已请求降落");return;
+        }
+        List<String> squads=new ArrayList<>();
+        ListTag rows=link.members();
+        for(int i=0;i<rows.size();i++){
+            String key=rows.getCompound(i).getString("key");
+            if(key.startsWith("F") && selection.contains(key))squads.add(key);
+        }
+        RadioNetChannel.sendToServer(RadioNetOpPacket.shuttle(station,at.x,at.z,String.join(",",squads)));
+        transfer=0;echo=BlockPos.containing(at);orderTick=age;
+        note("已请求接送 · 等待电台回执");
+    }
     private void sideClick(double a,double b,int button) {
         int rel=(int)b-y;
         int col=Math.min(2,Math.max(0,(int)((a-rail-4)*3/(rw-4))));
         if(rel>=32 && rel<49){tab=col;scroll=0;return;}
         if(button==0 && b>=bottom() && b<bottom()+17 && link.mayOrder()) {
-            mode=Math.min(3,Math.max(0,(int)((a-rail-4)*4/(rw-4))));return;
+            transfer=0;mode=Math.min(3,Math.max(0,(int)((a-rail-4)*4/(rw-4))));return;
+        }
+        if(button==0 && b>=bottom()+38 && b<bottom()+55){
+            if(link.ready()){
+                int choice=a<rail+4+(rw-4)/2?1:2;
+                transfer=transfer==choice?0:choice;
+                box=false;noticeUntil=0;
+            }
+            return;
         }
         if(b>=bottom()+19 && b<bottom()+36 && button==0) {
             if(col==0 && link.mayOrder()) {
                 selection.clear();
-                if(link.leader())link.send("auto",null,"");
+                if(transfer==0 && link.leader())link.send("auto",null,"");
             } else if(col==1 && link.leader() && !link.queue().isEmpty())link.send("pop",null,"");
             else if(col==2 && link.active()) {
                 if(!link.leader())link.send("leave",null,"");
@@ -316,6 +348,7 @@ public final class RadioCommandMap {
         if(!inside(a,b))return b>=y;
         if(button==2){pan=true;return true;}
         if(b>=y+h-19)return true;
+        if(transfer!=0 && (button==0 || button==1)){requestShuttle(a,b);return true;}
         if(button==1)issue(a,b,Screen.hasShiftDown());
         else if(button==0) {
             startX=(int)a;startY=(int)b;extend=Screen.hasShiftDown();box=true;
@@ -351,7 +384,7 @@ public final class RadioCommandMap {
         scroll-=Math.signum(delta);clamp();return true;
     }
     public boolean key(int key) {
-        if(key==256){toggle();return true;}
+        if(key==256){if(transfer!=0)transfer=0;else toggle();return true;}
         if(key>=49 && key<=57) {
             boolean save=Screen.hasControlDown();
             note(selection.shortcut(key-48,save)?(save?"保存编组 ":"选中编组 ")+(key-48):"编组为空");

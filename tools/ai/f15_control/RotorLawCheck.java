@@ -1,0 +1,72 @@
+import com.yourname.radaraddon.testflight.craft.RotorLaw;
+
+public class RotorLawCheck {
+    private static int checks;
+    private static void check(boolean ok){if(!ok)throw new AssertionError("check "+checks);checks++;}
+    public static void main(String[] args){
+        check(RotorLaw.climb(0,8,3)==12);
+        check(RotorLaw.climb(0,-8,3)==-8);
+        for(int hz:new int[]{20,60,120}){
+            double x=0,y=0,z=0;
+            for(int i=0;i<28*hz;i++){
+                double t=(double)i/hz;
+                double[] a=RotorLaw.hover(750000,30000,0,t<8?1:0,0,x,y,z,t<4?4:t<8?-2:0,.75);
+                x+=a[0]/hz;y+=(a[1]-10)/hz;z+=a[2]/hz;
+                if(i==hz*3)check(Math.abs(y-4)<.01 && z>5);
+                if(i==hz*7)check(Math.abs(y+2)<.01 && z>5.9 && z<6.1);
+            }
+            check(Math.abs(y)<1e-6 && Math.abs(z)<1e-6);
+        }
+        for(int i=0;i<360;i++){
+            double yaw=Math.toRadians(i);
+            for(double power:new double[]{0,5,10,12,20,100}){
+                for(boolean auto:new boolean[]{true,false}){
+                    double[] a=auto?RotorLaw.hover(power*1000,1000,yaw,0,1,0,0,0,0,.75)
+                            :RotorLaw.manual(power*1000,1000,.3,-Math.cos(yaw)*.6,.8,-Math.sin(yaw)*.6);
+                    double norm=Math.sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]);
+                    check(norm<=power+1e-8);
+                    if(!auto)check(Math.abs(norm-.3*power)<1e-8);
+                    // Minecraft right is the view direction at yaw + 90 degrees.
+                    double right=yaw+Math.PI/2;
+                    if(power>0){
+                        check(-Math.sin(right)*a[0]+Math.cos(right)*a[2]>0);
+                        check(Math.abs(-Math.sin(yaw)*a[0]+Math.cos(yaw)*a[2])<1e-8);
+                    }
+                }
+            }
+        }
+        check(RotorLaw.hover(300000,50000,0,0,0,0,0,0,10,1)[1]==6);
+        check(RotorLaw.tailSpin(0,.8,false,false)==.8);
+        check(RotorLaw.tailSpin(.5,.8,false,false)==.5);
+        check(RotorLaw.tailSpin(0,0,false,false)==0);
+        check(RotorLaw.tailSpin(.8,.8,true,false)==0);
+        check(RotorLaw.tailSpin(.8,.8,false,true)==0);
+        check(RotorLaw.pitch(0,1)>0 && RotorLaw.pitch(0,-1)<0 && RotorLaw.pitch(33,0)==33);
+        check(RotorLaw.collective(.3,1,330,1000,5)==.33);
+        check(RotorLaw.collective(.38,-1,340,1000,5)==.34);
+        check(RotorLaw.collective(0,8,300,0,5)==0);
+        for(int hz:new int[]{20,60,120}){
+            // Hold a nonzero nose angle for ten seconds without keyboard input.
+            double pitch=0,rate=0;
+            for(int i=0;i<10*hz;i++){
+                double half=(Math.toRadians(25)-pitch)*.5;
+                var t=RotorLaw.attitude(Math.sin(half),0,0,Math.cos(half),rate,0,0,1,1);
+                rate+=t[0]/hz;
+                pitch+=rate/hz;
+                if(i==hz)check(Math.toDegrees(pitch)>23);
+            }
+            check(Math.abs(Math.toDegrees(pitch)-25)<.001);
+            var a=RotorLaw.manual(20000,1000,.5,0,Math.cos(pitch),Math.sin(pitch));
+            check(a[2]>4 && a[1]<10);
+        }
+        for(int axis=0;axis<3;axis++){
+            double[] q=new double[3];
+            q[axis]=Math.sin(.3);
+            var t=RotorLaw.attitude(q[0],q[1],q[2],Math.cos(.3),0,0,0,1,1);
+            check(t[axis]>0 && t[(axis+1)%3]==0);
+            var mirror=RotorLaw.attitude(-q[0],-q[1],-q[2],-Math.cos(.3),0,0,0,1,1);
+            check(mirror[axis]==t[axis]);
+        }
+        System.out.println("rotor checks "+checks+" PASS");
+    }
+}

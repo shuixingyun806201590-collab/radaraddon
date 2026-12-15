@@ -11,9 +11,18 @@ import java.util.function.Consumer;
 /** Reads the existing rosters. Only changes the shared movement objective; manual orders always win. */
 public final class RegionSquads {
     private RegionSquads() {}
+    public static boolean eligibleForPickup(FriendlySoldier s,UUID owner) {
+        return owner.equals(s.owner) && s.postGroup==null && !s.idle && s.isAlive() && !s.isPassenger()
+            && (s.autonomous() || s.following) && s.squadData!=null && !s.squadData.skipPick(s.level().getGameTime());
+    }
+    public static List<FriendlySoldier> passengers(ServerLevel l,UUID owner,Set<String> selected,Vec3 near) {
+        return FriendGroup.of(l,owner).stream().filter(s->eligibleForPickup(s,owner) && !s.boarding()
+            && (selected.isEmpty() || selected.contains("F"+s.squad)) && s.distanceToSqr(near)<=48*48)
+            .sorted(Comparator.comparingDouble(s->s.distanceToSqr(near))).limit(5).toList();
+    }
     public static List<FriendlySoldier> members(ServerLevel l,Participant p) {
         return FriendGroup.of(l,p.owner()).stream().filter(s->!s.idle && s.isAlive() && s.postGroup==null &&
-            s.squadData!=null && s.autonomous() && !s.squadData.skipPick(l.getGameTime()) &&
+            s.squadData!=null && s.autonomous() && !s.meetingTransport() && !s.squadData.skipPick(l.getGameTime()) &&
             (!s.isPassenger() || s.getVehicle() instanceof DeckSeat) && p.key().equals("F"+s.squad)).toList();
     }
     public static void collect(ServerLevel l, Consumer<Participant> sink) {

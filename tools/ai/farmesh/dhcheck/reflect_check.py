@@ -38,11 +38,12 @@ class Jar:
     def has(self, cls):
         return cls in self.names
 
-    def members(self, cls):
+    def members(self, cls, declared=False):
         """(supertypes, methods {name: [param lists]}, fields {name: type}, constructors [param lists]) of a jar class."""
-        if cls in self.cache:
-            return self.cache[cls]
-        out = subprocess.run(["javap", "-public", "-cp", self.path, cls], capture_output=True, text=True).stdout
+        key = (cls, declared)
+        if key in self.cache:
+            return self.cache[key]
+        out = subprocess.run(["javap", "-private" if declared else "-public", "-cp", self.path, cls], capture_output=True, text=True).stdout
         sup, methods, fields, ctors = [], {}, {}, []
         simple = cls.split(".")[-1]
         for line in out.splitlines():
@@ -60,13 +61,13 @@ class Jar:
             if m and m.group(1).split(".")[-1] == simple.split("$")[-1] or (m and m.group(1) == cls):
                 ctors.append([p.strip() for p in m.group(2).split(",") if p.strip()])
                 continue
-            m = re.match(r"public\s+[\w\s]*?([\w.$\[\]]+)\s+([\w$]+);", line)
+            m = re.match(r"[\w\s]*?([\w.$\[\]]+)\s+([\w$]+);", line)
             if m:
                 fields[m.group(2)] = m.group(1)
-        self.cache[cls] = (sup, methods, fields, ctors)
-        return self.cache[cls]
+        self.cache[key] = (sup, methods, fields, ctors)
+        return self.cache[key]
 
-    def find(self, cls, kind, name, params):
+    def find(self, cls, kind, name, params, *, declared=False):
         """True if cls or a supertype in the jar has it; java.* supertypes taken as having what Object has only."""
         seen, todo = set(), [cls]
         while todo:
@@ -74,14 +75,16 @@ class Jar:
             if c in seen or not self.has(c):
                 continue
             seen.add(c)
-            sup, methods, fields, ctors = self.members(c)
+            sup, methods, fields, ctors = self.members(c, declared)
             if kind == "field" and name in fields:
                 return fields[name]
             if kind == "method" and name in methods and (params is None or params in methods[name]):
                 return True
             if kind == "ctor":
                 return params in ctors
-            todo += sup
+            # getDeclared* sees non-public members but never inherits a member.
+            if not declared:
+                todo += sup
         return None
 
 
@@ -160,14 +163,14 @@ def check_file(path, jar, report):
             skipped.append(recv + "." + what + " (name not a literal)")
             continue
         if call in ("getField", "getDeclaredField"):
-            found = jar.find(owner, "field", lit.group(1), None)
+            found = jar.find(owner, "field", lit.group(1), None, declared=call == "getDeclaredField")
         else:
             ps = [ptype(a, classes) for a in (alist[1:] if lit else alist)]
             if any(p.startswith("?") or p.startswith("!") for p in ps):
-                found = jar.find(owner, "method", lit.group(1), None) if lit else None
+                found = jar.find(owner, "method", lit.group(1), None, declared=call == "getDeclaredMethod") if lit else None
                 skipped.append(owner + "." + (lit.group(1) if lit else "<init>") + " parameter types not resolved: " + ", ".join(ps)) if not found else None
             else:
-                found = jar.find(owner, "ctor", None, ps) if call == "getConstructor" else jar.find(owner, "method", lit.group(1), ps)
+                found = jar.find(owner, "ctor", None, ps) if call == "getConstructor" else jar.find(owner, "method", lit.group(1), ps, declared=call == "getDeclaredMethod")
         if found:
             ok += 1
         else:

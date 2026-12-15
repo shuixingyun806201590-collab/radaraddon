@@ -234,6 +234,7 @@ public final class CampaignFront {
                 // Counts once it holds over the centre, settled to the drop height (CampaignHeliSteer flies it there).
                 if(onStation(l,d,s,t)){
                     if(s.hover==0)all(l,"§c[战役] 敌方运输直升机正在据点 #"+s.id+" 上空投放物资托盘！"+CampaignSiege.hoverTicks(s)/20+" 秒内击落它！");
+                    if(s.hover<=20)CampaignContestGround.airlift(l,d,s,t);
                     s.hover+=20;HOVER_AT.put(s.id,d.clock);
                     if(s.hover>=CampaignSiege.hoverTicks(s)){landPallet(l,s);fail(l,d,s,"敌方运输直升机放下了物资托盘");return false;}
                 }
@@ -253,7 +254,7 @@ public final class CampaignFront {
     }
     private static boolean spawnTransport(ServerLevel l,CampaignSavedData d,CampaignSite s,boolean end){
         CampaignNode from=owner(d,s);if(from==null)return false;Vec3 at=entry(l,s);
-        CampaignUnit u=CampaignRuntime.newUnit(d,from,CampaignKind.HELI,at.add(0,CampaignRuntime.HELI_ALT,0));u.blueprint=CampaignSiege.TRANSPORT;
+        CampaignUnit u=CampaignRuntime.newUnit(d,from,CampaignKind.HELI,at.add(0,CampaignRuntime.HELI_ALT,0));u.blueprint="default:ch53-lift";
         u.hp=CampaignKind.HELI.hp*CampaignSiege.TRANSPORT_HP; // a CH-53, not a gunship: one missile leaves it about half, like TAOV's own bar (10-24: shot down "at half health")
         aim(d,u,s,null,"SUPPLY");s.transport=u.id;s.transportEnd=end;s.hover=0;
         // 最后一波的运输机带两架 FOX3 护航（不占栏位）。

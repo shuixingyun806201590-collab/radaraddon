@@ -21,16 +21,22 @@ final class AirLift {
     private final Map<UUID,DeckSpot> queue=new LinkedHashMap<>();
     private long task=Long.MIN_VALUE,since,boarding=-1,search;
     private int probe;
-    private boolean pickup,done;
+    void resetSearch(){probe=0;}
+    private boolean pickup,done,ropesOut,landOnly;
+    private long deployedAt;
+    private void stow(ServerLevel l,Object body){
+        if(ropesOut)CabinRopes.deploy(l,body,origin,false);
+        ropesOut=false;
+    }
     private TacV goal,pad,previousPad;
     private long releaseAt=-1;
-    private BlockPos origin;
+    BlockPos origin;
     AirLift(long sid){this.sid=sid;}
     boolean busy(){return pickup || !seats.isEmpty();}
     String state(){return releaseAt>=0?"下机 "+seats.size():pickup?"接人 "+seats.size()+"/"+(seats.size()+queue.size()):"空运 "+seats.size()+"/6";}
 
-    static Vec3 step(ServerLevel l,Vec3 top,Vec3 out,FriendlySoldier s,boolean exit){
-        for(int n=0;n<(exit?8:1);n++){
+    static Vec3 step(ServerLevel l,Vec3 top,Vec3 out,LivingEntity s,boolean exit){
+        for(int n=0;n<(exit?8:5);n++){
             Vec3 p=top.add(out.scale(4.7+n*.6));
             Vec3 feet=CrewSeats.stand(l,p.x,top.y-2,p.z);
             if(feet==null || feet.y>top.y+.5 || feet.y<top.y-4.5 || !l.getWorldBorder().isWithinBounds(BlockPos.containing(feet)))continue;
@@ -41,7 +47,7 @@ final class AirLift {
     }
 
     // ch53-lift has six open rows on the +X side. Origin is the schematic block, five behind ai_flight.
-    private DeckSpot seat(ServerLevel l,Object body,int row){
+    DeckSpot seat(ServerLevel l,Object body,int row){
         if(!(VsPhysics.shipLevel(l,body) instanceof ServerLevel yard))return null;
         BlockPos floor=origin.offset(0,-1,-1-row);
         var base=LoadedBlocks.state(yard,floor);
@@ -53,7 +59,7 @@ final class AirLift {
         }
         return new DeckSpot(floor,Direction.EAST);
     }
-    private TacV findPad(ServerLevel l,Object body,TacV at){
+    TacV findPad(ServerLevel l,Object body,TacV at){
         Vec3 pos=VsPhysics.worldPos(body),deck=VsPhysics.pointToWorld(body,Vec3.atBottomCenterOf(origin),false);
         if(pos==null || deck==null)return null;
         for(int n=0;n<4;n++){
@@ -76,7 +82,7 @@ final class AirLift {
                 int h=l.getHeight(Heightmap.Types.MOTION_BLOCKING,x+a,z+b);
                 if(h>high || h<high-1){ok=false;break;}
             }
-            if(ok)return new TacV(x+.5,high+2.2+pos.y-deck.y,z+.5);
+            if(ok)return new TacV(x+.5,high+1.28+pos.y-deck.y,z+.5);
         }
         return null;
     }
@@ -91,7 +97,9 @@ final class AirLift {
             if(block==null)return order;
             origin=block.north(5);
         }
-        if(task!=order.id()){
+        if(task!=order.id() && seats.values().stream().noneMatch(DeckSeat::onLine)){
+            stow(l,body);
+            landOnly=cancel;
             task=order.id();since=now;boarding=releaseAt=-1;done=false;pickup=false;queue.clear();pad=null;probe=0;
             goal=order.point();
             if(!cancel && seats.isEmpty() && goal.sub(at).flat().len()>=100){
@@ -115,7 +123,7 @@ final class AirLift {
             }
         }
         reserved.addAll(seats.keySet());
-        if(done || !busy())return order;
+        if(done || !busy()){stow(l,body);return order;}
         if(pickup && now-since>2400)queue.clear();
         if(pad==null && !pickup && probe>=225 && previousPad!=null){
             // If the destination is all water or roofs, bring the riders back to their last dry stop.
@@ -125,9 +133,10 @@ final class AirLift {
             pad=findPad(l,body,goal);search=now+10;
         }
         TacV target=pad==null?goal:pad;
-        double padHeight=pad==null?Double.NaN:pad.y;
+        boolean rappel=!pickup && !landOnly && pad!=null;
+        double padHeight=pad==null?Double.NaN:pad.y+(rappel?16:0);
         // Do not unload at the aircraft's initial hover if we have yet to find a pad.
-        long leg=task^(pickup?0x10000000L:0x20000000L);
+        long leg=task^(pickup?0x10000000L:rappel?0x30000000L:0x20000000L);
         boolean landed=pad!=null && pilot.settled(leg) && at.sub(pad).flat().len()<2;
         boolean collecting=pickup;
         if(pickup){
@@ -157,14 +166,32 @@ final class AirLift {
             }
         }
         pilot.occupied(!seats.isEmpty());
-        if(!pickup && landed && pad!=null){
+        if(rappel && landed && !ropesOut){
+            CabinRopes.deploy(l,body,origin,true);
+            deployedAt=now;ropesOut=true;
+        }
+        if(rappel && ropesOut && landed && now-deployedAt>=10){
+            int[] orderInLane={0,0};
+            boolean airborne=false;
+            for(DeckSeat seat:seats.values()){
+                if(seat.onLine()){airborne=true;continue;}
+                if(!(seat.getFirstPassenger() instanceof LivingEntity s))continue;
+                int lane=seat.lane(origin);
+                BlockPos anchor=CabinRopes.anchor(origin,lane);
+                if(CabinRopes.feet(l,CabinRopes.line(l,body,anchor),s)==null)continue;
+                seat.rappel(anchor,now+orderInLane[lane]++*24);
+                airborne=true;
+            }
+            if(!airborne && now-deployedAt>35){landOnly=true;stow(l,body);}
+        }
+        if(!pickup && !rappel && landed && pad!=null){
             if(releaseAt<0)releaseAt=now;
             if(now-releaseAt>120 && seats.values().stream().noneMatch(DeckSeat::descending)){
                 pad=null;releaseAt=-1;
             }
         }
         for(DeckSeat seat:seats.values()){
-            if(!pickup && landed && pad!=null || seat.descending())seat.release();
+            if(!pickup && !rappel && landed && pad!=null || seat.descending())seat.release();
             else seat.renew();
         }
         return new HeliOrder(leg,target,collecting?"接人":"送达",0,1,0,padHeight,26,now+35);

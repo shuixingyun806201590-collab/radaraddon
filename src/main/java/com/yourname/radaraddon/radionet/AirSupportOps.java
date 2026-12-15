@@ -88,6 +88,29 @@ public final class AirSupportOps {
         return summonAs(player, self.iff, blueprint, point, true);
     }
 
+    /** Spawn above the caller. An onward destination can be in an unloaded chunk. */
+    public static String shuttle(ServerPlayer player,BlockPos radio,double x,double z,String groups) {
+        if(!player.isAlive() || player.isSpectator())return "§e当前无法乘机";
+        if(!Double.isFinite(x) || !Double.isFinite(z) || Math.hypot(x-player.getX(),z-player.getZ())>8192
+            || !player.serverLevel().getWorldBorder().isWithinBounds(BlockPos.containing(x,0,z)))return "§e目的地超出范围";
+        if(!groups.isEmpty() && !groups.matches("F[0-9]{1,10}(,F[0-9]{1,10}){0,7}"))return "§e请重新选择步兵";
+        AirSupportSortie s=ownedBy(player.getUUID());
+        boolean fresh=s==null;
+        if(fresh){
+            if(player.isPassenger())return "§e请先离开当前载具";
+            String result=summon(player,radio,AirSupportCatalog.SHUTTLE,player.position());
+            s=ownedBy(player.getUUID());
+            if(s==null)return result;
+        }
+        if(!"ch53-lift".equals(s.blueprint) || !s.dim.equals(player.serverLevel().dimension()))return "§e已有其他队友机在执行任务";
+        if(s.state==AirSupportSortie.SPAWNING){
+            s.shuttleTarget=new Vec3(x,0,z);
+            s.shuttleGroups=groups;
+            return "§aCH-53 正在来接你和步兵"+(fresh?" · 已扣 "+s.cost+" 券":" · 已更新目的地");
+        }
+        return com.yourname.radaraddon.campaign.AirTaxi.automatic(player,x,z,groups);
+    }
+
     /** 核心：{@code pay=false} 只给 OP 验证命令 / 自检用。 */
     public static String summonAs(ServerPlayer player, int iff, int blueprint, Vec3 point, boolean pay) {
         AirSupportSortie s = summonSortie(player, iff, blueprint, point, pay, LOITER_TICKS);
@@ -309,7 +332,13 @@ public final class AirSupportOps {
                 if (no == null) {
                     s.state = AirSupportSortie.LOITER;
                     mark(s, 1, now);
-                    tell(server, s.owner, "§a队友机 " + s.label() + " 就位，开始盘旋");
+                    if(s.shuttleTarget!=null){
+                        var caller=server.getPlayerList().getPlayer(s.owner);
+                        Vec3 target=s.shuttleTarget;
+                        s.shuttleTarget=null;
+                        if(caller!=null && caller.serverLevel()==l)
+                            tell(server,s.owner,com.yourname.radaraddon.campaign.AirTaxi.automatic(caller,target.x,target.z,s.shuttleGroups));
+                    }else tell(server, s.owner, "§a队友机 " + s.label() + " 就位，开始盘旋");
                 } else if (now - s.startTick > ACK_TICKS) {
                     end(server, s, "没能接管：" + no, s.cost);
                 }

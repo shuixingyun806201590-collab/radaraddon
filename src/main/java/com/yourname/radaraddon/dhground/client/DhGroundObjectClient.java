@@ -123,7 +123,7 @@ public final class DhGroundObjectClient {
 
     private static void airTick(boolean on, Vec3 position) {
         boolean limited = DhGroundUploadPacer.limitedDh(DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian());
-        airReady = DhGroundObjectAirBridge.tick(world, world == null ? 0 : world.getMinBuildHeight(), position.x, position.z, limited);
+        airReady = DhGroundObjectAirBridge.tick(world, world == null ? 0 : world.getMinBuildHeight(), position.x, position.z, limited, on);
         if (airActive && !on) {
             AIR.clear();
             DhGroundObjectAirBridge.clear();

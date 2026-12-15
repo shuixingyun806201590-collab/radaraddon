@@ -65,6 +65,7 @@ public final class RadioNatoMenu {
     private static final int K_CALL_TO = 12;
     private static final int K_CALL_MISSION = 13;
     /** PL-014 R6：空地上"召唤队友机"→ 选机型；标记上"队友机打击"；召唤表末尾"解散我的队友机"。 */
+    private static final int K_LIFT=24;
     private static final int K_SUMMON = 14;
     private static final int K_SUMMON_TYPE = 15;
     private static final int K_ARMOR_DROP = 19;
@@ -324,6 +325,11 @@ public final class RadioNatoMenu {
         add("伞兵空投 ×" + com.yourname.radaraddon.radionet.AirdropCatalog.SEATS + " · "
                 + com.yourname.radaraddon.radionet.AirdropCatalog.cost(com.yourname.radaraddon.radionet.AirdropCatalog.SEATS) + "券", K_AIRDROP, 0);
             add(com.yourname.radaraddon.radionet.AirdropCatalog.ARMOR_LABEL, K_ARMOR_DROP, 0);
+        add("CH-53 · 自动接我和步兵",K_LIFT,0);
+        add("CH-53 · 在此降落",K_LIFT,1);
+        add("CH-53 · 登机",K_LIFT,2);
+        add("CH-53 · 下机",K_LIFT,3);
+        add("CH-53 · 交还区域指挥",K_LIFT,4);
         add("解散我的队友机", K_SUPPORT_DISMISS, 0);
         add("返回", K_BACK, 0);
         finishRows();
@@ -375,6 +381,10 @@ public final class RadioNatoMenu {
     private static void activate(int kind, int arg, byte fn) {
         switch (kind) {
             case K_SUMMON -> goSummon();
+            case K_LIFT -> {
+                RadioNetChannel.sendToServer(RadioNetOpPacket.lift(arg,wx,wz));
+                close();
+            }
             case K_SUMMON_TYPE -> {
                 RadioNetChannel.sendToServer(RadioNetOpPacket.summon(radio, arg, wx, wy, wz));
                 close();

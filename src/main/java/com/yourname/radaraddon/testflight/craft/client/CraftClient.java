@@ -152,12 +152,14 @@ public final class CraftClient {
             aim.set(p.yaw(),p.pitch());aimReady=true;detached=false;view.set(p.yaw(),p.pitch());
         }
         if(changed){ejectTicks=0;layout=new net.minecraft.nbt.CompoundTag(); FlightPanel.clearNavigation();}
-        if(p.layout()!=null)layout=p.layout();
+        boolean full=p.layout()!=null && p.layout().contains("parts");
+        if(full)layout=p.layout();
+        else if(p.layout()!=null && layout.getBoolean("rotary"))layout.merge(p.layout());
         state=p.mode()==1 || p.mode()==2?p:null;
         level=mc.level;
         if(mc.screen instanceof FlightPanel screen){
             if(state==null)screen.onClose();
-            else if(p.layout()!=null)screen.refresh();
+            else if(full)screen.refresh();
         }
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
@@ -188,8 +190,9 @@ public final class CraftClient {
         if(mc.screen==null && mc.isWindowActive() && panel)mc.setScreen(new FlightPanel());
         if(mc.screen==null && mc.isWindowActive() && !com.yourname.radaraddon.client.observer.ObserverController.active()){
             if(CraftKeys.UP.isDown())keys|=1;if(CraftKeys.DOWN.isDown())keys|=2;
-            if(CraftKeys.PITCH_UP.isDown()||CraftKeys.NOSE_UP.isDown())keys|=4;
-            if(CraftKeys.PITCH_DOWN.isDown()||CraftKeys.NOSE_DOWN.isDown())keys|=8;
+            boolean rotary=layout.getBoolean("rotary");
+            if((rotary?CraftKeys.PITCH_DOWN:CraftKeys.PITCH_UP).isDown()||CraftKeys.NOSE_UP.isDown())keys|=4;
+            if((rotary?CraftKeys.PITCH_UP:CraftKeys.PITCH_DOWN).isDown()||CraftKeys.NOSE_DOWN.isDown())keys|=8;
             if(CraftKeys.LEFT.isDown()||CraftKeys.BANK_LEFT.isDown())keys|=16;
             if(CraftKeys.RIGHT.isDown()||CraftKeys.BANK_RIGHT.isDown())keys|=32;
             if(toggle)keys|=64;if(levelKey)keys|=128;
@@ -197,9 +200,15 @@ public final class CraftClient {
             if(CraftKeys.RUDDER_RIGHT.isDown())keys|=512;
             if(throttle)keys|=1024;
         }
+        if(layout.getBoolean("rotary") && state.mode()==1){
+            aim.move(((keys&512)!=0?3:0)-((keys&256)!=0?3:0),0);
+            if(!state.automatic() && (keys&12)!=0)
+                aim.set(aim.yaw(),com.yourname.radaraddon.testflight.craft.RotorLaw.pitch(aim.pitch(),
+                    ((keys&4)!=0?1:0)-((keys&8)!=0?1:0)));
+        }
         int steps=0;
         if(!observing() && mc.screen==null && mc.isWindowActive()&&!com.yourname.radaraddon.client.HeadTrackRenderer.altInteractionWanted()){steps=(int)wheel;wheel-=steps;}else wheel=0;
-        if((keys&128)!=0&&state.mode()==1){
+        if((keys&128)!=0&&state.mode()==1&&!layout.getBoolean("rotary")){
             var ship=com.yourname.radaraddon.vs2.VsPhysics.seatedShip(mc.player);
             var forward=com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship,nose(),true);
             if(forward!=null&&Math.hypot(forward.x,forward.z)>.05)aim.set(Math.toDegrees(Math.atan2(-forward.x,forward.z)),0);

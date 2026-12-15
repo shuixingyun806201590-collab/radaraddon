@@ -45,13 +45,20 @@ public final class FriendlySoldier extends SoldierMob {
     int squad = -1, member;
     double goalX, goalZ;
     private Vec3 marchPoint;
-    private long marchUntil;
+    private long marchUntil, pickupUntil;
+    public void meetTransport(Vec3 point,long until) {
+        marchPoint=point;marchUntil=pickupUntil=until;boarding=true;
+    }
+    boolean meetingTransport(){
+        return pickupUntil>0 && level().getGameTime()<=pickupUntil && !isPassenger();
+    }
     private boolean boarding;
     public void march(Vec3 point,long until,boolean approach) {
+        if(meetingTransport())return;
         marchPoint=point; marchUntil=until; boarding=approach;
     }
     boolean marching() {
-        return marchPoint!=null && autonomous() && !isPassenger() && level().getGameTime()<=marchUntil
+        return marchPoint!=null && (autonomous() || following && meetingTransport()) && !isPassenger() && level().getGameTime()<=marchUntil
             && squadData!=null && !squadData.skipPick(level().getGameTime());
     }
     boolean boarding(){return boarding && marching();}
@@ -61,7 +68,7 @@ public final class FriendlySoldier extends SoldierMob {
     Vec3 objective, localPost;
     boolean autonomous() { return !following && hold == null && attack == null; }
     void resetOrder(boolean follow) {
-        marchPoint=null;
+        marchPoint=null;pickupUntil=0;
         following = follow;
         attack = objective = localPost = null;
         hold = null;
