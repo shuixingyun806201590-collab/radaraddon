@@ -4,9 +4,10 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex combat-client，client/perf 上传缓冲分流、分配压力和测试。DH 地景导入由 radar-motion 处理。
+- Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) 普通姿态/悬停、尾桨联动，craft、VsRotor、rotor。
 - Codex [玩家接送与机降](docs/ai/tasks/2026-12-15-lift.md) 76f35cd3d，含 5f9c33a39，radionet=10，已覆盖海猴 916A3D2C，待重启实测。
-- Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) testflight/craft 与 HeliRotorBlockEntity，玩家驾驶。
+- Codex [光矛触手](docs/ai/tasks/2026-12-15-limb-lance.md) eac5a94c63be，海猴运行中，候选 2DACE7C7 待覆盖。
+- Codex [上传分流与近景优先](docs/ai/tasks/2026-12-15-stream-recovery.md) d3aefb9448fd 海猴 594911EE，实机待验。
 - Codex [铁路与渲染调度](docs/ai/tasks/2026-12-15-rail-pacing.md) 5de0e4a6d1a4 已覆盖海猴 590C9B12，实机待验。
 - Codex [机械肢存档与蓝图重绑定](docs/ai/tasks/2026-12-15-limb-save.md) 27cdca5be46d 已覆盖海猴 1D649093，待实机。
 - Codex [机械腿跑跳和触手自动攻击](docs/ai/tasks/2026-12-15-bound.md) 3e306a6f2d50 海猴 CAEA60B9，实机待测。

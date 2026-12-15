@@ -124,7 +124,7 @@ public final class CraftSessions {
         if(rig!=null)rig.start(s);
         attach(s);
         sync(p,s);
-        p.displayClientMessage(Component.literal(rig!=null?"§b直升机 · 滚轮升降  WASD 平移  H 悬停  Home 管理":plane.uncertain?"§e已自动适配 · 请核对机头和舵面  [Home]":"§a飞控已连接 · 滚轮调速  W 抬头  Home 管理"),true);
+        p.displayClientMessage(Component.literal(rig!=null?"§b直升机 · 鼠标指向  滚轮总距  H 切换悬停  Home 管理":plane.uncertain?"§e已自动适配 · 请核对机头和舵面  [Home]":"§a飞控已连接 · 滚轮调速  W 抬头  Home 管理"),true);
     }
     private static void align(CraftLease s){
         var f=s.plane.orientation(s.ship).transform(new org.joml.Vector3d(0,0,1));
@@ -270,7 +270,7 @@ public final class CraftSessions {
             if(s.autoThrottle)s.targetSpeed=FlightLaw.adjust(s.targetSpeed,wheel,s.plane.step(),1000);
             else s.throttle=FlightLaw.adjust(s.throttle,wheel,.05,1);
         }
-        if((keys&128)!=0 && !s.manual){
+        if((keys&128)!=0 && !s.manual && s.plane.rig==null){
             var rotation=s.plane.orientation(s.ship);
             if(rotation!=null){var forward=rotation.transform(new org.joml.Vector3d(0,0,1));
                 if(Math.hypot(forward.x,forward.z)>.05)s.aimYaw=Math.toDegrees(Math.atan2(-forward.x,forward.z));
@@ -278,7 +278,7 @@ public final class CraftSessions {
         }
     }
     private static void changeMode(ServerPlayer p,CraftLease s,boolean manual) {
-        if(s.plane.rig!=null && !manual)s.aimYaw=s.plane.rig.heading();
+        if(s.plane.rig!=null && !manual){s.aimYaw=s.plane.rig.heading();s.aimPitch=s.plane.rig.pitch();}
         s.manual=manual;s.keys=0;s.pitchServo.reset();s.rollServo.reset();s.yawServo.reset();
         var look=Vec3.directionFromRotation((float)s.aimPitch,(float)s.aimYaw);
         s.aimYaw=Math.toDegrees(Math.atan2(-look.x,look.z));
@@ -289,7 +289,7 @@ public final class CraftSessions {
     public static String speed(ServerPlayer p,double speed) {
         CraftLease s=ACTIVE.get(p.getUUID());if(s==null)return "请先执行 /radar_fly craft mouse 或 manual。";
         if(!Double.isFinite(speed)||speed<1||speed>1000)return "目标速度范围为 1–1000 m/s。";
-        if(s.plane.rig!=null)return "直升机请用滚轮控制升降。";
+        if(s.plane.rig!=null)return "直升机用滚轮调总距，H 切换悬停。";
         s.targetSpeed=speed;s.autoThrottle=true;sync(p,s);return null;
     }
     private static void sync(ServerPlayer p,CraftLease s){
@@ -395,9 +395,10 @@ public final class CraftSessions {
                     if(s.plane.heading!=previous.heading || (rig==null)!=(previous.rig==null))align(s);
                     if(rig!=null){
                         double climb=s.targetSpeed;
+                        boolean hover=s.autoThrottle;
+                        double collective=s.throttle;
                         rig.start(s);
-                        if(previous.rig!=null)rig.resume(previous.rig,s,climb);
-                        else {s.autoThrottle=true;s.throttle=0;}
+                        if(previous.rig!=null)rig.resume(previous.rig,s,climb,hover,collective);
                     }else if(previous.rig!=null){
                         s.targetSpeed=Math.min(1000,VsPhysics.linearVelocity(s.ship).length());
                         s.autoThrottle=true;s.throttle=0;

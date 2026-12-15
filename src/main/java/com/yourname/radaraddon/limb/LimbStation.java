@@ -129,8 +129,10 @@ public final class LimbStation {
 
 	private static void scan(ServerLevel level,BlockPos pos,Object ship,long ownId,int auto,ServerPlayer holder) {
 		if (ship==null || com.yourname.radaraddon.compat.taov.TaovAllyIff.aiType(level,ownId)!=null) return;
-		List<LimbBaseBlockEntity> ts=LimbTentacleOps.tentacles(level,pos);
-		java.util.Set<Object> taken = new java.util.HashSet<>();
+		List<LimbBaseBlockEntity> ts=LimbTentacleOps.allTips(level,pos);
+		var emitters=ts.stream().filter(LimbBaseBlockEntity::lance).toList();
+        boolean assigned=false;
+        java.util.Set<Object> taken = new java.util.HashSet<>();
 		for (LimbBaseBlockEntity b : ts) {
 			LimbTentacle c = b.tentacleControl();
 			if (c != null && c.grabTarget() != null) {
@@ -144,19 +146,21 @@ public final class LimbStation {
 			}
 		}
 		for (LimbBaseBlockEntity b : ts) {
-			LimbTentacle c = b.tentacleControl();
-			Vec3 base = c == null ? null : LimbTentacle.toWorld(ship, b.getBlockPos(), new double[] {0.5, 0.5, 0.5});
+			if (b.lance() && assigned) continue;
+            if (b.lance()) assigned=true;
+            LimbTentacle c = b.tentacleControl();
+            Vec3 base = c == null ? null : LimbTentacle.toWorld(ship, b.getBlockPos(), new double[] {0.5, 0.5, 0.5});
 			if (c == null || base == null || c.busy() || c.anchoring() || c.holding() != LimbTentacleWheel.HOLD_NONE || !Double.isFinite(c.reach())) {
 				continue;
 			}
-			double reach = c.reach();
+			double reach = b.lance() ? 64 : c.reach();
 			net.minecraft.world.phys.AABB around = new net.minecraft.world.phys.AABB(base, base).inflate(reach);
 			net.minecraft.world.entity.LivingEntity mob = null;
 			double best = reach * reach;
 			if ((auto & (LimbStationRules.AUTO_MOBS | LimbStationRules.AUTO_PLAYERS)) != 0) {
 				for (net.minecraft.world.entity.LivingEntity e : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, around)) {
 					double d = e.getBoundingBox().getCenter().distanceToSqr(base);
-					if (d >= best || !e.isAlive() || e.isSpectator() || taken.contains(e.getUUID())
+					if (d >= best || !e.isAlive() || e.isSpectator() || (b.lance() ? e instanceof net.minecraft.world.entity.player.Player : taken.contains(e.getUUID()))
 							|| e instanceof com.yourname.radaraddon.campaign.soldier.FriendlySoldier
 							|| holder!=null && holder.isAlliedTo(e)) {
 						continue;
@@ -175,7 +179,11 @@ public final class LimbStation {
 				}
 			}
 			if (mob != null) {
-				c.grabAndStrike(mob);
+				if (b.lance()) {
+                    for (var arm:emitters) arm.emitter.track(level,mob,null,null);
+                    continue;
+                }
+                c.grabAndStrike(mob);
 				taken.add(mob.getUUID());
 				continue;
 			}
@@ -184,7 +192,7 @@ public final class LimbStation {
 			}
 			for (Object other : VsPhysics.rayShips(level,base.add(-reach,-reach,-reach),base.add(reach,reach,reach))) {
 				long oid = VsPhysics.shipId(other);
-				net.minecraft.world.phys.AABB box = oid == ownId || taken.contains(oid) ? null : VsPhysics.worldBounds(other);
+				net.minecraft.world.phys.AABB box = oid == ownId || !b.lance() && taken.contains(oid) ? null : VsPhysics.worldBounds(other);
 				if (box == null || !box.intersects(around)) {
 					continue;
 				}
@@ -201,17 +209,25 @@ public final class LimbStation {
 						BlockPos cell=BlockPos.containing(local);
 						if (!level.isLoaded(cell) || level.getBlockState(cell).isAir()) continue;
 						if (VsPhysics.shipId(VsPhysics.shipAt(level,cell))!=oid) break;
-						c.autoSting(other,local,toward,ownId);
+						if (b.lance()) {
+                            for (var arm:emitters) arm.emitter.track(level,null,other,local);
+                            break;
+                        }
+                        c.autoSting(other,local,toward,ownId);
 						taken.add(oid);
 						break;
 					}
-					if (taken.contains(oid)) break;
+					if (taken.contains(oid) || b.lance() && b.emitter.tracking(level)) break;
 					continue;
 				}
 				if (d < best && LimbStationRules.craftTarget(auto, com.yourname.radaraddon.IffRegistry.isFriend(level, ownId, oid), VsPhysics.linearVelocity(other).length())) {
 					Vec3 local = VsPhysics.pointToLocal(other, near, false);
 					if (local != null) {
-						c.grabShip(other, local, false, null);
+						if (b.lance()) {
+                            for (var arm:emitters) arm.emitter.track(level,null,other,local);
+                            break;
+                        }
+                        c.grabShip(other, local, false, null);
 						taken.add(oid);
 						break;
 					}
@@ -262,12 +278,12 @@ public final class LimbStation {
 
 	private static LimbStationStatePacket state(ServerLevel level, BlockPos at, net.minecraft.core.Direction f, ServerPlayer viewer) {
 		List<LimbBaseBlockEntity> legs = LimbWalk.legs(level, at);
-		List<LimbBaseBlockEntity> ts = LimbTentacleOps.tentacles(level, at);
+		List<LimbBaseBlockEntity> ts = LimbTentacleOps.allTips(level, at);
 		int n = Math.min(ts.size(), LimbStationStatePacket.MAX_TENTACLES);
 		byte[] tasks = new byte[n], holds = new byte[n];
 		for (int i = 0; i < n; i++) {
 			LimbTentacle c = ts.get(i).tentacleControl();
-			tasks[i] = (byte) (c == null ? LimbTentacle.TASK_NONE : c.task());
+			tasks[i] = (byte) (ts.get(i).lance() ? ts.get(i).emitter.status() : c == null ? LimbTentacle.TASK_NONE : c.task());
 			holds[i] = (byte) (c == null ? LimbTentacleWheel.HOLD_NONE : c.holding());
 		}
 		Object ship = VsPhysics.shipAt(level, at);

@@ -278,6 +278,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	private boolean coreContact;
 	/** LIMB-10: a claw on the tip (saved: {@link #NBT_CLAW}); the tentacle's controller (server, made on the first order; not saved). */
 	private boolean claw;
+    private boolean lance;
+    final com.yourname.radaraddon.cannon.lance.LimbLance emitter=new com.yourname.radaraddon.cannon.lance.LimbLance();
+    public boolean lance() { return tentacle() && lance; }
 	@Nullable
 	private LimbTentacle tentacleCtl;
 	/** LIMB-10 (client): how far the claw is open (0 closed .. 1 open), a tick ago, and where it goes (LimbJointsPacket). */
@@ -510,7 +513,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			foot = o.foot.clone();
 		}
 		if (next < 0) {
-			claw = o.claw;   // LIMB-10: the last segment put back on: its tip is a claw or not
+			lance=o.lance; claw = o.claw;   // LIMB-10: the last segment put back on: its tip is a claw or not
 		}
 		leg = null;
 		say(player, LimbAssembler.msg("segment_in", String.valueOf(j + 1)));
@@ -797,7 +800,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 				resetSlide();
 				hinges = o.hinges.clone();
 				foot = o.foot == null ? null : o.foot.clone();
-				claw = o.claw;   // LIMB-10
+				lance=o.lance; claw = o.claw;   // LIMB-10
 				tentacleCtl = null;
 				leg = null;
 				assembled = !parts.isEmpty();
@@ -829,7 +832,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		follow = null;
 		bound.clear();
 		foot = null;
-		claw = false;   // LIMB-10
+		lance=false; emitter.reset(); claw = false;   // LIMB-10
 		tentacleCtl = null;
 		leg = null;
 		gait = LimbGait.OFF;
@@ -1584,7 +1587,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			if (tentacleCtl == null) {
 				tentacleCtl = new LimbTentacle();
 			}
-			tentacleCtl.tick((ServerLevel) level, this, s);
+			if (lance) emitter.point((ServerLevel)level,this,tentacleCtl);
+            tentacleCtl.tick((ServerLevel) level, this, s);
 		}
 		// LIMB-7b: driven by the new core (LimbCoreWalker), the joints follow its angles - its own gait not run
 		boolean core = coreDriven();
@@ -1631,7 +1635,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 				} else {
 					e.beforePose();
 					e.setPose(at,rotation);
-				}
+                }
+                if (!client && lance && i==parts.size()-1) emitter.tick((ServerLevel)level,this,e);
 			}
 		}
 		if (!client) {
@@ -1782,7 +1787,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			compound.putIntArray(NBT_FOOT, foot);
 		}
 		if (assembled && claw) {
-			compound.putBoolean(NBT_CLAW, true);   // LIMB-10 (add-only; the client's packet too: it draws the claw)
+			compound.putBoolean("LanceTip",lance); compound.putBoolean(NBT_CLAW, true);   // LIMB-10 (add-only; the client's packet too: it draws the claw)
 		}
 		if (assembled && (gait != LimbGait.OFF || feet)) {
 			CompoundTag g = new CompoundTag();
@@ -1921,7 +1926,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		int[] ft = compound.contains(NBT_FOOT, Tag.TAG_INT_ARRAY) ? compound.getIntArray(NBT_FOOT) : null;
 		foot = assembled && ft != null && ft.length == 3 ? ft : null;
-		claw = assembled && compound.getBoolean(NBT_CLAW);   // LIMB-10
+		lance=assembled && compound.getBoolean("LanceTip"); claw = assembled && compound.getBoolean(NBT_CLAW);   // LIMB-10
 		leg = null;
 		CompoundTag g = compound.contains(NBT_GAIT, Tag.TAG_COMPOUND) ? compound.getCompound(NBT_GAIT) : null;
 		int gaitWas = gait;

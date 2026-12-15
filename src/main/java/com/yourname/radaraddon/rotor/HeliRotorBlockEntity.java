@@ -56,7 +56,19 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     private long pilotUntil = Long.MIN_VALUE;
     private double pilotFraction;
 
-    public void seatDrive(double fraction) {
+    private float pilotTail;
+
+    public float tailSpeed(float main) {
+        return (float) com.yourname.radaraddon.testflight.craft.RotorLaw.tailSpin(
+                kineticFactor(), main, integrity < .05f, isOverStressed());
+    }
+
+    private boolean pilotedTail() {
+        return kind.isTail() && level != null && !level.isClientSide && level.getGameTime() <= pilotUntil;
+    }
+
+    public void seatDrive(double fraction, float main) {
+        pilotTail = kind.isTail() ? tailSpeed(main) : 0;
         pilotUntil = level.getGameTime() + 2;
         pilotFraction = Mth.clamp(fraction, 0.0, 1.0);
     }
@@ -64,6 +76,7 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     public void releaseSeatDrive() {
         pilotUntil = Long.MIN_VALUE;
         pilotFraction = 0;
+        pilotTail = 0;
     }
 
     public double seatCapacity() {
@@ -143,13 +156,14 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     }
 
     public float getRpm() {
-        return Math.abs(getSpeed());
+        return pilotedTail() ? pilotTail * FULL_RPM : Math.abs(getSpeed());
     }
 
     public float spinRatio() {
         if (syncedSpin >= 0f && level != null && level.isClientSide) {
             return syncedSpin;
         }
+        if (pilotedTail()) return pilotTail;
         if (wingmanSpin > 0.001f) {
             return Mth.clamp(wingmanSpin, 0f, 1.25f);
         }
@@ -205,7 +219,7 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
         double dt = clientAngleTime < 0.0 ? 0.0 : now - clientAngleTime;
         if (dt < 0.0 || dt > 20.0) dt = 0.0;
         clientAngleTime = now;
-        clientAngle += (float) (spinRatio() * BLADE_RAD_PER_TICK * dt);
+        clientAngle += (float) (spinRatio() * BLADE_RAD_PER_TICK * (kind.isTail() ? kind.rpmMult : 1f) * dt);
         if (clientAngle > Mth.TWO_PI * 64f) clientAngle %= Mth.TWO_PI;
         return clientAngle;
     }
@@ -308,13 +322,13 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
                 Mth.clamp((int) Math.round(Math.abs(commandedThrust) / max * 1000.0), 0, 1000));
         containerData.set(HeliRotorMenu.DATA_THROTTLE,
                 Mth.clamp((int) Math.round(Math.abs(deliveredThrust) / max * 1000.0), 0, 1000));
-        containerData.set(HeliRotorMenu.DATA_RPM, Math.round(Math.abs(getSpeed()) * 10f));
+        containerData.set(HeliRotorMenu.DATA_RPM, Math.round(getRpm() * 10f));
         containerData.set(HeliRotorMenu.DATA_AUTO, isOverStressed() ? 1 : 0);
         containerData.set(HeliRotorMenu.DATA_CONNECTED, cachedShip != null ? 1 : 0);
         containerData.set(HeliRotorMenu.DATA_KIND, kind.ordinal());
         containerData.set(HeliRotorMenu.DATA_H_TILT, (int) Math.round(Math.toDegrees(horizontalTilt) * 10.0));
         containerData.set(HeliRotorMenu.DATA_V_TILT, (int) Math.round(Math.toDegrees(verticalTilt) * 10.0));
-        containerData.set(HeliRotorMenu.DATA_KINETIC, Mth.clamp((int) Math.round(kineticFactor() * 1000.0), 0, 1500));
+        containerData.set(HeliRotorMenu.DATA_KINETIC, Mth.clamp((int) Math.round((pilotedTail() ? pilotTail : kineticFactor()) * 1000.0), 0, 1500));
         containerData.set(HeliRotorMenu.DATA_DELIVERED, (int) Math.round(deliveredThrust));
         containerData.set(HeliRotorMenu.DATA_MAX, (int) Math.round(max));
     }
@@ -365,7 +379,8 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
 
         if (level.getGameTime() <= pilotUntil) {
             // One bounded disk force at the physics step replaces per-block impulses.
-            deliveredThrust = pilotFraction * seatCapacity();
+            deliveredThrust = pilotFraction * (kind.isTail()
+                    ? pilotTail * integrity * maxThrustNewtons() : seatCapacity());
             if (level instanceof ServerLevel sl) spinSync.tick(sl, worldPosition, spinRatio());
             syncContainerData();
             if (syncCooldown-- <= 0) { syncCooldown = 12; sendData(); }
@@ -479,6 +494,8 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     protected void write(CompoundTag tag, boolean clientPacket) {
         super.write(tag, clientPacket);
         tag.putDouble("CmdThrust", clientPacket && level != null && level.getGameTime() <= pilotUntil ? pilotFraction * maxThrustNewtons() : commandedThrust);
+        // Late tracking can miss the one-off spin packet before the client has this BE.
+        if (clientPacket && kind.isTail()) tag.putFloat("TailSpin", spinRatio());
         tag.putDouble("HTilt", horizontalTilt);
         tag.putDouble("VTilt", verticalTilt);
         tag.putFloat("Integrity", integrity);
@@ -489,6 +506,7 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     @Override
     protected void read(CompoundTag tag, boolean clientPacket) {
         super.read(tag, clientPacket);
+        if (clientPacket && kind.isTail() && tag.contains("TailSpin")) applySyncedSpin(tag.getFloat("TailSpin"));
         if (tag.contains("CmdThrust")) {
             commandedThrust = tag.getDouble("CmdThrust");
         } else if (tag.contains("Throttle")) {

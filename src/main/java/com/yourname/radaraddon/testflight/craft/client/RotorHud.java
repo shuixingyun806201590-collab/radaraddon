@@ -24,7 +24,7 @@ final class RotorHud {
         double agl=info.getDouble("clearance");
         boolean known=Double.isFinite(agl);
         int speed=(int)Math.round(Math.hypot(v.x,v.z)*3.6);
-        String mode=!armed?"待机":!s.automatic()?"手动总距":s.speed()==0?(speed<3?"悬停":"定高"):"升降 "+Math.round(s.speed());
+        String mode=!armed?"待机":!s.automatic()?"飞行 · 总距":s.speed()==0?"悬停辅助":"升降 "+Math.round(s.speed());
         String status=s.live()==0?"旋翼无动力":weak?"升力不足":mode;
         g.fill(margin,y,margin+box,y+62,0x73031920);
         g.fill(margin,y,margin+2,y+12,weak?WARN:MINT);
@@ -33,7 +33,16 @@ final class RotorHud {
         g.drawString(font,"总距 "+Math.round(s.throttle()*100)+"%",left,y+27,MINT);
         g.drawString(font,speed+" km/h",left,y+39,INK);
         g.drawString(font,"主桨 "+s.live()+"/"+info.getInt("engines"),left,y+51,MINT);
-        g.fill(margin,y+62,margin+(int)(box*s.throttle()),y+63,MINT);
+        g.fill(margin,y+62,margin+(int)(box*s.throttle()),y+64,MINT);
+        int trim=info.getInt("trim");
+        if(trim>0 && trim<=100){
+            int tick=margin+box*trim/100;
+            g.fill(tick-1,y+60,tick+1,y+65,WARN);
+        }
+        if(info.getBoolean("hasTail")){
+            int rpm=info.getInt("tailRpm");
+            g.drawString(font,"尾桨 "+rpm+" RPM",left,y+68,rpm>0?MINT:WARN);
+        }
         g.fill(x-box,y,x,y+62,0x73031920);
         int mid=y+31;
         g.fill(x-12,y+4,x-11,y+59,MINT);

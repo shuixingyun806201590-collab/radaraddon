@@ -28,12 +28,12 @@ public final class VsRotorInducer implements ShipForcesInducer {
         return result;
     }
 
-    public synchronized void drive(double capacity, boolean tail, double heading, double yaw,
-                                   double forward,double right,double climb,boolean automatic,
+    public synchronized void drive(double capacity, double tail, double heading, double yaw,
+                                   double pitch,double roll,double forward,double right,double climb,boolean automatic,
                                    double collective,double aid,double leveling) {
         if(failed)throw new IllegalStateException("VS rotor controller failed");
         command=new VsRotorDemand(System.nanoTime()+750_000_000L,capacity,tail,heading,yaw,
-            forward,right,climb,automatic,collective,aid,leveling);
+            pitch,roll,forward,right,climb,automatic,collective,aid,leveling);
     }
 
     public synchronized void stop(){command=null;fraction=0;}
@@ -49,24 +49,32 @@ public final class VsRotorInducer implements ShipForcesInducer {
             if(body==null || motion==null || motion.length<2)throw new IllegalStateException("missing VS rotor inertia/motion");
             var v=motion[0];var w=motion[1];
             var q=ship.getTransform().getShipToWorldRotation();
-            var nose=new Quaterniond(q).rotateY(d.heading()).transform(new Vector3d(0,0,1));
-            double yaw=Math.atan2(-nose.x,nose.z);
-            var a=RotorLaw.thrust(d.capacity(),body.mass(),yaw,d.forward(),d.right(),v.x(),v.y(),v.z(),
-                d.climb(),d.automatic(),d.collective(),d.aid());
-            var acceleration=new Vector3d(a[0],a[1],a[2]);
+            Quaterniond target;
+            Vector3d acceleration;
+            if(d.automatic()){
+                var nose=new Quaterniond(q).rotateY(d.heading()).transform(new Vector3d(0,0,1));
+                double yaw=Math.atan2(-nose.x,nose.z);
+                var a=RotorLaw.hover(d.capacity(),body.mass(),yaw,d.forward(),d.right(),v.x(),v.y(),v.z(),
+                    d.climb(),d.aid());
+                acceleration=new Vector3d(a[0],a[1],a[2]);
+                var disk=new Vector3d(acceleration).normalize();
+                target=new Quaterniond().rotationTo(new Vector3d(0,1,0),disk).rotateY(-d.yaw()-d.heading());
+            }else{
+                // Rotate in aircraft axes, then undo the chosen local nose. Force follows
+                // real bank and pitch, independent of the direction of travel.
+                target=new Quaterniond().rotationY(-d.yaw()).rotateX(d.pitch()).rotateZ(d.roll()).rotateY(-d.heading());
+                var up=q.transform(new Vector3d(0,1,0));
+                var a=RotorLaw.manual(d.capacity(),body.mass(),d.collective(),up.x,up.y,up.z);
+                acceleration=new Vector3d(a[0],a[1],a[2]);
+            }
             double magnitude=acceleration.length();
-            if(magnitude<1e-6){fraction=0;return;}
-            // The disk can tilt ahead of the fuselage. Attitude follows with angular damping.
-            var disk=new Vector3d(acceleration).normalize();
-            var target=new Quaterniond().rotationTo(new Vector3d(0,1,0),disk).rotateY(-d.yaw()-d.heading());
+            var error=target.mul(new Quaterniond(q).conjugate()).normalize();
             double[] current={q.x(),q.y(),q.z(),q.w()};
-            double[] alpha=TestFlightMath.angularAcceleration(new double[]{target.x,target.y,target.z,target.w},
-                    current,w.x(),w.y(),w.z());
-            if(alpha==null || !acceleration.isFinite())throw new IllegalStateException("invalid rotor state");
-            double authority=Math.min(1,magnitude/8);
-            alpha[0]*=authority*d.leveling();
-            alpha[1]*=authority*(d.tail()?1:.46);
-            alpha[2]*=authority*d.leveling();
+            double[] alpha=RotorLaw.attitude(error.x,error.y,error.z,error.w,w.x(),w.y(),w.z(),
+                .6+.35*d.aid()+.15*d.leveling(),d.tail());
+            if(!acceleration.isFinite())throw new IllegalStateException("invalid rotor state");
+            double authority=Math.min(1,d.capacity()/body.mass()/8);
+            for(int i=0;i<3;i++)alpha[i]*=authority;
             double[] torque=TestFlightMath.torque(current,body.tensor(),alpha);
             if(torque==null)throw new IllegalStateException("invalid rotor inertia");
             synchronized(this){

@@ -122,7 +122,7 @@ public final class LanceServer {
                 damageBlocks(sl, h, pose.dir, step.stage, r.weather, r.burn, now);
             }
             if (phaseTick % LanceTuning.ENTITY_PERIOD == 0) {
-                damageEntities(sl, poce, pose.muzzle, end, step.stage, r.weather);
+                damageEntities(sl, poce, pose.muzzle, end, step.stage, r.weather, 0L);
             }
         }
         r.hitLast = hit;
@@ -349,7 +349,7 @@ public final class LanceServer {
         return out;
     }
 
-    static void damageEntities(ServerLevel sl, PitchOrientedContraptionEntity poce, Vec3 a, Vec3 b, LanceStage stage, double weather) {
+    static void damageEntities(ServerLevel sl, Entity poce, Vec3 a, Vec3 b, LanceStage stage, double weather, long autoShip) {
         float dmg = (float) LanceTuning.entityDamagePerHit(stage.index, weather);
         if (!(dmg > 0)) return;
         int fire = LanceTuning.IGNITE_SECONDS[stage.index];
@@ -370,6 +370,9 @@ public final class LanceServer {
                 if (!seen.add(e)) continue;
                 AABB bb = e.getBoundingBox().inflate(LanceTuning.HIT_HALF_WIDTH);
                 if (!bb.contains(a) && bb.clip(a, b).isEmpty()) continue;
+                if (autoShip!=0L && (e instanceof net.minecraft.world.entity.player.Player
+                        || e instanceof com.yourname.radaraddon.campaign.soldier.FriendlySoldier
+                        || VsPhysics.shipId(VsPhysics.entityShip(e))==autoShip)) continue;
                 e.hurt(sl.damageSources().generic(), dmg);
                 if (fire > 0) e.setSecondsOnFire(fire);
             }
@@ -403,7 +406,7 @@ public final class LanceServer {
 
     // ---------------------------------------------------------------- broadcast
 
-    static void broadcast(ServerLevel sl, PitchOrientedContraptionEntity poce, LanceRuntime r, LanceStep step, Pose pose,
+    static void broadcast(ServerLevel sl, Entity poce, LanceRuntime r, LanceStep step, Pose pose,
                           Vec3 end, boolean hit, long now) {
         LancePhase ph = step.phase;
         int interval = ph == LancePhase.CHARGING || ph.beam() ? 2 : ph == LancePhase.COOLING ? 10 : 0;
