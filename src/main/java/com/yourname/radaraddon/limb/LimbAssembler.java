@@ -206,6 +206,7 @@ public final class LimbAssembler {
 			Vec3 anchor = Vec3.atLowerCornerOf(anchors.get(j));
 			CranePartEntity e = CranePartEntity.create(level, cons.get(j), anchor);
 			e.setOwner(base);
+			e.markLimb();
 			e.setPose(anchor, CraneRigMath.IDENTITY);
 			level.addFreshEntity(e);
 			parts.add(e.getUUID());
@@ -267,6 +268,7 @@ public final class LimbAssembler {
 		Vec3 av = Vec3.atLowerCornerOf(anchor);
 		CranePartEntity e = CranePartEntity.create(level, c, av);
 		e.setOwner(base);
+		e.markLimb();
 		e.setPose(av, CraneRigMath.IDENTITY);
 		level.addFreshEntity(e);
 		LOG.info("[limb] segment at {} of base {} put back on ({} blocks)", anchor.toShortString(), base.toShortString(), ps.size());
@@ -301,7 +303,7 @@ public final class LimbAssembler {
 			CranePartEntity e = bound.get(id);
 			if (e == null || !e.isAlive()) {
 				Entity found = level.getEntity(id);
-				e = found instanceof CranePartEntity cp && cp.isAlive() ? cp : null;
+				e = found instanceof CranePartEntity cp && cp.isAlive() && base.equals(cp.owner()) ? cp : null;
 			}
 			int[] a = LimbKinematics.anchorCell(f2, hinges[i]);
 			BlockPos pivot = base.offset(a[0], a[1], a[2]);

@@ -35,3 +35,10 @@ LimbCoreWalker 原来只记录丢腿，修复未重置。修复脚应从 READY �
 
 ## 2026-12-15 悬吊与抓取
 - [触手举升与悬吊](../../docs/ai/tasks/2026-12-15-claw-lift.md)。抓取起始点可能在本机或已过时，回程直接规划到举升点。堵塞时不能持续扩大爪径。自动支撑与玩家悬吊分开，抓点按世界坐标重新解算，质心用现有 gripAnchor 和重力偏移。测试覆盖数值模型，不包含实际碰撞和脚部支撑竞争。
+
+## 2026-12-15 跑跳与自动攻击
+- [任务](../../docs/ai/tasks/2026-12-15-bound.md)。跑动时短暂支撑窗口与地面推力不足会叠加。CoreSim 必须与 VsFootInducer 一起计入 launchForce，用单 tick 输入测 rise。SiegeSoldier 不实现 Enemy，按具体阵营子类识别。
+
+## 机械肢存档与 VMod 复制
+
+先用 tools/ai/limb/check_limb_schematic.py 核对 LimbParts 与 entityData。复制后以锚点和相对偏移校验归属，避免按旧 UUID 接管原机。见[缺段样本与回归](../../docs/ai/tasks/2026-12-15-limb-save.md)。
