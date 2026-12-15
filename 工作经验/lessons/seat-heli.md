@@ -15,3 +15,7 @@ VsPhysics.mass 对缺少 getMass 的接口可能返回 100000 kg，旧 HUD 会�
 
 ## 鼠标视角随按键转动
 65ec3f5b0095。CraftClient 原先把 WSQE 写入共享的 aim，updateView 跟着变化。只发送鼠标世界方向和按键位，由 RotorSteering 更新机身姿态目标。RotorSteeringCheck 覆盖两轴干预、跨 ±180° 回归、手动和悬停。实机需分别验证第一、第三人称下的机头标与固定中心圈。
+
+## 弹射时 Ticking entity / Connection.channel() is null
+ec76287c98c7。海猴 2026-12-16 02:02:30 的 293ms 采样已经在生成崩溃报告。查崩溃栈的首个业务调用 FlightEffect.sendExcept，再对照 All players 与 Player Count。驾驶员已排除，剩余 AiBoundFakePlayer 没有 Netty 通道。Forge 的 isRemotePresent 本身会读 channel().attr，调用前用 CraftNetwork.canReceive 排除模拟玩家、缺失连接和已断开的通道，保留正常本地连接和可选协议检查。逐个跳过，避免中断后面的旁观者。
+- 回归运行 `python tools/ai/f15_control/check_flight_audience.py`。实机在有 AI 的单人世界弹射，联机再加旁观者，检查驾驶员没有重复效果、旁观者能看到且正常开伞。

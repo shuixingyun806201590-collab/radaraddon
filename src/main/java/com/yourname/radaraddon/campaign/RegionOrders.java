@@ -29,7 +29,8 @@ public final class RegionOrders extends SavedData {
     private final Map<Integer,RegionTask> campaign=new HashMap<>();
     final Map<String,Participant> units=new LinkedHashMap<>();
     final Map<UUID,Long> requests=new HashMap<>(), edits=new HashMap<>();
-    private final RegionTransit transit=new RegionTransit();
+    final Map<UUID,Long> probes=new HashMap<>();
+    final RegionTransit transit=new RegionTransit();
     private final RegionFlights helicopters=new RegionFlights();
     final RegionAir air=new RegionAir();
     private final Map<UUID,List<Participant>> owners=new HashMap<>();
@@ -197,6 +198,7 @@ public final class RegionOrders extends SavedData {
     private void run(ServerLevel l,long now) {
         if(!urgent && pending.isEmpty() && now-lastScan<5)return;
         if(now%200<5) {
+            probes.entrySet().removeIf(e->now-e.getValue()>1200);
             requests.entrySet().removeIf(e->now-e.getValue()>1200);
             edits.entrySet().removeIf(e->now-e.getValue()>1200);
         }
@@ -258,6 +260,10 @@ public final class RegionOrders extends SavedData {
         }
         if(t.reselect)t.phase=t.routes.isEmpty()?"重新选择成员":"独立指挥";
         else if(t.leader!=null && !ready.contains(t.leader))t.phase="发起人离线";
+        else if(arrived && transit.forming(l,t,local)){
+            t.phase=t.goal.line()?"调整站位":"等待队员";
+            t.active.replaceAll((key,a)->new Assignment(a.goal(),a.waiting(),t.phase));
+        }
         else if((t.individual || t.order==RegionTask.ADVANCE) && t.leader!=null && arrived && !transit.enRoute(t,local)) {
             boolean captured=CampaignCitySiege.holder(t.goal.town(),t.goal.sector())==SiegeCapture.OURS;
             if(t.complete(arrived,captured,()->next(t.goal))) {

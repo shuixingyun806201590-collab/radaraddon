@@ -49,6 +49,24 @@ final class RegionTransit {
             .anyMatch(p->!p.air() && t.goal.distance(p.x(),p.z())>56);
     }
 
+    int[] roadPlan(ServerLevel l,double x,double z,RegionGoal goal){
+        if(goal.distance(x,z)<96)return new int[0];
+        return new MarchPath(graph(l,l.getGameTime()),x,z,goal,l.getGameTime()).preview();
+    }
+
+    boolean forming(ServerLevel l,RegionTask t,Map<String,Participant> pool){
+        if(!t.individual || !t.goal.line() && t.queue.isEmpty())return false;
+        Participant p=pool.get(t.selected.iterator().next());
+        if(p==null || p.type()!=Participant.FOOT)return false;
+        var group=RegionSquads.members(l,p);
+        if(group.size()!=p.size())return true;
+        for(int i=0;i<group.size();i++){
+            var s=group.get(i);
+            if(s.isPassenger() || RadioMoves.pending(t.goal,i,group.size(),s.getX(),s.getZ()))return true;
+        }
+        return false;
+    }
+
     private GroundRoadGraph graph(ServerLevel l,long now) {
         if(roads!=null && now<refresh)return roads;
         refresh=now+200;
@@ -141,11 +159,22 @@ final class RegionTransit {
             double far=-1;
             Assignment original=t.active.get(e.getKey());
             boolean split=e.getValue().stream().anyMatch(s->s.isPassenger() || t.goal.distance(s.getX(),s.getZ())>56);
+            int slot=-1;
             for(FriendlySoldier s:e.getValue()){
+                slot++;
                 if(s.getVehicle() instanceof DeckSeat){aboard++;continue;}
                 if(reserved.contains(s.getUUID())){waiting++;window.request(l,s.getX(),s.getZ());continue;}
                 double d=t.goal.distance(s.getX(),s.getZ());
                 if(d>56)lagging.add(t.id);
+                if(local && t.goal.line() && d<=42){
+                    int count=e.getValue().size();
+                    double sx=t.goal.slotX(slot,count),sz=t.goal.slotZ(slot,count);
+                    if(window.request(l,sx,sz)){
+                        s.lineUp(new Vec3(sx,s.getY(),sz),l.getGameTime()+12,
+                            (float)Math.toDegrees(Math.atan2(-t.goal.stepZ(),-t.goal.stepX())));
+                    }else s.march(s.position(),l.getGameTime()+10,false);
+                    continue;
+                }
                 if(local && d<=12){
                     if(split){
                         s.march(s.position(),l.getGameTime()+10,false);

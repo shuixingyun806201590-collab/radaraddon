@@ -36,6 +36,32 @@ public final class RotorLaw {
         return new double[]{upX*accel,upY*accel,upZ*accel};
     }
 
+    // Game balance in VS m/s and m/s². Keep normal tilt response and the full
+    // weight allowance, but don't convert excess lifting capacity into unlimited acceleration.
+    public static void limitManual(double[] thrust,double vy){
+        double horizontal=Math.hypot(thrust[0],thrust[2]);
+        if(horizontal>6){
+            // Smooth knee at 6, approaching 10 on very light or multi-rotor builds.
+            double excess=horizontal-6;
+            double scale=(6+4*excess/(4+excess))/horizontal;
+            thrust[0]*=scale;
+            thrust[2]*=scale;
+        }
+        // Preserve trim and weak rotors. Limit only surplus lift on ascent.
+        double maxLift=GRAVITY+clamp(18-vy,-GRAVITY,8);
+        thrust[1]=clamp(thrust[1],-8,maxLift);
+    }
+
+    /** Multiply world X/Z velocity by this coefficient for passive drag.
+     *  The second term makes sustained high-speed flight settle near 85 m/s.
+     *  Bound braking on takeover of a ship that is already far above that speed. */
+    public static double dragRate(double vx,double vz){
+        double speed=Math.hypot(vx,vz);
+        if(speed==0)return 0;
+        double fast=Math.max(0,speed-65);
+        return Math.min(28,speed*speed/1100+fast*fast/120)/speed;
+    }
+
     /** Limit the step on very light builds and make level-flight trim reachable. */
     public static double collective(double current,int clicks,double weight,double capacity,int pct){
         if(!(capacity>0))return 0;

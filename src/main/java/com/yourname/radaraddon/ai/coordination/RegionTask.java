@@ -49,7 +49,7 @@ public final class RegionTask {
         RegionTask current=routes.get(key);
         if(append && current!=null){
             if(current.queue.size()>=MAX_QUEUE)throw new IllegalStateException("Route full");
-            current.queue.addLast(target);current.modes.addLast(mode);
+            current.queue.addLast(target);current.modes.addLast(mode);current.version++;
             return;
         }
         RegionTask child=new RegionTask(UUID.randomUUID(),leader,team,target,mode,true);

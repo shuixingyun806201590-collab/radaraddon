@@ -101,6 +101,16 @@ public final class MarchPath {
         double f=Math.min(1,Math.max(0,((x-ax)*dx+(z-az)*dz)/Math.max(.001,dx*dx+dz*dz)));
         return Math.hypot(x-ax-f*dx,z-az-f*dz)<5;
     }
+    public int[] preview(){
+        if(!road)return new int[0];
+        int pairs=points.length/2,n=Math.min(96,pairs);
+        int[] result=new int[2*n];
+        for(int i=0;i<n;i++){
+            int j=2*(int)((long)i*(pairs-1)/Math.max(1,n-1));
+            result[2*i]=(int)Math.floor(points[j]);result[2*i+1]=(int)Math.floor(points[j+1]);
+        }
+        return result;
+    }
     public void reset(long now){progress=now;best=Double.MAX_VALUE;prior=null;}
     public void waitForLoad(long now){progress=now;}
     /** Keep the final assignment through small position changes around the transit boundary. */
