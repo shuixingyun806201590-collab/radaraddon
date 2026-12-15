@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex 机械肢存档与蓝图重绑定，LimbBaseBlockEntity、LimbAssembler、CranePartEntity。
 - Codex [机械腿跑跳和触手自动攻击](docs/ai/tasks/2026-12-15-bound.md) 3e306a6f2d50 海猴 CAEA60B9，实机待测。
 - Codex [DH 临时地形验证](docs/ai/tasks/2026-12-15-dh-column.md) radar-motion，DH 2.4.5-b 直供列、候选排序、撤回三轮 GPU 台架通过，仅工具，未接入游戏。
 - Codex [远景调速](docs/ai/tasks/2026-12-15-dh-pressure.md) 0809e4d5963e 已覆盖海猴 E2624C58，含 9e821d78c，待实测。

@@ -67,6 +67,11 @@ public class CranePartEntity extends AbstractContraptionEntity {
 	private BlockPos owner;
 	/** RIG-P: this part's first claim this session was logged (a field, not a static set). */
 	private boolean claimLogged;
+	private java.util.UUID copiedLimbId;
+	private int ownerWait;
+	private boolean limbPart;
+
+	public void markLimb() { limbPart=true; }
 	/** RIG-S1: this entity ticked since the owner last posed it (false: not ticking here - see {@link #setPose}). */
 	private boolean tickedSincePose = true;
 	/** RIG-S1: "posed while not ticking" logged once for this entity. */
@@ -218,6 +223,7 @@ public class CranePartEntity extends AbstractContraptionEntity {
 	/** RIG-1: owned by the crane base at {@code pos}. */
 	public void setOwner(@Nullable BlockPos pos) {
 		owner = pos == null ? null : pos.immutable();
+		if (pos==null) { limbPart=false; copiedLimbId=null; }
 	}
 
 	@Nullable
@@ -235,6 +241,13 @@ public class CranePartEntity extends AbstractContraptionEntity {
 		if (owner == null || level == null || !level.isLoaded(owner)) {
 			return;
 		}
+		if (!level.isClientSide() && copiedLimbId!=null
+				&& level.getBlockEntity(owner) instanceof com.yourname.radaraddon.limb.LimbBaseBlockEntity limb
+				&& limb.adoptCopy(this,copiedLimbId)) {
+			copiedLimbId=null;
+			ownerWait=0;
+			return;
+		}
 		if (level.getBlockEntity(owner) instanceof CraneBaseBlockEntity base && base.bind(this)) {
 			if (!claimLogged && CraneRigProbeLog.on()) {
 				claimLogged = true;
@@ -244,9 +257,13 @@ public class CranePartEntity extends AbstractContraptionEntity {
 		}
 		// LIMB-1: another owner of these parts (the limb base) claims the same way
 		if (level.getBlockEntity(owner) instanceof CranePartOwner other && other.bindPart(this)) {
+			ownerWait=0;
 			return;
 		}
 		if (!level.isClientSide() && isAlive()) {
+			// The entity can precede its base during a paste or a chunk reload.
+			if ((limbPart || level.getBlockEntity(owner) instanceof com.yourname.radaraddon.limb.LimbBaseBlockEntity)
+					&& ++ownerWait<100) return;
 			CraneRigSpike.warnOnce("orphan crane part " + getId() + " (owner " + owner.toShortString() + "): put back");
 			if (CraneRigProbeLog.on()) {
 				CraneRigProbeLog.orphan(owner, getId());
@@ -386,6 +403,11 @@ public class CranePartEntity extends AbstractContraptionEntity {
 		}
 		if (owner != null) {
 			compound.putLong(NBT_OWNER, owner.asLong());
+			if (limbPart && !spawnPacket && getContraption()!=null && getContraption().anchor!=null) {
+				// VMod relocates Create's Anchor, but leaves CraneRigOwner absolute.
+				compound.putLong("LimbBaseOffset",owner.subtract(getContraption().anchor).asLong());
+				compound.putUUID("LimbSourceId",getUUID());
+			}
 		}
 	}
 
@@ -400,6 +422,15 @@ public class CranePartEntity extends AbstractContraptionEntity {
 		}
 		spike = compound.contains(NBT_SPIKE, Tag.TAG_COMPOUND) ? CraneRigSpike.Params.load(compound.getCompound(NBT_SPIKE)) : null;
 		owner = compound.contains(NBT_OWNER, Tag.TAG_LONG) ? BlockPos.of(compound.getLong(NBT_OWNER)) : null;
+		if (owner!=null && compound.hasUUID("LimbSourceId") && compound.contains("LimbBaseOffset",Tag.TAG_LONG)
+				&& getContraption()!=null && getContraption().anchor!=null) {
+			limbPart=true;
+			BlockPos moved=getContraption().anchor.offset(BlockPos.of(compound.getLong("LimbBaseOffset")));
+			if (!owner.equals(moved)) {
+				owner=moved;
+				copiedLimbId=compound.getUUID("LimbSourceId");
+			}
+		}
 	}
 
 	@Override
