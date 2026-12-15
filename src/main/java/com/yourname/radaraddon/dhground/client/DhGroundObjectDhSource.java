@@ -143,6 +143,7 @@ public final class DhGroundObjectDhSource {
     }
     public static String status() {
         return "dhImport=" + imports + " miss=" + misses + " stale=" + rejected + " timeout=" + timeouts
-                + " failure=" + failures + " busy=" + READER.physicallyBusy() + " api=" + DhGroundObjectDhAccess.status();
+                + " failure=" + failures + " busy=" + READER.physicallyBusy() + " api=" + DhGroundObjectDhAccess.status()
+                + " dhLevel=" + (context == null ? "none" : context.minY() + ".." + context.maxY()) + " ready=" + ready.size();
     }
 }

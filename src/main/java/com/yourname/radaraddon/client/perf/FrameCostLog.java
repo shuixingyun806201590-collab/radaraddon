@@ -16,6 +16,8 @@ public final class FrameCostLog {
     private static final int[] bins=new int[1001];
     private static final AtomicLong longestTick=new AtomicLong();
     private static long tickStart, last, elapsed, worst, blockNs, uploadNs, uploadBytes, streamBytes, streamNs;
+    private static int partBatches;
+    public static void partBatch() { if (last != 0) partBatches++; }
     private static int frames,slow,hit,miss,streamDraws,streamBusy,largeStreams;
     private static int namedMax, streamMax, expandedDraws;
     private static long plainBytes, plainNs, eligibleBytes, deferredBytes, excludedBytes;
@@ -121,7 +123,8 @@ public final class FrameCostLog {
         FrozenBlockGpu.collect(mc.level==null);
         boolean playing=mc.level!=null && mc.player!=null && mc.isWindowActive() && !mc.isPaused();
         if(playing)ClientCapacity.update(System.nanoTime());
-        GenerationPressure.frame(playing && mc.hasSingleplayerServer() && mc.screen == null, System.nanoTime());
+        GenerationPressure.frame(playing && mc.hasSingleplayerServer() && mc.screen == null, System.nanoTime(),
+                com.yourname.radaraddon.world.SinglePlayerThreadTune::generationBusy);
         AtlasBudget.frame(playing);
         if(OFF)return;
         if(!playing){
@@ -159,7 +162,7 @@ public final class FrameCostLog {
         int p95=0,sum=0;
         while(p95<1000 && (sum+=bins[p95])*100L<95L*frames)p95++;
         long tick=longestTick.getAndSet(0);
-        RadarAddonMod.LOGGER.info("[FrameCost] frames={} fps={} p95Ms={} worstMs={} over50={} integratedTickMaxMs={} blockUsPerFrame={} cachedCells={} originalCells={} namedKiB={} namedUs={} streamKiB={} streamUs={} streamDraws={} busy={} largeStreams={} lightUsPerFrame={} lightPeakUs={} lightQueueMax={} lightYields={} pacedFrames={} guiFrames={} namedMaxKiB={} streamMaxKiB={} over4MiB={} uploadPeakUs={} worstFrameUploadUs={} low1={} minSecond={} below70={} worstUs={} atlasUsPerFrame={} atlasPeakUs={} worstFrameAtlasUs={} skippedInterpolations={} pageUs={}/{}/{}/{} parkedMask={} avoided={} avoidedFallback={} pageMiB={} dynamicMask={} staticMask={} streamMask={} heapTight={} plainKiB={} plainUs={} eligibleKiB={} deferredHeapKiB={} excludedShaderOrGLKiB={} smallDraws={} mediumDraws={} hingeDraws={} hingeInstances={} hingeFaces={}",
+        RadarAddonMod.LOGGER.info("[FrameCost] frames={} fps={} p95Ms={} worstMs={} over50={} integratedTickMaxMs={} blockUsPerFrame={} cachedCells={} originalCells={} namedKiB={} namedUs={} streamKiB={} streamUs={} streamDraws={} busy={} largeStreams={} lightUsPerFrame={} lightPeakUs={} lightQueueMax={} lightYields={} pacedFrames={} guiFrames={} namedMaxKiB={} streamMaxKiB={} over4MiB={} uploadPeakUs={} worstFrameUploadUs={} low1={} minSecond={} below70={} worstUs={} atlasUsPerFrame={} atlasPeakUs={} worstFrameAtlasUs={} skippedInterpolations={} pageUs={}/{}/{}/{} parkedMask={} avoided={} avoidedFallback={} pageMiB={} dynamicMask={} staticMask={} streamMask={} heapTight={} plainKiB={} plainUs={} eligibleKiB={} deferredHeapKiB={} excludedShaderOrGLKiB={} smallDraws={} mediumDraws={} hingeDraws={} hingeInstances={} hingeFaces={} staticPartBatches={} c2mePressureWindows={}",
                 frames,Math.round(frames*1e10/elapsed)/10.0,p95,worst/1_000_000,slow,tick/1_000_000,
                 blockNs/frames/1000,hit,miss,uploadBytes/1024,uploadNs/1000,streamBytes/1024,streamNs/1000,streamDraws,streamBusy,largeStreams,
                 lightNs/frames/1000,lightPeak/1000,lightQueue,lightYields,pacedFrames,guiFrames,
@@ -169,10 +172,11 @@ public final class FrameCostLog {
                 pageUs(0),pageUs(1),pageUs(2),pageUs(3),parkedMask,avoided,avoidedFallback,
                 LargeQuadDraw.PAGE>>20,DynamicVertexUpload.dynamicMask(),
                 DynamicVertexUpload.staticMask(),LargeQuadDraw.selectedMask(),ClientCapacity.tight(),
-                plainBytes/1024,plainNs/1000,eligibleBytes/1024,deferredBytes/1024,excludedBytes/1024,smallDraws,mediumDraws,jointCalls,jointCount,jointFaces);
+                plainBytes/1024,plainNs/1000,eligibleBytes/1024,deferredBytes/1024,excludedBytes/1024,smallDraws,mediumDraws,jointCalls,jointCount,jointFaces,partBatches,GenerationPressure.drainContention());
     }
 
     private static void reset(){
+        partBatches=0;
         Arrays.fill(pageNs,0);
         Arrays.fill(pageCalls,0);
         parkedMask=avoided=avoidedFallback=0;

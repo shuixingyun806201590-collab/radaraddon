@@ -18,6 +18,34 @@ final class DhGroundObjectGeometry {
     private final Map<String, DhGroundObjectFaceMaterial> materials;
     private final DhGroundObjectFaceBatch batch;
 
+    // One cell of padding around the group keeps all side and AO probes within bounds.
+    // Zero means empty. A non-empty solid interval has bottom < top, so it can never equal
+    // either sentinel. Water and gaps require the original per-run visibility checks.
+    private static final int STRIDE = BLOCKS + 2, COMPLEX = -1;
+    private final int[] solids = new int[STRIDE * STRIDE];
+
+    private void indexSolids() {
+        for (int x = 0; x < BLOCKS; x++) {
+            checkCancelled();
+            for (int z = 0; z < BLOCKS; z++) {
+                DhGroundObjectChunk chunk = at(x, z);
+                if (chunk == null) continue;
+                int col = column(x, z), start = chunk.offset(col), end = chunk.end(col);
+                if (start == end) continue;
+                int bottom = chunk.bottom(start), top = bottom;
+                int idx = (x + 1) * STRIDE + z + 1;
+                for (int i = start; i < end; i++) {
+                    if (chunk.bottom(i) != top || chunk.kind(i) == DhGroundObjectChunk.WATER) {
+                        solids[idx] = COMPLEX;
+                        break;
+                    }
+                    top = chunk.top(i);
+                }
+                if (solids[idx] != COMPLEX) solids[idx] = (bottom << 16) | (top & 65535);
+            }
+        }
+    }
+
     private DhGroundObjectGeometry(DhGroundObjectChunk[] chunks, BooleanSupplier cancelled, Map<String, DhGroundObjectFaceMaterial> materials) {
         if (chunks.length != CHUNKS * CHUNKS) throw new IllegalArgumentException("Object group length");
         this.chunks = chunks;
@@ -32,6 +60,7 @@ final class DhGroundObjectGeometry {
 
     static void build(DhGroundObjectChunk[] chunks, BooleanSupplier cancelled, DhGroundObjectFaceSink sink, Map<String, DhGroundObjectFaceMaterial> materials) {
         DhGroundObjectGeometry mesh = new DhGroundObjectGeometry(chunks, cancelled, materials);
+        mesh.indexSolids();
         mesh.collect();
         mesh.batch.emit(sink);
     }
@@ -53,7 +82,7 @@ final class DhGroundObjectGeometry {
                 if (chunk == null) continue; // Unknown is not a fabricated surface or an ownership claim.
                 int col = column(x, z), begin = chunk.offset(col), end = chunk.end(col);
                 for (int i = begin; i < end; i++) {
-                    int bottom = chunk.bottom(i), top = chunk.top(i), kind = chunk.kind(i), rgb = chunk.color(i);
+                    int bottom = chunk.bottom(i), top = chunk.top(i), kind = chunk.kind(i);
                     if (i == begin || chunk.top(i - 1) != bottom || !occludes(kind, chunk.kind(i - 1)))
                         face(2, bottom, x, z, z + 1, chunk, i, x, z, bottom);
                     if (i + 1 == end || chunk.bottom(i + 1) != top || !occludes(kind, chunk.kind(i + 1)))
@@ -73,6 +102,8 @@ final class DhGroundObjectGeometry {
     }
 
     private void side(int axis, int plane, int u, int nx, int nz, int bottom, int top, DhGroundObjectChunk own, int span) {
+        int solid = solids[(nx + 1) * STRIDE + nz + 1];
+        if ((solid >> 16) <= bottom && (short) solid >= top) return;
         int kind = own.kind(span);
         DhGroundObjectChunk neighbour = at(nx, nz);
         int next = bottom;
@@ -95,23 +126,37 @@ final class DhGroundObjectGeometry {
         batch.face(axis, plane, u, v0, v1, rgb, chunk.kind(span), chunk.light(span, axis), ao);
     }
 
+    private int covered(int index, int y) {
+        int solid = solids[index];
+        if (solid != COMPLEX) return (solid >> 16) <= y && (short) solid > y ? 1 : 0;
+        int x = index / STRIDE - 1, z = index % STRIDE - 1;
+        DhGroundObjectChunk chunk = at(x, z);
+        int col = column(x, z);
+        for (int i = chunk.offset(col); i < chunk.end(col); i++) {
+            if (chunk.bottom(i) > y) break;
+            if (chunk.top(i) > y && chunk.kind(i) != DhGroundObjectChunk.WATER) return 1;
+        }
+        return 0;
+    }
+
     /** Local contact occlusion on the outward side of the face. Unknown neighbours never manufacture darkness. */
     private int ambient(int face, int x, int y, int z) {
         int nx = face == 0 ? -1 : face == 1 ? 1 : 0;
         int ny = face == 2 ? -1 : face == 3 ? 1 : 0;
         int nz = face == 4 ? -1 : face == 5 ? 1 : 0;
+        int index = (x + 1 + nx) * STRIDE + z + 1 + nz;
         int occupied = 0;
-        for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
-            if (a == 0 && b == 0) continue;
-            int qx = x + nx + (nx == 0 ? a : 0);
-            int qy = y + ny + (nx != 0 ? a : nz != 0 ? b : 0);
-            int qz = z + nz + (ny != 0 || nx != 0 ? b : 0);
-            DhGroundObjectChunk neighbour = at(qx, qz);
-            if (neighbour == null) continue;
-            int col = column(qx, qz);
-            for (int i = neighbour.offset(col); i < neighbour.end(col); i++) {
-                if (neighbour.bottom(i) > qy) break;
-                if (neighbour.top(i) > qy && neighbour.kind(i) != DhGroundObjectChunk.WATER) { occupied++; break; }
+        if (ny != 0) {
+            int h = y + ny;
+            for (int a = index - STRIDE; a <= index + STRIDE; a += STRIDE) {
+                occupied += covered(a - 1, h) + covered(a + 1, h);
+                if (a != index) occupied += covered(a, h);
+            }
+        } else {
+            int step = nx != 0 ? 1 : STRIDE;
+            for (int h = y - 1; h <= y + 1; h++) {
+                occupied += covered(index - step, h) + covered(index + step, h);
+                if (h != y) occupied += covered(index, h);
             }
         }
         return Math.max(9, 15 - occupied);

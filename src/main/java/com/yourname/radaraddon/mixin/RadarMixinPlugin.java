@@ -48,6 +48,10 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
                     && matchesResource(core + "dataObjects/render/ColumnRenderSource.class", "6d9c9276978dfd4809c21e9a17da63f09131ebc802cce715e76618825957aced")
                     && matchesResource(core + "util/RenderDataPointUtil.class", "014b03ed56631f577b94703a05346d7e2b0f243305b3805dfa5864fd35227302");
         }
+        if (mixinClassName.endsWith(".MixinTrackTickBudget"))
+            return !Boolean.getBoolean("radaraddon.disableRailTickBudget")
+                && matchesResource("com/simibubi/create/content/trains/track/TrackBlock.class",
+                    "b27e2b3e1cfd8064e781a9c4c3580b14fbb85dd6e634571d40b7697fed823df8");
         if (mixinClassName.endsWith(".MixinDhGenerationPressure"))
             return !Boolean.getBoolean("radaraddon.disableDhGenerationPacing")
                 && matchesResource("com/seibel/distanthorizons/core/generation/WorldGenerationQueue.class",
