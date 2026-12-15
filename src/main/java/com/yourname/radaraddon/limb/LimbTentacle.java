@@ -421,6 +421,13 @@ public final class LimbTentacle {
 	 * player or a living thing on that ship within PULL_OUT of the tip, in clear sight) is pulled out and held - in a
 	 * formation ({@code inSwarm}) slammed at once.
 	 */
+	private long autoHull=-1;
+	void autoSting(Object ship,Vec3 local,Vec3 dir,long own) {
+		sting(ship,local,dir,false,null);
+		autoHull=own;
+		driverId=null;
+	}
+
 	public void sting(Object ship, Vec3 local, Vec3 dir, boolean inSwarm, @Nullable ServerPlayer driver) {
 		start(TASK_STING, driver);
 		shipId = VsPhysics.shipId(ship);
@@ -456,6 +463,7 @@ public final class LimbTentacle {
 	/** LIMB-11 (the station's automatic grab): grab {@code e} and slam it once held. */
 	public void grabAndStrike(LivingEntity e) {
 		grab(e, null);
+		driverId=null;
 		autoSlam = true;
 	}
 
@@ -608,6 +616,7 @@ public final class LimbTentacle {
 		lead = supporting = null;
 		spacing = null;
 		task = t;
+		autoHull=-1;
 		stage = 0;
 		stageTicks = 0;
 		blocked = 0;   // a new task: no way round carried over (real client V: a lift's detour raised the next slam 3 blocks)
@@ -1284,6 +1293,7 @@ public final class LimbTentacle {
 			return;
 		}
 		guided=null;
+		if (autoHull>=0 && !LimbStation.enemyAi(level,autoHull,shipId)) {release();return;}
 		stings++;
 		stage = 0;
 		stageTicks = 0;
@@ -1293,6 +1303,7 @@ public final class LimbTentacle {
 		for (int k = 0; k < 3 && dirLocal != null; k++) {
 			Vec3 c = shipLocal.add(dirLocal.normalize().scale(0.3 + k));
 			BlockPos cell = BlockPos.containing(c);
+			if (autoHull>=0 && (!level.isLoaded(cell) || VsPhysics.shipId(VsPhysics.shipAt(level,cell))!=shipId)) {release();return;}
 			if (level.getBlockState(cell).isAir()) {
 				shipLocal = c;   // open here: in deeper
 				continue;
@@ -1306,11 +1317,12 @@ public final class LimbTentacle {
 		if (!struck) {
 			say(level, "breach");
 		}
+		if (autoHull>=0) {release();return;}
 		LivingEntity who = inside(level, target, at);
 		if (who != null) {
 			shipId = -1L;
-			autoSlam = swarm;
 			grab(who, driverId == null ? null : level.getServer().getPlayerList().getPlayer(driverId));
+			autoSlam = swarm;
 			say(level, "pulled_out");
 		}
 	}
