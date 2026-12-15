@@ -190,8 +190,9 @@ public final class CraftClient {
         if(mc.screen==null && mc.isWindowActive() && panel)mc.setScreen(new FlightPanel());
         if(mc.screen==null && mc.isWindowActive() && !com.yourname.radaraddon.client.observer.ObserverController.active()){
             if(CraftKeys.UP.isDown())keys|=1;if(CraftKeys.DOWN.isDown())keys|=2;
-            if(CraftKeys.PITCH_UP.isDown()||CraftKeys.NOSE_UP.isDown())keys|=4;
-            if(CraftKeys.PITCH_DOWN.isDown()||CraftKeys.NOSE_DOWN.isDown())keys|=8;
+            boolean rotary=layout.getBoolean("rotary");
+            if((rotary?CraftKeys.PITCH_DOWN:CraftKeys.PITCH_UP).isDown()||CraftKeys.NOSE_UP.isDown())keys|=4;
+            if((rotary?CraftKeys.PITCH_UP:CraftKeys.PITCH_DOWN).isDown()||CraftKeys.NOSE_DOWN.isDown())keys|=8;
             if(CraftKeys.LEFT.isDown()||CraftKeys.BANK_LEFT.isDown())keys|=16;
             if(CraftKeys.RIGHT.isDown()||CraftKeys.BANK_RIGHT.isDown())keys|=32;
             if(toggle)keys|=64;if(levelKey)keys|=128;
@@ -199,11 +200,15 @@ public final class CraftClient {
             if(CraftKeys.RUDDER_RIGHT.isDown())keys|=512;
             if(throttle)keys|=1024;
         }
-        if(layout.getBoolean("rotary") && state.mode()==1)
+        if(layout.getBoolean("rotary") && state.mode()==1){
             aim.move(((keys&512)!=0?3:0)-((keys&256)!=0?3:0),0);
+            if(!state.automatic() && (keys&12)!=0)
+                aim.set(aim.yaw(),com.yourname.radaraddon.testflight.craft.RotorLaw.pitch(aim.pitch(),
+                    ((keys&4)!=0?1:0)-((keys&8)!=0?1:0)));
+        }
         int steps=0;
         if(!observing() && mc.screen==null && mc.isWindowActive()&&!com.yourname.radaraddon.client.HeadTrackRenderer.altInteractionWanted()){steps=(int)wheel;wheel-=steps;}else wheel=0;
-        if((keys&128)!=0&&state.mode()==1){
+        if((keys&128)!=0&&state.mode()==1&&!layout.getBoolean("rotary")){
             var ship=com.yourname.radaraddon.vs2.VsPhysics.seatedShip(mc.player);
             var forward=com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship,nose(),true);
             if(forward!=null&&Math.hypot(forward.x,forward.z)>.05)aim.set(Math.toDegrees(Math.atan2(-forward.x,forward.z)),0);
