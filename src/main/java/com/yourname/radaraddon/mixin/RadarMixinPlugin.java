@@ -40,6 +40,14 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith(".MixinNativeShipRayPhase") || mixinClassName.endsWith(".MixinVsInducerMeter"))
             return matchesResource("org/valkyrienskies/core/impl/shadow/Aq.class",
                     "15676a04b2efe8925374ef27c6f2627f9507cc4da09e0c88f2b2c1383a949f00");
+        if (mixinClassName.endsWith(".MixinDhAirColumns") || mixinClassName.endsWith(".MixinDhAirOrder")) {
+            String core = "com/seibel/distanthorizons/core/";
+            return !Boolean.getBoolean("radaraddon.disableDhColumns")
+                    && matchesResource(core + "render/LodRenderSection.class", "77aeb037a6f7d4a911a2ef2cdfa62995ba374e2a658b13fd26008d84764a85f3")
+                    && matchesResource(core + "render/LodQuadTree.class", "862faaf5ff4dfa5b8d1742270c31e835df795664fcc4c3b577b80e8dc3e3e1d5")
+                    && matchesResource(core + "dataObjects/render/ColumnRenderSource.class", "6d9c9276978dfd4809c21e9a17da63f09131ebc802cce715e76618825957aced")
+                    && matchesResource(core + "util/RenderDataPointUtil.class", "014b03ed56631f577b94703a05346d7e2b0f243305b3805dfa5864fd35227302");
+        }
         if (mixinClassName.endsWith(".MixinDhGenerationPressure"))
             return !Boolean.getBoolean("radaraddon.disableDhGenerationPacing")
                 && matchesResource("com/seibel/distanthorizons/core/generation/WorldGenerationQueue.class",

@@ -26,6 +26,7 @@ final class DhGroundObjectCoarseChunk {
         this.compact = compact; empty = chunk.size() == 0;
         long total = 240; // chunk, arrays, map node and boxed key; independent of the fine source's lifetime
         long[] order = new long[64];
+        boolean[] built = DhGroundObjectAirColumns.builtPalette(chunk);
         for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) {
             int index = x * 2 + z, n = 0, highest = Integer.MIN_VALUE, lowest = Short.MAX_VALUE;
             for (int dx = 0; dx < 8; dx++) for (int dz = 0; dz < 8; dz++) {
@@ -40,7 +41,7 @@ final class DhGroundObjectCoarseChunk {
             Arrays.sort(order);
             // Median occupied height avoids a lone tree ballooning into a whole 8x8 roof. A selected whole column
             // keeps all of its actual vertical gaps; it never averages a bridge into a hill.
-            int column = (int) order[32] & 0xffff;
+            int column = DhGroundObjectAirColumns.select(chunk, built, order, 64);
             columns[index] = new DhGroundObjectCoarseColumn(chunk, column);
             occluders[index] = highest;
             minimumTop[index] = lowest;
