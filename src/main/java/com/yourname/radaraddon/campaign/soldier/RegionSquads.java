@@ -18,7 +18,7 @@ public final class RegionSquads {
     public static List<FriendlySoldier> passengers(ServerLevel l,UUID owner,Set<String> selected,Vec3 near) {
         return FriendGroup.of(l,owner).stream().filter(s->eligibleForPickup(s,owner) && !s.boarding()
             && (selected.isEmpty() || selected.contains("F"+s.squad)) && s.distanceToSqr(near)<=48*48)
-            .sorted(Comparator.comparingDouble(s->s.distanceToSqr(near))).limit(5).toList();
+            .sorted(Comparator.comparingDouble(s->s.distanceToSqr(near))).limit(6).toList();
     }
     public static List<FriendlySoldier> members(ServerLevel l,Participant p) {
         return FriendGroup.of(l,p.owner()).stream().filter(s->!s.idle && s.isAlive() && s.postGroup==null &&

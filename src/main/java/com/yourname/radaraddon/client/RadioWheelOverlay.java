@@ -392,7 +392,7 @@ public final class RadioWheelOverlay {
         if (layer == LAYER_WING || layer == LAYER_WING_MARK || wingHover) {
             g.drawCenteredString(font, layer == LAYER_WING_MARK
                             ? "选本网标记：对地机下一轮进场打，制空 / 直升机飞过去交战"
-                            : "队友机 " + AirSupportCatalog.COST + "券 · CH-53 自动接送 · 准星选目的地，看天登机后悬停",
+                            : "队友机 " + AirSupportCatalog.COST + "券 · CH-53 准星选落点，看天在附近降落",
                     cx, foot, withAlpha(0xFFB0B0B0, t));
             foot += 12;
         } else if (layer >= LAYER_MILU_KIND && layer <= LAYER_MILU_GRIEF) {
@@ -605,7 +605,7 @@ public final class RadioWheelOverlay {
             case LAYER_MILU_VOLLEY -> "轮数（每轮单独扣券）";
             case LAYER_MILU_SCATTER -> "弹幕散布";
             case LAYER_MILU_GRIEF -> "是否破坏方块";
-            case LAYER_LIFT -> "CH-53 · 玩家接送";
+            case LAYER_LIFT -> "CH-53 · 降落";
             case LAYER_WING -> "队友机 · " + AirSupportCatalog.COST + "券 · 8分钟";
             case LAYER_WING_MARK -> "队友机打击 · 选标记";
             default -> "电台网";
@@ -708,17 +708,15 @@ public final class RadioWheelOverlay {
             List<String> types = AirSupportCatalog.LABELS;
             for (int i = 0; i < types.size(); i++) addNato(types.get(i), KIND_WING_TYPE, (byte) i);
             add("队友机打击…", KIND_WING_STRIKE);
-            add("CH-53 接送…",KIND_LIFT_MENU);
+            add("CH-53 降落…",KIND_LIFT_MENU);
             add("解散我的队友机", KIND_WING_DISMISS);
             add("伞兵空投 ×" + com.yourname.radaraddon.radionet.AirdropCatalog.SEATS + " · "
                     + com.yourname.radaraddon.radionet.AirdropCatalog.cost(com.yourname.radaraddon.radionet.AirdropCatalog.SEATS) + "券", KIND_AIRDROP);
             add(com.yourname.radaraddon.radionet.AirdropCatalog.ARMOR_LABEL, KIND_ARMOR_DROP);
             add("返回", KIND_BACK);
         } else if(layer==LAYER_LIFT){
-            addNato("自动接我和步兵",KIND_LIFT,(byte)0);
+            addNato("在我附近降落",KIND_LIFT,(byte)0);
             addNato("准星处降落",KIND_LIFT,(byte)1);
-            addNato("登机",KIND_LIFT,(byte)2);
-            addNato("下机",KIND_LIFT,(byte)3);
             addNato("交还区域指挥",KIND_LIFT,(byte)4);
             add("返回",KIND_BACK);
         } else if (layer == LAYER_WING_MARK) {

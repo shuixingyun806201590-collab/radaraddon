@@ -39,11 +39,16 @@ lift = (base / "campaign/AirLift.java").read_text(encoding="utf8")
 lift = lift[lift.index("final class AirLift"):]
 taxi = (base / 'campaign/AirTaxi.java').read_text(encoding='utf8')
 taxi = taxi[taxi.index('public final class AirTaxi'):].replace('public final class AirTaxi','final class AirTaxi')
+lift=lift.replace("net.minecraft.server.level.ServerPlayer","ServerPlayer")
+taxi=taxi.replace("(net.minecraft.world.entity.Entity)null","null")
+assert "DeckSeat.mount(" not in taxi and "startRiding(" not in taxi
+assert "lockCabin" not in (base/"crew/CrewEvents.java").read_text(encoding="utf8")
 stub = """
 import java.util.*;
 import com.yourname.radaraddon.ai.tac.*;
 import com.yourname.radaraddon.ai.coordination.*;
 record BlockPos(int x,int y,int z){
+ int getX(){return x;} int getY(){return y;} int getZ(){return z;}
  BlockPos north(int d){return offset(0,0,-d);}
  BlockPos offset(int a,int b,int c){return new BlockPos(x+a,y+b,z+c);}
  static BlockPos containing(double x,double y,double z){return new BlockPos((int)x,(int)y,(int)z);}
@@ -73,6 +78,8 @@ class ServerLevel {
  List<Object> getEntities(Object a,Object b,java.util.function.Predicate<Object> ok){return List.of();}
 }
 class VsPhysics {
+ static Vec3 pointToLocal(Object b,Vec3 world,boolean f){return world;}
+ static Object entityShip(ServerPlayer p){return p.l;}
  static Object loadedShipById(ServerLevel l,long id){return l;}
  static Object shipLevel(ServerLevel l,Object body){return l;}
  static long shipId(Object b){return 1;}
@@ -109,9 +116,9 @@ class LivingEntity {}
 class ServerPlayer extends FriendlySoldier {
  ServerLevel l;boolean friend;
  ServerPlayer(ServerLevel level){l=level;}
- double x=5;
+ double x=5,y;boolean ground=true; boolean onGround(){return ground;}
  double getX(){return x;}double getY(){return 0;}double getZ(){return -1;}
- Vec3 position(){return new Vec3(x,0,-1);}
+ Vec3 position(){return new Vec3(x,y,-1);}
  boolean isAlive(){return true;}boolean isSpectator(){return false;}
  boolean isAlliedTo(ServerPlayer other){return other.friend;}
  ServerLevel serverLevel(){return l;}
@@ -132,12 +139,13 @@ class RegionSquads {
  static List<FriendlySoldier> squad=new ArrayList<>();
  static boolean eligibleForPickup(FriendlySoldier s,UUID owner){return !s.riding;}
  static List<FriendlySoldier> passengers(ServerLevel l,UUID owner,Set<String> keys,Vec3 near){
-  return squad.stream().filter(s->!s.riding).limit(keys.isEmpty()?5:keys.contains("F1")?2:0).toList();
+  return squad.stream().filter(s->!s.riding).limit(keys.isEmpty()?6:keys.contains("F1")?2:0).toList();
  }
  static List<FriendlySoldier> members(ServerLevel l,Participant p){return squad;}
 }
 enum Direction {EAST}
 record DeckSpot(BlockPos p,Direction dir) {
+ BlockPos base(){return p;}
  Vec3 top(Object b){return new Vec3(0,2,p.z());}
  Vec3 normal(Object b){return new Vec3(1,0,0);}
  static Object space(Vec3 p){return null;}
@@ -158,10 +166,6 @@ class DeckSeat {
  static List<DeckSeat> all=new ArrayList<>();
  DeckSpot spot;
  boolean occupies(DeckSpot p){return p.equals(spot);}
- void playerCabin(){}
- static DeckSeat mount(ServerLevel l,long id,DeckSpot p,ServerPlayer player,Vec3 at){
-  var seat=boardCabin(l,id,p,player,at);seat.spot=p;return seat;
- }
  FriendlySoldier s;long start;ServerLevel l;boolean dropping;
  static DeckSeat boardCabin(ServerLevel l,long id,DeckSpot spot,FriendlySoldier s,Vec3 at){
   var seat=new DeckSeat();seat.spot=spot;seat.l=l;seat.start=l.t;seat.s=s;s.riding=true;all.add(seat);return seat;
@@ -188,11 +192,11 @@ indexer = wheel[wheel.index("private static byte natoByteAt("):]
 indexer = indexer[:indexer.index("\n    }")+6]
 keys = sorted(set(re.findall("KIND_[A-Z_]+", indexer)) | {"KIND_LIFT"})
 choices = re.findall(r'addNato\("[^"]+",KIND_LIFT,\(byte\)(\d)\)',wheel)
-assert choices == ["0","1","2","3","4"]
+assert choices == ["0","1","4"]
 stub += "class WheelProbe {\n" + "".join(f"static final int {k}={i};\n" for i,k in enumerate(keys))
-stub += "static List<Integer> kinds=Collections.nCopies(5,KIND_LIFT);static List<Byte> natoBytes=List.of("
+stub += "static List<Integer> kinds=Collections.nCopies(3,KIND_LIFT);static List<Byte> natoBytes=List.of("
 stub += ",".join("(byte)"+i for i in choices) + ");\n" + indexer
-stub += "static void verify(){for(int i=0;i<5;i++)assert natoByteAt(i)==i;}}\n"
+stub += "static void verify(){assert natoByteAt(0)==0 && natoByteAt(1)==1 && natoByteAt(2)==4;}}\n"
 probe = """
 public class LiftProbe {
  static Participant squad=new Participant("F1",UUID.randomUUID(),-1,Participant.FOOT,0,0,8,true,true);
@@ -244,64 +248,66 @@ public class LiftProbe {
    l.t=160;trip.update(l,p,job,pad.point().flat(),selected,new HashSet<>(),cancel);
    assert !p.carrying && !trip.busy() && !CabinRopes.down;
   }
-  ServerLevel l=new ServerLevel();l.t=10;
+  ServerLevel l=new ServerLevel();
   var owner=new ServerPlayer(l);l.owner=owner;var stranger=new ServerPlayer(l);
-  var p=new HeliPilot();HeliDriver.current=p;AirSupportOps.flight.owner=owner.id;
-  DeckSeat.all.clear();
+  AirSupportOps.flight.owner=owner.id;
   assert AirTaxi.command(stranger,0,0,0).startsWith("§e");
-  assert AirTaxi.command(owner,1,Double.NaN,0).startsWith("§e");
-  assert AirTaxi.command(owner,1,owner.getX(),owner.getZ()).startsWith("§a");
-  p.taxi.tick(l,l,p);assert p.order.landing();
-  assert AirTaxi.command(owner,2,0,0).startsWith("§e");
-  p.landed=true;p.taxi.tick(l,l,p);
-  assert AirTaxi.command(stranger,2,0,0).startsWith("§e");
-  assert AirTaxi.command(owner,2,0,0).startsWith("§a") && p.carrying;
-  assert AirTaxi.command(owner,1,0,500).startsWith("§e");
-  l.t+=40;assert AirTaxi.command(owner,1,0,500).startsWith("§a");
-  p.landed=false;p.taxi.tick(l,l,p);
-  assert !p.order.landing() && p.order.point().z==500;
-  assert AirTaxi.command(owner,3,0,0).startsWith("§e");
-  assert AirTaxi.command(owner,4,0,0).startsWith("§e");
-  l.t+=20;assert AirTaxi.command(owner,1,0,5).startsWith("§a");
-  p.taxi.tick(l,l,p);p.landed=true;p.taxi.tick(l,l,p);
-  assert DeckSeat.all.get(0).descending();
-  DeckSeat.all.get(0).s.riding=false;p.taxi.tick(l,l,p);
-  assert AirTaxi.command(owner,4,0,0).startsWith("§a") && p.taxi==null && !p.carrying;
-  for(int mode=0;mode<4;mode++){
-   p=new HeliPilot();HeliDriver.current=p;
-   DeckSeat.all.clear();RegionSquads.squad.clear();
-   for(int i=0;i<8;i++)RegionSquads.squad.add(new FriendlySoldier());
-   var slow=RegionSquads.squad.get(0);slow.range=200;
-   owner.x=0;l.t=100;
-   assert AirTaxi.automatic(owner,0,mode==1?0:300,mode==2?"F1":"").startsWith("§a");
-   p.taxi.tick(l,l,p);assert p.order.landing() && !owner.riding;
-   owner.x=30;p.landed=true;p.taxi.tick(l,l,p);
-   assert !owner.riding && DeckSeat.all.isEmpty();
-   owner.x=0;l.t=105;p.taxi.tick(l,l,p);
-   assert owner.riding && DeckSeat.all.get(0).s==owner;
-   assert DeckSeat.all.size()==(mode==2?2:5);
-   l.t=145;p.taxi.tick(l,l,p);
-   assert p.order.point().z<10 && DeckSeat.all.stream().noneMatch(DeckSeat::descending);
-   if(mode!=3)slow.range=0;
-   l.t=149;p.taxi.tick(l,l,p);
-   assert DeckSeat.all.size()==(mode==2?3:mode==3?5:6);
-   assert DeckSeat.all.stream().map(seat->seat.spot).distinct().count()==DeckSeat.all.size();
-   assert !DeckSeat.all.get(0).descending();
-   l.t=mode==3?505:177;p.taxi.tick(l,l,p);
-   assert DeckSeat.all.stream().noneMatch(DeckSeat::descending);
-   p.landed=false;l.t++;p.taxi.tick(l,l,p);
-   if(mode==1){
-    assert p.order.landingY()>17;
-    p.landed=true;assert AirTaxi.command(owner,3,0,0).startsWith("§e");
-   }else assert p.order.point().z==300;
-   l.t=550;assert AirTaxi.automatic(owner,0,55,"").startsWith("§a");
-   p.landed=true;p.taxi.tick(l,l,p);
+  for(int mode=0;mode<5;mode++){
+   var p=new HeliPilot();HeliDriver.current=p;
+   RegionSquads.squad.clear();DeckSeat.all.clear();
+   if(mode>0)for(int i=0;i<8;i++)RegionSquads.squad.add(new FriendlySoldier());
+   if(mode>0)RegionSquads.squad.get(0).range=200;
+   l.t=10;owner.x=5;owner.y=0;owner.ground=true;
+   assert AirTaxi.land(owner,Double.NaN,0,"").startsWith("§e");
+   assert AirTaxi.land(owner,0,52,mode==2?"F1":"").startsWith("§a");
+   p.taxi.tick(l,l,p);
+   assert p.order.landing() && p.order.point().z==52.5 && p.order.landingY()<2;
+   p.landed=true;
+   for(int i=0;i<30;i++){l.t++;p.taxi.tick(l,l,p);}
+   assert !owner.riding && !p.carrying && DeckSeat.all.isEmpty();
+   assert AirTaxi.command(owner,2,0,0).startsWith("§e");
+   // Underneath, on the roof, just outside the lip and jumping through the opening.
+   for(int i=0;i<80;i++){
+    owner.x=i<40?1:3.9;owner.y=i<20?-.55:i<40?3:0;
+    if(i>=60){owner.x=1;owner.ground=false;}
+    l.t++;p.taxi.tick(l,l,p);
+   }
+   assert !p.carrying && DeckSeat.all.isEmpty() && p.order.landingY()<2;
+   owner.ground=true;owner.x=1;
+   for(int i=0;i<12;i++){l.t++;p.taxi.tick(l,l,p);}
+   assert !owner.riding && p.carrying;
+   if(mode>0){
+    assert DeckSeat.all.size()==(mode==2?1:5);
+    if(mode==4){
+     owner.x=8;
+     for(int i=0;i<14;i++){l.t++;p.taxi.tick(l,l,p);}
+     assert p.order.landingY()<2 && DeckSeat.all.stream().allMatch(DeckSeat::descending);
+     continue;
+    }
+    for(int i=0;i<40;i++){l.t++;p.taxi.tick(l,l,p);}
+    assert p.order.landingY()<2;
+    if(mode!=3)RegionSquads.squad.get(0).range=0;
+    for(int i=0;i<(mode==3?402:35);i++){l.t++;p.taxi.tick(l,l,p);}
+    assert DeckSeat.all.size()==(mode==2?2:mode==3?5:6);
+    assert DeckSeat.all.stream().map(seat->seat.spot).distinct().count()==DeckSeat.all.size();
+    assert DeckSeat.all.stream().noneMatch(DeckSeat::descending);
+   }
+   assert !owner.riding && p.order.landingY()>17;
+   assert AirTaxi.command(owner,4,0,0).startsWith("§e");
+   p.landed=false;l.t=600;
+   assert AirTaxi.land(owner,1,36,"").startsWith("§a");
+   p.taxi.tick(l,l,p);assert p.order.point().z==36.5 && p.order.landingY()<2;
+   p.landed=true;l.t++;p.taxi.tick(l,l,p);
    assert DeckSeat.all.stream().allMatch(DeckSeat::descending);
    for(var seat:DeckSeat.all)seat.s.riding=false;
-   p.taxi.tick(l,l,p);assert p.taxi==null;
+   for(int i=0;i<60;i++){l.t++;p.taxi.tick(l,l,p);}
+   assert !owner.riding && p.order.landingY()<2;
+   owner.x=7;
+   for(int i=0;i<30;i++){l.t++;p.taxi.tick(l,l,p);}
+   assert !p.carrying && p.order.landingY()<2;
+   assert AirTaxi.command(owner,4,0,0).startsWith("§a") && p.taxi==null;
   }
-  System.out.println("PASS one-call pickup, owner first, selected squads, late/stranded AI, takeoff, hover, automatic unload");
-  System.out.println("PASS player pickup, boarding, authority, redirect, hold, disembark, handback");
+  System.out.println("PASS direct landing, walk-in deck contact only, no player mounts, abort on exit, AI seats, hover, RTS landing and disembark");
   System.out.println("PASS capacity, boarding hold, transport, wet pad rejection, unload, cancellation");
  }
 }

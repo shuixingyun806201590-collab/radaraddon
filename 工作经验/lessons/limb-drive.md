@@ -42,3 +42,7 @@ LimbCoreWalker 原来只记录丢腿，修复未重置。修复脚应从 READY �
 ## 机械肢存档与 VMod 复制
 
 先用 tools/ai/limb/check_limb_schematic.py 核对 LimbParts 与 entityData。复制后以锚点和相对偏移校验归属，避免按旧 UUID 接管原机。见[缺段样本与回归](../../docs/ai/tasks/2026-12-15-limb-save.md)。
+
+## 光矛末段
+
+关节数不能证明末端被捕获。CBC BigCannonBaseBlock 设置 PushReaction.BLOCK，通用移动检查可能提前结束扫描。只在 LimbWorldCells 识别自有模块，移块前验证末段布局与实际捕获。查 [limb-lance]，见[回归](../../docs/ai/tasks/2026-12-15-limb-lance.md)。

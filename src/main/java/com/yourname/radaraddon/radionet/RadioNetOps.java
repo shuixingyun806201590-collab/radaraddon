@@ -140,6 +140,14 @@ public final class RadioNetOps {
         send(player, radio, false);
     }
 
+    /** The handheld flight map carries no station data or access to a distant radio. */
+    public static boolean openCabinMap(ServerPlayer player){
+        if(!com.yourname.radaraddon.campaign.AirTaxi.aboard(player))return false;
+        RadarAddonNetwork.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player),
+                new RadioNetSyncPacket(BlockPos.ZERO,null,List.of(),List.of(),List.of(),true));
+        return true;
+    }
+
     public static void openGui(ServerPlayer player, BlockPos radio) {
         send(player, radio, true);
     }

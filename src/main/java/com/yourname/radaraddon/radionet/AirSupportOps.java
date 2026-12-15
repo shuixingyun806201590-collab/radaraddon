@@ -88,7 +88,7 @@ public final class AirSupportOps {
         return summonAs(player, self.iff, blueprint, point, true);
     }
 
-    /** Spawn above the caller. An onward destination can be in an unloaded chunk. */
+    /** Spawn above the caller, then fly directly to the selected landing area. */
     public static String shuttle(ServerPlayer player,BlockPos radio,double x,double z,String groups) {
         if(!player.isAlive() || player.isSpectator())return "§e当前无法乘机";
         if(!Double.isFinite(x) || !Double.isFinite(z) || Math.hypot(x-player.getX(),z-player.getZ())>8192
@@ -106,9 +106,9 @@ public final class AirSupportOps {
         if(s.state==AirSupportSortie.SPAWNING){
             s.shuttleTarget=new Vec3(x,0,z);
             s.shuttleGroups=groups;
-            return "§aCH-53 正在来接你和步兵"+(fresh?" · 已扣 "+s.cost+" 券":" · 已更新目的地");
+            return "§aCH-53 正在前往指定落点"+(fresh?" · 已扣 "+s.cost+" 券":" · 已更新落点");
         }
-        return com.yourname.radaraddon.campaign.AirTaxi.automatic(player,x,z,groups);
+        return com.yourname.radaraddon.campaign.AirTaxi.land(player,x,z,groups);
     }
 
     /** 核心：{@code pay=false} 只给 OP 验证命令 / 自检用。 */
@@ -337,7 +337,7 @@ public final class AirSupportOps {
                         Vec3 target=s.shuttleTarget;
                         s.shuttleTarget=null;
                         if(caller!=null && caller.serverLevel()==l)
-                            tell(server,s.owner,com.yourname.radaraddon.campaign.AirTaxi.automatic(caller,target.x,target.z,s.shuttleGroups));
+                            tell(server,s.owner,com.yourname.radaraddon.campaign.AirTaxi.land(caller,target.x,target.z,s.shuttleGroups));
                     }else tell(server, s.owner, "§a队友机 " + s.label() + " 就位，开始盘旋");
                 } else if (now - s.startTick > ACK_TICKS) {
                     end(server, s, "没能接管：" + no, s.cost);
