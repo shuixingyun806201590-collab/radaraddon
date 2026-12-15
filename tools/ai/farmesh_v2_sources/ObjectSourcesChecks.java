@@ -216,7 +216,12 @@ public final class ObjectSourcesChecks {
         Biome[] suppliedBiome = {biome};
         IDhApiBiomeWrapper bw=proxy(IDhApiBiomeWrapper.class,(o,m,a)->{
             if(m.getName().equals("getWrappedMcObject"))return Holder.direct(suppliedBiome[0]);throw new AssertionError(m);});
-        IDhApiBlockStateWrapper air=block(Blocks.AIR.defaultBlockState()), stone=block(Blocks.STONE.defaultBlockState()),
+        IDhApiBlockStateWrapper air=proxy(IDhApiBlockStateWrapper.class,(o,m,a)->switch(m.getName()){
+            case "getWrappedMcObject" -> null; // Forge DH AIR sentinel
+            case "isAir" -> true;
+            default -> throw new AssertionError(m);
+        });
+        IDhApiBlockStateWrapper stone=block(Blocks.STONE.defaultBlockState()),
                 grass=block(Blocks.GRASS_BLOCK.defaultBlockState()), roof=block(Blocks.RED_TERRACOTTA.defaultBlockState());
         DhApiTerrainDataPoint[][][] data=new DhApiTerrainDataPoint[16][16][];
         for(int x=0;x<16;x++)for(int z=0;z<16;z++)data[x][z]=new DhApiTerrainDataPoint[]{
@@ -241,6 +246,10 @@ public final class ObjectSourcesChecks {
                 DhGroundObjectChunk.key(-19,11),DhGroundObjectChunk.key(-18,11)),73);
         check(batch.size()==2 && batch.get(0).minY==-64 && batch.get(0).maxY==64
                 && reads.get()==2 && closed.get()==1,"one cleared cache per two reads with relative world height");
+        reads.set(0); closed.set(0);
+        var boundary=api.readBatch(api.select(actual,null,-64,64),List.of(
+                DhGroundObjectChunk.key(-1,-1),DhGroundObjectChunk.key(0,-1),DhGroundObjectChunk.key(0,0)),74);
+        check(boundary.size()==3 && closed.get()==3,"negative page boundaries own independent caches");
         reads.set(0); closed.set(0);
         worlds.set(1,actualWrapper);
         DhGroundObjectDhContext ctx=api.select(actual,null,-64,64);

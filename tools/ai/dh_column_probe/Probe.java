@@ -40,6 +40,7 @@ import static org.lwjgl.opengl.GL33C.*;
 public class Probe {
     static IClientLevelWrapper world;
     static IBlockStateWrapper stone;
+    static final Map<String,IBlockStateWrapper> fixtureStates = new HashMap<>();
     static IBiomeWrapper biome;
     static FullDataSourceProviderV2 db;
     static IDhClientLevel client;
@@ -49,6 +50,7 @@ public class Probe {
         return type.cast(Proxy.newProxyInstance(Probe.class.getClassLoader(),new Class[]{type},(o,m,a)->{
             switch(m.getName()) {
                 case "getWrappedMcObject":return world;
+                case "getFullDataProvider":return db;
                 case "getDelayedSetupComplete":return true;
                 case "getWrappedClientLevel":case "getLevelWrapper":case "getClientLevelWrapper":return world;
                 case "getPlayerBlockPos":return new DhBlockPos(0,90,0);
@@ -63,7 +65,9 @@ public class Probe {
                 case "getDhIdentifier":return "offline";
                 case "getSerialString":return type==IBiomeWrapper.class?"minecraft:plains":"minecraft:stone";
                 case "deserializeBiomeWrapper":case "deserializeBiomeWrapperOrGetDefault":return biome;
-                case "deserializeBlockStateWrapper":case "deserializeBlockStateWrapperOrGetDefault":return stone;
+                case "deserializeBlockStateWrapper":case "deserializeBlockStateWrapperOrGetDefault":
+                    for (Object arg:a) if(arg instanceof String key && fixtureStates.containsKey(key))return fixtureStates.get(key);
+                    return stone;
                 case "getRendererIgnoredBlocks":return new HashSet<>();
                 case "isSolid":return true;
                 case "getOpacity":return 16;
@@ -387,6 +391,59 @@ public class Probe {
         }
         return HexFormat.of().formatHex(sha.digest());
     }
+    @SuppressWarnings("unchecked")
+    static ColumnRenderSource getSource(Method m,LodRenderSection s,long center,EDhDirection dir)throws Exception {
+        return ((CompletableFuture<ColumnRenderSource>)m.invoke(s,center,dir)).get(5,TimeUnit.SECONDS);
+    }
+    static void edges(LodRenderSection section,long pos) throws Exception {
+        var read=LodRenderSection.class.getDeclaredMethod("getRenderSourceForPosAsync",long.class,EDhDirection.class);
+        read.setAccessible(true);
+        long[] cold=new long[31],hot=new long[31];
+        var dirs=List.of(EDhDirection.NORTH,EDhDirection.SOUTH,EDhDirection.EAST,EDhDirection.WEST);
+        for(int i=-9;i<31;i++){
+            EDhDirection dir=dirs.get(i&3);
+            long other=DhSectionPos.getAdjacentPos(pos,dir.opposite());
+            tree.reloadPos(pos);
+            int before=AirTest.reused();
+            long t=System.nanoTime();
+            try(var original=getSource(read,section,other,dir)) {
+                if(i>=0)cold[i]=System.nanoTime()-t;
+                assert before==AirTest.reused():"stale edge after reload";
+                try(var center=getSource(read,section,pos,null)) {
+                    assert !center.isEmpty();
+                }
+                assert before==AirTest.reused();
+                t=System.nanoTime();
+                try(var cached=getSource(read,section,other,dir)){
+                    if(i>=0)hot[i]=System.nanoTime()-t;
+                    assert AirTest.reused()==before+1:"cache bypass "+dir+" layers="+original.verticalDataCount;
+                    assert cached!=original && cached.renderDataContainer!=original.renderDataContainer;
+                    assert cached.yOffset==original.yOffset && cached.verticalDataCount==original.verticalDataCount;
+                    int cells=0;
+                    for(int x=0;x<64;x++)for(int z=0;z<64;z++) {
+                        boolean relevant=switch(dir){
+                            case NORTH -> z==63;
+                            case SOUTH -> z==0;
+                            case EAST -> x==0;
+                            case WEST -> x==63;
+                            default -> false;
+                        };
+                        if (!relevant)continue;
+                        for(int layer=0;layer<cached.verticalDataCount;layer++){
+                            long a=original.getDataPoint(x,z,layer),b=cached.getDataPoint(x,z,layer);
+                            assert a==b:dir+" at "+x+","+z+","+layer+" "+a+" != "+b;
+                            if(a!=0)cells++;
+                        }
+                    }
+                    assert cells>0:dir;
+                }
+            }
+        }
+        Arrays.sort(cold);Arrays.sort(hot);
+        System.out.printf(Locale.ROOT,"PASS native neighbour reload and detached reuse, 31 pairs %.3f -> %.3f ms %.2fx%n",
+                cold[15]/1e6,hot[15]/1e6,(double)cold[15]/hot[15]);
+        tree.reloadPos(pos);
+    }
     static void test() throws Exception {
         var update=LodQuadTree.class.getDeclaredMethod("updateDetailLevelVariables");
         update.setAccessible(true);update.invoke(tree);
@@ -410,6 +467,22 @@ public class Probe {
         var blueBuffer=s.bufferContainer;
         if(Boolean.getBoolean("air.production")){
             AirTest.tick(world);
+            edges(s,pos);
+            var unserved=new LodRenderSection(key(-4),tree,client,db,new AtomicInteger());
+            AirTest.order(world,tree,s,unserved);
+            unserved.close();
+            // One fully authoritative border is sufficient for an adjacency request; the
+            // rest of the centre must still come from DH. Check no interior cells leaked.
+            for(int z=0;z<4;z++) AirTest.chunk(19,z);
+            var read=LodRenderSection.class.getDeclaredMethod("getRenderSourceForPosAsync",long.class,EDhDirection.class);
+            read.setAccessible(true);
+            try(var edge=getSource(read,s,key(5),EDhDirection.WEST)) {
+                for (int z=0;z<64;z++) {
+                    assert edge.getDataPoint(63,z,0)!=0;
+                    assert edge.getDataPoint(62,z,0)==0;
+                }
+            }
+            AirTest.confirmEdge();
             for(int x=16;x<=19;x++)for(int z=0;z<4;z++)if(x!=16 || z!=0)AirTest.chunk(x,z);
             capture="partial";
             assert s.uploadRenderDataToGpuAsync();

@@ -70,10 +70,17 @@ final class DhGroundObjectAirColumns {
     }
 
     void write(long[] target, int depth, int x, int z, int step) {
+        write(target, depth, x, z, step, -1);
+    }
+
+    void write(long[] target, int depth, int x, int z, int step, int edge) {
         int side = 16 / step;
         int index = switch (step) { case 1, 2 -> 0; case 4 -> 64; case 8 -> 80; default -> 84; };
-        for (int dx = 0; dx < side; dx++) for (int dz = 0; dz < side; dz++) {
-            int col = step == 1 ? dx * 16 + dz : Byte.toUnsignedInt(representatives[index++]);
+        int cells = edge < 0 ? side * side : side;
+        for (int i = 0; i < cells; i++) {
+            int n = DhGroundObjectAirEdges.index(edge, i, side);
+            int dx = n / side, dz = n % side;
+            int col = step == 1 ? n : Byte.toUnsignedInt(representatives[index + n]);
             int offset = ((x + dx) * 64 + z + dz) * depth;
             if (revision == 0 && target[offset] != 0L) continue;
             System.arraycopy(runs, col * DEPTH, target, offset, Math.min(depth, DEPTH));

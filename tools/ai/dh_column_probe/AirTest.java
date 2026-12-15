@@ -11,6 +11,13 @@ public class AirTest {
         var base = (java.util.Comparator<Object>) (a, b) -> a == b ? 0 : a == behind ? -1 : 1;
         assert DhGroundObjectAirBridge.order(tree, base).compare(ahead, behind) < 0;
     }
+    public static int reused() {
+        String status=DhGroundObjectAirBridge.status();
+        return Integer.parseInt(status.substring(status.lastIndexOf('/')+1));
+    }
+    public static void confirmEdge() {
+        assert DhGroundObjectAirBridge.status().contains("edge/reuse 1/40");
+    }
     public static void check() {
         System.out.println(DhGroundObjectAirBridge.status());
         assert DhGroundObjectAirBridge.status().contains("direct/merged 1/1");

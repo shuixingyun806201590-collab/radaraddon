@@ -17,6 +17,21 @@ public final class DhGroundObjectFlightScan {
         this.x = x; this.z = z;
     }
 
+    /** Client reads an entire 64-block source at a time. Never advance the same page
+     * sixteen times or make each read chase several unrelated database keys. */
+    public long nextPage(int radius, DhGroundObjectScan fallbackPages) {
+        double speed2 = forwardX * forwardX + forwardZ * forwardZ;
+        if (speed2 < .25 || radius < 320) return fallbackPages.next();
+        int pages = Math.min(14, (radius - 256) / 64 + 1);
+        int i = Math.floorMod(aheadIndex++, pages * 3);
+        double scale = 1.0 / Math.sqrt(speed2);
+        double along = (224 + 64 * (i % pages)) * scale;
+        double across = (i < pages ? 0 : i < 2 * pages ? 64 : -64) * scale;
+        int px = (int)Math.floor((x + forwardX * along - forwardZ * across) / 64);
+        int pz = (int)Math.floor((z + forwardZ * along + forwardX * across) / 64);
+        return DhGroundObjectChunk.key(px, pz);
+    }
+
     public long next(int radius, DhGroundObjectScan near) {
         // Spend one existing scan slot in four on a complete 64-block page along actual travel.
         double speed2 = forwardX * forwardX + forwardZ * forwardZ;
