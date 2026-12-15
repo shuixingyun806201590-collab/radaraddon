@@ -6,7 +6,7 @@
 
 ## 当前任务与范围
 - Codex [光矛触手](docs/ai/tasks/2026-12-15-limb-lance.md) integrate-sead-dead-20261210@a8241bd26dcb，含 d20b39184，候选 5AFB557C 已安排退出后覆盖，核查 D:/CodexBuilds/releases/limbtip-a8241bd26dcb/after-exit.txt，待实测。
-- Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) integrate-urban-20261213，主桨三倍升力和 WSQE 视角分离，craft、HeliRotorBlockEntity / Menu、AiHeliRotor。
+- Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) integrate-urban-20261213@65ec3f5b0095，主桨三倍升力与 WSQE 视角分离，海猴 61515E4B 已覆盖，待实飞。
 - Codex [玩家接送与机降](docs/ai/tasks/2026-12-15-lift.md) integrate-coordination-20261215，海猴自由进舱与 RTS 指定降落，AirTaxi、AirLift、DeckSeat、CrewEvents、电台、步兵和回归。
 - Codex [上传分流与近景优先](docs/ai/tasks/2026-12-15-stream-recovery.md) d3aefb9448fd 海猴 594911EE，实机待验。
 - Codex [铁路与渲染调度](docs/ai/tasks/2026-12-15-rail-pacing.md) 5de0e4a6d1a4 已覆盖海猴 590C9B12，实机待验。
