@@ -43,6 +43,14 @@ public final class ObjectSourcesChecks {
     private static int assertions;
     private static void check(boolean b, String why) { assertions++; if (!b) throw new AssertionError(why); }
     public static void main(String[] args) throws Exception {
+        if (args.length == 1 && args[0].equals("--dh-only")) {
+            SharedConstants.tryDetectVersion(); Bootstrap.bootStrap();
+            for (var b : List.of(Blocks.STONE, Blocks.GRASS_BLOCK, Blocks.AIR, Blocks.RED_TERRACOTTA))
+                for (var state : b.getStateDefinition().getPossibleStates()) state.initCache();
+            dhApi();
+            System.out.println("PASS DH API height, world identity, materials, light and batch cache: " + assertions);
+            return;
+        }
         queue(); watchdog(); permits();
         SharedConstants.tryDetectVersion(); Bootstrap.bootStrap();
         dhApi(); savedWorldScan(); assertions += ObjectEditChecks.run();
@@ -186,9 +194,10 @@ public final class ObjectSourcesChecks {
     private static IDhApiBlockStateWrapper block(BlockState state) {
         return proxy(IDhApiBlockStateWrapper.class,(o,m,a)->{if(m.getName().equals("getWrappedMcObject"))return state;throw new AssertionError(m);});
     }
-    private static IDhApiLevelWrapper level(Object identity) {
+    private static IDhApiLevelWrapper level(Object identity) { return level(identity,64); }
+    private static IDhApiLevelWrapper level(Object identity, int height) {
         return proxy(IDhApiLevelWrapper.class,(o,m,a)->switch(m.getName()) {
-            case "getWrappedMcObject"->identity; case "getMinHeight"->-64;case "getMaxHeight"->64;case "hasSkyLight"->true;
+            case "getWrappedMcObject"->identity; case "getMinHeight"->-64;case "getMaxHeight"->height;case "hasSkyLight"->true;
             default->throw new AssertionError("Unexpected/writing DH level API: "+m);});
     }
     private static int at(DhGroundObjectChunk c,int x,int z,int y) {
@@ -218,10 +227,22 @@ public final class ObjectSourcesChecks {
             DhApiTerrainDataPoint.create((byte)0,0,0,-64,-1,stone,bw)};
         AtomicInteger closed=new AtomicInteger(), reads=new AtomicInteger();
         DhApi.Delayed.terrainRepo=proxy(IDhApiTerrainDataRepo.class,(o,m,a)->switch(m.getName()) {
-            case "createSoftCache"->proxy(IDhApiTerrainDataCache.class,(co,cm,ca)->{if(cm.getName().equals("close")){closed.incrementAndGet();return null;}throw new AssertionError(cm);});
-            case "getAllTerrainDataAtChunkPos"->{reads.incrementAndGet();check(a[0]==actualWrapper,"uses exact validated DH world handle");yield DhApiResult.createSuccess(data);}
+            case "createSoftCache"->proxy(IDhApiTerrainDataCache.class,(co,cm,ca)->{if(cm.getName().equals("clear") || cm.getName().equals("close")){closed.incrementAndGet();return null;}throw new AssertionError(cm);});
+            case "getAllTerrainDataAtChunkPos"->{reads.incrementAndGet();check(a[0]==worlds.stream().filter(w->w.getWrappedMcObject()==actual).findFirst().orElseThrow(),"uses exact validated DH world handle");yield DhApiResult.createSuccess(data);}
             default->throw new AssertionError("DH mutation/unsupported repo method: "+m);});
         DhGroundObjectDhAccess api=DhGroundObjectDhAccess.optional();check(api!=null,"official jar public API resolves");
+        worlds.set(1,level(actual,384));
+        check(api.select(actual,null,-64,320)!=null,"Forge DH reports 384 blocks instead of top Y");
+        check(api.select(actual,null,-64,319)==null,"reject incompatible world heights");
+        worlds.set(1,level(actual,320));
+        check(api.select(actual,null,-64,320)!=null,"support absolute upper bound");
+        worlds.set(1,level(actual,128));
+        var batch=api.readBatch(api.select(actual,null,-64,64),List.of(
+                DhGroundObjectChunk.key(-19,11),DhGroundObjectChunk.key(-18,11)),73);
+        check(batch.size()==2 && batch.get(0).minY==-64 && batch.get(0).maxY==64
+                && reads.get()==2 && closed.get()==1,"one cleared cache per two reads with relative world height");
+        reads.set(0); closed.set(0);
+        worlds.set(1,actualWrapper);
         DhGroundObjectDhContext ctx=api.select(actual,null,-64,64);
         check(ctx!=null && ctx.wrapper()==actualWrapper,"world identity beats first matching dimension");
         check(api.select(new Object(),null,-64,64)==null,"another connection cannot reuse dimension-name cache");
