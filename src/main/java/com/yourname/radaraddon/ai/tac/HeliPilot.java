@@ -57,16 +57,22 @@ public final class HeliPilot {
 	private HeliOrder order;
 	private HeliFlight flight=new HeliFlight();
 	private TacV traffic=TacV.ZERO;
-	private boolean guiding;
+	private boolean guiding,onStation;
 	public boolean transport(){return kind==LIFT;}
 	public TacV waypoint(){return guiding?flight.waypoint():null;}
 	public int eta(){
 		return guiding && !flight.route.blocked && !flight.arrived && flight.remaining>=15 ?
 			(int)Math.ceil(flight.remaining/(transport()?24:29)+5):0;
 	}
-	public boolean settled(long id){return guiding && order!=null && order.id()==id && flight.arrived;}
+	public boolean settled(long id){return order!=null && order.id()==id && (guiding && flight.arrived || onStation);}
 	public String navigation(){return guiding?flight.phase+" "+Math.round(flight.remaining)+"m":"";}
-	public void assign(HeliOrder next){order=next;}
+	public void assign(HeliOrder next){
+		if(next==null || order==null || next.id()!=order.id() || next.slot()!=order.slot() || next.count()!=order.count()){
+			onStation=guiding=false;
+			flight=new HeliFlight();
+		}
+		order=next;
+	}
 	public boolean carrying;
 	public void occupied(boolean aboard){
 		carrying=aboard;
@@ -108,9 +114,10 @@ public final class HeliPilot {
 		TaovAirFlightBridge.tickHoverYaw(l, ship, TaovPilotOwner.PROGRAM, 0.0); // TAOV muted, our lease kept
 		if (ticks % 5 == 1) AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship)); // physics terrain ahead (AiFarKeep.terrain)
 		Vec3 own = vec(body.pos);
-		if(order!=null && order.until()<now)order=null;
+		if(order!=null && order.until()<now)assign(null);
 		boolean assigned=order!=null && (support==null || support.canStrike());
-		if(transport() || assigned){
+		if(assigned && body.pos.sub(order.destination(false)).flat().len()>48)onStation=false;
+		if(transport() || assigned && !onStation){
 			seen=List.of();air=null;target=null;
 		} else {
 		if (ticks % SCAN_EVERY == 1) {
@@ -140,10 +147,12 @@ public final class HeliPilot {
 			TacV orbit=body.pos.add(c.vel.flat().unit().scale(120));
 			leg=new HeliOrder(-5,orbit,"巡逻",0,1,0,Double.NaN,HeliPlanner.PATROL_SPEED,now);
 		}
-		boolean guided=leg!=null && c.mode!=HeliMode.EVADE;
+		boolean guided=leg!=null && c.mode!=HeliMode.EVADE &&
+			(!onStation || c.mode==HeliMode.PATROL || c.mode==HeliMode.FLOOR || c.mode==HeliMode.SEPARATE);
 		if(guided){
 			HeliSpace space=HeliSpace.of(l);
 			flight.update(leg,p,space,now,transport(),flight.planning(now,leg) && space.reserve(),traffic,c);
+			if(assigned && !transport() && flight.arrived)onStation=true;
 		}else if(guiding)flight=new HeliFlight();
 		guiding=guided;
 		if(!transport() && !guided){

@@ -235,6 +235,7 @@ public final class RegionOrders extends SavedData {
         if(t.needsUpdate(now) || hash!=t.rosterHash) {
             t.rosterHash=hash;
             TeamPlanner.form(t,pool,Set.of(),now);
+            helicopters.status(t,local,air);
             arrived=TeamPlanner.update(t,local,now,loaded,t.leader!=null);
             if(t.leader!=null)setDirty();
         }

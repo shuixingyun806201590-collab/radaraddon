@@ -6,7 +6,7 @@
 ## 当前任务与范围
 - Codex 机械肢存档与蓝图重绑定，LimbBaseBlockEntity、LimbAssembler、CranePartEntity。
 - Codex [机械腿跑跳和触手自动攻击](docs/ai/tasks/2026-12-15-bound.md) 3e306a6f2d50 海猴 CAEA60B9，实机待测。
-- Codex [直升机六阶段](docs/ai/tasks/2026-12-15-heli.md) 271727a5b，ai/tac、区域调度、运输、电台及测试。
+- Codex [直升机六阶段](docs/ai/tasks/2026-12-15-heli.md) 3dce94caa 已安装海猴 3A207896，含 fe4ebcaca，radionet=9，编队与运输实机待验。
 - Codex 极简头盔 HUD C，client/hmd、CraftFlightHud，仅客户端显示。
 - Codex [DH 空中地景](docs/ai/tasks/2026-12-15-dh-column.md) radar-motion，空中城区二期，dhground 采集、DH 导入和覆盖、far_mesh、测试及海猴相关配置。
 - Codex [远景调速](docs/ai/tasks/2026-12-15-dh-pressure.md) 0809e4d5963e 已覆盖海猴 E2624C58，含 9e821d78c，待实测。

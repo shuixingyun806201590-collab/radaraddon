@@ -131,8 +131,8 @@ public final class TeamPlanner {
             if(!prior.goal().equals(endpoint) || wait!=prior.waiting() || !state.equals(prior.state()))
                 t.active.put(key,new Assignment(endpoint,wait,state));
         }
-        boolean done=ground>0 ? arrived*2>ground : airHere>0;
-        t.phase=!loaded?"等待区块":t.active.isEmpty()?(t.blocked.isEmpty()?"等待成员":"等待重组"):
+        boolean done=ground>0 ? arrived*2>ground : airHere>0 && t.settled.containsAll(t.flightState.keySet());
+        t.phase=!loaded?(t.flightState.isEmpty()?"等待区块":"沿途预载"):t.active.isEmpty()?(t.blocked.isEmpty()?"等待成员":"等待重组"):
             done?"到位":t.active.values().stream().anyMatch(Assignment::waiting)?"等队":"转移中";
         return done;
     }

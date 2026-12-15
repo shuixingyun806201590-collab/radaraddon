@@ -73,7 +73,7 @@ public final class HeliFlight {
                 TacV dir=k==0?f:p.vel.flat().unit();
                 if(dir.len()<.5 || k==1 && dir.dot(f)>.98)continue;
                 TacV side=new TacV(-dir.z*beam,0,dir.x*beam);
-                for(double d=2;d<=preview;d+=2){
+                for(double d=1;d<=preview;d+=1){
                     double ground=world.strip(p.pos.add(dir.scale(d)),side);
                     if(!Double.isFinite(ground)){
                         limit=Math.min(limit,Math.sqrt(Math.max(0,d-10)*(heavy?5:7)));
@@ -93,10 +93,12 @@ public final class HeliFlight {
         if(!pad && p.agl<24)lift=Math.max(lift,p.pos.y+24-p.agl);
         if(!pad && p.agl<18)max=0;
         if(!pad && remaining>30 && route.blocked)max=0;
-        if(remaining<12 && !route.blocked)aim=dest;
+        if(pad || remaining<12 && !route.blocked)aim=dest;
         TacV d=aim.sub(p.pos).flat();
         boolean slow=p.vel.flat().len()<2;
-        if(remaining<12 && slow && (!order.landing() || pad) && (!order.landing() || Math.abs(p.pos.y-lift)<.55 && Math.abs(p.vel.y)<.5)){
+        boolean stable=order.landing()?pad && remaining<1.4 && Math.abs(p.pos.y-lift)<.55 && p.vel.len()<.5:
+            remaining<12 && slow && p.agl>=18 && Math.abs(p.vel.y)<3;
+        if(stable){
             if(settle<0)settle=now;
             if(now-settle>=32)arrived=true;
         }else{settle=-1;if(remaining>18 || !slow || order.landing())arrived=false;}
