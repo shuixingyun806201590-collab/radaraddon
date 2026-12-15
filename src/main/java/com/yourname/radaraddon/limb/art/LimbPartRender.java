@@ -6,7 +6,7 @@ import com.simibubi.create.content.contraptions.render.ContraptionRenderDispatch
 import com.yourname.radaraddon.crane.rig.CranePartEntity;
 import com.yourname.radaraddon.limb.LimbBaseBlockEntity;
 import com.yourname.radaraddon.vs2.VsPhysics;
-import java.util.HashMap;
+import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -47,7 +47,7 @@ public final class LimbPartRender {
 	/** Structures whose renderer ran at least once (their render info exists). */
 	private static final Map<Contraption, Boolean> SEEN = new WeakHashMap<>();
 	/** The frame each part's renderer last ran in (entity id). */
-	private static final Map<Integer, Long> RAN = new HashMap<>();
+	private static final Int2LongOpenHashMap RAN = new Int2LongOpenHashMap();
 	private static long frame;
 
 	private LimbPartRender() {}
@@ -70,7 +70,7 @@ public final class LimbPartRender {
 		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
 			frame++;
 			if ((frame & 1023L) == 0L) {
-				RAN.values().removeIf(f -> frame - f > 1024L);
+				RAN.values().removeIf((long f) -> frame - f > 1024L);
 			}
 			return;
 		}
@@ -99,8 +99,8 @@ public final class LimbPartRender {
 					com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[LIMB-14] could not make the render info of part {}", part.getId(), ex);
 				}
 			}
-			Long ran = RAN.get(part.getId());
-			if (ran != null && ran == frame) {
+			long ran = RAN.getOrDefault(part.getId(), Long.MIN_VALUE);
+			if (ran == frame) {
 				continue;
 			}
 			LimbBaseBlockEntity be = LimbHingeRender.base(part);

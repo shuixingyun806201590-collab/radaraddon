@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex combat-client 铁路排队、生成并发和客户端上传。
 - Codex [DH 空中地景](docs/ai/tasks/2026-12-15-dh-column.md) radar-motion，54fbd71e1b91 海猴 FFFEE44C 含 3e306a6f2d50，DH 道路与城区列、坡面天光，实飞待验。
 - Codex 机械腿跑跳、落地和触手自动攻击，limb 与语言。
 - Codex [远景调速](docs/ai/tasks/2026-12-15-dh-pressure.md) 0809e4d5963e 已覆盖海猴 E2624C58，含 9e821d78c，待实测。

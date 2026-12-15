@@ -21,6 +21,16 @@ import java.util.concurrent.ThreadPoolExecutor;
 @Mod.EventBusSubscriber(modid = "radaraddon")
 public final class SinglePlayerThreadTune {
     private static boolean done;
+    private static volatile ThreadPoolExecutor generationPool;
+
+    /** Read only, sampled four times a second while a local world is running. */
+    public static boolean generationBusy() {
+        ThreadPoolExecutor pool = generationPool;
+        if (pool == null || pool.isShutdown()) return false;
+        int workers = pool.getMaximumPoolSize();
+        return workers > 0 && (pool.getQueue().size() >= workers
+                || pool.getActiveCount() >= workers - workers / 4);
+    }
     private SinglePlayerThreadTune() {}
 
     /** Workers C2ME may keep: half the logical cores minus one, at least two, never more than it had. */
@@ -39,6 +49,7 @@ public final class SinglePlayerThreadTune {
             if (pool instanceof ThreadPoolExecutor tpe) {
                 int was = tpe.getMaximumPoolSize(), to = c2meWorkers(cores, was);
                 if (to < was) { tpe.setCorePoolSize(to); tpe.setMaximumPoolSize(to); }
+                generationPool = tpe;
                 said.append("; C2ME workers ").append(was).append(" -> ").append(tpe.getMaximumPoolSize());
             }
         } catch (ClassNotFoundException absent) {
