@@ -223,6 +223,24 @@ public final class CampaignContestGround {
 
     // ------------------------------------------------------------------ infantry
 
+    /** Spend one ordinary squad slot. Deploy on the first station second, board on the second. */
+    static void airlift(ServerLevel l,CampaignSavedData d,CampaignSite s,CampaignUnit t){
+        if(!"default:ch53-lift".equals(t.blueprint) || !t.live() || !fighting(s))return;
+        ContestGroundState st=STATE.get(s.id);
+        if(st==null || st.wave!=s.wave || st.squads.size()+ContestGroundState.running(st.squadCooldowns,d.clock)>=ContestGroundPlan.squadCap(s.wave))return;
+        Object body=com.yourname.radaraddon.vs2.VsPhysics.loadedShipById(l,t.shipId);
+        if(body==null)return;
+        var flight=com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.flightBlock(l,body);
+        if(flight==null)return;
+        var origin=flight.north(5);
+        if(s.hover==0){CabinRopes.deploy(l,body,origin,true);return;}
+        int key=ContestGroundPlan.soldierKey(s.id);
+        int q=SiegeInfantry.cabin(l,key,s.pos,t.shipId,origin,SQUAD);
+        if(q<0){CabinRopes.deploy(l,body,origin,false);return;}
+        st.squads.add(q);st.sent++;
+        tell(l,"§c[战役] 据点 #"+s.id+" · 运输机正在放下步兵");
+    }
+
     private static void squads(ServerLevel l, CampaignSavedData d, CampaignSite s, ContestGroundState st) {
         int key = ContestGroundPlan.soldierKey(s.id);
         for (Iterator<Integer> it = st.squads.iterator(); it.hasNext(); ) {
@@ -233,6 +251,9 @@ public final class CampaignContestGround {
         }
         int free = ContestGroundPlan.squadCap(s.wave) - st.squads.size() - ContestGroundState.running(st.squadCooldowns, d.clock);
         if (free <= 0) return;
+        CampaignUnit transport=s.transport==null?null:d.units.get(s.transport);
+        if(free==1 && transport!=null && transport.alive() && "default:ch53-lift".equals(transport.blueprint)
+            && s.hover<=20 && d.clock-transport.born<1800)return;
         RoadLine r = road(l, d, s, st);
         if (r == null) return;
         int[] idx = ContestGroundPlan.squadSpots(r.x, r.z, r.n, s.pos.x, s.pos.z);

@@ -3,4 +3,8 @@
 
 区域任务由 RegionFlights 为每架正在受控的实体分配有期限的 HeliOrder，飞控只有稳定后才报告到位。区块按途经位置滑动申请，保持目标区块卸载与本机停滞两种状态可区分。判断悬停必须同时检查速度和位置，运输机还要确认垂直误差。宽山脊只做水平搜索会沿山脚持续漂移，需同时检查两侧与中心并为持续抬高的地形预留爬升。
 
-回归用 tools/ai/coordination/HeliChecks.java 加生产类或封存包，tools/ai/test_heli_lift.py 检查 CH-53 独立机舱蓝图与平地桩调度。实机仍需核对旋转后的船体、登机路径、多人拆队、区块切换及旧存档。无线电协议 9，旧战役运输蓝图保持不变。
+回归用 tools/ai/coordination/HeliChecks.java 加生产类或封存包，tools/ai/test_heli_lift.py 检查 CH-53 独立机舱蓝图与平地桩调度。实机仍需核对旋转后的船体、登机路径、多人拆队、区块切换及旧存档。当时无线电协议为 9。
+
+## CH-53 接送轮盘
+
+2026-12-15，f59d4e4a1，radionet=10。轮盘显示五个接送选项，若 natoByteAt 没有统计 KIND_LIFT，五个选项发送的都会是动作 0。只测 AirTaxi.command 无法发现这个错误。test_heli_lift.py 还对生产轮盘的取值方法逐项断言 0 至 4。成品包检查 ai_schematics/index.txt 和 default-ch53-lift.nbt 双锚点，旧存档同名蓝图可能优先，勿覆盖玩家自定义蓝图。

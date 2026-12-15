@@ -5,6 +5,8 @@ import com.yourname.radaraddon.campaign.soldier.FriendlySoldier;
 import com.yourname.radaraddon.crew.CrewContent;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.*;
+import net.minecraft.world.entity.player.Player;
+import com.yourname.radaraddon.campaign.soldier.SoldierMob;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.*;
 import net.minecraft.server.level.ServerLevel;
@@ -14,7 +16,43 @@ import net.minecraft.world.phys.Vec3;
 
 public final class DeckSeat extends Entity {
     private static final EntityDataAccessor<Integer> FRAME=SynchedEntityData.defineId(DeckSeat.class,EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DESCENT=SynchedEntityData.defineId(DeckSeat.class,EntityDataSerializers.INT);
+    private BlockPos rope;
+    private long slideAt;
+    private boolean sliding;
     private long ship,until;
+    public int descent(){return entityData.get(DESCENT);}
+    int lane(BlockPos origin){return spot.base().getZ()>=origin.getZ()-3?0:1;}
+    boolean onLine(){return rope!=null;}
+    void rappel(BlockPos anchor,long start){
+        if(rope!=null || exiting)return;
+        rope=anchor;slideAt=start;
+    }
+    public static boolean arrive(ServerLevel l,long ship,BlockPos origin,SoldierMob s,int row){
+        Object body=VsPhysics.loadedShipById(l,ship);
+        if(body==null || row<0 || row>=6)return false;
+        AirLift cabin=new AirLift(ship);cabin.origin=origin;
+        DeckSpot spot=cabin.seat(l,body,row);
+        BlockPos anchor=CabinRopes.anchor(origin,row<3?0:1);
+        if(spot==null || CabinRopes.feet(l,CabinRopes.line(l,body,anchor),s)==null)return false;
+        Vec3 at=spot.top(body);
+        if(!CampaignIntel.inWorld(at))return false;
+        s.setPos(at);
+        if(!l.addFreshEntity(s))return false;
+        DeckSeat seat=inCabin(l,ship,spot,s,at);
+        if(seat==null){s.discard();return false;}
+        seat.rappel(anchor,l.getGameTime()+4+row%3*24);
+        return true;
+    }
+
+    static DeckSeat inCabin(ServerLevel l,long ship,DeckSpot spot,LivingEntity s,Vec3 at){
+        DeckSeat seat=mount(l,ship,spot,s,at);
+        if(seat!=null){
+            seat.cabin=true;
+            seat.entityData.set(FRAME,MarchPath.CLIMB);
+        }
+        return seat;
+    }
     private DeckSpot spot;
     private Vec3 ground;
     private boolean exiting,cabin;
@@ -28,11 +66,11 @@ public final class DeckSeat extends Entity {
     public DeckSeat(EntityType<? extends DeckSeat> type,Level l){
         super(type,l);noPhysics=true;setNoGravity(true);
     }
-    static DeckSeat mount(ServerLevel l,long ship,DeckSpot spot,FriendlySoldier s,Vec3 ground){
+    static DeckSeat mount(ServerLevel l,long ship,DeckSpot spot,LivingEntity s,Vec3 ground){
         DeckSeat seat=new DeckSeat(CrewContent.DECK,l);
         seat.ship=ship;seat.spot=spot;seat.ground=ground;seat.setPos(ground);
         seat.renew();
-        s.getNavigation().stop();
+        if(s instanceof Mob mob)mob.getNavigation().stop();
         if(!l.addFreshEntity(seat))return null;
         if(!s.startRiding(seat,true)){seat.discard();return null;}
         return seat;
@@ -40,15 +78,21 @@ public final class DeckSeat extends Entity {
     void renew(){until=level().getGameTime()+20;}
     void release(){until=-1;}
     boolean descending(){return exiting;}
+    boolean occupies(DeckSpot slot){return slot.equals(spot);}
+    void playerCabin(){cabin=true;}
+    private boolean releasing;
+    public boolean lockCabin(){
+        return cabin && !releasing && !isRemoved() && (exiting || level().getGameTime()<=until);
+    }
     boolean seated(){return !exiting && entityData.get(FRAME)==MarchPath.CLIMB;}
-    @Override protected void defineSynchedData(){entityData.define(FRAME,0);}
-    @Override protected boolean canAddPassenger(Entity e){return e instanceof FriendlySoldier && !isVehicle();}
+    @Override protected void defineSynchedData(){entityData.define(FRAME,0);entityData.define(DESCENT,0);}
+    @Override protected boolean canAddPassenger(Entity e){return (e instanceof SoldierMob || e instanceof Player) && !isVehicle();}
     @Override public double getPassengersRidingOffset(){return 0;}
     @Override protected void positionRider(Entity e,Entity.MoveFunction move){
         if(!hasPassenger(e))return;
         move.accept(e,getX(),getY(),getZ());
         e.fallDistance=0;
-        if(e instanceof LivingEntity s){
+        if(e instanceof LivingEntity s && !(e instanceof Player)){
             s.setYRot(getYRot());s.setYBodyRot(getYRot());s.setYHeadRot(getYRot());
         }
     }
@@ -59,9 +103,10 @@ public final class DeckSeat extends Entity {
         super.tick();
         previous=entityData.get(FRAME);
         if(!(level() instanceof ServerLevel l))return;
-        if(!(getFirstPassenger() instanceof FriendlySoldier s) || !s.isAlive()){discard();return;}
+        if(!(getFirstPassenger() instanceof LivingEntity s) || !s.isAlive()){discard();return;}
         Object body=VsPhysics.loadedShipById(l,ship);
         Vec3 top=body==null || spot==null?null:spot.top(body);
+        if(rope!=null && descend(l,body,s,top))return;
         if(!CampaignIntel.inWorld(top) || top.distanceToSqr(position())>144){
             Vec3 safe=DeckSpot.ground(l,position(),new Vec3(1,0,0),s,true);
             if(safe!=null)leave(s,safe);
@@ -108,8 +153,55 @@ public final class DeckSeat extends Entity {
         var st=com.yourname.radaraddon.world.LoadedBlocks.state(yard,spot.base());
         return st!=null && st.isFaceSturdy(yard,spot.base(),Direction.UP);
     }
-    private void leave(FriendlySoldier s,Vec3 at){
-        s.stopRiding();s.setPos(at);s.setDeltaMovement(Vec3.ZERO);s.fallDistance=0;discard();
+    private boolean descend(ServerLevel l,Object body,LivingEntity s,Vec3 top){
+        long now=l.getGameTime();
+        if(now<slideAt && body!=null && top!=null){
+            setPos(top);renew();return true;
+        }
+        var line=body==null?null:CabinRopes.line(l,body,rope);
+        Vec3 at=CabinRopes.feet(l,line,s);
+        if(!sliding && at==null){
+            if(now-slideAt<30 && top!=null){setPos(top);return true;}
+            rope=null;release();return false;
+        }
+        if(!sliding){
+            int frame=(int)(now-slideAt);
+            Vec3 lip=line.top.add(0,-1.88,0);
+            if(frame<14 && top!=null){
+                double t=frame/14.;
+                setPos(top.lerp(lip,t*t*(3-2*t)));
+                entityData.set(FRAME,(int)(MarchPath.CLIMB*(1-t)));
+                entityData.set(DESCENT,1+frame);return true;
+            }
+            sliding=true;ground=at;
+        }
+        if(at!=null && at.distanceToSqr(ground)<9)ground=at;
+        double drop=Math.max(0,getY()-ground.y);
+        if(drop<.22){
+            Vec3 free=DeckSpot.ground(l,ground,new Vec3(1,0,0),s,true);
+            if(l.noCollision(s,DeckSpot.space(ground)) && l.getEntities(s,DeckSpot.space(ground),e->e instanceof LivingEntity).isEmpty())
+                leave(s,ground);
+            else if(free!=null)leave(s,free);
+            else if(now-slideAt>240)leave(s,position());
+            return true;
+        }
+        double v=Math.min(.43,Math.max(.12,drop*.19));
+        Vec3 next=new Vec3(ground.x,Math.max(ground.y,getY()-v),ground.z);
+        if(!l.noCollision(s,DeckSpot.space(next))){
+            Vec3 safe=DeckSpot.ground(l,position(),new Vec3(1,0,0),s,true);
+            if(safe!=null)leave(s,safe);
+            else if(now-slideAt>240)leave(s,position());
+            return true;
+        }
+        setPos(next);entityData.set(DESCENT,drop<1.6?100:16+tickCount%24);
+        return true;
+    }
+    private void leave(LivingEntity s,Vec3 at){
+        releasing=true;
+        s.stopRiding();
+        if(s instanceof net.minecraft.server.level.ServerPlayer p)p.connection.teleport(at.x,at.y,at.z,p.getYRot(),p.getXRot());
+        else s.setPos(at);
+        s.setDeltaMovement(Vec3.ZERO);s.fallDistance=0;discard();
     }
     @Override protected void addAdditionalSaveData(CompoundTag tag){
         tag.putLong("Vehicle",ship);

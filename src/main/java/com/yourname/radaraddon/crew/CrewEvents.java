@@ -37,6 +37,13 @@ public final class CrewEvents {
     @SubscribeEvent
     public static void onMount(EntityMountEvent e) {
         if (!e.isDismounting() || CrewSeats.releasing) return;
+        if(e.getEntityMounting() instanceof ServerPlayer rider && rider.isAlive() && !rider.isRemoved()
+            && rider.isShiftKeyDown() && rider.connection!=null && rider.connection.isAcceptingMessages()
+            && e.getEntityBeingMounted() instanceof com.yourname.radaraddon.campaign.DeckSeat seat && seat.lockCabin()){
+            e.setCanceled(true);
+            if(rider.tickCount%20==0)rider.displayClientMessage(Component.literal("CH-53 · 落稳后用接送轮盘下机"),true);
+            return;
+        }
         if (!(e.getEntityMounting() instanceof CrewMember m) || !m.isAlive() || m.isRemoved()) return;
         if (!(e.getEntityBeingMounted() instanceof CrewSeatEntity s) || s.isRemoved()) return;
         if (e.getLevel().isClientSide) return;

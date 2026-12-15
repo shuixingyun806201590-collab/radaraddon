@@ -24,6 +24,10 @@ public class RadioNetOpPacket {
     public static final byte OP_SUPPORT_STRIKE = 4;
     public static final byte OP_SUPPORT_DISMISS = 5;
     /** PA-4: mission = 0 for N90M or paratroopers 1..12, x/y/z = the drop point. */
+    public static final byte OP_LIFT = 7;
+    public static RadioNetOpPacket lift(int action,double x,double z){
+        return new RadioNetOpPacket(OP_LIFT,BlockPos.ZERO,BlockPos.ZERO,action,0,null,"","",x,0,z);
+    }
     public static final byte OP_AIRDROP = 6;
 
     public final byte op;
@@ -134,6 +138,7 @@ public class RadioNetOpPacket {
                 case OP_SUMMON -> com.yourname.radaraddon.radionet.AirSupportOps.summon(player, pkt.radio, pkt.mission,
                         new net.minecraft.world.phys.Vec3(pkt.x, pkt.y, pkt.z));
                 case OP_SUPPORT_STRIKE -> com.yourname.radaraddon.radionet.AirSupportOps.strike(player, pkt.radio, pkt.callId, pkt.mission);
+                case OP_LIFT -> com.yourname.radaraddon.campaign.AirTaxi.command(player,pkt.mission,pkt.x,pkt.z);
                 case OP_SUPPORT_DISMISS -> com.yourname.radaraddon.radionet.AirSupportOps.dismiss(player);
                 case OP_AIRDROP -> com.yourname.radaraddon.radionet.AirdropOps.summon(player, pkt.radio,
                         new net.minecraft.world.phys.Vec3(pkt.x, pkt.y, pkt.z), pkt.mission);

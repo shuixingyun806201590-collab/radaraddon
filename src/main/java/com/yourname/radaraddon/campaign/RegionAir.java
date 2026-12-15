@@ -58,6 +58,8 @@ final class RegionAir {
             if(s.selftest || s.owner==null || s.state!=AirSupportSortie.LOITER || !l.dimension().equals(s.dim))continue;
             GaSupport g=SupportDrivers.supportOf(s.driver,s.shipId);
             if(g==null)continue;
+            var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.shipId);
+            if(pilot!=null && pilot.taxi!=null)continue;
             Vec3 at=VsPhysics.worldPos(VsPhysics.loadedShipById(l,s.shipId));
             if(!CampaignIntel.inWorld(at))continue;
             int kind=s.driver==2?Participant.HELI:s.driver==1?Participant.FIGHTER:Participant.BOMBER;

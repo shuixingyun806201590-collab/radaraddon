@@ -104,6 +104,7 @@ public final class RadioWheelOverlay {
     private static final int KIND_MILU_GRIEF = 23;
     private static final int KIND_MILU_CANCEL = 25;
     /** PL-014 R6：场外支援种类里的队友机（召唤 / 打击本网标记 / 解散），走 radionet 既有 op 3/4/5。 */
+    private static final int KIND_LIFT_MENU=46,KIND_LIFT=47,LAYER_LIFT=20;
     private static final int KIND_WING = 26;
     private static final int KIND_WING_TYPE = 27;
     private static final int KIND_WING_STRIKE = 28;
@@ -573,7 +574,7 @@ public final class RadioWheelOverlay {
     }
 
     private static boolean isLeafKind(int kind) {
-        return kind == KIND_CLEAR || kind == KIND_ACK || kind == KIND_CLOSE
+        return kind==KIND_LIFT || kind == KIND_CLEAR || kind == KIND_ACK || kind == KIND_CLOSE
                 || kind == KIND_NATO_FN || kind == KIND_NATO_NOW || kind == KIND_REMARK
                 || kind == KIND_NOP || kind == KIND_MILU_GRIEF || kind == KIND_MILU_CANCEL
                 || kind == KIND_WING_TYPE || kind == KIND_WING_MARK || kind == KIND_WING_DISMISS || kind == KIND_AIRDROP || kind == KIND_ARMOR_DROP
@@ -604,6 +605,7 @@ public final class RadioWheelOverlay {
             case LAYER_MILU_VOLLEY -> "轮数（每轮单独扣券）";
             case LAYER_MILU_SCATTER -> "弹幕散布";
             case LAYER_MILU_GRIEF -> "是否破坏方块";
+            case LAYER_LIFT -> "CH-53 · 玩家接送";
             case LAYER_WING -> "队友机 · " + AirSupportCatalog.COST + "券 · 8分钟";
             case LAYER_WING_MARK -> "队友机打击 · 选标记";
             default -> "电台网";
@@ -706,11 +708,19 @@ public final class RadioWheelOverlay {
             List<String> types = AirSupportCatalog.LABELS;
             for (int i = 0; i < types.size(); i++) addNato(types.get(i), KIND_WING_TYPE, (byte) i);
             add("队友机打击…", KIND_WING_STRIKE);
+            add("CH-53 接送…",KIND_LIFT_MENU);
             add("解散我的队友机", KIND_WING_DISMISS);
             add("伞兵空投 ×" + com.yourname.radaraddon.radionet.AirdropCatalog.SEATS + " · "
                     + com.yourname.radaraddon.radionet.AirdropCatalog.cost(com.yourname.radaraddon.radionet.AirdropCatalog.SEATS) + "券", KIND_AIRDROP);
             add(com.yourname.radaraddon.radionet.AirdropCatalog.ARMOR_LABEL, KIND_ARMOR_DROP);
             add("返回", KIND_BACK);
+        } else if(layer==LAYER_LIFT){
+            addNato("来接我",KIND_LIFT,(byte)0);
+            addNato("准星处降落",KIND_LIFT,(byte)1);
+            addNato("登机",KIND_LIFT,(byte)2);
+            addNato("下机",KIND_LIFT,(byte)3);
+            addNato("交还区域指挥",KIND_LIFT,(byte)4);
+            add("返回",KIND_BACK);
         } else if (layer == LAYER_WING_MARK) {
             Player me = Minecraft.getInstance().player;
             double px = me == null ? 0 : me.getX(), pz = me == null ? 0 : me.getZ();
@@ -856,7 +866,8 @@ public final class RadioWheelOverlay {
                 dcArmed = false;
             }
             case KIND_BACK -> {
-                if (layer == 6) resumeLayer = 5;
+                if(layer==LAYER_LIFT)resumeLayer=LAYER_WING;
+                else if (layer == 6) resumeLayer = 5;
                 else if (layer == 5) resumeLayer = patching ? LAYER_EDIT : 4;
                 else if (layer == LAYER_EDIT) resumeLayer = LAYER_MINE;
                 else if (layer == LAYER_MINE) resumeLayer = 0;
@@ -969,6 +980,14 @@ public final class RadioWheelOverlay {
             case KIND_EDIT_DEL -> {
                 RadarAddonNetwork.sendToServer(RadioNetActionPacket.unmark(radio, editCode));
                 resumeLayer = 0;
+            }
+            case KIND_LIFT_MENU -> resumeLayer=LAYER_LIFT;
+            case KIND_LIFT -> {
+                int action=natoByteAt(hover);
+                Vec3 at=action==1?aimFar(mc):Vec3.ZERO;
+                if(at!=null)RadioNetChannel.sendToServer(RadioNetOpPacket.lift(action,at.x,at.z));
+                else if(player!=null)player.displayClientMessage(net.minecraft.network.chat.Component.literal("请瞄准地面，或在地图指定降落点"),true);
+                resumeLayer=0;
             }
             case KIND_WING_TYPE -> {
                 Vec3 at = player == null ? null : AirSupportWheel.summonPoint(aimFar(mc), player.position());
@@ -1121,7 +1140,7 @@ public final class RadioWheelOverlay {
             if (k == KIND_NATO_AFF || k == KIND_NATO_CAT || k == KIND_NATO_FN
                     || k == KIND_MILU_KIND || k == KIND_MILU_AMMO
                     || k == KIND_MILU_VOLLEY || k == KIND_MILU_SCATTER
-                    || k == KIND_MILU_GRIEF || k == KIND_WING_TYPE || k == KIND_WING_MARK
+                    || k == KIND_MILU_GRIEF || k == KIND_WING_TYPE || k == KIND_WING_MARK || k == KIND_LIFT
                     || k == KIND_QUICK || k == KIND_MINE_PICK || k == KIND_EDIT_AFF) n++;
         }
         if (n >= 0 && n < natoBytes.size()) return natoBytes.get(n);
