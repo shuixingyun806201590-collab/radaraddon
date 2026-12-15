@@ -41,7 +41,7 @@ public final class HeliRotorClientHooks {
     public static void onTick(HeliRotorBlockEntity be, Level level, BlockPos pos) {
         if (be == null || level == null || !level.isClientSide) return;
         if (!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
-        if (be.getThrottle() > 0.02f || be.spinRatio() > 0.03f) {
+        if (be.spinRatio() > 0.001f) {
             HeliRotorClientSounds.ensurePlaying(be);
         }
         if (be.spinRatio() > 0.2f && !be.kind().isTail() && level.getGameTime() % 3 == 0) {

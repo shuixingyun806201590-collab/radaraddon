@@ -27,7 +27,7 @@ public final class HeliRotorClientSounds {
     /** Called from client BE tick when throttle/rpm active. */
     public static void ensurePlaying(HeliRotorBlockEntity be) {
         if (be == null || be.getLevel() == null || !be.getLevel().isClientSide) return;
-        if (be.getThrottle() > 0.02f || be.spinRatio() > 0.03f) {
+        if (be.spinRatio() > 0.001f) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.getSoundManager() == null) return;
 

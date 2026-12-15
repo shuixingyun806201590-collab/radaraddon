@@ -18,6 +18,24 @@ public final class CraftClient {
             || com.yourname.radaraddon.client.eo.RackSeekerTile.controlling()
             || com.yourname.radaraddon.client.observer.ObserverController.active();
     }
+    private static boolean enginePressed;
+    static boolean engineContext(){
+        var mc=Minecraft.getInstance();
+        return state!=null && layout.getBoolean("propeller") && mc.screen==null && mc.isWindowActive()
+            && mc.player!=null && mc.player.getVehicle()!=null && mc.level==level && !observing();
+    }
+    public static boolean reservesEngineKey(net.minecraft.client.KeyMapping key){
+        return engineContext() && key.getKey().equals(CraftKeys.ENGINE.getKey());
+    }
+    // Only the physical press is an edge. OS key repeat must not restart the ramp.
+    @SubscribeEvent public static void engineKey(net.minecraftforge.client.event.InputEvent.Key e){
+        if(e.getAction()==org.lwjgl.glfw.GLFW.GLFW_PRESS && engineContext()
+                && CraftKeys.ENGINE.matches(e.getKey(),e.getScanCode()))enginePressed=true;
+    }
+    @SubscribeEvent public static void engineMouse(net.minecraftforge.client.event.InputEvent.MouseButton.Post e){
+        if(e.getAction()==org.lwjgl.glfw.GLFW.GLFW_PRESS && engineContext()
+                && CraftKeys.ENGINE.matchesMouse(e.getButton()))enginePressed=true;
+    }
     private static void swallow(net.minecraft.client.KeyMapping key){
         if(key.getKey().equals(CraftKeys.RUDDER_LEFT.getKey()) || key.getKey().equals(CraftKeys.RUDDER_RIGHT.getKey()))
             while(key.consumeClick()){}
@@ -151,10 +169,10 @@ public final class CraftClient {
             wheel=0;cameraBroken=false;FlightPhotoView.reset();
             aim.set(p.yaw(),p.pitch());aimReady=true;detached=false;view.set(p.yaw(),p.pitch());
         }
-        if(changed){ejectTicks=0;layout=new net.minecraft.nbt.CompoundTag(); FlightPanel.clearNavigation();}
+        if(changed){enginePressed=false;ejectTicks=0;layout=new net.minecraft.nbt.CompoundTag(); FlightPanel.clearNavigation();}
         boolean full=p.layout()!=null && p.layout().contains("parts");
         if(full)layout=p.layout();
-        else if(p.layout()!=null && layout.getBoolean("rotary"))layout.merge(p.layout());
+        else if(p.layout()!=null && layout.getBoolean("propeller"))layout.merge(p.layout());
         state=p.mode()==1 || p.mode()==2?p:null;
         level=mc.level;
         if(mc.screen instanceof FlightPanel screen){
@@ -184,7 +202,9 @@ public final class CraftClient {
                 || !(mc.player.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity))ejectTicks=0;
         else if(ejectTicks<EJECT_HOLD && ++ejectTicks==EJECT_HOLD)
             CraftNetwork.CHANNEL.sendToServer(new CraftSetting(state.token(),10,0));
-        int keys=0;
+        int keys=enginePressed && engineContext()?PropellerEngine.TOGGLE:0;
+        enginePressed=false;
+        while(CraftKeys.ENGINE.consumeClick()){}
         boolean panel=CraftKeys.PANEL.consumeClick(),toggle=CraftKeys.MODE.consumeClick(),
             levelKey=CraftKeys.LEVEL.consumeClick(),throttle=CraftKeys.THROTTLE.consumeClick();
         if(mc.screen==null && mc.isWindowActive() && panel)mc.setScreen(new FlightPanel());
