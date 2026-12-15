@@ -232,6 +232,14 @@ public final class RegionControl {
                 row.putInt("distance",(int)own.goal.distance(u.x(),u.z()));
             }
             row.putString("state",a==null?status:a.state());
+            if(u.type()==com.yourname.radaraddon.ai.coordination.Participant.HELI){
+                var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.air.hull(u.key()));
+                if(pilot!=null && pilot.transport())row.putString("name",owner.getScoreboardName()+" · CH-53");
+                if(a!=null && pilot!=null && pilot.waypoint()!=null){
+                    var next=pilot.waypoint();
+                    row.putDouble("legX",next.x);row.putDouble("legZ",next.z);row.putInt("eta",pilot.eta());
+                }
+            }
             rows.add(row);
             if(rows.size()>=96)break;
         }

@@ -87,7 +87,10 @@ public final class DhGroundObjectClient {
             clearData();
             sessionEpoch = epoch;
         }
-        store(chunk, true);
+        // Revision zero is a transient roof/road surface, never a replacement for full data.
+        if (chunk.revision == 0) {
+            if (store(chunk, false)) previews++;
+        } else store(chunk, true);
     }
 
     /** Main-thread handoff from a read-only DH worker. Independent source revisions never supersede server truth. */
@@ -101,7 +104,9 @@ public final class DhGroundObjectClient {
     /** Observed retained data or actual external draw proof; this never treats a DH repository hit as drawn geometry. */
     public static boolean hasObserved(int chunkX, int chunkZ) {
         long key = DhGroundObjectChunk.key(chunkX, chunkZ);
-        if (CACHE.containsKey(key) || externallyOwned(chunkX, chunkZ) || FINE_REJECTED.contains(key)) return true;
+        if (externallyOwned(chunkX, chunkZ) || FINE_REJECTED.contains(key)) return true;
+        DhGroundObjectChunk local = CACHE.get(key);
+        if (local != null) return local.revision > 0;
         if (!DhGroundObjectCoarse.contains(chunkX, chunkZ)) return false;
         if (DhGroundObjectCoarse.authoritative(chunkX, chunkZ)) return true; // the authoritative replay owns refinement
         // A DH-only session must import full detail again when a formerly distant retained LOD approaches the camera.
@@ -110,17 +115,23 @@ public final class DhGroundObjectClient {
 
     private static final Long2ObjectLinkedOpenHashMap<DhGroundObjectChunk> AIR = new Long2ObjectLinkedOpenHashMap<>();
     private static boolean airActive, airReady;
+    private static long previews;
+    static String flightStatus() {
+        return "surfaces=" + previews + " queue=" + AIR.size() + " " + DhGroundObjectDhSource.status()
+                + DhGroundObjectAirBridge.status();
+    }
 
     private static void airTick(boolean on, Vec3 position) {
-        airReady = DhGroundObjectAirBridge.tick(world, world == null ? 0 : world.getMinBuildHeight(), position.x, position.z);
+        boolean limited = DhGroundUploadPacer.limitedDh(DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian());
+        airReady = DhGroundObjectAirBridge.tick(world, world == null ? 0 : world.getMinBuildHeight(), position.x, position.z, limited);
         if (airActive && !on) {
             AIR.clear();
             DhGroundObjectAirBridge.clear();
         }
         airActive = on;
         if (!airReady || !on) return;
-        long until = System.nanoTime() + 650_000;
-        for (int n = 0; n < 3 && !AIR.isEmpty() && System.nanoTime() < until; n++) {
+        long until = System.nanoTime() + (limited ? 200_000L : 600_000L);
+        for (int n = 0; n < (limited ? 1 : 4) && !AIR.isEmpty() && System.nanoTime() < until; n++) {
             DhGroundObjectChunk chunk = AIR.get(AIR.firstLongKey());
             if (!DhGroundObjectMaterials.prepare(new DhGroundObjectChunk[]{chunk})) break;
             AIR.removeFirst();
@@ -140,8 +151,8 @@ public final class DhGroundObjectClient {
                 || (oldAuthority == authoritative && old.revision >= chunk.revision))) { stale++; return false; }
         // Retain real coarse geometry BEFORE any near-detail eviction. The lower-detail ring has its own bounded memory.
         boolean coarseAccepted = DhGroundObjectCoarse.accept(chunk, authoritative, camera);
-        // Only server snapshots, never our read-only DH import. Fine objects may already be hidden by DH.
-        if (authoritative && airReady && chunk.minY == world.getMinBuildHeight() && chunk.maxY - chunk.minY < 4096) {
+        // Only server snapshots and zero-revision previews, never our read-only DH import. Fine objects may already be hidden by DH.
+        if ((authoritative || chunk.revision == 0) && airReady && chunk.minY == world.getMinBuildHeight() && chunk.maxY - chunk.minY < 4096) {
             AIR.put(chunk.key(), chunk);
             if (AIR.size() > 48) AIR.removeFirst();
         }
@@ -701,7 +712,7 @@ public final class DhGroundObjectClient {
     }
 
     private static void clearData() {
-        AIR.clear(); DhGroundObjectAirBridge.clear();
+        AIR.clear(); previews = 0; DhGroundObjectAirBridge.clear();
         lastPrune=null;
         synchronized (GATE) {
             generation++;

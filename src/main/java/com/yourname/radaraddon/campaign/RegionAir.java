@@ -63,10 +63,15 @@ final class RegionAir {
             int kind=s.driver==2?Participant.HELI:s.driver==1?Participant.FIGHTER:Participant.BOMBER;
             String key="R"+s.id;
             borrowed.put(key,g); flights.put(key,s);
-            sink.accept(new Participant(key,s.owner,-1,kind,at.x,at.z,1,g.canStrike() && l.getGameTime()<s.untilTick,true));
+            sink.accept(new Participant(key,s.owner,-1,kind,at.x,at.z,1,g.canStrike() && l.getGameTime()<s.untilTick-("ch53-lift".equals(s.blueprint)?600:0),true));
         }
     }
 
+    long hull(String key){
+        if(flights.containsKey(key))return flights.get(key).shipId;
+        CampaignUnit unit=nativeFlights.get(key);
+        return unit!=null?unit.shipId:0;
+    }
     boolean allowed(String key,String team,int iff) {
         AirSupportSortie s=flights.get(key);
         return s==null || iff>0 && s.iff==iff && (s.team==null || s.team.isBlank() || s.team.equals(team));

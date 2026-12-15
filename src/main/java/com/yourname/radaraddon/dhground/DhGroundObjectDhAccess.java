@@ -94,68 +94,87 @@ public final class DhGroundObjectDhAccess {
     }
 
     /** A non-empty complete 16x16 array is required: missing DH columns must never become empty coverage. */
-    @SuppressWarnings("unchecked")
     public DhGroundObjectChunk read(DhGroundObjectDhContext context, int cx, int cz, long revision) throws Exception {
         if (context == null || context.access() != this) return null;
         Object cache = createCache.invoke(context.repository());
         if (cache == null) return null;
+        try { return readCached(context, cx, cz, revision, cache); }
+        finally { clearCache.invoke(cache); }
+    }
+
+    /** Cache belongs to this worker batch only. Adjacent reads can reuse the same DH section. */
+    public List<DhGroundObjectChunk> readBatch(DhGroundObjectDhContext context, List<Long> keys, long revision) throws Exception {
+        if (context == null || context.access() != this || keys.isEmpty()) return List.of();
+        Object cache = createCache.invoke(context.repository());
+        if (cache == null) return List.of();
         try {
-            Object result = readChunk.invoke(context.repository(), context.wrapper(), cx, cz, cache);
-            if (result == null || !success.getBoolean(result)) return null;
-            Object data = payload.get(result);
-            if (data == null || !data.getClass().isArray() || Array.getLength(data) != 16) return null;
-            List<DhGroundObjectColumnData>[] columns = (List<DhGroundObjectColumnData>[]) new List<?>[256];
-            int[] grass = new int[16], foliage = new int[16], water = new int[16];
-            byte[] grassKinds = new byte[16], foliageKinds = new byte[16];
-            Arrays.fill(grass, MapColor.GRASS.col); Arrays.fill(foliage, FoliageColor.getDefaultColor()); Arrays.fill(water, MapColor.WATER.col);
-            Arrays.fill(grassKinds, (byte) DhGroundObjectMaterial.GRASS); Arrays.fill(foliageKinds, (byte) DhGroundObjectMaterial.FOLIAGE);
-            for (int x = 0; x < 16; x++) {
-                Object row = Array.get(data, x);
-                if (row == null || !row.getClass().isArray() || Array.getLength(row) != 16) return null;
-                for (int z = 0; z < 16; z++) {
-                    Object column = Array.get(row, z);
-                    if (column == null || !column.getClass().isArray()) return null;
-                    int count = Array.getLength(column);
-                    if (count == 0 || count > Math.min(4096, context.maxY() - context.minY() + 2)) return null;
-                    List<DhGroundObjectColumnData> points = new ArrayList<>(count);
-                    Biome tint = null; int tintY = Integer.MIN_VALUE;
-                    for (int i = 0; i < count; i++) {
-                        Object point = Array.get(column, i);
-                        if (point == null || detail.getByte(point) != 0) return null;
-                        // Official 3.2.0-b / 3.4.0 implementation already adds level.getMinHeight().
-                        // API point Y is absolute; adding minY again corrupts negative-Y worlds.
-                        int lo = bottom.getInt(point), hi = top.getInt(point);
-                        if (lo < context.minY() || hi > context.maxY() || lo >= hi) return null;
-                        Object blockWrapper = state.get(point);
-                        if (blockWrapper == null || !(unwrap.invoke(blockWrapper) instanceof BlockState blockState)) return null;
-                        int skyLight = sky.getInt(point), blockLight = block.getInt(point);
-                        if (skyLight < 0 || skyLight > 15 || blockLight < 0 || blockLight > 15) return null;
-                        points.add(new DhGroundObjectColumnData(lo, hi, blockState, skyLight, blockLight));
-                        if ((x & 3) == 2 && (z & 3) == 2 && !blockState.isAir() && hi >= tintY) {
-                            Object biomeWrapper = biome.get(point);
-                            Object value = biomeWrapper == null ? null : unwrap.invoke(biomeWrapper);
-                            if (value instanceof Holder<?> holder) value = holder.value();
-                            if (value instanceof Biome b) { tint = b; tintY = hi; }
-                        }
-                    }
-                    points.sort(Comparator.comparingInt(DhGroundObjectColumnData::bottom));
-                    int previous = context.minY();
-                    for (DhGroundObjectColumnData run : points) {
-                        // A hole inside a returned column is unknown, not implicit air. Sky above its highest run is known.
-                        if (run.bottom() != previous) return null;
-                        previous = run.top();
-                    }
-                    columns[x * 16 + z] = points;
-                    if ((x & 3) == 2 && (z & 3) == 2 && tint != null) {
-                        int index = (x >> 2) * 4 + (z >> 2);
-                        DhGroundObjectBiomeTint captured = DhGroundObjectBiomeTint.capture(tint, cx * 16.0 + x, cz * 16.0 + z);
-                        grass[index] = captured.grass(); foliage[index] = captured.foliage(); water[index] = captured.water();
-                        grassKinds[index] = (byte) captured.grassKind(); foliageKinds[index] = (byte) captured.foliageKind();
+            List<DhGroundObjectChunk> complete = new ArrayList<>(keys.size());
+            for (long key : keys) {
+                if (Thread.currentThread().isInterrupted()) break;
+                var chunk = readCached(context, DhGroundObjectChunk.x(key), DhGroundObjectChunk.z(key), revision, cache);
+                if (chunk != null) complete.add(chunk);
+            }
+            return List.copyOf(complete);
+        } finally { clearCache.invoke(cache); }
+    }
+
+    @SuppressWarnings("unchecked")
+    private DhGroundObjectChunk readCached(DhGroundObjectDhContext context, int cx, int cz, long revision, Object cache) throws Exception {
+        Object result = readChunk.invoke(context.repository(), context.wrapper(), cx, cz, cache);
+        if (result == null || !success.getBoolean(result)) return null;
+        Object data = payload.get(result);
+        if (data == null || !data.getClass().isArray() || Array.getLength(data) != 16) return null;
+        List<DhGroundObjectColumnData>[] columns = (List<DhGroundObjectColumnData>[]) new List<?>[256];
+        int[] grass = new int[16], foliage = new int[16], water = new int[16];
+        byte[] grassKinds = new byte[16], foliageKinds = new byte[16];
+        Arrays.fill(grass, MapColor.GRASS.col); Arrays.fill(foliage, FoliageColor.getDefaultColor()); Arrays.fill(water, MapColor.WATER.col);
+        Arrays.fill(grassKinds, (byte) DhGroundObjectMaterial.GRASS); Arrays.fill(foliageKinds, (byte) DhGroundObjectMaterial.FOLIAGE);
+        for (int x = 0; x < 16; x++) {
+            Object row = Array.get(data, x);
+            if (row == null || !row.getClass().isArray() || Array.getLength(row) != 16) return null;
+            for (int z = 0; z < 16; z++) {
+                Object column = Array.get(row, z);
+                if (column == null || !column.getClass().isArray()) return null;
+                int count = Array.getLength(column);
+                if (count == 0 || count > Math.min(4096, context.maxY() - context.minY() + 2)) return null;
+                List<DhGroundObjectColumnData> points = new ArrayList<>(count);
+                Biome tint = null; int tintY = Integer.MIN_VALUE;
+                for (int i = 0; i < count; i++) {
+                    Object point = Array.get(column, i);
+                    if (point == null || detail.getByte(point) != 0) return null;
+                    // Official 3.2.0-b / 3.4.0 implementation already adds level.getMinHeight().
+                    // API point Y is absolute; adding minY again corrupts negative-Y worlds.
+                    int lo = bottom.getInt(point), hi = top.getInt(point);
+                    if (lo < context.minY() || hi > context.maxY() || lo >= hi) return null;
+                    Object blockWrapper = state.get(point);
+                    if (blockWrapper == null || !(unwrap.invoke(blockWrapper) instanceof BlockState blockState)) return null;
+                    int skyLight = sky.getInt(point), blockLight = block.getInt(point);
+                    if (skyLight < 0 || skyLight > 15 || blockLight < 0 || blockLight > 15) return null;
+                    points.add(new DhGroundObjectColumnData(lo, hi, blockState, skyLight, blockLight));
+                    if ((x & 3) == 2 && (z & 3) == 2 && !blockState.isAir() && hi >= tintY) {
+                        Object biomeWrapper = biome.get(point);
+                        Object value = biomeWrapper == null ? null : unwrap.invoke(biomeWrapper);
+                        if (value instanceof Holder<?> holder) value = holder.value();
+                        if (value instanceof Biome b) { tint = b; tintY = hi; }
                     }
                 }
+                points.sort(Comparator.comparingInt(DhGroundObjectColumnData::bottom));
+                int previous = context.minY();
+                for (DhGroundObjectColumnData run : points) {
+                    // A hole inside a returned column is unknown, not implicit air. Sky above its highest run is known.
+                    if (run.bottom() != previous) return null;
+                    previous = run.top();
+                }
+                columns[x * 16 + z] = points;
+                if ((x & 3) == 2 && (z & 3) == 2 && tint != null) {
+                    int index = (x >> 2) * 4 + (z >> 2);
+                    DhGroundObjectBiomeTint captured = DhGroundObjectBiomeTint.capture(tint, cx * 16.0 + x, cz * 16.0 + z);
+                    grass[index] = captured.grass(); foliage[index] = captured.foliage(); water[index] = captured.water();
+                    grassKinds[index] = (byte) captured.grassKind(); foliageKinds[index] = (byte) captured.foliageKind();
+                }
             }
-            return DhGroundObjectCapture.fromColumns(cx, cz, context.minY(), context.maxY(), revision,
-                    columns, grass, foliage, water, context.skyLight(), grassKinds, foliageKinds);
-        } finally { clearCache.invoke(cache); }
+        }
+        return DhGroundObjectRunReader.read(cx, cz, context.minY(), context.maxY(), revision,
+                columns, grass, foliage, water, context.skyLight(), grassKinds, foliageKinds);
     }
 }

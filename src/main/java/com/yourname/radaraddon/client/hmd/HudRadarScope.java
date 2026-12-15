@@ -126,6 +126,10 @@ public final class HudRadarScope {
 
     /** 右下角大 B-scope。先调用可让 IAS/ALT/SMS 让位。 */
     public static HudRadarLayout place(int sw, int sh, boolean showButtons) {
+        return place(sw, sh, showButtons, false);
+    }
+
+    static HudRadarLayout place(int sw, int sh, boolean showButtons, boolean compact) {
         HudRadarLayout L = new HudRadarLayout();
         HudLayoutPrefs.Data p = HudLayoutPrefs.get();
         int maxW = Math.max(HudLayoutPrefs.MIN_RADAR_W, Math.min(HudLayoutPrefs.MAX_RADAR_W, sw - 8));
@@ -134,6 +138,10 @@ public final class HudRadarScope {
         int defH = Mth.clamp((int) (sh * 0.38f), 150, Math.min(200, maxH));
         L.w = p.radarW > 0 ? Mth.clamp(p.radarW, HudLayoutPrefs.MIN_RADAR_W, maxW) : defW;
         L.h = p.radarH > 0 ? Mth.clamp(p.radarH, HudLayoutPrefs.MIN_RADAR_H, maxH) : defH;
+        if (compact && !p.radarPlaced && p.radarW <= 0 && p.radarH <= 0) {
+            L.w = Mth.clamp(sw / 5, 120, 176);
+            L.h = Mth.clamp(sh * 29 / 100, 116, 156);
+        }
         if (p.radarPlaced) {
             L.x = Mth.clamp(p.radarX, 0, Math.max(0, sw - L.w));
             L.y = Mth.clamp(p.radarY, 0, Math.max(0, sh - L.h));
@@ -147,9 +155,9 @@ public final class HudRadarScope {
             L.y = Mth.clamp(HudLayoutPrefs.posY(HudLayoutPrefs.Piece.WSOSLAVE), 0, Math.max(0, sh - L.h));
         }
         L.gx = L.x + 22;
-        L.gy = L.y + 56;
+        L.gy = L.y + (compact ? 40 : 56);
         L.gw = Math.max(24, L.w - 28);
-        L.gh = Math.max(24, showButtons ? L.h - 90 : L.h - 62);
+        L.gh = Math.max(24, showButtons ? L.h - 90 : L.h - (compact ? 46 : 62));
         last = L;
         return L;
     }
@@ -272,19 +280,13 @@ public final class HudRadarScope {
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();
         boolean bars = showButtons && chrome != 0;
-        HudRadarLayout L = place(sw, sh, bars);
+        HudRadarLayout L = place(sw, sh, bars, !detailed);
 
-        int bg = HmdSymbology.withAlpha(0xFF030806, Math.min(0.78f, alpha));
+        int bg = HmdSymbology.withAlpha(0xFF03161A, Math.min(detailed ? 0.78f : 0.58f, alpha));
         g.fill(L.x, L.y, L.x + L.w, L.y + L.h, bg);
         int frame = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.9f);
-        HmdSymbology.hLine(g, L.x, L.x + L.w - 1, L.y, frame);
-        HmdSymbology.hLine(g, L.x, L.x + L.w - 1, L.y + 1, frame);
-        HmdSymbology.hLine(g, L.x, L.x + L.w - 1, L.y + L.h - 1, frame);
-        HmdSymbology.hLine(g, L.x, L.x + L.w - 1, L.y + L.h - 2, frame);
-        HmdSymbology.vLine(g, L.x, L.y, L.y + L.h - 1, frame);
-        HmdSymbology.vLine(g, L.x + 1, L.y, L.y + L.h - 1, frame);
-        HmdSymbology.vLine(g, L.x + L.w - 1, L.y, L.y + L.h - 1, frame);
-        HmdSymbology.vLine(g, L.x + L.w - 2, L.y, L.y + L.h - 1, frame);
+        HmdSymbology.corners(g, L.x, L.y, L.w, L.h, 9, frame);
+        g.fill(L.x + 5, L.y + 13, L.x + L.w - 5, L.y + 14, frame & 0x55ffffff);
 
         int profileId = AirborneContactView.profileId(feed);
         double rangeExtent = AirborneContactView.rangeExtent(feed);
@@ -330,11 +332,13 @@ public final class HudRadarScope {
         L.hits.add(new HudRadarHit("HDR_RNG", L.x + L.w - 10 - font.width(rightHdr), L.y + 14, L.x + L.w - 2, L.y + 26, 0));
 
         // A dedicated row keeps filters clear of mode, range, scan ticks and the bottom controls.
-        int filterWidth = Math.min((L.w - 14) / 2, Math.max(font.width("全部类型"), font.width("全部尺寸")) + 8);
-        addBtn(g, font, L, L.x + 6, L.y + 29, filterWidth, HudTargetFilter.domainLabel(),
-                "FILTER_DOMAIN", HudTargetFilter.domain() != 0, mx, my, alpha);
-        addBtn(g, font, L, L.x + 8 + filterWidth, L.y + 29, filterWidth, HudTargetFilter.sizeLabel(),
-                "FILTER_SIZE", HudTargetFilter.size() != 0, mx, my, alpha);
+        if (detailed) {
+            int filterWidth = Math.min((L.w - 14) / 2, Math.max(font.width("全部类型"), font.width("全部尺寸")) + 8);
+            addBtn(g, font, L, L.x + 6, L.y + 29, filterWidth, HudTargetFilter.domainLabel(),
+                    "FILTER_DOMAIN", HudTargetFilter.domain() != 0, mx, my, alpha);
+            addBtn(g, font, L, L.x + 8 + filterWidth, L.y + 29, filterWidth, HudTargetFilter.sizeLabel(),
+                    "FILTER_SIZE", HudTargetFilter.size() != 0, mx, my, alpha);
+        }
 
         int muted = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.45f);
         HmdSymbology.text(g, font, "-" + azHalf + "°", L.gx, L.gy - 9, muted);
@@ -757,7 +761,7 @@ public final class HudRadarScope {
         if (!feed.powered) return AirborneHudText.text("radar_off");
         if (feed.scan == null || !feed.scan.rfReady)
             return AirborneHudText.text(feed.mode == AirborneRadarBlockEntity.AirborneMode.HMS ? "hms_no_rf" : "no_antenna");
-        return AirborneHudText.text("details_hint");
+        return HudTargetFilter.domainLabel() + " / " + HudTargetFilter.sizeLabel();
     }
 
     private static void drawResizeGrips(GuiGraphics g, HudRadarLayout L, int mx, int my, float alpha) {
