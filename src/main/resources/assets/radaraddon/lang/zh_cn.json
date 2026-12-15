@@ -2907,6 +2907,7 @@
   "radaraddon.slide_rail.stop_off": "挡车器关：结构冲出这一端会变回船",
   "block.radaraddon.airc_pump": "舱底泵",
   "block.radaraddon.airc_pump.tip": "由机械动力传动杆驱动：把与它相邻的船舱里的水抽出船外，转得越快抽得越快",
+  "key.radaraddon.limb_studio": "机械肢座位 · 步态与分工",
   "block.radaraddon.limb_base": "机械肢基座",
   "block.radaraddon.limb_joint": "机械肢关节",
   "message.radaraddon.limb_base.assembled": "机械肢已组装：%s 个关节。顶面红石向上弯，后面或底面红石向下弯，左 / 右面红石向那边偏。再空手右键伸直并拆回",

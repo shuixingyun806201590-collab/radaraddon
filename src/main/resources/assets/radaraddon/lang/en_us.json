@@ -2845,6 +2845,7 @@
   "radaraddon.slide_rail.stop_off": "Buffer off: a carriage running off this end becomes a ship again",
   "block.radaraddon.airc_pump": "Bilge Pump",
   "block.radaraddon.airc_pump.tip": "Driven by a Create shaft: pumps the water out of the ship compartments it touches, faster the faster it turns",
+  "key.radaraddon.limb_studio": "Limb seat - gait and crew",
   "block.radaraddon.limb_base": "Limb Base",
   "block.radaraddon.limb_joint": "Limb Joint",
   "message.radaraddon.limb_base.assembled": "Limb assembled: %s joints. Redstone on the top bends them up, on the back or bottom down; on the left / right turns them sideways. Right click with an empty hand again to straighten and put it back",

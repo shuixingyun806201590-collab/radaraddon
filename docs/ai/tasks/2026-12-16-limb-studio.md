@@ -3,7 +3,8 @@
 [用户设计](https://chatgpt.com/space/page_7e13e208bdf08191bb503a7d69c565ff)
 验收涉及连按与移动、铰链限位、坡面转向、缺腿与补步、多人权限及交接、步态编辑与模拟、预设与蓝图。
 ## 操作
-在控制台选择步态 / 分工，或乘坐驾驶座及车长座按 G。滚轮缩放，拖背景旋转，点击关节后拖动，数字选择八个循环关键帧。调整后可暂停、半速、复位和拖时间轴。步态库在游戏目录 radar-gaits，另一客户端放入 .gait 后点下一份载入，复核草稿再应用。R 短按指定落脚点，长按和滚轮调脚。独立 limb_drive 协议 16。
+控制台点步态 / 分工，驾驶座和车长座默认 F9，可改键。选择腿、只看这条腿，拖脚掌调整外展和抬脚，Shift 横拖调前后，拖腿段绕关节弯曲，Shift 微调。复制到指定腿或全部，可保留各腿节奏。整机页调全局。试走、撤销、个人库与分工保留。R 指定落点，长按配滚轮摆腿。limb_drive 17，旧 .gait 和旧设计可读，新版设计需新版双端。
+
 ## 检查
 javac -encoding UTF-8 -d build/studio-test -sourcepath src/main/java tools/ai/limb/StudioTest.java
 java -ea -cp build/studio-test StudioTest
@@ -12,3 +13,6 @@ java -ea -cp build/studio-test StudioTest
 ## 2026-12-16 交付
 功能 d0c4e9c99，f26c074b2e52 已推并登记。通知城市、区块引擎和电台会话。电台 564ceceba498 与直升机 dbc4ada23e61 均包含此提交。海猴最终核对 2BF9AB81，161 个机械肢相关类与本次重混淆、封存成品逐字节一致，队列无遗漏。原始版本 7D6467CD 见 D:/CodexBuilds/releases/radio-formation-20261216-564ceceba498/。未同步专服。
 StudioTest、check_motion、check_slopes、check_banks、check_brakes 和 192 组 MovingPoseTest 通过。四足反向横坡 18 的重叠指标仍见 0.0052。StudioTest 简化失腿场地 100 刻前进 2.57 格，未替代实机测试。仓库 workspace.py check 存在交接、索引与旧经验篇幅超限及历史链接失效，未做跨模块归档。
+
+## 单腿直操复测
+StudioTest 复核旧版迁移、畸形值、独立复制、四节转三节、落点参与规划以及八种场景。实机待测 F9 与改键、缩放和遮挡、VS 大坐标模型与关节对齐、着色器、控制站与 VMod 重载。仅取已载入机身方块模型，最大预览范围 49×25×49、1536 个机身方块、1024 个腿段方块。动态 BE 特效和未同步的段不复刻，缺段显示骨架。无额外加载票。
