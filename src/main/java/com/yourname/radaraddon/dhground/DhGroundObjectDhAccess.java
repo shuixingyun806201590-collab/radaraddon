@@ -81,7 +81,12 @@ public final class DhGroundObjectDhAccess {
                 if (wrapper == null) continue;
                 Object wrapped = unwrap.invoke(wrapper);
                 if (wrapped != expectedWorld && (alternateWorld == null || wrapped != alternateWorld)) continue;
-                if (((Number) minHeight.invoke(wrapper)).intValue() != minY || ((Number) maxHeight.invoke(wrapper)).intValue() != maxY) continue;
+                // Forge DH 2.4.5-b delegates getMaxHeight() to Level.getHeight() (384 in the
+                // overworld). Other wrappers supply the exclusive Y bound (320). The live
+                // Level's bounds stay authoritative and API datapoint coordinates are absolute.
+                int reported = ((Number) maxHeight.invoke(wrapper)).intValue();
+                if (((Number) minHeight.invoke(wrapper)).intValue() != minY
+                        || (reported != maxY && reported != maxY - minY)) continue;
                 DhGroundObjectDhContext found = new DhGroundObjectDhContext(this, repository, wrapper, expectedWorld,
                         minY, maxY, Boolean.TRUE.equals(hasSky.invoke(wrapper)));
                 if (wrapped == expectedWorld) return found;
