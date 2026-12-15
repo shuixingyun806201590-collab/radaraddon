@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex [直升机六阶段](docs/ai/tasks/2026-12-15-heli.md) 271727a5b，ai/tac、区域调度、运输、电台及测试。
+- Codex [直升机六阶段](docs/ai/tasks/2026-12-15-heli.md) 3dce94caa 已安装海猴 3A207896，含 fe4ebcaca，radionet=9，编队与运输实机待验。
 - Codex [DH 空中地景](docs/ai/tasks/2026-12-15-dh-column.md) radar-motion，空中城区二期，dhground 采集、DH 导入和覆盖、far_mesh、测试及海猴相关配置。
 - Codex 极简头盔 HUD C，client/hmd、CraftFlightHud，仅客户端显示。
 - Codex 机械腿跑跳、落地和触手自动攻击，limb 与语言。
