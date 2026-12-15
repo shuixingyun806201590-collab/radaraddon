@@ -38,3 +38,7 @@ LimbCoreWalker 原来只记录丢腿，修复未重置。修复脚应从 READY �
 
 ## 2026-12-15 跑跳与自动攻击
 - [任务](../../docs/ai/tasks/2026-12-15-bound.md)。跑动时短暂支撑窗口与地面推力不足会叠加。CoreSim 必须与 VsFootInducer 一起计入 launchForce，用单 tick 输入测 rise。SiegeSoldier 不实现 Enemy，按具体阵营子类识别。
+
+## 机械肢存档与 VMod 复制
+
+先用 tools/ai/limb/check_limb_schematic.py 核对 LimbParts 与 entityData。复制后以锚点和相对偏移校验归属，避免按旧 UUID 接管原机。见[缺段样本与回归](../../docs/ai/tasks/2026-12-15-limb-save.md)。
