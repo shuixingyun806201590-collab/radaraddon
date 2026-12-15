@@ -313,7 +313,7 @@ public class CoreSim {
 					for (int i = 0; i < n; i++) System.out.printf(java.util.Locale.ROOT, "NAN leg %d mode %d f %s anchor %s normal %s%n", i, plan.mode[i], java.util.Arrays.toString(forces[i]), java.util.Arrays.toString(plan.anchor[i]), tg.normal == null ? "-" : java.util.Arrays.toString(tg.normal[i]));
 				}
 			}
-			double[] F = {0, -mass * G, 0}, tau = {0, 0, 0};
+			double[] F = {0, hull.launchForce - mass * G, 0}, tau = {0, 0, 0};
 			for (int i = 0; i < n; i++) {
 				double[] at = hull.lastAt[i];
 				if (at == null || forces[i][1] == 0 && forces[i][0] == 0 && forces[i][2] == 0) continue;

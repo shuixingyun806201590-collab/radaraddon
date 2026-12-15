@@ -103,6 +103,10 @@ public final class MarchPath {
     }
     public void reset(long now){progress=now;best=Double.MAX_VALUE;prior=null;}
     public void waitForLoad(long now){progress=now;}
+    /** Keep the final assignment through small position changes around the transit boundary. */
+    public static boolean directApproach(double distance,boolean loaded,boolean alreadyDirect) {
+        return loaded && distance <= (alreadyDirect ? 68 : 56);
+    }
     public boolean stalled(long now){return now-progress>400;}
     public RegionGoal leg(double x,double z,long now) {return leg(x,z,now,false);}
     public RegionGoal driveLeg(double x,double z,long now) {return leg(x,z,now,true);}
