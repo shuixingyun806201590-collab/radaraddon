@@ -9,6 +9,8 @@
 - 协议、依赖、构建标识从源码/实际 jar 查；可用 `python tools/ai/workspace.py context`。不要复制历史“当前版本”。
 
 ## 分工与交接
+- 多会话开工先读 [合线交接](docs/ai/MERGE-QUEUE.md)，在实际工作树执行 `python D:/5/tools/ai/merge_queue.py check`。已读也要刷新清单。
+- 每次推送可交付游戏改动后，用同一脚本 `add <功能提交> "主题"`，更新交接并主动通知相关会话。构建前查 HEAD，覆盖前查成品与当前安装包，漏项先核对并合线，不得静默遗弃。只推送或只通知不算合线。
 - 用户定方向；分工按 [Agent 分工](docs/ai/AGENTS-ROSTER.md)。卡头写死执行者与审查者，不是你或做不到准入就不接；不自动派发。
 - 写任务卡/策划卡前先搜 [技术卡索引](工作经验/tech/INDEX.md)，命中就打开读不变量与无效试法。
 - 推送到 GitHub 才算交付；验收项不许删改；审查按 [审查规范](docs/ai/REVIEW.md)。只从 `integrate-*` 部署（Grok 4.6）。

@@ -66,7 +66,7 @@
 - 红外/AI/乘员→[排错](lessons/ir-ai-vehicle-capture.md)
 - `固定VS CAPT后打不中 擦过绕圈 目标点随弹偏移 离架MEMORY 无引擎热 旧船位 AamOrient反号 挂架锁太阳 2度60tick太阳延迟`→[红外发射接续](lessons/ir-rack-flight-handoff.md)
 - `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射`→[部署](lessons/ds-workbench-deployment.md)；V2未放行
-- `jh17/直升机/串台/战区机拉开距离`→[瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)/[集结、接送与机降](lessons/heli-flight.md)/[逼近](lessons/aggr1.md)
+- `jh17/直升机/串台/战区机拉开距离`→[瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)/[集结、RTS 自动接送与机降](lessons/heli-flight.md)/[逼近](lessons/aggr1.md)
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered`→[适配](lessons/munition-adapter-audit.md)
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何`→[寻的接触](lessons/munition-guidance-contact.md)
 - `spark 票普查 存档 genHeight 走栈 GPS 变速慢帧 近景光照`→[性能汇总](lessons/perf.md)；`Seat2 查水等块`→[眼部探测](lessons/seat-eye-fluid-stall.md)；`UNKNOWN票`→[PERF4](lessons/perf4-sync-chunk-loads.md)；`AI交界减速`→[票](lessons/ai-terrain-tickets.md)；`高速船 空气墙 light票`→[VSPEED-2](lessons/vs-overspeed-no-new-chunks.md)；`多船高速 TPS低MSPT低`→[2b](lessons/vs-many-fast-players.md)；`vsphys 重启掉静态船`→[vsphys](lessons/vsphys-static-ownership.md)；`多船同屏掉帧 剔面`→[SHIPFPS](lessons/shipfps-ship-face-culling.md)；`静态壳 传送朝向`→[静态壳](lessons/campaign-shell.md)；`Create 幽灵转速`→[传动](lessons/create-kinetics-guard.md)；待验
@@ -92,7 +92,7 @@
 [物理、渲染、步行机及运行维护](maintenance-index.md)（原条目与待验状态完整保留）。
 
 - [Terrain accessor SRG/refmap startup failure](lessons/2026-12-02-terrain-accessor-runtime.md)
-- [DH radius bounds and distinct vanilla ownership](lessons/dh-radius-bound.md)
+- [DH 半径与原版归属](lessons/dh-radius-bound.md) · [整页与接缝](lessons/dh-pages.md)
 - `飞行落地不加载 个人重连恢复 CHUNK-R1 未来圈互等`→[扩圈恢复](lessons/flight-radius-recovery-liveness.md)；策略已验，专服待验
 
 - `F15 控制学 seatblock 乘员漂移 高速弹射 换座 EscapeRide 弃机 CrashRide 通用固定翼 俯仰反向 油门超调 高速翻摆 隐式气动阻尼`→[实飞校准](lessons/f15-controlcraft-native-flight.md)

@@ -18,7 +18,14 @@ public final class LimbWorldCells implements LimbCells {
 
 	@Override
 	public int kind(int k, int a, int b) {
-		return LimbAssembler.cell(level, LimbAssembler.at(base, facing, k, a, b), facing);
+		BlockPos p = LimbAssembler.at(base, facing, k, a, b);
+        // CBC marks its tubes BLOCK. Only opt in during limb prism traversal,
+        // never during glue expansion or general Create movement.
+        if (level.isLoaded(p) && level.getBlockState(p).getBlock()
+                instanceof com.yourname.radaraddon.cannon.lance.LanceModuleBlock) {
+            return LimbChain.BLOCK;
+        }
+        return LimbAssembler.cell(level, p, facing);
 	}
 
 	@Override

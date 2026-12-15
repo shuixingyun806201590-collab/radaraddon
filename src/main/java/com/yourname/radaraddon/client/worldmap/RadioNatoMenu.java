@@ -325,7 +325,7 @@ public final class RadioNatoMenu {
         add("伞兵空投 ×" + com.yourname.radaraddon.radionet.AirdropCatalog.SEATS + " · "
                 + com.yourname.radaraddon.radionet.AirdropCatalog.cost(com.yourname.radaraddon.radionet.AirdropCatalog.SEATS) + "券", K_AIRDROP, 0);
             add(com.yourname.radaraddon.radionet.AirdropCatalog.ARMOR_LABEL, K_ARMOR_DROP, 0);
-        add("CH-53 · 来接我",K_LIFT,0);
+        add("CH-53 · 自动接我和步兵",K_LIFT,0);
         add("CH-53 · 在此降落",K_LIFT,1);
         add("CH-53 · 登机",K_LIFT,2);
         add("CH-53 · 下机",K_LIFT,3);
