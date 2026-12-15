@@ -1,0 +1,131 @@
+package com.yourname.radaraddon.dhground.client;
+
+import com.yourname.radaraddon.dhground.*;
+import java.util.*;
+import static org.lwjgl.glfw.GLFW.*;
+import static org.lwjgl.opengl.GL33C.*;
+
+/** Serial conversion -> actual FarMesh mesher -> GL upload -> top-down flat-colour pixel readback.
+ * No disk, server pacing, actual terrain generation, texture baking, scene shaders or game frame loop. */
+public class MeshBench {
+    static final int[] pixels = new int[256*256];
+    static int shader(int stage, String code) {
+        int shader=glCreateShader(stage);
+        glShaderSource(shader, "#version 330 core\n"+code);
+        glCompileShader(shader);
+        if(glGetShaderi(shader,GL_COMPILE_STATUS)==0)throw new AssertionError(glGetShaderInfoLog(shader));
+        return shader;
+    }
+    static boolean quick;
+    static long run(boolean fast) {
+        quick = fast;
+        long start=System.nanoTime();
+        var chunks=new DhGroundObjectChunk[16];
+        for(int i=0;i<16;i++) chunks[i]=RunBench.convert(fast,i>>2,i&3);
+        var built=DhGroundObjectMeshBuild.build(1,0,1,chunks,()->false);
+        try {
+            glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+            for(var part:built.parts){
+                glBufferData(GL_ARRAY_BUFFER,part.rendered.vertexBuffer(),GL_STREAM_DRAW);
+                glDrawArrays(GL_TRIANGLES,0,part.vertices);
+            }
+            glReadPixels(0,0,256,256,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+            if(glGetError()!=GL_NO_ERROR)throw new AssertionError("GL failure");
+        } finally {built.release();}
+        return System.nanoTime()-start;
+    }
+    // Explicitly compare all sides, lighting and ambient occlusion in addition to overhead pixels.
+    static final class Surface implements DhGroundObjectFaceSink {
+        int count;
+        final java.security.MessageDigest digest;
+        Surface() {
+            try { digest=java.security.MessageDigest.getInstance("SHA-256"); }
+            catch (java.security.NoSuchAlgorithmException e) {throw new AssertionError(e);}
+        }
+        public void quad(int a,int plane,int u0,int v0,int u1,int v1,int rgb,int kind) {throw new AssertionError();}
+        public void quadLit(int a,int p,int u0,int v0,int u1,int v1,int rgb,int k,int light,int ao) {
+            count++;
+            for (int n:new int[]{a,p,u0,v0,u1,v1,rgb,k,light,ao}) {
+                for(int i=0;i<32;i+=8) digest.update((byte)(n>>i));
+            }
+        }
+    }
+    static void verifyMesh() {
+        Random r=new Random(417);
+        int count=0;
+        for(int trial=0;trial<20;trial++){
+            DhGroundObjectChunk[] chunks=new DhGroundObjectChunk[16];
+            for(int idx=0;idx<16;idx++) {
+                if (r.nextInt(4)==0) continue;
+                int[] offsets=new int[257], colors=new int[1024];
+                short[] bottom=new short[1024],top=new short[1024];
+                byte[] kind=new byte[1024];
+                int n=0;
+                for(int col=0;col<256;col++){
+                    int y=trial%2==0 ? -8 : -64;
+                    int spans=r.nextInt(5);
+                    for(int i=0;i<spans;i++) {
+                        if(i!=0 && r.nextBoolean())y+=r.nextInt(6);
+                        bottom[n]=(short)y;
+                        y+=1+r.nextInt(9);
+                        top[n]=(short)y;
+                        colors[n]=r.nextInt(5)*0x202020;
+                        kind[n++]=(byte)(1+r.nextInt(5));
+                    }
+                    offsets[col+1]=n;
+                }
+                chunks[idx]=new DhGroundObjectChunk(idx/4,idx%4,-64,320,1,offsets,Arrays.copyOf(bottom,n),
+                        Arrays.copyOf(top,n),Arrays.copyOf(colors,n),Arrays.copyOf(kind,n));
+            }
+            Surface old=new Surface(), next=new Surface();
+            DhGroundObjectGeometryRef.build(chunks,()->false,old);
+            DhGroundObjectGeometry.build(chunks,()->false,next);
+            assert old.count>0 && next.count==old.count && Arrays.equals(old.digest.digest(),next.digest.digest());
+            count+=old.count;
+        }
+        System.out.println("PASS geometry, water, overhangs, missing chunks, AO: "+count+" quads");
+    }
+    public static void main(String[] args) {
+        verifyMesh();
+        RunBench.setup();
+        if(!glfwInit())throw new AssertionError("GLFW");
+        glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);
+        long window=glfwCreateWindow(256,256,"FarMesh readback",0,0);
+        if(window==0)throw new AssertionError("GL context");
+        glfwMakeContextCurrent(window);
+        org.lwjgl.opengl.GL.createCapabilities();
+        try {
+            int program=glCreateProgram();
+            glAttachShader(program,shader(GL_VERTEX_SHADER,
+                    "layout(location=0) in vec3 pos; layout(location=1) in vec4 color; out vec4 c;"+
+                    "void main(){gl_Position=vec4(pos.xz/32.0-1.0,-pos.y/400.,1);c=color;}"));
+            glAttachShader(program,shader(GL_FRAGMENT_SHADER,"in vec4 c; out vec4 frag; void main(){frag=c;}"));
+            glLinkProgram(program);
+            if(glGetProgrami(program,GL_LINK_STATUS)==0)throw new AssertionError(glGetProgramInfoLog(program));
+            glUseProgram(program);
+            glViewport(0,0,256,256);
+            glEnable(GL_DEPTH_TEST);
+            glBindVertexArray(glGenVertexArrays());
+            glBindBuffer(GL_ARRAY_BUFFER,glGenBuffers());
+            glEnableVertexAttribArray(0);glEnableVertexAttribArray(1);
+            glVertexAttribPointer(0,3,GL_FLOAT,false,32,0L);
+            glVertexAttribPointer(1,4,GL_UNSIGNED_BYTE,true,32,20L);
+            run(false);
+            int[] baseline=pixels.clone();
+            assert Arrays.stream(baseline).distinct().count()>=3;
+            long[] slow=new long[41], fast=new long[41];
+            for(int i=-22;i<41;i++) {
+                for(int j=0;j<2;j++) {
+                    boolean quick=(i+j)%2==0;
+                    long time=run(quick);
+                    assert Arrays.equals(baseline,pixels);
+                    if(i>=0)(quick?fast:slow)[i]=time;
+                }
+            }
+            Arrays.sort(slow);Arrays.sort(fast);
+            System.out.printf(Locale.ROOT,"PASS 65536 pixels; mesh and upload 16 chunks, 41 pairs median %.3f vs %.3f ms, %.2fx%n",
+                    slow[20]/1e6,fast[20]/1e6,(double)slow[20]/fast[20]);
+            System.out.println(Arrays.toString(slow)+" "+Arrays.toString(fast));
+        } finally {glfwDestroyWindow(window);glfwTerminate();}
+    }
+}
