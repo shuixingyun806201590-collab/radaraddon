@@ -19,7 +19,9 @@ public final class IslandHighlight {
     private static long until;
     private static Object connection;
     private IslandHighlight() {}
+    static void clear() { colors.clear(); connection=null; }
     static void show(IslandProfileRow selected,List<IslandProfileRow> rows, IslandProfileRow leader) {
+        IslandHeatOverlay.clear();
         colors.clear();
         for(var row:rows) colors.put(row.id(),0x5ed591);
         for(long id:selected.group()) colors.put(id,0xffad40);

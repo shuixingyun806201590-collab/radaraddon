@@ -133,6 +133,9 @@ public final class WeaponDestructionService extends SavedData {
         return submit(level,request,false,true);
     }
     boolean submit(ServerLevel level,DestructionRequest request,boolean startChecked,boolean blocksAllowed){
+        return submit(level,request,startChecked,blocksAllowed,null);
+    }
+    boolean submit(ServerLevel level,DestructionRequest request,boolean startChecked,boolean blocksAllowed,Entity original){
         if(!level.getServer().isSameThread())throw new IllegalStateException("Destruction must be submitted on server thread");
         UUID id=request.id();
         if(completed.contains(id)||jobs.stream().anyMatch(j->j.request.id().equals(id))){duplicates++;TerminalDiag.note("service_duplicate","service duplicate blast id="+id.toString().substring(0,8)+" ignored (one main blast per round)");return false;}
@@ -149,6 +152,12 @@ public final class WeaponDestructionService extends SavedData {
         var explosion=descriptor(level,request,request.center());
         if(!startChecked&&MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,explosion))){remember(request.id());setDirty();TerminalDiag.note("service_start_cancelled","service blast "+request.id().toString().substring(0,8)+" cancelled by an ExplosionEvent.Start listener");return false;}
         var job=new DestructionJob(request,level.getGameTime());job.domains.add(DestructionDomain.terrain(level,request.center()));
+        // Keep only the source category. The entity may no longer exist when blocks are reported.
+        Entity origin=original==null?attackerOf(level,request.source()):original;
+        if(origin!=null){
+            var key=net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(origin.getType());
+            job.missileSource=key!=null && com.yourname.radaraddon.testflight.craft.CraftSessions.missileSource(key.getPath());
+        }
         job.secondaryPending=true;job.notBeforeTick=level.getGameTime()+1;
         if(!allowed()||!blocksAllowed){
             refusal(level,request,!allowed()?"CBC damageRestriction forbids explosive block damage":"no-grief / strike-zone protection at the weapon");
@@ -868,6 +877,8 @@ public final class WeaponDestructionService extends SavedData {
         if(attacker==null)attacker=attackerOf(level,job.request.owner());
         Long launch=LAUNCH.get(job.request.id());
         for(var entry:job.appliedBlocks.entrySet()) {
+            if(entry.getValue()>0 && job.missileSource)
+                com.yourname.radaraddon.testflight.craft.CraftSessions.missileDamage(level,entry.getKey());
             com.yourname.radaraddon.observer.ReplayCombatHooks.blocks(level,job.request.id(),
                     launch==null?0:launch,entry.getKey(),entry.getValue(),job.request.center());
             com.yourname.radaraddon.combat.ShipDamageEvents.blocks(level,entry.getKey(),attacker,entry.getValue(),launch==null?0L:launch);

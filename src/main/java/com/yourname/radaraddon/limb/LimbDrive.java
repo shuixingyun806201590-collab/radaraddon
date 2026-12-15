@@ -76,6 +76,16 @@ public final class LimbDrive {
 			return;   // no id read (VS2ReflectionHelper#getShipId failed): never key unrelated ships together
 		}
 		LimbDriver d = BY_SHIP.get(id);
+		if ((keys&128)!=0) {
+			for (var base:LimbTentacleOps.tentacles(level,at)) {
+				var arm=base.tentacleControl();
+				if (arm!=null && arm.suspensionInput(p,keys,seq,now)) {
+					if (d!=null) { d.keys=0; d.crawling=false; }
+					break;
+				}
+			}
+			return;
+		}
 		if (d != null && !LimbDriveLogic.fresh(now, d.lastTick)) {
 			if (d.driver.equals(p.getUUID())) {
 				d.seq = Integer.MIN_VALUE;   // the lease ran out: the same driver's numbers start afresh (their client restarted)

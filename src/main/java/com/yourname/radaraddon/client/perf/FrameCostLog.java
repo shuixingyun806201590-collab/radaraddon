@@ -121,6 +121,7 @@ public final class FrameCostLog {
         FrozenBlockGpu.collect(mc.level==null);
         boolean playing=mc.level!=null && mc.player!=null && mc.isWindowActive() && !mc.isPaused();
         if(playing)ClientCapacity.update(System.nanoTime());
+        GenerationPressure.frame(playing && mc.hasSingleplayerServer() && mc.screen == null, System.nanoTime());
         AtlasBudget.frame(playing);
         if(OFF)return;
         if(!playing){

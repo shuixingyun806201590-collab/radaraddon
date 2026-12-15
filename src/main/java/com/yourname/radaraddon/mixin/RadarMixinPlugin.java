@@ -40,6 +40,10 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith(".MixinNativeShipRayPhase") || mixinClassName.endsWith(".MixinVsInducerMeter"))
             return matchesResource("org/valkyrienskies/core/impl/shadow/Aq.class",
                     "15676a04b2efe8925374ef27c6f2627f9507cc4da09e0c88f2b2c1383a949f00");
+        if (mixinClassName.endsWith(".MixinDhGenerationPressure"))
+            return !Boolean.getBoolean("radaraddon.disableDhGenerationPacing")
+                && matchesResource("com/seibel/distanthorizons/core/generation/WorldGenerationQueue.class",
+                    "aab7b3cc6b3aafd902d0d2b9e848abed4474a184e2abc0695576cf21be1ead67");
         if (mixinClassName.endsWith(".MixinDhLazyGlTask"))
             return !Boolean.getBoolean("radaraddon.disableDhLazyGlTask")
                 && matchesResource("com/seibel/distanthorizons/core/render/glObject/GLProxy.class",
