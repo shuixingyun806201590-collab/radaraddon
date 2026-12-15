@@ -21,7 +21,7 @@ public final class LargeQuadDraw extends VertexBuffer {
     static final int PAGE = Boolean.getBoolean("radaraddon.smallQuadPages")
             ? Math.min(4 << 20, ClientCapacity.PAGE) : ClientCapacity.PAGE;
     // Only try smaller batches on measured local wins. Keep a separate history for each stride.
-    private static final int MEDIUM = 32 << 10;
+    private static final int MEDIUM = QuadStream.SMALL_LIMIT;
     private static final boolean SMALL = !Boolean.getBoolean("radaraddon.disableSmallQuadStream");
     private static final UploadTuner[] tuners = new UploadTuner[6];
     private static final LargeQuadDraw[] buffers = new LargeQuadDraw[tuners.length];
@@ -175,7 +175,7 @@ public final class LargeQuadDraw extends VertexBuffer {
         int base = stream.append(data,layout.getVertexSize());
         FrameCostLog.page(stream,base>=0);
         if (base < 0) {
-            lane.unavailable();
+            if (stream.failed()) lane.unavailable();
             FrameCostLog.busy();
             if (start!=0) CombatPerfProbe.count(CombatPerfProbe.STREAM_BUSY);
             return false;
