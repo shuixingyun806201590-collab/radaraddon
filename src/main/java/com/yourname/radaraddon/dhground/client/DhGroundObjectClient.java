@@ -6,6 +6,7 @@ import com.yourname.radaraddon.dhground.DhGroundConfig;
 import com.yourname.radaraddon.dhground.DhGroundNetwork;
 import com.yourname.radaraddon.dhground.DhGroundObjectChunk;
 import com.yourname.radaraddon.dhground.DhGroundObjectDemandPacket;
+import com.yourname.radaraddon.dhground.DhGroundObjectFlightScan;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -57,6 +58,8 @@ public final class DhGroundObjectClient {
     private static ClientLevel world;
     private static Object connection;
     private static Object lastDemandConnection;
+    static final DhGroundObjectFlightScan FLIGHT = new DhGroundObjectFlightScan();
+    private static boolean tracking;
     private static Vec3 camera = Vec3.ZERO;
     private static Vec3 subscriptionAnchor = Vec3.ZERO;
     private static long sessionEpoch = -1, subscription = 1, serial, cpuBytes, gpuBytes;
@@ -95,10 +98,14 @@ public final class DhGroundObjectClient {
 
     /** Main-thread handoff from a read-only DH worker. Independent source revisions never supersede server truth. */
     public static boolean acceptImported(ClientLevel expectedWorld, Object expectedConnection, DhGroundObjectChunk chunk) {
+        return acceptImported(expectedWorld, expectedConnection, chunk, null, null);
+    }
+    static boolean acceptImported(ClientLevel expectedWorld, Object expectedConnection, DhGroundObjectChunk chunk,
+            DhGroundObjectCoarseChunk prepared, DhGroundObjectVictims victims) {
         Minecraft mc = Minecraft.getInstance();
         if (!mc.isSameThread() || !enabled(mc) || expectedWorld != world || mc.level != world
                 || expectedConnection != connection || currentConnection(mc) != connection) { stale++; return false; }
-        return store(chunk, false);
+        return store(chunk, false, prepared, victims);
     }
 
     /** Observed retained data or actual external draw proof; this never treats a DH repository hit as drawn geometry. */
@@ -118,7 +125,24 @@ public final class DhGroundObjectClient {
     private static long previews;
     static String flightStatus() {
         return "surfaces=" + previews + " queue=" + AIR.size() + " " + DhGroundObjectDhSource.status()
-                + DhGroundObjectAirBridge.status();
+                + DhGroundObjectAirBridge.status() + aheadCoverage();
+    }
+
+    /** Only report actual GPU ownership at sampled chunk centres, never queued or decoded data. */
+    private static String aheadCoverage() {
+        if (!FLIGHT.moving() || !hasPriorityCoverage()) return " ahead=off";
+        int detail = 0, coarse = 0, total = 0;
+        for (int ahead = 128; ahead <= Math.min(1024, DhGroundConfig.meshObjectsRadius()); ahead += 64) {
+            for (int side = -64; side <= 64; side += 64) {
+                long key = FLIGHT.sampleChunk(ahead, side);
+                int cx = DhGroundObjectChunk.x(key), cz = DhGroundObjectChunk.z(key);
+                int owner = priorityAtlas.owners(cx, cz);
+                if ((owner & 4) != 0 || ownsColumn(cx, cz)) detail++;
+                else if ((owner & 8) != 0) coarse++;
+                total++;
+            }
+        }
+        return " ahead=" + detail + "+" + coarse + "/" + total;
     }
 
     private static void airTick(boolean on, Vec3 position) {
@@ -142,6 +166,11 @@ public final class DhGroundObjectClient {
     }
 
     private static boolean store(DhGroundObjectChunk chunk, boolean authoritative) {
+        return store(chunk, authoritative, null, null);
+    }
+
+    private static boolean store(DhGroundObjectChunk chunk, boolean authoritative,
+            DhGroundObjectCoarseChunk prepared, DhGroundObjectVictims victims) {
         if (Math.abs((long) chunk.chunkX) > 1875000 || Math.abs((long) chunk.chunkZ) > 1875000
                 || !nearChunk(chunk.chunkX, chunk.chunkZ, camera, DhGroundConfig.meshObjectsRadius() + 128)) return false;
         if (DhGroundObjectCoarse.stale(chunk, authoritative)) { stale++; return false; }
@@ -150,7 +179,7 @@ public final class DhGroundObjectClient {
         if (old != null && ((oldAuthority && !authoritative)
                 || (oldAuthority == authoritative && old.revision >= chunk.revision))) { stale++; return false; }
         // Retain real coarse geometry BEFORE any near-detail eviction. The lower-detail ring has its own bounded memory.
-        boolean coarseAccepted = DhGroundObjectCoarse.accept(chunk, authoritative, camera);
+        boolean coarseAccepted = DhGroundObjectCoarse.accept(chunk, authoritative, camera, prepared);
         // Only server snapshots and zero-revision previews, never our read-only DH import. Fine objects may already be hidden by DH.
         if ((authoritative || chunk.revision == 0) && airReady && chunk.minY == world.getMinBuildHeight() && chunk.maxY - chunk.minY < 4096) {
             AIR.put(chunk.key(), chunk);
@@ -161,10 +190,21 @@ public final class DhGroundObjectClient {
         }
         long bytes = bytes(chunk);
         long replacedBytes = old == null ? 0 : bytes(old);
+        if (old != null && victims != null) victims.clear();
         while ((old == null && CACHE.size() >= MAX_CHUNKS) || cpuBytes - replacedBytes + bytes > MAX_CPU_BYTES) {
             DhGroundObjectChunk victim = null;
             double farthest = chunkScore(chunk.chunkX, chunk.chunkZ, camera);
-            for (DhGroundObjectChunk cached : CACHE.values()) {
+            if (victims != null && old == null) {
+                if (victims.empty()) {
+                    boolean covered = hasPriorityCoverage();
+                    for (DhGroundObjectChunk cached : CACHE.values()) {
+                        int x = cached.chunkX, z = cached.chunkZ;
+                        victims.offer(cached, FLIGHT.priority(x * 16.0 + 8 - camera.x, z * 16.0 + 8 - camera.z)
+                                + (covered && ownsColumn(x, z) ? 1e18 : 0));
+                    }
+                }
+                victim = victims.take(farthest);
+            } else for (DhGroundObjectChunk cached : CACHE.values()) {
                 if (cached == old) continue;
                 double distance = chunkScore(cached.chunkX, cached.chunkZ, camera);
                 if (distance >= farthest) { farthest = distance; victim = cached; }
@@ -186,6 +226,8 @@ public final class DhGroundObjectClient {
         }
         if (old != null) { CACHE.remove(chunk.key()); cpuBytes -= replacedBytes; }
         CACHE.put(chunk.key(), chunk);
+        if (victims != null && !victims.empty())
+            victims.admitted(chunk, chunkScore(chunk.chunkX, chunk.chunkZ, camera));
         if (authoritative) AUTHORITATIVE.add(chunk.key()); else AUTHORITATIVE.remove(chunk.key());
         HIDDEN_MISSING.remove(chunk.key()); FINE_REJECTED.remove(chunk.key());
         cpuBytes += bytes;
@@ -239,6 +281,8 @@ public final class DhGroundObjectClient {
             }
             return;
         }
+        FLIGHT.position(position.x, position.z, tracking);
+        tracking = true;
         DhGroundObjectShadows.tick(position);
         DhGroundObjectDhSource.tick(world, connection, position, requestedRadius);
         DhGroundObjectCoarse.tick(position);
@@ -283,7 +327,7 @@ public final class DhGroundObjectClient {
     private static double distance(long group, Vec3 cam) {
         double dx = DhGroundObjectChunk.x(group) * 64.0 + 32 - cam.x;
         double dz = DhGroundObjectChunk.z(group) * 64.0 + 32 - cam.z;
-        return dx * dx + dz * dz;
+        return FLIGHT.priority(dx, dz);
     }
     private static boolean nearChunk(int cx, int cz, Vec3 cam, int radius) {
         double dx = Math.max(0, Math.abs(cx * 16.0 + 8 - cam.x) - 8);
@@ -295,7 +339,8 @@ public final class DhGroundObjectClient {
         return x * x + z * z;
     }
     private static double chunkScore(int cx, int cz, Vec3 cam) {
-        return chunkDistance(cx, cz, cam) + (externallyOwned(cx, cz) ? 1e18 : 0);
+        return FLIGHT.priority(cx * 16.0 + 8 - cam.x, cz * 16.0 + 8 - cam.z)
+                + (externallyOwned(cx, cz) ? 1e18 : 0);
     }
     private static void rememberHidden(int cx, int cz) {
         if (!externallyOwned(cx, cz)) return;
@@ -712,6 +757,8 @@ public final class DhGroundObjectClient {
     }
 
     private static void clearData() {
+        tracking = false;
+        FLIGHT.position(0, 0, false);
         AIR.clear(); previews = 0; DhGroundObjectAirBridge.clear();
         lastPrune=null;
         synchronized (GATE) {

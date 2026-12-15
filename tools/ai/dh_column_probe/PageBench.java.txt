@@ -48,6 +48,9 @@ public class PageBench extends AbstractDhWorld {
         return full.mapping.addIfNotPresentAndGetId(Probe.biome,wrapper);
     }
     static void build(long pos,boolean partial) throws Exception {
+        build(pos, partial, 0, false);
+    }
+    static void build(long pos,boolean partial,int headroom,boolean solid) throws Exception {
         try(var full=FullDataSourceV2.createEmpty(pos)) {
             int air=register(full,Blocks.AIR.defaultBlockState(),"minecraft:air");
             int ground=register(full,Blocks.DIRT.defaultBlockState(),"minecraft:dirt");
@@ -57,7 +60,7 @@ public class PageBench extends AbstractDhWorld {
                 if(partial && x==0 && z==0)continue;
                 boolean house=(x&15)>=5 && (x&15)<=11 && (z&15)>=4 && (z&15)<=10;
                 var data=new LongArrayList();
-                data.add(FullDataPointUtil.encode(air,house?244:256,house?140:128,(byte)0,(byte)15));
+                data.add(FullDataPointUtil.encode(solid?roof:air,(house?244:256)+headroom,house?140:128,(byte)0,(byte)15));
                 if(house) {
                     data.add(FullDataPointUtil.encode(roof,1,139,(byte)0,(byte)0));
                     data.add(FullDataPointUtil.encode(air,11,128,(byte)6,(byte)2));
@@ -143,6 +146,27 @@ public class PageBench extends AbstractDhWorld {
         build(Probe.key(-5),true);
         var partial=api.readBatch(fast,page(-5),3);
         assert partial.size()==15 && partial.get(0).key()==page(-5).get(1);
+        // 2.4.5-b overworld columns terminate at relative height 385, not 384.
+        // Only the last explicit air run can be clipped. Keep roof/light/void unchanged.
+        build(Probe.key(-6),false,1,false);
+        for (var path:List.of(fast,ref)) {
+            var trimmed=path.access().readBatch(path,page(-6),4);
+            assert trimmed.size()==16;
+            for (int i=0;i<16;i++) {
+                var chunk=trimmed.get(i);
+                assert chunk.size()==data.get(i).size();
+                for(int span=0;span<chunk.size();span++){
+                    assert chunk.top(span)==data.get(i).top(span) && chunk.bottom(span)==data.get(i).bottom(span);
+                    assert chunk.material(span).equals(data.get(i).material(span));
+                    for(int face=0;face<6;face++)assert chunk.light(span,face)==data.get(i).light(span,face);
+                }
+            }
+        }
+        build(Probe.key(-7),false,2,false);
+        build(Probe.key(-8),false,1,true);
+        for (var path:List.of(fast,ref)) for (int x:new int[]{-7,-8})
+            assert path.access().readBatch(path,page(x),5).isEmpty();
+        System.out.println("PASS DH height 385 air equivalent to 384, rejects 386 and solid overflow");
         assert !DhGroundObjectDhAccess.pageStatus().contains("publicOnly");
         System.out.println("PASS real DH repo, exact 16 chunks, negative positions, missing first block, DB digest unchanged"+DhGroundObjectDhAccess.pageStatus());
     }

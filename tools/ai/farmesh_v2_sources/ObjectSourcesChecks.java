@@ -284,6 +284,20 @@ public final class ObjectSourcesChecks {
         data[4][5]=null;check(api.read(ctx,0,0,0)==null,"null column rejected");
         data[4][5]=new DhApiTerrainDataPoint[]{DhApiTerrainDataPoint.create((byte)0,0,15,0,64,air,bw)};
         check(api.read(ctx,0,0,0)==null,"unknown missing lower world rejected");
+        data[4][5]=new DhApiTerrainDataPoint[]{DhApiTerrainDataPoint.create((byte)0,0,15,-64,65,air,bw)};
+        check(api.read(ctx,0,0,0)!=null,"one over-height sky run clipped");
+        data[4][5]=new DhApiTerrainDataPoint[]{DhApiTerrainDataPoint.create((byte)0,0,15,-64,66,air,bw)};
+        check(api.read(ctx,0,0,0)==null,"two extra cells rejected");
+        data[4][5]=new DhApiTerrainDataPoint[]{DhApiTerrainDataPoint.create((byte)0,0,15,-64,65,stone,bw)};
+        check(api.read(ctx,0,0,0)==null,"solid overflow rejected");
+        data[4][5]=new DhApiTerrainDataPoint[]{DhApiTerrainDataPoint.create((byte)0,0,15,64,65,air,bw)};
+        check(api.read(ctx,0,0,0)==null,"ceiling sentinel alone cannot establish coverage");
+        data[4][5]=new DhApiTerrainDataPoint[]{DhApiTerrainDataPoint.create((byte)0,0,15,64,65,air,bw),
+                DhApiTerrainDataPoint.create((byte)0,0,0,-64,64,stone,bw)};
+        check(api.read(ctx,0,0,0)!=null,"ceiling air above complete build height");
+        data[4][5]=new DhApiTerrainDataPoint[]{DhApiTerrainDataPoint.create((byte)0,0,15,0,65,air,bw),
+                DhApiTerrainDataPoint.create((byte)0,0,0,-64,-1,stone,bw)};
+        check(api.read(ctx,0,0,0)==null,"extra sky never repairs a hole");
         data[4][5]=saved;
         for(int x=0;x<16;x++)for(int z=0;z<16;z++)data[x][z]=new DhApiTerrainDataPoint[]{DhApiTerrainDataPoint.create((byte)0,0,15,-64,64,air,bw)};
         check(api.read(ctx,0,0,0).size()==0,"complete known-air chunk is valid empty coverage");

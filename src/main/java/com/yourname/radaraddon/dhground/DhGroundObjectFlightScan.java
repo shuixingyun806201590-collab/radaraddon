@@ -4,32 +4,103 @@ package com.yourname.radaraddon.dhground;
 public final class DhGroundObjectFlightScan {
     private double x, z, forwardX, forwardZ;
     private int aheadIndex, aheadX, aheadZ;
+    private double dirX, dirZ, scanX, scanZ, headingX, headingZ;
+    private int cursor, size, reach;
+    // At most 16 rows about three pages wide, plus diagonal edges. Reuse the arrays.
+    private final long[] corridor = new long[64];
+    private final double[] cost = new double[64];
 
     public void position(double x, double z, boolean positioned) {
         double dx = x - this.x, dz = z - this.z;
         if (!positioned || dx * dx + dz * dz > 4096) {
             forwardX = forwardZ = 0;
-            aheadIndex = 0;
+            aheadIndex = size = 0;
         } else {
-            forwardX = forwardX * .75 + dx * .25;
-            forwardZ = forwardZ * .75 + dz * .25;
+            // Stop chasing the old heading immediately on a sharp turn or reversal.
+            double dot = dx * forwardX + dz * forwardZ;
+            if (dx * dx + dz * dz >= 1 && dot <= 0) {
+                forwardX = dx; forwardZ = dz;
+                aheadIndex = size = 0;
+            } else {
+                forwardX = forwardX * .75 + dx * .25;
+                forwardZ = forwardZ * .75 + dz * .25;
+            }
         }
         this.x = x; this.z = z;
+        double speed = Math.sqrt(forwardX * forwardX + forwardZ * forwardZ);
+        dirX = speed >= .5 ? forwardX / speed : 0;
+        dirZ = speed >= .5 ? forwardZ / speed : 0;
+        if (!moving()) size = 0;
     }
 
-    /** Client reads an entire 64-block source at a time. Never advance the same page
-     * sixteen times or make each read chase several unrelated database keys. */
+    public boolean moving() { return dirX != 0 || dirZ != 0; }
+
+    /** Distance score only, never used for range, visibility or ownership. */
+    public double priority(double dx, double dz) {
+        double d2 = dx * dx + dz * dz;
+        if (!moving() || d2 <= 96 * 96) return d2;
+        double along = dx * dirX + dz * dirZ;
+        double side = Math.abs(dx * dirZ - dz * dirX);
+        if (along <= 0 || along > 1152 || side > 112 + along * .20) return d2;
+        return Math.min(d2, 96 * 96 + d2 * .05 + side * side * .25);
+    }
+
+    public long sampleChunk(int ahead, int lateral) {
+        return DhGroundObjectChunk.key((int)Math.floor((x + dirX * ahead - dirZ * lateral) / 16),
+                (int)Math.floor((z + dirZ * ahead + dirX * lateral) / 16));
+    }
+
+    /** Enumerate page centres once. Rounding rotated points separately duplicates
+     * some diagonal pages and skips others. Cover the nose and both flanks together. */
+    private void plan(int radius) {
+        scanX = x; scanZ = z; headingX = dirX; headingZ = dirZ;
+        size = cursor = 0; reach = radius;
+        int limit = Math.min(1024, radius - 32);
+        // Aim beyond the 512-block detail band so a page has time to arrive
+        // before entering it. Ease the lead back at walking and low flight speeds.
+        double lead = Math.min(limit - 32, Math.min(608, 192 + 72 * Math.hypot(forwardX, forwardZ)));
+        double halfWidth = 32 * (Math.abs(dirX) + Math.abs(dirZ));
+        int px = (int)Math.floor(x / 64), pz = (int)Math.floor(z / 64);
+        int span = (limit >> 6) + 2;
+        for (int i = px - span; i <= px + span; i++) {
+            double dx = i * 64.0 + 32 - x;
+            for (int j = pz - span; j <= pz + span; j++) {
+                double dz = j * 64.0 + 32 - z;
+                double along = dirX * dx + dirZ * dz, side = dirX * dz - dirZ * dx;
+                if (along < 128 || along >= limit || side < -96 || side >= 96) continue;
+                // Pages intersected by the centreline win ties over the side lanes.
+                double rank = Math.abs(along - lead) + 2 * Math.max(0, Math.abs(side) - halfWidth);
+                int slot = size;
+                while (slot > 0 && cost[slot - 1] > rank) {
+                    if (slot < corridor.length) {
+                        cost[slot] = cost[slot - 1];
+                        corridor[slot] = corridor[slot - 1];
+                    }
+                    slot--;
+                }
+                if (slot == corridor.length) continue;
+                cost[slot] = rank;
+                corridor[slot] = DhGroundObjectChunk.key(i, j);
+                if (size < corridor.length) size++;
+            }
+        }
+    }
+
+    /** One choice within the original four probes per read. A filled first
+     * choice can fall through to two more front pages, then the normal spiral. */
+    public long candidate(int radius, DhGroundObjectScan near, DhGroundObjectScan far, int turn, int attempt) {
+        if (!moving() || radius < 320) return ((turn + attempt) & 3) == 0 ? far.next() : near.next();
+        boolean ahead = (turn & 3) != 0;
+        if (ahead ? attempt < 3 : attempt >= 2) return nextPage(radius, near);
+        return ((turn + attempt) & 7) == 0 ? far.next() : near.next();
+    }
+
     public long nextPage(int radius, DhGroundObjectScan fallbackPages) {
-        double speed2 = forwardX * forwardX + forwardZ * forwardZ;
-        if (speed2 < .25 || radius < 320) return fallbackPages.next();
-        int pages = Math.min(14, (radius - 256) / 64 + 1);
-        int i = Math.floorMod(aheadIndex++, pages * 3);
-        double scale = 1.0 / Math.sqrt(speed2);
-        double along = (224 + 64 * (i % pages)) * scale;
-        double across = (i < pages ? 0 : i < 2 * pages ? 64 : -64) * scale;
-        int px = (int)Math.floor((x + forwardX * along - forwardZ * across) / 64);
-        int pz = (int)Math.floor((z + forwardZ * along + forwardX * across) / 64);
-        return DhGroundObjectChunk.key(px, pz);
+        if (!moving() || radius < 320) return fallbackPages.next();
+        double dx = x - scanX, dz = z - scanZ;
+        if (cursor >= size || radius != reach || dx * dx + dz * dz >= 128 * 128
+                || headingX * dirX + headingZ * dirZ < .965) plan(radius);
+        return size == 0 ? fallbackPages.next() : corridor[cursor++];
     }
 
     public long next(int radius, DhGroundObjectScan near) {
