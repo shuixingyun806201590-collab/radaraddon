@@ -8,3 +8,7 @@
 javac -encoding UTF-8 -d build/studio-test -sourcepath src/main/java tools/ai/limb/StudioTest.java
 java -ea -cp build/studio-test StudioTest
 四铰链，循环关键帧，异常数据，四转六，四脚同刻请求，平地、坡面、村庄、台阶、转向、起跳、失腿等八个 100 tick 场景。实机仍需复查控制权转交、触手交叉、真实制动距离、仰俯视角移动持续操作、存档与拷贝。独立场地仅近似机身惯量、底部接触，结果不代表 VS 性能。
+
+## 2026-12-16 交付
+功能 d0c4e9c99，f26c074b2e52 已推并登记。通知城市、区块引擎和电台会话。电台 564ceceba498 与直升机 dbc4ada23e61 均包含此提交。海猴最终核对 2BF9AB81，161 个机械肢相关类与本次重混淆、封存成品逐字节一致，队列无遗漏。原始版本 7D6467CD 见 D:/CodexBuilds/releases/radio-formation-20261216-564ceceba498/。未同步专服。
+StudioTest、check_motion、check_slopes、check_banks、check_brakes 和 192 组 MovingPoseTest 通过。四足反向横坡 18 的重叠指标仍见 0.0052。StudioTest 简化失腿场地 100 刻前进 2.57 格，未替代实机测试。仓库 workspace.py check 存在交接、索引与旧经验篇幅超限及历史链接失效，未做跨模块归档。
