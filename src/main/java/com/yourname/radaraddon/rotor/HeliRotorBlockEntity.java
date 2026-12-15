@@ -5,6 +5,7 @@ import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.menu.HeliRotorMenu;
 import com.yourname.radaraddon.testflight.craft.RotorLaw;
+import com.yourname.radaraddon.testflight.craft.PropellerEngine;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VSCompat;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -56,12 +57,16 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     // Runtime only. Keep the original redstone/CC setpoint for handback.
     private long pilotUntil = Long.MIN_VALUE;
     private double pilotFraction;
+    private int pilotPhase;
+    private long spinUntil=Long.MIN_VALUE;
 
     private boolean piloted() {
         return level != null && !level.isClientSide && level.getGameTime() <= pilotUntil;
     }
 
-    public void seatDrive(double fraction) {
+    public void seatDrive(double fraction, int phase) {
+        pilotPhase = phase;
+        spinUntil = level.getGameTime() + phase;
         pilotUntil = level.getGameTime() + 2;
         pilotFraction = Mth.clamp(fraction, 0.0, 1.0);
     }
@@ -160,11 +165,15 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
         if (syncedSpin >= 0f && level != null && level.isClientSide) {
             return syncedSpin;
         }
-        if (piloted()) return seatSpin();
+        if (piloted()) return seatSpin() * (float) PropellerEngine.speed(pilotPhase);
         if (wingmanSpin > 0.001f) {
             return Mth.clamp(wingmanSpin, 0f, 1.25f);
         }
-        return (float) kineticFactor();
+        float driven = (float) kineticFactor();
+        // On dismount only the visual spin coasts. The original ports own thrust immediately.
+        if (driven == 0 && level != null && spinUntil > level.getGameTime())
+            return seatSpin() * (float) PropellerEngine.speed((int) (spinUntil - level.getGameTime()));
+        return driven;
     }
 
     /** 僚机组装件上没有 Create 轴，用这个转桨，不要走 VS 推力 tick。 */
@@ -184,8 +193,9 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     }
 
     public double kineticFactor() {
+        if (piloted()) return seatSpin() * PropellerEngine.speed(pilotPhase);
         double shaft = isOverStressed() ? 0 : Math.abs(getSpeed()) / (double) FULL_RPM;
-        return RotorLaw.spin(shaft, piloted(), Math.abs(commandedThrust) > 0, wingmanSpin > .001f, integrity);
+        return RotorLaw.spin(shaft, false, Math.abs(commandedThrust) > 0, wingmanSpin > .001f, integrity);
     }
 
     public float getIntegrity() {
@@ -371,7 +381,7 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
 
         if (level.getGameTime() <= pilotUntil) {
             // One bounded disk force at the physics step replaces per-block impulses.
-            deliveredThrust = pilotFraction * seatCapacity();
+            deliveredThrust = pilotFraction * seatCapacity() * PropellerEngine.speed(pilotPhase);
             if (level instanceof ServerLevel sl) spinSync.tick(sl, worldPosition, spinRatio());
             syncContainerData();
             if (syncCooldown-- <= 0) { syncCooldown = 12; sendData(); }

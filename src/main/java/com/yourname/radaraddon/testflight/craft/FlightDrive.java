@@ -50,7 +50,10 @@ final class FlightDrive {
         if(s.manual || (k&48)!=0)roll=s.rollKey;
         if(s.manual || (k&768)!=0)yaw=s.yawKey;
         s.frame=new CraftFrame(now+1500000000L,s.manual,s.throttle,pitch,roll,look.x,look.y,look.z,yaw);
-        if(!a.legacy)for(var part:a.parts)part.push(s.frame,a.forward);
+        if(!a.legacy){
+            double propellerSpeed=s.engine.propellerDemand(s.frame.throttle());
+            for(var part:a.parts)part.push(s.frame,a.forward,propellerSpeed);
+        }
         if(a.live==0 || a.surfaces<2 || a.aid==0)return;
         double mass=VsPhysics.mass(s.ship);
         if(!(mass>0 && Double.isFinite(mass)))return;

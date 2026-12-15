@@ -21,11 +21,16 @@ public final class CraftKeys {
         public boolean isActive(){return CraftClient.state!=null && KeyConflictContext.IN_GAME.isActive();}
         public boolean conflicts(net.minecraftforge.client.settings.IKeyConflictContext other){return other==this;}
     };
+    private static final net.minecraftforge.client.settings.IKeyConflictContext ENGINE_CONTEXT=new net.minecraftforge.client.settings.IKeyConflictContext(){
+        public boolean isActive(){return CraftClient.engineContext();}
+        public boolean conflicts(net.minecraftforge.client.settings.IKeyConflictContext other){return other==this || other==FLIGHT;}
+    };
     public static final KeyMapping NOSE_UP=pilot("飞行：抬头",GLFW.GLFW_KEY_W),NOSE_DOWN=pilot("飞行：低头",GLFW.GLFW_KEY_S),
         BANK_LEFT=pilot("飞行：左滚",GLFW.GLFW_KEY_A),BANK_RIGHT=pilot("飞行：右滚",GLFW.GLFW_KEY_D),
         RUDDER_LEFT=pilot("飞行：左舵",GLFW.GLFW_KEY_Q),RUDDER_RIGHT=pilot("飞行：右舵",GLFW.GLFW_KEY_E),
         THROTTLE=pilot("飞行：自动速度 / 手动油门",GLFW.GLFW_KEY_RIGHT_CONTROL),
         EJECT=pilot("飞行：长按弹射逃生",GLFW.GLFW_KEY_DELETE),
+        ENGINE=new KeyMapping("飞行：螺旋桨 / 旋翼发动机启停",ENGINE_CONTEXT,InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_I,"控制学飞行辅助"),
         PANEL=pilot("飞行：飞机管理",GLFW.GLFW_KEY_HOME);
-    @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){for(var k:new KeyMapping[]{UP,DOWN,PITCH_UP,PITCH_DOWN,LEFT,RIGHT,MODE,LEVEL,NOSE_UP,NOSE_DOWN,BANK_LEFT,BANK_RIGHT,RUDDER_LEFT,RUDDER_RIGHT,THROTTLE,PANEL,EJECT})e.register(k);}
+    @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){for(var k:new KeyMapping[]{UP,DOWN,PITCH_UP,PITCH_DOWN,LEFT,RIGHT,MODE,LEVEL,NOSE_UP,NOSE_DOWN,BANK_LEFT,BANK_RIGHT,RUDDER_LEFT,RUDDER_RIGHT,THROTTLE,PANEL,EJECT,ENGINE})e.register(k);}
 }
