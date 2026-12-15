@@ -14,6 +14,26 @@ import net.minecraft.world.phys.AABB;
  */
 public class CranePartRenderer extends ContraptionEntityRenderer<CranePartEntity> {
 
+    private static final boolean BATCH = !Boolean.getBoolean("radaraddon.disablePartBatch");
+    private MultiBufferSource lastSource, forwarding;
+
+    // Create 0.5.1.j calls endBatch() on the entire world buffer between special BEs and
+    // actors, even if neither exists. Preserve render-info creation and every vertex, but
+    // leave unrelated draws to the regular world flush for these geometry-only parts.
+    private MultiBufferSource partSource(CranePartEntity entity, MultiBufferSource source) {
+        var c = entity.getContraption();
+        if (!BATCH || !(source instanceof MultiBufferSource.BufferSource) || c == null
+                || entity.hasCustomName() || c.getSpecialRenderedBEs() == null
+                || !c.getSpecialRenderedBEs().isEmpty() || !c.getActors().isEmpty()
+                || source != net.minecraft.client.Minecraft.getInstance().renderBuffers().bufferSource()) return source;
+        if (lastSource != source) {
+            lastSource = source;
+            forwarding = source::getBuffer;
+        }
+        com.yourname.radaraddon.client.perf.FrameCostLog.partBatch();
+        return forwarding;
+    }
+
 	public CranePartRenderer(EntityRendererProvider.Context context) {
 		super(context);
 		this.shadowRadius = 0.0F;
@@ -36,7 +56,7 @@ public class CranePartRenderer extends ContraptionEntityRenderer<CranePartEntity
 	@Override
 	public void render(CranePartEntity entity, float yaw, float partialTicks, PoseStack ms, MultiBufferSource buffers,
 			int overlay) {
-		super.render(entity, yaw, partialTicks, ms, buffers, overlay);
+		super.render(entity, yaw, partialTicks, ms, partSource(entity, buffers), overlay);
 		com.yourname.radaraddon.limb.art.LimbPartRender.rendered(entity);   // LIMB-14: parts this renderer never reaches are drawn there
 		CraneRigRenderer.render(entity, partialTicks, ms, buffers);
 		com.yourname.radaraddon.limb.art.LimbHingeRender.render(entity, partialTicks, ms, buffers, overlay);   // LIMB-4: hinges per joint angle

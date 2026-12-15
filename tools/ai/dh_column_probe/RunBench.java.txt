@@ -11,9 +11,10 @@ public class RunBench {
     static final int[] colors = new int[16];
     static final List<DhGroundObjectColumnData>[] data = new List[256];
     static volatile int sink;
-    static DhGroundObjectChunk convert(boolean fast) {
-        return fast ? DhGroundObjectRunReader.read(-3, 7, -64, 320, 1, data, colors, colors, colors, true, null, null)
-                : DhGroundObjectCapture.fromColumns(-3, 7, -64, 320, 1, data, colors, colors, colors, true);
+    static DhGroundObjectChunk convert(boolean fast) { return convert(fast, -3, 7); }
+    public static DhGroundObjectChunk convert(boolean fast, int cx, int cz) {
+        return fast ? DhGroundObjectRunReader.read(cx, cz, -64, 320, 1, data, colors, colors, colors, true, null, null)
+                : DhGroundObjectCapture.fromColumns(cx, cz, -64, 320, 1, data, colors, colors, colors, true);
     }
     static int at(DhGroundObjectChunk chunk, int col, int y) {
         for (int i = chunk.offset(col); i < chunk.end(col); i++)
@@ -45,7 +46,7 @@ public class RunBench {
         for(int i=0;i<n;i++) sink=convert(fast).size();
         return (System.nanoTime()-start)/n;
     }
-    public static void main(String[] args) {
+    public static void setup() {
         SharedConstants.tryDetectVersion(); Bootstrap.bootStrap();
         for (var block:List.of(Blocks.DIRT,Blocks.GRASS_BLOCK,Blocks.AIR,Blocks.BRICKS,Blocks.GRAY_CONCRETE))
             for(var state:block.getStateDefinition().getPossibleStates()) state.initCache();
@@ -63,6 +64,9 @@ public class RunBench {
             }
             data[c]=spans;
         }
+    }
+    public static void main(String[] args) {
+        setup();
         compare();
         var preview = DhGroundObjectRunReader.preview(-3,7,-64,320,data,colors,colors,colors,null,null);
         assert preview != null && preview.revision == 0 && preview.size() > 0;
