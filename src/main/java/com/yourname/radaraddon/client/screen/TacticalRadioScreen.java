@@ -69,6 +69,7 @@ public class TacticalRadioScreen extends Screen {
         this.radio = radio == null ? BlockPos.ZERO : radio.immutable();
         this.parent = parent;
         command=new com.yourname.radaraddon.client.worldmap.RadioCommandMap(mapView,this.radio);
+        if(this.radio.equals(BlockPos.ZERO) && RadioNetClient.self==null)command.openCabinMap();
     }
 
     public void applySync() {
