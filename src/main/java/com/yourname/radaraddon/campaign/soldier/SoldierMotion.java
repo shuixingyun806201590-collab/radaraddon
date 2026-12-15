@@ -65,7 +65,7 @@ public final class SoldierMotion {
         if(walking)stop(s);
         if(downUntil>0)nextMeet=downUntil;
         nextGather=gatheringUntil=0;
-        route=null;version++;prepareUntil=waitUntil=pauseUntil=0;departed=false;
+        route=null;stage=targetX=targetZ=0;issued=-1000;version++;prepareUntil=waitUntil=pauseUntil=0;departed=false;
         attempts=0;destX=Double.NaN;fast=false;reason="";until=0;
     }
     public void order(FriendlySoldier s,UUID id,int step,int x,int z,boolean quick,long now){
@@ -98,7 +98,7 @@ public final class SoldierMotion {
         if(others<2 || close>0)q.mind.stress.report(now,s.getUUID(),weight,others==0);
     }
     boolean stagger(SoldierMob s,long now){
-        if(!free(s) || nextFall>now || s.isInWater() || !s.onGround())return false;
+        if(s.group().squad(s)==null || !free(s) || nextFall>now || s.isInWater() || !s.onGround())return false;
         release(s);downUntil=now+55;nextFall=now+200;nextMeet=now+4;
         return true;
     }
