@@ -12,7 +12,7 @@ final class DhGroundObjectPrepareRequest {
     CompletableFuture<Boolean> diskPresent;
     DhGroundObjectGenerationPermit permit;
     volatile boolean alive = true;
-    boolean ticketAdded;
+    boolean ticketAdded, deferred;
     DhGroundObjectPrepareRequest(DhGroundObjectWorld world, int x, int z, long ticket) {
         this.world = world; this.x = x; this.z = z; this.ticket = ticket;
     }

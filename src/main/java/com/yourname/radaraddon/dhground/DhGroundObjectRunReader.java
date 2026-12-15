@@ -73,11 +73,8 @@ final class DhGroundObjectRunReader implements BlockGetter {
 
     private DhGroundObjectChunk result(long revision) {
         int cx = tints.chunkX, cz = tints.chunkZ, maxY = tints.maxY;
-        return new DhGroundObjectChunk(cx, cz, minY, maxY, revision, offsets,
-                Arrays.copyOf(bottoms, count), Arrays.copyOf(tops, count),
-                Arrays.copyOf(colors, count), Arrays.copyOf(kinds, count),
-                Arrays.copyOf(palette, used), Arrays.copyOf(modes, used),
-                Arrays.copyOf(ids, count), Arrays.copyOf(lights, 6 * count));
+        return DhGroundObjectChunk.snapshot(cx, cz, minY, maxY, revision, offsets,
+                count, bottoms, tops, colors, kinds, used, palette, modes, ids, lights);
     }
 
     // Revision zero is an ephemeral preview. Never fall through to a dense copy on the game thread.

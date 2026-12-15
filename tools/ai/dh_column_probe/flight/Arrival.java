@@ -38,7 +38,8 @@ public final class Arrival {
             for (int n = 0; n < 4; n++) {
                 long p = allow && n == 0 ? approach.take(flight, t, t, TTL) : DhGroundObjectApproach.NONE;
                 boolean retry = p != DhGroundObjectApproach.NONE;
-                if (!retry) p = flight.candidate(2048, near, far, t, n);
+                if (!retry) p = allow && n == 0 && (t & 3) == 2 && approach.backingOff() && flight.moving()
+                        ? flight.nearPage(t) : flight.candidate(2048, near, far, t, n);
                 if (known.contains(p)) continue;
                 long deadline = deadlines.getOrDefault(p, 0L);
                 if (retry ? !approach.selected(4, deadline, TTL) : deadline > t) continue;
@@ -47,7 +48,9 @@ public final class Arrival {
                 int px = DhGroundObjectChunk.x(p), pz = DhGroundObjectChunk.z(p);
                 double dx = px * 64 + 32 - x, dz = pz * 64 + 32 - z;
                 if (retry) retries++;
-                if (((px + pz) & 1) == 0 || dx * dx + dz * dz <= 416 * 416) {
+                boolean available = ((px + pz) & 1) == 0 || dx * dx + dz * dz <= 416 * 416;
+                if (retry) approach.result(available);
+                if (available) {
                     known.add(p);
                     if (retry) recovered++;
                 } else if (!retry && flight.distantPage(px, pz)) {
@@ -67,7 +70,36 @@ public final class Arrival {
         return hits;
     }
 
+    private static void persistentMiss() {
+        var flight = new DhGroundObjectFlightScan();
+        var approach = new DhGroundObjectApproach();
+        flight.position(-24, -32, false);
+        flight.position(-32, -32, true);
+        long key = page(-288, -32);
+        int issued = 0;
+        for (int i = 0; i < 80; i++) {
+            int t = 100 + 4 * i;
+            approach.remember(key, 1, t - 10);
+            if (approach.take(flight, t + 2, t, TTL) == key) {
+                approach.result(false);
+                issued++;
+            }
+        }
+        if (issued != 13 || approach.skipped() != 67) throw new AssertionError("persistent empty page");
+        int probes = 0;
+        while (approach.backingOff() && ++probes <= 8) {
+            approach.remember(key, 1, 490);
+            if (approach.take(flight, 502, 500, TTL) == key) approach.result(true);
+        }
+        if (approach.backingOff() || probes > 8) throw new AssertionError("resume");
+        approach.clear();
+        if (approach.skipped() != 0 || approach.take(flight, 502, 500, TTL) != DhGroundObjectApproach.NONE)
+            throw new AssertionError("world");
+        System.out.println("persistent misses, 80 opportunities: " + issued + " retries, resume in " + probes);
+    }
+
     public static void main(String[] args) {
+        persistentMiss();
         for (double v : new double[]{120, 250, 300}) {
             for (double a : new double[]{0, Math.PI / 4}) {
                 int before = run(v, a, false), after = run(v, a, true);

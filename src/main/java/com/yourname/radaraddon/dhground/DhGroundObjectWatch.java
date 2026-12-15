@@ -20,6 +20,7 @@ final class DhGroundObjectWatch {
     boolean positioned;
     private final DhGroundObjectFlightScan forward = new DhGroundObjectFlightScan();
     private boolean renewPending;
+    private int livePass, viewChunks;
     private long pendingSubscription;
     private int pendingRadius;
 
@@ -43,6 +44,8 @@ final class DhGroundObjectWatch {
     }
     void position(double x, double z, int nearRadius) {
         forward.position(x, z, positioned);
+        if (!positioned || !forward.moving()) livePass = 0;
+        viewChunks = Math.max(2, nearRadius - 2);
         this.x = x; this.z = z;
         int cx = (int) Math.floor(x / 16), cz = (int) Math.floor(z / 16);
         if (!positioned || Math.abs((long) cx - anchorX) >= 8 || Math.abs((long) cz - anchorZ) >= 8) {
@@ -60,6 +63,10 @@ final class DhGroundObjectWatch {
     long next() {
         int lane = ++turns & 3;
         if (lane == 0) return far.next();
+        if (lane == 1 && forward.moving()) {
+            long key = forward.liveEdge(livePass++, viewChunks, radius);
+            if (within(DhGroundObjectChunk.x(key), DhGroundObjectChunk.z(key))) return key;
+        }
         return lane == 2 ? forward.next(radius, near) : near.next();
     }
     static int wireBytes(DhGroundObjectChunk c) { return 1024 + DhGroundObjectCodec.encodedSize(c); }
