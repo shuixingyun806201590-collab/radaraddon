@@ -12,3 +12,6 @@ VsPhysics.mass 对缺少 getMass 的接口可能返回 100000 kg，旧 HUD 会�
 1. 无轴入座核对主尾转速与零总距，离座核对控制交还。
 2. 跨过主桨升力边界后加桨，观察机重、可托举及报警同步更新。
 3. 单独损伤主桨，检查损伤提示与超载提示。RotorLawCheck 验证数值，不代替渲染与 VS 实飞。
+
+## 鼠标视角随按键转动
+65ec3f5b0095。CraftClient 原先把 WSQE 写入共享的 aim，updateView 跟着变化。只发送鼠标世界方向和按键位，由 RotorSteering 更新机身姿态目标。RotorSteeringCheck 覆盖两轴干预、跨 ±180° 回归、手动和悬停。实机需分别验证第一、第三人称下的机头标与固定中心圈。

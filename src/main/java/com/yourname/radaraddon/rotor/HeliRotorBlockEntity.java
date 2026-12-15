@@ -41,7 +41,7 @@ import java.util.List;
 public class HeliRotorBlockEntity extends KineticBlockEntity
         implements GeoBlockEntity, MenuProvider, IHaveGoggleInformation {
 
-    /** 控制学喷气默认上限 300000 N；我们更高（用户 11-05"螺旋桨推力有点小……可能得翻一倍"：1.25 → 2.5）。 */
+    /** 原始推力基准。主桨升力系数单独应用，尾桨只控制偏航。 */
     public static final double JET_REF_THRUST = 300_000.0;
     public static final double THRUST_VS_JET = 2.5;
     public static final float FULL_RPM = 256f;
@@ -119,7 +119,7 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     }
 
     public double maxThrustNewtons() {
-        return JET_REF_THRUST * THRUST_VS_JET * kind.liftMult;
+        return RotorLaw.ratedThrust(JET_REF_THRUST * THRUST_VS_JET * kind.liftMult, kind.isTail());
     }
 
     public double getCommandedThrust() {
@@ -326,8 +326,7 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
         containerData.set(HeliRotorMenu.DATA_H_TILT, (int) Math.round(Math.toDegrees(horizontalTilt) * 10.0));
         containerData.set(HeliRotorMenu.DATA_V_TILT, (int) Math.round(Math.toDegrees(verticalTilt) * 10.0));
         containerData.set(HeliRotorMenu.DATA_KINETIC, Mth.clamp((int) Math.round(spinRatio() * 1000.0), 0, 1500));
-        containerData.set(HeliRotorMenu.DATA_DELIVERED, (int) Math.round(deliveredThrust));
-        containerData.set(HeliRotorMenu.DATA_MAX, (int) Math.round(max));
+        HeliRotorMenu.writeThrust(containerData, (int) Math.round(deliveredThrust), (int) Math.round(max));
     }
 
     @Override

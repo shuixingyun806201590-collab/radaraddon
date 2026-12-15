@@ -24,7 +24,9 @@ public class HeliRotorMenu extends AbstractContainerMenu {
     public static final int DATA_KINETIC = 8;  // 0..1500
     public static final int DATA_DELIVERED = 9;
     public static final int DATA_MAX = 10;
-    public static final int DATA_COUNT = 11;
+    private static final int DATA_DELIVERED_HIGH = 11;
+    private static final int DATA_MAX_HIGH = 12;
+    public static final int DATA_COUNT = 13;
 
     private final BlockPos pos;
     private final ContainerData data;
@@ -53,8 +55,16 @@ public class HeliRotorMenu extends AbstractContainerMenu {
     public float getHorizontalTiltDeg() { return data.get(DATA_H_TILT) / 10.0f; }
     public float getVerticalTiltDeg() { return data.get(DATA_V_TILT) / 10.0f; }
     public float getKineticFactor() { return data.get(DATA_KINETIC) / 1000.0f; }
-    public int getDeliveredNewtons() { return data.get(DATA_DELIVERED); }
-    public int getMaxNewtons() { return data.get(DATA_MAX); }
+    // Container property updates may narrow to signed shorts. Preserve full newtons and reverse thrust.
+    public static void writeThrust(ContainerData slots, int delivered, int max) {
+        slots.set(DATA_DELIVERED, delivered & 0xffff);
+        slots.set(DATA_DELIVERED_HIGH, delivered >> 16);
+        slots.set(DATA_MAX, max & 0xffff);
+        slots.set(DATA_MAX_HIGH, max >> 16);
+    }
+
+    public int getDeliveredNewtons() { return (data.get(DATA_DELIVERED) & 0xffff) | (data.get(DATA_DELIVERED_HIGH) << 16); }
+    public int getMaxNewtons() { return (data.get(DATA_MAX) & 0xffff) | (data.get(DATA_MAX_HIGH) << 16); }
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
