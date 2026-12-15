@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex [C2ME 调度核查](docs/ai/tasks/2026-12-15-c2me-admission.md) integrate-track-20261213，海猴隔离复现，未改包，下一步实测负计数和近景到达。
 - Codex [上传分流与近景优先](docs/ai/tasks/2026-12-15-stream-recovery.md) integrate-track-20261213@d3aefb9448fd 海猴 594911EE，待实测。DH 与城市线均已合上传改动，后续组包查共享清单。
 - Codex [玩家接送与机降](docs/ai/tasks/2026-12-15-lift.md) f59d4e4a1，radionet=10，合并海猴 5f9c33a39 后打包部署。
 - Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) testflight/craft 与 HeliRotorBlockEntity，玩家驾驶。
