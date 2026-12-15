@@ -1303,7 +1303,9 @@ public final class DhGroundMesh {
 
 	/** Only the guessed radius is relaxed. Proven world-column coverage stays active. */
 	private static boolean useNearRadiusExclusion(boolean configured) {
-		return configured && !nearBackfillFrame;
+		// With a compiled coverage atlas, suppress only proven chunks. A nominal RD square
+		// can be much larger than what was actually uploaded, even after flight stops.
+		return configured && !nearBackfillFrame && !DhGroundNearCoverage.available();
 	}
 
 	/**
@@ -1384,7 +1386,9 @@ public final class DhGroundMesh {
 			RenderSystem.depthFunc(GL11.GL_LEQUAL);
 			RenderSystem.depthMask(true);
 			shader.safeGetUniform("FarPass").set(water ? 2f : 1f);
-			shader.safeGetUniform("FarDh").set(0f, 0f, 0f, 0f);
+			// Composite and DH depth may use different resolutions. Keep the screen scale per pass.
+			if (dh) shader.setSampler("DhDepth", DhGroundMeshDh.depthTex);
+			shader.safeGetUniform("FarDh").set(0f, dh ? 1f : 0f, 1f / DhGroundComposite.width(), 1f / DhGroundComposite.height());
 			if (water && cloudWaterFrame) FarWaterCloudCoverage.begin();
 			int drawnParts = drawTiers(shader, COMP_VIEW, COMP_PROJ, compCam, false, water);
 			boolean repairWater = water && cloudWaterFrame && drawnParts > 0;
@@ -1564,9 +1568,10 @@ public final class DhGroundMesh {
 		if (e.phase == net.minecraftforge.event.TickEvent.Phase.START) {
 			DhGroundMeshAfterPack.frameStart();
 			lastPartDraws=framePartDraws; lastShaderApplies=frameShaderApplies;
-			if (level != null && level == Minecraft.getInstance().level && worldFrames < 600) {
+			if (level != null && level == Minecraft.getInstance().level) {
 				worldParts += lastPartDraws;
-				if (++worldFrames == 120 || worldFrames == 600) {
+				if (++worldFrames == 120 || worldFrames == 600 || worldFrames % 1800 == 0) {
+					RadarAddonMod.LOGGER.info("[FarMeshFlight] frames={} {}{}", worldFrames, DhGroundObjectClient.flightStatus(), DhGroundFrameClock.flightStats());
 					var main = Minecraft.getInstance().getMainRenderTarget();
 					RadarAddonMod.LOGGER.info("[FarMeshWorld] generation={} frames={} asked={} answered={} tiles={} parts={} last={} composite={} target={}/{} size={}x{} coverage={}",
 						generation, worldFrames, worldAsked, worldAnswered, HAVE.size(), worldParts, lastPartDraws,

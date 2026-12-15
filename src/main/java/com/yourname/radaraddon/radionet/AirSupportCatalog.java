@@ -9,10 +9,10 @@ import java.util.List;
 public final class AirSupportCatalog {
 
     /** AI_INFO 名；TAOV 键为 default:名。 */
-    public static final List<String> BLUEPRINTS = List.of("jh17", "noxes-FOX2", "noxes-jdam", "rseji-AGM", "jh17-cbu");
-    public static final List<Integer> DRIVERS = List.of(0, 1, 0, 2, 0);
+    public static final List<String> BLUEPRINTS = List.of("jh17", "noxes-FOX2", "noxes-jdam", "rseji-AGM", "jh17-cbu", "ch53-lift");
+    public static final List<Integer> DRIVERS = List.of(0, 1, 0, 2, 0, 2);
     public static final List<String> LABELS = List.of("JH-17 对地（火箭/机炮/AGM）", "NOXES FOX2 制空", "NOXES JDAM 轰炸",
-            "RSEJI 直升机（AGM+机枪）", "JH-17 集束轰炸（8×500kg）");
+            "RSEJI 直升机（AGM+机枪）", "JH-17 集束轰炸（8×500kg）", "CH-53 运输机（6座）");
     /** E2：每架次券价。弹药不限，只有油量（{@code AirSupportOps.LOITER_TICKS}）。 */
     public static final int COST = 20;
 

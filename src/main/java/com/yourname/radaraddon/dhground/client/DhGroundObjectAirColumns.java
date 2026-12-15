@@ -75,6 +75,7 @@ final class DhGroundObjectAirColumns {
         for (int dx = 0; dx < side; dx++) for (int dz = 0; dz < side; dz++) {
             int col = step == 1 ? dx * 16 + dz : Byte.toUnsignedInt(representatives[index++]);
             int offset = ((x + dx) * 64 + z + dz) * depth;
+            if (revision == 0 && target[offset] != 0L) continue;
             System.arraycopy(runs, col * DEPTH, target, offset, Math.min(depth, DEPTH));
             if (depth > DEPTH) Arrays.fill(target, offset + DEPTH, offset + depth, 0L);
         }

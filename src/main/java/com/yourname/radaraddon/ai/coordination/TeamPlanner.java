@@ -108,7 +108,8 @@ public final class TeamPlanner {
             double d=t.goal.distance(u.x(),u.z());
             double radius=u.air() ? (u.type()==Participant.HELI?90:250)
                 : t.order==RegionTask.GATHER?12:t.goal.sector()<0?48:16;
-            boolean here=d<=radius && u.real() && loaded;
+            boolean flying=t.flightState.containsKey(key);
+            boolean here=(flying?t.settled.contains(key):d<=radius) && u.real() && loaded;
             boolean pause=false;
             if(here) {
                 t.waiting.remove(key);
@@ -118,20 +119,20 @@ public final class TeamPlanner {
                 long since=t.waiting.computeIfAbsent(key,k->now);
                 pause=now-since<50;
             } else t.waiting.remove(key);
-            if((marching && !u.air() && d>56) || here || pause || !loaded || !u.real() || d<t.best.getOrDefault(key,Double.MAX_VALUE)-2) {
+            if(flying || (marching && !u.air() && d>56) || here || pause || !loaded || !u.real() || d<t.best.getOrDefault(key,Double.MAX_VALUE)-2) {
                 t.progress.put(key,now); t.best.put(key,d);
             } else if(now-t.progress.getOrDefault(key,now)>(u.air()?600:300)) {
                 t.release(key,"移动超时"); t.blocked.put(key,now+200); continue;
             }
-            String state=!loaded?"等待区块":!u.real()?"等待实体":here?"到位":pause?"等队":"转移中";
+            String state=flying?t.flightState.get(key):!loaded?"等待区块":!u.real()?"等待实体":here?"到位":pause?"等队":"转移中";
             Assignment prior=t.active.get(key);
-            boolean wait=pause || !loaded;
+            boolean wait=pause || !loaded && !flying;
             RegionGoal endpoint=u.air()?t.goal:endpoint(t,index++,ground);
             if(!prior.goal().equals(endpoint) || wait!=prior.waiting() || !state.equals(prior.state()))
                 t.active.put(key,new Assignment(endpoint,wait,state));
         }
-        boolean done=ground>0 ? arrived*2>ground : airHere>0;
-        t.phase=!loaded?"等待区块":t.active.isEmpty()?(t.blocked.isEmpty()?"等待成员":"等待重组"):
+        boolean done=ground>0 ? arrived*2>ground : airHere>0 && t.settled.containsAll(t.flightState.keySet());
+        t.phase=!loaded?(t.flightState.isEmpty()?"等待区块":"沿途预载"):t.active.isEmpty()?(t.blocked.isEmpty()?"等待成员":"等待重组"):
             done?"到位":t.active.values().stream().anyMatch(Assignment::waiting)?"等队":"转移中";
         return done;
     }

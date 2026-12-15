@@ -235,6 +235,24 @@ public final class TaovAirFlightBridge {
 	 * The first ai_flight's {maxPitchOmega, maxYawOmega, maxTwistOmega, idealSpeed, speed, maxDeltaVelocity, gainVelocity} (rad/s, m/s);
 	 * NaN where a getter is missing; null without TAOV / network / ai_flight. For TaovFlightEnvelope (planning) and /radar_ai pilot.
 	 */
+	public static net.minecraft.core.BlockPos flightBlock(ServerLevel level,Object ship){
+		if(!ensure() || ship==null || flightClz==null || !VS2ReflectionHelper.isLiveMinecraftLevel(level))return null;
+		Object loaded=VS2ReflectionHelper.asLoadedServerShip(ship);
+		net.minecraft.core.BlockPos[] out={null};
+		try {
+			Object net=networkGet.invoke(null,loaded==null?ship:loaded);
+			if(net==null)return null;
+			Consumer<Object> op=be->{
+				if(out[0]==null && be instanceof net.minecraft.world.level.block.entity.BlockEntity e)
+					out[0]=e.getBlockPos().immutable();
+			};
+			forEachObject.invoke(net,flightClz,op);
+		}catch(ReflectiveOperationException ex){
+			com.yourname.radaraddon.RadarAddonMod.LOGGER.debug("Cannot resolve transport cabin",ex);
+		}
+		return out[0];
+	}
+
 	public static double[] flightParams(ServerLevel level, Object ship) {
 		if (!ensure() || level == null || ship == null || flightClz == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return null;
 		Object loaded = VS2ReflectionHelper.asLoadedServerShip(ship);

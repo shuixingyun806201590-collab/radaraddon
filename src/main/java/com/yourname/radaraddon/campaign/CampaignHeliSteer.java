@@ -86,6 +86,14 @@ public final class CampaignHeliSteer {
         if(LAST_FLOWN.size()>256)LAST_FLOWN.clear();
         com.yourname.radaraddon.ai.AiHeliRotor.keep(l,ship,sid); // FighterAirPilot spins the rotor only when it flies the hull itself
         Vec3 nose=nose(l,ship,sid);
+        if(!station && (u.regionGoal!=null || u.task.equals("SUPPLY") || u.task.equals("RETURN")) && CampaignFront.flat(u.pos,goal)>140){
+            if(u.airRoute==null)u.airRoute=new com.yourname.radaraddon.ai.tac.HeliRoute();
+            if(l.getGameTime()>=u.airRefresh){
+                u.airLeg=com.yourname.radaraddon.ai.tac.HeliDriver.waypoint(l,u.airRoute,u.pos,goal);
+                u.airRefresh=l.getGameTime()+(u.airLeg==null?1:10);
+            }
+            if(u.airLeg!=null && CampaignFront.flat(u.pos,u.airLeg)>35)goal=u.airLeg;
+        }else u.airLeg=null;
         double gy=goal.y;
         if(!station){BlockPos col=BlockPos.containing(u.pos.x,0,u.pos.z);if(CampaignChunks.loaded(l,col))gy=Math.max(gy,l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,col.getX(),col.getZ())+CRUISE_AGL);
             gy=Math.max(gy,com.yourname.radaraddon.ai.AiAltitude.floorAhead(l,u.pos.x,u.pos.z,nose.x,nose.z,nose.x,nose.z)+CRUISE_AGL);} // en route: over the ground here and ahead (heliOrbit's floorAhead), not into a ridge

@@ -77,7 +77,7 @@ final class RegionTransit {
         return new Assignment(next,false,path.road?"沿公路机动":"分段转移");
     }
 
-    void apply(ServerLevel l,RegionTask t,Map<String,Participant> units,Predicate<Participant> allowed) {
+    void apply(ServerLevel l,RegionTask t,Map<String,Participant> units,Set<UUID> flying,Predicate<Participant> allowed) {
         List<Participant> groups=t.active.keySet().stream().map(units::get)
             .filter(p->p!=null && !p.air() && allowed.test(p)).toList();
         if(groups.isEmpty())return;
@@ -89,7 +89,7 @@ final class RegionTransit {
             var members=RegionSquads.members(l,p);
             squads.put(p.key(),members);all.addAll(members);
         }
-        Set<UUID> reserved=new HashSet<>();
+        Set<UUID> reserved=new HashSet<>(flying);
         boolean local=CampaignChunks.loaded(l,new BlockPos(t.goal.x(),0,t.goal.z()));
         String status=null;
         for(Participant p:groups)if(p.type()==Participant.VEHICLE){
@@ -152,6 +152,11 @@ final class RegionTransit {
                 if(d>far){far=d;report=a;}
             }
             if(waiting>0 || aboard>0){
+                if(e.getValue().stream().anyMatch(s->flying.contains(s.getUUID()))){
+                    lagging.add(t.id);
+                    t.active.put(e.getKey(),new Assignment(t.goal,true,"空运 "+aboard+" · 等候 "+waiting));
+                    continue;
+                }
                 String label=waiting>0?"正在登车":report==null?"搭乘中":"搭乘 "+aboard+" · 步行 "+(e.getValue().size()-aboard);
                 t.active.put(e.getKey(),new Assignment(report==null?t.goal:report.goal(),report==null || report.waiting(),label));
                 if(status==null)status=label;

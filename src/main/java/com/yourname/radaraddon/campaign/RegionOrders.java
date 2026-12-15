@@ -30,6 +30,7 @@ public final class RegionOrders extends SavedData {
     final Map<String,Participant> units=new LinkedHashMap<>();
     final Map<UUID,Long> requests=new HashMap<>(), edits=new HashMap<>();
     private final RegionTransit transit=new RegionTransit();
+    private final RegionFlights helicopters=new RegionFlights();
     final RegionAir air=new RegionAir();
     private final Map<UUID,List<Participant>> owners=new HashMap<>();
     private final Map<Integer,List<Participant>> towns=new HashMap<>();
@@ -127,6 +128,7 @@ public final class RegionOrders extends SavedData {
         if(l==null || !VS2ReflectionHelper.isLiveMinecraftLevel(l))return;
         RegionOrders service=get(l);
         if(service.enabled)service.run(l,l.getGameTime());
+        else if(l.getGameTime()%5==0){service.helicopters.begin();service.helicopters.finish(l);}
     }
 
     private void refreshOwners(ServerLevel l) {
@@ -185,6 +187,7 @@ public final class RegionOrders extends SavedData {
             CampaignSavedData d=CampaignSavedData.get(l);
             if(now-lastAuto>=20 || urgent){auto(d);lastAuto=now;}
             if(plans.isEmpty() && campaign.isEmpty() && goals.isEmpty()) {
+                helicopters.begin();helicopters.finish(l);
                 transit.clear(l);
                 lastScan=now; lastSnapshot=-100; urgent=false; pending.clear(); air.clear(); units.clear(); owners.clear(); towns.clear();
                 return;
@@ -227,10 +230,12 @@ public final class RegionOrders extends SavedData {
                 setDirty();
             }
         }
+        helicopters.status(t,local,air);
         boolean arrived=TeamPlanner.update(t,local,now,loaded,t.leader!=null);
         if(t.needsUpdate(now) || hash!=t.rosterHash) {
             t.rosterHash=hash;
             TeamPlanner.form(t,pool,Set.of(),now);
+            helicopters.status(t,local,air);
             arrived=TeamPlanner.update(t,local,now,loaded,t.leader!=null);
             if(t.leader!=null)setDirty();
         }
@@ -256,9 +261,14 @@ public final class RegionOrders extends SavedData {
         Set<Integer> sites=new HashSet<>();
         Set<String> old=new HashSet<>(goals.keySet());
         List<RegionTask> work=new ArrayList<>(plans.values()); work.addAll(campaign.values());
+        helicopters.begin();
+        for(RegionTask t:work)if(t.leader==null || enabled && ready.contains(t.leader))
+            helicopters.issue(l,t,units,air,p->p.available() && t.permits(p) &&
+                (p.owner()==null || ready.contains(p.owner()) && air.allowed(p.key(),t.team,t.iff)));
+        helicopters.finish(l);
         transit.begin();
         for(RegionTask t:plans.values())if(enabled && ready.contains(t.leader))
-            transit.apply(l,t,units,p->p.available() && t.permits(p) && ready.contains(p.owner()) && air.allowed(p.key(),t.team,t.iff));
+            transit.apply(l,t,units,helicopters.reserved,p->p.available() && t.permits(p) && ready.contains(p.owner()) && air.allowed(p.key(),t.team,t.iff));
         transit.finish(l);
         for(RegionTask t:work)for(var entry:t.active.entrySet()) {
             String key=entry.getKey();

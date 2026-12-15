@@ -4,9 +4,12 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex 极简头盔 HUD C，13b8eeb8d0c6 已覆盖海猴 A672AD6D，Alt 展开，实机待验。
-- Codex [DH 空中地景](docs/ai/tasks/2026-12-15-dh-column.md) radar-motion，开发 dhground/client、DhGroundObjectWatch、DH mixin 与注册、对应测试，飞行视角保留道路与城区。
-- Codex 机械腿跑跳、落地和触手自动攻击，limb 与语言。
+- Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) testflight/craft 与 HeliRotorBlockEntity，玩家驾驶。
+- Codex 机械肢存档与蓝图重绑定，LimbBaseBlockEntity、LimbAssembler、CranePartEntity。
+- Codex [机械腿跑跳和触手自动攻击](docs/ai/tasks/2026-12-15-bound.md) 3e306a6f2d50 海猴 CAEA60B9，实机待测。
+- Codex [直升机六阶段](docs/ai/tasks/2026-12-15-heli.md) 3dce94caa 已安装海猴 3A207896，含 fe4ebcaca，radionet=9，编队与运输实机待验。
+- Codex 极简头盔 HUD C，client/hmd、CraftFlightHud，仅客户端显示。
+- Codex [DH 空中地景](docs/ai/tasks/2026-12-15-dh-column.md) radar-motion，空中城区二期，dhground 采集、DH 导入和覆盖、far_mesh、测试及海猴相关配置。
 - Codex [远景调速](docs/ai/tasks/2026-12-15-dh-pressure.md) 0809e4d5963e 已覆盖海猴 E2624C58，含 9e821d78c，待实测。
 - Codex [触手举升与悬吊](docs/ai/tasks/2026-12-15-claw-lift.md) 6313cc65bdc2 / 98b82c91，limb_drive=15，已含在海猴 E2624C58。
 - Codex [客户端更新](docs/ai/tasks/2026-12-15-client-tick.md) 9a789a52f314 已覆盖海猴 B2727C43，含 1dde1a595 和 VS 诊断，待同路线实测。
@@ -20,7 +23,7 @@
 - Codex [座椅弹射](docs/ai/tasks/2026-12-15-ejection.md) 490a6c0aee77 含 54d8bb103，已覆盖海猴 1D5B933A。craft_input=5，实飞待验。
 - Codex [关节实例绘制](工作经验/lessons/hinge-instances.md) 54d8bb103cb7 覆盖海猴 1A0D0103，含 0c7d7d9226e1，双 GPU 验证，实机待验。
 - Codex [机械肢制动和跨关节伸缩](docs/ai/tasks/2026-12-15-limb-brake.md) 0c7d7d922 含 f92738071，limb_drive=11，a2a52038 已覆盖，实机待验。
-- Codex [区域协同](docs/ai/tasks/2026-12-15-coordination.md) 0809e4d5963e 上修复 GroundTruckTest / FriendlyArmor 测试车登记及 RegionTransit / MarchPath / GroundRoadTrip / GroundNavPilot 原地反复转向。
+- Codex [区域协同](docs/ai/tasks/2026-12-15-coordination.md) 2314128ff 含 0809e4d5963e。海猴已装 82C1B034，修复测试车登记与城市转向，实机待验。
 - Codex [机械肢侧坡与伸缩](docs/ai/tasks/2026-12-15-limb-slide.md) 3af7864af0ec9a1578199d144f712f7e6c14e711 含固定翼，limb_drive=10，34771c8f 已覆盖，实机待验。
 - Codex [中型顶点流和关节](工作经验/lessons/medium-stream.md) 05defd96bfa1 覆盖海猴 FF4FE3B3，含 3af7864af0ec，双 GPU 离线通过，实机待验。
 - Codex [固定翼飞控](docs/ai/tasks/2026-12-15-flight.md) fb5ee240db69 含 881e0629f，craft_input=4。C1C82D14 已封装，海猴运行中未覆盖，实飞待验。

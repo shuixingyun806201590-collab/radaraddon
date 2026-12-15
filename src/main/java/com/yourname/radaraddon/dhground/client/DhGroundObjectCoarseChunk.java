@@ -27,11 +27,13 @@ final class DhGroundObjectCoarseChunk {
         long total = 240; // chunk, arrays, map node and boxed key; independent of the fine source's lifetime
         long[] order = new long[64];
         boolean[] built = DhGroundObjectAirColumns.builtPalette(chunk);
+        int best = 0, urban = -1;
         for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) {
-            int index = x * 2 + z, n = 0, highest = Integer.MIN_VALUE, lowest = Short.MAX_VALUE;
+            int index = x * 2 + z, n = 0, features = 0, highest = Integer.MIN_VALUE, lowest = Short.MAX_VALUE;
             for (int dx = 0; dx < 8; dx++) for (int dz = 0; dz < 8; dz++) {
                 int col = (x * 8 + dx) * 16 + z * 8 + dz, begin = chunk.offset(col), end = chunk.end(col);
                 int top = end > begin ? chunk.top(end - 1) : Short.MIN_VALUE;
+                if (end > begin && built[chunk.materialIndex(end - 1)]) features++;
                 lowest = Math.min(lowest, top);
                 for (int span = end - 1; span >= begin; span--) if (chunk.kind(span) != DhGroundObjectChunk.WATER) {
                     highest = Math.max(highest, chunk.top(span)); break;
@@ -43,13 +45,15 @@ final class DhGroundObjectCoarseChunk {
             // keeps all of its actual vertical gaps; it never averages a bridge into a hill.
             int column = DhGroundObjectAirColumns.select(chunk, built, order, 64);
             columns[index] = new DhGroundObjectCoarseColumn(chunk, column);
+            if (features > best) { best = features; urban = index; }
             occluders[index] = highest;
             minimumTop[index] = lowest;
             total += columns[index].bytes();
         }
         DhGroundObjectCoarseColumn[] ordered = columns.clone();
         Arrays.sort(ordered, java.util.Comparator.comparingInt(c -> c.size() == 0 ? Short.MIN_VALUE : c.tops[c.size() - 1]));
-        aggregate = ordered[2];
+        // Preserve substantial rooftops when fine detail is compacted to one column per chunk.
+        aggregate = best >= 40 ? columns[urban] : ordered[2];
         aggregateMinimum = Arrays.stream(minimumTop).min().orElse(Short.MIN_VALUE);
         if (compact) { Arrays.fill(columns, aggregate); total = 240 + aggregate.bytes(); }
         bytes = total;

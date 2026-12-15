@@ -333,6 +333,7 @@ def run():
         srcs = [str(SRC / "ai/tac" / f) for f in ("TacV.java", "TacMode.java", "TacPicture.java", "TacMemory.java", "TacCommand.java", "TacPlanner.java",
                                                   "GaMode.java", "GaPicture.java", "GaMemory.java", "GaCommand.java", "GaPlanner.java", "HeliMode.java",
                                                   "HeliPicture.java", "HeliMemory.java", "HeliCommand.java", "HeliBody.java", "HeliPlanner.java")]
+        srcs += [str(SRC / f) for f in ("ai/tac/GaDropOrder.java","ai/tac/GaDropRun.java","radionet/AirdropCatalog.java")]
         srcs += [str(SRC / "compat/taov/TaovFlightEnvelope.java"), str(SRC / "munition/BombBallistics.java"), str(SRC / "munition/BombDrag.java")]
         h = tmp / "HeliHarness.java"
         h.write_text(JAVA_HARNESS, encoding="utf-8")
