@@ -54,6 +54,7 @@ public final class HeliPilot {
 	/** PL-014 R6: set only for a player-summoned friendly helicopter (HeliDriver.support); null for every other pilot. */
 	GaSupport support;
 	static final int LIFT=53;
+	public com.yourname.radaraddon.campaign.AirTaxi taxi;
 	private HeliOrder order;
 	private HeliFlight flight=new HeliFlight();
 	private TacV traffic=TacV.ZERO;
@@ -341,6 +342,7 @@ public final class HeliPilot {
 
 	/** Back to physics: static off, the body's velocity handed over (a shot-off rotor falls), TAOV's lease released. */
 	void release(ServerLevel l, Object ship, String why) {
+		if(taxi!=null)taxi.close(l,this);
 		if (ship != null) {
 			if (posed) {
 				VsPhysics.setStatic(ship, false);

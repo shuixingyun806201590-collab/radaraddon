@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex [玩家接送与机降](docs/ai/tasks/2026-12-15-lift.md) 76f35cd3d，含 5f9c33a39，radionet=10，已覆盖海猴 916A3D2C，待重启实测。
 - Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) testflight/craft 与 HeliRotorBlockEntity，玩家驾驶。
 - Codex [铁路与渲染调度](docs/ai/tasks/2026-12-15-rail-pacing.md) 5de0e4a6d1a4 已覆盖海猴 590C9B12，实机待验。
 - Codex [机械肢存档与蓝图重绑定](docs/ai/tasks/2026-12-15-limb-save.md) 27cdca5be46d 已覆盖海猴 1D649093，待实机。

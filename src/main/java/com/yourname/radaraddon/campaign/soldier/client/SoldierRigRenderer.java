@@ -320,6 +320,7 @@ public final class SoldierRigRenderer {
         float yaw=r.pelvisYaw;
         if(!dead && s.getVehicle() instanceof com.yourname.radaraddon.campaign.DeckSeat seat){
             com.yourname.radaraddon.ai.coordination.DeckMotion.pose(r.frame,r.pelvis,r.spine,r.proneNodes,seat.progress(partial));
+            if(seat.descent()>0)com.yourname.radaraddon.ai.coordination.DeckMotion.rappel(r.frame,r.pelvis,r.spine,r.proneNodes,seat.descent(),partial);
             r.flat=0;
             yaw=Mth.rotLerp(partial,seat.yRotO,seat.getYRot());
         }

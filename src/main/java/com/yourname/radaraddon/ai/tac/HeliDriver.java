@@ -68,6 +68,7 @@ public final class HeliDriver {
 			}
 			HeliPilot p = row.getValue();
 			if (p.support != null) p.support.beforeHeli(p, l.getGameTime());
+			if(p.taxi!=null)p.taxi.tick(l,ship,p);
 			p.tick(l, ship);
 			if (p.support != null) p.support.afterHeli(p, l.getGameTime());
 			if (p.dead) {
