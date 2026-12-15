@@ -128,17 +128,27 @@ public class PageBench extends AbstractDhWorld {
         }
         for(int x:new int[]{-4,-3}){
             keys=page(x);
-            long[] old=new long[31],next=new long[31];
+            var bean = java.lang.management.ManagementFactory.getThreadMXBean();
+            var memory = bean instanceof com.sun.management.ThreadMXBean tracked
+                    && tracked.isThreadAllocatedMemorySupported() && tracked.isThreadAllocatedMemoryEnabled()
+                    ? tracked : null;
+            long[] old=new long[31],next=new long[31],allocated=new long[31];
             for(int i=-15;i<31;i++)for(int j=0;j<2;j++){
                 boolean quick=((i+j)&1)==0;
                 var source=quick?fast:ref;
+                long beforeBytes = memory == null ? 0 : memory.getCurrentThreadAllocatedBytes();
                 long start=System.nanoTime();
                 var result=source.access().readBatch(source,keys,2);
                 long duration=System.nanoTime()-start;
+                if (memory != null && i >= 0 && quick) allocated[i] = memory.getCurrentThreadAllocatedBytes() - beforeBytes;
                 assert result.size()==(x==-4?16:0);
                 if(i>=0)(quick?next:old)[i]=duration;
             }
             Arrays.sort(old);Arrays.sort(next);
+            if (memory != null) {
+                Arrays.sort(allocated);
+                System.out.println("packed calling thread median bytes/page=" + allocated[15]);
+            }
             System.out.printf(Locale.ROOT,"PASS %s page, 31 pairs public %.3f ms packed %.3f ms %.2fx%n",
                     x==-4?"populated":"missing",old[15]/1e6,next[15]/1e6,(double)old[15]/next[15]);
         }
