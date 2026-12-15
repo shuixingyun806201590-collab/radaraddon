@@ -1,0 +1,152 @@
+import com.seibel.distanthorizons.core.api.external.methods.data.DhApiTerrainDataRepo;
+import com.seibel.distanthorizons.core.api.internal.SharedApi;
+import com.seibel.distanthorizons.core.dataObjects.fullData.sources.FullDataSourceV2;
+import com.seibel.distanthorizons.core.file.fullDatafile.V2.FullDataSourceProviderV2;
+import com.seibel.distanthorizons.core.level.IDhLevel;
+import com.seibel.distanthorizons.core.sql.dto.FullDataSourceV2DTO;
+import com.seibel.distanthorizons.core.util.FullDataPointUtil;
+import com.seibel.distanthorizons.core.world.*;
+import com.seibel.distanthorizons.core.wrapperInterfaces.block.IBlockStateWrapper;
+import com.seibel.distanthorizons.core.wrapperInterfaces.world.ILevelWrapper;
+import com.seibel.distanthorizons.api.enums.config.*;
+import com.seibel.distanthorizons.api.enums.worldGeneration.EDhApiWorldGenerationStep;
+import com.yourname.radaraddon.dhground.*;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import java.lang.reflect.Proxy;
+import java.nio.file.*;
+import java.util.*;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** Temporary DH SQLite provider and real cache, decoder and MC blocks. The level and
+ * wrapper factory are fixtures. No access to a Minecraft save or an installed database. */
+public class PageBench extends AbstractDhWorld {
+    PageBench() {super(EWorldEnvironment.CLIENT_ONLY);}
+    public IDhLevel getOrLoadLevel(ILevelWrapper w){throw new AssertionError("generation");}
+    public IDhLevel getLevel(ILevelWrapper w){return w==Probe.world?Probe.client:null;}
+    public List<IDhLevel> getAllLoadedLevels(){return List.of(Probe.client);}
+    public int getLoadedLevelCount(){return 1;}
+    public void unloadLevel(ILevelWrapper w){throw new AssertionError();}
+    public void close(){}
+    static int register(FullDataSourceV2 full, BlockState state, String name) {
+        var wrapper=(IBlockStateWrapper)Proxy.newProxyInstance(PageBench.class.getClassLoader(),
+                new Class[]{IBlockStateWrapper.class},(o,m,a)->switch(m.getName()){
+                    case "getWrappedMcObject" -> state.isAir()?null:state;
+                    case "isAir" -> state.isAir();
+                    case "getSerialString","toString" -> name;
+                    case "hashCode" -> name.hashCode();
+                    case "equals" -> o==a[0];
+                    case "isSolid" -> !state.isAir();
+                    case "isLiquid" -> false;
+                    case "getOpacity" -> state.isAir()?0:16;
+                    case "getMaterialId" -> (byte)0;
+                    default -> throw new AssertionError(m);
+                });
+        Probe.fixtureStates.put(name,wrapper);
+        return full.mapping.addIfNotPresentAndGetId(Probe.biome,wrapper);
+    }
+    static void build(long pos,boolean partial) throws Exception {
+        try(var full=FullDataSourceV2.createEmpty(pos)) {
+            int air=register(full,Blocks.AIR.defaultBlockState(),"minecraft:air");
+            int ground=register(full,Blocks.DIRT.defaultBlockState(),"minecraft:dirt");
+            int roof=register(full,Blocks.BRICKS.defaultBlockState(),"minecraft:bricks");
+            int road=register(full,Blocks.GRAY_CONCRETE.defaultBlockState(),"minecraft:gray_concrete");
+            for(int x=0;x<64;x++) for(int z=0;z<64;z++) {
+                if(partial && x==0 && z==0)continue;
+                boolean house=(x&15)>=5 && (x&15)<=11 && (z&15)>=4 && (z&15)<=10;
+                var data=new LongArrayList();
+                data.add(FullDataPointUtil.encode(air,house?244:256,house?140:128,(byte)0,(byte)15));
+                if(house) {
+                    data.add(FullDataPointUtil.encode(roof,1,139,(byte)0,(byte)0));
+                    data.add(FullDataPointUtil.encode(air,11,128,(byte)6,(byte)2));
+                }
+                data.add(FullDataPointUtil.encode(x%16<2?road:ground,1,127,(byte)0,(byte)0));
+                data.add(FullDataPointUtil.encode(ground,127,0,(byte)0,(byte)0));
+                full.setSingleColumn(data,x,z,EDhApiWorldGenerationStep.SURFACE,EDhApiWorldCompressionMode.MERGE_SAME_BLOCKS);
+            }
+            try(var dto=FullDataSourceV2DTO.CreateFromDataSource(full,EDhApiDataCompressionMode.UNCOMPRESSED)){
+                Probe.db.repo.save(dto);
+            }
+        }
+    }
+    static List<Long> page(int x) {
+        List<Long> keys=new ArrayList<>();
+        for(int n=0;n<16;n++)keys.add(DhGroundObjectChunk.key(x*4+n/4,n%4));
+        return keys;
+    }
+    static DhGroundObjectDhContext context(DhGroundObjectDhAccess api){
+        return new DhGroundObjectDhContext(api,DhApiTerrainDataRepo.INSTANCE,Probe.world,Probe.world,-64,320,true);
+    }
+    static void run()throws Exception{
+        SharedConstants.tryDetectVersion(); Bootstrap.bootStrap();
+        for(var b:List.of(Blocks.AIR,Blocks.DIRT,Blocks.BRICKS,Blocks.GRAY_CONCRETE))
+            for(var state:b.getStateDefinition().getPossibleStates()) state.initCache();
+        var forward = new DhGroundObjectFlightScan();
+        var near = new DhGroundObjectScan();
+        near.reset(-2,0,8);
+        forward.position(-90,15,false);
+        assert forward.nextPage(2048,near)==DhGroundObjectChunk.key(-2,0);
+        forward.position(-98,15,true);
+        Set<Long> priority = new HashSet<>();
+        for(int i=0;i<42;i++) {
+            long key=forward.nextPage(2048,near);
+            assert DhGroundObjectChunk.x(key)<-2 && priority.add(key);
+        }
+        forward.position(500,500,true);
+        near.reset(7,7,8);
+        assert forward.nextPage(2048,near)==DhGroundObjectChunk.key(7,7);
+        Probe.start();
+        SharedApi.setDhWorld(new PageBench());
+        Class.forName("dh_sqlite.JDBC");
+        Path dir=Files.createDirectory(Path.of("fixture"));
+        Probe.db=new FullDataSourceProviderV2(Probe.client,null,dir.toFile());
+        build(Probe.key(-4),false);
+        var api=DhGroundObjectDhAccess.optional();
+        var fast=context(api);
+        var ctor=DhGroundObjectDhAccess.class.getDeclaredConstructor();ctor.setAccessible(true);
+        var ordinary=ctor.newInstance();
+        var checked=DhGroundObjectDhAccess.class.getDeclaredField("checkedPage");
+        checked.setAccessible(true); checked.set(ordinary,true);
+        var ref=context(ordinary);
+        String before=Probe.digest();
+        var keys=page(-4);
+        var previous=ordinary.readBatch(ref,keys,1);
+        var data=api.readBatch(fast,keys,1);
+        System.out.println("DH page ref="+previous.size()+" fast="+data.size()+DhGroundObjectDhAccess.pageStatus());
+        assert previous.size()==16 && data.size()==16 && DhGroundObjectDhAccess.pageStatus().contains("pages=1 ");
+        for(int i=0;i<16;i++){
+            var c=data.get(i);
+            assert c.key()==keys.get(i) && c.sameContent(previous.get(i));
+            assert c.material(c.end(0)-1).contains("gray_concrete");
+            int top=c.end(6*16+7)-1;
+            assert c.material(top).contains("bricks") && c.top(top)==76 && c.bottom(top)==75;
+        }
+        for(int x:new int[]{-4,-3}){
+            keys=page(x);
+            long[] old=new long[31],next=new long[31];
+            for(int i=-15;i<31;i++)for(int j=0;j<2;j++){
+                boolean quick=((i+j)&1)==0;
+                var source=quick?fast:ref;
+                long start=System.nanoTime();
+                var result=source.access().readBatch(source,keys,2);
+                long duration=System.nanoTime()-start;
+                assert result.size()==(x==-4?16:0);
+                if(i>=0)(quick?next:old)[i]=duration;
+            }
+            Arrays.sort(old);Arrays.sort(next);
+            System.out.printf(Locale.ROOT,"PASS %s page, 31 pairs public %.3f ms packed %.3f ms %.2fx%n",
+                    x==-4?"populated":"missing",old[15]/1e6,next[15]/1e6,(double)old[15]/next[15]);
+        }
+        assert before.equals(Probe.digest());
+        build(Probe.key(-5),true);
+        var partial=api.readBatch(fast,page(-5),3);
+        assert partial.size()==15 && partial.get(0).key()==page(-5).get(1);
+        assert !DhGroundObjectDhAccess.pageStatus().contains("publicOnly");
+        System.out.println("PASS real DH repo, exact 16 chunks, negative positions, missing first block, DB digest unchanged"+DhGroundObjectDhAccess.pageStatus());
+    }
+    public static void main(String[] args) {
+        try {run();System.exit(0);} catch(Throwable t){t.printStackTrace();System.exit(1);}
+    }
+}

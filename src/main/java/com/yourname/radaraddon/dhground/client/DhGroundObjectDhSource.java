@@ -19,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Read-only complete-column imports from DH; one bounded worker, one cache per batch, no render-thread terrain IO. */
 public final class DhGroundObjectDhSource {
-    private static final int MAX_COOLDOWN = 8192, BATCH = 12, MISS_TICKS = 200;
+    private static final int MAX_COOLDOWN = 8192, BATCH = 16, MISS_TICKS = 200;
     private static final long TIMEOUT_NANOS = 2_000_000_000L;
     private static final DhGroundObjectReadGate READER = new DhGroundObjectReadGate("radaraddon-objects-dh-client");
     private static final DhGroundObjectFlightScan FORWARD = new DhGroundObjectFlightScan();
@@ -30,7 +30,7 @@ public final class DhGroundObjectDhSource {
     private static Object connection;
     private static DhGroundObjectDhContext context;
     private static DhGroundObjectDhWork active;
-    private static long epoch, tick, nextProbe, imports, misses, rejected, timeouts, failures, warnedAt = Long.MIN_VALUE;
+    private static long epoch, tick, nextProbe, resumeAt, imports, misses, rejected, timeouts, failures, warnedAt = Long.MIN_VALUE;
     private static int anchorX, anchorZ, radius, turns;
     private static boolean positioned;
     private DhGroundObjectDhSource() {}
@@ -53,7 +53,9 @@ public final class DhGroundObjectDhSource {
         FORWARD.position(camera.x, camera.z, positioned && boundedRadius == radius);
         if (!positioned || boundedRadius != radius || Math.abs((long) cx - anchorX) >= 8 || Math.abs((long) cz - anchorZ) >= 8) {
             anchorX = cx; anchorZ = cz; radius = boundedRadius; positioned = true;
-            NEAR.reset(cx, cz, Math.min(32, (radius + 15) / 16)); FAR.reset(cx, cz, (radius + 15) / 16 + 1);
+            int pages = (radius + 63) / 64 + 1;
+            NEAR.reset(cx >> 2, cz >> 2, Math.min(8, pages));
+            FAR.reset(cx >> 2, cz >> 2, pages);
         }
         if (active != null) finish();
         if (!ready.isEmpty() && (context == null || tick >= nextProbe)) {
@@ -63,7 +65,7 @@ public final class DhGroundObjectDhSource {
             context = live; nextProbe = tick + (context == null ? 100 : 200);
         }
         boolean limited = DhGroundUploadPacer.limitedDh(DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian());
-        int allowance = limited ? 2 : 6;
+        int allowance = limited ? 2 : DhGroundFrameClock.lastWhole() < 18_000_000L ? 12 : 6;
         long until = System.nanoTime() + (limited ? 180_000L : 450_000L);
         while (!ready.isEmpty() && allowance-- > 0 && System.nanoTime() < until) {
             DhGroundObjectChunk chunk = ready.removeFirst();
@@ -71,25 +73,30 @@ public final class DhGroundObjectDhSource {
                     && DhGroundObjectClient.acceptImported(world, connection, chunk)) imports++;
             else rejected++;
         }
-        if (ready.size() > BATCH || active != null || READER.physicallyBusy()) return;
+        if (ready.size() > (limited ? 2 : 8) || active != null || READER.physicallyBusy() || tick < resumeAt) return;
         if (tick >= nextProbe || context == null) {
             if (tick < nextProbe) return;
             context = select(); nextProbe = tick + (context == null ? 100 : 200);
         }
         if (context == null) return;
-        int batch = limited ? 4 : BATCH;
-        List<Long> keys = new ArrayList<>(batch);
-        for (int tries = 0; tries < 64 && keys.size() < batch; tries++) {
-            long key = switch (++turns & 3) {
+        // One source per job even at low FPS. Keep the same 64 candidate ceiling.
+        // Group nearby results before the render thread starts the next mesh job.
+        List<Long> keys = new ArrayList<>(BATCH);
+        for (int tries = 0; tries < 4 && keys.isEmpty(); tries++) {
+            long page = switch (++turns & 3) {
                 case 0 -> FAR.next();
-                case 2 -> FORWARD.next(radius, NEAR);
+                case 2 -> FORWARD.nextPage(radius, NEAR);
                 default -> NEAR.next();
             };
-            int x = DhGroundObjectChunk.x(key), z = DhGroundObjectChunk.z(key);
-            if (!DhGroundObjectScan.within(x, z, camera.x, camera.z, radius) || DhGroundObjectClient.hasObserved(x, z)
-                    || cooldown.getOrDefault(key, Long.MIN_VALUE) > tick || keys.contains(key)
-                    || VS2ReflectionHelper.isShipyardClaimChunk(world, x, z)) continue;
-            keys.add(key);
+            int ox = DhGroundObjectChunk.x(page) << 2, oz = DhGroundObjectChunk.z(page) << 2;
+            for (int i = 0; i < BATCH; i++) {
+                int x = ox + (i >> 2), z = oz + (i & 3);
+                long key = DhGroundObjectChunk.key(x, z);
+                if (!DhGroundObjectScan.within(x, z, camera.x, camera.z, radius)
+                        || cooldown.getOrDefault(key, Long.MIN_VALUE) > tick || DhGroundObjectClient.hasObserved(x, z)
+                        || VS2ReflectionHelper.isShipyardClaimChunk(world, x, z)) continue;
+                keys.add(key);
+            }
         }
         if (keys.isEmpty()) return;
         DhGroundObjectDhContext captured = context;
@@ -114,7 +121,7 @@ public final class DhGroundObjectDhSource {
         if (!work.read.result.isDone() && !work.read.expired(System.nanoTime(), TIMEOUT_NANOS)) return;
         active = null;
         for (long key : work.keys) remember(key, tick + MISS_TICKS);
-        if (work.read.expired(System.nanoTime(), TIMEOUT_NANOS)) { work.read.cancel(); timeouts++; return; }
+        if (work.read.expired(System.nanoTime(), TIMEOUT_NANOS)) { work.read.cancel(); timeouts++; resumeAt = tick + 20; return; }
         if (work.world != world || work.connection != connection || work.epoch != epoch) { rejected++; return; }
         // Same live world can receive a new keyed DH wrapper: refuse data tied to the old handle.
         DhGroundObjectDhContext current = select();
@@ -126,7 +133,7 @@ public final class DhGroundObjectDhSource {
             misses += work.keys.size() - data.size();
             ready.addAll(data);
         } catch (RuntimeException failure) {
-            failures++;
+            failures++; resumeAt = tick + 20;
             if (warnedAt == Long.MIN_VALUE || tick - warnedAt >= 200) {
                 warnedAt = tick; RadarAddonMod.LOGGER.warn("FarMesh DH import kept prior complete data", failure);
             }
@@ -139,11 +146,13 @@ public final class DhGroundObjectDhSource {
     private static void cancel() { if (active != null) { active.read.cancel(); active = null; } }
     public static void clear() {
         epoch++; cancel(); world = null; connection = null; context = null; positioned = false;
-        cooldown.clear(); ready.clear(); nextProbe = 0;
+        cooldown.clear(); ready.clear(); nextProbe = resumeAt = 0;
+        imports = misses = rejected = failures = timeouts = 0;
     }
     public static String status() {
         return "dhImport=" + imports + " miss=" + misses + " stale=" + rejected + " timeout=" + timeouts
                 + " failure=" + failures + " busy=" + READER.physicallyBusy() + " api=" + DhGroundObjectDhAccess.status()
-                + " dhLevel=" + (context == null ? "none" : context.minY() + ".." + context.maxY()) + " ready=" + ready.size();
+                + " dhLevel=" + (context == null ? "none" : context.minY() + ".." + context.maxY()) + " ready=" + ready.size()
+                + DhGroundObjectDhAccess.pageStatus();
     }
 }

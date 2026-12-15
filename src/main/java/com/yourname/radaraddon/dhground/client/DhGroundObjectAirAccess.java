@@ -9,7 +9,7 @@ import java.util.concurrent.Executor;
 final class DhGroundObjectAirAccess {
     private static final String CORE = "com.seibel.distanthorizons.core.";
     final Field wrapper, tree, position, data, depth, offset;
-    final Method unwrap, create, mark, adjacent, executor, reload;
+    final Method unwrap, create, mark, empty, adjacent, executor, reload;
 
     DhGroundObjectAirAccess() throws ReflectiveOperationException {
         Class<?> section = Class.forName(CORE + "render.LodRenderSection");
@@ -25,6 +25,7 @@ final class DhGroundObjectAirAccess {
         unwrap = Class.forName("com.seibel.distanthorizons.api.interfaces.IDhApiUnsafeWrapper").getMethod("getWrappedMcObject");
         create = column.getMethod("createEmpty", long.class, int.class, int.class);
         mark = column.getMethod("markNotEmpty");
+        empty = column.getMethod("isEmpty");
         adjacent = Class.forName(CORE + "pos.DhSectionPos").getMethod("getAdjacentPos", long.class, Class.forName(CORE + "enums.EDhDirection"));
         executor = Class.forName(CORE + "util.threading.ThreadPoolUtil").getMethod("getRenderLoadingExecutor");
         reload = tree.getType().getMethod("reloadPos", long.class);
@@ -32,15 +33,27 @@ final class DhGroundObjectAirAccess {
 
     Executor pool() throws ReflectiveOperationException { return (Executor) executor.invoke(null); }
 
-    Object fill(Object source, long pos, int minY, DhGroundObjectAirColumns[] chunks) throws ReflectiveOperationException {
+    DhGroundObjectAirEdges borders(Object source, int minY) throws ReflectiveOperationException {
+        if (source == null || offset.getInt(source) != minY || Boolean.TRUE.equals(empty.invoke(source))) return null;
+        int layers = depth.getInt(source);
+        if (layers < 1 || layers > DhGroundObjectAirEdges.MAX_DEPTH) return null;
+        LongArrayList list = (LongArrayList) data.get(source);
+        if (list.size() != 4096 * layers) return null;
+        return new DhGroundObjectAirEdges(list.elements(), layers);
+    }
+
+    Object fill(Object source, long pos, int minY, DhGroundObjectAirColumns[] chunks, int edge,
+                DhGroundObjectAirEdges cached) throws ReflectiveOperationException {
         int step = 1 << ((int) (pos & 127) - 6), width = 4 * step;
-        if (source == null) source = create.invoke(null, pos, DhGroundObjectAirColumns.DEPTH, minY);
+        if (source == null) source = create.invoke(null, pos, cached == null ? DhGroundObjectAirColumns.DEPTH : cached.depth, minY);
         int layers = depth.getInt(source);
         LongArrayList list = (LongArrayList) data.get(source);
         if (offset.getInt(source) != minY || layers < 1 || list.size() != 4096 * layers) return source;
         long[] array = list.elements();
+        if (cached != null) cached.restore(edge, array);
         for (int i = 0; i < chunks.length; i++) {
-            if (chunks[i] != null) chunks[i].write(array, layers, i / width * (16 / step), i % width * (16 / step), step);
+            int cell = DhGroundObjectAirEdges.index(edge, i, width);
+            if (chunks[i] != null) chunks[i].write(array, layers, cell / width * (16 / step), cell % width * (16 / step), step, edge);
         }
         mark.invoke(source);
         return source;
