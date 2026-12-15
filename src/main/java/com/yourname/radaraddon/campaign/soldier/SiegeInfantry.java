@@ -994,6 +994,23 @@ public final class SiegeInfantry {
      * siege squad of {@code count} (SoldierRoster.squad: an MG, a shoulder SAM when someone flies, an RPG when players drive).
      * Returns the squad number, -1 when none spawned; why (WHY.length) counts the points turned down.
      */
+    public static int cabin(ServerLevel l,int key,net.minecraft.world.phys.Vec3 at,long ship,BlockPos origin,int count){
+        if(SoldierContent.SOLDIER==null || !VS2ReflectionHelper.isLiveMinecraftLevel(l))return -1;
+        int[] roster=SoldierRoster.squad(count,1,alive(key),false,false);
+        int squad=++squads,made=0;
+        for(int i=0;i<Math.min(6,roster.length);i++){
+            SiegeSoldier s=SoldierContent.SOLDIER.create(l);
+            if(s==null)continue;
+            s.town=key;s.squad=squad;s.member=i;s.setKind(roster[i]);
+            double[] off=SoldierSquads.offset(i,roster.length);
+            s.goalX=at.x+off[0];s.goalZ=at.z+off[1];s.hasGoal=true;
+            if(!com.yourname.radaraddon.campaign.DeckSeat.arrive(l,ship,origin,s,i))continue;
+            SQUADS.computeIfAbsent(squad,id->new SoldierSquad(id,key,-1,at.x,at.z)).size++;
+            made++;
+        }
+        return made==0?-1:squad;
+    }
+
     public static int spawnContest(ServerLevel l, int key, int[] xs, int[] ys, int[] zs, int n, double goalX, double goalZ, int count, int[] why) {
         if (SoldierContent.SOLDIER == null || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return -1;
         CampaignSavedData d = CampaignSavedData.get(l);

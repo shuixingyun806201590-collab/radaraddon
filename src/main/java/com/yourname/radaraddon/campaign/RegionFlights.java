@@ -48,7 +48,7 @@ final class RegionFlights {
             Participant p=wing.get(slot);
             long sid=air.hull(p.key());
             HeliPilot pilot=HeliDriver.pilot(sid);
-            if(pilot==null || !used.add(sid))continue;
+            if(pilot==null || pilot.taxi!=null || !used.add(sid))continue;
             if(leased.get(sid)!=pilot)lifts.remove(sid);
             TacV at=new TacV(p.x(),0,p.z());
             boolean follow=!pilot.transport() && t.order==RegionTask.ADVANCE && leader!=null &&
@@ -82,6 +82,7 @@ final class RegionFlights {
             if(used.contains(sid))continue;
             HeliPilot pilot=e.getValue();
             AirLift lift=lifts.get(sid);
+            if(pilot.taxi!=null){it.remove();lifts.remove(sid);continue;}
             if(lift!=null && pilot.carrying && HeliDriver.pilot(sid)==pilot){
                 var pos=com.yourname.radaraddon.vs2.VsPhysics.worldPos(com.yourname.radaraddon.vs2.VsPhysics.loadedShipById(l,sid));
                 if(pos!=null){

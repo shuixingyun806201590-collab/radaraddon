@@ -172,6 +172,7 @@ public final class CraneRopeClimbClient {
 				CraneRopeGrip.letGo(CraneRopeClimbMath.COOLDOWN);
 				return;
 			}
+			if(RappelClient.stepInside(p,top))return;
 			double[] r = com.yourname.radaraddon.rappel.RappelMath.topHold(ox, oz);
 			if (r[0] != 0.0 || r[1] != 0.0) {
 				p.move(MoverType.SHULKER, new Vec3(r[0], 0.0, r[1]));

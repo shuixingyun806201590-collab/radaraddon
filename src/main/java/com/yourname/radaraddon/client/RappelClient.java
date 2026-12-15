@@ -136,6 +136,28 @@ public final class RappelClient {
 		return RappelMath.topOut(forward, head, top.y, ahead);
 	}
 
+	/** Lift over the sill first. Every step uses normal collision movement. */
+	static boolean stepInside(LocalPlayer p,Vec3 top){
+		if(p.isShiftKeyDown() || p.input.forwardImpulse<=0 || !RappelMath.atTop(p.getY()+p.getBbHeight(),top.y))return false;
+		double yaw=Math.toRadians(p.getYRot());
+		Vec3 forward=new Vec3(-Math.sin(yaw),0,Math.cos(yaw));
+		for(double d=.52;d<1.95;d+=.22){
+			Vec3 q=p.position().add(forward.scale(d));
+			if(Math.hypot(q.x-top.x,q.z-top.z)>RappelMath.TOP_REACH+.1)break;
+			Vec3 start=new Vec3(q.x,p.getY()+1.35,q.z);
+			WorldShipRayHit hit=WorldShipRayClip.clip(p.level(),start,start.add(0,-1.85,0),-1L);
+			if(hit==null || hit.miss())continue;
+			double up=hit.location().y-p.getY()+.04;
+			if(up>1.28 || up<-.45)continue;
+			Vec3 step=forward.scale(d).add(0,up,0);
+			if(!p.level().noCollision(p,p.getBoundingBox().move(step)))continue;
+			if(up>.08)p.move(MoverType.SHULKER,new Vec3(0,Math.min(.15,up),0));
+			else p.move(MoverType.SHULKER,forward.scale(.12));
+			return true;
+		}
+		return false;
+	}
+
 	/** RP-1 r3: terrain or a ship within RappelMath.TOP_FLOOR under the local player's feet (climbing off: let go there). */
 	static boolean floorUnder(LocalPlayer p) {
 		Vec3 from = p.position().add(0.0, 0.05, 0.0);
