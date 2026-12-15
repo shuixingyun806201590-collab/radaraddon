@@ -57,7 +57,8 @@ final class RegionFlights {
             String mode=follow?"跟随":switch(t.order){case RegionTask.GATHER->"集结";case RegionTask.RETURN->"撤回";
                 case RegionTask.HOLD->"驻留";default->"转移";};
             HeliOrder order=new HeliOrder(id(t),dest,mode,slot,wing.size(),t.flightBearing,Double.NaN,32,now+35);
-            if(pilot.transport()){
+            // Radio movement never implicitly loads troops. Only the campaign uses automatic lifts.
+            if(pilot.transport() && t.leader==null){
                 AirLift lift=lifts.computeIfAbsent(sid,AirLift::new);
                 order=lift.update(l,pilot,order,at,group,reserved,false);
             }

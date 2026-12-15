@@ -165,15 +165,33 @@ public final class RegionOrders extends SavedData {
     }
     private List<Participant> pool(RegionTask t) {
         if(t.leader==null)return towns.getOrDefault(t.goal.town(),List.of());
+        if(t.individual){
+            Participant u=units.get(t.selected.iterator().next());
+            return u!=null && u.owner()!=null && ready.contains(u.owner()) && t.permits(u) &&
+                air.allowed(u.key(),t.team,t.iff)?List.of(u):List.of();
+        }
         List<Participant> pool=new ArrayList<>();
         for(UUID owner:t.joined)if(ready.contains(owner)) {
             for(Participant u:owners.getOrDefault(owner,List.of())) {
-                if(!air.allowed(u.key(),t.team,t.iff))continue;
+                if(t.routes.containsKey(u.key()) || !air.allowed(u.key(),t.team,t.iff))continue;
                 if(t.active.containsKey(u.key()) || t.selected.contains(u.key()) ||
                     t.goal.distance(u.x(),u.z())<=(u.air()?8192:32768))pool.add(u);
             }
         }
         return pool;
+    }
+
+    private List<RegionTask> roster() {
+        List<RegionTask> work=new ArrayList<>();
+        for(RegionTask parent:plans.values()){
+            work.add(parent);
+            for(RegionTask child:parent.routes.values()){
+                child.syncFrom(parent);
+                work.add(child);
+            }
+        }
+        work.addAll(campaign.values());
+        return work;
     }
 
     private void run(ServerLevel l,long now) {
@@ -193,8 +211,7 @@ public final class RegionOrders extends SavedData {
                 return;
             }
             scan(l,d,now);
-            List<RegionTask> work=new ArrayList<>(plans.values());
-            work.addAll(campaign.values());
+            List<RegionTask> work=roster();
             if(!work.isEmpty())Collections.rotate(work,rotation++%work.size());
             work.sort(Comparator.<RegionTask>comparingInt(t->t.dirty?-1:0).thenComparingInt(t->-t.priority));
             pending.clear(); pending.addAll(work);
@@ -237,14 +254,14 @@ public final class RegionOrders extends SavedData {
             TeamPlanner.form(t,pool,Set.of(),now);
             helicopters.status(t,local,air);
             arrived=TeamPlanner.update(t,local,now,loaded,t.leader!=null);
-            if(t.leader!=null)setDirty();
+            if(t.leader!=null && !t.individual)setDirty();
         }
-        if(t.reselect)t.phase="重新选择成员";
+        if(t.reselect)t.phase=t.routes.isEmpty()?"重新选择成员":"独立指挥";
         else if(t.leader!=null && !ready.contains(t.leader))t.phase="发起人离线";
-        else if(t.order==RegionTask.ADVANCE && t.leader!=null && arrived && !transit.enRoute(t,local)) {
+        else if((t.individual || t.order==RegionTask.ADVANCE) && t.leader!=null && arrived && !transit.enRoute(t,local)) {
             boolean captured=CampaignCitySiege.holder(t.goal.town(),t.goal.sector())==SiegeCapture.OURS;
             if(t.complete(arrived,captured,()->next(t.goal))) {
-                if(t.order==RegionTask.ADVANCE) {
+                if(t.individual || t.order==RegionTask.ADVANCE) {
                     TeamPlanner.update(t,local,now,CampaignChunks.loaded(l,new BlockPos(t.goal.x(),0,t.goal.z())),true);
                     urgent=true;
                 }
@@ -260,17 +277,19 @@ public final class RegionOrders extends SavedData {
         Set<UUID> people=new HashSet<>();
         Set<Integer> sites=new HashSet<>();
         Set<String> old=new HashSet<>(goals.keySet());
-        List<RegionTask> work=new ArrayList<>(plans.values()); work.addAll(campaign.values());
+        List<RegionTask> work=roster();
         helicopters.begin();
         for(RegionTask t:work)if(t.leader==null || enabled && ready.contains(t.leader))
             helicopters.issue(l,t,units,air,p->p.available() && t.permits(p) &&
                 (p.owner()==null || ready.contains(p.owner()) && air.allowed(p.key(),t.team,t.iff)));
         helicopters.finish(l);
         transit.begin();
-        for(RegionTask t:plans.values())if(enabled && ready.contains(t.leader))
+        for(RegionTask t:work)if(enabled && ready.contains(t.leader))transit.prepare(l,t,units);
+        work.sort(Comparator.comparingInt(t->t.individual && t.selected.iterator().next().startsWith("F")?1:0));
+        for(RegionTask t:work)if(t.leader!=null && enabled && ready.contains(t.leader))
             transit.apply(l,t,units,helicopters.reserved,p->p.available() && t.permits(p) && ready.contains(p.owner()) && air.allowed(p.key(),t.team,t.iff));
         transit.finish(l);
-        for(RegionTask t:work)for(var entry:t.active.entrySet()) {
+        for(RegionTask t:work)if(t.leader==null || enabled && ready.contains(t.leader))for(var entry:t.active.entrySet()) {
             String key=entry.getKey();
             Participant p=units.get(key);
             if(p==null || !p.available() || !t.permits(p) || p.owner()!=null &&
@@ -300,7 +319,7 @@ public final class RegionOrders extends SavedData {
         if(action.equals("off") || action.equals("on")) {
             enabled=action.equals("on"); setDirty(); urgent=true;
             if(!enabled) {
-                for(RegionTask t:plans.values()) {t.active.clear();t.dirty=true;}
+                for(RegionTask t:roster()) {t.active.clear();t.dirty=true;}
                 campaign.clear(); pending.clear(); publish(l); air.clear();
             }
         }

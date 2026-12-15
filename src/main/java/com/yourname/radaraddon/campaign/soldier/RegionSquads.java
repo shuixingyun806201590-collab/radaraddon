@@ -15,6 +15,11 @@ public final class RegionSquads {
         return owner.equals(s.owner) && s.postGroup==null && !s.idle && s.isAlive() && !s.isPassenger()
             && (s.autonomous() || s.following) && s.squadData!=null && !s.squadData.skipPick(s.level().getGameTime());
     }
+    public static List<FriendlySoldier> manifest(ServerLevel l,UUID owner,Set<String> selected) {
+        if(selected.isEmpty())return List.of();
+        return FriendGroup.of(l,owner).stream().filter(s->eligibleForPickup(s,owner)
+            && selected.contains("F"+s.squad)).sorted(Comparator.comparing(FriendlySoldier::getUUID)).toList();
+    }
     public static List<FriendlySoldier> passengers(ServerLevel l,UUID owner,Set<String> selected,Vec3 near) {
         return FriendGroup.of(l,owner).stream().filter(s->eligibleForPickup(s,owner) && !s.boarding()
             && (selected.isEmpty() || selected.contains("F"+s.squad)) && s.distanceToSqr(near)<=48*48)

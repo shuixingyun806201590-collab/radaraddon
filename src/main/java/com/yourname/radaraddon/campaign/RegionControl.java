@@ -20,6 +20,7 @@ public final class RegionControl {
     private static boolean access(ServerPlayer p,RegionRequest r) {
         if(p.isSpectator() || !p.isAlive() || p.serverLevel()!=p.getServer().overworld())return false;
         return switch(r.source()) {
+            case CABIN -> AirTaxi.aboard(p) && p.isHolding(MianbaosModernwarfareModItems.FIRESUPPORTCALLERMORTAR.get());
             case RADIO -> RadioNetOps.nearRadio(p,r.station());
             case HALL -> CompanyHallActionPacket.requireNearHall(p,r.station());
             case HAND -> p.isHolding(MianbaosModernwarfareModItems.FIRESUPPORTCALLERMORTAR.get());
@@ -61,6 +62,24 @@ public final class RegionControl {
         limits.put(p.getUUID(),now);
         CompoundTag data=new CompoundTag();
         if(!service.enabled || !access(p,r))data.putString("error",service.enabled?"请靠近设备或手持对讲机":"区域协同已关闭");
+        else if(r.source()==CABIN){
+            AirSupportSortie flight=AirSupportOps.ownedBy(p.getUUID());
+            String key="R"+flight.id;
+            String op=r.action().startsWith("+")?r.action().substring(1):r.action();
+            String reply=reading?"":!key.equals(r.arg()) || !Set.of("advance","hold","gather","return","unload","pop","cancel").contains(op)
+                ?"请选择本机":AirTaxi.dispatch(p,flight,op,r.x()+.5,r.z()+.5,Set.of(),r.action().startsWith("+"));
+            data.putBoolean("accepted",reply.startsWith("§a"));
+            data.putString("op",r.action());data.putString("reply",reply);
+            var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(flight.shipId);
+            if(pilot!=null && pilot.taxi!=null){
+                ListTag rows=new ListTag();CompoundTag row=new CompoundTag();
+                row.putString("key",key);row.putString("name","CH-53");row.putBoolean("chosen",true);
+                row.putBoolean("available",true);row.putBoolean("lift",true);row.putBoolean("transport",true);
+                row.putDouble("x",p.getX());row.putDouble("z",p.getZ());
+                row.putInt("type",Participant.HELI);row.putInt("count",1);
+                pilot.taxi.describe(row);rows.add(row);data.put("members",rows);data.putBoolean("manual",true);
+            }
+        }
         else {
             int iff=network(p,r);
             if(service.plans.isEmpty() && r.source()==RADIO && service.snapshotDue(now))
@@ -69,7 +88,7 @@ public final class RegionControl {
             long version=before==null?0:before.version;
             String reply=apply(p,r,service,iff);
             RegionTask after=service.membership(p.getUUID());
-            data.putBoolean("accepted",before!=after || after!=null && after.version!=version);
+            data.putBoolean("accepted",reply.startsWith("§a") || before!=after || after!=null && after.version!=version);
             data.putString("reply",reply);
             data.putString("op",r.action());
             data.putInt("iff",iff);
@@ -100,6 +119,8 @@ public final class RegionControl {
             service.changed(t,"成员退出");
             return "已退出";
         }
+        boolean append=op.startsWith("+");
+        if(append)op=op.substring(1);
         int mode=switch(op) {
             case "advance" -> RegionTask.ADVANCE;
             case "hold" -> RegionTask.HOLD;
@@ -107,8 +128,12 @@ public final class RegionControl {
             case "return" -> RegionTask.RETURN;
             default -> -1;
         };
-        if(mode>=0 || op.equals("enqueue")) {
-            if(!allowedPoint(p,r,iff))return "请选世界内的有效坐标或同网标记";
+        boolean transport=op.equals("unload") || op.equals("board");
+        boolean editRoute=(op.equals("pop") || op.equals("cancel")) && !r.arg().isEmpty();
+        if(mode>=0 || transport || editRoute || op.equals("enqueue")) {
+            boolean explicit=!r.arg().isEmpty() && !r.arg().equals("*");
+            if((transport || append || editRoute) && !explicit)return "请先选中单位";
+            if(!editRoute && !allowedPoint(p,r,iff))return "请选世界内的有效坐标或同网标记";
             RegionGoal goal=mode>0?new RegionGoal(r.x(),r.z(),-1,-1):RegionOrders.point(r.x(),r.z());
             if(op.equals("enqueue")) {
                 if(r.source()!=RADIO || t==null || t.order!=RegionTask.ADVANCE)return "请先下达推进指令";
@@ -123,7 +148,7 @@ public final class RegionControl {
                 if(r.source()!=RADIO)return "请使用战术电台";
                 if(!r.arg().equals("*")) {
                     String[] keys=r.arg().split(",",-1);
-                    if(keys.length>RegionTask.MAX_GROUPS)return "最多选择 8 组";
+                    if(keys.length>RegionTask.MAX_GROUPS+(op.equals("board")?1:0))return "最多选择 8 组";
                     for(String key:keys) {
                         Participant u=service.units.get(key);
                         if(u==null || u.owner()==null || !u.available() || !picked.add(key) ||
@@ -136,11 +161,15 @@ public final class RegionControl {
                     }
                 }
             }
+            if(explicit){
+                return selected(p,r,service,t,team,iff,op,mode,append,picked);
+            }
             if(t==null) {
                 t=new RegionTask(UUID.randomUUID(),me,team,goal,mode);
                 service.plans.put(t.id,t);
             } else {
-                t.queue.clear();
+                if(!t.routes.isEmpty() && r.arg().isEmpty())return "已有独立指令，请在战术电台选择单位";
+                t.routes.clear();t.queue.clear();
                 t.move(goal,mode);
             }
             if(!r.arg().isEmpty()) {
@@ -169,7 +198,7 @@ public final class RegionControl {
                 if(bit==0 || t.mask==bit)return "至少保留一个类别";
                 t.mask^=bit;
             }
-            case "auto" -> {t.selected.clear();t.reselect=false;t.iff=iff;}
+            case "auto" -> {return "请在地图上为自动编组指定目标";}
             case "unit" -> {
                 Participant u=service.units.get(r.arg());
                 if(t.selected.contains(r.arg())) {
@@ -189,6 +218,63 @@ public final class RegionControl {
         return "调整已保存";
     }
 
+    private static String selected(ServerPlayer p,RegionRequest r,RegionOrders service,RegionTask t,
+                                   String team,int iff,String op,int mode,boolean append,Set<String> picked) {
+        UUID me=p.getUUID();
+        boolean edit=op.equals("pop") || op.equals("cancel");
+        boolean lift=op.equals("unload") || op.equals("board");
+        Set<String> infantry=new LinkedHashSet<>();
+        AirSupportSortie flight=null;
+        String aircraft=null;
+        for(String key:picked){
+            Participant u=service.units.get(key);
+            if(service.air.transport(key)!=null){
+                if(flight!=null || !me.equals(u.owner()))return "请选择自己的 CH-53";
+                flight=service.air.transport(key);aircraft=key;
+            }else if(u.type()==Participant.FOOT && me.equals(u.owner()))infantry.add(key);
+            RegionTask route=t==null?null:t.routes.get(key);
+            if(!lift && append && route!=null && route.queue.size()>=RegionTask.MAX_QUEUE)return "队列已满";
+        }
+        if(lift && (flight==null || op.equals("board") && infantry.isEmpty()))return "请选择运输机和己方步兵";
+        if(t!=null && !lift && !edit && t.routes.size()+picked.stream().filter(k->!t.routes.containsKey(k)).count()>96)
+            return "独立任务已满，请先取消闲置任务";
+        String reply=null;
+        if(flight!=null){
+            reply=AirTaxi.dispatch(p,flight,op,r.x()+.5,r.z()+.5,lift?infantry:Set.of(),append);
+            if(!reply.startsWith("§a"))return reply;
+            picked.remove(aircraft);
+        }
+        if(lift || picked.isEmpty()){
+            if(t!=null){
+                if(!append && !edit && lift)for(String key:infantry){t.routes.remove(key);t.release(key);}
+                if(t.reselect && t.routes.isEmpty() && t.joined.size()==1)service.plans.remove(t.id);
+                service.changed(t,"运输指令");
+            }
+            return reply;
+        }
+        if(edit && t==null)return "暂无路线";
+        RegionGoal target=new RegionGoal(r.x(),r.z(),-1,-1);
+        RegionTask parent=t;
+        if(parent==null){
+            parent=new RegionTask(UUID.randomUUID(),me,team,target,mode);
+            parent.reselect=true; // no implicit orders for non-selected units
+            service.plans.put(parent.id,parent);
+        }
+        parent.iff=iff;
+        UUID batch=UUID.randomUUID();
+        for(String key:picked){
+            RegionTask route=parent.routes.get(key);
+            if(op.equals("pop")){
+                if(route!=null){route.queue.pollLast();route.modes.pollLast();}
+            }else if(op.equals("cancel")){
+                parent.routes.remove(key);
+            }else parent.direct(key,target,mode,append,batch);
+        }
+        if(parent.reselect && parent.routes.isEmpty())service.plans.remove(parent.id);
+        service.changed(parent,op);
+        return (edit?"已更新":append?"已追加":"已下达")+" · "+picked.size()+" 组";
+    }
+
     private static boolean availableLeader(ServerPlayer p,RegionTask t) {
         ServerPlayer leader=p.getServer().getPlayerList().getPlayer(t.leader);
         return leader!=null && leader.level()==p.level() && !leader.isSpectator() && t.team.equals(RegionOrders.team(leader));
@@ -202,6 +288,7 @@ public final class RegionControl {
             data.put("plan",RegionPlanData.describe(own));
             data.putBoolean("leader",own.leader.equals(p.getUUID()));
             data.putBoolean("manual",own.reselect || !own.selected.isEmpty());
+            data.putBoolean("scoped",own.reselect && !own.routes.isEmpty());
         } else {
             ListTag options=new ListTag();
             for(RegionTask t:s.plans.values())if(options.size()<32 && t.team.equals(team) && availableLeader(p,t)) {
@@ -217,7 +304,8 @@ public final class RegionControl {
             if(u.owner()==null || !(own==null?p.getUUID().equals(u.owner()):own.joined.contains(u.owner())))continue;
             ServerPlayer owner=p.getServer().getPlayerList().getPlayer(u.owner());
             if(owner==null || !team.equals(RegionOrders.team(owner)) || !s.air.allowed(u.key(),team,own==null?iff:own.iff))continue;
-            Assignment a=own==null?null:own.active.get(u.key());
+            RegionTask route=own==null?null:own.route(u.key());
+            Assignment a=route==null?null:route.active.get(u.key());
             CompoundTag row=new CompoundTag();
             row.putString("key",u.key()); row.putString("name",owner.getScoreboardName()+" · "+u.label()+" ×"+u.size());
             row.putDouble("x",u.x()); row.putDouble("z",u.z());
@@ -228,14 +316,20 @@ public final class RegionControl {
             row.putBoolean("chosen",own!=null && own.selected.contains(u.key()));
             String status=u.available()?"待命":"独立指令";
             if(own!=null) {
-                status=own.exits.getOrDefault(u.key(),status);
-                row.putInt("distance",(int)own.goal.distance(u.x(),u.z()));
+                status=route.exits.getOrDefault(u.key(),status);
+                row.putInt("distance",(int)route.goal.distance(u.x(),u.z()));
+                if(route.individual)row.put("route",RegionPlanData.describe(route));
             }
             row.putString("state",a==null?status:a.state());
             if(u.type()==com.yourname.radaraddon.ai.coordination.Participant.HELI){
                 var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.air.hull(u.key()));
-                if(pilot!=null && pilot.transport())row.putString("name",owner.getScoreboardName()+" · CH-53");
-                if(a!=null && pilot!=null && pilot.waypoint()!=null){
+                if(pilot!=null && pilot.transport()){
+                    row.putString("name",owner.getScoreboardName()+" · CH-53");
+                    row.putBoolean("lift",p.getUUID().equals(u.owner()));
+                    row.putBoolean("transport",true);
+                    if(pilot.taxi!=null)pilot.taxi.describe(row);
+                }
+                if(pilot!=null && (a!=null || pilot.taxi!=null) && pilot.waypoint()!=null){
                     var next=pilot.waypoint();
                     row.putDouble("legX",next.x);row.putDouble("legZ",next.z);row.putInt("eta",pilot.eta());
                 }

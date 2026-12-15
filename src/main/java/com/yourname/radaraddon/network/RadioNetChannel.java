@@ -13,6 +13,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class RadioNetChannel {
 
     /**
+     * 13: scoped RTS routes, transport orders and actual stop markers.
      * 12: CH-53 orders specify landing sites. Only infantry take seats.
      * 11: CH-53 summon is a pickup with optional squad keys and an onward destination.
      * 7: bounded multi-group map commands and friendly unit positions.
@@ -23,7 +24,7 @@ public final class RadioNetChannel {
      * 2: RadioNetOpPacket (C2S, D7: call with chosen marks / addressee marks done / caller cancels).
      * 1: RadioNetDeltaPacket (S2C, per-net incremental marks/stations for subscribed players).
      */
-    private static final String PROTOCOL = "12";
+    private static final String PROTOCOL = "13";
     public static String protocol() { return PROTOCOL; }
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "radionet"),

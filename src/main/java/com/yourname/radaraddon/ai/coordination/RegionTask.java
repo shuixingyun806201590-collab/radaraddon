@@ -9,6 +9,11 @@ public final class RegionTask {
     public final String team;
     public final Set<UUID> joined = new LinkedHashSet<>();
     public final Deque<RegionGoal> queue = new ArrayDeque<>();
+    // A membership owns one optional default order and independent overrides keyed by live unit.
+    public final Map<String,RegionTask> routes=new LinkedHashMap<>();
+    public final Deque<Integer> modes=new ArrayDeque<>();
+    public final boolean individual;
+    public UUID cohort;
     public final Deque<Integer> recent = new ArrayDeque<>();
     public final Set<String> selected = new HashSet<>();
     public final Map<String,Assignment> active = new LinkedHashMap<>();
@@ -26,10 +31,32 @@ public final class RegionTask {
     public boolean dirty=true, reselect;
 
     public RegionTask(UUID id, UUID leader, String team, RegionGoal goal, int order) {
+        this(id,leader,team,goal,order,false);
+    }
+    private RegionTask(UUID id,UUID leader,String team,RegionGoal goal,int order,boolean individual){
+        this.individual=individual;
         this.id=id; this.leader=leader; this.team=team; this.goal=goal; this.order=order;
         if(leader!=null) joined.add(leader);
     }
 
+    public RegionTask route(String key){return routes.getOrDefault(key,this);}
+
+    public void syncFrom(RegionTask parent){
+        mask=parent.mask;priority=parent.priority;iff=parent.iff;
+        joined.clear();joined.addAll(parent.joined);
+    }
+    public void direct(String key,RegionGoal target,int mode,boolean append,UUID batch){
+        RegionTask current=routes.get(key);
+        if(append && current!=null){
+            if(current.queue.size()>=MAX_QUEUE)throw new IllegalStateException("Route full");
+            current.queue.addLast(target);current.modes.addLast(mode);
+            return;
+        }
+        RegionTask child=new RegionTask(UUID.randomUUID(),leader,team,target,mode,true);
+        child.syncFrom(this);child.selected.add(key);child.cohort=batch;
+        routes.put(key,child);
+        release(key);
+    }
     public void move(RegionGoal next,int mode) {
         goal=next; order=mode; stage++; phase="转移";
         flightState.clear();settled.clear();flightBearing=Double.NaN;
@@ -44,7 +71,17 @@ public final class RegionTask {
 
     /** Consume at most one step; the game's capture state is authoritative for towns. */
     public boolean complete(boolean arrived,boolean captured,java.util.function.Supplier<RegionGoal> adjacent) {
-        if(!arrived || leader==null || order!=ADVANCE)return false;
+        if(!arrived || leader==null)return false;
+        if(individual){
+            if(!queue.isEmpty()){
+                move(queue.removeFirst(),modes.removeFirst());
+                cohort=id;
+                return true;
+            }
+            phase=switch(order){case GATHER->"集结完成";case RETURN->"已撤回";default->"驻留";};
+            return false;
+        }
+        if(order!=ADVANCE)return false;
         if(goal.sector()>=0 && !captured){phase="等待区域归属";return false;}
         RegionGoal next=queue.pollFirst();
         if(next==null && goal.sector()>=0)next=adjacent.get();
@@ -65,7 +102,7 @@ public final class RegionTask {
         flightState.remove(k);settled.remove(k);active.remove(k); best.remove(k); progress.remove(k); waiting.remove(k); dirty=true;
     }
     public boolean permits(Participant u) {
-        return !reselect && (mask & u.type())!=0 && (selected.isEmpty() || selected.contains(u.key()))
+        return !routes.containsKey(u.key()) && !reselect && (mask & u.type())!=0 && (selected.isEmpty() || selected.contains(u.key()))
             && (leader==null ? u.owner()==null && goal.town()==u.town() : joined.contains(u.owner()));
     }
 }

@@ -31,6 +31,16 @@ final class CabinRopes {
             || !(yard.getBlockEntity(p) instanceof RappelAnchorBlockEntity be))return null;
         return be.seg();
     }
+    static boolean descending(ServerLevel l,Object ship,BlockPos origin,net.minecraft.server.level.ServerPlayer player){
+        if(player.isSpectator() || !player.isAlive() || player.onGround())return false;
+        Vec3 p=player.position();
+        for(int lane=0;lane<2;lane++){
+            var rope=line(l,ship,anchor(origin,lane));
+            if(rope!=null && p.y>=rope.bottom.y-.5 && p.y<=rope.top.y &&
+                Math.hypot(p.x-rope.top.x,p.z-rope.top.z)<2)return true;
+        }
+        return false;
+    }
     static Vec3 feet(ServerLevel l,CraneRopeSeg line,LivingEntity who){
         if(line==null || line.top.y-line.bottom.y<3)return null;
         Vec3 b=line.bottom,at=CrewSeats.stand(l,b.x,b.y,b.z);

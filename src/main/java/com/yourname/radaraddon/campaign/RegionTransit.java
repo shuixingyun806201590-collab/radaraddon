@@ -21,7 +21,17 @@ final class RegionTransit {
     private long refresh;
     private final Set<UUID> lagging=new HashSet<>();
 
-    void begin(){used.clear();window.begin();}
+    private final Map<UUID,List<FriendlySoldier>> passengers=new HashMap<>();
+    private final Set<UUID> reserved=new HashSet<>();
+    void begin(){used.clear();window.begin();passengers.clear();reserved.clear();}
+    void prepare(ServerLevel l,RegionTask route,Map<String,Participant> units){
+        if(!route.individual)return;
+        for(String key:route.active.keySet()){
+            Participant p=units.get(key);
+            if(p!=null && p.available() && route.permits(p) && p.type()==Participant.FOOT)
+                passengers.computeIfAbsent(route.cohort,k->new ArrayList<>()).addAll(RegionSquads.members(l,p));
+        }
+    }
     void finish(ServerLevel l) {
         window.finish(l);
         paths.keySet().retainAll(used);
@@ -89,7 +99,8 @@ final class RegionTransit {
             var members=RegionSquads.members(l,p);
             squads.put(p.key(),members);all.addAll(members);
         }
-        Set<UUID> reserved=new HashSet<>(flying);
+        if(t.individual)all=passengers.getOrDefault(t.cohort,List.of());
+        reserved.addAll(flying);
         boolean local=CampaignChunks.loaded(l,new BlockPos(t.goal.x(),0,t.goal.z()));
         String status=null;
         for(Participant p:groups)if(p.type()==Participant.VEHICLE){
