@@ -45,6 +45,11 @@ public final class RegionLink {
     public void tick() {
         if(++since>=(received?10:5) && !busy())send("read",null,"");
     }
+    public CompoundTag preview=new CompoundTag();
+    public void probe(BlockPos at,String key){
+        if(current!=this || !mayOrder() || busy() || source!=RegionRequest.RADIO)return;
+        RadioNetChannel.sendToServer(new RegionRequest(source,radio,id,"probe",at.getX(),at.getZ(),RegionRequest.NEW,0,key));
+    }
     public boolean startingRoute(){return pending.equals("advance") && busy();}
     public boolean busy() {
         return !pending.isEmpty() && net.minecraft.Util.getMillis()-sent<1800;
@@ -70,6 +75,7 @@ public final class RegionLink {
         var p=Minecraft.getInstance().player;
         if(link==null || !link.id.equals(response.screen()) || p==null || !p.getUUID().equals(link.player))return;
         CompoundTag data=response.data();
+        if(data.contains("probe")){link.preview=data;return;}
         if(data.contains("error") || data.getString("op").equals(link.pending))link.pending="";
         link.data=data;link.plan=data.getCompound("plan");link.received=true;link.generation++;
         String reply=data.getString("reply");

@@ -15,12 +15,13 @@ final class RegionPlanData {
     static CompoundTag point(RegionGoal g) {
         CompoundTag tag=new CompoundTag();
         tag.putInt("x",g.x()); tag.putInt("z",g.z());
+        if(g.line()){tag.putInt("sx",g.stepX());tag.putInt("sz",g.stepZ());}
         tag.putInt("town",g.town()); tag.putInt("sector",g.sector());
         return tag;
     }
 
     static RegionGoal point(CompoundTag tag) {
-        return new RegionGoal(tag.getInt("x"),tag.getInt("z"),tag.getInt("town"),tag.getInt("sector"));
+        return new RegionGoal(tag.getInt("x"),tag.getInt("z"),tag.getInt("town"),tag.getInt("sector"),tag.getInt("sx"),tag.getInt("sz"));
     }
 
     static CompoundTag describe(RegionTask t) {
@@ -32,7 +33,12 @@ final class RegionPlanData {
         tag.putInt("stage",t.stage); tag.putString("phase",t.phase);
         tag.putInt("size",t.active.size()); tag.putInt("players",t.joined.size());
         ListTag queue=new ListTag();
-        for(RegionGoal g:t.queue)queue.add(point(g));
+        var modes=t.modes.iterator();
+        for(RegionGoal g:t.queue){
+            CompoundTag node=point(g);
+            node.putInt("order",modes.hasNext()?modes.next():t.order);
+            queue.add(node);
+        }
         tag.put("queue",queue);
         return tag;
     }

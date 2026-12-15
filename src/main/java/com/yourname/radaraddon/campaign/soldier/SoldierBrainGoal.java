@@ -223,6 +223,12 @@ public final class SoldierBrainGoal extends Goal {
 
         if (SoldierKind.antiArmor(brain.kind)) shell(l, now);
         Vec3 fireAt = aim != null ? aim : shellAt;
+        if(fireAt==null && s instanceof FriendlySoldier walker && walker.inLine()){
+            march(l,now);
+            body.setSoldierPose(SoldierPose.HOLD);
+            poseNow=SoldierPose.HOLD;poseHeld=0;
+            return;
+        }
         sense.target = fireAt != null;
         sense.seen = aim != null;
         sense.targetDist = fireAt == null ? 0 : s.getEyePosition().distanceTo(fireAt);
@@ -1411,7 +1417,11 @@ public final class SoldierBrainGoal extends Goal {
     private void march(ServerLevel l,long now) {
         if(s.isInWater())s.getJumpControl().jump();
         double dx=body.goalX()-s.getX(),dz=body.goalZ()-s.getZ(),d=Math.hypot(dx,dz);
-        if(d<.8){s.getNavigation().stop();return;}
+        if(d<.8){
+            s.getNavigation().stop();
+            if(s instanceof FriendlySoldier walker)walker.turnToLine();
+            return;
+        }
         if(now<nextMarch || !SoldierPathBudget.take(now))return;
         nextMarch=now+15;
         double step=Math.min(1,16/d);

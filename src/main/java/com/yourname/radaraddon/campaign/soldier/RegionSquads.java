@@ -28,7 +28,7 @@ public final class RegionSquads {
     public static List<FriendlySoldier> members(ServerLevel l,Participant p) {
         return FriendGroup.of(l,p.owner()).stream().filter(s->!s.idle && s.isAlive() && s.postGroup==null &&
             s.squadData!=null && s.autonomous() && !s.meetingTransport() && !s.squadData.skipPick(l.getGameTime()) &&
-            (!s.isPassenger() || s.getVehicle() instanceof DeckSeat) && p.key().equals("F"+s.squad)).toList();
+            (!s.isPassenger() || s.getVehicle() instanceof DeckSeat) && p.key().equals("F"+s.squad)).sorted(Comparator.comparingInt(FriendlySoldier::member)).toList();
     }
     public static void collect(ServerLevel l, Consumer<Participant> sink) {
         Map<String,List<SoldierMob>> groups=new HashMap<>();

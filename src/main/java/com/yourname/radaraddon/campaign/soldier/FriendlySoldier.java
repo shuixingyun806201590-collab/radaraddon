@@ -45,9 +45,33 @@ public final class FriendlySoldier extends SoldierMob {
     int squad = -1, member;
     double goalX, goalZ;
     private Vec3 marchPoint;
+    private float facing=Float.NaN;
+    private java.util.UUID measured;
+    private int measuredStage;
+    private long movedAt,lastRead;
+    private double lastX,lastZ;
+    public boolean radioStalled(java.util.UUID route,int stage,boolean travelling){
+        long now=level().getGameTime();
+        if(!route.equals(measured) || measuredStage!=stage || now-lastRead>40 || !travelling
+            || Math.hypot(getX()-lastX,getZ()-lastZ)>1.5){
+            measured=route;measuredStage=stage;lastX=getX();lastZ=getZ();movedAt=now;
+        }
+        lastRead=now;
+        return now-movedAt>=120;
+    }
+    boolean inLine(){return Float.isFinite(facing) && marching();}
+    public void lineUp(Vec3 point,long until,float yaw){
+        if(meetingTransport())return;
+        march(point,until,false);facing=yaw;
+    }
+    void turnToLine(){
+        if(!inLine())return;
+        float yaw=net.minecraft.util.Mth.approachDegrees(getYRot(),facing,16);
+        setYRot(yaw);setYHeadRot(yaw);setYBodyRot(yaw);
+    }
     private long marchUntil, pickupUntil;
     public void meetTransport(Vec3 point,long until) {
-        marchPoint=point;marchUntil=pickupUntil=until;boarding=true;
+        facing=Float.NaN;marchPoint=point;marchUntil=pickupUntil=until;boarding=true;
     }
     boolean meetingTransport(){
         return pickupUntil>0 && level().getGameTime()<=pickupUntil && !isPassenger();
@@ -55,7 +79,7 @@ public final class FriendlySoldier extends SoldierMob {
     private boolean boarding;
     public void march(Vec3 point,long until,boolean approach) {
         if(meetingTransport())return;
-        marchPoint=point; marchUntil=until; boarding=approach;
+        facing=Float.NaN;marchPoint=point; marchUntil=until; boarding=approach;
     }
     boolean marching() {
         return marchPoint!=null && (autonomous() || following && meetingTransport()) && !isPassenger() && level().getGameTime()<=marchUntil
