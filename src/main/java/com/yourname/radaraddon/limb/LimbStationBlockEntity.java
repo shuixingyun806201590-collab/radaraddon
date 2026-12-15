@@ -32,7 +32,7 @@ public final class LimbStationBlockEntity extends BlockEntity implements MenuPro
 	@Nullable
 	private UUID token;
 	private String holder = "";
-	private int swing = 100, attack = 100, standby = LimbStationRules.STANDBY_SCORPION, auto;
+	private int swing = 100, attack = 100, standby = LimbStationRules.STANDBY_SCORPION, auto=LimbStationRules.AUTO_MOBS;
 
 	public LimbStationBlockEntity(BlockPos pos, BlockState state) {
 		super(LimbRegistry.STATION_BE.get(), pos, state);
@@ -126,7 +126,7 @@ public final class LimbStationBlockEntity extends BlockEntity implements MenuPro
 		swing = tag.contains(NBT_SWING) ? LimbStationRules.clampSwing(tag.getInt(NBT_SWING)) : 100;
 		attack = tag.contains(NBT_ATTACK) ? LimbStationRules.clampAttack(tag.getInt(NBT_ATTACK)) : 100;
 		standby = LimbStationRules.clampStandby(tag.getInt(NBT_STANDBY));
-		auto = LimbStationRules.clampAuto(tag.getInt(NBT_AUTO));
+		if (tag.contains(NBT_AUTO)) auto = LimbStationRules.clampAuto(tag.getInt(NBT_AUTO));
 	}
 
 	@Override

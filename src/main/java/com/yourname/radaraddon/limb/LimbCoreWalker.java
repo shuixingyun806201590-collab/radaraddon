@@ -42,12 +42,33 @@ public final class LimbCoreWalker {
 	private long retryAt;
 	private long nextSlipReport, nextStepSound;
 
+	private double fallSpeed;
+	private static final net.minecraft.resources.ResourceLocation BUNKER_STEP =
+			new net.minecraft.resources.ResourceLocation("mianbaos_modernwarfare","drone_walking2");
+
+	private void impact(ServerLevel level, CoreState s, double speed) {
+		double size=Math.max(0.25,Math.min(1.5,Math.sqrt(s.mass/40000.0)));
+		double radius=15+19*size;
+		double power=Math.min(1.6,(speed-3)*0.075*size);
+		for (var player:level.players()) {
+			if (player.isSpectator()) continue;
+			double d=Math.sqrt(player.distanceToSqr(s.p[0],s.p[1],s.p[2]));
+			double shake=power*Math.max(0,1-d/radius);
+			if (shake>0.035) com.yourname.radaraddon.network.RadarAddonNetwork.sendToClient(player,
+					new com.yourname.radaraddon.network.ScreenShakePacket((float)shake,6+(int)(shake*5)));
+		}
+	}
+
 	// A group landing in the same stride makes one impact at a real support point.
 	private void footfall(ServerLevel level, CoreState s, CoreTargets tg, CoreHull hull) {
-		if (last==null || last.foot.length!=tg.foot.length || level.getGameTime()<nextStepSound
+		if (tg.mode==CoreTargets.AIR) fallSpeed=Math.max(fallSpeed,-s.v[1]);
+		boolean landing=last!=null && last.mode==CoreTargets.AIR && (tg.mode==CoreTargets.LAND || tg.mode==CoreTargets.NORMAL);
+		if (landing && fallSpeed>4) impact(level,s,fallSpeed);
+		if (tg.mode!=CoreTargets.AIR) fallSpeed=0;
+		if (last==null || last.foot.length!=tg.foot.length || !landing && level.getGameTime()<nextStepSound
 				|| (tg.mode!=CoreTargets.NORMAL && tg.mode!=CoreTargets.LAND)) return;
 		double speed=Math.hypot(s.v[0],s.v[2]);
-		boolean landing=tg.mode==CoreTargets.LAND || last.mode==CoreTargets.AIR;
+
 		if (!landing && speed<0.7 && Math.abs(s.w[1])<0.25) return;
 		for (int i=0;i<tg.foot.length;i++) {
 			if (tg.foot[i]!=CoreTargets.FOOT_PLANTED || last.foot[i]==CoreTargets.FOOT_PLANTED
@@ -62,9 +83,18 @@ public final class LimbCoreWalker {
 			if (state.isAir()) continue;
 			double weight=Math.min(1,Math.max(0,(plan.legs[i].length-4)/10.0)+(1-hull.mobility));
 			double power=Math.min(1,0.18+0.48*weight+speed*0.035+(landing?0.4:0));
-			level.playSound(null,at[0],y,at[2],power>0.62 ? net.minecraft.sounds.SoundEvents.IRON_GOLEM_STEP
-					: net.minecraft.sounds.SoundEvents.STONE_STEP,net.minecraft.sounds.SoundSource.BLOCKS,
+			var step=net.minecraftforge.registries.ForgeRegistries.SOUND_EVENTS.getValue(BUNKER_STEP);
+			level.playSound(null,at[0],y,at[2],step!=null ? step : net.minecraft.sounds.SoundEvents.IRON_GOLEM_STEP,net.minecraft.sounds.SoundSource.BLOCKS,
 					(float)(0.25+power*0.85),(float)(1.03-weight*0.4+level.random.nextFloat()*0.07));
+			if (landing) {
+				level.playSound(null,at[0],y,at[2],net.minecraft.sounds.SoundEvents.ANVIL_LAND,
+						net.minecraft.sounds.SoundSource.BLOCKS,(float)(0.5+weight),0.62F);
+				for(int j=0;j<12;j++) {
+					double angle=j*Math.PI/6;
+					level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK,state),
+							at[0]+Math.cos(angle),y+0.14,at[2]+Math.sin(angle),0,Math.cos(angle),0.45,Math.sin(angle),0.24);
+				}
+			}
 			if (power>0.42) level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
 					net.minecraft.core.particles.ParticleTypes.BLOCK,state),at[0],y+0.08,at[2],(int)(power*9),0.32,0.07,0.32,0.055*power);
 			nextStepSound=level.getGameTime()+4;
