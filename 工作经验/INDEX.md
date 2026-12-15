@@ -5,7 +5,7 @@
 ## 定位
 - [远景查询与客户端更新](lessons/client-tick.md)
 - [天空和小批次上传](lessons/sky-stream.md)
-- [跨城、短倒车、贴墙及旧残骸](lessons/region-march.md)
+- [跨城、转向、测试车身份与旧残骸](lessons/region-march.md)
 - [VSafe 施力计时冲突](lessons/vs-inducer-vsafe.md)
 - [铁路交汇](lessons/rail-junction.md)
 - [关节实例绘制与远景复用](lessons/hinge-instances.md)
