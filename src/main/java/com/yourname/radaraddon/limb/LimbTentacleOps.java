@@ -44,7 +44,7 @@ public final class LimbTentacleOps {
 		// A held input can arrive every other tick. Scan the authorized hull once.
 		BlockPos at = m.order==LimbTentacleWheel.GUIDE ? LimbSeat.authorized(p) : null;
 		if (at==null) at=controlAt(p);
-		if (m.order==LimbTentacleWheel.GUIDE && (at==null || at.asLong()!=m.block || m.aim<0 || m.aim>4)) return;
+		if (m.order==LimbTentacleWheel.GUIDE && (at==null || at.asLong()!=m.block || m.aim<0 || m.aim>5)) return;
 		if (at == null) {
 			say(p, LimbTentacleWheel.refusal(false, 0.0, false, false, false, false, false));
 			return;
@@ -56,8 +56,11 @@ public final class LimbTentacleOps {
 		List<LimbBaseBlockEntity> ts = allTips(level, at);
         if (m.order==LimbTentacleWheel.GUIDE && m.aim>=3) {
             Vec3 point=new Vec3(m.x,m.y,m.z);
-            if (!(point.distanceToSqr(p.getEyePosition())<=RANGE*RANGE)) return;
-            for (var arm:ts) if (arm.lance()) arm.emitter.manual(level,p,m.aim==3 ? point : null);
+            if (m.aim!=4 && !(point.distanceToSqr(p.getEyePosition())<=(RANGE+4)*(RANGE+4))) return;
+            for (var arm:ts) if (arm.lance()) {
+                if (m.aim==5) arm.emitter.preview(level,point);
+                else arm.emitter.manual(level,p,m.aim==3 ? point : null);
+            }
             return;
         }
         ts.removeIf(LimbBaseBlockEntity::lance);
