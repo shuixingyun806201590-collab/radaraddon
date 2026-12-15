@@ -21,3 +21,8 @@
 
 - 查截图当局的 build 和 generation。FarMeshWorld 的 answered 可能重复，tiles 是缓存量，last 混有物件调用。FarMeshFlight 的 ahead=off 也可能只是镜头静止。用 FarMeshHorizon 分看 baseDraws、objectDraws、pending、previewReady 和 viewBuffers。后者取当前视线前方 512、1024、2048、4096 格各五个采样点的已发布网格键，不能代替最终像素。
 - 只调整请求顺序没有保证。旧上传队列把全部待细化的父块排到精细块之后。用当前地形树的稀疏层级填补空白，请求、着色、发布的在途量一起算，保留精细更新名额。回归见 tools/ai/FarMeshHorizonTest.java，覆盖停留、转向、旧键清理、限流、收敛及关闭配额。冷启动还要单独看 AllocationWindow 的城市线程和 DH 分配，并区分累计分配与堆常驻。
+
+## 飞机偶尔追上地形边界
+
+- 离线只测限流函数会漏掉正式调用点的开关。确认默认 meshPutQuota 开、flightGuard 关时也调用 requestBudget。若 pending 仍长期超过 128，对照版本、速度、迟到回包与着色吞吐。低速稳定时窗口可到 256。
+- 联看 FarMeshHorizon 的 viewBuffers 和航向采样 worstMissing。cachedAtWorst 高先看发布与上传，低先看 DH 数据到达、读取机会与 recovered。early 只记提前发布次数。不要用累计缺列推断同一时刻的可见率。用已封装 jar 作类路径编译 tools/ai/dh_column_probe/flight/Arrival.java，对比同预算下延迟可读的页面，真实帧耗时另测。

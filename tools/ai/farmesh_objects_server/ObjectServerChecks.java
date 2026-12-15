@@ -32,8 +32,10 @@ public final class ObjectServerChecks {
         DhGroundObjectWatch moving=new DhGroundObjectWatch(null,null,1024,10,0);
         moving.position(-9,0,16);moving.position(-17,0,16);
         var ahead=new java.util.HashSet<Long>();
+        var front=new java.util.HashSet<Long>();
         for(int i=1;i<=64;i++){
             long k=moving.next();
+            if ((i&3)==1) front.add(k);
             if((i&3)==2){
                 int x=DhGroundObjectChunk.x(k),z=DhGroundObjectChunk.z(k);
                 check(x>=-16 && x<=-13 && z>=0 && z<=3 && moving.within(x,z),"negative travel page");
@@ -44,6 +46,8 @@ public final class ObjectServerChecks {
         check(moving.take(64000).revision==2,"complete data wins against nearer preview");
         moving.offer(chunk(-1,0,3));
         check(moving.take(64000).revision==3,"complete data supersedes same chunk preview");
+        check(front.contains(DhGroundObjectChunk.key(-15,0))
+                && front.contains(DhGroundObjectChunk.key(-7,0)), "loaded front and short view within first four edge choices");
         check(ahead.size()==16,"complete 4x4 forward page within original lookup quota");
         moving.offer(chunk(12,0,4)); moving.offer(chunk(-20,0,4));
         check(moving.take(64000).chunkX==-20,"forward data before rear data of the same quality");

@@ -58,6 +58,19 @@ public final class DhGroundObjectFlightScan {
         return Math.abs(along - 256) + 3 * side;
     }
 
+    /** Interleave the front of the live view with the old square spiral.
+     * At 300 blocks/s a 128-block recenter can happen before that spiral
+     * ever reaches its outer rings. Use only the existing discovery quota. */
+    public long liveEdge(int pass, int viewChunks, int radius) {
+        int outer = Math.min(radius / 16 - 1, Math.max(2, viewChunks - 1));
+        int band = pass & 3;
+        int ahead = band == 0 ? outer : band == 1 ? Math.min(outer, 5)
+                : band == 2 ? Math.max(2, outer - 2) : Math.max(2, outer / 2);
+        int slot = (pass >>> 2) % 9;
+        int lateral = (slot + 1) / 2 * ((slot & 1) == 1 ? 16 : -16);
+        return sampleChunk(ahead * 16, lateral);
+    }
+
     public long sampleChunk(int ahead, int lateral) {
         return DhGroundObjectChunk.key((int)Math.floor((x + dirX * ahead - dirZ * lateral) / 16),
                 (int)Math.floor((z + dirZ * ahead + dirX * lateral) / 16));
@@ -106,6 +119,14 @@ public final class DhGroundObjectFlightScan {
         boolean ahead = (turn & 3) != 0;
         if (ahead ? attempt < 3 : attempt >= 2) return nextPage(radius, near);
         return ((turn + attempt) & 7) == 0 ? far.next() : near.next();
+    }
+
+    /** Unread alternatives for an unproductive retry. Rotate through the
+     * approaching centreline and sides without rewinding the long scan. */
+    public long nearPage(int turn) {
+        int slot = (turn >>> 2) % 9;
+        long point = sampleChunk(192 + (slot % 3) * 64, slot < 3 ? 0 : slot < 6 ? -64 : 64);
+        return DhGroundObjectChunk.key(DhGroundObjectChunk.x(point) >> 2, DhGroundObjectChunk.z(point) >> 2);
     }
 
     public long nextPage(int radius, DhGroundObjectScan fallbackPages) {

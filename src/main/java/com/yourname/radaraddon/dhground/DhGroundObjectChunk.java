@@ -30,6 +30,30 @@ public final class DhGroundObjectChunk {
     public DhGroundObjectChunk(int chunkX, int chunkZ, int minY, int maxY, long revision,
             int[] offsets, short[] bottoms, short[] tops, int[] colors, byte[] kinds,
             String[] palette, byte[] tintKinds, short[] materialIds, byte[] lights) {
+        this(chunkX, chunkZ, minY, maxY, revision, offsets, bottoms, tops, colors, kinds,
+                palette, tintKinds, materialIds, lights, false);
+    }
+
+    /** Copy the populated prefix once. No caller-owned arrays escape, even
+     * when a worker filled its scratch arrays exactly. */
+    static DhGroundObjectChunk snapshot(int cx, int cz, int min, int max, long revision,
+            int[] offsets, int count, short[] bottoms, short[] tops, int[] colors, byte[] kinds,
+            int used, String[] palette, byte[] modes, short[] ids, byte[] lights) {
+        if (count < 0 || count > MAX_SPANS || count > bottoms.length || count > tops.length
+                || count > colors.length || count > kinds.length || count > ids.length
+                || count * FACE_COUNT > lights.length || used < 0 || used > MAX_MATERIALS
+                || used > palette.length || used > modes.length)
+            throw new IllegalArgumentException("Invalid object snapshot prefix");
+        return new DhGroundObjectChunk(cx, cz, min, max, revision, offsets.clone(),
+                Arrays.copyOf(bottoms, count), Arrays.copyOf(tops, count),
+                Arrays.copyOf(colors, count), Arrays.copyOf(kinds, count),
+                Arrays.copyOf(palette, used), Arrays.copyOf(modes, used),
+                Arrays.copyOf(ids, count), Arrays.copyOf(lights, FACE_COUNT * count), true);
+    }
+
+    private DhGroundObjectChunk(int chunkX, int chunkZ, int minY, int maxY, long revision,
+            int[] offsets, short[] bottoms, short[] tops, int[] colors, byte[] kinds,
+            String[] palette, byte[] tintKinds, short[] materialIds, byte[] lights, boolean detached) {
         if (minY < Short.MIN_VALUE || maxY > Short.MAX_VALUE || maxY <= minY || maxY - minY > MAX_HEIGHT)
             throw new IllegalArgumentException("Invalid object chunk height");
         if (offsets.length != COLUMNS + 1 || bottoms.length > MAX_SPANS || tops.length != bottoms.length
@@ -65,10 +89,10 @@ public final class DhGroundObjectChunk {
             }
         }
         this.chunkX = chunkX; this.chunkZ = chunkZ; this.minY = minY; this.maxY = maxY; this.revision = revision;
-        this.offsets = offsets.clone(); this.bottoms = bottoms.clone(); this.tops = tops.clone();
-        this.colors = colors.clone(); this.kinds = kinds.clone();
-        this.palette = palette.clone(); this.tintKinds = tintKinds.clone(); this.materialIds = materialIds.clone();
-        this.lights = lights.clone();
+        this.offsets = detached ? offsets : offsets.clone(); this.bottoms = detached ? bottoms : bottoms.clone(); this.tops = detached ? tops : tops.clone();
+        this.colors = detached ? colors : colors.clone(); this.kinds = detached ? kinds : kinds.clone();
+        this.palette = detached ? palette : palette.clone(); this.tintKinds = detached ? tintKinds : tintKinds.clone(); this.materialIds = detached ? materialIds : materialIds.clone();
+        this.lights = detached ? lights : lights.clone();
         this.paletteWireBytes = wireBytes;
     }
 

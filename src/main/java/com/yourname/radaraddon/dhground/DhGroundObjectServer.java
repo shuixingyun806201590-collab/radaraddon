@@ -109,9 +109,11 @@ public final class DhGroundObjectServer {
         // Legacy FarMesh object generation uses the same private FULL-request queue.
         // Lower admission, not its active-request lifecycle/leases/capture cleanup.
         boolean lowFlight = FlightWorkPressure.active();
+        boolean yieldVisual = !event.getServer().isDedicatedServer()
+                && yieldNewTerrain(tick, com.yourname.radaraddon.world.FlightFramePressure.recent(System.nanoTime()));
         PREPARE.tick(tick,
                 FlightVisualBudget.concurrency(DhGroundConfig.meshObjectsGenerationConcurrency(), lowFlight),
-                FlightVisualBudget.maxMspt(DhGroundConfig.meshObjectsGenerationMaxMspt(), lowFlight, tick, 100));
+                FlightVisualBudget.maxMspt(DhGroundConfig.meshObjectsGenerationMaxMspt(), lowFlight, tick, 100), 1, yieldVisual);
         if (WATCHES.isEmpty()) return;
         long started = System.nanoTime(), deadline = started + SERVICE_NANOS;
         List<DhGroundObjectWatch> watches = new ArrayList<>(WATCHES.values());
@@ -129,6 +131,9 @@ public final class DhGroundObjectServer {
         for (DhGroundObjectChunk chunk : selected.store.drain(4))
             for (DhGroundObjectWatch w : watches) if (w.world == selected) w.offer(chunk);
 
+        if (tick % 400 == 0) RadarAddonMod.LOGGER.info("[FarMeshPrepare] queued={} active={} readyTotal={} deferred={} failed={} pressure={} yielding={} previews={} sent={}{}",
+                PREPARE.pendingCount(), PREPARE.activeCount(), PREPARE.completed, PREPARE.deferred, PREPARE.failed,
+                PREPARE.pressureTicks, yieldVisual, previews, packets, PRODUCER.status());
         int allowance = BYTES_PER_TICK;
         // Round-robin peers; multiple small records may fit, but a maximum-size 258 KiB material/light chunk is never starved by a smaller cap.
         for (int n = 0; n < watches.size() * 4 && allowance > 512 && System.nanoTime() < deadline; n++) {
@@ -153,6 +158,12 @@ public final class DhGroundObjectServer {
             if (available != null || surfaceTime <= 0 || surfaceChecks == 0 || w.sent.containsKey(key)
                     || w.pending.containsKey(key) || w.pending.size() >= 32 || w.world.nextSurface.get(key) > tick) continue;
             long begin = System.nanoTime();
+            // An unloaded point must not consume one of the two actual preview
+            // captures or enter the 40-tick rejection cache. Never acquire here.
+            if (w.world.level.getChunkSource().getChunkNow(cx, cz) == null) {
+                surfaceTime -= System.nanoTime() - begin;
+                continue;
+            }
             surfaceChecks--;
             var next = w.world.nextSurface;
             next.putAndMoveToLast(key, tick + 40);
@@ -166,6 +177,12 @@ public final class DhGroundObjectServer {
             }
             surfaceTime -= System.nanoTime() - begin;
         }
+    }
+
+    private static boolean yieldNewTerrain(long tick, int pressure) {
+        // Only optional FULL generation admission. Preserve already loaded,
+        // detached, and network data, and a periodic opportunity under load.
+        return pressure >= 2 ? (tick & 3) != 0 : pressure == 1 && (tick & 1) != 0;
     }
 
     private static void send(DhGroundObjectWatch w, DhGroundObjectChunk chunk) {

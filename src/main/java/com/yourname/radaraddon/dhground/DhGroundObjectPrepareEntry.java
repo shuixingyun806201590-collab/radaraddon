@@ -11,12 +11,13 @@ final class DhGroundObjectPrepareEntry<W> {
     CompletableFuture<Boolean> future;
     long ticket, requested, started, ready = Long.MIN_VALUE, unheldAt = Long.MIN_VALUE;
     double priority;
-    boolean actualWorld, objectRequested;
+    boolean actualWorld, objectRequested, retried;
+    long resumeAt = Long.MIN_VALUE;
     DhGroundObjectPrepareEntry(DhGroundObjectPrepareKey<W> key, long tick, double priority) {
         this.key = key; this.requested = tick; this.priority = priority;
     }
     boolean held(long tick) {
-        holds.values().removeIf(until -> tick > until);
+        if (!holds.isEmpty()) holds.values().removeIf(until -> tick > until);
         return !holds.isEmpty();
     }
 }
