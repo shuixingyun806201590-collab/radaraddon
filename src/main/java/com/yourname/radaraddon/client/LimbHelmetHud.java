@@ -122,7 +122,17 @@ public final class LimbHelmetHud {
 			if (s.holds[i] != LimbTentacleWheel.HOLD_NONE) {
 				line += " · " + Component.translatable("message.radaraddon.limb_station.hold." + s.holds[i]).getString();
 			}
-			int role=s.roles[i]&255;
+			if (s.tasks[i]>=20 && s.tasks[i]<=25) {
+                line=" T"+(i+1)+" 光矛 "+switch(s.tasks[i]) {
+                    case 21 -> "蓄能";
+                    case 22 -> "发射";
+                    case 23 -> "缺电";
+                    case 24 -> "检查组件";
+                    case 25 -> "冷却";
+                    default -> "按住"+Minecraft.getInstance().options.keyAttack.getTranslatedKeyMessage().getString();
+                };
+            }
+            int role=s.roles[i]&255;
 			if ((role&ClawGuide.DIRECT)!=0) line=" T"+(i+1)+" "+hint("drag");
 			if ((role&ClawGuide.ASSIST)!=0) line=" T"+(i+1)+" "+hint("assist");
 			if ((role&ClawGuide.BRACE)!=0) line=" T"+(i+1)+" "+hint("brace");

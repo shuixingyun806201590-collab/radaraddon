@@ -21,6 +21,8 @@ public final class LimbAssembly {
 	public final List<double[]> glue;
 	/** LIMB-10: a claw on the tip cell (the limb is a tentacle; for a segment put back: the last segment's tip). */
 	public final boolean claw;
+    boolean lance;
+    LimbAssembly withLance(boolean value) { lance=value; return this; }
 
 	LimbAssembly(@Nullable List<UUID> parts, int[][] hinges, @Nullable int[] foot, Component message) {
 		this(parts, hinges, foot, message, List.of());
