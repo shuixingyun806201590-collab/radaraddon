@@ -88,6 +88,41 @@ public final class RoadGraph {
     /** Read-only readiness check for optional bounded far preparation; never builds the graph mask. */
     public boolean blockMaskReady(RoadParams p) { return blockMask != null && blockMaskHalf == p.halfWidth; }
 
+    private RoadMask warming;
+    private int warmEdge, warmSample, warmHalf;
+
+    /** Supply the optional scenery pass from cached lines without requesting a full raster in one tick.
+     * Publish only a complete mask. Normal queries retain the original synchronous fallback. */
+    public boolean warmBlockMask(RoadParams p, java.util.function.Function<RoadEdge,RoadLine> cached, int steps) {
+        if (blockMaskReady(p)) return true;
+        if (warming == null || warmHalf != p.halfWidth) {
+            warming = new RoadMask();
+            warmSample = warmEdge = 0;
+            warmHalf = p.halfWidth;
+        }
+        while (warmEdge < edges.size() && steps > 0) {
+            RoadEdge e = edges.get(warmEdge);
+            if (e.usable()) {
+                RoadLine line = cached.apply(e);
+                if (line == null) return false;
+                while (warmSample < line.n && steps > 0) {
+                    int i = warmSample++;
+                    if (RoadKind.built(line.kind[i])) warming.disc(line.x[i], line.z[i], p.halfWidth + 0.5);
+                    steps--;
+                }
+                if (warmSample < line.n) return false;
+            }
+            warmEdge++;
+            warmSample = 0;
+            steps--;
+        }
+        if (warmEdge < edges.size()) return false;
+        blockMask = warming;
+        blockMaskHalf = warmHalf;
+        warming = null;
+        return true;
+    }
+
     public RoadMask blockMask(RoadParams p) {
         if (blockMask != null && blockMaskHalf == p.halfWidth) return blockMask;
         RoadMask m = new RoadMask();
@@ -96,6 +131,7 @@ public final class RoadGraph {
             RoadLine line = RoadCenterline.build(e, p);
             for (int i = 0; i < line.n; i++) if (RoadKind.built(line.kind[i])) m.disc(line.x[i], line.z[i], p.halfWidth + 0.5);
         }
+        warming = null;
         blockMask = m;
         blockMaskHalf = p.halfWidth;
         return m;
@@ -237,6 +273,7 @@ public final class RoadGraph {
     }
 
     public void invalidate() {
+        warming = null;
         blockMask = null;
         hardMask = null;
         paveOf.clear();

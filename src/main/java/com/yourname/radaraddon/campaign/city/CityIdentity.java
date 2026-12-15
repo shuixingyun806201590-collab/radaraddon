@@ -72,6 +72,35 @@ public final class CityIdentity {
     public static final String[] TYPES_ZH = {"港口城", "商贸城", "要塞城", "集镇", "工业城"};
     public static final int PORT = 0, TRADE = 1, FORTRESS = 2, MARKET = 3, INDUSTRY = 4;
 
+    /** Four interleaved cultural regions, with jittered centres to avoid straight borders.
+     * No survey order, game time, or slot number enters a region's identity. */
+    public static int mainlandProvince(long world, int x, int z) {
+        int size = 4608, a = Math.floorDiv(x, size), b = Math.floorDiv(z, size);
+        long best = Long.MAX_VALUE;
+        int province = 0;
+        for (int i = a - 1; i <= a + 1; i++) for (int j = b - 1; j <= b + 1; j++) {
+            long key = CitySites.mix(world, i, j);
+            long dx = (long)i * size + size / 2 + (key & 2047) - 1024 - x;
+            long dz = (long)j * size + size / 2 + ((key >>> 16) & 2047) - 1024 - z;
+            long dist = dx * dx + dz * dz;
+            if (dist < best) {
+                best = dist;
+                province = ((i & 1) + 2 * (j & 1) + (int)world) & 3;
+            }
+        }
+        return province;
+    }
+
+    /** Terrain and access to shipping influence the economy independently of the palette. */
+    static int role(boolean river, boolean sea, int relief, int province, long seed) {
+        if (!river && relief > 18) return FORTRESS;
+        int roll = Math.floorMod(CitySites.mix(seed, 54, 37), 100);
+        int industry = (river ? 29 : sea ? 34 : 17) + (province == 3 ? 20 : 0);
+        if (roll < industry) return INDUSTRY;
+        if (river || sea && roll < 83) return TRADE;
+        return MARKET;
+    }
+
     /** The province: the campaign zone's, or by the 1024-block region the town lies in. */
     static int province(CityParams p, int cx, int cz) {
         if (p.province >= 0) return p.province % PROVINCES.length;

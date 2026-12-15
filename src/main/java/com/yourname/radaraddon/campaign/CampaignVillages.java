@@ -43,6 +43,11 @@ public final class CampaignVillages {
             CampaignVillageFarWork.pause(l);if(!CampaignBudget.take())return;
             if(site.layoutRevision>=3)planCluster(l,campaign,n,data,site);else plan(l,campaign,n,data,site,buildings[site.slot]);return;
         }
+        // Share the village turn. No chunk tickets for civilian scenery.
+        if (campaign.zoneCount()==1 && !l.players().isEmpty() && campaign.config.get("cities")>0
+                && campaign.config.get("roads")>0 && !CampaignRoads.undoing(0)
+                && CampaignBudget.room() && CampaignConstruction.roadsideTurn(l)
+                && CampaignRoads.builder(0).settlements.tick(l,campaign,data)) return;
         CampaignVillageFarWork.tick(l,campaign,data);
     }
     /** Same persistent identity for near activation and native far scenery, including node-role changes. */
