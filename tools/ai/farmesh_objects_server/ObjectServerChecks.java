@@ -40,6 +40,10 @@ public final class ObjectServerChecks {
                 ahead.add(k);
             }
         }
+        moving.offer(chunk(-1,0,0));moving.offer(chunk(-2,0,2));
+        check(moving.take(64000).revision==2,"complete data wins against nearer preview");
+        moving.offer(chunk(-1,0,3));
+        check(moving.take(64000).revision==3,"complete data supersedes same chunk preview");
         check(ahead.size()==16,"complete 4x4 forward page within original lookup quota");
         DhGroundObjectWatch w=new DhGroundObjectWatch(null,null,4096,10,0);
         w.position(0,0,16);

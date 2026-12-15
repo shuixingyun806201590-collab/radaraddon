@@ -340,7 +340,9 @@ public class Probe {
             GLProxy.runRenderThreadTasks();
             Thread.sleep(3);
             var section=tree.getValue(target);
-            if(section!=null && section.getRenderingEnabled() && section.canRender()){
+            // Allow initial parent/child uploads to settle before issuing the withdrawal. Otherwise a late
+            // initial upload can be mistaken for the response to reloadPos in the comparison below.
+            if(i>=30 && section!=null && section.getRenderingEnabled() && section.canRender() && !section.gpuUploadInProgress()){
                 System.out.println("native tree selected "+DhSectionPos.toString(target)+" after "+(i+1)+" iterations");
                 capture="temporary";
                 assert draw(section)==0xff3030;
@@ -351,7 +353,7 @@ public class Probe {
                     tree.tick(player);
                     GLProxy.runRenderThreadTasks();
                     Thread.sleep(3);
-                    if(section.bufferContainer!=previous && section.canRender()){
+                    if(section.bufferContainer!=previous && section.canRender() && !section.gpuUploadInProgress()){
                         capture="restored";
                         assert draw(section)==0x3080ff;
                         System.out.println("PASS automatic selection, reloadPos and native redraw");

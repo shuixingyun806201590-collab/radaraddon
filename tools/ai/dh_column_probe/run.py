@@ -40,6 +40,7 @@ run(['java','-ea','-cp',cp,'ProbeService',str(woven)])
 run(['java','-ea','-Dair.production=true','-XX:ActiveProcessorCount=4','-Xmx768m','-cp',str(woven)+os.pathsep+cp,'Probe'],woven)
 assert (woven/'baseline.png').read_bytes()==(woven/'restored.png').read_bytes()
 assert (woven/'partial.png').read_bytes()!=(woven/'temporary.png').read_bytes()
+run(['java','-ea','-cp',cp,'Overlap',str(root.parents[2]/'src/main/resources/assets/radaraddon/shaders/core')])
 for cls in ['Patch','Probe']:
     run(['java','-ea','-XX:ActiveProcessorCount=4','-Xmx768m','-cp',cp,cls])
 assert (work/'baseline.png').read_bytes()==(work/'restored.png').read_bytes()
