@@ -1140,7 +1140,7 @@ public final class RadioWheelOverlay {
             if (k == KIND_NATO_AFF || k == KIND_NATO_CAT || k == KIND_NATO_FN
                     || k == KIND_MILU_KIND || k == KIND_MILU_AMMO
                     || k == KIND_MILU_VOLLEY || k == KIND_MILU_SCATTER
-                    || k == KIND_MILU_GRIEF || k == KIND_WING_TYPE || k == KIND_WING_MARK
+                    || k == KIND_MILU_GRIEF || k == KIND_WING_TYPE || k == KIND_WING_MARK || k == KIND_LIFT
                     || k == KIND_QUICK || k == KIND_MINE_PICK || k == KIND_EDIT_AFF) n++;
         }
         if (n >= 0 && n < natoBytes.size()) return natoBytes.get(n);

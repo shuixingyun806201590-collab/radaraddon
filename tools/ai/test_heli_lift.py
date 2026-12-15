@@ -174,11 +174,24 @@ class HeliPilot {
  void occupied(boolean v){carrying=v;}
 }
 """
+# Exercise the actual wheel's compact argument indexing, including the new submenu.
+import re
+wheel = (base / "client/RadioWheelOverlay.java").read_text(encoding="utf8")
+indexer = wheel[wheel.index("private static byte natoByteAt("):]
+indexer = indexer[:indexer.index("\n    }")+6]
+keys = sorted(set(re.findall("KIND_[A-Z_]+", indexer)) | {"KIND_LIFT"})
+choices = re.findall(r'addNato\("[^"]+",KIND_LIFT,\(byte\)(\d)\)',wheel)
+assert choices == ["0","1","2","3","4"]
+stub += "class WheelProbe {\n" + "".join(f"static final int {k}={i};\n" for i,k in enumerate(keys))
+stub += "static List<Integer> kinds=Collections.nCopies(5,KIND_LIFT);static List<Byte> natoBytes=List.of("
+stub += ",".join("(byte)"+i for i in choices) + ");\n" + indexer
+stub += "static void verify(){for(int i=0;i<5;i++)assert natoByteAt(i)==i;}}\n"
 probe = """
 public class LiftProbe {
  static Participant squad=new Participant("F1",UUID.randomUUID(),-1,Participant.FOOT,0,0,8,true,true);
  static HeliOrder order(long id,int z){return new HeliOrder(id,new TacV(0,0,z),"trip",0,1,0,Double.NaN,26,999);}
  public static void main(String[] args){
+  WheelProbe.verify();
   for(int mode=0;mode<3;mode++){
    boolean cancel=mode==1;
    CabinRopes.broken=mode==2;
