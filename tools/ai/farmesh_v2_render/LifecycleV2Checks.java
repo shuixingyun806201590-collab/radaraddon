@@ -38,7 +38,50 @@ public final class LifecycleV2Checks {
             if((i&31)==31)victims.clear();
         }
     }
+    static void inFlight() throws Exception {
+        var gate = new DhGroundObjectFirstPage();
+        gate.begin(8, 40, true);
+        check(gate.current(8,40,41L) && !gate.current(8,39,41L), "one additive first snapshot");
+        gate.invalidate(7);
+        check(gate.current(8,40,42L) && !gate.current(8,40,null), "unrelated changes and prune");
+        gate.invalidate(8);
+        check(!gate.current(8,40,43L), "destructive change cancels snapshot");
+        gate.begin(8,44,false);
+        check(!gate.current(8,44,45L), "never relax replacement checks");
+        gate.begin(8,46,true); gate.clear();
+        check(!gate.current(8,46,47L), "reset cancels pending snapshot");
+
+        var scan = new com.yourname.radaraddon.dhground.DhGroundObjectFlightScan();
+        var approach = new DhGroundObjectApproach();
+        long page = DhGroundObjectChunk.key(-7,-1);
+        scan.position(-1040,-32,false); scan.position(-1024,-32,true);
+        check(scan.distantPage(-7,-1),"first read ahead");
+        approach.remember(page,0x8001,100);
+        check(approach.take(scan,2,120,200)==DhGroundObjectApproach.NONE,"no immediate far re-read");
+        for(int x=-1008;x<=-672;x+=16)scan.position(x,-32,true);
+        check(approach.take(scan,2,105,200)==DhGroundObjectApproach.NONE,"minimum retry age");
+        check(approach.take(scan,3,124,200)==DhGroundObjectApproach.NONE,"reserved opportunity");
+        check(approach.take(scan,6,125,200)==page,"miss on approach");
+        check(approach.selected(0,300,200) && approach.selected(15,300,200)
+                && !approach.selected(1,300,200) && !approach.selected(0,301,200),"only original missing columns");
+        check(approach.take(scan,10,130,200)==DhGroundObjectApproach.NONE,"one retry");
+        approach.remember(page,1,130);
+        check(approach.take(scan,14,330,200)==DhGroundObjectApproach.NONE,"expired token");
+        approach.remember(page,1,330); approach.clear();
+        check(approach.take(scan,18,360,200)==DhGroundObjectApproach.NONE,"world isolation");
+
+        tick(Vec3.ZERO);
+        Object conn=MC.getConnection().getConnection();
+        check(DhGroundObjectClient.acceptImported(MC.level,conn,flat(0,0,1)),"admit first column");
+        tick(Vec3.ZERO); // start the real workers, do not publish yet
+        check(DhGroundObjectClient.acceptImported(MC.level,conn,flat(1,0,1)),"add sibling before upload");
+        pumpUntil(()->ownership(0,0)==12 && ownership(1,0)==12);
+        DhGroundObjectFirstPage fine=get(DhGroundObjectClient.class,"FIRST");
+        check(fine.partial()>0 && DhGroundObjectCoarse.earlyCommits()>0,"both first snapshots publish and refine");
+        DhGroundObjectClient.forget();
+    }
     public static void main(String[]args)throws Exception{
+        inFlight();
         batchEviction();
         check(DhGroundObjectClient.advanceFrame(131,1000),"first frame advances");
         for(int tick=1;tick<10;tick++)

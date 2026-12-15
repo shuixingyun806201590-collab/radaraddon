@@ -10,7 +10,8 @@ public final class HeliFlight {
     public int recoveries;
     private TacV last, aim, offset=TacV.ZERO,avoid=TacV.ZERO;
     private long job=Long.MIN_VALUE,check,plan,settle=-1,columnUntil;
-    private double heading, cruise, floor, limit;
+    private double heading, cruise, floor, limit, escapeY;
+    private long escapeUntil;
     private boolean retry;
     private String action="";
     public static TacV yieldTo(long me,long other,TacV relative,TacV velocity,double radius){
@@ -33,7 +34,7 @@ public final class HeliFlight {
         boolean changed=order.id()!=job || !action.equals(order.action());
         if(changed){
             job=order.id();action=order.action();route.reset();check=now;last=p.pos;heading=p.yaw;
-            arrived=retry=false;recoveries=0;settle=-1;plan=0;columnUntil=0;aim=null;
+            arrived=retry=false;recoveries=0;escapeUntil=0;settle=-1;plan=0;columnUntil=0;aim=null;
             offset=order.destination(false).sub(order.point());
         }
         double beam=heavy?6:5;
@@ -46,8 +47,17 @@ public final class HeliFlight {
         remaining=dest.sub(p.pos).flat().len();
         boolean pad=order.landing() && remaining<10;
         if(now-check>=100){
-            retry=remaining>21 && p.pos.sub(last).len()<4 && !pad;
-            if(retry){route.reset();recoveries++;plan=0;}
+            boolean approaching=order.landing()?remaining>=10:remaining>=12;
+            retry=approaching && !arrived && p.pos.sub(last).len()<4;
+            if(retry){
+                // A blocked approach can balance horizontal avoidance exactly. Change height
+                // before replanning, while keeping unknown terrain and separation checks active.
+                if(!route.unknown && p.agl<110 && now>=escapeUntil){
+                    escapeY=p.pos.y+18;
+                    escapeUntil=now+110;
+                }
+                route.reset();recoveries++;plan=0;
+            }
             check=now;last=p.pos;
         }
         if(budget && planning(now,order)){
@@ -89,6 +99,7 @@ public final class HeliFlight {
         }
         double max=Math.min(limit,order.pace());
         double lift=pad?order.landingY():(aim.y>p.pos.y+1?Math.max(cruise,aim.y):cruise);
+        if(!pad && now<escapeUntil)lift=Math.max(lift,escapeY);
         if(!pad && floor>0)lift=Math.max(lift,p.pos.y+floor);
         if(!pad && p.agl<24)lift=Math.max(lift,p.pos.y+24-p.agl);
         if(!pad && p.agl<18)max=0;
@@ -103,7 +114,7 @@ public final class HeliFlight {
             if(now-settle>=32)arrived=true;
         }else{settle=-1;if(remaining>18 || !slow || order.landing())arrived=false;}
         if("跟随".equals(action))arrived=false;
-        String mode=pad?(arrived?"已着陆":"降落"):arrived?"到位":retry?"恢复航线":route.blocked && route.unknown?"预载航路":
+        String mode=pad?(arrived?"已着陆":"降落"):arrived?"到位":now<escapeUntil?"爬升脱困":retry?"恢复航线":route.blocked && route.unknown?"预载航路":
             p.agl<18?"起飞":remaining<75?"接近":action;
         phase=mode+order.formation(column);
         double speed=brake(d.len(),max,heavy);

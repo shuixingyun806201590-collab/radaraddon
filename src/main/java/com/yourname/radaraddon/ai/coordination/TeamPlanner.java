@@ -109,7 +109,8 @@ public final class TeamPlanner {
             double radius=u.air() ? (u.type()==Participant.HELI?90:250)
                 : t.order==RegionTask.GATHER?12:t.goal.sector()<0?48:16;
             boolean flying=t.flightState.containsKey(key);
-            boolean here=(flying?t.settled.contains(key):d<=radius) && u.real() && loaded;
+            if(t.individual && !u.air())radius=12;
+            boolean here=(flying?t.settled.contains(key):d<=radius) && u.real() && (loaded || u.air());
             boolean pause=false;
             if(here) {
                 t.waiting.remove(key);
@@ -124,9 +125,9 @@ public final class TeamPlanner {
             } else if(now-t.progress.getOrDefault(key,now)>(u.air()?600:300)) {
                 t.release(key,"移动超时"); t.blocked.put(key,now+200); continue;
             }
-            String state=flying?t.flightState.get(key):!loaded?"等待区块":!u.real()?"等待实体":here?"到位":pause?"等队":"转移中";
+            String state=flying?t.flightState.get(key):!loaded && !u.air()?"等待区块":!u.real()?"等待实体":here?"到位":pause?"等队":"转移中";
             Assignment prior=t.active.get(key);
-            boolean wait=pause || !loaded && !flying;
+            boolean wait=pause || !loaded && !u.air();
             RegionGoal endpoint=u.air()?t.goal:endpoint(t,index++,ground);
             if(!prior.goal().equals(endpoint) || wait!=prior.waiting() || !state.equals(prior.state()))
                 t.active.put(key,new Assignment(endpoint,wait,state));

@@ -59,16 +59,20 @@ final class RegionAir {
             GaSupport g=SupportDrivers.supportOf(s.driver,s.shipId);
             if(g==null)continue;
             var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.shipId);
-            if(pilot!=null && pilot.taxi!=null)continue;
+
             Vec3 at=VsPhysics.worldPos(VsPhysics.loadedShipById(l,s.shipId));
             if(!CampaignIntel.inWorld(at))continue;
             int kind=s.driver==2?Participant.HELI:s.driver==1?Participant.FIGHTER:Participant.BOMBER;
             String key="R"+s.id;
             borrowed.put(key,g); flights.put(key,s);
-            sink.accept(new Participant(key,s.owner,-1,kind,at.x,at.z,1,g.canStrike() && l.getGameTime()<s.untilTick-("ch53-lift".equals(s.blueprint)?600:0),true));
+            sink.accept(new Participant(key,s.owner,-1,kind,at.x,at.z,1,g.canStrike() && (l.getGameTime()<s.untilTick || pilot!=null && pilot.taxi!=null),true));
         }
     }
 
+    AirSupportSortie transport(String key){
+        AirSupportSortie s=flights.get(key);
+        return s!=null && "ch53-lift".equals(s.blueprint)?s:null;
+    }
     long hull(String key){
         if(flights.containsKey(key))return flights.get(key).shipId;
         CampaignUnit unit=nativeFlights.get(key);

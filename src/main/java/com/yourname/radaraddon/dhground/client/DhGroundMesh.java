@@ -302,7 +302,10 @@ public final class DhGroundMesh {
 		lowCruise = FLIGHT_GUARD && DhGroundUploadPacer.lowCruise(cam.y-level.getSeaLevel(), Math.hypot(wayX,wayZ),lowCruise);
 		cruisePressure = DhGroundUploadPacer.cruisePressure(lowCruise,DhGroundFrameClock.lastWhole(),DhGroundFrameClock.wholeMedian(),colourPending());
 		peakColourPending = Math.max(peakColourPending,colourPending());
-		if (wanted.isEmpty() || tick % 10 == 0) {
+		// Refresh the priority cut sooner when a stall carries the camera
+		// across a whole preview cell. Do not recompute during stationary ticks.
+		if (wanted.isEmpty() || tick % 10 == 0 || ((tick & 1) == 0 && lastCam != null
+				&& Math.max(Math.abs(cam.x - lastCam.x), Math.abs(cam.z - lastCam.z)) >= 128)) {
 			long r0 = System.nanoTime();
 			rings(cam);
 			DhGroundFrameClock.sub(DhGroundFrameClock.RINGS, System.nanoTime() - r0);
@@ -468,10 +471,9 @@ public final class DhGroundMesh {
 		int owed = 0;
 		for (Long since : ASKED.values()) if (now - since < ASK_AGAIN) owed++;
 		int allowance = FLIGHT_GUARD && lowCruise ? DhGroundUploadPacer.requestLimit(cruisePressure, colourPending()+owed) : DhGroundAskPacket.MOST;
-		if (FLIGHT_GUARD && !lowCruise && DhGroundConfig.meshPutQuota()) {
-			allowance = DhGroundHorizon.limit(allowance, colourPending() + owed,
-				worldFrames < 120 || DhGroundUploadPacer.limitedDh(DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian()));
-		}
+		allowance = DhGroundHorizon.requestBudget(allowance, colourPending() + owed, worldFrames,
+			DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian(), DhGroundConfig.meshPutQuota(),
+			wayX * wayX + wayZ * wayZ >= 55 * 55);
 		if (owed >= OWED || allowance == 0) { requestHeld++; return; }
 		// (stand-ins first where nothing of any tier is had, then nearest first: DhGroundCover.askOrder)
 		long[] ask = TO_PUT.ask(order, wanted, split, REQUEST_HAVE::contains, k -> {
@@ -548,8 +550,7 @@ public final class DhGroundMesh {
 		long key = incoming.key();
 		// Each entry owns its token: finishing an old generation must never remove a newer queued result.
 		long since = System.nanoTime();
-		if (FLIGHT_GUARD && COLOURING.putIfAbsent(key, since) != null) { duplicateAnswers++; return; }
-		if (!FLIGHT_GUARD) COLOURING.put(key, since);
+		if (COLOURING.putIfAbsent(key, since) != null) { duplicateAnswers++; return; }
 		Registry<Biome> biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
 		int g = generation;
 		colourPool().execute(() -> {

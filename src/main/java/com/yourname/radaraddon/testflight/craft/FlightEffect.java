@@ -25,7 +25,7 @@ public record FlightEffect(int kind,ResourceLocation dimension,Vec3 from,Vec3 to
             if(viewer==pilot)continue;
             Vec3 eye=VsPhysics.viewerPosition(viewer);
             if(eye!=null && eye.distanceToSqr(to)<=RANGE*RANGE
-                    && CraftNetwork.CHANNEL.isRemotePresent(viewer.connection.connection))
+                    && CraftNetwork.canReceive(viewer))
                 CraftNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(()->viewer),event);
         }
     }

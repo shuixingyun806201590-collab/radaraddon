@@ -21,7 +21,81 @@ final class AirLift {
     private final Map<UUID,DeckSpot> queue=new LinkedHashMap<>();
     private long task=Long.MIN_VALUE,since,boarding=-1,search;
     private int probe;
-    void resetSearch(){probe=0;}
+    private int cursor;
+    private long blockedSince=-1;
+    boolean ropeStop;
+    void resetSearch(){probe=cursor=0;ropeStop=false;blockedSince=-1;}
+    int radius(){return (int)distance(cursor<17?cursor:cursor-17);}
+    private static double distance(int n){
+        return n==0?0:n<=8?4:n<=16?8:Math.sqrt(64+16.0*(n-16));
+    }
+
+    // Try a small landing area first, then the original site from the rope. Beyond it each
+    // candidate gets both checks before increasing distance. Never restart an exhausted ring.
+    TacV findStop(ServerLevel l,Object ship,TacV goal,boolean ropes,MarchWindow window,long now){
+        Vec3 pos=VsPhysics.worldPos(ship),deck=VsPhysics.pointToWorld(ship,Vec3.atBottomCenterOf(origin),false);
+        if(pos==null || deck==null)return null;
+        for(int batch=0;batch<4;batch++){
+            boolean local=cursor<17;
+            int n=cursor<17?cursor:cursor-17;
+            if(!ropes && cursor>=17 && cursor<34){cursor=34;n=17;}
+            double angle=n*2.3999632297,r=distance(n);
+            int x=(int)Math.floor(goal.x+r*Math.cos(angle)),z=(int)Math.floor(goal.z+r*Math.sin(angle));
+            BlockPos centre=new BlockPos(x,0,z);
+            if(!l.getWorldBorder().isWithinBounds(centre)){cursor++;continue;}
+            boolean loaded=true;
+            for(int a=-24;a<=24;a+=16)for(int b=-24;b<=24;b+=16){
+                BlockPos col=new BlockPos(x+a,0,z+b);
+                if(!CampaignChunks.loaded(l,col)){
+                    window.request(l,x+a,z+b);loaded=false;
+                }
+            }
+            if(!loaded){
+                if(blockedSince<0)blockedSince=now;
+                if(now-blockedSince<100)return null;
+            }
+            blockedSince=-1;
+            boolean ropeOnly=cursor>=17 && cursor<34;
+            cursor++;
+            if(!loaded)continue;
+            int h=l.getHeight(Heightmap.Types.MOTION_BLOCKING,x,z);
+            if(h<=l.getMinBuildHeight() || CrewSeats.stand(l,x+.5,h,z+.5)==null)continue;
+            int top=h;
+            boolean land=!ropeOnly,hover=ropes && !local;
+            // Flat support is needed under the cabin. The outer rotor disc needs obstacle
+            // clearance, not a solid 33 x 33 square of level ground.
+            for(int a=-15;a<=15 && (land || hover);a++)for(int b=-15;b<=15;b++){
+                int d=a*a+b*b;
+                if(d>225)continue;
+                int y=l.getHeight(Heightmap.Types.MOTION_BLOCKING,x+a,z+b);
+                if(y>h+2 || d<=121 && y>h || d<=36 && y<h-1)land=false;
+                if(y>h+23)hover=false;
+                top=Math.max(top,y);
+                if(!land && !hover)break;
+            }
+            if(!land && !hover)continue;
+            // Check the long tail against the current yaw. Recheck on final approach.
+            if(land && !tailClear(l,ship,pos,x,z,h))land=false;
+            if(!land){
+                if(!hover || !tailClear(l,ship,pos,x,z,Math.max(h+14,top+3)))continue;
+            }
+            ropeStop=!land;
+            double y=land?h+.55:Math.max(h+14,top+3);
+            return new TacV(x+.5,Math.max(h+1.0,y+pos.y-deck.y),z+.5);
+        }
+        return null;
+    }
+    boolean tailClear(ServerLevel l,Object ship,Vec3 pos,int x,int z,double deckY){
+        for(int back=10;back<=21;back++)for(int side=-3;side<=3;side++){
+            Vec3 local=VsPhysics.pointToWorld(ship,Vec3.atBottomCenterOf(origin.offset(side,0,-back)),false);
+            if(local==null)return false;
+            BlockPos col=BlockPos.containing(x+.5+local.x-pos.x,0,z+.5+local.z-pos.z);
+            if(!l.getWorldBorder().isWithinBounds(col) || !CampaignChunks.loaded(l,col) ||
+                l.getHeight(Heightmap.Types.MOTION_BLOCKING,col.getX(),col.getZ())>deckY+1)return false;
+        }
+        return true;
+    }
+
     private boolean pickup,done,ropesOut,landOnly;
     private long deployedAt;
     private void stow(ServerLevel l,Object body){
@@ -36,9 +110,11 @@ final class AirLift {
     String state(){return releaseAt>=0?"下机 "+seats.size():pickup?"接人 "+seats.size()+"/"+(seats.size()+queue.size()):"空运 "+seats.size()+"/6";}
 
     static Vec3 step(ServerLevel l,Vec3 top,Vec3 out,LivingEntity s,boolean exit){
-        for(int n=0;n<(exit?8:5);n++){
-            Vec3 p=top.add(out.scale(4.7+n*.6));
+        for(int n=0;n<(exit?24:5);n++){
+            double offset=n<8?0:n<16?1.25:-1.25;
+            Vec3 p=top.add(out.scale(4.7+(n%8)*.6)).add(new Vec3(-out.z*offset,0,out.x*offset));
             Vec3 feet=CrewSeats.stand(l,p.x,top.y-2,p.z);
+            if(feet==null && exit)feet=CabinRopes.stepSurface(l,p);
             if(feet==null || feet.y>top.y+.5 || feet.y<top.y-4.5 || !l.getWorldBorder().isWithinBounds(BlockPos.containing(feet)))continue;
             var box=DeckSpot.space(feet);
             if(l.noCollision(s,box) && (!exit || l.getEntities(s,box,e->e instanceof LivingEntity).isEmpty()))return feet;

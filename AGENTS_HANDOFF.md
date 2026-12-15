@@ -5,16 +5,19 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex [机械肢姿态与驾驶](docs/ai/tasks/2026-12-16-limb-pose.md) integrate-sead-dead-20261210@90ccca0b32a7，海猴 3A31109D 已核验，含 611dbce83bdb，已通知。待实测移动俯瞄，查 limb-tip。
-- Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) integrate-urban-20261213@19ca089db2df，I 键启停，海猴 DCD5EDF3 已安排退出后覆盖，核对卡中 after-exit.txt。
-- Codex [玩家接送与机降](docs/ai/tasks/2026-12-15-lift.md) integrate-coordination-20261215，海猴自由进舱与 RTS 指定降落，AirTaxi、AirLift、DeckSeat、CrewEvents、电台、步兵和回归。
+- Codex [CH-53 卸客复查](docs/ai/tasks/2026-12-16-rts.md) coord15，AirTaxi、CabinRopes、DeckSeat、AirLift、HeliFlight、离线回归。
+- Codex [陆空 RTS](docs/ai/tasks/2026-12-16-rts.md) integrate-coordination-20261215@b9ddb5b3781f 含 90ccca0b32a7，海猴 DFC1BA03 已装，radionet=13，本机已登记，待实测。
+- Codex [机械肢姿态与驾驶](docs/ai/tasks/2026-12-16-limb-pose.md) integrate-sead-dead-20261210@cb0b6f9bab42，复查 limb、cannon/lance 关节限位与持续跟随。
+- Codex [光矛触手](docs/ai/tasks/2026-12-15-limb-lance.md) integrate-sead-dead-20261210@a8241bd26dcb，含 d20b39184，候选 5AFB557C 已安排退出后覆盖，核查 D:/CodexBuilds/releases/limbtip-a8241bd26dcb/after-exit.txt，待实测。
+- Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) integrate-urban-20261213，海猴弹射座椅崩溃，FlightEffect、CraftNetwork、CraftSessions 和连接回归。
+- Codex [自由进舱](docs/ai/tasks/2026-12-15-lift.md) 4c960f48b 已含于陆空 RTS。
 - Codex [上传分流与近景优先](docs/ai/tasks/2026-12-15-stream-recovery.md) d3aefb9448fd 海猴 594911EE，实机待验。
 - Codex [铁路与渲染调度](docs/ai/tasks/2026-12-15-rail-pacing.md) 5de0e4a6d1a4 已覆盖海猴 590C9B12，实机待验。
 - Codex [机械肢存档与蓝图重绑定](docs/ai/tasks/2026-12-15-limb-save.md) 27cdca5be46d 已覆盖海猴 1D649093，待实机。
 - Codex [机械腿跑跳和触手自动攻击](docs/ai/tasks/2026-12-15-bound.md) 3e306a6f2d50 海猴 CAEA60B9，实机待测。
 - Codex [直升机六阶段](docs/ai/tasks/2026-12-15-heli.md) 3dce94caa 已安装海猴 3A207896，含 fe4ebcaca，radionet=9，编队与运输实机待验。
 - Codex 极简头盔 HUD C，client/hmd、CraftFlightHud，仅客户端显示。
-- Codex [海猴 DH 航向加载](docs/ai/tasks/2026-12-15-dh-column.md) radar-motion，排查旧版网格冷启动和切换后的断层，负责 DhGroundMesh / Cover / 预览调度。
+- Codex [海猴 DH 航向加载](docs/ai/tasks/2026-12-15-dh-column.md) radar-motion，修默认限流、DH 航向取数与首批网格发布。
 - Codex [远景调速](docs/ai/tasks/2026-12-15-dh-pressure.md) 0809e4d5963e 已覆盖海猴 E2624C58，含 9e821d78c，待实测。
 - Codex [触手举升与悬吊](docs/ai/tasks/2026-12-15-claw-lift.md) 6313cc65bdc2 / 98b82c91，limb_drive=15，已含在海猴 E2624C58。
 - Codex [客户端更新](docs/ai/tasks/2026-12-15-client-tick.md) 9a789a52f314 已覆盖海猴 B2727C43，含 1dde1a595 和 VS 诊断，待同路线实测。

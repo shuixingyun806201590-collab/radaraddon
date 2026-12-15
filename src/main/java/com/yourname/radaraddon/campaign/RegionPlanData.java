@@ -45,7 +45,7 @@ final class RegionPlanData {
             tag.putLong("round",t.round);
             tag.putIntArray("recent",t.recent.stream().mapToInt(i->i).toArray());
             // Explicit runtime selections cannot safely be mapped to different units after a restart.
-            tag.putBoolean("reselect",t.reselect || !t.selected.isEmpty());
+            tag.putBoolean("reselect",t.reselect || !t.selected.isEmpty() || !t.routes.isEmpty());
             ListTag joined=new ListTag();
             for(UUID id:t.joined)joined.add(NbtUtils.createUUID(id));
             tag.put("joined",joined);

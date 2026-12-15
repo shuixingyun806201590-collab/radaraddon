@@ -207,7 +207,7 @@ public class TacticalRadioScreen extends Screen {
         super.render(g, mouseX, mouseY, partialTick);
         RadioCopHandoff.draw(g, this.font, mouseX, mouseY);
         if(command.enabled()) {
-            g.drawString(font,font.plainSubstrByWidth("Shift 多选   ·   Ctrl + 1–9 编组   ·   数字键选组   ·   Esc 返回电台网",width-16),
+            g.drawString(font,font.plainSubstrByWidth("Shift 多选  ·  Ctrl + 1–9 编组  ·  数字键选组  ·  U 降落  ·  Esc 返回",width-16),
                 8,height-11,RadarWorkstationUi.MIL_TEXT,false);
         } else if (MiluHoldClient.holding()) {
             g.drawString(this.font, "场外支援待命：右键地图选「开始打击」 · 激光指示器左键开火", 8, height - 11,

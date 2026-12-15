@@ -11,8 +11,8 @@ public final class RegionPacketChecks {
         FriendlyByteBuf buf=new FriendlyByteBuf(Unpooled.buffer());
         UUID screen=UUID.randomUUID();
         try {
-            for(int source=0;source<=2;source++) {
-                RegionRequest p=new RegionRequest(source,new BlockPos(-99,16,500),screen,"enqueue",7,-9,UUID.randomUUID(),24,"T1");
+            for(int source=0;source<=RegionRequest.CABIN;source++) {
+                RegionRequest p=new RegionRequest(source,new BlockPos(-99,16,500),screen,source==RegionRequest.CABIN?"+unload":"enqueue",7,-9,UUID.randomUUID(),24,"T1");
                 RegionRequest.encode(p,buf);
                 if(!p.equals(RegionRequest.decode(buf)) || buf.isReadable())throw new AssertionError("request");
             }
@@ -25,7 +25,7 @@ public final class RegionPacketChecks {
             RegionSnapshot snap=new RegionSnapshot(screen,tag);
             RegionSnapshot.encode(snap,buf);
             if(!snap.equals(RegionSnapshot.decode(buf)) || buf.isReadable())throw new AssertionError("response");
-            System.out.println("PASS 3 client request codecs, 8-group selection and server status with UTF-8");
+            System.out.println("PASS 4 client request codecs, 8-group selection and server status with UTF-8");
         } finally {buf.release();}
     }
 }

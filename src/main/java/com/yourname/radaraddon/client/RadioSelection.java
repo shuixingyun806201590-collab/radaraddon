@@ -8,20 +8,27 @@ public final class RadioSelection {
     private final LinkedHashSet<String> selected=new LinkedHashSet<>();
     private final Map<Integer,List<String>> shortcuts=new HashMap<>();
     private boolean automatic=true;
+    private int focus;
+    public boolean includes(String key,int type){return contains(key) && (focus==0 || focus==type);}
+    public int focus(){return focus;}
+    public void cycle(int types){
+        int next=focus==0?types:types & ~((focus<<1)-1);
+        focus=Integer.bitCount(types)<2?0:Integer.lowestOneBit(next);
+    }
     public boolean automatic(){return automatic;}
     public boolean contains(String key){return selected.contains(key);}
     public int size(){return selected.size();}
-    public void clear(){selected.clear();automatic=true;}
+    public void clear(){focus=0;selected.clear();automatic=true;}
     public boolean pick(Collection<String> keys,boolean extend,boolean toggle) {
         LinkedHashSet<String> next=extend?new LinkedHashSet<>(selected):new LinkedHashSet<>();
         for(String key:keys)if(toggle && extend && next.contains(key))next.remove(key);else next.add(key);
         if(next.size()>RegionTask.MAX_GROUPS)return false;
-        selected.clear(); selected.addAll(next);
+        focus=0;selected.clear(); selected.addAll(next);
         automatic=next.isEmpty();
         return true;
     }
     public void restore(Collection<String> keys,boolean manual) {
-        selected.clear();selected.addAll(keys);automatic=!manual;
+        focus=0;selected.clear();selected.addAll(keys);automatic=!manual;
     }
     public boolean shortcut(int number,boolean save) {
         if(save) {

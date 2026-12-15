@@ -62,7 +62,19 @@ class Vec3 {
  Vec3 scale(double n){return new Vec3(x*n,y*n,z*n);}
  static Vec3 atBottomCenterOf(BlockPos p){return new Vec3(p.x(),p.y(),p.z());}
 }
+class CompoundTag {
+ Map<String,Object> tags=new HashMap<>();
+ void put(String k,Object v){tags.put(k,v);}
+ void putBoolean(String k,boolean v){put(k,v);}
+ void putInt(String k,int v){put(k,v);}
+ void putString(String k,String v){put(k,v);}
+}
+class ListTag extends ArrayList<CompoundTag>{}
 class ServerLevel {
+ ServerPlayer guest;
+ List<ServerPlayer> players(){return guest==null?List.of(owner):List.of(owner,guest);}
+ boolean uneven;
+
  long t; boolean water;
  ServerPlayer owner;ServerLevel getServer(){return this;}
  ServerLevel getPlayerList(){return this;}
@@ -70,7 +82,7 @@ class ServerLevel {
  String dimension(){return "main";}
  long getGameTime(){return t;}
  int getMinBuildHeight(){return -64;}
- int getHeight(int h,int x,int z){return 0;}
+ int getHeight(int h,int x,int z){return uneven?(x&1)*4:0;}
  Object getEntity(UUID id){return RegionSquads.squad.stream().filter(s->s.id.equals(id)).findFirst().orElse(null);}
  ServerLevel getWorldBorder(){return this;}
  boolean isWithinBounds(BlockPos p){return true;}
@@ -122,7 +134,11 @@ class ServerPlayer extends FriendlySoldier {
  boolean isAlive(){return true;}boolean isSpectator(){return false;}
  boolean isAlliedTo(ServerPlayer other){return other.friend;}
  ServerLevel serverLevel(){return l;}
- void displayClientMessage(String s,boolean b){}
+ int ready,moved;
+ void displayClientMessage(String s,boolean b){
+  if(s.contains("绳降通道就绪"))ready++;
+  if(s.contains("绳降不通"))moved++;
+ }
 }
 class FriendlySoldier extends LivingEntity {
  Vec3 position(){return new Vec3(0,0,0);}
@@ -138,6 +154,9 @@ class FriendlySoldier extends LivingEntity {
 class RegionSquads {
  static List<FriendlySoldier> squad=new ArrayList<>();
  static boolean eligibleForPickup(FriendlySoldier s,UUID owner){return !s.riding;}
+ static List<FriendlySoldier> manifest(ServerLevel l,UUID owner,Set<String> keys){
+  return keys.contains("F1")?squad.stream().filter(s->!s.riding).toList():List.of();
+ }
  static List<FriendlySoldier> passengers(ServerLevel l,UUID owner,Set<String> keys,Vec3 near){
   return squad.stream().filter(s->!s.riding).limit(keys.isEmpty()?6:keys.contains("F1")?2:0).toList();
  }
@@ -151,7 +170,12 @@ record DeckSpot(BlockPos p,Direction dir) {
  static Object space(Vec3 p){return null;}
 }
 class CabinRopes {
- static boolean down,broken;
+ static boolean down,broken,playerOnLine;
+ static Vec3 stepSurface(ServerLevel l,Vec3 p){return null;}
+ static void reconcile(ServerLevel l,Object ship,long id,Map<UUID,DeckSeat> riders){
+  for(var seat:DeckSeat.all)if(seat.isAlive() && seat.l==l)riders.put(seat.s.id,seat);
+ }
+ static boolean descending(ServerLevel l,Object b,BlockPos p,ServerPlayer who){return playerOnLine;}
  static void deploy(ServerLevel l,Object b,BlockPos p,boolean value){down=value;}
  static BlockPos anchor(BlockPos p,int lane){return p.offset(4,2,lane==0?-2:-5);}
  static BlockPos line(ServerLevel l,Object b,BlockPos p){return down?p:null;}
@@ -259,7 +283,7 @@ public class LiftProbe {
    if(mode>0)RegionSquads.squad.get(0).range=200;
    l.t=10;owner.x=5;owner.y=0;owner.ground=true;
    assert AirTaxi.land(owner,Double.NaN,0,"").startsWith("§e");
-   assert AirTaxi.land(owner,0,52,mode==2?"F1":"").startsWith("§a");
+   assert AirTaxi.land(owner,0,52,"").startsWith("§a");
    p.taxi.tick(l,l,p);
    assert p.order.landing() && p.order.point().z==52.5 && p.order.landingY()<2;
    p.landed=true;
@@ -277,7 +301,7 @@ public class LiftProbe {
    for(int i=0;i<12;i++){l.t++;p.taxi.tick(l,l,p);}
    assert !owner.riding && p.carrying;
    if(mode>0){
-    assert DeckSeat.all.size()==(mode==2?1:5);
+    assert DeckSeat.all.size()==5;
     if(mode==4){
      owner.x=8;
      for(int i=0;i<14;i++){l.t++;p.taxi.tick(l,l,p);}
@@ -288,7 +312,7 @@ public class LiftProbe {
     assert p.order.landingY()<2;
     if(mode!=3)RegionSquads.squad.get(0).range=0;
     for(int i=0;i<(mode==3?402:35);i++){l.t++;p.taxi.tick(l,l,p);}
-    assert DeckSeat.all.size()==(mode==2?2:mode==3?5:6);
+    assert DeckSeat.all.size()==(mode==3?5:6);
     assert DeckSeat.all.stream().map(seat->seat.spot).distinct().count()==DeckSeat.all.size();
     assert DeckSeat.all.stream().noneMatch(DeckSeat::descending);
    }
@@ -307,6 +331,92 @@ public class LiftProbe {
    assert !p.carrying && p.order.landingY()<2;
    assert AirTaxi.command(owner,4,0,0).startsWith("§a") && p.taxi==null;
   }
+  // The ground commander stays at base. Carry six, six and three; do not reselect a late spawn.
+  l=new ServerLevel();owner=new ServerPlayer(l);l.owner=owner;owner.x=20;
+  var flight=AirSupportOps.flight;flight.owner=owner.id;
+  var p=new HeliPilot();HeliDriver.current=p;
+  DeckSeat.all.clear();RegionSquads.squad.clear();
+  for(int i=0;i<15;i++)RegionSquads.squad.add(new FriendlySoldier());
+  assert AirTaxi.dispatch(owner,flight,"unload",1,36,Set.of("F1"),false).startsWith("§a");
+  RegionSquads.squad.add(new FriendlySoldier());
+  flight.untilTick=10;
+  p.landed=true;
+  for(int count:new int[]{6,6,3}){
+   int old=DeckSeat.all.size();
+   for(int n=0;n<40;n++){l.t++;p.taxi.tick(l,l,p);}
+   assert DeckSeat.all.size()==old+count && p.carrying && p.order.point().z==36.5;
+   assert AirTaxi.extending(flight);
+   assert AirTaxi.dispatch(owner,flight,"board",0,0,Set.of("F1"),false).startsWith("§e");
+   l.guest=new ServerPlayer(l);l.guest.x=1;
+   for(var seat:DeckSeat.all){assert seat.dropping;seat.s.riding=false;}
+   for(int n=0;n<30;n++){l.t++;p.taxi.tick(l,l,p);}
+   assert p.carrying && p.order.point().z==36.5;
+   l.guest=null;
+   for(int n=0;n<20;n++){l.t++;p.taxi.tick(l,l,p);}
+  }
+  assert !AirTaxi.extending(flight) && !p.carrying;
+  l.t++;p.taxi.tick(l,l,p);assert p.taxi==null;
+  flight.untilTick=10000;
+  // Right-click movement never sets landing height. Shift-U waits until the move completes.
+  p.landed=false;
+  assert AirTaxi.dispatch(owner,flight,"advance",0,12,Set.of(),false).startsWith("§a");
+  assert AirTaxi.dispatch(owner,flight,"unload",0,44,Set.of(),true).startsWith("§a");
+  for(int n=0;n<20;n++){l.t++;p.taxi.tick(l,l,p);}
+  assert !p.order.landing() && p.order.point().z==12;
+  p.landed=true;l.t++;p.taxi.tick(l,l,p);p.landed=false;
+  for(int n=0;n<10;n++){l.t++;p.taxi.tick(l,l,p);}
+  assert p.order.landing() && p.order.point().z==44.5;
+  // Boarding without a destination waits in hover. Uneven ground at destination uses the real ropes.
+  RegionSquads.squad.clear();DeckSeat.all.clear();RegionSquads.squad.add(new FriendlySoldier());
+  assert AirTaxi.dispatch(owner,flight,"board",0,0,Set.of("F1"),false).startsWith("§a");
+  p.landed=true;
+  for(int n=0;n<40;n++){l.t++;p.taxi.tick(l,l,p);}
+  assert DeckSeat.all.size()==1 && p.order.landingY()>17;
+  assert AirTaxi.dispatch(owner,flight,"unload",0,24,Set.of(),false).startsWith("§a");
+  l.uneven=true;CabinRopes.broken=false;
+  for(int n=0;n<55;n++){l.t++;p.taxi.tick(l,l,p);}
+  assert CabinRopes.down && DeckSeat.all.get(0).onLine() && p.order.point().z==24.5;
+  DeckSeat.all.get(0).s.riding=false;
+  CabinRopes.playerOnLine=true;
+  for(int n=0;n<25;n++){l.t++;p.taxi.tick(l,l,p);}
+  assert CabinRopes.down;
+  CabinRopes.playerOnLine=false;
+  for(int n=0;n<25;n++){l.t++;p.taxi.tick(l,l,p);}
+  assert !CabinRopes.down;
+  // Player walks off during a failed rope attempt. All four riders must still be delivered.
+  l.uneven=false;CabinRopes.broken=true;DeckSeat.all.clear();RegionSquads.squad.clear();
+  int announcements=owner.ready;
+  for(int i=0;i<4;i++)RegionSquads.squad.add(new FriendlySoldier());
+  assert AirTaxi.land(owner,0,3,"").startsWith("§a");
+  owner.x=1;
+  for(int i=0;i<60;i++){l.t++;p.taxi.tick(l,l,p);}
+  assert DeckSeat.all.size()==4 && p.carrying;
+  assert AirTaxi.land(owner,0,30,"").startsWith("§a");
+  l.uneven=true;
+  for(int i=0;i<48;i++){l.t++;p.taxi.tick(l,l,p);}
+  owner.x=20;
+  for(int i=0;i<75;i++){l.t++;p.taxi.tick(l,l,p);}
+  assert owner.ready==announcements && owner.moved==1 && !CabinRopes.down && p.carrying;
+  l.uneven=false;
+  for(int i=0;i<18;i++){l.t++;p.taxi.tick(l,l,p);}
+  assert p.order.landingY()<3 && DeckSeat.all.stream().allMatch(DeckSeat::descending);
+  for(int i=0;i<3;i++)DeckSeat.all.get(i).s.riding=false;
+  for(int i=0;i<35;i++){l.t++;p.taxi.tick(l,l,p);}
+  assert p.carrying && AirTaxi.extending(flight);
+  DeckSeat.all.get(3).s.riding=false;
+  for(int i=0;i<25;i++){l.t++;p.taxi.tick(l,l,p);}
+  assert !p.carrying && owner.moved==1;
+  System.out.println("PASS bad ropes -> dry pad, player leaves before four riders, no false ready or early completion");
+  l.uneven=false;l.water=true;p.landed=false;
+  assert AirTaxi.land(owner,0,12,"").startsWith("§a");
+  for(int n=0;n<660;n++){l.t++;p.taxi.tick(l,l,p);}
+  CompoundTag row=new CompoundTag();p.taxi.describe(row);
+  assert row.tags.get("state").toString().startsWith("扩搜");
+  assert !p.order.landing();
+  l.water=false;
+  for(int n=0;n<6;n++){l.t++;p.taxi.tick(l,l,p);}
+  assert p.order.landing() && p.order.point().sub(new TacV(0,0,12)).flat().len()>80;
+  System.out.println("PASS idle commander 6+6+3, guest exit and overtime, move + queued U, board, rope, expansion");
   System.out.println("PASS direct landing, walk-in deck contact only, no player mounts, abort on exit, AI seats, hover, RTS landing and disembark");
   System.out.println("PASS capacity, boarding hold, transport, wet pad rejection, unload, cancellation");
  }
@@ -314,7 +424,8 @@ public class LiftProbe {
 """
 with TemporaryDirectory() as tmp:
     java = Path(tmp) / "LiftProbe.java"
-    java.write_text(stub + lift + taxi + probe, encoding="utf8")
+    shuttle=(base/'campaign/ShuttleOrder.java').read_text(encoding='utf8')
+    java.write_text(stub + shuttle[shuttle.index("record ShuttleOrder"):] + lift + taxi + probe, encoding="utf8")
     deps = [str(base / ("ai/tac/" + f + ".java")) for f in ("TacV", "HeliOrder")]
     deps.append(str(base / "ai/coordination/Participant.java"))
     subprocess.run(["javac", "-encoding", "UTF-8", "-proc:none", "-d", tmp, *deps, str(java)], check=True)
