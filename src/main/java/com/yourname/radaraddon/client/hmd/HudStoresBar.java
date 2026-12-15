@@ -100,24 +100,33 @@ public final class HudStoresBar {
         HudFcrMapLayout map = HudFcrMapPanel.lastLayout();
         int right = radar != null ? radar.x - 8 : sw - 12;
         HudStoresLayout L = new HudStoresLayout();
-        int n = Math.max(1, groups.size());
+        int current = -1;
+        if (!groups.isEmpty()) {
+            indexIn(pylons);
+            snapSelection(pylons, groups);
+            if (selectedRack == null) select(selected);
+            current = StoresVisuals.groupIndexOf(groups, selected);
+        }
+        boolean single = current >= 0 && !showButtons && !HudLayoutPrefs.placed(HudLayoutPrefs.Piece.STORES);
+        final List<StoresVisuals.Group> visible = single ? List.of(groups.get(current)) : groups;
+        int n = Math.max(1, visible.size());
         float ss = HudLayoutPrefs.stores();
         int icon = Math.max(18, Math.round(22 * ss));
         int tagH = 9;
         int pipH = 7;
         int pad = 3;
-        int tileW = Math.max(38, icon + 14);
+        int tileW = Math.max(single ? 90 : 38, icon + 14);
         int tileH = pad + icon + 1 + tagH + pipH + 2;
         int gap = Math.max(3, Math.round(4 * ss));
         int plate = 5;
         int footH = 13;
         int maxW = Math.max(64, right - 8);
-        int cols = Math.max(1, (maxW - plate * 2) / (tileW + gap));
+        int cols = Math.min(n, Math.max(1, (maxW - plate * 2) / (tileW + gap)));
         int rows = Math.max(1, (n + cols - 1) / cols);
         L.w = Math.min(maxW, cols * (tileW + gap) - gap + plate * 2);
         L.h = rows * (tileH + gap) - gap + plate + footH + 4;
         L.x = 8;
-        L.y = sh - L.h - 6;
+        L.y = sh - L.h - (sh >= 350 ? 54 : 26);
         if (radar != null) {
             L.y = Math.min(L.y, radar.y + radar.h - L.h - 2);
         }
@@ -142,11 +151,9 @@ public final class HudStoresBar {
         if (groups.isEmpty()) {
             return;
         }
-        indexIn(pylons);
-        snapSelection(pylons, groups);
-        if (selectedRack == null) select(selected);
 
-        int plateCol = HmdSymbology.withAlpha(0xFF08140C, alpha * 0.08f);
+
+        int plateCol = HmdSymbology.withAlpha(0xFF03161A, alpha * 0.62f);
         int pressure = showButtons ? 0 : com.yourname.radaraddon.world.FlightFramePressure.local();
         // Batch separate layers, preserving vanilla lighting and clipping for each live icon.
         g.drawManaged(() -> {
@@ -154,8 +161,8 @@ public final class HudStoresBar {
             HmdSymbology.corners(g, L.x, L.y, L.w, L.h, 7,
                     HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.45f));
 
-            for (int i = 0; i < groups.size(); i++) {
-                StoresVisuals.Group gp = groups.get(i);
+            for (int i = 0; i < visible.size(); i++) {
+                StoresVisuals.Group gp = visible.get(i);
                 int col = i % cols;
                 int row = i / cols;
                 int x = L.x + plate + col * (tileW + gap);
@@ -184,8 +191,8 @@ public final class HudStoresBar {
                 L.hits.add(new HudStoresHit(gp.selectIndex(), x, y, x1, y1));
             }
         });
-        for (int i = 0; i < groups.size(); i++) {
-            StoresVisuals.Group gp = groups.get(i);
+        for (int i = 0; i < visible.size(); i++) {
+            StoresVisuals.Group gp = visible.get(i);
             int col = i % cols;
             int row = i / cols;
             int x = L.x + plate + col * (tileW + gap);
@@ -199,8 +206,8 @@ public final class HudStoresBar {
             }
         }
         g.drawManaged(() -> {
-            for (int i = 0; i < groups.size(); i++) {
-                StoresVisuals.Group gp = groups.get(i);
+            for (int i = 0; i < visible.size(); i++) {
+                StoresVisuals.Group gp = visible.get(i);
                 int col = i % cols;
                 int row = i / cols;
                 int x = L.x + plate + col * (tileW + gap);

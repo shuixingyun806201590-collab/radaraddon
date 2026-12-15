@@ -21,6 +21,10 @@ public final class CraftFlightHud {
     private static double nx,ny;
     private static boolean behind,valid;
     private static long sampled;
+    // The radar overlay lays out the rails before RenderGuiEvent.Post, once per GUI frame.
+    private static int railY, railWidth;
+    @SubscribeEvent public static void beginFrame(RenderGuiEvent.Pre e){railWidth=0;}
+    public static void helmet(int y,int width){railY=y;railWidth=width;}
     private static final int[] BIG=ring(10),SMALL=ring(4);
     private static boolean active(){var mc=Minecraft.getInstance();return CraftClient.ownsView()&&mc.screen==null&&!mc.options.hideGui;}
     @SubscribeEvent public static void sample(RenderLevelStageEvent e){
@@ -45,11 +49,16 @@ public final class CraftFlightHud {
         if(CraftClient.state!=null && mc.screen==null && mc.player!=null && !mc.options.hideGui
                 && mc.player.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity){
             var hud=e.getGuiGraphics();
-            int x=hud.guiWidth()-9,y=hud.guiHeight()-26;
+            int y=hud.guiHeight()-62;
             String text="长按 "+CraftKeys.EJECT.getTranslatedKeyMessage().getString()+" 弹射";
-            int start=x-mc.font.width(text);
+            int start=(hud.guiWidth()-mc.font.width(text))/2;
+            int x=start+mc.font.width(text);
+            if(CraftClient.ejectTicks>0 || com.yourname.radaraddon.client.HeadTrackRenderer.altCursor
+                    || com.yourname.radaraddon.client.HeadTrackRenderer.activeRadarPos==null){
+            hud.fill(start-4,y-3,x+4,y+11,0x99031920);
             hud.drawString(mc.font,text,start,y,CraftClient.ejectTicks>0?0xffff9966:0xffbed0c8);
             if(CraftClient.ejectTicks>0)hud.fill(start,y+11,start+(x-start)*CraftClient.ejectTicks/CraftClient.EJECT_HOLD,y+13,0xffff9966);
+            }
         }
         telemetry(e.getGuiGraphics());
         if(!active())return;
@@ -57,7 +66,8 @@ public final class CraftFlightHud {
         g.drawManaged(() -> drawReticles(g,cx,cy));
     }
     private static void drawReticles(GuiGraphics g,int cx,int cy){
-        paint(g,cx,cy,BIG,0xDDE9EEE9);
+        paint(g,cx,cy+1,BIG,0x99001219);
+        paint(g,cx,cy,BIG,0xFFF1FFFF);
         if(!valid||System.nanoTime()-sampled>250000000L)return;
         double dx=nx*cx,dy=ny*cy;
         double edge=Math.max(Math.abs(dx)/Math.max(1,cx-14),Math.abs(dy)/Math.max(1,cy-14));
@@ -84,18 +94,34 @@ public final class CraftFlightHud {
         var font=mc.font;
         int w=g.guiWidth(),cy=g.guiHeight()/2,tone=0xff9bffce,ink=0xffddf6ed,warn=0xffffcd76;
         int bank=(int)Math.round(Math.toDegrees(Math.atan2(side.y,up.y)));
-        g.drawString(font,"SPD "+Math.round(vel.length())+" m/s",9,cy-34,ink);
-        g.drawString(font,state.automatic()?"SET "+Math.round(state.speed()):"MAN THR",9,cy-22,tone);
-        g.drawString(font,"THR "+Math.round(state.throttle()*100)+"%",9,cy-10,tone);
-        g.fill(9,cy+2,65,cy+4,0x90213737);
-        g.fill(9,cy+2,9+(int)(state.throttle()*56),cy+4,tone);
-        g.drawString(font,"ALT "+Math.round(pos.y),w-74,cy-34,ink);
-        g.drawString(font,"V/S "+Math.round(vel.y),w-74,cy-22,tone);
-        g.drawString(font,"BANK "+bank+"°",w-74,cy-10,tone);
         int count=CraftClient.layout.getInt("engines");
-        g.drawString(font,(state.mode()==1?"ASSIST":"MANUAL")+"  "+state.live()+"/"+count,9,cy+11,state.live()<count?warn:tone);
-        if(state.live()<count || CraftClient.layout.getBoolean("uncertain"))
-            g.drawString(font,state.live()<count?"动力异常":"自动推断 · Home",9,cy+23,warn);
+        if(railWidth>0){
+            int y=railY, right=w-9-railWidth;
+            g.fill(9,y-2,9+railWidth,y+44,0x72031920);
+            g.fill(right,y-2,right+railWidth,y+33,0x72031920);
+            g.drawString(font,state.automatic()?"SET "+Math.round(state.speed()):"MAN THR",13,y,ink);
+            g.drawString(font,"THR "+Math.round(state.throttle()*100)+"%",13,y+11,tone);
+            g.drawString(font,(state.mode()==1?"A ":"M ")+state.live()+"/"+count,13,y+22,state.live()<count?warn:tone);
+            g.drawString(font,"SPD "+Math.round(vel.length()),13,y+33,ink);
+            g.fill(9,y+44,9+(int)(state.throttle()*railWidth),y+45,tone);
+            g.drawString(font,"ALT "+Math.round(pos.y),right+4,y,ink);
+            g.drawString(font,"V/S "+Math.round(vel.y),right+4,y+11,tone);
+            g.drawString(font,"BNK "+bank+"°",right+4,y+22,tone);
+            if(state.live()<count || CraftClient.layout.getBoolean("uncertain"))
+                g.drawString(font,state.live()<count?"动力异常":"自动推断 · Home",9,y+48,warn);
+        } else {
+            g.drawString(font,"SPD "+Math.round(vel.length())+" m/s",9,cy-34,ink);
+            g.drawString(font,state.automatic()?"SET "+Math.round(state.speed()):"MAN THR",9,cy-22,tone);
+            g.drawString(font,"THR "+Math.round(state.throttle()*100)+"%",9,cy-10,tone);
+            g.fill(9,cy+2,65,cy+4,0x90213737);
+            g.fill(9,cy+2,9+(int)(state.throttle()*56),cy+4,tone);
+            g.drawString(font,"ALT "+Math.round(pos.y),w-74,cy-34,ink);
+            g.drawString(font,"V/S "+Math.round(vel.y),w-74,cy-22,tone);
+            g.drawString(font,"BANK "+bank+"°",w-74,cy-10,tone);
+            g.drawString(font,(state.mode()==1?"ASSIST":"MANUAL")+"  "+state.live()+"/"+count,9,cy+11,state.live()<count?warn:tone);
+            if(state.live()<count || CraftClient.layout.getBoolean("uncertain"))
+                g.drawString(font,state.live()<count?"动力异常":"自动推断 · Home",9,cy+23,warn);
+        }
         Vec3 point=FlightPanel.waypoint;
         if(point!=null){
             double x=point.x-pos.x,z=point.z-pos.z;
@@ -103,7 +129,7 @@ public final class CraftFlightHud {
             double delta=Math.atan2(Math.sin(yaw),Math.cos(yaw));
             int u=w/2+(int)(FlightLaw.clamp(delta/Math.toRadians(45),-1,1)*(w/2-52));
             String arrow=delta<-.78?"◀ ":delta>.78?"▶ ":"◇ ";
-            g.drawCenteredString(font,arrow+"NAV "+Math.round(Math.hypot(x,z))+"m",u,28,warn);
+            g.drawCenteredString(font,arrow+"NAV "+Math.round(Math.hypot(x,z))+"m",u,railWidth>0?60:28,warn);
         }
     }
     private static void paint(GuiGraphics g,int x,int y,int[] points,int colour){for(int i=0;i<points.length;i+=2)g.fill(x+points[i],y+points[i+1],x+points[i]+1,y+points[i+1]+1,colour);}

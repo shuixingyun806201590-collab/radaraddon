@@ -5,6 +5,7 @@
 
 ## 当前任务与范围
 - Codex [DH 空中地景](docs/ai/tasks/2026-12-15-dh-column.md) radar-motion，空中城区二期，dhground 采集、DH 导入和覆盖、far_mesh、测试及海猴相关配置。
+- Codex 极简头盔 HUD C，client/hmd、CraftFlightHud，仅客户端显示。
 - Codex 机械腿跑跳、落地和触手自动攻击，limb 与语言。
 - Codex [远景调速](docs/ai/tasks/2026-12-15-dh-pressure.md) 0809e4d5963e 已覆盖海猴 E2624C58，含 9e821d78c，待实测。
 - Codex [触手举升与悬吊](docs/ai/tasks/2026-12-15-claw-lift.md) 6313cc65bdc2 / 98b82c91，limb_drive=15，已含在海猴 E2624C58。
