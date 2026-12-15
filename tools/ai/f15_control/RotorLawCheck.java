@@ -3,7 +3,56 @@ import com.yourname.radaraddon.testflight.craft.RotorLaw;
 public class RotorLawCheck {
     private static int checks;
     private static void check(boolean ok){if(!ok)throw new AssertionError("check "+checks);checks++;}
+    private static void speedChecks(int hz){
+        // Use the same world-velocity components as the VS physics callback.
+        for(double power:new double[]{5,10,15,25,100,1000}){
+            for(int angle:new int[]{0,15,30,45,65}){
+                double pitch=Math.toRadians(angle);
+                double x=0,y=0,z=0;
+                for(int i=0;i<90*hz;i++){
+                    var a=RotorLaw.manual(power*1000,1000,1,.6*Math.sin(pitch),Math.cos(pitch),-.8*Math.sin(pitch));
+                    RotorLaw.limitManual(a,y);
+                    double drag=RotorLaw.dragRate(x,z);
+                    x+=(a[0]-x*drag)/hz;
+                    z+=(a[2]-z*drag)/hz;
+                    y+=(a[1]-RotorLaw.GRAVITY)/hz;
+                }
+                double speed=Math.hypot(x,z);
+                check(speed<=86 && y<=18.001);
+                check(Math.abs(.8*x+.6*z)<1e-8);
+                if(angle==0)check(speed==0);
+                if(power<=10)check(y<=0);
+                if(power>=25 && angle>=45)check(speed>78);
+                if(power>=25 && angle==0)check(y>17.99);
+                if(hz==60 && angle==45 && power>=15)
+                    System.out.printf("45 deg, lift/weight %.1f, %.1f km/h%n",power/10,speed*3.6);
+            }
+        }
+        // Recover from overspeed even when holding full forward thrust, then coast.
+        double speed=360;
+        for(int i=0;i<hz*25;i++){
+            var a=RotorLaw.manual(1e6,1000,1,0,.6,.8);
+            RotorLaw.limitManual(a,0);
+            double before=speed;
+            speed+=(a[2]-speed*RotorLaw.dragRate(0,speed))/hz;
+            check(speed<=before+1e-8 && speed>=before-28.01/hz);
+        }
+        check(speed>80 && speed<86);
+        for(int i=0;i<hz*5;i++)speed-=speed*RotorLaw.dragRate(0,speed)/hz;
+        check(speed>50 && speed<65);
+    }
     public static void main(String[] args){
+        for(int hz:new int[]{20,60,120})speedChecks(hz);
+        check(RotorLaw.dragRate(0,0)==0);
+        double[] trim={3,10,-4};
+        RotorLaw.limitManual(trim,0);
+        check(trim[0]==3 && trim[1]==10 && trim[2]==-4);
+        double[] noPower={0,0,0};
+        RotorLaw.limitManual(noPower,-40);
+        check(noPower[0]==0 && noPower[1]==0 && noPower[2]==0);
+        double[] damaged={0,7,0};
+        RotorLaw.limitManual(damaged,0);
+        check(damaged[1]==7);
         check(RotorLaw.climb(0,8,3)==12);
         check(RotorLaw.climb(0,-8,3)==-8);
         for(int hz:new int[]{20,60,120}){
