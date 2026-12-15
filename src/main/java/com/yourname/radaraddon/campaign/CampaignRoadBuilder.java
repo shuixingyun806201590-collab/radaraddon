@@ -32,6 +32,7 @@ final class CampaignRoadBuilder {
     static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS, RAIL_FLAGS = Block.UPDATE_CLIENTS;
     final int zone;
     private final RoadParams params;
+    final RoadsideSettlements settlements = new RoadsideSettlements();
     /** Pending (edgeId, section) pairs, interleaved as two ints. */
     private final IntArrayList pending = new IntArrayList();
     private final Map<Integer, RoadLine> lines = new HashMap<>();

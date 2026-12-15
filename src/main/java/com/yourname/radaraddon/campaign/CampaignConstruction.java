@@ -98,6 +98,13 @@ public final class CampaignConstruction {
         }
         return workAllowed && System.nanoTime()<deadline;
     }
+    static boolean roadsideTurn(ServerLevel level) {
+        if (spareConstruction(level)) return true;
+        // Remain reachable on steady 20–32 ms servers. Never borrow from flight or road focus.
+        return level.getServer().getTickCount()%6==1 && !hasFocus(level)
+                && !FlightWorkPressure.active() && com.yourname.radaraddon.world.FlightFramePressure.recent(System.nanoTime())==0
+                && level.getServer().getAverageTickTime()<=32 && previousTick<45_000_000L && elapsed(System.nanoTime())<30_000_000L;
+    }
     static boolean spareConstruction(ServerLevel level) {
         return previousTick < 38_000_000L && elapsed(System.nanoTime()) < 28_000_000L && citySpare(level);
     }

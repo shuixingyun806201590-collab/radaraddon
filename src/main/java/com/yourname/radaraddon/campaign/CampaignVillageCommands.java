@@ -33,14 +33,14 @@ final class CampaignVillageCommands {
         List<CampaignVillageSite> sites = new ArrayList<>();
         for (CampaignVillageSite site : data.sites.values()) if (site.slot < 99) sites.add(site); // 99 = superseded by a newer site at that node
         if (sites.isEmpty()) {
-            s.sendSuccess(() -> Component.literal("还没有节点建筑群（战役未启用、节点未摆好，或附近区块从未加载过——建筑群只在已加载区块施工）"), false);
+            s.sendSuccess(() -> Component.literal("还没有节点建筑群或沿路聚落（战役未启用、节点未摆好，或附近区块从未加载过——建筑群只在已加载区块施工）"), false);
             return 1;
         }
         sites.sort((a, b) -> Double.compare(dist2(a, px, pz), dist2(b, px, pz)));
         int done = 0;
         for (CampaignVillageSite site : sites) if (site.compacted) done++;
         int total = sites.size(), finished = done;
-        s.sendSuccess(() -> Component.literal("节点建筑群 " + total + " 处（已建完 " + finished + "）" + (p != null ? "，按离你远近：" : "：")), false);
+        s.sendSuccess(() -> Component.literal("节点建筑群及沿路聚落 " + total + " 处（已建完 " + finished + "）" + (p != null ? "，按离你远近：" : "：")), false);
         for (int i = 0; i < Math.min(LIST, sites.size()); i++) {
             CampaignVillageSite site = sites.get(i);
             BlockPos at = centre(site);
@@ -49,7 +49,9 @@ final class CampaignVillageCommands {
             String rel = p == null ? "" : "  " + bearing(at.getX() - px, at.getZ() - pz) + " " + Math.round(Math.sqrt(dist2(site, px, pz))) + " 格";
             String state = site.compacted ? "已建完" : site.writes.isEmpty() ? (site.clusterChosen ? "选址完成，等施工" : "选址中（等附近区块加载/等路）")
                     : "施工中 " + site.cursor + "/" + site.writes.size();
-            String line = "节点 " + site.node + "（" + site.type + (n != null && n.disabled ? "，已失陷" : "") + "） " + where + rel + "  " + state;
+            String label = site.node == RoadsideSettlements.NODE ? site.type :
+                    "节点 " + site.node + "（" + site.type + (n != null && n.disabled ? "，已失陷" : "") + "）";
+            String line = label + " " + where + rel + "  " + state;
             s.sendSuccess(() -> Component.literal(line), false);
         }
         return 1;

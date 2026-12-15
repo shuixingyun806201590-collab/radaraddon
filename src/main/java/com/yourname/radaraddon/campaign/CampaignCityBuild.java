@@ -388,6 +388,9 @@ final class CampaignCityBuild {
         if (cd.state[zone] >= CampaignCityData.BUILDING) CityPlanner.forVersion(params, cd.planner[zone]);
         // CITY-36: the land's climate round the site (v42: its fringe's nature, its earthworks' turf, its hedges)
         var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (params.version >= 54 && server != null && CampaignSavedData.get(server.overworld()).zoneCount() == 1)
+            params.province = com.yourname.radaraddon.campaign.city.CityIdentity.mainlandProvince(
+                    server.overworld().getSeed(), cd.x[zone], cd.z[zone]);
         if (params.version >= 42 && server != null) params.climate = CampaignCityClimate.at(server.overworld(), cd.x[zone], cd.z[zone], cd.radius[zone], cd.heights[zone]);
         return params;
     }
