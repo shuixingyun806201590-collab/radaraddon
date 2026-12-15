@@ -25,6 +25,7 @@ public final class DhGroundObjectAirBridge {
     private static final LinkedHashMap<Long, DhGroundObjectAirEdges> edges = new LinkedHashMap<>();
     private static final LinkedHashMap<Long, Object> building = new LinkedHashMap<>();
     private static boolean active;
+    private static long unchanged;
     private static volatile DhGroundObjectAirAccess access;
     private static volatile boolean failed;
     private static volatile Object epoch = new Object();
@@ -58,7 +59,19 @@ public final class DhGroundObjectAirBridge {
             change(first, -1);
         }
         chunks.putAndMoveToLast(key, data);
-        change(key, old == null ? 1 : 0);
+        if (old == null) {
+            change(key, 1);
+            return;
+        }
+        // Revision is current even when no rendered column changed. Never
+        // remove a pending invalidation from a different chunk in this page.
+        int cx = DhGroundObjectChunk.x(key), cz = DhGroundObjectChunk.z(key);
+        for (int d = 6; d <= MAX_DETAIL; d++) {
+            long page = pos(d, cx, cz);
+            if (!requested.containsKey(page) || dirty.containsKey(page)) continue;
+            if (old.sameAt(data, 1 << (d - 6))) unchanged++;
+            else dirty.put(page, tick + 6);
+        }
     }
 
     static synchronized void clear() {
@@ -67,6 +80,7 @@ public final class DhGroundObjectAirBridge {
         edges.clear(); building.clear();
         counts.clear();
         chunks.clear();
+        unchanged = 0;
         tracking = false;
         vx = vz = 0;
     }
@@ -246,7 +260,7 @@ public final class DhGroundObjectAirBridge {
 
     static synchronized String status() {
         return "; DH columns " + (failed ? "failed" : tree == null ? "idle" : chunks.size())
-                + " direct/merged " + direct.sum() + "/" + merged.sum() + " pending " + dirty.size()
+                + " direct/merged " + direct.sum() + "/" + merged.sum() + " pending " + dirty.size() + " unchanged=" + unchanged
                 + " edge/reuse " + edgeReady.sum() + "/" + edgeReuse.sum();
     }
 }
