@@ -23,7 +23,8 @@ public final class IslandProfileScreen extends Screen {
     private final Map<Long,String> costs=new HashMap<>();
     private long pinned, mapHover;
     private int sourceOffset,zoom,mode,view,offset,age,x,y,w,h,split,rowH,start,end,mx,my;
-    private Button locate,highlight;
+    private Button locate,highlight,heat;
+    private boolean showingHeat;
     private String tip;
     private IslandProfileScreen(IslandProfilePacket p) {
         super(Component.literal("物理诊断 · 结构耗时"));
@@ -102,18 +103,28 @@ public final class IslandProfileScreen extends Screen {
             addRenderableWidget(new SelectableButton(right+i*tab,y+78,tab-2,15,Component.literal(VIEWS[i]),
                     b->openView(n),()->view==n));
         }
-        int u=(w-16)/6;
-        String[] names={"高亮","传送","导出","调度开","调度关","退出"};
-        for(int i=0;i<6;i++) {
+        int u=(w-16)/7;
+        showingHeat=IslandHeatOverlay.active();
+        String[] names={"整船高亮",heatLabel(),"传送","导出","调度开","调度关","退出"};
+        if(w<370) names[0]="整船";
+        for(int i=0;i<names.length;i++) {
             int n=i;
             Button.OnPress press=b->action(n);
             int bx=x+8+i*u,by=y+h-23;
-            Button btn=i==0 || i==5 ? new PrimaryButton(bx,by,u-2,16,Component.literal(names[i]),press)
+            if(i==1) {
+                heat=addRenderableWidget(new SelectableButton(bx,by,u-2,16,Component.literal(names[i]),press,
+                        IslandHeatOverlay::active));
+                continue;
+            }
+            Button btn=i==0 || i==6 ? new PrimaryButton(bx,by,u-2,16,Component.literal(names[i]),press)
                     :new StyledButton(bx,by,u-2,16,Component.literal(names[i]),press);
             addRenderableWidget(btn);
             if(i==0) highlight=btn;
-            if(i==1) locate=btn;
+            if(i==2) locate=btn;
         }
+    }
+    private String heatLabel() {
+        return showingHeat?"关热点":w<370?"热点":"方块热点";
     }
     private void openView(int n) {
         sourceOffset=0;
@@ -129,11 +140,18 @@ public final class IslandProfileScreen extends Screen {
         var r=current();
         switch(n) {
             case 0 -> { if(r!=null){ IslandHighlight.show(r,rows,leader()); onClose(); } }
-            case 1 -> { if(r!=null){ run("locate "+r.id()); onClose(); } }
-            case 2 -> run("export");
-            case 3 -> run("lod on");
-            case 4 -> run("lod off");
-            case 5 -> onClose();
+            case 2 -> { if(r!=null){ run("locate "+r.id()); onClose(); } }
+            case 3 -> run("export");
+            case 4 -> run("lod on");
+            case 5 -> run("lod off");
+            case 6 -> onClose();
+            case 1 -> {
+                if(IslandHeatOverlay.active()) IslandHeatOverlay.clear();
+                else if(r!=null) {
+                    run("profile heat "+r.id()+" "+IslandHeatOverlay.begin(r.id()));
+                    onClose();
+                }
+            }
         }
     }
     private boolean in(int l,int t,int width,int height) { return mx>=l && mx<l+width && my>=t && my<t+height; }
@@ -161,6 +179,11 @@ public final class IslandProfileScreen extends Screen {
         var first=leader();
         var r=current();
         locate.active=highlight.active=r!=null;
+        if(showingHeat!=IslandHeatOverlay.active()) {
+            showingHeat=IslandHeatOverlay.active();
+            heat.setMessage(Component.literal(heatLabel()));
+        }
+        heat.active=showingHeat || r!=null;
         banner(g,first);
         ranking(g,first,r);
         int left=split+3,span=x+w-8-left;
@@ -168,13 +191,16 @@ public final class IslandProfileScreen extends Screen {
         if(r!=null) detail(g,r,left+5,span-10);
         else line(g,pinned==0?"等待有效采样…":"#"+pinned+" 已离榜，点跟随",left+6,start+7,span-12,C_AMBER);
         String help=view==3?"滚轮看来源 · 方块更新影响 TPS，施力影响物理帧":view==1?"上北下南 · 滚轮缩放 · 点标记选船":mode==2?"每 5 tick 合计 · 仅统计这艘船的施力回调":
-                r!=null && shared(r)?"整组共同计算，不能只算在一艘船上":"点选锁定船号 · 高亮在世界中标记 20 秒";
+                r!=null && shared(r)?"整组共同计算，不能只算在一艘船上":"选船点方块热点 · §c红重 §e黄中 §a绿轻§r · 显示 20 秒";
         if(!data.experiment().isBlank()) help=data.experiment();
         line(g,help,x+9,y+h-37,w-18,C_TEXT);
         if(in(x+8,y+h-24,w-16,18)) {
-            int n=(mx-x-8)/((w-16)/6);
-            if(n==3 || n==4) tip=data.policy();
-            if(n<2 && r!=null) tip=(n==0?"标出已加载的船，青色为选中目标":"将你传送至目标")+"\n"+identity(r)+"\n"+location(r);
+            int n=(mx-x-8)/((w-16)/7);
+            if(n==1) tip=showingHeat?"关闭方块热点":("采样选中船 100 tick，按方块更新耗时标记 20 秒\n"
+                    +"§c红 ≥ 榜首 70% 或 0.25 ms/t\n§e黄 ≥ 25% 或 0.05 ms/t\n§a绿 ≥ 5%  ·  低于 0.005 ms/t 一律隐藏\n"
+                    +"最多 48 块。仅统计服务器方块更新，不含物理岛求解。");
+            if(n==4 || n==5) tip=data.policy();
+            if((n==0 || n==2) && r!=null) tip=(n==0?"标出已加载的船，青色为选中目标":"将你传送至目标")+"\n"+identity(r)+"\n"+location(r);
         }
         super.render(g,mx,my,pt);
         if(tip!=null) {
