@@ -70,12 +70,12 @@ final class FlightPart {
         catch(ReflectiveOperationException e){return false;}
         return true;
     }
-    void push(CraftFrame f,Vec3 forward) throws ReflectiveOperationException {
+    void push(CraftFrame f,Vec3 forward,double propellerSpeed) throws ReflectiveOperationException {
         double sign=reverse?-1:1;
         if(engine()){
             double alignment=axis.dot(forward);
             if(!aligned(forward)) {clear();return;}
-            primary.push(sign*f.throttle()*(kind==0?500000:Math.signum(alignment)*256),f.deadline());
+            primary.push(sign*(kind==0?f.throttle()*500000:Math.signum(alignment)*256*propellerSpeed),f.deadline());
             if(h!=null) {
                 Vec3 lateral=new Vec3(forward.z,0,-forward.x).scale(f.yaw()).add(0,f.pitch(),0);
                 h.push(.12*lateral.dot(horizontal),f.deadline());

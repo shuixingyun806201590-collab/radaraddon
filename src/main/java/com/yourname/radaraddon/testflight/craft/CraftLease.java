@@ -7,6 +7,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 /** Main-thread mutable state, with only the immutable frame published to CC's worker. */
 final class CraftLease {
     final UUID player, seat;
+    final PropellerEngine engine=new PropellerEngine();
     final DistressWindow distress=new DistressWindow();
     final net.minecraft.server.level.ServerLevel origin;
     final boolean flightSeat;

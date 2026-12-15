@@ -97,12 +97,13 @@ final class RotorRig {
         weight=kg*RotorLaw.GRAVITY;
     }
 
-    void start(CraftLease s){
+    void start(CraftLease s,boolean newEngine){
         driver=VsPhysics.rotorController(s.ship);
         terrain(s);
         weigh(s);
         var vel=VsPhysics.linearVelocity(s.ship);
         armed=Double.isFinite(clearance)?clearance>1.5:vel.length()>3;
+        if(newEngine)s.engine.start(armed);
         s.targetSpeed=0;
         steering.start(s.aimYaw,s.aimPitch);
         s.autoThrottle=false;
@@ -120,6 +121,16 @@ final class RotorRig {
     }
 
     void input(CraftLease s,int keys,int wheel){
+        if(!s.engine.on()){
+            // A hover regulator must not increase collective to fight a shutdown.
+            if(s.autoThrottle){
+                s.throttle=driver.fraction();
+                s.autoThrottle=false;
+                s.targetSpeed=0;
+                height=Double.NaN;
+            }
+            return;
+        }
         if((keys&128)!=0 || (keys&1024)!=0 && s.autoThrottle){
             s.autoThrottle=(keys&128)!=0 && !s.autoThrottle;
             if(!s.autoThrottle && armed && driver.fraction()>0)s.throttle=driver.fraction();
@@ -144,7 +155,10 @@ final class RotorRig {
             terrain(s);
             weigh(s);
         }
+        double spin=s.engine.speed();
+        double available=capacity*spin;
         int k=now-s.lastInput>400000000L?0:s.keys;
+        if(!s.engine.on())k&=~3;
         if(brake){
             brake=(k&60)!=0;
             k&=~60;
@@ -165,7 +179,8 @@ final class RotorRig {
             s.throttle=RotorLaw.collective(s.throttle,(int)lift,weight,capacity,1);
         else if(lift==0)heldTicks=0;
 
-        if(!armed && Double.isFinite(clearance) && clearance>2 && VsPhysics.linearVelocity(s.ship).y<-.5)armed=true;
+        if(s.engine.stopped())armed=false;
+        if(s.engine.on() && !armed && Double.isFinite(clearance) && clearance>2 && VsPhysics.linearVelocity(s.ship).y<-.5)armed=true;
         if(armed && s.autoThrottle && s.targetSpeed<0 && clearance<1.2
                 && Math.abs(VsPhysics.linearVelocity(s.ship).y)<.18){
             if(++landed>=20)armed=false;
@@ -177,21 +192,21 @@ final class RotorRig {
         // Capture altitude only after decelerating, so stopping a climb never snaps back.
         double climb=s.targetSpeed;
         var pos=VsPhysics.worldPos(s.ship);
-        if(!armed || !s.autoThrottle || climb!=0 || capacity<weight || pos==null)height=Double.NaN;
+        if(!armed || !s.autoThrottle || climb!=0 || available<weight || pos==null)height=Double.NaN;
         else{
             if(!Double.isFinite(height) && Math.abs(VsPhysics.linearVelocity(s.ship).y)<.35)height=pos.y;
             if(Double.isFinite(height))climb=clamp((height-pos.y)*.8,-2,2);
         }
         if(s.autoThrottle && climb<0 && Double.isFinite(clearance) && clearance<5)
             climb=Math.max(climb,-Math.max(.65,clearance*.8));
-        if(armed && capacity>0 && (s.autoThrottle || s.throttle>0 || clearance>1.5)){
+        if(armed && available>0 && (s.autoThrottle || s.throttle>0 || clearance>1.5)){
             VsPhysics.wake(s.ship);
-            driver.drive(capacity,tailAuthority,Math.atan2(a.forward.x,a.forward.z),Math.toRadians(steering.yaw),
+            driver.drive(available,tailAuthority*spin,Math.atan2(a.forward.x,a.forward.z),Math.toRadians(steering.yaw),
                 Math.toRadians(steering.pitch),Math.toRadians(roll),forward,right,climb,s.autoThrottle,s.throttle,a.aid,clamp(level,.5,1.5));
         }else driver.stop();
         double yawError=Math.IEEEremainder(steering.yaw-currentHeading(s),360);
         double rudder=Math.min(1,Math.abs(yawError)/30);
-        for(var r:rotors)r.seatDrive(r.kind().isTail()?rudder:s.throttle);
+        for(var r:rotors)r.seatDrive(r.kind().isTail()?rudder:s.throttle,s.engine.phase());
     }
 
     private static double currentHeading(CraftLease s){
@@ -210,16 +225,17 @@ final class RotorRig {
         return data;
     }
 
-    CompoundTag telemetry(CompoundTag data){
+    CompoundTag telemetry(CompoundTag data,double spin){
         if(data==null)data=new CompoundTag();
         data.putBoolean("armed",armed);
-        data.putInt("rpm",(int)Math.round(rpm));
-        data.putBoolean("tail",tail);
-        data.putInt("tailRpm",Math.round(tailSpin*HeliRotorBlockEntity.FULL_RPM));
+        data.putInt("rpm",(int)Math.round(rpm*spin));
+        data.putBoolean("tail",tail && spin>0);
+        data.putInt("tailRpm",(int)Math.round(tailSpin*spin*HeliRotorBlockEntity.FULL_RPM));
         data.putBoolean("hasTail",rotors.size()>mains);
         boolean known=Double.isFinite(weight) && weight>0;
         data.putDouble("mass",known?weight/RotorLaw.GRAVITY:0);
-        data.putDouble("liftKg",capacity/RotorLaw.GRAVITY);
+        // Slow startup is not damage. Only full-speed capacity determines warnings.
+        data.putDouble("liftKg",capacity*spin/RotorLaw.GRAVITY);
         data.putInt("trim",known && capacity>0?(int)Math.round(100*weight/capacity):-1);
         data.putBoolean("weak",RotorLaw.insufficient(capacity,weight));
         data.putBoolean("overload",RotorLaw.insufficient(rated,weight));

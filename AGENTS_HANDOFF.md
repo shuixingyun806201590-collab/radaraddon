@@ -5,8 +5,8 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex [机械肢姿态与驾驶](docs/ai/tasks/2026-12-16-limb-pose.md) integrate-sead-dead-20261210@cb0b6f9bab42 含 a8241bd26、b1211cbb0。海猴 27E61336 已覆盖，已登记并提醒四个活跃会话。待横坡和多臂实测。
-- Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) integrate-urban-20261213@65ec3f5b0095，主桨三倍升力与 WSQE 视角分离，海猴 61515E4B 已覆盖，待实飞。
+- Codex [机械肢姿态与驾驶](docs/ai/tasks/2026-12-16-limb-pose.md) integrate-sead-dead-20261210@cb0b6f9bab42，复查 limb、cannon/lance 关节限位与持续跟随。
+- Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) integrate-urban-20261213@19ca089db2df，I 键启停，海猴 DCD5EDF3 已安排退出后覆盖，核对卡中 after-exit.txt。
 - Codex [玩家接送与机降](docs/ai/tasks/2026-12-15-lift.md) integrate-coordination-20261215，海猴自由进舱与 RTS 指定降落，AirTaxi、AirLift、DeckSeat、CrewEvents、电台、步兵和回归。
 - Codex [上传分流与近景优先](docs/ai/tasks/2026-12-15-stream-recovery.md) d3aefb9448fd 海猴 594911EE，实机待验。
 - Codex [铁路与渲染调度](docs/ai/tasks/2026-12-15-rail-pacing.md) 5de0e4a6d1a4 已覆盖海猴 590C9B12，实机待验。

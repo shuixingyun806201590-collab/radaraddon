@@ -56,9 +56,8 @@ public class HeliRotorLoopSound extends AbstractTickableSoundInstance {
             stop();
             return;
         }
-        float th = be.getThrottle();
         float spin = be.spinRatio();
-        if (th < 0.02f && spin < 0.03f) {
+        if (spin <= 0.001f) {
             stop();
             return;
         }
@@ -83,7 +82,7 @@ public class HeliRotorLoopSound extends AbstractTickableSoundInstance {
             case NEAR -> 0.55f;
             case FAR -> 0.75f;
         };
-        float target = loud * Mth.clamp(spin, 0.08f, 1f);
+        float target = loud * Mth.clamp(spin, 0f, 1f);
         this.volume = Mth.lerp(0.12f, this.volume, target);
 
         if (layer == Layer.NEAR) {

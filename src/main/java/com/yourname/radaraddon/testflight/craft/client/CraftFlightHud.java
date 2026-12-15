@@ -2,6 +2,7 @@ package com.yourname.radaraddon.testflight.craft.client;
 
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.testflight.craft.FlightLaw;
+import com.yourname.radaraddon.testflight.craft.PropellerEngine;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.phys.Vec3;
@@ -79,6 +80,15 @@ public final class CraftFlightHud {
         else for(int i=-4;i<=4;i++){int h=4-Math.abs(i);g.fill(x+i,y-h,x+i+1,y-h+1,colour);g.fill(x+i,y+h,x+i+1,y+h+1,colour);}
     }
     public static boolean rotary(){return CraftClient.state!=null && CraftClient.layout.getBoolean("rotary");}
+    static String engineLabel(){
+        var info=CraftClient.layout;
+        int phase=info.getInt("enginePhase");
+        boolean on=info.getBoolean("engineOn");
+        int duration=PropellerEngine.DURATION;
+        String mode=on?(phase>=duration?"运转":"启动 "+((duration-phase+19)/20)+"s")
+            :(phase<=0?"已停机":"停转 "+((phase+19)/20)+"s");
+        return "["+CraftKeys.ENGINE.getTranslatedKeyMessage().getString()+"] "+mode;
+    }
     private static void telemetry(GuiGraphics g){
         var state=CraftClient.state;
         var mc=Minecraft.getInstance();
@@ -125,6 +135,8 @@ public final class CraftFlightHud {
             if(state.live()<count || CraftClient.layout.getBoolean("uncertain"))
                 g.drawString(font,state.live()<count?"动力异常":"自动推断 · Home",9,cy+23,warn);
         }
+        if(!rotary() && CraftClient.layout.getBoolean("propeller"))
+            g.drawString(font,engineLabel(),9,railWidth>0?railY+60:cy+35,CraftClient.layout.getBoolean("engineOn")?tone:warn);
         Vec3 point=FlightPanel.waypoint;
         if(point!=null){
             double x=point.x-pos.x,z=point.z-pos.z;

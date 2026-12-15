@@ -5,6 +5,7 @@ import com.yourname.radaraddon.testflight.TestFlightSessions;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.*;
 import net.minecraft.network.chat.Component;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
@@ -121,7 +122,8 @@ public final class CraftSessions {
         s.plane=plane;
         s.previousSpeed=vel.length();
         align(s);
-        if(rig!=null)rig.start(s);
+        if(rig!=null)rig.start(s,true);
+        else if(plane.hasPropeller)s.engine.start(!taxi);
         attach(s);
         sync(p,s);
         p.displayClientMessage(Component.literal(rig!=null?"§b直升机 · 鼠标指向  滚轮总距  H 切换悬停  Home 管理":plane.uncertain?"§e已自动适配 · 请核对机头和舵面  [Home]":"§a飞控已连接 · 滚轮调速  W 抬头  Home 管理"),true);
@@ -241,7 +243,7 @@ public final class CraftSessions {
     public static void inputAim(ServerPlayer p,CraftInputPacket packet){
         if(!Float.isFinite(packet.aimYaw())||!Float.isFinite(packet.aimPitch())||Math.abs(packet.aimYaw())>180.01||Math.abs(packet.aimPitch())>89.01)return;
         CraftLease s=p==null?null:ACTIVE.get(p.getUUID());
-        if(s==null||s.token!=packet.token()||(packet.keys()&~2047)!=0||packet.wheel() < -8||packet.wheel()>8||!riding(p,s))return;
+        if(s==null||s.token!=packet.token()||(packet.keys()&~4095)!=0||packet.wheel() < -8||packet.wheel()>8||!riding(p,s))return;
         // Retain physical trim across target changes: a new aim does not remove engine/aero moments.
         // Absolute world target: latest packet remains valid even when the seat turns or packets arrive in a batch.
         s.aimYaw=packet.aimYaw();s.aimPitch=packet.aimPitch();
@@ -250,17 +252,18 @@ public final class CraftSessions {
     public static void input(ServerPlayer p,long token,int keys){input(p,token,keys,0);}
     public static void input(ServerPlayer p,long token,int keys,int wheel) {
         CraftLease s=p==null?null:ACTIVE.get(p.getUUID());
-        if(s==null || s.token!=token || (keys & ~2047)!=0 || wheel < -8 || wheel > 8 || !riding(p,s))return;
+        if(s==null || s.token!=token || (keys & ~4095)!=0 || wheel < -8 || wheel > 8 || !riding(p,s))return;
         long tick=p.serverLevel().getGameTime();
         if(tick!=s.lastPacketTick){s.edges=0;s.steps=0;}
         // Fold bunched input into the current tick without amplifying toggle or wheel events.
-        int pressed=keys & (64|128|1024);
+        int pressed=keys & (64|128|1024|PropellerEngine.TOGGLE);
         keys&=~s.edges;
         s.edges|=pressed;
         wheel=(int)FlightLaw.clamp(wheel,s.steps-8,8-s.steps);
         s.steps+=Math.abs(wheel);
         s.lastPacketTick=tick;s.lastInput=System.nanoTime();s.keys=keys&831;
         if((keys&64)!=0)changeMode(p,s,!s.manual);
+        if((keys&PropellerEngine.TOGGLE)!=0 && s.plane.hasPropeller)s.engine.toggle();
         if(s.plane.rig!=null)s.plane.rig.input(s,keys,wheel);
         else {
             if((keys&1024)!=0){
@@ -294,7 +297,12 @@ public final class CraftSessions {
     }
     private static void sync(ServerPlayer p,CraftLease s){
         var info=s.plane.dirty?s.plane.layout(s.ship):null;
-        if(s.plane.rig!=null)info=s.plane.rig.telemetry(info);
+        if(s.plane.hasPropeller){
+            if(info==null)info=new CompoundTag();
+            info.putBoolean("engineOn",s.engine.on());
+            info.putInt("enginePhase",s.engine.phase());
+        }
+        if(s.plane.rig!=null)info=s.plane.rig.telemetry(info,s.engine.speed());
         CraftNetwork.send(p,new CraftStatePacket(s.token,s.manual?2:1,s.targetSpeed,s.throttle,
             s.autoThrottle,s.plane.heading.get2DDataValue(),s.plane.live,(float)s.aimYaw,(float)s.aimPitch,info));
     }
@@ -397,7 +405,7 @@ public final class CraftSessions {
                         double climb=s.targetSpeed;
                         boolean hover=s.autoThrottle;
                         double collective=s.throttle;
-                        rig.start(s);
+                        rig.start(s,previous.rig==null);
                         if(previous.rig!=null)rig.resume(previous.rig,s,climb,hover,collective);
                     }else if(previous.rig!=null){
                         s.targetSpeed=Math.min(1000,VsPhysics.linearVelocity(s.ship).length());
@@ -405,6 +413,7 @@ public final class CraftSessions {
                     }
                     sync(p,s);
                 }
+                if(s.plane.hasPropeller)s.engine.tick();
                 if(s.plane.rig!=null)s.plane.rig.update(s,now);
                 else FlightDrive.update(s,now);
                 if(s.bus==null)s.lastOutput=now;
