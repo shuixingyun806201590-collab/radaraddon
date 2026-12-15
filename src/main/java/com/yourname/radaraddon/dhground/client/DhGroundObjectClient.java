@@ -40,6 +40,7 @@ public final class DhGroundObjectClient {
     // Mix both halves of packed X/Z keys, retaining insertion order for deterministic eviction.
     private static final Long2ObjectLinkedOpenHashMap<DhGroundObjectChunk> CACHE = new Long2ObjectLinkedOpenHashMap<>();
     private static final Set<Long> AUTHORITATIVE = new HashSet<>(), FINE_REJECTED = new HashSet<>();
+    private static final DhGroundObjectFirstPage FIRST = new DhGroundObjectFirstPage();
     private static final Map<Long, Long> VERSIONS = new HashMap<>();
     private static final Set<Long> DIRTY = new HashSet<>();
     private static final Set<Long> WAITING_ROOM = new HashSet<>();
@@ -127,13 +128,25 @@ public final class DhGroundObjectClient {
     private static long previews;
     static String flightStatus() {
         return "surfaces=" + previews + " queue=" + AIR.size() + " " + DhGroundObjectDhSource.status()
-                + DhGroundObjectAirBridge.status() + " heldTicks=" + heldTicks + aheadCoverage();
+                + DhGroundObjectAirBridge.status() + " heldTicks=" + heldTicks
+                + " early=" + FIRST.partial() + "/" + DhGroundObjectCoarse.earlyCommits() + aheadCoverage();
     }
 
-    /** Only report actual GPU ownership at sampled chunk centres, never queued or decoded data. */
+    private static int sampleTick, aheadSamples, worstMissing, worstCached, worstTotal;
+
+    /** Short gaps between log frames matter too. Use the last published atlas;
+     * distinguish absent data from cached columns still awaiting a GPU owner. */
     private static String aheadCoverage() {
+        String now = sampleAhead(true);
+        String interval = aheadSamples == 0 ? "" : " probes=" + aheadSamples + " worstMissing=" + worstMissing
+                + "/" + worstTotal + " cachedAtWorst=" + worstCached;
+        aheadSamples = worstMissing = worstCached = worstTotal = 0;
+        return now + interval;
+    }
+
+    private static String sampleAhead(boolean report) {
         if (!FLIGHT.moving() || !hasPriorityCoverage()) return " ahead=off";
-        int detail = 0, coarse = 0, total = 0;
+        int detail = 0, coarse = 0, total = 0, cached = 0;
         for (int ahead = 128; ahead <= Math.min(1024, DhGroundConfig.meshObjectsRadius()); ahead += 64) {
             for (int side = -64; side <= 64; side += 64) {
                 long key = FLIGHT.sampleChunk(ahead, side);
@@ -141,9 +154,15 @@ public final class DhGroundObjectClient {
                 int owner = priorityAtlas.owners(cx, cz);
                 if ((owner & 4) != 0 || ownsColumn(cx, cz)) detail++;
                 else if ((owner & 8) != 0) coarse++;
+                else if (CACHE.containsKey(key) || DhGroundObjectCoarse.contains(cx, cz)) cached++;
                 total++;
             }
         }
+        int missing = total - detail - coarse;
+        if (aheadSamples++ == 0 || missing > worstMissing) {
+            worstMissing = missing; worstCached = cached; worstTotal = total;
+        }
+        if (!report) return "";
         return " ahead=" + detail + "+" + coarse + "/" + total;
     }
 
@@ -235,7 +254,8 @@ public final class DhGroundObjectClient {
         if (authoritative) AUTHORITATIVE.add(chunk.key()); else AUTHORITATIVE.remove(chunk.key());
         HIDDEN_MISSING.remove(chunk.key()); FINE_REJECTED.remove(chunk.key());
         cpuBytes += bytes;
-        changed(group(chunk.chunkX, chunk.chunkZ));
+        long key = group(chunk.chunkX, chunk.chunkZ);
+        if (old == null) dirty(key); else changed(key);
         received++; return true;
     }
 
@@ -303,6 +323,7 @@ public final class DhGroundObjectClient {
         if (!advance) return;
         FLIGHT.position(position.x, position.z, tracking);
         tracking = true;
+        if (++sampleTick >= 5) { sampleTick = 0; sampleAhead(false); }
         DhGroundObjectShadows.tick(position);
         DhGroundObjectDhSource.tick(world, connection, position, requestedRadius);
         DhGroundObjectCoarse.tick(position);
@@ -436,7 +457,8 @@ public final class DhGroundObjectClient {
         return dx * dx + dz * dz <= (double) radius * radius;
     }
 
-    private static void changed(long group) {
+    private static void changed(long group) { FIRST.invalidate(group); dirty(group); }
+    private static void dirty(long group) {
         WAITING_ROOM.remove(group);
         if (!LIVE.containsKey(group) && !hasMembers(group)) {
             DIRTY.remove(group); VERSIONS.remove(group); return;
@@ -518,6 +540,7 @@ public final class DhGroundObjectClient {
                     Thread thread = new Thread(task, "radaraddon-far-objects");
                     thread.setDaemon(true); thread.setPriority(Thread.NORM_PRIORITY - 1); return thread;
                 });
+        FIRST.begin(nearest, job.version, !LIVE.containsKey(nearest));
         busy = true;
         try {
             worker.execute(() -> {
@@ -536,14 +559,15 @@ public final class DhGroundObjectClient {
     }
 
     private static boolean current(long epoch, long group, long version) {
-        return epoch == generation && java.util.Objects.equals(VERSIONS.get(group), version);
+        return epoch == generation && FIRST.current(group, version, VERSIONS.get(group));
     }
 
     private static void takeCompleted() {
         DhGroundObjectJob job;
         synchronized (GATE) { job = completed; completed = null; }
         if (job == null) return;
-        if (!current(job.generation, job.group, job.version)) {
+        if (!current(job.generation, job.group, job.version)
+                || (job.failure != null && !java.util.Objects.equals(VERSIONS.get(job.group), job.version))) {
             if (job.built != null) job.built.release();
             cancelled++; return;
         }
@@ -582,7 +606,10 @@ public final class DhGroundObjectClient {
                 ready = null;
                 if (!makeRoom(candidate)) {
                     candidate.release(); DhGroundObjectCoarse.releaseFine(candidate.chunks);
-                    DIRTY.remove(candidate.group); WAITING_ROOM.add(candidate.group); return true;
+                    if (java.util.Objects.equals(VERSIONS.get(candidate.group), candidate.version)) {
+                        DIRTY.remove(candidate.group); WAITING_ROOM.add(candidate.group);
+                    }
+                    return true;
                 }
                 staging = new DhGroundObjectUpload(candidate);
             }
@@ -638,7 +665,7 @@ public final class DhGroundObjectClient {
                 DhGroundObjectLive old = LIVE.put(replacement.group, replacement);
                 gpuBytes += replacement.bytes;
                 if (old != null) retire(old);
-                DIRTY.remove(replacement.group);
+                if (FIRST.complete(replacement.group, upload.built.version, VERSIONS.get(replacement.group))) DIRTY.remove(replacement.group);
                 staging = null;
                 if (replacement.chunks.length == 0) { LIVE.remove(replacement.group); VERSIONS.remove(replacement.group); }
                 if ((old != null && replacement.bytes < old.bytes) || replacement.chunks.length == 0) {
@@ -780,6 +807,7 @@ public final class DhGroundObjectClient {
 
     private static void clearData() {
         previousFrame = previousWork = heldTicks = 0;
+        sampleTick = aheadSamples = worstMissing = worstCached = worstTotal = 0;
         VICTIMS.clear();
         tracking = false;
         FLIGHT.position(0, 0, false);
@@ -795,6 +823,7 @@ public final class DhGroundObjectClient {
         abortStaging();
         for (DhGroundObjectLive shown : LIVE.values()) retire(shown);
         DhGroundObjectDhSource.clear(); DhGroundObjectCoarse.clear(); DhGroundObjectShadows.clear(); DhGroundObjectMaterials.reset();
+        FIRST.clear();
         CACHE.clear(); AUTHORITATIVE.clear(); FINE_REJECTED.clear(); VERSIONS.clear(); DIRTY.clear(); WAITING_ROOM.clear(); HIDDEN_MISSING.clear(); LIVE.clear(); DRAW.clear();
         cpuBytes = gpuBytes = 0; coverageCount = 0; uploadLane = invalidUploads = 0; uploadBlocked = false;
         cameraGroup = Long.MIN_VALUE;
