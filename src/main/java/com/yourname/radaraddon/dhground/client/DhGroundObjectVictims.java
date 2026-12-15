@@ -10,7 +10,10 @@ final class DhGroundObjectVictims {
     private int size;
 
     boolean empty() { return size == 0; }
-    void clear() { size = 0; }
+    void clear() {
+        java.util.Arrays.fill(chunks, 0, size, null);
+        size = 0;
+    }
     void offer(DhGroundObjectChunk chunk, double score) {
         int slot = size;
         if (slot == chunks.length && score < scores[slot - 1]) return;
@@ -36,6 +39,7 @@ final class DhGroundObjectVictims {
         size--;
         System.arraycopy(chunks, 1, chunks, 0, size);
         System.arraycopy(scores, 1, scores, 0, size);
+        chunks[size] = null;
         return result;
     }
 }

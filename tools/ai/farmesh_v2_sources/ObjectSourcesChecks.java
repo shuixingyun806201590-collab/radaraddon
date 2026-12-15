@@ -47,7 +47,7 @@ public final class ObjectSourcesChecks {
             SharedConstants.tryDetectVersion(); Bootstrap.bootStrap();
             for (var b : List.of(Blocks.STONE, Blocks.GRASS_BLOCK, Blocks.AIR, Blocks.RED_TERRACOTTA))
                 for (var state : b.getStateDefinition().getPossibleStates()) state.initCache();
-            dhApi();
+            watchdog(); dhApi();
             System.out.println("PASS DH API height, world identity, materials, light and batch cache: " + assertions);
             return;
         }
@@ -152,6 +152,10 @@ public final class ObjectSourcesChecks {
         DhGroundObjectReadTask<Integer> next=gate.start(() -> 17);
         check(next!=null && next.result.get(2,TimeUnit.SECONDS)==17, "same bounded gate recovers only after physical exit");
         check(stuck.result.isCancelled(), "late old result cannot resurrect cancelled data");
+        check(!next.expired(next.started+10_000_000_000L,2_000_000_000L),"delayed consumer does not expire delivered data");
+        check(next.expired(next.started+10_000_000_000L,0),"actual worker duration still subject to deadline");
+        var waiting=new DhGroundObjectReadTask<Integer>();
+        check(waiting.expired(waiting.started+3_000_000_000L,2_000_000_000L),"unfinished read expires on time");
     }
     private static void permits() {
         DhGroundObjectGenerationGate gate = new DhGroundObjectGenerationGate();

@@ -15,7 +15,7 @@ final class DhGroundObjectShadows {static void accept(DhGroundObjectChunk c,DhGr
     mc='net/minecraft/client/Minecraft.java'
     stubs[mc]=stubs[mc].replace('public Object getConnection(){return connection;}', 'public Listener getConnection(){return this;}public boolean isConnected(){return true;}')
     cp=os.pathsep.join(str(path) for path in [a.joml, a.fastutil] if path)
-    stubs[C+'DhGroundFrameClock.java']=stubs[C+'DhGroundFrameClock.java'].replace('public static final int UPLOAD=', 'static long lastWhole(){return 0;} static long wholeMedian(){return 0;} public static final int UPLOAD=')
+    stubs[C+'DhGroundFrameClock.java']=stubs[C+'DhGroundFrameClock.java'].replace('public static final int UPLOAD=', 'static long frameStamp(){return 0;} static long lastWhole(){return 0;} static long wholeMedian(){return 0;} public static final int UPLOAD=')
     level='net/minecraft/client/multiplayer/ClientLevel.java'
     stubs[level]=stubs[level].replace('public Dimension dimension()', 'public int getMinBuildHeight(){return -64;}public Dimension dimension()')
     stubs['org/lwjgl/opengl/GL11.java']='package org.lwjgl.opengl;public class GL11 {public static final int GL_NO_ERROR=0,GL_INVALID_OPERATION=1282;public static int glGetError(){return 0;}}'

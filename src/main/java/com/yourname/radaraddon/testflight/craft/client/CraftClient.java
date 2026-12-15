@@ -200,12 +200,7 @@ public final class CraftClient {
             if(CraftKeys.RUDDER_RIGHT.isDown())keys|=512;
             if(throttle)keys|=1024;
         }
-        if(layout.getBoolean("rotary") && state.mode()==1){
-            aim.move(((keys&512)!=0?3:0)-((keys&256)!=0?3:0),0);
-            if(!state.automatic() && (keys&12)!=0)
-                aim.set(aim.yaw(),com.yourname.radaraddon.testflight.craft.RotorLaw.pitch(aim.pitch(),
-                    ((keys&4)!=0?1:0)-((keys&8)!=0?1:0)));
-        }
+        // Send keys alongside the untouched world-space mouse aim. The server steers the rotorcraft.
         int steps=0;
         if(!observing() && mc.screen==null && mc.isWindowActive()&&!com.yourname.radaraddon.client.HeadTrackRenderer.altInteractionWanted()){steps=(int)wheel;wheel-=steps;}else wheel=0;
         if((keys&128)!=0&&state.mode()==1&&!layout.getBoolean("rotary")){

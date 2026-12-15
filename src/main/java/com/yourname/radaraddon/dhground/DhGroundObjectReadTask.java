@@ -7,10 +7,22 @@ public final class DhGroundObjectReadTask<T> {
     public final long started = System.nanoTime();
     public final CompletableFuture<T> result = new CompletableFuture<>();
     volatile Thread runner;
+    private volatile long completedAt;
+    private volatile boolean finished;
+
+    void finish(T value) {
+        completedAt = System.nanoTime();
+        finished = true;
+        result.complete(value);
+    }
     public volatile boolean cancelled;
     public void cancel() {
         cancelled = true; result.cancel(false);
         Thread thread = runner; if (thread != null) thread.interrupt();
     }
-    public boolean expired(long now, long timeoutNanos) { return now - started > timeoutNanos; }
+    // A completed page may wait for a slow client or server tick. Only the
+    // worker's own time is subject to the IO deadline.
+    public boolean expired(long now, long timeoutNanos) {
+        return (finished ? completedAt : now) - started > timeoutNanos;
+    }
 }

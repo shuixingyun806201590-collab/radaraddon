@@ -6,6 +6,11 @@ import static com.yourname.radaraddon.testflight.craft.FlightLaw.clamp;
 public final class RotorLaw {
     private RotorLaw() {}
     public static final double GRAVITY=10;
+    public static final double MAIN_LIFT_SCALE=3;
+
+    public static double ratedThrust(double previous,boolean tail){
+        return tail?previous:previous*MAIN_LIFT_SCALE;
+    }
 
     /** A seat uses the built-in drive. Unpiloted rotors retain an optional external shaft. */
     public static double spin(double shaft,boolean seated,boolean commanded,boolean wingman,float integrity){

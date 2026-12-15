@@ -67,13 +67,11 @@ public final class DhGroundObjectDhSource {
         // budget on a contiguous page so successive ticks do not invalidate half-built meshes.
         int allowance = limited ? 6 : BATCH;
         long until = System.nanoTime() + (limited ? 180_000L : 450_000L);
-        // This list is local to a single uninterrupted drain, never across camera or atlas changes.
-        var victims = ready.size() > 1 ? new DhGroundObjectVictims() : null;
         while (!ready.isEmpty() && allowance-- > 0 && System.nanoTime() < until) {
             DhGroundObjectDhPrepared result = ready.removeFirst();
             DhGroundObjectChunk chunk = result.chunk();
             if (DhGroundObjectScan.within(chunk.chunkX, chunk.chunkZ, camera.x, camera.z, radius)
-                    && DhGroundObjectClient.acceptImported(world, connection, chunk, result.coarse(), victims)) imports++;
+                    && DhGroundObjectClient.acceptImported(world, connection, chunk, result.coarse())) imports++;
             else rejected++;
         }
         if (ready.size() > (limited ? 2 : 8) || active != null || READER.physicallyBusy() || tick < resumeAt) return;
