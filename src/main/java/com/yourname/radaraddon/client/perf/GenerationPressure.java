@@ -1,0 +1,80 @@
+package com.yourname.radaraddon.client.perf;
+
+import java.lang.management.GarbageCollectorMXBean;
+import java.lang.management.ManagementFactory;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
+
+/** Single writer on the render thread. DH queue readers never touch the world or wait. */
+public final class GenerationPressure {
+    private static final boolean OFF = Boolean.getBoolean("radaraddon.disableDhGenerationPacing");
+    private static final AtomicLong deferred = new AtomicLong();
+    private static volatile int limit;
+    private static volatile long expires;
+    private static List<GarbageCollectorMXBean> collectors;
+    private static long last, since, previousGc, relaxAt;
+    private static int frames, slow;
+    private static boolean unsupported;
+
+    private GenerationPressure() {}
+
+    static void frame(boolean playing, long now) {
+        if (OFF || unsupported) return;
+        long delta = now - last;
+        if (!playing || last == 0 || delta <= 0 || delta > 2_000_000_000L) {
+            last = playing ? now : 0;
+            since = now;
+            previousGc = -1;
+            limit = frames = slow = 0;
+            expires = relaxAt = 0;
+            return;
+        }
+        last = now;
+        frames++;
+        if (delta >= 33_000_000L) slow++;
+        long elapsed = now - since;
+        if (elapsed < 1_000_000_000L) return;
+        long gc = 0;
+        try {
+            if (collectors == null) collectors = ManagementFactory.getGarbageCollectorMXBeans();
+            for (int i = 0; i < collectors.size(); i++)
+                gc += Math.max(0, collectors.get(i).getCollectionCount());
+        } catch (RuntimeException | LinkageError unavailable) {
+            limit = 0;
+            unsupported = true;
+            return;
+        }
+        Runtime vm = Runtime.getRuntime();
+        double used = (vm.totalMemory() - vm.freeMemory()) / (double) vm.maxMemory();
+        double rate = previousGc < 0 ? 0 : (gc - previousGc) * 1e9 / elapsed;
+        update(now, frames, slow, used, rate);
+        previousGc = gc;
+        frames = slow = 0;
+        since = now;
+    }
+
+    static void update(long now, int count, int late, double used, double collectionsPerSecond) {
+        // Neither a slow GPU alone nor the normal heap sawtooth should throttle generation.
+        int wanted = 0;
+        if (late >= 3 && late * 5 >= count && used >= 0.78 && collectionsPerSecond >= 3.0)
+            wanted = used >= 0.90 && collectionsPerSecond >= 6.0 ? 1 : 2;
+        if (wanted != 0 && (limit == 0 || wanted <= limit)) {
+            limit = wanted;
+            relaxAt = now + 3_000_000_000L;
+        } else if (limit != 0 && now >= relaxAt) {
+            limit = limit == 1 ? 2 : 0;
+            relaxAt = now + 2_000_000_000L;
+        }
+        expires = now + 2_500_000_000L;
+    }
+
+    /** Called only when DH itself could start another group. Always allow the first. */
+    public static boolean busy(int active) {
+        int cap = limit;
+        if (cap == 0 || active < cap || System.nanoTime() - expires >= 0) return false;
+        deferred.incrementAndGet();
+        return true;
+    }
+
+    static long drainDeferrals() { return deferred.getAndSet(0); }
+}

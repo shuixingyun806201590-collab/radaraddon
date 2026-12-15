@@ -1,5 +1,8 @@
 import com.yourname.radaraddon.network.IslandProfilePacket;
 import com.yourname.radaraddon.vs2.IslandProfileRow;
+import com.yourname.radaraddon.network.IslandHeatPacket;
+import com.yourname.radaraddon.vs2.IslandHotspot;
+import net.minecraft.core.BlockPos;
 import java.util.*;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
@@ -21,5 +24,30 @@ public class ProfileCodecTest {
         IslandProfilePacket.encode(new IslandProfilePacket(false,0,"","","",Collections.nCopies(49,row)),b);
         try { IslandProfilePacket.decode(b); throw new AssertionError(); } catch(IllegalArgumentException expected) {}
         System.out.println("PASS oversized list rejected");
+        assert IslandHotspot.severity(499999,499999,100)==0;
+        assert IslandHotspot.severity(500000,10000000,100)==1;
+        assert IslandHotspot.severity(500000,10000001,100)==0;
+        assert IslandHotspot.severity(2500000,10000000,100)==2;
+        assert IslandHotspot.severity(7000000,10000000,100)==3;
+        assert IslandHotspot.severity(5000000,200000000,100)==2;
+        assert IslandHotspot.severity(25000000,200000000,100)==3;
+        assert IslandHotspot.severity(100000,100000,20)==3;
+        var hot=new IslandHotspot(new BlockPos(-50000000,85,60000000),932,7000000,3);
+        var heat=new IslandHeatPacket(125,Long.MAX_VALUE,100,true,Collections.nCopies(48,hot));
+        b.clear();
+        IslandHeatPacket.encode(heat,b);
+        int bytes=b.readableBytes();
+        assert IslandHeatPacket.decode(b).equals(heat) && b.readableBytes()==0;
+        b.clear();
+        var empty=new IslandHeatPacket(1,1,20,false,List.of());
+        IslandHeatPacket.encode(empty,b);
+        assert IslandHeatPacket.decode(b).equals(empty);
+        b.setByte(b.writerIndex()-1,49).readerIndex(0);
+        try { IslandHeatPacket.decode(b); throw new AssertionError(); } catch(IllegalArgumentException expected) {}
+        b.clear();
+        IslandHeatPacket.encode(heat,b);
+        b.setByte(b.writerIndex()-1,4);
+        try { IslandHeatPacket.decode(b); throw new AssertionError(); } catch(IllegalArgumentException expected) {}
+        System.out.println("PASS severity, large ship coordinates, empty and 48 hotspots, invalid count/tier, bytes="+bytes);
     }
 }

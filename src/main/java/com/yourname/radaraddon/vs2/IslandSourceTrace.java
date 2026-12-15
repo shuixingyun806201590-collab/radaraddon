@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.vs2;
 
 import java.util.*;
+import com.yourname.radaraddon.network.IslandHeatPacket;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -23,7 +24,7 @@ public final class IslandSourceTrace {
     private final IdentityHashMap<BlockEntity,long[]> blocks=new IdentityHashMap<>();
     private final Map<String,Long> controllers=new HashMap<>();
     private int samples,solo;
-    private long peak;
+    private long peak,heatToken;
     private boolean limited;
     private String text="正在准备采样…";
 
@@ -51,6 +52,18 @@ public final class IslandSourceTrace {
         }
         src.sendFailure(Component.literal("该船未加载或缺少边界，暂时无法采样"));
         return 0;
+    }
+
+    static int heat(CommandSourceStack src,long id,long token) {
+        if(!(src.getEntity() instanceof ServerPlayer player) || request(src,id)==0) return 0;
+        var t=traces.get(player.getUUID());
+        if(t.level!=player.level()) {
+            src.sendFailure(Component.literal("请切换到目标船所在维度再开启热点"));
+            return 0;
+        }
+        IslandProfiler.open(src,0,true);
+        t.heatToken=token;
+        return 1;
     }
 
     private boolean includes(BlockEntity be) {
@@ -99,7 +112,7 @@ public final class IslandSourceTrace {
             }
             if(t.done() || tick<t.start) continue;
             try {
-                t.collect(tick);
+                t.collect(tick,player);
                 if(!t.done()) owner=Thread.currentThread();
             } catch(RuntimeException failure) {
                 t.text="采样中断，请重新点来源";
@@ -108,7 +121,7 @@ public final class IslandSourceTrace {
             if(t.done()) { t.blocks.clear(); t.controllers.clear(); }
         }
     }
-    private void collect(int tick) {
+    private void collect(int tick,ServerPlayer player) {
         lastTick=tick;
         var m=ShipCostMeter.last().get(shipId);
         if(m!=null && tick>start) {
@@ -127,10 +140,12 @@ public final class IslandSourceTrace {
             s.append(ms(e.getValue())).append("  ").append(name.equals("FlapForceInducer")?"襟翼施力 · "+name:name).append("\n");
         });
         s.append("服务器 · 方块更新累计\n");
-        if(blocks.isEmpty()) s.append("未测到更新中的方块实体\n");
         var ship=VsPhysics.loadedShipById(level,shipId);
-        blocks.entrySet().stream().sorted(Comparator.<Map.Entry<BlockEntity,long[]>>comparingLong(e->e.getValue()[0]).reversed())
-              .limit(3).forEach(e->{
+        var ranked=blocks.entrySet().stream().filter(e->!e.getKey().isRemoved())
+                .sorted(Comparator.<Map.Entry<BlockEntity,long[]>>comparingLong(e->e.getValue()[0]).reversed()
+                        .thenComparing(e->e.getKey().getBlockPos())).toList();
+        if(ranked.isEmpty()) s.append("未测到更新中的方块实体\n");
+        ranked.stream().limit(3).forEach(e->{
             var be=e.getKey();
             var a=e.getValue();
             var key=BuiltInRegistries.BLOCK.getKey(be.getBlockState().getBlock());
@@ -141,6 +156,34 @@ public final class IslandSourceTrace {
         });
         s.append("碰撞与约束按组求解，不能定位到单块");
         text=s.toString();
+        if(heatToken>0 && elapsed>0 && player.level()==level) {
+            try { sendHeat(player,elapsed,ranked); }
+            catch(RuntimeException ex) {
+                heatToken=0;
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Unable to send VS hotspots",ex);
+            }
+        }
+    }
+
+    private void sendHeat(ServerPlayer player,int elapsed,List<Map.Entry<BlockEntity,long[]>> ranked) {
+        List<IslandHotspot> spots=new ArrayList<>();
+        long leader=0;
+        boolean truncated=limited;
+        for(var e:ranked) {
+            var be=e.getKey();
+            long ns=e.getValue()[0];
+            if(ns<IslandHotspot.MIN_NS_PER_TICK*elapsed) break;
+            BlockPos pos=be.getBlockPos();
+            if(!level.hasChunkAt(pos) || level.getBlockEntity(pos)!=be
+                    || VsPhysics.shipId(VsPhysics.shipAt(level,pos))!=shipId) continue;
+            if(leader==0) leader=ns;
+            int tier=IslandHotspot.severity(ns,leader,elapsed);
+            if(tier==0) break;
+            if(spots.size()==IslandHotspot.MAX) { truncated=true; break; }
+            int id=BuiltInRegistries.BLOCK.getId(be.getBlockState().getBlock());
+            if(id>=0) spots.add(new IslandHotspot(pos.immutable(),id,ns,tier));
+        }
+        new IslandHeatPacket(shipId,heatToken,elapsed,truncated,spots).send(player);
     }
     private static String ms(long ns) { return String.format(Locale.ROOT,"%.3f ms",ns/1e6); }
 }

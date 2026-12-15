@@ -25,7 +25,7 @@ package com.yourname.radaraddon.ai.ground.nav;
 public final class GroundNavSearch {
 	private static final int PREP = 0, ABSTRACT = 1, FINE = 2, PULL = 3, DONE = 4;
 	private static final int[] DX = { 1, -1, 0, 0, 1, 1, -1, -1 }, DZ = { 0, 0, 1, -1, 1, -1, 1, -1 };
-	private static final double SQRT2 = Math.sqrt(2.0);
+	private static final double SQRT2 = Math.sqrt(2.0), INV_DIAGONAL = 1.0 / SQRT2;
 	private static final long GOAL_KEY = Long.MIN_VALUE;
 	public final GroundNavMap map;
 	public final GroundNavRules rules;
@@ -513,13 +513,14 @@ public final class GroundNavSearch {
 				int iv = GroundNavChunk.index(vx & 15, vz & 15);
 				if ((cv.clear8[iv] & 0xff) < need) continue;
 				long key = GroundNavMath.chunkKey(vx, vz);
-				int v = fn.find(key);
+				int v = fn.probe(key);
 				if (v >= 0 && fn.closed[v]) continue;
 				double len = d < 4 ? 1.0 : SQRT2;
-				double cost = map.cellEdge(cu, iu, cv, iv, DX[d] / len, DZ[d] / len, len, tick);
+				double inv = d < 4 ? 1.0 : INV_DIAGONAL;
+				double cost = map.cellEdge(cu, iu, cv, iv, DX[d] * inv, DZ[d] * inv, len, tick);
 				if (cost == Double.POSITIVE_INFINITY) continue;
 				double ng = g + cost;
-				if (v < 0) v = fn.get(key, vx, vz);
+				if (v < 0) v = fn.insert(key, vx, vz, v);
 				if (ng < fn.g[v]) {
 					fn.g[v] = ng;
 					fn.parent[v] = u;
