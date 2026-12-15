@@ -1,10 +1,11 @@
 # 交接
+- **跨会话合线** 先读 [共享清单用法](docs/ai/MERGE-QUEUE.md)。各分支交接不同步，开工、构建和覆盖前查共享清单。推送后登记并主动提醒。未合项保留负责人、分支、提交、原因和下一步。
 - 舰载/SAM / GPT：D:/5-build-repair@b5511fc8，integrate-sam-batteries-20261018 已推；S400/PAC2/PAC3五弹九架已接入，F504B9A0封存包已覆盖海猴，旧4A0DE721已备份；fleet=13，实机待验。
 
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex [光矛触手](docs/ai/tasks/2026-12-15-limb-lance.md) eac5a94c63be，海猴运行中，候选 2DACE7C7 待覆盖。
+- Codex [光矛触手](docs/ai/tasks/2026-12-15-limb-lance.md) integrate-sead-dead-20261210@2b8e11dc8，已入城市线 d8f637ee2。海猴 d3aefb944 缺此项，待组包方合入两线。旧候选 2DACE7C7 缺渲染更新，不直接覆盖。
 - Codex [铁路与渲染调度](docs/ai/tasks/2026-12-15-rail-pacing.md) 5de0e4a6d1a4 已覆盖海猴 590C9B12，实机待验。
 - Codex [机械肢存档与蓝图重绑定](docs/ai/tasks/2026-12-15-limb-save.md) 27cdca5be46d 已覆盖海猴 1D649093，待实机。
 - Codex [机械腿跑跳和触手自动攻击](docs/ai/tasks/2026-12-15-bound.md) 3e306a6f2d50 海猴 CAEA60B9，实机待测。
