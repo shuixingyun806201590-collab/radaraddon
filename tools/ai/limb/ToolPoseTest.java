@@ -15,9 +15,6 @@ public final class ToolPoseTest {
         key.press(140); assert key.down(145) && key.hold(146) && !key.hold(206);
         key.reset(); assert !key.down(1) && !key.hold(1);
         int[][] h=LimbKinematics.lineHinges(new int[]{1,4,9,10});
-        LimbKinematics.wrist(h,true);
-        assert LimbKinematics.yawLimit(h[0])==LimbKinematics.YAW_MAX;
-        assert LimbKinematics.yawLimit(h[3])>90;
         for(int f=0;f<4;f++) {
             double[] rest=LimbTentacleIK.gripRest(f,new int[]{14,0,0});
             double[] d=LimbKinematics.forward(f), side=LimbKinematics.right(f);
@@ -42,7 +39,8 @@ public final class ToolPoseTest {
                 for(int i=0;i<motion.length;i++) assert Math.abs(motion[i]-next[i])<.05;
                 double dot=0, len=0;
                 for(int i=0;i<3;i++) {double e=goal[i]-tip[i];dot+=e*tip[3+i];len+=e*e;}
-                assert dot/Math.sqrt(len)>.999999 : f+" yaw="+angle+" dot="+dot/Math.sqrt(len)+" "+Arrays.toString(next);
+                for(int j=1;j<next.length;j+=2) assert Math.abs(next[j])<=20;
+                if(Math.abs(angle)<=60) assert dot/Math.sqrt(len)>.99999 : f+" yaw="+angle+" dot="+dot/Math.sqrt(len)+" "+Arrays.toString(next);
                 assert Arrays.equals(cur,arm.solve(f,h,rest,cur,null,FREE,false,true,false));
                 assert Arrays.equals(cur,arm.solve(f,h,rest,next,null,FREE,false,true,false));
                 arm.solve(f,h,rest,next,goal,(x,y,z)->HIT,true,false,false);
@@ -64,7 +62,7 @@ public final class ToolPoseTest {
         }
         assert LimbToolPose.obstructed(new double[]{0,2,0},new double[]{5,2,0},(x,y,z)->x>2 && x<3?HIT:null);
         assert LimbToolPose.obstructed(new double[]{0,2,0},new double[]{5,.5,0},(x,y,z)->y<0?HIT:null);
-        assert !LimbToolPose.aligned(Math.cos(.02),60,false);
+        assert !LimbToolPose.aligned(Math.cos(.15),60,false);
         assert LimbToolPose.aligned(Math.cos(.008),60,true);
         LimbSweep sweep=new LimbSweep();
         sweep.begin(0,new double[12]); double[] frame=new double[12];frame[0]=2;

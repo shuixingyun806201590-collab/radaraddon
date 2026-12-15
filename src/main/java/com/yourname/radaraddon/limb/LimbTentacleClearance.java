@@ -87,7 +87,7 @@ public final class LimbTentacleClearance {
 	 * After the servo stepped this tick: the joints that drove a segment newly into a solid block put back (servo value
 	 * and target; the follower {@code smooth} pinned there). Returns how many joints were put back.
 	 */
-	static int keep(Level level, BlockPos base, int facing2d, int[][] hinges, CraneRigServo s, List<CranePartEntity> parts, @Nullable LimbJointFollower smooth, @Nullable LimbSweep sweep) {
+	static int keep(Level level, BlockPos base, int facing2d, int[][] hinges, CraneRigServo s, List<CranePartEntity> parts, @Nullable LimbJointFollower smooth, @Nullable LimbSweep sweep, @Nullable int[] toolCell) {
 		int n = s.size();
 		double[] old = new double[n];
 		boolean moved = false;
@@ -176,12 +176,25 @@ public final class LimbTentacleClearance {
             for(int i=0;i<n;i++) distance+=Math.toRadians(Math.abs(s.value(i)-old[i]))*Math.max(1,radius-hinges[i/2][0]);
             slices=LimbSweep.steps(distance);
         }
-		if (slices>1) {
+		double[] rest=null;
+        if (toolCell!=null && hinges.length>1) {
+            rest=LimbTentacleIK.gripRest(facing2d,toolCell);
+            double[] axis=LimbKinematics.forward(facing2d);
+            double extra=LimbKinematics.offset(hinges[hinges.length-1])
+                    +com.yourname.radaraddon.cannon.lance.LanceLayout.MUZZLE_EXIT_FROM_CENTER-LimbTentacleIK.GRIP_AHEAD;
+            rest[0]+=extra*axis[0]; rest[2]+=extra*axis[2];
+        }
+        boolean wasFolded=rest!=null && LimbToolPose.foldedAt(facing2d,hinges,old,rest);
+        if (slices>1) {
 			double[] mid=new double[n];
 			outer: for (int j=1;j<slices;j++) {
 				if (sweep!=null) sweep.alpha=(double)j/slices;
                 for (int i=0;i<n;i++) mid[i]=old[i]+(s.value(i)-old[i])*j/slices;
-				double[][] pose=LimbKinematics.solve(facing2d,hinges,mid);
+				if (rest!=null && !wasFolded && LimbToolPose.foldedAt(facing2d,hinges,mid,rest)) {
+                    held+=pin(s,smooth,n,old,0,n);
+                    break;
+                }
+                double[][] pose=LimbKinematics.solve(facing2d,hinges,mid);
 				for (int q=0;q<m;q++) if (dp.of(pose[q],cells.get(q))>limit(was[q])) {
 					held+=pin(s,smooth,n,old,0,n);
 					break outer;
@@ -189,6 +202,10 @@ public final class LimbTentacleClearance {
 			}
 		}
 		if (sweep!=null) sweep.alpha=1;
+        if (rest!=null && LimbToolPose.foldedAt(facing2d,hinges,s.values(),rest)) {
+            if (!wasFolded) held+=pin(s,smooth,n,old,0,n);
+            held=Math.max(1,held);
+        }
         if (anyNew(s, facing2d, hinges, dp, cells, was, m)) {
 			held += pin(s, smooth, n, old, 0, n);   // still into a block after every round: the whole step back
 		}
