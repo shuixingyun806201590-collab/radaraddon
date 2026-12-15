@@ -20,7 +20,7 @@ final class Airframe {
     final Vec3 centre;
     Direction heading;
     Vec3 forward;
-    boolean uncertain,dirty=true;
+    boolean uncertain,hasPropeller,dirty=true;
     int engines,surfaces,live;
     double span,aid;
     final Direction detected;
@@ -85,11 +85,14 @@ final class Airframe {
     void configure(){
         heading=cfg.contains("nose")&&!legacy?Direction.from2DDataValue(cfg.getInt("nose")):detected;
         forward=Vec3.atLowerCornerOf(heading.getNormal());
-        engines=surfaces=0;span=0;
+        engines=surfaces=0;span=0;hasPropeller=rig!=null;
         for(var part:parts){
             part.calibrate(centre,forward,cfg);
             if(part.engine()){
-                if(part.aligned(forward))engines++;
+                if(part.aligned(forward)){
+                    engines++;
+                    if(part.kind==1 && !legacy)hasPropeller=true;
+                }
             }else{
                 Vec3 r=Vec3.atCenterOf(part.be.getBlockPos()).subtract(centre);
                 span=Math.max(span,Math.abs(r.x*forward.z-r.z*forward.x));
@@ -145,6 +148,7 @@ final class Airframe {
         }
         info.putIntArray("parts",rig==null?data:rig.layout(seat));
         info.putBoolean("rotary",rig!=null);
+        info.putBoolean("propeller",hasPropeller);
         dirty=false;
         return info;
     }

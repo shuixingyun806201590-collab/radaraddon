@@ -8,7 +8,7 @@
 - Codex [陆空 RTS 与 CH-53](docs/ai/tasks/2026-12-16-rts.md) integrate-coordination-20261215，Region*、RadioCommandMap、AirTaxi、AirLift、AirSupportOps、电台协议和回归。
 - Codex 机械肢 P1–P6，limb、client/Limb、cannon/lance，操控与避障。
 - Codex [光矛触手](docs/ai/tasks/2026-12-15-limb-lance.md) integrate-sead-dead-20261210@a8241bd26dcb，含 d20b39184，候选 5AFB557C 已安排退出后覆盖，核查 D:/CodexBuilds/releases/limbtip-a8241bd26dcb/after-exit.txt，待实测。
-- Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) integrate-urban-20261213@65ec3f5b0095，主桨三倍升力与 WSQE 视角分离，海猴 61515E4B 已覆盖，待实飞。
+- Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) integrate-urban-20261213，I 键启停，craft、rotor、HeliRotorClient 与按键冲突处理。
 - Codex [玩家接送与机降](docs/ai/tasks/2026-12-15-lift.md) integrate-coordination-20261215，CH-53 自由进舱和 RTS 降落 4c960f48b，海猴 5E922693，radionet=12，待重启实测。已登记本机清单，未推远端或跨会话发信。
 - Codex [上传分流与近景优先](docs/ai/tasks/2026-12-15-stream-recovery.md) d3aefb9448fd 海猴 594911EE，实机待验。
 - Codex [铁路与渲染调度](docs/ai/tasks/2026-12-15-rail-pacing.md) 5de0e4a6d1a4 已覆盖海猴 590C9B12，实机待验。

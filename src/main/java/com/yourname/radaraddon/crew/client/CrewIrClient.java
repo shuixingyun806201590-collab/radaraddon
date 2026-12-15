@@ -38,7 +38,7 @@ public final class CrewIrClient {
         var mc=Minecraft.getInstance();
         if(CrewWeaponsClient.ship()<0) { state=null;world=null;return; }
         // I belongs to the original EO rack camera while that view owns input. Do not queue a toggle for later.
-        if(edge&&mc.screen==null&&!optical())CrewWeaponsClient.tool(CrewWeaponTools.IR);
+        if(edge&&mc.screen==null&&!optical()&&!com.yourname.radaraddon.testflight.craft.client.CraftClient.reservesEngineKey(CrewGunKeys.IR_SEARCH))CrewWeaponsClient.tool(CrewWeaponTools.IR);
     }
     @SubscribeEvent public static void render(RenderGuiEvent.Post event) {
         var mc=Minecraft.getInstance();var list=CrewWeaponsClient.list();var status=CrewGunView.status();

@@ -163,6 +163,7 @@ public final class FlightPanel extends Screen {
             }else{
                 String[] rows={"驾驶指引","W / S    抬头 / 低头","A / D    左右滚转","Q / E    方向舵","滚轮    调速 / 油门","右 Ctrl    切换控速","右 Alt    切换驾驶","H    水平飞行","Home    管理页","长按 "+CraftKeys.EJECT.getTranslatedKeyMessage().getString()+"    弹射开伞"};
                 if(cfg.getBoolean("rotary"))rows=new String[]{"直升机 · 驾驶指引","鼠标    俯仰 / 转向","W / S    压头 / 抬头","A / D    左右滚转","Q / E    偏航","滚轮    总距","H    切换悬停","悬停    平移 / 升降","右 Alt    切换驾驶","长按 "+CraftKeys.EJECT.getTranslatedKeyMessage().getString()+"    弹射开伞"};
+                if(cfg.getBoolean("propeller"))rows[0]=CraftKeys.ENGINE.getTranslatedKeyMessage().getString()+"    发动机启停";
                 for(int i=0;i<rows.length;i++)label(g,13,56+i*17,rows[i],i==0?MINT:INK);
             }
         }

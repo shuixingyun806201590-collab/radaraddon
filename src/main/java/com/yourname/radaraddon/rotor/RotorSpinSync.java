@@ -41,7 +41,7 @@ public final class RotorSpinSync {
     public static boolean worthSending(int sent, int now) {
         if (sent < 0) return true;
         if (now == sent) return false;
-        if (now == 0 || sent == 0) return true;
+        if (now == 0 || sent == 0 || now == 1000) return true;
         return Math.abs(now - sent) >= STEP;
     }
 
