@@ -11,18 +11,31 @@ final class DhGroundObjectFaceBatch {
     private final int width, step;
     private final BooleanSupplier cancelled;
     private final Map<DhGroundObjectFaceKey, BitSet> faces = new HashMap<>();
+    // Consecutive terrain columns tend to contribute the same floor and roof planes.
+    private final DhGroundObjectFaceKey[] lastKey = new DhGroundObjectFaceKey[6];
+    private final BitSet[] lastBits = new BitSet[6];
     private int raw;
     DhGroundObjectFaceBatch(int width, int step, BooleanSupplier cancelled) { this.width = width; this.step = step; this.cancelled = cancelled; }
     void face(int axis, int plane, int u, int v0, int v1, int rgb, int kind, int light, int ao) {
         if (++raw > DhGroundObjectGeometry.MAX_RAW_FACES * (step > 1 ? 2 : 1)) throw new IllegalArgumentException("Object surface face budget");
         boolean horizontal = axis == 2 || axis == 3;
-        DhGroundObjectFaceKey key = new DhGroundObjectFaceKey(axis, plane, horizontal ? 0 : v0, horizontal ? 0 : v1, rgb, kind, light, ao);
+        int index = horizontal ? u * width + v0 : u;
+        int bottom = horizontal ? 0 : v0, top = horizontal ? 0 : v1;
+        DhGroundObjectFaceKey key = lastKey[axis];
+        if (key != null && key.plane() == plane && key.bottom() == bottom && key.top() == top
+                && key.rgb() == rgb && key.kind() == kind && key.light() == light && key.ao() == ao) {
+            lastBits[axis].set(index);
+            return;
+        }
+        key = new DhGroundObjectFaceKey(axis, plane, bottom, top, rgb, kind, light, ao);
         BitSet bits = faces.get(key);
         if (bits == null) {
             if (faces.size() == DhGroundObjectGeometry.MAX_FACE_KEYS * (step > 1 ? 2 : 1)) throw new IllegalArgumentException("Object material face budget");
             bits = new BitSet(); faces.put(key, bits);
         }
-        bits.set(horizontal ? u * width + v0 : u);
+        lastKey[axis] = key;
+        lastBits[axis] = bits;
+        bits.set(index);
     }
     void emit(DhGroundObjectFaceSink sink) {
         for (Map.Entry<DhGroundObjectFaceKey, BitSet> entry : faces.entrySet()) {
