@@ -2858,6 +2858,8 @@
   "block.radaraddon.limb_joint_5": "Limb Joint 5x5",
   "block.radaraddon.limb_joint_wide": "Wide-Angle Limb Joint",
   "block.radaraddon.limb_claw": "Limb Claw",
+  "message.radaraddon.limb_base.assembled_lance": "Lance arm assembled (%s joints). Supply FE at the base and hold Attack.",
+  "message.radaraddon.limb_base.lance_invalid": "Assembly cancelled. Check the final segment for a continuous receiver, radiator and muzzle.",
   "message.radaraddon.limb_base.assembled_tentacle": "Tentacle assembled: %s joints, a claw on its tip (not a leg: it does not walk). /radar_limb tentacle aim <x y z> | rest | open | close; a driver steers it with the right mouse button held",
   "message.radaraddon.limb_tentacle.not_tentacle": "This limb has no claw on its tip: not a tentacle",
   "message.radaraddon.limb_tentacle.aim": "Tentacle: reaching for the point",

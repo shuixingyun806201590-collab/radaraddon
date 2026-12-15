@@ -5,6 +5,9 @@ import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
 import com.yourname.radaraddon.crane.rig.CranePartContraption;
 import com.yourname.radaraddon.crane.rig.CranePartEntity;
 import com.yourname.radaraddon.crane.rig.CraneRigMath;
+import com.yourname.radaraddon.cannon.lance.LanceLayout;
+import com.yourname.radaraddon.cannon.lance.LanceModuleBlock;
+import com.yourname.radaraddon.cannon.lance.LanceModuleKind;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -149,6 +152,44 @@ public final class LimbAssembler {
 		};
 	}
 
+    // Validate the actual captured cells while the originals are still in the level.
+    private static boolean lanceModule(BlockState state) {
+        return state.getBlock() instanceof LanceModuleBlock;
+    }
+
+    private static Component validateTip(ServerLevel level,BlockPos base,Direction facing,
+                                         List<BlockPos> cells,BlockPos anchor,CranePartContraption part,
+                                         boolean last) {
+        List<BlockPos> modules=new ArrayList<>();
+        for (BlockPos p:cells) if (lanceModule(level.getBlockState(p))) modules.add(p);
+        if (modules.isEmpty()) return null;
+        modules.sort(java.util.Comparator.comparingInt(p -> p.getX()*facing.getStepX()+p.getZ()*facing.getStepZ()));
+        List<LanceModuleKind> kinds=new ArrayList<>();
+        boolean contiguous=true, complete=true;
+        for (int i=0;i<modules.size();i++) {
+            BlockPos p=modules.get(i);
+            var state=level.getBlockState(p);
+            var info=part.getBlocks().get(p.subtract(anchor));
+            complete &= info!=null && info.state().is(state.getBlock());
+            contiguous &= p.equals(modules.get(0).relative(facing,i));
+            kinds.add(((LanceModuleBlock)state.getBlock()).kind());
+        }
+        var layout=LanceLayout.of(kinds);
+        LOG.info("[limb-lance] base={} last={} modules={} contiguous={} captured={} layout={} genericFirst={}",
+                base.toShortString(),last,kinds,contiguous,complete,layout.reason,cell(level,modules.get(0),facing));
+        if (!complete) return msg("capture_failed",anchor.toShortString());
+        if (!last || !contiguous || !layout.valid) return msg("lance_invalid");
+        return null;
+    }
+
+    private static int[] tip(ServerLevel level,BlockPos base,Direction facing,int[][] cells,int[] hinge) {
+        for (int[] c:cells) {
+            if (level.getBlockState(at(base,facing,c[0],c[1],c[2])).getBlock() instanceof LanceModuleBlock m
+                    && m.kind()==LanceModuleKind.MUZZLE) return c.clone();
+        }
+        return LimbLeg.footCell(cells,hinge);
+    }
+
 	public static LimbAssembly assemble(ServerLevel level, BlockPos base, Direction facing) {
 		LimbChain chain = LimbChain.parse(new LimbWorldCells(level, base, facing));
 		if (!chain.ok()) {
@@ -190,12 +231,14 @@ public final class LimbAssembler {
 			if (!c.fillFromWorld(level, anchor, ps)) {
 				return LimbAssembly.failed(msg("capture_failed", anchor.toShortString()));
 			}
-			cons.add(c);
+			Component issue=validateTip(level,base,facing,ps,anchor,c,j==chain.cells.size()-1);
+            if (issue!=null) return LimbAssembly.failed(issue);
+            cons.add(c);
 			anchors.add(anchor);
 		}
 		// LIMB-10: a claw on the tip cell (read before the blocks leave the world): the limb is a tentacle
 		int last = chain.cells.size() - 1;
-		int[] foot = last < 0 ? null : LimbLeg.footCell(chain.cells.get(last), chain.hinges[last]);
+		int[] foot = last < 0 ? null : tip(level,base,facing,chain.cells.get(last),chain.hinges[last]);
 		boolean lance = foot != null && level.getBlockState(at(base,facing,foot[0],foot[1],foot[2])).getBlock()
                 instanceof com.yourname.radaraddon.cannon.lance.LanceModuleBlock module
                 && module.kind()==com.yourname.radaraddon.cannon.lance.LanceModuleKind.MUZZLE;
@@ -220,7 +263,7 @@ public final class LimbAssembler {
 		}
 		LOG.info("[limb] assembled at {} facing {}: {} hinges (slice/size {}), fixed cells {}", base.toShortString(), facing.getName(),
 				parts.size(), sizes, chain.fixed.length);
-		return new LimbAssembly(parts, chain.hinges, foot, msg(claw ? "assembled_tentacle" : "assembled", parts.size()), glueBoxes, claw).withLance(lance);
+		return new LimbAssembly(parts, chain.hinges, foot, msg(lance ? "assembled_lance" : claw ? "assembled_tentacle" : "assembled", parts.size()), glueBoxes, claw).withLance(lance);
 	}
 
 	/** LIMB-10: the block on the limb's tip cell {@code foot} ({k, a, b}) is a claw (LimbClawBlock). */
@@ -264,7 +307,9 @@ public final class LimbAssembler {
 		if (!c.fillFromWorld(level, anchor, ps)) {
 			return LimbAssembly.failed(msg("capture_failed", anchor.toShortString()));
 		}
-		int[] foot = next < 0 ? LimbLeg.footCell(chain.cells.get(0), hinge) : null;
+		Component issue=validateTip(level,base,facing,ps,anchor,c,next<0);
+        if (issue!=null) return LimbAssembly.failed(issue);
+        int[] foot = next < 0 ? tip(level,base,facing,chain.cells.get(0), hinge) : null;
 		boolean lance = foot != null && level.getBlockState(at(base,facing,foot[0],foot[1],foot[2])).getBlock()
                 instanceof com.yourname.radaraddon.cannon.lance.LanceModuleBlock module
                 && module.kind()==com.yourname.radaraddon.cannon.lance.LanceModuleKind.MUZZLE;
@@ -278,7 +323,7 @@ public final class LimbAssembler {
 		e.setPose(av, CraneRigMath.IDENTITY);
 		level.addFreshEntity(e);
 		LOG.info("[limb] segment at {} of base {} put back on ({} blocks)", anchor.toShortString(), base.toShortString(), ps.size());
-		return new LimbAssembly(List.of(e.getUUID()), chain.hinges, foot, msg("assembled", 1), glueBoxes, claw).withLance(lance);
+		return new LimbAssembly(List.of(e.getUUID()), chain.hinges, foot, msg(lance ? "assembled_lance" : "assembled", 1), glueBoxes, claw).withLance(lance);
 	}
 
 	/**
