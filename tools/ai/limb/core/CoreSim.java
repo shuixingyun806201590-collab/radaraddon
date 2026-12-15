@@ -214,6 +214,7 @@ public class CoreSim {
 		double stopTime = Double.NaN, vSum = 0, vN = 0, yawDrift = 0, settleT = Double.NaN, landTilt = 0, landT = Double.NaN;
 		double tiltAfterLose = 0, yawStart = Double.NaN, spun = 0, lastYaw = startYaw, spinT = Double.NaN;
 		double accT = Double.NaN, turned1 = Double.NaN, yawAtTurn = Double.NaN;
+		boolean jumpSent=false;
 		boolean lost = false, lyingEnd = false, restored = false;
 		double repairAt = Double.parseDouble(System.getProperty("repairAt", "Infinity"));
 		int steps = (int) Math.round(secs / DT);
@@ -226,7 +227,8 @@ public class CoreSim {
 				cmd.dash=Boolean.getBoolean("dash") && t>=1 && t<1.65;
 				cmd.side=t>=1 && (Double.isNaN(stopAt)||t<stopAt) && (!Boolean.getBoolean("dash")||cmd.dash)?strafe:0;
 				cmd.turn = t >= turnAt && (Double.isNaN(stopAt) || t < stopAt) ? turn : spin != 0 && t >= 1.0 ? spin : 0.0;
-				cmd.jump = Double.isFinite(jumpAt) && t >= jumpAt && t < jumpAt + 0.2;
+				cmd.jump = Double.isFinite(jumpAt) && t >= jumpAt && !jumpSent;
+				jumpSent |= cmd.jump;
 				if (loseLeg >= 0 && !lost && t >= loseAt) {
 					plan.lose(loseLeg, s);
 					lost = true;
