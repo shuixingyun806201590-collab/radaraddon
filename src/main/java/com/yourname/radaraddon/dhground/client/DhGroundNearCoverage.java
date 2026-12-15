@@ -323,12 +323,23 @@ public final class DhGroundNearCoverage {
 
     /** Every one of the 256 X/Z columns must have a surface; only its occupied section needs compilation. */
     private static int[] surfaceSections(LevelChunk chunk) {
-        int n = 0;
+        int n = 0, min = chunk.getMinBuildHeight(), max = chunk.getMaxBuildHeight();
+        int first = min >> 4;
+        boolean fits = ((max - 1) >> 4) - first < Long.SIZE;
+        long mask = 0L;
         for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
             // Official 1.20.1 ChunkAccess#getHeight already returns getFirstAvailable() - 1.
             int y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
-            if (y < chunk.getMinBuildHeight() || y >= chunk.getMaxBuildHeight()) return EMPTY_SECTIONS;
-            sectionScratch[n++] = y >> 4;
+            if (y < min || y >= max) return EMPTY_SECTIONS;
+            if (fits) mask |= 1L << ((y >> 4) - first);
+            else sectionScratch[n++] = y >> 4;
+        }
+        // Preserve ascending checks and the original wide-dimension fallback.
+        if (fits) {
+            int[] result = new int[Long.bitCount(mask)];
+            for (int i = 0; mask != 0; mask &= mask - 1)
+                result[i++] = first + Long.numberOfTrailingZeros(mask);
+            return result;
         }
         Arrays.sort(sectionScratch, 0, n);
         int unique = 0;

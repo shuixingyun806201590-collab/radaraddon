@@ -96,7 +96,13 @@ public final class DhGroundObjectDhSource {
         for (int tries = 0; tries < 4 && keys.isEmpty(); tries++) {
             long page = tries == 0 ? approach.take(FLIGHT, turns, tick, MISS_TICKS) : DhGroundObjectApproach.NONE;
             rereading = page != DhGroundObjectApproach.NONE;
-            if (!rereading) page = FLIGHT.candidate(radius, NEAR, FAR, turns, tries);
+            if (!rereading) {
+                // Prefer an unread near page when distant data is consistently
+                // absent. All cooldown, ownership, distance and VS checks apply.
+                if (tries == 0 && (turns & 3) == 2 && approach.backingOff() && flying && radius >= 320)
+                    page = FLIGHT.nearPage(turns);
+                else page = FLIGHT.candidate(radius, NEAR, FAR, turns, tries);
+            }
             int ox = DhGroundObjectChunk.x(page) << 2, oz = DhGroundObjectChunk.z(page) << 2;
             for (int i = 0; i < BATCH; i++) {
                 int x = ox + (i >> 2), z = oz + (i & 3);
@@ -153,6 +159,7 @@ public final class DhGroundObjectDhSource {
             if (work.rereading) {
                 retryChunks += work.keys.size();
                 recovered += data.size();
+                approach.result(!data.isEmpty());
             } else if (data.size() < work.keys.size() && FLIGHT.moving()) {
                 int px = DhGroundObjectChunk.x(work.keys.get(0)) >> 2;
                 int pz = DhGroundObjectChunk.z(work.keys.get(0)) >> 2;
@@ -188,6 +195,7 @@ public final class DhGroundObjectDhSource {
         return "dhImport=" + imports + " miss=" + misses + " stale=" + rejected + " timeout=" + timeouts
                 + " failure=" + failures + " busy=" + READER.physicallyBusy() + " api=" + DhGroundObjectDhAccess.status()
                 + " dhLevel=" + (context == null ? "none" : context.minY() + ".." + context.maxY()) + " ready=" + ready.size() + " recovered=" + recovered + "/" + retryChunks
+                + " retryBackoff=" + approach.backingOff() + " retrySkips=" + approach.skipped()
                 + DhGroundObjectDhAccess.pageStatus();
     }
 }

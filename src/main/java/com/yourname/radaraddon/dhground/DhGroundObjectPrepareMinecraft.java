@@ -99,14 +99,23 @@ final class DhGroundObjectPrepareMinecraft implements DhGroundObjectPrepareBacke
         }
     }
 
+    @Override public boolean deferred(long ticket) {
+        DhGroundObjectPrepareRequest request = active.get(ticket);
+        return request != null && request.deferred && !request.ticketAdded;
+    }
+
     private void vanilla(DhGroundObjectPrepareRequest request) {
         if (!request.alive || !wanted(request.world, request.x, request.z)) { request.result.complete(false); return; }
-        if (!DhGroundConfig.meshObjectsGenerate() || !Double.isFinite(millisPerTick(request.world))
-                || millisPerTick(request.world) > DhGroundConfig.meshObjectsGenerationMaxMspt()) {
-            request.result.complete(false); return;
+        if (!DhGroundConfig.meshObjectsGenerate()) { request.result.complete(false); return; }
+        double mspt = millisPerTick(request.world);
+        if (Double.isFinite(mspt) && mspt <= DhGroundConfig.meshObjectsGenerationMaxMspt())
+            request.permit = GENERATION.acquire(DhGroundConfig.meshObjectsGenerationConcurrency());
+        else request.permit = null;
+        if (request.permit == null) {
+            request.deferred = true;
+            request.result.complete(false);
+            return;
         }
-        request.permit = GENERATION.acquire(DhGroundConfig.meshObjectsGenerationConcurrency());
-        if (request.permit == null) { request.result.complete(false); return; }
         ServerChunkCache source = request.world.level.getChunkSource();
         ChunkPos pos = new ChunkPos(request.x, request.z);
         // radius 0 => level 33 / FULL; this deliberately does not enable block or entity ticking.

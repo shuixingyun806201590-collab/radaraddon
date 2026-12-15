@@ -8,6 +8,8 @@ public interface DhGroundObjectPrepareBackend<W> {
     boolean captured(W world, int x, int z);
     double millisPerTick(W world);
     CompletableFuture<Boolean> acquire(W world, int x, int z, long ticket, boolean actualWorld);
+    /** Only a transient refusal before a vanilla ticket was created. */
+    default boolean deferred(long ticket) { return false; }
     void ready(W world, int x, int z, long tick);
     void release(W world, int x, int z, long ticket);
     void failure(W world, int x, int z, Throwable failure);

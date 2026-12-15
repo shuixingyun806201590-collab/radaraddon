@@ -76,6 +76,8 @@ final class DhGroundObjectDhPage {
         int ox = (cx & 3) << 4, oz = (cz & 3) << 4;
         List<DhGroundObjectColumnData>[] columns = null;
         Object[] biomes = null;
+        LongArrayList lastData = null;
+        int lastSurface = -1;
         for (int col = 0; col < 256; col++) {
             int x = col >> 4, z = col & 15;
             var data = (LongArrayList) column.invoke(source, ox + x, oz + z);
@@ -84,6 +86,15 @@ final class DhGroundObjectDhPage {
             if (columns == null) {
                 columns = (List<DhGroundObjectColumnData>[]) new List<?>[256];
                 biomes = new Object[16];
+            }
+            // Palette ids, heights AND both lights must match. The decoded
+            // runs are immutable, and biome tint is still sampled per cell.
+            // Never retain a borrowed DH list beyond this worker call.
+            if (lastData != null && data.equals(lastData)) {
+                columns[col] = columns[col - 1];
+                if ((x & 3) == 2 && (z & 3) == 2 && lastSurface >= 0)
+                    biomes[(x >> 2) * 4 + (z >> 2)] = biome.invoke(palette, lastSurface);
+                continue;
             }
             int count = data.size(), previous = ctx.minY(), surfaceId = -1;
             var runs = new DhGroundObjectColumnData[count];
@@ -116,6 +127,8 @@ final class DhGroundObjectDhPage {
             if ((x & 3) == 2 && (z & 3) == 2 && surfaceId >= 0)
                 biomes[(x >> 2) * 4 + (z >> 2)] = biome.invoke(palette, surfaceId);
             columns[col] = Arrays.asList(runs);
+            lastData = data;
+            lastSurface = surfaceId;
         }
         return ctx.access().convert(ctx, cx, cz, revision, columns, biomes);
     }

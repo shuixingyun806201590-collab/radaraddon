@@ -73,9 +73,13 @@ public final class VsRotorInducer implements ShipForcesInducer {
                 target=new Quaterniond().rotationY(-d.yaw()).rotateX(d.pitch()).rotateZ(d.roll()).rotateY(-d.heading());
                 var up=q.transform(new Vector3d(0,1,0));
                 var a=RotorLaw.manual(d.capacity(),body.mass(),d.collective(),up.x,up.y,up.z);
+                RotorLaw.limitManual(a,v.y());
                 acceleration=new Vector3d(a[0],a[1],a[2]);
             }
+            // Drag acts on the hull, independent of disk tilt and indicated collective.
             double magnitude=acceleration.length();
+            double drag=RotorLaw.dragRate(v.x(),v.z());
+            acceleration.add(-drag*v.x(),0,-drag*v.z());
             var error=target.mul(new Quaterniond(q).conjugate()).normalize();
             double[] current={q.x(),q.y(),q.z(),q.w()};
             double[] alpha=RotorLaw.attitude(error.x,error.y,error.z,error.w,w.x(),w.y(),w.z(),

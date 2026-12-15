@@ -11,6 +11,23 @@ final class DhGroundObjectApproach {
     static final long NONE = Long.MIN_VALUE;
     private int selected;
     private long selectedTick;
+    private int emptyReads, quiet;
+    private long skipped;
+
+    // Count actual worker results, never guesses from the age of a page.
+    // Leave a probe once every 8 eligible turns so crossing back into a
+    // productive area does not require a world reset.
+    void result(boolean found) {
+        if (found) {
+            emptyReads = quiet = 0;
+        } else if (++emptyReads >= 4) {
+            emptyReads = 4;
+            quiet = 7;
+        }
+    }
+
+    long skipped() { return skipped; }
+    boolean backingOff() { return emptyReads >= 4; }
 
     void remember(long page, int mask, long now) {
         if (mask == 0) return;
@@ -21,6 +38,11 @@ final class DhGroundObjectApproach {
 
     long take(DhGroundObjectFlightScan heading, int turn, long now, int lifetime) {
         if (pages.isEmpty() || (turn & 3) != 2 || !heading.moving()) return NONE;
+        if (quiet > 0) {
+            quiet--;
+            skipped++;
+            return NONE;
+        }
         long chosen = NONE;
         double best = Double.POSITIVE_INFINITY;
         var it = pages.entrySet().iterator();
@@ -46,5 +68,5 @@ final class DhGroundObjectApproach {
         return (selected & (1 << cell)) != 0 && deadline == selectedTick + lifetime;
     }
 
-    void clear() { pages.clear(); selected = 0; selectedTick = 0; }
+    void clear() { pages.clear(); selected = 0; selectedTick = 0; emptyReads = quiet = 0; skipped = 0; }
 }

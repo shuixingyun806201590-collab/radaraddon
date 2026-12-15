@@ -19,7 +19,7 @@ public final class DhGroundObjectPrepareQueue<W> {
     private final LinkedHashMap<DhGroundObjectPrepareKey<W>, DhGroundObjectPrepareEntry<W>> active = new LinkedHashMap<>();
     private final LinkedHashMap<DhGroundObjectPrepareKey<W>, Long> retry = new LinkedHashMap<>();
     private long ticketSequence;
-    public long started, completed, cancelled, failed, timedOut, pressureTicks;
+    public long started, completed, cancelled, failed, timedOut, pressureTicks, deferred;
 
     public DhGroundObjectPrepareQueue(DhGroundObjectPrepareBackend<W> backend) { this(backend, MAX_READY); }
     /** A bounded construction footprint may need more ready chunks, never more concurrent generation. */
@@ -81,6 +81,12 @@ public final class DhGroundObjectPrepareQueue<W> {
 
     /** Only the construction scheduler opts into a bounded multi-start batch. */
     public void tick(long tick, int concurrency, double maxMspt, int starts) {
+        tick(tick, concurrency, maxMspt, starts, false);
+    }
+
+    /** The integrated client can temporarily yield new unheld terrain requests.
+     * Completed work, releases and real construction leases must run every tick. */
+    void tick(long tick, int concurrency, double maxMspt, int starts, boolean yieldVisual) {
         for (Iterator<DhGroundObjectPrepareEntry<W>> it = active.values().iterator(); it.hasNext();) {
             DhGroundObjectPrepareEntry<W> e = it.next();
             boolean held = e.held(tick);
@@ -98,7 +104,23 @@ public final class DhGroundObjectPrepareQueue<W> {
             }
             if (e.ready == Long.MIN_VALUE && e.future.isDone()) {
                 try {
-                    if (!Boolean.TRUE.equals(e.future.getNow(false))) throw new IllegalStateException("Chunk preparation unavailable");
+                    if (!Boolean.TRUE.equals(e.future.getNow(false))) {
+                        if (backend.deferred(e.ticket)) {
+                            // Pressure may have changed during disk/DH lookup. Keep
+                            // at most one retry, without tying up a physical slot.
+                            retire(e, false);
+                            it.remove();
+                            deferred++;
+                            if (!e.retried && pending.size() < MAX_PENDING) {
+                                e.future = null;
+                                e.retried = true;
+                                e.resumeAt = tick + 5;
+                                pending.put(e.key, e);
+                            } else cooldown(e.key, tick);
+                            continue;
+                        }
+                        throw new IllegalStateException("Chunk preparation unavailable");
+                    }
                     e.ready = tick;
                 } catch (RuntimeException failure) {
                     retire(e, false); it.remove(); cooldown(e.key, tick); failed++;
@@ -120,7 +142,10 @@ public final class DhGroundObjectPrepareQueue<W> {
             DhGroundObjectPrepareEntry<W> next = null;
             double best = Double.POSITIVE_INFINITY;
             for (DhGroundObjectPrepareEntry<W> e : pending.values()) {
-                double score = e.held(tick) ? -1.0e15 : e.priority;
+                if (tick < e.resumeAt) continue;
+                boolean held = e.held(tick);
+                if (yieldVisual && !held) continue;
+                double score = held ? -1.0e15 : e.priority;
                 if (next == null || score < best) { next = e; best = score; }
             }
             if (next == null) return;

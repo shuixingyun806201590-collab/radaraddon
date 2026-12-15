@@ -54,6 +54,17 @@ public class AirTest {
             assert DhGroundObjectAirBridge.pos(d, -x, -z) == DhSectionPos.encode((byte)d, -x >> shift, -z >> shift);
         }
         var preview = new DhGroundObjectAirColumns(source.withRevision(0), source::color);
+        var replay = new DhGroundObjectAirColumns(source.withRevision(2), source::color);
+        var colorEdit = new DhGroundObjectAirColumns(source.withRevision(3), i -> source.color(i) ^ 1);
+        var oneEdit = new DhGroundObjectAirColumns(source.withRevision(4), i -> source.color(i) ^ (i == 0 ? 1 : 0));
+        for (int scale : new int[]{1, 2, 4, 8, 16}) {
+            assert packed.sameAt(replay, scale) && !packed.sameAt(preview, scale);
+            assert !packed.sameAt(colorEdit, scale);
+            long[] left = new long[4096 * 4], right = new long[4096 * 4];
+            packed.write(left, 4, 0, 0, scale);
+            oneEdit.write(right, 4, 0, 0, scale);
+            assert packed.sameAt(oneEdit, scale) == java.util.Arrays.equals(left, right);
+        }
         long[] nativeData = new long[4096];
         nativeData[0] = 0x12345678L;
         preview.write(nativeData, 1, 0, 0, 1);

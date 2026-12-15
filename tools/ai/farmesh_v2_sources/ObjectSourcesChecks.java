@@ -51,11 +51,54 @@ public final class ObjectSourcesChecks {
             System.out.println("PASS DH API height, world identity, materials, light and batch cache: " + assertions);
             return;
         }
-        queue(); watchdog(); permits();
+        queue(); defer(); watchdog(); permits();
         SharedConstants.tryDetectVersion(); Bootstrap.bootStrap();
         dhApi(); savedWorldScan(); assertions += ObjectEditChecks.run();
         System.out.println("FARMESH_V2_SOURCES_PASS assertions=" + assertions + " cases=global-cap/lease/promotion/backpressure/cancel/watchdog/DH-real-api/complete-columns/world-identity/negative-Y/material/light/biome");
     }
+    private static void defer() {
+        Backend b = new Backend();
+        b.busy = true;
+        var q = new DhGroundObjectPrepareQueue<Object>(b);
+        var w = new Object();
+        q.offer(w, 5, 6, 2, 1, null);
+        q.tick(1, 2, 35);
+        b.future.get(1L).complete(false);
+        q.tick(2, 2, 35);
+        check(q.deferred == 1 && q.activeCount() == 0 && q.pendingCount() == 1 && b.failures == 0, "yield pending");
+        q.tick(6, 2, 35);
+        check(b.acquired.size() == 1, "no early retry");
+        b.mspt = 40;
+        q.tick(7, 2, 35);
+        check(b.acquired.size() == 1, "retry respects current MSPT");
+        b.mspt = 12;
+        q.tick(8, 2, 35);
+        check(b.acquired.size() == 2 && b.released.equals(List.of(1L)), "fresh private request");
+        b.future.get(2L).complete(false);
+        q.tick(9, 2, 35);
+        check(q.pendingCount() == 0 && q.activeCount() == 0 && q.deferred == 2 && q.failed == 0
+                && !q.offer(w, 5, 6, 0, 10, null) && b.released.equals(List.of(1L, 2L)), "bounded pressure");
+        b.busy = false;
+        q.offer(w, 5, 7, 2, 11, null);
+        q.tick(11, 2, 35);
+        b.future.get(3L).complete(false);
+        q.tick(12, 2, 35);
+        check(q.failed == 1 && b.failures == 1, "normal failures still visible");
+        q.offer(w, 7, 7, 1, 13, null);
+        q.tick(13, 2, 35, 1, true);
+        check(q.pendingCount() == 1 && q.activeCount() == 0, "visual yield");
+        q.offer(w, 8, 8, 8, 14, UUID.randomUUID());
+        q.tick(14, 2, 35, 1, true);
+        check(q.activeCount() == 1 && b.actual.get(4L), "construction progresses during yield");
+        b.future.get(4L).complete(true);
+        q.tick(15, 2, 35, 1, true);
+        check(q.inFlightCount() == 0 && q.pendingCount() == 1, "finish work during yield");
+        q.tick(16, 2, 35, 1, false);
+        check(q.pendingCount() == 0 && q.inFlightCount() == 1, "resume visual work");
+        q.clear();
+        check(b.released.size() == 5, "no leaked tickets");
+    }
+
     private static void queue() {
         Backend b = new Backend(); DhGroundObjectPrepareQueue<Object> q = new DhGroundObjectPrepareQueue<>(b);
         Object a = new Object(), c = new Object(); UUID city = UUID.randomUUID();
@@ -119,7 +162,8 @@ public final class ObjectSourcesChecks {
         check(pair.pendingCount() == 0 && pair.activeCount() == 0, "expired owner-only queue never starts generation");
     }
     private static final class Backend implements DhGroundObjectPrepareBackend<Object> {
-        boolean wanted = true; double mspt; int failures;
+        boolean wanted = true, busy; double mspt; int failures;
+        public boolean deferred(long ticket) { return busy; }
         final Set<DhGroundObjectPrepareKey<Object>> captured = new HashSet<>();
         final List<Long> acquired = new ArrayList<>(), released = new ArrayList<>();
         final Map<Long, CompletableFuture<Boolean>> future = new HashMap<>();

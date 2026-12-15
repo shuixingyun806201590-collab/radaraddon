@@ -69,13 +69,32 @@ final class DhGroundObjectAirColumns {
         return median;
     }
 
+    /** Compare exactly the selected runs for this level, including light,
+     * alpha and vertical gaps. Revision zero has different native merge rules. */
+    boolean sameAt(DhGroundObjectAirColumns other, int step) {
+        if ((revision == 0) != (other.revision == 0)) return false;
+        if (step == 1) return Arrays.equals(runs, other.runs);
+        int index = start(step);
+        int cells = (16 / step) * (16 / step);
+        for (int i = index; i < index + cells; i++) {
+            int a = Byte.toUnsignedInt(representatives[i]) * DEPTH;
+            int b = Byte.toUnsignedInt(other.representatives[i]) * DEPTH;
+            if (!Arrays.equals(runs, a, a + DEPTH, other.runs, b, b + DEPTH)) return false;
+        }
+        return true;
+    }
+
+    private static int start(int step) {
+        return switch (step) { case 1, 2 -> 0; case 4 -> 64; case 8 -> 80; default -> 84; };
+    }
+
     void write(long[] target, int depth, int x, int z, int step) {
         write(target, depth, x, z, step, -1);
     }
 
     void write(long[] target, int depth, int x, int z, int step, int edge) {
         int side = 16 / step;
-        int index = switch (step) { case 1, 2 -> 0; case 4 -> 64; case 8 -> 80; default -> 84; };
+        int index = start(step);
         int cells = edge < 0 ? side * side : side;
         for (int i = 0; i < cells; i++) {
             int n = DhGroundObjectAirEdges.index(edge, i, side);
