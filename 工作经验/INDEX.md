@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [座椅直升机尾桨静止](lessons/seat-heli.md)
 - [远景调速与内存分组](lessons/dh-pressure.md) · [铁路排队与渲染提交](lessons/rail-pacing.md) · [上传分流](lessons/stream-recovery.md)
 - [远景查询与客户端更新](lessons/client-tick.md)
 - [天空和小批次上传](lessons/sky-stream.md)
