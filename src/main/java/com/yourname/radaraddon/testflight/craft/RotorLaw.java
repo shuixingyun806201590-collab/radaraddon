@@ -5,6 +5,20 @@ import static com.yourname.radaraddon.testflight.craft.FlightLaw.clamp;
 /** World axes, +Z at yaw 0. Positive Minecraft yaw turns toward -X. */
 public final class RotorLaw {
     private RotorLaw() {}
+    public static final double GRAVITY=10;
+
+    /** A seat uses the built-in drive. Unpiloted rotors retain an optional external shaft. */
+    public static double spin(double shaft,boolean seated,boolean commanded,boolean wingman,float integrity){
+        if(!(integrity>=.05f))return 0;
+        if(seated)return 1;
+        if(shaft>0)return Math.min(shaft,1.25);
+        // AI already has a dedicated force controller. Its rotor command is visual only.
+        return commanded && !wingman?1:0;
+    }
+
+    public static boolean insufficient(double lift,double weight){
+        return Double.isFinite(weight) && weight>0 && lift>=0 && lift<=weight;
+    }
 
     public static double climb(double previous,int steps,int step){
         return clamp(previous+steps*step,-8,12);
@@ -19,7 +33,8 @@ public final class RotorLaw {
 
     /** Limit the step on very light builds and make level-flight trim reachable. */
     public static double collective(double current,int clicks,double weight,double capacity,int pct){
-        if(!(capacity>0 && weight>0))return 0;
+        if(!(capacity>0))return 0;
+        if(!(weight>0) || !Double.isFinite(weight))return clamp(current+clicks*pct*.01,0,1);
         double trim=weight/capacity;
         double step=Math.min(pct*.01,trim*.18);
         for(int i=0;i<Math.abs(clicks);i++){
@@ -31,11 +46,6 @@ public final class RotorLaw {
 
     public static double pitch(double angle,double input){
         return clamp(angle+input*3,-65,65);
-    }
-
-    public static double tailSpin(double shaft,double main,boolean damaged,boolean stalled){
-        if(damaged || stalled)return 0;
-        return clamp(shaft>0?shaft:main,0,1.25);
     }
 
     // Signed shortest rotation vector in world axes. Dampen angular rate, not pitch.
@@ -64,7 +74,7 @@ public final class RotorLaw {
         double limit=Math.min(8,capacity/mass*.65);
         double factor=Math.min(1,limit/Math.max(.001,Math.hypot(x,z)));
         x*=factor;z*=factor;
-        double y=clamp(10+2.8*(climb-vy),2,18);
+        double y=clamp(GRAVITY+2.8*(climb-vy),2,18);
         // Cap disk tilt while descending, then scale the complete vector to the available force.
         double tilt=Math.min(1,y*.8/Math.max(.001,Math.hypot(x,z)));
         x*=tilt;z*=tilt;

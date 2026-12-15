@@ -36,11 +36,30 @@ public class RotorLawCheck {
             }
         }
         check(RotorLaw.hover(300000,50000,0,0,0,0,0,0,10,1)[1]==6);
-        check(RotorLaw.tailSpin(0,.8,false,false)==.8);
-        check(RotorLaw.tailSpin(.5,.8,false,false)==.5);
-        check(RotorLaw.tailSpin(0,0,false,false)==0);
-        check(RotorLaw.tailSpin(.8,.8,true,false)==0);
-        check(RotorLaw.tailSpin(.8,.8,false,true)==0);
+        // Independent main and tail drives, disconnected or slow shafts, and AI handback.
+        check(RotorLaw.spin(0,true,false,false,1)==1);
+        check(RotorLaw.spin(.2,true,true,false,1)==1);
+        check(RotorLaw.spin(0,false,true,false,1)==1);
+        check(RotorLaw.spin(0,false,false,false,1)==0);
+        check(RotorLaw.spin(0,false,true,true,1)==0);
+        check(RotorLaw.spin(.5,false,true,false,1)==.5);
+        check(RotorLaw.spin(0,true,true,false,.04f)==0);
+        check(RotorLaw.spin(1,true,false,false,0)==0);
+        check(!RotorLaw.insufficient(750000,Double.NaN));
+        check(!RotorLaw.insufficient(750000,0));
+        check(!RotorLaw.insufficient(750000,74999*RotorLaw.GRAVITY));
+        check(RotorLaw.insufficient(750000,75000*RotorLaw.GRAVITY));
+        check(RotorLaw.insufficient(750000,75001*RotorLaw.GRAVITY));
+        check(!RotorLaw.insufficient(1500000,120000*RotorLaw.GRAVITY));
+        check(RotorLaw.insufficient(750000,120000*RotorLaw.GRAVITY));
+        check(RotorLaw.collective(0,1,Double.NaN,750000,5)==.05);
+        for(double kg:new double[]{30000,75000,100000,160000,250000}){
+            for(int n=1;n<=4;n++){
+                double lift=n*750000;
+                double ay=RotorLaw.manual(lift,kg,1,0,1,0)[1];
+                check(RotorLaw.insufficient(lift,kg*RotorLaw.GRAVITY)==(ay<=RotorLaw.GRAVITY));
+            }
+        }
         check(RotorLaw.pitch(0,1)>0 && RotorLaw.pitch(0,-1)<0 && RotorLaw.pitch(33,0)==33);
         check(RotorLaw.collective(.3,1,330,1000,5)==.33);
         check(RotorLaw.collective(.38,-1,340,1000,5)==.34);

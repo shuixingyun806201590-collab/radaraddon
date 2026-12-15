@@ -25,7 +25,8 @@ final class RotorHud {
         boolean known=Double.isFinite(agl);
         int speed=(int)Math.round(Math.hypot(v.x,v.z)*3.6);
         String mode=!armed?"待机":!s.automatic()?"飞行 · 总距":s.speed()==0?"悬停辅助":"升降 "+Math.round(s.speed());
-        String status=s.live()==0?"旋翼无动力":weak?"升力不足":mode;
+        boolean overload=info.getBoolean("overload");
+        String status=overload?"直升机超载":s.live()==0?"主桨损坏":weak?"升力不足":mode;
         g.fill(margin,y,margin+box,y+62,0x73031920);
         g.fill(margin,y,margin+2,y+12,weak?WARN:MINT);
         g.drawString(font,status,left,y+2,weak?WARN:MINT);
@@ -43,6 +44,14 @@ final class RotorHud {
             int rpm=info.getInt("tailRpm");
             g.drawString(font,"尾桨 "+rpm+" RPM",left,y+68,rpm>0?MINT:WARN);
         }
+        double mass=info.getDouble("mass");
+        String load="机重 "+(mass>0?decimal(mass/1000)+" t":"未知")+"  /  可托举 "+decimal(info.getDouble("liftKg")/1000)+" t";
+        String warning=overload?"此直升机超载，需更多螺旋桨提供升力":weak?"主桨受损，升力不足":null;
+        int top=Math.max(2,y-(warning==null?14:26));
+        int wide=Math.max(font.width(load),warning==null?0:font.width(warning));
+        g.fill(margin,top-2,left+wide+4,top+(warning==null?10:22),0x990a171d);
+        if(warning!=null)g.drawString(font,warning,left,top,WARN);
+        g.drawString(font,load,left,top+(warning==null?0:12),weak?WARN:INK);
         g.fill(x-box,y,x,y+62,0x73031920);
         int mid=y+31;
         g.fill(x-12,y+4,x-11,y+59,MINT);
