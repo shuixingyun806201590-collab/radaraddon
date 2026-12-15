@@ -29,6 +29,18 @@ public final class ObjectServerChecks {
         check(DhGroundObjectScan.within(16,0,0,0,256),"partial edge footprint");
         check(!DhGroundObjectScan.within(17,0,0,0,256),"outside radius");
         check(!DhGroundObjectScan.within(Integer.MAX_VALUE,Integer.MIN_VALUE,0,0,4096),"coordinate multiplication cannot overflow");
+        DhGroundObjectWatch moving=new DhGroundObjectWatch(null,null,1024,10,0);
+        moving.position(-9,0,16);moving.position(-17,0,16);
+        var ahead=new java.util.HashSet<Long>();
+        for(int i=1;i<=64;i++){
+            long k=moving.next();
+            if((i&3)==2){
+                int x=DhGroundObjectChunk.x(k),z=DhGroundObjectChunk.z(k);
+                check(x>=-16 && x<=-13 && z>=0 && z<=3 && moving.within(x,z),"negative travel page");
+                ahead.add(k);
+            }
+        }
+        check(ahead.size()==16,"complete 4x4 forward page within original lookup quota");
         DhGroundObjectWatch w=new DhGroundObjectWatch(null,null,4096,10,0);
         w.position(0,0,16);
         for(int x=0;x<200;x++)w.offer(chunk(x,0,1));

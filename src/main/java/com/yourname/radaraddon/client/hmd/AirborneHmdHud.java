@@ -109,7 +109,7 @@ public final class AirborneHmdHud {
             HudLayoutEditor.record(HudLayoutPrefs.Piece.HMSGATE, cx - gate, cy - gate, gate * 2, gate * 2);
         }
 
-        HudRadarScope.place(sw, sh, altUi);
+        HudRadarScope.place(sw, sh, altUi, !detailed);
         g.drawManaged(() -> drawOwnshipTapes(g, font, mc, radarPos, cx, sw, sh, alpha, rej));
 
         tickForwardFade(mc, radarPos);
@@ -179,7 +179,7 @@ public final class AirborneHmdHud {
         }
         drawRwrRing(g, font, mc, feed, radarPos, cx, cy, sw, sh, alpha, live, editLayout);
         if (rej == REJ_NORM) {
-            drawFooter(g, font, mc, feed, cx, sh, alpha, rej, altUi, detailed);
+            if (detailed) drawFooter(g, font, mc, feed, cx, sh, alpha, rej, altUi, detailed);
             AirborneFcrHud.drawPilotOverlay(g, mc, sw, sh, alpha);
             CrewLookHud.drawVisor(g, font, mc, cx, cy, sw, sh, alpha, false);
         }
@@ -197,7 +197,7 @@ public final class AirborneHmdHud {
         if (editLayout) {
             HudLayoutEditor.drawOverlay(g, font, mx, my);
         }
-        drawHudToggle(g, font, sw, sh, alpha, rej, altUi, mx, my);
+        if (detailed || rej == REJ_2) drawHudToggle(g, font, sw, sh, alpha, rej, altUi, mx, my);
         } finally {
             HmdSymbology.restoreHudPalette();
         }
@@ -248,43 +248,56 @@ public final class AirborneHmdHud {
         float ias = ownIas(mc, radarPos);
         float alt = ownAlt(mc, radarPos);
         float ts = HudLayoutPrefs.tape();
-        int tapeH = Math.max(48, Math.round(90 * ts));
-        int tapeW = Math.max(28, Math.round(42 * ts));
-        int tapeY = sh / 2 - tapeH / 2;
-        int iasX = 8;
-        int iasY = tapeY;
-        if (HudLayoutPrefs.placed(HudLayoutPrefs.Piece.IAS)) {
-            iasX = Mth.clamp(HudLayoutPrefs.posX(HudLayoutPrefs.Piece.IAS), 0, Math.max(0, sw - tapeW));
-            iasY = Mth.clamp(HudLayoutPrefs.posY(HudLayoutPrefs.Piece.IAS), 0, Math.max(0, sh - tapeH));
-        }
-        int iasCol = HmdSymbology.withAlpha(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.IAS), alpha);
-        HmdSymbology.drawVerticalTape(g, font, iasX, iasY, tapeW, tapeH, ias, 40f, 5f,
-                "IAS", String.format("%03.0f", ias), iasCol, true);
-        HudLayoutEditor.record(HudLayoutPrefs.Piece.IAS, iasX, iasY, tapeW, tapeH);
-
-        HudRadarLayout radar = HudRadarScope.lastLayout();
-        int altX;
-        int altY;
-        if (HudLayoutPrefs.placed(HudLayoutPrefs.Piece.ALT)) {
-            altX = Mth.clamp(HudLayoutPrefs.posX(HudLayoutPrefs.Piece.ALT), 0, Math.max(0, sw - tapeW));
-            altY = Mth.clamp(HudLayoutPrefs.posY(HudLayoutPrefs.Piece.ALT), 0, Math.max(0, sh - tapeH));
-        } else if (radar != null && radar.y > tapeH + 36) {
-            altX = radar.x + Math.max(0, (radar.w - tapeW) / 2);
-            altY = radar.y - tapeH - 2;
+        boolean custom = HudLayoutPrefs.placed(HudLayoutPrefs.Piece.IAS)
+                || HudLayoutPrefs.placed(HudLayoutPrefs.Piece.ALT)
+                || com.yourname.radaraddon.client.screen.HudScaleScreen.isOpen(mc);
+        if (!custom) {
+            int y = Math.max(44, sh / 2 - 48);
+            HudRadarLayout scope = HudRadarScope.lastLayout();
+            if (scope != null && rej == REJ_NORM) y = Math.max(33, Math.min(y, scope.y - 75));
+            int w = Mth.clamp(Math.round(68 * ts), 63, Math.min(100, sw/4));
+            readout(g, font, 9, y, w, "IAS", Math.round(ias), HudLayoutPrefs.Piece.IAS);
+            readout(g, font, sw-9-w, y, w, "AGL", Math.round(alt), HudLayoutPrefs.Piece.ALT);
+            com.yourname.radaraddon.testflight.craft.client.CraftFlightHud.helmet(y + 18, w);
         } else {
-            altX = radar != null ? Math.max(sw / 2 + 36, radar.x - tapeW - 6) : sw - tapeW - 8;
-            altY = tapeY;
+            int tapeH = Math.max(48, Math.round(90 * ts));
+            int tapeW = Math.max(28, Math.round(42 * ts));
+            int tapeY = sh / 2 - tapeH / 2;
+            int iasX = 8;
+            int iasY = tapeY;
+            if (HudLayoutPrefs.placed(HudLayoutPrefs.Piece.IAS)) {
+                iasX = Mth.clamp(HudLayoutPrefs.posX(HudLayoutPrefs.Piece.IAS), 0, Math.max(0, sw - tapeW));
+                iasY = Mth.clamp(HudLayoutPrefs.posY(HudLayoutPrefs.Piece.IAS), 0, Math.max(0, sh - tapeH));
+            }
+            int iasCol = HmdSymbology.withAlpha(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.IAS), alpha);
+            HmdSymbology.drawVerticalTape(g, font, iasX, iasY, tapeW, tapeH, ias, 40f, 5f,
+                    "IAS", String.format("%03.0f", ias), iasCol, true);
+            HudLayoutEditor.record(HudLayoutPrefs.Piece.IAS, iasX, iasY, tapeW, tapeH);
+
+            HudRadarLayout radar = HudRadarScope.lastLayout();
+            int altX;
+            int altY;
+            if (HudLayoutPrefs.placed(HudLayoutPrefs.Piece.ALT)) {
+                altX = Mth.clamp(HudLayoutPrefs.posX(HudLayoutPrefs.Piece.ALT), 0, Math.max(0, sw - tapeW));
+                altY = Mth.clamp(HudLayoutPrefs.posY(HudLayoutPrefs.Piece.ALT), 0, Math.max(0, sh - tapeH));
+            } else if (radar != null && radar.y > tapeH + 36) {
+                altX = radar.x + Math.max(0, (radar.w - tapeW) / 2);
+                altY = radar.y - tapeH - 2;
+            } else {
+                altX = radar != null ? Math.max(sw / 2 + 36, radar.x - tapeW - 6) : sw - tapeW - 8;
+                altY = tapeY;
+            }
+            int altCol = HmdSymbology.withAlpha(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.ALT), alpha);
+            HmdSymbology.drawVerticalTape(g, font, altX, altY, tapeW, tapeH, alt, 80f, 10f,
+                    "AGL", String.format("%04.0f", alt), altCol, false);
+            HudLayoutEditor.record(HudLayoutPrefs.Piece.ALT, altX, altY, tapeW, tapeH);
         }
-        int altCol = HmdSymbology.withAlpha(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.ALT), alpha);
-        HmdSymbology.drawVerticalTape(g, font, altX, altY, tapeW, tapeH, alt, 80f, 10f,
-                "AGL", String.format("%04.0f", alt), altCol, false);
-        HudLayoutEditor.record(HudLayoutPrefs.Piece.ALT, altX, altY, tapeW, tapeH);
         if (rej == REJ_2) return;
         float helm = heading000(p.getYRot());
         float ac = acHeading(mc, radarPos);
         float hs = HudLayoutPrefs.heading();
         int hTapeW = Math.max(80, Math.round(Math.min(200, (int) (sw * 0.36f)) * hs));
-        int hTapeH = 34;
+        int hTapeH = 24;
         int hx;
         int hy;
         if (HudLayoutPrefs.placed(HudLayoutPrefs.Piece.HEADING)) {
@@ -292,11 +305,22 @@ public final class AirborneHmdHud {
             hy = Mth.clamp(HudLayoutPrefs.posY(HudLayoutPrefs.Piece.HEADING), 0, Math.max(0, sh - hTapeH));
         } else {
             hx = cx - hTapeW / 2;
-            hy = 6;
+            hy = 32;
         }
         int hdgCol = HmdSymbology.withAlpha(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.HEADING), alpha);
         HmdSymbology.drawHeadingTape(g, font, hx + hTapeW / 2, hy, hTapeW, helm, ac, hdgCol);
         HudLayoutEditor.record(HudLayoutPrefs.Piece.HEADING, hx, hy, hTapeW, hTapeH);
+    }
+
+    private static void readout(GuiGraphics g, Font f, int x, int y, int w, String label, int value,
+                                HudLayoutPrefs.Piece piece) {
+        int accent = HudLayoutPrefs.colorOf(piece);
+        String digits = Integer.toString(value);
+        g.fill(x, y, x+w, y+15, 0x98031920);
+        int edge = piece == HudLayoutPrefs.Piece.IAS ? x+w-2 : x;
+        g.fill(edge, y+2, edge+2, y+13, accent);
+        g.drawString(f, label, x+5, y+4, accent);
+        g.drawString(f, digits, x+w-5-f.width(digits), y+4, 0xfff3fffd);
     }
 
     private static void tickForwardFade(Minecraft mc, BlockPos radarPos) {
@@ -380,7 +404,7 @@ public final class AirborneHmdHud {
             }
             int ty = cy - Math.round(rel * px);
             int col = HmdSymbology.withAlpha(color, ladderFade[i]);
-            int half = deg == 0 ? 110 : (Math.abs(deg) % 30 == 0 ? 36 : 28);
+            int half = deg == 0 ? 58 : (Math.abs(deg) % 30 == 0 ? 36 : 28);
             if (deg > 0) {
                 HmdSymbology.lineRot(g, cx, cy, drawRoll, cx - half, ty, cx - gap, ty, col);
                 HmdSymbology.lineRot(g, cx, cy, drawRoll, cx + gap, ty, cx + half, ty, col);
@@ -395,7 +419,8 @@ public final class AirborneHmdHud {
             int[] np = HmdSymbology.rot(cx, cy, drawRoll, cx + half + 4, ty - 4);
             HmdSymbology.text(g, font, lab, np[0], np[1], col);
         }
-        HmdSymbology.drawWaterlineW(g, cx, cy, color);
+        if (!com.yourname.radaraddon.testflight.craft.client.CraftClient.ownsView())
+            HmdSymbology.drawWaterlineW(g, cx, cy, color);
     }
 
     /** 武器官面罩也画蓝色 IFF 友军圈。合并全部机载馈源，避免 FCR 截断漏友。 */

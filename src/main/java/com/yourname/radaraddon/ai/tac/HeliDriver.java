@@ -185,6 +185,7 @@ public final class HeliDriver {
 	/** PL-014 R6: fly to {@code point} and engage ground targets there. Null = accepted. */
 	public static String supportStrike(ServerLevel l, long sid, net.minecraft.world.phys.Vec3 point) {
 		GaSupport s = supportOf(sid);
+		if (s!=null && PILOTS.get(sid).transport())return "运输机请用区域指挥";
 		return s == null ? "不是盘旋中的队友机" : s.callStation(point, l.getGameTime());
 	}
 
@@ -207,6 +208,14 @@ public final class HeliDriver {
 
 	public static void stop(ServerLevel l, long sid) {
 		drop(l, sid, VsPhysics.shipById(l, sid), "指令关闭");
+	}
+
+	/** Route advice only. The campaign retains exclusive control of the physical aircraft. */
+	public static net.minecraft.world.phys.Vec3 waypoint(ServerLevel l,HeliRoute route,net.minecraft.world.phys.Vec3 from,net.minecraft.world.phys.Vec3 goal){
+		HeliSpace space=HeliSpace.of(l);
+		if(!space.reserve())return null;
+		TacV p=route.next(space,TacSense.v(from),TacSense.v(goal),6,l.getGameTime(),false);
+		return route.blocked && route.unknown?goal:new net.minecraft.world.phys.Vec3(p.x,p.y,p.z);
 	}
 
 	public static HeliPilot pilot(long sid) {
@@ -240,6 +249,7 @@ public final class HeliDriver {
 	/** Every hull back to physics before the world saves (VS saves "static" with the ship), then the defaults. */
 	@SubscribeEvent
 	public static void onStop(ServerStoppingEvent e) {
+		HeliSpace.clear();
 		MinecraftServer server = e.getServer();
 		for (Map.Entry<Long, HeliPilot> row : PILOTS.entrySet()) {
 			Object ship = null;

@@ -8,6 +8,9 @@ import java.util.*;
 public final class CampaignUnit {
     public final UUID id;
     transient Vec3 regionGoal;
+    transient com.yourname.radaraddon.ai.tac.HeliRoute airRoute;
+    transient Vec3 airLeg;
+    transient long airRefresh;
     public final long contact;
     public final int node,faction;
     public final CampaignKind kind;

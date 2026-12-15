@@ -108,6 +108,28 @@ public final class DhGroundObjectClient {
         return chunkDistance(chunkX, chunkZ, camera) > 512.0 * 512.0 && !DhGroundObjectCoarse.needsDetail(chunkX, chunkZ, camera);
     }
 
+    private static final Long2ObjectLinkedOpenHashMap<DhGroundObjectChunk> AIR = new Long2ObjectLinkedOpenHashMap<>();
+    private static boolean airActive, airReady;
+
+    private static void airTick(boolean on, Vec3 position) {
+        airReady = DhGroundObjectAirBridge.tick(world, world == null ? 0 : world.getMinBuildHeight(), position.x, position.z);
+        if (airActive && !on) {
+            AIR.clear();
+            DhGroundObjectAirBridge.clear();
+        }
+        airActive = on;
+        if (!airReady || !on) return;
+        long until = System.nanoTime() + 650_000;
+        for (int n = 0; n < 3 && !AIR.isEmpty() && System.nanoTime() < until; n++) {
+            DhGroundObjectChunk chunk = AIR.get(AIR.firstLongKey());
+            if (!DhGroundObjectMaterials.prepare(new DhGroundObjectChunk[]{chunk})) break;
+            AIR.removeFirst();
+            var materials = DhGroundObjectMaterials.snapshot();
+            DhGroundObjectAirBridge.put(chunk.key(), new DhGroundObjectAirColumns(chunk, i -> DhGroundObjectMaterials.color(
+                    materials, chunk.material(i), DhGroundObjectChunk.UP, chunk.color(i), chunk.tintKind(i))));
+        }
+    }
+
     private static boolean store(DhGroundObjectChunk chunk, boolean authoritative) {
         if (Math.abs((long) chunk.chunkX) > 1875000 || Math.abs((long) chunk.chunkZ) > 1875000
                 || !nearChunk(chunk.chunkX, chunk.chunkZ, camera, DhGroundConfig.meshObjectsRadius() + 128)) return false;
@@ -118,6 +140,11 @@ public final class DhGroundObjectClient {
                 || (oldAuthority == authoritative && old.revision >= chunk.revision))) { stale++; return false; }
         // Retain real coarse geometry BEFORE any near-detail eviction. The lower-detail ring has its own bounded memory.
         boolean coarseAccepted = DhGroundObjectCoarse.accept(chunk, authoritative, camera);
+        // Only server snapshots, never our read-only DH import. Fine objects may already be hidden by DH.
+        if (authoritative && airReady && chunk.minY == world.getMinBuildHeight() && chunk.maxY - chunk.minY < 4096) {
+            AIR.put(chunk.key(), chunk);
+            if (AIR.size() > 48) AIR.removeFirst();
+        }
         if (externallyOwned(chunk.chunkX, chunk.chunkZ) && old == null) {
             rememberHidden(chunk.chunkX, chunk.chunkZ); received++; return coarseAccepted;
         }
@@ -167,6 +194,7 @@ public final class DhGroundObjectClient {
         if (nowConnection != lastDemandConnection) demandSpacing = 10;
         else if (demandSpacing < 10) demandSpacing++;
         boolean on = enabled(mc);
+        airTick(on, position);
         if (on) scanHiddenMissing();
         if (on && demandEnabled && heartbeat > 0) heartbeat--;
         int requestedRadius = DhGroundConfig.meshObjectsRadius();
@@ -673,6 +701,7 @@ public final class DhGroundObjectClient {
     }
 
     private static void clearData() {
+        AIR.clear(); DhGroundObjectAirBridge.clear();
         lastPrune=null;
         synchronized (GATE) {
             generation++;
@@ -698,6 +727,8 @@ public final class DhGroundObjectClient {
     static void forget() {
         clearData();
         subscription++;
+        if (Minecraft.getInstance().level != world) DhGroundObjectAirBridge.detach();
+        airReady = false;
         world = null; connection = null; sessionEpoch = -1;
         demandEnabled = false; heartbeat = 0;
     }
@@ -711,6 +742,6 @@ public final class DhGroundObjectClient {
                 + " pending " + DIRTY.size() + " waiting for residency " + WAITING_ROOM.size()
                 + (uploadBlocked ? " upload quarantined until reset" : "")
                 + "; " + DhGroundObjectCoarse.status() + "; " + DhGroundObjectMaterials.status()
-                + "; " + DhGroundObjectShadows.status() + "; " + DhGroundObjectDhSource.status();
+                + "; " + DhGroundObjectShadows.status() + "; " + DhGroundObjectDhSource.status() + DhGroundObjectAirBridge.status();
     }
 }

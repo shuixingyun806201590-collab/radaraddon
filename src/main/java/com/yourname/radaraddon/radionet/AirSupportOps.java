@@ -205,7 +205,7 @@ public final class AirSupportOps {
         double best = Double.MAX_VALUE;
         lastPickWhy = "§e本网没有盘旋中的队友机";
         for (AirSupportSortie s : SORTIES.values()) {
-            if (s.iff != iff || s.state != AirSupportSortie.LOITER || !s.dim.equals(l.dimension())) continue;
+            if ("ch53-lift".equals(s.blueprint) || s.iff != iff || s.state != AirSupportSortie.LOITER || !s.dim.equals(l.dimension())) continue;
             GaSupport g = SupportDrivers.supportOf(s.driver, s.shipId);
             if (g == null) continue;
             if (!g.canStrike()) {
@@ -225,6 +225,8 @@ public final class AirSupportOps {
     public static String dismiss(ServerPlayer player) {
         AirSupportSortie s = player == null ? null : ownedBy(player.getUUID());
         if (s == null) return "§e你没有队友机";
+        GaSupport support=SupportDrivers.supportOf(s.driver,s.shipId);
+        if(support!=null && support.passengers)return "§e机上有乘员，请先取消区域任务，待乘员下机后解散";
         end(player.getServer(), s, "召唤者解散", 0);
         return "§a" + s.label() + " 已解散";
     }
@@ -330,7 +332,7 @@ public final class AirSupportOps {
                 tell(server, s.owner, "§b" + s.label() + "：" + report);
                 if (s.lastCaller != null && !s.lastCaller.equals(s.owner)) tell(server, s.lastCaller, "§b" + s.label() + "：" + report);
             }
-            if (!s.used && (g.calls() > 0 || g.shots > 0)) {
+            if (!s.used && (g.calls() > 0 || g.shots > 0 || g.passengers)) {
                 s.used = true;
                 AirSupportLedger ledger = ledger(server);
                 if (ledger != null) ledger.markUsed(s.id);
@@ -340,7 +342,7 @@ public final class AirSupportOps {
                 Vec3 ep = enemy == null ? null : VsPhysics.worldPos(enemy);
                 if (ep != null && SupportDrivers.strike(l, s.driver, s.shipId, ep) == null) s.lastCaller = s.owner;
             }
-            if (s.state == AirSupportSortie.LOITER && now >= s.untilTick) {
+            if (s.state == AirSupportSortie.LOITER && now >= s.untilTick && (!g.passengers || now>=s.untilTick+800)) {
                 g.rtb(pos, now);
                 s.state = AirSupportSortie.RTB;
                 mark(s, 6, now);

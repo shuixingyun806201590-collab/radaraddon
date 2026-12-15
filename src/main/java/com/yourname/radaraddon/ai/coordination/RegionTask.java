@@ -14,6 +14,9 @@ public final class RegionTask {
     public final Map<String,Assignment> active = new LinkedHashMap<>();
     final Map<String,Double> best = new HashMap<>();
     final Map<String,Long> progress = new HashMap<>(), waiting = new HashMap<>(), blocked = new HashMap<>();
+    public final Map<String,String> flightState=new HashMap<>();
+    public final Set<String> settled=new HashSet<>();
+    public double flightBearing=Double.NaN;
     public RegionGoal goal;
     public int order, mask=Participant.ALL, priority=1, stage;
     public long version=1, round;
@@ -29,6 +32,7 @@ public final class RegionTask {
 
     public void move(RegionGoal next,int mode) {
         goal=next; order=mode; stage++; phase="转移";
+        flightState.clear();settled.clear();flightBearing=Double.NaN;
         best.clear(); progress.clear(); waiting.clear(); blocked.clear();
         dirty=true; version++;
     }
@@ -58,7 +62,7 @@ public final class RegionTask {
         release(k);
     }
     public void release(String k) {
-        active.remove(k); best.remove(k); progress.remove(k); waiting.remove(k); dirty=true;
+        flightState.remove(k);settled.remove(k);active.remove(k); best.remove(k); progress.remove(k); waiting.remove(k); dirty=true;
     }
     public boolean permits(Participant u) {
         return !reselect && (mask & u.type())!=0 && (selected.isEmpty() || selected.contains(u.key()))

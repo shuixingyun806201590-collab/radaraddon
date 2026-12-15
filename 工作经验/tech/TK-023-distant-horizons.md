@@ -5,6 +5,11 @@
 - 牵涉模块：`dh/`（DH-A）、`dhground/`（DH-B）、`vs2/` 的高速保护（VSPEED-2 / 2b）
 - 相关任务卡 / 经验：策划卡 PL-024（分支 `plan/pl024-dh-ground-at-speed`，`docs/ai/tasks/2026-11-18-pl024-dh-ground-at-speed.md`）；[DH-B](../../docs/ai/tasks/2026-11-18-dh-b-rough-ground.md)；DH-A（`docs/ai/tasks/2026-11-18-dh-a-server-companion.md`，分支 `feat/dh-companion`）；[多船高速](../lessons/vs-many-fast-players.md)；[TK-017 台架](TK-017-real-game-test-in-container.md)
 
+## 2026-12-15 道路和建筑
+
+- [正式接入与验证](../../docs/ai/tasks/2026-12-15-dh-column.md)。2.4.5-b 在原生转换前直供完整页、转换后合入局部页，每次向 DH 移交独立列，不能复用已被池回收的对象。不要让导入自 DH 的数据回流。用真 Mixin、临时数据库与 GPU 像素分别核对缺块、齐块、退出和库摘要。
+- 8×8 代表列原来埋在地里，侧面天光可能为零。三层测试只修草皮后仍有 32/48 黑面，要看相邻地表高度，暴露段沿用邻面天光，地下及方块光不变。隔离测试需初始化方块状态缓存并断言非空，防止空地形假通过。
+
 ## 症状
 - 飞得快时前方和脚下没有地面：DH 开着，只在去过的地方有远景。
 - 服务器装了 DH 之后每个玩家都卡（用户原话“炸 tps 还是炸网”）。
