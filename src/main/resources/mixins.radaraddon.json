@@ -239,6 +239,8 @@
         "xaero.MixinXaeroEmptyMapPage",
     "xaero.MixinXaeroUploadBenchmark",
     "xaero.MixinXaeroTextureUploader",
+        "dh.MixinDhAirColumns",
+        "dh.MixinDhAirOrder",
         "dh.MixinDhLazyGlTask",
         "dh.MixinDhFreshStorage",
         "dh.MixinDhOptifinePresence",

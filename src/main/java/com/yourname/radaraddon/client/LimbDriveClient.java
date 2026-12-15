@@ -84,7 +84,7 @@ public final class LimbDriveClient {
 		if (in != null) {
 			k |= in.up && in.down ? LimbDriveLogic.W | LimbDriveLogic.S : in.forwardImpulse > 0.0F ? LimbDriveLogic.W : in.forwardImpulse < 0.0F ? LimbDriveLogic.S : 0;
 			k |= in.leftImpulse > 0.0F ? LimbDriveLogic.A : in.leftImpulse < 0.0F ? LimbDriveLogic.D : 0;
-			k |= in.jumping ? LimbDriveLogic.JUMP : 0;
+			k |= in.jumping || mc.options.keyJump.isDown() ? LimbDriveLogic.JUMP : 0;
 		}
 		k |= mc.options.keySprint.isDown() ? LimbDriveLogic.SPRINT : 0;
 		return k;

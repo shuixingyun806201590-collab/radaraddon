@@ -21,6 +21,12 @@ import net.minecraftforge.network.PacketDistributor;
  * task and hold). Top-level class.
  */
 public final class LimbStation {
+	static boolean enemyAi(ServerLevel level,long own,long id) {
+		return id>0 && own!=id && com.yourname.radaraddon.compat.taov.TaovAllyIff.aiType(level,id)!=null
+				&& !com.yourname.radaraddon.compat.taov.TaovAllyIff.isPlayerSideAi(level,id)
+				&& !com.yourname.radaraddon.compat.taov.TaovAllyIff.isSameTeamOrAlly(level,own,id)
+				&& !com.yourname.radaraddon.IffRegistry.isFriend(level,own,id);
+	}
 	private LimbStation() {}
 
 	/** The station {@code p}'s helmet is bound to, there and loaded (null: none - not checked: token, ship, range). */
@@ -118,7 +124,12 @@ public final class LimbStation {
 	 * friend (IffRegistry) moving at LimbStationRules#CRAFT_SPEED or more - grabbed where its box is nearest and held there.
 	 */
 	static void intercept(ServerLevel level, LimbStationBlockEntity be, Object ship, long ownId) {
-		List<LimbBaseBlockEntity> ts = LimbTentacleOps.tentacles(level, be.getBlockPos());
+		scan(level,be.getBlockPos(),ship,ownId,be.auto(),be.holder().isEmpty()?null:level.getServer().getPlayerList().getPlayerByName(be.holder()));
+	}
+
+	private static void scan(ServerLevel level,BlockPos pos,Object ship,long ownId,int auto,ServerPlayer holder) {
+		if (ship==null || com.yourname.radaraddon.compat.taov.TaovAllyIff.aiType(level,ownId)!=null) return;
+		List<LimbBaseBlockEntity> ts=LimbTentacleOps.tentacles(level,pos);
 		java.util.Set<Object> taken = new java.util.HashSet<>();
 		for (LimbBaseBlockEntity b : ts) {
 			LimbTentacle c = b.tentacleControl();
@@ -132,8 +143,6 @@ public final class LimbStation {
 				taken.add(c.targetShip());
 			}
 		}
-		net.minecraft.server.level.ServerPlayer holder = be.holder().isEmpty() ? null : level.getServer().getPlayerList().getPlayerByName(be.holder());
-		int auto = be.auto();
 		for (LimbBaseBlockEntity b : ts) {
 			LimbTentacle c = b.tentacleControl();
 			Vec3 base = c == null ? null : LimbTentacle.toWorld(ship, b.getBlockPos(), new double[] {0.5, 0.5, 0.5});
@@ -147,14 +156,17 @@ public final class LimbStation {
 			if ((auto & (LimbStationRules.AUTO_MOBS | LimbStationRules.AUTO_PLAYERS)) != 0) {
 				for (net.minecraft.world.entity.LivingEntity e : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, around)) {
 					double d = e.getBoundingBox().getCenter().distanceToSqr(base);
-					if (d >= best || !e.isAlive() || taken.contains(e.getUUID())) {
+					if (d >= best || !e.isAlive() || e.isSpectator() || taken.contains(e.getUUID())
+							|| e instanceof com.yourname.radaraddon.campaign.soldier.FriendlySoldier
+							|| holder!=null && holder.isAlliedTo(e)) {
 						continue;
 					}
 					// its crew: seated on it or standing on its deck now (VsPhysics#entityShip). Not "inside its box" (real client
 					// 11-19 run 3: the box holds the assembled tentacle's blocks - a husk in front, in reach, counted as crew)
 					boolean crew = VsPhysics.shipId(VsPhysics.entityShip(e)) == ownId;
 					net.minecraft.server.level.ServerPlayer pl = e instanceof net.minecraft.server.level.ServerPlayer sp ? sp : null;
-					if (LimbStationRules.livingTarget(auto, pl != null, e instanceof net.minecraft.world.entity.monster.Enemy,
+					if (LimbStationRules.livingTarget(auto, pl != null, e instanceof net.minecraft.world.entity.monster.Enemy
+							|| e instanceof com.yourname.radaraddon.campaign.soldier.SiegeSoldier,
 							e.getType().is(net.minecraftforge.common.Tags.EntityTypes.BOSSES), crew || e == holder, level.getServer().isPvpAllowed(),
 							pl == null || holder == null || holder.canHarmPlayer(pl), pl != null && (pl.isCreative() || pl.isSpectator()))) {
 						mob = e;
@@ -167,10 +179,10 @@ public final class LimbStation {
 				taken.add(mob.getUUID());
 				continue;
 			}
-			if ((auto & LimbStationRules.AUTO_CRAFT) == 0) {
+			if ((auto & (LimbStationRules.AUTO_CRAFT|LimbStationRules.AUTO_MOBS)) == 0) {
 				continue;
 			}
-			for (Object other : VsPhysics.allShips(level)) {
+			for (Object other : VsPhysics.rayShips(level,base.add(-reach,-reach,-reach),base.add(reach,reach,reach))) {
 				long oid = VsPhysics.shipId(other);
 				net.minecraft.world.phys.AABB box = oid == ownId || taken.contains(oid) ? null : VsPhysics.worldBounds(other);
 				if (box == null || !box.intersects(around)) {
@@ -178,6 +190,24 @@ public final class LimbStation {
 				}
 				Vec3 near = new Vec3(Math.max(box.minX, Math.min(box.maxX, base.x)), Math.max(box.minY, Math.min(box.maxY, base.y)), Math.max(box.minZ, Math.min(box.maxZ, base.z)));
 				double d = near.distanceToSqr(base);
+				if (d>=best || com.yourname.radaraddon.compat.taov.TaovAllyIff.isPlayerSideAi(level,oid)) continue;
+				if ((auto&LimbStationRules.AUTO_MOBS)!=0 && enemyAi(level,ownId,oid)) {
+					Vec3 toward=box.getCenter().subtract(base).normalize();
+					Vec3 start=VsPhysics.pointToLocal(other,base,false);
+					Vec3 dir=VsPhysics.directionToLocal(other,toward,false);
+					if (start==null || dir==null || dir.lengthSqr()<1e-6) continue;
+					for(double step=0.25;step<=Math.min(reach,96);step+=0.45) {
+						Vec3 local=start.add(dir.scale(step));
+						BlockPos cell=BlockPos.containing(local);
+						if (!level.isLoaded(cell) || level.getBlockState(cell).isAir()) continue;
+						if (VsPhysics.shipId(VsPhysics.shipAt(level,cell))!=oid) break;
+						c.autoSting(other,local,toward,ownId);
+						taken.add(oid);
+						break;
+					}
+					if (taken.contains(oid)) break;
+					continue;
+				}
 				if (d < best && LimbStationRules.craftTarget(auto, com.yourname.radaraddon.IffRegistry.isFriend(level, ownId, oid), VsPhysics.linearVelocity(other).length())) {
 					Vec3 local = VsPhysics.pointToLocal(other, near, false);
 					if (local != null) {
@@ -203,6 +233,9 @@ public final class LimbStation {
 				long id = VsPhysics.shipId(VsPhysics.shipAt(level, at));
 				if (id < 0 || emptyUntil.getOrDefault(id, -1L) > level.getGameTime()) continue;
 				LimbStationStatePacket snapshot = state(level, at, seat.seatFacing(),p);
+				if (snapshot.tasks.length>0 && server.getTickCount()%LimbStationRules.INTERCEPT_TICKS==0
+						&& settings(id,level.getGameTime())==LimbStationSettings.DEFAULT && seat.tickCount>12)
+					scan(level,at,VsPhysics.shipAt(level,at),id,LimbStationRules.AUTO_MOBS,p);
 				if (snapshot.tasks.length == 0 && snapshot.legs == 0) {
 					if (emptyUntil.size() >= 256) emptyUntil.clear();
 					emptyUntil.put(id, level.getGameTime() + 40);

@@ -39,6 +39,10 @@ public final class CoreHull {
 	public static final double ZMP_PAD = 0.25;
 
 	private boolean launched;
+	// A short assisted stroke starts only on confirmed contact. Apply at COM so
+	// pushing off a single planted foot does not roll the chassis.
+	public double launchForce;
+	private double pushStart=Double.NaN;
 	private final boolean[] landed;
 	private final double[][] landAnchor;
 	/**
@@ -92,6 +96,7 @@ public final class CoreHull {
 		}
 		airTau[0] = airTau[1] = airTau[2] = 0.0;
 		if (t.mode != CoreTargets.PUSH && t.mode != CoreTargets.AIR) {
+			pushStart=Double.NaN;
 			launched = false;
 			launchedPub = false;
 		}
@@ -177,7 +182,21 @@ public final class CoreHull {
 		} else {
 			rightAxis = null;
 		}
-		if (k == 0 || t.mode == CoreTargets.AIR || t.mode == CoreTargets.PUSH && launched) {
+		launchForce=0;
+		if (t.mode==CoreTargets.PUSH) {
+			if (k>0 && !Double.isFinite(pushStart)) pushStart=now;
+			if (!launched && Double.isFinite(pushStart)) {
+				double remaining=t.vTakeoff-s.v[1];
+				if (remaining<=0.12 || now-pushStart>=0.24) {
+					launched=launchedPub=true;
+				} else {
+					launchForce=m*(G+Math.min(100,remaining*50));
+				}
+			}
+			clearLast();
+			return 0;
+		}
+		if (k == 0 || t.mode == CoreTargets.AIR) {
 			clearLast();
 			return 0;
 		}
@@ -186,15 +205,7 @@ public final class CoreHull {
 		}
 		// vertical
 		double ay;
-		if (t.mode == CoreTargets.PUSH) {
-			if (s.v[1] >= t.vTakeoff) {
-				launched = true;
-				launchedPub = true;
-				clearLast();
-				return 0;
-			}
-			ay = (JUMP_PEAK - 1.0) * G;
-		} else {
+		{
 			ay = H_W * H_W * (t.yRef - s.p[1]) - 2.0 * H_Z * H_W * (s.v[1] - t.vT[1]);
 			if (t.mode == CoreTargets.LAND && s.v[1] < 0.0) {
 				double room = Math.max(0.25, s.p[1] - t.yLandMin);

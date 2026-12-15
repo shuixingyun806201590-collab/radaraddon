@@ -438,47 +438,37 @@ public final class HmdSymbology {
                                        float helmetHdg, float acHdg, int color, String needle) {
         int x0 = cx - width / 2;
         int x1 = cx + width / 2;
-        g.fill(x0, y, x1, y + 16, 0x99020406);
-        hLine(g, x0, x1, y + 16, color);
-        line(g, cx, y + 16, cx - 5, y + 8, color);
-        line(g, cx, y + 16, cx + 5, y + 8, color);
-        hLine(g, cx - 5, cx + 5, y + 8, color);
-        float vis = 50f;
-        float pxPerDeg = width / vis;
-        for (int d = -25; d <= 25; d += 5) {
-            float hdg = wrap360(helmetHdg + d);
-            int x = cx + (int) (d * pxPerDeg);
-            if (x < x0 + 2 || x > x1 - 2) continue;
-            boolean ten = Math.round(hdg / 10f) * 10 == Math.round(hdg);
-            int tick = ten ? 8 : 4;
-            vLine(g, x, y + 16 - tick, y + 16, color);
-            if (ten && Math.abs(d) >= 8) {
-                String lab = String.format("%03.0f", (double) Math.round(hdg));
-                text(g, font, lab, x - font.width(lab) / 2, y + 1, withAlpha(color, 0.85f));
+        float step = width / 60f;
+        int first = (int)Math.floor(helmetHdg / 5f) * 5;
+        for (int mark = first - 30; mark <= first + 30; mark += 5) {
+            int x = cx + Math.round((mark - helmetHdg) * step);
+            if (x < x0 || x > x1 || Math.abs(x-cx) < 16) continue;
+            boolean major = mark % 10 == 0;
+            vLine(g, x+1, y+10, y+(major ? 15 : 12), 0x99001219);
+            vLine(g, x, y+9, y+(major ? 14 : 11), color);
+            if (major && Math.abs(x-cx) > 24 && width >= 145) {
+                String label = Integer.toString(Math.floorMod(mark, 360));
+                g.drawString(font, label, x-font.width(label)/2, y, color);
             }
         }
-        String now = String.format("%03.0f", (double) Math.round(wrap360(helmetHdg)));
-        textScaled(g, font, now, cx - (int) (font.width(now) * 1.5f / 2f), y + 18, color, 1.5f);
-        float dAc = wrap180(acHdg - helmetHdg);
-        int acCol = withAlpha(AMBER, 0.95f);
-        if (Math.abs(dAc) <= vis / 2f) {
-            int ax = cx + (int) (dAc * pxPerDeg);
-            vLine(g, ax, y + 17, y + 22, acCol);
-            text(g, font, needle, "AC".equals(needle) ? ax - 6 : ax - font.width(needle) / 2, y + 32, acCol);
-        } else {
-            textCentered(g, font, needle + String.format(" %03.0f", (double) Math.round(wrap360(acHdg))),
-                    cx, y + 32, acCol);
-        }
+        String now = Integer.toString(Math.round(helmetHdg) % 360);
+        g.fill(cx-15, y, cx+15, y+14, 0x99031920);
+        g.fill(cx-5, y+13, cx+5, y+14, color);
+        g.drawString(font, now, cx-font.width(now)/2, y+3, WHITE);
+        float delta = wrap180(acHdg - helmetHdg);
+        int ax = cx + Math.round(Math.max(-30f, Math.min(30f, delta)) * step);
+        if (Math.abs(delta) > 30) needle += " " + Math.round(acHdg)%360;
+        g.drawString(font, needle, ax-font.width(needle)/2, y+16, AMBER);
     }
 
     public static void text(GuiGraphics g, Font font, String s, int x, int y, int color) {
         if (s == null || s.isEmpty()) return;
-        g.drawString(font, s, x, y, color, false);
+        g.drawString(font, s, x, y, color, true);
     }
 
     public static void textCentered(GuiGraphics g, Font font, String s, int cx, int y, int color) {
         if (s == null || s.isEmpty()) return;
-        g.drawString(font, s, cx - font.width(s) / 2, y, color, false);
+        g.drawString(font, s, cx - font.width(s) / 2, y, color, true);
     }
 
     public static void textScaled(GuiGraphics g, Font font, String s, int x, int y, int color, float scale) {

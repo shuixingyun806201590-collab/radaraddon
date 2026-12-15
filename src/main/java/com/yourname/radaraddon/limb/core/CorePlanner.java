@@ -69,7 +69,7 @@ public final class CorePlanner {
 	/** Clipping a landing pose may have (blocks deep). */
 	public static final double CLIP_OK = 0.02;
 	/** Jump: rise of the centre of mass above its stand (blocks, U3 ≥ 10), crouch (share of the stand height), crouch time (s). */
-	public static final double JUMP_RISE = 10.5, CROUCH_SHARE = 0.3, CROUCH_SECS = 0.35;
+	public static final double JUMP_RISE = 15.0, CROUCH_SHARE = 0.3, CROUCH_SECS = 0.21;
 	/** A crouch waits at most this long past {@link #CROUCH_SECS} for the hull to come down to it (s). */
 	public static final double CROUCH_WAIT = 0.6;
 	public static final int JUMP_NONE = 0, JUMP_CROUCH = 1, JUMP_PUSH = 2, JUMP_AIR = 3, JUMP_LAND = 4;
@@ -1253,15 +1253,16 @@ public final class CorePlanner {
 					all &= mode[i] == CoreTargets.FOOT_PLANTED && !pending[i] || mode[i] == CoreTargets.FOOT_LOST;
 				}
 				// A running jump uses current contacts and carries horizontal momentum.
-				if(manual && c.jump && !lying && missing==0 && lgF==null && surfN[1]>0.9
-						&& Math.hypot(s.v[0],s.v[2])>1.5) hopUntil=now+0.32;
-				if(hopUntil>=now && supported(s)>=2 && s.tilt()<22 && !lying && missing==0 && lgF==null && surfN[1]>0.9) {
+				if(c.jump && !lying && missing==0 && lgF==null && surfN[1]>0.86
+						&& (Math.hypot(s.v[0],s.v[2])>0.6 || Math.hypot(c.speed,c.side)>0.5 || s.tilt()>3))
+					hopUntil=now+0.65;
+				if(hopUntil>=now && supported(s)>=1 && s.tilt()<24 && !lying && missing==0 && lgF==null && surfN[1]>0.86) {
 					runningJump=true;
 					jumpWanted=false;
 					hopUntil=-1;
 					jump=JUMP_PUSH;
 					jumpT=now;
-					vTakeoff=Math.sqrt(2*CoreHull.G*Math.min(3.5,0.75*h0));
+					vTakeoff=Math.sqrt(2*CoreHull.G*Math.min(16,11+0.55*h0));
 					for(int j=0;j<n;j++) pending[j]=false;
 					return;
 				}
@@ -1270,7 +1271,7 @@ public final class CorePlanner {
 				for (int i = 0; i < n && jumpWanted; i++) {
 					home &= mode[i] != CoreTargets.FOOT_PLANTED || offNeutral(i, s) <= SETTLE;
 				}
-				if (jumpWanted && all && home && !lying && Math.abs(vCmd) <= JUMP_RUN && Math.hypot(s.v[0], s.v[2]) < 0.3 && s.tilt() < 3.0) {
+				if (jumpWanted && all && home && !lying && Math.abs(vCmd) <= JUMP_RUN && Math.hypot(s.v[0], s.v[2]) < 0.3 && s.tilt() < 10.0) {
 					jumpWanted = false;
 					jump = JUMP_CROUCH;
 					jumpT = now;
@@ -1291,7 +1292,7 @@ public final class CorePlanner {
 			}
 			case JUMP_PUSH -> {
 				crouch = runningJump?0:-crouchDepth;
-				if (hull != null && hull.launched() || s.v[1] >= vTakeoff || now - jumpT > (runningJump?0.25:1.5)) {
+				if (hull != null && hull.launched() || s.v[1] >= vTakeoff || now - jumpT > (runningJump?0.36:0.55)) {
 					jump = JUMP_AIR;
 					jumpT = now;
 					for (int i = 0; i < n; i++) {
