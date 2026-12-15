@@ -98,3 +98,5 @@
 
 - `摩托化 火炮 HE 全服名额 原生炮弹 卸载/维度交接` → [支援生命周期](lessons/motor-artillery-lifetime.md)；源码/台架/API已验，原机待验。
 
+
+- [头盔 HUD C 飞控读数与雷达重叠](lessons/helmet-hud-c.md)
