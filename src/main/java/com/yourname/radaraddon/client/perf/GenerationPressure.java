@@ -14,11 +14,22 @@ public final class GenerationPressure {
     private static List<GarbageCollectorMXBean> collectors;
     private static long last, since, previousGc, relaxAt;
     private static int frames, slow;
+    private static long nextPoll;
+    private static int busyPolls, polls, contention;
+    static int drainContention() {
+        int n = contention;
+        contention = 0;
+        return n;
+    }
     private static boolean unsupported;
 
     private GenerationPressure() {}
 
     static void frame(boolean playing, long now) {
+        frame(playing, now, null);
+    }
+
+    static void frame(boolean playing, long now, java.util.function.BooleanSupplier busyPool) {
         if (OFF || unsupported) return;
         long delta = now - last;
         if (!playing || last == 0 || delta <= 0 || delta > 2_000_000_000L) {
@@ -27,11 +38,18 @@ public final class GenerationPressure {
             previousGc = -1;
             limit = frames = slow = 0;
             expires = relaxAt = 0;
+            nextPoll = now;
+            busyPolls = polls = 0;
             return;
         }
         last = now;
         frames++;
         if (delta >= 33_000_000L) slow++;
+        if (now - nextPoll >= 0) {
+            nextPoll = now + 250_000_000L;
+            polls++;
+            if (busyPool != null && busyPool.getAsBoolean()) busyPolls++;
+        }
         long elapsed = now - since;
         if (elapsed < 1_000_000_000L) return;
         long gc = 0;
@@ -47,17 +65,30 @@ public final class GenerationPressure {
         Runtime vm = Runtime.getRuntime();
         double used = (vm.totalMemory() - vm.freeMemory()) / (double) vm.maxMemory();
         double rate = previousGc < 0 ? 0 : (gc - previousGc) * 1e9 / elapsed;
-        update(now, frames, slow, used, rate);
+        boolean busy = busyPolls >= 2 && busyPolls * 2 >= polls;
+        update(now, frames, slow, used, rate, busy);
+        busyPolls = polls = 0;
         previousGc = gc;
         frames = slow = 0;
         since = now;
     }
 
     static void update(long now, int count, int late, double used, double collectionsPerSecond) {
+        update(now, count, late, used, collectionsPerSecond, false);
+    }
+
+    static void update(long now, int count, int late, double used, double collectionsPerSecond, boolean busy) {
         // Neither a slow GPU alone nor the normal heap sawtooth should throttle generation.
         int wanted = 0;
         if (late >= 3 && late * 5 >= count && used >= 0.78 && collectionsPerSecond >= 3.0)
             wanted = used >= 0.90 && collectionsPerSecond >= 6.0 ? 1 : 2;
+        // Give live terrain priority before the old 20% slow-frame threshold. Never
+        // resize the worker pool in flight, drop work, or stop the last DH group.
+        if (busy && late >= 2 && late * 10 >= count && used >= 0.74 && collectionsPerSecond >= 2.0) {
+            contention++;
+            int shared = collectionsPerSecond >= 4.0 || used >= 0.88 ? 1 : 2;
+            wanted = wanted == 0 ? shared : Math.min(shared, wanted);
+        }
         if (wanted != 0 && (limit == 0 || wanted <= limit)) {
             limit = wanted;
             relaxAt = now + 3_000_000_000L;

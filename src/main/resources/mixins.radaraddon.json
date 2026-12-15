@@ -26,6 +26,7 @@
         "MixinWeatherBiomeNoWait",
         "MixinServerLevelChunkFreeTick",
         "MixinEntityAircDry",
+        "create.MixinTrackTickBudget",
         "create.MixinContraptionEyeFluid",
         "engineersdecor.MixinDecorLadderCheck",
         "MixinServerChunkCacheRiderNoWait",
