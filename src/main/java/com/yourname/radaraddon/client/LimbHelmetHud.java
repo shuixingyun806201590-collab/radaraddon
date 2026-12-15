@@ -30,6 +30,33 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class LimbHelmetHud {
 	private LimbHelmetHud() {}
+    private static long lastFrame, maxFrame, lastReport, worstTick;
+    private static int slowFrames;
+
+    @SubscribeEvent
+    public static void frameTime(net.minecraftforge.event.TickEvent.RenderTickEvent e) {
+        if (!com.yourname.radaraddon.limb.LimbToolTrace.ON || e.phase!=net.minecraftforge.event.TickEvent.Phase.START) return;
+        var level=Minecraft.getInstance().level;
+        var s=LimbStationClient.state();
+        if (level==null || s==null || s.tasks.length==0) {
+            lastFrame=lastReport=maxFrame=slowFrames=0;
+            return;
+        }
+        long now=System.nanoTime();
+        if(lastFrame!=0) {
+            long ns=now-lastFrame;
+            if(ns>=50_000_000) slowFrames++;
+            if(ns>maxFrame) {maxFrame=ns; worstTick=level.getGameTime();}
+            if(now-lastReport>=2_000_000_000L) {
+                int count=0;
+                for(byte task:s.tasks) if(task>=20 && task<=28) count++;
+                com.mojang.logging.LogUtils.getLogger().info("[limb-frame] arms={} over50ms={} worstUs={} worstT={}",
+                        count,slowFrames,maxFrame/1000,worstTick);
+                lastReport=now; maxFrame=slowFrames=0;
+            }
+        } else lastReport=now;
+        lastFrame=now;
+    }
 
 	@SubscribeEvent
 	public static void onCrosshair(RenderGuiOverlayEvent.Pre e) {
@@ -178,7 +205,20 @@ public final class LimbHelmetHud {
 			help=mc.player.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity
 					? hint("wheel",mc.options.keyUse.getTranslatedKeyMessage()) : hint("helmet");
 		}
-		if (LimbDriveClient.suspended(s)) help=hint("suspended");
+		boolean tools=false, claws=false;
+        for(byte task:s.tasks) {
+            if (task>=20 && task<=28) tools=true;
+            else claws=true;
+        }
+        if (tools && ticks==0) {
+            String attack=mc.options.keyAttack.getTranslatedKeyMessage().getString();
+            if (claws) help="按住 ["+attack+"] 光矛  ·  "+help;
+            else {
+                title="按住 ["+attack+"] 光矛   松开保持 3 秒";
+                help="移动时按住 ["+mc.options.keySprint.getTranslatedKeyMessage().getString()+"] 疾跑";
+            }
+        }
+        if (LimbDriveClient.suspended(s)) help=hint("suspended");
 		String state="";
 		if (id>=0) {
 			String status=(flags&ClawGuide.HEAVY)!=0 ? hint("heavy") : (flags&ClawGuide.BLOCKED)!=0 ? hint("blocked")

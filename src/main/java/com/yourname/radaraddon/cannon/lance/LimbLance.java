@@ -4,6 +4,7 @@ import com.yourname.radaraddon.beam.BeamWeather;
 import com.yourname.radaraddon.crane.rig.CranePartEntity;
 import com.yourname.radaraddon.limb.LimbBaseBlockEntity;
 import com.yourname.radaraddon.limb.LimbToolPose;
+import com.yourname.radaraddon.limb.LimbToolInput;
 import com.yourname.radaraddon.limb.LimbTentacleClearance;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
@@ -23,9 +24,12 @@ public final class LimbLance {
     private Vec3 manual, local, goal;
     private LivingEntity mob;
     private Object craft;
-    private long manualEnd, autoEnd;
+    private final LimbToolInput input=new LimbToolInput();
+    private long previewEnd, autoEnd;
+    private Vec3 preview;
+    private boolean previewOnly;
     private boolean starved, manualActive, paused, obstructed, rotating, routeBlocked;
-    private long resumeAt, checkAt;
+    private long checkAt;
     private int traceStatus=-1;
 
     public boolean paused() { return paused; }
@@ -38,8 +42,10 @@ public final class LimbLance {
         mob=null;
         craft=null;
         run=null;
-        manualEnd=autoEnd=0;
-        resumeAt=checkAt=0;
+        input.reset();
+        preview=null;
+        previewOnly=false;
+        previewEnd=autoEnd=checkAt=0;
         starved=manualActive=paused=obstructed=rotating=routeBlocked=false;
     }
 
@@ -58,13 +64,17 @@ public final class LimbLance {
     }
 
     public void manual(ServerLevel level,ServerPlayer player,Vec3 at) {
-        if (manualEnd>level.getGameTime() && !player.getUUID().equals(driver)) return;
+        if (input.down(level.getGameTime()) && !player.getUUID().equals(driver)) return;
         if (at==null && (!player.getUUID().equals(driver) || manual==null)) return;
         driver=player.getUUID();
         manual=at;
         long now=level.getGameTime();
-        manualEnd=at==null ? 0 : now+6;
-        resumeAt=(at==null ? now : manualEnd)+60;
+        if (at==null) input.release(now); else input.press(now);
+    }
+
+    public void preview(ServerLevel level,Vec3 at) {
+        preview=at;
+        previewEnd=level.getGameTime()+6;
     }
 
     public void track(ServerLevel level,LivingEntity entity,Object ship,Vec3 hit) {
@@ -78,15 +88,15 @@ public final class LimbLance {
 
     public void point(ServerLevel level,LimbBaseBlockEntity base) {
         long now=level.getGameTime();
-        if (manual!=null && now<manualEnd) {
+        if (manual!=null && input.down(now)) {
             var player=level.getServer().getPlayerList().getPlayer(driver);
             if (player==null || !player.isAlive() || player.level()!=level || player.isSpectator()) {
-                manualEnd=now;
-                resumeAt=now+60;
+                input.release(now);
             }
         }
-        manualActive=manual!=null && now<manualEnd;
-        paused=!manualActive && now<resumeAt;
+        manualActive=manual!=null && input.down(now);
+        paused=input.hold(now);
+        previewOnly=false;
         goal=null;
         if (!tracking(level)) { mob=null; craft=null; }
         else {
@@ -100,6 +110,10 @@ public final class LimbLance {
         else if (!paused) {
             if (mob!=null && mob.isAlive() && mob.level()==level) goal=mob.getBoundingBox().getCenter();
             else if (craft!=null) goal=VsPhysics.pointToWorld(craft,local,false);
+            if (goal==null && now<previewEnd) {
+                goal=preview;
+                previewOnly=true;
+            }
         }
         if (goal!=null) {
             Object ship=VsPhysics.shipAt(level,base.getBlockPos());
@@ -159,7 +173,7 @@ public final class LimbLance {
         boolean firing=run.core.phase()==LancePhase.FIRING;
         rotating=goal!=null && !LimbToolPose.aligned(dot,range,firing);
         obstructed=now<checkAt || routeBlocked || LimbTentacleClearance.heldLast(base.getBlockPos())>0;
-        boolean trigger=goal!=null && !rotating && !obstructed && (!firing || run.core.fireTicks()<100);
+        boolean trigger=!previewOnly && goal!=null && !rotating && !obstructed && (!firing || run.core.fireTicks()<100);
         com.yourname.radaraddon.vs2.WorldShipRayHit hitTest=null;
         // Reuse the original loaded-world trace, including on the first visible frame.
         if (trigger && run.core.phase()!=LancePhase.COOLING && (firing || run.core.chargeTicks()>=LanceTuning.CHARGE_TICKS-1
@@ -170,9 +184,9 @@ public final class LimbLance {
         }
         if (Boolean.getBoolean("radaraddon.limbTrace") && (status()!=traceStatus || now%10==0)) {
             traceStatus=status();
-            com.mojang.logging.LogUtils.getLogger().info("[limb-tip] t={} base={} source={} status={} dot={} range={} gate={} held={}",
-                    now,base.getBlockPos(),manualActive?"manual":paused?"hold":goal==null?"idle":"auto",
-                    traceStatus,dot,range,trigger,LimbTentacleClearance.heldLast(base.getBlockPos()));
+            com.mojang.logging.LogUtils.getLogger().info("[limb-tip] t={} base={} source={} status={} dot={} errorDeg={} range={} gate={} held={}",
+                    now,base.getBlockPos(),manualActive?"manual":paused?"hold":previewOnly?"view":goal==null?"idle":"auto",
+                    traceStatus,dot,Math.toDegrees(Math.acos(Math.max(-1,Math.min(1,dot)))),range,trigger,LimbTentacleClearance.heldLast(base.getBlockPos()));
         }
         starved=false;
         var power=LanceEnergyAttach.energyOf(base);

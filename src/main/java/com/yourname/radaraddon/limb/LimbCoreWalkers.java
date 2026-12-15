@@ -130,7 +130,8 @@ public final class LimbCoreWalkers {
 					continue;
 				}
 				if (level.getGameTime() - w.cmdTick > LimbDriveLogic.LEASE_TICKS) {
-					w.cmd.brake = w.cmd.dash = w.cmd.manual = w.cmd.low = false;
+					w.cmd.brake = true;
+                    w.cmd.dash = w.cmd.manual = w.cmd.low = false;
 					w.cmd.side = 0;
 					w.cmd.speed = 0.0;   // nobody drives it: it stops and stands
 					w.cmd.turn = 0.0;
@@ -172,7 +173,7 @@ public final class LimbCoreWalkers {
 		CorePlanner plan = w.planner();
 		boolean brake = fresh && (keys & LimbDriveLogic.S) != 0;
 		boolean fwd = !brake && (keys & LimbDriveLogic.W) != 0;
-		w.cmd.brake = brake;
+		w.cmd.brake = brake || !fresh;
 		w.cmd.side=0;
 		w.cmd.low=w.cmd.dash=false;
 		boolean crew=p!=null && p.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity;
@@ -231,8 +232,8 @@ public final class LimbCoreWalkers {
 			}
 		}
 		if (Boolean.getBoolean("radaraddon.limbTrace") && (d.lastTick==now || now%10==0))
-            com.mojang.logging.LogUtils.getLogger().info("[limb-drive] t={} seq={} fresh={} bits={} brake={} forward={} side={} turn={} actual={}",
-                    now,d.seq,fresh,keys,w.cmd.brake,w.cmd.speed,w.cmd.side,w.cmd.turn,speedNow);
+            com.mojang.logging.LogUtils.getLogger().info("[limb-drive] t={} seq={} fresh={} bits={} sprint={} brake={} forward={} side={} turn={} actual={}",
+                    now,d.seq,fresh,keys,sprint,w.cmd.brake,w.cmd.speed,w.cmd.side,w.cmd.turn,speedNow);
         w.cmdTick = now;
         if (p != null && said != null) {
 			p.displayClientMessage(said.startsWith("walk") ? Component.translatable("message.radaraddon.limb_drive." + said,

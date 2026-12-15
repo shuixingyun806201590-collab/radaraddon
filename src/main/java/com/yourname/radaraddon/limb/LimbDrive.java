@@ -171,7 +171,8 @@ public final class LimbDrive {
 		ServerPlayer p = server.getPlayerList().getPlayer(d.driver);
 		boolean seated = p != null && p.level().dimension() == d.dim && d.seat.equals(LimbSeat.authorized(p))
 				&& VsPhysics.shipId(VsPhysics.shipAt(level, d.seat)) == d.ship;
-		boolean fresh = seated && LimbDriveLogic.fresh(now, d.lastTick);
+		boolean fresh = seated && LimbDriveLogic.fresh(now, d.lastTick)
+                && (!(p.getVehicle() instanceof CrewSeatEntity) || now-d.lastTick<9);
 		int keys = fresh ? d.keys : 0;
 		if (legs.isEmpty()) {
 			int forward = ((keys & LimbDriveLogic.W)!=0 ? 1:0) - ((keys & LimbDriveLogic.S)!=0 ? 1:0);

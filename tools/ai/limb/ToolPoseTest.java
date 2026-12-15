@@ -7,6 +7,13 @@ public final class ToolPoseTest {
     private static final LimbTentacleSolid FREE=(x,y,z)->null;
     private static final double[] HIT={0,1,0,.1};
     public static void main(String[] args) {
+        LimbToolInput key=new LimbToolInput();
+        key.press(10); key.release(12);
+        assert !key.down(12) && key.hold(12) && key.hold(71) && !key.hold(72);
+        key.press(52); key.release(55);
+        assert key.hold(72) && key.hold(114) && !key.hold(115);
+        key.press(140); assert key.down(145) && key.hold(146) && !key.hold(206);
+        key.reset(); assert !key.down(1) && !key.hold(1);
         int[][] h=LimbKinematics.lineHinges(new int[]{1,4,9,10});
         LimbKinematics.wrist(h,true);
         assert LimbKinematics.yawLimit(h[0])==LimbKinematics.YAW_MAX;

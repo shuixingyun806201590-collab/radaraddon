@@ -23,7 +23,7 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class LimbDriveClient {
 	/** Ticks between resends of held keys (as the turret seat's 8, TelGunnerClient). */
-	static final int RESEND = 8;
+	static final int RESEND = 4;
 	private static int last, seq, since;
 
 	private LimbDriveClient() {}
@@ -74,8 +74,8 @@ public final class LimbDriveClient {
 		if (keys != last || keys != 0 && since >= RESEND) {
 			LimbDriveNetwork.send(keys, ++seq);
             if (Boolean.getBoolean("radaraddon.limbTrace") && keys!=last)
-                com.mojang.logging.LogUtils.getLogger().info("[limb-input] seq={} bits={} attack={} sprint={} focus={}",
-                    seq, keys, mc.options.keyAttack.isDown(),mc.options.keySprint.isDown(),mc.isWindowActive());
+                com.mojang.logging.LogUtils.getLogger().info("[limb-input] t={} seq={} bits={} attack={} sprint={} focus={}",
+                    mc.level==null?-1:mc.level.getGameTime(), seq, keys, mc.options.keyAttack.isDown(),mc.options.keySprint.isDown(),mc.isWindowActive());
 			last = keys;
 			since = 0;
 		}

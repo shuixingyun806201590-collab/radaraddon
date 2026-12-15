@@ -74,18 +74,19 @@ public final class LimbTentacleClient {
         }
         activeStation=LimbStationClient.station().asLong();
         boolean held=mc.options.keyAttack.isDown();
-        if (!held && !firing || held && firing && mc.player.tickCount%2!=0) return;
+        boolean preview=!held && !firing;
+        if (preview && mc.player.tickCount%3!=0 || held && firing && mc.player.tickCount%2!=0) return;
         Vec3 eye=mc.player.getEyePosition();
         var hit=LimbStationClient.aim();
-        Vec3 point=held && hit!=null ? hit.hit : eye;
-        if (held && (hit==null || hit.aim==LimbTentacleWheel.AIM_NONE)) {
+        Vec3 point=(held || preview) && hit!=null ? hit.hit : eye;
+        if ((held || preview) && (hit==null || hit.aim==LimbTentacleWheel.AIM_NONE)) {
             var camera=mc.gameRenderer.getMainCamera();
             Vec3 dir=Vec3.directionFromRotation(camera.getXRot(),camera.getYRot());
             point=camera.getPosition().add(dir.scale(eye.subtract(camera.getPosition()).dot(dir)+RANGE-1));
         }
         if (point.distanceToSqr(eye)>RANGE*RANGE)
             point=eye.add(point.subtract(eye).normalize().scale(RANGE-0.5));
-        LimbDriveNetwork.CHANNEL.sendToServer(new LimbTentaclePacket(LimbTentacleWheel.GUIDE,held?3:4,
+        LimbDriveNetwork.CHANNEL.sendToServer(new LimbTentaclePacket(LimbTentacleWheel.GUIDE,held?3:preview?5:4,
             point.x,point.y,point.z,LimbStationClient.station().asLong(),-1,-1));
         firing=held;
     }

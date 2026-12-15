@@ -1583,6 +1583,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		// after the entities ticked (both sides): servo, then the kinematics, then every claimed part
 		boolean client = level.isClientSide();
+        long traceStart=lance && LimbToolTrace.ON ? System.nanoTime() : 0;
 		CraneRigFollow f = follow;
 		if (client) {
 			// LIMB-10: the claw toward where the server says, at its own speed (drawn interpolated: LimbClawRender)
@@ -1645,9 +1646,10 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
                 if (!client && lance && i==parts.size()-1) emitter.tick((ServerLevel)level,this,e);
 			}
 		}
-		if (!client) {
-			ServerLevel sl = (ServerLevel) level;
-			if (core) {
+		if (traceStart!=0) LimbToolTrace.record(level.getGameTime(),System.nanoTime()-traceStart,client);
+        if (!client) {
+            ServerLevel sl = (ServerLevel) level;
+            if (core) {
 				dropFoot(sl);   // LIMB-7b: the new core puts the force on the planted feet itself (VsFootInducer)
 			} else {
 				publishFoot(sl, s);

@@ -131,7 +131,7 @@ public final class LimbTentacleClearance {
 			if (k < 0) {
 				break;
 			}
-			if (!level.isClientSide()) {
+			if (!level.isClientSide() && (sweep==null || round==0 && (!HELD.containsKey(base.asLong()) || level.getGameTime()%20==0))) {
 				WHAT.put(base.asLong(), "segment " + k + "/" + m + ": " + why(level, ship, base, pose[k], cells.get(k)));
 			}
 			// one hinge back - the nearest to segment k that clears it (it slides along the block, the rest keep moving)
@@ -195,7 +195,23 @@ public final class LimbTentacleClearance {
 		// LIMB-14c: every joint put back tick after tick - counted (a segment in already is let work its way out after UNSTICK_AFTER)
 		if (sweep!=null) {
             double[][] actual=LimbKinematics.solve(facing2d,hinges,s.values());
-            for(int q=0;q<m;q++) if (dp.of(actual[q],cells.get(q))>0) {
+            if (!level.isClientSide() && m>0 && LimbToolTrace.ON && (level.getGameTime()+base.hashCode())%10==0) {
+                double gap=4;
+                double[] p=actual[m-1], rotation={p[3],p[4],p[5],p[6]};
+                var cache=BOXES.get().at(level);
+                double[] frame=sweep.current;
+                if (frame!=null) for(double[] cell:cells.get(m-1)) {
+                    double[] r=com.yourname.radaraddon.crane.rig.CraneRigMath.rotate(rotation,cell[0],cell[1],cell[2]);
+                    double x=p[0]+.5+r[0],y=p[1]+.5+r[1],z=p[2]+.5+r[2];
+                    double wx=frame[0]+frame[3]*x+frame[4]*y+frame[5]*z;
+                    double wy=frame[1]+frame[6]*x+frame[7]*y+frame[8]*z;
+                    double wz=frame[2]+frame[9]*x+frame[10]*y+frame[11]*z;
+                    for(double d=0;d<gap;d+=.125) if (inBox(level,cache,wx,wy-d,wz)) {gap=d; break;}
+                }
+                com.mojang.logging.LogUtils.getLogger().info("[limb-clearance] t={} base={} gapUpTo4={} steps={} pins={}",
+                        level.getGameTime(),base,frame==null?-1:gap,slices,held);
+            }
+            for(int q=0;q<m;q++) if (was[q]>0 && dp.of(actual[q],cells.get(q))>0) {
                 held=Math.max(1,held);
                 break;
             }
