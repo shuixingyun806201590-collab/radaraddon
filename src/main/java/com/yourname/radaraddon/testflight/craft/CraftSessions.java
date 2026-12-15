@@ -72,7 +72,8 @@ public final class CraftSessions {
     }
     static void changed(net.minecraftforge.event.level.BlockEvent event){
         if(!(event.getLevel() instanceof net.minecraft.server.level.ServerLevel level) || ACTIVE.isEmpty()
-                || !event.getState().getBlock().getClass().getName().startsWith("com.verr1.controlcraft.")
+                || (!(event.getState().getBlock() instanceof com.yourname.radaraddon.rotor.HeliRotorBlock)
+                    && !event.getState().getBlock().getClass().getName().startsWith("com.verr1.controlcraft."))
                 || !VsPhysics.isLiveLevel(level))return;
         long id=VsPhysics.shipId(VsPhysics.shipAt(level,event.getPos()));
         for(var s:ACTIVE.values())if(s.shipId==id && !s.plane.legacy)
@@ -104,8 +105,9 @@ public final class CraftSessions {
             return;
         }
         net.minecraft.world.level.block.entity.BlockEntity bus=null;
-        try {bus=CraftController.find(p,ship);} catch(IllegalStateException unknown){ /* fall back to individual CC ports */ }
-        var plane=new Airframe(p,ship,pos,bus!=null);
+        var rig=RotorRig.find(l,ship);
+        if(rig==null)try {bus=CraftController.find(p,ship);} catch(IllegalStateException unknown){ /* fall back to individual CC ports */ }
+        var plane=new Airframe(p,ship,pos,bus!=null,rig);
         if(!plane.usable())return;
         if(!plane.refresh(l))return;
         Vec3 vel=VsPhysics.linearVelocity(ship);
@@ -119,9 +121,10 @@ public final class CraftSessions {
         s.plane=plane;
         s.previousSpeed=vel.length();
         align(s);
+        if(rig!=null)rig.start(s);
         attach(s);
         sync(p,s);
-        p.displayClientMessage(Component.literal(plane.uncertain?"§e已自动适配 · 请核对机头和舵面  [Home]":"§a飞控已连接 · 滚轮调速  W 抬头  Home 管理"),true);
+        p.displayClientMessage(Component.literal(rig!=null?"§b直升机 · 滚轮升降  WASD 平移  H 悬停  Home 管理":plane.uncertain?"§e已自动适配 · 请核对机头和舵面  [Home]":"§a飞控已连接 · 滚轮调速  W 抬头  Home 管理"),true);
     }
     private static void align(CraftLease s){
         var f=s.plane.orientation(s.ship).transform(new org.joml.Vector3d(0,0,1));
@@ -258,12 +261,15 @@ public final class CraftSessions {
         s.steps+=Math.abs(wheel);
         s.lastPacketTick=tick;s.lastInput=System.nanoTime();s.keys=keys&831;
         if((keys&64)!=0)changeMode(p,s,!s.manual);
-        if((keys&1024)!=0){
-            s.autoThrottle=!s.autoThrottle;
-            if(s.autoThrottle)s.targetSpeed=FlightLaw.clamp(VsPhysics.linearVelocity(s.ship).length(),0,1000);
+        if(s.plane.rig!=null)s.plane.rig.input(s,keys,wheel);
+        else {
+            if((keys&1024)!=0){
+                s.autoThrottle=!s.autoThrottle;
+                if(s.autoThrottle)s.targetSpeed=FlightLaw.clamp(VsPhysics.linearVelocity(s.ship).length(),0,1000);
+            }
+            if(s.autoThrottle)s.targetSpeed=FlightLaw.adjust(s.targetSpeed,wheel,s.plane.step(),1000);
+            else s.throttle=FlightLaw.adjust(s.throttle,wheel,.05,1);
         }
-        if(s.autoThrottle)s.targetSpeed=FlightLaw.adjust(s.targetSpeed,wheel,s.plane.step(),1000);
-        else s.throttle=FlightLaw.adjust(s.throttle,wheel,.05,1);
         if((keys&128)!=0 && !s.manual){
             var rotation=s.plane.orientation(s.ship);
             if(rotation!=null){var forward=rotation.transform(new org.joml.Vector3d(0,0,1));
@@ -272,6 +278,7 @@ public final class CraftSessions {
         }
     }
     private static void changeMode(ServerPlayer p,CraftLease s,boolean manual) {
+        if(s.plane.rig!=null && !manual)s.aimYaw=s.plane.rig.heading();
         s.manual=manual;s.keys=0;s.pitchServo.reset();s.rollServo.reset();s.yawServo.reset();
         var look=Vec3.directionFromRotation((float)s.aimPitch,(float)s.aimYaw);
         s.aimYaw=Math.toDegrees(Math.atan2(-look.x,look.z));
@@ -282,11 +289,18 @@ public final class CraftSessions {
     public static String speed(ServerPlayer p,double speed) {
         CraftLease s=ACTIVE.get(p.getUUID());if(s==null)return "请先执行 /radar_fly craft mouse 或 manual。";
         if(!Double.isFinite(speed)||speed<1||speed>1000)return "目标速度范围为 1–1000 m/s。";
+        if(s.plane.rig!=null)return "直升机请用滚轮控制升降。";
         s.targetSpeed=speed;s.autoThrottle=true;sync(p,s);return null;
     }
-    private static void sync(ServerPlayer p,CraftLease s){CraftNetwork.send(p,new CraftStatePacket(s.token,s.manual?2:1,s.targetSpeed,s.throttle,s.autoThrottle,s.plane.heading.get2DDataValue(),s.plane.live,(float)s.aimYaw,(float)s.aimPitch,s.plane.dirty?s.plane.layout(s.ship):null));}
+    private static void sync(ServerPlayer p,CraftLease s){
+        var info=s.plane.dirty?s.plane.layout(s.ship):null;
+        if(s.plane.rig!=null)info=s.plane.rig.telemetry(info);
+        CraftNetwork.send(p,new CraftStatePacket(s.token,s.manual?2:1,s.targetSpeed,s.throttle,
+            s.autoThrottle,s.plane.heading.get2DDataValue(),s.plane.live,(float)s.aimYaw,(float)s.aimPitch,info));
+    }
     public static String status(ServerPlayer p) {
         CraftLease s=ACTIVE.get(p.getUUID());if(s==null)return "控制学飞行：未接管。";
+        if(s.plane.rig!=null)return String.format(Locale.ROOT,"直升机 · 主旋翼 %d/%d · 总距 %.0f%% · %s",s.plane.live,s.plane.engines,s.throttle*100,s.autoThrottle?s.targetSpeed+" m/s":"手动总距");
         return String.format(Locale.ROOT,"控制学飞行：%s；%s；油门 %.0f%%；原生部件与飞行辅助。",s.manual?"键盘手动":"机头鼠标辅助",s.autoThrottle?String.format(Locale.ROOT,"控速 %.0f m/s",s.targetSpeed):"直接油门",s.throttle*100);
     }
     /** On-demand acceptance telemetry; no per-frame logging in normal play. */
@@ -357,8 +371,9 @@ public final class CraftSessions {
                                 || s.distress.recent(s.origin.getGameTime())))damagedRelease(p,s);
                         else stop(p);
                         p.sendSystemMessage(Component.literal(failure+" 已解除控制学辅助。"));}else{ACTIVE.remove(s.player);release(s);}continue;}
-                VsPhysics.craftAeroLease(s.shipId,true);
+                VsPhysics.craftAeroLease(s.shipId,s.plane.rig==null);
                 boolean altered=s.rebuildAt<=p.serverLevel().getGameTime()
+                    || s.plane.rig!=null && s.plane.rig.rotors.stream().anyMatch(r->r.isRemoved())
                     || s.plane.parts.stream().anyMatch(part->part.be.isRemoved())
                     || current.getTickCount()%10==0 && !s.plane.refresh(p.serverLevel());
                 if(altered){
@@ -369,17 +384,28 @@ public final class CraftSessions {
                         continue;
                     }
                     previous.release();
-                    s.plane=new Airframe(p,s.ship,previous.seat,false);
+                    var rig=RotorRig.find(p.serverLevel(),s.ship);
+                    s.plane=new Airframe(p,s.ship,previous.seat,false,rig);
                     s.rebuildAt=Long.MAX_VALUE;
                     if(!s.plane.usable() || !s.plane.refresh(p.serverLevel())){
                         damagedRelease(p,s);
-                        p.displayClientMessage(Component.literal("飞控已断开 · 请检查动力和舵面后重新入座"),true);
+                        p.displayClientMessage(Component.literal(previous.rig!=null?"主旋翼已脱离 · 飞控断开":"飞控已断开 · 请检查动力和舵面后重新入座"),true);
                         continue;
                     }
-                    if(s.plane.heading!=previous.heading)align(s);
+                    if(s.plane.heading!=previous.heading || (rig==null)!=(previous.rig==null))align(s);
+                    if(rig!=null){
+                        double climb=s.targetSpeed;
+                        rig.start(s);
+                        if(previous.rig!=null)rig.resume(previous.rig,s,climb);
+                        else {s.autoThrottle=true;s.throttle=0;}
+                    }else if(previous.rig!=null){
+                        s.targetSpeed=Math.min(1000,VsPhysics.linearVelocity(s.ship).length());
+                        s.autoThrottle=true;s.throttle=0;
+                    }
                     sync(p,s);
                 }
-                FlightDrive.update(s,now);
+                if(s.plane.rig!=null)s.plane.rig.update(s,now);
+                else FlightDrive.update(s,now);
                 if(s.bus==null)s.lastOutput=now;
                 if(current.getTickCount()%4==0)sync(p,s);
             }catch(Exception|LinkageError ex){RadarAddonMod.LOGGER.warn("[CraftFly] released after control failure",ex);if(p!=null){stop(p);p.displayClientMessage(Component.literal("飞控已断开 · 请检查部件后重新入座"),true);}else{ACTIVE.remove(s.player);release(s);}}

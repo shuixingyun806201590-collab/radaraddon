@@ -78,6 +78,7 @@ public final class CraftFlightHud {
         if(!clipped)paint(g,x,y,SMALL,colour);
         else for(int i=-4;i<=4;i++){int h=4-Math.abs(i);g.fill(x+i,y-h,x+i+1,y-h+1,colour);g.fill(x+i,y+h,x+i+1,y+h+1,colour);}
     }
+    public static boolean rotary(){return CraftClient.state!=null && CraftClient.layout.getBoolean("rotary");}
     private static void telemetry(GuiGraphics g){
         var state=CraftClient.state;
         var mc=Minecraft.getInstance();
@@ -95,7 +96,9 @@ public final class CraftFlightHud {
         int w=g.guiWidth(),cy=g.guiHeight()/2,tone=0xff9bffce,ink=0xffddf6ed,warn=0xffffcd76;
         int bank=(int)Math.round(Math.toDegrees(Math.atan2(side.y,up.y)));
         int count=CraftClient.layout.getInt("engines");
-        if(railWidth>0){
+        if(rotary()){
+            RotorHud.draw(g,font,state,vel,pos,forward,railWidth,railY);
+        } else if(railWidth>0){
             int y=railY, right=w-9-railWidth;
             g.fill(9,y-2,9+railWidth,y+44,0x72031920);
             g.fill(right,y-2,right+railWidth,y+33,0x72031920);

@@ -15,6 +15,7 @@ final class Airframe {
     final BlockPos seat;
     final long id;
     final boolean legacy;
+    final RotorRig rig;
     final CompoundTag cfg;
     final Vec3 centre;
     Direction heading;
@@ -29,6 +30,10 @@ final class Airframe {
             && VsPhysics.shipId(VsPhysics.shipAt(l,pos))==id;
     }
     Airframe(ServerPlayer p,Object ship,BlockPos pos,boolean legacy) throws Exception {
+        this(p,ship,pos,legacy,null);
+    }
+    Airframe(ServerPlayer p,Object ship,BlockPos pos,boolean legacy,RotorRig rig) throws Exception {
+        this.rig=rig;
         seat=pos; this.legacy=legacy;
         id=VsPhysics.shipId(ship);
         var l=p.serverLevel();
@@ -37,6 +42,11 @@ final class Airframe {
         var centreOfMass=VsPhysics.centerOfMassInShip(ship);
         centre=centreOfMass!=null?centreOfMass:bounds!=null?bounds.getCenter():Vec3.atCenterOf(pos);
         Direction seated=isSeat(l,pos,id)?l.getBlockState(pos).getValue(SeatblockBlock.FACING):Direction.SOUTH;
+        if(rig!=null){
+            detected=seated;
+            configure();
+            return;
+        }
         Vec3 jets=Vec3.ZERO;
         boolean lua=false;
         for(long key:VsPhysics.activeChunks(ship)){
@@ -87,15 +97,17 @@ final class Airframe {
             }
         }
         aid=cfg.contains("aid")?FlightLaw.clamp(cfg.getInt("aid")*.25,0,1):.75;
+        if(rig!=null)engines=rig.mains;
         dirty=true;
     }
-    boolean usable(){return legacy || engines>0 && surfaces>=2 && span>=.5;}
+    boolean usable(){return rig!=null || legacy || engines>0 && surfaces>=2 && span>=.5;}
     Quaterniond orientation(Object ship){
         var r=VsPhysics.testFlightRotation(ship);
         if(r==null)throw new IllegalStateException("飞机姿态不可用");
         return new Quaterniond(r).rotateY(Math.atan2(forward.x,forward.z));
     }
     boolean refresh(ServerLevel l) {
+        if(rig!=null)return rig.refresh(this,l);
         int online=0;
         for(var part:parts){
             if(part.be.isRemoved() || !l.hasChunkAt(part.be.getBlockPos()) ||
@@ -108,6 +120,7 @@ final class Airframe {
         return true;
     }
     void release(){
+        if(rig!=null)rig.release();
         if(!legacy)for(var part:parts)try{part.clear();}
         catch(ReflectiveOperationException e){com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Flight port release",e);}
     }
@@ -130,7 +143,8 @@ final class Airframe {
             data[i++]=part.kind;data[i++]=part.role;
             data[i++]=(part.reverse?1:0)|(part.available()?2:0)|(part.horizontal.lengthSqr()>.1?4:0);
         }
-        info.putIntArray("parts",data);
+        info.putIntArray("parts",rig==null?data:rig.layout(seat));
+        info.putBoolean("rotary",rig!=null);
         dirty=false;
         return info;
     }
