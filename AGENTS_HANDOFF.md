@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex [DH 临时地形验证](docs/ai/tasks/2026-12-15-dh-column.md) radar-motion，DH 2.4.5-b 直供列、候选排序、撤回三轮 GPU 台架通过，仅工具，未接入游戏。
 - Codex 触手举升与悬吊，limb、LimbDriveClient、LimbHelmetHud、语言，limb_drive=15。
 - Codex [客户端更新](docs/ai/tasks/2026-12-15-client-tick.md) 9a789a52f314 已覆盖海猴 B2727C43，含 1dde1a595 和 VS 诊断，待同路线实测。
 - Codex [触手直控第二阶段](docs/ai/tasks/2026-12-15-claw-guide.md) 海猴 9a789a52f314 / B2727C43 已含触手直控，limb_drive=14，实机待验。
