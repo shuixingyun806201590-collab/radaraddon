@@ -14,6 +14,7 @@ import java.util.function.Predicate;
 final class RegionTransit {
     private final MarchWindow window=new MarchWindow();
     private final Map<String,MarchPath> paths=new HashMap<>();
+    private final Map<String,RegionGoal> direct=new HashMap<>();
     private final Map<String,Boarding> rides=new HashMap<>();
     private final Set<String> used=new HashSet<>();
     private GroundRoadGraph roads;
@@ -24,6 +25,7 @@ final class RegionTransit {
     void finish(ServerLevel l) {
         window.finish(l);
         paths.keySet().retainAll(used);
+        direct.keySet().retainAll(used);
         rides.entrySet().removeIf(e->{
             if(used.contains(e.getKey()))return false;
             e.getValue().cancel();return true;
@@ -109,11 +111,17 @@ final class RegionTransit {
                     paths.remove(key);status=stop;continue;
                 }
             }
-            if(d>56 || !local){
+            if(!MarchPath.directApproach(d,local,t.goal.equals(direct.get(key)))){
+                direct.remove(key);
                 Assignment a=leg(l,key,p.x(),p.z(),t.goal);
                 t.active.put(key,a);if(status==null)status=a.state();
-            }else if(d>12){
-                window.request(l,p.x(),p.z());window.request(l,t.goal.x(),t.goal.z());
+            }else{
+                direct.put(key,t.goal);
+                used.add(key);
+                paths.remove(key);
+                if(d>12){
+                    window.request(l,p.x(),p.z());window.request(l,t.goal.x(),t.goal.z());
+                }
             }
         }
         for(var e:squads.entrySet()){
