@@ -1,3 +1,4 @@
+import com.yourname.radaraddon.dhground.client.AirTest;
 import com.yourname.radaraddon.dhground.DhGroundObjectChunk;
 import com.seibel.distanthorizons.core.file.fullDatafile.V2.FullDataSourceProviderV2;
 import com.seibel.distanthorizons.core.dataObjects.fullData.sources.FullDataSourceV2;
@@ -47,6 +48,7 @@ public class Probe {
     static <T> T stub(Class<T> type) {
         return type.cast(Proxy.newProxyInstance(Probe.class.getClassLoader(),new Class[]{type},(o,m,a)->{
             switch(m.getName()) {
+                case "getWrappedMcObject":return world;
                 case "getDelayedSetupComplete":return true;
                 case "getWrappedClientLevel":case "getLevelWrapper":case "getClientLevelWrapper":return world;
                 case "getPlayerBlockPos":return new DhBlockPos(0,90,0);
@@ -404,6 +406,34 @@ public class Probe {
         int baseline=draw(s);
         assert baseline==0x3080ff;
         var blueBuffer=s.bufferContainer;
+        if(Boolean.getBoolean("air.production")){
+            AirTest.tick(world);
+            for(int x=16;x<=19;x++)for(int z=0;z<4;z++)if(x!=16 || z!=0)AirTest.chunk(x,z);
+            capture="partial";
+            assert s.uploadRenderDataToGpuAsync();
+            await(s,blueBuffer);
+            assert draw(s)==0xff3030;
+            Object partial=s.bufferContainer;
+            AirTest.chunk(16,0);
+            capture="temporary";
+            assert s.uploadRenderDataToGpuAsync();
+            await(s,partial);
+            assert draw(s)==0xff3030;
+            AirTest.check();
+            var behind=new LodRenderSection(key(-4),tree,client,db,new AtomicInteger());
+            AirTest.order(world,tree,s,behind);
+            behind.close();
+            Object supplied=s.bufferContainer;
+            AirTest.tick(new Object());
+            capture="restored";
+            assert s.uploadRenderDataToGpuAsync();
+            await(s,supplied);
+            assert draw(s)==baseline;
+            assert before.equals(digest());
+            s.close();
+            System.out.println("PASS woven production mixins, partial, full, world switch, DB unchanged");
+            return;
+        }
         prepare(pos,0xffff3030);
         inputs.clear();
         assert s.uploadRenderDataToGpuAsync();

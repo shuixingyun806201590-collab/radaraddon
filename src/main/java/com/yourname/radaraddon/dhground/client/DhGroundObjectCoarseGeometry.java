@@ -99,6 +99,11 @@ final class DhGroundObjectCoarseGeometry {
     }
     private void face(int face, int plane, int u, int v0, int v1, DhGroundObjectCoarseColumn c, int span) {
         int rgb = DhGroundObjectMaterials.color(materials, c.materials[span], face, c.colors[span], c.tints[span]);
-        batch.face(face, plane, u, v0, v1, rgb, c.kinds[span], Byte.toUnsignedInt(c.lights[span * 6 + face]), 15);
+        int light = Byte.toUnsignedInt(c.lights[span * 6 + face]);
+        // Median sampling can expose a formerly buried face. Borrow sky only on an open surface.
+        if (face != DhGroundObjectChunk.UP && face != DhGroundObjectChunk.DOWN && (light & 240) == 0
+                && span == c.size() - 1 && v1 == c.tops[span])
+            light |= c.lights[span * 6 + DhGroundObjectChunk.UP] & 240;
+        batch.face(face, plane, u, v0, v1, rgb, c.kinds[span], light, 15);
     }
 }
