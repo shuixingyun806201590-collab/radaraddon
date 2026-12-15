@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as out:
         if side: assert x>(2 if name=="dash" else 9)
         if speed>0: assert z>10
         if speed<0: assert z < -10
-        if name in ("hop","fastHop"): assert float(row[11])>1
+        if name in ("hop","fastHop"): assert 10<float(row[11])<20
         if name=="spin": assert float(row[-1])>50
         if name=="turn": assert float(row[-1])>8
 

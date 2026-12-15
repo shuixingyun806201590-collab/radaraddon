@@ -163,6 +163,91 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	@Nullable
 	private CraneRigFollow follow;
 	private final Map<UUID, WeakReference<CranePartEntity>> bound = new HashMap<>();
+	// Disk-only segment geometry. VMod's entity capture box can omit extended parts.
+	private final Map<UUID, CompoundTag> recovery = new HashMap<>();
+	private final Map<UUID, Integer> missingTicks = new HashMap<>();
+	private final java.util.Set<UUID> snapNext = new java.util.HashSet<>();
+	private final Map<UUID, UUID> copiedIds = new HashMap<>();
+	private static final String SEGMENT="LimbSegmentV1", ORIGIN="LimbOriginV1";
+
+	private BlockPos restAnchor(int row) {
+		int[] d=LimbKinematics.anchorCell(facing().get2DDataValue(),hinges[row]);
+		return worldPosition.offset(d[0],d[1],d[2]);
+	}
+
+	private CranePartEntity current(UUID id) {
+		var ref=bound.get(id);
+		var part=ref==null?null:ref.get();
+		return part!=null && part.isAlive() && part.level()==level && worldPosition.equals(part.owner()) ? part:null;
+	}
+
+	public boolean adoptCopy(CranePartEntity part, UUID original) {
+		UUID id=copiedIds.get(original);
+		if (id==null || !(level instanceof ServerLevel) || part.level()!=level || !worldPosition.equals(part.owner())) return false;
+		int i=parts.indexOf(id);
+		if (i<0 || part.getContraption()==null || !restAnchor(i).equals(part.getContraption().anchor)) return false;
+		if (current(id)!=null) {
+			part.discard();
+			return true;
+		}
+		parts.set(i,part.getUUID());
+		copiedIds.put(original,part.getUUID());
+		recovery.remove(id);
+		missingTicks.remove(id);
+		setChanged();
+		sendData();
+		return bindPart(part);
+	}
+
+	private void saveSegment(CompoundTag row,int i) {
+		if (i<out.length && out[i] || !damage.usable()) return;
+		UUID id=parts.get(i);
+		CranePartEntity part=current(id);
+		if (part==null && level instanceof ServerLevel sl && sl.getEntity(id) instanceof CranePartEntity found
+				&& found.isAlive() && worldPosition.equals(found.owner())) part=found;
+		CompoundTag data=recovery.get(id);
+		if (part!=null && part.getContraption()!=null && !part.getContraption().getBlocks().isEmpty()) {
+			data=part.getContraption().writeNBT(false);
+			data.putLong("LimbLastCell",part.blockPosition().subtract(worldPosition).asLong());
+		}
+		if (data!=null) row.put(SEGMENT,data.copy());
+	}
+
+	private void recover(ServerLevel sl,int i,double[] pose) {
+		UUID id=parts.get(i);
+		var saved=recovery.get(id);
+		if (saved==null || !damage.usable() || i<out.length && out[i]) return;
+		BlockPos rest=restAnchor(i);
+		BlockPos prior=worldPosition.offset(BlockPos.of(saved.getLong("LimbLastCell")));
+		BlockPos now=LimbPartChunks.anchor(worldPosition,pose);
+		if (!LimbPartChunks.entitiesLoaded(sl,prior)) {
+			if (prior.closerThan(worldPosition,512))
+				sl.getChunkSource().addRegionTicket(LimbPartChunks.TICKET,new net.minecraft.world.level.ChunkPos(prior),0,worldPosition);
+			return;
+		}
+		if (!LimbPartChunks.entitiesLoaded(sl,rest) || !LimbPartChunks.entitiesLoaded(sl,now)
+				|| missingTicks.merge(id,REBIND_TICKS,Integer::sum)<60 || sl.getEntity(id)!=null) return;
+		var data=saved.copy();
+		data.remove("LimbLastCell");
+		data.put("Anchor",net.minecraft.nbt.NbtUtils.writeBlockPos(rest));
+		var c=new com.yourname.radaraddon.crane.rig.CranePartContraption();
+		try {
+			c.readNBT(sl,data,false);
+			if (c.getBlocks().isEmpty()) throw new IllegalStateException("empty segment");
+		} catch (RuntimeException ex) {
+			LOG.warn("[limb-load] invalid segment base={} row={}",worldPosition,i,ex);
+			recovery.remove(id);
+			return;
+		}
+		var part=CranePartEntity.create(sl,c,Vec3.atLowerCornerOf(worldPosition).add(pose[0],pose[1],pose[2]));
+		part.setUUID(id);
+		part.setOwner(worldPosition);
+		part.snapPose(part.position(),new double[]{pose[3],pose[4],pose[5],pose[6]});
+		if (sl.addFreshEntity(part)) {
+			bindPart(part);
+			LOG.info("[limb-load] restored base={} row={} blocks={}",worldPosition,i,c.getBlocks().size());
+		} else missingTicks.put(id,0);
+	}
 	private boolean toggleNextTick;
 	@Nullable
 	private UUID toggleBy;
@@ -622,10 +707,16 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 
 	@Override
 	public boolean bindPart(CranePartEntity part) {
-		if (!assembled || !parts.contains(part.getUUID())) {
-			return false;
+		if (!assembled || part.level()!=level || !worldPosition.equals(part.owner())) return false;
+		UUID id=part.getUUID();
+		if (!parts.contains(id)) return false;
+		part.markLimb();
+		if (current(id)!=part) {
+			bound.put(id,new WeakReference<>(part));
+			snapNext.add(id);
+			missingTicks.remove(id);
+			recovery.remove(id);
 		}
-		bound.put(part.getUUID(), new WeakReference<>(part));
 		return true;
 	}
 
@@ -724,6 +815,10 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	}
 
 	private void clearTable() {
+		recovery.clear();
+		missingTicks.clear();
+		copiedIds.clear();
+		snapNext.clear();
 		out = new boolean[0];
 		glue.clear();
 		parts.clear();
@@ -1527,9 +1622,16 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			CranePartEntity e = ref == null ? null : ref.get();
 			if (e != null && e.isAlive()) {
 				double[] p = pose[i];
-				e.beforePose();
-				e.setPose(new Vec3(worldPosition.getX() + p[0], worldPosition.getY() + p[1], worldPosition.getZ() + p[2]),
-						new double[] {p[3], p[4], p[5], p[6]});
+				if (!worldPosition.equals(e.owner()) || e.level()!=level) continue;
+				Vec3 at=Vec3.atLowerCornerOf(worldPosition).add(p[0],p[1],p[2]);
+				double[] rotation={p[3],p[4],p[5],p[6]};
+				if (snapNext.remove(parts.get(i))) {
+					e.snapPose(at,rotation);
+					e.setOldPosAndRot();
+				} else {
+					e.beforePose();
+					e.setPose(at,rotation);
+				}
 			}
 		}
 		if (!client) {
@@ -1580,7 +1682,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			UUID id = parts.get(i);
 			WeakReference<CranePartEntity> ref = bound.get(id);
 			CranePartEntity have = ref == null ? null : ref.get();
-			if (have != null && have.isAlive()) {
+			if (have != null && have.isAlive() && have.level()==level && worldPosition.equals(have.owner())) {
 				continue;
 			}
 			CranePartEntity found = null;
@@ -1598,8 +1700,11 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 					break;
 				}
 			}
-			if (found != null) {
-				bound.put(id, new WeakReference<>(found));
+			if (found!=null && worldPosition.equals(found.owner())) bindPart(found);
+			else if (level instanceof ServerLevel sl && !(i<out.length && out[i]) && damage.usable()) {
+				if (recovery.containsKey(id)) recover(sl,i,pose[i]);
+				else if (missingTicks.merge(id,REBIND_TICKS,Integer::sum)==60)
+					LOG.warn("[limb-load] no saved geometry base={} row={} uuid={} foundOwner={}",worldPosition,i,id,found==null?null:found.owner());
 			}
 		}
 	}
@@ -1613,10 +1718,12 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			compound.putLong(NBT_TIME, level.getGameTime());
 		}
 		compound.putBoolean(NBT_ASSEMBLED, assembled);
+		if (!clientPacket && assembled) compound.putLong(ORIGIN,worldPosition.asLong());
 		ListTag rows = new ListTag();
 		for (int i = 0; i < parts.size() && i < hinges.length; i++) {
 			CompoundTag t = new CompoundTag();
 			t.putUUID("Id", parts.get(i));
+			if (!clientPacket && level instanceof ServerLevel) saveSegment(t,i);
 			t.putInt("K", hinges[i][0]);
 			t.putInt("A", hinges[i][1]);
 			t.putInt("B", hinges[i][2]);
@@ -1761,6 +1868,14 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	protected void read(CompoundTag compound, boolean clientPacket) {
 		super.read(compound, clientPacket);
 		List<UUID> before = new ArrayList<>(parts);
+		boolean copied=!clientPacket && compound.contains(ORIGIN,Tag.TAG_LONG) && compound.getLong(ORIGIN)!=worldPosition.asLong();
+		if (!clientPacket) {
+			recovery.clear();
+			missingTicks.clear();
+			copiedIds.clear();
+			snapNext.clear();
+			bound.clear();
+		}
 		parts.clear();
 		ListTag rows = compound.contains(NBT_PARTS, Tag.TAG_LIST) ? compound.getList(NBT_PARTS, Tag.TAG_COMPOUND) : new ListTag();
 		List<int[]> hs = new ArrayList<>();
@@ -1768,7 +1883,11 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			CompoundTag t = rows.getCompound(i);
 			int size = t.contains("N", Tag.TAG_INT) ? t.getInt("N") : 1;
 			if (t.hasUUID("Id") && t.getInt("K") > 0 && LimbHingeShape.isSize(size)) {
-				parts.add(t.getUUID("Id"));
+				UUID old=t.getUUID("Id");
+				UUID id=copied ? UUID.randomUUID():old;
+				parts.add(id);
+				if (copied) copiedIds.put(old,id);
+				if (!clientPacket && t.contains(SEGMENT,Tag.TAG_COMPOUND)) recovery.put(id,t.getCompound(SEGMENT).copy());
 				hs.add(new int[] {t.getInt("K"), t.getInt("A"), t.getInt("B"), size, t.getInt("W")});
 			}
 		}
