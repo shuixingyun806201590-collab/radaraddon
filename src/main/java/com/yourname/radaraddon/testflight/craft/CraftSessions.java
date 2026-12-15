@@ -82,7 +82,7 @@ public final class CraftSessions {
     }
     private static void seat(ServerPlayer p,net.minecraft.core.BlockPos pos) throws Exception {
         if(p==null || !(p.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity)
-                || !CraftNetwork.CHANNEL.isRemotePresent(p.connection.connection))return;
+                || !CraftNetwork.canReceive(p))return;
         var l=p.serverLevel();
         long id=VsPhysics.shipId(VsPhysics.seatedShip(p));
         if(id<=0 || !Airframe.isSeat(l,pos,id))return;
@@ -185,7 +185,7 @@ public final class CraftSessions {
     public static String enable(ServerPlayer p,boolean manual,double speed) {
         if(p==null || !p.hasPermissions(2) || !p.isAlive() || p.isSpectator() || p.getVehicle()==null)return "请先以管理员身份坐上飞机座椅。";
         if(!Double.isFinite(speed) || speed<1 || speed>1000)return "目标速度范围为 1–1000 m/s。";
-        if(!CraftNetwork.CHANNEL.isRemotePresent(p.connection.connection))return "客户端未安装控制学飞行输入适配版本。";
+        if(!CraftNetwork.canReceive(p))return "客户端未安装控制学飞行输入适配版本。";
         if(server!=p.getServer()){shutdown();server=p.getServer();}
         Object ship=VsPhysics.seatedShip(p);long id=VsPhysics.shipId(ship);
         if(id<=0 || ship==null || !VsPhysics.isShipInDimension(p.level(),ship))return "没有找到座椅所属的 VS 飞机。";
