@@ -319,8 +319,8 @@ public class R6Probe {
   // ---------------- AirSupportOps: four types, pay, limits
   fresh();
   // GA-8 (user 11-05 "主要是为了接入那个支援电台的支援ai飞机使用"): jh17-cbu appended as the fifth; the four old indices unchanged
-  ck(AirSupportCatalog.BLUEPRINTS.equals(List.of("jh17", "noxes-FOX2", "noxes-jdam", "rseji-AGM", "jh17-cbu")) && AirSupportCatalog.DRIVERS.equals(List.of(0, 1, 0, 2, 0)),
-     "catalog = the four aircraft the user listed + jh17-cbu (GA-8, appended), each on its driver");
+  ck(AirSupportCatalog.BLUEPRINTS.equals(List.of("jh17", "noxes-FOX2", "noxes-jdam", "rseji-AGM", "jh17-cbu", "ch53-lift")) && AirSupportCatalog.DRIVERS.equals(List.of(0, 1, 0, 2, 0, 2)),
+     "catalog = the four aircraft the user listed + jh17-cbu + ch53-lift (appended), each on its driver");
   ServerPlayer al = new ServerPlayer("al", W, 0, 64, 0); al.inv.cheques = 100;
   ServerPlayer bo = new ServerPlayer("bo", W, 0, 64, 0); bo.inv.cheques = 100;
   ServerPlayer cy = new ServerPlayer("cy", W, 0, 64, 0); cy.inv.cheques = 100;
@@ -339,8 +339,8 @@ public class R6Probe {
   AirSupportOps.summonAs(cy, 5555, 0, new Vec3(0, 64, 0), true); AirSupportOps.summonAs(dd, 6666, 2, new Vec3(0, 64, 0), true);
   ck(AirSupportOps.ownedBy(cy.getUUID()).driver == 0 && AirSupportOps.ownedBy(dd.getUUID()).driver == 0 && AirSupportSpawn.keys.get(3).equals("default:noxes-jdam"),
      "jh17 and noxes-jdam go to the ground-attack AI");
-  ck(AirSupportOps.summonAs(cy, 5555, 5, new Vec3(0, 64, 0), true).contains("没有这种") || AirSupportOps.summonAs(new ServerPlayer("ee", W, 0, 64, 0), 7777, 5, new Vec3(0, 64, 0), true).contains("没有这种"),
-     "no sixth type (index 5 refused)");
+  ck(AirSupportOps.summonAs(cy, 5555, 6, new Vec3(0, 64, 0), true).contains("没有这种") || AirSupportOps.summonAs(new ServerPlayer("ee", W, 0, 64, 0), 7777, 6, new Vec3(0, 64, 0), true).contains("没有这种"),
+     "no seventh type (index 6 refused)");
   AirSupportSpawn.fail = "TAOV AI 池没有空位";
   ServerPlayer ff = new ServerPlayer("ff", W, 0, 64, 0); ff.inv.cheques = 30;
   ck(AirSupportOps.summonAs(ff, 8888, 0, new Vec3(0, 64, 0), true).contains("没能起飞") && ff.inv.cheques == 30, "spawn failure refunds at once");

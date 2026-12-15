@@ -23,7 +23,7 @@ public final class SupportDrivers {
 	public static String support(ServerLevel l, int driver, long sid, String blueprint, Vec3 anchor) {
 		return switch (driver) {
 			case GaSupport.TAC -> TacDriver.support(l, sid, anchor);
-			case GaSupport.HELI -> HeliDriver.support(l, sid, HeliRoster.kind(blueprint), anchor);
+			case GaSupport.HELI -> HeliDriver.support(l, sid, "ch53-lift".equals(blueprint)?HeliPilot.LIFT:HeliRoster.kind(blueprint), anchor);
 			default -> GaDriver.support(l, sid, GaRoster.loadout(blueprint), anchor);
 		};
 	}

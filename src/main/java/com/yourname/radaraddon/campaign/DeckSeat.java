@@ -17,7 +17,12 @@ public final class DeckSeat extends Entity {
     private long ship,until;
     private DeckSpot spot;
     private Vec3 ground;
-    private boolean exiting;
+    private boolean exiting,cabin;
+    static DeckSeat boardCabin(ServerLevel l,long ship,DeckSpot spot,FriendlySoldier s,Vec3 ground){
+        DeckSeat seat=mount(l,ship,spot,s,ground);
+        if(seat!=null)seat.cabin=true;
+        return seat;
+    }
     private int previous;
     private long exitAttempt;
     public DeckSeat(EntityType<? extends DeckSeat> type,Level l){
@@ -60,13 +65,17 @@ public final class DeckSeat extends Entity {
         if(!CampaignIntel.inWorld(top) || top.distanceToSqr(position())>144){
             Vec3 safe=DeckSpot.ground(l,position(),new Vec3(1,0,0),s,true);
             if(safe!=null)leave(s,safe);
-            else if(tickCount>60)leave(s,position());
+            else if(cabin){
+                Vec3 down=position().add(0,-.25,0);
+                if(l.noCollision(s,DeckSpot.space(down)) && down.y>l.getMinBuildHeight()+1)setPos(down);
+                else if(tickCount>60)leave(s,position());
+            }else if(tickCount>60)leave(s,position());
             return;
         }
         Vec3 out=spot.normal(body);
-        if(!exiting && l.getGameTime()>=exitAttempt && (l.getGameTime()>until || tickCount%10==0 && !validRoof(l,body))){
+        if(!exiting && l.getGameTime()>=exitAttempt && (l.getGameTime()>until || !cabin && tickCount%10==0 && !validRoof(l,body))){
             exitAttempt=l.getGameTime()+10;
-            Vec3 at=DeckSpot.ground(l,top,out,s,true);
+            Vec3 at=cabin?AirLift.step(l,top,out,s,true):DeckSpot.ground(l,top,out,s,true);
             if(at!=null){ground=at;exiting=true;}
         }
         // A direct manual order can move the vehicle while the passenger is stepping down.
@@ -80,7 +89,7 @@ public final class DeckSeat extends Entity {
             if(ground.equals(check) && l.noCollision(s,DeckSpot.space(ground)) && l.getEntities(s,DeckSpot.space(ground),e->e instanceof LivingEntity).isEmpty()){
                 leave(s,ground);return;
             }
-            Vec3 free=DeckSpot.ground(l,top,out,s,true);
+            Vec3 free=cabin?AirLift.step(l,top,out,s,true):DeckSpot.ground(l,top,out,s,true);
             if(free!=null)ground=free;
             return;
         }
@@ -104,10 +113,12 @@ public final class DeckSeat extends Entity {
     }
     @Override protected void addAdditionalSaveData(CompoundTag tag){
         tag.putLong("Vehicle",ship);
+        if(cabin)tag.putBoolean("Cabin",true);
         if(spot!=null){tag.putLong("Deck",spot.base().asLong());tag.putInt("Side",spot.outward().get3DDataValue());}
     }
     @Override protected void readAdditionalSaveData(CompoundTag tag){
         ship=tag.getLong("Vehicle");
+        cabin=tag.getBoolean("Cabin");
         spot=new DeckSpot(BlockPos.of(tag.getLong("Deck")),Direction.from3DDataValue(tag.getInt("Side")));
         entityData.set(FRAME,MarchPath.CLIMB);release();
     }

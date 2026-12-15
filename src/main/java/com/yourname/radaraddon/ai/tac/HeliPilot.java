@@ -53,6 +53,26 @@ public final class HeliPilot {
 	long shotsAgm, shotsAam, rockets, gunRounds, flares;
 	/** PL-014 R6: set only for a player-summoned friendly helicopter (HeliDriver.support); null for every other pilot. */
 	GaSupport support;
+	static final int LIFT=53;
+	private HeliOrder order;
+	private HeliFlight flight=new HeliFlight();
+	private TacV traffic=TacV.ZERO;
+	private boolean guiding;
+	public boolean transport(){return kind==LIFT;}
+	public TacV waypoint(){return guiding?flight.waypoint():null;}
+	public int eta(){
+		return guiding && !flight.route.blocked && !flight.arrived && flight.remaining>=15 ?
+			(int)Math.ceil(flight.remaining/(transport()?24:29)+5):0;
+	}
+	public boolean settled(long id){return guiding && order!=null && order.id()==id && flight.arrived;}
+	public String navigation(){return guiding?flight.phase+" "+Math.round(flight.remaining)+"m":"";}
+	public void assign(HeliOrder next){order=next;}
+	public boolean carrying;
+	public void occupied(boolean aboard){
+		carrying=aboard;
+		if(support!=null)support.passengers=aboard;
+	}
+
 
 	HeliPilot(long shipId, int kind) {
 		this.shipId = shipId;
@@ -77,6 +97,7 @@ public final class HeliPilot {
 			Vec3 v = VsPhysics.pointVelocity(ship, wp);
 			Vector3d n = rotation(ship).transform(new Vector3d(0, 0, 1));
 			body = new HeliBody(TacSense.v(wp), TacSense.v(v), Math.atan2(n.x, n.z), Math.asin(Math.max(-1, Math.min(1, n.y))));
+			flight=new HeliFlight();
 			if (ticks > 1) note(l, "船体被移动，重新同步");
 		}
 		if (!posed || ticks % 20 == 0) {
@@ -87,12 +108,18 @@ public final class HeliPilot {
 		TaovAirFlightBridge.tickHoverYaw(l, ship, TaovPilotOwner.PROGRAM, 0.0); // TAOV muted, our lease kept
 		if (ticks % 5 == 1) AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship)); // physics terrain ahead (AiFarKeep.terrain)
 		Vec3 own = vec(body.pos);
+		if(order!=null && order.until()<now)order=null;
+		boolean assigned=order!=null && (support==null || support.canStrike());
+		if(transport() || assigned){
+			seen=List.of();air=null;target=null;
+		} else {
 		if (ticks % SCAN_EVERY == 1) {
 			seen = com.yourname.radaraddon.campaign.CampaignAiPilots.flies(shipId) ? HeliSense.campaign(l, shipId, own)
 					: support != null ? GaSupport.scan(l, ship, shipId, own, support) : GaSense.scan(l, ship, shipId, own);
 			air = kind == HeliPlanner.KIND_AA ? HeliSense.air(l, ship, shipId, own) : null;
 		} else if (air != null) air = GaSense.now(l, air, own);
 		pick(l, own);
+		}
 		if (target == null) los = true;
 		else if (ticks % LOS_EVERY == 0) los = GaSense.clear(l, own, target.pos);
 		if (kind == HeliPlanner.KIND_AA && aam == 0) {
@@ -106,11 +133,27 @@ public final class HeliPilot {
 		HeliPicture p = picture(l, ship, t);
 		HeliMode was = memory.mode;
 		HeliCommand c = HeliPlanner.plan(p, memory);
-        aimGun(ship, c);
-		aimRockets(l, ship, c);
+		HeliOrder leg=assigned?order:null;
+		if(support!=null && (support.returning() || transport()) && leg==null)
+			leg=new HeliOrder(support.returning()?-2:-3,support.centre(),support.returning()?"返航":"待命",0,1,0,Double.NaN,30,now);
+		if(leg==null && c.mode==HeliMode.PATROL && !transport()){
+			TacV orbit=body.pos.add(c.vel.flat().unit().scale(120));
+			leg=new HeliOrder(-5,orbit,"巡逻",0,1,0,Double.NaN,HeliPlanner.PATROL_SPEED,now);
+		}
+		boolean guided=leg!=null && c.mode!=HeliMode.EVADE;
+		if(guided){
+			HeliSpace space=HeliSpace.of(l);
+			flight.update(leg,p,space,now,transport(),flight.planning(now,leg) && space.reserve(),traffic,c);
+		}else if(guiding)flight=new HeliFlight();
+		guiding=guided;
+		if(!transport() && !guided){
+			aimGun(ship, c);
+			aimRockets(l, ship, c);
+		}
 		if (c.mode != was) note(l, c.mode.label + "：" + c.why);
-		body.step(c.vel, c.yaw, c.pitch);
-		double floor = TacSense.ground(l, body.pos.x, body.pos.z) + FLOOR_CLEAR;
+		if(transport())body.step(c.vel,c.yaw,c.pitch,true);
+		else body.step(c.vel, c.yaw, c.pitch);
+		double floor = TacSense.ground(l, body.pos.x, body.pos.z) + (transport()?1.0:FLOOR_CLEAR);
 		if (body.pos.y < floor) {
 			body.pos = new TacV(body.pos.x, floor, body.pos.z);
 			if (body.vel.y < 0) body.vel = new TacV(body.vel.x, 0, body.vel.z);
@@ -119,7 +162,7 @@ public final class HeliPilot {
 		Vec3 vel = vec(body.vel);
 		VS2ShipOps.teleportKinematic(l, ship, vec(body.pos), q, vel);
 		KinematicShipVelocity.put(shipId, vel);
-		fire(l, ship, c, now);
+		if(!transport() && !guided)fire(l, ship, c, now);
 		lastCmd = c;
 	}
 
@@ -156,7 +199,7 @@ public final class HeliPilot {
 		tp.pos = body.pos;
 		tp.vel = body.vel;
 		if (ticks % TacSense.THREAT_EVERY == 0 || last == null) {
-			TacSense.near(l, ship, shipId, target == null ? 0L : target.shipId, tp);
+			traffic=HeliSpace.of(l).traffic(shipId,target==null?0L:target.shipId,TacSense.radius(ship),tp);
 			TacSense.threat(l, shipId, tp);
 		} else {
 			if (last.hasNear) {
@@ -322,6 +365,7 @@ public final class HeliPilot {
 
 	static String kindLabel(int kind) {
 		return switch (kind) {
+			case LIFT -> "CH-53 运输";
 			case HeliPlanner.KIND_AGM -> "AGM 型";
 			case HeliPlanner.KIND_AA -> "防空型";
 			case HeliPlanner.KIND_RK -> "火箭型";
@@ -332,6 +376,7 @@ public final class HeliPilot {
 	List<String> describe() {
 		List<String> out = new ArrayList<>();
 		HeliCommand c = lastCmd;
+		if(guiding)out.add("  "+navigation()+" · 航线恢复 "+flight.recoveries);
 		out.add("船" + shipId + "（" + kindLabel(kind) + "）：" + (c == null ? "未开始" : c.mode.label + "（" + c.why + "）") + "，阶段 " + memory.phase.label
 				+ "，已通场 " + memory.passes + " 轮" + (kind == HeliPlanner.KIND_AGM ? "、跃升 " + memory.popups + " 次" : "") + "，旋翼 " + rotors);
 		out.add("  目标 " + (target == null ? "无" : target.label() + " " + Math.round(target.dist) + " m" + (los ? "" : "（视线被挡）"))

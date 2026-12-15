@@ -51,6 +51,8 @@ PURE = ["compat/taov/TaovPilotOwner.java", "compat/taov/TaovFlightSnapshot.java"
         "ship/TaovStepWatch.java", "ship/HeliAirHover.java", "ai/AiPlayerTargeting.java"]
 
 STUBS = {
+    "net/minecraft/core/BlockPos.java": "package net.minecraft.core; public class BlockPos {public BlockPos immutable(){return this;}}",
+    "com/yourname/radaraddon/RadarAddonMod.java": "package com.yourname.radaraddon; public class RadarAddonMod {public static final RadarAddonMod LOGGER=new RadarAddonMod(); public void debug(String s,Throwable e){}}",
     "net/minecraft/resources/ResourceLocation.java": "package net.minecraft.resources; public class ResourceLocation {final String s; public ResourceLocation(String s){this.s=s;} public String toString(){return s;}}",
     "net/minecraft/resources/ResourceKey.java": "package net.minecraft.resources; public class ResourceKey<T> {final ResourceLocation l; public ResourceKey(String s){l=new ResourceLocation(s);} public ResourceLocation location(){return l;}}",
     "net/minecraft/world/level/Level.java": "package net.minecraft.world.level; public class Level {}",
@@ -66,7 +68,7 @@ public class ServerLevel extends net.minecraft.world.level.Level {public long ti
     "net/minecraft/world/level/block/state/properties/DirectionProperty.java": "package net.minecraft.world.level.block.state.properties; public class DirectionProperty extends Property<net.minecraft.core.Direction> {}",
     "net/minecraft/world/level/block/state/BlockState.java": """package net.minecraft.world.level.block.state; import net.minecraft.world.level.block.state.properties.Property;
 public class BlockState {public java.util.Collection<Property<?>> getProperties(){return java.util.List.of();} public <T extends Comparable<T>> T getValue(Property<T> p){return null;}}""",
-    "net/minecraft/world/level/block/entity/BlockEntity.java": "package net.minecraft.world.level.block.entity; public class BlockEntity {public net.minecraft.world.level.block.state.BlockState getBlockState(){return new net.minecraft.world.level.block.state.BlockState();}}",
+    "net/minecraft/world/level/block/entity/BlockEntity.java": "package net.minecraft.world.level.block.entity; public class BlockEntity {public net.minecraft.core.BlockPos getBlockPos(){return new net.minecraft.core.BlockPos();} public net.minecraft.world.level.block.state.BlockState getBlockState(){return new net.minecraft.world.level.block.state.BlockState();}}",
     "net/minecraftforge/fml/ModList.java": "package net.minecraftforge.fml; public class ModList {static final ModList I=new ModList(); public static ModList get(){return I;} public boolean isLoaded(String id){return true;}}",
     "org/valkyrienskies/core/api/ships/ServerShip.java": "package org.valkyrienskies.core.api.ships; public interface ServerShip {long getId();}",
     "org/joml/Vector3dc.java": "package org.joml; public interface Vector3dc {double x(); double y(); double z();}",

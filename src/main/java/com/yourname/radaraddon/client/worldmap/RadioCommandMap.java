@@ -151,7 +151,17 @@ public final class RadioCommandMap {
             boolean hot=Math.abs(p[0]-a)<=9 && Math.abs(p[1]-b)<=9;
             boolean selected=selection.contains(key);
             badge(g,f,u,p[0],p[1],selected,hot);
-            if(hot)hover=u.getString("name")+"  "+u.getString("state");
+            if((hot || selected) && u.contains("legX")){
+                int[] next=view.worldToScreen(u.getDouble("legX"),u.getDouble("legZ"),x,y,w,h);
+                double dx=(double)next[0]-raw[0],dy=(double)next[1]-raw[1];
+                int steps=(int)Math.min(w+h,Math.hypot(dx,dy)/6);
+                for(int j=2;j<steps;j++){
+                    int ax=(int)(raw[0]+dx*j/steps),ay=(int)(raw[1]+dy*j/steps);
+                    if(inside(ax,ay))g.fill(ax,ay,ax+2,ay+2,MIL_FRIEND);
+                }
+                if(inside(next[0],next[1]) && steps>2)RadioCopChrome.ring(g,next[0],next[1],4,1,MIL_FRIEND);
+            }
+            if(hot)hover=u.getString("name")+"  "+u.getString("state")+(u.getInt("eta")>0?" · 约 "+u.getInt("eta")+" 秒":"");
         }
         if(box) {
             int l=Math.min(startX,a),t=Math.min(startY,b),right=Math.max(startX,a),bottom=Math.max(startY,b);

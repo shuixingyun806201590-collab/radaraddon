@@ -45,6 +45,7 @@ public final class GaSupport {
 	/** 召唤点（盘旋中心）。 */
 	public final TacV anchor;
 	public transient TacV regionAnchor;
+	public transient boolean passengers;
 	/** 服务器 PvP 开关（RadioServerConfig），电台侧每秒写入。 */
 	public boolean pvp;
 	/** 本网新鲜敌对标记（世界坐标），电台侧每秒刷新。 */

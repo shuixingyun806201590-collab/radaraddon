@@ -41,9 +41,14 @@ public final class HeliBody {
 	}
 
 	public void step(TacV vWant, double yawWant, double pitchWant) {
+		step(vWant,yawWant,pitchWant,false);
+	}
+
+	public void step(TacV vWant,double yawWant,double pitchWant,boolean heavy) {
+		double horizontal=heavy?4:ACC_H,vertical=heavy?3:ACC_V;
 		TacV dv = vWant.sub(vel).scale(K_VEL), ah = dv.flat();
-		if (ah.len() > ACC_H) ah = ah.scale(ACC_H / ah.len());
-		TacV a = new TacV(ah.x, TacPlanner.clamp(dv.y, -ACC_V, ACC_V), ah.z);
+		if (ah.len() > horizontal) ah = ah.scale(horizontal / ah.len());
+		TacV a = new TacV(ah.x, TacPlanner.clamp(dv.y, -vertical, vertical), ah.z);
 		TacV nv = vel.add(a.scale(DT)), nh = nv.flat();
 		if (nh.len() > SPEED_MAX) nh = nh.scale(SPEED_MAX / nh.len());
 		nv = new TacV(nh.x, TacPlanner.clamp(nv.y, -DESCEND_MAX, CLIMB_MAX), nh.z);
@@ -51,7 +56,7 @@ public final class HeliBody {
 		pos = pos.add(vel.add(nv).scale(DT / 2));
 		vel = nv;
 		double err = HeliPlanner.wrap(yawWant - yaw), abs = Math.abs(err);
-		double want = (err < 0 ? -1 : 1) * Math.min(YAW_RATE, Math.min(YAW_K * abs, Math.sqrt(2 * YAW_ACC * abs)));
+		double want = (err < 0 ? -1 : 1) * Math.min(heavy?YAW_RATE*.65:YAW_RATE, Math.min(YAW_K * abs, Math.sqrt(2 * YAW_ACC * abs)));
 		yawRate += TacPlanner.clamp(want - yawRate, -YAW_ACC * DT, YAW_ACC * DT);
 		yaw = HeliPlanner.wrap(yaw + yawRate * DT);
 		TacV f = new TacV(Math.sin(yaw), 0, Math.cos(yaw));

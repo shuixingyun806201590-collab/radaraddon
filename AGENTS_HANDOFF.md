@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex [直升机六阶段](docs/ai/tasks/2026-12-15-heli.md) 271727a5b，ai/tac、区域调度、运输、电台及测试。
 - Codex combat-client 远景生成调速、区块覆盖和内存分组。
 - Codex 触手举升与悬吊，limb、LimbDriveClient、LimbHelmetHud、语言，limb_drive=15。
 - Codex [客户端更新](docs/ai/tasks/2026-12-15-client-tick.md) 9a789a52f314 已覆盖海猴 B2727C43，含 1dde1a595 和 VS 诊断，待同路线实测。
