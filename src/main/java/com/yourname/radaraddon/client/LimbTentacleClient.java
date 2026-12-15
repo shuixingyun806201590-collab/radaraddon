@@ -114,12 +114,16 @@ public final class LimbTentacleClient {
 		var state=LimbStationClient.state();
 		return mc.player!=null && mc.level!=null && mc.screen==null && mc.isWindowActive()
 				&& state!=null && state.tasks.length>0 && LimbStationClient.linked()
-				&& !LimbTentacleOverlay.isOpen() && !crewWheelsTurn(mc,mc.player);
+				&& !LimbTentacleOverlay.isOpen()
+                && !com.yourname.radaraddon.crew.client.CrewWheel.isOpen()
+                && !com.yourname.radaraddon.crew.client.CrewWheel.isArmed()
+                && (firing || handTicks>0 || !crewWheelsTurn(mc,mc.player));
 	}
 
 	@SubscribeEvent
 	public static void scroll(net.minecraftforge.client.event.InputEvent.MouseScrollingEvent e) {
-		if (handTicks==0 || !available(Minecraft.getInstance())) return;
+		if(LimbFootInput.scroll(e.getScrollDelta())){e.setCanceled(true);return;}
+        if (handTicks==0 || !available(Minecraft.getInstance())) return;
 		depth=Math.max(2,Math.min(RANGE-1,depth+e.getScrollDelta()*Math.max(0.5,depth*0.1)));
 		e.setCanceled(true);
 	}
@@ -210,7 +214,8 @@ public final class LimbTentacleClient {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
-		lanceTick(mc);
+		LimbFootInput.tick(mc);
+        lanceTick(mc);
         handTick(mc);
 		LocalPlayer p = mc.player;
 		BlockPos at = LimbSeat.cell(p);

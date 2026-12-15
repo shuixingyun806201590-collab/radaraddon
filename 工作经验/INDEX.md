@@ -16,6 +16,7 @@
 - [首都优先和地形续读](lessons/city-dispatch.md)
 - [城市收尾与上传](lessons/city-tail.md)
 - [v53 街区与首都选址](lessons/city53.md)
+- [步态编辑、多人分工和四节以上关节](lessons/limb-studio.md)
 - [铰链限位与移动俯瞄、光矛轴线与扫掠、驾驶松键、光矛末段、机械肢存档、跑跳、自动攻击、触手反馈、悬吊、街区跨障与 VS 抓取](lessons/limb-drive.md)
 - [地形与 VS 网格分帧](lessons/mesh52.md)
 - [首都千米跑道与规划分配](lessons/city52.md)

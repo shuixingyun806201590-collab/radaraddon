@@ -233,7 +233,7 @@ public final class CoreHull {
 		// zero-moment point (Vukobratovic; Kajita): the ground force passes through com - h a / (g + ay); ask no more
 		// acceleration than keeps it inside the feet that push. A trot's diagonal pair then speeds up along its line only -
 		// across it the load moving back would roll the hull (the quadruped's 6 deg at 8 m/s). Not in a jump's push.
-		if (!t.dash && t.brakeAccel==0 && t.mode != CoreTargets.PUSH && (ax != 0.0 || az != 0.0)) {
+		if (!t.limp && !t.dash && t.brakeAccel==0 && t.mode != CoreTargets.PUSH && (ax != 0.0 || az != 0.0)) {
 			double[][] pts = new double[k][];
 			double fy = 0.0;
 			for (int j = 0; j < k; j++) {
@@ -305,7 +305,7 @@ public final class CoreHull {
 		}
 		// A diagonal pair cannot supply the requested moment around its contact line.
 		// Limit the missing moment to the ankle couple available under load.
-		if (k>0 && t.mode==CoreTargets.NORMAL && (t.dash || t.brakeAccel>0 || t.crossSlope || tl>8 || ut[1]<0.995)) {
+		if (k>0 && t.mode==CoreTargets.NORMAL && (t.limp || t.dash || t.brakeAccel>0 || t.crossSlope || tl>8 || ut[1]<0.995)) {
 			double bound=mg*lever*(k==1 ? 0.95 : 0.5);
 			for (int axis=0;axis<3;axis++)
 				airTau[axis]=Math.max(-bound,Math.min(bound,tau[axis]-lastTau[axis]));

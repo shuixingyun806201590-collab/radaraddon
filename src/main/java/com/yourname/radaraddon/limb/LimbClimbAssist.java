@@ -16,7 +16,8 @@ final class LimbClimbAssist {
 		holds.clear();
 	}
 	void tick(ServerLevel level,BlockPos anchor,CorePlanner plan,CoreState s,CoreGround ground,CoreCommand cmd) {
-		if(!cmd.manual || plan.lying() || plan.jump!=CorePlanner.JUMP_NONE || cmd.brake
+		plan.brace=null;
+        if(!cmd.manual || plan.lying() || plan.jump!=CorePlanner.JUMP_NONE || (cmd.brake && !plan.impaired())
 				|| Math.hypot(s.v[0],s.v[2])>4 || !plan.needsGrip()) {
 			if(!holds.isEmpty()) clear();
 			return;
@@ -38,16 +39,18 @@ final class LimbClimbAssist {
 				h.arm.crawlLetGo();holds.remove(i);continue;
 			}
 			if(h.arm.crawlShut()) {
+                if(plan.impaired() && h.arm.grip()!=null && h.arm.grip().distanceTo(h.at)<.65)
+                    plan.brace=new double[]{h.at.x,h.at.y,h.at.z};
 				// Feed forward base velocity to avoid damping the walker to a halt.
 				Vec3 goal=base.add(new Vec3(s.v[0],s.v[1],s.v[2]).scale(0.178)).add(up.scale(0.14)).add(motion.scale(0.08));
-				h.arm.crawlGrip(h.at,h.normal,goal,12);
+				h.arm.crawlGrip(h.at,h.normal,goal,plan.impaired()?5:12);
 			}
 		}
 		if(now<scan || holds.size()>=2) return;
 		scan=now+6;
 		for(var b:LimbTentacleOps.tentacles(level,anchor)) {
 			LimbTentacle arm=b.tentacleControl();
-			if(arm==null || arm.task()!=LimbTentacle.TASK_NONE || arm.mode()!=LimbTentacle.REST || !(arm.reach()>1)) continue;
+			if(b.operator!=null || arm==null || arm.task()!=LimbTentacle.TASK_NONE || arm.mode()!=LimbTentacle.REST || !(arm.reach()>1)) continue;
 			Vec3 v=world(s,b);
 			double[] p={v.x,v.y,v.z};
 			for(double lead:new double[]{0.65,0.1,1.4}) {

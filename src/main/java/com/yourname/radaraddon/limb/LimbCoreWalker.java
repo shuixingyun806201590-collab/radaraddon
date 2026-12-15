@@ -5,6 +5,7 @@ import com.yourname.radaraddon.limb.core.CoreHull;
 import com.yourname.radaraddon.limb.core.CoreLeg;
 import com.yourname.radaraddon.limb.core.CorePlanner;
 import com.yourname.radaraddon.limb.core.CorePose;
+import com.yourname.radaraddon.limb.core.GaitProfile;
 import com.yourname.radaraddon.limb.core.CoreState;
 import com.yourname.radaraddon.limb.core.CoreTargets;
 import com.yourname.radaraddon.vs2.VsFootInducer;
@@ -101,7 +102,24 @@ public final class LimbCoreWalker {
 			break;
 		}
 	}
-	final LimbClimbAssist assist=new LimbClimbAssist();
+	// Requested pose assistance is accumulated once per arm, then consumed by the next walker tick.
+    private double leftCost, rightCost, straightCost;
+    private long requestTick=Long.MIN_VALUE;
+    void assistReach(long tick,Vec3 mount,Vec3 grip,Vec3 target,CoreState s,double reach){
+        if(mount==null || grip==null || target==null || s==null || !Double.isFinite(reach) || reach<.1)return;
+        if(tick!=requestTick){leftCost=rightCost=straightCost=0;requestTick=tick;}
+        double dx=mount.x-s.p[0],dz=mount.z-s.p[2];
+        for(int sign=-1;sign<=1;sign++){
+            double a=sign*.14,cos=Math.cos(a),sin=Math.sin(a);
+            double d=target.distanceTo(new Vec3(s.p[0]+dx*cos-dz*sin,mount.y,s.p[2]+dx*sin+dz*cos));
+            double cost=Math.max(0,d-reach*.90);
+            if(grip.distanceTo(target)<.5 && d>reach*.95)cost+=reach;
+            if(sign==0)straightCost+=cost;
+            else if(sign<0)leftCost+=cost;
+            else rightCost+=cost;
+        }
+    }
+    final LimbClimbAssist assist=new LimbClimbAssist();
 	private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
 	private int retries;
 	private boolean[] lost = new boolean[0];
@@ -132,8 +150,11 @@ public final class LimbCoreWalker {
 		this.anchor = anchor.immutable();
 	}
 
-	@Nullable
-	public CorePlanner planner() {
+	int index(long key){
+        return java.util.Arrays.binarySearch(keys,key);
+    }
+    @Nullable
+    public CorePlanner planner() {
 		return plan;
 	}
 
@@ -230,7 +251,11 @@ public final class LimbCoreWalker {
 			double[] forward=s.dirToWorld(plan.direction());
 			double outer=plan.wCmd*((hip[2]-s.p[2])*forward[0]-(hip[0]-s.p[0])*forward[2]);
 			double stride=Math.min(rest*0.14,Math.max(0,speed-4)*0.045+Math.max(0,-outer)*0.09);
-			if(plan.jump==CorePlanner.JUMP_LAND || cmd.low || plan.lying()) {
+			if(plan.jump==CorePlanner.JUMP_AIR){
+                stride=0;
+                wanted=s.v[1]>0?0:Math.max(wanted,b.slide.sections*.55);
+            }
+            if(plan.jump==CorePlanner.JUMP_LAND || cmd.low || plan.lying()) {
 				stride=0;
 				wanted*=0.6;
 			}
@@ -240,7 +265,28 @@ public final class LimbCoreWalker {
 				plan.legs[i]=new CoreLeg(new double[]{p.getX(),p.getY(),p.getZ()},b.facing().get2DDataValue(),b.hinges(),b.footCell(),false);
 			}
 		}
-		CoreTargets tg = plan.tick(t, s, cmd, ground, hull);
+		for(int i=0;i<all.size();i++){
+            var orders=plan.orders;
+            if(orders.goal[i]==null || orders.player[i]==null)continue;
+            var user=level.getServer().getPlayerList().getPlayer(orders.player[i]);
+            var seat=user==null || !user.isAlive() || user.serverLevel()!=level?null:LimbSeat.authorized(user);
+            if(seat==null || VsPhysics.shipAt(level,seat)!=shipObj || !all.get(i).controlledBy(user)){
+                orders.cancel(i);
+                orders.reason[i]="操作已交接";
+            }
+        }
+        double originalTurn=cmd.turn,originalSpeed=cmd.speed,originalSide=cmd.side;
+        if(requestTick!=Long.MIN_VALUE && level.getGameTime()-requestTick>=0 && level.getGameTime()-requestTick<=1 && !cmd.brake && cmd.manual
+            && Math.hypot(cmd.speed,cmd.side)>.15 && straightCost>Math.min(leftCost,rightCost)+.12
+            && plan.jump==CorePlanner.JUMP_NONE && s.tilt()<16){
+            double nudge=Math.copySign(Math.min(14,(straightCost-Math.min(leftCost,rightCost))*10),leftCost-rightCost);
+            if(Math.abs(cmd.turn)<20){
+                cmd.turn+=nudge;
+                double k=1-Math.min(.18,straightCost*.035);cmd.speed*=k;cmd.side*=k;
+            }
+        }
+        CoreTargets tg = plan.tick(t, s, cmd, ground, hull);
+        cmd.turn=originalTurn;cmd.speed=originalSpeed;cmd.side=originalSide;
 		assist.tick(level,anchor,plan,s,ground,cmd);
 		if (cmd.manual && hull!=null) footfall(level,s,tg,hull);
 		if (hull!=null && tg.mode==CoreTargets.NORMAL && level.getGameTime()>=nextSlipReport) {
@@ -311,6 +357,14 @@ public final class LimbCoreWalker {
 		}
 		if (!(fresh.strideMax > 0.0)) return CANNOT;
 		plan = fresh;
+        for(var base:all) if(base.gaitDesign.length>0){
+            try{
+                var g=GaitProfile.capture(fresh);
+                g.importFrom(GaitProfile.decode(base.gaitDesign));
+                fresh.profile=g;
+                break;
+            }catch(java.io.IOException e){LOG.warn("Invalid gait at {}",base.getBlockPos(),e);}
+        }
 		lost = new boolean[legs.length];
 		started = false;
 		return BUILT;
@@ -442,12 +496,7 @@ public final class LimbCoreWalker {
 		double[] out = new double[2 * Math.max(1, joints)];
 		out[0] = p.pitch[0];
 		out[1] = p.yaw;
-		if (joints > 1 && p.pitch.length > 1) {
-			out[2] = p.pitch[1];
-		}
-		if (joints > 2 && p.pitch.length > 2) {
-			out[4] = p.pitch[2];
-		}
+		for(int i=1;i<Math.min(joints,p.pitch.length);i++) out[2*i]=p.pitch[i];
 		return out;
 	}
 }

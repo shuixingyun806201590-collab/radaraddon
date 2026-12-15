@@ -20,7 +20,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * packet's fields, ids or meaning bumps the protocol. Registered from RadarAddonMod's common setup. Top-level class.
  */
 public final class LimbDriveNetwork {
-	private static final String PROTOCOL = "15";
+	private static final String PROTOCOL = "16";
 	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
 			new ResourceLocation("radaraddon", "limb_drive"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 	private static boolean ready;
@@ -36,6 +36,8 @@ public final class LimbDriveNetwork {
 			return;
 		}
 		ready = true;
+        CHANNEL.registerMessage(6, LimbStudioPacket.class, LimbStudioPacket::encode,
+                LimbStudioPacket::decode, LimbStudioPacket::handle, Optional.empty());
 		CHANNEL.registerMessage(0, LimbDrivePacket.class, LimbDrivePacket::encode, LimbDrivePacket::decode, LimbDrivePacket::handle,
 				Optional.of(NetworkDirection.PLAY_TO_SERVER));
 		CHANNEL.registerMessage(1, LimbJointsPacket.class, LimbJointsPacket::encode, LimbJointsPacket::decode, LimbJointsPacket::handle,
