@@ -10,12 +10,13 @@ final class DhGroundObjectDhWork {
     final ClientLevel world;
     final Object connection;
     final long epoch;
+    final boolean rereading;
     final DhGroundObjectDhContext context;
     final List<Long> keys;
     final DhGroundObjectReadTask<List<DhGroundObjectDhPrepared>> read;
     DhGroundObjectDhWork(ClientLevel world, Object connection, long epoch, DhGroundObjectDhContext context,
-            List<Long> keys, DhGroundObjectReadTask<List<DhGroundObjectDhPrepared>> read) {
+            List<Long> keys, boolean rereading, DhGroundObjectReadTask<List<DhGroundObjectDhPrepared>> read) {
         this.world = world; this.connection = connection; this.epoch = epoch; this.context = context;
-        this.keys = keys; this.read = read;
+        this.keys = keys; this.rereading = rereading; this.read = read;
     }
 }

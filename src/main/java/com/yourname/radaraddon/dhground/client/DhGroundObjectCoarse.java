@@ -28,6 +28,7 @@ final class DhGroundObjectCoarse {
     // Mix both halves of packed X/Z keys, retaining insertion order for deterministic eviction.
     private static final Long2ObjectLinkedOpenHashMap<DhGroundObjectCoarseChunk> CACHE = new Long2ObjectLinkedOpenHashMap<>();
     private static final Map<Long, DhGroundObjectLive> LIVE = new HashMap<>();
+    private static final DhGroundObjectFirstPage FIRST = new DhGroundObjectFirstPage();
     private static final Map<Long, Long> VERSIONS = new HashMap<>();
     private static final Map<Long, Integer> STEPS = new HashMap<>(), MINIMUM_STEP = new HashMap<>();
     private static final Set<Long> FINE_PARENTS = new HashSet<>();
@@ -133,7 +134,8 @@ final class DhGroundObjectCoarse {
         }
         CACHE.put(chunk.key(), candidate); cpuBytes += candidate.bytes - replaced;
         if (candidate.compact) EXPANDED.remove(chunk.key()); else EXPANDED.add(chunk.key());
-        changed(page(chunk.chunkX, chunk.chunkZ));
+        long key = page(chunk.chunkX, chunk.chunkZ);
+        if (old == null) dirty(key); else changed(key);
         DhGroundObjectShadows.accept(chunk, candidate, at);
         return true;
     }
@@ -152,7 +154,8 @@ final class DhGroundObjectCoarse {
         DhGroundObjectCoarseJob job;
         synchronized (GATE) { job = completed; completed = null; }
         if (job != null) {
-            if (!current(job.generation, job.group, job.version)) { if (job.built != null) job.built.release(); }
+            if (!current(job.generation, job.group, job.version)
+                    || (job.failure != null && !java.util.Objects.equals(VERSIONS.get(job.group), job.version))) { if (job.built != null) job.built.release(); }
             else if (job.failure != null) {
                 if (!degrade(job.group, job.step)) {
                     DIRTY.remove(job.group); WAITING.add(job.group);
@@ -210,7 +213,8 @@ final class DhGroundObjectCoarse {
         double d = distance(key, camera), split = previous >= 16 ? 896 : 1024;
         return Math.max(d > split * split ? 16 : 8, MINIMUM_STEP.getOrDefault(key, 8));
     }
-    private static void changed(long key) { VERSIONS.put(key, ++serial); DIRTY.add(key); WAITING.remove(key); }
+    private static void changed(long key) { FIRST.invalidate(key); dirty(key); }
+    private static void dirty(long key) { VERSIONS.put(key, ++serial); DIRTY.add(key); WAITING.remove(key); }
     private static DhGroundObjectCoarseChunk[] members(long key) {
         DhGroundObjectCoarseChunk[] chunks = new DhGroundObjectCoarseChunk[256];
         int x = DhGroundObjectChunk.x(key) * 16, z = DhGroundObjectChunk.z(key) * 16;
@@ -258,6 +262,7 @@ final class DhGroundObjectCoarse {
         if (worker == null) worker = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(1), task -> {
             Thread thread = new Thread(task, "radaraddon-far-object-lod"); thread.setDaemon(true); thread.setPriority(Thread.NORM_PRIORITY - 1); return thread;
         });
+        FIRST.begin(nearest, job.version, !LIVE.containsKey(nearest));
         busy = true;
         try {
             worker.execute(() -> {
@@ -273,7 +278,7 @@ final class DhGroundObjectCoarse {
             if (++rejected == 1) RadarAddonMod.LOGGER.warn("[DhGround] Coarse worker submission failed; keeping complete previous page", failure);
         }
     }
-    private static boolean current(long gen, long key, long version) { return gen == generation && java.util.Objects.equals(VERSIONS.get(key), version); }
+    private static boolean current(long gen, long key, long version) { return gen == generation && FIRST.current(key, version, VERSIONS.get(key)); }
     static boolean uploadStep() {
         if (blocked) return false;
         if (staging == null) {
@@ -312,7 +317,9 @@ final class DhGroundObjectCoarse {
             DhGroundObjectLive old = LIVE.put(replacement.group, replacement); gpuBytes += replacement.bytes;
             if (old != null) retire(old);
             if (old != null && replacement.bytes < old.bytes) { DIRTY.addAll(WAITING); WAITING.clear(); }
-            STEPS.put(replacement.group, stagingStep); DIRTY.remove(replacement.group); staging = null; committed++;
+            STEPS.put(replacement.group, stagingStep);
+            if (FIRST.complete(replacement.group, upload.built.version, VERSIONS.get(replacement.group))) DIRTY.remove(replacement.group);
+            staging = null; committed++;
             DhGroundObjectClient.parentCommitted();
             if (replacement.chunks.length == 0) {
                 LIVE.remove(replacement.group); VERSIONS.remove(replacement.group); STEPS.remove(replacement.group);
@@ -368,7 +375,7 @@ final class DhGroundObjectCoarse {
         Iterator<Long> versions = VERSIONS.keySet().iterator();
         while (versions.hasNext()) {
             long key = versions.next(); if (near(key, camera, radius + 512)) continue;
-            versions.remove(); DIRTY.remove(key); WAITING.remove(key); STEPS.remove(key); MINIMUM_STEP.remove(key); FINE_PARENTS.remove(key);
+            FIRST.invalidate(key); versions.remove(); DIRTY.remove(key); WAITING.remove(key); STEPS.remove(key); MINIMUM_STEP.remove(key); FINE_PARENTS.remove(key);
         }
     }
     static void clearPrepared() { DRAW.clear(); surfaceCoverage = 0; }
@@ -414,8 +421,10 @@ final class DhGroundObjectCoarse {
         }
         if (ready != null) { ready.release(); ready = null; } abort();
         for (DhGroundObjectLive live : LIVE.values()) retire(live);
+        FIRST.clear();
         CACHE.clear(); EXPANDED.clear(); LIVE.clear(); DIRTY.clear(); WAITING.clear(); VERSIONS.clear(); STEPS.clear(); MINIMUM_STEP.clear(); FINE_PARENTS.clear(); DRAW.clear();
         cpuBytes = gpuBytes = 0; blocked = false; cameraPage = Long.MIN_VALUE;
     }
+    static long earlyCommits() { return FIRST.partial(); }
     static String status() { return "LOD8..256 chunks " + CACHE.size() + " pages " + LIVE.size() + " CPU/GPU MiB " + cpuBytes / 1048576.0 + "/" + gpuBytes / 1048576.0 + " commits " + committed + " reductions " + downgrades + " rejects " + rejected; }
 }

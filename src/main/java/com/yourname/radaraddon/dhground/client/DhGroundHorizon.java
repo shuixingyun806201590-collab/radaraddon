@@ -57,8 +57,17 @@ final class DhGroundHorizon {
 
     // Replied tiles still consume worker, colour atlas and render time. Count
     // them until committed, not only until the network response arrives.
+    // This is the regular mesh quota, independent of the experimental flight
+    // build/upload pacer. A fast frame between two stalls must not reopen the
+    // whole backlog.
     static int limit(int allowance, int pending, boolean slow) {
-        return slow ? Math.min(allowance, Math.max(0, 128 - pending)) : allowance;
+        return Math.min(allowance, Math.max(0, (slow ? 128 : 256) - pending));
+    }
+
+    static int requestBudget(int allowance, int pending, int frames, long last, long median,
+                             boolean quota, boolean moving) {
+        if (!quota) return allowance;
+        return limit(allowance, pending, frames < 120 || moving || last >= 50_000_000L || median >= 33_000_000L);
     }
 
     long[] ask(long[] normal, Set<Long> wanted, Set<Long> split, LongPredicate have,
