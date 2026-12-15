@@ -338,11 +338,27 @@ public final class NearCoverageProbe {
         int q=mc.level.source.queries;
         for(int i=0;i<8;i++){
             int old=mc.level.source.queries;nextFrame();sample();
-            check(mc.level.source.queries-old<=318,"outer ring staggered without a query burst");
+            check(mc.level.source.queries-old<=145,"both rings staggered without a query burst");
             check(area()==729,"entire stable window still visible");
         }
         int queries=mc.level.source.queries-q;
-        check(queries==8*169+2*560,"one background refresh per slot every four frames");
+        check(queries==8*25+2*144+560,"live center plus four and eight frame refresh rings");
+        mc.level.source.loaded.remove(ClientChunkCache.key(3,1));
+        DhGroundNearCoverage.chunkChanged(3,1);sample();
+        check(!owns(3,1),"inner unload invalidates on the same frame");
+        LevelChunk inner=ground(3,1,64);
+        DhGroundNearCoverage.chunkChanged(3,1);sample();
+        check(owns(3,1),"inner replacement is visible immediately");
+        inner.heightmap.set(1,1,112);nextFrame();sample();
+        check(!owns(3,1),"inner height bits checked even on cached references");
+        compiled(3,7,1,true);nextFrame();sample();
+        check(owns(3,1),"inner compilation checked on every frame");
+        mc.level.source.loaded.remove(ClientChunkCache.key(3,1));
+        for(int i=0;i<4;i++){nextFrame();sample();}
+        check(!owns(3,1),"unreported inner removal expires in four frames");
+        mc.level.source.loaded.remove(ClientChunkCache.key(8,2));
+        for(int i=0;i<8;i++){nextFrame();sample();}
+        check(!owns(8,2),"unreported outer removal expires in eight frames");
         System.err.println("8 steady samples at rd=13, source lookups="+queries);
         mc.level.source.loaded.remove(ClientChunkCache.key(-9,7));
         DhGroundNearCoverage.chunkChanged(-9,7);sample();

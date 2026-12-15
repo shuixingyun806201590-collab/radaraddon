@@ -166,12 +166,16 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
     }
 
     private static GroundCoreBlockEntity findCore(FriendlyTank t) {
-        Object ship = VsPhysics.loadedShipById(t.level,t.ship);
-        if (ship == null || !(VsPhysics.shipLevel(t.level,ship) instanceof ServerLevel yard)) return null;
+        return findCore(t.level, t.ship);
+    }
+
+    private static GroundCoreBlockEntity findCore(ServerLevel level, long id) {
+        Object ship = VsPhysics.loadedShipById(level,id);
+        if (ship == null || !(VsPhysics.shipLevel(level,ship) instanceof ServerLevel yard)) return null;
         List<GroundCoreBlockEntity> cores = new ArrayList<>();
         CrewShipScan.forEach(yard,ship,be -> {
             if (be instanceof GroundCoreBlockEntity core && !core.isRemoved()
-                    && VsPhysics.shipId(VsPhysics.shipAt(yard,core.getBlockPos())) == t.ship) cores.add(core);
+                    && VsPhysics.shipId(VsPhysics.shipAt(yard,core.getBlockPos())) == id) cores.add(core);
         });
         return cores.size() == 1 ? cores.get(0) : null;
     }
@@ -186,7 +190,9 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
 
     @SubscribeEvent
     public static void tick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || ORDERS.isEmpty()) return;
+        if (event.phase != TickEvent.Phase.END) return;
+        if (!TESTS.isEmpty()) TESTS.values().removeIf(v -> !v.live());
+        if (ORDERS.isEmpty()) return;
         for (FriendlyTank t : List.copyOf(ORDERS.values())) {
             ServerLevel l = t.level;
             if (t.build == null) {
@@ -513,19 +519,40 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
 
     @SubscribeEvent public static void unload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel l) {
+            TESTS.values().removeIf(v -> v.level() == l);
             ACTIVE.values().removeIf(t -> t.level == l);
             ORDERS.values().removeIf(t -> t.level == l);
         }
     }
 
+    // Test spawns are separate NPCs. They must never enter the campaign's save, reward or respawn ledger.
+    private static final Map<Long, TestVehicle> TESTS = new HashMap<>();
+
+    public static void registerTestVehicle(com.yourname.radaraddon.ai.ground.body.GroundTankBuild build) {
+        if (!GroundTankSpawner.ok(build) || !GroundTankSpawner.blueprintOf(build).guardTank()) return;
+        ServerLevel level = GroundTankSpawner.level(build);
+        long id = GroundTankSpawner.shipId(build);
+        if (id <= 0 || ACTIVE.containsKey(id) || CampaignGroundTanks.byShip(id) != null) return;
+        GroundCoreBlockEntity core = findCore(level,id);
+        if (core == null) return;
+        TestVehicle v = new TestVehicle(level,id,core,UUID.randomUUID());
+        if (v.live()) TESTS.put(id,v);
+    }
+
     @Override public long[] campaignHulls(ServerLevel l) {
-        return CampaignGroundTanks.deployedTanks().stream().filter(t -> t.shipId > 0 && t.build == null)
-                .mapToLong(t -> t.shipId).toArray();
+        var campaign = CampaignGroundTanks.deployedTanks().stream().filter(t -> t.shipId > 0 && t.build == null)
+                .mapToLong(t -> t.shipId);
+        if (TESTS.isEmpty()) return campaign.toArray();
+        return java.util.stream.LongStream.concat(campaign, TESTS.values().stream()
+                .filter(v -> v.level() == l && !ACTIVE.containsKey(v.id()) && CampaignGroundTanks.byShip(v.id()) == null)
+                .mapToLong(TestVehicle::id)).toArray();
     }
 
     @Override public String campaignKey(ServerLevel l,long id) {
         CampaignGroundTank tank = CampaignGroundTanks.byShip(id);
-        return tank == null || tank.build != null || TaovAiBridge.pooled(id) ? null : tank.unit.toString();
+        if (tank != null) return tank.build != null || TaovAiBridge.pooled(id) ? null : tank.unit.toString();
+        TestVehicle test = TESTS.get(id);
+        return test != null && test.level() == l && !ACTIVE.containsKey(id) && test.live() ? test.token().toString() : null;
     }
 
     @Override public String id() { return "radaraddon:armor_support"; }

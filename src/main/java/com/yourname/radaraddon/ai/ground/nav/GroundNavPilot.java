@@ -152,6 +152,13 @@ public final class GroundNavPilot {
 	public void goTo(double x, double z) {
 		goalX = x;
 		goalZ = z;
+		// A fresh order or recovery leg gets its own obstruction history. Internal
+		// replans use startSearch and still count repeated failures on that leg.
+		blockedTicks = blockedReplans = 0;
+		blockedProgress = 0.0;
+		escapeTicks = 0;
+		replanAfterEscape = false;
+		intent.stop("planning", false);
 		mode = PLANNING;
 		stuckEvents = 0;
 		firstStuckTick = -1;
