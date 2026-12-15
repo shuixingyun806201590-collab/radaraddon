@@ -5,7 +5,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex [光矛触手](docs/ai/tasks/2026-12-15-limb-lance.md) 25597271351d 实测末段脱离，排查 LimbAssembler 与末段捕获。
+- Codex [光矛触手](docs/ai/tasks/2026-12-15-limb-lance.md) integrate-sead-dead-20261210@a8241bd26dcb，含 d20b39184，候选 5AFB557C 已安排退出后覆盖，核查 D:/CodexBuilds/releases/limbtip-a8241bd26dcb/after-exit.txt，待实测。
 - Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) 普通姿态/悬停、尾桨联动，craft、VsRotor、rotor。
 - Codex [玩家接送与机降](docs/ai/tasks/2026-12-15-lift.md) integrate-coordination-20261215，自动接送与 RTS 07c9cbcf5，海猴 d20b39184 / D632EBFC，radionet=11，待重启实测。本机未推送，未跨会话发信。
 - Codex [上传分流与近景优先](docs/ai/tasks/2026-12-15-stream-recovery.md) d3aefb9448fd 海猴 594911EE，实机待验。
