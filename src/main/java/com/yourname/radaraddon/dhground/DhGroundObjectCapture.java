@@ -62,6 +62,10 @@ public final class DhGroundObjectCapture {
 
     /** Called on the server thread. A detached getter prevents custom material lookup from loading neighbours or BEs. */
     public static DhGroundObjectMaterial material(DhGroundObjectSnapshot snapshot, BlockState state) {
+        return material(snapshot, state, snapshot);
+    }
+    static DhGroundObjectMaterial material(DhGroundObjectSnapshot snapshot, BlockState state,
+            net.minecraft.world.level.BlockGetter view) {
         if (state.isAir()) return new DhGroundObjectMaterial(0, 0, 0);
         int kind;
         // Waterlogged stairs/fences are still structures. Only a fluid-rendered cell or aquatic replaceable plant is liquid.
@@ -73,7 +77,7 @@ public final class DhGroundObjectCapture {
         else if (state.is(BlockTags.LOGS)) kind = DhGroundObjectChunk.LOG;
         else if (state.getRenderShape() == RenderShape.INVISIBLE || !state.blocksMotion()) return new DhGroundObjectMaterial(0, 0, 0);
         else kind = DhGroundObjectChunk.SOLID;
-        MapColor map = state.getMapColor(snapshot, new BlockPos((snapshot.chunkX << 4) + 8, snapshot.minY, (snapshot.chunkZ << 4) + 8));
+        MapColor map = state.getMapColor(view, new BlockPos((snapshot.chunkX << 4) + 8, snapshot.minY, (snapshot.chunkZ << 4) + 8));
         int rgb = map.col & 0xffffff, tint = DhGroundObjectMaterial.NONE;
         if (kind == DhGroundObjectChunk.WATER) { rgb = MapColor.WATER.col; tint = DhGroundObjectMaterial.WATER; }
         else if (kind == DhGroundObjectChunk.LAVA) rgb = MapColor.FIRE.col;

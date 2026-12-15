@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.ai;
 
 import com.yourname.radaraddon.rotor.HeliRotorBlockEntity;
+import com.yourname.radaraddon.testflight.craft.RotorLaw;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.server.level.ServerLevel;
@@ -42,9 +43,10 @@ public final class AiHeliRotor {
 						return;
 					}
 					rotor.setWingmanSpin(1.0f);
-					// 11-05 rotor thrust 1.25 -> 2.5 x jet: keep the AI's absolute idle thrust as before (60 % / 25 % of the old max).
-					if (rotor.getThrottle() < 0.25f * LEGACY_SCALE) {
-						rotor.setTargetThrottlePct(Math.round(60f * LEGACY_SCALE));
+					// Keep the dedicated AI controller's absolute idle force unchanged.
+					double scale = rotor.kind().isTail() ? LEGACY_SCALE : LEGACY_SCALE / RotorLaw.MAIN_LIFT_SCALE;
+					if (rotor.getThrottle() < 0.25 * scale) {
+						rotor.setTargetThrottlePct((int) Math.round(60 * scale));
 					}
 					n[0]++;
 				});

@@ -45,6 +45,11 @@ public final class ObjectServerChecks {
         moving.offer(chunk(-1,0,3));
         check(moving.take(64000).revision==3,"complete data supersedes same chunk preview");
         check(ahead.size()==16,"complete 4x4 forward page within original lookup quota");
+        moving.offer(chunk(12,0,4)); moving.offer(chunk(-20,0,4));
+        check(moving.take(64000).chunkX==-20,"forward data before rear data of the same quality");
+        moving.position(-9,0,16);
+        moving.offer(chunk(-20,0,5));
+        check(moving.take(64000).chunkX==12,"outstanding sends re-ranked immediately on reversal");
         DhGroundObjectWatch w=new DhGroundObjectWatch(null,null,4096,10,0);
         w.position(0,0,16);
         for(int x=0;x<200;x++)w.offer(chunk(x,0,1));

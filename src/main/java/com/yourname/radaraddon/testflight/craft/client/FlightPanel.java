@@ -113,7 +113,7 @@ public final class FlightPanel extends Screen {
         if(CraftClient.state==null)return;
         var cfg=CraftClient.layout;
         g.fill(x,y,x+w,y+h,0xf5081c1a);g.fill(x,y,x+w,y+2,MINT);
-        label(g,9,8,"FLIGHT   /   "+(cfg.getBoolean("rotary")?"直升机":cfg.getBoolean("legacy")?"F15C · Lua":"通用固定翼")+"    "+Math.round(cfg.getDouble("mass"))+" kg",MINT);
+        label(g,9,8,"FLIGHT   /   "+(cfg.getBoolean("rotary")?"直升机":cfg.getBoolean("legacy")?"F15C · Lua":"通用固定翼")+"    "+(cfg.getDouble("mass")>0?Math.round(cfg.getDouble("mass"))+" kg":"机重未知"),MINT);
         if(tab==2){
             int ax=x+6,ay=y+44,aw=w-12,ah=h-72;
             g.enableScissor(ax,ay,ax+aw,ay+ah);
@@ -147,7 +147,7 @@ public final class FlightPanel extends Screen {
                     if(i==index*6)g.renderOutline(u-5,v-5,11,11,INK);
                     g.fill(u-3,v-2,u+4,v+3,(parts[i+5]&2)==0?0xffff7575:(parts[i+3]<2 || parts[i+3]==4 || parts[i+3]==5)?GOLD:MINT);
                 }
-                label(g,10,h-21,cfg.getBoolean("rotary")?"§6主旋翼  §a尾桨  §f座椅  §c无动力":"§6动力  §a舵面  §f座椅  §c离线",INK);
+                label(g,10,h-21,cfg.getBoolean("rotary")?"§6主旋翼  §a尾桨  §f座椅  §c损坏":"§6动力  §a舵面  §f座椅  §c离线",INK);
                 if(parts.length>0){
                     int i=index*6,a=left+9;
                     label(g,a+34,57,(index+1)+" / "+parts.length/6,INK);

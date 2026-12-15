@@ -18,7 +18,33 @@ public final class LifecycleV2Checks {
     static long token()throws Exception{return get(DhGroundObjectClient.class,"subscription");}
     static int ownership(int x,int z){int n=DhGroundObjectClient.prepareCoverage(Vec3.ZERO);int[]r=new int[n*3];DhGroundObjectClient.copyCoverage(r,0);DhGroundDhCoverageAtlas a=new DhGroundDhCoverageAtlas();a.update(r,n,4096,0,0,DhGroundObjectClient.fineCoverageCount(),DhGroundObjectCoarse.surfaceCoverage());return a.owners(x,z);}
     static void pumpUntil(java.util.function.BooleanSupplier done)throws Exception{long end=System.nanoTime()+8_000_000_000L;while(!done.getAsBoolean()&&System.nanoTime()<end){tick(Vec3.ZERO);for(int i=0;i<4;i++)DhGroundObjectClient.uploadStep();Thread.sleep(1);}check(done.getAsBoolean(),"bounded workers and four-slot upload lane make progress");}
+    static void batchEviction() {
+        var random=new Random(1903);
+        var cache=new LinkedHashMap<DhGroundObjectChunk,Double>();
+        for(int i=0;i<256;i++)cache.put(flat(i,0,1),(double)random.nextInt(32));
+        var victims=new DhGroundObjectVictims();
+        for(int i=0;i<512;i++){
+            if(victims.empty())cache.forEach(victims::offer);
+            double incoming=random.nextInt(40);
+            double worst=incoming;
+            DhGroundObjectChunk expected=null;
+            for(var e:cache.entrySet())if(e.getValue()>=worst){worst=e.getValue();expected=e.getKey();}
+            check(victims.take(incoming)==expected,"batch eviction differs from full scan");
+            if(expected==null)continue;
+            cache.remove(expected);
+            var next=flat(i,1,1);
+            cache.put(next,incoming);
+            victims.admitted(next,incoming);
+            if((i&31)==31)victims.clear();
+        }
+    }
     public static void main(String[]args)throws Exception{
+        batchEviction();
+        check(DhGroundObjectClient.advanceFrame(131,1000),"first frame advances");
+        for(int tick=1;tick<10;tick++)
+            check(!DhGroundObjectClient.advanceFrame(131,1000+tick*1000000L),"catch-up ticks share one frame budget");
+        check(DhGroundObjectClient.advanceFrame(132,12000000),"new visible frame unblocks");
+        check(DhGroundObjectClient.advanceFrame(132,112000000),"missing sky callback cannot stall source");
         tick(Vec3.ZERO);Object conn=MC.getConnection().getConnection();ClientLevel initial=MC.level;
         check(!DhGroundObjectClient.acceptImported(new ClientLevel(),conn,flat(0,0,1)),"DH result from another world rejected");
         check(!DhGroundObjectClient.acceptImported(initial,new Object(),flat(0,0,1)),"DH result from another connection rejected");

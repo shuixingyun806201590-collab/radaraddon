@@ -18,13 +18,14 @@ final class RotorRig {
     private VsRotorInducer driver;
     int mains;
     private boolean tail,armed;
-    private double capacity,rpm,weight,heading,clearance=Double.NaN;
+    private double capacity,rated,rpm,weight=Double.NaN,clearance=Double.NaN;
     private int heldTicks,landed;
     private boolean brake;
-    private double pitch,roll,tailAuthority;
-    private float mainSpin,tailSpin;
-    double pitch(){return pitch;}
-    double heading(){return heading;}
+    private double roll,tailAuthority;
+    private RotorSteering steering=new RotorSteering();
+    private float tailSpin;
+    double pitch(){return steering.pitch;}
+    double heading(){return steering.yaw;}
     private double height=Double.NaN;
 
     static RotorRig find(ServerLevel level,Object ship){
@@ -54,22 +55,21 @@ final class RotorRig {
 
     private void sample(Airframe a){
         int live=0;
-        capacity=rpm=0;
-        mainSpin=0;
+        capacity=rated=rpm=0;
         for(var r:rotors){
-            double lift=r.seatCapacity();
             if(!r.kind().isTail()){
-                if(lift>0)mainSpin=Math.max(mainSpin,(float)r.kineticFactor());
+                double lift=r.seatCapacity();
+                rated+=r.maxThrustNewtons();
                 if(lift>0)live++;
                 capacity+=lift;
-                rpm+=r.getRpm();
+                rpm+=r.seatSpin()*HeliRotorBlockEntity.FULL_RPM;
             }
         }
         rpm/=mains;
         tailAuthority=0;
         tailSpin=0;
         for(var r:rotors)if(r.kind().isTail()){
-            float spin=r.tailSpeed(mainSpin);
+            float spin=r.seatSpin();
             tailSpin=Math.max(tailSpin,spin);
             tailAuthority=Math.max(tailAuthority,Math.min(1,spin*2)*r.getIntegrity());
         }
@@ -90,23 +90,28 @@ final class RotorRig {
         clearance=(bounds==null?p.y:bounds.minY)-ground;
     }
 
+    private void weigh(CraftLease s){
+        // VsPhysics.mass can substitute a 100 t placeholder. Never use it for a load warning.
+        double kg=driver.massOrNaN();
+        if(!Double.isFinite(kg))kg=VsPhysics.inertiaMassOrNaN(s.ship);
+        weight=kg*RotorLaw.GRAVITY;
+    }
+
     void start(CraftLease s){
+        driver=VsPhysics.rotorController(s.ship);
         terrain(s);
-        weight=VsPhysics.mass(s.ship)*10;
+        weigh(s);
         var vel=VsPhysics.linearVelocity(s.ship);
         armed=Double.isFinite(clearance)?clearance>1.5:vel.length()>3;
         s.targetSpeed=0;
-        heading=s.aimYaw;
-        pitch=s.aimPitch;
+        steering.start(s.aimYaw,s.aimPitch);
         s.autoThrottle=false;
-        s.throttle=armed && capacity>0?clamp(weight/capacity,0,1):0;
-        driver=VsPhysics.rotorController(s.ship);
+        s.throttle=armed && capacity>0 && Double.isFinite(weight)?clamp(weight/capacity,0,1):0;
     }
 
     void resume(RotorRig old,CraftLease s,double climb,boolean hover,double collective){
         armed=old.armed;
-        heading=old.heading;
-        pitch=old.pitch;
+        steering=old.steering;
         roll=old.roll;
         height=old.height;
         s.autoThrottle=hover;
@@ -120,7 +125,7 @@ final class RotorRig {
             if(!s.autoThrottle && armed && driver.fraction()>0)s.throttle=driver.fraction();
             height=Double.NaN;
             roll=0;
-            pitch=s.aimPitch;
+            steering.resetPitch(s.aimPitch);
             s.targetSpeed=0;
             heldTicks=0;
             brake=true;
@@ -137,7 +142,7 @@ final class RotorRig {
         sample(a);
         if(s.origin.getGameTime()%4==0){
             terrain(s);
-            weight=VsPhysics.mass(s.ship)*10;
+            weigh(s);
         }
         int k=now-s.lastInput>400000000L?0:s.keys;
         if(brake){
@@ -147,13 +152,7 @@ final class RotorRig {
         double lift=axis(k,1,2);
         double forward=axis(k,4,8),right=axis(k,32,16);
         double level=a.cfg.contains("level")?a.cfg.getInt("level")*.5:1;
-        if(s.manual){
-            heading=Math.IEEEremainder(heading+axis(k,512,256)*3,360);
-            if(!s.autoThrottle)pitch=RotorLaw.pitch(pitch,forward);
-        }else{
-            heading=s.aimYaw;
-            if(!s.autoThrottle)pitch=clamp(s.aimPitch,-65,65);
-        }
+        steering.update(s.aimYaw,s.aimPitch,axis(k,512,256),forward,s.manual,s.autoThrottle);
         if(!s.autoThrottle){
             if(right!=0)roll=clamp(roll+right*4,-65,65);
             else if(!s.manual)roll=approach(roll,0,2*level,2*level);
@@ -187,12 +186,12 @@ final class RotorRig {
             climb=Math.max(climb,-Math.max(.65,clearance*.8));
         if(armed && capacity>0 && (s.autoThrottle || s.throttle>0 || clearance>1.5)){
             VsPhysics.wake(s.ship);
-            driver.drive(capacity,tailAuthority,Math.atan2(a.forward.x,a.forward.z),Math.toRadians(heading),
-                Math.toRadians(pitch),Math.toRadians(roll),forward,right,climb,s.autoThrottle,s.throttle,a.aid,clamp(level,.5,1.5));
+            driver.drive(capacity,tailAuthority,Math.atan2(a.forward.x,a.forward.z),Math.toRadians(steering.yaw),
+                Math.toRadians(steering.pitch),Math.toRadians(roll),forward,right,climb,s.autoThrottle,s.throttle,a.aid,clamp(level,.5,1.5));
         }else driver.stop();
-        double yawError=Math.IEEEremainder(heading-currentHeading(s),360);
+        double yawError=Math.IEEEremainder(steering.yaw-currentHeading(s),360);
         double rudder=Math.min(1,Math.abs(yawError)/30);
-        for(var r:rotors)r.seatDrive(r.kind().isTail()?rudder:s.throttle,mainSpin);
+        for(var r:rotors)r.seatDrive(r.kind().isTail()?rudder:s.throttle);
     }
 
     private static double currentHeading(CraftLease s){
@@ -206,7 +205,7 @@ final class RotorRig {
             var p=r.getBlockPos().subtract(seat);
             data[i++]=p.getX();data[i++]=p.getY();data[i++]=p.getZ();
             data[i++]=r.kind().isTail()?6:r.kind().isLarge()?5:4;
-            data[i++]=r.kind().blades;data[i++]=(r.kind().isTail()?r.tailSpeed(mainSpin):r.seatCapacity())>0?2:0;
+            data[i++]=r.kind().blades;data[i++]=r.seatSpin()>0?2:0;
         }
         return data;
     }
@@ -218,8 +217,12 @@ final class RotorRig {
         data.putBoolean("tail",tail);
         data.putInt("tailRpm",Math.round(tailSpin*HeliRotorBlockEntity.FULL_RPM));
         data.putBoolean("hasTail",rotors.size()>mains);
-        data.putInt("trim",capacity>0?(int)Math.round(100*weight/capacity):-1);
-        data.putBoolean("weak",capacity<weight);
+        boolean known=Double.isFinite(weight) && weight>0;
+        data.putDouble("mass",known?weight/RotorLaw.GRAVITY:0);
+        data.putDouble("liftKg",capacity/RotorLaw.GRAVITY);
+        data.putInt("trim",known && capacity>0?(int)Math.round(100*weight/capacity):-1);
+        data.putBoolean("weak",RotorLaw.insufficient(capacity,weight));
+        data.putBoolean("overload",RotorLaw.insufficient(rated,weight));
         data.putDouble("clearance",clearance);
         return data;
     }

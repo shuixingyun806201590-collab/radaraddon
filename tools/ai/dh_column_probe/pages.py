@@ -17,7 +17,8 @@ with tempfile.TemporaryDirectory(prefix="page-test-") as tmp:
     shutil.copy(here/"PageBench.java.txt", work/"PageBench.java")
     src = root/"src/main/java/com/yourname/radaraddon/dhground"
     subprocess.run(["javac","-proc:none","-encoding","UTF-8","-cp",cp,"-d",tmp,"PageBench.java",
-                    str(here/"Probe.java"),str(here/"AirTest.java"), str(src/"DhGroundObjectDhPage.java"),
+                    str(here/"FlightChecks.java"), str(here/"Probe.java"),str(here/"AirTest.java"), str(src/"DhGroundObjectDhPage.java"),
                     str(src/"DhGroundObjectDhAccess.java"),str(src/"DhGroundObjectFlightScan.java")], cwd=work,check=True)
+    subprocess.run(["java","-ea","-cp",cp,"FlightChecks"],cwd=work,check=True,timeout=20)
     subprocess.run(["java","-Xmx768m","-ea","-XX:ActiveProcessorCount=4","-cp",cp,"PageBench"],
                    cwd=work,check=True,timeout=90)

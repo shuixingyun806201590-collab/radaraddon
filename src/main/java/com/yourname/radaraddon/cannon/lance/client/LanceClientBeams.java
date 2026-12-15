@@ -1,5 +1,9 @@
 package com.yourname.radaraddon.cannon.lance.client;
 
+import com.yourname.radaraddon.cannon.lance.LimbLance;
+import com.yourname.radaraddon.cannon.lance.LanceLayout;
+import com.yourname.radaraddon.crane.rig.CranePartEntity;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.client.ShaderPipelineCompat;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -114,6 +118,30 @@ public final class LanceClientBeams {
     }
 
     /** 船上光矛：用这艘船当前的渲染变换算 {from,to,dir}；不在船上/船没加载返回 null。 */
+    private static double[] limbEndpoints(ClientLevel level,LanceClientLance l,float partial) {
+        if (!(level.getEntity(l.id) instanceof CranePartEntity part)) return null;
+        if (!part.getUUID().equals(l.limbId)) {
+            var layout=LimbLance.scan(part);
+            if (layout==null) return null;
+            l.limbId=part.getUUID();
+            l.limbExit=layout.positions.get(layout.layout.muzzleIndex).getCenter().add(
+                    Vec3.atLowerCornerOf(layout.orientation.getNormal()).scale(LanceLayout.MUZZLE_EXIT_FROM_CENTER));
+            l.limbBack=layout.positions.get(0).getCenter();
+        }
+        var ship=VsPhysics.shipAt(level,part.owner()==null?part.blockPosition():part.owner());
+        if (ship==null) return null;
+        Vec3 a=VsPhysics.pointToWorld(ship,part.renderPoint(l.limbExit,partial),true);
+        Vec3 back=VsPhysics.pointToWorld(ship,part.renderPoint(l.limbBack,partial),true);
+        if (a==null || back==null) return null;
+        Vec3 axis=a.subtract(back).normalize();
+        Vec3 segment=l.packetTo.subtract(l.from);
+        double length=segment.length();
+        // Drop stale frames rather than drawing a diagonal link to an old endpoint.
+        if (length>.05 && axis.dot(segment)<length*.99) length=0;
+        Vec3 end=a.add(axis.scale(length));
+        return new double[]{a.x,a.y,a.z,end.x,end.y,end.z,axis.x,axis.y,axis.z};
+    }
+
     static double[] shipEndpoints(ClientLevel level, LanceClientLance l) {
         if (l.shipId == 0 || l.muzzleAnchor == null || level == null) return null;
         // TK-015：船锚点按该船本帧渲染变换解析；船不在本机就返回 null，走世界坐标插值。
@@ -400,7 +428,9 @@ public final class LanceClientBeams {
                 if (l.from == null) continue;
                 double t = progress(l, partial);
                 // 船上：本帧用该船渲染变换（本帧 partialTick）算炮口/远端；拿不到船再退回世界坐标插值。
-                double[] sp = shipEndpoints(mc.level, l);
+                double[] sp = limbEndpoints(mc.level,l,partial);
+                if (sp==null && l.limbId!=null) continue;
+                if (sp==null) sp=shipEndpoints(mc.level,l);
                 Vec3 a = (sp != null ? new Vec3(sp[0], sp[1], sp[2]) : l.lerpFrom(t)).subtract(cam);
                 if (l.phase == LancePhase.CHARGING) {
                     chargeGlow(buf, pose, l, a);

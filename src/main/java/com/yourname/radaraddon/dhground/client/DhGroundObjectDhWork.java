@@ -1,6 +1,5 @@
 package com.yourname.radaraddon.dhground.client;
 
-import com.yourname.radaraddon.dhground.DhGroundObjectChunk;
 import com.yourname.radaraddon.dhground.DhGroundObjectDhContext;
 import com.yourname.radaraddon.dhground.DhGroundObjectReadTask;
 import java.util.List;
@@ -13,9 +12,9 @@ final class DhGroundObjectDhWork {
     final long epoch;
     final DhGroundObjectDhContext context;
     final List<Long> keys;
-    final DhGroundObjectReadTask<List<DhGroundObjectChunk>> read;
+    final DhGroundObjectReadTask<List<DhGroundObjectDhPrepared>> read;
     DhGroundObjectDhWork(ClientLevel world, Object connection, long epoch, DhGroundObjectDhContext context,
-            List<Long> keys, DhGroundObjectReadTask<List<DhGroundObjectChunk>> read) {
+            List<Long> keys, DhGroundObjectReadTask<List<DhGroundObjectDhPrepared>> read) {
         this.world = world; this.connection = connection; this.epoch = epoch; this.context = context;
         this.keys = keys; this.read = read;
     }

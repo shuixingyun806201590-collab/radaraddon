@@ -175,7 +175,7 @@ public final class CorePlanner {
 		double stability=Math.min(1,1.25-grade*0.6-Math.max(0,s.tilt()-18)*0.018);
 		double stroke=Math.min(1,strideMax/2.1);
 		reserve=toward(reserve,Math.max(0.38,Math.min(weight,Math.min(contacts,stability))*stroke),dt*2);
-		double lower=cmd.low ? 0.8 : cmd.brake ? 0.33 : cmd.dash ? 0.23 : Math.min(0.24,Math.abs(wCmd)*travelSpeed()*0.035);
+		double lower=cmd.low ? 0.8 : cmd.brake && travelSpeed()>0.35 ? 0.33 : cmd.dash ? 0.23 : Math.min(0.24,Math.abs(wCmd)*travelSpeed()*0.035);
 		if(jump==JUMP_LAND) lower=0.55;
 		squat=toward(squat,lower*crouchDepth,dt*3);
 	}
@@ -587,7 +587,7 @@ public final class CorePlanner {
 		// Keep stepping with the coasting body. The hull gets its own stop target.
 		double actual=Math.hypot(s.v[0],s.v[2]);
 		brakeAccel=0;
-		if (want==0 && lateral==0 && jump==JUMP_NONE && !lying && lgF==null && surfN[1]>0.9 && actual>0.35) {
+		if (want==0 && lateral==0 && jump==JUMP_NONE && !lying && lgF==null && surfN[1]>(manual && c.brake ? 0.65 : 0.9) && actual>0.35) {
 			brakeAccel=c.brake ? V_BRAKE : 5.0;
 			double[] f=s.dirToWorld(dirB);
 			double along=(s.v[0]*f[0]+s.v[2]*f[2])/Math.max(0.25,Math.hypot(f[0],f[2]));
@@ -600,7 +600,7 @@ public final class CorePlanner {
 		if(manual) wMax=Math.min(wMax,Math.max(0.16,(vMax-0.65*travelSpeed())/Math.max(1,rFar)));
 		if (missing > 0) wMax = n - missing >= 4 ? Math.min(wMax, 0.25) : 0.0;
 		double wWant = jump != JUMP_NONE || lying ? 0.0 : Math.max(-wMax, Math.min(wMax, Math.toRadians(c.turn)));
-		wCmd = toward(wCmd, wWant, TURN_ACC * dt);
+		wCmd = toward(wCmd, wWant, TURN_ACC * dt * (manual && c.brake ? 2 : 1));
 	}
 
 	static double toward(double from, double to, double step) {

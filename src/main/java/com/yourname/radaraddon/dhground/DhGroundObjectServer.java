@@ -196,8 +196,7 @@ public final class DhGroundObjectServer {
     private static double priority(DhGroundObjectWorld world, int cx, int cz) {
         double best = Double.MAX_VALUE;
         for (DhGroundObjectWatch watch : WATCHES.values()) if (watch.world == world && position(watch)) {
-            double dx = cx * 16.0 + 8 - watch.x, dz = cz * 16.0 + 8 - watch.z;
-            best = Math.min(best, dx * dx + dz * dz);
+            best = Math.min(best, watch.priority(cx, cz));
         }
         return best;
     }

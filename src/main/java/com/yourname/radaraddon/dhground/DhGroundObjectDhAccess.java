@@ -112,6 +112,12 @@ public final class DhGroundObjectDhAccess {
         return value == null && Boolean.TRUE.equals(isAir.invoke(wrapper)) ? Blocks.AIR.defaultBlockState() : null;
     }
 
+    // DH 2.4.5-b can end the sky run one block above the exclusive MC build limit.
+    // Clip that explicit air only. Bad heights, missing spans and overflow of solids still fail.
+    static int terrainTop(int top, int max, BlockState state) {
+        return top == max + 1 && state.isAir() ? max : top;
+    }
+
     private synchronized void resolvePage() {
         if (checkedPage) return;
         try { pages = new DhGroundObjectDhPage(); }
@@ -125,7 +131,8 @@ public final class DhGroundObjectDhAccess {
         var api = instance;
         var page = api == null ? null : api.pages;
         return page == null ? " publicOnly" : " pages=" + page.pages.sum() + " missing=" + page.incomplete.sum()
-                + " invalid=" + page.invalid.sum();
+                + " invalid=" + page.invalid.sum() + " skyTrim=" + page.trimmed.sum()
+                + " grow=" + DhGroundObjectRunReader.expanded.sum() + " dense=" + DhGroundObjectRunReader.dense.sum();
     }
 
     public DhGroundObjectChunk read(DhGroundObjectDhContext context, int cx, int cz, long revision) throws Exception {
@@ -191,17 +198,25 @@ public final class DhGroundObjectDhAccess {
                 if (count == 0 || count > Math.min(4096, context.maxY() - context.minY() + 2)) return null;
                 List<DhGroundObjectColumnData> points = new ArrayList<>(count);
                 int tintY = Integer.MIN_VALUE;
+                boolean ceilingAir = false;
                 for (int i = 0; i < count; i++) {
                     Object point = Array.get(column, i);
                     if (point == null || detail.getByte(point) != 0) return null;
                     // Official 3.2.0-b / 3.4.0 implementation already adds level.getMinHeight().
                     // API point Y is absolute; adding minY again corrupts negative-Y worlds.
                     int lo = bottom.getInt(point), hi = top.getInt(point);
-                    if (lo < context.minY() || hi > context.maxY() || lo >= hi) return null;
+                    if (lo < context.minY() || lo >= hi) return null;
                     BlockState blockState = blockState(state.get(point));
                     if (blockState == null) return null;
+                    if (hi > context.maxY()) {
+                        if (ceilingAir) return null;
+                        ceilingAir = true;
+                        hi = terrainTop(hi, context.maxY(), blockState);
+                        if (hi > context.maxY()) return null;
+                    }
                     int skyLight = sky.getInt(point), blockLight = block.getInt(point);
                     if (skyLight < 0 || skyLight > 15 || blockLight < 0 || blockLight > 15) return null;
+                    if (lo == hi) continue; // one air cell entirely outside the build range
                     points.add(new DhGroundObjectColumnData(lo, hi, blockState, skyLight, blockLight));
                     if ((x & 3) == 2 && (z & 3) == 2 && !blockState.isAir() && hi >= tintY) {
                         biomes[(x >> 2) * 4 + (z >> 2)] = biome.get(point);
@@ -215,6 +230,7 @@ public final class DhGroundObjectDhAccess {
                     if (run.bottom() != previous) return null;
                     previous = run.top();
                 }
+                if (ceilingAir && previous != context.maxY()) return null;
                 columns[x * 16 + z] = points;
             }
         }

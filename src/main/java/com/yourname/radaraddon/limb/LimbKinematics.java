@@ -85,7 +85,20 @@ public final class LimbKinematics {
 	}
 
 	/** Rest pivot of a hinge relative to the base block's corner. */
-	public static double offset(int[] row) {
+	public static double yawLimit(int[] h) {
+        return h!=null && h.length>6 && h[6]==1 ? 145.0 : YAW_MAX;
+    }
+
+    /** Runtime tool flag after the telescopic offset. Never written into hinge NBT. */
+    static void wrist(int[][] h,boolean enabled) {
+        if (h.length==0) return;
+        int i=h.length-1;
+        if (!enabled && h[i].length<=6) return;
+        h[i]=java.util.Arrays.copyOf(h[i],enabled?7:5);
+        if (enabled) h[i][6]=1;
+    }
+
+    public static double offset(int[] row) {
 		return row.length>5 ? row[5]*0.001 : 0;
 	}
 
@@ -131,7 +144,7 @@ public final class LimbKinematics {
 				w[2] += d[2];
 			}
 			prev = p;
-			double pitch = clamp(value(values, 2 * j), pitchMin(hinges[j]), pitchMax(hinges[j])), yaw = clamp(value(values, 2 * j + 1), YAW_MAX);
+			double pitch = clamp(value(values, 2 * j), pitchMin(hinges[j]), pitchMax(hinges[j])), yaw = clamp(value(values, 2 * j + 1), yawLimit(hinges[j]));
 			q = CraneRigMath.normalize(CraneRigMath.mul(q, CraneRigMath.mul(CraneRigMath.axisAngle(0.0, 1.0, 0.0, -yaw),
 					CraneRigMath.axisAngle(s[0], s[1], s[2], pitch))));
 			int[] a = anchorCell(facing2d, hinges[j]);

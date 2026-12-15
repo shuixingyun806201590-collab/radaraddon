@@ -23,7 +23,7 @@ public final class DhGroundObjectReadGate {
         try {
             worker.execute(() -> {
                 task.runner = Thread.currentThread();
-                try { if (!task.cancelled) task.result.complete(read.call()); }
+                try { if (!task.cancelled) task.finish(read.call()); }
                 catch (Exception | LinkageError failure) { task.result.completeExceptionally(failure); }
                 catch (Error fatal) { failed = true; task.result.completeExceptionally(fatal); throw fatal; }
                 finally { task.runner = null; Thread.interrupted(); busy.set(false); }

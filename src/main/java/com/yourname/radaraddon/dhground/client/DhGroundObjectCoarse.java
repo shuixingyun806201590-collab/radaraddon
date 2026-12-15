@@ -85,11 +85,18 @@ final class DhGroundObjectCoarse {
                 || (authoritative == old.authoritative && chunk.revision > old.revision);
     }
     static boolean accept(DhGroundObjectChunk chunk, boolean authoritative, Vec3 at) {
+        return accept(chunk, authoritative, at, null);
+    }
+    static boolean accept(DhGroundObjectChunk chunk, boolean authoritative, Vec3 at, DhGroundObjectCoarseChunk prepared) {
         DhGroundObjectCoarseChunk previous = CACHE.get(chunk.key());
         boolean compact = chunkDistance(chunk.chunkX, chunk.chunkZ, at) > 1024.0 * 1024.0;
         boolean refine = previous != null && previous.compact && !compact && previous.authoritative == authoritative && chunk.revision == previous.revision;
         if (!newer(chunk, authoritative) && !refine) return false;
-        DhGroundObjectCoarseChunk candidate = new DhGroundObjectCoarseChunk(chunk, authoritative, compact);
+        // A DH worker may provide the four detached samples. Residency, material
+        // preparation and publication still belong to this thread and the live camera.
+        DhGroundObjectCoarseChunk candidate = prepared == null
+                ? new DhGroundObjectCoarseChunk(chunk, authoritative, compact)
+                : compact ? prepared.compacted() : prepared;
         DhGroundObjectCoarseChunk old = CACHE.get(chunk.key());
         long replaced = old == null ? 0 : old.bytes;
         int attempts = 0;
@@ -232,7 +239,8 @@ final class DhGroundObjectCoarse {
         while (it.hasNext()) {
             long key = it.next();
             // Skip up to 256 member lookups for pages that cannot beat this candidate.
-            double score = distance(key, camera);
+            double score = DhGroundObjectClient.FLIGHT.priority(DhGroundObjectChunk.x(key) * 256.0 + 128 - camera.x,
+                    DhGroundObjectChunk.z(key) * 256.0 + 128 - camera.z);
             if (score >= best) continue;
             if (LIVE.containsKey(key)) score += 1e12;
             if (score >= best) continue;

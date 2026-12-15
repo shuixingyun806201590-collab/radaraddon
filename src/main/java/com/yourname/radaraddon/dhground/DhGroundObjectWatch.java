@@ -63,10 +63,10 @@ final class DhGroundObjectWatch {
         return lane == 2 ? forward.next(radius, near) : near.next();
     }
     static int wireBytes(DhGroundObjectChunk c) { return 1024 + DhGroundObjectCodec.encodedSize(c); }
-    double distance(DhGroundObjectChunk c) {
-        double dx = c.chunkX * 16.0 + 8 - x, dz = c.chunkZ * 16.0 + 8 - z;
-        return dx * dx + dz * dz;
+    double priority(int cx, int cz) {
+        return forward.priority(cx * 16.0 + 8 - x, cz * 16.0 + 8 - z);
     }
+    double distance(DhGroundObjectChunk c) { return priority(c.chunkX, c.chunkZ); }
     void offer(DhGroundObjectChunk c) {
         if (!within(c.chunkX, c.chunkZ)) return;
         long key = c.key();

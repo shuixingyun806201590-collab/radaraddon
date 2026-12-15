@@ -20,6 +20,8 @@ final class LanceClientLance {
     Vec3 prevTo;
     /** 包里的世界远端（船上命中时保持它；船上空射时由 LanceShipBeam 用 freeLen 算）。 */
     Vec3 packetTo;
+    java.util.UUID limbId;
+    Vec3 limbExit, limbBack;
     /** 船上（TK-015）：shipId、炮口/炮轴船锚点、空射射程（shipId 0 = 不在船上）。 */
     long shipId;
     com.yourname.radaraddon.vs2.ShipAnchorPoint muzzleAnchor;

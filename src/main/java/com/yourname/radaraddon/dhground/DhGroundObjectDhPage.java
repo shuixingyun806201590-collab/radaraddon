@@ -20,6 +20,7 @@ final class DhGroundObjectDhPage {
     private final Method get, encode, pos, column, state, biome, probe;
     private final Field mapping;
     final LongAdder pages = new LongAdder(), incomplete = new LongAdder(), invalid = new LongAdder();
+    final LongAdder trimmed = new LongAdder();
 
     DhGroundObjectDhPage() throws ReflectiveOperationException {
         cacheClass = Class.forName(CORE + "api.external.methods.data.DhApiTerrainDataCache");
@@ -79,7 +80,7 @@ final class DhGroundObjectDhPage {
             int x = col >> 4, z = col & 15;
             var data = (LongArrayList) column.invoke(source, ox + x, oz + z);
             if (data == null || data.isEmpty()) { incomplete.increment(); return null; }
-            if (data.size() > ctx.maxY() - ctx.minY()) { invalid.increment(); return null; }
+            if (data.size() > ctx.maxY() - ctx.minY() + 1) { invalid.increment(); return null; }
             if (columns == null) {
                 columns = (List<DhGroundObjectColumnData>[]) new List<?>[256];
                 biomes = new Object[16];
@@ -91,13 +92,22 @@ final class DhGroundObjectDhPage {
                 long point = data.getLong(descending ? count - i - 1 : i);
                 int lo = ctx.minY() + ((int)(point >>> 44) & 4095);
                 int hi = lo + ((int)(point >>> 32) & 4095);
-                if (lo != previous || hi <= lo || hi > ctx.maxY()) { invalid.increment(); return null; }
+                if (lo != previous || hi <= lo) { invalid.increment(); return null; }
                 int id = (int) point & Integer.MAX_VALUE;
                 BlockState block = blocks.get(id);
                 if (block == null) {
                     block = ctx.access().blockState(state.invoke(palette, id));
                     if (block == null) { invalid.increment(); return null; }
                     blocks.put(id, block);
+                }
+                if (hi > ctx.maxY()) {
+                    hi = DhGroundObjectDhAccess.terrainTop(hi, ctx.maxY(), block);
+                    if (i != count - 1 || hi > ctx.maxY()) { invalid.increment(); return null; }
+                    if (col == 0) trimmed.increment();
+                    if (lo == hi) {
+                        runs = Arrays.copyOf(runs, i); // ceiling-only air, after a complete column
+                        break;
+                    }
                 }
                 if (!block.isAir()) surfaceId = id;
                 runs[i] = new DhGroundObjectColumnData(lo, hi, block, (int)(point >>> 56) & 15, (int)(point >>> 60));

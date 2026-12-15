@@ -1,9 +1,7 @@
 package com.yourname.radaraddon.dhground;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -19,27 +17,24 @@ public final class DhGroundObjectCodec {
     private DhGroundObjectCodec() {}
 
     public static byte[] encode(DhGroundObjectChunk chunk) {
-        try {
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream(encodedSize(chunk));
-            DataOutputStream out = new DataOutputStream(bytes);
-            out.writeInt(MAGIC); out.writeByte(VERSION);
-            out.writeInt(chunk.chunkX); out.writeInt(chunk.chunkZ);
-            out.writeShort(chunk.minY); out.writeShort(chunk.maxY); out.writeLong(chunk.revision); out.writeShort(chunk.size());
-            out.writeShort(chunk.materialCount());
-            for (int c = 0; c < DhGroundObjectChunk.COLUMNS; c++) out.writeByte(chunk.end(c) - chunk.offset(c));
-            for (int p = 0; p < chunk.materialCount(); p++) {
-                byte[] name = chunk.materialName(p).getBytes(StandardCharsets.UTF_8);
-                out.writeByte(chunk.materialTint(p)); out.writeShort(name.length); out.write(name);
-            }
-            for (int i = 0; i < chunk.size(); i++) {
-                out.writeShort(chunk.bottom(i)); out.writeShort(chunk.top(i));
-                int rgb = chunk.color(i); out.writeByte(rgb >> 16); out.writeByte(rgb >> 8); out.writeByte(rgb);
-                out.writeByte(chunk.kind(i));
-                out.writeShort(chunk.materialIndex(i));
-                for (int face = 0; face < DhGroundObjectChunk.FACE_COUNT; face++) out.writeByte(chunk.light(i, face));
-            }
-            return bytes.toByteArray();
-        } catch (IOException impossible) { throw new IllegalStateException(impossible); }
+        // Same big-endian wire and disk format. Write directly into the exactly
+        // sized body instead of synchronizing on a stream per byte and copying it.
+        ByteBuffer out = ByteBuffer.allocate(encodedSize(chunk));
+        out.putInt(MAGIC).put((byte)VERSION).putInt(chunk.chunkX).putInt(chunk.chunkZ);
+        out.putShort((short)chunk.minY).putShort((short)chunk.maxY).putLong(chunk.revision)
+                .putShort((short)chunk.size()).putShort((short)chunk.materialCount());
+        for (int c = 0; c < DhGroundObjectChunk.COLUMNS; c++) out.put((byte)(chunk.end(c) - chunk.offset(c)));
+        for (int p = 0; p < chunk.materialCount(); p++) {
+            byte[] name = chunk.materialName(p).getBytes(StandardCharsets.UTF_8);
+            out.put((byte)chunk.materialTint(p)).putShort((short)name.length).put(name);
+        }
+        for (int i = 0; i < chunk.size(); i++) {
+            out.putShort((short)chunk.bottom(i)).putShort((short)chunk.top(i));
+            out.putInt(chunk.color(i) << 8 | chunk.kind(i)).putShort((short)chunk.materialIndex(i));
+            for (int face = 0; face < DhGroundObjectChunk.FACE_COUNT; face++) out.put((byte)chunk.light(i, face));
+        }
+        if (out.hasRemaining()) throw new IllegalStateException("Object payload length mismatch");
+        return out.array();
     }
 
     public static int encodedSize(DhGroundObjectChunk chunk) {
