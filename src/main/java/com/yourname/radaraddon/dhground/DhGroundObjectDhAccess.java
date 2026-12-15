@@ -131,7 +131,8 @@ public final class DhGroundObjectDhAccess {
         var api = instance;
         var page = api == null ? null : api.pages;
         return page == null ? " publicOnly" : " pages=" + page.pages.sum() + " missing=" + page.incomplete.sum()
-                + " invalid=" + page.invalid.sum() + " skyTrim=" + page.trimmed.sum();
+                + " invalid=" + page.invalid.sum() + " skyTrim=" + page.trimmed.sum()
+                + " grow=" + DhGroundObjectRunReader.expanded.sum() + " dense=" + DhGroundObjectRunReader.dense.sum();
     }
 
     public DhGroundObjectChunk read(DhGroundObjectDhContext context, int cx, int cz, long revision) throws Exception {

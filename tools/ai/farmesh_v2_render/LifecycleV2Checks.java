@@ -40,6 +40,11 @@ public final class LifecycleV2Checks {
     }
     public static void main(String[]args)throws Exception{
         batchEviction();
+        check(DhGroundObjectClient.advanceFrame(131,1000),"first frame advances");
+        for(int tick=1;tick<10;tick++)
+            check(!DhGroundObjectClient.advanceFrame(131,1000+tick*1000000L),"catch-up ticks share one frame budget");
+        check(DhGroundObjectClient.advanceFrame(132,12000000),"new visible frame unblocks");
+        check(DhGroundObjectClient.advanceFrame(132,112000000),"missing sky callback cannot stall source");
         tick(Vec3.ZERO);Object conn=MC.getConnection().getConnection();ClientLevel initial=MC.level;
         check(!DhGroundObjectClient.acceptImported(new ClientLevel(),conn,flat(0,0,1)),"DH result from another world rejected");
         check(!DhGroundObjectClient.acceptImported(initial,new Object(),flat(0,0,1)),"DH result from another connection rejected");

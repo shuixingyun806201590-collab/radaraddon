@@ -23,7 +23,7 @@ import com.mojang.blaze3d.vertex.*;
 public final class DhGroundMeshShader {public static final VertexFormat FORMAT=new VertexFormat(com.google.common.collect.ImmutableMap.<String,VertexFormatElement>builder()
  .put("Position",DefaultVertexFormat.ELEMENT_POSITION).put("UV0",DefaultVertexFormat.ELEMENT_UV0).put("Color",DefaultVertexFormat.ELEMENT_COLOR)
  .put("Normal",DefaultVertexFormat.ELEMENT_NORMAL).put("Padding",DefaultVertexFormat.ELEMENT_PADDING).put("UV2",DefaultVertexFormat.ELEMENT_UV2).build());}'''
-    stubs[C+'DhGroundFrameClock.java']=stubs[C+'DhGroundFrameClock.java'].replace('public static final int UPLOAD=', 'static long lastWhole(){return 0;} static long wholeMedian(){return 0;} public static final int UPLOAD=')
+    stubs[C+'DhGroundFrameClock.java']=stubs[C+'DhGroundFrameClock.java'].replace('public static final int UPLOAD=', 'static long frameStamp(){return 0;} static long lastWhole(){return 0;} static long wholeMedian(){return 0;} public static final int UPLOAD=')
     stubs[C+'DhGroundObjectDhSource.java']='''package com.yourname.radaraddon.dhground.client;
 public final class DhGroundObjectDhSource {public static void tick(net.minecraft.client.multiplayer.ClientLevel w,Object c,net.minecraft.world.phys.Vec3 p,int r){}public static void clear(){}public static String status(){return "source boundary";}}'''
     stubs[C+'DhGroundNearCoverage.java']='''package com.yourname.radaraddon.dhground.client;

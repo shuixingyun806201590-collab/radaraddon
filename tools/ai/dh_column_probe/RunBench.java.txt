@@ -65,6 +65,24 @@ public class RunBench {
             data[c]=spans;
         }
     }
+    static void irregularTerrain(){
+        for(int c=0;c<256;c++){
+            int boundary=-63+Math.floorMod(3*(c/16)+7*(c%16),13);
+            int ground=70+Math.floorMod(7*(c/16)+3*(c%16),9);
+            data[c]=List.of(new DhGroundObjectColumnData(-64,boundary,Blocks.DIRT.defaultBlockState(),0,0),
+                    new DhGroundObjectColumnData(boundary,ground,Blocks.GRASS_BLOCK.defaultBlockState(),15,0),
+                    new DhGroundObjectColumnData(ground,320,Blocks.AIR.defaultBlockState(),15,0));
+        }
+    }
+    static void checkSplits(){
+        irregularTerrain();
+        long before=DhGroundObjectRunReader.dense.sum(), growth=DhGroundObjectRunReader.expanded.sum();
+        compare();
+        assert DhGroundObjectRunReader.dense.sum()==before && DhGroundObjectRunReader.expanded.sum()>growth;
+        var c=convert(true);
+        assert c.size()>1024 && DhGroundObjectCodec.decode(DhGroundObjectCodec.encode(c)).sameContent(c);
+        System.out.println("PASS uneven terrain grows within span bounds, no dense fallback");
+    }
     public static void main(String[] args) {
         setup();
         compare();
@@ -90,5 +108,6 @@ public class RunBench {
             }
             compare();
         }
+        checkSplits();
     }
 }

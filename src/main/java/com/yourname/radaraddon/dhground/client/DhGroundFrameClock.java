@@ -123,6 +123,8 @@ final class DhGroundFrameClock {
 	/** The last whole frame's length (ns; 0 none yet, or after a pause): the tiles' arrival budget scales with it (low frame rates). */
 	private static long lastWholeNs;
 
+	static long frameStamp() { return lastFrame; }
+
 	static long lastWhole() {
 		return lastWholeNs;
 	}
