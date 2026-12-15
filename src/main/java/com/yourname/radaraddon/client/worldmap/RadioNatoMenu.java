@@ -325,10 +325,8 @@ public final class RadioNatoMenu {
         add("伞兵空投 ×" + com.yourname.radaraddon.radionet.AirdropCatalog.SEATS + " · "
                 + com.yourname.radaraddon.radionet.AirdropCatalog.cost(com.yourname.radaraddon.radionet.AirdropCatalog.SEATS) + "券", K_AIRDROP, 0);
             add(com.yourname.radaraddon.radionet.AirdropCatalog.ARMOR_LABEL, K_ARMOR_DROP, 0);
-        add("CH-53 · 自动接我和步兵",K_LIFT,0);
+        add("CH-53 · 在我附近降落",K_LIFT,0);
         add("CH-53 · 在此降落",K_LIFT,1);
-        add("CH-53 · 登机",K_LIFT,2);
-        add("CH-53 · 下机",K_LIFT,3);
         add("CH-53 · 交还区域指挥",K_LIFT,4);
         add("解散我的队友机", K_SUPPORT_DISMISS, 0);
         add("返回", K_BACK, 0);

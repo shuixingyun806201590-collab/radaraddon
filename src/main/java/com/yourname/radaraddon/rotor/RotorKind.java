@@ -47,10 +47,9 @@ public enum RotorKind {
         return family == Family.HEAVY;
     }
 
-    /** Create 应力冲击（SU），桨越多 / 越大越吃应力。 */
+    /** Internal drive has no Create stress cost, even if an optional shaft is connected. */
     public float stressSu() {
-        if (isTail()) return 4f;
-        return (isLarge() ? 5.5f : 3.0f) * blades;
+        return 0f;
     }
 
     /** Base geo file name without path/extension, e.g. {@code 3bladelightrotor}. */

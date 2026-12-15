@@ -59,7 +59,26 @@ final class AirLift {
         }
         return new DeckSpot(floor,Direction.EAST);
     }
+    // Only the open six-row cabin counts. VS ships rotate independently of the world.
+    boolean inCabin(Object body,net.minecraft.server.level.ServerPlayer player,boolean standing){
+        if(player==null || player.isSpectator() || !player.isAlive() || player.isPassenger() || origin==null)return false;
+        Vec3 local=VsPhysics.pointToLocal(body,player.position(),false);
+        if(local==null)return false;
+        double x=local.x-origin.getX(),y=local.y-origin.getY(),z=local.z-origin.getZ();
+        if(!standing)return x>=-1 && x<4 && z>=-6.3 && z<.3 && y>-.4 && y<2;
+        if(!(x>=-.8 && x<2.75 && z>=-5.9 && z<-.1 && Math.abs(y)<=.18) || !player.onGround())return false;
+        Object contact=VsPhysics.entityShip(player);
+        if(contact!=null && VsPhysics.shipId(contact)!=sid)return false;
+        if(!(VsPhysics.shipLevel(player.serverLevel(),body) instanceof ServerLevel yard))return false;
+        BlockPos floor=origin.offset((int)Math.floor(x),-1,(int)Math.floor(z));
+        var deck=LoadedBlocks.state(yard,floor);
+        return deck!=null && !deck.getCollisionShape(yard,floor).isEmpty() &&
+            VsPhysics.shipId(VsPhysics.shipAt(yard,floor))==sid;
+    }
     TacV findPad(ServerLevel l,Object body,TacV at){
+        return findPad(l,body,at,1.28);
+    }
+    TacV findPad(ServerLevel l,Object body,TacV at,double clearance){
         Vec3 pos=VsPhysics.worldPos(body),deck=VsPhysics.pointToWorld(body,Vec3.atBottomCenterOf(origin),false);
         if(pos==null || deck==null)return null;
         for(int n=0;n<4;n++){
@@ -82,7 +101,7 @@ final class AirLift {
                 int h=l.getHeight(Heightmap.Types.MOTION_BLOCKING,x+a,z+b);
                 if(h>high || h<high-1){ok=false;break;}
             }
-            if(ok)return new TacV(x+.5,high+1.28+pos.y-deck.y,z+.5);
+            if(ok)return new TacV(x+.5,high+clearance+pos.y-deck.y,z+.5);
         }
         return null;
     }

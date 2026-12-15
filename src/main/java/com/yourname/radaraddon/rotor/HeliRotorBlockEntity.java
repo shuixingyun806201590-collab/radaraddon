@@ -4,6 +4,7 @@ import com.simibubi.create.content.equipment.goggles.IHaveGoggleInformation;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.menu.HeliRotorMenu;
+import com.yourname.radaraddon.testflight.craft.RotorLaw;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VSCompat;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -34,7 +35,7 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * 螺旋桨：底部吃 Create 轴，推力对齐控制学喷气（指令牛顿 × 转速/256 × 完好度）。
+ * 螺旋桨：内置驱动，底部 Create 轴可选，推力对齐控制学喷气（指令牛顿 × 转速/256 × 完好度）。
  * 不走飞艇总控总线。
  */
 public class HeliRotorBlockEntity extends KineticBlockEntity
@@ -56,19 +57,11 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     private long pilotUntil = Long.MIN_VALUE;
     private double pilotFraction;
 
-    private float pilotTail;
-
-    public float tailSpeed(float main) {
-        return (float) com.yourname.radaraddon.testflight.craft.RotorLaw.tailSpin(
-                kineticFactor(), main, integrity < .05f, isOverStressed());
+    private boolean piloted() {
+        return level != null && !level.isClientSide && level.getGameTime() <= pilotUntil;
     }
 
-    private boolean pilotedTail() {
-        return kind.isTail() && level != null && !level.isClientSide && level.getGameTime() <= pilotUntil;
-    }
-
-    public void seatDrive(double fraction, float main) {
-        pilotTail = kind.isTail() ? tailSpeed(main) : 0;
+    public void seatDrive(double fraction) {
         pilotUntil = level.getGameTime() + 2;
         pilotFraction = Mth.clamp(fraction, 0.0, 1.0);
     }
@@ -76,11 +69,15 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     public void releaseSeatDrive() {
         pilotUntil = Long.MIN_VALUE;
         pilotFraction = 0;
-        pilotTail = 0;
+    }
+
+    // Capacity is needed while detecting the airframe, before the first pilot tick.
+    public float seatSpin() {
+        return (float) RotorLaw.spin(0, true, false, false, integrity);
     }
 
     public double seatCapacity() {
-        return integrity >= .05f ? kineticFactor() * integrity * maxThrustNewtons() : 0;
+        return seatSpin() * integrity * maxThrustNewtons();
     }
     private double horizontalTilt;
     private double verticalTilt;
@@ -92,7 +89,7 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     private int syncCooldown;
     /** RS-1 服务端：按世界坐标给附近玩家下发转速比。 */
     private final RotorSpinSync spinSync = new RotorSpinSync();
-    /** RS-1 客户端：服务端下发的转速比；小于 0 = 没收到，用 Create 转速。 */
+    /** RS-1 客户端：服务端下发的转速比；小于 0 = 没收到，用本地转速。 */
     private float syncedSpin = -1f;
     /** RS-1 客户端：渲染时按游戏时间积分的桨叶角，不靠客户端方块实体 tick。 */
     private float clientAngle;
@@ -156,18 +153,18 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     }
 
     public float getRpm() {
-        return pilotedTail() ? pilotTail * FULL_RPM : Math.abs(getSpeed());
+        return spinRatio() * FULL_RPM;
     }
 
     public float spinRatio() {
         if (syncedSpin >= 0f && level != null && level.isClientSide) {
             return syncedSpin;
         }
-        if (pilotedTail()) return pilotTail;
+        if (piloted()) return seatSpin();
         if (wingmanSpin > 0.001f) {
             return Mth.clamp(wingmanSpin, 0f, 1.25f);
         }
-        return Mth.clamp(Math.abs(getSpeed()) / FULL_RPM, 0f, 1.25f);
+        return (float) kineticFactor();
     }
 
     /** 僚机组装件上没有 Create 轴，用这个转桨，不要走 VS 推力 tick。 */
@@ -187,8 +184,8 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     }
 
     public double kineticFactor() {
-        if (isOverStressed()) return 0.0;
-        return Mth.clamp(Math.abs(getSpeed()) / (double) FULL_RPM, 0.0, 1.25);
+        double shaft = isOverStressed() ? 0 : Math.abs(getSpeed()) / (double) FULL_RPM;
+        return RotorLaw.spin(shaft, piloted(), Math.abs(commandedThrust) > 0, wingmanSpin > .001f, integrity);
     }
 
     public float getIntegrity() {
@@ -323,12 +320,12 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
         containerData.set(HeliRotorMenu.DATA_THROTTLE,
                 Mth.clamp((int) Math.round(Math.abs(deliveredThrust) / max * 1000.0), 0, 1000));
         containerData.set(HeliRotorMenu.DATA_RPM, Math.round(getRpm() * 10f));
-        containerData.set(HeliRotorMenu.DATA_AUTO, isOverStressed() ? 1 : 0);
+        containerData.set(HeliRotorMenu.DATA_AUTO, 0);
         containerData.set(HeliRotorMenu.DATA_CONNECTED, cachedShip != null ? 1 : 0);
         containerData.set(HeliRotorMenu.DATA_KIND, kind.ordinal());
         containerData.set(HeliRotorMenu.DATA_H_TILT, (int) Math.round(Math.toDegrees(horizontalTilt) * 10.0));
         containerData.set(HeliRotorMenu.DATA_V_TILT, (int) Math.round(Math.toDegrees(verticalTilt) * 10.0));
-        containerData.set(HeliRotorMenu.DATA_KINETIC, Mth.clamp((int) Math.round((pilotedTail() ? pilotTail : kineticFactor()) * 1000.0), 0, 1500));
+        containerData.set(HeliRotorMenu.DATA_KINETIC, Mth.clamp((int) Math.round(spinRatio() * 1000.0), 0, 1500));
         containerData.set(HeliRotorMenu.DATA_DELIVERED, (int) Math.round(deliveredThrust));
         containerData.set(HeliRotorMenu.DATA_MAX, (int) Math.round(max));
     }
@@ -351,11 +348,7 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
         String size = kind.isTail() ? "尾桨" : (kind.isLarge() ? "大型" : "轻型");
         tooltip.add(Component.literal("    " + size + " " + kind.blades + "桨"));
         tooltip.add(Component.literal(String.format("    推力 %.0f / %.0f N", deliveredThrust, maxThrustNewtons())));
-        tooltip.add(Component.literal(String.format("    转速 %.0f RPM  应力 %.1f SU",
-                Math.abs(getSpeed()), kind.stressSu())));
-        if (isOverStressed()) {
-            tooltip.add(Component.literal("    §c应力过载"));
-        }
+        tooltip.add(Component.literal(String.format("    转速 %.0f RPM  内置驱动", getRpm())));
         return true;
     }
 
@@ -379,8 +372,7 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
 
         if (level.getGameTime() <= pilotUntil) {
             // One bounded disk force at the physics step replaces per-block impulses.
-            deliveredThrust = pilotFraction * (kind.isTail()
-                    ? pilotTail * integrity * maxThrustNewtons() : seatCapacity());
+            deliveredThrust = pilotFraction * seatCapacity();
             if (level instanceof ServerLevel sl) spinSync.tick(sl, worldPosition, spinRatio());
             syncContainerData();
             if (syncCooldown-- <= 0) { syncCooldown = 12; sendData(); }
@@ -495,7 +487,7 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
         super.write(tag, clientPacket);
         tag.putDouble("CmdThrust", clientPacket && level != null && level.getGameTime() <= pilotUntil ? pilotFraction * maxThrustNewtons() : commandedThrust);
         // Late tracking can miss the one-off spin packet before the client has this BE.
-        if (clientPacket && kind.isTail()) tag.putFloat("TailSpin", spinRatio());
+        if (clientPacket) tag.putFloat("RotorSpin", spinRatio());
         tag.putDouble("HTilt", horizontalTilt);
         tag.putDouble("VTilt", verticalTilt);
         tag.putFloat("Integrity", integrity);
@@ -506,7 +498,7 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
     @Override
     protected void read(CompoundTag tag, boolean clientPacket) {
         super.read(tag, clientPacket);
-        if (clientPacket && kind.isTail() && tag.contains("TailSpin")) applySyncedSpin(tag.getFloat("TailSpin"));
+        if (clientPacket && tag.contains("RotorSpin")) applySyncedSpin(tag.getFloat("RotorSpin"));
         if (tag.contains("CmdThrust")) {
             commandedThrust = tag.getDouble("CmdThrust");
         } else if (tag.contains("Throttle")) {

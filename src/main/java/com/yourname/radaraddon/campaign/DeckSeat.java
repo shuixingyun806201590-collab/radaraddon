@@ -5,7 +5,6 @@ import com.yourname.radaraddon.campaign.soldier.FriendlySoldier;
 import com.yourname.radaraddon.crew.CrewContent;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.*;
-import net.minecraft.world.entity.player.Player;
 import com.yourname.radaraddon.campaign.soldier.SoldierMob;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.*;
@@ -67,6 +66,7 @@ public final class DeckSeat extends Entity {
         super(type,l);noPhysics=true;setNoGravity(true);
     }
     static DeckSeat mount(ServerLevel l,long ship,DeckSpot spot,LivingEntity s,Vec3 ground){
+        if(!(s instanceof SoldierMob))return null;
         DeckSeat seat=new DeckSeat(CrewContent.DECK,l);
         seat.ship=ship;seat.spot=spot;seat.ground=ground;seat.setPos(ground);
         seat.renew();
@@ -79,20 +79,15 @@ public final class DeckSeat extends Entity {
     void release(){until=-1;}
     boolean descending(){return exiting;}
     boolean occupies(DeckSpot slot){return slot.equals(spot);}
-    void playerCabin(){cabin=true;}
-    private boolean releasing;
-    public boolean lockCabin(){
-        return cabin && !releasing && !isRemoved() && (exiting || level().getGameTime()<=until);
-    }
     boolean seated(){return !exiting && entityData.get(FRAME)==MarchPath.CLIMB;}
     @Override protected void defineSynchedData(){entityData.define(FRAME,0);entityData.define(DESCENT,0);}
-    @Override protected boolean canAddPassenger(Entity e){return (e instanceof SoldierMob || e instanceof Player) && !isVehicle();}
+    @Override protected boolean canAddPassenger(Entity e){return e instanceof SoldierMob && !isVehicle();}
     @Override public double getPassengersRidingOffset(){return 0;}
     @Override protected void positionRider(Entity e,Entity.MoveFunction move){
         if(!hasPassenger(e))return;
         move.accept(e,getX(),getY(),getZ());
         e.fallDistance=0;
-        if(e instanceof LivingEntity s && !(e instanceof Player)){
+        if(e instanceof SoldierMob s){
             s.setYRot(getYRot());s.setYBodyRot(getYRot());s.setYHeadRot(getYRot());
         }
     }
@@ -197,10 +192,8 @@ public final class DeckSeat extends Entity {
         return true;
     }
     private void leave(LivingEntity s,Vec3 at){
-        releasing=true;
         s.stopRiding();
-        if(s instanceof net.minecraft.server.level.ServerPlayer p)p.connection.teleport(at.x,at.y,at.z,p.getYRot(),p.getXRot());
-        else s.setPos(at);
+        s.setPos(at);
         s.setDeltaMovement(Vec3.ZERO);s.fallDistance=0;discard();
     }
     @Override protected void addAdditionalSaveData(CompoundTag tag){

@@ -12,6 +12,8 @@ import org.valkyrienskies.core.api.ships.ShipForcesInducer;
 public final class VsRotorInducer implements ShipForcesInducer {
     private transient volatile VsRotorDemand command;
     private transient volatile double fraction;
+    private transient volatile double measuredMass;
+    private transient volatile long measuredAt;
     private transient volatile boolean failed;
     private transient long shipId;
 
@@ -38,6 +40,12 @@ public final class VsRotorInducer implements ShipForcesInducer {
 
     public synchronized void stop(){command=null;fraction=0;}
     public double fraction(){return fraction;}
+
+    /** Only trust recent physics samples while the controller is running. */
+    public double massOrNaN(){
+        long at=measuredAt;
+        return command!=null && at!=0 && System.nanoTime()-at<500_000_000L?measuredMass:Double.NaN;
+    }
 
     @Override public void applyForces(PhysShip ship){
         var d=command;
@@ -79,6 +87,8 @@ public final class VsRotorInducer implements ShipForcesInducer {
             if(torque==null)throw new IllegalStateException("invalid rotor inertia");
             synchronized(this){
                 if(command!=d || System.nanoTime()>d.expires())return;
+                measuredMass=body.mass();
+                measuredAt=System.nanoTime();
                 fraction=Math.min(1,magnitude*body.mass()/d.capacity());
                 ship.applyInvariantForce(acceleration.mul(body.mass()));
                 ship.applyInvariantTorque(new Vector3d(torque[0],torque[1],torque[2]));

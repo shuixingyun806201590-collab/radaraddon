@@ -177,8 +177,7 @@ public class HeliRotorScreen extends AbstractContainerScreen<HeliRotorMenu> {
     protected void renderLabels(GuiGraphics g, int mx, int my) {
         g.drawString(font, title, 8, 6, 0xFFE8F0FF, false);
         String link = menu.isConnected() ? "§a已挂船" : "§c未在船上";
-        String over = menu.isOverstressed() ? "  §c应力过载" : "";
-        g.drawString(font, link + over, 8, 22, 0xFFAABBCC, false);
+        g.drawString(font, link + "  §a内置驱动", 8, 22, 0xFFAABBCC, false);
 
         int pctT = Math.round(displayTarget() * 100);
         int pctA = Math.round(menu.getThrottle() * 100);
@@ -192,7 +191,7 @@ public class HeliRotorScreen extends AbstractContainerScreen<HeliRotorMenu> {
                 8, 94, 0xFFAABBCC, false);
         g.drawString(font, String.format("垂直倾角 %.1f°", menu.getVerticalTiltDeg()),
                 8, 124, 0xFFAABBCC, false);
-        g.drawString(font, "底部接轴  侧面红石=推力  飞控=喷气端口", 8, 140, 0xFF778899, false);
+        g.drawString(font, "无需应力  侧面红石=推力  飞控=喷气端口", 8, 140, 0xFF778899, false);
     }
 
     @Override

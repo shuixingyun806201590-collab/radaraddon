@@ -40,6 +40,7 @@ public class FiresupportcallermortarItem extends Item {
 		if (player.isShiftKeyDown()) {
 			// BP-1：潜行+右键 = 打开电台界面（背着电台就是背负电台，否则附近的电台）；不开轮盘、不快标。
 			if (!level.isClientSide && player instanceof ServerPlayer sp) {
+				if (RadioNetOps.openCabinMap(sp)) return InteractionResultHolder.success(stack);
 				RadioStationSnap near = RadioNetOps.findNear(sp);
 				if (near == null) {
 					sp.displayClientMessage(Component.literal("§c附近 10 格需要电台或机载火控，或背上背负电台"), true);

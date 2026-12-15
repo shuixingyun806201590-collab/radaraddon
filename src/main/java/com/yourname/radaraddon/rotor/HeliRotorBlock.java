@@ -33,7 +33,7 @@ import net.minecraftforge.network.NetworkHooks;
 import javax.annotation.Nullable;
 
 /**
- * 旋翼：底部接 Create 轴；右键 GUI 设推力（对齐控制学喷气）。
+ * 旋翼：内置驱动，底部可接 Create 轴；右键 GUI 设推力（对齐控制学喷气）。
  */
 public class HeliRotorBlock extends KineticBlock implements IBE<HeliRotorBlockEntity> {
 
