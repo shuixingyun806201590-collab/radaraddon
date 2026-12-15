@@ -9,7 +9,7 @@
 - Codex [陆空 RTS](docs/ai/tasks/2026-12-16-rts.md) integrate-coordination-20261215@b9ddb5b3781f 含 90ccca0b32a7，海猴 DFC1BA03 已装，radionet=13，本机已登记，待实测。
 - Codex [机械肢姿态与驾驶](docs/ai/tasks/2026-12-16-limb-pose.md) integrate-sead-dead-20261210@cb0b6f9bab42，复查 limb、cannon/lance 关节限位与持续跟随。
 - Codex [光矛触手](docs/ai/tasks/2026-12-15-limb-lance.md) integrate-sead-dead-20261210@a8241bd26dcb，含 d20b39184，候选 5AFB557C 已安排退出后覆盖，核查 D:/CodexBuilds/releases/limbtip-a8241bd26dcb/after-exit.txt，待实测。
-- Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) integrate-urban-20261213@19ca089db2df，I 键启停，海猴 DCD5EDF3 已安排退出后覆盖，核对卡中 after-exit.txt。
+- Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) integrate-urban-20261213，海猴弹射座椅崩溃，FlightEffect、CraftNetwork、CraftSessions 和连接回归。
 - Codex [自由进舱](docs/ai/tasks/2026-12-15-lift.md) 4c960f48b 已含于陆空 RTS。
 - Codex [上传分流与近景优先](docs/ai/tasks/2026-12-15-stream-recovery.md) d3aefb9448fd 海猴 594911EE，实机待验。
 - Codex [铁路与渲染调度](docs/ai/tasks/2026-12-15-rail-pacing.md) 5de0e4a6d1a4 已覆盖海猴 590C9B12，实机待验。
