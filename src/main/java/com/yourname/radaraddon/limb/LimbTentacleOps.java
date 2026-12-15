@@ -44,7 +44,7 @@ public final class LimbTentacleOps {
 		// A held input can arrive every other tick. Scan the authorized hull once.
 		BlockPos at = m.order==LimbTentacleWheel.GUIDE ? LimbSeat.authorized(p) : null;
 		if (at==null) at=controlAt(p);
-		if (m.order==LimbTentacleWheel.GUIDE && (at==null || at.asLong()!=m.block || m.aim<0 || m.aim>2)) return;
+		if (m.order==LimbTentacleWheel.GUIDE && (at==null || at.asLong()!=m.block || m.aim<0 || m.aim>4)) return;
 		if (at == null) {
 			say(p, LimbTentacleWheel.refusal(false, 0.0, false, false, false, false, false));
 			return;
@@ -53,7 +53,14 @@ public final class LimbTentacleOps {
 		if (ship == null) {
 			return;
 		}
-		List<LimbBaseBlockEntity> ts = tentacles(level, at);
+		List<LimbBaseBlockEntity> ts = allTips(level, at);
+        if (m.order==LimbTentacleWheel.GUIDE && m.aim>=3) {
+            Vec3 point=new Vec3(m.x,m.y,m.z);
+            if (!(point.distanceToSqr(p.getEyePosition())<=RANGE*RANGE)) return;
+            for (var arm:ts) if (arm.lance()) arm.emitter.manual(level,p,m.aim==3 ? point : null);
+            return;
+        }
+        ts.removeIf(LimbBaseBlockEntity::lance);
 		if (ts.isEmpty()) {
 			say(p, "no_tentacle");
 			return;
@@ -452,6 +459,12 @@ public final class LimbTentacleOps {
 
 	/** The tentacles on the ship of {@code pos} (assembled, a claw on the tip), sorted by position. */
 	public static List<LimbBaseBlockEntity> tentacles(ServerLevel level, BlockPos pos) {
+        var arms=allTips(level,pos);
+        arms.removeIf(LimbBaseBlockEntity::lance);
+        return arms;
+    }
+
+    static List<LimbBaseBlockEntity> allTips(ServerLevel level,BlockPos pos) {
 		List<LimbBaseBlockEntity> out = new ArrayList<>();
 		Object ship = VsPhysics.shipAt(level, pos);
 		AABB box = ship == null ? null : VsPhysics.localBounds(ship);

@@ -48,6 +48,39 @@ public final class LimbTentacleClient {
 	private static int handTicks, tapOrder, lastSent;
 	private static BlockPos handStation;
 	private static boolean pickClick;
+    private static boolean firing;
+    private static boolean hasLance(Minecraft mc) {
+        if (!available(mc)) return false;
+        for (byte task:LimbStationClient.state().tasks) if (task>=20 && task<=25) return true;
+        return false;
+    }
+
+    @SubscribeEvent
+    public static void lanceInput(net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
+        if (event.isAttack() && hasLance(Minecraft.getInstance())) {
+            event.setSwingHand(false);
+            event.setCanceled(true);
+        }
+    }
+
+    private static void lanceTick(Minecraft mc) {
+        if (!hasLance(mc)) { firing=false; return; }
+        boolean held=mc.options.keyAttack.isDown();
+        if (!held && !firing || held && firing && mc.player.tickCount%2!=0) return;
+        Vec3 eye=mc.player.getEyePosition();
+        var hit=LimbStationClient.aim();
+        Vec3 point=held && hit!=null ? hit.hit : eye;
+        if (held && (hit==null || hit.aim==LimbTentacleWheel.AIM_NONE)) {
+            var camera=mc.gameRenderer.getMainCamera();
+            Vec3 dir=Vec3.directionFromRotation(camera.getXRot(),camera.getYRot());
+            point=camera.getPosition().add(dir.scale(eye.subtract(camera.getPosition()).dot(dir)+RANGE-1));
+        }
+        if (point.distanceToSqr(eye)>RANGE*RANGE)
+            point=eye.add(point.subtract(eye).normalize().scale(RANGE-0.5));
+        LimbDriveNetwork.CHANNEL.sendToServer(new LimbTentaclePacket(LimbTentacleWheel.GUIDE,held?3:4,
+            point.x,point.y,point.z,LimbStationClient.station().asLong(),-1,-1));
+        firing=held;
+    }
 	// Pick-block can be skipped by vanilla on a ray miss. Catch that edge too,
 	// but keep the key mapping in charge of held state and user rebindings.
 	@SubscribeEvent
@@ -168,7 +201,8 @@ public final class LimbTentacleClient {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
-		handTick(mc);
+		lanceTick(mc);
+        handTick(mc);
 		LocalPlayer p = mc.player;
 		BlockPos at = LimbSeat.cell(p);
 		if (at!=null && mc.level!=null && mc.screen==null && !mc.options.keyUse.isDown()
