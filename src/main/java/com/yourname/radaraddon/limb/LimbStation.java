@@ -130,6 +130,7 @@ public final class LimbStation {
 	private static void scan(ServerLevel level,BlockPos pos,Object ship,long ownId,int auto,ServerPlayer holder) {
 		if (ship==null || com.yourname.radaraddon.compat.taov.TaovAllyIff.aiType(level,ownId)!=null) return;
 		List<LimbBaseBlockEntity> ts=LimbTentacleOps.allTips(level,pos);
+        ts.removeIf(b->b.operator!=null && (holder==null || !b.controlledBy(holder)));
 		var emitters=ts.stream().filter(LimbBaseBlockEntity::lance).toList();
         boolean assigned=false;
         java.util.Set<Object> taken = new java.util.HashSet<>();
@@ -306,7 +307,12 @@ public final class LimbStation {
 		if (side != null) snapshot.roll=(float)Math.toDegrees(Math.asin(Math.max(-1,Math.min(1,side.y))));
 		if (plan != null) {
 			for (int i=0; i<plan.n; i++) {
-				if (i<32 && plan.mode[i]==com.yourname.radaraddon.limb.core.CoreTargets.FOOT_LOST) snapshot.failed |= 1<<i;
+				if(viewer!=null && viewer.getUUID().equals(plan.orders.player[i]) && plan.orders.showUntil[i]>level.getGameTime()*.05){
+                    String why=plan.orders.reason[i];
+                    var contact=plan.orders.active[i]?plan.to[i]:null;
+                    snapshot.footHint="腿 "+(i+1)+" · "+why+(contact==null?"":String.format(java.util.Locale.ROOT,"  %.1f / %.1f / %.1f",contact[0],contact[1],contact[2]));
+                }
+                if (i<32 && plan.mode[i]==com.yourname.radaraddon.limb.core.CoreTargets.FOOT_LOST) snapshot.failed |= 1<<i;
 				if (plan.mode[i]==com.yourname.radaraddon.limb.core.CoreTargets.FOOT_PLANTED) snapshot.planted++;
 				snapshot.span=Math.max(snapshot.span,(float)plan.legs[i].reachMax);
 			}

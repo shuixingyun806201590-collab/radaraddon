@@ -96,7 +96,9 @@ public final class LimbStationScreen extends AbstractContainerScreen<LimbStation
 				controls.add(w);
 			}
 		}
-		// LIMB-13: the pages - the controls, the tactical view
+		addRenderableWidget(new RadarGuiTheme.StyledButton(x+imageWidth-194,y+2,62,12,Component.literal("步态 / 分工"),
+                b->com.yourname.radaraddon.limb.LimbStudioPacket.send(0,new net.minecraft.nbt.CompoundTag())));
+        // LIMB-13: the pages - the controls, the tactical view
 		addRenderableWidget(new RadarGuiTheme.SelectableButton(x + imageWidth - 128, y + 2, 58, 12, Component.translatable("message.radaraddon.limb_station.view.tab_controls"),
 				b -> tactical = false, () -> !tactical));
 		addRenderableWidget(new RadarGuiTheme.SelectableButton(x + imageWidth - 66, y + 2, 58, 12, Component.translatable("message.radaraddon.limb_station.view.tab_tactical"),

@@ -78,7 +78,8 @@ public final class LimbDrive {
 		LimbDriver d = BY_SHIP.get(id);
 		if ((keys&128)!=0) {
 			for (var base:LimbTentacleOps.tentacles(level,at)) {
-				var arm=base.tentacleControl();
+				if(!base.controlledBy(p)) continue;
+                var arm=base.tentacleControl();
 				if (arm!=null && arm.suspensionInput(p,keys,seq,now)) {
 					if (d!=null) { d.keys=0; d.crawling=false; }
 					break;

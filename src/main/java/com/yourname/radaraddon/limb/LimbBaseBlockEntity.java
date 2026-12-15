@@ -1724,6 +1724,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 
 	@Override
 	protected void write(CompoundTag compound, boolean clientPacket) {
+        if(!clientPacket && gaitDesign.length>0) compound.putByteArray("LimbGaitDesign1",gaitDesign);
 		super.write(compound, clientPacket);
 		if (clientPacket && level != null) {
 			compound.putLong(NBT_TIME, level.getGameTime());
@@ -1878,6 +1879,11 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	@Override
 	protected void read(CompoundTag compound, boolean clientPacket) {
 		super.read(compound, clientPacket);
+        if(!clientPacket){
+            byte[] saved=compound.getByteArray("LimbGaitDesign1");
+            gaitDesign=saved.length<=com.yourname.radaraddon.limb.core.GaitProfile.MAX_BYTES?saved:new byte[0];
+            operator=null;
+        }
 		List<UUID> before = new ArrayList<>(parts);
 		boolean copied=!clientPacket && compound.contains(ORIGIN,Tag.TAG_LONG) && compound.getLong(ORIGIN)!=worldPosition.asLong();
 		if (!clientPacket) {
@@ -2059,4 +2065,18 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	private static double num(CompoundTag t, String key) {
 		return t.contains(key, Tag.TAG_DOUBLE) ? t.getDouble(key) : Double.NaN;
 	}
+
+    byte[] gaitDesign=new byte[0];
+    UUID operator;
+    boolean controlledBy(net.minecraft.server.level.ServerPlayer p) {
+        if(operator==null)return true;
+        var user=p.serverLevel().getServer().getPlayerList().getPlayer(operator);
+        var seat=user==null || !user.isAlive() || user.serverLevel()!=p.serverLevel()?null:LimbSeat.authorized(user);
+        if(seat==null || com.yourname.radaraddon.vs2.VsPhysics.shipAt(p.serverLevel(),seat)
+                !=com.yourname.radaraddon.vs2.VsPhysics.shipAt(p.serverLevel(),getBlockPos())) {
+            operator=null;
+            return true;
+        }
+        return operator.equals(p.getUUID());
+    }
 }

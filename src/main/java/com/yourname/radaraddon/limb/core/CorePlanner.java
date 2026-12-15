@@ -76,6 +76,12 @@ public final class CorePlanner {
 
 	public final CoreLeg[] legs;
 	public final int n;
+    private final double[] origin;
+    public double comForGait(int axis){return origin[axis];}
+    public GaitProfile profile;
+    public final FootOrders orders;
+    private final double[] customDue;
+    private double style(int k,double fallback){return profile==null?fallback:profile.style[k];}
 	/** Hull boxes (body frame) for the clipping checks: {minX, minY, minZ, maxX, maxY, maxZ}. */
 	public final double[][] hullBoxes;
 	public final int[] mode, group;
@@ -131,7 +137,9 @@ public final class CorePlanner {
 			if (mode[i] != CoreTargets.FOOT_PLANTED && mode[i] != CoreTargets.FOOT_READY) continue;
 			if (best >= 0 && t0[i]-Math.min(0.75,offNeutral(i,s)*0.4)
 					>= t0[best]-Math.min(0.75,offNeutral(best,s)*0.4)) continue;
-			if (supportMargin(s, i, -1) >= 0.0) best = i;
+			double margin=supportMargin(s,i,-1);
+            if (margin>=0 || (brace==null && missing>0 && n-missing==3 && margin>=-Math.min(2.5,h0*.55)
+                    && supported(s)>=3 && s.tilt()<14 && Math.abs(s.v[1])<1.5)) best=i;
 		}
 		return best;
 	}
@@ -149,7 +157,9 @@ public final class CorePlanner {
 	/** The command ramp's acceleration this tick (m/s², along the walk), for the lean. */
 	private double aCmd, sideAccel, squat, grade, reserve=1;
 	public double sideCmd;
-	public boolean needsGrip(){return lgF!=null || surfN[1]<0.9 || grade>0.35;}
+	public double[] brace;
+    public boolean impaired(){return missing>0 && n-missing>=3;}
+    public boolean needsGrip(){return impaired() || lgF!=null || surfN[1]<0.9 || grade>0.35;}
 	private boolean manual, dash, runningJump;
 	private double hopUntil=-1;
 	private double travelSpeed() {return Math.hypot(vCmd,sideCmd);}
@@ -197,6 +207,9 @@ public final class CorePlanner {
 	private double tickNow;
 
 	public CorePlanner(CoreLeg[] legs, double[] comB, double[][] hullBoxes) {
+        origin=comB.clone();
+        orders=new FootOrders(legs.length);
+        customDue=new double[legs.length];
 		this.legs = legs;
 		this.n = legs.length;
 		this.hullBoxes = hullBoxes;
@@ -340,6 +353,11 @@ public final class CorePlanner {
 	/** Leg {@code i}'s stance centre (body frame): its neutral point moved along the walk midway between AEP and PEP. */
 	public double[] home(int i) {
 		double[] nb = legs[i].neutral();
+        if(profile!=null){
+            double d=(profile.style[GaitProfile.WIDTH]-1)*legs[i].standOut;
+            nb[0]+=d*legs[i].fwd[0]+dirB[0]*profile.offset[i]*strideMax;
+            nb[2]+=d*legs[i].fwd[2]+dirB[2]*profile.offset[i]*strideMax;
+        }
 		return new double[] {nb[0] + dirB[0] * mid[i], nb[1], nb[2] + dirB[2] * mid[i]};
 	}
 
@@ -407,7 +425,8 @@ public final class CorePlanner {
 		jumpWanted = false;
 		mode[i] = CoreTargets.FOOT_LOST;
 		pending[i] = false;
-		if (n - missing < 3 || supportMargin(s, -1, -1) < SUPPORT_SLOW) {
+		double allowance=n-missing==3 && s.tilt()<18 ? -Math.min(2,h0*.45) : SUPPORT_SLOW;
+        if (n - missing < 3 || supportMargin(s, -1, -1) < allowance) {
 			lying = true;
 		}
 	}
@@ -453,6 +472,7 @@ public final class CorePlanner {
 				}
 				if (at != null) {
 					anchor[i] = at;
+                    if(orders.player[i]!=null && orders.showUntil[i]>now) orders.reason[i]="已着地";
 					nrmA[i] = readyN[i] != null && jump == JUMP_NONE ? readyN[i].clone() : CoreForces.UP.clone();
 					mode[i] = CoreTargets.FOOT_PLANTED;
 					pending[i] = false;
@@ -480,8 +500,12 @@ public final class CorePlanner {
 			headErr = 0.0;
 		}
 		stepJump(now, s, c, g, hull);
-		if (jump == JUMP_NONE && !lying) {
-			stepGait(now, dt, s, g);
+		if(jump!=JUMP_NONE || lying) {
+            orders.cancelAll();
+            java.util.Arrays.fill(orders.active,false);
+        }
+        if (jump == JUMP_NONE && !lying) {
+            stepGait(now, dt, s, g);
 		}
 		if (c.lie) {
 			lying = true;
@@ -494,6 +518,14 @@ public final class CorePlanner {
 				if (Double.isFinite(y)) fw[1]=Math.max(fw[1],y+legs[i].footR);
 			}
 			poses[i] = fw == null ? null : legs[i].solve(s.toBody(fw));
+            if(fw!=null && profile!=null && jump==JUMP_NONE && !lying){
+                CoreLeg leg=legs[i];
+                double[] bias=profile.sample(i,phase);
+                CorePose custom=leg.solve(s.toBody(fw),bias);
+                if(custom.miss<=Math.max(.07,poses[i].miss)
+                    && CoreClip.hull(custom.points,leg.radius,hullBoxes,leg.hip,.9)<=CLIP_OK
+                    && intrusion(custom,leg,s,g)<=.035) poses[i]=custom;
+            }
 			if (fw!=null && lgF==null && surfN[1]>0.9 && !lying && jump!=JUMP_PUSH)
 				poses[i]=clearPose(i,s,g,fw,poses[i]);
 		}
@@ -567,7 +599,7 @@ public final class CorePlanner {
 			lateral*=scale;
 		}
 		if (missing > 0) {
-			double limit = n - missing >= 4 ? Math.min(1.25, strideMax / n) : 0.0;
+			double limit = n-missing>=4 ? Math.min(1.25,strideMax/n) : n-missing==3 && s.tilt()<15 ? Math.min(.85,strideMax*.3) : 0;
 			want = Math.max(-limit, Math.min(limit, want));
 		}
 		if (lying) {
@@ -598,7 +630,7 @@ public final class CorePlanner {
 		sideAccel=dt>0?Math.max(-10,Math.min(10,(sideCmd-prevSide)/dt)):0;
 		double wMax = Math.min(SPIN_MAX,LAT_MAX/Math.max(0.1,travelSpeed()))*reserve;
 		if(manual) wMax=Math.min(wMax,Math.max(0.16,(vMax-0.65*travelSpeed())/Math.max(1,rFar)));
-		if (missing > 0) wMax = n - missing >= 4 ? Math.min(wMax, 0.25) : 0.0;
+		if (missing > 0) wMax = n-missing>=4 ? Math.min(wMax,.25) : n-missing==3 && s.tilt()<12 ? Math.min(wMax,.12) : 0;
 		double wWant = jump != JUMP_NONE || lying ? 0.0 : Math.max(-wMax, Math.min(wMax, Math.toRadians(c.turn)));
 		wCmd = toward(wCmd, wWant, TURN_ACC * dt * (manual && c.brake ? 2 : 1));
 	}
@@ -612,7 +644,7 @@ public final class CorePlanner {
 	private void stepGait(double now, double dt, CoreState s, CoreGround g) {
 		double vEff = travelSpeed() + Math.abs(wCmd) * rFar;
 		boolean moving = vEff > 0.05;
-		double ts = Math.max(TS_MIN, Math.min(TS_MAX, 0.85 * strideMax / Math.max(vEff, 0.3)));
+		double ts = Math.max(TS_MIN, Math.min(TS_MAX, 0.85 * strideMax * style(GaitProfile.STRIDE,1) / (style(GaitProfile.TEMPO,1)*Math.max(vEff, 0.3))));
 		double a = Math.max(0.0, Math.min(1.0, vEff / FAST));
 		double duty = DUTY_SLOW + (DUTY_FAST - DUTY_SLOW) * a;
 		double tw = Math.min(ts, Math.max(TW_MIN, Math.min(TW_MAX, ts * (1.0 - duty) / duty)));
@@ -624,10 +656,32 @@ public final class CorePlanner {
 				mode[i] = CoreTargets.FOOT_SWING;
 				pending[i] = false;
 			}
-			if (mode[i] == CoreTargets.FOOT_SWING) {
-				if (now >= t1[i] - 1.0e-9) {
+			if(orders.active[i] && mode[i]==CoreTargets.FOOT_PLANTED) orders.active[i]=false;
+            if(orders.active[i] && mode[i]==CoreTargets.FOOT_SWING){
+                if(orders.free[i] && now<orders.until[i] && orders.goal[i]!=null){
+                    double[] dest=manualPoint(i,s,g);
+                    if(dest!=null){
+                        double[] current=swingAt(i,now,s);
+                        from[i]=current; fromB[i]=s.toBody(current);
+                        t0[i]=now;
+                        manualAim(i,dest,s,true);
+                    }
+                    t1[i]=now+.14;
+                    busy=true;
+                    continue;
+                }
+                if(orders.free[i]){
+                    orders.reason[i]="已松开 · 恢复支撑";
+                    orders.active[i]=false;
+                    from[i]=swingAt(i,now,s); fromB[i]=s.toBody(from[i]); t0[i]=now;
+                    t1[i]=now+SETTLE_SWING;
+                    aim(i,s,SETTLE_SWING,0,g);
+                } else if(now>=t1[i]) {orders.active[i]=false;orders.reason[i]="等待着地";}
+            }
+            if (mode[i] == CoreTargets.FOOT_SWING) {
+                if (now >= t1[i] - 1.0e-9) {
 					mode[i] = CoreTargets.FOOT_READY;
-				} else if ((now - t0[i]) / (t1[i] - t0[i]) < 0.5) {
+				} else if (!orders.active[i] && (now - t0[i]) / (t1[i] - t0[i]) < 0.5) {
 					aim(i, s, t1[i] - now, tsOf[i], g);
 				}
 			}
@@ -654,7 +708,8 @@ public final class CorePlanner {
 			}
 			busy |= pending[i] || mode[i] == CoreTargets.FOOT_SWING;
 		}
-		// a leg about to lose its foot, or (standing) a foot far off its neutral point
+		if(lgF==null && surfN[1]>.9 && manualStep(now,s,g)) return;
+        // a leg about to lose its foot, or (standing) a foot far off its neutral point
 		boolean settle = false;
 		int urgent = -1;
 		for (int i = 0; i < n; i++) {
@@ -681,6 +736,23 @@ public final class CorePlanner {
 			lastCross[0] = Double.NEGATIVE_INFINITY;
 		}
 		period = T;
+        if(profile!=null && moving && missing==0 && lgF==null && surfN[1]>.9 && urgent<0){
+            int spare=supported(s)-Math.max(2,n/2);
+            for(int i=0;i<n;i++){
+                if(pending[i]) spare--;
+                double delta=phase-profile.phase[i];
+                delta-=Math.floor(delta);
+                if(delta<DT/T+1e-6) customDue[i]=now+.45*T;
+            }
+            for(int i=0;i<n && spare>0;i++){
+                if(customDue[i]<=now || mode[i]!=CoreTargets.FOOT_PLANTED || pending[i]) continue;
+                if(s.tilt()>14 && supportMargin(s,i,-1)<0) continue;
+                lift(i,now,now,s,sw,ts,g);
+                customDue[i]=Double.NEGATIVE_INFINITY;
+                spare--;
+            }
+            return;
+        }
 		// the leg about to lose its foot: its group lifts now if the others stand (Walknet: a leg at its posterior extreme
 		// position lifts)
 		if (urgent >= 0) {
@@ -737,7 +809,7 @@ public final class CorePlanner {
 			lastCross[gi] = tc;
 			if (wave) {
 				if (moving || urgent >= 0 || offNeutral(next, s) > 0.15) {
-					lift(next, now, tc, s, sw, moving ? ts : 0.0, g);
+					lift(next, now, tc, s, missing>0 && n-missing==3 ? Math.min(.165,sw) : sw, moving ? ts : 0.0, g);
 				}
 				continue;
 			}
@@ -773,7 +845,73 @@ public final class CorePlanner {
 		}
 	}
 
-	static boolean crossed(double prev, double now, double at) {
+	private double[] manualPoint(int i,CoreState s,CoreGround g){
+        double[] req=orders.goal[i];
+        for(int j=0;j<(orders.free[i]?1:9);j++){
+            double angle=(j-1)*Math.PI/4;
+            double x=req[0]+(j==0?0:.5*Math.cos(angle)),z=req[2]+(j==0?0:.5*Math.sin(angle));
+            double floor=g.top((int)Math.floor(x),(int)Math.floor(z));
+            if(!Double.isFinite(floor)) continue;
+            double y=orders.free[i]?req[1]:floor+legs[i].footR;
+            if(y<floor+legs[i].footR-.01 || !orders.free[i] && Math.abs(floor-req[1])>1) continue;
+            double[] c={x,y,z};
+            if(!clearPose(i,s,c,g)) continue;
+            boolean clear=true;
+            for(int k=0;k<n;k++) if(i!=k && mode[k]!=CoreTargets.FOOT_LOST){
+                double[] a=(pending[k] || mode[k]==CoreTargets.FOOT_SWING)?to[k]:anchor[k];
+                if(a!=null && sq3(a[0]-x,a[1]-y,a[2]-z)<sq(legs[i].footR+legs[k].footR+.1)){clear=false; break;}
+            }
+            if(clear){
+                orders.reason[i]=j==0?"到位中":"小幅避让";
+                return c;
+            }
+        }
+        orders.reason[i]="路径受阻或关节到限";
+        return null;
+    }
+
+    private void manualAim(int i,double[] target,CoreState s,boolean free){
+        to[i]=target;
+        toB[i]=s.toBody(target);
+        readyB[i]=toB[i].clone();
+        readyN[i]=new double[]{0,1,0};
+        noHold[i]=free;
+        ground[i]=free?Double.NaN:target[1]-legs[i].footR;
+        if(free) lift[i]=0;
+    }
+
+    private boolean manualStep(double now,CoreState s,CoreGround g){
+        boolean held=false;
+        for(int i=0;i<n;i++){
+            held|=orders.active[i];
+            if(orders.goal[i]==null)continue;
+            if(now>=orders.until[i] || mode[i]==CoreTargets.FOOT_LOST){orders.cancel(i);continue;}
+            if(orders.active[i] || pending[i] || mode[i]!=CoreTargets.FOOT_PLANTED)continue;
+            boolean shifting=false;
+            for(int j=0;j<n;j++) if(j!=i && (pending[j] || mode[j]==CoreTargets.FOOT_SWING)){shifting=true;break;}
+            if(shifting){orders.reason[i]="等待其他腿着地";continue;}
+            int count=0;
+            for(int j=0;j<n;j++)if(mode[j]==CoreTargets.FOOT_PLANTED && !pending[j])count++;
+            if(count+(brace==null?0:1)<4 || supportMargin(s,i,-1)<-.04 || s.tilt()>18){
+                orders.reason[i]="等待支撑";continue;
+            }
+            double[] dest=manualPoint(i,s,g);
+            if(dest==null)continue;
+            lift(i,now,now,s,SETTLE_SWING,0,g);
+            pending[i]=false;
+            mode[i]=CoreTargets.FOOT_SWING;
+            manualAim(i,dest,s,orders.free[i]);
+            if(!orders.free[i]){
+                lift[i]=liftFor(i,from[i],dest,g);
+                orders.cancel(i);
+            }
+            orders.active[i]=true;
+            return true;
+        }
+        return held;
+    }
+
+    static boolean crossed(double prev, double now, double at) {
 		return prev <= now ? prev < at && at <= now || prev == 0.0 && at == 0.0 : at > prev || at <= now;
 	}
 
@@ -806,7 +944,11 @@ public final class CorePlanner {
 		to[i] = landing(i, s, tr, ts, g);
 		boolean flat = readyN[i] != null && readyN[i][1] > 0.9 && (nrmA[i] == null || nrmA[i][1] > 0.9);
 		lift[i] = flat ? liftFor(i, from[i], to[i], g) : LIFT_MIN + 0.3;   // LIMB-9: off the ground, lifted off its surface
-		readyB[i] = toB[i].clone();
+		if(profile!=null && flat){
+            double requested=LIFT_MIN*profile.style[GaitProfile.LIFT]*profile.raise[i];
+            lift[i]=Math.max(lift[i],requested);
+        }
+        readyB[i] = toB[i].clone();
 		ground[i] = noHold[i] ? Double.NaN : to[i][1] - legs[i].footR;
 		readyTol[i] = TOUCH_TOL;
 	}
@@ -891,7 +1033,11 @@ public final class CorePlanner {
 					double y=c[1]-l.footR;
 					if (isolated(y,g.top(x-1,z),g.top(x+1,z)) || isolated(y,g.top(x,z-1),g.top(x,z+1))) cost+=travelSpeed()>5 ? 0.85 : 1.35;
 				}
-				if (cost<score) {best=c; score=cost;}
+				if(profile!=null){
+                    double deviation=Math.hypot(c[0]-ideal[0],c[2]-ideal[2]);
+                    cost+=deviation*(1-profile.style[GaitProfile.ADAPT])*3;
+                }
+                if (cost<score) {best=c; score=cost;}
 			}
 		}
 		if (best == null) {
@@ -1136,10 +1282,11 @@ public final class CorePlanner {
 	 * foot {@code skip} and group {@code skipGroup} lifted (-1: none).
 	 */
 	public double supportMargin(CoreState s, int skip, int skipGroup) {
-		double[][] pts = new double[n][];
-		int k = 0;
-		for (int i = 0; i < n; i++) {
-			if (i == skip || mode[i] != CoreTargets.FOOT_PLANTED || skipGroup >= 0 && group[i] == skipGroup) {
+		double[][] pts = new double[n+1][];
+        int k = 0;
+        if(brace!=null && impaired()) pts[k++]=new double[]{brace[0],brace[2]};
+        for (int i = 0; i < n; i++) {
+            if (i == skip || mode[i] != CoreTargets.FOOT_PLANTED || skipGroup >= 0 && group[i] == skipGroup) {
 				continue;
 			}
 			pts[k++] = new double[] {anchor[i][0], anchor[i][2]};
@@ -1362,7 +1509,11 @@ public final class CorePlanner {
 			}
 			CoreLeg l = legs[i];
 			double down = Math.sqrt(Math.max(0.0, sq(0.9 * l.reachMax) - sq(l.standOut)));
-			readyB[i] = new double[] {l.hip[0] + l.fwd[0] * l.standOut, l.hip[1] - down, l.hip[2] + l.fwd[2] * l.standOut};
+			double tuck=jump==JUMP_AIR ? smooth(Math.min(1,Math.max(0,(fall-.18)/.47))) : 0;
+            double spread=l.standOut*(1-.22*tuck);
+            double lead=Math.min(.12*l.length,.05*travelSpeed())*(1-tuck)*Math.signum(vCmd);
+            readyB[i] = new double[] {l.hip[0]+l.fwd[0]*spread+dirB[0]*lead,
+                l.hip[1]-down*(1-.42*tuck),l.hip[2]+l.fwd[2]*spread+dirB[2]*lead};
 			readyTol[i] = LAND_TOL;
 			double[] w = s.toWorld(readyB[i]);
 			double gx = w[0] + s.v[0] * fall, gz = w[2] + s.v[2] * fall;
@@ -1458,6 +1609,10 @@ public final class CorePlanner {
 		}
 		grade=Math.hypot(a,b);
 		double yRef = c0 + h0 + crouch - (jump==JUMP_NONE?squat:0);
+        if(profile!=null && !lying && jump==JUMP_NONE){
+            double bob=.06*profile.style[GaitProfile.BOB]*Math.sin(phase*4*Math.PI)*Math.min(1,travelSpeed());
+            yRef+=h0*(.55*(profile.style[GaitProfile.HEIGHT]-1)+bob);
+        }
 		if (lying) {
 			yRef = c0 + bellyHeight(s);
 		} else if (jump == JUMP_NONE) {
@@ -1506,7 +1661,13 @@ public final class CorePlanner {
 		}
 		double ex = -fa + qx, ez = -fb + qz;
 		double nl = Math.sqrt(ex * ex + 1.0 + ez * ez);
-		double[] up = {ex / nl, 1.0 / nl, ez / nl};
+		if(profile!=null && jump==JUMP_NONE && !lying){
+            double pitchBias=Math.tan(Math.toRadians(profile.style[GaitProfile.PITCH]));
+            ex+=dux*pitchBias;
+            ez+=duz*pitchBias;
+            nl=Math.sqrt(1+ex*ex+ez*ez);
+        }
+        double[] up = {ex / nl, 1.0 / nl, ez / nl};
 		// the stroke limit (hexapod walkers since Walknet: the body goes no faster than the legs can follow): no planted foot
 		// runs past its PEP before its lift - a lift held back (a neighbour not down yet) holds the hull back with it
 		double vt = brakeAccel>0 ? 0 : vCmd;
@@ -1524,7 +1685,52 @@ public final class CorePlanner {
 			vt = sign * cap;
 		}
 		double vsTarget=brakeAccel>0 || lying ? 0 : sideCmd;
-		double[] vT = {dux*vt-duz*vsTarget,0,duz*vt+dux*vsTarget};
+		if(Math.abs(vsTarget)>.05 && jump==JUMP_NONE && lgF==null && surfN[1]>.9){
+            double sign=Math.signum(vsTarget), cap=Math.abs(vsTarget);
+            for(int i=0;i<n;i++){
+                if(mode[i]!=CoreTargets.FOOT_PLANTED || anchor[i]==null) continue;
+                double[] at=s.toBody(anchor[i]), rest=home(i);
+                double left=(at[2]-rest[2])*dirB[0]-(at[0]-rest[0])*dirB[2];
+                double reserve=Math.max(.6,Math.min(2.6,legs[i].length*.28))+sign*left+STROKE_SLACK;
+                cap=Math.min(cap,Math.max(0,reserve)/Math.max(DT,untilLift(i)));
+            }
+            vsTarget=sign*cap;
+        }
+        if(profile!=null && jump==JUMP_NONE){
+            double adaptationScale=1-(1-style(GaitProfile.ADAPT,1))*Math.min(.75,Math.abs(grade));
+            vt*=adaptationScale; vsTarget*=adaptationScale;
+        }
+        double[] vT = {dux*vt-duz*vsTarget,0,duz*vt+dux*vsTarget};
+        if(!lying && jump==JUMP_NONE && lgF==null && surfN[1]>.9){
+            for(int i=0;i<n;i++){
+                if(orders.active[i]){vT[0]*=.15;vT[2]*=.15;break;}
+                if(orders.goal[i]==null || !"等待支撑".equals(orders.reason[i]))continue;
+                double x=0,z=0; int supports=0;
+                for(int j=0;j<n;j++)if(j!=i && mode[j]==CoreTargets.FOOT_PLANTED && anchor[j]!=null){
+                    x+=anchor[j][0];z+=anchor[j][2];supports++;
+                }
+                if(supports>=3){
+                    double dx=x/supports-s.p[0],dz=z/supports-s.p[2];
+                    double gain=.42/Math.max(.42,Math.hypot(dx,dz));
+                    vT[0]=dx*gain;vT[2]=dz*gain;
+                }
+                break;
+            }
+        }
+        if(missing>0 && !lying && jump==JUMP_NONE && lgF==null && surfN[1]>.9){
+            double cx=0,cz=0; int feet=0;
+            for(int j=0;j<n;j++)if(mode[j]==CoreTargets.FOOT_PLANTED && !pending[j] && anchor[j]!=null){
+                cx+=anchor[j][0];cz+=anchor[j][2];feet++;
+            }
+            if(feet>=2){
+                double dx=cx/feet-s.p[0], dz=cz/feet-s.p[2];
+                double len=Math.hypot(dx,dz);
+                if(len>.2 && supportMargin(s,-1,-1)<SUPPORT_SLOW){
+                    double gain=Math.min(.48/len,.5);
+                    vT[0]+=gain*dx;vT[2]+=gain*dz;
+                }
+            }
+        }
 		// Feed forward the bounded vertical component of actual travel. Damping against zero vertical
 		// speed otherwise costs 0.4 blocks of clearance per m/s of climb.
 		if (jump == JUMP_NONE && !lying && lgF == null && surfN[1] > 0.9) {
@@ -1642,6 +1848,7 @@ public final class CorePlanner {
 		out.brakeAccel=brakeAccel;
 		out.dash=dash;
 		out.crossSlope=Math.abs(a*duz-b*dux)>0.1;
+        out.limp=missing>0 && n-missing>=3 && !lying;
 		out.normal = new double[n][];
 		out.surf = new double[n][];
 		for (int i = 0; i < n; i++) {
