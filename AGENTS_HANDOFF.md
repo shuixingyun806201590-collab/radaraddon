@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex [玩家接送与机降](docs/ai/tasks/2026-12-15-lift.md) 27cdca5be，运输、电台、绳顶、乘员和战役机降。
+- Codex [玩家接送与机降](docs/ai/tasks/2026-12-15-lift.md) f59d4e4a1，radionet=10，海猴运行中待退出部署。
 - Codex combat-client 铁路排队、生成并发和客户端上传。
 - Codex [机械肢存档与蓝图重绑定](docs/ai/tasks/2026-12-15-limb-save.md) 27cdca5be46d 已覆盖海猴 1D649093，待实机。
 - Codex [机械腿跑跳和触手自动攻击](docs/ai/tasks/2026-12-15-bound.md) 3e306a6f2d50 海猴 CAEA60B9，实机待测。
