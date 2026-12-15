@@ -190,7 +190,7 @@ public final class VsTestFlightInducer implements ShipForcesInducer {
 
     /** Body-space moment tensor, row-major. Never approximate a long thin airframe by its largest inertia. */
     @Nullable
-    private static VsTestFlightInertia inertia(PhysShip ship) throws ReflectiveOperationException {
+    static VsTestFlightInertia inertia(PhysShip ship) throws ReflectiveOperationException {
         // Real beta.10 / CC wrappers use get_inertia; some bundled cores expose getInertia instead.
         Method getter = ReflectCache.publicMethod(ship.getClass(), "get_inertia");
         if (getter == null) getter = ReflectCache.publicMethod(ship.getClass(), "getInertia");
