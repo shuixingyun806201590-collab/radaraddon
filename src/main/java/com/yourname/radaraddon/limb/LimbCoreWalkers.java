@@ -209,10 +209,7 @@ public final class LimbCoreWalkers {
 					Vec3 look=Vec3.directionFromRotation(0,p.getYRot());
 					if (face!=null && Math.hypot(face.x,face.z)>0.25) {
 						double yaw=Math.toDegrees(Math.atan2(face.x*look.z-face.z*look.x,face.x*look.x+face.z*look.z));
-						if (Double.isFinite(yaw) && Math.abs(yaw)>1.5) {
-							w.cmd.turn=Math.max(-85,Math.min(85,yaw*3.1));
-							if (Math.abs(yaw)>52) w.cmd.speed*=Math.max(0.25,1-(Math.abs(yaw)-52)/95);
-						}
+						LimbManeuver.follow(w.cmd,yaw);
 					}
 				}
 			} else {
@@ -233,8 +230,11 @@ public final class LimbCoreWalkers {
 				d.state.parkHeld = 0;
 			}
 		}
-		w.cmdTick = now;
-		if (p != null && said != null) {
+		if (Boolean.getBoolean("radaraddon.limbTrace") && (d.lastTick==now || now%10==0))
+            com.mojang.logging.LogUtils.getLogger().info("[limb-drive] t={} seq={} fresh={} bits={} brake={} forward={} side={} turn={} actual={}",
+                    now,d.seq,fresh,keys,w.cmd.brake,w.cmd.speed,w.cmd.side,w.cmd.turn,speedNow);
+        w.cmdTick = now;
+        if (p != null && said != null) {
 			p.displayClientMessage(said.startsWith("walk") ? Component.translatable("message.radaraddon.limb_drive." + said,
 					String.format(java.util.Locale.ROOT, "%.1f", w.cmd.speed)) : Component.translatable("message.radaraddon.limb_drive." + said), true);
 		}

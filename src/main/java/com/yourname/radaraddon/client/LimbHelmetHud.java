@@ -122,13 +122,16 @@ public final class LimbHelmetHud {
 			if (s.holds[i] != LimbTentacleWheel.HOLD_NONE) {
 				line += " · " + Component.translatable("message.radaraddon.limb_station.hold." + s.holds[i]).getString();
 			}
-			if (s.tasks[i]>=20 && s.tasks[i]<=25) {
+			if (s.tasks[i]>=20 && s.tasks[i]<=28) {
                 line=" T"+(i+1)+" 光矛 "+switch(s.tasks[i]) {
                     case 21 -> "蓄能";
                     case 22 -> "发射";
                     case 23 -> "缺电";
                     case 24 -> "检查组件";
                     case 25 -> "冷却";
+                    case 26 -> "转向中";
+                    case 27 -> "受阻";
+                    case 28 -> "保持";
                     default -> "按住"+Minecraft.getInstance().options.keyAttack.getTranslatedKeyMessage().getString();
                 };
             }

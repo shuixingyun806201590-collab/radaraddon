@@ -82,7 +82,7 @@ public final class LimbJoints {
 			if (i % 2 == 0) {
 				s.setLimits(i, LimbKinematics.pitchMin(h), LimbKinematics.pitchMax(h));
 			} else {
-				s.setLimits(i, -LimbKinematics.YAW_MAX, LimbKinematics.YAW_MAX);
+				s.setLimits(i, -LimbKinematics.yawLimit(h), LimbKinematics.yawLimit(h));
 			}
 		}
 	}

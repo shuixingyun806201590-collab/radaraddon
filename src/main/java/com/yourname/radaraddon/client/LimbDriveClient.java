@@ -55,13 +55,13 @@ public final class LimbDriveClient {
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer p = mc.player;
 		BlockPos at = LimbSeat.cell(p);
-		int keys = at != null && mc.screen == null && onShip(p, at) ? keys(p.input, mc) : 0;
+		int keys = at != null && mc.screen == null && mc.isWindowActive() && onShip(p, at) ? keys(p.input, mc) : 0;
 		since++;
 		if (mc.getConnection() == null) {
 			last = 0;   // not connected (kicked, left): nothing to send to; the server lets the keys go after its lease
 			return;
 		}
-		if (at!=null && mc.screen==null && onShip(p,at) && com.yourname.radaraddon.crew.client.CrewGunnerCam.active()
+		if (at!=null && (keys&15)!=0 && mc.screen==null && mc.isWindowActive() && onShip(p,at) && com.yourname.radaraddon.crew.client.CrewGunnerCam.active()
 				&& !(net.minecraft.client.gui.screens.Screen.hasControlDown()
 					&& (!mc.options.keySprint.isDown() || (keys&15)==0))
 				&& !net.minecraft.client.gui.screens.Screen.hasAltDown()) keys |= 64;
@@ -73,20 +73,33 @@ public final class LimbDriveClient {
 		}
 		if (keys != last || keys != 0 && since >= RESEND) {
 			LimbDriveNetwork.send(keys, ++seq);
+            if (Boolean.getBoolean("radaraddon.limbTrace") && keys!=last)
+                com.mojang.logging.LogUtils.getLogger().info("[limb-input] seq={} bits={} attack={} sprint={} focus={}",
+                    seq, keys, mc.options.keyAttack.isDown(),mc.options.keySprint.isDown(),mc.isWindowActive());
 			last = keys;
 			since = 0;
 		}
 	}
 
 	/** The key bits of this tick's movement input (and the sprint key). */
-	static int keys(Input in, Minecraft mc) {
+	private static boolean pinnedCrew(Minecraft mc) {
+        return mc.player!=null && mc.player.getVehicle() instanceof com.yourname.radaraddon.crew.CrewSeatEntity;
+    }
+
+    static int keys(Input in, Minecraft mc) {
 		int k = 0;
 		if (in != null) {
 			k |= in.up && in.down ? LimbDriveLogic.W | LimbDriveLogic.S : in.forwardImpulse > 0.0F ? LimbDriveLogic.W : in.forwardImpulse < 0.0F ? LimbDriveLogic.S : 0;
 			k |= in.leftImpulse > 0.0F ? LimbDriveLogic.A : in.leftImpulse < 0.0F ? LimbDriveLogic.D : 0;
 			k |= in.jumping || mc.options.keyJump.isDown() ? LimbDriveLogic.JUMP : 0;
 		}
-		k |= mc.options.keySprint.isDown() ? LimbDriveLogic.SPRINT : 0;
+		if (pinnedCrew(mc)) {
+            // Crew cameras may consume the vanilla player's movement impulses.
+            k=(mc.options.keyUp.isDown()?1:0)|(mc.options.keyDown.isDown()?2:0)
+                    |(mc.options.keyLeft.isDown()?4:0)|(mc.options.keyRight.isDown()?8:0)
+                    |(mc.options.keyJump.isDown()?16:0);
+        }
+        if ((k&15)!=0 && mc.options.keySprint.isDown()) k|=LimbDriveLogic.SPRINT;
 		return k;
 	}
 

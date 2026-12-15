@@ -56,7 +56,7 @@ public final class LimbTentacleOps {
 		List<LimbBaseBlockEntity> ts = allTips(level, at);
         if (m.order==LimbTentacleWheel.GUIDE && m.aim>=3) {
             Vec3 point=new Vec3(m.x,m.y,m.z);
-            if (!(point.distanceToSqr(p.getEyePosition())<=RANGE*RANGE)) return;
+            if (m.aim==3 && !(point.distanceToSqr(p.getEyePosition())<=(RANGE+4)*(RANGE+4))) return;
             for (var arm:ts) if (arm.lance()) arm.emitter.manual(level,p,m.aim==3 ? point : null);
             return;
         }

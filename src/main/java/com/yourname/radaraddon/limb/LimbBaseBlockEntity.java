@@ -279,6 +279,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	/** LIMB-10: a claw on the tip (saved: {@link #NBT_CLAW}); the tentacle's controller (server, made on the first order; not saved). */
 	private boolean claw;
     private boolean lance;
+    private final LimbSweep sweep=new LimbSweep();
     final com.yourname.radaraddon.cannon.lance.LimbLance emitter=new com.yourname.radaraddon.cannon.lance.LimbLance();
     public boolean lance() { return tentacle() && lance; }
 	@Nullable
@@ -513,7 +514,11 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			foot = o.foot.clone();
 		}
 		if (next < 0) {
-			lance=o.lance; claw = o.claw;   // LIMB-10: the last segment put back on: its tip is a claw or not
+			lance=o.lance; claw = o.claw;
+            LimbKinematics.wrist(hinges,lance);   // Replacing the tip may change its angular limits.
+            if (servo!=null) LimbJoints.limit(servo,hinges);
+            emitter.reset();
+            tentacleCtl=null;
 		}
 		leg = null;
 		say(player, LimbAssembler.msg("segment_in", String.valueOf(j + 1)));
@@ -800,7 +805,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 				resetSlide();
 				hinges = o.hinges.clone();
 				foot = o.foot == null ? null : o.foot.clone();
-				lance=o.lance; claw = o.claw;   // LIMB-10
+				lance=o.lance; claw = o.claw;
+            LimbKinematics.wrist(hinges,lance);   // LIMB-10
 				tentacleCtl = null;
 				leg = null;
 				assembled = !parts.isEmpty();
@@ -1587,7 +1593,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			if (tentacleCtl == null) {
 				tentacleCtl = new LimbTentacle();
 			}
-			if (lance) emitter.point((ServerLevel)level,this,tentacleCtl);
+			if (lance) emitter.point((ServerLevel)level,this);
             tentacleCtl.tick((ServerLevel) level, this, s);
 		}
 		// LIMB-7b: driven by the new core (LimbCoreWalker), the joints follow its angles - its own gait not run
@@ -1611,7 +1617,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		if (claw && core && !coreContact && !anyOut()) {
 			// LIMB-14: a tentacle's segments stop against solid blocks - the world's, its own hull's (both sides alike)
-			LimbTentacleClearance.keep(level, worldPosition, facing().get2DDataValue(), slide.geometry(hinges), s, boundParts(), smooth);
+			LimbTentacleClearance.keep(level, worldPosition, facing().get2DDataValue(), slide.geometry(hinges), s, boundParts(), smooth, lance ? sweep : null);
 		} else if (claw && !client) {
 			LimbTentacleClearance.idle(worldPosition);   // not tried this tick: nothing held back (no stale count for the detour)
 		}
@@ -1926,7 +1932,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		}
 		int[] ft = compound.contains(NBT_FOOT, Tag.TAG_INT_ARRAY) ? compound.getIntArray(NBT_FOOT) : null;
 		foot = assembled && ft != null && ft.length == 3 ? ft : null;
-		lance=assembled && compound.getBoolean("LanceTip"); claw = assembled && compound.getBoolean(NBT_CLAW);   // LIMB-10
+		lance=assembled && compound.getBoolean("LanceTip"); LimbKinematics.wrist(hinges,lance); claw = assembled && compound.getBoolean(NBT_CLAW);   // LIMB-10
 		leg = null;
 		CompoundTag g = compound.contains(NBT_GAIT, Tag.TAG_COMPOUND) ? compound.getCompound(NBT_GAIT) : null;
 		int gaitWas = gait;

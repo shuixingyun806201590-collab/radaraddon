@@ -108,6 +108,10 @@ public final class LimbTentacle {
 	private int mode = REST;
 	@Nullable
 	private Vec3 target, approach;
+    private final LimbToolPose toolPose=new LimbToolPose();
+    private int toolStall;
+    private long nextRoute;
+    private double[] sentTool;
 	/** A target fixed in the ship's own frame (shipyard; null: {@link #target}, a world point). */
 	@Nullable
 	private Vec3 targetLocal;
@@ -652,11 +656,14 @@ public final class LimbTentacle {
 			double length=reachOf(f2,h,gripRest)-before;
 			reach=length+be.slide.sections;
 			Vec3 root=toWorld(ship,pos,LimbKinematics.pivot(f2,h[0]));
-			Vec3 dest=target;
+			Vec3 dest=be.lance()?be.emitter.goal():target;
 			if (task==TASK_GRAB && grabId!=null && level.getEntity(grabId)!=null) dest=level.getEntity(grabId).getBoundingBox().getCenter();
 			if (task==TASK_SHIPGRAB && shipLocal!=null && targetShipNow(level)!=null)
 				dest=VsPhysics.pointToWorld(targetShipNow(level),shipLocal,false);
-			be.adjustSlide(root!=null && dest!=null && mode==AIM ? root.distanceTo(dest)/0.92-length : 0);
+			if (be.lance()) {
+                if (!be.emitter.paused()) be.adjustSlide(root==null || dest==null || toolStall>0 ? 0 :
+                        Math.min(be.slide.sections, Math.max(0, (root.distanceTo(dest)-length)*.35)));
+            } else be.adjustSlide(root!=null && dest!=null && mode==AIM ? root.distanceTo(dest)/0.92-length : 0);
 			h=be.hinges();
 			gripRest[0]+=f[0]*(be.slide.extension()-before);
 			gripRest[2]+=f[2]*(be.slide.extension()-before);
@@ -676,7 +683,35 @@ public final class LimbTentacle {
 			lag=lag.add(lagRate);
 			if (lag.length()>1.35) lag=lag.normalize().scale(1.35);
 		}
-		boolean ik2On = LimbTentacleConfig.ik2();
+		if (be.lance()) {
+            double[] forward=LimbKinematics.forward(f2);
+            double extra=com.yourname.radaraddon.cannon.lance.LanceLayout.MUZZLE_EXIT_FROM_CENTER-LimbTentacleIK.GRIP_AHEAD;
+            gripRest[0]+=extra*forward[0];
+            gripRest[2]+=extra*forward[2];
+            double[] current=s.values();
+            gripLocal=LimbTentacleIK.forward(f2,h,current,gripRest,null,null);
+            grip=toWorld(ship,pos,gripLocal);
+            Vec3 dest=be.emitter.goal();
+            Vec3 local=dest==null ? null : ship==null ? dest : VsPhysics.pointToLocal(ship,dest,false);
+            double[] gaze=local==null ? null : new double[]{local.x-pos.getX(),local.y-pos.getY(),local.z-pos.getZ()};
+            boolean held=LimbTentacleClearance.heldLast(pos)>0;
+            toolStall=held?Math.min(20,toolStall+1):0;
+            var solid=LimbTentacleClearance.solidFor(level,ship,pos);
+            boolean refresh=(now+pos.hashCode())%5==0;
+            boolean reroute=toolStall>=3 && now>=nextRoute;
+            if (reroute) nextRoute=now+8;
+            values=toolPose.solve(f2,h,gripRest,current,gaze,solid,refresh,be.emitter.paused(),reroute);
+            be.emitter.routeBlocked(toolPose.blocked());
+            be.coreSpeed(SPEED);
+            be.coreDrive(values, now+LimbCoreWalker.HOLD_TICKS);
+            if (sentTool==null || !java.util.Arrays.equals(values,sentTool) || (now+pos.hashCode())%2==0) {
+                LimbJointsPacket.send(level,pos,new long[]{pos.asLong()},new double[][]{values},new float[]{0},
+                    new byte[]{0},new float[]{(float)SPEED},new byte[]{0});
+                sentTool=values.clone();
+            }
+            return;
+        }
+        boolean ik2On = LimbTentacleConfig.ik2();
 		double[][] pivots = ik2On ? new double[h.length][] : null;
 		gripLocal = LimbTentacleIK.forward(f2, h, s.values(), gripRest, pivots, null);
 		double[][] others = null;

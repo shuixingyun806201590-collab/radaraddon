@@ -49,7 +49,13 @@ public final class LimbTentacleClearance {
 	public static final double INSET_IK = 0.4;
 	private static final double[][] OFF_IK = offsets(INSET_IK), CENTRE = {{0, 0, 0}};
 
-	private static final double[][] PAD = offsets(0.32);
+	private static final double[][] PAD = offsets(0.32), TOOL_PAD = toolOffsets();
+    private static double[][] toolOffsets() {
+        double[][] samples=java.util.Arrays.copyOf(offsets(.49),15);
+        for(int i=0;i<8;i++) samples[7+i]=new double[]{(i&1)==0?.45:-.45,(i&2)==0?.45:-.45,(i&4)==0?.45:-.45};
+        return samples;
+    }
+    private static double limit(double depth) { return depth==0 ? 0 : depth+DEEPER; }
 	private static double[][] offsets(double d) {
 		return new double[][] {{0, 0, 0}, {d, 0, 0}, {-d, 0, 0}, {0, d, 0}, {0, -d, 0}, {0, 0, d}, {0, 0, -d}};
 	}
@@ -81,7 +87,7 @@ public final class LimbTentacleClearance {
 	 * After the servo stepped this tick: the joints that drove a segment newly into a solid block put back (servo value
 	 * and target; the follower {@code smooth} pinned there). Returns how many joints were put back.
 	 */
-	static int keep(Level level, BlockPos base, int facing2d, int[][] hinges, CraneRigServo s, List<CranePartEntity> parts, @Nullable LimbJointFollower smooth) {
+	static int keep(Level level, BlockPos base, int facing2d, int[][] hinges, CraneRigServo s, List<CranePartEntity> parts, @Nullable LimbJointFollower smooth, @Nullable LimbSweep sweep) {
 		int n = s.size();
 		double[] old = new double[n];
 		boolean moved = false;
@@ -89,7 +95,7 @@ public final class LimbTentacleClearance {
 			old[i] = s.value(i, 0.0F);
 			moved |= Math.abs(s.value(i) - old[i]) > 1.0e-9;
 		}
-		if (!moved || parts.isEmpty()) {
+		if ((!moved && sweep==null) || parts.isEmpty()) {
 			if (!level.isClientSide()) {
 				HELD.remove(base.asLong());
 			}
@@ -102,7 +108,7 @@ public final class LimbTentacleClearance {
 		// LIMB-14c: how deep each segment's block centres are in solid blocks (blocks, summed); one may move as long as that
 		// does not grow (real client Q: counted as points in, an arm whose joint the hull's fall had pressed into the grass got
 		// one more point in with every way out it tried, and lay there)
-		LimbTentacleDepth dp = new LimbTentacleDepth(solidFor(level, ship, base));
+		LimbTentacleDepth dp = new LimbTentacleDepth(solidFor(level, ship, base, sweep));
 		double[] was = new double[m];
 		java.util.Map<Long, Integer> stuckMap = level.isClientSide() ? STUCK_CLIENT : STUCK_SERVER;
 		boolean freeIn = stuckMap.getOrDefault(base.asLong(), 0) >= UNSTICK_AFTER;
@@ -117,7 +123,7 @@ public final class LimbTentacleClearance {
 			double[][] pose = LimbKinematics.solve(facing2d, hinges, s.values());
 			int k = -1;
 			for (int q = 0; q < m && q < pose.length; q++) {
-				if (dp.of(pose[q], cells.get(q)) > was[q] + DEEPER) {
+				if (dp.of(pose[q], cells.get(q)) > limit(was[q])) {
 					k = q;
 					break;
 				}
@@ -142,7 +148,7 @@ public final class LimbTentacleClearance {
 				double[][] tried = LimbKinematics.solve(facing2d, hinges, s.values());
 				boolean clear = true;
 				for (int q = h; q <= k && q < tried.length && clear; q++) {
-					clear = dp.of(tried[q], cells.get(q)) <= was[q] + DEEPER;
+					clear = dp.of(tried[q], cells.get(q)) <= limit(was[q]);
 				}
 				if (clear) {
 					fix = h;
@@ -161,22 +167,40 @@ public final class LimbTentacleClearance {
 		double travel=0;
 		for (int j=0;j<n;j++) travel+=Math.abs(s.value(j)-old[j]);
 		int slices=Math.min(6,(int)Math.ceil(travel/5));
+        if (sweep!=null && m>0) {
+            double radius=LimbKinematics.offset(hinges[m-1])+hinges[m-1][0]+1;
+            double extension=0;
+            for(double[] v:cells.get(m-1)) extension=Math.max(extension,Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]));
+            radius+=extension;
+            double distance=sweep.travel(radius);
+            for(int i=0;i<n;i++) distance+=Math.toRadians(Math.abs(s.value(i)-old[i]))*Math.max(1,radius-hinges[i/2][0]);
+            slices=LimbSweep.steps(distance);
+        }
 		if (slices>1) {
 			double[] mid=new double[n];
 			outer: for (int j=1;j<slices;j++) {
-				for (int i=0;i<n;i++) mid[i]=old[i]+(s.value(i)-old[i])*j/slices;
+				if (sweep!=null) sweep.alpha=(double)j/slices;
+                for (int i=0;i<n;i++) mid[i]=old[i]+(s.value(i)-old[i])*j/slices;
 				double[][] pose=LimbKinematics.solve(facing2d,hinges,mid);
-				for (int q=0;q<m;q++) if (dp.of(pose[q],cells.get(q))>was[q]+DEEPER) {
+				for (int q=0;q<m;q++) if (dp.of(pose[q],cells.get(q))>limit(was[q])) {
 					held+=pin(s,smooth,n,old,0,n);
 					break outer;
 				}
 			}
 		}
-		if (anyNew(s, facing2d, hinges, dp, cells, was, m)) {
+		if (sweep!=null) sweep.alpha=1;
+        if (anyNew(s, facing2d, hinges, dp, cells, was, m)) {
 			held += pin(s, smooth, n, old, 0, n);   // still into a block after every round: the whole step back
 		}
 		// LIMB-14c: every joint put back tick after tick - counted (a segment in already is let work its way out after UNSTICK_AFTER)
-		if (held >= n) {
+		if (sweep!=null) {
+            double[][] actual=LimbKinematics.solve(facing2d,hinges,s.values());
+            for(int q=0;q<m;q++) if (dp.of(actual[q],cells.get(q))>0) {
+                held=Math.max(1,held);
+                break;
+            }
+        }
+        if (held >= n) {
 			stuckMap.merge(base.asLong(), 1, (a, b) -> Math.min(a + b, 1 << 20));
 		} else {
 			stuckMap.remove(base.asLong());
@@ -210,7 +234,7 @@ public final class LimbTentacleClearance {
 	private static boolean anyNew(CraneRigServo s, int facing2d, int[][] hinges, LimbTentacleDepth dp, List<List<double[]>> cells, double[] was, int m) {
 		double[][] pose = LimbKinematics.solve(facing2d, hinges, s.values());
 		for (int q = 0; q < m && q < pose.length; q++) {
-			if (dp.of(pose[q], cells.get(q)) > was[q] + DEEPER) {
+			if (dp.of(pose[q], cells.get(q)) > limit(was[q])) {
 				return true;
 			}
 		}
@@ -240,7 +264,8 @@ public final class LimbTentacleClearance {
 			Contraption c = e == null ? null : e.getContraption();
 			if (c != null) {
 				for (Map.Entry<BlockPos, StructureTemplate.StructureBlockInfo> b : c.getBlocks().entrySet()) {
-					double[][] d = b.getValue().state().getBlock() instanceof LimbClawBlock ? CENTRE : off;
+					double[][] d = b.getValue().state().getBlock() instanceof LimbClawBlock ? CENTRE :
+                        off==PAD && b.getValue().state().getBlock() instanceof com.yourname.radaraddon.cannon.lance.LanceModuleBlock ? TOOL_PAD : off;
 					for (double[] o : d) {
 						list.add(new double[] {b.getKey().getX() + o[0], b.getKey().getY() + o[1], b.getKey().getZ() + o[2]});
 					}
@@ -322,13 +347,20 @@ public final class LimbTentacleClearance {
 	 * and, on a ship, the world under it - with the way out of a block (its collision box's nearest face that is open, in the
 	 * limb's frame). Block shapes read once a call.
 	 */
-	public static LimbTentacleSolid solidFor(Level level, @Nullable Object ship, BlockPos base) {
-		it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<AABB[]> own = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
-		it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<AABB[]> world = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
-		// the ship's frame read once (four points; pointToWorld itself inverts the transform a call): shipyard -> world as
+	private static final ThreadLocal<LimbTerrainCache> BOXES=ThreadLocal.withInitial(LimbTerrainCache::new);
+
+    public static LimbTentacleSolid solidFor(Level level, @Nullable Object ship, BlockPos base) {
+        return solidFor(level,ship,base,null);
+    }
+
+    private static LimbTentacleSolid solidFor(Level level, @Nullable Object ship, BlockPos base, @Nullable LimbSweep sweep) {
+        var own=BOXES.get().at(level);
+        var world=own;
+        // the ship's frame read once (four points; pointToWorld itself inverts the transform a call): shipyard -> world as
 		// o + M * (p - base), world directions back by M's inverse
 		double[] m = ship == null ? null : frame(ship, base);
-		Vec3 origin = m==null ? Vec3.atCenterOf(base) : new Vec3(m[0],m[1],m[2]);
+		if (sweep!=null) sweep.begin(level.getGameTime(),m);
+        Vec3 origin = m==null ? Vec3.atCenterOf(base) : new Vec3(m[0],m[1],m[2]);
 		var nearby = LimbSpace.near(level,origin,65,ship);
 		return (x, y, z) -> {
 			double px = base.getX() + x, py = base.getY() + y, pz = base.getZ() + z;
@@ -336,7 +368,12 @@ public final class LimbTentacleClearance {
 			if (o != null) return o;
 			if (m==null) return foreign(level,nearby,world,px,py,pz);
 			double wx = m[0] + m[3] * x + m[4] * y + m[5] * z, wy = m[1] + m[6] * x + m[7] * y + m[8] * z, wz = m[2] + m[9] * x + m[10] * y + m[11] * z;
-			double[] ow = out(level, world, wx, wy, wz);
+			if (sweep!=null && sweep.alpha!=1) {
+                wx=sweep.world(0,x,y,z,wx);
+                wy=sweep.world(1,x,y,z,wy);
+                wz=sweep.world(2,x,y,z,wz);
+            }
+            double[] ow = out(level, world, wx, wy, wz);
 			if (ow == null) ow=foreign(level,nearby,world,wx,wy,wz);
 			if (ow == null) return null;
 			double dx = m[12] * ow[0] + m[13] * ow[1] + m[14] * ow[2], dy = m[15] * ow[0] + m[16] * ow[1] + m[17] * ow[2],
@@ -436,7 +473,7 @@ public final class LimbTentacleClearance {
 				b = sh.isEmpty() ? NONE : sh.toAabbs().toArray(new AABB[0]);
 			}
 		}
-		cache.put(key, b);
+		if (cache.size()<8192) cache.put(key, b);
 		return b;
 	}
 

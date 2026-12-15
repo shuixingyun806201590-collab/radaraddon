@@ -401,7 +401,7 @@ public final class LimbTentacleIK {
 
 	static double yaw(double[] values, int j, int[] hinge) {
 		double y = 2 * j + 1 < values.length ? values[2 * j + 1] : 0.0;
-		return LimbKinematics.clamp(Double.isFinite(y) ? y : 0.0, -LimbKinematics.YAW_MAX, LimbKinematics.YAW_MAX);
+		return LimbKinematics.clamp(Double.isFinite(y) ? y : 0.0, -LimbKinematics.yawLimit(hinge), LimbKinematics.yawLimit(hinge));
 	}
 
 	private static double dot(double[] a, double[] b) {

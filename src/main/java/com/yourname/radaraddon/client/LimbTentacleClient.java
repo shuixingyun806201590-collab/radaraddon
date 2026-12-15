@@ -49,9 +49,10 @@ public final class LimbTentacleClient {
 	private static BlockPos handStation;
 	private static boolean pickClick;
     private static boolean firing;
+    private static long activeStation;
     private static boolean hasLance(Minecraft mc) {
         if (!available(mc)) return false;
-        for (byte task:LimbStationClient.state().tasks) if (task>=20 && task<=25) return true;
+        for (byte task:LimbStationClient.state().tasks) if (task>=20 && task<=28) return true;
         return false;
     }
 
@@ -64,7 +65,14 @@ public final class LimbTentacleClient {
     }
 
     private static void lanceTick(Minecraft mc) {
-        if (!hasLance(mc)) { firing=false; return; }
+        if (!hasLance(mc) || firing && activeStation!=LimbStationClient.station().asLong()) {
+            if (firing && mc.player!=null && mc.level!=null)
+                LimbDriveNetwork.CHANNEL.sendToServer(new LimbTentaclePacket(LimbTentacleWheel.GUIDE,4,
+                        0,0,0,activeStation,-1,-1));
+            firing=false;
+            return;
+        }
+        activeStation=LimbStationClient.station().asLong();
         boolean held=mc.options.keyAttack.isDown();
         if (!held && !firing || held && firing && mc.player.tickCount%2!=0) return;
         Vec3 eye=mc.player.getEyePosition();

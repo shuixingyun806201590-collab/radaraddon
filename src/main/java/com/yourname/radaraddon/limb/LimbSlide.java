@@ -68,7 +68,7 @@ public final class LimbSlide {
 		for (int i=1;i<out.length;i++) {
 			upstream+=travel[i-1];
 			if (upstream==0) continue;
-			out[i]=java.util.Arrays.copyOf(rows[i],6);
+			out[i]=java.util.Arrays.copyOf(rows[i],Math.max(6,rows[i].length));
 			out[i][5]=upstream;
 		}
 		return out;
