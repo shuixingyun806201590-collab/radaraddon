@@ -29,6 +29,17 @@ public final class RadioSelectionChecks {
         expect(s.encode(all)==null);
         s.clear();
         expect(s.automatic() && "*".equals(s.encode(all)));
+        List<String> foot=List.of("F1","F2");
+        s.pick(foot,false,false);
+        s.cycle(1,foot);expect(s.includes("F1",1) && !s.includes("F2",1));
+        s.cycle(1,foot);expect(!s.includes("F1",1) && s.includes("F2",1));
+        s.cycle(1,foot);expect(s.includes("F1",1) && s.includes("F2",1));
+        expect(s.shortcut(2,true) && s.matches(2));
+        s.pick(List.of("T3"),false,false);
+        expect(!s.recall(2,true,Set.of("F1","T3")) && "T3".equals(s.encode(all)));
+        expect(s.recall(2,true,all) && s.size()==3 && !s.matches(2));
+        s.cycle(3,foot);expect(s.focus()==1 && s.includes("F1",1) && s.includes("F2",1));
+        expect(s.recall(2,false,all) && s.focus()==0 && s.matches(2));
         List<int[]> placed=new ArrayList<>();
         for(int i=0;i<8;i++) {
             int[] p=RadioSelection.position(100,100,placed);
