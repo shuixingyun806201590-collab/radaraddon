@@ -1,0 +1,274 @@
+package com.yourname.radaraddon.dhground.client;
+
+import com.seibel.distanthorizons.api.enums.config.EDhApiDataCompressionMode;
+import com.seibel.distanthorizons.core.enums.EDhDirection;
+import com.seibel.distanthorizons.core.sql.dto.FullDataSourceV2DTO;
+import com.yourname.radaraddon.dhground.DhGroundObjectChunk;
+import it.unimi.dsi.fastutil.bytes.ByteArrayList;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import java.io.*;
+import java.lang.reflect.Method;
+import java.nio.channels.FileChannel;
+import java.nio.file.*;
+import java.util.*;
+import static java.nio.file.StandardOpenOption.*;
+import static org.lwjgl.opengl.GL33C.*;
+
+/**
+ * Offline only. Use DH's own version-specific decoder on previously staged blobs.
+ * The timed path emits ordinary map colours. An extra pass encodes local
+ * palette IDs and relative surface Y to test material identity.
+ */
+public final class SurfaceTrial {
+    static final PackedPage page=PageTrial.page;
+    static final LongArrayList[] cols=new LongArrayList[4096];
+    static final int[] heights=new int[4096], ids=new int[4096];
+    static final EDhDirection[] dirs={null, EDhDirection.NORTH, EDhDirection.SOUTH, EDhDirection.EAST, EDhDirection.WEST};
+    static final EDhApiDataCompressionMode type=EDhApiDataCompressionMode.getFromValue((byte)4);
+    static final Map<String,Integer> tops=new TreeMap<>(), mismatches=new TreeMap<>();
+    static final Map<String,Boolean> hide=new HashMap<>();
+    static final boolean[] hidden=new boolean[4096];
+    static final int[] colors=new int[4096];
+    static final Map<String,Integer> materialColors=new HashMap<>();
+    static boolean labels;
+    static int swatch(String name){
+        if(!name.startsWith("minecraft:"))return 0x999999;
+        var block=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(new net.minecraft.resources.ResourceLocation(name));
+        if(block.isEmpty())return 0x999999;
+        var map=block.get().defaultBlockState().getMapColor(
+                net.minecraft.world.level.EmptyBlockGetter.INSTANCE,net.minecraft.core.BlockPos.ZERO);
+        if(map==net.minecraft.world.level.material.MapColor.NONE)return 0x999999;
+        return map.col&0xffffff;
+    }
+    static long sameName,matchBoth,matchedRoad,roadTotal,matchedBuild,buildTotal;
+    static Method decode;
+    static long seen,aligned,checked,missing;
+    static int baseY;
+    static byte[] blob(DataInputStream in)throws IOException{
+        int n=in.readInt();
+        if(n<1||n>in.available())throw new IOException("blob");
+        return in.readNBytes(n);
+    }
+    static String[] load(Path f)throws Exception {
+        var in=new DataInputStream(new ByteArrayInputStream(Files.readAllBytes(f)));
+        var palette=new DataInputStream(new ByteArrayInputStream(blob(in)));
+        int n=palette.readInt();
+        if(n<=0||n>=4095)throw new IOException("palette");
+        String[] names=new String[n];
+        for(int i=0;i<n;i++){
+            String s=palette.readUTF();
+            int start=s.indexOf("_DH-BSW_"), end=s.indexOf("_STATE_");
+            if(start<0)throw new IOException("state");
+            names[i]=s.substring(start+8,end<0?s.length():end);
+            hidden[i]=hide.computeIfAbsent(names[i],SurfaceTrial::skip);
+            colors[i]=hidden[i]?0:materialColors.computeIfAbsent(names[i],SurfaceTrial::swatch);
+        }
+        for(var col:cols)col.clear();
+        for(var dir:dirs)decode.invoke(null,ByteArrayList.wrap(blob(in)),cols,dir,type);
+        if(in.available()!=0||palette.available()!=0)throw new IOException("trailing bytes");
+        return names;
+    }
+    static boolean skip(String id){
+        if(air(id))return true;
+        if(!id.startsWith("minecraft:"))return false; // no mod registry here, keep unknowns
+        var block=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(new net.minecraft.resources.ResourceLocation(id));
+        if(block.isEmpty())return false;
+        var s=block.get().defaultBlockState();
+        s.initCache();
+        return s.getFluidState().isEmpty()&&(!s.blocksMotion()||s.getRenderShape()==net.minecraft.world.level.block.RenderShape.INVISIBLE);
+    }
+    static boolean air(String id){
+        return switch(id){
+            case "AIR","minecraft:air","minecraft:void_air","minecraft:cave_air" -> true;
+            default -> false;
+        };
+    }
+    static void extract(String[] names){
+        for(int i=0;i<4096;i++){
+            var col=cols[i];
+            int h=0,id=-1;
+            if(col.isEmpty())throw new AssertionError("empty column "+i);
+            // Use the uppermost visible run. Handle both orderings without assuming continuity.
+            for(int j=0;j<col.size();j++){
+                long r=col.getLong(j);
+                int top=(int)(r>>>44&4095)+(int)(r>>>32&4095);
+                int k=(int)r&Integer.MAX_VALUE;
+                if(top>h&&!hidden[k]){h=top;id=k;}
+            }
+            if(h>4095||id<0)throw new AssertionError("void or invalid "+i+" "+Arrays.toString(col.longStream().mapToObj(v->names[(int)v]).limit(6).toArray()));
+            heights[i]=h;ids[i]=id;
+        }
+    }
+    static int label(int i){return ((ids[i]+1)<<12)|heights[i];}
+    static int tint(int i){return labels?label(i):colors[ids[i]];}
+    static void wall(int i,int j,int axis,int p,int u){
+        if(heights[i]==heights[j])return;
+        if(heights[i]<heights[j]){int s=i;i=j;j=s;axis--;}
+        page.quadLit(axis,p,u,heights[j]+baseY,u+1,heights[i]+baseY,tint(i),1,240,15);
+    }
+    static void build(){
+        page.begin();
+        for(int x=0;x<64;x++){
+            int start=0;
+            for(int z=0;z<64;z++){
+                int i=x*64+z;
+                if(z==63||label(i+1)!=label(i)){
+                    page.quadLit(3,heights[i]+baseY,x,start,x+1,z+1,tint(i),1,240,15);
+                    start=z+1;
+                }
+                if(x<63)wall(i,i+64,1,x+1,z);
+                if(z<63)wall(i,i+1,5,z+1,x);
+            }
+        }
+        page.finish();
+    }
+    static void verify(String[] names, PageTrial.Group g,DataOutputStream capture)throws Exception{
+        // Check the actual colour cache and save its readback only in the scratch output.
+        PageTrial.gl.begin(true,2,64,64);
+        PageTrial.gl.position(true,32,32,1f/32);
+        PageTrial.packed();
+        int[] rgb=PageTrial.gl.pixels();
+        for(int i=0;i<4096;i++){
+            int c=Integer.reverseBytes(rgb[i])>>>8;
+            if(c!=colors[ids[(i%64)*64+i/64]])throw new AssertionError("map colour");
+            capture.writeInt(c);
+        }
+        labels=true;
+        try{build();}finally{labels=false;}
+        // Independent full scan of the DH columns and a paired top-down readback.
+        var reference=g==null?null:g.source();
+        PageTrial.gl.begin(true,2,64,64);
+        PageTrial.gl.position(true,32,32,1f/32);
+        PageTrial.packed();
+        int[] image=PageTrial.gl.pixels();
+        for(int x=0;x<64;x++)for(int z=0;z<64;z++){
+            int i=x*64+z;
+            long best=-1;
+            int top=-1;
+            for(long r:cols[i]){
+                int id=(int)r&Integer.MAX_VALUE;
+                if(!hide.get(names[id])){
+                    int y=(int)((r>>>44)&4095)+(int)((r>>>32)&4095);
+                    if(y>top){top=y;best=id;}
+                }
+            }
+            int value=Integer.reverseBytes(image[z*64+x])>>>8;
+            if(best!=((value>>>12)-1)||top!=(value&4095))throw new AssertionError("pixel "+i+" "+best+" "+top+" "+value);
+            checked++;
+            tops.merge(names[(int)best],1,Integer::sum);
+            var chunk=reference==null?null:reference[(x>>4)*4+(z>>4)];
+            if(chunk==null){missing++;continue;}
+            int c=(x&15)*16+(z&15);
+            if(chunk.end(c)>chunk.offset(c)){
+                seen++;
+                int at=chunk.end(c)-1;
+                String name=names[(int)best];
+                String other=chunk.material(at).split("\\[",2)[0];
+                boolean same=chunk.top(at)==top+baseY;
+                if(same)aligned++;
+                else mismatches.merge(name,1,Integer::sum);
+                if(name.equals(other))sameName++;
+                boolean ok=name.equals(other)&&same;
+                if(ok)matchBoth++;
+                if(other.equals("minecraft:dirt_path")){roadTotal++;if(ok)matchedRoad++;}
+                if(other.contains("stairs")||other.contains("brick")||other.contains("slab")){
+                    buildTotal++;if(ok)matchedBuild++;
+                }
+            }
+        }
+    }
+    record Item(Path file,int x,int z,long offset,int size){}
+    static void test(Path dh,Path data,Path out)throws Exception{
+        decode=FullDataSourceV2DTO.class.getDeclaredMethod("readBlobToDataSourceDataArrayV2",
+                ByteArrayList.class, LongArrayList[].class, EDhDirection.class, EDhApiDataCompressionMode.class);
+        decode.setAccessible(true);
+        Arrays.setAll(cols,i->new LongArrayList());
+        Map<Long,PageTrial.Group> ref=new HashMap<>();
+        for(String s:Files.readAllLines(data.resolve("index.txt"))){
+            var g=new PageTrial.Group(data,s);ref.put(g.key,g);
+        }
+        var inputs=new ArrayList<Item>();
+        for(String s:Files.readAllLines(dh.resolve("index.txt"))){
+            String[] f=s.split(" ");
+            inputs.add(new Item(dh.resolve(f[0]+"."+f[1]+".dh"),Integer.parseInt(f[0]),Integer.parseInt(f[1]),0,0));
+        }
+        Collections.shuffle(inputs,new Random(170));
+        for(var q:inputs.subList(0,Math.min(16,inputs.size()))){
+            extract(load(q.file));build();
+            PageTrial.gl.simple(true,1);PageTrial.packed();glFinish();
+        }
+        var rows=new ArrayList<String>();
+        rows.add("x,z,bytes,load_ns,mesh_ns,draw_ns,full_ns,hit_ns");
+        var baked=new ArrayList<Item>();
+        var cost=new HashMap<Long,long[]>();
+        var cache=PageTrial.cache;
+        long begin=System.nanoTime();
+        for(var q:inputs){
+            extract(load(q.file));build();
+            baked.add(new Item(q.file,q.x,q.z,cache.position(),page.bytes()));
+            page.write(cache,DhGroundObjectChunk.key(q.x,q.z),65535,1,1);
+        }
+        cache.force(true);
+        System.out.printf(Locale.ROOT,"prebake=%.3f ms bytes=%d pages=%d%n",(System.nanoTime()-begin)/1e6,cache.size(),baked.size());
+        try(var capture=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(out.resolve("rgb.bin"),CREATE_NEW)))){
+            for(var q:baked){
+                long key=DhGroundObjectChunk.key(q.x,q.z);
+                page.read(cache,q.offset,key,65535,1,1);
+                String[] names=load(q.file);
+                extract(names);
+                capture.writeInt(q.x);capture.writeInt(q.z);
+                verify(names,ref.get(key),capture);
+                cost.put(key,new long[5]);
+            }
+        }
+        System.out.printf("columns=%d noObject=%d yOverlap=%d yMatches=%d%n",checked,missing,seen,aligned);
+        System.out.printf("blockIdMatches=%d sameBlockAndY=%d path=%d/%d stairsBricksSlabs=%d/%d%n",
+                sameName,matchBoth,matchedRoad,roadTotal,matchedBuild,buildTotal);
+        Files.write(out.resolve("mismatch.txt"),mismatches.entrySet().stream().map(Object::toString).toList());
+        Files.write(out.resolve("materials.txt"),tops.entrySet().stream().map(Object::toString).toList());
+        Collections.shuffle(baked,new Random(173));
+        int n=0;
+        for(var q:baked){
+            long key=DhGroundObjectChunk.key(q.x,q.z);
+            long[] times=cost.get(key);
+            for(int j=0;j<2;j++){
+                boolean hit=((j+n)&1)==0;
+                long beginNs=System.nanoTime();
+                if(hit)page.read(cache,q.offset,key,65535,1,1);
+                else{
+                    String[] names=load(q.file);
+                    long loaded=System.nanoTime();
+                    extract(names);build();
+                    long built=System.nanoTime();
+                    times[0]=loaded-beginNs;
+                    times[1]=built-loaded;
+                }
+                PageTrial.gl.simple(true,1);PageTrial.packed();glFinish();
+                long ns=System.nanoTime()-beginNs;
+                PageGpu.check();
+                if(hit)times[4]=ns;
+                else{times[2]=ns-times[0]-times[1];times[3]=ns;}
+            }
+            n++;
+            rows.add(q.x+","+q.z+","+q.size+","+times[0]+","+times[1]+","+times[2]+","+times[3]+","+times[4]);
+        }
+        String[] labels={"load","mesh","draw","direct","hit"};
+        for(int i=0;i<5;i++){
+            int idx=i;
+            PageTrial.report(labels[i],cost.values().stream().map(a->a[idx]).toList());
+        }
+        Files.write(out.resolve("surface.csv"),rows);
+    }
+    public static void main(String[] args){
+        int rc=1;
+        net.minecraft.SharedConstants.tryDetectVersion();net.minecraft.server.Bootstrap.bootStrap();
+        baseY=Integer.parseInt(args[3]);
+        Path out=Path.of(args[2]);
+        try(var device=new PageGpu();var channel=FileChannel.open(out.resolve("surface.pack"),CREATE_NEW,READ,WRITE)){
+            PageTrial.gl=device;PageTrial.cache=channel;
+            test(Path.of(args[0]),Path.of(args[1]),out);
+            System.out.println("PASS");rc=0;
+        }catch(Throwable e){e.printStackTrace();}
+        System.exit(rc);
+    }
+}
