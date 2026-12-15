@@ -341,6 +341,11 @@ public class R6Probe {
      "jh17 and noxes-jdam go to the ground-attack AI");
   ck(AirSupportOps.summonAs(cy, 5555, 6, new Vec3(0, 64, 0), true).contains("没有这种") || AirSupportOps.summonAs(new ServerPlayer("ee", W, 0, 64, 0), 7777, 6, new Vec3(0, 64, 0), true).contains("没有这种"),
      "no seventh type (index 6 refused)");
+  var passengerOwner=new ServerPlayer("lift", W, 0, 64, 0);
+  AirSupportOps.summonAs(passengerOwner, 7667, 5, new Vec3(0,64,0), false);
+  var liftSortie=AirSupportOps.ownedBy(passengerOwner.getUUID());
+  ck(liftSortie!=null && liftSortie.driver==GaSupport.HELI && liftSortie.key.equals("default:ch53-lift"),"sixth entry is a transport");
+  AirSupportOps.dismiss(passengerOwner);
   AirSupportSpawn.fail = "TAOV AI 池没有空位";
   ServerPlayer ff = new ServerPlayer("ff", W, 0, 64, 0); ff.inv.cheques = 30;
   ck(AirSupportOps.summonAs(ff, 8888, 0, new Vec3(0, 64, 0), true).contains("没能起飞") && ff.inv.cheques == 30, "spawn failure refunds at once");

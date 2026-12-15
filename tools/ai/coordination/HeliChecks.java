@@ -30,7 +30,41 @@ public class HeliChecks {
         check(settled>0 && flight.remaining<2,name);
         if(heavy)check(Math.abs(b.pos.y-3)<.5,"touchdown");
     }
+    static void radio(){
+        UUID owner=new UUID(1,2);
+        RegionTask t=new RegionTask(new UUID(1,3),owner,"A",new RegionGoal(2000,0,-1,-1),RegionTask.GATHER);
+        List<Participant> group=new ArrayList<>();
+        Map<String,Participant> units=new HashMap<>();
+        for(String key:List.of("R1","R2")){
+            Participant p=new Participant(key,owner,-1,Participant.HELI,5,0,1,true,true);
+            group.add(p);units.put(key,p);t.flightState.put(key,"集结");
+        }
+        TeamPlanner.form(t,group,Set.of(),0);
+        for(int i=0;i<=1600;i+=5){
+            check(!TeamPlanner.update(t,units,i,i>700,true),"premature arrival");
+            check(t.active.size()==2 && !t.active.get("R1").waiting(),"radio lease lost");
+        }
+        t.settled.add("R1");check(!TeamPlanner.update(t,units,1610,true),"wing still moving");
+        t.settled.add("R2");check(TeamPlanner.update(t,units,1620,true),"formation should settle");
+        t.move(new RegionGoal(0,2000,-1,-1),RegionTask.GATHER);
+        check(t.settled.isEmpty() && t.flightState.isEmpty(),"old task state");
+    }
+    static void boundary(){
+        HeliFlight nav=new HeliFlight();
+        HeliBody b=new HeliBody(new TacV(0,3,0),TacV.ZERO,0,0);
+        HeliOrder o=order(2,0,600,3);
+        for(int tick=0;tick<2200;tick++){
+            boolean live=tick>=400;
+            HeliPicture p=new HeliPicture();p.pos=b.pos;p.vel=b.vel;p.agl=p.pos.y;p.t=tick*.05;
+            HeliCommand c=new HeliCommand(HeliMode.PATROL,TacV.ZERO,0,"");
+            nav.update(o,p,(x,z)->live || z<110?0:Double.NaN,tick,true,true,TacV.ZERO,c);
+            b.step(c.vel,c.yaw,c.pitch,true);
+            if(!live)check(b.pos.z<110,"entered unloaded terrain");
+        }
+        check(nav.arrived && Math.abs(b.pos.y-3)<.2,"reload and unload at destination "+b.pos);
+    }
     public static void main(String[] args){
+        radio();boundary();
         for(int d:new int[]{500,1000,2000})simulate("flat"+d,(x,z)->0,d,false,false);
         simulate("reroute",(x,z)->0,1000,false,true);
         simulate("pad",(x,z)->0,500,true,false);
@@ -48,6 +82,21 @@ public class HeliChecks {
         HeliRoute r=new HeliRoute();
         r.next((x,z)->z>20?Double.NaN:0,new TacV(0,75,0),new TacV(0,75,500),5,0,false);
         check(r.unknown,"unknown");
+        HeliFlight[] flock=new HeliFlight[24];
+        Arrays.setAll(flock,i->new HeliFlight());
+        long[] timings=new long[800];
+        for(int i=0;i<1000;i++){
+            long begin=System.nanoTime();
+            for(int j=0;j<flock.length;j++){
+                HeliPicture p=new HeliPicture();p.pos=new TacV(j*10,80,i);p.agl=80;
+                HeliCommand c=new HeliCommand(HeliMode.PATROL,TacV.ZERO,0,"");
+                flock[j].update(order(j,j*10,5000,Double.NaN),p,(x,z)->0,i,false,true,TacV.ZERO,c);
+                check(c.vel.finite(),"nonfinite");
+            }
+            if(i>=200)timings[i-200]=System.nanoTime()-begin;
+        }
+        Arrays.sort(timings);
+        System.out.printf("24 flight planners (flat terrain), ms p50 %.3f p99 %.3f%n",timings[400]/1e6,timings[792]/1e6);
         System.out.println("PASS "+checks);
     }
 }

@@ -1,7 +1,7 @@
 package com.yourname.radaraddon.ai.tac;
 
 import com.yourname.radaraddon.campaign.CampaignChunks;
-import com.yourname.radaraddon.vs2.*;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -23,8 +23,7 @@ final class HeliSpace implements HeliTerrain {
         if(now!=s.tick){s.tick=now;s.reads=s.plans=0;}
         if(now-s.scan>=5 || now<s.scan){
             s.scan=now;s.heights.clear();s.grid.clear();
-            for(Object other:VsPhysics.allShips(l)){
-                if(!VS2ReflectionHelper.isShipInDimension(other,l))continue;
+            for(Object other:VsPhysics.loadedShips(l)){
                 var at=VsPhysics.worldPos(other);
                 if(at==null)continue;
                 s.grid.computeIfAbsent(key(cell(at.x),cell(at.z)),k->new ArrayList<>()).add(

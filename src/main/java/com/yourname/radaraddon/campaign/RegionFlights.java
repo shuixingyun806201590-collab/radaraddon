@@ -27,9 +27,12 @@ final class RegionFlights {
             AirLift lift=lifts.get(sid);
             String state=pilot.navigation();
             boolean busy=lift!=null && lift.busy();
-            if(busy)state=lift.state();
+            if(busy)state=lift.state()+" "+state;
             t.flightState.put(key,state.isEmpty()?"接令":state);
-            if(!busy && pilot.settled(id(t)))t.settled.add(key);
+            if(!busy && pilot.settled(id(t))){
+                t.settled.add(key);
+                if(state.isEmpty())t.flightState.put(key,"到位");
+            }
         }
     }
     void issue(ServerLevel l,RegionTask t,Map<String,Participant> pool,RegionAir air,Predicate<Participant> ok){
@@ -46,6 +49,7 @@ final class RegionFlights {
             long sid=air.hull(p.key());
             HeliPilot pilot=HeliDriver.pilot(sid);
             if(pilot==null || !used.add(sid))continue;
+            if(leased.get(sid)!=pilot)lifts.remove(sid);
             TacV at=new TacV(p.x(),0,p.z());
             boolean follow=!pilot.transport() && t.order==RegionTask.ADVANCE && leader!=null &&
                 t.goal.distance(leader.x(),leader.z())>110;
@@ -62,6 +66,9 @@ final class RegionFlights {
     }
     private void publish(ServerLevel l,long sid,HeliPilot pilot,TacV pos,HeliOrder order){
         pilot.assign(order);leased.put(sid,pilot);
+        preload(l,pos,order);
+    }
+    private void preload(ServerLevel l,TacV pos,HeliOrder order){
         TacV delta=order.destination(false).sub(pos).flat();
         for(int step=0;step<=96;step+=32){
             TacV point=pos.add(delta.unit().scale(Math.min(step,delta.len())));
@@ -80,8 +87,10 @@ final class RegionFlights {
                 if(pos!=null){
                     TacV here=new TacV(pos.x,0,pos.z);
                     HeliOrder stop=new HeliOrder(-4,here,"取消卸客",0,1,0,Double.NaN,15,l.getGameTime()+35);
-                    pilot.assign(lift.update(l,pilot,stop,here,List.of(),reserved,true));
-                    window.request(l,pos.x,pos.z);continue;
+                    HeliOrder order=lift.update(l,pilot,stop,here,List.of(),reserved,true);
+                    pilot.assign(order);
+                    preload(l,here,order);
+                    continue;
                 }
             }
             pilot.assign(null);it.remove();lifts.remove(sid);
