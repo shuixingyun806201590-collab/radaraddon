@@ -3,7 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
-- [远景调速与内存分组](lessons/dh-pressure.md) · [铁路排队与渲染提交](lessons/rail-pacing.md)
+- [远景调速与内存分组](lessons/dh-pressure.md) · [铁路排队与渲染提交](lessons/rail-pacing.md) · [上传分流](lessons/stream-recovery.md)
 - [远景查询与客户端更新](lessons/client-tick.md)
 - [天空和小批次上传](lessons/sky-stream.md)
 - [跨城、转向、测试车身份与旧残骸](lessons/region-march.md)
@@ -91,7 +91,7 @@
 [物理、渲染、步行机及运行维护](maintenance-index.md)（原条目与待验状态完整保留）。
 
 - [Terrain accessor SRG/refmap startup failure](lessons/2026-12-02-terrain-accessor-runtime.md)
-- [DH radius bounds and distinct vanilla ownership](lessons/dh-radius-bound.md)
+- [DH 半径与原版归属](lessons/dh-radius-bound.md) · [整页与接缝](lessons/dh-pages.md)
 - `飞行落地不加载 个人重连恢复 CHUNK-R1 未来圈互等`→[扩圈恢复](lessons/flight-radius-recovery-liveness.md)；策略已验，专服待验
 
 - `F15 控制学 seatblock 乘员漂移 高速弹射 换座 EscapeRide 弃机 CrashRide 通用固定翼 俯仰反向 油门超调 高速翻摆 隐式气动阻尼`→[实飞校准](lessons/f15-controlcraft-native-flight.md)

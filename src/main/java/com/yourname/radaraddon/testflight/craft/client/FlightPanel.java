@@ -66,8 +66,8 @@ public final class FlightPanel extends Screen {
             }
             button(a,h-25,132,cfg.getBoolean("primary")?"解除主驾驶席":"指定本座为主驾驶",()->send(1));
         }else{
-            String[] text={"辅助力度  "+cfg.getInt("aid")*25+"%",cfg.getBoolean("rotary")?"升降步长  "+(cfg.getInt("step")==1?1:cfg.getInt("step")==10?3:2)+" m/s":"每格调速  "+cfg.getInt("step")+" m/s",
-                "鼠标灵敏度  "+cfg.getInt("sense")*50+"%","自动回平  "+cfg.getInt("level")*50+"%"};
+            String[] text={"辅助力度  "+cfg.getInt("aid")*25+"%",cfg.getBoolean("rotary")?"总距步长 ≤ "+cfg.getInt("step")+"%":"每格调速  "+cfg.getInt("step")+" m/s",
+                "鼠标灵敏度  "+cfg.getInt("sense")*50+"%",(cfg.getBoolean("rotary")?"滚转回正  ":"自动回平  ")+cfg.getInt("level")*50+"%"};
             for(int i=0;i<4;i++){int op=i+5;button(a,54+21*i,132,text[i],()->send(op));}
             button(a,148,132,"恢复机体默认设置",()->send(9));
             button(a,h-25,132,"交还原控制器",()->send(0));
@@ -156,13 +156,13 @@ public final class FlightPanel extends Screen {
                     label(g,a,107,(parts[i+5]&2)==0?"不可用":cfg.getBoolean("uncertain")?"自动推断 · 可校准":"已连接",GOLD);
                     if(cfg.getBoolean("rotary")){
                         label(g,a,126,parts[i+4]+" 桨叶",INK);
-                        label(g,a,141,cfg.getBoolean("tail")?"尾桨联动":"辅助转向",DIM);
+                        label(g,a,141,cfg.getBoolean("tail")?"尾桨联动":cfg.getBoolean("hasTail")?"尾桨停转":"辅助转向",DIM);
                     }
                     if(cfg.getBoolean("legacy"))label(g,a,130,"沿用原机混控",DIM);
                 }
             }else{
                 String[] rows={"驾驶指引","W / S    抬头 / 低头","A / D    左右滚转","Q / E    方向舵","滚轮    调速 / 油门","右 Ctrl    切换控速","右 Alt    切换驾驶","H    水平飞行","Home    管理页","长按 "+CraftKeys.EJECT.getTranslatedKeyMessage().getString()+"    弹射开伞"};
-                if(cfg.getBoolean("rotary"))rows=new String[]{"直升机 · 驾驶指引","鼠标    转向 / 观察","W / S    前进 / 后退","A / D    左右平移","Q / E    原地转向","滚轮    调升降速度","H    刹停悬停","右 Ctrl    手动总距","右 Alt    切换驾驶","长按 "+CraftKeys.EJECT.getTranslatedKeyMessage().getString()+"    弹射开伞"};
+                if(cfg.getBoolean("rotary"))rows=new String[]{"直升机 · 驾驶指引","鼠标    俯仰 / 转向","W / S    压头 / 抬头","A / D    左右滚转","Q / E    偏航","滚轮    总距","H    切换悬停","悬停    平移 / 升降","右 Alt    切换驾驶","长按 "+CraftKeys.EJECT.getTranslatedKeyMessage().getString()+"    弹射开伞"};
                 for(int i=0;i<rows.length;i++)label(g,13,56+i*17,rows[i],i==0?MINT:INK);
             }
         }

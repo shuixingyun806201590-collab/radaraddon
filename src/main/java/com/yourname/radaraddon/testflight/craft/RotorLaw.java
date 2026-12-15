@@ -10,27 +10,67 @@ public final class RotorLaw {
         return clamp(previous+steps*step,-8,12);
     }
 
+    /** Manual flight uses disk attitude, never a zero-speed set point. */
+    public static double[] manual(double capacity,double mass,double collective,
+                                  double upX,double upY,double upZ){
+        double accel=mass>0 && capacity>0?clamp(collective,0,1)*capacity/mass:0;
+        return new double[]{upX*accel,upY*accel,upZ*accel};
+    }
+
+    /** Limit the step on very light builds and make level-flight trim reachable. */
+    public static double collective(double current,int clicks,double weight,double capacity,int pct){
+        if(!(capacity>0 && weight>0))return 0;
+        double trim=weight/capacity;
+        double step=Math.min(pct*.01,trim*.18);
+        for(int i=0;i<Math.abs(clicks);i++){
+            double next=clamp(current+Math.signum(clicks)*step,0,1);
+            current=(next-trim)*(current-trim)<0?trim:next;
+        }
+        return current;
+    }
+
+    public static double pitch(double angle,double input){
+        return clamp(angle+input*3,-65,65);
+    }
+
+    public static double tailSpin(double shaft,double main,boolean damaged,boolean stalled){
+        if(damaged || stalled)return 0;
+        return clamp(shaft>0?shaft:main,0,1.25);
+    }
+
+    // Signed shortest rotation vector in world axes. Dampen angular rate, not pitch.
+    public static double[] attitude(double x,double y,double z,double w,
+            double wx,double wy,double wz,double response,double tail){
+        double sin=Math.sqrt(x*x+y*y+z*z);
+        double k=sin<1e-9?0:Math.copySign(2*Math.atan2(sin,Math.abs(w))/sin,w);
+        double gain=clamp(response,.65,1.35);
+        double yaw=.55+.45*clamp(tail,0,1);
+        return new double[]{
+            clamp((k*x*28-wx*9)*gain,-8,8),
+            clamp((k*y*24-wy*8)*yaw,-6*yaw,6*yaw),
+            clamp((k*z*32-wz*10)*gain,-10,10)};
+    }
+
     // x,y,z acceleration supplied by the rotor disk, including weight support.
     // Never synthesize missing thrust, even in auto hover or while braking.
-    public static double[] thrust(double capacity,double mass,double yaw,double forward,double right,
-                                  double vx,double vy,double vz,double climb,boolean automatic,
-                                  double collective,double aid) {
+    public static double[] hover(double capacity,double mass,double yaw,double forward,double right,
+                                  double vx,double vy,double vz,double climb,double aid) {
         if(!(mass>0 && capacity>0))return new double[3];
         double sin=Math.sin(yaw),cos=Math.cos(yaw);
-        double f=forward*42, r=right*22;
+        double f=forward*6, r=right*6;
         double gain=.7+aid*.8;
         double x=(-sin*f-cos*r-vx)*gain;
         double z=(cos*f-sin*r-vz)*gain;
         double limit=Math.min(8,capacity/mass*.65);
         double factor=Math.min(1,limit/Math.max(.001,Math.hypot(x,z)));
         x*=factor;z*=factor;
-        double y=automatic?clamp(10+2.8*(climb-vy),2,18):10;
+        double y=clamp(10+2.8*(climb-vy),2,18);
         // Cap disk tilt while descending, then scale the complete vector to the available force.
         double tilt=Math.min(1,y*.8/Math.max(.001,Math.hypot(x,z)));
         x*=tilt;z*=tilt;
         double norm=Math.sqrt(x*x+y*y+z*z);
         double scale=capacity/mass/norm;
-        scale=automatic?Math.min(1,scale):scale*clamp(collective,0,1);
+        scale=Math.min(1,scale);
         return new double[]{x*scale,y*scale,z*scale};
     }
 }
