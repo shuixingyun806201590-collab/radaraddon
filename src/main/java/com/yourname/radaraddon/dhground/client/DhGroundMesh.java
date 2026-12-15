@@ -302,13 +302,13 @@ public final class DhGroundMesh {
 		lowCruise = FLIGHT_GUARD && DhGroundUploadPacer.lowCruise(cam.y-level.getSeaLevel(), Math.hypot(wayX,wayZ),lowCruise);
 		cruisePressure = DhGroundUploadPacer.cruisePressure(lowCruise,DhGroundFrameClock.lastWhole(),DhGroundFrameClock.wholeMedian(),colourPending());
 		peakColourPending = Math.max(peakColourPending,colourPending());
-		if (tick % 10 == 0) {
+		if (wanted.isEmpty() || tick % 10 == 0) {
 			long r0 = System.nanoTime();
 			rings(cam);
 			DhGroundFrameClock.sub(DhGroundFrameClock.RINGS, System.nanoTime() - r0);
 		}
 		if (tick % 40 == 0 && DhGroundConfig.meshHoleLog()) holes(cam, false);
-		if ((tick & 1) == 0) {
+		if (worldAsked == 0 || (tick & 1) == 0) {
 			long a0 = System.nanoTime();
 			ask(now);
 			DhGroundFrameClock.sub(DhGroundFrameClock.ASK, System.nanoTime() - a0);
@@ -390,7 +390,10 @@ public final class DhGroundMesh {
 		ASKED.keySet().removeIf(k -> !keepWanted.contains(k) && !keepAbove.contains(k));
 		wanted = now;
 		split = above;
-		if (!sameKeys) colourDemand=new DhGroundColourDemand(now,above);
+		if (!sameKeys) {
+			colourDemand=new DhGroundColourDemand(now,above);
+			TO_PUT.plan(cam.x, cam.z, from, top, cells, wanted, split, REQUEST_HAVE::contains, DhGroundConfig.meshPutQuota());
+		}
 		// (asked by the way the camera goes: what it comes to first; DhGroundCover.byWay)
 		long t = System.nanoTime();
 		if (lastCam != null) {
@@ -465,9 +468,13 @@ public final class DhGroundMesh {
 		int owed = 0;
 		for (Long since : ASKED.values()) if (now - since < ASK_AGAIN) owed++;
 		int allowance = FLIGHT_GUARD && lowCruise ? DhGroundUploadPacer.requestLimit(cruisePressure, colourPending()+owed) : DhGroundAskPacket.MOST;
+		if (FLIGHT_GUARD && !lowCruise && DhGroundConfig.meshPutQuota()) {
+			allowance = DhGroundHorizon.limit(allowance, colourPending() + owed,
+				worldFrames < 120 || DhGroundUploadPacer.limitedDh(DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian()));
+		}
 		if (owed >= OWED || allowance == 0) { requestHeld++; return; }
 		// (stand-ins first where nothing of any tier is had, then nearest first: DhGroundCover.askOrder)
-		long[] ask = com.yourname.radaraddon.dhground.DhGroundCover.askOrder(order, wanted, split, REQUEST_HAVE::contains, k -> {
+		long[] ask = TO_PUT.ask(order, wanted, split, REQUEST_HAVE::contains, k -> {
 			// (come, its colours being worked out: not asked again)
 			if (COLOURING.containsKey(k)) return true;
 			Long since = ASKED.get(k);
@@ -577,43 +584,12 @@ public final class DhGroundMesh {
 	/** When colourOne last ran (the only way tiles count as come); the client tick logs a stall (server session 11-25). */
 	private static long colourCallAt = System.nanoTime(), stallSaidAt;
 
-	/**
-	 * Candidate blocker A (AIRC 11-25, put in by need): the colour threads' results, render thread side, the most needed first:
-	 * a wanted tile before a stand-in (split: only there for a finer tier still missing), then the finer tier, then the
-	 * earlier come. At 0.4 fps the stand-ins, asked first, had taken every put and no wanted tile came in 8 minutes.
-	 */
-	private static final java.util.PriorityQueue<Object[]> TO_PUT = new java.util.PriorityQueue<>(64, DhGroundMesh::byNeed);
+	// One owner for request and publication order. Both share the existing per-frame budget.
+	private static final DhGroundHorizon TO_PUT = new DhGroundHorizon();
 	private static long putOrder;
-
-	private static int byNeed(Object[] a, Object[] b) {
-		int c = Long.compare((Long) a[5], (Long) b[5]);
-		return c != 0 ? c : Long.compare((Long) a[6], (Long) b[6]);
-	}
-
-	/** The need of a result (smaller first): 0 wanted, 1 stand-in; then its tier. */
-	private static long need(DhGroundTile t) {
-		// (meshPutQuota off: in the order they came, as before)
-		if (!DhGroundConfig.meshPutQuota()) return 0;
-		return (wanted.contains(t.key()) ? 0 : 1L << 8) + t.tier;
-	}
-
-	/** The wanted set TO_PUT was ranked by (rings replace it whole: another object, ranks again; AIRC review 11-25). */
-	private static Set<Long> rankedBy;
 
 	private static boolean colourOne() {
 		colourCallAt = System.nanoTime();
-		if (rankedBy != wanted) {
-			// (the rings moved: a stand-in may be wanted now, a wanted one a stand-in: every waiting result ranked again)
-			rankedBy = wanted;
-			if (!TO_PUT.isEmpty()) {
-				Object[][] all = TO_PUT.toArray(new Object[0][]);
-				TO_PUT.clear();
-				for (Object[] e : all) {
-					e[5] = need((DhGroundTile) e[0]);
-					TO_PUT.add(e);
-				}
-			}
-		}
 		// Bound queue intake during a pressured frame; remaining entries stay queued.
 		while (colourIntakeLeft > 0) {
 			Object[] in=COLOURED.poll();
@@ -624,9 +600,8 @@ public final class DhGroundMesh {
 				COLOURING.remove(tile.key(),(Long)in[4]); cancelledColours++; continue;
 			}
 			Object[] e=in; // producer reserves ranking fields
-			e[5] = need((DhGroundTile) in[0]);
 			e[6] = putOrder++;
-			TO_PUT.add(e);
+			TO_PUT.add(e, wanted, DhGroundConfig.meshPutQuota());
 		}
 		Object[] r;
 		while (colourCleanupLeft > 0 && (r = TO_PUT.peek()) != null) {
@@ -1112,7 +1087,7 @@ public final class DhGroundMesh {
 	private static final Matrix4f PART_CLIP = new Matrix4f();
 	private static float drawCurve, drawCurveFrom;
 	private static long culledParts;
-	private static int framePartDraws, frameShaderApplies, lastPartDraws, lastShaderApplies;
+	private static int frameTerrainDraws, framePartDraws, frameShaderApplies, lastPartDraws, lastShaderApplies;
 	private static int frameDryWaterSkips, lastDryWaterSkips;
 	private static final boolean WATER_PART_CULL = !Boolean.getBoolean("radar.farmesh.opt.noWaterPartCull");
 	private static final boolean WATER_PART_CACHE = !Boolean.getBoolean("radar.farmesh.opt.noWaterPartCache");
@@ -1205,6 +1180,7 @@ public final class DhGroundMesh {
 				}
 			}
 		}
+		frameTerrainDraws += drawn;
 		int objects = DhGroundObjectClient.draw(shader, camView, proj, cam, afterPack, waterPass, compositePass, drawCurve, drawCurveFrom);
 		drawn += objects;
 		frameShaderApplies += objects;
@@ -1562,6 +1538,29 @@ public final class DhGroundMesh {
 		upload();
 	}
 
+	// Every few seconds sample actual published terrain keys, not the combined
+	// object+terrain draw count. Five points around the view axis at each range.
+	private static void logHorizon() {
+		var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+		Vec3 pos = camera.getPosition();
+		double yaw = Math.toRadians(camera.getYRot());
+		double dx = -Math.sin(yaw), dz = Math.cos(yaw);
+		StringBuilder coverage = new StringBuilder();
+		for (int range = 512; range <= 4096; range *= 2) {
+			int n = 0;
+			for (int i = -2; i <= 2; i++) {
+				double side = range * 0.25 * i;
+				if (DhGroundHorizon.resident(pos.x + range * dx - side * dz,
+						pos.z + range * dz + side * dx, DhGroundMesh::live)) n++;
+			}
+			if (coverage.length() > 0) coverage.append(',');
+			coverage.append(range).append('=').append(n).append("/5");
+		}
+		RadarAddonMod.LOGGER.info("[FarMeshHorizon] frames={} baseDraws={} objectDraws={} pending={} previewReady={} viewBuffers={} elapsedMs={}",
+				worldFrames, frameTerrainDraws, framePartDraws - frameTerrainDraws, colourPending(), TO_PUT.baseWaiting(),
+				coverage, worldFirstAsk == 0 ? -1 : (System.nanoTime() - worldFirstAsk) / 1_000_000L);
+	}
+
 	@SubscribeEvent
 	public static void onRenderTick(net.minecraftforge.event.TickEvent.RenderTickEvent e) {
 		if (!DhGroundConfig.legacyTerrain()) return;
@@ -1570,7 +1569,10 @@ public final class DhGroundMesh {
 			lastPartDraws=framePartDraws; lastShaderApplies=frameShaderApplies;
 			if (level != null && level == Minecraft.getInstance().level) {
 				worldParts += lastPartDraws;
-				if (++worldFrames == 120 || worldFrames == 600 || worldFrames % 1800 == 0) {
+				worldFrames++;
+				if (worldFrames == 30 || worldFrames == 60 || worldFrames == 240 || worldFrames == 360) logHorizon();
+				if (worldFrames == 120 || worldFrames == 600 || worldFrames % 1800 == 0) {
+					logHorizon();
 					RadarAddonMod.LOGGER.info("[FarMeshFlight] frames={} {}{}", worldFrames, DhGroundObjectClient.flightStatus(), DhGroundFrameClock.flightStats());
 					var main = Minecraft.getInstance().getMainRenderTarget();
 					RadarAddonMod.LOGGER.info("[FarMeshWorld] generation={} frames={} asked={} answered={} tiles={} parts={} last={} composite={} target={}/{} size={}x{} coverage={}",
@@ -1580,7 +1582,7 @@ public final class DhGroundMesh {
 				}
 			}
 			lastDryWaterSkips=frameDryWaterSkips;
-			framePartDraws=frameShaderApplies=frameDryWaterSkips=0;
+			frameTerrainDraws=framePartDraws=frameShaderApplies=frameDryWaterSkips=0;
 			return;
 		}
 		if (e.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
@@ -2342,7 +2344,7 @@ public final class DhGroundMesh {
 		compFrame = dhFrame = dhReady = false;
 		compCam = dhCam = null;
 		arrivedThisFrame = false;
-		worldFrames = framePartDraws = frameShaderApplies = frameDryWaterSkips = 0;
+		worldFrames = frameTerrainDraws = framePartDraws = frameShaderApplies = frameDryWaterSkips = 0;
 		worldParts = 0;
 		cloudWaterFrame = false;
 		DhGroundComposite.release();
@@ -2394,8 +2396,7 @@ public final class DhGroundMesh {
 		coverBusy = false;
 		drainRetired();
 		COLOURED.clear();
-		TO_PUT.clear();
-		rankedBy = null;
+		TO_PUT.reset();
 		COLOURING.clear();
 		CAME.clear();
 		latN = 0;
