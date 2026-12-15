@@ -1,11 +1,14 @@
-# 座椅直升机主桨有转速，尾桨静止
+# 直升机转桨和超载提示
 
-2026-12-15，玩家 seatblock 飞控，dd2911fac。已做数值验证，游戏内待验。[任务卡](../../docs/ai/tasks/2026-12-15-seat-heli.md)
+2026-12-15，玩家 seatblock 飞控，be2516fdb。[任务卡](../../docs/ai/tasks/2026-12-15-seat-heli.md)。数值测试通过，原机实飞待验。
 
-## 已确认的路径
-旧版尾桨靠自身 Create 轴速带动。仅下发偏航比例无法让无轴尾桨转动。玩家具体机体是否属于此情形仍待确认。
+## 转桨与推力
+旧版尾桨只读自身 Create 轴，dd2911fac 曾用主桨联动。现版 HeliRotorBlockEntity 在座椅接管时按内置驱动转动，零应力；无轴离座且无指令时停转。若 HUD 转速正常而叶片静止，核对 RotorSpinSync 与客户端角度积分。AI 视觉转速不能重复施力。
 
-## 修复与复测
-1. 对比独立轴与无独立轴，查看 RotorRig.sample、HeliRotorBlockEntity.tailSpeed 和 HUD 尾桨 RPM。驾驶时优先本轴，无转速时取同机有动力主桨。
-2. 断开全部动力或让尾桨过载、损坏，确认不会凭空维持转速。离座后确认临时驱动交还。
-3. 若 HUD 有转速但桨叶不动，分查 RotorSpinSync 和客户端角度更新。RotorLawCheck 只验证数值，不能证明渲染有效。
+## 质量与诊断
+VsPhysics.mass 对缺少 getMass 的接口可能返回 100000 kg，旧 HUD 会用占位质量计算黄线。VsRotorInducer 施力时用惯性质量。RotorRig.weigh 优先读取最近的同机物理采样，回退 VsPhysics.inertiaMassOrNaN，未知不报超载。完好主桨总升力仍不足起飞才报超载，仅受损导致的不足单独提示，尾桨不计入。满总距下降本身不能证明超载。
+
+## 复测
+1. 无轴入座核对主尾转速与零总距，离座核对控制交还。
+2. 跨过主桨升力边界后加桨，观察机重、可托举及报警同步更新。
+3. 单独损伤主桨，检查损伤提示与超载提示。RotorLawCheck 验证数值，不代替渲染与 VS 实飞。
