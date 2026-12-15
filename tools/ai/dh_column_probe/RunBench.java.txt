@@ -1,0 +1,90 @@
+package com.yourname.radaraddon.dhground;
+
+import java.lang.management.ManagementFactory;
+import java.util.*;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.level.block.Blocks;
+
+/** Same detached X-major DH input for both converters. No database, game simulation or graphics in the timer. */
+public class RunBench {
+    static final int[] colors = new int[16];
+    static final List<DhGroundObjectColumnData>[] data = new List[256];
+    static volatile int sink;
+    static DhGroundObjectChunk convert(boolean fast) {
+        return fast ? DhGroundObjectRunReader.read(-3, 7, -64, 320, 1, data, colors, colors, colors, true, null, null)
+                : DhGroundObjectCapture.fromColumns(-3, 7, -64, 320, 1, data, colors, colors, colors, true);
+    }
+    static int at(DhGroundObjectChunk chunk, int col, int y) {
+        for (int i = chunk.offset(col); i < chunk.end(col); i++)
+            if (chunk.bottom(i) <= y && chunk.top(i) > y) return i;
+        return -1;
+    }
+    static void compare() {
+        var old = convert(false); var next = convert(true);
+        assert old.size() > 0 && next.size() > 0;
+        int faces = 0;
+        int[] delta = {-16,16,0,0,-1,1};
+        for(int c=0;c<256;c++) for(int y=-64;y<320;y++) {
+            int a=at(old,c,y), b=at(next,c,y);
+            assert (a<0)==(b<0);
+            if(a<0) continue;
+            for(int side=0;side<6;side++) {
+                int u=c+delta[side], h=y+(side==2?-1:side==3?1:0);
+                if(u>=0 && u<256 && !(side==4 && c%16==0 || side==5 && c%16==15) && at(old,u,h)>=0)continue;
+                faces++;
+                assert old.kind(a)==next.kind(b) && old.color(a)==next.color(b)
+                        && old.material(a).equals(next.material(b)) && old.tintKind(a)==next.tintKind(b);
+                assert old.light(a,side)==next.light(b,side):c+" y="+y+" side="+side;
+            }
+        }
+        System.out.println("PASS exposed faces="+faces+" spans old/new="+old.size()+"/"+next.size());
+    }
+    static long run(boolean fast, int n) {
+        long start=System.nanoTime();
+        for(int i=0;i<n;i++) sink=convert(fast).size();
+        return (System.nanoTime()-start)/n;
+    }
+    public static void main(String[] args) {
+        SharedConstants.tryDetectVersion(); Bootstrap.bootStrap();
+        for (var block:List.of(Blocks.DIRT,Blocks.GRASS_BLOCK,Blocks.AIR,Blocks.BRICKS,Blocks.GRAY_CONCRETE))
+            for(var state:block.getStateDefinition().getPossibleStates()) state.initCache();
+        Arrays.fill(colors,0x609844);
+        for(int c=0;c<256;c++){
+            int x=c/16,z=c%16;
+            var spans = new ArrayList<DhGroundObjectColumnData>();
+            boolean road=x==2||x==3;
+            spans.add(new DhGroundObjectColumnData(-64,63,Blocks.DIRT.defaultBlockState(),0,0));
+            spans.add(new DhGroundObjectColumnData(63,64,(road?Blocks.GRAY_CONCRETE:Blocks.GRASS_BLOCK).defaultBlockState(),0,0));
+            if(x>=7 && x<=13 && z>=3 && z<=12) {
+                boolean wall=x==7||x==13||z==3||z==12;
+                if(!wall) spans.add(new DhGroundObjectColumnData(64,74,Blocks.AIR.defaultBlockState(),0,9));
+                spans.add(new DhGroundObjectColumnData(wall?64:74,75,Blocks.BRICKS.defaultBlockState(),0,0));
+            }
+            data[c]=spans;
+        }
+        compare();
+        var preview = DhGroundObjectRunReader.preview(-3,7,-64,320,data,colors,colors,colors,null,null);
+        assert preview != null && preview.revision == 0 && preview.size() > 0;
+        assert DhGroundObjectCodec.decode(DhGroundObjectCodec.encode(preview)).sameContent(preview);
+        for(int pass=0;pass<4;pass++){run(false,16); run(true,200);}
+        long[] slow=new long[9], fast=new long[9];
+        for(int pass=0;pass<9;pass++){slow[pass]=run(false,24); fast[pass]=run(true,320);}
+        Arrays.sort(slow); Arrays.sort(fast);
+        System.out.printf(Locale.ROOT,"median %.3f ms vs %.3f ms  %.2fx per chunk. Sorted batches ns %s %s%n",
+            slow[4]/1e6, fast[4]/1e6, (double)slow[4]/fast[4], Arrays.toString(slow), Arrays.toString(fast));
+        Random random = new Random(43192);
+        for(int test=0;test<4;test++) {
+            for(int c=0;c<256;c++){
+                var spans = new ArrayList<DhGroundObjectColumnData>();
+                int y = random.nextInt(10)-15;
+                spans.add(new DhGroundObjectColumnData(-64,y,Blocks.DIRT.defaultBlockState(),0,0));
+                spans.add(new DhGroundObjectColumnData(y,y+3,Blocks.AIR.defaultBlockState(),random.nextInt(8),random.nextInt(16)));
+                spans.add(new DhGroundObjectColumnData(y+3,y+4,Blocks.BRICKS.defaultBlockState(),0,0));
+                if(c%3==0) spans.add(new DhGroundObjectColumnData(y+4,y+7,Blocks.AIR.defaultBlockState(),12,2));
+                data[c]=spans;
+            }
+            compare();
+        }
+    }
+}

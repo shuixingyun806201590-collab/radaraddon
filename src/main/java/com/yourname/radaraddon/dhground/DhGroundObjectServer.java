@@ -44,7 +44,7 @@ public final class DhGroundObjectServer {
     private static final AtomicLong EPOCH = new AtomicLong(System.nanoTime() & Long.MAX_VALUE);
     private static final DhGroundObjectPrepareMinecraft PRODUCER = new DhGroundObjectPrepareMinecraft();
     private static final DhGroundObjectPrepareQueue<DhGroundObjectWorld> PREPARE = new DhGroundObjectPrepareQueue<>(PRODUCER);
-    private static long tick, packets, bytes;
+    private static long tick, packets, bytes, previews;
     private static int scanCursor, sendCursor, worldCursor;
     private DhGroundObjectServer() {}
 
@@ -140,6 +140,9 @@ public final class DhGroundObjectServer {
             w.delivered(chunk);
         }
         // Sending precedes discovery, so a slow scan cannot indefinitely starve already prepared updates.
+        // Preview is expendable. Reserve the original capture, delivery and scan time limits.
+        long surfaceTime = lowFlight ? 200_000L : 500_000L;
+        int surfaceChecks = lowFlight ? 2 : 6;
         for (int n = 0; n < LOOKUPS && System.nanoTime() < deadline; n++) {
             DhGroundObjectWatch w = watches.get(Math.floorMod(scanCursor++, watches.size()));
             long key = w.next(); int cx = DhGroundObjectChunk.x(key), cz = DhGroundObjectChunk.z(key);
@@ -147,6 +150,21 @@ public final class DhGroundObjectServer {
             DhGroundObjectChunk available = w.world.store.get(cx, cz);
             if (available != null) w.offer(available);
             w.world.store.request(cx, cz, tick);
+            if (available != null || surfaceTime <= 0 || surfaceChecks == 0 || w.sent.containsKey(key)
+                    || w.pending.containsKey(key) || w.pending.size() >= 32 || w.world.nextSurface.get(key) > tick) continue;
+            long begin = System.nanoTime();
+            surfaceChecks--;
+            var next = w.world.nextSurface;
+            next.putAndMoveToLast(key, tick + 40);
+            if (next.size() > 4096) next.removeFirstLong();
+            if (wanted(w.world, cx, cz)) {
+                var preview = w.world.surface.sample(w.world.level, cx, cz, Math.min(deadline, begin + surfaceTime));
+                if (preview != null) {
+                    previews++;
+                    for (var peer : watches) if (peer.world == w.world && peer.pending.size() < 32) peer.offer(preview);
+                }
+            }
+            surfaceTime -= System.nanoTime() - begin;
         }
     }
 
@@ -225,12 +243,12 @@ public final class DhGroundObjectServer {
         DhGroundObjectWorld w = WORLDS.remove(level);
         if (w != null) { WATCHES.values().removeIf(watch -> watch.world == w); PREPARE.closeWorld(w); w.store.close(); }
     }
-    @SubscribeEvent public static void onStopped(ServerStoppedEvent e) { closeAll(); PRODUCER.stopped(); tick = packets = bytes = 0; }
+    @SubscribeEvent public static void onStopped(ServerStoppedEvent e) { closeAll(); PRODUCER.stopped(); tick = packets = bytes = previews = 0; }
     private static void closeAll() { WATCHES.clear(); PREPARE.clear(); for (DhGroundObjectWorld w : WORLDS.values()) w.store.close(); WORLDS.clear(); }
     @SubscribeEvent public static void onCommands(RegisterCommandsEvent e) {
         e.getDispatcher().register(Commands.literal("radar_dhobjects").requires(s -> s.hasPermission(2)).executes(c -> {
             String text = "[FarMesh objects] enabled=" + DhGroundConfig.meshObjects() + " radius=" + DhGroundConfig.meshObjectsRadius()
-                    + " worlds=" + WORLDS.size() + " watchers=" + WATCHES.size() + " packets=" + packets + " bytes<=" + bytes
+                    + " worlds=" + WORLDS.size() + " watchers=" + WATCHES.size() + " previews=" + previews + " packets=" + packets + " bytes<=" + bytes
                     + " prepare=" + PREPARE.inFlightCount() + "/" + PREPARE.activeCount() + "/" + PREPARE.pendingCount() + " lowflight=" + FlightWorkPressure.active()
                     + " pressure=" + PREPARE.pressureTicks
                     + " timeout=" + PREPARE.timedOut + PRODUCER.status() + " dhApi=" + DhGroundObjectDhAccess.status();

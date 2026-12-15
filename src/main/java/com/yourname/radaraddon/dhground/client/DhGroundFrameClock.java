@@ -195,7 +195,16 @@ final class DhGroundFrameClock {
 		since = System.nanoTime();
 	}
 
-	static String status() {
+	static String flightStats() {
+        int n = Math.min(wholeN, KEPT);
+        if (n < 2) return "";
+        long[] recent = java.util.Arrays.copyOf(WHOLE, n);
+        java.util.Arrays.sort(recent);
+        return String.format(Locale.ROOT, " frame_ms median=%.2f p99=%.2f n=%d",
+                recent[n / 2] / 1e6, recent[Math.min(n - 1, (int) (n * .99))] / 1e6, n);
+    }
+
+    static String status() {
 		int n = Math.max(1, Math.min(frames, KEPT));
 		long[] a = java.util.Arrays.copyOf(FRAMES, n);
 		java.util.Arrays.sort(a);

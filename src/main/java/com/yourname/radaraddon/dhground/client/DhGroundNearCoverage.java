@@ -376,6 +376,7 @@ public final class DhGroundNearCoverage {
         return false;
     }
 
+    static boolean available() { return supported; }
     static int count() { return supported ? count : 0; }
     static void copyRectangles(int[] target, int offset) { System.arraycopy(rectangles, 0, target, offset, count() * 3); }
     static String status() {

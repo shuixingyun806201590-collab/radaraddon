@@ -72,7 +72,11 @@ public final class DhGroundObjectAirBridge {
         tree = world = null;
     }
 
-    static synchronized boolean tick(Object level, int bottom, double px, double pz) {
+    static boolean tick(Object level, int bottom, double px, double pz) {
+        return tick(level, bottom, px, pz, false);
+    }
+
+    static synchronized boolean tick(Object level, int bottom, double px, double pz, boolean limited) {
         if (world != level) {
             detach();
             world = level;
@@ -89,7 +93,7 @@ public final class DhGroundObjectAirBridge {
         if (tree != null && !failed) {
             // Each reload includes the four neighbors. Bound fanout and coalesce bursts.
             var it = dirty.entrySet().iterator();
-            for (int n = 0; n < 2 && it.hasNext(); n++) {
+            for (int n = 0; n < (limited ? 1 : 2) && it.hasNext(); n++) {
                 var entry = it.next();
                 if (entry.getValue() > tick) break;
                 try { access.reload.invoke(tree, entry.getKey().longValue()); }
@@ -137,6 +141,9 @@ public final class DhGroundObjectAirBridge {
                 snapshot = new DhGroundObjectAirColumns[width * width];
                 for (int i = 0; i < snapshot.length; i++)
                     snapshot[i] = chunks.get(DhGroundObjectChunk.key(cx + i / width, cz + i % width));
+                // Partial exterior previews must never bypass native columns.
+                if (original == null)
+                    for (var data : snapshot) if (data == null || data.revision == 0) return null;
                 session = epoch;
                 bottom = minY;
             }
