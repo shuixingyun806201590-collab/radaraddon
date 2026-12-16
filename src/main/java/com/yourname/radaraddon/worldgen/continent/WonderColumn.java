@@ -3,7 +3,7 @@ package com.yourname.radaraddon.worldgen.continent;
 import static java.lang.Math.*;
 
 /** Reused by the 4x4 density cell, the surface pass and the offline survey. Elevations
- * are inclusive block Y. A window only omits the new rock, never digs into the base map. */
+ * are inclusive block Y. Only a reserved terrace or channel can lower base terrain. */
 final class WonderColumn {
     static final int FLOOR=56, CEILING=308;
     enum Rock {
@@ -16,12 +16,17 @@ final class WonderColumn {
         LEAF("azalea_leaves[persistent=true]"), FLOWER("flowering_azalea_leaves[persistent=true]"),
         VIOLET("amethyst_block"), CYAN("dark_prismarine"), LIGHT("sea_lantern"), GREEN("prismarine"),
         OBSIDIAN("obsidian"), ROSE("pink_terracotta"), GRANITE("granite"), BROWN("brown_terracotta"),
-        PALE("smooth_basalt"), MUD("mud"), SANDSTONE("sandstone"), SAND("sand"), WATER("water");
+        PALE("smooth_basalt"), MUD("mud"), SANDSTONE("sandstone"), SAND("sand"), WATER("water"),
+        NEEDLES("spruce_leaves[persistent=true]"), SHADE("dark_oak_leaves[persistent=true]"),
+        PINK("cherry_leaves[persistent=true]"), LICHEN("mossy_cobblestone");
         final String key;
         Rock(String key){this.key="minecraft:"+key;}
     }
 
     int top, opening, lintel, tint, family, variant, base, amplitude, shift;
+    int waterTop, limit;
+    boolean trail, apron, cliff;
+    double vein;
     private double gapStart, gapEnd;
     double fine;
     long fleck;
@@ -31,15 +36,74 @@ final class WonderColumn {
     void reset(){
         top=FLOOR-1;
         opening=lintel=FLOOR;
-        tint=0;
+        tint=waterTop=0;
+        limit=CEILING;
+        trail=apron=cliff=false;
         gapStart=gapEnd=0;
     }
 
     void sample(WonderSite site,int x,int z,double mask){
         reset();
+        if(mask<=0||!site.near(x,z,0))return;
+        terrain(site,x,z,mask);
+        // A few tapering spurs carry tree cover out into the surrounding valleys.
+        double r=hypot(x-site.x(),z-site.z())/site.radius();
+        if(r<1 && family!=6 && top<113 && r>.32 && opening==lintel) {
+            double fan=WonderSite.smooth(.32,.54,r)*WonderSite.smooth(1,.81,r);
+            double erosion=WonderSite.noise(site.key()^5701,x*.019,z*.019);
+            int toe=(int)round(61+mask*fan*(16+15*erosion+6*fine+3*vein));
+            if(toe>top && toe>=64){top=toe;apron=true;tint=0;}
+        }
+        if(site.exposedStream() && mask==1 && r<.91)stream(site,x,z);
+        WonderHaven haven=site.haven();
+        if(haven!=null && mask==1)haven.sculpt(this,x,z);
+    }
+
+    int bed(){return opening<lintel?opening-1:top;}
+
+    void exposure(int a,int b,int c,int d){
+        // Keep soil in ledges and runnels, not on the exposed lip of every stair.
+        int low=min(min(a,b),min(c,d));
+        int high=max(max(a,b),max(c,d));
+        cliff=top-low>=3 || high-low>=4 && top>low && vein<.45;
+    }
+
+    /** Give the split karst a single continuous watercourse, even beneath rock roofs.
+     * The spring and the lower tarn narrow to a closed shoreline before the foothills. */
+    private void stream(WonderSite site,int x,int z){
+        double dx=(x-site.x())/(double)site.radius(),dz=(z-site.z())/(double)site.radius();
+        double u=dx*site.cos()+dz*site.sin(),v=dz*site.cos()-dx*site.sin();
+        double n=WonderSite.noise(site.key(),dx*6,dz*6);
+        // The river and both vaults share one noise-warped centreline.
+        double t=WonderWilds.riverChannel(u,v,n,fine);
+        double width=.037+.007*sin(17*u)+.052*WonderSite.smooth(.41,.68,abs(u));
+        double bank=(width-hypot(max(0,abs(u)-.68),t))*site.radius();
+        if(bank< -12)return;
+        int level=74;
+        int floor=level-(int)ceil(min(5,bank*.39));
+        int prior=bed();
+        boolean roof=opening<lintel && lintel>level+4;
+        if(bank>0){
+            waterTop=level;
+        }else{
+            floor=max(floor,min(level+14,prior));
+            floor=(int)round(floor+(prior-floor)*WonderSite.smooth(-3,-12,bank));
+        }
+        if(roof && floor+1<lintel){
+            opening=floor+1;
+        }else if(bank>0||top<floor){
+            top=floor;
+            if(bank>0)limit=floor;
+            opening=lintel=FLOOR;
+        }else if(!roof && opening<lintel && prior<floor){
+            opening=lintel=FLOOR;
+        }
+    }
+
+    private void terrain(WonderSite site,int x,int z,double mask){
         double dx=(x-site.x())/(double)site.radius(), dz=(z-site.z())/(double)site.radius();
         double r2=dx*dx+dz*dz;
-        if(r2>=1 || mask<=0)return;
+
         int id=site.index();
         family=id/8;
         variant=id%8;
@@ -47,7 +111,13 @@ final class WonderColumn {
         double u=dx*site.cos()+dz*site.sin(),v=dz*site.cos()-dx*site.sin();
         double n=WonderSite.noise(seed,dx*6,dz*6);
         fine=WonderSite.noise(seed^76543,dx*27,dz*27);
-        double amount=family==5?.003:family==7?.001:family==3||family==6||id==37?.009:.029;
+        fleck=WonderSite.hash(seed,x,z);
+        base=site.base();
+        amplitude=site.height();
+        vein=WonderSite.noise(seed^0xbeefL,x*.049,z*.049)+.43*WonderSite.noise(seed^125,x*.146,z*.146);
+        shift=(int)floor(9*n+3.1*fine+7*v+3.7*sin(11*u+3*v)+2.4*vein);
+        if(r2>=1)return;
+        double amount=id==34?0:family==5?.003:family==7?.001:family==3||family==6||id==37?.010:.033;
         u+=amount*(n+.29*fine);
         v+=amount*(WonderSite.noise(seed^1597,dx*5,dz*5)+.21*fine);
         double h=id<32 ? WonderMassifs.shape(id,u,v,n,fine,this) : WonderWilds.shape(id,u,v,n,fine,this);
@@ -62,10 +132,13 @@ final class WonderColumn {
             h=max(0,h+t*(rough*.69+fine*.012-.015));
             if(h<.005)return;
         }
-        double grain=family==5||family==7?.003:.015;
+        // Let erosion break up broad slopes without narrowing roots or the supports of arches.
+        if(gapEnd==0 && family!=3 && family!=5 && family!=6 && family!=7 && tint==0) {
+            double ridged=.38-abs(fine+.27*vein);
+            h+=WonderSite.smooth(.015,.18,h)*(.043*ridged+.011*vein);
+        }
+        double grain=family==5||family==7?.003:.018;
         h=max(0,min(1.11,h*(1+grain*fine)));
-        base=site.base();
-        amplitude=site.height();
         int datum=base;
         if(family!=3 && family!=6 && h<.09 && gapEnd==0 && tint<7)
             datum=min(base,61+(int)round(175*h));
@@ -75,55 +148,78 @@ final class WonderColumn {
             opening=(int)round(61+(base-61+gapStart*amplitude)*envelope);
             lintel=min(top,(int)round(61+(base-61+gapEnd*amplitude)*envelope));
         }
-        fleck=WonderSite.hash(seed,x,z);
-        shift=(int)floor(6*n+1.7*fine+5*v+2.4*sin(11*u+3*v));
+
     }
 
     boolean solid(int y){return y>=FLOOR && y<=top && (y<opening||y>=lintel);}
-    double union(double value,int y){return solid(y)?max(value,.45):value;}
+    double union(double value,int y){
+        if((waterTop>0 && y>=opening && y<lintel)||(y>limit && y<=CEILING))return min(value,-1.);
+        return solid(y)?max(value,.45):value;
+    }
 
     Rock material(int y){
         if(!solid(y))return Rock.AIR;
         int depth=(y<opening?opening-1:top)-y;
         int k=y+shift;
-        int band=floorMod(k,37);
+        // Tilt the bedding, break it at faults and vary the spacing between layers.
+        int grain=(int)((fleck ^ ((long)y*0x9e3779b97f4a7c15L))>>>60);
+        int band=floorMod(k+(int)(shift*.34+vein*4)+(grain==1?2:0),53);
+        if(cliff && depth<4 && !trail && (apron||family==4||family==6||family==3) && tint==0){
+            if(!apron && family==3 && (variant==1||variant==5))return vein<-.25?Rock.RED:Rock.RUST;
+            if(!apron && family==6 && (variant==0||variant==3||variant==6))return vein<-.27?Rock.CHALK:Rock.WHITE;
+            if(vein>.68&&fine>-.3)return Rock.LICHEN;
+            return vein>.34?Rock.TUFF:vein<-.36?Rock.GREY:Rock.STONE;
+        }
+        if(apron){
+            if(depth==0){
+                if(trail)return grain<4?Rock.GREY:grain<7?Rock.TUFF:Rock.SOIL;
+                if(waterTop>0)return grain<5?Rock.TUFF:grain<9?Rock.GREY:Rock.STONE;
+                return vein<-.32?Rock.MOSS:Rock.GRASS;
+            }
+            if(depth<3)return Rock.SOIL;
+            return vein>.38?Rock.TUFF:grain<5?Rock.GREY:Rock.STONE;
+        }
         int a=k-base;
         boolean peak=a>amplitude*.62;
-        if(tint==1)return band<3?Rock.BLACK:Rock.SLATE;
-        if(tint==2)return band<6?Rock.CHALK:Rock.WHITE;
+        if(tint==1)return vein<-.22?Rock.BLACK:grain<4?Rock.BASALT:Rock.SLATE;
+        if(tint==2)return vein>.55?Rock.CHALK:Rock.WHITE;
         if(tint==3)return family==1 ? (depth<2?Rock.LAVA_ROCK:Rock.BLACK) : Rock.GRANITE;
         if(tint==4)return depth<5?Rock.SNOW:Rock.ICE;
-        if(tint==6)return band<5?Rock.ICE:Rock.BLUE;
+        if(tint==6)return vein>.18 || grain==3?Rock.ICE:Rock.BLUE;
         if(tint==5 && depth<3)return depth==0?Rock.GRASS:Rock.MOSS;
+        if(depth==0 && (family==0||family==1||family==3||family==4) && a<41+vein*14
+                && fine>-.60 && tint==0)return vein<-.24?Rock.MOSS:Rock.GRASS;
+        Rock shale=vein>.38?Rock.TUFF:grain<4?Rock.GREY:Rock.STONE;
         return switch(family){
-            case 0 -> (a>amplitude*.52 && (depth<3 || band<6))?Rock.SNOW:
-                    peak&&band>19?Rock.ICE:band==4?Rock.WHITE:band<13?Rock.GREY:Rock.STONE;
-            case 1 -> band==0&&a>25?Rock.BLACK:band<7?Rock.PALE:band<20?Rock.BASALT:Rock.SLATE;
-            case 2 -> switch(band/3){
-                case 0,8 -> Rock.SALT;
-                case 1,6 -> Rock.SUN;
-                case 3,4,9 -> Rock.RUST;
-                case 5,10 -> Rock.RED;
-                case 11 -> Rock.BROWN;
-                default -> Rock.OCHRE;
-            };
+            case 0 -> a>amplitude*(.55+.12*vein) && depth<3?Rock.SNOW:
+                    peak&&vein<-.44?Rock.ICE:band<3&&vein>0?Rock.CHALK:shale;
+            case 1 -> a<39?shale:vein<-.57?Rock.BLACK:band<7&&vein>.14?Rock.PALE:
+                    vein>.16?Rock.BASALT:grain<6?Rock.TUFF:Rock.SLATE;
+            case 2 -> band<3 && vein<.27 ? Rock.SALT : band<8 && vein<.52 ? Rock.SANDSTONE :
+                    band<17 ? Rock.RED : band<35 ? (vein<-.21?Rock.RED:Rock.RUST):
+                    band<41&&vein<.38?Rock.BROWN:vein>.42?Rock.OCHRE:Rock.RUST;
             case 3 -> {
-                if(variant==1 || variant==5)yield band<8?Rock.RED:band<12?Rock.SANDSTONE:Rock.RUST;
-                if(variant==2 || variant==6)yield band<12?Rock.GREY:band<14?Rock.WHITE:Rock.SLATE;
-                yield depth<2&&fine>-.42?Rock.MOSS:band<6?Rock.WHITE:band<12?Rock.TUFF:Rock.STONE;
+                if(variant==1 || variant==5)yield band<8?Rock.RED:band<12&&vein>.05?Rock.SANDSTONE:Rock.RUST;
+                if(variant==2 || variant==6)yield band<19?shale:vein>.28?Rock.TUFF:Rock.SLATE;
+                yield depth<2&&fine>-.32?Rock.MOSS:vein>.69?Rock.CHALK:shale;
             }
-            case 4 -> depth<2||band<3&&fine>.27 ? Rock.MOSS : band<11?Rock.TUFF:band<18?Rock.CHALK:Rock.GREY;
+            case 4 -> depth<2 || band<5&&fine>.42?Rock.MOSS:vein<-.39?Rock.CHALK:shale;
             case 5 -> {
                 // Cavities beneath the crown retain a mossy root terrace under them.
                 if(tint==0 || y<opening||y<=base+5)yield depth<2?(fine>0?Rock.GRASS:Rock.MOSS):Rock.SOIL;
                 boolean canopy=tint==7 || y>base+(top-base)*.68;
                 if(!canopy)yield variant==4?Rock.BIRCH:(fleck&7)==0?Rock.BARK:variant%2==0?Rock.OAK:Rock.FIR;
-                if(depth==0 && (fleck&7)==0)yield variant==2||variant==4?Rock.FLOWER:Rock.LEAF;
-                yield variant==4&&depth<6?Rock.ROSE:Rock.MOSS;
+                if(depth==0 || (depth<3&&vein>.33) || y==lintel){
+                    if(variant==4)yield vein<-.73?Rock.FLOWER:Rock.PINK;
+                    if(variant==2&&vein>.09)yield Rock.FLOWER;
+                    if(variant==3||variant==6)yield Rock.NEEDLES;
+                    yield (vein<-.22||fine<-.15)?Rock.SHADE:Rock.LEAF;
+                }
+                yield variant==4?Rock.ROSE:Rock.MOSS;
             }
             case 6 -> variant==0||variant==3||variant==6?
-                    depth==0&&fine>-.2?Rock.GRASS:band<6?Rock.CHALK:Rock.WHITE:
-                    depth==0&&fine>0?Rock.MOSS:band<7?Rock.GREY:band<10?Rock.WHITE:Rock.BASALT;
+                    depth==0&&fine>-.2?Rock.GRASS:vein<-.39?Rock.GREY:vein<.28?Rock.CHALK:Rock.WHITE:
+                    depth==0&&fine>0?Rock.MOSS:vein<-.35?shale:vein<.18?Rock.TUFF:Rock.BASALT;
             default -> {
                 if(tint==0||y<opening)yield depth<2?(fine>.38?Rock.MOSS:Rock.TUFF):Rock.SLATE;
                 if(depth<2&&(fleck&127)==0)yield Rock.LIGHT;
@@ -131,7 +227,7 @@ final class WonderColumn {
                 if(tint==12)yield depth<3?Rock.BLUE:Rock.ICE;
                 if(tint==13)yield depth<2?Rock.GREEN:Rock.CYAN;
                 if(tint==14)yield depth<2?Rock.ROSE:Rock.GRANITE;
-                yield depth<3||band<4?Rock.VIOLET:Rock.OBSIDIAN;
+                yield depth<3||vein>.24?Rock.VIOLET:vein<-.32?Rock.OBSIDIAN:Rock.SLATE;
             }
         };
     }

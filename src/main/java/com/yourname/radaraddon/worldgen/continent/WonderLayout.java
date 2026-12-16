@@ -99,7 +99,7 @@ final class WonderLayout {
                         x=px;z=pz;
                     }
                 }
-                cells[best.slot]=WonderSite.create(id,x,z,key,angle);
+                cells[best.slot]=WonderHaven.attach(WonderSite.create(id,x,z,key,angle),g);
                 used[family]++;budget--;progress=true;
             }
             if(!progress)break;

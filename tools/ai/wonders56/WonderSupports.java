@@ -44,6 +44,7 @@ public final class WonderSupports {
         int id=num-1;
         long key=trial==0?WonderSite.hash(564317,73,id):WonderSite.hash(432412,trial,id);
         var site=WonderSite.create(id,0,0,key,trial*.671);
+        if(Boolean.getBoolean("havens"))site=WonderHaven.attach(site,null);
         int r=site.radius()+1;
         n=r*2+1;
         int count=n*n;

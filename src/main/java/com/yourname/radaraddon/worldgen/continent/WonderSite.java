@@ -3,13 +3,13 @@ package com.yourname.radaraddon.worldgen.continent;
 import static java.lang.Math.*;
 
 /** Immutable anchor and aspect, stable across every chunk of one landform. */
-record WonderSite(int index,int x,int z,int radius,int height,int base,long key,double cos,double sin) {
+record WonderSite(int index,int x,int z,int radius,int height,int base,long key,double cos,double sin, WonderHaven haven, boolean exposedStream) {
     static final String[] FAMILIES={"冰川雪岭","火山荒原","丹霞峡谷","石门天桥","喀斯特峰林","远古巨林","海岸断崖","晶簇秘境"};
     static WonderSite create(int index,int x,int z,long key,double angle){
         int family=index/8;
         int radius=(family==5||family==7?216:family==3?248:276)+(int)(key>>>18&63);
         int height=(family==0?195:family==5?160:family==6?142:174)+(int)(key>>>32&27);
-        return new WonderSite(index,x,z,radius,height,family==6?65:72,key,Math.cos(angle),Math.sin(angle));
+        return new WonderSite(index,x,z,radius,height,family==6?65:72,key,Math.cos(angle),Math.sin(angle),null,index==34);
     }
     String name(){return index<32?WonderMassifs.NAMES[index]:WonderWilds.NAMES[index-32];}
     String note(){return index<32?WonderMassifs.NOTES[index]:WonderWilds.NOTES[index-32];}

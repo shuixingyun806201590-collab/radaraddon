@@ -6,18 +6,18 @@ import static com.yourname.radaraddon.worldgen.continent.WonderSite.*;
 /** Multi-centre formations. All scatter is keyed by local feature, never by chunk. */
 final class WonderWilds {
     static final String[] NAMES={
-        "千峰云海","天坑王冠","双壁一线天","盘龙石脊","孤峰盆地","巨菌石林","九叠翠台","落星石阵",
+        "千峰云海","天坑王冠","沉河暗谷","盘龙石脊","孤峰盆地","石盖林","九叠翠台","落星石阵",
         "擎天古榕","相思双树","万花丘","北地杉王","绯樱之谷","根桥森林","风剪林海","树冠环礁",
         "白垩海角","风琴石岸","沉龙列屿","月牙海湾","鲸背岬","回潮洞","雪壁双岬","海蚀长廊",
-        "紫晶王座","寒星冰矛","孔雀石扇","蔷薇晶谷","碎月晶环","倒悬晶桥","极光石刃","彩晶陨坑"
+        "紫晶王座","寒星冰矛","铜绿刃脊","蔷薇晶谷","碎月晶环","倒悬晶桥","极光石刃","彩晶陨坑"
     };
     static final String[] NOTES={
         "数十座披着青苔的石峰从同一片谷地拔起，狭长小径从峰脚间穿过。",
         "近乎闭合的岩冠环抱低谷，风化后的几处缺口成为天然山门。",
-        "两面陡壁在谷底只隔一道弯曲的窄缝，向上看能看见一线天空。",
+        "谷底窄缝从两面绝壁之间穿过，大片岩顶遮住天光，谷道在尽头重新显露。",
         "峰丛沿回旋山脊逐级起伏，从高处能看到整条山脊的走向。",
         "主峰从环形低地中央拔起，外围一圈矮峰像围墙一样收住视线。",
-        "一簇簇上宽下窄的石蘑菇遮住山道，岩帽下面留有大片阴影。",
+        "一层耐风蚀的硬岩盖住纤细的灰岩柱，石盖底下的阴影顺着山道伸展开来。",
         "宽大的石灰岩阶沿山势铺开，起伏的苔色台面一直叠到主峰。",
         "粗细不同的尖塔散在外缘，中心几座细长岩针远远高过整个石林。",
         "庞大的树冠向四方铺开，古榕主干和数条支柱根之间可以穿行。",
@@ -27,8 +27,8 @@ final class WonderWilds {
         "浅色树干撑起粉色冠层，谷底留出一道蜿蜒的林间空地。",
         "粗壮的拱根托着林冠，地面有一条从拱下穿过的天然通道。",
         "受风的一面只剩低矮树群，背风的巨冠向同一方向伸展。",
-        "古树围成一圈，穿过巨大的树干就能进入中央的林间空地。",
-        "白崖像刀切一样从海岸升起，灰白岩带沿海角逐渐下沉。",
+        "古树围着一片幽深的谷地，树根之间留着通往林间空地的缺口。",
+        "白色断崖从海岸升起，海风在灰白的岩面上刻出陡峭的沟壑。",
         "一排排高低不同的玄武岩柱沿岸展开，石柱顶面成片相连。",
         "海角的主脊沉入岸边，弧形岩鳍在它身后接连露出地面。",
         "白色弯崖环抱半圆形海湾，两端的岩嘴一直延伸到水边。",
@@ -38,10 +38,10 @@ final class WonderWilds {
         "海岸岩梁下并排开着好几个大洞，岩柱将长廊分成一个个石室。",
         "主晶体从暗色岩台伸出，周围的紫色晶簇由内向外倾斜展开。",
         "高大的蓝冰晶棱在两侧错开，中央一根浅色冰矛指向天空。",
-        "青色矿晶沿同一道岩缝向两侧展开，远看像一面倾斜的折扇。",
+        "青绿矿晶从狭长的嶙峋石岭里长出，晶刃错落斜倚于岩缝两边。",
         "粉红晶柱分布在谷地两侧，晶棱之间留出宽宽的中央走廊。",
         "晶体沿着一道残缺的圆环长出，向外倾斜的尖端描出弧线。",
-        "两簇斜长的巨晶在高处相接，底部围出一扇透光的三角形石门。",
+        "倾斜的巨晶在高处嵌入另一片晶簇，脚下的岩隙留着一条通向远方的窄路。",
         "蓝紫色晶刃沿着弯曲的裂隙排成两列，主刃明显高过两旁。",
         "彩色晶簇分布在环形坑壁四周，坑心的浅色晶体高出外圈。"
     };
@@ -55,20 +55,36 @@ final class WonderWilds {
         };
     }
     static double xy(double x,double z){return sqrt(x*x+z*z);}
+    static double sq(double d){return d*d;}
     static double cone(double d,double r){return max(0,1-d/r);}
     static double mesa(double d,double r){return 1-smooth(.73*r,r,d);}
+    static double riverChannel(double x,double z,double n,double f){
+        return z+.113*sin(6*x)+.023*n+.004*f;
+    }
     static double karst(int v,double x,double z,double n,double f,WonderColumn c){
-        double r=xy(x,z), t=atan2(z,x), h=.13*cone(r,.89), rim=1-smooth(.64,.88,r);
-        if(v==1)h+=.46*mesa(abs(r-.52-.04*n),.17)*(.86+.14*sin(7*t))*smooth(-.05,.18,abs(x+.17*z));
-        if(v==2){
-            double u=abs(z+.09*sin(6*x)+.04*n);
-            h+=(.59+.18*sin(7*x+z)+.06*n)*smooth(.026,.11,u)*mesa(u,.48)*rim;
+        if(v!=5 && v!=2) {
+            x+=.039*noise(718+v,4*x,3*z)+.010*f;
+            z+=.048*noise(497+v,3*x,4*z)-.021*n;
         }
-        if(v==3)h+=.52*pow(max(0,cos(t+10*r)),2)*rim;
-        if(v==4)h+=.28*mesa(abs(r-.65),.15)+.94*mesa(r,.23)*(.97+.03*n);
+        double r=xy(x,z), t=atan2(z,x), h=.124*cone(r,.91), rim=1-smooth(.59,.88,r);
+        if(v==1)h+=.41*mesa(abs(r-.52-.08*n-.052*sin(5*t)),.19)*(.86+.17*sin(7*t))*smooth(.01,.23,abs(x+.17*z));
+        double channel=v==2?abs(riverChannel(x,z,n,f)):0;
+        if(v==2){
+            // A split karst canyon. Two roof remnants follow the bedding; the
+            // lowest channel is left clear both under and between the roofs.
+            h=(.64+.16*sin(7*x+z)+.11*n)*smooth(.037,.184,channel)*mesa(channel,.48)*rim;
+        }
+        if(v==3)h+=.54*pow(max(0,cos(t+10*r+1.2*n)),2)*rim;
+        if(v==4){
+            double ridge=r+.052*sin(6*t)+.068*n;
+            h+=.25*mesa(abs(ridge-.65),.135)+.94*pow(cone(xy(x+.13*z,z*1.13)+.021*n,.308),.42);
+        }
         if(v==6){
-            double q=cone(xy(x*.89,z*1.1)+.07*n,.86);
-            return floor(9.3*pow(q,.69))/9+q*.045;
+            double wash=abs(x-.16*sin(7*z)-.11*z);
+            double q=cone(xy((x+.21*z)*.89,(z+.06)*1.08)+.082*n+.023*f,.86);
+            double ledge=8.77*pow(q,.71);
+            double steps=floor(ledge)+smooth(.59,.96,ledge-floor(ledge));
+            return (steps/9+q*.051)*(1-.43*cone(wash,.143)*smooth(.04,.61,z));
         }
         double step=v==5?.30:v==7?.147:.213;
         int i=(int)floor(x/step+.5),j=(int)floor(z/step+.5);
@@ -77,21 +93,36 @@ final class WonderWilds {
             double cx=(a+.56*(rand(k)-.5))*step,cz=(b+.56*(rand(k*157)-.5))*step;
             double l=xy(cx,cz);
             if(l>.77 || v==1&&l<.39 || v==2&&abs(cz+.09*sin(6*cx))<.2 || v==4&&l<.51)continue;
-            double w=step*(.39+.25*rand(k*743))*(1+(v==5?.012:.10)*f);
-            double q=xy(x-cx,z-cz)/w;
+            double w=step*(.39+.25*rand(k*743))*(1+(v==5?.014:.13)*f);
+            double u=x-cx+(.38*rand(k*419)-.19)*(z-cz);
+            if(v==7)u+=(z-cz)*(.31*sin(7*i+11*j))+.19*w*f;
+            double q=xy(u,(z-cz)*(.90+.21*rand(k*277)))/w;
+            if(v==7)q*=1+.13*cos(5*atan2(z-cz,u))+f*.11;
             if(q>1.2)continue;
             double amp=(.52+.52*rand(k*817))*(1-.44*l);
             if(v==3)amp*=.29+.78*pow(max(0,cos(atan2(cz,cx)+10*l)),2);
             if(v==4)amp*=.72;
             if(a==0&&b==0)amp=1.02;
-            double up=amp*(v==7?pow(cone(q,.89),1.7):pow(cone(q,1.09),.34));
-            if(v==5&&q<1&&amp*(1-.16*q*q)>h) {
-                up=amp*(1-.16*q*q);
-                if(q>.33)c.gap(.065,up*(.59+.22*q));
+            double profile=v==7 ? .36+.93*rand(k*367) : .28+.33*rand(k*19);
+            double up=amp*(.78*pow(cone(q,1.09),profile)+.22*cone(q,1.2));
+            if(v==5&&q<1&&amp*(1-.20*q*q)>h) {
+                up=amp*(1-.20*q*q);
+                if(q>.29+.125*rand(k*19))c.gap(.074+.095*amp*cone(q,1),up*(.54+.233*q));
             }
             h=max(h,up);
         }
-        return h*(1+.047*n+.027*f);
+        h*=1+.067*n+.038*f;
+        if(v==2){
+            double width=.105+.017*sin(16*x)+.013*n;
+            double span=max(.197-abs(x+.244),.103-abs(x-.226))+.016*n+.007*f;
+            h*=smooth(.028,.142,channel);
+            if(span>0 && channel<.248){
+                double brow=.757+.089*cos(11*x)+.066*n+.025*f;
+                h=max(h,(brow-.13*sq(channel/.248)-.093*(1-smooth(0,.08,span)))*smooth(.248,.175,channel));
+                if(channel<width)c.gap(0,.398*sqrt(1-sq(channel/width)));
+            }
+        }
+        return h;
     }
 
     static double grove(int v,double x,double z,double n,double f,WonderColumn c){
@@ -108,9 +139,13 @@ final class WonderWilds {
                 case 1 -> {cx=i==0?-.32:.32;cz=i==0?-.08:.07;w=.46;h=1-i*.16;}
                 case 3 -> w=.19*h;
                 case 4 -> {cx=copySign(.22+.66*abs(cx),cx);cz*=.94;w=h*.35;}
-                case 5 -> {cx=(i-1)*.46;cz=abs(i-1)*.07;w=.41;h=.88+.16*(1-abs(i-1));}
+                case 5 -> {cx=(i-1)*.394;cz=abs(i-1)*.067;w=.341;h=.88+.16*(1-abs(i-1));}
                 case 6 -> {h*=1-.45*cx;w=h*.31;}
-                case 7 -> {cx=.55*cos(i*PI/5);cz=.55*sin(i*PI/5);h=.65+.36*rand(k);w=.31;}
+                case 7 -> {
+                    double theta=i*PI/5+.109*sin(i*3.7);
+                    cx=(.55+.08*cos(1.8*i))*cos(theta);cz=(.55+.056*sin(2.4*i))*sin(theta);
+                    h=.59+.42*rand(k);w=.24+.094*rand(k*77);
+                }
                 default -> { }
             }
             if(v==2||v==4){cx*=.81;cz*=.81;w*=.88;}
@@ -119,78 +154,140 @@ final class WonderWilds {
             if(abs(u)>w*1.7||abs(b)>w*1.4)continue;
             double d=xy(u,b)/w,ang=atan2(b,u);
             double q=xy(u-(v==6?w*.49:0),b*(v==6?1.6:1))/w;
-            q*=1+.078*sin(7*ang)+.034*cos(13*ang)+.017*n+.003*f;
-            double bole=.156+.025*sin(8*ang)+.017*n;
-            if(v==0)bole+=.07;
+            // Crown edges are braided, never a row of identical domes. Keep
+            // the spoke roots broader than a cell even at the smallest scale.
+            double branch=pow(max(0,cos(7*ang+1.4*d)),3);
+            double fluting=.088*sin(7*ang+.78*d)+.041*cos(13*ang)+.019*sin(23*ang);
+            q*=1+fluting+.047*n+.014*f;
+            double bole=.158+.034*sin(8*ang)+.018*n+.012*f;
+            if(v==0)bole+=.055;
             boolean wood=d<bole;
-            if(v==0&&abs(d-.61)<.044&&cos(9*ang)>.977)wood=true;
+            if(v==0){
+                double drop=.57+.091*cos(4*ang);
+                if(abs(d-drop)<.043+.014*sin(5*ang)&&cos(9*ang+.44)>.967)wood=true;
+            }
             if(q>=1&&!wood)continue;
             // Buttresses flare from a narrow trunk into a ribbed system of roots.
-            if(d>.14&&d<.65) {
-                double foot=.14*h*cone(d,.65)*pow(max(0,cos(8*ang+2*d)),3);
+            if(d<.79) {
+                double foot=.244*h*cone(d,.79)*pow(max(0,cos(8*ang+2*d)),3);
                 buttress=max(buttress,foot);
             }
-            double top=h*(1-.29*q*q+.032*f+.052*n+.042*sin(8*ang)*q);
-            double bot=h*(.41+.22*q+.03*f-.13*pow(max(0,cos(7*ang)),4)*(1-q));
-            if(v==3){top=h*(1-.58*q+.042*sin(21*q));bot=h*(.24+.11*q);}
-            if(v==2||v==4){top-=h*.13*q;bot-=h*.07;}
-            if(v==5)bot=.23+.26*abs(sin(PI*(x+.46)/.46));
+            double crown=.055*sin(9*ang+4*q)*q+.029*cos(16*ang-1.8*q)*q;
+            double top=h*(1-.32*q*q+.051*f+.068*n+crown);
+            double bot=h*(.41+.17*q+.036*f-.236*branch*(1-q));
+            if(v==3){
+                // Tiered fir boughs, with the outside tiers sloping down.
+                double ring=5.5*q+.19*sin(7*ang);
+                top=h*(1-.58*q+.052*sin(2*PI*ring)+.037*f);
+                bot=h*(.24+.096*q);
+            }
+            if(v==2||v==4){top-=h*.119*q;bot-=h*.084;}
+            if(v==5){
+                double span=abs(sin(PI*(x+.394)/.394));
+                bot=.288+.254*span+.084*q+.021*f;
+            }
+            if(!wood && v!=3){
+                // Feather the outside of each crown into overlapping sprays.
+                // Never combine one tree's high cap with a fixed low ceiling
+                // across all of its neighbours.
+                double tip=smooth(.57,1,q);
+                double tuft=.043*cos(18*ang+6*q)+.025*sin(26*ang-3*q);
+                double fringe=h*(.569+.037*n+.034*f+.062*sin(7*ang));
+                if(v==5)fringe=.562+.071*sin(7*ang)+.031*f;
+                if(v==2||v==4)fringe-=h*.111;
+                top+=(fringe-top)*tip+h*tuft*q*(1-tip);
+                bot+=(fringe-.058-bot)*tip;
+            }
+            // A minimum lip connects overlapping branches after height quantization.
+            top=max(top,bot+.059);
             if(wood)trunk=true;
             best=max(best,top);lower=min(lower,bot);
         }
         if(best<=0)return .088*cone(r,.88)*(1+.14*n);
         if(!trunk){
             double roots=max(buttress,.043*cone(r,.92)+.018*n+.014*f);
-            c.gap(max(0,roots),min(best-.055,v==2?min(.225,lower):lower));
+            c.gap(max(0,roots),min(best-.055,lower));
         }
         c.paint(trunk?9:7);
         return best;
     }
 
     static double cape(int v,double x,double z,double n,double f,WonderColumn c){
-        double r=xy(x,z),edge=z-.09*sin(6*x)+.05*n, h=0;
-        double rim=1-smooth(.59,.89,r);
+        double r=xy(x,z),edge=z-.09*sin(6*x)+.05*n+.013*f, h=0;
+        double rim=1-smooth(.56,.92,r);
+        double gouge=abs(noise(619+v,19*x+3*z,z*7.2));
+        double fissure=.11*(.52-gouge)+.033*f+.062*n;
         switch(v){
-            case 0 -> h=mesa(abs(edge+.19),.42)*(.81+.14*cos(7*x)+.08*n)*rim;
+            case 0 -> {
+                double ledge=edge+.19+.04*sin(14*x+z);
+                h=mesa(abs(ledge),.42)*(.774+.14*cos(7*x)+.095*sin(16*x)-.21*z)*rim;
+                h=max(h,.46*mesa(abs(ledge-.11),.43)*rim*smooth(.02,.22,abs(x-.22*edge)));
+            }
             case 1 -> {
-                double a=x*14,b=z*14,high=0;
+                double a=(x+.086*z+.017*n)*18,b=(z+.031*n)*18,high=0;
                 for(int j=(int)floor(b)-1;j<=b+1;j++){
                     int i=(int)round(a-(j&1)*.5);
                     double u=abs(a-i-(j&1)*.5),w=abs(b-j);
                     if(max(u,w*.85+.46*u)<.50)
-                        high=max(high,(.53+.30*rand(hash(516,i,j))+.16*sin(.63*i))*rim);
+                        high=max(high,(.58+.23*rand(hash(516,i,j))+.141*sin(.52*i)-.38*z)*rim);
                 }
                 h=max(high, .22*rim)*mesa(abs(edge+.09),.42);
             }
             case 2 -> {
-                double v0=z-.24*sin(4*x);
-                h=(.13+.93*pow(.5+.5*cos(27*x),.52))*pow(cone(abs(v0),.17),.47)*rim;
+                double v0=z-.213*sin(4*x)-.041*n;
+                double fin=.5+.5*cos(27*x+1.37*sin(6*x)+n);
+                h=(.066+.89*pow(fin,.51))*(1-.34*x)*pow(cone(abs(v0),.217+.038*sin(17*x)),.57)*rim;
             }
             case 3 -> {
-                double d=xy(x,(z-.32)*1.12);
-                h=mesa(abs(d-.61),.22)*(.87+.10*sin(7*atan2(z-.32,x))+.10*n)*rim;
+                double d=xy(x-.13*z,(z-.32)*1.12)+.065*n+.021*f;
+                double breach=1-.57*cone(abs(x+.37*z-.28),.24)*smooth(.071,.48,z);
+                h=mesa(abs(d-.62),.24)*(.77+.14*sin(7*atan2(z-.32,x))+.13*n)*rim*breach;
             }
-            case 4 -> h=pow(cone(xy(x*.75,(z+.06)*1.04),.67),.65)*(1-smooth(.13,.19,edge+.11*x))*(.96+.07*n);
+            case 4 -> {
+                double hump=xy(x*.74,(z+.064-.13*x)*1.09)+.04*n;
+                h=pow(cone(hump,.67),.72)*(1-smooth(.12,.22,edge+.11*x))*(.98+.09*n);
+                h=max(h,.39*cone(xy(x+.47,z+.17),.36));
+            }
             case 5,7 -> {
-                double q=v==5?abs(x+.045*n)/.35:abs(x-.355*round(x/.355))/.138;
-                if(v==7&&abs(x)>.51)q=2;
-                double cliff=v==5?.285:.185;
-                if(abs(edge)>cliff)return 0;
-                h=rim*(.92+.065*cos(8*x)+.065*n-.13*abs(edge)/cliff);
-                if(q<1&&h>.04)c.gap(0,h*.79*sqrt(1-q*q));
+                double span=z-.107*sin(6*x)+.02*sin(11*x);
+                double u=x+.029*sin(5*z)+.12*span;
+                double q=v==5?abs(u)/.325:abs(u-.365*round(u/.365))/.131;
+                if(v==7&&abs(u)>.52)q=2;
+                double cliff=(v==5?.25:.19)+.033*cos(13*x)+.018*sin(19*x);
+                double s=abs(span)/cliff;
+                double tooth=.134*cos(9*x)+.068*cos(21*x+3*edge);
+                // Let only the solid haunches run down the beach. A thin
+                // tapered roof would detach small rock flakes at low tide.
+                double pier=smooth(.96,1.51,q);
+                if(s>1&&pier==0)return 0;
+                double flank=1-smooth(.65+.07*pier,1.64,s);
+                h=rim*(.84+tooth-.16*s)*flank;
+                if(s>1)h*=pier;
+                h=max(0,h*(1+fissure));
+                if(q<1&&h>.015)c.gap(0,min(.71*h,(v==5?.565:.489)*sqrt(1-pow(q,1.65))));
+                return h;
             }
             case 6 -> {
                 double u=abs(x-.07*sin(6*z)+.03*n);
-                h=mesa(abs(u-.37),.27)*rim*(.78+.16*cos(5*z)+.08*n);
-                h=floor(h*14)/14;
+                h=mesa(abs(u-.367-.025*n),.284)*rim*(.74+.14*cos(5*z)+.14*n+.14*x);
+                double terrace=10*h;
+                h=(floor(terrace)+smooth(.29,.86,terrace-floor(terrace)))/10;
             }
         }
-        return max(0,h*(1+.023*f));
+        return max(0,h*(1+fissure));
     }
 
     static double crystals(int v,double x,double z,double n,double f,WonderColumn c){
-        double r=xy(x,z), base=.16*cone(r,.88);
-        if(v==4||v==7)base=.16*mesa(abs(r-.5),.26);
+        // Mineral seams rise out of a weathered valley. Keep the prisms
+        // faceted and vary their aspect, tilt, order and exposed length.
+        double r=xy(x+.18*z,z), base=.21*cone(r,.91);
+        if(v==4||v==7)base=.19*mesa(abs(r-.5-.074*n),.289);
+        double fault=abs(z-.16*sin(6*x+v)-.053*n);
+        double shelf=.26*pow(cone(fault,.307),.86)*(1-smooth(.36,.89,r));
+        if(v==5)shelf*=smooth(.13,.33,abs(x));
+        if(v==3)shelf*=smooth(.08,.27,abs(x));
+        base=max(base,shelf)*(1+.37*n+.17*f);
+        base=max(base,.124*cone(r,.915));
         double top=base,low=Double.POSITIVE_INFINITY;
         int shade=0;
         int count=switch(v){case 2 -> 9;case 5 -> 2;case 6 -> 14;default -> 18;};
@@ -204,12 +301,35 @@ final class WonderWilds {
             double cx=dist*cos(angle),cz=dist*sin(angle);
             switch(v){
                 case 1 -> {color=i==0?11:12;rad*=.73;lean*=.58;}
-                case 2 -> {angle=i<4?PI:0;cx=(i-4)*.086;cz=.035*sin(7*i);lean=abs(i-4)*.11;h=1-.045*pow(abs(i-4),1.48);color=13;rad=.086;}
+                case 2 -> {
+                    angle=(i<4?PI:0)+.281*sin(5*i);
+                    cx=(i-4)*.096;cz=.095*sin(7*i);
+                    lean=abs(i-4)*.074+.076*rand(k);
+                    h=.93-.051*pow(abs(i-4),1.48)+.096*cos(3*i);
+                    color=13;rad=.083+.017*cos(i*4.8);
+                }
                 case 3 -> {cx=copySign(.25+abs(cx)*.56,cx);color=14;lean*=.47;}
-                case 4 -> {angle=i*.309+.4;cx=.54*cos(angle);cz=.54*sin(angle);h=.73+.22*cos(angle*3);rad=.092;lean=.13;color=i%3==0?12:10;}
-                case 5 -> {cx=i==0?-.42:.42;cz=0;lean=.48;angle=i==0?0:PI;h=1;rad=.135;color=i==0?10:12;}
-                case 6 -> {cx=(i%7-3)*.186;cz=.19*sin(6*cx)+(i/7-.5)*.25;angle=1.23;lean=.17;h=1-.14*abs(i%7-3)-.18*(i/7);rad=.115;color=i<7?12:10;}
-                case 7 -> {if(i>0){cx=.47*cos(angle);cz=.47*sin(angle);}color=10+(i+1)%5;lean*=.53;}
+                case 4 -> {
+                    angle=i*.304+.41+.061*sin(13*i);
+                    cx=(.52+.08*sin(5*i))*cos(angle);cz=(.51+.064*cos(8*i))*sin(angle);
+                    h=.69+.21*cos(angle*3)+.11*sin(4*i);rad=.098+.023*sin(7*i);
+                    lean=.081+.069*rand(k);color=i%3==0?12:10;
+                }
+                case 5 -> {
+                    cx=i==0?-.37:.415;cz=i==0?-.022:.031;
+                    lean=i==0?.412:.495;angle=i==0?.033:PI+.09;
+                    h=i==0?.985:.864;rad=i==0?.145:.132;color=i==0?10:12;
+                }
+                case 6 -> {
+                    cx=(i%7-3)*.186;cz=.19*sin(6*cx)+(i/7-.5)*.25;
+                    angle=1.23+.32*sin(4*i);lean=.107+.117*rand(k);
+                    h=1-.14*abs(i%7-3)-.18*(i/7)+.073*cos(i*5.7);rad=.107+.019*sin(7*i);
+                    color=i<7?12:10;
+                }
+                case 7 -> {
+                    if(i>0){cx=(.48+.081*sin(i*1.6))*cos(angle);cz=(.45+.086*cos(i*2.1))*sin(angle);}
+                    color=10+(i+1)%5;lean*=.53;
+                }
                 default -> { }
             }
             double u=x-cx,b=z-cz;
@@ -235,7 +355,7 @@ final class WonderWilds {
         }
         if(shade!=0){
             c.paint(shade);
-            double rock=max(0,base+.042*n+.065*sin(x*13+3*z)*cos(7*z)*base+.023*f-.018);
+            double rock=max(0,base+.023*n+.09*sin(x*13+3*z)*cos(7*z)*base+.014*f-.016);
             if(low>rock+.012)c.gap(rock,min(top-.026,low));
         }
         return top;
