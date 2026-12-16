@@ -381,6 +381,7 @@ final class CampaignCityBuild {
 
     static CityParams params(CampaignCityData cd, int zone) {
         CityParams params = CampaignCities.PARAMS.copy();
+        params.citySlot = zone;
         params.radius = cd.radius[zone];                    // CITY-8: the site's own radius (larger on water and hills)
         params.province = CampaignCityData.zoneOf(zone);    // CITY-11: each zone a province with its own style (CITY-31: the place's zone)
         params.capital = CityParams.capitalRadius(cd.radius[zone]);   // CITY-21: the capital (zone 0, sited with room for it) has the airport

@@ -313,8 +313,9 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
     }
 
     static FriendlyTank transport(ServerLevel l,String key,UUID owner) {
-        FriendlyTank t=ORDERS.get(owner);
-        return t!=null && t.level==l && t.mode.equals("auto") && !t.returning && key.equals("T"+t.token)?t:null;
+        for(FriendlyTank t:ACTIVE.values())
+            if(t.level==l && java.util.Objects.equals(owner,t.owner) && t.mode.equals("auto") && !t.returning && key.equals("T"+t.token))return t;
+        return null;
     }
 
     static void stop(FriendlyTank t) {
@@ -383,8 +384,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
     }
 
     static void refreshRegion(UUID owner) {
-        FriendlyTank t=ORDERS.get(owner);
-        if(t!=null && t.mode.equals("auto")) t.nextDrive=0;
+        for(FriendlyTank t:ACTIVE.values())if(owner.equals(t.owner) && t.mode.equals("auto"))t.nextDrive=0;
     }
 
     private static void drive(FriendlyTank t, ServerPlayer p) {

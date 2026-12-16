@@ -800,6 +800,8 @@ public final class CampaignCitySiege {
 
     private static final java.util.Map<Integer,CompletableFuture<SiegeHouses>> HOUSES = new java.util.HashMap<>();
 
+    static CompletableFuture<SiegeHouses> buildingIndex(int slot){return HOUSES.get(slot);}
+
     private static void indexHouses(int slot, CompletableFuture<CityPlan> plan) {
         if (plan == null || HOUSES.containsKey(slot)) return;
         HOUSES.put(slot, plan.thenApplyAsync(SiegeHouses::new, CampaignCityBuild.pool()).exceptionally(e -> {

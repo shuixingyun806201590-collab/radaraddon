@@ -16,6 +16,10 @@ public final class CityPlan {
     public final List<String> palette = new ArrayList<>();
     private final Map<String, Integer> index = new HashMap<>();
     /** packed (x, y, z) → palette index; a later write replaces an earlier one. */
+    public CityRegion region;
+    public String emblem = "";
+    public int markerX, markerY, markerZ;
+    public final Map<Long, String[]> signs = new HashMap<>();
     private final CityWrites blocks = new CityWrites();
 
     /** Street / plaza cell → paved level; and its kind: 0 carriageway, 1 pavement, 2 plaza. */
@@ -162,6 +166,7 @@ public final class CityPlan {
 
     /** CITY-30: the town's style in the player's words ("" for a plain town's, its province's own). */
     public String styleWords() {
+        if (region != null) return "（" + region.description() + (emblem.isEmpty() ? "" : " · " + emblem) + "）";
         int i = java.util.Arrays.asList(CityIdentity.STYLES).indexOf(style);
         return i <= 0 ? "" : "（" + CityIdentity.STYLES_ZH[i] + "）";
     }

@@ -314,7 +314,18 @@ final class CampaignCityWork {
                 if (l.setBlock(pos, want, FLAGS)) {
                     written++;
                     // CITY-17: the station's train station and buffer stop target its track (their block entities' data)
-                    if (want.hasBlockEntity()) CampaignRailBlocks.bind(l, pos.immutable(), want, plan);   // CITY-28: and the goods siding's
+                    if (want.hasBlockEntity()) {
+                        CampaignRailBlocks.bind(l, pos.immutable(), want, plan);
+                        String[] lines = plan.signs.get(pos.asLong());
+                        if (lines != null && l.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.SignBlockEntity sign) {
+                            var text = sign.getFrontText();
+                            for (int row = 0; row < lines.length; row++)
+                                text = text.setMessage(row, net.minecraft.network.chat.Component.literal(lines[row]));
+                            sign.setText(text, true);
+                            sign.setText(text, false);
+                            sign.setChanged();
+                        }
+                    }
                 }
             }
         } finally {

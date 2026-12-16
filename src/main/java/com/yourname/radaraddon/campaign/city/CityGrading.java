@@ -108,7 +108,7 @@ public final class CityGrading {
         Surface s = new Surface(x0, z0, n, new int[n * n]);
         boolean[] seen = new boolean[n * n];
         for (int c0 = 0; c0 < n * n; c0++) {
-            if (!wet[c0] || seen[c0]) continue;
+            if (!wet[c0] || seen[c0] || t.channel(x0 + c0 / n, z0 + c0 % n)) continue;
             java.util.List<Integer> comp = new java.util.ArrayList<>();
             java.util.ArrayDeque<Integer> q = new java.util.ArrayDeque<>();
             q.add(c0); seen[c0] = true;

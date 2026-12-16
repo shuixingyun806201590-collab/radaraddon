@@ -31,10 +31,12 @@ public final class ContinentRiverWaterFeature extends Feature<NoneFeatureConfigu
 		TerrainWorldSnapshot snapshot = TerrainWorldSnapshot.capture(level.getLevel().getServer(), level.getSeed());
 		if (snapshot == null || snapshot.table() == null) return false;
 		ContinentGuide g = snapshot.guide();
-		if (g == null || !g.hasRivers()) return false;
+		if (g == null) return false;
 		// v3 water is already present at CARVERS, before structures/trees inspect their ground. A late feature would
 		// conceal a missed early hook and could drown a structure instead of rejecting its site.
-		if (g.version >= 3) return false;
+		// V3 reuses this registered biome step exclusively for dry scenery in unfinished chunks.
+		if (g.version >= 3) return ContinentScenery.place(level, ctx.origin(), snapshot);
+		if (!g.hasRivers()) return false;
 		int cx = ctx.origin().getX() & ~15, cz = ctx.origin().getZ() & ~15;
 		if (!g.nearRiver(cx, cz) && !g.nearRiver(cx + 15, cz) && !g.nearRiver(cx, cz + 15) && !g.nearRiver(cx + 15, cz + 15)) return false;
 		double[] r = new double[3];

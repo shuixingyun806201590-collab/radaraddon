@@ -10,7 +10,13 @@ uniform vec2 Resolution, SampleOffset;
 uniform vec3 CameraDelta;
 uniform float WindDelta;
 uniform int HistoryValid;
-const vec3 WIND = vec3(6.0, 0.0, 1.8);
+#include "cloud_wind.glsl"
+uniform vec4 ShearDelta;
+uniform float EyeAltitude;
+vec3 frameWind(float y) {
+    vec2 drift = vec2(6.0,1.8)*WindDelta + offsetAtHeight(ShearDelta, EyeAltitude+y);
+    return vec3(drift.x,0.0,drift.y);
+}
 
 bool previousUV(vec3 point, out vec2 at) {
     vec4 clip = PreviousViewProjection * vec4(point, 1.0);
@@ -26,7 +32,8 @@ bool usableHistory(vec4 meta) {
 }
 vec3 historyPoint(vec2 at, float distance) {
     vec4 farPoint = PreviousInverseViewProjection * vec4(at * 2.0 - 1.0, 1.0, 1.0);
-    return normalize(farPoint.xyz / farPoint.w) * distance - CameraDelta - WIND * WindDelta;
+    vec3 point = normalize(farPoint.xyz / farPoint.w) * distance - CameraDelta;
+    return point - frameWind(point.y);
 }
 bool readHistory(vec2 at, float expected, float clearRange, float surfaceRange, out vec4 value, out vec4 meta) {
     // Validate the same four texels that supply bilinear colour. A nearest
@@ -92,7 +99,7 @@ void main() {
     vec3 eyeRay = cloudEyeRay(uv);
     vec3 ray = normalize(mat3(InverseView) * eyeRay);
     float scene = cloudSceneDistance(uv, eyeRay);
-    float clearRange = min(REACH, length(ray * scene + CameraDelta + WIND * WindDelta));
+    float clearRange = min(REACH, length(ray * scene + CameraDelta + frameWind(ray.y*scene)));
     ivec2 pixel = ivec2(gl_FragCoord.xy), extent = textureSize(Fresh, 0);
     bool selected = all(equal(pixel & ivec2(1), ivec2(SampleOffset)));
     vec2 exactDepth = vec2(0.0);
@@ -159,7 +166,7 @@ void main() {
     float historyMean = measuredMean;
     if (!selected) {
         vec2 seedUV;
-        if (!previousUV(ray * measuredMean + CameraDelta + WIND * WindDelta, seedUV)) return;
+        if (!previousUV(ray * measuredMean + CameraDelta + frameWind(ray.y*measuredMean), seedUV)) return;
         vec4 seedMeta, seedValue;
         if (!readHistory(seedUV, 0.0, clearRange, surfaceRange, seedValue, seedMeta)) return;
         if (seedMeta.x > 0.0) {
@@ -176,7 +183,7 @@ void main() {
 
     // World-space wind has the opposite sign to the density coordinates' drift.
     // Convert this frame's cloud point to the previous camera's relative space.
-    vec3 previousPoint = ray * historyMean + CameraDelta + WIND * WindDelta;
+    vec3 previousPoint = ray * historyMean + CameraDelta + frameWind(ray.y*historyMean);
     vec2 oldUV;
     if (!previousUV(previousPoint, oldUV)) return;
     float expected = length(previousPoint);
@@ -198,8 +205,12 @@ void main() {
     if (currentMean <= 0.0 || currentMean >= scene + (clearHistory ? 1.0 : -2.0)) return;
     // Neighbouring unselected rays cannot cap a measured cloud or revive clear
     // history. A selected ray provides the fresh colour/depth evidence to clamp.
-    if (selected)
-        old = clamp(old, max(vec4(0.0), lo - 0.025), min(vec4(1.0), hi + 0.025));
+    if (selected) {
+        // Lightning and a forward-scattering rim may exceed 1 in the FP16
+        // buffer. Clamp the neighbourhood first, only alpha is bounded to one.
+        old = clamp(old, max(vec4(0.0), lo - 0.025), max(lo,hi) + 0.025);
+    }
+    old.a = min(old.a,1.0);
     float retain = (selected ? 0.75 * WeatherHistoryRetain : 1.0) * oldMeta.w;
     cloud = mix(measured, old, retain);
     // Transparent fallback carries no cloud at its scene distance. Lower history

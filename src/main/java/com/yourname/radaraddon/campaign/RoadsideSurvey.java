@@ -17,7 +17,7 @@ final class RoadsideSurvey {
     private final int[] lane;
     private final List<CampaignVillageWrite> writes=new ArrayList<>();
     private int plot=-1, col, checkpoint, floor, accepted;
-    private boolean failed, hasBuilding, hasOrchard;
+    private boolean failed, hasBuilding, hasOrchard, hasMarket, hasWell;
 
     RoadsideSurvey(int x,int y,int z,int dx,int dz,long seed) {
         this.x=x;this.z=z;this.dx=dx;this.dz=dz;roadY=y;
@@ -62,7 +62,9 @@ final class RoadsideSurvey {
                 writes.subList(checkpoint,writes.size()).clear();
                 plot++;col=0;
             } else if(++col==width*p.depth()+2){
-                hasBuilding |= p.use()!=RoadsidePlan.ORCHARD;
+                hasMarket |= p.use()==RoadsidePlan.MARKET;
+                hasWell |= p.use()==RoadsidePlan.WELL;
+                hasBuilding |= p.use()!=RoadsidePlan.ORCHARD && p.use()!=RoadsidePlan.WELL && p.use()!=RoadsidePlan.MARKET;
                 hasOrchard |= p.use()==RoadsidePlan.ORCHARD;
                 accepted++;plot++;col=0;checkpoint=writes.size();
             }
@@ -111,7 +113,8 @@ final class RoadsideSurvey {
         })return null;
         CampaignVillageSite s=new CampaignVillageSite();
         s.anchor=anchor;s.node=RoadsideSettlements.NODE;s.layoutSeed=plan.seed;
-        s.type=RoadsidePlan.NAMES[plan.type];s.combinationKey="roadside-v1";
+        s.type=hasMarket?"赶集小镇":hasWell?"井亭驿站":RoadsidePlan.NAMES[plan.type];
+        s.combinationKey="roadside-v1";
         s.clusterChosen=true;s.clusterX=x+dx*plan.length/2;s.clusterZ=z+dz*plan.length/2;
         s.slot=accepted;
         // Support before attachment. The existing village journal retains pending writes across restarts.

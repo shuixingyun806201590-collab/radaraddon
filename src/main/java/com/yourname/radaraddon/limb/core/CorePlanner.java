@@ -354,7 +354,7 @@ public final class CorePlanner {
 	public double[] home(int i) {
 		double[] nb = legs[i].neutral();
         if(profile!=null){
-            double d=(profile.style[GaitProfile.WIDTH]-1)*legs[i].standOut;
+            double d=(profile.style[GaitProfile.WIDTH]-1)*legs[i].standOut+profile.spread[i]*legs[i].length;
             nb[0]+=d*legs[i].fwd[0]+dirB[0]*profile.offset[i]*strideMax;
             nb[2]+=d*legs[i].fwd[2]+dirB[2]*profile.offset[i]*strideMax;
         }
@@ -521,10 +521,13 @@ public final class CorePlanner {
             if(fw!=null && profile!=null && jump==JUMP_NONE && !lying){
                 CoreLeg leg=legs[i];
                 double[] bias=profile.sample(i,phase);
-                CorePose custom=leg.solve(s.toBody(fw),bias);
-                if(custom.miss<=Math.max(.07,poses[i].miss)
-                    && CoreClip.hull(custom.points,leg.radius,hullBoxes,leg.hip,.9)<=CLIP_OK
-                    && intrusion(custom,leg,s,g)<=.035) poses[i]=custom;
+                CorePose custom=leg.solve(s.toBody(fw),bias,profile.shaped[i]);
+                if(custom.miss<=Math.max(.07,poses[i].miss+(profile.shaped[i]?.025:0))
+                    && CoreClip.hull(custom.points,leg.radius,hullBoxes,leg.hip,.9)<=CLIP_OK){
+                    double depth=intrusion(custom,leg,s,g);
+                    if(depth<=.035 || (profile.shaped[i] && lgF==null && surfN[1]>.9
+                            && depth<=intrusion(poses[i],leg,s,g)+.001)) poses[i]=custom;
+                }
             }
 			if (fw!=null && lgF==null && surfN[1]>0.9 && !lying && jump!=JUMP_PUSH)
 				poses[i]=clearPose(i,s,g,fw,poses[i]);
@@ -576,7 +579,8 @@ public final class CorePlanner {
 		for(int j=0;j<3 && depth>0.035;j++) {
 			lift=Math.min(leg.length*0.45,lift+depth+0.04);
 			double[] raised={target[0],target[1]+lift,target[2]};
-			CorePose candidate=leg.solve(s.toBody(raised));
+			CorePose candidate=profile!=null && profile.shaped[i] && jump==JUMP_NONE ?
+                    leg.solve(s.toBody(raised),profile.sample(i,phase),true):leg.solve(s.toBody(raised));
 			double next=intrusion(candidate,leg,s,g);
 			if(next>=depth || CoreClip.hull(candidate.points,leg.radius,hullBoxes,leg.hip,0.9)>CLIP_OK) break;
 			pose=candidate;
@@ -945,8 +949,7 @@ public final class CorePlanner {
 		boolean flat = readyN[i] != null && readyN[i][1] > 0.9 && (nrmA[i] == null || nrmA[i][1] > 0.9);
 		lift[i] = flat ? liftFor(i, from[i], to[i], g) : LIFT_MIN + 0.3;   // LIMB-9: off the ground, lifted off its surface
 		if(profile!=null && flat){
-            double requested=LIFT_MIN*profile.style[GaitProfile.LIFT]*profile.raise[i];
-            lift[i]=Math.max(lift[i],requested);
+            lift[i]=Math.max(lift[i],LIFT_MIN*profile.style[GaitProfile.LIFT]*profile.raise[i]);
         }
         readyB[i] = toB[i].clone();
 		ground[i] = noHold[i] ? Double.NaN : to[i][1] - legs[i].footR;
@@ -980,7 +983,8 @@ public final class CorePlanner {
 		double[] nb = home(i);
 		double rx = nb[0] - s.comB[0], rz = nb[2] - s.comB[2];
 		double al = vCmd * ts * 0.5 + kr * (vAl - vCmd), lt = sideCmd*ts*0.5 + kr * (vLat-sideCmd);
-		double[] tb = {nb[0] + dirB[0] * al + lat[0] * lt + wy * rz * ts * 0.5, nb[1], nb[2] + dirB[2] * al + lat[2] * lt - wy * rx * ts * 0.5};
+		if(profile!=null)al+=vCmd*ts*.5*(profile.stride[i]-1);
+        double[] tb = {nb[0] + dirB[0] * al + lat[0] * lt + wy * rz * ts * 0.5, nb[1], nb[2] + dirB[2] * al + lat[2] * lt - wy * rx * ts * 0.5};
 		// the foothold (ANYmal's online foothold choice, simplified): the Raibert point first, then candidates on rings around
 		// it nearest first, each kept inside the leg's stroke and laid on the surface found by LIMB-9's rays; the first clear of
 		// the hull, the ground and the neighbours at touchdown, mid-stance and the stance's end. None clear: the stance centre.
@@ -1233,7 +1237,7 @@ public final class CorePlanner {
 	double liftFor(int i, double[] a, double[] b, CoreGround g) {
 		double len = Math.hypot(b[0] - a[0], b[2] - a[2]);
 		int k = Math.max(2, (int) Math.ceil(len * 4.0) + 1);
-		double need = LIFT_MIN;
+		double need = profile==null?LIFT_MIN:Math.min(LIFT_MIN,LIFT_MIN*profile.style[GaitProfile.LIFT]*profile.raise[i]);
 		double r = legs[i].footR;
 		double pad = r * 0.95;
 		for (int j = 0; j < k; j++) {

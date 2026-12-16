@@ -198,6 +198,7 @@ public final class RegionOrders extends SavedData {
     private void run(ServerLevel l,long now) {
         if(!urgent && pending.isEmpty() && now-lastScan<5)return;
         if(now%200<5) {
+            transit.buildings.queries.entrySet().removeIf(e->now-e.getValue()>1200);
             probes.entrySet().removeIf(e->now-e.getValue()>1200);
             requests.entrySet().removeIf(e->now-e.getValue()>1200);
             edits.entrySet().removeIf(e->now-e.getValue()>1200);
@@ -290,7 +291,8 @@ public final class RegionOrders extends SavedData {
                 (p.owner()==null || ready.contains(p.owner()) && air.allowed(p.key(),t.team,t.iff)));
         helicopters.finish(l);
         transit.begin();
-        for(RegionTask t:work)if(enabled && ready.contains(t.leader))transit.prepare(l,t,units);
+        for(RegionTask t:work)if(enabled && ready.contains(t.leader))transit.prepare(l,t,units,
+            p->ready.contains(p.owner()) && air.allowed(p.key(),t.team,t.iff));
         work.sort(Comparator.comparingInt(t->t.individual && t.selected.iterator().next().startsWith("F")?1:0));
         for(RegionTask t:work)if(t.leader!=null && enabled && ready.contains(t.leader))
             transit.apply(l,t,units,helicopters.reserved,p->p.available() && t.permits(p) && ready.contains(p.owner()) && air.allowed(p.key(),t.team,t.iff));
@@ -314,6 +316,8 @@ public final class RegionOrders extends SavedData {
         for(String key:old) {
             goals.remove(key);
             Participant p=assigned.remove(key);
+            if(p.owner()!=null && p.type()==Participant.FOOT)
+                for(var s:RegionSquads.members(l,p))s.motion.cancel(s);
             if(p.owner()!=null)people.add(p.owner());else sites.add(p.town());
         }
         air.apply(goals);

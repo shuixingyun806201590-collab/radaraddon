@@ -92,7 +92,8 @@ public final class CityFarms {
                 }
                 if (gentle) open[c] = true;
             }
-        // parcels: seeds SPACING apart over the open land (in a shuffled order: no grid), each open cell to its nearest seed
+        int spacing = plan.region == null ? SPACING : plan.region.fieldSpacing();
+        // parcels: seeds spacing apart over the open land (in a shuffled order: no grid), each open cell to its nearest seed
         List<int[]> seeds = new ArrayList<>();
         List<Integer> cells = new ArrayList<>();
         for (int c = 0; c < n * n; c++) if (open[c]) cells.add(c);
@@ -100,13 +101,13 @@ public final class CityFarms {
         for (int c : cells) {
             int x = c / n, z = c % n;
             boolean far = true;
-            for (int[] sd : seeds) if (Math.abs(sd[0] - x) < SPACING && Math.abs(sd[1] - z) < SPACING && Math.hypot(sd[0] - x, sd[1] - z) < SPACING) { far = false; break; }
+            for (int[] sd : seeds) if (Math.abs(sd[0] - x) < spacing && Math.abs(sd[1] - z) < spacing && Math.hypot(sd[0] - x, sd[1] - z) < spacing) { far = false; break; }
             if (far) seeds.add(new int[]{x, z});
         }
         if (seeds.isEmpty()) return count;
         int[] owner = new int[n * n];
         java.util.Arrays.fill(owner, -1);
-        int cellSize = SPACING;
+        int cellSize = spacing;
         Map<Long, List<Integer>> grid = new HashMap<>();
         for (int k = 0; k < seeds.size(); k++) grid.computeIfAbsent(((long) (seeds.get(k)[0] / cellSize) << 32) | (seeds.get(k)[1] / cellSize), v -> new ArrayList<>()).add(k);
         List<List<Integer>> parcels = new ArrayList<>();
@@ -120,7 +121,7 @@ public final class CityFarms {
                         double dd = Math.hypot(seeds.get(k)[0] - i, seeds.get(k)[1] - j);
                         if (dd < bd) { bd = dd; best = k; }
                     }
-            if (best >= 0 && bd <= SPACING * 1.2) { owner[c] = best; parcels.get(best).add(c); }
+            if (best >= 0 && bd <= spacing * 1.2) { owner[c] = best; parcels.get(best).add(c); }
         }
         // each parcel's kind: by a die and its place (near the town: allotments, orchards, glass; farther: fields and pastures)
         boolean barn = false;

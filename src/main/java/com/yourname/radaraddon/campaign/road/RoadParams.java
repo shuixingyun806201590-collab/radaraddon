@@ -13,8 +13,10 @@ public final class RoadParams {
     public int cutLimit = 6;
     /** Fill taller than this becomes a viaduct (bridge over dry ground) instead of an embankment. */
     public int fillLimit = 5;
-    /** Water this deep or shallower is filled (causeway); deeper water needs a bridge. */
-    public int shallowFill = 1;
+    /** A one-block-deep stream is still a channel. Newly designed roads bridge it. */
+    public int shallowFill = 0;
+    /** Road heights are the first free block. Allow the pavement, soffit and two free blocks. */
+    static final int LOW_DECK = 4;
     /** Longest bridge over water (blocks). A longer crossing is re-routed; if nothing else works the edge ends at both shores (ferry). */
     public int bridgeMaxSpan = 96;
     /**

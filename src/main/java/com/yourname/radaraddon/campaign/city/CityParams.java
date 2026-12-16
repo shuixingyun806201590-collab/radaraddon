@@ -159,6 +159,7 @@ public final class CityParams {
     public int bridgeSpan = 40;
     /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */
     public int province = -1;
+    public int citySlot = -1; // Campaign zone, for the local civic crest.
     /**
      * CITY-21 (user 11-04 "太小了 可能跑道就要300格 40宽", one capital per world): the capital - a town of CAPITAL_RADIUS with the
      * airport (v52 full-size runway 1000 x 40, legacy 300 x 40) in its outer ring. The campaign makes zone 0's town the capital when a site there has room.
@@ -191,7 +192,7 @@ public final class CityParams {
         p.branchEvery = branchEvery; p.branchSteps = branchSteps; p.plaza = plaza; p.maxFill = maxFill; p.maxCut = maxCut;
         p.blendRadius = blendRadius; p.blendFill = blendFill; p.blendCut = blendCut; p.lampEvery = lampEvery; p.grid = grid; p.bridgeSpan = bridgeSpan; p.mutation = mutation; p.province = province; p.capital = capital;
         p.gradeSlope = gradeSlope; p.gradeStreet = gradeStreet; p.gradeRim = gradeRim; p.gradeBlend = gradeBlend;
-        p.version = version; p.climate = climate;
+        p.version = version; p.climate = climate; p.citySlot = citySlot;
         return p;
     }
 }

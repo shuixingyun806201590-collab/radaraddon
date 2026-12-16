@@ -5,7 +5,10 @@ uniform sampler2D SceneDepth, FarDepth, DhDepth;
 uniform mat4 InverseProjection;
 uniform vec2 FarPlanes, DhPlanes;
 uniform int HasFar, HasDh;
-const float REACH = 14000.0;
+// Far volumes are still clipped against all three opaque depth buffers.
+// Both scene distances and history metadata are FP32.
+const float REACH = 64000.0;
+const float CLOUD_DETAIL_END = 10500.0;
 const float CLOUD_NO_SURFACE = 1e7;
 
 float cloudDepthSample(sampler2D source, vec2 at) {

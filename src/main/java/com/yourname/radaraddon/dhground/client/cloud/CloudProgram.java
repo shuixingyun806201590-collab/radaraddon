@@ -96,6 +96,7 @@ final class CloudProgram implements AutoCloseable {
     void pair(String name, float x, float y) { glUniform2f(location(name), x, y); }
     void vector(String name, float x, float y, float z) { glUniform3f(location(name), x, y, z); }
     void quartet(String name,float x,float y,float z,float w) { glUniform4f(location(name),x,y,z,w); }
+    void quartets(String name,float[] values) { glUniform4fv(location(name),values); }
     void matrix(String name, Matrix4f matrix) {
         glUniformMatrix4fv(location(name), false, matrix.get(matrixBuffer));
     }

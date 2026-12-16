@@ -89,6 +89,10 @@ class Probe:
         vertex = (folder / "cumulus.vert").read_text()
         self.sources = {name: read_shader(folder / f"{name}.frag")
                         for name in ("cumulus", "resolve", "composite")}
+        self.layered_wind = "ShearDelta" in self.sources["resolve"]
+        # Independent ABI expectation. Do not infer the expected cap from
+        # the very constant whose shader behaviour the clipping guards test.
+        self.reach = 64000. if self.layered_wind else 14000.
         self.periodic_volume = "WeatherPhase" in self.sources["cumulus"]
         self.full_recovery = "uniform int FullResolution;" in self.sources["cumulus"]
         self.phase_fixture_path = phase_fixture
@@ -129,7 +133,8 @@ void main() {
         }
 
     def resolve(self, fresh, meta, history, old_meta, phase, *, valid=True,
-                delta=(0., 0., 0.), linear_history=True, wind_delta=0., scene_depth=None):
+                delta=(0., 0., 0.), linear_history=True, wind_delta=0., scene_depth=None,
+                eye_altitude=0., shear=(0., 0., 0., 0.), far_depth=None, dh_depth=None):
         # Production history colours are LINEAR; metadata is NEAREST. Ordinary
         # ndarray inputs in the older harness default to NEAREST, so be explicit.
         color_texture = self.gl.texture(history, linear=linear_history)
@@ -138,7 +143,15 @@ void main() {
         if scene_depth is not None:
             textures["SceneDepth"] = scene_depth
         values = {**self.common, "SampleOffset": (float(phase & 1), float(phase >> 1)),
-                  "HistoryValid": int(valid), "CameraDelta": delta, "WindDelta": wind_delta}
+                  "HistoryValid": int(valid), "CameraDelta": delta, "WindDelta": wind_delta,
+                  "EyeAltitude": float(eye_altitude), "ShearDelta": shear}
+        for tag, axial in (("Far", far_depth), ("Dh", dh_depth)):
+            if axial is None:
+                continue
+            planes = (64., 100000.)
+            values["Has" + tag] = 1
+            values[tag + "Planes"] = planes
+            textures[tag + "Depth"] = np.full_like(self.sky, depth_for(axial, *planes))
         return self.gl.draw(self.programs["resolve"], self.width, self.height,
                             textures, values, outputs=2, half_colour=True)
 
@@ -151,7 +164,7 @@ void main() {
         tau = 2.0 * (1 + np.tanh((depth * x_eye + camera_x - edge) / width)) / 2
         alpha = 1 - np.exp(-tau)
         color = alpha[..., None] * np.array([.75, .80, .85, 1.])
-        meta = np.stack((mean, np.full_like(mean, 14000),
+        meta = np.stack((mean, np.full_like(mean, self.reach),
                          np.zeros_like(mean), np.ones_like(mean)), axis=-1)
         return color.astype(np.float32), meta.astype(np.float32)
 
@@ -234,10 +247,10 @@ void main() {
         center = (h // 2, w // 2)
         base_color = np.empty((h // 2, w // 2, 4), np.float32)
         base_color[...] = np.array([.75, .80, .85, 1.]) * .8
-        base_meta = np.empty_like(base_color); base_meta[...] = [500., 14000., 0., 1.]
+        base_meta = np.empty_like(base_color); base_meta[...] = [500., self.reach, 0., 1.]
         history = np.empty((h, w, 4), np.float32)
         history[...] = np.array([.75, .80, .85, 1.]) * .8
-        history_meta = np.empty_like(history); history_meta[...] = [500., 14000., 0., 1.]
+        history_meta = np.empty_like(history); history_meta[...] = [500., self.reach, 0., 1.]
         checks = []
 
         def check(name, fresh, meta, old, old_meta, phase, expected_alpha, **kwargs):
@@ -264,7 +277,7 @@ void main() {
                 ("invalid_metadata", 3, 0.), ("expired_age_four", 2, 4.),
                 ("negative_mean", 0, -5.), ("zero_mean", 0, 0.),
                 ("nan_mean", 0, float("nan")), ("infinite_mean", 0, float("inf")),
-                ("mean_beyond_current_scene", 0, 15000.), ("negative_scene", 1, -5.),
+                ("mean_beyond_current_scene", 0, self.reach + 1000.), ("negative_scene", 1, -5.),
                 ("nan_scene", 1, float("nan")), ("infinite_age", 2, float("inf"))):
             old_meta = history_meta.copy(); old_meta[..., component] = value
             check("unselected_empty_rejects_" + name, empty, empty_meta, history, old_meta, 3, 0.)
@@ -296,6 +309,53 @@ void main() {
         neighbor_meta = base_meta.copy(); neighbor_meta[..., 0] = 1105.359
         check("roundoff_clear_history_does_not_revive_neighbor_cloud", base_color, neighbor_meta,
               roundoff, roundoff_meta, 3, 0.)
+        if self.layered_wind:
+            # A 15 km centroid now lies inside the sky range but must stay
+            # occluded by real geometry at 14 km. Exercise each depth owner,
+            # nearest-surface arbitration and the 64 km radial cap.
+            far_history = history_meta.copy()
+            far_history[..., 0] = 15000.
+            check("15km_cloud_visible_in_clear_sky", empty, empty_meta, history, far_history, 3, .8)
+            old_limit = history_meta.copy()
+            old_limit[..., 1] = 14000.
+            check("14km_history_cannot_certify_64km_sky", empty, empty_meta, history, old_limit, 3, 0.)
+            for far, dh in ((14000., None), (None, 14000.), (38000., 14000.),
+                            (14000., 38000.), (38000., None), (78000., None), (None, None)):
+                axial = min(x for x in (far, dh, 100000.) if x is not None)
+                _, plane = self.plane(depth=axial)
+                expected = np.minimum(plane[..., 0], self.reach)
+                current = empty_meta.copy()
+                current[..., 1] = expected[1::2, 1::2]
+                old = far_history.copy()
+                old[..., 1] = expected
+                out, metadata = self.resolve(empty, current, history, old, 3, far_depth=far, dh_depth=dh)
+                error = float(np.max(np.abs(metadata[..., 1] - expected)))
+                alpha = float(out[center][3])
+                wanted = 0. if axial == 14000. else .8
+                checks.append({"name": f"radial_clip_far_{far}_dh_{dh}",
+                               "expected_alpha": wanted, "observed_alpha": alpha,
+                               "max_range_error": error, "center_range": float(metadata[center][1]),
+                               "passed": bool(error < 8. and abs(alpha - wanted) < .001
+                                              and np.all(np.isfinite(out)) and np.all(np.isfinite(metadata)))})
+
+            # A translating planar texture provides direction-sensitive history.
+            # One pixel at Z=35 corresponds to ~1.26 blocks here. Test opposite
+            # low/high drift and a partially sheared layer at world Y=925.
+            _, sheet = self.plane(depth=35.)
+            pixel_step = 70. / (self.projection[0, 0] * w)
+            vertical = 35. / (self.projection[1, 1] * h)
+            ramp = np.clip((np.arange(w) - w // 2) * .3 + .5, 0., 1.)
+            stripes = history * (ramp / .8)[None, :, None].astype(np.float32)
+            layer_meta = sheet[1::2, 1::2]
+            for y in (160., 925., 3270.):
+                def ease(lo, hi):
+                    k = min(1., max(0., (y - lo) / (hi - lo)))
+                    return k * k * (3. - 2. * k)
+                shift = 1. - ease(250., 1600.) - ease(680., 3190.)
+                check(f"wind_at_world_y_{int(y)}", empty, layer_meta, stripes, sheet, 3, .5 + .3 * shift,
+                      eye_altitude=y - vertical, shear=(pixel_step, 0., -pixel_step, 0.))
+            check("wind_invalid_history_uses_current", base_color, layer_meta, stripes, sheet, 3, .8,
+                  valid=False, eye_altitude=160., shear=(pixel_step, 0., -pixel_step, 0.))
         return {"kind": "synthetic_temporal_repair_contracts",
                 "tests": checks, "passed": sum(t["passed"] for t in checks),
                 "failed": sum(not t["passed"] for t in checks)}
@@ -400,7 +460,9 @@ void main() {
                                       "maximum_age": float(np.max(result_meta[..., 2]))})
             else:
                 result, result_meta = self.resolve(fresh, fresh_meta, history, old_meta, phase,
-                                                   valid=valid, delta=delta, wind_delta=wind_delta)
+                                                   valid=valid, delta=delta, wind_delta=wind_delta,
+                                                   eye_altitude=values["Camera"][1],
+                                                   shear=values.get("ShearDelta", (0., 0., 0., 0.)))
             route_records.append({"frame": frame, "phase": phase, "history_valid": valid,
                                   "full_resolution": full_refresh,
                                   "march_frame": march_frame,

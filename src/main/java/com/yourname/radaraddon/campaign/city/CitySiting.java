@@ -471,7 +471,9 @@ public final class CitySiting {
      */
     private static int[] terraform(CityTerrain t0, CityParams p, int px, int pz, double prefer, List<int[]> places, int[] failed, CapitalSearch s, int stage,
                                    java.util.concurrent.ExecutorService ex) {
-        CityTerrain t = CityPlanner.drained(t0);                 // as the plan will drain a swamp (CityPlanner.drainedPlan)
+        // A coarse generator survey cannot distinguish a shallow river from a pool.
+        // Keep water in this search and only drain proven isolated pools in the saved survey.
+        CityTerrain t = p.version >= 55 ? t0 : CityPlanner.drained(t0);
         s.stage = stage; s.done.set(0); s.total = places.size();
         List<java.util.concurrent.Callable<double[]>> score = new ArrayList<>();
         for (int[] q : places)

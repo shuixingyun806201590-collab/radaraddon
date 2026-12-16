@@ -7,6 +7,8 @@ import net.minecraft.world.phys.Vec3;
 
 /** Reused uniform names, bounded number of impulses, camera-relative coordinates before float conversion. */
 final class CloudWeatherUniforms {
+    // Match depth.glsl REACH for density and slanted ground-shadow rays.
+    private static final int CLOUD_REACH = 64_000;
     private static final String[] CENTERS=new String[WeatherTimeline.LIMIT],SHAPES=new String[WeatherTimeline.LIMIT];
     static{for(int i=0;i<WeatherTimeline.LIMIT;i++){CENTERS[i]="ImpulseCenterAge["+i+"]";SHAPES[i]="ImpulseRadiusStrength["+i+"]";}}
     private CloudWeatherUniforms(){}
@@ -14,7 +16,7 @@ final class CloudWeatherUniforms {
         var timeline=WeatherClientState.timeline();int count=0;
         for(int i=0;i<timeline.size();i++){
             WeatherImpulse event=timeline.get(i);double age=event.age(tick,partial);
-            double dx=event.x()-camera.x,dz=event.z()-camera.z,reach=14000+event.radius()+500;
+            double dx=event.x()-camera.x,dz=event.z()-camera.z,reach=CLOUD_REACH+event.radius()+500;
             if(age<0 || age>=90 || dx*dx+dz*dz>reach*reach)continue;
             shader.quartet(CENTERS[count],(float)dx,(float)event.y(),(float)dz,(float)age);
             shader.pair(SHAPES[count],event.radius(),event.strength());count++;

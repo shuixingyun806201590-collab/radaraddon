@@ -1,7 +1,7 @@
 #version 330 core
 uniform samplerBuffer Surface;
 uniform ivec2 GridOrigin,FallCycle;
-uniform vec2 GridRelative,FallPhase;
+uniform vec2 GridRelative,FallPhase,RainSlant;
 uniform float CameraHeight,ImpactTime;
 uniform mat4 ViewProjection,InverseView;
 out vec2 tex;
@@ -57,17 +57,27 @@ void main(){
  uint cycle=uint(snow>.5?FallCycle.y:FallCycle.x)+uint(int(band));
  uint random=dropHash(perLayer^cycle*2246822507u);
  vec2 jitter=.1+vec2(float(random&65535u),float(random>>16u))*(.8/65536.0);
+ // Short, staggered wind tracks. Keep the whole slanted quad within the
+ // sampled roof cell, including its width and the longest storm streak.
+ vec2 slope=vec2(0.0);
+ if(snow<.5){
+  slope=clamp(RainSlant*.39,vec2(-.075),vec2(.075));
+  float lane=fract(worldY/5.0+jitter.x);
+  vec2 margin=vec2(.087)+abs(slope)*4.45;
+  jitter=mix(margin,1.0-margin,jitter)+slope*((lane-.5)*5.0);
+  strength*=smoothstep(0.0,.07,min(lane,1.0-lane));
+ }
  // Layer/cycle variation stays inside the exact block whose roof the CPU sampled.
  vec2 horizontal=GridRelative+vec2(local)*4.0+floor(sampled)+jitter;
  vec3 centre=vec3(horizontal.x,worldY-CameraHeight,horizontal.y);
  float distance=length(centre);
- vec3 fall=vec3(0.0,-1.0,0.0);
+ vec3 fall=normalize(vec3(-slope.x,-1.0,-slope.y));
  vec3 facing=cross(fall,centre);
  vec3 right=dot(facing,facing)>.000001?normalize(facing):normalize(InverseView[0].xyz);
  vec3 up=normalize(InverseView[1].xyz);
  if(snow>.5)right=normalize(InverseView[0].xyz);
  float width=mix(mix(.026,.055,intensity),.065,snow)*(1.0+distance*.008);
- // Rain centres fall vertically at 45m/s; the long axis is that same world-space velocity.
+ // The long axis follows the same wind track as the descending centre.
  vec3 along=mix(fall*(.55+intensity*1.10+storm*.25),up*(.065+distance*.0004),snow);
  relativePoint=centre+right*tex.x*width+along*tex.y;
  strength*=1.0-smoothstep(20.0,32.0,length(horizontal));strength*=1.0-smoothstep(36.0,47.0,abs(worldY-CameraHeight));

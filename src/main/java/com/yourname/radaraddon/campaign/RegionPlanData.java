@@ -15,13 +15,16 @@ final class RegionPlanData {
     static CompoundTag point(RegionGoal g) {
         CompoundTag tag=new CompoundTag();
         tag.putInt("x",g.x()); tag.putInt("z",g.z());
+        if(g.fast())tag.putUUID("fastBatch",g.batch());
+        if(g.building())tag.putBoolean("house",true);
         if(g.line()){tag.putInt("sx",g.stepX());tag.putInt("sz",g.stepZ());}
         tag.putInt("town",g.town()); tag.putInt("sector",g.sector());
         return tag;
     }
 
     static RegionGoal point(CompoundTag tag) {
-        return new RegionGoal(tag.getInt("x"),tag.getInt("z"),tag.getInt("town"),tag.getInt("sector"),tag.getInt("sx"),tag.getInt("sz"));
+        return new RegionGoal(tag.getInt("x"),tag.getInt("z"),tag.getInt("town"),tag.getInt("sector"),tag.getInt("sx"),tag.getInt("sz"),
+            tag.hasUUID("fastBatch")?tag.getUUID("fastBatch"):null,tag.getBoolean("house"));
     }
 
     static CompoundTag describe(RegionTask t) {

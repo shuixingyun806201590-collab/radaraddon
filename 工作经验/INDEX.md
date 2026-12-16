@@ -15,9 +15,9 @@
 - [中型顶点流和关节](lessons/medium-stream.md)
 - [大厅、城镇公路与关节渲染](lessons/hall-road.md)
 - [首都优先和地形续读](lessons/city-dispatch.md)
-- [城市收尾与上传](lessons/city-tail.md)
+- [城市收尾与上传](lessons/city-tail.md) · [大陆分省、街区与路旁聚落](lessons/city54.md) · [河道与城市回放](lessons/atlas55.md) · [地貌支撑、拱洞与净空](lessons/wonders56.md)
 - [v53 街区与首都选址](lessons/city53.md)
-- [步态编辑、多人分工和四节以上关节](lessons/limb-studio.md)
+- [腿型轮廓、步态直操、VS 预览、按键冲突、多人分工和四节以上关节](lessons/limb-studio.md)
 - [铰链限位与移动俯瞄、光矛轴线与扫掠、驾驶松键、光矛末段、机械肢存档、跑跳、自动攻击、触手反馈、悬吊、街区跨障与 VS 抓取](lessons/limb-drive.md)
 - [地形与 VS 网格分帧](lessons/mesh52.md)
 - [首都千米跑道与规划分配](lessons/city52.md)
@@ -56,7 +56,7 @@
 - `AESA漏点 干扰框冻结 TWS窄窗 ESM续龄 PPI点不中 型号/量程/候选扩展`→[机载观测](lessons/airborne-observation-hud.md)
 - `机载HUD重复读数 REJ丢目标 告警 地空大小筛选 僚机分类副本 误归因普通卡顿`→[HUD开销归因](lessons/airborne-hud-cost-attribution.md)
 - `本车在途 回收串弹 同弹观察仍线控`→[来源与视角](lessons/2026-12-02-crew-roster.md)
-- [云合成/判空/负优化](lessons/cloud-composite-work.md)·[上传兼容](lessons/weather-buffer-upload-compat.md)·[上传/近景/C2ME](lessons/combat-terrain.md)·[云深度与座舱玻璃](lessons/volumetric-cloud-depth.md)·[云雨](lessons/weather-cloud-interaction.md)·[DH](lessons/fm-dh-fog.md)·[凝结动画](lessons/vapor-animation.md)·[雨声/落点/闪电/云影](lessons/weather-immersion.md)·[云影性能对照](lessons/weather-shadow-performance.md)
+- [云合成/判空/负优化](lessons/cloud-composite-work.md)·[上传兼容](lessons/weather-buffer-upload-compat.md)·[上传/近景/C2ME](lessons/combat-terrain.md)·[云深度与座舱玻璃](lessons/volumetric-cloud-depth.md)·[远云与缺云](lessons/cloud60.md)·[云雨](lessons/weather-cloud-interaction.md)·[DH](lessons/fm-dh-fog.md)·[凝结动画](lessons/vapor-animation.md)·[雨声/落点/闪电/云影](lessons/weather-immersion.md)·[云影性能对照](lessons/weather-shadow-performance.md)
 - `小雨看不见 雨珠过亮 周围短闪 云外远雷 VS船坞 雷暴过密`→[雨量与雷声范围](lessons/weather-rain-thunder-scope.md)
 - `FarMesh颜色 临时数组 分配等待 线程scratch`→[颜色工作区所有权](lessons/farmesh-colour-scratch.md)；实机收益见任务卡
 - `Gradle commit=unknown GIT_CONFIG_VALUE_0`→[构建身份](lessons/windows-gradle-git-identity.md)
@@ -68,7 +68,7 @@
 - 红外/AI/乘员→[排错](lessons/ir-ai-vehicle-capture.md)
 - `固定VS CAPT后打不中 擦过绕圈 目标点随弹偏移 离架MEMORY 无引擎热 旧船位 AamOrient反号 挂架锁太阳 2度60tick太阳延迟`→[红外发射接续](lessons/ir-rack-flight-handoff.md)
 - `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射`→[部署](lessons/ds-workbench-deployment.md)；V2未放行
-- `jh17/直升机/串台/战区机拉开距离`→[瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)/[RTS 编制与队形](lessons/radio-squads.md)/[接送与进近卡停](lessons/heli-flight.md)/[逼近](lessons/aggr1.md)
+- `jh17/直升机/串台/战区机拉开距离`→[瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)/[RTS 双底图、编制、班组心理、驻楼与快移](lessons/radio-squads.md)/[接送与进近卡停](lessons/heli-flight.md)/[逼近](lessons/aggr1.md)
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered`→[适配](lessons/munition-adapter-audit.md)
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何`→[寻的接触](lessons/munition-guidance-contact.md)
 - `spark 票普查 存档 genHeight 走栈 GPS 变速慢帧 近景光照`→[性能汇总](lessons/perf.md)；`Seat2 查水等块`→[眼部探测](lessons/seat-eye-fluid-stall.md)；`UNKNOWN票`→[PERF4](lessons/perf4-sync-chunk-loads.md)；`AI交界减速`→[票](lessons/ai-terrain-tickets.md)；`高速船 空气墙 light票`→[VSPEED-2](lessons/vs-overspeed-no-new-chunks.md)；`多船高速 TPS低MSPT低`→[2b](lessons/vs-many-fast-players.md)；`vsphys 重启掉静态船`→[vsphys](lessons/vsphys-static-ownership.md)；`多船同屏掉帧 剔面`→[SHIPFPS](lessons/shipfps-ship-face-culling.md)；`静态壳 传送朝向`→[静态壳](lessons/campaign-shell.md)；`Create 幽灵转速`→[传动](lessons/create-kinetics-guard.md)；待验
@@ -94,7 +94,7 @@
 [物理、渲染、步行机及运行维护](maintenance-index.md)（原条目与待验状态完整保留）。
 
 - [Terrain accessor SRG/refmap startup failure](lessons/2026-12-02-terrain-accessor-runtime.md)
-- [DH 半径与原版归属](lessons/dh-radius-bound.md) · [整页、接缝与空读](lessons/dh-pages.md)
+- [DH 半径与原版归属](lessons/dh-radius-bound.md) · [整页与航向预览](lessons/dh-pages.md)
 - `飞行落地不加载 个人重连恢复 CHUNK-R1 未来圈互等`→[扩圈恢复](lessons/flight-radius-recovery-liveness.md)；策略已验，专服待验
 
 - `F15 控制学 seatblock 乘员漂移 高速弹射 换座 EscapeRide 弃机 CrashRide 通用固定翼 俯仰反向 油门超调 高速翻摆 隐式气动阻尼`→[实飞校准](lessons/f15-controlcraft-native-flight.md)

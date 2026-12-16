@@ -188,7 +188,7 @@ public final class RoadRouter {
     /** Designed ground level a road would sit on in a cell: floor on land, deck level over deep water. */
     int base(int[] h) {
         int depth = h[1] - h[0];
-        return depth > p.shallowFill ? h[1] + 2 : h[0];
+        return depth > p.shallowFill ? h[1] + RoadParams.LOW_DECK : h[0];
     }
 
     double moveCost(int cx, int cz, int d) {

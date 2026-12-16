@@ -26,7 +26,7 @@ public final class JointChain {
     }
     public int count(){return low.length;}
     public double clamp(int j,double q){return Math.max(low[j],Math.min(high[j],q));}
-    private void fk(double[] q,double[][] p){
+    void fk(double[] q,double[][] p){
         double a=0,x=0,y=0;
         for(int i=0;i<count();i++){
             a+=Math.toRadians(q[i]);
@@ -34,6 +34,41 @@ public final class JointChain {
             p[i][0]=x+=dx[i]*c-dy[i]*s;
             p[i][1]=y+=dx[i]*s+dy[i]*c;
         }
+    }
+    /** Start at the chosen silhouette. Solve the two foot coordinates together, sharing motion
+     * across the chain. Prefer the requested bend direction while the foot can still reach. */
+    public double[][] fitShape(double[] q,double x,double y){
+        int n=q.length;
+        double[][] p=new double[n][2];
+        double[] base=q.clone(), best=q.clone();
+        for(int i=0;i<n;i++)q[i]=best[i]=clamp(i,q[i]);
+        double error=Double.POSITIVE_INFINITY;
+        for(int pass=0;pass<12;pass++){
+            fk(q,p);
+            double fx=p[n-1][0],fy=p[n-1][1],ex=x-fx,ey=y-fy;
+            double loss=ex*ex+ey*ey;
+            if(loss<error){System.arraycopy(q,0,best,0,n);error=loss;}
+            if(error<.000025)return p;
+            // J^T (J J^T + lambda I)^-1 applied to the position error.
+            double xx=.0025,yy=.0025,xy=0;
+            for(int i=0;i<n;i++){
+                double a=(i==0?0:p[i-1][1])-fy,b=fx-(i==0?0:p[i-1][0]);
+                xx+=a*a;yy+=b*b;xy+=a*b;
+            }
+            double det=xx*yy-xy*xy;
+            double u=(yy*ex-xy*ey)/det,v=(xx*ey-xy*ex)/det;
+            for(int i=0;i<n;i++){
+                double a=(i==0?0:p[i-1][1])-fy,b=fx-(i==0?0:p[i-1][0]);
+                double d=Math.toDegrees(a*u+b*v);
+                double next=clamp(i,q[i]+Math.max(-18,Math.min(18,d)));
+                if(i>0 && Math.abs(base[i])>15 && next*base[i]<0)next=clamp(i,0);
+                q[i]=next;
+            }
+        }
+        System.arraycopy(best,0,q,0,n);
+        if(error>.0009)return fit(q,null,x,y);
+        fk(q,p);
+        return p;
     }
     public double[][] fit(double[] q,double[] bias,double x,double y){
         int n=count();

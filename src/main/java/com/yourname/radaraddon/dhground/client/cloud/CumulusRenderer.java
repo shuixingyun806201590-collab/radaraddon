@@ -33,7 +33,7 @@ public final class CumulusRenderer {
     private static final Matrix4f PREVIOUS = new Matrix4f(), CURRENT = new Matrix4f();
     private static final Matrix4f PREVIOUS_INVERSE = new Matrix4f();
     private static final int[] PHASES = {0, 3, 1, 2};
-    private static final int MAX_CLOUD_WIDTH = 960, MAX_CLOUD_HEIGHT = 600;
+    private static int quality = 1;
     private static final int[] TARGETS = new int[2], COLORS = new int[2], META = new int[2];
     private static CloudProgram march, resolve, composite;
     private static ClientLevel world;
@@ -80,12 +80,12 @@ public final class CumulusRenderer {
         if (!frameActive) {
             validHistory = false;
             world = null;
-            CloudGroundShadow.invalidate();
+            CloudGroundShadow.invalidate(); CloudTerrain.reset();
             RegionalPrecipitationRenderer.suspend();
             StormWeatherVisual.suspend();
             return;
         }
-        if (world != level) { world = level; validHistory = false; CloudGroundShadow.invalidate(); }
+        if (world != level) { world = level; validHistory = false; CloudGroundShadow.invalidate(); CloudTerrain.reset(); }
         if (march != null) { FarFxDepth.request(); RegionalPrecipitationRenderer.prepare(event); StormWeatherVisual.prepare(event); return; }
         STATE.save();
         try {
@@ -118,7 +118,8 @@ public final class CumulusRenderer {
             // translucent chunk geometry are still to come, including Fabulous composition.
             STATE.save();
             try {
-                if (width != main.width || height != main.height) resize(main.width, main.height);
+                if (width != main.width || height != main.height || quality != DhGroundConfig.cloudQuality())
+                    resize(main.width, main.height);
                 captureDepth(main.frameBufferId);
                 INVERSE_PROJECTION.set(event.getProjectionMatrix()).invert();
                 INVERSE_VIEW.set(event.getPoseStack().last().pose()).invert();
@@ -200,6 +201,7 @@ public final class CumulusRenderer {
         march.use();
         groundDepthInputs(march);
         volumeInputs(march, camera, gameTime, partialTick, seaLevel, sunAngle, light);
+        CloudGroundShadow.bind(march, camera, gameTime, partialTick);
         march.pair("SampleOffset", phase & 1, phase >> 1);
         march.integer("FullResolution", fullRefresh ? 1 : 0);
         march.scalar("Frame", fullRefresh ? 0 : traceFrame);
@@ -227,6 +229,12 @@ public final class CumulusRenderer {
             resolve.vector("CameraDelta", (float)(camera.x - previousX), (float)(camera.y - previousY),
                     (float)(camera.z - previousZ));
             resolve.scalar("WindDelta", (float)dt);
+            resolve.scalar("EyeAltitude", (float)camera.y);
+            resolve.quartet("ShearDelta",
+                    CloudShear.lowX(gameTime, partialTick) - CloudShear.lowX(previousGameTime, previousPartialTick),
+                    CloudShear.lowZ(gameTime, partialTick) - CloudShear.lowZ(previousGameTime, previousPartialTick),
+                    CloudShear.highX(gameTime, partialTick) - CloudShear.highX(previousGameTime, previousPartialTick),
+                    CloudShear.highZ(gameTime, partialTick) - CloudShear.highZ(previousGameTime, previousPartialTick));
             DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_RESOLVE);
             glDrawArrays(GL_TRIANGLES, 0, 3);
             DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_RESOLVE);
@@ -308,6 +316,7 @@ public final class CumulusRenderer {
         if (prefix != null) {
             prefix.use(); effectDepthInputs(prefix);
             volumeInputs(prefix, camera, gameTime, partialTick, level.getSeaLevel(), level.getSunAngle(partialTick), level.getCloudColor(partialTick));
+            CloudGroundShadow.bind(prefix, camera, gameTime, partialTick);
             DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_PREFIX);
             try { CloudPrefixVolume.dispatch(INVERSE_PROJECTION, sceneDepth); }
             finally { DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_PREFIX); }
@@ -356,7 +365,7 @@ public final class CumulusRenderer {
         bindTexture(4, GL_TEXTURE_3D, noise);
         bindTexture(5, GL_TEXTURE_3D, shape);
         shader.integer("Noise", 4); shader.integer("Shape", 5);
-        shader.integer("SunSamples", 5);
+        shader.integer("SunSamples", quality == 0 ? 4 : 5);
         CloudWeatherUniforms.bind(shader,camera,gameTime,partialTick);
         shader.matrix("InverseView", INVERSE_VIEW);
         // Horizontal density coordinates are camera-relative. Each periodic field
@@ -376,6 +385,10 @@ public final class CumulusRenderer {
         windPhase(shader, "StormBodyPhase", camera, gameTime, partialTick, 10000 * stormScale);
         windPhase(shader, "DetailPhase", camera, gameTime, partialTick, 900);
         windPhase(shader, "StormDetailPhase", camera, gameTime, partialTick, 1800 * stormScale);
+        shader.pair("RainSlant",CloudShear.rainX(gameTime,partialTick),CloudShear.rainZ(gameTime,partialTick));
+        shader.quartet("LayerDrift", CloudShear.lowX(gameTime,partialTick), CloudShear.lowZ(gameTime,partialTick),
+                CloudShear.highX(gameTime,partialTick), CloudShear.highZ(gameTime,partialTick));
+        CloudTerrain.bind(shader, camera, gameTime, partialTick);
         shader.scalar("WeatherEvolution", WeatherMotion.evolution(gameTime, partialTick));
         shader.scalar("SeaLevel", seaLevel);
         shader.vector("Sun", (float)(-Math.sin(sunAngle) / Math.sqrt(1.04)),
@@ -459,7 +472,10 @@ public final class CumulusRenderer {
         releaseTargets();
         try {
             width = w; height = h;
-            double scale = Math.min(0.5, Math.min(MAX_CLOUD_WIDTH / (double)w, MAX_CLOUD_HEIGHT / (double)h));
+            quality = DhGroundConfig.cloudQuality();
+            int cap = quality == 0 ? 640 : quality == 2 ? 1280 : 960;
+            double scale = Math.min(quality == 2 ? .667 : quality == 0 ? 1.0/3 : .5,
+                    Math.min(cap / (double)w, cap * .625 / h));
             // Even sizes give every history texel exactly one fresh sample in four frames.
             halfWidth = Math.max(2, (int)(w * scale) / 2 * 2);
             halfHeight = Math.max(2, (int)(h * scale) / 2 * 2);
@@ -497,7 +513,7 @@ public final class CumulusRenderer {
     private static void releaseTargets() {
         validHistory = false;
         cloudReady = effectsDepthReady = false;
-        CloudGroundShadow.invalidate();
+        CloudGroundShadow.invalidate(); CloudTerrain.reset();
         for (int i = 0; i < 2; i++) {
             if (TARGETS[i] != 0) glDeleteFramebuffers(TARGETS[i]);
             if (COLORS[i] != 0) glDeleteTextures(COLORS[i]);
