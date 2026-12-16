@@ -522,7 +522,10 @@ public final class VsTerrainAhead {
 		src.sendSuccess(() -> Component.literal("[HSE-FLY-1] " + com.yourname.radaraddon.world.ChunkFreeWeapons.report(src.getLevel()) + " " + com.yourname.radaraddon.world.RiderChunkGate.chunkFreeReport()), false);
 		if (WORLDS.isEmpty()) src.sendSuccess(() -> Component.literal("[VsAhead] no world has a fast ship"), false);
 		String demand = com.yourname.radaraddon.world.ChunkDemand.status(src.getLevel());
-		src.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "[VsAhead] no new chunks while fast %s (from %.0f m/s): %s", VsAheadConfig.noNewChunks() ? "on" : "off", VsAheadConfig.noNewSpeed(), demand == null ? "nothing held back in this world yet" : demand)), false);
+		double early = VsAheadConfig.playerViewSpeed();
+		src.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "[VsAhead] new view hold %s | early XZ %s | 3D track %.1f / carrier %.1f m/s | %s",
+				VsAheadConfig.noNewChunks() ? "on" : "off", early > 0 ? early + " m/s" : "off",
+				0.8 * VsAheadConfig.noNewSpeed(), VsAheadConfig.noNewSpeed(), demand == null ? "nothing held back in this world yet" : demand)), false);
 		src.sendSuccess(() -> Component.literal("[VsAhead] " + com.yourname.radaraddon.world.FastPlayerPlace.status() + (VsAheadConfig.coarsePlace() ? "" : " (switched off)")), false);
 		src.sendSuccess(() -> Component.literal("[VsAhead] " + com.yourname.radaraddon.world.ChunkSendSpread.status() + (VsAheadConfig.spreadSends() ? "" : " (switched off)")), false);
         if (src.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)

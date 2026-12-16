@@ -224,7 +224,7 @@ public final class ChunkDemand {
 			w.recovery.returnNearViews(w, tick, OUT_MOST + 12 - w.handedAt.size());
 			if (brokenView) return;
 		}
-		int room = OUT_MOST - w.handedAt.size();
+		int room = Math.min(OUT_MOST - w.handedAt.size(), TerrainPacing.outerLimit(OUT_MOST, w.terrainPressure));
 		if (room <= 0) return;
 		int done = 0, waiting = 0;
 		for (it.unimi.dsi.fastutil.objects.ObjectIterator<it.unimi.dsi.fastutil.longs.Long2ObjectMap.Entry<Object>> it = w.heldView.long2ObjectEntrySet().fastIterator(); it.hasNext(); ) {
@@ -417,7 +417,8 @@ public final class ChunkDemand {
 			w.not.put(pos, tick + RETRY);
 			return -1;
 		}
-		if (w.askedThisTick >= LOOK_UPS_A_TICK || w.asked.size() >= LOOK_UPS_OUT) return 0;
+		if (w.askedThisTick >= (LOOK_UPS_A_TICK >> w.terrainPressure)
+                || w.asked.size() >= (LOOK_UPS_OUT >> w.terrainPressure)) return 0;
 		w.askedThisTick++;
 		w.asked.add(pos);
 		w.lookedUp++;
@@ -459,6 +460,11 @@ public final class ChunkDemand {
 	private static void turn(ChunkDemandWorld w) {
 		long tick = RiderChunkGate.ticks();
 		w.askedThisTick = 0;
+        // Sample once per world tick. Only optional status reads and outer
+        // hand-backs are paced. Do not withhold near recovery or cancel submitted I/O.
+        var server = w.level.getServer();
+        w.terrainPressure = Math.max(server.getAverageTickTime() >= 45f ? 1 : 0,
+                server.isDedicatedServer() ? 0 : TerrainPacing.integrated(System.nanoTime()));
 		if (w.primeOwner != null && (w.primeOwner.dimension != w.dimension || w.primeOwner.lead == null || !w.primeOwner.lead.valid()
 				|| tick - w.primeOwner.brakeSampleTick > 1 || tick - w.primeTick >= 60 || !VsAheadConfig.noNewChunks()
 				|| RiderChunkGate.sharesRecoveryView(w.level, w.primeOwner, view(w)))) w.primeOwner = null;
@@ -516,7 +522,7 @@ public final class ChunkDemand {
 			w.replayKeys[slot] = pos;
 			w.replayReasons[slot] = (byte) reason;
 		}
-		int left = batch - (w.recovery != null && w.recovery.running() ? w.recovery.returnPlayer(w) : 0);
+		int left = TerrainPacing.outerLimit(batch, w.terrainPressure) - (w.recovery != null && w.recovery.running() ? w.recovery.returnPlayer(w) : 0);
 		for (int priority = 0; priority < w.replayCounts.length && left > 0; priority++) {
 			for (int i = 0; i < w.replayCounts[priority] && left > 0; i++) {
 				int slot = priority * batch + i;

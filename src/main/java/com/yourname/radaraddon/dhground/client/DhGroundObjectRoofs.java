@@ -22,6 +22,7 @@ import org.joml.Matrix4f;
  * succeeds. They never satisfy hasObserved(), retirement proof or network replay. */
 final class DhGroundObjectRoofs {
     private static final int MAX = 192, MAX_BYTES = 12 << 20, QUEUE = 10;
+    static final DhGroundObjectSupply SUPPLY = new DhGroundObjectSupply();
     private static final DhGroundObjectRoofPlan PLAN = new DhGroundObjectRoofPlan();
     private static final Long2ObjectLinkedOpenHashMap<Resident> LIVE = new Long2ObjectLinkedOpenHashMap<>();
     private static final Long2LongOpenHashMap retry = new Long2LongOpenHashMap();
@@ -29,7 +30,7 @@ final class DhGroundObjectRoofs {
     private static final ArrayList<Resident> draw = new ArrayList<>();
     private static final Matrix4f mv = new Matrix4f(), clip = new Matrix4f();
     private static final FrustumIntersection frustum = new FrustumIntersection();
-    private static int bytes, radius, published, dry;
+    private static int bytes, radius, published, dry, probes;
     private static long tick, offUntil, requests, missing, committed, expired, dropped, failures, partial;
     private static Vec3 at;
     private static Object wrapper, repo;
@@ -95,14 +96,15 @@ final class DhGroundObjectRoofs {
         }
     }
 
-    static Batch plan(ClientLevel world, DhGroundObjectDhContext ctx, DhGroundObjectFlightScan flight, int allowance) {
+    static Batch plan(ClientLevel world, DhGroundObjectDhContext ctx, DhGroundObjectFlightScan flight, int allowance, long fullPage) {
         if (allowance <= 0) return null;
         if (!flight.moving() || tick < offUntil || !ctx.access().canReadRoofs()
                 || !DhGroundObjectQuadGpu.available() || Boolean.getBoolean("radar.farmesh.noRoof")) return null;
         int quota = Math.min(QUEUE - ready.size(), dry >= 6 ? 1 : allowance);
         if (quota <= 0) return null;
-        long[] keys = PLAN.pick(flight, at.x, at.z, radius, quota, key ->
-                retry.get(key) > tick || LIVE.containsKey(key) || DhGroundObjectClient.fullyDetailed(key));
+        boolean near = dry >= 6 && (++probes & 3) != 0;
+        long[] keys = PLAN.pick(flight, at.x, at.z, near ? Math.min(radius, 448) : radius, quota, key ->
+                key == fullPage || retry.get(key) > tick || LIVE.containsKey(key) || DhGroundObjectClient.fullyDetailed(key));
         // The VS check runs on the client thread only. Reject the whole page on any claim.
         int n = 0;
         outer: for (long k : keys) {
@@ -123,7 +125,15 @@ final class DhGroundObjectRoofs {
         if (batch.attempted > 0) dry = batch.output.isEmpty() ? Math.min(6, dry + 1) : 0;
         requests += batch.attempted;
         missing += batch.attempted - batch.output.size();
-        for (int i=0; i<batch.attempted; i++) retry.put(batch.keys[i],tick + 48);
+        for (int i = 0; i < batch.attempted; i++) {
+            long key = batch.keys[i];
+            retry.put(key, tick + 48);
+            // Do not treat interrupted, failed or unattempted reads as evidence.
+            if (batch.error != null) continue;
+            int mask = 0;
+            for (Tile t : batch.output) if (t.key == key) { mask = t.mask; break; }
+            SUPPLY.observe(key, mask, tick);
+        }
         if (batch.error != null) {
             if (++failures == 1) RadarAddonMod.LOGGER.warn("[DhGround] Surface preview unavailable, keeping full imports",batch.error);
             offUntil = tick + 200;
@@ -238,7 +248,7 @@ final class DhGroundObjectRoofs {
 
     private static void release() {
         while (!LIVE.isEmpty()) evict();
-        retry.clear(); ready.clear(); clearPrepared(); dry = 0;
+        retry.clear(); ready.clear(); clearPrepared(); SUPPLY.clear(); dry = probes = 0;
         wrapper = repo = null;
     }
     static void clear() {
@@ -248,6 +258,8 @@ final class DhGroundObjectRoofs {
     static String status() {
         return " roof=" + published + " live=" + LIVE.size() + " waiting=" + ready.size() + " reads=" + requests
                 + " absent=" + missing + " partial=" + partial + " uploads=" + committed + " evicted=" + expired
-                + " dropped=" + dropped + " errors=" + failures;
+                + " dropped=" + dropped + " errors=" + failures + " blankSkips=" + SUPPLY.skipped
+                + " guided=" + SUPPLY.preferred + " guidedHits=" + SUPPLY.upgrades + "/" + SUPPLY.upgradeKeys
+                + " retryHolds=" + SUPPLY.retryHolds + " idleHolds=" + SUPPLY.dryHolds;
     }
 }

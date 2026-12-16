@@ -9,6 +9,7 @@ public final class VsAheadConfig {
 	private static final ForgeConfigSpec.BooleanValue TERRAIN, RIDERS, NO_NEW, COARSE, SPREAD, AHEAD;
 	private static final ForgeConfigSpec.BooleanValue WEAPONS_FREE, WEAPONS_TICKET_UNEXPLORED, AUTO_TUNE;
 	private static final ForgeConfigSpec.DoubleValue ON_SPEED, SECONDS, MAX_AHEAD, RIDER_SPEED, NO_NEW_SPEED;
+	private static final ForgeConfigSpec.DoubleValue PLAYER_VIEW_SPEED;
 	private static final ForgeConfigSpec.IntValue PER_TICK, THREADS, KEEP_TICKS, MARGIN, SEND_PER_TICK, AHEAD_RADIUS, AHEAD_PER_TICK;
 	private static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> YIELD_TO;
     private static final ForgeConfigSpec.BooleanValue ADAPTIVE;
@@ -18,6 +19,10 @@ public final class VsAheadConfig {
 	static {
 		ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
 		b.push("vsahead");
+		PLAYER_VIEW_SPEED = b.comment("Extra hold for new player view chunks at this horizontal speed (m/s).",
+				"-1 uses 50 with the standard speed settings and respects custom thresholds. 0 disables only the extra hold.",
+				"Values below the physics or rider threshold cannot enable the extra hold. Existing high-speed rules remain active.")
+				.defineInRange("playerViewProtectionSpeed", -1.0, -1.0, 1000.0);
 		TERRAIN = b.comment("A fast ship's physics is given the ground ahead of it without waiting for the chunks: asked of the world's generator, no chunk is made or loaded. (Valkyrien Skies takes every part of the world it has not been given for solid, and is given a chunk only once that chunk ticks: a ship faster than chunks load runs into that.)").define("terrainAhead", true);
 		ON_SPEED = b.comment("Ships at least this fast over the ground (m/s) get terrain ahead.").defineInRange("onSpeed", 24.0, 1.0, 1000.0);
 		SECONDS = b.comment("How far ahead, in seconds of the ship's flight.").defineInRange("aheadSeconds", 4.0, 0.5, 30.0);
@@ -159,6 +164,19 @@ public final class VsAheadConfig {
 			return NO_NEW_SPEED.get();
 		} catch (IllegalStateException e) {
 			return 100.0;
+		}
+	}
+
+	/** Direct XZ speed. Never lower the shared 3D threshold or outrun the physics and no-wait gates. */
+	public static double playerViewSpeed() {
+		if (!noNewChunks()) return 0;
+		try {
+			double early = PLAYER_VIEW_SPEED.get();
+			double terrain = ON_SPEED.get(), rider = RIDER_SPEED.get(), legacy = NO_NEW_SPEED.get();
+			if (early < 0) return terrain == 24 && rider == 30 && legacy == 100 ? 50 : 0;
+			return early >= Math.max(terrain, rider) && early < legacy ? early : 0;
+		} catch (IllegalStateException e) {
+			return 0;
 		}
 	}
 

@@ -13,6 +13,27 @@ import java.util.List;
  */
 public final class DsDeploymentLedger {
 
+	// Other handles can commit to this ledger. Publish only after atomic replacement.
+	// The counter never retains a server, a world path or deployment data.
+	private static final java.util.concurrent.atomic.AtomicLong COMMITS = new java.util.concurrent.atomic.AtomicLong();
+	private long observed = -1;
+	private List<DsDeployment> pending = List.of();
+
+	/** Only the level-owned recovery handle uses these snapshots. Editing handles still reload. */
+	public List<DsDeployment> prepareRecovery() throws IOException {
+		long before = COMMITS.get();
+		List<DsDeployment> initial = rows();
+		pending = initial.stream().filter(r -> "BINDING".equals(r.phase) || "SWITCHING".equals(r.phase)).toList();
+		rows.clear();
+		observed = before;
+		return initial;
+	}
+
+	public List<DsDeployment> recoveryRows() throws IOException {
+		if (observed != COMMITS.get()) prepareRecovery();
+		return pending;
+	}
+
 	private final Path file;
 	private final List<DsDeployment> rows = new ArrayList<>();
 
@@ -137,5 +158,6 @@ public final class DsDeploymentLedger {
             out.force(true);
         }
         Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        COMMITS.incrementAndGet();
     }
 }

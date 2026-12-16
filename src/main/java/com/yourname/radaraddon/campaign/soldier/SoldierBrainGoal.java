@@ -96,6 +96,7 @@ public final class SoldierBrainGoal extends Goal {
     /** SOLDIER-4B1: throwing the squad's smoke (to throwTo); the throw pose runs on until throwPoseUntil after the release. */
     private boolean throwing;
     private SoldierGrenadeAttack grenades;
+    private boolean surging;
     private Vec3 throwTo;
     private long throwPoseUntil = Long.MIN_VALUE / 2;
     /** SOLDIER-4B1: fan search for a move-up / fall-back spot: 8 blocks out to at most 12. */
@@ -214,6 +215,15 @@ public final class SoldierBrainGoal extends Goal {
         throwStep(l, now);   // SOLDIER-4B1: before the sleep check - a due throw is never missed
         double near = body.group().referenceDistance(body, l);
         SoldierSquad team=squadOf();
+        if(s instanceof SoldierMob stunned && now<stunned.dazedUntil && !s.isPassenger()){
+            if(grenades!=null && stunned.grenadeThrowActive()) grenades.cancel(now);
+            s.getNavigation().stop();
+            if(window!=null) leaveWindow(team,now);
+            nextMarch=nextPath=pathRetry=0;
+            lastGo=-1;
+            interruptMove(team,now,stunned.canStand()?SoldierPose.CROUCH:SoldierPose.PRONE);
+            return;
+        }
         if(s instanceof SoldierMob actor){
             int action=actor.motion.update(actor,team,now);
             if(SoldierMob.DEBUG && now-lastMotionReport>=100 && (actor.motion.active(now) || action>=0)){
@@ -242,7 +252,7 @@ public final class SoldierBrainGoal extends Goal {
             if(!s.isPassenger() && travel){
                 if(transit || waitingPath || (now+s.getId())%5==0)march(l,now);
             }else s.getNavigation().stop();
-            interruptMove(team,now,s.getNavigation().isDone()?SoldierPose.HOLD:SoldierPose.WALK);
+            interruptMove(team,now,marchPose());
             return;
         }
         if (s.isInWater() && rng.nextFloat() < 0.8f) s.getJumpControl().jump();
@@ -266,10 +276,10 @@ public final class SoldierBrainGoal extends Goal {
 
         if (SoldierKind.antiArmor(brain.kind)) shell(l, now);
         Vec3 fireAt = aim != null ? aim : shellAt;
-        if(s instanceof FriendlySoldier walker && (walker.passingDoor() ||
+        if(s instanceof FriendlySoldier walker && (walker.passingDoor() || walker.windowMoving() ||
                 fireAt==null && (walker.inLine() || walker.indoors()))){
             march(l,now);
-            interruptMove(team,now,s.getNavigation().isDone()?SoldierPose.HOLD:SoldierPose.WALK);
+            interruptMove(team,now,marchPose());
             return;
         }
         sense.target = fireAt != null;
@@ -374,6 +384,13 @@ public final class SoldierBrainGoal extends Goal {
         lowStance(l, now);
         int before = brain.state;
         brain.step(sense, rng);
+        // Accelerate an already approved move. Stop, retreat, cover and player overrides keep priority.
+        boolean surge = squad!=null && now<squad.rushUntil && s instanceof SoldierMob runner
+                && SoldierOutfit.mobile(runner.outfit()) && brain.state==SoldierBrain.MOVE
+                && brain.go==SoldierBrain.GO_GOAL && sense.goal && !sense.atGoal && !sense.retreating
+                && !sense.throwing && !sense.yieldTank && !sense.newHit && !body.followPriority()
+                && sense.duck==SoldierThreats.NONE && !sense.duckProne && now>=signalUntil;
+        if (surge) sense.sprint=true;
         if (squad != null) {
             int member = body.member();
             if (brain.state == SoldierBrain.ADVANCE) {
@@ -431,7 +448,7 @@ public final class SoldierBrainGoal extends Goal {
         unstick(l, now);
 
         // SOLDIER-4A-S: a walk is not stopped before it has lasted SoldierPose.DWELL ticks (no walk-stop-walk flicker)
-        int want = SoldierBrain.shownPose(brain.pose, brain.state, now < signalUntil);
+        int want = surge ? SoldierPose.RUSH : SoldierBrain.shownPose(brain.pose, brain.state, now < signalUntil);
         crawl = !sense.throwing && brain.state == SoldierBrain.COVER && cover != null && !sense.floorMove && s.onGround()
                 && !s.isInWater() && Math.abs(cover[1] - s.getY()) < .4
                 && Math.hypot(cover[0]+.5-s.getX(), cover[2]+.5-s.getZ()) <= 3.5
@@ -445,7 +462,7 @@ public final class SoldierBrainGoal extends Goal {
         if (next == poseNow) poseHeld++;
         else { poseNow = next; poseHeld = 0; }
         body.setSoldierPose(next);
-        move(l, now, near, aside);
+        move(l, now, near, aside, surge);
         Vec3 grenadeFace = s instanceof SoldierMob mob && mob.grenadeThrowActive() && grenades != null ? grenades.facing() : null;
         face(grenadeFace != null ? grenadeFace : sense.throwing && throwTo != null ? throwTo : threat != null ? threat : posted ? windowWatch : watchAt, watch || posted);
         diagnostics(now);
@@ -693,7 +710,7 @@ public final class SoldierBrainGoal extends Goal {
     }
 
     private void windows(ServerLevel l, SoldierSquad squad, long now) {
-        if (squad == null || SoldierKind.launcher(brain.kind) || sense.fallback || body.followPriority()
+        if (s instanceof FriendlySoldier ordered && ordered.indoors() || squad == null || SoldierKind.launcher(brain.kind) || sense.fallback || body.followPriority()
                 || s instanceof FriendlySoldier f && f.following
                 || sense.yieldTank || now < pathRetry) {
             if (window != null) leaveWindow(squad, now);
@@ -997,7 +1014,15 @@ public final class SoldierBrainGoal extends Goal {
 
     /** SOLDIER-4D2a: the other side's nearest soldiers (SoldierBodies) as contacts; the ref is the entity, the point its chest. */
     private void addSoldiers(ServerLevel l, Vec3 eye, double range, List<SoldierContact> contacts, List<Object> refs, List<Vec3> points) {
-        for (SoldierMob o : SoldierBodies.hostiles(l, body, range, SoldierPathBudget.NPC_CANDIDATES)) {
+        var nearby=SoldierBodies.hostiles(l,body,range,SoldierPathBudget.NPC_CANDIDATES);
+        // A shared window cue can occupy one ordinary perception slot. It never substitutes for local visibility.
+        if(s instanceof FriendlySoldier f && f.windowContact()!=null &&
+                l.getEntity(f.windowContact()) instanceof SoldierMob seen && seen.isAlive() && !seen.isPassenger() &&
+                SoldierSide.hostile(f.side(),seen.side()) && !nearby.contains(seen) && eye.distanceToSqr(seen.position())<=range*range){
+            if(nearby.size()==SoldierPathBudget.NPC_CANDIDATES)nearby.remove(nearby.size()-1);
+            nearby.add(seen);
+        }
+        for (SoldierMob o : nearby) {
             Vec3 chest = o.position().add(0, o.getBbHeight() * 0.62, 0);
             double dist = eye.distanceTo(chest);
             if (dist > range) continue;
@@ -1268,7 +1293,16 @@ public final class SoldierBrainGoal extends Goal {
         }
     }
 
-    /** SOLDIER-4B1: seen - a clear ray and smoke that lets it through (TV channel, like the tanks'); smoke asked only for a clear ray. */
+    /** Preview from the exterior face only, without requesting any new chunk. */
+    public static boolean windowVisible(ServerLevel l,Vec3 from,Vec3 to){
+        if(!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(l))return false;
+        int x0=Mth.floor(Math.min(from.x,to.x))>>4,x1=Mth.floor(Math.max(from.x,to.x))>>4;
+        int z0=Mth.floor(Math.min(from.z,to.z))>>4,z1=Mth.floor(Math.max(from.z,to.z))>>4;
+        if(x1-x0>10 || z1-z0>10)return false;
+        for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++)
+            if(l.getChunkSource().getChunkNow(x,z)==null)return false;
+        return sees(l,from,to,0);
+    }
     private static boolean sees(ServerLevel l, Vec3 from, Vec3 to, long skipShip) {
         return SoldierSmoke.sees(clear(l, from, to, skipShip), () -> OpticalObscurants.transmission(l, from, to, OpticalChannel.TV));
     }
@@ -1350,7 +1384,12 @@ public final class SoldierBrainGoal extends Goal {
 
     // ---------------- moving ----------------
 
-    private void move(ServerLevel l, long now, double near, double[] aside) {
+    private void move(ServerLevel l, long now, double near, double[] aside, boolean surgeOnOrder) {
+        if(s instanceof FriendlySoldier f && f.windowContact()!=null){
+            s.getNavigation().stop();
+            if(s.getMoveControl() instanceof SoldierMoveControl mc && mc.sliding())mc.stopSlide();
+            return;
+        }
         int go = brain.go;
         if (detour != null && now < detourUntil && go != SoldierBrain.GO_NONE) {
             if (lastGo != -2 && request(now,false)) { s.getNavigation().moveTo(detour.x, detour.y, detour.z, RUN); lastGo = -2; }
@@ -1379,6 +1418,11 @@ public final class SoldierBrainGoal extends Goal {
         }
         if (poseNow == SoldierPose.PRONE && !crawl) { s.getNavigation().stop(); lastGo = -1; return; }
         if (crawl) s.getNavigation().setSpeedModifier(.43);
+        else if (go==SoldierBrain.GO_GOAL && !s.getNavigation().isDone() && (surging || surgeOnOrder)) {
+            double dist=Math.hypot(body.goalX()-s.getX(),body.goalZ()-s.getZ());
+            s.getNavigation().setSpeedModifier(surgeOnOrder || sense.retreating || sense.sprint ? 1.48 : dist>LEG ? RUN : WALK);
+        }
+        surging=surgeOnOrder;
         boolean fresh = go != lastGo;
         if (fresh && !s.getNavigation().isDone()) s.getNavigation().stop();
         if (!fresh && now < nextPath && !s.getNavigation().isDone()) return;
@@ -1423,7 +1467,7 @@ public final class SoldierBrainGoal extends Goal {
                 double f = dist > LEG ? LEG / dist : 1;
                 tx = s.getX() + dx * f; tz = s.getZ() + dz * f;
                 ty = groundY(l, tx, tz);
-                speed = sense.retreating ? 1.48 : dist > LEG ? RUN : WALK;
+                speed = sense.retreating || surgeOnOrder ? 1.48 : dist > LEG ? RUN : WALK;
             }
         }
         nextPath = now + SoldierPathBudget.repath(near);
@@ -1457,15 +1501,55 @@ public final class SoldierBrainGoal extends Goal {
     }
 
     /** Ground under a point if its chunk is loaded and it is not a roof well above the soldier; else the soldier's own height. */
-    private double marchX=Double.NaN,marchZ;
+    private int marchPose(){
+        if(s instanceof FriendlySoldier f && f.roomStep()!=null){
+            if(f.underLintel())return SoldierPose.PRONE;
+            if(f.atWindow())return SoldierPose.AIM;
+            return s.distanceToSqr(f.goalX(),f.indoorY(),f.goalZ())<.09?SoldierPose.HOLD:SoldierPose.WALK;
+        }
+        return s.getNavigation().isDone()?SoldierPose.HOLD:SoldierPose.WALK;
+    }
+    private void roomMove(ServerLevel l,FriendlySoldier walker,RoomStep step){
+        s.getNavigation().stop();
+        BlockPos feet=new BlockPos(step.x(),step.y(),step.z());
+        if(!l.hasChunkAt(feet))return;
+        double x=step.x()+.5,z=step.z()+.5;
+        double d=Math.hypot(s.getX()-x,s.getZ()-z);
+        if(d<.16 && Math.abs(s.getY()-step.y())<.55){
+            walker.turnToLine();
+            if(walker.atWindow()){
+                int[] w=step.spot();
+                s.getLookControl().setLookAt(x+w[3]*4,s.getEyeY(),z+w[4]*4);
+            }
+            return;
+        }
+        if(d>1.85 || Math.abs(s.getY()-step.y())>1.65)return;
+        if(d<=1.5)openWood(l,feet);
+        // Vanilla collision steps onto both halves. Asking MoveControl for +1 would jump into the ceiling.
+        // At the foot of some flights a wall leaves only a side approach. The high
+        // half there can require vanilla's normal one-block jump.
+        boolean side=step.stair() && ((step.surface()-HouseRooms.STAIR)%2==0
+            ? s.getBlockX()!=step.x() : s.getBlockZ()!=step.z());
+        double y=step.stair() && !side?s.getY():step.y();
+        boolean ledge=walker.windowMoving() && step.previous()==null && step.window()>=0;
+        s.getMoveControl().setWantedPosition(x,y,z,d<.48?.55:ledge?.65:WALK);
+    }
+    private double marchX=Double.NaN,marchY=Double.NaN,marchZ;
     private long nextMarch;
     private void march(ServerLevel l,long now) {
-        if(Double.isNaN(marchX) || Math.hypot(marchX-body.goalX(),marchZ-body.goalZ())>.55){
+        if(s instanceof FriendlySoldier walker && walker.roomStep()!=null){
+            marchX=Double.NaN;
+            roomMove(l,walker,walker.roomStep());
+            return;
+        }
+        double targetY=s instanceof FriendlySoldier f && f.indoors()?f.indoorY():Double.NEGATIVE_INFINITY;
+        if(Double.isNaN(marchX) || marchY!=targetY || Math.hypot(marchX-body.goalX(),marchZ-body.goalZ())>.55){
+            marchY=targetY;
             nextMarch=0;marchX=body.goalX();marchZ=body.goalZ();s.getNavigation().stop();
         }
         openDoor(l);
         if(s instanceof FriendlySoldier walker && walker.indoors()){
-            if(s.distanceToSqr(body.goalX(),walker.indoorY(),body.goalZ())<.64){
+            if(s.distanceToSqr(body.goalX(),walker.indoorY(),body.goalZ())<.16){
                 s.getNavigation().stop();
             }else if(now>=nextMarch && request(now,false)){
                 var to=BlockPos.containing(body.goalX(),walker.indoorY(),body.goalZ());
@@ -1528,11 +1612,15 @@ public final class SoldierBrainGoal extends Goal {
             Node n = path.getNode(i);
             BlockPos at = new BlockPos(n.x, n.y + 1, n.z);
             if (s.distanceToSqr(at.getX() + .5, s.getY(), at.getZ() + .5) > 2.25) continue;
-            for (BlockPos p : new BlockPos[]{at, at.below()}) {
-                BlockState st = l.getBlockState(p);
-                if (st.getBlock() instanceof DoorBlock door && DoorBlock.isWoodenDoor(st) && !st.getValue(DoorBlock.OPEN)) door.setOpen(s, l, st, p, true);
-            }
+            openWood(l,at.below());
+            openWood(l,at);
         }
+    }
+    private void openWood(ServerLevel l,BlockPos p){
+        if(!l.hasChunkAt(p))return;
+        BlockState st=l.getBlockState(p);
+        if(st.getBlock() instanceof DoorBlock door && DoorBlock.isWoodenDoor(st) && !st.getValue(DoorBlock.OPEN))
+            door.setOpen(s,l,st,p,true);
     }
 }
 

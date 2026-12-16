@@ -16,6 +16,31 @@ import org.spongepowered.asm.mixin.Final;
 @Mixin(targets="com.seibel.distanthorizons.core.render.glObject.GLProxy", remap=false)
 abstract class MixinDhLazyGlTask {
     @Unique private static boolean radaraddon$loggedQueue;
+    @Unique private static java.lang.invoke.MethodHandle radaraddon$glBudget;
+    @Unique private static boolean radaraddon$glFallback;
+
+    // The verified DH build checks this deadline AFTER running a task and BEFORE
+    // polling again. Never cancel a task or replace DH's queue/error handling.
+    @org.spongepowered.asm.mixin.injection.ModifyConstant(
+            method = "runRenderThreadTasks()V", remap = false, require = 0,
+            constant = @org.spongepowered.asm.mixin.injection.Constant(longValue = 4_000_000L))
+    private static long radaraddon$glDeadline(long original) {
+        if (radaraddon$glFallback) return original;
+        try {
+            if (radaraddon$glBudget == null) {
+                Class<?> type = Class.forName("com.yourname.radaraddon.world.TerrainPacing");
+                radaraddon$glBudget = java.lang.invoke.MethodHandles.publicLookup()
+                        .findStatic(type, "dhQueueBudget", java.lang.invoke.MethodType.methodType(long.class));
+            }
+            return (long) radaraddon$glBudget.invokeExact();
+        } catch (Throwable unavailable) {
+            if (unavailable instanceof VirtualMachineError fatal) throw fatal;
+            if (unavailable instanceof ThreadDeath death) throw death;
+            radaraddon$glFallback = true;
+            System.err.println("[RadarAddon] DH upload pacing unavailable: " + unavailable);
+            return original;
+        }
+    }
     @Shadow @Final private static ConcurrentLinkedQueue<Runnable> RENDER_THREAD_RUNNABLE_QUEUE;
     @Shadow private static void runOpenGlCall(Runnable task, StackTraceElement[] origin) {
         throw new AssertionError();

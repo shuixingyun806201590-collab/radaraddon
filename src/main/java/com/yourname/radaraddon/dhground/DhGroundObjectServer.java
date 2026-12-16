@@ -44,8 +44,32 @@ public final class DhGroundObjectServer {
     private static final AtomicLong EPOCH = new AtomicLong(System.nanoTime() & Long.MAX_VALUE);
     private static final DhGroundObjectPrepareMinecraft PRODUCER = new DhGroundObjectPrepareMinecraft();
     private static final DhGroundObjectPrepareQueue<DhGroundObjectWorld> PREPARE = new DhGroundObjectPrepareQueue<>(PRODUCER);
-    private static long tick, packets, bytes, previews;
+    private static long tick, packets, bytes, previews, readyPreviews;
     private static int scanCursor, sendCursor, worldCursor;
+    private static boolean wasMoving;
+    private static final ArrayList<DhGroundObjectWatch> interests = new ArrayList<>(MAX_WATCHERS);
+
+    private static double pendingScore(DhGroundObjectPrepareKey<DhGroundObjectWorld> key) {
+        double best = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < interests.size(); i++) {
+            var w = interests.get(i);
+            if (w.world == key.world() && w.within(key.x(), key.z()))
+                best = Math.min(best, w.preparationScore(key.x(), key.z()));
+        }
+        return best;
+    }
+
+    private static void refreshQueue() {
+        boolean moving = false;
+        for (var w : WATCHES.values()) if (w.moving()) { moving = true; break; }
+        if (moving || wasMoving) {
+            // The position pass has already removed expired/fake worlds.
+            interests.addAll(WATCHES.values());
+            try { PREPARE.refreshPriorities(tick, DhGroundObjectServer::pendingScore); }
+            finally { interests.clear(); }
+        }
+        wasMoving = moving;
+    }
     private DhGroundObjectServer() {}
 
     public static void demand(ServerPlayer player, boolean enabled, int radius, long subscription) {
@@ -105,14 +129,17 @@ public final class DhGroundObjectServer {
             DhGroundObjectWorld w = i.next();
             if (tick - w.lastWanted > 1200) { PREPARE.closeWorld(w); w.store.close(); i.remove(); }
         }
+        if ((tick & 3L) == 0) refreshQueue();
         PRODUCER.tick(tick);
         // Legacy FarMesh object generation uses the same private FULL-request queue.
         // Lower admission, not its active-request lifecycle/leases/capture cleanup.
         boolean lowFlight = FlightWorkPressure.active();
         boolean integrated = !event.getServer().isDedicatedServer();
         int memory = integrated ? DhGroundMemoryGuard.pressure() : 0;
-        boolean yieldVisual = integrated && (memory != 0
-                || yieldNewTerrain(tick, com.yourname.radaraddon.world.FlightFramePressure.recent(System.nanoTime())));
+        long nowForPacing = System.nanoTime();
+        int terrainPressure = com.yourname.radaraddon.world.TerrainPacing.integrated(nowForPacing);
+        boolean yieldVisual = integrated && (memory != 0 || yieldNewTerrain(tick, Math.max(terrainPressure,
+                com.yourname.radaraddon.world.FlightFramePressure.recent(nowForPacing))));
         PREPARE.tick(tick,
                 FlightVisualBudget.concurrency(DhGroundConfig.meshObjectsGenerationConcurrency(), lowFlight),
                 FlightVisualBudget.maxMspt(DhGroundConfig.meshObjectsGenerationMaxMspt(), lowFlight, tick, 100), 1, yieldVisual);
@@ -133,9 +160,12 @@ public final class DhGroundObjectServer {
         for (DhGroundObjectChunk chunk : selected.store.drain(4))
             for (DhGroundObjectWatch w : watches) if (w.world == selected) w.offer(chunk);
 
-        if (tick % 400 == 0) RadarAddonMod.LOGGER.info("[FarMeshPrepare] queued={} active={} readyTotal={} deferred={} failed={} pressure={} yielding={} previews={} sent={}{}",
+        if (tick % 400 == 0) RadarAddonMod.LOGGER.info("[FarMeshPrepare] queued={} active={} readyTotal={} deferred={} failed={} pressure={} yielding={} previews={} sent={} repriced={} outside={}{}",
                 PREPARE.pendingCount(), PREPARE.activeCount(), PREPARE.completed, PREPARE.deferred, PREPARE.failed,
-                PREPARE.pressureTicks, yieldVisual, previews, packets, PRODUCER.status());
+                PREPARE.pressureTicks, yieldVisual, previews, packets, PREPARE.repriced, PREPARE.outside, PRODUCER.status() + selected.timing.status()
+                        + " prepareTimeout=" + PREPARE.timedOut + " copyRejected=" + selected.store.copyRejected
+                        + " readyCopies=" + selected.store.readyCopies + " overlapped=" + selected.store.overlapped
+                        + " readyPreviews=" + readyPreviews);
         int allowance = BYTES_PER_TICK;
         // Round-robin peers; multiple small records may fit, but a maximum-size 258 KiB material/light chunk is never starved by a smaller cap.
         for (int n = 0; n < watches.size() * 4 && allowance > 512 && System.nanoTime() < deadline; n++) {
@@ -151,9 +181,16 @@ public final class DhGroundObjectServer {
         if (memory == 2) return;
         long surfaceTime = lowFlight ? 200_000L : 500_000L;
         int surfaceChecks = lowFlight ? 2 : 6;
+        // A just-copied road or roof can travel at revision zero while its full
+        // palette builds. Reuse a normal lookup and the same per-tick surface budget.
+        long candidate = memory == 0 ? selected.store.previewCandidate(tick) : Long.MIN_VALUE;
         for (int n = 0; n < LOOKUPS && System.nanoTime() < deadline; n++) {
             DhGroundObjectWatch w = watches.get(Math.floorMod(scanCursor++, watches.size()));
-            long key = w.next(); int cx = DhGroundObjectChunk.x(key), cz = DhGroundObjectChunk.z(key);
+            boolean early = candidate != Long.MIN_VALUE && w.world == selected && w.moving()
+                    && w.within(DhGroundObjectChunk.x(candidate), DhGroundObjectChunk.z(candidate));
+            long key = early ? candidate : w.next();
+            if (early) candidate = Long.MIN_VALUE;
+            int cx = DhGroundObjectChunk.x(key), cz = DhGroundObjectChunk.z(key);
             if (!w.within(cx, cz)) continue;
             DhGroundObjectChunk available = w.world.store.get(cx, cz);
             if (available != null) w.offer(available);
@@ -175,6 +212,7 @@ public final class DhGroundObjectServer {
                 var preview = w.world.surface.sample(w.world.level, cx, cz, Math.min(deadline, begin + surfaceTime));
                 if (preview != null) {
                     previews++;
+                    if (early) readyPreviews++;
                     for (var peer : watches) if (peer.world == w.world && peer.pending.size() < 32) peer.offer(preview);
                 }
             }
@@ -215,8 +253,8 @@ public final class DhGroundObjectServer {
     }
     private static double priority(DhGroundObjectWorld world, int cx, int cz) {
         double best = Double.MAX_VALUE;
-        for (DhGroundObjectWatch watch : WATCHES.values()) if (watch.world == world && position(watch)) {
-            best = Math.min(best, watch.priority(cx, cz));
+        for (DhGroundObjectWatch watch : WATCHES.values()) if (watch.world == world && position(watch) && watch.within(cx, cz)) {
+            best = Math.min(best, watch.preparationScore(cx, cz));
         }
         return best;
     }
@@ -262,7 +300,7 @@ public final class DhGroundObjectServer {
         DhGroundObjectWorld w = WORLDS.remove(level);
         if (w != null) { WATCHES.values().removeIf(watch -> watch.world == w); PREPARE.closeWorld(w); w.store.close(); }
     }
-    @SubscribeEvent public static void onStopped(ServerStoppedEvent e) { closeAll(); PRODUCER.stopped(); tick = packets = bytes = previews = 0; }
+    @SubscribeEvent public static void onStopped(ServerStoppedEvent e) { closeAll(); PRODUCER.stopped(); tick = packets = bytes = previews = readyPreviews = 0; }
     private static void closeAll() { WATCHES.clear(); PREPARE.clear(); for (DhGroundObjectWorld w : WORLDS.values()) w.store.close(); WORLDS.clear(); }
     @SubscribeEvent public static void onCommands(RegisterCommandsEvent e) {
         e.getDispatcher().register(Commands.literal("radar_dhobjects").requires(s -> s.hasPermission(2)).executes(c -> {

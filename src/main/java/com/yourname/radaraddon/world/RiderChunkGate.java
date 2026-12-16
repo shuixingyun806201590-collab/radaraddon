@@ -126,6 +126,7 @@ public final class RiderChunkGate {
 			return;
 		}
 		double speed = VsAheadConfig.riderSpeed(), tooFast = VsAheadConfig.noNewSpeed();
+		double viewSpeed = VsAheadConfig.playerViewSpeed();
 		long now = System.nanoTime();
 		int fast = 0;
 		// (every world's own players, not the server's list: whoever holds a view in a world is in that world's list)
@@ -182,6 +183,8 @@ public final class RiderChunkGate {
 					was.brakeTraceUntil = 0;
 				}
 				boolean startedBraking = was.braking(brakeSeat, velocity == null ? 0 : velocity.x, velocity == null ? 0 : velocity.y, velocity == null ? 0 : velocity.z, tooFast, lingering);
+				was.sampleView(viewSpeed, velocity == null ? 0 : velocity.x, velocity == null ? 0 : velocity.z,
+						tick, TOO_FAST_LINGER, TOO_FAST_TICKS);
 				double forward = was.forwardBrakeDistance(brakeSeat, velocity == null ? 0 : velocity.x, velocity == null ? 0 : velocity.y, velocity == null ? 0 : velocity.z, tooFast);
 				if (forward > 0 || startedBraking || was.needsBrakePosition || was.needsRecoveryPosition) {
 					// Slice & Dice reads this ServerPlayer's blockPosition. Use its actual world position.
@@ -256,7 +259,7 @@ public final class RiderChunkGate {
 
 	/**
 	 * For a chunk (cx, cz) that vanilla wants in some player's view. Bit 1: the world has a player too fast for chunks to be
-	 * made about it (the config's noNewChunksSpeed, and TOO_FAST_LINGER after). Bit 2: a player that is not has the chunk
+	 * made about it (early XZ or legacy 3D speed, including linger). Bit 2: a player that is not has the chunk
 	 * within `range` chunks of where vanilla has its view centred. The bits above: how many chunks away the nearest view
 	 * centre is. As of the last tick's end. (Only the slow are asked how far: where a fast one's view is centred this very
 	 * moment is anybody's guess, and a chunk in a view that is in no slow player's is in a fast one's.)
@@ -268,7 +271,7 @@ public final class RiderChunkGate {
 			if (p.dimension != dimension) continue;
 			int d = Math.max(Math.abs(cx - p.viewX), Math.abs(cz - p.viewZ));
 			if (d < least) least = d;
-			if (tooFastOn(p, now)) bits |= 1;
+			if (tooFastOn(p, now) || p.earlyView(now, tick)) bits |= 1;
 			else if (d <= range) bits |= 2;
 		}
 		return bits | least << 2;

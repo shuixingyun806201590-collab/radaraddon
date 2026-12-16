@@ -1,13 +1,17 @@
 # 交接
+- 海猴峰值 / Codex guard-50 · perf-frame-peaks-20261217 基于 69946238c6da，功能 e5e110eab 已推登记并通知，本机合线 3af5c05c37f9 含 0a0c28ea6fa7。已装海猴 E0A93D4D，47 项清单通过，实飞待验，范围 RailTickBudget、区块供给与恢复、client/perf、远景上传。见 docs/ai/tasks/2026-12-17-frame-peaks.md。
 - **跨会话合线** 先读 [共享清单用法](docs/ai/MERGE-QUEUE.md)。各分支交接不同步，开工、构建和覆盖前查共享清单。推送后登记并主动提醒。未合项保留负责人、分支、提交、原因和下一步。
 - 舰载/SAM / GPT：D:/5-build-repair@b5511fc8，integrate-sam-batteries-20261018 已推；S400/PAC2/PAC3五弹九架已接入，F504B9A0封存包已覆盖海猴，旧4A0DE721已备份；fleet=13，实机待验。
 
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex / 海猴 [云层 P0–P3](docs/ai/tasks/2026-12-17-cloud60.md) integrate-cloud60-20261217，city54 树，独立云、天气与预览。已预览，专项通过。待合现装 3af5c05c37f9 与清单。coord15 排队组包，避免并行覆盖。
-- 海猴 Codex [V55](docs/ai/tasks/2026-12-16-atlas55.md) [V56](docs/ai/tasks/2026-12-16-wonders56.md) → [中世纪奇观](docs/ai/tasks/2026-12-16-wonders58.md) [岩门B](docs/ai/tasks/2026-12-17-erosion59.md) integrate-city54-20261216，用户已选 B，WonderErosion 及地貌说明。海猴本会话负责本轮合线，保留已装 99d0e349c47e、b510ff055735，覆盖前复核。
-- Codex [电台 GPS 双底图](docs/ai/tasks/2026-12-16-radio-gps.md) integrate-coordination-20261215，战术电台、worldmap 指挥层、仅客户端底图。
+- Codex / 海猴 [云层 P0–P3](docs/ai/tasks/2026-12-17-cloud60.md) integrate-cloud60-20261217@c66925ae4b21 已推登记通知。city54 本机合入已装 93832ef5c0a6（206AAD95），含 3af5c05c37f9。预览已送，当前由本会话组包。
+- 海猴 coord15 / integrate-coordination-20261215 [驻楼换窗](docs/ai/tasks/2026-12-17-window-watch.md) ff2396ab84cc，含[搜楼](docs/ai/tasks/2026-12-17-house-search.md) 0a0c28ea6fa7，基于已装 3af5c05c37f9 合线。待退出构建，已登记未外推未通知。
+- 海猴 Codex [V55](docs/ai/tasks/2026-12-16-atlas55.md) [V56](docs/ai/tasks/2026-12-16-wonders56.md) → [中世纪奇观](docs/ai/tasks/2026-12-16-wonders58.md) [岩门B](docs/ai/tasks/2026-12-17-erosion59.md) integrate-city54-20261216@46366f985157 已推登记通知。海猴 17b999155349 已装，10 处岩门与定稿一致，待 V3 新地块实测。
+- Codex / 海猴玩家视区水平 50 m/s，guard-50 / perf/player-guard-50-20261217@2878c6855a0b。自动仅默认配置生效，playerViewProtectionSpeed=0 退回旧逻辑。测速、视区、恢复回归通过，实飞待验；本机组包保留 a8975b02fc0c，不纳入区块引擎候选或待确认城市。
+- Codex / 海猴 integrate-coordination-20261215 [占楼楼梯](docs/ai/tasks/2026-12-17-house-stairs.md) 17b999155349 含 V59 B 的 bc688230bd6f 和[步兵服装](docs/ai/tasks/2026-12-16-soldier-wardrobe.md)。0F230E99 已装待实测，已登记未外推未通知。
+- Codex [电台 GPS 双底图](docs/ai/tasks/2026-12-16-radio-gps.md) integrate-coordination-20261215@f816be5001f1，含 59611a4553ad、af1565b0dd76。海猴 45ADEB69 已装待实测。radionet 16、limb_drive 18，本机已登记未外推未通知。
 - Codex [步兵班组 AI 二代](docs/ai/tasks/2026-12-16-squad-mind.md) integrate-coordination-20261215@826e9f1a5009，含 3c11d87c4d73，radionet 16，本机未推未通知，已登记 30/30。海猴候选 46CE69A3，退出后守护切换，核对任务卡状态，实机待验。
 - Codex [大陆聚落 V54](docs/ai/tasks/2026-12-16-city54.md) integrate-city54-20261216@4b028f98150c 已推，海猴候选 9E4770E4，28 项齐。待安全退出后合线部署、实测。
 - Codex [电台快速机动与驻楼](docs/ai/tasks/2026-12-16-radio-fast.md) integrate-coordination-20261215@c62c9bc90dc4，海猴 8685419B，含城市 V54、电台[编制](docs/ai/tasks/2026-12-16-radio-squads.md)、[CH-53](docs/ai/tasks/2026-12-16-rts.md)，radionet 15，本机登记，待实测。
@@ -22,7 +26,7 @@
 - Codex [机械腿跑跳和触手自动攻击](docs/ai/tasks/2026-12-15-bound.md) 3e306a6f2d50 海猴 CAEA60B9，实机待测。
 - Codex [直升机六阶段](docs/ai/tasks/2026-12-15-heli.md) 3dce94caa 已安装海猴 3A207896，含 fe4ebcaca，radionet=9，编队与运输实机待验。
 - Codex 极简头盔 HUD C，client/hmd、CraftFlightHud，仅客户端显示。
-- Codex [海猴 DH 航向加载](docs/ai/tasks/2026-12-15-dh-column.md) radar-motion / integrate-flight-guard-20261216 内存降载 02b3bffd269c 已推登记，合线待验。
+- Codex [海猴 DH 航向加载](docs/ai/tasks/2026-12-15-dh-column.md) 02b3bffd269c 内存降载，海猴 3d2eb331fc0d / 15090567 已装，待单开实飞。
 - Codex [远景调速](docs/ai/tasks/2026-12-15-dh-pressure.md) 0809e4d5963e 已覆盖海猴 E2624C58，含 9e821d78c，待实测。
 - Codex [触手举升与悬吊](docs/ai/tasks/2026-12-15-claw-lift.md) 6313cc65bdc2 / 98b82c91，limb_drive=15，已含在海猴 E2624C58。
 - Codex [客户端更新](docs/ai/tasks/2026-12-15-client-tick.md) 9a789a52f314 已覆盖海猴 B2727C43，含 1dde1a595 和 VS 诊断，待同路线实测。

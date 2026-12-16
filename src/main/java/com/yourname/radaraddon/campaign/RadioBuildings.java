@@ -11,7 +11,7 @@ import java.util.concurrent.CompletableFuture;
 /** Server-owned, bounded plan cache. No live world access from a city planner thread. */
 final class RadioBuildings {
     final Map<UUID,Long> queries=new HashMap<>();
-    private final Map<String,CompletableFuture<List<House>>> cache=new LinkedHashMap<>(8,.75f,true);
+    private final Map<String,CompletableFuture<SiegeHouses>> cache=new LinkedHashMap<>(8,.75f,true);
     private final Map<House,int[]> shapes=new WeakHashMap<>();
     private long retry;
     private List<House> nearby(ServerLevel level,int x,int z,int range,CompoundTag response){
@@ -25,17 +25,17 @@ final class RadioBuildings {
             if(task==null){
                 var active=CampaignCitySiege.buildingIndex(i);
                 CityPlan live=CampaignCityBuild.planOf(i);
-                if(active!=null)task=active.thenApply(map->map==null?List.of():map.buildings);
-                else if(live!=null)task=CompletableFuture.completedFuture(List.copyOf(live.houses));
+                if(active!=null)task=active;
+                else if(live!=null)task=CompletableFuture.supplyAsync(()->new SiegeHouses(live),CampaignCityBuild.pool());
                 else if(level.getGameTime()>=retry && cache.values().stream().allMatch(CompletableFuture::isDone)){
                     var plan=CampaignCityBuild.replan(cd,i);
                     retry=level.getGameTime()+40;
-                    task=plan==null?CompletableFuture.completedFuture(List.of()):plan.thenApply(p->List.copyOf(p.houses));
+                    task=plan==null?null:plan.thenApplyAsync(SiegeHouses::new,CampaignCityBuild.pool());
                 }
                 if(task!=null){
                     cache.put(id,task.exceptionally(e->{
                         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[Radio] Building index unavailable for {}",id,e);
-                        return List.of();
+                        return null;
                     }));
                     if(cache.size()>6)cache.remove(cache.keySet().iterator().next());
                     task=cache.get(id);
@@ -45,13 +45,22 @@ final class RadioBuildings {
                 if(response!=null)response.putBoolean("pending",true);
                 continue;
             }
-            for(House h:task.getNow(List.of())){
+            var index=task.getNow(null);
+            if(index==null){cache.remove(id);continue;}
+            for(House h:index.buildings){
                 int[] b=h.rect;
                 if(x+range<b[0] || x-range>b[2] || z+range<b[1] || z-range>b[3])continue;
                 if(range!=0 || contains(h,x,z))hits.add(h);
             }
         }
         return hits;
+    }
+    SiegeHouses index(House house){
+        for(var task:cache.values()){
+            var index=task.getNow(null);
+            if(index!=null && index.buildings.contains(house))return index;
+        }
+        return null;
     }
     static boolean contains(House h,int x,int z){
         int[] b=h.rect;

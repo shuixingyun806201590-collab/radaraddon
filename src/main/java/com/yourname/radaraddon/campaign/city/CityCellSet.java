@@ -41,7 +41,14 @@ final class CityCellSet extends AbstractSet<Long> {
     @Override public boolean contains(Object value) { return cells.contains(value); }
     @Override public boolean add(Long key) {
         if (!cells.add(key)) return false;
-        invalidate();
+        // House placement alternates many membership checks and small writes.
+        // Preserve the seeded iteration order in cells. Append to the primitive
+        // mirror once hot, rebuilding lazily only on growth or removal.
+        long[] table = index;
+        if (table != null && key != null && key != 0L) {
+            if (cells.size() * 4L > table.length * 3L) invalidate();
+            else table[slot(key, table)] = key;
+        }
         return true;
     }
     @Override public boolean remove(Object key) {

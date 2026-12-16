@@ -19,6 +19,19 @@ public final class DhGroundObjectPrepareQueue<W> {
     private final LinkedHashMap<DhGroundObjectPrepareKey<W>, DhGroundObjectPrepareEntry<W>> active = new LinkedHashMap<>();
     private final LinkedHashMap<DhGroundObjectPrepareKey<W>, Long> retry = new LinkedHashMap<>();
     private long ticketSequence;
+    public long repriced, outside;
+
+    /** Refresh waiting visual requests only. Positions are frozen for this tick.
+     * No terrain lookups, ticket changes or edits to active/leased construction. */
+    void refreshPriorities(long tick, java.util.function.ToDoubleFunction<DhGroundObjectPrepareKey<W>> score) {
+        for (var it = pending.values().iterator(); it.hasNext();) {
+            var e = it.next();
+            if (e.actualWorld || !e.objectRequested || e.held(tick)) continue;
+            double priority = score.applyAsDouble(e.key);
+            if (!Double.isFinite(priority)) { it.remove(); outside++; }
+            else { e.priority = priority; repriced++; }
+        }
+    }
     public long started, completed, cancelled, failed, timedOut, pressureTicks, deferred;
 
     public DhGroundObjectPrepareQueue(DhGroundObjectPrepareBackend<W> backend) { this(backend, MAX_READY); }
@@ -131,6 +144,8 @@ public final class DhGroundObjectPrepareQueue<W> {
                 // Keep the capture request fresh without restarting an already-detached capture job.
                 backend.ready(e.key.world(), e.key.x(), e.key.z(), tick);
                 if (!held && backend.captured(e.key.world(), e.key.x(), e.key.z())) {
+                    if (!e.actualWorld && e.objectRequested)
+                        backend.completed(e.key.world(), e.started - e.enqueued, e.ready - e.started, tick - e.ready);
                     retire(e, false); it.remove(); completed++;
                 }
             }

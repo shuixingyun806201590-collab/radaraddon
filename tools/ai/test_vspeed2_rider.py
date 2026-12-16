@@ -134,12 +134,16 @@ def run(src, check_forecast=False):
         sources = [d / "RiderTrack.java", SRC.with_name("BrakeLead.java"), d / "RiderProbe.java"]
         if check_forecast:
             sources.append(ROOT / "tools/ai/vspeed2/BrakeLeadCheck.java")
+            sources.append(ROOT / "tools/ai/vspeed2/PlayerViewCheck.java")
         r = subprocess.run([javac, "-encoding", "UTF-8", "-proc:none", "-nowarn", "-d", str(t / "out"), *map(str, sources)], capture_output=True, text=True, errors="replace")
         if r.returncode != 0:
             return "COMPILE " + r.stderr[-2000:]
         if check_forecast:
             r = subprocess.run([java, "-cp", str(t / "out"), "com.yourname.radaraddon.world.BrakeLeadCheck"], capture_output=True, text=True)
             check(r.returncode == 0 and "PASS forecast controls" in r.stdout, "straight braking window and forward area exclusion: " + r.stderr)
+            r = subprocess.run([java, "-cp", str(t / "out"), "com.yourname.radaraddon.world.PlayerViewCheck"], capture_output=True, text=True)
+            check(r.returncode == 0 and "PASS view hold" in r.stdout, "player view admission: " + r.stderr)
+            print(r.stdout.strip())
         r = subprocess.run([java, "-cp", str(t / "out"), "com.yourname.radaraddon.world.RiderProbe"], capture_output=True, text=True)
         return r.stdout + ("\nRUN " + r.stderr[-2000:] if r.returncode != 0 else "")
 

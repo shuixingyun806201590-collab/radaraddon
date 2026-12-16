@@ -94,6 +94,8 @@ public final class DhGroundObjectDhSource {
             held++;
             return;
         }
+        var supply = DhGroundObjectRoofs.SUPPLY;
+        if (lastReadNs != 0 && supply.pause(flying, now - lastReadNs)) return;
         boolean deferFull = ready.size() > (flying ? BATCH : limited ? 2 : 8);
         if (deferFull && !flying) return;
         if (tick >= nextProbe || context == null) {
@@ -109,32 +111,51 @@ public final class DhGroundObjectDhSource {
         // opportunity for near/far coverage. A covered first choice must not send
         // the other three attempts straight back underneath a moving player.
         if (!deferFull) turns++;
-        boolean rereading = false;
+        boolean rereading = false, guided = false;
+        long fullPage = DhGroundObjectSupply.NONE;
         for (int tries = 0; !deferFull && tries < 4 && keys.isEmpty(); tries++) {
-            long page = tries == 0 ? approach.take(FLIGHT, turns, tick, MISS_TICKS) : DhGroundObjectApproach.NONE;
+            long page = tries == 0 && flying && (turns & 3) == 2 && supply.retry(approach.backingOff())
+                    ? approach.take(FLIGHT, turns, tick, MISS_TICKS) : DhGroundObjectApproach.NONE;
             rereading = page != DhGroundObjectApproach.NONE;
-            if (!rereading) {
+            int confirmed = 0;
+            if (!rereading && tries == 0 && flying && (turns & 3) == 1) {
+                page = supply.choose(FLIGHT, camera.x, camera.z, tick);
+                if (page != DhGroundObjectSupply.NONE) confirmed = supply.mask(page);
+            }
+            if (!rereading && confirmed == 0) {
                 // Prefer an unread near page when distant data is consistently
                 // absent. All cooldown, ownership, distance and VS checks apply.
                 if (tries == 0 && (turns & 3) == 2 && approach.backingOff() && flying && radius >= 320)
                     page = FLIGHT.nearPage(turns);
                 else page = FLIGHT.candidate(radius, NEAR, FAR, turns, tries);
             }
+            if (supply.empty(page, tick)) continue;
             int ox = DhGroundObjectChunk.x(page) << 2, oz = DhGroundObjectChunk.z(page) << 2;
             for (int i = 0; i < BATCH; i++) {
                 int x = ox + (i >> 2), z = oz + (i & 3);
                 long key = DhGroundObjectChunk.key(x, z);
                 long untilTick = cooldown.getOrDefault(key, Long.MIN_VALUE);
-                if (rereading ? !approach.selected(i, untilTick, MISS_TICKS) : untilTick > tick) continue;
+                if (confirmed != 0) {
+                    // Only fresh roof evidence can shorten a previous miss.
+                    if ((confirmed & (1 << i)) == 0 || untilTick > tick + MISS_TICKS - 6) continue;
+                } else if (rereading ? !approach.selected(i, untilTick, MISS_TICKS) : untilTick > tick) continue;
                 if (!DhGroundObjectScan.within(x, z, camera.x, camera.z, radius)
                         || DhGroundObjectClient.hasObserved(x, z)
                         || VS2ReflectionHelper.isShipyardClaimChunk(world, x, z)) continue;
                 keys.add(key);
             }
+            if (!keys.isEmpty()) {
+                guided = confirmed != 0;
+                if (keys.size() == BATCH) fullPage = page;
+            }
         }
         var roofs = DhGroundObjectRoofs.plan(world, context, FLIGHT,
-                DhGroundMemoryGuard.previewQuota(pressure, slow, limited));
+                DhGroundMemoryGuard.previewQuota(pressure, slow, limited), fullPage);
         if (keys.isEmpty() && roofs == null) return;
+        // During a 2/4-chunk handoff the original x-major traversal can leave
+        // the entire flight line for the last tick. Both readers keep key order.
+        if (flying && (pressure != 0 || slow || limited))
+            supply.firstOnRoute(keys, FLIGHT, camera.x, camera.z);
         DhGroundObjectDhContext captured = context;
         List<Long> immutableKeys = List.copyOf(keys);
         long revision = tick;
@@ -151,7 +172,8 @@ public final class DhGroundObjectDhSource {
         });
         if (read != null) {
             lastReadNs = now;
-            active = new DhGroundObjectDhWork(world, connection, epoch, captured, immutableKeys, rereading, roofs, read);
+            if (guided) supply.preferred++;
+            active = new DhGroundObjectDhWork(world, connection, epoch, captured, immutableKeys, rereading, guided, roofs, read);
         }
     }
 
@@ -181,6 +203,11 @@ public final class DhGroundObjectDhSource {
         try {
             List<DhGroundObjectDhPrepared> data = work.read.result.getNow(List.of());
             misses += work.keys.size() - data.size();
+            if (!work.keys.isEmpty()) DhGroundObjectRoofs.SUPPLY.fullResult(!data.isEmpty());
+            if (work.guided) {
+                DhGroundObjectRoofs.SUPPLY.upgrades += data.size();
+                DhGroundObjectRoofs.SUPPLY.upgradeKeys += work.keys.size();
+            }
             if (work.rereading) {
                 retryChunks += work.keys.size();
                 recovered += data.size();

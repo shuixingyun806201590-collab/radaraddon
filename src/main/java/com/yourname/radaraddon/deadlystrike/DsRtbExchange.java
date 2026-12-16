@@ -27,7 +27,7 @@ import java.util.zip.GZIPInputStream;
 /** Exact returned ship and persisted host identity; unresolved spawns remain quarantined. */
 public final class DsRtbExchange {
     private static final Set<String> READY = new HashSet<>();
-    private static final Set<ServerLevel> PREPARED = Collections.newSetFromMap(new IdentityHashMap<>());
+    private static final Map<ServerLevel, DsDeploymentLedger> PREPARED = new IdentityHashMap<>();
     private DsRtbExchange() {}
 
     public static boolean start(ServerLevel level, long oldId, BlockPos hint, Object old) {
@@ -297,22 +297,26 @@ public final class DsRtbExchange {
     public static void resume(ServerLevel level) {
         if (!live(level) || level.getGameTime() % 20 != 0) return;
         try {
-            DsDeploymentLedger ledger = ledger(level);
-            for (DsDeployment row : ledger.rows()) {
-                if ("BINDING".equals(row.phase) || "SWITCHING".equals(row.phase)) {
-                    DsStagingGate.hold(row.claimedShipId);
-                    finish(level, ledger, row);
-                }
+            if (!PREPARED.containsKey(level)) prepare(level);
+            DsDeploymentLedger recovery = PREPARED.get(level);
+            if (recovery == null) return;
+            List<DsDeployment> pending = recovery.recoveryRows();
+            if (pending.isEmpty()) return;
+            DsDeploymentLedger editor = ledger(level);
+            for (DsDeployment row : pending) {
+                DsStagingGate.hold(row.claimedShipId);
+                finish(level, editor, row);
             }
         } catch (Exception ex) { failure(0, ex); }
     }
     public static void prepare(ServerLevel level) {
-        if (!live(level) || PREPARED.contains(level)) return;
+        if (!live(level) || PREPARED.containsKey(level)) return;
         try {
-            for (DsDeployment row : ledger(level).rows()) {
+            DsDeploymentLedger recovery = ledger(level);
+            for (DsDeployment row : recovery.prepareRecovery()) {
                 if (!"READY".equals(row.phase)) DsStagingGate.hold(row.claimedShipId);
             }
-            PREPARED.add(level);
+            PREPARED.put(level, recovery);
         } catch (Exception ex) { failure(0, ex); }
     }
     public static void clear() { READY.clear(); PREPARED.clear(); }

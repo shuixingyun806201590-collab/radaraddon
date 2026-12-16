@@ -1808,7 +1808,10 @@ public final class DhGroundMesh {
 			for (long key : d) {
 				DhGroundTile tile = HAVE.get(key);
 				if (tile == null || tile.tier != t) continue;
-				groups.computeIfAbsent(DhGroundPartGrouping.key(tile.tx,tile.tz,COARSE_BATCH && t>=fromNow+3 && !flat && !detail), k -> new java.util.ArrayList<>()).add(tile);
+				long group = SMALL_DETAIL && detail && !flat
+                        ? DhGroundPartGrouping.detailed(tile.tx, tile.tz)
+                        : DhGroundPartGrouping.key(tile.tx,tile.tz,COARSE_BATCH && t>=fromNow+3 && !flat && !detail);
+                groups.computeIfAbsent(group, k -> new java.util.ArrayList<>()).add(tile);
 				byKey.put(tile.key(), tile);
 			}
 			Set<Long> keys = new HashSet<>(byKey.keySet());
@@ -1976,7 +1979,12 @@ public final class DhGroundMesh {
 			if (hold>0) recoveryUntil=Math.max(recoveryUntil,start+hold);
 		}
 		uploadPressure=LAND_PACER && (DhGroundUploadPacer.pressured(lastWhole,whole,start<landingUntil) || DhGroundUploadPacer.sustained(lastWhole,whole) || start<recoveryUntil || lowCruise);
-		if (lowCruise && uploadPressure) cruisePacedFrames++;
+		int terrainPressure = com.yourname.radaraddon.world.TerrainPacing.recent(start);
+        if (terrainPressure != 0) {
+            uploadPressure = true;
+            budget = Math.min(budget, terrainPressure == 2 ? 400_000L : 800_000L);
+        }
+        if (lowCruise && uploadPressure) cruisePacedFrames++;
 		tracePaced=uploadPressure;
 		if(uploadPressure) { budget=DhGroundUploadPacer.budget(budget,DhGroundFrameClock.spent()); pressuredFrames++; }
 		// (stutter 11-24: the tiles come (their colours into the textures) and the tiers' parts share the budget; one of each at
@@ -1992,12 +2000,13 @@ public final class DhGroundMesh {
 			// Fair rotation: at least one lane per frame, but not three
 			// unconditional costly operations when landing work is already late.
 			int misses=0;
+            int steps = terrainPressure == 2 ? 4 : terrainPressure == 1 ? 8 : Integer.MAX_VALUE;
 			do {
 				int lane=uploadLane;
 				uploadLane=DhGroundUploadPacer.next(uploadLane,4);
 				boolean did=lane==0?colourTimed():lane==1?uploadTimed():lane==2?DhGroundMeshTruth.colourStep():DhGroundObjectClient.uploadStep();
 				misses=did?0:misses+1;
-			} while(misses<4 && System.nanoTime()-start<laneBudget);
+			} while(misses<4 && --steps>0 && System.nanoTime()-start<laneBudget);
 		} else {
 			boolean c=colourTimed(), p=uploadTimed(), x=DhGroundMeshTruth.colourStep();
 			boolean o=System.nanoTime()-start<budget && DhGroundObjectClient.uploadStep();
@@ -2073,7 +2082,9 @@ public final class DhGroundMesh {
 		long t0 = System.nanoTime();
 		swapNow = 0;
 		boolean r = uploadOne();
-		DhGroundFrameClock.sub(DhGroundFrameClock.UPLOAD, System.nanoTime() - t0 - swapNow);
+		long elapsed = System.nanoTime() - t0;
+        com.yourname.radaraddon.world.TerrainPacing.upload(elapsed);
+        DhGroundFrameClock.sub(DhGroundFrameClock.UPLOAD, elapsed - swapNow);
 		if (swapNow > 0) DhGroundFrameClock.sub(DhGroundFrameClock.SWAP, swapNow);
 		return r;
 	}
@@ -2082,7 +2093,8 @@ public final class DhGroundMesh {
 	/** v7 (11-25): parts 2 x 4 tiles (triangles, some fans: about three times the vertices a tile), so one upload stays as small as before. */
 	private static final int PART_SIDE = 4, PART_SIDE_X = 2;
 	// Larger groups only as an opt-in experiment until upload tails are measured.
-	private static final boolean COARSE_BATCH=Boolean.getBoolean("radar.farmesh.opt.coarseBatch");
+	private static final boolean SMALL_DETAIL=!Boolean.getBoolean("radar.farmesh.opt.noSmallDetail");
+    private static final boolean COARSE_BATCH=Boolean.getBoolean("radar.farmesh.opt.coarseBatch");
 	@SuppressWarnings("unchecked")
 	private static final Map<Long,DhGroundMeshPart>[] LIVE_GROUPS=new Map[DhGroundTile.TIERS];
 	private static final double ORIGIN_KEEP = 2048;
@@ -2105,7 +2117,10 @@ public final class DhGroundMesh {
 		boolean uploadedPart = false;
 		long t0 = System.nanoTime();
 		// Reused/stale/empty parts still have CPU costs. Bound their scan.
-		while (readyScanLeft > 0 && (r = READY.poll()) != null) {
+		int scans = 0;
+        while (readyScanLeft > 0 && (!uploadPressure || scans == 0 || System.nanoTime() - t0 < 250_000L)
+                && (r = READY.poll()) != null) {
+            scans++;
 			readyScanLeft--;
 			int t = (Integer) r[0];
 			if (r.length == 3) {

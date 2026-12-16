@@ -34,6 +34,24 @@ public class DsDeployHarness {
     DsDeployment recovered = new DsDeploymentLedger(file).findMarker("brain");
     check(recovered.brain.equals(durable.brain) && recovered.hostPos==123L, "multiline brain and exact host survive restart");
     check(new DsDeploymentLedger(file).findOldShip(20L)==null, "spawn is separate from RTB ledger lookup");
+    Path idle=file.resolveSibling("idle.txt");
+    var recovery=new DsDeploymentLedger(idle);
+    check(recovery.prepareRecovery().isEmpty(), "cold empty recovery");
+    var writer=new DsDeploymentLedger(idle);
+    writer.open("resume","check",27L,"radaraddon:test",1);
+    writer.claim("check",31L);
+    var snapshot=recovery.recoveryRows();
+    check(snapshot.size()==1 && "BINDING".equals(snapshot.get(0).phase), "independent commit wakes recovery");
+    Path hidden=idle.resolveSibling("hidden.txt");
+    Files.move(idle,hidden);
+    for(int i=0;i<3600;i++) if(recovery.recoveryRows()!=snapshot) throw new AssertionError("reread");
+    Files.move(hidden,idle);
+    writer.phase("resume","SWITCHING");
+    check("SWITCHING".equals(recovery.recoveryRows().get(0).phase),"phase refreshed");
+    writer.phase("resume","READY");
+    check(recovery.recoveryRows().isEmpty(),"finished row stops ticking");
+    writer.phase("resume","BINDING");
+    check(new DsDeploymentLedger(idle).recoveryRows().size()==1,"restart recovers pending");
     Path damaged = file.resolveSibling("damaged.txt");Files.writeString(damaged,"truncated-row");
     boolean refused=false;try {new DsDeploymentLedger(damaged).open("new","new-marker",30,"radaraddon:test",1);}catch(java.io.IOException ex){refused=true;}
     check(refused && Files.readString(damaged).equals("truncated-row"), "damaged ledger is not silently replaced or retried as a new spawn");

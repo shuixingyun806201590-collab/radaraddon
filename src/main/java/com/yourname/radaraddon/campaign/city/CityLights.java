@@ -62,7 +62,12 @@ public final class CityLights {
     static boolean plant(String s) {
         String n = id(s);
         if (n.contains("potted") || n.endsWith("grass_block") || n.contains("seagrass")) return false;
-        for (String p : PLANTS) if (n.endsWith(":" + p) || n.endsWith("_" + p) && !n.contains("block")) return true;
+        for (String p : PLANTS) {
+            int sep = n.length() - p.length() - 1;
+            if (sep < 0 || !n.endsWith(p)) continue;
+            char prefix = n.charAt(sep);
+            if (prefix == ':' || prefix == '_' && !n.contains("block")) return true;
+        }
         return false;
     }
 
@@ -178,6 +183,9 @@ public final class CityLights {
     static final class Grid {
         final int u0, v0, y0, nu, nv, ny;
         final String[] s;
+        // Reused within one template only. One source, one light level lost per edge.
+        private int[] frontier;
+        private byte[] seen;
 
         Grid(int u0, int v0, int y0, int nu, int nv, int ny) {
             this.u0 = u0; this.v0 = v0; this.y0 = y0; this.nu = nu; this.nv = nv; this.ny = ny;
@@ -467,26 +475,42 @@ public final class CityLights {
     }
 
     static int reach(Grid g, int[] l, int u, int y, int v, int[] c, int level) {
-        java.util.HashMap<Integer, Integer> lv = new java.util.HashMap<>();
-        ArrayDeque<int[]> q = new ArrayDeque<>();
-        lv.put(g.i(u, y, v), level);
-        q.add(new int[]{u, y, v, level});
-        boolean hitC = u == c[0] && y == c[1] && v == c[2];               // a torch on the dark cell itself lights it
+        if (g.frontier == null) {
+            g.frontier = new int[g.s.length + 1];
+            g.seen = new byte[g.s.length];
+        }
+        // FIFO with uniform costs visits each cell at its brightest level first.
+        int[] q = g.frontier;
+        byte[] seen = g.seen;
+        int head = 0, tail = 1;
+        q[0] = g.i(u, y, v);
+        // A wall torch candidate may sit just outside the grid. Its first
+        // expansion uses the supplied coordinates, not a wrapped flat index.
+        boolean indexed = q[0] >= 0 && q[0] < seen.length;
+        if (indexed) seen[q[0]] = 1;
+        boolean hitC = u == c[0] && y == c[1] && v == c[2];
         int lit = hitC ? 1 : 0;
-        while (!q.isEmpty()) {
-            int[] a = q.poll();
-            if (a[3] <= 1) continue;
-            for (int[] d : SIDES) {
-                int x = a[0] + d[0], yy = a[1] + d[1], z = a[2] + d[2];
-                if (!g.in(x, yy, z) || !lightPasses(g.get(x, yy, z))) continue;
-                int i = g.i(x, yy, z);
-                Integer had = lv.get(i);
-                if (had != null && had >= a[3] - 1) continue;
-                if (had == null && l[i] == 0 && standable(g, x, yy, z)) { lit++; if (x == c[0] && yy == c[1] && z == c[2]) hitC = true; }
-                lv.put(i, a[3] - 1);
-                q.add(new int[]{x, yy, z, a[3] - 1});
+        while (head < tail && level-- > 1) {
+            int end = tail;
+            while (head < end) {
+                int cell = q[head++], row = cell / g.nu;
+                int x0 = g.u0 + cell % g.nu, y0 = g.y0 + row / g.nv, z0 = g.v0 + row % g.nv;
+                if (head == 1) { x0 = u; y0 = y; z0 = v; }
+                for (int[] d : SIDES) {
+                    int x = x0 + d[0], yy = y0 + d[1], z = z0 + d[2];
+                    if (!g.in(x, yy, z)) continue;
+                    int i = g.i(x, yy, z);
+                    if (seen[i] != 0 || !lightPasses(g.s[i])) continue;
+                    seen[i] = 1;
+                    q[tail++] = i;
+                    if (l[i] == 0 && standable(g, x, yy, z)) {
+                        lit++;
+                        if (x == c[0] && yy == c[1] && z == c[2]) hitC = true;
+                    }
+                }
             }
         }
+        for (int i = indexed ? 0 : 1; i < tail; i++) seen[q[i]] = 0;
         return hitC ? lit : 0;
     }
 

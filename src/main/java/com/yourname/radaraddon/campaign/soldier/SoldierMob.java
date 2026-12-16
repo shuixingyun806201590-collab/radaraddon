@@ -32,7 +32,9 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     static final EntityDataAccessor<Long> DATA_GRENADE_START = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.LONG);
     static final EntityDataAccessor<Boolean> DATA_GRENADE_RELEASED = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BOOLEAN);
     static final EntityDataAccessor<Byte> DATA_GRENADE_AMMO = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Byte> DATA_OUTFIT = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BYTE);
     private SoldierGrenadeState grenadeState;
+    long dazedUntil;
     /** Ticks after a hit that the brain counts as "under fire". */
     static final int HURT_MEMORY = 40;
 
@@ -97,10 +99,41 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
         entityData.define(DATA_GRENADE_START, -1L);
         entityData.define(DATA_GRENADE_RELEASED, false);
         entityData.define(DATA_GRENADE_AMMO, (byte) -1);
+        entityData.define(DATA_OUTFIT, (byte) -1);
+    }
+
+    public int outfit() { return SoldierOutfit.valid(entityData.get(DATA_OUTFIT)); }
+
+    void dress(int member, boolean airborne, boolean mechanized) {
+        int id = SoldierOutfit.select(kind(), grenadier(), member, airborne, mechanized, getUUID().hashCode());
+        entityData.set(DATA_OUTFIT, (byte) id);
+    }
+
+    @Override
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        if (!(level() instanceof net.minecraft.server.level.ServerLevel l)
+                || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(l)) return;
+        if (entityData.get(DATA_OUTFIT) < 0) {
+            boolean airborne = this instanceof FriendlySoldier f && f.paratrooper();
+            dress(member(), airborne, hasGrenadeKit());
+        }
+        if (!isAlive() || kind()!=SoldierKind.RIFLE || grenadier() || !SoldierOutfit.mobile(outfit())
+                || !getOffhandItem().isEmpty() || entityData.get(DATA_GRENADE_AMMO) == 0) return;
+        var item = outfit()/2==SoldierOutfit.SPECIAL ? SoldierContent.FLASH_PROP : SoldierContent.KIT_PROP;
+        if (item == null) return;
+        var slot = net.minecraft.world.entity.EquipmentSlot.OFFHAND;
+        setItemSlot(slot, new net.minecraft.world.item.ItemStack(item));
+        setDropChance(slot, 0f);
+        grenadeState();
+    }
+
+    public boolean hasFlash() {
+        return SoldierContent.FLASH_PROP != null && getOffhandItem().is(SoldierContent.FLASH_PROP);
     }
 
     public boolean hasGrenadeKit() {
-        return SoldierContent.KIT_PROP != null && getOffhandItem().is(SoldierContent.KIT_PROP);
+        return hasFlash() || (SoldierContent.KIT_PROP != null && getOffhandItem().is(SoldierContent.KIT_PROP));
     }
 
     public int grenadesLeft() { return Math.max(0, entityData.get(DATA_GRENADE_AMMO)); }
@@ -137,6 +170,7 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
         SoldierGrenadeState state = grenadeState();
         super.addAdditionalSaveData(tag);
+        if (entityData.get(DATA_OUTFIT) >= 0) tag.putString("InfantryOutfit", SoldierOutfit.name(outfit()));
         if (state.ammo() >= 0) tag.putInt("InfantryGrenades", state.ammo());
         tag.putInt("InfantryGrenadeCooldown", state.remainingCooldown(level().getGameTime()));
     }
@@ -145,6 +179,7 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         if (grenadeState == null) grenadeState = new SoldierGrenadeState();
+        entityData.set(DATA_OUTFIT, (byte) SoldierOutfit.find(tag.getString("InfantryOutfit")));
         grenadeState.restore(tag.contains("InfantryGrenades", net.minecraft.nbt.Tag.TAG_INT)
                 ? tag.getInt("InfantryGrenades") : -1, tag.getInt("InfantryGrenadeCooldown"), level().getGameTime());
         grenadeState.provision(hasGrenadeKit());
