@@ -24,7 +24,15 @@ public final class MovingPoseTest {
             double a=distance*Math.cos(yaw), b=distance*Math.sin(yaw);
             double[] goal={.5+axis[0]*a+side[0]*b,floor,.5+axis[2]*a+side[2]*b};
             double[] wanted=arm.solve(f,h,rest,cur,goal,(x,y,z)->y<floor?hit:null,t%5==0,false,false);
+            var previous=cur;
             cur=servo.step(wanted,280);
+            if(!arm.blocked()){
+                LimbToolPose.follow(f,h,rest,goal,previous,cur,280);
+                for(int j=cur.length-2;j<cur.length;j++){
+                    assert Math.abs(previous[j]-cur[j])<=14.0001;
+                    servo.pin(j,cur[j]);
+                }
+            }
             // Mirror LimbBaseBlockEntity.coreTargets: the physical servo pins the
             // inertial follower at the hard stops even during rapid reversals.
             for(int i=0;i<cur.length;i++) {
@@ -49,7 +57,10 @@ public final class MovingPoseTest {
             if (t>30) assert tip[1]>floor : "submerged "+Arrays.toString(tip);
             boolean clear=!arm.blocked() && LimbToolPose.aligned(dot,range,core.phase()!=LancePhase.IDLE);
             var step=gate.tick(core,true,clear,1,x->true);
-            if (step.beamOn) count++; else count=0;
+            if(step.beamOn){
+                assert range*Math.sqrt(Math.max(0,1-dot*dot))<=.501;
+                count++;
+            }else count=0;
             longest=Math.max(count,longest);
             double groundRange=tip[4]<0?(floor-tip[1])/tip[4]:Double.POSITIVE_INFINITY;
             oldCount=degrees<=Math.min(1.6,Math.toDegrees(Math.atan2(.35,range))) && groundRange+.4>=range ? oldCount+1 : 0;
