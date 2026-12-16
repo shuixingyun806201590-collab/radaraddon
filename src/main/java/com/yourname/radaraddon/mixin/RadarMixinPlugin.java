@@ -56,6 +56,12 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
             return !Boolean.getBoolean("radaraddon.disableDhGenerationPacing")
                 && matchesResource("com/seibel/distanthorizons/core/generation/WorldGenerationQueue.class",
                     "aab7b3cc6b3aafd902d0d2b9e848abed4474a184e2abc0695576cf21be1ead67");
+        if (mixinClassName.endsWith(".MixinDhRootIterator"))
+            return !Boolean.getBoolean("radaraddon.disableDhRootWindow")
+                && matchesResource("com/seibel/distanthorizons/core/util/objects/quadTree/QuadTree.class",
+                    "f8230bca927f142c0b10124b2be256ee00604ba5a7bbf77eb5db76c010a80e5d")
+                && matchesResource("com/seibel/distanthorizons/core/util/objects/quadTree/QuadTree$QuadTreeNodeIterator.class",
+                    "9b85cd0243588632c601e3d669d76a23d99255fc6d68219057b6b234f15b8b30");
         if (mixinClassName.endsWith(".MixinDhLazyGlTask"))
             return !Boolean.getBoolean("radaraddon.disableDhLazyGlTask")
                 && matchesResource("com/seibel/distanthorizons/core/render/glObject/GLProxy.class",

@@ -7329,6 +7329,46 @@ public final class CityPlanner {
     /** Cells of the turned houses (CITY-8): they stand wall to wall with each other, a gap of one to the compass lots. */
     private final Set<Long> angledLots = new HashSet<>();
 
+    // No pavement or lot changes until angledLot accepts a front. Reuse
+    // column facts across its slides, pushbacks, width and depth retries.
+    // Always check the full key. A collision only evicts the previous entry.
+    private final long[] trialKey = new long[1024];
+    private final byte[] trialFlags = new byte[1024];
+    private final int[] trialGround = new int[1024];
+    private final String[] trialBlocker = new String[1024];
+    private static int trialIndex(long key) {
+        return (CityPlan.cellX(key) & 31) | ((CityPlan.cellZ(key) & 31) << 5);
+    }
+
+    private int trialFacts(Long cell) {
+        long key = cell;
+        int i = trialIndex(key);
+        if (trialFlags[i] == 0 || trialKey[i] != key) {
+            boolean road = plan.street.containsKey(cell);
+            boolean side = (road && plan.streetKind.get(cell) != 0) || angledLots.contains(cell);
+            trialFlags[i] = (byte)(1 | (road ? 2 : 0) | (side ? 4 : 0));
+            trialKey[i] = key;
+        }
+        return trialFlags[i];
+    }
+
+    private String trialClash(Long cell, int x, int z, int level) {
+        long key = cell;
+        int i = trialIndex(key);
+        int flags = trialFacts(cell);
+        if ((flags & 8) == 0) {
+            String reason = !inside(x, z) ? "edge" : lotWet(x, z) ? "wet" : lots.contains(key) ? "lot"
+                    : taken.contains(key) ? ((flags & 2) != 0 ? "street" + plan.streetKind.get(cell) : "taken") : null;
+            trialBlocker[i] = reason;
+            if (reason == null) trialGround[i] = g(x, z);
+            trialFlags[i] |= 8;
+        }
+        if (trialBlocker[i] != null) return trialBlocker[i];
+        // The level and membership of neighbours in the candidate can change between retries.
+        int gr = trialGround[i];
+        return gr - level > p.maxCut - 1 || level - gr > p.maxFill - 1 ? "relief" : null;
+    }
+
     /**
      * A house turned to the street at sample i on side s (CityAngled): its front a block beyond the pavement, square to the street
      * there, 6-10 wide, 11-13 deep, pushed back up to two blocks to fit; the ground between it and the pavement paved (stoep); the
@@ -7336,6 +7376,7 @@ public final class CityPlanner {
      * along the street, 0 when none fits.
      */
     private int angledLot(CityPlan.Street st, int i, int s, int hw, boolean main, boolean harbour, boolean infill) {
+        java.util.Arrays.fill(trialFlags, (byte)0);
         hw = half(st, hw);                                       // CITY-32
         int w = hw + p.pavement;
         // the second pass fits the gap: the run of open frontage from here (each sample's cell just beyond the pavement neither
@@ -7373,19 +7414,22 @@ public final class CityPlanner {
                     // the front row where the street's own paving bends into it (the inside of a bend): those cells left out, the
                     // front wall follows the pavement's edge, as a builder lays a facade along a curved street (not the house pushed back)
                     List<Long> trim = new ArrayList<>();
-                    for (long c : cells) { int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); if (f.v(x, z) < 1.2 && plan.street.containsKey(c)) trim.add(c); }
+                    for (Long c : cells) { int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); if (f.v(x, z) < 1.2 && plan.street.containsKey(c)) trim.add(c); }
                     if (trim.size() <= width / 2 + 1) cells.removeAll(trim);
                     // at a corner the crossing street's paving, and a turned neighbour's wall on a bend: those cells left out too
                     // (the side wall follows the street or stands against the neighbour), a quarter of the house at most
                     List<Long> side = new ArrayList<>();
-                    for (long c : cells) if ((plan.street.containsKey(c) && plan.streetKind.get(c) != 0) || angledLots.contains(c)) side.add(c);
+                    for (Long c : cells) if ((trialFacts(c) & 4) != 0) side.add(c);
                     if (!side.isEmpty() && side.size() <= cells.size() / 4) cells.removeAll(side);
                     double clash = Double.MAX_VALUE;
                     String first = null;
-                    for (long c : cells) {
-                        int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), gr = g(x, z);
-                        String why = !inside(x, z) ? "edge" : lotWet(x, z) ? "wet" : lots.contains(c) ? "lot" : taken.contains(c) ? (plan.street.containsKey(c) ? "street" + plan.streetKind.get(c) : "taken") : gr - lev0 > p.maxCut - 1 || lev0 - gr > p.maxFill - 1 ? "relief" : null;
-                        for (int[] d : CityAngled.STEP) { long m = CityPlan.cell(x + d[0], z + d[1]); if (why == null && !cells.contains(m) && lots.contains(m) && !angledLots.contains(m)) why = "ring"; }
+                    for (Long c : cells) {
+                        int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+                        String why = trialClash(c, x, z, lev0);
+                        if (why == null) for (int[] d : CityAngled.STEP) {
+                            long m = CityPlan.cell(x + d[0], z + d[1]);
+                            if (lots.contains(m) && !cells.contains(m) && !angledLots.contains(m)) { why = "ring"; break; }
+                        }
                         if (why == null) continue;
                         double v = f.v(x, z);
                         if (v < clash) { clash = v; first = why; }

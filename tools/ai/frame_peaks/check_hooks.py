@@ -8,13 +8,20 @@ services.mkdir(parents=True)
 for svc in ('IMixinService','IGlobalPropertyService'):
     (services / ('org.spongepowered.asm.service.'+svc)).write_text('ProbeService\n')
 targets = {
+    'net.minecraft.advancements.critereon.LocationPredicate': ('MixinFlightLocationBiome','radaraddon$biome'),
+    'net.minecraft.server.level.ServerChunkCache': ('MixinServerChunkCacheRiderNoWait','radaraddon$riderNoWait'),
+    'net.minecraft.world.level.Level': ('MixinLevelRiderFluidNoWait','radaraddon$fluidCell'),
+    'net.minecraft.world.entity.Entity': ('MixinEntityRiderFluidScope','radaraddon$fluidBody'),
+    'net.minecraft.client.multiplayer.ClientLevel': ('client.MixinClientLightBudget','radaraddon$endEntities'),
+    'com.mojang.blaze3d.vertex.VertexBuffer': ('client.MixinDynamicVertexUpload','radaraddon$upload'),
+    'com.seibel.distanthorizons.core.util.objects.quadTree.QuadTree$QuadTreeNodeIterator': ('dh.MixinDhRootIterator','radaraddon$currentRoot'),
     'net.minecraft.world.level.chunk.storage.ChunkSerializer': ('perf.MixinUniformSectionRead','radaraddon$uniform'),
     'com.seibel.distanthorizons.core.render.glObject.GLProxy': ('dh.MixinDhLazyGlTask','radaraddon$glDeadline'),
     'me.jellysquid.mods.sodium.client.render.chunk.RenderSectionManager': ('embeddium.MixinEmbeddiumMeshBudget','radaraddon$beforeRemove'),
     'com.simibubi.create.content.trains.track.TrackBlock': ('create.MixinTrackTickBudget','radaraddon$beforeTrackTick'),
 }
 base = Path(__file__).resolve().parents[1]/'vs_idle/ProbeService.java'
-s = base.read_text().replace('com.llamalad7.mixinextras.MixinExtrasBootstrap.init();','')
+s = base.read_text()
 s = s[:s.index('        for (String suffix')]+'        for (String name: List.of('+','.join(map(json.dumps,targets))+')) {\n'+s[s.index('            String path ='):]
 (tmp/'ProbeService.java').write_text(s)
 (tmp/'probe.mixins.json').write_text(json.dumps(dict(required=True,minVersion='0.8.5',package='com.yourname.radaraddon.mixin',

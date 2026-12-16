@@ -15,7 +15,8 @@ public final class FrameCostLog {
     private static final boolean OFF=Boolean.getBoolean("radaraddon.disableFrameCostLog");
     private static final int[] bins=new int[1001];
     private static final AtomicLong longestTick=new AtomicLong();
-    private static long tickStart, last, elapsed, worst, blockNs, uploadNs, uploadBytes, streamBytes, streamNs;
+    private static volatile long tickStart;
+    private static long last, elapsed, worst, blockNs, uploadNs, uploadBytes, streamBytes, streamNs;
     private static int partBatches;
     public static void partBatch() { if (last != 0) partBatches++; }
     private static int frames,slow,hit,miss,streamDraws,streamBusy,largeStreams;
@@ -35,6 +36,7 @@ public final class FrameCostLog {
     public static void plain(long start,int bytes){
         if(start==0)return;
         long ns=System.nanoTime()-start;
+        FrameStalls.upload(ns, bytes, 1);
         plainBytes+=bytes;plainNs+=ns;
         frameUploads+=ns;
         uploadPeak=Math.max(uploadPeak,ns);
@@ -96,7 +98,10 @@ public final class FrameCostLog {
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent e){
         if(OFF)return;
         if(e.phase==TickEvent.Phase.START)tickStart=System.nanoTime();
-        else if(tickStart!=0)longestTick.accumulateAndGet(System.nanoTime()-tickStart,Math::max);
+        else if(tickStart!=0){
+            longestTick.accumulateAndGet(System.nanoTime()-tickStart,Math::max);
+            tickStart=0;
+        }
     }
 
     public static void blocks(boolean cached,long ns,int cells){
@@ -111,6 +116,7 @@ public final class FrameCostLog {
         long ns=System.nanoTime()-start;
         frameUploads+=ns;
         uploadPeak=Math.max(uploadPeak,ns);
+        FrameStalls.upload(ns, bytes, stream ? 3 : 2);
         if(stream){
             if(bytes<(32<<10))smallDraws++;
             else if(bytes<(1<<20))mediumDraws++;
@@ -122,6 +128,7 @@ public final class FrameCostLog {
             namedMax=Math.max(namedMax,bytes);
         }
     }
+    public static void entities(long ns){if(last!=0)FrameStalls.entities(ns);}
     public static void largeStream(){if(last!=0)largeStreams++;}
     public static void busy(){if(last!=0)streamBusy++;}
 
@@ -129,6 +136,7 @@ public final class FrameCostLog {
         if (event.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel level) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.isSameThread() && level == mc.level) {
+                if(last!=0)FrameStalls.arrived();
                 GenerationPressure.chunkArrived();
                 com.yourname.radaraddon.world.TerrainPacing.arrival();
             }
@@ -153,7 +161,7 @@ public final class FrameCostLog {
         if(world!=mc.level){finish(true);world=mc.level;last=now;return;}
         long delta=now-last;
         last=now;
-        MeshCost.frame(delta);
+        MeshCost.frame(delta, tickStart);
         tail.record(delta);
         elapsed+=delta;
         frames++;
@@ -171,6 +179,7 @@ public final class FrameCostLog {
     private static void finish(boolean discontinuity){
         if(frames>0)report();
         if(!discontinuity) AllocationWindow.request();
+        FrameStalls.finish(discontinuity);
         MeshCost.finish(frames);
         tail.reset(discontinuity);
         reset();

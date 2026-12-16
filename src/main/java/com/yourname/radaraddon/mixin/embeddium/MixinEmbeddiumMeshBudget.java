@@ -24,7 +24,7 @@ abstract class MixinEmbeddiumMeshBudget {
     private void radaraddon$beginMesh(boolean immediate, CallbackInfo ci) {
         radaraddon$begin = System.nanoTime();
         radaraddon$wait = 0;
-        radaraddon$budget.begin(radaraddon$begin, immediate, RenderPacing.stressed(), TerrainPacing.recent(radaraddon$begin));
+        radaraddon$budget.begin(radaraddon$begin, immediate, RenderPacing.stressed(), Math.max(TerrainPacing.recent(radaraddon$begin), RenderPacing.entityPressure(radaraddon$begin)));
     }
 
     @Inject(method = "submitRebuildTasks", cancellable = true, require = 0,
@@ -42,7 +42,9 @@ abstract class MixinEmbeddiumMeshBudget {
         ChunkUpdateType type = section.getPendingUpdate();
         if (radaraddon$begin == 0 || type == null) return;
         radaraddon$budget.prepared(type.isImportant(), type == ChunkUpdateType.INITIAL_BUILD);
-        MeshCost.prepare(ShipChunkProbe.isShipRelatedChunk(world, section.getChunkX(), section.getChunkZ()));
+        boolean ship = ShipChunkProbe.isShipRelatedChunk(world, section.getChunkX(), section.getChunkZ());
+        if (ship) radaraddon$budget.shipPrepared();
+        MeshCost.prepare(ship);
     }
 
     @Inject(method = "updateChunks(Z)V", require = 0, at = @At(value = "INVOKE",
