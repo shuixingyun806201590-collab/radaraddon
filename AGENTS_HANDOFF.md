@@ -6,7 +6,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex / 海猴 [云层 P0–P3](docs/ai/tasks/2026-12-17-cloud60.md) integrate-cloud60-20261217@c66925ae4b21 已推登记通知。city54 本机合入已装 93832ef5c0a6（206AAD95），含 3af5c05c37f9。预览已送，当前由本会话组包。
+- Codex / 海猴 [云层 P0–P3](docs/ai/tasks/2026-12-17-cloud60.md) integrate-cloud60-20261217@c66925ae4b21 已推登记通知。city54 本机合入已装 93832ef5c0a6（206AAD95），含 3af5c05c37f9。云层 ee22ab91642b 已装海猴 3B0EB00E，清单 49/49，成品三机位及降水网格一致，待实机。
 - 海猴 coord15 / integrate-coordination-20261215 [驻楼换窗](docs/ai/tasks/2026-12-17-window-watch.md) ff2396ab84cc，含[搜楼](docs/ai/tasks/2026-12-17-house-search.md) 0a0c28ea6fa7，基于已装 3af5c05c37f9 合线。待退出构建，已登记未外推未通知。
 - 海猴 Codex [V55](docs/ai/tasks/2026-12-16-atlas55.md) [V56](docs/ai/tasks/2026-12-16-wonders56.md) → [中世纪奇观](docs/ai/tasks/2026-12-16-wonders58.md) [岩门B](docs/ai/tasks/2026-12-17-erosion59.md) integrate-city54-20261216@46366f985157 已推登记通知。海猴 17b999155349 已装，10 处岩门与定稿一致，待 V3 新地块实测。
 - Codex / 海猴玩家视区水平 50 m/s，guard-50 / perf/player-guard-50-20261217@2878c6855a0b。自动仅默认配置生效，playerViewProtectionSpeed=0 退回旧逻辑。测速、视区、恢复回归通过，实飞待验；本机组包保留 a8975b02fc0c，不纳入区块引擎候选或待确认城市。
