@@ -8,6 +8,7 @@ final class DhGroundObjectWorld {
     final DhGroundObjectStore store;
     final long epoch;
     long lastWanted;
+    final DhGroundObjectTiming timing = new DhGroundObjectTiming();
     final DhGroundObjectSurface surface = new DhGroundObjectSurface();
     final it.unimi.dsi.fastutil.longs.Long2LongLinkedOpenHashMap nextSurface =
             new it.unimi.dsi.fastutil.longs.Long2LongLinkedOpenHashMap();

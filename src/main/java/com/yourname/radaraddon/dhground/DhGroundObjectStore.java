@@ -19,7 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * One world's observed layer. All public methods except close are called by the server tick owner.
- * A single detached job, finite request/cache/IO queues and the caller's GLOBAL deadline bound work.
+ * One worker and at most two snapshots (building and next palette) share the original tick deadline.
  * Failed copies, over-complex chunks and absent disk data never replace a complete cached snapshot.
  */
 public final class DhGroundObjectStore implements AutoCloseable {
@@ -37,7 +37,20 @@ public final class DhGroundObjectStore implements AutoCloseable {
     // Retain only revision proofs, not chunk arrays. A restored cache is provisional until real-world/DH source is checked.
     private final LinkedHashMap<Long, Long> verified = new LinkedHashMap<>(64, .75f, true);
     private Long priorityKey;
-    private DhGroundObjectJob job;
+    private DhGroundObjectJob job, staged;
+    private final DhGroundObjectReadyCopies ready = new DhGroundObjectReadyCopies();
+    public long readyCopies, overlapped;
+    private long previewTick = Long.MIN_VALUE, previewKey;
+
+    /** Only this tick's prepared copy can request the existing surface sampler.
+     * Never publish a speculative preview over an edit or an observed revision. */
+    long previewCandidate(long tick) {
+        return !closed && previewTick == tick ? previewKey : Long.MIN_VALUE;
+    }
+
+    private boolean inProgress(DhGroundObjectEntry e) {
+        return (job != null && job.entry == e) || (staged != null && staged.entry == e);
+    }
     private long sequence, clock, warnedAt = Long.MIN_VALUE;
     private boolean closed;
     public long copyAttempts, copyRejected, buildRejected, lastCopyNanos, maxCopyNanos;
@@ -62,7 +75,7 @@ public final class DhGroundObjectStore implements AutoCloseable {
         e.requested = tick;
         if (!e.diskKnown && !e.loading && disk.request(cx, cz, e.generation)) e.loading = true;
         if (tick >= e.retryAt && (e.captured == Long.MIN_VALUE || tick - e.captured >= REFRESH_TICKS)
-                && (job == null || job.entry != e) && pending.size() < MAX_REQUESTS) pending.put(key, e);
+                && !inProgress(e) && pending.size() < MAX_REQUESTS) pending.put(key, e);
     }
 
     /** Missing is emitted only after this cache's on-disk lookup has completed. */
@@ -84,10 +97,13 @@ public final class DhGroundObjectStore implements AutoCloseable {
     public void prepared(int cx, int cz, long tick) {
         request(cx, cz, tick);
         DhGroundObjectEntry e = entries.get(DhGroundObjectChunk.key(cx, cz));
-        if (e != null && !current(cx, cz) && (job == null || job.entry != e)) {
+        if (e != null && !current(cx, cz) && !inProgress(e)) {
             DhGroundObjectEdit edit = edits.get(e.key);
-            e.retryAt = edit == null ? 0 : edit.readyAt;
-            if (tick >= e.retryAt && pending.size() < MAX_REQUESTS) pending.put(e.key, e);
+            e.retryAt = edit == null ? e.retryCopyAt : Math.max(edit.readyAt, e.retryCopyAt);
+            if (tick >= e.retryAt) {
+                if (pending.size() < MAX_REQUESTS) pending.put(e.key, e);
+                ready.offer(e, tick);
+            }
         }
     }
     public void changed(int cx, int cz, long tick) {
@@ -100,7 +116,7 @@ public final class DhGroundObjectStore implements AutoCloseable {
         if (closed || chunk == null) return false;
         request(chunk.chunkX, chunk.chunkZ, tick);
         DhGroundObjectEntry e = entries.get(chunk.key());
-        if (e == null || !e.diskKnown || e.loading || e.captured != Long.MIN_VALUE || e.generation != 0 || (job != null && job.entry == e)) return false;
+        if (e == null || !e.diskKnown || e.loading || e.captured != Long.MIN_VALUE || e.generation != 0 || inProgress(e)) return false;
         e.captured = tick; e.retryAt = tick + REFRESH_TICKS; e.diskKnown = true;
         pending.remove(e.key); missing.remove(e.key); install(e, chunk, true); validated(e); return true;
     }
@@ -113,7 +129,7 @@ public final class DhGroundObjectStore implements AutoCloseable {
     public void dirty(int cx, int cz) {
         DhGroundObjectEntry e = entries.get(DhGroundObjectChunk.key(cx, cz));
         if (closed || e == null) return;
-        verified.remove(e.key); e.generation++; e.captured = Long.MIN_VALUE; e.retryAt = 0; e.diskKnown = true; e.requested = clock;
+        verified.remove(e.key); e.generation++; e.captured = Long.MIN_VALUE; e.retryAt = e.retryCopyAt = 0; e.diskKnown = true; e.requested = clock;
         if (pending.size() < MAX_REQUESTS) pending.put(e.key, e);
     }
 
@@ -138,14 +154,19 @@ public final class DhGroundObjectStore implements AutoCloseable {
         for (DhGroundObjectDiskLoad loaded : disk.drain(4)) restored(loaded);
         flush(4);
         scheduleEdits(tick, deadlineNanos);
-        if (job != null) advance(tick, deadlineNanos);
-        if (job != null || System.nanoTime() >= deadlineNanos) return false;
+        progress(tick, deadlineNanos);
+        // Only overlap a pending leased copy with an already submitted detached build.
+        // No second worker, copy attempt, or material budget. Never stage under memory pressure.
+        boolean overlap = job != null;
+        if (overlap && (job.buildFuture == null || staged != null || !ready.waiting(tick)
+                || DhGroundMemoryGuard.pressure() != 0)) return false;
         int skipped = 0;
-        while (!pending.isEmpty() && skipped++ < 16 && System.nanoTime() < deadlineNanos) {
+        while (skipped++ < 16 && System.nanoTime() < deadlineNanos) {
             DhGroundObjectEntry e = priorityKey == null ? null : pending.remove(priorityKey);
             priorityKey = null;
-            if (e == null) { var it = pending.entrySet().iterator(); e = it.next().getValue(); it.remove(); }
-            if (entries.get(e.key) != e || tick - e.requested > REQUEST_TTL_TICKS || tick < e.retryAt) continue;
+            if (e == null) e = ready.poll(pending, tick);
+            if (e == null) return false;
+            if (entries.get(e.key) != e || inProgress(e) || tick - e.requested > REQUEST_TTL_TICKS || tick < e.retryAt) continue;
             DhGroundObjectEdit edit = edits.get(e.key);
             if (edit != null && tick < edit.readyAt) continue;
             // A cheap non-loading check prevents a queue of disk-only, unloaded chunks consuming all copy attempts.
@@ -153,18 +174,42 @@ public final class DhGroundObjectStore implements AutoCloseable {
                     || com.yourname.radaraddon.vs2.VS2ReflectionHelper.isShipyardClaimChunk(level, e.x, e.z)) {
                 needWorld(e); e.retryAt = tick + RETRY_TICKS; continue;
             }
+            ready.attempt(e, tick);
             long start = System.nanoTime(); copyAttempts++;
             DhGroundObjectSnapshot snapshot;
             try { snapshot = DhGroundObjectCapture.copy(level, e.x, e.z, deadlineNanos); }
             catch (RuntimeException | LinkageError failure) { snapshot = null; warning("Observed copy rejected", failure, tick); }
             lastCopyNanos = System.nanoTime() - start; maxCopyNanos = Math.max(maxCopyNanos, lastCopyNanos);
-            if (snapshot == null) { copyRejected++; e.retryAt = tick + RETRY_TICKS; return true; }
-            DhGroundObjectJob next = new DhGroundObjectJob(e, snapshot); job = next;
+            if (snapshot == null) {
+                // A just-loaded chunk can still lack light. Give its peers a turn.
+                copyRejected++; e.retryCopyAt = tick + 3; e.retryAt = tick + RETRY_TICKS;
+                return true;
+            }
+            DhGroundObjectJob next = new DhGroundObjectJob(e, snapshot);
+            if (e.preparedAt == tick) {
+                readyCopies++;
+                if (e.chunk == null && edit == null) {
+                    previewTick = tick; previewKey = e.key;
+                }
+            }
+            if (overlap) { staged = next; overlapped++; }
+            else job = next;
             // The bound method captures only a detached snapshot, not this Store, Level or a live Chunk.
             next.paletteFuture = worker.submit(snapshot::palette);
             return true;
         }
         return false;
+    }
+
+    private void progress(long tick, long deadline) {
+        if (job != null) advance(tick, deadline);
+        // A staged palette can only follow a build. Settling that build took no
+        // material lookups. Re-check generation before using the new snapshot.
+        if (job == null && staged != null) {
+            job = staged;
+            staged = null;
+            advance(tick, deadline);
+        }
     }
 
     private void advance(long tick, long deadline) {
@@ -210,7 +255,8 @@ public final class DhGroundObjectStore implements AutoCloseable {
     }
 
     private void rejected(DhGroundObjectJob active, long tick) {
-        buildRejected++; active.entry.retryAt = tick + REFRESH_TICKS; active.cancel(); job = null;
+        buildRejected++; active.entry.retryCopyAt = tick + RETRY_TICKS;
+        active.entry.retryAt = tick + REFRESH_TICKS; active.cancel(); job = null;
     }
 
     private void restored(DhGroundObjectDiskLoad loaded) {
@@ -251,10 +297,10 @@ public final class DhGroundObjectStore implements AutoCloseable {
         for (var it = edits.entrySet().iterator(); it.hasNext() && examined++ < MAX_REQUESTS && System.nanoTime() < deadline;) {
             var next = it.next(); DhGroundObjectEntry e = entries.get(next.getKey());
             if (e == null) { it.remove(); continue; }
-            if (tick - e.requested > REQUEST_TTL_TICKS && (job == null || job.entry != e)) {
+            if (tick - e.requested > REQUEST_TTL_TICKS && !inProgress(e)) {
                 e.captured = Long.MIN_VALUE; verified.remove(e.key); it.remove(); continue;
             }
-            if (tick >= next.getValue().readyAt && (job == null || job.entry != e) && pending.size() < MAX_REQUESTS) pending.put(e.key, e);
+            if (tick >= next.getValue().readyAt && !inProgress(e) && pending.size() < MAX_REQUESTS) pending.put(e.key, e);
         }
     }
 
@@ -267,7 +313,7 @@ public final class DhGroundObjectStore implements AutoCloseable {
     private boolean evict() {
         for (var it = entries.entrySet().iterator(); it.hasNext();) {
             DhGroundObjectEntry e = it.next().getValue();
-            if (e.loading || pending.containsKey(e.key) || (job != null && job.entry == e)
+            if (e.loading || pending.containsKey(e.key) || inProgress(e)
                     || (edits.containsKey(e.key) && clock - e.requested <= REQUEST_TTL_TICKS)) continue;
             if (e.dirty && disk.isWriting() && !disk.put(e.chunk)) continue;
             missing.remove(e.key); edits.remove(e.key); it.remove(); return true;
@@ -295,6 +341,8 @@ public final class DhGroundObjectStore implements AutoCloseable {
         if (closed) return;
         closed = true;
         if (job != null) { job.cancel(); job = null; }
+        if (staged != null) { staged.cancel(); staged = null; }
+        ready.clear(); previewTick = Long.MIN_VALUE;
         worker.shutdownNow(); flush(DhGroundObjectDisk.MAX_PENDING_WRITES); disk.close();
         entries.clear(); pending.clear(); complete.clear(); missing.clear(); edits.clear(); verified.clear(); priorityKey = null;
     }
