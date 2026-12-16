@@ -130,6 +130,49 @@ public final class SchematicGui3dRenderer {
         }
     }
 
+    /** GUI-only assembly preview. Consecutive spans share one palette and one batch.
+     * A null transform hides an unloaded or filtered span. Never renders a live block entity.
+     */
+    public static void renderAssembly(GuiGraphics g, AiSchematicMesh mesh, int[] ends,
+                                      Matrix4f[] frame, org.joml.Matrix4fc camera) {
+        if (mesh == null || mesh.isEmpty() || frame.length != ends.length) return;
+        PoseStack pose = g.pose();
+        com.yourname.radaraddon.client.ShaderPipelineCompat.pushPipeline();
+        pose.pushPose();
+        try {
+            ensureModelData(mesh);
+            var mc = Minecraft.getInstance();
+            var dispatcher = mc.getBlockRenderer();
+            var buffers = mc.renderBuffers().bufferSource();
+            pose.last().pose().mul(camera);
+            pose.last().normal().mul(new org.joml.Matrix3f(camera).normal());
+            RenderSystem.enableDepthTest();
+            int start = 0;
+            for (int part = 0; part < ends.length; part++) {
+                int stop = ends[part];
+                Matrix4f transform = frame[part];
+                if (transform != null && stop > start) {
+                    pose.pushPose();
+                    try {
+                        pose.last().pose().mul(transform);
+                        pose.last().normal().mul(new org.joml.Matrix3f(transform).normal());
+                        for (int i = start; i < stop; i++) {
+                            int pid = mesh.pid[i] & 0xffff;
+                            if (pid < mesh.palette.length)
+                                drawCell(dispatcher,buffers,pose,mesh,i,pid,0xf000f0,1f,1f,1f);
+                        }
+                    } finally { pose.popPose(); }
+                }
+                start = stop;
+            }
+            buffers.endBatch();
+        } finally {
+            RenderSystem.disableDepthTest();
+            pose.popPose();
+            com.yourname.radaraddon.client.ShaderPipelineCompat.popPipeline();
+        }
+    }
+
     private static void drawArmorOverlay(PoseStack pose, AiSchematicMesh mesh, ArmorTestController armor,
                                          BlockRenderDispatcher dispatcher,
                                          MultiBufferSource.BufferSource buffers, int light) {

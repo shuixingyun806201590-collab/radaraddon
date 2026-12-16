@@ -23,6 +23,10 @@ public final class CrewVehicleScreen extends Screen {
     private CrewModel model;
     private UUID assigning=NONE;
     private String modelKey="";
+    private final Map<Long,String> hullNames=new LinkedHashMap<>();
+    private long focusHull;
+    private int builtAt=-100, componentTotal, integrated;
+    private boolean integratedOnly;
     private int mx,my;
     private int buttonY,buttonX;
 
@@ -30,24 +34,75 @@ public final class CrewVehicleScreen extends Screen {
     @Override protected void init() { update(); }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void removed() { SchematicGui3dRenderer.invalidateCache(); }
-    private static String key(CompoundTag row) { return row.getString("kind")+":"+row.getUUID("id")+":"+row.getLong("pos"); }
+    private static String key(CompoundTag row) {
+        String kind=row.getString("kind");
+        return kind+":"+(row.contains("part")?row.getLong("part"):row.getUUID("id"))+":"+row.getLong("pos");
+    }
+    private void changeHull() {
+        var keys=new ArrayList<>(hullNames.keySet());
+        if (keys.isEmpty()) return;
+        int next=keys.indexOf(focusHull)+1;
+        focusHull=next==keys.size()?0:keys.get(next);
+        selected=offset=0;
+        zoom=1;
+        update();
+    }
+    private void select(int i) {
+        selected=i;
+        if (selected<offset || selected>=offset+limit)
+            offset=Mth.clamp(selected-limit/2,0,Math.max(0,items.size()-limit));
+    }
+    private static String status(CompoundTag row) {
+        if (row.getString("family").isEmpty()) return "仅结构";
+        if (row.getBoolean("original")) return "原控制";
+        if (!row.getBoolean("live")) return "空岗";
+        if ("drive".equals(row.getString("family"))) return state.getBoolean("driver")?"驾驶中":"在岗";
+        if (row.getString("family").equals("view")) return row.getBoolean("camera")?"可调整":"可观察";
+        return row.getBoolean("panel")?"可查看":"待授权";
+    }
     void update() {
         String prev=selected<items.size()?key(items.get(selected)):"";
         items.clear();
-        StringBuilder k=new StringBuilder();
-        for (CompoundTag r:rows(state)) {
-            String kind=r.getString("kind");
-            if (kind.equals("hull")) { k.append('/').append(r.getLong("part")); continue; }
-            k.append(r.getLong("pos")).append(',');
-            int t=switch(kind){case "seat"->0; case "part"->2; case "link"->3; default->1;};
-            if (t==tab) items.add(r);
+        clicks.clear(); hover=-1;
+        long root=state.getLong("ship");
+        hullNames.clear(); hullNames.put(root,"主车");
+        var rows=rows(state);
+        Set<Long> trailers=new HashSet<>();
+        for (CompoundTag r:rows) if ("link".equals(r.getString("kind")) && r.getBoolean("joined")) trailers.add(r.getLong("pos"));
+        int child=0,trailer=0;
+        for (CompoundTag r:rows) if ("hull".equals(r.getString("kind"))) {
+            long id=r.getLong("part");
+            if (id!=root) hullNames.put(id,trailers.contains(id)?"拖挂 "+(++trailer):"附属 "+(++child));
         }
-        items.sort(Comparator.comparingInt(a -> a.getInt("role")));
-        if (!modelKey.contentEquals(k) || model==null) { modelKey=k.toString(); model=new CrewModel(state); }
-        for (int i=0;i<items.size();i++) if (key(items.get(i)).equals(prev)) selected=i;
+        if (focusHull!=0 && !hullNames.containsKey(focusHull)) { focusHull=0; zoom=1; }
+        StringBuilder k=new StringBuilder().append(hullNames.keySet());
+        componentTotal=integrated=0;
+        for (CompoundTag r:rows) {
+            String kind=r.getString("kind");
+            if (kind.equals("hull")) continue;
+            if (r.contains("part")) k.append(r.getLong("pos")).append(',');
+            int t=switch(kind){case "seat"->0; case "part"->2; case "link"->3; default->1;};
+            if (t!=tab) continue;
+            if ((t==0 || t==2) && focusHull!=0 && (r.contains("part")?r.getLong("part"):root)!=focusHull) continue;
+            if (t==2) {
+                componentTotal++;
+                if (!r.getString("family").isEmpty() && !r.getBoolean("original")) integrated++;
+                else if (integratedOnly) continue;
+            }
+            items.add(r);
+        }
+        if (tab==2) items.sort(Comparator.<CompoundTag>comparingInt(r->r.getString("family").isEmpty()?1:0)
+                .thenComparingLong(r->r.getLong("part")).thenComparing(r->r.getString("family")).thenComparingLong(r->r.getLong("pos")));
+        else items.sort(Comparator.comparingInt(a -> a.getInt("role")));
+        if (!modelKey.contentEquals(k) || model==null || CrewPanel.tick-builtAt>=24) {
+            var next=new CrewModel(state);
+            next.keepView(model);
+            modelKey=k.toString(); model=next; builtAt=CrewPanel.tick;
+        }
+        for (int i=0;i<items.size();i++) if (key(items.get(i)).equals(prev)) { selected=i; break; }
         selected=Mth.clamp(selected,0,Math.max(0,items.size()-1));
         listX=Math.max(118,width*49/100);
-        limit=Math.max(2,(height-127)/16);
+        limit=Math.max(1,(height-(tab==2?157:139))/16);
         offset=Mth.clamp(offset,0,Math.max(0,items.size()-limit));
     }
     void tab(int index) { tab=index; offset=selected=0; update(); }
@@ -68,7 +123,7 @@ public final class CrewVehicleScreen extends Screen {
         action(g,text,()->send(cmd,row.getUUID("id"),row.getLong("pos")));
     }
     private void info(GuiGraphics g,String text) {
-        g.drawString(font,font.plainSubstrByWidth(text,width-listX-9),listX,height-62,DIM);
+        g.drawString(font,font.plainSubstrByWidth(text,width-listX-9),listX,height-71,DIM);
     }
     private String title(CompoundTag r) {
         String name=r.getString("name");
@@ -86,17 +141,18 @@ public final class CrewVehicleScreen extends Screen {
             case "link" -> (r.getBoolean("remember")?"已记住":r.getBoolean("joined")?"已编入":r.getBoolean("pending")?"待同意":"待确认")+"  "+name;
             case "part" -> {
                 BlockPos pos=BlockPos.of(r.getLong("pos"));
-                if (minecraft.level!=null && minecraft.level.hasChunkAt(pos)) name=minecraft.level.getBlockState(pos).getBlock().getName().getString();
+                if (r.contains("part") && minecraft.level!=null && minecraft.level.hasChunkAt(pos)) name=minecraft.level.getBlockState(pos).getBlock().getName().getString();
                 String category=switch(r.getString("family")) {
                     case "drive" -> "行驶"; case "view" -> "观察"; case "radio" -> "通信"; case "nav" -> "导航"; default -> "结构";
                 };
-                yield (r.getBoolean("remote")?"附属  ":category+"  ")+name;
+                String panel=focusHull==0 && r.getBoolean("remote") ? hullNames.getOrDefault(r.getLong("part"),"附属")+"  " : "";
+                yield panel+category+"  "+name;
             }
             default -> "成员   "+name;
         };
     }
     private void actions(GuiGraphics g,CompoundTag row) {
-        buttonX=listX; buttonY=height-47;
+        buttonX=listX; buttonY=height-57;
         boolean owner=state.getBoolean("owner"), manager=state.getBoolean("manage");
         if (tab==4) {
             info(g,"显示偏好保存在本机，跟随玩家");
@@ -136,7 +192,7 @@ public final class CrewVehicleScreen extends Screen {
             case "invited" -> op(g,"取消邀请","remove",row);
             case "enlist" -> op(g,"确认编入","enlist",row);
             case "npc" -> {
-                if (manager) action(g,"调岗",()->{assigning=row.getUUID("id");tab(0);});
+                if (manager) action(g,"调岗",()->{assigning=row.getUUID("id");focusHull=state.getLong("ship");tab(0);});
                 if (manager || row.getBoolean("recruiter")) op(g,"退出编组","retire",row);
             }
             case "grant","grantPanel","revoke","revokePanel" -> {
@@ -151,19 +207,22 @@ public final class CrewVehicleScreen extends Screen {
             case "part" -> {
                 String role=new String[]{"自动","驾驶员","炮手","车长"}[row.getInt("group")];
                 String type=row.getString("family");
-                if (type.isEmpty()) { info(g,"结构组件 · 保留原有操作"); break; }
-                String detail=ROLES[row.getInt("role")]+"  /  "+(row.getBoolean("original")?"原控制":!row.getBoolean("live")?"空岗":
-                        row.getBoolean("panel")?"可操作":"仅查看");
+                if (type.isEmpty()) { info(g,"仅供预览 · 未接入车组操作"); break; }
+                String detail=ROLES[row.getInt("role")]+"  /  "+status(row);
                 if (type.equals("radio")) detail+="  "+row.getString("callsign");
                 info(g,detail);
                 if (manager && !remote) {
                     op(g,"岗位 "+role,type.equals("nav")?"navGroup":"group",row);
                     if (row.getBoolean("scripted")) op(g,row.getBoolean("script")?"原控制优先":"车组优先","script",row);
                 }
-                if (state.getBoolean("aboard") && !type.equals("drive") && row.getBoolean("live"))
+                if (state.getBoolean("aboard") && !type.equals("drive") && row.getBoolean("live") && (type.equals("view") || row.getBoolean("panel")))
                     action(g,type.equals("view")?"观察":"显示",()->{choose(row.getLong("pos"));onClose();});
-                if (row.getBoolean("human") && !row.getBoolean("panel") && state.getBoolean("commander") && !remote)
-                    action(g,"申请面板",()->send("requestPanel",NONE,row.getLong("post")));
+                if (row.getBoolean("human") && row.getBoolean("live") && state.getBoolean("commander") && !remote) {
+                    if (type.equals("view") && !row.getBoolean("camera"))
+                        action(g,"申请镜头",()->send("request",NONE,row.getLong("post")));
+                    if ((type.equals("radio") || type.equals("nav")) && !row.getBoolean("panel"))
+                        action(g,"申请面板",()->send("requestPanel",NONE,row.getLong("post")));
+                }
             }
         }
     }
@@ -176,51 +235,78 @@ public final class CrewVehicleScreen extends Screen {
         g.fill(0,22,width,23,0xff29604e);
         g.drawString(font,"车辆管理   /   #"+state.getLong("ship"),10,8,MINT);
         String holder=state.getString("holder");
-        g.drawString(font,holder.isBlank()?"尚未认领":"车主  "+holder,listX,8,WHITE);
+        g.drawString(font,font.plainSubstrByWidth(holder.isBlank()?"尚未认领":"车主  "+holder,width-listX-34),listX,8,WHITE);
         button(g,width-29,4,20,"×",false,this::onClose);
         int tw=(width-listX-8)/tabs.length;
         for (int i=0;i<tabs.length;i++) { int t=i; button(g,listX+i*tw,29,tw-2,tabs[t],tab==t,()->tab(t)); }
         g.fill(left,top,left+w,top+h,0xff0b2022);
         for (int i=left;i<left+w;i+=18) g.fill(i,top,i+1,top+h,0xff102d2c);
         for (int i=top;i<top+h;i+=18) g.fill(left,i,left+w,i+1,0xff102d2c);
-        g.drawString(font,"结构预览  /  "+(xray?"内部":"外观"),left,31,DIM);
-        if (model!=null && model.mesh!=null && !model.mesh.isEmpty()) {
-            g.enableScissor(left,top,left+w,top+h);
-            try {
-                SchematicGui3dRenderer.render(g,model.mesh,left,top,w,h,angle,tilt,zoom);
+        String name=focusHull==0?"整车":hullNames.getOrDefault(focusHull,"主车");
+        if (hullNames.size()>1) button(g,left,26,Math.min(w,74),name+"  ›",true,this::changeHull);
+        else g.drawString(font,"主车预览",left,30,MINT);
+        g.enableScissor(left,top,left+w,top+h);
+        boolean visible=false;
+        try {
+            visible=model!=null && model.draw(g,focusHull,left,top,w,h,angle,tilt,zoom,partial);
+            if (visible) {
                 g.pose().pushPose();
-                g.pose().translate(0,0,650);
-                double best=64;
-                for (int i=0;i<items.size();i++) {
-                    var r=items.get(i);
-                    if (!r.contains("part") || !xray && i!=selected) continue;
-                    Vector3f point=model.marker(r.getLong("pos"),w,h,angle,tilt,zoom);
-                    if (point==null) continue;
-                    int a=left+Math.round(point.x),b=top+Math.round(point.y);
-                    int color=i==selected?AMBER:MINT;
-                    g.fill(a-3,b-3,a+4,b+4,0xeb051717); g.fill(a-2,b-2,a+3,b+3,color);
-                    if (i==selected) g.drawString(font,font.plainSubstrByWidth(title(r),Math.max(w-16,10)),left+6,top+6,color);
-                    double d=(x-a)*(x-a)+(y-b)*(y-b);
-                    if (d<best && x>=left && x<left+w && y>=top && y<top+h) { hover=i; best=d; }
-                }
-                g.pose().popPose();
-            } finally { g.disableScissor(); }
-        } else g.drawCenteredString(font,"等待车体加载",left+w/2,top+h/2,DIM);
+                try {
+                    g.pose().translate(0,0,650);
+                    double best=64;
+                    for (int i=0;i<items.size();i++) {
+                        var r=items.get(i);
+                        if (!r.contains("part") || !xray && i!=selected) continue;
+                        Vector3f point=model.marker(r.getLong("part"),r.getLong("pos"));
+                        if (point==null) continue;
+                        int a=Math.round(point.x),b=Math.round(point.y);
+                        int color=i==selected?AMBER:MINT;
+                        g.fill(a-3,b-3,a+4,b+4,0xeb051717); g.fill(a-2,b-2,a+3,b+3,color);
+                        if (i==selected) g.drawString(font,font.plainSubstrByWidth(title(r),Math.max(w-16,10)),left+6,top+6,color);
+                        double d=(x-a)*(x-a)+(y-b)*(y-b);
+                        if (d<best && x>=left && x<left+w && y>=top && y<top+h) { hover=i; best=d; }
+                    }
+                } finally { g.pose().popPose(); }
+            } else g.drawCenteredString(font,"等待结构加载",left+w/2,top+h/2,DIM);
+        } finally { g.disableScissor(); }
+        if (visible) {
+            int x0=left+(hullNames.size()>1?78:57);
+            String summary=(model.partial?"简览  ":"")+(model.moving>0?"活动 "+model.moving:"");
+            g.drawString(font,font.plainSubstrByWidth(summary,Math.max(0,left+w-x0)),x0,30,model.partial?AMBER:DIM);
+        }
         button(g,left,height-46,42,"透视",xray,()->xray=!xray);
         button(g,left+45,height-46,42,"复位",false,()->{angle=36;tilt=24;zoom=1;model=new CrewModel(state);});
         if (state.getUUID("vehicle").equals(NONE)) button(g,left,height-25,w,"认领本车",true,()->send("claim"));
         else if (state.getBoolean("invited")) button(g,left,height-25,w,"接受邀请",true,()->send("accept"));
         else g.drawString(font,font.plainSubstrByWidth(!assigning.equals(NONE)?"请选择调往的空座":state.getBoolean("ready")?"拖动旋转  ·  滚轮缩放":"在车组页编入 NPC",w),left,height-20,DIM);
         if (tab==4) {
-            String[] text={"短按切换上两个镜头","长按轮盘，居中松开取消","按住控制键调整小窗","松开后交还原乘员"};
+            String[] text={"短按切换最近两项","长按轮盘，居中松开取消","按住控制键调整小窗","松开后交还原乘员"};
             for (int i=0;i<text.length;i++) g.drawString(font,text[i],listX+3,55+i*14,WHITE);
         }
+        int rowTop=tab==2?67:49;
+        if (tab==2) {
+            int bw=width-listX-12;
+            String cap="已接入 "+integrated+" / "+componentTotal;
+            button(g,listX,48,bw,cap+(integratedOnly?"    显示全部":"    仅看接入"),integratedOnly,()->{
+                integratedOnly=!integratedOnly; offset=selected=0; update(); select(selected);
+            });
+        }
         for (int i=offset;i<Math.min(items.size(),offset+limit);i++) {
-            int k=i;
-            button(g,listX,49+(i-offset)*16,width-listX-12,title(items.get(i)),i==selected,()->selected=k);
+            int k=i, ry=rowTop+(i-offset)*16;
+            CompoundTag item=items.get(i);
+            int right=width-12;
+            if (tab==2) {
+                String badge=status(item);
+                right-=font.width(badge)+9;
+                int ink=item.getString("family").isEmpty()?DIM:!item.getBoolean("live")?AMBER:MINT;
+                g.fill(right+1,ry,width-12,ry+15,0xff0d2725);
+                g.drawString(font,badge,right+5,ry+4,ink);
+                if (x>=right && x<width-12 && y>=ry && y<ry+15) clicks.add(()->selected=k);
+            }
+            button(g,listX,ry,right-listX,title(item),i==selected,()->selected=k);
         }
         if (items.size()>limit) {
-            int sy=49+offset*limit*16/items.size();
+            int sy=rowTop+offset*limit*16/items.size();
             g.fill(width-9,sy,width-7,sy+Math.max(3,limit*limit*16/items.size()),MINT);
         }
         actions(g,items.isEmpty()?null:items.get(selected));
@@ -228,7 +314,7 @@ public final class CrewVehicleScreen extends Screen {
     @Override public boolean mouseClicked(double x,double y,int button) {
         if (button!=0) return false;
         if (!clicks.isEmpty()) { clicks.get(0).run(); clicks.clear(); return true; }
-        if (hover>=0) { selected=hover;offset=Mth.clamp(selected-limit/2,0,Math.max(0,items.size()-limit)); return true; }
+        if (hover>=0 && hover<items.size()) { select(hover); return true; }
         drag=x<listX; return drag;
     }
     @Override public boolean mouseReleased(double x,double y,int button) { drag=false;return true; }
@@ -237,7 +323,8 @@ public final class CrewVehicleScreen extends Screen {
         angle+=(float)dx;tilt=Mth.clamp(tilt+(float)dy,-89,89);return true;
     }
     @Override public boolean mouseScrolled(double x,double y,double delta) {
-        if (x<listX) zoom=Mth.clamp(zoom*(float)Math.pow(1.15,delta),.4f,3f);
+        if (x<listX && y>=24 && y<=43 && hullNames.size()>1) changeHull();
+        else if (x<listX) zoom=Mth.clamp(zoom*(float)Math.pow(1.15,delta),.4f,3f);
         else offset=Mth.clamp(offset-(int)Math.signum(delta),0,Math.max(0,items.size()-limit));
         return true;
     }
