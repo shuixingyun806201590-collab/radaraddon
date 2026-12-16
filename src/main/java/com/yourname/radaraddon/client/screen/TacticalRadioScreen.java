@@ -132,6 +132,7 @@ public class TacticalRadioScreen extends Screen {
 
     @Override
     public void removed() {
+        command.flushTap();
         WorldMapEngine.INSTANCE.mapOpen = false;
         super.removed();
     }

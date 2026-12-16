@@ -103,6 +103,14 @@ public final class SoldierRelay {
         return group < 0 && (present.size() < 2 || ready.isEmpty());
     }
 
+    /** Special action: still here, no stale handoff or readiness. */
+    public void interrupt(int member,long now){
+        if(!moving.containsKey(member) && !arrived.contains(member) && !ready.containsKey(member)
+                && !present.containsKey(member))return;
+        remove(member);
+        update(now);
+    }
+
     public void remove(int member) {
         present.remove(member);
         ready.remove(member);

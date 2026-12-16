@@ -25,6 +25,26 @@ public final class RegionSquads {
             && (selected.isEmpty() || selected.contains("F"+s.squad)) && s.distanceToSqr(near)<=48*48)
             .sorted(Comparator.comparingDouble(s->s.distanceToSqr(near))).limit(6).toList();
     }
+    /** Caller has already checked membership and radio access. No enemy or raw pressure data. */
+    public static void describe(ServerLevel l,Participant p,net.minecraft.nbt.CompoundTag row){
+        if(p.owner()==null || p.type()!=Participant.FOOT || !p.key().startsWith("F"))return;
+        SquadMind mind=null;
+        String reason="";
+        int affected=0;
+        for(var s:FriendGroup.of(l,p.owner())){
+            if(s.postGroup!=null || !s.isAlive() || s.squadData==null || !p.key().equals("F"+s.squad))continue;
+            mind=s.squadData.mind;
+            if(s.isPassenger())continue;
+            String why=s.motion.reason(l.getGameTime());
+            if(why.isBlank() || why.equals("行进") || why.equals("接令"))continue;
+            if(reason.isEmpty())reason=why;
+            if(why.equals(reason))affected++;
+        }
+        if(mind==null)return;
+        row.putString("profile",mind.profile.label);
+        row.putString("mood",mind.stress.mood().label);
+        if(affected>0)row.putString("activity",reason+" "+affected);
+    }
     public static List<FriendlySoldier> members(ServerLevel l,Participant p) {
         return FriendGroup.of(l,p.owner()).stream().filter(s->!s.idle && s.isAlive() && s.postGroup==null &&
             s.squadData!=null && s.autonomous() && !s.meetingTransport() && !s.squadData.skipPick(l.getGameTime()) &&
