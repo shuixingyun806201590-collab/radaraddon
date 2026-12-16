@@ -77,8 +77,9 @@ public final class WorldMapTile {
 
     private static int uploadsInWindow;
     public static void beginFrame(){uploadsInWindow=0;}
-    private static boolean uploadAllowed(){return uploadsInWindow++<2;}
+    static boolean uploadAllowed(){return uploadsInWindow++<2;}
 
+    @Nullable ResourceLocation residentTexture(){return texId;}
     @Nullable public ResourceLocation ensureGpu(){
         touch();if(gpuDirty&&!uploadAllowed())return texture==null?null:texId;
         if(texture==null){
