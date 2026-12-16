@@ -9,11 +9,38 @@ public final class LimbToolPose {
     private boolean ready, holding;
     private double[] last;
     private double lastScore;
+    private int stalled;
+    public boolean unreachable(){return stalled>=8;}
+    /** Final two channels are solved against this tick's moving parents, before collision sweep. */
+    public static void follow(int f,int[][] hinges,double[] rest,double[] goal,double[] current,double[] out,double speed){
+        if(goal==null || hinges.length==0 || out.length!=2*hinges.length)return;
+        int k=hinges.length-1;
+        double[][] points=new double[k+1][],pre=new double[k+1][];
+        double[] forward=LimbKinematics.forward(f),right=LimbKinematics.right(f);
+        double[] pivot=LimbKinematics.pivot(f,hinges[k]);
+        // A wide joint or an offset end block need not be centred on its pivot.
+        double rx=rest[0]-pivot[0],rz=rest[2]-pivot[2];
+        double off=rx*right[0]+rz*right[2],up=rest[1]-pivot[1];
+        double step=speed*.05;
+        LimbTentacleIK.forward(f,hinges,out,rest,points,pre);
+        double[] p=points[k];
+        double[] g=CraneRigMath.unrotate(pre[k],goal[0]-p[0],goal[1]-p[1],goal[2]-p[2]);
+        double a=g[0]*forward[0]+g[2]*forward[2],b=g[0]*right[0]+g[2]*right[2];
+        double length=Math.hypot(a,b);
+        double y=length<1e-6 ? out[2*k+1] : Math.toDegrees(Math.atan2(b,a)-Math.asin(LimbKinematics.clamp(off/length,-1,1)));
+        double horizontal=Math.sqrt(Math.max(0,length*length-off*off));
+        double pitch=Math.toDegrees(Math.atan2(g[1],horizontal)-Math.asin(LimbKinematics.clamp(up/Math.max(1e-6,Math.hypot(g[1],horizontal)),-1,1)));
+        out[2*k]=LimbKinematics.clamp(LimbKinematics.clamp(pitch,current[2*k]-step,current[2*k]+step),
+                LimbKinematics.pitchMin(hinges[k]),LimbKinematics.pitchMax(hinges[k]));
+        out[2*k+1]=yaw(LimbKinematics.clamp(y,current[2*k+1]-step,current[2*k+1]+step));
+    }
     private static final double[][] PROBES={{0,0,0},{0,-.54,0},{0,.48,0},{.46,0,0},{-.46,0,0},{0,0,.46},{0,0,-.46}};
 
-    // Bound angular lag independently of range. Hits always use the actual animated axis.
+    // Check lateral separation at the cursor as well as angle, so distant beams cannot drift several blocks.
     public static boolean aligned(double dot,double distance,boolean emitting) {
-        return distance>.05 && dot>=Math.cos(Math.toRadians(emitting?7:3.5));
+        double tolerance=emitting?.50:.30;
+        return distance>.05 && dot>=Math.cos(Math.toRadians(emitting?7:3.5))
+                && distance*distance*Math.max(0,1-dot*dot)<=tolerance*tolerance;
     }
 
     private static double yaw(double value) {
@@ -153,6 +180,15 @@ public final class LimbToolPose {
             if (pass==0 && !trapped && cost<.01) break;
         }
         if(result==null || best>=700) result=current.clone();
+        if(goal!=null && best<700){
+            double[] tip=LimbTentacleIK.forward(f,h,result,rest,null,null);
+            double dot=0,d2=0;
+            for(int i=0;i<3;i++){
+                double delta=goal[i]-tip[i];dot+=tip[i+3]*delta;d2+=delta*delta;
+            }
+            double dist=Math.sqrt(d2);
+            stalled=!aligned(dot/Math.max(.0001,dist),dist,true)?Math.min(8,stalled+1):0;
+        }else stalled=0;
         choice=selected;
         last=result.clone();
         lastScore=best;

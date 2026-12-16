@@ -30,6 +30,8 @@ public final class LimbLance {
     private boolean previewOnly;
     private boolean starved, manualActive, paused, obstructed, rotating, routeBlocked;
     private long checkAt;
+    private boolean unreachable;
+    public void unreachable(boolean value){unreachable=value;}
     private int traceStatus=-1;
     private final LimbBeamCycle cycle=new LimbBeamCycle();
     private long nextNote;
@@ -46,6 +48,7 @@ public final class LimbLance {
         run=null;
         input.reset();
         cycle.reset();
+        unreachable=false;
         preview=null;
         previewOnly=false;
         previewEnd=autoEnd=checkAt=0;
@@ -56,7 +59,7 @@ public final class LimbLance {
         if (run==null) return 24;
         if (paused) return 28;
         if (obstructed || routeBlocked) return 27;
-        if (rotating) return 26;
+        if (rotating) return unreachable?29:26;
         if (starved) return 23;
         return switch(run.core.phase()) {
             case CHARGING -> 21;

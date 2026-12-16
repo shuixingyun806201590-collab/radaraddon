@@ -4,3 +4,7 @@
 见[测试卡](../../docs/ai/tasks/2026-12-16-limb-studio.md)。
 
 整合包 options.txt 的 G 同时绑定 Curios、ControlCraft 等，原先 GLFW 硬读绕过了游戏改键。新入口在 LimbStationClientSetup 注册 KeyMapping，HUD 跟随映射。实际按键优先级待实机复核。控件复用 RadarWorkstationUi 和 RadarGuiTheme。预览中先用 double 做船坞坐标减法，再给 PoseStack，腿段和实际运行共用 LimbKinematics.solve。复制要保留目标安装位，默认保留原迈步顺序。GTP2 在每条腿的原参数后增加外展与步幅，GTP1 缺项分别为 0 和 1。
+
+## 轮廓编辑和姿态同步
+原先对默认步态加偏移，落脚解算可能抵消膝盖弯向。GTP3 使用关节数量高位标记逐腿的绝对参考姿态，保留旧偏移读写。拖动时只解被抓节点前面的链条，保持真实段长。行走时用参考姿态初始化阻尼最小二乘，按落点、地形和机械限位校正。LegShapeTest 按第二关节角度正负统计，三节反折从 44/80 到 80/80，不能代替实机验证。
+原先客户端按计划角独立平滑，又按渲染姿态重建光束，可能与服务器碰撞后姿态不一致。现在服务端先处理运动和碰撞，再同步结果。模拟测试不含网络延迟、渲染插值或真实 VS 变换。

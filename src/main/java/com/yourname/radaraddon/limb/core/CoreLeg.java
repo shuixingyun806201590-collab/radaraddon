@@ -71,18 +71,20 @@ public final class CoreLeg {
 	 */
 	public CorePose solve(double[] t) { return solve(t,null); }
 
-    public CorePose solve(double[] t, double[] bias) {
+    public CorePose solve(double[] t, double[] bias) { return solve(t,bias,false); }
+
+    public CorePose solve(double[] t,double[] bias,boolean shaped) {
 		double dx = t[0] - hip[0], dy = t[1] - hip[1], dz = t[2] - hip[2];
 		double df = dx * fwd[0] + dz * fwd[2], ds = dx * right[0] + dz * right[2];
 		double yaw = Math.toDegrees(Math.atan2(ds, df));
 		double yc = Math.max(-yawMax, Math.min(yawMax, yaw));
 		double a = Math.toRadians(yc), ca = Math.cos(a), sa = Math.sin(a);
 		double x = df * ca + ds * sa;
-		double[] q = leg.joints(x, dy, 1.0);
+		double[] q = shaped ? bias.clone() : leg.joints(x, dy, 1.0);
 		double[][] plane;
         if (links.count()>3 || bias!=null) {
             q=java.util.Arrays.copyOf(q,links.count());
-            plane=links.fit(q,bias,x,dy);
+            plane=shaped?links.fitShape(q,x,dy):links.fit(q,bias,x,dy);
         } else plane=chain(q);
 		double[] end = plane[plane.length - 1];
 		double[] px = {fwd[0] * ca + right[0] * sa, 0.0, fwd[2] * ca + right[2] * sa};

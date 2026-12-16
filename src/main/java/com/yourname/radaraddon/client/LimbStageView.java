@@ -8,7 +8,29 @@ import net.minecraft.client.gui.GuiGraphics;
 final class LimbStageView {
     double az=.57, pitch=.48, zoom=1;
     double scale;
-    boolean solo,models=true;
+    boolean solo,models=true,sketch;
+    int point=-1;
+    double[] cursor(CoreLeg l,double mx,double my){
+        var hip=state.toWorld(l.hip);
+        return new double[]{(mx-x(hip))/scale,(y(hip)-my)/scale};
+    }
+    void thumbnail(GuiGraphics g,CorePose pose,CoreLeg l,int left,int top,int w,int h){
+        int px=left+3,py=top+h/4;
+        double unit=Math.min(w-5,h*.72)/l.length;
+        for(int i=1;i<pose.points.length;i++){
+            var b=pose.points[i];
+            double outward=(b[0]-l.hip[0])*l.fwd[0]+(b[2]-l.hip[2])*l.fwd[2];
+            int bx=left+3+(int)Math.round(unit*outward);
+            int by=top+h/4-(int)Math.round(unit*(b[1]-l.hip[1]));
+            g.pose().pushPose();
+            g.pose().translate(px,py,0);
+            g.pose().mulPose(Axis.ZP.rotation((float)Math.atan2(by-py,bx-px)));
+            g.fill(0,0,(int)Math.ceil(Math.hypot(bx-px,by-py)),1,0xffb8e8c0);
+            g.pose().popPose();
+            g.fill(px-1,py-1,px+2,py+2,0xff3cff6a);
+            px=bx;py=by;
+        }
+    }
     LimbStudioModel model;
     private double[] focus;
     void home(CoreLeg leg){
@@ -67,6 +89,10 @@ final class LimbStageView {
             CoreLeg l=plan.legs[selected];
             double[] mid=l.neutral();
             for(int k=0;k<3;k++)mid[k]=(mid[k]+l.hip[k])*.5;
+            if(sketch){
+                az=Math.atan2(-l.fwd[2],l.fwd[0]); pitch=0;
+                mid=new double[]{l.hip[0]+.34*l.length*l.fwd[0],l.hip[1]-.33*l.length,l.hip[2]+.34*l.length*l.fwd[2]};
+            }
             focus=state.toWorld(mid);
             cy=(top+bottom)/2;
             scale=zoom*Math.min(right-left,bottom-top)/(1.4*l.length);
@@ -87,13 +113,13 @@ final class LimbStageView {
             var leg=plan.legs[selected];
             var at=state.toWorld(leg.hip);
             g.fill(x(at),top,x(at)+1,bottom,0xff14351e);
-            int floor=y(state.toWorld(plan.home(selected)));
+            int floor=y(state.toWorld(sketch && plan.poses[selected]!=null?plan.poses[selected].foot:plan.home(selected)));
             g.fill(left,floor,right,floor+1,0xff265935);
         }
         if(models && model!=null)model.draw(g,sim,solo?selected:-1,cx,cy,scale,az,pitch,focus);
         g.pose().pushPose();
         g.pose().translate(0,0,460);
-        hitLeg=hitJoint=-1;
+        hitLeg=hitJoint=point=-1;
         int best=82;
         for(int i=0;i<plan.n;i++){
             if(solo && i!=selected)continue;
@@ -114,22 +140,26 @@ final class LimbStageView {
                 int size=on?4:i==selected?3:2;
                 g.fill(px-size,py-size,px+size,py+size,on?0xffffc85c:i==selected?0xffb8e8c0:0xff689178);
                 int d=(px-mx)*(px-mx)+(py-my)*(py-my);
-                if(d<best){best=d;hitLeg=i;hitJoint=j;}
+                if(sketch && j>0){
+                    g.renderOutline(px-5,py-5,11,11,0xff3cff6a);
+                    g.drawString(net.minecraft.client.Minecraft.getInstance().font,""+j,px+7,py-4,0xffb8e8c0,false);
+                }
+                if(d<best && (!sketch || j>0)){best=d;hitLeg=i;hitJoint=j;point=j;}
                 int sx=x(b)-px,sy=y(b)-py;
                 double t=((mx-px)*sx+(my-py)*sy)/(double)Math.max(1,sx*sx+sy*sy);
                 if(t>.15 && t<.85){
                     int distance=(int)(Math.pow(mx-px-sx*t,2)+Math.pow(my-py-sy*t,2))+20;
-                    if(distance<best){best=distance;hitLeg=i;hitJoint=j;}
+                    if(distance<best){best=distance;hitLeg=i;hitJoint=j;point=j+1;}
                 }
                 a=b;
             }
             int c=pose.miss>.25?0xfffa7b61:plan.mode[i]==CoreTargets.FOOT_PLANTED?0xff55d4ff:0xffedc566;
             int fd=(x(a)-mx)*(x(a)-mx)+(y(a)-my)*(y(a)-my);
-            if(fd<best+12){best=fd-12;hitLeg=i;hitJoint=-1;}
+            if(fd<best+12){best=fd-12;hitLeg=i;hitJoint=-1;point=pose.pitch.length;}
             g.fill(x(a)-5,y(a)-3,x(a)+5,y(a)+3,c);
             if(!solo || i==selected){
                 g.renderOutline(x(a)-7,y(a)-5,14,10,0xff3cff6a);
-                g.drawString(net.minecraft.client.Minecraft.getInstance().font,""+(i+1),x(a)+9,y(a)-4,0xff3cff6a);
+                g.drawString(net.minecraft.client.Minecraft.getInstance().font,sketch?"脚":""+(i+1),x(a)+9,y(a)-4,0xff3cff6a);
             }
         }
         g.pose().popPose();
