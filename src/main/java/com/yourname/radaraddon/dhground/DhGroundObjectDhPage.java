@@ -48,6 +48,32 @@ final class DhGroundObjectDhPage {
 
     boolean supports(Object cache) { return cacheClass.isInstance(cache); }
 
+    DhGroundObjectRoof roof(DhGroundObjectDhContext ctx, Object cache, long page) throws ReflectiveOperationException {
+        int x = DhGroundObjectChunk.x(page), z = DhGroundObjectChunk.z(page);
+        long id = (long) encode.invoke(null, (byte)6, x, z);
+        probe.invoke(ctx.repository(), ctx.wrapper(), x << 6, z << 6, cache);
+        Object source = get.invoke(cache, id);
+        if (source == null || (long)pos.invoke(source) != id) return null;
+        Object names = mapping.get(source);
+        var roof = new DhGroundObjectRoof(page, ctx.minY());
+        var materials = new it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap();
+        DhGroundObjectRoof.Palette palette = k -> ctx.access().blockState(state.invoke(names, k));
+        for (int cell = 0; cell < 16; cell++) {
+            if (Thread.currentThread().isInterrupted()) return null;
+            boolean valid = true;
+            for (int i = 0; i < 256; i++) {
+                int u = (cell >> 2) * 16 + (i >> 4), v = (cell & 3) * 16 + (i & 15);
+                var data = (LongArrayList)column.invoke(source, u, v);
+                if (!roof.column(u * 64 + v, data, ctx.maxY(), palette, materials)) {
+                    valid = false;
+                    break;
+                }
+            }
+            if (valid) roof.mask |= 1 << cell;
+        }
+        return roof.mask == 0 ? null : roof;
+    }
+
     void read(DhGroundObjectDhContext ctx, Object cache, List<Long> keys, long revision,
               List<DhGroundObjectChunk> complete) throws ReflectiveOperationException {
         int x = DhGroundObjectChunk.x(keys.get(0)), z = DhGroundObjectChunk.z(keys.get(0));

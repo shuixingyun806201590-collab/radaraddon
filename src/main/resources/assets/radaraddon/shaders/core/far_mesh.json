@@ -39,6 +39,12 @@
   ],
   "uniforms": [
     {
+      "name": "FarPreviewMask",
+      "type": "int",
+      "count": 1,
+      "values": [0]
+    },
+    {
       "name": "FarObject",
       "type": "float",
       "count": 1,

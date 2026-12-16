@@ -36,6 +36,7 @@ import org.joml.Matrix4f;
 public final class DhGroundObjectClient {
     static final int MAX_CHUNKS = 4096, MAX_GROUPS = 192;
     static final long MAX_CPU_BYTES = 64L << 20, MAX_GPU_BYTES = 32L << 20;
+    private static DhGroundObjectPageCache baked = new DhGroundObjectPageCache();
     private static final Object GATE = new Object();
     // Mix both halves of packed X/Z keys, retaining insertion order for deterministic eviction.
     private static final Long2ObjectLinkedOpenHashMap<DhGroundObjectChunk> CACHE = new Long2ObjectLinkedOpenHashMap<>();
@@ -146,13 +147,16 @@ public final class DhGroundObjectClient {
 
     private static String sampleAhead(boolean report) {
         if (!FLIGHT.moving() || !hasPriorityCoverage()) return " ahead=off";
-        int detail = 0, coarse = 0, total = 0, cached = 0;
+        int detail = 0, coarse = 0, total = 0, cached = 0, roofs = 0;
         for (int ahead = 128; ahead <= Math.min(1024, DhGroundConfig.meshObjectsRadius()); ahead += 64) {
             for (int side = -64; side <= 64; side += 64) {
                 long key = FLIGHT.sampleChunk(ahead, side);
                 int cx = DhGroundObjectChunk.x(key), cz = DhGroundObjectChunk.z(key);
                 int owner = priorityAtlas.owners(cx, cz);
-                if ((owner & 4) != 0 || ownsColumn(cx, cz)) detail++;
+                if ((owner & 4) != 0 || ownsColumn(cx, cz)) {
+                    detail++;
+                    if (report && (owner & 4) != 0 && !ownsColumn(cx, cz) && DhGroundObjectRoofs.shown(cx, cz)) roofs++;
+                }
                 else if ((owner & 8) != 0) coarse++;
                 else if (CACHE.containsKey(key) || DhGroundObjectCoarse.contains(cx, cz)) cached++;
                 total++;
@@ -163,7 +167,7 @@ public final class DhGroundObjectClient {
             worstMissing = missing; worstCached = cached; worstTotal = total;
         }
         if (!report) return "";
-        return " ahead=" + detail + "+" + coarse + "/" + total;
+        return " ahead=" + detail + "+" + coarse + "/" + total + " aheadRoof=" + roofs;
     }
 
     private static void airTick(boolean on, Vec3 position) {
@@ -314,7 +318,7 @@ public final class DhGroundObjectClient {
             }
         }
         if (!on) {
-            if (!CACHE.isEmpty() || !LIVE.isEmpty() || DhGroundObjectCoarse.hasData() || ready != null || staging != null || busy) {
+            if (!CACHE.isEmpty() || !LIVE.isEmpty() || DhGroundObjectDhSource.hasData() || DhGroundObjectCoarse.hasData() || ready != null || staging != null || busy) {
                 clearData(); subscription++;
             }
             return;
@@ -541,10 +545,14 @@ public final class DhGroundObjectClient {
                     thread.setDaemon(true); thread.setPriority(Thread.NORM_PRIORITY - 1); return thread;
                 });
         FIRST.begin(nearest, job.version, !LIVE.containsKey(nearest));
+        boolean compact = DhGroundObjectQuadGpu.available();
+        var pages = baked;
         busy = true;
         try {
             worker.execute(() -> {
-                try { job.built = DhGroundObjectMeshBuild.build(job.generation, job.group, job.version, job.chunks,
+                try { job.built = compact
+                        ? DhGroundObjectQuads.build(job, () -> generation != job.generation, pages)
+                        : DhGroundObjectMeshBuild.build(job.generation, job.group, job.version, job.chunks,
                         () -> generation != job.generation, job.materials, job.sources); }
                 catch (RuntimeException failure) { job.failure = failure; }
                 synchronized (GATE) {
@@ -584,12 +592,14 @@ public final class DhGroundObjectClient {
     static boolean uploadStep() {
         if (!enabled(Minecraft.getInstance())) return false;
         // Each caller still consumes only one of FarMesh's four global slots, irrespective of detail layer.
-        for (int tries = 0; tries < 3; tries++) {
-            int lane = uploadLane++ % 3;
+        for (int tries = 0; tries < 4; tries++) {
+            int lane = uploadLane++ & 3;
             if (lane == 0) { if (uploadFineStep()) return true; continue; }
             long started = System.nanoTime();
             try {
-                if (lane == 1 ? DhGroundObjectCoarse.uploadStep() : DhGroundObjectShadows.uploadStep()) return true;
+                if (lane == 3) {
+                    if (DhGroundObjectRoofs.upload()) return true;
+                } else if (lane == 1 ? DhGroundObjectCoarse.uploadStep() : DhGroundObjectShadows.uploadStep()) return true;
             } finally { DhGroundFrameClock.sub(DhGroundFrameClock.UPLOAD, System.nanoTime() - started); }
         }
         return false;
@@ -617,43 +627,58 @@ public final class DhGroundObjectClient {
             if (!current(upload.built.generation, upload.built.group, upload.built.version)) { abortStaging(); cancelled++; return true; }
             if (upload.next < upload.built.parts.size()) {
                 DhGroundObjectBufferPart part = upload.built.parts.get(upload.next);
-                VertexBuffer buffer = null;
-                boolean entered = false, succeeded = false;
-                try {
-                    FarObjectUploadErrors.before("fine");
-                    buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
-                    buffer.bind();
-                    entered = true;
-                    buffer.upload(part.rendered);
-                    succeeded = true;
-                    part.rendered = null; // Successful vanilla upload consumes this CPU result.
-                    DhGroundObjectMeshBuild.recycle(part.builder);
-                    int error = org.lwjgl.opengl.GL11.glGetError();
-                    if (error != org.lwjgl.opengl.GL11.GL_NO_ERROR) {
-                        // A consumed buffer cannot be retried. Isolate a rejected group until its
-                        // content changes. Consecutive driver failures still trip the global guard.
-                        if (error == org.lwjgl.opengl.GL11.GL_INVALID_OPERATION && ++invalidUploads < 3)
-                            DIRTY.remove(upload.built.group);
-                        else uploadBlocked = true;
-                        throw new IllegalStateException("Object buffer upload GL error " + error + " group=" + upload.built.group
-                                + " blocked=" + uploadBlocked);
+                if (part.packed != null) {
+                    try {
+                        FarObjectUploadErrors.before("quads");
+                        var packed = DhGroundObjectQuadGpu.upload(part.packed);
+                        upload.parts.add(new DhGroundObjectGpuPart(null, part.bounds, part.water, part.bytes, packed));
+                        upload.uploadedBytes += part.bytes;
+                        upload.next++;
+                        DhGroundFrameClock.uploaded(part.bytes);
+                    } catch (RuntimeException failure) {
+                        DhGroundObjectQuadGpu.disable(failure);
+                        abortStaging(); // DIRTY remains set, rebuild on the legacy path.
+                        return true;
                     }
-                    invalidUploads = 0;
-                    upload.parts.add(new DhGroundObjectGpuPart(buffer, part.bounds, part.water, part.bytes));
-                    upload.uploadedBytes += part.bytes;
-                    upload.next++;
-                    DhGroundFrameClock.uploaded(part.bytes);
-                } catch (RuntimeException failure) {
-                    if (buffer != null) close(buffer);
-                    if (entered && !succeeded) {
-                        // A modded throwing upload may already have consumed it. Never double-release/reuse that builder.
-                        part.rendered = null;
-                        uploadBlocked = true;
-                    }
-                    abortStaging();
-                    if (++failed == 1) RadarAddonMod.LOGGER.warn("[DhGround] Object upload failed; retaining old coverage and geometry", failure);
-                    return true;
-                } finally { VertexBuffer.unbind(); }
+                } else {
+                    VertexBuffer buffer = null;
+                    boolean entered = false, succeeded = false;
+                    try {
+                        FarObjectUploadErrors.before("fine");
+                        buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+                        buffer.bind();
+                        entered = true;
+                        buffer.upload(part.rendered);
+                        succeeded = true;
+                        part.rendered = null; // Successful vanilla upload consumes this CPU result.
+                        DhGroundObjectMeshBuild.recycle(part.builder);
+                        int error = org.lwjgl.opengl.GL11.glGetError();
+                        if (error != org.lwjgl.opengl.GL11.GL_NO_ERROR) {
+                            // A consumed buffer cannot be retried. Isolate a rejected group until its
+                            // content changes. Consecutive driver failures still trip the global guard.
+                            if (error == org.lwjgl.opengl.GL11.GL_INVALID_OPERATION && ++invalidUploads < 3)
+                                DIRTY.remove(upload.built.group);
+                            else uploadBlocked = true;
+                            throw new IllegalStateException("Object buffer upload GL error " + error + " group=" + upload.built.group
+                                    + " blocked=" + uploadBlocked);
+                        }
+                        invalidUploads = 0;
+                        upload.parts.add(new DhGroundObjectGpuPart(buffer, part.bounds, part.water, part.bytes));
+                        upload.uploadedBytes += part.bytes;
+                        upload.next++;
+                        DhGroundFrameClock.uploaded(part.bytes);
+                    } catch (RuntimeException failure) {
+                        if (buffer != null) close(buffer);
+                        if (entered && !succeeded) {
+                            // A modded throwing upload may already have consumed it. Never double-release/reuse that builder.
+                            part.rendered = null;
+                            uploadBlocked = true;
+                        }
+                        abortStaging();
+                        if (++failed == 1) RadarAddonMod.LOGGER.warn("[DhGround] Object upload failed; retaining old coverage and geometry", failure);
+                        return true;
+                    } finally { VertexBuffer.unbind(); }
+                }
             }
             if (upload.next == upload.built.parts.size()) {
                 if (!canRetire(LIVE.get(upload.built.group), upload.built)) {
@@ -726,14 +751,15 @@ public final class DhGroundObjectClient {
         DhGroundObjectUpload abandoned = staging;
         staging = null;
         if (abandoned == null) return;
-        for (DhGroundObjectGpuPart part : abandoned.parts) close(part.buffer());
+        for (DhGroundObjectGpuPart part : abandoned.parts) close(part);
         abandoned.built.release();
         DhGroundObjectCoarse.releaseFine(abandoned.built.chunks);
     }
 
     /** Same prepared set is used by the ownership atlas and the subsequent object draw. */
-    static int prepareCoverage(Vec3 cam) {
-        DRAW.clear(); DhGroundObjectCoarse.clearPrepared(); coverageCount = 0;
+    static int prepareCoverage(Vec3 cam) { return prepareCoverage(cam, DhGroundDhCoverageAtlas.MAX_RECTANGLES); }
+    static int prepareCoverage(Vec3 cam, int capacity) {
+        DRAW.clear(); DhGroundObjectCoarse.clearPrepared(); DhGroundObjectRoofs.clearPrepared(); coverageCount = 0;
         Minecraft mc = Minecraft.getInstance();
         if (!enabled(mc) || mc.level != world || currentConnection(mc) != connection) return 0;
         int reach = DhGroundConfig.meshObjectsRadius();
@@ -741,7 +767,9 @@ public final class DhGroundObjectClient {
             if (!nearGroup(shown.group, cam, reach)) continue;
             DRAW.add(shown); coverageCount += shown.chunks.length;
         }
-        return coverageCount + DhGroundObjectCoarse.prepareCoverage(cam);
+        int coarse = DhGroundObjectCoarse.prepareCoverage(cam);
+        coverageCount += DhGroundObjectRoofs.prepare(cam, reach, LIVE, capacity - coverageCount - coarse);
+        return coverageCount + coarse;
     }
 
     static int fineCoverageCount() { return coverageCount; }
@@ -752,6 +780,7 @@ public final class DhGroundObjectClient {
             target[offset++] = DhGroundObjectChunk.z(key) * 16;
             target[offset++] = 16;
         }
+        offset = DhGroundObjectRoofs.copy(target, offset);
         DhGroundObjectCoarse.copyCoverage(target, offset);
     }
 
@@ -769,14 +798,21 @@ public final class DhGroundObjectClient {
                 FRUSTUM.set(CLIP.set(projection).mul(mv), false);
                 shader.safeGetUniform("FarOrigin").set(x, (float) -cam.y, z);
                 for (DhGroundObjectGpuPart part : shown.parts) {
-                    if (compositePass && part.water() != waterPass) continue;
+                    if (compositePass && (part.packed() != null
+                            ? !(waterPass ? part.packed().water : part.packed().solid) : part.water() != waterPass)) continue;
                     if (!afterPack && part.bounds() != null && !part.bounds().visible(FRUSTUM, x, z, curve, curveFrom)) continue;
+                    if (part.packed() != null) {
+                        part.packed().draw(mv, projection, shader, afterPack);
+                        calls++;
+                        continue;
+                    }
                     part.buffer().bind();
                     if (afterPack) DhGroundMeshAfterPack.draw(part.buffer(), mv, projection, shader);
                     else part.buffer().drawWithShader(mv, projection, shader);
                     calls++;
                 }
             }
+            calls += DhGroundObjectRoofs.draw(shader, view, projection, cam, afterPack, waterPass, compositePass, curve, curveFrom);
             calls += DhGroundObjectCoarse.draw(shader, view, projection, cam, afterPack, waterPass, compositePass, curve, curveFrom);
         } finally {
             shader.safeGetUniform("FarObjectLod").set(0f);
@@ -788,10 +824,18 @@ public final class DhGroundObjectClient {
     }
 
     static DhGroundObjectChunk cachedSnapshot(int x, int z) { return CACHE.get(DhGroundObjectChunk.key(x, z)); }
+    static boolean fullyDetailed(long key) {
+        var live = LIVE.get(key);
+        return live != null && live.chunks.length == 16;
+    }
     static boolean hasFineInPage(long page) {
         for (long key : LIVE.keySet()) if (Math.floorDiv(DhGroundObjectChunk.x(key), 4) == DhGroundObjectChunk.x(page)
                 && Math.floorDiv(DhGroundObjectChunk.z(key), 4) == DhGroundObjectChunk.z(page)) return true;
         return false;
+    }
+    private static void close(DhGroundObjectGpuPart part) {
+        if (part.packed() != null) part.packed().close();
+        else close(part.buffer());
     }
     private static void close(VertexBuffer buffer) {
         try { buffer.close(); }
@@ -802,7 +846,7 @@ public final class DhGroundObjectClient {
     private static void retire(DhGroundObjectLive shown) {
         DhGroundObjectCoarse.releaseFine(shown.chunks);
         gpuBytes -= shown.bytes;
-        for (DhGroundObjectGpuPart part : shown.parts) close(part.buffer());
+        for (DhGroundObjectGpuPart part : shown.parts) close(part);
     }
 
     private static void clearData() {
@@ -823,6 +867,8 @@ public final class DhGroundObjectClient {
         abortStaging();
         for (DhGroundObjectLive shown : LIVE.values()) retire(shown);
         DhGroundObjectDhSource.clear(); DhGroundObjectCoarse.clear(); DhGroundObjectShadows.clear(); DhGroundObjectMaterials.reset();
+        baked = new DhGroundObjectPageCache();
+        DhGroundObjectQuadGpu.reset();
         FIRST.clear();
         CACHE.clear(); AUTHORITATIVE.clear(); FINE_REJECTED.clear(); VERSIONS.clear(); DIRTY.clear(); WAITING_ROOM.clear(); HIDDEN_MISSING.clear(); LIVE.clear(); DRAW.clear();
         cpuBytes = gpuBytes = 0; coverageCount = 0; uploadLane = invalidUploads = 0; uploadBlocked = false;
@@ -852,7 +898,7 @@ public final class DhGroundObjectClient {
                 + " failed " + failed + " cancelled " + cancelled + " draws " + drawn
                 + " pending " + DIRTY.size() + " waiting for residency " + WAITING_ROOM.size()
                 + (uploadBlocked ? " upload quarantined until reset" : "")
-                + "; " + DhGroundObjectCoarse.status() + "; " + DhGroundObjectMaterials.status()
+                + baked.status() + "; " + DhGroundObjectCoarse.status() + "; " + DhGroundObjectMaterials.status()
                 + "; " + DhGroundObjectShadows.status() + "; " + DhGroundObjectDhSource.status() + DhGroundObjectAirBridge.status();
     }
 }
