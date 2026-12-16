@@ -769,7 +769,8 @@ public final class CityPlanner {
             // CITY-35: a town grows out along its road first (ribbon building; the bays between fill last): the main street's two
             // ends are crests, AXIS_REACH blocks either side of it at the edge
             double half = AXIS_REACH / (double) p.radius;
-            for (double end : new double[]{axis, axis + Math.PI}) {
+            for (int side = 0; side < 2; side++) {
+                double end = side == 0 ? axis : axis + Math.PI;
                 double d = Math.abs(Math.IEEEremainder(a - end, 2 * Math.PI));
                 if (d < half) w = Math.max(w, 1 - 2 * (d / half) * (d / half));
             }
