@@ -1,0 +1,105 @@
+package com.yourname.radaraddon.dhground;
+
+import java.lang.management.ManagementFactory;
+
+/** Single client writer, optional work only. The integrated server and DH workers
+ * read published state without querying the OS, taking locks or loading a client class. */
+public final class DhGroundMemoryGuard {
+    private static final long SECOND = 1_000_000_000L;
+    private static final boolean WINDOWS = System.getProperty("os.name", "").startsWith("Windows");
+    private static final Policy policy = new Policy();
+    private static volatile int level;
+    private static long sampled;
+    private static long nextSample, slowUntil, nextReport;
+    private static boolean unavailable;
+    private static com.sun.management.OperatingSystemMXBean os;
+    private static long physical = -1, commit = -1, heap, max;
+
+    private DhGroundMemoryGuard() {}
+
+    static final class Policy {
+        private int state;
+        private long safeSince;
+        private int good;
+
+        int update(long now, long phys, long available, long used, long ceiling) {
+            int demand = low(phys, 1024) || low(available, 2048) ? 2
+                    : low(phys, 2048) || low(available, 5120)
+                    || (ceiling > 0 && used >= ceiling * .93) ? 1 : 0;
+            if (demand >= state || low(phys, state == 2 ? 1536 : 2560)
+                    || low(available, state == 2 ? 3072 : 6144)) {
+                state = Math.max(demand, state);
+                good = 0;
+            } else {
+                if (good++ == 0) safeSince = now;
+                // A long stall is not evidence of recovery. Require several real samples.
+                if (good >= 5 && now - safeSince >= 3 * SECOND) { state--; good = 0; }
+            }
+            return state;
+        }
+
+        private static boolean low(long measured, long threshold) { return measured >= 0 && measured <= threshold; }
+        void reset() { state = good = 0; }
+    }
+
+    /** No allocation on ordinary frame/tick checks. Log transitions and a slow heartbeat under stress. */
+    public static boolean tick(long now, long last, long median) {
+        if (last >= 150_000_000L || median >= 75_000_000L) slowUntil = now + 2 * SECOND;
+        if (sampled != 0 && now - nextSample < 0) return false;
+        nextSample = now + SECOND / 2;
+        Runtime runtime = Runtime.getRuntime();
+        heap = (runtime.totalMemory() - runtime.freeMemory()) >> 20;
+        max = runtime.maxMemory() >> 20;
+        if (!unavailable) {
+            try {
+                if (os == null) os = (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
+                physical = os.getFreeMemorySize() >> 20;
+                // On the target Windows JDK this reports available commit, independently
+                // checked against GlobalMemoryStatusEx. A swapless Linux host is not an alarm.
+                commit = WINDOWS ? os.getFreeSwapSpaceSize() >> 20 : -1;
+            } catch (RuntimeException | LinkageError unsupported) {
+                unavailable = true;
+                physical = commit = -1;
+            }
+        }
+        return publish(now, physical, commit, heap, max);
+    }
+
+    static boolean publish(long now, long freeRam, long freeCommit, long used, long ceiling) {
+        int old = level;
+        level = policy.update(now, freeRam, freeCommit, used, ceiling);
+        boolean first = sampled == 0;
+        sampled = now;
+        if (first || old != level || (level != 0 && now - nextReport >= 0)) {
+            nextReport = now + 10 * SECOND;
+            return true;
+        }
+        return false;
+    }
+
+    public static int pressure() { return level; }
+    public static boolean critical() { return level == 2; }
+    public static boolean slow(long now) { return slowUntil != 0 && now - slowUntil < 0; }
+
+    public static int previewQuota(int pressure, boolean slow, boolean limited) {
+        return pressure != 0 || slow ? 0 : limited ? 1 : 4;
+    }
+
+    public static long readSpacing(int pressure, boolean slow, boolean limited) {
+        if (pressure == 2) return Long.MAX_VALUE;
+        if (slow) return 500_000_000L;
+        if (pressure == 1) return 250_000_000L;
+        return limited ? 80_000_000L : 0L;
+    }
+
+    public static String status() {
+        return "level=" + level + " freeRamMiB=" + physical + " commitLeftMiB=" + commit
+                + " heapMiB=" + heap + "/" + max + " slow=" + slow(System.nanoTime());
+    }
+
+    public static void clear() {
+        level = 0;
+        sampled = slowUntil = nextSample = nextReport = 0;
+        policy.reset();
+    }
+}
