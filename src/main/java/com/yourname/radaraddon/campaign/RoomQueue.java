@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.campaign;
 
+import com.yourname.radaraddon.campaign.soldier.HouseRooms;
 import java.util.*;
 
 /** Per entrance, shared by all squads. Cell coordinates survive floor rescans. */
@@ -9,6 +10,7 @@ final class RoomQueue {
     private final LinkedHashSet<UUID> arriving=new LinkedHashSet<>(),leaving=new LinkedHashSet<>();
     private UUID owner;
     private long started;
+    void touch(UUID id,long now){touched.put(id,now);}
     void refresh(List<int[]> valid){
         cells.values().removeIf(p->valid.stream().noneMatch(v->Arrays.equals(v,p)));
     }
@@ -21,6 +23,17 @@ final class RoomQueue {
             }
         }
         return cells.get(id);
+    }
+    int[] offerWindow(UUID id,HouseRooms map){
+        var current=map.get(cell(id));
+        for(int[] p:map.posts()){
+            if(map.get(p).window()<0 || current.window()>=0 && p[1]<=current.y())break;
+            if(cells.values().stream().noneMatch(v->Arrays.equals(v,p))){
+                cells.put(id,p);
+                return p;
+            }
+        }
+        return cell(id);
     }
     void passed(UUID id){
         if(id.equals(owner))owner=null;

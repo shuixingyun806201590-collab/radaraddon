@@ -7,7 +7,7 @@
 ## 当前任务与范围
 - 海猴 Codex [V55](docs/ai/tasks/2026-12-16-atlas55.md) [V56](docs/ai/tasks/2026-12-16-wonders56.md) → [中世纪奇观](docs/ai/tasks/2026-12-16-wonders58.md) [岩门B](docs/ai/tasks/2026-12-17-erosion59.md) integrate-city54-20261216@46366f985157 已推登记通知。integrate-erosion59-haihou-20261217 本地合入 de8966bfc4a5，含 99d0e349c47e、b510ff055735，待构建。
 - Codex / 海猴玩家视区水平 50 m/s，guard-50 / perf/player-guard-50-20261217@2878c6855a0b。自动仅默认配置生效，playerViewProtectionSpeed=0 退回旧逻辑。测速、视区、恢复回归通过，实飞待验；本机组包保留 a8975b02fc0c，不纳入区块引擎候选或待确认城市。
-- Codex [步兵服装与动作](docs/ai/tasks/2026-12-16-soldier-wardrobe.md) integrate-coordination-20261215@a8975b02fc0c，含已装 3d2eb331fc0d。五类十套保留原脸，campaign 23。12-17 海猴 EED37A36 已覆盖待实测，本机已登记未外推未通知。城市 V55/V58 另案待看图。
+- Codex / 海猴 integrate-coordination-20261215 [占楼楼梯](docs/ai/tasks/2026-12-17-house-stairs.md) 基于 de8966bfc4a5，含 99d0e349c47e 与[步兵服装动作](docs/ai/tasks/2026-12-16-soldier-wardrobe.md) a8975b02fc0c。待封包实测，城市 V55/V58 待确认。
 - Codex [电台 GPS 双底图](docs/ai/tasks/2026-12-16-radio-gps.md) integrate-coordination-20261215@f816be5001f1，含 59611a4553ad、af1565b0dd76。海猴 45ADEB69 已装待实测。radionet 16、limb_drive 18，本机已登记未外推未通知。
 - Codex [步兵班组 AI 二代](docs/ai/tasks/2026-12-16-squad-mind.md) integrate-coordination-20261215@826e9f1a5009，含 3c11d87c4d73，radionet 16，本机未推未通知，已登记 30/30。海猴候选 46CE69A3，退出后守护切换，核对任务卡状态，实机待验。
 - Codex [大陆聚落 V54](docs/ai/tasks/2026-12-16-city54.md) integrate-city54-20261216@4b028f98150c 已推，海猴候选 9E4770E4，28 项齐。待安全退出后合线部署、实测。

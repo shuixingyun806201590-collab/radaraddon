@@ -7,7 +7,8 @@ import java.util.Map;
 /** Built on the planner pool. No chunks, entities or whole city plans retained by soldiers. */
 final class SiegeHouses {
     private final Map<Long,CityPlan.House> lots = new HashMap<>();
-    private final Map<Long,Boolean> glass = new HashMap<>();
+    static final byte GLASS=1, PANE=2, GRAY_PANE=3;
+    private final Map<Long,Byte> glass = new HashMap<>();
 
     final java.util.List<CityPlan.House> buildings;
     SiegeHouses(CityPlan plan) {
@@ -22,14 +23,19 @@ final class SiegeHouses {
         }
         plan.forEach((x,y,z,id) -> {
             boolean pane = id.equals("minecraft:glass_pane") || id.startsWith("minecraft:glass_pane[");
-            if ((pane || id.equals("minecraft:glass")) && at(x,z) != null)
-                glass.put(CityPlan.pack(x,y,z), pane);
+            boolean gray=id.equals("minecraft:gray_stained_glass_pane") || id.startsWith("minecraft:gray_stained_glass_pane[");
+            if ((pane || gray || id.equals("minecraft:glass")) && at(x,z) != null)
+                glass.put(CityPlan.pack(x,y,z),gray?GRAY_PANE:pane?PANE:GLASS);
         });
     }
 
     CityPlan.House at(int x,int z) { return lots.get(CityPlan.cell(x,z)); }
 
+    byte material(int x,int y,int z) {
+        return glass.getOrDefault(CityPlan.pack(x,y,z),(byte)0);
+    }
+
     boolean window(int x,int y,int z,boolean pane) {
-        return Boolean.valueOf(pane).equals(glass.get(CityPlan.pack(x,y,z)));
+        return material(x,y,z)==(pane?PANE:GLASS);
     }
 }

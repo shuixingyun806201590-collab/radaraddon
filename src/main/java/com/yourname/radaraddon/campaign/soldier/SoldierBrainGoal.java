@@ -252,7 +252,7 @@ public final class SoldierBrainGoal extends Goal {
             if(!s.isPassenger() && travel){
                 if(transit || waitingPath || (now+s.getId())%5==0)march(l,now);
             }else s.getNavigation().stop();
-            interruptMove(team,now,s.getNavigation().isDone()?SoldierPose.HOLD:SoldierPose.WALK);
+            interruptMove(team,now,marchPose());
             return;
         }
         if (s.isInWater() && rng.nextFloat() < 0.8f) s.getJumpControl().jump();
@@ -279,7 +279,7 @@ public final class SoldierBrainGoal extends Goal {
         if(s instanceof FriendlySoldier walker && (walker.passingDoor() ||
                 fireAt==null && (walker.inLine() || walker.indoors()))){
             march(l,now);
-            interruptMove(team,now,s.getNavigation().isDone()?SoldierPose.HOLD:SoldierPose.WALK);
+            interruptMove(team,now,marchPose());
             return;
         }
         sense.target = fireAt != null;
@@ -710,7 +710,7 @@ public final class SoldierBrainGoal extends Goal {
     }
 
     private void windows(ServerLevel l, SoldierSquad squad, long now) {
-        if (squad == null || SoldierKind.launcher(brain.kind) || sense.fallback || body.followPriority()
+        if (s instanceof FriendlySoldier ordered && ordered.indoors() || squad == null || SoldierKind.launcher(brain.kind) || sense.fallback || body.followPriority()
                 || s instanceof FriendlySoldier f && f.following
                 || sense.yieldTank || now < pathRetry) {
             if (window != null) leaveWindow(squad, now);
@@ -1479,15 +1479,49 @@ public final class SoldierBrainGoal extends Goal {
     }
 
     /** Ground under a point if its chunk is loaded and it is not a roof well above the soldier; else the soldier's own height. */
-    private double marchX=Double.NaN,marchZ;
+    private int marchPose(){
+        if(s instanceof FriendlySoldier f && f.roomStep()!=null){
+            if(f.atWindow())return SoldierPose.AIM;
+            return s.distanceToSqr(f.goalX(),f.indoorY(),f.goalZ())<.09?SoldierPose.HOLD:SoldierPose.WALK;
+        }
+        return s.getNavigation().isDone()?SoldierPose.HOLD:SoldierPose.WALK;
+    }
+    private void roomMove(ServerLevel l,FriendlySoldier walker,RoomStep step){
+        s.getNavigation().stop();
+        BlockPos feet=new BlockPos(step.x(),step.y(),step.z());
+        if(!l.hasChunkAt(feet))return;
+        double x=step.x()+.5,z=step.z()+.5;
+        double d=Math.hypot(s.getX()-x,s.getZ()-z);
+        if(d<.16 && Math.abs(s.getY()-step.y())<.55){
+            walker.turnToLine();
+            if(walker.atWindow()){
+                int[] w=step.spot();
+                s.getLookControl().setLookAt(x+w[3]*4,s.getEyeY(),z+w[4]*4);
+            }
+            return;
+        }
+        if(d>1.85 || Math.abs(s.getY()-step.y())>1.65)return;
+        if(d<=1.5)openWood(l,feet);
+        // Vanilla collision steps onto both halves. Asking MoveControl for +1 would jump into the ceiling.
+        double y=step.stair()?s.getY():step.y();
+        s.getMoveControl().setWantedPosition(x,y,z,d<.48?.55:WALK);
+    }
+    private double marchX=Double.NaN,marchY=Double.NaN,marchZ;
     private long nextMarch;
     private void march(ServerLevel l,long now) {
-        if(Double.isNaN(marchX) || Math.hypot(marchX-body.goalX(),marchZ-body.goalZ())>.55){
+        if(s instanceof FriendlySoldier walker && walker.roomStep()!=null){
+            marchX=Double.NaN;
+            roomMove(l,walker,walker.roomStep());
+            return;
+        }
+        double targetY=s instanceof FriendlySoldier f && f.indoors()?f.indoorY():Double.NEGATIVE_INFINITY;
+        if(Double.isNaN(marchX) || marchY!=targetY || Math.hypot(marchX-body.goalX(),marchZ-body.goalZ())>.55){
+            marchY=targetY;
             nextMarch=0;marchX=body.goalX();marchZ=body.goalZ();s.getNavigation().stop();
         }
         openDoor(l);
         if(s instanceof FriendlySoldier walker && walker.indoors()){
-            if(s.distanceToSqr(body.goalX(),walker.indoorY(),body.goalZ())<.64){
+            if(s.distanceToSqr(body.goalX(),walker.indoorY(),body.goalZ())<.16){
                 s.getNavigation().stop();
             }else if(now>=nextMarch && request(now,false)){
                 var to=BlockPos.containing(body.goalX(),walker.indoorY(),body.goalZ());
@@ -1550,11 +1584,15 @@ public final class SoldierBrainGoal extends Goal {
             Node n = path.getNode(i);
             BlockPos at = new BlockPos(n.x, n.y + 1, n.z);
             if (s.distanceToSqr(at.getX() + .5, s.getY(), at.getZ() + .5) > 2.25) continue;
-            for (BlockPos p : new BlockPos[]{at, at.below()}) {
-                BlockState st = l.getBlockState(p);
-                if (st.getBlock() instanceof DoorBlock door && DoorBlock.isWoodenDoor(st) && !st.getValue(DoorBlock.OPEN)) door.setOpen(s, l, st, p, true);
-            }
+            openWood(l,at.below());
+            openWood(l,at);
         }
+    }
+    private void openWood(ServerLevel l,BlockPos p){
+        if(!l.hasChunkAt(p))return;
+        BlockState st=l.getBlockState(p);
+        if(st.getBlock() instanceof DoorBlock door && DoorBlock.isWoodenDoor(st) && !st.getValue(DoorBlock.OPEN))
+            door.setOpen(s,l,st,p,true);
     }
 }
 
