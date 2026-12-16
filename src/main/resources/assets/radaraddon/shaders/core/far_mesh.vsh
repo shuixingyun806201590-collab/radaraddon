@@ -9,7 +9,7 @@ in vec3 Normal;
 // seamless LOD 3 (Fable 11-24): UV2.x the coarser surface less this vertex's height (quarter blocks), UV2.y when its tile first
 // went live (tenths of a second, wrapped at 32000; 32767: in this buffer first, FarFade.y; -1 never); FarFade = (now, this buffer's
 // time, seconds of the fade: 0 none)
-in ivec2 UV2;
+in ivec4 UV2;
 uniform vec3 FarFade;
 uniform float FarPass;
 out float fadeV;
@@ -38,19 +38,43 @@ out vec2 objectLight;
 out float objectWorldY;
 out vec3 objectNormal;
 void main() {
-    objectLight = vec2(float(UV2.x & 15), float((UV2.x >> 4) & 15));
-    objectWorldY = Position.y;
-    objectNormal = Normal;
-    vec3 rel = Position + FarOrigin;
-    vec3 p = Position;
+    vec3 localPos = Position;
+    vec3 localNormal = Normal;
+    vec4 localColor = Color;
+    vec2 localUV = UV0;
+    ivec2 localLight = UV2.xy;
+    // Normal mesh attributes provide only two components, so their default W is 1.
+    if (UV2.w >= 256) {
+        uvec4 d = uvec4(UV2);
+        int a = int(d.x >> 28u);
+        // Triangle strip 1,2,0,3 preserves the original diagonal and winding.
+        int corner = gl_VertexID == 0 ? 1 : (gl_VertexID == 1 ? 2 : (gl_VertexID == 2 ? 0 : 3));
+        if ((a == 1 || a == 3 || a == 4) && (corner & 1) != 0) corner = 4 - corner;
+        bool hiU = corner == 1 || corner == 2, hiV = corner >= 2;
+        float u = float((d.x >> (hiU ? 7u : 0u)) & 127u);
+        float q = float((d.x >> (hiV ? 21u : 14u)) & 127u);
+        float y = float(hiV ? UV2.y >> 16 : (UV2.y << 16) >> 16);
+        localPos = a < 2 ? vec3(q, y, u) : vec3(u, y, q);
+        localNormal = vec3(0.0);
+        localNormal[a >> 1] = (a & 1) == 0 ? -1.0 : 1.0;
+        int k = int((d.z >> 24u) & 15u);
+        localColor = vec4((d.z >> 16u) & 255u, (d.z >> 8u) & 255u, d.z & 255u, k == 4 ? 64u : 255u) / 255.0;
+        localUV = vec2(k == 5 ? 1.0 : 0.0, float(d.z >> 28u) / 15.0);
+        localLight = ivec2(UV2.w & 255, -1);
+    }
+    objectLight = vec2(float(localLight.x & 15), float((localLight.x >> 4) & 15));
+    objectWorldY = localPos.y;
+    objectNormal = localNormal;
+    vec3 rel = localPos + FarOrigin;
+    vec3 p = localPos;
     fadeV = 1.0;
-    // (UV2.y -1: never faded, the horizon disk)
-    if (FarFade.z > 0.0 && UV2.y != -1) {
-        float since = UV2.y == 32767 ? FarFade.y : float(UV2.y);
+    // (localLight.y -1: never faded, the horizon disk)
+    if (FarFade.z > 0.0 && localLight.y != -1) {
+        float since = localLight.y == 32767 ? FarFade.y : float(localLight.y);
         float age = mod(FarFade.x - since + 32000.0, 32000.0) / 10.0;
         fadeV = clamp(age / FarFade.z, 0.0, 1.0);
         fadeV = fadeV * fadeV * (3.0 - 2.0 * fadeV);
-        p.y += (1.0 - fadeV) * float(UV2.x) / 4.0;
+        p.y += (1.0 - fadeV) * float(localLight.x) / 4.0;
     }
     float past = max(length(rel.xz) - FarCurveFrom, 0.0);
     curveSagV = (FarCurveFrom > 0.0 ? past * past : rel.x * rel.x + rel.z * rel.z) * FarCurve;
@@ -58,16 +82,16 @@ void main() {
     vec4 view = ModelViewMat * vec4(p, 1.0);
     gl_Position = ProjMat * view;
     vertexDistance = length(view.xyz);
-    normalV = mat3(ModelViewMat) * Normal;
+    normalV = mat3(ModelViewMat) * localNormal;
     upV = mat3(ModelViewMat) * vec3(0.0, 1.0, 0.0);
     viewPos = view.xyz;
     worldXZ = rel.xz + FarCloud.xy;
     relXZ = rel.xz;
-    vertexColor = Color;
-    texCoord0 = UV0;
+    vertexColor = localColor;
+    texCoord0 = localUV;
     // MeshBuild emits entire triangles of one material. Clip the other
     // material before its fragments run coverage and depth lookups.
-    bool water = Color.a < 0.5;
+    bool water = localColor.a < 0.5;
     if (FarPass > 0.5 && ((FarPass < 1.5) == water)) {
         gl_Position = vec4(2.0, 0.0, 0.0, 1.0);
     }

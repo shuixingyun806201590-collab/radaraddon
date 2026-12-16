@@ -360,7 +360,8 @@ public final class RegionControl {
                     row.putIntArray("road",s.transit.remaining(u));
                 }
             }
-            if(u.type()==Participant.FOOT)RadioSquadOrders.report(p,u,route,row);
+            if(u.type()==Participant.FOOT && u.owner()!=null && u.key().startsWith("F"))
+                RadioSquadOrders.report(p,u,route,row);
             if(u.type()==com.yourname.radaraddon.ai.coordination.Participant.HELI){
                 var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.air.hull(u.key()));
                 if(pilot!=null && pilot.transport()){

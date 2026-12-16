@@ -435,7 +435,7 @@ public final class RadioCommandMap {
                 }
                 if(inside(next[0],next[1]) && steps>2)RadioCopChrome.ring(g,next[0],next[1],4,1,MIL_FRIEND);
             }
-            if(hot)hover=roster.number(u)+"  "+u.getString("name")+"  "+u.getString("state")+" "+u.getString("detail")+(u.getInt("eta")>0?" · 约 "+u.getInt("eta")+" 秒":"");
+            if(hot)hover=roster.number(u)+"  "+description(u)+(u.getInt("eta")>0?" · 约 "+u.getInt("eta")+" 秒":"");
         }
         var active=targets();
         if(link.ready() && !landing && !box && !pan){
@@ -483,6 +483,23 @@ public final class RadioCommandMap {
     private void line(GuiGraphics g,Font f,int offset,int top,String name,int color) {
         g.drawString(f,f.plainSubstrByWidth(name,rw-offset-4),rail+offset,top,color,false);
     }
+    private static String description(CompoundTag u){
+        String info=u.contains("mood")?u.getString("profile")+" · "+u.getString("mood")+"  ":"";
+        return info+u.getString("state")+" "+u.getString("activity")+" "+u.getString("detail")+"  "+u.getString("name");
+    }
+    private String moods(){
+        int calm=0,nervous=0,pinned=0;
+        for(var u:rows)if(selected(u))switch(u.getString("mood")){
+            case "冷静"->calm++;
+            case "慌张"->nervous++;
+            case "被压制"->pinned++;
+        }
+        StringJoiner parts=new StringJoiner("  ");
+        if(calm>0)parts.add("冷静 "+calm);
+        if(nervous>0)parts.add("慌张 "+nervous);
+        if(pinned>0)parts.add("被压制 "+pinned);
+        return parts.toString();
+    }
     private void drawMember(GuiGraphics g,Font f,CompoundTag u,int top,boolean hot) {
         boolean on=selected(u),enabled=selectable(u),large=rowHeight()>20;
         boolean linked=selection.contains(u.getString("key"));
@@ -500,10 +517,19 @@ public final class RadioCommandMap {
         String state=u.contains("detail") && !current.getBoolean("house")?u.getString("detail"):u.getString("state");
         if(current.hasUUID("fastBatch") && u.getBoolean("active"))state="快移 · "+state;
         String id=roster.number(u)+" "+label(u)+" ×"+u.getInt("count");
+        String mood=u.getString("mood");
+        int level=mood.equals("被压制")?3:mood.equals("慌张")?2:mood.equals("冷静")?1:0;
+        int moodColor=level>1?MIL_AMBER:MIL_PHOS;
+        if(level>0){
+            for(int i=0;i<level;i++)g.fill(left+20,top+3+i*4,left+22,top+6+i*4,moodColor);
+            if(u.contains("activity") && !current.getBoolean("house"))state=u.getString("activity");
+        }
         int tx=left+24,ty=top+(large?3:5);
         if(large){
             String owner=f.plainSubstrByWidth(u.getString("owner"),(right-tx-6)/3);
             int sx=right-6-f.width(owner);
+            String withProfile=id+" · "+u.getString("profile");
+            if(level>0 && f.width(withProfile)<=sx-tx-3)id=withProfile;
             g.fill(sx-2,ty-1,right-4,ty+9,0x66101418);
             g.drawString(f,f.plainSubstrByWidth(id,sx-tx-3),tx,ty,color,false);
             g.drawString(f,owner,sx,ty,MIL_TEXT,false);
@@ -511,12 +537,22 @@ public final class RadioCommandMap {
             int dist=u.getInt("distance");
             String extra=u.getInt("eta")>0?u.getInt("eta")+"s":
                 dist>0 && u.contains("route")?dist+"m":"";
+            if(level>0){
+                g.drawString(f,mood,tx,ty,moodColor,false);
+                tx+=f.width(mood)+5;
+                if(f.width(state)+f.width(extra)+9>right-tx)extra="";
+            }
             if(!extra.isEmpty()){
                 right-=3+f.width(extra);
                 g.drawString(f,extra,right,ty,MIL_AMBER,false);
             }
         }
-        String status=f.plainSubstrByWidth(state,large?right-tx-4:rw/3);
+        if(!large && level>0){
+            id=roster.number(u)+" "+label(u);
+            if(state.startsWith("进楼 "))state=state.replace("进楼 ","入").replace(" · 就位 "," 位");
+            state=mood+" "+state;
+        }
+        String status=f.plainSubstrByWidth(state,large?right-tx-4:level>0?right-tx-f.width(id)-5:rw/3);
         int sx=large?tx:right-2-f.width(status);
         if(!large)g.drawString(f,f.plainSubstrByWidth(id,sx-tx-2),tx,ty,color,false);
         g.drawString(f,status,sx,ty,!enabled?MIL_MUTED:u.contains("detail")?MIL_AMBER:u.getBoolean("active")?MIL_PHOS:MIL_TEXT,false);
@@ -546,7 +582,11 @@ public final class RadioCommandMap {
         }
         String summary=blocked>0?"不可用 "+blocked+" 组，请重选":count==0?link.status():count>1?
             "执行 "+active+"   待命 "+(count-active):hasRoute()?"执行中   后续 "+queue().size():"右键移动   F 定位";
-        line(g,f,8,y+18,f.plainSubstrByWidth(link.ready()?summary:link.status(),rw-(count>0?59:12)),link.ready() && blocked==0?MIL_TEXT:MIL_AMBER);
+        String mix=count>1?moods():"";
+        if(!mix.isEmpty() && blocked==0)summary=mix;
+        int cap=rw-(count>0?(rw<166?39:59):12);
+        if(f.width(summary)>cap && !mix.isEmpty() && blocked==0)summary=mix.replace(" ","");
+        line(g,f,8,y+18,f.plainSubstrByWidth(link.ready()?summary:link.status(),cap),link.ready() && blocked==0?MIL_TEXT:MIL_AMBER);
         cell(g,f,y+32,0,4,"班组",tab==0,true);
         cell(g,f,y+32,1,4,hasRoute()?"路线":"同队",tab==1,true);
         cell(g,f,y+32,2,4,"调度",tab==2,true);
@@ -586,7 +626,7 @@ public final class RadioCommandMap {
             line(g,f,9,top+5,"接令  "+ids,MIL_PHOS);
             if(count==1){
                 for(var u:rows)if(selected(u)){
-                    line(g,f,9,top+18,"位置  "+u.getInt("x")+", "+u.getInt("z"),MIL_TEXT);
+                    line(g,f,9,top+18,u.contains("mood")?description(u):"位置  "+u.getInt("x")+", "+u.getInt("z"),MIL_TEXT);
                     CompoundTag target=u.getCompound("route");
                     line(g,f,9,top+30,target.contains("x")?"目标  "+target.getInt("x")+", "+target.getInt("z"):u.getString("state"),MIL_AMBER);
                 }
@@ -601,6 +641,15 @@ public final class RadioCommandMap {
             g.fill(rail+rw-3,y+52+length*scroll/total(),rail+rw,y+52+length*(scroll+visible())/total(),MIL_AMBER);
         }
 
+        if((tab==0 || tab==3) && a>=rail && a<rail+rw && b>=y+52 && b<y+52+visible()*rowHeight()){
+            int index=scroll+(b-y-52)/rowHeight();
+            if(index<rows.size() && rows.get(index).contains("mood")){
+                String text=f.plainSubstrByWidth(description(rows.get(index)),w-12);
+                int tx=rail-f.width(text)-9;
+                g.fill(tx-3,b-4,rail-4,b+9,0xf2101418);
+                g.drawString(f,text,tx,b-2,MIL_TEXT,false);
+            }
+        }
         if(tab==3 || tab==1 && editing()!=null)drawTools(g,f);
         else {
             for(int i=0;i<4;i++)cell(g,f,bottom(),i,4,i==0?"移动":RegionLink.PRESETS[i],!landing && mode==i,link.mayOrder());

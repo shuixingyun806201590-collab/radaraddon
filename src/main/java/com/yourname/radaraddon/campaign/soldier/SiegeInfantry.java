@@ -96,6 +96,9 @@ public final class SiegeInfantry {
     }
 
     static void left(SiegeSoldier s) {
+        s.motion.cancel(s);
+        var q=squad(s);
+        if(q!=null){q.relay.remove(s.member);q.claims.release(s.member);q.leanClaims.release(s.member);}
         Set<SiegeSoldier> set = BY_TOWN.get(s.town());
         if (set != null && set.remove(s) && set.isEmpty() && testTown(s.town())) clear(s.town());
     }
@@ -378,6 +381,8 @@ public final class SiegeInfantry {
     static void down(SiegeSoldier s, net.minecraft.world.entity.Entity killer, long now) {
         SoldierSquad q = squad(s);
         if (q == null) return;
+        s.motion.cancel(s);
+        s.motion.incident(s,now,35);
         // SOLDIER-FIX1 (TK-004): a real player killer's world position; any other killer's (a TAOV AI seat, a hull's gun) only if it
         // is in the world. Unknown -> the soldier's own spot, nothing for the town's memory.
         boolean player = killer instanceof ServerPlayer sp && !FarCoordEntityGuard.isForgeFakePlayer(sp);
@@ -429,6 +434,7 @@ public final class SiegeInfantry {
         for (Map.Entry<Integer, List<SiegeSoldier>> e : hit.entrySet()) {
             SoldierSquad q = SQUADS.get(e.getKey());
             if (q == null) continue;
+            for(var member:e.getValue())member.motion.incident(member,now,12);
             boolean fresh = q.duck.blast(now, w.x, w.y, w.z);
             if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] blast at {} {} {} via {} -> squad {} duck until {} (fresh {})", (int) w.x, (int) w.y, (int) w.z, via, q.id, q.duck.until, fresh);
             if (fresh) call(q, e.getValue(), null, SoldierShout.ARTY, now);

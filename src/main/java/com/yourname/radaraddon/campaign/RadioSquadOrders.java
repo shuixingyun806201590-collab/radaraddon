@@ -123,6 +123,7 @@ final class RadioSquadOrders {
     }
     static void report(ServerPlayer p,Participant u,RegionTask route,CompoundTag row){
         row.putBoolean("mine",p.getUUID().equals(u.owner()));
+        RegionSquads.describe(p.serverLevel(),u,row);
         if(route==null || !route.individual || !u.available())return;
         var group=RegionSquads.members(p.serverLevel(),u);
         double best=Double.POSITIVE_INFINITY;

@@ -66,6 +66,11 @@ final class DhGroundObjectCoarse {
             for (long member : live.chunks) if (member == chunk) return candidate.replaces(live.proof, chunk);
         return true;
     }
+    static int protectedMask(long group) {
+        int x = DhGroundObjectChunk.x(group), z = DhGroundObjectChunk.z(group);
+        var live = LIVE.get(page(x * 4, z * 4));
+        return live == null ? 0 : live.proof.protectedMask(x, z);
+    }
     static boolean contains(int x, int z) { return CACHE.containsKey(DhGroundObjectChunk.key(x, z)); }
     static boolean hasData() { return !CACHE.isEmpty() || !LIVE.isEmpty() || busy || ready != null || staging != null; }
     static boolean stale(DhGroundObjectChunk chunk, boolean authoritative) {

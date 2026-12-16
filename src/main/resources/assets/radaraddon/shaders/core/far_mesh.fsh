@@ -20,6 +20,7 @@ uniform float FarMode;
 // Complete observed chunk surfaces carry actual block/biome RGB and axis faces.
 // They replace the estimated heightfield only after their entire GPU transaction is live.
 uniform float FarObject;
+uniform int FarPreviewMask;
 uniform float FarObjectLod;
 uniform float FarObjectLighting;
 uniform float FarObjectShadowReady;
@@ -486,6 +487,10 @@ void main() {
     // Keep the large world origin integer; only the small camera-relative remainder is floating point.
     vec2 ownershipXZ = observed ? relXZ - objectNormal.xz * 0.01 : relXZ;
     ivec2 worldCell = FarDhCoverageCameraCell + ivec2(floor((ownershipXZ + FarDhCoverageCameraFraction) / 16.0));
+    if (FarObject > 1.5) {
+        int cellIndex = (worldCell.x & 3) * 4 + (worldCell.y & 3);
+        if ((FarPreviewMask & (1 << cellIndex)) == 0) discard;
+    }
     bool coarseSource = false;
     for (int level = 0; level < FarDhCoverageLevels && level < 27; level++) {
         ivec4 h = texelFetch(FarDhCoverage, ivec2(level, 0), 0);

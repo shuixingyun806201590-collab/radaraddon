@@ -36,6 +36,7 @@ public final class FriendlySoldier extends SoldierMob {
     public boolean paratrooper() { return entityData.get(AIRBORNE); }
     void markParatrooper() { entityData.set(AIRBORNE, true); }
 
+    CompoundTag savedMind;
     UUID owner;
     // Siege garrisons share the player's side, but their squad register and lifetime belong to their point.
     UUID postGroup;
@@ -77,6 +78,9 @@ public final class FriendlySoldier extends SoldierMob {
         return pickupUntil>0 && level().getGameTime()<=pickupUntil && !isPassenger();
     }
     private Vec3 interior;
+    private long crossingUntil;
+    public void crossThreshold(long until){crossingUntil=until;}
+    boolean passingDoor(){return indoors() && crossingUntil>0 && level().getGameTime()<=crossingUntil;}
     public void throughDoor(Vec3 target,long until){
         if(meetingTransport())return;
         march(target,until,false);
@@ -99,8 +103,12 @@ public final class FriendlySoldier extends SoldierMob {
     boolean following;
     Vec3 objective, localPost;
     boolean autonomous() { return !following && hold == null && attack == null; }
+    public void clearMarch(){
+        marchPoint=interior=null;crossingUntil=pickupUntil=marchUntil=0;boarding=false;facing=Float.NaN;
+    }
     void resetOrder(boolean follow) {
-        marchPoint=null;pickupUntil=0;
+        motion.cancel(this);
+        clearMarch();
         following = follow;
         attack = objective = localPost = null;
         hold = null;
@@ -211,6 +219,7 @@ public final class FriendlySoldier extends SoldierMob {
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        SquadSave.store(this,tag);
         if (owner != null) tag.putUUID(OWNER, owner);
         if (paratrooper()) tag.putBoolean("FsPara", true);
         tag.putByte(KIND, (byte) SoldierKind.friendly(kind()));
@@ -222,6 +231,7 @@ public final class FriendlySoldier extends SoldierMob {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         if (!isAddedToWorld()) entityData.set(AIRBORNE, tag.getBoolean("FsPara"));
+        if(!isAddedToWorld())savedMind=tag.getCompound("SquadLife");
         UUID was = owner;
         owner = tag.hasUUID(OWNER) ? tag.getUUID(OWNER) : null;
         // an owner changed while in a level (/data merge): leave the old owner's register and squad, join the new one's

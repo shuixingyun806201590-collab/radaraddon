@@ -5,9 +5,9 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex [步兵班组 AI 二代](docs/ai/tasks/2026-12-16-squad-mind.md) integrate-coordination-20261215，soldier、RegionTransit、驻楼、电台与模拟回归。
 - Codex [大陆聚落 V54](docs/ai/tasks/2026-12-16-city54.md) integrate-city54-20261216，campaign/city、CampaignCityBuild、沿路聚落、独立台架。
-- Codex [电台快速机动与驻楼](docs/ai/tasks/2026-12-16-radio-fast.md) integrate-coordination-20261215，电台地图、行军、城市驻楼。
-- Codex [电台步兵与队形](docs/ai/tasks/2026-12-16-radio-squads.md) integrate-coordination-20261215@564ceceba498 含 f26c074b2e52、[CH-53](docs/ai/tasks/2026-12-16-rts.md)，海猴 F42DB9F2 已装，radionet=14，本机登记，待实测。
+- Codex [电台快速机动与驻楼](docs/ai/tasks/2026-12-16-radio-fast.md) integrate-coordination-20261215@c62c9bc90dc4，海猴 8685419B，含城市 V54、电台[编制](docs/ai/tasks/2026-12-16-radio-squads.md)、[CH-53](docs/ai/tasks/2026-12-16-rts.md)，radionet 15，本机登记，待实测。
 - Codex [机械肢全身协调](docs/ai/tasks/2026-12-16-limb-studio.md) integrate-sead-dead-20261210@3c11d87c4d73 已推/登记/通知，含 c62c9bc90dc4 和城市 V54。单腿直操、VS 预览、F9，limb_drive 17，海猴 E2D5B9E3 已装，待实机。
 - Codex [机械肢姿态与驾驶](docs/ai/tasks/2026-12-16-limb-pose.md) integrate-sead-dead-20261210@cb0b6f9bab42，复查 limb、cannon/lance 关节限位与持续跟随。
 - Codex [光矛触手](docs/ai/tasks/2026-12-15-limb-lance.md) integrate-sead-dead-20261210@a8241bd26dcb，含 d20b39184，候选 5AFB557C 已安排退出后覆盖，核查 D:/CodexBuilds/releases/limbtip-a8241bd26dcb/after-exit.txt，待实测。
@@ -19,7 +19,7 @@
 - Codex [机械腿跑跳和触手自动攻击](docs/ai/tasks/2026-12-15-bound.md) 3e306a6f2d50 海猴 CAEA60B9，实机待测。
 - Codex [直升机六阶段](docs/ai/tasks/2026-12-15-heli.md) 3dce94caa 已安装海猴 3A207896，含 fe4ebcaca，radionet=9，编队与运输实机待验。
 - Codex 极简头盔 HUD C，client/hmd、CraftFlightHud，仅客户端显示。
-- Codex [海猴 DH 航向加载](docs/ai/tasks/2026-12-15-dh-column.md) radar-motion 3330be2ae858 待合包，续修 DH 重绘与 NearCoverage。
+- Codex [海猴 DH 航向加载](docs/ai/tasks/2026-12-15-dh-column.md) radar-motion / integrate-vs-idle-20261215 开发双层预览和压缩页，dhground、远景着色器与测试。
 - Codex [远景调速](docs/ai/tasks/2026-12-15-dh-pressure.md) 0809e4d5963e 已覆盖海猴 E2624C58，含 9e821d78c，待实测。
 - Codex [触手举升与悬吊](docs/ai/tasks/2026-12-15-claw-lift.md) 6313cc65bdc2 / 98b82c91，limb_drive=15，已含在海猴 E2624C58。
 - Codex [客户端更新](docs/ai/tasks/2026-12-15-client-tick.md) 9a789a52f314 已覆盖海猴 B2727C43，含 1dde1a595 和 VS 诊断，待同路线实测。

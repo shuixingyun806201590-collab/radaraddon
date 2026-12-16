@@ -89,7 +89,7 @@ final class DhGroundDhCoverageTexture {
         try {
             int dhCount = dhReady ? DhGroundDhCoverage.count() : 0;
             int nearCount = DhGroundNearCoverage.count();
-            int objectCount = DhGroundObjectClient.prepareCoverage(camera);
+            int objectCount = DhGroundObjectClient.prepareCoverage(camera, DhGroundDhCoverageAtlas.MAX_RECTANGLES - dhCount - nearCount);
             int count = dhCount + nearCount + objectCount;
             if (count > DhGroundDhCoverageAtlas.MAX_RECTANGLES) throw new IllegalStateException("DH ownership rectangle capacity: " + count);
             if (rectangles.length < count * 3) rectangles = new int[count * 3];

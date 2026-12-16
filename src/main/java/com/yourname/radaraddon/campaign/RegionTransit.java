@@ -26,12 +26,13 @@ final class RegionTransit {
     private final Map<UUID,List<FriendlySoldier>> passengers=new HashMap<>();
     private final Set<UUID> reserved=new HashSet<>();
     void begin(){garrison.begin();used.clear();window.begin();passengers.clear();reserved.clear();}
-    void prepare(ServerLevel l,RegionTask route,Map<String,Participant> units){
-        if(!route.individual)return;
-        for(String key:route.goal.fast()?route.selected:route.active.keySet()){
+    void prepare(ServerLevel l,RegionTask route,Map<String,Participant> units,Predicate<Participant> allowed){
+        for(String key:route.individual && route.goal.fast()?route.selected:route.active.keySet()){
             Participant p=units.get(key);
-            if(p!=null && p.available() && route.permits(p) && p.type()==Participant.FOOT)
-                passengers.computeIfAbsent(route.cohort,k->new ArrayList<>()).addAll(RegionSquads.members(l,p));
+            if(p==null || !p.available() || !route.permits(p) || p.type()!=Participant.FOOT || p.owner()==null || !allowed.test(p))continue;
+            var group=RegionSquads.members(l,p);
+            for(var s:group)s.motion.order(s,route.id,route.stage,route.goal.x(),route.goal.z(),route.goal.fast(),l.getGameTime());
+            if(route.individual)passengers.computeIfAbsent(route.cohort,k->new ArrayList<>()).addAll(group);
         }
     }
     void finish(ServerLevel l) {
@@ -186,16 +187,26 @@ final class RegionTransit {
                 if(reserved.contains(s.getUUID())){waiting++;window.request(l,s.getX(),s.getZ());continue;}
                 double d=t.goal.distance(s.getX(),s.getZ());
                 if(d>56)lagging.add(t.id);
+                if(t.goal.building() && house==null && local && d<=36){
+                    near=true;
+                    window.request(l,s.getX(),s.getZ());
+                    s.throughDoor(s.position(),l.getGameTime()+12);
+                    continue;
+                }
                 if(garrison.exit(l,s,house)){
-                    window.request(l,s.getX(),s.getZ());leaving=true;continue;
+                    window.request(l,s.getX(),s.getZ());leaving=true;
+                    if(!garrison.reason(s).isEmpty())s.motion.note(garrison.reason(s),l.getGameTime(),10);
+                    continue;
                 }
                 if(t.goal.building() && local && d<=36){
                     near=true;
                     window.request(l,s.getX(),s.getZ());
-                    if(house!=null){
-                        window.request(l,house.doorX,house.doorZ);
-                        if(!garrison.enter(l,s,house))blocked=true;
-                    }else s.march(s.position(),l.getGameTime()+12,false);
+                    window.request(l,house.doorX,house.doorZ);
+                    window.request(l,house.outX,house.outZ);
+                    if(!garrison.enter(l,s,house))blocked=true;
+                    String why=garrison.reason(s);
+                    if(!why.isEmpty())s.motion.note(why,l.getGameTime(),10);
+                    else if(s.motion.stalled(l.getGameTime()) && !garrison.arrived(l,s,house))blocked=true;
                     continue;
                 }
                 if(local && t.goal.line() && d<=42){
@@ -208,6 +219,8 @@ final class RegionTransit {
                     continue;
                 }
                 if(local && d<=12){
+                    if(!split && d>2 && s.level().getNearestPlayer(s,160)==null)
+                        s.march(new Vec3(t.goal.x()+.5,s.getY(),t.goal.z()+.5),l.getGameTime()+10,false);
                     if(split){
                         s.march(s.position(),l.getGameTime()+10,false);
                         window.request(l,s.getX(),s.getZ());
@@ -219,6 +232,7 @@ final class RegionTransit {
                     ?t.goal:original.goal();
                 if(end.fast())end=new RegionGoal(end.x(),end.z(),-1,-1);
                 Assignment a=leg(l,"W"+s.getUUID(),s.getX(),s.getZ(),end);
+                if(a.waiting())s.motion.note("等待区块",l.getGameTime(),10);
                 Vec3 at=a.waiting()?s.position():new Vec3(a.goal().x()+.5,s.getY(),a.goal().z()+.5);
                 if(split || !local || d>28 || s.level().getNearestPlayer(s,160)==null)
                     s.march(at,l.getGameTime()+10,false);
