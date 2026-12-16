@@ -122,6 +122,7 @@ public final class GenerationPressure {
             int shared = collectionsPerSecond >= 4.0 || used >= 0.88 ? 1 : 2;
             wanted = wanted == 0 ? shared : Math.min(shared, wanted);
         }
+        if (wanted != 0) com.yourname.radaraddon.world.TerrainPacing.contention(now);
         if (wanted != 0 && (limit == 0 || wanted <= limit)) {
             limit = wanted;
             relaxAt = now + 3_000_000_000L;

@@ -19,7 +19,7 @@ public final class DetachedWorldCamera {
     // Match just the immediate GameRenderer wrapper (MixinExtras prefixes its method name).
     public static boolean mountedCameraLookup(net.minecraft.world.entity.Entity passenger,Float partialTicks) {
         if(!(passenger.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity))return true;
-        if(partialTicks==null)return false;
+        if(partialTicks==null || !com.yourname.radaraddon.client.perf.WorldRenderWindow.mayPrepare())return false;
         return CALLER.walk(frames -> frames.limit(7).anyMatch(f ->
             f.getDeclaringClass() == net.minecraft.client.renderer.GameRenderer.class
                 && f.getMethodName().contains("setupCameraWithMountedShip")));

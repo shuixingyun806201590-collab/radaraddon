@@ -10,7 +10,9 @@ import java.util.UUID;
 public final class TerrainPacing {
     private static final boolean OFF = Boolean.getBoolean("radaraddon.disableTerrainPacing");
     private static long last, activeUntil, strongUntil, softUntil, meshNs, glNs;
-    private static int arrivals, late;
+    private static int arrivals, late, ships;
+    private static long entityNs, beforeRenderNs;
+    private static volatile long contentionUntil;
     private static volatile long expires;
     private static volatile int level;
     private static volatile UUID host;
@@ -18,6 +20,35 @@ public final class TerrainPacing {
     private TerrainPacing() {}
 
     public static void arrival() { if (arrivals < 4096) arrivals++; }
+
+    public static void ship() { if (ships < 4096) ships++; }
+
+    public static void entities(long nanos) { entityNs += Math.max(0, nanos); }
+
+    // Only the render thread consults unfinished frame counters. Avoid summing
+    // nested timings. The existing forced and minimum-progress lanes still run.
+    public static int renderPressure(long now) {
+        int saved = recent(now);
+        long age = now - last;
+        if (OFF || last == 0 || age < 0 || age > 500_000_000L) return saved;
+        // ClientLevel.tickEntities normally ends just before RenderTick START.
+        long entityCost = Math.max(beforeRenderNs, entityNs);
+        if (age >= 28_000_000L || glNs >= 8_000_000L || meshNs >= 6_000_000L
+                || ships >= 24 || entityCost >= 12_000_000L) return 2;
+        if (age >= 18_000_000L || glNs >= 4_000_000L || meshNs >= 3_000_000L
+                || ships >= 8 || entityCost >= 8_000_000L) return Math.max(1, saved);
+        return saved;
+    }
+
+    // GC sampler already requires concurrent slow frames. Publish only for
+    // this integrated host, never from a remote client's slow GPU.
+    public static void contention(long now) {
+        if (!OFF && host != null && last != 0) contentionUntil = now + 1_500_000_000L;
+    }
+
+    public static boolean contended(long now) {
+        return host != null && contentionUntil != 0 && now < contentionUntil && now < expires;
+    }
 
     public static void mesh(long nanos) { meshNs += Math.max(0, nanos); }
 
@@ -27,15 +58,19 @@ public final class TerrainPacing {
         long dt = now - last;
         if (reset || OFF || last == 0 || dt <= 0 || dt > 500_000_000L || !java.util.Objects.equals(localHost, host)) {
             level = late = 0;
+            beforeRenderNs = 0;
+            contentionUntil = 0;
             activeUntil = strongUntil = softUntil = expires = now;
             host = localHost;
         } else {
-            boolean burst = arrivals >= 4;
+            beforeRenderNs = entityNs;
+            boolean burst = arrivals >= 4 || ships >= 8;
             boolean costly = meshNs >= 3_000_000L || glNs >= 4_000_000L;
-            if (burst || costly) activeUntil = now + 450_000_000L;
+            if (burst || costly || (entityNs >= 8_000_000L && (ships > 0 || arrivals > 0))
+                    || (contentionUntil != 0 && now < contentionUntil)) activeUntil = now + 450_000_000L;
             late = Math.max(0, Math.min(6, late + (dt >= 32_000_000L ? 2 : -1)));
             if (activeUntil > now) {
-                if (dt >= 50_000_000L || glNs >= 8_000_000L || (highHeap && late >= 2) || late >= 4) {
+                if (dt >= 50_000_000L || glNs >= 8_000_000L || ships >= 24 || (highHeap && late >= 2) || late >= 4) {
                     strongUntil = now + 450_000_000L;
                     softUntil = now + 1_050_000_000L;
                 } else if (burst || costly || late >= 2) {
@@ -46,8 +81,8 @@ public final class TerrainPacing {
             expires = now + 550_000_000L;
         }
         last = reset ? 0 : now;
-        arrivals = 0;
-        meshNs = glNs = 0;
+        arrivals = ships = 0;
+        entityNs = meshNs = glNs = 0;
     }
 
     public static int recent(long now) { return now < expires ? level : 0; }
@@ -59,7 +94,7 @@ public final class TerrainPacing {
     }
 
     public static long dhQueueBudget() {
-        int p = recent(System.nanoTime());
+        int p = renderPressure(System.nanoTime());
         return p == 2 ? 750_000L : p == 1 ? 1_750_000L : 4_000_000L;
     }
 

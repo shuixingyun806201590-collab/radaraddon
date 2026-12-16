@@ -26,8 +26,11 @@ public final class UploadTuner {
         private int ordinary, alternative, calls, failures, cooldown, nextOrdinary, nextAlternative;
         private boolean preferred;
 
-        public boolean choose() {
+        public boolean choose() { return choose(false); }
+
+        boolean choose(boolean retry) {
             if (cooldown > 0) { cooldown--; return false; }
+            if (retry && alternative > 0) return true;
             if (ordinary < SAMPLES || alternative < SAMPLES) return ordinary > alternative;
             // Recheck even after settling. Odd period avoids lockstep with rotating buffers.
             return (++calls % 61 == 0) != preferred;

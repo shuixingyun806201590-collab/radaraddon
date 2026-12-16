@@ -7211,6 +7211,7 @@ public final class CityPlanner {
     // column facts across its slides, pushbacks, width and depth retries.
     // Always check the full key. A collision only evicts the previous entry.
     private final long[] trialKey = new long[1024];
+    private int lotAttempts;
     private final byte[] trialFlags = new byte[1024];
     private final int[] trialGround = new int[1024];
     private final String[] trialBlocker = new String[1024];
@@ -7254,6 +7255,10 @@ public final class CityPlanner {
      * along the street, 0 when none fits.
      */
     private int angledLot(CityPlan.Street st, int i, int s, int hw, boolean main, boolean harbour, boolean infill) {
+        if ((++lotAttempts & 63) == 0) {
+            Runnable checkpoint = CityPlan.WORKER.get();
+            if (checkpoint != null) checkpoint.run();
+        }
         java.util.Arrays.fill(trialFlags, (byte)0);
         hw = half(st, hw);                                       // CITY-32
         int w = hw + p.pavement;

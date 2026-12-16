@@ -8,6 +8,12 @@ services.mkdir(parents=True)
 for svc in ('IMixinService','IGlobalPropertyService'):
     (services / ('org.spongepowered.asm.service.'+svc)).write_text('ProbeService\n')
 targets = {
+    'net.minecraft.client.multiplayer.ClientPacketListener': ('client.MixinTracePosition','radaraddon$afterJump'),
+    'me.lucko.spark.common.command.modules.SamplerModule': ('client.MixinTraceSparkStop','radaraddon$traceStop'),
+    'net.spaceeye.vmod.schematic.SchematicActionsQueue': ('vmod.MixinPlacementQueue','radaraddon$yieldCursor'),
+    'net.spaceeye.vmod.schematic.SchematicActionsQueue$SchemPlacementItem': ('vmod.MixinPlacementChunk','radaraddon$warmChunk'),
+    'com.copycatsplus.copycats.foundation.copycat.CCCopycatBlockEntity': ('vmod.MixinPreviewCopycat','radaraddon$previewOnly'),
+    'net.minecraft.client.renderer.GameRenderer': ('client.MixinWorldRenderWindow','radaraddon$prepare'),
     'net.minecraft.advancements.critereon.LocationPredicate': ('MixinFlightLocationBiome','radaraddon$biome'),
     'net.minecraft.server.level.ServerChunkCache': ('MixinServerChunkCacheRiderNoWait','radaraddon$riderNoWait'),
     'net.minecraft.world.level.Level': ('MixinLevelRiderFluidNoWait','radaraddon$fluidCell'),
@@ -26,7 +32,7 @@ s = s[:s.index('        for (String suffix')]+'        for (String name: List.of
 (tmp/'ProbeService.java').write_text(s)
 (tmp/'probe.mixins.json').write_text(json.dumps(dict(required=True,minVersion='0.8.5',package='com.yourname.radaraddon.mixin',
     compatibilityLevel='JAVA_17',mixins=[m for m,h in targets.values()])))
-jars=[next(mods.glob(x)) for x in ['DistantHorizons-*.jar','embeddium-*.jar','create-1.20.1-*.jar']]
+jars=[next(mods.glob(x)) for x in ['spark-*.jar','VMod-*.jar','copycats-*.jar','DistantHorizons-*.jar','embeddium-*.jar','create-1.20.1-*.jar']]
 if release:
     jars[:0]=[release[0],next(Path('build/fg_cache/net/minecraftforge/forge').glob('*47.2.0/*srg.jar')).resolve()]
 else:
@@ -37,4 +43,11 @@ sp.run(['java','-Xmx512m','-cp',cp,'ProbeService',str(tmp/'woven')],cwd=tmp,chec
 for name,(_,hook) in targets.items():
     code=sp.check_output(['javap','-c','-p','-classpath',str(tmp/'woven'),name],cwd=tmp,text=True)
     assert any('invoke' in l and hook in l for l in code.splitlines()),hook
+    if hook == 'radaraddon$warmChunk':
+        place = code[code.index('java.lang.Boolean place(long, long);'):]
+        assert place.index('radaraddon$beginChunk') < place.index('Method placeChunk:') < place.index('radaraddon$keepCursor')
+        assert place.index('radaraddon$keepCursor') < place.index('radaraddon$separateCallbacks')
+        assert code.index('radaraddon$warmChunk') < code.index('ServerLevel.m_46745_')
+    if hook == 'radaraddon$prepare':
+        assert code.count('radaraddon$world:') >= 2
     print('PASS',hook)

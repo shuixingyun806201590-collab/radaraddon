@@ -10,7 +10,7 @@ public final class MeshCost {
     private MeshCost() {}
 
     public static void prepare(boolean vs) {
-        if (vs) shipNow++;
+        if (vs) { shipNow++; com.yourname.radaraddon.world.TerrainPacing.ship(); }
         else worldNow++;
     }
     public static void deferred() { yields++; }

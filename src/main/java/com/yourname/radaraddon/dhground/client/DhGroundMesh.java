@@ -1979,7 +1979,7 @@ public final class DhGroundMesh {
 			if (hold>0) recoveryUntil=Math.max(recoveryUntil,start+hold);
 		}
 		uploadPressure=LAND_PACER && (DhGroundUploadPacer.pressured(lastWhole,whole,start<landingUntil) || DhGroundUploadPacer.sustained(lastWhole,whole) || start<recoveryUntil || lowCruise);
-		int terrainPressure = com.yourname.radaraddon.world.TerrainPacing.recent(start);
+		int terrainPressure = com.yourname.radaraddon.world.TerrainPacing.renderPressure(start);
         if (terrainPressure != 0) {
             uploadPressure = true;
             budget = Math.min(budget, terrainPressure == 2 ? 400_000L : 800_000L);
