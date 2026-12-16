@@ -21,7 +21,7 @@ public final class CityTramWires {
         Set<Long> seen = new HashSet<>();
         List<int[]> out = new ArrayList<>();
         plan.forEach((x, y, z, st) -> {
-            if (!span(plan, x, y, z) || seen.contains(key(x, y, z))) return;
+            if (!st.startsWith("minecraft:chain[") || !span(plan, x, y, z) || seen.contains(key(x, y, z))) return;
             List<int[]> links = new ArrayList<>();
             Set<Long> masts = new HashSet<>();
             ArrayDeque<int[]> q = new ArrayDeque<>();

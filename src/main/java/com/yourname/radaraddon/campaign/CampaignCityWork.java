@@ -123,11 +123,8 @@ final class CampaignCityWork {
         Index(CityPlan p) {
             plan = p;
             int n = p.size();
-            int[] k = {0};
             ox = new int[n]; oy = new int[n]; oz = new int[n]; oid = new int[n];
-            Map<String, Integer> pal = new HashMap<>();
-            for (int i = 0; i < p.palette.size(); i++) pal.put(p.palette.get(i), i);
-            p.forEach((x, y, z, id) -> { int i = k[0]++; ox[i] = x; oy[i] = y; oz[i] = z; oid[i] = pal.get(id); });
+            p.copyIndex(ox, oy, oz, oid);
             soft = new boolean[n];
             if (!p.nature.isEmpty()) {
                 // Millions of block lookups, one immutable set of columns for this index.

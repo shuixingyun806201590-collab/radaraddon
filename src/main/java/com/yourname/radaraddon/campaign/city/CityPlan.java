@@ -220,6 +220,19 @@ public final class CityPlan {
         return i < 0 ? null : palette.get(i);
     }
 
+    static final ThreadLocal<Runnable> WORKER = new ThreadLocal<>();
+
+    /** The planner executor alone opts in. No waits on server or world generation threads. */
+    public static void runWorker(Runnable work, Runnable checkpoint) {
+        WORKER.set(checkpoint);
+        try { work.run(); }
+        finally { WORKER.remove(); }
+    }
+
+    public void copyIndex(int[] xs, int[] ys, int[] zs, int[] ids) {
+        blocks.copyIndex(xs, ys, zs, ids);
+    }
+
     public int size() {
         return blocks.size();
     }

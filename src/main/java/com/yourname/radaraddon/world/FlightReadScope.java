@@ -6,6 +6,10 @@ public final class FlightReadScope {
     private static final ThreadLocal<Object> SUPPORT = new ThreadLocal<>();
     private static final ThreadLocal<Object> FLUID = new ThreadLocal<>();
     private static final ThreadLocal<Object> WALL = new ThreadLocal<>();
+    private static final ThreadLocal<Object> LOCATION = new ThreadLocal<>();
+    public static Object enterLocation(Object level) { Object prev = LOCATION.get(); LOCATION.set(level); return prev; }
+    public static void leaveLocation(Object prev) { LOCATION.set(prev); }
+    public static boolean location(Object level) { return level != null && LOCATION.get() == level; }
     private FlightReadScope() {}
 
     public static Object enterWeather(Object level) { Object previous = WEATHER.get(); WEATHER.set(level); return previous; }

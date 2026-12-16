@@ -47,10 +47,15 @@ public abstract class MixinServerChunkCacheRiderNoWait {
 	private void radaraddon$riderNoWait(int x, int z, ChunkStatus status, boolean create, CallbackInfoReturnable<ChunkAccess> cir) {
 		ServerChunkCache self = (ServerChunkCache) (Object) this;
 		// LevelReader.getNoiseBiome already falls back to getUncachedNoiseBiome on null.
-		// Only the weather biome operation may use this; FULL/BE reads keep their original guarantees.
-		if (!create && status == ChunkStatus.BIOMES && FlightReadScope.weather(self.getLevel())) {
-			cir.setReturnValue(radaraddon$weatherBiomeNow(self, x, z));
-			return;
+		// Only optional BIOMES in weather or a carried player's own LocationPredicate.
+		if (!create && status == ChunkStatus.BIOMES) {
+			boolean location = FlightReadScope.location(self.getLevel());
+			if (location || FlightReadScope.weather(self.getLevel())) {
+				ChunkAccess ready = radaraddon$weatherBiomeNow(self, x, z);
+				if (location) com.yourname.radaraddon.world.FlightReadStats.biome(ready != null);
+				cir.setReturnValue(ready);
+				return;
+			}
 		}
 		if (!RiderChunkGate.onServerThread()) {
 			RiderChunkGate.offThread(1);

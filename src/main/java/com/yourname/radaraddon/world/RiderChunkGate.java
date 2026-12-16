@@ -462,6 +462,14 @@ public final class RiderChunkGate {
 		return depth > 0 || ownDepth > 0 || strict > 0 || freeDepth > 0 || TRACE;
 	}
 
+	private static final boolean NO_LOCATION = Boolean.getBoolean("radaraddon.disableFlightLocation");
+	public static boolean flightLocation(ServerLevel level, net.minecraft.core.BlockPos pos) {
+		ServerPlayer p = currentPlayerRead();
+		return !NO_LOCATION && p != null && p.level() == level && level.getClass() == ServerLevel.class
+				&& !(p instanceof net.minecraftforge.common.util.FakePlayer)
+				&& p.blockPosition().equals(pos) && open(level, pos.getX() >> 4, pos.getZ() >> 4);
+	}
+
 	static ServerPlayer currentPlayerRead() {
 		return onServerThread() && strict == 0 && top > 0 && top <= PLAYER_SCOPE.length ? PLAYER_SCOPE[top - 1] : null;
 	}

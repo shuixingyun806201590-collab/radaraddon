@@ -21,7 +21,10 @@ public abstract class MixinLevelRiderFluidNoWait {
             at = @At("HEAD"), cancellable = true, remap = false, require = 1)
     private void radaraddon$fluidCell(BlockPos pos, CallbackInfoReturnable<FluidState> result) {
         if ((Object) this instanceof ServerLevel level && FlightReadScope.fluid() instanceof ServerPlayer player
-                && RiderWorldHeight.missingFluidCell(player, level, pos))
+                && RiderWorldHeight.missingFluidCell(player, level, pos)) {
+            com.yourname.radaraddon.world.FlightReadStats.fluid(
+                    !com.yourname.radaraddon.world.RiderChunkGate.movingSeat(player, player.getVehicle()));
             result.setReturnValue(Fluids.EMPTY.defaultFluidState());
+        }
     }
 }

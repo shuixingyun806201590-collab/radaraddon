@@ -31,16 +31,20 @@ public abstract class MixinEntityRiderFluidScope {
 
     @Unique
     private boolean radaraddon$fluidBody(Entity entity, Operation<Boolean> original) {
-        Object previous = FlightReadScope.enterFluid(radaraddon$fluidOwner(entity));
+        Object owner = radaraddon$fluidOwner(entity);
+        Object previous = FlightReadScope.enterFluid(owner);
+        long start = entity instanceof ServerPlayer && RiderChunkGate.onServerThread() ? System.nanoTime() : 0;
         try { return original.call(entity); }
-        finally { FlightReadScope.leaveFluid(previous); }
+        finally {
+            FlightReadScope.leaveFluid(previous);
+            if (start != 0) com.yourname.radaraddon.world.FlightReadStats.finish(start, owner != null);
+        }
     }
 
     @Unique
     private static Object radaraddon$fluidOwner(Entity self) {
         if (self instanceof ServerPlayer player && !(player instanceof net.minecraftforge.common.util.FakePlayer)
-                && RiderChunkGate.onServerThread() && RiderWorldHeight.isFlightSeat(player.getVehicle())
-                && RiderChunkGate.movingSeat(player, player.getVehicle())) return player;
+                && RiderChunkGate.onServerThread() && RiderWorldHeight.fluidPassenger(player, player.getVehicle())) return player;
         // A nested ordinary entity scan must mask an outer passenger's scope too.
         return null;
     }

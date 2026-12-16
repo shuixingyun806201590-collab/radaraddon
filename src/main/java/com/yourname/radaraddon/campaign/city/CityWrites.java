@@ -20,12 +20,21 @@ final class CityWrites {
         return at;
     }
     void put(long k, int value) {
-        if (count >= table.length * 3 / 4) {
+        if ((used & MASK) == 0) {
+            Runnable checkpoint = CityPlan.WORKER.get();
+            if (checkpoint != null) checkpoint.run();
+            // Reclaim retired pages before allocating more. Bound compaction
+            // frequency by requiring at least a third of all slots to be dead.
+            if (used >= PAGE * 4 && used - count >= used / 3) compact();
+        }
+        int at = slot(k);
+        if (table[at] == 0 && count >= table.length * 3 / 4) {
             int[] old = table;
             table = new int[old.length * 2];
             for (int pos : old) if (pos != 0) table[slot(key(pos - 1))] = pos;
+            at = slot(k);
         }
-        int at = slot(k), before = table[at] - 1;
+        int before = table[at] - 1;
         if (before >= 0) states.get(before >>> SHIFT)[before & MASK] = -1;
         else count++;
         if ((used & MASK) == 0) { keys.add(new long[PAGE]); states.add(new int[PAGE]); }
@@ -33,6 +42,36 @@ final class CityWrites {
         states.get(used >>> SHIFT)[used & MASK] = value;
         table[at] = ++used;
     }
+    private void compact() {
+        java.util.Arrays.fill(table, 0);
+        int dst = 0;
+        for (int i = 0; i < used; i++) {
+            int id = state(i);
+            if (id < 0) continue;
+            long k = key(i);
+            keys.get(dst >>> SHIFT)[dst & MASK] = k;
+            states.get(dst >>> SHIFT)[dst & MASK] = id;
+            table[slot(k)] = ++dst;
+        }
+        used = dst;
+        int pages = (used + MASK) >>> SHIFT;
+        keys.subList(pages, keys.size()).clear();
+        states.subList(pages, states.size()).clear();
+    }
+
+    void copyIndex(int[] xs, int[] ys, int[] zs, int[] ids) {
+        int dst = 0;
+        for (int i = 0; i < used; i++) {
+            int id = state(i);
+            if (id < 0) continue;
+            long k = key(i);
+            xs[dst] = CityPlan.unpackX(k);
+            ys[dst] = CityPlan.unpackY(k);
+            zs[dst] = CityPlan.unpackZ(k);
+            ids[dst++] = id;
+        }
+    }
+
     int get(long k) {
         int i = table[slot(k)] - 1;
         return i < 0 ? -1 : state(i);
