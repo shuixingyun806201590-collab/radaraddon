@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Vertical alignment of a routed edge. Target ground per waypoint (floor on land, water surface for a causeway, surface+2 for
+ * Vertical alignment of a routed edge. Target ground per waypoint (floor on land, water surface for a causeway, surface+LOW_DECK for
  * a bridge deck); U = largest grade-feasible profile under the ground (pure cut), D = smallest above it (pure fill), both by a
  * forward/backward pass (distance-transform style); the design is their mean (also grade-feasible: Lipschitz functions are
  * closed under convex combination), lightly smoothed, rounded, and clamped to integer steps. Then kinds: cut/fill/causeway,
@@ -83,7 +83,7 @@ public final class RoadProfile {
             int[] h = hs.fine(e.px[i], e.pz[i]);
             floor[i] = h[0];
             depth[i] = h[1] - h[0];
-            t[i] = depth[i] > p.shallowFill ? h[1] + 2 : depth[i] > 0 ? h[1] : h[0];
+            t[i] = depth[i] > p.shallowFill ? h[1] + RoadParams.LOW_DECK : depth[i] > 0 ? h[1] : h[0];
             if (i > 0) dist[i] = dist[i - 1] + Math.hypot(e.px[i] - e.px[i - 1], e.pz[i] - e.pz[i - 1]);
         }
         // RD-3: wide water (a run at least grandSpan long) gets a deck navClearance above the surface so boats pass under the arches.
@@ -216,7 +216,7 @@ public final class RoadProfile {
         }
         // bridge decks never dip into the water even after rounding; approaches are lifted (never decks lowered) to keep the grade
         boolean lifted = false;
-        for (int i = 0; i < n; i++) { int want = (int) Math.max(floor[i] + depth[i] + 2, depth[i] > p.shallowFill ? Math.ceil(t[i]) : 0); if (depth[i] > p.shallowFill && py[i] < want) { py[i] = want; lifted = true; } }
+        for (int i = 0; i < n; i++) { int want = (int) Math.max(floor[i] + depth[i] + RoadParams.LOW_DECK, depth[i] > p.shallowFill ? Math.ceil(t[i]) : 0); if (depth[i] > p.shallowFill && py[i] < want) { py[i] = want; lifted = true; } }
         if (lifted && !p.mut(RoadParams.MUT_NO_GRADE)) {
             for (int i = n - 2; i >= 0; i--) py[i] = Math.max(py[i], py[i + 1] - stepDown(p, dist[i + 1] - dist[i]));
             for (int i = 1; i < n; i++) py[i] = Math.max(py[i], py[i - 1] - stepDown(p, dist[i] - dist[i - 1]));

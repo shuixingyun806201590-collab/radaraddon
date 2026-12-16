@@ -14,6 +14,11 @@ public interface CityTerrain {
         return water(x, z) > ground(x, z);
     }
 
+    /** V55 hydrology of the original snapshot. Views must preserve this before draining or grading. */
+    default boolean channel(int x, int z) {
+        return false;
+    }
+
     /** CITY-3: a column the virtual run found someone's block in: nothing of the city goes there. */
     default boolean blocked(int x, int z) {
         return false;

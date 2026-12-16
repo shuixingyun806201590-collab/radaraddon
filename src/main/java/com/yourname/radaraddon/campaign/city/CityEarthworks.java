@@ -60,7 +60,7 @@ public final class CityEarthworks {
             }
             for (int k = 0; k < 4; k++) {
                 long n = CityPlan.cell(x + DX[k], z + DZ[k]);
-                if (dist.containsKey(n) || d + 1 > reach || keep.test(n)) continue;
+                if (dist.containsKey(n) || d + 1 > reach || keep.test(n) || t.channel(x + DX[k], z + DZ[k])) continue;
                 dist.put(n, d + 1);
                 from.put(n, lev);
                 q.add(n);
@@ -199,6 +199,7 @@ public final class CityEarthworks {
                     if (s == Integer.MIN_VALUE || waterAfter(t, top, dc) != Integer.MIN_VALUE || topAfter(t, top, dc) >= s) continue;
                     if (!top.containsKey(dc) && !banks.containsKey(dc)) continue;   // natural dry ground below the water: as it was
                     if (top.containsKey(dc)) {                    // the levelled ground: shut the water off
+                        if (t.channel(CityPlan.cellX(wc), CityPlan.cellZ(wc))) continue;
                         int[] r = banks.get(wc);
                         int g = r != null ? r[2] : t.ground(CityPlan.cellX(wc), CityPlan.cellZ(wc));
                         banks.put(wc, new int[]{s, DAM, g, s, 1});

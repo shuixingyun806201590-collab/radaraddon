@@ -8,7 +8,8 @@ import java.util.List;
 final class RoadsidePlan {
     static final int TOWN=0, VILLAGE=1, FARM=2, INN=3;
     static final String[] NAMES={"路口小镇","田园村","果园农庄","路边旅店"};
-    static final int HOUSE=0, SHOP=1, BARN=2, HALL=3, ORCHARD=4, LODGE=5;
+    static final int HOUSE=0, SHOP=1, BARN=2, HALL=3, ORCHARD=4, LODGE=5, MARKET=6, WELL=7;
+    final boolean fair;
     final long seed;
     final int type, length;
     final List<RoadsidePlot> plots=new ArrayList<>();
@@ -18,6 +19,8 @@ final class RoadsidePlan {
         java.util.Random r=new java.util.Random(seed);
         int pick=r.nextInt(100);
         type=pick<14 ? TOWN : pick<47 ? VILLAGE : pick<81 ? FARM : INN;
+        // Stable separate draw so ordinary lanes retain their previous buildings.
+        fair=(type==TOWN || type==INN) && new java.util.Random(seed ^ 0xbb67ae8584caa73bL).nextInt(5)==0;
         int rows=switch(type){ case TOWN -> 5; case VILLAGE -> 3; case FARM -> 2; default -> 1; };
         length=19+(rows-1)*14;
         int flip=r.nextBoolean()?1:-1;
@@ -32,12 +35,43 @@ final class RoadsidePlan {
             int width=use==HOUSE ? 3+r.nextInt(2) : 4;
             int depth=use==ORCHARD ? 12 : 7+r.nextInt(3);
             int floors=use==LODGE || use==HALL || type==TOWN && use!=BARN && r.nextBoolean()?2:1;
+            if(fair && type==TOWN && row==2 && side!=flip) {use=MARKET; depth=9; floors=1;}
+            if(fair && type==INN && side!=flip) {use=WELL; depth=9; floors=1;}
             plots.add(new RoadsidePlot(side,14+row*14,use,width,depth,floors,r.nextInt(4)));
         }
     }
 
+    /** Twin stalls or a covered village well. Every block stays in its surveyed plot.
+     * A waterlogged slab makes the trough self-contained even with a stepped lane. */
+    private static String[] square(RoadsidePlot p,int u,int v) {
+        int a=Math.abs(u), b=Math.abs(v-4);
+        String[] col=new String[8];
+        col[0]=(a==4||b==4)?"stone_bricks":(a+b)%2==0?"andesite":"polished_andesite";
+        if(p.use()==WELL) {
+            if(a==0&&b==0) col[1]="stone_brick_slab[type=bottom,waterlogged=true]";
+            else if(a<=1&&b<=1) col[1]="mossy_stone_bricks";
+            if(a==1&&b==1) col[2]=col[3]=col[4]="stripped_spruce_log";
+            if(a<=2&&b<=2) col[7-Math.max(a,b)]="deepslate_tiles";
+            if(a<=1&&b<=1) col[4]="spruce_planks";
+            if(a==0&&b==0) {col[2]="chain";col[3]="ochre_froglight";}
+            if(a==3&&b==3) {col[0]="rooted_dirt";col[1]="flowering_azalea";}
+            if(a==0&&v==7) col[1]="spruce_slab";
+        } else {
+            if(a>=1 && b<=3) col[a==2||a==3?5:4]=b%2==0?"white_wool":u<0?"yellow_wool":"cyan_wool";
+            if(a>=2&&b==3) col[3]="spruce_planks";
+            if((a==2||a==4)&&b==3) col[1]=col[2]="stripped_spruce_log";
+            if(a==2&&b<=2) {
+                col[1]="spruce_planks";
+                if(b!=1) col[2]=u<0?"pumpkin":b==0?"hay_block":"melon";
+            }
+            if(a==3&&b==0) col[4]="ochre_froglight";
+        }
+        return col;
+    }
+
     /** Returns a column from the paved floor up. Empty space is checked as part of the survey. */
     static String[] column(RoadsidePlot p,int u,int v) {
+        if(p.use()==MARKET || p.use()==WELL) return square(p,u,v);
         if(p.use()==ORCHARD) {
             if((Math.abs(u)==2 && (v==2 || v==7))) return new String[]{"grass_block","oak_log","oak_log","oak_log","oak_leaves[persistent=true]","oak_leaves[persistent=true]"};
             if(Math.abs(Math.abs(u)-2)<=1 && (Math.abs(v-2)<=1 || Math.abs(v-7)<=1))

@@ -75,6 +75,10 @@ public final class RoadSection {
                 if (yield) continue;   // the winner's section is done: its column stands here
             }
             int fr = ground.floor(x, z);
+            // The sampled centreline can miss a shallow bend under a shoulder. Continue
+            // the deck over that column instead of running the bank down through the water.
+            boolean overStream = fr <= y - 2 && ground.classify(x, fr, z) == RoadGroundProbe.FLUID;
+            if (overStream && lateral > hard) continue;
             int top = Math.max(y + p.clearance - 1, elevated ? y : Math.min(fr - 1, y + (p.mut(RoadParams.MUT_OVERHANG) ? 2 * p.cutLimit + p.clearance : p.openCutMax)));
             int m = i % ps;
             // RD-7: a half slab on the low side of a one-block step between two drivable columns of this road (a bridge deck and its
@@ -254,8 +258,8 @@ public final class RoadSection {
                     if (buf == null) return false;
                     n = cnt[0];
                 } else {
-                    // fill from the real ground up to under the pavement
-                    for (int yy = Math.max(ground.minY(), fr); yy <= y - 2; yy++) {
+                    // A raised approach over a wet margin gets a free span under the road.
+                    for (int yy = Math.max(ground.minY(), fr); !overStream && yy <= y - 2; yy++) {
                         int cls = ground.classify(x, yy, z);
                         if (cls == RoadGroundProbe.KEEP) return false;
                         buf = add(buf, n++, x, yy, z, RoadKind.OP_FILL, lateral);
@@ -279,6 +283,11 @@ public final class RoadSection {
                     if (cls == RoadGroundProbe.PLANT || (cls == RoadGroundProbe.NATURAL && (yy == y || !one)) || (cls == RoadGroundProbe.AIR && yy <= over)) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
                 }
                 if (fr <= y) {
+                    if (overStream) {
+                        if (ground.classify(x, y-1, z) == RoadGroundProbe.KEEP) return false;
+                        buf = add(buf, n++, x, y-1, z, RoadKind.OP_SHOULDER, lateral);
+                        continue;
+                    }
                     int fillHeight = y - 1 - fr;
                     // RD-10: banked from outside unless the column out there is another road's (a junction: the wall as before)
                     boolean walled = fillHeight >= 3 && (!banks || outerRoad(line, i, x, z, ground) || outerBank(line, i, x, z, hw + sh, ground) == Integer.MIN_VALUE);
@@ -747,6 +756,14 @@ public final class RoadSection {
                 if (cls == RoadGroundProbe.KEEP) return null;
                 if (cls != RoadGroundProbe.NATURAL) buf = add(buf, cnt[0]++, x, yy, z, RoadKind.OP_PIER, lateral);
             }
+            return buf;
+        }
+        // Short wet crossings have no in-stream piers. A long crossing uses a narrow
+        // central support and a horizontal cap, leaving both sides open below it.
+        if (fr <= y - 2 && ground.classify(x, fr, z) == RoadGroundProbe.FLUID
+                && (len <= 48 || lateral > 1)) {
+            if (ground.classify(x, y - 2, z) == RoadGroundProbe.AIR)
+                buf = add(buf, cnt[0]++, x, y - 2, z, RoadKind.OP_GIRDER, lateral);
             return buf;
         }
         int[] rn = new int[]{rs, len};

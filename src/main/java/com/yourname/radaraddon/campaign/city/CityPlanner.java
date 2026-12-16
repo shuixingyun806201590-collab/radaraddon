@@ -48,7 +48,7 @@ public final class CityPlanner {
         this.gradedGround = !p.mut(CityParams.MUT_NO_GRADING) && p.gradeSlope > 0;
         this.grade = gradedGround ? Math.max(p.maxGrade, p.gradeStreet) : p.maxGrade;
         this.t = t;
-        this.p = p;
+        this.p = p.version >= 55 ? p.copy() : p;
         this.cx = cx;
         this.cz = cz;
         this.sea = t.seaLevel();
@@ -127,7 +127,10 @@ public final class CityPlanner {
         return paletteTransforms.computeIfAbsent(key, ignored -> {
             Map<String,String> states = new HashMap<>();
             java.util.function.Function<String,String> apply =
-                    st -> CityHouses.recolour(st, WALLS[wall], ROOFS_T[roof], quartz);
+                    st -> {
+                        String id = CityHouses.recolour(st, WALLS[wall], ROOFS_T[roof], quartz);
+                        return plan.region == null ? id : plan.region.recolour(id);
+                    };
             return state -> states.computeIfAbsent(state, apply);
         });
     }
@@ -301,6 +304,7 @@ public final class CityPlanner {
             @Override public int water(int x, int z) { return u.water(x, z); }
             @Override public int seaLevel() { return u.seaLevel(); }
             @Override public boolean blocked(int x, int z) { return u.blocked(x, z); }
+            @Override public boolean channel(int x, int z) { return u.channel(x, z); }
         };
     }
 
@@ -338,6 +342,7 @@ public final class CityPlanner {
      * ({@link #swampy}), or when its plan on the ground as it lies comes out empty or without its airport. Other towns as they lie.
      */
     private static CityPlan drainedPlan(CityTerrain t, CityParams p, int cx, int cz, long seed, java.util.function.Function<CityTerrain, CityPlan> run) {
+        if (p.version >= 55) t = new CityChannels(t, cx, cz, p.radius);
         boolean drain = p.capital && swampy(t, cx, cz, p.radius);
         CityPlan plan = run.apply(drain ? drained(t) : t);
         if (!drain && p.capital && (plan.size() == 0 || plan.airport == null && !p.mut(CityParams.MUT_NO_AIRPORT))) {
@@ -361,6 +366,7 @@ public final class CityPlanner {
                 }
             plan.log.add("ground drained: " + n + " columns of water at most " + DRAIN_DEPTH + " deep filled");
         }
+        CityCivic.signs(plan);
         return plan;
     }
 
@@ -378,7 +384,7 @@ public final class CityPlanner {
     }
 
     static boolean shallow(CityTerrain t, int x, int z) {
-        return t.wet(x, z) && t.water(x, z) - t.ground(x, z) <= DRAIN_DEPTH;
+        return !t.channel(x, z) && t.wet(x, z) && t.water(x, z) - t.ground(x, z) <= DRAIN_DEPTH;
     }
 
     /** CITY-21 §11: the ground with its shallow water drained (filled to the water's surface). */
@@ -388,6 +394,7 @@ public final class CityPlanner {
             @Override public int water(int x, int z) { return shallow(t, x, z) ? Integer.MIN_VALUE : t.water(x, z); }
             @Override public int seaLevel() { return t.seaLevel(); }
             @Override public boolean blocked(int x, int z) { return t.blocked(x, z); }
+            @Override public boolean channel(int x, int z) { return t.channel(x, z); }
         };
     }
 
@@ -396,6 +403,7 @@ public final class CityPlanner {
      * it - the same as its plan's (the game's entry title for a town whose plan is not in memory, from its saved snapshot).
      */
     public static String[] who(CityTerrain t, CityParams p, int cx, int cz, long seed) {
+        if (p.version >= 55) t = new CityChannels(t, cx, cz, p.radius);
         if (p.capital && swampy(t, cx, cz, p.radius)) t = drained(t);   // CITY-21 §11: as its plan sees it
         if (!p.mut(CityParams.MUT_NO_GRADING) && p.gradeSlope > 0) t = view(t, CityGrading.grade(t, cx, cz, p.radius, p.gradeRim, p.gradeSlope, pits(p)));   // CITY-26: graded, as its plan sees it
         CityPlanner c = new CityPlanner(t, p, cx, cz, seed);
@@ -414,11 +422,11 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 54; // v54 regional identity and street blocks // v53 neighbourhoods  // v52 extends the capital runway. v51 CITY-46: the streets wide enough for a tank to find its way (side streets 15 wall to wall, the main street 19; was 11, 15), nothing standing in the mouth of a street (v50: CITY-43: the houses lit within (no dark corner a zombie spawns in), their banners hung on a wall, their lanterns on a chain, their paths and plants where they stay; CITY-45: the capital as Stalingrad was - its mill a ruin, a block of flats fallen in at one end, its theatre and cathedral each behind a square of its own; no showpiece a solid mass a bomb's repair takes for ground (v49: CITY-44: a city's showpieces with its big buildings - a Gothic department store with its corner tower and spire, a theatre behind its portico, the House of Specialists, a grain elevator, a cathedral of onion domes (v48: CITY-42: the big buildings of a city fought over street by street - the department store on a street corner (its corner rounded, a rotunda over it), a store of ribbon windows, blocks of flats, a steam mill - before the houses (v47: CITY-41: the yards behind the houses built on - workshops, stables and storehouses, a path to each from the street (v46: CITY-40: the capital's grid no side street alongside another nearer than a block of two rows of houses back to back; a turned house on a diagonal front its door in a bay (v45: CITY-39: the ground far from every street given a street of its own (gap streets: the sectors a bay or a pond cut off the rings) (v44: CITY-38: high buildings - the capital 4, a big town 1 - near the middle on the main street, the square and the avenues (v43: CITY-37: a few lots in every town a building site (a pit, piles, walls going up, topped out) (v42: CITY-36: the land round the town as its biome has it - woods, a tree row on the road out, reeds and willows by the water, boulders, dry plants - written softly in the game; earthworks turfed and fields hedged as the land is (v41: CITY-35: every town's edge uneven, not the capital's alone (v40: CITY-34: the grade given back where nothing is built, the capital's rings round its old town only, a grid of blocks beyond out to an uneven edge (radius 300), fields round the town, a tram's span wire only on two masts (v39 and v38 made again as they were: forVersion) (v39: CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors))))))))))))))
+    public static final int VERSION = 55; // v55 regional growth and water protection // v54 regional identity and street blocks // v53 neighbourhoods  // v52 extends the capital runway. v51 CITY-46: the streets wide enough for a tank to find its way (side streets 15 wall to wall, the main street 19; was 11, 15), nothing standing in the mouth of a street (v50: CITY-43: the houses lit within (no dark corner a zombie spawns in), their banners hung on a wall, their lanterns on a chain, their paths and plants where they stay; CITY-45: the capital as Stalingrad was - its mill a ruin, a block of flats fallen in at one end, its theatre and cathedral each behind a square of its own; no showpiece a solid mass a bomb's repair takes for ground (v49: CITY-44: a city's showpieces with its big buildings - a Gothic department store with its corner tower and spire, a theatre behind its portico, the House of Specialists, a grain elevator, a cathedral of onion domes (v48: CITY-42: the big buildings of a city fought over street by street - the department store on a street corner (its corner rounded, a rotunda over it), a store of ribbon windows, blocks of flats, a steam mill - before the houses (v47: CITY-41: the yards behind the houses built on - workshops, stables and storehouses, a path to each from the street (v46: CITY-40: the capital's grid no side street alongside another nearer than a block of two rows of houses back to back; a turned house on a diagonal front its door in a bay (v45: CITY-39: the ground far from every street given a street of its own (gap streets: the sectors a bay or a pond cut off the rings) (v44: CITY-38: high buildings - the capital 4, a big town 1 - near the middle on the main street, the square and the avenues (v43: CITY-37: a few lots in every town a building site (a pit, piles, walls going up, topped out) (v42: CITY-36: the land round the town as its biome has it - woods, a tree row on the road out, reeds and willows by the water, boulders, dry plants - written softly in the game; earthworks turfed and fields hedged as the land is (v41: CITY-35: every town's edge uneven, not the capital's alone (v40: CITY-34: the grade given back where nothing is built, the capital's rings round its old town only, a grid of blocks beyond out to an uneven edge (radius 300), fields round the town, a tram's span wire only on two masts (v39 and v38 made again as they were: forVersion) (v39: CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors))))))))))))))
 
     /** CITY-32: a town planned by this version or by v39 / v38, whose plan this planner makes again exactly (forVersion). */
     public static boolean compatible(int version) {
-        return version == VERSION || version == 53 || version == 52 || version == 51 || version == 50 || version == 49 || version == 48 || version == 47 || version == 46 || version == 45 || version == 44 || version == 43 || version == 42 || version == 41 || version == 40 || version == 39 || version == 38;
+        return version == VERSION || version == 54 || version == 53 || version == 52 || version == 51 || version == 50 || version == 49 || version == 48 || version == 47 || version == 46 || version == 45 || version == 44 || version == 43 || version == 42 || version == 41 || version == 40 || version == 39 || version == 38;
     }
 
     /** CITY-32: the parameters a town planned by {@code version} was planned with (v38: the main street as wide as the others). */
@@ -456,6 +464,17 @@ public final class CityPlanner {
         ponds();
         waterDistance();
         identity(seed);
+        if (plan.region != null && !p.capital) {
+            switch (plan.region.role) {
+                case COLLEGE -> { if (big) univLeft = 1; if (art) theatreLeft = 1; }
+                case NEW -> { if (big) blockLeft += 2; if (art) specLeft++; }
+                case STEEL, OIL, MINE -> { if (big) millLeft++; if (art) soborLeft = 0; }
+                case OLD -> { if (art) gothicLeft = 1; blockLeft = 0; }
+                case GRAIN -> { if (art) elevLeft++; }
+                case TRADE, PORT -> { if (big) deptLeft++; }
+                default -> { }
+            }
+        }
         findPort();                                              // CITY-27: a bay's or an estuary's water for a great port
         airportSite(entry);                                      // CITY-21: the capital's airport's ground (first: the largest; CITY-21 §11 before a fort too)
         if (kind == CityIdentity.FORTRESS && !p.mut(CityParams.MUT_NO_IDENTITY)) fortSite(entry);   // CITY-11: its ground kept from the streets
@@ -519,6 +538,7 @@ public final class CityPlanner {
         freight();                                               // CITY-28: the great port's freight line off the station's track
         airport();                                               // CITY-21
         if (p.capital) flak(hw);                                 // CITY-25: the capital's anti-aircraft positions, before the lots
+        if (plan.region != null) placeSpecial(6, hw);
         placeSpecial(1, hw);                                     // CITY-9: a tower mill and a water tower, before the houses take the frontage
         placeSpecial(2, hw);
         if (!p.mut(CityParams.MUT_NO_IDENTITY)) identityWorks(hw);   // CITY-11: what this kind of town has and shows from afar
@@ -688,7 +708,7 @@ public final class CityPlanner {
         for (int x = cx - r; x <= cx + r; x++)
             for (int z = cz - r; z <= cz + r; z++) {
                 long c0 = CityPlan.cell(x, z);
-                if (seen.contains(c0) || !t.wet(x, z)) continue;
+                if (seen.contains(c0) || !t.wet(x, z) || t.channel(x, z)) continue;
                 // the whole water body (within the town's square): a river or the sea is far bigger than a puddle; an early stop
                 // left the rest of a river unmarked, and its pieces were taken for puddles and built over (user 11-03)
                 List<Long> comp = new ArrayList<>();
@@ -724,9 +744,9 @@ public final class CityPlanner {
     }
 
     private boolean inside(double x, double z) {
-        // All radial lobes retain at least 75% of the radius. Avoid trig for interior lots.
+        // Regional outlines retain half the radius, legacy lobes three quarters.
         double dx=x-cx, dz=z-cz;
-        if (dx*dx+dz*dz < 0.55*p.radius*p.radius) return true;
+        if (dx*dx+dz*dz < (plan.region == null || p.capital ? 0.55 : 0.24)*p.radius*p.radius) return true;
         if (laying == 0) return Math.hypot(x - cx, z - cz) <= p.radius + (hasRoad ? ENTRY_SLACK : 0);   // the main street: from the edge, out to the road
         return Math.hypot(x - cx, z - cz) <= edge(x, z);
     }
@@ -741,7 +761,8 @@ public final class CityPlanner {
     private double edge(double x, double z) {
         if (!lobed()) return p.radius;
         if (lobes == null) lobes = lobes(p, seed);
-        return edge(p, lobes, axis, x - cx, z - cz);
+        double old = edge(p, lobes, axis, x - cx, z - cz);
+        return plan.region == null || p.capital ? old : plan.region.radius(x - cx, z - cz, axis, old);
     }
 
     /** CITY-34: the capital's edge toward (x, z), as its planner draws it (the checks measure the town against it). */
@@ -1098,6 +1119,20 @@ public final class CityPlanner {
             for (int k = Math.max(0, i - smooth); k <= Math.min(n - 1, i + smooth); k++) { sum += gr[k]; c++; }
             s[i] = sum / c;
         }
+        // Smooth the approach toward the reserved bridge height. A moving average alone
+        // pulls the deck into the river where both banks are low.
+        if (p.version >= 55 && !spanLevel.isEmpty()) {
+            for (int step = -1; step <= 1; step += 2) {
+                double ramp = Double.NEGATIVE_INFINITY;
+                for (int i = step > 0 ? 0 : n - 1; i >= 0 && i < n; i += step) {
+                    int qx = (int) Math.round(x[i]), qz = (int) Math.round(z[i]);
+                    if (t.channel(qx, qz) && spanLevel.containsKey(CityPlan.cell(qx, qz)))
+                        ramp = Math.max(ramp, t.water(qx, qz) + DECK);
+                    s[i] = Math.max(s[i], ramp);
+                    ramp -= grade;
+                }
+            }
+        }
         if (!Double.isNaN(pinStart)) s[0] = pinStart;
         if (!p.mut(CityParams.MUT_NO_GRADE))
             for (int pass = 0; pass < 3; pass++) {
@@ -1222,6 +1257,7 @@ public final class CityPlanner {
         // a lone cell (rounding at a clipped end) with no neighbour in the street is left out
         cells.keySet().removeIf(c -> { int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) { long m = CityPlan.cell(x + d[0], z + d[1]); if (cells.containsKey(m) || plan.street.containsKey(m)) return false; } return true; });
         if (!p.mut(CityParams.MUT_ROUGH_JOINS)) ramped += rampJoins(cells);
+        if (p.version >= 55 && !spanLevel.isEmpty()) deckApproaches(cells);
         // only what joins the streets already laid in steps of at most one block is paved (a side street that met another one at a
         // different height left a pocket behind the meeting): flood from the joining cells (the first street: from its start)
         Set<Long> reach = new HashSet<>();
@@ -3796,7 +3832,7 @@ public final class CityPlanner {
             return grandType(CityGrand.UNIVERMAG + (lotSide > 0 || p.mut(CityParams.MUT_GRAND_NO_CORNER) ? ".left" : ".right"));
         if (gothicLeft > 0 && main && r < GRAND_REACH && grandRoom(CityArt.GOTHIC, x, z)) return grandType(CityArt.GOTHIC + ".mur");   // CITY-44
         if (deptLeft > 0 && r < GRAND_REACH && grandRoom(CityGrand.DEPT, x, z)) return grandType(CityGrand.DEPT + ".ribbon");
-        boolean war = p.version >= 50 && p.capital && !p.mut(CityParams.MUT_NO_RUINS);   // CITY-45: the capital's ruins and squares
+        boolean war = p.version >= 50 && (p.capital || plan.region != null && plan.region.age == CityRegion.Age.DECLINE) && !p.mut(CityParams.MUT_NO_RUINS);   // CITY-45: the capital's ruins and squares
         boolean hollow = p.version >= 50;                        // v50: the showpieces with no solid mass a blast's repair takes for ground
         if (theatreLeft > 0 && r < GRAND_REACH + showReach && grandRoom(CityArt.THEATRE, x, z)) return grandType(CityArt.THEATRE + (war ? ".square" : hollow ? ".portico.attic" : ".portico"));
         if (blockLeft > 0 && r < GRAND_REACH + 0.05 && grandRoom(CityGrand.BLOCK, x, z))
@@ -4048,6 +4084,36 @@ public final class CityPlanner {
      */
     /** CITY-26 (user 11-05 "有河有水你直接搭桥就是了"): bridges a town may build over its water (3 before). */
     static final int SPANS = 8;
+    /** Two blocks of open air plus soffit and paving. */
+    private static final int DECK = 4;
+
+    /** Rounding, overlapping lateral samples and junctions can pull the final pavement below
+     * the profile. Raise affected approach cells before the street reachability pass. */
+    private void deckApproaches(Map<Long, int[]> cells) {
+        ArrayDeque<Long> queue = new ArrayDeque<>();
+        for (Map.Entry<Long, int[]> e : cells.entrySet()) {
+            long c = e.getKey();
+            if (!spanDeck.contains(c) || plan.street.containsKey(c)) continue;
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            if (!t.channel(x, z)) continue;
+            int floor = t.water(x, z) + DECK;
+            if (e.getValue()[1] < floor) {
+                e.getValue()[1] = floor;
+                queue.add(c);
+            }
+        }
+        while (!queue.isEmpty()) {
+            long c = queue.poll();
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), floor = cells.get(c)[1] - 1;
+            for (int[] d : CityAngled.STEP) {
+                long m = CityPlan.cell(x + d[0], z + d[1]);
+                int[] cell = cells.get(m);
+                if (cell == null || cell[1] >= floor || plan.street.containsKey(m)) continue;
+                cell[1] = floor;
+                queue.add(m);
+            }
+        }
+    }
 
     private double[] span(double x, double z, double ang) {
         if (p.mut(CityParams.MUT_NO_WATERFRONT) || spans.size() >= SPANS) return null;
@@ -4071,6 +4137,14 @@ public final class CityPlanner {
             if (!dry) return null;
             int far = g(bx + ux * (k + w), bz + uz * (k + w));
             if (Math.abs(far - lev) > (k + w) / 4) lev = Math.max(lev, far);   // the deck at the higher bank, ramps on land
+            if (p.version >= 55) {
+                for (int kk = 0; kk <= k + w; kk++)
+                    for (int l = -w - 1; l <= w + 1; l++) {
+                        int qx = bx + ux * kk - uz * l, qz = bz + uz * kk + ux * l;
+                        if (t.channel(qx, qz)) lev = Math.max(lev, t.water(qx, qz) + DECK);
+                    }
+                if (lev - Math.min(g(bx, bz), far) > p.streetCut) return null;
+            }
             for (int kk = 0; kk <= k + w; kk++)
                 for (int l = -w - 1; l <= w + 1; l++) {
                     int qx = bx + ux * kk - uz * l, qz = bz + uz * kk + ux * l;
@@ -4103,7 +4177,7 @@ public final class CityPlanner {
                 boolean steel = k > p0 + 1 && k < p1 - 1;
                 if (Math.abs(l) == w + 1) plan.set(x, dl + 1, z, steel ? "minecraft:iron_bars" : "minecraft:stone_brick_wall");
                 else plan.set(x, dl - 1, z, steel ? "minecraft:polished_blackstone" : "minecraft:stone_bricks");
-                if (k == p0 || k == p0 + 1 || k == p1 || k == p1 - 1)       // the piers under the opening span
+                if ((k == p0 || k == p0 + 1 || k == p1 || k == p1 - 1) && !t.channel(x, z))       // the piers under the opening span
                     for (int y = t.ground(x, z) + 1; y < dl - 1; y++) plan.set(x, y, z, "minecraft:stone_bricks");
                 if ((k == p0 + 1 || k == p1 - 1) && Math.abs(l) == w + 1) {    // towers with the counterweight beam across
                     for (int y = dl + 1; y <= dl + 7; y++) plan.set(x, y, z, "minecraft:polished_blackstone_wall");
@@ -4171,7 +4245,7 @@ public final class CityPlanner {
                     for (int dk = 0; dk < 2; dk++) {
                         int x = bx + ux * (k + dk) - uz * l, z = bz + uz * (k + dk) + ux * l;
                         long c = CityPlan.cell(x, z);
-                        if (!spanLevel.containsKey(c)) continue;
+                        if (!spanLevel.containsKey(c) || t.channel(x, z)) continue;
                         // the deck stands where the street was laid (its profile may part from the corridor's planned level)
                         int dl = plan.street.containsKey(c) ? plan.street.get(c) : spanLevel.get(c);
                         for (int y = t.ground(x, z) + 1; y < dl - 1; y++) plan.set(x, y, z, "minecraft:stone_bricks");
@@ -5278,7 +5352,7 @@ public final class CityPlanner {
                             // The entry road ends at the plaza. Its imaginary continuation behind the plaza
                             // must not rule out the opposite side of a diagonal approach.
                             boolean entryRoad = off < 12 && (extension == 0 || (x-cx)*ex + (z-cz)*ez >= 0);
-                            if (d > p.radius || d < p.plaza + 14 || entryRoad || w && !wetOk || t.blocked(x, z) || taken.test(k)) { ok = false; break; }
+                            if (d > p.radius || d < p.plaza + 14 || entryRoad || w && (!wetOk || p.version >= 55) || t.blocked(x, z) || taken.test(k)) { ok = false; break; }
                             int g = t.ground(x, z);
                             if (w) { waterTop = Math.max(waterTop, t.water(x, z)); wet++; }
                             lo = Math.min(lo, g); hi = Math.max(hi, g);
@@ -5298,8 +5372,23 @@ public final class CityPlanner {
                             work += Math.abs(g - (f - 1)) * (wv[q] ? 1.5 : 1);
                         }
                         if (!ok) continue;
-                        if (first) return new AirSite(ap.at(f), work * stride, wet * stride);
                         double score = work + (1 - align) * 40000 + Math.abs(shift) * 200;
+                        if (!first && score >= best) continue;
+                        // The coarse fallback can miss a narrow channel between samples. The real
+                        // runway always uses stride one. Check its perimeter against raised water, too.
+                        if (p.version >= 55 && (wetOk || stride == 1)) {
+                            for (int i = 0; i < ab.length && ok; i += 2) {
+                                int x = ap.x(ab[i], ab[i + 1]), z = ap.z(ab[i], ab[i + 1]);
+                                if (stride > 1 && ++read > budget) return first ? null : pick;
+                                if (stride > 1 && t.wet(x, z)) { ok = false; break; }
+                                for (int[] d : CityAngled.STEP) {
+                                    int nx1 = x + d[0], nz1 = z + d[1];
+                                    if (t.channel(nx1, nz1) && t.water(nx1, nz1) >= f) { ok = false; break; }
+                                }
+                            }
+                            if (!ok) continue;
+                        }
+                        if (first) return new AirSite(ap.at(f), work * stride, wet * stride);
                         if (score < best) { best = score; pick = new AirSite(ap.at(f), work * stride, wet * stride); }
                     }
             }
@@ -5449,6 +5538,21 @@ public final class CityPlanner {
                 : CityIdentity.kind(riverTown, seaTown, relief, province);
         plan.kind = CityIdentity.TYPES[kind];
         terrainStyle(seed, relief);
+        if (p.version >= 55 && !p.mut(CityParams.MUT_NO_IDENTITY) && !p.mut(CityParams.MUT_NO_TERRAIN_STYLE)) {
+            plan.region = new CityRegion(p, t, cx, cz, province, relief, seaTown, riverTown, kind, seed);
+            CityRegion.Culture style = plan.region.culture;
+            swapTo(0, style.a);
+            swapTo(1, style.b);
+            wallTown = style.wall;
+            roofTown = style.roof;
+            favRoof = style.gable;
+            roadStyle = style.street;
+            treeMain = style.tree;
+            squareStyle = plan.region.signature % SQUARES.length;
+            p.branchEvery = plan.region.gap;
+            plan.character = plan.region.description() + " | " + style.facade + "/" + style.tiles;
+            plan.log.add(plan.character);
+        }
         plan.seaPort = seaTown;
         // a town on the sea takes a harbour's name half the time (-haven, -sluis, -zijl, -duin, -hoek)
         plan.name = CityIdentity.name(seed ^ (0x51ED27L * (province + 1)), cx, cz, seaTown && CityFort.hash(seed, cx, 77, cz) < 0.5 ? CityIdentity.PORT : kind);   // the province too: two provinces' towns of one seed and site differ
@@ -6419,6 +6523,7 @@ public final class CityPlanner {
                 if (R - landing < 40) { plan.log.add("river: far bank only " + (R - landing) + " deep inside the town, no bridge"); continue; }
                 Integer lev = plan.street.get(CityPlan.cell(cx + px * u + ex * vq, cz + pz * u + ez * vq));
                 if (lev == null) continue;
+                if (p.version >= 55 && !quayClear(px, pz, ex, ez, u, vq + w + 1, landing, lev, w)) continue;
                 bridge(px, pz, ex, ez, u, vq + w + 1, landing, lev, hw);
                 // the city on the far bank: a street on from the bridge, its own quay, side streets
                 List<double[]> raw = new ArrayList<>();
@@ -6842,14 +6947,29 @@ public final class CityPlanner {
         return best;
     }
 
+    /** A quay bridge starts on existing paving. It can rise one step per two blocks from either end. */
+    private int quayRise(int v, int v0, int landing) {
+        return p.version < 55 ? 0 : Math.min(DECK - 1, Math.min(v - v0 + 2, landing - v + 1) / 2);
+    }
+
+    private boolean quayClear(int px, int pz, int ex, int ez, int u, int v0, int landing, int level, int w) {
+        for (int v = v0; v <= landing; v++)
+            for (int l = -w - 1; l <= w + 1; l++) {
+                int x = cx + px * (u + l) + ex * v, z = cz + pz * (u + l) + ez * v;
+                if (t.channel(x, z) && level + quayRise(v, v0, landing) < t.water(x, z) + 2) return false;
+            }
+        return true;
+    }
+
     /**
      * A stone bridge (Regentessebrug type) from depth v0 to the landing on the far bank: the street's width at the quay's level, a
      * deck on stone piers every 8 blocks with arches between them, parapets with lamps; the water under it stays open.
      */
-    private void bridge(int px, int pz, int ex, int ez, int u, int v0, int landing, int lev, int hw) {
+    private void bridge(int px, int pz, int ex, int ez, int u, int v0, int landing, int base, int hw) {
         int w = hw + p.pavement;
         int firstWet = -1;
         for (int v = v0; v <= landing; v++) {
+            int lev = base + quayRise(v, v0, landing);
             boolean anyWet = false;
             for (int l = -w - 1; l <= w + 1; l++) {
                 int x = cx + px * (u + l) + ex * v, z = cz + pz * (u + l) + ez * v;
@@ -6895,10 +7015,11 @@ public final class CityPlanner {
             for (int l = -w - 1; l <= w + 1; l++)
                 for (int dv = 0; dv < 2; dv++) {
                     int x = cx + px * (u + l) + ex * (v + dv), z = cz + pz * (u + l) + ez * (v + dv);
-                    if (!water(x, z)) continue;
+                    if (!water(x, z) || t.channel(x, z)) continue;
+                    int lev = base + quayRise(v + dv, v0, landing);
                     for (int y = t.ground(x, z) + 1; y < lev - 1; y++) plan.set(x, y, z, "minecraft:stone_bricks");
                     int ax = cx + px * (u + l) + ex * (v + (dv == 0 ? -1 : 2)), az = cz + pz * (u + l) + ez * (v + (dv == 0 ? -1 : 2));
-                    if (water(ax, az)) { plan.set(ax, lev - 2, az, "minecraft:stone_brick_stairs[facing=" + compass(ex * (dv == 0 ? 1 : -1), ez * (dv == 0 ? 1 : -1)) + ",half=top]"); plan.harbour.add(CityPlan.cell(ax, az)); }
+                    if (water(ax, az) && !t.channel(ax, az)) { plan.set(ax, lev - 2, az, "minecraft:stone_brick_stairs[facing=" + compass(ex * (dv == 0 ? 1 : -1), ez * (dv == 0 ? 1 : -1)) + ",half=top]"); plan.harbour.add(CityPlan.cell(ax, az)); }
                 }
     }
 
@@ -6938,7 +7059,8 @@ public final class CityPlanner {
         if (districts != null) {
             int x = (int)Math.round(st.x[i] - side * 15 * st.dz[i]);
             int z = (int)Math.round(st.z[i] + side * 15 * st.dx[i]);
-            return districts.at(x, z, harbour);
+            District d = districts.at(x, z, harbour);
+            return plan.region == null ? d : plan.region.quarter(d, x - cx, z - cz);
         }
         if (harbour) return District.QUAY;
         int x = (int)Math.round(st.x[i] - side * 18 * st.dz[i]);
@@ -7470,14 +7592,14 @@ public final class CityPlanner {
     private boolean placeSpecial(int kind, int hw) {
         if (p.mut(CityParams.MUT_NO_LANDMARKS)) return false;
         // 1 windmill, 2 water tower, 3 town tower with spire, 4 lighthouse, 5 gasworks (CITY-11): footprint, door radius, where
-        double rad = new double[]{0, 5.7, 4.7, 4.8, 4.8, 11.5}[kind], body = new double[]{0, 4.6, 3.1, 4.4, 3.2, 7.3}[kind];
+        double rad = new double[]{0, 5.7, 4.7, 4.8, 4.8, 11.5, 8.25}[kind], body = new double[]{0, 4.6, 3.1, 4.4, 3.2, 7.3, 6.0}[kind];
         // CITY-12: its design (the same round site for each; the door's radius its own)
         int design = kind == 1 ? (millsBuilt % 2 == 0 ? millFirst : millSecond) : kind == 2 ? waterDesign : kind == 3 ? towerDesign : kind == 4 ? lightDesign : 0;
         if (kind == 1) body = CityAngled.millBody(design);
         else if (kind == 2) body = CityAngled.waterBody(design);
         else if (kind == 3) body = CityLandmarks.towerBody(design);
         else if (kind == 4) body = CityLandmarks.lightBody(design);
-        double rMin = new double[]{0, edgeMills ? 0.82 : 0.7, 0.3, 0.0, 0.15, 0.4}[kind], rMax = new double[]{0, 1.0, 0.65, 0.5, 1.0, 0.95}[kind];   // mills out at the edge, where houses fit worst
+        double rMin = new double[]{0, edgeMills ? 0.82 : 0.7, 0.3, 0.0, 0.15, 0.4, 0.10}[kind], rMax = new double[]{0, 1.0, 0.65, 0.5, 1.0, 0.95, 0.78}[kind];   // mills out at the edge, where houses fit worst
         // a market town's tower between its inner and outer streets: in the plain grid's tight core blocks a round plan broke a
         // whole block's street wall (plain frontage 69% -> 65% in the core, 66% out here)
         if (kind == 3 && kind() == CityIdentity.MARKET) { rMin = 0.5; rMax = 0.75; }
@@ -7509,7 +7631,7 @@ public final class CityPlanner {
                             if (Math.hypot(x + 0.5 - ccx, z + 0.5 - ccz) > rad) continue;
                             long c = CityPlan.cell(x, z);
                             int gr = g(x, z);
-                            String why = !inside(x, z) ? "edge" : wet(x, z) ? "wet" : lots.contains(c) ? "lot" : plan.street.containsKey(c) ? "street" : taken.contains(c) ? "taken" : gr - lev > p.maxCut - 1 || lev - gr > p.maxFill - 1 ? "relief" : null;
+                            String why = !inside(x, z) ? "edge" : (p.version >= 55 ? lotWet(x, z) : wet(x, z)) ? "wet" : lots.contains(c) ? "lot" : plan.street.containsKey(c) ? "street" : taken.contains(c) ? "taken" : gr - lev > p.maxCut - 1 || lev - gr > p.maxFill - 1 ? "relief" : null;
                             for (int[] d : CityAngled.STEP) if (why == null && lots.contains(CityPlan.cell(x + d[0], z + d[1]))) why = "ring";
                             if (why != null) { ok = false; SPWHY.merge(why, 1, Integer::sum); }
                             cells.add(c);
@@ -7577,20 +7699,21 @@ public final class CityPlanner {
                         case 1: height = CityAngled.mill(design, plan, cells, ccx, ccz, floor, facing, dx, dz, step[0], step[1]); millsBuilt++; break;
                         case 2: height = CityAngled.water(design, plan, cells, ccx, ccz, floor, facing, dx, dz); break;
                         case 3: height = CityLandmarks.tower(design, plan, cells, ccx, ccz, floor, facing, dx, dz, pal[1], pal[3], design == CityLandmarks.ZADELDAK ? "minecraft:deepslate_tiles" : spireRoof); break;
+                        case 6: height = CityCivic.build(plan, cells, ccx, ccz, floor, facing, dx, dz); break;
                         case 4: height = CityLandmarks.light(design, plan, cells, ccx, ccz, floor, facing, dx, dz); break;
                         default: height = CityLandmarks.gasworks(plan, cells, ccx, ccz, floor, facing, dx, dz, (int) Math.round(st.dx[i] / tl * 9), (int) Math.round(st.dz[i] / tl * 9));   // the chimney beside the holder, along the street
                     }
                     if (!p.mut(CityParams.MUT_EMPTY_HOUSES)) CityInteriors.doorway(plan, dx, floor, dz, facing);   // CITY-15: a round wall thick at the door
                     int[] rect = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
                     for (long c : cells) { int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); rect[0] = Math.min(rect[0], x); rect[1] = Math.min(rect[1], z); rect[2] = Math.max(rect[2], x); rect[3] = Math.max(rect[3], z); }
-                    String name = new String[]{"", "windmill", "watertower", "spire", "lighthouse", "gasworks"}[kind]
+                    String name = new String[]{"", "windmill", "watertower", "spire", "lighthouse", "gasworks", "civic"}[kind]
                             + (kind == 1 ? "." + CityAngled.MILLS[design] : kind == 2 ? "." + CityAngled.WATERS[design] : kind == 3 ? "." + CityLandmarks.TOWERS[design] : kind == 4 ? "." + CityLandmarks.LIGHTS[design] : "");
                     plan.houses.add(new CityPlan.House("angled:" + name, rect, floor, facing, dx, floor, dz, outX, outZ, height, cells));
                     specials.add(new double[]{ccx, ccz});
                     plan.log.add(name + " at " + (int) (ccx - cx) + "," + (int) (ccz - cz) + " (" + height + " high)");
                     return true;
                 }
-        plan.log.add("no room for a " + new String[]{"", "windmill", "water tower", "town tower", "lighthouse", "gasworks"}[kind] + " " + SPWHY);
+        plan.log.add("no room for a " + new String[]{"", "windmill", "water tower", "town tower", "lighthouse", "gasworks", "civic"}[kind] + " " + SPWHY);
         return false;
     }
 
@@ -7716,7 +7839,7 @@ public final class CityPlanner {
             long c = e.getKey();
             if (e.getValue() == 0 || fixed.containsKey(c)) continue;
             int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
-            if (wet(x, z)) continue;               // never fill the sea or a river
+            if (wet(x, z) || t.channel(x, z)) continue;   // even under an unused span
             // CITY-19 (user 11-04 "这土和草方块没清理掉"): nor the water a haven was dug for - the slope from its quay walls was
             // laid over the basin as earth and turf, hanging over the water
             if (plan.haven.contains(c) && !p.mut(CityParams.MUT_BLEND_HAVEN)) continue;
