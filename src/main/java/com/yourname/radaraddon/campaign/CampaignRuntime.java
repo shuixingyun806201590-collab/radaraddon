@@ -37,7 +37,7 @@ public final class CampaignRuntime {
     public static boolean componentAlive(CampaignSavedData d,CampaignNode n,CampaignKind k){CampaignUnit u=component(d,n,k);return u!=null&&u.alive();}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!(e.level instanceof ServerLevel l)||!VsPhysics.isLiveLevel(l)||l.dimension()!=Level.OVERWORLD)return;
-        CampaignSavedData d=CampaignSavedData.get(l);if(!d.enabled){CampaignVillageFarWork.clear(l);CampaignConvoys.hold(l,true);return;}boolean held=d.paused||l.players().stream().noneMatch(p->!p.isSpectator()&&!(p instanceof net.minecraftforge.common.util.FakePlayer));CampaignBodies.holdAll(l,d,held);CampaignConvoys.hold(l,held);if(held){CampaignVillageFarWork.clear(l);for(CampaignUnit unit:d.units.values())if(unit.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(unit.pos));return;}
+        CampaignSavedData d=CampaignSavedData.get(l);if(!d.enabled){CampaignVillageFarWork.clear(l);VillageContinuation.clear(l);CampaignConvoys.hold(l,true);return;}boolean held=d.paused||l.players().stream().noneMatch(p->!p.isSpectator()&&!(p instanceof net.minecraftforge.common.util.FakePlayer));CampaignBodies.holdAll(l,d,held);CampaignConvoys.hold(l,held);if(held){CampaignVillageFarWork.clear(l);VillageContinuation.clear(l);for(CampaignUnit unit:d.units.values())if(unit.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(unit.pos));return;}
         CampaignBudget.begin();
         try{run(l,d);}finally{CampaignBudget.end(d.clock);}
     }
@@ -94,7 +94,7 @@ public final class CampaignRuntime {
         // Moving units, live battles and node state changes persist; an idle campaign only persists its clock once a minute.
         if(moved||d.clock%1200==0||d.nodes.values().stream().anyMatch(n->n.battleStart>=0||n.inTransit!=null||n.placing))d.setDirty();
     }
-    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l){CampaignVillageFarWork.clear(l);CampaignIntel.clear(l);CampaignSight.clear();CampaignCombat.clear(l);com.yourname.radaraddon.vs2.KinematicShipVelocity.clear();CampaignEmcon.clear();java.util.Arrays.fill(COAST,null);java.util.Arrays.fill(SITE_MISSES,0);CampaignTerrain.clearCache(l);CampaignVehicles.clearEnsureBackoff();CampaignIntruders.clear();CampaignWreck.clear();CampaignFront.clearTransient();CampaignCitySiege.clear();}}
+    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel l){CampaignVillageFarWork.clear(l);VillageContinuation.clear(l);CampaignIntel.clear(l);CampaignSight.clear();CampaignCombat.clear(l);com.yourname.radaraddon.vs2.KinematicShipVelocity.clear();CampaignEmcon.clear();java.util.Arrays.fill(COAST,null);java.util.Arrays.fill(SITE_MISSES,0);CampaignTerrain.clearCache(l);CampaignVehicles.clearEnsureBackoff();CampaignIntruders.clear();CampaignWreck.clear();CampaignFront.clearTransient();CampaignCitySiege.clear();}}
     static void preparePacTest(ServerLevel l,CampaignSavedData d){if(!d.initialized)initialize(l,d);if(d.nodes.values().stream().noneMatch(n->!n.depot()))createNode(l,d);}
     private static void initialize(ServerLevel l,CampaignSavedData d){
         // ZONE-1 (PL-028, user 11-23): a new campaign is one large irregular zone from the world seed (card v2). Old saves

@@ -95,6 +95,72 @@ public final class NativeVillageChecks {
         CampaignVillageFarWork.maintain(l,campaign);CampaignVillageFarWork.tick(l,campaign,l.data);n.pos=n.pos.add(16,0,0);CampaignVillageFarWork.maintain(l,campaign);check(l.holds.isEmpty(),"node relocation cancels old anchor lease");CampaignVillageFarWork.clear(l);
         int claims=l.claims;CampaignRoadQuery.ready=false;CampaignVillageFarWork.tick(l,campaign,l.data);check(l.claims==claims,"cold road caches do not trigger far world work");CampaignRoadQuery.ready=true;
     }
+    private static void selectedSiteContinuation() throws Exception {
+        ProbeLevel l=ProbeLevel.create();
+        CampaignSavedData d=new CampaignSavedData();
+        CampaignNode n=node(); d.nodes.put(n.id,n);
+        CampaignVillageSite site=CampaignVillages.site(l,l.data,n);
+        finish(new CampaignVillageFarJob(l,d,l.data,n,site,source(site)),d,l.data,n);
+        check(site.clusterChosen && site.slot==0 && site.writes.isEmpty(),"selected site ready for near handoff");
+        int x=site.clusterX,z=site.clusterZ,q=site.clusterQuarter;
+        n.placed=true;
+        CampaignConstruction.active=CampaignConstruction.spare=true;
+        CampaignBases.distance=50;
+        try {
+            // Ensure this branch can start off the old once-per-second boundary. Stop before
+            // any resource I/O and substitute the same template source used by the remote test.
+            d.clock+=d.clock%20==19?2:1;
+            CampaignBudget.nanos=0;
+            CampaignVillages.tick(l,d);
+            Field pending=VillageContinuation.class.getDeclaredField("job");
+            pending.setAccessible(true);
+            CampaignVillageFarJob job=(CampaignVillageFarJob)pending.get(null);
+            check(job!=null && job.site==site && job.access.residentFirst,"near preflight adopts chosen site");
+            Field templates=CampaignVillageFarJob.class.getDeclaredField("source");
+            templates.setAccessible(true);templates.set(job,source(site));
+            CampaignBudget.nanos=Long.MAX_VALUE;
+            l.available.clear(); l.autoReady=false;
+            int reads=l.reads;
+            for(int turn=0;turn<100 && l.holds.isEmpty();turn++){d.clock++;CampaignVillages.tick(l,d);}
+            check(!l.holds.isEmpty() && l.reads==reads && site.writes.isEmpty(),"preflight defers a missing chunk");
+            CampaignConstruction.spare=false;d.clock++;CampaignVillages.tick(l,d);
+            check(l.holds.isEmpty() && pending.get(null)==job && site.slot==0,"pressure releases holds without discarding selected preflight");
+            CampaignConstruction.spare=true;l.autoReady=true;
+            for(int turn=0;turn<1000 && site.slot==0;turn++){d.clock++;CampaignVillages.tick(l,d);}
+            check(site.slot==1 && site.cursor==0 && site.writes.size()>1 && l.writes==0,"resumed preflight publishes one complete journal");
+            check(x==site.clusterX && z==site.clusterZ && q==site.clusterQuarter,"no reselection or rotation on handoff");
+            check(l.holds.isEmpty() && pending.get(null)==null,"completed preflight retires its holds");
+
+            l.available.clear();l.autoReady=false;
+            BlockPos next=site.writes.get(0).pos();
+            long key=ChunkPos.asLong(next.getX()>>4,next.getZ()>>4);
+            d.clock++;CampaignVillages.tick(l,d);
+            check(site.cursor==0 && l.holds.size()==1 && l.holds.values().iterator().next().equals(Set.of(key)),
+                    "missing write cell borrows exactly its own chunk");
+            d.paused=true;CampaignVillages.tick(l,d);
+            check(l.holds.isEmpty() && site.cursor==0 && l.writes==0,"pause releases pending write ticket");
+            l.available.add(key);d.paused=false;CampaignBudget.nanos=0;
+            d.clock++;CampaignVillages.tick(l,d);
+            check(site.cursor==1 && l.writes==1 && site.owned.contains(next.asLong()),"resume accepts one cell with exhausted time slice");
+            int size=site.writes.size();
+            d.paused=true;CampaignVillages.tick(l,d);
+            check(site.cursor==1 && site.writes.size()==size && l.writes==1,"pause preserves partially consumed journal");
+            d.paused=false; l.autoReady=true;CampaignBudget.nanos=Long.MAX_VALUE;
+            int turns=0;
+            while(site.cursor<size && ++turns<=1000){
+                int before=site.cursor;
+                d.clock++;CampaignVillages.tick(l,d);
+                check(site.cursor-before<=20*CampaignVillages.BLOCKS_PER_TICK,"near placement cap");
+            }
+            check(site.cursor==size && site.slot==1 && l.writes==size && site.owned.size()==size,
+                    "remaining writes resume exactly once");
+            check(l.holds.isEmpty() && l.changes.contains(key),"near resume releases holds and refreshes DH");
+        } finally {
+            VillageContinuation.clear(l);CampaignVillageFarWork.clear(l);
+            CampaignBudget.nanos=Long.MAX_VALUE;CampaignBases.distance=1000;
+            CampaignConstruction.active=CampaignConstruction.spare=false;
+        }
+    }
     private static void backgroundIo()throws Exception{
         var entered=new java.util.concurrent.CountDownLatch(1);var unblock=new java.util.concurrent.CountDownLatch(1);var executed=new java.util.concurrent.atomic.AtomicInteger();
         CampaignVillageTemplateRead blocked=CampaignVillageTemplateIo.submit(()->{entered.countDown();unblock.await();return "{}";},new java.util.concurrent.atomic.AtomicBoolean());
@@ -107,5 +173,5 @@ public final class NativeVillageChecks {
         check(refused,"stuck reader retains one physical worker and one queued request, no replacement thread");
         unblock.countDown();check(retained.future.get(2,java.util.concurrent.TimeUnit.SECONDS).equals("{}")&&executed.get()==1,"cancelled queued read is removed; retained request resumes on same worker");retained.close();
     }
-    public static void main(String[] args)throws Exception{SharedConstants.tryDetectVersion();Bootstrap.bootStrap();Field f=Unsafe.class.getDeclaredField("theUnsafe");f.setAccessible(true);unsafe=(Unsafe)f.get(null);streamingAndBounds();backgroundIo();remotePlanAndPendingLastEntry();missingAndCancellation();System.out.println("PASS NativeVillageChecks "+checks+" checks; official MC types with explicit world/service boundaries, no live Forge/DH claim");}
+    public static void main(String[] args)throws Exception{SharedConstants.tryDetectVersion();Bootstrap.bootStrap();Field f=Unsafe.class.getDeclaredField("theUnsafe");f.setAccessible(true);unsafe=(Unsafe)f.get(null);streamingAndBounds();backgroundIo();remotePlanAndPendingLastEntry();missingAndCancellation();selectedSiteContinuation();System.out.println("PASS NativeVillageChecks "+checks+" checks; official MC types with explicit world/service boundaries, no live Forge/DH claim");}
 }

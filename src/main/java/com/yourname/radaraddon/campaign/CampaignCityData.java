@@ -36,6 +36,9 @@ public final class CampaignCityData extends SavedData {
     final java.util.Set<Long>[] doneChunks = new java.util.Set[SLOTS];
     /** CITY-4 economy review M1 (key {@code fixtures}, added; an older file reads empty): the positions of the city's Create / CBC
      *  blocks, locked while the city is building or built (not mined, used, pushed or blown up), freed by undo. */
+    // Coarse location -> possible owner bits. Collisions and retired entries can only cause
+    // extra exact checks. The 64 KiB filter is rebuilt from the existing NBT on load.
+    private final long[] fixtureOwners = new long[8192];
     final it.unimi.dsi.fastutil.longs.LongOpenHashSet[] fixtures = new it.unimi.dsi.fastutil.longs.LongOpenHashSet[SLOTS];
     /** The planner version a city began building with (key {@code planner}, added; an older file reads the current version). */
     final int[] planner = new int[SLOTS];
@@ -135,7 +138,7 @@ public final class CampaignCityData extends SavedData {
             d.shapeTotal[i] = c.getInt("shapeTotal");
             d.shapeCursor[i] = Math.max(0, c.getInt("shapeCursor"));
             for (long done : c.getLongArray("done")) d.doneChunks[i].add(done);
-            for (long f : c.getLongArray("fixtures")) d.fixtures[i].add(f);
+            for (long f : c.getLongArray("fixtures")) d.addFixture(i, f);
             int[] g = c.getIntArray("guns"), gs = c.getIntArray("gunSites");
             if (g.length % GUN_INTS == 0 && gs.length % 6 == 0) { d.gunState[i] = c.getInt("gunState"); d.guns[i] = g; d.gunSites[i] = gs; }
             if (d.state[i] == BUILDING && d.heights[i] == null) d.state[i] = SITED;   // a building city without its snapshot plans again
@@ -239,15 +242,30 @@ public final class CampaignCityData extends SavedData {
     void fixtures(int zone, long[] at) {
         if (fixtures[zone].size() == at.length) { boolean same = true; for (long f : at) if (!fixtures[zone].contains(f)) { same = false; break; } if (same) return; }
         fixtures[zone].clear();
-        for (long f : at) fixtures[zone].add(f);
+        for (long f : at) addFixture(zone, f);
         setDirty();
+    }
+
+    private static int fixtureBucket(long pos) {
+        int x = net.minecraft.core.BlockPos.getX(pos) >> 6;
+        int z = net.minecraft.core.BlockPos.getZ(pos) >> 6;
+        return it.unimi.dsi.fastutil.HashCommon.mix(x * 31 + z) & 8191;
+    }
+
+    private void addFixture(int slot, long pos) {
+        fixtureOwners[fixtureBucket(pos)] |= 1L << slot;
+        fixtures[slot].add(pos);
     }
 
     /** {@code pos} (BlockPos long) is a fixture of a city that stands or is being built, not being undone, other than zone {@code skip}
      *  (the city writing now: its own fixtures do not stop it; -1 for none). */
     boolean fixture(long pos, boolean[] undoing, int skip) {
-        for (int z = 0; z < SLOTS; z++)
-            if (z != skip && (state[z] == BUILDING || state[z] == BUILT) && !undoing[z] && !fixtures[z].isEmpty() && fixtures[z].contains(pos)) return true;
+        long candidates = fixtureOwners[fixtureBucket(pos)];
+        while (candidates != 0) {
+            for (int z = Long.numberOfTrailingZeros(candidates); z < SLOTS; z += Long.SIZE)
+                if (z != skip && (state[z] == BUILDING || state[z] == BUILT) && !undoing[z] && fixtures[z].contains(pos)) return true;
+            candidates &= candidates - 1;
+        }
         return false;
     }
 

@@ -50,15 +50,19 @@ final class CityAngled {
 
         /** The block columns whose centres lie in the rectangle. */
         Set<Long> cells() {
+            Set<Long> out = new HashSet<>();
+            collect(out::add);
+            return out;
+        }
+
+        void collect(java.util.function.LongConsumer visitor) {
             double[] xs = {ox, ox + ux * w, ox + vx * d, ox + ux * w + vx * d}, zs = {oz, oz + uz * w, oz + vz * d, oz + uz * w + vz * d};
             int x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z0 = Integer.MAX_VALUE, z1 = Integer.MIN_VALUE;
             for (int k = 0; k < 4; k++) {
                 x0 = Math.min(x0, (int) Math.floor(xs[k]) - 1); x1 = Math.max(x1, (int) Math.ceil(xs[k]) + 1);
                 z0 = Math.min(z0, (int) Math.floor(zs[k]) - 1); z1 = Math.max(z1, (int) Math.ceil(zs[k]) + 1);
             }
-            Set<Long> out = new HashSet<>();
-            for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) if (in(x, z)) out.add(CityPlan.cell(x, z));
-            return out;
+            for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) if (in(x, z)) visitor.accept(CityPlan.cell(x, z));
         }
     }
 

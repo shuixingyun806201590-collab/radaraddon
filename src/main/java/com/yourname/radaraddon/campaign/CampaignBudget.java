@@ -37,6 +37,10 @@ final class CampaignBudget {
         return now;
     }
 
+    static long remaining() {
+        return spiked || holdTicks > 0 ? 0 : Math.max(0, BUDGET_NS - (System.nanoTime() - start));
+    }
+
     static boolean room() {
         return !spiked && System.nanoTime() - start < BUDGET_NS;
     }

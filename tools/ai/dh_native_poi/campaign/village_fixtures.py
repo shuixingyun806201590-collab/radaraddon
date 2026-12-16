@@ -16,13 +16,28 @@ P+'campaign/road/RoadGraph.java': '''package com.yourname.radaraddon.campaign.ro
 P+'campaign/BoundaryFixtures.java': '''package com.yourname.radaraddon.campaign;
 import java.util.*;import net.minecraft.core.BlockPos;import net.minecraft.server.level.ServerLevel;import net.minecraft.world.level.block.state.BlockState;import net.minecraft.world.phys.Vec3;
 class CampaignConfig {double roads;double get(String key){return roads;}}
-class CampaignSavedData {static CampaignSavedData get(ServerLevel l){return new CampaignSavedData();}boolean enabled=true,paused;long clock;final CampaignConfig config=new CampaignConfig();final Map<Integer,CampaignNode> nodes=new LinkedHashMap<>();final Map<Long,CampaignUnit> units=new LinkedHashMap<>();}
+class CampaignSavedData {int zoneCount(){return 4;}static CampaignSavedData get(ServerLevel l){return new CampaignSavedData();}boolean enabled=true,paused;long clock;final CampaignConfig config=new CampaignConfig();final Map<Integer,CampaignNode> nodes=new LinkedHashMap<>();final Map<Long,CampaignUnit> units=new LinkedHashMap<>();}
 class CampaignVillageData {final Map<String,CampaignVillageSite> sites=new LinkedHashMap<>();final Set<Long> owned=new HashSet<>();final Map<Long,BlockState> paths=new HashMap<>();int dirty;void setDirty(){dirty++;}static CampaignVillageData get(ServerLevel l){return ((NativeVillageChecks.ProbeLevel)l).data;}}
 class CampaignUnit {boolean retired;CampaignKind kind=new CampaignKind();Vec3 pos=Vec3.ZERO;boolean alive(){return true;}static void vector(net.minecraft.nbt.CompoundTag t,String n,Vec3 v){}static Vec3 vector(net.minecraft.nbt.CompoundTag t,String n){return Vec3.ZERO;}}
 class CampaignKind {boolean mobile(){return false;}}
 class CampaignVehicles {static boolean vehicle(CampaignKind k){return false;}}
 class CampaignBases {static double distance=1000;static double nearFlat(ServerLevel l,Vec3 p){return distance;}static int extent(CampaignKind k){return 10;}}
-class CampaignBudget {static boolean permitted=true;static boolean take(){return permitted;}static boolean room(){return permitted;}}
+class CampaignConstruction {
+ static boolean active,spare;
+ static boolean enabled(ServerLevel l){return active;}
+ static boolean spareConstruction(ServerLevel l){return active&&spare;}
+ static boolean roadsideTurn(ServerLevel l){return false;}
+ static boolean valid(ServerLevel l,int x,int z){return true;}
+ static boolean prepare(ServerLevel l,UUID owner,long key){
+  if(!enabled(l))throw new AssertionError("unexpected construction claim");
+  return NativeVillageChecks.prepare(l,(int)key,(int)(key>>>32),owner);
+ }
+ static void release(ServerLevel l,UUID owner,long key){NativeVillageChecks.release(l,(int)key,(int)(key>>>32),owner);}
+ static void release(ServerLevel l,UUID owner){
+  for(long key:Set.copyOf(((NativeVillageChecks.ProbeLevel)l).holds.getOrDefault(owner,Set.of())))release(l,owner,key);
+ }
+}
+class CampaignBudget {static boolean permitted=true;static long nanos=Long.MAX_VALUE;static long remaining(){return nanos;}static boolean take(){return permitted;}static boolean room(){return permitted;}}
 class CampaignFortifications {static boolean tick(ServerLevel l,CampaignSavedData d,CampaignVillageData v){return false;}}
 class CampaignProtection {static boolean locked(ServerLevel l,BlockPos p){return ((NativeVillageChecks.ProbeLevel)l).protectedCells.contains(p.asLong());}}
 class CampaignTerrain {static boolean protectedArea(ServerLevel l,int x,int z){return false;}}
@@ -31,7 +46,8 @@ static boolean isPlanned(ServerLevel l,int x,int z){return false;}static boolean
 static boolean planningReady(ServerLevel l){return ready;}static com.yourname.radaraddon.campaign.road.RoadGraph graph(ServerLevel l,int zone){return graph;}
 static RoadParamsFixture params(){return new RoadParamsFixture();}}
 class RoadParamsFixture {int verge=1,cutWiden=1,batter=1,treeReach=1;}
-class CampaignRoadBuilder {com.yourname.radaraddon.campaign.road.RoadLine line(com.yourname.radaraddon.campaign.road.RoadEdge e){throw new AssertionError("far work forced road line build");}com.yourname.radaraddon.campaign.road.RoadLine cachedLine(com.yourname.radaraddon.campaign.road.RoadEdge e){return null;}}
-class CampaignRoads {static CampaignRoadBuilder builder(int zone){return new CampaignRoadBuilder();}}
+class FixtureSettlements {boolean tick(ServerLevel l,CampaignSavedData d,CampaignVillageData data){throw new AssertionError("unexpected roadside work");}}
+class CampaignRoadBuilder {final FixtureSettlements settlements=new FixtureSettlements();com.yourname.radaraddon.campaign.road.RoadLine line(com.yourname.radaraddon.campaign.road.RoadEdge e){throw new AssertionError("far work forced road line build");}com.yourname.radaraddon.campaign.road.RoadLine cachedLine(com.yourname.radaraddon.campaign.road.RoadEdge e){return null;}}
+class CampaignRoads {static boolean undoing(int zone){return false;}static CampaignRoadBuilder builder(int zone){return new CampaignRoadBuilder();}}
 '''
 }

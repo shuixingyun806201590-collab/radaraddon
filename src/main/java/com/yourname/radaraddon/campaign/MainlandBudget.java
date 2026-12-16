@@ -16,6 +16,17 @@ final class MainlandBudget {
         if (ms > 24) return (long) Math.min(6_000_000, (36 - ms) * 1_000_000);
         return (long) Math.min(20_000_000, (38 - ms) * 1_000_000);
     }
+    static long buildSlice(long requested, long previous) {
+        long cap = previous >= 38_000_000L ? 8_000_000L : previous >= 30_000_000L ? 12_000_000L : 16_000_000L;
+        return Math.min(requested, cap);
+    }
+    // Keep a half-built town moving in the former 4-tick recovery gap. Require all three
+    // signals (mean, last tick, and current elapsed) to have room and preserve the 38 ms fence.
+    static long continuation(double ms, long elapsed, long previous, boolean pressure, boolean focused) {
+        if (pressure || focused || !(ms > 32 && ms <= 35) || previous <= 0
+                || previous >= 38_000_000L || elapsed < 0 || elapsed >= 32_000_000L) return 0;
+        return Math.min(2_500_000L, Math.min(38_000_000L - previous, (long)((38 - ms) * 1_000_000)));
+    }
     // Reserve at least 12 ms for the remainder of the server tick. Never borrow
     // from the next tick or enlarge the previous 20 ms placement slice.
     static long remaining(long requested, long elapsed, long previous) {

@@ -46,6 +46,8 @@ final class CampaignCityBuild {
     /** A player this close to the city centre (beyond its radius) starts its preparation. */
     static final int NEAR = 160;
 
+    private static final long[] RETRY_AFTER = new long[SLOTS];
+    private static final Map<Integer, CompletableFuture<CampaignRoadJournal>> READING = new HashMap<>();
     private static final CampaignCityWork[] WORK = new CampaignCityWork[SLOTS];
     private static final UUID[] OWNERS = new UUID[SLOTS];
     private static final CampaignRoadJournal[] JOURNALS = new CampaignRoadJournal[SLOTS];
@@ -77,6 +79,7 @@ final class CampaignCityBuild {
     static int nextSite(ServerLevel level, CampaignCityData cd) {
         int tails = 0;
         for (int k=0;k<SLOTS;k++) {
+            if (RETRY_AFTER[k] > level.getGameTime()) continue;
             CampaignCityWork w = WORK[k];
             if (w == null || w.phase == 0) {
                 if (cd.state[k] == CampaignCityData.BUILDING && !UNDO[k] && cd.replanAllowed(k)) return -1;
@@ -91,7 +94,7 @@ final class CampaignCityBuild {
             if (!CampaignCities.cityPlayer(pl)) continue;
             var pos = CampaignIntel.playerPos(pl);
             for (int k=0;k<SLOTS;k++) {
-                if (cd.state[k]!=CampaignCityData.SITED || UNDO[k]) continue;
+                if (cd.state[k]!=CampaignCityData.SITED || UNDO[k] || RETRY_AFTER[k] > level.getGameTime()) continue;
                 double distance = Math.hypot(pos.x-cd.x[k],pos.z-cd.z[k]);
                 double rank = CityDispatch.rank(distance,cd.radius[k],CityParams.capitalRadius(cd.radius[k]),
                         FORCED[k],cd.captureAt[k]>0,NEAR);
@@ -124,6 +127,7 @@ final class CampaignCityBuild {
             }
         }
         if (st != CampaignCityData.SITED && st != CampaignCityData.BUILDING) return 0;
+        if (RETRY_AFTER[zone] > l.getGameTime()) return 0;
         CampaignCityWork w = work(zone);
         if (CampaignConstruction.enabled(l) && !CampaignConstruction.cityTurn(l, d.zoneCount()==1)) return 0;
         if (st == CampaignCityData.BUILDING) return build(l, cd, zone, w, budget);
@@ -170,7 +174,10 @@ final class CampaignCityBuild {
                         return 0;
                     }
                     if (!w.entry.isDone()) return 0;
-                    entry = w.entry.join();
+                    try { entry = w.entry.join(); }
+                    catch (java.util.concurrent.CompletionException | java.util.concurrent.CancellationException ex) {
+                        return retry(l, zone, w, "entrance", ex);
+                    }
                     w.entry = null;
                     cd.own[zone] = true;
                     cd.setDirty();
@@ -235,7 +242,8 @@ final class CampaignCityBuild {
             }
             case 3: {
                 if (!w.future.isDone()) return 0;
-                try { w.install(w.future.get()); w.future = null; } catch (Exception ex) { RadarAddonMod.LOGGER.warn("Campaign city zone {} planning failed: {}", zone, ex.toString()); reset(l, zone, w); return 0; }
+                try { w.install(w.future.get()); w.future = null; }
+                catch (Exception ex) { return retry(l, zone, w, "planning", ex); }
                 if (FORCED[zone] && CityParams.capitalRadius(cd.radius[zone]) && (w.plan.airport == null || w.ox.length == 0
                         || w.plan.houses.size() < CampaignCities.CAPITAL_MIN_HOUSES && CampaignCities.capitalTriesLeft())) {   // CITY-21: a test capital wants its airport (§11: and a town round it)
                     String why = why(w.plan);
@@ -466,7 +474,8 @@ final class CampaignCityBuild {
         if (w.phase != 5 || w.plan == null) {
             if (w.phase == 3 && w.future != null) {               // a building city re-plans from its saved snapshot after a restart
                 if (!w.future.isDone()) return 0;
-                try { w.install(w.future.get()); w.future = null; } catch (Exception ex) { RadarAddonMod.LOGGER.warn("Campaign city zone {} re-plan failed: {}", zone, ex.toString()); return 0; }
+                try { w.install(w.future.get()); w.future = null; }
+                catch (Exception ex) { return retry(l, zone, w, "re-plan", ex); }
                 cd.fixtures(zone, w.fixtures);                       // a city begun before the fixtures key existed gets them now
                 cd.guns(zone, CampaignCityData.GUNS_PLANNED, w.plan.guns, null);
                 w.phase = 5;
@@ -499,9 +508,28 @@ final class CampaignCityBuild {
                 }
                 return best;
             }));
+            if (w.far != null) w.far.reordered(w.order);
             w.orderedAt = now;
         }
-        CampaignRoadJournal j = journal(l, zone);
+        CampaignRoadJournal j = journalIfLoaded(zone);
+        if (j == null) {
+            // A restored city may have millions of journal entries. The worker only reads a
+            // private snapshot, and a concurrent server-thread undo or repair wins adoption.
+            var read = READING.computeIfAbsent(zone, slot -> {
+                CampaignRoadJournal snapshot = new CampaignRoadJournal(100 + slot);
+                var file = snapshot.file(l.getServer());
+                return CompletableFuture.supplyAsync(() -> {
+                    snapshot.read(file, true);
+                    return snapshot;
+                }, pool());
+            });
+            if (!read.isDone()) return 0;
+            try { j = adopt(zone, read.join()); }
+            catch (java.util.concurrent.CompletionException | java.util.concurrent.CancellationException ex) {
+                return retry(l, zone, w, "journal", ex);
+            }
+        }
+        READING.remove(zone);
         CampaignRoadGround ground = new CampaignRoadGround(l);
         boolean[] done = {false};
         int written = 0;
@@ -517,8 +545,14 @@ final class CampaignCityBuild {
                 if (written >= budget || (w.remoteWriting ? !CampaignConstruction.cityWork(l)
                         : System.nanoTime() - t0 > TICK_NANOS)) break;
                 if (cd.doneChunks[zone].contains(c)) continue;
-                if (w.far != null && remote && !w.far.claimWrite(l, w.order, batchAt, cd.doneChunks[zone])) break;
-                if (l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)) == null) continue;
+                int chosen = w.far != null && remote ? w.far.claimWrite(l, w.order, batchAt, cd.doneChunks[zone]) : batchAt;
+                if (chosen < 0) break;
+                c = w.order.get(chosen);
+                if (w.far != null && remote && !CampaignConstruction.cityWork(l)) break;
+                if (l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)) == null) {
+                    if (w.far != null && remote) break;
+                    continue;
+                }
                 w.remoteWriting = w.far != null && remote;
                 int changed = w.write(l, j, ground, c, budget - written, w::state, done, cd.doneChunks[zone]);
                 written += changed;
@@ -528,8 +562,9 @@ final class CampaignCityBuild {
                     w.releasePondDependencies();
                 }
                 if (w.far != null && remote) {
-                    if (!done[0]) break; // blocked dependency or incomplete chunk
-                    w.far.wrote(l, w.order, batchAt);
+                    if (!done[0]) { w.far.incomplete(w.order, chosen); break; }
+                    w.far.wrote(l, w.order, batchAt, chosen);
+                    if (chosen != batchAt) batchAt--; // keep the first cold request in flight
                     if (!CampaignConstruction.moreCityWork()) break;
                 }
             }
@@ -674,7 +709,18 @@ final class CampaignCityBuild {
         w.vstart = start;
     }
 
+    private static int retry(ServerLevel l, int zone, CampaignCityWork w, String stage, Exception cause) {
+        RadarAddonMod.LOGGER.warn("Campaign city {} {} failed, retry in 200 ticks", zone, stage, cause);
+        reset(l, zone, w);
+        WORK[zone] = null; // discard partial arrays and the failed future, never the saved snapshot
+        RETRY_AFTER[zone] = l.getGameTime() + 200;
+        return 0;
+    }
+
     private static void reset(ServerLevel l, int zone, CampaignCityWork w) {
+        RETRY_AFTER[zone] = 0;
+        var pending = READING.remove(zone);
+        if (pending != null) pending.cancel(false);
         AmmoChunkLeases.release(l, OWNERS[zone]);
         if (w.far != null) {
             w.far.release(l); w.far = null;
@@ -785,7 +831,9 @@ final class CampaignCityBuild {
                   CampaignConstruction.citySpare(l)?"加速施工":
                   CampaignConstruction.hasBudget(l) || l.getServer().getAverageTickTime() <= 32 ? "限速施工":"等待服务器空闲").append('\n');
         }
-        sb.append(CampaignCities.rate()).append('\n');
+        sb.append(CampaignCities.rate()).append("，服务器平均 ")
+          .append(Math.round(l.getServer().getAverageTickTime() * 10) / 10.0).append(" ms/刻").append('\n');
+        sb.append(VillageContinuation.status(l)).append('\n');
         String[] phases = {"等候准备", "借区块", "读地面", "规划中", "虚拟施工", "施工"};
         for (int z = 0; z < SLOTS; z++) {
             if (cd.state[z] == CampaignCityData.NONE && !UNDO[z]) continue;   // CITY-31: the places in use only
@@ -797,6 +845,9 @@ final class CampaignCityBuild {
             if (who != null && !who[0].isEmpty()) sb.append(' ').append(who[0]).append('（').append(CityIdentity.zh(who[1], who[2], CityParams.capitalRadius(cd.radius[z]))).append('）');
             CampaignCityWork w = WORK[z];
             boolean live = cd.state[z] == CampaignCityData.SITED || cd.state[z] == CampaignCityData.BUILDING;
+            if (live && RETRY_AFTER[z] > l.getGameTime()) sb.append(" 重试等待 ").append(RETRY_AFTER[z] - l.getGameTime()).append(" 刻");
+            if (live && READING.containsKey(z)) sb.append(" 读取施工记录");
+            if (live && w != null && w.far != null && w.far.bypassed > 0) sb.append(" 就绪优先 ").append(w.far.bypassed).append(" 次");
             if (w != null && live) sb.append(' ').append(phases[Math.min(w.phase, phases.length - 1)]).append(w.plan != null ? " 房" + (w.finishing ? w.finalHouses : w.plan.houses.size()) + " 块" + (w.finishing ? w.finalBlocks : w.plan.size()) : "");
             if (at != null && cd.sited(z)) {
                 int dist = (int) Math.hypot(at.x - cd.x[z], at.z - cd.z[z]), need = cd.radius[z] + NEAR;
@@ -872,6 +923,7 @@ final class CampaignCityBuild {
         for (int old : abandoned) dropWork(l, old);
         if (WORK[zone] != null) reset(l, zone, WORK[zone]);
         WORK[zone] = null;
+        RETRY_AFTER[zone] = 0;
         FORCED[zone] = true;
         STALE[zone] = false;
         EMPTY_CHECKED[zone] = false;
@@ -888,6 +940,7 @@ final class CampaignCityBuild {
     private static void dropWork(ServerLevel l, int zone) {
         if (WORK[zone] != null) reset(l, zone, WORK[zone]);
         WORK[zone] = null;
+        RETRY_AFTER[zone] = 0;
         FORCED[zone] = false;
         STALE[zone] = false;
         EMPTY_CHECKED[zone] = false;
@@ -910,6 +963,9 @@ final class CampaignCityBuild {
             if (w.entry != null) w.entry.cancel(true);
         }
         for (int z = 0; z < SLOTS; z++) { WORK[z] = null; JOURNALS[z] = null; UNDO[z] = false; STALE[z] = false; EMPTY_CHECKED[z] = false; WHO[z] = null; WHO_FUTURE[z] = null; WHO_SITE[z] = 0; FORCED[z] = false; }
+        java.util.Arrays.fill(RETRY_AFTER, 0);
+        READING.values().forEach(f -> f.cancel(false));
+        READING.clear();
         STATES.clear();
         CampaignCityAnnounce.clear();
         CampaignCityRoofFix.clear();

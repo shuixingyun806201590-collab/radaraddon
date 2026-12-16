@@ -15,6 +15,7 @@ final class CampaignVillageAccess implements CampaignVillageWorld {
     private final CampaignVillageData data;
     private final CampaignFarLease lease;
     private Set<Long> held = Set.of();
+    boolean residentFirst;
 
     CampaignVillageAccess(ServerLevel level, CampaignSavedData campaign, CampaignVillageData data, UUID owner) {
         this.level = level; this.campaign = campaign; this.data = data;
@@ -24,13 +25,29 @@ final class CampaignVillageAccess implements CampaignVillageWorld {
     @Override public boolean ready(int minX, int minZ, int maxX, int maxZ) {
         int lowX = minX >> 4, lowZ = minZ >> 4, highX = maxX >> 4, highZ = maxZ >> 4;
         if ((long) (highX - lowX + 1) * (highZ - lowZ + 1) > 4) throw new IllegalArgumentException("village dependency bound");
+        if (residentFirst) {
+            boolean all = true;
+            for (int x = lowX; x <= highX; x++) for (int z = lowZ; z <= highZ; z++)
+                all &= CampaignVillages.chunk(level, x * 16, z * 16) != null;
+            if (all) {
+                if (!held.isEmpty()) release();
+                return true;
+            }
+            // Never fall through to a different preparation backend or start a cold request under pressure.
+            if (!CampaignConstruction.enabled(level) || !CampaignConstruction.spareConstruction(level)) {
+                release();
+                return false;
+            }
+        }
         Set<Long> next = new HashSet<>();
         for (int x = lowX; x <= highX; x++) for (int z = lowZ; z <= highZ; z++) next.add(ChunkPos.asLong(x, z));
         if (lease != null) for (long chunk : held) if (!next.contains(chunk)) lease.release(chunk);
         held = next;
         boolean ready = true;
         for (long chunk : next) {
-            if (lease != null) ready &= lease.prepare(level, chunk);
+            if (lease != null && (!residentFirst || lease.holds(chunk)
+                    || CampaignVillages.chunk(level, ChunkPos.getX(chunk) * 16, ChunkPos.getZ(chunk) * 16) == null))
+                ready &= lease.prepare(level, chunk);
             ready &= CampaignVillages.chunk(level, ChunkPos.getX(chunk) * 16, ChunkPos.getZ(chunk) * 16) != null;
         }
         return ready;

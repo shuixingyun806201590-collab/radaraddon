@@ -38,7 +38,7 @@ final class RoadsideSettlements {
             if(CampaignVillages.state(l,s.writes.get(s.cursor).pos())==null)continue;
             if(!CampaignBudget.take())return false;
             // maintain() already checked remote leases. Do not tear them down for this short turn.
-            CampaignVillages.place(l,campaign,null,data,s,700_000L);
+            VillageContinuation.place(l,campaign,null,data,s,700_000L);
             if(s.cursor>=s.writes.size()){CampaignVillages.compact(s);data.setDirty();}
             return true;
         }

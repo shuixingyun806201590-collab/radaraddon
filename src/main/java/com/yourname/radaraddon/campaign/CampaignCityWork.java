@@ -230,17 +230,24 @@ final class CampaignCityWork {
         for (long c : around) {
             if (c != chunk && !finished.contains(c)) continue;
             int[] list = byChunk.get(c);
-            if (list == null || l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)) == null) continue;
-            for (int q = 1; q < list.length; q++) {
-                int i = list[q];
-                pos.set(ox[i], oy[i], oz[i]);
-                BlockState cur = l.getBlockState(pos);
-                if (!connects(cur)) continue;
-                // Missing neighbours are retried by the bounded final shape pass, for nearby and remote cities alike.
-                // Do not force a synchronous chunk load merely to update a window or wall.
-                if (!shapeNeighboursLoaded(l, pos)) continue;
-                BlockState want = Block.updateFromNeighbourShapes(cur, l, pos);
-                if (want != cur && l.setBlock(pos, want, FLAGS)) changed++;
+            if (list == null) continue;
+            var loaded = l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c));
+            if (loaded == null) continue;
+            int before = changed;
+            try {
+                for (int q = 1; q < list.length; q++) {
+                    int i = list[q];
+                    pos.set(ox[i], oy[i], oz[i]);
+                    BlockState cur = loaded.getBlockState(pos);
+                    if (!connects(cur)) continue;
+                    // Only edge cells can need another chunk. Missing neighbours are retried in the final pass.
+                    int x = ox[i] & 15, z = oz[i] & 15;
+                    if ((x == 0 || x == 15 || z == 0 || z == 15) && !shapeNeighboursLoaded(l, pos)) continue;
+                    BlockState want = Block.updateFromNeighbourShapes(cur, l, pos);
+                    if (want != cur && l.setBlock(pos, want, FLAGS)) changed++;
+                }
+            } finally {
+                if (changed != before) CampaignFarPreparation.changed(l, ChunkPos.getX(c), ChunkPos.getZ(c));
             }
         }
         return changed;
@@ -278,23 +285,44 @@ final class CampaignCityWork {
         CampaignCityPondStep safe = ponds.beforeChunk(l, journal, ground, this, chunk, budget, stateOf);
         int at = list[0], written = safe.writes();
         if (!safe.ready() || written >= budget) return written;
+        // The real city probe can read the same loaded chunk throughout this synchronous slice.
+        // Other builders may supply a different RoadGroundProbe with their own classification rules.
+        CampaignRoadGround city = ground instanceof CampaignRoadGround real ? real : null;
+        var loaded = city != null ? city.cityChunk(chunk) : null;
+        if (city != null && loaded == null) return written;
+        boolean unsafe = ponds.unsafe(chunk);
         int beforePlacement = written;
         try {
             while (at < list.length - 1 && written < budget && (!remoteWriting || CampaignConstruction.cityWork(l))) {
                 int i = list[1 + at++];
                 pos.set(ox[i], oy[i], oz[i]);
-                if (journal.placed.containsKey(pos.asLong()) && !CampaignCityPonds.preparedPondBlock(journal, pos.asLong(), l.getBlockState(pos))) continue; // written once; prepared pond ground can receive its planned block
-                if (ground.classify(ox[i], oy[i], oz[i]) == RoadGroundProbe.KEEP && !CampaignRoads.placedByRoads(l, pos, l.getBlockState(pos))) continue;  // someone's since
-                BlockState want = stateOf.apply(oid[i]), cur = l.getBlockState(pos);
+                long key = pos.asLong();
+                boolean placed = journal.placed.containsKey(key);
+                BlockState cur, want;
+                if (city != null) {
+                    cur = loaded.getBlockState(pos);
+                    if (placed && !CampaignCityPonds.preparedPondBlock(journal, key, cur)) continue;
+                    want = stateOf.apply(oid[i]);
+                    // Trees still need a journal entry and track junctions still need the merge logic.
+                    if (cur == want && !placed && journal.zone < 200 && journal.stale.isEmpty()
+                            && (cur.isAir() || !CampaignCityFelling.part(cur))) continue;
+                    if (city.cityKeep(loaded, pos, cur)) continue;
+                } else {
+                    if (placed && !CampaignCityPonds.preparedPondBlock(journal, key, l.getBlockState(pos))) continue;
+                    if (ground.classify(ox[i], oy[i], oz[i]) == RoadGroundProbe.KEEP
+                            && !CampaignRoads.placedByRoads(l, pos, l.getBlockState(pos))) continue;
+                    want = stateOf.apply(oid[i]);
+                    cur = l.getBlockState(pos);
+                }
                 if (CampaignRailBlocks.track(cur)) {
                     if (journal.zone < 200 || want == null || !CampaignRailBlocks.track(want)) continue;
                     want = CampaignRailBlocks.merge(cur,want);
                     if (want == cur) continue;
                 }
-                if (plan.radius > 0 && (plan.farm.contains(CityPlan.cell(ox[i],oz[i])) || soft[i])
+                if (plan.radius > 0 && (soft[i] || (!plan.farm.isEmpty() && plan.farm.contains(CityPlan.cell(ox[i], oz[i]))))
                         && CampaignRoads.placedByRoads(l, pos, cur)) continue;
                 if (want == null) continue;
-                if (ponds.skipScenery(chunk, soft[i], plan.embankment.contains(CityPlan.cell(ox[i], oz[i])), want)
+                if ((unsafe && ponds.skipScenery(chunk, soft[i], plan.embankment.contains(CityPlan.cell(ox[i], oz[i])), want))
                         || !CampaignCityPonds.waterSupport(l, pos, want, cur)) continue;
                 if (soft[i] && cur != want) {
                     // CITY-36: the land's own stands - its trees, rocks and whatever else is there now; a trunk, a cane or a cactus not
@@ -338,9 +366,10 @@ final class CampaignCityWork {
             if (f == null) felling.put(chunk, f = new CampaignCityFelling(this, chunk));
             CampaignCityFellLevel world = new CampaignCityFellLevel(l, remoteWriting);
             int slices = 0;
+            int sliceLimit = remoteWriting && CampaignConstruction.moreCityWork() && CampaignConstruction.spareConstruction(l) ? 128 : 16;
             do {
                 written += f.step(world, this, journal, chunk, budget - written, finished);
-            } while (!f.done() && written < budget && ++slices < 16 && CampaignConstruction.moreCityWork());
+            } while (!f.done() && written < budget && ++slices < sliceLimit && CampaignConstruction.moreCityWork());
             if (f.done()) { felling.remove(chunk); done[0] = true; }
         }
         return written;

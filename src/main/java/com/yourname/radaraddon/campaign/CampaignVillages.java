@@ -20,29 +20,41 @@ public final class CampaignVillages {
     private static String key(CampaignNode n){return n.id+":"+BlockPos.containing(n.pos).asLong()+":"+n.type;}
     public static void tick(ServerLevel l,CampaignSavedData campaign){
         if(!VS2ReflectionHelper.isLiveMinecraftLevel(l)||l.dimension()!=Level.OVERWORLD)return;
-        if(!campaign.enabled||campaign.paused){CampaignVillageFarWork.clear(l);return;}
+        if(!campaign.enabled||campaign.paused){CampaignVillageFarWork.clear(l);VillageContinuation.clear(l);return;}
         CampaignVillageFarWork.maintain(l,campaign);
         CampaignVillageData data=CampaignVillageData.get(l);
-        if(CampaignFortifications.tick(l,campaign,data)){CampaignVillageFarWork.pause(l);return;} // a single 64-write allowance shared by works and compounds
-        // Round-robin selection; one site per tick, one full plot preflight per second globally.
+        VillageContinuation.maintain(l,campaign);
+        if(CampaignFortifications.tick(l,campaign,data)){CampaignVillageFarWork.pause(l);return;} // only one scenery writer per turn
+        // A partially built compound gets the next available bounded turn before a fresh plot.
+        if (VillageContinuation.tick(l,campaign,data)) return;
+        // One full synchronous plot preflight per second globally for legacy or first-time siting.
         List<CampaignNode> nodes=new ArrayList<>(campaign.nodes.values());if(nodes.isEmpty())return;
         int start=(int)Math.floorMod(campaign.clock/200,nodes.size());
         for(int i=0;i<nodes.size();i++){
             CampaignNode n=nodes.get((start+i)%nodes.size());if(n.disabled||n.placing||!n.placed||CampaignBases.nearFlat(l,n.pos)>320)continue;
             CampaignVillageSite site=site(l,data,n);if(site==null)continue;
             if(site.cursor<site.writes.size()){
-                CampaignVillageFarWork.pause(l);if(!CampaignBudget.take())return;place(l,campaign,n,data,site);return;
+                if (state(l,site.writes.get(site.cursor).pos()) == null) {
+                    VillageContinuation.request(l,campaign,site);
+                    continue; // leave the cursor on the missing cell, let another loaded site work
+                }
+                CampaignVillageFarWork.pause(l);if(!CampaignBudget.take())return;
+                VillageContinuation.place(l,campaign,n,data,site,3_000_000L);return;
             }
+            if (VillageContinuation.planning()) continue;
             String[] buildings=site.layoutRevision>=3?CampaignVillageClusters.plan(site.type,site.layoutSeed).pieces().stream().map(CampaignClusterPiece::id).toArray(String[]::new):CampaignVillageLayout.buildings(site.type,site.variant,site.layoutRevision);
             if(site.slot>=buildings.length){
                 if(!site.compacted){compact(site);data.setDirty();}
                 if(!site.links.isEmpty()&&campaign.clock>=site.retry&&campaign.clock%200==0&&campaign.config.get("roads")>0&&CampaignBudget.take()){CampaignVillageFarWork.pause(l);connect(l,campaign,n,data,site);return;}
                 continue;
             }
-            if(campaign.clock<site.retry||campaign.clock%20!=0)continue;
+            if (campaign.clock<site.retry)continue;
+            if (site.layoutRevision == 3 && site.clusterChosen && VillageContinuation.start(l,campaign,data,n,site)) return;
+            if(campaign.clock%20!=0)continue;
             CampaignVillageFarWork.pause(l);if(!CampaignBudget.take())return;
             if(site.layoutRevision>=3)planCluster(l,campaign,n,data,site);else plan(l,campaign,n,data,site,buildings[site.slot]);return;
         }
+        if (VillageContinuation.planning()) return;
         // Share the village turn. No chunk tickets for civilian scenery.
         if (campaign.zoneCount()==1 && !l.players().isEmpty() && campaign.config.get("cities")>0
                 && campaign.config.get("roads")>0 && !CampaignRoads.undoing(0)
@@ -328,13 +340,13 @@ public final class CampaignVillages {
         }
         return 0;
     }
-    private static void place(ServerLevel l,CampaignSavedData campaign,CampaignNode n,CampaignVillageData data,CampaignVillageSite site){
-        place(l,campaign,n,data,site,Long.MAX_VALUE);
-    }
     static void place(ServerLevel l,CampaignSavedData campaign,CampaignNode n,CampaignVillageData data,CampaignVillageSite site,long sliceNanos){
-        int remaining=BLOCKS_PER_TICK;long started=System.nanoTime();Set<Long> changed=new HashSet<>();
+        place(l,campaign,n,data,site,sliceNanos,BLOCKS_PER_TICK);
+    }
+    static void place(ServerLevel l,CampaignSavedData campaign,CampaignNode n,CampaignVillageData data,CampaignVillageSite site,long sliceNanos,int maximum){
+        int remaining=maximum;long started=System.nanoTime();Set<Long> changed=new HashSet<>();
         try{
-            while(site.cursor<site.writes.size()&&remaining-->0&&(remaining==BLOCKS_PER_TICK-1||System.nanoTime()-started<sliceNanos)){
+            while(site.cursor<site.writes.size()&&remaining-->0&&(remaining==maximum-1||System.nanoTime()-started<sliceNanos)){
                 CampaignVillageWrite w=site.writes.get(site.cursor);BlockState current=state(l,w.pos());if(current==null)return;
                 // Advance regardless of mismatch: a player edit/destruction never triggers an auto-repair or clearing retry.
                 site.cursor++;data.setDirty();

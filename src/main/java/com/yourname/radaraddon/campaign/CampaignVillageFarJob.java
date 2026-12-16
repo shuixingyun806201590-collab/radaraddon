@@ -69,9 +69,13 @@ final class CampaignVillageFarJob {
     }
 
     void tick(CampaignSavedData campaign, CampaignVillageData data, CampaignNode current) {
+        tick(campaign, data, current, SLICE_STEPS, SLICE_NANOS);
+    }
+
+    boolean tick(CampaignSavedData campaign, CampaignVillageData data, CampaignNode current, int limit, long nanos) {
         long started = System.nanoTime(); int count = 0;
         try {
-            while (!done && count < SLICE_STEPS && (count == 0 || System.nanoTime() - started < SLICE_NANOS)) {
+            while (!done && count < limit && (count == 0 || System.nanoTime() - started < nanos)) {
                 if (steps >= MAX_STEPS) throw new IllegalStateException("village planning step bound");
                 if (!step(campaign, data, current)) break;
                 count++; steps++; lastProgress = campaign.clock;
@@ -82,6 +86,7 @@ final class CampaignVillageFarJob {
             RadarAddonMod.LOGGER.warn("Native DH village preparation for node {} paused", node, failure);
         }
         if (done) close();
+        return done || count > 0;
     }
 
     private boolean step(CampaignSavedData campaign, CampaignVillageData data, CampaignNode current) throws Exception {

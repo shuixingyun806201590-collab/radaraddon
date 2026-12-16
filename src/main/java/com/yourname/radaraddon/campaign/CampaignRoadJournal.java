@@ -172,11 +172,20 @@ final class CampaignRoadJournal {
 
     void load(ServerLevel l) {
         if (loaded) return;
+        read(file(l.getServer()), false);
+    }
+
+    // A private background snapshot is never adopted after a partial read or a flush timeout.
+    void read(Path f, boolean strict) {
         loaded = true;
         // CAMP-PERF: a write of this file may still be under way (a world left and entered again at once)
         long start = System.nanoTime();
-        Path f = file(l.getServer());
-        if (!CampaignFileWriter.flush(f)) RadarAddonMod.LOGGER.warn("Campaign road journal of zone {}: still being written; reading what is there", zone);
+        if (!CampaignFileWriter.flush(f)) {
+            if (strict) throw new IllegalStateException("pending journal write for zone " + zone);
+            RadarAddonMod.LOGGER.warn("Campaign road journal of zone {}: still being written; reading what is there", zone);
+        }
+        if (strict && !Files.notExists(f) && !Files.isRegularFile(f))
+            throw new IllegalStateException("unreadable journal for zone " + zone);
         if (!Files.isRegularFile(f)) return;
         try (DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(new GZIPInputStream(Files.newInputStream(f), 1 << 16), 1 << 16))) {
             int version;
@@ -211,6 +220,7 @@ final class CampaignRoadJournal {
                 RadarAddonMod.LOGGER.info("[JournalLoad] zone={} entries={} elapsedMs={}", zone, n, ms);
             if (names == null) dirty = true;                       // JRN-1: an old file written anew by name at the next save
         } catch (IOException ex) {
+            if (strict) throw new java.io.UncheckedIOException(ex);
             RadarAddonMod.LOGGER.warn("Campaign road journal of zone {} not read: {}", zone, ex.toString());
         }
     }

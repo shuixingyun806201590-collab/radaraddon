@@ -16,6 +16,18 @@ public final class ConstructionChecks {
  static void waitIssued(ServerLevel l,int n)throws Exception {long until=System.nanoTime()+2_000_000_000L;while(l.cache.issued<n&&System.nanoTime()<until)Thread.sleep(1);ok(l.cache.issued>=n,"async dispatcher issued");}
  public static void main(String[] args)throws Exception {
   ServerLevel l=new ServerLevel();UUID a=UUID.randomUUID(),b=UUID.randomUUID(),child=UUID.randomUUID();boolean ready=false;
+  ok(MainlandBudget.buildSlice(20_000_000L,25_000_000L)==16_000_000L
+     && MainlandBudget.buildSlice(20_000_000L,30_000_000L)==12_000_000L
+     && MainlandBudget.buildSlice(20_000_000L,38_000_000L)==8_000_000L
+     && MainlandBudget.buildSlice(6_000_000L,35_000_000L)==6_000_000L,"post-write headroom");
+  ok(MainlandBudget.continuation(33,22_000_000L,33_000_000L,false,false)==2_500_000L,"bounded continuation");
+  for(double avg : new double[]{0,32,32.1,34,35,36,Double.NaN})
+   for(long elapsed:new long[]{1,30_000_000,32_000_000,38_000_000})
+    for(long prev:new long[]{0,31_000_000,37_950_000,38_000_000,50_000_000}) {
+     long extra=MainlandBudget.continuation(avg,elapsed,prev,false,false);
+     ok(extra>=0 && extra<=2_500_000 && (extra==0 || avg>32 && avg<=35 && elapsed<32_000_000 && prev>0 && prev+extra<=38_000_000),"tick reserve");
+     ok(MainlandBudget.continuation(avg,elapsed,prev,true,false)==0 && MainlandBudget.continuation(avg,elapsed,prev,false,true)==0,"pressure/focus always veto continuation");
+    }
   ok(MainlandBudget.roadBlocks(160,true)==1600 && MainlandBudget.roadBlocks(160,false)==160,"road spare only");
   for(int i=1;i<=4000;i++) if(i!=160) ok(MainlandBudget.roadBlocks(i,true)==i,"custom road cap");
   ok(MainlandBudget.shapeSteps(true)==64 && MainlandBudget.shapeSteps(false)==16,"shape slices");

@@ -45,6 +45,11 @@ public final class ContinentGenerationSurface {
         TerrainWorldSnapshot snapshot = snapshot(region);
         if (snapshot == null || !(chunk instanceof ProtoChunk proto) || chunk.getStatus().isOrAfter(ChunkStatus.FEATURES)) return;
         int bx = chunk.getPos().getMinBlockX(), bz = chunk.getPos().getMinBlockZ();
+        // A flagged 256-block table tile contains only whole, identically classified 16-block chunks.
+        if (snapshot.table().flagged(bx, bz)) {
+            if (protectedColumn(snapshot, bx, bz)) proto.getOrCreateCarvingMask(step).setAdditionalMask((x, y, z) -> true);
+            return;
+        }
         boolean[] protectedColumns = new boolean[256];
         boolean any = false;
         for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
@@ -92,18 +97,26 @@ public final class ContinentGenerationSurface {
         if (guide == null || guide.version < 3 || !guide.hasWater() || snapshot.table() == null
                 || chunk.getStatus().isOrAfter(ChunkStatus.FEATURES)) return false;
         int bx = chunk.getPos().getMinBlockX(), bz = chunk.getPos().getMinBlockZ();
+        // nearWater is constant within a guide cell. At this pitch a chunk intersects at most 2 x 2 cells.
+        if (guide.cell >= 16 && !guide.nearWater(bx, bz) && !guide.nearWater(bx + 15, bz)
+                && !guide.nearWater(bx, bz + 15) && !guide.nearWater(bx + 15, bz + 15)) return false;
+        boolean uniform = snapshot.table().flagged(bx, bz);
+        if (uniform && !protectedColumn(snapshot, bx, bz)) return false;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         BlockState water = Blocks.WATER.defaultBlockState(), gravel = Blocks.GRAVEL.defaultBlockState();
-        double[] body = new double[6], adjacent = new double[6];
+        WaterColumns columns = new WaterColumns(guide);
         boolean changed = false;
         for (int z = bz; z < bz + 16; z++) for (int x = bx; x < bx + 16; x++) {
-            if (!protectedColumn(snapshot, x, z) || !guide.water(x, z, body) || body[0] >= 0) continue;
-            int bed = Math.max(chunk.getMinBuildHeight(), (int) Math.floor(body[1]));
-            int level = Math.min(chunk.getMaxBuildHeight() - 1, (int) Math.floor(body[2]));
+            if (!uniform && !protectedColumn(snapshot, x, z)) continue;
+            int slot = (z - bz + 1) * 18 + (x - bx + 1);
+            int raw = columns.level(slot, x, z);
+            if (raw < 0) continue;
+            int bed = Math.max(chunk.getMinBuildHeight(), columns.beds[slot]);
+            int level = Math.min(chunk.getMaxBuildHeight() - 1, raw);
             if (bed >= level) continue;
             pos.set(x, bed, z);
             BlockState floor = chunk.getBlockState(pos);
-            if (replaceableTerrain(floor) && !floor.is(Blocks.GRAVEL)) {
+            if (!floor.is(Blocks.GRAVEL) && replaceableTerrain(floor)) {
                 chunk.setBlockState(pos, gravel, false);
                 changed = true;
             }
@@ -112,22 +125,44 @@ public final class ContinentGenerationSurface {
                 BlockState previous = chunk.getBlockState(pos);
                 // In particular replace native aquifer lava/water and natural interpolation remnants; never a mod BE,
                 // tree or structure. Features have not run, so such a block is an ownership conflict, not a river bed.
-                if (!replaceableTerrain(previous) || previous.equals(water)) continue;
+                if (previous.equals(water) || !replaceableTerrain(previous)) continue;
                 chunk.setBlockState(pos, water, false);
                 changed = true;
             }
             // Native deferred fluid processing only at real downhill reach boundaries. No reads/writes of neighbour
             // chunks and no tens-of-thousands-of-water-ticks burst when a deep lake becomes FULL.
-            if (lowerWater(guide, x - 1, z, level, adjacent) || lowerWater(guide, x + 1, z, level, adjacent)
-                    || lowerWater(guide, x, z - 1, level, adjacent) || lowerWater(guide, x, z + 1, level, adjacent))
+            if (columns.lower(slot - 1, x - 1, z, level) || columns.lower(slot + 1, x + 1, z, level)
+                    || columns.lower(slot - 18, x, z - 1, level) || columns.lower(slot + 18, x, z + 1, level))
                 chunk.markPosForPostprocessing(pos.set(x, level, z));
         }
         if (changed) Heightmap.primeHeightmaps(chunk, EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG, Heightmap.Types.OCEAN_FLOOR_WG));
         return changed;
     }
 
-    private static boolean lowerWater(ContinentGuide guide, int x, int z, int level, double[] scratch) {
-        return guide.water(x, z, scratch) && scratch[0] < 0 && Math.floor(scratch[2]) < level;
+    /** Invocation-local analytic samples including the one-column apron. A neighbour can be outside the
+     * protected zone; its raw water level still participates in downhill detection, as before. */
+    private static final class WaterColumns {
+        private final ContinentGuide guide;
+        private final double[] scratch = new double[6];
+        private final int[] beds = new int[18 * 18], levels = new int[18 * 18];
+
+        WaterColumns(ContinentGuide guide) { this.guide = guide; }
+
+        int level(int slot, int x, int z) {
+            // 0 = unknown, -1 = dry. Both rivers and lakes have a minimum water level of 63.
+            if (levels[slot] == 0) {
+                if (guide.water(x, z, scratch) && scratch[0] < 0) {
+                    beds[slot] = (int) Math.floor(scratch[1]);
+                    levels[slot] = (int) Math.floor(scratch[2]);
+                } else levels[slot] = -1;
+            }
+            return levels[slot];
+        }
+
+        boolean lower(int slot, int x, int z, int current) {
+            int adjacent = level(slot, x, z);
+            return adjacent > 0 && adjacent < current;
+        }
     }
 
     static boolean replaceableTerrain(BlockState state) {
