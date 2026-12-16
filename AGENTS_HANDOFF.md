@@ -5,6 +5,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex / 海猴 coord15 [逐层搜楼](docs/ai/tasks/2026-12-17-house-search.md) RadioGarrison、RadioInterior、RoomSweep、HouseRooms，基于 17b999155349。
 - 海猴 Codex [V55](docs/ai/tasks/2026-12-16-atlas55.md) [V56](docs/ai/tasks/2026-12-16-wonders56.md) → [中世纪奇观](docs/ai/tasks/2026-12-16-wonders58.md) [岩门B](docs/ai/tasks/2026-12-17-erosion59.md) integrate-city54-20261216@46366f985157 已推登记通知。integrate-erosion59-haihou-20261217 本地合入 de8966bfc4a5，含 99d0e349c47e、b510ff055735，待构建。
 - Codex / 海猴玩家视区水平 50 m/s，guard-50 / perf/player-guard-50-20261217@2878c6855a0b。自动仅默认配置生效，playerViewProtectionSpeed=0 退回旧逻辑。测速、视区、恢复回归通过，实飞待验；本机组包保留 a8975b02fc0c，不纳入区块引擎候选或待确认城市。
 - Codex / 海猴 integrate-coordination-20261215 [占楼楼梯](docs/ai/tasks/2026-12-17-house-stairs.md) 17b999155349 含 V59 B 的 bc688230bd6f 和[步兵服装](docs/ai/tasks/2026-12-16-soldier-wardrobe.md)。0F230E99 已装待实测，已登记未外推未通知。

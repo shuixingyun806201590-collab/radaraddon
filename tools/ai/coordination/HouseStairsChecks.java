@@ -44,7 +44,7 @@ public final class HouseStairsChecks extends HouseRooms {
         }
         trips++;
     }
-    private static HouseGrid stack(){
+    static HouseGrid stack(){
         HouseGrid g=new HouseGrid(-11,64,-10,14);
         for(int x=-11;x<=-3;x++)for(int z=-10;z<=-6;z++)
             for(int y:new int[]{63,68,72,76})g.put(x,y,z,"floor");
@@ -60,7 +60,7 @@ public final class HouseStairsChecks extends HouseRooms {
         }
         return g;
     }
-    private static HouseStairsChecks survey(HouseGrid g){
+    static HouseStairsChecks survey(HouseGrid g){
         return new HouseStairsChecks(g,(x,z)->x>=-11 && x<=-3 && z>=-10 && z<=-6 && x+z<-9);
     }
     private static boolean streetFlight(CityTemplates.Template t,HouseGrid grid){

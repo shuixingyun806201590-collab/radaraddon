@@ -5,6 +5,7 @@ import java.util.*;
 
 /** Per entrance, shared by all squads. Cell coordinates survive floor rescans. */
 final class RoomQueue {
+    final RoomSweep sweep=new RoomSweep();
     private final Map<UUID,int[]> cells=new HashMap<>();
     private final Map<UUID,Long> touched=new HashMap<>();
     private final LinkedHashSet<UUID> arriving=new LinkedHashSet<>(),leaving=new LinkedHashSet<>();
@@ -39,7 +40,8 @@ final class RoomQueue {
         if(id.equals(owner))owner=null;
         arriving.remove(id);leaving.remove(id);
     }
-    void release(UUID id){passed(id);cells.remove(id);touched.remove(id);}
+    void vacate(UUID id){cells.remove(id);}
+    void release(UUID id){passed(id);vacate(id);sweep.release(id);touched.remove(id);}
     boolean pass(UUID id,boolean exit,boolean crossing,long now){
         touched.put(id,now);
         var queue=exit?leaving:arriving;

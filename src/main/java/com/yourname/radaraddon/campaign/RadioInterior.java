@@ -5,6 +5,7 @@ import com.yourname.radaraddon.campaign.soldier.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Half;
@@ -18,12 +19,50 @@ final class RadioInterior extends HouseRooms {
     private final SiegeHouses plan;
     private final BlockPos.MutableBlockPos at=new BlockPos.MutableBlockPos();
     private final Set<BlockPos> denied=new HashSet<>();
+    private final AABB bounds;
+    private long observed=Long.MIN_VALUE;
+    boolean disconnected;
     long refreshAt=Long.MAX_VALUE;
 
     RadioInterior(ServerLevel level,House h,SiegeHouses plan){
         super(new SoldierWorld(level),h.doorX,h.doorY,h.doorZ,Math.min(h.floor,h.doorY)-1,
             h.floor+Math.max(h.height,4)-1,(x,z)->RadioBuildings.contains(h,x,z));
         this.level=level;house=h;this.plan=plan;
+        bounds=new AABB(h.rect[0],Math.min(h.floor,h.doorY)-1,h.rect[1],
+            h.rect[2]+1,h.floor+Math.max(4,h.height),h.rect[3]+1);
+    }
+    private boolean footprintLoaded(){
+        int[] r=house.rect;
+        for(int cx=r[0]>>4;cx<=r[2]>>4;cx++)for(int cz=r[1]>>4;cz<=r[3]>>4;cz++){
+            int x=cx<<4,z=cz<<4;
+            if(world.loaded(x,z))continue;
+            if(house.cells==null)return false;
+            for(int a=Math.max(x,r[0]);a<=Math.min(x+15,r[2]);a++)
+                for(int b=Math.max(z,r[1]);b<=Math.min(z+15,r[3]);b++)
+                    if(RadioBuildings.contains(house,a,b))return false;
+        }
+        return true;
+    }
+    /** One loaded-entity query per building per service tick. Expose no entity handles to the search. */
+    void observe(RoomSweep sweep,long now){
+        if(observed==now)return;
+        observed=now;
+        boolean complete=!incomplete() && footprintLoaded();
+        if(!complete)refreshAt=Math.min(refreshAt,now+30);
+        disconnected=false;
+        Set<Integer> heights=new HashSet<>();
+        for(var mob:level.getEntitiesOfClass(SiegeSoldier.class,bounds)){
+            if(!mob.isAlive() || mob.isRemoved() || mob.isPassenger()
+                || !SoldierSide.hostile(SoldierSide.FRIENDLY,mob.side()))continue;
+            int x=mob.getBlockX(),z=mob.getBlockZ(),y=mob.getBlockY();
+            if(!bounds.contains(mob.position()) || !RadioBuildings.contains(house,x,z)
+                    || !world.loaded(x,z) || world.open(x,y,z))continue;
+            heights.add(y);
+            if(get(x,y,z)==null && get(x,y+1,z)==null && get(x,y-1,z)==null && rejoin(x,y,z)==null)
+                disconnected=true;
+        }
+        if(disconnected)refreshAt=Math.min(refreshAt,now+60);
+        sweep.observe(this,now,complete,heights);
     }
     private static boolean door(BlockState b){
         return b.getBlock() instanceof DoorBlock && DoorBlock.isWoodenDoor(b);
@@ -69,15 +108,17 @@ final class RadioInterior extends HouseRooms {
         // Towers can have a recessed top floor. Reject partitions and a neighbouring wall.
         for(int n=1;n<=3;n++){
             int u=a+n*D[dir],v=b+n*D[dir+1];
-            if(!loaded(u,v) || !level.getBlockState(at.set(u,y+1,v)).isAir())return false;
+            if(!world.loaded(u,v) || !level.getBlockState(at.set(u,y+1,v)).isAir())return false;
             if(!RadioBuildings.contains(house,u,v) || world.open(u,y+1,v))return true;
         }
         return false;
     }
-    boolean valid(RoomStep step){
+    boolean passable(RoomStep step){
         int x=step.x(),y=step.y(),z=step.z();
-        return loaded(x,z) && surface(x,y,z)==step.surface() && (step==entrance() || !world.open(x,y,z))
-            && (step.window()<0 || window(x,y,z,step.window()));
+        return loaded(x,z) && surface(x,y,z)==step.surface() && (step==entrance() || !world.open(x,y,z));
+    }
+    boolean valid(RoomStep step){
+        return passable(step) && (step.window()<0 || window(step.x(),step.y(),step.z(),step.window()));
     }
     boolean open(FriendlySoldier s,RoomStep step){
         BlockPos pane=new BlockPos(step.x()+D[step.window()],step.y()+1,step.z()+D[step.window()+1]);

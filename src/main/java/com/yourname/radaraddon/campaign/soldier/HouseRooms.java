@@ -17,6 +17,10 @@ public class HouseRooms {
     private final Set<Long> landings=new HashSet<>();
     private int cursor;
     private List<int[]> posts;
+    private List<RoomStep> floorCells;
+    /** All reachable resting cells, before the high-window ranking and the 64-post cap. */
+    public List<RoomStep> floorCells(){return floorCells;}
+    public boolean truncated(){return cursor<order.size() && order.size()>=LIMIT;}
     private boolean incomplete;
 
     protected HouseRooms(SoldierGround world,int x,int y,int z,int lo,int hi,BiPredicate<Integer,Integer> inside){
@@ -113,6 +117,7 @@ public class HouseRooms {
         List<RoomStep> available=new ArrayList<>();
         for(RoomStep p:order)if(p.depth()>0 && p.surface()==FLAT &&
                 !landings.contains(key(p.x(),p.y(),p.z())))available.add(p);
+        floorCells=List.copyOf(available);
         available.sort(Comparator.comparingInt((RoomStep p)->p.window()>=0?0:1)
             .thenComparing(Comparator.comparingInt(RoomStep::y).reversed())
             .thenComparingInt(p->p.window()<0?-p.depth():p.depth()));
