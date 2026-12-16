@@ -69,6 +69,8 @@ public final class CampaignRuntime {
         CampaignGroundTanks.tick(l,d); // GV-5: node T-72s as ground AI tanks (real near players, virtual elsewhere)
         if(!CampaignPacTest.active(d))CampaignCityFlak.tick(l,d); // PL-016 S4b: town air-defence guns (city_siege; works four times a second)
         t=CampaignBudget.mark(CampaignBudget.UNITS,t);
+        if (CampaignCitySiege.enabled(d) && (!CampaignPacTest.active(d) || OperationBoard.get(l).active()>=0))
+            CampaignFronts.advance(l,d);
         CampaignVillages.tick(l,d); // village scenery is incremental; also covers formerly empty DEPOT/STRIKE nodes
         t=CampaignBudget.mark(CampaignBudget.BASES,t);
         if(d.clock%20!=0)return;

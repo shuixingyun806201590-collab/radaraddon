@@ -650,7 +650,7 @@ public final class CampaignCitySiege {
     private static void finish(ServerLevel l, CampaignSavedData d, CampaignSiegeData sd, int slot, boolean won) {
         OperationBoard.get(l).end(slot);
         SHAPES_SENT.remove(slot);
-        if (won) sd.taken.add(slot);
+        if (won && sd.taken.add(slot)) sd.fronts.capture(slot);
         sd.siege.remove(slot);
         sd.setDirty();
         HOUSES.remove(slot);
@@ -1232,7 +1232,7 @@ public final class CampaignCitySiege {
         return new Vec3(cd.x[slot] + .5, cd.ey[slot], cd.z[slot] + .5);
     }
 
-    private static String townName(CampaignCityData cd, int slot) {
+    static String townName(CampaignCityData cd, int slot) {
         return capital(cd, slot) ? "首都" : "城镇 " + (slot / CampaignCityData.ZONES + 1) + " [" + cd.x[slot] + ", " + cd.z[slot] + "]";
     }
 
