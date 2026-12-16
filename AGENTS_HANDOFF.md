@@ -5,6 +5,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex [大陆风貌 V55](docs/ai/tasks/2026-12-16-atlas55.md) integrate-city54-20261216，城市、水道、田野、聚落，预览后再部署。
 - Codex [步兵班组 AI 二代](docs/ai/tasks/2026-12-16-squad-mind.md) integrate-coordination-20261215，soldier、RegionTransit、驻楼、电台与模拟回归。
 - Codex [大陆聚落 V54](docs/ai/tasks/2026-12-16-city54.md) integrate-city54-20261216@4b028f98150c 已推，海猴候选 9E4770E4，28 项齐。待安全退出后合线部署、实测。
 - Codex [电台快速机动与驻楼](docs/ai/tasks/2026-12-16-radio-fast.md) integrate-coordination-20261215@c62c9bc90dc4，海猴 8685419B，含城市 V54、电台[编制](docs/ai/tasks/2026-12-16-radio-squads.md)、[CH-53](docs/ai/tasks/2026-12-16-rts.md)，radionet 15，本机登记，待实测。
