@@ -1,4 +1,5 @@
 # 交接
+- 海猴峰值 / Codex guard-50 · perf-frame-peaks-20261217 基于 69946238c6da，功能 e5e110eab 已推登记并通知，本机合线 3af5c05c37f9 含 0a0c28ea6fa7。已装海猴 E0A93D4D，47 项清单通过，实飞待验，范围 RailTickBudget、区块供给与恢复、client/perf、远景上传。见 docs/ai/tasks/2026-12-17-frame-peaks.md。
 - **跨会话合线** 先读 [共享清单用法](docs/ai/MERGE-QUEUE.md)。各分支交接不同步，开工、构建和覆盖前查共享清单。推送后登记并主动提醒。未合项保留负责人、分支、提交、原因和下一步。
 - 舰载/SAM / GPT：D:/5-build-repair@b5511fc8，integrate-sam-batteries-20261018 已推；S400/PAC2/PAC3五弹九架已接入，F504B9A0封存包已覆盖海猴，旧4A0DE721已备份；fleet=13，实机待验。
 

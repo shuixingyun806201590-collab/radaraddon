@@ -55,7 +55,7 @@ public final class DhGroundObjectFlightScan {
 
     double lead(int serviceTicks) {
         double base = Math.min(640, 128 + 32 * Math.max(Math.abs(forwardX), Math.abs(forwardZ)));
-        if (serviceTicks == 0 || !moving()) return base;
+        if (serviceTicks <= 4 || !moving()) return base;
         // Reserve 192 blocks of foreground plus twelve ticks for mesh handoff and
         // position drift. The length of the horizontal velocity matters on diagonals.
         double speed = speed();
@@ -67,10 +67,14 @@ public final class DhGroundObjectFlightScan {
         if (!moving()) return normal;
         double along = dx * dirX + dz * dirZ;
         double cross = Math.abs(dx * dirZ - dz * dirX);
-        double axisSpeed = Math.max(Math.abs(forwardX), Math.abs(forwardZ));
         // The vanilla view already follows the player. At speed a still-unstarted
         // request behind the camera should not beat an approaching empty cell.
-        if (along < 96) return axisSpeed >= 3 ? normal + 96 * 96 : normal;
+        if (along < 96) {
+            // With measured service, use horizontal speed on diagonals as well.
+            // Without samples keep the original startup score.
+            double motion = serviceTicks > 0 ? speed() : Math.max(Math.abs(forwardX), Math.abs(forwardZ));
+            return motion >= 3 ? normal + 96 * 96 : normal;
+        }
         if (along > 1024 || cross > 96) return normal;
         double lead = lead(serviceTicks);
         double offset = along - lead;

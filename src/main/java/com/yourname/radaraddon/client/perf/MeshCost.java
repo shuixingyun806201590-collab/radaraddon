@@ -6,7 +6,7 @@ import com.yourname.radaraddon.RadarAddonMod;
 public final class MeshCost {
     private static long update, waitNs, upload, peakUpdate, peakWait, peakUpload;
     private static int terrain, ship, yields, worldFrames, shipFrames, slowWorld, slowShip, slowBoth;
-    private static int worldNow, shipNow;
+    private static int worldNow, shipNow, paced, severe;
     private MeshCost() {}
 
     public static void prepare(boolean vs) {
@@ -19,6 +19,9 @@ public final class MeshCost {
 
     public static void frame(long delta) {
         boolean slow = delta >= 50_000_000L;
+        int tier = com.yourname.radaraddon.world.TerrainPacing.recent(System.nanoTime());
+        if (tier > 0) paced++;
+        if (tier == 2) severe++;
         if (worldNow > 0) { worldFrames++; if (slow) slowWorld++; }
         if (shipNow > 0) { shipFrames++; if (slow) slowShip++; }
         if (worldNow > 0 && shipNow > 0 && slow) slowBoth++;
@@ -37,9 +40,10 @@ public final class MeshCost {
 
     public static void finish(int frames) {
         if (frames > 0 && (peakUpdate > 0 || peakUpload > 0))
-            RadarAddonMod.LOGGER.info("[MeshCost] frames={} terrain={} ship={} yieldQueues={} terrainFrames={} shipFrames={} slowTerrain={} slowShip={} slowBoth={} peakUpdateUs={} peakWaitUs={} peakUploadUs={}",
+            RadarAddonMod.LOGGER.info("[MeshCost] frames={} terrain={} ship={} yieldQueues={} terrainFrames={} shipFrames={} slowTerrain={} slowShip={} slowBoth={} peakUpdateUs={} peakWaitUs={} peakUploadUs={} paced={} severe={}",
                     frames, terrain, ship, yields, worldFrames, shipFrames, slowWorld, slowShip, slowBoth,
-                    peakUpdate / 1000, peakWait / 1000, peakUpload / 1000);
+                    peakUpdate / 1000, peakWait / 1000, peakUpload / 1000, paced, severe);
+        paced = severe = 0;
         clearFrame();
         terrain = ship = yields = worldFrames = shipFrames = slowWorld = slowShip = slowBoth = 0;
         peakUpdate = peakWait = peakUpload = 0;

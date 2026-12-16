@@ -11,6 +11,9 @@ final class DhGroundObjectSupply {
     private static final int SIZE = 128;
     private final long[] keys = new long[SIZE], until = new long[SIZE];
     private final int[] masks = new int[SIZE];
+    // One DH page, reused on the client. Prioritize only within the already
+    // approved set, so ownership, exclusions, read frequency and masks stay intact.
+    private final double[] handoff = new double[16];
     private int emptyBatches;
     private int quietTurns;
     long skipped, preferred, dryHolds, retryHolds, upgrades, upgradeKeys;
@@ -56,6 +59,31 @@ final class DhGroundObjectSupply {
     }
 
     int mask(long page) { return masks[slot(page)]; }
+
+    void firstOnRoute(java.util.List<Long> keys, DhGroundObjectFlightScan flight, double x, double z) {
+        if (keys.size() < 2 || keys.size() > handoff.length || flight.speed() < 2) return;
+        double hx = flight.headingX(), hz = flight.headingZ();
+        for (int i = 0; i < keys.size(); i++) {
+            Long key = keys.get(i);
+            double dx = DhGroundObjectChunk.x(key) * 16.0 + 8 - x;
+            double dz = DhGroundObjectChunk.z(key) * 16.0 + 8 - z;
+            double along = dx * hx + dz * hz;
+            if (along < 0) return; // off-route batch keeps the coverage scan order
+            handoff[i] = Math.abs(dx * hz - dz * hx) + along / 64.0;
+        }
+        for (int i = 1; i < keys.size(); i++) {
+            Long key = keys.get(i);
+            double rank = handoff[i];
+            int j = i;
+            while (j > 0 && rank < handoff[j-1]) {
+                keys.set(j, keys.get(j-1));
+                handoff[j] = handoff[j-1];
+                j--;
+            }
+            keys.set(j, key);
+            handoff[j] = rank;
+        }
+    }
 
     void fullResult(boolean any) {
         emptyBatches = any ? 0 : Math.min(8, emptyBatches + 1);

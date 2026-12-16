@@ -76,16 +76,17 @@ public class LatencySweep implements DhGroundObjectPrepareBackend<Object> {
         for (int i=0;i<64;i++) t.complete(900, 1, 2);
         assert t.ticks()==3;
 
+        for(int speed:new int[]{80,120,180,250,300,360})
         for(int slots:new int[]{1,2,3})for(int lag:new int[]{4,12,20,32,48,0})for(double yaw:new double[]{0,Math.PI/4}){
             var before=new LatencySweep(lag,slots);var after=new LatencySweep(lag,slots);
-            before.route(300,yaw,false,160);after.route(300,yaw,true,160);
+            before.route(speed,yaw,false,160);after.route(speed,yaw,true,160);
             assert before.arrived>0 && after.arrived>0;
             assert before.starts == after.starts && before.arrived == after.arrived;
             assert after.useful >= before.useful;
-            if(lag>=20) assert after.useful * 2 >= after.arrived && after.useful > before.useful;
+            if(speed==300 && lag>=20) assert after.useful * 2 >= after.arrived && after.useful > before.useful;
             // Mixed alternates 300/1100/1700 ms, with the same sequence on both arms.
-            System.out.printf("slots=%d delay=%s yaw=%.0f aheadOnReady=%d/%d -> %d/%d past=%d -> %d starts=%d -> %d%n",
-                slots,lag==0?"mixed":lag*50+"ms",Math.toDegrees(yaw),before.useful,before.arrived,after.useful,after.arrived,before.past,after.past,before.starts,after.starts);
+            System.out.printf("speed=%d slots=%d delay=%s yaw=%.0f aheadOnReady=%d/%d -> %d/%d past=%d -> %d starts=%d -> %d%n",
+                speed,slots,lag==0?"mixed":lag*50+"ms",Math.toDegrees(yaw),before.useful,before.arrived,after.useful,after.arrived,before.past,after.past,before.starts,after.starts);
         }
     }
 }

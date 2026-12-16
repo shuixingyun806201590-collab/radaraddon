@@ -1,0 +1,33 @@
+"""Run from repo after compileJava; args: compile classpath (text), game mods, scratch, optional sealed JAR."""
+from pathlib import Path
+import os, json, sys, tempfile, subprocess as sp
+cp_file, mods, scratch, *release = (Path(arg).resolve(strict=True) for arg in sys.argv[1:])
+tmp = Path(tempfile.mkdtemp(prefix='peaks-',dir=scratch))
+services = tmp / 'META-INF/services'
+services.mkdir(parents=True)
+for svc in ('IMixinService','IGlobalPropertyService'):
+    (services / ('org.spongepowered.asm.service.'+svc)).write_text('ProbeService\n')
+targets = {
+    'net.minecraft.world.level.chunk.storage.ChunkSerializer': ('perf.MixinUniformSectionRead','radaraddon$uniform'),
+    'com.seibel.distanthorizons.core.render.glObject.GLProxy': ('dh.MixinDhLazyGlTask','radaraddon$glDeadline'),
+    'me.jellysquid.mods.sodium.client.render.chunk.RenderSectionManager': ('embeddium.MixinEmbeddiumMeshBudget','radaraddon$beforeRemove'),
+    'com.simibubi.create.content.trains.track.TrackBlock': ('create.MixinTrackTickBudget','radaraddon$beforeTrackTick'),
+}
+base = Path(__file__).resolve().parents[1]/'vs_idle/ProbeService.java'
+s = base.read_text().replace('com.llamalad7.mixinextras.MixinExtrasBootstrap.init();','')
+s = s[:s.index('        for (String suffix')]+'        for (String name: List.of('+','.join(map(json.dumps,targets))+')) {\n'+s[s.index('            String path ='):]
+(tmp/'ProbeService.java').write_text(s)
+(tmp/'probe.mixins.json').write_text(json.dumps(dict(required=True,minVersion='0.8.5',package='com.yourname.radaraddon.mixin',
+    compatibilityLevel='JAVA_17',mixins=[m for m,h in targets.values()])))
+jars=[next(mods.glob(x)) for x in ['DistantHorizons-*.jar','embeddium-*.jar','create-1.20.1-*.jar']]
+if release:
+    jars[:0]=[release[0],next(Path('build/fg_cache/net/minecraftforge/forge').glob('*47.2.0/*srg.jar')).resolve()]
+else:
+    jars[:0]=[Path('build/classes/java/main').resolve()]
+cp=os.pathsep.join([str(tmp),*map(str,jars),cp_file.read_text().strip()])
+sp.run(['javac','-proc:none','-encoding','UTF-8','-cp',cp,'ProbeService.java'],cwd=tmp,check=True)
+sp.run(['java','-Xmx512m','-cp',cp,'ProbeService',str(tmp/'woven')],cwd=tmp,check=True)
+for name,(_,hook) in targets.items():
+    code=sp.check_output(['javap','-c','-p','-classpath',str(tmp/'woven'),name],cwd=tmp,text=True)
+    assert any('invoke' in l and hook in l for l in code.splitlines()),hook
+    print('PASS',hook)

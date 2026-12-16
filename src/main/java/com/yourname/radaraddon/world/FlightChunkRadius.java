@@ -143,12 +143,17 @@ public final class FlightChunkRadius {
         s.recoveryDebt = !gearUp && holdExpand(p, s);
         s.recoveryBusy = p.getServer() != null && p.getServer().getAverageTickTime() > BUSY_MSPT;
         int pressure = FlightFramePressure.forFlight(p.getUUID(), System.nanoTime(), s.agl, s.vy);
+        // Pacing the outer rings must not shrink the landing radius or
+        // slow the first two rings when the gear reopens the terrain.
+        int restorePressure = s.radius.effective > ChunkSendSpread.NEAR
+                ? TerrainPacing.localPlayer(p.getUUID(), System.nanoTime()) : 0;
         if (gearUp) s.radius.gearUp(tick);
         else s.radius.step(tick, enabled() && s.meshCoverage && !p.isSpectator(), ship != null && p.isPassenger(), speed, s.agl, view,
                 FlightFramePressure.radius(VsAheadConfig.radiusHigh(), true, pressure),
                 FlightFramePressure.radius(VsAheadConfig.radiusLow(), false, pressure), VsAheadConfig.flightHighAboveGround(),
                 VsAheadConfig.flightHeightHysteresis(), VsAheadConfig.flightSlowSpeed(), VsAheadConfig.flightSpeedHysteresis(),
-                VsAheadConfig.restoreAfterSlowTicks(), VsAheadConfig.expandEveryTicks(), s.recoveryDebt, s.recoveryBusy);
+                VsAheadConfig.restoreAfterSlowTicks(), TerrainPacing.restoreInterval(VsAheadConfig.expandEveryTicks(), restorePressure),
+                s.recoveryDebt, s.recoveryBusy);
         s.recovering = was && !s.radius.flying;
         s.landing = false;
         if (!gearUp && s.radius.flying && s.vy < -0.5 && Double.isFinite(s.agl) && s.agl < 256) {
@@ -219,6 +224,9 @@ public final class FlightChunkRadius {
         if (s == null || !s.active()) return q.take(p.getLastSectionPos().x(), p.getLastSectionPos().z(), n, out);
         if (s.radius.flying && !s.landing && s.meshCoverage)
             n = FlightFramePressure.batch(n, FlightFramePressure.forFlight(p.getUUID(), System.nanoTime(), s.agl, s.vy));
+        // Both the native and Chunk Sending paths have already bypassed near chunks.
+        if (!s.landing && s.recovering && s.meshCoverage)
+            n = FlightFramePressure.batch(n, TerrainPacing.localPlayer(p.getUUID(), System.nanoTime()));
         return q.takeFlight(s.cx, s.cz, s.vx, s.vz, s.landing, s.landingX, s.landingZ, n, out);
     }
 

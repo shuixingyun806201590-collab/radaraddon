@@ -16,6 +16,7 @@ public final class ChunkDemandWorld {
 	public final LongOpenHashSet held = new LongOpenHashSet();
 	// Scratch space for one vanilla hand-back pass. The vanilla throttle has distance priorities 0..32.
 	static final int REPLAYS_PER_TURN = 24;
+    int terrainPressure;
 	final int[] replayCounts = new int[33];
 	final long[] replayKeys = new long[33 * REPLAYS_PER_TURN];
 	final byte[] replayReasons = new byte[33 * REPLAYS_PER_TURN];
