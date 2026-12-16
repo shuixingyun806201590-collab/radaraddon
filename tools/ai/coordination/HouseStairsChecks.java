@@ -63,6 +63,40 @@ public final class HouseStairsChecks extends HouseRooms {
     private static HouseStairsChecks survey(HouseGrid g){
         return new HouseStairsChecks(g,(x,z)->x>=-11 && x<=-3 && z>=-10 && z<=-6 && x+z<-9);
     }
+    private static boolean streetFlight(CityTemplates.Template t,HouseGrid grid){
+        for(int i=0;i<t.cells.length;i+=4){
+            int x=t.cells[i],y=t.cells[i+1],z=t.cells[i+2];
+            String id=grid.at(x,y,z);
+            if(y<t.doorY || y>t.doorY+1 || !id.contains("_stairs[") || !id.contains("half=bottom"))continue;
+            for(int j=0;j<4;j++)if(id.contains("facing="+DIR[j]) &&
+                    grid.at(x+D[j],y+1,z+D[j+1]).contains("_stairs[") &&
+                    grid.at(x+2*D[j],y+2,z+2*D[j+1]).contains("_stairs["))return true;
+        }
+        return false;
+    }
+    private static void streetHouses(){
+        int houses=0,windows=0,low=0;
+        for(var t:CityTemplates.all()){
+            if(!List.of("main","upper","branch","cliff","harbour").contains(t.kind))continue;
+            HouseGrid grid=new HouseGrid(t);
+            if(!streetFlight(t,grid))continue;
+            var map=new HouseStairsChecks(grid,(x,z)->x>=0 && x<t.w && z>=0 && z<t.d);
+            RoomStep upper=map.posts().stream().map(map::get).filter(p->p.y()>=t.doorY+3)
+                .findFirst().orElseThrow(()->new AssertionError(t.index+" "+t.name+" missing upper post"));
+            houses++;
+            if(upper.window()>=0)windows++;
+            for(RoomStep p=upper;p.previous()!=null;p=p.previous()){
+                if(map.lowPass(p,p.previous())){
+                    assert map.lowPass(p.previous(),p);
+                    low++;break;
+                }
+            }
+            map.trip(map.entrance(),upper);
+            map.trip(upper,map.entrance());
+        }
+        assert houses>=159 && windows>=155 && low>=18;
+        System.out.println("PASS street templates "+houses+", upper glass "+windows+", low transitions "+low);
+    }
     public static void main(String[] args){
         HouseStairsChecks map=survey(stack());
         assert map.get(-8,64,-7)!=null && map.get(-8,69,-7)!=null && map.get(-8,73,-7)!=null;
@@ -110,6 +144,7 @@ public final class HouseStairsChecks extends HouseRooms {
             System.out.println(t.name+" highest window y="+high.y());
         }
         assert towers>=8;
+        streetHouses();
         System.out.println("PASS "+towers+" towers, "+trips+" paths, stacked flights, doors, partial chunks and blocked stairs");
     }
 }

@@ -50,16 +50,27 @@ public class HouseRooms {
         seen.put(key(x,y,z),p);order.add(p);
         return p;
     }
-    // Crossing a step sideways or entering its high face from below would strand a mob.
+    // Street houses often start against a solid facade. Permit a side landing, never a
+    // diagonal jump between two flights or entry from below through the high face.
     private boolean edge(RoomStep a,int dir,int b,int dy){
+        // Parallel stair rows also form benches across the entry to some narrow houses.
+        if(a.stair() && a.surface()==b && dy==0 && (dir&1)!=(b&1))return true;
         if(a.stair()){
             int up=a.surface()-STAIR;
             if(dir==up){if(dy<0)return false;}
-            else if(dir!=(up+2)%4 || dy!=-1)return false;
+            else if(dir==(up+2)%4){if(dy!=-1)return false;}
+            else if(b>=STAIR || dy>0)return false;
         }
-        if(b>=STAIR && !(dy==1 && dir==b-STAIR || dy<=0 && dir==(b-STAIR+2)%4))return false;
-        if(dy==1 && !headroom(a.x(),a.y()+2,a.z()))return false;
-        if(dy==-1 && !headroom(a.x()+D[dir],a.y()+1,a.z()+D[dir+1]))return false;
+        if(b>=STAIR){
+            int up=b-STAIR;
+            if(dir==up){if(dy!=1)return false;}
+            else if(dir==(up+2)%4){if(dy>0)return false;}
+            else if(a.stair() || dy<0)return false;
+        }
+        // Some shops put the first tread immediately after a two-block-deep doorway.
+        // Only the landing-to-tread transition supports crawling under that lintel.
+        if(dy==1 && (a.stair() || b<STAIR) && !headroom(a.x(),a.y()+2,a.z()))return false;
+        if(dy==-1 && (!a.stair() || b>=STAIR) && !headroom(a.x()+D[dir],a.y()+1,a.z()+D[dir+1]))return false;
         return true;
     }
     private void expand(RoomStep a,int dir){
@@ -112,6 +123,11 @@ public class HouseRooms {
             posts.add(p.cell());
             if(posts.size()>=64)break;
         }
+    }
+    public boolean lowPass(RoomStep a,RoomStep b){
+        if(a.y()==b.y() || a.stair()==b.stair())return false;
+        RoomStep lower=a.y()<b.y()?a:b;
+        return !lower.stair() && !headroom(lower.x(),lower.y()+2,lower.z());
     }
     public RoomStep rejoin(int x,int y,int z){
         for(int dy:RISE)for(int i=0;i<4;i++){

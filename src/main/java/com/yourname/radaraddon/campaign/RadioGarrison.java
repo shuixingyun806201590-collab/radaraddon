@@ -119,7 +119,7 @@ final class RadioGarrison {
         if(at(s,goal)){
             boolean watch=goal.window()>=0 && map.open(s,goal);
             if(goal.window()>=0 && !watch)protectedWindows.add(s.getUUID());
-            s.walkRoom(goal,watch,now+12);
+            s.walkRoom(goal,watch,false,now+12);
             return true;
         }
         int x=s.getBlockX(),y=(int)Math.floor(s.getY()+.51),z=s.getBlockZ();
@@ -145,7 +145,7 @@ final class RadioGarrison {
         // Finish a corner before turning. Otherwise the mob's shoulders catch on the inner wall.
         if(next.x()==here.x() && Math.abs(s.getX()-x-.5)>.22 ||
            next.z()==here.z() && Math.abs(s.getZ()-z-.5)>.22)next=here;
-        s.walkRoom(next,false,now+12);
+        s.walkRoom(next,false,map.lowPass(here,next),now+12);
         return true;
     }
     boolean enter(ServerLevel l,FriendlySoldier s,House h){

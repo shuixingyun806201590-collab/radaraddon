@@ -1481,6 +1481,7 @@ public final class SoldierBrainGoal extends Goal {
     /** Ground under a point if its chunk is loaded and it is not a roof well above the soldier; else the soldier's own height. */
     private int marchPose(){
         if(s instanceof FriendlySoldier f && f.roomStep()!=null){
+            if(f.underLintel())return SoldierPose.PRONE;
             if(f.atWindow())return SoldierPose.AIM;
             return s.distanceToSqr(f.goalX(),f.indoorY(),f.goalZ())<.09?SoldierPose.HOLD:SoldierPose.WALK;
         }
@@ -1503,7 +1504,11 @@ public final class SoldierBrainGoal extends Goal {
         if(d>1.85 || Math.abs(s.getY()-step.y())>1.65)return;
         if(d<=1.5)openWood(l,feet);
         // Vanilla collision steps onto both halves. Asking MoveControl for +1 would jump into the ceiling.
-        double y=step.stair()?s.getY():step.y();
+        // At the foot of some flights a wall leaves only a side approach. The high
+        // half there can require vanilla's normal one-block jump.
+        boolean side=step.stair() && ((step.surface()-HouseRooms.STAIR)%2==0
+            ? s.getBlockX()!=step.x() : s.getBlockZ()!=step.z());
+        double y=step.stair() && !side?s.getY():step.y();
         s.getMoveControl().setWantedPosition(x,y,z,d<.48?.55:WALK);
     }
     private double marchX=Double.NaN,marchY=Double.NaN,marchZ;

@@ -79,11 +79,12 @@ public final class FriendlySoldier extends SoldierMob {
     }
     private Vec3 interior;
     private RoomStep indoorStep;
-    private boolean posted;
-    public void walkRoom(RoomStep step,boolean watch,long until){
+    private boolean posted,lowPass;
+    boolean underLintel(){return roomStep()!=null && lowPass;}
+    public void walkRoom(RoomStep step,boolean watch,boolean crawl,long until){
         if(meetingTransport())return;
         throughDoor(new Vec3(step.x()+.5,step.y(),step.z()+.5),until);
-        indoorStep=step;posted=watch;
+        indoorStep=step;posted=watch;lowPass=crawl;
         if(watch){
             int[] spot=step.spot();
             facing=(float)Math.toDegrees(Math.atan2(-spot[3],spot[4]));
