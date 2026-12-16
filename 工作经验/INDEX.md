@@ -4,7 +4,7 @@
 
 ## 定位
 - [转桨、超载与弹射崩溃](lessons/seat-heli.md)
-- [远景调速与内存分组](lessons/dh-pressure.md) · [铁路排队与渲染提交](lessons/rail-pacing.md) · [上传分流](lessons/stream-recovery.md)
+- [远景调速与内存分组](lessons/dh-pressure.md) · [铁路重试、慢帧与渲染提交](lessons/rail-pacing.md) · [上传分流](lessons/stream-recovery.md)
 - [远景查询与客户端更新](lessons/client-tick.md)
 - [天空和小批次上传](lessons/sky-stream.md)
 - [跨城、转向、测试车身份与旧残骸](lessons/region-march.md)

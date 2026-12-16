@@ -136,8 +136,10 @@ public final class DhGroundObjectServer {
         boolean lowFlight = FlightWorkPressure.active();
         boolean integrated = !event.getServer().isDedicatedServer();
         int memory = integrated ? DhGroundMemoryGuard.pressure() : 0;
-        boolean yieldVisual = integrated && (memory != 0
-                || yieldNewTerrain(tick, com.yourname.radaraddon.world.FlightFramePressure.recent(System.nanoTime())));
+        long nowForPacing = System.nanoTime();
+        int terrainPressure = com.yourname.radaraddon.world.TerrainPacing.integrated(nowForPacing);
+        boolean yieldVisual = integrated && (memory != 0 || yieldNewTerrain(tick, Math.max(terrainPressure,
+                com.yourname.radaraddon.world.FlightFramePressure.recent(nowForPacing))));
         PREPARE.tick(tick,
                 FlightVisualBudget.concurrency(DhGroundConfig.meshObjectsGenerationConcurrency(), lowFlight),
                 FlightVisualBudget.maxMspt(DhGroundConfig.meshObjectsGenerationMaxMspt(), lowFlight, tick, 100), 1, yieldVisual);

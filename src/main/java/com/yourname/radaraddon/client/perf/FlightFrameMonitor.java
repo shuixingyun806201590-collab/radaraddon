@@ -21,7 +21,12 @@ public final class FlightFrameMonitor {
         if (changed) active = new java.lang.ref.WeakReference<>(mc.level);
         RenderPacing.frame(System.nanoTime(), changed || mc.level == null || mc.player == null
                 || mc.isPaused() || !mc.isWindowActive());
-        if (mc.level == null || mc.player == null || mc.isPaused() || mc.screen != null || !mc.isWindowActive()) {
+        boolean inactive = mc.level == null || mc.player == null || mc.isPaused() || mc.screen != null || !mc.isWindowActive();
+        Runtime vm = Runtime.getRuntime();
+        com.yourname.radaraddon.world.TerrainPacing.frame(System.nanoTime(), changed || inactive,
+                !inactive && mc.hasSingleplayerServer() ? mc.player.getUUID() : null,
+                vm.totalMemory() - vm.freeMemory() >= vm.maxMemory() * 9 / 10);
+        if (inactive) {
             FlightFramePressure.reset();
             world = null;
             return;

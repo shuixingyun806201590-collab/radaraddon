@@ -2,6 +2,7 @@ package com.yourname.radaraddon.mixin.embeddium;
 
 import com.yourname.radaraddon.client.embeddium.ShipChunkProbe;
 import com.yourname.radaraddon.client.perf.MeshBudget;
+import com.yourname.radaraddon.world.TerrainPacing;
 import com.yourname.radaraddon.client.perf.MeshCost;
 import com.yourname.radaraddon.client.perf.RenderPacing;
 import me.jellysquid.mods.sodium.client.render.chunk.ChunkUpdateType;
@@ -23,7 +24,7 @@ abstract class MixinEmbeddiumMeshBudget {
     private void radaraddon$beginMesh(boolean immediate, CallbackInfo ci) {
         radaraddon$begin = System.nanoTime();
         radaraddon$wait = 0;
-        radaraddon$budget.begin(radaraddon$begin, immediate, RenderPacing.stressed());
+        radaraddon$budget.begin(radaraddon$begin, immediate, RenderPacing.stressed(), TerrainPacing.recent(radaraddon$begin));
     }
 
     @Inject(method = "submitRebuildTasks", cancellable = true, require = 0,
@@ -51,7 +52,10 @@ abstract class MixinEmbeddiumMeshBudget {
     @Inject(method = "updateChunks(Z)V", at = @At("RETURN"), require = 0)
     private void radaraddon$finished(boolean immediate, CallbackInfo ci) {
         long now = System.nanoTime();
-        if (radaraddon$begin != 0) MeshCost.update(now - radaraddon$begin, radaraddon$wait == 0 ? 0 : now - radaraddon$wait);
+        if (radaraddon$begin != 0) {
+            MeshCost.update(now - radaraddon$begin, radaraddon$wait == 0 ? 0 : now - radaraddon$wait);
+            TerrainPacing.mesh(now - radaraddon$begin);
+        }
         radaraddon$begin = 0;
     }
 
@@ -60,6 +64,11 @@ abstract class MixinEmbeddiumMeshBudget {
 
     @Inject(method = "uploadChunks()V", at = @At("RETURN"), require = 0)
     private void radaraddon$uploadEnd(CallbackInfo ci) {
-        if (radaraddon$upload != 0) MeshCost.upload(System.nanoTime() - radaraddon$upload);
+        if (radaraddon$upload != 0) {
+            long elapsed = System.nanoTime() - radaraddon$upload;
+            MeshCost.upload(elapsed);
+            TerrainPacing.upload(elapsed);
+            radaraddon$upload = 0;
+        }
     }
 }

@@ -125,8 +125,22 @@ public class Admission {
         var edge=new BlockPos(0,0);
         check(RailTickBudget.defer(level,edge,state));
         level.time=level.queue.keySet().iterator().next();
-        check(level.time>=8 && !RailTickBudget.defer(level,level.queue.remove(level.time).get(0),state));
+        check(level.time>=8 && RailTickBudget.defer(level,level.queue.remove(level.time).get(0),state));
+        level.cold=false;
+        level.time=level.queue.keySet().iterator().next();
+        check(!RailTickBudget.defer(level,level.queue.remove(level.time).get(0),state));
         RailTickBudget.completed(level);
+        level.cold=true;
+        long since=++level.time;
+        check(RailTickBudget.defer(level,edge,state));
+        while(!level.queue.isEmpty()){
+            level.time=level.queue.keySet().iterator().next();
+            check(level.time-since<=90);
+            if(!RailTickBudget.defer(level,level.queue.remove(level.time).get(0),state)){
+                check(level.time-since>=80);
+                RailTickBudget.completed(level);
+            }
+        }
         state.axes=0;check(!RailTickBudget.defer(level,edge,state));state.axes=1;
         level.cold=false;
         level.time++;
