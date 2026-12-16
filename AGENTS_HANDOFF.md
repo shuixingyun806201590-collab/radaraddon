@@ -9,7 +9,7 @@
 - Codex [步兵班组 AI 二代](docs/ai/tasks/2026-12-16-squad-mind.md) integrate-coordination-20261215@826e9f1a5009，含 3c11d87c4d73，radionet 16，本机未推未通知，已登记 30/30。海猴候选 46CE69A3，退出后守护切换，核对任务卡状态，实机待验。
 - Codex [大陆聚落 V54](docs/ai/tasks/2026-12-16-city54.md) integrate-city54-20261216，campaign/city、CampaignCityBuild、沿路聚落、独立台架。
 - Codex [电台快速机动与驻楼](docs/ai/tasks/2026-12-16-radio-fast.md) integrate-coordination-20261215@c62c9bc90dc4，海猴 8685419B，含城市 V54、电台[编制](docs/ai/tasks/2026-12-16-radio-squads.md)、[CH-53](docs/ai/tasks/2026-12-16-rts.md)，radionet 15，本机登记，待实测。
-- Codex [机械肢全身协调](docs/ai/tasks/2026-12-16-limb-studio.md) integrate-sead-dead-20261210@3c11d87c4d73 已推/登记/通知，含 c62c9bc90dc4 和城市 V54。继续做腿型拖拽与准星一致性，范围 limb、client/Limb*、光束表现。
+- Codex [机械肢全身协调](docs/ai/tasks/2026-12-16-limb-studio.md) integrate-sead-dead-20261210@af1565b0dd76 已推/登记/通知，单腿轮廓与准星同步，limb_drive 18，海猴 f816be5001f1 已核 45ADEB69，实机待验。
 - Codex [机械肢姿态与驾驶](docs/ai/tasks/2026-12-16-limb-pose.md) integrate-sead-dead-20261210@cb0b6f9bab42，复查 limb、cannon/lance 关节限位与持续跟随。
 - Codex [光矛触手](docs/ai/tasks/2026-12-15-limb-lance.md) integrate-sead-dead-20261210@a8241bd26dcb，含 d20b39184，候选 5AFB557C 已安排退出后覆盖，核查 D:/CodexBuilds/releases/limbtip-a8241bd26dcb/after-exit.txt，待实测。
 - Codex [座椅直升机](docs/ai/tasks/2026-12-15-seat-heli.md) integrate-urban-20261213，海猴限速与阻力，RotorLaw、VsRotorInducer、飞行回归。
