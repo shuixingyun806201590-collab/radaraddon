@@ -46,6 +46,30 @@ public final class DhGroundObjectServer {
     private static final DhGroundObjectPrepareQueue<DhGroundObjectWorld> PREPARE = new DhGroundObjectPrepareQueue<>(PRODUCER);
     private static long tick, packets, bytes, previews;
     private static int scanCursor, sendCursor, worldCursor;
+    private static boolean wasMoving;
+    private static final ArrayList<DhGroundObjectWatch> interests = new ArrayList<>(MAX_WATCHERS);
+
+    private static double pendingScore(DhGroundObjectPrepareKey<DhGroundObjectWorld> key) {
+        double best = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < interests.size(); i++) {
+            var w = interests.get(i);
+            if (w.world == key.world() && w.within(key.x(), key.z()))
+                best = Math.min(best, w.preparationScore(key.x(), key.z()));
+        }
+        return best;
+    }
+
+    private static void refreshQueue() {
+        boolean moving = false;
+        for (var w : WATCHES.values()) if (w.moving()) { moving = true; break; }
+        if (moving || wasMoving) {
+            // The position pass has already removed expired/fake worlds.
+            interests.addAll(WATCHES.values());
+            try { PREPARE.refreshPriorities(tick, DhGroundObjectServer::pendingScore); }
+            finally { interests.clear(); }
+        }
+        wasMoving = moving;
+    }
     private DhGroundObjectServer() {}
 
     public static void demand(ServerPlayer player, boolean enabled, int radius, long subscription) {
@@ -105,6 +129,7 @@ public final class DhGroundObjectServer {
             DhGroundObjectWorld w = i.next();
             if (tick - w.lastWanted > 1200) { PREPARE.closeWorld(w); w.store.close(); i.remove(); }
         }
+        if ((tick & 3L) == 0) refreshQueue();
         PRODUCER.tick(tick);
         // Legacy FarMesh object generation uses the same private FULL-request queue.
         // Lower admission, not its active-request lifecycle/leases/capture cleanup.
@@ -133,9 +158,9 @@ public final class DhGroundObjectServer {
         for (DhGroundObjectChunk chunk : selected.store.drain(4))
             for (DhGroundObjectWatch w : watches) if (w.world == selected) w.offer(chunk);
 
-        if (tick % 400 == 0) RadarAddonMod.LOGGER.info("[FarMeshPrepare] queued={} active={} readyTotal={} deferred={} failed={} pressure={} yielding={} previews={} sent={}{}",
+        if (tick % 400 == 0) RadarAddonMod.LOGGER.info("[FarMeshPrepare] queued={} active={} readyTotal={} deferred={} failed={} pressure={} yielding={} previews={} sent={} repriced={} outside={}{}",
                 PREPARE.pendingCount(), PREPARE.activeCount(), PREPARE.completed, PREPARE.deferred, PREPARE.failed,
-                PREPARE.pressureTicks, yieldVisual, previews, packets, PRODUCER.status());
+                PREPARE.pressureTicks, yieldVisual, previews, packets, PREPARE.repriced, PREPARE.outside, PRODUCER.status());
         int allowance = BYTES_PER_TICK;
         // Round-robin peers; multiple small records may fit, but a maximum-size 258 KiB material/light chunk is never starved by a smaller cap.
         for (int n = 0; n < watches.size() * 4 && allowance > 512 && System.nanoTime() < deadline; n++) {
@@ -215,8 +240,8 @@ public final class DhGroundObjectServer {
     }
     private static double priority(DhGroundObjectWorld world, int cx, int cz) {
         double best = Double.MAX_VALUE;
-        for (DhGroundObjectWatch watch : WATCHES.values()) if (watch.world == world && position(watch)) {
-            best = Math.min(best, watch.priority(cx, cz));
+        for (DhGroundObjectWatch watch : WATCHES.values()) if (watch.world == world && position(watch) && watch.within(cx, cz)) {
+            best = Math.min(best, watch.preparationScore(cx, cz));
         }
         return best;
     }

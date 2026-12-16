@@ -49,6 +49,23 @@ public final class DhGroundObjectFlightScan {
         return Math.min(d2, 96 * 96 + d2 * .05 + side * side * .25);
     }
 
+    /** Loading is slower than sending a resident tile. Give unloaded forward
+     * cells lead time, without changing the score of a packet ready to send. */
+    public double preparationScore(double dx, double dz) {
+        double normal = priority(dx, dz);
+        if (!moving()) return normal;
+        double along = dx * dirX + dz * dirZ;
+        double cross = Math.abs(dx * dirZ - dz * dirX);
+        double velocity = Math.max(Math.abs(forwardX), Math.abs(forwardZ));
+        // The vanilla view already follows the player. At speed a still-unstarted
+        // request behind the camera should not beat an approaching empty cell.
+        if (along < 96) return velocity >= 3 ? normal + 96 * 96 : normal;
+        if (along > 1024 || cross > 96) return normal;
+        double lead = Math.min(640, 128 + 32 * velocity);
+        double offset = along - lead;
+        return Math.min(normal, 256 + .04 * offset * offset + .25 * cross * cross);
+    }
+
     /** 64-block DH pages. Keep a second look out of the first-read band. */
     public boolean distantPage(int px, int pz) {
         double dx = px * 64.0 + 32 - x, dz = pz * 64.0 + 32 - z;

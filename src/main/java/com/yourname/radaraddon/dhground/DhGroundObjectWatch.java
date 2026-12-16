@@ -70,6 +70,11 @@ final class DhGroundObjectWatch {
         return lane == 2 ? forward.next(radius, near) : near.next();
     }
     static int wireBytes(DhGroundObjectChunk c) { return 1024 + DhGroundObjectCodec.encodedSize(c); }
+    boolean moving() { return forward.moving(); }
+
+    double preparationScore(int cx, int cz) {
+        return forward.preparationScore(cx * 16.0 + 8 - x, cz * 16.0 + 8 - z);
+    }
     double priority(int cx, int cz) {
         return forward.priority(cx * 16.0 + 8 - x, cz * 16.0 + 8 - z);
     }

@@ -714,6 +714,7 @@ public final class SiegeInfantry {
         s.yBodyRot = yaw;
         s.yHeadRot = yaw;
         s.setKind(kind);
+        s.dress(i, false, template == SquadTemplate.MECHANIZED);
         if (template != null) {
             String title = template == SquadTemplate.MECHANIZED ? CityCorps.MECHANIZED.title : template.title;
             s.setCustomName(net.minecraft.network.chat.Component.literal(title+" · "+template.label(i,s.roleId())));
@@ -1013,7 +1014,7 @@ public final class SiegeInfantry {
         for(int i=0;i<Math.min(6,roster.length);i++){
             SiegeSoldier s=SoldierContent.SOLDIER.create(l);
             if(s==null)continue;
-            s.town=key;s.squad=squad;s.member=i;s.setKind(roster[i]);
+            s.town=key;s.squad=squad;s.member=i;s.setKind(roster[i]);s.dress(i,true,false);
             double[] off=SoldierSquads.offset(i,roster.length);
             s.goalX=at.x+off[0];s.goalZ=at.z+off[1];s.hasGoal=true;
             if(!com.yourname.radaraddon.campaign.DeckSeat.arrive(l,ship,origin,s,i))continue;
