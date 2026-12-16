@@ -15,3 +15,9 @@ Codex guard-50 · 1797456538395 / ZOv3vGYkN0 / HW1BAkBkcV，P0–P6。9.6 s BIOM
 
 tools/ai/frame_peaks 下 check_hooks.py、DhShiftCheck、CityOrderCheck、StallChecks、PeakChecks，另跑原 UploadTunerCheck 和 MeshBudgetCheck。真实 DH 原类 24 次越界，织入后 24 次通过且越界 getNode/setValue 仍抛出。100 万次覆盖写入按 LinkedHashMap 删除再插入对照，159694 个有效项一致。
 基于 e5e110eab 的 CityAllocationCheck 120/210/360 同种子、同平地、1.6 GB 堆，方块序列哈希逐项一致。主线程累计分配 739/17925/18791 → 739/8115/10736 MiB，单轮耗时 2859/24979/24976 → 2632/15172/17889 ms。最终整合城市版本另验，不可等同玩家实飞。实机目标 1% low ≥30，>100 ms 次数/分钟较 12.58 降 90%，无秒级同步等块，接近 20 TPS，尚未验收。
+
+## 海猴交付
+
+功能 b61a394e9229 推送并登记，已通知城市、DH、协调会话。基于已装 ee22ab91642b 合线 a764f90b01a0。离线 reobfJar 和 sealCores 完成，dirty=false，CRC 与 11 个目标的 Mixin 转换检查均通过。无游戏进程时覆盖海猴 F72DFB03，已核验原包备份 3B0EB00E（.ee22ab91642b.previous），覆盖前 51 项、后 50 项无遗漏。仓库已有交接和索引超预算、历史断链，workspace.py check 未全绿。
+
+同版本城市对照使用最终编译类，旧组在类路径前置 ee22ab91642b 的 CityPlan、CityWrites、CityPlanner、CityTramWires。半径 120/210/360 依次有 364008/1212826/3757863 块，序列哈希 b56ed87ab30944dc/b03e8a9fcdafd15c/20af6bdf7586fbef 两组一致。累计分配 MiB 为 655/17898/18695 → 656/8119/10766，单轮 ms 为 2918/23897/24547 → 3677/19855/18343。小城没有收益，反序复测 120 预热后三次中位数 1266 → 1344 ms。单种子离线数据，不能据此推出 TPS 或实飞帧率。实机需观察 FlightReads、FrameStalls、同路线 FarMesh CSV 和 Spark。
