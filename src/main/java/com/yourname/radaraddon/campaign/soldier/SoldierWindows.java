@@ -14,7 +14,7 @@ import net.minecraftforge.event.entity.living.LivingDestroyBlockEvent;
 import net.minecraftforge.common.MinecraftForge;
 
 /** Scan one small portion of a squad's surroundings each tick. Only geometry is shared. */
-final class SoldierWindows {
+public final class SoldierWindows {
     private static final Direction[] SIDES = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
     private SoldierWindows() {}
 
@@ -139,11 +139,18 @@ final class SoldierWindows {
     }
 
     static boolean open(ServerLevel level, Mob mob, int[] spot) {
+        return open(level,mob,spot,state->glass(state) && CampaignCitySiege.plannedWindow(pane(spot),state.is(Blocks.GLASS_PANE)));
+    }
+
+    public static boolean open(ServerLevel level, Mob mob, int[] spot,
+                               java.util.function.Predicate<BlockState> planned) {
         if (interior(spot)) return true;
         BlockPos at = pane(spot);
+        if (!level.hasChunkAt(at)) return false;
         BlockState state = level.getBlockState(at);
         if (state.isAir()) return true;
-        if (level.dimension() != Level.OVERWORLD || !glass(state) || !CampaignCitySiege.plannedWindow(at, state.is(Blocks.GLASS_PANE)) || !level.getWorldBorder().isWithinBounds(at)
+        if (level.dimension() != Level.OVERWORLD || !(glass(state) || state.is(Blocks.GRAY_STAINED_GLASS_PANE))
+                || !planned.test(state) || !level.getWorldBorder().isWithinBounds(at)
                 || mob.position().distanceToSqr(point(spot)) > .8 || !ForgeEventFactory.getMobGriefingEvent(level, mob)
                 || !state.canEntityDestroy(level, at, mob)
                 || MinecraftForge.EVENT_BUS.post(new LivingDestroyBlockEvent(mob, at, state))

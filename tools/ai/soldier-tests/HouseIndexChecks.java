@@ -19,7 +19,10 @@ public final class HouseIndexChecks {
         set.invoke(plan,-5,67,6,"minecraft:glass");
         set.invoke(plan,-4,64,6,"minecraft:glass");
         set.invoke(plan,-5,68,6,"minecraft:tinted_glass");
+        set.invoke(plan,-5,69,6,"minecraft:gray_stained_glass_pane[north=true]");
         var map = new SiegeHouses(plan);
+        if(map.material(-5,69,6)!=SiegeHouses.GRAY_PANE || map.window(-5,69,6,true) || map.window(-5,69,6,false))
+            throw new AssertionError("a gray tower pane must not match replacement glass");
         if (map.at(-5,6)!=house || map.at(-4,6)!=null || !map.window(-5,64,6,true)
                 || map.window(-5,64,6,false) || !map.window(-5,67,6,false)
                 || map.window(-4,64,6,false) || map.window(-5,68,6,false) || map.window(-5,65,6,true))

@@ -13,7 +13,7 @@ import java.util.function.Predicate;
 /** Server thread only. Assign each walker a separate cursor, including the ones left behind. */
 final class RegionTransit {
     final RadioBuildings buildings=new RadioBuildings();
-    private final RadioGarrison garrison=new RadioGarrison();
+    private final RadioGarrison garrison=new RadioGarrison(buildings);
     private final MarchWindow window=new MarchWindow();
     private final Map<String,MarchPath> paths=new HashMap<>();
     private final Map<String,RegionGoal> direct=new HashMap<>();
@@ -198,7 +198,7 @@ final class RegionTransit {
                     if(!garrison.reason(s).isEmpty())s.motion.note(garrison.reason(s),l.getGameTime(),10);
                     continue;
                 }
-                if(t.goal.building() && local && d<=36){
+                if(t.goal.building() && local && (d<=36 || garrison.leaving(s))){
                     near=true;
                     window.request(l,s.getX(),s.getZ());
                     window.request(l,house.doorX,house.doorZ);
