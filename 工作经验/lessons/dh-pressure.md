@@ -7,3 +7,9 @@
 仅已验证的 DH 2.4.5b 字节码使用 isGeneratorBusy 返回值桥。单机前台无界面且持续慢帧、回收密集、堆使用高时才限制新远景任务组，每队列至少允许一组，DH 原本已忙则不干预。正常完成仍由原回调启动后续工作。信号超时、失焦、暂停、界面及多人连接均释放限制。可用 radaraddon.disableDhGenerationPacing=true 禁用。远景补齐可能暂时变慢。没有写配置或更改玩家区块加载策略。
 
 近景仅复用区块引用。中心 5×5 每帧重新查，13×13 内缺失仍每帧查。事件立即失效，漏事件时中圈、外圈已存在的引用最长 4、8 帧复核。高度和编译验证不跨帧复用。参见[测试记录](../../docs/ai/tasks/2026-12-15-dh-pressure.md)。
+
+## 12 月 16 日 Windows 提交余量归零
+
+海猴 hs_err_pid46164.log 的本机分配失败、AvailPageFile 0 MiB、物理可用 141 MiB 和 Java 堆 10392/15360 MiB 必须合看。C2 正在编译的类不能定位内存来源。按时间核对所有游戏 JVM 的 PID、gameDir 和日志。独立压测 embedded06 在 15:24:36 记录 12288/12288 MiB，实机 15:26:31 退出时压测仍在运行。启动前查一次互斥无法覆盖玩家中途上线，压测和玩家实飞要错开。不能把重叠样本用作单端速度基线或据此提高 Xmx。
+
+02b3bffd269c 为 FarMesh 活跃期增加独立的系统降载信号。目标 Windows 运行时已用 GlobalMemoryStatusEx 对照 MXBean，其他系统忽略交换区指标。看 FarMeshMemory 的 level、freeRamMiB、commitLeftMiB、heapMiB 和 slow。0 为正常，1 暂停额外预览、让出精细页缓存，2 再拦截新远景读取和网格构建。已显示页保留，降级会延缓远处细节补齐。DH 生成仍留首组，沿用禁用开关。退出或停用 FarMesh 时清除信号。用 MemoryGuardChecks 合成采样复现，无需在玩家机器上制造内存不足。[验收记录](../../docs/ai/tasks/2026-12-15-dh-column.md)

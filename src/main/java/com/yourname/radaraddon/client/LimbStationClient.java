@@ -148,6 +148,17 @@ public final class LimbStationClient {
 			aim = null;
 			return;
 		}
-		aim = LimbTentacleClient.aim(mc, mc.player, VsPhysics.shipId(VsPhysics.shipAt(mc.level, st)));
+        refreshAim(mc);
+    }
+    private static long sampleTime=Long.MIN_VALUE;
+    static LimbAimHit refreshAim(Minecraft mc){
+        BlockPos st=station();
+        if(st==null || mc.level==null || mc.player==null)return null;
+        long time=mc.level.getGameTime();
+        if(aim==null || sampleTime!=time){
+            aim=LimbTentacleClient.aim(mc,mc.player,VsPhysics.shipId(VsPhysics.shipAt(mc.level,st)));
+            sampleTime=time;
+        }
+        return aim;
 	}
 }

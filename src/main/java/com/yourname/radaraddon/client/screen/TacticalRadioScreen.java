@@ -8,6 +8,7 @@ import com.yourname.radaraddon.client.worldmap.RadioNatoMenu;
 import com.yourname.radaraddon.client.worldmap.RadioNatoSymbology;
 import com.yourname.radaraddon.client.worldmap.RadioNetMarksOverlay;
 import com.yourname.radaraddon.client.worldmap.WorldMapApi;
+import com.yourname.radaraddon.client.worldmap.RadioTerrain;
 import com.yourname.radaraddon.client.worldmap.WorldMapEngine;
 import com.yourname.radaraddon.client.worldmap.WorldMapShips;
 import com.yourname.radaraddon.client.worldmap.WorldMapView;
@@ -50,6 +51,7 @@ public class TacticalRadioScreen extends Screen {
 
     private IffXpdrPanel iff;
     private RadioCallsignPanel cs;
+    private final RadioTerrain terrain=new RadioTerrain();
     private int mapX, mapY, mapW, mapH;
     private int netX, netY, netW, netH;
     private int sideX, sideY, sideW, sideH;
@@ -93,7 +95,8 @@ public class TacticalRadioScreen extends Screen {
         netX = mapX + mapW + 8;
         netY = mapY;
         netW = width - netX - 8;
-        command.layout(mapX,mapY,mapW,mapH,netX,netW);
+        int panel=Math.max(142,Math.min(212,(width-16)*28/100));
+        command.layout(mapX,mapY,width-16,mapH,width-8-panel,panel);
         netH = 108;
         sideX = netX;
         sideY = netY + netH + 6;
@@ -132,6 +135,8 @@ public class TacticalRadioScreen extends Screen {
 
     @Override
     public void removed() {
+        terrain.close();
+        command.flushTap();
         WorldMapEngine.INSTANCE.mapOpen = false;
         super.removed();
     }
@@ -164,16 +169,20 @@ public class TacticalRadioScreen extends Screen {
                 return true;
             }
         }
-        if(command.enabled() && (key==256 || !iff.box.isFocused() && !cs.box.isFocused()) && command.key(key))return true;
+        if(command.enabled() && (key==256 || !iff.box.isFocused() && !cs.box.isFocused()) && command.key(key)){
+            if(!command.enabled()){terrain.close();mapW=netX-mapX-8;}
+            return true;
+        }
         return super.keyPressed(key, scan, mods);
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         if (ClientDisconnectGuard.closeIfSessionGone()) return;
-        g.fill(0, 0, width, height, 0xCC020604);
-        RadarWorkstationUi.drawMilFrame(g, 2, 2, width - 4, height - 4);
         boolean network=!command.enabled();
+        mapW=network?netX-mapX-8:width-16;
+        g.fill(0,0,width,height,network?0xCC020604:0xff081210);
+        if(network)RadarWorkstationUi.drawMilFrame(g,2,2,width-4,height-4);
         iff.box.visible=iff.setBtn.visible=iff.clrBtn.visible=network;
         cs.box.visible=cs.setBtn.visible=cs.clrBtn.visible=network;
         if(network)drawStationHeader(g);
@@ -181,13 +190,18 @@ public class TacticalRadioScreen extends Screen {
         g.enableScissor(mapX, mapY, mapX + mapW, mapY + mapH);
         WorldMapShips.beginQuiet();
         try {
-            WorldMapApi.paint(g, mapX, mapY, mapW, mapH, mapView, mouseX, mouseY);
+            terrain.mode(command.tactical(),command.grid());
+            WorldMapApi.paint(g,mapX,mapY,mapW,mapH,mapView,mouseX,mouseY,null,network?null:terrain);
         } finally {
             WorldMapShips.endQuiet();
         }
         if (minecraft != null && minecraft.player != null) {
             Vec3 p = minecraft.player.position();
-            RadioCopChrome.drawRangeAndCompass(g, this.font, mapX, mapY, mapW, mapH, mapView,
+            if(!network){
+                int[] own=RadioNetMarksOverlay.ownshipScreen(mapView,mapX,mapY,mapW,mapH,minecraft);
+                if(own!=null)command.ownship(
+                    g,own[0],own[1],RadioNetMarksOverlay.ownshipYaw(minecraft));
+            }else RadioCopChrome.drawRangeAndCompass(g, this.font, mapX, mapY, mapW, mapH, mapView,
                     p.x, p.z, RadioNetMarksOverlay.ownshipYaw(minecraft));
         }
         drawLayers(g,mouseX,mouseY,partialTick);
@@ -210,7 +224,7 @@ public class TacticalRadioScreen extends Screen {
         if(command.enabled())command.overlay(g,font,mouseX,mouseY);
         g.disableScissor();
         WorldMapApi.restoreGuiAfterBlit();
-        RadioCopChrome.drawMapFrame(g, mapX, mapY, mapW, mapH);
+        if(!command.enabled())RadioCopChrome.drawMapFrame(g, mapX, mapY, mapW, mapH);
         if(command.enabled())command.draw(g,font,mouseX,mouseY);
         else {
             drawMapChrome(g, mouseX, mouseY);
@@ -221,9 +235,7 @@ public class TacticalRadioScreen extends Screen {
         super.render(g, mouseX, mouseY, partialTick);
         RadioCopHandoff.draw(g, this.font, mouseX, mouseY);
         if(command.enabled()) {
-            String keys=width<440?"Ctrl + 数字存组   连按定位   Tab 轮选   Esc 返回":
-                "I 选步兵   Ctrl + 数字存组   Shift + 数字加选   连按定位   F 居中   Tab 轮选   Esc 返回";
-            g.drawString(font,font.plainSubstrByWidth(keys,width-16),8,height-13,RadarWorkstationUi.MIL_TEXT,false);
+            command.footer(g,font,width,height-12);
         } else if (MiluHoldClient.holding()) {
             g.drawString(this.font, "场外支援待命：右键地图选「开始打击」 · 激光指示器左键开火", 8, height - 11,
                     RadarWorkstationUi.MIL_AMBER, false);
@@ -421,6 +433,8 @@ public class TacticalRadioScreen extends Screen {
             mapDragging=false;
             setFocused(null);
             command.toggle();
+            mapW=command.enabled()?width-16:netX-mapX-8;
+            if(!command.enabled())terrain.close();
             return true;
         }
         if(command.enabled() && command.press(mouseX,mouseY,button))return true;
@@ -429,6 +443,7 @@ public class TacticalRadioScreen extends Screen {
                 mapDragging=false;
                 setFocused(null);
                 command.toggle();
+                mapW=width-16;
                 return true;
             }
             RadioMarkSnap m = RadioNetMarksOverlay.hitMark(mouseX, mouseY, mapX, mapY, mapW, mapH, mapView);

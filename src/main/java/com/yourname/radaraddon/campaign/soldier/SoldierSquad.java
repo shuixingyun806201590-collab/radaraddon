@@ -9,6 +9,7 @@ package com.yourname.radaraddon.campaign.soldier;
 public final class SoldierSquad {
     public static final int CONTACT = 60, BOUND = 100;
     public final int id, town;
+    public final SquadMind mind;
     /** Explicit server-side roster provenance; ordinary squads and look-alike names never gain support access. */
     public boolean motorized;
     public int objective = -1, ordered = -1;
@@ -83,6 +84,11 @@ public final class SoldierSquad {
 
     public SoldierSquad(int id, int town, int ordered, double x, double z) {
         this.id = id;
+        // Runtime numbers can be reused. Friend squads restore a distinct persistent identity on join.
+        mind=new SquadMind(town<0?java.util.UUID.randomUUID():java.util.UUID.nameUUIDFromBytes(
+            (town+"/"+id+"/"+(int)x+"/"+(int)z).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        if(town>=0)mind.profile=SquadProfile.seeded(java.util.UUID.nameUUIDFromBytes(
+            (town+"/"+ordered+"/"+(int)x+"/"+(int)z).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         this.town = town;
         this.ordered = ordered;
         this.objective = ordered;

@@ -7,7 +7,7 @@ import pathlib, shutil, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PKG = "src/main/java/com/yourname/radaraddon/campaign"
-PURE = ["SoldierDistrict", "SoldierRelay", "SiegeStrength", "SquadTemplate", "MechanizedSquad", "SoldierGrenadeGate", "SoldierGrenadePose", "MotorSquad", "SoldierKind", "SoldierPose", "SoldierGun", "SoldierShot", "SoldierContact", "SoldierTargets", "SoldierSense", "SoldierBrain",
+PURE = ["SquadProfile","SquadStress","SquadMind","SquadMood","SoldierDistrict", "SoldierRelay", "SiegeStrength", "SquadTemplate", "MechanizedSquad", "SoldierGrenadeGate", "SoldierGrenadePose", "MotorSquad", "SoldierKind", "SoldierPose", "SoldierGun", "SoldierShot", "SoldierContact", "SoldierTargets", "SoldierSense", "SoldierBrain",
         "SoldierGround", "SoldierCover", "SoldierYield", "SoldierPathBudget", "SoldierSquads", "SoldierRoster",
         "SoldierReach", "SoldierObjective", "SoldierSquad", "SoldierStuck", "SoldierSearch", "SoldierPatrol", "SoldierDuel", "SoldierRocket",
         "SoldierShout", "SoldierThreats", "SoldierDuck", "SoldierRoof", "SoldierSide",

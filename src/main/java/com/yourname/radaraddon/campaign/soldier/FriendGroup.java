@@ -156,16 +156,21 @@ public final class FriendGroup implements SoldierGroup {
         }
         s.idle = false;
         List<FriendlySoldier[]> squads = SLOTS.computeIfAbsent(l, k -> new LinkedHashMap<>()).computeIfAbsent(s.groupId(), k -> new ArrayList<>());
+        UUID stored=SquadSave.id(s);
+        boolean conflict=false;
         boolean mg = s.kind() == SoldierKind.LMG;
         for (FriendlySoldier[] q : squads) {
+            if(stored!=null && !stored.equals(SQUADS.get(q).mind.identity))continue;
+            if(stored!=null)conflict=true;
             if (java.util.Arrays.stream(q).anyMatch(member -> member != null && member.paratrooper() != para)) continue;
             int m = FriendRules.slot(taken(q), mg);
-            if (m >= 0) { place(s, q, m); return; }
+            if (m >= 0) { place(s, q, SquadSave.slot(s,q,m)); return; }
         }
         FriendlySoldier[] q = new FriendlySoldier[SQUAD];
         squads.add(q);
         SQUADS.put(q, new SoldierSquad(FriendRules.nextSquadId(), -1, -1, s.getX(), s.getZ()));
-        place(s, q, FriendRules.slot(taken(q), mg));
+        if(conflict)s.savedMind=null;
+        place(s, q, SquadSave.slot(s,q,FriendRules.slot(taken(q), mg)));
     }
 
     /** Validate the entire operation before detaching a single slot. REG and entities stay intact. */
@@ -199,6 +204,12 @@ public final class FriendGroup implements SoldierGroup {
             var q=new FriendlySoldier[SQUAD];
             FriendlySoldier first=members.get(i);
             SoldierSquad data=new SoldierSquad(FriendRules.nextSquadId(),-1,-1,first.getX(),first.getZ());
+            List<SquadMind> origins=new ArrayList<>();
+            for(int n=0;n<count;n++)origins.add(members.get(i+n*sizes.length).squadData.mind);
+            data.mind.recompose(origins,l.getGameTime());
+            java.util.Set<UUID> ids=new java.util.HashSet<>();
+            for(int n=0;n<count;n++)ids.add(members.get(i+n*sizes.length).getUUID());
+            data.mind.retainMembers(ids);
             squads.add(q);SQUADS.put(q,data);
             for(int n=0;n<count;n++){
                 FriendlySoldier s=members.get(i+n*sizes.length);
@@ -220,6 +231,8 @@ public final class FriendGroup implements SoldierGroup {
     private static void place(FriendlySoldier s, FriendlySoldier[] q, int m) {
         q[m] = s;
         SoldierSquad data = SQUADS.get(q);
+        SquadSave.apply(s,data.mind);
+        s.savedMind=null;
         s.squadData = data;
         int present = 0;
         for (FriendlySoldier slot : q) if (slot != null) present++;
@@ -229,6 +242,12 @@ public final class FriendGroup implements SoldierGroup {
     }
 
     static void leave(FriendlySoldier s) {
+        s.motion.cancel(s);
+        if(s.squadData!=null){
+            var copy=new net.minecraft.nbt.CompoundTag();
+            SquadSave.store(s,copy);
+            s.savedMind=copy.getCompound("SquadLife");
+        }
         if (s.owner == null) return;
         for (Map<UUID, List<FriendlySoldier>> m : REG.values()) {
             List<FriendlySoldier> v = m.get(s.groupId());
@@ -305,6 +324,7 @@ public final class FriendGroup implements SoldierGroup {
         java.util.Set<Long> assigned = new java.util.HashSet<>();
         for (FriendlySoldier[] slots : squads) {
             SoldierSquad q = SQUADS.get(slots);
+            if(q!=null)q.mind.stress.tick(l.getGameTime());
             if (q != null && !q.skipPick(l.getGameTime())) {
                 Vec3 point=RegionSquads.goal(l,"F"+q.id,0);
                 if(point==null) assign(l, slots, assigned);
@@ -483,6 +503,8 @@ public final class FriendGroup implements SoldierGroup {
         if (s.postGroup == null) SquadCamp.fallen(s);
         SoldierSquad q = s.squadData;
         if (q == null) return;
+        s.motion.cancel(s);
+        s.motion.incident(s,now,35);
         if (killer instanceof SoldierMob k && SoldierSide.hostile(k.side(), s.side())) {
             q.tradeX = k.getX();
             q.tradeY = k.getY();

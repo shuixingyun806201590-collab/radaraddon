@@ -38,6 +38,7 @@ public final class LimbJointsPacket {
 	public final int[][] slides;
 	public final byte[][] groups;
 	public static final int CONTACT = 1;
+    public static final byte FINAL_POSE = 2;
 
 	public LimbJointsPacket(long[] bases, float[][] rows, float[] claws, byte[] held, float[] speeds, byte[] flags) {
 		this.bases = bases;

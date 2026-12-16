@@ -6,11 +6,15 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
-/** G opens the seated controller. A selected leg uses R instead of mouse combat/hand bindings. */
+/** Configurable key opens the seated controller. A selected leg uses R instead of mouse combat/hand bindings. */
 final class LimbFootInput {
+    static final net.minecraft.client.KeyMapping STUDIO = new net.minecraft.client.KeyMapping(
+        "key.radaraddon.limb_studio",net.minecraftforge.client.settings.KeyConflictContext.IN_GAME,
+        com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_F9,"key.categories.radaraddon");
+    static String shortcut(){return "["+STUDIO.getTranslatedKeyMessage().getString()+"]";}
     private static Object world,vehicle;
     private static long base,ship;
-    private static boolean selected,down,open,holding;
+    private static boolean selected,down,holding;
     private static int ticks;
     private static double depth=5;
     static boolean scroll(double amount){
@@ -31,11 +35,11 @@ final class LimbFootInput {
             if(holding && world==mc.level && mc.player!=null) send(LimbStudioPacket.CANCEL,Vec3.ZERO);
             selected=down=holding=false; world=vehicle=null;
         }
-        if(!valid){open=false;return;}
+        boolean clicked=false;
+        while(STUDIO.consumeClick())clicked=true;
+        if(!valid)return;
         long window=mc.getWindow().getWindow();
-        boolean key=GLFW.glfwGetKey(window,GLFW.GLFW_KEY_G)==GLFW.GLFW_PRESS;
-        if(key && !open && LimbStationClient.state()!=null) LimbStudioPacket.send(LimbStudioPacket.OPEN,new CompoundTag());
-        open=key;
+        if(clicked && LimbStationClient.state()!=null) LimbStudioPacket.send(LimbStudioPacket.OPEN,new CompoundTag());
         if(!selected)return;
         boolean press=GLFW.glfwGetKey(window,GLFW.GLFW_KEY_R)==GLFW.GLFW_PRESS;
         if(press && !down)ticks=0;

@@ -49,7 +49,7 @@ public final class LimbHelmetHud {
             if(ns>maxFrame) {maxFrame=ns; worstTick=level.getGameTime();}
             if(now-lastReport>=2_000_000_000L) {
                 int count=0;
-                for(byte task:s.tasks) if(task>=20 && task<=28) count++;
+                for(byte task:s.tasks) if(task>=20 && task<=29) count++;
                 com.mojang.logging.LogUtils.getLogger().info("[limb-frame] arms={} over50ms={} worstUs={} worstT={}",
                         count,slowFrames,maxFrame/1000,worstTick);
                 lastReport=now; maxFrame=slowFrames=0;
@@ -101,7 +101,7 @@ public final class LimbHelmetHud {
 		HmdSymbology.drawHeadingTape(g, font, cx, 4, Math.min(220, w - 40), mc.player.getYRot(), s.heading, HmdSymbology.PHOS,
 				Component.translatable("message.radaraddon.limb_helmet.hud.hull").getString());
 		panel(g, font, s, 8, 28);
-        if(s.legs>0) g.drawString(font,s.footHint.isEmpty()?(LimbFootInput.enabled()?"[R] 落脚  长按+滚轮 摆腿  [G] 退出":"[G] 步态 / 分工"):s.footHint,8,h-48,HmdSymbology.PHOS,true);
+        if(s.legs>0) g.drawString(font,s.footHint.isEmpty()?(LimbFootInput.enabled()?"[R] 落脚  长按+滚轮 摆腿  "+LimbFootInput.shortcut()+" 退出":LimbFootInput.shortcut()+" 步态 / 分工"):s.footHint,8,h-48,HmdSymbology.PHOS,true);
 		if (s.tasks.length > 0) reticle(g, mc, font, cx, cy);
 	}
 
@@ -150,7 +150,7 @@ public final class LimbHelmetHud {
 			if (s.holds[i] != LimbTentacleWheel.HOLD_NONE) {
 				line += " · " + Component.translatable("message.radaraddon.limb_station.hold." + s.holds[i]).getString();
 			}
-			if (s.tasks[i]>=20 && s.tasks[i]<=28) {
+			if (s.tasks[i]>=20 && s.tasks[i]<=29) {
                 line=" T"+(i+1)+" 光矛 "+switch(s.tasks[i]) {
                     case 21 -> "蓄能";
                     case 22 -> "发射";
@@ -158,6 +158,7 @@ public final class LimbHelmetHud {
                     case 24 -> "检查组件";
                     case 25 -> "冷却";
                     case 26 -> "转向中";
+                    case 29 -> "姿态不可达";
                     case 27 -> "受阻";
                     case 28 -> "保持";
                     default -> "按住"+Minecraft.getInstance().options.keyAttack.getTranslatedKeyMessage().getString();
@@ -208,7 +209,7 @@ public final class LimbHelmetHud {
 		}
 		boolean tools=false, claws=false;
         for(byte task:s.tasks) {
-            if (task>=20 && task<=28) tools=true;
+            if (task>=20 && task<=29) tools=true;
             else claws=true;
         }
         if (tools && ticks==0) {

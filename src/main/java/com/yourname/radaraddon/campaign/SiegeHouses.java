@@ -9,7 +9,9 @@ final class SiegeHouses {
     private final Map<Long,CityPlan.House> lots = new HashMap<>();
     private final Map<Long,Boolean> glass = new HashMap<>();
 
+    final java.util.List<CityPlan.House> buildings;
     SiegeHouses(CityPlan plan) {
+        buildings=java.util.List.copyOf(plan.houses);
         for (CityPlan.House h : plan.houses) {
             if (h.cells != null) {
                 for (long cell : h.cells) lots.put(cell, h);

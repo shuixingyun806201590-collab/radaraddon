@@ -12,6 +12,8 @@ public final class RegionSaveChecks {
         task.recent.add(17); task.recent.add(21); task.selected.add("F1");
         task.active.put("F1",new Assignment(task.goal,true,"wait"));
         task.queue.add(new RegionGoal(11,27,-1,-1));
+        task.queue.add(new RegionGoal(-90,212,-1,-1).enter());
+        task.queue.add(new RegionGoal(751,20,-1,-1).rapid(UUID.randomUUID()));
         ListTag list=RegionPlanData.save(Map.of(task.id,task));
         Map<UUID,RegionTask> loaded=new LinkedHashMap<>();
         list.add(list.getCompound(0).copy());
