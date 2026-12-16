@@ -5,7 +5,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex [电台 GPS 双底图](docs/ai/tasks/2026-12-16-radio-gps.md) integrate-coordination-20261215，战术电台、worldmap 指挥层、仅客户端底图。
+- Codex [电台 GPS 双底图](docs/ai/tasks/2026-12-16-radio-gps.md) integrate-coordination-20261215@f816be5001f1，含 59611a4553ad、af1565b0dd76。海猴 45ADEB69 已装待实测。radionet 16、limb_drive 18，本机已登记未外推未通知。
 - Codex [步兵班组 AI 二代](docs/ai/tasks/2026-12-16-squad-mind.md) integrate-coordination-20261215@826e9f1a5009，含 3c11d87c4d73，radionet 16，本机未推未通知，已登记 30/30。海猴候选 46CE69A3，退出后守护切换，核对任务卡状态，实机待验。
 - Codex [大陆聚落 V54](docs/ai/tasks/2026-12-16-city54.md) integrate-city54-20261216，campaign/city、CampaignCityBuild、沿路聚落、独立台架。
 - Codex [电台快速机动与驻楼](docs/ai/tasks/2026-12-16-radio-fast.md) integrate-coordination-20261215@c62c9bc90dc4，海猴 8685419B，含城市 V54、电台[编制](docs/ai/tasks/2026-12-16-radio-squads.md)、[CH-53](docs/ai/tasks/2026-12-16-rts.md)，radionet 15，本机登记，待实测。
