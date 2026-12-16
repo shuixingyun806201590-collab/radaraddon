@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.dhground.client;
 
+import com.yourname.radaraddon.dhground.DhGroundMemoryGuard;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -288,7 +290,7 @@ public final class DhGroundMesh {
 			level = mc.level;
 		}
 		if (!groundWorld(level)) {
-			if (groundless && level != null && now >= groundRetry) {
+			if (!DhGroundMemoryGuard.critical() && groundless && level != null && now >= groundRetry) {
 				groundRetry = now + 20_000_000_000L;
 				int tier = 0, size = DhGroundTile.size(tier);
 				int x = (int)Math.floor(cam.x / size), z = (int)Math.floor(cam.z / size);
@@ -316,16 +318,16 @@ public final class DhGroundMesh {
 			ask(now);
 			DhGroundFrameClock.sub(DhGroundFrameClock.ASK, System.nanoTime() - a0);
 		}
-		groundlessCheck(now);
+		if (!DhGroundMemoryGuard.critical()) groundlessCheck(now);
 		// (tiles coloured but nothing has taken them in for 5 s: the render stage that does it not reached; said once a minute)
 		if (!COLOURED.isEmpty() && now - colourCallAt > 5_000_000_000L && now - stallSaidAt > 60_000_000_000L) {
 			stallSaidAt = now;
 			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: {} tiles coloured and waiting, none taken in for {} s (frames {}, shader pack {}, after-pack frames {}, shadow-pass skips {}, composite {})", COLOURED.size(), (now - colourCallAt) / 1_000_000_000L, frames, shaderPack(), DhGroundMeshAfterPack.frames, DhGroundMeshAfterPack.shadowSkips, DhGroundComposite.status());
 		}
 		// (FM2-1b: true columns laid into the tiles; DhGroundMeshTruth)
-		if (DhGroundConfig.meshTruthHeights() && on()) DhGroundMeshTruth.tick(level.dimension().location().hashCode(), top);
+		if (!DhGroundMemoryGuard.critical() && DhGroundConfig.meshTruthHeights() && on()) DhGroundMeshTruth.tick(level.dimension().location().hashCode(), top);
 		// (L1: Distant Horizons' stored columns past the loaded chunks, offered to the same; DhGroundL1Feed)
-		if (!ISOLATE_DH_L1 && DhGroundConfig.meshTruthHeights() && DhGroundL1Feed.dhDataNow() && on()) DhGroundL1Feed.tick(level.dimension().location().toString(), level.dimension().location().hashCode(), cam.x, cam.z, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16, LAND_PACER && (System.nanoTime() < landingUntil || System.nanoTime() < recoveryUntil || DhGroundFrameClock.lastWhole() > 80_000_000L), level.dimension() == net.minecraft.world.level.Level.OVERWORLD && cam.y-level.getSeaLevel()>8000 && !shaderPack(), LAND_PACER && (lowCruise || DhGroundUploadPacer.limitedDh(DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian())));
+		if (!ISOLATE_DH_L1 && DhGroundMemoryGuard.pressure() == 0 && DhGroundConfig.meshTruthHeights() && DhGroundL1Feed.dhDataNow() && on()) DhGroundL1Feed.tick(level.dimension().location().toString(), level.dimension().location().hashCode(), cam.x, cam.z, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16, LAND_PACER && (System.nanoTime() < landingUntil || System.nanoTime() < recoveryUntil || DhGroundFrameClock.lastWhole() > 80_000_000L), level.dimension() == net.minecraft.world.level.Level.OVERWORLD && cam.y-level.getSeaLevel()>8000 && !shaderPack(), LAND_PACER && (lowCruise || DhGroundUploadPacer.limitedDh(DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian())));
 		else DhGroundL1Feed.suspend();
 	}
 
@@ -468,12 +470,14 @@ public final class DhGroundMesh {
 	private static final double LEAD = 3.0;
 
 	private static void ask(long now) {
+		if (DhGroundMemoryGuard.critical()) { requestHeld++; return; }
 		int owed = 0;
 		for (Long since : ASKED.values()) if (now - since < ASK_AGAIN) owed++;
 		int allowance = FLIGHT_GUARD && lowCruise ? DhGroundUploadPacer.requestLimit(cruisePressure, colourPending()+owed) : DhGroundAskPacket.MOST;
 		allowance = DhGroundHorizon.requestBudget(allowance, colourPending() + owed, worldFrames,
 			DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian(), DhGroundConfig.meshPutQuota(),
 			wayX * wayX + wayZ * wayZ >= 55 * 55);
+		if (DhGroundMemoryGuard.pressure() != 0 || DhGroundMemoryGuard.slow(now)) allowance = Math.min(allowance, 8);
 		if (owed >= OWED || allowance == 0) { requestHeld++; return; }
 		// (stand-ins first where nothing of any tier is had, then nearest first: DhGroundCover.askOrder)
 		long[] ask = TO_PUT.ask(order, wanted, split, REQUEST_HAVE::contains, k -> {
@@ -1515,7 +1519,9 @@ public final class DhGroundMesh {
 		DhGroundFrameClock.sub(DhGroundFrameClock.COVER, System.nanoTime() - cv0);
 		// out-of-date tiers handed to the filling thread; one finished buffer uploaded a frame
 		long buildNow = System.nanoTime();
-		if (lowCruise) {
+		if (DhGroundMemoryGuard.critical()) {
+			buildHeld++; // Keep DIRTY set. Drain already completed uploads below.
+		} else if (lowCruise || DhGroundMemoryGuard.pressure() != 0 || DhGroundMemoryGuard.slow(buildNow)) {
 			// Bound new tier builds; rotate to prevent starvation of outer tiers.
 			boolean busy=false;
 			for (boolean b : BUILDING) if(b) { busy=true; break; }

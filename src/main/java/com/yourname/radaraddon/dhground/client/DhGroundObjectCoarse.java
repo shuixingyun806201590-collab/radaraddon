@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.dhground.client;
 
+import com.yourname.radaraddon.dhground.DhGroundMemoryGuard;
+
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.dhground.DhGroundConfig;
@@ -170,7 +172,7 @@ final class DhGroundObjectCoarse {
                 job.built.release();
             } else { ready = job.built; readyStep = job.step; }
         }
-        if (!blocked && !busy && completed == null && ready == null && staging == null) start();
+        if (!DhGroundMemoryGuard.critical() && !blocked && !busy && completed == null && ready == null && staging == null) start();
     }
     static void coverageChanged() { DIRTY.addAll(WAITING); WAITING.clear(); }
     private static long pageQuota() {

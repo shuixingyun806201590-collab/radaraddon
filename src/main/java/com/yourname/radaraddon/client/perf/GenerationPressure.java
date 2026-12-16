@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.client.perf;
 
+import com.yourname.radaraddon.dhground.DhGroundMemoryGuard;
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.util.List;
@@ -133,8 +134,10 @@ public final class GenerationPressure {
 
     /** Called only when DH itself could start another group. Always allow the first. */
     public static boolean busy(int active) {
+        if (OFF || active < 1) return false;
         int cap = limit;
-        if (cap == 0 || active < cap || System.nanoTime() - expires >= 0) return false;
+        if (DhGroundMemoryGuard.pressure() == 0
+                && (cap == 0 || active < cap || System.nanoTime() - expires >= 0)) return false;
         deferred.incrementAndGet();
         return true;
     }

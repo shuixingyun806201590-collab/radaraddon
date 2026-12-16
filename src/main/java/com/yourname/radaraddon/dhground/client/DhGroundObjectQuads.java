@@ -61,7 +61,7 @@ final class DhGroundObjectQuads implements DhGroundObjectFaceSink {
     }
 
     static DhGroundObjectBuilt build(DhGroundObjectJob job, BooleanSupplier cancelled, DhGroundObjectPageCache cache) {
-        Data data = cache.resolve(job, cancelled);
+        Data data = cache == null ? bake(job.chunks, job.materials, cancelled) : cache.resolve(job, cancelled);
         long[] members = Arrays.stream(job.chunks).filter(java.util.Objects::nonNull).mapToLong(DhGroundObjectChunk::key).toArray();
         return new DhGroundObjectBuilt(job.generation, job.group, job.version, members,
                 data.bytes() == 0 ? List.of() : List.of(new DhGroundObjectBufferPart(data)), members.length,

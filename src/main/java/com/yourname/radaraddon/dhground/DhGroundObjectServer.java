@@ -109,8 +109,10 @@ public final class DhGroundObjectServer {
         // Legacy FarMesh object generation uses the same private FULL-request queue.
         // Lower admission, not its active-request lifecycle/leases/capture cleanup.
         boolean lowFlight = FlightWorkPressure.active();
-        boolean yieldVisual = !event.getServer().isDedicatedServer()
-                && yieldNewTerrain(tick, com.yourname.radaraddon.world.FlightFramePressure.recent(System.nanoTime()));
+        boolean integrated = !event.getServer().isDedicatedServer();
+        int memory = integrated ? DhGroundMemoryGuard.pressure() : 0;
+        boolean yieldVisual = integrated && (memory != 0
+                || yieldNewTerrain(tick, com.yourname.radaraddon.world.FlightFramePressure.recent(System.nanoTime())));
         PREPARE.tick(tick,
                 FlightVisualBudget.concurrency(DhGroundConfig.meshObjectsGenerationConcurrency(), lowFlight),
                 FlightVisualBudget.maxMspt(DhGroundConfig.meshObjectsGenerationMaxMspt(), lowFlight, tick, 100), 1, yieldVisual);
@@ -146,6 +148,7 @@ public final class DhGroundObjectServer {
         }
         // Sending precedes discovery, so a slow scan cannot indefinitely starve already prepared updates.
         // Preview is expendable. Reserve the original capture, delivery and scan time limits.
+        if (memory == 2) return;
         long surfaceTime = lowFlight ? 200_000L : 500_000L;
         int surfaceChecks = lowFlight ? 2 : 6;
         for (int n = 0; n < LOOKUPS && System.nanoTime() < deadline; n++) {

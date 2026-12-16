@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.dhground.client;
 
+import com.yourname.radaraddon.dhground.DhGroundMemoryGuard;
+
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.dhground.DhGroundConfig;
 import com.yourname.radaraddon.dhground.DhGroundObjectChunk;
@@ -26,7 +28,7 @@ public final class DhGroundObjectDhSource {
     private static final LinkedHashMap<Long, Long> cooldown = new LinkedHashMap<>();
     private static final java.util.ArrayDeque<DhGroundObjectDhPrepared> ready = new java.util.ArrayDeque<>();
     private static final DhGroundObjectApproach approach = new DhGroundObjectApproach();
-    private static long retryChunks, recovered;
+    private static long retryChunks, recovered, lastReadNs, held;
     private static ClientLevel world;
     private static Object connection;
     private static DhGroundObjectDhContext context;
@@ -59,6 +61,12 @@ public final class DhGroundObjectDhSource {
         }
         DhGroundObjectRoofs.position(camera, radius, tick);
         if (active != null) finish();
+        long now = System.nanoTime();
+        int pressure = DhGroundMemoryGuard.pressure();
+        boolean slow = DhGroundMemoryGuard.slow(now);
+        if (pressure != 0 || slow) DhGroundObjectRoofs.hold();
+        // Keep the bounded handoff queue for revalidation after recovery.
+        if (DhGroundMemoryGuard.critical()) { held++; return; }
         if (!ready.isEmpty() && (context == null || tick >= nextProbe)) {
             var live = select();
             if (live == null || context == null || live.wrapper() != context.wrapper()
@@ -70,7 +78,7 @@ public final class DhGroundObjectDhSource {
         // The worker now prepares the expensive coarse samples. Spend the same time
         // budget on a contiguous page so successive ticks do not invalidate half-built meshes.
         boolean flying = FLIGHT.moving();
-        int allowance = limited && !flying ? 6 : BATCH;
+        int allowance = slow ? 2 : pressure != 0 ? 4 : limited && !flying ? 6 : BATCH;
         long until = System.nanoTime() + (limited ? 180_000L : 450_000L);
         while (!ready.isEmpty() && allowance-- > 0 && System.nanoTime() < until) {
             DhGroundObjectDhPrepared result = ready.removeFirst();
@@ -82,6 +90,10 @@ public final class DhGroundObjectDhSource {
         // Overlap one worker read with consumption. One queued page plus
         // its successor at most, preserving the 180/450 us handoff deadline.
         if (active != null || READER.physicallyBusy() || tick < resumeAt) return;
+        if (lastReadNs != 0 && now - lastReadNs < DhGroundMemoryGuard.readSpacing(pressure, slow, limited)) {
+            held++;
+            return;
+        }
         boolean deferFull = ready.size() > (flying ? BATCH : limited ? 2 : 8);
         if (deferFull && !flying) return;
         if (tick >= nextProbe || context == null) {
@@ -120,7 +132,8 @@ public final class DhGroundObjectDhSource {
                 keys.add(key);
             }
         }
-        var roofs = DhGroundObjectRoofs.plan(world, context, FLIGHT, limited);
+        var roofs = DhGroundObjectRoofs.plan(world, context, FLIGHT,
+                DhGroundMemoryGuard.previewQuota(pressure, slow, limited));
         if (keys.isEmpty() && roofs == null) return;
         DhGroundObjectDhContext captured = context;
         List<Long> immutableKeys = List.copyOf(keys);
@@ -137,6 +150,7 @@ public final class DhGroundObjectDhSource {
             return prepared;
         });
         if (read != null) {
+            lastReadNs = now;
             active = new DhGroundObjectDhWork(world, connection, epoch, captured, immutableKeys, rereading, roofs, read);
         }
     }
@@ -202,13 +216,14 @@ public final class DhGroundObjectDhSource {
         DhGroundObjectRoofs.clear();
         approach.clear(); retryChunks = recovered = 0;
         turns = 0;
+        lastReadNs = held = 0;
         imports = misses = rejected = failures = timeouts = 0;
     }
     public static String status() {
         return "dhImport=" + imports + " miss=" + misses + " stale=" + rejected + " timeout=" + timeouts
                 + " failure=" + failures + " busy=" + READER.physicallyBusy() + " api=" + DhGroundObjectDhAccess.status()
                 + " dhLevel=" + (context == null ? "none" : context.minY() + ".." + context.maxY()) + " ready=" + ready.size() + " recovered=" + recovered + "/" + retryChunks
-                + " retryBackoff=" + approach.backingOff() + " retrySkips=" + approach.skipped()
+                + " readHeld=" + held + " retryBackoff=" + approach.backingOff() + " retrySkips=" + approach.skipped()
                 + DhGroundObjectDhAccess.pageStatus() + DhGroundObjectRoofs.status();
     }
 }

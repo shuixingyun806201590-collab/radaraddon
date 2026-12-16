@@ -125,6 +125,88 @@ public final class LiveTest {
         if(occupied==0||changed!=0) throw new AssertionError("pixels");
         PageTrial.report("ram base",raw);PageTrial.report("ram packed",compact);PageTrial.report("ram reuse",reuse);
     }
+    record Draw(int x,int z,int array,int vbo,int vertices,DhGroundObjectQuadGpu gpu){}
+    static void resident(Path data,int ox,int oz)throws Exception{
+        var plain=new ArrayList<Draw>();
+        var packed=new ArrayList<Draw>();
+        for(String line:Files.readAllLines(data.resolve("index.txt"))){
+            var g=new PageTrial.Group(data,line);
+            if(g.x<ox||g.z<oz||g.x>=ox+8||g.z>=oz+8)continue;
+            var chunks=g.source();
+            var old=DhGroundObjectMeshBuild.build(1,g.key,1,chunks,()->false);
+            try{
+                for(var part:old.parts){
+                    int array=glGenVertexArrays(),vbo=glGenBuffers();
+                    glBindVertexArray(array);
+                    PageGpu.bindPlain(vbo);
+                    glBufferData(GL_ARRAY_BUFFER,part.rendered.vertexBuffer(),GL_STATIC_DRAW);
+                    plain.add(new Draw(g.x-ox,g.z-oz,array,vbo,part.vertices,null));
+                }
+            }finally{old.release();}
+            var tiles=DhGroundObjectQuads.bake(chunks,Map.of(),()->false);
+            if(tiles.bytes()>0)packed.add(new Draw(g.x-ox,g.z-oz,0,0,0,new DhGroundObjectQuadGpu(tiles,4)));
+        }
+        if(plain.isEmpty())return;
+        glViewport(0,0,1280,720);
+        var times=List.of(new ArrayList<Long>(),new ArrayList<Long>());
+        int query=glGenQueries();
+        int model=glGetUniformLocation(program,"ModelViewMat");
+        glUniformMatrix4fv(glGetUniformLocation(program,"ProjMat"),false,new float[]{
+             1f/280,0,0,0,0,.52f/280,-1f/1024,0,0,.71f/280,0,0,0,-.14f,0,1});
+        var matrix=new org.joml.Matrix4f();
+        float[] tmp=new float[16];
+        for(int frame=-16;frame<80;frame++){
+            int[] reference=null;
+            for(int k=0;k<2;k++){
+                int mode=(frame+k)&1;
+                glBeginQuery(GL_TIME_ELAPSED,query);
+                glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+                for(var d:mode==0?plain:packed){
+                    glUniformMatrix4fv(model,false,matrix.translation(d.x*64-256-frame*.4f,0,d.z*64-256-frame*.3f).get(tmp));
+                    if(d.gpu!=null)d.gpu.draw();
+                    else {glBindVertexArray(d.array);glDrawArrays(GL_TRIANGLES,0,d.vertices);}
+                }
+                glEndQuery(GL_TIME_ELAPSED);
+                glFinish();
+                long ns=glGetQueryObjectui64(query,GL_QUERY_RESULT);
+                if(frame>=0)times.get(mode).add(ns);
+                if(frame==0||frame==40||frame==79){
+                    int[] rgba=new int[1280*720];
+                    glReadPixels(0,0,1280,720,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
+                    if(k==1&&!Arrays.equals(reference,rgba))throw new AssertionError("resident "+ox+" frame "+frame);
+                    reference=rgba;
+                }
+                PageGpu.check();
+            }
+        }
+        glDeleteQueries(query);
+        PageTrial.report("resident "+ox+" GPU base",times.get(0));
+        PageTrial.report("resident "+ox+" GPU packed",times.get(1));
+        for(var d:plain){glDeleteVertexArrays(d.array);glDeleteBuffers(d.vbo);}
+        for(var d:packed)d.gpu.close();
+    }
+    static void preview()throws Exception {
+        var ctor=DhGroundObjectRoof.class.getDeclaredConstructor(long.class,int.class);
+        ctor.setAccessible(true);
+        var roof=ctor.newInstance(DhGroundObjectChunk.key(-1,-1),-64);
+        for(int i=0;i<4096;i++){
+            roof.y[i]=(short)(i/64>30?76:64);
+            roof.material[i]=0x01cc7537;
+            roof.light[i]=(byte)240;
+        }
+        for(int mask:new int[]{0xffff,0xfffe,0x8001}){
+            roof.mask=mask;
+            try(var gpu=new DhGroundObjectQuadGpu(DhGroundObjectRoofMesh.bake(roof),4)){
+                camera(0);gpu.draw();
+                int[] rgba=pixels();
+                for(int i=0;i<rgba.length;i++){
+                    int bit=(i%N)/(N/4)*4+(i/N)/(N/4);
+                    if((rgba[i]!=0)!=((mask&(1<<bit))!=0))throw new AssertionError("roof coverage "+mask+" "+i);
+                }
+            }
+        }
+        System.out.println("PASS production roof mesh complete, missing chunk, isolated corners");
+    }
     static void plan(){
         var f=new DhGroundObjectFlightScan();
         var p=new DhGroundObjectRoofPlan();
@@ -159,7 +241,10 @@ public final class LiveTest {
         plan();
         try(var window=new PageGpu()){
             setup(Path.of(args[1]));
-            compare(Path.of(args[0]));
+            preview();
+            if(args.length==2)compare(Path.of(args[0]));
+            resident(Path.of(args[0]),-337,-26);
+            resident(Path.of(args[0]),-318,-37);
         }
         System.out.println("PASS");
     }
