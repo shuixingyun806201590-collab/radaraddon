@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [蓝图首次写入与长帧判读](lessons/2026-12-17-flight-smooth.md)
 - [DH 移窗越界与飞行采样](lessons/2026-12-17-flight-stalls.md)
 - [转桨、超载与弹射崩溃](lessons/seat-heli.md)
 - [远景调速、并发压测与系统内存](lessons/dh-pressure.md) · [铁路重试、慢帧与渲染提交](lessons/rail-pacing.md) · [上传分流](lessons/stream-recovery.md)

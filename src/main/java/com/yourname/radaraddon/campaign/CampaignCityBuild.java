@@ -804,10 +804,13 @@ final class CampaignCityBuild {
     }
 
     private static void plannerCheckpoint() {
-        int pressure = com.yourname.radaraddon.world.TerrainPacing.integrated(System.nanoTime());
-        if (pressure == 0 || Thread.currentThread().isInterrupted()) return;
+        long now = System.nanoTime();
+        int pressure = com.yourname.radaraddon.world.TerrainPacing.integrated(now);
+        boolean contention = com.yourname.radaraddon.world.TerrainPacing.contended(now);
+        if ((!contention && pressure == 0) || Thread.currentThread().isInterrupted()) return;
         Runtime vm = Runtime.getRuntime();
-        if (vm.totalMemory() - vm.freeMemory() >= vm.maxMemory() * 85 / 100)
+        if (contention || com.yourname.radaraddon.dhground.DhGroundMemoryGuard.pressure() > 0
+                || vm.totalMemory() - vm.freeMemory() >= vm.maxMemory() * 85 / 100)
             java.util.concurrent.locks.LockSupport.parkNanos(pressure == 2 ? 2_000_000L : 500_000L);
     }
 

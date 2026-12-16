@@ -24,7 +24,7 @@ abstract class MixinEmbeddiumMeshBudget {
     private void radaraddon$beginMesh(boolean immediate, CallbackInfo ci) {
         radaraddon$begin = System.nanoTime();
         radaraddon$wait = 0;
-        radaraddon$budget.begin(radaraddon$begin, immediate, RenderPacing.stressed(), Math.max(TerrainPacing.recent(radaraddon$begin), RenderPacing.entityPressure(radaraddon$begin)));
+        radaraddon$budget.begin(radaraddon$begin, immediate, RenderPacing.stressed(), Math.max(TerrainPacing.renderPressure(radaraddon$begin), RenderPacing.entityPressure(radaraddon$begin)));
     }
 
     @Inject(method = "submitRebuildTasks", cancellable = true, require = 0,

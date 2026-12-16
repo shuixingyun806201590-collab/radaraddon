@@ -17,6 +17,7 @@ public final class FlightFrameMonitor {
     public static void render(TickEvent.RenderTickEvent event) {
         if (event.phase != TickEvent.Phase.START) return;
         Minecraft mc = Minecraft.getInstance();
+        FlightTraceContext.pause(mc.isPaused());
         boolean changed = active.get() != mc.level;
         if (changed) active = new java.lang.ref.WeakReference<>(mc.level);
         RenderPacing.frame(System.nanoTime(), changed || mc.level == null || mc.player == null

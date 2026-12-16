@@ -26,14 +26,18 @@ public abstract class MixinDynamicVertexUpload {
         long frameStart = dynamic ? FrameCostLog.start() : 0;
         var lane = RenderSystem.isOnRenderThreadOrInit() ? DynamicVertexUpload.lane(target, data, usage) : null;
         long begin = lane == null ? 0 : System.nanoTime();
-        boolean trial = lane != null && (!dynamic || !UploadBackoff.avoid(data.remaining(), begin)) && lane.choose();
+        boolean trial = lane != null && (dynamic ? UploadBackoff.choose(lane, data.remaining(), begin) : lane.choose());
         boolean named = trial && DynamicVertexUpload.tryUpload(target, data, usage);
         if (!named) RenderSystem.glBufferData(target, data, usage);
         if (lane != null) {
             long end = System.nanoTime();
             if (trial && !named) lane.unavailable();
             else lane.record(named, data.remaining(), end - begin);
-            if (dynamic) UploadBackoff.observe(data.remaining(), named, end - begin, end);
+            if (dynamic) {
+                if (end - begin >= 1_000_000L)
+                    com.yourname.radaraddon.world.TerrainPacing.upload(end - begin);
+                UploadBackoff.observe(data.remaining(), named, end - begin, end);
+            }
         }
         if (dynamic && named) FrameCostLog.uploaded(frameStart,data.remaining(),false);
         if (dynamic && !named) FrameCostLog.plain(frameStart,data.remaining());

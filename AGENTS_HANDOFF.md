@@ -1,4 +1,5 @@
 # 交接
+- Codex guard-50 [结构与低空长帧](docs/ai/tasks/2026-12-17-flight-smooth.md) perf-flight-smooth-20261217，VMod、Copycats 预览、客户端帧预算、采样、内存调度。
 - guard-50 / Codex [飞行长帧](docs/ai/tasks/2026-12-17-flight-stalls.md) perf-flight-stalls-20261217，负责可选生物群系、载客流体、上传、网格、城市后台与 DH 迭代，功能 b61a394e9229 已推、登记、通知。海猴本机合线 a764f90b01a0 含 ee22ab91642b，已装 F72DFB03，实飞待验。
 - 海猴峰值 / Codex guard-50 · perf-frame-peaks-20261217 基于 69946238c6da，功能 e5e110eab 已推登记并通知，本机合线 3af5c05c37f9 含 0a0c28ea6fa7。已装海猴 E0A93D4D，47 项清单通过，实飞待验，范围 RailTickBudget、区块供给与恢复、client/perf、远景上传。见 docs/ai/tasks/2026-12-17-frame-peaks.md。
 - **跨会话合线** 先读 [共享清单用法](docs/ai/MERGE-QUEUE.md)。各分支交接不同步，开工、构建和覆盖前查共享清单。推送后登记并主动提醒。未合项保留负责人、分支、提交、原因和下一步。

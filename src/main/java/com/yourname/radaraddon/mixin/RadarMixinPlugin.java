@@ -56,6 +56,25 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
             return !Boolean.getBoolean("radaraddon.disableDhGenerationPacing")
                 && matchesResource("com/seibel/distanthorizons/core/generation/WorldGenerationQueue.class",
                     "aab7b3cc6b3aafd902d0d2b9e848abed4474a184e2abc0695576cf21be1ead67");
+        if (mixinClassName.endsWith(".MixinPlacementQueue") || mixinClassName.endsWith(".MixinPlacementChunk"))
+            return !Boolean.getBoolean("radaraddon.disablePlacementPacing")
+                && matchesResource("net/spaceeye/vmod/schematic/SchematicActionsQueue.class",
+                    "43cb9199aa3a88235ecdd6333ab15e335a96a62b894fd759f891ec7f68d5b088")
+                && matchesResource("net/spaceeye/vmod/schematic/SchematicActionsQueue$SchemPlacementItem.class",
+                    "5e32aea33eddc0f3bcfa6f6167070b4fa71e6fa19670b08d3a91e0cac1161792");
+        if (mixinClassName.endsWith(".MixinPreviewCopycat"))
+            return !Boolean.getBoolean("radaraddon.disablePreviewCopycat")
+                && matchesResource("net/spaceeye/vmod/rendering/types/special/FakeLevel.class",
+                    "67da28b9f59769a4b604ba7c4f8a0b94ed51af8c071ad64f4bf9744a8c61f61a")
+                && matchesResource("com/copycatsplus/copycats/foundation/copycat/CCCopycatBlockEntity.class",
+                    "6eafc88f3b718cef73e672ab931eec9eefd36afacc8177673e572c9267118f46");
+        if (mixinClassName.endsWith(".MixinTraceSparkStop"))
+            return matchesResource("me/lucko/spark/common/command/modules/SamplerModule.class",
+                    "eb9c47b3c57e36e322b49df7225cd0b9e9b48513827b3263d3fe5945ae783497");
+        if (mixinClassName.endsWith(".MixinWorldRenderWindow"))
+            return !Boolean.getBoolean("radaraddon.disableRenderWindow")
+                && matchesResource("org/valkyrienskies/mod/mixin/client/renderer/MixinGameRenderer.class",
+                    "87d5f3d490993ea56ea8670459970d82fe7a4f38da6f7b8a91316b37918d30dc");
         if (mixinClassName.endsWith(".MixinDhRootIterator"))
             return !Boolean.getBoolean("radaraddon.disableDhRootWindow")
                 && matchesResource("com/seibel/distanthorizons/core/util/objects/quadTree/QuadTree.class",
