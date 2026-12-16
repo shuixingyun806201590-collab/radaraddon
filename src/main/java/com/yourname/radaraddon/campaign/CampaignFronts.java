@@ -1,0 +1,210 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.campaign.front.*;
+import java.util.*;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraftforge.common.util.FakePlayer;
+
+/**
+ * Per-save front ledger. Counts only active campaign ticks with city contest enabled.
+ * A winning town owns the clock. Redrawing the district never creates a new capture.
+ * Completed geometry is historical terrain. No regeneration and no cleanup on victory.
+ */
+final class CampaignFronts {
+    private final long[] since=new long[CampaignCityData.SLOTS];
+    private long time;
+    private final Map<Long,Integer> done=new HashMap<>();
+    private final Map<Long,FrontJournal> pending=new HashMap<>();
+    private final ArrayDeque<FrontStrip> queue=new ArrayDeque<>();
+    private final List<FrontEdge> edges=new ArrayList<>();
+    private long signature, nextScan;
+    private boolean stale=true;
+    private int startPlayer;
+    private FrontSurvey survey;
+
+    CampaignFronts() { Arrays.fill(since,-1); }
+    void capture(int slot) { since[slot]=time; stale=true; }
+    void forget(int slot) {
+        since[slot]=-1; stale=true;
+        if(Arrays.stream(since).allMatch(v->v<0)){pending.clear();queue.clear();edges.clear();survey=null;}
+    }
+    int stage(int slot) {return FrontAge.stage(time,since[slot]);}
+
+    void save(CompoundTag root) {
+        if(time==0 && done.isEmpty() && pending.isEmpty() && Arrays.stream(since).allMatch(v->v<0))return;
+        CompoundTag tag=new CompoundTag();
+        tag.putLong("active",time);
+        tag.putLongArray("since",since.clone());
+        long[] masks=new long[done.size()*2];
+        int i=0;
+        for(var e:done.entrySet()){masks[i++]=e.getKey();masks[i++]=e.getValue();}
+        tag.putLongArray("strips",masks);
+        ListTag jobs=new ListTag();
+        for(FrontJournal entry:pending.values()) jobs.add(entry.save());
+        tag.put("pending",jobs);
+        root.put("fronts",tag);
+    }
+    void load(CompoundTag root) {
+        CompoundTag tag=root.getCompound("fronts");
+        time=Math.max(0,tag.getLong("active"));
+        long[] a=tag.getLongArray("since");
+        for(int i=0;i<Math.min(a.length,since.length);i++)since[i]=a[i]>=0&&a[i]<=time?a[i]:-1;
+        long[] masks=tag.getLongArray("strips");
+        for(int i=1;i<masks.length;i+=2)done.put(masks[i-1],(int)masks[i]);
+        for(Tag raw:tag.getList("pending",Tag.TAG_COMPOUND)){
+            FrontJournal j=FrontJournal.load((CompoundTag)raw);
+            if(j!=null)pending.put(j.id,j);
+        }
+    }
+
+    // CampaignRuntime has already excluded fake worlds, paused campaigns and empty servers.
+    static void advance(ServerLevel l,CampaignSavedData d) {
+        CampaignSiegeData sd=CampaignSiegeData.get(l);
+        if(sd.taken.isEmpty()) return;
+        CampaignFronts f=sd.fronts;
+        f.time++;
+        sd.setDirty();
+        CampaignCityData cd=CampaignCityData.get(l);
+        if(f.stale || f.time%20==0) f.refresh(cd,d,sd);
+        if(f.edges.isEmpty() || !CampaignBudget.room())return;
+        if(f.queue.isEmpty() && f.time>=f.nextScan) f.scan(l);
+        if(f.queue.isEmpty() || !CampaignBudget.take())return;
+        long limit=System.nanoTime()+950_000L;
+        if(!CampaignRoadQuery.planningReady(l)) {
+            var roads=CampaignRoadData.get(l);
+            for(int i=0;i<roads.graphs.length;i++){
+                var g=roads.graphs[i];
+                if(g!=null && !g.blockMaskReady(CampaignRoads.PARAMS)){
+                    g.warmBlockMask(CampaignRoads.PARAMS,CampaignRoads.builder(i)::cachedLine,128);
+                    return;
+                }
+            }
+            return;
+        }
+        f.step(l,d,cd,sd,limit);
+    }
+
+    void refresh(CampaignCityData cd,CampaignSavedData d,CampaignSiegeData sd) {
+        long hash=17;
+        for(int i=0;i<since.length;i++){
+            if(sd.taken.contains(i)){
+                if(since[i]<0){capture(i);sd.setDirty();} // Pre-upgrade saves have no reliable capture date.
+            } else if(since[i]>=0) forget(i);
+            if(cd.vertex(i))hash=FrontEdge.mix(hash+i+site(cd,i)+cd.state[i]+(sd.taken.contains(i)?256:0));
+        }
+        for(var zone:d.regions)hash=hash*31+Arrays.hashCode(zone.x)*59L+Arrays.hashCode(zone.z);
+        if(!stale && hash==signature)return;
+        signature=hash; stale=false;
+        queue.clear();survey=null;edges.clear();nextScan=0;
+        for(var region:d.regions){
+            int[] poly=new int[2*region.x.length];
+            for(int i=0;i<region.x.length;i++){
+                poly[2*i]=(int)Math.round(region.x[i]);poly[2*i+1]=(int)Math.round(region.z[i]);
+            }
+            List<int[]> points=new ArrayList<>();
+            for(int i=region.id;i<since.length;i+=CampaignCityData.ZONES)
+                if(cd.vertex(i))points.add(new int[]{cd.x[i],cd.z[i],i});
+            Map<Integer,int[]> districts=new LinkedHashMap<>();
+            for(int[] p:points)if(cd.state[p[2]]==CampaignCityData.BUILT)
+                districts.put(p[2],OperationGeometry.district(poly,p[0],p[1],points));
+            for(int a:districts.keySet()) if(sd.taken.contains(a))
+                for(int b:districts.keySet()) if(!sd.taken.contains(b)){
+                    long key=FrontEdge.mix(site(cd,a)^Long.rotateLeft(site(cd,b),23));
+                    edges.addAll(FrontEdge.between(a,b,districts.get(a),districts.get(b),cd.x[a],cd.z[a],key));
+                }
+        }
+        // An unfinished strip from an obsolete map may never continue as an old order.
+        pending.values().removeIf(j->edges.stream().noneMatch(j::belongs));
+    }
+
+    private static long site(CampaignCityData cd,int i) {
+        return FrontEdge.mix(OperationAtlas.site(cd,i))^FrontEdge.mix(i+131L);
+    }
+
+    private void scan(ServerLevel l) {
+        nextScan=time+20;
+        int n=l.players().size();
+        if(n==0)return;
+        Set<Long> scheduled=new HashSet<>();
+        for(int i=0;i<n && queue.size()<128;i++) {
+            var p=l.players().get((startPlayer+i)%n);
+            if(p.isSpectator() || !p.isAlive() || p instanceof FakePlayer)continue;
+            var pos=CampaignIntel.playerPos(p);
+            int x=(int)Math.floor(pos.x),z=(int)Math.floor(pos.z);
+            for(FrontEdge edge:edges) {
+                int phase=stage(edge.held());
+                if(phase==0)continue;
+                int k=edge.major(x,z);
+                if(k<edge.lo()-192 || k>edge.hi()+192)continue;
+                int mid=Math.floorDiv(k,32);
+                for(int j=0;j<=12;j++){
+                    int index=mid+(j%2==0?j/2:-(j+1)/2);
+                    int origin=index*32;
+                    if(origin<edge.lo() || origin+32>edge.hi()
+                            || Math.abs(edge.at(origin+16)-edge.minor(x,z))>224)continue;
+                    for(int side:new int[]{edge.home(),-edge.home()}){
+                        long id=edge.key(index,side,0);
+                        if((done.getOrDefault(id,0)&FrontStrip.seal(phase))!=0 || !scheduled.add(id)) continue;
+                        if(queue.size()>=128){startPlayer=(startPlayer+i+1)%n;return;}
+                        queue.addLast(new FrontStrip(edge,index,side,phase));
+                    }
+                }
+            }
+        }
+        startPlayer=(startPlayer+1)%n;
+    }
+
+    private void step(ServerLevel l,CampaignSavedData d,CampaignCityData cd,CampaignSiegeData sd,long until) {
+        FrontStrip task=queue.peek();
+        FrontEdge e=task.edge;
+        if(!sd.taken.contains(e.held()) || sd.taken.contains(e.other())
+                || cd.state[e.held()]!=CampaignCityData.BUILT || cd.state[e.other()]!=CampaignCityData.BUILT) {
+            stale=true;survey=null;queue.clear();return;
+        }
+        if(task.parts==null){
+            int k=task.index*32+16,m=e.at(k);
+            if(CampaignVillages.chunk(l,e.x(k,m),e.z(k,m))==null){queue.remove();survey=null;return;}
+        }
+        int mask=done.getOrDefault(task.id,0);
+        FrontPiece part=task.next(mask);
+        if(part==null){
+            done.put(task.id,mask|FrontStrip.seal(task.stage));
+            queue.remove();survey=null;return;
+        }
+        FrontJournal job=pending.get(task.id);
+        if(job==null){
+            if(survey==null)survey=new FrontSurvey(task,part);
+            if(!survey.step(l,d,cd,until))return;
+            if(survey.defer){queue.remove();survey=null;return;}
+            job=survey.finish();
+            survey=null;
+            if(job!=null)pending.put(task.id,job);
+        }
+        if(job!=null){
+            if(!job.belongs(e)){pending.remove(task.id);queue.remove();return;}
+            if(!job.place(l,d,until,e,cd)){
+                if(job.waiting)queue.remove();
+                return;
+            }
+            pending.remove(task.id);
+            done.put(task.id,mask|(1<<job.part));
+        } else done.put(task.id,mask|(1<<part.part()));
+    }
+
+    static String status(ServerLevel l) {
+        var sd=CampaignSiegeData.get(l);var f=sd.fronts;
+        var d=CampaignSavedData.get(l);var cd=CampaignCityData.get(l);
+        f.refresh(cd,d,sd);
+        StringBuilder text=new StringBuilder("城市接壤 · "+f.edges.size()+" 段（陆地施工）");
+        if(!d.enabled || d.paused || !CampaignCitySiege.enabled(d))text.append("（计时暂停）");
+        for(var e:f.edges) {
+            int s=f.stage(e.held());
+            text.append("\n").append(CampaignCitySiege.townName(cd,e.held())).append(" ↔ ")
+                .append(CampaignCitySiege.townName(cd,e.other())).append(" · ").append(FrontAge.name(s));
+            if(s<4)text.append(" · 距下阶 ").append((FrontAge.remaining(f.time,f.since[e.held()])+1199)/1200).append(" 分钟");
+            text.append(" · 边界中点 ").append((e.ax()+e.bx())/2).append(", ").append((e.az()+e.bz())/2);
+        }
+        return text.toString();
+    }
+}
