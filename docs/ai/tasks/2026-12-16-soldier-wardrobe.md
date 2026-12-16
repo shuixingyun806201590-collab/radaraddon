@@ -15,3 +15,10 @@ Codex 执行及本机自检，integrate-coordination-20261215，基线 8a6002784
 - tools/ai/soldier/UniformMeshChecks.java 通过 5 骨骼 × 10 衣型 × 3 距离档，使用原版 PoseStack 和实际 SamNode 提交，逐点比对 head、nose 及手持物顶点、法线、UV。
 - 本机离线预览 D:/CodexBuilds/research/wardrobe16 下 uniforms.png、special.png、infantry.mp4，使用游戏模型、动作轨和 Java 附加动作离线采样。预览展示姿态，不运行 MC 世界或网络。
 - 实机待验为新旧存档角色、敌友同屏、物品耗尽后重载、特效互斥、混编 RTS 暂停/转向与客户端资源重载。未部署不改当前游戏或存档。
+
+## 本机预览交付
+
+- 代码 a8975b02fc0c，离线 reobfJar 与 sealCores 成功。首次 Gradle 配置时该工作树的 libs 联接指向已缺依赖的旧目录，仅将该联接改回 D:/5/libs 解决。完整性检查通过，封存三项、47 个美术文件逐项匹配，构建标识 clean。
+- D:/CodexBuilds/releases/wardrobe16-a8975b02fc0c/early-warning-0.1.7.0.jar，SHA256 eed37a36adfb81b952e5c9e618940df86657cffaabfbd54f1ab62a37b7188302。旧安装包 15090567d91466645b2af447fd12c72f0898afaf5e4ee0a1b7d73dd580cd96f4 保持不变。候选与安装包核对仅缺单独待确认的城市 430a48f3a23e。
+- 同目录 wardrobe.html 独立转台支持站、跪、坐、装备展示及两种阵营袖带，Edge 检验 80 个组合。展示装备为转台专用姿势。另有原模型导出的特种四视图、十套总览及 19.2 秒视频。
+- 本轮按用户要求看图，本机候选未外推、未通知、未覆盖。后续进入正式合线时复核安装包和共享队列，避免跨会话相互回退。
