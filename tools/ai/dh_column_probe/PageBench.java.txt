@@ -128,27 +128,61 @@ public class PageBench extends AbstractDhWorld {
         }
         for(int x:new int[]{-4,-3}){
             keys=page(x);
-            long[] old=new long[31],next=new long[31];
+            var bean = java.lang.management.ManagementFactory.getThreadMXBean();
+            var memory = bean instanceof com.sun.management.ThreadMXBean tracked
+                    && tracked.isThreadAllocatedMemorySupported() && tracked.isThreadAllocatedMemoryEnabled()
+                    ? tracked : null;
+            long[] old=new long[31],next=new long[31],allocated=new long[31];
             for(int i=-15;i<31;i++)for(int j=0;j<2;j++){
                 boolean quick=((i+j)&1)==0;
                 var source=quick?fast:ref;
+                long beforeBytes = memory == null ? 0 : memory.getCurrentThreadAllocatedBytes();
                 long start=System.nanoTime();
                 var result=source.access().readBatch(source,keys,2);
                 long duration=System.nanoTime()-start;
+                if (memory != null && i >= 0 && quick) allocated[i] = memory.getCurrentThreadAllocatedBytes() - beforeBytes;
                 assert result.size()==(x==-4?16:0);
                 if(i>=0)(quick?next:old)[i]=duration;
             }
             Arrays.sort(old);Arrays.sort(next);
+            if (memory != null) {
+                Arrays.sort(allocated);
+                System.out.println("packed calling thread median bytes/page=" + allocated[15]);
+            }
             System.out.printf(Locale.ROOT,"PASS %s page, 31 pairs public %.3f ms packed %.3f ms %.2fx%n",
                     x==-4?"populated":"missing",old[15]/1e6,next[15]/1e6,(double)old[15]/next[15]);
         }
+        var roof = api.roof(fast,DhGroundObjectChunk.key(-4,0));
+        assert roof != null && roof.mask == 65535;
+        assert roof.y[0] == 64 && roof.y[6*64+6] == 76;
+        assert roof.material[0] != roof.material[2*64] && roof.material[0] != roof.material[6*64+6];
+        assert api.roof(fast,DhGroundObjectChunk.key(-3,0)) == null;
+        assert ordinary.roof(ref,DhGroundObjectChunk.key(-4,0)) == null;
+        long[] roofNs = new long[31], detailNs = new long[31];
+        for(int i=-8;i<31;i++)for(int j=0;j<2;j++){
+            boolean first = ((i+j)&1)==0;
+            long start = System.nanoTime();
+            if(first) {
+                var candidate = api.roof(fast,DhGroundObjectChunk.key(-4,0));
+                assert candidate != null && candidate.mask == 65535;
+            } else {
+                var full = api.readBatch(fast,page(-4),10);
+                assert full.size()==16;
+            }
+            if(i>=0)(first?roofNs:detailNs)[i]=System.nanoTime()-start;
+        }
+        Arrays.sort(roofNs); Arrays.sort(detailNs);
+        System.out.printf(Locale.ROOT,"DH live API 31 pairs, detail %.3f ms preview %.3f ms p95 %.3f / %.3f ms%n",
+                detailNs[15]/1e6,roofNs[15]/1e6,detailNs[29]/1e6,roofNs[29]/1e6);
         assert before.equals(Probe.digest());
         build(Probe.key(-5),true);
+        assert api.roof(fast,DhGroundObjectChunk.key(-5,0)).mask == 65534;
         var partial=api.readBatch(fast,page(-5),3);
         assert partial.size()==15 && partial.get(0).key()==page(-5).get(1);
         // 2.4.5-b overworld columns terminate at relative height 385, not 384.
         // Only the last explicit air run can be clipped. Keep roof/light/void unchanged.
         build(Probe.key(-6),false,1,false);
+        assert api.roof(fast,DhGroundObjectChunk.key(-6,0)).mask == 65535;
         for (var path:List.of(fast,ref)) {
             var trimmed=path.access().readBatch(path,page(-6),4);
             assert trimmed.size()==16;
@@ -164,6 +198,8 @@ public class PageBench extends AbstractDhWorld {
         }
         build(Probe.key(-7),false,2,false);
         build(Probe.key(-8),false,1,true);
+        assert api.roof(fast,DhGroundObjectChunk.key(-7,0)) == null;
+        assert api.roof(fast,DhGroundObjectChunk.key(-8,0)) == null;
         for (var path:List.of(fast,ref)) for (int x:new int[]{-7,-8})
             assert path.access().readBatch(path,page(x),5).isEmpty();
         System.out.println("PASS DH height 385 air equivalent to 384, rejects 386 and solid overflow");

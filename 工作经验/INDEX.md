@@ -93,7 +93,7 @@
 [物理、渲染、步行机及运行维护](maintenance-index.md)（原条目与待验状态完整保留）。
 
 - [Terrain accessor SRG/refmap startup failure](lessons/2026-12-02-terrain-accessor-runtime.md)
-- [DH 半径与原版归属](lessons/dh-radius-bound.md) · [整页、接缝与飞行积压](lessons/dh-pages.md)
+- [DH 半径与原版归属](lessons/dh-radius-bound.md) · [整页、接缝与空读](lessons/dh-pages.md)
 - `飞行落地不加载 个人重连恢复 CHUNK-R1 未来圈互等`→[扩圈恢复](lessons/flight-radius-recovery-liveness.md)；策略已验，专服待验
 
 - `F15 控制学 seatblock 乘员漂移 高速弹射 换座 EscapeRide 弃机 CrashRide 通用固定翼 俯仰反向 油门超调 高速翻摆 隐式气动阻尼`→[实飞校准](lessons/f15-controlcraft-native-flight.md)

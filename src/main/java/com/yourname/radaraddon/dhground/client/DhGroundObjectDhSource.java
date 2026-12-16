@@ -45,23 +45,25 @@ public final class DhGroundObjectDhSource {
         tick++;
         if (!DhGroundConfig.meshObjectsDhImport() || world == null || connection == null || camera == null
                 || !VS2ReflectionHelper.isLiveMinecraftLevel(world) || !Double.isFinite(camera.x) || !Double.isFinite(camera.z)) {
-            cancel(); ready.clear(); context = null; return;
+            cancel(); ready.clear(); context = null; DhGroundObjectRoofs.clear(); return;
         }
         int cx = (int) Math.floor(camera.x / 16), cz = (int) Math.floor(camera.z / 16);
         int boundedRadius = Math.max(256, Math.min(4096, requestedRadius));
         if (Math.abs((long) cx) > 1_875_000 || Math.abs((long) cz) > 1_875_000
-                || VS2ReflectionHelper.isShipyardClaimChunk(world, cx, cz)) { cancel(); return; }
+                || VS2ReflectionHelper.isShipyardClaimChunk(world, cx, cz)) { cancel(); DhGroundObjectRoofs.clear(); return; }
         if (!positioned || boundedRadius != radius || Math.abs((long) cx - anchorX) >= 8 || Math.abs((long) cz - anchorZ) >= 8) {
             anchorX = cx; anchorZ = cz; radius = boundedRadius; positioned = true;
             int pages = (radius + 63) / 64 + 1;
             NEAR.reset(cx >> 2, cz >> 2, Math.min(8, pages));
             FAR.reset(cx >> 2, cz >> 2, pages);
         }
+        DhGroundObjectRoofs.position(camera, radius, tick);
         if (active != null) finish();
         if (!ready.isEmpty() && (context == null || tick >= nextProbe)) {
             var live = select();
             if (live == null || context == null || live.wrapper() != context.wrapper()
                     || live.repository() != context.repository()) ready.clear();
+            DhGroundObjectRoofs.context(live);
             context = live; nextProbe = tick + (context == null ? 100 : 200);
         }
         boolean limited = DhGroundUploadPacer.limitedDh(DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian());
@@ -79,21 +81,24 @@ public final class DhGroundObjectDhSource {
         }
         // Overlap one worker read with consumption. One queued page plus
         // its successor at most, preserving the 180/450 us handoff deadline.
-        if (ready.size() > (flying ? BATCH : limited ? 2 : 8) || active != null || READER.physicallyBusy() || tick < resumeAt) return;
+        if (active != null || READER.physicallyBusy() || tick < resumeAt) return;
+        boolean deferFull = ready.size() > (flying ? BATCH : limited ? 2 : 8);
+        if (deferFull && !flying) return;
         if (tick >= nextProbe || context == null) {
             if (tick < nextProbe) return;
             context = select(); nextProbe = tick + (context == null ? 100 : 200);
         }
+        DhGroundObjectRoofs.context(context);
         if (context == null) return;
-        // One source per job even at low FPS. Keep the same 64 candidate ceiling.
-        // Group nearby results before the render thread starts the next mesh job.
+        // One full page at most. An independent roof allowance can still fill
+        // the forward strip while the client consumes a previous full page.
         List<Long> keys = new ArrayList<>(BATCH);
         // Count opportunities, not skipped candidates. Reserve every fourth
         // opportunity for near/far coverage. A covered first choice must not send
         // the other three attempts straight back underneath a moving player.
-        turns++;
+        if (!deferFull) turns++;
         boolean rereading = false;
-        for (int tries = 0; tries < 4 && keys.isEmpty(); tries++) {
+        for (int tries = 0; !deferFull && tries < 4 && keys.isEmpty(); tries++) {
             long page = tries == 0 ? approach.take(FLIGHT, turns, tick, MISS_TICKS) : DhGroundObjectApproach.NONE;
             rereading = page != DhGroundObjectApproach.NONE;
             if (!rereading) {
@@ -115,7 +120,8 @@ public final class DhGroundObjectDhSource {
                 keys.add(key);
             }
         }
-        if (keys.isEmpty()) return;
+        var roofs = DhGroundObjectRoofs.plan(world, context, FLIGHT, limited);
+        if (keys.isEmpty() && roofs == null) return;
         DhGroundObjectDhContext captured = context;
         List<Long> immutableKeys = List.copyOf(keys);
         long revision = tick;
@@ -125,12 +131,17 @@ public final class DhGroundObjectDhSource {
                 if (Thread.currentThread().isInterrupted()) break;
                 prepared.add(new DhGroundObjectDhPrepared(chunk, new DhGroundObjectCoarseChunk(chunk, false)));
             }
+            // Bound speculative work independently. Never open a second DH reader or
+            // retain the cache across pages. The normal read always has priority.
+            if (roofs != null) roofs.read(captured);
             return prepared;
         });
         if (read != null) {
-            active = new DhGroundObjectDhWork(world, connection, epoch, captured, immutableKeys, rereading, read);
+            active = new DhGroundObjectDhWork(world, connection, epoch, captured, immutableKeys, rereading, roofs, read);
         }
     }
+
+    static boolean hasData() { return world != null || active != null || !ready.isEmpty(); }
 
     private static DhGroundObjectDhContext select() {
         DhGroundObjectDhAccess access = DhGroundObjectDhAccess.optional();
@@ -151,7 +162,7 @@ public final class DhGroundObjectDhSource {
         // Same live world can receive a new keyed DH wrapper: refuse data tied to the old handle.
         DhGroundObjectDhContext current = select();
         if (current == null || current.wrapper() != work.context.wrapper() || current.repository() != work.context.repository()) {
-            rejected++; ready.clear(); context = current; return;
+            rejected++; ready.clear(); context = current; DhGroundObjectRoofs.context(current); return;
         }
         try {
             List<DhGroundObjectDhPrepared> data = work.read.result.getNow(List.of());
@@ -171,6 +182,7 @@ public final class DhGroundObjectDhSource {
                 }
             }
             ready.addAll(data);
+            DhGroundObjectRoofs.accept(work.roofs, current);
         } catch (RuntimeException failure) {
             failures++; resumeAt = tick + 20;
             if (warnedAt == Long.MIN_VALUE || tick - warnedAt >= 200) {
@@ -187,6 +199,7 @@ public final class DhGroundObjectDhSource {
     public static void clear() {
         epoch++; cancel(); world = null; connection = null; context = null; positioned = false;
         cooldown.clear(); ready.clear(); nextProbe = resumeAt = 0;
+        DhGroundObjectRoofs.clear();
         approach.clear(); retryChunks = recovered = 0;
         turns = 0;
         imports = misses = rejected = failures = timeouts = 0;
@@ -196,6 +209,6 @@ public final class DhGroundObjectDhSource {
                 + " failure=" + failures + " busy=" + READER.physicallyBusy() + " api=" + DhGroundObjectDhAccess.status()
                 + " dhLevel=" + (context == null ? "none" : context.minY() + ".." + context.maxY()) + " ready=" + ready.size() + " recovered=" + recovered + "/" + retryChunks
                 + " retryBackoff=" + approach.backingOff() + " retrySkips=" + approach.skipped()
-                + DhGroundObjectDhAccess.pageStatus();
+                + DhGroundObjectDhAccess.pageStatus() + DhGroundObjectRoofs.status();
     }
 }

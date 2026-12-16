@@ -8,6 +8,7 @@ final class DhGroundObjectProof {
     static final DhGroundObjectProof NONE = new DhGroundObjectProof(new long[0], new long[0], new byte[0]);
     private final long[] chunks, revisions;
     private final byte[] sources;
+    private final int[] locked = new int[16];
 
     private DhGroundObjectProof(long[] chunks, long[] revisions, byte[] sources) {
         this.chunks = chunks.clone(); this.revisions = revisions.clone(); this.sources = sources.clone();
@@ -29,8 +30,14 @@ final class DhGroundObjectProof {
         int n = 0; for (DhGroundObjectCoarseChunk chunk : chunks) if (chunk != null) {
             keys[n] = chunk.key(); revisions[n] = chunk.revision; authority[n++] = chunk.authoritative ? SERVER : DH;
         }
-        return new DhGroundObjectProof(keys, revisions, authority);
+        var proof = new DhGroundObjectProof(keys, revisions, authority);
+        for (var chunk : chunks) if (chunk != null && (chunk.authoritative || chunk.empty)) {
+            int x = chunk.chunkX, z = chunk.chunkZ;
+            proof.locked[((x >> 2) & 3) * 4 + ((z >> 2) & 3)] |= 1 << ((x & 3)*4 + (z & 3));
+        }
+        return proof;
     }
+    int protectedMask(int px, int pz) { return locked[(px & 3)*4 + (pz & 3)]; }
     private int index(long key) { for (int i = 0; i < chunks.length; i++) if (chunks[i] == key) return i; return -1; }
     boolean replaces(DhGroundObjectProof previous, long key) {
         int next = index(key), old = previous.index(key);
