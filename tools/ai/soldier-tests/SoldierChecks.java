@@ -1053,7 +1053,7 @@ public final class SoldierChecks {
         } catch (Exception e) { check(false, "contract: walk for players() " + e); }
         check(src("campaign/soldier/SoldierPlayers.java").contains("isForgeFakePlayer"), "contract: SoldierPlayers drops fake players (TAOV AiBoundFakePlayer)");
         String goal = src("campaign/soldier/SoldierBrainGoal.java");
-        check(goal.contains("SoldierPathBudget.take(") && goal.contains("SoldierPathBudget.asleep("), "contract: path budget and sleep used");
+        check(goal.contains("SoldierPathBudget.request(") && goal.contains("SoldierPathBudget.asleep(") && goal.contains("interruptMove(team,now,"), "contract: path budget and sleep used");
         check(goal.contains("CampaignGepardGun.friendlyInLine") && goal.contains("group().friendInLine(") && src("campaign/soldier/SiegeGroup.java").contains("Another soldier of the town stands within a metre of the line of fire"), "contract: holds fire over friendlies (soldiers via the group, campaign hulls)");
     }
 

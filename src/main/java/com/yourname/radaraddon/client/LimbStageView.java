@@ -7,17 +7,46 @@ import net.minecraft.client.gui.GuiGraphics;
 /** Orbit camera in a private, orthographic test space. Never queries a level. */
 final class LimbStageView {
     double az=.57, pitch=.48, zoom=1;
-    private double scale;
+    double scale;
+    boolean solo,models=true;
+    LimbStudioModel model;
+    private double[] focus;
+    void home(CoreLeg leg){
+        zoom=1;
+        az=solo?Math.atan2(-leg.fwd[2],leg.fwd[0]):.57;
+        pitch=solo?.12:.48;
+    }
+    double outward(CoreLeg leg){
+        double[] f=state.dirToWorld(leg.fwd);
+        double projected=f[0]*Math.cos(az)-f[2]*Math.sin(az);
+        return Math.abs(projected)<.3?1:projected;
+    }
     private int cx,cy;
+    private double pivotX,pivotY,initialAngle,sign;
+    private boolean rotate;
+    void startBend(CorePose pose,CoreLeg leg,int j,double mx,double my){
+        rotate=false;
+        if(pose==null)return;
+        var p=state.toWorld(pose.points[j]);
+        pivotX=x(p);pivotY=y(p);
+        sign=Math.signum(outward(leg));
+        initialAngle=Math.atan2(my-pivotY,mx-pivotX);
+        rotate=Math.hypot(mx-pivotX,my-pivotY)>6;
+    }
+    double bendChange(double x,double y,double dx,double dy){
+        if(!rotate)return sign*dx-dy;
+        double delta=initialAngle-Math.atan2(y-pivotY,x-pivotX);
+        return sign*Math.toDegrees(Math.atan2(Math.sin(delta),Math.cos(delta)));
+    }
     private CoreState state;
     int hitLeg=-1,hitJoint=-1;
     private int x(double[] v){
-        double a=v[0]-state.p[0],b=v[2]-state.p[2];
+        double a=v[0]-focus[0],b=v[2]-focus[2];
         return cx+(int)Math.round(scale*(a*Math.cos(az)-b*Math.sin(az)));
     }
     private int y(double[] v){
-        double a=v[0]-state.p[0],b=v[2]-state.p[2];
-        return cy+(int)Math.round(scale*((a*Math.sin(az)+b*Math.cos(az))*Math.sin(pitch)-(v[1]-state.p[1])*Math.cos(pitch)));
+        double a=v[0]-focus[0],b=v[2]-focus[2];
+        return cy+(int)Math.round(scale*((a*Math.sin(az)+b*Math.cos(az))*Math.sin(pitch)-(v[1]-focus[1])*Math.cos(pitch)));
     }
     private void line(GuiGraphics g,double[] a,double[] b,int color,int w){
         int px=x(a),py=y(a),dx=x(b)-px,dy=y(b)-py;
@@ -33,42 +62,77 @@ final class LimbStageView {
         double r=3;
         for(var leg:plan.legs) r=Math.max(r,leg.length+Math.hypot(leg.hip[0]-state.comB[0],leg.hip[2]-state.comB[2]));
         scale=zoom*Math.min(right-left,bottom-top)/(1.85*r);
+        focus=state.p;
+        if(solo){
+            CoreLeg l=plan.legs[selected];
+            double[] mid=l.neutral();
+            for(int k=0;k<3;k++)mid[k]=(mid[k]+l.hip[k])*.5;
+            focus=state.toWorld(mid);
+            cy=(top+bottom)/2;
+            scale=zoom*Math.min(right-left,bottom-top)/(1.4*l.length);
+        }
         g.enableScissor(left,top,right,bottom);
-        g.fill(left,top,right,bottom,0xff0a161e);
+        g.fill(left,top,right,bottom,0xff030806);
         int bx=(int)Math.floor(state.p[0]),bz=(int)Math.floor(state.p[2]);
         int n=Math.min(16,(int)Math.ceil(r+3));
-        for(int i=-n;i<=n;i++)for(int j=-n;j<=n;j++){
+        if(!solo)for(int i=-n;i<=n;i++)for(int j=-n;j<=n;j++){
             int x=bx+i,z=bz+j;
             double h=sim.top(x,z);
             if(h==sim.top(x-1,z) && h==sim.top(x,z-1) && i%2!=0 && j%2!=0)continue;
             double[] a={x,h,z};
-            if(i%2==0 || h!=sim.top(x-1,z))line(g,a,new double[]{x,h,z+1},h!=sim.top(x-1,z)?0xff56909b:0xff1d343e,1);
-            if(j%2==0 || h!=sim.top(x,z-1))line(g,a,new double[]{x+1,h,z},h!=sim.top(x,z-1)?0xff56909b:0xff1d343e,1);
+            if(i%2==0 || h!=sim.top(x-1,z))line(g,a,new double[]{x,h,z+1},h!=sim.top(x-1,z)?0xff356040:0xff102a18,1);
+            if(j%2==0 || h!=sim.top(x,z-1))line(g,a,new double[]{x+1,h,z},h!=sim.top(x,z-1)?0xff356040:0xff102a18,1);
         }
+        if(solo){
+            var leg=plan.legs[selected];
+            var at=state.toWorld(leg.hip);
+            g.fill(x(at),top,x(at)+1,bottom,0xff14351e);
+            int floor=y(state.toWorld(plan.home(selected)));
+            g.fill(left,floor,right,floor+1,0xff265935);
+        }
+        if(models && model!=null)model.draw(g,sim,solo?selected:-1,cx,cy,scale,az,pitch,focus);
+        g.pose().pushPose();
+        g.pose().translate(0,0,460);
         hitLeg=hitJoint=-1;
-        int best=65;
+        int best=82;
         for(int i=0;i<plan.n;i++){
+            if(solo && i!=selected)continue;
             var pose=plan.poses[i];
             double[] hip=state.toWorld(plan.legs[i].hip);
-            line(g,state.p,hip,0xff446275,5);
+            if(!solo && (!models || model==null || model.empty()))line(g,state.p,hip,0xff446b52,5);
             if(pose==null)continue;
             if(trails)for(var v:sim.trail[i])if(v!=null)g.fill(x(v)-1,y(v)-1,x(v)+1,y(v)+1,i==selected?0xfff4be65:0xff386f82);
             double[] a=hip;
             for(int j=0;j<pose.pitch.length;j++){
                 double[] b=state.toWorld(pose.points[j+1]);
-                line(g,a,b,0xff061016,6);
-                line(g,a,b,i==selected?0xff74ecc7:0xff829da9,3);
+                if(!models || model==null || !model.segment(i,j)){
+                    line(g,a,b,0xff061016,6);
+                    line(g,a,b,i==selected?0xff3cff6a:0xff749380,3);
+                }else if(i==selected)line(g,a,b,0xbb3cff6a,1);
                 int px=x(a),py=y(a);
                 boolean on=i==selected && j==joint;
-                int size=on?4:3;
-                g.fill(px-size,py-size,px+size,py+size,on?0xffffc85c:0xffdaedf0);
+                int size=on?4:i==selected?3:2;
+                g.fill(px-size,py-size,px+size,py+size,on?0xffffc85c:i==selected?0xffb8e8c0:0xff689178);
                 int d=(px-mx)*(px-mx)+(py-my)*(py-my);
                 if(d<best){best=d;hitLeg=i;hitJoint=j;}
+                int sx=x(b)-px,sy=y(b)-py;
+                double t=((mx-px)*sx+(my-py)*sy)/(double)Math.max(1,sx*sx+sy*sy);
+                if(t>.15 && t<.85){
+                    int distance=(int)(Math.pow(mx-px-sx*t,2)+Math.pow(my-py-sy*t,2))+20;
+                    if(distance<best){best=distance;hitLeg=i;hitJoint=j;}
+                }
                 a=b;
             }
             int c=pose.miss>.25?0xfffa7b61:plan.mode[i]==CoreTargets.FOOT_PLANTED?0xff55d4ff:0xffedc566;
-            g.fill(x(a)-4,y(a)-2,x(a)+4,y(a)+2,c);
+            int fd=(x(a)-mx)*(x(a)-mx)+(y(a)-my)*(y(a)-my);
+            if(fd<best+12){best=fd-12;hitLeg=i;hitJoint=-1;}
+            g.fill(x(a)-5,y(a)-3,x(a)+5,y(a)+3,c);
+            if(!solo || i==selected){
+                g.renderOutline(x(a)-7,y(a)-5,14,10,0xff3cff6a);
+                g.drawString(net.minecraft.client.Minecraft.getInstance().font,""+(i+1),x(a)+9,y(a)-4,0xff3cff6a);
+            }
         }
+        g.pose().popPose();
         g.disableScissor();
     }
 }

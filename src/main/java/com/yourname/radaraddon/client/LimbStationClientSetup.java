@@ -22,6 +22,7 @@ public final class LimbStationClientSetup {
 
 	@SubscribeEvent
 	public static void onKeys(RegisterKeyMappingsEvent e) {
+		e.register(LimbFootInput.STUDIO);
 		for (KeyMapping k : LimbHelmetKeys.KEYS) {
 			e.register(k);
 		}

@@ -317,6 +317,17 @@ public final class SoldierRigRenderer {
                 }
             }
         }
+        // Free head turn leads the first stride. A stationary crouch follows the actual gaze.
+        if(!dead && !s.isPassenger() && r.flat<.05f && (want==SoldierPose.HOLD || want==SoldierPose.WALK || want==SoldierPose.CROUCH)){
+            int head=r.proneNodes[7];
+            if(head>=0)r.frame[head*9+4]+=Mth.clamp(Mth.wrapDegrees(headYaw-bodyYaw)*.30f,-14f,14f);
+            if(want==SoldierPose.CROUCH && !moving){
+                float reach=Mth.clamp(Mth.lerp(partial,s.xRotO,s.getXRot())/55f,0f,1f);
+                if(head>=0)r.frame[head*9+3]+=reach*16;
+                if(r.spine>=0)r.frame[r.spine*9+3]+=reach*12;
+                for(int i=4;i<=5;i++)if(r.proneNodes[i]>=0)r.frame[r.proneNodes[i]*9+3]-=reach*22;
+            }
+        }
         float yaw=r.pelvisYaw;
         if(!dead && s.getVehicle() instanceof com.yourname.radaraddon.campaign.DeckSeat seat){
             com.yourname.radaraddon.ai.coordination.DeckMotion.pose(r.frame,r.pelvis,r.spine,r.proneNodes,seat.progress(partial));

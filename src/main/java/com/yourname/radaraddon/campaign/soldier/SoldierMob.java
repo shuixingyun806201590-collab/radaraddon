@@ -21,6 +21,7 @@ import net.minecraft.world.level.pathfinder.BlockPathTypes;
  * the campaign's soldier stays in SiegeSoldier. Top-level class (project rule).
  */
 public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
+    public final SoldierMotion motion=new SoldierMotion();
     static final EntityDataAccessor<Byte> DATA_KIND = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BYTE);
     static final EntityDataAccessor<Byte> DATA_POSE = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BYTE);
     /** SOLDIER-4A: the last call-out (SoldierShout.encode: line << 24 | tick); appended after the others, 0 = none. */
@@ -279,6 +280,8 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
 
     @Override
     public void ownSighting(net.minecraft.world.phys.Vec3 at, long tick) {
+        var team=group().squad(this);
+        if(team!=null && at!=null)team.mind.observe(getUUID(),at.x,at.z,tick);
         seen = at;
         seenAt = tick;
     }
@@ -328,6 +331,13 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
         if (immuneTo(source)) return false;
         boolean hit = super.hurt(source, amount);
         if (hit) lastHurt = tickCount;
+        if(hit && isAlive() && !level().isClientSide){
+            boolean fall=amount>=6 && (source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)
+                || source.is(net.minecraft.tags.DamageTypeTags.IS_FALL));
+            long now=level().getGameTime();
+            if(fall && motion.stagger(this,now))motion.incident(this,now,35);
+            else motion.incident(this,now,amount>=4?25:12);
+        }
         // SOLDIER-4A: "hit directly" = by someone (a shot, a blade), not a blast, a fall, fire or a cactus
         if (hit && !source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION) && (source.getEntity() != null || source.getDirectEntity() != null)) lastDirectHit = tickCount;
         return hit;

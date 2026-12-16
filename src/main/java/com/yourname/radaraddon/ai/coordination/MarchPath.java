@@ -7,6 +7,12 @@ import java.util.*;
 public final class MarchPath {
     public static final int BOARD=320, DROP=200, WAIT=240, CLIMB=32;
     public static boolean pickup(double distance,long waitingTicks){return distance>BOARD && waitingTicks<WAIT;}
+    public static boolean pickup(RegionGoal goal,double distance,long waitingTicks){
+        return goal.fast()?distance>12 && waitingTicks<WAIT:pickup(distance,waitingTicks);
+    }
+    public static double dropRange(RegionGoal goal,double initial){
+        return goal.fast() && initial<=BOARD?Math.max(5,initial*.2):DROP;
+    }
     public static boolean drop(double distance){return distance<=DROP;}
     public static int capacity(int candidates,int places){return Math.max(0,Math.min(candidates,places));}
     public final RegionGoal destination;
@@ -20,7 +26,7 @@ public final class MarchPath {
     public MarchPath(GroundRoadGraph graph,double x,double z,RegionGoal target,long now) {
         destination=target;
         double gx=target.x()+.5,gz=target.z()+.5;
-        double[] line=graph==null?null:route(graph,x,z,gx,gz);
+        double[] line=graph==null?null:route(graph,x,z,gx,gz,target.fast());
         road=line!=null;
         points=road?line:new double[]{gx,gz};
         progress=touched=now;
@@ -28,8 +34,12 @@ public final class MarchPath {
     // Split the two nearest road segments at projections. Starting halfway along a highway
     // must not force a visit to the city behind the group, even when both ends share one edge.
     private static double[] snap(GroundRoadGraph graph,double x,double z,double range) {
+        return snap(graph,x,z,range,new BitSet());
+    }
+    private static double[] snap(GroundRoadGraph graph,double x,double z,double range,BitSet excluded) {
         double[] hit=null;
         for(int e=0;e<graph.edgeLines.size();e++) {
+            if(excluded.get(e))continue;
             double[] line=graph.edgeLines.get(e);
             for(int i=2;i<line.length;i+=2) {
                 double a=line[i-2],b=line[i-1],dx=line[i]-a,dz=line[i+1]-b;
@@ -55,9 +65,10 @@ public final class MarchPath {
         graph.addEdge(mid,ab[1],second);
         return mid;
     }
-    private static double[] route(GroundRoadGraph source,double x,double z,double gx,double gz) {
+    private static double[] route(GroundRoadGraph source,double x,double z,double gx,double gz,boolean fast) {
         double distance=Math.hypot(gx-x,gz-z),range=Math.min(900,distance*.70);
-        if(distance<96)return null;
+        if(distance<(fast?28:96))return null;
+        if(fast)return express(source,x,z,gx,gz,distance,range);
         double[] a=snap(source,x,z,range);
         if(a==null)return null;
         GroundRoadGraph g=new GroundRoadGraph();
@@ -86,9 +97,83 @@ public final class MarchPath {
             }
             start=forward?ab[1]:ab[0];
         }
-        if(total+Math.hypot(gx-px,gz-pz)>distance*2.4+80)return null;
+        double exit=Math.hypot(gx-px,gz-pz);
+        if(total+exit>distance*2.4+80)return null;
         list.add(gx);list.add(gz);
         return list.stream().mapToDouble(v->v).toArray();
+    }
+    // Split private edge copies only. A nearby disconnected side road must not hide a through route.
+    private static Set<Integer> access(GroundRoadGraph g,double x,double z,double range){
+        Set<Integer> points=new LinkedHashSet<>();
+        BitSet excluded=new BitSet();
+        for(int i=0;i<4;i++){
+            double[] at=snap(g,x,z,range,excluded);
+            if(at==null)break;
+            int before=g.edgeLines.size();
+            points.add(split(g,at));
+            excluded.set((int)at[0]);
+            if(g.edgeLines.size()>before)excluded.set(before);
+        }
+        return points;
+    }
+    private static double[] express(GroundRoadGraph source,double x,double z,double gx,double gz,double direct,double range){
+        GroundRoadGraph g=new GroundRoadGraph();
+        g.vertices.addAll(source.vertices);g.edgeEnds.addAll(source.edgeEnds);g.edgeLines.addAll(source.edgeLines);
+        Set<Integer> in=access(g,x,z,range),out=access(g,gx,gz,range);
+        if(in.isEmpty() || out.isEmpty())return null;
+        int n=g.vertices.size();
+        List<List<Integer>> edges=new ArrayList<>(n);
+        for(int j=0;j<n;j++)edges.add(new ArrayList<>());
+        double[] cost=new double[g.edgeEnds.size()];
+        for(int e=0;e<cost.length;e++){
+            int[] ab=g.edgeEnds.get(e);
+            edges.get(ab[0]).add(e);edges.get(ab[1]).add(e);
+            double[] p=g.edgeLines.get(e);
+            for(int i=2;i<p.length;i+=2)cost[e]+=.48*Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1]);
+        }
+        // Compare time in equivalent off-road metres, including both approaches at full cost.
+        double[] dist=new double[n];Arrays.fill(dist,Double.POSITIVE_INFINITY);
+        int[] back=new int[n];Arrays.fill(back,-1);
+        PriorityQueue<double[]> open=new PriorityQueue<>(Comparator.comparingDouble(k->k[0]));
+        for(int j:in){
+            double[] p=g.vertices.get(j);dist[j]=Math.hypot(x-p[0],z-p[1]);
+            open.add(new double[]{dist[j],j});
+        }
+        int end=-1;
+        while(!open.isEmpty()){
+            double[] node=open.poll();
+            int u=(int)node[1];
+            if(node[0]>=direct)break;
+            if(node[0]>dist[u])continue;
+            if(out.contains(u) && back[u]>=0){
+                double[] p=g.vertices.get(u);
+                double total=dist[u]+Math.hypot(gx-p[0],gz-p[1]);
+                if(total<direct){direct=total;end=u;}
+            }
+            for(int e:edges.get(u)){
+                int[] ab=g.edgeEnds.get(e);
+                int v=ab[0]==u?ab[1]:ab[0];
+                if(dist[u]+cost[e]>=dist[v])continue;
+                dist[v]=dist[u]+cost[e];back[v]=e;
+                open.add(new double[]{dist[v],v});
+            }
+        }
+        if(end<0)return null;
+        Deque<Double> line=new ArrayDeque<>();
+        line.add(gx);line.add(gz);
+        while(back[end]>=0){
+            int e=back[end];int[] ab=g.edgeEnds.get(e);
+            double[] p=g.edgeLines.get(e);
+            boolean reverse=ab[1]==end;
+            for(int i=0;i<p.length-2;i+=2){
+                int j=reverse?p.length-2-i:i;
+                line.addFirst(p[j+1]);line.addFirst(p[j]);
+            }
+            end=reverse?ab[0]:ab[1];
+        }
+        double[] start=g.vertices.get(end);
+        line.addFirst(start[1]);line.addFirst(start[0]);
+        return line.stream().mapToDouble(v->v).toArray();
     }
     public boolean onRoad(double x,double z) {
         if(!road || next<2 || next>=points.length-2)return false;
@@ -103,10 +188,10 @@ public final class MarchPath {
     }
     public int[] preview(){
         if(!road)return new int[0];
-        int pairs=points.length/2,n=Math.min(96,pairs);
+        int pairs=(points.length-next)/2,n=Math.min(96,pairs);
         int[] result=new int[2*n];
         for(int i=0;i<n;i++){
-            int j=2*(int)((long)i*(pairs-1)/Math.max(1,n-1));
+            int j=next+2*(int)((long)i*(pairs-1)/Math.max(1,n-1));
             result[2*i]=(int)Math.floor(points[j]);result[2*i+1]=(int)Math.floor(points[j+1]);
         }
         return result;

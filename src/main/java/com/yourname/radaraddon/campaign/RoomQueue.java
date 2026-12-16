@@ -1,0 +1,50 @@
+package com.yourname.radaraddon.campaign;
+
+import java.util.*;
+
+/** Per entrance, shared by all squads. Cell coordinates survive floor rescans. */
+final class RoomQueue {
+    private final Map<UUID,int[]> cells=new HashMap<>();
+    private final Map<UUID,Long> touched=new HashMap<>();
+    private final LinkedHashSet<UUID> arriving=new LinkedHashSet<>(),leaving=new LinkedHashSet<>();
+    private UUID owner;
+    private long started;
+    void refresh(List<int[]> valid){
+        cells.values().removeIf(p->valid.stream().noneMatch(v->Arrays.equals(v,p)));
+    }
+    int[] cell(UUID id){return cells.get(id);}
+    int[] reserve(UUID id,List<int[]> valid,long now){
+        touched.put(id,now);
+        if(!cells.containsKey(id)){
+            for(int[] p:valid)if(cells.values().stream().noneMatch(v->Arrays.equals(v,p))){
+                cells.put(id,p);break;
+            }
+        }
+        return cells.get(id);
+    }
+    void passed(UUID id){
+        if(id.equals(owner))owner=null;
+        arriving.remove(id);leaving.remove(id);
+    }
+    void release(UUID id){passed(id);cells.remove(id);touched.remove(id);}
+    boolean pass(UUID id,boolean exit,boolean crossing,long now){
+        touched.put(id,now);
+        var queue=exit?leaving:arriving;
+        (exit?arriving:leaving).remove(id);
+        queue.add(id);
+        if(crossing && !id.equals(owner)){owner=id;started=now;}
+        if(owner!=null && now-started>=55 && !crossing){
+            var waiting=leaving.contains(owner)?leaving:arriving;
+            if(waiting.remove(owner))waiting.add(owner);
+            owner=null;
+        }
+        if(owner==null){
+            owner=(!leaving.isEmpty()?leaving:arriving).iterator().next();started=now;
+        }
+        return id.equals(owner);
+    }
+    boolean trim(long now){
+        for(UUID id:new ArrayList<>(touched.keySet()))if(now-touched.get(id)>12)release(id);
+        return touched.isEmpty();
+    }
+}

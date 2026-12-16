@@ -56,6 +56,14 @@ public final class RegionControl {
         ServerLevel l=p.serverLevel();
         long now=l.getGameTime();
         RegionOrders service=RegionOrders.get(l);
+        if(r.action().equals("lots")){
+            RadioBuildings buildings=service.transit.buildings;
+            if(r.source()!=RADIO || !service.enabled || !access(p,r) || !allowedPoint(p,r,0)
+                || now-buildings.queries.getOrDefault(p.getUUID(),-100L)<5)return;
+            buildings.queries.put(p.getUUID(),now);
+            RadioNetChannel.sendTo(p,new RegionSnapshot(r.screen(),buildings.describe(l,r.x(),r.z())));
+            return;
+        }
         if(r.action().equals("probe")){
             if(r.source()!=RADIO || !service.enabled || !access(p,r) || now-service.probes.getOrDefault(p.getUUID(),-100L)<8)return;
             service.probes.put(p.getUUID(),now);
@@ -132,7 +140,7 @@ public final class RegionControl {
         boolean append=op.startsWith("+");
         if(append)op=op.substring(1);
         int mode=switch(op) {
-            case "advance" -> RegionTask.ADVANCE;
+            case "advance","fast","enter" -> RegionTask.ADVANCE;
             case "hold" -> RegionTask.HOLD;
             case "gather" -> RegionTask.GATHER;
             case "return" -> RegionTask.RETURN;
@@ -142,6 +150,7 @@ public final class RegionControl {
         boolean editRoute=(op.equals("pop") || op.equals("cancel")) && !r.arg().isEmpty();
         if(mode>=0 || transport || editRoute || op.equals("enqueue")) {
             boolean explicit=!r.arg().isEmpty() && !r.arg().equals("*");
+            if((op.equals("fast") || op.equals("enter")) && (!explicit || r.source()!=RADIO))return "请在电台选择单位";
             if((transport || append || editRoute) && !explicit)return "请先选中单位";
             if(!editRoute && !allowedPoint(p,r,iff))return "请选世界内的有效坐标或同网标记";
             RegionGoal goal=mode>0?new RegionGoal(r.x(),r.z(),-1,-1):RegionOrders.point(r.x(),r.z());
@@ -238,6 +247,7 @@ public final class RegionControl {
         String aircraft=null;
         for(String key:picked){
             Participant u=service.units.get(key);
+            if(op.equals("enter") && u.type()!=Participant.FOOT)return "仅步兵可进驻";
             if(service.air.transport(key)!=null){
                 if(flight!=null || !me.equals(u.owner()))return "请选择自己的 CH-53";
                 flight=service.air.transport(key);aircraft=key;
@@ -250,7 +260,7 @@ public final class RegionControl {
             return "独立任务已满，请先取消闲置任务";
         String reply=null;
         if(flight!=null){
-            reply=AirTaxi.dispatch(p,flight,op,r.x()+.5,r.z()+.5,lift?infantry:Set.of(),append);
+            reply=AirTaxi.dispatch(p,flight,op.equals("fast")?"advance":op,r.x()+.5,r.z()+.5,lift?infantry:Set.of(),append);
             if(!reply.startsWith("§a"))return reply;
             picked.remove(aircraft);
         }
@@ -264,6 +274,10 @@ public final class RegionControl {
         }
         if(edit && t==null)return "暂无路线";
         RegionGoal target=new RegionGoal(r.x(),r.z(),-1,-1);
+        if(op.equals("enter")){
+            if(service.transit.buildings.at(p.serverLevel(),r.x(),r.z())==null)return "建筑已变化，请重新选择";
+            target=target.enter();
+        }
         RegionTask parent=t;
         if(parent==null){
             parent=new RegionTask(UUID.randomUUID(),me,team,target,mode);
@@ -278,11 +292,14 @@ public final class RegionControl {
                 if(route!=null){route.queue.pollLast();route.modes.pollLast();route.version++;}
             }else if(op.equals("cancel")){
                 parent.routes.remove(key);
-            }else parent.direct(key,target,mode,append,batch);
+            }else {
+                boolean quick=op.equals("fast") && !service.units.get(key).air();
+                parent.direct(key,quick?target.rapid(batch):target,mode,append,batch);
+            }
         }
         if(parent.reselect && parent.routes.isEmpty())service.plans.remove(parent.id);
         service.changed(parent,op);
-        return (edit?"已更新":append?"已追加":"已下达")+" · "+picked.size()+" 组";
+        return (edit?"已更新":append?"已追加":op.equals("fast")?"快速移动":op.equals("enter")?"进驻建筑":"已下达")+" · "+picked.size()+" 组";
     }
 
     private static boolean availableLeader(ServerPlayer p,RegionTask t) {
@@ -331,7 +348,20 @@ public final class RegionControl {
                 if(route.individual)row.put("route",RegionPlanData.describe(route));
             }
             row.putString("state",a==null?status:a.state());
-            if(u.type()==Participant.FOOT)RadioSquadOrders.report(p,u,route,row);
+            if(u.type()==Participant.FIGHTER || u.type()==Participant.BOMBER){
+                var dir=s.air.heading(u.key());
+                if(dir!=null && Double.isFinite(dir.x+dir.z) && Math.hypot(dir.x,dir.z)>.01)
+                    row.putDouble("heading",Math.atan2(dir.z,dir.x));
+            }
+            if(u.type()==Participant.VEHICLE){
+                FriendlyTank tank=FriendlyArmor.transport(p.serverLevel(),u.key(),u.owner());
+                if(tank!=null){
+                    row.putIntArray("drive",com.yourname.radaraddon.ai.ground.GroundNavGoto.preview(tank.ship,u.x(),u.z()));
+                    row.putIntArray("road",s.transit.remaining(u));
+                }
+            }
+            if(u.type()==Participant.FOOT && u.owner()!=null && u.key().startsWith("F"))
+                RadioSquadOrders.report(p,u,route,row);
             if(u.type()==com.yourname.radaraddon.ai.coordination.Participant.HELI){
                 var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.air.hull(u.key()));
                 if(pilot!=null && pilot.transport()){

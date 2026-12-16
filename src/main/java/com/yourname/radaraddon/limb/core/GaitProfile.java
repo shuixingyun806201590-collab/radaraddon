@@ -9,12 +9,13 @@ public final class GaitProfile {
     public static final int HEIGHT=0, WIDTH=1, STRIDE=2, TEMPO=3, LIFT=4, ADAPT=5, PITCH=6, BOB=7;
     public final double[] style={1,1,1,1,1,.75,0,0};
     public final double[][] mounts;
-    public final double[] phase, offset, raise;
+    public final double[] phase, offset, raise, spread, stride;
     public final double[][][] keys;
     public GaitProfile(int n) {
         mounts=new double[n][2]; phase=new double[n]; offset=new double[n]; raise=new double[n];
         keys=new double[n][][];
-        Arrays.fill(raise,1);
+        spread=new double[n]; stride=new double[n];
+        Arrays.fill(raise,1); Arrays.fill(stride,1);
     }
     public int size(){return phase.length;}
     public static GaitProfile capture(CorePlanner p) {
@@ -38,6 +39,7 @@ public final class GaitProfile {
     public void copyLeg(GaitProfile src,int a,int b,boolean rephase) {
         if(!rephase) phase[b]=src.phase[a];
         offset[b]=src.offset[a]; raise[b]=src.raise[a];
+        spread[b]=src.spread[a]; stride[b]=src.stride[a];
         for(int f=0;f<FRAMES;f++){
             double[] from=src.keys[a][f], to=keys[b][f];
             for(int j=0;j<to.length;j++){
@@ -46,6 +48,21 @@ public final class GaitProfile {
                 to[j]=from[k]+(from[Math.min(k+1,from.length-1)]-from[k])*(u-k);
             }
         }
+    }
+    // Edit a joint throughout the stride. Keep variations in imported designs intact.
+    public double bend(int leg,int joint){
+        double sum=0;
+        for(double[] sample:keys[leg])sum+=sample[joint];
+        return sum/FRAMES;
+    }
+    public void bend(int leg,int joint,double degrees){
+        double delta=degrees-bend(leg,joint);
+        for(double[] sample:keys[leg])sample[joint]=Math.max(-180,Math.min(180,sample[joint]+delta));
+    }
+    public void resetLeg(int i){
+        spread[i]=offset[i]=0;
+        stride[i]=raise[i]=1;
+        for(double[] sample:keys[i])Arrays.fill(sample,0);
     }
     public int importFrom(GaitProfile src) {
         System.arraycopy(src.style,0,style,0,style.length);
@@ -72,11 +89,11 @@ public final class GaitProfile {
         try {
             ByteArrayOutputStream b=new ByteArrayOutputStream();
             DataOutputStream out=new DataOutputStream(b);
-            out.writeInt(0x47545001); out.writeShort(size());
+            out.writeInt(0x47545002); out.writeShort(size());
             for(double x:style) out.writeFloat((float)x);
             for(int i=0;i<size();i++){
                 out.writeShort(keys[i][0].length);
-                for(double x:new double[]{mounts[i][0],mounts[i][1],phase[i],offset[i],raise[i]}) out.writeFloat((float)x);
+                for(double x:new double[]{mounts[i][0],mounts[i][1],phase[i],offset[i],raise[i],spread[i],stride[i]}) out.writeFloat((float)x);
                 for(double[] row:keys[i]) for(double v:row) out.writeShort((int)Math.round(v*100));
             }
             if(b.size()>MAX_BYTES) throw new IllegalArgumentException("步态文件过大");
@@ -89,7 +106,8 @@ public final class GaitProfile {
     }
     public static GaitProfile decode(byte[] data) throws IOException{
         DataInputStream in=new DataInputStream(new ByteArrayInputStream(data));
-        if(data.length>MAX_BYTES || in.readInt()!=0x47545001) throw new IOException("无效的步态版本");
+        int version=in.readInt();
+        if(data.length>MAX_BYTES || (version!=0x47545001 && version!=0x47545002)) throw new IOException("无效的步态版本");
         int n=(int)check(in.readUnsignedShort(),1,MAX_BYTES/54);
         GaitProfile g=new GaitProfile(n);
         for(int j=0;j<8;j++) g.style[j]=check(in.readFloat(),j==PITCH?-15:j>=ADAPT?0:.5,j==PITCH?15:j>=ADAPT?1:1.5);
@@ -99,6 +117,10 @@ public final class GaitProfile {
             g.phase[i]=check(in.readFloat(),0,1);
             g.offset[i]=check(in.readFloat(),-.35,.35);
             g.raise[i]=check(in.readFloat(),.5,2);
+            if(version==0x47545002){
+                g.spread[i]=check(in.readFloat(),-.35,.35);
+                g.stride[i]=check(in.readFloat(),.5,1.5);
+            }
             g.keys[i]=new double[FRAMES][m];
             for(double[] row:g.keys[i]) for(int j=0;j<m;j++) row[j]=check(in.readShort()*.01,-180,180);
         }

@@ -13,6 +13,8 @@ final class Boarding {
     private final Map<UUID,DeckSeat> riding=new HashMap<>();
     private RegionGoal goal;
     private long start;
+    private double dropAt=-1;
+    boolean occupied(){return !queue.isEmpty() || !riding.isEmpty();}
     private long stoppedSince=-1,rollUntil;
     private boolean assigned,unloading;
 
@@ -30,12 +32,13 @@ final class Boarding {
             else e.getValue().renew();
             return false;
         });
-        if(!goal.equals(target) && !riding.isEmpty())goal=target;
+
         if(!goal.equals(target)){
-            goal=target;start=now;assigned=unloading=false;queue.clear();
+            goal=target;start=now;assigned=!riding.isEmpty();unloading=false;queue.clear();dropAt=-1;
         }
         boolean stopped=VsPhysics.linearVelocity(body).length()<.65;
-        if(MarchPath.drop(distance) || unloading){
+        if(dropAt<0)dropAt=MarchPath.dropRange(goal,distance);
+        if(distance<=dropAt || unloading){
             unloading=true;queue.clear();
             if(riding.isEmpty())return null;
             if(now<rollUntil && distance>20)return null;
@@ -50,7 +53,7 @@ final class Boarding {
             }else stoppedSince=-1;
             return stopped?"正在下车":"停车下客";
         }
-        if(now-start>=MarchPath.WAIT || !assigned && !MarchPath.pickup(distance,now-start)){queue.clear();assigned=true;}
+        if(now-start>=MarchPath.WAIT || !assigned && !MarchPath.pickup(goal,distance,now-start)){queue.clear();assigned=true;}
         if(!assigned){
             Vec3 here=VsPhysics.worldPos(body);
             var nearby=people.values().stream().filter(s->!s.isPassenger() && s.distanceToSqr(here)<=48*48)
@@ -83,6 +86,6 @@ final class Boarding {
             if(seat!=null)riding.put(s.getUUID(),seat);
             it.remove();
         }
-        return !queue.isEmpty() || riding.values().stream().anyMatch(s->!s.seated())?"等候上车":null;
+        return !queue.isEmpty() || riding.values().stream().anyMatch(s->!s.seated())?"等候上车 "+riding.size()+"/"+(queue.size()+riding.size()):null;
     }
 }
