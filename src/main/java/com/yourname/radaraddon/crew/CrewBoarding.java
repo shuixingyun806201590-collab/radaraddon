@@ -81,6 +81,8 @@ public final class CrewBoarding {
      * vehicle the clicked seat belongs to. Returns how many got a seat.
      */
     public static int board(ServerLevel level, BlockPos clicked, List<? extends PathfinderMob> crew, @Nullable ServerPlayer issuer) {
+        CrewVehicle car = CrewFleet.at(level, clicked);
+        if (car != null && (issuer == null || !car.member(issuer.getUUID()))) return 0;
         List<BlockPos> seats = vehicleSeats(level, clicked);
         long now = level.getGameTime();
         List<CrewAssignSeat> s = new ArrayList<>();
@@ -93,6 +95,9 @@ public final class CrewBoarding {
         }
         List<CrewAssignCrew> c = new ArrayList<>();
         for (PathfinderMob m : crew) {
+            if (car != null && (!(m instanceof CrewMember member) || member.owner()==null
+                    || !member.owner().equals(car.recruits.get(m.getUUID()))
+                    || !(car.manages(issuer.getUUID()) || issuer.getUUID().equals(member.owner())))) continue;
             Vec3 w = CrewSeats.worldPos(m);
             if (w != null && m.isAlive() && !(m.getVehicle() instanceof CrewSeatEntity)) c.add(new CrewAssignCrew(m.getUUID(), CrewSeats.arr(w)));
         }
@@ -104,6 +109,7 @@ public final class CrewBoarding {
             CrewSeatBlockEntity be = CrewSeats.seatBe(level, seat);
             if (be == null) continue;
             be.reserve(pick.crew(), now + CrewRules.RESERVATION_TICKS);
+            if (car!=null && car.stoodDown.remove(pick.crew())) CrewVehicleData.get(level.getServer()).setDirty();
             CrewOrder o = new CrewOrder(level.dimension(), seat, issuer == null ? null : issuer.getUUID(), now);
             CrewOrders.put(pick.crew(), o);
             if (level.getEntity(pick.crew()) instanceof CrewMember cm) cm.setHold(null, CrewCommandRules.ORDER_FOLLOW);   // CREW-UI1
@@ -166,6 +172,7 @@ public final class CrewBoarding {
             if (se == null) continue;
             for (Entity e : new ArrayList<>(se.getPassengers())) {
                 if (e instanceof CrewMember m && owner.getUUID().equals(m.owner())) {
+                    int before = n;
                     if (leaveByRoute(level, se, m, p, owner)) {
                         n++;
                         leaving.add(CrewOrders.get(m.getUUID()));
@@ -173,6 +180,9 @@ public final class CrewBoarding {
                     }
                     else if (CrewSeats.standOne(level, se, m)) n++;
                     else owner.displayClientMessage(Component.translatable("crew.radaraddon.no_spot", m.getDisplayName()), false);
+                    CrewVehicle car=CrewFleet.at(level,p);
+                    if (n>before && car!=null && car.recruits.containsKey(m.getUUID()) && car.stoodDown.add(m.getUUID()))
+                        CrewVehicleData.get(level.getServer()).setDirty();
                 }
             }
         }

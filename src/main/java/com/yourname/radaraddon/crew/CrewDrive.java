@@ -37,6 +37,8 @@ public final class CrewDrive {
     static final class Session {
         CrewDriveIntent intent = CrewDriveIntent.ZERO;
         boolean driving;
+        final CrewDriveLease lease = new CrewDriveLease();
+        UUID request;
         @Nullable UUID controller;
         @Nullable Direction forward;
         long lastWarn = Long.MIN_VALUE / 4;                         // "never" without overflowing now - lastWarn
@@ -70,8 +72,12 @@ public final class CrewDrive {
             ServerLevel l = p.serverLevel();
             Object ship = VsPhysics.shipAt(l, se.seatPos());
             if (ship == null) continue;                                  // a seat on the ground drives nothing
+            if (!l.hasChunkAt(se.seatPos())) continue;
+            CrewVehicle v = CrewVehicleData.get(server).live.get(VsPhysics.shipId(ship));
+            if (v != null && (!v.commissioned || !v.member(p.getUUID()))) continue;
             BlockState s = l.getBlockState(se.seatPos());
             int role = s.getBlock() instanceof CrewSeatBlock b ? b.role() : CrewSeatAssign.ROLE_OTHER;
+            if (role == CrewSeatAssign.ROLE_OTHER && v == null) continue;
             seated.add(p.getUUID());
             long since = SEATED_SINCE.computeIfAbsent(p.getUUID(), k -> now);
             byShip.computeIfAbsent(VsPhysics.shipId(ship), k -> new ArrayList<>()).add(new Cand(p, l, ship, se.seatPos(), role, since));
@@ -86,6 +92,24 @@ public final class CrewDrive {
         });
     }
 
+    static boolean request(ServerPlayer p, long id) {
+        Session s = SESSIONS.get(id);
+        if (s == null || s.request != null || !(p.getVehicle() instanceof CrewSeatEntity se) || se.seatPos() == null
+                || VsPhysics.shipId(VsPhysics.shipAt(p.serverLevel(), se.seatPos())) != id) return false;
+        s.request = p.getUUID();
+        return true;
+    }
+    static UUID controller(long id) {
+        Session s = SESSIONS.get(id);
+        return s != null && s.driving ? s.controller : null;
+    }
+    static void leave(UUID who) {
+        for (Session s : SESSIONS.values()) {
+            if (who.equals(s.lease.temporary)) s.lease.temporary = null;
+            if (who.equals(s.request)) s.request = null;
+        }
+    }
+
     private static void step(long shipId, List<Cand> cands, long now) {
         int[] ranks = new int[cands.size()];
         long[] since = new long[cands.size()];
@@ -95,16 +119,33 @@ public final class CrewDrive {
         }
         Cand c = cands.get(CrewDriveRules.pick(ranks, since));
         Session s = SESSIONS.computeIfAbsent(shipId, k -> new Session());
+        Set<UUID> aboard = new HashSet<>();
+        for (Cand candidate : cands) aboard.add(candidate.player().getUUID());
+        UUID winner = c.player().getUUID();
+        UUID chosen = s.lease.choose(c.role() == CrewSeatAssign.ROLE_DRIVER ? winner : null,
+                c.role() == CrewSeatAssign.ROLE_COMMANDER ? winner : null, aboard, s.request);
+        for (Cand row : cands) {
+            if (row.player().getUUID().equals(chosen)) c = row;
+            if (row.player().getUUID().equals(s.request)) row.player().displayClientMessage(Component.literal(
+                    s.request.equals(chosen) ? "已选择驾驶席输入" : "驾驶权由当前驾驶员或车长保留"), true);
+        }
+        s.request = null;
+        if (chosen == null) {
+            stop(shipId, s, now, "awaiting explicit takeover");
+            s.controller = null;
+            return;
+        }
         s.seen = now;
         s.level = c.level();
         s.ship = c.ship();
         if (s.controller == null || !s.controller.equals(c.player().getUUID())) {
             s.controller = c.player().getUUID();
+            s.lease.stopped = 0;
             s.intent = CrewDriveIntent.ZERO;
             CrewSeats.log("drive ship %d: %s has the keys (seat role %d)", shipId, c.player().getGameProfile().getName(), c.role());
         }
         @Nullable Direction fwd = driverFacing(c.level(), c.seat());
-        boolean driver = fwd != null && driverPresent(c.level(), c.seat());
+        boolean driver = fwd != null;
         CrewDriveBackend b = backend;
         if (com.yourname.radaraddon.limb.LimbDrive.drives(shipId) || com.yourname.radaraddon.limb.LimbCoreWalkers.navigating(shipId)) {
             if (s.driving) stop(shipId, s, now, "walker controls");
@@ -126,7 +167,9 @@ public final class CrewDrive {
             return;
         }
         s.forward = fwd;
-        s.intent = CrewDriveRules.next(s.intent, p.zza, p.xxa, jumping(p), 0.05);
+        var axis = VsPhysics.directionToWorld(c.ship(), new net.minecraft.world.phys.Vec3(fwd.getStepX(), 0, fwd.getStepZ()), false);
+        double speed = axis == null ? Double.NaN : VsPhysics.linearVelocity(c.ship()).dot(axis);
+        s.intent = s.lease.input(s.intent, p.zza, p.xxa, jumping(p), speed);
         boolean ok = b.drive(c.level(), c.ship(), fwd, s.intent, now);
         if (ok && !s.driving) CrewSeats.log("drive ship %d: driving (forward %s)", shipId, fwd);
         s.driving = ok;
@@ -146,7 +189,10 @@ public final class CrewDrive {
     static Direction driverFacing(ServerLevel level, BlockPos seat) {
         for (BlockPos p : CrewBoarding.vehicleSeats(level, seat)) {
             BlockState s = level.getBlockState(p);
-            if (s.getBlock() instanceof CrewSeatBlock b && b.role() == CrewSeatAssign.ROLE_DRIVER) return s.getValue(CrewSeatBlock.FACING);
+            if (!(s.getBlock() instanceof CrewSeatBlock b) || b.role()!=CrewSeatAssign.ROLE_DRIVER) continue;
+            Entity e=CrewFleet.occupant(level,p);
+            if (e instanceof LivingEntity le && le.isAlive() && (e instanceof Player || CrewKinds.isCrew(e))
+                    && CrewFleet.qualified(level,p,e)) return s.getValue(CrewSeatBlock.FACING);
         }
         return null;
     }
@@ -159,7 +205,8 @@ public final class CrewDrive {
             CrewSeatEntity se = CrewSeats.seatEntityAt(level, p);
             if (se == null) continue;
             for (Entity e : se.getPassengers()) {
-                if (e instanceof LivingEntity le && le.isAlive() && (e instanceof Player || CrewKinds.isCrew(e))) return true;
+                if (e instanceof LivingEntity le && le.isAlive() && (e instanceof Player || CrewKinds.isCrew(e))
+                        && CrewFleet.qualified(level,p,e)) return true;
             }
         }
         return false;

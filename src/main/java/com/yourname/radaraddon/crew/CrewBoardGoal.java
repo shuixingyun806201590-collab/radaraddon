@@ -201,7 +201,7 @@ public class CrewBoardGoal extends Goal {
             case CrewBoardState.A_SIT -> {
                 mob.getNavigation().stop();
                 // sit first, then end the run: a seated rider no longer counts as standing in the hatch, so it closes behind
-                boolean sat = CrewSeats.sit(level, o.seat, mob);
+                boolean sat = CrewFleet.qualified(level,o.seat,mob) && CrewSeats.sit(level, o.seat, mob);
                 CrewRoutes.abort(level, mob, sat ? "seated" : "seat taken");
                 if (sat) CrewDrills.seated(level, o.seat, mob.getUUID());       // P1c: the last one -> "crew ready"
 

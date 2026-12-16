@@ -26,6 +26,14 @@ import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
  */
 @Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class TrackDriveBackend implements CrewDriveBackend {
+    @Override public boolean scriptController(net.minecraft.world.level.block.entity.BlockEntity be) {
+        String type=be.getClass().getName();
+        return type.equals("com.verr1.controlcraft.content.links.integration.LuaBlockEntity")
+                || type.startsWith("dan200.computercraft.shared.computer.blocks.");
+    }
+    @Override public boolean isDriveUnit(net.minecraft.world.level.block.entity.BlockEntity be) {
+        return be instanceof com.yourname.radaraddon.vehicle.wheel.WheelBlockEntityBase unit && !unit.kind().retractable;
+    }
     @SubscribeEvent
     public static void setup(FMLCommonSetupEvent e) {
         e.enqueueWork(() -> CrewDrive.setBackend(new TrackDriveBackend()));

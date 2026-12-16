@@ -192,7 +192,10 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		}
 		lastSpeedAlong = speedAlong;
 		// GV-1：本船有新鲜的地面 AI 驱动覆盖 → 用它代替 Create 转速与红石量；否则与原式逐字段相同（GroundDriveOverride.command）
-		WheelCommand cmd = GroundDriveOverride.command(ind.groundDrive(), gameTime, kind, anchorShip, forward, controls.brake(), steerCmd,
+		GroundDriveOverride manualDrive = ind.groundDrive();
+		if (manualDrive != null && !manualDrive.ai() && !kind.retractable
+				&& !com.yourname.radaraddon.crew.CrewModules.crewInput((ServerLevel) level, ship, id, this)) manualDrive = null;
+		WheelCommand cmd = GroundDriveOverride.command(manualDrive, gameTime, kind, anchorShip, forward, controls.brake(), steerCmd,
 				sequencer.gear(), rpm, accel, extensionNow(), caster, trackFlags());
 		boolean gearMoving = kind.retractable && sequencer.moving(wantDown);
 		if (kind.retractable) ind.gearClosed(key, !wantDown && !gearMoving);

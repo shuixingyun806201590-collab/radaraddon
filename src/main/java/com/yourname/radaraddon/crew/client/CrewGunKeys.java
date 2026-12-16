@@ -51,8 +51,21 @@ public final class CrewGunKeys {
 
     public static final KeyMapping ARM_NEXT = new KeyMapping("key.radaraddon.crew_arm_next",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_K,"key.categories.radaraddon");
 
+    public static final KeyMapping CAR_MANAGE = new KeyMapping("key.radaraddon.car_manage",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_BACKSLASH,"key.categories.radaraddon");
+    public static final KeyMapping CAR_TAKE = new KeyMapping("key.radaraddon.car_take",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_RIGHT_BRACKET,"key.categories.radaraddon");
+    public static final KeyMapping CAR_SWITCH = new KeyMapping("key.radaraddon.car_switch",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_LEFT_BRACKET,"key.categories.radaraddon");
+    public static final KeyMapping CAR_CONTROL = new KeyMapping("key.radaraddon.car_control",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_APOSTROPHE,"key.categories.radaraddon");
+    public static final KeyMapping CAR_FULL = new KeyMapping("key.radaraddon.car_full",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_PERIOD,"key.categories.radaraddon");
+    public static final KeyMapping CAR_PIN = new KeyMapping("key.radaraddon.car_pin",InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_COMMA,"key.categories.radaraddon");
+
     @SubscribeEvent
     public static void register(RegisterKeyMappingsEvent e) {
+        e.register(CAR_MANAGE);
+        e.register(CAR_TAKE);
+        e.register(CAR_SWITCH);
+        e.register(CAR_CONTROL);
+        e.register(CAR_FULL);
+        e.register(CAR_PIN);
         e.register(VIEW);
         e.register(AMMO);
         e.register(AIM_MODE);

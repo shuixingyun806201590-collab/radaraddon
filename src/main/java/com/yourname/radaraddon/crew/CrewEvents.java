@@ -36,6 +36,8 @@ public final class CrewEvents {
     /** r2 review 2: block only a living CrewMember getting itself off a live crew seat; deaths, discards, TAOV crew pass. */
     @SubscribeEvent
     public static void onMount(EntityMountEvent e) {
+        if (e.isDismounting() && e.getEntityMounting() instanceof ServerPlayer p && e.getEntityBeingMounted() instanceof CrewSeatEntity)
+            CrewFleet.leave(p.getUUID());
         if (!e.isDismounting() || CrewSeats.releasing) return;
         if (!(e.getEntityMounting() instanceof CrewMember m) || !m.isAlive() || m.isRemoved()) return;
         if (!(e.getEntityBeingMounted() instanceof CrewSeatEntity s) || s.isRemoved()) return;
@@ -51,6 +53,7 @@ public final class CrewEvents {
         if (CrewKinds.isCrew(e.getEntity())) CrewBoarding.end(level, e.getEntity(), null);
         if (!(e.getEntity() instanceof CrewMember m) || m.owner() == null) return;
         CrewRoster.get(level.getServer()).remove(m.owner(), m.getUUID());
+        CrewVehicleData.get(level.getServer()).removeNpc(m.getUUID());
         ServerPlayer p = level.getServer().getPlayerList().getPlayer(m.owner());
         if (p != null) p.displayClientMessage(Component.translatable("crew.radaraddon.died", m.getDisplayName()), false);
         CrewSeats.log("crew %s died (%s)", m.getStringUUID(), e.getSource().getMsgId());
@@ -97,6 +100,7 @@ public final class CrewEvents {
         CrewSeats.drainLater();
         CrewRoutes.tickEnd(e.getServer());                      // CREW-P1b R13: hull routes move at tick END
         CrewSeats.tickLandings(e.getServer());                  // user 11-18: a crew member set down inside the ground is lifted (logged)
+        CrewFleet.tick(e.getServer());
         CrewDrive.tickEnd(e.getServer());                       // CREW-P2: a seated player drives through the driver
         CrewGun.tickEnd(e.getServer());                         // CREW-P3: ... and lays / fires the gun through the gunner
         long now = e.getServer().overworld().getGameTime();
@@ -112,10 +116,12 @@ public final class CrewEvents {
         CrewGun.forgetPlayer(e.getEntity().getUUID());
         CrewFlights.forget(e.getEntity().getUUID());
         CrewShiftGate.forget(e.getEntity().getUUID());
+        CrewFleet.leave(e.getEntity().getUUID());
     }
 
     @SubscribeEvent
     public static void onDimension(net.minecraftforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent e) {
+        CrewFleet.leave(e.getEntity().getUUID());
         CrewGun.forgetPlayer(e.getEntity().getUUID());
         CrewFlights.forget(e.getEntity().getUUID());
     }
@@ -130,6 +136,7 @@ public final class CrewEvents {
         CrewRoutes.clear(e.getServer());                        // before the save: physics back on (R8)
         CrewDrills.clear();
         CrewDrive.clear();
+        CrewFleet.clear();
         CrewGun.clear();
         CrewFlights.clear();
         CrewShiftGate.clear();

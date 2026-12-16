@@ -47,6 +47,7 @@ public final class CrewRecruit {
 
     public static void dismiss(ServerPlayer owner, CrewMember m) {
         CrewRoster.get(owner.getServer()).remove(owner.getUUID(), m.getUUID());
+        CrewVehicleData.get(owner.server).removeNpc(m.getUUID());
         if (m.level() instanceof ServerLevel level) CrewBoarding.end(level, m, null);
         owner.displayClientMessage(Component.translatable("crew.radaraddon.dismissed", m.getDisplayName()), true);
         m.discard();

@@ -43,6 +43,7 @@ public class CrewFollowGoal extends Goal {
 
     @Override
     public boolean canUse() {
+        if (CrewFleet.followingVehicle(mob.getUUID())) return false;
         if (mob.isPassenger() || CrewOrders.has(mob.getUUID())) return false;
         if (mob.holdAt() != null) {                                   // CREW-UI1: hold / go to the point, not the owner
             holding = CrewCommandRules.holdSpeed(holdDist(), false) > 0;
@@ -57,6 +58,7 @@ public class CrewFollowGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
+        if (CrewFleet.followingVehicle(mob.getUUID())) return false;
         if (mob.isPassenger() || CrewOrders.has(mob.getUUID())) return false;
         if (mob.holdAt() != null) return holding && CrewCommandRules.holdSpeed(holdDist(), true) > 0;
         if (holding) return false;                                    // the hold was lifted: start over (follow)

@@ -58,6 +58,10 @@ public class CrewRosterItem extends Item {
     @Override
     public InteractionResult useOn(UseOnContext ctx) {
         Level level = ctx.getLevel();
+        if (ctx.getPlayer() != null && ctx.getPlayer().isShiftKeyDown()) {
+            if (ctx.getPlayer() instanceof ServerPlayer sp) CrewConsole.open(sp);
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
         if (!(level.getBlockState(ctx.getClickedPos()).getBlock() instanceof CrewSeatBlock)) return InteractionResult.PASS;
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (level instanceof ServerLevel sl && ctx.getPlayer() instanceof ServerPlayer sp) {

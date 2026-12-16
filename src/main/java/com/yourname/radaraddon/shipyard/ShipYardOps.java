@@ -425,6 +425,8 @@ public final class ShipYardOps {
             if (id <= 0) continue;
             if (isAiOrSystemShip(ship)) continue;
             if (data.worldClaims.containsKey(id)) continue;
+            UUID vehicleOwner = com.yourname.radaraddon.crew.CrewVehicleData.owner(player.server,id);
+            if (vehicleOwner != null && !vehicleOwner.equals(player.getUUID())) continue;
             Vec3 pos = VS2ReflectionHelper.getShipPos(ship);
             if (pos == null) continue;
             double dx = player.getX() - pos.x;
@@ -691,6 +693,7 @@ public final class ShipYardOps {
         StoredShipRecord rec = new StoredShipRecord(UUID.randomUUID(), vaultOwner, bp.name, bp);
         vault.vault.add(rec);
         InsuranceHooks.stored(data, vault, shipId, rec.storageId);
+        com.yourname.radaraddon.crew.CrewVehicleData.get(player.server).store(shipId, rec.storageId);
         data.worldClaims.remove(shipId);
         data.unclaimedSeenSince.remove(shipId);
         vault.removeBound(shipId);
@@ -787,6 +790,7 @@ public final class ShipYardOps {
         data.worldClaims.put(newId, vault.playerId);
         data.unclaimedSeenSince.remove(newId);
         InsuranceHooks.retrieved(data, vault, sid, newId);
+        com.yourname.radaraddon.crew.CrewVehicleData.get(player.server).restore(sid, newId, vault.playerId, false);
         if (!player.hasPermissions(2)) {
             actor.lastActionMs = now;
         }
@@ -919,6 +923,7 @@ public final class ShipYardOps {
         rec.ownerId = toId;
         rec.listed = false;
         to.vault.add(rec);
+        com.yourname.radaraddon.crew.CrewVehicleData.get(player.server).transfer(storageId, toId);
         String shipLabel = rec.displayName == null ? "?" : rec.displayName;
         audit(from, "过户出", shipLabel + " → " + toName, player.getGameProfile().getName());
         audit(to, "过户入", shipLabel + " ← " + player.getGameProfile().getName(),
@@ -1018,6 +1023,7 @@ public final class ShipYardOps {
 
         seller.vault.removeIf(r -> r.storageId.equals(rec.storageId));
         seller.pendingBalance += m.price;
+        com.yourname.radaraddon.crew.CrewVehicleData.get(buyer.server).restore(rec.storageId, newId, buyer.getUUID(), true);
         data.market.remove(m);
         audit(seller, "售出", (deployName == null ? "?" : deployName) + " · +" + m.price,
                 buyer.getGameProfile().getName());
@@ -1331,6 +1337,7 @@ public final class ShipYardOps {
                 StoredShipRecord rec = new StoredShipRecord(UUID.randomUUID(), ownerId, name, bp);
                 vault.vault.add(rec);
                 InsuranceHooks.stored(data, vault, id, rec.storageId);
+                com.yourname.radaraddon.crew.CrewVehicleData.get(server).store(id, rec.storageId);
                 audit(vault, "离线入库", name + "（" + reason + "）", null);
             } else {
                 UnclaimedShipRecord u = new UnclaimedShipRecord(UUID.randomUUID(), bp,

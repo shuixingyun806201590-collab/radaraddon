@@ -290,6 +290,11 @@ public final class PeriscopeFeedCapture {
     private static void ensureFeed(Slot s, Minecraft mc) {
         int wantW = OptClientSettings.feedW(HARD_PIPE);
         int wantH = OptClientSettings.feedH(HARD_PIPE);
+        int crewTier = com.yourname.radaraddon.crew.client.CrewPanel.feedTier(s.peri);
+        if (crewTier >= 0) {
+            wantW = Math.min(wantW, crewTier==0 ? 256 : crewTier==1 ? 384 : 576);
+            wantH = wantW * 9 / 16;
+        }
         FEED_W = wantW;
         FEED_H = wantH;
         if (s.target != null && s.target.width == FEED_W && s.target.height == FEED_H) return;
@@ -361,7 +366,8 @@ public final class PeriscopeFeedCapture {
         if (peri == null) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        PeriscopeViewPose pose = PeriscopePoseHelper.resolve(mc.level, peri);
+        PeriscopeViewPose pose = com.yourname.radaraddon.crew.client.CrewPanel.feedTier(peri)>=0
+                ? com.yourname.radaraddon.crew.client.CrewPanel.view(peri) : PeriscopePoseHelper.resolve(mc.level, peri);
         if (pose == null) return;
 
         event.setYaw(pose.yaw);
@@ -434,6 +440,8 @@ public final class PeriscopeFeedCapture {
         boolean watchingHot = now + 200 < s.wantUntilMs;
         long interval = opLive ? MIRROR_INTERVAL_MS
                 : (watchingHot ? s.captureIntervalMs : Math.max(s.captureIntervalMs, IDLE_INTERVAL_MS));
+        int crewTier = com.yourname.radaraddon.crew.client.CrewPanel.feedTier(s.peri);
+        if (crewTier >= 0) interval = Math.max(crewTier==0 ? 460 : crewTier==1 ? 240 : 125, s.captureIntervalMs-BASE_INTERVAL_MS);
         if (now - s.lastCaptureMs < interval) return;
 
         if (opLive && (mc.player == null || !mc.player.isPassenger()
@@ -460,7 +468,7 @@ public final class PeriscopeFeedCapture {
             s.lastCaptureMs = now;
             s.mirroring = false;
             // 略降频率，减少主画面打扰
-            s.captureIntervalMs = Math.max(s.captureIntervalMs, BASE_INTERVAL_MS + 250);
+            if (crewTier < 0) s.captureIntervalMs = Math.max(s.captureIntervalMs, BASE_INTERVAL_MS + 250);
             return;
         }
 
@@ -561,7 +569,8 @@ public final class PeriscopeFeedCapture {
             NestedLevelProbe.skipped(probeFeed);
             return false;
         }
-        PeriscopeViewPose pose = PeriscopePoseHelper.resolve(mc.level, s.peri);
+        PeriscopeViewPose pose = com.yourname.radaraddon.crew.client.CrewPanel.feedTier(s.peri)>=0
+                ? com.yourname.radaraddon.crew.client.CrewPanel.view(s.peri) : PeriscopePoseHelper.resolve(mc.level, s.peri);
         if (pose == null) {
             NestedLevelProbe.skipped(probeFeed);
             return false;

@@ -12,6 +12,7 @@ public final class EoMouseInput {
         // 对讲机轮盘（11-05 重置）：开着时鼠标只推光标、视角不动
         if (com.yourname.radaraddon.client.RadioWheelOverlay.captureMouse(yaw * 0.15, pitch * 0.15)) return true;
         // CREW-UI1 车组指挥轮盘（对着自己的乘员长按右键）：同上
+        if (com.yourname.radaraddon.crew.client.CrewPanel.capture(yaw * 0.15, pitch * 0.15)) return true;
         if (com.yourname.radaraddon.crew.client.CrewWheel.captureMouse(yaw * 0.15, pitch * 0.15)) return true;
         // LIMB-10 触手轮盘（同一套 commo rose）：座椅上长按右键开着时同上
         if (com.yourname.radaraddon.client.LimbTentacleOverlay.captureMouse(yaw * 0.15, pitch * 0.15)) return true;

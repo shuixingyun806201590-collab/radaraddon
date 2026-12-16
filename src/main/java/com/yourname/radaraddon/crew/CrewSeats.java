@@ -158,6 +158,7 @@ public final class CrewSeats {
     public static void playerUse(ServerLevel level, BlockPos pos, ServerPlayer player) {
         CrewSeatEntity seat = seatEntityAt(level, pos);
         Entity occupant = seat == null || seat.getPassengers().isEmpty() ? null : seat.getPassengers().get(0);
+        if (CrewFleet.useSeat(level, pos, player, occupant)) return;
         if (occupant == null) {
             if (!sit(level, pos, player)) player.displayClientMessage(Component.translatable("crew.radaraddon.seat_taken"), true);
             return;

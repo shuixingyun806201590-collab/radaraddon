@@ -9,6 +9,9 @@ import net.minecraft.server.level.ServerLevel;
  * GroundDriveOverride); a walker or aircraft back end later implements the same three calls. Server thread. Top-level.
  */
 public interface CrewDriveBackend {
+    default boolean scriptController(net.minecraft.world.level.block.entity.BlockEntity be) { return false; }
+    default boolean isDriveUnit(net.minecraft.world.level.block.entity.BlockEntity be) { return false; }
+
     /** The vehicle drives itself (a ground AI core): the crew must not write (one driver per ship). */
     boolean aiCore(ServerLevel level, Object ship);
 

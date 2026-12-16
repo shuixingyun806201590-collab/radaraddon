@@ -1838,16 +1838,16 @@ def stub_consistency():
 
 
 def protocol_contract():
-    """Crew protocol 23: ids 0..27, exact physical optical and flight view, status point last."""
+    """Crew protocol 24: ids 0..29, exact physical optical and flight view, status point last."""
     bad = []
     net = open(os.path.join(PKG, "CrewNetwork.java"), encoding="utf-8").read()
     m = re.search(r'PROTOCOL\s*=\s*"(\d+)"', net)
-    if not m or m.group(1) != "23":
-        bad.append("protocol is " + (m.group(1) if m else "?") + ", want 23")
+    if not m or m.group(1) != "24":
+        bad.append("protocol is " + (m.group(1) if m else "?") + ", want 24")
     if "PROTOCOL::equals, PROTOCOL::equals" not in net:
         bad.append("client / server acceptance is not PROTOCOL::equals")
     ids = [int(x) for x in re.findall(r"registerMessage\((\d+),", net)]
-    if ids != list(range(len(ids))) or len(ids) != 28:
+    if ids != list(range(len(ids))) or len(ids) != 30:
         bad.append("message ids " + str(ids))
     if not re.search(r"registerMessage\(6, CrewDesignatePacket\.class[^;]*PLAY_TO_SERVER", net, re.S):
         bad.append("id 6 is not CrewDesignatePacket C2S")
@@ -1877,7 +1877,7 @@ def protocol_contract():
         bad.append("id 18 is not CrewOpticalEnterPacket S2C")
     if not re.search(r"registerMessage\(19, CrewIrStatePacket\.class[^;]*PLAY_TO_CLIENT", net, re.S):
         bad.append("id 19 is not CrewIrStatePacket S2C")
-    for id, name, direction in [(20,"CrewArmActionPacket","SERVER"),(21,"CrewArmStatePacket","CLIENT"),(22,"CrewWeaponMemberPacket","SERVER"),(23,"CrewWeaponMemberPagePacket","CLIENT"),(24,"CrewFlightPacket","SERVER"),(25,"CrewFlightPagePacket","CLIENT"),(26,"CrewFlightEnterPacket","CLIENT"),(27,"CrewFlightPosePacket","CLIENT")]:
+    for id, name, direction in [(20,"CrewArmActionPacket","SERVER"),(21,"CrewArmStatePacket","CLIENT"),(22,"CrewWeaponMemberPacket","SERVER"),(23,"CrewWeaponMemberPagePacket","CLIENT"),(24,"CrewFlightPacket","SERVER"),(25,"CrewFlightPagePacket","CLIENT"),(26,"CrewFlightEnterPacket","CLIENT"),(27,"CrewFlightPosePacket","CLIENT"),(28,"CrewConsoleAction","SERVER"),(29,"CrewConsoleState","CLIENT")]:
         if not re.search(r"registerMessage\("+str(id)+r", "+name+r"\.class[^;]*PLAY_TO_"+direction, net, re.S):
             bad.append("wrong ARM packet direction: "+name)
     st = open(os.path.join(PKG, "CrewGunStatusPacket.java"), encoding="utf-8").read()
@@ -2013,7 +2013,7 @@ def main():
     print("LAYER crew/ + crew/client/ use track / ground-AI / TAOV types or scope classes beyond the allowed: " + (", ".join(lay) if lay else "none"))
     bad = bad or lay
     proto = protocol_contract()
-    print("PROTOCOL crew 23, ids 6/7/8/9/11/12/14/16 C2S, weapon/radar/GPS/profile/EO 10/13/15/17/18 S2C, status point last: " + ("; ".join(proto) if proto else "ok"))
+    print("PROTOCOL crew 24, console 28 C2S / 29 S2C, ids 6/7/8/9/11/12/14/16 C2S, weapon/radar/GPS/profile/EO 10/13/15/17/18 S2C, status point last: " + ("; ".join(proto) if proto else "ok"))
     bad = bad or proto
     stubs = stub_consistency()
     print("STUBS TAOV stand-ins vs decompiled 0.7.21: " + stubs)

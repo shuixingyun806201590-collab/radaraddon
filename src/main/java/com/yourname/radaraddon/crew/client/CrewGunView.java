@@ -831,7 +831,7 @@ public final class CrewGunView {
     /** CREW-P3S (card 3.0 S2): by hand WASD traverse the gun, they do not drive (P2 reads no keys: the vehicle coasts). */
     @SubscribeEvent
     public static void movement(MovementInputUpdateEvent e) {
-        if (!manual()) return;
+        if (!manual() || CrewPanel.driving()) return;
         Input in = e.getInput();
         in.forwardImpulse = 0;
         in.leftImpulse = 0;
