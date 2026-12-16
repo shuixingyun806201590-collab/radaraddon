@@ -75,7 +75,7 @@ public final class RegionTask {
         if(individual){
             if(!queue.isEmpty()){
                 move(queue.removeFirst(),modes.removeFirst());
-                cohort=id;
+                cohort=goal.fast()?goal.batch():id;
                 return true;
             }
             phase=switch(order){case GATHER->"集结完成";case RETURN->"已撤回";default->"驻留";};

@@ -140,6 +140,9 @@ public final class SoldierBrainGoal extends Goal {
 
     @Override
     public void stop() {
+        SoldierPathBudget.release(s.getId());
+        var q=squadOf();
+        if(q!=null)q.relay.remove(body.member());
         if (grenades != null) grenades.cancel(s.level().getGameTime());
         body.setSoldierPose(SoldierPose.HOLD);
         poseNow = SoldierPose.HOLD;
@@ -162,6 +165,23 @@ public final class SoldierBrainGoal extends Goal {
         SoldierCost.goal(s.level().getGameTime(), System.nanoTime() - t0);
     }
 
+    private boolean waitingPath;
+    private int movementVersion;
+    private long lastMotionReport=-1000;
+    private void interruptMove(SoldierSquad q,long now,int pose){
+        if(q!=null)q.relay.interrupt(body.member(),now);
+        if(s.getMoveControl() instanceof SoldierMoveControl mc && mc.sliding())mc.stopSlide();
+        if(poseNow!=pose){poseHeld=0;poseNow=pose;}else poseHeld++;
+        body.setSoldierPose(pose);
+    }
+    private boolean request(long now,boolean follow){
+        waitingPath=!SoldierPathBudget.request(now,body.squad(),s.getId(),follow);
+        if(waitingPath && s instanceof SoldierMob m)m.motion.note("寻路排队",now,2);
+        return !waitingPath;
+    }
+    private void pathResult(boolean ok,long now){
+        if(s instanceof SoldierMob m)m.motion.result(ok,now);
+    }
     private void run() {
         if (!(s.level() instanceof ServerLevel l) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(l)) return;
         if (brain == null) {
@@ -193,13 +213,36 @@ public final class SoldierBrainGoal extends Goal {
         if (s instanceof SoldierMob m && !SoldierFire.settle(l, m, burstOver())) return;
         throwStep(l, now);   // SOLDIER-4B1: before the sleep check - a due throw is never missed
         double near = body.group().referenceDistance(body, l);
-        if (SoldierPathBudget.asleep(near) || s instanceof FriendlySoldier walker && walker.boarding()) {
-            if (grenades != null) grenades.cancel(now);
-            if(s instanceof FriendlySoldier walker && walker.marching()) march(l,now);
-            else s.getNavigation().stop();
-            body.setSoldierPose(SoldierPose.HOLD);
-            poseNow = SoldierPose.HOLD;   // SOLDIER-4A-S: keep the settle clock in step with what was written
-            poseHeld = 0;
+        SoldierSquad team=squadOf();
+        if(s instanceof SoldierMob actor){
+            int action=actor.motion.update(actor,team,now);
+            if(SoldierMob.DEBUG && now-lastMotionReport>=100 && (actor.motion.active(now) || action>=0)){
+                lastMotionReport=now;
+                RadarAddonMod.LOGGER.info("[Soldier] {}",actor.motion.trace(actor));
+            }
+            if(actor.motion.version()!=movementVersion){
+                movementVersion=actor.motion.version();
+                nextMarch=nextPath=pathRetry=0;lastGo=-1;detour=null;tactic=null;cover=null;
+                failedPath=false;slideMode=false;peekSpot=peekOrigin=null;
+                if(window!=null)leaveWindow(team,now);
+            }
+            if(action>=0){
+                if(grenades!=null)grenades.cancel(now);
+                interruptMove(team,now,action);
+                return;
+            }
+        }
+        boolean remote=SoldierPathBudget.asleep(near);
+        boolean awake=team!=null && (team.relay.group()>=0 || team.inContact(now) || team.skipPick(now)
+            || now-team.mind.stress.lastEvent()<=60);
+        boolean transit=s instanceof FriendlySoldier f && f.marching();
+        if(s.isPassenger() || s instanceof FriendlySoldier walker && walker.boarding() || remote && !awake){
+            if(grenades!=null)grenades.cancel(now);
+            boolean travel=transit || body.hasGoal() && Math.hypot(body.goalX()-s.getX(),body.goalZ()-s.getZ())>2;
+            if(!s.isPassenger() && travel){
+                if(transit || waitingPath || (now+s.getId())%5==0)march(l,now);
+            }else s.getNavigation().stop();
+            interruptMove(team,now,s.getNavigation().isDone()?SoldierPose.HOLD:SoldierPose.WALK);
             return;
         }
         if (s.isInWater() && rng.nextFloat() < 0.8f) s.getJumpControl().jump();
@@ -223,10 +266,10 @@ public final class SoldierBrainGoal extends Goal {
 
         if (SoldierKind.antiArmor(brain.kind)) shell(l, now);
         Vec3 fireAt = aim != null ? aim : shellAt;
-        if(fireAt==null && s instanceof FriendlySoldier walker && walker.inLine()){
+        if(s instanceof FriendlySoldier walker && (walker.passingDoor() ||
+                fireAt==null && (walker.inLine() || walker.indoors()))){
             march(l,now);
-            body.setSoldierPose(SoldierPose.HOLD);
-            poseNow=SoldierPose.HOLD;poseHeld=0;
+            interruptMove(team,now,s.getNavigation().isDone()?SoldierPose.HOLD:SoldierPose.WALK);
             return;
         }
         sense.target = fireAt != null;
@@ -1310,7 +1353,7 @@ public final class SoldierBrainGoal extends Goal {
     private void move(ServerLevel l, long now, double near, double[] aside) {
         int go = brain.go;
         if (detour != null && now < detourUntil && go != SoldierBrain.GO_NONE) {
-            if (lastGo != -2 && SoldierPathBudget.take(now)) { s.getNavigation().moveTo(detour.x, detour.y, detour.z, RUN); lastGo = -2; }
+            if (lastGo != -2 && request(now,false)) { s.getNavigation().moveTo(detour.x, detour.y, detour.z, RUN); lastGo = -2; }
             return;
         }
         if (detour != null && now >= detourUntil) { detour = null; lastGo = -1; }
@@ -1329,6 +1372,7 @@ public final class SoldierBrainGoal extends Goal {
         }
         if (mc != null && mc.sliding()) mc.stopSlide();
         if (go == SoldierBrain.GO_NONE) {
+            if(waitingPath){SoldierPathBudget.release(s.getId());waitingPath=false;}
             if (!s.getNavigation().isDone()) s.getNavigation().stop();
             lastGo = go;
             return;
@@ -1339,7 +1383,7 @@ public final class SoldierBrainGoal extends Goal {
         if (fresh && !s.getNavigation().isDone()) s.getNavigation().stop();
         if (!fresh && now < nextPath && !s.getNavigation().isDone()) return;
         // SOLDIER-4D2a (PL-022: follow first): a player's soldier catching up with its owner takes the tick's follow slot first
-        if (!(body.followPriority() && brain.go == SoldierBrain.GO_GOAL ? SoldierPathBudget.takeFollow(now) : SoldierPathBudget.take(now))) return;
+        if(!request(now,body.followPriority() && brain.go==SoldierBrain.GO_GOAL))return;
         double tx, ty, tz, speed;
         switch (go) {
             case SoldierBrain.GO_ASIDE:
@@ -1409,12 +1453,31 @@ public final class SoldierBrainGoal extends Goal {
             Path exact = s.getNavigation().createPath(BlockPos.containing(tx, ty, tz), 0);
             if (exact != null && s.getNavigation().moveTo(exact, speed)) return;
         }
-        s.getNavigation().moveTo(tx, ty, tz, speed);
+        pathResult(s.getNavigation().moveTo(tx, ty, tz, speed),now);
     }
 
     /** Ground under a point if its chunk is loaded and it is not a roof well above the soldier; else the soldier's own height. */
+    private double marchX=Double.NaN,marchZ;
     private long nextMarch;
     private void march(ServerLevel l,long now) {
+        if(Double.isNaN(marchX) || Math.hypot(marchX-body.goalX(),marchZ-body.goalZ())>.55){
+            nextMarch=0;marchX=body.goalX();marchZ=body.goalZ();s.getNavigation().stop();
+        }
+        openDoor(l);
+        if(s instanceof FriendlySoldier walker && walker.indoors()){
+            if(s.distanceToSqr(body.goalX(),walker.indoorY(),body.goalZ())<.64){
+                s.getNavigation().stop();
+            }else if(now>=nextMarch && request(now,false)){
+                var to=BlockPos.containing(body.goalX(),walker.indoorY(),body.goalZ());
+                if(!l.hasChunkAt(to)){walker.motion.note("等待区块",now,10);nextMarch=now+8;return;}
+                var path=s.getNavigation().createPath(to,0);
+                boolean ok=path!=null && s.getNavigation().moveTo(path,RUN);
+                pathResult(ok && path.canReach(),now);
+                var team=squadOf();
+                nextMarch=now+(ok && team!=null?team.mind.profile.keepTicks:10);
+            }
+            return;
+        }
         if(s.isInWater())s.getJumpControl().jump();
         double dx=body.goalX()-s.getX(),dz=body.goalZ()-s.getZ(),d=Math.hypot(dx,dz);
         if(d<.8){
@@ -1422,13 +1485,17 @@ public final class SoldierBrainGoal extends Goal {
             if(s instanceof FriendlySoldier walker)walker.turnToLine();
             return;
         }
-        if(now<nextMarch || !SoldierPathBudget.take(now))return;
+        if(now<nextMarch || !request(now,false))return;
         nextMarch=now+15;
         double step=Math.min(1,16/d);
         double x=s.getX()+dx*step,z=s.getZ()+dz*step;
+        if(!l.hasChunkAt(BlockPos.containing(x,s.getY(),z))){
+            if(s instanceof SoldierMob m)m.motion.note("等待区块",now,16);
+            s.getNavigation().stop();return;
+        }
         int deck=com.yourname.radaraddon.campaign.CampaignRoadQuery.deckY(l,Mth.floor(x),Mth.floor(z));
         double y=deck==com.yourname.radaraddon.campaign.road.RoadDeck.NONE?groundY(l,x,z):deck;
-        s.getNavigation().moveTo(x,y,z,RUN);
+        pathResult(s.getNavigation().moveTo(x,y,z,RUN),now);
     }
 
     private double groundY(ServerLevel l, double x, double z) {

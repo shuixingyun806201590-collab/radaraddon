@@ -12,6 +12,40 @@ import static com.yourname.radaraddon.client.screen.RadarWorkstationUi.*;
 /** Camera and map-only feedback. A probe never acquires an order or moves a unit. */
 final class RadioMovement {
     private final WorldMapView view;
+    private final Map<String,int[]> tracks=new HashMap<>();
+    void sample(List<CompoundTag> rows){
+        Set<String> seen=new HashSet<>();
+        for(var u:rows){
+            if(u.getInt("type")<4)continue;
+            String key=u.getString("key");seen.add(key);
+            int[] line=tracks.getOrDefault(key,new int[0]);
+            int a=(int)Math.floor(u.getDouble("x")),b=(int)Math.floor(u.getDouble("z"));
+            if(line.length>0){
+                double dist=Math.hypot(line[line.length-2]-a,line[line.length-1]-b);
+                if(dist<2)continue;
+                if(dist>256)line=new int[0];
+            }
+            int[] next=Arrays.copyOfRange(line,Math.max(0,line.length-46),line.length+2);
+            next[next.length-2]=a;next[next.length-1]=b;
+            tracks.put(key,next);
+        }
+        tracks.keySet().retainAll(seen);
+    }
+    void paths(GuiGraphics g,CompoundTag u){
+        if(u.getInt("type")>=4)trail(g,tracks.getOrDefault(u.getString("key"),new int[0]),MIL_PHOS_DIM);
+        if(u.contains("heading")){
+            int[] p=pixel(u.getDouble("x"),u.getDouble("z"));
+            double angle=u.getDouble("heading"),dx=Math.cos(angle),dz=Math.sin(angle);
+            int a=p[0]+(int)(25*dx),b=p[1]+(int)(25*dz);
+            if(inside(p[0],p[1]) && inside(a,b)){
+                RadioCopChrome.line(g,p[0],p[1],a,b,MIL_FRIEND);
+                for(int side:new int[]{-1,1})RadioCopChrome.line(g,a,b,a+(int)(-6*dx+side*4*dz),b+(int)(-6*dz-side*4*dx),MIL_FRIEND);
+            }
+        }
+        if(u.contains("road"))trail(g,u.getIntArray("road"),MIL_AMBER);
+        if(u.contains("drive"))trail(g,u.getIntArray("drive"),MIL_FRIEND);
+        if(u.contains("walk"))trail(g,u.getIntArray("walk"),MIL_FRIEND);
+    }
     private int x,y,w,h,edgeTicks,hover,lastQuery=-100,dx,dz;
     private BlockPos cursor,anchor;
     private String probeKey="",dragKeys="";
@@ -57,7 +91,7 @@ final class RadioMovement {
                 view.panPixels(step*ax,step*ay);
             }
         }else edgeTicks=0;
-        if(!preview || !inside(a,b) || selected.isEmpty() || selected.get(0).getInt("type")!=1){
+        if(!preview || !inside(a,b) || selected.isEmpty() || selected.get(0).getInt("type")>2){
             cursor=null;hover=0;return;
         }
         String key=selected.get(0).getString("key");
@@ -81,12 +115,13 @@ final class RadioMovement {
         int[] last=null;
         for(int i=0;i+1<nodes.length;i+=2){
             int[] at=pixel(nodes[i]+.5,nodes[i+1]+.5);
-            if(last!=null){
+            if(last!=null && Math.max(last[0],at[0])>=x && Math.min(last[0],at[0])<x+w
+                && Math.max(last[1],at[1])>=y && Math.min(last[1],at[1])<y+h-19){
                 double dx=(double)at[0]-last[0],dz=(double)at[1]-last[1];
                 int steps=Math.min(w+h,Math.max(1,(int)Math.hypot(dx,dz)));
                 for(int j=0;j<=steps;j++){
                     int px=(int)(last[0]+dx*j/steps),pz=(int)(last[1]+dz*j/steps);
-                    if(inside(px,pz))g.fill(px,pz,px+2,pz+2,color);
+                    if(inside(px,pz) && (color!=MIL_AMBER || j%7<3))g.fill(px,pz,px+2,pz+2,color);
                 }
             }
             last=at;
@@ -121,7 +156,7 @@ final class RadioMovement {
             boolean road=t.getBoolean("road");
             int col=nodes.length==0 || road?MIL_AMBER:MIL_PHOS;
             trail(g,nodes,col);
-            text(g,f,a,b,number+" 班 · "+(nodes.length==0?"路径未确认":road?"公路规划":"步行预览"),col);
+            text(g,f,a,b,"#"+number+"  "+(nodes.length==0?road?"无合适公路":"路径未确认":road?"公路规划":"步行预览"),col);
         }
     }
 }
