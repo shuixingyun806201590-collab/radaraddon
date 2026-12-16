@@ -85,6 +85,16 @@ final class CloudGroundShadowPlan {
     double angle() { return angle; }
     double offsetX(double x) { return x - frontX; }
     double offsetZ(double z) { return z - frontZ; }
+    // The scheduler advances in 256-block cells; anchor the texture to the nearest
+    // 512-block grid line so all three filter spacings divide an atlas move exactly.
+    // Snap the frozen and published centres separately, in double precision.
+    private static double atlasCentre(double centre) {
+        return Math.floor((centre + CELL) / (2.0 * CELL)) * (2.0 * CELL);
+    }
+    double atlasOriginX() { return atlasCentre(centerX) - cameraX; }
+    double atlasOriginZ() { return atlasCentre(centerZ) - cameraZ; }
+    double atlasOffsetX(double x) { return x - atlasCentre(frontX); }
+    double atlasOffsetZ(double z) { return z - atlasCentre(frontZ); }
     double low() { return Math.min(frontSea - 12.0, 120.0); }
     double high() { return Math.max(frontSea + 100.0, 3340.0); }
     private static double elapsed(long tick, double partial, long before, double beforePartial) {

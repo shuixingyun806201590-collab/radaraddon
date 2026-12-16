@@ -59,6 +59,7 @@ import java.math.*;
 import java.util.*;
 
 public final class CloudMotionProbe {
+    private static final int quality = 1; // standard preset
     private static final int[] PERIODS = {
             96000, 384000, 48000, 20000, 192000, 80000, 8000, 40000, 900, 7200, 24000};
     private static final String[] NAMES = {
@@ -273,6 +274,17 @@ public final class CloudMotionProbe {
         invalid(()->CloudMotion.phaseZ(0,0,0,-1),"negative repeat period");
     }
 
+    private static float[] referenceDrift(long tick,double partial){
+        double low=(Math.floorMod(tick,4800)+partial)/4800.0*(2.0*Math.PI);
+        double high=(Math.floorMod(tick,8400)+partial)/8400.0*(2.0*Math.PI);
+        return new float[]{(float)(104.0*Math.sin(low)),(float)(65.0*Math.cos(low)),
+                (float)(830.0*Math.sin(high)),(float)(645.0*Math.cos(high))};
+    }
+    private static float[] driftDelta(long tick,double partial,long before,double oldPartial){
+        float[] now=referenceDrift(tick,partial),old=referenceDrift(before,oldPartial);
+        for(int i=0;i<now.length;i++) now[i]-=old[i];
+        return now;
+    }
     private static CloudProgram uploaded(long ticks,double partial,Vec3 camera){
         CloudProgram output=new CloudProgram();bindings.clear();
         volumeInputs(output,camera,ticks,partial,63f,0,new Vec3(1,1,1));
@@ -313,6 +325,12 @@ public final class CloudMotionProbe {
             double previousOld=oldTime(previousTicks,(float)previousPartial),old=oldTime(ticks,(float)partial);
             float[] cameraDelta={(float)(camera.x-previousCamera.x),(float)(camera.y-previousCamera.y),(float)(camera.z-previousCamera.z)};
             output.scalar("WindDelta",(float)dt);output.uniforms.put("CameraDelta",cameraDelta);
+            if(output.uniforms.containsKey("LayerDrift")){
+                check(Arrays.equals((float[])output.uniforms.get("LayerDrift"),referenceDrift(ticks,partial)),
+                      "absolute layer drift at actual world age");
+                output.scalar("EyeAltitude",(float)camera.y);
+                output.uniforms.put("ShearDelta",driftDelta(ticks,partial,previousTicks,previousPartial));
+            }
             Map<String,Object> row=new LinkedHashMap<>();
             row.put("ticks",Long.toString(ticks));row.put("partial",partial);
             row.put("camera",new double[]{camera.x,camera.y,camera.z});row.put("deltaSeconds",dt);
@@ -366,6 +384,12 @@ public final class CloudMotionProbe {
                     Arrays.equals(r.bindings.get(5),new int[]{GL_TEXTURE_2D,META[1-writeBefore]}),label+" resolve reads previous ping-pong target");
             near(((Number)r.uniforms.get("WindDelta")).floatValue(),
                     (float)CloudMotion.deltaSeconds(ticks,partial,incomingTicks,incomingPartial),0,label+" actual resolve clock upload");
+            if(m.uniforms.containsKey("LayerDrift")){
+                check(Arrays.equals((float[])r.uniforms.get("ShearDelta"),
+                        driftDelta(ticks,partial,incomingTicks,incomingPartial)),label+" actual resolve shear change");
+                near(((Number)r.uniforms.get("EyeAltitude")).floatValue(),(float)camera.y,0,
+                        label+" actual resolve eye height");
+            }
         }
         check(c.framebuffer==101&&Arrays.equals(c.viewport,new int[]{0,0,128,64}),label+" composite writes main viewport");
         check(Arrays.equals(c.bindings.get(2),new int[]{GL_TEXTURE_2D,COLORS[writeBefore]})&&
@@ -506,6 +530,7 @@ final class StormWeatherVisual {static CloudProgram program(){return null;}stati
 final class RegionalPrecipitationRenderer {static boolean enabled;static boolean active(){return enabled;}static CloudProgram drawProgram(){return null;}static void draw(MatrixFixture v,MatrixFixture iv,Vec3 c,long t,double p,int w,int h){}}
 final class CloudWeatherUniforms {static void bind(CloudProgram s,Vec3 c,long t,double p){}static float historyRetain(long t,double p){return 1;}}
 final class CloudPrefixVolume {static CloudProgram prepare(int w,int h){return null;}static void dispatch(MatrixFixture inverse,int scene){}}
+final class CloudTerrain {static void bind(CloudProgram s,Vec3 c,long t,double p,float sea){}}
 final class CloudGroundShadow {static void bind(CloudProgram s,Vec3 c,long t,double p){}static void bindTexture(CloudProgram s){}}
 class CloudProgram {
     final Map<String,Object> uniforms=new LinkedHashMap<>();Object matrix;final String name;
@@ -514,6 +539,7 @@ class CloudProgram {
     void scalar(String name,float value){uniforms.put(name,value);}
     void integer(String name,int value){uniforms.put(name,value);}
     void pair(String name,float x,float z){uniforms.put(name,new float[]{x,z});}
+    void quartet(String name,float x,float y,float z,float w){uniforms.put(name,new float[]{x,y,z,w});}
     void vector(String name,float x,float y,float z){uniforms.put(name,new float[]{x,y,z});}
     void matrix(String name,Object value){matrix=value;}
 }
@@ -590,6 +616,9 @@ def execute(root=ROOT):
     weather_dir = Path("src/main/java/com/yourname/radaraddon/weather")
     weather_sources = {weather_dir / name: (root / weather_dir / name).read_bytes()
                        for name in ("RegionalWeatherField.java", "WeatherMotion.java", "WeatherNoise.java", "WeatherSample.java")}
+    if "CloudShear." in renderer_text:
+        shear = Path(MOTION).with_name("CloudShear.java")
+        weather_sources[shear] = (root / shear).read_bytes()
     with tempfile.TemporaryDirectory(prefix="cloud-motion-probe-") as temporary:
         temporary = Path(temporary)
         sources = temporary / PACKAGE

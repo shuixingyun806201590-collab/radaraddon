@@ -34,7 +34,7 @@ final class CloudGroundShadow {
             glBindFramebuffer(GL_FRAMEBUFFER, TARGETS[1 - front]);
             glViewport(0, layer * CloudGroundShadowPlan.SIZE, CloudGroundShadowPlan.SIZE, CloudGroundShadowPlan.SIZE);
             program.use();
-            program.pair("ShadowOrigin", (float)PLAN.originX(), (float)PLAN.originZ());
+            program.pair("ShadowOrigin", (float)PLAN.atlasOriginX(), (float)PLAN.atlasOriginZ());
             program.scalar("ShadowExtent", (float)CloudGroundShadowPlan.HALF_EXTENT);
             program.pair("ShadowLayout", CloudGroundShadowPlan.SIZE, CloudGroundShadowPlan.LAYERS);
             program.integer("ShadowLayer", layer);
@@ -76,8 +76,8 @@ final class CloudGroundShadow {
         shader.integer("GroundShadowReady", available ? 1 : 0);
         shader.pair("GroundShadowLayout", CloudGroundShadowPlan.SIZE, CloudGroundShadowPlan.LAYERS);
         shader.pair("GroundShadowHeights", (float)PLAN.low(), (float)PLAN.high());
-        shader.quartet("GroundShadowBounds", available ? (float)PLAN.offsetX(camera.x) : 0.0f,
-                available ? (float)PLAN.offsetZ(camera.z) : 0.0f, (float)CloudGroundShadowPlan.HALF_EXTENT,
+        shader.quartet("GroundShadowBounds", available ? (float)PLAN.atlasOffsetX(camera.x) : 0.0f,
+                available ? (float)PLAN.atlasOffsetZ(camera.z) : 0.0f, (float)CloudGroundShadowPlan.HALF_EXTENT,
                 (float)PLAN.fade(tick, partial));
         bindTexture(shader);
     }

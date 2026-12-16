@@ -60,6 +60,7 @@ public final class RegionalPrecipitationRenderer {
   try{
   program.integer("Surface",2);program.intPair("GridOrigin",CACHE.originX(),CACHE.originZ());
   program.pair("GridRelative",(float)(CACHE.originX()*4.-camera.x),(float)(CACHE.originZ()*4.-camera.z));
+  program.pair("RainSlant",CloudShear.rainX(time,partial),CloudShear.rainZ(time,partial));
   program.scalar("CameraHeight",(float)camera.y);program.pair("FallPhase",PrecipitationLayout.fallPhase(time,partial,false),PrecipitationLayout.fallPhase(time,partial,true));
   program.intPair("FallCycle",PrecipitationLayout.fallCycle(time,partial,false),PrecipitationLayout.fallCycle(time,partial,true));
   program.scalar("ImpactTime",(float)(Math.floorMod(time,4096)+partial));

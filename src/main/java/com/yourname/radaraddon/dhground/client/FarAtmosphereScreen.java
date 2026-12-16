@@ -23,8 +23,15 @@ public final class FarAtmosphereScreen extends Screen {
     private static Component cloudLabel() {
         return Component.literal("动态云层：" + (DhGroundConfig.cloudsEnabled() ? "开启" : "关闭"));
     }
+    private static Component qualityLabel() {
+        return Component.literal("云层画质：" + switch (DhGroundConfig.cloudQuality()) {
+            case 0 -> "流畅";
+            case 2 -> "精细";
+            default -> "均衡";
+        });
+    }
     @Override protected void init() {
-        int x = width / 2 - 110, y = height / 2 - 36;
+        int x = width / 2 - 110, y = height / 2 - 49;
         addRenderableWidget(Button.builder(terrainLabel(), b -> {
             String next = switch (DhGroundConfig.terrainMode()) {
                 case "native" -> "legacy";
@@ -38,12 +45,16 @@ public final class FarAtmosphereScreen extends Screen {
             DhGroundConfig.setClouds(!DhGroundConfig.cloudsEnabled());
             b.setMessage(cloudLabel());
         }).bounds(x, y + 26, 220, 20).build());
+        addRenderableWidget(Button.builder(qualityLabel(), b -> {
+            DhGroundConfig.cycleCloudQuality();
+            b.setMessage(qualityLabel());
+        }).bounds(x, y + 52, 220, 20).build());
         addRenderableWidget(Button.builder(Component.literal("完成"), b -> onClose())
-                .bounds(x, y + 78, 220, 20).build());
+                .bounds(x, y + 101, 220, 20).build());
     }
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         renderBackground(g);
-        g.drawCenteredString(font, title, width / 2, height / 2 - 68, 0xffffff);
+        g.drawCenteredString(font, title, width / 2, height / 2 - 75, 0xffffff);
         String hint = switch (DhGroundConfig.terrainMode()) {
             case "legacy" -> "旧版网格与其天空效果；切入后重进世界刷新 DH 覆盖";
             case "off" -> "停用扩展地形与据点预备；DH 保持原设置";
@@ -51,7 +62,9 @@ public final class FarAtmosphereScreen extends Screen {
                     ? "DH 绘制远景，扩展预备城市与据点；云层单独控制"
                     : "未安装 DH：扩展停用，保留原版与独立云层开关";
         };
-        g.drawCenteredString(font, hint, width / 2, height / 2 + 20, 0xb8c5d1);
+        if (com.yourname.radaraddon.client.ShaderPipelineCompat.packInUse())
+            hint = "外部光影正在绘制天空，关闭光影包后使用独立云层";
+        g.drawCenteredString(font, hint, width / 2, height / 2 + 33, 0xb8c5d1);
         super.render(g, mouseX, mouseY, partial);
     }
     @Override public void onClose() { if (minecraft != null) minecraft.setScreen(parent); }

@@ -26,7 +26,7 @@ def main():
     fixtures=suite.previous.fixtures(args.output/'fixtures',False)
     fixtures=[p for p in fixtures if p.name!='StormCloudFootprint.java']
     sources=[];identities=[]
-    for name in suite.previous.PRODUCTION+[suite.NEW_HELPER,'dhground/client/cloud/StormCloudFootprint.java']:
+    for name in suite.previous.PRODUCTION+[suite.NEW_HELPER,'dhground/client/cloud/CloudShear.java','dhground/client/cloud/StormCloudFootprint.java']:
         p=ROOT/'src/main/java/com/yourname/radaraddon'/name
         sources.append(p);identities.append(dict(path=str(p.relative_to(ROOT)),**suite.identity(p)))
     sources += [suite.PREVIOUS/'reference'/name for name in ('PlaySoundEvent.java','SoundEvent.java')]

@@ -2639,6 +2639,11 @@ public final class DhGroundMesh {
 		return HAVE.get(k);
 	}
 
+	/** Render thread only. Borrow immutable data already in this world's mesh; no request or disk lookup. */
+	public static DhGroundTile cloudTile(ClientLevel expected, long key) {
+		return expected != null && expected == level && !groundless ? had(key) : null;
+	}
+
 	/** Tile `was` replaced by `now` in HAVE if it is still the one had. */
 	static boolean replaceHad(long k, DhGroundTile was, DhGroundTile now) {
 		return HAVE.replace(k, was, now);

@@ -12,6 +12,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools/ai/farmesh_cloud_regression"))
+sys.path.insert(0, str(ROOT / "tools/ai/cloud60"))
+from FormsWind import layer_drift
 from gl_harness import GL, read_shader
 from storm_footprint_probe import volume_texture
 
@@ -23,6 +25,7 @@ def run(args):
     base = args.root / "src/main/java/com/yourname/radaraddon"
     production = [base / "weather" / (name + ".java") for name in
                   ("RegionalWeatherField", "WeatherMotion", "WeatherNoise", "WeatherSample")]
+    production.append(base / "dhground/client/cloud/CloudShear.java")
     production.append(base / "dhground/client/cloud/StormCloudFootprint.java")
     command = [str(args.javac), "--release", "17", "-encoding", "UTF-8", "-d", str(classes),
                *map(str, production), str(Path(__file__).with_name("FootprintProbe.java"))]
@@ -34,7 +37,7 @@ def run(args):
                              str(args.shape), str(args.output)], capture_output=True, text=True)
     (args.output / "run.txt").write_text(result.stdout + result.stderr)
     assert result.returncode == 0, result.stdout + result.stderr
-    columns = np.genfromtxt(args.output / "columns.csv", delimiter=",", names=True)
+    columns = np.genfromtxt(args.output / "columns.csv", delimiter=",", names=True, dtype=None, encoding="utf-8")
     expected = np.genfromtxt(args.output / "java-density.csv", delimiter=",", names=True)
     shape_bytes = args.shape.read_bytes()
     noise_bytes = args.noise.read_bytes()
@@ -49,9 +52,8 @@ uniform float TestBase;
 void main(){
     float y=TestBase+floor(gl_FragCoord.x)*(2800.0/96.0);
     vec3 p=vec3(0.0,y,0.0);vec2 extra;vec4 w=weatherAt(p,extra);
-    // Suppress only unrelated layers at the caller, keeping the real storm body and anvil.
-    w.xy=vec2(0.0);
-    result=vec4(density(p,w,extra.x,true),w.z,120.0+extra.x*220.0,1.0);
+    // A rain deck can exist without thunder. Sample the real sheared storm in isolation.
+    result=vec4(stormForm(p,w.z,extra.x,true),w.z,120.0+extra.x*220.0,1.0);
 }
 """
     program = gl.program(read_shader(folder / "cumulus.vert"), fragment, "actual storm-only column")
@@ -61,6 +63,7 @@ void main(){
                   "WeatherPhase":[row["weatherX"],row["weatherZ"]],"StormWeatherPhase":[row["stormX"],row["stormZ"]],
                   "StormPatchLargePhase":[row["patchLX"],row["patchLZ"]],"StormPatchSmallPhase":[row["patchSX"],row["patchSZ"]],
                   "StormBodyPhase":[row["bodyX"],row["bodyZ"]],"StormDetailPhase":[row["detailX"],row["detailZ"]]}
+        uniforms["LayerDrift"] = layer_drift(row["tick"])
         actual=gl.draw(program,97,1,textures,uniforms)[0]
         java=expected[expected["index"]==row["index"]]
         error=float(np.maximum(java["density"]-actual[:,0],actual[:,0]-java["upper"]).max());violations.append(error)
@@ -78,7 +81,7 @@ void main(){
             "density_bound_tolerance":.0002,"false_occupied_columns":false_occupied,"conservative_silent_columns":false_clear,
             "gpu_occupied_columns":gpu_occupied,"near_threshold_columns":near_boundary,"cases":cases,
             "java":json.loads((args.output/"java-results.json").read_text()),
-            "production_sha256":{str(p.relative_to(args.root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in production+[folder/"volume.glsl"]},
+            "production_sha256":{str(p.relative_to(args.root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in production+[folder/"volume.glsl",folder/"cloud_forms.glsl",folder/"cloud_wind.glsl"]},
             "shape_sha256":hashlib.sha256(shape_bytes).hexdigest(),"noise_sha256":hashlib.sha256(noise_bytes).hexdigest(),
             "scope":"Actual Java/production GLSL and frozen real texture; CPU finite vertical scan may conservatively miss thin cloud edges. No Minecraft, audio hardware or FPS claim."}
     report["passed"] = max(violations)<report["density_bound_tolerance"] and false_occupied==0 and 0<gpu_occupied<len(columns)

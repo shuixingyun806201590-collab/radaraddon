@@ -5,6 +5,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex / 海猴 [云层 P0–P3](docs/ai/tasks/2026-12-17-cloud60.md) integrate-cloud60-20261217，city54 树，独立云、天气与预览。已预览，专项通过。待合现装 3af5c05c37f9 与清单。coord15 排队组包，避免并行覆盖。
 - 海猴 Codex [V55](docs/ai/tasks/2026-12-16-atlas55.md) [V56](docs/ai/tasks/2026-12-16-wonders56.md) → [中世纪奇观](docs/ai/tasks/2026-12-16-wonders58.md) [岩门B](docs/ai/tasks/2026-12-17-erosion59.md) integrate-city54-20261216，用户已选 B，WonderErosion 及地貌说明。海猴本会话负责本轮合线，保留已装 99d0e349c47e、b510ff055735，覆盖前复核。
 - Codex [电台 GPS 双底图](docs/ai/tasks/2026-12-16-radio-gps.md) integrate-coordination-20261215，战术电台、worldmap 指挥层、仅客户端底图。
 - Codex [步兵班组 AI 二代](docs/ai/tasks/2026-12-16-squad-mind.md) integrate-coordination-20261215@826e9f1a5009，含 3c11d87c4d73，radionet 16，本机未推未通知，已登记 30/30。海猴候选 46CE69A3，退出后守护切换，核对任务卡状态，实机待验。

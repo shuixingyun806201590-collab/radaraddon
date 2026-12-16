@@ -7,7 +7,7 @@ import com.yourname.radaraddon.weather.WeatherSample;
 
 /**
  * Main-client-thread sound gate using the renderer's actual immutable shape volume.
- * Only the storm body and anvil from volume.glsl count: a broad weather front alone
+ * Only the storm plume and anvil from cloud_forms.glsl count: a broad weather front alone
  * is not a cloud overhead. No chunk reads, extra resource reads or GPU readbacks.
  */
 public final class StormCloudFootprint {
@@ -22,7 +22,9 @@ public final class StormCloudFootprint {
     private static byte[] shape;
     private static boolean cached, cachedResult;
     private static long cachedTick, cachedX, cachedY, cachedZ;
-    private static double storm, base, patch, bodyX, bodyZ, detailX, detailZ;
+    private static long columnTick;
+    private static double storm, base, bodyX, bodyZ, detailX, detailZ;
+    private static double coverLow, coverHigh, growthLow, growthHigh;
     private static double sampledBody, sampledCells, maximumDensity;
 
     private StormCloudFootprint() {}
@@ -82,61 +84,70 @@ public final class StormCloudFootprint {
         RegionalWeatherField.sample(tick, 0.0, x, z, WEATHER);
         storm = WEATHER.storm;
         double evolution = (float)(.17f + WeatherMotion.evolution(tick, 0.0));
-        base = 120.0 + 220.0 * WeatherNoise.channel(
-                WeatherMotion.phaseX(tick, 0.0, x, RegionalWeatherField.STORM_PERIOD),
-                WeatherMotion.phaseZ(tick, 0.0, z, RegionalWeatherField.STORM_PERIOD), evolution, 2);
+        columnTick = tick;
+        double sx = WeatherMotion.phaseX(tick, 0.0, x, RegionalWeatherField.STORM_PERIOD);
+        double sz = WeatherMotion.phaseZ(tick, 0.0, z, RegionalWeatherField.STORM_PERIOD);
+        base = 120.0 + 220.0 * WeatherNoise.channel(sx, sz, evolution, 2);
+        double front = WeatherNoise.channel(sx, sz, evolution, 0);
+        double start = RegionalWeatherField.STORM_FORMATION_START;
+        double full = RegionalWeatherField.STORM_FORMATION_FULL;
+        // Allow six thousandths for quantized trilinear interpolation of WeatherNoise.
+        coverLow = smooth(start, full, front - .006);
+        coverHigh = smooth(start, full, front + .006);
         int scale = RegionalWeatherField.STORM_HORIZONTAL_SCALE;
-        patch = .7 * WeatherNoise.channel(WeatherMotion.phaseX(tick, 0.0, x, 48000 * scale),
+        double patch = .7 * WeatherNoise.channel(WeatherMotion.phaseX(tick, 0.0, x, 48000 * scale),
                 WeatherMotion.phaseZ(tick, 0.0, z, 48000 * scale), .41f, 0)
                 + .3 * WeatherNoise.channel(WeatherMotion.phaseX(tick, 0.0, x, 20000 * scale),
                 WeatherMotion.phaseZ(tick, 0.0, z, 20000 * scale), .61f, 1);
+        growthLow = smooth(.22, .78, patch - .006);
+        growthHigh = smooth(.22, .78, patch + .006);
         bodyX = WeatherMotion.phaseX(tick, 0.0, x, 10000 * scale);
         bodyZ = WeatherMotion.phaseZ(tick, 0.0, z, 10000 * scale);
         detailX = WeatherMotion.phaseX(tick, 0.0, x, 1800 * scale);
         detailZ = WeatherMotion.phaseZ(tick, 0.0, z, 1800 * scale);
     }
 
-    /** Lower/upper storm-only density bounds for the authored full-detail volume.glsl shape. */
+    // CPU witness of cloud_forms.glsl stormThreshold. Growth and cover always
+    // lower the threshold. Both endpoints of the lid advance with growth.
+    private static double threshold(double h, double cover, double growth) {
+        double foot = .19 * (1.0 - smooth(0.0, .15, h));
+        double waist = .028 * smooth(.16, .53, h);
+        double fan = smooth(.56, .82, h);
+        double maturity = smooth(.42, .96, cover);
+        double lid = smooth(.56 + .23 * growth, .91 + .09 * growth, h);
+        return .850 + .145 * (1.0 - cover) + .061 * (.5 - growth)
+                + foot + waist + .245 * lid - .077 * maturity * fan;
+    }
+
+    /** Bounds of the full-detail, sheared storm in cloud_forms.glsl. */
     private static double density(double y) {
-        double lo = 0.0, hi = 0.0, h = (y - base) / 2800.0;
-        if (storm > .001 && h > 0.0 && h < 1.0) {
-            double envelope = smooth(0.0, .10, h) * (1.0 - smooth(.72, 1.0, h));
-            double coverage = storm * (.15 + .17 * smooth(.25, .75, patch));
-            coverage = Math.pow(coverage, 1.0 - .35 * smooth(.65, .88, h));
-            double coverLo = Math.max(0.0, coverage - .0001), coverHi = Math.min(1.0, coverage + .0001);
-            if (envelope + .00001 > 1.0 - coverHi) {
-                sampleShape((float)(bodyX + h * 140.0 / 10000.0), (float)(y / 8000.0),
-                        (float)(bodyZ + h * 45.0 / 10000.0));
-                lo = Math.max(0.0, (normalizedShape(false) * Math.max(0.0, envelope - .00001)
-                        - 1.0 + coverLo) / Math.max(coverLo, .001));
-                hi = Math.max(0.0, (normalizedShape(true) * Math.min(1.0, envelope + .00001)
-                        - 1.0 + coverHi) / Math.max(coverHi, .001));
-                if (hi > 0.0) {
-                    sampleShape((float)(detailX + h * 140.0 / 1800.0), (float)(y / 1800.0),
-                            (float)(detailZ + h * 45.0 / 1800.0));
-                    double blend = smooth(.02, .18, h);
-                    double first = (bounded(sampledCells - FILTER_ERROR)
-                            * (1.0 - 2.0 * blend) + blend) * .45;
-                    double second = (bounded(sampledCells + FILTER_ERROR)
-                            * (1.0 - 2.0 * blend) + blend) * .45;
-                    double erosionLo = Math.min(first, second), erosionHi = Math.max(first, second);
-                    lo = Math.max(0.0, (lo - erosionHi) / (1.0 - erosionHi));
-                    hi = Math.max(0.0, (hi - erosionLo) / (1.0 - erosionLo));
-                }
-                lo *= 3.0; hi *= 3.0;
-            }
-        }
-        double ah = (y - 2250.0) / 650.0;
-        if (storm > .15 && ah > 0.0 && ah < 1.0) {
-            sampleShape((float)bodyX, (float)(y / 9000.0), (float)bodyZ);
-            double envelope = smooth(0.0, .18, ah) * (1.0 - smooth(.55, 1.0, ah));
-            lo = Math.max(lo, Math.max(0.0, storm - .0001) * smooth(.84, .96, normalizedShape(false))
-                    * Math.max(0.0, envelope - .00001) * .65);
-            hi = Math.max(hi, Math.min(1.0, storm + .0001) * smooth(.84, .96, normalizedShape(true))
-                    * Math.min(1.0, envelope + .00001) * .65);
-        }
-        maximumDensity = bounded(hi);
-        return bounded(lo);
+        maximumDensity = 0.0;
+        double h = (y - base) / 2800.0;
+        if (storm <= .001 || h <= 0.0 || h >= 1.0) return 0.0;
+
+        // 32^3 noise interpolants can differ between graphics drivers. Bound
+        // their effect on the base by the maximum vertical derivative of the
+        // profile. Offsets depend on absolute Y, never the noisy base.
+        double lowEdge = threshold(h, coverHigh, growthHigh) - .0015;
+        if (lowEdge >= 1.0) return 0.0;
+        double highEdge = threshold(h, coverLow, growthLow) + .0015;
+        double tilt = (y - 230.0) / 2800.0;
+        double fan = smooth(.56, .86, tilt);
+        double x = CloudShear.offsetX(columnTick, 0.0, y) + 175.0 * tilt + 294.0 * fan;
+        double z = CloudShear.offsetZ(columnTick, 0.0, y) + 61.0 * tilt + 92.0 * fan;
+        sampleShape((float)((bodyX + x / 40000.0) * 4.0), (float)(y / 21500.0),
+                (float)((bodyZ + z / 40000.0) * 4.0));
+        double lo = normalizedShape(false) - highEdge;
+        double hi = normalizedShape(true) - lowEdge;
+        if (hi <= 0.0) return 0.0;
+        sampleShape((float)((detailX + x / 7200.0) * 3.0), (float)(y / 2150.0),
+                (float)((detailZ + z / 7200.0) * 3.0));
+        // An offset spectator camera may sample the blended detail or the far
+        // proxy instead. Require a valid witness throughout that whole interval.
+        lo -= (1.0 - Math.min(.70, bounded(sampledCells - FILTER_ERROR))) * .087;
+        hi -= (1.0 - Math.max(.70, bounded(sampledCells + FILTER_ERROR))) * .087;
+        maximumDensity = bounded(hi * 9.0) * smooth(.001, .16, coverHigh);
+        return bounded(lo * 9.0) * smooth(.001, .16, coverLow);
     }
 
     private static double normalizedShape(boolean upper) {
