@@ -39,10 +39,10 @@ final class WonderMassifs {
         "谷地中央耸立一簇细长石笋，岩柱顶端是侵蚀后留下的坚硬石帽。",
         "一条红色坡道从外缘盘旋向下，尽头藏着一处低洼的岩盆。",
         "两列倾斜山脊在高处交汇，灰白岩梁下的拱洞直通山后的幽谷。",
-        "大小两道红色石拱共用中央岩柱，远看像两轮并排的弯月。",
+        "两道错开的红砂岩裂口共用一道岩脊，大洞高悬，小洞向山后收窄。",
         "两面相对的峭壁间横着一条细长石脊，桥面随着岩层起伏。",
         "岩脊深处留着一扇透光的天然石窗，低处的石阶向两侧山脚散开。",
-        "连续三座石拱撑起一整条长岭，拱下各有一条通往山后的路。",
+        "山脊随岩层起伏，三处缺口在不同高度透出天光。",
         "红色岩山向侧面探出一条弯曲的长鼻，鼻尖一直落到谷底。",
         "三根尖峰托着两道高而窄的石拱，阳光从弦缝般的深谷穿过。",
         "两道天然石梁斜向交会，中央的岩墩把桥下分成几条通道。"
@@ -60,7 +60,7 @@ final class WonderMassifs {
             case 0 -> ice(id,x,z,detail,col);
             case 1 -> basalt(id,x,z,detail,col);
             case 2 -> desert(id,x,z,detail,col);
-            case 3 -> bridge(id,x,z,detail,col);
+            case 3 -> WonderErosion.shape(id,x,z,noise,fine,col);
             default -> throw new IllegalArgumentException("Massif "+id);
         };
         if(h<=0)return 0;
@@ -81,7 +81,6 @@ final class WonderMassifs {
         return 1-fade(shoulder,1,len(x/a,z/b));
     }
     private static double ridge(double d,double width) {return max(0,1-abs(d)/width);}
-    private static double bow(double d) {return sqrt(max(0,1-d*d));}
     // Broken spurs radiate from a summit. The height vanishes before the
     // bounding ellipse so independent spurs can be combined without a rim.
     private static double spur(double x,double z,double width,double depth,double tilt){
@@ -343,123 +342,5 @@ final class WonderMassifs {
             }
         }
         return h+.069*spur(x,z,.97,.88,.12);
-    }
-
-    /**
-     * Arch profile in the local longitudinal section. The underside is independent
-     * of the span's thickness in z, so its mouth stays open at both ends.
-     * Nearby piers always have material down to the original terrain.
-     */
-    private static double bridge(int id,double x,double z,double d,WonderColumn col) {
-        double h, low=0, high=0;
-        // Gentle warping keeps the span continuous and lets the contours of
-        // the pier and its opening follow the same folds.
-        x+=.023*sin(7*z+.42*id)+.009*sin(17*z+.4);
-        z+=.022*sin(9*x+.7*id)+.008*cos(19*x);
-        switch(id) {
-            case 24 -> {
-                // An inclined limestone spine. The lower flanks reach into the
-                // valley, but stop short of the through-route along local Z.
-                double u=x-.044+.117*z+.021*sin(8*z);
-                double v=z-.37*x*x+.12*x-.023*sin(11*x);
-                double w=.251-.16*d+.013*sin(19*v);
-                double drape=.017*sin(22*x+2*z)+.014*sin(37*x+4*v);
-                double left=spur(u+.394,z+.04,.28,.454,.33);
-                double right=spur(u-.361,z-.04,.264,.396,-.23);
-                double spurL=spur(x+.63,z-.138,.31,.53,.31);
-                double spurR=spur(x-.649,z+.13,.25,.491,-.17);
-                h=max(max(1.08*left,.984*right),max(.744*spurL,.82*spurR));
-                double shoulder=max(ridge(u+.408,.26),ridge(u-.375,.236));
-                double thick=.105+.122*abs(u)+.023*sin(18*u)+.168*d+.009*sin(51*u);
-                // Fluted secondary crests break the straight skyline of the old span.
-                double crest=.046*sin(17*x+3*v)+.027*cos(39*x)+.023*sin(61*x-3*v);
-                double apron=.77*pow(shoulder,.52)*(1-fade(.106,.444,abs(v)));
-                h=max(h,apron)*fade(.159,.279,abs(u));
-                if(abs(u)<.52 && abs(v)<thick){
-                    double cap=.76-.092*u+drape+.173*shoulder+crest;
-                    cap+=.075*fade(.16,.33,abs(u))*cos(7*v);
-                    h=max(h,cap-.088*sq(v/thick));
-                    double bore=sqrt(max(0,1-pow(abs(u/w),1.45)));
-                    high=(.513+.18*d)*bore+.068*fade(0,.39,bore);
-                }
-            }
-            case 25 -> {
-                double v=z-.07*sin(5*x);
-                double u=x<.073 ? (x+.246)/.294 : (x-.346)/.213;
-                double l=bow(u);
-                h=max(.67*spur(x+.6,v,.364,.423,.14),.78*spur(x-.652,v,.311,.428,-.12));
-                h=max(h,.72*spur(x-.092,v,.181,.391,.09));
-                if(abs(x)<.71 && abs(v)<.129+.035*cos(14*x)) {
-                    h=max(h,.47+.37*l-.17*x-.46*abs(v)+.046*sin(23*x));
-                }
-                high=(x<.073?.608:.485)*l;
-            }
-            case 26 -> {
-                double v=z-.16*sin(x*4.37);
-                h=max(mesa(x+.552,z+.136,.427,.662),.844*mesa(x-.544,z-.11,.523,.52));
-                h=max(h,.68*spur(x+.50,z-.27,.34,.54,-.3));
-                if(abs(x)<.57&&abs(v)<.076+.026*cos(15*x)){
-                    double beam=.698-.097*x-.024*cos(12*x);
-                    h=max(h,beam+.07-.19*abs(v));
-                    high=(beam-.083)*(1-fade(.257,.444,abs(x)));
-                }
-            }
-            case 27 -> {
-                double u=x+.025*sin(z*8);
-                double q=bow((u+.35*d)/.292);
-                h=max(.83*spur(u+.45,z,.416,.523,.20),.67*spur(u-.462,z,.424,.516,-.14));
-                if(abs(u)<.591&&abs(z)<.184+.058*cos(10*u)){
-                    h=max(h,.84+.19*cos(4*u)-.42*abs(z));
-                    low=.436-.316*q+.038*sin(12*x);
-                    high=.436+.335*q+.038*sin(12*x);
-                }
-            }
-            case 28 -> {
-                double v=z+.091*cos(6*x);
-                double u=(x<-.263?x+.506:x>.263?x-.506:x);
-                double window=bow(u/(abs(x)<.263?.19:.15));
-                h=.83*spur(abs(x)-.738,v,.281,.346,.18);
-                h=max(h,.685*spur(abs(x)-.246,v,.206,.343,-.14));
-                if(abs(x)<.813&&abs(v)<.129+.032*sin(17*x)){
-                    h=max(h,.87+.119*cos(4*x)-.63*abs(v));
-                    high=(abs(x)<.263?.67:.45)*window;
-                }
-            }
-            case 29 -> {
-                double v=z-.109*sin(5*x);
-                double q=(x-.244)/.292;
-                h=max(mesa(x+.335,z,.649,.725),.49*spur(x-.595,v,.261,.356,.17))*fade(.128,.234,abs(x-.244));
-                if(x>-.416&&x<.686&&abs(v)<.155-.084*x+.061*cos(9*x)){
-                    h=max(h,.795-.408*x+.069*cos(11*x)-.7*abs(v));
-                    high=.438*bow(q);
-                }
-            }
-            case 30 -> {
-                double v=z+.04*sin(x*10);
-                double u=(abs(x)-.245)/.169;
-                h=max(1.058*spur(x,v,.22,.439,-.05),(.96-.15*x)*spur(abs(x)-.498,v,.325,.41,.15))*fade(.085,.175,abs(abs(x)-.245));
-                if(abs(x)<.545&&abs(v)<.106+.026*sin(x*15)){
-                    h=max(h,.842+.083*cos(x*10)-abs(v)*.363);
-                    high=.643*sqrt(bow(u));
-                }
-            }
-            default -> {
-                // Two crossed spans share the central plug. One arch per column.
-                double v=min(abs(z-.57*x),abs(z+.64*x));
-                double u=(abs(x)-.325)/.228;
-                double wing=len(abs(x)-.581,abs(z)-.354);
-                h=max(mesa(x,z,.349,.403),(.82-.34*z)*mesa(wing,0,.318,.3))*fade(.095,.184,abs(abs(x)-.325));
-                if(abs(x)<.66&&v<.116+.028*sin(18*x)) {
-                    h=max(h,.75+.056*cos(9*x)-.15*z-.18*v);
-                    high=.518*bow(u);
-                }
-            }
-        }
-        double flute=(.047*sin(24*x+8*z)+.025*sin(41*x+3*z))*(id==24?.53:1);
-        // Protect the roof after adding the surface folds, so a deep groove
-        // cannot slice the span down to a single isolated voxel.
-        h=min(1.10,h*(1+d)+flute*fade(.15,.65,h));
-        if(high>low&&h>low+.089)col.gap(low,min(h-.083,high));
-        return h;
     }
 }

@@ -117,9 +117,12 @@ final class WonderColumn {
         vein=WonderSite.noise(seed^0xbeefL,x*.049,z*.049)+.43*WonderSite.noise(seed^125,x*.146,z*.146);
         shift=(int)floor(9*n+3.1*fine+7*v+3.7*sin(11*u+3*v)+2.4*vein);
         if(r2>=1)return;
-        double amount=id==34?0:family==5?.003:family==7?.001:family==3||family==6||id==37?.010:.033;
-        u+=amount*(n+.29*fine);
-        v+=amount*(WonderSite.noise(seed^1597,dx*5,dz*5)+.21*fine);
+        // The rock arches already warp their ridge and both mouths together.
+        double amount=id==34||id==53||id==55||family==3?0:family==5?.003:family==7?.001:family==6||id==37?.010:.033;
+        if(amount!=0){
+            u+=amount*(n+.29*fine);
+            v+=amount*(WonderSite.noise(seed^1597,dx*5,dz*5)+.21*fine);
+        }
         double h=id<32 ? WonderMassifs.shape(id,u,v,n,fine,this) : WonderWilds.shape(id,u,v,n,fine,this);
         if(!(h>.004))return;
         // The foothills dissolve unevenly into the unmodified landscape.
@@ -145,7 +148,9 @@ final class WonderColumn {
         top=min(CEILING,(int)round(61+(datum-61+h*amplitude)*envelope));
         if(top<64){reset();return;}
         if(gapEnd>gapStart){
-            opening=(int)round(61+(base-61+gapStart*amplitude)*envelope);
+            // Coast openings leave the tide line to the original water and beach.
+            double sill=family==6?0:base-61;
+            opening=(int)round(61+(sill+gapStart*amplitude)*envelope);
             lintel=min(top,(int)round(61+(base-61+gapEnd*amplitude)*envelope));
         }
 
@@ -164,8 +169,20 @@ final class WonderColumn {
         // Tilt the bedding, break it at faults and vary the spacing between layers.
         int grain=(int)((fleck ^ ((long)y*0x9e3779b97f4a7c15L))>>>60);
         int band=floorMod(k+(int)(shift*.34+vein*4)+(grain==1?2:0),53);
+        if(!apron && family==3 && (variant==1||variant==5) && (cliff || depth>1 || y>base+31)){
+            // Lenticular beds fade sideways into the surrounding sandstone.
+            int bed=floorMod(k+2*(int)vein,47);
+            if(bed<3 && fine+.6*vein>.22)return Rock.OCHRE;
+            if(bed<11+4*fine || bed>=37 && vein<.21)return vein<-.22?Rock.BROWN:Rock.RED;
+            if(bed<15 && vein>.08 || bed>=29 && fine>.49)return Rock.GRANITE;
+            return vein+.46*fine>.26?Rock.RUST:Rock.RED;
+        }
+        if(!apron && (family==3 || family==6 && (variant==5||variant==7)) && depth>2){
+            if(band<4 && vein+.4*fine>.015)return Rock.GREY;
+            if(band>=28 && band<36 && fine<.39)return vein<-.09?Rock.TUFF:Rock.STONE;
+            if(band>48 && fine+vein<-.35)return Rock.SLATE;
+        }
         if(cliff && depth<4 && !trail && (apron||family==4||family==6||family==3) && tint==0){
-            if(!apron && family==3 && (variant==1||variant==5))return vein<-.25?Rock.RED:Rock.RUST;
             if(!apron && family==6 && (variant==0||variant==3||variant==6))return vein<-.27?Rock.CHALK:Rock.WHITE;
             if(vein>.68&&fine>-.3)return Rock.LICHEN;
             return vein>.34?Rock.TUFF:vein<-.36?Rock.GREY:Rock.STONE;

@@ -166,9 +166,17 @@ final class WonderHaven {
         if(kind!=4 && a>=42&&a<130&&abs(b-36)<3&&col.waterTop==0)col.trail=true;
         blend*=smooth(0,11+2*n,margin);
         if(blend<=0)return;
-        int prior=max(63,col.top);
+        // On the dry edge of a terrace under a natural arch, grade only
+        // the path below. Blending the summit into the path would fill
+        // an entire cave even at the first, almost invisible blend step.
+        boolean belowArch=col.opening<col.lintel && d>4 && beach< -1 && !col.trail;
+        int prior=max(63,belowArch?col.bed():col.top);
         int target=(int)round(prior+(height-prior)*blend);
         if(target<64)return;
+        if(belowArch){
+            col.opening=min(col.lintel,target+1);
+            return;
+        }
         col.apron=true;
         col.tint=0;
         col.top=target;

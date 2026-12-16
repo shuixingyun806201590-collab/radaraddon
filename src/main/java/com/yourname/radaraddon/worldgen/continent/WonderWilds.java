@@ -35,7 +35,7 @@ final class WonderWilds {
         "平滑的黑岩穹背贴着海岸延伸，迎海的一端骤然变成垂直陡壁。",
         "拱形海蚀洞穿过岩壁，低处的洞口能望见另一侧的天光。",
         "两片高耸的浅色岬角隔着狭窄的海口相对，顶面错落如台阶。",
-        "海岸岩梁下并排开着好几个大洞，岩柱将长廊分成一个个石室。",
+        "三处潮洞错落在海岬之间，侧洞的岩台伸进潮水，远处岩缝透出微光。",
         "主晶体从暗色岩台伸出，周围的紫色晶簇由内向外倾斜展开。",
         "高大的蓝冰晶棱在两侧错开，中央一根浅色冰矛指向天空。",
         "青绿矿晶从狭长的嶙峋石岭里长出，晶刃错落斜倚于岩缝两边。",
@@ -248,25 +248,7 @@ final class WonderWilds {
                 h=pow(cone(hump,.67),.72)*(1-smooth(.12,.22,edge+.11*x))*(.98+.09*n);
                 h=max(h,.39*cone(xy(x+.47,z+.17),.36));
             }
-            case 5,7 -> {
-                double span=z-.107*sin(6*x)+.02*sin(11*x);
-                double u=x+.029*sin(5*z)+.12*span;
-                double q=v==5?abs(u)/.325:abs(u-.365*round(u/.365))/.131;
-                if(v==7&&abs(u)>.52)q=2;
-                double cliff=(v==5?.25:.19)+.033*cos(13*x)+.018*sin(19*x);
-                double s=abs(span)/cliff;
-                double tooth=.134*cos(9*x)+.068*cos(21*x+3*edge);
-                // Let only the solid haunches run down the beach. A thin
-                // tapered roof would detach small rock flakes at low tide.
-                double pier=smooth(.96,1.51,q);
-                if(s>1&&pier==0)return 0;
-                double flank=1-smooth(.65+.07*pier,1.64,s);
-                h=rim*(.84+tooth-.16*s)*flank;
-                if(s>1)h*=pier;
-                h=max(0,h*(1+fissure));
-                if(q<1&&h>.015)c.gap(0,min(.71*h,(v==5?.565:.489)*sqrt(1-pow(q,1.65))));
-                return h;
-            }
+            case 5,7 -> {return WonderErosion.shape(v+48,x,z,n,f,c);}
             case 6 -> {
                 double u=abs(x-.07*sin(6*z)+.03*n);
                 h=mesa(abs(u-.367-.025*n),.284)*rim*(.74+.14*cos(5*z)+.14*n+.14*x);

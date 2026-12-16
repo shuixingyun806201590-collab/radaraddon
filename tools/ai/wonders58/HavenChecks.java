@@ -116,12 +116,21 @@ public final class HavenChecks {
             }
         return out;
     }
+    // Blending a dry abbey terrace may change the floor but must leave the arch above it open.
+    static void terrace(WonderHaven h){
+        var c=new WonderColumn();
+        c.top=214;c.opening=72;c.lintel=158;
+        h.sculpt(c,h.wx(0,-30),h.wz(0,-30));
+        check(c.opening>72&&c.opening<120&&c.lintel==158&&c.top==214&&!c.solid(131),
+                "terrace filled an arch");
+    }
     public static void main(String[] args)throws Exception{
         int extra=Integer.parseInt(args[0]);
         for(int trial=0;trial<=extra;trial++)for(int id=0;id<64;id++){
             if(WonderHaven.type(id)==0&&id!=34)continue;
             long k=trial==0?WonderSite.hash(564317,73,id):WonderSite.hash(725,trial,id);
             WonderSite site=WonderHaven.attach(WonderSite.create(id,0,0,k,trial*.97),null);
+            if(id==24||id==28)terrace(site.haven());
             liquid(site);
             if(trial==0&&site.haven()!=null){
                 check(paint(site,true).equals(paint(site,false)),"decoration seams "+id);
