@@ -33,6 +33,10 @@ public final class DhGroundObjectFlightScan {
         if (!moving()) size = 0;
     }
 
+    public double headingX() { return dirX; }
+    public double headingZ() { return dirZ; }
+    public double speed() { return Math.hypot(forwardX, forwardZ); }
+
     public boolean moving() { return dirX != 0 || dirZ != 0; }
 
     /** Distance score only, never used for range, visibility or ownership. */

@@ -135,6 +135,21 @@ public final class DhGroundObjectDhAccess {
                 + " grow=" + DhGroundObjectRunReader.expanded.sum() + " dense=" + DhGroundObjectRunReader.dense.sum();
     }
 
+    /** Same single-owner worker and soft cache lifetime as readBatch. Never opens SQLite. */
+    public DhGroundObjectRoof roof(DhGroundObjectDhContext ctx, long page) throws ReflectiveOperationException {
+        if (ctx == null || ctx.access() != this || ctx.minY() < Short.MIN_VALUE || ctx.maxY() > Short.MAX_VALUE)
+            return null;
+        Object cache = createCache.invoke(ctx.repository());
+        if (cache == null) return null;
+        try {
+            if (!checkedPage) resolvePage();
+            var reader = pages;
+            return reader != null && reader.supports(cache) ? reader.roof(ctx, cache, page) : null;
+        } finally { clearCache.invoke(cache); }
+    }
+
+    public boolean canReadRoofs() { return !checkedPage || pages != null; }
+
     public DhGroundObjectChunk read(DhGroundObjectDhContext context, int cx, int cz, long revision) throws Exception {
         var result = readBatch(context, List.of(DhGroundObjectChunk.key(cx, cz)), revision);
         return result.isEmpty() ? null : result.get(0);
