@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.dhground.client;
 
+import com.yourname.radaraddon.dhground.DhGroundMemoryGuard;
+
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.dhground.DhGroundObjectChunk;
 import com.yourname.radaraddon.dhground.DhGroundObjectDhContext;
@@ -58,7 +60,7 @@ final class DhGroundObjectRoofs {
         void read(DhGroundObjectDhContext ctx) {
             long deadline = System.nanoTime() + 16_000_000;
             for (long page : keys) {
-                if (Thread.currentThread().isInterrupted() || System.nanoTime() >= deadline) break;
+                if (DhGroundMemoryGuard.pressure() != 0 || Thread.currentThread().isInterrupted() || System.nanoTime() >= deadline) break;
                 attempted++;
                 try {
                     var roof = ctx.access().roof(ctx, page);
@@ -86,10 +88,18 @@ final class DhGroundObjectRoofs {
         wrapper = next; repo = repository;
     }
 
-    static Batch plan(ClientLevel world, DhGroundObjectDhContext ctx, DhGroundObjectFlightScan flight, boolean limited) {
+    static void hold() {
+        while (!ready.isEmpty()) {
+            retry.remove(ready.removeFirst().key);
+            dropped++;
+        }
+    }
+
+    static Batch plan(ClientLevel world, DhGroundObjectDhContext ctx, DhGroundObjectFlightScan flight, int allowance) {
+        if (allowance <= 0) return null;
         if (!flight.moving() || tick < offUntil || !ctx.access().canReadRoofs()
                 || !DhGroundObjectQuadGpu.available() || Boolean.getBoolean("radar.farmesh.noRoof")) return null;
-        int quota = Math.min(QUEUE - ready.size(), dry >= 6 ? 1 : limited ? 3 : 4);
+        int quota = Math.min(QUEUE - ready.size(), dry >= 6 ? 1 : allowance);
         if (quota <= 0) return null;
         long[] keys = PLAN.pick(flight, at.x, at.z, radius, quota, key ->
                 retry.get(key) > tick || LIVE.containsKey(key) || DhGroundObjectClient.fullyDetailed(key));

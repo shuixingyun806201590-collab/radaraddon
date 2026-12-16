@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.dhground.client;
 
+import com.yourname.radaraddon.dhground.DhGroundMemoryGuard;
+
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.dhground.DhGroundConfig;
@@ -178,7 +180,7 @@ public final class DhGroundObjectClient {
             DhGroundObjectAirBridge.clear();
         }
         airActive = on;
-        if (!airReady || !on) return;
+        if (!airReady || !on || DhGroundMemoryGuard.critical()) return;
         long until = System.nanoTime() + (limited ? 200_000L : 600_000L);
         for (int n = 0; n < (limited ? 1 : 4) && !AIR.isEmpty() && System.nanoTime() < until; n++) {
             DhGroundObjectChunk chunk = AIR.get(AIR.firstLongKey());
@@ -324,6 +326,9 @@ public final class DhGroundObjectClient {
             return;
         }
         // Subscription heartbeat, disconnection and teardown above still run every tick.
+        // A running job retains its own instance. Never mutate its LRU from the client.
+        if (DhGroundMemoryGuard.pressure() != 0) baked = null;
+        else if (baked == null) baked = new DhGroundObjectPageCache();
         if (!advance) return;
         FLIGHT.position(position.x, position.z, tracking);
         tracking = true;
@@ -340,7 +345,7 @@ public final class DhGroundObjectClient {
             wakeWaiting();
         }
         takeCompleted();
-        if (!uploadBlocked && !busy && completed == null && ready == null && staging == null) startBuild();
+        if (!DhGroundMemoryGuard.critical() && !uploadBlocked && !busy && completed == null && ready == null && staging == null) startBuild();
     }
 
     private static boolean enabled(Minecraft mc) {
@@ -891,6 +896,7 @@ public final class DhGroundObjectClient {
     }
 
     static String status() {
+        var pages = baked;
         return "; observed objects " + (DhGroundConfig.meshObjects() ? "on" : "off") + " chunks " + CACHE.size()
                 + "/" + MAX_CHUNKS + " live groups " + LIVE.size() + "/" + MAX_GROUPS + " drawn parts " + lastDraws
                 + " CPU/GPU MiB " + (cpuBytes / 1048576.0) + "/" + (gpuBytes / 1048576.0)
@@ -898,7 +904,7 @@ public final class DhGroundObjectClient {
                 + " failed " + failed + " cancelled " + cancelled + " draws " + drawn
                 + " pending " + DIRTY.size() + " waiting for residency " + WAITING_ROOM.size()
                 + (uploadBlocked ? " upload quarantined until reset" : "")
-                + baked.status() + "; " + DhGroundObjectCoarse.status() + "; " + DhGroundObjectMaterials.status()
+                + (pages == null ? " quadCache=paused" : pages.status()) + "; " + DhGroundObjectCoarse.status() + "; " + DhGroundObjectMaterials.status()
                 + "; " + DhGroundObjectShadows.status() + "; " + DhGroundObjectDhSource.status() + DhGroundObjectAirBridge.status();
     }
 }

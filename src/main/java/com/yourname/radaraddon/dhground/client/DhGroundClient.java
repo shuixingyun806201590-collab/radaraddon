@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.dhground.client;
 
+import com.yourname.radaraddon.dhground.DhGroundMemoryGuard;
+
 import com.yourname.radaraddon.debug.CombatPerfProbe;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.dhground.DhGroundAskPacket;
@@ -141,11 +143,16 @@ public final class DhGroundClient {
 			if (level != null) drop();
 			Camera camera = mc.gameRenderer.getMainCamera();
 			long t0 = System.nanoTime();
+			if (DhGroundMemoryGuard.tick(t0, DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian())) {
+				if (DhGroundMemoryGuard.critical()) RadarAddonMod.LOGGER.warn("[FarMeshMemory] {}", DhGroundMemoryGuard.status());
+				else RadarAddonMod.LOGGER.info("[FarMeshMemory] {}", DhGroundMemoryGuard.status());
+			}
 			DhGroundMesh.tick(mc, camera.isInitialized() ? camera.getPosition() : mc.player.position(), t0);
 			DhGroundObjectClient.tick(mc, camera.isInitialized() ? camera.getPosition() : mc.player.position());
 			DhGroundSelfCheck.tickTime(System.nanoTime() - t0);
 			return;
 		}
+		DhGroundMemoryGuard.clear();
 		DhGroundObjectClient.tick(mc, mc.player == null ? Vec3.ZERO : mc.player.position());
 		if (mc.level == null || mc.player == null || !DhGroundConfig.client() || !ModList.get().isLoaded("distanthorizons")) {
 			if (level != null) drop();
@@ -238,6 +245,7 @@ public final class DhGroundClient {
 	}
 
 	private static void stopLegacy(Minecraft mc) {
+		DhGroundMemoryGuard.clear();
 		if (!legacyActive && level == null) return;
 		DhGroundObjectClient.stopDemand(mc);
 		if (level != null) drop();
