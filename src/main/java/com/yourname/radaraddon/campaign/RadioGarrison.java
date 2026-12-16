@@ -61,6 +61,8 @@ final class RadioGarrison {
         if(p==null || map==null || !map.ready() || s.isPassenger() || !sheltered(l,s,h))return false;
         map.observe(q.sweep,l.getGameTime());
         if(!q.sweep.guarding())return false;
+        RoomVisit t=q.trip(s.getUUID());
+        if(t!=null)return t.active() && at(s,t.window.view(t.edge));
         RoomStep post=map.get(p);
         return post!=null && at(s,post) && map.valid(post)
             && (post.window()<0 || s.atWindow() || protectedWindows.contains(s.getUUID()));
@@ -82,6 +84,11 @@ final class RadioGarrison {
         long now=l.getGameTime();
         touched.put(id,now);
         RoomQueue q=queue(old);
+        RoomVisit trip=q.trip(id);
+        if(trip!=null && trip.stepping){
+            RadioInterior map=survey(l,old,q,id);
+            if(backInside(s,map,trip,now))return true;
+        }
         q.sweep.release(id);q.vacate(id);
         boolean crossing=threshold(s,old);
         if(!crossing && s.distanceToSqr(old.doorX+.5,old.doorY,old.doorZ+.5)>2.25){
@@ -115,6 +122,9 @@ final class RadioGarrison {
     String reason(FriendlySoldier s){return issues.getOrDefault(s.getUUID(),"");}
     // Only a verified window assignment may modify glass. Exit and search share the same route follower.
     private boolean walk(FriendlySoldier s,RadioInterior map,RoomStep goal,long now,RoomSweep order){
+        return walk(s,map,goal,now,order,order);
+    }
+    private boolean walk(FriendlySoldier s,RadioInterior map,RoomStep goal,long now,RoomSweep order,RoomSweep route){
         boolean station=order!=null && order.guarding();
         if(!(station?map.valid(goal):map.passable(goal))){
             map.refreshAt=Math.min(map.refreshAt,now+1);
@@ -144,7 +154,7 @@ final class RadioGarrison {
         }
         if(!station && order!=null && s.motion.stalled(now) && order.yieldStalled(s.getUUID(),now))
             return stop(s,"搜索换位",now);
-        RoomStep next=order!=null && !station?order.next(here,goal):map.next(here,goal);
+        RoomStep next=route!=null && !station?route.next(here,goal):map.next(here,goal);
         if(next==null || !map.passable(next) || !map.passable(here)){
             map.refreshAt=Math.min(map.refreshAt,now+1);
             return stop(s,map.incomplete()?"等待区块":"楼内通路变化",now);
@@ -153,6 +163,79 @@ final class RadioGarrison {
         if(next.x()==here.x() && Math.abs(s.getX()-x-.5)>.22 ||
            next.z()==here.z() && Math.abs(s.getZ()-z-.5)>.22)next=here;
         s.walkRoom(next,false,map.lowPass(here,next),now+12);
+        return true;
+    }
+    private boolean backInside(FriendlySoldier s,RadioInterior map,RoomVisit t,long now){
+        if(!t.stepping)return false;
+        if(t.backAt<0)t.backAt=now;
+        RoomWindow w=t.window;
+        RoomStep base=map.get(w.x(),w.y(),w.z());
+        if(base==null || !map.passable(base) || at(s,base) || now-t.backAt>45 ||
+                Math.hypot(s.getX()-w.x()-.5,s.getZ()-w.z()-.5)>1.85 || Math.abs(s.getY()-w.y())>1.65){
+            t.stepping=false;
+            return false;
+        }
+        s.walkRoom(base,false,false,now+12);
+        s.visitingWindow(null);
+        return true;
+    }
+    private boolean withdraw(FriendlySoldier s,RadioInterior map,RoomQueue q,RoomVisit t,long now){
+        if(backInside(s,map,t,now))return true;
+        RoomWindow w=t.window;
+        RoomStep base=map.get(w.x(),w.y(),w.z());
+        if(q.sweep.guarding() && base!=null && (t.resting>=0 || at(s,base))){
+            if(t.resting<0){
+                t.resting=now;
+                RoomStep back=map.get(w.x()-w.dx(),w.y(),w.z()-w.dz());
+                if(back!=null && !back.stair() && back!=map.entrance() && q.unclaimed(back.cell()) && map.passable(back))
+                    t.retreat=back.cell();
+            }
+            RoomStep back=t.retreat==null?base:map.get(t.retreat);
+            if(now-t.resting<20 && back!=null && map.passable(back) &&
+                    Math.hypot(s.getX()-back.x()-.5,s.getZ()-back.z()-.5)<=1.85 && Math.abs(s.getY()-back.y())<1.1){
+                s.walkRoom(back,false,false,now+12);
+                s.visitingWindow(null);
+                return true;
+            }
+        }
+        q.endVisit(s.getUUID(),now);
+        return false;
+    }
+    private boolean visit(FriendlySoldier s,RadioInterior map,RoomQueue q,RoomVisit t,long now){
+        RoomWindow w=t.window;
+        RoomStep base=map.get(w.x(),w.y(),w.z());
+        if(!t.returning && t.stalled(now,s.motion.stalled(now))){
+            q.retryLater(w,now);
+            t.returning=true;
+        }
+        if(!q.sweep.guarding() || q.cell(s.getUUID())==null || !map.usable(w,t.edge)
+                || t.stepping && !map.opened(w) || t.active() && !t.edge && !map.paneOpen(w))t.returning=true;
+        if(t.returning)return withdraw(s,map,q,t,now);
+        if(!t.stepping && !at(s,base)){
+            if(!walk(s,map,base,now,null,q.sweep)){
+                q.retryLater(w,now);
+                t.returning=true;
+            }
+            s.visitingWindow(null);
+            return true;
+        }
+        if(!t.stepping && !t.active()){
+            // Do not open a stale preview on arrival, even if the global budget ran out.
+            if(!t.current(now)){
+                s.walkRoom(base,false,false,now+12);s.visitingWindow(null);return true;
+            }
+            if(!map.open(s,w,t.edge)){
+                protectedWindows.add(s.getUUID());
+                t.returning=true;
+                return withdraw(s,map,q,t,now);
+            }
+            if(t.edge)t.step(now);
+        }
+        RoomStep destination=w.view(t.edge);
+        boolean arrived=s.onGround() && s.distanceToSqr(destination.x()+.5,destination.y(),destination.z()+.5)<.04;
+        if(arrived)t.arrived(now,s.windowAnimation());
+        s.walkRoom(destination,arrived,false,now+12);
+        s.visitingWindow(arrived?t.focus:null);
         return true;
     }
     boolean enter(ServerLevel l,FriendlySoldier s,House h){
@@ -168,6 +251,12 @@ final class RadioGarrison {
         RadioInterior map=survey(l,h,q,id);
         if(!map.ready())return stop(s,"查找楼梯",now);
         map.observe(q.sweep,now);
+        if(q.sweep.guarding())map.watch.tick(q,now);
+        RoomVisit trip=q.trip(id);
+        if(trip!=null){
+            if(!in && !trip.stepping)q.endVisit(id,now);
+            else if(visit(s,map,q,trip,now))return true;
+        }
         RoomStep goal;
         if(q.sweep.guarding()){
             int[] pos=q.reserve(id,map.posts(),now);
@@ -219,6 +308,18 @@ final class RadioGarrison {
         if(blocked){
             for(var s:team)if(!reason(s).isEmpty() && !reason(s).endsWith("门"))return reason(s)+" "+n;
             return "通行受阻 "+n;
+        }
+        if(q!=null){
+            int walking=0,watching=0,back=0;
+            for(var s:team){
+                RoomVisit t=q.trip(s.getUUID());
+                if(t==null)continue;
+                if(t.returning)back++;
+                else if(t.active())watching++;
+                else walking++;
+            }
+            if(walking+watching+back>0)return "驻楼 "+n+(walking>0?" 换窗 "+walking:"")+
+                (watching>0?" 窗边 "+watching:"")+(back>0?" 回撤 "+back:"");
         }
         long posts=team.stream().filter(FriendlySoldier::atWindow).count();
         if(!team.isEmpty() && ready==team.size()){

@@ -144,18 +144,39 @@ public final class SoldierWindows {
 
     public static boolean open(ServerLevel level, Mob mob, int[] spot,
                                java.util.function.Predicate<BlockState> planned) {
-        if (interior(spot)) return true;
-        BlockPos at = pane(spot);
-        if (!level.hasChunkAt(at)) return false;
-        BlockState state = level.getBlockState(at);
-        if (state.isAir()) return true;
-        if (level.dimension() != Level.OVERWORLD || !(glass(state) || state.is(Blocks.GRAY_STAINED_GLASS_PANE))
-                || !planned.test(state) || !level.getWorldBorder().isWithinBounds(at)
-                || mob.position().distanceToSqr(point(spot)) > .8 || !ForgeEventFactory.getMobGriefingEvent(level, mob)
-                || !state.canEntityDestroy(level, at, mob)
-                || MinecraftForge.EVENT_BUS.post(new LivingDestroyBlockEvent(mob, at, state))
-                || !level.getBlockState(at).equals(state)) return false;
+        return openPanels(level,mob,spot,1,1,(p,b)->planned.test(b));
+    }
+
+    /** Check both positions and both protection events before altering a two-block opening. */
+    public static boolean openPanels(ServerLevel level,Mob mob,int[] spot,int bottom,int count,
+                                     java.util.function.BiPredicate<BlockPos,BlockState> planned) {
+        if(interior(spot))return true;
+        if(bottom<0 || bottom>1 || count<1 || count>2 || Math.abs(spot[3])+Math.abs(spot[4])!=1)return false;
+        BlockPos first=pane(spot).offset(0,bottom-1,0);
+        if(!level.hasChunkAt(first) || mob.position().distanceToSqr(point(spot))>.8)return false;
+        BlockState[] states=new BlockState[count];
+        boolean changed=false;
+        for(int i=0;i<count;i++){
+            BlockPos at=first.above(i);
+            BlockState state=states[i]=level.getBlockState(at);
+            if(!level.getWorldBorder().isWithinBounds(at))return false;
+            if(state.isAir())continue;
+            if(level.dimension()!=Level.OVERWORLD || !(glass(state) || state.is(Blocks.GRAY_STAINED_GLASS_PANE))
+                    || !planned.test(at,state) || !ForgeEventFactory.getMobGriefingEvent(level,mob)
+                    || !state.canEntityDestroy(level,at,mob)
+                    || MinecraftForge.EVENT_BUS.post(new LivingDestroyBlockEvent(mob,at,state)))return false;
+            changed=true;
+        }
+        if(!changed)return true;
+        if(!level.hasChunkAt(first))return false;
+        for(int i=0;i<count;i++)if(!level.getBlockState(first.above(i)).equals(states[i]))return false;
         mob.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-        return level.destroyBlock(at, false, mob);
+        for(int i=count-1;i>=0;i--){
+            BlockPos at=first.above(i);
+            BlockState live=level.getBlockState(at);
+            if(!live.isAir() && (states[i].isAir() || !live.is(states[i].getBlock()) ||
+                    !planned.test(at,live) || !level.destroyBlock(at,false,mob)))return false;
+        }
+        return true;
     }
 }

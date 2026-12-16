@@ -276,7 +276,7 @@ public final class SoldierBrainGoal extends Goal {
 
         if (SoldierKind.antiArmor(brain.kind)) shell(l, now);
         Vec3 fireAt = aim != null ? aim : shellAt;
-        if(s instanceof FriendlySoldier walker && (walker.passingDoor() ||
+        if(s instanceof FriendlySoldier walker && (walker.passingDoor() || walker.windowMoving() ||
                 fireAt==null && (walker.inLine() || walker.indoors()))){
             march(l,now);
             interruptMove(team,now,marchPose());
@@ -1014,7 +1014,15 @@ public final class SoldierBrainGoal extends Goal {
 
     /** SOLDIER-4D2a: the other side's nearest soldiers (SoldierBodies) as contacts; the ref is the entity, the point its chest. */
     private void addSoldiers(ServerLevel l, Vec3 eye, double range, List<SoldierContact> contacts, List<Object> refs, List<Vec3> points) {
-        for (SoldierMob o : SoldierBodies.hostiles(l, body, range, SoldierPathBudget.NPC_CANDIDATES)) {
+        var nearby=SoldierBodies.hostiles(l,body,range,SoldierPathBudget.NPC_CANDIDATES);
+        // A shared window cue can occupy one ordinary perception slot. It never substitutes for local visibility.
+        if(s instanceof FriendlySoldier f && f.windowContact()!=null &&
+                l.getEntity(f.windowContact()) instanceof SoldierMob seen && seen.isAlive() && !seen.isPassenger() &&
+                SoldierSide.hostile(f.side(),seen.side()) && !nearby.contains(seen) && eye.distanceToSqr(seen.position())<=range*range){
+            if(nearby.size()==SoldierPathBudget.NPC_CANDIDATES)nearby.remove(nearby.size()-1);
+            nearby.add(seen);
+        }
+        for (SoldierMob o : nearby) {
             Vec3 chest = o.position().add(0, o.getBbHeight() * 0.62, 0);
             double dist = eye.distanceTo(chest);
             if (dist > range) continue;
@@ -1285,7 +1293,16 @@ public final class SoldierBrainGoal extends Goal {
         }
     }
 
-    /** SOLDIER-4B1: seen - a clear ray and smoke that lets it through (TV channel, like the tanks'); smoke asked only for a clear ray. */
+    /** Preview from the exterior face only, without requesting any new chunk. */
+    public static boolean windowVisible(ServerLevel l,Vec3 from,Vec3 to){
+        if(!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(l))return false;
+        int x0=Mth.floor(Math.min(from.x,to.x))>>4,x1=Mth.floor(Math.max(from.x,to.x))>>4;
+        int z0=Mth.floor(Math.min(from.z,to.z))>>4,z1=Mth.floor(Math.max(from.z,to.z))>>4;
+        if(x1-x0>10 || z1-z0>10)return false;
+        for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++)
+            if(l.getChunkSource().getChunkNow(x,z)==null)return false;
+        return sees(l,from,to,0);
+    }
     private static boolean sees(ServerLevel l, Vec3 from, Vec3 to, long skipShip) {
         return SoldierSmoke.sees(clear(l, from, to, skipShip), () -> OpticalObscurants.transmission(l, from, to, OpticalChannel.TV));
     }
@@ -1368,6 +1385,11 @@ public final class SoldierBrainGoal extends Goal {
     // ---------------- moving ----------------
 
     private void move(ServerLevel l, long now, double near, double[] aside, boolean surgeOnOrder) {
+        if(s instanceof FriendlySoldier f && f.windowContact()!=null){
+            s.getNavigation().stop();
+            if(s.getMoveControl() instanceof SoldierMoveControl mc && mc.sliding())mc.stopSlide();
+            return;
+        }
         int go = brain.go;
         if (detour != null && now < detourUntil && go != SoldierBrain.GO_NONE) {
             if (lastGo != -2 && request(now,false)) { s.getNavigation().moveTo(detour.x, detour.y, detour.z, RUN); lastGo = -2; }
@@ -1509,7 +1531,8 @@ public final class SoldierBrainGoal extends Goal {
         boolean side=step.stair() && ((step.surface()-HouseRooms.STAIR)%2==0
             ? s.getBlockX()!=step.x() : s.getBlockZ()!=step.z());
         double y=step.stair() && !side?s.getY():step.y();
-        s.getMoveControl().setWantedPosition(x,y,z,d<.48?.55:WALK);
+        boolean ledge=walker.windowMoving() && step.previous()==null && step.window()>=0;
+        s.getMoveControl().setWantedPosition(x,y,z,d<.48?.55:ledge?.65:WALK);
     }
     private double marchX=Double.NaN,marchY=Double.NaN,marchZ;
     private long nextMarch;

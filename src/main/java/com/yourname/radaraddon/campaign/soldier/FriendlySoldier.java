@@ -79,7 +79,15 @@ public final class FriendlySoldier extends SoldierMob {
     }
     private Vec3 interior;
     private RoomStep indoorStep;
-    private boolean posted,lowPass;
+    private boolean posted,lowPass,windowTrip;
+    private java.util.UUID windowContact;
+    public int windowAnimation(){return Byte.toUnsignedInt(entityData.get(DATA_FIRE));}
+    public void visitingWindow(java.util.UUID contact){
+        windowTrip=true;
+        windowContact=contact;
+    }
+    boolean windowMoving(){return windowTrip && indoors() && !atWindow();}
+    java.util.UUID windowContact(){return atWindow()?windowContact:null;}
     boolean underLintel(){return roomStep()!=null && lowPass;}
     public void walkRoom(RoomStep step,boolean watch,boolean crawl,long until){
         if(meetingTransport())return;
@@ -98,7 +106,7 @@ public final class FriendlySoldier extends SoldierMob {
     public void throughDoor(Vec3 target,long until){
         if(meetingTransport())return;
         march(target,until,false);
-        interior=target;indoorStep=null;posted=false;
+        interior=target;indoorStep=null;posted=false;windowTrip=false;windowContact=null;
     }
     boolean indoors(){return interior!=null && interior==marchPoint && marching();}
     double indoorY(){return interior.y;}
@@ -118,7 +126,7 @@ public final class FriendlySoldier extends SoldierMob {
     Vec3 objective, localPost;
     boolean autonomous() { return !following && hold == null && attack == null; }
     public void clearMarch(){
-        indoorStep=null;posted=false;marchPoint=interior=null;crossingUntil=pickupUntil=marchUntil=0;boarding=false;facing=Float.NaN;
+        indoorStep=null;posted=windowTrip=false;windowContact=null;marchPoint=interior=null;crossingUntil=pickupUntil=marchUntil=0;boarding=false;facing=Float.NaN;
     }
     void resetOrder(boolean follow) {
         motion.cancel(this);
