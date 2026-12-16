@@ -148,6 +148,9 @@ final class DhGroundObjectPrepareMinecraft implements DhGroundObjectPrepareBacke
     }
 
     @Override public void ready(DhGroundObjectWorld world, int x, int z, long tick) { world.store.prepared(x, z, tick); }
+    @Override public void completed(DhGroundObjectWorld world, long wait, long load, long capture) {
+        world.timing.complete(wait, load, capture);
+    }
     @Override public void release(DhGroundObjectWorld world, int x, int z, long ticket) {
         DhGroundObjectPrepareRequest request = active.remove(ticket);
         if (request == null) return;

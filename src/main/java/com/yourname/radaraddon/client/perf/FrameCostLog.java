@@ -128,7 +128,10 @@ public final class FrameCostLog {
     @SubscribeEvent public static void chunk(net.minecraftforge.event.level.ChunkEvent.Load event) {
         if (event.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel level) {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.isSameThread() && level == mc.level) GenerationPressure.chunkArrived();
+            if (mc.isSameThread() && level == mc.level) {
+                GenerationPressure.chunkArrived();
+                com.yourname.radaraddon.world.TerrainPacing.arrival();
+            }
         }
     }
 

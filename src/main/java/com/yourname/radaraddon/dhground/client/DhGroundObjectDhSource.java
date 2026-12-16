@@ -152,6 +152,10 @@ public final class DhGroundObjectDhSource {
         var roofs = DhGroundObjectRoofs.plan(world, context, FLIGHT,
                 DhGroundMemoryGuard.previewQuota(pressure, slow, limited), fullPage);
         if (keys.isEmpty() && roofs == null) return;
+        // During a 2/4-chunk handoff the original x-major traversal can leave
+        // the entire flight line for the last tick. Both readers keep key order.
+        if (flying && (pressure != 0 || slow || limited))
+            supply.firstOnRoute(keys, FLIGHT, camera.x, camera.z);
         DhGroundObjectDhContext captured = context;
         List<Long> immutableKeys = List.copyOf(keys);
         long revision = tick;

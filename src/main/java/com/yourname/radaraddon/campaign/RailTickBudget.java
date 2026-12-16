@@ -14,7 +14,9 @@ public final class RailTickBudget {
     private static final WeakHashMap<ServerLevel, RailTickBudget> LEVELS = new WeakHashMap<>();
     private final Long2LongLinkedOpenHashMap pending = new Long2LongLinkedOpenHashMap();
     private long tick = Long.MIN_VALUE, start, spent, peak, nextReport;
-    private int ran, delayed, cold, total;
+    private int ran, delayed, cold, total, aged;
+    private boolean admittedCold;
+    private static final int MAX_COLD_TICKS = 80;
     private static final int MAX_KEYS = 8192;
 
     public static boolean defer(ServerLevel level, BlockPos pos, BlockState state) {
@@ -28,7 +30,12 @@ public final class RailTickBudget {
         long key = pos.asLong();
         boolean queued = budget.pending.containsKey(key);
         boolean saturated = budget.ran >= 32 || budget.spent >= 2_000_000L;
-        boolean wait = !saturated && !queued && budget.pending.size() < MAX_KEYS && approachingFrontier(level, pos, state, axes);
+        // A queued tick may have waited only for CPU budget. Check the frontier again
+        // before every admission, including that first retry.
+        long probeStart = System.nanoTime();
+        boolean wait = !saturated && (queued || budget.pending.size() < MAX_KEYS)
+                && approachingFrontier(level, pos, state, axes);
+        if (!saturated) budget.spent += System.nanoTime() - probeStart;
         int delay = budget.delay(key, now, saturated, wait);
         if (delay > 0) {
             // Vanilla stores and deduplicates scheduled ticks and rechecks the block on delivery.
@@ -58,24 +65,32 @@ public final class RailTickBudget {
     private void begin(long now) {
         tick = now;
         ran = 0;
+        admittedCold = false;
         start = spent = 0;
         while (!pending.isEmpty() && now - pending.get(pending.firstLongKey()) > 200) pending.removeFirstLong();
         if (now >= nextReport) {
-            if (delayed != 0) RadarAddonMod.LOGGER.info("[RailBudget] ran={} requeued={} cold={} pending={} peakUs={}",total,delayed,cold,pending.size(),peak/1000);
+            if (delayed != 0) RadarAddonMod.LOGGER.info("[RailBudget] ran={} requeued={} cold={} aged={} pending={} peakUs={}",total,delayed,cold,aged,pending.size(),peak/1000);
             peak = 0;
             nextReport = now + 200;
-            total = delayed = cold = 0;
+            total = delayed = cold = aged = 0;
         }
     }
 
     int delay(long key, long now, boolean saturated, boolean frontier) {
         boolean queued = pending.containsKey(key);
-        if (saturated || (!queued && frontier)) {
+        // Avoid replaying a whole group of still-cold walks together. A permanent
+        // boundary must not strand the graph. Keep the original tick as deadline origin.
+        boolean expired = queued && now - pending.get(key) >= MAX_COLD_TICKS;
+        if (saturated || (frontier && (!expired || admittedCold))) {
             if (!queued && pending.size() < MAX_KEYS) pending.put(key,now);
             delayed++;
             if (!saturated) cold++;
-            // Spread large deliveries. A cold retry always gets a chance even at the edge of the world.
+            // Spread large deliveries across ticks; vanilla persists the scheduled tick.
             return (saturated ? 1 : 8) + ((int)(key ^ (key >>> 32) ^ (key >>> 12)) & 3);
+        }
+        if (frontier) {
+            admittedCold = true;
+            aged++;
         }
         pending.remove(key);
         return 0;
@@ -95,13 +110,25 @@ public final class RailTickBudget {
     private static boolean cold(ServerLevel level, BlockPos pos, BlockState state, BlockPos.MutableBlockPos step, int dx, int dz) {
         LevelChunk chunk = null;
         int x=pos.getX(), z=pos.getZ();
-        for (int i=0;i<48;i++) {
+        for (int i=0;i<128;i++) {
             x+=dx; z+=dz;
             if (chunk == null || (x>>4)!=chunk.getPos().x || (z>>4)!=chunk.getPos().z) {
                 chunk=level.getChunkSource().getChunkNow(x>>4,z>>4);
                 if (chunk==null) return true;
             }
-            if (chunk.getBlockState(step.set(x,pos.getY(),z)).getBlock()!=state.getBlock()) break;
+            BlockState next = chunk.getBlockState(step.set(x,pos.getY(),z));
+            if (next.getBlock()!=state.getBlock()) break;
+            // A crossing can turn a walk into a different, unloaded neighbour.
+            // Inspect the immediate exits without recursively traversing the graph.
+            if (next != state && ((x & 15) == 0 || (x & 15) == 15 || (z & 15) == 0 || (z & 15) == 15)) {
+                int exits = CampaignRailBlocks.axes(next);
+                for (int bit=1; bit<=8; bit<<=1) {
+                    if ((exits & bit)==0) continue;
+                    int ex=bit==2?0:1, ez=bit==1?0:bit==8?-1:1;
+                    if (level.getChunkSource().getChunkNow((x+ex)>>4,(z+ez)>>4)==null
+                        || level.getChunkSource().getChunkNow((x-ex)>>4,(z-ez)>>4)==null) return true;
+                }
+            }
         }
         return false;
     }

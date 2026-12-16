@@ -6,6 +6,7 @@ final class DhGroundObjectEntry {
     final long key;
     DhGroundObjectChunk chunk;
     long generation, requested, retryAt, captured = Long.MIN_VALUE;
+    long preparedAt = Long.MIN_VALUE, lastAttempt = Long.MIN_VALUE, retryCopyAt;
     boolean loading, diskKnown, dirty;
     DhGroundObjectEntry(int x, int z) { this.x = x; this.z = z; this.key = DhGroundObjectChunk.key(x, z); }
 }

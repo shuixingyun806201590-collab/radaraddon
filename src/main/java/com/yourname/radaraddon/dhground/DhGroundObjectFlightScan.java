@@ -2,7 +2,7 @@ package com.yourname.radaraddon.dhground;
 
 /** Independent server/player and client/camera cursors. No extra lookup quota or chunk tickets. */
 public final class DhGroundObjectFlightScan {
-    private double x, z, forwardX, forwardZ;
+    private double x, z, forwardX, forwardZ, velocity;
     private int aheadIndex, aheadX, aheadZ;
     private double dirX, dirZ, scanX, scanZ, headingX, headingZ;
     private int cursor, size, reach;
@@ -27,7 +27,7 @@ public final class DhGroundObjectFlightScan {
             }
         }
         this.x = x; this.z = z;
-        double speed = Math.sqrt(forwardX * forwardX + forwardZ * forwardZ);
+        double speed = velocity = Math.sqrt(forwardX * forwardX + forwardZ * forwardZ);
         dirX = speed >= .5 ? forwardX / speed : 0;
         dirZ = speed >= .5 ? forwardZ / speed : 0;
         if (!moving()) size = 0;
@@ -35,7 +35,7 @@ public final class DhGroundObjectFlightScan {
 
     public double headingX() { return dirX; }
     public double headingZ() { return dirZ; }
-    public double speed() { return Math.hypot(forwardX, forwardZ); }
+    public double speed() { return velocity; }
 
     public boolean moving() { return dirX != 0 || dirZ != 0; }
 
@@ -51,17 +51,32 @@ public final class DhGroundObjectFlightScan {
 
     /** Loading is slower than sending a resident tile. Give unloaded forward
      * cells lead time, without changing the score of a packet ready to send. */
-    public double preparationScore(double dx, double dz) {
+    public double preparationScore(double dx, double dz) { return preparationScore(dx, dz, 0); }
+
+    double lead(int serviceTicks) {
+        double base = Math.min(640, 128 + 32 * Math.max(Math.abs(forwardX), Math.abs(forwardZ)));
+        if (serviceTicks <= 4 || !moving()) return base;
+        // Reserve 192 blocks of foreground plus twelve ticks for mesh handoff and
+        // position drift. The length of the horizontal velocity matters on diagonals.
+        double speed = speed();
+        return speed < 3 ? base : Math.max(base, Math.min(960, 192 + speed * (serviceTicks + 12)));
+    }
+
+    double preparationScore(double dx, double dz, int serviceTicks) {
         double normal = priority(dx, dz);
         if (!moving()) return normal;
         double along = dx * dirX + dz * dirZ;
         double cross = Math.abs(dx * dirZ - dz * dirX);
-        double velocity = Math.max(Math.abs(forwardX), Math.abs(forwardZ));
         // The vanilla view already follows the player. At speed a still-unstarted
         // request behind the camera should not beat an approaching empty cell.
-        if (along < 96) return velocity >= 3 ? normal + 96 * 96 : normal;
+        if (along < 96) {
+            // With measured service, use horizontal speed on diagonals as well.
+            // Without samples keep the original startup score.
+            double motion = serviceTicks > 0 ? speed() : Math.max(Math.abs(forwardX), Math.abs(forwardZ));
+            return motion >= 3 ? normal + 96 * 96 : normal;
+        }
         if (along > 1024 || cross > 96) return normal;
-        double lead = Math.min(640, 128 + 32 * velocity);
+        double lead = lead(serviceTicks);
         double offset = along - lead;
         return Math.min(normal, 256 + .04 * offset * offset + .25 * cross * cross);
     }
