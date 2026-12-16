@@ -20,6 +20,8 @@ public final class RiderTrack {
 	private final double[] xs = new double[KEPT], ys = new double[KEPT], zs = new double[KEPT];
 	private int next, kept;
 	private long now;
+	private long viewUntil = Long.MIN_VALUE, viewUntilTick = Long.MIN_VALUE;
+	private int slowViewTicks;
 	/** The world (its key's hash) the places are in. */
 	public int dimension;
 	public int movingSeat = -1;
@@ -60,6 +62,8 @@ public final class RiderTrack {
 	public void forget() {
 		kept = 0;
 		waitsForGround = false;
+		viewUntil = viewUntilTick = Long.MIN_VALUE;
+		slowViewTicks = 0;
 		gateTick = tooFastTick = ownTick = Long.MIN_VALUE / 2;
 		own = Long.MIN_VALUE / 2;
 		movingSeat = -1;
@@ -101,6 +105,7 @@ public final class RiderTrack {
 
 	boolean braking(int seat, double vx, double vy, double vz, double threshold, boolean lingering) {
 		if (seat != brakeSeat || seat < 0 || !Double.isFinite(vx) || !Double.isFinite(vy) || !Double.isFinite(vz)) {
+			slowViewTicks = 0;
 			brakeApproach = false;
 			priorVelocityTime = 0;
 			brakingRate = 0;
@@ -206,8 +211,34 @@ public final class RiderTrack {
 		if (kept < KEPT) kept++;
 	}
 
-	/** At least `speed` m/s in 3D over each of the last two stretches, the same way? */
+	/** This earlier XZ hold affects only new view tickets. Keep the original 3D trigger for other systems. */
+	void sampleView(double threshold, double vx, double vz, long tick, long lingerNs, int lingerTicks) {
+		double horizontal = vx * vx + vz * vz;
+		// A real occupied seat can confirm deceleration before position samples catch up.
+		// Never delay a landing for the extra hold. The original 3D gate still has its own linger.
+		if (threshold > 0 && brakeSeat >= 0 && horizontal + priorVy * priorVy < .36 * threshold * threshold)
+			slowViewTicks = Math.min(3, slowViewTicks + 1);
+		else slowViewTicks = 0;
+		if (threshold <= 0 || slowViewTicks == 3) {
+			viewUntil = viewUntilTick = Long.MIN_VALUE;
+			return;
+		}
+		if ((Double.isFinite(horizontal) && horizontal >= threshold * threshold) || movingAt(threshold, true)) {
+			viewUntil = now + lingerNs;
+			viewUntilTick = tick + lingerTicks;
+		}
+	}
+
+	boolean earlyView(long time, long tick) {
+		return (time <= viewUntil || tick <= viewUntilTick) && !(needsRecoveryPosition && keepsApproach(tick));
+	}
+
+	/** Legacy 3D measurements allow a 20 percent tracking margin. */
 	public boolean faster(double speed) {
+		return movingAt(0.8 * speed, false);
+	}
+
+	private boolean movingAt(double need, boolean horizontal) {
 		if (kept < 2) return false;
 		int a = -1, b = -1;
 		for (int i = 1; i <= kept; i++) {
@@ -221,8 +252,9 @@ public final class RiderTrack {
 		}
 		if (b < 0) return false;
 		double t1 = (now - at[a]) / 1.0e9, t2 = (at[a] - at[b]) / 1.0e9;
-		double ax = x - xs[a], ay = y - ys[a], az = z - zs[a], bx = xs[a] - xs[b], by = ys[a] - ys[b], bz = zs[a] - zs[b];
-		double la = Math.sqrt(ax * ax + ay * ay + az * az), lb = Math.sqrt(bx * bx + by * by + bz * bz), need = 0.8 * speed;
+		double ax = x - xs[a], ay = horizontal ? 0 : y - ys[a], az = z - zs[a];
+		double bx = xs[a] - xs[b], by = horizontal ? 0 : ys[a] - ys[b], bz = zs[a] - zs[b];
+		double la = Math.sqrt(ax * ax + ay * ay + az * az), lb = Math.sqrt(bx * bx + by * by + bz * bz);
 		return la >= need * t1 && lb >= need * t2 && ax * bx + ay * by + az * bz >= 0.5 * la * lb;
 	}
 }
