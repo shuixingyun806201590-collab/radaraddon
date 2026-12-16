@@ -28,3 +28,5 @@
 - 联看 FarMeshHorizon 的 viewBuffers 和航向采样 worstMissing。cachedAtWorst 高先看发布与上传，低先看 DH 数据到达、读取机会与 recovered。early 只记提前发布次数。不要用累计缺列推断同一时刻的可见率。用已封装 jar 作类路径编译 tools/ai/dh_column_probe/flight/Arrival.java，对比同预算下延迟可读的页面，真实帧耗时另测。
 
 - 连续空读先看 recovered、retrySkips 和 FarMeshPrepare 的 deferred 与 failed。未命中不代表迟到，不能无限重试。压测需同时覆盖永久缺失、恢复、相同显示列与预览转正式。PageBench 分配量仅含读取线程，不能代替实际帧耗时。
+
+- db3a2fe66 的 aheadRoof 包含在 ahead 内。检查 absent 与 waiting 分辨无数据和上传积压。复用限同资源同内容。
