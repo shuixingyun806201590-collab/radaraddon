@@ -83,6 +83,7 @@ public final class ContinentGenerationSurface {
     public static void afterCarvers(WorldGenRegion region, ChunkAccess chunk) {
         TerrainWorldSnapshot snapshot = snapshot(region);
         if (snapshot == null || chunk.getStatus().isOrAfter(ChunkStatus.FEATURES)) return;
+        WonderSurface.finish(chunk, snapshot);
         fillWater(chunk, snapshot);
     }
 

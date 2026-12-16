@@ -14,8 +14,8 @@ import net.minecraft.world.level.levelgen.DensityFunction;
  * TERR-2 density function {@code radaraddon:continent_field} (card 3.2): wraps one vanilla input (the pack keeps the vanilla cache
  * markers outermost) and rewrites it per point from the zone distance (TERR-1 table) and the continent guide
  * ({@link ContinentShaping}). With no table the input is returned untouched; at d &gt;= {@link ZoneFieldConstants#OUTER} too, so
- * outside the sea band the world is vanilla bit for bit. Role {@code final} wraps the router's final density and cuts the river
- * channels (only on columns flagged near a river).
+ * outside the sea band the world is vanilla bit for bit. Role {@code final} adds the local geological features first
+ * and reserves the river and lake beds last. Sampling a base column and generating a chunk use the same rule.
  */
 public record ContinentField(Role role, DensityFunction input, java.util.Optional<DensityFunction> erosion,
 		java.util.Optional<DensityFunction> ridges) implements DensityFunction {
@@ -52,7 +52,18 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 		final int[] cx = new int[16], cz = new int[16];
 		final double[] rd = new double[16], rw = new double[16], wl = new double[16];
 		final boolean[] has = new boolean[16], valid = new boolean[16];
-		long owner;
+		private long owner;
+		private WonderLayout layout;
+		final WonderColumn[] shapes = new WonderColumn[16];
+		Scratch() { java.util.Arrays.setAll(shapes, i -> new WonderColumn()); }
+		WonderLayout layout(ContinentGuide g) {
+			if (owner != g.id) {
+				java.util.Arrays.fill(valid, false);
+				layout = g.version >= 3 && g.hasWater() ? WonderLayout.forGuide(g) : null;
+				owner = g.id;
+			}
+			return layout;
+		}
 	}
 
 	private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
@@ -77,13 +88,16 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 		if (role == Role.FINAL) {
 			ContinentGuide g = ContinentTerrain.guide();
 			if (g == null || !g.hasWater()) return;
-			// one noise cell (or column) far from every river: nothing to cut (corners of the array's box, flags per 32 blocks)
+			// Neither water nor a relief site touches this cell. Site margins exceed one noise cell.
 			FunctionContext a = provider.forIndex(0);
 			int ax = a.blockX(), az = a.blockZ();
 			FunctionContext b = provider.forIndex(n - 1);
 			int bx = b.blockX(), bz = b.blockZ();
 			if (Math.abs(ax - bx) <= 16 && Math.abs(az - bz) <= 16 && !g.nearWater(ax, az) && !g.nearWater(bx, bz)
-					&& !g.nearWater(ax, bz) && !g.nearWater(bx, az)) return;
+					&& !g.nearWater(ax, bz) && !g.nearWater(bx, az)) {
+				WonderLayout layout = SCRATCH.get().layout(g);
+				if (layout == null || layout.at(ax, az, 16) == null) return;
+			}
 			for (int i = 0; i < n; i++) {
 				FunctionContext c = provider.forIndex(i);
 				values[i] = carve(values[i], c.blockX(), c.blockY(), c.blockZ());
@@ -124,21 +138,31 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 		};
 	}
 
-	/** River carving applies only to the full-continent area; the transition has its own monotone surface. */
+	/** Relief and river carving apply only to the full continent. Water always has the last word. */
 	private static double carve(double v, int x, int y, int z) {
 		ContinentGuide g = ContinentTerrain.guide();
-		if (g == null || !g.nearWater(x, z) || !ContinentRegion.full(x, z)) return v;
+		if (g == null || !g.hasWater()) return v;
 		Scratch s = SCRATCH.get();
-		if (s.owner != g.id) { java.util.Arrays.fill(s.valid, false); s.owner = g.id; }
+		WonderLayout layout = s.layout(g);
+		WonderSite site = layout == null || y < WonderColumn.FLOOR || y > WonderColumn.CEILING ? null : layout.at(x,z,0);
+		if ((site == null && !g.nearWater(x, z)) || !ContinentRegion.full(x,z)) return v;
 		int slot = (x & 3) | ((z & 3) << 2);
 		if (!s.valid[slot] || s.cx[slot] != x || s.cz[slot] != z) {
 			s.valid[slot] = true; s.cx[slot] = x; s.cz[slot] = z;
-			if (g.version >= 3) s.has[slot] = g.water(x, z, s.water[slot]);
+			if (g.version >= 3) {
+				s.has[slot] = g.water(x, z, s.water[slot]);
+				// May first encounter this cell below or above the relief. Record the
+				// entire column, so a vertical traversal in either order agrees.
+				WonderSite anchor = layout.at(x,z,0);
+				if (anchor == null) s.shapes[slot].reset();
+				else s.shapes[slot].sample(anchor,x,z,WonderLayout.bank(s.has[slot],s.water[slot]));
+			}
 			else {
 				s.has[slot] = g.river(x, z, s.r);
 				s.rd[slot] = s.r[0]; s.rw[slot] = s.r[1]; s.wl[slot] = s.r[2];
 			}
 		}
+		if (site != null) v = s.shapes[slot].union(v,y);
 		if (!s.has[slot]) return v;
 		if (g.version >= 3) return ContinentShaping.finalWaterDensity(v, y, s.water[slot]);
 		return ContinentShaping.finalDensity(v, y, s.rd[slot], s.rw[slot], s.wl[slot]);

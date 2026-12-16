@@ -45,6 +45,8 @@ final class ContinentScenery implements ContinentCountryside.Output {
         int bx = origin.getX() & ~15, bz = origin.getZ() & ~15;
         if (region.getCenter().getMinBlockX() != bx || region.getCenter().getMinBlockZ() != bz) return false;
         var guide = snapshot.guide();
+        // No fields or stone yards on the roof of a sea arch or a giant tree.
+        if (guide.hasWater() && WonderLayout.forGuide(guide).at(bx+8, bz+8, 10) != null) return false;
         int cx = ContinentCountryside.center(bx), cz = ContinentCountryside.center(bz);
         var site = ContinentCountryside.site(guide.seed,cx,cz,
                 guide.erosion(cx,cz),guide.vegBias(cx,cz),guide.coast(cx,cz));

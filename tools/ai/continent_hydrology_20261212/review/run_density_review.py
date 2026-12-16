@@ -20,7 +20,9 @@ def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 def sources(root, candidate):
     files=[root/REL/group/(name+'.java') for group,names in GROUPS.items() for name in names]
     if candidate:
-        for name in ['ContinentLake','ContinentLakeIndex','ContinentLakePlan','ContinentHydrologyBuilder']:
+        for name in ['ContinentLake','ContinentLakeIndex','ContinentLakePlan','ContinentHydrologyBuilder',
+                     'WonderLayout','WonderSite','WonderMassifs','WonderWilds','WonderColumn','WonderSurface',
+                     'ContinentGenerationSurface','ContinentNaturalSurface']:
             p=root/REL/'worldgen/continent'/(name+'.java')
             if p.exists(): files.append(p)
     return files
