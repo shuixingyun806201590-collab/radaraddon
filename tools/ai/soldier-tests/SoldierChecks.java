@@ -22,6 +22,42 @@ public final class SoldierChecks {
         else { fail++; System.out.println("FAIL " + what); }
     }
 
+    static void wardrobe() {
+        int[] pair={0,2,3,1,0};
+        for(int m=0;m<5;m++)for(int seed=0;seed<2;seed++) {
+            int variant=SoldierOutfit.select(m==0?SoldierKind.LMG:SoldierKind.RIFLE,false,m,false,false,seed);
+            check(variant==pair[m]*2+seed,"wardrobe: ordinary squad role and variation");
+            check(SoldierOutfit.mobile(variant)==(m==1||m==2),"wardrobe: two mobile roles");
+            check(SoldierOutfit.select(0,false,m,true,false,seed)==8+seed,"wardrobe: airlift role");
+            check(SoldierOutfit.select(0,true,m,false,false,seed)==0,"wardrobe: legacy marked role");
+            check(SoldierOutfit.select(0,false,m,false,true,seed)==(MechanizedSquad.hasProp(m)?4:0)+seed,
+                    "wardrobe: mechanized carriers");
+        }
+        for(int i=0;i<10;i++)check(SoldierOutfit.find(SoldierOutfit.name(i))==i,"wardrobe: NBT round trip");
+        check(SoldierOutfit.find("")==-1 && SoldierOutfit.find("future")==-1,"wardrobe: legacy/unknown save");
+        SoldierRigState r=new SoldierRigState();
+        r.frame=new float[18*9];r.rests=new float[18*3];r.pelvis=1;r.spine=6;r.torso=7;
+        r.rightForearm=13;r.leftForearm=15;
+        System.arraycopy(new int[]{2,4,3,5,12,14,16,9},0,r.proneNodes,0,8);
+        for(int variant:new int[]{4,6})for(int t=0;t<=32;t++){
+            Arrays.fill(r.frame,0);
+            SoldierFlourish.apply(r,variant,3,SoldierPose.THROW,false,t,1,t,-1,0,0);
+            if(t==0||t==6||t==18||t==32)check(Arrays.equals(r.frame,new float[r.frame.length]),"wardrobe: hand anchor "+t);
+            else if(t>6)check(r.frame[6*9+3]!=0,"wardrobe: wind-up and recovery");
+        }
+        for(int seed=0;seed<2;seed++){
+            r.lowerClip=SoldierRigPlan.CROUCH;Arrays.fill(r.frame,0);
+            SoldierFlourish.apply(r,2,seed,SoldierPose.CROUCH,false,1,-1,-1,-1,0,0);
+            check(r.frame[r.proneNodes[seed]*9+3]>65 && r.frame[r.proneNodes[1-seed]*9+3]<10,"wardrobe: planted knee");
+        }
+        for(int rope:new int[]{0,1,7,14,16,30,100}){
+            Arrays.fill(r.frame,0);r.frame[16*9+6]=1;
+            SoldierFlourish.apply(r,8,0,SoldierPose.HOLD,false,10,1,-1,1,rope,0);
+            check(r.frame[16*9+6]==0 && r.frame[2*9+4]>0 && r.frame[4*9+4]<0,"wardrobe: seated hips and free hands");
+            for(float v:r.frame)if(!Float.isFinite(v))check(false,"wardrobe: finite transport pose");
+        }
+    }
+
     static void motor() {
         int[] roster=MotorSquad.roster(0);
         check(Arrays.stream(roster).filter(role->role==MotorSquad.GRENADIER).count()==3,"three grenadier IDs");
@@ -48,6 +84,7 @@ public final class SoldierChecks {
         check(FriendRules.full(true,0,32) && FriendRules.full(false,0,32), "server caps");
         root = Path.of(a.length > 0 ? a[0] : ".");
         Set<String> only = new HashSet<>(Arrays.asList(a).subList(Math.min(1, a.length), a.length));
+        if (only.isEmpty() || only.contains("wardrobe")) wardrobe();
         if (only.isEmpty() || only.contains("motor")) motor();
         if (only.isEmpty() || only.contains("brain")) brain();
         if (only.isEmpty() || only.contains("gun")) gun();

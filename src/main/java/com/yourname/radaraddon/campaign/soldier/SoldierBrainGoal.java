@@ -96,6 +96,7 @@ public final class SoldierBrainGoal extends Goal {
     /** SOLDIER-4B1: throwing the squad's smoke (to throwTo); the throw pose runs on until throwPoseUntil after the release. */
     private boolean throwing;
     private SoldierGrenadeAttack grenades;
+    private boolean surging;
     private Vec3 throwTo;
     private long throwPoseUntil = Long.MIN_VALUE / 2;
     /** SOLDIER-4B1: fan search for a move-up / fall-back spot: 8 blocks out to at most 12. */
@@ -214,6 +215,15 @@ public final class SoldierBrainGoal extends Goal {
         throwStep(l, now);   // SOLDIER-4B1: before the sleep check - a due throw is never missed
         double near = body.group().referenceDistance(body, l);
         SoldierSquad team=squadOf();
+        if(s instanceof SoldierMob stunned && now<stunned.dazedUntil && !s.isPassenger()){
+            if(grenades!=null && stunned.grenadeThrowActive()) grenades.cancel(now);
+            s.getNavigation().stop();
+            if(window!=null) leaveWindow(team,now);
+            nextMarch=nextPath=pathRetry=0;
+            lastGo=-1;
+            interruptMove(team,now,stunned.canStand()?SoldierPose.CROUCH:SoldierPose.PRONE);
+            return;
+        }
         if(s instanceof SoldierMob actor){
             int action=actor.motion.update(actor,team,now);
             if(SoldierMob.DEBUG && now-lastMotionReport>=100 && (actor.motion.active(now) || action>=0)){
@@ -374,6 +384,13 @@ public final class SoldierBrainGoal extends Goal {
         lowStance(l, now);
         int before = brain.state;
         brain.step(sense, rng);
+        // Accelerate an already approved move. Stop, retreat, cover and player overrides keep priority.
+        boolean surge = squad!=null && now<squad.rushUntil && s instanceof SoldierMob runner
+                && SoldierOutfit.mobile(runner.outfit()) && brain.state==SoldierBrain.MOVE
+                && brain.go==SoldierBrain.GO_GOAL && sense.goal && !sense.atGoal && !sense.retreating
+                && !sense.throwing && !sense.yieldTank && !sense.newHit && !body.followPriority()
+                && sense.duck==SoldierThreats.NONE && !sense.duckProne && now>=signalUntil;
+        if (surge) sense.sprint=true;
         if (squad != null) {
             int member = body.member();
             if (brain.state == SoldierBrain.ADVANCE) {
@@ -431,7 +448,7 @@ public final class SoldierBrainGoal extends Goal {
         unstick(l, now);
 
         // SOLDIER-4A-S: a walk is not stopped before it has lasted SoldierPose.DWELL ticks (no walk-stop-walk flicker)
-        int want = SoldierBrain.shownPose(brain.pose, brain.state, now < signalUntil);
+        int want = surge ? SoldierPose.RUSH : SoldierBrain.shownPose(brain.pose, brain.state, now < signalUntil);
         crawl = !sense.throwing && brain.state == SoldierBrain.COVER && cover != null && !sense.floorMove && s.onGround()
                 && !s.isInWater() && Math.abs(cover[1] - s.getY()) < .4
                 && Math.hypot(cover[0]+.5-s.getX(), cover[2]+.5-s.getZ()) <= 3.5
@@ -445,7 +462,7 @@ public final class SoldierBrainGoal extends Goal {
         if (next == poseNow) poseHeld++;
         else { poseNow = next; poseHeld = 0; }
         body.setSoldierPose(next);
-        move(l, now, near, aside);
+        move(l, now, near, aside, surge);
         Vec3 grenadeFace = s instanceof SoldierMob mob && mob.grenadeThrowActive() && grenades != null ? grenades.facing() : null;
         face(grenadeFace != null ? grenadeFace : sense.throwing && throwTo != null ? throwTo : threat != null ? threat : posted ? windowWatch : watchAt, watch || posted);
         diagnostics(now);
@@ -1350,7 +1367,7 @@ public final class SoldierBrainGoal extends Goal {
 
     // ---------------- moving ----------------
 
-    private void move(ServerLevel l, long now, double near, double[] aside) {
+    private void move(ServerLevel l, long now, double near, double[] aside, boolean surgeOnOrder) {
         int go = brain.go;
         if (detour != null && now < detourUntil && go != SoldierBrain.GO_NONE) {
             if (lastGo != -2 && request(now,false)) { s.getNavigation().moveTo(detour.x, detour.y, detour.z, RUN); lastGo = -2; }
@@ -1379,6 +1396,11 @@ public final class SoldierBrainGoal extends Goal {
         }
         if (poseNow == SoldierPose.PRONE && !crawl) { s.getNavigation().stop(); lastGo = -1; return; }
         if (crawl) s.getNavigation().setSpeedModifier(.43);
+        else if (go==SoldierBrain.GO_GOAL && !s.getNavigation().isDone() && (surging || surgeOnOrder)) {
+            double dist=Math.hypot(body.goalX()-s.getX(),body.goalZ()-s.getZ());
+            s.getNavigation().setSpeedModifier(surgeOnOrder || sense.retreating || sense.sprint ? 1.48 : dist>LEG ? RUN : WALK);
+        }
+        surging=surgeOnOrder;
         boolean fresh = go != lastGo;
         if (fresh && !s.getNavigation().isDone()) s.getNavigation().stop();
         if (!fresh && now < nextPath && !s.getNavigation().isDone()) return;
@@ -1423,7 +1445,7 @@ public final class SoldierBrainGoal extends Goal {
                 double f = dist > LEG ? LEG / dist : 1;
                 tx = s.getX() + dx * f; tz = s.getZ() + dz * f;
                 ty = groundY(l, tx, tz);
-                speed = sense.retreating ? 1.48 : dist > LEG ? RUN : WALK;
+                speed = sense.retreating || surgeOnOrder ? 1.48 : dist > LEG ? RUN : WALK;
             }
         }
         nextPath = now + SoldierPathBudget.repath(near);

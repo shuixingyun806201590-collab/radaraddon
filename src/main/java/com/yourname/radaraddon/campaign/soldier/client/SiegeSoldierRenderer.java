@@ -58,6 +58,7 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Siege] soldier renderer: {} new-pose models present (others drawn as fallback poses)", extra);
         SoldierRigRenderer.reload(context.getResourceManager(), holds);
         SoldierGrenadeRenderer.reload();
+        SoldierWardrobe.reload(context.getResourceManager());
         if (missing.isEmpty()) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Siege] soldier renderer ready: {} soldier models found, parsing in the background", found);
         else com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[Siege] soldier renderer: {} models found, MISSING {} - those soldiers will not show", found, missing);
     }

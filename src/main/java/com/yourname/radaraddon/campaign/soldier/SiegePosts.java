@@ -97,6 +97,7 @@ public final class SiegePosts {
             soldier.homeTown = town;
             soldier.homeSector = sector;
             soldier.setKind(alive % SiegeStrength.SQUAD == 0 ? SoldierKind.LMG : SoldierKind.RIFLE);
+            soldier.dress(alive % SiegeStrength.SQUAD, false, false);
             soldier.moveTo(x+.5,y,z+.5,0,0);
             if (!l.addFreshEntity(soldier)) continue;
             if (soldier.idle) { soldier.discard(); break; }
