@@ -20,7 +20,7 @@ import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.entity.IEntityAdditionalSpawnData;
 
 /**
- * A finite, fused hand grenade, showing the existing bread grenade model through KIT_PROP. Vanilla throwable flight and
+ * A shared Minecraft throwable. The native stack distinguishes the flash effect from the existing item. Vanilla throwable flight and
  * entity collisions stay authoritative; the additional ship-voxel check prevents crossing a loaded VS hull. Impact never
  * causes contact damage: it stops the grenade outside the surface and gravity lets it drop before the fuse expires.
  */
@@ -29,6 +29,7 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
     private int fuse = SoldierGrenadeBallistics.FUSE;
     private int sourceSide = SoldierSide.NONE;
     private int spawnOwnerId;
+    private int sourceSquad = Integer.MIN_VALUE;
     private boolean detonated;
 
     public SoldierGrenadeEntity(EntityType<? extends SoldierGrenadeEntity> type, Level level) {
@@ -40,6 +41,8 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
         this(SoldierContent.GRENADE, level);
         setOwner(thrower);
         sourceSide = thrower.side();
+        sourceSquad = thrower.squad();
+        if (thrower.hasFlash()) setItem(thrower.getOffhandItem().copyWithCount(1));
         if (thrower.stamp() != 0L) getPersistentData().putLong("CampaignSource", thrower.stamp());
     }
 
@@ -134,6 +137,15 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
         }
         detonated = true;
         Entity owner = getOwner();
+        if (owner instanceof SoldierMob mob && mob.isAlive() && mob.side()==sourceSide && mob.squad()==sourceSquad) {
+            var team = mob.group().squad(mob);
+            if (team != null && SoldierOutfit.mobile(mob.outfit())) team.rushUntil = server.getGameTime()+40;
+        }
+        if (SoldierContent.FLASH_PROP != null && getItem().is(SoldierContent.FLASH_PROP)) {
+            SoldierFlash.pop(server, this, sourceSide);
+            discard();
+            return;
+        }
         server.explode(this, server.damageSources().explosion(this, owner), null,
                 at.x, at.y, at.z, SoldierGrenadeBallistics.POWER, false, Level.ExplosionInteraction.NONE);
         discard();
@@ -151,6 +163,7 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
         super.addAdditionalSaveData(tag); // owner UUID and the item are native projectile data
         tag.putInt(FUSE_KEY, Math.max(0, fuse));
         tag.putInt(SIDE_KEY, sourceSide);
+        tag.putInt("InfantrySourceSquad", sourceSquad);
     }
 
     @Override
@@ -158,6 +171,8 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
         super.readAdditionalSaveData(tag);
         fuse = tag.contains(FUSE_KEY) ? Math.max(0, Math.min(SoldierGrenadeBallistics.FUSE, tag.getInt(FUSE_KEY)))
                 : SoldierGrenadeBallistics.FUSE;
+        sourceSquad = tag.contains("InfantrySourceSquad", net.minecraft.nbt.Tag.TAG_INT)
+                ? tag.getInt("InfantrySourceSquad") : Integer.MIN_VALUE;
         int side = tag.contains(SIDE_KEY) ? tag.getInt(SIDE_KEY) : SoldierSide.NONE;
         sourceSide = side == SoldierSide.ENEMY || side == SoldierSide.FRIENDLY ? side : SoldierSide.NONE;
         setPortalCooldown();

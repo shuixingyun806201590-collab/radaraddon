@@ -109,6 +109,8 @@ public final class SoldierRigRenderer {
             r.spine = SamModels.soldierNode(base, "spine");
             r.torso = SamModels.soldierNode(base, "torso");
             r.pelvis = SamModels.soldierNode(base, "pelvis");
+            r.rightForearm = SamModels.soldierNode(base, "right_forearm");
+            r.leftForearm = SamModels.soldierNode(base, "left_forearm");
             String[] nodes = {"right_leg", "left_leg", "right_shin", "left_shin", "right_arm", "left_arm", "weapon", "head"};
             for (int i = 0; i < nodes.length; i++) r.proneNodes[i] = SamModels.soldierNode(base, nodes[i]);
             r.lower = new float[n * 9];
@@ -329,12 +331,19 @@ public final class SoldierRigRenderer {
             }
         }
         float yaw=r.pelvisYaw;
+        float climb=-1;
+        int rope=0;
         if(!dead && s.getVehicle() instanceof com.yourname.radaraddon.campaign.DeckSeat seat){
+            climb=seat.progress(partial);
+            rope=seat.descent();
             com.yourname.radaraddon.ai.coordination.DeckMotion.pose(r.frame,r.pelvis,r.spine,r.proneNodes,seat.progress(partial));
             if(seat.descent()>0)com.yourname.radaraddon.ai.coordination.DeckMotion.rappel(r.frame,r.pelvis,r.spine,r.proneNodes,seat.descent(),partial);
             r.flat=0;
             yaw=Mth.rotLerp(partial,seat.yRotO,seat.getYRot());
         }
+        if(!dead) com.yourname.radaraddon.campaign.soldier.SoldierFlourish.apply(r,s.outfit(),
+                s.getUUID().hashCode(),want,moving,age,first?-1:dt,grenade?s.grenadeThrowAge(partial):-1,
+                climb,rope,partial);
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(180f - yaw));
         if (dead) {
@@ -346,8 +355,9 @@ public final class SoldierRigRenderer {
             pose.translate(0, 0.4f * r.flat, 0.95f * r.flat);
             pose.mulPose(Axis.XP.rotationDegrees(-90f * r.flat));
         }
-        boolean drawn = SamModels.drawSoldierRig(base, r.frame, level, SoldierLod.EDGE, pose, buffers, light, overlay);
-        if (drawn) SiegeSoldierRenderer.uniform(s,true,r.frame,level,pose,buffers,light,overlay);
+        boolean dressed = SoldierWardrobe.draw(s, base, r, level, pose, buffers, light, overlay);
+        boolean drawn = dressed || SamModels.drawSoldierRig(base, r.frame, level, SoldierLod.EDGE, pose, buffers, light, overlay);
+        if (drawn && !dressed) SiegeSoldierRenderer.uniform(s,true,r.frame,level,pose,buffers,light,overlay);
         if (drawn) SoldierGrenadeRenderer.draw(s, base, r.frame, grenade, partial, level, pose, buffers, light, overlay);
         pose.popPose();
         if (drawn) r.drawnAge = age;
