@@ -20,7 +20,8 @@ final class DhGroundObjectWatch {
     boolean positioned;
     private final DhGroundObjectFlightScan forward = new DhGroundObjectFlightScan();
     private boolean renewPending;
-    private int livePass, viewChunks;
+    private int livePass, viewChunks, leadPass;
+    private int serviceTicks;
     private long pendingSubscription;
     private int pendingRadius;
 
@@ -44,7 +45,8 @@ final class DhGroundObjectWatch {
     }
     void position(double x, double z, int nearRadius) {
         forward.position(x, z, positioned);
-        if (!positioned || !forward.moving()) livePass = 0;
+        if (!positioned || !forward.moving()) livePass = leadPass = 0;
+        if (world != null) timing(world.timing);
         viewChunks = Math.max(2, nearRadius - 2);
         this.x = x; this.z = z;
         int cx = (int) Math.floor(x / 16), cz = (int) Math.floor(z / 16);
@@ -62,7 +64,20 @@ final class DhGroundObjectWatch {
     boolean within(int cx, int cz) { return positioned && DhGroundObjectScan.within(cx, cz, x, z, radius); }
     long next() {
         int lane = ++turns & 3;
-        if (lane == 0) return far.next();
+        if (lane == 0) {
+            // One of eight existing lookups. Keep the other far turns, complete
+            // page lane and live edge intact. No extra world or disk requests.
+            if ((turns & 7) == 0 && serviceTicks > 0 && radius >= 384 && forward.moving()) {
+                int ahead = (int)Math.min(radius - 64, forward.lead(serviceTicks));
+                if (ahead > forward.lead(0) + 32) {
+                    int i = leadPass++ & 7;
+                    int lateral = (i >> 1) * ((i & 1) == 0 ? 16 : -16);
+                    long key = forward.sampleChunk(ahead + ((i & 1) == 0 ? 32 : -16), lateral);
+                    if (within(DhGroundObjectChunk.x(key), DhGroundObjectChunk.z(key))) return key;
+                }
+            }
+            return far.next();
+        }
         if (lane == 1 && forward.moving()) {
             long key = forward.liveEdge(livePass++, viewChunks, radius);
             if (within(DhGroundObjectChunk.x(key), DhGroundObjectChunk.z(key))) return key;
@@ -70,10 +85,11 @@ final class DhGroundObjectWatch {
         return lane == 2 ? forward.next(radius, near) : near.next();
     }
     static int wireBytes(DhGroundObjectChunk c) { return 1024 + DhGroundObjectCodec.encodedSize(c); }
+    void timing(DhGroundObjectTiming timing) { serviceTicks = timing.ticks(); }
     boolean moving() { return forward.moving(); }
 
     double preparationScore(int cx, int cz) {
-        return forward.preparationScore(cx * 16.0 + 8 - x, cz * 16.0 + 8 - z);
+        return forward.preparationScore(cx * 16.0 + 8 - x, cz * 16.0 + 8 - z, serviceTicks);
     }
     double priority(int cx, int cz) {
         return forward.priority(cx * 16.0 + 8 - x, cz * 16.0 + 8 - z);

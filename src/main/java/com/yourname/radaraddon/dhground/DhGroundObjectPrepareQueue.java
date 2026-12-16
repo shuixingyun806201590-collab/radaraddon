@@ -144,6 +144,8 @@ public final class DhGroundObjectPrepareQueue<W> {
                 // Keep the capture request fresh without restarting an already-detached capture job.
                 backend.ready(e.key.world(), e.key.x(), e.key.z(), tick);
                 if (!held && backend.captured(e.key.world(), e.key.x(), e.key.z())) {
+                    if (!e.actualWorld && e.objectRequested)
+                        backend.completed(e.key.world(), e.started - e.enqueued, e.ready - e.started, tick - e.ready);
                     retire(e, false); it.remove(); completed++;
                 }
             }
