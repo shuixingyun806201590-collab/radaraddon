@@ -18,11 +18,15 @@ abstract class MixinClientLightBudget {
 
     @Inject(method = {"tickEntities", "m_104804_"}, at = @At("HEAD"), remap = false, require = 0)
     private void radaraddon$beginEntities(CallbackInfo ci) {
-        radaraddon$entityTickStart = CombatPerfProbe.start();
+        radaraddon$entityTickStart = System.nanoTime();
     }
 
     @Inject(method = {"tickEntities", "m_104804_"}, at = @At("RETURN"), remap = false, require = 0)
     private void radaraddon$endEntities(CallbackInfo ci) {
+        if (radaraddon$entityTickStart == 0) return;
+        long now = System.nanoTime();
+        RenderPacing.entities(now - radaraddon$entityTickStart, now);
+        FrameCostLog.entities(now - radaraddon$entityTickStart);
         CombatPerfProbe.end(CombatPerfProbe.CLIENT_ENTITY_NS, radaraddon$entityTickStart);
         radaraddon$entityTickStart = 0;
     }

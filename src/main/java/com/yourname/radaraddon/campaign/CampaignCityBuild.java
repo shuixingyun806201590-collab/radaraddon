@@ -749,8 +749,20 @@ final class CampaignCityBuild {
 
     /** The town planner's thread (plans, names, and the capital test command's search, one after another). */
     static synchronized java.util.concurrent.ExecutorService pool() {
-        if (pool == null) pool = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "radaraddon-campaign-city"); t.setDaemon(true); return t; });
+        if (pool == null) pool = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(() -> CityPlan.runWorker(r, CampaignCityBuild::plannerCheckpoint), "radaraddon-campaign-city");
+            t.setDaemon(true);
+            return t;
+        });
         return pool;
+    }
+
+    private static void plannerCheckpoint() {
+        int pressure = com.yourname.radaraddon.world.TerrainPacing.integrated(System.nanoTime());
+        if (pressure == 0 || Thread.currentThread().isInterrupted()) return;
+        Runtime vm = Runtime.getRuntime();
+        if (vm.totalMemory() - vm.freeMemory() >= vm.maxMemory() * 85 / 100)
+            java.util.concurrent.locks.LockSupport.parkNanos(pressure == 2 ? 2_000_000L : 500_000L);
     }
 
     static String status(ServerLevel l) {

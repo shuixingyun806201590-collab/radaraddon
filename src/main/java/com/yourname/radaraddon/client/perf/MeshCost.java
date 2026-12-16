@@ -17,7 +17,8 @@ public final class MeshCost {
     public static void update(long total, long wait) { update += total; waitNs += wait; }
     public static void upload(long total) { upload += total; }
 
-    public static void frame(long delta) {
+    public static void frame(long delta, long tickStart) {
+        FrameStalls.sample(delta, update + upload, waitNs, shipNow, tickStart);
         boolean slow = delta >= 50_000_000L;
         int tier = com.yourname.radaraddon.world.TerrainPacing.recent(System.nanoTime());
         if (tier > 0) paced++;

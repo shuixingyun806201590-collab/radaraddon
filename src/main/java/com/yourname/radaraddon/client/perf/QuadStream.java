@@ -90,6 +90,7 @@ final class QuadStreamRange {
         long fence = fences[candidate];
         if (fence == 0) return true;
         int status = glClientWaitSync(fence, 0, 0L);
+        if (status == GL_TIMEOUT_EXPIRED) FrameStalls.timeout();
         if (status == GL_WAIT_FAILED) blocked = true;
         if (status != GL_ALREADY_SIGNALED && status != GL_CONDITION_SATISFIED) return false;
         glDeleteSync(fence);

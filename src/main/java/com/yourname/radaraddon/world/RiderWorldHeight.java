@@ -31,11 +31,21 @@ public final class RiderWorldHeight {
         return SEAT.equals(type) || FLIGHT_SEAT.equals(type);
     }
 
+    private static final boolean NO_GRACE = Boolean.getBoolean("radaraddon.disableFlightFluidGrace");
+
+    // VS 2.3.0-beta.10 line 198 scans the original world box first. A previous
+    // long tick may have invalidated the carrier velocity sample by then.
+    public static boolean fluidPassenger(ServerPlayer player, Entity seat) {
+        return isFlightSeat(seat) && (RiderChunkGate.movingSeat(player, seat)
+                || (!NO_GRACE && RiderChunkGate.recentTravel(player)
+                    && RiderChunkGate.open(player.serverLevel(), player.getBlockX() >> 4, player.getBlockZ() >> 4)));
+    }
+
     /** Only world cells touching this scoped passenger; nearby ships retain their actual fluid readers. */
     public static boolean missingFluidCell(ServerPlayer player, ServerLevel level, BlockPos pos) {
         if (player instanceof net.minecraftforge.common.util.FakePlayer) return false;
         Entity seat = player.getVehicle();
-        if (!isFlightSeat(seat) || !RiderChunkGate.movingSeat(player, seat)) return false;
+        if (!fluidPassenger(player, seat)) return false;
         AABB body = player.getBoundingBox();
         int x = pos.getX(), y = pos.getY(), z = pos.getZ();
         return x + 1.0 > body.minX && x < body.maxX && y + 1.0 > body.minY && y < body.maxY
