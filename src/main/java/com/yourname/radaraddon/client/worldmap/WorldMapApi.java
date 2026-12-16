@@ -65,12 +65,17 @@ public final class WorldMapApi {
 
     public static void paint(GuiGraphics g, int x, int y, int w, int h, WorldMapView view, int mx, int my,
                              @Nullable LongPredicate vsShips) {
+        paint(g,x,y,w,h,view,mx,my,vsShips,null);
+    }
+
+    public static void paint(GuiGraphics g,int x,int y,int w,int h,WorldMapView view,int mx,int my,
+                             @Nullable LongPredicate vsShips,@Nullable RadioTerrain style) {
         if (w <= 0 || h <= 0 || view == null || !view.valid()) return;
         RenderSystem.disableDepthTest();
         com.yourname.radaraddon.client.ShaderPipelineCompat.pushPipeline();
         try {
             WorldMapEngine.INSTANCE.noteView(view, w, h);
-            WorldMapPainter.draw(g, x, y, w, h, view);
+            WorldMapPainter.draw(g, x, y, w, h, view,style);
             WorldMapShips.draw(g, x, y, w, h, view, mx, my, vsShips);
             WorldMapSaClient.draw(g, x, y, w, h, view);
             WorldMapContraptions.draw(g, x, y, w, h, view);
