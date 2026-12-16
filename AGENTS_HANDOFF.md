@@ -5,7 +5,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex [大陆风貌](docs/ai/tasks/2026-12-16-atlas55.md) integrate-city54-20261216，V55@4443512861b1 已留图，追加 [巨型奇观](docs/ai/tasks/2026-12-16-wonders56.md)，预览后再部署。
+- Codex 海猴 [城市V55](docs/ai/tasks/2026-12-16-atlas55.md) + [64种巨型奇观](docs/ai/tasks/2026-12-16-wonders56.md) integrate-city54-20261216@430a48f3a23e 已推、登记、通知。候选3585FD06 含3d2eb331fc0d，36项齐。已交104图，待用户确认后再覆盖与实测。
 - Codex [电台 GPS 双底图](docs/ai/tasks/2026-12-16-radio-gps.md) integrate-coordination-20261215，战术电台、worldmap 指挥层、仅客户端底图。
 - Codex [步兵班组 AI 二代](docs/ai/tasks/2026-12-16-squad-mind.md) integrate-coordination-20261215@826e9f1a5009，含 3c11d87c4d73，radionet 16，本机未推未通知，已登记 30/30。海猴候选 46CE69A3，退出后守护切换，核对任务卡状态，实机待验。
 - Codex [大陆聚落 V54](docs/ai/tasks/2026-12-16-city54.md) integrate-city54-20261216@4b028f98150c 已推，海猴候选 9E4770E4，28 项齐。待安全退出后合线部署、实测。
