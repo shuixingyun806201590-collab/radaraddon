@@ -56,7 +56,9 @@ public final class SoldierRigState {
     public float[] rests;
     public int carried = SoldierPose.HOLD;
     public int stanceChanged = Integer.MIN_VALUE;
-    public float flat;
+    public float flat, kneeWeight, strideWeight, restWeight, landingWeight;
+    public boolean onRope;
+    public int rightForearm = -1, leftForearm = -1;
     public int lowerT = SoldierRig.BLEND_MIN, upperT = SoldierRig.BLEND_MIN;
     public float lastUpperTick, lastTwist, lastKick, drawnAge = Float.NaN;
 }

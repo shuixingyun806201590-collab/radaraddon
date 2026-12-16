@@ -173,7 +173,19 @@ public final class SamNode {
   for(SamNode child:children)child.sampleSoldier(t,s,out);
  }
  /** SOLDIER-ANIM: draws with the given track values (9 floats a node at soldierIndex) on the rest; same transform as drawSoldier. */
+ boolean sameSkeleton(SamNode other){
+  if(!name.equals(other.name)||children.size()!=other.children.size())return false;
+  for(int i=0;i<children.size();i++)if(!children.get(i).sameSkeleton(other.children.get(i)))return false;
+  return true;
+ }
  void drawSoldierArray(PoseStack p,VertexConsumer out,int light,int overlay,int level,float[] v){
+  drawSoldierArray(p,out,light,overlay,level,v,this,0);
+ }
+ // Always transform on the source skeleton. The optional second tree supplies only the visible faces.
+ void drawSoldierArray(PoseStack p,VertexConsumer out,int light,int overlay,int level,float[] v,SamNode mesh,int from){
+  // The original head and nose keep their own atlas and pivot underneath the new hat.
+  boolean originalFace=from>0&&("head".equals(name)||"nose".equals(name));
+  if(soldierEnd<=from&&!originalFace&&children.isEmpty())return;
   int o=soldierIndex*9;
   float px=0,py=0,pz=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1;
   if(o>=0&&o+9<=v.length){px=v[o];py=v[o+1];pz=v[o+2];rx=v[o+3];ry=v[o+4];rz=v[o+5];sx=v[o+6];sy=v[o+7];sz=v[o+8];}
@@ -188,10 +200,11 @@ public final class SamNode {
    if(sx!=1||sy!=1||sz!=1)p.scale(sx,sy,sz);
    p.translate(-pivot[0],-pivot[1],-pivot[2]);
   }
-  var pose=p.last();
-  List<float[]> list=soldierQuads!=null&&level>=0&&level<soldierQuads.length?soldierQuads[level]:quads;
-  SamMeshVertices.draw(list,pose,out,light,overlay);
-  for(SamNode child:children)child.drawSoldierArray(p,out,light,overlay,level,v);
+  if(soldierIndex>=from||originalFace){
+   List<float[]> list=mesh.soldierQuads!=null&&level>=0&&level<mesh.soldierQuads.length?mesh.soldierQuads[level]:mesh.quads;
+   SamMeshVertices.draw(list,p.last(),out,light,overlay);
+  }
+  for(int i=0;i<children.size();i++)children.get(i).drawSoldierArray(p,out,light,overlay,level,v,mesh.children.get(i),from);
   if(!still)p.popPose();
  }
  /** SOLDIER-ANIM: this node and its children are the spine's subtree (the upper layer); marks by soldierIndex. */

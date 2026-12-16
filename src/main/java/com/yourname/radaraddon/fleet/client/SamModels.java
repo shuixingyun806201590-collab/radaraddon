@@ -98,6 +98,20 @@ public final class SamModels {
   for(SamNode n:model)n.drawSoldierArray(p,out,light,overlay,level,values);
   return true;
  }
+ /** Original pivots, animation tracks and held-item subtree with a replacement body mesh. */
+ public static boolean drawDressed(String id,String dress,ResourceLocation skin,int itemRoot,float[] values,int level,
+                                   float[] edges,PoseStack p,MultiBufferSource b,int light,int overlay){
+  List<SamNode> rig=MODELS.get(id), mesh=MODELS.get(dress);
+  if(mesh==null){ready(dress);return false;}
+  if(rig==null||rig.size()!=1||mesh.size()!=1||itemRoot<=0||soldierNodes(id)*9>values.length)return false;
+  SamNode root=rig.get(0),body=mesh.get(0);
+  if(!root.sameSkeleton(body))return false;
+  if(SOLDIER_LOD.add(id))root.soldierLod(edges);
+  if(SOLDIER_LOD.add(dress))body.soldierLod(edges);
+  root.drawSoldierArray(p,b.getBuffer(RenderType.entityCutoutNoCull(skin)),light,overlay,level,values,body,0);
+  root.drawSoldierArray(p,b.getBuffer(RenderType.entityCutoutNoCull(texture(id))),light,overlay,level,values,root,itemRoot);
+  return true;
+ }
  /** SOLDIER-ANIM: per node, whether it is under the named node (the upper layer: "spine"); null while parsing. */
  public static boolean[] soldierLayer(String id,String top){
   List<SamNode> model=MODELS.get(id);

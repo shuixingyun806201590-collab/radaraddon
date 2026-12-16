@@ -32,6 +32,8 @@ public final class SoldierSquad {
     public int duckTakenSerial = -1;
 
     /** SOLDIER-4A #3: a member of this team is actually moving up (ADVANCE) - refreshed by that member every tick. */
+    /** Short cosmetic/stride boost on the current order. Never queues a new destination. */
+    public long rushUntil;
     public long boundingUntil = Long.MIN_VALUE / 2;
     public int boundTeam = -1;
 

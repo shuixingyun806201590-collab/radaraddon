@@ -26,7 +26,7 @@ public final class SoldierContent {
 
     public static final ResourceLocation GRENADE_ID = new ResourceLocation("radaraddon", "soldier_grenade");
     public static EntityType<SoldierGrenadeEntity> GRENADE;
-    static net.minecraft.world.item.Item KIT_PROP;
+    static net.minecraft.world.item.Item KIT_PROP, FLASH_PROP;
     private SoldierContent() {}
 
     @SubscribeEvent
@@ -34,6 +34,8 @@ public final class SoldierContent {
         e.register(Registries.ITEM, h -> {
             KIT_PROP = new net.minecraft.world.item.Item(new net.minecraft.world.item.Item.Properties().stacksTo(1));
             h.register(new ResourceLocation("radaraddon","mechanized_kit_prop"), KIT_PROP);
+            FLASH_PROP = new net.minecraft.world.item.Item(new net.minecraft.world.item.Item.Properties().stacksTo(1));
+            h.register(new ResourceLocation("radaraddon","infantry_flash"), FLASH_PROP);
         });
         e.register(Registries.ENTITY_TYPE, h -> {
             SOLDIER = EntityType.Builder.<SiegeSoldier>of(SiegeSoldier::new, MobCategory.MISC)

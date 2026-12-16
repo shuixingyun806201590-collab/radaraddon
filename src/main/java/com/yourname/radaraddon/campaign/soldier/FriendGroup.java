@@ -433,6 +433,7 @@ public final class FriendGroup implements SoldierGroup {
             if (s == null) continue;
             s.owner = p.getUUID();
             s.setKind(i % SQUAD == 0 ? SoldierKind.LMG : SoldierKind.RIFLE);
+            s.dress(i % SQUAD, false, false);
             float yaw = p.getYRot();
             s.moveTo(bx + .5, found, bz + .5, yaw, 0f);
             s.yBodyRot = yaw;
