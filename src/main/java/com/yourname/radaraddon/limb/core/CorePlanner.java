@@ -521,10 +521,13 @@ public final class CorePlanner {
             if(fw!=null && profile!=null && jump==JUMP_NONE && !lying){
                 CoreLeg leg=legs[i];
                 double[] bias=profile.sample(i,phase);
-                CorePose custom=leg.solve(s.toBody(fw),bias);
-                if(custom.miss<=Math.max(.07,poses[i].miss)
-                    && CoreClip.hull(custom.points,leg.radius,hullBoxes,leg.hip,.9)<=CLIP_OK
-                    && intrusion(custom,leg,s,g)<=.035) poses[i]=custom;
+                CorePose custom=leg.solve(s.toBody(fw),bias,profile.shaped[i]);
+                if(custom.miss<=Math.max(.07,poses[i].miss+(profile.shaped[i]?.025:0))
+                    && CoreClip.hull(custom.points,leg.radius,hullBoxes,leg.hip,.9)<=CLIP_OK){
+                    double depth=intrusion(custom,leg,s,g);
+                    if(depth<=.035 || (profile.shaped[i] && lgF==null && surfN[1]>.9
+                            && depth<=intrusion(poses[i],leg,s,g)+.001)) poses[i]=custom;
+                }
             }
 			if (fw!=null && lgF==null && surfN[1]>0.9 && !lying && jump!=JUMP_PUSH)
 				poses[i]=clearPose(i,s,g,fw,poses[i]);
@@ -576,7 +579,8 @@ public final class CorePlanner {
 		for(int j=0;j<3 && depth>0.035;j++) {
 			lift=Math.min(leg.length*0.45,lift+depth+0.04);
 			double[] raised={target[0],target[1]+lift,target[2]};
-			CorePose candidate=leg.solve(s.toBody(raised));
+			CorePose candidate=profile!=null && profile.shaped[i] && jump==JUMP_NONE ?
+                    leg.solve(s.toBody(raised),profile.sample(i,phase),true):leg.solve(s.toBody(raised));
 			double next=intrusion(candidate,leg,s,g);
 			if(next>=depth || CoreClip.hull(candidate.points,leg.radius,hullBoxes,leg.hip,0.9)>CLIP_OK) break;
 			pose=candidate;

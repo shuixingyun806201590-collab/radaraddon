@@ -275,7 +275,10 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	private LimbJointFollower smooth;   // LIMB-IK2 P0-B: LimbJointProfile (ik2) or LimbJointSmooth (legacy), LimbTentacleConfig
 	private long smoothTick = Long.MIN_VALUE;
 	/** LIMB-14: no clearance this tick (LimbJointsPacket#CONTACT; LIMB-14c: the server never asks it now - always false there). */
-	private boolean coreContact;
+    private boolean finalPose;
+    void finalPose(boolean value){finalPose=value;}
+    private double[] lastTipPose;
+    private boolean coreContact;
 	/** LIMB-10: a claw on the tip (saved: {@link #NBT_CLAW}); the tentacle's controller (server, made on the first order; not saved). */
 	private boolean claw;
     private boolean lance;
@@ -616,7 +619,11 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 
 	/** LIMB-7b: the new core's joint angles into the servo. */
 	private void coreTargets(CraneRigServo s) {
-		double[] t = coreT;
+        double[] t = coreT;
+        if(lance && level!=null && level.isClientSide && finalPose && t!=null && t.length==s.size()){
+            for(int i=0;i<t.length;i++)s.snapTo(i,t[i]);
+            return;
+        }
 		if (claw && Double.isFinite(coreSpeed) && level != null) {
 			// LIMB-14: a tentacle's joints through a damped spring each, at the order's speed; the servo takes its angles exactly
 			long now = level.getGameTime();
@@ -632,6 +639,13 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			}
 			smoothTick = now;
 			double[] out = smooth.step(t, coreSpeed);
+            if(lance && !level.isClientSide && tentacleCtl!=null && out.length>=2){
+                int j=out.length-2;
+                double before=out[j],side=out[j+1];
+                tentacleCtl.followTip(facing().get2DDataValue(),slide.geometry(hinges),s.values(),out,coreSpeed);
+                if(before!=out[j])smooth.pin(j,out[j]);
+                if(side!=out[j+1])smooth.pin(j+1,out[j+1]);
+            }
 			for (int i = 0; i < s.size(); i++) {
 				s.setSpeed(i, LimbJoints.servoSpeed(1.0));
 				double d = s.setTarget(i, out[i]);
@@ -1614,14 +1628,23 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 				s.snapTo(i, 0.0);
 			}
 		}
-		if (claw && core && !coreContact && !anyOut()) {
+		if (claw && core && !coreContact && !(client && lance && finalPose) && !anyOut()) {
 			// LIMB-14: a tentacle's segments stop against solid blocks - the world's, its own hull's (both sides alike)
 			LimbTentacleClearance.keep(level, worldPosition, facing().get2DDataValue(), slide.geometry(hinges), s, boundParts(), smooth, lance ? sweep : null, lance ? footCell() : null);
 		} else if (claw && !client) {
 			LimbTentacleClearance.idle(worldPosition);   // not tried this tick: nothing held back (no stale count for the detour)
 		}
-		double[][] pose = LimbKinematics.solve(facing().get2DDataValue(), slide.geometry(hinges), s.values());
-		if (!client && level.getGameTime() % LimbPartChunks.EVERY == 0L) {
+        if(!client && lance && core){
+            double[] angles=s.values();
+            if(!java.util.Arrays.equals(angles,lastTipPose) || (level.getGameTime()+worldPosition.hashCode())%2==0){
+                LimbJointsPacket.send((ServerLevel)level,worldPosition,new long[]{worldPosition.asLong()},
+                    new double[][]{angles},new float[]{0},new byte[]{0},new float[]{(float)coreSpeed},
+                    new byte[]{LimbJointsPacket.FINAL_POSE});
+                lastTipPose=angles;
+            }
+        }
+        double[][] pose = LimbKinematics.solve(facing().get2DDataValue(), slide.geometry(hinges), s.values());
+        if (!client && level.getGameTime() % LimbPartChunks.EVERY == 0L) {
 			// LB-2: the chunks the parts stand in load with the base (on a ship VS loads only the ship chunks with blocks)
 			LimbPartChunks.keep((ServerLevel) level, worldPosition, pose, LimbKinematics.rest(facing().get2DDataValue(), hinges));
 		}

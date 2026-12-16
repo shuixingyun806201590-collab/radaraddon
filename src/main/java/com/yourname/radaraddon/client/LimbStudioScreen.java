@@ -23,7 +23,34 @@ public final class LimbStudioScreen extends Screen {
     private static final int[] LEG={12,9,10,13,8,11}, BODY={0,1,2,3,4,5,6,7};
     private final Deque<byte[]> history=new ArrayDeque<>();
     private final BitSet targets=new BitSet();
-    private boolean sync,edited;
+    private boolean sync,edited,simple=true;
+    private int handle;
+    private double[] initial;
+    private static final String[] FORMS={"直膝","反折","高拱","折膝","低伏"};
+    private boolean shaping(){return page==0 && simple && legs.length>0;}
+    private int formHeight(){return Math.min(43,(height-138)/3);}
+    private void sketch(){
+        if(!shaping())return;
+        play=false;
+        reset();
+        view.solo=true;view.home(legs[leg]);
+        view.models=false;
+        if(draft.shaped[leg])stage.plan.poses[leg]=LegShape.outline(legs[leg],draft.keys[leg][0]);
+        else if(stage.plan.poses[leg]==null)stage.plan.poses[leg]=legs[leg].solve(stage.plan.home(leg));
+        message="选腿型，拖绿色关节点或脚掌，再点试走";
+    }
+    private void shape(double[] angles){
+        LegShape.save(stage.plan,draft,leg,angles);
+        var pose=LegShape.outline(legs[leg],angles);
+        stage.plan.poses[leg]=pose;
+        edited=true;
+        message=pose.foot[1]>=legs[leg].hip[1]?"脚掌高于基座，请向下拖动":"试走会自动计算落脚和抬腿，地形或限位会改变姿势";
+    }
+    private void form(int i){
+        remember();
+        if(play || stage.tick!=0 || !view.solo)sketch();
+        shape(LegShape.preset(legs[leg].links,i));rebuildWidgets();
+    }
     private int bank;
     private double mouseX,mouseY,oldSpread,oldLift,oldOffset,oldBend;
     private int panel(){return width-148;}
@@ -37,7 +64,7 @@ public final class LimbStudioScreen extends Screen {
     }
     private void undo(){
         if(history.isEmpty()){message="没有更早的修改";return;}
-        try{draft=GaitProfile.decode(history.removeLast());reset();message="已撤销";}
+        try{draft=GaitProfile.decode(history.removeLast());reset();sketch();rebuildWidgets();message="已撤销";}
         catch(IOException e){message="无法恢复草稿";}
     }
     private final LimbStageView view=new LimbStageView();
@@ -89,6 +116,7 @@ public final class LimbStudioScreen extends Screen {
                 LogUtils.getLogger().warn("Limb snapshot unavailable",e);
                 message="模型未载入，使用骨架";
             }
+            sketch();
         }else page=2;
     }
     public static void open(CompoundTag d){
@@ -117,24 +145,33 @@ public final class LimbStudioScreen extends Screen {
         if(legs.length==0 && i!=2)return;
         if(i==4){targets.clear();bank=0;sync=false;}
         if(i!=0 && view.solo){view.solo=false;view.home(legs[leg]);}
-        page=i;drag=-1;rebuildWidgets();
+        page=i;drag=-1;
+        if(shaping())sketch();
+        else if(legs.length>0){view.models=true;reset();}
+        rebuildWidgets();
     }
     private void choose(int i){
         leg=unit=Math.floorMod(i,legs.length);joint=0;
         if(view.solo)view.home(legs[leg]);
-        if(scene==7)reset();
+        if(shaping())sketch();else if(scene==7)reset();
         rebuildWidgets();
     }
     private void play(){
-        if(stage.stopped || edited)reset();
+        if(shaping()){
+            if(play){sketch();rebuildWidgets();return;}
+            reset();view.solo=false;view.models=true;view.home(legs[leg]);
+            message="试走中，点返回摆腿可继续调整";
+        }else if(stage.stopped || edited)reset();
         play=!play;seek=-1;rebuildWidgets();
     }
     private void copy(){
         if(targets.isEmpty()){message="选中要接收动作的腿，可直接点模型";return;}
         remember();
         for(int i=targets.nextSetBit(0);i>=0;i=targets.nextSetBit(i+1))draft.copyLeg(draft,leg,i,!sync);
-        message="已将 "+(leg+1)+" 号腿动作复制到 "+targets.cardinality()+" 条腿";
+        for(int i=targets.nextSetBit(0);i>=0;i=targets.nextSetBit(i+1))
+            if(draft.shaped[i])LegShape.save(stage.plan,draft,i,draft.keys[i][0]);
         reset();tab(0);
+        message="已将 "+(leg+1)+" 号腿动作复制到 "+targets.cardinality()+" 条腿";
     }
     private void target(int i){
         if(i!=leg)targets.flip(i);
@@ -150,13 +187,13 @@ public final class LimbStudioScreen extends Screen {
             button(width-141,5,36,"撤销",this::undo);
             addRenderableWidget(new RadarGuiTheme.PrimaryButton(width-103,5,59,14,Component.literal("应用机体"),b->submit(false)));
             int y=height-37;
-            button(9,y,31,play?"暂停":"试走",this::play);
+            button(9,y,31,play?(shaping()?"返回":"暂停"):"试走",this::play);
             button(42,y,32,rate==1?"常速":"1/"+rate,()->{rate=rate==4?1:rate*2;rebuildWidgets();});
-            button(76,y,45,SCENES[scene],()->{scene=(scene+1)%SCENES.length;reset();rebuildWidgets();});
-            button(123,y,31,"复位",()->{reset();view.home(legs[leg]);});
+            button(76,y,45,SCENES[scene],()->{scene=(scene+1)%SCENES.length;reset();if(shaping() && !play)sketch();rebuildWidgets();});
+            button(123,y,31,"复位",()->{reset();if(shaping() && !play)sketch();view.home(legs[leg]);});
             toggle(10,31,32,"模型",()->view.models,()->view.models=!view.models);
             toggle(44,31,32,"轨迹",()->trails,()->trails=!trails);
-            if(page==0)toggle(78,31,64,"只看这条腿",()->view.solo,()->{
+            if(page==0 && !simple && width>374)toggle(144,31,64,"只看这条腿",()->view.solo,()->{
                 view.solo=!view.solo;view.home(legs[leg]);
             });
         }
@@ -164,11 +201,26 @@ public final class LimbStudioScreen extends Screen {
             button(x,32,21,"<",()->choose(leg-1));
             button(x+23,32,46,"腿 "+(leg+1),()->choose(leg+1));
             button(x+71,32,21,">",()->choose(leg+1));
+            if(simple){
+                button(x+94,32,42,"微调",()->{simple=false;view.models=true;rebuildWidgets();});
+                for(int i=0;i<FORMS.length;i++){
+                    int id=i;
+                    int xx=x+(i%2)*69,yy=52+(i/2)*formHeight();
+                    addRenderableWidget(new RadarGuiTheme.StyledButton(xx,yy,66,formHeight()-3,Component.literal("     "+FORMS[i]),b->form(id)));
+                }
+                button(x+69,52+2*formHeight(),66,"恢复",()->{
+                    remember();draft.resetLeg(leg);draft.phase[leg]=stage.plan.group[leg]*.5;
+                    LegShape.reheight(stage.plan,draft);sketch();rebuildWidgets();
+                });
+                button(x,height-57,136,"复制到指定腿",()->tab(4));
+            }else{
+            button(78,31,64,"摆腿",()->{simple=true;sketch();rebuildWidgets();});
             button(x+94,32,42,"节 "+(joint+1),()->{joint=(joint+1)%legs[leg].links.count();rebuildWidgets();});
             button(x,height-57,66,"重置这条腿",()->{
                 remember();draft.resetLeg(leg);draft.phase[leg]=stage.plan.group[leg]*.5;reset();
             });
             button(x+69,height-57,67,"复制到…",()->tab(4));
+            }
             button(x,height-38,136,"复制给其余所有腿",()->{
                 targets.set(0,legs.length);targets.clear(leg);sync=false;copy();
             });
@@ -293,7 +345,7 @@ public final class LimbStudioScreen extends Screen {
                 double distance=.35*stage.plan.strideMax*draft.stride[k]*draft.style[2];
                 target[0]+=dir[0]*distance;target[2]+=dir[2]*distance;
             }
-            stage.plan.poses[k]=legs[k].solve(target,draft.sample(k,stage.plan.phase));
+            stage.plan.poses[k]=legs[k].solve(target,draft.sample(k,stage.plan.phase),draft.shaped[k]);
         }
         if(stage.plan.poses[leg].miss>.08)message="落点超出关节行程，试走时会自动调整";
         else if(i==11 || i==15)message="关节弯曲作用于整步，落脚时受机械限位和支撑约束";
@@ -307,7 +359,7 @@ public final class LimbStudioScreen extends Screen {
         }else if(play && ++skip%rate==0){
             if(stage.tick>=160)reset();
             stage.advance();
-            if(stage.stopped){play=false;message="模拟失稳，复位后调整姿势";rebuildWidgets();}
+            if(stage.stopped){play=false;if(shaping())sketch();message="模拟失稳，复位后调整姿势";rebuildWidgets();}
         }
     }
     private void label(GuiGraphics g,String text,int x,int y,int color){
@@ -322,6 +374,7 @@ public final class LimbStudioScreen extends Screen {
         });
         drawGroupBox(g,font,6,26,x-15,height-45,"步行试验");
         if(stage!=null){
+            view.sketch=shaping() && !play && stage.tick==0;
             view.draw(g,stage,8,47,x-11,height-55,leg,joint,mx,my,trails);
             int w=x-23;
             g.fill(10,height-51,10+w,height-46,MIL_MUTED);
@@ -332,12 +385,12 @@ public final class LimbStudioScreen extends Screen {
             if(page==4){
                 g.drawString(font,font.plainSubstrByWidth("来源 "+(leg+1)+"   已选 "+targets.stream().mapToObj(k->String.valueOf(k+1)).collect(java.util.stream.Collectors.joining(" ")),w),11,height-66,MIL_AMBER,false);
             }
-            if(view.hitLeg>=0 && page==0){
-                String hint=view.hitJoint<0?"左右调外展，上下调抬脚，Shift 调前后":"拖动调整第 "+(view.hitJoint+1)+" 节弯曲";
+            if(view.hitLeg>=0 && page==0 && !play){
+                String hint=view.sketch?"按住左键拖到想要的位置":view.hitJoint<0?"左右调外展，上下调抬脚，Shift 调前后":"拖动调整第 "+(view.hitJoint+1)+" 节弯曲";
                 g.drawString(font,font.plainSubstrByWidth(hint,w),11,height-66,MIL_AMBER,false);
             }
         }
-        if(page==0 || page==3){
+        if(!shaping() && (page==0 || page==3)){
             if(page==0){
                 var pose=stage.plan.poses[leg];
                 String actual=pose==null?"--":Math.round(pose.pitch[joint])+"°";
@@ -372,6 +425,17 @@ public final class LimbStudioScreen extends Screen {
         }
         g.drawString(font,font.plainSubstrByWidth(message==null?"":message,width-20),9,height-14,MIL_TEXT,false);
         super.render(g,mx,my,dt);
+        if(shaping()){
+            for(int i=0;i<FORMS.length;i++){
+                int yy=52+i/2*formHeight();
+                view.thumbnail(g,LegShape.outline(legs[leg],LegShape.preset(legs[leg].links,i)),
+                        legs[leg],x+(i%2)*69+2,yy+2,24,formHeight()-7);
+            }
+            int y=52+3*formHeight();
+            if(y+12<height-57)label(g,"拖关节定形，拖脚定站姿",x,y,MIL_TEXT);
+            if(y+27<height-57)label(g,"试走时自动适应地形",x,y+15,MIL_TEXT);
+            if(y+45<height-57)label(g,"微调可改步幅和迈步时差",x,y+33,MIL_MUTED);
+        }
     }
     private void begin(int mode){
         remember();
@@ -381,19 +445,33 @@ public final class LimbStudioScreen extends Screen {
     @Override public boolean mouseClicked(double x,double y,int b){
         if(super.mouseClicked(x,y,b))return true;
         if(stage==null)return false;
-        if((page==0 || page==3) && b==0 && x>=panel() && x<panel()+136 && y>=start()){
+        if(!shaping() && (page==0 || page==3) && b==0 && x>=panel() && x<panel()+136 && y>=start()){
             int space=page==0?spacing():Math.min(22,(height-85)/8);
             int index=(int)(y-start())/space;
             if(index<controls().length){begin(controls()[index]);edit(drag,x);return true;}
         }
         if(x>=8 && x<panel()-11 && y>46){
-            if(y>=height-54 && y<height-43 && b==0){
+            if(!shaping() && y>=height-54 && y<height-43 && b==0){
                 int next=Math.max(0,Math.min(160,(int)(160*(x-10)/(panel()-23))));
                 reset();play=false;seek=next;rebuildWidgets();return true;
             }
             if(y<height-55){
+                if(shaping() && !play){
+                    if(b!=0 || view.hitLeg!=leg || view.point<1)return true;
+                    var pose=stage.plan.poses[leg];
+                    if(pose==null)return true;
+                    handle=view.point;
+                    initial=pose.pitch.clone();
+                    var cursor=view.cursor(legs[leg],x,y);
+                    var point=pose.points[handle];
+                    var l=legs[leg];
+                    mouseX=cursor[0]-(point[0]-l.hip[0])*l.fwd[0]-(point[2]-l.hip[2])*l.fwd[2];
+                    mouseY=cursor[1]-point[1]+l.hip[1];
+                    begin(17);return true;
+                }
                 if(view.hitLeg<0 || b!=0){orbit=true;return true;}
                 if(page==4){target(view.hitLeg);return true;}
+                if(shaping()){choose(view.hitLeg);return true;}
                 unit=view.hitLeg;
                 if(page!=0)return true;
                 if(unit!=leg)choose(unit);
@@ -413,6 +491,11 @@ public final class LimbStudioScreen extends Screen {
     }
     @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy){
         if(orbit){view.az+=dx*.014;view.pitch=Math.max(-1.45,Math.min(1.45,view.pitch+dy*.014));return true;}
+        if(drag==17){
+            var cursor=view.cursor(legs[leg],x,y);
+            shape(LegShape.pull(legs[leg].links,initial,handle,cursor[0]-mouseX,cursor[1]-mouseY));
+            return true;
+        }
         if(drag==15){
             set(11,oldBend+view.bendChange(x,y,x-mouseX,y-mouseY)*(hasShiftDown()?.2:1));
             preview(15);return true;
@@ -433,7 +516,7 @@ public final class LimbStudioScreen extends Screen {
         return super.mouseReleased(x,y,b);
     }
     @Override public boolean mouseScrolled(double x,double y,double delta){
-        if(stage==null || x>=panel()-10)return false;
+        if(stage==null || drag>=0 || x>=panel()-10)return false;
         view.zoom=Math.max(.35,Math.min(3.5,view.zoom*Math.pow(1.1,delta)));return true;
     }
     @Override public boolean keyPressed(int key,int scan,int mods){

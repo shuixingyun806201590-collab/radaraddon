@@ -52,7 +52,7 @@ public final class LimbTentacleClient {
     private static long activeStation;
     private static boolean hasLance(Minecraft mc) {
         if (!available(mc)) return false;
-        for (byte task:LimbStationClient.state().tasks) if (task>=20 && task<=28) return true;
+        for (byte task:LimbStationClient.state().tasks) if (task>=20 && task<=29) return true;
         return false;
     }
 
@@ -77,13 +77,8 @@ public final class LimbTentacleClient {
         boolean preview=!held && !firing;
         if (preview && mc.player.tickCount%3!=0) return;
         Vec3 eye=mc.player.getEyePosition();
-        var hit=LimbStationClient.aim();
+        var hit=LimbStationClient.refreshAim(mc);
         Vec3 point=(held || preview) && hit!=null ? hit.hit : eye;
-        if ((held || preview) && (hit==null || hit.aim==LimbTentacleWheel.AIM_NONE)) {
-            var camera=mc.gameRenderer.getMainCamera();
-            Vec3 dir=Vec3.directionFromRotation(camera.getXRot(),camera.getYRot());
-            point=camera.getPosition().add(dir.scale(eye.subtract(camera.getPosition()).dot(dir)+RANGE-1));
-        }
         if (point.distanceToSqr(eye)>RANGE*RANGE)
             point=eye.add(point.subtract(eye).normalize().scale(RANGE-0.5));
         LimbDriveNetwork.CHANNEL.sendToServer(new LimbTentaclePacket(LimbTentacleWheel.GUIDE,held?3:preview?5:4,
@@ -284,11 +279,16 @@ public final class LimbTentacleClient {
 	 * not the player, nor one riding the same seat.
 	 */
 	static LimbAimHit aim(Minecraft mc, LocalPlayer p, long skipShip) {
-		boolean orbit=com.yourname.radaraddon.crew.client.CrewGunnerCam.active();
+		boolean orbit=com.yourname.radaraddon.crew.client.CrewGunnerCam.active() || !mc.options.getCameraType().isFirstPerson();
 		var cam=mc.gameRenderer.getMainCamera();
 		Vec3 eye = orbit ? cam.getPosition() : p.getEyePosition(1.0F);
 		Vec3 look = orbit ? Vec3.directionFromRotation(cam.getXRot(),cam.getYRot()) : p.getViewVector(1.0F);
-		Vec3 end = eye.add(look.scale(RANGE+eye.distanceTo(p.getEyePosition())));
+		// End on the centre ray even when the camera sits off the player's axis.
+        Vec3 delta=p.getEyePosition().subtract(eye);
+        double along=delta.dot(look);
+        double radius=RANGE-.5;
+        double far=along+Math.sqrt(Math.max(0,radius*radius-delta.lengthSqr()+along*along));
+        Vec3 end = eye.add(look.scale(Math.max(0,far)));
 		BlockHitResult bh = RaycastUtilsKt.clipIncludeShips(mc.level, new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p), true,
 				skipShip > 0L ? skipShip : null);
 		Vec3 blockAt = bh == null || bh.getType() == HitResult.Type.MISS ? null : bh.getLocation();
@@ -296,7 +296,9 @@ public final class LimbTentacleClient {
 		EntityHitResult eh = ProjectileUtil.getEntityHitResult(mc.level, p, eye, reach, new AABB(eye, reach).inflate(1.0),
 				x -> x instanceof LivingEntity && x.isAlive() && !x.isSpectator() && x != p && (p.getVehicle() == null || x.getVehicle() != p.getVehicle()));
 		if (eh != null) {
-			return new LimbAimHit(LimbTentacleWheel.AIM_MOB, eh.getLocation(), 0L, -1, eh.getEntity().getId());
+			Vec3 onRay=eh.getEntity().getBoundingBox().clip(eye,reach).orElseGet(()->eye.add(look.scale(
+                    Math.max(0,Math.min(eye.distanceTo(reach),eh.getLocation().subtract(eye).dot(look))))));
+            return new LimbAimHit(LimbTentacleWheel.AIM_MOB, onRay, 0L, -1, eh.getEntity().getId());
 		}
 		if (blockAt != null) {
 			BlockPos bp = bh.getBlockPos();

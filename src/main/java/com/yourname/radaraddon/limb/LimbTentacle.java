@@ -111,7 +111,11 @@ public final class LimbTentacle {
     private final LimbToolPose toolPose=new LimbToolPose();
     private int toolStall;
     private long nextRoute;
-    private double[] sentTool;
+    private double[] localGoal,toolRest;
+    void followTip(int f,int[][] hinges,double[] current,double[] out,double speed){
+        if(localGoal!=null && !toolPose.blocked())
+            LimbToolPose.follow(f,hinges,toolRest,localGoal,current,out,speed);
+    }
 	/** A target fixed in the ship's own frame (shipyard; null: {@link #target}, a world point). */
 	@Nullable
 	private Vec3 targetLocal;
@@ -745,11 +749,9 @@ public final class LimbTentacle {
             double followSpeed=dest==null ? SPEED : 280;
             be.coreSpeed(followSpeed);
             be.coreDrive(values, now+LimbCoreWalker.HOLD_TICKS);
-            if (sentTool==null || !java.util.Arrays.equals(values,sentTool) || (now+pos.hashCode())%2==0) {
-                LimbJointsPacket.send(level,pos,new long[]{pos.asLong()},new double[][]{values},new float[]{0},
-                    new byte[]{0},new float[]{(float)followSpeed},new byte[]{0});
-                sentTool=values.clone();
-            }
+            localGoal=gaze;
+            toolRest=gripRest;
+            be.emitter.unreachable(toolPose.unreachable());
             return;
         }
         boolean ik2On = LimbTentacleConfig.ik2();
