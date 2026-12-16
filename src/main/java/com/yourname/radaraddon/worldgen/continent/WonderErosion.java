@@ -64,7 +64,7 @@ final class WonderErosion {
                 ceiling+=.066*rib(u-.142-.11*v,.058)-.103*rib(u+.061+.25*v,.082);
             }
             case 25 -> {
-                // A high sandstone fin and a lower, younger opening set farther back.
+                // The western span collapsed into an open saddle. The smaller window survives.
                 v=z+.16*x-.065*cos(7*x+.53);
                 depth=.127+.036*sin(13*x)+.03*fold;
                 crest=.732-.23*x+.071*sin(x*12)+.062*cos(26*x+.13);
@@ -74,10 +74,16 @@ final class WonderErosion {
                 flank=max(flank,.891*spur(x-.045,v-.038,.207,.271,.26));
                 base=max(.336*spur(x+.472,v-.133,.263,.276,-.53),.24*spur(x-.063,v-.159,.232,.30,.11));
                 base=max(base,.184*spur(x-.46,v-.148,.196,.302,.29));
-                double window=arch(u,v,-.273,.212,.286,.561,.263,.15)+.067*rib(u+.196-.22*v,.059);
-                double crack=arch(u,v,.331,.198,.125,.39,-.137,.24);
-                ceiling=max(window,crack);
-                ceiling-=.092*rib(u+.104+.19*v,.068);
+
+                double collapse=smooth(-.396,-.24,u-.15*v)*smooth(-.094,-.221,u-.15*v);
+                cap*=1-collapse;
+                flank*=1-.925*collapse;
+                flank=max(flank,.398*spur(x+.321,v-.119,.089,.152,-.29));
+                flank=max(flank,.641*spur(x+.632,v-.151,.214,.285,.453));
+                flank=max(flank,.782*spur(x+.447,v+.01,.155,.316,.38));
+                base=max(base,.26*spur(x+.217,v+.002,.141,.164,-.083));
+                base=max(base,.147*spur(x+.231,v-.163,.164,.227,-.26));
+                ceiling=arch(u,v,.286,.113,.168,.49,-.19,.302)-.092*rib(u+.104+.19*v,.068);
             }
             case 26 -> {
                 // An isolated ribbon of resistant slate between two spurs.
@@ -160,37 +166,45 @@ final class WonderErosion {
             case 53 -> {
                 // Deep inlet beside a broken headland. A fault slopes down to
                 // the ebb pool on the left. A shorter shelf survives on the right.
-                v=z-.126*sin(x*4.6)-.05*x;
-                depth=.237+.07*sin(8*x+.3)+.048*fold;
-                crest=.785+.147*cos(6*x+1.2)+.094*sin(13*x-1)+.059*sin(24*x);
+                v=z-.122*sin(x*5.9)-.154*x;
+                depth=.162+.05*sin(8*x+.3)+.028*fold;
+                crest=.62+.21*cos(6*x+1.2)+.094*sin(13*x-1)+.056*sin(24*x);
                 cap=smooth(.87,.48,abs(x));
                 flank=max(1.01*spur(x+.44,v-.047,.393,.37,-.33),
                         .86*spur(x-.45,v+.027,.366,.42,.32));
                 flank=max(flank,.58*spur(x+.604,z-.194,.284,.377,-.13));
                 base=max(.35*spur(x+.36,v-.21,.23,.27,.13),.32*spur(x-.366,v-.224,.32,.24,-.43));
-                base=max(base,.12*spur(x+.206,z-.295,.093,.142,.18));
+                base=max(base,.137*spur(x+.146,z-.336,.09,.143,.07));
+                base=max(base,.164*spur(x+.24,z-.281,.087,.203,-.23));
+                flank=max(flank,.202*spur(x+.209,z-.303,.085,.139,.18));
                 base=max(base,.091*spur(x-.292,z-.412,.116,.076,-.62));
-                ceiling=arch(u,v,-.087,.218,.37,.543,.19,.21);
+                ceiling=arch(u,v,.136,.431,.132,.445,-.169,.277);
                 ceiling-=.123*rib(u-.121+.3*v,.091)*smooth(-.21,.14,v);
                 ceiling+=.068*rib(u+.133,.047);
             }
             case 55 -> {
-                // Remnants of a collapsed cliff. The far cleft runs obliquely
-                // into the ridge. The broad sea cave and low breach do not share a pier axis.
-                v=z-.071*sin(6*x+.5)+.104*x;
-                depth=.154+.044*cos(10*x+.35)+.047*fold;
-                crest=.69-.16*x+.187*cos(8*x+1.1)+.058*cos(17*x)-.07*sin(31*x);
-                cap=smooth(.87,.56,abs(x));
-                flank=max(.93*spur(x+.57,v-.017,.286,.38,.13),.786*spur(x-.59,v+.017,.308,.422,-.24));
-                flank=max(flank,.947*spur(x+.225,v-.008,.24,.357,-.07));
-                flank=max(flank,.65*spur(x-.299,v-.05,.206,.316,.19));
-                base=max(.35*spur(x+.206,v-.153,.168,.294,.1),.23*spur(x-.264,v-.143,.166,.327,.21));
-                base=max(base,.103*spur(x-.51,z-.24,.166,.161,-.22));
-                base=max(base,.244*spur(x+.546,z-.268,.122,.171,-.23));
-                double rift=arch(u,v,-.423,.136,.129,.512,.11,-.21);
-                double vault=arch(u,v,-.009,.15,.244,.488,-.21,-.2)+.065*rib(u-.062+.19*v,.058);
-                double notch=arch(u,v,.417,.116,.156,.365,.14,.14);
-                ceiling=max(rift,max(vault,notch));
+                // The eastern bay has lost its roof. A sea stack, partly drowned
+                // rubble and a notch in the far headland mark the old shoreline.
+                v=z-.089*sin(6*x+.5)+.21*x;
+                depth=.177+.044*cos(10*x+.35)+.047*fold;
+                crest=.711-.16*x+.187*cos(8*x+1.1)+.058*cos(17*x)-.07*sin(31*x);
+                cap=smooth(.87,.56,abs(x))*smooth(.264,.105,x);
+                flank=max(.96*spur(x+.54,v-.017,.31,.399,.18),.83*spur(x-.673,v+.157,.215,.39,-.32));
+                flank=max(flank,.851*spur(x+.263,v-.008,.213,.367,-.125));
+                flank=max(flank,.49*spur(x-.151,v-.077,.123,.221,-.20));
+                double drift=x-.31-.32*z;
+                double stack=.354*spur(drift,z-.248,.086,.124,.14);
+                stack=max(stack,.187*spur(drift+.056,z-.255,.057,.119,-.273));
+                flank=max(flank,stack);
+                base=max(.254*spur(x+.238,v-.133,.172,.318,.12),.24*spur(x-.143,v-.11,.15,.255,-.08));
+                base=max(base,.101*spur(drift,z-.223,.12,.143,.16));
+                base=max(base,.18*spur(x+.567,z-.23,.149,.163,-.53));
+                base=max(base,.12*spur(x-.643,z-.044,.167,.164,.06));
+                base=max(base,.056*spur(x-.22,z-.344,.092,.1,.6));
+                base=max(base,.081*spur(x-.515,z-.262,.056,.075,-.32));
+                double cleftLeft=arch(u,v,-.414,.117,.075,.364,.167,.132);
+                double main=arch(u,v,-.112,.132,.293,.505,-.193,-.33)+.061*rib(u+.124+.11*v,.053);
+                ceiling=max(main,cleftLeft);
             }
             default -> throw new IllegalArgumentException("erosion "+id);
         }
@@ -216,8 +230,12 @@ final class WonderErosion {
         // bevel, so the sides do not expose the entire height of the ridge.
         double exposure=smooth(.23,.99,side)*smooth(-.21,.155,opening);
         if(side>=1)return max(footing,h*smooth(.155,-.21,opening));
-        double web=.052+.14*(1-side)+.024*abs(joint)+.012*fault
-                +.06*smooth(.44,.165,opening);
+        // Only the three breached ridges use this thinner lip. Preserve the
+        // original thickness on intact spans, including the two intersecting ribs.
+        double web=sea||id==25
+                ?.037+.204*(1-side)+.016*abs(joint)+.01*fault
+                :.052+.14*(1-side)+.024*abs(joint)+.012*fault;
+        web+=.06*smooth(.44,.165,opening);
         double gapTop=max(footing,opening);
         double lip=gapTop+web;
         h=h+(min(h,lip)-h)*exposure;

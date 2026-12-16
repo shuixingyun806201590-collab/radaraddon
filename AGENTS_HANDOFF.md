@@ -5,7 +5,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- 海猴 Codex [V55](docs/ai/tasks/2026-12-16-atlas55.md) [V56](docs/ai/tasks/2026-12-16-wonders56.md) → [中世纪奇观](docs/ai/tasks/2026-12-16-wonders58.md) integrate-city54-20261216@53d820fdad15 已推登记。候选83C9BB04未覆盖。[洞口改稿](docs/ai/tasks/2026-12-17-erosion59.md) 本树 Wonder* 本地试作未推，待看图。组包须先保留已装 a8975b02fc0c。
+- 海猴 Codex [V55](docs/ai/tasks/2026-12-16-atlas55.md) [V56](docs/ai/tasks/2026-12-16-wonders56.md) → [中世纪奇观](docs/ai/tasks/2026-12-16-wonders58.md) [岩门B](docs/ai/tasks/2026-12-17-erosion59.md) integrate-city54-20261216，用户已选 B，WonderErosion 及地貌说明。海猴本会话负责本轮合线，保留已装 99d0e349c47e、b510ff055735，覆盖前复核。
 - Codex [电台 GPS 双底图](docs/ai/tasks/2026-12-16-radio-gps.md) integrate-coordination-20261215，战术电台、worldmap 指挥层、仅客户端底图。
 - Codex [步兵班组 AI 二代](docs/ai/tasks/2026-12-16-squad-mind.md) integrate-coordination-20261215@826e9f1a5009，含 3c11d87c4d73，radionet 16，本机未推未通知，已登记 30/30。海猴候选 46CE69A3，退出后守护切换，核对任务卡状态，实机待验。
 - Codex [大陆聚落 V54](docs/ai/tasks/2026-12-16-city54.md) integrate-city54-20261216@4b028f98150c 已推，海猴候选 9E4770E4，28 项齐。待安全退出后合线部署、实测。
