@@ -53,6 +53,7 @@ final class RadioMovement {
     private boolean append;
     boolean follow,edge=true;
     RadioMovement(WorldMapView view){this.view=view;}
+    int inset;
     void layout(int x,int y,int w,int h){
         this.x=x;this.y=y;this.w=w;this.h=h;cancel();
     }
@@ -65,7 +66,7 @@ final class RadioMovement {
         anchor=BlockPos.containing(pos);append=shift;counts=List.copyOf(sizes);dragKeys=keys;
         dx=dz=0;
     }
-    private boolean inside(double a,double b){return a>=x && a<x+w && b>=y && b<y+h-19;}
+    private boolean inside(double a,double b){return a>=x && a<x+w-inset && b>=y && b<y+h-19;}
     private void vector(double a,double b){
         double vx=view.camX+(a-x-w*.5)/view.pxPerBlock-anchor.getX()-.5;
         double vz=view.camZ+(b-y-h*.5)/view.pxPerBlock-anchor.getZ()-.5;
@@ -82,9 +83,9 @@ final class RadioMovement {
         if(follow && !selected.isEmpty()){
             double cx=0,cz=0;
             for(var u:selected){cx+=u.getDouble("x");cz+=u.getDouble("z");}
-            view.center(view.camX+(cx/selected.size()-view.camX)*.27,view.camZ+(cz/selected.size()-view.camZ)*.27);
+            view.center(view.camX+(cx/selected.size()+inset*.5/view.pxPerBlock-view.camX)*.27,view.camZ+(cz/selected.size()-view.camZ)*.27);
         }else if(edge && inside(a,b)){
-            int ax=a<x+5?1:a>=x+w-5?-1:0,ay=b<y+5?1:b>=y+h-24?-1:0;
+            int ax=a<x+5?1:a>=x+w-inset-5?-1:0,ay=b<y+5?1:b>=y+h-24?-1:0;
             if(ax==0 && ay==0)edgeTicks=0;
             else if(++edgeTicks>=5){
                 double step=Math.min(10,2+(edgeTicks-5)*.5);
@@ -106,8 +107,8 @@ final class RadioMovement {
     }
     private int[] pixel(double a,double b){return view.worldToScreen(a,b,x,y,w,h);}
     private void text(GuiGraphics g,Font f,int a,int b,String label,int col){
-        String s=f.plainSubstrByWidth(label,w-12);
-        int left=Math.max(x+5,Math.min(x+w-f.width(s)-5,a+10)),top=Math.max(y+4,Math.min(y+h-32,b-20));
+        String s=f.plainSubstrByWidth(label,w-inset-12);
+        int left=Math.max(x+5,Math.min(x+w-inset-f.width(s)-5,a+10)),top=Math.max(y+4,Math.min(y+h-32,b-20));
         g.fill(left-3,top-2,left+f.width(s)+3,top+11,0xf2101418);
         g.drawString(f,s,left,top,col,false);
     }

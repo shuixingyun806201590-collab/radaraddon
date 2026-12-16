@@ -12,3 +12,11 @@
 - P6 只给原本有权查看单位的友方电台同步性格、心理和进度摘要。radionet 16，联机双端同包。混选按班计数。
 - 回归用 tools/ai/test_soldier_rules.py --no-mutants、tools/ai/coordination/SquadMindChecks.java、RoomQueueChecks.java、RadioFastChecks、RadioMovesChecks、RegionSaveChecks、RegionPacketChecks、test_heli_lift.py。调度器持续 500 刻，5、25、50 人间隔 P95 分别 2、7、13 刻。双班门口替身场景 10 人出入，移走首人后其余 9 人均不换位。电台替身场景 320、543、960 三种宽度。
 - 实机待验。两班共用首层，过门改令，搭乘取消，离场重载，双人联机权限、无旁观玩家时的远端表现，记录真实寻路和整服 MSPT。
+
+## 交付记录
+
+2026-12-16，Codex，integrate-coordination-20261215@826e9f1a5009 含 2c444ff6169d、3c11d87c4d73。功能已本机登记，共享队列 30/30。未外推，未对其他会话发消息。其他分支未登记的远景和区块实验不在本次合线内。
+
+- 新增 `python tools/ai/test_squad_life.py`。复现并修复走完多段路线后取消导致协作配对失效的问题。实体替身测试还覆盖领取唯一性、无效归属、过期存档、改令和乘车保护。独立标签替身与实际 Minecraft NBT 分别通过。步兵规则 16,437 项通过。封存包中的班组、驻楼、快移、路线和接送纯逻辑已复测。工作区检查仍报告历史文档超限与断链，本次任务卡无断链。
+- `reobfJar --offline`、sealCores、ZIP、提交指纹、协议和备份哈希核验通过。候选 SHA256 `46CE69A3F56E4BEDC4340923A0B3E971D4D7956BF02A61E52368FEB39951C052`。原包 `E2D5B9E3DB0982820AD9F70627A856ECB1FB45F9AD13300F139010160FEAD016`。
+- 发布目录 `D:/CodexBuilds/releases/squad-life-20261216-826e9f1a5009/`。部署时游戏已重启，原安装包未动，一次性退出守护 PID 23112 等待客户端 46684 正常退出。守护在覆盖前重查运行进程、安装哈希及共享清单。实际结果以目录下 after-exit.txt、deploy-log.md 和安装哈希为准。专服未改，联机双方使用匹配包。

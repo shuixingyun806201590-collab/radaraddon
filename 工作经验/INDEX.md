@@ -16,7 +16,7 @@
 - [首都优先和地形续读](lessons/city-dispatch.md)
 - [城市收尾与上传](lessons/city-tail.md)
 - [v53 街区与首都选址](lessons/city53.md)
-- [步态直操、VS 预览、按键冲突、多人分工和四节以上关节](lessons/limb-studio.md)
+- [腿型轮廓、步态直操、VS 预览、按键冲突、多人分工和四节以上关节](lessons/limb-studio.md)
 - [铰链限位与移动俯瞄、光矛轴线与扫掠、驾驶松键、光矛末段、机械肢存档、跑跳、自动攻击、触手反馈、悬吊、街区跨障与 VS 抓取](lessons/limb-drive.md)
 - [地形与 VS 网格分帧](lessons/mesh52.md)
 - [首都千米跑道与规划分配](lessons/city52.md)
@@ -67,7 +67,7 @@
 - 红外/AI/乘员→[排错](lessons/ir-ai-vehicle-capture.md)
 - `固定VS CAPT后打不中 擦过绕圈 目标点随弹偏移 离架MEMORY 无引擎热 旧船位 AamOrient反号 挂架锁太阳 2度60tick太阳延迟`→[红外发射接续](lessons/ir-rack-flight-handoff.md)
 - `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射`→[部署](lessons/ds-workbench-deployment.md)；V2未放行
-- `jh17/直升机/串台/战区机拉开距离`→[瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)/[RTS 编制、班组心理、驻楼与快移](lessons/radio-squads.md)/[接送与进近卡停](lessons/heli-flight.md)/[逼近](lessons/aggr1.md)
+- `jh17/直升机/串台/战区机拉开距离`→[瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)/[RTS 双底图、编制、班组心理、驻楼与快移](lessons/radio-squads.md)/[接送与进近卡停](lessons/heli-flight.md)/[逼近](lessons/aggr1.md)
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered`→[适配](lessons/munition-adapter-audit.md)
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何`→[寻的接触](lessons/munition-guidance-contact.md)
 - `spark 票普查 存档 genHeight 走栈 GPS 变速慢帧 近景光照`→[性能汇总](lessons/perf.md)；`Seat2 查水等块`→[眼部探测](lessons/seat-eye-fluid-stall.md)；`UNKNOWN票`→[PERF4](lessons/perf4-sync-chunk-loads.md)；`AI交界减速`→[票](lessons/ai-terrain-tickets.md)；`高速船 空气墙 light票`→[VSPEED-2](lessons/vs-overspeed-no-new-chunks.md)；`多船高速 TPS低MSPT低`→[2b](lessons/vs-many-fast-players.md)；`vsphys 重启掉静态船`→[vsphys](lessons/vsphys-static-ownership.md)；`多船同屏掉帧 剔面`→[SHIPFPS](lessons/shipfps-ship-face-culling.md)；`静态壳 传送朝向`→[静态壳](lessons/campaign-shell.md)；`Create 幽灵转速`→[传动](lessons/create-kinetics-guard.md)；待验
