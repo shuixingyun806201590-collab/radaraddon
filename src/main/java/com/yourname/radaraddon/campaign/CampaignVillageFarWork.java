@@ -63,7 +63,7 @@ final class CampaignVillageFarWork {
                     }
                     return;
                 }
-                CampaignVillages.place(current, campaign, node, data, site, CampaignVillageFarJob.SLICE_NANOS);
+                VillageContinuation.place(current, campaign, node, data, site, CampaignVillageFarJob.SLICE_NANOS);
                 if (site.cursor != writingCursor) { writingCursor = site.cursor; writingSince = campaign.clock; }
                 if (site.cursor >= site.writes.size()) { releaseWriting(); nextNode++; }
                 return;

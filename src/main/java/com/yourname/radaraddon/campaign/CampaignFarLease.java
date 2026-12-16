@@ -38,6 +38,17 @@ final class CampaignFarLease {
         if (chunks.isEmpty()) level = null;
     }
 
+    // A distance re-sort can keep the same first chunk while replacing all its neighbours.
+    // Retain only the first batch so those stale probes cannot accumulate behind the active ticket.
+    void retainFirst(java.util.List<Long> order) {
+        int end = Math.min(order.size(), 4);
+        for (long key : Set.copyOf(chunks)) {
+            int i = 0;
+            while (i < end && order.get(i) != key) i++;
+            if (i == end) release(key);
+        }
+    }
+
     void release() {
         for (long chunk : Set.copyOf(chunks)) release(chunk);
     }

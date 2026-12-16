@@ -68,6 +68,12 @@ public final class CityPondDependencies<W> {
         return null;
     }
 
+    /** Only an existing, renewed dependency can wake a postponed inspection early.
+     * In particular an empty set is not evidence that a locally missing chunk is back. */
+    public boolean ready() {
+        return !excessive && !requested.isEmpty() && !requested.containsValue(Boolean.FALSE);
+    }
+
     public int requestedCount() { return requested.size(); }
 
     public void release() {

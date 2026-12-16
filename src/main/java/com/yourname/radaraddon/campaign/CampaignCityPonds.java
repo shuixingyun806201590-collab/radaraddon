@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -63,7 +64,8 @@ final class CampaignCityPonds {
             if (dependencyAccess.route(work.far != null && work.far.nativeDh())) dependencies.release();
             dependencies.begin(level, filling.chunk, level.getGameTime(), true);
         } else dependencies.release();
-        if (retryAt.getOrDefault(filling.chunk, Long.MIN_VALUE) > level.getGameTime()) return new CampaignCityPondStep(false, 0);
+        // A terminal fill retries a failed intent save, never a chunk read. Keep its I/O backoff.
+        if (postponed(filling.chunk, level.getGameTime(), filling.terminal != null)) return new CampaignCityPondStep(false, 0);
         CityPlan plan = work.plan;
         CampaignCityPondLevel world = new CampaignCityPondLevel(level, journal, ground, plan.cx, plan.cz,
                 plan.radius + CityFarms.OUT, null, work.remoteWriting ? dependencies::holdFill : null);
@@ -86,16 +88,23 @@ final class CampaignCityPonds {
             dependencies.begin(level, chunk, level.getGameTime(), false);
         }
         else dependencies.release();
-        CampaignCityPondLevel world = new CampaignCityPondLevel(level, journal, ground, plan.cx, plan.cz, plan.radius + CityFarms.OUT,
-                work.remoteWriting ? dependencies::missing : null);
         if (ready.contains(chunk)) { dependencies.release(); return new CampaignCityPondStep(true, 0); }
         String refused = dependencies.refusal();
         if (refused != null) return omitScenery(chunk, refused, 0);
-        if (retryAt.getOrDefault(chunk, Long.MIN_VALUE) > level.getGameTime()) return new CampaignCityPondStep(false, 0);
+        if (postponed(chunk, level.getGameTime(), false)) return new CampaignCityPondStep(false, 0);
         int[] list = work.byChunk.get(chunk);
         if (list == null) return new CampaignCityPondStep(true, 0);
         CityHeights heights = work.heights;
         if (heights == null) return new CampaignCityPondStep(false, 0);
+        // These entries all belong to one chunk. Its expanded rectangle includes every
+        // possible three-block margin below. Dry terrain needs no palette or live fluid pass.
+        if (list.length > 64 && dry(heights, ChunkPos.getX(chunk) << 4, ChunkPos.getZ(chunk) << 4)) {
+            ready.add(chunk);
+            dependencies.release();
+            return new CampaignCityPondStep(true, 0);
+        }
+        CampaignCityPondLevel world = new CampaignCityPondLevel(level, journal, ground, plan.cx, plan.cz, plan.radius + CityFarms.OUT,
+                work.remoteWriting ? dependencies::missing : null);
         Set<Long> landscapeColumns = new HashSet<>(), columns = new HashSet<>();
         for (int k = 1; k < list.length; k++) {
             int i = list[k], x = work.ox[i], z = work.oz[i];
@@ -161,6 +170,24 @@ final class CampaignCityPonds {
         ready.add(chunk);
         dependencies.release();
         return new CampaignCityPondStep(true, writes);
+    }
+
+    static boolean dry(CityHeights heights, int x0, int z0) {
+        int maxX = Math.min(heights.x0 + heights.size, x0 + 19);
+        int maxZ = Math.min(heights.z0 + heights.size, z0 + 19);
+        int minZ = Math.max(heights.z0, z0 - 3);
+        for (int x = Math.max(heights.x0, x0 - 3); x < maxX; x++)
+            for (int z = minZ; z < maxZ; z++)
+                if (heights.wet(x, z)) return false;
+        return true;
+    }
+
+    private boolean postponed(long chunk, long now, boolean saving) {
+        Long until = retryAt.get(chunk);
+        if (until == null) return false;
+        if (now < until && (saving || !dependencies.ready())) return true;
+        retryAt.remove(chunk);
+        return false;
     }
 
     private CampaignCityPondStep awaitDependency(ServerLevel level, long chunk, int writes) {
@@ -255,6 +282,8 @@ final class CampaignCityPonds {
     private static boolean scenery(boolean nature, boolean embankment, BlockState want) {
         return nature || embankment || want.is(BlockTags.LOGS) || want.is(BlockTags.LEAVES) || waterPlant(want) || want.is(Blocks.WATER);
     }
+
+    boolean unsafe(long chunk) { return unsafe.contains(chunk); }
 
     boolean skipScenery(long chunk, boolean nature, boolean embankment, BlockState want) {
         return unsafe.contains(chunk) && scenery(nature, embankment, want);

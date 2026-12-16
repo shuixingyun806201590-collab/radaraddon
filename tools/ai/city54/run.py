@@ -47,8 +47,19 @@ class CampaignVillages {
     + v[v.index('    static void place('):v.index('    static BlockPos world(')]
     + v[v.index('    static LevelChunk chunk('):v.index('    static boolean forbidden(')]
     + v[v.index('    static boolean naturalGround('):],encoding='utf8')
+# Use the actual adaptive placement entry point, with only the world budget supplied by the fixture.
+resume = (main/'VillageContinuation.java').read_text(encoding='utf8')
+placement = out/'VillageContinuation.java'
+placement.write_text("""package com.yourname.radaraddon.campaign;
+import net.minecraft.server.level.ServerLevel;
+class VillageContinuation {
+    static long writes,batches;
+    static CampaignVillageSite waiting;
+    static void release(){ waiting=null; }
+""" + resume[resume.index('    private static final int MULTIPLIER'):resume.index('    private static boolean near(')]
+    + resume[resume.index('    static void place('):resume.index('    static String status(')] + "}\n",encoding='utf8')
 subprocess.run(['javac','-J-XX:ActiveProcessorCount=2','-J-Xmx300m','-proc:none','-encoding','UTF-8','-d',out,'-cp',cp,
-                '-sourcepath',src,here/'CityServerBench.java',index,village,here/'RoadsideTest.java',main/'RoadsideSurvey.java',main/'RoadsideSettlements.java'],check=True,cwd=out)
+                '-sourcepath',src,here/'CityServerBench.java',index,village,placement,here/'RoadsideTest.java',main/'RoadsideSurvey.java',main/'RoadsideSettlements.java'],check=True,cwd=out)
 for r in sys.argv[3:]:
     subprocess.run(['java','-XX:ActiveProcessorCount=5','-Xmx1300m' if r=='0' else '-Xmx8500m','-cp',cp,
                     'com.yourname.radaraddon.campaign.CityServerBench',r],check=True,cwd=out)

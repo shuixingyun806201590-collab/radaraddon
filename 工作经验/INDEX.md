@@ -15,7 +15,7 @@
 - [中型顶点流和关节](lessons/medium-stream.md)
 - [大厅、城镇公路与关节渲染](lessons/hall-road.md)
 - [首都优先和地形续读](lessons/city-dispatch.md)
-- [城市收尾与上传](lessons/city-tail.md) · [大陆分省、街区与路旁聚落](lessons/city54.md) · [河道与城市回放](lessons/atlas55.md) · [地貌支撑、拱洞与净空](lessons/wonders56.md)
+- [半城与据点续建](lessons/city62.md) · [城市收尾与上传](lessons/city-tail.md) · [大陆分省、街区与路旁聚落](lessons/city54.md) · [河道与城市回放](lessons/atlas55.md) · [地貌支撑、拱洞与净空](lessons/wonders56.md)
 - [v53 街区与首都选址](lessons/city53.md)
 - [腿型轮廓、步态直操、VS 预览、按键冲突、多人分工和四节以上关节](lessons/limb-studio.md)
 - [铰链限位与移动俯瞄、光矛轴线与扫掠、驾驶松键、光矛末段、机械肢存档、跑跳、自动攻击、触手反馈、悬吊、街区跨障与 VS 抓取](lessons/limb-drive.md)

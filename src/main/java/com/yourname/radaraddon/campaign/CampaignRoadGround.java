@@ -5,6 +5,7 @@ import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -35,7 +36,10 @@ final class CampaignRoadGround implements RoadGroundProbe {
 
     /** First free y above real ground: heightmap without leaves, then down through trunks, leaves and plants (CampaignBases.ground). */
     @Override public int floor(int x, int z) {
-        LevelChunk c = chunk(x, z);
+        return floor(chunk(x, z), x, z);
+    }
+
+    int floor(LevelChunk c, int x, int z) {
         if (c == null) return level.getMaxBuildHeight();
         int y = c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
         while (y > level.getMinBuildHeight() + 1) {
@@ -72,6 +76,29 @@ final class CampaignRoadGround implements RoadGroundProbe {
         lastKeepX = pos.getX(); lastKeepZ = pos.getZ();
         lastKeep = why + " " + CampaignRoadStyle.name(s) + " at " + pos.getX() + "," + pos.getY() + "," + pos.getZ();
         return KEEP;
+    }
+
+    /** For one synchronous slice only. The caller must reacquire after yielding or changing chunks. */
+    LevelChunk cityChunk(long key) {
+        int cx = ChunkPos.getX(key), cz = ChunkPos.getZ(key);
+        LevelChunk c = level.getChunkSource().getChunkNow(cx, cz);
+        return c == null || VS2ReflectionHelper.isShipyardClaimChunk(level, cx, cz) ? null : c;
+    }
+
+    /** Same veto as classify(...) == KEEP && !placedByRoads(...), on a cell from cityChunk().
+     * Most cells need no distinction between PLANT and NATURAL. Check live protection even on
+     * breakable terrain. For negative hardness preserve all the old tree, road and mod exceptions. */
+    boolean cityKeep(LevelChunk c, BlockPos p, BlockState s) {
+        if (level.isOutsideBuildHeight(p)) return true;
+        if (CampaignVillages.owns(level, p)) return !CampaignRoads.placedByRoads(level, p, s);
+        if (s.isAir() || (!s.getFluidState().isEmpty()
+                && (s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock || waterPlant(s)))) return false;
+        if (CampaignProtection.locked(level, p)) return !CampaignRoads.placedByRoads(level, p, s);
+        if (!(s.getDestroySpeed(level, p) < 0)) return false;
+        if (CampaignRoads.placedByRoads(level, p, s)) return false;
+        pos.set(p);
+        if (treePart(c, s, p.getX(), p.getY(), p.getZ())) return false;
+        return s.hasBlockEntity() || !(CampaignNatural.groundOrDeposit(s) || CampaignNatural.plant(s) || tallPlant(s));
     }
 
     @Override public int classify(int x, int y, int z) {

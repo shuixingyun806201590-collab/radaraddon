@@ -13,8 +13,11 @@ final class CampaignCityFellLevel implements CampaignCityFellWorld {
     private final ServerLevel level;
     private final boolean remote;
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-    private LevelChunk last;
-    private int lastX = Integer.MIN_VALUE, lastZ = Integer.MIN_VALUE;
+    // The 42x42 survey touches at most a 3x3 group. Include missing neighbours in
+    // this cache. A new adapter is obtained after each yield to the server.
+    private final LevelChunk[] chunks = new LevelChunk[16];
+    private final long[] keys = new long[16];
+    private int known;
 
     CampaignCityFellLevel(ServerLevel level) {
         this(level, false);
@@ -26,14 +29,29 @@ final class CampaignCityFellLevel implements CampaignCityFellWorld {
     }
 
     private LevelChunk chunk(int x, int z) {
-        if ((x >> 4) != lastX || (z >> 4) != lastZ || last == null) {
-            last = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-            lastX = x >> 4; lastZ = z >> 4;
+        int cx = x >> 4, cz = z >> 4, slot = (cx & 3) * 4 + (cz & 3);
+        long key = net.minecraft.world.level.ChunkPos.asLong(cx, cz);
+        if ((known & (1 << slot)) == 0 || keys[slot] != key) {
+            LevelChunk c = level.getChunkSource().getChunkNow(cx, cz);
+            chunks[slot] = c == null || com.yourname.radaraddon.vs2.VS2ReflectionHelper.isShipyardClaimChunk(level, cx, cz) ? null : c;
+            keys[slot] = key;
+            known |= 1 << slot;
         }
-        return last;
+        return chunks[slot];
     }
 
-    // A fresh adapter is created per write slice. Only the read-only canopy stage uses this cache.
+    // A fresh adapter is created per write slice. Prune sections without any tree parts.
+    private java.util.IdentityHashMap<net.minecraft.world.level.chunk.LevelChunkSection, Boolean> parts;
+    @Override public boolean mayHaveParts(int x, int y, int z) {
+        LevelChunk c = chunk(x, z);
+        if (c == null || level.isOutsideBuildHeight(y)) return true;
+        var section = c.getSection(c.getSectionIndex(y));
+        if (section.hasOnlyAir()) return false;
+        if (parts == null) parts = new java.util.IdentityHashMap<>();
+        return parts.computeIfAbsent(section, s -> s.maybeHas(b -> !b.isAir() && CampaignCityFelling.part(b)));
+    }
+
+    // Only the read-only canopy stage uses this cache.
     private java.util.IdentityHashMap<net.minecraft.world.level.chunk.LevelChunkSection, Boolean> canopy;
     @Override public boolean mayHaveCanopy(int x, int y, int z) {
         LevelChunk c = chunk(x, z);
@@ -65,6 +83,7 @@ final class CampaignCityFellLevel implements CampaignCityFellWorld {
     }
 
     @Override public void clear(int x, int y, int z) {
+        if (parts != null && !remote) parts.clear(); // neighbour callbacks can change other cells
         // A remote city's explicit canopy sweep already decides the tree blocks to remove. Neighbour updates here
         // could synchronously request a chunk outside its small preparation lease; near-player felling keeps vanilla updates.
         CampaignFarPreparation.setBlock(level, new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), remote ? CampaignCityWork.FLAGS : Block.UPDATE_ALL);

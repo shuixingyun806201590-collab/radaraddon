@@ -237,10 +237,14 @@ public final class CampaignCities {
     }
 
     private static int rateTicks, rateWrites, recentWrites, recentPeak, peak;
-    private static long rateNanos, recentNanos;
+    private static long rateNanos, recentNanos, recentP95, recentMax, rateStart;
+    private static int rateStartTick;
+    private static double measuredTps;
+    private static final long[] CITY_SAMPLES = new long[100];
     static String rate() {
-        return "最近100刻施工写入 " + recentWrites + "，单刻最高 " + recentPeak + "，平均施工耗时 "
-                + (recentNanos / 100_000L / 1000.0) + " ms/刻";
+        return (measuredTps > 0 ? "实测 " + measuredTps + " TPS，" : "") + "最近100刻施工写入 " + recentWrites + "，单刻最高 " + recentPeak + "，平均施工耗时 "
+                + (recentNanos / 100_000L / 1000.0) + " ms/刻，P95 " + (recentP95 / 1000L / 1000.0)
+                + " ms，最高 " + (recentMax / 1000L / 1000.0) + " ms";
     }
 
     /** CITY-3: preparation and construction every tick (blocks per tick from config city_blocks_tick, shared by the places). */
@@ -255,7 +259,14 @@ public final class CampaignCities {
         long started = System.nanoTime();
         int written = 0;
         int undoBudget = budget;
-        boolean fast = CampaignConstruction.beginCities(l, d.zoneCount() == 1);
+        boolean unfinished = false;
+        if (d.zoneCount() == 1 && enabled(d) && !d.paused) {
+            for (int i=0; i<CampaignCityData.SLOTS; i++) {
+                if (cd.state[i] == CampaignCityData.BUILDING && !CampaignCityBuild.undoing(i)
+                        && cd.replanAllowed(i)) { unfinished = true; break; }
+            }
+        }
+        boolean fast = CampaignConstruction.beginCities(l, d.zoneCount() == 1, unfinished);
         try {
             budget = MainlandBudget.blocks(budget, fast);
             int priority = enabled(d) && !d.paused ? CampaignCityBuild.nextSite(l, cd) : -1;
@@ -274,8 +285,17 @@ public final class CampaignCities {
             CampaignConstruction.endCities();
             rateWrites += written;
             peak = Math.max(peak, written);
-            rateNanos += System.nanoTime() - started;
+            CITY_SAMPLES[rateTicks] = System.nanoTime() - started;
+            rateNanos += CITY_SAMPLES[rateTicks];
             if (++rateTicks == 100) {
+                int tick = l.getServer().getTickCount();
+                long interval = started - rateStart;
+                measuredTps = rateStart != 0 && interval > 0 && tick - rateStartTick == 100
+                        ? Math.min(20.0, Math.round(1.0e12 / interval) / 10.0) : 0;
+                rateStart = started;
+                rateStartTick = tick;
+                java.util.Arrays.sort(CITY_SAMPLES);
+                recentP95 = CITY_SAMPLES[94]; recentMax = CITY_SAMPLES[99];
                 recentWrites = rateWrites; recentPeak = peak; recentNanos = rateNanos;
                 rateTicks = rateWrites = peak = 0; rateNanos = 0;
             }
@@ -656,9 +676,10 @@ public final class CampaignCities {
         if (JOB != null) JOB.progress.cancel = true;
         JOB = null; CAPITAL_BY = null; CAPITAL_FROM = null; CAPITAL_ONLY = -1; AUTO = false; CAPITAL_HELD = false;
         if (TOWN_JOB != null) TOWN_JOB.cancel(true);
-        rateTicks = rateWrites = recentWrites = peak = recentPeak = 0;
-        rateNanos = recentNanos = 0;
         TOWN_JOB = null; TOWN_FOR = null; TOWN_PLACES = new int[0]; TOWN_NEXT = 0; TOWN_TURN = 0; retryAt = 0; misses = 0;
+        rateTicks = rateWrites = recentWrites = recentPeak = peak = 0;
+        rateNanos = recentNanos = recentP95 = recentMax = rateStart = 0;
+        measuredTps = 0;
         CampaignCityBuild.clear();
     }
 }

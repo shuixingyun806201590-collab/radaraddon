@@ -13,6 +13,9 @@ interface CampaignCityFellWorld {
     /** The column's highest block that is not air (the WORLD_SURFACE heightmap). */
     int top(int x, int z);
 
+    /** Including vines, bamboo, cocoa and nests above the built columns. */
+    default boolean mayHaveParts(int x, int y, int z) { return true; }
+
     /** Conservative section predicate, valid only during one read-only canopy pass. */
     default boolean mayHaveCanopy(int x, int y, int z) { return true; }
 

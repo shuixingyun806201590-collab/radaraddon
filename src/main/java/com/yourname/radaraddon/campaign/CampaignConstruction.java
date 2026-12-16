@@ -118,15 +118,24 @@ public final class CampaignConstruction {
     private static int width = 1;
     private static long elapsed(long now) { return serverStart == 0 ? 0 : now - serverStart; }
     static boolean beginCities(ServerLevel level, boolean mainland) {
-        long now = System.nanoTime();
-        long slice = mainland && enabled(level) ? MainlandBudget.cityNanos(level.getServer().getAverageTickTime(),
-                FlightWorkPressure.active() || com.yourname.radaraddon.world.FlightFramePressure.recent(now) != 0,
-                hasFocus(level)) : 0;
-        long spent = elapsed(now);
+        return beginCities(level, mainland, false);
+    }
+    static boolean beginCities(ServerLevel level, boolean mainland, boolean unfinished) {
+        long now = System.nanoTime(), spent = elapsed(now);
+        boolean available = mainland && enabled(level);
+        boolean pressure = FlightWorkPressure.active() || com.yourname.radaraddon.world.FlightFramePressure.recent(now) != 0;
+        boolean focused = available && hasFocus(level);
+        double ms = available ? level.getServer().getAverageTickTime() : 0;
+        long slice = available ? MainlandBudget.cityNanos(ms,pressure,focused) : 0;
+        // Lighting, neighbour work and packet delivery can continue beyond setBlock.
+        // Leave more time for those after a burst, even when the rolling mean is still low.
+        if (unfinished && slice > 0) slice = MainlandBudget.buildSlice(slice, previousTick);
+        if (unfinished && available && slice == 0)
+            slice = MainlandBudget.continuation(ms,spent,previousTick,pressure,focused);
         // During sustained client pressure keep one small survey slice alive.
         // Preserve the configured block budget on these recovery turns.
-        boolean recovery = slice == 0 && mainland && enabled(level) && !hasFocus(level)
-                && CityDispatch.recovery(level.getServer().getTickCount(),level.getServer().getAverageTickTime(),spent,previousTick);
+        boolean recovery = slice == 0 && available && !focused
+                && CityDispatch.recovery(level.getServer().getTickCount(),ms,spent,previousTick);
         if (recovery) slice = 500_000L;
         slice = MainlandBudget.remaining(slice, spent, previousTick);
         cityBlocked = mainland && spent >= 38_000_000L;

@@ -10,6 +10,8 @@ import net.minecraft.util.KeyDispatchDataCodec;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.levelgen.DensityFunction;
 
+import java.lang.ref.WeakReference;
+
 /**
  * TERR-2 density function {@code radaraddon:continent_field} (card 3.2): wraps one vanilla input (the pack keeps the vanilla cache
  * markers outermost) and rewrites it per point from the zone distance (TERR-1 table) and the continent guide
@@ -51,18 +53,40 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 		final double[][] water = new double[16][6];
 		final int[] cx = new int[16], cz = new int[16];
 		final double[] rd = new double[16], rw = new double[16], wl = new double[16];
-		final boolean[] has = new boolean[16], valid = new boolean[16];
+		final boolean[] has = new boolean[16], relief = new boolean[16], valid = new boolean[16];
 		private long owner;
+		private WeakReference<ZoneDistanceTable> zone = new WeakReference<>(null);
 		private WonderLayout layout;
 		final WonderColumn[] shapes = new WonderColumn[16];
 		Scratch() { java.util.Arrays.setAll(shapes, i -> new WonderColumn()); }
-		WonderLayout layout(ContinentGuide g) {
-			if (owner != g.id) {
+		void prepare(ContinentGuide g, ZoneDistanceTable table) {
+			// A bound sampler can change zones while reusing a guide. Never pin a previous world's table.
+			if (owner != g.id || !zone.refersTo(table)) {
 				java.util.Arrays.fill(valid, false);
-				layout = g.version >= 3 && g.hasWater() ? WonderLayout.forGuide(g) : null;
+				layout = g.version >= 3 ? WonderLayout.forGuide(g) : null;
 				owner = g.id;
+				zone = new WeakReference<>(table);
 			}
-			return layout;
+		}
+
+		void sample(ContinentGuide g, ZoneDistanceTable table, int x, int z, int slot) {
+			cx[slot] = x;
+			cz[slot] = z;
+			valid[slot] = true;
+			has[slot] = relief[slot] = false;
+			// Cache empty columns too. The first Y can be outside the relief, in either traversal direction.
+			WonderSite site = layout == null ? null : layout.at(x, z, 0);
+			if ((site == null && !g.nearWater(x, z)) || table.distance(x, z) > ContinentRegion.INNER) return;
+			if (g.version >= 3) {
+				has[slot] = g.water(x, z, water[slot]);
+				if (site != null) {
+					shapes[slot].sample(site, x, z, WonderLayout.bank(has[slot], water[slot]));
+					relief[slot] = true;
+				}
+			} else {
+				has[slot] = g.river(x, z, r);
+				rd[slot] = r[0]; rw[slot] = r[1]; wl[slot] = r[2];
+			}
 		}
 	}
 
@@ -88,6 +112,10 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 		if (role == Role.FINAL) {
 			ContinentGuide g = ContinentTerrain.guide();
 			if (g == null || !g.hasWater()) return;
+			ZoneDistanceTable table = ZoneTerrain.table();
+			if (table == null) return;
+			Scratch s = SCRATCH.get();
+			s.prepare(g, table);
 			// Neither water nor a relief site touches this cell. Site margins exceed one noise cell.
 			FunctionContext a = provider.forIndex(0);
 			int ax = a.blockX(), az = a.blockZ();
@@ -95,12 +123,11 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 			int bx = b.blockX(), bz = b.blockZ();
 			if (Math.abs(ax - bx) <= 16 && Math.abs(az - bz) <= 16 && !g.nearWater(ax, az) && !g.nearWater(bx, bz)
 					&& !g.nearWater(ax, bz) && !g.nearWater(bx, az)) {
-				WonderLayout layout = SCRATCH.get().layout(g);
-				if (layout == null || layout.at(ax, az, 16) == null) return;
+				if (s.layout == null || s.layout.at(ax, az, 16) == null) return;
 			}
 			for (int i = 0; i < n; i++) {
 				FunctionContext c = provider.forIndex(i);
-				values[i] = carve(values[i], c.blockX(), c.blockY(), c.blockZ());
+				values[i] = carve(values[i], c.blockX(), c.blockY(), c.blockZ(), g, table, s);
 			}
 			return;
 		}
@@ -142,27 +169,17 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 	private static double carve(double v, int x, int y, int z) {
 		ContinentGuide g = ContinentTerrain.guide();
 		if (g == null || !g.hasWater()) return v;
+		ZoneDistanceTable table = ZoneTerrain.table();
+		if (table == null) return v;
 		Scratch s = SCRATCH.get();
-		WonderLayout layout = s.layout(g);
-		WonderSite site = layout == null || y < WonderColumn.FLOOR || y > WonderColumn.CEILING ? null : layout.at(x,z,0);
-		if ((site == null && !g.nearWater(x, z)) || !ContinentRegion.full(x,z)) return v;
+		s.prepare(g, table);
+		return carve(v, x, y, z, g, table, s);
+	}
+
+	private static double carve(double v, int x, int y, int z, ContinentGuide g, ZoneDistanceTable table, Scratch s) {
 		int slot = (x & 3) | ((z & 3) << 2);
-		if (!s.valid[slot] || s.cx[slot] != x || s.cz[slot] != z) {
-			s.valid[slot] = true; s.cx[slot] = x; s.cz[slot] = z;
-			if (g.version >= 3) {
-				s.has[slot] = g.water(x, z, s.water[slot]);
-				// May first encounter this cell below or above the relief. Record the
-				// entire column, so a vertical traversal in either order agrees.
-				WonderSite anchor = layout.at(x,z,0);
-				if (anchor == null) s.shapes[slot].reset();
-				else s.shapes[slot].sample(anchor,x,z,WonderLayout.bank(s.has[slot],s.water[slot]));
-			}
-			else {
-				s.has[slot] = g.river(x, z, s.r);
-				s.rd[slot] = s.r[0]; s.rw[slot] = s.r[1]; s.wl[slot] = s.r[2];
-			}
-		}
-		if (site != null) v = s.shapes[slot].union(v,y);
+		if (!s.valid[slot] || s.cx[slot] != x || s.cz[slot] != z) s.sample(g, table, x, z, slot);
+		if (s.relief[slot] && y >= WonderColumn.FLOOR && y <= WonderColumn.CEILING) v = s.shapes[slot].union(v, y);
 		if (!s.has[slot]) return v;
 		if (g.version >= 3) return ContinentShaping.finalWaterDensity(v, y, s.water[slot]);
 		return ContinentShaping.finalDensity(v, y, s.rd[slot], s.rw[slot], s.wl[slot]);

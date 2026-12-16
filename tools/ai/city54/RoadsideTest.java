@@ -45,27 +45,47 @@ class RoadsideTest {
             data.sites.put(key,site);
             CampaignVillages.place(level,campaign,null,data,site,Long.MAX_VALUE);
             check(site.cursor==64,"budget");
-            var restored=CampaignVillageData.load(level,data.save(new CompoundTag()));
-            site=restored.sites.get(key);
-            check(site.cursor==64 && site.layoutSeed==seed && site.type.equals(s.plan.NAMES[k]),"journal");
-            BlockPos changed=site.writes.get(site.cursor).pos();
-            level.setBlock(changed,Blocks.DIAMOND_BLOCK.defaultBlockState(),flags);
+            CompoundTag saved = data.save(new CompoundTag());
             int n=site.writes.size();
-            while(site.cursor<n){
-                int before=site.cursor;
-                CampaignVillages.place(level,campaign,null,restored,site,Long.MAX_VALUE);
-                check(site.cursor>before && site.cursor-before<=64,"stalled journal");
+            // Two warm-ups and two paired repetitions. Replay the exact same unbuilt suffix
+            // and edited cell, alternating the fixed 64-cell and adaptive local budgets.
+            for (int pass=0; pass<6;pass++) {
+                var restored=CampaignVillageData.load(level,saved);
+                site=restored.sites.get(key);
+                check(site.cursor==64 && site.layoutSeed==seed && site.type.equals(s.plan.NAMES[k]),"journal");
+                if (pass>0) for (int i=n-1;i>=64;i--) {
+                    var w=site.writes.get(i);
+                    level.setBlock(w.pos(),w.expected(),flags);
+                }
+                BlockPos changed=site.writes.get(site.cursor).pos();
+                level.setBlock(changed,Blocks.DIAMOND_BLOCK.defaultBlockState(),flags);
+                boolean fast = pass==1 || pass==2 || pass==5;
+                CampaignConstruction.spare = fast;
+                int rounds = 0;
+                List<Long> costs=new ArrayList<>();
+                while(site.cursor<n){
+                    int before=site.cursor;
+                    long start = System.nanoTime();
+                    if (fast) VillageContinuation.place(level,campaign,null,restored,site,3_000_000L);
+                    else CampaignVillages.place(level,campaign,null,restored,site,Long.MAX_VALUE);
+                    costs.add(System.nanoTime()-start);
+                    rounds++;
+                    check(site.cursor>before && site.cursor-before<=(fast ? 1280 : 64),"stalled journal");
+                }
+                Collections.sort(costs);
+                if(pass>=2)System.out.println("CITY62 restored="+k+" fast="+fast+" rounds="+rounds
+                    +" p95Ns="+costs.get((95*rounds-1)/100)+" maxNs="+costs.get(rounds-1));
+                check(level.getBlockState(changed).is(Blocks.DIAMOND_BLOCK),"player edit lost");
+                for(var w:site.writes){
+                    if(w.pos().equals(changed))continue;
+                    BlockState got=level.getBlockState(w.pos());
+                    check(got.getBlock()==w.placed().getBlock(),"missing "+w.pos()+" "+got+" wanted "+w.placed());
+                    check(got.canSurvive(level,w.pos()),"unstable "+got);
+                }
+                CampaignVillages.compact(site);
+                var end=CampaignVillageData.load(level,restored.save(new CompoundTag())).sites.get(key);
+                check(end.compacted && end.writes.isEmpty() && end.owned.size()==n-1,"compact");
             }
-            check(level.getBlockState(changed).is(Blocks.DIAMOND_BLOCK),"player edit lost");
-            for(var w:site.writes){
-                if(w.pos().equals(changed))continue;
-                BlockState got=level.getBlockState(w.pos());
-                check(got.getBlock()==w.placed().getBlock(),"missing "+w.pos()+" "+got+" wanted "+w.placed());
-                check(got.canSurvive(level,w.pos()),"unstable "+got);
-            }
-            CampaignVillages.compact(site);
-            var end=CampaignVillageData.load(level,restored.save(new CompoundTag())).sites.get(key);
-            check(end.compacted && end.writes.isEmpty() && end.owned.size()==n-1,"compact");
             System.out.println("CITY54 roadside="+k+" plots="+site.slot+" writes="+n+" ok");
         }
         // Use a cached straight road, real graph/mask, real dispatcher and loaded terrain.
@@ -98,7 +118,8 @@ class CampaignNode {}
 class CampaignSavedData { boolean paused; long clock; Map<Integer,Node> nodes=Map.of(); List<Region> regions=List.of(new Region()); }
 class Region {boolean contains(int x,int z){return true;}}
 class Node {net.minecraft.world.phys.Vec3 pos;}
-class CampaignBudget {static boolean take(){return true;}}
+class CampaignBudget {static boolean take(){return true;}static long remaining(){return 6_000_000L;}}
+class CampaignConstruction { static boolean spare; static boolean spareConstruction(ServerLevel level){return spare;} }
 class CampaignRoadData {
     static final CampaignRoadData data=new CampaignRoadData();
     static CampaignRoadData get(ServerLevel level){return data;}

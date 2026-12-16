@@ -1,7 +1,6 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.campaign.city.CityPlan;
-import com.yourname.radaraddon.campaign.road.RoadGroundProbe;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -74,23 +73,66 @@ final class CampaignCityFarWork {
         return lease.prepare(level, key);
     }
 
-    // Prefetch only the rest of this four-chunk batch. Reordering or a different
-    // dependency drops the old lease through claim(), as does world teardown.
-    boolean claimWrite(ServerLevel level, List<Long> order, int at, Set<Long> done) {
-        boolean ready = claim(level, order.get(at));
-        if (construction && remoteLease && CampaignConstruction.moreCityWork()) {
+    private final CityReadyWindow writes = new CityReadyWindow();
+    private long partial = Long.MIN_VALUE;
+    private int partialAt = -1;
+    int bypassed;
+
+    // Never abandon an in-progress pond for another chunk. Keep it first across distance re-sorts.
+    void reordered(List<Long> order) {
+        writes.reset();
+        lease.retainFirst(order);
+        remoteLease = lease.any();
+        partialAt = partial == Long.MIN_VALUE ? -1 : order.indexOf(partial);
+        if (partialAt < 0) partial = Long.MIN_VALUE;
+    }
+
+    int claimWrite(ServerLevel level, List<Long> order, int at, Set<Long> done) {
+        long head = order.get(at);
+        boolean ready = claim(level, head);
+        if (!construction) return ready ? at : -1;
+        // Warm even when the current chunk was already loaded. Release on the same four-chunk
+        // boundary as before, and never request a ticket for a lookahead candidate.
+        if (CampaignConstruction.moreCityWork()) {
             int end = Math.min(order.size(), (at / 4 + 1) * 4);
             for (int i = at + 1; i < end; i++) {
                 long next = order.get(i);
                 if (!done.contains(next) && !resident(level, next)) lease.prepare(level, next);
             }
+            remoteLease = lease.any();
         }
-        return ready;
+        if (partialAt > at && order.get(partialAt) == partial) {
+            if (resident(level, partial) && (!lease.holds(partial) || lease.prepare(level, partial))) return partialAt;
+            // The partial writer itself went cold. Promote it once for a normal ticket on the next turn.
+            release(level);
+            order.remove(partialAt);
+            order.add(at, partial);
+            partialAt = at;
+            writes.reset();
+            return -1;
+        }
+        if (ready) return at;
+        if (head == partial || !CampaignConstruction.spareConstruction(level)) return -1;
+        int found = writes.behind(order, at, done, CampaignConstruction::moreCityWork,
+                key -> resident(level, key) && (!lease.holds(key) || lease.prepare(level, key)));
+        if (found >= 0) bypassed++;
+        return found;
     }
 
-    void wrote(ServerLevel level, List<Long> order, int at) {
-        if (construction && remoteLease && at + 1 < order.size() && at % 4 != 3
-                && CampaignConstruction.moreCityWork()) {
+    void incomplete(List<Long> order, int chosen) {
+        partial = order.get(chosen);
+        partialAt = chosen;
+    }
+
+    void wrote(ServerLevel level, List<Long> order, int at, int chosen) {
+        partial = Long.MIN_VALUE;
+        partialAt = -1;
+        if (at != chosen) {
+            lease.release(order.get(chosen));
+            remoteLease = lease.any();
+            return;
+        }
+        if (construction && remoteLease && at + 1 < order.size() && at % 4 != 3) {
             lease.release(held);
             held = order.get(at + 1);
             remoteLease = lease.any();
@@ -136,10 +178,12 @@ final class CampaignCityFarWork {
 
     /** Reads the same real columns as the near-city path. Returns true only after the entire rectangle is captured. */
     boolean snapshot(ServerLevel level, CampaignCityWork work) {
+        int slices = CityReadyWindow.slices(construction && CampaignConstruction.moreCityWork()
+                && CampaignConstruction.spareConstruction(level));
         for (int step = 0; ; step++) {
             int before = work.snapX;
             if (snapshotSlice(level, work)) return true;
-            if (work.snapX == before || step >= 15 || !CampaignConstruction.moreCityWork()) return false;
+            if (work.snapX == before || step + 1 >= slices || !CampaignConstruction.moreCityWork()) return false;
         }
     }
 
@@ -147,22 +191,26 @@ final class CampaignCityFarWork {
         if (chunkIndex >= window.chunks()) return true;
         if (!captureChunk(level)) return false;
         CampaignRoadGround ground = new CampaignRoadGround(level);
+        var chunk = ground.cityChunk(window.key(chunkIndex));
+        if (chunk == null) return false;
+        int lowX = window.lowX(chunkIndex), lowZ = window.lowZ(chunkIndex);
+        int depth = window.depth(chunkIndex), cells = window.width(chunkIndex) * depth;
         BlockPos.MutableBlockPos pos = work.pos;
         long started = System.nanoTime();
         int count = 0;
-        while (columnAt < window.cells(chunkIndex) && count < 256 && (count == 0 || System.nanoTime() - started < SLICE_NANOS)) {
-            int x = window.blockX(chunkIndex, columnAt), z = window.blockZ(chunkIndex, columnAt);
-            int floor = ground.floor(x, z), water = Integer.MIN_VALUE;
-            var fluid = level.getFluidState(pos.set(x, floor, z));
+        while (columnAt < cells && (count == 0 || System.nanoTime() - started < SLICE_NANOS)) {
+            int x = lowX + columnAt / depth, z = lowZ + columnAt % depth;
+            int floor = ground.floor(chunk, x, z), water = Integer.MIN_VALUE;
+            var fluid = chunk.getFluidState(pos.set(x, floor, z));
             if (CampaignCityPonds.landscapeFluid(fluid)) {
                 int y = floor;
-                while (y < level.getMaxBuildHeight() - 1 && CampaignCityPonds.landscapeFluid(level.getFluidState(pos.set(x, y + 1, z)))) y++;
+                while (y < level.getMaxBuildHeight() - 1 && CampaignCityPonds.landscapeFluid(chunk.getFluidState(pos.set(x, y + 1, z)))) y++;
                 water = y;
             } else if (!fluid.isEmpty()) work.heights.blocked.add(CityPlan.cell(x, z));
             work.heights.set(x, z, floor - 1, water);
             columnAt++; work.snapX++; count++;
         }
-        if (columnAt == window.cells(chunkIndex)) {
+        if (columnAt == cells) {
             columnAt=0;chunkIndex++;
             if(construction && remoteLease && chunkIndex<window.chunks() && chunkIndex%SURVEY_BATCH!=0){
                 lease.release(held);held=window.key(chunkIndex);remoteLease=lease.any();
@@ -179,10 +227,12 @@ final class CampaignCityFarWork {
 
     /** The original protected-column check, now with one real chunk held throughout the slice. */
     boolean verify(ServerLevel level, CampaignCityWork work) {
+        int slices = CityReadyWindow.slices(construction && CampaignConstruction.moreCityWork()
+                && CampaignConstruction.spareConstruction(level));
         for (int step = 0; ; step++) {
             int before = work.verifyAt;
             if (verifySlice(level, work)) return true;
-            if (work.verifyAt == before || step >= 15 || !CampaignConstruction.moreCityWork()) return false;
+            if (work.verifyAt == before || step + 1 >= slices || !CampaignConstruction.moreCityWork()) return false;
         }
     }
 
@@ -190,30 +240,31 @@ final class CampaignCityFarWork {
         if (verifyIndex >= verifyChunks.size()) return true;
         long key = verifyChunks.get(verifyIndex);
         boolean ready = claim(level, key);
-        if (construction && remoteLease && CampaignConstruction.moreCityWork()) {
+        if (construction && CampaignConstruction.moreCityWork()) {
             int end = Math.min(verifyChunks.size(), (verifyIndex / 4 + 1) * 4);
             for (int i = verifyIndex + 1; i < end; i++) {
                 long next = verifyChunks.get(i);
                 if (!resident(level, next)) lease.prepare(level, next);
             }
+            remoteLease = lease.any();
         }
         if (!ready) return false;
         int[] indices = work.byChunk.get(key);
         CampaignRoadGround ground = new CampaignRoadGround(level);
+        var chunk = ground.cityChunk(key);
+        if (chunk == null) return false;
         long started = System.nanoTime();
         int count = 0;
         int limit=construction && CampaignConstruction.citySpare(level)?1024:256;
         while (verifyAt < indices.length && count < limit && (count == 0 || System.nanoTime() - started < SLICE_NANOS)) {
             int i = indices[verifyAt++]; count++; work.verifyAt++;
-            if (ground.classify(work.ox[i], work.oy[i], work.oz[i]) != RoadGroundProbe.KEEP) continue;
             work.pos.set(work.ox[i], work.oy[i], work.oz[i]);
-            if (!CampaignRoads.placedByRoads(level, work.pos, level.getBlockState(work.pos)))
+            if (ground.cityKeep(chunk, work.pos, chunk.getBlockState(work.pos)))
                 work.blockedSome |= work.heights.blocked.add(CityPlan.cell(work.ox[i], work.oz[i]));
         }
         if (verifyAt == indices.length) {
             verifyIndex++; verifyAt = 1;
-            if (construction && remoteLease && verifyIndex < verifyChunks.size()
-                    && verifyIndex % 4 != 0 && CampaignConstruction.moreCityWork()) {
+            if (construction && remoteLease && verifyIndex < verifyChunks.size() && verifyIndex % 4 != 0) {
                 lease.release(held); held = verifyChunks.get(verifyIndex);
                 remoteLease = lease.any();
             } else release(level);
@@ -278,21 +329,26 @@ final class CampaignCityFarWork {
             }
             return false;
         }
+        var chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
+        if (chunk == null) return false;
+        int limit = construction && remote && CampaignConstruction.moreCityWork()
+                && CampaignConstruction.spareConstruction(level) ? 4096 : 256;
         int[] indices = work.byChunk.get(key);
         if (!shapeNeighboursKnown) {
             int count = 0;
             long started = System.nanoTime();
-            while (shapeScanAt < indices.length && count < 256 && (count == 0 || System.nanoTime() - started < SLICE_NANOS)) {
+            while (shapeScanAt < indices.length && count < limit && (count == 0 || System.nanoTime() - started < SLICE_NANOS)) {
                 int i = indices[shapeScanAt++], x = work.ox[i], z = work.oz[i]; count++;
                 // Interior cells cannot introduce a dependency on any other chunk.
                 // The apply pass still reads the current state of every cell.
                 if ((x & 15) != 0 && (x & 15) != 15 && (z & 15) != 0 && (z & 15) != 15) continue;
-                if (!CampaignCityWork.connects(level.getBlockState(work.pos.set(x, work.oy[i], z)))) continue;
+                if (!CampaignCityWork.connects(chunk.getBlockState(work.pos.set(x, work.oy[i], z)))) continue;
                 shapeNeighbours(x, z);
             }
             if (shapeScanAt < indices.length) return false;
             shapeNeighboursKnown = true; pairSince = level.getGameTime();
         }
+        if (limit > 256 && !CampaignConstruction.moreCityWork()) return false;
         boolean ready = true;
         for (long neighbour : shapeHeld)
             ready &= remote ? shapeReady(level, neighbour)
@@ -303,10 +359,10 @@ final class CampaignCityFarWork {
         }
         int count = 0; boolean changed = false;
         long started = System.nanoTime();
-        while (shapeAt < indices.length && count < 256 && (count == 0 || System.nanoTime() - started < SLICE_NANOS)) {
+        while (shapeAt < indices.length && count < limit && (count == 0 || System.nanoTime() - started < SLICE_NANOS)) {
             int i = indices[shapeAt]; count++;
             work.pos.set(work.ox[i], work.oy[i], work.oz[i]);
-            var before = level.getBlockState(work.pos);
+            var before = chunk.getBlockState(work.pos);
             if (!CampaignCityWork.connects(before)) { shapeAt++; continue; }
             // The pre-scan spans ticks: another server action can introduce a new pane/wall/stair afterwards.
             // Register its current dependencies and keep this exact operation pending until they are loaded.
