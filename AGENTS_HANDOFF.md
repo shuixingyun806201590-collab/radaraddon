@@ -5,6 +5,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- Codex / 海猴玩家视区水平 50 m/s，guard-50 / perf/player-guard-50-20261217@2878c6855a0b。自动仅默认配置生效，playerViewProtectionSpeed=0 退回旧逻辑。测速、视区、恢复回归通过，实飞待验；本机组包保留 a8975b02fc0c，不纳入区块引擎候选或待确认城市。
 - Codex [电台 GPS 双底图](docs/ai/tasks/2026-12-16-radio-gps.md) integrate-coordination-20261215，战术电台、worldmap 指挥层、仅客户端底图。
 - Codex [步兵班组 AI 二代](docs/ai/tasks/2026-12-16-squad-mind.md) integrate-coordination-20261215@826e9f1a5009，含 3c11d87c4d73，radionet 16，本机未推未通知，已登记 30/30。海猴候选 46CE69A3，退出后守护切换，核对任务卡状态，实机待验。
 - Codex [大陆聚落 V54](docs/ai/tasks/2026-12-16-city54.md) integrate-city54-20261216，campaign/city、CampaignCityBuild、沿路聚落、独立台架。
