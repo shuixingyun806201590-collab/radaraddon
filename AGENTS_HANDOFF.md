@@ -8,7 +8,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- Codex / 海猴 [地形和城市施工](docs/ai/tasks/2026-12-17-city62.md) city54 树，perf-city62-20261217@653e3b5aa410 已推送登记并提醒。integrate-city62-haihou-20261217 本地合线，保留 a764f90b01a0 与车组和飞行优化，未含待审前线 B。
+- Codex / 海猴 [地形和城市施工](docs/ai/tasks/2026-12-17-city62.md) city54 树，perf-city62-20261217@653e3b5aa410 已推送登记并提醒。integrate-city62-haihou-20261217@9a9023dbc54d 本地合线，保留 a764f90b01a0、车组 dac9656a4e2b 及飞行 1ce704246092。海猴 81F30FB5 已装，crew 24，未含待审前线 B，实机待验。
 - Codex / 海猴 [车组操控](docs/ai/tasks/2026-12-17-crew-controls.md) integrate-crew-controls-20261217@5aa1403d534c，crew 24，08CFA436 已本地登记，未推未通知。续做 crew/client、SchematicGui3dRenderer 分结构预览，联机待验。
 - Codex / 海猴 [云层 P0–P3](docs/ai/tasks/2026-12-17-cloud60.md) integrate-cloud60-20261217@c66925ae4b21 已推登记通知。city54 本机合入已装 93832ef5c0a6（206AAD95），含 3af5c05c37f9。云层 ee22ab91642b 已装海猴 3B0EB00E，清单 49/49，成品三机位及降水网格一致，待实机。
 - 海猴 coord15 / integrate-coordination-20261215 [驻楼换窗](docs/ai/tasks/2026-12-17-window-watch.md) ff2396ab84cc，含[搜楼](docs/ai/tasks/2026-12-17-house-search.md) 0a0c28ea6fa7，基于已装 3af5c05c37f9 合线。待退出构建，已登记未外推未通知。
