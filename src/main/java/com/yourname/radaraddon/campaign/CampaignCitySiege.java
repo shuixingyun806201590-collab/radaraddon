@@ -175,7 +175,7 @@ public final class CampaignCitySiege {
         if(!b.landing(slot))return "§c当前没有施行中的登陆战";
         CampaignSavedData d=CampaignSavedData.get(l);
         CampaignCityData cd=CampaignCityData.get(l);
-        if(!d.enabled||!d.initialized||d.paused||!enabled(d)||!b.matches(cd,slot)||cd.state[slot]!=CampaignCityData.BUILT)return "§c战役暂停或城市尚未建成";
+        if(!d.enabled||!d.initialized||d.paused||!enabled(d)||!b.matches(cd,slot)||!CampaignCityBuild.operational(cd,slot))return "§c战役暂停或城市尚未建成";
         if(CampaignIntel.exempt(d,p))return "§c请切换生存模式参加登陆战";
         if(!LandingRules.near(p.getX()-cd.x[slot],p.getZ()-cd.z[slot],cd.radius[slot]))
             return "§c请靠近 "+townName(cd,slot)+"（城心 "+cd.x[slot]+", "+cd.z[slot]+"），"+b.destination();
@@ -231,7 +231,7 @@ public final class CampaignCitySiege {
             boolean planned=target==slot;
             if(!planned&&!sd.siege.containsKey(slot)&&!FORCED.contains(slot))continue;
             if(planned){
-                if(cd.state[slot]!=CampaignCityData.BUILT){board.phase("等待建成",0,0);continue;}
+                if(!CampaignCityBuild.operational(cd,slot)){board.phase("等待建成",0,0);continue;}
                 if(!present(l,d,cd,slot)){
                     if(!sd.siege.containsKey(slot))sectors(d,cd,sd,slot);
                     board.away(sd.siege.containsKey(slot));
@@ -249,7 +249,7 @@ public final class CampaignCitySiege {
                 }
                 board.absent=0;
             }
-            if(cd.state[slot]!=CampaignCityData.BUILT||sd.taken.contains(slot))continue;
+            if(!CampaignCityBuild.operational(cd,slot)||sd.taken.contains(slot))continue;
             SiegeCity city = city(cd, sd, slot);
             // PL-016 S5 (11-12 audit): a saved siege whose sectors are being cut again after a reload waits for them - it no longer falls
             // through to the start gate (prerequisite hints mid-siege; a cut finishing between the two calls restarted the siege)
@@ -297,7 +297,7 @@ public final class CampaignCitySiege {
     private static void chooseMains(CampaignCityData cd, CampaignSiegeData sd, int slots) {
         boolean[] built = new boolean[slots], cap = new boolean[slots];
         int[] radius = new int[slots];
-        for (int s = 0; s < slots; s++) { built[s] = cd.state[s] == CampaignCityData.BUILT; cap[s] = capital(cd, s); radius[s] = cd.radius[s]; }
+        for (int s = 0; s < slots; s++) { built[s] = CampaignCityBuild.operational(cd,s); cap[s] = capital(cd, s); radius[s] = cd.radius[s]; }
         for (int zone = 0; zone < ZONES; zone++) {
             List<Integer> mine = new ArrayList<>();
             for (int s = 0; s < slots; s++) if (zoneOf(s) == zone) mine.add(s);
@@ -906,12 +906,12 @@ public final class CampaignCitySiege {
         int zone = -1;
         for (CampaignRegion r : d.regions) if (r.contains(at.x, at.z)) zone = r.id;
         int pick = zone >= 0 && zone < ZONES ? sd.main[zone] : -1;
-        if (pick < 0 || pick >= slots || cd.state[pick] != CampaignCityData.BUILT || sd.taken.contains(pick)) {
+        if (pick < 0 || pick >= slots || !CampaignCityBuild.operational(cd,pick) || sd.taken.contains(pick)) {
             pick = -1;
             double best = Double.MAX_VALUE;
             for (int z = 0; z < ZONES; z++) {
                 int s = sd.main[z];
-                if (s < 0 || s >= slots || cd.state[s] != CampaignCityData.BUILT || sd.taken.contains(s)) continue;
+                if (s < 0 || s >= slots || !CampaignCityBuild.operational(cd,s) || sd.taken.contains(s)) continue;
                 double dist = CampaignFront.flat(at, centre(cd, s));
                 if (dist < best) { best = dist; pick = s; }
             }

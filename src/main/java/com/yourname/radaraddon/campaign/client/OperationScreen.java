@@ -126,11 +126,11 @@ public final class OperationScreen extends Screen {
         if(c==null||c.getBoolean("held"))info(g,p,name,target()<0?MUTED:C_AMBER);
         int base=bar-29;
         if(c!=null){
-            if(c.getBoolean("held"))info(g,p+14,(c.getBoolean("capital")?"★ ":"")+c.getString("name"),PAPER);
+            if(c.getBoolean("held"))info(g,p+14,cityLabel(c),PAPER);
             if(!c.getBoolean("held")){
                 CityDefense pair=CityDefense.forSite(selected,c.getLong("site"));
                 int size=side<120?18:24,space=r-l-2*size-6;
-                g.drawString(font,font.plainSubstrByWidth((c.getBoolean("capital")?"★ ":"")+c.getString("name"),space),l+2,p+14,PAPER,false);
+                g.drawString(font,font.plainSubstrByWidth(cityLabel(c),space),l+2,p+14,PAPER,false);
                 com.yourname.radaraddon.client.GuiShaderSafeMesh.blit(g,badge(pair.first),r-2*size-2,p,size,size,0,0,1,1);
                 com.yourname.radaraddon.client.GuiShaderSafeMesh.blit(g,badge(pair.second),r-size,p,size,size,0,0,1,1);
                 g.drawString(font,font.plainSubstrByWidth(name,space),l+2,p,executing()?C_AMBER:MUTED,false);
@@ -140,7 +140,11 @@ public final class OperationScreen extends Screen {
                 }
             }else if(base-19>=p+56)info(g,p+42,"我方驻守",MUTED);
             info(g,p+28,c.getString("mode"),C_ACCENT);
-            if(base-19>=p+70)info(g,p+56,(c.getBoolean("port")?"港口":c.getBoolean("coast")?"沿海":c.contains("tile")?"内陆":"待测绘")+" / "+c.getString("stage"),MUTED);
+            if(base-19>=p+70){
+                String coast=c.getBoolean("port")?"港口":c.getBoolean("coast")?"沿海":"内陆";
+                String stage=c.getString("stage");
+                info(g,p+56,c.contains("tile") && font.width(coast+" / "+stage)<=r-l-4?coast+" / "+stage:stage,MUTED);
+            }
 
             if(base-19>=p+85)info(g,p+70,"半径  "+c.getInt("radius")+" m",MUTED);
             if(base-19>=p+100){
@@ -154,7 +158,7 @@ public final class OperationScreen extends Screen {
             CompoundTag row=(CompoundTag)t;
             int id=row.getInt("id");
             if(selected==id)g.fill(l,listY,r,listY+14,0xff1c3932);
-            info(g,listY+3,(target()==id?"◆ ":"· ")+row.getString("name"),row.getBoolean("held")?0xff75baff:PAPER);
+            info(g,listY+3,(target()==id?"◆ ":"· ")+cityLabel(row),row.getBoolean("held")?0xff75baff:PAPER);
             listY+=15;
         }
         button(g,l,base-19,r-l,16,"<  切换城市  >",false,my>=base-19&&my<base-3&&mx>=l);
@@ -171,7 +175,7 @@ public final class OperationScreen extends Screen {
         boolean industry=com.yourname.radaraddon.industry.Industry.ENABLED;
         if(industry) button(g,72,5,47,19,"资源",false,mx>=72&&mx<119&&my<25);
         if(width>(industry?505:435))g.drawString(font,"OPERATIONS   /   "+(target()<0?"STANDBY":"PLANNING"),industry?127:76,11,MUTED,false);
-        if(target()>=0)g.drawString(font,"◆ "+(city(target())==null?"":city(target()).getString("name")),width-150,10,C_AMBER,false);
+        if(target()>=0)g.drawString(font,"◆ "+(city(target())==null?"":cityLabel(city(target()))),width-150,10,C_AMBER,false);
         button(g,width-47,5,41,19,"返回",false,mx>=width-47&&my<25);
         g.enableScissor(map.x,map.y,map.x+map.w,map.y+map.h);
         try{

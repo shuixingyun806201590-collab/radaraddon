@@ -140,6 +140,15 @@ public final class LedgerCheck {
         check(edges(sd, cd, d).isEmpty(), "sited town clips the district but cannot build");
         cd.state[C] = CampaignCityData.BUILDING;
         check(edges(sd, cd, d).isEmpty(), "city under construction");
+        cd.shapeTotal[C]=2;
+        cd.doneChunks[C].add(1L);
+        check(edges(sd,cd,d).isEmpty(),"partial checkpoint admitted");
+        cd.doneChunks[C].add(2L);
+        check(edges(sd,cd,d).size()==1,"body complete, connections pending");
+        CampaignCityLock.UNDO[C]=true;
+        try {check(edges(sd,cd,d).isEmpty(),"demolition front");}
+        finally {CampaignCityLock.UNDO[C]=false;}
+        check(edges(sd,cd,d).size()==1,"front not restored");
         cd.state[C] = CampaignCityData.BUILT;
         List<FrontEdge> ac = edges(sd, cd, d);
         check(ac.size() == 1 && ac.get(0).other() == C && ac.get(0).ax() == -500, "third town did not clip");
@@ -521,6 +530,9 @@ public final class LedgerCheck {
     public static void main(String[] args) throws Exception {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+        // The standalone Forge harness has no registry-freeze event to cache fluid shapes.
+        for(var block:net.minecraft.core.registries.BuiltInRegistries.BLOCK)
+            for(var state:block.getStateDefinition().getPossibleStates())state.initCache();
         CampaignSavedData world = world();
         armored();
         attrition(world,towns());

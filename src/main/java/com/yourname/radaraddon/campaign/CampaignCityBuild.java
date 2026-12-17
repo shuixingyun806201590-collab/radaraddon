@@ -84,6 +84,44 @@ final class CampaignCityBuild {
         return CityDispatch.covered(cd.doneChunks[k].size(),cd.shapeTotal[k]);
     }
 
+    // A finished footprint is playable. Do not promote the saved construction
+    // state here: curves, block connections and rail handoff must still run.
+    static boolean operational(CampaignCityData cd,int slot) {
+        if(!cd.vertex(slot) || UNDO[slot])return false;
+        if(cd.state[slot]==CampaignCityData.BUILT)return true;
+        return background(cd,slot) && cd.shapeTotal[slot]>0
+                && cd.doneChunks[slot].size()==cd.shapeTotal[slot];
+    }
+
+    static boolean planning(int slot) {
+        var w=WORK[slot];
+        return w!=null && w.phase==3 && w.future!=null;
+    }
+
+    // Coarse percentages avoid retransmitting the full atlas on every chunk.
+    private static String progress(String what,int at,int total) {
+        if(total<=0)return what;
+        int pct=(int)Math.min(99,100L*at/total);
+        return what+" "+(pct<5 && at>0?"<5":Integer.toString(pct/5*5))+"%";
+    }
+
+    static String mapStage(CampaignCityData cd,int i,long now) {
+        if(UNDO[i])return "拆除中";
+        if(cd.state[i]==CampaignCityData.BUILT)return "已建成";
+        if(operational(cd,i))return "主体已建成";
+        if(!cd.replanAllowed(i))return "规划版本不符";
+        if(RETRY_AFTER[i]>now)return "等待重试";
+        var w=WORK[i];
+        if(cd.state[i]==CampaignCityData.BUILDING)
+            return w!=null && w.phase==5 && w.byChunk!=null
+                    ?progress("施工中",cd.doneChunks[i].size(),w.byChunk.size()):"恢复施工";
+        if(w==null||w.phase==0)return cd.captureAt[i]>0?"地形待续":"排队待建";
+        if(w.phase==1 && w.far!=null)return progress("采集地形",w.far.chunkIndex,w.far.window.chunks());
+        if(w.phase==1||w.phase==2)return "采集地形";
+        if(w.phase==3)return "规划街区";
+        return "施工准备";
+    }
+
     private static int otherTails(CampaignCityData cd,int slot) {
         int live=0;
         for(int k=0;k<SLOTS;k++) if(k!=slot && background(cd,k) && WORK[k]!=null && WORK[k].phase>0) live++;
@@ -349,6 +387,7 @@ final class CampaignCityBuild {
                 cd.doneChunks[zone].clear();
                 if (w.plan.airport != null) d.air.record(d, AirBase.from(zone, cd.seed[zone], w.plan.airport));
                 cd.state[zone] = CampaignCityData.BUILDING;
+                cd.charts[zone]=w.chart;
                 cd.setDirty();
                 AmmoChunkLeases.release(l, OWNERS[zone]);
                 if (w.far != null) w.far.release(l);
@@ -387,7 +426,17 @@ final class CampaignCityBuild {
         int x = cd.x[zone], z = cd.z[zone], ex = cd.ex[zone], ez = cd.ez[zone], ey = cd.ey[zone];
         long seed = cd.seed[zone];
         CityParams params = params(cd, zone);
-        w.future = CompletableFuture.supplyAsync(() -> new CampaignCityWork.Index(CityPlanner.plan(h, params, x, z, ex, ez, ey, seed)), pool());
+        boolean chart=cd.state[zone]==CampaignCityData.SITED || cd.charts[zone]==null;
+        w.future = CompletableFuture.supplyAsync(() -> {
+            var index=new CampaignCityWork.Index(CityPlanner.plan(h, params, x, z, ex, ez, ey, seed));
+            if(chart && index.plan.size()>0) {
+                try {index.chart=OperationAtlas.tile(index.plan,h);}
+                catch(RuntimeException error) {
+                    RadarAddonMod.LOGGER.warn("[Operations] City {} will retry charting on map request",zone,error);
+                }
+            }
+            return index;
+        }, pool());
         w.phase = 3;
     }
 
@@ -414,12 +463,17 @@ final class CampaignCityBuild {
      * caller holds it as long as it needs it (a capital's plan is large).
      */
     static CompletableFuture<CityPlan> replan(CampaignCityData cd, int slot) {
+        return replan(cd,slot,java.util.function.Function.identity());
+    }
+
+    // Reduce a temporary plan to its raster on the same worker before another city can allocate.
+    static <T> CompletableFuture<T> replan(CampaignCityData cd,int slot,java.util.function.Function<CityPlan,T> result){
         CityHeights h = cd.heights[slot];
         if (h == null || !CityPlanner.compatible(cd.planner[slot])) return null;   // CITY-32: v38 too, planned as it was (params)
         int x = cd.x[slot], z = cd.z[slot], ex = cd.ex[slot], ez = cd.ez[slot], ey = cd.ey[slot];
         long seed = cd.seed[slot];
         CityParams params = params(cd, slot);
-        return CompletableFuture.supplyAsync(() -> CityPlanner.plan(h, params, x, z, ex, ez, ey, seed), pool());
+        return CompletableFuture.supplyAsync(() -> result.apply(CityPlanner.plan(h, params, x, z, ex, ez, ey, seed)), pool());
     }
 
     /**
@@ -524,6 +578,10 @@ final class CampaignCityBuild {
                 cd.fixtures(zone, w.fixtures);                       // a city begun before the fixtures key existed gets them now
                 cd.guns(zone, CampaignCityData.GUNS_PLANNED, w.plan.guns, null);
                 w.phase = 5;
+                if (w.chart!=null && cd.charts[zone]==null) {
+                    cd.charts[zone]=w.chart;
+                    cd.setDirty();
+                }
                 if (cd.shapeTotal[zone]>0) {
                     if (cd.shapeTotal[zone]==w.byChunk.size() && cd.doneChunks[zone].containsAll(w.byChunk.keySet()))
                         w.beginShapes();
@@ -791,7 +849,7 @@ final class CampaignCityBuild {
         }
         if (w.localShapes != null) { w.localShapes.release(l); w.localShapes = null; }
         w.clearPondWork(); // explicit undo/drop/forced paths retire the persistent intent before reaching this reset
-        w.finishing = false; w.phase = 0; w.plan = null; w.future = null; w.heights = null; w.requested = false; w.band = 0; w.loaded = false; w.vorder = null; w.vstart = null;
+        w.finishing = false; w.phase = 0; w.plan = null; w.chart = null; w.future = null; w.heights = null; w.requested = false; w.band = 0; w.loaded = false; w.vorder = null; w.vstart = null;
     }
 
     /** CITY-31: the city's preparation has begun (this server run): its place is not given up to another. */

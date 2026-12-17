@@ -4,6 +4,7 @@ import com.yourname.radaraddon.campaign.city.CityHeights;
 import com.yourname.radaraddon.campaign.city.CityPlan;
 import com.yourname.radaraddon.campaign.road.RoadGroundProbe;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
@@ -22,6 +23,7 @@ import java.util.function.IntFunction;
  * kept, not written again).
  */
 final class CampaignCityWork {
+    CompoundTag chart;
     static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
     /** 0 idle, 1 leasing, 2 snapshot, 3 planning, 4 verifying, 5 building. */
@@ -116,6 +118,7 @@ final class CampaignCityWork {
     /** Private planner result. Never publish a partially populated index to the tick thread. */
     static final class Index {
         final CityPlan plan;
+        CompoundTag chart;
         final int[] ox, oy, oz, oid;
         final boolean[] soft;
         final long[] fixtures;
@@ -226,6 +229,7 @@ final class CampaignCityWork {
         finishing = false;
         paletteStates = new BlockState[data.plan.palette.size()];
         plan = data.plan;
+        chart = data.chart;
         ox = data.ox; oy = data.oy; oz = data.oz; oid = data.oid;
         soft = data.soft; fixtures = data.fixtures; softLeft.clear();
         byChunk = data.byChunk;

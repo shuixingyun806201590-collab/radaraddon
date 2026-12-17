@@ -26,6 +26,10 @@ public final class OperationView {
         for(var loc:tiles.values()) Minecraft.getInstance().getTextureManager().release(loc);
         tiles.clear();
     }
+    static String cityLabel(CompoundTag c){
+        String id="城"+c.getInt("id"),name=c.getString("name");
+        return (c.getBoolean("capital")?"★ ":"")+id+(id.equals(name)?"":" "+name);
+    }
     static void reset(){
         release();atlas=new CompoundTag();plan=new CompoundTag();version=rev=until=0;available=false;
     }
@@ -178,7 +182,7 @@ public final class OperationView {
                 }
             }
             if(names||id==target()){
-                String s=(t.getBoolean("capital")?"★ ":"")+t.getString("name");
+                String s=cityLabel(t);
                 int l=font.width(s)/2,k=b+(r>40?(int)(r*.84):r)+6;
                 if(k+10>y+h) k=b-r-15;
                 g.fill(a-l-3,k-2,a+l+4,k+10,0xe312191e);

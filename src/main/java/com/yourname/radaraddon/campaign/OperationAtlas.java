@@ -2,7 +2,6 @@ package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.campaign.city.*;
 import com.yourname.radaraddon.campaign.road.*;
-import com.yourname.radaraddon.RadarAddonMod;
 import java.util.*;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import com.yourname.radaraddon.worldgen.continent.ContinentGuide;
@@ -12,8 +11,9 @@ import net.minecraft.server.level.ServerLevel;
 
 /** One cache per save. Never asks for a chunk. Only one reconstruction is outstanding. */
 final class OperationAtlas {
-    final Map<Integer, CompoundTag> tiles=new HashMap<>();
-    final Map<Integer, Long> sites=new HashMap<>();
+    private static final org.slf4j.Logger LOGGER=com.mojang.logging.LogUtils.getLogger();
+    private final long[] retryAt=new long[CampaignCityData.SLOTS];
+    private CityHeights pendingHeights;
     private CompletableFuture<CompoundTag> pending;
     private int pendingSlot;
     private long pendingKey;
@@ -50,7 +50,7 @@ final class OperationAtlas {
         }
         if(terrain!=null&&terrain.isDone()){
             try{relief=terrain.join();}
-            catch(RuntimeException ex){RadarAddonMod.LOGGER.warn("[Operations] Terrain preview failed",ex);}
+            catch(RuntimeException ex){LOGGER.warn("[Operations] Terrain preview failed",ex);}
             terrain=null;
         }
         if(relief!=null)out.put("relief",relief);
@@ -123,21 +123,66 @@ final class OperationAtlas {
         t.putBoolean("coast",p.seaPort || (sea>S*S/20 && rim>S/4));
         return t;
     }
-    private void supply(CampaignCityData cd,int i) {
-        long key=site(cd,i);
-        if(!Objects.equals(sites.put(i,key),key)) tiles.remove(i);
-        if(tiles.containsKey(i)||pending!=null) return;
-        CityPlan p=CampaignCityBuild.planOf(i);
-        CityHeights h=cd.heights[i];
-        if(p!=null && p.cx==cd.x[i] && p.cz==cd.z[i]) {
-            pending=CompletableFuture.supplyAsync(()->tile(p,h),CampaignCityBuild.pool());
-        } else if(cd.state[i]==CampaignCityData.BUILT) {
-            var f=CampaignCityBuild.replan(cd,i);
-            if(f==null) {tiles.put(i,new CompoundTag());return;}
-            pending=f.thenApplyAsync(plan->tile(plan,h),CampaignCityBuild.pool());
-        } else return;
-        pendingSlot=i; pendingKey=key;
+    static boolean validChart(CompoundTag chart,int radius){
+        byte[] pixels=chart.getByteArray("tile");
+        if(pixels.length!=S*S || chart.getInt("extent")!=radius+48)return false;
+        for(byte b:pixels)if(b<0||b>7)return false;
+        return true;
     }
+
+    // Recover legacy charts one at a time, preferring towns already open for attack.
+    // The regular planner publishes its own raster before releasing the large block index.
+    void charts(CampaignCityData cd,long now) {
+        if(pending!=null){
+            if(!pending.isDone())return;
+            int i=pendingSlot;
+            try {
+                CompoundTag chart=pending.join();
+                if(cd.vertex(i) && cd.state[i]!=CampaignCityData.SITED && !CampaignCityBuild.undoing(i)
+                        && site(cd,i)==pendingKey && cd.heights[i]==pendingHeights && cd.charts[i]==null){
+                    cd.charts[i]=chart;
+                    cd.setDirty();
+                }
+            }catch(RuntimeException ex){
+                LOGGER.warn("[Operations] Failed to chart city {}, retry in 30 seconds",i,ex);
+                retryAt[i]=now+600;
+            }
+            pending=null;
+            pendingHeights=null;
+        }
+        int best=-1,priority=Integer.MAX_VALUE;
+        for(int i=0;i<CampaignCityData.SLOTS;i++){
+            if(!cd.vertex(i)||cd.state[i]==CampaignCityData.SITED||cd.charts[i]!=null
+                    ||CampaignCityBuild.undoing(i)||CampaignCityBuild.planning(i)||now<retryAt[i])continue;
+            boolean ready=CampaignCityBuild.operational(cd,i);
+            if(CampaignCityBuild.planOf(i)==null && (!ready||cd.heights[i]==null||!CityPlanner.compatible(cd.planner[i])))continue;
+            int rank=(ready?0:2)+(CampaignCitySiege.capital(cd,i)?1:0);
+            if(rank<priority){best=i;priority=rank;}
+        }
+        if(best<0)return;
+        CityHeights h=cd.heights[best];
+        CityPlan plan=CampaignCityBuild.planOf(best);
+        if(plan!=null && plan.cx==cd.x[best] && plan.cz==cd.z[best]){
+            pending=CompletableFuture.supplyAsync(()->tile(plan,h),CampaignCityBuild.pool());
+        }else{
+            pending=CampaignCityBuild.replan(cd,best,p->tile(p,h));
+            if(pending==null)return;
+        }
+        pendingSlot=best;
+        pendingKey=site(cd,best);
+        pendingHeights=h;
+    }
+
+    String chartStatus(CampaignCityData cd,int i,long now){
+        if(CampaignCityBuild.undoing(i))return "拆除中";
+        if(cd.state[i]==CampaignCityData.SITED)return "尚无施工图";
+        if(now<retryAt[i])return "出图失败，稍后重试";
+        if(cd.heights[i]==null)return "缺少地形记录";
+        if(!CityPlanner.compatible(cd.planner[i]))return "规划版本不符";
+        if((pending!=null && pendingSlot==i) || CampaignCityBuild.planning(i))return "正在出图";
+        return "等待出图";
+    }
+
     private static int[] road(RoadEdge e) {
         int n=Math.min(96,e.points()), out[]=new int[2*n];
         for(int i=0;i<n;i++) {
@@ -168,16 +213,7 @@ final class OperationAtlas {
         CampaignSavedData d=CampaignSavedData.get(l);
         CampaignCityData cd=CampaignCityData.get(l);
         CampaignSiegeData sd=CampaignSiegeData.get(l);
-        if(pending!=null && pending.isDone()) {
-            if(cd.vertex(pendingSlot)&&pendingKey==site(cd,pendingSlot)) {
-                try {tiles.put(pendingSlot,pending.join());}
-                catch(RuntimeException ex) {
-                    RadarAddonMod.LOGGER.warn("[Operations] Failed to chart city {}",pendingSlot,ex);
-                    tiles.put(pendingSlot,new CompoundTag());
-                }
-            }
-            pending=null;
-        }
+        charts(cd,now);
         CompoundTag out=new CompoundTag();
         ListTag cities=new ListTag(), borders=new ListTag(), roads=new ListTag();
         out.put("cities",cities); out.put("regions",borders); out.put("roads",roads);
@@ -204,9 +240,9 @@ final class OperationAtlas {
                 if(cd.vertex(i)) points.add(new int[]{cd.x[i],cd.z[i],i});
             for(int[] p:points) districts.put(p[2],OperationGeometry.district(poly,p[0],p[1],points));
             for(int i:districts.keySet()) {
-                supply(cd,i);
-                CompoundTag t=new CompoundTag();
-                if(tiles.containsKey(i)) for(String key:tiles.get(i).getAllKeys()) t.put(key,tiles.get(i).get(key));
+                CompoundTag t=new CompoundTag(), chart=cd.charts[i];
+                if(chart!=null && cd.state[i]!=CampaignCityData.SITED && !CampaignCityBuild.undoing(i))
+                    for(String key:chart.getAllKeys())t.put(key,chart.get(key));
                 boolean capital=CampaignCitySiege.capital(cd,i), taken=sd.taken.contains(i);
                 boolean locked=capital && (expected<=1||held<expected-1);
                 boolean land=false;
@@ -215,11 +251,12 @@ final class OperationAtlas {
                 t.putInt("id",i); t.putLong("site",site(cd,i)); t.putInt("x",cd.x[i]); t.putInt("z",cd.z[i]);
                 t.putInt("radius",cd.radius[i]); t.putIntArray("district",districts.get(i));
                 t.putBoolean("capital",capital); t.putBoolean("held",taken); t.putBoolean("locked",locked);
-                t.putString("stage",CampaignCityData.STATES[cd.state[i]]);
-                if(t.getString("name").isBlank()) t.putString("name",capital?"首都":"城镇 "+(i/CampaignCityData.ZONES+1));
+                t.putString("stage",CampaignCityBuild.mapStage(cd,i,now));
+                if(t.getString("name").isBlank()) t.putString("name",capital?"首都":"城"+i);
                 if(guide!=null&&!t.getBoolean("port")&&t.getBoolean("coast")&&guide.coast(cd.x[i],cd.z[i])>cd.radius[i]+360)
                     t.putBoolean("coast",false);
-                t.putString("mode",OperationGeometry.mode(taken,locked,land,t.getBoolean("coast"),t.contains("tile")));
+                t.putString("mode",!taken && !locked && !t.contains("tile") ? chartStatus(cd,i,now)
+                        : OperationGeometry.mode(taken,locked,land,t.getBoolean("coast"),t.contains("tile")));
                 cities.add(t);
             }
         }

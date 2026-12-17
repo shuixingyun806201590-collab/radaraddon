@@ -27,6 +27,9 @@ public final class CampaignCityData extends SavedData {
     final int[] ex = new int[SLOTS], ey = new int[SLOTS], ez = new int[SLOTS];
     /** CITY-31: the city's way in is its own (key own), not a road's end. */
     final boolean[] own = new boolean[SLOTS];
+    // Optional 144x144 tactical raster, published only after accepting the plan.
+    // Old saves rebuild it on demand. No full blueprint or world references retained.
+    final CompoundTag[] charts=new CompoundTag[SLOTS];
     final CityHeights[] heights = new CityHeights[SLOTS];
     @SuppressWarnings("unchecked")
     // Separate from committed heights. A partial survey must never be used as a plan.
@@ -75,6 +78,11 @@ public final class CampaignCityData extends SavedData {
             if (state[i] == BUILDING && shapeTotal[i] > 0) {
                 c.putInt("shapeCursor", shapeCursor[i]);
                 c.putInt("shapeTotal", shapeTotal[i]);
+            }
+            if(charts[i]!=null && (state[i]==BUILDING || state[i]==BUILT)){
+                c.put("chart",charts[i].copy());
+                c.putLong("chartSite",OperationAtlas.site(this,i));
+                c.putInt("chartPlanner",planner[i]);
             }
             if (own[i]) c.putInt("own", 1);
             if (state[i] == SITED && captureAt[i] > 0 && capture[i] != null) {
@@ -142,6 +150,11 @@ public final class CampaignCityData extends SavedData {
             int[] g = c.getIntArray("guns"), gs = c.getIntArray("gunSites");
             if (g.length % GUN_INTS == 0 && gs.length % 6 == 0) { d.gunState[i] = c.getInt("gunState"); d.guns[i] = g; d.gunSites[i] = gs; }
             if (d.state[i] == BUILDING && d.heights[i] == null) d.state[i] = SITED;   // a building city without its snapshot plans again
+            if((d.state[i]==BUILDING || d.state[i]==BUILT) && c.contains("chart")
+                    && c.getLong("chartSite")==OperationAtlas.site(d,i) && c.getInt("chartPlanner")==d.planner[i]){
+                CompoundTag chart=c.getCompound("chart");
+                if(OperationAtlas.validChart(chart,d.radius[i]))d.charts[i]=chart.copy();
+            }
         }
         return d;
     }
@@ -166,6 +179,7 @@ public final class CampaignCityData extends SavedData {
     void unsite(int slot) {
         state[slot] = NONE;
         heights[slot] = null;
+        charts[slot] = null;
         capture[slot]=null; captureAt[slot]=0;
         shapeCursor[slot] = shapeTotal[slot] = 0;
         doneChunks[slot].clear();

@@ -565,6 +565,7 @@ final class FrontActions {
     static int act(ServerLevel l,CampaignSavedData d,FrontSite site,long now){calls++;return 10;}
 }
 final class CampaignCityBuild {
+    static boolean operational(CampaignCityData cd,int slot){return cd.state[slot]==CampaignCityData.BUILT && !undoing(slot);}
     static boolean undoing(int slot){return false;}
     static final Map<String,BlockState> cache = new HashMap<>();
     static BlockState state(String id) {

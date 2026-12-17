@@ -113,8 +113,7 @@ final class FrontSites {
             FrontSite site = nearby.get(cursor++);
             if (site.next > now || !site.hostile(edge, sd.fronts.stage(edge.held()))
                     || !sd.taken.contains(edge.held()) || sd.taken.contains(edge.other())
-                    || cd.state[edge.held()] != CampaignCityData.BUILT || cd.state[edge.other()] != CampaignCityData.BUILT
-                    || CampaignCityBuild.undoing(edge.held()) || CampaignCityBuild.undoing(edge.other())) continue;
+                    || !CampaignCityBuild.operational(cd,edge.held()) || !CampaignCityBuild.operational(cd,edge.other())) continue;
             BlockPos p = site.top();
             site.next = now + CampaignCityFlak.STEP;
             if (!l.isPositionEntityTicking(p) || !FrontSurvey.inDistrict(d, cd, edge, site.side, p.getX(), p.getZ())) continue;

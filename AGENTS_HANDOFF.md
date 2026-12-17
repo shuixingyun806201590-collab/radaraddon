@@ -1,6 +1,7 @@
 # 交接
+- 海猴 city54 [城市作战就绪](docs/ai/tasks/2026-12-18-city-ready70.md) fix-city-ready70-20261218，含 0089549c0429，负责战略地图与攻城、战壕就绪判定。
 - guard-50 [海猴登录同步断线](docs/ai/tasks/2026-12-18-arch-login.md) fix-arch-login-20261218@0089549c0429 含 ca28c4d724dc，海猴已装 9A72ADA1，实机待验。
-- 海猴 city54 [暗谷与奇观洞底](docs/ai/tasks/2026-12-18-understory69.md) feature-understory69-20261218，含已装 80bab5170a4d，负责拱顶、岩壁和河岸补种。
+- 海猴 city54 [暗谷与奇观洞底](docs/ai/tasks/2026-12-18-understory69.md) feature-understory69-20261218@ca28c4d724dc，已装 CFC100FB，旧洞 /campaign understory 待实测。
 - guard-50 [机场双机与返航](docs/ai/tasks/2026-12-18-air-wing.md) fix-air-wing-20261218@80bab5170a4d 含 378384041def，海猴已装 31243979，实机待验。
 - guard-50 [PAC 与服务器卡顿](docs/ai/tasks/2026-12-18-air-tps.md) fix-air-tps-20261218@378384041def 含 node68，海猴已装 38A21297，实机待验。
 - 海猴 city54 [节点 T-72、道路含水半砖、全宽河口、奇观补光与城市接力](docs/ai/tasks/2026-12-18-node68.md) fix-node68-t72-20261218，保留 e1bfe2125b4b，已随 378384041def 安装。

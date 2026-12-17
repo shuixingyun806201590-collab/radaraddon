@@ -113,7 +113,7 @@ final class CampaignFronts {
             if(sd.taken.contains(i)){
                 if(since[i]<0){capture(i);sd.setDirty();} // Pre-upgrade saves have no reliable capture date.
             } else if(since[i]>=0) forget(i);
-            if(cd.vertex(i))hash=FrontEdge.mix(hash+i+site(cd,i)+cd.state[i]+(sd.taken.contains(i)?256:0));
+            if(cd.vertex(i))hash=FrontEdge.mix(hash+i+site(cd,i)+(CampaignCityBuild.operational(cd,i)?1:0)+(sd.taken.contains(i)?256:0));
         }
         for(var zone:d.regions)hash=hash*31+Arrays.hashCode(zone.x)*59L+Arrays.hashCode(zone.z);
         if(!stale && hash==signature)return;
@@ -128,7 +128,7 @@ final class CampaignFronts {
             for(int i=region.id;i<since.length;i+=CampaignCityData.ZONES)
                 if(cd.vertex(i))points.add(new int[]{cd.x[i],cd.z[i],i});
             Map<Integer,int[]> districts=new LinkedHashMap<>();
-            for(int[] p:points)if(cd.state[p[2]]==CampaignCityData.BUILT)
+            for(int[] p:points)if(CampaignCityBuild.operational(cd,p[2]))
                 districts.put(p[2],OperationGeometry.district(poly,p[0],p[1],points));
             for(int a:districts.keySet()) if(sd.taken.contains(a))
                 for(int b:districts.keySet()) if(!sd.taken.contains(b)){
@@ -189,7 +189,7 @@ final class CampaignFronts {
         FrontStrip task=queue.peek();
         FrontEdge e=task.edge;
         if(!sd.taken.contains(e.held()) || sd.taken.contains(e.other())
-                || cd.state[e.held()]!=CampaignCityData.BUILT || cd.state[e.other()]!=CampaignCityData.BUILT) {
+                || !CampaignCityBuild.operational(cd,e.held()) || !CampaignCityBuild.operational(cd,e.other())) {
             stale=true;survey=null;queue.clear();return;
         }
         if(task.parts==null){
