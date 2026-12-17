@@ -634,6 +634,7 @@ public final class CampaignCitySiege {
                 case SiegeCity.EV_TAKE: {
                     int s = ev[1];
                     OperationBoard.get(l).firstTake(slot,s);
+                    d.air.take(l,d,slot,s,sec.zones.get(s));
                     pay(d, recent.get(s), ev[2], "take:" + slot + ":" + s + ":" + Math.round(city.clock));
                     all(l, "§9[攻城] " + townName(cd, slot) + "：拿下" + sec.zones.get(s).name() + (ev[2] > 0 ? "（+" + ev[2] + " 券）" : ""));
                     RadarAddonMod.LOGGER.info("[Siege] town {} sector {} taken ({} cheques)", slot, s, ev[2]);
@@ -661,6 +662,7 @@ public final class CampaignCitySiege {
     /** The siege of a town ends: won (the town is the players' for good) or stopped (/campaign siege end: the town stays the
      *  enemy's and can be attacked again). Its aircraft go home, its soldiers and pending orders go, its guns' wear is forgotten. */
     private static void finish(ServerLevel l, CampaignSavedData d, CampaignSiegeData sd, int slot, boolean won) {
+        d.air.finish(l,d,slot);
         CityAirlift.end(l,slot);
         OperationBoard.get(l).end(slot);
         SHAPES_SENT.remove(slot);
@@ -1058,7 +1060,7 @@ public final class CampaignCitySiege {
             case SiegeDirector.GUN_HELI: for (int i = 0; i < o.count; i++) fly(l, d, cd, slot, GUN_HELI, target); break;
             case SiegeDirector.AA_HELI: for (int i = 0; i < o.count; i++) fly(l, d, cd, slot, AA_HELI, target); break;
             case SiegeDirector.JET: fly(l, d, cd, slot, JET, target); break;
-            case SiegeDirector.BOMBERS: fly(l, d, cd, slot, BOMBER, target); fly(l, d, cd, slot, BOMBER, target); break;
+            case SiegeDirector.BOMBERS: break; // sector capture owns the bomber wave
             case SiegeDirector.INFANTRY: {
                 if (o.target < 0 || o.target >= sec.zones.size()) return;
                 SiegeZone t = sec.zones.get(o.target);
@@ -1260,7 +1262,7 @@ public final class CampaignCitySiege {
         return new Vec3(cd.x[slot] + .5, cd.ey[slot], cd.z[slot] + .5);
     }
 
-    private static String townName(CampaignCityData cd, int slot) {
+    static String townName(CampaignCityData cd, int slot) {
         return capital(cd, slot) ? "首都" : "城镇 " + (slot / CampaignCityData.ZONES + 1) + " [" + cd.x[slot] + ", " + cd.z[slot] + "]";
     }
 

@@ -60,7 +60,7 @@ public final class CampaignHerald {
         if(u.id.equals(s.transport))return TRANSPORT;
         if(s.formation!=0&&u.group==s.formation)return FORMATION;
         if(u.group!=CampaignFront.group(s))return -1;
-        if(u.ace)return ACE;
+        if(u.ace&&u.air==null)return ACE;
         for(SiegeSlot slot:s.slots)if(u.id.equals(slot.unit))return SLOT;
         return ESCORT;
     }

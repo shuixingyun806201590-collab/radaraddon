@@ -1,4 +1,5 @@
 # 交接
+- guard-50 [战区机场与空中事件](docs/ai/tasks/2026-12-17-air-command.md) feature-air-command-20261217，负责 campaign 机场、派遣、编队、城市事件、地图与诊断，基于空降部队 29296296d。
 - 海猴 guard-50 [飞行查表与凝结云](docs/ai/tasks/2026-12-17-flight-sweep.md) perf-flight-sweep-20261217@1bc52539d78a 已推登记通知。最后一轮，本地 fe0cf050e13b 保留 641cd7dfe1e5，已装 36E86DB1，未实飞。
 - 海猴 guard-50 [飞行尾帧](docs/ai/tasks/2026-12-17-flight-tail.md) perf-flight-tail-20261217@1e33f098788f 已推登记通知，本地合线 641cd7dfe1e5 保留 54b61ebfa526，实装 1BDB45A3，待新实飞。
 - 海猴 guard-50 [VMod 收尾与预览](docs/ai/tasks/2026-12-17-flight-smooth.md) fix-flight-placement-20261217@223047e278bb 已推登记通知，保留 9a9023dbc54d，本地合线 54b61ebfa526 已装 B988DEDA，原蓝图待验。
