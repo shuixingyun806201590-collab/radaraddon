@@ -53,19 +53,23 @@ check("CampaignVehicles.ensure(l,d,n);" in rt, "old saves backfilled once")
 addv = veh.split("static void add(")[1].split("static Vec3 spot(")[0]
 check("n.strike() || n.depot() ? new CampaignKind[0]" in addv, "strike and depot nodes: tanks only, no air defence")
 check("SPREAD_MIN = 200, SPREAD_MAX = 800" in veh and "spot(l, r, n.pos, SPREAD_MIN, SPREAD_MAX, taken, VEHICLE_GAP)" in addv, "air defence spread 200-800 blocks from the node")
-check("TANK_AREA = 300" in veh and "TANKS = 5" in veh and "spot(l, r, group, 0, TANK_AREA, taken, TANK_GAP)" in addv, "every node: ~5 T-72 inside a 600-block area")
+check("TANK_AREA = 300" in veh and "TANKS = 5" in veh and "spot(l, r, group, 0, TANK_AREA, taken, TANK_GAP)" in addv, "optional mobile group: ~5 T-72 inside a 600-block area")
+check("deploy(l,d,n,true,CampaignGroundTanks.enabled(d))" in addv and addv.index("if (!tanks) return;") < addv.index("Vec3 group = spot"), "no default node tanks")
+check("u.kind!=CampaignKind.T72&&(!partial||only.contains(u))" in bases and "case T72->null;" in bases, "never seat a static T-72")
+check("CampaignVehicles.nodeTank(u) && !CampaignGroundTanks.enabled(d)" in rt, "no static replacement")
+check("CampaignScars.removeStaticTanks(l,d)" in rt and "u.group == 0" in veh, "migrate ordinary node guards only")
 check("CampaignTerrain.dry(l, x, z)" in veh.split("static Vec3 spot(")[1], "vehicles only on dry ground")
 check("if(partial&&only.size()==1&&CampaignVehicles.vehicle(u.kind))CampaignVehicles.reroll(l,d,n,u);" in bases, "an unplaceable vehicle moves instead of waiting forever")
 check("(partial||!CampaignVehicles.vehicle(u.kind))" in bases, "whole-node placement never fails (or relocates the node) because of a far vehicle")
 check("place(l,d,n,Set.of(vehicle))" in bases, "vehicles laid one at a time")
-check("if(!any){CampaignVehicles.abandon(l,d,n);" in rt, "a downed node scraps its garrison (rebuild is not held up)")
+check("if(!any&&!CampaignPacCycle.manages(n)){CampaignVehicles.abandon(l,d,n);" in rt, "a downed node scraps its garrison (rebuild is not held up)")
 check("{repairComponents(l,d,n);if(!n.strike())ensureCiws(l,d,n);CampaignVehicles.ensure(l,d,n);}" in rt, "strike-node tanks are repaired too")
 blk = rd("campaign/CampaignVehicleBlock.java")
 check("!state.getValue(WRECK)) return;" in blk and "ChequeCurrency.dropChequePoints(sl, pos, amount)" in blk, "mining a wreck drops emerald cheques")
 check(not (ROOT / "src/main/resources/data/radaraddon/loot_tables/blocks/campaign_t72.json").exists(), "no loot table: the vehicle itself never drops")
 check('Map.entry("wreck_cheques",40d)' in cfg, "salvage amount configurable")
 check("long wait=CampaignVehicles.vehicle(u.kind)?vehicleWait:componentWait;" in rt, "vehicles respawn on their own timer")
-check('Map.entry("vehicle_recovery",600d)' in cfg and '"vehicle_recovery",' in cfg.split("SECONDS=")[1][:400], "vehicle_recovery in seconds")
+check('Map.entry("vehicle_recovery",180d)' in cfg and '"vehicle_recovery",' in cfg.split("SECONDS=")[1][:400], "vehicle_recovery in seconds")
 check('Map.entry("tor_range",2500d)' in cfg and 'Map.entry("gepard_range",500d)' in cfg and 'Map.entry("t72_range",400d)' in cfg, "ranges configurable")
 dest = bases.split("public static void destroy(")[1]
 check("setValue(CampaignVehicleBlock.WRECK,true)" in dest and "be.markWreck(l)" in dest and "n.blocks.remove(row.getKey());" in dest, "destroyed vehicle -> wreck block, no longer a campaign block")
@@ -79,8 +83,11 @@ check("CampaignVehicles.vehicle(k);" in rd("campaign/CampaignCookoff.java"), "ve
 tor = veh.split("static void tor(")[1].split("private static boolean launch(")[0]
 check("CampaignIntel.airborne(l, p)" in tor and "CampaignIntel.enemySees(l, u, p, range)" in tor, "Tor: own radar, air targets only")
 check("RadiatingEmitterIndex.upsert(l, BlockPos.containing(u.pos), u.contact, RadiatingEmitterKind.SEARCH, true)" in tor, "Tor radiates (ARM target)")
-check("flying >= TOR_SALVO" in tor and "TOR_CELLS = 8" in veh, "8 ready rounds, two in the air per Tor")
-check("CampaignVehicles.tor(l,d,n);" in bases.split("lock(l,d,n,radar);")[1][:120], "Tor runs from the campaign tick (no loaded chunk needed)")
+check("if (torFireBlocked(d, u, CampaignCombat.shots(l))) continue;" in tor and "TOR_CELLS = 8" in veh
+      and "s.source == u.contact && !s.ended && !s.torReleased" in veh
+      and 'saved.getLong("source") == u.contact && !saved.getBoolean("torReleased")' in veh,
+      "8 ready rounds, one guided round per Tor including restored shots")
+check("if(!n.disabled)CampaignVehicles.tor(l,d,n);" in bases.split("public static void tick(")[1].split("CampaignUnit radar=")[0], "Tor runs from the campaign tick (no loaded chunk needed)")
 check(comb.count("CampaignVehicles.torGuides(d,launcher,actual)") == 2, "command guidance on ships and on flying players")
 check("!(launcher!=null&&launcher.kind==CampaignKind.TOR)" in comb, "Tor rounds do not depend on the node radar")
 

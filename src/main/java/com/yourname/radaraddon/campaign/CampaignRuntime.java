@@ -56,6 +56,7 @@ public final class CampaignRuntime {
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.drain(l);
         if(!d.initialized)initialize(l,d);
         if(CampaignPacTest.prepare(l,d))return;
+        CampaignScars.removeStaticTanks(l,d);
         long t=System.nanoTime();
         CampaignCombat.tick(l,d);t=CampaignBudget.mark(CampaignBudget.COMBAT,t);CampaignThreats.tick(l,d);t=CampaignBudget.mark(CampaignBudget.THREATS,t);boolean moved=false;
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
@@ -282,7 +283,7 @@ public final class CampaignRuntime {
     }
     static void createComponents(ServerLevel l,CampaignSavedData d,CampaignNode n){
         // 打击节点没有实体组件：就是绑定该节点的空袭战区（StrikeZoneOps），炸毁走战区结算。
-        if(n.strike()){StrikeZoneOps.beginCampaignZone(l,n.id,n.pos.x,n.pos.z);CampaignVehicles.add(l,d,n);return;} // the T-72 group only
+        if(n.strike()){StrikeZoneOps.beginCampaignZone(l,n.id,n.pos.x,n.pos.z);CampaignVehicles.add(l,d,n);return;} // optional mobile guard group only
         boolean pac=n.type.equals("PAC"),coastal=n.coastal();
         if(n.depot()){ // 工兵补给点：补给站（夺回的前提）+ 指挥所 + 两台工兵车
             CampaignKind[] kinds={CampaignKind.SUPPLY,CampaignKind.COMMAND,CampaignKind.ENGINEER,CampaignKind.ENGINEER};
@@ -351,7 +352,7 @@ public final class CampaignRuntime {
         boolean nukeHold=CampaignNuke.holds(d,n);if(nukeHold){weapons=true;any=true;}
         if(!CampaignPacCycle.manages(n)&&any&&eye!=null&&!eye.alive()&&!weapons){scuttle(l,d,n);any=false;n.diagnostic="radar_lost";}
         if(!any&&!CampaignPacCycle.manages(n)){CampaignVehicles.abandon(l,d,n);n.disabled=true;n.recoverAt=d.clock+d.config.ticks("recovery");d.setDirty();CampaignFront.contest(l,d,n);return;}
-        if((n.battleStart<0||CampaignPacCycle.manages(n))&&d.clock%20==0){repairComponents(l,d,n);if(!n.strike())ensureCiws(l,d,n);CampaignVehicles.ensure(l,d,n);} // strike nodes: their T-72 group
+        if((n.battleStart<0||CampaignPacCycle.manages(n))&&d.clock%20==0){repairComponents(l,d,n);if(!n.strike())ensureCiws(l,d,n);CampaignVehicles.ensure(l,d,n);} // includes optional mobile guards
         boolean supply=componentAlive(d,n,CampaignKind.SUPPLY);
         if(n.nextRestock<=0){n.nextRestock=d.clock+restockPeriod(l,d,n);d.setDirty();}
         if(supply&&n.battleStart<0&&d.clock>=n.nextRestock){d.setDirty();n.nextRestock=d.clock+restockPeriod(l,d,n);n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);for(CampaignKind k:CampaignPacCycle.manages(n)?new CampaignKind[0]:new CampaignKind[]{CampaignKind.PAC2,CampaignKind.PAC3}){CampaignUnit launcher=component(d,n,k);if(launcher!=null&&launcher.alive())launcher.ammo=Math.min(k==CampaignKind.PAC3?12:4,launcher.ammo+(k==CampaignKind.PAC3?4:2));} // each resupply: PAC-3 +4, PAC-2 +2
@@ -442,6 +443,7 @@ public final class CampaignRuntime {
         long componentWait=d.config.ticks("component_recovery"),vehicleWait=d.config.ticks("vehicle_recovery");
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
             if(u.node!=n.id||u.kind.mobile()||u.retired||u.alive()||CampaignSiegeTanks.siege(u)||CampaignFront.sideVehicle(u))continue; // stronghold side-mission vehicles are never rebuilt
+            if(CampaignVehicles.nodeTank(u) && !CampaignGroundTanks.enabled(d))continue;
             if(u.kind==CampaignKind.RADAR&&!(n.type.equals("PAC")||n.coastal())&&!CampaignNuke.holds(d,n))continue; // a blind PAC/coastal node (launchers up) gets its radar back; so does a nuked node
             long wait=CampaignVehicles.vehicle(u.kind)?vehicleWait:componentWait;
             boolean nuclear=CampaignNuke.heavy(u.kind)&&(CampaignNuke.holds(d,n)||CampaignNuke.ruined(d,u.pos.x,u.pos.z));

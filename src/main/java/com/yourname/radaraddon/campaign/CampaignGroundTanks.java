@@ -87,8 +87,8 @@ import java.util.UUID;
  * <li><b>Reload</b>: a LIVE unit with a hull id gets its runtime back ({@code gvTel} or a TEL scan → {@link GroundGunRegistry#attach}, a new
  * GV-4 unit); never a second build; a hull that does not come back in {@code attachGraceTicks} → virtual. A build cut by a stop
  * ({@code gvBuild}) is deleted on load.</li>
- * <li><b>Old saves</b>: static {@code campaign_t72} blocks are taken off the pad when their chunk is loaded (the pad stays: the tank is
- * built on it); {@code ground_ai 0} sends every tank back to virtual at home, and {@link CampaignBases} lays the static blocks again.</li>
+ * <li><b>Old saves</b>: CampaignScars retires the old static T-72 and its recorded foundation.
+ * Switching ground AI off retires normal node tanks without laying a block.</li>
  * <li><b>Damage</b>: same ledger as the old T-72 — a CBC round on the hull charges the same kinetic damage
  * ({@link CampaignCbcHits#kinetic}), track hits break the belt (TR-4 → {@link TrackRowWatch} → immobile), only the original T-72 leaves a
  * burning {@code campaign_t72} wreck ({@link #died}).</li>
@@ -144,7 +144,7 @@ public final class CampaignGroundTanks {
 	private static GroundTacRules tacRules;
 	/**
 	 * GV-8 turret breaker (runtime only; a restart tries again): builds in a row whose turret would not assemble, breaker trips in a row,
-	 * campaign clock until which ground AI pauses like {@code ground_ai 0} (static T-72 blocks), and the last failure's reason.
+	 * campaign clock until which ground AI pauses like {@code ground_ai 0} (no static fallback), and the last failure's reason.
 	 */
 	static int turretFailsInRow, turretTrips;
 	static long pauseUntil = Long.MIN_VALUE;
@@ -159,12 +159,12 @@ public final class CampaignGroundTanks {
 	private CampaignGroundTanks() {
 	}
 
-	/** The campaign runs its T-72s as ground AI tanks (config ground_ai, default 1), unless the GV-8 turret breaker paused it. */
+	/** The campaign runs its T-72s as ground AI tanks (config ground_ai, default 0), unless the GV-8 turret breaker paused it. */
 	public static boolean enabled(CampaignSavedData d) {
 		return d.config.get("ground_ai") >= 0.5 && d.clock >= pauseUntil;
 	}
 
-	/** GV-8: a build whose hull was made but whose turret would not assemble; three in a row pause ground AI (static T-72s). */
+	/** GV-8: a build whose hull was made but whose turret would not assemble; three in a row pause ground AI (no static fallback). */
 	private static void turretFailed(CampaignSavedData d, CampaignGroundTank rt, String why) {
 		turretFailsInRow++;
 		if (!GroundCampLedger.turretTrips(RULES, turretFailsInRow)) return;
@@ -173,14 +173,14 @@ public final class CampaignGroundTanks {
 		turretFailsInRow = 0;
 		pauseUntil = d.clock + pause;
 		pauseWhy = why;
-		RadarAddonMod.LOGGER.warn("[GV-8] {} T-72 turrets in a row did not assemble (last: T-72 {} {}): ground AI paused {} s, node T-72s back to static blocks",
+		RadarAddonMod.LOGGER.warn("[GV-8] {} T-72 turrets in a row did not assemble (last: T-72 {} {}): ground AI paused {} s, node tanks stood down",
 				RULES.turretTripFails, rt.contact, why, pause / 20);
 	}
 
 	/** GV-8: the turret breaker's status line (empty when it is closed). */
 	static String pauseStatus(CampaignSavedData d) {
 		if (d.clock >= pauseUntil) return "";
-		return String.format(Locale.ROOT, "炮塔装配连续失败，地面 AI 暂停 %d s（静态 T-72）：%s", (pauseUntil - d.clock) / 20, pauseWhy);
+		return String.format(Locale.ROOT, "炮塔装配连续失败，地面 AI 暂停 %d s（节点坦克暂停）：%s", (pauseUntil - d.clock) / 20, pauseWhy);
 	}
 
 	/**
@@ -206,12 +206,21 @@ public final class CampaignGroundTanks {
 		if (d.clock % 20 == 0) CampaignSiegeTanks.tick(l, d);   // PL-016 S5: town defenders in / home, before the plan groups them
 		if (d.clock % 20 == 0) CampaignContestGround.tick(l, d);   // CZ-G: a stronghold's counterattack tanks (and squads) in / home
 		boolean all = enabled(d);
-		// PL-016 S5: a town's defenders run as ground AI under ground_ai 0 too (only the node tanks go back to static blocks). The turret
+		// PL-016 S5: a town's defenders run as ground AI under ground_ai 0 too (only node tanks stand down). The turret
 		// breaker no longer deletes them (11-12 audit: every town tank vanished in sight after three failed turrets): those standing
 		// keep fighting, none is built while it is open (stepOwnBuilds)
 		boolean siege = CampaignSiegeTanks.any(d) || CampaignContestGround.any(d);   // CZ-G: counterattack tanks run under ground_ai 0 too
 		if (!all) {
 			if (d.clock % 20 == 0 && nodeTanksRunning(d, siege)) revertAll(l, d, siege);
+            // A temporary assembly breaker keeps its platoons. An explicit switch-off leaves no phantom contacts.
+            if (d.clock%20==0 && d.config.get("ground_ai")<0.5) {
+                for (CampaignUnit u : d.units.values()) {
+                    if (!CampaignVehicles.nodeTank(u) || u.retired || u.shipId!=0 || u.gvBuild!=0 || TANKS.containsKey(u.id)) continue;
+                    u.retired=true;
+                    u.pending=new net.minecraft.nbt.CompoundTag();
+                    d.setDirty();
+                }
+            }
 			sweepAbandoned(l, d);   // builds cut by the switch still end later: their hulls go then
 			if (!siege) return;
 		}
@@ -1444,7 +1453,7 @@ public final class CampaignGroundTanks {
 	}
 
 	/**
-	 * ground_ai 0: every real tank goes virtual at home; CampaignBases lays the static blocks again when a player comes near.
+	 * ground_ai 0: every real tank goes virtual at home; no parked block replaces it.
 	 * keepSiege (PL-016 S5): the towns' defenders stay as they are.
 	 */
 	private static void revertAll(ServerLevel l, CampaignSavedData d, boolean keepSiege) {
@@ -1466,7 +1475,7 @@ public final class CampaignGroundTanks {
 		}
 		ORDER.clear();
 		ORDER.addAll(PLATOONS.values());
-		RadarAddonMod.LOGGER.info("[GV-5] ground_ai off: campaign T-72s back to static blocks{}", keepSiege ? " (town defenders stay)" : "");
+		RadarAddonMod.LOGGER.info("[GV-5] ground_ai off: node T-72s stood down{}", keepSiege ? " (town defenders stay)" : "");
 	}
 
 	/**
@@ -1623,7 +1632,7 @@ public final class CampaignGroundTanks {
 	/** OP: make this platoon real now (still within maxLive). */
 	public static String spawn(ServerLevel l, CampaignGroundPlatoon p) {
 		CampaignSavedData d = CampaignSavedData.get(l);
-		if (!enabled(d)) return pauseStatus(d).isEmpty() ? "ground_ai=0（静态 T-72）" : pauseStatus(d);
+		if (!enabled(d)) return pauseStatus(d).isEmpty() ? "ground_ai=0（节点坦克关闭）" : pauseStatus(d);
 		if (p.real) return "该排已是实体";
 		int live = 0;
 		for (CampaignGroundTank rt : TANKS.values()) if (rt.shipId != 0 || rt.build != null) live++;

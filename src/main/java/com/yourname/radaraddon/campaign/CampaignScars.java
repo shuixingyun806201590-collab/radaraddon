@@ -11,6 +11,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraftforge.event.TickEvent;
@@ -47,7 +48,7 @@ public final class CampaignScars {
     private static final Long2ObjectOpenHashMap<CampaignScarBatch> QUEUE = new Long2ObjectOpenHashMap<>();
     /** node, x, z of every standing (or not yet replaced) fixed component of a placed node. */
     private static int[] areas = new int[0];
-    private static boolean loaded, queueDirty;
+    private static boolean loaded, queueDirty, tanksChecked;
 
     private CampaignScars() {}
 
@@ -83,6 +84,59 @@ public final class CampaignScars {
             if (Math.abs(areas[i + 1] - x) > AREA || Math.abs(areas[i + 2] - z) > AREA) continue;
             record(areas[i], p, state);   // areas are only filled for a live campaign overworld, already loaded
             return;
+        }
+    }
+
+    /** One pass over recorded placements, never a radius search in the world. A tank may already
+     * have been destroyed, pruned or converted to a mobile hull, leaving just the journaled pad. */
+    static void removeStaticTanks(ServerLevel l, CampaignSavedData d) {
+        if (tanksChecked || !live(l)) return;
+        ensureLoaded(l);
+        for (CampaignNode node : d.nodes.values()) {
+            var scar = SCARS.get(node.id);
+            var rows = node.blocks.entrySet().iterator();
+            while (rows.hasNext()) {
+                var row = rows.next();
+                CampaignUnit u = d.units.get(row.getValue());
+                if (!CampaignVehicles.nodeTank(u) || u.node != node.id) continue;
+                long key = row.getKey().asLong();
+                // Without a placement journal the owner identifies only the vehicle, never its foundation.
+                if (scar == null || !tankState(scar.placed.get(key))) {
+                    int vehicle = Block.getId(com.yourname.radaraddon.RadarAddonMod.CAMPAIGN_T72.get().defaultBlockState());
+                    enqueue(key, Block.getId(Blocks.AIR.defaultBlockState()), vehicle);
+                }
+                rows.remove();
+                d.setDirty();
+            }
+        }
+        for (CampaignScar scar : SCARS.values()) {
+            var roots = new it.unimi.dsi.fastutil.longs.LongArrayList();
+            for (Long2IntMap.Entry e : scar.placed.long2IntEntrySet())
+                if (tankState(e.getIntValue())) roots.add(e.getLongKey());
+            for (int i=0; i<roots.size(); i++) {
+                BlockPos root = BlockPos.of(roots.getLong(i));
+                restoreTankPad(scar, root);
+            }
+        }
+        tanksChecked = true;
+    }
+
+    private static boolean tankState(int state) {
+        return state >= 0 && Block.stateById(state).getBlock() instanceof CampaignVehicleBlock b && b.kind == CampaignKind.T72;
+    }
+
+    private static void restoreTankPad(CampaignScar scar, BlockPos root) {
+        long key = root.asLong();
+        if (!tankState(scar.placed.get(key))) return;
+        int before = scar.prior.remove(key);
+        if (before < 0 || tankState(before)) before = Block.getId(Blocks.AIR.defaultBlockState());
+        enqueue(key, before, scar.placed.remove(key));
+        scar.dirty = true;
+        for (BlockPos p : BlockPos.betweenClosed(root.offset(-3,-CampaignBases.FOUNDATION_DEPTH,-3),root.offset(3,-1,3))) {
+            long cell = p.asLong();
+            int placed = scar.placed.get(cell);
+            if (placed < 0 || !Block.stateById(placed).is(Blocks.STONE_BRICKS) || scar.prior.get(cell)<0) continue;
+            enqueue(cell, scar.prior.remove(cell), scar.placed.remove(cell));
         }
     }
 
@@ -160,7 +214,11 @@ public final class CampaignScars {
             p.set(b.pos.getLong(k));
             if (CampaignVillages.owns(l,p)) continue; // old queued scars cannot erase/recreate a later village plot
             BlockState want = Block.stateById(b.prior.getInt(k)), cur = l.getBlockState(p);
-            if (want == null || cur == want || !replaceable(cur, b.placed.getInt(k))) continue;
+            int placed = b.placed.getInt(k);
+            if (tankState(placed) && !tankState(Block.getId(cur))) continue;
+            if (placed >= 0 && Block.stateById(placed).is(Blocks.STONE_BRICKS)
+                    && !cur.is(Blocks.STONE_BRICKS) && !cur.isAir() && cur.getFluidState().isEmpty() && !cur.is(BlockTags.FIRE)) continue;
+            if (want == null || cur == want || !replaceable(cur, placed)) continue;
             l.setBlock(p, want, Block.UPDATE_CLIENTS);
         }
         return n;
@@ -294,7 +352,7 @@ public final class CampaignScars {
         SCARS.clear();
         QUEUE.clear();
         areas = new int[0];
-        loaded = queueDirty = false;
+        loaded = queueDirty = tanksChecked = false;
     }
 
     /** /campaign debug line. */

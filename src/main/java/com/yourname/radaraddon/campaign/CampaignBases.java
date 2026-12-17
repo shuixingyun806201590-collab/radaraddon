@@ -29,7 +29,7 @@ public final class CampaignBases {
         // only its own pad is laid, the standing components are not touched.
         else if(n.placed&&!n.placing&&!n.disabled&&d.clock>=n.seatRetryAt&&nearFlat(l,n.pos)<=Math.max(PLACE_DISTANCE,d.config.get("base_distance"))){
             Set<CampaignUnit> missing=new LinkedHashSet<>();
-            for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&!n.blocks.containsValue(u.id)&&!CampaignFront.sideVehicle(u)&&!CampaignGroundTanks.owns(d,u))missing.add(u); // GV-5: T-72s are ground AI tanks (ground_ai=1), never laid as blocks // side-mission vehicles kilometres out: laid by the branch below when a player nears them
+            for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&u.kind!=CampaignKind.T72&&!n.blocks.containsValue(u.id)&&!CampaignFront.sideVehicle(u)&&!CampaignGroundTanks.owns(d,u))missing.add(u); // GV-5: T-72s are ground AI tanks (ground_ai=1), never laid as blocks // side-mission vehicles kilometres out: laid by the branch below when a player nears them
             // Vehicles (200-800 blocks out) are laid one at a time: one on bad ground must not hold up the pads or the others.
             Set<CampaignUnit> pads=new LinkedHashSet<>();CampaignUnit vehicle=null;
             for(CampaignUnit u:missing)if(!CampaignVehicles.vehicle(u.kind))pads.add(u);else if(vehicle==null)vehicle=u;
@@ -37,7 +37,7 @@ public final class CampaignBases {
         }
         // Stronghold side-mission air defence (CampaignFront.spawnSide) hangs on this node but stands kilometres away: laid when a player nears the vehicle itself.
         if(n.placed&&!n.placing&&!n.disabled&&d.clock>=n.seatRetryAt)for(CampaignUnit u:d.units.values())
-            if(u.node==n.id&&CampaignFront.sideVehicle(u)&&!CampaignSiegeTanks.siege(u)&&u.alive()&&!n.blocks.containsValue(u.id)&&nearFlat(l,u.pos)<=PLACE_DISTANCE){place(l,d,n,Set.of(u));break;} // PL-016 S5: a town defender (same group block) is a ground AI tank, never a block
+            if(u.node==n.id&&u.kind!=CampaignKind.T72&&CampaignFront.sideVehicle(u)&&!CampaignSiegeTanks.siege(u)&&u.alive()&&!n.blocks.containsValue(u.id)&&nearFlat(l,u.pos)<=PLACE_DISTANCE){place(l,d,n,Set.of(u));break;} // PL-016 S5: a town defender (same group block) is a ground AI tank, never a block
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!u.retired){
             BlockPos root=BlockPos.containing(u.pos);
             if(n.placed&&CampaignChunks.loaded(l,root)&&u.alive()&&n.blocks.containsKey(root)&&state(u)!=null&&!l.getBlockState(root).is(state(u).getBlock()))CampaignCombat.damage(l,u,u.hp,null);
@@ -345,7 +345,7 @@ public final class CampaignBases {
         // Pads that may not overlap: the ones chosen this round plus, for a replacement, the components still standing.
         LinkedHashMap<CampaignUnit,BlockPos> taken=new LinkedHashMap<>();
         if(partial)for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&!only.contains(u)&&n.blocks.containsValue(u.id))taken.put(u,BlockPos.containing(u.pos));
-        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&(!partial||only.contains(u))&&(partial||!CampaignVehicles.vehicle(u.kind))){
+        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&u.kind!=CampaignKind.T72&&(!partial||only.contains(u))&&(partial||!CampaignVehicles.vehicle(u.kind))){
             BlockState state=state(u);if(state==null){n.diagnostic="missing_registered_component";return;}
             int radius=padRadius(u.kind);BlockPos col=BlockPos.containing(u.pos);
             for(int x=-radius;x<=radius+15;x+=16)for(int z=-radius;z<=radius+15;z+=16){BlockPos c=col.offset(Math.min(x,radius),0,Math.min(z,radius));
@@ -411,7 +411,7 @@ public final class CampaignBases {
         case COMMAND->Blocks.LODESTONE.defaultBlockState();case SUPPLY->Blocks.IRON_BLOCK.defaultBlockState();
         case ENGINEER->Blocks.SMITHING_TABLE.defaultBlockState();
         case CIWS->com.yourname.radaraddon.RadarAddonMod.AI_CIWS_BLOCK.get().defaultBlockState().setValue(com.yourname.radaraddon.block.AiCiwsBlock.FACING,Direction.SOUTH);
-        case TOR->vehicle(com.yourname.radaraddon.RadarAddonMod.CAMPAIGN_TOR.get(),u);case GEPARD->vehicle(com.yourname.radaraddon.RadarAddonMod.CAMPAIGN_GEPARD.get(),u);case T72->vehicle(com.yourname.radaraddon.RadarAddonMod.CAMPAIGN_T72.get(),u);case SMERCH->vehicle(com.yourname.radaraddon.RadarAddonMod.CAMPAIGN_SMERCH.get(),u);
+        case TOR->vehicle(com.yourname.radaraddon.RadarAddonMod.CAMPAIGN_TOR.get(),u);case GEPARD->vehicle(com.yourname.radaraddon.RadarAddonMod.CAMPAIGN_GEPARD.get(),u);case T72->null;case SMERCH->vehicle(com.yourname.radaraddon.RadarAddonMod.CAMPAIGN_SMERCH.get(),u);
         default->null;};}
     private static BlockState vehicle(net.minecraft.world.level.block.Block b,CampaignUnit u){return b.defaultBlockState().setValue(CampaignVehicleBlock.FACING,CampaignVehicles.facing(u)).setValue(CampaignVehicleBlock.WRECK,false);}
     public static void destroy(ServerLevel l,CampaignSavedData d,CampaignUnit u){CampaignNode n=d.nodes.get(u.node);if(n==null)return;

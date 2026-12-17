@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Node ground vehicles (user 10-21, art/tor, art/gepard, art/t72): fixed campaign components spread 200-800 blocks
- * from the node (every node also has a group of about five T-72s in a 600-block area), shown by
+ * from the node, shown by
  * {@link CampaignVehicleBlock}. Destroyed ones leave a wreck block (unprotected, cleared when the replacement is laid)
  * and come back through {@link CampaignRuntime#repairComponents} after vehicle_recovery.
  * <ul>
@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
  *       It radiates, so anti-radiation missiles can hunt it.</li>
  *   <li>Gepard: twin 35 mm firing real CBC autocannon rounds (CampaignGepardGun, gepard_rpm), block-entity driven,
  *       reaches farther (gepard_range).</li>
- *   <li>T-72: slow, inaccurate main gun at ground targets inside t72_range; mostly a target.</li>
+ *   <li>T-72: optional ground AI only. Legacy block registration is kept for old worlds and wrecks.</li>
  * </ul>
  */
 public final class CampaignVehicles {
@@ -48,21 +48,32 @@ public final class CampaignVehicles {
 
     /** Vehicles stand this far from the node centre (user 10-21: spread 200-800 blocks). */
     static final double SPREAD_MIN = 200, SPREAD_MAX = 800;
-    /** Every node has one T-72 group: about five tanks inside a 600-block area (radius 300) around a point in the spread band. */
+    /** With ground AI enabled a node has one T-72 group: about five tanks inside a 600-block area (radius 300) around a point in the spread band. */
     static final double TANK_AREA = 300, TANK_GAP = 40, VEHICLE_GAP = 30;
     static final int TANKS = 5, TRIES = 48;
 
-    /** Air defence by node type + the T-72 group (strike and depot nodes have only the tanks). */
+    static boolean nodeTank(CampaignUnit u) {
+        return u != null && u.kind == CampaignKind.T72 && u.group == 0;
+    }
+
+    /** Reconcile the two roles independently so enabling ground AI cannot duplicate existing air defence. */
     static void add(ServerLevel l, CampaignSavedData d, CampaignNode n) {
+        deploy(l,d,n,true,CampaignGroundTanks.enabled(d));
+    }
+
+    private static void deploy(ServerLevel l, CampaignSavedData d, CampaignNode n, boolean defence, boolean tanks) {
         java.util.Random r = new java.util.Random(n.id * 0x9E3779B97F4A7C15L ^ d.clock ^ l.getSeed());
         java.util.List<Vec3> taken = new java.util.ArrayList<>();
         CampaignKind[] air = n.strike() || n.depot() ? new CampaignKind[0]
                 : n.type.equals("PAC") || n.coastal() ? new CampaignKind[]{CampaignKind.TOR, CampaignKind.GEPARD, CampaignKind.GEPARD}
                 : new CampaignKind[]{CampaignKind.TOR, CampaignKind.TOR, CampaignKind.GEPARD};
-        for (CampaignKind k : air) {
+        if (!defence || !tanks) for (CampaignUnit u : d.units.values())
+            if (u.node == n.id && !u.retired && u.group == 0 && vehicle(u.kind)) taken.add(u.pos);
+        if (defence) for (CampaignKind k : air) {
             Vec3 p = spot(l, r, n.pos, SPREAD_MIN, SPREAD_MAX, taken, VEHICLE_GAP);
             if (p != null) CampaignRuntime.newUnit(d, n, k, p);
         }
+        if (!tanks) return;
         Vec3 group = spot(l, r, n.pos, SPREAD_MIN, SPREAD_MAX, taken, VEHICLE_GAP);
         if (group == null) return;
         for (int i = 0; i < TANKS; i++) {
@@ -110,21 +121,34 @@ public final class CampaignVehicles {
         }
     }
 
-    /** Old saves: a node that never had vehicles gets its set once (destroyed ones are replaced by repairComponents). */
+    // A destroyed vehicle still owns its slot until repairComponents replaces it.
+    private static int missing(CampaignSavedData d, CampaignNode n) {
+        int roles = (n.strike() || n.depot() ? 0 : 1) | (CampaignGroundTanks.enabled(d) ? 2 : 0);
+        if (roles == 0) return 0;
+        for (CampaignUnit u : d.units.values()) {
+            if (u.node != n.id || u.retired || u.group != 0) continue;
+            if (u.kind == CampaignKind.TOR || u.kind == CampaignKind.GEPARD) roles &= ~1;
+            if (nodeTank(u)) roles &= ~2;
+            if (roles == 0) break;
+        }
+        return roles;
+    }
+
     static void ensure(ServerLevel l, CampaignSavedData d, CampaignNode n) {
         if (n.disabled) return;
-        for (CampaignUnit u : d.units.values()) if (u.node == n.id && vehicle(u.kind) && !u.retired && !CampaignSiegeTanks.siege(u)) return;   // PL-016 S5: a town defender anchored here is not the node's
+        int roles = missing(d,n);
+        if (roles == 0) return;
         long now = l.getGameTime();
         CampaignEnsureBackoff b = ENSURE_BACKOFF.get(n.id);
         if (b != null && now < b.next()) return;
         spotProbes = b == null ? -1 : ENSURE_PROBES; // first try as before; retries of a node that found no pad are capped
         try {
-            add(l, d, n);
+            deploy(l,d,n,(roles & 1)!=0,(roles & 2)!=0);
         } finally {
             spotProbes = -1;
         }
         d.setDirty();
-        for (CampaignUnit u : d.units.values()) if (u.node == n.id && vehicle(u.kind) && !u.retired && !CampaignSiegeTanks.siege(u)) { ENSURE_BACKOFF.remove(n.id); return; }
+        if (missing(d,n)==0) { ENSURE_BACKOFF.remove(n.id); return; }
         // PERF-3 (spark 10-30: 32 % of the server thread): no dry pad in the band, so add() placed nothing and the 1 Hz check
         // re-ran ~900 generator columns every second. Retry later, doubling the wait, and probe at most ENSURE_PROBES per try.
         CampaignEnsureBackoff next = CampaignEnsureBackoff.after(b, now, ENSURE_RETRY_MIN, ENSURE_RETRY_MAX);
