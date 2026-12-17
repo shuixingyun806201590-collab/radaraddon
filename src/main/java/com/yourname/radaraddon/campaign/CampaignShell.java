@@ -139,8 +139,8 @@ public final class CampaignShell {
         if (!VsPhysics.isStaticHeld(u.shipId)) VsPhysics.setStatic(ship, true); // after a restart the hold set is empty
         long id = u.shipId;
         CampaignRuntime.move(l, d, u);
-        if (!u.alive()) { teardown(l, d, u, id); return; } // flew home and retired
-        if (!slot) holdOutside(l, u, near + 100);
+        if (!u.alive()) { if (u.shipId > 0) teardown(l, d, u, id); else KinematicShipVelocity.remove(id); return; } // flew home and retired
+        if (!slot && !AirRoute.taxi(u)) holdOutside(l, u, near + 100);
         long period = Math.max(1, Math.round(d.config.get("shell_period")));
         if (Math.floorMod(d.clock + u.contact, period) == 0) VS2ShipOps.teleportKinematic(l, ship, u.pos, hull(u), u.vel);
         KinematicShipVelocity.put(id, u.vel);

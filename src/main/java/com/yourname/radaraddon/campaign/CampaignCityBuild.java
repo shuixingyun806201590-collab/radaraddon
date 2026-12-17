@@ -98,7 +98,8 @@ final class CampaignCityBuild {
                 double distance = Math.hypot(pos.x-cd.x[k],pos.z-cd.z[k]);
                 double rank = CityDispatch.rank(distance,cd.radius[k],CityParams.capitalRadius(cd.radius[k]),
                         FORCED[k],cd.captureAt[k]>0,NEAR);
-                if (CityParams.capitalRadius(cd.radius[k])) rank -= 1e9;
+                if (CityParams.capitalRadius(cd.radius[k]) && (distance <= cd.radius[k]+NEAR ||
+                        FORCED[k] || cd.captureAt[k]>0)) rank -= 1e9;
                 if (rank < score) { score = rank; best = k; }
             }
         }

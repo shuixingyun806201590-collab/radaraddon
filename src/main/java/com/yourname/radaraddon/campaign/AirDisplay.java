@@ -15,7 +15,9 @@ final class AirDisplay {
         var p=source.getPlayerOrException();var l=source.getServer().overworld();var d=CampaignSavedData.get(l);
         if(!d.enabled||p.serverLevel()!=l){source.sendFailure(Component.literal("请在已启用战役的主世界查看。"));return 0;}
         d.air.observing.put(p.getUUID(),d.clock+3600);
-        CampaignIntel.send(l,d,p,true);return 1;
+        d.air.opening=p.getUUID();
+        try{CampaignIntel.send(l,d,p,true);}finally{d.air.opening=null;}
+        return 1;
     }
     static void alert(ServerLevel l,CampaignSavedData d){
         d.air.observing.values().removeIf(end->end<d.clock);
@@ -46,7 +48,7 @@ final class AirDisplay {
         boolean admin=d.air.observing.containsKey(p.getUUID())&&p.hasPermissions(2);
         var rows=new ListTag();
         if(admin){
-            data.putBoolean("openAir",open);
+            data.putBoolean("openAir",open&&p.getUUID().equals(d.air.opening));
             row(rows,"调度  "+d.air.why+"   "+d.spawnWhy+d.air.cooldowns(d.clock));
             row(rows,"实体  "+CampaignShell.physics(d)+" / "+(int)d.config.get("live_limit")+"   远程外壳  "+CampaignShell.shells(d));
             for(var b:d.air.bases.values()){

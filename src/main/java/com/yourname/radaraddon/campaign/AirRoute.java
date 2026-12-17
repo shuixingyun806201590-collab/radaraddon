@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import java.util.UUID;
+
 
 /** Fly campaign orders through the existing virtual/shell/full-body lifecycle. */
 final class AirRoute {
@@ -23,6 +23,7 @@ final class AirRoute {
         if(d.clock<m.departure)return true;
         // Allow the normal, paced spawn queue a chance to show the start to observers.
         if(!u.live()&&d.clock-m.departure<35&&CampaignRuntime.near(l,u.pos)<1200)return true;
+        if(!u.live()&&d.clock<u.spawnHoldUntil)return true;
         double speed=Math.min(m.fighter()?115:60,u.vel.horizontalDistance()+1.1);
         double travelled=CampaignFront.flat(u.pos,u.home);
         double climb=Math.min(1,Math.max(0,(travelled-Math.min(145,b.length*.35))/100));
@@ -58,6 +59,12 @@ final class AirRoute {
     private static boolean valid(ServerLevel l,CampaignSavedData d,CampaignUnit u,ServerPlayer p){
         return p!=null&&p.serverLevel()==l&&!d.air.protectedPlayer(d,p)&&CampaignIntel.playerShip(p)!=0
                 &&AirCommand.inside(d,u.air.zone,CampaignIntel.playerPos(p))&&CampaignIntel.airborne(l,p);
+    }
+    // Only re-evaluate on loss. Ordinary radar scans remain staggered once per second.
+    static void boundary(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+        var p=l.getServer().getPlayerList().getPlayer(u.hostile);
+        if(p==null||!p.isAlive()||p.serverLevel()!=l||!AirCommand.inside(d,u.air.zone,u.pos)
+                ||!AirCommand.inside(d,u.air.zone,CampaignIntel.playerPos(p)))scan(l,d,u);
     }
     static void scan(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         AirMission m=u.air;
@@ -112,16 +119,16 @@ final class AirRoute {
         }
         if(m.role==AirMission.ARM){
             // Use the same campaign aircraft AI and contact rule as the existing IL-28ARM siege slot.
+            if(m.endAt!=0&&d.clock>=m.endAt){recall(l,d,u);return;}
             if(CampaignFront.flat(u.pos,m.area)<1600){
                 if(m.endAt==0)m.endAt=d.clock+2*AirRules.MINUTE;
-                if(d.clock>=m.endAt){recall(l,d,u);return;}
                 for(ServerPlayer p:l.players())if(!d.air.protectedPlayer(d,p)&&CampaignIntel.playerShip(p)!=0
                         &&CampaignFront.flat(CampaignIntel.playerPos(p),m.area)<1200&&CampaignIntel.enemySees(l,u,p,5000)){
                     u.hostile=p.getUUID();u.lastKnown=CampaignIntel.playerPos(p);u.lastSeen=d.clock;u.trackSeen=d.clock;
                     u.task="ENGAGE";return;
                 }
-                u.hostile=null;u.task="INVESTIGATE";
             }
+            u.hostile=null;u.task="INVESTIGATE";
             return;
         }
         double range=CampaignFront.flat(u.pos,m.area);
@@ -133,8 +140,13 @@ final class AirRoute {
                 mate.air.approached=true;mate.lastKnown=area;
             }
         }
-        if(range<240&&m.endAt==0)m.endAt=d.clock+180;
-        if(m.endAt!=0&&(d.clock>=m.endAt||range>290))egress(d,u);
+        if(!m.approached)return;
+        // Each member starts its own pass. A delayed wingman may still be en route.
+        double gap=CampaignFront.flat(u.pos,u.lastKnown);
+        if(gap<1100&&m.endAt==0)m.endAt=d.clock+900;
+        if(gap<240)m.endAt=Math.min(m.endAt,d.clock+180);
+        boolean departing=(u.pos.x-u.lastKnown.x)*u.vel.x+(u.pos.z-u.lastKnown.z)*u.vel.z>0;
+        if(m.endAt!=0&&(d.clock>=m.endAt||gap>290&&departing))egress(d,u);
     }
     static void egress(CampaignSavedData d,CampaignUnit u){
         CampaignFront.egress(u);u.air.endAt=d.clock+600;d.setDirty();

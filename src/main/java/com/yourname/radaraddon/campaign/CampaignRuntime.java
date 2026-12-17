@@ -60,6 +60,7 @@ public final class CampaignRuntime {
         CampaignCombat.tick(l,d);t=CampaignBudget.mark(CampaignBudget.COMBAT,t);CampaignThreats.tick(l,d);t=CampaignBudget.mark(CampaignBudget.THREATS,t);boolean moved=false;
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
             if(!u.alive()||!u.kind.mobile())continue;
+            if(u.air!=null&&u.hostile!=null&&u.air.fighter())AirRoute.boundary(l,d,u);
             if(u.live()&&d.clock%20==7)CampaignBodies.keepFromTaov(l,u); // PERF-PHYS: TAOV managers on our hull keep the long range
             if(u.live()){if(u.shell)CampaignShell.tick(l,d,u);else CampaignBodies.update(l,d,u);moved=true;continue;}
             if(!u.representation.equals("VIRTUAL"))continue; // an interrupted transfer must reconcile before movement
@@ -371,26 +372,15 @@ public final class CampaignRuntime {
         else{long fresh=d.config.ticks("lost_contact");CampaignUnit focus=d.units.values().stream().filter(u->u.node==n.id&&u.alive()&&u.hostile!=null&&d.clock-u.trackSeen<=fresh).max(Comparator.comparingLong(u->u.trackSeen)).orElse(null);if(focus==null)return;hostile=focus.hostile;lastKnown=focus.lastKnown;lastSeen=focus.lastSeen;}
         // 增援看玩家载具（用户 10-19）：飞机 → 战斗机双机；船/地面 → 轰炸机 + 1 架护航。先就近抽调同区空闲巡逻组，再动预备队。
         ServerPlayer enemy=l.getServer().getPlayerList().getPlayer(hostile);
-        // 对船/地面目标轮流派轰炸机或直升机（用户 10-19）；直升机占战斗机名额。
-        if(enemy==null||enemy.serverLevel()!=l||CampaignIntel.airborne(l,enemy))return;
-        CampaignKind lead=CampaignKind.HELI; // fixed-wing responses belong to the airport
-        // 增援只补到同场上限（用户 10-19）：战斗机（含直升机）fighter_cap、轰炸机 bomber_cap 分开算；领队那一类满了就不派，护航只补空位。
-        int fighters=room(d,CampaignKind.FIGHTER),bombers=room(d,CampaignKind.BOMBER);if(slot(lead)==CampaignKind.FIGHTER?fighters<=0:bombers<=0)return;
-        CampaignUnit patrol=d.units.values().stream().filter(u->u.alive()&&u.kind==lead&&!u.reinforcement&&u.hostile==null&&u.task.equals("PATROL")&&u.fuel>900&&zoneOf(d,u.node)==n.zone&&u.pos.distanceToSqr(lastKnown)<RETASK_RANGE*RETASK_RANGE)
-            .min(Comparator.comparingDouble(u->u.pos.distanceToSqr(lastKnown))).orElse(null);
-        if(patrol!=null){
-            reinforce(patrol,n,hostile,lastKnown,lastSeen);if(slot(lead)==CampaignKind.FIGHTER)fighters--;else bombers--;   // the tracked lead first, then wingmen while there is room
-            for(CampaignUnit u:d.units.values())if(u!=patrol&&u.alive()&&u.node==patrol.node&&u.group==patrol.group&&u.kind.mobile()&&u.hostile==null&&u.task.equals("PATROL")&&(slot(u.kind)==CampaignKind.FIGHTER?fighters-->0:u.kind!=CampaignKind.BOMBER||bombers-->0))reinforce(u,n,hostile,lastKnown,lastSeen);
-            n.inTransit=patrol.id;n.dispatched++;d.setDirty();return;
-        }
+        // Only ground helicopter support remains on the node budget. Airport orders own fixed-wing slots.
+        if(enemy==null||enemy.serverLevel()!=l||CampaignIntel.airborne(l,enemy)||room(d,CampaignKind.HELI)<=0)return;
         CampaignNode source=d.nodes.values().stream().filter(s->s.faction==n.faction&&!s.disabled&&s.reserve>0&&componentAlive(d,s,CampaignKind.SUPPLY)&&componentAlive(d,s,CampaignKind.COMMAND))
             .min(Comparator.comparingDouble(s->s.pos.distanceToSqr(n.pos))).orElse(null);
         if(source==null)return;
-        CampaignUnit u=newUnit(d,source,lead,source.pos.add(0,lead==CampaignKind.BOMBER?200:lead==CampaignKind.HELI?HELI_ALT:220,0));reinforce(u,n,hostile,lastKnown,lastSeen);source.reserve--;if(slot(lead)==CampaignKind.FIGHTER)fighters--;else bombers--;
-        if(lead==CampaignKind.FIGHTER&&source.reserve>0&&fighters>0){CampaignUnit wing=newUnit(d,source,CampaignKind.FIGHTER,source.pos.add(45,226,0));reinforce(wing,n,hostile,lastKnown,lastSeen);source.reserve--;}
+        CampaignUnit u=newUnit(d,source,CampaignKind.HELI,source.pos.add(0,HELI_ALT,0));
+        reinforce(u,n,hostile,lastKnown,lastSeen);source.reserve--;
         n.inTransit=u.id;n.dispatched++;d.setDirty();
     }
-    static final double RETASK_RANGE=8000;
     /** 虚拟飞机等实体化时盘旋的半径：materialize 的 0.7（默认 1260 格），在刷出圈内、离玩家够远。 */
     static double standoff(CampaignSavedData d){return d.config.get("materialize")*.7;}
     /** 等名额时同一方向上几架飞机横向错开的间距（格）。 */
@@ -406,7 +396,7 @@ public final class CampaignRuntime {
     static boolean takeSlot(CampaignSavedData d,CampaignUnit u,ServerPlayer p){
         Vec3 pp=CampaignIntel.playerPos(p);double mine=u.pos.distanceTo(pp),worst=-1;CampaignUnit far=null;
         for(CampaignUnit o:d.units.values()){
-            if(o==u||!o.alive()||slot(o.kind)!=slot(u.kind)||!committed(o)||o.live()||o.task.equals("RAID"))continue;
+            if(o==u||o.air!=null||!o.alive()||slot(o.kind)!=slot(u.kind)||!committed(o)||o.live()||o.task.equals("RAID"))continue;
             double dist=o.pos.distanceTo(pp);if((u.live()||dist>mine+200)&&dist>worst){worst=dist;far=o;}
         }
         if(far==null)return false;
@@ -565,7 +555,7 @@ public final class CampaignRuntime {
         // never spawn and so never hover, and the wave stalled until its fuel ran out (then counted as held).
         // Same for the formation (10-24: shown 0.2 km out after its spawns failed, flying on virtually where it can never become real).
         boolean holding=false;
-        if(u.air!=null&&!u.live()&&!u.task.equals("RETURN")&&!u.task.equals("EGRESS")||u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null){
+        if(!u.live()&&(u.air!=null&&!u.task.equals("RETURN")&&!u.task.equals("EGRESS")||u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null)){
             ServerPlayer close=null;double best=Double.MAX_VALUE;for(ServerPlayer p:l.players()){if(p.isSpectator())continue;double hd=CampaignFront.flat(u.pos,CampaignIntel.playerPos(p));if(hd<best){best=hd;close=p;}}
             double ring=SPAWN_MIN_AIR+300;
             if(close!=null&&best<ring+100){Vec3 pp=CampaignIntel.playerPos(close);Vec3 out=best<1?new Vec3(1,0,0):new Vec3(u.pos.x-pp.x,0,u.pos.z-pp.z).normalize();target=new Vec3(pp.x+out.x*(ring+150),target.y,pp.z+out.z*(ring+150));holding=true;}

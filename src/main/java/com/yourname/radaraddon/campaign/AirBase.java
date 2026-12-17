@@ -22,7 +22,7 @@ final class AirBase {
         return new AirBase(slot,seed,a.x(a.first,23),a.floor,a.z(a.first,23),a.ux,a.uz,a.length());
     }
     Vec3 axis(){return new Vec3(dx,0,dz);}
-    Vec3 start(){return new Vec3(x+.5,y+7,z+.5).add(axis().scale(22));}
+    Vec3 start(){return new Vec3(x+.5,y+9,z+.5).add(axis().scale(22));}
     boolean ready(long now){return state<AirRules.CLOSED && now>=nextLaunch;}
     void spend(int type,long now){
         if(stock[type]<=0)throw new IllegalStateException("empty airport");
@@ -36,6 +36,11 @@ final class AirBase {
         long old=missing;
         int before=state;
         boolean taken=CampaignCitySiege.taken(l,slot),changed=false;
+        var sectors=CampaignCitySiege.sectorsOf(slot);
+        if(sectors!=null)for(int i=0;i<sectors.zones.size();i++){
+            if(sectors.zones.get(i).kind==com.yourname.radaraddon.campaign.siege.SiegeZone.AIRPORT
+                    &&CampaignCitySiege.holder(slot,i)==com.yourname.radaraddon.campaign.siege.SiegeCapture.OURS)taken=true;
+        }
         if(!taken){
             // Only resample loaded strips. Unloading a damaged field cannot repair it.
             for(int i=0;i<60;i++){

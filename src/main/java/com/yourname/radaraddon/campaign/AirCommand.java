@@ -20,6 +20,7 @@ final class AirCommand {
     private CompletableFuture<AirBase> recovering;
     private int recoveringSlot;
     private long nextWave;
+    UUID opening;
     String why="等待机场";
     private long lastSearch;
     final Map<UUID,Long> observing=new HashMap<>();
@@ -93,7 +94,7 @@ final class AirCommand {
     static Vec3 coarse(Vec3 p){
         return new Vec3(Math.floor(p.x/512)*512+256,Math.max(170,p.y),Math.floor(p.z/512)*512+256);
     }
-    private static CampaignNode local(CampaignSavedData d,Vec3 pos){
+    static CampaignNode local(CampaignSavedData d,Vec3 pos){
         CampaignNode best=null;double distance=Double.MAX_VALUE;
         for(CampaignNode n:d.nodes.values()){
             if(!CampaignPacCycle.manages(n)||!inside(d,n.zone,pos))continue;
@@ -102,7 +103,7 @@ final class AirCommand {
         }
         return best;
     }
-    private static boolean busy(CampaignSavedData d,UUID target,Vec3 point,CampaignUnit self){
+    static boolean busy(CampaignSavedData d,UUID target,Vec3 point,CampaignUnit self){
         for(CampaignUnit u:d.units.values())if(u.alive()&&u.air!=null&&u.air.fighter()&&!u.task.equals("RETURN")){
             if(self!=null&&self.air.flight==u.air.flight)continue;
             if(target.equals(u.air.assigned)||target.equals(u.hostile)||point!=null&&CampaignFront.flat(u.air.area,point)<950)return true;
@@ -142,23 +143,23 @@ final class AirCommand {
             var n=local(d,pos);if(n==null||n.id<0||n.id>=cooldown.length)continue;
             boolean failed=n.disabled||CampaignPacCycle.state(n)!=CampaignPacCycle.READY;
             if(!failed){why="当地 PAC 正常";continue;}
-            if(!AirRules.dispatch(true,pairs(d,n.zone),d.clock,cooldown[n.id],busy(d,p.getUUID(),pos,null))){
+            if(!AirRules.dispatch(failed,pairs(d,n.zone),d.clock,cooldown[n.id],busy(d,p.getUUID(),pos,null))){
                 why="已有任务、编队上限或节点冷却";continue;
             }
             var b=origin(l,d,cd,n.zone);if(b==null)continue;
-            if(!pair(l,d,n,b,-1,coarse(pos),p.getUUID())){why="战斗机库存不足";continue;}
+            if(!pair(l.random.nextInt(100),d,n,b,-1,coarse(pos),p.getUUID())){why="战斗机库存不足";continue;}
             cooldown[n.id]=d.clock+AirRules.COOLDOWN;why="双机已出动";d.setDirty();
         }
     }
-    private boolean pair(ServerLevel l,CampaignSavedData d,CampaignNode n,AirBase b,int town,Vec3 goal,UUID player){
-        boolean ace=AirRules.ace(b.stock[1],l.random.nextInt(100));
+    boolean pair(int roll,CampaignSavedData d,CampaignNode n,AirBase b,int town,Vec3 goal,UUID player){
+        boolean ace=AirRules.ace(b.stock[1],roll);
         if(b.stock[0]<(ace?1:2))return false;
         long id=d.allocate();int role=town<0?AirMission.INTERCEPT:AirMission.ESCORT;
         launch(d,n,b,id,0,role,town,goal,player,"default:noxes-FOX3",0);
         launch(d,n,b,id,1,role,town,goal,player,ace?CampaignAce.BLUEPRINT:"default:noxes-FOX2",ace?1:0);
         return true;
     }
-    private void launch(CampaignSavedData d,CampaignNode node,AirBase b,long flight,int index,int role,int town,Vec3 goal,UUID assignment,String blueprint,int stock){
+    void launch(CampaignSavedData d,CampaignNode node,AirBase b,long flight,int index,int role,int town,Vec3 goal,UUID assignment,String blueprint,int stock){
         AirMission m=new AirMission();
         m.role=role;m.base=b.slot;m.zone=node.zone;m.flight=flight;m.index=index;m.town=town;m.assigned=assignment;
         m.runway=b.axis();m.area=goal;
@@ -186,7 +187,12 @@ final class AirCommand {
     }
     void finish(ServerLevel l,CampaignSavedData d,int town){
         waves.remove(town);
-        for(var u:d.units.values())if(u.air!=null&&u.air.town==town&&u.alive()&&!u.task.equals("EGRESS"))
+        suspend(l,d,town);
+    }
+    void suspend(ServerLevel l,CampaignSavedData d,int town){
+        var wave=waves.get(town);
+        if(wave!=null)wave.putBoolean("pending",false);
+        for(var u:d.units.values())if(u.air!=null&&u.air.town==town&&u.alive()&&!u.task.equals("EGRESS")&&!u.task.equals("RETURN"))
             AirRoute.recall(l,d,u);
         d.setDirty();
     }
@@ -211,7 +217,7 @@ final class AirCommand {
             for(int i=0;i<3;i++)launch(d,node,b,id,i,AirMission.BOMBS,town,goal,null,CampaignRuntime.BOMBER_RAID,2);
             if(special)launch(d,node,b,d.allocate(),0,AirMission.ARM,town,goal,null,CampaignSiege.BLUEPRINT[6],2);
             if(CityParams.capitalRadius(cd.radius[town])&&pairs(d,zone)<AirRules.MAX_PAIRS)
-                pair(l,d,node,b,town,goal,null);
+                pair(l.random.nextInt(100),d,node,b,town,goal,null);
             w.putInt("count",w.getInt("count")+1);w.putBoolean("pending",false);
             nextWave=d.clock+AirRules.COOLDOWN;
             why="城市空袭出动";d.setDirty();break;

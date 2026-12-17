@@ -374,6 +374,10 @@ public final class CampaignFront {
     public static void egress(CampaignUnit u){u.task="EGRESS";Vec3 h=new Vec3(u.vel.x,0,u.vel.z);if(h.lengthSqr()<1e-4)h=new Vec3(0,0,1);u.lastKnown=u.pos.add(h.normalize().scale(800));}
     public static void egressArrived(ServerLevel l,CampaignSavedData d,CampaignUnit u){if(u.task.equals("EGRESS")&&flat(u.pos,u.lastKnown)<80)vanish(l,d,u);}
     public static void vanish(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+        if(u.air!=null&&u.shell){
+            com.yourname.radaraddon.vs2.KinematicShipVelocity.remove(u.shipId);
+            u.shell=false;
+        }
         u.retired=true;u.task="RETURN";u.pending=new CompoundTag();
         if(u.shipId>0){long id=u.shipId;CampaignBodies.TEARDOWN.add(id);try{com.yourname.radaraddon.munitions.AiCombatMass.discardAi(l,id);com.yourname.radaraddon.vs2.VS2ShipOps.deleteShipById(l,id);}finally{CampaignBodies.TEARDOWN.remove(id);}
             if(com.yourname.radaraddon.vs2.VsPhysics.shipById(l,id)==null){u.shipId=0;d.shipsChanged();}}
