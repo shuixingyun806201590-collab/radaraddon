@@ -8,10 +8,12 @@ services.mkdir(parents=True)
 for svc in ('IMixinService','IGlobalPropertyService'):
     (services / ('org.spongepowered.asm.service.'+svc)).write_text('ProbeService\n')
 targets = {
+    'net.minecraft.world.level.block.entity.BlockEntity': ('vmod.MixinPreviewDirty','radaraddon$previewDirty'),
     'net.minecraft.client.multiplayer.ClientPacketListener': ('client.MixinTracePosition','radaraddon$afterJump'),
     'me.lucko.spark.common.command.modules.SamplerModule': ('client.MixinTraceSparkStop','radaraddon$traceStop'),
-    'net.spaceeye.vmod.schematic.SchematicActionsQueue': ('vmod.MixinPlacementQueue','radaraddon$yieldCursor'),
-    'net.spaceeye.vmod.schematic.SchematicActionsQueue$SchemPlacementItem': ('vmod.MixinPlacementChunk','radaraddon$warmChunk'),
+    'net.spaceeye.vmod.schematic.SchematicActionsQueue': ('vmod.MixinPlacementQueue','radaraddon$awaitBounds'),
+    'net.spaceeye.vmod.schematic.VModShipSchematicV2Kt': ('vmod.MixinPlacementBounds','radaraddon$readyPairs'),
+    'com.copycatsplus.copycats.utility.BlockEntityUtils': ('vmod.MixinPreviewRedraw','radaraddon$previewMaterialOnly'),
     'com.copycatsplus.copycats.foundation.copycat.CCCopycatBlockEntity': ('vmod.MixinPreviewCopycat','radaraddon$previewOnly'),
     'net.minecraft.client.renderer.GameRenderer': ('client.MixinWorldRenderWindow','radaraddon$prepare'),
     'net.minecraft.advancements.critereon.LocationPredicate': ('MixinFlightLocationBiome','radaraddon$biome'),
@@ -43,11 +45,15 @@ sp.run(['java','-Xmx512m','-cp',cp,'ProbeService',str(tmp/'woven')],cwd=tmp,chec
 for name,(_,hook) in targets.items():
     code=sp.check_output(['javap','-c','-p','-classpath',str(tmp/'woven'),name],cwd=tmp,text=True)
     assert any('invoke' in l and hook in l for l in code.splitlines()),hook
-    if hook == 'radaraddon$warmChunk':
-        place = code[code.index('java.lang.Boolean place(long, long);'):]
-        assert place.index('radaraddon$beginChunk') < place.index('Method placeChunk:') < place.index('radaraddon$keepCursor')
-        assert place.index('radaraddon$keepCursor') < place.index('radaraddon$separateCallbacks')
-        assert code.index('radaraddon$warmChunk') < code.index('ServerLevel.m_46745_')
+    if hook == 'radaraddon$awaitBounds':
+        call = code[code.index('kotlin.Unit lambda$1$lambda$0('):]
+        assert call.index('radaraddon$checkBounds') < call.index('radaraddon$awaitBounds') < call.index('Function3.invoke:')
+        assert call.index('Function3.invoke:') < call.index('Function0.invoke:')
+    if hook == 'radaraddon$readyPairs':
+        call = code[code.index('kotlin.Unit placeAt$lambda$3('):]
+        assert call.index('CollectionsKt.zip:') < call.index('radaraddon$readyPairs') < call.index('ServerShip.getShipAABB:')
+    if hook == 'radaraddon$previewMaterialOnly':
+        assert code.index('CopycatMaterialStore.setMaterial:') < code.index('radaraddon$previewMaterialOnly') < code.index('Method updateLight:')
     if hook == 'radaraddon$prepare':
         assert code.count('radaraddon$world:') >= 2
     print('PASS',hook)
