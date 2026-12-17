@@ -9,6 +9,7 @@ import net.minecraftforge.fml.common.Mod;
 public final class CampaignCommands {
     private CampaignCommands(){}
     @SubscribeEvent public static void register(RegisterCommandsEvent e){e.getDispatcher().register(Commands.literal("campaign")
+        .then(Commands.literal("air").requires(s->s.hasPermission(2)).executes(c->AirDisplay.open(c.getSource())))
         .then(Commands.literal("map").executes(c->{var p=c.getSource().getPlayerOrException();var l=c.getSource().getServer().overworld();var d=CampaignSavedData.get(l);
             if(!d.enabled||!d.initialized){c.getSource().sendFailure(Component.literal("战役未启用：OP 执行 /campaign enable"));return 0;}
             if(p.level().dimension()!=net.minecraft.world.level.Level.OVERWORLD){c.getSource().sendFailure(Component.literal("战役地图只在主世界"));return 0;}

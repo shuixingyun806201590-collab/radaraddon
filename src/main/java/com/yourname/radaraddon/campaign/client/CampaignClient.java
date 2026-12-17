@@ -51,7 +51,7 @@ public final class CampaignClient {
             ListTag contacts=new ListTag();merged.values().stream().limit(256).forEach(c->contacts.add(c.copy()));n.put("contacts",contacts);
         }
         if(n.contains("regions")&&!Objects.equals(n.get("regions"),state.get("regions")))updateDistricts(n.getList("regions",10));
-        if(!n.contains("regions"))n.put("regions",state.getList("regions",10).copy());CampaignFrontHud.onSnapshot(state,n);SiegeClient.onSnapshot(n);state=n;received=mc.level.getGameTime();if(p.open())mc.setScreen(new CampaignMapScreen());
+        if(!n.contains("regions"))n.put("regions",state.getList("regions",10).copy());CampaignFrontHud.onSnapshot(state,n);SiegeClient.onSnapshot(n);state=n;received=mc.level.getGameTime();if(p.open())mc.setScreen(n.getBoolean("openAir")?new AirScreen():new CampaignMapScreen());
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){OperationView.reset();districts.clear();red.clear();blue.clear();state=new CompoundTag();received=0;CampaignVisuals.clear();ContestHud.clear();SiegeClient.clear();}
     public static boolean available(){return !state.getList("regions",10).isEmpty();}
@@ -143,6 +143,7 @@ public final class CampaignClient {
             double[] blip={x,y-r,x+r,y,x,y+r,x-r,y};c.fill(blip,0xFF7864,(age<=60?.45f:.12f)*a);c.stroke(blip,true,1,0xFF7864,a);
         }
         c.end();
+        AirOverlay.paint(g,v->(int)(w*.5+(v/div-camX)*scale),v->(int)(h*.5+(v/div-camZ)*scale));
         for(double[] f:fallout)g.drawCenteredString(mc.font,"核污染",(int)f[0],(int)f[1]+7,0xff9aa39a);
         for(double[] q:queued)g.drawCenteredString(mc.font,"排队 #"+(int)q[2],(int)q[0],(int)q[1]+9,0xff8a8f96);
         for(double[] v:invulnerable){long left=(long)v[2]-(clockNow(mc)-state.getLong("clock"));g.drawCenteredString(mc.font,"无敌 "+CampaignFrontHud.time(Math.max(0,left)),(int)v[0],(int)v[1]+11,0xff6fe3ff);}

@@ -241,6 +241,7 @@ public final class CampaignBodies {
     }
     /** Where a live aircraft flies while the campaign holds its stick (same intent as the virtual mover; no stale lastKnown orbit). */
     static Vec3 liveGoal(CampaignSavedData d,CampaignUnit u){
+        if(u.air!=null)return AirRoute.goal(u);
         if(u.task.equals("RETURN"))return u.home;
         if(u.task.equals("RAID"))return u.lastKnown.add(0,u.kind==CampaignKind.BOMBER?160:220,0);
         if(u.task.equals("RETAKE")||u.task.equals("SUPPLY"))return u.lastKnown.add(0,40,0);
@@ -293,7 +294,7 @@ public final class CampaignBodies {
             // Fighters and bombers only become real once committed (engaging/reinforcing/raiding): a patrol passing a player stays virtual (caps, user 10-19).
             // Aircraft never pop up inside SPAWN_MIN_AIR of a player (in-face spawns); the virtual mover holds them out on the standoff ring meanwhile.
             double gap=CampaignRuntime.near(l,u.pos);
-            if(d.clock>=u.spawnRetryAt&&gap<=CampaignShell.spawnRange(d,u.kind)&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR||repooled(d,u))&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)||u.task.equals("SUPPLY")))candidates.add(u); // the stronghold transport is not "committed" but must become real (10-23: it waited on the 0.9 km ring for good)
+            if((!AirRoute.taxi(u)||d.clock>=u.air.departure)&&d.clock>=u.spawnRetryAt&&gap<=CampaignShell.spawnRange(d,u.kind)&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR||AirRoute.nearRunway(d,u,gap)||repooled(d,u))&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)||u.task.equals("SUPPLY")))candidates.add(u); // the stronghold transport is not "committed" but must become real (10-23: it waited on the 0.9 km ring for good)
         }
         // At most fighter_cap real fighters+helicopters / bomber_cap real bombers at once: a committed one replaces a live one that has left the fight
         // (patrol/return), else waits virtual on the standoff ring.
@@ -350,6 +351,7 @@ public final class CampaignBodies {
             // A stronghold formation comes in together: the rest of it may spawn this same tick (it used to be one hull per spawn_gap, the lead
             // real and its wingmen still virtual when it reached the site; 10-24 "one plane in the sky").
             spawnNs=0;boolean made=materialize(l,d,u);
+            if(u.air!=null&&spawnNs>0)u.air.spawnMs=spawnNs/1e6;
             if(spawnNs>0){int hold=PACE.spawned(d.clock,u.blueprint,spawnNs);if(hold>0){CampaignBudget.spike(hold);
                 com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign spawn of {} {} took {} ms in TAOV: other heavy campaign work waits {} ticks, the next spawn {} ticks",u.contact,u.blueprint,spawnNs/1_000_000L,hold,PACE.coolUntil()-d.clock);}}
             if(made||!u.representation.equals("VIRTUAL")){u.spawnFails=0;u.spawnHoldUntil=-1;d.nextSpawn=d.clock+d.config.ticks("spawn_gap");
@@ -517,7 +519,7 @@ public final class CampaignBodies {
         if(u.fuel<=60||!u.armed()&&!u.task.equals("EGRESS"))u.task="RETURN"; // an emptied stronghold bomber flies its egress leg (CampaignFront.egress)
         // A live unit looks for players itself (same rule as the virtual mover, CampaignRuntime.acquire).
         if(d.clock%20==Math.floorMod(u.contact,20)){CampaignRuntime.acquire(l,d,u);
-            if(u.hostile!=null&&!u.task.equals("RAID")&&(l.getServer().getPlayerList().getPlayer(u.hostile)==null||d.clock-u.lastSeen>d.config.ticks("lost_contact")))CampaignRuntime.lostContact(u);}
+            if(u.air==null&&u.hostile!=null&&!u.task.equals("RAID")&&(l.getServer().getPlayerList().getPlayer(u.hostile)==null||d.clock-u.lastSeen>d.config.ticks("lost_contact")))CampaignRuntime.lostContact(u);}
         if(u.hostile==null&&u.task.equals("PATROL")){Vec3 wp=CampaignPatrol.point(d,u);if(wp!=null&&CampaignPatrol.arrived(u.pos,wp)){u.leg++;d.setDirty();}}
         // Hulls without a radaraddon ghost pilot (e.g. the il-28 without racks/radar) were never steered by the campaign: steer them here,
         // and hand them back to TAOV's own attack AI when the campaign releases the stick.
@@ -528,6 +530,10 @@ public final class CampaignBodies {
         if(d.clock%5==0)com.yourname.radaraddon.ai.AiFarKeep.pulse(l,u.shipId,p.x,p.y,p.z);
         CampaignRaids.overTarget(l,d,u);
         if(u.ace)CampaignAce.tick(l,d,u,ship);
+        if(u.air!=null&&u.air.fighter()&&u.vel.lengthSqr()>150*150){
+            Vec3 capped=u.vel.normalize().scale(150);
+            VsPhysics.applyDeltaV(ship,capped.subtract(u.vel));u.vel=capped;
+        }
         CampaignFront.egressArrived(l,d,u);
     }
     /**
@@ -626,7 +632,7 @@ public final class CampaignBodies {
         // Retain strategic damage as the campaign kill threshold, even for a fresh template hull.
         CampaignShipState.apply(l,ship,u);
         // Out in the shell band (shell_near..shell_far): static, flown by the campaign (CampaignShell).
-        if(CampaignShell.wants(l,d,u))CampaignShell.enter(l,d,u,ship);
+        if(AirRoute.taxi(u)||CampaignShell.wants(l,d,u))CampaignShell.enter(l,d,u,ship);
         d.setDirty();return true;
     }
     private static boolean virtualize(ServerLevel l,CampaignSavedData d,CampaignUnit u){

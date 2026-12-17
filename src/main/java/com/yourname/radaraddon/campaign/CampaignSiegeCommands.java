@@ -19,6 +19,7 @@ public final class CampaignSiegeCommands {
     static LiteralArgumentBuilder<CommandSourceStack> node() {
         return Commands.literal("siege").requires(s -> s.hasPermission(2))
             .then(Commands.literal("test").executes(c -> say(c.getSource(), CampaignCitySiege.test(c.getSource().getServer().overworld(), c.getSource().getPlayerOrException()))))
+            .then(Commands.literal("fronts").executes(c -> say(c.getSource(), CampaignFronts.status(c.getSource().getServer().overworld()))))
             .then(Commands.literal("status").executes(c -> say(c.getSource(), CampaignCitySiege.status(c.getSource().getServer().overworld()))))
             .then(Commands.literal("take").then(Commands.argument("sector", StringArgumentType.word())
                 .executes(c -> {

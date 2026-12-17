@@ -12,7 +12,10 @@ final class AirCorps {
         return key!=null && (JETS.contains(key) || HELIS.contains(key) || AA.equals(key));
     }
     static boolean canLift(boolean enabled,boolean pending,int room,int squad,long elapsed){
-        return enabled && !pending && room>=squad && elapsed>=45*20L;
+        return canLift(enabled,pending,room,squad,elapsed,45*20L);
+    }
+    static boolean canLift(boolean enabled,boolean pending,int room,int squad,long elapsed,long interval){
+        return enabled && !pending && room>=squad && elapsed>=interval;
     }
     private AirCorps(){}
 }

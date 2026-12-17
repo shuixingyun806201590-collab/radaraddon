@@ -1,0 +1,82 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.init.ModSounds;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.nbt.*;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.*;
+import net.minecraft.sounds.SoundSource;
+import java.util.*;
+
+final class AirDisplay {
+    private static final String[] STATE={"正常","受损","瘫痪","已占领"};
+    private static final String[] ROLE={"","拦截","空袭","SEAD","护航"};
+    static int open(CommandSourceStack source)throws com.mojang.brigadier.exceptions.CommandSyntaxException{
+        var p=source.getPlayerOrException();var l=source.getServer().overworld();var d=CampaignSavedData.get(l);
+        if(!d.enabled||p.serverLevel()!=l){source.sendFailure(Component.literal("请在已启用战役的主世界查看。"));return 0;}
+        d.air.observing.put(p.getUUID(),d.clock+3600);
+        d.air.opening=p.getUUID();
+        try{CampaignIntel.send(l,d,p,true);}finally{d.air.opening=null;}
+        return 1;
+    }
+    static void alert(ServerLevel l,CampaignSavedData d){
+        d.air.observing.values().removeIf(end->end<d.clock);
+        for(var p:l.players()){
+            var u=warning(l,d,p);
+            Long old=d.air.alarm.get(p.getUUID());
+            if(u==null){
+                if(old!=null){
+                    d.air.alarm.remove(p.getUUID());
+                    p.displayClientMessage(Component.literal("§a空袭警报解除"),true);
+                }
+            }else if(old==null||old!=u.air.flight){
+                d.air.alarm.put(p.getUUID(),u.air.flight);
+                p.playNotifySound(ModSounds.NUKE_SIREN_START.get(),SoundSource.HOSTILE,1,1);
+            }
+        }
+        d.air.alarm.keySet().removeIf(id->l.getPlayerByUUID(id)==null);
+    }
+    private static CampaignUnit warning(ServerLevel l,CampaignSavedData d,ServerPlayer p){
+        for(var u:d.units.values())if(raid(u)&&CampaignFront.flat(u.air.area,CampaignIntel.playerPos(p))<2400)return u;
+        return null;
+    }
+    private static boolean raid(CampaignUnit u){
+        return u.air!=null&&u.air.role==AirMission.BOMBS&&u.alive()&&u.task.equals("RAID");
+    }
+    private static void row(ListTag rows,String line){rows.add(StringTag.valueOf(line));}
+    static void snapshot(ServerLevel l,CampaignSavedData d,ServerPlayer p,CompoundTag data,boolean open){
+        boolean admin=d.air.observing.containsKey(p.getUUID())&&p.hasPermissions(2);
+        var rows=new ListTag();
+        if(admin){
+            data.putBoolean("openAir",open&&p.getUUID().equals(d.air.opening));
+            row(rows,"调度  "+d.air.why+"   "+d.spawnWhy+d.air.cooldowns(d.clock));
+            row(rows,"实体  "+CampaignShell.physics(d)+" / "+(int)d.config.get("live_limit")+"   远程外壳  "+CampaignShell.shells(d));
+            for(var b:d.air.bases.values()){
+                row(rows,"机场 "+b.slot+"  "+STATE[b.state]+"   跑道 "+b.length+" m   缺口 "+Long.bitCount(b.missing)+"/60   下次起飞 "+Math.max(0,(b.nextLaunch-d.clock+19)/20)+" s");
+                row(rows,"库存   普通 "+b.stock[0]+"/8    王牌 "+b.stock[1]+"/2    轰炸机 "+b.stock[2]+"/6");
+            }
+        }
+        ListTag raids=null;int count=0;
+        for(var u:d.units.values()){
+            if(u.air==null||!u.alive())continue;
+            var m=u.air;
+            if(admin){
+                String phase=m.taxi()?(d.clock<m.departure?"待飞":"起飞"):switch(u.task){
+                    case "RETURN"->"返航";case "EGRESS"->"脱离";case "ENGAGE"->"接敌";case "RAID"->"进场";default->"搜索";};
+                row(rows,ROLE[m.role]+" #"+(m.flight&65535)+"   "+u.blueprint.replace("default:","")+"   "+phase+"   "+
+                        (u.shell?"外壳":u.live()?"实体":"虚拟")+"   "+Math.round(u.vel.length())+" m/s   生成 "+Math.round(m.spawnMs*10)/10.0+" ms");
+                if(!u.diagnostic.isBlank())row(rows,"  "+u.diagnostic);
+            }
+            if(!raid(u))continue;
+            if(raids==null)raids=new ListTag();
+            CompoundTag t=new CompoundTag();t.putLong("id",m.flight);
+            t.putString("town",CampaignCitySiege.townName(CampaignCityData.get(l),m.town));
+            CampaignUnit.vector(t,"p",u.pos);CampaignUnit.vector(t,"v",u.vel);raids.add(t);
+            if(d.air.alarm.getOrDefault(p.getUUID(),-1L)==m.flight){data.putString("airAlarm",t.getString("town"));count++;}
+        }
+        if(raids!=null)data.put("airRaids",raids);
+        if(count!=0)data.putInt("airCount",count);
+        if(admin)data.put("airStatus",rows);
+    }
+    private AirDisplay(){}
+}

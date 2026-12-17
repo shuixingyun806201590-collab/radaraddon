@@ -667,10 +667,10 @@ public final class SiegeInfantry {
     private static final Map<Integer, SiegeStrength> REINFORCEMENTS = new HashMap<>();
 
     /** A larger front earns a new wave. Do not queue duplicates when an earlier squad has nowhere to spawn. */
-    static void reinforce(int town, SiegeSectors sec, int target, long clock) {
+    static void reinforce(int town, SiegeSectors sec, int target, long clock, long interval) {
         int limit = CampaignCitySiege.infantryLimit(town);
         SiegeStrength wave = REINFORCEMENTS.computeIfAbsent(town,k -> new SiegeStrength());
-        int due = wave.due(clock,alive(town),limit);
+        int due = wave.due(clock,alive(town),limit,interval);
         if (due == 0 || sec.zones.isEmpty() || WAITING.containsKey(town)) return;
         for (CampaignSiegeInfantryOrder order : CampaignCitySiege.infantryOrders) if (order.town == town) return;
         if (target < 0 || target >= sec.zones.size()) target = 0;

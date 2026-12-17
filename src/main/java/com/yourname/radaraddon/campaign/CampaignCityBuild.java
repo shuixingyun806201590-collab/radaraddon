@@ -98,6 +98,8 @@ final class CampaignCityBuild {
                 double distance = Math.hypot(pos.x-cd.x[k],pos.z-cd.z[k]);
                 double rank = CityDispatch.rank(distance,cd.radius[k],CityParams.capitalRadius(cd.radius[k]),
                         FORCED[k],cd.captureAt[k]>0,NEAR);
+                if (CityParams.capitalRadius(cd.radius[k]) && (distance <= cd.radius[k]+NEAR ||
+                        FORCED[k] || cd.captureAt[k]>0)) rank -= 1e9;
                 if (rank < score) { score = rank; best = k; }
             }
         }
@@ -303,6 +305,7 @@ final class CampaignCityBuild {
                 cd.planner[zone] = CityPlanner.VERSION;              // the version it is built with (a restart re-plans with it only)
                 cd.shapeCursor[zone] = cd.shapeTotal[zone] = 0;
                 cd.doneChunks[zone].clear();
+                if (w.plan.airport != null) d.air.record(d, AirBase.from(zone, cd.seed[zone], w.plan.airport));
                 cd.state[zone] = CampaignCityData.BUILDING;
                 cd.setDirty();
                 AmmoChunkLeases.release(l, OWNERS[zone]);
