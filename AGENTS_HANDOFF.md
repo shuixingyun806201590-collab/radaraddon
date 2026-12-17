@@ -11,7 +11,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- 海猴 coord15 / integrate-coordination-20261215 [双军团](docs/ai/tasks/2026-12-17-dual-corps.md)，基于已装 29296296d528。军团搭配、兵力和支援、计划板。守城刷车 GroundTanks/Spawner/Build、SiegeHouses 与街面校验。
+- 海猴 coord15 / integrate-coordination-20261215 [双军团](docs/ai/tasks/2026-12-17-dual-corps.md)，功能 2675114afe71，保留现装 a5a64bbe55cc。campaign 25，守城刷车与联合编成，实机待验。
 - 海猴 coord15 / integrate-coordination-20261215 [空降军团](docs/ai/tasks/2026-12-17-air-corps.md)，1a3de61c2a68，含已装 fe0cf050e13b，campaign 24，已登记未外推未通知。退出后自动核验与构建，结果见任务卡。
 - Codex / 海猴 [地形和城市施工](docs/ai/tasks/2026-12-17-city62.md) city54 树，perf-city62-20261217@653e3b5aa410 已推送登记并提醒。integrate-city62-haihou-20261217@9a9023dbc54d 本地合线，保留 a764f90b01a0、车组 dac9656a4e2b 及飞行 1ce704246092。海猴 81F30FB5 已装，crew 24，未含待审前线 B，实机待验。
 - Codex / 海猴 [车组操控](docs/ai/tasks/2026-12-17-crew-controls.md) integrate-crew-controls-20261217@5aa1403d534c，crew 24，08CFA436 已本地登记，未推未通知。续做 crew/client、SchematicGui3dRenderer 分结构预览，联机待验。

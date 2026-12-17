@@ -420,7 +420,7 @@ public final class CampaignCitySiege {
 
     private static void requestVehicle(ServerLevel l,CampaignSavedData d,int slot,SiegeCity city,SiegeSectors sec){
         boolean guards=mechanized(l,slot);
-        if(!guards && OperationBoard.get(l).motorWait(d.clock)>0 || CampaignSiegeTanks.BOARD.liveTanks(slot)>=(guards?SiegeDirector.TANK_CAP:2)
+        if((!guards && OperationBoard.get(l).motorWait(d.clock)>0) || CampaignSiegeTanks.BOARD.liveTanks(slot)>=(guards?SiegeDirector.TANK_CAP:2)
                 ||tankOrders.stream().anyMatch(o->o.town==slot)
                 ||CampaignSiegeTanks.BOARD.pending().stream().anyMatch(o->o.zone==slot))return;
         int sector=city.squareSector();
@@ -439,8 +439,9 @@ public final class CampaignCitySiege {
         boolean mechanized=mechanized(l,slot);
         if (infantry != null && infantry.available(l, slot)) {
             int[][] groups=city.garrisonSquads();
-            if(!jointGarrison(l,slot,sec,java.util.Arrays.asList(groups),d.clock))
-            for (int[] sq : groups) {
+            if(jointGarrison(l,slot,sec,java.util.Arrays.asList(groups),d.clock)){
+                for(var order:infantryOrders)if(order.town==slot)soldiers+=order.count;
+            }else for (int[] sq : groups) {
                 SiegeZone t = sec.zones.get(sq[0]);
                 infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot,0,sq[1],sq[0],t.x+.5,t.z+.5,d.clock));
                 soldiers+=sq[1];

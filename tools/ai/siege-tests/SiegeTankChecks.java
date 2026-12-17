@@ -547,6 +547,7 @@ public final class SiegeTankChecks {
                 if (anyOld) old++;
                 if (any && z.kind == SiegeZone.SQUARE) square = true;
             }
+            for(int m=0;m<pads.length;m++)check(validPads[m]>0,"street: "+names.get(ti)+" has a candidate for hull "+m);
             System.out.println("Road candidates "+names.get(ti)+" N90M/IFV8/Z90M "+java.util.Arrays.toString(validPads));
             seedsFit += fit;
             seedsOld += old;
