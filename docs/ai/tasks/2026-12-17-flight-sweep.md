@@ -14,4 +14,6 @@ guard-50，客户端 5Ff1JrMAD3，服务端 pNV21WytuV，实装基线 641cd7dfe1
 
 ## 离线证据
 
+功能 1bc52539d78a 已推、登记并通知。整合 fe0cf050e13b 已覆盖海猴，SHA256 36E86DB1122C64C07176A9E5032668592413CD67D9602CD0F81183662E395B25，旧包同目录后缀 .641cd7dfe1e5.previous。候选清单 58、安装后 57，均无漏项。reobfJar、sealCores、成品 CRC、22 项织入、1618 方法字节码基本检查、实装 DH 反射检查通过。成品优先类路径重跑覆盖比对通过。workspace check 有既存文档超限及旧链接失效。未启动客户端，用户指定本轮收尾。
+
 本机 D:/CodexBuilds/combat-terrain-1212/research-flight-1797469900362。FlightOwnershipCheck 独立矩形比对 9830400 次，旧新清理循环回放 12000 步结果一致，扫描 2650 次。八层合成覆盖重复扫 64×64 时约 30.7 到 2.1 ns/查询，扫 256×256 时约 30.6 到 29.1 ns。field_probe 42 项，mesh_probe 66 个顶点文件逐字节相同。四架各 20000 三角预算的 Java 网格中位数 1.7092 到 1.4365 ms。均不能外推实飞 FPS。
