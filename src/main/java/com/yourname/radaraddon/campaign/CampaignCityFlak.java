@@ -138,27 +138,47 @@ public final class CampaignCityFlak {
             boolean heavy = g.kind() == CityGun.HEAVY;
             Vec3 m = muzzle(g);
             int[] c = WINDOW.computeIfAbsent(g.town(), k -> new int[CityFlakVerdict.N]);
-            // user 11-06: lead and drop solved as CBC flies the round (drag too); the barrel's aim 35..90 degrees up; the path clear
-            double[] sol = CampaignCityFlakShot.solve(m, aim.pos(), aim.velTick(), heavy);
-            if (sol == null) { c[CityFlakVerdict.NO_AIR]++; continue; }
-            // STRIKE-2: a bombing contract's town fires for the atmosphere - the meeting point thrown 18-45 blocks off (a few true)
-            // user 11-10: below 400 blocks above the town (300 at night) the guns shoot true again
-            if (MOOD.contains(g.town()) && CampaignStrikeFlak.scatterAt(aim.pos().y - townLevel(l, g.town()), l.isNight()))
-                sol = CampaignStrikeFlak.scatter(sol, RNG.nextDouble(), RNG.nextDouble(), RNG.nextDouble(), RNG.nextDouble());
-            if (!CityFlakAim.elevOk(sol[0], sol[1], sol[2])) { c[CityFlakVerdict.ANGLE]++; continue; }
-            Vec3 at = m.add(sol[0], sol[1], sol[2]);
-            if (CampaignGepardGun.friendlyInLine(l, m, at, aim.shipId())) { c[CityFlakVerdict.FRIENDLY]++; continue; }
-            int path = pathClear(l, m, sol, heavy);
-            if (path != 0) { c[path]++; GUN.get(key(g.town(), g.id()))[1] = HOLD; continue; }   // not another path test for a second
-            Vec3 from = m.add(at.subtract(m).normalize().scale(CityFlakAim.OUT));   // made out of the muzzle block, not in it
-            long source = -(900000L + g.town());
-            boolean shot = heavy ? CampaignCityFlakShot.heavy(l, from, at, sol[3], HEAVY_RANGE, source) : CampaignCityFlakShot.light(l, from, at, LIGHT_RANGE, source);
-            if (!shot) { c[CityFlakVerdict.FAILED]++; continue; }
-            c[CityFlakVerdict.SHOT]++;
-            CampaignGepardGun.effects(l, m, at.subtract(m).normalize());
-            FLYING.addLast(now + (heavy ? HEAVY_LIFE : LIGHT_LIFE));
-            GUN.get(key(g.town(), g.id()))[1] = heavy ? HEAVY_GAP : LIGHT_GAP;
+            int result = dispatch(l, m, aim, heavy, g.town(), -(900000L + g.town()), now);
+            if (result == CityFlakVerdict.SHOT) {
+                c[CityFlakVerdict.SHOT]++;
+                GUN.get(key(g.town(), g.id()))[1] = heavy ? HEAVY_GAP : LIGHT_GAP;
+            } else if (result == CityFlakVerdict.FAILED) {
+                c[CityFlakVerdict.FAILED]++;
+            } else {
+                c[result]++;
+                if (result == CityFlakVerdict.PATH || result == CityFlakVerdict.PATH_IDLE)
+                    GUN.get(key(g.town(), g.id()))[1] = HOLD;
+            }
         }
+    }
+
+    /** Shared with outlying posts. A negative slot has no contract or town wear state. */
+    static int dispatch(ServerLevel l, Vec3 m, CiwsVsTargeting.Aim aim, boolean heavy, int slot, long source, long now) {
+        double[] sol = CampaignCityFlakShot.solve(m, aim.pos(), aim.velTick(), heavy);
+        if (sol == null) return CityFlakVerdict.NO_AIR;
+        if (slot >= 0 && MOOD.contains(slot) && CampaignStrikeFlak.scatterAt(aim.pos().y - townLevel(l, slot), l.isNight()))
+            sol = CampaignStrikeFlak.scatter(sol, RNG.nextDouble(), RNG.nextDouble(), RNG.nextDouble(), RNG.nextDouble());
+        if (!CityFlakAim.elevOk(sol[0], sol[1], sol[2])) { return CityFlakVerdict.ANGLE; }
+        Vec3 at = m.add(sol[0], sol[1], sol[2]);
+        if (CampaignGepardGun.friendlyInLine(l, m, at, aim.shipId())) return CityFlakVerdict.FRIENDLY;
+        int path = pathClear(l, m, sol, heavy);
+        if (path != 0) { return path; }
+        Vec3 from = m.add(at.subtract(m).normalize().scale(CityFlakAim.OUT));
+        boolean shot = heavy ? CampaignCityFlakShot.heavy(l, from, at, sol[3], HEAVY_RANGE, source)
+                : CampaignCityFlakShot.light(l, from, at, LIGHT_RANGE, source);
+        if (!shot) return CityFlakVerdict.FAILED;
+        CampaignGepardGun.effects(l, m, at.subtract(m).normalize());
+        account(now, heavy);
+        return CityFlakVerdict.SHOT;
+    }
+
+    static boolean available(long now) {
+        while (!FLYING.isEmpty() && FLYING.peekFirst() <= now) FLYING.pollFirst();
+        return FLYING.size() < IN_FLIGHT;
+    }
+
+    static void account(long now, boolean heavy) {
+        FLYING.addLast(now + (heavy ? HEAVY_LIFE : LIGHT_LIFE));
     }
 
     /** Once a second: which towns fire, and their guns; a town with a player near says why, at most every five minutes. */
@@ -229,16 +249,22 @@ public final class CampaignCityFlak {
      * above its ground; keeps the current one when still good. Counts in c why there was none.
      */
     private static CiwsVsTargeting.Aim target(ServerLevel l, Vec3 m, long keep, double range, int[] c) {
+        return target(l, m, keep, range, c, id -> true);
+    }
+
+    static CiwsVsTargeting.Aim target(ServerLevel l, Vec3 m, long keep, double range, int[] c,
+                                      java.util.function.LongPredicate allowed) {
         int[] why = {CityFlakVerdict.NO_AIR};   // the first reason an aircraft in reach was passed over
         // user 11-06: under 35 degrees up is no target (the rounds came down on the players' tanks and cars): the next one, or none
         CiwsVsTargeting.Aim a = CampaignCiws.pickAir(l, m, keep, range, x -> {
+            if (!allowed.test(x.shipId())) return false;
             Vec3 d = x.pos().subtract(m);
             int no = !CityFlakAim.elevOk(d.x, d.y, d.z) ? CityFlakVerdict.ANGLE : !aloft(l, x.pos()) ? CityFlakVerdict.LOW
                     : !inSight(l, m, x.pos()) ? CityFlakVerdict.BLOCKED : -1;
             if (no >= 0 && why[0] == CityFlakVerdict.NO_AIR) why[0] = no;
             return no < 0;
         });
-        if (a == null) c[why[0]]++;
+        if (a == null && c != null) c[why[0]]++;
         return a;
     }
 

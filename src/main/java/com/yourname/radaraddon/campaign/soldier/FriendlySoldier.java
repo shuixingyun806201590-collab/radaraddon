@@ -201,7 +201,7 @@ public final class FriendlySoldier extends SoldierMob {
 
     @Override
     public SoldierGroup group() {
-        return FriendGroup.INSTANCE;
+        return front!=null?front:FriendGroup.INSTANCE;
     }
 
     @Override
@@ -273,7 +273,9 @@ public final class FriendlySoldier extends SoldierMob {
 
     @Override
     public void tick() {
+        if(front!=null && !front.valid(level().getGameTime())){discard();return;}
         super.tick();
+        if(front!=null)return;
         // nobody's soldier (a /summon, a save without FsOwner): gone before it does anything
         if (!level().isClientSide && owner == null) discard();
     }
@@ -281,12 +283,14 @@ public final class FriendlySoldier extends SoldierMob {
     @Override
     public void onAddedToWorld() {
         super.onAddedToWorld();
+        if(front!=null)return;
         if (level() instanceof ServerLevel l && VS2ReflectionHelper.isLiveMinecraftLevel(l)) FriendGroup.join(this);
     }
 
     @Override
     public void onRemovedFromWorld() {
         super.onRemovedFromWorld();
+        if(front!=null)return;
         if (!level().isClientSide) FriendGroup.leave(this);
     }
 
@@ -294,6 +298,7 @@ public final class FriendlySoldier extends SoldierMob {
     public void die(DamageSource source) {
         SoldierFire.flush(this);   // SOLDIER-4B3: its pending burst lands first
         super.die(source);
+        if(front!=null){front.down(this,source);return;}
         if (level() instanceof ServerLevel l) FriendGroup.down(this, source == null ? null : source.getEntity(), l.getGameTime());
     }
 

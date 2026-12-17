@@ -100,25 +100,25 @@ with TemporaryDirectory() as temp:
     stub(campaign, "Check", """
         public static void main(String[] args){
             ServerLevel l=new ServerLevel();CampaignSavedData d=new CampaignSavedData();SiegeZone zone=new SiegeZone();
-            CityAirlift.request(l,d,8,1,zone,4);assert AirdropOps.f==null;
-            CityAirlift.request(l,d,8,1,zone,5);
+            CityAirlift.request(l,d,8,1,zone,4,900);assert AirdropOps.f==null;
+            CityAirlift.request(l,d,8,1,zone,5,900);
             var flight=AirdropOps.f;
             var actors=AirdropOps.living(l,flight);
             actors.get(1).discard();
             actors.get(2).landed=true;actors.get(2).aboard=true;
             CityAirlift.tick(l,true);assert SiegeInfantry.seats.isEmpty();
-            d.clock=1200;CityAirlift.request(l,d,8,1,zone,5);assert AirdropOps.launches==1;
+            d.clock=1200;CityAirlift.request(l,d,8,1,zone,5,900);assert AirdropOps.launches==1;
             actors.get(4).landed=true;
             CityAirlift.tick(l,true);
             CityAirlift.tick(l,true);assert SiegeInfantry.seats.equals(List.of(4));
             flight.phase=AirdropSortie.DONE;
             for(var p:actors){p.landed=true;p.aboard=false;}
             CityAirlift.tick(l,true);assert SiegeInfantry.seats.equals(List.of(4,0,2,3));
-            CityAirlift.request(l,d,8,1,zone,5);assert AirdropOps.launches==2;
+            CityAirlift.request(l,d,8,1,zone,5,900);assert AirdropOps.launches==2;
             CampaignCitySiege.active=false;
             CityAirlift.tick(l,true);assert AirdropOps.living(l,AirdropOps.f).isEmpty();
             CampaignCitySiege.active=true;d.clock=2400;
-            CityAirlift.request(l,d,8,1,zone,5);
+            CityAirlift.request(l,d,8,1,zone,5,900);
             l.now=7300;CityAirlift.tick(l,true);assert AirdropOps.living(l,AirdropOps.f).isEmpty();
             assert SiegeInfantry.seats.size()==4;
             System.out.println("PASS drop capacity, single flight, death, passenger, partial landings, departure, cancellation, timeout");

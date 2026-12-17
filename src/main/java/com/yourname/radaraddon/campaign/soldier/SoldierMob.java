@@ -21,6 +21,8 @@ import net.minecraft.world.level.pathfinder.BlockPathTypes;
  * the campaign's soldier stays in SiegeSoldier. Top-level class (project rule).
  */
 public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
+    FrontPlatoon front;
+    FrontMarch frontMarch;
     public final SoldierMotion motion=new SoldierMotion();
     static final EntityDataAccessor<Byte> DATA_KIND = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BYTE);
     static final EntityDataAccessor<Byte> DATA_POSE = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BYTE);

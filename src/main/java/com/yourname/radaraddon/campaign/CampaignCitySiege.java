@@ -678,7 +678,7 @@ public final class CampaignCitySiege {
         CityAirlift.end(l,slot);
         OperationBoard.get(l).end(slot);
         SHAPES_SENT.remove(slot);
-        if (won) sd.taken.add(slot);
+        if (won && sd.taken.add(slot)) sd.fronts.capture(slot);
         sd.siege.remove(slot);
         sd.setDirty();
         HOUSES.remove(slot);
@@ -958,6 +958,8 @@ public final class CampaignCitySiege {
                 .append(city.paused() ? "（暂停）" : "").append("，已占 ").append(city.held()).append("/").append(city.sectors)
                 .append("，持续收益 ").append(city.income.holdPaid).append("/").append(city.income.holdCap())
                 .append("，导演阶段 ").append(city.director.phase).append(" 难度 ").append(String.format("%.2f", city.director.m));
+        b.append("\n战线补员间隔 我/敌 ").append(CampaignSiegeData.frontInterval(l,slot,true,6000)/20)
+            .append("/").append(CampaignSiegeData.frontInterval(l,slot,false,CampaignFronts.enemyBase(l,slot))/20).append(" 秒");
         if (infantry != null) b.append("\n敌军步兵 ").append(infantry.alive(l,slot))
                 .append(" · 补员上限 ").append(limit(l,slot));
         String[] holder = {"敌", "中", "我"};
@@ -1049,14 +1051,15 @@ public final class CampaignCitySiege {
             int sector=in.frontTarget;
             if(!inTown.isEmpty()){
                 if(!in.mechanized || city.clock>=45 && ((int)city.clock)%45<5)requestVehicle(l,d,slot,city,sec);
-                if(in.infantry && city.clock>=45 && sector>=0 && sector<sec.zones.size()){
+                long interval=CampaignSiegeData.frontInterval(l,slot,false,900);
+                if(in.infantry && city.clock*20>=interval && sector>=0 && sector<sec.zones.size()){
                     for(CityCorps corps:List.of(pair.first,pair.second)){
                         SquadTemplate t=corps.template();
                         int free=room(l,slot,corps);
                         if(free<t.roster(0).length || SiegeInfantry.pendingGarrison(slot,t.order)
                                 || infantryOrders.stream().anyMatch(q->q.town==slot && q.kind==t.order))continue;
-                        if(corps==CityCorps.AIR_ASSAULT)CityAirlift.request(l,d,slot,sector,sec.zones.get(sector),free);
-                        else if(((int)city.clock)%45<5)squad(slot,sec,sector,corps,d.clock);
+                        if(corps==CityCorps.AIR_ASSAULT)CityAirlift.request(l,d,slot,sector,sec.zones.get(sector),free,interval);
+                        else if(com.yourname.radaraddon.campaign.soldier.SiegeStrength.window((long)city.clock,interval))squad(slot,sec,sector,corps,d.clock);
                     }
                 }
             }
@@ -1283,7 +1286,7 @@ public final class CampaignCitySiege {
         return new Vec3(cd.x[slot] + .5, cd.ey[slot], cd.z[slot] + .5);
     }
 
-    private static String townName(CampaignCityData cd, int slot) {
+    static String townName(CampaignCityData cd, int slot) {
         return capital(cd, slot) ? "首都" : "城镇 " + (slot / CampaignCityData.ZONES + 1) + " [" + cd.x[slot] + ", " + cd.z[slot] + "]";
     }
 

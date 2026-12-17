@@ -37,6 +37,7 @@ public final class CampaignProtection {
         if(ex==null||!active(l))return;
         CampaignSavedData d=CampaignSavedData.get(l);Set<CampaignUnit> direct=new HashSet<>();
         if(blocks!=null)blocks.removeIf(p->{if(CampaignFront.palletAt(l,p))return true;CampaignUnit u=CampaignBases.at(l,p);if(u==null)return false;direct.add(u);return true;}); // the dropped supply pallet cannot be destroyed
+        if(blocks!=null&&!blocks.isEmpty())CampaignSiegeData.get(l).fronts.sites.blast(blocks);
         if(blocks!=null)for(net.minecraft.core.BlockPos p:blocks)CampaignScars.noteBreak(l,p,l.getBlockState(p)); // craters at a node are put back later (CampaignScars)
         CampaignRoadCraters.explosion(l,ex.getPosition(),blocks); // RD-3 round 9: craters in a road get a road crew, then a repair
         CampaignCityRepair.explosion(l,blocks); // CITY-33: a town's broken blocks recorded; mended 24/48 h after everyone leaves

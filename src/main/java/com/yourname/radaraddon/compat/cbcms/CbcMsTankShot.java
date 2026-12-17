@@ -43,6 +43,10 @@ public final class CbcMsTankShot {
      * flying to the target: the JSON default (40 ticks) dies short of the T-72's reach.
      */
     public static boolean fire(ServerLevel level, Vec3 muzzle, Vec3 dir, CbcMsDualProps p, int lifetime) {
+        return fire(level, muzzle, dir, p, lifetime, 0);
+    }
+
+    public static boolean fire(ServerLevel level, Vec3 muzzle, Vec3 dir, CbcMsDualProps p, int lifetime, long source) {
         DualCannonProjectileBlock<?> pb = block();
         if (pb == null || dir.lengthSqr() < 1e-9) return false;
         try {
@@ -55,6 +59,7 @@ public final class CbcMsTankShot {
             proj.zo = muzzle.z;
             proj.shoot(dir.x, dir.y, dir.z, (float) p.vel(), 0f);
             proj.setLifetime(Math.max(proj.getLifetime(), lifetime));
+            if (source != 0) proj.getPersistentData().putLong("CampaignSource", source);
             return level.addFreshEntity(proj);
         } catch (Throwable t) {
             return false;

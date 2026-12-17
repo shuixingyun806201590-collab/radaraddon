@@ -1,0 +1,134 @@
+package com.yourname.radaraddon.campaign.soldier;
+
+import com.yourname.radaraddon.campaign.front.*;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.phys.Vec3;
+
+/** Transient trench squad register. Never counted in city sectors, owner squads or player command limits. */
+public final class FrontPlatoon implements SoldierGroup {
+    private static final Set<SoldierMob> FIELD=Collections.newSetFromMap(new WeakHashMap<>());
+    private final List<SoldierMob> live=new ArrayList<>();
+    private final SoldierMob[] posts=new SoldierMob[FrontSector.SLOTS];
+    private final SoldierSquad[] squads=new SoldierSquad[FrontSector.SLOTS/5];
+    private final UUID group=UUID.randomUUID();
+    private final boolean friendly;
+    private final FrontPressure pressure;
+    public final FrontRoster roster;
+    private long seen=-1000,activeUntil,clock;
+    private final int base;
+
+    public FrontPlatoon(boolean friendly,long key,FrontPressure pressure,FrontRoster roster){
+        this.friendly=friendly;this.pressure=pressure;this.roster=roster;
+        base=100000+(int)Math.floorMod(FrontEdge.mix(key),100000000L)*10;
+    }
+    static int opponents(ServerLevel l,SoldierBody me,List<SoldierMob> into){
+        int n=0;
+        for(SoldierMob o:FIELD)if(o.level()==l && o.isAlive() && SoldierSide.hostile(me.side(),o.side())){
+            if(into!=null)into.add(o);
+            n++;
+        }
+        return n;
+    }
+    public SoldierMob at(int i){return posts[i];}
+    public int count(){return live.size();}
+    public boolean contact(long now){return now-seen<=300;}
+    boolean valid(long now){return now<=activeUntil;}
+    public void update(long now,long time,int limit){
+        activeUntil=now+40;clock=time;
+        for(int i=0;i<posts.length;i++){
+            var s=posts[i];
+            if(s==null)continue;
+            if(s.isAlive() && i<limit){
+                if(s.recentlyHurt())seen=now;
+                continue;
+            }
+            if(!s.isRemoved() && s.isAlive())s.discard();
+            FIELD.remove(s);live.remove(s);posts[i]=null;
+            squads[i/5].size--;
+        }
+    }
+    public void close(){
+        for(var s:live){FIELD.remove(s);if(s.isAlive())s.discard();}
+        live.clear();Arrays.fill(posts,null);activeUntil=-1;
+    }
+    void down(SoldierMob s,DamageSource source){
+        if(!FIELD.remove(s))return;
+        seen=s.level().getGameTime();
+        int i=(s.squad()-base)*5+s.member();
+        roster.lost(i,clock);
+        if(friendly || source==null || !valid(seen))return;
+        var attacker=source.getEntity();
+        if(attacker==null && source.getDirectEntity() instanceof Projectile p)attacker=p.getOwner();
+        if(attacker instanceof ServerPlayer player && !player.isSpectator()
+                && !com.yourname.radaraddon.vs2.FarCoordEntityGuard.isForgeFakePlayer(player)){
+            pressure.kill(clock);
+        }
+    }
+    public boolean spawn(ServerLevel l,int i,BlockPos start,BlockPos home,float yaw,List<BlockPos> path){
+        if(posts[i]!=null || SoldierContent.SOLDIER==null || SoldierContent.FRIENDLY==null)return false;
+        SoldierMob s=friendly?SoldierContent.FRIENDLY.create(l):SoldierContent.SOLDIER.create(l);
+        if(s==null)return false;
+        int q=i/5,id=base+q;
+        if(squads[q]==null)squads[q]=new SoldierSquad(id,-1,-1,home.getX()+.5,home.getZ()+.5);
+        s.front=this;
+        if(s instanceof FriendlySoldier ally){
+            ally.owner=ally.postGroup=group;ally.squadData=squads[q];ally.squad=id;ally.member=i%5;
+            ally.goalX=home.getX()+.5;ally.goalZ=home.getZ()+.5;ally.hasGoal=true;ally.holdYaw=yaw;
+        }else if(s instanceof SiegeSoldier foe){
+            foe.squad=id;foe.member=i%5;foe.goalX=home.getX()+.5;foe.goalZ=home.getZ()+.5;foe.hasGoal=true;
+        }
+        s.setKind(i%5==0?SoldierKind.LMG:i%15==4?SoldierKind.SNIPER:SoldierKind.RIFLE);
+        s.moveTo(start.getX()+.5,start.getY(),start.getZ()+.5,yaw,0);
+        if(!path.isEmpty())s.frontMarch=new FrontMarch(path,false,l.getGameTime());
+        if(!l.addFreshEntity(s))return false;
+        FIELD.add(s);live.add(s);posts[i]=s;squads[q].size++;
+        return true;
+    }
+    public void watch(SoldierMob s,List<BlockPos> path,long now){
+        if(s.front==this && s.isAlive() && s.frontMarch==null && !s.grenadeThrowActive())
+            s.frontMarch=new FrontMarch(path,true,now);
+    }
+    public boolean rush(int i,List<BlockPos> path,long now){
+        var s=posts[i];
+        if(s==null || !s.isAlive() || s.frontMarch!=null || s.grenadeThrowActive()
+                || s.kind()!=SoldierKind.RIFLE || path.size()<3)return false;
+        s.frontMarch=new FrontMarch(path,true,now);
+        return true;
+    }
+    public SoldierSquad squad(SoldierBody b){return squads[b.squad()-base];}
+    public Collection<? extends SoldierBody> mates(SoldierBody b){return live;}
+    public double[] aside(SoldierBody b){return null;}
+    public Vec3 searchSpot(SoldierBody b,long now){return null;}
+    public void visited(SoldierBody b){}
+    public SoldierSearch searchOf(SoldierBody b){return null;}
+    public boolean relocate(ServerLevel l,SoldierBody b){return false;}
+    public void sighted(SoldierBody b,Vec3 aim,UUID person,long ship,ServerLevel l,long now){
+        seen=now;squad(b).sawEnemy(now);
+    }
+    public boolean friendInLine(SoldierBody b,Vec3 eye,Vec3 aim){
+        Vec3 ray=aim.subtract(eye);
+        double len=ray.length();
+        if(len<1)return false;
+        Vec3 unit=ray.scale(1/len);
+        for(var mate:live)if(mate!=b && mate.isAlive()){
+            Vec3 delta=mate.position().add(0,1,0).subtract(eye);
+            double along=delta.dot(unit);
+            if(along>.5 && along<len && delta.lengthSqr()-along*along<1)return true;
+        }
+        return false;
+    }
+    public double referenceDistance(SoldierBody b,ServerLevel l){
+        double best=Double.MAX_VALUE;
+        for(var p:l.players()){
+            if(p.isSpectator() || com.yourname.radaraddon.vs2.FarCoordEntityGuard.isForgeFakePlayer(p))continue;
+            Vec3 w=SoldierPlayers.at(l,p);
+            if(w!=null)best=Math.min(best,Math.hypot(w.x-b.mob().getX(),w.z-b.mob().getZ()));
+        }
+        return best;
+    }
+}

@@ -58,6 +58,7 @@ public final class AirCorpsChecks {
             boolean enabled=(i&1)!=0,busy=(i&2)!=0;
             int room=(i&4)!=0?5:4;
             assert AirCorps.canLift(enabled,busy,room,5,(i&8)!=0?900:899)==(i==13);
+            assert AirCorps.canLift(enabled,busy,room,5,(i&8)!=0?180:179,180)==(i==13);
         }
         int[] events=new int[6];
         for(int i=0;i<256;i++){

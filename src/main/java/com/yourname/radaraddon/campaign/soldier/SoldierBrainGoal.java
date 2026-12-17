@@ -213,6 +213,16 @@ public final class SoldierBrainGoal extends Goal {
         // SOLDIER-4B3: a due burst sum lands before the sleep check; the shooter killed back by it does nothing more this tick
         if (s instanceof SoldierMob m && !SoldierFire.settle(l, m, burstOver())) return;
         throwStep(l, now);   // SOLDIER-4B1: before the sleep check - a due throw is never missed
+        if(s instanceof SoldierMob marcher && marcher.frontMarch!=null && !marcher.grenadeThrowActive()){
+            if(grenades!=null)grenades.cancel(now);
+            if(marcher.frontMarch.step(l,marcher,now)){
+                interruptMove(squadOf(),now,marcher.frontMarch.assault?SoldierPose.RUSH:SoldierPose.WALK);
+                return;
+            }
+            marcher.frontMarch=null;
+            s.getNavigation().stop();
+            nextLook=nextPath=0;
+        }
         double near = body.group().referenceDistance(body, l);
         SoldierSquad team=squadOf();
         if(s instanceof SoldierMob stunned && now<stunned.dazedUntil && !s.isPassenger()){
@@ -1391,6 +1401,10 @@ public final class SoldierBrainGoal extends Goal {
             return;
         }
         int go = brain.go;
+        if(s instanceof SoldierMob guard && guard.front!=null && go==SoldierBrain.GO_PATROL){
+            if(Math.hypot(body.goalX()-s.getX(),body.goalZ()-s.getZ())<3){s.getNavigation().stop();return;}
+            go=SoldierBrain.GO_GOAL;
+        }
         if (detour != null && now < detourUntil && go != SoldierBrain.GO_NONE) {
             if (lastGo != -2 && request(now,false)) { s.getNavigation().moveTo(detour.x, detour.y, detour.z, RUN); lastGo = -2; }
             return;
