@@ -25,6 +25,7 @@
         "MixinRegionalWeatherChunk",
         "MixinWeatherBiomeNoWait",
         "MixinFlightLocationBiome",
+        "vmod.MixinLoadedToolRay",
         "vmod.MixinPlacementQueue",
         "vmod.MixinPlacementBounds",
         "MixinServerLevelChunkFreeTick",

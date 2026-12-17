@@ -145,6 +145,7 @@ public final class VsTerrainAhead {
 	/** What the threads have worked out goes to VS. */
 	private static void give(ServerLevel level, VsAheadWorld w, long tick) {
 		if (w.ready.isEmpty()) return;
+		Map<?,?> live=knownChunks(level);
 		VSCore core = null;
 		List<TerrainUpdate> ups = null;
 		int top = w.proxy.topSection();
@@ -176,7 +177,7 @@ public final class VsTerrainAhead {
 					h.retry = tick + 200;
 					continue;
 				}
-				if (knownToVs(level, r.cx, r.cz)) {
+				if (knownToVs(level, live, r.cx, r.cz)) {
 					h.have = top + 1;
 					h.top = VsAheadHeld.NONE;
 					continue;
@@ -267,6 +268,8 @@ public final class VsTerrainAhead {
 		double on = VsAheadConfig.onSpeed(), seconds = VsAheadConfig.seconds(), most = VsAheadConfig.maxAhead();
 		int allowance = VsAheadConfig.perTick(), margin = VsAheadConfig.margin(), top = w.proxy.topSection(), bottom = w.proxy.bottomSection();
 		int ships = 0, fast = 0, longest = 0, hot = 0, queueEdits=32;
+		Map<?,?> live=knownChunks(level);
+		java.util.concurrent.ThreadPoolExecutor workers=null;
 		double tooFast = VsAheadConfig.noNewSpeed();
 		double gateSpeed = Math.max(on, VsAheadConfig.riderSpeed());
 		for (LoadedServerShip ship : VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) {
@@ -316,7 +319,7 @@ public final class VsTerrainAhead {
 					w.held.put(key, h);
 				}
 				h.wanted = tick;
-				if (knownToVs(level, cx, cz)) {
+				if (knownToVs(level, live, cx, cz)) {
 					// (VS has the real chunk, all its sections: ours, if any, are replaced, and go when VS lets the chunk go)
 					h.have = top + 1;
 					h.top = VsAheadHeld.NONE;
@@ -360,7 +363,8 @@ public final class VsTerrainAhead {
 				h.request=request;
 				h.job=job;
 				try {
-					job.submit(pool());
+					if(workers==null)workers=pool();
+					job.submit(workers);
 				} catch (RuntimeException ex) {
 					h.job=null;
 					h.request=null;
@@ -381,6 +385,7 @@ public final class VsTerrainAhead {
 
 	/** Columns nobody has needed for a while: ours are taken out of the physics again; VS's are VS's. */
 	private static void sweep(ServerLevel level, VsAheadWorld w, long tick) {
+		Map<?,?> live=knownChunks(level);
 		int keep = VsAheadConfig.keepTicks(), top = w.proxy.topSection(), cancels=64;
 		VSCore core = VSGameUtilsKt.getVsCore();
 		List<TerrainUpdate> ups = new ArrayList<>();
@@ -395,7 +400,7 @@ public final class VsTerrainAhead {
 			}
 			if (h.pending || tick - h.wanted <= keep) continue;
 			int cx = VsAheadMath.keyX(e.getLongKey()), cz = VsAheadMath.keyZ(e.getLongKey());
-			if (knownToVs(level, cx, cz)) w.takenByVs++;
+			if (knownToVs(level, live, cx, cz)) w.takenByVs++;
 			else if (h.have <= top) {
 				for (int sy = h.have; sy <= top; sy++) ups.add(core.newDeleteTerrainUpdate(cx, sy, cz));
 				// Keep ownership until the delete batch has been accepted. A failure can retry on the next sweep.
@@ -442,7 +447,7 @@ public final class VsTerrainAhead {
 	 * (its mixin's own field). Where that cannot be read: a chunk that is loaded and ticks blocks counts as given
 	 * (VS's own rule is "its ticking future is done and it has a ticket").
 	 */
-	static boolean knownToVs(ServerLevel level, int cx, int cz) {
+	private static Map<?,?> knownChunks(ServerLevel level) {
 		try {
 			if (!knownTried) {
 				knownTried = true;
@@ -456,10 +461,15 @@ public final class VsTerrainAhead {
 				}
 				if (known == null) RadarAddonMod.LOGGER.warn("[VsTerrainAhead] VS's own list of the chunks it has taken was not found on the level; going by loaded and ticking chunks instead");
 			}
-			if (known != null) return ((Map<?, ?>) known.get(level)).containsKey(new ChunkPos(cx, cz));
+			if (known != null) return (Map<?, ?>) known.get(level);
 		} catch (IllegalAccessException | RuntimeException e) {
 			complain("reading VS's list of chunks", e);
 		}
+		return null;
+	}
+	private static boolean knownToVs(ServerLevel level,Map<?,?> live,int cx,int cz){
+		// The map itself stays live. No result survives the current lookup.
+		if(live!=null)return live.containsKey(new ChunkPos(cx,cz));
 		return level.getChunkSource().getChunkNow(cx, cz) != null && level.shouldTickBlocksAt(ChunkPos.asLong(cx, cz));
 	}
 

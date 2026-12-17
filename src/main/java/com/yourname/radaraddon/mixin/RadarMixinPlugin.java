@@ -56,6 +56,10 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
             return !Boolean.getBoolean("radaraddon.disableDhGenerationPacing")
                 && matchesResource("com/seibel/distanthorizons/core/generation/WorldGenerationQueue.class",
                     "aab7b3cc6b3aafd902d0d2b9e848abed4474a184e2abc0695576cf21be1ead67");
+        if (mixinClassName.endsWith(".MixinLoadedToolRay"))
+            return !Boolean.getBoolean("radaraddon.disableLoadedToolRay")
+                && matchesResource("net/spaceeye/vmod/utils/RaycastFunctions.class",
+                    "16e2386d1ab56fd82adef7423e906b1aff2966747d3129a470ce4c61901d6f32");
         if (mixinClassName.endsWith(".MixinPlacementQueue") || mixinClassName.endsWith(".MixinPlacementBounds"))
             return !Boolean.getBoolean("radaraddon.disablePlacementBounds")
                 && matchesResource("net/spaceeye/vmod/schematic/VModShipSchematicV2Kt.class",

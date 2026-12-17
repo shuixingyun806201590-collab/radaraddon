@@ -12,6 +12,9 @@ public final class GpsAtlasCache{
     /** Resident tiles with dirty set (spark 11-03: observe recounted every resident tile per column). Dirty is set only in observe
      *  (GpsAtlasTile.set), cleared only in save, and a dirty tile is never evicted, so the count follows those two places exactly. */
     private int dirty;
+    // Confined to the server thread. Reuse addresses, never assume an evicted tile is still resident.
+    private final GpsAtlasTileKey[] keys=new GpsAtlasTileKey[8];
+    private final GpsAtlasTile[] chain=new GpsAtlasTile[8];
     public GpsAtlasCache(Path root,GpsTileStore io){this.root=root.toAbsolutePath().normalize();this.io=io;epoch=io.beginSession(this.root);}
     private Path directory(String dim){return directories.computeIfAbsent(dim,d->{Path p=root.resolve(Base64.getUrlEncoder().withoutPadding().encodeToString(d.getBytes(StandardCharsets.UTF_8)));dimensions.put(p,d);return p;});}
     private Path file(GpsAtlasTile tile){GpsAtlasTileKey k=tile.key;return directory(k.dimension()).resolve("l"+k.lod()+"_"+k.rx()+"_"+k.rz()+".bin");}
@@ -19,13 +22,13 @@ public final class GpsAtlasCache{
     /** Recount (tests): must always equal dirtyCount(). */
     int recountDirty(){int n=0;for(GpsAtlasTile t:tiles.values())if(t.dirty)n++;return n;}
     private boolean save(GpsAtlasTile t){if(!t.dirty)return true;Path f=file(t);if(!io.canSave(f)||!io.save(f,t.snapshot()))return false;t.dirty=false;dirty--;return true;}
-    private GpsAtlasTile tile(GpsAtlasTileKey key){return tile(key,Set.of());}
-    private GpsAtlasTile tile(GpsAtlasTileKey key,Set<GpsAtlasTileKey> pinned){
+    private GpsAtlasTile tile(GpsAtlasTileKey key){return tile(key,false);}
+    private GpsAtlasTile tile(GpsAtlasTileKey key,boolean pinChain){
         if(!GpsTileData.coordinates(key.lod(),key.rx(),key.rz()))return null;
         GpsAtlasTile found=tiles.get(key);if(found!=null)return found;
         if(tiles.size()>=GpsAtlasRules.MAX_RESIDENT){
             var it=tiles.values().iterator();boolean removed=false;
-            while(it.hasNext()){GpsAtlasTile old=it.next();if(old.loaded&&!old.dirty&&!pinned.contains(old.key)){it.remove();removed=true;break;}}
+            while(it.hasNext()){GpsAtlasTile old=it.next();if(old.loaded&&!old.dirty&&(!pinChain||!old.key.equals(keys[old.key.lod()]))){it.remove();removed=true;break;}}
             if(!removed)return null;
         }
         if(!io.requestChild(directory(key.dimension()),key.lod(),key.rx(),key.rz(),epoch))return null;
@@ -33,15 +36,15 @@ public final class GpsAtlasCache{
     }
     public void pollLoads(int budget){for(int n=0;n<budget;n++){GpsTileLoad r=io.poll();if(r==null)return;if(r.epoch()!=epoch)continue;String dim=dimensions.get(r.dir());if(dim==null)continue;GpsAtlasTile t=tiles.get(new GpsAtlasTileKey(dim,r.lod(),r.rx(),r.rz()));if(t!=null)t.load(r.data(),r.error());}}
     public boolean observe(String dim,int wx,int wz,int color,int y){
-        GpsAtlasTile[] chain=new GpsAtlasTile[8];GpsAtlasTileKey[] keys=new GpsAtlasTileKey[8];Set<GpsAtlasTileKey> pinned=new HashSet<>();int newDirty=0;
-        for(int lod=0;lod<8;lod++){keys[lod]=GpsAtlasTileKey.at(dim,lod,wx,wz);pinned.add(keys[lod]);}
+        int newDirty=0,cleanMask=0;
+        if(keys[0]==null||keys[0].rx()!=(wx>>8)||keys[0].rz()!=(wz>>8)||!keys[0].dimension().equals(dim))
+            for(int lod=0;lod<8;lod++)keys[lod]=GpsAtlasTileKey.at(dim,lod,wx,wz);
         for(int lod=0;lod<8;lod++){
-            GpsAtlasTile t=tile(keys[lod],pinned);chain[lod]=t;
-            if(t==null||!t.loaded||t.failed)return false;if(!t.dirty)newDirty++;
+            GpsAtlasTile t=tile(keys[lod],true);chain[lod]=t;
+            if(t==null||!t.loaded||t.failed)return false;if(!t.dirty){newDirty++;cleanMask|=1<<lod;}
         }
         // Reserve every newly dirty ancestor before mutating any of them. All dirty data must fit the IO queue at shutdown.
         if(dirtyCount()+io.pendingWrites()+newDirty>GpsTileStore.MAX_WRITES)return false;
-        boolean[] clean=new boolean[8];for(int lod=0;lod<8;lod++)clean[lod]=!chain[lod].dirty;
         GpsAtlasTile t=chain[0];
         int index=Math.floorMod(wz,256)*256+Math.floorMod(wx,256);
         t.set(index,color,y,GpsTileData.OBSERVED);
@@ -52,7 +55,7 @@ public final class GpsAtlasCache{
             int dst=Math.floorMod(cellZ,256)*256+Math.floorMod(cellX,256);
             parent.set(dst,GpsTerrainReducer.color(value),GpsTerrainReducer.height(value),GpsTerrainReducer.quality(value));
         }
-        for(int lod=0;lod<8;lod++)if(clean[lod]&&chain[lod].dirty)dirty++;
+        for(int lod=0;lod<8;lod++)if((cleanMask&(1<<lod))!=0&&chain[lod].dirty)dirty++;
         return true;
     }
     public void flush(int budget){int done=0;for(GpsAtlasTile t:tiles.values())if(t.dirty){if(done++>=budget)return;save(t);}}

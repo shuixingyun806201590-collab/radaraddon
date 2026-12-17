@@ -45,6 +45,9 @@ final class AirCommand {
     boolean protectedPlayer(CampaignSavedData d,ServerPlayer p){
         return !p.isAlive()||CampaignIntel.exempt(d,p)||grace.getOrDefault(p.getUUID(),0L)>d.clock;
     }
+    static boolean constructed(CampaignCityData cd,int slot){
+        return cd.state[slot]==CampaignCityData.BUILT||CampaignCityBuild.background(cd,slot);
+    }
     private void airports(ServerLevel l,CampaignSavedData d,CampaignCityData cd){
         if(recovering!=null&&recovering.isDone()){
             AirBase b=null;
@@ -53,7 +56,7 @@ final class AirCommand {
             }
             recovering=null;
             if(b==null)unavailable.add(recoveringSlot);
-            else if(b.seed==cd.seed[b.slot]&&cd.state[b.slot]==CampaignCityData.BUILT){
+            else if(b.seed==cd.seed[b.slot]&&constructed(cd,b.slot)){
                 bases.putIfAbsent(b.slot,b);d.setDirty();
             }
         }
@@ -63,7 +66,7 @@ final class AirCommand {
             if(b!=null&&(cd.seed[slot]!=b.seed||state<CampaignCityData.BUILDING||state==CampaignCityData.UNDONE)){
                 bases.remove(slot);b=null;d.setDirty();
             }
-            if(state!=CampaignCityData.BUILT){unavailable.remove(slot);continue;}
+            if(!constructed(cd,slot)){unavailable.remove(slot);continue;}
             if(b!=null){if(b.refresh(l,d.clock))d.setDirty();continue;}
             // Old saves contain the original terrain snapshot. Never read or generate remote chunks.
             if(!CityParams.capitalRadius(cd.radius[slot])||unavailable.contains(slot)||recovering!=null||d.clock-lastSearch<200)continue;
@@ -79,8 +82,10 @@ final class AirCommand {
     }
     private AirBase origin(ServerLevel l,CampaignSavedData d,CampaignCityData cd,int zone){
         for(AirBase b:bases.values()){
-            if(cd.state[b.slot]!=CampaignCityData.BUILT||cd.seed[b.slot]!=b.seed||CampaignCitySiege.taken(l,b.slot))continue;
+            if(cd.seed[b.slot]!=b.seed)continue;
             if(d.zoneCount()>1&&CampaignCityData.zoneOf(b.slot)!=zone)continue;
+            if(!constructed(cd,b.slot)){why="机场施工尚未覆盖全部区块";continue;}
+            if(CampaignCitySiege.taken(l,b.slot)||b.state==AirRules.TAKEN){why="机场已失守";continue;}
             if(b.ready(d.clock))return b;
             why=b.state>=AirRules.CLOSED?"跑道停用":"机场整备";
         }
@@ -140,7 +145,9 @@ final class AirCommand {
         for(ServerPlayer p:l.players()){
             if(protectedPlayer(d,p)||CampaignIntel.playerShip(p)==0||!CampaignIntel.airborne(l,p))continue;
             Vec3 pos=CampaignIntel.playerPos(p);
-            var n=local(d,pos);if(n==null||n.id<0||n.id>=cooldown.length)continue;
+            var n=local(d,pos);
+            if(n==null){why="红区外或区内无 PAC";continue;}
+            if(n.id<0||n.id>=cooldown.length)continue;
             boolean failed=n.disabled||CampaignPacCycle.state(n)!=CampaignPacCycle.READY;
             if(!failed){why="当地 PAC 正常";continue;}
             if(!AirRules.dispatch(failed,pairs(d,n.zone),d.clock,cooldown[n.id],busy(d,p.getUUID(),pos,null))){
@@ -225,10 +232,17 @@ final class AirCommand {
     }
     void tick(ServerLevel l,CampaignSavedData d){
         if(grace.values().removeIf(t->t<=d.clock))d.setDirty();
+        boolean testing=CampaignPacTest.active(d);
+        if(testing&&!d.pacTestAir){
+            why="单节点仅测地面，输入 /campaign test air 联动";
+            observing.values().removeIf(end->end<d.clock);
+            if(!alarm.isEmpty())AirDisplay.alert(l,d);
+            return;
+        }
         var cd=CampaignCityData.get(l);
         airports(l,d,cd);
-        why=bases.isEmpty()?(recovering!=null?"正在恢复机场位置":"未找到首都机场"):"待命";
-        dispatchWave(l,d,cd);
+        why=bases.isEmpty()?(recovering!=null?"正在恢复机场位置":"未找到首都机场"):"等红区内飞行载具";
+        if(!testing)dispatchWave(l,d,cd);
         if(!bases.isEmpty())intercept(l,d,cd);
         for(var u:d.units.values())if(u.alive()&&u.air!=null)AirRoute.second(l,d,u);
         AirDisplay.alert(l,d);

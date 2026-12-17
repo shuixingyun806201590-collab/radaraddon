@@ -49,10 +49,11 @@ final class AirDisplay {
         var rows=new ListTag();
         if(admin){
             data.putBoolean("openAir",open&&p.getUUID().equals(d.air.opening));
+            if(CampaignPacTest.active(d))row(rows,d.pacTestAir?"单节点 + 机场拦截":"单节点未启用机场  /campaign test air");
             row(rows,"调度  "+d.air.why+"   "+d.spawnWhy+d.air.cooldowns(d.clock));
             row(rows,"实体  "+CampaignShell.physics(d)+" / "+(int)d.config.get("live_limit")+"   远程外壳  "+CampaignShell.shells(d));
             for(var b:d.air.bases.values()){
-                row(rows,"机场 "+b.slot+"  "+STATE[b.state]+"   跑道 "+b.length+" m   缺口 "+Long.bitCount(b.missing)+"/60   下次起飞 "+Math.max(0,(b.nextLaunch-d.clock+19)/20)+" s");
+                row(rows,"机场 "+b.slot+"  "+(AirCommand.constructed(CampaignCityData.get(l),b.slot)?STATE[b.state]:"施工中")+"   跑道 "+b.length+" m   缺口 "+Long.bitCount(b.missing)+"/60   下次起飞 "+Math.max(0,(b.nextLaunch-d.clock+19)/20)+" s");
                 row(rows,"库存   普通 "+b.stock[0]+"/8    王牌 "+b.stock[1]+"/2    轰炸机 "+b.stock[2]+"/6");
             }
         }

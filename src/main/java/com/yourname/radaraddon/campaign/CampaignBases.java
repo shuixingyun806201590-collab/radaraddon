@@ -61,7 +61,7 @@ public final class CampaignBases {
             // In the zone, or inside this node's own weapon envelope (where the HUD already warns; user 10-19).
             Vec3 pp=CampaignIntel.playerPos(p);CampaignRegion zone=CampaignRuntime.region(d,n);if(!hostile&&(zone==null||!zone.contains(pp.x,pp.z))&&!inEnvelope(l,d,n,p,pp))continue;
             if(CampaignIntel.enemySees(l,radar,p,detect)){
-                if(!CampaignPacTest.active(d))d.air.report(l,d,n,p,pp);
+                if(!CampaignPacTest.active(d)||d.pacTestAir)d.air.report(l,d,n,p,pp);
                 CampaignRuntime.engage(l,d,radar,p,true);
                 for(CampaignUnit u:d.units.values())if(u.node==n.id&&u.alive())CampaignRuntime.engage(l,d,u,p,true);
             }

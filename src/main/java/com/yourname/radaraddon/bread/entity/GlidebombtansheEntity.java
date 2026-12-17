@@ -81,9 +81,13 @@ public class GlidebombtansheEntity extends AbstractArrow implements ItemSupplier
 	@Override
 	public void tick() {
 		if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.entityTick(this)) return;
+		boolean measure = !level().isClientSide;
+		long start = measure ? System.nanoTime() : 0;
 		super.tick();
 		com.yourname.radaraddon.bread.BombFallAudio.tick(this);
+		long trail = measure ? System.nanoTime() : 0;
 		Glide_bomb_trailProcedure.execute(this);
+		if (measure) com.yourname.radaraddon.munition.BombTickCost.GLIDE.entity(level(), start, trail);
 		if (this.inGround) {
 			if (com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchInGround(this)) return;
 			this.discard();

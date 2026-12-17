@@ -105,8 +105,10 @@ public final class DecoyCloudIndex {
 		vel = new Vec3(vel.x, vel.y - 0.02, vel.z);
 		Vec3 pos = sim.pos.add(vel);
 		BlockPos bp = BlockPos.containing(pos);
-		if (sl.isLoaded(bp)) {
-			var st = sl.getBlockState(bp);
+		// isLoaded can still lead to a blocking FULL chunk lookup during ticket transitions.
+		var chunk=sl.getChunkSource().getChunkNow(bp.getX()>>4,bp.getZ()>>4);
+		if (chunk!=null&&!sl.isOutsideBuildHeight(bp)) {
+			var st = chunk.getBlockState(bp);
 			if (!st.getCollisionShape(sl, bp).isEmpty()) {
 				vel = vel.scale(0.15);
 				pos = new Vec3(pos.x, bp.getY() + 1.01, pos.z);

@@ -232,8 +232,12 @@ public final class LaserSpotGuidance {
     public static boolean tryMitlGuide(LevelAccessor world, Entity munition, double speedScale, double turnCap) {
         if (munition == null) return false;
         if (com.yourname.radaraddon.eo.OpticalWeaponService.guide(munition)) return true;
+        return tryMitlAfterOptical(world, munition, speedScale, turnCap);
+    }
+
+    /** Caller already checked optical ownership for this entity in this tick. */
+    public static boolean tryMitlAfterOptical(LevelAccessor world, Entity munition, double speedScale, double turnCap) {
         CompoundTag tag = munition.getPersistentData();
-        boolean coord = tag.getBoolean("radaraddon_gps_only") || JdamGpsSteer.coordMode(munition);
         boolean fromPod = tag.getBoolean(NBT_FROM_POD);
 
         if (tag.getBoolean(NBT_MANUAL)) {

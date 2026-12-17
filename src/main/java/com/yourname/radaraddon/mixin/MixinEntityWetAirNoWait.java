@@ -21,6 +21,15 @@ public abstract class MixinEntityWetAirNoWait {
     // The plugin redirects only the fingerprinted, merged wet-air handler to this bridge.
     @Unique
     private static BlockState radaraddon$wetAir(Level level, BlockPos pos, Entity entity) {
+        // Slice & Dice samples flying projectiles too. A wet-air check must never
+        // generate a missing column just to decide whether a projectile is on fire.
+        if (level instanceof ServerLevel server && entity instanceof net.minecraft.world.entity.projectile.Projectile projectile
+                && projectile.level()==server && pos.equals(projectile.blockPosition()) && server.getClass()==ServerLevel.class
+                && server.getServer().isSameThread() && !server.isDebug()) {
+            int cx=pos.getX()>>4,cz=pos.getZ()>>4;
+            if(server.getChunkSource().getChunkNow(cx,cz)==null && !VsPhysics.isShipyardBlock(server,pos)
+                    && !VS2ReflectionHelper.isOfficialShipyardChunk(server,cx,cz))return Blocks.AIR.defaultBlockState();
+        }
         if (entity instanceof ServerPlayer player && !(player instanceof net.minecraftforge.common.util.FakePlayer)
                 && level instanceof ServerLevel server && server.getClass() == ServerLevel.class
                 && player.level() == server && pos.equals(player.blockPosition())

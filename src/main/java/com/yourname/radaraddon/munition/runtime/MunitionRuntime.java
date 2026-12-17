@@ -192,11 +192,15 @@ public final class MunitionRuntime {
                                     + " cross=" + r.scratch.diagCrossflowN);
                 }
             }
-            physics+=System.nanoTime()-pt;
+            long simulationNs=System.nanoTime()-pt;
+            physics+=simulationNs;
             if(!r.result.valid) { metrics.invalidSteps++; stall(r); continue; }
             long ct=System.nanoTime();
             boolean clear=collide(r);
-            collision+=System.nanoTime()-ct;
+            long collisionNs=System.nanoTime()-ct;
+            collision+=collisionNs;
+            if(r.definition.entityClass()==com.yourname.radaraddon.bread.entity.GlidebombtansheEntity.class)
+                com.yourname.radaraddon.munition.BombTickCost.MANAGED_GLIDE.record(level,simulationNs,collisionNs);
             if(r.terminated)continue;
             if(clear) {
                 r.state.copyFrom(r.result.nextState); r.waitingTerrain=false; metrics.steps++;

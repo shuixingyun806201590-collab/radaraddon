@@ -97,7 +97,7 @@ public final class CampaignRuntime {
         if(!CampaignPacTest.active(d))CampaignFront.tick(l,d);t=CampaignBudget.mark(CampaignBudget.FRONT,t);
         if(!CampaignPacTest.active(d)||OperationBoard.get(l).active()>=0)CampaignCitySiege.tick(l,d);t=CampaignBudget.mark(CampaignBudget.FRONT,t); // PL-016 S3: town sieges (city_siege, default off)
         if(!CampaignPacTest.active(d))CampaignIntruders.tick(l,d);t=CampaignBudget.mark(CampaignBudget.INTRUDERS,t);
-        if(!CampaignPacTest.active(d))d.air.tick(l,d);
+        d.air.tick(l,d);
         CampaignBodies.schedule(l,d);t=CampaignBudget.mark(CampaignBudget.SCHEDULE,t);
         CampaignIntel.tick(l,d);t=CampaignBudget.mark(CampaignBudget.INTEL,t);
         if(!CampaignPacTest.active(d))CampaignRaids.tick(l,d);t=CampaignBudget.mark(CampaignBudget.RAIDS,t);

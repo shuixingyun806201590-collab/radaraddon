@@ -43,7 +43,10 @@ class CampaignCityData {
     static CampaignCityData get(ServerLevel l){return instance;}
     static int zoneOf(int town){return 0;}
 }
-class CampaignCityBuild { static CompletableFuture<CityPlan> replan(CampaignCityData d,int town){throw new AssertionError("unexpected plan");} }
+class CampaignCityBuild {
+    static boolean covered;
+    static boolean background(CampaignCityData cd,int slot){return cd.state[slot]==3&&covered;}
+    static CompletableFuture<CityPlan> replan(CampaignCityData d,int town){throw new AssertionError("unexpected plan");} }
 class CampaignCitySiege {
     static boolean air,won;
     static boolean taken(ServerLevel l,int t){return won;}
@@ -132,6 +135,15 @@ public class RunAirport {
         }
         tick();
         for(var u:d.units.values())if(u.air.role==AirMission.BOMBS)assert u.task.equals("EGRESS");
+        setup();CampaignCityData.instance.state[0]=3;d.pacTestNode=pac.id;
+        pac.pacRepairAt=d.clock+10000;
+        p=new ServerPlayer(l,100);tick();assert alive()==0;
+        d.pacTestAir=true;tick();assert alive()==0;
+        d.pacTestAir=false;CampaignCityBuild.covered=true;tick();assert alive()==0;
+        d.air.take(l,d,4,0,z);d.pacTestAir=true;tick();
+        assert alive()==2&&base.stock[2]==6;
+        assert d.units.values().stream().allMatch(u->u.air.fighter());
+        assert pac.pacRepairAt>d.clock;
         System.out.println("PASS replay: 30 pilots, local outage, search, cue, retention, death, border, return, runway, city, airborne, egress");
     }
 }

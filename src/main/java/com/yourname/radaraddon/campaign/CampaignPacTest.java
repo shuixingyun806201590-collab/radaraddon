@@ -27,7 +27,7 @@ public final class CampaignPacTest {
         CampaignNode keep=nearest(d,CampaignIntel.playerPos(player));
         if(keep==null){source.sendFailure(Component.literal("暂未找到安全节点位置，请稍后再试 /campaign test pac"));return 0;}
         if(!active(d))d.pacTestCreative=d.config.get("engage_creative");
-        d.pacTestNode=keep.id;d.pacTestReset=true;d.enabled=true;d.paused=false;d.config.set("engage_creative",1);
+        d.pacTestAir=false;d.pacTestNode=keep.id;d.pacTestReset=true;d.enabled=true;d.paused=false;d.config.set("engage_creative",1);
         // Close ongoing challenges without victory rewards; keep already captured territory except the explicitly revived test node.
         for(CampaignSite site:new ArrayList<>(d.sites))if(site.state!=CampaignSite.CAPTURED||site.node==keep.id)
             CampaignFront.closeForPacTest(l,d,site);
@@ -48,7 +48,7 @@ public final class CampaignPacTest {
         if(!active(d)||!d.pacTestReset)return false;
         if(d.clock%20!=0)return true;
         CampaignNode keep=d.nodes.get(d.pacTestNode);
-        if(keep==null){d.pacTestNode=-1;d.pacTestReset=false;d.config.set("engage_creative",d.pacTestCreative);d.setDirty();return false;}
+        if(keep==null){d.pacTestNode=-1;d.pacTestAir=false;d.pacTestReset=false;d.config.set("engage_creative",d.pacTestCreative);d.setDirty();return false;}
         int budget=2;boolean waiting=false;
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
             CampaignNode n=d.nodes.get(u.node);boolean blocks=n!=null&&n.blocks.containsValue(u.id);
@@ -64,13 +64,23 @@ public final class CampaignPacTest {
         CampaignRuntime.reset(l,d,keep,keep.zone,keep.pos,"PAC");
         keep.heavyLockUntil=0;keep.battleStart=-1;keep.inTransit=null;keep.cooldownUntil=0;keep.pacEmptyAt=-1;keep.pacRepairAt=-1;
         d.pacTestReset=false;d.setDirty();
-        for(var p:l.players())p.sendSystemMessage(Component.literal("§a单节点测试就绪：防空节点 #"+keep.id+"，坐标 "+(int)keep.pos.x+", "+(int)keep.pos.z+"；PAC-2/PAC-3库存4+16，道尔/猎豹保留。/campaign test off 恢复自动生成。"));
+        for(var p:l.players())p.sendSystemMessage(Component.literal("§a单节点测试就绪：防空节点 #"+keep.id+"，坐标 "+(int)keep.pos.x+", "+(int)keep.pos.z+"；PAC-2/PAC-3库存4+16，道尔/猎豹保留。默认不派飞机，/campaign test air 加入机场拦截，/campaign test off 恢复正常战役。"));
         return false;
+    }
+    /** Opt in without repairing the destroyed node or re-running the destructive setup. */
+    public static int air(CommandSourceStack source) {
+        var d=CampaignSavedData.get(source.getServer().overworld());
+        if(!active(d)||d.pacTestReset){
+            source.sendFailure(Component.literal("仅适用于已经就绪的单节点测试。正常战役自动启用机场。"));return 0;
+        }
+        d.pacTestAir=true;d.setDirty();
+        source.sendSuccess(()->Component.literal("单节点已接入机场，保留当前受损与弹药状态。需驾驶飞行载具进入红区。/campaign air 查看调度。"),true);
+        return 1;
     }
     public static int stop(CommandSourceStack source) {
         CampaignSavedData d=CampaignSavedData.get(source.getServer().overworld());
         if(d.pacTestReset){source.sendFailure(Component.literal("清理尚未完成，请等就绪通知后结束测试"));return 0;}
-        if(active(d)){d.pacTestNode=-1;d.config.set("engage_creative",d.pacTestCreative);d.setDirty();}
+        if(active(d)){d.pacTestAir=false;d.pacTestNode=-1;d.config.set("engage_creative",d.pacTestCreative);d.setDirty();}
         source.sendSuccess(()->Component.literal("单节点测试已结束：恢复战役自动生成及原创造模式交战设置；清理掉的敌军按正常规则重新生成。"),true);return 1;
     }
 }

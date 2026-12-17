@@ -79,11 +79,15 @@ public class Jdam1tansheEntity extends AbstractArrow implements ItemSupplier {
 
 	@Override
 	public void tick() {
+		boolean measure = !level().isClientSide;
+		long start = measure ? System.nanoTime() : 0;
 		com.yourname.radaraddon.munition.BombAero.before(this);
 		super.tick();
 		com.yourname.radaraddon.munition.BombAero.after(this, this.inGround);
 		com.yourname.radaraddon.bread.BombFallAudio.tick(this);
+		long trail = measure ? System.nanoTime() : 0;
 		Jdam1trailProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ(), this);
+		if (measure) com.yourname.radaraddon.munition.BombTickCost.JDAM1.entity(level(), start, trail);
 		if (this.inGround) {
 			com.yourname.radaraddon.BombDropSafe.landedJdam(this);
 		}

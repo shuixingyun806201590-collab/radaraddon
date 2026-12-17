@@ -30,7 +30,7 @@ public class Glide_bomb_trailProcedure {
 		bomb.setNoGravity(true);
 		bomb.push(0.0, -0.01, 0.0);
 
-		if (LaserSpotGuidance.tryMitlGuide(bomb.level(), bomb, CMD_SPEED, 10.0))
+		if (LaserSpotGuidance.tryMitlAfterOptical(bomb.level(), bomb, CMD_SPEED, 10.0))
 			return;
 
 		if (com.yourname.radaraddon.guidance.GuidanceAuthority.shouldSkipBreadHoming(bomb))
