@@ -1,0 +1,149 @@
+"""Isolated JVM campaign replay. Replace world, rendering and sensor inputs only.
+Usage: python tools/ai/test_airport_scenario.py <classpath file> <classes directory> ...
+"""
+from pathlib import Path
+import os, subprocess, sys, tempfile
+ROOT=Path(__file__).resolve().parents[2]
+SRC=ROOT / "src/main/java/com/yourname/radaraddon/campaign"
+JAVA=r"""
+package com.yourname.radaraddon.campaign;
+import java.util.*;
+import net.minecraft.world.phys.Vec3;
+import com.yourname.radaraddon.campaign.siege.*;
+import com.yourname.radaraddon.campaign.city.*;
+import net.minecraft.nbt.CompoundTag;
+import java.util.concurrent.CompletableFuture;
+class ServerLevel {
+    Random random=new Random(17);
+    List<ServerPlayer> people=new ArrayList<>();
+    ServerLevel getServer(){return this;}
+    ServerLevel getPlayerList(){return this;}
+    ServerPlayer getPlayer(UUID id){for(var p:people)if(p.id.equals(id))return p;return null;}
+    ServerLevel getChunkSource(){return this;}
+    net.minecraft.world.level.chunk.LevelChunk getChunkNow(int x,int z){return null;}
+    List<ServerPlayer> players(){return people;}
+    <T> List<T> getEntitiesOfClass(Class<T> c, net.minecraft.world.phys.AABB b,java.util.function.Predicate<T> p){return List.of();}
+}
+class ServerPlayer {
+    UUID id=UUID.randomUUID(); ServerLevel level; Vec3 pos; boolean visible,dead,onFoot;
+    ServerPlayer(ServerLevel l,int x){pos=new Vec3(x,200,100);level=l;l.people.add(this);}
+    ServerLevel serverLevel(){return level;} boolean isAlive(){return !dead;} UUID getUUID(){return id;}
+}
+class CampaignIntel {
+    static boolean exempt(CampaignSavedData d,ServerPlayer p){return false;}
+    static long playerShip(ServerPlayer p){return p.onFoot?0:1;}
+    static boolean airborne(ServerLevel l,ServerPlayer p){return !p.onFoot;}
+    static boolean enemySees(ServerLevel l,CampaignUnit u,ServerPlayer p,double r){return p.visible;}
+    static Vec3 playerPos(ServerPlayer p){return p.pos;}
+}
+class CampaignCityData {
+    static CampaignCityData instance=new CampaignCityData();
+    int[] state={4},radius={500,0,0,0,120};long[] seed={1};
+    static final int BUILT=4,BUILDING=3,UNDONE=5;
+    static CampaignCityData get(ServerLevel l){return instance;}
+    static int zoneOf(int town){return 0;}
+}
+class CampaignCityBuild { static CompletableFuture<CityPlan> replan(CampaignCityData d,int town){throw new AssertionError("unexpected plan");} }
+class CampaignCitySiege {
+    static boolean air,won;
+    static boolean taken(ServerLevel l,int t){return won;}
+    static SiegeSectors sectorsOf(int t){return null;}
+    static int holder(int t,int s){return SiegeCapture.OURS;}
+    static boolean airborne(ServerLevel l,int t){return air;}
+    static boolean besieged(int t){return !won;}
+    static boolean running(ServerLevel l,CampaignSavedData d,int t){return !won;}
+}
+class CampaignFront {
+    static void vanish(ServerLevel l,CampaignSavedData d,CampaignUnit u){u.retired=true;}
+    static void egress(CampaignUnit u){u.task="EGRESS";}
+    static double flat(Vec3 a,Vec3 b){return Math.hypot(a.x-b.x,a.z-b.z);}
+}
+class CampaignRuntime {
+    static CampaignUnit newUnit(CampaignSavedData d,CampaignNode n,CampaignKind k,Vec3 p){
+        var u=new CampaignUnit(UUID.randomUUID(),d.allocate(),n.id,0,k,p);d.add(u);return u;
+    }
+    static double near(ServerLevel l,Vec3 p){return 4000;}
+    static final String BOMBER_RAID="default:il-28bomb";
+}
+class AirDisplay {static void alert(ServerLevel l,CampaignSavedData d){}}
+public class RunAirport {
+    static CampaignSavedData d;static ServerLevel l;static CampaignNode pac;static AirBase base;
+    static void setup(){
+        d=new CampaignSavedData();l=new ServerLevel();d.clock=400;
+        var r=new CampaignRegion();
+        r.x=new double[]{-5000,5000,5000,-5000};r.z=new double[]{-5000,-5000,5000,5000};d.regions.add(r);
+        pac=new CampaignNode();pac.id=2;pac.zone=0;pac.type="PAC";pac.pos=Vec3.ZERO;
+        d.nodes.put(2,pac);base=new AirBase(0,1,-1000,70,1000,1,0,1000);
+        d.air.record(d,base);
+        CampaignCitySiege.won=false;
+    }
+    static void tick(){d.clock+=20;d.air.tick(l,d);}
+    static int alive(){return (int)d.units.values().stream().filter(CampaignUnit::alive).count();}
+    public static void main(String[]args){
+        setup();
+        var p=new ServerPlayer(l,100);
+        tick();assert alive()==0;
+        p.onFoot=true;pac.pacEmptyAt=d.clock;tick();assert alive()==0;
+        p.onFoot=false;tick();assert alive()==2;
+        for(int i=0;i<29;i++)new ServerPlayer(l,120+i);
+        for(int i=0;i<60;i++)tick();
+        assert alive()==2;
+        var lead=d.units.values().iterator().next();
+        lead.air.airborneAt=d.clock;
+        lead.pos=new Vec3(500,200,300);
+        AirRoute.scan(l,d,lead);assert lead.hostile==null;
+        pac.pacEmptyAt=-1;p.pos=new Vec3(700,200,300);
+        d.air.report(l,d,pac,p,p.pos);assert lead.hostile==null&&lead.air.area.equals(AirCommand.coarse(p.pos));
+        p.visible=true;AirRoute.scan(l,d,lead);assert p.id.equals(lead.hostile);
+        p.visible=false;p.pos=new Vec3(900,200,300);AirRoute.scan(l,d,lead);
+        assert p.id.equals(lead.hostile)&&lead.lastKnown.equals(p.pos);
+        p.dead=true;d.air.died(d,p.id);
+        var other=l.people.get(1);other.visible=true;AirRoute.boundary(l,d,lead);
+        assert other.id.equals(lead.hostile);
+        other.pos=new Vec3(5100,200,300);AirRoute.boundary(l,d,lead);
+        assert lead.task.equals("RETURN")&&lead.hostile==null;
+        lead.pos=lead.home;tick();assert !lead.alive()&&alive()==1;
+        setup();pac.pacRepairAt=9000;p=new ServerPlayer(l,10);
+        base.missing=4095;tick();assert alive()==0;
+        base.missing=0;tick();assert alive()==2;
+        for(boolean airborne:new boolean[]{false,true}){
+            setup();CampaignCitySiege.air=airborne;
+            var zone=new SiegeZone(0,"A",400,600,65);
+            d.air.take(l,d,4,0,zone);tick();int count=airborne?4:3;assert alive()==count;
+            var old=d.air.save();d.air.take(l,d,4,0,zone);assert d.air.save().equals(old);
+            for(var u:d.units.values()){u.air.airborneAt=d.clock;u.pos=new Vec3(400,220,600);}
+            tick();for(var u:d.units.values())if(u.air.role==AirMission.BOMBS)assert u.air.approached;
+            for(int i=0;i<11;i++)tick();
+            assert d.units.values().stream().filter(u->u.task.equals("EGRESS")).count()==3;
+            for(int i=0;i<31;i++)tick();
+            assert alive()==(airborne?1:0);
+            d.air.finish(l,d,4);CampaignCitySiege.won=true;tick();
+            assert d.units.values().stream().noneMatch(u->u.alive()&&!u.task.equals("RETURN"));
+        }
+        setup();
+        var z=new SiegeZone(0,"A",400,600,65);
+        d.air.take(l,d,4,0,z);d.air.suspend(l,d,4);tick();assert alive()==0;
+        d.air.take(l,d,4,0,z);tick();assert alive()==0;
+        d.air.finish(l,d,4);d.air.take(l,d,4,0,z);tick();assert alive()>=3;
+        for(var u:d.units.values()){u.air.airborneAt=d.clock;u.pos=new Vec3(850,220,600);u.vel=new Vec3(-60,0,0);}
+        tick();
+        for(var u:d.units.values())if(u.air.role==AirMission.BOMBS){
+            assert u.task.equals("RAID");u.vel=new Vec3(60,0,0);
+        }
+        tick();
+        for(var u:d.units.values())if(u.air.role==AirMission.BOMBS)assert u.task.equals("EGRESS");
+        System.out.println("PASS replay: 30 pilots, local outage, search, cue, retention, death, border, return, runway, city, airborne, egress");
+    }
+}
+"""
+def run():
+    cp=os.pathsep.join([str(Path(i).resolve()) for i in sys.argv[2:]]+[Path(sys.argv[1]).read_text().strip()])
+    with tempfile.TemporaryDirectory() as td:
+        out=Path(td)
+        for name in ("AirMission","AirRoute","AirRules","AirBase","AirCommand"):
+            text=(SRC/(name+".java")).read_text(encoding="utf8")
+            (out/(name+".java")).write_text("\n".join(s for s in text.splitlines() if not s.startswith("import net.minecraft.server.level.")),encoding="utf8")
+        (out/"RunAirport.java").write_text(JAVA,encoding="utf8")
+        subprocess.run(["javac","-proc:none","-encoding","UTF-8","-cp",cp,"-d",td,*map(str,out.glob("*.java"))],cwd=td,check=True)
+        subprocess.run(["java","-ea","-Xmx384m","-cp",td+os.pathsep+cp,"com.yourname.radaraddon.campaign.RunAirport"],cwd=td,check=True)
+if __name__=="__main__":run()

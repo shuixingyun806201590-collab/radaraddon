@@ -6,3 +6,5 @@
 本机改动编译、AirCorpsChecks 4096 次、test_airlift、攻城基础检查通过。后续合入电车修复后测试生成城镇、组包，游戏内 VS 落地与联防待验。
 
 已合入现装 a5a64bbe55cc（A53588AC）及电车道 b787776099a4。test_siege_tanks.py --no-mutants 4527 项通过，12 个地形样例均有三款车辆候选，随后把 36 个候选计数改成断言。仅地形回归，实机待验。
+
+海猴已装 c1ba4277df04 / F7E04239，D:/CodexBuilds/releases/dual-corps-c1ba4277df04 保留旧包和校验记录。reobfJar、sealCores、成品与安装校验通过。test_siege_tanks --no-mutants 4563 项通过，AirCorpsChecks、test_airlift 通过。test_siege_rules --no-preview 唯一失败为首都切区 3390ms 超 3s，前版亦超时。待实机观察连续三车、VS 接触、两支守军和地图一致性。

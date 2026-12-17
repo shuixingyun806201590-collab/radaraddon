@@ -138,7 +138,7 @@ public final class CampaignFrontHud {
         bottom=0;
         var mc=Minecraft.getInstance();if(mc.level==null||mc.player==null||mc.options.hideGui)return;
         if(!CampaignClient.state.getString("dimension").equals(mc.level.dimension().location().toString()))return;
-        long t=mc.level.getGameTime();Font font=mc.font;int y=6;
+        long t=mc.level.getGameTime();Font font=mc.font;int y=AirOverlay.hud(g,w);
         CompoundTag site=current(mc.player.getX(),mc.player.getZ());
         long elapsed=Math.max(0,t-CampaignClient.received);
         if(ContestHud.active())y=34; // the contest wave clock and threat stars sit on top (ContestHud)

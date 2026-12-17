@@ -21,12 +21,12 @@ public final class CampaignSteer {
         if(fs!=null){Vec3 slot=fs[0],lh=fs[1];
             Vec3 to=slot.subtract(u.pos);double ahead=to.x*lh.x+to.z*lh.z;
             Vec3 dir=lh.scale(250).add(to.x,0,to.z);dir=dir.lengthSqr()<1e-4?lh:dir.normalize();
-            double speed=u.kind.speed*(1+Math.max(-.35,Math.min(.35,ahead/250)));
+            double speed=AirRoute.speed(u,1+Math.max(-.35,Math.min(.35,ahead/250)));
             return pack(dir,climb(slot.y-u.pos.y),speed);
         }
         double dx=goal.x-u.pos.x,dz=goal.z-u.pos.z,hd=Math.hypot(dx,dz);
         Vec3 toward=hd<1?h:new Vec3(dx/hd,0,dz/hd),dir;
-        if(u.task.equals("EGRESS"))dir=toward;
+        if(u.task.equals("EGRESS")||u.air!=null&&u.task.equals("RETURN"))dir=toward;
         else if(u.task.equals("RAID")){
             // Bombing pass: through the target on the current heading, turn back once 900 blocks past it.
             boolean passing=hd<RAID_PASS&&(h.x*toward.x+h.z*toward.z>-.2||hd<200);
@@ -37,7 +37,7 @@ public final class CampaignSteer {
                 dir=tangent.add(radial.scale((orbit-hd)/orbit*.8)).normalize();}
             else dir=toward;
         }
-        return pack(dir,u.task.equals("EGRESS")?0:climb(goal.y-u.pos.y),u.kind.speed);
+        return pack(dir,u.task.equals("EGRESS")?0:climb(goal.y-u.pos.y),AirRoute.speed(u,1));
     }
     /**
      * A stronghold-formation wingman's slot: {slot position, the lead's heading}; null for the lead or anyone not in a formation.
@@ -45,6 +45,7 @@ public final class CampaignSteer {
      * (10-24: virtual bombers each flew straight at the target on their own and came in strung out, "not a formation").
      */
     static Vec3[] slot(CampaignSavedData d,CampaignUnit u){
+        if(u.air!=null)return AirRoute.slot(d,u);
         if(!u.task.equals("RAID")||CampaignFront.formationSite(d,u)==null)return null;
         CampaignUnit lead=null;int rank=0;
         for(CampaignUnit o:d.units.values())if(o.group==u.group&&o.alive()&&(o.task.equals("RAID")||o.task.equals("EGRESS"))&&(lead==null||o.contact<lead.contact))lead=o;

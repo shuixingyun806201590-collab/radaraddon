@@ -209,7 +209,7 @@ public final class CampaignCitySiege {
             CampaignSiegeInfantryOrder o = infantryOrders.pollFirst();
             RadarAddonMod.LOGGER.info("[Siege] town {} infantry order x{} -> sector {} dropped (not taken in 30 s)", o.town, o.count, o.sector);
         }
-        forgetGone(l, cd, sd, slots);
+        forgetGone(l, d, cd, sd, slots);
         chooseMains(cd, sd, slots);
         watchHealth(l, d);
         // a player who left gets the outlines again when back (the client forgets them on logout)
@@ -237,6 +237,7 @@ public final class CampaignCitySiege {
                     board.away(sd.siege.containsKey(slot));
                     if(board.absent==60&&CITY[slot]!=null){
                         int id=slot;
+                        d.air.suspend(l,d,id);
                         CityAirlift.end(l,id);
                         infantryOrders.removeIf(o->o.town==id);
                         if(infantry!=null)infantry.end(l,slot);
@@ -269,13 +270,14 @@ public final class CampaignCitySiege {
     // ---------------- main towns ----------------
 
     /** A town undone or sited anew loses its siege state and its main-town role. */
-    private static void forgetGone(ServerLevel l, CampaignCityData cd, CampaignSiegeData sd, int slots) {
+    private static void forgetGone(ServerLevel l, CampaignSavedData d, CampaignCityData cd, CampaignSiegeData sd, int slots) {
         for (int s = 0; s < slots; s++) {
             int st = cd.state[s];
             if (st == CampaignCityData.BUILT || st == CampaignCityData.BUILDING) continue;
             boolean known = sd.seeds.containsKey(s) || sd.siege.containsKey(s) || sd.taken.contains(s);
             for (int m : sd.main) known |= m == s;
             if (!known) continue;
+            d.air.finish(l,d,s);
             CityAirlift.end(l,s);
             sd.forget(s);
             if (infantry != null) infantry.end(l, s);
@@ -648,6 +650,7 @@ public final class CampaignCitySiege {
                 case SiegeCity.EV_TAKE: {
                     int s = ev[1];
                     OperationBoard.get(l).firstTake(slot,s);
+                    d.air.take(l,d,slot,s,sec.zones.get(s));
                     pay(d, recent.get(s), ev[2], "take:" + slot + ":" + s + ":" + Math.round(city.clock));
                     all(l, "§9[攻城] " + townName(cd, slot) + "：拿下" + sec.zones.get(s).name() + (ev[2] > 0 ? "（+" + ev[2] + " 券）" : ""));
                     RadarAddonMod.LOGGER.info("[Siege] town {} sector {} taken ({} cheques)", slot, s, ev[2]);
@@ -675,6 +678,7 @@ public final class CampaignCitySiege {
     /** The siege of a town ends: won (the town is the players' for good) or stopped (/campaign siege end: the town stays the
      *  enemy's and can be attacked again). Its aircraft go home, its soldiers and pending orders go, its guns' wear is forgotten. */
     private static void finish(ServerLevel l, CampaignSavedData d, CampaignSiegeData sd, int slot, boolean won) {
+        d.air.finish(l,d,slot);
         CityAirlift.end(l,slot);
         OperationBoard.get(l).end(slot);
         SHAPES_SENT.remove(slot);
@@ -1084,7 +1088,7 @@ public final class CampaignCitySiege {
             case SiegeDirector.GUN_HELI: for (int i = 0; i < o.count; i++) fly(l, d, cd, slot, GUN_HELI, target); break;
             case SiegeDirector.AA_HELI: for (int i = 0; i < o.count; i++) fly(l, d, cd, slot, AA_HELI, target); break;
             case SiegeDirector.JET: fly(l, d, cd, slot, JET, target); break;
-            case SiegeDirector.BOMBERS: fly(l, d, cd, slot, BOMBER, target); fly(l, d, cd, slot, BOMBER, target); break;
+            case SiegeDirector.BOMBERS: break; // sector capture owns the bomber wave
             case SiegeDirector.INFANTRY: {
                 if (o.target < 0 || o.target >= sec.zones.size()) return;
                 SiegeZone t = sec.zones.get(o.target);

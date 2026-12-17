@@ -108,6 +108,7 @@ public final class CampaignRaids {
      */
     public static void overTarget(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         if(u.kind!=CampaignKind.BOMBER||!u.task.equals("RAID")||u.ammo<=0)return;
+        if(u.air!=null&&(u.air.taxi()||!u.live()||u.shell||!u.air.approached||!CampaignCitySiege.besieged(u.air.town)))return;
         if(Math.floorMod(d.clock,BOMB_GAP)!=Math.floorMod(u.contact,BOMB_GAP))return;
         Vec3 base=u.lastKnown;if(Math.hypot(u.pos.x-base.x,u.pos.z-base.z)>BOMB_LOOK)return;
         BlockPos baseCol=BlockPos.containing(base.x,0,base.z);if(!CampaignChunks.loaded(l,baseCol))return;
@@ -120,12 +121,13 @@ public final class CampaignRaids {
         BlockPos column=BlockPos.containing(hit[0],0,hit[1]);if(!CampaignChunks.loaded(l,column))return;
         // A stronghold formation (CampaignFront, user 10-23) bombs without breaking terrain and, empty, flies on 800 blocks and vanishes.
         CampaignSite siege=CampaignFront.formationSite(d,u);
-        if(!u.live()||!dropBomb(l,from,v,column,siege!=null)){ // a virtual bomber has no hull to drop from: the old ground blast
+        if(!u.live()||!dropBomb(l,from,v,column,siege!=null)){
+            if(u.air!=null)return; // no synthetic ground blast if the physical release failed // a virtual bomber has no hull to drop from: the old ground blast
             int y=l.getHeight(Heightmap.Types.MOTION_BLOCKING,column.getX(),column.getZ());
             l.explode(null,column.getX()+.5,y+.5,column.getZ()+.5,BOMB_POWER,siege!=null?Level.ExplosionInteraction.NONE:Level.ExplosionInteraction.TNT);
         }
         if(siege!=null)CampaignFront.formationHit(l,siege);
-        u.ammo--;if(u.ammo<=0){if(siege!=null)CampaignFront.egress(u);else u.task="RETURN";}d.setDirty();
+        u.ammo--;if(u.ammo<=0){if(u.air!=null)AirRoute.egress(d,u);else if(siege!=null)CampaignFront.egress(u);else u.task="RETURN";}d.setDirty();
     }
     /** Just under the hull for a live bomber (its world bounds), a few blocks under the track for a virtual one. */
     static Vec3 releasePoint(ServerLevel l,CampaignUnit u){

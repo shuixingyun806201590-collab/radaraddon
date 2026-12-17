@@ -114,7 +114,7 @@ public final class SiegeDirector {
         else {
             // air: gun helicopters 45, anti-aircraft helicopters 35 (only with someone flying), the rest 20 (capital: jets 12, bombers 8)
             // jets and bombers only attack vehicles (CampaignRuntime.acquire): none while every player is on foot
-            double gun = 45, aa = in.playersFlying ? 35 : 0, jet = !in.playersInVehicles ? 0 : in.capital ? 12 : 20, bomb = in.capital && in.playersInVehicles ? 8 : 0;
+            double gun = 45, aa = in.playersFlying ? 35 : 0, jet = !in.playersInVehicles ? 0 : in.capital ? 12 : 20, bomb = 0; // airport events are paid from air reserves only
             // Army lift is scheduled independently. The corps has no armour or bomber pool.
             if(in.airborne){gun=45;aa=in.playersFlying?30:0;jet=55;bomb=0;}
             if (money < COST[JET]) jet = 0;
