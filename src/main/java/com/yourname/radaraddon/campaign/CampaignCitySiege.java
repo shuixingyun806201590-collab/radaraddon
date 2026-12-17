@@ -140,6 +140,7 @@ public final class CampaignCitySiege {
         RECENT_IN.clear();
         IDLE.clear();
         AIR.clear();
+        CityAirlift.reset();
         FORCED.clear();
         ORDERS.clear();
         SHAPES_SENT.clear();
@@ -195,6 +196,7 @@ public final class CampaignCitySiege {
 
     /** Once a second (CampaignRuntime, after CampaignFront.tick). */
     public static void tick(ServerLevel l, CampaignSavedData d) {
+        CityAirlift.tick(l,enabled(d));
         if (!enabled(d)) return;
         CampaignCityData cd = CampaignCityData.get(l);
         CampaignSiegeData sd = CampaignSiegeData.get(l);
@@ -235,6 +237,7 @@ public final class CampaignCitySiege {
                     board.away(sd.siege.containsKey(slot));
                     if(board.absent==60&&CITY[slot]!=null){
                         int id=slot;
+                        CityAirlift.end(l,id);
                         infantryOrders.removeIf(o->o.town==id);
                         if(infantry!=null)infantry.end(l,slot);
                         HOUSES.remove(slot);
@@ -273,6 +276,7 @@ public final class CampaignCitySiege {
             boolean known = sd.seeds.containsKey(s) || sd.siege.containsKey(s) || sd.taken.contains(s);
             for (int m : sd.main) known |= m == s;
             if (!known) continue;
+            CityAirlift.end(l,s);
             sd.forget(s);
             if (infantry != null) infantry.end(l, s);
             HOUSES.remove(s);
@@ -369,11 +373,16 @@ public final class CampaignCitySiege {
         return slot>=0 && OperationBoard.get(l).active()==slot && CityCorps.forTown(slot)==CityCorps.MECHANIZED;
     }
 
+    public static boolean airborne(ServerLevel l,int slot){
+        return slot>=0 && CityCorps.forTown(slot)==CityCorps.AIR_ASSAULT && OperationBoard.get(l).active()==slot;
+    }
+
     public static boolean landingGarrison(ServerLevel l,int slot,SiegeSectors sec,Iterable<int[]> groups,long clock){
-        if(!OperationBoard.get(l).landing(slot))return false;
+        boolean air=airborne(l,slot);
+        if(!air && !OperationBoard.get(l).landing(slot))return false;
         int index=0,total=0;
         for(int[] group:groups){
-            SquadTemplate t=SquadTemplate.landing(motorized(l,slot),slot/(2*CampaignCityData.ZONES),index++);
+            SquadTemplate t=air?SquadTemplate.INFANTRY:SquadTemplate.landing(motorized(l,slot),slot/(2*CampaignCityData.ZONES),index++);
             if(t==null)break;
             int size=t.roster(total).length;
             if(size==0)break;
@@ -419,6 +428,10 @@ public final class CampaignCitySiege {
                 soldiers += size;
                 if ((motor && soldiers>=MotorSquad.LIMIT) || (mechanized && soldiers>=MechanizedSquad.LIMIT)) break;
             }
+        }
+        if(airborne(l,slot)){
+            RadarAddonMod.LOGGER.info("[Siege] town {} airborne garrison, no ground vehicles",slot);
+            return;
         }
         if(motor){requestMotorVehicle(l,d,slot,city,sec);return;}
         // A planned mechanized garrison requests the existing cap. S5 still checks
@@ -648,6 +661,7 @@ public final class CampaignCitySiege {
     /** The siege of a town ends: won (the town is the players' for good) or stopped (/campaign siege end: the town stays the
      *  enemy's and can be attacked again). Its aircraft go home, its soldiers and pending orders go, its guns' wear is forgotten. */
     private static void finish(ServerLevel l, CampaignSavedData d, CampaignSiegeData sd, int slot, boolean won) {
+        CityAirlift.end(l,slot);
         OperationBoard.get(l).end(slot);
         SHAPES_SENT.remove(slot);
         if (won) sd.taken.add(slot);
@@ -686,7 +700,7 @@ public final class CampaignCitySiege {
             boolean heli = u.kind == CampaignKind.HELI;
             ServerPlayer pick = null;
             for (ServerPlayer p : inTown) {
-                if (!heli && CampaignIntel.playerShip(p) == 0) continue;
+                if (!heli && !airborne(l,slot) && CampaignIntel.playerShip(p) == 0) continue;
                 if (p.getUUID().equals(u.hostile)) { pick = p; break; }
                 if (pick == null) pick = p;
             }
@@ -914,6 +928,8 @@ public final class CampaignCitySiege {
             if(count<2&&wait!=Long.MAX_VALUE)b.append(wait==0?" · 等待入场":" · 下次补充 "+((wait+19)/20)+" 秒");
             b.append("\n");
         }
+        if(airborne(l,slot))b.append("空降部队 · 5 人基础班 · 在场 ").append(infantry==null?0:infantry.alive(l,slot))
+            .append("/").append(infantryLimit(slot)).append(" · JH17 / rseji · ").append(CityAirlift.status(slot)).append("\n");
         if(board.active()==slot && CityCorps.forTown(slot)==CityCorps.MECHANIZED)
             b.append(CityCorps.MECHANIZED.title).append(" · 6 人班 · 在场 ").append(infantry==null?0:infantry.alive(l,slot)).append("/").append(infantryLimit(slot)).append(" · 存活装甲 ").append(CampaignSiegeTanks.BOARD.liveTanks(slot))
              .append(" · 全局上限 ").append(SiegeDirector.TANK_CAP).append("\n");
@@ -1005,6 +1021,7 @@ public final class CampaignCitySiege {
         // and a town beside a node's tank group never got a counterattack
         in.liveTanks = CampaignSiegeTanks.BOARD.liveTanks(slot);
         in.mechanized = mechanized(l,slot);
+        in.airborne = airborne(l,slot);
         in.infantry = infantry != null && infantry.available(l, slot);
         in.liveInfantry = infantry != null ? infantry.alive(l, slot) : 0;
         if(motorized(l,slot)){
@@ -1019,6 +1036,10 @@ public final class CampaignCitySiege {
             return;
         }
         for (ServerPlayer p : inTown) { if (CampaignIntel.airborne(l, p)) in.playersFlying = true; if (CampaignIntel.playerShip(p) != 0) in.playersInVehicles = true; }
+        if(in.airborne && in.infantry && !inTown.isEmpty() && city.clock>=45 && in.frontTarget>=0
+                && in.frontTarget<sec.zones.size() && infantryOrders.stream().noneMatch(q->q.town==slot)){
+            CityAirlift.request(l,d,slot,in.frontTarget,sec.zones.get(in.frontTarget),infantryLimit(slot)-in.liveInfantry);
+        }
         SiegeOrder o = city.director.step(in, 5);
         if (o == null || inTown.isEmpty()) return;
         RadarAddonMod.LOGGER.info("[Siege] town {} director {}", slot, o);
@@ -1069,13 +1090,20 @@ public final class CampaignCitySiege {
             RadarAddonMod.LOGGER.warn("[Siege] town {} air order {} dropped: the campaign has no node at all to fly it from", slot, CampaignSiege.KIND[type]);
             return;
         }
+        boolean air=airborne(l,slot);
         CampaignKind k = CampaignSiege.KIND[type];
         double base = cd.ey[slot], a = l.random.nextDouble() * Math.PI * 2;
         Vec3 at;
         if (k == CampaignKind.HELI) at = new Vec3(c.x + Math.cos(a) * CampaignFront.ENTRY_R, base + CampaignRuntime.HELI_ALT, c.z + Math.sin(a) * CampaignFront.ENTRY_R);
         else { double[] p = SiegeAirEntry.order(c.x, c.z, base, a, l.random.nextDouble()); at = new Vec3(p[0], p[1], p[2]); }   // 1.5-3 km out, 220 up
         CampaignUnit u = CampaignRuntime.newUnit(d, from, k, at);
-        u.blueprint = CampaignSiege.blueprint(type, u.contact);
+        if(air){
+            if(type==AA_HELI)u.blueprint=AirCorps.AA;
+            else {
+                var pool=k==CampaignKind.HELI?AirCorps.HELIS:AirCorps.JETS;
+                u.blueprint=pool.get(l.random.nextInt(pool.size()));
+            }
+        }else u.blueprint = CampaignSiege.blueprint(type, u.contact);
         u.group = group(slot);
         u.battleNode = u.node;
         u.reinforcement = true;

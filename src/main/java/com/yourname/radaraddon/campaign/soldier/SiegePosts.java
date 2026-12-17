@@ -46,7 +46,7 @@ public final class SiegePosts {
     public static void step(ServerLevel l, int town, SiegeSectors sec, SiegeCity city, List<ServerPlayer> near, long now) {
         SiegePosts[] posts = TOWNS.computeIfAbsent(town, k -> new SiegePosts[city.sectors]);
         if (posts.length != city.sectors) { clear(l,town); return; }
-        if (!near.isEmpty() && SoldierContent.SOLDIER != null)
+        if (!near.isEmpty() && SoldierContent.SOLDIER != null && !CampaignCitySiege.airborne(l,town))
             SiegeInfantry.reinforce(town,sec,city.frontTarget(),now);
         int attempts = 0;
         for (int k = 0; k < posts.length; k++) {

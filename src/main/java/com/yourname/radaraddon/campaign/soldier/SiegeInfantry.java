@@ -274,6 +274,10 @@ public final class SiegeInfantry {
         boolean vehicles = false;
         for (ServerPlayer p : near) if (CampaignIntel.playerShip(p) != 0 && !CampaignIntel.airborne(l, p)) vehicles = true;
         SquadTemplate template = SquadTemplate.forOrder(o.kind);
+        if(CampaignCitySiege.airborne(l,o.town)){
+            // No mixed or partial ground order may bypass the city's air-only roster.
+            if(template!=SquadTemplate.INFANTRY || room<template.roster(0).length)return true;
+        }
         // Preserve complete special squads. Small remaining vacancies use the ordinary five-member roster.
         if (template != null && template.roster(0).length > room) {
             o = new CampaignSiegeInfantryOrder(o.town,0,o.count,o.sector,o.x,o.z,o.at);
@@ -699,7 +703,27 @@ public final class SiegeInfantry {
         RadarAddonMod.LOGGER.info("[Siege] town {} resumed with no soldiers (not saved / siege older than its garrison): garrison of {} queued again", town, soldiers);
     }
 
+    public static boolean pendingGarrison(int town){
+        var waiting=WAITING.get(town);
+        return waiting!=null && !waiting.isEmpty();
+    }
+
+    /** Return the shared squad id. Keep survivors at the position and health they actually landed with. */
+    public static int landCityMember(ServerLevel l,CampaignSiegeInfantryOrder order,int squad,int seat,
+                                    com.yourname.radaraddon.para.ParatrooperEntity jumper){
+        int[] roster=SquadTemplate.INFANTRY.roster(0);
+        if(seat<0 || seat>=roster.length || !CampaignCitySiege.airborne(l,order.town)
+                || !available(l,order.town) || !jumper.isAlive() || jumper.isPassenger() || !jumper.onGround())return squad;
+        if(squad<0)squad=++squads;
+        if(spawn(l,order,roster[seat],squad,seat,roster.length,jumper.blockPosition(),jumper))jumper.discard();
+        return squad;
+    }
+
     private static boolean spawn(ServerLevel l, CampaignSiegeInfantryOrder o, int kind, int squad, int i, int n, BlockPos at) {
+        return spawn(l,o,kind,squad,i,n,at,null);
+    }
+    private static boolean spawn(ServerLevel l, CampaignSiegeInfantryOrder o, int kind, int squad, int i, int n, BlockPos at,
+                                 com.yourname.radaraddon.para.ParatrooperEntity jumper) {
         SiegeSoldier s = SoldierContent.SOLDIER == null ? null : SoldierContent.SOLDIER.create(l);
         if (s == null) return false;
         double[] off = SoldierSquads.offset(i, n);
@@ -710,13 +734,19 @@ public final class SiegeInfantry {
         if (!new SoldierWorld(l).standable(bx, at.getY(), bz)) { bx = at.getX(); bz = at.getZ(); }
         double x = bx + .5, z = bz + .5;
         float yaw = (float) (Mth.atan2(o.z - z, o.x - x) * Mth.RAD_TO_DEG) - 90f;
-        s.moveTo(x, at.getY(), z, yaw, 0f);
+        if(jumper==null)s.moveTo(x, at.getY(), z, yaw, 0f);
+        else {
+            s.moveTo(jumper.getX(),jumper.getY(),jumper.getZ(),yaw,0);
+            if(!l.noCollision(jumper,s.getBoundingBox().deflate(.001)))return false;
+            s.setHealth(Math.min(s.getMaxHealth(),jumper.getHealth()));
+        }
         s.yBodyRot = yaw;
         s.yHeadRot = yaw;
         s.setKind(kind);
-        s.dress(i, false, template == SquadTemplate.MECHANIZED);
+        boolean air=template==SquadTemplate.INFANTRY && CampaignCitySiege.airborne(l,o.town);
+        s.dress(i, air, template == SquadTemplate.MECHANIZED);
         if (template != null) {
-            String title = template == SquadTemplate.MECHANIZED ? CityCorps.MECHANIZED.title : template.title;
+            String title = air ? CityCorps.AIR_ASSAULT.title : template.title;
             s.setCustomName(net.minecraft.network.chat.Component.literal(title+" · "+template.label(i,s.roleId())));
         }
         if (template == SquadTemplate.MECHANIZED) {

@@ -88,7 +88,10 @@ public final class OperationScreen extends Screen {
         new net.minecraft.resources.ResourceLocation("radaraddon","textures/gui/motorized.png");
     private static final net.minecraft.resources.ResourceLocation MECH_BADGE=
         new net.minecraft.resources.ResourceLocation("radaraddon","textures/gui/mechanized.png");
+    private static final net.minecraft.resources.ResourceLocation AIR_BADGE=
+        new net.minecraft.resources.ResourceLocation("radaraddon","textures/gui/airborne.png");
     private static net.minecraft.resources.ResourceLocation badge(CityCorps corps){
+        if(corps==CityCorps.AIR_ASSAULT)return AIR_BADGE;
         return corps==CityCorps.MECHANIZED?MECH_BADGE:BADGE;
     }
     private String action(){
@@ -225,14 +228,18 @@ public final class OperationScreen extends Screen {
             var corps=com.yourname.radaraddon.campaign.CityCorps.forTown(selected);
             int w=Math.min(196,rail-12),x=rail-w-4;
             var lines=font.split(Component.literal(corps.description),w-16);
-            g.fill(x,64,x+w,142+lines.size()*11,0xfa101f22);
+            boolean air=corps==CityCorps.AIR_ASSAULT;
+            g.fill(x,64,x+w,(air?154:142)+lines.size()*11,0xfa101f22);
             g.fill(x,64,x+w,66,C_ACCENT);
             com.yourname.radaraddon.client.GuiShaderSafeMesh.blit(g,badge(corps),x+6,70,46,46,0,0,1,1);
             g.drawString(font,"守备军团",x+60,80,MUTED,false);
             g.drawString(font,corps.title,x+60,96,PAPER,false);
             int y=120;
             for(var line:lines){g.drawString(font,line,x+8,y,PAPER,false);y+=11;}
-            g.drawString(font,corps==CityCorps.MECHANIZED?"6 人班 · N90M / Z90M":"摩托化步兵班 · 13 人",x+8,y+4,C_AMBER,false);
+            if(air){
+                g.drawString(font,"伞兵基础班 · 5 人   IL-76 空投",x+8,y+4,C_AMBER,false);
+                g.drawString(font,"空中支援 · JH17 / rseji",x+8,y+16,C_AMBER,false);
+            }else g.drawString(font,corps==CityCorps.MECHANIZED?"6 人班 · N90M / Z90M":"摩托化步兵班 · 13 人",x+8,y+4,C_AMBER,false);
         }
     }
     private boolean inside(double x,double y){return x>=map.x&&x<map.x+map.w&&y>=map.y&&y<map.y+map.h;}

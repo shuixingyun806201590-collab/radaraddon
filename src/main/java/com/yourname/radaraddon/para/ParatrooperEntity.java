@@ -155,7 +155,14 @@ public class ParatrooperEntity extends PathfinderMob {
     private boolean awaitingSquad, reportedWait;
     private int retryAt;
 
+    // City drops have the same lifetime as an unsaved siege soldier.
+    private boolean cityDrop,cityLanded;
+    public void cityDrop(){cityDrop=true;}
+    public boolean cityLanded(){return cityLanded;}
+    @Override public boolean shouldBeSaved(){return !cityDrop && super.shouldBeSaved();}
+
     void landedForOwner() {
+        if(cityDrop){cityLanded=true;return;}
         if (owner != null && getTags().stream().noneMatch(k -> k.startsWith("radaraddon_pa4_site_")))
             awaitingSquad = true;
     }
