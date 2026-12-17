@@ -23,6 +23,19 @@ public final class GroundTankSpawner {
 
 	private GroundTankSpawner() {}
 
+    /** During construction VS may not have a world box yet, so reserve the turning circle of both hulls. */
+    private static double radius(GroundBlueprint b){
+        return Math.hypot(Math.max(b.tel.getX()+.5,b.size.getX()-b.tel.getX()-.5),
+                          Math.max(b.tel.getZ()+.5,b.size.getZ()-b.tel.getZ()-.5));
+    }
+    public static boolean reserved(ServerLevel level,GroundBlueprint bp,double x,double z){
+        for(GroundTankBuild other:ACTIVE){
+            if(other.level!=level)continue;
+            if(Math.hypot(x-other.ground.x,z-other.ground.z)<radius(bp)+radius(other.bp)+2)return true;
+        }
+        return false;
+    }
+
 	/** Starts building {@code blueprint} with its turret ring over {@code ground}, nose to {@code headingDeg} (MC yaw). */
 	@Nullable
 	public static GroundTankBuild request(ServerLevel level, String blueprint, Vec3 ground, double headingDeg) {
@@ -34,7 +47,8 @@ public final class GroundTankSpawner {
 			CACHE.remove(blueprint);
 			return null;
 		}
-		GroundTankBuild b = new GroundTankBuild(level, bp, ground, headingDeg);
+		if(reserved(level,bp,ground.x,ground.z))return null;
+        GroundTankBuild b = new GroundTankBuild(level, bp, ground, headingDeg);
 		// GV-9: the T-72 hull comes from the bundled TAOV schematic when TAOV knows it (the old place-and-glue path cannot assemble a
 		// gun in this pack: CBC refuses loose cannon blocks to a Create bearing, GV-8). GV-16: the IFVs too — a TAOV pool ship (ai_manager
 		// HP / wreck / pool recycling like the T-72) spawned in the air, not blocks placed into the hillside where the old path stood them

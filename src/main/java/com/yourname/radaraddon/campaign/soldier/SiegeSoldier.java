@@ -22,6 +22,7 @@ public final class SiegeSoldier extends SoldierMob {
     int town = -1, squad;
     /** SOLDIER-2: index in the squad (fireteam = member % 2; 0 is the MG). Server only, not saved. */
     int member;
+    com.yourname.radaraddon.campaign.CityCorps corps;
     double goalX, goalZ;
     boolean hasGoal;
 

@@ -66,6 +66,8 @@ public final class GroundTankBuild {
 	/** Ground point under the turret ring, and the nose heading (MC yaw, deg). */
 	final Vec3 ground;
 	final double headingDeg;
+    private java.util.function.BooleanSupplier street;
+    public void streetCheck(java.util.function.BooleanSupplier check){street=check;}
 	int step;
 	/** GV-12: the reference turret was grafted onto a turret-less blueprint (once). */
 	boolean grafted;
@@ -115,8 +117,12 @@ public final class GroundTankBuild {
 			return;
 		}
 		try {
-			if (taov) {
-				taovTick();
+			if(step==0 && street!=null && !street.getAsBoolean()){
+                finish(false,"街面已被占用，重新选点");
+                return;
+            }
+            if (taov) {
+                taovTick();
 			} else if (step == 0) {
 				place();
 			} else if (step == 1) {
@@ -330,7 +336,7 @@ public final class GroundTankBuild {
 				return;
 			}
 			long[] id = new long[1];
-			String why = GroundTaovSpawn.spawn(level, taovKey == null ? GroundTaovSpawn.T72 : taovKey, ground.add(0.0, taovLift(bp), 0.0), id, alliedTeam);
+			String why = GroundTaovSpawn.spawn(level, taovKey == null ? GroundTaovSpawn.T72 : taovKey, ground.add(0.0, street==null?taovLift(bp):streetLift(), 0.0), id, alliedTeam);
 			if (why != null) {
 				finish(false, why);
 				return;
@@ -435,7 +441,14 @@ public final class GroundTankBuild {
 		return bp.comHeight > 0.5 && !"t72".equals(bp.name) ? bp.comHeight + TAOV_DROP : TAOV_LIFT;
 	}
 
-	public static BlockPos findMountPublic(ServerLevel yard, Object ship) {
+    private double streetLift(){
+        // ground.y is the street block, so start above its top face. IFV8 inherited the taller truck's 4.5 m offset.
+        double center=bp.comHeight;
+        if(center<=0.5 || center>=bp.size.getY())center=bp.size.getY()*.5;
+        return 1.0+center+TAOV_DROP;
+    }
+
+    public static BlockPos findMountPublic(ServerLevel yard, Object ship) {
 		return findMount(yard, ship);
 	}
 

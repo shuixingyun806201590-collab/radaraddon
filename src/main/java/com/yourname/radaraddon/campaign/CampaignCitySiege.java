@@ -1,6 +1,6 @@
 package com.yourname.radaraddon.campaign;
 
-import com.yourname.radaraddon.campaign.soldier.MotorSquad;
+import com.yourname.radaraddon.campaign.soldier.SiegeInfantry;
 import com.yourname.radaraddon.campaign.soldier.SquadTemplate;
 import com.yourname.radaraddon.campaign.soldier.FriendGroup;
 import com.yourname.radaraddon.campaign.soldier.MechanizedSquad;
@@ -365,30 +365,48 @@ public final class CampaignCitySiege {
 
     /** The defenders queued when a siege begins: soldier squads into the sectors (SiegeCity.garrisonSquads) and the garrison's
      *  tanks to the square (SiegeDirector.garrison, for S5). The ground side takes them off the queues like the director's orders. */
-    public static boolean motorized(ServerLevel l,int slot) {
-        return slot>=0 && OperationBoard.get(l).active()==slot && CityCorps.forTown(slot)==CityCorps.MOTORIZED;
+    public static CityDefense defense(ServerLevel l,int slot){
+        return slot<0?null:OperationBoard.get(l).defense(slot);
     }
-
-    public static boolean mechanized(ServerLevel l,int slot) {
-        return slot>=0 && OperationBoard.get(l).active()==slot && CityCorps.forTown(slot)==CityCorps.MECHANIZED;
+    private static boolean includes(ServerLevel l,int slot,CityCorps corps){
+        CityDefense pair=defense(l,slot);
+        return pair!=null && pair.has(corps);
     }
+    public static boolean motorized(ServerLevel l,int slot){return includes(l,slot,CityCorps.MOTORIZED);}
+    public static boolean mechanized(ServerLevel l,int slot){return includes(l,slot,CityCorps.MECHANIZED);}
+    public static boolean airborne(ServerLevel l,int slot){return includes(l,slot,CityCorps.AIR_ASSAULT);}
 
-    public static boolean airborne(ServerLevel l,int slot){
-        return slot>=0 && CityCorps.forTown(slot)==CityCorps.AIR_ASSAULT && OperationBoard.get(l).active()==slot;
+    public static int limit(ServerLevel l,int town){
+        CityDefense pair=defense(l,town);
+        int raw=infantryLimit(town);
+        return pair==null?raw:pair.total(raw);
     }
-
-    public static boolean landingGarrison(ServerLevel l,int slot,SiegeSectors sec,Iterable<int[]> groups,long clock){
-        boolean air=airborne(l,slot);
-        if(!air && !OperationBoard.get(l).landing(slot))return false;
-        int index=0,total=0;
-        for(int[] group:groups){
-            SquadTemplate t=air?SquadTemplate.INFANTRY:SquadTemplate.landing(motorized(l,slot),slot/(2*CampaignCityData.ZONES),index++);
-            if(t==null)break;
-            int size=t.roster(total).length;
-            if(size==0)break;
-            SiegeZone z=sec.zones.get(group[0]);
-            infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot,t.order,size,group[0],z.x+.5,z.z+.5,clock));
-            total+=size;
+    public static int room(ServerLevel l,int town,CityCorps corps){
+        CityDefense pair=defense(l,town);
+        if(pair==null)return 0;
+        return pair.quota(infantryLimit(town),corps)-SiegeInfantry.alive(town,corps);
+    }
+    private static void squad(int slot,SiegeSectors sec,int sector,CityCorps corps,long clock){
+        SquadTemplate t=corps.template();
+        SiegeZone z=sec.zones.get(sector);
+        infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot,t.order,t.roster(0).length,sector,z.x+.5,z.z+.5,clock));
+    }
+    public static boolean jointGarrison(ServerLevel l,int slot,SiegeSectors sec,Iterable<int[]> groups,long clock){
+        CityDefense pair=defense(l,slot);
+        if(pair==null)return false;
+        List<Integer> sectors=new java.util.ArrayList<>();
+        for(int[] group:groups)if(group[0]>=0 && group[0]<sec.zones.size())sectors.add(group[0]);
+        if(sectors.isEmpty())return true;
+        int raw=infantryLimit(slot),next=0;
+        // Interleave complete squads so one corps cannot consume all the opening spawn slots.
+        for(int i=0;i<4;i++){
+            boolean added=false;
+            for(CityCorps corps:List.of(pair.first,pair.second)){
+                if((i+1)*corps.template().roster(0).length>pair.quota(raw,corps))continue;
+                squad(slot,sec,sectors.get(next++%sectors.size()),corps,clock);
+                added=true;
+            }
+            if(!added)break;
         }
         return true;
     }
@@ -400,8 +418,9 @@ public final class CampaignCitySiege {
             p.sendSystemMessage(Component.literal("§6[攻城] "+townName(cd,slot)+" · 敌方摩托化部队已呼叫火炮支援"));
     }
 
-    private static void requestMotorVehicle(ServerLevel l,CampaignSavedData d,int slot,SiegeCity city,SiegeSectors sec){
-        if(OperationBoard.get(l).motorWait(d.clock)>0||CampaignSiegeTanks.BOARD.liveTanks(slot)>=2
+    private static void requestVehicle(ServerLevel l,CampaignSavedData d,int slot,SiegeCity city,SiegeSectors sec){
+        boolean guards=mechanized(l,slot);
+        if((!guards && OperationBoard.get(l).motorWait(d.clock)>0) || CampaignSiegeTanks.BOARD.liveTanks(slot)>=(guards?SiegeDirector.TANK_CAP:2)
                 ||tankOrders.stream().anyMatch(o->o.town==slot)
                 ||CampaignSiegeTanks.BOARD.pending().stream().anyMatch(o->o.zone==slot))return;
         int sector=city.squareSector();
@@ -417,23 +436,18 @@ public final class CampaignCitySiege {
     private static void garrison(ServerLevel l, CampaignSavedData d, int slot, SiegeCity city, SiegeSectors sec, int inTown) {
         int players = Math.max(1, inTown);
         int soldiers = 0;
-        boolean motor=motorized(l,slot), mechanized=mechanized(l,slot);
+        boolean mechanized=mechanized(l,slot);
         if (infantry != null && infantry.available(l, slot)) {
             int[][] groups=city.garrisonSquads();
-            if(!landingGarrison(l,slot,sec,java.util.Arrays.asList(groups),d.clock))
-            for (int[] sq : groups) {
+            if(jointGarrison(l,slot,sec,java.util.Arrays.asList(groups),d.clock)){
+                for(var order:infantryOrders)if(order.town==slot)soldiers+=order.count;
+            }else for (int[] sq : groups) {
                 SiegeZone t = sec.zones.get(sq[0]);
-                int size=motor?MotorSquad.SIZE:mechanized?MechanizedSquad.SIZE:sq[1];
-                infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot, motor?MotorSquad.ORDER:mechanized?MechanizedSquad.ORDER:0, size, sq[0], t.x + .5, t.z + .5, d.clock));
-                soldiers += size;
-                if ((motor && soldiers>=MotorSquad.LIMIT) || (mechanized && soldiers>=MechanizedSquad.LIMIT)) break;
+                infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot,0,sq[1],sq[0],t.x+.5,t.z+.5,d.clock));
+                soldiers+=sq[1];
             }
         }
-        if(airborne(l,slot)){
-            RadarAddonMod.LOGGER.info("[Siege] town {} airborne garrison, no ground vehicles",slot);
-            return;
-        }
-        if(motor){requestMotorVehicle(l,d,slot,city,sec);return;}
+        if(!mechanized && motorized(l,slot)){requestVehicle(l,d,slot,city,sec);return;}
         // A planned mechanized garrison requests the existing cap. S5 still checks
         // global capacity and safe sectors before admitting any virtual vehicle.
         int sq = city.squareSector(), tanks = mechanized ? SiegeDirector.TANK_CAP : SiegeDirector.garrison(players, city.capital);
@@ -917,7 +931,17 @@ public final class CampaignCitySiege {
         SiegeCity city = CITY[slot];
         SiegeSectors sec = SECTORS[slot];
         StringBuilder b = new StringBuilder();
-        if(motorized(l,slot)&&infantry!=null)b.append("摩托化部队 · 13 人班 · 在场 ").append(infantry.alive(l,slot)).append("/").append(infantryLimit(slot)).append("\n");
+        CityDefense pair=board.defense(slot);
+        if(pair!=null){
+            b.append("联合守备 · ").append(pair.first.title).append(" + ").append(pair.second.title).append("\n");
+            for(CityCorps corps:List.of(pair.first,pair.second)){
+                b.append(corps.title).append(" · ").append(corps.template().roster(0).length).append(" 人班 · 在场 ")
+                    .append(SiegeInfantry.alive(slot,corps)).append("/").append(pair.quota(infantryLimit(slot),corps));
+                if(corps==CityCorps.AIR_ASSAULT)b.append(" · JH17 / rseji · ").append(CityAirlift.status(slot));
+                b.append("\n");
+            }
+            b.append("联合装甲 ").append(CampaignSiegeTanks.BOARD.liveTanks(slot)).append("/").append(pair.vehicleCap()).append("\n");
+        }
         if(motorized(l,slot)){
             CampaignSavedData data=CampaignSavedData.get(l);
             int count=0,real=0;
@@ -926,22 +950,18 @@ public final class CampaignCitySiege {
                 count++;if(u.live())real++;
             }
             long wait=board.motorWait(data.clock);
-            b.append("IFV8 ").append(count).append("/2 · 实体 ").append(real).append(" · 虚拟/构建 ").append(count-real);
-            if(count<2&&wait!=Long.MAX_VALUE)b.append(wait==0?" · 等待入场":" · 下次补充 "+((wait+19)/20)+" 秒");
+            int slots=pair==CityDefense.GROUND?1:2;
+            b.append("IFV8 ").append(count).append("/").append(slots).append(" · 实体 ").append(real).append(" · 虚拟/构建 ").append(count-real);
+            if(count<slots&&wait!=Long.MAX_VALUE)b.append(wait==0?" · 等待入场":" · 下次补充 "+((wait+19)/20)+" 秒");
             b.append("\n");
         }
-        if(airborne(l,slot))b.append("空降部队 · 5 人基础班 · 在场 ").append(infantry==null?0:infantry.alive(l,slot))
-            .append("/").append(infantryLimit(slot)).append(" · JH17 / rseji · ").append(CityAirlift.status(slot)).append("\n");
-        if(board.active()==slot && CityCorps.forTown(slot)==CityCorps.MECHANIZED)
-            b.append(CityCorps.MECHANIZED.title).append(" · 6 人班 · 在场 ").append(infantry==null?0:infantry.alive(l,slot)).append("/").append(infantryLimit(slot)).append(" · 存活装甲 ").append(CampaignSiegeTanks.BOARD.liveTanks(slot))
-             .append(" · 全局上限 ").append(SiegeDirector.TANK_CAP).append("\n");
         if(board.active()==slot)b.append(board.status()).append("\n");
         b.append("§e").append(townName(cd, slot)).append("（城位 ").append(slot).append("）攻城 ").append(Math.round(city.clock) / 60).append(" 分钟")
                 .append(city.paused() ? "（暂停）" : "").append("，已占 ").append(city.held()).append("/").append(city.sectors)
                 .append("，持续收益 ").append(city.income.holdPaid).append("/").append(city.income.holdCap())
                 .append("，导演阶段 ").append(city.director.phase).append(" 难度 ").append(String.format("%.2f", city.director.m));
         if (infantry != null) b.append("\n敌军步兵 ").append(infantry.alive(l,slot))
-                .append(" · 补员上限 ").append(infantryLimit(slot));
+                .append(" · 补员上限 ").append(limit(l,slot));
         String[] holder = {"敌", "中", "我"};
         for (int i = 0; i < city.sectors; i++) {
             int p = LAST_P[slot] != null && i < LAST_P[slot].length ? LAST_P[slot][i] : 0, e = LAST_E[slot] != null && i < LAST_E[slot].length ? LAST_E[slot][i] : 0;
@@ -1026,22 +1046,25 @@ public final class CampaignCitySiege {
         in.airborne = airborne(l,slot);
         in.infantry = infantry != null && infantry.available(l, slot);
         in.liveInfantry = infantry != null ? infantry.alive(l, slot) : 0;
-        if(motorized(l,slot)){
-            if(!inTown.isEmpty())requestMotorVehicle(l,d,slot,city,sec);
+        CityDefense pair=defense(l,slot);
+        if(pair!=null){
             int sector=in.frontTarget;
-            if(in.infantry&&sector>=0&&sector<city.sectors&&in.liveInfantry<infantryLimit(slot)
-                    &&!inTown.isEmpty()&&((int)city.clock)%45<5&&city.clock>=45
-                    &&infantryOrders.stream().noneMatch(q->q.town==slot)){
-                SiegeZone t=sec.zones.get(sector);
-                infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot,MotorSquad.ORDER,MotorSquad.SIZE,sector,t.x+.5,t.z+.5,d.clock));
+            if(!inTown.isEmpty()){
+                if(!in.mechanized || city.clock>=45 && ((int)city.clock)%45<5)requestVehicle(l,d,slot,city,sec);
+                if(in.infantry && city.clock>=45 && sector>=0 && sector<sec.zones.size()){
+                    for(CityCorps corps:List.of(pair.first,pair.second)){
+                        SquadTemplate t=corps.template();
+                        int free=room(l,slot,corps);
+                        if(free<t.roster(0).length || SiegeInfantry.pendingGarrison(slot,t.order)
+                                || infantryOrders.stream().anyMatch(q->q.town==slot && q.kind==t.order))continue;
+                        if(corps==CityCorps.AIR_ASSAULT)CityAirlift.request(l,d,slot,sector,sec.zones.get(sector),free);
+                        else if(((int)city.clock)%45<5)squad(slot,sec,sector,corps,d.clock);
+                    }
+                }
             }
-            return;
+            if(!in.airborne)return;
         }
         for (ServerPlayer p : inTown) { if (CampaignIntel.airborne(l, p)) in.playersFlying = true; if (CampaignIntel.playerShip(p) != 0) in.playersInVehicles = true; }
-        if(in.airborne && in.infantry && !inTown.isEmpty() && city.clock>=45 && in.frontTarget>=0
-                && in.frontTarget<sec.zones.size() && infantryOrders.stream().noneMatch(q->q.town==slot)){
-            CityAirlift.request(l,d,slot,in.frontTarget,sec.zones.get(in.frontTarget),infantryLimit(slot)-in.liveInfantry);
-        }
         SiegeOrder o = city.director.step(in, 5);
         if (o == null || inTown.isEmpty()) return;
         RadarAddonMod.LOGGER.info("[Siege] town {} director {}", slot, o);

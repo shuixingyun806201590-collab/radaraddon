@@ -122,6 +122,12 @@ public final class SiegeInfantry {
         return out;
     }
 
+    public static int alive(int town,CityCorps corps){
+        int n=0;
+        for(SiegeSoldier s:of(town))if(s.isAlive() && s.corps==corps)n++;
+        return n;
+    }
+
     public static int alive(int town) {
         int n = 0;
         for (SiegeSoldier s : of(town)) if (s.isAlive()) n++;
@@ -143,7 +149,7 @@ public final class SiegeInfantry {
     // ---------------- SiegeInfantrySource (through SoldierSource) ----------------
 
     static boolean available(ServerLevel l, int town) {
-        return VS2ReflectionHelper.isLiveMinecraftLevel(l) && SoldierContent.SOLDIER != null && alive(town) < CampaignCitySiege.infantryLimit(town);
+        return VS2ReflectionHelper.isLiveMinecraftLevel(l) && SoldierContent.SOLDIER != null && alive(town) < CampaignCitySiege.limit(l,town);
     }
 
     /** Each live soldier into the tally, in the sector polygon it stands in (ground from loaded chunks only). */
@@ -207,8 +213,8 @@ public final class SiegeInfantry {
             return;
         }
         tanks = lanes(l, d);
-        WAITING.entrySet().removeIf(entry -> entry.getValue().isEmpty() || alive(entry.getKey()) >= CampaignCitySiege.infantryLimit(entry.getKey()));
-        CampaignCitySiege.infantryOrders.removeIf(o -> CampaignCitySiege.infantryLimit(o.town) == 0);
+        WAITING.entrySet().removeIf(entry -> entry.getValue().isEmpty() || alive(entry.getKey()) >= CampaignCitySiege.limit(l,entry.getKey()));
+        CampaignCitySiege.infantryOrders.removeIf(o -> CampaignCitySiege.limit(l,o.town) == 0);
         // SOLDIER-4A: spark baseline helper - the peak rays per tick over the last second (debug switch only)
         if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] rays peak/tick {} (budget {}), soldiers {}", SoldierPathBudget.peakRays(), SoldierPathBudget.RAYS_PER_TICK, countAlive());
         List<CampaignSiegeInfantryOrder> dropped = new ArrayList<>();
@@ -244,7 +250,7 @@ public final class SiegeInfantry {
         for (Integer town : new ArrayList<>(WAITING.keySet())) {
             java.util.ArrayDeque<CampaignSiegeInfantryOrder> q = WAITING.get(town);
             SiegeSectors sec = SECTORS.get(town);
-            if (q == null || q.isEmpty() || !CampaignCitySiege.besieged(town) || alive(town) >= CampaignCitySiege.infantryLimit(town)) { WAITING.remove(town); continue; }
+            if (q == null || q.isEmpty() || !CampaignCitySiege.besieged(town) || alive(town) >= CampaignCitySiege.limit(l,town)) { WAITING.remove(town); continue; }
             if (sec == null) continue;
             for (int n = q.size(); n > 0 && spawned < SoldierRoster.PER_SECOND; n--) {
                 CampaignSiegeInfantryOrder o = q.pollFirst();
@@ -256,7 +262,7 @@ public final class SiegeInfantry {
 
     /** True when the squad is done (spawned, or the town is full); false when it found no place (the caller keeps it). */
     private static boolean spawnSquad(ServerLevel l, CampaignSiegeInfantryOrder o, SiegeSectors sec, boolean retry) {
-        int room = CampaignCitySiege.infantryLimit(o.town) - alive(o.town);
+        int room = CampaignCitySiege.limit(l,o.town) - alive(o.town);
         if (room <= 0 || o.sector < 0 || o.sector >= sec.zones.size()) return true;
         List<ServerPlayer> near = new ArrayList<>();
         boolean flying = false;
@@ -274,9 +280,10 @@ public final class SiegeInfantry {
         boolean vehicles = false;
         for (ServerPlayer p : near) if (CampaignIntel.playerShip(p) != 0 && !CampaignIntel.airborne(l, p)) vehicles = true;
         SquadTemplate template = SquadTemplate.forOrder(o.kind);
-        if(CampaignCitySiege.airborne(l,o.town)){
-            // No mixed or partial ground order may bypass the city's air-only roster.
-            if(template!=SquadTemplate.INFANTRY || room<template.roster(0).length)return true;
+        var defense=CampaignCitySiege.defense(l,o.town);
+        if(defense!=null){
+            var corps=defense.owner(o.kind);
+            if(corps==null || Math.min(room,CampaignCitySiege.room(l,o.town,corps))<template.roster(0).length)return true;
         }
         // Preserve complete special squads. Small remaining vacancies use the ordinary five-member roster.
         if (template != null && template.roster(0).length > room) {
@@ -681,7 +688,7 @@ public final class SiegeInfantry {
      * sector the enemy still holds, the square first, within 24 (SoldierRoster.resumeGarrison), through the normal intake.
      */
     private static void resume(ServerLevel l, int town, SiegeSectors sec) {
-        if (alive(town) > 0 || CampaignCitySiege.infantryLimit(town) == 0) return;
+        if (alive(town) > 0 || CampaignCitySiege.limit(l,town) == 0) return;
         for (CampaignSiegeInfantryOrder o : CampaignCitySiege.infantryOrders) if (o.town == town) return;
         java.util.ArrayDeque<CampaignSiegeInfantryOrder> waiting = WAITING.get(town);
         if (waiting != null && !waiting.isEmpty()) return;
@@ -690,22 +697,19 @@ public final class SiegeInfantry {
         for (int i = 0; i < n; i++) { kinds[i] = sec.zones.get(i).kind; holder[i] = CampaignCitySiege.holder(town, i); }
         long clock = CampaignSavedData.get(l).clock;
         int soldiers = 0;
-        boolean motor=CampaignCitySiege.motorized(l,town), mech=CampaignCitySiege.mechanized(l,town);
         var groups=SoldierRoster.resumeGarrison(kinds, holder, SiegeZone.SQUARE);
-        if(CampaignCitySiege.landingGarrison(l,town,sec,groups,clock))return;
+        if(CampaignCitySiege.jointGarrison(l,town,sec,groups,clock))return;
         for (int[] sq : groups) {
             SiegeZone z = sec.zones.get(sq[0]);
-            int size=motor?MotorSquad.SIZE:mech?MechanizedSquad.SIZE:sq[1];
-            CampaignCitySiege.infantryOrders.addLast(new CampaignSiegeInfantryOrder(town, motor?MotorSquad.ORDER:mech?MechanizedSquad.ORDER:0, size, sq[0], z.x + .5, z.z + .5, clock));
-            soldiers += size;
-            if ((motor && soldiers>=MotorSquad.LIMIT) || (mech && soldiers>=MechanizedSquad.LIMIT)) break;
+            CampaignCitySiege.infantryOrders.addLast(new CampaignSiegeInfantryOrder(town,0,sq[1],sq[0],z.x+.5,z.z+.5,clock));
+            soldiers += sq[1];
         }
         RadarAddonMod.LOGGER.info("[Siege] town {} resumed with no soldiers (not saved / siege older than its garrison): garrison of {} queued again", town, soldiers);
     }
 
-    public static boolean pendingGarrison(int town){
+    public static boolean pendingGarrison(int town,int order){
         var waiting=WAITING.get(town);
-        return waiting!=null && !waiting.isEmpty();
+        return waiting!=null && waiting.stream().anyMatch(o->o.kind==order);
     }
 
     /** Return the shared squad id. Keep survivors at the position and health they actually landed with. */
@@ -743,7 +747,9 @@ public final class SiegeInfantry {
         s.yBodyRot = yaw;
         s.yHeadRot = yaw;
         s.setKind(kind);
-        boolean air=template==SquadTemplate.INFANTRY && CampaignCitySiege.airborne(l,o.town);
+        var pair=CampaignCitySiege.defense(l,o.town);
+        s.corps=pair==null?null:pair.owner(o.kind);
+        boolean air=s.corps==CityCorps.AIR_ASSAULT;
         s.dress(i, air, template == SquadTemplate.MECHANIZED);
         if (template != null) {
             String title = air ? CityCorps.AIR_ASSAULT.title : template.title;

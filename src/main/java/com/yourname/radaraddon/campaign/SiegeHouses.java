@@ -10,8 +10,13 @@ final class SiegeHouses {
     static final byte GLASS=1, PANE=2, GRAY_PANE=3;
     private final Map<Long,Byte> glass = new HashMap<>();
 
+    private final Map<Long,Integer> streets;
+    Integer street(int x,int z){return streets.get(CityPlan.cell(x,z));}
+
     final java.util.List<CityPlan.House> buildings;
     SiegeHouses(CityPlan plan) {
+        // The planner has finished. Retain only the pavement lookup, not the full block plan.
+        streets=plan.street;
         buildings=java.util.List.copyOf(plan.houses);
         for (CityPlan.House h : plan.houses) {
             if (h.cells != null) {
