@@ -1,5 +1,5 @@
 # 交接
-- guard-50 [机场双机与返航](docs/ai/tasks/2026-12-18-air-wing.md) fix-air-wing-20261218，含 378384041def。
+- guard-50 [机场双机与返航](docs/ai/tasks/2026-12-18-air-wing.md) fix-air-wing-20261218@80bab5170a4d 含 378384041def，海猴已装 31243979，实机待验。
 - guard-50 [PAC 与服务器卡顿](docs/ai/tasks/2026-12-18-air-tps.md) fix-air-tps-20261218@378384041def 含 node68，海猴已装 38A21297，实机待验。
 - 海猴 city54 [节点 T-72、道路含水半砖、全宽河口、奇观补光与城市接力](docs/ai/tasks/2026-12-18-node68.md) fix-node68-t72-20261218，保留 e1bfe2125b4b，已随 378384041def 安装。
 - 海猴 city54 [前线 N-54](docs/ai/tasks/2026-12-17-front67.md) integrate-front67-haihou-20261217@e1bfe2125b4b 本机登记已装 03FE8DE0，含 ef1486cd5a9c 和[多道战壕](docs/ai/tasks/2026-12-17-front66.md)，实战待验。
