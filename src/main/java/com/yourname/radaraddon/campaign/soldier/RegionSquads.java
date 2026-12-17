@@ -29,11 +29,13 @@ public final class RegionSquads {
     public static void describe(ServerLevel l,Participant p,net.minecraft.nbt.CompoundTag row){
         if(p.owner()==null || p.type()!=Participant.FOOT || !p.key().startsWith("F"))return;
         SquadMind mind=null;
+        int riders=0;
         String reason="";
         int affected=0;
         for(var s:FriendGroup.of(l,p.owner())){
             if(s.postGroup!=null || !s.isAlive() || s.squadData==null || !p.key().equals("F"+s.squad))continue;
             mind=s.squadData.mind;
+            if(s.getVehicle() instanceof DeckSeat)riders++;
             if(s.isPassenger())continue;
             String why=s.motion.reason(l.getGameTime());
             if(why.isBlank() || why.equals("行进") || why.equals("接令"))continue;
@@ -41,6 +43,7 @@ public final class RegionSquads {
             if(why.equals(reason))affected++;
         }
         if(mind==null)return;
+        if(riders>0){row.putInt("riders",riders);row.putString("state","已乘车 "+riders+"/"+p.size());}
         row.putString("profile",mind.profile.label);
         row.putString("mood",mind.stress.mood().label);
         if(affected>0)row.putString("activity",reason+" "+affected);

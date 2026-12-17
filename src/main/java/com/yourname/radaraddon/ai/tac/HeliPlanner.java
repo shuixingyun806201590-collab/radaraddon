@@ -149,9 +149,28 @@ public final class HeliPlanner {
 		return c;
 	}
 
-	static HeliCommand gunSteer(HeliPicture p, HeliMemory m, TacV nose, TacV rel, double rh, double bearing) {
+	static HeliCommand landGun(HeliPicture p,HeliMemory m,TacV nose,TacV rel,double rh,double bearing){
+        // Stay on this side of the contact. Brake on approach instead of acquiring a distant run-in point.
+        double radius=p.kind==KIND_RK?210:150;
+        double error=rh-radius;
+        TacV axis=rh>1?rel.flat().unit():new TacV(Math.sin(p.yaw),0,Math.cos(p.yaw));
+        double approach=error>15?Math.min(45,Math.min((error-15)*.32,Math.sqrt(2*BRAKE*(error-15)))):
+                error< -15?Math.max(-14,(error+15)*.35):0;
+        TacV v=axis.scale(approach);
+        if(!p.los && rh<radius+80)v=v.add(axis.yaw(90*DEG).scale(5*Math.sin(p.t*.7)));
+        m.standBearing=bearing;
+        setPhase(m,rh>radius+80?HeliMode.TRANSIT:HeliMode.HOVER,p.t);
+        HeliCommand c=new HeliCommand(m.phase,new TacV(v.x,vHold(p,p.los?44:64),v.z),heading(rel,p.yaw),
+                approach>0?"对陆接近":approach<0?"对陆后移":"对陆悬停");
+        weapons(p,m,nose,rel,rel.len(),false,c);
+        if(!p.los){c.fireGun=false;c.fireRockets=false;}
+        return c;
+    }
+
+    static HeliCommand gunSteer(HeliPicture p, HeliMemory m, TacV nose, TacV rel, double rh, double bearing) {
 		double r = rel.len();
-		boolean big = p.tSpan >= BIG_SPAN;
+		if(p.landTarget)return landGun(p,m,nose,rel,rh,bearing);
+        boolean big = p.tSpan >= BIG_SPAN;
 		TacV stand = p.tpos.add(new TacV(Math.sin(m.standBearing), 0, Math.cos(m.standBearing)).scale(HOVER_RANGE));
 		if (m.phase == HeliMode.TRANSIT && big && rh < RUN_START) startRun(p, m, bearing);
 		if (m.phase == HeliMode.TRANSIT) {

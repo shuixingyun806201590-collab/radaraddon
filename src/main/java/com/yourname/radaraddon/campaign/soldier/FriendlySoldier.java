@@ -74,6 +74,7 @@ public final class FriendlySoldier extends SoldierMob {
     public void meetTransport(Vec3 point,long until) {
         facing=Float.NaN;marchPoint=point;marchUntil=pickupUntil=until;boarding=true;
     }
+    public boolean busyTransport(){return meetingTransport() || boarding();}
     boolean meetingTransport(){
         return pickupUntil>0 && level().getGameTime()<=pickupUntil && !isPassenger();
     }

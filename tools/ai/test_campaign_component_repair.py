@@ -35,10 +35,13 @@ check("REPAIR_CLEAR=CampaignBases.PLACE_DISTANCE+200" in rt, "replacement range 
 check("u.kind==CampaignKind.RADAR" in rep, "radar is never replaced on its own")
 check("d.clock-u.lastHit<wait" in rep and "n.blocks.containsValue(u.id)" in rep, "waits component_recovery and for the wreck blocks")
 check("u.retired=true" in rep and "newUnit(d,n,u.kind,u.pos)" in rep, "old unit retired, new unit of the same kind on the same spot")
-check(re.search(r"n\.battleStart<0&&d\.clock%20==0\)\{?repairComponents", rt) is not None, "no replacement during a battle")
+check(re.search(r"n\.battleStart<0\|\|CampaignPacCycle\.manages\(n\)\)&&d\.clock%20==0\)\{?repairComponents", rt) is not None, "only managed PAC nodes enter repair during battle")
+
+check("CampaignSiegeTanks.siege(u)||CampaignFront.sideVehicle(u))continue" in rep,
+      "siege defenders use their own model slots instead of generic component replacement")
 
 # Radar loss
-check(re.search(r"if\(any&&eye!=null&&!eye\.alive\(\)&&!weapons\)\{scuttle\(l,d,n\);any=false;", rt) is not None,
+check(re.search(r"if\(!CampaignPacCycle\.manages\(n\)&&any&&eye!=null&&!eye\.alive\(\)&&!weapons\)\{scuttle\(l,d,n\);any=false;", rt) is not None,
       "dead radar disables the node once its launchers are gone too (user 10-23; rebuild clock / stronghold)")
 sc = rt.split("static void scuttle")[1].split("\n    }\n")[0]
 check("u.hp=0" in sc and "CampaignRewards" not in sc and "CampaignCombat.damage" not in sc, "scuttled parts pay no reward")
@@ -46,7 +49,7 @@ check("CampaignBases.destroy(l,d,u)" in sc, "scuttled parts' blocks are removed"
 check("n.strike()?null:component(d,n,CampaignKind.RADAR)" in rt, "strike zones have no radar rule")
 
 # Partial placement
-check("place(l,d,n,pads)" in bases and "!n.blocks.containsValue(u.id)&&!CampaignFront.sideVehicle(u))missing.add(u)" in bases,
+check("place(l,d,n,pads)" in bases and "!n.blocks.containsValue(u.id)&&!CampaignFront.sideVehicle(u)&&!CampaignGroundTanks.owns(d,u))missing.add(u)" in bases,
       "only unplaced live components are laid next to a standing node")
 pl = bases.split("private static void place(")[1].split("private static void rollback")[0]
 check("if(!partial&&CampaignTerrain.protectedArea" in pl, "a replacement never relocates the node for a player site")

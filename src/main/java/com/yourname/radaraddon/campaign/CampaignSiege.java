@@ -61,10 +61,10 @@ public final class CampaignSiege {
     static long invulnTicks(CampaignSite s){return s.fast?60*20:10*60*20;}
     static long graceTicks(CampaignSite s){return s.fast?20*20:60*20;}
     static long noTargetTicks(CampaignSite s){return s.fast?60*20:3*60*20;}
-    static long formationCooldown(CampaignSite s){return s.fast?60*20:8*60*20;}
+    static long formationCooldown(CampaignSite s){return s.fast?60*20:3*60*20;}
     /** 编队成功投弹后本波结尾推后：5 分钟，支线失败过 7 分钟。 */
     static long extendTicks(CampaignSite s){long m=s.failures>0?7:5;return s.fast?m*6*20:m*60*20;}
-    static long cooldown(CampaignSite s,int type){long sec=Math.max(30,COOLDOWN[type]-(long)CD_STEP*Math.max(0,s.wave-1));return s.fast?Math.max(10,sec/4)*20:sec*20;}
+    static long cooldown(CampaignSite s,int type){long sec=Math.max(30,COOLDOWN[type]-(long)CD_STEP*Math.max(0,s.wave-1));return s.fast?Math.max(10,sec/4)*20:Math.min(180,sec)*20;}
     static int airCap(CampaignSite s){return AIR_SLOTS+s.airExtra;}
     static int bomberCap(CampaignSite s){return BOMBER_SLOTS+s.bomberExtra;}
 }

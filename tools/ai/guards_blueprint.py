@@ -46,6 +46,13 @@ TURRET_BRIDGES = {'n90m': ((2,-1,0,3,0,2), (2,-1,1,3,1,2)), 'z90m': ()}
 TURRET_GLUE_TRIMS = {'n90m': {(5,-1,-2,6,2,2): (5,0,-2,6,2,2)}, 'z90m': {}}
 
 
+# The N-54 carries the same mount and bearing anchor. Its original core is already below the turret.
+for table in (SLOTS,MOUNTS,ANCHORS,KINDS,ELEVATION,TURRET_BRIDGES):
+    table['n54']=table['n90m']
+CORE_CELLS['n54']=(3,-1,0)
+TURRET_GLUE_TRIMS['n54']={}
+
+
 def ints(values):
     return 9, (3, list(values))
 
@@ -173,7 +180,9 @@ def generate(model, source):
 
 if __name__=='__main__':
     manifest = json.loads((FIXTURES/'manifest.json').read_text('utf8'))
+    manifest['vehicles'].update(json.loads((FIXTURES.parent/'motorized/manifest.json').read_text('utf8'))['vehicles'])
     for name,source in manifest['vehicles'].items():
+        if '--motor-only' in sys.argv and name!='N54':continue
         model = name.lower()
         root,taov = generate(model,source)
         for path,data in [(DATA/f'ground_blueprints/{model}.nbt',root),

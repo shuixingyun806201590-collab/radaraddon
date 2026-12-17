@@ -32,6 +32,12 @@ public class GroundCoreBlockEntity extends BlockEntity {
 		if (level instanceof net.minecraft.server.level.ServerLevel server
 				&& !GroundGuardCasualties.tick(server, this, driveModel)) return;
 		GroundPilots.coreTick(level, worldPosition, facing(), driveModel);
+        if(("truck".equals(driveModel) || "ifv8".equals(driveModel)) && getPersistentData().hasUUID("SupportOwner")
+                && level instanceof net.minecraft.server.level.ServerLevel server){
+            long ship=getPersistentData().getLong("SupportHull");
+            if(ship<=0 || VsPhysics.shipId(VsPhysics.shipAt(server,worldPosition))!=ship
+                    || !com.yourname.radaraddon.campaign.FriendlyArmor.ready(server,ship,this))return;
+        }
 		if ("ifv8".equals(driveModel) && level instanceof net.minecraft.server.level.ServerLevel server) {
 			if (ifvCombatBlocked) GroundIfvCombat.coreRemoved(level, worldPosition);
 			else GroundIfvCombat.coreTick(server, worldPosition, driveModel);

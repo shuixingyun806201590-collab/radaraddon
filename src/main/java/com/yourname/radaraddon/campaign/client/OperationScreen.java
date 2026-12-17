@@ -252,7 +252,7 @@ public final class OperationScreen extends Screen {
             g.drawString(font,corps.title,x+44,y+7,PAPER,false);
             String units=switch(corps){
                 case AIR_ASSAULT -> "5 人伞兵班 · IL-76 / JH17 / rseji";
-                case MOTORIZED -> "13 人班 · IFV8 / 火炮";
+                case MOTORIZED -> "13 人班 · N-54 / IFV8 / 火炮";
                 default -> "6 人班 · N90M / Z90M";
             };
             g.drawString(font,font.plainSubstrByWidth(units,w-49),x+44,y+21,C_AMBER,false);

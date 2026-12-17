@@ -46,8 +46,11 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         var root = Commands.literal("tank");
-        root.then(Commands.literal("spawn").requires(c -> c.hasPermission(2))
-                .executes(c -> order(c.getSource(),"spawn",null)));
+        var spawn=Commands.literal("spawn").requires(c -> c.hasPermission(2))
+                .executes(c -> order(c.getSource(),"spawn",null));
+        for(String type:List.of("truck","ifv8","n54","n90m","z90m"))
+            spawn.then(Commands.literal(type).executes(c->order(c.getSource(),"spawn-"+type,null)));
+        root.then(spawn);
         for (String verb : List.of("status","auto","hold","follow","escort","withdraw","cease","resume","dismiss"))
             root.then(Commands.literal(verb).executes(c -> order(c.getSource(),verb,null)));
         for (String verb : List.of("goto","attack"))
@@ -62,13 +65,14 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         ServerLevel l = p.serverLevel();
         if (!VsPhysics.isLiveLevel(l) || l.dimension() != Level.OVERWORLD) return fail(src,"只支持主世界");
         FriendlyTank t = ORDERS.get(p.getUUID());
-        if (mode.equals("spawn")) {
+        if (mode.equals("spawn") || mode.startsWith("spawn-")) {
+            String model=mode.equals("spawn")?"n90m":mode.substring(6);
             if (t != null || ORDERS.size() >= 8) return fail(src,"已有支援车或支援名额已满");
             if (p.isPassenger() || p.isSpectator()) return fail(src,"请站在地面呼叫支援");
             String team = TaovFactionBridge.teamKey(p);
             if (team == null || team.isBlank() || !GroundIfvTargets.register(l, INDEX)) return fail(src,"友军身份尚未就绪");
-            var bp = GroundTankSpawner.blueprint(l, "n90m");
-            if (bp == null || TaovAiBridge.schematicMissing("radaraddon-n90m")) return fail(src,"缺少 N90M 蓝图");
+            var bp = GroundTankSpawner.blueprint(l,model);
+            if (bp == null || TaovAiBridge.schematicMissing("radaraddon-"+model)) return fail(src,"缺少 "+model+" 蓝图");
             Vec3 at = p.position().add(p.getLookAngle().multiply(1,0,1).normalize().scale(16));
             Vec3 ground = CampaignGroundTanks.spot(l,bp,at.x,at.z);
             if (ground == null || Math.abs(ground.y-p.getY()) > 5 || !l.getWorldBorder().isWithinBounds(net.minecraft.core.BlockPos.containing(ground)))
@@ -80,15 +84,16 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                 if (bounds != null && bounds.intersects(box)) return fail(src,"生成点有载具");
             }
             t = new FriendlyTank(l,p.getUUID(),UUID.randomUUID(),team);
-            t.build = GroundTankSpawner.ally(l,ground,team);
+            t.model=model;
+            t.build = GroundTankSpawner.ally(l,ground,team,model);
             if (t.build == null) return fail(src,"车体队列已满或模板未加载");
             ORDERS.put(t.owner,t);
-            p.sendSystemMessage(Component.literal("友军 N90M 正在生成，完成后原地驻守"));
+            p.sendSystemMessage(Component.literal("友军 "+model+" 正在生成"));
             return 1;
         }
         if (t == null || t.level != l || t.build != null) return fail(src,"没有已就绪的支援车");
         if (mode.equals("status")) {
-            p.sendSystemMessage(Component.literal("N90M #" + t.ship + " " + t.mode + (t.cease ? " 停火" : "")
+            p.sendSystemMessage(Component.literal(t.model+" #" + t.ship + " " + t.mode + (t.cease ? " 停火" : "")
                     + " · " + driveReport(t) + " · " + GroundGuardCombat.status(l,t.ship)));
             return 1;
         }
@@ -98,6 +103,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                 || !l.getWorldBorder().isWithinBounds(net.minecraft.core.BlockPos.containing(point))
                 || !CampaignChunks.loaded(l,net.minecraft.core.BlockPos.containing(point)))) return fail(src,"目标必须在附近已加载区域内");
         if (mode.equals("dismiss")) {
+            if(t.ride!=null && !t.ride.empty())return fail(src,"请先让步兵下车");
             for (ServerPlayer rider : l.players()) if (CampaignIntel.playerShip(rider)==t.ship) return fail(src,"请先离车");
             stop(t);
             t.cease = true;
@@ -184,7 +190,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         if (t.ship <= 0 || (t.build == null ? TaovAiBridge.pooled(t.ship) : TaovAiBridge.availableNow().contains(t.ship)) || CampaignGroundTanks.byShip(t.ship) != null) return false;
         if (!(VsPhysics.loadedShipById(t.level,t.ship) instanceof ServerShip ship)) return false;
         var info = AIBlockNetwork.getOrCreate(ship).getAttachedData().get(TaovAISpawningUtils.AI_INFO);
-        return info != null && "n90m".equalsIgnoreCase(info.name) && "radaraddon".equals(info.namespace)
+        return info != null && t.model.equalsIgnoreCase(info.name) && "radaraddon".equals(info.namespace)
                 && AirSupportIdentity.ok(t.team,info.team,info.allies,info.hired,info.isFriendly);
     }
 
@@ -196,6 +202,10 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         for (FriendlyTank t : List.copyOf(ORDERS.values())) {
             ServerLevel l = t.level;
             if (t.build == null) {
+                if(t.ride!=null && l.getGameTime()%4==0){
+                    t.ride.tick();
+                    if(t.ride.empty())t.ride=null;
+                }
                 long age = l.getGameTime()-t.seen;
                 if (age > 5 && t.routed != null) {
                     if (ownsCore(t)) stop(t);
@@ -231,6 +241,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                 data.putLong("SupportDropPack",pack.asLong());
                 com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[ArmorDrop] N90M {} chute opened at {}",t.ship,pack);
             }
+            data.putString("SupportModel",t.model);
             data.putUUID("SupportOwner",t.owner);
             data.putUUID("SupportOrder",t.token);
             data.putLong("SupportHull",t.ship);
@@ -243,8 +254,12 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             t.build = null;
             t.seen = l.getGameTime();
             ACTIVE.put(t.ship,t);
-            if (p != null) p.sendSystemMessage(Component.literal(t.airDelivery ? "N90M 反推伞已展开，落地后自动支援步兵" : "N90M 自动支援步兵，/campaign tank hold 驻守"));
+            if (p != null) p.sendSystemMessage(Component.literal(t.airDelivery ? "N90M 反推伞已展开，落地后自动支援步兵" : t.model+" 自动支援步兵，/campaign tank hold 驻守"));
         }
+    }
+
+    private static boolean supported(String name){
+        return "n54".equalsIgnoreCase(name)||"n90m".equalsIgnoreCase(name)||"z90m".equalsIgnoreCase(name)||"ifv8".equalsIgnoreCase(name)||"truck".equalsIgnoreCase(name);
     }
 
     public static boolean ready(ServerLevel l,long id,GroundCoreBlockEntity core) {
@@ -256,7 +271,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                 if (pending.build != null && GroundTankSpawner.shipId(pending.build)==id) return false;
             if (VsPhysics.loadedShipById(l,id) instanceof ServerShip hull) {
                 var bb = AIBlockNetwork.getOrCreate(hull).getAttachedData().get(TaovAISpawningUtils.AI_INFO);
-                if (bb != null && "radaraddon".equals(bb.namespace) && "n90m".equalsIgnoreCase(bb.name)
+                if (bb != null && "radaraddon".equals(bb.namespace) && supported(bb.name)
                         && (bb.isFriendly || bb.hired)) return false;
             }
             return true;
@@ -267,6 +282,8 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             if (ORDERS.containsKey(owner) || !GroundIfvTargets.register(l, INDEX)) return false;
             t = new FriendlyTank(l, owner, tag.getUUID("SupportOrder"),tag.getString("SupportTeam"));
             t.ship = id;
+            if(tag.contains("SupportModel"))t.model=tag.getString("SupportModel");
+            if(!supported(t.model))return false;
             t.corePos = core.getBlockPos().immutable();
             if (!valid(t)) return false;
             t.cease = tag.getBoolean("SupportCease");
@@ -308,10 +325,19 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             t.driveStatus = "指挥员不可用";
             return false;
         }
-        if (t.seen >= t.nextDrive && !t.mode.equals("hold")) drive(t,player);
+        if(t.ride!=null && t.ride.busy()){
+            t.driveStatus=t.ride.status();stop(t);
+        }else if (t.seen >= t.nextDrive && !t.mode.equals("hold")) drive(t,player);
         return !t.cease && !t.mode.equals("goto");
     }
 
+    static boolean riding(FriendlySoldier soldier){
+        for(var t:ACTIVE.values())if(t.ride!=null && t.ride.contains(soldier.getUUID()))return true;
+        return false;
+    }
+    static void exit(ServerLevel l,java.util.Set<String> keys){
+        for(var t:ACTIVE.values())if(t.level==l && t.ride!=null && !keys.contains("T"+t.token))t.ride.unload(keys);
+    }
     static FriendlyTank transport(ServerLevel l,String key,UUID owner) {
         for(FriendlyTank t:ACTIVE.values())
             if(t.level==l && java.util.Objects.equals(owner,t.owner) && t.mode.equals("auto") && !t.returning && key.equals("T"+t.token))return t;
@@ -395,6 +421,9 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         Vec3 goal = follow ? CampaignIntel.playerPos(p) : t.goal;
         boolean auto = t.mode.equals("auto");
         Vec3 shared=auto && CampaignIntel.inWorld(here) ? RegionOrders.location(t.level,"T"+t.token,here.y) : null;
+        if(auto && t.ride!=null && shared==null){
+            t.driveStatus=t.ride.status();stop(t);return;
+        }
         if(shared!=null) {
             goal=shared;
             t.escort=Integer.MIN_VALUE;

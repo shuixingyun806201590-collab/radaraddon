@@ -440,7 +440,7 @@ public final class CampaignRuntime {
         }
         long componentWait=d.config.ticks("component_recovery"),vehicleWait=d.config.ticks("vehicle_recovery");
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
-            if(u.node!=n.id||u.kind.mobile()||u.retired||u.alive()||CampaignFront.sideVehicle(u))continue; // stronghold side-mission vehicles are never rebuilt
+            if(u.node!=n.id||u.kind.mobile()||u.retired||u.alive()||CampaignSiegeTanks.siege(u)||CampaignFront.sideVehicle(u))continue; // stronghold side-mission vehicles are never rebuilt
             if(u.kind==CampaignKind.RADAR&&!(n.type.equals("PAC")||n.coastal())&&!CampaignNuke.holds(d,n))continue; // a blind PAC/coastal node (launchers up) gets its radar back; so does a nuked node
             long wait=CampaignVehicles.vehicle(u.kind)?vehicleWait:componentWait;
             boolean nuclear=CampaignNuke.heavy(u.kind)&&(CampaignNuke.holds(d,n)||CampaignNuke.ruined(d,u.pos.x,u.pos.z));

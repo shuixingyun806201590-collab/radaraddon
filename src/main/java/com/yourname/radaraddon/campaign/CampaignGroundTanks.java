@@ -102,6 +102,7 @@ public final class CampaignGroundTanks {
     // The existing saved campaign key survives unload, rejoin and virtual travel.
     private static String hullModel(CampaignUnit u) {
         if (CampaignSiegeTanks.siege(u)) {
+            if (CityDefense.N54.equals(u.blueprint))return "n54";
             if ("radaraddon:ifv8".equals(u.blueprint)) return "ifv8";
             if ("radaraddon:n90m".equals(u.blueprint)) return "n90m";
             if ("radaraddon:z90m".equals(u.blueprint)) return "z90m";

@@ -144,9 +144,10 @@ final class RegionTransit {
             String key=p.key();
             FriendlyTank tank=FriendlyArmor.transport(l,key,p.owner());
             if(tank==null)continue;
+            if(tank.ride!=null && tank.ride.busy()){t.active.put(key,new Assignment(t.goal,true,tank.ride.status()));continue;}
             double d=t.goal.distance(p.x(),p.z());
             Boarding ride=rides.get(key);
-            if(ride==null && MarchPath.pickup(t.goal,d,0) && !all.isEmpty()){
+            if(ride==null && tank.ride==null && MarchPath.pickup(t.goal,d,0) && !all.isEmpty()){
                 ride=new Boarding(tank,t.goal,l.getGameTime());
                 rides.put(key,ride);
             }

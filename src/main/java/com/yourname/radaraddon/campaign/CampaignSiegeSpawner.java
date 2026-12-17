@@ -14,7 +14,7 @@ final class CampaignSiegeSpawner implements SiegeTankSpawner {
 	CampaignSavedData d;
     int activeTown=-1;
     CityDefense defense;
-    boolean hasN90,hasIfv,ifvReady;
+    boolean nReady,zReady,tankReady,ifvReady;
     int live;
 
 	@Override
@@ -24,10 +24,12 @@ final class CampaignSiegeSpawner implements SiegeTankSpawner {
 		Vec3 at = new Vec3(town.seedX[in], town.seedY(in), town.seedZ[in]);   // 11-12 audit: a quarter's seed has no street level (was y 1)
         String key=null;
         if(town.zone==activeTown && defense!=null){
-            key=defense.nextVehicle(hasN90,hasIfv,ifvReady,live);
+            key=defense.nextVehicle(nReady,zReady,tankReady,ifvReady,live);
             if(key==null)return false;
-            hasN90|="radaraddon:n90m".equals(key);
-            if("radaraddon:ifv8".equals(key)){hasIfv=true;ifvReady=false;}
+            if(CityDefense.N90.equals(key))nReady=false;
+            if(CityDefense.Z90.equals(key))zReady=false;
+            if(CityDefense.N54.equals(key))tankReady=false;
+            if(CityDefense.IFV.equals(key))ifvReady=false;
             live++;
         }
         CampaignUnit u = CampaignRuntime.newUnit(d, owner, CampaignKind.T72, at);

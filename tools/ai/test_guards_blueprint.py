@@ -19,6 +19,11 @@ DATA = ROOT / 'src/main/resources/data/radaraddon'
 FIXTURES = ROOT / 'tools/ai/fixtures/guards'
 COORD_KEYS = ('x','y','z','KineticPos','Source','Network')
 EXPECTED = {
+    'n54': {'ai': ((0,-1,0),(1,-1,0)), 'core': (3,-1,0), 'old_core': (3,-1,0),
+            'mount': (2,-2,0), 'tel': (2,-2,0), 'kind':'cbc', 'elevation':(-5.,25.),
+            'glue_bridges': ((2,-1,0,3,0,2),(2,-1,1,3,1,2)), 'glue_trims':{},'old_ai':(),
+            'weapons':{'createbigcannons:steel_quickfiring_breech':1,'radaraddon:heavymachinegunstandlow':1,
+                       'radaraddon:track_heavy':20,'radaraddon:aps_type_2_green':0}},
     'n90m': {'ai': ((0,-1,0),(1,-1,0)), 'core': (3,-1,0), 'old_core': (5,-1,0),
              'mount': (2,-2,0), 'tel': (2,-2,0), 'kind': 'cbc', 'elevation': (-5.,25.),
              'glue_bridges': ((2,-1,0,3,0,2),(2,-1,1,3,1,2)),
@@ -129,9 +134,10 @@ def check(name, fixture, baseline=None):
     assert unique('taov_core:ai_manager')==manager
     assert unique('radaraddon:ground_ai_core')==expect['core']
     assert cells[expect['core']][0]['Properties'][1]['facing']==(8,'west')
-    aps = cells[unique('radaraddon:aps_type_2_green')][1]
-    unique('radaraddon:aps_basic_green')
-    assert aps['Items']==(9,(10,[{'Slot':(1,0),'id':(8,'radaraddon:ap_sammo'),'Count':(1,4)}]))
+    if model!='n54':
+        aps = cells[unique('radaraddon:aps_type_2_green')][1]
+        unique('radaraddon:aps_basic_green')
+        assert aps['Items']==(9,(10,[{'Slot':(1,0),'id':(8,'radaraddon:ap_sammo'),'Count':(1,4)}]))
     for block_id,count in expect['weapons'].items():
         assert sum(s['Name'][1]==block_id for s,_ in cells.values())==count, block_id
 
@@ -195,7 +201,7 @@ def check(name, fixture, baseline=None):
     print(f'{name}: {len(cells)} body cells; hidden controllers; core retained on hull; '
           f'{len(entities)} source glue regions ({len(expect["glue_trims"])} hull trim) '
           f'+ {len(expect["glue_bridges"])} bearing joins; '
-          f'weapons/NBT preserved; sealed APS 4; {expect["kind"]} metadata PASS')
+          f'weapons/NBT preserved; {expect["kind"]} metadata PASS')
 
 
 if __name__=='__main__':
@@ -204,3 +210,6 @@ if __name__=='__main__':
     args = ap.parse_args()
     for name,fixture in json.loads((FIXTURES/'manifest.json').read_text('utf8'))['vehicles'].items():
         check(name,fixture,args.baseline_ref)
+    if not args.baseline_ref:
+        for name,fixture in json.loads((FIXTURES.parent/'motorized/manifest.json').read_text('utf8'))['vehicles'].items():
+            check(name,fixture)

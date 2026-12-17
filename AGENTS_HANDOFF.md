@@ -11,6 +11,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- 海猴 coord15 / integrate-coordination-20261215 [点车搭乘](docs/ai/tasks/2026-12-17-ride.md) RadioCommandMap、RegionControl、FriendlyArmor、FriendGroup、AirTaxi、战役载具计时、HeliPlanner 和 N-54 蓝图。radionet 17，合线前核验 city54 与机场。
 - 海猴 coord15 / integrate-coordination-20261215 [双军团](docs/ai/tasks/2026-12-17-dual-corps.md)，已装 c1ba4277df04 / F7E04239，含 a5a64bbe55cc，campaign 25。刷车与联防待实机，首都切区超时见卡。
 - 海猴 coord15 / integrate-coordination-20261215 [空降军团](docs/ai/tasks/2026-12-17-air-corps.md)，1a3de61c2a68，含已装 fe0cf050e13b，campaign 24，已登记未外推未通知。退出后自动核验与构建，结果见任务卡。
 - Codex / 海猴 [地形和城市施工](docs/ai/tasks/2026-12-17-city62.md) city54 树，perf-city62-20261217@653e3b5aa410 已推送登记并提醒。integrate-city62-haihou-20261217@9a9023dbc54d 本地合线，保留 a764f90b01a0、车组 dac9656a4e2b 及飞行 1ce704246092。海猴 81F30FB5 已装，crew 24，未含待审前线 B，实机待验。

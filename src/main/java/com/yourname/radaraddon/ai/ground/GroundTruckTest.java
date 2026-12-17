@@ -33,6 +33,7 @@ public final class GroundTruckTest {
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("radar_ai").requires(s -> s.hasPermission(2))
+                .then(guardCommands("n54"))
                 .then(guardCommands("n90m"))
                 .then(guardCommands("z90m"))
                 .then(Commands.literal("truck").then(Commands.literal("spawn").executes(c -> spawn(c.getSource(),"truck"))))
@@ -92,6 +93,7 @@ public final class GroundTruckTest {
         source.sendSuccess(() -> Component.literal("正在前方18格生成" + switch (model) {
             case "truck" -> "卡车";
             case "ifv8" -> "八轮步战车";
+            case "n54" -> "摩托化部队 N-54";
             case "n90m" -> "近卫坦克师 N90M";
             default -> "近卫坦克师 Z90M";
         } + "；完成后通知。请选择开阔平地。"), false);

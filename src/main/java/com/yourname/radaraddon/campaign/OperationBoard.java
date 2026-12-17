@@ -42,26 +42,45 @@ final class OperationBoard extends SavedData {
         counts.putInt(id.toString(),LandingRules.PARTY-remaining(id)+made);
         plan.put("parties",counts); setDirty();
     }
-    long motorWait(long now){
-        long[] v=plan.getLongArray("ifvSlots");
-        if(defense(active())==CityDefense.GROUND && v.length==4){
-            if(v[0]!=0 || v[1]!=0)return Long.MAX_VALUE;
-            // A shared motor/guards pool has only one IFV8 slot. Do not borrow the idle slot's timer.
-            return Math.max(0,(v[3]==Long.MAX_VALUE?v[2]:Math.max(v[2],v[3]))-now);
+    boolean guardReady(int slot,long now){return guardWait(slot,now)==0;}
+    long guardWait(int slot,long now){
+        long[] g=plan.getLongArray("guardSlots");
+        return g.length!=4?0:g[slot]!=0?Long.MAX_VALUE:Math.max(0,g[slot+2]-now);
+    }
+    void countGuards(CampaignSavedData d){
+        long n=0,z=0;
+        for(CampaignUnit u:d.units.values()){
+            if(!u.alive() || !CampaignSiegeTanks.siege(u)
+                || com.yourname.radaraddon.campaign.siege.SiegeTankPlan.zoneOf(u.group)!=active())continue;
+            if(CityDefense.N90.equals(u.blueprint))n=u.contact;
+            if(CityDefense.Z90.equals(u.blueprint))z=u.contact;
         }
-        return MotorRoster.waitTicks(v,now);
+        long[] old=plan.getLongArray("guardSlots"),next=CityDefense.trackPair(old,d.clock,n,z);
+        if(!Arrays.equals(old,next)){plan.putLongArray("guardSlots",next);setDirty();}
+    }
+    long motorWait(long now,int slot){
+        boolean shared=defense(active())==CityDefense.GROUND;
+        if(shared && plan.getBoolean("lastN54")!=(slot==1))return Long.MAX_VALUE;
+        long[] m=plan.getLongArray("motorSlots");
+        if(m.length!=4)return 0;
+        if(shared)slot=0;
+        return m[slot]!=0?Long.MAX_VALUE:Math.max(0,m[slot+2]-now);
     }
     void countMotor(CampaignSavedData d){
-        long a=0,b=0;
+        long tank=0,ifv=0;
         for(CampaignUnit u:d.units.values()){
-            if(!u.alive()||!CampaignSiegeTanks.siege(u)||!"radaraddon:ifv8".equals(u.blueprint)
+            if(!u.alive()||!CampaignSiegeTanks.siege(u)
                     ||com.yourname.radaraddon.campaign.siege.SiegeTankPlan.zoneOf(u.group)!=active())continue;
-            if(a==0)a=u.contact;else {b=u.contact;break;}
+            if(CityDefense.N54.equals(u.blueprint))tank=u.contact;
+            if(CityDefense.IFV.equals(u.blueprint))ifv=u.contact;
         }
-        long[] old=plan.getLongArray("ifvSlots"),next=MotorRoster.reconcile(old,d.clock,a,b);
+        boolean shared=defense(active())==CityDefense.GROUND;
+        long[] old=plan.getLongArray("motorSlots");
+        long[] next=CityDefense.trackPair(old,d.clock,shared && tank==0?ifv:tank,shared?0:ifv);
         if(!Arrays.equals(old,next)){
-            plan.putLongArray("ifvSlots",next);plan.remove("ifvIssued");setDirty();
-            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Siege] IFV8 town {} contacts {},{} ready {},{} clock {}",active(),next[0],next[1],next[2],next[3],d.clock);
+            if(shared && next[0]!=0)plan.putBoolean("lastN54",tank!=0);
+            plan.putLongArray("motorSlots",next);
+            plan.remove("ifvSlots");plan.remove("ifvIssued");setDirty();
         }
     }
     int absent;
@@ -202,7 +221,7 @@ final class OperationBoard extends SavedData {
     private void reply(ServerPlayer p,OperationRequest q,String msg){
         CompoundTag t=new CompoundTag();
         if(q.atlas()!=map.version) {t.put("atlas",map.atlas); t.putLong("version",map.version);}
-        if(q.action()!=READ||q.plan()!=revision) {var snapshot=plan.copy();snapshot.remove("parties");snapshot.remove("ifvSlots");t.put("plan",snapshot);t.putLong("rev",revision);}
+        if(q.action()!=READ||q.plan()!=revision) {var snapshot=plan.copy();snapshot.remove("parties");snapshot.remove("ifvSlots");snapshot.remove("guardSlots");snapshot.remove("motorSlots");t.put("plan",snapshot);t.putLong("rev",revision);}
         if(active()>=0)t.putInt("left",plan.getInt("left"));
         t.putBoolean("available",available(p.serverLevel().getServer().overworld().getGameTime()));
         if(!msg.isEmpty())t.putString("msg",msg);

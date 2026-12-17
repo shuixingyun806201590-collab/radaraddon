@@ -498,7 +498,8 @@ public final class RadioCommandMap {
                 }
                 if(inside(next[0],next[1]) && steps>2)RadioCopChrome.ring(g,next[0],next[1],4,1,MIL_FRIEND);
             }
-            if(hot)hover=roster.number(u)+"  "+description(u)+(u.getInt("eta")>0?" · 约 "+u.getInt("eta")+" 秒":"");
+            if(hot)hover=(footOnly() && selectable(u) && (u.getBoolean("ride") || u.getBoolean("lift"))?
+                    (u.getBoolean("lift")?"右键降落接人 · ":"右键登车 · "):"")+roster.number(u)+"  "+description(u)+(u.getInt("eta")>0?" · 约 "+u.getInt("eta")+" 秒":"");
         }
         var active=targets();
         if(link.ready() && !landing && !box && !pan && (right || inside(a,b) && control(a,b)==0)){
@@ -724,7 +725,7 @@ public final class RadioCommandMap {
             }else{
                 boolean mixed=(types(true)&3)==3;
                 line(g,f,9,top+18,mixed?"双击右键  ·  车辆优先走公路":"Tab 轮选   Shift 加选",MIL_TEXT);
-                line(g,f,9,top+30,mixed?"步兵自动搭乘，满员后步行":footOnly()?"点楼进驻   右拖队形":"双击兵牌选中视野内同类",mixed?MIL_AMBER:MIL_TEXT);
+                line(g,f,9,top+30,mixed?"步兵自动搭乘，满员后步行":footOnly()?"右键载具搭乘 · J 合班":"双击兵牌选中视野内同类",mixed?MIL_AMBER:MIL_TEXT);
             }
         }
         if(total()>visible()) {
@@ -748,6 +749,13 @@ public final class RadioCommandMap {
             cell(g,f,bottom()+19,1,3,"撤尾",false,link.mayOrder()&&!queue().isEmpty());
             cell(g,f,bottom()+19,2,3,link.mayOrder()?(age<confirm?"确认":"取消"):"退出",false,link.active() || hasRoute());
             boolean board=(types(true)&1)!=0 && lift(false)!=null;
+            if(footOnly()){
+                boolean riding=targets().stream().anyMatch(u->u.getInt("riders")>0);
+                cell(g,f,bottom()+38,0,2,riding?"U 下车":board?"登机":"右键载具",false,riding || board);
+                cell(g,f,bottom()+38,1,2,"J 合班",false,canOrganize(1));
+                line(g,f,7,bottom()+59,age<noticeUntil?notice:"右键载具搭乘 · 满员拆队",age<noticeUntil?GOLD:GRAY);
+                return;
+            }
             boolean unload=lift(true)!=null || selection.automatic() && !handheld;
             if(unload)cell(g,f,bottom()+38,0,board?2:1,lift(true)!=null?"U 降落 / 卸载":"呼叫 CH-53",landing,true);
             if(board)cell(g,f,bottom()+38,unload?1:0,unload?2:1,"登机",false,link.mayOrder());
@@ -819,6 +827,10 @@ public final class RadioCommandMap {
         line(g,f,8,bottom()+41,"当前目标 + "+size+" 个后续点",MIL_TEXT);
         line(g,f,8,bottom()+56,age<noticeUntil?notice:"点击节点选择并定位",MIL_AMBER);
     }
+    private void mergeSelected(){
+        if(!canOrganize(1)){note("选中至少两支己方步兵班 · 合计最多 5 人");return;}
+        rosterChangedAt=age;submit("merge",null,recipients(false),false);
+    }
     private void toolClick(int col,double a,double b){
         if(tab==3){
             if(b>=bottom()+17 || !canOrganize(col)){note("请检查归属、人数和选组");return;}
@@ -889,17 +901,28 @@ public final class RadioCommandMap {
             inFlight=click;waitUntil=age+2;
         }else waypoints.addLast(click);
         echo=point;orderTick=age;rejected=false;
-        echoText=action.endsWith("fast")?"快速移动":action.endsWith("enter")?"进驻建筑":action.startsWith("line")?"队形":action.equals("place")?"改点":action.endsWith("board")?"登机":action.endsWith("unload")?"降落":
+        echoText=action.endsWith("fast")?"快速移动":action.endsWith("enter")?"进驻建筑":action.startsWith("line")?"队形":action.equals("place")?"改点":action.equals("embark")?"搭乘":action.equals("dismount")?"下车":action.endsWith("board")?"登机":action.endsWith("unload")?"降落":
             (append?"追加 ":"")+(mode==0?"移动":RegionLink.PRESETS[mode]);
     }
     private void issue(double a,double b,boolean append) {
         Vec3 at=view.screenToWorld(a,b,x,y,w,h);
         if(at==null)return;
-        CompoundTag ch=lift(false);
-        if(ch!=null && (types(true)&1)!=0){
-            int[] icon=badges.get(ch.getString("key"));
-            if(icon!=null && Math.abs(icon[0]-a)<=10 && Math.abs(icon[1]-b)<=10){
-                submit("board",BlockPos.containing(ch.getDouble("x"),0,ch.getDouble("z")),recipients(true),append);
+        if(footOnly()){
+            CompoundTag vehicle=null;
+            double nearest=11;
+            for(var u:rows){
+                if(!selectable(u) || !(u.getBoolean("ride") || u.getBoolean("lift")))continue;
+                int[] icon=badges.get(u.getString("key"));
+                if(icon==null)continue;
+                double d=Math.max(Math.abs(icon[0]-a),Math.abs(icon[1]-b));
+                if(d<nearest){nearest=d;vehicle=u;}
+            }
+            if(vehicle!=null){
+                String foot=recipients(false);
+                if(foot==null){note("请重新选择步兵");return;}
+                tap=null;
+                submit("embark",BlockPos.containing(vehicle.getDouble("x"),0,vehicle.getDouble("z")),
+                        foot+","+vehicle.getString("key"),false);
                 return;
             }
         }
@@ -952,6 +975,13 @@ public final class RadioCommandMap {
             landing=false;mode=Math.min(3,Math.max(0,(int)((a-rail-4)*4/(rw-4))));return;
         }
         if(button==0 && b>=bottom()+38 && b<bottom()+55){
+            if(footOnly()){
+                if(a>=rail+4+(rw-4)/2){mergeSelected();return;}
+                if(targets().stream().anyMatch(u->u.getInt("riders")>0)){
+                    submit("dismount",null,recipients(false),false);return;
+                }
+                if(lift(false)==null){note("请右键点击友军载具图标");return;}
+            }
             boolean both=lift(true)!=null;
             if(!both && !(selection.automatic() && !handheld) && ((types(true)&1)==0 || lift(false)==null)){
                 if(a<rail+4+(rw-4)/2)pickType(1,Screen.hasShiftDown());
@@ -1127,7 +1157,11 @@ public final class RadioCommandMap {
             selection.cycle(types(false),keys);confirm=0;landing=false;mode=0;reveal();
             return true;
         }
+        if(key==74 && footOnly()){mergeSelected();return true;}
         if(key==85){
+            if(footOnly() && targets().stream().anyMatch(u->u.getInt("riders")>0)){
+                submit("dismount",null,recipients(false),false);return true;
+            }
             if(lift(true)!=null){landing=true;box=false;noticeUntil=0;}
             else note("请先选中 CH-53");
             return true;

@@ -36,12 +36,23 @@ public enum CityDefense {
         return pairs*b+(spare>=b?b:0);
     }
     int total(int raw){return quota(raw,first)+quota(raw,second);}
-    int vehicleCap(){return this==MOBILE?2:com.yourname.radaraddon.campaign.siege.SiegeDirector.TANK_CAP;}
-    String nextVehicle(boolean n90,boolean ifv,boolean ifvReady,int live){
+    int vehicleCap(){return this==GROUND?3:2;}
+    static final String N54="radaraddon:n54", N90="radaraddon:n90m", Z90="radaraddon:z90m", IFV="radaraddon:ifv8";
+    // A destroyed hull cools down independently. Virtualisation keeps the contact alive.
+    static long[] trackPair(long[] old,long now,long n90,long z90){
+        long[] next=old.length==4?old.clone():new long[4];
+        if(next[0]!=0 && n90==0)next[2]=now+MotorRoster.DELAY;
+        if(next[1]!=0 && z90==0)next[3]=now+MotorRoster.DELAY;
+        next[0]=n90;next[1]=z90;
+        return next;
+    }
+    String nextVehicle(boolean nReady,boolean zReady,boolean tankReady,boolean ifvReady,int live){
         if(live>=vehicleCap())return null;
-        if(has(MECHANIZED) && !n90)return "radaraddon:n90m";
-        if(has(MOTORIZED) && (this==MOBILE || !ifv) && ifvReady)return "radaraddon:ifv8";
-        if(has(MECHANIZED) && (this!=GROUND || ifv || live<2))return "radaraddon:z90m";
-        return null;
+        if(has(MECHANIZED)){
+            if(nReady)return N90;
+            if(zReady)return Z90;
+        }
+        if(has(MOTORIZED) && tankReady)return N54;
+        return has(MOTORIZED) && ifvReady?IFV:null;
     }
 }

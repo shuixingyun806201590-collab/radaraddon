@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.ai.coordination.*;
+import com.yourname.radaraddon.campaign.soldier.RegionSquads;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
 import com.yourname.radaraddon.network.*;
 import com.yourname.radaraddon.radionet.*;
@@ -146,13 +147,13 @@ public final class RegionControl {
             case "return" -> RegionTask.RETURN;
             default -> -1;
         };
-        boolean transport=op.equals("unload") || op.equals("board");
+        boolean transport=op.equals("unload") || op.equals("board") || op.equals("embark") || op.equals("dismount");
         boolean editRoute=(op.equals("pop") || op.equals("cancel")) && !r.arg().isEmpty();
         if(mode>=0 || transport || editRoute || op.equals("enqueue")) {
             boolean explicit=!r.arg().isEmpty() && !r.arg().equals("*");
             if((op.equals("fast") || op.equals("enter")) && (!explicit || r.source()!=RADIO))return "请在电台选择单位";
             if((transport || append || editRoute) && !explicit)return "请先选中单位";
-            if(!editRoute && !allowedPoint(p,r,iff))return "请选世界内的有效坐标或同网标记";
+            if(!editRoute && !op.equals("dismount") && !allowedPoint(p,r,iff))return "请选世界内的有效坐标或同网标记";
             RegionGoal goal=mode>0?new RegionGoal(r.x(),r.z(),-1,-1):RegionOrders.point(r.x(),r.z());
             if(op.equals("enqueue")) {
                 if(r.source()!=RADIO || t==null || t.order!=RegionTask.ADVANCE)return "请先下达推进指令";
@@ -167,7 +168,7 @@ public final class RegionControl {
                 if(r.source()!=RADIO)return "请使用战术电台";
                 if(!r.arg().equals("*")) {
                     String[] keys=r.arg().split(",",-1);
-                    if(keys.length>RegionTask.MAX_GROUPS+(op.equals("board")?1:0))return "最多选择 8 组";
+                    if(keys.length>RegionTask.MAX_GROUPS+(op.equals("board") || op.equals("embark")?1:0))return "最多选择 8 组";
                     for(String key:keys) {
                         Participant u=service.units.get(key);
                         if(u==null || u.owner()==null || !u.available() || !picked.add(key) ||
@@ -241,19 +242,48 @@ public final class RegionControl {
                                    String team,int iff,String op,int mode,boolean append,Set<String> picked) {
         UUID me=p.getUUID();
         boolean edit=op.equals("pop") || op.equals("cancel");
-        boolean lift=op.equals("unload") || op.equals("board");
+        boolean manual=op.equals("embark");
+        boolean lift=op.equals("unload") || op.equals("board") || manual;
+        FriendlyTank ground=null;
+        if(op.equals("dismount")){
+            if(append || picked.stream().anyMatch(k->service.units.get(k).type()!=Participant.FOOT))return "请只选步兵";
+            FriendlyArmor.exit(p.serverLevel(),picked);
+            return "§a已通知停车下客";
+        }
         Set<String> infantry=new LinkedHashSet<>();
         AirSupportSortie flight=null;
         String aircraft=null;
         for(String key:picked){
             Participant u=service.units.get(key);
             if(op.equals("enter") && u.type()!=Participant.FOOT)return "仅步兵可进驻";
-            if(service.air.transport(key)!=null){
+            if(manual && u.type()==Participant.VEHICLE){
+                if(ground!=null)return "请指定一辆友军载具";
+                ground=FriendlyArmor.transport(p.serverLevel(),key,u.owner());
+                if(ground==null || !me.equals(u.owner()))return "请选择自己的可用支援车";
+            }else if(service.air.transport(key)!=null){
                 if(flight!=null || !me.equals(u.owner()))return "请选择自己的 CH-53";
                 flight=service.air.transport(key);aircraft=key;
             }else if(u.type()==Participant.FOOT && me.equals(u.owner()))infantry.add(key);
+            else if(manual)return "请选择自己的步兵和一台载具";
             RegionTask route=t==null?null:t.routes.get(key);
             if(!lift && append && route!=null && route.queue.size()>=RegionTask.MAX_QUEUE)return "队列已满";
+        }
+        if(manual && (infantry.isEmpty() || (flight==null)==(ground==null)))return "请指定一台载具及步兵小队";
+        if(ground!=null){
+            if(append || ground.ride!=null && ground.ride.busy())return "载具正在接送，请稍候";
+            var soldiers=RegionSquads.manifest(p.serverLevel(),me,infantry);
+            if(soldiers.isEmpty() || soldiers.size()!=infantry.stream().mapToInt(k->service.units.get(k).size()).sum()
+                    || soldiers.stream().anyMatch(s->FriendlyArmor.riding(s) || s.busyTransport()))return "班组已有成员在乘车或接送中";
+            var at=com.yourname.radaraddon.vs2.VsPhysics.worldPos(com.yourname.radaraddon.vs2.VsPhysics.loadedShipById(ground.level,ground.ship));
+            if(!CampaignIntel.inWorld(at) || soldiers.stream().anyMatch(s->s.distanceToSqr(at)>160*160))return "请先将步兵集结到车辆 160 米内";
+            if(ground.ride==null)ground.ride=new RadioRide(ground);
+            ground.ride.board(soldiers);
+            if(t!=null){
+                for(String key:picked){t.routes.remove(key);t.release(key);}
+                if(t.reselect && t.routes.isEmpty() && t.joined.size()==1)service.plans.remove(t.id);
+                service.changed(t,"指定乘车");
+            }
+            return "§a停车接人 · 满员后自动分队";
         }
         if(lift && (flight==null || op.equals("board") && infantry.isEmpty()))return "请选择运输机和己方步兵";
         if(t!=null && !lift && !edit && t.routes.size()+picked.stream().filter(k->!t.routes.containsKey(k)).count()>96)
@@ -278,6 +308,7 @@ public final class RegionControl {
             if(service.transit.buildings.at(p.serverLevel(),r.x(),r.z())==null)return "建筑已变化，请重新选择";
             target=target.enter();
         }
+        if(!append && !op.equals("pop"))FriendlyArmor.exit(p.serverLevel(),picked);
         RegionTask parent=t;
         if(parent==null){
             parent=new RegionTask(UUID.randomUUID(),me,team,target,mode);
@@ -356,6 +387,9 @@ public final class RegionControl {
             if(u.type()==Participant.VEHICLE){
                 FriendlyTank tank=FriendlyArmor.transport(p.serverLevel(),u.key(),u.owner());
                 if(tank!=null){
+                    row.putBoolean("ride",p.getUUID().equals(tank.owner));
+                    row.putString("name",owner.getScoreboardName()+" · "+tank.model.toUpperCase(Locale.ROOT));
+                    if(tank.ride!=null)row.putString("state",tank.ride.status());
                     row.putIntArray("drive",com.yourname.radaraddon.ai.ground.GroundNavGoto.preview(tank.ship,u.x(),u.z()));
                     row.putIntArray("road",s.transit.remaining(u));
                 }

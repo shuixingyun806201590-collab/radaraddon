@@ -18,6 +18,7 @@ public final class HeliPicture {
 	public boolean gun = true;
 	/** Ground / sea target (HeliPilot: a VS hull; rseji-rk: a player first), its size (largest span, m) and a clear line to it from us. */
 	public boolean hasTarget;
+    public boolean landTarget;
 	public TacV tpos = TacV.ZERO, tvel = TacV.ZERO;
 	public double tSpan;
 	public boolean los = true;

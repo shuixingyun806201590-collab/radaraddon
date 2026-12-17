@@ -99,7 +99,7 @@ public final class GroundGuardCasualties {
                 || old.getBlock() == next.getBlock() || !criticalBlock(old)) return;
         GroundGuardLife state = at(level, pos);
         if (!eligible(state)) return;
-        if (coreBlock(old) || "n90m".equals(state.model) && pos.equals(state.mount))
+        if (coreBlock(old) || GroundGuardRules.cannon(state.model) && pos.equals(state.mount))
             die(state, coreBlock(old) ? "AI core destroyed" : "cannon mount destroyed");
     }
 
@@ -198,7 +198,7 @@ public final class GroundGuardCasualties {
                 : VsPhysics.pointToWorld(state.ship, Vec3.atCenterOf(state.mount).add(0, 1, 0), false);
         double mass = GroundTaovTurret.inertiaMass(state.ship);
         if (Double.isFinite(mass) && mass > 0) AiCombatMass.sinkNow(state.level, state.shipId, mass);
-        boolean detached = "n90m".equals(state.model) && state.mount != null
+        boolean detached = GroundGuardRules.cannon(state.model) && state.mount != null
                 && com.yourname.radaraddon.ai.ground.debris.GroundTurretBlowoff.detach(state.level, state.shipId, state.mount);
         // Capture before native settlement can return the ship to its pool. Never
         // remove a VS structure from inside a block replacement callback.
@@ -255,7 +255,7 @@ public final class GroundGuardCasualties {
             if (!state.campaignSettled) {
                 state.campaignSettled = true;
                 CampaignUnit unit = CampaignSavedData.get(state.level).byShip(state.shipId);
-                if (unit != null && unit.alive() && ("radaraddon:n90m".equals(unit.blueprint) || "radaraddon:z90m".equals(unit.blueprint)))
+                if (unit != null && unit.alive() && ("radaraddon:n54".equals(unit.blueprint) || "radaraddon:n90m".equals(unit.blueprint) || "radaraddon:z90m".equals(unit.blueprint)))
                     CampaignCombat.damage(state.level, unit, unit.hp, null);
             }
             long age = state.level.getGameTime() - state.deadAt;

@@ -11,6 +11,8 @@ final class FriendlyTank {
     final ServerLevel level;
     final String team;
     GroundTankBuild build;
+    String model="n90m";
+    RadioRide ride;
     long ship, nextDrive, seen, laneUntil;
     net.minecraft.core.BlockPos corePos;
     Vec3 laneOrigin, laneDirection;

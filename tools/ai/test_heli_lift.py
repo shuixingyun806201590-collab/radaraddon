@@ -140,7 +140,11 @@ class ServerPlayer extends FriendlySoldier {
   if(s.contains("绳降不通"))moved++;
  }
 }
+class FriendlyArmor {static boolean riding(FriendlySoldier s){return false;}}
+class RegionOrders{boolean urgent;static RegionOrders get(ServerLevel l){return new RegionOrders();}}
+class FriendGroup{static int split;static int splitPassengers(ServerLevel l,UUID owner,Set<UUID> ids){split=ids.size();return 1;}}
 class FriendlySoldier extends LivingEntity {
+ boolean busyTransport(){return false;}
  Vec3 position(){return new Vec3(0,0,0);}
  UUID id=UUID.randomUUID();boolean riding;
  UUID getUUID(){return id;}
@@ -330,6 +334,17 @@ public class LiftProbe {
    for(int i=0;i<30;i++){l.t++;p.taxi.tick(l,l,p);}
    assert !p.carrying && p.order.landingY()<2;
    assert AirTaxi.command(owner,4,0,0).startsWith("§a") && p.taxi==null;
+  }
+  {
+   l=new ServerLevel();owner=new ServerPlayer(l);l.owner=owner;owner.x=20;
+   var trip=AirSupportOps.flight;trip.owner=owner.id;trip.untilTick=10000;
+   var taxi=new HeliPilot();HeliDriver.current=taxi;
+   DeckSeat.all.clear();RegionSquads.squad.clear();
+   for(int i=0;i<8;i++)RegionSquads.squad.add(new FriendlySoldier());
+   assert AirTaxi.dispatch(owner,trip,"embark",0,0,Set.of("F1"),false).startsWith("§a");
+   taxi.landed=true;
+   for(int n=0;n<40;n++){l.t++;taxi.taxi.tick(l,l,taxi);}
+   assert FriendGroup.split==6 && DeckSeat.all.size()==6 && taxi.carrying;
   }
   // The ground commander stays at base. Carry six, six and three; do not reselect a late spawn.
   l=new ServerLevel();owner=new ServerPlayer(l);l.owner=owner;owner.x=20;

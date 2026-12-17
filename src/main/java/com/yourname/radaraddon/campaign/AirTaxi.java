@@ -2,6 +2,7 @@ package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.ai.tac.*;
 import com.yourname.radaraddon.campaign.soldier.FriendlySoldier;
+import com.yourname.radaraddon.campaign.soldier.FriendGroup;
 import com.yourname.radaraddon.campaign.soldier.RegionSquads;
 import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
 import com.yourname.radaraddon.radionet.*;
@@ -29,6 +30,7 @@ public final class AirTaxi {
     private double closest;
     private boolean ropeFailed,ropeReady,announced,playerOnLine;
     private final long[] nextLane=new long[2];
+    private boolean singleLift;
     private boolean collecting,moving,finished,expanded,ropes;
     private TacV goal,pad;
     private long id=Long.MIN_VALUE/2,search,started,boardedAt=-1;
@@ -96,7 +98,7 @@ public final class AirTaxi {
            !l.getWorldBorder().isWithinBounds(BlockPos.containing(x,0,z)))return "§e落点超出范围";
         long now=l.getGameTime();
         boolean delivery=op.equals("unload");
-        boolean board=op.equals("board");
+        boolean board=op.equals("board") || op.equals("embark");
         if(now>=s.untilTick && (t==null || !t.committed() || !delivery || !groups.isEmpty() || append))
             return "§e留空时间已到，仅可调整本次卸载点";
         if(t==null && pilot.carrying)return "§e请先等步兵下机";
@@ -109,7 +111,10 @@ public final class AirTaxi {
         if(t!=null && !append && !groups.isEmpty() && (t.committed() || pilot.carrying))
             return "§e已接到乘员，请单独指定卸载点";
         Map<UUID,Vec3> list=new LinkedHashMap<>();
-        for(var soldier:RegionSquads.manifest(l,s.owner,groups))list.put(soldier.getUUID(),soldier.position());
+        for(var soldier:RegionSquads.manifest(l,s.owner,groups)){
+            if(op.equals("embark") && (FriendlyArmor.riding(soldier) || soldier.busyTransport()))return "§e步兵已在接送中";
+            list.put(soldier.getUUID(),soldier.position());
+        }
         if(!groups.isEmpty() && list.isEmpty())return "§e没有可登机的步兵";
         if(t==null){t=new AirTaxi(s);pilot.taxi=t;}
         ShuttleOrder order=new ShuttleOrder(op,new TacV(x,0,z),list);
@@ -139,7 +144,8 @@ public final class AirTaxi {
         TacV point=order.target();
         if(!order.people().isEmpty()){
             remaining.clear();remaining.putAll(order.people());
-            drop=order.action().equals("board")?null:point;
+            singleLift=order.action().equals("embark");
+            drop=singleLift || order.action().equals("board")?null:point;
             pickup(l,now);
         }else if(order.action().equals("unload")){
             if(collecting){drop=point;return;}
@@ -299,6 +305,12 @@ public final class AirTaxi {
                 retry(l,body,now);
             }
             return;
+        }
+        if(collecting && singleLift){
+            int split=FriendGroup.splitPassengers(l,sortie.owner,riders.keySet());
+            if(!remaining.isEmpty())message(l,"CH-53 留下 "+remaining.size()+" 人"+(split>0?" · 已另编小队":""));
+            remaining.clear();singleLift=false;
+            RegionOrders.get(l).urgent=true;
         }
         resetBoarding();departed=true;collecting=false;
         if(drop!=null){destination(drop.x,drop.z,now);return;}

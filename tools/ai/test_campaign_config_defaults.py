@@ -4,7 +4,7 @@ default and come by themselves in the control zones. Against the real CampaignCo
  1. a new config has cities 1, rails 1 and (user 11-06 again) roads 1; ground_ai stays off, as the user set it 10-31;
  2. a save from before cfg 3 (cities 0 was then the default: 0 could not be set) loads with both on; a save from before cfg 4
     (roads 0 since cfg 2 turned them off for every save) with roads on; ground_ai as saved;
- 3. a cfg 4 save keeps an admin's cities 0 / rails 0 / roads 0; the save carries cfg_ver 4;
+ 3. a cfg 4 save keeps an admin's cities 0 / rails 0 / roads 0; the save carries cfg_ver 6;
  4. the switches cities, rails, ground_ai take 0 and 1 and nothing else; rail_blocks_tick a whole number up to 4000.
 Mutants must fail. Needs only a JDK."""
 import os, subprocess, sys, tempfile
@@ -38,7 +38,7 @@ public class ConfigDefaultsCheck {
     CampaignConfig off=new CampaignConfig();
     check(off.set("cities",0)&&off.set("rails",0)&&off.set("roads",0),"cities, rails and roads can be set back to 0");
     CompoundTag t=off.save();
-    check(t.getInt("cfg_ver")==4,"the save carries cfg_ver 4 ("+t.getInt("cfg_ver")+")");
+    check(t.getInt("cfg_ver")==6,"the save carries cfg_ver 6 ("+t.getInt("cfg_ver")+")");
     CampaignConfig back=new CampaignConfig();back.load(t);
     check(back.get("cities")==0&&back.get("rails")==0&&back.get("roads")==0,"an admin's cities 0 / rails 0 / roads 0 survive save and load ("+back.get("cities")+", "+back.get("rails")+", "+back.get("roads")+")");
     // 4. the switches and the budget
@@ -46,6 +46,11 @@ public class ConfigDefaultsCheck {
     check(s.set("ground_ai",1)&&s.set("ground_ai",0)&&s.set("rails",1)&&s.set("cities",1),"the switches take 0 and 1");
     check(!s.set("rails",2)&&!s.set("cities",0.5)&&!s.set("ground_ai",3),"the switches take nothing else");
     check(s.set("rail_blocks_tick",400)&&!s.set("rail_blocks_tick",96.5)&&!s.set("rail_blocks_tick",4001),"rail_blocks_tick: a whole number up to 4000");
+    t.putInt("cfg_ver",5);t.putDouble("vehicle_recovery",600);
+    CampaignConfig migrated=new CampaignConfig();migrated.load(t);
+    check(migrated.get("vehicle_recovery")==180,"old vehicle defaults migrate");
+    t.putDouble("vehicle_recovery",90);migrated.load(t);
+    check(migrated.get("vehicle_recovery")==90,"custom timer retained");
     System.out.println("CampaignConfig defaults checks="+checks+" PASS");
   }
 }

@@ -173,6 +173,41 @@ public final class FriendGroup implements SoldierGroup {
         place(s, q, SquadSave.slot(s,q,FriendRules.slot(taken(q), mg)));
     }
 
+    /** Keep the ordered squad ID with the actual passengers. Move only the remainder, never respawn members. */
+    public static int splitPassengers(ServerLevel level,UUID owner,java.util.Set<UUID> aboard){
+        var groups=SLOTS.getOrDefault(level,Map.of()).get(owner);
+        if(groups==null || aboard.isEmpty())return 0;
+        int split=0;
+        for(var old:List.copyOf(groups)){
+            List<FriendlySoldier> rest=new ArrayList<>();
+            java.util.Set<UUID> seated=new java.util.HashSet<>();
+            for(var s:old)if(s!=null && s.isAlive()){
+                if(aboard.contains(s.getUUID()) && s.isPassenger())seated.add(s.getUUID());
+                else rest.add(s);
+            }
+            if(seated.isEmpty() || rest.isEmpty())continue;
+            var leader=rest.get(0);
+            var data=new SoldierSquad(FriendRules.nextSquadId(),-1,-1,leader.getX(),leader.getZ());
+            var before=SQUADS.get(old);
+            data.mind.recompose(List.of(before.mind),level.getGameTime());
+            java.util.Set<UUID> walking=new java.util.HashSet<>();
+            for(var s:rest)walking.add(s.getUUID());
+            data.mind.retainMembers(walking);before.mind.retainMembers(seated);
+            var next=new FriendlySoldier[SQUAD];
+            groups.add(next);SQUADS.put(next,data);
+            for(int i=0;i<old.length;i++){
+                var s=old[i];
+                if(s==null || !walking.contains(s.getUUID()))continue;
+                old[i]=null;
+                s.resetOrder(false);s.getNavigation().stop();
+                place(s,next,FriendRules.slot(taken(next),s.kind()==SoldierKind.LMG));
+            }
+            before.size=seated.size();split++;
+        }
+        if(split>0)refreshOrder(level,owner);
+        return split;
+    }
+
     /** Validate the entire operation before detaching a single slot. REG and entities stay intact. */
     public static String reorganize(ServerLevel l,UUID owner,java.util.Set<String> keys,String action,List<String> result){
         List<FriendlySoldier[]> squads=SLOTS.getOrDefault(l,Map.of()).get(owner);

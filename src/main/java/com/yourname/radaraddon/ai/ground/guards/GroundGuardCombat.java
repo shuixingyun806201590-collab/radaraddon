@@ -69,7 +69,7 @@ public final class GroundGuardCombat {
         if ((state.gun == null || !state.gun.available()) && now >= state.nextFind) {
             if (state.gun != null) state.gun.release();
             state.nextFind = now + GroundGuardRules.DEVICE_SCAN_INTERVAL;
-            state.gun = "n90m".equals(model) ? GroundGuardCannon.find(level, id, core) : GroundGuardHeavyGun.find(level, id);
+            state.gun = GroundGuardRules.cannon(model) ? GroundGuardCannon.find(level, id, core) : GroundGuardHeavyGun.find(level, id);
             state.searchNow(now, state.gun == null ? "等待原生主武器" : "主武器已连接");
         }
         if (!com.yourname.radaraddon.campaign.FriendlyArmor.ready(level, id, core)) {
@@ -260,7 +260,7 @@ public final class GroundGuardCombat {
         if (state != null) state.devices.apsRoundSpent(level, launcher);
     }
     public static String status(ServerLevel level, long shipId) {
-        GroundGuardState state = get(level, shipId); return state == null ? "N90M/Z90M攻击系统未连接" : state.describe();
+        GroundGuardState state = get(level, shipId); return state == null ? "地面载具攻击系统未连接" : state.describe();
     }
     public static String model(ServerLevel level, long shipId) {
         GroundGuardState state = get(level, shipId); return state == null ? "" : state.model;

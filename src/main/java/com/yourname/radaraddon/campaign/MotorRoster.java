@@ -2,11 +2,12 @@ package com.yourname.radaraddon.campaign;
 
 /** Each slot keeps its campaign contact across virtual/physical transfers, plus its own replacement deadline. */
 final class MotorRoster {
-    static final long DELAY=20L*60*10;
+    static final long DELAY=20L*60*3;
     private MotorRoster(){}
     static long[] reconcile(long[] old,long now,long first,long second){
         // [id A, id B, ready A, ready B]; B starts counting only after the opening unit joins.
         long[] v=old.length==4?old.clone():new long[]{0,0,now,Long.MAX_VALUE};
+        for(int i=2;i<4;i++)if(v[i]!=Long.MAX_VALUE)v[i]=Math.min(v[i],now+DELAY);
         for(int i=0;i<2;i++)if(v[i]!=0 && v[i]!=first && v[i]!=second){
             v[i]=0; v[i+2]=now+DELAY;
         }

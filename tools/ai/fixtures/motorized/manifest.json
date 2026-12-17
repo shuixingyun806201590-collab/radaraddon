@@ -1,0 +1,10 @@
+{
+  "corps": "MOTORIZED",
+  "vehicles": {
+    "N54": {
+      "file": "../motorized/N-54.vschem",
+      "sha256": "e3347076a0794e050b62e4526062f0232437bcda6439efc4f32dec887c6428c4",
+      "entities": 9
+    }
+  }
+}

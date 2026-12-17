@@ -140,7 +140,7 @@ public final class GroundBlueprint {
 	public boolean unarmed() { return "unarmed".equals(kind); }
 
 	/** Imported Guards tanks use the original hull orientation even after their guns are enabled. */
-	public boolean guardTank() { return "n90m".equals(name) || "z90m".equals(name); }
+	public boolean guardTank() { return "n54".equals(name) || "n90m".equals(name) || "z90m".equals(name); }
 
 	/** Imported hulls retain their original core-facing block orientation. */
 	public double localHeading() {

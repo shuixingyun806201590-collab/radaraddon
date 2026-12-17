@@ -17,7 +17,7 @@ public final class CampaignConfig {
         // 节点地面载具（用户 10-21）：道尔 / 猎豹 / T-72 的射程（格）与被毁后多久复活（秒，同样要玩家都远离）。
         // 猎豹射速（发/分，两管交替，CBC 机炮弹；用户 10-21）。
         Map.entry("gepard_rpm",600d),
-        Map.entry("tor_range",2500d),Map.entry("gepard_range",500d),Map.entry("t72_range",400d),Map.entry("vehicle_recovery",600d),
+        Map.entry("tor_range",2500d),Map.entry("gepard_range",500d),Map.entry("t72_range",400d),Map.entry("vehicle_recovery",180d),
         // 挖残骸得到的绿宝石券（T-72 ×1、猎豹 ×1.5、道尔 ×2），不掉车本身。
         Map.entry("wreck_cheques",40d),
         // 据点（用户 10-20）：坚守多久占领、轰炸机波次间隔、无人坚守多久放弃、坚守半径、每颗命中炸弹扣的进度比例、每波轰炸机数；
@@ -95,7 +95,7 @@ public final class CampaignConfig {
     }
     public CompoundTag save(){CompoundTag t=new CompoundTag();values.forEach(t::putDouble);t.putInt("cfg_ver",CFG_VER);return t;}
     /** 1 = 10-19 迁移（1800/2400）已做过；之后管理员显式设的 3000/3600 不再被改回。2 = 10-31 坦克 AI/路网关一次。3 = 11-06 城镇/城际铁路开一次。4 = 11-06 路网开一次。 */
-    static final int CFG_VER=5;
+    static final int CFG_VER=6;
     /** 以秒计的间隔：0 或小于 1 秒会让 ticks() 变 0（每 tick 丢目标/立刻清理）。 */
     static final java.util.Set<String> SECONDS=java.util.Set.of("patrol_min","patrol_max","reinforcement_delay","reinforcement_gap","reinforcement_cooldown","recovery","component_recovery","vehicle_recovery","capture_hold","capture_wave","intruder_cooldown","capture_abandon","depot_delay","retake_gap","lost_contact","virtualize_delay","spawn_gap","prune_delay","battle_reload");
     /** 开关（0 关 1 开）：0 是合法值（RAIL-2 发现 cities / ground_ai 设不回 0）。 */
@@ -129,6 +129,7 @@ public final class CampaignConfig {
     public void load(CompoundTag t){
         for(String k:DEFAULTS.keySet())if(t.contains(k)&&validValue(k,t.getDouble(k)))values.put(k,t.getDouble(k));
         // 10-19: real TAOV aircraft appear within 1800 blocks (user); saves still on the old 3000/3600 defaults move over.
+        if(t.getInt("cfg_ver")<6 && get("vehicle_recovery")==600d)values.put("vehicle_recovery",180d);
         if(t.getInt("cfg_ver")<1&&get("materialize")==3000d&&get("virtualize")==3600d){values.put("materialize",1800d);values.put("virtualize",2400d);}
         // cfg 2 (user 10-31, spark 0.1.5.3): control-zone ground AI tanks and road generation off once for existing saves; the
         // config command turns them back on and the choice is then kept (saved with cfg_ver 2).

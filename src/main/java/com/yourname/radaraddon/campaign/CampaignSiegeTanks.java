@@ -287,6 +287,7 @@ public final class CampaignSiegeTanks {
 		BOARD.live(live);
         OperationBoard motorBoard=OperationBoard.get(l);
         if(CampaignCitySiege.motorized(l,motorBoard.active()))motorBoard.countMotor(d);
+        if(CampaignCitySiege.mechanized(l,motorBoard.active()))motorBoard.countGuards(d);
 		if (d.clock % 200 == 0) {   // user 11-12 ("they do not move in town"): every 10 s, what each defender is doing and what holds it
 			for (CampaignUnit u : d.units.values()) {
 				if (!siege(u) || !u.alive()) continue;
@@ -304,16 +305,14 @@ public final class CampaignSiegeTanks {
         int activeTown=motorBoard.active();
         SPAWNER.activeTown=activeTown;
         SPAWNER.defense=motorBoard.defense(activeTown);
-        SPAWNER.hasIfv=SPAWNER.hasN90=false;
-        SPAWNER.ifvReady=motorBoard.motorWait(d.clock)==0;
+        SPAWNER.nReady=motorBoard.guardReady(0,d.clock);
+        SPAWNER.zReady=motorBoard.guardReady(1,d.clock);
+        SPAWNER.tankReady=motorBoard.motorWait(d.clock,0)==0;
+        SPAWNER.ifvReady=motorBoard.motorWait(d.clock,1)==0;
         SPAWNER.live=activeTown<0?0:BOARD.liveTanks(activeTown);
 		for (CampaignUnit u : d.units.values()) {
 			if (!siege(u) || !u.alive() || u.siegeSector < 0) continue;
             int zone = SiegeTankPlan.zoneOf(u.group);
-            if(zone==activeTown){
-                SPAWNER.hasN90|="radaraddon:n90m".equals(u.blueprint);
-                SPAWNER.hasIfv|="radaraddon:ifv8".equals(u.blueprint);
-            }
 			SiegeTankTown t = BOARD.town(zone);
 			if (t == null || u.siegeSector >= t.count()) continue;
 			if (already[zone] == null) already[zone] = new int[t.count()];
@@ -349,6 +348,7 @@ public final class CampaignSiegeTanks {
 			REPORTED.remove(o);
 			int k = BOARD.liveTanks(o.zone) - liveBefore[o.zone];
             if(k>0&&CampaignCitySiege.motorized(l,o.zone))motorBoard.countMotor(d);
+            if(k>0&&CampaignCitySiege.mechanized(l,o.zone))motorBoard.countGuards(d);
 			liveBefore[o.zone] = BOARD.liveTanks(o.zone);
 			RadarAddonMod.LOGGER.info("[Siege] town {} tanks: order x{} -> spawned {}{} (alive {}/{}; virtual until a player is within 800 m, then built on the spot)",
 					o.zone, o.count, k, k < o.count ? " / " + (BOARD.liveTotal() >= SiegeTankPlan.CAP ? "cap " + SiegeTankPlan.CAP : "no clear way in") : "",

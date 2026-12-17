@@ -196,6 +196,7 @@ public final class HeliPilot {
 			p.tpos = TacSense.v(target.pos);
 			p.tvel = TacSense.v(target.vel);
 			p.tSpan = span;
+            p.landTarget=overLand(l,target);
 		}
 		p.los = los;
 		p.agm = agm;
@@ -266,10 +267,22 @@ public final class HeliPilot {
 		target = GaSense.now(l, want, own);
 	}
 
+    private static boolean overLand(ServerLevel level,GaTarget g){
+        if(g.shipId<=0)return true;
+        // VS also represents tanks. Check the surface below the contact without loading new chunks.
+        var at=net.minecraft.core.BlockPos.containing(g.pos);
+        var chunk=level.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4);
+        if(chunk==null)return false;
+        int y=chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                at.getX()&15,at.getZ()&15);
+        return y>=level.getMinBuildHeight() && chunk.getFluidState(at.atY(y)).isEmpty();
+    }
+
     /** The planner chooses a run; the real muzzle/ballistics choose the nose attitude and the firing cone. */
     private void aimGun(Object ship, HeliCommand c) {
         GaTarget g=c.mode==HeliMode.AIR?air:target;
         if(c.gunAim==null||g==null)return;
+        if(c.mode!=HeliMode.AIR && !los){c.fireGun=false;return;}
         Vec3 nose=vec(body.nose());
         Vec3 d=GaWeapons.gunLay(ship,nose,g.pos,g.vel,Math.PI);
         double range=g.pos.distanceTo(vec(body.pos));
