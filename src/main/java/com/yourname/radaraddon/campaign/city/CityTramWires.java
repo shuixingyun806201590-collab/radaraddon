@@ -6,13 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * CITY-34 (user 11-12, the capital's square on the map: "电车的铁轨上放的电线莫名其妙在地标上悬空"): the tram's span wires that hang
- * on nothing. A span is the chains 8 over the street (CityPlanner.tram / tramAlong) joined side by side - 8-neighbours, on a winding
- * street it steps across - held when the tops of two masts (polished blackstone walls) stand beside it. Where the main street crossed
- * the round square, or met a cross street, there was no pavement for the masts and the wire was strung all the same. A plan from v40
- * has none (CityPlanner.spanHeld); a town built before is mended in the game (campaign.CampaignCityWireFix) from its plan made again.
- */
+/** Reproduce the old final span pass before retiring wires, preserving saved construction order. */
 public final class CityTramWires {
     private CityTramWires() {}
 
