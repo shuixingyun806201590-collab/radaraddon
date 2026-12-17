@@ -1,5 +1,5 @@
 # 交接
-- 海猴 city54 [城市作战就绪](docs/ai/tasks/2026-12-18-city-ready70.md) fix-city-ready70-20261218，含 0089549c0429，负责战略地图与攻城、战壕就绪判定。
+- 海猴 city54 [城市作战就绪](docs/ai/tasks/2026-12-18-city-ready70.md) fix-city-ready70-20261218@873a999063d1 含 0089549c0429，海猴已装 E1F7145A，旧档首次出图与战线待实测。
 - guard-50 [海猴登录同步断线](docs/ai/tasks/2026-12-18-arch-login.md) fix-arch-login-20261218@0089549c0429 含 ca28c4d724dc，海猴已装 9A72ADA1，实机待验。
 - 海猴 city54 [暗谷与奇观洞底](docs/ai/tasks/2026-12-18-understory69.md) feature-understory69-20261218@ca28c4d724dc，已装 CFC100FB，旧洞 /campaign understory 待实测。
 - guard-50 [机场双机与返航](docs/ai/tasks/2026-12-18-air-wing.md) fix-air-wing-20261218@80bab5170a4d 含 378384041def，海猴已装 31243979，实机待验。
