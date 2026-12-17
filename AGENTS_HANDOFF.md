@@ -1,5 +1,5 @@
 # 交接
-- 海猴 city54 [多道战壕与步兵消耗](docs/ai/tasks/2026-12-17-front66.md) feature-front66-20261217@34d9d0e3ac8a 已推并登记通知，含 cb6302210a3d，基于已装 c1ba4277df04 合线保留联防及 fe9b801372db 机场更新。待构建。
+- 海猴 city54 [多道战壕与步兵消耗](docs/ai/tasks/2026-12-17-front66.md) feature-front66-20261217@34d9d0e3ac8a 已推并登记通知，含 cb6302210a3d，基于已装 c1ba4277df04 合线保留联防及 fe9b801372db 机场更新，本机 ec0c7175f551 已装 BF184D95（campaign 26）。实机待验，后续保留联防间隔 2f9c79876831。
 - guard-50 [战区机场与空中事件](docs/ai/tasks/2026-12-17-air-command.md) feature-air-command-20261217，含已装 c1ba4277df04、双军团和电车道，campaign 26 双端同步。机场、编队、城战、地图、诊断已接入，隔离回放通过，待实飞。
 - 海猴 city54 / Codex [电车道去架空铁链](docs/ai/tasks/2026-12-17-tram65.md) fix-tram65-20261217@b787776099a4 已推登记通知，基于实装 29296296d528 合线待构建。
 - 海猴 guard-50 [飞行查表与凝结云](docs/ai/tasks/2026-12-17-flight-sweep.md) perf-flight-sweep-20261217@1bc52539d78a 已推登记通知。最后一轮，本地 fe0cf050e13b 保留 641cd7dfe1e5，已装 36E86DB1，未实飞。
