@@ -685,7 +685,7 @@ def run(sources):
         for name, text in sources.items():
             (d / (name + ".java")).write_text(text, encoding="utf-8")
         (d / "Probe.java").write_text(PROBE, encoding="utf-8")
-        r = subprocess.run([javac, "-encoding", "UTF-8", "-proc:none", "-nowarn", "-d", str(t / "out")] + [str(x) for x in d.glob("*.java")], capture_output=True, text=True)
+        r = subprocess.run([javac, "-encoding", "UTF-8", "-proc:none", "-nowarn", "-d", str(t / "out")] + [str(x) for x in d.glob("*.java")], capture_output=True, text=True, errors="replace")
         if r.returncode != 0:
             return "COMPILE " + r.stderr[-2000:]
         r = subprocess.run([java, "-cp", str(t / "out"), "com.yourname.radaraddon.dhground.Probe"], capture_output=True, text=True, timeout=120)

@@ -48,8 +48,9 @@ public final class DhGroundMemoryGuard {
         if (sampled != 0 && now - nextSample < 0) return false;
         nextSample = now + SECOND / 2;
         Runtime runtime = Runtime.getRuntime();
-        heap = (runtime.totalMemory() - runtime.freeMemory()) >> 20;
-        max = runtime.maxMemory() >> 20;
+        long heap = (runtime.totalMemory() - runtime.freeMemory()) >> 20;
+        long max = runtime.maxMemory() >> 20;
+        long physical = -1, commit = -1;
         if (!unavailable) {
             try {
                 if (os == null) os = (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
@@ -67,6 +68,10 @@ public final class DhGroundMemoryGuard {
 
     static boolean publish(long now, long freeRam, long freeCommit, long used, long ceiling) {
         int old = level;
+        physical = freeRam;
+        commit = freeCommit;
+        heap = used;
+        max = ceiling;
         level = policy.update(now, freeRam, freeCommit, used, ceiling);
         boolean first = sampled == 0;
         sampled = now;
@@ -79,6 +84,13 @@ public final class DhGroundMemoryGuard {
 
     public static int pressure() { return level; }
     public static boolean critical() { return level == 2; }
+    /** Only the client clipmap can use this floor. Keep all other level-2 gates closed.
+     * Sampled on the client thread; never poll the OS from a draw or a worker. */
+    public static boolean baseRoom() {
+        return !critical() || (physical >= 640 && (commit >= 768 || (!WINDOWS && commit < 0))
+                && max - heap >= 1024);
+    }
+
     public static boolean slow(long now) { return slowUntil != 0 && now - slowUntil < 0; }
 
     public static int previewQuota(int pressure, boolean slow, boolean limited) {
@@ -94,7 +106,7 @@ public final class DhGroundMemoryGuard {
 
     public static String status() {
         return "level=" + level + " freeRamMiB=" + physical + " commitLeftMiB=" + commit
-                + " heapMiB=" + heap + "/" + max + " slow=" + slow(System.nanoTime());
+                + " heapMiB=" + heap + "/" + max + " baseRoom=" + baseRoom() + " slow=" + slow(System.nanoTime());
     }
 
     public static void clear() {

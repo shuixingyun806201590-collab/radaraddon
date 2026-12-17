@@ -1,6 +1,10 @@
 package com.yourname.radaraddon.destruction;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.redstone.NeighborUpdater;
+import net.minecraftforge.event.ForgeEventFactory;
+import java.util.EnumSet;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -22,6 +26,40 @@ final class DestructionBreaker {
     static final int BREAK_FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE;
 
     private DestructionBreaker(){}
+
+    // BlockBehaviour.UPDATE_SHAPE_ORDER differs from NeighborUpdater.UPDATE_ORDER.
+    private static final Direction[] SHAPE_ORDER={Direction.WEST,Direction.EAST,Direction.NORTH,Direction.SOUTH,Direction.DOWN,Direction.UP};
+
+    static Direction border(int coordinate,Direction low,Direction high){
+        int local=coordinate&15;
+        return local==0?low:local==15?high:null;
+    }
+
+    private static boolean missing(ServerLevel level,BlockPos p,Direction d){
+        return level.getChunkSource().getChunkNow((p.getX()+d.getStepX())>>4,(p.getZ()+d.getStepZ())>>4)==null;
+    }
+
+    /** Only for a crater touching a missing column. A single call to blockUpdated
+     * would fan out to all six directions and synchronously generate the missing side. */
+    private static void settleBoundary(ServerLevel level,BlockPos pos,BlockState old,Direction dx,Direction dz){
+        BlockState now=level.getBlockState(pos);
+        if(!level.isDebug()){
+            EnumSet<Direction> sides=EnumSet.allOf(Direction.class);
+            if(dx!=null)sides.remove(dx);
+            if(dz!=null)sides.remove(dz);
+            if(!ForgeEventFactory.onNeighborNotify(level,pos,now,sides,false).isCanceled()){
+                for(Direction side:NeighborUpdater.UPDATE_ORDER){
+                    if(side!=dx&&side!=dz)level.neighborChanged(pos.relative(side),old.getBlock(),pos);
+                }
+            }
+        }
+        int flags=Block.UPDATE_CLIENTS;
+        old.updateIndirectNeighbourShapes(level,pos,flags,511);
+        for(Direction side:SHAPE_ORDER){
+            if(side!=dx&&side!=dz)level.neighborShapeChanged(side.getOpposite(),now,pos.relative(side),pos,flags,511);
+        }
+        now.updateIndirectNeighbourShapes(level,pos,flags,511);
+    }
 
     /** Level.destroyBlock(pos, drop) with BREAK_FLAGS instead of UPDATE_ALL: break particles and sound, drops, fluid left, game event. */
     static boolean breakBlock(Level level,BlockPos pos,boolean drop){
@@ -48,6 +86,19 @@ final class DestructionBreaker {
      * then the neighbours' shapes against what is there now (Level.markAndNotifyBlock, flags 3).
      */
     static void settle(Level level,BlockPos pos,BlockState old){
+        if(level instanceof ServerLevel server){
+            int x=pos.getX(),z=pos.getZ();
+            // The edge snapshot can outlive the source chunk by several ticks.
+            if(server.getChunkSource().getChunkNow(x>>4,z>>4)==null)return;
+            Direction dx=border(x,Direction.WEST,Direction.EAST);
+            Direction dz=border(z,Direction.NORTH,Direction.SOUTH);
+            if(dx!=null&&!missing(server,pos,dx))dx=null;
+            if(dz!=null&&!missing(server,pos,dz))dz=null;
+            if(dx!=null||dz!=null){
+                settleBoundary(server,pos,old,dx,dz);
+                return;
+            }
+        }
         BlockState now=level.getBlockState(pos);
         level.blockUpdated(pos,old.getBlock());
         int flags=Block.UPDATE_CLIENTS;

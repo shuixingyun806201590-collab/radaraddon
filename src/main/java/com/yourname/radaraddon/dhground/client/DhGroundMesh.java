@@ -181,6 +181,7 @@ public final class DhGroundMesh {
 	private static ClientLevel level;
 	private static int worldFrames;
 	private static long worldParts;
+	private static final DhGroundBaseBudget BASE = new DhGroundBaseBudget();
 	private static int tick, from, top;
 	private static long asked, answered, rebuilds, rebuildNanos, rebuildMost, draws, lateDropped, pruned;
 	/** Tiles ever asked for (for /radar_farmesh holes: never asked vs asked and not come); cleared with the rest. */
@@ -306,7 +307,12 @@ public final class DhGroundMesh {
 		peakColourPending = Math.max(peakColourPending,colourPending());
 		// Refresh the priority cut sooner when a stall carries the camera
 		// across a whole preview cell. Do not recompute during stationary ticks.
-		if (wanted.isEmpty() || tick % 10 == 0 || ((tick & 1) == 0 && lastCam != null
+		boolean changedBudget = BASE.update(now, DhGroundMemoryGuard.critical());
+		if (changedBudget) {
+			for (int t=0;t<DIRTY.length;t++) if (LIVE_KEYS[t]!=null || BUILDING[t]) DIRTY[t]=true;
+			redrawSoon=true;
+		}
+		if (changedBudget || wanted.isEmpty() || tick % 10 == 0 || ((tick & 1) == 0 && lastCam != null
 				&& Math.max(Math.abs(cam.x - lastCam.x), Math.abs(cam.z - lastCam.z)) >= 128)) {
 			long r0 = System.nanoTime();
 			rings(cam);
@@ -369,15 +375,15 @@ public final class DhGroundMesh {
 	}
 
 	private static void rings(Vec3 cam) {
-		int cells = DhGroundConfig.meshCells();
+		int cells = BASE.cells(DhGroundConfig.meshCells());
 		double height = Math.max(1, cam.y - level.getSeaLevel());
 		// (the higher the camera, the coarser the finest tier drawn: a ring at least twice as wide as the camera is high)
 		int previousFrom=from;
 		double previousSpeed=Math.hypot(wayX,wayZ);
-		from = 0;
+		from = BASE.firstTier(0);
 		while (from < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(from) * cells < 2 * height) from++;
 		top = from;
-		while (top < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(top) * cells < DhGroundConfig.meshKm() * 1000.0) top++;
+		while (top < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(top) * cells < BASE.reach(DhGroundConfig.meshKm() * 1000)) top++;
 		double[] radius = DhGroundRings.radii(top + 1, from, cells);
 		boolean sameInput = RING_REUSE && ringKeys != null && ringFrom == from && ringTop == top
 			&& ringCells == cells && ringX == cam.x && ringZ == cam.z;
@@ -482,7 +488,7 @@ public final class DhGroundMesh {
 	private static final double LEAD = 3.0;
 
 	private static void ask(long now) {
-		if (DhGroundMemoryGuard.critical()) { requestHeld++; return; }
+		if (!DhGroundMemoryGuard.baseRoom()) { requestHeld++; return; }
 		int owed = 0;
 		for (Long since : ASKED.values()) if (now - since < ASK_AGAIN) owed++;
 		int allowance = FLIGHT_GUARD && lowCruise ? DhGroundUploadPacer.requestLimit(cruisePressure, colourPending()+owed) : DhGroundAskPacket.MOST;
@@ -490,6 +496,8 @@ public final class DhGroundMesh {
 			DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian(), DhGroundConfig.meshPutQuota(),
 			wayX * wayX + wayZ * wayZ >= 55 * 55);
 		if (DhGroundMemoryGuard.pressure() != 0 || DhGroundMemoryGuard.slow(now)) allowance = Math.min(allowance, 8);
+		if (BASE.compact()) allowance = Math.min(allowance, BASE.requests(now,
+			owed + colourPending(), DhGroundMemoryGuard.slow(now)));
 		if (owed >= OWED || allowance == 0) { requestHeld++; return; }
 		// (stand-ins first where nothing of any tier is had, then nearest first: DhGroundCover.askOrder)
 		long[] ask = TO_PUT.ask(order, wanted, split, REQUEST_HAVE::contains, k -> {
@@ -504,6 +512,7 @@ public final class DhGroundMesh {
 			ASKED.put(key, now);
 			EVER_ASKED.add(key);
 		}
+		if (BASE.compact()) BASE.sent(now, DhGroundMemoryGuard.slow(now));
 		asked += n;
 		if (worldAsked == 0) worldFirstAsk = now;
 		worldAsked += n;
@@ -876,7 +885,7 @@ public final class DhGroundMesh {
 		// (texture unit 1 is the game's overlay texture: put back; Sampler1 is the water's colour here)
 		int wasTex0 = RenderSystem.getShaderTexture(0), wasTex1 = RenderSystem.getShaderTexture(1);
 		// fog by the camera's height (7e-3): from twice the height on (at least a third of the way), all fog at the outermost ring's edge
-		double reach = (double) DhGroundTile.cell(top) * DhGroundConfig.meshCells(), height = Math.max(0, cam.y - level.getSeaLevel());
+		double reach = (double) DhGroundTile.cell(top) * Math.max(1, ringCells), height = Math.max(0, cam.y - level.getSeaLevel());
 		float fogEnd = (float) (reach * 0.97), fogStart = (float) Math.min(0.9 * fogEnd, Math.max(0.35 * fogEnd, 2 * height));
 		float[] fog = RenderSystem.getShaderFogColor();
 		shader.safeGetUniform("FarFogColor").set(fog[0], fog[1], fog[2], 1f);
@@ -1532,9 +1541,10 @@ public final class DhGroundMesh {
 		DhGroundFrameClock.sub(DhGroundFrameClock.COVER, System.nanoTime() - cv0);
 		// out-of-date tiers handed to the filling thread; one finished buffer uploaded a frame
 		long buildNow = System.nanoTime();
-		if (DhGroundMemoryGuard.critical()) {
+		if (!DhGroundMemoryGuard.baseRoom() || (DhGroundMemoryGuard.critical() && !BASE.compact())
+				|| (BASE.compact() && !BASE.buildDue(buildNow))) {
 			buildHeld++; // Keep DIRTY set. Drain already completed uploads below.
-		} else if (lowCruise || DhGroundMemoryGuard.pressure() != 0 || DhGroundMemoryGuard.slow(buildNow)) {
+		} else if (BASE.compact() || lowCruise || DhGroundMemoryGuard.pressure() != 0 || DhGroundMemoryGuard.slow(buildNow)) {
 			// Bound new tier builds; rotate to prevent starvation of outer tiers.
 			boolean busy=false;
 			for (boolean b : BUILDING) if(b) { busy=true; break; }
@@ -1544,6 +1554,7 @@ public final class DhGroundMesh {
 					if(!DIRTY[t] || !buildRetryReady(t, buildNow)) continue;
 					DIRTY[t]=false;
 					cruiseBuildLane=(t+1)%DhGroundTile.TIERS;
+					if (BASE.compact()) BASE.built(buildNow);
 					fill(t,cam);
 					break;
 				}
@@ -1576,9 +1587,9 @@ public final class DhGroundMesh {
 			if (coverage.length() > 0) coverage.append(',');
 			coverage.append(range).append('=').append(n).append("/5");
 		}
-		RadarAddonMod.LOGGER.info("[FarMeshHorizon] frames={} baseDraws={} objectDraws={} pending={} previewReady={} viewBuffers={} elapsedMs={}",
+		RadarAddonMod.LOGGER.info("[FarMeshHorizon] frames={} baseDraws={} objectDraws={} pending={} previewReady={} viewBuffers={} elapsedMs={} compact={} room={}",
 				worldFrames, frameTerrainDraws, framePartDraws - frameTerrainDraws, colourPending(), TO_PUT.baseWaiting(),
-				coverage, worldFirstAsk == 0 ? -1 : (System.nanoTime() - worldFirstAsk) / 1_000_000L);
+				coverage, worldFirstAsk == 0 ? -1 : (System.nanoTime() - worldFirstAsk) / 1_000_000L, BASE.compact(), DhGroundMemoryGuard.baseRoom());
 	}
 
 	@SubscribeEvent
@@ -1738,11 +1749,11 @@ public final class DhGroundMesh {
 		// (the three nearest drawn tiers: a face a cell, strong slope light; the rest smooth; user 11-23)
 		// (Fable 11-23: high up the nearest tiers are the coarsest, a face a 512-block cell is a field of hard squares; the colour is
 		// the texture's now, so up there it is all smooth, the texture LINEAR)
-		boolean detail = DhGroundConfig.meshDetail() && t <= from + 1, flat = low() && t <= from + 2;
+		boolean detail = !BASE.compact() && DhGroundConfig.meshDetail() && t <= from + 1, flat = !BASE.compact() && low() && t <= from + 2;
 		// (only references handed over: the drawn and wanted sets are replaced whole, never changed; HAVE is concurrent)
 		Set<Long> d = drawn, w = wanted;
-		int fromNow = from, topNow = top, cells = DhGroundConfig.meshCells();
-		boolean lowNow = low(), detailNow = DhGroundConfig.meshDetail();
+		int fromNow = from, topNow = top, cells = ringCells;
+		boolean lowNow = !BASE.compact() && low(), detailNow = !BASE.compact() && DhGroundConfig.meshDetail();
 		int g = generation;
 		BUILDING[t] = true;
 		BUILD_SINCE[t] = System.nanoTime();
@@ -2406,6 +2417,7 @@ public final class DhGroundMesh {
 		ASKED.clear();
 		wanted = new LongOpenHashSet();
 		split = new LongOpenHashSet();
+		BASE.clear();
 		ringKeys = null; ringReuseHits = 0; prunePending = true;
 		colourDemand=new DhGroundColourDemand(Set.of(),Set.of()); cancelledColours=0;
 		drawn = new HashSet<>();

@@ -36,7 +36,13 @@ STUBS.update({
 STUBS.pop(str(PKG / 'WeaponDestructionService.java').replace('\\', '/'))
 STUBS.update({
 'net/minecraft/resources/ResourceLocation.java': '''package net.minecraft.resources;
-public record ResourceLocation(String value){public String toString(){return value;}}''',
+public record ResourceLocation(String value){public String toString(){return value;}public String getPath(){return value;}}''',
+'net/minecraftforge/registries/ForgeRegistries.java': '''package net.minecraftforge.registries;
+public class ForgeRegistries {public static final ForgeRegistries ENTITY_TYPES=new ForgeRegistries();
+public net.minecraft.resources.ResourceLocation getKey(Object t){return null;}}''',
+'com/yourname/radaraddon/testflight/craft/CraftSessions.java': '''package com.yourname.radaraddon.testflight.craft;
+public class CraftSessions {public static boolean missileSource(String s){return false;}
+public static void missileDamage(net.minecraft.server.level.ServerLevel l,Object ship){}}''',
 'net/minecraft/resources/ResourceKey.java': '''package net.minecraft.resources;
 public record ResourceKey<T>(ResourceLocation location){public static <T> ResourceKey<T> create(Object r,ResourceLocation l){return new ResourceKey<T>(l);}}''',
 'net/minecraft/core/registries/Registries.java': '''package net.minecraft.core.registries;

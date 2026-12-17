@@ -1,4 +1,5 @@
 # 交接
+- guard-50 [低内存基础远景与边界等待](docs/ai/tasks/2026-12-18-farmesh-reserve.md) fix-farmesh-reserve-20261218，基于 873a999063d1。
 - 海猴 city54 [城市作战就绪](docs/ai/tasks/2026-12-18-city-ready70.md) fix-city-ready70-20261218@873a999063d1 含 0089549c0429，海猴已装 E1F7145A，旧档首次出图与战线待实测。
 - guard-50 [海猴登录同步断线](docs/ai/tasks/2026-12-18-arch-login.md) fix-arch-login-20261218@0089549c0429 含 ca28c4d724dc，海猴已装 9A72ADA1，实机待验。
 - 海猴 city54 [暗谷与奇观洞底](docs/ai/tasks/2026-12-18-understory69.md) feature-understory69-20261218@ca28c4d724dc，已装 CFC100FB，旧洞 /campaign understory 待实测。

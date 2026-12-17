@@ -28,7 +28,17 @@ public final class MemoryGuardChecks {
         assert readSpacing(0, true, false) == sec/2 && readSpacing(0, false, false) == 0;
         clear();
         assert publish(sec, 141, 0, 10392, 15360);
-        assert critical() && previewQuota(pressure(), false, false) == 0;
+        assert critical() && !baseRoom() && previewQuota(pressure(), false, false) == 0;
+        publish(sec,2111,1336,8826,18432);
+        assert critical() && baseRoom() && previewQuota(pressure(), false, false) == 0;
+        publish(sec,1441,533,13098,18432);
+        assert critical() && !baseRoom();
+        publish(sec,639,3072,100,18432);
+        assert critical() && !baseRoom();
+        publish(sec,640,768,17409,18432);
+        assert critical() && !baseRoom();
+        publish(sec,640,768,17408,18432);
+        assert critical() && baseRoom();
         assert readSpacing(pressure(), false, false) == Long.MAX_VALUE;
         assert !GenerationPressure.busy(0);
         assert GenerationPressure.busy(1) != Boolean.getBoolean("radaraddon.disableDhGenerationPacing");
