@@ -48,10 +48,13 @@ final class GroundGuardState {
         if (gun != null) gun.release();
         devices.release(level, level.getGameTime());
     }
+    String disabledMessage() {
+        return GroundGuardRules.hasAps(model) ? "攻击关闭，APS保持激活" : "攻击关闭";
+    }
     String describe() {
         return model.toUpperCase(java.util.Locale.ROOT) + " 船" + shipId + "；" + status + "；目标 "
                 + (target == null ? "无" : target.key()) + "；主武器已发 " + shots + "；副武器已发 " + devices.shots()
                 + (infantry == null ? "" : "；机枪跟踪 " + infantry.key())
-                + "；APS " + devices.apsRemaining() + "/4";
+                + (GroundGuardRules.hasAps(model) ? "；APS " + devices.apsRemaining() + "/4" : "；未安装 APS");
     }
 }

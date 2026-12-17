@@ -62,7 +62,7 @@ public final class GroundTruckTest {
             return 0;
         }
         source.sendSuccess(() -> Component.literal(GroundGuardCombat.status(source.getLevel(), shipId)
-                + (enabled == null ? "" : enabled ? "；自动攻击已开启" : "；自动攻击已关闭，APS保持激活")), false);
+                + (enabled == null ? "" : enabled ? "；自动攻击已开启" : "；自动攻击已关闭")), false);
         return 1;
     }
 
@@ -115,8 +115,8 @@ public final class GroundTruckTest {
                         + ("ifv8".equals(GroundTankSpawner.blueprintOf(build).name)
                             ? "。八轮车默认索敌并向生存敌人开火；创造/旁观豁免。战斗状态 /radar_ai ifv8 status，测试停火 /radar_ai ifv8 combat off" : "")
                         + (GroundGuardCombat.supports(GroundTankSpawner.blueprintOf(build).name)
-                            ? "。默认攻击敌方生存玩家、载具和玩家友军步兵；APS共4发且无法装填。/radar_ai "
-                                + GroundTankSpawner.blueprintOf(build).name + " status 查看战斗与APS余弹，combat off 可停止攻击。" : "")
+                            ? "。默认攻击敌方生存玩家、载具和玩家友军步兵。/radar_ai "
+                                + GroundTankSpawner.blueprintOf(build).name + " status 查看战斗状态及装备，combat off 可停止攻击。" : "")
                     : "测试车生成失败：" + GroundTankSpawner.result(build)));
             it.remove();
         }

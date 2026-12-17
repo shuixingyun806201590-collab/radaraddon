@@ -75,7 +75,7 @@ public final class GroundGuardCombat {
         if (!com.yourname.radaraddon.campaign.FriendlyArmor.ready(level, id, core)) {
             stop(state, now, "友军归属或指挥员未就绪"); return;
         }
-        if (core.getPersistentData().getBoolean("GuardAttackDisabled")) { stop(state, now, "攻击关闭，APS保持激活"); return; }
+        if (core.getPersistentData().getBoolean("GuardAttackDisabled")) { stop(state, now, state.disabledMessage()); return; }
         if (state.gun != null && state.gun.manual()) { stop(state, now, "玩家操作主炮，攻击让权"); return; }
         Vec3 origin = state.gun == null ? state.center.add(0, 2, 0) : state.gun.muzzle();
         if (!finite(origin)) {
@@ -250,7 +250,7 @@ public final class GroundGuardCombat {
         for (Set<Long> rejected : REJECTED.values()) rejected.remove(shipId);
     }
     public static int apsRemaining(ServerLevel level, long shipId) {
-        GroundGuardState state = get(level, shipId); return state == null ? -1 : state.devices.apsRemaining();
+        GroundGuardState state = get(level, shipId); return state == null ? -1 : GroundGuardRules.hasAps(state.model) ? state.devices.apsRemaining() : 0;
     }
     public static void capApsRemaining(ServerLevel level, long shipId, int remaining) {
         GroundGuardState state = get(level, shipId); if (state != null) state.devices.capApsRemaining(remaining);
@@ -270,7 +270,7 @@ public final class GroundGuardCombat {
         if (state == null) return false;
         state.core.getPersistentData().putBoolean("GuardAttackDisabled", !enabled);
         state.core.setChanged();
-        state.searchNow(level.getGameTime(), enabled ? "攻击开启" : "攻击关闭，APS保持激活");
+        state.searchNow(level.getGameTime(), enabled ? "攻击开启" : state.disabledMessage());
         if (!enabled && state.gun != null) state.gun.release();
         return true;
     }

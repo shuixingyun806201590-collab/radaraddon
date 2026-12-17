@@ -8,6 +8,7 @@ public final class GroundGuardRules {
     public static final double RANGE = 250.0;
     private GroundGuardRules() {}
 
+    public static boolean hasAps(String model){return "n90m".equals(model) || "z90m".equals(model);}
     public static boolean cannon(String model){return "n90m".equals(model) || "n54".equals(model);}
     public static boolean supports(String model) { return cannon(model) || "z90m".equals(model); }
 
