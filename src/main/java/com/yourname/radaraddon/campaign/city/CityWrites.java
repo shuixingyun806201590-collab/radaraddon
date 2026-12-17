@@ -72,6 +72,13 @@ final class CityWrites {
         }
     }
 
+    /** Change an existing planned state without moving it past a saved construction cursor. */
+    void replaceInPlace(long k, int value) {
+        int i = table[slot(k)] - 1;
+        if (i < 0) throw new IllegalArgumentException("missing city write");
+        states.get(i >>> SHIFT)[i & MASK] = value;
+    }
+
     int get(long k) {
         int i = table[slot(k)] - 1;
         return i < 0 ? -1 : state(i);
