@@ -14,14 +14,19 @@ public class UnderstoryStudy {
     static int lamps,vines,flowers;
     static boolean lamp(Rock b){return b==Rock.GLOW||b==Rock.PEARL||b==Rock.FRUIT||b==Rock.BERRIES;}
     static int idx(int x,int y,int z){return ((z+R)*S+x+R)*H+y-B;}
-    static void stamp(int x,int y,int z,Rock b){
-        if(y<B||y>=B+H)return;
+    static boolean stamp(int x,int y,int z,Rock b){
+        if(y<B||y>=B+H||blocks[idx(x,y,z)]!=0)return false;
+        place(x,y,z,b);
+        return true;
+    }
+    static boolean film(Rock b){return b.ordinal()>=Rock.FILM.ordinal();}
+    static void place(int x,int y,int z,Rock b){
         blocks[idx(x,y,z)]=(byte)b.ordinal();
         if(b==Rock.FLOWER)flowers++;
         if(b==Rock.BERRIES)vines++;
-        if(!lamp(b))return;
+        if(!lamp(b)&&!film(b))return;
         lamps++;
-        int power=b==Rock.GLOW||b==Rock.PEARL?15:14;
+        int power=film(b)?7:b==Rock.GLOW||b==Rock.PEARL?15:14;
         for(int dz=max(-power,-R-z);dz<=min(power,R-z-1);dz++)
             for(int dx=max(-power,-R-x);dx<=min(power,R-x-1);dx++){
                 int w=power-abs(dx)-abs(dz);
@@ -32,8 +37,10 @@ public class UnderstoryStudy {
             }
     }
     static final int[] palette=new int[rocks.length];
-    static void prepare(WonderSite site){
+    static void colours(){
         for(Rock rock:rocks)palette[rock.ordinal()]=switch(rock){
+            case WATER->0x316e98;case BLOOM->0xe798b2;case ROOTS->0x926034;case STAR->0xffeece;
+            case FILM, WEST,EAST,NORTH,SOUTH->0x8aa09b;
             case MOSS->0x56813d;case GRASS->0x84a54d;case CARPET->0x90b644;case SOIL->0x57452d;
             case GREY->0x868789;case TUFF->0x585d55;case CHALK->0xb5b2a5;case LICHEN->0x647448;
             case LEAF->0x539038;case FLOWER->0xa26988;case SHADE->0x335523;case PINK->0xe4a7c4;
@@ -42,22 +49,33 @@ public class UnderstoryStudy {
             case OAK->0x5d4025;case FIR->0x493428;case BIRCH->0xccc3ad;case BARK->0x946746;
             default->0x797c79;
         };
+    }
+    static void prepare(WonderSite site){
+        colours();
         int dark=0,dry=0;
         var col=new WonderColumn();
+        var west=new WonderColumn();var east=new WonderColumn();
+        var north=new WonderColumn();var south=new WonderColumn();
         for(int z=-R;z<R;z++)for(int x=-R;x<R;x++){
             col.sample(site,x,z,1);
             int a=idx(x,B,z);
-            for(int y=B;y<=max(66,col.top)&&y<B+H;y++){
-                Rock b=col.solid(y)?col.material(y):y<=66?Rock.GRASS:Rock.AIR;
+            for(int y=B;y<=max(max(66,col.waterTop),col.top)&&y<B+H;y++){
+                Rock b=y>col.bed()&&y<=col.waterTop?Rock.WATER:col.solid(y)?col.material(y):y<=66?Rock.GRASS:Rock.AIR;
                 blocks[a+y-B]=(byte)b.ordinal();
             }
-            if(WonderBloom.suitable(col))
-                WonderBloom.draw(site,x,z,max(66,col.opening-1),col.lintel,true,true,UnderstoryStudy::stamp);
+            if(!WonderBloom.suitable(col))continue;
+            int floor=max(66,max(col.waterTop,col.opening-1));
+            west.sample(site,x-1,z,1);east.sample(site,x+1,z,1);
+            north.sample(site,x,z-1,1);south.sample(site,x,z+1,1);
+            WonderBloom.draw(site,x,z,floor,col.lintel,col.waterTop==0,true,
+                    site.exposedStream()&&floor>=74&&floor<=79,false,UnderstoryStudy::stamp);
+            WonderBloom.wall(site,x,z,col.waterTop>0?floor+7:floor,col.lintel,west,east,north,south,UnderstoryStudy::stamp);
         }
         int best=0,ex=0,ez=0,ey=0;
         for(int z=-R+4;z<R-4;z++)for(int x=-R+4;x<R-4;x++){
             col.sample(site,x,z,1);
             if(!WonderBloom.suitable(col))continue;
+            if(col.waterTop>0)continue;
             int y=max(66,col.opening-1)+2;
             dry++;
             if(light[idx(x,y,z)]==0)dark++;
@@ -82,11 +100,11 @@ public class UnderstoryStudy {
     static int channel(double a){return max(0,min(255,(int)a));}
     static int rgb(double r,double g,double b){return channel(r)<<16|channel(g)<<8|channel(b);}
     static int trace(double a,double b,double c,double dx,double dy,double dz){
-        double t=max(0,(R-1-c)/dz);
+        double t=c>=R?(R-1-c)/dz:0;
         int x=(int)floor(a+t*dx),y=(int)floor(b+t*dy),z=(int)floor(c+t*dz);
-        int sx=dx<0?-1:1,sy=dy<0?-1:1;
-        double ix=abs(1/dx),iy=abs(1/dy),iz=-1/dz;
-        double tx=(x+(sx>0?1:0)-a)/dx,ty=(y+(sy>0?1:0)-b)/dy,tz=(z-c)/dz;
+        int sx=dx<0?-1:1,sy=dy<0?-1:1,sz=dz<0?-1:1;
+        double ix=abs(1/dx),iy=abs(1/dy),iz=abs(1/dz);
+        double tx=(x+(sx>0?1:0)-a)/dx,ty=(y+(sy>0?1:0)-b)/dy,tz=(z+(sz>0?1:0)-c)/dz;
         int normal=0;
         while(x>=-R&&x<R&&z>=-R&&z<R&&y>=B&&y<B+H){
             int i=idx(x,y,z);
@@ -97,13 +115,17 @@ public class UnderstoryStudy {
                 boolean leaf=rock==Rock.FLOWER||rock==Rock.SHADE||rock==Rock.LEAF;
                 int h=(int)WonderSite.hash(78123^(long)floor(v*8),(int)floor(u*8),(int)floor(w*8));
                 boolean vine=rock==Rock.BERRIES||rock==Rock.VINE||rock==Rock.FRUIT;
-                boolean skip=vine && (normal==1?abs(fz-.5):abs(fx-.5))>.28 || (leaf||vine||rock==Rock.FERN)&&(h&7)==0
+                boolean herb=rock==Rock.BLOOM||rock==Rock.STAR||rock==Rock.AZALEA||rock==Rock.FERN||rock==Rock.SPORE||rock==Rock.ROOTS;
+                boolean skip=herb && ((h&3)==1||(normal!=2 && (rock==Rock.SPORE||rock==Rock.ROOTS?fy<.32:fy>.62)))
+                        ||film(rock)&&(h&7)>2 || vine && (normal==1?abs(fz-.5):abs(fx-.5))>.28 || (leaf||vine||rock==Rock.FERN)&&(h&7)==0
                         ||rock==Rock.CARPET&&normal!=2&&fy>.12;
                 if(!skip){
                     int col=palette[rock.ordinal()];
                     if(rock==Rock.FLOWER&&(h&7)>2)col=0x589339;
+                    if((rock==Rock.BLOOM||rock==Rock.STAR)&&fy<.37)col=0x608237;
                     if(vine&&(h&3)!=0)col=0x65833b;
                     int glow=light[i];
+                    if(rock==Rock.WATER)col=0x255782+0x010101*((h>>4)&7);
                     double f=(normal==2?(sy<0?1:.51):normal==1?.69:.83)
                             *(.9+.14*((h>>>5)&15)/15.+.11*WonderSite.rand(WonderSite.hash(y,x,z)));
                     double sky=1;
@@ -119,24 +141,27 @@ public class UnderstoryStudy {
             }
             if(tx<ty&&tx<tz){t=tx;tx+=ix;x+=sx;normal=1;}
             else if(ty<tz){t=ty;ty+=iy;y+=sy;normal=2;}
-            else {t=tz;tz+=iz;z--;normal=3;}
+            else {t=tz;tz+=iz;z+=sz;normal=3;}
         }
         return rgb(206-dy*82,223-dy*54,227-dy*21);
     }
     static void draw(Path file,double[] cam)throws Exception{
-        int width=960,height=520;
+        int width=1200,height=760;
         BufferedImage out=new BufferedImage(width,height,BufferedImage.TYPE_INT_RGB);
         for(int y=0;y<height;y++)for(int x=0;x<width;x++){
             double u=(x+.5-width*.5)*cam[4]/height,v=(height*.5-y-.5)*cam[4]/height;
             double tilt=cam[3];
-            out.setRGB(x,y,trace(cam[0],cam[1],cam[2],u,sin(tilt)+v*cos(tilt),-cos(tilt)+v*sin(tilt)));
+            double angle=cam.length>5?cam[5]:0,dz=-cos(tilt)+v*sin(tilt);
+            out.setRGB(x,y,trace(cam[0],cam[1],cam[2],u*cos(angle)+dz*sin(angle),
+                    sin(tilt)+v*cos(tilt),dz*cos(angle)-u*sin(angle)));
         }
         ImageIO.write(out,"png",file.toFile());
     }
     public static void main(String[] args)throws Exception{
         int id=Integer.parseInt(args[0])-1;
-        var site=WonderSite.create(id,0,0,WonderSite.hash(564317,73,id),0);
+        var site=WonderSite.create(id,0,0,WonderSite.hash(564317,73,id),id==34?-PI/2:0);
         prepare(site);
+        if(id==34)near=new double[]{33.5,82.5,116.5,.36,1.38};
         draw(Path.of(args[1],args[0]+"-floor.png"),near);
         draw(Path.of(args[1],args[0]+"-view.png"),new double[]{.5,108.5,389.5,.164,.83});
     }

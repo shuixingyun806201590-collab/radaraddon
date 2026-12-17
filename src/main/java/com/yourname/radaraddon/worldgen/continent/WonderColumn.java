@@ -22,7 +22,10 @@ final class WonderColumn {
         GLOW("shroomlight"), PEARL("pearlescent_froglight"), CARPET("moss_carpet"),
         AZALEA("flowering_azalea"), FERN("fern"), SPORE("spore_blossom"),
         VINE("cave_vines_plant[berries=false]"), FRUIT("cave_vines_plant[berries=true]"),
-        BERRIES("cave_vines[age=25,berries=true]");
+        BERRIES("cave_vines[age=25,berries=true]"), ROOTS("hanging_roots"),
+        BLOOM("pink_petals[flower_amount=3]"), STAR("azure_bluet"),
+        FILM("glow_lichen[down=true]"), WEST("glow_lichen[west=true]"), EAST("glow_lichen[east=true]"),
+        NORTH("glow_lichen[north=true]"), SOUTH("glow_lichen[south=true]");
         final String key;
         Rock(String key){this.key="minecraft:"+key;}
     }

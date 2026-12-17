@@ -4,6 +4,10 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.LeavesBlock;
+import static com.yourname.radaraddon.worldgen.continent.WonderColumn.Rock;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -60,15 +64,7 @@ final class WonderSurface {
             col.sample(site,x,z,WonderLayout.bank(g.water(x,z,water),water));
         }
         BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
-        WonderBloom.Sink bloom=(x,y,z,rock)->{
-            var state=Palette.STATES[rock.ordinal()];
-            var old=chunk.getBlockState(pos.set(x,y,z));
-            if(old!=state && !old.hasBlockEntity() && old.getFluidState().isEmpty() &&
-                    (old.isAir() || ContinentNaturalSurface.ground(old) || old.is(Blocks.DARK_OAK_WOOD)
-                    || old.is(Blocks.SPRUCE_WOOD) || old.is(Blocks.BIRCH_WOOD)
-                    || old.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock))
-                chunk.setBlockState(pos,state,false);
-        };
+        Garden garden=new Garden(chunk);
         for(int dz=0;dz<16;dz++)for(int dx=0;dx<16;dx++){
             int k=19+dx+18*dz;
             var col=columns[k];
@@ -105,20 +101,7 @@ final class WonderSurface {
                         chunk.setBlockState(pos,want,false);
                 }
             }
-            if(WonderBloom.suitable(col) && col.lintel<chunk.getMaxBuildHeight()
-                    && col.opening>chunk.getMinBuildHeight() && !g.water(x,z,water)){
-                int roof=col.lintel,soil=col.opening-1;
-                // Density unions may leave a real hillside higher than the analytic sill.
-                // Find actual support and skip flooded or interrupted floors.
-                while(soil+5<roof && !chunk.getBlockState(pos.set(x,soil+1,z)).isAir())soil++;
-                var bottom=chunk.getBlockState(pos.set(x,soil,z));
-                var cap=chunk.getBlockState(pos.set(x,roof,z));
-                boolean dry=col.waterTop<=0 && ContinentNaturalSurface.ground(bottom);
-                boolean hung=ContinentNaturalSurface.ground(cap) || cap.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock
-                        || cap.is(Blocks.DARK_OAK_WOOD) || cap.is(Blocks.BIRCH_WOOD) || cap.is(Blocks.SPRUCE_WOOD);
-                if(soil+5<roof && chunk.getBlockState(pos.set(x,roof-1,z)).isAir())
-                    WonderBloom.draw(site,x,z,soil,roof,dry,hung,bloom);
-            }
+            if(!g.water(x,z,water))garden.grow(site,x,z,columns,k);
         }
         var haven=site.haven();
         new WonderDecor(site,g,x0,z0,16,16,(x,y,z,name)->{
@@ -140,6 +123,79 @@ final class WonderSurface {
                 if(block!=old)chunk.setBlockState(pos,block,false);
             }
         }).draw();
+    }
+    // Generation and the operator retrofit share the exact same air-only layout.
+    static class Garden implements WonderBloom.Sink {
+        final ChunkAccess chunk;
+        final BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
+        private boolean wall,herbs;
+        private int leafAnchor;
+        Garden(ChunkAccess chunk){this.chunk=chunk;}
+        boolean reserved(BlockPos p){return false;}
+        boolean write(BlockPos p,BlockState block){
+            chunk.setBlockState(p,block,false);
+            return true;
+        }
+        private static boolean support(BlockState s){
+            return ContinentNaturalSurface.ground(s)||s.is(Blocks.DARK_OAK_WOOD)
+                    ||s.is(Blocks.SPRUCE_WOOD)||s.is(Blocks.BIRCH_WOOD);
+        }
+        private boolean side(int x,int y,int z,Direction dir){
+            int a=x+dir.getStepX(),b=z+dir.getStepZ();
+            return (a>>4)==(x>>4) && (b>>4)==(z>>4) && support(chunk.getBlockState(pos.set(a,y,b)));
+        }
+        @Override public boolean put(int x,int y,int z,Rock rock){
+            if(!chunk.getBlockState(pos.set(x,y,z)).isAir())return false;
+            if(wall){
+                Direction dir=switch(rock){
+                    case WEST->Direction.WEST;
+                    case EAST->Direction.EAST;
+                    case NORTH->Direction.NORTH;
+                    case SOUTH->Direction.SOUTH;
+                    default->null;
+                };
+                if(dir!=null){
+                    if(!side(x,y,z,dir))return false;
+                }else if(!side(x,y,z,Direction.WEST)&&!side(x,y,z,Direction.EAST)
+                        &&!side(x,y,z,Direction.NORTH)&&!side(x,y,z,Direction.SOUTH))return false;
+            }
+            if(!herbs && (rock==Rock.BLOOM||rock==Rock.STAR||rock==Rock.AZALEA||rock==Rock.FERN))
+                rock=Rock.CARPET;
+            // Vanilla leaves are not a sturdy underside for hanging plants.
+            if(y==leafAnchor && (rock==Rock.SPORE||rock==Rock.ROOTS||rock==Rock.VINE
+                    ||rock==Rock.FRUIT||rock==Rock.BERRIES))rock=Rock.MOSS;
+            pos.set(x,y,z);
+            if(reserved(pos))return false;
+            boolean stem=rock==Rock.VINE||rock==Rock.FRUIT;
+            boolean end=stem && (!chunk.getBlockState(pos.set(x,y-1,z)).isAir() || reserved(pos));
+            return write(pos.set(x,y,z),state(end?Rock.BERRIES:rock)) && !end;
+        }
+        void grow(WonderSite site,int x,int z,WonderColumn[] columns,int k){
+            var col=columns[k];
+            int roof=col.lintel,ground=Math.max(col.opening-1,col.waterTop);
+            if(!WonderBloom.suitable(col)||roof>=chunk.getMaxBuildHeight()||ground<chunk.getMinBuildHeight())return;
+            // Stop at foliage, builds and water. Never climb atop an earlier planting.
+            while(ground+5<roof){
+                var next=chunk.getBlockState(pos.set(x,ground+1,z));
+                if(!ContinentNaturalSurface.ground(next)||next.is(Blocks.MOSS_BLOCK))break;
+                ground++;
+            }
+            if(ground+5>=roof || reserved(pos.set(x,ground,z)) || reserved(pos.set(x,roof,z)))return;
+            BlockState bottom=chunk.getBlockState(pos.set(x,ground,z));
+            BlockState cap=chunk.getBlockState(pos.set(x,roof,z));
+            boolean dry=col.waterTop<=0 && ContinentNaturalSurface.ground(bottom);
+            boolean hung=support(cap)||cap.getBlock() instanceof LeavesBlock;
+            if(!dry && !hung)return;
+            leafAnchor=cap.getBlock() instanceof LeavesBlock?roof-1:Integer.MIN_VALUE;
+            herbs=bottom.is(BlockTags.DIRT);
+            var foot=chunk.getBlockState(pos.set(x,ground+1,z));
+            boolean planted=foot.is(Blocks.SHROOMLIGHT)||foot.is(Blocks.PEARLESCENT_FROGLIGHT);
+            boolean bank=site.exposedStream() && ground>=74 && ground<=79;
+            wall=false;
+            WonderBloom.draw(site,x,z,ground,roof,dry,hung,bank,planted,this);
+            wall=true;
+            WonderBloom.wall(site,x,z,col.waterTop>0?ground+7:ground,roof,columns[k-1],columns[k+1],columns[k-18],columns[k+18],this);
+        }
     }
     private WonderSurface(){}
 }
