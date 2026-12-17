@@ -9,7 +9,7 @@ import tempfile
 ROOT=Path(__file__).resolve().parents[2]
 PACKAGE='com.yourname.radaraddon.campaign'
 STUB={
-'net.minecraft.core.BlockPos':'''public class BlockPos{protected int x,y,z;public BlockPos(int x,int y,int z){this.x=x;this.y=y;this.z=z;}public int getX(){return x;}public int getY(){return y;}public int getZ(){return z;}public long asLong(){return ((long)(x&0x3ffffff)<<38)|((long)(z&0x3ffffff)<<12)|(y&4095);}public boolean equals(Object o){return o instanceof BlockPos p&&x==p.x&&y==p.y&&z==p.z;}public int hashCode(){return java.util.Objects.hash(x,y,z);}public static class MutableBlockPos extends BlockPos{public MutableBlockPos(){super(0,0,0);}public MutableBlockPos set(int x,int y,int z){this.x=x;this.y=y;this.z=z;return this;}}}''',
+'net.minecraft.core.BlockPos':'''public class BlockPos{protected int x,y,z;public BlockPos(int x,int y,int z){this.x=x;this.y=y;this.z=z;}public int getX(){return x;}public int getY(){return y;}public int getZ(){return z;}public long asLong(){return ((long)(x&0x3ffffff)<<38)|((long)(z&0x3ffffff)<<12)|(y&4095);}public boolean equals(Object o){return o instanceof BlockPos p&&x==p.x&&y==p.y&&z==p.z;}public int hashCode(){return java.util.Objects.hash(x,y,z);}public static class MutableBlockPos extends BlockPos{public MutableBlockPos(){super(0,0,0);}public MutableBlockPos set(BlockPos p){return set(p.x,p.y,p.z);}public MutableBlockPos set(int x,int y,int z){this.x=x;this.y=y;this.z=z;return this;}}}''',
 'net.minecraft.core.Direction':'''public class Direction{public enum Axis{X,Y,Z}}''',
 'net.minecraft.tags.BlockTags':'''public class BlockTags{public static final String LOGS="log",LEAVES="leaves",FLOWERS="flower",SAPLINGS="sapling",SNOW="snow",CORALS="coral",CORAL_PLANTS="coral_plant",WALL_CORALS="wall_coral";}''',
 'net.minecraft.world.level.levelgen.Heightmap':'''public class Heightmap{public enum Types{MOTION_BLOCKING_NO_LEAVES}}''',
@@ -19,10 +19,15 @@ STUB={
 'net.minecraft.world.level.block.FallingBlock':'''public class FallingBlock extends Block{public FallingBlock(){super("gravel");}}''',
 'net.minecraft.world.level.block.LeavesBlock':'''public class LeavesBlock extends Block{public LeavesBlock(){super("leaves");}public static final Property<Boolean> PERSISTENT=new Property<>(false);}''',
 'net.minecraft.world.level.block.RotatedPillarBlock':'''public class RotatedPillarBlock extends Block{public RotatedPillarBlock(){super("log");}public static final Property<net.minecraft.core.Direction.Axis> AXIS=new Property<>(net.minecraft.core.Direction.Axis.Y);}''',
-'net.minecraft.world.level.block.Blocks':'''public class Blocks{public static final Block AIR=new Block("air"),BEE_NEST=new Block("bee_nest"),DIRT=new Block("dirt"),COARSE_DIRT=new Block("coarse_dirt"),OAK_LOG=new RotatedPillarBlock(),GRAVEL=new FallingBlock(),SEAGRASS=new Block("seagrass"),TALL_SEAGRASS=new Block("tall_seagrass"),KELP=new Block("kelp"),KELP_PLANT=new Block("kelp_plant"),SEA_PICKLE=new Block("sea_pickle"),BAMBOO=new Block("bamboo"),BAMBOO_SAPLING=new Block("bamboo_sapling"),SUGAR_CANE=new Block("sugar_cane"),CACTUS=new Block("cactus"),VINE=new Block("vine"),COCOA=new Block("cocoa");}''',
-'net.minecraft.world.level.block.state.BlockState':'''import net.minecraft.world.level.block.*;public record BlockState(Block block){public boolean is(Block b){return block==b;}public boolean is(String tag){return block.id.contains(tag);}public boolean isAir(){return block==Blocks.AIR;}public boolean canBeReplaced(){return isAir();}public Fluid getFluidState(){return new Fluid(!(block instanceof LiquidBlock));}public Block getBlock(){return block;}public boolean hasProperty(Object p){return false;}public <T>T getValue(Property<T> p){return p.value();}public record Fluid(boolean empty){public boolean isEmpty(){return empty;}}}''',
+'net.minecraft.world.level.block.state.properties.SlabType':'''public enum SlabType {TOP,BOTTOM,DOUBLE}''',
+'net.minecraft.world.level.block.SlabBlock':'''import net.minecraft.world.level.block.state.properties.SlabType;public class SlabBlock extends Block{
+ public static final Property<SlabType> TYPE=new Property<>(SlabType.BOTTOM);
+ public SlabBlock(String id){super(id);}
+}''',
+'net.minecraft.world.level.block.Blocks':'''public class Blocks{public static final Block STONE_BRICK_SLAB=new SlabBlock("wet_slab"),AIR=new Block("air"),BEE_NEST=new Block("bee_nest"),DIRT=new Block("dirt"),COARSE_DIRT=new Block("coarse_dirt"),OAK_LOG=new RotatedPillarBlock(),GRAVEL=new FallingBlock(),SEAGRASS=new Block("seagrass"),TALL_SEAGRASS=new Block("tall_seagrass"),KELP=new Block("kelp"),KELP_PLANT=new Block("kelp_plant"),SEA_PICKLE=new Block("sea_pickle"),BAMBOO=new Block("bamboo"),BAMBOO_SAPLING=new Block("bamboo_sapling"),SUGAR_CANE=new Block("sugar_cane"),CACTUS=new Block("cactus"),VINE=new Block("vine"),COCOA=new Block("cocoa");}''',
+'net.minecraft.world.level.block.state.BlockState':'''import net.minecraft.world.level.block.*;public record BlockState(Block block){public boolean is(Block b){return block==b;}public boolean is(String tag){return block.id.contains(tag);}public boolean isAir(){return block==Blocks.AIR;}public boolean canBeReplaced(){return isAir();}public Fluid getFluidState(){return new Fluid(!(block instanceof LiquidBlock) && !block.id.startsWith("wet_"));}public Block getBlock(){return block;}public boolean hasProperty(Object p){return false;}public <T>T getValue(Property<T> p){return p.value();}public record Fluid(boolean empty){public boolean isEmpty(){return empty;}}}''',
 'net.minecraft.world.level.chunk.LevelChunk':'''import net.minecraft.core.BlockPos;import net.minecraft.server.level.ServerLevel;public class LevelChunk{final ServerLevel level;public LevelChunk(ServerLevel l){level=l;}public net.minecraft.world.level.block.state.BlockState getBlockState(BlockPos p){level.reads++;return level.world.getOrDefault(p,p.getY()<65?net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState():net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());}public int getHeight(Object t,int x,int z){int top=64;if(level.heightFromWorld)for(var e:level.world.entrySet())if(e.getKey().getX()==x&&e.getKey().getZ()==z&&!e.getValue().isAir())top=Math.max(top,e.getKey().getY());return top;}}''',
-'net.minecraft.server.level.ServerLevel':'''import java.util.*;import net.minecraft.core.BlockPos;import net.minecraft.world.level.block.state.BlockState;public class ServerLevel{public boolean heightFromWorld;public Map<BlockPos,BlockState> world=new HashMap<>();public Set<Long> owned=new HashSet<>();public int reads;public boolean loaded=true;public int getMinBuildHeight(){return 0;}public int getMaxBuildHeight(){return 320;}public Source getChunkSource(){return new Source(this);}public record Source(ServerLevel level){public net.minecraft.world.level.chunk.LevelChunk getChunkNow(int x,int z){return level.loaded?new net.minecraft.world.level.chunk.LevelChunk(level):null;}}}''',
+'net.minecraft.server.level.ServerLevel':'''import java.util.*;import net.minecraft.core.BlockPos;import net.minecraft.world.level.block.state.BlockState;public class ServerLevel{public boolean isOutsideBuildHeight(BlockPos p){return p.getY()>=320||p.getY()<-64;}public boolean heightFromWorld;public Map<BlockPos,BlockState> world=new HashMap<>();public Set<Long> owned=new HashSet<>();public int reads;public boolean loaded=true;public int getMinBuildHeight(){return 0;}public int getMaxBuildHeight(){return 320;}public Source getChunkSource(){return new Source(this);}public record Source(ServerLevel level){public net.minecraft.world.level.chunk.LevelChunk getChunkNow(int x,int z){return level.loaded?new net.minecraft.world.level.chunk.LevelChunk(level):null;}}}''',
 'com.yourname.radaraddon.vs2.VS2ReflectionHelper':'''public class VS2ReflectionHelper{public static boolean isShipyardClaimChunk(net.minecraft.server.level.ServerLevel l,int x,int z){return false;}}''',
 PACKAGE+'.CampaignVillages':'''public class CampaignVillages{public static boolean owns(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return l.owned.contains(p.asLong());}}''',
 PACKAGE+'.CampaignProtection':'''public class CampaignProtection{public static boolean locked(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return false;}}''',
@@ -35,7 +40,9 @@ STUB.update({
 'it.unimi.dsi.fastutil.ints.IntArrayList':'''public class IntArrayList extends java.util.ArrayList<Integer>{public int getInt(int i){return get(i);}public int removeInt(int i){return remove(i);}}''',
 'it.unimi.dsi.fastutil.longs.LongOpenHashSet':'''public class LongOpenHashSet extends java.util.HashSet<Long>{}''',
 'net.minecraft.world.level.ChunkPos':'''public class ChunkPos{public static long asLong(int x,int z){return ((long)x<<32)^(z&0xffffffffL);}}''',
-PACKAGE+'.CampaignRoadJournal':'''public class CampaignRoadJournal{public void keep(net.minecraft.core.BlockPos p){}public void note(net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState before,net.minecraft.world.level.block.state.BlockState after){}}''',
+PACKAGE+'.CampaignRoadJournal':'''public class CampaignRoadJournal{
+ public final java.util.Map<Long,net.minecraft.world.level.block.state.BlockState> placed=new java.util.HashMap<>(), prior=new java.util.HashMap<>();
+ public void keep(net.minecraft.core.BlockPos p){}public void note(net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState before,net.minecraft.world.level.block.state.BlockState after){prior.putIfAbsent(p.asLong(),before);placed.put(p.asLong(),after);}}''',
 PACKAGE+'.CampaignRoads':'''public class CampaignRoads{public static int obstacles;public static void obstacle(net.minecraft.server.level.ServerLevel l,int zone,int x,int z){obstacles++;}public static boolean placedByRoads(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState s){return false;}}''',
 PACKAGE+'.CampaignRoadStyle':'''public class CampaignRoadStyle{static final net.minecraft.world.level.block.Block PAVEMENT=new net.minecraft.world.level.block.Block("road");public static String name(net.minecraft.world.level.block.state.BlockState s){return s.getBlock().id;}public static int style(net.minecraft.server.level.ServerLevel l,int x,int y,int z){return 0;}public static net.minecraft.world.level.block.state.BlockState block(int style,int kind,int x,int y,int z,int lateral,int sea){return kind==5?net.minecraft.world.level.block.Blocks.AIR.defaultBlockState():PAVEMENT.defaultBlockState();}}'''
 })
@@ -68,7 +75,7 @@ STUB['net.minecraft.world.level.block.Block']=STUB['net.minecraft.world.level.bl
 STUB['net.minecraft.server.level.ServerLevel']=STUB['net.minecraft.server.level.ServerLevel'].replace('public int reads;', 'public int reads,writes,ownedWrites;public int getSeaLevel(){return 63;}public int ticks;public void scheduleTick(net.minecraft.core.BlockPos p,net.minecraft.world.level.block.Block b,int d){ticks++;}public Object getBlockEntity(net.minecraft.core.BlockPos p){return null;}public void sendBlockUpdated(net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState a,net.minecraft.world.level.block.state.BlockState b,int f){}public net.minecraft.world.level.block.state.BlockState getBlockState(net.minecraft.core.BlockPos p){return getChunkSource().getChunkNow(p.getX()>>4,p.getZ()>>4).getBlockState(p);}public boolean setBlock(net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState s,int flags){if(owned.contains(p.asLong()))ownedWrites++;world.put(new net.minecraft.core.BlockPos(p.getX(),p.getY(),p.getZ()),s);writes++;return true;}')
 # Runtime doubles for an already-loaded road without a nearby convoy.
 STUB['net.minecraft.world.phys.Vec3']='public class Vec3 {public double x,y,z;}'
-STUB['net.minecraft.server.level.ServerLevel']=STUB['net.minecraft.server.level.ServerLevel'].replace('public class ServerLevel{','public class ServerLevel{public long getGameTime(){return 1;} public List<ServerLevel> players(){return List.of();} public boolean isSpectator(){return false;}')
+STUB['net.minecraft.server.level.ServerLevel']=STUB['net.minecraft.server.level.ServerLevel'].replace('public class ServerLevel{','public class ServerLevel{public long getGameTime(){return 1;} public List<ServerLevel> players(){return List.of(this);} public boolean isSpectator(){return false;}')
 STUB[PACKAGE+'.CampaignRoads']=STUB[PACKAGE+'.CampaignRoads'].replace('public class CampaignRoads{','public class CampaignRoads{static boolean retained(int z,int e){return true;}')
 STUB['com.yourname.radaraddon.RadarAddonMod']=STUB['com.yourname.radaraddon.RadarAddonMod'].replace('public void info','public void warn(String s,Object... a){}public void info')
 STUB['it.unimi.dsi.fastutil.ints.IntArrayList']=STUB['it.unimi.dsi.fastutil.ints.IntArrayList'].replace('public int getInt','public IntArrayList(){} public IntArrayList(int n){super(n);} public int[] elements(){return stream().mapToInt(i->i).toArray();} public int getInt')
@@ -94,6 +101,8 @@ class CampaignConvoyData {
  java.util.List<CampaignConvoyData> convoys=java.util.List.of();
  int zone,edge; int alive(){return 0;}
 }
+class RoadsideSettlements {}
+class CampaignRailBlocks {static boolean track(net.minecraft.world.level.block.state.BlockState s){return false;}}
 class CampaignConvoys {static int priorityEdge(ServerLevel l,int z){return -1;}}
 class CampaignConvoyRules {
  static boolean matches(Object line,Object c){return false;}
@@ -154,6 +163,33 @@ public final class RoadRuntimeCheck{
   builder.tick(late,graph,journal,lateGround,1000,dirty);
   check(late.ownedWrites==0&&late.getBlockState(newlyOwned).isAir(),"actual builder protects ownership acquired after section preflight");
   check(CampaignRoads.obstacles>0&&e.blockedSections>0,"actual builder feeds late owner back to bounded rerouting");
+  ServerLevel farm=new ServerLevel();farm.heightFromWorld=true;
+  var wet=Blocks.STONE_BRICK_SLAB.defaultBlockState();
+  var low=new BlockPos(3,66,0);var high=new BlockPos(6,70,0);
+  farm.world.put(low,wet);farm.world.put(high,wet);
+  var farmGround=new CampaignRoadGround(farm);
+  check(farmGround.floor(6,0)==71,"irrigation slab counts towards cut height");
+  var fixtures=new BlockPos(4,66,0);var wetOther=new Block("wet_fixture").defaultBlockState();
+  farm.world.put(fixtures,wetOther);
+  var newBuilder=new CampaignRoadBuilder(0,new RoadParams());e.done=new long[0];e.state=RoadEdge.PLANNED;e.blockedSections=0;
+  newBuilder.reset(graph);var writesLog=new CampaignRoadJournal();
+  for(int i=0;i<12;i++)newBuilder.tick(farm,graph,writesLog,farmGround,2000,dirty);
+  check(farm.getBlockState(low).isAir() && farm.getBlockState(high).isAir(),"clear waterlogged slab including upper cuts");
+  check(writesLog.prior.get(low.asLong())==wet && writesLog.prior.get(high.asLong())==wet,"record wet slab for road undo");
+  check(farm.getBlockState(fixtures)==wetOther,"keep other wet fixtures");
+  var old=new ServerLevel();var history=new CampaignRoadJournal();
+  for(int x=0;x<=5;x++){
+   old.world.put(new BlockPos(x,67,0),wet);
+   if(x!=4)history.placed.put(BlockPos.asLong(x,66,0),Blocks.AIR.defaultBlockState());
+  }
+  for(int z:new int[]{-1,1}){
+   old.world.put(new BlockPos(1,67,z),wet);
+   history.placed.put(BlockPos.asLong(1,66,z),Blocks.AIR.defaultBlockState());
+  }
+  old.owned.add(BlockPos.asLong(2,67,0));history.placed.put(BlockPos.asLong(3,67,0),wet);
+  for(int i=0;i<50;i++)newBuilder.clearOldBranches(old,graph,history,1);
+  for(int z:new int[]{-1,1})check(old.getBlockState(new BlockPos(1,67,z)).isAir(),"resume same section "+z);
+  for(int x=0;x<=5;x++)check(old.getBlockState(new BlockPos(x,67,0)).isAir()==(x==0||x==1||x==5),"old cut protection "+x);
   System.out.println("real RoadGround + RoadSection + RoadBuilder checks="+count+" PASS");
  }
 }'''

@@ -44,6 +44,9 @@ final class CampaignRoadGround implements RoadGroundProbe {
         int y = c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
         while (y > level.getMinBuildHeight() + 1) {
             BlockState b = c.getBlockState(pos.set(x, y - 1, z));
+            // A farm irrigation slab carries water but has a solid body at the very top of a cut.
+            // Skipping it here caps OP_CLEAR one block too low on shoulders and high banks.
+            if (wetSlab(b)) break;
             if (b.is(BlockTags.LOGS) || b.is(BlockTags.LEAVES) || (b.canBeReplaced() && b.getFluidState().isEmpty()) || !b.getFluidState().isEmpty() || (treeName(b) && !b.is(BlockTags.PLANKS)) || tallPlant(b)) y--; // round 8: modded branches; RD-11: bamboo, cane, cactus
             else break;
         }
@@ -204,6 +207,10 @@ final class CampaignRoadGround implements RoadGroundProbe {
             if (b.is(BlockTags.LEAVES) && !(b.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT) && b.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT))) return true;
         }
         return false;
+    }
+
+    static boolean wetSlab(BlockState s) {
+        return s.getBlock() instanceof net.minecraft.world.level.block.SlabBlock && !s.getFluidState().isEmpty();
     }
 
     static boolean waterPlant(BlockState s) {

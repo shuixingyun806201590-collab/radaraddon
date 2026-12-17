@@ -66,6 +66,15 @@ final class CampaignRoadBuilder {
     private int canopyEdge,canopySection,canopySample;
     private final it.unimi.dsi.fastutil.longs.LongOpenHashSet canopyChecked=new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
 
+    // Old farm channels have one distinctive state. Match a documented road cut immediately
+    // underneath, never a road step or a channel still embedded in the field.
+    private static boolean strandedChannel(CampaignRoadJournal journal,BlockPos pos,BlockState s) {
+        return s.is(net.minecraft.world.level.block.Blocks.STONE_BRICK_SLAB) && CampaignRoadGround.wetSlab(s)
+                && s.getValue(net.minecraft.world.level.block.SlabBlock.TYPE)==net.minecraft.world.level.block.state.properties.SlabType.BOTTOM
+                && !journal.placed.containsKey(pos.asLong())
+                && journal.placed.containsKey(BlockPos.asLong(pos.getX(),pos.getY()-1,pos.getZ()));
+    }
+
     // Older worlds already marked these roads complete. Scan one nearby cross-section
     // at a time, loaded chunks only. Never replay the road or repair damage to its deck.
     int clearOldBranches(ServerLevel level,RoadGraph graph,CampaignRoadJournal journal,int limit){
@@ -94,21 +103,30 @@ final class CampaignRoadBuilder {
             int width=params.halfWidth+params.shoulders()+params.treeReach;
             BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
             int cleared=0;
-            for(int side=-width;side<=width;side++){
-                int x=(int)Math.round(path.x[i]-path.dz[i]*side),z=(int)Math.round(path.z[i]+path.dx[i]*side);
+            // Rounded diagonal samples skip alternating columns. Check one adjacent column for slabs only.
+            int extra=path.dx[i]!=0 && path.dz[i]!=0?1:0;
+            for(int side=-width;side<=width;side++)for(int dx=0;dx<=extra;dx++){
+                int x=(int)Math.round(path.x[i]-path.dz[i]*side)+dx,z=(int)Math.round(path.z[i]+path.dx[i]*side);
                 var chunk=level.getChunkSource().getChunkNow(x>>4,z>>4);
                 if(chunk==null){canopyChecked.remove(key);continue;}
                 for(int y=path.y[i];y<path.y[i]+10;y++){
                     pos.set(x,y,z);
                     BlockState s=chunk.getBlockState(pos);
-                    if(!CampaignRoadGround.clearingLog(s) || CampaignRoadGround.inBuiltTown(level,pos) || !CampaignConstruction.valid(level,x>>4,z>>4)
+                    boolean slab=strandedChannel(journal,pos,s);
+                    if(!slab && (dx!=0 || !CampaignRoadGround.clearingLog(s)))continue;
+                    if(CampaignRoadGround.inBuiltTown(level,pos) || !CampaignConstruction.valid(level,x>>4,z>>4)
                             || CampaignProtection.locked(level,pos) || CampaignVillages.owns(level,pos)
                             || s.getDestroySpeed(level,pos)<0 || CampaignRoads.placedByRoads(level,pos,s))continue;
                     BlockState air=net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
                     journal.note(pos,s,air);
-                    if(CampaignFarPreparation.setBlock(level,pos,air,Block.UPDATE_ALL)){
+                    if(CampaignFarPreparation.setBlock(level,pos,air,slab?FLAGS:Block.UPDATE_ALL)){
                         cleared++;clearedTotal++;
-                        if(cleared>=limit){canopyChecked.remove(key);return cleared;}
+                        if(cleared>=limit){
+                            canopySection=start/RoadSection.SECTION;
+                            canopySample=i-start;
+                            canopyChecked.remove(key);
+                            return cleared;
+                        }
                     }
                 }
             }
@@ -420,7 +438,11 @@ final class CampaignRoadBuilder {
                 BlockState want = kind == RoadKind.OP_CLEAR ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
                         : CampaignRoadStyle.block(CampaignRoadStyle.style(l, x, y, z), kind, x, y, z, curOps[o + 4], sea);
                 if (cur == want || (kind == RoadKind.OP_CLEAR && cur.isAir())) { journal.keep(pos); continue; }
-                if (kind == RoadKind.OP_CLEAR && !cur.getFluidState().isEmpty() && !(cur.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)) continue; // waterlogged: not ours
+                if (kind == RoadKind.OP_CLEAR && !cur.getFluidState().isEmpty()
+                        && !(cur.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)
+                        && !CampaignRoadGround.wetSlab(cur)) continue; // preserve other waterlogged fixtures
+                if (kind == RoadKind.OP_CLEAR && CampaignRoadGround.wetSlab(cur)
+                        && (cur.hasBlockEntity() || cur.getDestroySpeed(l,pos)<0)) continue;
                 journal.note(pos, cur, want);
                 // RD-3: a felled trunk tells its leaves, which then decay as in vanilla instead of floating.
                 // Round 7 (screenshot: leaf clumps hanging beside the road): cleared leaves tell theirs too, or the canopy left outside the
