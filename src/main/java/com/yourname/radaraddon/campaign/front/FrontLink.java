@@ -11,7 +11,9 @@ final class FrontLink {
     private final FrontDepth d;
     private final int gap;
     final int start,end;
+    private int bend,elbow;
     private byte[] cells;
+    private java.util.List<int[]> route;
     private int min=WIDTH,max;
     private int lastI=-1,lastR;
 
@@ -33,17 +35,11 @@ final class FrontLink {
         }
         int range=hi-lo+1;
         start=lo+pick(h-177,range);
-        int bend=lo+pick(h+219,range);
-        int elbow=lo+pick(h-793,range);
+        bend=lo+pick(h+219,range);
+        elbow=lo+pick(h-793,range);
         end=lo+pick(h+365,range);
         cells=new byte[32*WIDTH];
-        int n=80;
-        for(int t=0;t<=n;t++){
-            int i=t<=14?start:t<=32?lerp(start,bend,t-14,18):t<=52?lerp(bend,elbow,t-32,20)
-                    :t<67?lerp(elbow,end,t-52,15):end;
-            while(lastI>=0 && Math.abs(i-lastI)>1)step(lastI+Integer.signum(i-lastI),t,n);
-            step(i,t,n);
-        }
+        trace();
         // A thin, variable-width walking surface, with a bank only along
         // exposed sides. Neighbours are taken in world X/Z, not skew indices.
         int a=min,b=max;
@@ -77,8 +73,35 @@ final class FrontLink {
         lastI=i;lastR=r;
     }
 
+    private void trace(){
+        int n=80;
+        for(int t=0;t<=n;t++){
+            int i=t<=14?start:t<=32?lerp(start,bend,t-14,18):t<=52?lerp(bend,elbow,t-32,20)
+                    :t<67?lerp(elbow,end,t-52,15):end;
+            while(lastI>=0 && Math.abs(i-lastI)>1)step(lastI+Integer.signum(i-lastI),t,n);
+            step(i,t,n);
+        }
+    }
+
+    // Trace only on demand for a reinforcement. Normal terrain planning allocates no waypoints.
+    java.util.List<int[]> path(){
+        if(start<0)return List.of();
+        if(route==null){
+            route=new java.util.ArrayList<>();
+            lastI=-1;
+            trace();
+        }
+        return route;
+    }
+
     private void mark(int i,int r,byte kind){
         if(r<d.low(gap,i) || r>d.high(gap,i))return;
+        if(route!=null && kind==BOARD){
+            int k=d.base+i, m=d.edge.at(k)+d.side*r;
+            if(route.isEmpty() || route.get(route.size()-1)[0]!=k || route.get(route.size()-1)[1]!=m)
+                route.add(new int[]{k,m});
+            return;
+        }
         int j=i*WIDTH+r;
         if(cells[j]<kind)cells[j]=kind;
         min=Math.min(min,r);max=Math.max(max,r);

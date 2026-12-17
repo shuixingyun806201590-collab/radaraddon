@@ -21,13 +21,14 @@ public final class SoldierBodies {
         int n = 0;
         if (me.side() == SoldierSide.ENEMY) n = FriendGroup.all(l).size();
         else if (me.side() == SoldierSide.FRIENDLY) for (SiegeSoldier o : SiegeInfantry.everyone()) if (o.level() == l && o.isAlive()) n++;
-        return Math.min(n, max);
+        return Math.min(n>=max?n:n+FrontPlatoon.opponents(l,me,null), max);
     }
 
     public static List<SoldierMob> hostiles(ServerLevel l, SoldierBody me, double range, int max) {
         List<SoldierMob> pool = new ArrayList<>();
         if (me.side() == SoldierSide.ENEMY) pool.addAll(FriendGroup.all(l));
         else if (me.side() == SoldierSide.FRIENDLY) for (SiegeSoldier o : SiegeInfantry.everyone()) if (o.level() == l) pool.add(o);
+        FrontPlatoon.opponents(l,me,pool);
         List<SoldierMob> live = new ArrayList<>();
         var m = me.mob();
         for (SoldierMob o : pool) if (o != m && o.isAlive() && SoldierSide.hostile(me.side(), o.side())) live.add(o);

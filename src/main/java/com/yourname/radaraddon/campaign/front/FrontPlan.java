@@ -96,6 +96,11 @@ public final class FrontPlan {
         return Math.floorDiv(center(edge,k,side,band-3)+center(edge,k,side,band-2),2);
     }
 
+    /** Ordered world major/minor coordinates from the front to the second line. */
+    public static List<int[]> relief(FrontEdge edge,int strip,int side){
+        return new FrontPlan(edge,strip,side,2).depth.link(0).path();
+    }
+
     public static int center(FrontEdge edge,int k,int side,int lane) {
         long field=FrontEdge.mix(edge.seed()+side*7141L);
         return edge.at(k)+side*FrontDepth.distance(edge,field,k,lane);

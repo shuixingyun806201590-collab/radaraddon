@@ -32,9 +32,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 final class CampaignVillages {
 """ + source[source.index("    static LevelChunk chunk("):], encoding="utf-8")
 sources = [campaign / (name + ".java") for name in
-           ("CampaignVillageWrite", "FrontSite", "FrontSites", "FrontStrip", "FrontJournal", "FrontSurvey")]
+           ("CampaignVillageWrite", "FrontSite", "FrontSites", "FrontStrip", "FrontParty", "FrontJournal", "FrontSurvey")]
 sources.extend(sorted((campaign / "front").glob("*.java")))
-sources.extend([fragment, here / "FrontProbe.java", here / "FrontPassages.java", here / "FakePlayer.java"])
+sources.extend([fragment, here / "FrontPlatoon.java", here / "FrontProbe.java", here / "FrontPassages.java", here / "FakePlayer.java"])
 subprocess.run(["javac", "-J-Xmx224m", "-J-XX:ActiveProcessorCount=1", "-J-Duser.language=en",
                 "--release", "17", "-encoding", "UTF-8", "-proc:none", "-cp", cp, "-d", classes,
                 *sources], cwd=out, check=True)

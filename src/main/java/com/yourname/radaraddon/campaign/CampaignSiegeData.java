@@ -21,6 +21,10 @@ public final class CampaignSiegeData extends SavedData {
     final CampaignFronts fronts = new CampaignFronts();
     final int[] main = new int[CampaignCityData.ZONES];
 
+    public static long frontInterval(ServerLevel l,int town,boolean ally,long ordinary){
+        return get(l).fronts.interval(town,ally,ordinary);
+    }
+
     public CampaignSiegeData() {
         java.util.Arrays.fill(main, -1);
     }

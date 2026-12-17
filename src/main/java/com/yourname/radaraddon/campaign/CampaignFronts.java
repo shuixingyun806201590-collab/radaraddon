@@ -14,6 +14,11 @@ import net.minecraftforge.common.util.FakePlayer;
 final class CampaignFronts {
     private final long[] since=new long[CampaignCityData.SLOTS];
     private long time;
+    final FrontBattle battle=new FrontBattle();
+    static long enemyBase(ServerLevel level,int town){return CampaignCitySiege.motorized(level,town)?900:6000;}
+    long interval(int town,boolean ally,long ordinary){
+        return battle.interval(this,edges,time,town,ally,ordinary);
+    }
     final FrontSites sites=new FrontSites();
     private final Map<Long,Long> done=new HashMap<>();
     private final Map<Long,FrontJournal> pending=new HashMap<>();
@@ -27,6 +32,7 @@ final class CampaignFronts {
     CampaignFronts() { Arrays.fill(since,-1); }
     void capture(int slot) { since[slot]=time; stale=true; }
     void forget(int slot) {
+        battle.forget(slot);
         since[slot]=-1; stale=true;
         if(Arrays.stream(since).allMatch(v->v<0)){pending.clear();queue.clear();edges.clear();survey=null;}
     }
@@ -45,6 +51,7 @@ final class CampaignFronts {
         for(FrontJournal entry:pending.values()) jobs.add(entry.save());
         tag.put("pending",jobs);
         sites.save(tag);
+        battle.save(tag,time);
         root.put("fronts",tag);
     }
     void load(CompoundTag root) {
@@ -55,6 +62,7 @@ final class CampaignFronts {
         long[] masks=tag.getLongArray("strips");
         for(int i=1;i<masks.length;i+=2)done.put(masks[i-1],masks[i]);
         sites.load(tag,done);
+        battle.load(tag,time);
         for(Tag raw:tag.getList("pending",Tag.TAG_COMPOUND)){
             FrontJournal j=FrontJournal.load((CompoundTag)raw);
             if(j!=null)pending.put(j.id,j);
@@ -71,6 +79,7 @@ final class CampaignFronts {
         CampaignCityData cd=CampaignCityData.get(l);
         if(f.stale || f.time%20==0) f.refresh(cd,d,sd);
         f.sites.tick(l,d,cd,sd,f.edges,f.time);
+        f.battle.tick(l,d,cd,f,f.edges,f.done,f.time);
         if(f.edges.isEmpty() || !CampaignBudget.room())return;
         if(f.queue.isEmpty() && f.time>=f.nextScan) f.scan(l);
         if(f.queue.isEmpty() || !CampaignBudget.take())return;
@@ -216,7 +225,10 @@ final class CampaignFronts {
             int s=f.stage(e.held());
             text.append("\n").append(CampaignCitySiege.townName(cd,e.held())).append(" ↔ ")
                 .append(CampaignCitySiege.townName(cd,e.other())).append(" · ").append(FrontAge.name(s));
-            if(s>0)text.append(" · 每侧规划 ").append(Math.min(3,s)).append(" 道");
+            if(s>0)text.append(" · 每侧规划 ").append(Math.min(3,s)).append(" 道")
+                    .append(f.battle.status(e,f.time))
+                    .append(" · 攻城补员 我/敌 ").append(f.interval(e.other(),true,6000)/20)
+                    .append("/").append(f.interval(e.other(),false,enemyBase(l,e.other()))/20).append(" 秒");
             if(s<4)text.append(" · 距下阶 ").append((FrontAge.remaining(f.time,f.since[e.held()])+1199)/1200).append(" 分钟");
             text.append(" · 边界中点 ").append((e.ax()+e.bx())/2).append(", ").append((e.az()+e.bz())/2);
         }

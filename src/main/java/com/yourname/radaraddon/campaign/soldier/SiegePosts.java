@@ -47,7 +47,9 @@ public final class SiegePosts {
         SiegePosts[] posts = TOWNS.computeIfAbsent(town, k -> new SiegePosts[city.sectors]);
         if (posts.length != city.sectors) { clear(l,town); return; }
         if (!near.isEmpty() && SoldierContent.SOLDIER != null)
-            SiegeInfantry.reinforce(town,sec,city.frontTarget(),now);
+            SiegeInfantry.reinforce(town,sec,city.frontTarget(),now,
+                    com.yourname.radaraddon.campaign.CampaignSiegeData.frontInterval(l,town,false,SiegeStrength.INTERVAL));
+        long interval=com.yourname.radaraddon.campaign.CampaignSiegeData.frontInterval(l,town,true,SiegeStrength.INTERVAL);
         int attempts = 0;
         for (int k = 0; k < posts.length; k++) {
             int i = Math.floorMod(now / 20 + k,posts.length);
@@ -59,7 +61,7 @@ public final class SiegePosts {
             if (attempts >= 2 || near.isEmpty() || SoldierContent.FRIENDLY == null) continue;
             SiegePosts post = posts[i];
             int alive = alive(l,town,i);
-            int due = post.wave.due(now,alive);
+            int due = post.wave.due(now,alive,SiegeStrength.POST,interval);
             if (due == 0 || city.cap[i].status != SiegeCapture.IDLE) continue;
             SiegeZone zone = sec.zones.get(i);
             ServerPlayer sponsor = null;

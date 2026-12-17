@@ -922,6 +922,8 @@ public final class CampaignCitySiege {
                 .append(city.paused() ? "（暂停）" : "").append("，已占 ").append(city.held()).append("/").append(city.sectors)
                 .append("，持续收益 ").append(city.income.holdPaid).append("/").append(city.income.holdCap())
                 .append("，导演阶段 ").append(city.director.phase).append(" 难度 ").append(String.format("%.2f", city.director.m));
+        b.append("\n战线补员间隔 我/敌 ").append(CampaignSiegeData.frontInterval(l,slot,true,6000)/20)
+            .append("/").append(CampaignSiegeData.frontInterval(l,slot,false,CampaignFronts.enemyBase(l,slot))/20).append(" 秒");
         if (infantry != null) b.append("\n敌军步兵 ").append(infantry.alive(l,slot))
                 .append(" · 补员上限 ").append(infantryLimit(slot));
         String[] holder = {"敌", "中", "我"};
@@ -1011,7 +1013,8 @@ public final class CampaignCitySiege {
             if(!inTown.isEmpty())requestMotorVehicle(l,d,slot,city,sec);
             int sector=in.frontTarget;
             if(in.infantry&&sector>=0&&sector<city.sectors&&in.liveInfantry<infantryLimit(slot)
-                    &&!inTown.isEmpty()&&((int)city.clock)%45<5&&city.clock>=45
+                    &&!inTown.isEmpty()&&com.yourname.radaraddon.campaign.soldier.SiegeStrength.window((long)city.clock,
+                        CampaignSiegeData.frontInterval(l,slot,false,900))
                     &&infantryOrders.stream().noneMatch(q->q.town==slot)){
                 SiegeZone t=sec.zones.get(sector);
                 infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot,MotorSquad.ORDER,MotorSquad.SIZE,sector,t.x+.5,t.z+.5,d.clock));

@@ -80,8 +80,10 @@ public final class SiegeSoldier extends SoldierMob {
 
     @Override
     public SoldierGroup group() {
-        return SiegeGroup.INSTANCE;
+        return front!=null?front:SiegeGroup.INSTANCE;
     }
+
+    @Override public int getExperienceReward(){return front==null?super.getExperienceReward():0;}
 
     public int town() {
         return town;
@@ -92,6 +94,7 @@ public final class SiegeSoldier extends SoldierMob {
     public void die(DamageSource source) {
         SoldierFire.flush(this);   // SOLDIER-4B3: its pending burst lands first
         super.die(source);
+        if(front!=null){front.down(this,source);return;}
         if (level() instanceof ServerLevel l) SiegeInfantry.down(this, source == null ? null : source.getEntity(), l.getGameTime());
     }
 
@@ -113,7 +116,9 @@ public final class SiegeSoldier extends SoldierMob {
 
     @Override
     public void tick() {
+        if(front!=null && !front.valid(level().getGameTime())){discard();return;}
         super.tick();
+        if(front!=null)return;
         if (level() instanceof ServerLevel l && tickCount % 20 == 7 && !SiegeInfantry.wanted(l, this)) {
             com.yourname.radaraddon.RadarAddonMod.LOGGER.debug("[Siege] soldier {} of town {} leaves: its town is no longer besieged", getId(), town);
             discard();
@@ -123,12 +128,14 @@ public final class SiegeSoldier extends SoldierMob {
     @Override
     public void onAddedToWorld() {
         super.onAddedToWorld();
+        if(front!=null)return;
         if (level() instanceof ServerLevel l && VS2ReflectionHelper.isLiveMinecraftLevel(l)) SiegeInfantry.joined(this);
     }
 
     @Override
     public void onRemovedFromWorld() {
         super.onRemovedFromWorld();
+        if(front!=null)return;
         if (!level().isClientSide) SiegeInfantry.left(this);
     }
 

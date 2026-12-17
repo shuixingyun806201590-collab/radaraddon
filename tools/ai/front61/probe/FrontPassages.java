@@ -9,10 +9,10 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.EmptyBlockGetter;
 import static com.yourname.radaraddon.campaign.FrontProbe.*;
 
-/** Exercise two consecutive strips on BOTH sides in a shared level. No route via
+/** Exercise six consecutive strips on BOTH sides in a shared level. No route via
  * uncut grass, nearby craters, diagonal corners or a different line is allowed. */
 final class FrontPassages {
-    private static final int FIRST = -2, END = FIRST + 2;
+    private static final int FIRST = -6, END = FIRST + 6;
     private static final int[] AGE = {1,2,3,2,3,2};
     private static final int[] LOW = {0,25,29,33,41,49};
     private static final int[] HIGH = {19,28,32,40,48,51};
@@ -78,7 +78,7 @@ final class FrontPassages {
                 if (n<12 || (n>=25 && n<=48)) for (var b : part.blocks())
                     columns.get(band).add(column(b.x(),b.z()));
             }
-            masks.put(strip.id,done);
+            masks.put(strip.id,done==0?0:done | FrontStrip.seal(band,stage));
         }
     }
 
@@ -199,10 +199,29 @@ final class FrontPassages {
                     east.walk(stage);
                 }
             }
-            check(sites-before == 4, "Missing or duplicated shelters");
+            check(sites-before == 2*(END-FIRST), "Missing or duplicated shelters");
             for (var pair : List.of(west,east)) {
                 check(pair.resumed.containsAll(List.of(1,2,3,4)), "Missing interrupted row or connection journal");
                 pair.entrances.forEach(Runnable::run);
+                var p=pair.strips[0];
+                var sector=new FrontSector(p.edge,FIRST*32,END*32);
+                for(int n:new int[]{15,50}){
+                    var troops=new com.yourname.radaraddon.campaign.soldier.FrontPlatoon();
+                    var party=new FrontParty(sector,p.side,troops,pair.masks);
+                    party.update(l,0,n);
+                    check(party.limit==n,"Full section density");
+                    l.busy=true;
+                    for(int i=0;i<50;i++)party.work(l,p.d,p.cd,i);
+                    check(troops.count()==0,"Occupied space");
+                    l.busy=false;
+                    for(int i=0;i<500;i++)party.work(l,p.d,p.cd,i);
+                    check(troops.count()==party.limit,"Missing posts "+troops.count()+"/"+party.limit);
+                    troops.posts.remove(0);troops.roster.lost(0,500);
+                    party.work(l,p.d,p.cd,1699);
+                    check(troops.at(0)==null,"Early replacement");
+                    for(int i=1700;i<1750;i++)party.work(l,p.d,p.cd,i);
+                    check(troops.at(0)!=null && troops.relief==1,"Replacement needs route from rear");
+                }
             }
         }
         System.out.println("FrontPassages PASS sites="+sites+" finalCenters="+finalCenters+" finalLinks="+finalLinks+

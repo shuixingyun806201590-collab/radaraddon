@@ -469,10 +469,36 @@ public final class LedgerCheck {
         }
     }
 
+    private static void attrition(CampaignSavedData d,CampaignCityData cd)throws Exception {
+        var sd=CampaignSiegeData.load(oldFile());
+        edges(sd,cd,d);
+        sd=reload(sd,2*H);
+        var e=edges(sd,cd,d).get(0);
+        long base=sd.fronts.interval(B,false,6000);
+        check(base>900 && base<1500,"uncontested trench factor");
+        check(sd.fronts.interval(C,false,6000)==6000,"unrelated city");
+        var t=sd.save(new CompoundTag());
+        var f=t.getCompound("fronts");
+        CompoundTag record=new CompoundTag();record.putLong("line",e.seed());
+        long[] kills=new long[24];java.util.Arrays.fill(kills,2*H-1);
+        record.putLongArray("kills",kills);
+        ListTag hits=new ListTag();hits.add(record);f.put("pressure",hits);
+        CompoundTag reserve=new CompoundTag();reserve.putLong("section",123);
+        reserve.putLong("loss",1L<<49);reserve.putLong("next",2*H+200);
+        ListTag rosters=new ListTag();rosters.add(reserve);f.put("rosters",rosters);
+        sd=CampaignSiegeData.load(compressed(t));edges(sd,cd,d);
+        check(sd.fronts.interval(B,false,6000)>base && sd.fronts.interval(B,true,6000)<4000,"two-sided effect");
+        check(sd.fronts.interval(B,false,900)>300,"joint wave effect");
+        check(ledger(sd).getList("rosters",Tag.TAG_COMPOUND).getCompound(0).getLong("loss")==1L<<49,"upper roster bit");
+        sd=reload(sd,3*H);edges(sd,cd,d);
+        check(sd.fronts.interval(B,false,6000)<1500,"kill expiry");
+    }
+
     public static void main(String[] args) throws Exception {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         CampaignSavedData world = world();
+        attrition(world,towns());
         dates(world, towns());
         adjacency(world, towns());
         progression(world, towns());

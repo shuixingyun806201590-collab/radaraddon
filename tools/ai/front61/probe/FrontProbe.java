@@ -68,6 +68,7 @@ public final class FrontProbe {
         private ProbeLevel() { super(null,null,null,null,null,null,null,false,0L,List.of(),false,null); }
         static ProbeLevel create() {
             var l = allocate(ProbeLevel.class);
+            l.visitors = List.of();
             l.datum = 70;
             l.slope = 12;
             l.blocks = new HashMap<>();
@@ -110,6 +111,8 @@ public final class FrontProbe {
         @Override public <T extends Entity> List<T> getEntitiesOfClass(Class<T> type, AABB box, Predicate<? super T> filter) {
             return busy ? Collections.singletonList(null) : List.of();
         }
+        @Override public boolean noCollision(AABB box){return !busy;}
+        @Override public long getGameTime(){return 0;}
         @Override public WorldBorder getWorldBorder() { return border; }
         @Override public ServerChunkCache getChunkSource() { return chunks; }
         @Override public int getMinBuildHeight() { return -64; }

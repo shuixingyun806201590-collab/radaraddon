@@ -59,7 +59,7 @@ final class FrontDepth {
     int low(int lane,int i){return center(lane,i)+rims[lane][i]+1;}
     int high(int lane,int i){return center(lane+1,i)-rims[lane+1][i]-1;}
 
-    private FrontLink link(int gap) {
+    FrontLink link(int gap) {
         if(links[gap]==null)links[gap]=new FrontLink(this,gap,court);
         return links[gap];
     }
