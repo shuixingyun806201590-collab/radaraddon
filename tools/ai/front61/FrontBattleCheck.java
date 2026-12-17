@@ -13,6 +13,13 @@ public class FrontBattleCheck {
             assert new HashSet<>(List.of(s,FrontSector.at(e,-450))).size()==1;
             int a=s.tanks(true,.125),b=s.tanks(false,.125);
             assert a+b<=3 && ((a==0)==(b==0));
+            int[] seats=new int[2];
+            for(int i=0;i<FrontArmor.CAP;i++){
+                int side=FrontArmor.side(i,a,b);
+                if(side>=0)seats[side]++;
+                assert side<0 || side==FrontArmor.side(i,s.tanks(true,1),s.tanks(false,1));
+            }
+            assert seats[0]==a && seats[1]==b;
             if(a+b>0){enabled++; if(a==2)home++; if(b==2)away++;}
             if(s.tanks(false,.5)>b)added++;
             var p=new FrontPressure(seed);
@@ -37,6 +44,13 @@ public class FrontBattleCheck {
         assert enabled>7700 && enabled<8600 && added>23000 && home>1700 && away>1700;
         var armor=new FrontArmor();armor.destroyed(2,700);
         assert !armor.ready(2,6699) && armor.ready(2,6700) && armor.ready(1,701);
+        armor.destroyed(0,900);armor.destroyed(1,1200);
+        for(int n=0;n<20;n++){
+            var next=new FrontArmor();next.restore(1250+n,armor.timers());armor=next;
+            assert armor.ready(2,6700) && !armor.ready(0,6899) && !armor.ready(1,7199);
+            assert armor.ready(0,6900) && armor.ready(1,7200);
+        }
+        assert FrontArmor.side(2,2,2)==-1 && FrontArmor.side(3,1,2)==-1;
         var roster=new FrontRoster();
         for(int i=0;i<50;i++)roster.lost(i,1000);
         assert Long.bitCount(roster.missing)==50 && !roster.ready(2199,15);

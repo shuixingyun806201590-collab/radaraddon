@@ -27,7 +27,7 @@ public record FrontSector(FrontEdge edge, int from, int to) {
         return k-first<width/2?first:first+width-1;
     }
     public int width(int k,int side){return FrontDepth.width(FrontEdge.mix(edge.seed()+side*7141L),k,0);}
-    /** Deterministic reservation only. No generic campaign tank is substituted for an N-54. */
+    /** A stable roll and the same third vehicle even after leaving and returning. */
     public int tanks(boolean home,double probability){
         long roll=FrontEdge.mix(key()^0x4e3534L);
         if((roll>>>11)*0x1.0p-53>=probability)return 0;

@@ -1,0 +1,52 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.campaign.front.FrontSector;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+/** Forward of an existing trench, inside its own district. Never prepare terrain or load a chunk. */
+final class FrontTankPad {
+    private FrontTankPad(){}
+    // Leave margin inside the guard gun's 250 m acquisition range for hull settling.
+    static boolean paired(BlockPos a,BlockPos b){
+        if(a==null || b==null)return true;
+        double distance=a.distSqr(b);
+        return distance>=36*36 && distance<=225*225;
+    }
+    static BlockPos locate(ServerLevel l,CampaignSavedData d,CampaignCityData cd,
+                           FrontParty party,int which,int slot,int attempt,int r,int w,int h){
+        var area=party.area;
+        var e=area.edge();
+        int sign=which==0?e.home():-e.home();
+        int span=area.to()-area.from();
+        int k=area.from()+Math.floorMod(attempt*17+span*(slot==2?3:2)/4,span);
+        if(!party.trenchAt(l,k))return null;
+        int m=area.line(k,sign)-sign*(22+Math.floorMod(attempt*7,19));
+        int x=e.x(k,m),z=e.z(k,m);
+        int top=CampaignVillages.surface(l,x,z);
+        if(top<=l.getMinBuildHeight()+1 || top+h>=l.getMaxBuildHeight())return null;
+        return check(l,d,cd,area,sign,new BlockPos(x,top-1,z),r,w,h);
+    }
+    static BlockPos check(ServerLevel l,CampaignSavedData d,CampaignCityData cd,FrontSector area,
+                          int sign,BlockPos p,int r,int w,int h){
+        if(r>16 || h>20)return null;
+        var e=area.edge();
+        var q=new BlockPos.MutableBlockPos();
+        int low=Integer.MAX_VALUE,high=Integer.MIN_VALUE;
+        // Native schematic and final heading are cardinal. Test both orientations before TAOV turns the hull.
+        for(int x=p.getX()-r;x<=p.getX()+r;x++)for(int z=p.getZ()-r;z<=p.getZ()+r;z++){
+            if(Math.abs(x-p.getX())>w && Math.abs(z-p.getZ())>w)continue;
+            var chunk=CampaignVillages.chunk(l,x,z);
+            if(chunk==null || !l.getWorldBorder().isWithinBounds(q.set(x,p.getY(),z)))return null;
+            int y=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
+            low=Math.min(low,y);high=Math.max(high,y);
+            if(high-low>1 || Math.abs(y-p.getY())>1 || !FrontSurvey.soil(chunk.getBlockState(q.set(x,y,z))))return null;
+            if(!FrontSurvey.inDistrict(d,cd,e,sign,x,z) || CampaignTerrain.protectedArea(l,x,z)
+                    || CampaignVillages.forbidden(l,d,x,z))return null;
+            for(int dy=y+1;dy<=p.getY()+h+1;dy++)
+                if(!FrontSurvey.grass(chunk.getBlockState(q.set(x,dy,z))))return null;
+        }
+        return new BlockPos(p.getX(),high,p.getZ());
+    }
+}

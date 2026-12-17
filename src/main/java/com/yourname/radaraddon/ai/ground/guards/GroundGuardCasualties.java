@@ -187,6 +187,7 @@ public final class GroundGuardCasualties {
         state.dead = true; state.deadAt = state.level.getGameTime();
         // Persist and stop first: block-removal callbacks, the native crash hook and campaign death can all re-enter.
         state.core.getPersistentData().putBoolean(DEAD, true);
+        com.yourname.radaraddon.campaign.FriendlyArmor.frontLoss(state.level,state.shipId,state.core);
         state.core.getPersistentData().putBoolean("GuardAttackDisabled", true);
         state.core.setGuardCombatBlocked(true);
         state.core.setChanged();

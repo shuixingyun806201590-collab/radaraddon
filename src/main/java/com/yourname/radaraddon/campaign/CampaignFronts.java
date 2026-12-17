@@ -14,6 +14,12 @@ import net.minecraftforge.common.util.FakePlayer;
 final class CampaignFronts {
     private final long[] since=new long[CampaignCityData.SLOTS];
     private long time;
+    long clock(){return time;}
+    static void inactive(ServerLevel l){
+        if(l.getGameTime()%20!=0)return;
+        var sd=CampaignSiegeData.get(l);
+        if(sd.fronts.battle.retire(l,sd.fronts.time))sd.setDirty();
+    }
     final FrontBattle battle=new FrontBattle();
     static long enemyBase(ServerLevel level,int town){return CampaignCitySiege.defense(level,town)!=null?900:6000;}
     long interval(int town,boolean ally,long ordinary){
@@ -72,7 +78,10 @@ final class CampaignFronts {
     // CampaignRuntime has already excluded fake worlds, paused campaigns and empty servers.
     static void advance(ServerLevel l,CampaignSavedData d) {
         CampaignSiegeData sd=CampaignSiegeData.get(l);
-        if(sd.taken.isEmpty()) return;
+        if(sd.taken.isEmpty()){
+            inactive(l);
+            return;
+        }
         CampaignFronts f=sd.fronts;
         f.time++;
         sd.setDirty();
@@ -226,7 +235,7 @@ final class CampaignFronts {
             text.append("\n").append(CampaignCitySiege.townName(cd,e.held())).append(" ↔ ")
                 .append(CampaignCitySiege.townName(cd,e.other())).append(" · ").append(FrontAge.name(s));
             if(s>0)text.append(" · 每侧规划 ").append(Math.min(3,s)).append(" 道")
-                    .append(f.battle.status(e,f.time))
+                    .append(f.battle.status(l,e,f.time))
                     .append(" · 攻城补员 我/敌 ").append(f.interval(e.other(),true,6000)/20)
                     .append("/").append(f.interval(e.other(),false,enemyBase(l,e.other()))/20).append(" 秒");
             if(s<4)text.append(" · 距下阶 ").append((FrontAge.remaining(f.time,f.since[e.held()])+1199)/1200).append(" 分钟");

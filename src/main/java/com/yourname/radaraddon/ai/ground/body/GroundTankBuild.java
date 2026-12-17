@@ -90,7 +90,8 @@ public final class GroundTankBuild {
 	 * (+ cannon_companion), which GV assembles and lays itself. Steps: spawn → wait for the hull, turn it → find the mount → assemble.
 	 */
 	boolean taov;
-    String alliedTeam;
+    String alliedTeam, frontSlug;
+    private boolean frontStamped;
 	/** GV-16: the TAOV schematic ({@link GroundTaovSpawn#keyFor}); null on the old path. */
 	@Nullable
 	String taovKey;
@@ -342,6 +343,11 @@ public final class GroundTankBuild {
 				return;
 			}
 			shipId = id[0];
+            // Persist this spawn's identity before assembly. TAOV may later reuse the same ship number.
+            if(frontSlug!=null && VsPhysics.shipById(level,shipId) instanceof org.valkyrienskies.core.api.ships.ServerShip hull){
+                hull.setSlug(frontSlug);
+                frontStamped=true;
+            }
 			step = 1;
 			return;
 		}
@@ -354,7 +360,17 @@ public final class GroundTankBuild {
 				return;
 			}
 			waited = 0;
-			turn();   // same pose rule as the old path: nose south in the blueprint, turned about the hull centre
+			if(frontSlug!=null){
+                if(!(ship instanceof org.valkyrienskies.core.api.ships.ServerShip hull)
+                        || com.yourname.radaraddon.arena.TaovAiBridge.availableNow().contains(shipId)
+                        || frontStamped && !frontSlug.equals(hull.getSlug())){
+                    shipId=0;
+                    finish(false,"front hull changed before assembly");
+                    return;
+                }
+                if(!frontStamped)hull.setSlug(frontSlug);
+            }
+            turn();   // same pose rule as the old path: nose south in the blueprint, turned about the hull centre
 			step = 2;
 			return;
 		}

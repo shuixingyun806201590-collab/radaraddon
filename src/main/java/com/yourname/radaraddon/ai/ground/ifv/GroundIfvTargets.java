@@ -266,9 +266,15 @@ public final class GroundIfvTargets {
         if (soldier == null || !soldier.isAlive() || soldier.isRemoved() || soldier.level() != level) return null;
         UUID ownerId;
         if (soldier instanceof FriendlySoldier friendly) {
-            ownerId = friendly.owner();
-            ServerPlayer owner = connected(level, ownerId);
-            if (!eligibleAssetOwner(level, owner) || friendlyOwner(level, ownShipId, ownOwner, owner)) return null;
+            if (friendly.onFront()) {
+                // A trench platoon's group id is not a connected player. Only hostile front armor engages it.
+                if (ownOwner != null || !com.yourname.radaraddon.campaign.FriendlyArmor.frontEnemy(level, ownShipId)) return null;
+                ownerId = null;
+            } else {
+                ownerId = friendly.owner();
+                ServerPlayer owner = connected(level, ownerId);
+                if (!eligibleAssetOwner(level, owner) || friendlyOwner(level, ownShipId, ownOwner, owner)) return null;
+            }
         } else if (soldier.side() == SoldierSide.ENEMY) {
             ServerPlayer owner = connected(level, ownOwner);
             if (!eligibleAssetOwner(level, owner) || owner.isAlliedTo(soldier)) return null;

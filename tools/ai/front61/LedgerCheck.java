@@ -494,10 +494,35 @@ public final class LedgerCheck {
         check(sd.fronts.interval(B,false,6000)<1500,"kill expiry");
     }
 
+    private static void armored() throws Exception {
+        var file=new CompoundTag();var f=new CompoundTag();
+        f.putLong("active",1700);file.put("fronts",f);
+        var row=new FrontTanks();
+        row.plan.destroyed(0,1200);row.plan.destroyed(2,1699);
+        var t=row.save(-23);
+        var v=new FrontTank(java.util.UUID.randomUUID(),false,java.util.UUID.randomUUID(),"team");
+        v.id=43;v.fielded=true;
+        t.getList("hulls",Tag.TAG_COMPOUND).add(v.save(1));
+        var rows=new ListTag();rows.add(t);f.put("armor",rows);
+        var sd=CampaignSiegeData.load(compressed(file));
+        for(int i=0;i<3;i++){
+            sd=reload(sd,1750+i);
+            var saved=ledger(sd).getList("armor",Tag.TAG_COMPOUND);
+            check(saved.size()==1 && saved.getCompound(0).equals(t),"front armor changed on re-entry");
+            var restored=FrontTanks.load(saved.getCompound(0),1750+i);
+            check(!restored.plan.ready(0,7199) && restored.plan.ready(0,7200)
+                    && restored.plan.ready(1,1700) && !restored.plan.ready(2,7698)
+                    && restored.plan.ready(2,7699),"front armor clocks coupled or reset");
+        }
+        var idle=new FrontTanks();idle.plan.destroyed(1,200);
+        check(idle.maintain(null,6199) && !idle.maintain(null,6200),"unobserved seat expiry");
+    }
+
     public static void main(String[] args) throws Exception {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         CampaignSavedData world = world();
+        armored();
         attrition(world,towns());
         dates(world, towns());
         adjacency(world, towns());

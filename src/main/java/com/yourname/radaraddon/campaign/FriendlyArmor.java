@@ -175,7 +175,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         return findCore(t.level, t.ship);
     }
 
-    private static GroundCoreBlockEntity findCore(ServerLevel level, long id) {
+    static GroundCoreBlockEntity findCore(ServerLevel level, long id) {
         Object ship = VsPhysics.loadedShipById(level,id);
         if (ship == null || !(VsPhysics.shipLevel(level,ship) instanceof ServerLevel yard)) return null;
         List<GroundCoreBlockEntity> cores = new ArrayList<>();
@@ -262,14 +262,57 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         return "n54".equalsIgnoreCase(name)||"n90m".equalsIgnoreCase(name)||"z90m".equalsIgnoreCase(name)||"ifv8".equalsIgnoreCase(name)||"truck".equalsIgnoreCase(name);
     }
 
+    // A front vehicle shares target discovery with personal armor, but never enters ORDERS.
+    private static final Map<Long,FrontTank> FRONT=new HashMap<>();
+    static boolean frontIndex(ServerLevel l){return GroundIfvTargets.register(l,INDEX);}
+    static void frontEnter(ServerLevel l,FrontTank v,GroundCoreBlockEntity core) {
+        if(FRONT.get(v.id)==v && v.core==core && (v.home?ACTIVE.containsKey(v.id):TESTS.containsKey(v.id)))return;
+        FRONT.put(v.id,v);
+        v.core=core;
+        if(v.home){
+            var t=new FriendlyTank(l,v.owner,v.token,v.team);
+            t.model="n54";t.ship=v.id;t.corePos=core.getBlockPos().immutable();
+            ACTIVE.put(v.id,t);
+        }else TESTS.put(v.id,new TestVehicle(l,v.id,core,v.token));
+    }
+    static void frontExit(FrontTank v){
+        FRONT.remove(v.id,v);
+        var t=ACTIVE.get(v.id);
+        if(t!=null && t.token.equals(v.token))ACTIVE.remove(v.id,t);
+        var hostile=TESTS.get(v.id);
+        if(hostile!=null && hostile.token().equals(v.token))TESTS.remove(v.id,hostile);
+        v.core=null;
+    }
+    public static void frontLoss(ServerLevel l,long id,GroundCoreBlockEntity core){
+        var v=FRONT.get(id);
+        if(v==null || v.core!=core || v.death>=0 || !core.getPersistentData().hasUUID("FrontSpawn")
+                || !v.token.equals(core.getPersistentData().getUUID("FrontSpawn")))return;
+        var sd=CampaignSiegeData.get(l);
+        v.death=sd.fronts.clock();
+        sd.setDirty();
+    }
+    public static boolean frontEnemy(ServerLevel l,long id){
+        var v=FRONT.get(id);
+        return v!=null && !v.home && v.present(l);
+    }
+
     public static boolean ready(ServerLevel l,long id,GroundCoreBlockEntity core) {
         var tag = core.getPersistentData();
         FriendlyTank t = ACTIVE.get(id);
+        if(tag.hasUUID("FrontSpawn")){
+            var v=FRONT.get(id);
+            if(v==null || v.core!=core || !v.present(l) || !v.token.equals(tag.getUUID("FrontSpawn")))return false;
+            var campaign=CampaignSavedData.get(l);
+            if(!campaign.enabled || campaign.paused || !CampaignCitySiege.enabled(campaign))return false;
+            if(!v.home)return !tag.hasUUID("SupportOwner");
+            if(t==null || !t.token.equals(v.token))return false;
+        }
         if (!tag.hasUUID("SupportOwner")) {
             if (t != null) return false;
             for (FriendlyTank pending : ORDERS.values())
                 if (pending.build != null && GroundTankSpawner.shipId(pending.build)==id) return false;
             if (VsPhysics.loadedShipById(l,id) instanceof ServerShip hull) {
+                if(hull.getSlug()!=null && hull.getSlug().startsWith("ai_front_"))return false;
                 var bb = AIBlockNetwork.getOrCreate(hull).getAttachedData().get(TaovAISpawningUtils.AI_INFO);
                 if (bb != null && "radaraddon".equals(bb.namespace) && supported(bb.name)
                         && (bb.isFriendly || bb.hired)) return false;
@@ -548,6 +591,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
 
     @SubscribeEvent public static void unload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel l) {
+            FRONT.values().removeIf(v -> v.core==null || v.core.getLevel()==l);
             TESTS.values().removeIf(v -> v.level() == l);
             ACTIVE.values().removeIf(t -> t.level == l);
             ORDERS.values().removeIf(t -> t.level == l);

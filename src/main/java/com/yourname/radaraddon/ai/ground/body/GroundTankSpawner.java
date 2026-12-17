@@ -61,6 +61,16 @@ public final class GroundTankSpawner {
 	}
 
 	@Nullable
+    public static GroundTankBuild front(ServerLevel level, Vec3 at, double yaw, String alliedTeam, java.util.UUID token) {
+        GroundTankBuild build = request(level,"n54",at,yaw);
+        if(build!=null){
+            build.alliedTeam=alliedTeam;
+            build.frontSlug="ai_front_"+token;
+        }
+        return build;
+    }
+
+    @Nullable
     public static GroundTankBuild ally(ServerLevel level, Vec3 at, String team) {
         return ally(level,at,team,"n90m");
     }

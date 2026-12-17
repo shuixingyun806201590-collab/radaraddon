@@ -22,6 +22,7 @@ import net.minecraft.world.level.pathfinder.BlockPathTypes;
  */
 public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     FrontPlatoon front;
+    public final boolean onFront(){return front!=null && front.valid(level().getGameTime());}
     FrontMarch frontMarch;
     public final SoldierMotion motion=new SoldierMotion();
     static final EntityDataAccessor<Byte> DATA_KIND = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BYTE);

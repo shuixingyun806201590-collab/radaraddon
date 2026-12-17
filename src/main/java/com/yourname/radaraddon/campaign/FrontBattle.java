@@ -15,10 +15,12 @@ final class FrontBattle {
     private final Map<Long,FrontRoster> reserves=new HashMap<>();
     private final Map<FrontSector,FrontParty[]> active=new LinkedHashMap<>();
     private final Map<UUID,Long> notice=new HashMap<>();
-    private int turn;
+    private final Map<Long,FrontTanks> armor=new LinkedHashMap<>();
+    private int turn,armorTurn;
+    private long workAt;
     private long scanAt;
     // Keep the same section through small movements across a seam.
-    private final Map<UUID,FrontSector> watching=new HashMap<>();
+    private final Map<UUID,FrontSector> watching=new LinkedHashMap<>();
     private final Set<FrontSector> wanted=new LinkedHashSet<>();
     private FrontPressure line(FrontEdge e,long now){
         var p=lines.computeIfAbsent(e.seed(),FrontPressure::new);
@@ -36,9 +38,16 @@ final class FrontBattle {
             CompoundTag t=new CompoundTag();t.putLong("section",key);t.putLong("loss",r.missing);
             t.putLong("next",r.due);t.putLong("rush",r.chargeAfter);posts.add(t);
         });
+        ListTag vehicles=new ListTag();
+        armor.forEach((key,row)->vehicles.add(row.save(key)));
+        tag.put("armor",vehicles);
         tag.put("pressure",history);tag.put("rosters",posts);
     }
     void load(CompoundTag tag,long now){
+        for(Tag raw:tag.getList("armor",Tag.TAG_COMPOUND)){
+            var t=(CompoundTag)raw;
+            armor.put(t.getLong("section"),FrontTanks.load(t,now));
+        }
         for(Tag raw:tag.getList("pressure",Tag.TAG_COMPOUND)){
             var t=(CompoundTag)raw;long key=t.getLong("line");
             var p=new FrontPressure(key);p.restore(now,t.getLongArray("kills"));lines.put(key,p);
@@ -55,6 +64,8 @@ final class FrontBattle {
         active.entrySet().removeIf(entry->{
             var e=entry.getKey().edge();
             if(e.held()!=town && e.other()!=town)return false;
+            var row=armor.get(entry.getKey().key());
+            if(row!=null)row.observe(null,null);
             for(var side:entry.getValue())side.troops.close();
             return true;
         });
@@ -129,7 +140,35 @@ final class FrontBattle {
                 return new FrontParty[]{create(key,home,time,done),create(key,-home,time,done)};
             });
         }
+        if(time%10==0){
+            for(var row:armor.values())row.observe(null,null);
+            var observed=new HashSet<Long>();
+            for(var entry:watching.entrySet()){
+                var section=entry.getValue();
+                var pair=active.get(section);
+                if(pair==null || !(l.getPlayerByUUID(entry.getKey()) instanceof net.minecraft.server.level.ServerPlayer player)
+                        || !player.isAlive() || player.isSpectator())continue;
+                if(!observed.add(section.key()))continue;
+                var row=armor.get(section.key());
+                if(row==null){
+                    var pressure=line(section.edge(),time);
+                    if(section.tanks(false,pressure.tankChance())==0)continue;
+                    row=new FrontTanks();
+                    armor.put(section.key(),row);
+                }
+                row.observe(player,pair);
+            }
+            armor.values().removeIf(row->!row.maintain(l,time));
+        }
         if(active.isEmpty())return;
+        if(!armor.isEmpty() && time%2!=0 && time>=workAt && CampaignBudget.remaining()>=1_000_000L){
+            workAt=time+4;
+            var rows=new ArrayList<>(active.keySet());
+            for(int n=0;n<rows.size();n++){
+                var row=armor.get(rows.get(Math.floorMod(armorTurn++,rows.size())).key());
+                if(row!=null && CampaignBudget.take() && row.work(l,d,cd,time))break;
+            }
+        }
         for(var pair:active.values()){
             if(time%10==0 || pair[0].limit==0){
                 var p=line(pair[0].area.edge(),time);
@@ -153,17 +192,25 @@ final class FrontBattle {
         }
         return weights==0?ordinary:Math.max(1,Math.round(ordinary*total/weights));
     }
-    String status(FrontEdge e,long time){
+    boolean retire(ServerLevel l,long time){
+        if(armor.isEmpty())return false;
+        for(var row:armor.values())row.observe(null,null);
+        armor.values().removeIf(row->!row.maintain(l,time));
+        return true;
+    }
+    String status(ServerLevel l,FrontEdge e,long time){
         var p=line(e,time);
         int ours=0,theirs=0,armorHome=0,armorAway=0;
         for(var entry:active.entrySet())if(entry.getKey().edge().equals(e)){
-            var plan=entry.getValue()[0].armor;
-            armorHome+=plan.requested(entry.getKey(),p,true);
-            armorAway+=plan.requested(entry.getKey(),p,false);
+            var row=armor.get(entry.getKey().key());
+            if(row!=null){
+                armorHome+=row.count(l,true);
+                armorAway+=row.count(l,false);
+            }
             ours+=entry.getValue()[0].troops.count();theirs+=entry.getValue()[1].troops.count();
         }
         return " · 烈度 "+p.intensity()+"% · 每段每侧 "+p.strength()+" 人 · 在场我/敌 "+ours+"/"+theirs
             +"\n每小时消耗 我 "+Math.round(p.rate(true))+" / 敌 "+Math.round(p.rate(false))
-            +" · 近一小时玩家击杀 "+p.kills()+" · N-54 预留 "+Math.round(p.tankChance()*100)+"% · 当前预留 "+armorHome+"/"+armorAway+"（未接车）";
+            +" · 近一小时玩家击杀 "+p.kills()+" · N-54 触发率 "+Math.round(p.tankChance()*100)+"% · 在场我/敌 "+armorHome+"/"+armorAway+" · 战损后 5 分钟补车";
     }
 }

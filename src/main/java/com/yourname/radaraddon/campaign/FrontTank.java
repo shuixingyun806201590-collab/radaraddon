@@ -1,0 +1,125 @@
+package com.yourname.radaraddon.campaign;
+
+import com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork;
+import com.verr1.taov.util.TaovAISpawningUtils;
+import com.yourname.radaraddon.ai.ground.body.GroundTankBuild;
+import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
+import com.yourname.radaraddon.ai.ground.core.GroundCoreBlockEntity;
+import com.yourname.radaraddon.ai.ground.guards.GroundGuardCasualties;
+import com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat;
+import com.yourname.radaraddon.arena.TaovAiBridge;
+import com.yourname.radaraddon.radionet.AirSupportIdentity;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
+import java.util.UUID;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import org.valkyrienskies.core.api.ships.ServerShip;
+
+/** One physical life. A pool id alone never authorizes a release or a combat order. */
+final class FrontTank {
+    final UUID token;
+    final boolean home;
+    UUID owner;
+    final String team;
+    long id, lease;
+    GroundTankBuild build;
+    GroundCoreBlockEntity core;
+    boolean fielded, lost;
+    private int missing;
+    long death=-1;
+    private net.minecraft.core.BlockPos lastCore;
+
+    FrontTank(UUID token,boolean home,UUID owner,String team){
+        this.token=token;this.home=home;this.owner=owner;this.team=team;
+    }
+    CompoundTag save(int slot){
+        var t=new CompoundTag();
+        t.putInt("slot",slot);t.putUUID("spawn",token);t.putUUID("owner",owner);
+        t.putBoolean("home",home);t.putString("team",team);t.putBoolean("fielded",fielded);
+        t.putLong("ship",build==null?id:GroundTankSpawner.shipId(build));
+        if(lastCore!=null)t.putLong("core",lastCore.asLong());
+        return t;
+    }
+    static FrontTank load(CompoundTag t){
+        if(t.getLong("ship")<=0 || !t.hasUUID("owner") || !t.hasUUID("spawn"))return null;
+        var v=new FrontTank(t.getUUID("spawn"),t.getBoolean("home"),t.getUUID("owner"),t.getString("team"));
+        v.id=t.getLong("ship");v.fielded=t.getBoolean("fielded");
+        if(t.contains("core"))v.lastCore=net.minecraft.core.BlockPos.of(t.getLong("core"));
+        return v;
+    }
+    boolean present(ServerLevel l){
+        return core!=null && !core.isRemoved() && core.getLevel()==l && l.getGameTime()<=lease
+            && !core.getPersistentData().getBoolean(GroundGuardCasualties.DEAD);
+    }
+    private boolean end(boolean casualty){
+        lost=casualty;
+        FriendlyArmor.frontExit(this);
+        return true;
+    }
+    // When a build is interrupted by save/load, retire only that positively identified hull.
+    // A missing loaded ship can be an unloaded section. Keep its slot until the global id is gone.
+    boolean finished(ServerLevel l,boolean wanted,UUID observer,String observerTeam){
+        if(death>=0)return end(true);
+        boolean built=fielded;
+        if(build!=null){
+            if(!GroundTankSpawner.done(build))return false;
+            id=GroundTankSpawner.shipId(build);
+            built=GroundTankSpawner.ok(build);
+            if(id<=0)return end(false);
+        }
+        if(core!=null && core.getPersistentData().getBoolean(GroundGuardCasualties.DEAD))return end(true);
+        if(TaovAiBridge.availableNow().contains(id) || CampaignGroundTanks.byShip(id)!=null)return end(fielded);
+        if(!(VsPhysics.loadedShipById(l,id) instanceof ServerShip ship)){
+            FriendlyArmor.frontExit(this);
+            if(VsPhysics.shipById(l,id)!=null){missing=0;return false;}
+            return ++missing>=20 && end(fielded);
+        }
+        if(!("ai_front_"+token).equals(ship.getSlug()) || VsPhysics.knownElsewhere(l,ship))return end(fielded);
+        var info=AIBlockNetwork.getOrCreate(ship).getAttachedData().get(TaovAISpawningUtils.AI_INFO);
+        if(info==null)return false;
+        if(!"radaraddon".equals(info.namespace) || !"n54".equalsIgnoreCase(info.name)
+                || (home?!AirSupportIdentity.ok(team,info.team,info.allies,info.hired,info.isFriendly)
+                    :info.hired || info.isFriendly || !"gv_ground".equals(info.team)))return end(fielded);
+        var c=core;
+        if(c==null || c.isRemoved() || ExistingBlockEntities.get(l,c.getBlockPos())!=c
+                || VsPhysics.shipId(VsPhysics.shipAt(l,c.getBlockPos()))!=id)c=FriendlyArmor.findCore(l,id);
+        if(c==null && fielded){
+            FriendlyArmor.frontExit(this);
+            if(lastCore==null || !l.hasChunkAt(lastCore) || ++missing<10)return false;
+            // A vanished core in a loaded hull is a loss. Native wreck handling owns cleanup.
+            return end(true);
+        }
+        missing=0;
+        var tag=c==null?null:c.getPersistentData();
+        if(tag!=null){
+            if(tag.getBoolean(GroundGuardCasualties.DEAD))return end(true);
+            if((fielded || tag.hasUUID("FrontSpawn")) && (!tag.hasUUID("FrontSpawn")
+                    || !token.equals(tag.getUUID("FrontSpawn"))))return end(fielded);
+            if(tag.hasUUID("SupportOwner") && (!home || !tag.hasUUID("SupportOrder")
+                    || !token.equals(tag.getUUID("SupportOrder"))))return end(fielded);
+        }
+        if(!built || c==null || !wanted || home && !team.equals(observerTeam)){
+            FriendlyArmor.frontExit(this);
+            GroundGuardCombat.buildFinished(l,id,null,false);
+            ship.setSlug("ai_"+id);
+            TaovAiBridge.release(id);
+            return true;
+        }
+        if(!FriendlyArmor.frontIndex(l))return false;
+        if(!fielded || home && !owner.equals(observer)){
+            FriendlyArmor.frontExit(this);
+            tag.putUUID("FrontSpawn",token);
+            if(home){
+                owner=observer;
+                tag.putUUID("SupportOwner",owner);tag.putUUID("SupportOrder",token);
+                tag.putLong("SupportHull",id);tag.putString("SupportTeam",team);tag.putString("SupportModel","n54");
+            }
+            c.setChanged();
+        }
+        lastCore=c.getBlockPos().immutable();
+        fielded=true;build=null;lease=l.getGameTime()+22;
+        FriendlyArmor.frontEnter(l,this,c);
+        return false;
+    }
+}

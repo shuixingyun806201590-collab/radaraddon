@@ -200,6 +200,7 @@ final class FrontPassages {
                 }
             }
             check(sites-before == 2*(END-FIRST), "Missing or duplicated shelters");
+            BlockPos firstPad=null;
             for (var pair : List.of(west,east)) {
                 check(pair.resumed.containsAll(List.of(1,2,3,4)), "Missing interrupted row or connection journal");
                 pair.entrances.forEach(Runnable::run);
@@ -208,6 +209,26 @@ final class FrontPassages {
                 for(int n:new int[]{15,50}){
                     var troops=new com.yourname.radaraddon.campaign.soldier.FrontPlatoon();
                     var party=new FrontParty(sector,p.side,troops,pair.masks);
+                    if(n==15){
+                        int which=p.side==p.edge.home()?0:1;
+                        BlockPos pad=null;
+                        for(int i=0;i<384 && pad==null;i++){
+                            var candidate=FrontTankPad.locate(l,p.d,p.cd,party,which,which,i,10,4,7);
+                            if(FrontTankPad.paired(candidate,firstPad))pad=candidate;
+                        }
+                        check(pad!=null,"No N-54 pad on completed front "+orientation+" "+which);
+                        if(firstPad!=null)check(firstPad.distSqr(pad)<=225*225 && firstPad.distSqr(pad)>=36*36,"N-54 range");
+                        firstPad=pad;
+                        check(pad.equals(FrontTankPad.check(l,p.d,p.cd,sector,p.side,pad,10,4,7)),"N-54 pad recheck");
+                        long key=column(pad.getX()+3,pad.getZ());
+                        l.restricted.add(key);
+                        check(FrontTankPad.check(l,p.d,p.cd,sector,p.side,pad,10,4,7)==null,"Protected pad");
+                        l.restricted.clear();
+                        l.missing.add(chunk(pad));
+                        check(FrontTankPad.check(l,p.d,p.cd,sector,p.side,pad,10,4,7)==null,"Unloaded pad");
+                        l.missing.clear();
+                        System.out.println("N54 pad orientation="+orientation+" side="+which+" "+pad);
+                    }
                     party.update(l,0,n);
                     check(party.limit==n,"Full section density");
                     l.busy=true;

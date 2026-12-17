@@ -13,7 +13,6 @@ import net.minecraft.world.phys.AABB;
  * so a seal alone never authorizes a spawn. Inspect actual floor, headroom and ownership. */
 final class FrontParty {
     final FrontSector area;
-    final FrontArmor armor=new FrontArmor();
     final FrontPlatoon troops;
     private final int side;
     private final FrontEdge e;
@@ -57,6 +56,7 @@ final class FrontParty {
     private BlockPos line(ServerLevel l,int k,int lane){
         return built(k,lane)?floor(l,k,FrontPlan.center(e,k,side,lane),true):null;
     }
+    boolean trenchAt(ServerLevel l,int k){return line(l,k,0)!=null;}
     private boolean follow(ServerLevel l,List<BlockPos> path,int from,int to){
         int steps=Math.max(1,(Math.abs(to-from)+6)/7);
         for(int j=1;j<=steps;j++){
