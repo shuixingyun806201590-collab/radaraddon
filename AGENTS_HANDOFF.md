@@ -1,5 +1,5 @@
 # 交接
-- guard-50 [海猴登录同步断线](docs/ai/tasks/2026-12-18-arch-login.md) fix-arch-login-20261218，基于实装 ca28c4d724dc。
+- guard-50 [海猴登录同步断线](docs/ai/tasks/2026-12-18-arch-login.md) fix-arch-login-20261218@0089549c0429 含 ca28c4d724dc，海猴已装 9A72ADA1，实机待验。
 - 海猴 city54 [暗谷与奇观洞底](docs/ai/tasks/2026-12-18-understory69.md) feature-understory69-20261218，含已装 80bab5170a4d，负责拱顶、岩壁和河岸补种。
 - guard-50 [机场双机与返航](docs/ai/tasks/2026-12-18-air-wing.md) fix-air-wing-20261218@80bab5170a4d 含 378384041def，海猴已装 31243979，实机待验。
 - guard-50 [PAC 与服务器卡顿](docs/ai/tasks/2026-12-18-air-tps.md) fix-air-tps-20261218@378384041def 含 node68，海猴已装 38A21297，实机待验。
