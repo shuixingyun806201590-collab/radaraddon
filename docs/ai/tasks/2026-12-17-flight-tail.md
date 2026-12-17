@@ -13,3 +13,7 @@ guard-50 负责。基线 54b61ebfa526，客户端 1clXktPgot，服务端 mpZGKZT
 ## 验证
 
 RadioBufferCheck 用真实 OBJ 和原版 NEW_ENTITY 验证 151 组顶点字节一致。TailChecks 检查 100000 个 CSV 字段和采样限制，合成 NBT 解压字节、原版回读、写入失败传播均通过。StallSamplerCheck 19 项通过。check_hooks.py 针对实际 Xaero 和游戏类确认调用顺序。仍需实飞核验地图滞后、地表遮挡、光影兼容、真实存档自动保存耗时及慢帧栈。
+
+## 交付
+
+1e33f098788f 已推送、登记和通知。保留 54b61ebfa526，本地 641cd7dfe1e5 实装 SHA-256 1BDB45A3BCC61BC958A7AD63E3A81A7CCBF108487E4E87B7FBF454379138B7F0，旧包 .54b61ebfa526.previous。成品与已装清单 57 项、实装 56 项无缺。reobfJar、sealCores、CRC、dirty=false、22 个目标转换、1618 个方法基础检查、VMod 回调时序、DH 24 组位移通过。初次短名未命中存档重载，已指定完整签名并核验正式 SRG 调用点。电台中位 208.80 至 55.90 微秒，合成元数据 2348267 字节压缩 39.21 至 20.22 毫秒，仅为离线专项。交互报告保存在本机 D:/CodexBuilds/combat-terrain-1212/research-flight-1797467074690/flight-1797467074690.html。
