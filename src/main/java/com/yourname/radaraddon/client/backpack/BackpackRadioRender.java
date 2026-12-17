@@ -23,6 +23,24 @@ public final class BackpackRadioRender {
 
     private BackpackRadioRender() {}
 
+    // Vanilla buffer supports the full vertex call. Keep chained dispatch for
+    // custom consumers (foil, outlines and shader wrappers). Reuse the third
+    // transformed corner and transform each triangle normal only once.
+    static void emit(float[] t, int n, Matrix4f pm, Matrix3f nm, VertexConsumer vc,
+                     int light, int overlay, float r, float g, float b, float a) {
+        var xyz = new org.joml.Vector4f();
+        var normal = new org.joml.Vector3f();
+        for (int i = 0; i < n; i++) {
+            int o = i * BackpackRadioMesh.STRIDE;
+            nm.transform(normal.set(t[o+15], t[o+16], t[o+17]));
+            for (int q = o; q <= o+10; q += 5) {
+                pm.transform(xyz.set(t[q], t[q+1], t[q+2], 1f));
+                vc.vertex(xyz.x, xyz.y, xyz.z, r,g,b,a, t[q+3],t[q+4],overlay,light,normal.x,normal.y,normal.z);
+            }
+            vc.vertex(xyz.x, xyz.y, xyz.z, r,g,b,a, t[o+13],t[o+14],overlay,light,normal.x,normal.y,normal.z);
+        }
+    }
+
     /** 第一次用时从资源包读；读不到只记一次日志，之后不画。 */
     @Nullable
     public static BackpackRadioMesh mesh() {
@@ -53,6 +71,10 @@ public final class BackpackRadioRender {
         Matrix3f nm = pose.normal();
         float[] t = m.tris;
         int n = icon ? m.iconCount : m.count;
+        if (vc.getClass() == com.mojang.blaze3d.vertex.BufferBuilder.class) {
+            emit(t, n, pm, nm, vc, light, overlay, r, g, b, a);
+            return;
+        }
         for (int i = 0; i < n; i++) {
             int o = i * BackpackRadioMesh.STRIDE;
             float nx = t[o + 15], ny = t[o + 16], nz = t[o + 17];

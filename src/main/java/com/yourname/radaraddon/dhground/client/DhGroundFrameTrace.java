@@ -43,8 +43,11 @@ final class DhGroundFrameTrace {
 		if(Minecraft.getInstance().level==null) return "[DhGround] enter a world before tracing";
 		start(); manual=true; FlightGpuTrace.start();
 		DhGroundSeatedPlayerAudit.start(t0);
-		if(stacks) { sampler=new DhGroundStallSampler(Thread.currentThread(),t0); sampler.start(); }
-		return "[DhGround] frame trace started"+(stacks?" with opt-in slow-frame stacks":"")+"; fly normally, then /radar_farmesh trace stop";
+		if(stacks || !Boolean.getBoolean("radaraddon.disableTailStacks")) {
+            sampler=new DhGroundStallSampler(Thread.currentThread(),t0,!stacks);
+            sampler.start();
+        }
+		return "[DhGround] frame trace started"+(stacks?" with slow-frame stacks":sampler!=null?" with bounded 100ms stack samples":"")+"; fly normally, then /radar_farmesh trace stop";
 	}
 	static String stopManual() {
 		if(!manual) return "[DhGround] no manual trace running";
@@ -312,24 +315,31 @@ final class DhGroundFrameTrace {
 		for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(',').append(DhGroundFrameClock.NAMES[p].replace(' ', '_')).append("_ms");
 		b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies,level_event_end_ms,render_end_begin_ms,render_end_done_ms,next_render_start_begin_ms,next_render_start_done_ms,flip_ms,poll_ms,flip_calls,poll_calls,render_thread_cpu_ms,level_end_events,low_cruise,cruise_pressure,colour_pending,ready_parts,truth_pending,requests_held_total,build_held_total,slow_flush_total,fence_busy_total,heap_used_mb,").append(com.yourname.radaraddon.debug.CombatPerfProbe.CSV).append(',').append(com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_CSV).append(",gpu_interval_ns,gpu_sky_level_ns,gpu_level_render_end_ns,after_entities_ns,after_block_entities_ns,after_particles_ns,render_alloc_bytes,gap_2s,context_flags").append('\n');
 		int m = frames();
+        b.ensureCapacity(Math.min(32_000_000, m * 420));
 		for (int i = 0; i < m; i++) {
-			b.append(String.format(Locale.ROOT, "%.3f,%.3f", at(i, C_START) / 1e6, at(i, C_WHOLE) / 1e6));
+			FrameDecimals.millis(b, at(i,C_START));
+            FrameDecimals.millis(b.append(','), at(i,C_WHOLE));
 			for (int st = 0; st < STAGES; st++) {
 				long v = at(i, C_STAGE + st);
-				b.append(',').append(v < 0 ? "" : String.format(Locale.ROOT, "%.3f", v / 1e6));
+				b.append(',');
+                if (v >= 0) FrameDecimals.millis(b, v);
 			}
-			for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(String.format(Locale.ROOT, ",%.3f", at(i, C_PART + p) / 1e6));
+			for (int p = 0; p < DhGroundFrameClock.ALL; p++) FrameDecimals.millis(b.append(','), at(i,C_PART+p));
 			long sv = at(i, C_SERVER);
-			b.append(',').append(at(i, C_GC_N)).append(',').append(at(i, C_GC_MS)).append(',').append(sv < 0 ? "" : String.format(Locale.ROOT, "%.3f", sv / 1e6)).append(',').append(at(i, C_MESH));
+			b.append(',').append(at(i, C_GC_N)).append(',').append(at(i, C_GC_MS)).append(',');
+            if (sv >= 0) FrameDecimals.millis(b, sv);
+            b.append(',').append(at(i,C_MESH));
 			long h=at(i,C_LANDING+1);
-			b.append(String.format(Locale.ROOT,",%.3f,%s",at(i,C_LANDING)/1000.0,h==Long.MIN_VALUE?"":String.format(Locale.ROOT,"%.3f",h/1000.0)));
+			FrameDecimals.thousandths(b.append(','), at(i,C_LANDING));
+            b.append(',');
+            if (h != Long.MIN_VALUE) FrameDecimals.thousandths(b, h);
 			for(int k=2;k<8;k++) b.append(',').append(at(i,C_LANDING+k));
 			for(int k=0;k<DhGroundFrameTail.WIDTH;k++) {
 				long v=at(i,C_TAIL+k);
 				b.append(',');
 				if(v>=0) {
 					if(k==7||k==8||k==10) b.append(v);
-					else b.append(String.format(Locale.ROOT,"%.3f",v/1e6));
+					else FrameDecimals.millis(b, v);
 				}
 			}
 			for(int k=0;k<DhGroundMesh.FLIGHT_TRACE_WIDTH;k++) b.append(',').append(at(i,C_FLIGHT+k));

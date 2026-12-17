@@ -7,7 +7,7 @@ import java.lang.management.ThreadMXBean;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.locks.LockSupport;
 
-/** Opt-in observational sampler; only takes stacks after a sky-to-sky interval
+/** Flight trace sampler; only takes stacks after a sky-to-sky interval
  * exceeds 80ms. Bounded to 256 samples, 24 frames per stack. No render-thread join.
  * Thread.getStackTrace can perturb timings; compare ordinary traces separately.
  */
@@ -18,6 +18,7 @@ final class DhGroundStallSampler {
     // Lock-owner evidence defaults on inside the opt-in stack trace; no all-thread dumps.
     private static final boolean LOCK_OWNER=Boolean.parseBoolean(System.getProperty("radar.farmesh.trace.lockOwner", "true"));
     private final Thread target;
+    private final boolean light;
     private long ownerFrame=Long.MIN_VALUE;
     private final long origin;
     private final ConcurrentLinkedQueue<String> samples=new ConcurrentLinkedQueue<>();
@@ -26,7 +27,14 @@ final class DhGroundStallSampler {
     private volatile int attempts, discarded, expensive;
     private volatile long maxCaptureNs;
     private Thread worker;
-    DhGroundStallSampler(Thread target,long origin) { this.target=target; this.origin=origin; }
+    DhGroundStallSampler(Thread target,long origin) { this(target,origin,false); }
+    DhGroundStallSampler(Thread target,long origin,boolean light) {
+        this.target=target; this.origin=origin; this.light=light;
+    }
+
+    static boolean lightBudget(long elapsed,int attempts,int perInterval) {
+        return elapsed >= 100_000_000L && attempts < 64 && perInterval < 2;
+    }
     static boolean eligible(long sky,long now,int n) {
         return sky!=0 && now-sky>=THRESHOLD && now-sky<MAX_INTERVAL && n<LIMIT;
     }
@@ -47,17 +55,17 @@ final class DhGroundStallSampler {
     private void run() {
         int n=0, perInterval=0;
         long interval=0, retryAt=0;
-        while(active && n<LIMIT && attempts<ATTEMPT_LIMIT) {
+        while(active && n<LIMIT && attempts<(light?64:ATTEMPT_LIMIT)) {
             long s=sky,t=System.nanoTime();
             if(s!=interval) { interval=s; perInterval=0; }
-            if(mayCapture(s,t,n,attempts,perInterval,retryAt)) {
+            if((!light || lightBudget(t-s,attempts,perInterval)) && mayCapture(s,t,n,attempts,perInterval,retryAt)) {
                 attempts++;
                 perInterval++;
                 Thread.State state=target.getState();
                 StackTraceElement[] stack=target.getStackTrace();
                 long end=System.nanoTime();
                 String owner="";
-                if(LOCK_OWNER && active && sky==s && state==Thread.State.WAITING && ownerFrame!=s && end-t<EXPENSIVE_CAPTURE && isDhReadLock(stack)) {
+                if(!light && LOCK_OWNER && active && sky==s && state==Thread.State.WAITING && ownerFrame!=s && end-t<EXPENSIVE_CAPTURE && isDhReadLock(stack)) {
                     ownerFrame=s;
                     owner=ownerEvidence(target);
                     end=System.nanoTime();
@@ -106,12 +114,12 @@ final class DhGroundStallSampler {
     }
     String report() {
         StringBuilder b=new StringBuilder("\n== Optional slow-frame stacks (observational, not CPU percentages) ==\n");
-        b.append("Captured ").append(samples.size()).append(" of at most ").append(LIMIT)
-            .append("; threshold 80ms; intervals >=2s ignored; capture may perturb timings.\n");
-        b.append("Optional DH lock-owner capture: ").append(LOCK_OWNER).append("; one attempt per interval, owner may be unavailable.\n");
-        b.append("Attempts ").append(attempts).append('/').append(ATTEMPT_LIMIT)
+        b.append("Captured ").append(samples.size()).append(" of at most ").append(light?64:LIMIT)
+            .append("; threshold ").append(light?100:80).append("ms; intervals >=2s ignored; capture may perturb timings.\n");
+        b.append("Optional DH lock-owner capture: ").append(!light && LOCK_OWNER).append("; one attempt per interval, owner may be unavailable.\n");
+        b.append("Attempts ").append(attempts).append('/').append(light?64:ATTEMPT_LIMIT)
             .append("; discarded ").append(discarded).append("; expensive captures ").append(expensive)
-            .append("; max capture ms ").append(maxCaptureNs/1e6).append("; per interval limit ").append(PER_INTERVAL)
+            .append("; max capture ms ").append(maxCaptureNs/1e6).append("; per interval limit ").append(light?2:PER_INTERVAL)
             .append("; expensive capture backoff 250ms. Snapshot may omit an in-flight capture.\n");
         for(String s:samples) b.append(s);
         return b.toString();

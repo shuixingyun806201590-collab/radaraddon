@@ -1,4 +1,5 @@
 # 交接
+- 海猴 guard-50 [飞行尾帧](docs/ai/tasks/2026-12-17-flight-tail.md) perf-flight-tail-20261217，Xaero、近景覆盖、电台模型绘制、采样导出、世界元数据压缩。
 - 海猴 guard-50 [VMod 收尾与预览](docs/ai/tasks/2026-12-17-flight-smooth.md) fix-flight-placement-20261217@223047e278bb 已推登记通知，保留 9a9023dbc54d，本地合线 54b61ebfa526 已装 B988DEDA，原蓝图待验。
 - guard-50 / Codex [飞行长帧](docs/ai/tasks/2026-12-17-flight-stalls.md) perf-flight-stalls-20261217，负责可选生物群系、载客流体、上传、网格、城市后台与 DH 迭代，功能 b61a394e9229 已推、登记、通知。海猴本机合线 a764f90b01a0 含 ee22ab91642b，已装 F72DFB03，实飞待验。
 - 海猴峰值 / Codex guard-50 · perf-frame-peaks-20261217 基于 69946238c6da，功能 e5e110eab 已推登记并通知，本机合线 3af5c05c37f9 含 0a0c28ea6fa7。已装海猴 E0A93D4D，47 项清单通过，实飞待验，范围 RailTickBudget、区块供给与恢复、client/perf、远景上传。见 docs/ai/tasks/2026-12-17-frame-peaks.md。

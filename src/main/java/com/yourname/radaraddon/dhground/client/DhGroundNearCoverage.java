@@ -195,9 +195,9 @@ public final class DhGroundNearCoverage {
                 int slot = (sx<0 ? sx+SIDE : sx>=SIDE ? sx-SIDE : sx)
                         + (sz<0 ? sz+SIDE : sz>=SIDE ? sz-SIDE : sz)*SIDE;
                 long key = ((long) x << 32) | (z & 0xffffffffL);
-                // Always check misses in the immediate 13x13, and all references in the
-                // nearest 5x5. A load or unload invalidates its slot even within this frame.
-                boolean cacheMiss = suspended || i >= 13 * 13;
+                // Check the immediate 5x5 every frame. Cache only null outside it.
+                // A chunk event invalidates a slot before the next query, even this frame.
+                boolean cacheMiss = suspended || i >= 25;
                 long revision = suspended || i >= 25 ? revisions.get(slot) : 0;
                 if (cacheMiss && absentUntil[slot] >= frame && absentKey[slot] == key
                         && absentRevision[slot] == revision) {
@@ -209,7 +209,7 @@ public final class DhGroundNearCoverage {
                 // every frame. Stagger the fallback lookup independently of event invalidation.
                 LevelChunk chunk;
                 int period = i < 169 ? 4 : 8;
-                if (!suspended && i >= 25 && chunks[slot] != null && chunkX[slot] == x && chunkZ[slot] == z
+                if (i >= 25 && chunks[slot] != null && chunkX[slot] == x && chunkZ[slot] == z
                         && foundFrame[slot] >= 0 && frame - foundFrame[slot] < period
                         && ((frame + slot) & (period - 1)) != 0 && foundRevision[slot] == revision) {
                     chunk=chunks[slot];
@@ -223,7 +223,9 @@ public final class DhGroundNearCoverage {
                 if (cacheMiss && chunk == null) {
                     absentRevision[slot] = revision;
                     absentKey[slot] = key;
-                    absentUntil[slot] = frame + (suspended ? 7 : 3);
+                    // Stagger cold-window reprobes to avoid a full ring in one frame.
+                    int lifetime = suspended ? 7 : i < 169 ? 1 : 3;
+                    absentUntil[slot] = frame + lifetime - (lifetime > 1 ? (slot & 1) : 0);
                 }
                 if (chunk != null) present = true;
                 if (chunk == null || chunk.isEmpty()) { clear(slot); continue; }
