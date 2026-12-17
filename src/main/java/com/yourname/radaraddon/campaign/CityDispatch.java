@@ -3,6 +3,7 @@ package com.yourname.radaraddon.campaign;
 /** Admission order only. Once admitted a survey runs to completion. */
 final class CityDispatch {
     private CityDispatch() {}
+    static boolean covered(int done,int total) { return total>0 && done>=total; }
     static double rank(double distance,int radius,boolean capital,boolean forced,boolean resume,int near) {
         int tier = forced ? 0 : distance <= radius+near ? (capital ? 1 : 2) : resume ? 3 : capital ? 4 : 5;
         return tier * 100_000_000.0 + distance;

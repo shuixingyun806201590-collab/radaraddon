@@ -175,6 +175,30 @@ final class CampaignCityWork {
         if (ready == null) paletteStates[index] = ready = CampaignCityBuild.state(plan.palette.get(index));
         return ready;
     }
+    boolean inlineCheck;
+    private long checking=Long.MIN_VALUE;
+    private int checkAt;
+    private final java.util.Set<Long> checkedChunks=new java.util.HashSet<>();
+    private final java.util.Set<Long> keepColumns=new java.util.HashSet<>();
+
+    boolean checkChunk(ServerLevel level, CampaignRoadGround ground, long key){
+        if(checkedChunks.contains(key))return true;
+        var chunk=ground.cityChunk(key);
+        if(chunk==null)return false;
+        int[] ops=byChunk.get(key);
+        if(checking!=key){checking=key;checkAt=1;}
+        long start=System.nanoTime();
+        while(checkAt<ops.length){
+            int i=ops[checkAt++];
+            pos.set(ox[i],oy[i],oz[i]);
+            if(ground.cityKeep(chunk,pos,chunk.getBlockState(pos)))keepColumns.add(CityPlan.cell(ox[i],oz[i]));
+            if((checkAt&63)==0 && (System.nanoTime()-start>=1_000_000L ||
+                    remoteWriting && !CampaignConstruction.cityWork(level)))return false;
+        }
+        checkedChunks.add(key);
+        return true;
+    }
+
     boolean finishing;
     int finalHouses, finalBlocks;
 
@@ -194,6 +218,7 @@ final class CampaignCityWork {
         oid = null; soft = null; paletteStates = null;
         vorder = null; vstart = null;
         felling.clear(); softLeft.clear(); order.clear();
+        checkedChunks.clear(); keepColumns.clear();
         finishing = true;
     }
 
@@ -295,6 +320,7 @@ final class CampaignCityWork {
         try {
             while (at < list.length - 1 && written < budget && (!remoteWriting || CampaignConstruction.cityWork(l))) {
                 int i = list[1 + at++];
+                if(inlineCheck && !keepColumns.isEmpty() && keepColumns.contains(CityPlan.cell(ox[i],oz[i]))) continue;
                 pos.set(ox[i], oy[i], oz[i]);
                 long key = pos.asLong();
                 boolean placed = journal.placed.containsKey(key);

@@ -142,6 +142,9 @@ public final class CampaignConstruction {
         cityDeadline = slice > 0 ? now + slice : 0;
         return slice > 0 && !recovery;
     }
+    static void limitFinishing() {
+        if(cityDeadline!=0)cityDeadline=Math.min(cityDeadline,System.nanoTime()+1_000_000L);
+    }
     static void endCities() { cityDeadline = 0; cityBlocked = false; }
     static boolean moreCityWork() { return cityDeadline != 0 && System.nanoTime() - cityDeadline < 0; }
     static boolean cityAdmitted(ServerLevel level) {

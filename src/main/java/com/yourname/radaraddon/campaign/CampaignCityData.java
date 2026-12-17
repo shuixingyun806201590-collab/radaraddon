@@ -72,7 +72,7 @@ public final class CampaignCityData extends SavedData {
             c.putInt("x", x[i]); c.putInt("z", z[i]); c.putInt("radius", radius[i]); c.putLong("seed", seed[i]); c.putInt("state", state[i]);
             c.putInt("ex", ex[i]); c.putInt("ey", ey[i]); c.putInt("ez", ez[i]);
             c.putInt("planner", planner[i]);
-            if (state[i] == BUILDING && shapeCursor[i] > 0) {
+            if (state[i] == BUILDING && shapeTotal[i] > 0) {
                 c.putInt("shapeCursor", shapeCursor[i]);
                 c.putInt("shapeTotal", shapeTotal[i]);
             }

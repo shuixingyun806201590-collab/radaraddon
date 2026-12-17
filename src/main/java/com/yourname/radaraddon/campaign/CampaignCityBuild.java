@@ -75,18 +75,52 @@ final class CampaignCityBuild {
         return WORK[zone];
     }
 
+    // A checkpoint is written only after exact set coverage. On restart it frees admission
+    // immediately, even before the saved plan is reconstructed by the background worker.
+    static boolean background(CampaignCityData cd,int k) {
+        if (UNDO[k] || cd.state[k]!=CampaignCityData.BUILDING) return false;
+        CampaignCityWork w=WORK[k];
+        if (w!=null && w.phase==5 && w.plan!=null) return w.finishing;
+        return CityDispatch.covered(cd.doneChunks[k].size(),cd.shapeTotal[k]);
+    }
+
+    private static int otherTails(CampaignCityData cd,int slot) {
+        int live=0;
+        for(int k=0;k<SLOTS;k++) if(k!=slot && background(cd,k) && WORK[k]!=null && WORK[k].phase>0) live++;
+        return live;
+    }
+
     // Select only the next unstarted site. Active builds and undo retain their round-robin slots.
-    static int nextSite(ServerLevel level, CampaignCityData cd) {
-        int tails = 0;
+    static boolean placing(CampaignCityData cd) {
+        for(int k=0;k<SLOTS;k++)if(cd.state[k]==CampaignCityData.BUILDING && !UNDO[k]
+                && !background(cd,k) && cd.replanAllowed(k))return true;
+        return false;
+    }
+
+    // Only a single extra terrain survey, after foreground writes. Do not queue a second large plan.
+    static void surveyNext(ServerLevel l, CampaignSavedData d, CampaignCityData cd) {
+        int slot=nextSite(l,cd,true);
+        if(slot<0)return;
+        CampaignCityWork w=work(slot);
+        if(w.phase==1 && (w.far==null || w.far.chunkIndex>=w.far.window.chunks()))return;
+        if(w.phase<=1)prepare(l,d,cd,slot,w,true);
+    }
+
+    static int nextSite(ServerLevel level, CampaignCityData cd) {return nextSite(level,cd,false);}
+    private static int nextSite(ServerLevel level, CampaignCityData cd,boolean survey) {
         for (int k=0;k<SLOTS;k++) {
-            if (RETRY_AFTER[k] > level.getGameTime()) continue;
+            if (RETRY_AFTER[k] > level.getGameTime() || background(cd,k)) continue;
             CampaignCityWork w = WORK[k];
+            if(survey && !UNDO[k]){
+                if(cd.state[k]==CampaignCityData.BUILDING)continue;
+                if(cd.state[k]==CampaignCityData.SITED && w!=null && w.phase==1)return k;
+            }
             if (w == null || w.phase == 0) {
                 if (cd.state[k] == CampaignCityData.BUILDING && !UNDO[k] && cd.replanAllowed(k)) return -1;
                 continue;
             }
             if (cd.state[k] == CampaignCityData.BUILT || UNDO[k]) continue;
-            if (!w.finishing || ++tails >= 2) return -1;
+            return -1;
         }
         int best = -1;
         double score = Double.POSITIVE_INFINITY;
@@ -115,7 +149,7 @@ final class CampaignCityBuild {
             return n;
         }
         int st = cd.state[zone];
-        if (st == CampaignCityData.BUILT && cd.radius[zone] >= CityParams.TOWN_RADIUS
+        if ((st == CampaignCityData.BUILT || background(cd,zone)) && cd.radius[zone] >= CityParams.TOWN_RADIUS
                 && JOURNALS[zone] != null && JOURNALS[zone].size() > 500_000 && JOURNALS[zone].persisted()
                 && !CampaignCityRoofFix.usesJournal(JOURNALS[zone]) && !CampaignCityWireFix.usesJournal(JOURNALS[zone])
                 && !CampaignCityRepair.usesJournal(JOURNALS[zone]))
@@ -130,15 +164,16 @@ final class CampaignCityBuild {
         }
         if (st != CampaignCityData.SITED && st != CampaignCityData.BUILDING) return 0;
         if (RETRY_AFTER[zone] > l.getGameTime()) return 0;
+        if (background(cd,zone) && (WORK[zone]==null || WORK[zone].phase==0) && otherTails(cd,zone)>0) return 0;
         CampaignCityWork w = work(zone);
         if (CampaignConstruction.enabled(l) && !CampaignConstruction.cityTurn(l, d.zoneCount()==1)) return 0;
         if (st == CampaignCityData.BUILDING) return build(l, cd, zone, w, budget);
-        return prepare(l, d, cd, zone, w);
+        return prepare(l, d, cd, zone, w,false);
     }
 
     // ------------------------------------------------------------------ preparation
 
-    private static int prepare(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int zone, CampaignCityWork w) {
+    private static int prepare(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int zone, CampaignCityWork w,boolean survey) {
         int r = cd.radius[zone], size = CityHeights.span(r), x0 = cd.x[zone] - size / 2, z0 = cd.z[zone] - size / 2;
         boolean close = near(l, cd.x[zone], cd.z[zone], r + NEAR);
         boolean remote = CampaignCityFarWork.allowed(l, cd.x[zone], cd.z[zone], size);
@@ -156,11 +191,11 @@ final class CampaignCityBuild {
                 // the rim; a capital whose stored way in is a road's end there loses nothing by keeping it)
                 boolean byCommand = FORCED[zone] || CityParams.capitalRadius(cd.radius[zone])
                         && Math.abs(Math.hypot(cd.ex[zone] - cd.x[zone], cd.ez[zone] - cd.z[zone]) - (r + CampaignCities.CAPITAL_WAY_IN)) < 1.5;
-                if (preparing(zone, !close) || largeBuildBusy(cd, zone)) return 0;                // one remote preparation; nearby player work may take priority
+                if (preparing(cd, zone, !close) || !survey && largeBuildBusy(cd, zone)) return 0;                // one remote preparation; nearby player work may take priority
                 // A previous job can enter finishing in the middle of this tick.
                 // The newly free slot must still go to the preferred site.
                 if (CampaignConstruction.enabled(l)) {
-                    int preferred = nextSite(l, cd);
+                    int preferred = nextSite(l, cd,survey);
                     if (preferred < 0 || zone != preferred) return 0;
                 }
                 int[] entry = byCommand ? new int[]{cd.ex[zone], cd.ez[zone], cd.ey[zone]} : roadEnd(l, zone, cd);
@@ -214,7 +249,7 @@ final class CampaignCityBuild {
                         cd.captureAt[zone]=at;
                         cd.setDirty();
                     }
-                    if (complete) startPlan(cd, zone, w);
+                    if (complete && !survey) startPlan(cd, zone, w);
                     return 0;
                 }
                 if (borrow(l, zone, w, x0, z0, size)) w.phase = 2;
@@ -257,12 +292,19 @@ final class CampaignCityBuild {
                     CampaignCities.capitalFailed(l, zone, sx, sz, why);
                     return 0;
                 }
-                if (w.far == null) verifyOrder(w, x0, size); else w.far.startVerify(w);
+                // Mainland cities borrow their chunks for construction only once. Check each
+                // resident chunk before its first write, keeping the live per-block veto as well.
+                w.inlineCheck=d.zoneCount()==1 && w.far!=null && CampaignConstruction.enabled(l);
+                if (!w.inlineCheck) {
+                    if (w.far == null) verifyOrder(w, x0, size); else w.far.startVerify(w);
+                }
                 w.verifyAt = 0; w.blockedSome = false; w.phase = 4; w.band = 0; w.requested = false; w.loaded = false;
                 return 0;
             }
             case 4: {                                                // virtual run against the real blocks, a band of chunks at a time
-                if (w.far != null) {
+                if (w.inlineCheck) {
+                    // No world reads here. Each claimed chunk is surveyed in build().
+                } else if (w.far != null) {
                     if (!w.far.verify(l, w)) return 0;
                 } else {
                 while (w.band < bands(x0, size) && w.verifyAt >= w.vstart[w.band + 1]) nextBand(l, zone, w);   // bands with no block of the plan
@@ -482,11 +524,17 @@ final class CampaignCityBuild {
                 cd.fixtures(zone, w.fixtures);                       // a city begun before the fixtures key existed gets them now
                 cd.guns(zone, CampaignCityData.GUNS_PLANNED, w.plan.guns, null);
                 w.phase = 5;
+                if (cd.shapeTotal[zone]>0) {
+                    if (cd.shapeTotal[zone]==w.byChunk.size() && cd.doneChunks[zone].containsAll(w.byChunk.keySet()))
+                        w.beginShapes();
+                    else { cd.shapeTotal[zone]=cd.shapeCursor[zone]=0; cd.setDirty(); }
+                }
             } else {
                 if (!cd.replanAllowed(zone)) {                    // begun by another planner version: do not go on building a different plan
                     if (!STALE[zone]) { STALE[zone] = true; RadarAddonMod.LOGGER.warn("Campaign city zone {} was begun with planner v{}, this build has v{}: building paused (/campaign cities undo removes it)", zone, cd.planner[zone], CityPlanner.VERSION); }
                     return 0;
                 }
+                w.inlineCheck=CampaignConstruction.enabled(l);
                 w.heights = cd.heights[zone];
                 startPlan(cd, zone, w);
                 return 0;
@@ -557,6 +605,10 @@ final class CampaignCityBuild {
                     continue;
                 }
                 w.remoteWriting = w.far != null && remote;
+                if(w.inlineCheck && !w.checkChunk(l,ground,c)){
+                    if(w.far!=null && remote) w.far.incomplete(w.order,chosen);
+                    break;
+                }
                 int changed = w.write(l, j, ground, c, budget - written, w::state, done, cd.doneChunks[zone]);
                 written += changed;
                 if (done[0]) {
@@ -574,8 +626,15 @@ final class CampaignCityBuild {
         } finally {
             CampaignCityLock.writing = -1;
         }
-        if (cd.doneChunks[zone].size() >= w.byChunk.size() && cd.doneChunks[zone].containsAll(w.byChunk.keySet()))
+        if (!w.byChunk.isEmpty() && cd.doneChunks[zone].size() >= w.byChunk.size() && cd.doneChunks[zone].containsAll(w.byChunk.keySet())) {
             w.beginShapes();
+            cd.shapeTotal[zone]=w.byChunk.size();
+            cd.setDirty();
+            if(w.far!=null)w.far.release(l);
+            // At most two resident coordinate sets. Additional towns wait on disk, never at admission.
+            if(otherTails(cd,zone)>=2){reset(l,zone,w);WORK[zone]=null;}
+            return written;
+        }
         return finishConnections(l, cd, zone, w, remote, written);
     }
 
@@ -621,7 +680,7 @@ final class CampaignCityBuild {
                 WORK[zone] = null; // let later metadata requests use the saved snapshot
             }
             cd.setDirty();
-            RadarAddonMod.LOGGER.info("Campaign city of zone {} complete ({} blocks journaled)", zone, journal(l, zone).size());
+            RadarAddonMod.LOGGER.info("Campaign city of zone {} complete ({} blocks journaled)", zone, journalIfLoaded(zone)==null ? "on disk" : journalIfLoaded(zone).size());
             CampaignCities.tell(l, zone, w.plan.name + " 建成了");
         }
         return written;
@@ -744,18 +803,17 @@ final class CampaignCityBuild {
     /** CITY-31: another city is in its preparation (borrowing chunks, reading the ground, planning, its virtual run). */
     private static boolean largeBuildBusy(CampaignCityData cd, int slot) {
         if (cd.radius[slot] < CityParams.TOWN_RADIUS) return false;
-        int tails = 0;
         for (int i=0; i<SLOTS; i++) if (i!=slot && cd.radius[i]>=CityParams.TOWN_RADIUS && cd.state[i]!=CampaignCityData.BUILT
                 && WORK[i]!=null && WORK[i].phase>0) {
-            if (!WORK[i].finishing || ++tails >= 2) return true;
+            if (!background(cd,i)) return true;
         }
         return false;
     }
 
-    private static boolean preparing(int self, boolean remote) {
+    private static boolean preparing(CampaignCityData cd,int self, boolean remote) {
         for (int k = 0; k < SLOTS; k++) {
             CampaignCityWork w = WORK[k];
-            if (k != self && w != null && w.phase >= 1 && w.phase <= 4 && (remote || w.far == null)) return true;
+            if (k != self && !background(cd,k) && w != null && w.phase >= 1 && w.phase <= 4 && (remote || w.far == null)) return true;
         }
         return false;
     }
@@ -829,10 +887,10 @@ final class CampaignCityBuild {
         if(data.zoneCount()==1){
             int total=0,complete=0;
             for(int i=0;i<SLOTS;i+=CampaignCityData.ZONES) if(cd.vertex(i)){
-                total++;if(cd.state[i]==CampaignCityData.BUILT)complete++;
+                total++;if(cd.state[i]==CampaignCityData.BUILT || background(cd,i))complete++;
             }
             sb.append("大陆城镇  已选址 ").append(total).append('/').append(CampaignCities.perZone(data))
-              .append("  已建成 ").append(complete).append("  ")
+              .append("  主体已建成 ").append(complete).append("  ")
               .append(!CampaignCities.enabled(data)||!CampaignConstruction.enabled(l)?"暂停":
                   CampaignConstruction.citySpare(l)?"加速施工":
                   CampaignConstruction.hasBudget(l) || l.getServer().getAverageTickTime() <= 32 ? "限速施工":"等待服务器空闲").append('\n');
@@ -843,7 +901,7 @@ final class CampaignCityBuild {
         String[] phases = {"等候准备", "借区块", "读地面", "规划中", "虚拟施工", "施工"};
         for (int z = 0; z < SLOTS; z++) {
             if (cd.state[z] == CampaignCityData.NONE && !UNDO[z]) continue;   // CITY-31: the places in use only
-            sb.append("城").append(z).append("（区").append(CampaignCityData.zoneOf(z)).append("）").append(' ').append(CampaignCityData.STATES[Math.min(cd.state[z], CampaignCityData.STATES.length - 1)]);
+            sb.append("城").append(z).append("（区").append(CampaignCityData.zoneOf(z)).append("）").append(' ').append(background(cd,z)?"主体已建成（后台收尾）":CampaignCityData.STATES[Math.min(cd.state[z], CampaignCityData.STATES.length - 1)]);
             if (cd.sited(z)) sb.append(" @").append(cd.x[z]).append(',').append(cd.z[z]).append(" 半径").append(cd.radius[z]);
             // CITY-39: the planner it is (to be) built with - a town begun under an older one keeps that one's plan (the user's 11-14 capital: v38/39)
             if (cd.state[z] == CampaignCityData.BUILDING || cd.state[z] == CampaignCityData.BUILT) sb.append(" 规划v").append(cd.planner[z]);
@@ -851,10 +909,11 @@ final class CampaignCityBuild {
             if (who != null && !who[0].isEmpty()) sb.append(' ').append(who[0]).append('（').append(CityIdentity.zh(who[1], who[2], CityParams.capitalRadius(cd.radius[z]))).append('）');
             CampaignCityWork w = WORK[z];
             boolean live = cd.state[z] == CampaignCityData.SITED || cd.state[z] == CampaignCityData.BUILDING;
+            if (background(cd,z) && (w==null || !w.finishing)) sb.append(" 校正待续 ").append(cd.shapeCursor[z]).append('/').append(cd.shapeTotal[z]);
             if (live && RETRY_AFTER[z] > l.getGameTime()) sb.append(" 重试等待 ").append(RETRY_AFTER[z] - l.getGameTime()).append(" 刻");
             if (live && READING.containsKey(z)) sb.append(" 读取施工记录");
             if (live && w != null && w.far != null && w.far.bypassed > 0) sb.append(" 就绪优先 ").append(w.far.bypassed).append(" 次");
-            if (w != null && live) sb.append(' ').append(phases[Math.min(w.phase, phases.length - 1)]).append(w.plan != null ? " 房" + (w.finishing ? w.finalHouses : w.plan.houses.size()) + " 块" + (w.finishing ? w.finalBlocks : w.plan.size()) : "");
+            if (w != null && live) sb.append(' ').append(background(cd,z)?"":phases[Math.min(w.phase, phases.length - 1)]).append(w.plan != null ? " 房" + (w.finishing ? w.finalHouses : w.plan.houses.size()) + " 块" + (w.finishing ? w.finalBlocks : w.plan.size()) : "");
             if (at != null && cd.sited(z)) {
                 int dist = (int) Math.hypot(at.x - cd.x[z], at.z - cd.z[z]), need = cd.radius[z] + NEAR;
                 sb.append(" 离你 ").append(dist).append(" 格");
@@ -869,12 +928,13 @@ final class CampaignCityBuild {
                 int size = CityHeights.span(cd.radius[z]);
                 if (w.far != null) {
                     if(w.phase==1)sb.append(" 地形 ").append(w.far.chunkIndex).append('/').append(w.far.window.chunks());
-                    if(w.phase==4)sb.append(" 校验 ").append(w.verifyAt).append('/').append(w.ox.length);
+                    if(w.phase==4 && !w.inlineCheck)sb.append(" 校验 ").append(w.verifyAt).append('/').append(w.ox.length);
                 }
                 else sb.append(" 第").append(Math.min(w.band + 1, bands(cd.x[z] - size / 2, size))).append('/').append(bands(cd.x[z] - size / 2, size)).append("片");
             }
             if (cd.state[z] >= CampaignCityData.BUILDING && w != null && w.byChunk != null) sb.append(" 区块 ").append(cd.doneChunks[z].size()).append('/').append(w.byChunk.size());
             if (w != null && cd.state[z] == CampaignCityData.BUILDING && w.plan != null) {
+                if (w.inlineCheck && !w.finishing) sb.append(" 随建随验");
                 if (w.finishing && w.curvesDone.size() == w.plan.railCurves.size()) sb.append(" 连接校正 ").append(cd.shapeCursor[z]).append('/').append(w.byChunk.size());
                 else if (cd.doneChunks[z].size() >= w.byChunk.size())
                     sb.append(" 铁路连接 ").append(w.curvesDone.size()).append('/').append(w.plan.railCurves.size());

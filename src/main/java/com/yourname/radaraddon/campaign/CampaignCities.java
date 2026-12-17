@@ -270,9 +270,13 @@ public final class CampaignCities {
         try {
             budget = MainlandBudget.blocks(budget, fast);
             int priority = enabled(d) && !d.paused ? CampaignCityBuild.nextSite(l, cd) : -1;
+            boolean placing=d.zoneCount()==1 && enabled(d) && !d.paused && CampaignConstruction.enabled(l)
+                    && CampaignCityBuild.placing(cd);
             int first = CampaignCityData.turn(l.getGameTime(), 0);
             for (int k = 0; k < CampaignCityData.SLOTS && budget > 0; k++) {   // CITY-31: every place, not the four zones' first ones
                 int slot = CityDispatch.swap(CampaignCityData.turn(l.getGameTime(), k), first, priority);
+                if(CampaignCityBuild.background(cd,slot))continue;
+                if(placing && cd.state[slot]==CampaignCityData.SITED && !CampaignCityBuild.undoing(slot))continue;
                 if(cd.state[slot]==CampaignCityData.NONE && !CampaignCityBuild.undoing(slot))continue;
                 if ((!enabled(d) || d.paused) && !CampaignCityBuild.undoing(slot)) continue;   // cities off: nothing is prepared or built (undo still runs)
                 boolean undo = CampaignCityBuild.undoing(slot);
@@ -280,6 +284,16 @@ public final class CampaignCities {
                 int used = CampaignCityBuild.tick(l, d, cd, slot, undo ? Math.min(undoBudget, budget) : budget);
                 if (undo) undoBudget -= used; else written += used;
                 budget -= used;
+            }
+            // Final shape work never consumes the front of a city's tick. Preserve the common deadline.
+            if(enabled(d) && !d.paused && budget>0 && CampaignConstruction.cityWork(l)){
+                CampaignConstruction.limitFinishing();
+                if(placing && CampaignConstruction.moreCityWork() && CampaignConstruction.spareConstruction(l))
+                    CampaignCityBuild.surveyNext(l,d,cd);
+                for(int k=0;k<CampaignCityData.SLOTS && CampaignConstruction.cityWork(l);k++){
+                    int slot=CampaignCityData.turn(l.getGameTime(),k);
+                    if(CampaignCityBuild.background(cd,slot))CampaignCityBuild.tick(l,d,cd,slot,budget);
+                }
             }
         } finally {
             CampaignConstruction.endCities();

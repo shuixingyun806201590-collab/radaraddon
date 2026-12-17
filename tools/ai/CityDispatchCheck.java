@@ -4,6 +4,8 @@ import net.minecraft.nbt.CompoundTag;
 
 public class CityDispatchCheck {
     public static void main(String[] args) throws Exception {
+        if(!CityDispatch.covered(3959,3959)||CityDispatch.covered(3958,3959)||CityDispatch.covered(0,0))
+            throw new AssertionError("shape checkpoint admission");
         if (args.length>0) {
             var tag=net.minecraft.nbt.NbtIo.readCompressed(new java.io.File(args[0])).getCompound("data");
             var cd=CampaignCityData.load(tag);
@@ -41,7 +43,17 @@ public class CityDispatchCheck {
         data.capture[4].ground[4]=87;
         data.capture[4].blocked.add(55L);
         data.captureAt[4]=127;
+        for(int slot:new int[]{0,8,12}){
+            data.state[slot]=CampaignCityData.BUILDING;data.shapeTotal[slot]=3959;
+            data.heights[slot]=new CityHeights(0,0,8,63);
+            data.shapeCursor[slot]=slot==0?876:0;
+            for(long i=0;i<3959;i++)data.doneChunks[slot].add(i);
+        }
         var restored=CampaignCityData.load(data.save(new CompoundTag()));
+        for(int slot:new int[]{0,8,12})if(!CampaignCityBuild.background(restored,slot))
+            throw new AssertionError("tail blocked admission "+slot);
+        restored.doneChunks[8].remove(1L);
+        if(CampaignCityBuild.background(restored,8))throw new AssertionError("incomplete town");
         if(restored.heights[4]!=null || restored.captureAt[4]!=127 || restored.capture[4].ground[4]!=87
                 || !restored.capture[4].blocked.contains(55L))throw new AssertionError();
         restored.unsite(4);
