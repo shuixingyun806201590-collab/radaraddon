@@ -59,7 +59,11 @@ public final class VaporCloudState {
 	/** Trilinear spatial sampling plus continuous temporal interpolation, all in the current aero frame. */
 	public float sample(double x, double y, double z, double shownTick) {
 		if (result == null || !Double.isFinite(shownTick)) return 0;
-		double a = blend(shownTick);
+		return sampleBlended(x, y, z, blend(shownTick));
+	}
+
+	/** One draw shares the same blend weight for density and shadow rays. */
+	float sampleBlended(double x, double y, double z, double a) {
 		float before = a >= 1 || from == null ? 0 : from.sample(x, y, z);
 		float after = a <= 0 ? 0 : to.sample(x, y, z);
 		return (float) (before * (1 - a) + after * a);

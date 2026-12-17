@@ -80,12 +80,13 @@ public final class VaporCloudField {
 	/** Trilinear density at an aero-space point. Outside the zero-bordered grid is clear air. */
 	public float sample(double x, double y, double z) {
 		double gx = (x - ox) / h, gy = (y - oy) / h, gz = (z - oz) / h;
-		if (!Double.isFinite(gx) || !Double.isFinite(gy) || !Double.isFinite(gz)
-				|| gx < 0 || gy < 0 || gz < 0 || gx >= nx - 1 || gy >= ny - 1 || gz >= nz - 1) return 0;
+		// Positive bounds reject NaN and both infinities; all eight neighbours are in bounds.
+		if (!(gx >= 0 && gx < nx - 1 && gy >= 0 && gy < ny - 1 && gz >= 0 && gz < nz - 1)) return 0;
 		int i = (int) gx, j = (int) gy, k = (int) gz;
 		double fx = gx - i, fy = gy - j, fz = gz - k;
-		double a = mix(at(i, j, k), at(i + 1, j, k), fx), b = mix(at(i, j + 1, k), at(i + 1, j + 1, k), fx);
-		double c = mix(at(i, j, k + 1), at(i + 1, j, k + 1), fx), d = mix(at(i, j + 1, k + 1), at(i + 1, j + 1, k + 1), fx);
+		int lo = index(i, j, k), hi = lo + nx * ny;
+		double a = mix(density[lo], density[lo + 1], fx), b = mix(density[lo + nx], density[lo + nx + 1], fx);
+		double c = mix(density[hi], density[hi + 1], fx), d = mix(density[hi + nx], density[hi + nx + 1], fx);
 		return (float) mix(mix(a, b, fy), mix(c, d, fy), fz);
 	}
 
