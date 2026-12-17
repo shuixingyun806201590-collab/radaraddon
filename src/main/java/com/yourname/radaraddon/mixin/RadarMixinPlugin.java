@@ -56,12 +56,24 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
             return !Boolean.getBoolean("radaraddon.disableDhGenerationPacing")
                 && matchesResource("com/seibel/distanthorizons/core/generation/WorldGenerationQueue.class",
                     "aab7b3cc6b3aafd902d0d2b9e848abed4474a184e2abc0695576cf21be1ead67");
-        if (mixinClassName.endsWith(".MixinPlacementQueue") || mixinClassName.endsWith(".MixinPlacementChunk"))
-            return !Boolean.getBoolean("radaraddon.disablePlacementPacing")
+        if (mixinClassName.endsWith(".MixinPlacementQueue") || mixinClassName.endsWith(".MixinPlacementBounds"))
+            return !Boolean.getBoolean("radaraddon.disablePlacementBounds")
+                && matchesResource("net/spaceeye/vmod/schematic/VModShipSchematicV2Kt.class",
+                    "25143e31f513a36847857bce93cf87e5bf229db59843bb296f6e6bdf91b1f834")
                 && matchesResource("net/spaceeye/vmod/schematic/SchematicActionsQueue.class",
                     "43cb9199aa3a88235ecdd6333ab15e335a96a62b894fd759f891ec7f68d5b088")
                 && matchesResource("net/spaceeye/vmod/schematic/SchematicActionsQueue$SchemPlacementItem.class",
                     "5e32aea33eddc0f3bcfa6f6167070b4fa71e6fa19670b08d3a91e0cac1161792");
+        if (mixinClassName.endsWith(".MixinPreviewDirty"))
+            return !Boolean.getBoolean("radaraddon.disablePreviewDirty")
+                && matchesResource("net/spaceeye/vmod/rendering/types/special/FakeLevel.class",
+                    "67da28b9f59769a4b604ba7c4f8a0b94ed51af8c071ad64f4bf9744a8c61f61a");
+        if (mixinClassName.endsWith(".MixinPreviewRedraw"))
+            return !Boolean.getBoolean("radaraddon.disablePreviewCopycat")
+                && matchesResource("net/spaceeye/vmod/rendering/types/special/FakeLevel.class",
+                    "67da28b9f59769a4b604ba7c4f8a0b94ed51af8c071ad64f4bf9744a8c61f61a")
+                && matchesResource("com/copycatsplus/copycats/utility/BlockEntityUtils.class",
+                    "8879bc23a56e6d78448018380f97ff64e84d62296d599b3855530cf7d3c522dc");
         if (mixinClassName.endsWith(".MixinPreviewCopycat"))
             return !Boolean.getBoolean("radaraddon.disablePreviewCopycat")
                 && matchesResource("net/spaceeye/vmod/rendering/types/special/FakeLevel.class",
