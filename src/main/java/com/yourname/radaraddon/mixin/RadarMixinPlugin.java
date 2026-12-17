@@ -28,6 +28,9 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".MixinArchitecturyLogin"))
+            return matchesResource("dev/architectury/networking/forge/NetworkManagerImpl.class",
+                    "e099981c51e8659b6b039dae41d50eef180d132f7c6b9bfe9f0cdf81e3b408c4");
         if (mixinClassName.endsWith(".MixinEntityWetAirNoWait"))
             return matchesResource("com/possible_triangle/sliceanddice/mixins/EntityMixin.class",
                     "f7c6d1aab81d8ac4b14ce49c819faa9f01869e4febcd7c8afa9960aeeb9e71fe");
