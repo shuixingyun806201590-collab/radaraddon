@@ -14,10 +14,12 @@ final class FrontSurvey {
     private final FrontPiece part;
     private final List<FrontBlock> columns=new ArrayList<>();
     private final Map<Long,Integer> heights=new HashMap<>();
+    private final Map<Long,Integer> highest=new HashMap<>();
     private final FrontJournal job;
     private final int x,z;
     private int rail, node, column, block;
     private int min=Integer.MAX_VALUE, max=Integer.MIN_VALUE;
+    private int base=Integer.MIN_VALUE, entrance, exit;
     private boolean checked, blocked;
     boolean defer;
 
@@ -25,9 +27,13 @@ final class FrontSurvey {
         this.part=part; this.strip=strip;
         job=new FrontJournal(strip.id,strip.index,strip.side,part.part());
         Set<Long> seen=new HashSet<>();
-        for(var b:part.blocks())if(seen.add(key(b)))columns.add(b);
+        for(var b:part.blocks()){
+            if(seen.add(key(b)))columns.add(b);
+            if(part.level())highest.merge(key(b),b.dy(),Math::max);
+        }
         FrontBlock middle=columns.get(columns.size()/2);
-        x=middle.x(); z=middle.z();
+        x=part.post()==null?middle.x():part.post().x();
+        z=part.post()==null?middle.z():part.post().z();
     }
     private static long key(FrontBlock b){return ((long)b.x()<<32) ^ (b.z()&0xffffffffL);}
     static boolean loaded(ServerLevel l,int x,int z) {
@@ -38,6 +44,54 @@ final class FrontSurvey {
     }
     private boolean reject(){blocked=true;return true;}
     private boolean later(){defer=true;return true;}
+
+    private int along(FrontBlock b){
+        int dx=b.x()-x,dz=b.z()-z;
+        return strip.edge.major(dx,dz)==0 ? strip.side*strip.edge.minor(dx,dz) : 0;
+    }
+
+    // A skipped earlier piece is marked done too. Require the actual row of boards
+    // and a clear passage before allocating any building writes.
+    private boolean connected(ServerLevel level){
+        BlockPos previous=null;
+        for(var step:FrontPlan.approach(strip.edge,strip.index,strip.side)){
+            int u=step.x(),v=step.z();
+            var c=CampaignVillages.chunk(level,u,v);
+            if(c==null){defer=true;return false;}
+            int top=CampaignVillages.surface(level,u,v);
+            if(top==Integer.MIN_VALUE){defer=true;return false;}
+            BlockPos p=new BlockPos(u,top-1,v);
+            if(!c.getBlockState(p).equals(CampaignCityBuild.state("minecraft:"+step.state()))
+                    ||!c.getBlockState(p.above()).isAir()||!c.getBlockState(p.above(2)).isAir())return false;
+            if(previous!=null && p.getY()!=previous.getY()){
+                if(Math.abs(previous.getY()-p.getY())>1)return false;
+                // A step needs one extra clear block above its lower end.
+                BlockPos low=previous.getY()<p.getY()?previous:p;
+                if(!clearHead(level,low))return false;
+            }
+            previous=p;
+        }
+        if(previous==null)return false;
+        var e=strip.edge;
+        if(previous.getX()!=x-e.x(0,strip.side*7) || previous.getZ()!=z-e.z(0,strip.side*7))return false;
+        entrance=previous.getY();
+        int u=x+e.x(0,strip.side*7), v=z+e.z(0,strip.side*7);
+        var c=CampaignVillages.chunk(level,u,v);
+        int top=CampaignVillages.surface(level,u,v);
+        if(c==null || top==Integer.MIN_VALUE){defer=true;return false;}
+        BlockPos rear=new BlockPos(u,top-1,v);
+        if(!soil(c.getBlockState(rear)) || !grass(c.getBlockState(rear.above()))
+                || !grass(c.getBlockState(rear.above(2))))return false;
+        exit=rear.getY();
+        base=FrontPlan.foundation(min,max,entrance,exit);
+        return base!=Integer.MIN_VALUE && (base-1<=entrance || clearHead(level,previous))
+                && (base-1<=exit || clearHead(level,rear));
+    }
+    private boolean clearHead(ServerLevel level,BlockPos floor) {
+        BlockState above=CampaignVillages.state(level,floor.above(3));
+        if(above==null){defer=true;return false;}
+        return above.isAir();
+    }
 
     private boolean safeSite(ServerLevel l,CampaignSavedData d,CampaignCityData cd){
         for(var n:d.nodes.values())if(Math.hypot(n.pos.x-x,n.pos.z-z)<230)return false;
@@ -124,8 +178,9 @@ final class FrontSurvey {
             if(chunk.getBlockState(new BlockPos(u,h,v)).is(Blocks.SNOW))h--;
             min=Math.min(h,min);max=Math.max(h,max);
             if(max-min>(part.level()?3:5))return reject();
-            int low=part.level()?-2:part.part()==13||part.part()==14?0:-3;
-            for(int y=low;y<=(part.level()?8:3);y++){
+            int low=part.level()?(Math.abs(along(b))>=5?-4:-2):part.part()==13||part.part()==14?0:-3;
+            int high=part.level()?(Math.abs(u-x)<=1&&Math.abs(v-z)<=1?11:8):3;
+            for(int y=low;y<=high;y++){
                 BlockPos p=new BlockPos(u,h+y,v);
                 BlockState current=chunk.getBlockState(p);
                 if(!(y>0?grass(current):soil(current))||CampaignVillageData.get(l).owned.contains(p.asLong()))return reject();
@@ -139,20 +194,29 @@ final class FrontSurvey {
                 int nx=u+(dir==0?1:dir==1?-1:0), nz=v+(dir==2?1:dir==3?-1:0);
                 var next=CampaignVillages.chunk(l,nx,nz);
                 if(next==null)return later();
-                for(int y=-2;y<=1;y++){
+                for(int y=Math.min(low,-2);y<=1;y++){
                     var adjacent=next.getBlockState(new BlockPos(nx,h+y,nz));
                     if(!adjacent.getFluidState().isEmpty()||adjacent.hasBlockEntity())return reject();
                 }
             }
             heights.put(key(b),h);
         }
+        if(part.level() && base==Integer.MIN_VALUE){
+            if(System.nanoTime()>=until)return false;
+            if(part.post()==null)base=max;
+            else if(!connected(l))return reject();
+        }
         for(;block<part.blocks().size();block++){
             if(System.nanoTime()>=until)return false;
             var b=part.blocks().get(block);
-            int top=heights.get(key(b)), floor=part.level()?max:top;
+            int top=heights.get(key(b)), floor=part.level()?base:top;
+            if(part.post()!=null)floor=FrontPlan.passageFloor(base,entrance,exit,along(b))+1;
             if(part.level()&&b.dy()==-1)for(int y=top;y<floor-1;y++)
                 if(!write(l,d,b,y,top,Blocks.COBBLESTONE.defaultBlockState()))return true;
             if(!write(l,d,b,floor+b.dy(),top,CampaignCityBuild.state("minecraft:"+b.state())))return true;
+            // A descending open-air step must not inherit a cap of uncut soil.
+            if(part.level() && b.dy()==highest.get(key(b)))for(int y=top;y>floor+b.dy();y--)
+                if(!write(l,d,b,y,top,Blocks.AIR.defaultBlockState()))return true;
         }
         return true;
     }
@@ -168,5 +232,12 @@ final class FrontSurvey {
         job.writes.add(new CampaignVillageWrite(p,old,target,false));
         return true;
     }
-    FrontJournal finish(){return blocked||defer||job.writes.isEmpty()||job.writes.size()>2048?null:job;}
+    FrontJournal finish(){
+        if(blocked||defer||job.writes.isEmpty()||job.writes.size()>2048)return null;
+        if(part.post()!=null){
+            job.site=FrontSite.plan(strip,part,base,job.writes);
+            if(job.site==null)return null;
+        }
+        return job;
+    }
 }

@@ -27,6 +27,7 @@ final class FrontJournal {
     private int axes=X|Z;
     int cursor;
     boolean waiting;
+    FrontSite site;
     FrontJournal(long id,int strip,int side,int part) {
         this.id=id; this.strip=strip; this.side=side; this.part=part;
     }
@@ -68,14 +69,14 @@ final class FrontJournal {
                 var item=writes.get(cursor);
                 BlockPos p=item.pos();
                 if(l.isOutsideBuildHeight(p) || !l.getWorldBorder().isWithinBounds(p) || !stillInside(d,cd,edge,p)){
-                    cursor=writes.size();return true;
+                    site=null;cursor=writes.size();return true;
                 }
                 var old=CampaignVillages.state(l,p);
                 if(old==null || !FrontSurvey.loaded(l,p.getX(),p.getZ())){waiting=true;return false;}
                 if(cleared(item,old)){cursor++;continue;}
                 if(!matches(item.expected(),old) || !CampaignVillages.replaceable(l,d,p,old)){
                     // Do not clear or repair a changed site, even after unloading.
-                    cursor=writes.size();return true;
+                    site=null;cursor=writes.size();return true;
                 }
                 if(!l.getEntitiesOfClass(LivingEntity.class,new AABB(p).inflate(1.5,2,1.5),
                         entity->entity.isAlive()&&!entity.isSpectator()).isEmpty()){
@@ -84,6 +85,7 @@ final class FrontJournal {
                 cursor++;
                 if(l.setBlock(p,item.placed(),2))
                     changed.add(ChunkPos.asLong(p.getX()>>4,p.getZ()>>4));
+                else if(site!=null){site=null;cursor=writes.size();return true;}
             }
             return cursor>=writes.size();
         } finally {
@@ -103,6 +105,7 @@ final class FrontJournal {
             t.put("after",NbtUtils.writeBlockState(w.placed()));
             tail.add(t);
         }
+        if(site!=null)tag.put("site",site.save());
         tag.put("tail",tail);return tag;
     }
 
@@ -136,6 +139,11 @@ final class FrontJournal {
                     ||before.hasBlockEntity()||!before.getFluidState().isEmpty()
                     ||after.hasBlockEntity()||!after.getFluidState().isEmpty())return null;
             j.writes.add(new CampaignVillageWrite(pos,before,after,false));
+        }
+        if(j.part==16 && tag.contains("site",Tag.TAG_COMPOUND)){
+            FrontSite site=FrontSite.load(tag.getCompound("site"));
+            if(site!=null && site.id==j.id && site.side==j.side && site.strip==j.strip && site.damage()==0)
+                j.site=site;
         }
         return j;
     }

@@ -324,6 +324,65 @@ public final class LedgerCheck {
         }
     }
 
+    private static void sites(CampaignSavedData d, CampaignCityData cd) throws Exception {
+        CampaignSiegeData sd = CampaignSiegeData.load(oldFile());
+        FrontEdge edge = edges(sd, cd, d).get(0);
+        sd = reload(sd, 168 * H);
+        Map<Long,Integer> masks = field(sd,"done");
+        int n = 0;
+        for (int index = -4; index < 4; index++) for (int side : new int[]{-1, 1}) {
+            FrontStrip strip = new FrontStrip(edge,index,side,4);
+            FrontPiece piece = FrontPlan.strip(edge,index,side,4).stream().filter(p -> p.post()!=null).findFirst().orElseThrow();
+            FrontJournal job = new FrontJournal(strip.id,index,side,16);
+            for (var b : piece.blocks()) {
+                if (b.state().equals("air")) continue;
+                var state = net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(
+                        net.minecraft.core.registries.BuiltInRegistries.BLOCK.asLookup(),"minecraft:" + b.state(),false).blockState();
+                job.writes.add(new CampaignVillageWrite(new BlockPos(b.x(),70+b.dy(),b.z()),Blocks.AIR.defaultBlockState(),state,false));
+            }
+            job.site = FrontSite.plan(strip,piece,70,job.writes);
+            check(job.site != null,"post missing");
+            job.cursor = job.writes.size()-1;
+            var resume = FrontJournal.load(compressed(job.save()));
+            check(resume != null && resume.site != null && resume.site.save().equals(job.site.save()), "post lost on resume");
+            FrontSite site = resume.site;
+            boolean enemy = side != edge.home();
+            check(site.hostile(edge,4)==enemy && !site.hostile(edge,2), "wrong owner or age");
+            check(site.hostile(edge,3)==(enemy && site.role==FrontRole.LIGHT),"stone active too early");
+            FrontEdge redrawn = new FrontEdge(edge.held(),edge.other(),edge.ax(),edge.az(),edge.bx(),edge.bz(),edge.home(),edge.seed()+1);
+            check(!site.hostile(redrawn,4), "old map active");
+            masks.put(site.id, 1<<16);
+            sd.fronts.sites.add(site);
+            sd.fronts.sites.add(site);
+            n++;
+            var world = new java.util.HashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();
+            for (var w:job.writes) world.put(w.pos(),w.placed());
+            sd.fronts.sites.blast(List.of(site.top(),site.top(),site.top().above(100)));
+            sd.fronts.sites.blast(List.of(site.top()));
+            check(sd.fronts.sites.inspect(site,world::get,sd) && site.damage()==0,"pre-event or duplicate counted as damage");
+            for(int i=2;i<2+site.points.length/3;i++)world.put(site.points[i],Blocks.AIR.defaultBlockState());
+            check(!sd.fronts.sites.inspect(site,world::get,sd) && site.destroyed() && !site.hostile(edge,4), "ruins still active");
+            CompoundTag bad = site.save();
+            bad.putLong("lost", -1L);
+            check(FrontSite.load(bad)==null, "bad damage mask accepted");
+            bad = site.save();
+            bad.getList("palette",Tag.TAG_STRING).set(0,StringTag.valueOf("minecraft:chest"));
+            check(FrontSite.load(bad)==null,"unexpected block entity");
+            bad = site.save();
+            long[] pos = bad.getLongArray("pos").clone();
+            pos[3] = site.top().offset(16,0,0).asLong();
+            bad.putLongArray("pos",pos);
+            check(FrontSite.load(bad)==null,"unrelated sample");
+        }
+        sd = reload(sd,168 * H);
+        ListTag list = ledger(sd).getList("sites",Tag.TAG_COMPOUND);
+        check(list.size()==n, "lost site or duplicate");
+        for(Tag t:list) check(FrontSite.load((CompoundTag)t).destroyed(),"ruins reactivated");
+        CompoundTag file = sd.save(new CompoundTag());
+        file.getCompound("fronts").remove("strips");
+        check(!ledger(CampaignSiegeData.load(file)).contains("sites"),"unknown strip activated");
+    }
+
     private static void neighbourUpdates() {
         BlockPos pos = new BlockPos(1, 73, 1);
         var air = Blocks.AIR.defaultBlockState();
@@ -358,6 +417,7 @@ public final class LedgerCheck {
         jobs(world, towns());
         journalGuards(world, towns());
         neighbourUpdates();
+        sites(world,towns());
         System.out.println("LedgerCheck passed " + checks + " checks, " + roundTrips + " compressed NBT round trips");
     }
 }

@@ -4,6 +4,7 @@ import com.yourname.radaraddon.campaign.front.FrontBlock;
 import com.yourname.radaraddon.campaign.front.FrontEdge;
 import com.yourname.radaraddon.campaign.front.FrontPiece;
 import com.yourname.radaraddon.campaign.front.FrontPlan;
+import com.yourname.radaraddon.campaign.front.FrontRole;
 
 import com.yourname.radaraddon.campaign.front.FrontShelter;
 import java.util.*;
@@ -127,7 +128,9 @@ public final class GeometryCheck {
             flags|=1<<p.stage();
             require(p.level()==(p.stage()>=3), "inconsistent foundation");
             boolean oriented=false,entrance=false;
-            List<FrontShelter.Cell> cells=p.level()?FrontShelter.design(p.stage(),edge.key(strip,side,0)):List.of();
+            require(p.level()==(p.post()!=null), "post ownership");
+            if (p.level()) require(p.part()==16 && p.post().role()==FrontRole.of(strip), "post role");
+            List<FrontShelter.Cell> cells=p.level()?FrontShelter.design(p.stage(),edge.key(strip,side,0),p.post().role()):List.of();
             int x0=0,z0=0,n=0;
             for(FrontBlock b:p.blocks()) {
                 blocks++;
@@ -161,7 +164,10 @@ public final class GeometryCheck {
                 heights[i]|=bit;
                 if(full && p.part()<=12 && b.dy()==0 && b.state().equals("air")) cuts.add(column(b.x(),b.z()));
             }
-            if(p.level())require(oriented && entrance && n==cells.size(), "missing slope or entrance");
+            if(p.level()){
+                require(oriented && entrance && n==cells.size(), "missing slope or entrance");
+                require(x0==p.post().x() && z0==p.post().z() && p.post().dy()==FrontShelter.postHeight(p.post().role()),"post centre");
+            }
         }
         require(flags==(2|4|(Math.floorMod(strip,3)==0?8:16)), "missing phase");
     }

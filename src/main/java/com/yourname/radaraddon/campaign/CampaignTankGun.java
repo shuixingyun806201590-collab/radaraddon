@@ -22,6 +22,10 @@ final class CampaignTankGun {
 
     /** @param targetVel blocks per second. false = no CBCMS shot fired (the caller falls back). */
     static boolean fire(ServerLevel l, Vec3 muzzle, Vec3 aim, Vec3 targetVel) {
+        return fire(l, muzzle, aim, targetVel, 0);
+    }
+
+    static boolean fire(ServerLevel l, Vec3 muzzle, Vec3 aim, Vec3 targetVel, long source) {
         if (!ModList.get().isLoaded(CBCMS)) return false;
         CbcMsDualProps p = CbcMsTankShot.props();
         if (p == null) return false;
@@ -29,6 +33,6 @@ final class CampaignTankGun {
         // Out of the shot's reach: still fire straight at it (it falls short, as a real round would).
         Vec3 dir = s.ok() ? FireControlSolver.aimDirection(s.yawDeg(), s.pitchDeg()) : aim.subtract(muzzle).normalize();
         int life = s.ok() ? (int) Math.ceil(s.timeOfFlight() * 20) + 40 : MAX_TICKS;
-        return CbcMsTankShot.fire(l, muzzle, dir, p, Math.min(MAX_TICKS, life));
+        return CbcMsTankShot.fire(l, muzzle, dir, p, Math.min(MAX_TICKS, life), source);
     }
 }

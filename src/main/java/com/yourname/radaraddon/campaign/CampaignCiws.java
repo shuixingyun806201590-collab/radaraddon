@@ -46,10 +46,13 @@ public final class CampaignCiws {
      * know, by height: hull bottom more than AIR_CLEARANCE above the ground or sea (user 10-23: tanks shot at aircraft).
      */
     @Nullable public static CiwsVsTargeting.Aim pickGround(ServerLevel l,Vec3 muzzle,long keep,double range){
+        return pickGround(l,muzzle,keep,range,id->true);
+    }
+    @Nullable static CiwsVsTargeting.Aim pickGround(ServerLevel l,Vec3 muzzle,long keep,double range,java.util.function.LongPredicate allowed){
         CampaignSavedData d=CampaignSavedData.get(l);
         CiwsVsTargeting.Aim best=null;
         for(VsShipCache.CachedShip s:VsShipCache.queryAround(l,muzzle,range+64,Double.NEGATIVE_INFINITY)){
-            CiwsVsTargeting.Aim a=aim(l,d,muzzle,s,range);if(a==null||a.aircraft()||airborne(l,a.shipId()))continue;
+            CiwsVsTargeting.Aim a=aim(l,d,muzzle,s,range);if(a==null||!allowed.test(a.shipId())||a.aircraft()||airborne(l,a.shipId()))continue;
             if(a.shipId()==keep)return a;
             if(best==null||a.dist()<best.dist())best=a;
         }

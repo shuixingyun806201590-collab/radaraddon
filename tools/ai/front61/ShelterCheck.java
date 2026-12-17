@@ -1,4 +1,5 @@
 import com.yourname.radaraddon.campaign.front.FrontShelter;
+import com.yourname.radaraddon.campaign.front.FrontRole;
 import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.List;
@@ -38,20 +39,22 @@ public final class ShelterCheck {
             }
         }
         require(seen[6][6], "No path from approach to interior");
+        for(int i=-6;i<=6;i++)
+            require(seen[6+DIRS[turn][0]*i][6+DIRS[turn][1]*i],"No through route");
         return reached;
     }
 
-    private static int check(int stage, long seed, Set<Integer> profiles) {
-        List<FrontShelter.Cell> cells = FrontShelter.design(stage, seed);
-        require(cells.equals(FrontShelter.design(stage, seed)), "Not repeatable");
+    private static int check(int stage, long seed, FrontRole role, Set<Integer> profiles) {
+        List<FrontShelter.Cell> cells = FrontShelter.design(stage, seed, role);
+        require(cells.equals(FrontShelter.design(stage, seed, role)), "Not repeatable");
         require(!cells.isEmpty() && cells.size() <= 880, "Cell budget");
         for (int turn = 0; turn < 4; turn++) {
-            String[][][] b = new String[13][13][6];
+            String[][][] b = new String[13][13][9];
             int last = -1, lights = 0, cloth = 0, floor = 0, mass = 0, profile = 17;
             for (var c : cells) {
                 int x = c.x(), z = c.z(), y = c.y();
                 for (int i = 0; i < turn; i++) {int u = x; x = -z; z = u;}
-                require(Math.abs(x) <= 6 && Math.abs(z) <= 6 && y >= -1 && y <= 4, "Out of bounds");
+                require(Math.abs(x) <= 6 && Math.abs(z) <= 6 && y >= -1 && y <= 7, "Out of bounds");
                 String[] column = b[x + 6][z + 6];
                 require(y >= last && column[y + 1] == null, "Ordering or duplicate");
                 last = y;
@@ -67,13 +70,21 @@ public final class ShelterCheck {
                     lights++;
                 }
                 if (c.state().equals("red_wool") || c.state().equals("yellow_wool")) {
-                    require(y < 3, "Tall marker");
+                    require(y < 7, "Tall marker");
                     cloth++;
                 }
                 profile = profile * 31 + ((x + 6) * 13 + z + 6) * 6 + y;
             }
             require(floor > 70 && mass > (stage == 3 ? 200 : 300), "Insufficient volume");
-            require(lights == 2 && cloth == 2 && last == (stage == 3 ? 3 : 4), "Silhouette or details");
+            require(lights == 3 && cloth >= 3 && last == FrontShelter.postHeight(role), "Silhouette or details");
+            String marker = b[6][6][last+1];
+            String base = b[6][6][last];
+            require(base!=null && !base.equals("air") && !base.contains("slab") && !base.contains("stairs"),"Missing support");
+            require(marker!=null && marker.equals(switch(role){
+                case LIGHT -> "polished_basalt[axis=y]";
+                case HEAVY -> "chiseled_deepslate";
+                case GROUND -> "waxed_oxidized_cut_copper";
+            }), "Deck post mismatch");
             int free = 0;
             for (var row : b) for (var column : row) {
                 if (column[0] == null) continue;
@@ -88,17 +99,18 @@ public final class ShelterCheck {
 
     public static void main(String[] args) {
         for (int stage : new int[]{1, 2}) require(FrontShelter.design(stage, 0).isEmpty(), "Early shelter");
-        for (int stage : new int[]{3, 4}) {
+        for (var role : FrontRole.values()) {
+            int stage = role == FrontRole.LIGHT ? 3 : 4;
             int lo = Integer.MAX_VALUE, hi = 0;
             Set<Integer> profiles = new HashSet<>();
             for (int n = 0; n < 256; n++) {
-                int count = check(stage, n == 0 ? Long.MIN_VALUE : n == 1 ? Long.MAX_VALUE : n - 128L, profiles);
+                int count = check(stage, n == 0 ? Long.MIN_VALUE : n == 1 ? Long.MAX_VALUE : n - 128L, role, profiles);
                 lo = Math.min(lo, count);
                 hi = Math.max(hi, count);
             }
             require(profiles.size() >= 32, "Insufficient shape variation");
             if (args.length == 0)
-                System.out.println("Stage " + stage + " x 256 seeds x 4 turns passed, " + lo + ".." + hi
+                System.out.println(role + " x 256 seeds x 4 turns passed, " + lo + ".." + hi
                         + " cells including air, " + profiles.size() + " profiles");
         }
         if (args.length == 1 && args[0].equals("--states")) states.forEach(System.out::println);

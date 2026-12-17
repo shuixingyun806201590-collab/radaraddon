@@ -29,6 +29,22 @@ public final class FrontPlan {
             body[i]=line(base+i);
             house[i]=100;
         }
+        // Push the foot of the building up to the first free column behind the
+        // whole bend. The axis is fixed even on a strip whose first pass is short.
+        int best=Integer.MAX_VALUE;
+        for(int anchor=7;anchor<=24;anchor++){
+            int rim=body[anchor]+width(anchor)+1, front=rim;
+            int origin=e.at(base+anchor);
+            for(int i=anchor-6;i<=anchor+6;i++)
+                front=Math.max(front,body[i]+width(i)+1+side*(e.at(base+i)-origin));
+            int score=(front-rim)*8+pick(seed+anchor*719L,12);
+            if(score<best) {
+                best=score;
+                courtX=anchor;
+                courtZ=origin+side*(front+7);
+            }
+        }
+        for(int i=courtX-6;i<=courtX+6;i++)house[i]=(courtZ-e.at(base+i))*side;
     }
 
     public static List<FrontPiece> strip(FrontEdge edge,int strip,int side,int stage) {
@@ -36,14 +52,44 @@ public final class FrontPlan {
         return new FrontPlan(edge,strip,side,stage).build(strip);
     }
 
+    /** Ordered floor samples from the established channel centre through its
+     * opening to the last board outside the doorway. The survey checks these
+     * against live blocks, regardless of which earlier jobs were skipped. */
+    public static List<FrontBlock> approach(FrontEdge edge,int strip,int side) {
+        var plan=new FrontPlan(edge,strip,side,2);
+        int i=plan.courtX,k=plan.base+i;
+        List<FrontBlock> path=new ArrayList<>();
+        for(int r=plan.body[i];r<=plan.house[i]-7;r++){
+            int m=edge.at(k)+side*r;
+            path.add(new FrontBlock(edge.x(k,m),-2,edge.z(k,m),plan.board(r)));
+        }
+        return path;
+    }
+
+    private String board(int r){return (r-body[courtX])%4==1?"dark_oak_planks":"spruce_planks";}
+    private boolean approach(int i,int r){return i==courtX && r>=body[i] && r<=house[i]-7;}
+
+    /** The floor is one below this datum. Limit cuts to two blocks in the room,
+     * with up to two extra steps in the uncovered ends of the passage. */
+    public static int foundation(int min,int max,int entrance,int exit) {
+        if(max-min>3)return Integer.MIN_VALUE;
+        int low=Math.max(max-1, Math.max(entrance,exit)-2);
+        int high=Math.min(min+2, Math.min(entrance,exit)+4);
+        if(low>high)return Integer.MIN_VALUE;
+        return Math.max(low,Math.min(high,min+(max-min+1)/2));
+    }
+
+    /** Local +Z faces the town. Only the two open-air columns at either end can move. */
+    public static int passageFloor(int base,int entrance,int exit,int z) {
+        if(Math.abs(z)<=4)return base-1;
+        int outside=z<0?entrance:exit, distance=7-Math.abs(z);
+        return Math.max(outside-distance,Math.min(outside+distance,base-1));
+    }
+
     private List<FrontPiece> build(int index){
-        int houseAge=Math.floorMod(index,3)==0?3:4;
+        FrontRole role=FrontRole.of(index);
+        int houseAge=role==FrontRole.LIGHT?3:4;
         if(stage>=2){
-            // Reserve a pad even before a shelter exists. Nothing under it needs to be regenerated.
-            int anchor=8+pick(seed+48,16);
-            courtX=anchor;
-            courtZ=e.at(base+anchor)+side*(42+pick(seed+45,15));
-            for(int i=anchor-6;i<=anchor+6;i++)house[i]=(courtZ-e.at(base+i))*side;
             branches();
             trimBranches();
             wire();
@@ -57,7 +103,7 @@ public final class FrontPlan {
             for(int r=body[i]-w-1;r<=body[i]+w+1;r++){
                 int offset=r-body[i];
                 boolean rim=Math.abs(offset)>w;
-                if(!early && rim && offset>0 && get(i,r+1)==SPUR)rim=false;
+                if(rim && offset>0 && (i==courtX || !early && get(i,r+1)==SPUR))rim=false;
                 boolean path=offset==0;
                 ditch(i,r,part,rim,path,(i==first || i==last-1) && offset==-w);
             }
@@ -67,6 +113,7 @@ public final class FrontPlan {
             // A few broken boards cross open gaps. Debris thins out toward unbroken grass.
             for(int i=0;i<32;i++)for(int r=1;r<=61;r++) {
                 if(Math.abs(r-body[i])<=width(i)+1 || Math.abs(r-house[i])<=6)continue;
+                if(i==courtX && r>house[i]+6 && r<=house[i]+8)continue;
                 long s=hash(i,r);
                 int kind=get(i,r);
                 int part=8+i/8;
@@ -100,9 +147,11 @@ public final class FrontPlan {
                 }
             }
         }
+        FrontPost post=null;
         if(stage>=houseAge){
             int q=e.alongX()?(side>0?0:2):(side>0?3:1);
-            for(var b:FrontShelter.design(houseAge,seed)){
+            post=new FrontPost(e.x(base+courtX,courtZ),FrontShelter.postHeight(role),e.z(base+courtX,courtZ),role);
+            for(var b:FrontShelter.design(houseAge,seed,role)){
                 int x=b.x(),z=b.z();
                 for(int j=0;j<q;j++){int t=x;x=-z;z=t;}
                 String state=b.state();
@@ -111,12 +160,12 @@ public final class FrontPlan {
                     case "yellow_wool" -> "white_wool";
                     default -> state;
                 };
-                parts.get(16).add(new FrontBlock(e.x(base+courtX,courtZ)+x,b.y(),e.z(base+courtX,courtZ)+z,rotate(state,q)));
+                parts.get(16).add(new FrontBlock(post.x()+x,b.y(),post.z()+z,rotate(state,q)));
             }
         }
         List<FrontPiece> out=new ArrayList<>(20);
         for(int i=0;i<20;i++)if(!parts.get(i).isEmpty())
-            out.add(new FrontPiece(i,i<4?1:i==16?houseAge:2,i==16,parts.get(i)));
+            out.add(new FrontPiece(i,i<4?1:i==16?houseAge:2,i==16,parts.get(i),i==16?post:null));
         return out;
     }
 
@@ -155,7 +204,8 @@ public final class FrontPlan {
     }
     private boolean branchCell(int i,int r) {
         return i>=0 && i<32 && r>0 && r<WIDTH && get(i,r)==SPUR
-            && r>body[i]+width(i)+1 && Math.abs(r-house[i])>6;
+            && r>body[i]+width(i)+1 && Math.abs(r-house[i])>6
+            && !(i==courtX && r>house[i]+6 && r<=house[i]+8);
     }
     private void trimBranches(){
         // A bend or a reserved building footprint may sever a side hollow. Keep only
@@ -163,7 +213,7 @@ public final class FrontPlan {
         int[] pending=new int[area.length];
         boolean[] kept=new boolean[area.length];
         int head=0,end=0;
-        for(int i=0;i<32;i++)if(i<first||i>=last){
+        for(int i=0;i<32;i++)if(i==courtX||i<first||i>=last){
             int r=body[i]+width(i)+2;
             if(branchCell(i,r)) {pending[end++]=i*WIDTH+r;kept[i*WIDTH+r]=true;}
         }
@@ -188,7 +238,7 @@ public final class FrontPlan {
         }else{
             put(i,r,0,"air",part);
             if(!step)put(i,r,-1,"air",part);
-            put(i,r,step?-1:-2,path&&pick(s,7)<6?"spruce_planks":earth(i,r),part);
+            put(i,r,step?-1:-2,approach(i,r)?board(r):path&&pick(s,7)<6?"spruce_planks":earth(i,r),part);
         }
     }
     private void branch(int from,int depth,int to,int end,int radius) {
@@ -218,6 +268,9 @@ public final class FrontPlan {
                 if(pick(seed+698,3)==0)branch(u,r+7,tip,r,1);
             }
         }
+        // A sloping map edge can leave a short gap even on a tightly fitted pad.
+        int rim=body[courtX]+width(courtX)+1;
+        if(house[courtX]-7>rim)branch(courtX,rim,courtX,house[courtX]-7,0);
         // weathered apron towards the ground-level entrance
         for(int a=0;a<=14;a++)for(int b=-2;b<=2;b++)
             if(pick(seed+a*7+b,7)>Math.abs(b))mark(courtX+b,house[courtX]+7+a,DIRT);

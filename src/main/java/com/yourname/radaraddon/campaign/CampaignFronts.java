@@ -14,6 +14,7 @@ import net.minecraftforge.common.util.FakePlayer;
 final class CampaignFronts {
     private final long[] since=new long[CampaignCityData.SLOTS];
     private long time;
+    final FrontSites sites=new FrontSites();
     private final Map<Long,Integer> done=new HashMap<>();
     private final Map<Long,FrontJournal> pending=new HashMap<>();
     private final ArrayDeque<FrontStrip> queue=new ArrayDeque<>();
@@ -43,6 +44,7 @@ final class CampaignFronts {
         ListTag jobs=new ListTag();
         for(FrontJournal entry:pending.values()) jobs.add(entry.save());
         tag.put("pending",jobs);
+        sites.save(tag);
         root.put("fronts",tag);
     }
     void load(CompoundTag root) {
@@ -52,6 +54,7 @@ final class CampaignFronts {
         for(int i=0;i<Math.min(a.length,since.length);i++)since[i]=a[i]>=0&&a[i]<=time?a[i]:-1;
         long[] masks=tag.getLongArray("strips");
         for(int i=1;i<masks.length;i+=2)done.put(masks[i-1],(int)masks[i]);
+        sites.load(tag,done);
         for(Tag raw:tag.getList("pending",Tag.TAG_COMPOUND)){
             FrontJournal j=FrontJournal.load((CompoundTag)raw);
             if(j!=null)pending.put(j.id,j);
@@ -67,6 +70,7 @@ final class CampaignFronts {
         sd.setDirty();
         CampaignCityData cd=CampaignCityData.get(l);
         if(f.stale || f.time%20==0) f.refresh(cd,d,sd);
+        f.sites.tick(l,d,cd,sd,f.edges,f.time);
         if(f.edges.isEmpty() || !CampaignBudget.room())return;
         if(f.queue.isEmpty() && f.time>=f.nextScan) f.scan(l);
         if(f.queue.isEmpty() || !CampaignBudget.take())return;
@@ -95,7 +99,7 @@ final class CampaignFronts {
         }
         for(var zone:d.regions)hash=hash*31+Arrays.hashCode(zone.x)*59L+Arrays.hashCode(zone.z);
         if(!stale && hash==signature)return;
-        signature=hash; stale=false;
+        signature=hash; stale=false;sites.invalidate();
         queue.clear();survey=null;edges.clear();nextScan=0;
         for(var region:d.regions){
             int[] poly=new int[2*region.x.length];
@@ -189,6 +193,7 @@ final class CampaignFronts {
             }
             pending.remove(task.id);
             done.put(task.id,mask|(1<<job.part));
+            sites.add(job.site);
         } else done.put(task.id,mask|(1<<part.part()));
     }
 
@@ -197,6 +202,7 @@ final class CampaignFronts {
         var d=CampaignSavedData.get(l);var cd=CampaignCityData.get(l);
         f.refresh(cd,d,sd);
         StringBuilder text=new StringBuilder("城市接壤 · "+f.edges.size()+" 段（陆地施工）");
+        text.append(f.sites.status());
         if(!d.enabled || d.paused || !CampaignCitySiege.enabled(d))text.append("（计时暂停）");
         for(var e:f.edges) {
             int s=f.stage(e.held());
