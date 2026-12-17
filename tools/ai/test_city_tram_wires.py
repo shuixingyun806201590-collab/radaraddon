@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""CITY-34 (user 11-12, the capital's square on the map: "电车的铁轨上放的电线莫名其妙在地标上悬空"): tram span wires hanging on nothing.
-1. the rule (tools/ai/city-tests/CityTramWireChecks.java): CityTramWires finds the loose spans of a town planned as v39 - the
-   capital's over its round square - and only span wires; a town planned now (v40, CityPlanner.spanHeld) has none. Rule mutants
-   must fail it.
-2. the game side (source checks, needs Forge to run): CampaignCityWireFix runs from the city tick, makes a built town's plan again off
-   the server thread (CampaignCityBuild.replan) and finds its loose spans there too, reads its journal off the thread and keeps it as
-   the town's, takes down only a chain the town placed and that is still as placed, in loaded chunks, and records it in the journal.
-Needs a JDK; a few minutes."""
+"""Tram overhead removal and legacy city journal safeguards. JDK 17, synthetic scenes."""
 import os, subprocess, sys, tempfile
 from pathlib import Path
 
@@ -24,44 +17,37 @@ def check(ok, what):
 
 
 RULE_MUTANTS = {
-    # one mast is enough: a span reaching the square's rim from one side is let hang
-    'one-mast': ('if (links.size() >= 3 && masts.size() < 2) out.addAll(links);', 'if (links.size() >= 3 && masts.size() < 1) out.addAll(links);', 'is found loose, whole'),
-    # any chain over a street: the contact wires along the rails taken for loose spans
-    'any-chain': ('return lev != null && y == lev + 8;', 'return lev != null && y >= lev + 7;', 'never a contact wire'),
-    # the planner strings the span as before (v40 too)
-    # (from v51 its loose links taken down at the end by the same rule: the mutant strings and leaves them as before v40)
-    'planner-loose': ('private boolean spansAsBefore() { return p.version < 40 || p.mut(CityParams.MUT_LOOSE_SPAN); }', 'private boolean spansAsBefore() { return true; }', 'no span wire hangs on nothing'),
+    'chain-back': ('blocks.replaceInPlace(pack(link.x(), link.y(), link.z()), index.get(AIR));', '', 'overhead chain remains'),
+    'no-legacy': ('legacyTramLinks.add(link);', '', 'missing legacy wire coverage'),
 }
 
 
 def java(mutant=None):
     with tempfile.TemporaryDirectory(prefix='city-wires-') as tmp:
         tmp = Path(tmp)
-        files = []
-        for p in sorted(CITY.glob('*.java')) + sorted((CAMPAIGN / 'rail').glob('*.java')):
-            target = 'CityPlanner.java' if mutant == 'planner-loose' else 'CityTramWires.java'
-            if mutant and p.name == target:
-                s = p.read_text(encoding='utf-8')
-                assert s.count(RULE_MUTANTS[mutant][0]) == 1, 'rule mutant ' + mutant + ': its pattern is stale'
-                q = tmp / 'src' / p.name
-                q.parent.mkdir(exist_ok=True)
-                q.write_text(s.replace(RULE_MUTANTS[mutant][0], RULE_MUTANTS[mutant][1]), encoding='utf-8')
-                files.append(str(q))
-            else:
-                files.append(str(p))
-        files += [str(p) for p in sorted(TESTS.glob('*.java'))]
-        c = subprocess.run(['javac', '-nowarn', '-encoding', 'UTF-8', '-d', str(tmp / 'classes'), *files], capture_output=True, text=True)
+        source = [str(ROOT / 'src/main/java'), str(TESTS)]
+        if mutant:
+            p = CITY / 'CityPlan.java'
+            old, new, _ = RULE_MUTANTS[mutant]
+            s = p.read_text(encoding='utf-8')
+            assert s.count(old) == 1, 'stale mutant ' + mutant
+            q = tmp / 'src' / p.relative_to(ROOT / 'src/main/java')
+            q.parent.mkdir(parents=True)
+            q.write_text(s.replace(old, new), encoding='utf-8')
+            source.insert(0, str(tmp / 'src'))
+        c = subprocess.run(['javac', '-proc:none', '-encoding', 'UTF-8', '-sourcepath', os.pathsep.join(source),
+                            '-d', str(tmp / 'classes'), str(TESTS / 'CityTramWireChecks.java')], capture_output=True, text=True)
         if c.returncode != 0:
-            return c
+            raise RuntimeError(c.stderr)
         cp = str(tmp / 'classes') + os.pathsep + str(ROOT / 'src/main/resources')
-        return subprocess.run(['java', '-Xss16m', '-Djava.awt.headless=true', '-cp', cp, 'CityTramWireChecks'], capture_output=True, text=True, cwd=str(ROOT))
+        return subprocess.run(['java', '-Xss16m', '-Xmx2200m', '-XX:ActiveProcessorCount=3', '-XX:+UseSerialGC', '-Djava.awt.headless=true', '-cp', cp, 'CityTramWireChecks'], capture_output=True, text=True, cwd=str(ROOT))
 
 
 def rule():
     r = java()
     out = r.stdout + r.stderr
     sys.stdout.write(''.join(l + '\n' for l in out.splitlines() if l.startswith(('FAIL', 'tram wires:', 'CityTramWireChecks'))))
-    check(r.returncode == 0 and 'failed=0' in out, 'CityTramWires: the loose spans of a v39 town found, none in a town planned now')
+    check(r.returncode == 0 and 'failed=0' in out, 'tram layout and legacy positions')
     for name, (_, _, what) in RULE_MUTANTS.items():
         m = java(name)
         check(m.returncode != 0 and what in m.stdout, 'rule mutant caught: ' + name)
@@ -72,16 +58,19 @@ def game_ok(fix, cities, build):
         return 'the repair does not run from the city tick'
     if 'CampaignCityWireFix.clear();' not in build:
         return 'the repair is not cleared with the cities'
-    if 'finding = plan.thenApplyAsync(CityTramWires::loose, CampaignCityBuild.pool());' not in fix or 'CampaignCityBuild.replan(cd, k)' not in fix:
-        return 'the loose spans are not found from the town\'s plan made again off the server thread'
+    if 'finding = plan.thenApply(p -> p.legacyTramLinks);' not in fix or 'CampaignCityBuild.replan(cd, k)' not in fix:
+        return 'legacy positions are not found from the town\'s plan made again off the server thread'
     if 'CompletableFuture.supplyAsync(() -> { CampaignRoadJournal f = new CampaignRoadJournal(file); f.load(l); return f; }, CampaignCityBuild.pool())' not in fix:
         return 'a town\'s journal is not read off the server thread'
     if 'begin(pending, CampaignCityBuild.adopt(slot, got));' not in fix:
         return 'the journal read is not adopted as the town\'s own (the change would not be saved)'
-    if 'if (l.getBlockState(p) != mine) continue;' not in fix or '!(mine.getBlock() instanceof ChainBlock)' not in fix:
+    if 'if (current != mine) continue;' not in fix or '!mine.is(Blocks.CHAIN)' not in fix:
         return 'a block someone changed, or one that is no chain, could be taken down'
-    if 'if (l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) { waiting++; continue; }' not in fix:
+    if 'if (l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) { waiting.add(w); continue; }' not in fix:
         return 'a link in an unloaded chunk is written'
+    if not all(g in fix for g in ('j.placed.containsKey(k)', 'BlockStateProperties.WATERLOGGED',
+                                  'BlockStateProperties.AXIS', 'w.alongX()', 'if (!current.isAir())')):
+        return 'journal ownership, dry chain, direction or destroyed-link guard missing'
     if 'j.placed.put(k, Block.getId(AIR));' not in fix or 'j.dirty = true;' not in fix:
         return 'the change is not recorded in the journal (undo and the repair would put the wire back)'
     if 'cd.state[k] != CampaignCityData.BUILT' not in fix:
@@ -90,12 +79,15 @@ def game_ok(fix, cities, build):
 
 
 GAME_MUTANTS = {
-    'not-run': ('cities', '        if (enabled(d) && l.getGameTime() % 4 == 2) CampaignCityWireFix.tick(l, cd, l.getGameTime());   // CITY-34: tram span wires hanging on nothing', ''),
-    'main-thread-find': ('fix', 'finding = plan.thenApplyAsync(CityTramWires::loose, CampaignCityBuild.pool());', 'finding = CompletableFuture.completedFuture(CityTramWires.loose(plan.join()));'),
+    'wrong-axis': ('fix', 'w.alongX()', 'true'),
+    'no-owner': ('fix', 'j.placed.containsKey(k)', 'true'),
+    'waterlogged': ('fix', 'mine.getValue(BlockStateProperties.WATERLOGGED)', 'false'),
+    'not-run': ('cities', '        if (enabled(d) && l.getGameTime() % 4 == 2) CampaignCityWireFix.tick(l, cd, l.getGameTime());   // Retire legacy overhead tram chains', ''),
+    'main-thread-find': ('fix', 'finding = plan.thenApply(p -> p.legacyTramLinks);', 'finding = CompletableFuture.completedFuture(plan.join().legacyTramLinks);'),
     'main-thread-read': ('fix', 'CompletableFuture.supplyAsync(() -> { CampaignRoadJournal f = new CampaignRoadJournal(file); f.load(l); return f; }, CampaignCityBuild.pool())', 'CompletableFuture.completedFuture(CampaignCityBuild.journal(l, slot))'),
     'not-adopted': ('fix', 'begin(pending, CampaignCityBuild.adopt(slot, got));', 'begin(pending, got);'),
-    'someone-s': ('fix', 'if (l.getBlockState(p) != mine) continue;', ''),
-    'unloaded-written': ('fix', 'if (l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) { waiting++; continue; }', ''),
+    'someone-s': ('fix', 'if (current != mine) continue;', ''),
+    'unloaded-written': ('fix', 'if (l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) { waiting.add(w); continue; }', ''),
     'journal-stale': ('fix', 'j.placed.put(k, Block.getId(AIR));', ''),
     'building-too': ('fix', 'if (cd.state[k] != CampaignCityData.BUILT || CampaignCityBuild.undoing(k) || CLEAN[k]) continue;', 'if (CampaignCityBuild.undoing(k) || CLEAN[k]) continue;'),
     'not-cleared': ('build', 'CampaignCityWireFix.clear();', ''),

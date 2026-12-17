@@ -1,13 +1,6 @@
 import com.yourname.radaraddon.campaign.city.*;
 
-import java.util.List;
-
-/**
- * CITY-34 (user 11-12, the capital's square on the map: "电车的铁轨上放的电线莫名其妙在地标上悬空"): CityTramWires, the rule the game
- * takes down a built town's loose tram span wires by. The capital planned as v39 (as the towns standing were built) has span wires
- * hanging on nothing - over its round square - and the rule finds them, every one of them a chain 8 over the street with no two
- * masts beside it, none of them a contact wire; planned as now (v40) it has none. The plain town too, both ways.
- */
+/** Replay the tram layouts on both sides of v40, including the capital's round square. */
 public class CityTramWireChecks {
     static int checks, failed;
 
@@ -20,7 +13,7 @@ public class CityTramWireChecks {
 
     public static void main(String[] a) throws Exception {
         CityTemplates.all();
-        for (String name : new String[]{"capital", "plain"}) {
+        for (String name : new String[]{"plain", "riverside", "capital"}) {
             CityChecks.Scene s = null;
             for (CityChecks.Scene x : CityChecks.scenes()) if (x.name.equals(name)) s = x;
             for (int version : new int[]{39, CityPlanner.VERSION}) {
@@ -30,41 +23,30 @@ public class CityTramWireChecks {
                 p.province = CityChecks.PROVINCE.getOrDefault(name, -1);
                 CityPlanner.forVersion(p, version);
                 CityPlan plan = CityPlanner.plan(s, p, s.cx, s.cz, s.entry, CityChecks.seedOf(name));
-                List<int[]> loose = CityTramWires.loose(plan);
-                int over = 0, contact = 0;
-                for (int[] w : loose) {
-                    Integer lev = plan.street.get(CityPlan.cell(w[0], w[2]));
-                    if (lev == null || w[1] != lev + 8) contact++;
-                    Integer kind = plan.streetKind.get(CityPlan.cell(w[0], w[2]));
-                    if (kind != null && kind == 2) over++;
+                String label = name + " v" + version;
+                int rails = 0, spans = 0, x = 0, z = 0;
+                for (CityTramLink w : plan.legacyTramLinks) {
+                    Integer lev = plan.street.get(CityPlan.cell(w.x(), w.z()));
+                    if (lev == null) continue;
+                    String track = plan.get(w.x(), lev + 1, w.z());
+                    if (w.y() == lev + 7 && track != null && track.startsWith("minecraft:rail[")) rails++;
+                    if (w.y() == lev + 8) spans++;
+                    if (w.alongX()) x++; else z++;
                 }
-                // the spans not held by two masts as CityEdgeChecks counts them (its own walk): every one of them found, whole
-                int[] spans = CityEdgeChecks.spans(plan);
-                java.util.Set<Long> found = new java.util.HashSet<>();
-                for (int[] w : loose) found.add(CityEdgeChecks.key3(w[0], w[1], w[2]));
-                int groups = 0;
-                java.util.Set<Long> seen = new java.util.HashSet<>();
-                for (int[] w : loose) {
-                    if (!seen.add(CityEdgeChecks.key3(w[0], w[1], w[2]))) continue;
-                    groups++;
-                    java.util.ArrayDeque<int[]> q = new java.util.ArrayDeque<>();
-                    q.add(w);
-                    while (!q.isEmpty()) {
-                        int[] c = q.poll();
-                        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
-                            long k = CityEdgeChecks.key3(c[0] + dx, c[1], c[2] + dz);
-                            if (found.contains(k) && seen.add(k)) q.add(new int[]{c[0] + dx, c[1], c[2] + dz});
-                        }
-                    }
-                }
-                System.out.println("tram wires: " + name + " v" + version + ": " + loose.size() + " loose links in " + groups + " spans (" + spans[1] + " of " + spans[0] + " spans unheld by the gate's count), " + over + " over a square or plaza");
-                check(groups == spans[1], name + " v" + version + ": every span the gate finds unheld is found loose, whole (" + groups + " of " + spans[1] + ")");
-                check(contact == 0, name + " v" + version + ": only span wires (8 over the street) are found loose, never a contact wire (" + contact + ")");
-                if (version >= 40) check(loose.isEmpty(), name + " v" + version + ": no span wire hangs on nothing (" + loose.size() + " links)");
-                else if (name.equals("capital")) check(over > 0, name + " v" + version + ": the span wires over the round square, as built, are found (" + over + " links)");
+                check(rails > 0 && spans > 0 && x > 0 && z > 0, label + " missing legacy wire coverage");
+                int[] totals = new int[4];
+                plan.forEach((bx, by, bz, id) -> {
+                    if (id.equals("minecraft:chain[axis=x]") || id.equals("minecraft:chain[axis=z]")) totals[0]++;
+                    if (id.startsWith("minecraft:rail[")) totals[1]++;
+                    if (id.startsWith("minecraft:lantern[")) totals[2]++;
+                    if (id.startsWith("minecraft:chain[axis=y")) totals[3]++;
+                });
+                check(totals[0] == 0, label + " overhead chain remains");
+                check(totals[1] > 0 && totals[2] > 0 && totals[3] > 0, label + " lost track, lighting or vertical chains");
+                System.out.println("tram wires: " + label + " contact=" + rails + " span=" + spans + " remaining=" + totals[0]);
+                if (failed != 0) throw new AssertionError(label);
             }
         }
         System.out.println("CityTramWireChecks checks=" + checks + " failed=" + failed);
-        if (failed > 0) System.exit(1);
     }
 }

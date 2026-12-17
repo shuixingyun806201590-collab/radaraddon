@@ -654,13 +654,14 @@ public final class CityPlanner {
         plan.log.add("girders turned " + girders());          // CITY-26 (user 11-05, in the game): the cranes' arms and beams lie as beams
         if (freightLine != null) plan.log.add("freight line touched up " + freightTouchUp());   // CITY-28: last, over what every pass left
         plan.log.add("junction cells ramped " + ramped);
-        // CITY-46 (v51): a span wire a later pass left on one mast (a street or a junction paved over a mast's foot cleared its column:
-        // mc-river's diagonal street, every v51 plan of it) is taken down
+        // The last write to each coordinate defines construction order. Replay the old
+        // loose-span pass first, then clear the remaining links in place before publishing.
         if (p.version >= 51 && !spansAsBefore()) {
             List<int[]> loose = CityTramWires.loose(plan);
             for (int[] l : loose) plan.set(l[0], l[1], l[2], CityPlan.AIR);
             if (!loose.isEmpty()) plan.log.add("loose span links taken down " + loose.size());
         }
+        plan.retireTramLinks();
         plan.log.add("streets " + plan.streets.size() + ", houses " + plan.houses.size() + ", blocks " + plan.size());
     }
 
@@ -4054,11 +4055,7 @@ public final class CityPlanner {
         }
     }
 
-    /**
-     * Tram line on the main street (RET, 600 V overhead): a double track sunk in the carriageway two blocks either side of the
-     * middle where the street runs straight, catenary masts on the pavements every 12 blocks with a span wire across at 8 above
-     * the street and a contact wire over each track at 7 (above the 5 kept clear for tanks).
-     */
+    /** Double track with the original pavement lights. Record the old overhead runs for migration only. */
     private int tram(CityPlan.Street st, int hw) {
         hw = half(st, hw);                                       // CITY-32
         int rails = 0;
@@ -4074,13 +4071,13 @@ public final class CityPlanner {
                 if (now != null && !CityPlan.AIR.equals(now)) continue;
                 plan.set(x, lev + 1, z, "minecraft:rail[shape=" + (alongX ? "east_west" : "north_south") + "]");
                 for (int y = lev + 2; y <= lev + 7; y++) if (plan.get(x, y, z) == null) plan.set(x, y, z, CityPlan.AIR);
-                plan.set(x, lev + 7, z, "minecraft:chain[axis=" + (alongX ? "x" : "z") + "]");
+                plan.formerTramLink(x, lev + 7, z, alongX);
                 rails++;
             }
             if (i % 12 != 6) continue;
             int lev0 = st.level[i];
             if (poleAtDoor(st, i, hw + p.pavement, lev0)) continue;   // CITY-15: no pole right before a door
-            if (!spanHeld(st, i, hw + p.pavement, lev0)) continue;    // CITY-34: no span wire without its two masts
+            if (!spanHeld(st, i, hw + p.pavement, lev0)) continue;    // Keep original paired lamp positions.
             for (int l = -(hw + p.pavement); l <= hw + p.pavement; l++) {
                 int x = (int) Math.round(st.x[i] - st.dz[i] * l), z = (int) Math.round(st.z[i] + st.dx[i] * l);
                 if (Math.abs(l) == hw + p.pavement) {
@@ -4090,7 +4087,7 @@ public final class CityPlanner {
                     for (int y = lev0 + 1; y <= lev0 + 8; y++) plan.set(x, y, z, "minecraft:polished_blackstone_wall");
                     plan.set(x, lev0 + 9, z, "minecraft:lantern[hanging=false]");
                 } else if (plan.street.containsKey(CityPlan.cell(x, z))) {
-                    plan.set(x, lev0 + 8, z, "minecraft:chain[axis=" + (alongX ? "z" : "x") + "]");
+                    plan.formerTramLink(x, lev0 + 8, z, !alongX);
                 }
             }
         }
@@ -6511,17 +6508,17 @@ public final class CityPlanner {
                     plan.set(x, lev + 1, z, "minecraft:rail[shape=" + shape + "]");
                     for (int y = lev + 2; y <= lev + 7; y++) if (plan.get(x, y, z) == null) plan.set(x, y, z, CityPlan.AIR);
                     int si = r.get(k)[2];
-                    plan.set(x, lev + 7, z, "minecraft:chain[axis=" + (Math.abs(st.dx[si]) >= Math.abs(st.dz[si]) ? "x" : "z") + "]");
+                    plan.formerTramLink(x, lev + 7, z, Math.abs(st.dx[si]) >= Math.abs(st.dz[si]));
                     rails++;
                 }
             }
         }
         int w = hw + p.pavement;
-        for (int i = 6; i < st.n() - 2; i += 12) {            // catenary masts on the pavements, a span wire across
+        for (int i = 6; i < st.n() - 2; i += 12) {            // paired lamps on the pavements
             int lev0 = st.level[i];
-            String across = Math.abs(st.dz[i]) >= Math.abs(st.dx[i]) ? "x" : "z";
+            boolean acrossX = Math.abs(st.dz[i]) >= Math.abs(st.dx[i]);
             if (poleAtDoor(st, i, w, lev0)) continue;                 // CITY-15: no pole right before a door
-            if (!spanHeld(st, i, w, lev0)) continue;                  // CITY-34: no span wire without its two masts
+            if (!spanHeld(st, i, w, lev0)) continue;                  // Keep original paired lamp positions.
             for (int l = -w; l <= w; l++) {
                 int x = (int) Math.round(st.x[i] - st.dz[i] * l), z = (int) Math.round(st.z[i] + st.dx[i] * l);
                 long c = CityPlan.cell(x, z);
@@ -6530,7 +6527,7 @@ public final class CityPlanner {
                     if (plan.get(x, lev0 + 1, z) != null && !CityPlan.AIR.equals(plan.get(x, lev0 + 1, z))) continue;
                     for (int y = lev0 + 1; y <= lev0 + 8; y++) plan.set(x, y, z, "minecraft:polished_blackstone_wall");
                     plan.set(x, lev0 + 9, z, "minecraft:lantern[hanging=false]");
-                } else if (plan.street.containsKey(c)) plan.set(x, lev0 + 8, z, "minecraft:chain[axis=" + across + "]");
+                } else if (plan.street.containsKey(c)) plan.formerTramLink(x, lev0 + 8, z, acrossX);
             }
         }
         return rails;
@@ -8476,13 +8473,7 @@ public final class CityPlanner {
 
     // ------------------------------------------------------------------ helpers
 
-    /**
-     * CITY-34 (user 11-12, the capital's square on the map: "电车的铁轨上放的电线莫名其妙在地标上悬空"): a tram's span wire at sample i
-     * goes up only where both its masts stand - each end a pavement cell clear over its level - and it spans the street alone (no
-     * square or plaza cell under it): where the main street crossed the round square the masts had no pavement and the wire hung
-     * over the square on nothing. Always for a town planned before v40 (as it was planned).
-     */
-    /** CITY-34/46: the span wires strung as before v40 (each sample's, a mast or none at either end; none taken down after). */
+    /** Preserve pre-v40 lamp locations and the old span footprint for journal matching. */
     private boolean spansAsBefore() { return p.version < 40 || p.mut(CityParams.MUT_LOOSE_SPAN); }
 
     private boolean spanHeld(CityPlan.Street st, int i, int w, int lev0) {

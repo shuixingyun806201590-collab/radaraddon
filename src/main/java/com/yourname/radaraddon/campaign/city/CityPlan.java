@@ -12,6 +12,24 @@ import java.util.Map;
  */
 public final class CityPlan {
     public static final String AIR = "minecraft:air";
+    /** Exact former tram placements, kept apart from decorative chains for built-town cleanup. */
+    public final List<CityTramLink> legacyTramLinks = new ArrayList<>();
+
+    void formerTramLink(int x, int y, int z, boolean alongX) {
+        CityTramLink link = new CityTramLink(x, y, z, alongX);
+        legacyTramLinks.add(link);
+        set(x, y, z, link.state());
+    }
+
+    void retireTramLinks() {
+        // Another pass may have overwritten a wire with a lamp or a building.
+        legacyTramLinks.removeIf(link -> {
+            if (!link.state().equals(get(link.x(), link.y(), link.z()))) return true;
+            blocks.replaceInPlace(pack(link.x(), link.y(), link.z()), index.get(AIR));
+            return false;
+        });
+    }
+
     public final int cx, cz, radius;
     public final List<String> palette = new ArrayList<>();
     private final Map<String, Integer> index = new HashMap<>();
