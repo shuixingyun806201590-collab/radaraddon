@@ -161,6 +161,8 @@ public class Probe {
   // a shore inside a cell (a sub-cell's middle across the sea, the nine points on one side, near it): split
   java.util.function.IntBinaryOperator lake=(x,z)-> (x==2&&z==2)? 62 : 64;
   boolean inside=DhGroundSplit.splitByEdges(lake,0,0,8,1.0,63);
+  // One low corner, level quarter samples. The early shoreline test must catch it.
+  if(!DhGroundSplit.splitByEdges((x,z)->x==0&&z==0?62:63,0,0,8,1.0,63)) edgeRuleBad++;
   // the level: busy 90% -> 0 at once; calm 9 s still 0, the 10th 2; 70% -> 1
   int[] lv={2,0}; lv=DhGroundSplit.nextLevel(lv[0],lv[1],0.9,20); int down=lv[0]; for(int s2=0;s2<9;s2++) lv=DhGroundSplit.nextLevel(lv[0],lv[1],0.3,20); int at9=lv[0]; lv=DhGroundSplit.nextLevel(lv[0],lv[1],0.3,20); int at10=lv[0];
   int mid=DhGroundSplit.nextLevel(2,0,0.7,20)[0], tick=DhGroundSplit.nextLevel(2,0,0.3,50)[0];
@@ -459,6 +461,8 @@ public class Probe {
   double sc=Math.abs(DhGroundMeshMath.surface(ta,3*16,5*16,false)-DhGroundMeshMath.corner(ta,3,5)), sl=Math.abs(DhGroundMeshMath.surface(ta,3*16+8,0,false)-(DhGroundMeshMath.corner(ta,3,0)+DhGroundMeshMath.corner(ta,4,0))/2);
   // (Fable b 11-24: a tile's corner (0, 0) the mean of its 4 cells (edge rows straight across); inside, Catmull-Rom through 4 x 4, within their range)
   double cm=Math.abs(DhGroundMeshMath.corner(ta,0,0)-((fh.apply(-1,-1)+1)+(fh.apply(0,-1)+1)+(fh.apply(-1,0)+1)+(fh.apply(0,0)+1))/4.0); // (the sea bed under water: the water is its own flat face)
+  // Exercise the fallback explicitly. The smooth path can also yield this mean.
+  cm=Math.max(cm,Math.abs(DhGroundMeshMath.cornerMean(ta,0,0)-51.0));
   double[] crw={-1/16.0,9/16.0,9/16.0,-1/16.0}; double crs=0, crlo=1e9, crhi=-1e9;
   for(int a1=0;a1<4;a1++) for(int b1=0;b1<4;b1++){ double crv=fh.apply(1+a1,3+b1)+1; crs+=crw[a1]*crw[b1]*crv; crlo=Math.min(crlo,crv); crhi=Math.max(crhi,crv); }
   double ccr=Math.abs(DhGroundMeshMath.corner(ta,3,5)-Math.max(crlo,Math.min(crhi,crs)));
@@ -614,12 +618,12 @@ MUTATIONS = [
     ("a ledge over a little air taken off the ground", "top[air] - bottom[air] + 1 >= OVERHANG_AIR", "top[air] - bottom[air] + 1 >= 2", "DhGroundSurfaceRule", "TRUTH"),
     ("a corner's ring not laid", "						if (i < -1 || i > n + 1) continue;", "						if (i < 0 || i > n) continue;", "DhGroundTruthApply", "TRUTH"),
     ("a worse source over a better one", "			if (c.from() > cornerFrom[k]) return;", "", "DhGroundTruthApply", "TRUTH"),
-    ("rings never split", "				if (in(c) || split(c)) return true;", "				if (false) return true;", "DhGroundRings", "RINGS"),
+    ("rings never split", "if (split(key)) {", "if (false) {", "DhGroundRings", "RINGS"),
     ("rings by the true distance, not the larger axis (corners left bare)", "return Math.max(Math.abs(DhGroundTile.centre(t, DhGroundTile.keyX(key)) - x), Math.abs(DhGroundTile.centre(t, DhGroundTile.keyZ(key)) - z));", "return Math.hypot(DhGroundTile.centre(t, DhGroundTile.keyX(key)) - x, DhGroundTile.centre(t, DhGroundTile.keyZ(key)) - z);", "DhGroundRings", "RINGS"),
     ("noise not smoothed (steps at every lattice point)", "double fx = x - ix, fz = z - iz, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);", "double fx = x - ix, fz = z - iz, sx = 0, sz = 0;", "DhGroundMeshMath", "MESHMATH"),
     ("water under the ground", "return Math.max(t.height(i, j) + 1, t.sea);", "return t.height(i, j) + 1;", "DhGroundMeshMath", "MESHMATH"),
     ("no stone on cliffs", "if (Math.sqrt(gx * gx + gz * gz) > 1.0) return STONE;", "if (false) return STONE;", "DhGroundColours", "COLOURS"),
-    ("no sand on the shore", "if (water(hs[(a + da) * wide + b + db], t.sea)) return SAND;", "", "DhGroundColours", "COLOURS"),
+    ("no sand on the shore", "if (water == null ? water(hs[k], t.sea) : !Double.isNaN(water[k]) && h <= water[k] - FACE_OVER + BEACH) return SAND;", "", "DhGroundColours", "COLOURS"),
     ("no stand-ins asked first (nearest first only)", "			if (n >= most) break;\n			if (have.test(k) || hadAbove(k, have) || hadBelow(k, have, 0)) continue;", "			if (true) break;\n			if (have.test(k) || hadAbove(k, have) || hadBelow(k, have, 0)) continue;", "DhGroundCover", "COVERFAST"),
     # (no mutation for the tier filter in DhGroundAhead: the rings asked for end at the finest three tiers already)
     ("a sample its middle alone where biomes meet", "		int[] v = {middle, sub.at(si, sj, 0), sub.at(si, sj, 1), sub.at(si, sj, 2), sub.at(si, sj, 3)};", "		int[] v = {middle, middle, middle, middle, middle};", "DhGroundColours", "MAJBIOME"),
@@ -627,14 +631,14 @@ MUTATIONS = [
     ("a told camera far from the player trusted", "		if (Math.max(Math.abs(cx - px), Math.abs(cz - pz)) > reach) return null;", "", "DhGroundAhead", "AHEADTRUST"),
     ("a told camera not a number trusted", "		if (!Double.isFinite(cx) || !Double.isFinite(cz) || !Double.isFinite(vx) || !Double.isFinite(vz)) return null;", "", "DhGroundAhead", "AHEADTRUST"),
     ("prefetch where it is, not where it will be", "for (long k : DhGroundRings.tiers(x + vx * lead, z + vz * lead, radius))", "for (long k : DhGroundRings.tiers(x, z, radius))", "DhGroundAhead", "AHEADKEYS"),
-    ("the server's water by its own number, not the face's", "		if (water(h, t.sea)) return WATER;", "		if (h + 1 < t.sea) return WATER;", "DhGroundColours", "WATERFACE"),
+    ("the server's water by its own number, not the face's", "		if (water == null ? water(h, t.sea) : !Double.isNaN(water[a * wide + b])) return WATER;", "		if (h + 1 < t.sea) return WATER;", "DhGroundColours", "WATERFACE"),
     ("a leaving tile goes before its place is live in others", "		d.addAll(stay);", "", "DhGroundCover", "COVER"),
     # (no mutation for "a split tile does not stand in": a split tile had was drawn before, and the leaving rule keeps it the same)
     ("live not asked: data there is enough", "if (d.contains(p) && live.test(p)) return true;", "if (d.contains(p)) return true;", "DhGroundCover", "COVER"),
     ("the band the wrong way round", "return Math.max(0, Math.min(1, 1 - e / width));", "return Math.max(0, Math.min(1, e / width));", "DhGroundMeshMath", "SEAM"),
     ("a corner not the mean of its four cells", "double sum = 0;\n		int k = 0;\n		for (int di = -1; di <= 0; di++)", "double sum = 0;\n		int k = 0;\n		for (int di = -1; di <= -1; di++)", "DhGroundMeshMath", "SEAM"),
     ("corners inside not curved", "double[] wi = i == 0 || i == DhGroundTile.N ? LINE : CURVE", "double[] wi = LINE", "DhGroundMeshMath", "SEAM"),
-    ("a sample is its middle sub-sample, not the most of its 2 x 2", "if (2 * wet > all || 2 * wet == all && water(height(t, (si + 0.5) / SUB, (sj + 0.5) / SUB), t.sea)) best = WATER;", "if (wet > 0) best = WATER;", "DhGroundColours", "MAJORITY"),
+    ("a sample is its middle sub-sample, not the most of its 2 x 2", "if (2 * wet > all || 2 * wet == all && !Double.isNaN(DhGroundWater.surface(t, (si + 0.5) / SUB, (sj + 0.5) / SUB))) best = WATER;", "if (wet > 0) best = WATER;", "DhGroundColours", "MAJORITY"),
     ("texture blocks not aligned to tiles", "return Math.floorMod(tileCoord * SIDE, tex);", "return Math.floorMod(tileCoord * SIDE + 7, tex);", "DhGroundColours", "COLOURS"),
     ("a block with unlike corners is not asked through", "out[(si + 1) * SIDE + sj] = ask.at(si + 1, sj);", "out[(si + 1) * SIDE + sj] = c;", "DhGroundColours", "BIOMES"),
     ("a block filled though its corners differ", "if (c == corner[(a + 1) * l + b] && c == corner[a * l + b + 1] && c == corner[(a + 1) * l + b + 1]) {", "if (c == corner[(a + 1) * l + b] || c == corner[a * l + b + 1]) {", "DhGroundColours", "BIOMES"),
@@ -651,7 +655,7 @@ MUTATIONS = [
     ("fine: an edge's middle had by the cell north of it only", "		return split(i, j) || split(i, j - 1);", "		return split(i, j);", "DhGroundFine", "FINE"),
     ("fine: a far sample not escaped", "if (v != DhGroundTile.NONE && d > -128 && d < 128) out.writeByte(d);", "if (v != DhGroundTile.NONE) out.writeByte(d);", "DhGroundFine", "FINE"),
     ("fine: the edge rule's shore not looked at", "		if (lo < sea && hi >= sea) return true;", "", "DhGroundSplit", "FINE"),
-    ("fine: the edge rule's ring one cell off", "splitByEdges(h, tx * n + i, tz * n + j, cell, te, sea);", "splitByEdges(h, tx * n + i, tz * n + j + (j < 0 ? 1 : 0), cell, te, sea);", "DhGroundSplit", "FINE"),
+    ("fine: the edge rule's ring one cell off", "int gx = tx * n + i, gz = tz * n + j;", "int gx = tx * n + i, gz = tz * n + j + (j < 0 ? 1 : 0);", "DhGroundSplit", "FINE"),
     ("fine: the shore inside a cell not asked", "		if (lo > sea + SHORE_NEAR || hi < sea - SHORE_NEAR) return false;", "		if (true) return false;", "DhGroundSplit", "FINE"),
     ("fine: a cached answer of another cell", "			long k = (long) gx << 32 | (gz & 0xFFFFFFFFL);", "			long k = (long) gx << 32;", "DhGroundSplit", "FINE"),
     ("fine: the level up at once", "return ++calm >= CALM ? new int[] {want, 0} : new int[] {level, calm};", "return new int[] {want, 0};", "DhGroundSplit", "FINE"),
@@ -813,10 +817,14 @@ if out is not None:
         check(v.get(k), text)
     if all(v.values()):
         for what, old, new, name, line in MUTATIONS:
-            if sources[name].count(old) != 1:
+            # biomes() and the cached path share this loop. This probe exercises biomes().
+            scope = sources[name]
+            if line == "BIOMES" and name == "DhGroundColours":
+                scope = scope[scope.index("public static int[] biomes(BiomeAt ask, SubBiomeAt sub)"):scope.index("if (sub != null) for (int da")]
+            if scope.count(old) != 1 or sources[name].count(scope) != 1:
                 check(False, f"mutation '{what}': its place in the source was not found exactly once")
                 continue
-            m = run({**sources, name: sources[name].replace(old, new)})
+            m = run({**sources, name: sources[name].replace(scope, scope.replace(old, new))})
             bad = m is None or m.startswith("COMPILE") or "\nRUN " in m or not verdicts(m).get(line)
             check(bad, f"mutation '{what}' goes unnoticed by {line}")
 
