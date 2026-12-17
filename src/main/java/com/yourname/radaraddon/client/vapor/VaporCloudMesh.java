@@ -72,6 +72,7 @@ public final class VaporCloudMesh {
 		if (cells < 4) return 0;
 		int cols = cells, rows = cells;
 		double dx = width / cols, dy = height / rows, ds = depth / planes;
+		double blend = state.blend(shownTick);
 		double seconds = VaporCloudMaterial.phase(shownTick), shadowStep = Math.max(.3, f.scale * .12);
 		int stride = cols + 1, triangles = 0;
 		for (int layer = 0; layer < planes; layer++) {
@@ -84,15 +85,15 @@ public final class VaporCloudMesh {
 				// Integrate within each slab with two Gauss points. A thin leading edge no longer appears/disappears when a
 				// single plane centre crosses it; unlike frame-random jitter this is deterministic while paused.
 				double offset = ds * .28867513459481287;
-				float rho = .5f * (density(state, ax - ab[0] * offset, ay - ab[1] * offset, az - ab[2] * offset, shownTick, seconds)
-						+ density(state, ax + ab[0] * offset, ay + ab[1] * offset, az + ab[2] * offset, shownTick, seconds));
+				float rho = .5f * (density(state, ax - ab[0] * offset, ay - ab[1] * offset, az - ab[2] * offset, blend, seconds)
+						+ density(state, ax + ab[0] * offset, ay + ab[1] * offset, az + ab[2] * offset, blend, seconds));
 				int index = j * stride + i;
 				if (!(rho > 0)) { ALPHA[index] = 0; SHADE[index] = light; continue; }
 				// Correct the optical path for perspective rays through each view-aligned slab.
 				double path = ds * Math.min(8, Math.sqrt(px * px + py * py + d * d) / -d);
 				ALPHA[index] = (float) -Math.expm1(-2.4 * opacity * rho * path);
-				double shadow = .6 * state.sample(ax + sun[0] * shadowStep, ay + sun[1] * shadowStep, az + sun[2] * shadowStep, shownTick)
-						+ .4 * state.sample(ax + sun[0] * shadowStep * 2, ay + sun[1] * shadowStep * 2, az + sun[2] * shadowStep * 2, shownTick);
+				double shadow = .6 * state.sampleBlended(ax + sun[0] * shadowStep, ay + sun[1] * shadowStep, az + sun[2] * shadowStep, blend)
+						+ .4 * state.sampleBlended(ax + sun[0] * shadowStep * 2, ay + sun[1] * shadowStep * 2, az + sun[2] * shadowStep * 2, blend);
 				SHADE[index] = (float) (light * (.78 + .22 * Math.exp(-1.8 * shadow)));
 			}
 			for (int j = 0; j < rows; j++) for (int i = 0; i < cols; i++) {
@@ -113,8 +114,8 @@ public final class VaporCloudMesh {
 		return triangles;
 	}
 
-	private static float density(VaporCloudState state, double x, double y, double z, double tick, double seconds) {
-		return VaporCloudMaterial.density(state.sample(x, y, z, tick), x, y, z, state.field().scale, seconds);
+	private static float density(VaporCloudState state, double x, double y, double z, double blend, double seconds) {
+		return VaporCloudMaterial.density(state.sampleBlended(x, y, z, blend), x, y, z, state.field().scale, seconds);
 	}
 
 	private static int channel(double x) { return (int) Math.round(Math.max(0, Math.min(1, x)) * 255); }

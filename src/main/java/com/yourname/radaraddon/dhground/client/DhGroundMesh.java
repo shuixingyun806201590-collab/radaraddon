@@ -337,11 +337,35 @@ public final class DhGroundMesh {
 	private static double ringX, ringZ;
 	private static int ringFrom, ringTop, ringCells;
 	private static long ringReuseHits;
+	// HAVE only accepts tiles in wanted/split. Between ring changes only retiring drawn
+	// coverage can make a retained entry ineligible. Never suppress late-result checks.
+	private static boolean prunePending = true;
 	private static boolean sameRingMembers(long[] keys) {
 		// The ring traversal emits each leaf once. Its distance sort can change while all leaves stay put.
 		if (keys.length != wanted.size()) return false;
 		for (long key : keys) if (!wanted.contains(key)) return false;
 		return true;
+	}
+
+	private static void pruneTiles(LongOpenHashSet now, LongOpenHashSet above) {
+		// (kept: what is wanted, and the tiles above it, which stand in until their place is there in finer tiles)
+		for (Iterator<Map.Entry<Long, DhGroundTile>> it = HAVE.entrySet().iterator(); it.hasNext(); ) {
+			Map.Entry<Long, DhGroundTile> e = it.next();
+			long key = e.getKey();
+			if (now.contains(key) || above.contains(key) || drawn.contains(e.getKey())) continue;
+			pruned++;
+			REQUEST_HAVE.remove(key);
+			CAME.remove(e.getKey());
+			FIRST_LIVE.remove(e.getKey());
+			// (Fable 11-24, "same input, same picture": a tile still in its tier's buffer on the GPU keeps its colour block until
+			// that buffer is replaced; given back at once, the block went to another tile and the old buffer drew this place in
+			// that tile's colours till the swap, a near tile showing one of two looks by when the picture was taken)
+			Set<Long> inLive = LIVE_KEYS[DhGroundTile.keyTier(key)];
+			if (inLive != null && inLive.contains(e.getKey())) RELEASE_LATER.add(e.getKey());
+			else DhGroundMeshColours.release(e.getKey());
+			DIRTY[DhGroundTile.keyTier(key)] = true;
+			it.remove();
+		}
 	}
 
 	private static void rings(Vec3 cam) {
@@ -373,22 +397,10 @@ public final class DhGroundMesh {
 		}
 		ringKeys = RING_REUSE ? keys : null;
 		ringX = cam.x; ringZ = cam.z; ringFrom = from; ringTop = top; ringCells = cells;
-		// (kept: what is wanted, and the tiles above it, which stand in until their place is there in finer tiles)
-		for (Iterator<Map.Entry<Long, DhGroundTile>> it = HAVE.entrySet().iterator(); it.hasNext(); ) {
-			Map.Entry<Long, DhGroundTile> e = it.next();
-			if (now.contains(e.getKey()) || above.contains(e.getKey()) || drawn.contains(e.getKey())) continue;
-			pruned++;
-			REQUEST_HAVE.remove(e.getKey().longValue());
-			CAME.remove(e.getKey());
-			FIRST_LIVE.remove(e.getKey());
-			// (Fable 11-24, "same input, same picture": a tile still in its tier's buffer on the GPU keeps its colour block until
-			// that buffer is replaced; given back at once, the block went to another tile and the old buffer drew this place in
-			// that tile's colours till the swap, a near tile showing one of two looks by when the picture was taken)
-			Set<Long> inLive = LIVE_KEYS[DhGroundTile.keyTier(e.getKey())];
-			if (inLive != null && inLive.contains(e.getKey())) RELEASE_LATER.add(e.getKey());
-			else DhGroundMeshColours.release(e.getKey());
-			DIRTY[DhGroundTile.keyTier(e.getKey())] = true;
-			it.remove();
+		if (!sameKeys || prunePending) {
+			prunePending = true;
+			pruneTiles(now, above);
+			prunePending = false;
 		}
 		// (asks for stand-ins above the wanted tiles stand too)
 		final Set<Long> keepWanted = now, keepAbove = above;
@@ -1464,6 +1476,7 @@ public final class DhGroundMesh {
 					for (int tier = 0; tier < DhGroundTile.TIERS; tier++) {
 						if ((changedTiers & (1 << tier)) != 0) changed(tier);
 					}
+					if (changedTiers != 0) prunePending = true;
 					drawn = d;
 					coverWorkNanos += (Long) done[2];
 					coverWorkMost = Math.max(coverWorkMost, (Long) done[2]);
@@ -2393,7 +2406,7 @@ public final class DhGroundMesh {
 		ASKED.clear();
 		wanted = new LongOpenHashSet();
 		split = new LongOpenHashSet();
-		ringKeys = null; ringReuseHits = 0;
+		ringKeys = null; ringReuseHits = 0; prunePending = true;
 		colourDemand=new DhGroundColourDemand(Set.of(),Set.of()); cancelledColours=0;
 		drawn = new HashSet<>();
 		EVER_ASKED.clear();

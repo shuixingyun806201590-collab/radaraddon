@@ -19,6 +19,9 @@ final class DhGroundDhCoverageAtlas {
     private int[] pixels = new int[8];
     private int width = 1, height = 2, levels;
     private long externalFingerprint;
+    // Render-thread scheduling revisits adjacent columns for multiple object groups.
+    // Each entry stores both signed 28-bit chunk coordinates, a valid bit and all four owner bits.
+    private final long[] recent = new long[64 * 64];
 
     /** Return true only when texels changed. Inputs are (min block X, min block Z, width). */
     boolean update(int[] rectangles, int count, int maxTextureSize) {
@@ -75,6 +78,7 @@ final class DhGroundDhCoverageAtlas {
         }
         // A failed resize below may already have changed the layout arrays.
         previousCount=-1;
+        Arrays.fill(recent, 0L);
         Arrays.fill(used, false);
         Arrays.fill(minimumX, Integer.MAX_VALUE); Arrays.fill(minimumZ, Integer.MAX_VALUE);
         Arrays.fill(maximumX, Integer.MIN_VALUE); Arrays.fill(maximumZ, Integer.MIN_VALUE);
@@ -131,7 +135,7 @@ final class DhGroundDhCoverageAtlas {
         inputCount=count;
     }
 
-    void invalidate() { inputCount=previousCount=-1; }
+    void invalidate() { inputCount=previousCount=-1; Arrays.fill(recent, 0L); }
     int width() { return width; }
     int height() { return height; }
     int levels() { return levels; }
@@ -141,6 +145,18 @@ final class DhGroundDhCoverageAtlas {
 
     /** Exact integer lookup for scheduling only; fragment ownership remains the shader's decision. */
     int owners(int chunkX, int chunkZ) {
+        if (levels < 2 || previousCount < 0 || chunkX != (chunkX << 4 >> 4) || chunkZ != (chunkZ << 4 >> 4))
+            return lookup(chunkX, chunkZ);
+        int slot = (chunkX & 63) | ((chunkZ & 63) << 6);
+        long tag = (1L << 60) | ((chunkX & CELL_MASK) << 32) | ((chunkZ & CELL_MASK) << 4);
+        long saved = recent[slot];
+        if ((saved & ~15L) == tag) return (int) saved & 15;
+        int mask = lookup(chunkX, chunkZ);
+        recent[slot] = tag | mask;
+        return mask;
+    }
+
+    private int lookup(int chunkX, int chunkZ) {
         int owners = 0;
         for (int level = 0; level < levels; level++) {
             int h = level * 4, size = (width + level) * 4;

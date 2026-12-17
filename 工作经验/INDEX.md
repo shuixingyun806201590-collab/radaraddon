@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [远景驻留清理与覆盖坐标复用](lessons/2026-12-17-flight-sweep.md)
 - [飞行尾帧与世界元数据压缩](lessons/2026-12-17-flight-tail.md)
 - [蓝图首次写入与长帧判读](lessons/2026-12-17-flight-smooth.md)
 - [DH 移窗越界与飞行采样](lessons/2026-12-17-flight-stalls.md)

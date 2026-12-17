@@ -1,4 +1,5 @@
 # 交接
+- 海猴 guard-50 [飞行查表与凝结云](docs/ai/tasks/2026-12-17-flight-sweep.md) perf-flight-sweep-20261217，DhGroundMesh、DhGroundDhCoverageAtlas、VaporCloudField/State/Mesh。
 - 海猴 guard-50 [飞行尾帧](docs/ai/tasks/2026-12-17-flight-tail.md) perf-flight-tail-20261217，Xaero、近景覆盖、电台模型绘制、采样导出、世界元数据压缩。
 - 海猴 guard-50 [结构与低空长帧](docs/ai/tasks/2026-12-17-flight-smooth.md) 9a9023dbc54d 后 07:54 崩溃跟进，fix-flight-placement-20261217 负责 VMod 放置和 Copycats 预览。
 - guard-50 / Codex [飞行长帧](docs/ai/tasks/2026-12-17-flight-stalls.md) perf-flight-stalls-20261217，负责可选生物群系、载客流体、上传、网格、城市后台与 DH 迭代，海猴合线保留 ee22ab91642b。
