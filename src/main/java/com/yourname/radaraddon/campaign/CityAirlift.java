@@ -30,7 +30,7 @@ final class CityAirlift {
 
     static void request(ServerLevel l,CampaignSavedData d,int town,int sector,SiegeZone zone,int room){
         int size=SquadTemplate.INFANTRY.roster(0).length;
-        if(!AirCorps.canLift(d.config.get("airdrop_enabled")>0,current!=null || SiegeInfantry.pendingGarrison(town),
+        if(!AirCorps.canLift(d.config.get("airdrop_enabled")>0,current!=null || SiegeInfantry.pendingGarrison(town,SquadTemplate.INFANTRY.order),
                 room,size,d.clock-lastLaunch))return;
         // City missions use reserved high keys, distinct from normal stronghold ids and paid sorties.
         int site=Integer.MAX_VALUE-town;
@@ -69,7 +69,7 @@ final class CityAirlift {
                 continue;
             }
             if(!t.cityLanded() || t.isPassenger() || !t.onGround())continue;
-            if(SiegeInfantry.alive(town)>=CampaignCitySiege.infantryLimit(town))t.discard();
+            if(CampaignCitySiege.room(l,town,CityCorps.AIR_ASSAULT)<=0)t.discard();
             else f.squad=SiegeInfantry.landCityMember(l,f.order,f.squad,i,t);
             if(t.isRemoved())f.pending.remove(id);
         }

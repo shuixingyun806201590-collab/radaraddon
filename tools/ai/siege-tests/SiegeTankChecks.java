@@ -7,6 +7,7 @@ import com.yourname.radaraddon.campaign.siege.SiegeDirector;
 import com.yourname.radaraddon.campaign.siege.SiegeSectors;
 import com.yourname.radaraddon.campaign.siege.SiegeSpotCheck;
 import com.yourname.radaraddon.campaign.siege.SiegeSpotPatch;
+import com.yourname.radaraddon.campaign.siege.SiegeRoadPad;
 import com.yourname.radaraddon.campaign.siege.SiegeSpotSearch;
 import com.yourname.radaraddon.campaign.siege.SiegeSightings;
 import com.yourname.radaraddon.campaign.siege.SiegeTankGoal;
@@ -55,6 +56,7 @@ public final class SiegeTankChecks {
     }
 
     public static void main(String[] args) {
+        streetPads();
         groups();
         board();
         spots();
@@ -68,6 +70,27 @@ public final class SiegeTankChecks {
     }
 
     // ---------------- identity: defenders vs node tanks ----------------
+    static final SiegeRoadPad[] pads={new SiegeRoadPad(15,7,5,9,3),new SiegeRoadPad(15,5,4,5,2),new SiegeRoadPad(12,7,3,7,3)};
+    static void streetPads(){
+        for(SiegeRoadPad pad:pads){
+            SiegeSpotPatch p=SiegeSpotPatch.around(0,0,0,pad.reach());
+            for(int x=-pad.rx;x<=pad.rx;x++)for(int z=-pad.rz;z<=pad.rz;z++)p.set(x,z,70,true,80);
+            check(pad.floor(p,0,0,70)==70,"street: flat road");
+            check(pad.floor(p,0,0,null)==Integer.MIN_VALUE,"street: no planned road");
+            check(pad.floor(p,0,0,62)==Integer.MIN_VALUE,"street: solid roof");
+            p.set(pad.rx,pad.rz,70,true,72);
+            check(pad.floor(p,0,0,70)==Integer.MIN_VALUE,"street: wall at outer corner");
+            p.set(pad.rx,pad.rz,70,false,80);
+            check(pad.floor(p,0,0,70)==Integer.MIN_VALUE,"street: hollow floor or water");
+            p.set(pad.rx,pad.rz,71,true,80);
+            check(pad.floor(p,0,0,70)==Integer.MIN_VALUE,"street: single raised block");
+            p.set(pad.rx,pad.rz,68,true,80);
+            check(pad.floor(p,0,0,70)==Integer.MIN_VALUE,"street: two-block drop");
+            p.set(pad.rx,pad.rz,69,true,80);
+            check(pad.floor(p,0,0,70)==70,"street: one low curb");
+        }
+    }
+
     static void groups() {
         for (int z = 0; z < 4; z++) {
             int g = SiegeTankPlan.group(z);
@@ -454,7 +477,7 @@ public final class SiegeTankChecks {
                     if (clear(b) || b.contains("water")) solid = false;
                 }
                 int ceil = top;
-                for (int y = top + 1; y <= top + SiegeSpotCheck.DROP + HEIGHT; y++) {
+                for (int y = top + 1; y <= top + SiegeSpotCheck.DROP + Math.max(HEIGHT,7); y++) {
                     if (!clear(world(plan, s, x, y, z))) break;
                     ceil = y;
                 }
@@ -489,13 +512,21 @@ public final class SiegeTankChecks {
             CityPlan plan = plans.get(ti);
             CityChecks.Scene s = scenes.get(ti);
             List<int[]> placed = new ArrayList<>();
+            int[] validPads=new int[pads.length];
             int fit = 0, old = 0;
             boolean square = false;
             for (int i = 0; i < sec.zones.size(); i++) {
                 SiegeZone z = sec.zones.get(i);
                 seeds++;
-                SiegeSpotPatch p = SiegeSpotPatch.around(z.x, z.z, SiegeSpotSearch.REACH, HALF);
+                SiegeSpotPatch p = SiegeSpotPatch.around(z.x, z.z, SiegeSpotSearch.REACH, Math.max(HALF,10));
                 fill(p, plan, s);
+                for(int k=0;k<SiegeSpotSearch.count();k++){
+                    int x=z.x+SiegeSpotSearch.dx(k),zz=z.z+SiegeSpotSearch.dz(k);
+                    Integer street=plan.streetLevel(x,zz);
+                    if(street==null)continue;
+                    for(int m=0;m<pads.length;m++)
+                        if(pads[m].floor(p,x,zz,street)!=Integer.MIN_VALUE)validPads[m]++;
+                }
                 boolean any = false, anyOld = false;
                 for (int k = SiegeSpotSearch.next(p, HALF, HEIGHT, z.x, z.z, 0); k >= 0; k = SiegeSpotSearch.next(p, HALF, HEIGHT, z.x, z.z, k + 1)) {
                     int cx = z.x + SiegeSpotSearch.dx(k), cz = z.z + SiegeSpotSearch.dz(k);
@@ -516,6 +547,7 @@ public final class SiegeTankChecks {
                 if (anyOld) old++;
                 if (any && z.kind == SiegeZone.SQUARE) square = true;
             }
+            System.out.println("Road candidates "+names.get(ti)+" N90M/IFV8/Z90M "+java.util.Arrays.toString(validPads));
             seedsFit += fit;
             seedsOld += old;
             if (placed.size() >= SiegeTankPlan.CAP) townsCap++;

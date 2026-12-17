@@ -128,13 +128,18 @@ public final class OperationScreen extends Screen {
         if(c!=null){
             if(c.getBoolean("held"))info(g,p+14,(c.getBoolean("capital")?"★ ":"")+c.getString("name"),PAPER);
             if(!c.getBoolean("held")){
-                int size=side<120?22:28;
-                g.drawString(font,font.plainSubstrByWidth((c.getBoolean("capital")?"★ ":"")+c.getString("name"),r-l-size-3),l+2,p+14,PAPER,false);
-                com.yourname.radaraddon.client.GuiShaderSafeMesh.blit(g,badge(CityCorps.forTown(selected)),r-size,p,size,size,0,0,1,1);
-                g.drawString(font,font.plainSubstrByWidth(name,r-l-size-3),l+2,p,executing()?C_AMBER:MUTED,false);
-            }
+                CityDefense pair=CityDefense.forSite(selected,c.getLong("site"));
+                int size=side<120?18:24,space=r-l-2*size-6;
+                g.drawString(font,font.plainSubstrByWidth((c.getBoolean("capital")?"★ ":"")+c.getString("name"),space),l+2,p+14,PAPER,false);
+                com.yourname.radaraddon.client.GuiShaderSafeMesh.blit(g,badge(pair.first),r-2*size-2,p,size,size,0,0,1,1);
+                com.yourname.radaraddon.client.GuiShaderSafeMesh.blit(g,badge(pair.second),r-size,p,size,size,0,0,1,1);
+                g.drawString(font,font.plainSubstrByWidth(name,space),l+2,p,executing()?C_AMBER:MUTED,false);
+                if(base-19>=p+56){
+                    String both=pair.first.title+" + "+pair.second.title;
+                    info(g,p+42,font.width(both)<=r-l-4?both:shortName(pair.first)+" + "+shortName(pair.second),MUTED);
+                }
+            }else if(base-19>=p+56)info(g,p+42,"我方驻守",MUTED);
             info(g,p+28,c.getString("mode"),C_ACCENT);
-            if(base-19>=p+56)info(g,p+42,c.getBoolean("held")?"我方驻守":com.yourname.radaraddon.campaign.CityCorps.forTown(selected).title,MUTED);
             if(base-19>=p+70)info(g,p+56,(c.getBoolean("port")?"港口":c.getBoolean("coast")?"沿海":c.contains("tile")?"内陆":"待测绘")+" / "+c.getString("stage"),MUTED);
 
             if(base-19>=p+85)info(g,p+70,"半径  "+c.getInt("radius")+" m",MUTED);
@@ -225,21 +230,37 @@ public final class OperationScreen extends Screen {
         if(region!=null){region.draw(g,font,width,height,mx,my);return;}
         var chosen=city(selected);
         if(chosen!=null&&!chosen.getBoolean("held")&&mx>=rail&&my>=94&&my<Math.min(150,bar-48)){
-            var corps=com.yourname.radaraddon.campaign.CityCorps.forTown(selected);
-            int w=Math.min(196,rail-12),x=rail-w-4;
-            var lines=font.split(Component.literal(corps.description),w-16);
-            boolean air=corps==CityCorps.AIR_ASSAULT;
-            g.fill(x,64,x+w,(air?154:142)+lines.size()*11,0xfa101f22);
-            g.fill(x,64,x+w,66,C_ACCENT);
-            com.yourname.radaraddon.client.GuiShaderSafeMesh.blit(g,badge(corps),x+6,70,46,46,0,0,1,1);
-            g.drawString(font,"守备军团",x+60,80,MUTED,false);
-            g.drawString(font,corps.title,x+60,96,PAPER,false);
-            int y=120;
-            for(var line:lines){g.drawString(font,line,x+8,y,PAPER,false);y+=11;}
-            if(air){
-                g.drawString(font,"伞兵基础班 · 5 人   IL-76 空投",x+8,y+4,C_AMBER,false);
-                g.drawString(font,"空中支援 · JH17 / rseji",x+8,y+16,C_AMBER,false);
-            }else g.drawString(font,corps==CityCorps.MECHANIZED?"6 人班 · N90M / Z90M":"摩托化步兵班 · 13 人",x+8,y+4,C_AMBER,false);
+            defenseCard(g,CityDefense.forSite(selected,chosen.getLong("site")));
+        }
+    }
+    private String shortName(CityCorps corps){
+        return corps==CityCorps.MOTORIZED?"摩托化":corps==CityCorps.MECHANIZED?"近卫":"空降";
+    }
+    private void defenseCard(GuiGraphics g,CityDefense pair){
+        int w=Math.min(224,rail-10),x=rail-w-4;
+        int lines=font.split(Component.literal(pair.first.description),w-16).size()
+                +font.split(Component.literal(pair.second.description),w-16).size();
+        boolean detail=height>=114+lines*11;
+        int h=104+(detail?lines*11:0),y=Math.max(4,Math.min(64,height-h-5));
+        g.fill(x,y,x+w,y+h,0xfa101f22);
+        g.fill(x,y,x+w,y+2,C_ACCENT);
+        g.drawString(font,"联合守备军团",x+8,y+7,C_ACCENT,false);
+        y+=20;
+        for(CityCorps corps:java.util.List.of(pair.first,pair.second)){
+            g.fill(x+7,y,x+w-7,y+1,0xff274341);
+            com.yourname.radaraddon.client.GuiShaderSafeMesh.blit(g,badge(corps),x+6,y+4,32,32,0,0,1,1);
+            g.drawString(font,corps.title,x+44,y+7,PAPER,false);
+            String units=switch(corps){
+                case AIR_ASSAULT -> "5 人伞兵班 · IL-76 / JH17 / rseji";
+                case MOTORIZED -> "13 人班 · IFV8 / 火炮";
+                default -> "6 人班 · N90M / Z90M";
+            };
+            g.drawString(font,font.plainSubstrByWidth(units,w-49),x+44,y+21,C_AMBER,false);
+            y+=38;
+            if(detail)for(var line:font.split(Component.literal(corps.description),w-16)){
+                g.drawString(font,line,x+8,y,PAPER,false);y+=11;
+            }
+            y+=4;
         }
     }
     private boolean inside(double x,double y){return x>=map.x&&x<map.x+map.w&&y>=map.y&&y<map.y+map.h;}

@@ -22,6 +22,9 @@ final class OperationBoard extends SavedData {
         return l.getDataStorage().computeIfAbsent(OperationBoard::load,OperationBoard::new,"radaraddon_operations");
     }
     int active(){return plan.getBoolean("active")?plan.getInt("target"):-1;}
+    CityDefense defense(int slot){
+        return slot>=0 && active()==slot ? CityDefense.forSite(slot,plan.getLong("site")) : null;
+    }
     boolean matches(CampaignCityData cd,int slot){
         return cd.vertex(slot)&&OperationAtlas.site(cd,slot)==plan.getLong("site");
     }
@@ -39,7 +42,15 @@ final class OperationBoard extends SavedData {
         counts.putInt(id.toString(),LandingRules.PARTY-remaining(id)+made);
         plan.put("parties",counts); setDirty();
     }
-    long motorWait(long now){return MotorRoster.waitTicks(plan.getLongArray("ifvSlots"),now);}
+    long motorWait(long now){
+        long[] v=plan.getLongArray("ifvSlots");
+        if(defense(active())==CityDefense.GROUND && v.length==4){
+            if(v[0]!=0 || v[1]!=0)return Long.MAX_VALUE;
+            // A shared motor/guards pool has only one IFV8 slot. Do not borrow the idle slot's timer.
+            return Math.max(0,(v[3]==Long.MAX_VALUE?v[2]:Math.max(v[2],v[3]))-now);
+        }
+        return MotorRoster.waitTicks(v,now);
+    }
     void countMotor(CampaignSavedData d){
         long a=0,b=0;
         for(CampaignUnit u:d.units.values()){

@@ -48,10 +48,11 @@ with TemporaryDirectory() as temp:
         public long clock;
         public Map<String,Double> config=Map.of("airdrop_enabled",1d);
     """)
+    stub(campaign, "CityCorps", "public static final CityCorps AIR_ASSAULT=new CityCorps();")
     stub(campaign, "CampaignCitySiege", """
         public static boolean active=true;
         public static int room=15;
-        public static int infantryLimit(int town){return room;}
+        public static int room(ServerLevel l,int town,CityCorps corps){return room-SiegeInfantry.seats.size();}
         public static boolean airborne(ServerLevel l,int t){return active && t==8;}
         public static boolean besieged(int town){return active;}
     """)
@@ -63,7 +64,7 @@ with TemporaryDirectory() as temp:
     """)
     stub(campaign+".soldier", "SiegeInfantry", """
         public static List<Integer> seats=new ArrayList<>();
-        public static boolean pendingGarrison(int town){return false;}
+        public static boolean pendingGarrison(int town,int order){return false;}
         public static int alive(int town){return seats.size();}
         public static int landCityMember(ServerLevel l,CampaignSiegeInfantryOrder o,int squad,int i,ParatrooperEntity p){
             assert o.town==8 && o.kind==15 && o.count==5 && o.sector==1;

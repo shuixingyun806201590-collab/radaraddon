@@ -11,13 +11,33 @@ import javax.imageio.ImageIO;
 public final class AirCorpsChecks {
     public static void main(String[] args)throws Exception{
         int[] towns=new int[3];
-        for(int i=0;i<CampaignCityData.SLOTS;i++){
-            int n=i/CampaignCityData.ZONES;
-            var corps=CityCorps.forTown(i);
-            assert corps==(n%3==2?CityCorps.AIR_ASSAULT:n%2==0?CityCorps.MOTORIZED:CityCorps.MECHANIZED);
-            towns[corps.ordinal()]++;
+        for(int i=0;i<CampaignCityData.SLOTS;i++)for(long seed=0;seed<64;seed++){
+            CityDefense pair=CityDefense.forSite(i,seed);
+            assert pair==CityDefense.forSite(i,seed);
+            assert pair.first!=pair.second && !pair.has(CityCorps.SPECIAL);
+            towns[pair.ordinal()]++;
         }
-        assert CityCorps.forTown(-1)==CityCorps.MOTORIZED && CityCorps.forTown(CampaignCityData.SLOTS)==CityCorps.MOTORIZED;
+        for(CityDefense pair:CityDefense.values()){
+            assert towns[pair.ordinal()]>0 && pair.total(0)==0 && pair.owner(-1)==null;
+            for(int raw=1;raw<=96;raw++){
+                assert pair.total(raw)>=pair.total(raw-1);
+                assert pair.total(raw)<=Math.max(raw,pair.total(1));
+                for(CityCorps corps:List.of(pair.first,pair.second)){
+                    int n=corps.template().roster(0).length;
+                    assert pair.owner(corps.template().order)==corps;
+                    assert pair.quota(raw,corps)>=n && pair.quota(raw,corps)%n==0;
+                }
+            }
+            assert pair.nextVehicle(false,false,true,pair.vehicleCap())==null;
+        }
+        var g=CityDefense.GROUND;
+        assert g.total(15)==19 && CityDefense.MOBILE.total(15)==18 && CityDefense.GUARD.total(15)==11;
+        assert g.nextVehicle(false,false,true,0).equals("radaraddon:n90m");
+        assert g.nextVehicle(true,false,true,1).equals("radaraddon:ifv8");
+        assert g.nextVehicle(true,true,false,2).equals("radaraddon:z90m");
+        assert g.nextVehicle(true,false,false,2)==null;
+        assert CityDefense.MOBILE.nextVehicle(false,false,true,0).equals("radaraddon:ifv8");
+        assert CityDefense.GUARD.nextVehicle(true,false,true,1).equals("radaraddon:z90m");
         assert CityCorps.AIR_ASSAULT.title.equals("空降部队");
         String names=Files.readString(Path.of("src/main/resources/data/radaraddon/ai_vehicles/bundled.json"));
         var all=new HashSet<>(AirCorps.JETS);

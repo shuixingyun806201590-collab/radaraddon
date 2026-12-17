@@ -301,15 +301,19 @@ public final class CampaignSiegeTanks {
 		}
 		if (BOARD.pending().isEmpty()) return;
 		int[][] already = new int[SiegeTankBoard.ZONES][];
-        int activeTown = OperationBoard.get(l).active();
-        SPAWNER.motorTown = CampaignCitySiege.motorized(l,activeTown) ? activeTown : -1;
-        SPAWNER.guardsTown = CampaignCitySiege.mechanized(l,activeTown) ? activeTown : -1;
-        SPAWNER.hasN90 = false;
+        int activeTown=motorBoard.active();
+        SPAWNER.activeTown=activeTown;
+        SPAWNER.defense=motorBoard.defense(activeTown);
+        SPAWNER.hasIfv=SPAWNER.hasN90=false;
+        SPAWNER.ifvReady=motorBoard.motorWait(d.clock)==0;
+        SPAWNER.live=activeTown<0?0:BOARD.liveTanks(activeTown);
 		for (CampaignUnit u : d.units.values()) {
 			if (!siege(u) || !u.alive() || u.siegeSector < 0) continue;
-            if ("radaraddon:n90m".equals(u.blueprint) && SiegeTankPlan.zoneOf(u.group)==SPAWNER.guardsTown)
-                SPAWNER.hasN90 = true;
-			int zone = SiegeTankPlan.zoneOf(u.group);
+            int zone = SiegeTankPlan.zoneOf(u.group);
+            if(zone==activeTown){
+                SPAWNER.hasN90|="radaraddon:n90m".equals(u.blueprint);
+                SPAWNER.hasIfv|="radaraddon:ifv8".equals(u.blueprint);
+            }
 			SiegeTankTown t = BOARD.town(zone);
 			if (t == null || u.siegeSector >= t.count()) continue;
 			if (already[zone] == null) already[zone] = new int[t.count()];
@@ -334,9 +338,8 @@ public final class CampaignSiegeTanks {
             SiegeTankPlan.consume(BOARD, already, px, pz, px.length, SPAWNER);
         } finally {
             SPAWNER.d = null;
-            SPAWNER.motorTown = -1;
-            SPAWNER.guardsTown = -1;
-            SPAWNER.hasN90 = false;
+            SPAWNER.activeTown=-1;
+            SPAWNER.defense=null;
         }
 		for (SiegeTankOrder o : before) {
 			if (BOARD.pending().contains(o)) {
