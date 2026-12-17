@@ -203,6 +203,7 @@
         "MixinDistanceManagerNullPlayerSet",
         "perf.MixinChunkMapHolderIndex",
         "perf.MixinUniformSectionRead",
+        "perf.MixinLevelMetadataGzip",
         "perf.MixinServerChunkCacheScanMark",
         "perf.MixinChunkHolderIndex",
         "perf.MixinChunkMapDistanceDrop",
@@ -241,6 +242,8 @@
     "client": [
         "client.MixinCumulusVanillaClouds",
         "client.MixinRegionalPrecipitation",
+        "xaero.MixinXaeroVram",
+        "xaero.MixinXaeroFrame",
         "xaero.MixinXaeroEmptyMapPage",
     "xaero.MixinXaeroUploadBenchmark",
     "xaero.MixinXaeroTextureUploader",

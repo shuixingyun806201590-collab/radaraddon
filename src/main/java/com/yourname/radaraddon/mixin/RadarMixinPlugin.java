@@ -136,6 +136,18 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
                     && matchesResource("xaero/map/graphics/TextureUploadBenchmark.class",
                     "c8079e1e10aa6c3ddbffc5d9b6059018121c599a7b33de4b30038c75fce43904");
         }
+        if (mixinClassName.endsWith(".MixinLevelMetadataGzip"))
+            return !Boolean.getBoolean("radaraddon.disableFastLevelMetadata");
+        if (mixinClassName.endsWith(".MixinXaeroVram"))
+            return !Boolean.getBoolean("radaraddon.disableMapVramCache")
+                && matchesResource("xaero/map/MapLimiter.class",
+                    "84f82b71bf48650d6d72d43bfd2a605718617e65223e7c929a05d55f9fe95977");
+        if (mixinClassName.endsWith(".MixinXaeroFrame"))
+            return !Boolean.getBoolean("radaraddon.disableMapFrameBudget")
+                && matchesResource("xaero/map/MapProcessor.class",
+                    "338d7d1a82f40dd8d1a51a40e6cc50bfe1b153f3b4fa2ba07a318483c590beee")
+                && matchesResource("xaero/map/region/texture/RegionTexture.class",
+                    "dcf16326026064f55a438e7d660f9f4477fc2cd0ed32c94e4b876320705b5238");
         if (mixinClassName.endsWith(".MixinXaeroEmptyMapPage")) {
             return resourcePresent("com/llamalad7/mixinextras/injector/ModifyExpressionValue.class")
                     && matchesResource(targetClassName.replace('.', '/') + ".class",

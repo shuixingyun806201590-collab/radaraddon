@@ -8,6 +8,9 @@ services.mkdir(parents=True)
 for svc in ('IMixinService','IGlobalPropertyService'):
     (services / ('org.spongepowered.asm.service.'+svc)).write_text('ProbeService\n')
 targets = {
+    'xaero.map.MapLimiter': ('xaero.MixinXaeroVram','radaraddon$vram'),
+    'xaero.map.MapProcessor': ('xaero.MixinXaeroFrame','radaraddon$tileCost'),
+    'net.minecraft.world.level.storage.LevelStorageSource$LevelStorageAccess': ('perf.MixinLevelMetadataGzip','radaraddon$levelDataSrg' if release else 'radaraddon$levelData'),
     'net.minecraft.world.level.block.entity.BlockEntity': ('vmod.MixinPreviewDirty','radaraddon$previewDirty'),
     'net.minecraft.client.multiplayer.ClientPacketListener': ('client.MixinTracePosition','radaraddon$afterJump'),
     'me.lucko.spark.common.command.modules.SamplerModule': ('client.MixinTraceSparkStop','radaraddon$traceStop'),
@@ -34,7 +37,7 @@ s = s[:s.index('        for (String suffix')]+'        for (String name: List.of
 (tmp/'ProbeService.java').write_text(s)
 (tmp/'probe.mixins.json').write_text(json.dumps(dict(required=True,minVersion='0.8.5',package='com.yourname.radaraddon.mixin',
     compatibilityLevel='JAVA_17',mixins=[m for m,h in targets.values()])))
-jars=[next(mods.glob(x)) for x in ['spark-*.jar','VMod-*.jar','copycats-*.jar','DistantHorizons-*.jar','embeddium-*.jar','create-1.20.1-*.jar']]
+jars=[next(mods.glob(x)) for x in ['XaerosWorldMap*.jar','spark-*.jar','VMod-*.jar','copycats-*.jar','DistantHorizons-*.jar','embeddium-*.jar','create-1.20.1-*.jar']]
 if release:
     jars[:0]=[release[0],next(Path('build/fg_cache/net/minecraftforge/forge').glob('*47.2.0/*srg.jar')).resolve()]
 else:
@@ -43,8 +46,10 @@ cp=os.pathsep.join([str(tmp),*map(str,jars),cp_file.read_text().strip()])
 sp.run(['javac','-proc:none','-encoding','UTF-8','-cp',cp,'ProbeService.java'],cwd=tmp,check=True)
 sp.run(['java','-Xmx512m','-cp',cp,'ProbeService',str(tmp/'woven')],cwd=tmp,check=True)
 for name,(_,hook) in targets.items():
-    code=sp.check_output(['javap','-c','-p','-classpath',str(tmp/'woven'),name],cwd=tmp,text=True)
+    code=sp.check_output(['javap','-c','-p','-classpath',str(tmp/'woven'),name],cwd=tmp,text=True,errors='replace')
     assert any('invoke' in l and hook in l for l in code.splitlines()),hook
+    if hook == 'radaraddon$tileCost':
+        assert code.index('radaraddon$startTile') < code.index('RegionTexture.preUpload:') < code.index('RegionTexture.uploadBuffer:') < code.index('radaraddon$tileCost') < code.index('RegionTexture.postUpload:')
     if hook == 'radaraddon$awaitBounds':
         call = code[code.index('kotlin.Unit lambda$1$lambda$0('):]
         assert call.index('radaraddon$checkBounds') < call.index('radaraddon$awaitBounds') < call.index('Function3.invoke:')
