@@ -1,5 +1,5 @@
 # 交接
-- 海猴 city54 [节点静态 T-72 与道路含水半砖清理](docs/ai/tasks/2026-12-18-node68.md) fix-node68-t72-20261218，保留 e1bfe2125b4b，已登记待安全退出。
+- 海猴 city54 [节点 T-72、道路含水半砖、V4 河口和 V3 疏通](docs/ai/tasks/2026-12-18-node68.md) fix-node68-t72-20261218，保留 e1bfe2125b4b，已登记待安全退出。
 - 海猴 city54 [前线 N-54](docs/ai/tasks/2026-12-17-front67.md) integrate-front67-haihou-20261217@e1bfe2125b4b 本机登记已装 03FE8DE0，含 ef1486cd5a9c 和[多道战壕](docs/ai/tasks/2026-12-17-front66.md)，实战待验。
 - guard-50 [战区机场与空中事件](docs/ai/tasks/2026-12-17-air-command.md) feature-air-command-20261217，含已装 c1ba4277df04、双军团和电车道，campaign 26 双端同步。机场、编队、城战、地图、诊断已接入，隔离回放通过，待实飞。
 - 海猴 city54 / Codex [电车道去架空铁链](docs/ai/tasks/2026-12-17-tram65.md) fix-tram65-20261217@b787776099a4 已推登记通知，基于实装 29296296d528 合线待构建。

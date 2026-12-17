@@ -37,7 +37,7 @@ public final class ContinentWorldOverlay {
 
 	/** Saved guides select their own terrain recipe; loading v2 must never opt into v3's closed surface. */
 	public static Holder<NoiseGeneratorSettings> recipe(RegistryAccess registries, int version) {
-		if (version != 2 && version != 3) throw new IllegalArgumentException("Unsupported continent recipe " + version);
+		if (!ContinentGuide.readable(version)) throw new IllegalArgumentException("Unsupported continent recipe " + version);
 		return registries.registryOrThrow(Registries.NOISE_SETTINGS).getHolderOrThrow(version == 2 ? RECIPE : RECIPE_V3);
 	}
 

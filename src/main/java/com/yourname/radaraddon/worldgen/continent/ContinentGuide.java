@@ -18,12 +18,12 @@ public final class ContinentGuide {
 	/** Version of the guide algorithm, {@link ContinentShaping} and the pack contents together (Fable re-review 11-24). RULE:
 	 *  once a world is created with a version, all three are frozen for it; a change bumps the version and keeps the old
 	 *  version's whole algorithm (guide, shaping, pack), not only its file reader. An unreadable version leaves a seam. */
-	public static final int VERSION = 3;
+	public static final int VERSION = 4;
 	public static final int LEGACY_VERSION = 2;
 	/** Geometry version belongs to this saved world, not to the installed jar. */
 	public final int version;
-	/** Version 2 retains original geometry; version 3 stores lakes and the new cross sections. */
-	static boolean readable(int v) { return v == LEGACY_VERSION || v == VERSION; }
+	/** V2 original courses, V3 inland lakes, V4 submerged outlets. V3 and V4 share the disk layout. */
+	static boolean readable(int v) { return v == LEGACY_VERSION || v == 3 || v == VERSION; }
 	static final int MAGIC = 0x52434731;   // "RCG1"
 	/** River lookup bucket (blocks); the nearest point is searched in the 3 x 3 buckets around a column. */
 	public static final int BUCKET = 96;
@@ -182,8 +182,8 @@ public final class ContinentGuide {
 	public ContinentLake lake(int index) { return lakes[index]; }
 
 	/**
-	 * Shared v3 river/lake column: {signed shore distance (negative in water), bed Y, integer water level,
-	 * bank reach, bank rim rise, kind (1 river, 2 lake)}. No world reads or temporary allocations.
+	 * Shared river/lake column: {signed shore distance (negative in water), bed Y, integer water level,
+	 * bank reach, bank rim rise (negative for submerged estuary banks), kind (1 river, 2 lake)}. No world reads or temporary allocations.
 	 * Lake interiors have one level; the river wins outside the lake to cut its outlet through the rim.
 	 */
 	public boolean water(double x, double z, double[] out) {
@@ -196,6 +196,15 @@ public final class ContinentGuide {
 			found = edge < bank;
 			out[0] = edge; out[1] = version < 3 ? ContinentShaping.bedY(level, width) : ContinentShaping.waterBed(level, width, distance);
 			out[2] = level; out[3] = bank; out[4] = 0; out[5] = 1;
+			if (found && version >= 4) {
+				double sea = level == 63 ? ContinentShaping.smoothstep(24, 194, -coast(x, z)) : 0;
+				// Break up the mechanically constant shoreline without moving a centreline or widening into a lake.
+				double shelf = ContinentShaping.shelf(seed, x, z) * Math.min(4.5, width * .045);
+				out[0] += shelf * ContinentShaping.smoothstep(-width * .22, 0, edge);
+				out[4] = -16 * sea;
+				if (sea > .02) out[2] = 62; // overworld seaLevel is the first AIR block
+				out[1] = Math.min(Math.floor(out[2] - 1 + out[4]), ContinentShaping.waterBed(out[2], width, distance + out[0] - edge));
+			}
 		}
 		int b = lakeIndex.bucket(x, z);
 		if (b >= 0) for (int q = lakeIndex.start[b]; q < lakeIndex.start[b + 1]; q++) {
@@ -274,7 +283,7 @@ public final class ContinentGuide {
 			for (int i = 0; i < nl; i++) lakes[i] = ContinentLake.read(in);
 			for (int i = 0; i < np; i++) if (!Float.isFinite(rx[i]) || !Float.isFinite(rz[i]) || !Float.isFinite(rw[i])
 					|| !Float.isFinite(rl[i]) || rw[i] < 1 || rw[i] > 256 || rl[i] < 63 || rl[i] > 319)
-				throw new IOException("invalid v3 river point " + i);
+				throw new IOException("invalid river point " + i);
 			if (rs[0] != 0 || rs[nr - 1] != np) throw new IOException("invalid river reach endpoints");
 			for (int i = 1; i < nr; i++) if (rs[i] < rs[i - 1]) throw new IOException("unordered river reaches");
 		}

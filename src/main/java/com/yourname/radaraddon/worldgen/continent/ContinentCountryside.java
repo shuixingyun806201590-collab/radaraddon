@@ -22,7 +22,9 @@ final class ContinentCountryside {
         ROPE("chain"), SPOOL("stripped_dark_oak_log[axis=z]"), BEAM("stripped_spruce_log[axis=x]"),
         ROCK("stone"), PALE("calcite"), ASH("andesite"), FACE("tuff"), DARK("basalt"), BRICK("stone_bricks"),
         RUBBLE("cobblestone"), OLD("mossy_stone_bricks"), GOLD("dandelion"), DAISY("oxeye_daisy"),
-        GRASS("grass"), FERN("fern"), SLAB("cobblestone_slab"), TIMBER("oak_planks"), POPPY("poppy");
+        GRASS("grass"), FERN("fern"), SLAB("cobblestone_slab"), TIMBER("oak_planks"), POPPY("poppy"),
+        SAND("sand"), SILT("clay"), MUD("mud"), SEDGE("sugar_cane"), MOSSY("mossy_cobblestone"),
+        SHRUB("azalea_leaves[persistent=true]"), PEBBLE("andesite_slab"), WATER_GRASS("seagrass");
 
         final String id;
         Material(String path) { id = "minecraft:" + path; }
@@ -72,6 +74,47 @@ final class ContinentCountryside {
         };
         return new Site(use, x, z, w, use == Use.GRAIN ? 76 + (int)(k >>> 23 & 31) :
                 use == Use.PASTURE ? 56 : w, k);
+    }
+
+    // Smooth patches, independent of the district grid. Wet plants replace source water only
+    // on shallow margins. The shipping lane and the top of the water column stay open.
+    static double patch(long seed, int x, int z, int size) {
+        int a = floorDiv(x,size), b = floorDiv(z,size);
+        double u = floorMod(x,size)/(double)size, v = floorMod(z,size)/(double)size;
+        u *= u*(3-2*u); v *= v*(3-2*v);
+        return ((1-v)*((1-u)*(mix(seed,a,b)&65535)+u*(mix(seed,a+1,b)&65535))
+                +v*((1-u)*(mix(seed,a,b+1)&65535)+u*(mix(seed,a+1,b+1)&65535)))/65535;
+    }
+
+    static void margin(Output out,long seed,int x,int y,int z,int depth,boolean marine) {
+        double bar = patch(seed,x,z,16)*.72+patch(~seed,x,z,6)*.28;
+        if (bar>.59) out.put(x,y,z,marine || bar>.74 ? Material.SAND : Material.SILT);
+        else if (bar<.32) out.put(x,y,z,marine ? Material.ASH : Material.MUD);
+        if (depth>=2 && depth<=6 && bar>.41 && bar<.64 && (mix(seed,x,z)&3)!=0)
+            out.put(x,y+1,z,Material.WATER_GRASS);
+    }
+
+    static void shoreline(Output out,long seed,int x,int y,int z,double edge,boolean soil,boolean sand,boolean reed) {
+        long k=mix(seed,x,z);
+        double grove=patch(seed,x,z,22)*.7+patch(~seed,x,z,7)*.3;
+        double stones=patch(seed^78169,x,z,7)+.24*patch(seed,x,z,3);
+        if (reed && grove>.43 && (k&3)!=0) {
+            int height=1+(int)((k>>>5)%3);
+            for(int i=1;i<=height;i++)out.put(x,y+i,z,Material.SEDGE);
+        } else if (stones>.82 && edge<12) {
+            out.put(x,y,z,stones>.99 ? Material.FACE : Material.LANE);
+            if (stones>.94) {
+                out.put(x,y+1,z,soil ? Material.MOSSY : Material.ASH);
+                if (stones>1.04)out.put(x,y+2,z,(k&1)==0 ? Material.ROCK : Material.PEBBLE);
+            } else if ((k&3)!=0) out.put(x,y+1,z,Material.PEBBLE);
+        } else if (soil && grove>.62 && edge>2 && (k&7)!=0) {
+            out.put(x,y+1,z,(k&4)==0 ? Material.SHRUB : Material.BUSH);
+            if (grove>.75 && (k&1)==0)out.put(x,y+2,z,Material.BUSH);
+        } else if (edge<3+grove*4 && (sand || grove<.44)) {
+            if (!sand || grove<.28)out.put(x,y,z,sand ? Material.LANE : grove<.23 ? Material.SILT : Material.MUD);
+        } else if (soil && (k&3)<2) {
+            out.put(x,y+1,z,(k&28)==0 ? Material.DAISY : grove>.5 ? Material.FERN : Material.GRASS);
+        }
     }
 
     // Survey in local coordinates. h is the uppermost naturally exposed, dry surface, never a canopy.

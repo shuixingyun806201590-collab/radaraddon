@@ -142,6 +142,34 @@ public final class ContinentGuideBuilder {
 		return s1.finish(top);
 	}
 
+	/** The first non-land drainage cell can be behind a beach after the meander. Seek open sea
+	 * after bending, preferring a continuation that stays in water over cutting through a headland. */
+	static void extendMouth(ContinentGuide g, List<double[]> points) {
+		double[] end = points.get(points.size() - 1), prev = points.get(Math.max(0, points.size() - 15));
+		double heading = StrictMath.atan2(end[1] - prev[1], end[0] - prev[0]);
+		double best = Double.POSITIVE_INFINITY, dx = 0, dz = 0;
+		int length = 0;
+		for (int i = 0; i < 48; i++) {
+			double a = i * Math.PI / 24, ux = StrictMath.cos(a), uz = StrictMath.sin(a);
+			double cost = 88 * (1 - StrictMath.cos(a - heading));
+			for (int d = 16; d <= 2048; d += 16) {
+				double coast = g.coast(end[0] + d * ux, end[1] + d * uz);
+				cost += 16 + Math.max(0, coast) * .7;
+				if (cost >= best) break;
+				if (coast <= -352) {
+					best = cost; dx = ux; dz = uz; length = d; break;
+				}
+			}
+		}
+		for (int d = 2; d <= length; d += 2) {
+			double t = (double) d / length;
+			double bend = StrictMath.sin(t * Math.PI) * Math.min(32, length * .1)
+					* StrictMath.sin(heading - StrictMath.atan2(dz, dx));
+			double width = Math.min(232, end[2] * (1 + .32 * ContinentShaping.smoothstep(0, .73, t)));
+			points.add(new double[]{end[0] + d * dx - bend * dz, end[1] + d * dz + bend * dx, width, SEA});
+		}
+	}
+
 	/** Stage 1 (see the class comment). {@code xs}/{@code zs}: the zone polygon (CampaignZoneSpec). */
 	public static Stage1 build(long seed, double[] xs, double[] zs) { return build(seed, xs, zs, ContinentGuide.VERSION); }
 
@@ -735,6 +763,8 @@ public final class ContinentGuideBuilder {
 				if (l > amp && l > 0) { ox *= amp / l; oz *= amp / l; }
 				p[0] += ox; p[1] += oz;
 			}
+			if (s.version >= 4 && !broke && j >= 0 && !s.land[j])
+				extendMouth(s.noRivers, pts);
 			// re-densify after the bends: no two neighbours more than STEP apart
 			List<double[]> out = new ArrayList<>();
 			out.add(pts.get(0));

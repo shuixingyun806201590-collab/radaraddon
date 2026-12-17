@@ -119,7 +119,7 @@ public final class ContinentShaping {
 				if (edge < 0) t = (water[1] - 128) / OFFSET_SCALE;
 				else {
 					double blend = smoothstep(0, water[3], edge);
-					double rim = water[4] * StrictMath.sin(Math.PI * Math.min(1, edge / water[3]));
+					double rim = water[4] < 0 ? water[4] : water[4] * StrictMath.sin(Math.PI * Math.min(1, edge / water[3]));
 					double bank = (water[2] + 1 + rim - 128) / OFFSET_SCALE;
 					t = bank + (t - bank) * blend;
 				}
@@ -194,6 +194,13 @@ public final class ContinentShaping {
 
 	public static double waterBank(double width) { return Math.max(64, Math.min(128, width * 0.60)); }
 
+	// Bounded continuous patches in world coordinates. Used on both sides of chunk boundaries.
+	static double shelf(long seed, double x, double z) {
+		double u = x + (seed & 1023), v = z + ((seed >>> 10) & 1023);
+		return .5 + .31 * StrictMath.sin(u * .091 + v * .047)
+				+ .19 * StrictMath.sin(v * .19 - u * .11);
+	}
+
 	/** Broad deep main slot, then a continuous rise to a one-block shoreline shelf. */
 	public static double waterBed(double level, double width, double distance) {
 		double depth = width >= MAIN_WIDTH_MIN ? Math.min(MAIN_DEPTH_MAX, MAIN_DEPTH_MIN + (width - MAIN_WIDTH_MIN) * 0.11)
@@ -205,13 +212,15 @@ public final class ContinentShaping {
 
 	/** Guaranteed solid support below the near bank; the offset supplies the smoothly blended natural hillside above it. */
 	public static double waterBankTop(double[] water) {
-		return water[2] + 1 - Math.max(0, water[0]) * 0.5;
+		return water[2] + 1 + Math.min(0, water[4]) - Math.max(0, water[0]) * 0.5;
 	}
 
 	/** V3 complete river/lake density. The same column data is used by feature water placement and terrain prediction. */
 	public static double finalWaterDensity(double v, int y, double[] water) {
 		if (water[0] < 0) return y <= water[1] ? Math.max(v, 0.5) : -1.0;
 		if (water[0] >= water[3]) return v;
+		// No dry annulus around a submerged end cap, even with positive interpolated terrain noise.
+		if (water[4] < -3 && water[0] < -water[4] * 2 && y > waterBankTop(water)) return -1;
 		return y <= waterBankTop(water) ? Math.max(v, 0.5) : v;
 	}
 

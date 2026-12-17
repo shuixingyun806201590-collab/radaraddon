@@ -11,11 +11,11 @@ def sha(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 with tempfile.TemporaryDirectory(prefix='continent-hydrology-') as temp:
     temp=Path(temp); bridge=temp/'ContinentTerrain.java'
     bridge.write_text('package com.yourname.radaraddon.worldgen.continent; public final class ContinentTerrain { public static void set(ContinentGuide g) {} }\n')
-    names=['ContinentGuide','ContinentGuideBuilder','ContinentShaping','GuideMath','ContinentLake','ContinentLakeIndex','ContinentLakePlan','ContinentHydrologyBuilder']
+    names=['ContinentGuide','ContinentGuideBuilder','ContinentShaping','GuideMath','ContinentLake','ContinentLakeIndex','ContinentLakePlan','ContinentHydrologyBuilder','ContinentCountryside','EstuaryRoute']
     files=[package/'worldgen/continent'/f'{n}.java' for n in names]
     files += [package/'campaign/CampaignSingleZone.java',package/'worldgen/zone/ZoneFieldConstants.java',Path(__file__).with_name('GuideHydrologyChecks.java')]
     before={str(p.relative_to(root)):sha(p) for p in files}
-    compiled=subprocess.run([str(jdk/'bin/javac'),'--release','17','-d',str(temp/'classes'),*map(str,files),str(bridge)],
+    compiled=subprocess.run([str(jdk/'bin/javac'),'--release','17','-encoding','UTF-8','-d',str(temp/'classes'),*map(str,files),str(bridge)],
                             stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     (build/'compile.log').write_text(compiled.stdout); print(compiled.stdout,end='')
     compiled.check_returncode()

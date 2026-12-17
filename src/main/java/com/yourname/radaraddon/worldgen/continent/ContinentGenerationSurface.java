@@ -149,7 +149,7 @@ public final class ContinentGenerationSurface {
         WaterColumns(ContinentGuide guide) { this.guide = guide; }
 
         int level(int slot, int x, int z) {
-            // 0 = unknown, -1 = dry. Both rivers and lakes have a minimum water level of 63.
+            // 0 = unknown, -1 = dry. Submerged V4 outlets use Y=62, inland water starts at 63.
             if (levels[slot] == 0) {
                 if (guide.water(x, z, scratch) && scratch[0] < 0) {
                     beds[slot] = (int) Math.floor(scratch[1]);

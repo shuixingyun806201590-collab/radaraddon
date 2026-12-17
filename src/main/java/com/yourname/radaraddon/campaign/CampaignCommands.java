@@ -21,6 +21,10 @@ public final class CampaignCommands {
             .then(Commands.literal("pac").executes(c->CampaignPacTest.start(c.getSource())))
             .then(Commands.literal("off").executes(c->CampaignPacTest.stop(c.getSource()))))
         .then(Commands.literal("debug").requires(s->s.hasPermission(2)).executes(c->CampaignDebug.report(c.getSource())))
+        .then(Commands.literal("estuary").requires(s->s.hasPermission(2))
+            .then(Commands.literal("preview").executes(c->CampaignEstuary.plan(c.getSource(),null)))
+            .then(Commands.literal("open").then(Commands.argument("code",StringArgumentType.word())
+                .executes(c->CampaignEstuary.plan(c.getSource(),StringArgumentType.getString(c,"code"))))))
         .then(CampaignVillageCommands.node()) // 节点建筑群位置与施工进度（10-31），仅 OP
         .then(CampaignRoadCommands.node()) // 控制区路网（RD-1）：status / plan / build / preview / undo / png，仅 OP
         .then(CampaignCities.node()) // CITY-3 城镇：status / undo，仅 OP

@@ -34,7 +34,7 @@ public final class ContinentRiverWaterFeature extends Feature<NoneFeatureConfigu
 		if (g == null) return false;
 		// v3 water is already present at CARVERS, before structures/trees inspect their ground. A late feature would
 		// conceal a missed early hook and could drown a structure instead of rejecting its site.
-		// V3 reuses this registered biome step exclusively for dry scenery in unfinished chunks.
+		// V3 reuses this registered biome step for bank, shallow-water and rural scenery in unfinished chunks.
 		if (g.version >= 3) return ContinentScenery.place(level, ctx.origin(), snapshot);
 		if (!g.hasRivers()) return false;
 		int cx = ctx.origin().getX() & ~15, cz = ctx.origin().getZ() & ~15;

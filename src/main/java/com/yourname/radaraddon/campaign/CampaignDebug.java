@@ -89,7 +89,7 @@ public final class CampaignDebug {
         var terrain=com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot.capture(level.getServer(),level.getSeed());
         if(terrain==null)return "大陆地形 §c尚未就绪：未取得当前世界的地形快照";
         if(terrain.table()==null||continent&&terrain.guide()==null)return "大陆地形 §e不适用于当前生成器或高度/海平面设置；保留原地形（详见 TERR2 启动日志）";
-        String mode=continent?"TERR-2 v"+com.yourname.radaraddon.worldgen.continent.ContinentGuide.VERSION:"旧 TERR-1";
+        String mode=continent?"TERR-2 v"+terrain.guide().version:"旧 TERR-1";
         return "大陆地形 §a已启用（"+mode+"）§r · "+(continent?"仅战区及附近240格，区外沿用原主世界；":"")+"远景同步，已生成区块保留";
     }
     private static void line(CommandSourceStack s,String t){s.sendSuccess(()->Component.literal(t),false);}

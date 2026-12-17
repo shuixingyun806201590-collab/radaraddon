@@ -14,7 +14,7 @@ import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-/** V3 only. FLUID_SPRINGS follows surface structures, precedes VEGETAL_DECORATION. */
+/** V3 and later. FLUID_SPRINGS follows surface structures, precedes VEGETAL_DECORATION. */
 final class ContinentScenery implements ContinentCountryside.Output {
     private final WorldGenRegion region;
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -68,19 +68,44 @@ final class ContinentScenery implements ContinentCountryside.Output {
             int x = bx + (i & 15), z = bz + (i >> 4);
             if (!ContinentGenerationSurface.protectedColumn(snapshot,x,z)) continue;
             boolean shore = guide.water(x,z,water);
-            if (shore && water[0] < 2.5) continue; // Never touch water OR the first two blocks of bank
-            plan.bank[i] = shore && water[0] < 11;
-            if (!plan.bank[i] && !site.touches(bx,bz)) continue;
+            if (shore && water[0] < 0) {
+                int bed=(int)Math.floor(water[1]), depth=(int)water[2]-bed;
+                if (depth>0 && depth<=10 && water[0]>-16 && bed>chunk.getMinBuildHeight()
+                        && chunk.getBlockState(p.set(x,bed,z)).is(Blocks.GRAVEL)
+                        && ContinentNaturalSurface.ground(chunk.getBlockState(p.set(x,bed-1,z)))
+                        && chunk.getBlockState(p.set(x,bed+1,z)).is(Blocks.WATER)
+                        && chunk.getBlockState(p).getFluidState().isSource()) {
+                    ContinentCountryside.margin(writer,guide.seed,x,bed,z,depth,guide.coast(x,z)<140);
+                }
+                continue;
+            }
+            boolean bank=shore && water[0]<18;
+            if (!bank && !site.touches(bx,bz)) continue;
             // WORLD_SURFACE includes fluids and roofs. We never tunnel through these to find soil.
             int y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15);
-            if (y < 63 || y + 29 >= chunk.getMaxBuildHeight()) continue;
+            if (y < (bank ? 62 : 63) || y + (bank ? 3 : 29) >= chunk.getMaxBuildHeight()) continue;
             BlockState top = chunk.getBlockState(p.set(x,y,z));
             boolean soil = top.is(Blocks.GRASS_BLOCK) || top.is(Blocks.DIRT) || top.is(Blocks.COARSE_DIRT)
                     || top.is(Blocks.PODZOL);
-            if (!soil && !top.is(Blocks.STONE) && !top.is(Blocks.ANDESITE) && !top.is(Blocks.GRAVEL)
+            boolean sand=top.is(Blocks.SAND) || top.is(Blocks.RED_SAND);
+            if (!soil && !(bank && (sand || top.is(Blocks.CLAY) || top.is(Blocks.MUD))) && !top.is(Blocks.STONE) && !top.is(Blocks.ANDESITE) && !top.is(Blocks.GRAVEL)
                     && !top.is(Blocks.GRANITE) && !top.is(Blocks.DIORITE)) continue;
             if (top.hasBlockEntity() || !top.getFluidState().isEmpty()
                     || !ContinentNaturalSurface.ground(chunk.getBlockState(p.set(x,y-1,z)))) continue;
+            if (bank) {
+                // Leave this column blocked in the farm survey, including immediately beside the water.
+                boolean reed=false;
+                if ((soil || sand) && water[0]<2 && y==(int)water[2]) {
+                    for (var dir : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                        int ax=x+dir.getStepX(), az=z+dir.getStepZ();
+                        if ((ax&~15)==bx && (az&~15)==bz && chunk.getBlockState(p.set(ax,y,az)).is(Blocks.WATER)) {
+                            reed=true; break;
+                        }
+                    }
+                }
+                ContinentCountryside.shoreline(writer,guide.seed,x,y,z,water[0],soil,sand,reed);
+                continue;
+            }
             plan.soil[i] = soil;
             plan.h[i] = y;
             any = true;

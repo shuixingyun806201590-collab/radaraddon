@@ -42,7 +42,7 @@
 - `N90M Z90M 管理块 炮塔胶 只转炮管 创造模式不打步兵 玩家VS载具 APS四发 装填` → [近卫坦克火控](lessons/guard-tank-combat.md)；`击毁回正 车尾四块 炮塔爆反 殉爆 弹塔 RPG断履带` → [接续与损伤](lessons/guard-tank-damage.md)
 - `RPG打中无特效 爆反只消失 APS有弹空模型 VMOD蓝图`→[命中反馈与弹药外观恢复](lessons/rpg-aps-feedback.md)；源码/台架/API已验，实机待验
 - [TAOV 蓝图错位](lessons/taov-palette.md)
-- 土墙/洞口/河湖/泡水→[地表水系](lessons/continent-surface-hydrology-v3.md)
+- [河口断流和含水半砖](lessons/2026-12-18-estuary.md) · 土墙/洞口/河湖/泡水→[地表水系](lessons/continent-surface-hydrology-v3.md)
 - `云影 时间回退`→[天气云影](lessons/weather-rain-thunder-scope.md)
 - `低空转弯 PAC后TPS wetAir getChunkBlocking seat_2 MixinMerged SamMesh法线 士兵顶点`→[飞行乘员同步等块](lessons/flight-passenger-chunk-waits.md)
 - [单大陆城镇与公路预建](lessons/campaign-infrastructure-prebuild.md)

@@ -97,7 +97,7 @@ public final class ContinentTerrainEvents {
 						+ " is unreadable; file preserved and world generation stopped (no automatic version migration)", e);
 			}
 			if (loaded == null)
-				throw new IllegalStateException("Continent guide " + file + " uses an unsupported version (supported: 2 and "
+				throw new IllegalStateException("Continent guide " + file + " uses an unsupported version (supported: 2, 3 and "
 						+ ContinentGuide.VERSION + "); file preserved and world generation stopped");
 			if (!loaded.matches(spec.seed, spec.xs(), spec.zs()))
 				throw new IllegalStateException("Continent guide " + file
