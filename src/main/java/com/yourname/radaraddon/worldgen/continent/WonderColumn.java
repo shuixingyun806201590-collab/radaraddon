@@ -18,14 +18,18 @@ final class WonderColumn {
         OBSIDIAN("obsidian"), ROSE("pink_terracotta"), GRANITE("granite"), BROWN("brown_terracotta"),
         PALE("smooth_basalt"), MUD("mud"), SANDSTONE("sandstone"), SAND("sand"), WATER("water"),
         NEEDLES("spruce_leaves[persistent=true]"), SHADE("dark_oak_leaves[persistent=true]"),
-        PINK("cherry_leaves[persistent=true]"), LICHEN("mossy_cobblestone");
+        PINK("cherry_leaves[persistent=true]"), LICHEN("mossy_cobblestone"),
+        GLOW("shroomlight"), PEARL("pearlescent_froglight"), CARPET("moss_carpet"),
+        AZALEA("flowering_azalea"), FERN("fern"), SPORE("spore_blossom"),
+        VINE("cave_vines_plant[berries=false]"), FRUIT("cave_vines_plant[berries=true]"),
+        BERRIES("cave_vines[age=25,berries=true]");
         final String key;
         Rock(String key){this.key="minecraft:"+key;}
     }
 
     int top, opening, lintel, tint, family, variant, base, amplitude, shift;
     int waterTop, limit;
-    boolean trail, apron, cliff;
+    boolean trail, apron, cliff, weathered;
     double vein;
     private double gapStart, gapEnd;
     double fine;
@@ -105,6 +109,7 @@ final class WonderColumn {
         double r2=dx*dx+dz*dz;
 
         int id=site.index();
+        weathered=site.weathered();
         family=id/8;
         variant=id%8;
         long seed=site.key();
@@ -118,7 +123,7 @@ final class WonderColumn {
         shift=(int)floor(9*n+3.1*fine+7*v+3.7*sin(11*u+3*v)+2.4*vein);
         if(r2>=1)return;
         // The rock arches already warp their ridge and both mouths together.
-        double amount=id==34||id==53||id==55||family==3?0:family==5?.003:family==7?.001:family==6||id==37?.010:.033;
+        double amount=id==37&&weathered?.009:id==34||id==53||id==55||family==3?0:family==5?.003:family==7?.001:family==6||id==37?.010:.033;
         if(amount!=0){
             u+=amount*(n+.29*fine);
             v+=amount*(WonderSite.noise(seed^1597,dx*5,dz*5)+.21*fine);
@@ -152,6 +157,10 @@ final class WonderColumn {
             double sill=family==6?0:base-61;
             opening=(int)round(61+(sill+gapStart*amplitude)*envelope);
             lintel=min(top,(int)round(61+(base-61+gapEnd*amplitude)*envelope));
+            // The last one or two voxels of a shelf can quantize into a detached flake
+            // where the outer envelope meets sea level. Merge these shallow hollows into the talus.
+            if(weathered && id==37 && (lintel-opening<4 || top-lintel<2))
+                opening=lintel=FLOOR;
         }
 
     }
@@ -186,6 +195,14 @@ final class WonderColumn {
             if(!apron && family==6 && (variant==0||variant==3||variant==6))return vein<-.27?Rock.CHALK:Rock.WHITE;
             if(vein>.68&&fine>-.3)return Rock.LICHEN;
             return vein>.34?Rock.TUFF:vein<-.36?Rock.GREY:Rock.STONE;
+        }
+        if(weathered && !apron && family==4 && variant==5) {
+            if(depth==0 && !cliff)return vein<-.29?Rock.GRASS:Rock.MOSS;
+            double bedding=sin((y+shift)*.29+vein*1.7)+.45*sin(.64*y+shift);
+            if(vein>.6 && bedding<.5)return Rock.LICHEN;
+            if(bedding>.93)return vein<-.35?Rock.CHALK:Rock.GREY;
+            if(bedding<-.54)return Rock.TUFF;
+            return vein<-.38?Rock.GREY:Rock.STONE;
         }
         if(apron){
             if(depth==0){
@@ -223,8 +240,16 @@ final class WonderColumn {
             case 4 -> depth<2 || band<5&&fine>.42?Rock.MOSS:vein<-.39?Rock.CHALK:shale;
             case 5 -> {
                 // Cavities beneath the crown retain a mossy root terrace under them.
+                if(weathered && tint!=0 && y<opening && y>base+6 && depth<6)
+                    yield vein<-.42?Rock.MOSS:variant==4?Rock.BIRCH:Rock.OAK;
+                if(weathered && tint==8 && y>=lintel && y-lintel<5+vein*3)
+                    yield variant==4?Rock.BIRCH:vein>.21?Rock.BARK:Rock.OAK;
                 if(tint==0 || y<opening||y<=base+5)yield depth<2?(fine>0?Rock.GRASS:Rock.MOSS):Rock.SOIL;
                 boolean canopy=tint==7 || y>base+(top-base)*.68;
+                if(!canopy && weathered){
+                    double seam=vein+.23*sin(.11*y+shift*.076)+.13*cos(.043*y+vein*4);
+                    yield seam>.66?Rock.BARK:variant==4?Rock.BIRCH:seam<-.29?Rock.FIR:Rock.OAK;
+                }
                 if(!canopy)yield variant==4?Rock.BIRCH:(fleck&7)==0?Rock.BARK:variant%2==0?Rock.OAK:Rock.FIR;
                 if(depth==0 || (depth<3&&vein>.33) || y==lintel){
                     if(variant==4)yield vein<-.73?Rock.FLOWER:Rock.PINK;

@@ -100,6 +100,7 @@ final class WonderLayout {
                     }
                 }
                 cells[best.slot]=WonderHaven.attach(WonderSite.create(id,x,z,key,angle),g);
+                if(g.version<4)cells[best.slot]=cells[best.slot].legacy();
                 used[family]++;budget--;progress=true;
             }
             if(!progress)break;

@@ -43,6 +43,8 @@ final class WonderSurface {
         }
     }
 
+    static BlockState state(WonderColumn.Rock rock){return Palette.STATES[rock.ordinal()];}
+
     static void finish(ChunkAccess chunk,TerrainWorldSnapshot snapshot){
         var g=snapshot.guide();
         if(g==null||g.version<3||!g.hasWater()||chunk.getStatus().isOrAfter(ChunkStatus.FEATURES))return;
@@ -58,6 +60,15 @@ final class WonderSurface {
             col.sample(site,x,z,WonderLayout.bank(g.water(x,z,water),water));
         }
         BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
+        WonderBloom.Sink bloom=(x,y,z,rock)->{
+            var state=Palette.STATES[rock.ordinal()];
+            var old=chunk.getBlockState(pos.set(x,y,z));
+            if(old!=state && !old.hasBlockEntity() && old.getFluidState().isEmpty() &&
+                    (old.isAir() || ContinentNaturalSurface.ground(old) || old.is(Blocks.DARK_OAK_WOOD)
+                    || old.is(Blocks.SPRUCE_WOOD) || old.is(Blocks.BIRCH_WOOD)
+                    || old.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock))
+                chunk.setBlockState(pos,state,false);
+        };
         for(int dz=0;dz<16;dz++)for(int dx=0;dx<16;dx++){
             int k=19+dx+18*dz;
             var col=columns[k];
@@ -93,6 +104,20 @@ final class WonderSurface {
                     if(old!=want && !old.hasBlockEntity() && ContinentGenerationSurface.replaceableTerrain(old))
                         chunk.setBlockState(pos,want,false);
                 }
+            }
+            if(WonderBloom.suitable(col) && col.lintel<chunk.getMaxBuildHeight()
+                    && col.opening>chunk.getMinBuildHeight() && !g.water(x,z,water)){
+                int roof=col.lintel,soil=col.opening-1;
+                // Density unions may leave a real hillside higher than the analytic sill.
+                // Find actual support and skip flooded or interrupted floors.
+                while(soil+5<roof && !chunk.getBlockState(pos.set(x,soil+1,z)).isAir())soil++;
+                var bottom=chunk.getBlockState(pos.set(x,soil,z));
+                var cap=chunk.getBlockState(pos.set(x,roof,z));
+                boolean dry=col.waterTop<=0 && ContinentNaturalSurface.ground(bottom);
+                boolean hung=ContinentNaturalSurface.ground(cap) || cap.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock
+                        || cap.is(Blocks.DARK_OAK_WOOD) || cap.is(Blocks.BIRCH_WOOD) || cap.is(Blocks.SPRUCE_WOOD);
+                if(soil+5<roof && chunk.getBlockState(pos.set(x,roof-1,z)).isAir())
+                    WonderBloom.draw(site,x,z,soil,roof,dry,hung,bloom);
             }
         }
         var haven=site.haven();

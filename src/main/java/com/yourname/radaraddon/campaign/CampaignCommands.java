@@ -21,6 +21,8 @@ public final class CampaignCommands {
             .then(Commands.literal("pac").executes(c->CampaignPacTest.start(c.getSource())))
             .then(Commands.literal("off").executes(c->CampaignPacTest.stop(c.getSource()))))
         .then(Commands.literal("debug").requires(s->s.hasPermission(2)).executes(c->CampaignDebug.report(c.getSource())))
+        .then(Commands.literal("understory").requires(s->s.hasPermission(2))
+            .executes(c->com.yourname.radaraddon.worldgen.continent.WonderLightRepair.start(c.getSource())))
         .then(Commands.literal("estuary").requires(s->s.hasPermission(2))
             .then(Commands.literal("preview").executes(c->CampaignEstuary.plan(c.getSource(),null)))
             .then(Commands.literal("open").then(Commands.argument("code",StringArgumentType.word())

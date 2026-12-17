@@ -86,6 +86,7 @@ final class WonderWilds {
             double steps=floor(ledge)+smooth(.59,.96,ledge-floor(ledge));
             return (steps/9+q*.051)*(1-.43*cone(wash,.143)*smooth(.04,.61,z));
         }
+        if(v==5 && c.weathered)return vaults(x,z,n,f,c,h);
         double step=v==5?.30:v==7?.147:.213;
         int i=(int)floor(x/step+.5),j=(int)floor(z/step+.5);
         for(int a=i-1;a<=i+1;a++)for(int b=j-1;b<=j+1;b++){
@@ -125,9 +126,47 @@ final class WonderWilds {
         return h;
     }
 
+    // Oblique strata, fluted buttresses and an eroded, tapered lip. Only the highest
+    // overlapping shelf owns a column's opening. The surrounding talus stays low.
+    private static double vaults(double x,double z,double n,double f,WonderColumn c,double ground){
+        double step=.30, best=ground, bottom=0, foot=ground;
+        int i=(int)floor(x/step+.5),j=(int)floor(z/step+.5);
+        for(int a=i-1;a<=i+1;a++)for(int b=j-1;b<=j+1;b++){
+            long k=hash(235654,a,b);
+            double cx=(a+.56*(rand(k)-.5))*step,cz=(b+.56*(rand(k*157)-.5))*step;
+            double l=xy(cx,cz);
+            if(l>.77)continue;
+            double w=step*(.41+.22*rand(k*743));
+            double u=(x-cx+.27*(z-cz))/w,v=(z-cz)*(.81+.31*rand(k*277))/w;
+            double d=xy(u,v);
+            if(d>1.48)continue;
+            double theta=atan2(v,u)+6*rand(k*199);
+            double wave=sin(3*theta+.7*d)+.67*sin(5*theta-1.5*d)+.35*sin(9*theta+2.1*d);
+            double q=d*(1+.089*wave+.041*n+.009*f);
+            double amp=a==0&&b==0?1.01:(.52+.52*rand(k*817))*(1-.40*l);
+            double rib=pow(max(0,cos(6*theta+2.2*d+.8*n)),3);
+            double fork=pow(max(0,cos(11*theta-4*d+.4*f)),4);
+            double spine=.28+.075*wave+.078*rand(k*19)+.038*n;
+            double flare=1-smooth(spine,1.16,q);
+            double root=amp*flare*(.075+.22*rib+.083*fork+.047*n);
+            foot=max(foot,root);
+            if(q>=1)continue;
+            double shelf=.082*sin(theta*3+q*2)+.053*v+.045*n+.023*f;
+            double roof=amp*(.97-.12*q*q-.19*smooth(.59,1,q)+shelf);
+            if(roof<=best)continue;
+            double span=smooth(spine,spine+.33,q);
+            double drop=(.11*fork+.28*rib)*flare;
+            double vault=amp*(.19+.34*sqrt(span)+.055*q+shelf-drop);
+            best=roof;
+            bottom=q<spine+.095*rib?0:min(roof-.058,vault);
+        }
+        if(bottom>foot+.02)c.gap(foot,bottom);
+        return max(best,foot);
+    }
+
     static double grove(int v,double x,double z,double n,double f,WonderColumn c){
         double r=xy(x,z), best=0, lower=1, buttress=0;
-        boolean trunk=false;
+        boolean trunk=false,limb=false;
         int count=switch(v){case 0 -> 1;case 1 -> 2;case 3 -> 17;case 5 -> 3;case 7 -> 10;default -> 22;};
         for(int i=0;i<count;i++){
             long k=hash(456190+v,i,77);
@@ -161,15 +200,24 @@ final class WonderWilds {
             q*=1+fluting+.047*n+.014*f;
             double bole=.158+.034*sin(8*ang)+.018*n+.012*f;
             if(v==0)bole+=.055;
+            double fork=pow(max(0,cos(13*ang-4*d+.72*n)),4);
+            if(c.weathered)bole+=.048*branch+.029*fork+.016*sin(4*ang+1.7*d);
             boolean wood=d<bole;
+            double aerial=0;
             if(v==0){
                 double drop=.57+.091*cos(4*ang);
-                if(abs(d-drop)<.043+.014*sin(5*ang)&&cos(9*ang+.44)>.967)wood=true;
+                if(c.weathered) {
+                    double separation=hypot((d-drop)*1.12,.14*sin((9*ang+.44)*.5));
+                    double core=.030+.012*sin(5*ang)+.007*f;
+                    if(separation<core)wood=true;
+                    aerial=1-smooth(core,.116,separation);
+                } else if(abs(d-drop)<.043+.014*sin(5*ang)&&cos(9*ang+.44)>.967)wood=true;
             }
             if(q>=1&&!wood)continue;
             // Buttresses flare from a narrow trunk into a ribbed system of roots.
             if(d<.79) {
                 double foot=.244*h*cone(d,.79)*pow(max(0,cos(8*ang+2*d)),3);
+                if(c.weathered)foot+=h*((.24*branch+.13*fork+.046)*cone(d,.84)+.215*aerial*aerial);
                 buttress=max(buttress,foot);
             }
             double crown=.055*sin(9*ang+4*q)*q+.029*cos(16*ang-1.8*q)*q;
@@ -198,6 +246,12 @@ final class WonderWilds {
                 top+=(fringe-top)*tip+h*tuft*q*(1-tip);
                 bot+=(fringe-.058-bot)*tip;
             }
+            if(c.weathered && !wood) {
+                double spread=1-smooth(.27,.94,q);
+                double rib=spread*(branch+.53*fork);
+                bot-=h*(.187*aerial*aerial+.114*rib+.105*cone(d,.54)+.022*sin(5*ang+6*q));
+                if(bot<lower)limb=rib>.31 || aerial>.14;
+            }
             // A minimum lip connects overlapping branches after height quantization.
             top=max(top,bot+.059);
             if(wood)trunk=true;
@@ -208,7 +262,7 @@ final class WonderWilds {
             double roots=max(buttress,.043*cone(r,.92)+.018*n+.014*f);
             c.gap(max(0,roots),min(best-.055,lower));
         }
-        c.paint(trunk?9:7);
+        c.paint(trunk?9:limb?8:7);
         return best;
     }
 

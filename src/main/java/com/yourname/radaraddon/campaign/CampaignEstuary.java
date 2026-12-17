@@ -25,12 +25,25 @@ import java.util.Map;
 public final class CampaignEstuary {
     private CampaignEstuary() {}
     private record Edit(BlockPos pos,BlockState before,BlockState after){}
-    private record Job(CommandSourceStack source,ArrayDeque<Edit> edits){}
+    private static final class Job {
+        final CommandSourceStack source;
+        final String confirm;
+        final java.util.Iterator<Map.Entry<EstuaryRoute.Column,Integer>> columns;
+        final ArrayDeque<Edit> edits=new ArrayDeque<>();
+        final com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot snap;
+        int minX=Integer.MAX_VALUE,minZ=minX,maxX=Integer.MIN_VALUE,maxZ=maxX;
+        int hash,crust;
+        boolean blocked,writing;
+        Job(CommandSourceStack source,String confirm,Map<EstuaryRoute.Column,Integer> plan,TerrainWorldSnapshot snap){
+            this.source=source;this.confirm=confirm;this.snap=snap;
+            columns=plan.entrySet().iterator();hash=Long.hashCode(source.getLevel().getSeed());
+        }
+    }
     private static final Map<ServerLevel,Job> JOBS=new IdentityHashMap<>();
 
     private static LevelChunk loaded(ServerLevel l,int x,int z){
         LevelChunk chunk=l.getChunkSource().getChunkNow(x>>4,z>>4);
-        if(chunk==null)throw new IllegalArgumentException("请靠近沙带并等区块加载完成");
+        if(chunk==null)throw new IllegalArgumentException("请靠近河口并等区块加载完成，未加载位置 "+x+" "+z);
         return chunk;
     }
 
@@ -41,13 +54,19 @@ public final class CampaignEstuary {
     }
 
     private static boolean beach(BlockState s){
+        var id=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock());
+        if(id.getNamespace().equals("farmersdelight") && (id.getPath().equals("sandy_shrub") || id.getPath().startsWith("wild_")))return true;
+        if(s.is(net.minecraft.tags.BlockTags.FLOWERS)||s.is(net.minecraft.tags.BlockTags.LEAVES)
+                ||s.is(Blocks.TALL_GRASS)||s.is(Blocks.FERN)||s.is(Blocks.LARGE_FERN)||s.is(Blocks.SUGAR_CANE)
+                ||s.is(Blocks.GRANITE)||s.is(Blocks.DIORITE)||s.is(Blocks.TUFF)||s.is(Blocks.DEEPSLATE)
+                ||s.is(Blocks.MUD)||s.is(Blocks.COARSE_DIRT)||s.is(Blocks.TALL_SEAGRASS))return true;
         return s.is(Blocks.SAND)||s.is(Blocks.GRAVEL)||s.is(Blocks.SANDSTONE)||s.is(Blocks.CLAY)
                 ||s.is(Blocks.ANDESITE)||s.is(Blocks.DIRT)||s.is(Blocks.GRASS_BLOCK)||s.is(Blocks.STONE)||s.is(Blocks.GRASS)
                 ||s.is(Blocks.SEAGRASS)||s.is(Blocks.DEAD_BUSH)||salt(s);
     }
 
-    private static void guard(ServerLevel l,BlockPos pos,BlockState s){
-        if(!beach(s)||s.hasBlockEntity()||CampaignRoadGround.inBuiltTown(l,pos)
+    private static void guard(ServerLevel l,BlockPos pos,BlockState s,boolean pebble){
+        if((!pebble&&!beach(s))||s.hasBlockEntity()||CampaignRoadGround.inBuiltTown(l,pos)
                 ||CampaignRoads.placedByRoads(l,pos,s)||CampaignVillages.owns(l,pos)||CampaignProtection.locked(l,pos))
             throw new IllegalArgumentException("有建筑、保护或未知方块，停止于 "+pos.toShortString());
     }
@@ -65,47 +84,60 @@ public final class CampaignEstuary {
                 return c.getBlockState(new BlockPos(x,62,z)).is(Blocks.WATER)
                         &&c.getBlockState(new BlockPos(x,63,z)).isAir();
             });
-            ArrayDeque<Edit> edits=new ArrayDeque<>();
-            int minX=Integer.MAX_VALUE,minZ=minX,maxX=Integer.MIN_VALUE,maxZ=maxX;
-            int hash=Long.hashCode(l.getSeed());
-            boolean blocked=false;
-            int crust=0;
-            for(var entry:columns.entrySet()){
-                int x=entry.getKey().x(),z=entry.getKey().z();
-                LevelChunk c=loaded(l,x,z);
-                int top=c.getHeight(Heightmap.Types.WORLD_SURFACE,x&15,z&15);
-                if(top>69 || top<62 || snap.table().distance(x,z)>com.yourname.radaraddon.worldgen.continent.ContinentRegion.INNER || !l.getWorldBorder().isWithinBounds(new BlockPos(x,62,z)))
-                    throw new IllegalArgumentException("超出低矮海滩或战区范围，已取消 "+x+" "+z);
-                for(int y=top;y>entry.getValue();y--){
-                    BlockPos p=new BlockPos(x,y,z);
-                    BlockState s=c.getBlockState(p);
-                    if(s.is(Blocks.WATER)||s.isAir()&&y>62)continue;
-                    if(y<=60 && s.is(net.minecraftforge.common.Tags.Blocks.ORES))break;
-                    guard(l,p,s);
-                    if(salt(s))crust++;
-                    if(y==62)blocked=true;
-                    edits.add(new Edit(p,s,(y>62?Blocks.AIR:Blocks.WATER).defaultBlockState()));
-                    hash=31*(31*hash+p.hashCode())+Block.getId(s);
-                    minX=Math.min(minX,x);minZ=Math.min(minZ,z);maxX=Math.max(maxX,x);maxZ=Math.max(maxZ,z);
-                    if(edits.size()>24000)throw new IllegalArgumentException("所需改动超过 24000 格，已取消");
-                }
-            }
-            if(!blocked)throw new IllegalArgumentException("未发现阻塞海面的沙带");
-            String code=Integer.toHexString(hash);
-            if(confirm==null){
-                String summary="预览，尚未修改。范围 X "+minX+"…"+maxX+" Z "+minZ+"…"+maxZ+"，共 "+edits.size()
-                        +" 格，含盐层 "+crust+" 格。无法识别玩家铺的天然材料，请确认已备份并检查范围。执行 /campaign estuary open "+code;
-                source.sendSuccess(()->Component.literal(summary).withStyle(style->style.withClickEvent(
-                        new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND,
-                                "/campaign estuary open "+code))),false);
-            }else{
-                if(!code.equals(confirm))throw new IllegalArgumentException("预览已变化，请重新预览");
-                JOBS.put(l,new Job(source,edits));
-                source.sendSuccess(()->Component.literal("开始逐段疏通，请留在附近"),true);
-            }
-            return edits.size();
+            JOBS.put(l,new Job(source,confirm,columns,snap));
+            source.sendSuccess(()->Component.literal("正在逐段核对完整河宽与海床，请留在河口附近"),false);
+            return 1;
         }catch(IllegalArgumentException e){
             source.sendFailure(Component.literal(e.getMessage()));return 0;
+        }
+    }
+
+    // Survey the complete fan before touching the first block. Dense beaches can be hundreds
+    // of thousands of cells, so neither the preview nor its second validation runs in one tick.
+    private static void survey(ServerLevel l,Job job,long start){
+        for(int n=0;n<96 && job.columns.hasNext();n++){
+            var entry=job.columns.next();
+            int x=entry.getKey().x(),z=entry.getKey().z();
+            LevelChunk c=loaded(l,x,z);
+            int top=c.getHeight(Heightmap.Types.WORLD_SURFACE,x&15,z&15);
+            if(top>86 || top<62 || job.snap.table().distance(x,z)>com.yourname.radaraddon.worldgen.continent.ContinentRegion.INNER
+                    || !l.getWorldBorder().isWithinBounds(new BlockPos(x,62,z)))
+                throw new IllegalArgumentException("超出海滩或战区范围 "+x+" "+z);
+            for(int y=top;y>entry.getValue();y--){
+                BlockPos p=new BlockPos(x,y,z);
+                BlockState s=c.getBlockState(p);
+                if(s.is(Blocks.WATER)||s.isAir()&&y>62)continue;
+                if(y<=60 && s.is(net.minecraftforge.common.Tags.Blocks.ORES))break;
+                // V3's loose shore pebbles are also ordinary slabs. Restrict them to the
+                // natural shore, with no waterlogging, road, claim or structure above them.
+                boolean pebble=y==top && s.is(Blocks.COBBLESTONE_SLAB) && s.getFluidState().isEmpty()
+                        && s.getValue(net.minecraft.world.level.block.SlabBlock.TYPE)==net.minecraft.world.level.block.state.properties.SlabType.BOTTOM
+                        && com.yourname.radaraddon.worldgen.continent.ContinentNaturalSurface.ground(c.getBlockState(p.below()));
+                guard(l,p,s,pebble);
+                if(salt(s))job.crust++;
+                if(y==62)job.blocked=true;
+                job.edits.add(new Edit(p,s,(y>62?Blocks.AIR:Blocks.WATER).defaultBlockState()));
+                job.hash=31*(31*job.hash+p.hashCode())+Block.getId(s);
+                job.minX=Math.min(job.minX,x);job.minZ=Math.min(job.minZ,z);
+                job.maxX=Math.max(job.maxX,x);job.maxZ=Math.max(job.maxZ,z);
+                if(job.edits.size()>900000)throw new IllegalArgumentException("河口过大，已取消");
+            }
+            if(System.nanoTime()-start>=1_000_000L)return;
+        }
+        if(job.columns.hasNext())return;
+        if(!job.blocked)throw new IllegalArgumentException("未发现阻塞海面的沙带");
+        String code=Integer.toHexString(job.hash);
+        if(job.confirm==null){
+            JOBS.remove(l);
+            String summary="全宽预览，尚未修改。X "+job.minX+"…"+job.maxX+" Z "+job.minZ+"…"+job.maxZ
+                    +"，共 "+job.edits.size()+" 格，含盐层 "+job.crust+" 格。天然材料及露天圆石半砖可能是玩家放置的，请备份并检查。执行 /campaign estuary open "+code;
+            job.source.sendSuccess(()->Component.literal(summary).withStyle(style->style.withClickEvent(
+                    new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND,
+                            "/campaign estuary open "+code))),false);
+        }else{
+            if(!code.equals(job.confirm))throw new IllegalArgumentException("预览已变化，请重新预览");
+            job.writing=true;
+            job.source.sendSuccess(()->Component.literal("开始全宽疏通，请留在附近"),true);
         }
     }
 
@@ -115,13 +147,15 @@ public final class CampaignEstuary {
         if(job==null)return;
         try{
             long start=System.nanoTime();
+            if(!job.snap.isCurrent())throw new IllegalArgumentException("地形数据已变更");
+            if(!job.writing){survey(l,job,start);return;}
             for(int i=0;i<96&&!job.edits.isEmpty();i++){
                 Edit e=job.edits.remove();
                 BlockPos p=e.pos;
                 BlockState now=loaded(l,p.getX(),p.getZ()).getBlockState(p);
                 if(now==e.after || now.is(Blocks.WATER) && e.after.isAir() && p.getY()==63)continue;
                 if(now!=e.before)throw new IllegalArgumentException("方块发生变化 "+p.toShortString());
-                guard(l,p,now);
+                guard(l,p,now,now.is(Blocks.COBBLESTONE_SLAB));
                 if(!l.setBlock(p,e.after,Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS))
                     throw new IllegalArgumentException("写入失败 "+p.toShortString());
                 if(p.getY()==63 && e.after.isAir()){
@@ -140,7 +174,7 @@ public final class CampaignEstuary {
             }
         }catch(IllegalArgumentException e){
             JOBS.remove(l);
-            job.source.sendFailure(Component.literal("疏通中断，保留已完成部分。"+e.getMessage()));
+            job.source.sendFailure(Component.literal((job.writing?"疏通中断，保留已完成部分。":"检查中止，未改动。")+e.getMessage()));
         }
     }
 

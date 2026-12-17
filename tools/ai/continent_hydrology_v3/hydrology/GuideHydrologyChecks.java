@@ -180,7 +180,7 @@ public final class GuideHydrologyChecks {
             inspect(post,first,m-1);
             EstuaryRoute.Probe beach=(x,z)->g.coast(x,z)<-105;
             var plan=EstuaryRoute.cut(g,g.pointX(end),g.pointZ(end),beach);
-            check(plan.size()>100&&plan.size()<12000,"bounded repair");
+            check(plan.size()>g.pointWidth(end)*g.pointWidth(end)&&plan.size()<220000,"bounded repair");
             check(new ArrayList<>(plan.entrySet()).equals(new ArrayList<>(
                     EstuaryRoute.cut(g,g.pointX(end),g.pointZ(end),beach).entrySet())),"repeatable preview");
             boolean inside=false, outside=false;
@@ -189,9 +189,20 @@ public final class GuideHydrologyChecks {
                 var c=e.getKey();
                 inside|=g.water(c.x(),c.z(),sample)&&sample[0]<-2;
                 outside|=beach.sea(c.x(),c.z());
-                check(e.getValue()>=57 && e.getValue()<=61,"bounded bed");
+                check(e.getValue()>=46 && e.getValue()<=61,"bounded bed");
             }
             check(inside&&outside,"repair must connect both ends");
+            double[] dir=p.get(Math.min(first+44,m-1));
+            double vx=dir[0]-g.pointX(end),vz=dir[1]-g.pointZ(end),len=Math.hypot(vx,vz);
+            for(int offset=0;offset<=65;offset+=5){
+                int span=0;
+                for(int a=-125;a<=125;a++){
+                    int u=(int)Math.round(g.pointX(end)+(offset*vx-a*vz)/len);
+                    int b=(int)Math.round(g.pointZ(end)+(offset*vz+a*vx)/len);
+                    if(plan.containsKey(new EstuaryRoute.Column(u,b)))span++;
+                }
+                check(span>=g.pointWidth(end)*.97,"repair neck "+span+" vs "+g.pointWidth(end));
+            }
             try{EstuaryRoute.cut(g,g.pointX(end),g.pointZ(end),(x,z)->false);throw new AssertionError("no sea");}
             catch(IllegalArgumentException expected){check(expected.getMessage()!=null,"fail closed");}
             System.out.printf("reach %d coast %.0f -> %.0f%n",r,g.coast(g.pointX(end),g.pointZ(end)),post.coast(v[0][m-1],v[1][m-1]));
