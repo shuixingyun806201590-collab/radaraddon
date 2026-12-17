@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.campaign.front.FrontEdge;
+import com.yourname.radaraddon.campaign.front.FrontPlan;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -33,7 +34,7 @@ final class FrontJournal {
     }
     boolean belongs(FrontEdge edge) {
         long start=(long)strip*32;
-        return (axes & (edge.alongX()?X:Z))!=0 && edge.key(strip,side,0)==id
+        return (axes & (edge.alongX()?X:Z))!=0 && edge.key(strip,side,FrontPlan.bandFor(part))==id
                 && start>=edge.lo() && start+32<=edge.hi();
     }
 
@@ -120,7 +121,7 @@ final class FrontJournal {
                 || !tag.contains("side",Tag.TAG_INT) || !tag.contains("part",Tag.TAG_INT))return null;
         var j=new FrontJournal(tag.getLong("id"),tag.getInt("strip"),tag.getInt("side"),tag.getInt("part"));
         ListTag tail=tag.getList("tail",Tag.TAG_COMPOUND);
-        if(Math.abs(j.side)!=1 || j.part<0 || j.part>19 || tail.isEmpty() || tail.size()>2048)return null;
+        if(Math.abs(j.side)!=1 || FrontPlan.bandFor(j.part)<0 || tail.isEmpty() || tail.size()>2048)return null;
         var blocks=BuiltInRegistries.BLOCK.asLookup();
         for(Tag raw:tail) {
             CompoundTag t=(CompoundTag)raw;

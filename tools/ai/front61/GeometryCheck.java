@@ -12,7 +12,8 @@ import java.util.*;
 /** Pure Java 17. Compile with OperationGeometry and the campaign/front voxel classes. */
 public final class GeometryCheck {
     private static final int[] SIDES = {-1, 1};
-    private static int snapshots, pieces, blocks, keys, lines;
+    private static int snapshots, pieces, blocks, keys, lines, batches, shortCuts;
+    private static final int DEPTH=320;
     private static String context = "";
 
     private static void require(boolean ok, String reason) {
@@ -103,7 +104,6 @@ public final class GeometryCheck {
             }
         }
         require(cells.isEmpty(), "trench gap across strips or connector");
-        lines++;
     }
 
     private static void checkPlan(FrontEdge edge, int strip, int side, boolean full, Set<Long> cuts) {
@@ -114,19 +114,37 @@ public final class GeometryCheck {
             var want=finalPlan.stream().filter(p->p.stage()<=stage).sorted(Comparator.comparingInt(FrontPiece::part)).toList();
             var got=FrontPlan.strip(edge,strip,side,s).stream().sorted(Comparator.comparingInt(FrontPiece::part)).toList();
             require(got.equals(want), "changed earlier footprint, stage "+s);
+            var split=new ArrayList<FrontPiece>();
+            for (int band=0;band<6;band++) {
+                var batch=FrontPlan.band(edge,strip,side,s,band);
+                int since=switch(band){case 0->1;case 2,4->3;default->2;};
+                require(FrontPlan.enabled(band,s)==(s>=since),"incorrect band clock");
+                if(s<since)require(batch.isEmpty(),"premature band "+band);
+                for(var piece:batch)require(bandOf(piece.part())==band,"misplaced piece");
+                split.addAll(batch);
+                batches++;
+            }
+            split.sort(Comparator.comparingInt(FrontPiece::part));
+            require(split.equals(got),"independent batches disagree with combined plan at stage "+s);
             snapshots++;
         }
         String[] compass={"north","east","south","west"};
         int rotation=edge.alongX()?(side>0?0:2):(side>0?3:1);
         Set<Long> ids=new HashSet<>();
-        int[] owners=new int[32*128], heights=new int[owners.length];
+        int[] owners=new int[32*DEPTH], heights=new int[owners.length];
         int flags=0;
+        Set<Long> initial=full?new HashSet<>():null;
+        int early=0,main=0,second=0,third=0;
         for(FrontPiece p:finalPlan) {
             pieces++;
-            require(!p.blocks().isEmpty() && p.part()>=0, "empty plan or negative piece");
+            int band=bandOf(p.part());
+            require(!p.blocks().isEmpty() && band>=0 && FrontPlan.bandFor(p.part())==band, "empty or invalid piece");
             require(ids.add(edge.key(strip,side,p.part())), "duplicate part key");
             flags|=1<<p.stage();
-            require(p.level()==(p.stage()>=3), "inconsistent foundation");
+            int expected=p.part()==16?(Math.floorMod(strip,3)==0?3:4):
+                    p.part()<4?1:(band==2||band==4)?3:2;
+            require(p.stage()==expected, "incorrect phase");
+            require(p.level()==(p.part()==16), "inconsistent foundation");
             boolean oriented=false,entrance=false;
             require(p.level()==(p.post()!=null), "post ownership");
             if (p.level()) require(p.part()==16 && p.post().role()==FrontRole.of(strip), "post role");
@@ -136,7 +154,7 @@ public final class GeometryCheck {
                 blocks++;
                 int k=edge.major(b.x(),b.z()), r=(edge.minor(b.x(),b.z())-edge.at(k))*side;
                 int u=k-strip*32;
-                if(u<0 || u>=32 || r<1 || r>=128) throw new AssertionError("crossed strip or ownership: "+b+" part="+p.part()+" "+context);
+                if(u<0 || u>=32 || r<1 || r>=DEPTH) throw new AssertionError("crossed strip or ownership: "+b+" part="+p.part()+" "+context);
                 if(p.part()==13 || p.part()==14) require(u/16==p.part()-13, "wire intrudes on next half");
                 if(p.level()){
                     var ref=cells.get(n++);
@@ -155,28 +173,48 @@ public final class GeometryCheck {
                         }
                     }
                 }
-                int i=u*128+r;
+                int i=u*DEPTH+r;
                 if(owners[i]!=0 && owners[i]!=p.part()+1) throw new AssertionError("two pieces in one column: "+b+" parts="+(owners[i]-1)+","+p.part()+" "+context);
                 owners[i]=p.part()+1;
                 require(b.dy()>=-8 && b.dy()<=16 && !b.state().isBlank(), "bad voxel");
                 int bit=1<<(b.dy()+8);
                 require((heights[i]&bit)==0, "repeated voxel");
                 heights[i]|=bit;
-                if(full && p.part()<=12 && b.dy()==0 && b.state().equals("air")) cuts.add(column(b.x(),b.z()));
+                if(b.dy()==0 && b.state().equals("air")){
+                    if(p.part()<4){
+                        early|=1<<u;
+                        if(full)initial.add(column(b.x(),b.z()));
+                    }
+                    if(p.part()<8)main|=1<<u;
+                    if(band==1)second|=1<<u;
+                    if(band==2)third|=1<<u;
+                    if(full && p.part()<=11)cuts.add(column(b.x(),b.z()));
+                }
             }
             if(p.level()){
                 require(oriented && entrance && n==cells.size(), "missing slope or entrance");
                 require(x0==p.post().x() && z0==p.post().z() && p.post().dy()==FrontShelter.postHeight(p.post().role()),"post centre");
             }
         }
-        require(flags==(2|4|(Math.floorMod(strip,3)==0?8:16)), "missing phase");
+        require(early!=0 && early!=-1,"2 h must be interrupted");
+        if(full){connected(initial);shortCuts++;}
+        require(main==-1 && second==-1 && third==-1,"missing lane cross section");
+        require(flags==(2|4|8|(Math.floorMod(strip,3)==0?0:16)), "missing phase");
+    }
+
+    static int bandOf(int part) {
+        if(part<0 || part>51 || part>=20 && part<=24)return -1;
+        return part<20?0:part<=28?1:part<=32?2:part<=40?3:part<=48?4:5;
     }
 
     private static void keys() {
         Set<Long> seen = new HashSet<>();
+        require(FrontPlan.BANDS==6,"unexpected band count");
+        for(int part=-1;part<=63;part++)require(FrontPlan.bandFor(part)==bandOf(part),"legacy seal or band mismatch at "+part);
         for(FrontEdge edge:List.of(districtPair(0,0,0,100,17),districtPair(0,0,100,0,17)))
             for(int strip:new int[]{-937490,-65536,-17,-1,0,1,17,65536,937490})
-                for(int side:SIDES) for(int part=0;part<=19;part++) {
+                for(int side:SIDES) for(int part=0;part<=51;part++) {
+                    if(bandOf(part)<0)continue;
                     require(seen.add(edge.key(strip,side,part)), "cross-strip key collision");
                     keys++;
                 }
@@ -195,6 +233,7 @@ public final class GeometryCheck {
                 int strip=Math.floorDiv(e.major(x,z),32);
                 for(int j=strip-3;j<=strip+3;j++)checkPlan(e,j,side,true,cuts);
                 connected(cuts);
+                lines++;
             }
         }
         for(int seed=0;seed<64;seed++) {
@@ -202,7 +241,7 @@ public final class GeometryCheck {
             FrontEdge edge=districtPair(-32,-64,axis[0],axis[1],FrontEdge.mix(seed));
             for(int side:SIDES) for(int i=-3;i<=2;i++)checkPlan(edge,i,side,false,null);
         }
-        System.out.printf("PASS 4 age boundaries, %d keys, %d phase snapshots, %d connected lines, %d pieces, %d voxels%n",
-                keys,snapshots,lines,pieces,blocks);
+        System.out.printf("PASS 4 age boundaries, %d keys, %d phase snapshots, %d batches, %d initial cuts, %d connected lines, %d pieces, %d voxels%n",
+                keys,snapshots,batches,shortCuts,lines,pieces,blocks);
     }
 }

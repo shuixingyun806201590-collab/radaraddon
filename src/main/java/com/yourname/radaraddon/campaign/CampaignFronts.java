@@ -15,7 +15,7 @@ final class CampaignFronts {
     private final long[] since=new long[CampaignCityData.SLOTS];
     private long time;
     final FrontSites sites=new FrontSites();
-    private final Map<Long,Integer> done=new HashMap<>();
+    private final Map<Long,Long> done=new HashMap<>();
     private final Map<Long,FrontJournal> pending=new HashMap<>();
     private final ArrayDeque<FrontStrip> queue=new ArrayDeque<>();
     private final List<FrontEdge> edges=new ArrayList<>();
@@ -53,7 +53,7 @@ final class CampaignFronts {
         long[] a=tag.getLongArray("since");
         for(int i=0;i<Math.min(a.length,since.length);i++)since[i]=a[i]>=0&&a[i]<=time?a[i]:-1;
         long[] masks=tag.getLongArray("strips");
-        for(int i=1;i<masks.length;i+=2)done.put(masks[i-1],(int)masks[i]);
+        for(int i=1;i<masks.length;i+=2)done.put(masks[i-1],masks[i]);
         sites.load(tag,done);
         for(Tag raw:tag.getList("pending",Tag.TAG_COMPOUND)){
             FrontJournal j=FrontJournal.load((CompoundTag)raw);
@@ -145,13 +145,21 @@ final class CampaignFronts {
                 for(int j=0;j<=12;j++){
                     int index=mid+(j%2==0?j/2:-(j+1)/2);
                     int origin=index*32;
-                    if(origin<edge.lo() || origin+32>edge.hi()
-                            || Math.abs(edge.at(origin+16)-edge.minor(x,z))>224)continue;
-                    for(int side:new int[]{edge.home(),-edge.home()}){
-                        long id=edge.key(index,side,0);
-                        if((done.getOrDefault(id,0)&FrontStrip.seal(phase))!=0 || !scheduled.add(id)) continue;
-                        if(queue.size()>=128){startPlayer=(startPlayer+i+1)%n;return;}
-                        queue.addLast(new FrontStrip(edge,index,side,phase));
+                    if(origin<edge.lo() || origin+32>edge.hi())continue;
+                    int cross=edge.minor(x,z), delta=cross-edge.at(origin+16);
+                    if(Math.abs(delta)>464)continue;
+                    int nearer=delta<0?-1:1;
+                    for(int pass=0;pass<2;pass++){
+                        int side=pass==0?nearer:-nearer;
+                        for(int band=0;band<FrontPlan.BANDS;band++){
+                            if(!FrontPlan.enabled(band,phase))continue;
+                            int focus=FrontPlan.focus(edge,origin+16,side,band);
+                            if(Math.abs(focus-cross)>192)continue;
+                            long id=edge.key(index,side,band);
+                            if((done.getOrDefault(id,0L)&FrontStrip.seal(band,phase))!=0 || !scheduled.add(id))continue;
+                            if(queue.size()>=128){startPlayer=(startPlayer+i+1)%n;return;}
+                            queue.addLast(new FrontStrip(edge,index,side,phase,band));
+                        }
                     }
                 }
             }
@@ -167,13 +175,13 @@ final class CampaignFronts {
             stale=true;survey=null;queue.clear();return;
         }
         if(task.parts==null){
-            int k=task.index*32+16,m=e.at(k);
+            int k=task.index*32+16,m=FrontPlan.focus(e,k,task.side,task.band);
             if(CampaignVillages.chunk(l,e.x(k,m),e.z(k,m))==null){queue.remove();survey=null;return;}
         }
-        int mask=done.getOrDefault(task.id,0);
+        long mask=done.getOrDefault(task.id,0L);
         FrontPiece part=task.next(mask);
         if(part==null){
-            done.put(task.id,mask|FrontStrip.seal(task.stage));
+            done.put(task.id,mask|FrontStrip.seal(task.band,task.stage));
             queue.remove();survey=null;return;
         }
         FrontJournal job=pending.get(task.id);
@@ -192,9 +200,9 @@ final class CampaignFronts {
                 return;
             }
             pending.remove(task.id);
-            done.put(task.id,mask|(1<<job.part));
+            done.put(task.id,mask|(1L<<job.part));
             sites.add(job.site);
-        } else done.put(task.id,mask|(1<<part.part()));
+        } else done.put(task.id,mask|(1L<<part.part()));
     }
 
     static String status(ServerLevel l) {
@@ -208,6 +216,7 @@ final class CampaignFronts {
             int s=f.stage(e.held());
             text.append("\n").append(CampaignCitySiege.townName(cd,e.held())).append(" ↔ ")
                 .append(CampaignCitySiege.townName(cd,e.other())).append(" · ").append(FrontAge.name(s));
+            if(s>0)text.append(" · 每侧规划 ").append(Math.min(3,s)).append(" 道");
             if(s<4)text.append(" · 距下阶 ").append((FrontAge.remaining(f.time,f.since[e.held()])+1199)/1200).append(" 分钟");
             text.append(" · 边界中点 ").append((e.ax()+e.bx())/2).append(", ").append((e.az()+e.bz())/2);
         }

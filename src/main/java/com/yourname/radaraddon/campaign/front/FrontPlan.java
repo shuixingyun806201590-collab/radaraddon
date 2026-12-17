@@ -15,10 +15,13 @@ public final class FrontPlan {
     private final byte[] area=new byte[32*WIDTH];
     private static final byte SPUR=1, LIP=2, DIRT=3, WIRE=4, WOOD=5, PIT=6;
     private int courtX,courtZ;
+    private final int shift;
+    private final FrontDepth depth;
 
     private FrontPlan(FrontEdge edge,int index,int side,int stage) {
         this.e=edge; this.side=side; this.stage=stage;
         base=32*index;
+        shift=FrontDepth.offset(edge,0)-20;
         seed=edge.key(index,side,0);
         field=FrontEdge.mix(edge.seed()+side*7141L);
         int width=11+pick(seed+89,12);
@@ -45,11 +48,57 @@ public final class FrontPlan {
             }
         }
         for(int i=courtX-6;i<=courtX+6;i++)house[i]=(courtZ-e.at(base+i))*side;
+        depth=new FrontDepth(e,base,side,field,courtX);
     }
 
     public static List<FrontPiece> strip(FrontEdge edge,int strip,int side,int stage) {
         if(stage<1 || strip*32<edge.lo() || strip*32+32>edge.hi())return List.of();
-        return new FrontPlan(edge,strip,side,stage).build(strip);
+        var plan=new FrontPlan(edge,strip,side,stage);
+        List<FrontPiece> out=plan.build(strip);
+        for(int band=1;band<BANDS;band++)if(enabled(band,stage))out.addAll(plan.depth.parts(band));
+        return out;
+    }
+
+    public static final int BANDS=6;
+
+    public static int firstStage(int band){
+        return switch(band){
+            case 0 -> 1;
+            case 1,3,5 -> 2;
+            case 2,4 -> 3;
+            default -> Integer.MAX_VALUE;
+        };
+    }
+
+    public static boolean enabled(int band,int stage){return stage>=firstStage(band);}
+
+    public static int bandFor(int part){
+        if(part<0 || part>51)return -1;
+        if(part<20)return 0;
+        if(part<25)return -1; // legacy seals
+        if(part<33)return 1+(part-25)/4;
+        return 3+(part-33)/8;
+    }
+
+    /** Server work is split by distance, so a missing chunk on the far side
+     * never delays a piece in the player's own loaded area. */
+    public static List<FrontPiece> band(FrontEdge edge,int strip,int side,int stage,int band){
+        if(!enabled(band,stage) || strip*32<edge.lo() || strip*32+32>edge.hi())return List.of();
+        var plan=new FrontPlan(edge,strip,side,stage);
+        return band==0?plan.build(strip):plan.depth.parts(band);
+    }
+
+    /** Representative column for scheduling. An edge can be many unloaded chunks
+     * away from an already visible outer lane. No chunk ticket is needed here. */
+    public static int focus(FrontEdge edge,int k,int side,int band){
+        if(band<3)return center(edge,k,side,band);
+        if(band==5)return edge.at(k)+side*(FrontDepth.offset(edge,0)-20)/2;
+        return Math.floorDiv(center(edge,k,side,band-3)+center(edge,k,side,band-2),2);
+    }
+
+    public static int center(FrontEdge edge,int k,int side,int lane) {
+        long field=FrontEdge.mix(edge.seed()+side*7141L);
+        return edge.at(k)+side*FrontDepth.distance(edge,field,k,lane);
     }
 
     /** Ordered floor samples from the established channel centre through its
@@ -60,7 +109,7 @@ public final class FrontPlan {
         int i=plan.courtX,k=plan.base+i;
         List<FrontBlock> path=new ArrayList<>();
         for(int r=plan.body[i];r<=plan.house[i]-7;r++){
-            int m=edge.at(k)+side*r;
+            int m=edge.at(k)+side*(r+plan.shift);
             path.add(new FrontBlock(edge.x(k,m),-2,edge.z(k,m),plan.board(r)));
         }
         return path;
@@ -103,7 +152,7 @@ public final class FrontPlan {
             for(int r=body[i]-w-1;r<=body[i]+w+1;r++){
                 int offset=r-body[i];
                 boolean rim=Math.abs(offset)>w;
-                if(rim && offset>0 && (i==courtX || !early && get(i,r+1)==SPUR))rim=false;
+                if(rim && offset>0 && (i==courtX || depth.open(i) || !early && get(i,r+1)==SPUR))rim=false;
                 boolean path=offset==0;
                 ditch(i,r,part,rim,path,(i==first || i==last-1) && offset==-w);
             }
@@ -111,9 +160,10 @@ public final class FrontPlan {
         if(stage>=2){
             // The extension meets the first work at an opening already present in its parapet.
             // A few broken boards cross open gaps. Debris thins out toward unbroken grass.
-            for(int i=0;i<32;i++)for(int r=1;r<=61;r++) {
+            for(int i=0;i<32;i++)for(int r=1;r<=54;r++) {
                 if(Math.abs(r-body[i])<=width(i)+1 || Math.abs(r-house[i])<=6)continue;
                 if(i==courtX && r>house[i]+6 && r<=house[i]+8)continue;
+                if(depth.reserved(i,r+shift))continue;
                 long s=hash(i,r);
                 int kind=get(i,r);
                 int part=8+i/8;
@@ -150,7 +200,7 @@ public final class FrontPlan {
         FrontPost post=null;
         if(stage>=houseAge){
             int q=e.alongX()?(side>0?0:2):(side>0?3:1);
-            post=new FrontPost(e.x(base+courtX,courtZ),FrontShelter.postHeight(role),e.z(base+courtX,courtZ),role);
+            post=new FrontPost(e.x(base+courtX,courtZ+side*shift),FrontShelter.postHeight(role),e.z(base+courtX,courtZ+side*shift),role);
             for(var b:FrontShelter.design(houseAge,seed,role)){
                 int x=b.x(),z=b.z();
                 for(int j=0;j<q;j++){int t=x;x=-z;z=t;}
@@ -172,10 +222,10 @@ public final class FrontPlan {
     // Piecewise slopes with independent long and short waves. Equal world positions
     // have equal values across negative coordinates and strip boundaries.
     private int line(int k){
-        return 12+(int)Math.round(wave(k,1,21,field)*10+wave(k,0,10,field+17)*5);
+        return FrontDepth.distance(e,field,k,0)-shift;
     }
-    private int width(int i){return wave(base+i,0,6,field+338)>.68?2:1;}
-    private static double wave(int x,int z,int span,long salt){
+    private int width(int i){return FrontDepth.width(field,base+i,0);}
+    static double wave(int x,int z,int span,long salt){
         int u=Math.floorDiv(x,span),v=Math.floorDiv(z,span);
         long k=salt+u*17669L+v*48193L;
         double tx=Math.floorMod(x,span)/(double)span,tz=Math.floorMod(z,span)/(double)span;
@@ -184,7 +234,7 @@ public final class FrontPlan {
     }
     private long hash(int i,int r){return field+(long)(base+i)*61667+r*46559L;}
     private void put(int i,int r,int y,String state,int part){
-        int k=base+i,m=e.at(k)+r*side;
+        int k=base+i,m=e.at(k)+(r+shift)*side;
         parts.get(part).add(new FrontBlock(e.x(k,m),y,e.z(k,m),state));
     }
     private byte get(int i,int r){return i<0||i>=32||r<=0||r>=WIDTH?0:area[i*WIDTH+r];}
@@ -204,7 +254,7 @@ public final class FrontPlan {
     }
     private boolean branchCell(int i,int r) {
         return i>=0 && i<32 && r>0 && r<WIDTH && get(i,r)==SPUR
-            && r>body[i]+width(i)+1 && Math.abs(r-house[i])>6
+            && r>body[i]+width(i)+1 && Math.abs(r-house[i])>6 && !depth.reserved(i,r+shift)
             && !(i==courtX && r>house[i]+6 && r<=house[i]+8);
     }
     private void trimBranches(){
@@ -271,9 +321,13 @@ public final class FrontPlan {
         // A sloping map edge can leave a short gap even on a tightly fitted pad.
         int rim=body[courtX]+width(courtX)+1;
         if(house[courtX]-7>rim)branch(courtX,rim,courtX,house[courtX]-7,0);
-        // weathered apron towards the ground-level entrance
-        for(int a=0;a<=14;a++)for(int b=-2;b<=2;b++)
-            if(pick(seed+a*7+b,7)>Math.abs(b))mark(courtX+b,house[courtX]+7+a,DIRT);
+        // Tracks fan out and fade at different distances from each exit.
+        int length=6+pick(seed+770,10), turn=pick(seed+771,9)-4;
+        for(int a=0;a<=length;a++)for(int b=-2;b<=2;b++){
+            int track=courtX+b+Math.round(a*turn/(float)length);
+            if(pick(seed+a*7+b,8)>Math.abs(b)+3*a/length)
+                mark(track,house[courtX]+7+a+side*(e.at(base+courtX)-e.at(base+track)),DIRT);
+        }
     }
     private void pits(){
         int count=1+pick(seed+519,4);
@@ -335,5 +389,5 @@ public final class FrontPlan {
         return state.contains("axis=x")?state.replace("axis=x","axis=z"):state.replace("axis=z","axis=x");
     }
 
-    private static int pick(long seed,int count) {return Math.floorMod(FrontEdge.mix(seed),count);}
+    static int pick(long seed,int count) {return Math.floorMod(FrontEdge.mix(seed),count);}
 }

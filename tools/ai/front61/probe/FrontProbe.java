@@ -32,7 +32,8 @@ import sun.misc.Unsafe;
 public final class FrontProbe {
     private static Unsafe unsafe;
     private static int checks, paths, runs, slices, writes, reloads, steep;
-    private static void check(boolean ok, String message) {
+    private static final Map<Integer,Integer> skippedParts = new TreeMap<>();
+    static void check(boolean ok, String message) {
         checks++;
         if (!ok) throw new AssertionError(message);
     }
@@ -150,19 +151,25 @@ public final class FrontProbe {
 
     final CampaignSavedData d = new CampaignSavedData();
     final CampaignCityData cd = new CampaignCityData();
-    final ProbeLevel l = ProbeLevel.create();
+    final ProbeLevel l;
     final FrontEdge edge;
     final int index, side;
     FrontProbe(int index, int side, boolean alongX) {
+        this(index,side,alongX,ProbeLevel.create(),false);
+    }
+    FrontProbe(int index, int side, boolean alongX, ProbeLevel level, boolean diagonal) {
+        l = level;
         this.index = index;
         this.side = side;
-        edge = alongX ? new FrontEdge(0,4,-1024,0,1024,0,-1,123L)
+        edge = diagonal ? new FrontEdge(0,4,-1024,-1024,1024,1024,-1,123L)
+             : alongX ? new FrontEdge(0,4,-1024,0,1024,0,-1,123L)
                       : new FrontEdge(0,4,0,-1024,0,1024,-1,123L);
         cd.state[0] = cd.state[4] = CampaignCityData.BUILT;
         cd.radius[0] = cd.radius[4] = 120;
         int[] axis = alongX ? cd.z : cd.x;
         axis[0] = -1000;
         axis[4] = 1000;
+        if (diagonal) { cd.x[0] = 1000; cd.x[4] = -1000; }
         var region = new CampaignRegion();
         region.x = new double[]{-2048,2048,2048,-2048};
         region.z = new double[]{-2048,-2048,2048,2048};
@@ -176,8 +183,11 @@ public final class FrontProbe {
         return loaded;
     }
     FrontJournal survey(FrontPiece part, boolean defer) {
+        return survey(new FrontStrip(edge,index,side,part.stage()),part,defer);
+    }
+    FrontJournal survey(FrontStrip strip, FrontPiece part, boolean defer) {
         int count = l.count;
-        var s = new FrontSurvey(new FrontStrip(edge,index,side,part.stage()), part);
+        var s = new FrontSurvey(strip,part);
         for (int i=0; !s.step(l,d,cd,System.nanoTime()+2_000_000L); i++)
             check(i < 200, "Survey failed to yield progress");
         check(l.count == count, "Preflight wrote to the level");
@@ -229,9 +239,9 @@ public final class FrontProbe {
         l.blocks.put(p.offset(0,8,0).asLong(), Blocks.STONE.defaultBlockState());
         check(survey(part,false) == null, "Cliff");
         l.blocks.clear();
-        l.datum = 317;
+        l.datum = 317 - Math.floorDiv(x+z,l.slope);
         check(survey(part,false) == null, "Near build ceiling");
-        l.datum = -60;
+        l.datum = -60 - Math.floorDiv(x+z,l.slope);
         check(survey(part,false) == null, "Near build floor");
         l.datum = 70;
         check(survey(part,false) != null && l.count == 0, "Unsafe preflight changed world");
@@ -415,17 +425,20 @@ public final class FrontProbe {
     void run(int datum, int slope, int firstPhase) throws IOException {
         l.datum = datum;
         l.slope = slope;
-        int done = 0, buildings = 0;
+        long done = 0;
+        int buildings = 0;
         for (int phase=firstPhase; phase<=4; phase++) {
             var strip = new FrontStrip(edge,index,side,phase);
             FrontPiece part;
             while ((part = strip.next(done)) != null) {
-                done |= 1 << part.part();
+                done |= 1L << part.part();
                 if (part.level()) disconnected(part);
                 var j = survey(part,false);
-                if (j == null && (part.part() == 12 || part.part() >= 17)) {
+                if (part.part() == 12 || (part.part() >= 17 && part.part() <= 19)) {
                     var hs = part.blocks().stream().mapToInt(b -> l.ground(b.x(),b.z())).summaryStatistics();
-                    if (hs.getMax()-hs.getMin() > 5) {
+                    check((j == null) == (hs.getMax()-hs.getMin()>5), "Incorrect slope decision " + part.part());
+                    if (j == null) {
+                        skippedParts.merge(part.part(),1,Integer::sum);
                         steep++; // A wide patch of cosmetic soil may span the slope cutoff.
                         continue;
                     }
@@ -480,8 +493,9 @@ public final class FrontProbe {
                     new FrontProbe(index,side,alongX).run(-17,9,4);
                 }
         check(steep > 0, "No over-slope patch exercised");
-        System.out.println("FrontProbe PASS assertions="+checks+" strips="+runs+" walkCells="+paths+
-                " slices="+slices+" writes="+writes+" journalReloads="+reloads+" steepSkips="+steep);
+        FrontPassages.test();
+        System.out.println("FrontProbe PASS assertions="+checks+" primaryStrips="+runs+" allWalkCells="+paths+
+                " primarySlices="+slices+" primaryWrites="+writes+" allJournalReloads="+reloads+" steepSkips="+steep+" byPart="+skippedParts);
     }
 }
 

@@ -8,7 +8,7 @@ here = Path(__file__).resolve().parent
 root = here.parents[3]
 campaign = root / "src/main/java/com/yourname/radaraddon/campaign"
 args = argparse.ArgumentParser(description=__doc__)
-args.add_argument("--output", type=Path, default=Path("D:/CodexBuilds/haihou-front61/C/probe"))
+args.add_argument("--output", type=Path, default=Path("D:/CodexBuilds/haihou-front61/D/probe"))
 args.add_argument("--jar", type=Path, default=Path("D:/CodexBuilds/city54/server/check-gnlg2d91/test-mapped.jar"))
 args.add_argument("--libs", type=Path, default=Path("D:/CodexBuilds/town-mc-1201/libs"))
 args.add_argument("--main", type=Path, default=root / "build/classes/java/main")
@@ -34,9 +34,9 @@ final class CampaignVillages {
 sources = [campaign / (name + ".java") for name in
            ("CampaignVillageWrite", "FrontSite", "FrontSites", "FrontStrip", "FrontJournal", "FrontSurvey")]
 sources.extend(sorted((campaign / "front").glob("*.java")))
-sources.extend([fragment, here / "FrontProbe.java", here / "FakePlayer.java"])
-subprocess.run(["javac", "-J-Xmx224m", "-J-XX:ActiveProcessorCount=2", "-J-Duser.language=en",
+sources.extend([fragment, here / "FrontProbe.java", here / "FrontPassages.java", here / "FakePlayer.java"])
+subprocess.run(["javac", "-J-Xmx224m", "-J-XX:ActiveProcessorCount=1", "-J-Duser.language=en",
                 "--release", "17", "-encoding", "UTF-8", "-proc:none", "-cp", cp, "-d", classes,
                 *sources], cwd=out, check=True)
-subprocess.run(["java", "-Xmx448m", "-XX:ActiveProcessorCount=2", "-Dfile.encoding=UTF-8", "-ea",
+subprocess.run(["java", "-Xmx390m", "-XX:ActiveProcessorCount=1", "-Dfile.encoding=UTF-8", "-ea",
                 "-cp", cp, "com.yourname.radaraddon.campaign.FrontProbe"], cwd=out, check=True)

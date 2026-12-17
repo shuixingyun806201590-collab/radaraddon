@@ -47,6 +47,12 @@ public final class PassageCheck {
         check(post.role()==FrontRole.of(index),"role mismatch");
         check(house.stage()==(Math.floorMod(index,3)==0?3:4),"age mismatch");
         check(boards.size()>=3,"missing channel");
+        var origin=boards.get(0);
+        int k=edge.major(origin.x(),origin.z());
+        check(edge.minor(origin.x(),origin.z())==FrontPlan.center(edge,k,side,0),"approach starts outside main trench");
+        check(edge.major(post.x(),post.z())==k,"shifted shelter axis");
+        check(side*(edge.minor(post.x(),post.z())-edge.minor(origin.x(),origin.z()))==boards.size()+6,
+                "unreserved gap in front of doorway");
         shortest=Math.min(shortest,boards.size());
         longest=Math.max(longest,boards.size());
         int start=-6-boards.size();
@@ -58,7 +64,7 @@ public final class PassageCheck {
             if(z<start || z>8) continue;
             check((Math.abs(z)<=6)==piece.level(),"crossed house boundary");
             if(z<-6)check(piece.part()<=11 && piece.stage()<=2,"connector belongs to wrong piece");
-            var row=path.computeIfAbsent(z,k->new HashMap<>());
+            var row=path.computeIfAbsent(z,key->new HashMap<>());
             check(row.put(b.dy(),b.state())==null,"duplicate route cell");
         }
         for(int z=start;z< -6;z++) {

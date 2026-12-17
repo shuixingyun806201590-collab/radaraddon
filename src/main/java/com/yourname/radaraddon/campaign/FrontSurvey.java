@@ -150,13 +150,9 @@ final class FrontSurvey {
     boolean step(ServerLevel l,CampaignSavedData d,CampaignCityData cd,long until) {
         if(!checked) {
             if(!loaded(l,x,z))return later();
-            int axial=strip.edge.major(x,z),cross=strip.edge.at(axial);
-            int u=strip.edge.x(axial,cross), v=strip.edge.z(axial,cross);
-            int shore=CampaignVillages.surface(l,u,v);
-            if(shore==Integer.MIN_VALUE)return later();
-            var surface=CampaignVillages.state(l,new BlockPos(u,shore-1,v));
-            if(surface==null)return later();
-            if(!surface.getFluidState().isEmpty()||!safeSite(l,d,cd))return reject();
+            // The boundary itself may be outside the loaded area. Check the
+            // actual footprint (including adjacent water) in the column loop.
+            if(!safeSite(l,d,cd))return reject();
             checked=true;
         }
         if(!railClear(l,until))return false;

@@ -1,5 +1,5 @@
 # 交接
-- Codex / 海猴 [战区前线 C](docs/ai/tasks/2026-12-17-front63.md) city54 integrate-front63-20261217，C3 直通、AI、损毁已离线验证并出图，待用户确认。仅本地，不进整合包。
+- Codex / 海猴 [前线 D](docs/ai/tasks/2026-12-17-front64.md) city54 integrate-front64-20261217，含 C d81da899b47e，增距与三道已验，待看图。仅本地，未安装。
 - guard-50 / Codex [飞行长帧](docs/ai/tasks/2026-12-17-flight-stalls.md) perf-flight-stalls-20261217，负责可选生物群系、载客流体、上传、网格、城市后台与 DH 迭代，海猴合线保留 ee22ab91642b。
 - 海猴峰值 / Codex guard-50 · perf-frame-peaks-20261217 基于 69946238c6da，独立检查已过待合线，范围 RailTickBudget、区块供给与恢复、client/perf、远景上传。见 docs/ai/tasks/2026-12-17-frame-peaks.md。
 - **跨会话合线** 先读 [共享清单用法](docs/ai/MERGE-QUEUE.md)。各分支交接不同步，开工、构建和覆盖前查共享清单。推送后登记并主动提醒。未合项保留负责人、分支、提交、原因和下一步。
@@ -9,7 +9,6 @@
 
 ## 当前任务与范围
 - Codex / 海猴 [地形和城市施工](docs/ai/tasks/2026-12-17-city62.md) perf-city62-20261217，city54 树，地表、规划、区块供给与落块。专项已过，待合线现装 a764f90b01a0 与车组。未含待审前线 B。
-- Codex / 海猴 [战区前线](docs/ai/tasks/2026-12-17-front61.md) city54 integrate-front61-20261217，campaign/front、CampaignSiegeData、攻城计时、地形和预览。A 已否，B 已出图待确认。仅本地，不进组包，合线保留 a764f90b01a0 及清单。
 - Codex / 海猴 [云层 P0–P3](docs/ai/tasks/2026-12-17-cloud60.md) integrate-cloud60-20261217，city54 树，独立云、天气与预览。已预览，专项通过。待合现装 3af5c05c37f9 与清单。coord15 排队组包，避免并行覆盖。
 - 海猴 Codex [V55](docs/ai/tasks/2026-12-16-atlas55.md) [V56](docs/ai/tasks/2026-12-16-wonders56.md) → [中世纪奇观](docs/ai/tasks/2026-12-16-wonders58.md) [岩门B](docs/ai/tasks/2026-12-17-erosion59.md) integrate-city54-20261216，用户已选 B，WonderErosion 及地貌说明。海猴本会话负责本轮合线，保留已装 99d0e349c47e、b510ff055735，覆盖前复核。
 - Codex [电台 GPS 双底图](docs/ai/tasks/2026-12-16-radio-gps.md) integrate-coordination-20261215，战术电台、worldmap 指挥层、仅客户端底图。

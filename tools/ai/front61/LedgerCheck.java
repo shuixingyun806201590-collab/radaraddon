@@ -166,19 +166,19 @@ public final class LedgerCheck {
         for (int phase = 1; phase <= 4; phase++) {
             sd = reload(sd, H * hours[phase - 1]);
             edges(sd, cd, d);
-            Map<Long,Integer> masks = field(sd, "done");
+            Map<Long,Long> masks = field(sd, "done");
             for (int index = -3; index <= -2; index++) for (int side : new int[]{-1, 1}) {
                 FrontStrip task = new FrontStrip(edge, index, side, phase);
-                int mask = masks.getOrDefault(task.id, 0);
+                long mask = masks.getOrDefault(task.id, 0L);
                 check((mask & FrontStrip.seal(phase)) == 0, "premature seal");
                 if (phase > 1) check((mask & FrontStrip.seal(phase - 1)) != 0, "lost earlier seal");
                 int pieces = 0, buildings = 0;
                 for (FrontPiece p; (p = task.next(mask)) != null; ) {
                     check(p.stage() == phase, "a completed or future piece was scheduled");
                     check(++pieces <= 20 && p.part() >= 0 && p.part() <= 19, "invalid piece or stalled strip");
-                    check((mask & (1 << p.part())) == 0, "duplicate piece");
+                    check((mask & (1L << p.part())) == 0, "duplicate piece");
                     if (p.level()) buildings++;
-                    mask |= 1 << p.part();
+                    mask |= 1L << p.part();
                 }
                 check(phase > 2 || pieces > 0, "no earthworks");
                 check(buildings == (phase == (index == -3 ? 3 : 4) ? 1 : 0), "wrong building phase");
@@ -187,10 +187,72 @@ public final class LedgerCheck {
             check(masks.size() == 4, "side or strip key collision");
         }
         sd = reload(sd, H * 300);
-        Map<Long,Integer> masks = field(sd, "done");
+        Map<Long,Long> masks = field(sd, "done");
         for (int index = -3; index <= -2; index++) for (int side : new int[]{-1, 1}) {
             FrontStrip task = new FrontStrip(edge, index, side, 4);
             check(task.next(masks.get(task.id)) == null, "completed work replayed after restart");
+        }
+    }
+
+    /** Exercise actual queue keys and masks independently of the aggregate preview.
+     * Parts above 31 must survive the same NBT long array as old primary strips. */
+    private static void bands(CampaignSavedData d, CampaignCityData cd) throws Exception {
+        CampaignSiegeData sd = CampaignSiegeData.load(oldFile());
+        FrontEdge edge = edges(sd, cd, d).get(0);
+        int[] hours = {2, 10, 36, 168};
+        java.util.Set<Long> ids = new java.util.HashSet<>();
+        long seen = 0;
+        for (int phase = 1; phase <= 4; phase++) {
+            sd = reload(sd, H * hours[phase-1]);
+            edges(sd, cd, d);
+            Map<Long,Long> masks = field(sd, "done");
+            for (int index = -2; index < 2; index++) for (int side : new int[]{-1,1}) {
+                var union = new java.util.HashSet<FrontPiece>();
+                for (int band = 0; band < FrontPlan.BANDS; band++) {
+                    FrontStrip task = new FrontStrip(edge, index, side, phase, band);
+                    if (phase == 1) check(ids.add(task.id), "two lanes share progress");
+                    if (!FrontPlan.enabled(band,phase)) {
+                        check(task.next(0) == null && !masks.containsKey(task.id), "scheduled early");
+                        continue;
+                    }
+                    long mask = masks.getOrDefault(task.id,0L);
+                    int seal = FrontStrip.seal(band,phase);
+                    if (band > 0 && phase > FrontPlan.firstStage(band)) {
+                        check((mask&seal)!=0 && task.next(mask)==null, "completed lane queued twice");
+                        continue;
+                    }
+                    check((mask&seal)==0, "lane skipped before it was built");
+                    FrontPiece piece;
+                    while ((piece = task.next(mask)) != null) {
+                        long bit = 1L << piece.part();
+                        check((mask&bit)==0 && piece.stage()==phase, "resumed completed lane");
+                        check(FrontPlan.bandFor(piece.part())==band && union.add(piece), "part / lane mismatch");
+                        seen |= bit;
+                        mask |= bit;
+                        var j = new FrontJournal(task.id,index,side,piece.part());
+                        FrontBlock b = piece.blocks().get(0);
+                        j.writes.add(new CampaignVillageWrite(new BlockPos(b.x(),70,b.z()),
+                                Blocks.DIRT.defaultBlockState(),Blocks.AIR.defaultBlockState(),false));
+                        var loaded = FrontJournal.load(j.save());
+                        check(loaded!=null && loaded.belongs(edge),"lost band after reload");
+                        var bad = j.save();
+                        bad.putLong("id",edge.key(index,side,(band+1)%FrontPlan.BANDS));
+                        check(!FrontJournal.load(bad).belongs(edge), "resumed in another band");
+                    }
+                    masks.put(task.id,mask|seal);
+                }
+                final int current = phase;
+                var needs = FrontPlan.strip(edge,index,side,phase).stream().filter(p -> p.stage()==current).toList();
+                check(needs.size()==union.size() && union.containsAll(needs),"server and preview disagree");
+            }
+        }
+        check((seen&(1L<<32))!=0 && (seen>>>48)!=0, "upper mask bits not exercised");
+        sd = reload(sd, H*200);
+        Map<Long,Long> masks = field(sd,"done");
+        check(ids.equals(masks.keySet()), "lost progress keys");
+        for (int index=-2; index<2; index++) for(int side:new int[]{-1,1}) for(int band=0; band<FrontPlan.BANDS; band++){
+            var task = new FrontStrip(edge,index,side,4,band);
+            check(task.next(masks.get(task.id))==null, "lane replayed after restart");
         }
     }
 
@@ -199,10 +261,10 @@ public final class LedgerCheck {
         FrontEdge edge = edges(sd, cd, d).get(0);
         FrontStrip strip = new FrontStrip(edge, -3, -1, 1);
         FrontPiece first = strip.next(0);
-        int done = 1 << first.part();
+        long done = 1L << first.part();
         FrontPiece second = strip.next(done);
         check(first.part() != second.part(), "first part replayed");
-        Map<Long,Integer> masks = field(sd, "done");
+        Map<Long,Long> masks = field(sd, "done");
         masks.put(strip.id, done);
         masks.put(edge.key(-3, 1, 0), FrontStrip.seal(1) | done);
         FrontJournal job = new FrontJournal(strip.id, -3, -1, second.part());
@@ -217,7 +279,7 @@ public final class LedgerCheck {
         pending.put(job.id, job);
         sd = reload(sd, 2 * H);
         edges(sd, cd, d);
-        Map<Long,Integer> resumed = field(sd, "done");
+        Map<Long,Long> resumed = field(sd, "done");
         check(masks.equals(resumed), "lost per-side completion mask");
         FrontStrip again = new FrontStrip(edge, -3, -1, 1);
         check(again.next(resumed.get(strip.id)).part() == second.part(), "wrong resumed piece");
@@ -328,7 +390,7 @@ public final class LedgerCheck {
         CampaignSiegeData sd = CampaignSiegeData.load(oldFile());
         FrontEdge edge = edges(sd, cd, d).get(0);
         sd = reload(sd, 168 * H);
-        Map<Long,Integer> masks = field(sd,"done");
+        Map<Long,Long> masks = field(sd,"done");
         int n = 0;
         for (int index = -4; index < 4; index++) for (int side : new int[]{-1, 1}) {
             FrontStrip strip = new FrontStrip(edge,index,side,4);
@@ -351,7 +413,7 @@ public final class LedgerCheck {
             check(site.hostile(edge,3)==(enemy && site.role==FrontRole.LIGHT),"stone active too early");
             FrontEdge redrawn = new FrontEdge(edge.held(),edge.other(),edge.ax(),edge.az(),edge.bx(),edge.bz(),edge.home(),edge.seed()+1);
             check(!site.hostile(redrawn,4), "old map active");
-            masks.put(site.id, 1<<16);
+            masks.put(site.id, 1L<<16);
             sd.fronts.sites.add(site);
             sd.fronts.sites.add(site);
             n++;
@@ -414,6 +476,7 @@ public final class LedgerCheck {
         dates(world, towns());
         adjacency(world, towns());
         progression(world, towns());
+        bands(world, towns());
         jobs(world, towns());
         journalGuards(world, towns());
         neighbourUpdates();

@@ -31,10 +31,10 @@ final class FrontSites {
         tag.put("sites", sites);
     }
 
-    void load(CompoundTag tag, Map<Long, Integer> done) {
+    void load(CompoundTag tag, Map<Long, Long> done) {
         for (Tag raw : tag.getList("sites", Tag.TAG_COMPOUND)) {
             FrontSite site = FrontSite.load((CompoundTag) raw);
-            if (site != null && (done.getOrDefault(site.id, 0) & (1 << 16)) != 0) add(site);
+            if (site != null && (done.getOrDefault(site.id, 0L) & (1 << 16)) != 0) add(site);
         }
     }
 
