@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [N-54 VMOD 转 TAOV 双蓝图与设备显示核验](lessons/2026-12-17-n54.md)
 - [守城刷车选址、队列占位与实体化复查](lessons/2026-12-17-siege-road.md)
 - [远景驻留清理与覆盖坐标复用](lessons/2026-12-17-flight-sweep.md)
 - [飞行尾帧与世界元数据压缩](lessons/2026-12-17-flight-tail.md)
