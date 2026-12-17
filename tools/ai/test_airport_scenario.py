@@ -25,13 +25,13 @@ class ServerLevel {
     <T> List<T> getEntitiesOfClass(Class<T> c, net.minecraft.world.phys.AABB b,java.util.function.Predicate<T> p){return List.of();}
 }
 class ServerPlayer {
-    UUID id=UUID.randomUUID(); ServerLevel level; Vec3 pos; boolean visible,dead,onFoot;
+    UUID id=UUID.randomUUID(); ServerLevel level; Vec3 pos; boolean visible,dead,onFoot;long vehicle=1;
     ServerPlayer(ServerLevel l,int x){pos=new Vec3(x,200,100);level=l;l.people.add(this);}
     ServerLevel serverLevel(){return level;} boolean isAlive(){return !dead;} UUID getUUID(){return id;}
 }
 class CampaignIntel {
     static boolean exempt(CampaignSavedData d,ServerPlayer p){return false;}
-    static long playerShip(ServerPlayer p){return p.onFoot?0:1;}
+    static long playerShip(ServerPlayer p){return p.onFoot?0:p.vehicle;}
     static boolean airborne(ServerLevel l,ServerPlayer p){return !p.onFoot;}
     static boolean enemySees(ServerLevel l,CampaignUnit u,ServerPlayer p,double r){return p.visible;}
     static Vec3 playerPos(ServerPlayer p){return p.pos;}
@@ -105,10 +105,59 @@ public class RunAirport {
         assert other.id.equals(lead.hostile);
         other.pos=new Vec3(5100,200,300);AirRoute.boundary(l,d,lead);
         assert lead.task.equals("RETURN")&&lead.hostile==null;
-        lead.pos=lead.home;tick();assert !lead.alive()&&alive()==1;
+        var wing=d.units.values().stream().filter(v->v!=lead).findFirst().orElseThrow();
+        wing.air.airborneAt=d.clock;
+        lead.shipId=8;wing.shipId=17;lead.representation=wing.representation="LIVE";d.shipsChanged();
+        assert AirRoute.allied(d.byShip(8),d.byShip(17))&&AirRoute.allied(wing,lead);
+        assert !AirRoute.allied(lead,lead)&&!AirRoute.allied(lead,null);
+        var testPilot=l.people.get(2);testPilot.visible=true;testPilot.vehicle=8;
+        AirRoute.scan(l,d,wing);assert wing.hostile==null;
+        testPilot.vehicle=17;AirRoute.scan(l,d,wing);assert wing.hostile==null;
+        testPilot.vehicle=10;AirRoute.scan(l,d,wing);assert testPilot.id.equals(wing.hostile);
+        var enemy=new CampaignUnit(UUID.randomUUID(),d.allocate(),2,1,CampaignKind.FIGHTER,lead.pos);
+        enemy.shipId=10;enemy.representation="LIVE";
+        assert !AirRoute.allied(lead,enemy);
+        lead.pos=lead.home.add(0,240,0);tick();assert lead.alive()&&!AirRoute.landing(lead);
+        lead.pos=AirRoute.goal(lead);lead.vel=lead.air.runway.scale(110);
+        tick();assert AirRoute.landing(lead);
+        AirRoute.recall(l,d,wing);wing.pos=AirRoute.goal(wing);
+        tick();assert !AirRoute.landing(wing);
+        int stock=base.stock[0]+base.stock[1];
+        for(int i=1;i<=AirRoute.STOP;i++){
+            d.clock++;
+            if(i==72||i==198)lead.air=AirMission.read(lead.air.save());
+            AirRoute.land(l,d,lead);
+            assert lead.alive()&&lead.vel.length()<151&&lead.pos.y>=lead.home.y-5.001;
+            if(i>=AirRoute.FINAL)assert lead.pos.x>lead.home.x&&lead.pos.x<lead.home.x+base.length;
+        }
+        assert lead.vel.lengthSqr()==0&&base.stock[0]+base.stock[1]==stock;
+        AirRoute.land(l,d,lead);assert !lead.alive()&&alive()==1;
+        assert base.stock[0]+base.stock[1]==stock+1&&!AirRoute.allied(lead,wing);
+        tick();assert AirRoute.landing(wing);
+        setup();p=new ServerPlayer(l,100);pac.pacEmptyAt=d.clock;tick();
+        var retry=d.units.values().iterator().next();retry.air.airborneAt=d.clock;
+        p.visible=true;AirRoute.scan(l,d,retry);assert retry.hostile!=null;
+        p.onFoot=true;AirRoute.scan(l,d,retry);assert retry.hostile==null&&retry.task.equals("INVESTIGATE");
+        retry.air=AirMission.read(retry.air.save());
+        p.onFoot=false;d.clock+=100;AirRoute.scan(l,d,retry);assert retry.hostile!=null&&retry.air.searchUntil==0;
+        p.onFoot=true;AirRoute.scan(l,d,retry);d.clock+=201;AirRoute.scan(l,d,retry);
+        assert retry.task.equals("RETURN")&&retry.hostile==null;
         setup();pac.pacRepairAt=9000;p=new ServerPlayer(l,10);
         base.missing=4095;tick();assert alive()==0;
         base.missing=0;tick();assert alive()==2;
+        for(int dir=0;dir<8;dir++)for(int ang=0;ang<8;ang++)for(int alt:new int[]{0,115,400}){
+            var test=new CampaignUnit(UUID.randomUUID(),d.allocate(),2,0,CampaignKind.FIGHTER,base.start());
+            test.air=new AirMission();test.home=base.start();test.air.runway=base.axis();
+            test.air.entry=test.pos=test.home.add(-460+199*Math.cos(ang*Math.PI/4),alt,199*Math.sin(ang*Math.PI/4));
+            test.air.tangent=new Vec3(Math.cos(dir*Math.PI/4),0,Math.sin(dir*Math.PI/4));
+            test.air.touchdown=260;test.air.landingTick=1;
+            for(int i=0;i<AirRoute.STOP;i++){
+                AirRoute.land(l,d,test);
+                assert test.vel.length()<=150&&test.pos.y>=test.home.y-5.001;
+            }
+            assert test.vel.lengthSqr()==0;
+        }
+        System.out.println("PASS 192 runway approaches, saved descent, parking and wingman exclusion");
         for(boolean airborne:new boolean[]{false,true}){
             setup();CampaignCitySiege.air=airborne;
             var zone=new SiegeZone(0,"A",400,600,65);

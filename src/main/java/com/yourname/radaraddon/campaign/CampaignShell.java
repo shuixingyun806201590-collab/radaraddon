@@ -135,14 +135,14 @@ public final class CampaignShell {
         if (VsPhysics.knownElsewhere(l, ship)) return; // DIM-1: a hull in another dimension is not flown; schedule() lets it go (CampaignBodies.exiles)
         double near = d.config.get("shell_near");
         boolean slot = CampaignShell.physics(d) < d.config.get("live_limit");
-        if (!AirRoute.taxi(u) && (!on(d) || CampaignRuntime.near(l, u.pos) <= near && slot)) { release(l, d, u, ship); return; }
+        if (!AirRoute.runwayMotion(u) && (!on(d) || CampaignRuntime.near(l, u.pos) <= near && slot)) { release(l, d, u, ship); return; }
         if (!VsPhysics.isStaticHeld(u.shipId)) VsPhysics.setStatic(ship, true); // after a restart the hold set is empty
         long id = u.shipId;
         CampaignRuntime.move(l, d, u);
         if (!u.alive()) { if (u.shipId > 0) teardown(l, d, u, id); else KinematicShipVelocity.remove(id); return; } // flew home and retired
-        if (!slot && !AirRoute.taxi(u)) holdOutside(l, u, near + 100);
+        if (!slot && !AirRoute.runwayMotion(u)) holdOutside(l, u, near + 100);
         long period = Math.max(1, Math.round(d.config.get("shell_period")));
-        if (Math.floorMod(d.clock + u.contact, period) == 0) VS2ShipOps.teleportKinematic(l, ship, u.pos, hull(u), u.vel);
+        if (AirRoute.landing(u) || Math.floorMod(d.clock + u.contact, period) == 0) VS2ShipOps.teleportKinematic(l, ship, u.pos, hull(u), u.vel);
         KinematicShipVelocity.put(id, u.vel);
         if (ship instanceof org.valkyrienskies.core.api.ships.ServerShip vs && d.clock % 20 == 0) CampaignBodies.keepInfo(vs, u);
         if (d.clock % 40 == 0) CampaignBodies.scanLoadout(l, u);

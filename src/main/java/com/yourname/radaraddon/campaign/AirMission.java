@@ -13,6 +13,10 @@ final class AirMission {
     Vec3 runway=Vec3.ZERO, area=Vec3.ZERO;
     boolean approached;
     double spawnMs;
+    long searchUntil;
+    int landingTick;
+    Vec3 entry=Vec3.ZERO, tangent=Vec3.ZERO;
+    double touchdown;
 
     boolean fighter(){return role==INTERCEPT || role==ESCORT;}
     boolean taxi(){return airborneAt==0;}
@@ -24,6 +28,12 @@ final class AirMission {
         if(assigned!=null)t.putUUID("assigned",assigned);
         CampaignUnit.vector(t,"axis",runway); CampaignUnit.vector(t,"area",area);
         t.putBoolean("approached",approached);
+        if(searchUntil>0)t.putLong("searchUntil",searchUntil);
+        if(landingTick>0){
+            t.putInt("landingTick",landingTick);
+            CampaignUnit.vector(t,"entry",entry); CampaignUnit.vector(t,"tangent",tangent);
+            t.putDouble("touchdown",touchdown);
+        }
         return t;
     }
     static AirMission read(CompoundTag t){
@@ -36,6 +46,14 @@ final class AirMission {
         if(m.role<1||m.role>4||m.zone<0||m.zone>=4||m.base<0||m.base>=64||m.town< -1||m.town>=64||
                 !Double.isFinite(m.area.lengthSqr())||Math.abs(m.runway.lengthSqr()-1)>.001||!Double.isFinite(m.runway.lengthSqr()))
             throw new IllegalArgumentException("Invalid airport mission");
+        m.searchUntil=t.getLong("searchUntil");
+        if(t.contains("landingTick")){
+            m.entry=CampaignUnit.vector(t,"entry"); m.tangent=CampaignUnit.vector(t,"tangent");
+            m.touchdown=t.getDouble("touchdown");
+            int tick=t.getInt("landingTick");
+            if(tick>0&&tick<=AirRoute.STOP+1&&m.touchdown>=20&&m.touchdown<=300&&
+                    Double.isFinite(m.entry.lengthSqr())&&m.tangent.lengthSqr()<=1.001)m.landingTick=tick;
+        }
         return m;
     }
 }

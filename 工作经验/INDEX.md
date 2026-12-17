@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [战役机身份与机场回收](lessons/2026-12-18-air-wing.md)
 - [防空失效后无飞机与工具枪卡顿](lessons/2026-12-18-air-tps.md)
 - [N-54 VMOD 转 TAOV 双蓝图与设备显示核验](lessons/2026-12-17-n54.md)
 - [守城刷车选址、队列占位与实体化复查](lessons/2026-12-17-siege-road.md)

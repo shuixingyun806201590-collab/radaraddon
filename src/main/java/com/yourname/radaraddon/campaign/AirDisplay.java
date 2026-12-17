@@ -63,7 +63,7 @@ final class AirDisplay {
             var m=u.air;
             if(admin){
                 String phase=m.taxi()?(d.clock<m.departure?"待飞":"起飞"):switch(u.task){
-                    case "RETURN"->"返航";case "EGRESS"->"脱离";case "ENGAGE"->"接敌";case "RAID"->"进场";default->"搜索";};
+                    case "RETURN"->m.landingTick==0?"返航":m.landingTick<=AirRoute.FINAL?"降落":m.landingTick<=AirRoute.FINAL+AirRoute.ROLL?"滑行":"停稳";case "EGRESS"->"脱离";case "ENGAGE"->"接敌";case "RAID"->"进场";default->"搜索";};
                 row(rows,ROLE[m.role]+" #"+(m.flight&65535)+"   "+u.blueprint.replace("default:","")+"   "+phase+"   "+
                         (u.shell?"外壳":u.live()?"实体":"虚拟")+"   "+Math.round(u.vel.length())+" m/s   生成 "+Math.round(m.spawnMs*10)/10.0+" ms");
                 if(!u.diagnostic.isBlank())row(rows,"  "+u.diagnostic);

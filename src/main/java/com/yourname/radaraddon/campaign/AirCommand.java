@@ -137,7 +137,7 @@ final class AirCommand {
         }
         if(best==null||busy(d,p.getUUID(),null,best))return;
         for(var u:d.units.values())if(u.alive()&&u.air!=null&&u.air.flight==best.air.flight&&u.hostile==null&&!u.task.equals("RETURN")){
-            u.air.area=coarse(pos);u.air.assigned=p.getUUID();u.air.nextRedirect=d.clock+200;u.task="INVESTIGATE";
+            u.air.searchUntil=0;u.air.area=coarse(pos);u.air.assigned=p.getUUID();u.air.nextRedirect=d.clock+200;u.task="INVESTIGATE";
         }
         d.setDirty();
     }

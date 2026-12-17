@@ -156,11 +156,26 @@ public final class CampaignBodies {
         return n;
     }
     public static boolean member(ServerLevel l,long ship){return ship>0&&CampaignRuntime.unit(l,ship)!=null;}
+    // TAOV team strings also identify the individual hull for save recovery. Never
+    // merge those strings. Use the live campaign bindings for faction comparisons.
+    public static boolean airAllies(ServerLevel l,long a,long b){
+        if(l.dimension()!=net.minecraft.world.level.Level.OVERWORLD||!l.getServer().isSameThread())return false;
+        var d=CampaignSavedData.get(l);
+        return AirRoute.allied(d.byShip(a),d.byShip(b));
+    }
+    /** -1 leaves ordinary pilots alone. Airport fighters only get their campaign contact. */
+    public static long airportFocus(ServerLevel l,long id){
+        var u=CampaignRuntime.unit(l,id);
+        if(u==null||u.air==null||!u.air.fighter())return -1;
+        long target=focus(l,id);
+        return target>0&&permits(l,id,target)?target:0;
+    }
     public static boolean permits(ServerLevel l,long ship,long target){
         CampaignUnit u=CampaignRuntime.unit(l,ship);if(u==null)return true;
         CampaignSavedData d=CampaignSavedData.get(l);
         if(!(u.alive()&&u.live()&&!d.paused&&u.fuel>0))return false;
         long focus=focus(l,ship);
+        if(u.air!=null&&focus>0&&(ship==focus||AirRoute.allied(u,d.byShip(focus))))return false;
         // A helicopter may hunt a person on foot / in a plain boat (user 10-20): it fires on them while it holds a fresh track,
         // with its own gun rounds (untagged); it never fires at a ship while doing so.
         if(personFocus(l,u)!=null)return target<=0&&u.task.equals("ENGAGE")&&d.clock-u.trackSeen<=80;
@@ -514,6 +529,7 @@ public final class CampaignBodies {
         Vec3 p=VsPhysics.worldPos(ship);if(p==null||!Double.isFinite(p.lengthSqr())){u.diagnostic="invalid_ship_pose";return;}
         if(ship instanceof org.valkyrienskies.core.api.ships.ServerShip vs&&d.clock%20==0)keepInfo(vs,u);
         u.pos=p;u.vel=VsPhysics.pointVelocity(ship,p);var hullRot=VsPhysics.rotation(ship);CampaignShell.learnNose(u,hullRot);u.rotation=CampaignShell.attitude(u,hullRot);u.fuel=Math.max(0,u.fuel-.05);
+        if(AirRoute.landing(u)){CampaignShell.enter(l,d,u,ship);return;}
         if(u.task.equals("REINFORCE")&&u.pos.distanceToSqr(u.lastKnown)<250*250)u.task="ENGAGE";
         if(d.clock%40==0)scanLoadout(l,u);
         if(u.fuel<=60||!u.armed()&&!u.task.equals("EGRESS"))u.task="RETURN"; // an emptied stronghold bomber flies its egress leg (CampaignFront.egress)
@@ -632,7 +648,7 @@ public final class CampaignBodies {
         // Retain strategic damage as the campaign kill threshold, even for a fresh template hull.
         CampaignShipState.apply(l,ship,u);
         // Out in the shell band (shell_near..shell_far): static, flown by the campaign (CampaignShell).
-        if(AirRoute.taxi(u)||CampaignShell.wants(l,d,u))CampaignShell.enter(l,d,u,ship);
+        if(AirRoute.runwayMotion(u)||CampaignShell.wants(l,d,u))CampaignShell.enter(l,d,u,ship);
         d.setDirty();return true;
     }
     private static boolean virtualize(ServerLevel l,CampaignSavedData d,CampaignUnit u){

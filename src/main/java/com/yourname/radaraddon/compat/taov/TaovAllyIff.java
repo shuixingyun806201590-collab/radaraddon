@@ -79,6 +79,8 @@ public final class TaovAllyIff {
         if (isAlly(level, ownShipId, otherShipId)) return true;
         String ownTeam = resolveOwnTeam(level, ownShipId);
         if (ownTeam.isEmpty()) return false;
+        if (ownTeam.startsWith("campaign_")
+                && com.yourname.radaraddon.campaign.CampaignBodies.airAllies(level,ownShipId,otherShipId)) return true;
         String otherReg = registeredTeam(level, otherShipId);
         if (ownTeam.equals(otherReg)) return true;
         Snap other = aiSnap(level, otherShipId);

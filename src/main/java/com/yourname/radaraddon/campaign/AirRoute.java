@@ -10,7 +10,55 @@ import net.minecraft.world.phys.Vec3;
 
 /** Fly campaign orders through the existing virtual/shell/full-body lifecycle. */
 final class AirRoute {
+    private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger("radaraddon");
+    static boolean allied(CampaignUnit a,CampaignUnit b){
+        return a!=null&&b!=null&&a!=b&&(a.air!=null||b.air!=null)&&a.faction==b.faction
+                &&a.live()&&b.live()&&a.alive()&&b.alive();
+    }
     static boolean taxi(CampaignUnit u){return u.air!=null&&u.air.taxi();}
+    static boolean landing(CampaignUnit u){return u.air!=null&&u.air.landingTick>0&&"RETURN".equals(u.task);}
+    static boolean runwayMotion(CampaignUnit u){return taxi(u)||landing(u);}
+    static final int FINAL=240, ROLL=100, STOP=FINAL+ROLL+40;
+    private static Vec3 finalPoint(CampaignUnit u){return u.home.subtract(u.air.runway.scale(460)).add(0,115,0);}
+    private static boolean joinFinal(CampaignSavedData d,CampaignUnit u){
+        var m=u.air;
+        var b=d.air.bases.get(m.base);
+        if(b==null||b.state>=AirRules.CLOSED||b.length<100||d.clock<b.nextLaunch)return false;
+        if(CampaignFront.flat(u.pos,finalPoint(u))>200||u.pos.y<u.home.y-5||u.pos.y>u.home.y+400)return false;
+        for(var v:d.units.values())if(v!=u&&v.alive()&&v.air!=null&&v.air.base==m.base&&runwayMotion(v))return false;
+        m.entry=u.pos;
+        m.tangent=u.vel.horizontalDistanceSqr()<1?m.runway:new Vec3(u.vel.x,0,u.vel.z).normalize();
+        m.touchdown=Math.min(260,(b.length-50)*.45);
+        m.landingTick=1;
+        b.nextLaunch=Math.max(b.nextLaunch,d.clock+STOP+20);
+        d.setDirty();
+        return true;
+    }
+    // Same kinematic shell as takeoff. Join the runway smoothly, decelerate on
+    // the ground, then park for two seconds before returning one stock unit.
+    static void land(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+        var m=u.air;int tick=m.landingTick;
+        if(tick>STOP){
+            LOG.info("[airport] parked ship={} flight={} base={}",u.shipId,m.flight,m.base);
+            retire(l,d,u);return;
+        }
+        Vec3 touch=u.home.add(m.runway.scale(m.touchdown)).add(0,-5,0);
+        double roll=Math.min(145,m.touchdown*.75);
+        Vec3 next;
+        if(tick<FINAL){
+            double t=tick/(double)FINAL,k=1-t;
+            next=m.entry.lerp(touch,t*t*(3-2*t))
+                    .add(m.tangent.scale(440*t*k*k))
+                    .subtract(m.runway.scale(2*roll*FINAL/ROLL*t*t*k));
+        }else{
+            double t=Math.min(1,(tick-FINAL)/(double)ROLL);
+            next=touch.add(m.runway.scale(roll*t*(2-t)));
+        }
+        u.vel=next.subtract(u.pos).scale(20);
+        u.pos=next;
+        u.rotation=CampaignShell.heading(u.vel.horizontalDistanceSqr()<.01?m.runway:u.vel);
+        m.landingTick++;
+    }
     static boolean nearRunway(CampaignSavedData d,CampaignUnit u,double gap){
         return taxi(u)&&d.clock>=u.air.departure&&gap>48;
     }
@@ -34,7 +82,12 @@ final class AirRoute {
         return true;
     }
     static void recall(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+        recall(l,d,u,"order");
+    }
+    private static void recall(ServerLevel l,CampaignSavedData d,CampaignUnit u,String reason){
+        LOG.info("[airport] return ship={} flight={} reason={} fuel={} hp={}",u.shipId,u.air.flight,reason,(int)u.fuel,(int)u.hp);
         if(taxi(u)){retire(l,d,u);return;}
+        u.air.searchUntil=0;
         u.task="RETURN";u.hostile=null;u.air.assigned=null;u.air.endAt=d.clock+10*AirRules.MINUTE;
         d.setDirty();
     }
@@ -46,7 +99,7 @@ final class AirRoute {
     }
     static Vec3 goal(CampaignUnit u){
         AirMission m=u.air;
-        if(u.task.equals("RETURN"))return u.home.add(0,110,0);
+        if(u.task.equals("RETURN"))return finalPoint(u);
         if(u.task.equals("EGRESS"))return new Vec3(u.lastKnown.x,u.pos.y,u.lastKnown.z);
         if(u.hostile!=null)return u.lastKnown.add(0,45,0);
         if(m.role==AirMission.BOMBS)return u.lastKnown.add(0,160,0);
@@ -57,7 +110,9 @@ final class AirRoute {
         return AirRules.speed(u.air.fighter(),u.hostile!=null,pace);
     }
     private static boolean valid(ServerLevel l,CampaignSavedData d,CampaignUnit u,ServerPlayer p){
-        return p!=null&&p.serverLevel()==l&&!d.air.protectedPlayer(d,p)&&CampaignIntel.playerShip(p)!=0
+        if(p==null||p.serverLevel()!=l||d.air.protectedPlayer(d,p))return false;
+        long ship=CampaignIntel.playerShip(p);
+        return ship>0&&ship!=u.shipId&&!allied(u,d.byShip(ship))
                 &&AirCommand.inside(d,u.air.zone,CampaignIntel.playerPos(p))&&CampaignIntel.airborne(l,p);
     }
     // Only re-evaluate on loss. Ordinary radar scans remain staggered once per second.
@@ -70,7 +125,7 @@ final class AirRoute {
         AirMission m=u.air;
         if(m.taxi()||!m.fighter()||u.task.equals("RETURN"))return;
         if(!AirCommand.inside(d,m.zone,u.pos)){
-            if(u.hostile!=null||m.approached)recall(l,d,u);
+            if(u.hostile!=null||m.approached)recall(l,d,u,"zone-exit");
             return;
         }
         m.approached=true;
@@ -82,25 +137,40 @@ final class AirRoute {
                 u.lastKnown=CampaignIntel.playerPos(current);u.lastSeen=d.clock;u.trackSeen=d.clock;
                 return;
             }
-            u.hostile=null;m.assigned=null;
+            // Losing the seat/airborne signal is not a kill. Drop hostility immediately
+            // and search the last reported area briefly, without following an unseen player.
+            if(current!=null&&current.serverLevel()==l&&!d.air.protectedPlayer(d,current)
+                    &&AirCommand.inside(d,m.zone,CampaignIntel.playerPos(current))){
+                m.searchUntil=d.clock+200;
+                m.area=AirCommand.coarse(u.lastKnown);
+                u.task="INVESTIGATE";
+            }
+            u.hostile=null;m.assigned=null;d.setDirty();
         }
         for(ServerPlayer p:l.players()){
             if(!valid(l,d,u,p))continue;
             Vec3 pos=CampaignIntel.playerPos(p);
             if(pos.distanceToSqr(u.pos)>(replace?1800*1800:5000*5000))continue;
             if(!CampaignIntel.enemySees(l,u,p,5000))continue;
+            m.searchUntil=0;
+            LOG.info("[airport] contact ship={} flight={} vehicle={}",u.shipId,m.flight,CampaignIntel.playerShip(p));
             u.hostile=p.getUUID();m.assigned=u.hostile;u.lastKnown=pos;u.lastSeen=d.clock;u.trackSeen=d.clock;
             u.task="ENGAGE";d.setDirty();return;
         }
-        if(replace)recall(l,d,u);
+        if(m.searchUntil>0){
+            if(d.clock>=m.searchUntil)recall(l,d,u,"contact-timeout");
+        }else if(replace)recall(l,d,u,"contact-ended");
     }
     static void second(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         var m=u.air;
         if(m.taxi())return;
         if(u.task.equals("RETURN")){
-            if(m.endAt==0)recall(l,d,u);
-            if(CampaignFront.flat(u.pos,u.home)<190)retire(l,d,u);
-            else if(d.clock>=m.endAt)CampaignFront.vanish(l,d,u);
+            if(m.endAt==0)recall(l,d,u,"external-return");
+            if(landing(u)||joinFinal(d,u))return;
+            if(d.clock>=m.endAt&&CampaignRuntime.near(l,u.pos)>1800){
+                LOG.info("[airport] timeout ship={} flight={} base={}",u.shipId,m.flight,m.base);
+                CampaignFront.vanish(l,d,u);
+            }
             return;
         }
         if(u.task.equals("EGRESS")){
@@ -108,7 +178,7 @@ final class AirRoute {
             return;
         }
         if(u.fuel<=60||u.hp<u.kind.hp*.25||d.clock-m.airborneAt>=20*AirRules.MINUTE){
-            recall(l,d,u);return;
+            recall(l,d,u,"fuel-damage-or-duration");return;
         }
         if(m.town<0)return;
         if(!CampaignCitySiege.running(l,d,m.town)&&!CampaignCitySiege.besieged(m.town)){recall(l,d,u);return;}

@@ -337,6 +337,14 @@ public final class FighterAirPilot {
         if(com.yourname.radaraddon.campaign.CampaignBodies.holdsPilot(sl,ship,myId))return;
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
 		if (com.yourname.radaraddon.deadlystrike.v2.DsStagingGate.blocks(myId)) return;
+        // A saved selection or a previous engagement must not survive a campaign handover.
+        if (targetShipId > 0) {
+            long allowed = com.yourname.radaraddon.campaign.CampaignBodies.airportFocus(sl, myId);
+            if (allowed >= 0 && targetShipId != allowed) {
+                targetShipId = 0L;
+                DsGunWindow.forget(myId);
+            }
+        }
 		if (DsRtbRefresh.holding(myId)) {
 			com.yourname.radaraddon.deadlystrike.learn.DsGameTrainAdapter.rtb(learnLease);
 			return;
@@ -1117,11 +1125,12 @@ public final class FighterAirPilot {
 				}
 			} else if (graphDriven && !bomberRun) {
 				Vec3 ownPick = origin(sl, worldPosition);
-				long cut = DsGunWindow.cutOffHelper(sl, myId, ownPick, sl.getGameTime());
-				long id = pickNearestGun(sl, worldPosition, myId);
+                long allowed = com.yourname.radaraddon.campaign.CampaignBodies.airportFocus(sl, myId);
+                long cut = allowed < 0 ? DsGunWindow.cutOffHelper(sl, myId, ownPick, sl.getGameTime()) : 0;
+				long id = pickNearestGun(sl, worldPosition, myId, allowed);
 				if (cut != 0L) {
 					id = cut;
-				} else {
+				} else if (allowed < 0) {
 					long share = DsGunWindow.sharedEnemy(sl, myId, ownPick, sl.getGameTime());
 					if (share != 0L) {
 						id = share;
@@ -4318,6 +4327,11 @@ public final class FighterAirPilot {
 
 	/** 机炮格斗：水平最近的敌船；有飞机则优先飞机，已锁的不轻易换。 */
 	private long pickNearestGun(ServerLevel sl, BlockPos worldPosition, long myId) {
+        return pickNearestGun(sl, worldPosition, myId, com.yourname.radaraddon.campaign.CampaignBodies.airportFocus(sl, myId));
+    }
+
+    private long pickNearestGun(ServerLevel sl, BlockPos worldPosition, long myId, long allowed) {
+        if (allowed == 0) return 0;
 		Vec3 own = origin(sl, worldPosition);
 		long bestId = 0L;
 		double best = Double.MAX_VALUE;
@@ -4340,6 +4354,7 @@ public final class FighterAirPilot {
 			if (id == 0L || id == myId) {
 				continue;
 			}
+            if (allowed > 0 && id != allowed) continue;
 			seen++;
 			boolean rival = DsNoxesSpar.rivals(sl, myId, id);
 			if (!rival && (IffRegistry.isFriend(sl, myId, id)
