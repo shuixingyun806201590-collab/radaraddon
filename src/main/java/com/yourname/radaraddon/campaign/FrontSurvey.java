@@ -22,6 +22,7 @@ final class FrontSurvey {
     private int base=Integer.MIN_VALUE, entrance, exit;
     private boolean checked, blocked;
     boolean defer;
+    int missingX,missingZ;
 
     FrontSurvey(FrontStrip strip,FrontPiece part) {
         this.part=part; this.strip=strip;
@@ -34,6 +35,7 @@ final class FrontSurvey {
         FrontBlock middle=columns.get(columns.size()/2);
         x=part.post()==null?middle.x():part.post().x();
         z=part.post()==null?middle.z():part.post().z();
+        missingX=x;missingZ=z;
     }
     private static long key(FrontBlock b){return ((long)b.x()<<32) ^ (b.z()&0xffffffffL);}
     static boolean loaded(ServerLevel l,int x,int z) {
@@ -136,6 +138,10 @@ final class FrontSurvey {
 
     // The map may have acquired a third city at a former junction. Never spill over its side.
     static boolean inDistrict(CampaignSavedData d,CampaignCityData cd,FrontEdge edge,int side,int x,int z) {
+        if(edge.drill()){
+            int k=edge.major(x,z);
+            return k>=edge.lo() && k<edge.hi() && (edge.minor(x,z)-edge.at(k))*side>0;
+        }
         int own=edge.town(side), zone=own%CampaignCityData.ZONES;
         if(zone>=d.regions.size() || !d.regions.get(zone).contains(x,z))return false;
         double dx=x-cd.x[own],dz=z-cd.z[own],nearest=dx*dx+dz*dz;
@@ -161,13 +167,13 @@ final class FrontSurvey {
             if(System.nanoTime()>=until)return false;
             FrontBlock b=columns.get(column);
             int u=b.x(),v=b.z();
-            if(!loaded(l,u,v))return later();
+            if(!loaded(l,u,v)){missingX=u;missingZ=v;return later();}
             int top=CampaignVillages.surface(l,u,v);
             if(top==Integer.MIN_VALUE)return later();
             int h=top-1;
-            if(h<l.getMinBuildHeight()+5 || h+14>=l.getMaxBuildHeight()
+            if(h<l.getMinBuildHeight()+(strip.edge.drill()?2:5) || h+14>=l.getMaxBuildHeight()
                     ||!l.getWorldBorder().isWithinBounds(new BlockPos(u,h,v))
-                    ||!inDistrict(d,cd,strip.edge,strip.side,u,v)||CampaignTerrain.protectedArea(l,u,v)
+                    ||!inDistrict(d,cd,strip.edge,strip.side,u,v)||(strip.edge.drill()?CampaignTerrain.drillProtected(l,u,v):CampaignTerrain.protectedArea(l,u,v))
                     ||CampaignVillages.forbidden(l,d,u,v))return reject();
             var chunk=CampaignVillages.chunk(l,u,v);
             if(chunk==null)return later();
@@ -179,9 +185,12 @@ final class FrontSurvey {
             for(int y=low;y<=high;y++){
                 BlockPos p=new BlockPos(u,h+y,v);
                 BlockState current=chunk.getBlockState(p);
+                // A flat test world can have bedrock just below the boards. The
+                // write check still forbids cutting bedrock or leaving build height.
+                if(strip.edge.drill() && y<0 && (p.getY()<l.getMinBuildHeight() || current.is(Blocks.BEDROCK)))continue;
                 if(!(y>0?grass(current):soil(current))||CampaignVillageData.get(l).owned.contains(p.asLong()))return reject();
                 if(y>0&&!current.isAir()){
-                    if(!CampaignVillages.replaceable(l,d,p,current))return reject();
+                    if(!CampaignVillages.replaceable(l,d,p,current,strip.edge.drill()))return reject();
                     job.writes.add(new CampaignVillageWrite(p,current,Blocks.AIR.defaultBlockState(),false));
                 }
             }
@@ -219,12 +228,13 @@ final class FrontSurvey {
 
     private boolean write(ServerLevel l,CampaignSavedData d,FrontBlock b,int y,int h,BlockState target) {
         BlockPos p=new BlockPos(b.x(),y,b.z());
+        if(l.isOutsideBuildHeight(p)){reject();return false;}
         var old=CampaignVillages.state(l,p);
         if(old==null){later();return false;}
         if(!(y<=h?soil(old):grass(old))){reject();return false;}
         if(y>h&&!old.isAir())old=Blocks.AIR.defaultBlockState(); // cleared first
         if(old.equals(target))return true;
-        if(!CampaignVillages.replaceable(l,d,p,old)){reject();return false;}
+        if(!CampaignVillages.replaceable(l,d,p,old,strip.edge.drill())){reject();return false;}
         job.writes.add(new CampaignVillageWrite(p,old,target,false));
         return true;
     }

@@ -62,7 +62,7 @@ public final class FrontProbe {
         CampaignVillageData villages;
         CampaignRailData rails;
         WorldBorder border;
-        boolean busy;
+        boolean busy, drill;
         int count, datum, slope;
         BlockPos fail;
         private ProbeLevel() { super(null,null,null,null,null,null,null,false,0L,List.of(),false,null); }
@@ -101,7 +101,7 @@ public final class FrontProbe {
         }
         @Override public boolean setBlock(BlockPos pos, BlockState state, int flags) {
             require(pos.getX(), pos.getZ());
-            check(flags == 2 && !protectedCells.contains(pos.asLong()), "Invalid write " + pos);
+            check(flags == (drill?18:2) && !protectedCells.contains(pos.asLong()), "Invalid write " + pos);
             if (pos.equals(fail)) return false;
             blocks.put(pos.asLong(), state);
             count++;
@@ -476,6 +476,54 @@ public final class FrontProbe {
         writes += l.count;
         runs++;
     }
+    void drill(int stage) throws IOException {
+        l.drill=true;
+        l.slope=100000;
+        d.regions.clear();
+        var field=new TrenchField(TrenchField.edge(-29,17,stage%2==0,-1,123L),stage);
+        int turns=0;
+        while(!field.built() && ++turns<3000){
+            field.build(l,d,cd,System.nanoTime()+100_000_000L);
+            if(turns==3)field=TrenchField.load(roundTrip(field.save()));
+        }
+        int count=field.log.writes.size();
+        System.out.println("drill stage="+stage+" writes="+count+" posts="+field.sites.size()+" skipped="+field.skipped);
+        check(count>1000 && field.built() && count==l.count,"drill construction");
+        check((stage>=3)==!field.sites.isEmpty(),"defensive sites");
+        field=TrenchField.load(roundTrip(field.save()));
+        check(field.built() && field.log.writes.size()==count,"reload field");
+        var area=FrontSector.at(field.edge,field.edge.lo()+96);
+        check(area.strength(50)==50 && area.tanks(true,1)+area.tanks(false,1)<=3,"full section");
+        BlockPos first=null;
+        for(int which=0;which<2;which++){
+            var troops=new com.yourname.radaraddon.campaign.soldier.FrontPlatoon();
+            int sign=which==0?field.edge.home():-field.edge.home();
+            var party=new FrontParty(area,sign,troops,field.done);
+            party.update(l,0,50);
+            for(int tick=0;tick<500 && troops.count()<50;tick++)party.work(l,d,cd,tick);
+            check(troops.count()==50,"muster "+stage+" side "+which+" got "+troops.count());
+            BlockPos pad=null;
+            for(int i=0;i<500 && pad==null;i++){
+                var candidate=FrontTankPad.locate(l,d,cd,party,which,which,i,10,4,7);
+                if(FrontTankPad.paired(candidate,first))pad=candidate;
+            }
+            check(area.tanks(which==0,1)>0 && pad!=null,"mandatory N-54 pad");
+            first=pad;
+        }
+        var edit=field.log.writes.get(0).pos();
+        l.blocks.put(edit.asLong(),Blocks.DIAMOND_BLOCK.defaultBlockState());
+        turns=0;
+        while(!field.clear(l,System.nanoTime()+100_000_000L) && ++turns<3000){
+            if(turns==2)field=TrenchField.load(roundTrip(field.save()));
+        }
+        check(field.log.writes.isEmpty() && l.getBlockState(edit).is(Blocks.DIAMOND_BLOCK),"safe undo");
+        var natural=ProbeLevel.create();
+        natural.slope=l.slope;
+        for(var entry:l.blocks.entrySet()){
+            var pos=BlockPos.of(entry.getKey());
+            check(pos.equals(edit)||entry.getValue().equals(natural.getBlockState(pos)),"terrain restore "+pos);
+        }
+    }
     public static void main(String[] args) throws Exception {
         var f = Unsafe.class.getDeclaredField("theUnsafe");
         f.setAccessible(true);
@@ -486,6 +534,7 @@ public final class FrontProbe {
         BuiltInRegistries.BLOCK.bindTags(Map.of(BlockTags.DIRT,List.of(
                 Blocks.GRASS_BLOCK.builtInRegistryHolder(),Blocks.DIRT.builtInRegistryHolder(),
                 Blocks.COARSE_DIRT.builtInRegistryHolder())));
+        for(int i=1;i<=4;i++)new FrontProbe(-3,1,false).drill(i);
         new FrontProbe(-3,1,false).unsafeTerrain();
         new FrontProbe(-3,1,false).corner();
         for (boolean alongX : new boolean[]{false,true})
@@ -525,6 +574,7 @@ final class CampaignProtection {
     }
 }
 final class CampaignTerrain {
+    static boolean drillProtected(ServerLevel l,int x,int z){return protectedArea(l,x,z);}
     static boolean protectedArea(ServerLevel l,int x,int z) {
         return ((FrontProbe.ProbeLevel)l).restricted.contains(FrontProbe.column(x,z));
     }

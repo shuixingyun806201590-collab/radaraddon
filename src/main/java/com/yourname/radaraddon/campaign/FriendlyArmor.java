@@ -287,6 +287,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         var v=FRONT.get(id);
         if(v==null || v.core!=core || v.death>=0 || !core.getPersistentData().hasUUID("FrontSpawn")
                 || !v.token.equals(core.getPersistentData().getUUID("FrontSpawn")))return;
+        if(v.drill){v.death=l.getGameTime();return;}
         var sd=CampaignSiegeData.get(l);
         v.death=sd.fronts.clock();
         sd.setDirty();
@@ -303,7 +304,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             var v=FRONT.get(id);
             if(v==null || v.core!=core || !v.present(l) || !v.token.equals(tag.getUUID("FrontSpawn")))return false;
             var campaign=CampaignSavedData.get(l);
-            if(!campaign.enabled || campaign.paused || !CampaignCitySiege.enabled(campaign))return false;
+            if(!v.drill && (!campaign.enabled || campaign.paused || !CampaignCitySiege.enabled(campaign)))return false;
             if(!v.home)return !tag.hasUUID("SupportOwner");
             if(t==null || !t.token.equals(v.token))return false;
         }

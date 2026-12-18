@@ -28,6 +28,7 @@ final class FrontJournal {
     private int axes=X|Z;
     int cursor;
     boolean waiting;
+    java.util.function.Consumer<CampaignVillageWrite> record;
     FrontSite site;
     FrontJournal(long id,int strip,int side,int part) {
         this.id=id; this.strip=strip; this.side=side; this.part=part;
@@ -75,7 +76,7 @@ final class FrontJournal {
                 var old=CampaignVillages.state(l,p);
                 if(old==null || !FrontSurvey.loaded(l,p.getX(),p.getZ())){waiting=true;return false;}
                 if(cleared(item,old)){cursor++;continue;}
-                if(!matches(item.expected(),old) || !CampaignVillages.replaceable(l,d,p,old)){
+                if(!matches(item.expected(),old) || !CampaignVillages.replaceable(l,d,p,old,edge.drill())){
                     // Do not clear or repair a changed site, even after unloading.
                     site=null;cursor=writes.size();return true;
                 }
@@ -84,9 +85,10 @@ final class FrontJournal {
                     waiting=true;return false;
                 }
                 cursor++;
-                if(l.setBlock(p,item.placed(),2))
+                if(l.setBlock(p,item.placed(),record==null?2:2|16)){
+                    if(record!=null)record.accept(new CampaignVillageWrite(p,old,item.placed(),false));
                     changed.add(ChunkPos.asLong(p.getX()>>4,p.getZ()>>4));
-                else if(site!=null){site=null;cursor=writes.size();return true;}
+                }else if(site!=null){site=null;cursor=writes.size();return true;}
             }
             return cursor>=writes.size();
         } finally {

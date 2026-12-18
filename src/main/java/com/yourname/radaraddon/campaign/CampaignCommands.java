@@ -18,6 +18,7 @@ public final class CampaignCommands {
         .then(Commands.literal("disable").requires(s->s.hasPermission(2)).executes(c->enable(c.getSource(),false)))
         .then(Commands.literal("reconcile").requires(s->s.hasPermission(2)).then(Commands.argument("id",LongArgumentType.longArg()).executes(c->{var s=c.getSource();var l=s.getServer().overworld();var d=CampaignSavedData.get(l);var u=CampaignRuntime.unit(l,LongArgumentType.getLong(c,"id"));if(u==null){s.sendFailure(Component.literal("无此战役单位"));return 0;}String why=CampaignBodies.reconcile(l,d,u);if(!why.isEmpty()){s.sendFailure(Component.literal("未能转为虚拟："+why));return 0;}s.sendSuccess(()->Component.literal(u.contact+" 已转为虚拟 generation="+u.generation),true);return 1;})))
         .then(Commands.literal("test").requires(s->s.hasPermission(2))
+            .then(TrenchTest.node())
             .then(Commands.literal("pac").executes(c->CampaignPacTest.start(c.getSource())))
             .then(Commands.literal("air").executes(c->CampaignPacTest.air(c.getSource())))
             .then(Commands.literal("off").executes(c->CampaignPacTest.stop(c.getSource()))))

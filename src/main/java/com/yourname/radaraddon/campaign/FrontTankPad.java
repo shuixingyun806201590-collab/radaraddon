@@ -42,7 +42,7 @@ final class FrontTankPad {
             int y=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
             low=Math.min(low,y);high=Math.max(high,y);
             if(high-low>1 || Math.abs(y-p.getY())>1 || !FrontSurvey.soil(chunk.getBlockState(q.set(x,y,z))))return null;
-            if(!FrontSurvey.inDistrict(d,cd,e,sign,x,z) || CampaignTerrain.protectedArea(l,x,z)
+            if(!FrontSurvey.inDistrict(d,cd,e,sign,x,z) || (e.drill()?CampaignTerrain.drillProtected(l,x,z):CampaignTerrain.protectedArea(l,x,z))
                     || CampaignVillages.forbidden(l,d,x,z))return null;
             for(int dy=y+1;dy<=p.getY()+h+1;dy++)
                 if(!FrontSurvey.grass(chunk.getBlockState(q.set(x,dy,z))))return null;

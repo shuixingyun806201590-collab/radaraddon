@@ -21,6 +21,7 @@ final class FrontParty {
     private int turns,attempt,chargeLeft,chargeIndex;
     private long chargeUntil,nextWatch;
     private int firstMuster;
+    private int[] drillSearch;
     int limit;
 
     FrontParty(FrontSector area,int side,FrontPlatoon troops,Map<Long,Long> done){
@@ -48,7 +49,7 @@ final class FrontParty {
     private boolean safe(ServerLevel l,CampaignSavedData d,CampaignCityData cd,BlockPos p){
         if(p==null || !l.getWorldBorder().isWithinBounds(p)
                 || !FrontSurvey.inDistrict(d,cd,e,side,p.getX(),p.getZ())
-                || CampaignTerrain.protectedArea(l,p.getX(),p.getZ()))return false;
+                || (e.drill()?CampaignTerrain.drillProtected(l,p.getX(),p.getZ()):CampaignTerrain.protectedArea(l,p.getX(),p.getZ())))return false;
         for(var player:l.players())if(!player.isSpectator() && player.distanceToSqr(p.getX()+.5,p.getY(),p.getZ()+.5)<36)return false;
         AABB box=new AABB(p.getX()+.15,p.getY(),p.getZ()+.15,p.getX()+.85,p.getY()+1.95,p.getZ()+.85);
         return l.noCollision(box) && l.getEntitiesOfClass(LivingEntity.class,box.inflate(.35)).isEmpty();
@@ -163,6 +164,14 @@ final class FrontParty {
             for(int j=0;j<4;j++){
                 int delta=(attempt+j)%17;
                 int k=area.clamp(center+(delta%2==0?delta/2:-(delta+1)/2));
+                // Discontinuous stage-one ditches can have no free boards near
+                // a nominal post. Sweep the whole drill strip over later ticks.
+                if(e.drill()){
+                    if(drillSearch==null)drillSearch=new int[FrontSector.SLOTS];
+                    int step=drillSearch[i]++;
+                    int shift=(step%2==0?step/2:-(step+1)/2);
+                    k=area.from()+Math.floorMod(center-area.from()+shift,area.to()-area.from());
+                }
                 var home=line(l,k,0);
                 if(!safe(l,d,cd,home))continue;
                 List<BlockPos> path=new ArrayList<>();
@@ -170,6 +179,7 @@ final class FrontParty {
                 if(start==null)break;
                 float yaw=e.alongX()?(side>0?180:0):(side>0?90:-90);
                 if(troops.spawn(l,i,start,home,yaw,path))troops.roster.joined(i,time);
+                else if(e.drill())continue;
                 break;
             }
             attempt=(attempt+5)%17;

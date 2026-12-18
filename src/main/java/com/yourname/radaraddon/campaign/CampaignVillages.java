@@ -373,7 +373,11 @@ public final class CampaignVillages {
     static boolean naturalGround(BlockState s){return s.is(BlockTags.DIRT)||s.is(BlockTags.SAND)||s.is(Blocks.STONE)||s.is(Blocks.GRAVEL)||s.is(Blocks.CLAY)||s.is(Blocks.SNOW_BLOCK)||s.is(Blocks.TERRACOTTA)||s.is(Blocks.DEEPSLATE);}
     static boolean soft(BlockState s){return s.getFluidState().isEmpty()&&(s.isAir()||s.canBeReplaced()&&!s.is(BlockTags.LEAVES));}
     static boolean replaceable(ServerLevel l,CampaignSavedData d,BlockPos p,BlockState s){
-        return !CampaignVillageData.get(l).owned.contains(p.asLong())&&!s.hasBlockEntity()&&!CampaignProtection.locked(l,p)&&!CampaignTerrain.protectedArea(l,p.getX(),p.getZ())
+        return replaceable(l,d,p,s,false);
+    }
+    static boolean replaceable(ServerLevel l,CampaignSavedData d,BlockPos p,BlockState s,boolean drill){
+        return !CampaignVillageData.get(l).owned.contains(p.asLong())&&!s.hasBlockEntity()&&!CampaignProtection.locked(l,p)
+                &&!(drill?CampaignTerrain.drillProtected(l,p.getX(),p.getZ()):CampaignTerrain.protectedArea(l,p.getX(),p.getZ()))
                 &&!forbidden(l,d,p.getX(),p.getZ())&&s.getFluidState().isEmpty()&&(soft(s)||naturalGround(s));
     }
 }

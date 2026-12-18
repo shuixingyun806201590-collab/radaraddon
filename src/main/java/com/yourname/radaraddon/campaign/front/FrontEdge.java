@@ -24,6 +24,8 @@ public record FrontEdge(int held, int other, int ax, int az, int bx, int bz, int
         return edges;
     }
 
+    // Normal edges always have two nonnegative town slots.
+    public boolean drill(){return held==-1 && other==-2;}
     public boolean alongX() {return Math.abs(bx-ax)>=Math.abs(bz-az);}
     public int major(int x,int z) {return alongX()?x:z;}
     public int minor(int x,int z) {return alongX()?z:x;}

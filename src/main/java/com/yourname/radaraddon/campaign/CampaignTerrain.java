@@ -9,6 +9,17 @@ import net.minecraft.util.Mth;
 /** Bounded terrain probes. Never generate/load a chunk to scan it. */
 public final class CampaignTerrain {
     private CampaignTerrain(){}
+    // Operator drills may run inside the kilometre-scale campaign exclusion, never
+    // on the spawn itself, player beds or reserved strike/shipyard terrain.
+    static boolean drillProtected(ServerLevel l,int x,int z){
+        var spawn=l.getSharedSpawnPos();
+        if(Math.hypot(spawn.getX()-x,spawn.getZ()-z)<24)return true;
+        for(var player:l.getServer().getPlayerList().getPlayers()){
+            var bed=player.getRespawnPosition();
+            if(player.getRespawnDimension()==l.dimension() && bed!=null && Math.hypot(bed.getX()-x,bed.getZ()-z)<20)return true;
+        }
+        return com.yourname.radaraddon.strike.StrikeZoneOps.blocked(l,x,z);
+    }
     public static boolean protectedArea(ServerLevel l,double x,double z){
         var spawn=l.getSharedSpawnPos();if(Math.hypot(spawn.getX()-x,spawn.getZ()-z)<3000)return true;
         for(var p:l.getServer().getPlayerList().getPlayers()){var bed=p.getRespawnPosition();if(p.getRespawnDimension()==l.dimension()&&bed!=null&&Math.hypot(bed.getX()-x,bed.getZ()-z)<2000)return true;}

@@ -25,7 +25,7 @@ final class FrontTank {
     long id, lease;
     GroundTankBuild build;
     GroundCoreBlockEntity core;
-    boolean fielded, lost;
+    boolean fielded, lost, drill;
     private int missing;
     long death=-1;
     private net.minecraft.core.BlockPos lastCore;
@@ -72,7 +72,19 @@ final class FrontTank {
         if(TaovAiBridge.availableNow().contains(id) || CampaignGroundTanks.byShip(id)!=null)return end(fielded);
         if(!(VsPhysics.loadedShipById(l,id) instanceof ServerShip ship)){
             FriendlyArmor.frontExit(this);
-            if(VsPhysics.shipById(l,id)!=null){missing=0;return false;}
+            var dormant=VsPhysics.shipById(l,id);
+            if(dormant!=null){
+                // A distant /clear must be able to finish even after a restart.
+                // Wake the hull for the normal token checks before releasing it.
+                if(drill && !wanted){
+                    var pos=VsPhysics.worldPos(dormant);
+                    if(CampaignIntel.inWorld(pos))
+                        com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l,token,
+                            new net.minecraft.world.level.ChunkPos(net.minecraft.core.BlockPos.containing(pos)),
+                            com.yourname.radaraddon.munition.terrain.LeasePurpose.OBSERVATION,2);
+                }
+                missing=0;return false;
+            }
             return ++missing>=20 && end(fielded);
         }
         if(!("ai_front_"+token).equals(ship.getSlug()) || VsPhysics.knownElsewhere(l,ship))return end(fielded);

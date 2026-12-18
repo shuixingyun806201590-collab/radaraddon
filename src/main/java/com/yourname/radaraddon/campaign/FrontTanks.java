@@ -49,6 +49,13 @@ final class FrontTanks {
         }
         return row;
     }
+    void markDrill(){
+        for(var v:slots)if(v!=null)v.drill=true;
+    }
+    boolean occupied(){
+        for(var tank:slots)if(tank!=null)return true;
+        return false;
+    }
     int count(ServerLevel l,boolean home){
         int count=0;
         for(var v:slots)if(v!=null && v.home==home && v.present(l))count++;
@@ -64,6 +71,7 @@ final class FrontTanks {
         for(int i=0;i<slots.length;i++){
             var v=slots[i];
             if(v!=null && v.finished(l,watching,watching?observer.getUUID():null,team)){
+                if(v.drill)com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.release(l,v.token);
                 if(v.lost)plan.destroyed(i,v.death>=0?v.death:time);
                 slots[i]=null;
                 retry=time+20;
@@ -86,7 +94,7 @@ final class FrontTanks {
             int side=FrontArmor.side(i,ours,theirs);
             if(side<0 || slots[i]!=null || !plan.ready(i,time))continue;
             if(i==2 && (slots[0]==null && plan.ready(0,time) || slots[1]==null && plan.ready(1,time)))continue;
-            if(!CampaignRoadQuery.planningReady(l))return false;
+            if((d.enabled || !section.edge().drill()) && !CampaignRoadQuery.planningReady(l))return false;
             var bp=GroundTankSpawner.blueprint(l,"n54");
             if(bp==null || !bp.guardTank() || !FriendlyArmor.frontIndex(l)){retry=time+100;return true;}
             int opponent=1-side;
@@ -111,12 +119,13 @@ final class FrontTanks {
             if(!FrontTankPad.paired(target,p) || !clear(l,d,cd,bp,section,sign,p))return true;
             double yaw=section.edge().alongX()?(sign>0?180:0):(sign>0?90:-90);
             var v=new FrontTank(UUID.randomUUID(),side==0,observer.getUUID(),team);
+            v.drill=section.edge().drill();
             var at=new Vec3(p.getX()+.5,p.getY(),p.getZ()+.5);
             v.build=GroundTankSpawner.front(l,at,yaw,v.home?team:null,v.token);
             if(v.build!=null){
                 slots[i]=v;
                 v.build.streetCheck(()->observer!=null && observer.isAlive() && !observer.isSpectator()
-                        && d.enabled && !d.paused && CampaignRoadQuery.planningReady(l) && clear(l,d,cd,bp,section,sign,p));
+                        && (v.drill || d.enabled && !d.paused && CampaignRoadQuery.planningReady(l)) && clear(l,d,cd,bp,section,sign,p));
             }
             retry=time+10;
             return true;
