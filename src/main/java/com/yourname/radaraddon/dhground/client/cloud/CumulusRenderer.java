@@ -49,6 +49,7 @@ public final class CumulusRenderer {
     private static float skyR, skyG, skyB;
 
     private CumulusRenderer() {}
+    static void invalidateView() { validHistory = false; }
     public static boolean active() { return frameActive && march != null && !failed; }
     public static long renderedFrames() { return drawn; }
     public static final int LIGHT_TRACE_WIDTH = 11;
@@ -72,6 +73,7 @@ public final class CumulusRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY || ParticleWaterDepth.skipFrame()
                 || ShaderPipelineCompat.shadowPass()) return;
         cloudReady = effectsDepthReady = false;
+        FrameBridge.begin(event);
         RegionalPrecipitationRenderer.begin();
         CloudPrefixVolume.beginFrame();
         com.yourname.radaraddon.client.WeatherParticlePass.beginFrame();
@@ -396,8 +398,8 @@ public final class CumulusRenderer {
         CloudTerrain.bind(shader, camera, gameTime, partialTick);
         shader.scalar("WeatherEvolution", WeatherMotion.evolution(gameTime, partialTick));
         shader.scalar("SeaLevel", seaLevel);
-        shader.vector("Sun", (float)(-Math.sin(sunAngle) / Math.sqrt(1.04)),
-                (float)(Math.cos(sunAngle) / Math.sqrt(1.04)), (float)(0.2 / Math.sqrt(1.04)));
+        // Vanilla sky rotates +Y by time around X, then -90 degrees around Y.
+        shader.vector("Sun", (float)-Math.sin(sunAngle), (float)Math.cos(sunAngle), 0f);
         shader.vector("CloudLight", (float)light.x, (float)light.y, (float)light.z);
         shader.vector("SkyLight", skyR, skyG, skyB);
     }

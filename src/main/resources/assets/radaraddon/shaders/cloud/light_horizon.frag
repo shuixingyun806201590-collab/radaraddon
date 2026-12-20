@@ -8,7 +8,7 @@ void main(){
     ivec2 slot=ivec2(gl_FragCoord.xy);
     vec4 ground=texelFetch(Material,slot,0);
     float cutoff=-512.;
-    if(ground.y!=0. && Sun.y>.01){
+    if(ground.y!=0. && Sun.y>.01 && dot(Sun.xz,Sun.xz)>.000225){
         vec2 stepXZ=Sun.xz/max(.015,max(abs(Sun.x),abs(Sun.z)));
         float rise=Sun.y/max(.015,max(abs(Sun.x),abs(Sun.z)));
         for(int k=1;k<58;k++){

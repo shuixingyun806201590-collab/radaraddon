@@ -41,7 +41,7 @@ void distantClouds(vec3 ray,float finish,float jitter,float scatter,float start,
         if (t>=finish || trans<.015) break;
         float stride=min(verticalLimit,clamp((t-8200.0)*.102,156.0,1850.0)*(SunSamples<4?1.45:1.));
         float ds=min(stride,finish-t);
-        float r=t+ds*mix(.29,.71,jitter);
+        float r=t+ds*mix(.42,.58,jitter);
         vec3 p=Camera+ray*r;
         vec2 extra;
         vec4 w=weatherAt(p,extra);

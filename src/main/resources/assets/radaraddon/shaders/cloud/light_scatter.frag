@@ -29,6 +29,7 @@ void main(){
             vec2 q=mix(uv,Solar.xy,f*.72);
             if(any(greaterThan(abs(q-.5),vec2(.5))))break;
             float sky=step(.999999,texture(Depth,q).r);
+            sky*=1.-smoothstep(.41,.50,max(abs(q.x-.5),abs(q.y-.5)));
             shafts+=sky*dot(texture(Scene,q).rgb,vec3(.28,.62,.10))*(1.-.45*f);
         }
         shafts*=smoothstep(.08,.45,Solar.z)/float(steps);

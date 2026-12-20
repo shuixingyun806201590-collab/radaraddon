@@ -17,8 +17,12 @@ vec4 skyAir(vec3 ray,vec3 sun,vec3 fog,float sea,float height){
     sky+=mix(vec3(.38,.32,.22),vec3(.81,.476,.19),gold)*forward*(.19+.62*horizon);
     sky+=vec3(.46,.33,.16)*pow(facing,34.);
     sky=mix(sky,fog,horizon*.29);
-    float weight=day*smoothstep(.004,.102,y)*(1.-smoothstep(.994,.997,facing));
-    weight*=1.-smoothstep(2300.,7000.,height-sea);
-    return vec4(sky*weight,weight);
+    // The original textured bodies are already in the target. Transmit them
+    // through a broad shoulder, adding light without cutting a disc in the sky.
+    float air=day*smoothstep(-.048,.067,ray.y)*(1.-smoothstep(2300.,7000.,height-sea));
+    float window=smoothstep(.80,.988,abs(dot(ray,sun)));
+    float weight=air*(1.-window);
+    vec3 veil=mix(vec3(.49,.335,.14),vec3(.68,.315,.062),gold);
+    return vec4(sky*weight+air*window*veil*pow(facing,18.),weight);
 }
 #endif

@@ -45,10 +45,6 @@ void main() {
             return;
         }
     }
-    vec2 delta = origin - cell;
-    vec3 dx = delta.x + vec3(-1.0, 0.0, 1.0), dy = delta.y + vec3(-1.0, 0.0, 1.0);
-    vec3 wx = exp(-dx * dx * 1.2), wy = exp(-dy * dy * 1.2);
-
     // Cache the same footprint once. Exact depth equality is a conservative
     // certificate; depth edges and unresolved pixels retain the original filter.
     // Validity 2 is emitted only for a proven vec4(0) measurement/reconstruction.
@@ -65,6 +61,17 @@ void main() {
         homogeneous = homogeneous && meta.y >= 0.5 && meta.x == commonScene;
         allClear = allClear && meta.y == 2.0;
     }
+
+    // All samples are certified zero. The centre has spatial weight >=
+    // exp(-0.6), so an accepted centre alone clears the normalization cutoff.
+    // A foreground silhouette with no match still takes the depth rescue.
+    if (allClear && abs(taps[4].x-scene) / sceneTolerance < 4.0) {
+        result = cloudOverLitSurface(vec4(0.0), eyeRay, scene);
+        return;
+    }
+    vec2 delta = origin - cell;
+    vec3 dx = delta.x + vec3(-1.0, 0.0, 1.0), dy = delta.y + vec3(-1.0, 0.0, 1.0);
+    vec3 wx = exp(-dx * dx * 1.2), wy = exp(-dy * dy * 1.2);
 
     vec4 sum = vec4(0.0);
     float weights = 0.0;

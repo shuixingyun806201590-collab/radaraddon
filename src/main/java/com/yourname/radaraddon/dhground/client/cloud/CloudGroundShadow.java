@@ -13,6 +13,7 @@ final class CloudGroundShadow {
     private static final int[] TEXTURES = new int[2], TARGETS = new int[2];
     private static CloudProgram program;
     private static Vec3 generationCamera;
+    static boolean allowed=true;
     private static boolean failed;
     private static int front;
     private static long frameTick;
@@ -90,7 +91,7 @@ final class CloudGroundShadow {
     }
 
     private static boolean enabled() {
-        if (WeatherConfig.cloudGroundShadows()) return true;
+        if (allowed && WeatherConfig.cloudGroundShadows()) return true;
         PLAN.invalidate();
         return false;
     }

@@ -58,7 +58,7 @@ vec3 cloudRadiance(float altitude, float storm, float d, float scatter, float sh
     float energyAtEdge=clampLight(.21*crown+.71*openSun+.17*through.y);
     vec3 shade=mix(vec3(.38,.41,.55),vec3(.57,.63,.81),.17+.83*crown);
     vec3 alabaster=mix(shade,vec3(1.015,.996,.955),energyAtEdge);
-    vec3 amber=mix(vec3(.17,.174,.267),vec3(.91,.56,.22),clampLight(.62*through.y+.22*crown));
+    vec3 amber=mix(vec3(.265,.29,.41),vec3(.97,.61,.31),clampLight(.47*through.y+.36*crown));
     amber=mix(amber,vec3(1.058,.818,.354),energyAtEdge*reach);
     vec3 sculpt=mix(alabaster,amber,evening);
     sculpt*=1.-.33*storm*(1.-.72*crown);
@@ -67,7 +67,11 @@ vec3 cloudRadiance(float altitude, float storm, float d, float scatter, float sh
     sculpt*=1.-.12*(1.-powder)*(1.-forward);
     float strength=daylight*(.77+.18*evening)*smoothstep(165.,370.,altitude);
     colour=mix(colour,sculpt,strength)+tint*rim*.075*daylight;
-    return CloudLight*colour;
+    // Vanilla has already coloured and dimmed CloudLight at sunset. Recover
+    // the lit crowns only, keeping storm and night attenuation in the base.
+    vec3 twilight=mix(CloudLight,sqrt(max(CloudLight,vec3(0.))),
+            daylight*evening*(.33+.58*energyAtEdge)*(1.-.7*storm));
+    return twilight*colour;
 }
 
 // One small cache per view ray. In sustained fog the lighting envelope
