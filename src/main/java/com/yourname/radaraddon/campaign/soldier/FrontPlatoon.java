@@ -132,12 +132,6 @@ public final class FrontPlatoon implements SoldierGroup {
         return false;
     }
     public double referenceDistance(SoldierBody b,ServerLevel l){
-        double best=Double.MAX_VALUE;
-        for(var p:l.players()){
-            if(p.isSpectator() || com.yourname.radaraddon.vs2.FarCoordEntityGuard.isForgeFakePlayer(p))continue;
-            Vec3 w=SoldierPlayers.at(l,p);
-            if(w!=null)best=Math.min(best,Math.hypot(w.x-b.mob().getX(),w.z-b.mob().getZ()));
-        }
-        return best;
+        return SoldierPlayers.distanceXZ(l,b.mob().position());
     }
 }

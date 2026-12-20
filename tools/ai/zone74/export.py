@@ -2,7 +2,8 @@
 import json, math, struct, sys, zipfile
 from pathlib import Path
 
-root=Path(__file__).resolve().parents[3]/'src/main/resources/assets/radaraddon'
+here=Path(__file__).resolve().parent
+root=here if (here/'sam_models').exists() else here.parents[2]/'src/main/resources/assets/radaraddon'
 poses=json.loads(Path(sys.argv[1]).read_text())[68][1][1:]
 parts=['tow_mount','tow_leg','tow_foot','tow_tube']
 def padded(b,fill=b'\0'):
@@ -75,6 +76,9 @@ with zipfile.ZipFile(sys.argv[2],'w',zipfile.ZIP_DEFLATED) as out:
     for name in ('models.py','export.py'):
         out.write(Path(__file__).with_name(name),name)
     out.write(sys.argv[1],'poses.json')
+    out.writestr('说明.txt','战区装备 75\n四个 GLB 为静态模型，可直接导入 Blender。手持武器沿负 Z 朝前，使用游戏骨架原点。\n'
+        'sam_models 与 textures 为游戏原文件。解压后可在本目录运行 python models.py 重新生成（需安装 Pillow），再运行 python export.py poses.json 新装备.zip。\n'
+        'poses.json 为游戏姿态采样。完整架设动作请看配套 HTML。面包重机枪使用整合包现有模型，本压缩包只含四个新模型。\n')
 with zipfile.ZipFile(sys.argv[2]) as z:
     assert z.testzip() is None
     for name in ('s12','fal','1897','tow'):

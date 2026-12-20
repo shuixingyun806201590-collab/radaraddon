@@ -7,7 +7,8 @@ from math import sin,cos,pi,dist,hypot,isfinite
 import json,struct,zlib,io
 from PIL import Image
 
-ROOT=Path(__file__).resolve().parents[3]/'src/main/resources/assets/radaraddon'
+HERE=Path(__file__).resolve().parent
+ROOT=HERE if (HERE/'sam_models').exists() else HERE.parents[2]/'src/main/resources/assets/radaraddon'
 COLORS={
  'iron':'20262c 303a43 42505a 596873 80909a',
  'blue':'151b21 232b34 333f4c 485665 647686',

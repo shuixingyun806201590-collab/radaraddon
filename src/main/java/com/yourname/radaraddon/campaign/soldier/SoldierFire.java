@@ -130,9 +130,10 @@ public final class SoldierFire {
         if (SoldierMob.DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] shot {} kind {}", s.getId(), kind);   // SOLDIER-4B3
         Vec3 from = raised==null ? muzzle(soldier, aim) : raised;
         int kit=s instanceof SoldierMob member?member.kit():0;
-        double range = kit==3?250:kit==5?170:SoldierKind.RANGE[kind];
+        boolean shells=kit==1 || kit==2;
+        double range = shells?75:kit==3?250:kit==5?170:SoldierKind.RANGE[kind];
         float power=kit==5?1.7f:kit==3?1.35f:1f;
-        double[] d = SoldierShot.scatter(new double[]{from.x, from.y, from.z}, new double[]{aim.x, aim.y, aim.z}, SoldierShot.sigma(kind, walking, from.distanceTo(aim), onTarget)*(kit==3?.24:kit==1||kit==2?1.6:1), rng);
+        double[] d = SoldierShot.scatter(new double[]{from.x, from.y, from.z}, new double[]{aim.x, aim.y, aim.z}, SoldierShot.sigma(kind, walking, from.distanceTo(aim), onTarget)*(kit==3?.24:shells?.72:1), rng);
         Vec3 dir = new Vec3(d[0], d[1], d[2]);
         Vec3 end = from.add(dir.scale(range));
         WorldShipRayHit hit = WorldShipRayClip.clip(l, from, end, 0L);
@@ -159,17 +160,14 @@ public final class SoldierFire {
         float volume = VOLUME[kind], pitch = PITCH[kind] * (0.95f + rng.nextFloat() * 0.1f);
         // user 11-06: Musket Mod installed -> its bullet carries the round (bodies, blocks, fly-by and hit sounds); a VS hull's chip
         // stays ours (its bullet does not touch ship blocks the way RcwsGuns.chipSoft does)
-        boolean musket = SoldierMusket.fire(l, soldier, from, dir, SoldierKind.DAMAGE[kind], volume, pitch);
+        // Only legacy guns delegate. A foreign projectile would use the base role's
+        // damage a second time or bypass the per-kit range curve.
+        boolean musket = kit==0 && SoldierMusket.fire(l, soldier, from, dir, SoldierKind.DAMAGE[kind], volume, pitch);
         Vec3 at;
         switch (met) {
             case SoldierShot.BODY:
                 at = from.add(dir.scale(bodyAt));
-                // SOLDIER-2: players take the armour-ignoring player table (SoldierDamage); a Musket Mod bullet is turned into it there
-                // SOLDIER-4D2a: another side's soldier takes the NPC table as a mob attack (armour counts)
-                if (!musket && body instanceof ServerPlayer) body.hurt(SoldierDamage.source(l, soldier), SoldierKind.PLAYER_DAMAGE[kind]*(kit==1||kit==2?(float)Math.max(.12,3.4-0.065*Math.max(0,from.distanceTo(body.position())-10)):power));
-                // SOLDIER-4B3: summed per burst (the vanilla hurt cooldown no longer eats the rest of it)
-                else if (!musket && s instanceof SoldierMob shooter) addHit(l, shooter, body, SoldierKind.NPC_DAMAGE[kind]*(kit==1||kit==2?(float)Math.max(.12,3.4-0.065*Math.max(0,from.distanceTo(body.position())-10)):power), false);
-                else if (!musket) { boolean hurt = body.hurt(l.damageSources().mobAttack(s), SoldierKind.NPC_DAMAGE[kind]*(kit==1||kit==2?(float)Math.max(.12,3.4-0.065*Math.max(0,from.distanceTo(body.position())-10)):power)); npcHit(soldier, body, kind, hurt); }
+                if(!musket && !shells)strike(l,soldier,body,kind,power);
                 break;
             case SoldierShot.HULL:
                 at = hit.location();
@@ -182,13 +180,57 @@ public final class SoldierFire {
             default:
                 at = end;
         }
+        // The central trace drives the single visual effect even when a peripheral pellet connects.
+        boolean pelletHit=shells && pellets(l,soldier,kind,from,o,d,nearby,met==SoldierShot.BODY?body:null,bodyAt,rng);
         if(!musket)for(SoldierMob n:nearby)if(n!=body)SoldierFlyby.pass(n,from,at,l.getGameTime());
         if (musket) return met;   // its smoke, shot sound, fly-by and hit effects
         if (met == SoldierShot.HULL || met == SoldierShot.BLOCK) hitSfx(l, hit, at, dir);   // SFX-HIT-1 card 3.2-9 (only without Musket Mod, L2)
         SoldierFx.shot(l, from, dir, at, met != SoldierShot.MISS);
         l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.MUSKET_FIRE.get(), SoundSource.HOSTILE, volume, pitch);
         if (met != SoldierShot.BODY) flyby(l, from, dir, at);
-        return met;
+        return pelletHit?SoldierShot.BODY:met;
+    }
+
+    private static void strike(ServerLevel l,SoldierBody soldier,net.minecraft.world.entity.LivingEntity body,int kind,float scale){
+        var s=soldier.mob();
+        if (body instanceof ServerPlayer) body.hurt(SoldierDamage.source(l, soldier), SoldierKind.PLAYER_DAMAGE[kind] * scale);
+        else if (s instanceof SoldierMob shooter) addHit(l, shooter, body, SoldierKind.NPC_DAMAGE[kind] * scale, false);
+        else npcHit(soldier,body,kind,body.hurt(l.damageSources().mobAttack(s),SoldierKind.NPC_DAMAGE[kind]*scale));
+    }
+
+    // Reuse the hostile list. Cast against terrain and VS only for pellets crossing a
+    // body, and only up to that body. One damage event per victim, one sound per shell.
+    private static boolean pellets(ServerLevel l,SoldierBody soldier,int kind,Vec3 from,double[] origin,double[] axis,
+            java.util.List<SoldierMob> nearby,net.minecraft.world.entity.LivingEntity central,double distance,Random rng){
+        java.util.List<net.minecraft.world.entity.LivingEntity> targets=new java.util.ArrayList<>(nearby);
+        if(SoldierSide.hittable(soldier.side(),true,SoldierSide.NONE))
+            for(ServerPlayer p:SoldierPlayers.of(l))if(p.isAlive() && !p.isSpectator() && p.distanceToSqr(from)<=77*77)targets.add(p);
+        if(targets.isEmpty())return false;
+        double[][] boxes=new double[targets.size()][];
+        float[] weights=new float[targets.size()];
+        for(int j=0;j<targets.size();j++){
+            var entity=targets.get(j);var b=entity.getBoundingBox().inflate(.1);
+            boxes[j]=new double[]{b.minX,b.minY,b.minZ,b.maxX,b.maxY,b.maxZ};
+            if(entity==central)weights[j]=SoldierShot.pelletScale(distance);
+        }
+        double rotation=rng.nextDouble()*Math.PI*2;
+        for(int k=1;k<SoldierShot.PELLETS;k++){
+            var ray=SoldierShot.pellet(axis,k,rotation);
+            double best=75;int victim=-1;
+            for(int j=0;j<boxes.length;j++){
+                double t=SoldierShot.enter(origin,ray,boxes[j],best);
+                if(t>=0 && t<=best){best=t;victim=j;}
+            }
+            if(victim<0)continue;
+            var end=from.add(ray[0]*best,ray[1]*best,ray[2]*best);
+            var block=WorldShipRayClip.clip(l,from,end,0L);
+            if(block!=null && block.miss())weights[victim]+=SoldierShot.pelletScale(best);
+        }
+        boolean hit=false;
+        for(int j=0;j<weights.length && soldier.mob().isAlive();j++)if(weights[j]>0 && targets.get(j).isAlive()){
+            strike(l,soldier,targets.get(j),kind,weights[j]);hit=true;
+        }
+        return hit;
     }
 
     /** SFX-HIT-1: a soldier's round on a hull / block (steel = NONPEN, else SURFACE; SMALL); unloaded / no block = nothing. */

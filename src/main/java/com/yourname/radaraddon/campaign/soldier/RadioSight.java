@@ -48,6 +48,8 @@ public final class RadioSight {
             last.put(squad,row);
             if(last.size()>64)last.remove(last.keySet().iterator().next());
         });
+        Map<Long,Vec3> armor=new HashMap<>();
+        if(!enemies.isEmpty())com.yourname.radaraddon.campaign.FriendlyArmor.radioEyes(viewer,armor::put);
         int rays=0;
         for(int n=0;n<Math.min(96,enemies.size()) && rays<18;n++){
             var target=enemies.get(Math.floorMod(cursor++,enemies.size()));
@@ -59,12 +61,22 @@ public final class RadioSight {
                 double dist=eye.distanceToSqr(target);
                 if(dist<best){best=dist;nearest=eye;}
             }
-            if(nearest==null)continue;
-            rays++;
-            if(!visible(l,nearest.getEyePosition(),target.getEyePosition())){
-                if(nearest==viewer || viewer.isSpectator() || !viewer.isAlive() || viewer.distanceToSqr(target)>192*192 || ++rays>18
-                    || !visible(l,viewer.getEyePosition(),target.getEyePosition()))continue;
+            var point=target.getEyePosition();
+            boolean observed=nearest!=null && ++rays<=18 && visible(l,nearest.getEyePosition(),point,0);
+            if(!observed && nearest!=null && nearest!=viewer && !viewer.isSpectator() && viewer.isAlive()
+                    && viewer.distanceToSqr(target)<=192*192 && ++rays<=18)
+                observed=visible(l,viewer.getEyePosition(),point,0);
+            if(!observed && rays<18){
+                double range=192*192;
+                long ship=0;
+                Vec3 eye=null;
+                for(var entry:armor.entrySet()){
+                    double dist=entry.getValue().distanceToSqr(point);
+                    if(dist<range){range=dist;eye=entry.getValue();ship=entry.getKey();}
+                }
+                if(eye!=null){rays++;observed=visible(l,eye,point,ship);}
             }
+            if(!observed)continue;
             CompoundTag row=new CompoundTag();
             row.putLong("seen",now);
             row.putInt("x",target.getBlockX());row.putInt("z",target.getBlockZ());
@@ -73,7 +85,7 @@ public final class RadioSight {
             if(last.size()>64)last.remove(last.keySet().iterator().next());
         }
     }
-    private static boolean visible(ServerLevel l,Vec3 from,Vec3 to){
+    private static boolean visible(ServerLevel l,Vec3 from,Vec3 to,long hull){
         int steps=1+(int)(from.distanceTo(to)/4);
         for(int i=0;i<=steps;i++){
             var p=from.lerp(to,(double)i/steps);
@@ -81,7 +93,7 @@ public final class RadioSight {
         }
         if(com.yourname.radaraddon.weather.RegionalWeatherAccess.enabled(l)
                 && com.yourname.radaraddon.weather.WeatherPath.depth(l,from,to,false)<.22)return false;
-        var hit=WorldShipRayClip.clip(l,from,to,0);
+        var hit=WorldShipRayClip.clip(l,from,to,hull);
         return hit!=null && hit.miss();
     }
 }

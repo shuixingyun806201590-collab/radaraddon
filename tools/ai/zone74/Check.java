@@ -15,6 +15,17 @@ public final class Check {
             check(!FrontPass.clear(0,46*s,0,4,(k,m)->k==3?68:64));
         }
         check(FrontPass.candidate(0,17,-90,90,4)<-94 && FrontPass.candidate(0,18,-90,90,4)>=94);
+        for(double[] axis:new double[][]{{1,0,0},{0,-1,0},{0,1,0},{0,0,1}}){
+            double[] sum=new double[3];
+            for(int k=0;k<SoldierShot.PELLETS;k++){
+                var ray=SoldierShot.pellet(axis,k,.56);
+                check(Math.abs(Math.hypot(Math.hypot(ray[0],ray[1]),ray[2])-1)<1e-7);
+                for(int j=0;j<3;j++)sum[j]+=ray[j];
+            }
+            for(int j=0;j<3;j++)if(axis[j]==0)check(Math.abs(sum[j])<1e-7);
+        }
+        check(Math.abs(SoldierShot.pelletScale(10)*SoldierShot.PELLETS-3.4)<.001);
+        check(SoldierShot.pelletScale(50)<SoldierShot.pelletScale(10)*.1 && SoldierShot.pelletScale(76)==0);
         Object hull=new Object();
         AirframeLoss impact=new AirframeLoss(hull,1000);
         check(!impact.lost(hull,1000,300));

@@ -911,7 +911,7 @@ public final class SoldierBrainGoal extends Goal {
     /** The campaign's soldier: players, their vehicles and aircraft (as before) and the nearest of the player's soldiers. */
     private double kitRange(int kind){
         int kit=s instanceof SoldierMob member?member.kit():0;
-        return switch(kit){case 3->250;case 4->180;case 5->170;default->SoldierKind.RANGE[kind];};
+        return switch(kit){case 1,2->75;case 3->250;case 4->180;case 5->170;default->SoldierKind.RANGE[kind];};
     }
     private void lookEnemy(ServerLevel l, SoldierSquad squad, long tickNow) {
         int kind = brain.kind;

@@ -12,7 +12,11 @@ import java.util.function.Consumer;
 /** A squad has one owner of its members. Only walking groups can transfer into this ledger. */
 public final class RemoteSquads {
     private final List<CompoundTag> rows=new ArrayList<>();
+    // Sight is scoped to the observer, never serialized into the enemy's saved roster.
+    private final Map<UUID,Map<Integer,Vec3>> sightings=new HashMap<>();
+    private long sightTick=-1;
     public void load(CompoundTag t){
+        sightings.clear();sightTick=-1;
         for(Tag v:t.getList("outside74",10)){
             var r=(CompoundTag)v;
             if(!r.getList("people",10).isEmpty()){
@@ -54,9 +58,8 @@ public final class RemoteSquads {
     // Only share an enemy location after a participating virtual squad independently
     // observed it. Never query unloaded terrain or send the enemy's destination.
     public void witnessed(long now,java.util.function.Predicate<UUID> allowed,java.util.function.BiConsumer<Integer,Vec3> sink){
-        for(var r:rows)if(!r.hasUUID("owner") && r.hasUUID("seenBy75") && r.contains("seenAt75")
-                && now>=r.getLong("seenAt75") && now-r.getLong("seenAt75")<20 && allowed.test(r.getUUID("seenBy75")))
-            sink.accept(r.getInt("id"),new Vec3(r.getDouble("seenX75"),r.getDouble("seenY75"),r.getDouble("seenZ75")));
+        if(sightTick<0 || now<sightTick || now-sightTick>=20)return;
+        sightings.forEach((owner,seen)->{if(allowed.test(owner))seen.forEach(sink);});
     }
     public void collect(Consumer<Participant> out){
         for(var r:rows)if(!r.getList("people",10).isEmpty())
@@ -64,11 +67,7 @@ public final class RemoteSquads {
                 Participant.FOOT,r.getDouble("x"),r.getDouble("z"),r.getList("people",10).size(),true,true));
     }
     private static boolean near(ServerLevel l,Vec3 p,int range){
-        for(var viewer:l.players()){
-            var at=CampaignIntel.playerPos(viewer);
-            if(at!=null && Math.hypot(at.x-p.x,at.z-p.z)<range)return true;
-        }
-        return false;
+        return SoldierPlayers.nearXZ(l,p,range);
     }
     public void wave(ServerLevel l,int town,Vec3 from,Vec3 goal,SquadTemplate type){
         if(rows.size()>=96 || !l.getWorldBorder().isWithinBounds(BlockPos.containing(from)))return;
@@ -213,12 +212,8 @@ public final class RemoteSquads {
         if(power>0){
             hits.merge(enemy,power,Double::sum);
             if(r.hasUUID("owner") && range<=192){
-                Vec3 seen=pos(enemy);
-                enemy.putUUID("seenBy75",r.getUUID("owner"));
-                enemy.putLong("seenAt75",l.getGameTime());
-                enemy.putDouble("seenX75",seen.x);
-                enemy.putDouble("seenY75",seen.y);
-                enemy.putDouble("seenZ75",seen.z);
+                sightings.computeIfAbsent(r.getUUID("owner"),ignored->new HashMap<>())
+                        .put(enemy.getInt("id"),pos(enemy));
             }
         }
         if(r.contains("gx") && (power==0 || range>65)){
@@ -256,7 +251,8 @@ public final class RemoteSquads {
         }
     }
     public boolean tick(ServerLevel l,boolean enabled){
-        if(l.players().isEmpty())return false;
+        sightings.clear();sightTick=-1;
+        if(SoldierPlayers.of(l).isEmpty())return false;
         var campaign=CampaignSavedData.get(l);
         if(campaign.paused)return false;
         if(!enabled || !campaign.enabled){
@@ -279,7 +275,7 @@ public final class RemoteSquads {
         for(var group:candidates.values())if(rows.size()<before+2)transfer(l,group);
         if(rows.isEmpty())return false;
         Map<CompoundTag,Double> hits=new IdentityHashMap<>();
-        for(var r:rows)r.remove("seenBy75");
+        sightTick=l.getGameTime();
         for(var r:rows){
             if(!r.hasUUID("owner") && !CampaignCitySiege.running(l,CampaignSavedData.get(l),r.getInt("town"))){
                 r.remove("people");continue;

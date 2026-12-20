@@ -601,6 +601,26 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                 && t.token.equals(core.getPersistentData().getUUID("SupportOrder"))) forget(id);
     }
 
+    /** Offer only same-team, loaded observers. The radio still tests terrain, ships and weather. */
+    public static void radioEyes(ServerPlayer viewer,java.util.function.BiConsumer<Long,Vec3> sink){
+        if(ACTIVE.isEmpty())return;
+        ServerLevel l=viewer.serverLevel();
+        String team=TaovFactionBridge.teamKey(viewer);
+        if(team==null || team.isBlank())return;
+        for(var t:ACTIVE.values()){
+            if(t.level!=l || !team.equals(t.team) || t.build!=null)continue;
+            var field=FRONT.get(t.ship);
+            if(field!=null){
+                if(!field.home || !field.present(l) || !field.token.equals(t.token))continue;
+            }else if(!t.token.equals(campaignToken(l,t.ship)))continue;
+            var link=com.yourname.radaraddon.vs2.VsShipCache.get(l,t.ship).orElse(null);
+            if(link==null || !CampaignIntel.inWorld(link.pos()))continue;
+            var eye=link.pos().add(0,Math.min(2,Math.max(0,link.dy()*.4)),0);
+            if(l.getChunkSource().getChunkNow(((int)Math.floor(eye.x))>>4,((int)Math.floor(eye.z))>>4)!=null)
+                sink.accept(t.ship,eye);
+        }
+    }
+
     /** Current spawn identity for campaign NPCs. Never classify a hull just by its model or recycled ship id. */
     public static UUID campaignToken(ServerLevel level, long id) {
         FriendlyTank t = ACTIVE.get(id);

@@ -1413,7 +1413,7 @@ public final class SoldierChecks {
         String ssc = code(ss).replaceAll("\\s+", " ");
         for (String g : new String[]{"public PathfinderMob mob() { return this; }", "public int side() { return SoldierSide.ENEMY; }", "public int squad() { return squad; }", "public int member() { return member; }",
                 "public boolean hasGoal() { return hasGoal; }", "public double goalX() { return goalX; }", "public double goalZ() { return goalZ; }",
-                "public long stamp() { return SoldierSide.stamp(SoldierSide.ENEMY, town); }", "public SoldierGroup group() { return SiegeGroup.INSTANCE; }",
+                "public long stamp() { return SoldierSide.stamp(SoldierSide.ENEMY, town); }", "public SoldierGroup group() { return front!=null?front:SiegeGroup.INSTANCE; }",
                 "boolean stamped = direct != null && direct.getPersistentData().contains(\"CampaignSource\");"})
             check(ssc.contains(g), "4d1: SiegeSoldier pins " + g);
         String te = code(src("campaign/soldier/SoldierThreatEvents.java")).replaceAll("\\s+", " ");
@@ -2258,8 +2258,12 @@ public final class SoldierChecks {
         check(dmg.contains("case SoldierSide.M_CANCEL -> e.setCanceled(true);") && dmg.contains("case SoldierSide.M_PLAYER -> { e.setCanceled(true); target.hurt(source(l, s), SoldierKind.PLAYER_DAMAGE[s.kind()]); }"),
                 "4b3: contract: the other Musket branches as before");
         String fire = code(src("campaign/soldier/SoldierFire.java"));
-        check(fire.contains("else if (!musket && s instanceof SoldierMob shooter) addHit(l, shooter, body, SoldierKind.NPC_DAMAGE[kind], false);")
-                && fire.contains("if (!musket && body instanceof ServerPlayer) body.hurt(SoldierDamage.source(l, soldier), SoldierKind.PLAYER_DAMAGE[kind]);"), "4b3: contract: hitscan on a soldier into the burst; players as before");
+        check(fire.contains("else if (s instanceof SoldierMob shooter) addHit(l, shooter, body, SoldierKind.NPC_DAMAGE[kind] * scale, false);")
+                && fire.contains("if (body instanceof ServerPlayer) body.hurt(SoldierDamage.source(l, soldier), SoldierKind.PLAYER_DAMAGE[kind] * scale);")
+                && fire.contains("if(!musket && !shells)strike(l,soldier,body,kind,power);")
+                && fire.contains("boolean musket = kit==0 && SoldierMusket.fire(")
+                && fire.contains("float power=kit==5?1.7f:kit==3?1.35f:1f;")
+                && fire.contains("if(block!=null && block.miss())weights[victim]+=SoldierShot.pelletScale(best);"), "4b3: contract: hitscan on a soldier into the burst; players as before");
         check(body(code(src("campaign/soldier/SiegeSoldier.java")), "public void die(DamageSource source)").replaceAll("\\s+", " ").contains("{ SoldierFire.flush(this); super.die(source);")
                 && body(code(src("campaign/soldier/FriendlySoldier.java")), "public void die(DamageSource source)").replaceAll("\\s+", " ").contains("{ SoldierFire.flush(this); super.die(source);"), "4b3: contract: a dying shooter's burst lands first");
         String goal = code(src("campaign/soldier/SoldierBrainGoal.java"));
