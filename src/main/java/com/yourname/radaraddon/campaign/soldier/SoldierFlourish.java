@@ -112,7 +112,7 @@ public final class SoldierFlourish {
         arm(r,r.proneNodes[i+2],(float)Math.toDegrees(-2*knee),0,0,weight);
     }
 
-    private static void grounded(SoldierRigState r,float breath,float glance,float upright,float dt) {
+    private static void grounded(SoldierRigState r,int lead,float breath,float glance,float upright,float dt) {
         int[] b=r.proneNodes;
         float delta=dt<0?1:unit(dt/5);
         r.shoulder=fade(r.shoulder,r.upperClip==SoldierRigPlan.AIM,delta);
@@ -128,7 +128,7 @@ public final class SoldierFlourish {
         float set=unit(idle+ready+side+run);
         float spread=unit(idle+aim+knee)*(1-run)*(1-side);
         float planted=spread*upright;
-        // Left foot forward, right knee goes down. The hips settle back, the
+        // The individual lead foot stays forward when kneeling. Hips settle back,
         // shoulders keep travelling forward. Do not reset the yaw of the legs.
         float sink=.008f+.05f*ready+.149f*knee+.118f*load;
         float height=.695f-.019f*beat*beat+.022f*sprint;
@@ -144,10 +144,11 @@ public final class SoldierFlourish {
         }
         for(int i=0;i<2;i++){
             float sign=i==0?-1:1;
-            float thigh=i==0?18-10*ready:29+18*ready;
-            float shin=i==0?-58-11*ready:-42-14*ready;
-            thigh+=((i==0?-5:72)-thigh)*knee;
-            shin+=((i==0?-91:-73)-shin)*knee;
+            boolean rear=i!=lead;
+            float thigh=rear?18-10*ready:29+18*ready;
+            float shin=rear?-58-11*ready:-42-14*ready;
+            thigh+=((rear?-5:72)-thigh)*knee;
+            shin+=((rear?-91:-73)-shin)*knee;
             float settle=load*25*(1-knee);
             arm(r,b[i],thigh+settle,-sign*(6-4*knee),sign*(9-5*knee),planted);
             arm(r,b[i+2],shin-2*settle,0,-sign*4,planted);
@@ -360,7 +361,7 @@ public final class SoldierFlourish {
             r.shoulder=r.sidestepping=r.catchTime=0;
             return;
         }
-        grounded(r,breath,glance,1-smooth(r.flat/.55f),dt);
+        grounded(r,seed&1,breath,glance,1-smooth(r.flat/.55f),dt);
         if(r.flat>0) low(r,breath,glance,false);
         plant(r,dt,pose);
         if(r.landingWeight>0 && r.releasePose!=null) {

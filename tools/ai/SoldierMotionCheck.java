@@ -106,10 +106,10 @@ public final class SoldierMotionCheck {
             if(time>=6) r.lowerClip=time<14?SoldierRigPlan.CROUCH:SoldierRigPlan.STAND;
             r.flat=SoldierRig.flatStep(r.flat,pose,dt,false);
             base(r);
-            SoldierFlourish.apply(r,0,0,pose,false,time,dt,-1,-1,0,0);
+            SoldierFlourish.apply(r,0,1,pose,false,time,dt,-1,-1,0,0);
             float[] snapshot=r.frame.clone();
             base(r);
-            SoldierFlourish.apply(r,0,0,pose,false,time,0,-1,-1,0,0);
+            SoldierFlourish.apply(r,0,1,pose,false,time,0,-1,-1,0,0);
             assert Arrays.equals(snapshot,r.frame):"second pass at "+time;
             if(i==5*samples) {
                 assert r.frame[57]<-12 && r.frame[147]>12 && r.frame[145]>.15f:"shoulder";
