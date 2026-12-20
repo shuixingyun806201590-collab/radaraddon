@@ -604,7 +604,15 @@ public final class WeaponDestructionService extends SavedData {
         boolean ship = cell.suppressSpills && !cell.kinetic;
         if (ship) DestructionDrops.enterShip();
         try {
+            long id=cell.ref.shipId();
+            Object hull=job.missileSource && id>0?VsPhysics.loadedShipById(l,id):null;
+            double before=hull==null?0:VsPhysics.inertiaMassOrNaN(hull);
             DestructionBreaker.breakBlock(l,p,drop);
+            if(hull!=null && before>0 && l instanceof ServerLevel level && !l.getBlockState(p).equals(cell.state)){
+                var loss=job.hullLoss.computeIfAbsent(id,k->new AirframeLoss(hull,before));
+                if(loss.lost(hull,before,VsPhysics.inertiaMassOrNaN(hull)))
+                    com.yourname.radaraddon.testflight.craft.CraftSessions.lostHull(level,id,hull);
+            }
         } finally {
             if (ship) DestructionDrops.leaveShip();
         }

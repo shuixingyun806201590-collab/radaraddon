@@ -81,13 +81,15 @@ final class FrontSites {
                 if (k < edge.lo() - 320 || k > edge.hi() + 320) continue;
                 int mid = Math.floorDiv(k, 32);
                 for (int i = mid - 10; i <= mid + 10; i++) {
-                    FrontSite site = all.get(edge.key(i, -edge.home(), 0));
-                    if (site == null || !site.hostile(edge, age) || seen.contains(site)) continue;
+                    for(int sign=-1;sign<=1;sign+=2){
+                    FrontSite site = all.get(edge.key(i, sign, 0));
+                    if (site == null || !site.active(edge, age) || seen.contains(site)) continue;
                     BlockPos p = site.top();
                     if (Math.abs(p.getX() - x) > 320 || Math.abs(p.getZ() - z) > 320) continue;
                     seen.add(site);
                     nearby.add(site);
                     borders.add(edge);
+                    }
                 }
             }
         }
@@ -111,7 +113,7 @@ final class FrontSites {
             if (cursor >= nearby.size()) cursor = 0;
             FrontEdge edge = borders.get(cursor);
             FrontSite site = nearby.get(cursor++);
-            if (site.next > now || !site.hostile(edge, sd.fronts.stage(edge.held()))
+            if (site.next > now || !site.active(edge, sd.fronts.stage(edge.held()))
                     || !sd.taken.contains(edge.held()) || sd.taken.contains(edge.other())
                     || !CampaignCityBuild.operational(cd,edge.held()) || !CampaignCityBuild.operational(cd,edge.other())) continue;
             BlockPos p = site.top();

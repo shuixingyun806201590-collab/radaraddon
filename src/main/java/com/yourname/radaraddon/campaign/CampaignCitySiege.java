@@ -222,6 +222,11 @@ public final class CampaignCitySiege {
                 sd.observeHelicopter(slot,present.get(slot),l.getGameTime());
         forgetGone(l, d, cd, sd, slots);
         chooseMains(cd, sd, slots);
+        sd.raid.tick(l,d,cd,sd);
+        if(sd.raid.defending(sd.raid.target) && sd.taken.contains(sd.raid.target)){
+            int defend=sd.raid.target;
+            if(begin(l,d,cd,sd,defend)){sd.taken.remove(defend);sd.fronts.forget(defend);sd.setDirty();}
+        }
         watchHealth(l, d);
         // a player who left gets the outlines again when back (the client forgets them on logout)
         Set<UUID> online = new HashSet<>();
@@ -370,6 +375,12 @@ public final class CampaignCitySiege {
         }
         sd.siege.put(slot, city.pack());
         sd.setDirty();
+        if(sd.raid.defending(slot)){
+            for(var cap:city.cap){cap.holder=SiegeCapture.OURS;cap.v=1;}
+            sd.siege.put(slot,city.pack());
+            all(l,"§c[守城] "+townName(cd,slot)+" 遭到反攻，守住至少一个街区 30 分钟");
+            return true;
+        }
         garrison(l, d, slot, city, sec, players(l, d, centre(cd, slot), cd.radius[slot] + IN_TOWN).size());
         all(l, "§c[攻城] " + townName(cd, slot) + "攻城开始！共 " + sec.zones.size() + " 个区块，全部拿下即攻占（区块边界在 Xaero 世界地图上）");
         RadarAddonMod.LOGGER.info("[Siege] town {} (zone {}) siege begins: {} sectors {}", slot, zoneOf(slot), sec.zones.size(), sec.zones);
@@ -583,6 +594,53 @@ public final class CampaignCitySiege {
 
     // ---------------- the running siege ----------------
 
+    private static void defenseStep(ServerLevel l,CampaignSavedData d,CampaignSiegeData sd,int slot,SiegeCity city,SiegeSectors sec,SiegeTally tally,int live){
+        var raid=sd.raid;
+        int left=raid.remaining--;
+        city.clock++;
+        int lost=0;
+        for(int k=0;k<city.sectors;k++){
+            var cap=city.cap[k];
+            int old=cap.holder;
+            cap.step(tally.players[k],tally.enemies[k],SiegeCapture.BASE,1);
+            if(cap.holder==SiegeCapture.FOE){
+                lost++;
+                if(old!=cap.holder && live<3 && tankOrders.size()<4){
+                    var z=sec.zones.get(k);
+                    tankOrders.addLast(new CampaignSiegeTankOrder(slot,1,k,z.x+.5,z.z+.5,d.clock));live++;
+                }
+            }
+        }
+        if(lost==city.sectors || left<=1){
+            boolean won=lost<city.sectors;
+            raid.end(sd,won,d.clock);
+            finish(l,d,sd,slot,won);
+            all(l,won?"§a[守城] 反攻结束，防守成功":"§c[守城] 城市失守");
+            return;
+        }
+        if(left%90==0 && infantry!=null){
+            int available=Math.max(0,30-com.yourname.radaraddon.campaign.soldier.SiegeInfantry.alive(slot)-RegionOrders.remote(l,null,slot));
+            for(var q:infantryOrders)if(q.town==slot)available-=q.count;
+            for(int j=0;j<6 && available>=5;j++){
+                int k=(left/90+j*city.sectors/6)%city.sectors;
+                var z=sec.zones.get(k);
+                var template=SquadTemplate.common(left/90+j);
+                int count=template.roster(0).length;
+                var cd=CampaignCityData.get(l);
+                double angle=(j+(left/90)*.19)*Math.PI/3;
+                double radius=cd.radius[slot]+60;
+                Vec3 approach=new Vec3(cd.x[slot]+radius*Math.cos(angle),z.level,cd.z[slot]+radius*Math.sin(angle));
+                RegionOrders.remoteGroups(l).wave(l,slot,approach,new Vec3(z.x+.5,z.level,z.z+.5),template);
+                available-=count;
+            }
+            if(left%450==0)for(int k=0;k<city.sectors;k++)if(city.cap[k].holder==SiegeCapture.OURS){
+                d.air.take(l,d,slot,k,sec.zones.get(k));break;
+            }
+        }
+        com.yourname.radaraddon.campaign.soldier.SiegePosts.step(l,slot,sec,city,players(l,d,centre(CampaignCityData.get(l),slot),CampaignCityData.get(l).radius[slot]+NEAR),d.clock);
+        sd.siege.put(slot,city.pack());sd.setDirty();
+    }
+
     private static void run(ServerLevel l, CampaignSavedData d, CampaignCityData cd, CampaignSiegeData sd, int slot, SiegeCity city) {
         SiegeSectors sec = SECTORS[slot];
         if (sec == null) return;
@@ -625,6 +683,7 @@ public final class CampaignCitySiege {
         }
         if (infantry != null) { infantry.count(l, slot, sec, tally); contact += infantry.contact(l, slot, CONTACT); }   // S8 soldiers count as enemies in their sectors and as contact
 
+        RegionOrders.remoteGroups(l).tally(l,slot,sec,tally);
         if(OperationBoard.get(l).landing(slot) && d.clock%100==0){
             for(ServerPlayer p:inTown){
                 Vec3 pos=CampaignIntel.playerPos(p);
@@ -645,6 +704,10 @@ public final class CampaignCitySiege {
         }
         LAST_P[slot] = tally.players;
         LAST_E[slot] = tally.enemies;
+        if(sd.raid.defending(slot)){
+            defenseStep(l,d,sd,slot,city,sec,tally,liveTanks);
+            return;
+        }
         city.step(tally.players, tally.enemies, !inTown.isEmpty(), !near.isEmpty(), 1);
         if (infantry != null && !city.won())
             com.yourname.radaraddon.campaign.soldier.SiegePosts.step(l,slot,sec,city,near,d.clock);
@@ -1080,7 +1143,7 @@ public final class CampaignCitySiege {
             int sector=in.frontTarget;
             if(!inTown.isEmpty()){
                 requestVehicle(l,d,slot,city,sec);
-                long interval=CampaignSiegeData.frontInterval(l,slot,false,900);
+                long interval=CampaignSiegeData.frontInterval(l,slot,false,city.clock<180?360:700);
                 if(in.infantry && city.clock*20>=interval && sector>=0 && sector<sec.zones.size()){
                     for(CityCorps corps:List.of(pair.first,pair.second)){
                         SquadTemplate t=corps.template();
@@ -1343,7 +1406,9 @@ public final class CampaignCitySiege {
             t.putInt("town", slot);
             t.putInt("zone", zoneOf(slot));
             t.putBoolean("capital", city.capital);
-            t.putString("name", townName(cd, slot));
+            var raid=CampaignSiegeData.get(l).raid;
+            if(raid.defending(slot))t.putInt("defenseLeft",raid.remaining);
+            t.putString("name", (raid.defending(slot)?"守城 · ":"")+townName(cd, slot));
             Vec3 at = CampaignIntel.playerPos(p);
             int here = SiegeTally.sectorOf(sec, at.x, at.y, at.z, ground(l, at), CampaignIntel.airborne(l, p));
             t.putInt("here", here);

@@ -264,6 +264,27 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
 
     // A front vehicle shares target discovery with personal armor, but never enters ORDERS.
     private static final Map<Long,FrontTank> FRONT=new HashMap<>();
+    public static com.yourname.radaraddon.aps.CiwsVsTargeting.Aim opposing(ServerLevel l,Vec3 origin,boolean allied,boolean air,double reach){
+        long chosen=0;
+        if(!air)for(var tank:FRONT.values()){
+            if(tank.home==allied || !tank.present(l))continue;
+            var link=com.yourname.radaraddon.vs2.VsShipCache.get(l,tank.id).orElse(null);
+            if(link==null || link.pos()==null)continue;
+            double gap=origin.distanceTo(link.pos());
+            if(gap>=10 && gap<reach){reach=gap;chosen=tank.id;}
+        }
+        if(allied)for(var u:CampaignSavedData.get(l).units.values()){
+            if(!u.alive() || !u.live() || u.shipId<=0 || u.shell || ACTIVE.containsKey(u.shipId))continue;
+            if(air?u.kind!=CampaignKind.HELI && u.kind!=CampaignKind.FIGHTER && u.kind!=CampaignKind.BOMBER:u.kind!=CampaignKind.T72)continue;
+            double gap=origin.distanceTo(u.pos);
+            if(gap>=10 && gap<reach){reach=gap;chosen=u.shipId;}
+        }
+        if(chosen<=0)return null;
+        var hit=com.yourname.radaraddon.vs2.VsShipCache.get(l,chosen).orElse(null);
+        if(hit==null || hit.pos()==null)return null;
+        return new com.yourname.radaraddon.aps.CiwsVsTargeting.Aim(chosen,hit.pos(),
+                hit.vel()==null?Vec3.ZERO:hit.vel().scale(.05),air,origin.distanceTo(hit.pos()));
+    }
     static boolean frontIndex(ServerLevel l){return GroundIfvTargets.register(l,INDEX);}
     static void frontEnter(ServerLevel l,FrontTank v,GroundCoreBlockEntity core) {
         if(FRONT.get(v.id)==v && v.core==core && (v.home?ACTIVE.containsKey(v.id):TESTS.containsKey(v.id)))return;

@@ -199,6 +199,7 @@ public final class AiCombatMass {
 		if (p < 1.0F) return;
 
 		Vec3 at = new Vec3(x, y, z);
+        com.yourname.radaraddon.campaign.RegionOrders.splash(sl,at,Math.min(64,p*2));
 		Object ship = resolveAiShip(sl, at, preferredShipId);
 		long shipId = VsPhysics.shipId(ship);
 		if (ship == null || shipId <= 0L || !isTaovAi(shipId)) return;
@@ -234,6 +235,7 @@ public final class AiCombatMass {
 		float p = Math.max(0.0F, power);
 		if (p < 1.0F) return;
 		Vec3 at = new Vec3(x, y, z);
+        com.yourname.radaraddon.campaign.RegionOrders.splash(sl,at,Math.min(64,p*2));
 		Object ship = resolveAiShip(sl, at, 0L);
 		long shipId = VsPhysics.shipId(ship);
 		if (ship == null || shipId <= 0L || !isTaovAi(shipId)) return;

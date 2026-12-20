@@ -25,10 +25,10 @@ final class FrontActions {
                 >= CampaignCityFlak.BURST) return CampaignCityFlak.STEP;
         Vec3 m = Vec3.atCenterOf(origin);
         Set<Long> riders = new HashSet<>();
-        ServerPlayer foot = null;
+        net.minecraft.world.entity.LivingEntity foot = null;
         double reach = Math.min(CampaignCiws.RANGE, d.config.get(light ? "gepard_range" : "t72_range"));
         double nearest = reach * reach;
-        for (ServerPlayer player : l.players()) {
+        if(!site.friendly) for (ServerPlayer player : l.players()) {
             if (player instanceof FakePlayer || !player.isAlive() || CampaignIntel.exempt(d, player)) continue;
             long ship = CampaignIntel.playerShip(player);
             if (ship > 0) {
@@ -40,6 +40,10 @@ final class FrontActions {
                     foot = player;
                 }
             }
+        }
+        if(light){
+            var opponent=com.yourname.radaraddon.campaign.soldier.FrontPlatoon.nearestOpponent(l,m,site.friendly,Math.min(nearest,192*192));
+            if(opponent!=null)foot=opponent;
         }
         long source = site.id | Long.MIN_VALUE;
         if (!ground && !riders.isEmpty()) {
@@ -54,8 +58,8 @@ final class FrontActions {
         Vec3 at, velocity;
         long target;
         if (ground) {
-            if (riders.isEmpty()) return CampaignCityFlak.STEP;
-            var hull = CampaignCiws.pickGround(l, m, 0, d.config.get("t72_range"), riders::contains);
+            var hull = FriendlyArmor.opposing(l,m,site.friendly,false,reach);
+            if(hull==null && !riders.isEmpty())hull=CampaignCiws.pickGround(l, m, 0, d.config.get("t72_range"), riders::contains);
             if (hull == null) return CampaignCityFlak.STEP;
             at = hull.pos();
             velocity = hull.velTick();

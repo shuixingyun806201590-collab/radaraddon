@@ -447,6 +447,28 @@ public final class RadioCommandMap {
                 g.drawString(f,echoText,tx,ty,color,false);
             }
         }
+        contacts.clear();
+        var sights=link.data.getList("contacts",10);
+        for(int j=0;j<sights.size();j++){
+            var sight=sights.getCompound(j);
+            int wx=sight.getInt("x"),wz=sight.getInt("z");
+            int[] pt=view.worldToScreen(wx+.5,wz+.5,x,y,w,h);
+            int cx=pt[0],cy=pt[1];
+            if(!inside(cx,cy)||control(cx,cy)!=0||cy<y+12||cy>=y+h-29||cx<x+10||cx>x+visibleW()-11)continue;
+            boolean lost=sight.getBoolean("lost");
+            if(!lost && sight.getBoolean("inside")){
+                var lot=lots.hit(new BlockPos(wx,0,wz));
+                if(lot!=null)lots.occupied(g,lot);
+            }
+            int ink=lost?0xffa4acb5:0xffff6856;
+            for(int row=-8;row<=8;row++){
+                int off=8-Math.abs(row);
+                g.fill(cx-off,cy+row,cx+off+1,cy+row+1,ink);
+                if(off>1)g.fill(cx-off+1,cy+row,cx+off,cy+row+1,0xff20252b);
+            }
+            g.drawCenteredString(f,lost?"?":"×",cx,cy-4,ink);
+            contacts.add(new int[]{cx,cy,wx,wz});
+        }
         String hover="";
         boolean preview=box && Math.hypot(startX-a,startY-b)>=4;
         Set<String> projected=new HashSet<>();
@@ -906,7 +928,13 @@ public final class RadioCommandMap {
         echoText=action.endsWith("fast")?"快速移动":action.endsWith("enter")?"进驻建筑":action.startsWith("line")?"队形":action.equals("place")?"改点":action.equals("embark")?"搭乘":action.equals("dismount")?"下车":action.endsWith("board")?"登机":action.endsWith("unload")?"降落":
             (append?"追加 ":"")+(mode==0?"移动":RegionLink.PRESETS[mode]);
     }
+    private final java.util.List<int[]> contacts=new java.util.ArrayList<>();
     private void issue(double a,double b,boolean append) {
+        if(ground())for(var hit:contacts)if(Math.abs(hit[0]-a)+Math.abs(hit[1]-b)<=10){
+            String keys=recipients(false);
+            if(keys!=null)groundClick(new BlockPos(hit[2],0,hit[3]),keys,append,a,b);
+            return;
+        }
         Vec3 at=view.screenToWorld(a,b,x,y,w,h);
         if(at==null)return;
         if(ground() && (types(true)&1)!=0 && lots.hit(BlockPos.containing(at))!=null){

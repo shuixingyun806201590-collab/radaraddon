@@ -7,6 +7,9 @@ import java.util.*;
 
 public final class CampaignNode {
     public int id,faction,reserve=4;
+    public boolean temporary;
+    public int occupied=-1;
+    public long relief=-1;
     public Vec3 pos=Vec3.ZERO;
     public boolean placed,disabled,placing;
     public long nextPatrol,recoverAt,battleStart=-1,lastCombat,nextReinforcement,cooldownUntil;
@@ -48,12 +51,15 @@ public final class CampaignNode {
     public final Map<BlockPos,UUID> blocks=new LinkedHashMap<>();
     public CompoundTag save(){CompoundTag t=new CompoundTag();t.putInt("id",id);t.putInt("faction",faction);t.putInt("reserve",reserve);CampaignUnit.vector(t,"p",pos);
         t.putLong("pacNextLaunch",pacNextLaunch);
+        t.putInt("heldTown",occupied);t.putLong("relief",relief);t.putBoolean("temporary",temporary);
         t.putBoolean("placing",placing);t.putBoolean("placed",placed);t.putBoolean("disabled",disabled);t.putLong("patrol",nextPatrol);t.putLong("recovery",recoverAt);t.putLong("battle",battleStart);t.putLong("combat",lastCombat);
         t.putLong("nextReinforcement",nextReinforcement);t.putLong("cooldown",cooldownUntil);t.putInt("budget",reinforcementBudget);t.putInt("dispatched",dispatched);if(inTransit!=null)t.putUUID("transit",inTransit);t.putString("diagnostic",diagnostic);
         t.putLong("pacEmptyAt",pacEmptyAt);t.putLong("pacRepairAt",pacRepairAt);t.putString("type",type);t.putBoolean("nuked",nuked);if(heavyLockUntil>0)t.putLong("heavyLock",heavyLockUntil);t.putLong("invuln",invulnUntil);t.putInt("zone",zone);t.putLong("restock",nextRestock);if(strikeHostile!=null)t.putUUID("strikeHostile",strikeHostile);CampaignUnit.vector(t,"sp",strikePos);t.putLong("strikeSeen",strikeSeen);
         ListTag bs=new ListTag();blocks.forEach((p,u)->{CompoundTag b=new CompoundTag();b.putLong("p",p.asLong());b.putUUID("u",u);bs.add(b);});t.put("blocks",bs);return t;}
     public static CampaignNode load(CompoundTag t){CampaignNode n=new CampaignNode();n.id=t.getInt("id");n.faction=t.getInt("faction");n.reserve=t.getInt("reserve");n.pos=CampaignUnit.vector(t,"p");
         n.pacNextLaunch=Math.max(0L,t.getLong("pacNextLaunch"));
+        n.occupied=t.contains("heldTown")?t.getInt("heldTown"):-1;
+        n.relief=t.contains("relief")?t.getLong("relief"):-1;n.temporary=t.getBoolean("temporary");
         n.placing=t.getBoolean("placing");n.placed=t.getBoolean("placed");n.disabled=t.getBoolean("disabled");n.nextPatrol=t.getLong("patrol");n.recoverAt=t.getLong("recovery");n.battleStart=t.getLong("battle");n.lastCombat=t.getLong("combat");n.nextReinforcement=t.getLong("nextReinforcement");n.cooldownUntil=t.getLong("cooldown");n.reinforcementBudget=t.getInt("budget");n.dispatched=t.getInt("dispatched");if(t.hasUUID("transit"))n.inTransit=t.getUUID("transit");n.diagnostic=t.getString("diagnostic");
         n.pacEmptyAt=t.contains("pacEmptyAt")?t.getLong("pacEmptyAt"):-1;n.pacRepairAt=t.contains("pacRepairAt")?t.getLong("pacRepairAt"):-1;
         n.type=t.contains("type")?t.getString("type"):"PAC";n.nuked=t.getBoolean("nuked");n.heavyLockUntil=t.getLong("heavyLock");n.invulnUntil=t.getLong("invuln");n.zone=t.contains("zone")&&t.getInt("zone")!=-1?t.getInt("zone"):n.id/3;n.nextRestock=t.getLong("restock");if(t.hasUUID("strikeHostile"))n.strikeHostile=t.getUUID("strikeHostile");if(t.contains("spx"))n.strikePos=CampaignUnit.vector(t,"sp");n.strikeSeen=t.contains("strikeSeen")?t.getLong("strikeSeen"):-1;

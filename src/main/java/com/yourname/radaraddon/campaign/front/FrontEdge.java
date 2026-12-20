@@ -4,7 +4,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** A shared world-map boundary. The major coordinate always increases, regardless of polygon winding. */
-public record FrontEdge(int held, int other, int ax, int az, int bx, int bz, int home, long seed) {
+public record FrontEdge(int held, int other, int ax, int az, int bx, int bz, int home, long seed, boolean close) {
+    public FrontEdge(int held,int other,int ax,int az,int bx,int bz,int home,long seed){
+        this(held,other,ax,az,bx,bz,home,seed,false);
+    }
+    public FrontEdge compactLine(){return new FrontEdge(held,other,ax,az,bx,bz,home,seed,true);}
     public static List<FrontEdge> between(int held, int other, int[] a, int[] b, int cx, int cz, long seed) {
         List<FrontEdge> edges = new ArrayList<>();
         for (int i=0; i<a.length; i+=2) {

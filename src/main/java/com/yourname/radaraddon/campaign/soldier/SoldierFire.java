@@ -129,8 +129,10 @@ public final class SoldierFire {
         soldier.fired();   // SOLDIER-4A-S: a round leaves the barrel (hit or miss): the clients draw the kick
         if (SoldierMob.DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] shot {} kind {}", s.getId(), kind);   // SOLDIER-4B3
         Vec3 from = raised==null ? muzzle(soldier, aim) : raised;
-        double range = SoldierKind.RANGE[kind];
-        double[] d = SoldierShot.scatter(new double[]{from.x, from.y, from.z}, new double[]{aim.x, aim.y, aim.z}, SoldierShot.sigma(kind, walking, from.distanceTo(aim), onTarget), rng);
+        int kit=s instanceof SoldierMob member?member.kit():0;
+        double range = kit==3?250:kit==5?170:SoldierKind.RANGE[kind];
+        float power=kit==5?1.7f:kit==3?1.35f:1f;
+        double[] d = SoldierShot.scatter(new double[]{from.x, from.y, from.z}, new double[]{aim.x, aim.y, aim.z}, SoldierShot.sigma(kind, walking, from.distanceTo(aim), onTarget)*(kit==3?.24:kit==1||kit==2?1.6:1), rng);
         Vec3 dir = new Vec3(d[0], d[1], d[2]);
         Vec3 end = from.add(dir.scale(range));
         WorldShipRayHit hit = WorldShipRayClip.clip(l, from, end, 0L);
@@ -164,10 +166,10 @@ public final class SoldierFire {
                 at = from.add(dir.scale(bodyAt));
                 // SOLDIER-2: players take the armour-ignoring player table (SoldierDamage); a Musket Mod bullet is turned into it there
                 // SOLDIER-4D2a: another side's soldier takes the NPC table as a mob attack (armour counts)
-                if (!musket && body instanceof ServerPlayer) body.hurt(SoldierDamage.source(l, soldier), SoldierKind.PLAYER_DAMAGE[kind]);
+                if (!musket && body instanceof ServerPlayer) body.hurt(SoldierDamage.source(l, soldier), SoldierKind.PLAYER_DAMAGE[kind]*(kit==1||kit==2?(float)Math.max(.12,3.4-0.065*Math.max(0,from.distanceTo(body.position())-10)):power));
                 // SOLDIER-4B3: summed per burst (the vanilla hurt cooldown no longer eats the rest of it)
-                else if (!musket && s instanceof SoldierMob shooter) addHit(l, shooter, body, SoldierKind.NPC_DAMAGE[kind], false);
-                else if (!musket) { boolean hurt = body.hurt(l.damageSources().mobAttack(s), SoldierKind.NPC_DAMAGE[kind]); npcHit(soldier, body, kind, hurt); }
+                else if (!musket && s instanceof SoldierMob shooter) addHit(l, shooter, body, SoldierKind.NPC_DAMAGE[kind]*(kit==1||kit==2?(float)Math.max(.12,3.4-0.065*Math.max(0,from.distanceTo(body.position())-10)):power), false);
+                else if (!musket) { boolean hurt = body.hurt(l.damageSources().mobAttack(s), SoldierKind.NPC_DAMAGE[kind]*(kit==1||kit==2?(float)Math.max(.12,3.4-0.065*Math.max(0,from.distanceTo(body.position())-10)):power)); npcHit(soldier, body, kind, hurt); }
                 break;
             case SoldierShot.HULL:
                 at = hit.location();

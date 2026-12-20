@@ -44,8 +44,8 @@ public final class CampaignSingleZone {
     static final double FACING_SPREAD = Math.toRadians(20), ANGLE_JITTER = Math.toRadians(8), RADIUS_MIN = .7, RADIUS_MAX = 1.3;
 
     /** Combat nodes (ids 0..8) and the one engineer depot (id 12). Towns are not nodes (ZONE-2). */
-    public static final int COMBAT = 9, DEPOT_ID = 12;
-    public static final int WANT_PAC = 4, WANT_RADAR = 2, WANT_STRIKE = 2, WANT_COASTAL = 1;
+    public static final int COMBAT = 14, DEPOT_ID = 12;
+    public static final int WANT_PAC = 5, WANT_RADAR = 2, WANT_STRIKE = 2, WANT_COASTAL = 5;
 
     public static int qx(int q) { return (q & 1) == 0 ? 1 : -1; }
     public static int qz(int q) { return (q & 2) == 0 ? 1 : -1; }

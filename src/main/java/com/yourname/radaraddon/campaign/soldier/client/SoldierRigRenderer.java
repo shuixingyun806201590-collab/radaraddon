@@ -365,8 +365,16 @@ public final class SoldierRigRenderer {
             if(rolling)pose.mulPose(Axis.YP.rotationDegrees(s.fieldPose.rollDegrees(age)));
             pose.translate(0,-.75f,0);
         }
+        boolean replace=s.kit()==5 && !grenade && !dead && !s.isPassenger() && r.flat<.15 && r.proneNodes[6]>=0
+                && KitRenderer.available();
+        if(replace){
+            int at=r.proneNodes[6]*SoldierRig.STRIDE;
+            r.frame[at+6]=r.frame[at+7]=r.frame[at+8]=0;
+            KitRenderer.pose(s,partial,r);
+        }
         boolean dressed = SoldierWardrobe.draw(s, base, r, level, pose, buffers, light, overlay);
         boolean drawn = dressed || SamModels.drawSoldierRig(base, r.frame, level, SoldierLod.EDGE, pose, buffers, light, overlay);
+        if (drawn && replace)KitRenderer.draw(s,partial,pose,buffers,light,overlay);
         if (drawn && !dressed) SiegeSoldierRenderer.uniform(s,true,r.frame,level,pose,buffers,light,overlay);
         if (drawn) SoldierGrenadeRenderer.draw(s, base, r.frame, grenade, partial, level, pose, buffers, light, overlay);
         pose.popPose();

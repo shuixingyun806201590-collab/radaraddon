@@ -42,7 +42,7 @@ final class FrontParty {
         BlockPos p=new BlockPos(x,y,z);
         var b=c.getBlockState(p.below());
         if(!b.getFluidState().isEmpty() || b.getCollisionShape(c,p.below()).isEmpty()
-                || !c.getBlockState(p).isAir() || !c.getBlockState(p.above()).isAir())return null;
+                || !FrontSurvey.grass(c.getBlockState(p)) || !FrontSurvey.grass(c.getBlockState(p.above())))return null;
         if(boards && !b.is(Blocks.SPRUCE_PLANKS) && !b.is(Blocks.DARK_OAK_PLANKS))return null;
         return p;
     }
@@ -123,7 +123,8 @@ final class FrontParty {
     void attack(ServerLevel l,FrontParty other,long time){
         if(chargeLeft>0 || troops.count()<limit*2/3)return;
         chargeLeft=troops.roster.sortie(troops.count(),other.troops.count(),
-                troops.contact(l.getGameTime()) || other.troops.contact(l.getGameTime()),time,side,area.key());
+                troops.contact(l.getGameTime()) || other.troops.contact(l.getGameTime())
+                || (troops.count()>=10 && other.troops.count()>=10),time,side,area.key());
         if(chargeLeft>0){chargeUntil=time+160;chargeIndex=turns;}
     }
     private void charge(ServerLevel l,long time){
@@ -151,11 +152,11 @@ final class FrontParty {
         // One lookout at a time may approach the firing step even during a lull.
         // The ordinary sight and weapon checks still decide whether he can engage.
         if(time>=nextWatch && troops.count()>=Math.min(10,limit) && !troops.contact(l.getGameTime())){
-            nextWatch=time+400;
-            int first=Math.floorMod((int)(time/400),limit);
+            nextWatch=time+100;
+            int first=Math.floorMod((int)(time/100),limit);
             for(int i=0;i<limit;i++){
                 var s=troops.at((first+i)%limit);
-                if(s==null || s.kind()!=SoldierKind.SNIPER)continue;
+                if(s==null || (s.kind()!=SoldierKind.SNIPER && s.kind()!=SoldierKind.RIFLE && s.kind()!=SoldierKind.LMG))continue;
                 int here=e.major(s.getBlockX(),s.getBlockZ());
                 if(area.clamp(here)!=here)continue;
                 int k=area.exit(here,side),m=area.line(k,side);

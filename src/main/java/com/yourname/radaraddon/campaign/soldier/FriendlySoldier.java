@@ -148,6 +148,7 @@ public final class FriendlySoldier extends SoldierMob {
     /** Its squad's shared state (FriendGroup's), null while idle. */
     SoldierSquad squadData;
 
+    int remoteId=-1;
     public FriendlySoldier(EntityType<? extends FriendlySoldier> type, Level level) {
         super(type, level);
         xpReward = 0;
@@ -245,7 +246,7 @@ public final class FriendlySoldier extends SoldierMob {
         SquadSave.store(this,tag);
         if (owner != null) tag.putUUID(OWNER, owner);
         if (paratrooper()) tag.putBoolean("FsPara", true);
-        tag.putByte(KIND, (byte) SoldierKind.friendly(kind()));
+        tag.putByte(KIND, (byte) SoldierKind.clamp(kind()));
         if (hold != null) tag.putLong(HOLD, hold.asLong());
         if (hold != null) tag.putFloat(HOLD_YAW, holdYaw);
     }
@@ -265,7 +266,7 @@ public final class FriendlySoldier extends SoldierMob {
             owner = now;
             if (VS2ReflectionHelper.isLiveMinecraftLevel(l)) FriendGroup.join(this);
         }
-        setKind(SoldierKind.friendly(tag.getByte(KIND)));
+        setKind(SoldierKind.clamp(tag.getByte(KIND)));
         resetOrder(false);
         hold = tag.contains(HOLD) ? BlockPos.of(tag.getLong(HOLD)) : null;
         // an older save: the body's way (Entity.load set yBodyRot from the saved yRot before this)

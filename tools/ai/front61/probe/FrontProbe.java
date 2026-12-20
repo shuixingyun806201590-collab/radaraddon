@@ -328,8 +328,7 @@ public final class FrontProbe {
         CampaignIntel.at = Vec3.atCenterOf(site.top());
         FrontActions.calls = 0;
         var edges = List.of(edge);
-        boolean enemy = side != edge.home();
-        int expected = enemy ? 1 : 0;
+        int expected = 1; // Both sides have their own action now.
         CampaignBudget.left = 0;
         sites.tick(l,d,cd,sd,edges,1);
         check(FrontActions.calls == 0,"budget exceeded");

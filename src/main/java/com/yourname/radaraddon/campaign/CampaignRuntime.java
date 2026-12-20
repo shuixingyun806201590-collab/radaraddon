@@ -83,7 +83,7 @@ public final class CampaignRuntime {
         CampaignVillages.tick(l,d); // village scenery is incremental; also covers formerly empty DEPOT/STRIKE nodes
         t=CampaignBudget.mark(CampaignBudget.BASES,t);
         if(d.clock%20!=0)return;
-        if(!CampaignPacTest.active(d)&&d.nodes.values().stream().filter(n->!n.depot()).count()<combatSlots(d))createNode(l,d);
+        if(!CampaignPacTest.active(d)&&d.nodes.values().stream().filter(n->!n.depot()&&!n.temporary).count()<combatSlots(d))createNode(l,d);
         else if(!CampaignPacTest.active(d)&&d.layout==CampaignSingleZone.LAYOUT_SINGLE&&!d.nodes.containsKey(CampaignSingleZone.DEPOT_ID))createDepot(l,d); // ZONE-1: the zone's one engineer depot, after its nine combat nodes
         if(!CampaignPacTest.active(d)&&d.clock%200==0)rebalance(l,d);
         t=CampaignBudget.mark(CampaignBudget.NODES,t);
@@ -142,7 +142,7 @@ public final class CampaignRuntime {
     /** ZONE-1: the type the single zone still lacks (fixed order; destroyed nodes keep their slot; no coast -> PAC for the coastal battery). */
     static String singleNeeded(CampaignSavedData d,int self){
         int pac=0,radar=0,strike=0,coastal=0;
-        for(CampaignNode n:d.nodes.values()){if(n.id==self||n.depot())continue;switch(n.type){case "PAC"->pac++;case "RADAR"->radar++;case "STRIKE"->strike++;case "COASTAL"->coastal++;default->{}}}
+        for(CampaignNode n:d.nodes.values()){if(n.id==self||n.depot()||n.temporary)continue;switch(n.type){case "PAC"->pac++;case "RADAR"->radar++;case "STRIKE"->strike++;case "COASTAL"->coastal++;default->{}}}
         return CampaignSingleZone.nextType(pac,radar,strike,coastal,COAST[0]==Boolean.FALSE);
     }
     /** ZONE-1: the one engineer depot (id 12) through the same siting and component path as any node; destroyed, it is not rebuilt (updateNode). */
@@ -155,7 +155,8 @@ public final class CampaignRuntime {
     }
     private static void createNode(ServerLevel l,CampaignSavedData d){
         // Never reuse the id of a set-aside node row: its surviving units still reference it.
-        Set<Integer> used=new HashSet<>(d.nodes.keySet());for(CampaignUnit u:d.units.values())used.add(u.node);int slots=combatSlots(d),id=0;while(id<slots&&used.contains(id))id++;if(id>=slots)return;
+        Set<Integer> used=new HashSet<>(d.nodes.keySet());for(CampaignUnit u:d.units.values())used.add(u.node);if(d.layout==CampaignSingleZone.LAYOUT_SINGLE)used.add(CampaignSingleZone.DEPOT_ID);
+        int slots=combatSlots(d)+(d.layout==CampaignSingleZone.LAYOUT_SINGLE?1:0),id=0;while(id<slots&&used.contains(id))id++;if(id>=slots)return;
         // Seeds one apart gave java.util.Random nearly the same first draws, so zone and type came out correlated (whole zones of one type, 10-19): mix first.
         Random r=new Random(mix(l.getSeed()^id*0x9E3779B97F4A7C15L^d.clock*0xC2B2AE3D27D4EB4FL));
         // 每个控制区节点数不固定（用户 10-19）：随机控制区（单区上限 MAX_PER_ZONE）、随机选址；类型先补齐每区一个 PAC、一个岸舰，其余随机。
@@ -163,12 +164,24 @@ public final class CampaignRuntime {
         // A failed coastal pick falls back to PAC only when the zone really has no coast; otherwise try again next round (players nearby, spacing).
         if(site==null&&type.equals("COASTAL")){if(hasCoast(l,d,f)){SITE_MISSES[f]++;return;}type="PAC";site=pickSite(l,d,f,r,-1,false);}
         if(site==null){SITE_MISSES[f]++;return;}SITE_MISSES[f]=0;
+        if(type.equals("PAC") && d.layout==CampaignSingleZone.LAYOUT_SINGLE){
+            double best=spacing(d,site);
+            for(int attempt=0;attempt<2 && best<6500 && CampaignBudget.room();attempt++){
+                Vec3 next=pickSite(l,d,f,r,-1,false);
+                if(next!=null && spacing(d,next)>best){site=next;best=spacing(d,next);}
+            }
+        }
         CampaignNode n=new CampaignNode();n.id=id;n.faction=0;n.zone=f;n.type=type;n.pos=site;n.reserve=(int)d.config.get("reserve");n.nextPatrol=d.clock+d.config.ticks("patrol_min")+r.nextLong(Math.max(1,d.config.ticks("patrol_max")-d.config.ticks("patrol_min")+1));d.nodes.put(id,n);createComponents(l,d,n);
+    }
+    private static double spacing(CampaignSavedData d,Vec3 site){
+        double best=Double.MAX_VALUE;
+        for(var n:d.nodes.values())if(!n.temporary && "PAC".equals(n.type))best=Math.min(best,CampaignFront.flat(n.pos,site));
+        return best;
     }
     static final int MAX_PER_ZONE=5;
     /** 随机挑一个未满的控制区；self 为正在重建的节点（不计入自身）。 */
     private static int pickZone(CampaignSavedData d,Random r,int self){
-        List<Integer> open=new ArrayList<>();for(int f=0;f<d.regions.size();f++){int z=f;if(d.nodes.values().stream().filter(n->n.id!=self&&n.zone==z&&!n.depot()).count()<maxPerZone(d))open.add(f);}
+        List<Integer> open=new ArrayList<>();for(int f=0;f<d.regions.size();f++){int z=f;if(d.nodes.values().stream().filter(n->n.id!=self&&n.zone==z&&!n.depot()&&!n.temporary).count()<maxPerZone(d))open.add(f);}
         // Zones still missing their PAC / coastal battery come first.
         // ...unless such a zone keeps failing to yield a site (all sea / deny zones): then it no longer starves every other zone's build and rebuild.
         List<Integer> missing=open.stream().filter(z->needed(d,z,self)!=null&&SITE_MISSES[z]<SITE_GIVE_UP).toList();
@@ -222,13 +235,13 @@ public final class CampaignRuntime {
     /** N-1: failed sites a node remembers, and how far a new site keeps from each (the ring search steps 120 blocks). */
     static final int FAILED_SITES=16;static final double FAILED_SITE_KEEP=90;
     static boolean nearFailed(CampaignNode n,double x,double z){for(double[] f:n.failedSites)if(Math.hypot(f[0]-x,f[1]-z)<FAILED_SITE_KEEP)return true;return false;}
-    private static boolean usable(ServerLevel l,CampaignSavedData d,CampaignNode n,double x,double z){
+    static boolean usable(ServerLevel l,CampaignSavedData d,CampaignNode n,double x,double z){
         if(nearFailed(n,x,z))return false; // N-1: not back to a site whose pads already failed (two failing sites, 14 s apart, for ever)
         if(n.zone<0||n.zone>=d.regions.size()||!d.regions.get(n.zone).contains(x,z)||d.layout==CampaignSingleZone.LAYOUT_SINGLE&&CampaignSingleZone.signedDistance(d.regions.get(n.zone).x,d.regions.get(n.zone).z,x,z)>-CampaignSingleZone.NODE_INSET||CampaignNuke.ruined(d,x,z)||CampaignTerrain.protectedArea(l,x,z)||StrikeZoneOps.blocked(l,x,z)||!StrikeZoneOps.isLand(l,x,z)||!CampaignTerrain.dry(l,x,z))return false;
         if(d.nodes.values().stream().anyMatch(o->o.id!=n.id&&Math.hypot(o.pos.x-x,o.pos.z-z)<600))return false;
         return !n.coastal()||CampaignTerrain.nearSea(l,x,z);
     }
-    private static int surfaceY(ServerLevel l,double x,double z){return CampaignTerrain.genHeight(l,(int)Math.floor(x),(int)Math.floor(z),Heightmap.Types.WORLD_SURFACE_WG);}
+    static int surfaceY(ServerLevel l,double x,double z){return CampaignTerrain.genHeight(l,(int)Math.floor(x),(int)Math.floor(z),Heightmap.Types.WORLD_SURFACE_WG);}
     /** SplitMix64 finalizer: decorrelates nearby seeds before java.util.Random. */
     static long mix(long z){z=(z^(z>>>30))*0xBF58476D1CE4E5B9L;z=(z^(z>>>27))*0x94D049BB133111EBL;return z^(z>>>31);}
     /**
@@ -335,6 +348,8 @@ public final class CampaignRuntime {
     static final String[] BOMBER_LOADOUTS={"default:il-28bomb","default:il-28torpedo","default:il-28mine","default:il-28AGM"};
     static final String BOMBER_RAID="default:il-28bomb",HELI_BLUEPRINT="default:rseji-AGM",HELI_FALLBACK="default:rseji";
     private static void updateNode(ServerLevel l,CampaignSavedData d,CampaignNode n){
+        if(n.occupied>=0 || n.temporary && n.disabled)return;
+        if((n.coastal() || CampaignPacCycle.manages(n)) && !n.temporary)ReliefColumn.request(l,d,n);
         if(n.disabled){if(n.battleStart>=0&&d.clock-n.lastCombat>d.config.ticks("lost_contact"))CampaignReinforcements.end(n,d.clock,d.config);
             // A destroyed depot is rebuilt only by CampaignFront (when a captured site needs one); a contested/captured node waits for its site.
             if(n.depot()||CampaignFront.holdsNode(d,n.id))return;

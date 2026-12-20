@@ -36,6 +36,15 @@ public final class FrontPlatoon implements SoldierGroup {
     }
     public SoldierMob at(int i){return posts[i];}
     public int count(){return live.size();}
+    static Collection<SoldierMob> field(){return FIELD;}
+    public static SoldierMob nearestOpponent(ServerLevel l,Vec3 point,boolean allied,double maxSq){
+        SoldierMob best=null;
+        for(var o:FIELD)if(o.level()==l && o.isAlive() && (o instanceof FriendlySoldier)!=allied){
+            double d=o.distanceToSqr(point);
+            if(d<maxSq && d>64){best=o;maxSq=d;}
+        }
+        return best;
+    }
     public boolean contact(long now){return now-seen<=300;}
     boolean valid(long now){return now<=activeUntil;}
     public void update(long now,long time,int limit){

@@ -36,7 +36,8 @@ final class FrontTankPad {
         int low=Integer.MAX_VALUE,high=Integer.MIN_VALUE;
         // Native schematic and final heading are cardinal. Test both orientations before TAOV turns the hull.
         for(int x=p.getX()-r;x<=p.getX()+r;x++)for(int z=p.getZ()-r;z<=p.getZ()+r;z++){
-            if(Math.abs(x-p.getX())>w && Math.abs(z-p.getZ())>w)continue;
+            // Include the swept corners during assembly and heading correction.
+            if(!l.isPositionEntityTicking(q.set(x,p.getY(),z)))return null;
             var chunk=CampaignVillages.chunk(l,x,z);
             if(chunk==null || !l.getWorldBorder().isWithinBounds(q.set(x,p.getY(),z)))return null;
             int y=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);

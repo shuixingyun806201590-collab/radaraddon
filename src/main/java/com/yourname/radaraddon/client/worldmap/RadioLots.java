@@ -42,22 +42,27 @@ final class RadioLots {
         l=Math.max(l,x);t=Math.max(t,y);r=Math.min(x+w-inset,r);b=Math.min(y+h-19,b);
         if(l<r && t<b)g.fill(l,t,r,b,color);
     }
+    private boolean hostile;
+    void occupied(GuiGraphics g,int[] lot){
+        hostile=true;
+        try{paint(g,lot);}finally{hostile=false;}
+    }
     private void span(GuiGraphics g,int[] lot,int i,int j,int z){
         int[] a=pixel(i,z),b=pixel(j+1,z+1);
         int l=a[0],t=a[1],r=Math.max(l+1,b[0]),d=Math.max(t+1,b[1]);
-        rect(g,l,t,r,d,0x565ce894);
-        if(view.pxPerBlock>=1.5){
+        rect(g,l,t,r,d,hostile?0x64e64a38:0x565ce894);
+        if(!hostile && view.pxPerBlock>=1.5){
             for(int row=Math.max(t,y);row<Math.min(d,y+h-19);row++){
                 int first=Math.max(l,x);
                 for(int px=first+Math.floorMod(-row-first,6);px<Math.min(r,x+w-inset);px+=6)
                     rect(g,px,row,px+1,row+1,0x6091f5ac);
             }
         }
-        rect(g,l,t,l+1,d,MIL_PHOS);rect(g,r-1,t,r,d,MIL_PHOS);
+        rect(g,l,t,l+1,d,hostile?0xffff6751:MIL_PHOS);rect(g,r-1,t,r,d,hostile?0xffff6751:MIL_PHOS);
         for(int k=i;k<=j;k++){
             int p=pixel(k,z)[0],q=Math.max(p+1,pixel(k+1,z)[0]);
-            if(!HouseLot.contains(lot,k,z-1))rect(g,p,t,q,t+1,MIL_PHOS);
-            if(!HouseLot.contains(lot,k,z+1))rect(g,p,d-1,q,d,MIL_PHOS);
+            if(!HouseLot.contains(lot,k,z-1))rect(g,p,t,q,t+1,hostile?0xffff6751:MIL_PHOS);
+            if(!HouseLot.contains(lot,k,z+1))rect(g,p,d-1,q,d,hostile?0xffff6751:MIL_PHOS);
         }
     }
     boolean draw(GuiGraphics g,Font f,int a,int b,boolean canEnter){

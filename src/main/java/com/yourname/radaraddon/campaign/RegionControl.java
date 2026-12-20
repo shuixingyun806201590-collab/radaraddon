@@ -418,5 +418,6 @@ public final class RegionControl {
             row.putString("state",exit.getValue()); rows.add(row);
         }
         data.put("members",rows);
+        if(advanced)com.yourname.radaraddon.campaign.soldier.RadioSight.append(p,data);
     }
 }

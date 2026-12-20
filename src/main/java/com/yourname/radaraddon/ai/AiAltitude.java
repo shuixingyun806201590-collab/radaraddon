@@ -24,6 +24,8 @@ public final class AiAltitude {
 		double floor = BvrAirSteer.floorY(sl, x, z, hx, hz);
 		double nose = BvrAirSteer.floorY(sl, x, z, nx, nz);
 		if (nose > floor) floor = nose;
+        floor=Math.max(floor,com.yourname.radaraddon.worldgen.continent.WonderLayout.corridor(sl,x,z,hx,hz));
+        if(hx*nx+hz*nz<.98)floor=Math.max(floor,com.yourname.radaraddon.worldgen.continent.WonderLayout.corridor(sl,x,z,nx,nz));
 		int unknown = 0;
 		int samples = 0;
 		for (int i = 0; i < LOOK_ANG.length; i++) {
