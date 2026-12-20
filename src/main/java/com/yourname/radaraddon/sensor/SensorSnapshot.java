@@ -14,6 +14,14 @@ public final class SensorSnapshot {
     public final SensorJamSource[] jams;
     public final SeenTerrainSlice seen;
     public final EmClimateSlice climate;
+    @FunctionalInterface public interface Region {
+        EmClimateSlice at(long tick,int sea,double x,double y,double z,EmClimateSlice base);
+    }
+    private final Region region;
+    public SensorSnapshot at(double x,double y,double z){
+        return region==null?this:new SensorSnapshot(dimKey,terrainVer,dynamicVer,radarVer,gameTime,worldSeed,
+                seaLevel,bodies,terrain,jams,seen,region.at(gameTime,seaLevel,x,y,z,climate));
+    }
 
     public SensorSnapshot(long dimKey, long terrainVer, long dynamicVer, long radarVer,
                           long gameTime, long worldSeed, int seaLevel,
@@ -34,6 +42,13 @@ public final class SensorSnapshot {
                           long gameTime, long worldSeed, int seaLevel,
                           SensorBody[] bodies, SensorHeightGrid terrain, SensorJamSource[] jams,
                           SeenTerrainSlice seen, EmClimateSlice climate) {
+        this(dimKey,terrainVer,dynamicVer,radarVer,gameTime,worldSeed,seaLevel,bodies,terrain,jams,seen,climate,null);
+    }
+
+    public SensorSnapshot(long dimKey,long terrainVer,long dynamicVer,long radarVer,long gameTime,long worldSeed,
+                          int seaLevel,SensorBody[] bodies,SensorHeightGrid terrain,SensorJamSource[] jams,
+                          SeenTerrainSlice seen,EmClimateSlice climate,Region region){
+        this.region=region;
         this.dimKey = dimKey;
         this.terrainVer = terrainVer;
         this.dynamicVer = dynamicVer;

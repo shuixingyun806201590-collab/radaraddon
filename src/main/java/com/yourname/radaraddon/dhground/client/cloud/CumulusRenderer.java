@@ -230,6 +230,9 @@ public final class CumulusRenderer {
                     (float)(camera.z - previousZ));
             resolve.scalar("WindDelta", (float)dt);
             resolve.scalar("EyeAltitude", (float)camera.y);
+            float bendX=(float)(WeatherMotion.bendX(gameTime,partialTick)-WeatherMotion.bendX(previousGameTime,previousPartialTick));
+            float bendZ=(float)(WeatherMotion.bendZ(gameTime,partialTick)-WeatherMotion.bendZ(previousGameTime,previousPartialTick));
+            resolve.pair("BendDelta",bendX,bendZ);
             resolve.quartet("ShearDelta",
                     CloudShear.lowX(gameTime, partialTick) - CloudShear.lowX(previousGameTime, previousPartialTick),
                     CloudShear.lowZ(gameTime, partialTick) - CloudShear.lowZ(previousGameTime, previousPartialTick),

@@ -11,6 +11,7 @@ final class CloudWeatherUniforms {
     private static final int CLOUD_REACH = 64_000;
     private static final String[] CENTERS=new String[WeatherTimeline.LIMIT],SHAPES=new String[WeatherTimeline.LIMIT];
     static{for(int i=0;i<WeatherTimeline.LIMIT;i++){CENTERS[i]="ImpulseCenterAge["+i+"]";SHAPES[i]="ImpulseRadiusStrength["+i+"]";}}
+    private static final com.yourname.radaraddon.weather.StormCell CELL=new com.yourname.radaraddon.weather.StormCell();
     private CloudWeatherUniforms(){}
     static void bind(CloudProgram shader,Vec3 camera,long tick,double partial){
         var timeline=WeatherClientState.timeline();int count=0;
@@ -23,6 +24,10 @@ final class CloudWeatherUniforms {
         }
         shader.integer("ImpulseCount",count);
         shader.integer("RainEnabled",RegionalPrecipitationRenderer.active()?1:0);
+        CELL.locate(tick,partial,camera.x,camera.z);
+        double range=Math.hypot(CELL.x-camera.x,CELL.z-camera.z);
+        double power=CELL.power*(1-com.yourname.radaraddon.weather.RegionalWeatherField.smooth(4100,5600,range));
+        shader.quartet("Cyclone",(float)(CELL.x-camera.x),(float)(CELL.z-camera.z),(float)power,(float)CELL.turn);
         StormWeatherVisual.bind(shader,camera,tick,partial);
     }
     static float historyRetain(long tick,double partial){

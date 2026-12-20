@@ -7,14 +7,20 @@ package com.yourname.radaraddon.weather;
 public final class WeatherMotion {
     private WeatherMotion() {}
 
-    /** Normalized repeat phase for the camera's X coordinate and 6 blocks/second wind. */
+    // Integral of a veering 15-minute synoptic flow. The base drift keeps
+    // integer tick precision. Only the bounded meander enters trig functions.
+    private static double angle(long t,double p){return (Math.floorMod(t,18000L)+p)*(2*Math.PI/18000);}
+    public static double bendX(long t,double p){return 680*Math.sin(angle(t,p));}
+    public static double bendZ(long t,double p){return 925*(1-Math.cos(angle(t,p)));}
+    public static double driftX(long t,double p){return 6+680*Math.PI/450*Math.cos(angle(t,p));}
+    public static double driftZ(long t,double p){return 1.8+925*Math.PI/450*Math.sin(angle(t,p));}
+
     public static float phaseX(long ticks, double partialTick, double cameraX, int period) {
-        return phase(ticks, partialTick, cameraX, period, 30);
+        return phase(ticks, partialTick, cameraX+bendX(ticks,partialTick), period, 30);
     }
 
-    /** Normalized repeat phase for the camera's Z coordinate and 1.8 blocks/second wind. */
     public static float phaseZ(long ticks, double partialTick, double cameraZ, int period) {
-        return phase(ticks, partialTick, cameraZ, period, 9);
+        return phase(ticks, partialTick, cameraZ+bendZ(ticks,partialTick), period, 9);
     }
 
     private static float phase(long ticks, double partialTick, double camera, int period, int hundredthsPerTick) {
@@ -22,7 +28,7 @@ public final class WeatherMotion {
             throw new IllegalArgumentException("Cloud phase requires a positive period and finite inputs");
 
         // At 20 TPS the two wind rates are exactly 30/100 and 9/100 blocks/tick.
-        // 100 * period ticks closes both axes, including periods not divisible by 3.
+        // 100 * period ticks closes the linear part on both axes.
         // Do the whole-tick arithmetic as integers before any double/float conversion.
         // For every positive int period, even the larger product below fits in long.
         long cycleTicks = 100L * period;

@@ -107,7 +107,21 @@ public abstract class MixinTaovHelmPendulumWeather {
 	}
 
 	@Unique
-	private static double radar$weatherMul(Level level) {
+	private static volatile java.lang.reflect.Method radar$localWeather;
+
+    @Unique
+    private double radar$weatherMul(Level level) {
+        if(level instanceof ServerLevel){
+            try{
+                var lookup=radar$localWeather;
+                if(lookup==null)radar$localWeather=lookup=Class.forName("com.yourname.radaraddon.weather.WeatherPath")
+                        .getMethod("multiplier",BlockEntity.class,double.class,double.class,boolean.class);
+                double value=(Double)lookup.invoke(null,(BlockEntity)(Object)this,RAIN,THUNDER,true);
+                if(Double.isFinite(value))return value;
+            }catch(ReflectiveOperationException unavailable){
+                // Fallback for a host that cannot resolve the optional weather adapter.
+            }
+        }
 		if (level.isThundering()) return THUNDER;
 		if (level.isRaining()) return RAIN;
 		return 1.0;
