@@ -91,25 +91,32 @@ public final class SoldierFlourish {
         r.frame[j]+=x;r.frame[j+1]+=y;r.frame[j+2]+=z;
     }
 
-    // Reference 00:47 / 01:00. The stance foot travels the distance advanced by the
-    // gait clock. Only the other boot lifts, folds behind, then swings through.
-    private static void stepLeg(SoldierRigState r,int i,float height,float sprint,float weight) {
+    // One cycle starts with left heel contact. Angles at tenths of a cycle,
+    // with the first half tracking the 0.6-block stance travel. At full tuck
+    // an ankle-space solve flipped the thigh as the foot passed under the hip.
+    private static final float[] WALK_HIP={46,39,36,29,17,1,4,25,48,55};
+    private static final float[] WALK_KNEE={-42,-47,-62,-71,-66,-53,-76,-92,-84,-51};
+    private static final float[] RUN_HIP={43,34,35,28,13,-6,-14,15,51,64};
+    private static final float[] RUN_KNEE={-38,-35,-62,-70,-59,-38,-72,-109,-105,-58};
+
+    // Periodic cubic Hermite interpolation with shared tangents at the seam.
+    private static float cycle(float[] keys,int i,float t) {
+        float a=keys[i], b=keys[(i+1)%10];
+        float v=.5f*(b-keys[(i+9)%10]), w=.5f*(keys[(i+2)%10]-a);
+        return a+t*(v+t*(3*(b-a)-2*v-w+t*(v+w-2*(b-a))));
+    }
+
+    private static void stepLeg(SoldierRigState r,int i,float sprint,float weight) {
         if(weight<=0)return;
         double phase=r.lowerFrom!=null && r.lowerFromClip==SoldierRigPlan.RUN?r.lowerFromPhase:r.phase;
-        float p=(float)((phase+(i==0?.5:0))%1);
-        float swing=unit(2*p-1);
-        float z=p<=.5f ? (p-.25f)*1.2f : .30f-.60f*smooth(swing)+(.12f+.18f*sprint)*wave(Math.PI*2*swing);
-        float up=envelope(swing,0,1);
-        float h=height-(.135f+.245f*sprint)*up*(1.23f-.46f*swing);
-        // Two 6-pixel links, with a toe corner on the shin rather than a separate foot.
-        float a=0, knee=0, depth=h;
-        for(int k=0;k<2;k++){
-            knee=(float)Math.acos(unit((float)Math.sqrt(depth*depth+z*z)/.75f));
-            a=(float)Math.atan2(-z,depth)+knee;
-            depth=h-.192f*Math.abs(wave(a-2*knee));
-        }
-        arm(r,r.proneNodes[i],(float)Math.toDegrees(a),0,i==0?-4:4,weight);
-        arm(r,r.proneNodes[i+2],(float)Math.toDegrees(-2*knee),0,0,weight);
+        double p=10*((phase+(i==0?.5:0))%1);
+        int k=(int)p;
+        float t=(float)(p-k);
+        float hip=cycle(WALK_HIP,k,t), knee=cycle(WALK_KNEE,k,t);
+        hip+=(cycle(RUN_HIP,k,t)-hip)*sprint;
+        knee+=(cycle(RUN_KNEE,k,t)-knee)*sprint;
+        arm(r,r.proneNodes[i],hip,0,i==0?-4:4,weight);
+        arm(r,r.proneNodes[i+2],knee,0,0,weight);
     }
 
     private static void grounded(SoldierRigState r,int lead,float breath,float glance,float upright,float dt) {
@@ -154,7 +161,7 @@ public final class SoldierFlourish {
             arm(r,b[i+2],shin-2*settle,0,-sign*4,planted);
             add(r,b[i],13*side*upright,0,sign*8*side*upright);
             add(r,b[i+2],-24*side*upright,0,0);
-            stepLeg(r,i,height,sprint,run*upright);
+            stepLeg(r,i,sprint,run*upright);
         }
 
         // Pitch below the chest yaw. The head and gun cancel the pitch after

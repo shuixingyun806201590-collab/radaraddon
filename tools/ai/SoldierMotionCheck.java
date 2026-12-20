@@ -129,6 +129,13 @@ public final class SoldierMotionCheck {
         SoldierFlourish.apply(r,0,0,SoldierPose.RUSH,true,50,-1,-1,-1,0,0);
         assert r.frame[30]<r.frame[48]-35:"recovery foot must fold";
         assert r.frame[57]<-18:"drive";
+        for(int i=0;i<=100;i++) {
+            float hip=r.frame[21], shin=r.frame[30];
+            base(r);
+            r.phase=(.25+i*.045)%1;
+            SoldierFlourish.apply(r,0,0,SoldierPose.RUSH,true,50+i/3f,1f/3,-1,-1,0,0);
+            assert Math.abs(r.frame[21]-hip)<22 && Math.abs(r.frame[30]-shin)<27:"swing spike";
+        }
     }
     public static void main(String[] args) {
         if(!SoldierMotionCheck.class.desiredAssertionStatus()) throw new IllegalStateException("use -ea");
