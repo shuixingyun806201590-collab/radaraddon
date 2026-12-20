@@ -31,6 +31,20 @@ void main() {
     float sceneTolerance = max(1.0, scene * 0.012);
     vec2 cell = uv * Resolution - 0.5, origin = floor(cell + 0.5);
     ivec2 texSize = textureSize(Cloud, 0);
+    // All four bilinear contributors are measured sky or validated sky
+    // reconstructions. Depth boundaries still take the conservative gather.
+    if(scene>=REACH-.5){
+        ivec2 b=ivec2(floor(cell)),last=texSize-1;
+        vec2 a=texelFetch(Metadata,clamp(b,ivec2(0),last),0).yw;
+        vec2 c=texelFetch(Metadata,clamp(b+ivec2(1,0),ivec2(0),last),0).yw;
+        vec2 d=texelFetch(Metadata,clamp(b+ivec2(0,1),ivec2(0),last),0).yw;
+        vec2 e=texelFetch(Metadata,clamp(b+ivec2(1),ivec2(0),last),0).yw;
+        vec2 nearest=min(min(a,c),min(d,e));
+        if(nearest.x>=REACH-.5 && nearest.y>.5){
+            result=cloudOverLitSurface(nearest.y>1.5?vec4(0.):textureLod(Cloud,uv,0.),eyeRay,scene);
+            return;
+        }
+    }
     vec2 delta = origin - cell;
     vec3 dx = delta.x + vec3(-1.0, 0.0, 1.0), dy = delta.y + vec3(-1.0, 0.0, 1.0);
     vec3 wx = exp(-dx * dx * 1.2), wy = exp(-dy * dy * 1.2);

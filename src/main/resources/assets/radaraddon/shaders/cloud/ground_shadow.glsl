@@ -40,7 +40,13 @@ float cloudSurfaceLight(vec3 eyeRay, float scene) {
     return 1.0 - 0.30 * amount * (1.0 - direct);
 }
 
+#include "sky_air.glsl"
+uniform int SkyOptics;
 vec4 cloudOverLitSurface(vec4 cloud, vec3 eyeRay, float scene) {
+    if(SkyOptics!=0 && scene>=REACH-.5 && cloud.a<.999){
+        vec3 ray=normalize(mat3(InverseView)*eyeRay);
+        return cloud+(1.-cloud.a)*skyAir(ray,Sun,SkyLight,SeaLevel,Camera.y);
+    }
     float light = cloudSurfaceLight(eyeRay, scene);
     // ONE / ONE_MINUS_SRC_ALPHA: only the background transmission changes.
     // The actual cloud scattering colour is preserved, including clear-ray metadata.

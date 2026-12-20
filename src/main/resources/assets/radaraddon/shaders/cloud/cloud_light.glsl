@@ -3,6 +3,7 @@
 // does not require a new texture unit or a pass for the prefix/cache programs.
 #include "ground_shadow.glsl"
 
+float clampLight(float x){return clamp(x,0.,1.);}
 vec3 cloudSunTint(float altitude) {
     return mix(vec3(1.00,0.48,0.24), vec3(1.00,0.975,0.93), smoothstep(0.015,0.38,altitude));
 }
@@ -49,6 +50,23 @@ vec3 cloudRadiance(float altitude, float storm, float d, float scatter, float sh
     float rim = forward*thinEdge*through.y;
     colour *= mix(vec3(1.0),tint,daylight*sunset*(0.17+0.40*through.y));
     colour += daylight*tint*rim*0.18;
+    // Opposite the sun a thicker crown stays lit long after its base
+    // has turned indigo. Avoid multiplying the whole sky by one orange tint.
+    float openSun=exp(-shadow*.062);
+    float reach=smoothstep(-.06,.145,solar);
+    float evening=1.-smoothstep(.09,.38,solar);
+    float energyAtEdge=clampLight(.21*crown+.71*openSun+.17*through.y);
+    vec3 shade=mix(vec3(.38,.41,.55),vec3(.57,.63,.81),.17+.83*crown);
+    vec3 alabaster=mix(shade,vec3(1.015,.996,.955),energyAtEdge);
+    vec3 amber=mix(vec3(.17,.174,.267),vec3(.91,.56,.22),clampLight(.62*through.y+.22*crown));
+    amber=mix(amber,vec3(1.058,.818,.354),energyAtEdge*reach);
+    vec3 sculpt=mix(alabaster,amber,evening);
+    sculpt*=1.-.33*storm*(1.-.72*crown);
+    float rimBounce=powder*(1.-through.x)*through.z;
+    sculpt+=vec3(.102,.089,.081)*rimBounce*(1.-evening);
+    sculpt*=1.-.12*(1.-powder)*(1.-forward);
+    float strength=daylight*(.77+.18*evening)*smoothstep(165.,370.,altitude);
+    colour=mix(colour,sculpt,strength)+tint*rim*.075*daylight;
     return CloudLight*colour;
 }
 
@@ -57,7 +75,7 @@ vec3 cloudRadiance(float altitude, float storm, float d, float scatter, float sh
 // frames, silhouette re-traces or a change of cloud structure.
 vec3 cloudLighting(vec3 point,vec4 weather,float stormVariation,float d,
                    float scatter,float distance,inout vec3 cache) {
-    if (distance>=cache.x || abs(cache.y-d)>.16 || (d<.09)!=(cache.y<.09)) {
+    if (distance>=cache.x || abs(cache.y-d)>.245 || (d<.09)!=(cache.y<.09)) {
         float shadow=0.0;
         if (point.y<175.0 && d<.09 && GroundShadowReady!=0 && Sun.y>.08) {
             // Low mist receives the same filtered sunlight as the ground.
@@ -68,7 +86,9 @@ vec3 cloudLighting(vec3 point,vec4 weather,float stormVariation,float d,
             float light=textureLod(GroundShadowMap,vec2(coord.x,coord.y/GroundShadowLayout.y),0.0).r;
             shadow=mix(28.0, -log(max(.012,light))*40.0, inside*GroundShadowBounds.w);
         } else {
-            float offset=16.0, stride=48.0, mass=32.0;
+            // Keep the last fine-tier tap near the same illuminated lobe as
+            // balanced. Extending the cone darkens the whole lit face at dusk.
+            float offset=16., stride=SunSamples>=4?27.:45., mass=SunSamples>=4?24.:34.;
             for (int s=0; s<SunSamples; ++s) {
                 vec3 p=point+Sun*offset;
                 if (p.y>3340.0 || p.y<SeaLevel-12.0) break;
@@ -80,15 +100,16 @@ vec3 cloudLighting(vec3 point,vec4 weather,float stormVariation,float d,
                 float occlusion=distantSkyForms(p,local,extras.x);
                 if(p.y<1030.0) occlusion=max(occlusion,frontalCloud(p,local,extras.y,false));
                 shadow+=occlusion*mass;
-                offset+=stride; stride*=2.0; mass*=2.0;
+                if(shadow>210.)break;
+                offset+=stride; stride*=SunSamples<4?3.2:2.; mass*=SunSamples<4?2.9:1.86;
             }
         }
-        cache=vec3(distance+mix(37.0,92.0,smoothstep(1500.0,7900.0,distance)),d,shadow);
+        cache=vec3(distance+mix(55.0,135.0,smoothstep(1500.0,7900.0,distance)),d,shadow);
     }
     float shadow=cache.z;
     vec3 light = cloudRadiance(point.y,weather.z,d,scatter,shadow);
     light += vec3(1.0,0.86,0.66)*impulseAt(point).y + stormLighting(point);
-    return mix(light,SkyLight,1.0-exp(-distance*0.000055));
+    return mix(light,SkyLight,1.0-exp(-distance*0.000031));
 }
 
 // A cheap altitude/density column for the skyline, without any secondary
