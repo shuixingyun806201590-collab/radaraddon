@@ -1,4 +1,5 @@
 # 交接
+- city54 海猴 [远景与实测](docs/ai/tasks/2026-12-21-frame76.md) feature-frame76-20261221，基于 4b332b57e88b，远景、光照、客户端 SR 及隔离测试。
 - 海猴 city54 [全场景与网格](docs/ai/tasks/2026-12-21-frame75.md) fix-optics75-20261221@4b332b57e88b，含 014cc9b21f92，海猴已装 4895F88B，85/85。未推未通知，外部 SR 未装，暗带及补帧待实测。
 - 海猴 city54 [大气与海浪](docs/ai/tasks/2026-12-20-optics74.md) feature-optics74-20261220@014cc9b21f92，含 b119671dec04，已登记实装 432FF9B8，84/84，未推，实机待验。
 - guard-50 [战区与拍摄](docs/ai/tasks/2026-12-20-zone72.md) fix-zone72-20261220@b119671dec04，含光影 142039d9246f 和步兵 0c15a14eb2ea，海猴实装 AF97F9B0，83/83，未推，实机待验。

@@ -37,7 +37,7 @@ public final class WorldLighting {
     private WorldLighting(){}
 
     public static boolean external(){
-        if(ShaderPipelineCompat.packInUse())return true;
+        if(ShaderPipelineCompat.packInUse())return !FrameTarget.active();
         if(!checked){
             checked=true;
             try{optifine=Class.forName("net.optifine.Config",false,WorldLighting.class.getClassLoader()).getMethod("isShaders");}

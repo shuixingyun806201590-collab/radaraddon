@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.dhground.client;
 
+import com.yourname.radaraddon.dhground.client.cloud.FrameTarget;
 import com.yourname.radaraddon.dhground.DhGroundMemoryGuard;
 
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -926,8 +927,12 @@ public final class DhGroundMesh {
 		float glow = (float) DhGroundMeshSky.smooth(0, 0.5, sunsetGlow(e.getPartialTick())) * dry * (1f - 0.82f * highSky);
 		// With native atmospheric lighting the world light map already follows
 		// twilight. Do not restore daylight on distant tiles or bleach the skyline.
-		if (!afterPack && CumulusRenderer.active()
-				&& com.yourname.radaraddon.dhground.client.cloud.WorldLighting.enabled(level)) {
+		boolean climate = !afterPack && CumulusRenderer.active()
+				&& com.yourname.radaraddon.dhground.client.cloud.WorldLighting.enabled(level);
+		// Keep the procedural surface fixed in world space, independent of wind.
+		shader.safeGetUniform("FarClimate").set(climate ? 1f - highSky : 0f,
+				(float) Math.cos(level.getSunAngle(e.getPartialTick())), (float) cam.x, (float) cam.z);
+		if (climate) {
 			glow *= 0.12f;
 		}
 		for (int i = 0; i < 3; i++) {
@@ -1614,7 +1619,7 @@ public final class DhGroundMesh {
 					var main = Minecraft.getInstance().getMainRenderTarget();
 					RadarAddonMod.LOGGER.info("[FarMeshWorld] generation={} frames={} asked={} answered={} tiles={} parts={} last={} composite={} target={}/{} size={}x{} coverage={}",
 						generation, worldFrames, worldAsked, worldAnswered, HAVE.size(), worldParts, lastPartDraws,
-						DhGroundComposite.composite(), main.frameBufferId, main.getColorTextureId(), main.width, main.height,
+						DhGroundComposite.composite(), main.frameBufferId, FrameTarget.colour(main), main.width, main.height,
 						DhGroundDhCoverageTexture.status());
 				}
 			}
@@ -2489,7 +2494,7 @@ public final class DhGroundMesh {
 				packInUse = api.getMethod("isShaderPackInUse");
 				packApi = true;
 			}
-			return packApi && (Boolean) packInUse.invoke(packInstance);
+			return packApi && (Boolean) packInUse.invoke(packInstance) && !FrameTarget.active();
 		} catch (Throwable notThere) {
 			packApi = false;
 			return false;

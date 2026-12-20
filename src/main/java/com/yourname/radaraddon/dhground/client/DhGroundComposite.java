@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.dhground.client;
 
+import com.yourname.radaraddon.dhground.client.cloud.FrameTarget;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.yourname.radaraddon.RadarAddonMod;
 import java.util.Locale;
@@ -111,7 +112,7 @@ public final class DhGroundComposite {
 
 	private static boolean ensureFbo(RenderTarget main) {
 		if (fboBroken) return false;
-		int w = main.width, h = main.height, colour = main.getColorTextureId();
+		int w = main.width, h = main.height, colour = FrameTarget.colour(main);
 		if (w <= 0 || h <= 0 || colour <= 0) return false;
 		if (fbo != 0 && w == fboW && h == fboH && colour == fboColour) return true;
 		int wasDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING), wasRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING), wasTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
@@ -162,7 +163,7 @@ public final class DhGroundComposite {
 		// Reattach the current object, not the previous object's still-live FBO reference.
 		// No new storage or glGet on the steady path. G and W may straddle a target swap.
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-		int currentColour = main.getColorTextureId();
+		int currentColour = FrameTarget.colour(main);
 		if (currentColour <= 0 || main.width != fboW || main.height != fboH)
 			throw new IllegalStateException("main target changed size during FarMesh pass");
 		FarMeshColourTarget.attach(currentColour);
@@ -184,7 +185,7 @@ public final class DhGroundComposite {
 	/** Snapshot between the opaque and translucent batches, only for this frame's far-water pass. */
 	public static void captureCloudBackdrop(RenderTarget main, int opaqueDepth) {
 		if (FarFxDepth.cloudGroundTexture() != 0 && main.width == fboW && main.height == fboH)
-			FarWaterCloudCoverage.captureBackdrop(main.frameBufferId, main.getColorTextureId(), opaqueDepth);
+			FarWaterCloudCoverage.captureBackdrop(FrameTarget.framebuffer(main), FrameTarget.colour(main), opaqueDepth);
 	}
 
 	static int width() {

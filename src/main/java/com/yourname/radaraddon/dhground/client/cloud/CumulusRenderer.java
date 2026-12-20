@@ -81,7 +81,7 @@ public final class CumulusRenderer {
         skyR = sky[0]; skyG = sky[1]; skyB = sky[2];
         var level = Minecraft.getInstance().level;
         frameActive = level != null && level.dimension() == Level.OVERWORLD
-                && DhGroundConfig.volumeClouds() && !ShaderPipelineCompat.packInUse() && !failed;
+                && DhGroundConfig.volumeClouds() && (!ShaderPipelineCompat.packInUse() || FrameTarget.active()) && !failed;
         if (!frameActive) {
             validHistory = false;
             world = null;
@@ -250,7 +250,7 @@ public final class CumulusRenderer {
         groundDepthInputs(composite);
         volumeInputs(composite, camera, gameTime, partialTick, seaLevel, sunAngle, light);
         CloudGroundShadow.bind(composite, camera, gameTime, partialTick);
-        compositeCloud(mc.getMainRenderTarget().frameBufferId, write, 0);
+        compositeCloud(FrameTarget.framebuffer(mc.getMainRenderTarget()), write, 0);
         previousX = camera.x; previousY = camera.y; previousZ = camera.z;
         previousGameTime = gameTime; previousPartialTick = partialTick;
         PREVIOUS.set(CURRENT); PREVIOUS_INVERSE.set(CURRENT).invert();
@@ -289,7 +289,7 @@ public final class CumulusRenderer {
             // Uniforms belong to this frame's private program; texture bindings belong to the caller.
             bindTexture(4, GL_TEXTURE_3D, noise);
             bindTexture(5, GL_TEXTURE_3D, shape);
-            compositeCloud(Minecraft.getInstance().getMainRenderTarget().frameBufferId, 1 - write, coverageTexture);
+            compositeCloud(FrameTarget.framebuffer(Minecraft.getInstance().getMainRenderTarget()), 1 - write, coverageTexture);
         } catch (RuntimeException error) { failFrame(error); }
         finally { STATE.restore(); }
     }
@@ -340,6 +340,7 @@ public final class CumulusRenderer {
 
     @SubscribeEvent
     public static void logout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+        FrameTarget.release();
         com.yourname.radaraddon.client.WeatherParticlePass.clear();
         reload();
     }

@@ -529,6 +529,12 @@
       ]
     },
     {
+      "name": "FarClimate",
+      "type": "float",
+      "count": 4,
+      "values": [0, 0, 0, 0]
+    },
+    {
       "name": "FarCloud",
       "type": "float",
       "count": 4,

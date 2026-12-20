@@ -67,6 +67,6 @@ final class FrameBackend {
         return "超分 "+name+" "+get(api,"getRenderWidth")+"×"+get(api,"getRenderHeight")
                 +" → "+get(api,"getScreenWidth")+"×"+get(api,"getScreenHeight")
                 +"，输出 "+path+"，补帧 "+get(fg,"activeId")+" "+get(fg,"displayedMode")
-                +"，后端启用 "+get(fg,"isFrameGenerationEnabled");
+                +"，后端启用 "+get(fg,"isFrameGenerationEnabled")+"（非送显计数）";
     }
 }

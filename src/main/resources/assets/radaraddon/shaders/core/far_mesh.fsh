@@ -92,6 +92,7 @@ in float fadeV;
 uniform float FarDebug;
 // meshArt cloud shadows (Fable 11-24 E, cheap): soft patches of 2-4 km over the ground, drifting; FarCloud.w how dark (0 off)
 uniform vec4 FarCloud;
+uniform vec4 FarClimate;
 // (far clouds 11-25: sun's world x / y and z / y, the cloud base over the sea, the shadows' weight by the sun's height)
 uniform vec4 FarCloudSun;
 // (V8: this frame's sunrise / sunset glow, 0 none, by the weather)
@@ -767,6 +768,48 @@ void main() {
             if (wsum > 0.05) colour = mix(colour, sum / wsum, sandy);
         }
         vec3 g = mix(colour, soft, 1.0 - T) * light * ao * wl;
+        // Local relief before aerial perspective. Suppress sub-pixel bands
+        // on distant slopes, and never translate rock/foliage with the clouds.
+        float terrainMix = FarClimate.x * smoothstep(56.,240.,horizontal);
+        if (terrainMix > 0.0) {
+            vec2 p = FarClimate.zw + relXZ;
+            float sunUp = smoothstep(-.20,.20,FarClimate.y);
+            float lowSun = 1.0-smoothstep(.02,.42,abs(FarClimate.y));
+            float clarity = FarCloud.z;
+            float detail = terrainMix*(1.-smoothstep(1800.,6500.,horizontal));
+            if (water) {
+                float swell = cloudValue(worldXZ/86.);
+                g *= mix(vec3(1.),vec3(.93,1.09,1.04),detail*(.45+.5*swell));
+            } else if (emissive) {
+                g *= mix(vec3(1.),vec3(1.08,.91,.69),detail*(1.-sunUp));
+            } else if (detail > 0.) {
+                float up = max(dot(normalize(normalV),normalize(upV)),0.);
+                float facing = max(dot(normalize(normalV),SunDir),0.);
+                if (observed) {
+                    float roof = smoothstep(.45,.95,up);
+                    vec3 tint = mix(vec3(.99,1.01,1.04),vec3(1.075,1.02,.96),roof);
+                    g *= mix(vec3(1.),tint*(.94+.13*facing*sunUp),detail);
+                } else {
+                    float woods = smoothstep(.012,.11,colour.g-max(colour.r,colour.b));
+                    float basin = planetNoise(p/104.);
+                    float crown = planetNoise(p/11.)-.5;
+                    float rock = smoothstep(9.,67.,physicalHeight)*(1.-woods);
+                    float ledge = sin(physicalHeight*.53+basin*8.+p.x*.028+p.y*.012);
+                    float grain = mix(.038*ledge*rock,crown*.31,woods);
+                    float relief = (basin-.5)*.23+grain*(1.-smoothstep(420.,1800.,horizontal));
+                    vec3 tint = mix(vec3(1.),vec3(.89,1.05,.99),woods*basin);
+                    float beach = (1.-smoothstep(0.,6.,abs(physicalHeight)))
+                        *(1.-smoothstep(.06,.20,distance(colour,SAND)));
+                    tint *= mix(vec3(1.),vec3(.79,.83,.87),beach);
+                    g *= mix(vec3(1.),tint*(1.+relief),detail);
+                }
+                g *= mix(vec3(1.),mix(vec3(.91,.95,1.06),vec3(1.18,1.03,.87),facing),
+                         lowSun*detail*clarity*sunUp);
+            }
+            float valley = exp(-max(physicalHeight,0.)/95.);
+            T *= exp(-terrainMix*min(horizontal,18000.)*(.000052+.00010*(1.-clarity))
+                  *(.45+.55*valley)*(1.+.32*lowSun));
+        }
         float gl = dot(g, vec3(0.2126, 0.7152, 0.0722));
         // (round 2: near rich, far pale: a little more colour near, the desaturation only once the air is thick)
         // (water 11-24: not on water: its texel is vanilla's own colour, matched to the real chunks at the border)
@@ -787,6 +830,12 @@ void main() {
             hazeTarget = mix(hazeTarget,twilightHaze,twilightMix);
         }
 
+        if (terrainMix > 0.) {
+            // Keep the maritime horizon and the air over land on one exposure.
+            float day = smoothstep(-.18,.32,FarClimate.y);
+            vec3 skyLight = mix(FarHazeColor, FarSkyTop, .28*day*FarCloud.z);
+            hazeTarget = mix(hazeTarget,skyLight,terrainMix*.56*(1.-twilightMix));
+        }
         if (water && FarOptics < 0.5) {
             // (candidate 11-25, AIRC: the water's optics (ripples, Fresnel sky, glint) not in this version unless meshWaterOptics:
             // the freeze 777191339's water, the user's approved look: the haze toward grazing angles)
