@@ -1,5 +1,5 @@
 # 交接
-- 海猴 city54 [区域气象](docs/ai/tasks/2026-12-20-weather72.md) feature-weather72-20261220，基于 cc0f01f07d8f，负责天气、云、传感器和局部联动。
+- 海猴 city54 [区域气象](docs/ai/tasks/2026-12-20-weather72.md) feature-weather72-20261220@6c392cac2491 含 cc0f01f07d8f，海猴已装 BDAC8170，78/78，实机待验。
 - 海猴 city54 [战壕演练](docs/ai/tasks/2026-12-18-trench71.md) feature-trench71-20261218@cc0f01f07d8f 含 2da16b897311，本机海猴已装 A8ADA347，77/77，实机待验。
 - guard-50 [低内存基础远景与边界等待](docs/ai/tasks/2026-12-18-farmesh-reserve.md) fix-farmesh-reserve-20261218@2da16b897311 含 873a999063d1，海猴已装 DFA089FF，实机待验。
 - 海猴 city54 [城市作战就绪](docs/ai/tasks/2026-12-18-city-ready70.md) fix-city-ready70-20261218@873a999063d1 含 0089549c0429，海猴已装 E1F7145A，旧档首次出图与战线待实测。
