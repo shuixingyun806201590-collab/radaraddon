@@ -1,5 +1,5 @@
 # 交接
-- guard-50 [战区 P1–P6](docs/ai/tasks/2026-12-20-zone74.md) feature-zone-p1p6-20261220 施工中。
+- guard-50 [战区 P1–P6](docs/ai/tasks/2026-12-20-zone74.md) feature-zone-p1p6-20261220@1d08e8b035a4 含光影 014cc9b21，候选 E0B71075，待美术验收，未推未覆盖。
 - 海猴 city54 [大气与海浪](docs/ai/tasks/2026-12-20-optics74.md) feature-optics74-20261220，云、光影、地表渲染，核对 guard-50 合线后交付。
 - guard-50 [战区与拍摄](docs/ai/tasks/2026-12-20-zone72.md) fix-zone72-20261220@b119671dec04，含光影 142039d9246f 和步兵 0c15a14eb2ea，海猴实装 AF97F9B0，83/83，未推，实机待验。
 - 海猴 city54 [内置光影](docs/ai/tasks/2026-12-20-optics73.md) feature-optics73-20261220@142039d9246f 含步兵三版，已装 3FF4CCC3，81/81，guard-50 已含，未外推，实机待验。
