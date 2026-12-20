@@ -1,5 +1,9 @@
 #version 330 core
-in vec2 uv;
+#include "light_terrain.glsl"
+in vec3 wavePosition,waveShape;
+uniform vec2 LayerSize;
+uniform int WavePass,WaterMesh;
+vec2 uv;
 out vec4 colour;
 uniform sampler2D Scene,Depth,Material,Light;
 uniform mat4 InverseVP,VP;
@@ -35,10 +39,10 @@ vec3 reflection(vec3 p,vec3 r,vec3 fallback){
     vec4 origin=VP*vec4(p+vec3(0,.055,0),1.);
     vec4 delta=VP*vec4(r,0.);
     float prev=0.;
-    int n=Quality==2?13:7;
+    int n=Quality==2?10:5;
     for(int k=1;k<=n;k++){
         float t=float(k)/float(n);
-        float stepDist=.14+t*t*26.;
+        float stepDist=.14+t*t*(Quality==2?25.:17.);
         vec4 v=origin+delta*stepDist;
         if(v.w<=.05)break;
         vec2 q=.5+.5*v.xy/v.w;
@@ -72,17 +76,21 @@ vec3 surfaceLight(vec3 base,vec3 p,vec3 ray,vec3 sky,float dist,float sunPower){
     ivec2 tag=ivec2(floor(wp.xz))&1023;
     vec4 cell=texelFetch(Material,tag&63,0);
     float dy=abs(wp.y-cell.x);
-    if(cell.y<.5 || any(notEqual(tag,ivec2(cell.zw))) || dy>.105)return base;
+    if(cell.y<.5 || any(notEqual(tag,ivec2(cell.zw))) || dy>.105){if(WavePass!=0)discard;return base;}
     bool water=cell.y>2.5;
+    if(water && WavePass==0 && WaterMesh!=0)return base;
+    if(WavePass!=0 && !water)discard;
     float cover=(1.-smoothstep(21.,31.,dist))*(1.-smoothstep(.035,.105,dy));
     // Reject upright pixels touching the foot of a building or a player.
     vec2 pixel=1./vec2(textureSize(Depth,0));
     vec2 q=uv+vec2(0.,pixel.y);
     float adjacent=unproject(q,texture(Depth,q).r).y;
-    if(abs(adjacent-p.y)>.046+dist*.0015)return base;
+    if(abs(adjacent-p.y)>.046+dist*.0015){if(WavePass!=0)discard;return base;}
     float wet=Surface.x,wind=Surface.y;
     vec2 pos=wp.xz;
-    float basin=field(pos,.5)*.52+field(pos,1.)*.32+field(pos,4.)*.16;
+    if(WavePass!=0){p=wavePosition;pos=Eye.xz+p.xz;}
+    float basin=field(pos,.5)*.63+field(pos,1.)*.37;
+    if(Quality==2)basin=mix(basin,field(pos,4.),.16);
     float pool=smoothstep(.31,.60,basin+(wet-1.)*.4)*wet;
     bool earth=cell.y>1.5;
     if(!water){
@@ -98,6 +106,7 @@ vec3 surfaceLight(vec3 base,vec3 p,vec3 ray,vec3 sky,float dist,float sunPower){
     float ripples=field(pos+vec2(sin(phase*234.),cos(phase*234.))*.12,8.)-.5;
     vec2 slope=vec2(wave+.55*crossWave,.64*wave-crossWave)*(.017+.055*wind);
     slope+=vec2(ripples,basin-.5)*(.055+.14*wind);
+    if(WavePass!=0)slope=slope*.57+waveShape.xy;
     if(!water)slope*=.09;
     slope+=vec2(ripples,basin-.5)*Climate.y*.045;
     vec3 normal=normalize(vec3(slope.x,1.,slope.y));
@@ -119,7 +128,7 @@ vec3 surfaceLight(vec3 base,vec3 p,vec3 ray,vec3 sky,float dist,float sunPower){
     if(!water)result+=vec3(1.,.88,.63)*sunPower*.26*pow(sat(dot(reflected,Sun)),28.);
     if(water && wind>.25){
         float lace=field(pos+vec2(sin(phase*92.),cos(phase*92.))*.24,4.);
-        float crest=.47*wave+.31*crossWave+.45*basin+.34*lace;
+        float crest=.37*wave+.22*crossWave+.45*basin+.34*lace+.96*waveShape.z;
         float foam=smoothstep(1.01,1.28,crest)*smoothstep(.25,.94,wind);
         result=mix(result,sky*.64+vec3(.12,.16,.18)*Climate.x,foam*.78);
     }
@@ -128,10 +137,10 @@ vec3 surfaceLight(vec3 base,vec3 p,vec3 ray,vec3 sky,float dist,float sunPower){
 // Short directional contact shadow. Limit to near receivers and clamp the
 // depth gap so distant silhouettes cannot project a screen-wide shadow.
 float contact(vec3 p,float dist){
-    if(Quality==0 || dist>48. || Sun.y<.015 || Climate.w<.04)return 0.;
+    if(Quality==0 || dist>26. || Sun.y<.015 || Climate.w<.04)return 0.;
     vec4 start=VP*vec4(p,1.),dir=VP*vec4(Sun,0.);
     float shade=0.;
-    for(int j=1;j<=4;j++){
+    for(int j=1;j<=(Quality==2?4:2);j++){
         float t=.095*float(j*j);
         vec4 test=start+dir*t;
         vec2 q=.5+.5*test.xy/max(test.w,.01);
@@ -146,12 +155,14 @@ float contact(vec3 p,float dist){
     return shade*(1.-smoothstep(24.,48.,dist));
 }
 void main(){
+    uv=gl_FragCoord.xy/LayerSize;
     vec4 original=texture(Scene,uv);
     float z=texture(Depth,uv).r;
     bool skyPixel=z>=.999999;
     vec3 p=unproject(uv,skyPixel?.5:z);
     vec3 ray=normalize(p);
     float dist=skyPixel?900.:length(p);
+    if(WavePass!=0 && (skyPixel || dist>31. || ray.y>-.015))discard;
     float day=Climate.x,rain=Climate.y,haze=Climate.z,openSky=Climate.w;
     float forwardSun=sat(dot(ray,Sun));
     float dusk=(1.-smoothstep(.02,.46,abs(Sun.y)))*smoothstep(-.21,.02,Sun.y);
@@ -163,14 +174,34 @@ void main(){
     air*=mix(vec3(.16,.205,.29),vec3(1.),day);
     vec4 light=texture(Light,uv);
     vec3 c=original.rgb;
+    float shade=Mapped!=0 && dist<32. && direct>.01?
+        roofShadow(Eye+p)*(1.-smoothstep(24.,32.,dist)):0.;
     if(Mapped!=0 && dist<31. && ray.y<-.015)
-        c=surfaceLight(c,p,ray,air,dist,direct);
-    float groundHaze=low*low*dusk*(.32+.68*forwardSun);
-    float fogDensity=.00086+.0037*haze+.0056*rain+.0021*dusk
+        c=surfaceLight(c,p,ray,air,dist,direct*(1.-shade));
+    // Terrain may already carry vanilla or DH fog. A low sun changes the
+    // spectrum, but it cannot turn clear air into a bank of ground mist.
+    float humidity=smoothstep(.035,.55,max(haze,rain));
+    float groundHaze=low*low*dusk*(.32+.68*forwardSun)*humidity;
+    float fogDensity=.00030+.00018*dusk+.0037*haze+.0056*rain
         +groundHaze*(.008+.009*max(rain,Surface.x));
-    if(!skyPixel && direct>.06)c*=1.-contact(p,dist)*direct*.31;
-    float fog=1.-exp(-max(0.,dist-4.)*fogDensity*(.44+.56*low));
-    fog*=openSky*(skyPixel?.06+.23*low+.21*groundHaze:.74+.12*groundHaze);
+    if(!skyPixel && direct>.06){
+        shade=max(shade,contact(p,dist)*.74);
+        c*=mix(vec3(1.),vec3(.44,.51,.65),shade*direct);
+        c+=vec3(.15,.062,.006)*dusk*direct*(1.-shade)*c;
+    }
+    // Integrate exponential haze analytically along the slanted ray.
+    // The layer falls away above the valley instead of following the camera.
+    float interval=min(dist,700.);
+    float dh=clamp(ray.y*interval*.012,-6.,6.);
+    float profile=abs(dh)<.02?1.-.5*dh:(1.-exp(-dh))/dh;
+    float column=clamp(exp(-max(0.,Eye.y-80.)*.012)*profile,.13,1.48);
+    float onset=mix(42.,4.,humidity);
+    float opticalDepth=max(0.,dist-onset)*fogDensity*(.44+.56*low)*column;
+    // Bound the extra dry contribution even at the far plane. The sky
+    // already integrates aerial perspective in the cloud pass.
+    float clearFog=skyPixel?0.:.105*(1.-exp(-opticalDepth*5.));
+    float weatherFog=(1.-exp(-opticalDepth))*(skyPixel?.06+.23*low+.21*groundHaze:.74+.12*groundHaze);
+    float fog=openSky*mix(clearFog,weatherFog,humidity);
     air=mix(air,vec3(.99,.875,.62)*day,groundHaze*.38);
     vec3 sunTint=mix(vec3(.98,.965,.88),vec3(1.,.773,.435),dusk);
     float glare=(.13*pow(forwardSun,8.)+.29*pow(forwardSun,46.))*direct;
@@ -180,12 +211,12 @@ void main(){
     c*=mix(vec3(1.),mix(vec3(.89,.935,1.),vec3(1.06,1.,.86),smoothstep(.19,.83,luma)),openSky*.74);
     c=mix(c,air+sunTint*glare,fog);
     c+=shafts*(skyPixel?.66:smoothstep(4.,65.,dist));
-    c+=light.rgb*(.09+.075*dusk)*(.38+.62*openSky);
+    c+=light.rgb*((skyPixel?.043:.09)+.075*dusk)*(.38+.62*openSky);
     c+=sunTint*glare*(skyPixel?.78:.23*fog);
     c*=1.-dusk*openSky*.12*(1.-luma);
     // Soft shoulder only on highlights. Preserve alpha for later world passes.
     vec3 excess=max(c-.78,0.);
-    c=min(c,vec3(.78))+excess/(1.+4.55*excess);
+    c=min(c,vec3(.78))+excess/(1.+3.4*excess);
     // Factor the change into transmitted full-resolution scene colour and
     // additive light. Only these smooth coefficients need interpolation.
     vec3 ratio=(c+.002)/(original.rgb+.002);

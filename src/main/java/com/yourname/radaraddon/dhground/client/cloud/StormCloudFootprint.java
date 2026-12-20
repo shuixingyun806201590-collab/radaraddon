@@ -135,7 +135,7 @@ public final class StormCloudFootprint {
         double fan = smooth(.56, .86, tilt);
         double x = CloudShear.offsetX(columnTick, 0.0, y) + 175.0 * tilt + 294.0 * fan;
         double z = CloudShear.offsetZ(columnTick, 0.0, y) + 61.0 * tilt + 92.0 * fan;
-        sampleShape((float)((bodyX + x / 40000.0) * 4.0), (float)(y / 21500.0),
+        sampleShape((float)((bodyX + x / 40000.0) * 4.0), (float)(y / 12500.0),
                 (float)((bodyZ + z / 40000.0) * 4.0));
         double lo = normalizedShape(false) - highEdge;
         double hi = normalizedShape(true) - lowEdge;

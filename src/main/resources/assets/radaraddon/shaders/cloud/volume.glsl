@@ -142,16 +142,20 @@ vec4 traceCloudPrepared(vec3 ray, float scene, vec2 samplePixel, float jitterFra
     // No hidden second sky pass. One ordered ray, one moment, one actual depth
     // limit across vanilla, DH and the terrain mesh, even at the far transition.
     float shaftStart=t;
+    float coarse=SunSamples>=4?1.:SunSamples==3?1.43:1.7;
     vec3 shadowCache=vec3(-1.0);
     for (int i = 0; i < 192; ++i) {
         if (t >= min(finish, CLOUD_DETAIL_END) || trans < 0.015) break;
         float fineStep = clamp(6.0 + t * 0.008, 6.0, 48.0);
+        float stepGain=mix(1.,coarse,smoothstep(80.,760.,t));
+        fineStep*=searching ? stepGain : mix(1.,stepGain,.52);
         // Shallow fog and drizzle have a slow extinction gradient. Keep the
         // first metres and every cloud boundary at full sampling density.
         if (!searching && t<shadowCache.x && shadowCache.y>0.0 && shadowCache.y<.08)
-            fineStep+=smoothstep(28.0,135.0,t)*9.0;
+            fineStep+=smoothstep(28.0,135.0,t)*(SunSamples>=4?9.:21.);
         float stepSize = min(min(finish,CLOUD_DETAIL_END) - t, fineStep * (searching ? 4.0 : 1.0));
-        float sampleT = t + stepSize * jitter;
+        // Narrow discovery jitter when the step exceeds a wisp.
+        float sampleT = t + stepSize * mix(.5,jitter,searching?.065:.32);
         vec3 point = Camera + ray * sampleT;
         vec2 stormExtras;
         vec4 weather = weatherAt(point, stormExtras);

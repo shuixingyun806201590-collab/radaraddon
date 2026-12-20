@@ -25,9 +25,10 @@ import org.lwjgl.BufferUtils;
 public final class SurfaceWeather {
     public static final int SIZE=64;
     // x/z tags disambiguate recycled slots while the camera moves. Height and material
-    // are sampled once per stripe and consumed by the full-screen pass without geometry.
+    // are sampled once per stripe and shared by the light pass, the water grid and the directional horizon.
     private static final FloatBuffer GRID=BufferUtils.createFloatBuffer(SIZE*SIZE*4);
-    private static int revision;
+    private static int revision,waterCells;
+    public static boolean water(){return waterCells>0;}
     private static int anchorX,anchorZ;
     private static boolean mapped;
     public static int revision(){return revision;}
@@ -40,7 +41,7 @@ public final class SurfaceWeather {
     public static float mist(){return (float)LOCAL.lowMist;}
     private static void invalidate(){
         if(!mapped)return;
-        mapped=false;
+        mapped=false;waterCells=0;
         for(int k=1;k<GRID.capacity();k+=4)GRID.put(k,0);
         revision++;
     }
@@ -85,7 +86,7 @@ public final class SurfaceWeather {
         beads=seat==null?0:Math.max(0,Math.min(1,beads*.94+(exposed?.12*Atmosphere.rain(LOCAL,p.y):0)));
         double icing=Atmosphere.cloud(LOCAL,p.y)*Atmosphere.sat(-Atmosphere.temperature(LOCAL,l.getDayTime(),p.y,l.getSeaLevel())/6);
         frost=seat==null?0:Atmosphere.sat(frost+(icing>.1?.003*icing:-.0015));
-        if(!lighting || p.y>l.getMaxBuildHeight()+20 || (wet<.02 && Math.abs(p.y-l.getSeaLevel())>20)){
+        if(!lighting || p.y>l.getMaxBuildHeight()+36 || p.y<l.getMinBuildHeight()){
             invalidate();return;
         }
         if(Math.abs(cx-anchorX)>=SIZE/2 || Math.abs(cz-anchorZ)>=SIZE/2)invalidate();
@@ -100,16 +101,20 @@ public final class SurfaceWeather {
     }
     private static void sample(ClientLevel l,Vec3 p,int x,int z){
         int i=((x&63)+((z&63)<<6))*4;
+        if(GRID.get(i+1)==3)waterCells--;
         GRID.put(i+1,0);
         var c=RegionalWeatherAccess.loaded(l,x,z);if(c==null)return;
         int h=c.getHeight(Heightmap.Types.MOTION_BLOCKING,x&15,z&15)+1;
-        if(Math.abs(h-p.y)>19 || !HIT.read(l,c,x,z,x+.5,z+.5,h))return;
+        if(h<=l.getMinBuildHeight())return;
+        // Keep the opaque roof even for dry columns or high trees.
+        GRID.put(i,h);GRID.put(i+1,-1);GRID.put(i+2,x&1023);GRID.put(i+3,z&1023);
+        if((wet<.02 && Math.abs(h-l.getSeaLevel())>2) || Math.abs(h-p.y)>19 || !HIT.read(l,c,x,z,x+.5,z+.5,h))return;
         var state=c.getBlockState(POS.set(x,h-1,z));
         boolean water=HIT.kind==RainImpactPool.WATER;
         if(water){
             if(!state.getFluidState().isSource() || !state.is(net.minecraft.world.level.block.Blocks.WATER)
                     || Math.abs(h-l.getSeaLevel())>2)return;
-            GRID.put(i+1,3);
+            GRID.put(i+1,3);waterCells++;
         }else{
             if(wet<.02 || c.getNoiseBiome(x>>2,h>>2,z>>2).value().getPrecipitationAt(POS)!=Biome.Precipitation.RAIN)return;
             if(state.is(BlockTags.LEAVES) || state.is(BlockTags.STAIRS) || state.is(BlockTags.SLABS)){
@@ -124,8 +129,7 @@ public final class SurfaceWeather {
             GRID.put(i+1,state.is(BlockTags.DIRT)?2:1);
         }
         GRID.put(i,(float)(HIT.height-.012));
-        GRID.put(i+2,x&1023);
-        GRID.put(i+3,z&1023);
+
     }
     @SubscribeEvent public static void cockpit(RenderGuiEvent.Post e){
         var mc=Minecraft.getInstance();

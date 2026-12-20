@@ -27,7 +27,8 @@ public final class WorldLighting {
     private static final CloudPixelUnpack UNPACK=new CloudPixelUnpack();
     private static final Matrix4f INV=new Matrix4f(),VP=new Matrix4f();
     private static final Vector4f SUN=new Vector4f();
-    private static CloudProgram film,light,combine;
+    private static CloudProgram film,light,combine,horizon;
+    private static int horizonTex,horizonFbo;
     private static int vao,output,outputFbo,glow,glowFbo,grid,width,height,divisor,uploaded=-1;
     private static boolean failed,checked,unknownLoader;
     private static java.lang.reflect.Method optifine;
@@ -66,16 +67,17 @@ public final class WorldLighting {
                 e.getCamera().getFluidInCamera()!=FogType.NONE)return;
         var main=mc.getMainRenderTarget();
         if(main.frameBufferId<=0 || main.getDepthTextureId()<=0 || main.getColorTextureId()<=0
-                || main.width<8 || main.height<8 || glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING)!=main.frameBufferId)return;
+                || main.width<10 || main.height<10 || glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING)!=main.frameBufferId)return;
         STATE.save();
         try{
             int quality=DhGroundConfig.lightingQuality();
-            int div=quality==2?4:quality==1?6:8;
+            int div=quality==2?5:quality==1?8:10;
             if(width!=main.width || height!=main.height || divisor!=div)prepare(main.width,main.height,div);
             glDisable(GL_SCISSOR_TEST);glDisable(GL_DEPTH_TEST);glDepthMask(false);
             glDisable(GL_CULL_FACE);glDisable(GL_BLEND);glBindVertexArray(vao);
             boolean mapped=SurfaceWeather.mapped(world);
-            if(mapped && uploaded!=SurfaceWeather.revision()){
+            boolean changed=mapped && uploaded!=SurfaceWeather.revision();
+            if(changed){
                 UNPACK.begin();
                 try{
                     bind(2,grid);
@@ -101,6 +103,16 @@ public final class WorldLighting {
             boolean local=SurfaceWeather.local(world);
             float rain=local?SurfaceWeather.rain():world.getRainLevel(partial);
             float mist=local?SurfaceWeather.mist():rain*.5f;
+            if(changed){
+                glBindFramebuffer(GL_FRAMEBUFFER,horizonFbo);
+                glViewport(0,0,SurfaceWeather.SIZE,SurfaceWeather.SIZE);
+                horizon.use();
+                horizon.integer("Material",2);
+                horizon.vector("Sun",sx,sy,sz);
+                glDrawArrays(GL_TRIANGLES,0,3);
+            }
+            bind(4,horizonTex);
+            float eyeX=(float)(p.x-1024*Math.floor(p.x/1024)),eyeZ=(float)(p.z-1024*Math.floor(p.z/1024));
             glBindFramebuffer(GL_FRAMEBUFFER,glowFbo);
             glViewport(0,0,width/div,height/div);
             light.use();
@@ -108,10 +120,13 @@ public final class WorldLighting {
             light.vector("Solar",SUN.x*.5f/sunW+.5f,SUN.y*.5f/sunW+.5f,SUN.w);
             light.pair("Pixel",1f/width,1f/height);
             light.integer("Quality",quality);
+            light.integer("Mapped",mapped?1:0);light.integer("Horizon",4);
+            light.matrix("InverseVP",INV);
+            light.vector("Eye",eyeX,(float)p.y,eyeZ);
             glDrawArrays(GL_TRIANGLES,0,3);
 
             glBindFramebuffer(GL_FRAMEBUFFER,outputFbo);
-            int scale=quality==2?1:quality==1?2:3;
+            int scale=layerScale(div);
             glViewport(0,0,width/scale,height/scale);
             bind(3,glow);
             film.use();
@@ -121,12 +136,20 @@ public final class WorldLighting {
             film.vector("Sun",sx,sy,sz);
             // Reduce in double precision before converting. Texture addressing and noise
             // are periodic at 1024 blocks, including the negative world quadrants.
-            film.vector("Eye",(float)(p.x-1024*Math.floor(p.x/1024)),(float)p.y,
-                    (float)(p.z-1024*Math.floor(p.z/1024)));
+            film.vector("Eye",eyeX,(float)p.y,eyeZ);
+            film.integer("Horizon",4);
+            film.pair("LayerSize",width/scale,height/scale);
+            boolean waves=mapped && quality>0 && SurfaceWeather.water();
+            film.integer("WavePass",0);
+            film.integer("WaterMesh",waves?1:0);
             film.scalar("Clock",(Math.floorMod(world.getGameTime(),24000)+partial)*.05f);
             film.quartet("Climate",day,rain,mist,exposure);
             film.pair("Surface",local?SurfaceWeather.wetness():0,local?SurfaceWeather.waves():0);
             glDrawArrays(GL_TRIANGLES,0,3);
+            if(waves){
+                film.integer("WavePass",1);
+                glDrawArraysInstanced(GL_TRIANGLES,0,quality==2?24:6,SurfaceWeather.SIZE*SurfaceWeather.SIZE);
+            }
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER,main.frameBufferId);
             glViewport(0,0,width,height);
             glEnable(GL_BLEND);
@@ -168,18 +191,22 @@ public final class WorldLighting {
         }
         return id;
     }
+    private static int layerScale(int div){return div==5?2:div==8?4:6;}
     private static void prepare(int w,int h,int div)throws java.io.IOException{
         UNPACK.begin();
         try{
             if(vao==0){
                 vao=glGenVertexArrays();
-                light=new CloudProgram("lightScatter.frag");
-                film=new CloudProgram("worldLighting.frag");
-                combine=new CloudProgram("lightBlend.frag");
+                light=new CloudProgram("light_scatter.frag");
+                film=new CloudProgram("light_scene.vert","world_lighting.frag");
+                horizon=new CloudProgram("light_horizon.frag");
+                combine=new CloudProgram("light_blend.frag");
                 grid=texture(SurfaceWeather.SIZE,SurfaceWeather.SIZE,true);
+                horizonTex=texture(SurfaceWeather.SIZE,SurfaceWeather.SIZE,true);
+                horizonFbo=target(horizonTex);
             }
             dropTargets();
-            int scale=div==4?1:div==6?2:3;
+            int scale=layerScale(div);
             output=texture(w/scale,h/scale,false);outputFbo=target(output);
             glow=texture(w/div,h/div,false);glowFbo=target(glow);
             width=w;height=h;divisor=div;
@@ -195,7 +222,10 @@ public final class WorldLighting {
         if(light!=null)light.close();
         if(film!=null)film.close();
         if(combine!=null)combine.close();
-        light=film=combine=null;
+        if(horizon!=null)horizon.close();
+        light=film=combine=horizon=null;
+        glDeleteFramebuffers(horizonFbo);glDeleteTextures(horizonTex);
+        horizonFbo=horizonTex=0;
         glDeleteTextures(grid);glDeleteVertexArrays(vao);
         grid=vao=0;uploaded=-1;last=0;
     }
