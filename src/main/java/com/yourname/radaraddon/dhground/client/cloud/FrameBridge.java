@@ -27,7 +27,8 @@ public final class FrameBridge {
     private static final String HELP = REQUIREMENTS
             +"\n这是功能门槛，不保证整包流畅。GTX、AMD 和 Intel 可用原生渲染。"
             +"\n需要兼容驱动、Super Resolution 及 HaihouFrame。X2 另需 Wisteria、Vulkan 输出和 Reflex。"
-            +"\n/radar_frames dlss 开超分，x2 开补帧，off 关补帧，native 关超分。"
+            +"\n/radar_frames dlss 开超分，x2 开补帧，off 关补帧，native 关补帧及超分。"
+            +"\n开发机 RTX 5060 笔记本实测，X2 增加输出帧但可能降低真实帧，瞄准优先建议关补帧。"
             +"\n补帧不会增加 TPS 或输入频率。后端状态不代表已成功送显。";
 
 

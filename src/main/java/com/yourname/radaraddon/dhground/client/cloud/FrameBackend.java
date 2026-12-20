@@ -48,10 +48,17 @@ final class FrameBackend {
         }
         Object active=get(presentation,"backend");
         String path=active==null?"未初始化":((Enum<?>)presenter.getMethod("type").invoke(active)).name();
+        Class<?> config=type("common.config.SuperResolutionConfig");
         if(action.equals("dlss") || action.equals("native")){
+            if(action.equals("native") && Boolean.TRUE.equals(get(fg,"isFrameGenerationEnabled")))
+                fg.getMethod("setFrameGenerationMode",mode).invoke(null,mode.getField("OFF").get(null));
             String problem=upscale(action.equals("dlss"));
             if(!problem.isEmpty())return problem;
         }else if(action.equals("x2")){
+            // The tested Forge backend still advertises X2 without SR but
+            // returns generated_count=0 for every dispatch in that state.
+            if(!Boolean.TRUE.equals(get(config,"isEnableUpscale")) || get(api,"getCurrentAlgorithm")==null)
+                return "请先用 /radar_frames dlss 开启超分，等待世界画面恢复后再启用 X2";
             Object requested=mode.getField("X2").get(null);
             if(!path.equals("VULKAN") || !Boolean.TRUE.equals(presenter.getMethod("isInitialized").invoke(active))
                     || !Boolean.TRUE.equals(get(fg,"isSupported"))
@@ -62,7 +69,7 @@ final class FrameBackend {
             fg.getMethod("setFrameGenerationMode",mode).invoke(null,mode.getField("OFF").get(null));
         }
         Object algorithm=get(api,"getCurrentAlgorithm");
-        boolean enabled=Boolean.TRUE.equals(get(type("common.config.SuperResolutionConfig"),"isEnableUpscale"));
+        boolean enabled=Boolean.TRUE.equals(get(config,"isEnableUpscale"));
         String name=!enabled?"关闭":algorithm==null?"待初始化":algorithm.getClass().getSimpleName();
         return "超分 "+name+" "+get(api,"getRenderWidth")+"×"+get(api,"getRenderHeight")
                 +" → "+get(api,"getScreenWidth")+"×"+get(api,"getScreenHeight")
