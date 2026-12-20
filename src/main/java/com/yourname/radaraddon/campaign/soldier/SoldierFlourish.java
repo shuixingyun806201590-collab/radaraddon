@@ -72,6 +72,13 @@ public final class SoldierFlourish {
         float flat = smooth(r.flat), upright = 1-flat;
         float push = upright*(4*r.forward + 8*(r.forward-r.drive));
         float roll = upright*(2*r.lateral + 6*(r.lateral-r.bank));
+        // Absorb a stop through both knees before settling onto the new stance.
+        float stop = Math.max(0,r.drive-r.forward)*upright*(1-smooth(r.kneeWeight));
+        if (r.pelvis>=0) r.frame[r.pelvis*9+1]-=.095f*stop;
+        for (int i=0;i<2;i++) {
+            add(r,b[i],30*stop,0,0);
+            add(r,b[i+2],-56*stop,0,0);
+        }
         float bend = r.reach*upright;
         add(r,r.spine,-push + 12*bend,0,-roll);
         add(r,b[7],push*.72f+16*bend,r.gaze*upright,roll*.70f);
@@ -85,19 +92,40 @@ public final class SoldierFlourish {
         float support = 4*flat*(1-flat);
         float stroke = down ? 0 : r.crawl*wave(2*Math.PI*r.crawlPhase);
         float roll = stroke*flat;
-        add(r,r.spine,7*flat-8*support-breath*flat,0,4*roll);
-        add(r,b[7],61*flat+11*support+breath*flat,glance*4*flat,-3*roll);
+        // Square the shoulders to the ground. Applying pitch to the standing rig's
+        // 40-70 degree torso yaw used to swing the muzzle across the supporting arm.
+        float lift=9-breath-.9f*r.crawl;
+        float kick=down?0:r.proneKick;
+        add(r,r.spine,lift*flat-9*support,0,4*roll);
+        arm(r,r.torso,0,0,0,flat);
+        arm(r,b[7],down?36:73+breath,glance*4,-3*roll,flat);
+        add(r,b[7],10*support,0,0);
         for (int i=0;i<2;i++) {
             float side = i==0 ? -1 : 1;
             float knee = (1+side*stroke)*.5f;
-            add(r,b[i],21*support,0,side*flat*(9+24*knee));
-            add(r,b[i+2],-43*support-flat*(6+25*knee),0,-side*flat*12*knee);
-            add(r,b[i+4],90*flat+10*support,0,0);
-            if (b[i+4]>=0) r.frame[b[i+4]*9+1] -= .085f*side*roll;
-            add(r,i==0?r.rightForearm:r.leftForearm,side*roll*9,0,0);
+            add(r,b[i],30*support,0,side*flat*(9+24*knee));
+            add(r,b[i+2],-60*support-flat*(6+25*knee),0,-side*flat*12*knee);
+            int upper=b[i+4];
+            arm(r,upper,i==0?111:135, i==0?-8:24, side*7,flat);
+            add(r,upper,10*support,0,0);
+            if (upper>=0) r.frame[upper*9+1] -= .085f*side*roll;
+            arm(r,i==0?r.rightForearm:r.leftForearm,(i==0?94:35)+side*stroke*9,
+                    i==0?-8:10,i==0?22:-48,flat);
         }
-        add(r,b[6],83*flat,0,0);
-        if (b[6]>=0) r.frame[b[6]*9+1] -= flat*.05f*r.lastKick;
+        int prop=b[6];
+        if (prop>=0) {
+            // Different prop pivots share the same forward axis. Carry the stock
+            // into the shoulder and translate back along the prone body on recoil.
+            arm(r,prop,90-lift+2.5f*kick-6*r.crawl,0,0,flat);
+            boolean tube=r.kind==SoldierKind.RPG||r.kind==SoldierKind.VERBA;
+            int j=prop*9;
+            float x=tube?-.08f:r.kind==SoldierKind.SNIPER?.11f:r.kind==SoldierKind.LMG?.025f:0;
+            float y=(tube?.40f:.29f)-.05f*kick;
+            float z=tube?.16f:r.kind==SoldierKind.LMG?.09f:.155f;
+            r.frame[j]+=flat*(x-r.frame[j]);
+            r.frame[j+1]+=flat*(y-r.frame[j+1]);
+            r.frame[j+2]+=flat*(z-r.frame[j+2]);
+        }
     }
 
     /** DESCENT is a stage marker. 16..39 wraps, 100 is held through touchdown. */

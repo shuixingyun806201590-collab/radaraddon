@@ -79,6 +79,18 @@ public final class SoldierMotionCheck {
             if(i+1==15*samples) assert right>left+20 && r.frame[109]<0 && r.frame[127]>0;
         }
         float[] last=r.frame.clone();
+        // Standing aim stores yaw on the chest and cancels it at the weapon.
+        // Prone squares both to the floor even while the old clips blend.
+        r.rests[7*3+1]=55;r.rests[16*3+1]=-55;
+        base(r);
+        SoldierFlourish.apply(r,0,0,SoldierPose.PRONE,true,20,0,-1,-1,0,0);
+        assert Math.abs(r.frame[7*9+4]+55)<.001;
+        assert Math.abs(r.frame[16*9+4]-55)<.001;
+        float gun=r.frame[16*9+3], position=r.frame[16*9+1];
+        r.proneKick=1;
+        base(r);
+        SoldierFlourish.apply(r,0,0,SoldierPose.PRONE,true,20,0,-1,-1,0,0);
+        assert r.frame[16*9+3]>gun && r.frame[16*9+1]<position;
         SoldierFlourish.motion(r,SoldierPose.HOLD,-1,10,10,0,0,false,false,false);
         assert r.drive==0 && r.crawl==0 && r.gaze==0;
         return last;

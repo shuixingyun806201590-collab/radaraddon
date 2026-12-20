@@ -311,6 +311,7 @@ public final class SoldierRigRenderer {
         r.lastTwist = e[0];
         r.lastLean = e[1];
         r.lastKick = e[2];
+        r.proneKick = want == SoldierPose.PRONE ? kick : 0;
         SoldierRig.lean(r.frame, r.spine, -e[1]);   // + side = the soldier's right = model -Rz (model faces -z)
         SoldierRig.apply(r.frame, r.spine, r.torso, e[0], e[2]);
         SoldierRig.turnLegs(r.frame, r.pelvis, r.spine, r.legOffset);
@@ -347,7 +348,9 @@ public final class SoldierRigRenderer {
         if (r.flat > 0) {
             // SOLDIER-ANIM2: lying - the old drawing's lay (face down on the collision box, lifted by the body's front depth)
             float drop = SoldierFlourish.smooth(r.flat);
-            pose.translate(0, 0.4f * drop, 0.95f * drop);
+            // Keep the boots down as the knees fold, then slide the hips back onto the ground.
+            float fold = 4 * drop * (1 - drop);
+            pose.translate(0, 0.235f * drop - 0.055f * fold, 0.95f * drop - 0.26f * fold);
             pose.mulPose(Axis.XP.rotationDegrees(-90f * drop));
         }
         boolean dressed = SoldierWardrobe.draw(s, base, r, level, pose, buffers, light, overlay);

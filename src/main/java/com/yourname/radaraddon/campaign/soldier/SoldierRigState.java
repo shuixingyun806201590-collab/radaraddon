@@ -59,7 +59,7 @@ public final class SoldierRigState {
     public float flat, kneeWeight, strideWeight, restWeight, landingWeight;
     // Render-only inertia, in local body coordinates. Never feed offsets back to the sampled clips.
     public float forward, lateral, drive, bank, rush, gaze, reach, crawl, crawlPhase;
-    public float ropeTime, brake;
+    public float ropeTime, brake, proneKick;
     public boolean onRope, bracing;
     public float[] releasePose;
     public int rightForearm = -1, leftForearm = -1;
