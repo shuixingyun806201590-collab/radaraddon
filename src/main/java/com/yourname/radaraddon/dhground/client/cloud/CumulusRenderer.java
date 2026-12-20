@@ -199,15 +199,13 @@ public final class CumulusRenderer {
         // The resolve pass rejects all previous data while history is invalid.
         glBindFramebuffer(GL_FRAMEBUFFER, traceTarget);
         glViewport(0, 0, halfWidth / LATTICE, halfHeight / LATTICE);
-        int phase = PHASES[frame & 15];
-        int traceFrame = frame++ & 1023;
+        int phase = PHASES[frame++ & (PHASES.length - 1)];
         march.use();
         groundDepthInputs(march);
         volumeInputs(march, camera, gameTime, partialTick, seaLevel, sunAngle, light);
         CloudGroundShadow.bind(march, camera, gameTime, partialTick);
         march.pair("SampleOffset", phase % LATTICE, phase / LATTICE);
         march.integer("Lattice", LATTICE);
-        march.scalar("Frame", traceFrame);
         DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_MARCH);
         glDrawArrays(GL_TRIANGLES, 0, 3);
         DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_MARCH);
@@ -222,7 +220,9 @@ public final class CumulusRenderer {
         resolve.integer("Fresh", 2); resolve.integer("FreshMeta", 3);
         resolve.integer("History", 4); resolve.integer("HistoryMeta", 5);
         resolve.integer("Lattice", LATTICE);
-        resolve.integer("HistoryFrames", movement>1.25 || dt>.06 ? 4 : LATTICE*LATTICE);
+        // Keep one complete interleave cycle even after a slow frame. Motion,
+        // depth and weather rejection are evaluated per ray in resolve.frag.
+        resolve.integer("HistoryFrames", PHASES.length);
         resolve.integer("HistoryValid", validHistory ? 1 : 0);
         resolve.scalar("WeatherHistoryRetain", CloudWeatherUniforms.historyRetain(gameTime,partialTick));
         resolve.pair("SampleOffset", phase % LATTICE, phase / LATTICE);

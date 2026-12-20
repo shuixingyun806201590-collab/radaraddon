@@ -115,6 +115,9 @@ void main() {
     metadata = REFERENCE_METADATA;
 }
 """
+        # Older frozen volume fixtures also take a per-frame jitter argument.
+        if "uniform float Frame;" not in direct_prefix:
+            direct = direct.replace("), Frame, mean, scene)", "), mean, scene)")
         direct = direct.replace("REFERENCE_METADATA", "vec4(mean, scene, 0.0, 1.0)"
                                 if "out vec4 metadata;" in direct_prefix else "vec2(mean, scene)")
         self.direct = self.gl.program(vertex, direct, "full-ray same-volume reference")

@@ -120,7 +120,7 @@ float rainExtinction(vec3 p,vec4 weather,float rain,float distance){
 #include "cloud_light.glsl"
 #include "cloud_distance.glsl"
 
-vec4 traceCloudPrepared(vec3 ray, float scene, vec2 samplePixel, float jitterFrame, out float mean) {
+vec4 traceCloudPrepared(vec3 ray, float scene, vec2 samplePixel, out float mean) {
     float limit = scene;
     float vertical = abs(ray.y) < 0.00001 ? (ray.y < 0.0 ? -0.00001 : 0.00001) : ray.y;
     float a = (min(SeaLevel - 12.0, 110.0) - Camera.y) / vertical, b = (3410.0 - Camera.y) / vertical;
@@ -134,7 +134,9 @@ vec4 traceCloudPrepared(vec3 ray, float scene, vec2 samplePixel, float jitterFra
     seed = (seed ^ (seed >> 16u)) * 2246822519u;
     seed = (seed ^ (seed >> 13u)) * 3266489917u;
     seed ^= seed >> 16u;
-    float jitter = fract(float(seed & 0x00ffffffu) / 16777216.0 + jitterFrame * 0.618033989);
+    // A ray is revisited only once per lattice cycle. A new random offset
+    // each visit makes small wisps blink even when the medium is stationary.
+    float jitter = mix(.5, float(seed & 0x00ffffffu) / 16777216.0, .45);
     float t = start;
     bool searching = true;
     int emptySteps = 0;
@@ -189,7 +191,7 @@ vec4 traceCloudPrepared(vec3 ray, float scene, vec2 samplePixel, float jitterFra
     return vec4(sum, 1.0 - trans);
 }
 
-vec4 traceCloud(vec2 sampleUV, vec2 samplePixel, float jitterFrame, out float mean, out float scene) {
+vec4 traceCloud(vec2 sampleUV, vec2 samplePixel, out float mean, out float scene) {
     vec3 eyeRay = cloudEyeRay(sampleUV);
     vec3 ray = normalize(mat3(InverseView) * eyeRay);
     // All terrain beyond the integration range is equivalent to sky. Keep metadata in ray
@@ -197,6 +199,6 @@ vec4 traceCloud(vec2 sampleUV, vec2 samplePixel, float jitterFrame, out float me
     // The compositor already has this distance; its rescue calls the prepared entry
     // directly instead of reading the three depth sources and inverting the ray again.
     scene = cloudSceneDistance(sampleUV, eyeRay);
-    return traceCloudPrepared(ray, scene, samplePixel, jitterFrame, mean);
+    return traceCloudPrepared(ray, scene, samplePixel, mean);
 }
 

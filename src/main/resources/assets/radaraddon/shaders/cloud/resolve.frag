@@ -23,7 +23,9 @@ bool previousUV(vec3 point, out vec2 at) {
     vec4 clip = PreviousViewProjection * vec4(point, 1.0);
     if (!(clip.w > 0.0)) return false;
     at = clip.xy / clip.w * 0.5 + 0.5;
-    vec2 margin = 0.5 / Resolution;
+    // Leave the outermost pixel centre inside after floating-point roundoff.
+    // The gathers still validate every contributing texel against the extent.
+    vec2 margin = 0.499 / Resolution;
     return all(greaterThanEqual(at, margin)) && all(lessThanEqual(at, 1.0 - margin));
 }
 bool usableHistory(vec4 meta) {
@@ -147,6 +149,19 @@ void main() {
             vec2 prev;
             if(usableHistory(anchor) && anchor.y>=REACH-.5 &&
                     previousUV(ray*r+CameraDelta+frameWind(ray.y*r),prev)){
+                // Subpixel projection roundoff must not import the colour or
+                // age of a different lattice phase along a thin silhouette.
+                // Never promote a spatial estimate, a cut or an occluded texel.
+                if (!selected && length((prev - uv) * Resolution) < .035) {
+                    vec4 here = texelFetch(HistoryMeta, pixel, 0);
+                    if (usableHistory(here) && here.y >= REACH - .5 && here.w == anchor.w
+                            && (here.w == 2. || (here.w == 1. && here.x < scene - 2.
+                                && abs(here.x - r) < max(25., r * .065)))) {
+                        cloud = here.w == 2. ? vec4(0.) : texelFetch(History, pixel, 0);
+                        metadata = vec4(here.x, scene, here.z + 1., here.w);
+                        return;
+                    }
+                }
                 ivec2 origin=ivec2(floor(prev*Resolution-.5));
                 if(all(greaterThanEqual(origin,ivec2(0))) && all(lessThan(origin+1,ivec2(Resolution)))){
                     vec4 m0=texelFetch(HistoryMeta,origin,0);
@@ -267,9 +282,12 @@ void main() {
     old.a = min(old.a,1.0);
     float retain = (selected ? 0.40 * WeatherHistoryRetain : 1.0) * oldMeta.w;
     if(!selected && total>0.00001){
-        // Limit stale disocclusions and moving cloud edges even on a slow pan.
-        float stale=smoothstep(2.,float(HistoryFrames),oldMeta.z);
-        retain*=1.-stale*smoothstep(.08,.5,abs(old.a-fresh.a))*.84;
+        // A different lattice neighbour is not motion. Only chase the spatial
+        // estimate if the reprojected ray actually moved or the weather changed.
+        float drift = length((oldUV - uv) * Resolution);
+        float change = max(smoothstep(.08, .85, drift), 1.0 - WeatherHistoryRetain);
+        float stale = smoothstep(2., float(HistoryFrames), oldMeta.z);
+        retain *= 1. - change * stale * smoothstep(.08, .5, abs(old.a - fresh.a)) * .84;
     }
     cloud = mix(measured, old, retain);
     // Transparent fallback carries no cloud at its scene distance. Lower history

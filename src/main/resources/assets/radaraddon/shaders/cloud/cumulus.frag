@@ -5,7 +5,6 @@ layout(location=1) out vec4 metadata;
 #include "depth.glsl"
 #include "volume.glsl"
 uniform vec2 Resolution, SampleOffset;
-uniform float Frame;
 uniform int Lattice;
 void main() {
     // One dense trace image represents one phase of the interleaved history.
@@ -13,7 +12,7 @@ void main() {
     samplePixel = samplePixel * float(Lattice) + SampleOffset;
     vec2 sampleUV = (samplePixel + 0.5) / Resolution;
     float mean, scene;
-    cloud = traceCloud(sampleUV, samplePixel, Frame, mean, scene);
+    cloud = traceCloud(sampleUV, samplePixel, mean, scene);
     // The compact RG target only supplies distance and scene depth to resolve.
     metadata = vec4(mean, scene, 0., 0.);
 }

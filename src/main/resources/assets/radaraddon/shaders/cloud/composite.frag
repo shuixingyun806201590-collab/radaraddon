@@ -113,7 +113,7 @@ void main() {
     // Reuse the already classified depth; fixed jitter avoids phase flicker.
     float mean;
     vec3 ray = normalize(mat3(InverseView) * eyeRay);
-    result = cloudOverLitSurface(traceCloudPrepared(ray, scene, floor(gl_FragCoord.xy), 0.0, mean), eyeRay, scene);
+    result = cloudOverLitSurface(traceCloudPrepared(ray, scene, floor(gl_FragCoord.xy), mean), eyeRay, scene);
 }
 
 
