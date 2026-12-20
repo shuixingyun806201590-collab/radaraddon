@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.campaign.soldier;
 
+import com.yourname.radaraddon.client.bread.BreadHmgAnim;
+
 /** All positions are in 32nds of a block. The renderer and offline turntable share these transforms. */
 public final class KitShape {
     private KitShape() {}
@@ -19,17 +21,19 @@ public final class KitShape {
     private static double pulse(double x,double a,double b,double c,double d) {
         return step(x,a,b)-step(x,c,d);
     }
+    private static double dip(double open,double reload) {
+        return open<.99 ? 0 : BreadHmgAnim.reloadDip(reload*80,80);
+    }
     // Keep head, legs and terrain compensation on the base rig. Mirror the hands on deployment.
     public static void pose(Joint j,double t,double reload) {
         double spread=pulse(t,.02,.19,.5,.84),reach=pulse(t,.28,.5,.65,.92);
-        if(t<.99)reload=0;
-        double lift=pulse(reload,.02,.15,.78,.99),swing=pulse(reload,.18,.37,.59,.85);
+        double lift=dip(t,reload)/20;
         double bend=step(t,.55,.92);
-        j.rotate(0,6+37*t+44*reach+lift*28-40*swing,-14*t,-60*spread-35*swing);
+        j.rotate(0,6+37*t+44*reach+lift*28,-14*t,-60*spread);
         j.rotate(1,14+23*t+lift*6,0,6*t);
-        j.rotate(2,8+34*t+33*reach+lift*22-34*swing,15*t,55*spread+34*swing);
+        j.rotate(2,8+34*t+33*reach+lift*26,15*t,55*spread);
         j.rotate(3,13+30*t+lift*7,0,-9*t);
-        j.rotate(4,-10*bend-9*swing,0,0);
+        j.rotate(4,-10*bend+lift*4,0,0);
     }
     // Original Bread stand-high I. Pivot at (8,17,13) in its 16-unit block model.
     // Each transform positions that same pivot in the actor's 32-unit coordinates.
@@ -51,9 +55,9 @@ public final class KitShape {
         double y=36+7*pulse(t,.1,.36,.63,.95)-2*down;
         // Rotate about the rear grip instead of swinging it through the operator.
         double z=19-37*front-25*Math.cos(Math.toRadians(a));
-        double drop=t>.99?pulse(reload,.12,.44,.53,.86):0;
-        sink.part(GUN,x,y,z,a);
-        sink.part(BOX,x-7*drop,y-12*drop,z,a);
+        // BreadHmgRenderer keeps the box on the mount while the receiver dips.
+        sink.part(GUN,x,y,z,a-dip(t,reload));
+        sink.part(BOX,x,y,z,a);
         sink.part(STAND,11*(1-join)+10*around,34+8*(1-step(t,.5,.88)),
                 14-32*front-25*step(t,.56,.87),0);
     }

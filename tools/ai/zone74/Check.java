@@ -37,8 +37,11 @@ public final class Check {
                     if(frameAtRest(swap*80+80))check(x==0 && y==34 && z==-43 && pitch==0);
                     if(id==KitShape.GUN){
                         body[0]=x;body[1]=y;body[2]=z;body[3]=pitch;
-                    }else if(id==KitShape.BOX && (swap<=0||swap>=1)){
-                        check(body[0]==x&&body[1]==y&&body[2]==z&&body[3]==pitch);
+                    }else if(id==KitShape.BOX){
+                        check(body[0]==x&&body[1]==y&&body[2]==z);
+                        if(swap<=0||swap>=1)check(body[3]==pitch);
+                        else check(pitch==0 && body[3]>=-20 && body[3]<=0);
+                        if(swap==.5)check(body[3]==-20);
                     }else if(id==KitShape.STAND)check(y>=34 && pitch==0);
                     parts.add(String.format(Locale.ROOT,"[%d,%.3f,%.3f,%.3f,%.3f]",id,x,y,z,pitch));
                 },open,swap);

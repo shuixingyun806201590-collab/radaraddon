@@ -113,7 +113,7 @@ function show(){
  eye.position.set(Math.sin(az)*Math.cos(el)*180,Math.sin(el)*180,-Math.cos(az)*Math.cos(el)*180).add(target);
  eye.lookAt(target);eye.left=-rad*width/height;eye.right=-eye.left;eye.top=rad;eye.bottom=-rad;
  eye.updateProjectionMatrix();viewer.render(world,eye);
- $('phase').textContent=!heavy?'现有步兵装备　/　原始网格与贴图':t<20?'背负':t<60?'展开支架':t<80?'就位':t<160?'更换弹箱':t<260?'就位':t<300?'收起支架':'背负';
+ $('phase').textContent=!heavy?'现有步兵装备　/　原始网格与贴图':t<20?'背负':t<60?'展开支架':t<80?'就位':t<160?'装填 · 枪身下压':t<260?'就位':t<300?'收起支架':'背负';
  $('seek').value=t;$('clock').textContent=heavy?(t/20).toFixed(2)+' / 16 s':'静态';
  for(let id of ['play','seek','rate','back','toggle'])$(id).disabled=!heavy;
  $('play').textContent=run?'暂停':'播放';
