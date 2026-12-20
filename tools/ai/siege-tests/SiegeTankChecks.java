@@ -395,9 +395,11 @@ public final class SiegeTankChecks {
                 // the tank came in, never at the target under the players' feet
                 double[] tx = {t.seedX[target]}, tz = {t.seedZ[target]};
                 int in2 = SiegeTankPlan.spawnSector(target, t.holder, sec.touch, t.seedX, t.seedZ, tx, tz, 1, SiegeTankPlan.SPAWN_GAP);
-                double[] org = SiegeSpotCheck.origins(true, t.seedX[in2], t.seedZ[in2], target, t.holder, t.seedX, t.seedZ);
-                builds++;
-                if (nearestPlayer(org[0], org[1], tx, tz) >= SiegeSpotCheck.PLAYER_KEEP) buildsAway++;
+                if (in2 >= 0) {
+                    double[] org = SiegeSpotCheck.origins(true, t.seedX[in2], t.seedZ[in2], target, t.holder, t.seedX, t.seedZ);
+                    builds++;
+                    if (nearestPlayer(org[0], org[1], tx, tz) >= SiegeSpotCheck.PLAYER_KEEP) buildsAway++;
+                }
                 boolean clearFoe = false, clearTouch = false;
                 for (int i = 0; i < n; i++) {
                     if (t.holder[i] != SiegeCapture.FOE || nearestPlayer(t.seedX[i], t.seedZ[i], px, pz) < SiegeTankPlan.SPAWN_GAP) continue;
@@ -412,10 +414,9 @@ public final class SiegeTankChecks {
                         touchable++;
                         if (sec.touch[target][in]) touching++;
                     }
-                } else spawnsFoe++;   // no clear enemy seed: the farthest from the players (checked below)
-                if (!clearFoe) {
-                    double far = nearestPlayer(t.seedX[in], t.seedZ[in], px, pz);
-                    for (int i = 0; i < n; i++) check(nearestPlayer(t.seedX[i], t.seedZ[i], px, pz) <= far + 1e-9, names.get(ti) + ": with no clear enemy seed the way in is the farthest from the players");
+                } else {
+                    check(in == -1, names.get(ti) + ": no safe enemy gate must defer the order");
+                    spawnsFoe++;
                 }
             }
         }

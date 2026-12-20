@@ -38,6 +38,7 @@ final class ShipSense {
 			best = new ShipTarget(oid, null, op, VsPhysics.pointVelocity(other, op), d);
 		}
 		for (ServerPlayer pl : l.players()) {
+            if(com.yourname.radaraddon.campaign.FilmMode.hidden(pl))continue;
 			Vec3 pp = pl.position();
 			double d = pp.distanceTo(own);
 			if (d > reach || d < MIN_RANGE || pl.getVehicle() != null || (best != null && d >= best.dist)) continue;
@@ -85,7 +86,7 @@ final class ShipSense {
 			return new ShipTarget(t.shipId, null, p, VsPhysics.pointVelocity(s, p), p.distanceTo(own));
 		}
 		ServerPlayer pl = t.player == null ? null : (ServerPlayer) l.getPlayerByUUID(t.player);
-		if (pl == null || !pl.isAlive() || pl.isSpectator() || !policy.legalPlayer(l, sid, pl)) return null;
+		if (pl == null || !pl.isAlive() || pl.isSpectator() || com.yourname.radaraddon.campaign.FilmMode.hidden(pl) || !policy.legalPlayer(l, sid, pl)) return null;
 		return new ShipTarget(0L, t.player, pl.position(), pl.getDeltaMovement().scale(20.0), pl.position().distanceTo(own));
 	}
 

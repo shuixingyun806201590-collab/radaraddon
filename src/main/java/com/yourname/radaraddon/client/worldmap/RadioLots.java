@@ -11,6 +11,7 @@ import static com.yourname.radaraddon.client.screen.RadarWorkstationUi.*;
 
 /** One small area around the cursor. The server checks the selected column again on issue. */
 final class RadioLots {
+    private static final double MIN_SCALE=.125;
     private final WorldMapView view;
     private CompoundTag tile;
     private final List<int[]> shapes=new ArrayList<>();
@@ -23,7 +24,7 @@ final class RadioLots {
             tile=link.lots;shapes.clear();
             for(var tag:tile.getList("lots",10))shapes.add(((CompoundTag)tag).getIntArray("shape"));
         }
-        if(!query || age-sent<6 || b>=y+h-19 || view.pxPerBlock<.25)return;
+        if(!query || age-sent<6 || b>=y+h-19 || view.pxPerBlock<MIN_SCALE)return;
         var point=view.screenToWorld(a,b,x,y,w,h);
         if(point==null)return;
         if(!tile.contains("lots") || Math.abs(point.x-tile.getInt("x"))>27 || Math.abs(point.z-tile.getInt("z"))>27
@@ -32,7 +33,7 @@ final class RadioLots {
         }
     }
     int[] hit(BlockPos point){
-        if(view.pxPerBlock>=.25)for(int[] shape:shapes)
+        if(view.pxPerBlock>=MIN_SCALE)for(int[] shape:shapes)
             if(HouseLot.contains(shape,point.getX(),point.getZ()))return shape;
         return null;
     }

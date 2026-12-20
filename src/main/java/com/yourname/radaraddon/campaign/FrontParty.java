@@ -20,7 +20,7 @@ final class FrontParty {
     private final Map<Integer,List<int[]>> routes=new HashMap<>();
     private int turns,attempt,chargeLeft,chargeIndex;
     private long chargeUntil,nextWatch;
-    private int firstMuster;
+    private final FrontApproach arrivals=new FrontApproach(FrontSector.SLOTS);
     private int[] drillSearch;
     int limit;
 
@@ -99,15 +99,31 @@ final class FrontParty {
         return null;
     }
 
+    private BlockPos arrive(ServerLevel l,CampaignSavedData d,CampaignCityData cd,int k,int distance,List<BlockPos> path){
+        if(distance<=28)return relief(l,d,cd,k,path);
+        int origin=area.line(k,side);
+        int m=origin+side*distance;
+        if(!l.isPositionEntityTicking(new BlockPos(e.x(k,m),0,e.z(k,m))))return null;
+        BlockPos start=floor(l,k,m,false);
+        if(!safe(l,d,cd,start) || !FrontSurvey.soil(CampaignVillages.state(l,start.below())))return null;
+        // Feed short goals to the existing path budget. Never request terrain beyond simulation.
+        for(int remaining=distance-8;remaining>0;remaining-=8){
+            var p=floor(l,k,origin+side*remaining,false);
+            if(p==null || !l.isPositionEntityTicking(p) || !FrontSurvey.inDistrict(d,cd,e,side,p.getX(),p.getZ()))return null;
+            path.add(p);
+        }
+        return follow(l,path,k,k)?start:null;
+    }
+
     void update(ServerLevel l,long time,int target){
         limit=area.strength(target);
-        if(firstMuster==0){firstMuster=limit;nextWatch=time+400;}
+        if(nextWatch==0)nextWatch=time+400;
         troops.update(l.getGameTime(),time,limit);
     }
     void attack(ServerLevel l,FrontParty other,long time){
         if(chargeLeft>0 || troops.count()<limit*2/3)return;
-        chargeLeft=troops.roster.assault(troops.count(),other.troops.count(),
-                troops.contact(l.getGameTime()) || other.troops.contact(l.getGameTime()),time);
+        chargeLeft=troops.roster.sortie(troops.count(),other.troops.count(),
+                troops.contact(l.getGameTime()) || other.troops.contact(l.getGameTime()),time,side,area.key());
         if(chargeLeft>0){chargeUntil=time+160;chargeIndex=turns;}
     }
     private void charge(ServerLevel l,long time){
@@ -160,6 +176,7 @@ final class FrontParty {
             int i=Math.floorMod(turns++,limit);
             boolean replacement=troops.roster.replacement(i);
             if(troops.at(i)!=null || replacement && !ready)continue;
+            int distance=arrivals.distance(i,time,false);
             int center=area.post(i,limit);
             for(int j=0;j<4;j++){
                 int delta=(attempt+j)%17;
@@ -173,12 +190,15 @@ final class FrontParty {
                     k=area.from()+Math.floorMod(center-area.from()+shift,area.to()-area.from());
                 }
                 var home=line(l,k,0);
-                if(!safe(l,d,cd,home))continue;
+                if(!safe(l,d,cd,home) || !l.isPositionEntityTicking(home))continue;
                 List<BlockPos> path=new ArrayList<>();
-                var start=(replacement || i>=firstMuster)?relief(l,d,cd,k,path):home;
-                if(start==null)break;
+                var start=arrive(l,d,cd,k,distance,path);
+                if(start==null || !l.isPositionEntityTicking(start))break;
                 float yaw=e.alongX()?(side>0?180:0):(side>0?90:-90);
-                if(troops.spawn(l,i,start,home,yaw,path))troops.roster.joined(i,time);
+                if(troops.spawn(l,i,start,home,yaw,path)){
+                    troops.roster.joined(i,time);
+                    arrivals.reset(i);
+                }
                 else if(e.drill())continue;
                 break;
             }

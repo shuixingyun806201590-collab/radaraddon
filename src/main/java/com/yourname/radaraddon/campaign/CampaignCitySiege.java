@@ -209,6 +209,17 @@ public final class CampaignCitySiege {
             CampaignSiegeInfantryOrder o = infantryOrders.pollFirst();
             RadarAddonMod.LOGGER.info("[Siege] town {} infantry order x{} -> sector {} dropped (not taken in 30 s)", o.town, o.count, o.sector);
         }
+        // Observe all groups, including virtual units and towns with no current observer.
+        // Leaving the capture radius must not pause or reset the replacement timer.
+        java.util.BitSet present=new java.util.BitSet();
+        for(CampaignUnit u:d.units.values()){
+            if(u.kind!=CampaignKind.HELI || !u.alive())continue;
+            int slot=-u.group-GROUP_BASE;
+            if(slot>=0 && slot<slots)present.set(slot);
+        }
+        for(int slot=0;slot<slots;slot++)
+            if(sd.helicopter[slot]!=0 || present.get(slot) && airborne(l,slot))
+                sd.observeHelicopter(slot,present.get(slot),l.getGameTime());
         forgetGone(l, d, cd, sd, slots);
         chooseMains(cd, sd, slots);
         watchHealth(l, d);
@@ -1061,6 +1072,7 @@ public final class CampaignCitySiege {
         in.liveTanks = CampaignSiegeTanks.BOARD.liveTanks(slot);
         in.mechanized = mechanized(l,slot);
         in.airborne = airborne(l,slot);
+        in.helicopterOnCooldown = in.airborne && CampaignSiegeData.get(l).helicopter[slot]!=0;
         in.infantry = infantry != null && infantry.available(l, slot);
         in.liveInfantry = infantry != null ? infantry.alive(l, slot) : 0;
         CityDefense pair=defense(l,slot);
@@ -1141,6 +1153,7 @@ public final class CampaignCitySiege {
         else { double[] p = SiegeAirEntry.order(c.x, c.z, base, a, l.random.nextDouble()); at = new Vec3(p[0], p[1], p[2]); }   // 1.5-3 km out, 220 up
         CampaignUnit u = CampaignRuntime.newUnit(d, from, k, at);
         if(air){
+            if(k==CampaignKind.HELI) CampaignSiegeData.get(l).observeHelicopter(slot,true,l.getGameTime());
             if(type==AA_HELI)u.blueprint=AirCorps.AA;
             else {
                 var pool=k==CampaignKind.HELI?AirCorps.HELIS:AirCorps.JETS;

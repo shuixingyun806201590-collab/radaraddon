@@ -14,7 +14,7 @@ package com.yourname.radaraddon.campaign.siege;
  * <li>Sectors: a counterattack sends every new tank to the order's sector; the opening garrison spreads them over the enemy-held
  * sectors (the square first, then the sector with fewest tanks, nearest the centre).</li>
  * <li>Way in: from an enemy-held sector whose seed has no player within {@link #SPAWN_GAP}, the one nearest the goal (touching it
- * first); when every seed has a player near, the one farthest from them.</li>
+ * first); when no gate is clear, defer until the original expiry.</li>
  * </ul>
  * Pure Java, top-level.
  */
@@ -92,7 +92,7 @@ public final class SiegeTankPlan {
 
     /**
      * The sector a tank bound for {@code goal} comes in at: an enemy-held sector whose seed has no player within {@code gap}, those
-     * touching the goal (or the goal itself) first, then the nearest the goal's seed; with none, the seed farthest from every player.
+     * touching the goal (or the goal itself) first, then the nearest the goal's seed; with none, return -1.
      * px/pz: the players in town (np of them).
      */
     public static int spawnSector(int goal, int[] holder, boolean[][] touch, double[] sx, double[] sz, double[] px, double[] pz, int np, double gap) {
@@ -108,15 +108,7 @@ public final class SiegeTankPlan {
                 bestD = d;
             }
         }
-        if (best >= 0) return best;
-        double far = -1.0;
-        for (int i = 0; i < n; i++) {
-            double d = nearest(sx[i], sz[i], px, pz, np);
-            if (d > far) {
-                far = d;
-                best = i;
-            }
-        }
+        // No legal gate: wait for ownership or player distance to change.
         return best;
     }
 
@@ -148,13 +140,17 @@ public final class SiegeTankPlan {
                 tz[tn++] = pz[i];
             }
             int made = 0;
+            boolean offered=false;
             for (int s : assign(n, o.target, t.holder, t.kinds, have, t.reach)) {
                 if (s < 0) continue;
                 int in = spawnSector(s, t.holder, t.sectors.touch, t.seedX, t.seedZ, tx, tz, tn, SPAWN_GAP);
-                if (in < 0 || !spawner.spawn(t, s, in)) continue;
+                if (in < 0) continue;
+                offered=true;
+                if (!spawner.spawn(t, s, in)) continue;
                 have[s]++;
                 made++;
             }
+            if (!offered) continue; // No gate yet. Never retry an actual build refusal.
             board.take(o);
             live[o.zone] += made;
             board.live(live);

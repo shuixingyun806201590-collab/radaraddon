@@ -343,7 +343,7 @@ public final class FriendGroup implements SoldierGroup {
     private static void refresh(ServerLevel l, UUID ownerId, List<FriendlySoldier> list) {
         ServerPlayer owner = l.getServer().getPlayerList().getPlayer(ownerId);
         // TK-004: the owner's world position only when standing in this level's world (never a seat's shipyard position)
-        Vec3 at = owner != null && owner.level() == l && !owner.isPassenger() && CampaignIntel.playerShip(owner) == 0 ? SoldierPlayers.at(l, owner) : null;
+        Vec3 at = owner != null && !com.yourname.radaraddon.campaign.FilmMode.hidden(owner) && owner.level() == l && !owner.isPassenger() && CampaignIntel.playerShip(owner) == 0 ? SoldierPlayers.at(l, owner) : null;
         boolean ok = at != null && SoldierWhere.inWorld(at.x, at.z);
         // a squad's point to move on, reached by most of it: hold there from now on
         List<FriendlySoldier[]> squads = SLOTS.getOrDefault(l, Collections.emptyMap()).getOrDefault(ownerId, Collections.emptyList());
@@ -379,7 +379,7 @@ public final class FriendGroup implements SoldierGroup {
             int n = 0;
             for (FriendlySoldier[] q : squads) for (FriendlySoldier o : q) if (o == s) for (FriendlySoldier p : q) if (p != null) n++;
             double[] g = FriendRules.goal(s.attack == null ? null : new double[]{s.attack.x, s.attack.z}, s.hold == null ? null : new double[]{s.hold.getX() + .5, s.hold.getZ() + .5},
-                    s.following && ok, ok ? at.x : 0, ok ? at.z : 0, owner == null ? 0 : owner.getYRot(), s.getX(), s.getZ(), s.member, n);
+                    s.following && ok, ok ? at.x : 0, ok ? at.z : 0, owner == null || com.yourname.radaraddon.campaign.FilmMode.hidden(owner) ? 0 : owner.getYRot(), s.getX(), s.getZ(), s.member, n);
             if (s.autonomous()) {
                 if (s.objective != null) {
                     double[] offset = SoldierSquads.offset(s.member,Math.max(n,SoldierSquads.MIN));
@@ -559,7 +559,7 @@ public final class FriendGroup implements SoldierGroup {
         for (FriendlySoldier o : of(l, s.groupId())) if (o != s && o.isAlive() && o.squad == s.squad) mates.add(o);
         if (SoldierRetreat.trigger(mates.size(),q.size,now-q.lastContact,q.skipPick(now) || now < q.retreatRetry)) {
             Vec3 rally = s.localPost;
-            if (s.following && l.getPlayerByUUID(s.owner) instanceof ServerPlayer owner && !seated(owner))
+            if (s.following && l.getPlayerByUUID(s.owner) instanceof ServerPlayer owner && !com.yourname.radaraddon.campaign.FilmMode.hidden(owner) && !seated(owner))
                 rally = SoldierPlayers.at(l,owner);
             else if (s.hold != null) rally = Vec3.atCenterOf(s.hold);
             if (rally != null && SoldierWhere.inWorld(rally.x,rally.z) && rally.distanceToSqr(s.position()) > 36) {

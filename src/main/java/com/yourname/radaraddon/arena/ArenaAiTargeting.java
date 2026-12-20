@@ -47,7 +47,7 @@ public final class ArenaAiTargeting {
         double r2 = range * range;
         for (ServerPlayer p : level.players()) {
             if (p instanceof FakePlayer) continue;
-            if (p.isSpectator() || p.isCreative()) continue;
+            if (p.isSpectator() || com.yourname.radaraddon.campaign.FilmMode.hidden(p) || p.isCreative()) continue;
             ArenaSide ps = ArenaTeamRegistry.resolvePlayerSide(p.getUUID());
             if (!ArenaTeamRegistry.isEnemy(shooter, ps)) continue;
             if (from != null && from.distanceToSqr(p.position()) > r2) continue;

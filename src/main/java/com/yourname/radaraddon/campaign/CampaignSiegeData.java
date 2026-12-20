@@ -18,6 +18,12 @@ public final class CampaignSiegeData extends SavedData {
     static final int SCHEMA = 1;
     final Map<Integer, int[]> seeds = new HashMap<>(), siege = new HashMap<>();
     final java.util.Set<Integer> taken = new java.util.HashSet<>();
+    final long[] helicopter = new long[CampaignCityData.SLOTS];
+
+    void observeHelicopter(int slot, boolean live, long now) {
+        long next=com.yourname.radaraddon.campaign.siege.SiegeHeliClock.observe(helicopter[slot],live,now);
+        if(next!=helicopter[slot]){helicopter[slot]=next;setDirty();}
+    }
     final CampaignFronts fronts = new CampaignFronts();
     final int[] main = new int[CampaignCityData.ZONES];
 
@@ -36,6 +42,7 @@ public final class CampaignSiegeData extends SavedData {
     @Override public CompoundTag save(CompoundTag t) {
         t.putInt("schema", SCHEMA);
         fronts.save(t);
+        t.putLongArray("helicopterSlot",helicopter);
         for (int z = 0; z < main.length; z++) if (main[z] >= 0) t.putInt("main" + z, main[z]);
         java.util.Set<Integer> slots = new java.util.TreeSet<>(seeds.keySet());
         slots.addAll(siege.keySet());
@@ -64,6 +71,8 @@ public final class CampaignSiegeData extends SavedData {
             if (c.contains("siege")) d.siege.put(s, c.getIntArray("siege"));
             if (c.getBoolean("taken")) d.taken.add(s);
         }
+        long[] timers=t.getLongArray("helicopterSlot");
+        System.arraycopy(timers,0,d.helicopter,0,Math.min(timers.length,d.helicopter.length));
         d.fronts.load(t);
         return d;
     }

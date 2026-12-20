@@ -119,7 +119,7 @@ public final class SiegeDirector {
             if(in.airborne){gun=45;aa=in.playersFlying?30:0;jet=55;bomb=0;}
             if (money < COST[JET]) jet = 0;
             if (money < COST[BOMBERS]) bomb = 0;
-            if (money < COST[GUN_HELI]) { gun = 0; aa = 0; }
+            if (money < COST[GUN_HELI] || in.helicopterOnCooldown) { gun = 0; aa = 0; }
             double sum = gun + aa + jet + bomb, r = rand() * sum;
             if (sum <= 0) {
                 if (!tanks && !foot) return null;

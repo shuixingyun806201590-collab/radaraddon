@@ -327,7 +327,7 @@ public final class GroundIfvTargets {
     /** A player's game-mode invulnerability must not propagate to their independently damageable units. */
     private static boolean eligibleAssetOwner(ServerLevel level, ServerPlayer player) {
         return player != null && !(player instanceof FakePlayer) && player.isAlive() && !player.isRemoved() && player.serverLevel() == level
-                && connected(level, player.getUUID()) == player && !player.isSpectator()
+                && connected(level, player.getUUID()) == player && !player.isSpectator() && !com.yourname.radaraddon.campaign.FilmMode.hidden(player)
                 && (player.gameMode.getGameModeForPlayer() == GameType.SURVIVAL
                     || player.gameMode.getGameModeForPlayer() == GameType.CREATIVE);
     }

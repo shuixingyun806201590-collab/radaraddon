@@ -304,7 +304,7 @@ public final class AiMissileShip {
 		ServerPlayer best = null;
 		double bestD = Double.MAX_VALUE;
 		for (ServerPlayer p : level.players()) {
-			if (p == null || !p.isAlive() || p.isSpectator()) {
+			if (p == null || !p.isAlive() || p.isSpectator() || com.yourname.radaraddon.campaign.FilmMode.hidden(p)) {
 				continue;
 			}
 			if (p instanceof FakePlayer || FarCoordEntityGuard.isForgeFakePlayer(p)) {

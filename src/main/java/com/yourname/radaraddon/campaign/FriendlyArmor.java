@@ -462,6 +462,11 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         Object ship = VsPhysics.loadedShipById(t.level,t.ship);
         Vec3 here = VsPhysics.worldPos(ship);
         boolean follow = t.mode.equals("follow");
+        if(follow && FilmMode.hidden(p)){
+            if(t.routed!=null)stop(t);
+            t.driveStatus="拍摄中，暂停跟随";
+            return;
+        }
         Vec3 goal = follow ? CampaignIntel.playerPos(p) : t.goal;
         boolean auto = t.mode.equals("auto");
         Vec3 shared=auto && CampaignIntel.inWorld(here) ? RegionOrders.location(t.level,"T"+t.token,here.y) : null;

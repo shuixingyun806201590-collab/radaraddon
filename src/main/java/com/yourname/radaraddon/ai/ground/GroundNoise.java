@@ -50,6 +50,7 @@ public final class GroundNoise {
 		long now = l.getGameTime();
 		Entity owner = pr.getOwner();
 		if (owner instanceof ServerPlayer p) {
+            if(com.yourname.radaraddon.campaign.FilmMode.hidden(p))return;
 			if (pr.getClass().getName().startsWith("net.minecraft.")) return;   // arrow, snowball, trident, hook: not a gun
 			put(PLAYERS, p.getId(), now);
 			long ship = CampaignIntel.playerShip(p);
@@ -66,6 +67,7 @@ public final class GroundNoise {
 		ServerPlayer best = null;
 		double bestD = GROUND_GUN_CREW * GROUND_GUN_CREW;
 		for (ServerPlayer p : l.players()) {
+            if(com.yourname.radaraddon.campaign.FilmMode.hidden(p))continue;
 			double d = p.position().distanceToSqr(at);
 			if (d < bestD) {
 				bestD = d;

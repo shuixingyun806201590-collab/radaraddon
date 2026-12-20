@@ -265,10 +265,13 @@ public final class FrontProbe {
         return copy;
     }
     boolean place(FrontJournal j) {
+        return place(j,FrontJournal.WRITE_LIMIT);
+    }
+    boolean place(FrontJournal j,int budget) {
         int count = l.count;
         l.changes.clear();
         l.touched.clear();
-        boolean done = j.place(l,d,Long.MAX_VALUE,edge,cd);
+        boolean done = j.place(l,d,Long.MAX_VALUE,edge,cd,budget);
         check(l.count-count <= FrontJournal.WRITE_LIMIT, "Exceeded placement cap");
         check(l.changes.equals(l.touched), "Chunk notification mismatch");
         return done;
@@ -478,6 +481,7 @@ public final class FrontProbe {
     }
     void drill(int stage) throws IOException {
         l.drill=true;
+        l.ticking=true;
         l.slope=100000;
         d.regions.clear();
         var field=new TrenchField(TrenchField.edge(-29,17,stage%2==0,-1,123L),stage);
@@ -500,14 +504,16 @@ public final class FrontProbe {
             int sign=which==0?field.edge.home():-field.edge.home();
             var party=new FrontParty(area,sign,troops,field.done);
             party.update(l,0,50);
-            for(int tick=0;tick<500 && troops.count()<50;tick++)party.work(l,d,cd,tick);
+            for(int tick=0;tick<2000 && troops.count()<50;tick++)party.work(l,d,cd,tick);
             check(troops.count()==50,"muster "+stage+" side "+which+" got "+troops.count());
             BlockPos pad=null;
             for(int i=0;i<500 && pad==null;i++){
-                var candidate=FrontTankPad.locate(l,d,cd,party,which,which,i,10,4,7);
+                var candidate=FrontTankPad.locate(l,d,cd,party,which,which,i,10,4,7,250);
                 if(FrontTankPad.paired(candidate,first))pad=candidate;
             }
             check(area.tanks(which==0,1)>0 && pad!=null,"mandatory N-54 pad");
+            int k=field.edge.major(pad.getX(),pad.getZ());
+            check((field.edge.minor(pad.getX(),pad.getZ())-area.line(k,sign))*sign==250,"wrong rear");
             first=pad;
         }
         var edit=field.log.writes.get(0).pos();

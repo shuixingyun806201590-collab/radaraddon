@@ -138,6 +138,18 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
 
     @Override
     public void render(SoldierMob soldier, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+        long start = com.yourname.radaraddon.debug.CombatPerfProbe.start();
+        try {
+            renderBody(soldier,yaw,partial,pose,buffers,light);
+        } finally {
+            if(start!=0){
+                com.yourname.radaraddon.debug.CombatPerfProbe.count(com.yourname.radaraddon.debug.CombatPerfProbe.SOLDIERS);
+                com.yourname.radaraddon.debug.CombatPerfProbe.end(com.yourname.radaraddon.debug.CombatPerfProbe.SOLDIER_NS,start);
+            }
+        }
+    }
+
+    private void renderBody(SoldierMob soldier, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
         int kind = soldier.kind();
         float since = soldier.tickCount - soldier.clientChanged() + partial;
         int want = soldier.clientPose(), before = soldier.clientBefore();

@@ -357,7 +357,7 @@ public final class AiMissileTargeting {
 		if (player == null || origin == null) return false;
         if(com.yourname.radaraddon.campaign.CampaignBodies.member(level,myShipId))return false;
 		if (player instanceof FakePlayer) return false;
-		if (!player.isAlive() || player.isSpectator() || player.isRemoved()) return false;
+		if (!player.isAlive() || player.isSpectator() || player.isRemoved() || com.yourname.radaraddon.campaign.FilmMode.hidden(player)) return false;
 		if (player.level() != level) return false;
 		double d = player.position().distanceTo(origin);
 		if (d < minRange || d > maxRange) return false;

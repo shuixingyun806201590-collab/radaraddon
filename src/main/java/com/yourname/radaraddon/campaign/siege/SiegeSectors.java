@@ -29,22 +29,73 @@ public final class SiegeSectors {
     /** per sector: its outline loops (block corner points x,z; collinear corners dropped). */
     public final List<List<List<int[]>>> outlines;
 
-    private SiegeSectors(List<SiegeZone> zones, Map<Long, Integer> owner) {
+    // Temporary direct index for dense city plans. Keep the public map and its iteration
+    // order unchanged, and bound the extra working set for sparse or distant islands.
+    private static final class Grid {
+        final Map<Long,Integer> map;
+        final int minX,minZ,width,depth;
+        final int[] ids;
+        final byte[] visited;
+        Grid(Map<Long,Integer> map,long[] all) {
+            this.map=map;
+            int x0=Integer.MAX_VALUE,z0=x0,x1=Integer.MIN_VALUE,z1=x1;
+            for(long cell:all){
+                int x=CityPlan.cellX(cell),z=CityPlan.cellZ(cell);
+                x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x);z1=Math.max(z1,z);
+            }
+            minX=x0; minZ=z0;
+            long w=1L+x1-x0,h=1L+z1-z0;
+            boolean dense=all.length>0 && w<=4194304 && h<=4194304 && w*h<=Math.min(4194304L,all.length*5L);
+            width=dense?(int)w:0;depth=dense?(int)h:0;
+            ids=new int[width*depth];visited=new byte[ids.length];
+        }
+        int index(long cell){
+            int dx=CityPlan.cellX(cell)-minX,dz=CityPlan.cellZ(cell)-minZ;
+            return dx>=0 && dz>=0 && dx<width && dz<depth ? dz*width+dx : -1;
+        }
+        int get(long cell){
+            if(width==0)return map.getOrDefault(cell,-1);
+            int idx=index(cell);
+            return idx<0?-1:ids[idx]-1;
+        }
+        void put(long cell,int id){
+            map.put(cell,id);
+            if(width!=0)ids[index(cell)]=id+1;
+        }
+        boolean visit(long cell,int pass,Set<Long> seen){
+            if(width==0)return seen.add(cell);
+            int idx=index(cell);
+            if(visited[idx]==pass)return false;
+            visited[idx]=(byte)pass;
+            return true;
+        }
+    }
+
+    private SiegeSectors(List<SiegeZone> zones, Grid grid) {
+        Map<Long,Integer> owner=grid.map;
         this.zones = zones;
         this.owner = owner;
         int n = zones.size();
         size = new int[n];
         touch = new boolean[n][n];
+        List<List<Long>> edges=new ArrayList<>(n);
+        for(int i=0;i<n;i++)edges.add(new ArrayList<>());
         for (Map.Entry<Long, Integer> e : owner.entrySet()) {
-            size[e.getValue()]++;
+            int id=e.getValue();
+            size[id]++;
             int x = CityPlan.cellX(e.getKey()), z = CityPlan.cellZ(e.getKey());
+            boolean border=false;
             for (int[] d : FOUR) {
-                Integer o = owner.get(CityPlan.cell(x + d[0], z + d[1]));
-                if (o != null && !o.equals(e.getValue())) touch[e.getValue()][o] = true;
+                int o = grid.get(CityPlan.cell(x + d[0], z + d[1]));
+                if(o!=id){
+                    border=true;
+                    if(o>=0)touch[id][o]=true;
+                }
             }
+            if(border)edges.get(id).add(e.getKey());
         }
         outlines = new ArrayList<>();
-        for (int i = 0; i < n; i++) outlines.add(trace(owner, i));
+        for (int i = 0; i < n; i++) outlines.add(trace(grid,edges.get(i),i));
     }
 
     /** The sector index of block column (x, z), or -1 outside the town. */
@@ -61,6 +112,7 @@ public final class SiegeSectors {
         Map<Long, Integer> owner = new HashMap<>(cells.size() * 2);
         // sorted cells: the result must not depend on the set's iteration order
         long[] all = cells.stream().mapToLong(Long::longValue).sorted().toArray();
+        Grid grid=new Grid(owner,all);
         for (long c : all) {
             int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), best = -1;
             double bd = Double.MAX_VALUE;
@@ -69,16 +121,16 @@ public final class SiegeSectors {
                 double d = Math.hypot(x - s.x, z - s.z) / SiegeZone.WEIGHT[s.kind];
                 if (d < bd) { bd = d; best = i; }
             }
-            if (best >= 0) owner.put(c, best);
+            if (best >= 0) grid.put(c, best);
         }
         // one piece per sector: keep the piece holding the seed (or the largest), give stray pieces to their main neighbour
         for (int pass = 0; pass < 4; pass++) {
             boolean moved = false;
             Set<Long> seen = new HashSet<>();
             for (long c : all) {
-                if (seen.contains(c) || !owner.containsKey(c)) continue;
-                int id = owner.get(c);
-                List<Long> piece = flood(owner, c, id, seen);
+                int id = grid.get(c);
+                if (id<0 || !grid.visit(c,pass+1,seen)) continue;
+                List<Long> piece = flood(grid, c, id, seen,pass+1);
                 SiegeZone s = zones.get(id);
                 Integer atSeed = owner.get(CityPlan.cell(s.x, s.z));
                 boolean main = piece.contains(CityPlan.cell(s.x, s.z)) || (atSeed == null || atSeed != id) && isLargest(owner, piece, id);
@@ -95,27 +147,25 @@ public final class SiegeSectors {
                 for (Map.Entry<Integer, Integer> e : border.entrySet())
                     if (e.getValue() > most || e.getValue() == most && e.getKey() < to) { most = e.getValue(); to = e.getKey(); }
                 if (to < 0) continue;   // an island with no neighbour: leave it (it cannot be reached on foot either)
-                for (long p : piece) owner.put(p, to);
+                for (long p : piece) grid.put(p, to);
                 moved = true;
             }
             if (!moved) break;
         }
-        return new SiegeSectors(zones, owner);
+        return new SiegeSectors(zones, grid);
     }
 
-    private static List<Long> flood(Map<Long, Integer> owner, long start, int id, Set<Long> seen) {
+    private static List<Long> flood(Grid grid, long start, int id, Set<Long> seen,int pass) {
         List<Long> out = new ArrayList<>();
         ArrayDeque<Long> q = new ArrayDeque<>();
         q.add(start);
-        seen.add(start);
         while (!q.isEmpty()) {
             long c = q.poll();
             out.add(c);
             int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
             for (int[] d : FOUR) {
                 long n = CityPlan.cell(x + d[0], z + d[1]);
-                Integer o = owner.get(n);
-                if (o != null && o == id && seen.add(n)) q.add(n);
+                if (grid.get(n)==id && grid.visit(n,pass,seen)) q.add(n);
             }
         }
         return out;
@@ -128,13 +178,12 @@ public final class SiegeSectors {
     }
 
     /** The sector's boundary as loops of block corners: each cell edge with the sector on its left, chained into loops. */
-    private static List<List<int[]>> trace(Map<Long, Integer> owner, int id) {
+    private static List<List<int[]>> trace(Grid owner,List<Long> border, int id) {
         // directed edges by start corner; a corner can start two edges where the sector pinches, so keep lists
         Map<Long, List<int[]>> from = new HashMap<>();
         List<Long> starts = new ArrayList<>();
-        for (Map.Entry<Long, Integer> e : owner.entrySet()) {
-            if (e.getValue() != id) continue;
-            int x = CityPlan.cellX(e.getKey()), z = CityPlan.cellZ(e.getKey());
+        for (long cell:border) {
+            int x=CityPlan.cellX(cell),z=CityPlan.cellZ(cell);
             // the cell is [x,x+1] x [z,z+1]
             if (!same(owner, x, z - 1, id)) add(from, starts, x + 1, z, x, z);
             if (!same(owner, x - 1, z, id)) add(from, starts, x, z, x, z + 1);
@@ -162,9 +211,8 @@ public final class SiegeSectors {
         return loops;
     }
 
-    private static boolean same(Map<Long, Integer> owner, int x, int z, int id) {
-        Integer o = owner.get(CityPlan.cell(x, z));
-        return o != null && o == id;
+    private static boolean same(Grid owner,int x,int z,int id) {
+        return owner.get(CityPlan.cell(x,z))==id;
     }
 
     private static void add(Map<Long, List<int[]>> from, List<Long> starts, int x0, int z0, int x1, int z1) {

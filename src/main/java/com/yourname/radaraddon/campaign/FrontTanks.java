@@ -20,6 +20,7 @@ final class FrontTanks {
     private final FrontTank[] slots=new FrontTank[FrontArmor.CAP];
     private final BlockPos[] pads=new BlockPos[FrontArmor.CAP];
     private final int[] attempts=new int[FrontArmor.CAP];
+    private final FrontApproach arrivals=new FrontApproach(FrontArmor.CAP);
     private long retry;
     private int turn;
     private ServerPlayer observer;
@@ -78,7 +79,10 @@ final class FrontTanks {
             }
             if(slots[i]!=null || !plan.ready(i,time))keep=true;
         }
-        if(!watching){observe(null,null);java.util.Arrays.fill(pads,null);}
+        if(!watching){
+            observe(null,null);java.util.Arrays.fill(pads,null);
+            for(int i=0;i<slots.length;i++)arrivals.reset(i);
+        }
         return keep;
     }
 
@@ -108,7 +112,7 @@ final class FrontTanks {
                 target=BlockPos.containing(pos);
             }
             if(pads[i]==null){
-                var candidate=locate(l,d,cd,bp,parties[side],side,i,attempts[i]++);
+                var candidate=locate(l,d,cd,bp,parties[side],side,i,attempts[i]++,arrivals.distance(i,time,true));
                 if(FrontTankPad.paired(target,candidate))pads[i]=candidate;
                 if(i!=2 && pads[i]==null && attempts[i]%64==0)pads[opponent]=null;
                 return true;
@@ -123,6 +127,10 @@ final class FrontTanks {
             var at=new Vec3(p.getX()+.5,p.getY(),p.getZ()+.5);
             v.build=GroundTankSpawner.front(l,at,yaw,v.home?team:null,v.token);
             if(v.build!=null){
+                int k=section.edge().major(p.getX(),p.getZ());
+                int m=section.line(k,sign)+sign*18;
+                v.goal=new BlockPos(section.edge().x(k,m),0,section.edge().z(k,m));
+                arrivals.reset(i);
                 slots[i]=v;
                 v.build.streetCheck(()->observer!=null && observer.isAlive() && !observer.isSpectator()
                         && (v.drill || d.enabled && !d.paused && CampaignRoadQuery.planningReady(l)) && clear(l,d,cd,bp,section,sign,p));
@@ -134,9 +142,9 @@ final class FrontTanks {
     }
 
     private static BlockPos locate(ServerLevel l,CampaignSavedData d,CampaignCityData cd,GroundBlueprint bp,
-                                   FrontParty party,int which,int slot,int attempt){
+                                   FrontParty party,int which,int slot,int attempt,int distance){
         int r=radius(bp),w=width(bp);
-        var p=FrontTankPad.locate(l,d,cd,party,which,slot,attempt,r,w,bp.size.getY()+3);
+        var p=FrontTankPad.locate(l,d,cd,party,which,slot,attempt,r,w,bp.size.getY()+3,distance);
         return p!=null && !GroundTankSpawner.reserved(l,bp,p.getX()+.5,p.getZ()+.5)
                 && free(l,p,r,bp.size.getY()+3)?p:null;
     }

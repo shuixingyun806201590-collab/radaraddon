@@ -94,7 +94,7 @@ public final class GroundIfvHearing {
 
     private static boolean valid(ServerLevel level, ServerPlayer player) {
         return VsPhysics.isLiveLevel(level) && player != null && !(player instanceof FakePlayer) && player.serverLevel() == level
-                && player.isAlive() && !player.isRemoved() && !player.isCreative() && !player.isSpectator()
+                && player.isAlive() && !player.isRemoved() && !player.isCreative() && !player.isSpectator() && !com.yourname.radaraddon.campaign.FilmMode.hidden(player)
                 && player.gameMode.getGameModeForPlayer() == GameType.SURVIVAL
                 && level.getServer() != null && level.getServer().getPlayerList().getPlayer(player.getUUID()) == player;
     }

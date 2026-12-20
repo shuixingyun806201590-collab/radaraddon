@@ -10,6 +10,15 @@ public final class SiegeRoadPad {
         height=high+2;
     }
     public int reach(){return Math.max(rx,rz);}
+    /** Recheck the whole reserved rectangle. A seed can be in enemy territory
+     * even when the nearest level road crosses a captured sector. */
+    public boolean defended(SiegeTankTown town,int x,int z){
+        for(int dz=-rz;dz<=rz;dz++)for(int dx=-rx;dx<=rx;dx++){
+            int sector=town.sectors.at(x+dx,z+dz);
+            if(sector<0 || sector>=town.holder.length || town.holder[sector]!=SiegeCapture.FOE)return false;
+        }
+        return true;
+    }
     public static boolean onRoad(Integer street,int top){
         return street!=null && top!=Integer.MIN_VALUE && Math.abs((long)top-street)<=1;
     }

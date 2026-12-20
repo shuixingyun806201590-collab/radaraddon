@@ -19,7 +19,9 @@ final class CampaignSiegeSpawner implements SiegeTankSpawner {
 
 	@Override
 	public boolean spawn(SiegeTankTown town, int hold, int in) {
-		CampaignNode owner = CampaignSiegeTanks.owner(d, town.cx, town.cz);
+		if (in < 0 || in >= town.count() || town.holder[in] != com.yourname.radaraddon.campaign.siege.SiegeCapture.FOE
+                || town.sectors.at((int)Math.floor(town.seedX[in]), (int)Math.floor(town.seedZ[in])) != in) return false;
+        CampaignNode owner = CampaignSiegeTanks.owner(d, town.cx, town.cz);
 		if (owner == null) return false;
 		Vec3 at = new Vec3(town.seedX[in], town.seedY(in), town.seedZ[in]);   // 11-12 audit: a quarter's seed has no street level (was y 1)
         String key=null;

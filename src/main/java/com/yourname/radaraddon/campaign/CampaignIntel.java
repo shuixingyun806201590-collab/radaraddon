@@ -181,7 +181,7 @@ public final class CampaignIntel {
     /** Combat vehicle: the player is aboard a ship with a loaded, non-smoke weapon slot. On foot or unarmed never counts. */
     public static boolean armed(ServerLevel l,ServerPlayer p){long ship=playerShip(p);return ship>0&&com.yourname.radaraddon.deadlystrike.DsHooks.loadout(l,ship).slots.stream().anyMatch(s->s.loaded&&!s.smoke());}
     /** 战役不理会的玩家：旁观者；创造模式除非 /campaign config engage_creative 1。 */
-    public static boolean exempt(CampaignSavedData d,ServerPlayer p){return p.isSpectator()||p.isCreative()&&d.config.get("engage_creative")<=0;}
+    public static boolean exempt(CampaignSavedData d,ServerPlayer p){return FilmMode.hidden(p)||p.isSpectator()||p.isCreative()&&d.config.get("engage_creative")<=0;}
     /** 不在 VS 载具里的玩家：空中（鞘翅/飞行）2500 格、地面 900 格内有视线即被发现。 */
     public static final double PERSON_AIR_RANGE=2500,PERSON_GROUND_RANGE=900;
     /** 跟踪保持：上次看到目标后这么多 tick 内雷达指向目标（搜索扇区 130°/周期 200 tick，原来每圈丢 48 tick 航迹）。 */

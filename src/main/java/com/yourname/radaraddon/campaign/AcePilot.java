@@ -327,7 +327,7 @@ public final class AcePilot {
 		AABB onBoard = own == null ? null : VS2ReflectionHelper.getShipAABB(own);
 		if (onBoard != null) onBoard = onBoard.inflate(4);
 		for (ServerPlayer p : l.players()) {
-			if (p.isSpectator() || !p.isAlive()) continue;
+			if (p.isSpectator() || FilmMode.hidden(p) || !p.isAlive()) continue;
 			// Not a rider: /cai spawn builds the hull around the player, who is then carried on it (10-25 trace: "foe" 1-2 m away for
 			// 140 s, a cobra flown against the player standing on the wing).
 			if (onBoard != null && onBoard.contains(p.position())) continue;

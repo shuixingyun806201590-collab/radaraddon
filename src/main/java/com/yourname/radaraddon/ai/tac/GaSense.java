@@ -54,6 +54,7 @@ final class GaSense {
 			out.add(new GaTarget(oid, null, op, VsPhysics.pointVelocity(other, op), d));
 		}
 		for (ServerPlayer pl : l.players()) {
+            if(com.yourname.radaraddon.campaign.FilmMode.hidden(pl))continue;
 			Vec3 pp = pl.position();
 			double d = pp.distanceTo(own);
 			if (d > SCAN || pl.getVehicle() != null) continue;
@@ -125,7 +126,7 @@ final class GaSense {
 			return p == null ? null : new GaTarget(g.shipId, null, p, VsPhysics.pointVelocity(s, p), p.distanceTo(own));
 		}
 		ServerPlayer pl = g.player == null ? null : (ServerPlayer) l.getPlayerByUUID(g.player);
-		if (pl == null || !pl.isAlive() || pl.isSpectator()) return null;
+		if (pl == null || !pl.isAlive() || pl.isSpectator() || com.yourname.radaraddon.campaign.FilmMode.hidden(pl)) return null;
 		return new GaTarget(0L, g.player, pl.position(), playerVel(pl, l.getGameTime()), pl.position().distanceTo(own));
 	}
 

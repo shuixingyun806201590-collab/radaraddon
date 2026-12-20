@@ -11,6 +11,9 @@ import com.yourname.radaraddon.arena.TaovAiBridge;
 import com.yourname.radaraddon.radionet.AirSupportIdentity;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
+import com.yourname.radaraddon.ai.ground.GroundNavGoto;
+import com.yourname.radaraddon.ai.ground.GroundPilots;
+import net.minecraft.core.BlockPos;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -26,6 +29,9 @@ final class FrontTank {
     GroundTankBuild build;
     GroundCoreBlockEntity core;
     boolean fielded, lost, drill;
+    BlockPos goal;
+    private long nextOrder;
+    private boolean navigating;
     private int missing;
     long death=-1;
     private net.minecraft.core.BlockPos lastCore;
@@ -38,6 +44,7 @@ final class FrontTank {
         t.putInt("slot",slot);t.putUUID("spawn",token);t.putUUID("owner",owner);
         t.putBoolean("home",home);t.putString("team",team);t.putBoolean("fielded",fielded);
         t.putLong("ship",build==null?id:GroundTankSpawner.shipId(build));
+        if(goal!=null)t.putLong("approach",goal.asLong());
         if(lastCore!=null)t.putLong("core",lastCore.asLong());
         return t;
     }
@@ -45,6 +52,7 @@ final class FrontTank {
         if(t.getLong("ship")<=0 || !t.hasUUID("owner") || !t.hasUUID("spawn"))return null;
         var v=new FrontTank(t.getUUID("spawn"),t.getBoolean("home"),t.getUUID("owner"),t.getString("team"));
         v.id=t.getLong("ship");v.fielded=t.getBoolean("fielded");
+        if(t.contains("approach"))v.goal=BlockPos.of(t.getLong("approach"));
         if(t.contains("core"))v.lastCore=net.minecraft.core.BlockPos.of(t.getLong("core"));
         return v;
     }
@@ -113,6 +121,7 @@ final class FrontTank {
         }
         if(!built || c==null || !wanted || home && !team.equals(observerTeam)){
             FriendlyArmor.frontExit(this);
+            if(navigating)GroundNavGoto.stop(id);
             GroundGuardCombat.buildFinished(l,id,null,false);
             ship.setSlug("ai_"+id);
             TaovAiBridge.release(id);
@@ -132,6 +141,22 @@ final class FrontTank {
         lastCore=c.getBlockPos().immutable();
         fielded=true;build=null;lease=l.getGameTime()+22;
         FriendlyArmor.frontEnter(l,this,c);
+        if(goal!=null && l.getGameTime()>=nextOrder){
+            nextOrder=l.getGameTime()+40;
+            var pos=VsPhysics.worldPos(ship);
+            if(!CampaignIntel.inWorld(pos))return false;
+            double x=goal.getX()+.5,z=goal.getZ()+.5;
+            if(Math.hypot(pos.x-x,pos.z-z)<9){
+                if(navigating)GroundNavGoto.stop(id);
+                goal=null;navigating=false;
+            }else if(l.isPositionEntityTicking(goal) && l.isPositionEntityTicking(BlockPos.containing(pos))
+                    && (!GroundNavGoto.active(id) || navigating && GroundNavGoto.needsRetry(id))){
+                if(navigating)GroundNavGoto.stop(id);
+                var pilot=GroundPilots.pilot(id);
+                navigating=VsPhysics.wake(ship) && !VsPhysics.isStaticNow(ship)
+                        && pilot!=null && pilot.lastState()!=null && GroundNavGoto.travel(l,id,x,z,5)==null;
+            }
+        }
         return false;
     }
 }

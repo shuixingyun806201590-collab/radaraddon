@@ -20,6 +20,7 @@ public final class SiegeDirectorInput {
     public int enemiesNear;
     /** Enemy tanks alive now (the director never asks for more than {@link SiegeDirector#TANK_CAP}). */
     public int liveTanks;
+    public boolean helicopterOnCooldown;
     /** Any player flying (an anti-aircraft helicopter only makes sense then). */
     public boolean playersFlying;
     /** Any player in town in a VS vehicle (fixed-wing aircraft only attack vehicles; on foot only helicopters can hit them). */

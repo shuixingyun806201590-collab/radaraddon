@@ -733,6 +733,12 @@ public final class CampaignGroundTanks {
         SiegeRoadPad pad=roadPad(bp);
         BlockPos at=BlockPos.containing(ground);
         int x=at.getX(),y=at.getY(),z=at.getZ();
+        if(!pad.defended(town,x,z))return false;
+        for(ServerPlayer player:level.players()){
+            if(!player.isAlive() || player.isSpectator() || player instanceof net.minecraftforge.common.util.FakePlayer)continue;
+            Vec3 pos=CampaignIntel.playerPos(player);
+            if(pos!=null && Math.hypot(pos.x-ground.x,pos.z-ground.z)<SiegeSpotCheck.PLAYER_KEEP)return false;
+        }
         var patch=SiegeSpotPatch.around(x,z,0,pad.reach());
         var q=new BlockPos.MutableBlockPos();
         readPatch(level,new com.yourname.radaraddon.ai.ground.GroundColumnRead(level),q,patch,pad.height,roads);
@@ -799,10 +805,14 @@ public final class CampaignGroundTanks {
                 if(floor==Integer.MIN_VALUE)continue;
                 squares++;
 				int sector = town.sectors.at(cx, cz);
+                if(sector<0 || town.holder[sector]!=com.yourname.radaraddon.campaign.siege.SiegeCapture.FOE){
+                    count[SiegeSpotCheck.OUTSIDE]++;continue;
+                }
 				double nodeGap = Double.POSITIVE_INFINITY, playerGap = Double.POSITIVE_INFINITY;
 				for (CampaignNode node : d.nodes.values()) nodeGap = Math.min(nodeGap, Math.hypot(node.pos.x - cx - 0.5, node.pos.z - cz - 0.5));
 				for (double[] pl : people) playerGap = Math.min(playerGap, Math.hypot(pl[0] - cx - 0.5, pl[1] - cz - 0.5));
 				int v = SiegeSpotCheck.place(sector, nodeGap, Math.hypot(spawn.getX() - cx, spawn.getZ() - cz), playerGap);
+                if(v==SiegeSpotCheck.OK && !pad.defended(town,cx,cz))v=SiegeSpotCheck.OUTSIDE;
                 if(v==SiegeSpotCheck.OK && (crowded(cx+.5,cz+.5)
                         || GroundTankSpawner.reserved(l,bp,cx+.5,cz+.5)))v=SiegeSpotCheck.VEHICLE;
 				if (v == SiegeSpotCheck.OK && covered(l, q, cx, cz, floor + height + 1, floor + 24)) v = SiegeSpotCheck.COVERED;

@@ -54,7 +54,8 @@ final class FrontPassages {
                 while (true) {
                     int cursor = j.cursor;
                     batches++;
-                    if (p.place(j)) break;
+                    // Exercise restart mid-piece even when the normal slice fits the entire journal.
+                    if (p.place(j,band>0 && !resumed.contains(band)?1:FrontJournal.WRITE_LIMIT)) break;
                     check(j.cursor>cursor && !j.waiting, "Stalled band " + band);
                     if (band>0 && resumed.add(band)) {
                         j = p.reload(j);
@@ -173,6 +174,7 @@ final class FrontPassages {
         for (int orientation=0; orientation<3; orientation++) {
             boolean alongX = orientation>0, diagonal = orientation==2;
             var l = ProbeLevel.create();
+            l.ticking=true;
             l.datum = alongX ? -17 : 70;
             l.slope = alongX ? 27 : 32;
             var west = new FrontPassages(l,alongX,-1,diagonal);
@@ -213,11 +215,11 @@ final class FrontPassages {
                         int which=p.side==p.edge.home()?0:1;
                         BlockPos pad=null;
                         for(int i=0;i<384 && pad==null;i++){
-                            var candidate=FrontTankPad.locate(l,p.d,p.cd,party,which,which,i,10,4,7);
+                            var candidate=FrontTankPad.locate(l,p.d,p.cd,party,which,which,i,10,4,7,250);
                             if(FrontTankPad.paired(candidate,firstPad))pad=candidate;
                         }
                         check(pad!=null,"No N-54 pad on completed front "+orientation+" "+which);
-                        if(firstPad!=null)check(firstPad.distSqr(pad)<=225*225 && firstPad.distSqr(pad)>=36*36,"N-54 range");
+                        if(firstPad!=null)check(firstPad.distSqr(pad)>=500*500,"N-54 range");
                         firstPad=pad;
                         check(pad.equals(FrontTankPad.check(l,p.d,p.cd,sector,p.side,pad,10,4,7)),"N-54 pad recheck");
                         long key=column(pad.getX()+3,pad.getZ());
@@ -241,7 +243,7 @@ final class FrontPassages {
                     party.work(l,p.d,p.cd,1699);
                     check(troops.at(0)==null,"Early replacement");
                     for(int i=1700;i<1750;i++)party.work(l,p.d,p.cd,i);
-                    check(troops.at(0)!=null && troops.relief==1,"Replacement needs route from rear");
+                    check(troops.at(0)!=null && troops.relief==party.limit+1,"Replacement needs route from rear");
                 }
             }
         }

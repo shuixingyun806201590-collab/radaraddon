@@ -50,7 +50,7 @@ final class TrenchField {
 
     // A small slice at a time. Never synchronously load a missing chunk.
     void build(ServerLevel l,CampaignSavedData d,CampaignCityData cd,long until){
-        int budget=log.writes.size()+384;
+        int budget=log.writes.size()+768;
         while(!queue.isEmpty() && System.nanoTime()<until && log.writes.size()<budget){
             FrontStrip strip=queue.peek();
             long mask=done.getOrDefault(strip.id,0L);

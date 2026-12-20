@@ -41,6 +41,13 @@ public final class SiegeSightings {
         java.util.Arrays.fill(REPORTS, 0);
     }
 
+    /** Invalidate only this person's reports. Other players and all vehicles remain visible. */
+    public static void forgetPerson(long id){
+        for(int i=0;i<KEY.length;i++)if(KIND[i]==PERSON && KEY[i]==id){
+            KEY[i]=0;KIND[i]=0;SOURCE[i]=0;AT[i]=Long.MIN_VALUE;
+        }
+    }
+
     /** The class of a GroundTrack kind: FOOT (0) a person, anything else (vehicle, helicopter, boat) a hull. */
     public static int cls(int trackKind) {
         return trackKind == 0 ? PERSON : HULL;

@@ -8,6 +8,15 @@ public final class FrontRoster {
     private int available;
     private long next;
 
+    /** Balanced fronts used to wait forever for a numerical advantage. Limit each
+     * sortie to a few occupied posts, stagger the sides and keep the original cooldown. */
+    public int sortie(int us,int them,boolean contact,long time,int side,long seed) {
+        int surge=assault(us,them,contact,time);
+        if(surge!=0 || !contact || time<chargeAfter || us<10 || them<1 || us<them-3) return surge;
+        long phase=Math.floorMod(time+Math.floorMod(seed,CHARGE_REST)+(side>0?CHARGE_REST/2:0),CHARGE_REST);
+        return phase<200 ? Math.min(4,us/5) : 0;
+    }
+
     public void lost(int slot,long time) {
         if(missing==0){due=time+WAVE;available=0;}
         missing|=1L<<slot;

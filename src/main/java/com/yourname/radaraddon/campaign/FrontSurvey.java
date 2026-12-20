@@ -130,6 +130,14 @@ final class FrontSurvey {
             ||b.is(Blocks.RED_SAND)||b.is(Blocks.TERRACOTTA)||b.is(Blocks.SNOW_BLOCK))
             &&b.getFluidState().isEmpty()&&!b.hasBlockEntity();
     }
+    static boolean foliage(BlockState b){
+        return b.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock
+            && !b.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)
+            && b.getFluidState().isEmpty() && !b.hasBlockEntity();
+    }
+    static boolean canClear(ServerLevel l,CampaignSavedData d,BlockPos p,BlockState b,boolean drill){
+        return CampaignVillages.replaceable(l,d,p,foliage(b)?Blocks.AIR.defaultBlockState():b,drill);
+    }
     static boolean grass(BlockState b){
         return CampaignVillages.soft(b) && (b.isAir()||b.is(Blocks.GRASS)||b.is(Blocks.FERN)
                 ||b.is(Blocks.TALL_GRASS)||b.is(Blocks.LARGE_FERN)||b.is(Blocks.SNOW)
@@ -188,9 +196,9 @@ final class FrontSurvey {
                 // A flat test world can have bedrock just below the boards. The
                 // write check still forbids cutting bedrock or leaving build height.
                 if(strip.edge.drill() && y<0 && (p.getY()<l.getMinBuildHeight() || current.is(Blocks.BEDROCK)))continue;
-                if(!(y>0?grass(current):soil(current))||CampaignVillageData.get(l).owned.contains(p.asLong()))return reject();
+                if(!(y>0?grass(current)||foliage(current):soil(current))||CampaignVillageData.get(l).owned.contains(p.asLong()))return reject();
                 if(y>0&&!current.isAir()){
-                    if(!CampaignVillages.replaceable(l,d,p,current,strip.edge.drill()))return reject();
+                    if(!canClear(l,d,p,current,strip.edge.drill()))return reject();
                     job.writes.add(new CampaignVillageWrite(p,current,Blocks.AIR.defaultBlockState(),false));
                 }
             }
@@ -231,7 +239,7 @@ final class FrontSurvey {
         if(l.isOutsideBuildHeight(p)){reject();return false;}
         var old=CampaignVillages.state(l,p);
         if(old==null){later();return false;}
-        if(!(y<=h?soil(old):grass(old))){reject();return false;}
+        if(!(y<=h?soil(old):grass(old)||foliage(old))){reject();return false;}
         if(y>h&&!old.isAir())old=Blocks.AIR.defaultBlockState(); // cleared first
         if(old.equals(target))return true;
         if(!CampaignVillages.replaceable(l,d,p,old,strip.edge.drill())){reject();return false;}

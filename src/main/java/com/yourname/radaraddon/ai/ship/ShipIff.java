@@ -57,7 +57,7 @@ public final class ShipIff {
 		f.person = true;
 		f.engageUnset = engageUnset;
 		f.owner = owner != null && owner.equals(p.getUUID());
-		f.exempt = p.isSpectator() || !p.isAlive() || FarCoordEntityGuard.isForgeFakePlayer(p);
+		f.exempt = p.isSpectator() || com.yourname.radaraddon.campaign.FilmMode.hidden(p) || !p.isAlive() || FarCoordEntityGuard.isForgeFakePlayer(p);
 		f.ownCode = IffRegistry.get(l, sid);
 		long aboard = CampaignPlayerShip.of(p);
 		f.otherCode = aboard > 0 ? IffRegistry.get(l, aboard) : 0;

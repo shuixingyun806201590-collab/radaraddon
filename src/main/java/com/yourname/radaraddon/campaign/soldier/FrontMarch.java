@@ -13,7 +13,7 @@ final class FrontMarch {
     private long nextPath,progress;
 
     FrontMarch(List<BlockPos> route,boolean assault,long now){
-        this.route=route;this.assault=assault;progress=now;until=now+(assault?380:1200);
+        this.route=route;this.assault=assault;progress=now;until=now+(assault?380:Math.max(1200,Math.min(2400,route.size()*75)));
     }
     boolean step(ServerLevel l,SoldierMob s,long now){
         if(now>=until || now-progress>140 || s.isPassenger())return false;

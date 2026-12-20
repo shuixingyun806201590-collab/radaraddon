@@ -82,10 +82,19 @@ final class FrontBattle {
             var sector=FrontSector.at(e,k);
             if(sector==null)continue;
             k=sector.clamp(k);
+            var bounds=FrontSector.window(e);
+            if(bounds.clamp(k)!=k && !fronts.existing(e,Math.floorDiv(k,32)))continue;
             int side=e.minor(x,z)<e.at(k)?-1:1;
             for(int lane=0;lane<Math.min(stage,3);lane++){
                 int m=FrontPlan.center(e,k,side,lane);
                 int u=e.x(k,m),v=e.z(k,m);
+                // Keep a section observed along its reinforcement corridor as well as at the ditch.
+                // Still require actual completed construction for observers outside the usual radius.
+                int depth=(e.minor(x,z)-m)*side;
+                if(lane==0 && depth>=112 && depth<=FrontApproach.REAR+24 && fronts.existing(e,Math.floorDiv(k,32))){
+                    int rear=m+side*Math.min(depth,FrontApproach.REAR);
+                    u=e.x(k,rear);v=e.z(k,rear);
+                }
                 double dist=(p.x-u)*(p.x-u)+(p.z-v)*(p.z-v);
                 if(dist>=best)continue;
                 int y=CampaignVillages.surface(l,u,v);

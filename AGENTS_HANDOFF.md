@@ -1,4 +1,5 @@
 # 交接
+- guard-50 [战区与拍摄](docs/ai/tasks/2026-12-20-zone72.md) fix-zone72-20261220，合入光影 142039d9246f 和步兵 V4–V7 0c15a14eb2ea，负责本次组包。
 - 海猴 city54 [内置光影](docs/ai/tasks/2026-12-20-optics73.md) feature-optics73-20261220@142039d9246f 含步兵三版，已装 3FF4CCC3，81/81，guard-50 已含，未外推，实机待验。
 - 海猴 Codex [步兵动作三版](docs/ai/tasks/2026-12-20-soldier-motion.md) integrate-soldier-motion-20261220@f5bfbd2af7da 含 7c2c1d504972、天气72，已装 49FFC775，待实测。未推未通知，bundle 待导入。
 - 海猴 Codex [步兵动作 V4–V7](docs/ai/tasks/2026-12-20-soldier-motion.md) integrate-soldier-motion-20261220@0c15a14eb2ea 含 V3 f5bfbd2af7da，动作专项通过，待推待合。guard-50 统一组包，另保留光影 142039d9246f。未覆盖，未通知，bundle 在海猴备份目录。

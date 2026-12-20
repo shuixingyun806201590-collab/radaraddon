@@ -46,6 +46,8 @@ import software.bernie.geckolib.renderer.GeoBlockRenderer;
  * 回方块系。方块模型（安装板 / 侧裙 / 挡泥板）与 Create 半截轴不动，方块与下移的负重轮之间不画吊架（用户要把方块埋进车体）。
  */
 public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
+    private final TrackBones scratchBones = TrackBones.scratch();
+    private long traceStart;
 	/** 本帧要画的履带板（排尾格的 preRender 填，renderRecursively 用；渲染线程单线程）。 */
 	private int linkCount;
 	/** TR-5 本帧这一排由断带链条画（{@link TrackUnwindView}）。 */
@@ -119,7 +121,13 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	public void preRender(PoseStack poseStack, TrackBlockEntity be, BakedGeoModel model,
 			@Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer, boolean isReRender,
 			float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-		BlockState s = be.getBlockState();
+		traceStart = com.yourname.radaraddon.debug.CombatPerfProbe.start();
+        if (traceStart != 0 && !isReRender && be.isLeader()
+                && com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(be.getLevel())) {
+            Object ship = com.yourname.radaraddon.vs2.VsPhysics.shipAt(be.getLevel(), be.getBlockPos());
+            com.yourname.radaraddon.debug.CombatPerfProbe.trackHull(com.yourname.radaraddon.vs2.VsPhysics.shipId(ship));
+        }
+        BlockState s = be.getBlockState();
 		boolean front = s.hasProperty(TrackBlock.FRONT) && s.getValue(TrackBlock.FRONT);
 		boolean back = s.hasProperty(TrackBlock.BACK) && s.getValue(TrackBlock.BACK);
 		// 轮子转角按连续的行驶距离；履带板按排尾格的板相位摆（layoutLoop，TR-6 H R1 ③），主动轮跟板咬合（sprocketTurn）
@@ -149,7 +157,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		boolean il = interleave(s);
 		// IB-1 大号交错负重轮：整排最少的层数、本格的大轮轴（ibSlot）、排尾格按本帧环带写的抬高
 		int ibL = be.ibLayers();
-		TrackBones b = TrackBones.of(be.kind(), p, be.rightSide(), mate != null, bg, roadDead, be.lostRestPx(), endDead, be.endGone(),
+		TrackBones b = scratchBones.update(be.kind(), p, be.rightSide(), mate != null, bg, roadDead, be.lostRestPx(), endDead, be.endGone(),
 				be.sprocketTurn(partialTick), il, il ? ilSlot(be) : null, christie(s), vv, be.vvRollerUp(), vvb, bigLead >= 0,
 				ibL, ibL > 0 ? ibSlot(be) : null, be.ibLift());
 		if (models.size() >= 4 && !models.containsKey(model)) models.clear();
@@ -174,7 +182,11 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	public void renderFinal(PoseStack poseStack, TrackBlockEntity be, BakedGeoModel model, MultiBufferSource bufferSource,
 			@Nullable VertexConsumer buffer, float partialTick, int packedLight, int packedOverlay,
 			float red, float green, float blue, float alpha) {
-		super.renderFinal(poseStack, be, model, bufferSource, buffer, partialTick, packedLight, packedOverlay, red, green, blue, alpha);
+		if (traceStart != 0) {
+            com.yourname.radaraddon.debug.CombatPerfProbe.end(com.yourname.radaraddon.debug.CombatPerfProbe.TRACK_NS, traceStart);
+            traceStart = 0;
+        }
+        super.renderFinal(poseStack, be, model, bufferSource, buffer, partialTick, packedLight, packedOverlay, red, green, blue, alpha);
 		BlockState state = be.getBlockState();
 		if (bufferSource == null || !(state.getBlock() instanceof TrackBlock)) return;
 		Direction in = CarTireBlock.inboard(state);

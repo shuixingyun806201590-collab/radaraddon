@@ -233,6 +233,11 @@ public final class SoldierBrainGoal extends Goal {
             };
         }
         long now = l.getGameTime();
+        if(com.yourname.radaraddon.campaign.FilmMode.hidden(person)){
+            person=null;aim=null;lastSeen=null;seenPrev=null;seenOwn=false;
+            nextLook=now;
+            if(grenades!=null)grenades.cancel(now);
+        }
         // SOLDIER-4B3: a due burst sum lands before the sleep check; the shooter killed back by it does nothing more this tick
         if (s instanceof SoldierMob m && !SoldierFire.settle(l, m, burstOver())) return;
         throwStep(l, now);   // SOLDIER-4B1: before the sleep check - a due throw is never missed
@@ -916,7 +921,7 @@ public final class SoldierBrainGoal extends Goal {
             if (a != null) add(contacts, refs, points, new SoldierContact(SoldierContact.AIR, a.shipId(), a.dist(), sees(l, eye, a.pos(), a.shipId()), false), a.shipId(), a.pos());
         } else {
             for (ServerPlayer p : SoldierPlayers.of(l)) {
-                if (!p.isAlive() || p.isSpectator() || CampaignIntel.playerShip(p) != 0) continue;
+                if (!p.isAlive() || p.isSpectator() || com.yourname.radaraddon.campaign.FilmMode.hidden(p) || CampaignIntel.playerShip(p) != 0) continue;
                 Vec3 chest = chest(p);
                 double dist = eye.distanceTo(chest);
                 if (dist > range) continue;
@@ -1230,7 +1235,7 @@ public final class SoldierBrainGoal extends Goal {
         }
         if (person == null) return;
         ServerPlayer p = l.getServer().getPlayerList().getPlayer(person);
-        if (p == null || !p.isAlive() || p.level() != l || CampaignIntel.playerShip(p) != 0) { person = null; aim = null; return; }
+        if (p == null || !p.isAlive() || com.yourname.radaraddon.campaign.FilmMode.hidden(p) || p.level() != l || CampaignIntel.playerShip(p) != 0) { person = null; aim = null; return; }
         aim = chest(p);
         lastSeen = aim;
     }

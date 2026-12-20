@@ -72,6 +72,7 @@
         "MixinTrackShellGuard",
         "MixinLevelTaovBuildShapes",
         "MixinLivingAppliedDamage",
+        "MixinFilmVisibility",
         "MixinDestructionParticles",
         "cbc.MixinOwnCannonDestruction",
         "cbc.MixinCannonProjectileHitSfx",

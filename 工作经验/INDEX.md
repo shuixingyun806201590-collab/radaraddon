@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [城防落点、分区耗时与录像玩家隔离](lessons/2026-12-20-zone72.md)
 - [卧姿枪口指地与接地](lessons/2026-12-20-soldier-motion.md)
 - [开关远景无反应且基础绘制为零](lessons/2026-12-18-farmesh-reserve.md)
 - [登录报无效玩家数据且连接关闭](lessons/2026-12-18-arch-login.md)

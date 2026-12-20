@@ -5,17 +5,18 @@ import com.yourname.radaraddon.ai.ground.tac.GroundSight;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.ClipContext;
+import com.yourname.radaraddon.vs2.WorldShipRayClip;
+import com.yourname.radaraddon.vs2.WorldShipRayTarget;
+import com.yourname.radaraddon.vs2.ShipRayQuery;
+import com.yourname.radaraddon.debug.CombatPerfProbe;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * GV-4 游戏侧视线（PL-007 不变量 3：只读已加载区块，不发票）：{@link #ground} = MOTION_BLOCKING 高度图顶（墙 / 树在内，经 {@code getChunkNow}，
- * 未加载 NaN；GV-16：顶上是悬空的细东西——城镇电车的锁链接触网——且下面留 3 格以上净空时取下面的地面，{@link GroundColumnRead}）；{@link #rayClear} = 沿线每 4 格的区块都已加载（否则当挡住，不让 VS 的 clip 去加载区块）再做 COLLIDER / 无流体 clip。
+ * 未加载 NaN；GV-16：顶上是悬空的细东西——城镇电车的锁链接触网——且下面留 3 格以上净空时取下面的地面，{@link GroundColumnRead}）；{@link #rayClear} = 沿途世界与船体列都已加载才放行，缺数据按遮挡处理。
  * 一世界一份；{@link #of} 对 FakeLevel 返回 null。主线程。顶层类。
  * <p>GV-5（GV-4 风险"VS 下 clip 打到本车"）：VS 的 clip 含船体方块。GV-5 每车 tick 前 {@link #own} 设本车船号与世界包围盒：射线起点先跳过
  * 本车盒（{@link GroundRayTrim#passT}），再命中本车 → 从命中点往前再 clip（最多 {@link GroundRayTrim#MAX_RETRIES} 次）；命中别的船且射线终点
@@ -73,7 +74,11 @@ public final class GroundTacSight implements GroundSight {
 	@Override
 	public boolean rayClear(double ax, double ay, double az, double bx, double by, double bz) {
 		// spark 11-03: exact chunk-grid walk (4-block sampling missed corner chunks and VS's clip loaded them)
-		if (!ChunkLineLoaded.all(ax, az, bx, bz, (cx, cz) -> level.getChunkSource().getChunkNow(cx, cz) != null)) return false;
+		CombatPerfProbe.count(CombatPerfProbe.SIGHT);
+        if (!ChunkLineLoaded.all(ax, az, bx, bz, (cx, cz) -> level.getChunkSource().getChunkNow(cx, cz) != null)) {
+            CombatPerfProbe.count(CombatPerfProbe.SIGHT_UNREADY);
+            return false;
+        }
 		rays++;
 		double sx = ax, sy = ay, sz = az;
 		if (ownBox) {
@@ -88,19 +93,34 @@ public final class GroundTacSight implements GroundSight {
 		}
 		Vec3 end = new Vec3(bx, by, bz);
 		for (int retry = 0; ; retry++) {
-			BlockHitResult h = level.clip(new ClipContext(new Vec3(sx, sy, sz), end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
-			boolean hit = h.getType() != HitResult.Type.MISS;
-			long hitShip = 0L;
-			boolean endIn = false;
-			if (hit) {
-				Object ship = VsPhysics.shipAt(level, h.getBlockPos());
-				hitShip = VsPhysics.shipId(ship);
-				if (hitShip != 0L && hitShip != ownShip) {
-					AABB wb = VsPhysics.worldBounds(ship);
-					endIn = wb != null && GroundRayTrim.inside(bx, by, bz, wb.minX, wb.minY, wb.minZ, wb.maxX, wb.maxY, wb.maxZ, 1.0);
-				}
-			}
-			int v = GroundRayTrim.verdict(hit, hitShip, ownShip, endIn, retry);
+			// A ready world column does not imply a ready VS shipyard column.
+            Vec3 start = new Vec3(sx, sy, sz);
+            int count=VS2ReflectionHelper.prepareRayShips(level,start,end);
+            java.util.List<WorldShipRayTarget> targets=count==0?java.util.List.of():new java.util.ArrayList<>(count);
+            for(int i=0;i<count;i++){
+                Object ship=VS2ReflectionHelper.rayShip(i);
+                if(ship!=null)targets.add(new WorldShipRayTarget(ship,VsPhysics.shipId(ship),VS2ReflectionHelper.rayBox(i)));
+            }
+            com.yourname.radaraddon.vs2.WorldShipRayHit h;
+            try (ShipRayQuery ignored = ShipRayQuery.open()) {
+                var check = WorldShipRayClip.clipMunition(level, start, end, -1L, targets);
+                if (!check.complete()) {
+                    CombatPerfProbe.count(CombatPerfProbe.SIGHT_UNREADY);
+                    return false;
+                }
+                h = check.hit();
+            }
+            boolean hit = !h.miss();
+            long hitShip = h.shipId();
+            boolean endIn = false;
+			if (hitShip != 0 && hitShip != ownShip) {
+                for (var target : targets) if (target.id() == hitShip) {
+                    AABB wb = target.bounds();
+                    endIn = wb != null && GroundRayTrim.inside(bx, by, bz, wb.minX, wb.minY, wb.minZ, wb.maxX, wb.maxY, wb.maxZ, 1.0);
+                    break;
+                }
+            }
+            int v = GroundRayTrim.verdict(hit, hitShip, ownShip, endIn, retry);
 			if (v == GroundRayTrim.CLEAR) {
 				if (hit) targetHulls++;
 				return true;
@@ -108,7 +128,7 @@ public final class GroundTacSight implements GroundSight {
 			if (v == GroundRayTrim.BLOCKED) return false;
 			// own hull hit (an odd corner the box skip missed): carry on from just past the hit point
 			retries++;
-			Vec3 at = h.getLocation();
+			Vec3 at = h.location();
 			double dx2 = bx - at.x, dy2 = by - at.y, dz2 = bz - at.z, len2 = Math.sqrt(dx2 * dx2 + dy2 * dy2 + dz2 * dz2);
 			if (len2 <= GroundRayTrim.STEP_PAST) return true;
 			sx = at.x + dx2 / len2 * GroundRayTrim.STEP_PAST;

@@ -92,7 +92,10 @@ final class CampaignFronts {
         if(f.edges.isEmpty() || !CampaignBudget.room())return;
         if(f.queue.isEmpty() && f.time>=f.nextScan) f.scan(l);
         if(f.queue.isEmpty() || !CampaignBudget.take())return;
-        long limit=System.nanoTime()+950_000L;
+        // Several pieces may finish within a single slice. Never spend catch-up
+        // time after a late tick, or spin on the same pending chunk.
+        boolean late=l.getServer().getAverageTickTime()>45f;
+        long limit=System.nanoTime()+Math.min(CampaignBudget.remaining(),late?650_000L:2_400_000L);
         if(!CampaignRoadQuery.planningReady(l)) {
             var roads=CampaignRoadData.get(l);
             for(int i=0;i<roads.graphs.length;i++){
@@ -104,7 +107,13 @@ final class CampaignFronts {
             }
             return;
         }
-        f.step(l,d,cd,sd,limit);
+        for(int i=0;i<(late?1:12) && !f.queue.isEmpty() && System.nanoTime()<limit;i++){
+            var first=f.queue.peek();
+            long before=f.done.getOrDefault(first.id,0L);
+            f.step(l,d,cd,sd,limit);
+            if(f.queue.peek()==first && before==f.done.getOrDefault(first.id,0L)
+                    && !f.pending.containsKey(first.id)) break;
+        }
     }
 
     void refresh(CampaignCityData cd,CampaignSavedData d,CampaignSiegeData sd) {
@@ -144,6 +153,16 @@ final class CampaignFronts {
         return FrontEdge.mix(OperationAtlas.site(cd,i))^FrontEdge.mix(i+131L);
     }
 
+    // Outside the new corridor finish incomplete bands only where this save already
+    // started construction. Do not extend an old order to the entire district border.
+    boolean existing(FrontEdge edge,int index){
+        for(int side=-1;side<=1;side+=2)for(int band=0;band<FrontPlan.BANDS;band++){
+            long id=edge.key(index,side,band);
+            if(done.containsKey(id) || pending.containsKey(id))return true;
+        }
+        return false;
+    }
+
     private void scan(ServerLevel l) {
         nextScan=time+20;
         int n=l.players().size();
@@ -159,11 +178,14 @@ final class CampaignFronts {
                 if(phase==0)continue;
                 int k=edge.major(x,z);
                 if(k<edge.lo()-192 || k>edge.hi()+192)continue;
+                var bounds=FrontSector.window(edge);
+                if(bounds==null)continue;
                 int mid=Math.floorDiv(k,32);
                 for(int j=0;j<=12;j++){
                     int index=mid+(j%2==0?j/2:-(j+1)/2);
                     int origin=index*32;
                     if(origin<edge.lo() || origin+32>edge.hi())continue;
+                    if(bounds.clamp(origin)!=origin && !existing(edge,index))continue;
                     int cross=edge.minor(x,z), delta=cross-edge.at(origin+16);
                     if(Math.abs(delta)>464)continue;
                     int nearer=delta<0?-1:1;

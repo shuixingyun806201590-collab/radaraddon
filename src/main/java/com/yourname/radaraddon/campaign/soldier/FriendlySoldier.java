@@ -216,7 +216,7 @@ public final class FriendlySoldier extends SoldierMob {
         if (!following) yaw = holdYaw;
         else {
             net.minecraft.world.entity.player.Player p = owner == null ? null : l.getPlayerByUUID(owner);
-            if (p == null) return null;
+            if (p == null || com.yourname.radaraddon.campaign.FilmMode.hidden(p)) return null;
             yaw = p.getYRot();
         }
         double a = Math.toRadians(yaw);

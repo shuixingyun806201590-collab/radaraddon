@@ -3,11 +3,26 @@ package com.yourname.radaraddon.campaign.front;
 /** Half-open section of full construction strips. Use world length on diagonal borders. */
 public record FrontSector(FrontEdge edge, int from, int to) {
     public static final int SLOTS=50;
+    // Keep the world-aligned 32-block construction keys used by saved journals.
+    // Round each half independently on sloping borders. Clip short edges, never extend them.
+    public static FrontSector window(FrontEdge e) {
+        int low=-Math.floorDiv(-e.lo(),32), high=Math.floorDiv(e.hi(),32);
+        if(high<=low)return null;
+        double scale=Math.hypot(e.bx()-e.ax(),e.bz()-e.az())/(e.hi()-e.lo());
+        int strips=Math.min(high-low,2*(int)Math.round(6/scale));
+        int start=low+(high-low-strips)/2;
+        return new FrontSector(e,start*32,(start+strips)*32);
+    }
     public static FrontSector at(FrontEdge e, int major) {
         int first=-Math.floorDiv(-e.lo(),32)*32, end=Math.floorDiv(e.hi(),32)*32;
         if(first>=end || major<first-32 || major>=end+32)return null;
-        double scale=Math.hypot(e.bx()-e.ax(),e.bz()-e.az())/(e.hi()-e.lo());
-        int span=32*(int)Math.round(200/(32*scale));
+        FrontSector bounds=window(e);
+        int span=32*(int)Math.round(192*(e.hi()-e.lo())/(32*Math.hypot(e.bx()-e.ax(),e.bz()-e.az())));
+        if(major>=bounds.from && major<bounds.to){
+            first=bounds.from;
+            end=bounds.to;
+        }else if(major<bounds.from && bounds.from>first)end=bounds.from;
+        else if(major>=bounds.to && bounds.to<end)first=bounds.to;
         int start=first+Math.floorDiv(Math.max(0,Math.min(major,end-1)-first),span)*span;
         return new FrontSector(e,start,Math.min(end,start+span));
     }

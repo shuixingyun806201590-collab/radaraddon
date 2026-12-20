@@ -19,7 +19,7 @@ import net.minecraft.world.phys.AABB;
 
 /** A placement already surveyed. Only the unconsumed tail goes in the save. */
 final class FrontJournal {
-    static final int WRITE_LIMIT=48;
+    static final int WRITE_LIMIT=128;
     final long id;
     final int strip,side,part;
     final List<CampaignVillageWrite> writes=new ArrayList<>();
@@ -63,10 +63,14 @@ final class FrontJournal {
     }
 
     boolean place(ServerLevel l,CampaignSavedData d,long until,FrontEdge edge,CampaignCityData cd) {
+        return place(l,d,until,edge,cd,WRITE_LIMIT);
+    }
+
+    boolean place(ServerLevel l,CampaignSavedData d,long until,FrontEdge edge,CampaignCityData cd,int budget) {
         waiting=false;
         Set<Long> changed=new HashSet<>();
         try {
-            int end=Math.min(writes.size(),cursor+WRITE_LIMIT);
+            int end=Math.min(writes.size(),cursor+Math.min(WRITE_LIMIT,budget));
             while(cursor<end && System.nanoTime()<until) {
                 var item=writes.get(cursor);
                 BlockPos p=item.pos();
@@ -76,7 +80,7 @@ final class FrontJournal {
                 var old=CampaignVillages.state(l,p);
                 if(old==null || !FrontSurvey.loaded(l,p.getX(),p.getZ())){waiting=true;return false;}
                 if(cleared(item,old)){cursor++;continue;}
-                if(!matches(item.expected(),old) || !CampaignVillages.replaceable(l,d,p,old,edge.drill())){
+                if(!matches(item.expected(),old) || !FrontSurvey.canClear(l,d,p,old,edge.drill())){
                     // Do not clear or repair a changed site, even after unloading.
                     site=null;cursor=writes.size();return true;
                 }

@@ -198,7 +198,7 @@ public final class TrenchTest extends SavedData {
             var cd=CampaignCityData.get(l);
             if(active)fight(l,player,d,cd,now);
             else{
-                field.build(l,d,cd,System.nanoTime()+1_600_000L);
+                field.build(l,d,cd,System.nanoTime()+(l.getServer().getAverageTickTime()>45f?950_000L:3_500_000L));
                 setDirty();
                 if(field.built())progress=now;
             }

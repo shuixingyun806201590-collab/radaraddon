@@ -504,7 +504,9 @@ public final class RadioCommandMap {
         var active=targets();
         if(link.ready() && !landing && !box && !pan && (right || inside(a,b) && control(a,b)==0)){
             boolean building=!handheld && !right && mode==0 && placeArgs.isEmpty() && !switchHit(a,b)
-                && hover.isEmpty() && (active.isEmpty() || (types(true)&1)!=0) && lots.draw(g,f,a,b,ground());
+                && (hover.isEmpty() || ground() && (types(true)&1)!=0)
+                && (active.isEmpty() || (types(true)&1)!=0) && lots.draw(g,f,a,b,ground());
+            if(building)hover="";
             if(!building)movement.draw(g,f,a,b,link,active.isEmpty()?0:roster.number(active.get(0)));
         }
         if(box) {
@@ -907,6 +909,12 @@ public final class RadioCommandMap {
     private void issue(double a,double b,boolean append) {
         Vec3 at=view.screenToWorld(a,b,x,y,w,h);
         if(at==null)return;
+        if(ground() && (types(true)&1)!=0 && lots.hit(BlockPos.containing(at))!=null){
+            String recipients=recipients(false);
+            if(recipients==null){note("请重新选择步兵");return;}
+            groundClick(BlockPos.containing(at),recipients,append,a,b);
+            return;
+        }
         if(footOnly()){
             CompoundTag vehicle=null;
             double nearest=11;

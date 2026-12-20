@@ -125,7 +125,21 @@ public final class TrackBones {
 	public static TrackBones of(WheelKind kind, TrackPose p, boolean right, boolean paired, double[] bogie, boolean roadDead, double roadRestPx,
 			boolean endDead, boolean endGone, double sprocketTurn, boolean interleave, double[] ilSlot, boolean christie, boolean vvss,
 			boolean vvRoller, double[] vvb, boolean vvBig, int ibLayers, double[] ibSlot, double[] ibLift) {
-		TrackBones b = new TrackBones();
+		return new TrackBones().update(kind,p,right,paired,bogie,roadDead,roadRestPx,endDead,endGone,
+                sprocketTurn,interleave,ilSlot,christie,vvss,vvRoller,vvb,vvBig,ibLayers,ibSlot,ibLift);
+    }
+
+    /** Owned by a single renderer. Callers retaining a pose must continue to use of(). */
+    public static TrackBones scratch() { return new TrackBones(); }
+
+    public TrackBones update(WheelKind kind, TrackPose p, boolean right, boolean paired, double[] bogie, boolean roadDead, double roadRestPx,
+			boolean endDead, boolean endGone, double sprocketTurn, boolean interleave, double[] ilSlot, boolean christie, boolean vvss,
+			boolean vvRoller, double[] vvb, boolean vvBig, int ibLayers, double[] ibSlot, double[] ibLift) {
+		TrackBones b = this;
+        Arrays.fill(posX,0); Arrays.fill(posY,0); Arrays.fill(posZ,0);
+        Arrays.fill(rotX,0); Arrays.fill(rotY,0); Arrays.fill(rotZ,0);
+        Arrays.fill(scaleZ,1); Arrays.fill(hidden,false);
+        stub=-1;
 		boolean il = interleave && !paired;
 		double cx = kind.anchorSide * 16.0, pl = TrackPose.plateFace(kind), hub = TrackPose.HUB_Y;
 		// BE-1 这一头装着大端轮：小端轮 / 曲柄 / 撑臂 / 支柱都不画（大轮在大轮方块里画）
