@@ -155,7 +155,7 @@ vec4 traceCloudPrepared(vec3 ray, float scene, vec2 samplePixel, float jitterFra
             fineStep+=smoothstep(28.0,135.0,t)*(SunSamples>=4?9.:21.);
         float stepSize = min(min(finish,CLOUD_DETAIL_END) - t, fineStep * (searching ? 4.0 : 1.0));
         // Narrow discovery jitter when the step exceeds a wisp.
-        float sampleT = t + stepSize * mix(.5,jitter,searching?.065:.32);
+        float sampleT = t + stepSize * mix(.5,jitter,searching?.065:mix(.32,.14,smoothstep(1650.,6150.,t)));
         vec3 point = Camera + ray * sampleT;
         vec2 stormExtras;
         vec4 weather = weatherAt(point, stormExtras);

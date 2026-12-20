@@ -91,7 +91,7 @@ public final class WorldLighting {
             var p=e.getCamera().getPosition();
             float day=world.getSkyDarken(partial);
             double angle=world.getSunAngle(partial);
-            float sx=(float)(-Math.sin(angle)*.98058068),sy=(float)(Math.cos(angle)*.98058068),sz=.19611614f;
+            float sx=(float)-Math.sin(angle),sy=(float)Math.cos(angle),sz=0f;
             VP.set(e.getProjectionMatrix()).mul(e.getPoseStack().last().pose());
             INV.set(VP).invert();
             SUN.set(sx,sy,sz,0).mul(VP);
@@ -120,7 +120,7 @@ public final class WorldLighting {
             light.vector("Solar",SUN.x*.5f/sunW+.5f,SUN.y*.5f/sunW+.5f,SUN.w);
             light.pair("Pixel",1f/width,1f/height);
             light.integer("Quality",quality);
-            light.integer("Mapped",mapped?1:0);light.integer("Horizon",4);
+            light.integer("Mapped",mapped && FrameBridge.terrainShadows?1:0);light.integer("Horizon",4);
             light.matrix("InverseVP",INV);
             light.vector("Eye",eyeX,(float)p.y,eyeZ);
             glDrawArrays(GL_TRIANGLES,0,3);
@@ -138,6 +138,7 @@ public final class WorldLighting {
             // are periodic at 1024 blocks, including the negative world quadrants.
             film.vector("Eye",eyeX,(float)p.y,eyeZ);
             film.integer("Horizon",4);
+            film.integer("TerrainShadows",FrameBridge.terrainShadows?1:0);
             film.pair("LayerSize",width/scale,height/scale);
             boolean waves=mapped && quality>0 && SurfaceWeather.water();
             film.integer("WavePass",0);

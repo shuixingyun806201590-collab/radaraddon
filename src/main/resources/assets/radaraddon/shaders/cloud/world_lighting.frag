@@ -11,7 +11,7 @@ uniform vec3 Eye,Sun;
 uniform vec4 Climate; // daylight, precipitation, humidity haze, sky exposure
 uniform vec2 Surface; // recent wetness, longer ocean response
 uniform float Clock;
-uniform int Mapped,Quality;
+uniform int Mapped,Quality,TerrainShadows;
 
 float sat(float x){return clamp(x,0.,1.);}
 float hash(vec2 p){
@@ -134,26 +134,6 @@ vec3 surfaceLight(vec3 base,vec3 p,vec3 ray,vec3 sky,float dist,float sunPower){
     }
     return mix(base,result,cover);
 }
-// Short directional contact shadow. Limit to near receivers and clamp the
-// depth gap so distant silhouettes cannot project a screen-wide shadow.
-float contact(vec3 p,float dist){
-    if(Quality==0 || dist>26. || Sun.y<.015 || Climate.w<.04)return 0.;
-    vec4 start=VP*vec4(p,1.),dir=VP*vec4(Sun,0.);
-    float shade=0.;
-    for(int j=1;j<=(Quality==2?4:2);j++){
-        float t=.095*float(j*j);
-        vec4 test=start+dir*t;
-        vec2 q=.5+.5*test.xy/max(test.w,.01);
-        if(test.w<=.1 || any(greaterThan(abs(q-.5),vec2(.497))))break;
-        float z=texture(Depth,q).r;
-        if(z*2.-1.<test.z/test.w){
-            vec3 delta=unproject(q,z)-(p+Sun*t);
-            float gap=length(delta);
-            shade=max(shade,smoothstep(.026,.12,gap)*(1.-smoothstep(.45,1.65,gap))*(1.-.12*float(j)));
-        }
-    }
-    return shade*(1.-smoothstep(24.,48.,dist));
-}
 void main(){
     uv=gl_FragCoord.xy/LayerSize;
     vec4 original=texture(Scene,uv);
@@ -174,7 +154,7 @@ void main(){
     air*=mix(vec3(.16,.205,.29),vec3(1.),day);
     vec4 light=texture(Light,uv);
     vec3 c=original.rgb;
-    float shade=Mapped!=0 && dist<32. && direct>.01?
+    float shade=Mapped!=0 && TerrainShadows!=0 && dist<32. && direct>.01?
         roofShadow(Eye+p)*(1.-smoothstep(24.,32.,dist)):0.;
     if(Mapped!=0 && dist<31. && ray.y<-.015)
         c=surfaceLight(c,p,ray,air,dist,direct*(1.-shade));
@@ -184,8 +164,7 @@ void main(){
     float groundHaze=low*low*dusk*(.32+.68*forwardSun)*humidity;
     float fogDensity=.00030+.00018*dusk+.0037*haze+.0056*rain
         +groundHaze*(.008+.009*max(rain,Surface.x));
-    if(!skyPixel && direct>.06){
-        shade=max(shade,contact(p,dist)*.74);
+    if(!skyPixel){
         c*=mix(vec3(1.),vec3(.44,.51,.65),shade*direct);
         c+=vec3(.15,.062,.006)*dusk*direct*(1.-shade)*c;
     }
