@@ -23,7 +23,7 @@ public final class SoldierRigState {
     /** SOLDIER-ANIM-P harness read-back: the upper layer's weight and the spine's lean drawn last (degrees, signed). */
     public float lastUpperW = 1, lastLean;
     /** The last frame's own step in a peek (a same-frame second pass keeps it). */
-    public boolean stepping;
+    public boolean stepping, groundStep;
     /** Harness read-back: the lower clip's tick drawn last (foot slip from the clip data). */
     public float lastLowerTick;
     /**
@@ -57,7 +57,11 @@ public final class SoldierRigState {
     public int carried = SoldierPose.HOLD;
     public int stanceChanged = Integer.MIN_VALUE;
     public float flat, kneeWeight, strideWeight, restWeight, landingWeight;
-    public boolean onRope;
+    // Render-only inertia, in local body coordinates. Never feed offsets back to the sampled clips.
+    public float forward, lateral, drive, bank, rush, gaze, reach, crawl, crawlPhase;
+    public float ropeTime, brake;
+    public boolean onRope, bracing;
+    public float[] releasePose;
     public int rightForearm = -1, leftForearm = -1;
     public int lowerT = SoldierRig.BLEND_MIN, upperT = SoldierRig.BLEND_MIN;
     public float lastUpperTick, lastTwist, lastKick, drawnAge = Float.NaN;

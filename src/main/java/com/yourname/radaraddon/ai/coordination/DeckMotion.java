@@ -10,18 +10,23 @@ public final class DeckMotion {
     public static float cross(float t){return smooth((t-.48f)/.36f);}
     public static float turn(float t){return smooth((t-.54f)/.31f);}
     public static float sit(float t){return smooth((t-.77f)/.23f);}
-    /** Stand and reach, alternate grips on the line, then absorb the landing. */
-    public static void rappel(float[] f,int pelvis,int spine,int[] limbs,int frame,float partial){
-        float t=smooth((frame+partial)/14f),land=frame>=100?1:0;
-        float swing=(float)Math.sin((frame+partial)*Math.PI/12);
-        if(pelvis>=0)f[pelvis*9+1]=-.69f*(1-t)-.24f*land;
-        if(spine>=0)f[spine*9+3]=-12*t+34*land;
-        for(int i=0;i<6;i++){
+    /** Blend from the cabin pose to a hanging stance, then flex both knees before release.
+     * Local +X leans the chest back, lifts the thighs forward. Hands are solved in SoldierFlourish. */
+    public static void rappel(float[] f,int pelvis,int spine,int[] limbs,float line,float brake,float swing){
+        if(pelvis>=0) f[pelvis*9+1]=-.69f*(1-line)-.235f*brake;
+        if(spine>=0) {
+            int j=spine*9;
+            f[j+3]+=(24+3*swing-48*brake-f[j+3])*line;
+            f[j+5]=3*swing*line;
+        }
+        for(int i=0;i<4;i++){
             if(limbs[i]<0)continue;
-            int j=limbs[i]*9,sign=(i%2==0?1:-1);
-            float angle=i<2?42+sign*14*swing+23*land:i<4?-58-sign*19*swing-30*land:143+sign*23*swing-97*land;
-            f[j+3]+=(angle-f[j+3])*t;
-            f[j+4]=0;f[j+5]=sign*(i>=4?12:8)*t;
+            int j=limbs[i]*9;
+            float side=i%2==0?-1:1;
+            float angle=i<2?56+side*9*swing-8*brake:-30-side*12*swing-66*brake;
+            f[j+3]+=(angle-f[j+3])*line;
+            f[j+4]=0;
+            f[j+5]+=(side*7-f[j+5])*line;
         }
     }
     public static void pose(float[] f,int pelvis,int spine,int[] limbs,float t){

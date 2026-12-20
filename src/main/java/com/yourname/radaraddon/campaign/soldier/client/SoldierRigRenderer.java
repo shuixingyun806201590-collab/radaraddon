@@ -4,6 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.yourname.radaraddon.campaign.soldier.SoldierBlend;
 import com.yourname.radaraddon.campaign.soldier.SoldierGait;
+import com.yourname.radaraddon.campaign.soldier.SoldierFlourish;
+import com.yourname.radaraddon.ai.coordination.DeckMotion;
 import com.yourname.radaraddon.campaign.soldier.SoldierKind;
 import com.yourname.radaraddon.campaign.soldier.SoldierLod;
 import com.yourname.radaraddon.campaign.soldier.SoldierMob;
@@ -151,6 +153,11 @@ public final class SoldierRigRenderer {
                 : SoldierRig.flatStep(r.flat, want, dt, first);
         float target = SoldierRig.pelvisTarget(SoldierRigPlan.aims(upperClip), headYaw, bodyYaw);
         r.pelvisYaw = fresh ? target : SoldierBlend.approachYaw(r.pelvisYaw, target, dt, SoldierBlend.YAW_MAX, SoldierBlend.YAW_TAU);
+        if (s.getVehicle() instanceof com.yourname.radaraddon.campaign.DeckSeat seat) {
+            r.pelvisYaw = Mth.rotLerp(partial, seat.yRotO, seat.getYRot());
+            r.legYaw = r.pelvisYaw;
+            dx = dz = 0; // vehicle travel is not a stride
+        }
         double[] fs = SoldierGait.local(dx, dz, r.pelvisYaw);
         r.gaitKind = SoldierGait.kind(r.gaitKind, fs[0], fs[1]);
         r.gaitClip = SoldierGait.clip(r.gaitKind, fs[1], r.gaitClip);
@@ -165,10 +172,14 @@ public final class SoldierRigRenderer {
             upperClip = SoldierRigPlan.HIGH_READY;   // S3: the way back only
             upperTick = 0;
         }
-        // in a peek "moving" is this frame's own step (the walk animation decays for ticks after a slide: the strafe clip stayed on
-        // at the spot and the stand / kneel turn never showed)
-        boolean stepping = dt > 0 ? Math.hypot(fs[0], fs[1]) / dt > SoldierPeekView.SIDE_MOVE : r.stepping;
+        // Vanilla speed decays after a stop. Don't leave a running foot hanging during that tail.
+        // Keep the tighter existing peek gate and the one-tick settle below for intermittent updates.
+        double speed = dt > 0 ? Math.hypot(fs[0], fs[1]) / dt : 0;
+        boolean stepping = fresh ? moving : dt > 0 ? speed > SoldierPeekView.SIDE_MOVE : r.stepping;
         r.stepping = stepping;
+        if (s.isPassenger()) moving = false;
+        else if (!fresh) moving = dt > 0 ? speed > .003 : r.groundStep;
+        r.groundStep = moving;
         int lowerClip = SoldierRigPlan.lowerPeek(peekPose, r.carried, pv.peek ? stepping : moving, r.gaitClip, pv.peek, pv.count);
         // Grenades use the server's standing release height. Keep carried so the previous crouch resumes afterwards.
         if (grenade) lowerClip = SoldierRigPlan.STAND;
@@ -182,7 +193,7 @@ public final class SoldierRigRenderer {
         // SOLDIER-ANIM-P (review: foot slip): the legs turn toward the movement (within +-55) so that it runs along the clip's
         // axis; held while standing (a planted foot must not pivot), none while lying (SoldierGait.legTarget); the gait's phase
         // then advances in the legs' own frame
-        boolean steps = dt > 0 && Math.hypot(fs[0], fs[1]) / dt > SoldierPeekView.SIDE_MOVE;
+        boolean steps = speed > SoldierPeekView.SIDE_MOVE;
         // SOLDIER-ANIM2: the legs' yaw is kept in the world (a body turning on the run does not swing the planted foot round)
         if (fresh || Float.isNaN(r.legYaw)) r.legYaw = r.pelvisYaw + r.legOffset;
         int legKind = SoldierRigPlan.legKind(lowerClip);   // r8: the drawn clip's axis, not the movement kind's hysteresis
@@ -303,46 +314,29 @@ public final class SoldierRigRenderer {
         SoldierRig.lean(r.frame, r.spine, -e[1]);   // + side = the soldier's right = model -Rz (model faces -z)
         SoldierRig.apply(r.frame, r.spine, r.torso, e[0], e[2]);
         SoldierRig.turnLegs(r.frame, r.pelvis, r.spine, r.legOffset);
-        if (r.flat > 0 && !dead) {
-            float stroke = moving ? Mth.sin(s.walkAnimation.position(partial) * 1.5f) : 0;
-            for (int i = 0; i < r.proneNodes.length; i++) {
-                int bone = r.proneNodes[i];
-                if (bone < 0) continue;
-                int j = bone * 9;
-                float phase = (i % 2 == 0 ? stroke : -stroke);
-                if (i < 2) r.frame[j+5] += r.flat * (i == 0 ? 1 : -1) * (11 + 10 * phase);
-                else if (i < 4) r.frame[j+3] -= r.flat * (12 + 16 * phase);
-                else {
-                    r.frame[j+3] += r.flat * (i == 7 ? 68 : 90);
-                    if (i < 6) r.frame[j+1] += r.flat * phase * .10f;
-                    if (i == 6) r.frame[j+1] -= r.flat * .05f * kick;
-                }
-            }
-        }
-        // Free head turn leads the first stride. A stationary crouch follows the actual gaze.
-        if(!dead && !s.isPassenger() && r.flat<.05f && (want==SoldierPose.HOLD || want==SoldierPose.WALK || want==SoldierPose.CROUCH)){
-            int head=r.proneNodes[7];
-            if(head>=0)r.frame[head*9+4]+=Mth.clamp(Mth.wrapDegrees(headYaw-bodyYaw)*.30f,-14f,14f);
-            if(want==SoldierPose.CROUCH && !moving){
-                float reach=Mth.clamp(Mth.lerp(partial,s.xRotO,s.getXRot())/55f,0f,1f);
-                if(head>=0)r.frame[head*9+3]+=reach*16;
-                if(r.spine>=0)r.frame[r.spine*9+3]+=reach*12;
-                for(int i=4;i<=5;i++)if(r.proneNodes[i]>=0)r.frame[r.proneNodes[i]*9+3]-=reach*22;
-            }
+        float motionDt = first ? -1 : dt;
+        if (!dead) {
+            SoldierFlourish.motion(r, want, motionDt, fs[0], fs[1], headYaw - bodyYaw,
+                    Mth.lerp(partial, s.xRotO, s.getXRot()), moving, s.isPassenger(), grenade);
         }
         float yaw=r.pelvisYaw;
         float climb=-1;
         int rope=0;
         if(!dead && s.getVehicle() instanceof com.yourname.radaraddon.campaign.DeckSeat seat){
-            climb=seat.progress(partial);
             rope=seat.descent();
-            com.yourname.radaraddon.ai.coordination.DeckMotion.pose(r.frame,r.pelvis,r.spine,r.proneNodes,seat.progress(partial));
-            if(seat.descent()>0)com.yourname.radaraddon.ai.coordination.DeckMotion.rappel(r.frame,r.pelvis,r.spine,r.proneNodes,seat.descent(),partial);
+            // During exit, blend directly from the cabin seat instead of replaying the ladder backwards.
+            climb=rope>0 ? 1 : seat.progress(partial);
+            DeckMotion.pose(r.frame,r.pelvis,r.spine,r.proneNodes,climb);
+            if (rope > 0) {
+                SoldierFlourish.ropeClock(r, rope, partial, motionDt);
+                DeckMotion.rappel(r.frame,r.pelvis,r.spine,r.proneNodes,
+                        SoldierFlourish.line(r),r.brake,SoldierFlourish.swing(r));
+            }
             r.flat=0;
-            yaw=Mth.rotLerp(partial,seat.yRotO,seat.getYRot());
+
         }
-        if(!dead) com.yourname.radaraddon.campaign.soldier.SoldierFlourish.apply(r,s.outfit(),
-                s.getUUID().hashCode(),want,moving,age,first?-1:dt,grenade?s.grenadeThrowAge(partial):-1,
+        if(!dead) SoldierFlourish.apply(r,s.outfit(),
+                s.getUUID().hashCode(),want,moving,age,motionDt,grenade?s.grenadeThrowAge(partial):-1,
                 climb,rope,partial);
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(180f - yaw));
@@ -352,8 +346,9 @@ public final class SoldierRigRenderer {
         }
         if (r.flat > 0) {
             // SOLDIER-ANIM2: lying - the old drawing's lay (face down on the collision box, lifted by the body's front depth)
-            pose.translate(0, 0.4f * r.flat, 0.95f * r.flat);
-            pose.mulPose(Axis.XP.rotationDegrees(-90f * r.flat));
+            float drop = SoldierFlourish.smooth(r.flat);
+            pose.translate(0, 0.4f * drop, 0.95f * drop);
+            pose.mulPose(Axis.XP.rotationDegrees(-90f * drop));
         }
         boolean dressed = SoldierWardrobe.draw(s, base, r, level, pose, buffers, light, overlay);
         boolean drawn = dressed || SamModels.drawSoldierRig(base, r.frame, level, SoldierLod.EDGE, pose, buffers, light, overlay);

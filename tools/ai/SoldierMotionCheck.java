@@ -1,0 +1,96 @@
+import com.yourname.radaraddon.ai.coordination.DeckMotion;
+import com.yourname.radaraddon.campaign.soldier.*;
+import java.util.Arrays;
+
+/** Run with -ea. Simulates presentation frames, including repeat passes and off-screen gaps. */
+public final class SoldierMotionCheck {
+    static SoldierRigState rig() {
+        SoldierRigState r = new SoldierRigState();
+        r.frame = new float[18*9];
+        r.rests = new float[18*3];
+        r.pelvis=1; r.spine=6; r.torso=7; r.rightForearm=13; r.leftForearm=15;
+        System.arraycopy(new int[]{2,4,3,5,12,14,16,9},0,r.proneNodes,0,8);
+        return r;
+    }
+    static void base(SoldierRigState r) {
+        Arrays.fill(r.frame,0);
+        for(int i=0;i<18;i++) Arrays.fill(r.frame,i*9+6,i*9+9,1);
+    }
+    static void ride(SoldierRigState r, int frame, float age, float dt) {
+        base(r);
+        DeckMotion.pose(r.frame,1,6,r.proneNodes,1);
+        SoldierFlourish.ropeClock(r,frame,age%1,dt);
+        DeckMotion.rappel(r.frame,1,6,r.proneNodes,SoldierFlourish.line(r),r.brake,SoldierFlourish.swing(r));
+        SoldierFlourish.apply(r,8,47,SoldierPose.HOLD,false,age,dt,-1,1,frame,age%1);
+    }
+    static float[] simulate(int samples) {
+        float dt=1f/samples;
+        SoldierRigState r=rig();
+        float[] trace=new float[75*18*9];
+        for(int i=0;i<75*samples;i++) {
+            int tick=i/samples;
+            float age=i*dt;
+            float[] last=r.frame.clone();
+            if(tick<59) {
+                int marker=tick<14?tick+1:tick<50?16+(tick+7)%24:100;
+                ride(r,marker,age,i==0?-1:dt);
+                float[] original=r.frame.clone();
+                ride(r,marker,age,0);
+                assert Arrays.equals(original,r.frame):"shadow changed the rope";
+                assert r.frame[16*9+6]==0;
+                if(tick>=50) assert r.frame[10]<=last[10]+1e-5;
+            } else {
+                base(r);
+                SoldierFlourish.apply(r,8,47,SoldierPose.RUSH,true,age,dt,-1,-1,0,age%1);
+                if(i==59*samples) for(int j=0;j<last.length;j++) assert Math.abs(last[j]-r.frame[j])<.001:"release "+j;
+                assert r.frame[10]>=last[10]-1e-5:"second dip";
+                if(tick>=68) assert r.releasePose==null && r.frame[16*9+6]==1;
+            }
+            if(i>0) for(int j=0;j<last.length;j++) {
+                assert Float.isFinite(r.frame[j]);
+                if(j%9>=3 && j%9<=5) assert Math.abs(r.frame[j]-last[j])<=19*dt+.002:age+" bone "+j;
+            }
+            if(i%samples==0) System.arraycopy(r.frame,0,trace,tick*162,162);
+        }
+        return trace;
+    }
+    static float[] advance(int samples) {
+        float dt=1f/samples;
+        SoldierRigState r=rig();
+        for(int i=0;i<24*samples;i++) {
+            int t=i/samples;
+            base(r);
+            SoldierFlourish.motion(r,SoldierPose.RUSH,dt,t<12?.22*dt:0,t<8?.09*dt:0,45,0,true,false,false);
+            if(t==7) assert r.frame[57]<-3 && r.gaze<0 && r.frame[59]<0;
+            if(t==14) assert r.frame[57]>0:"braking";
+            float[] pass=r.frame.clone();
+            base(r);
+            SoldierFlourish.motion(r,SoldierPose.RUSH,0,0,0,45,0,true,false,false);
+            assert Arrays.equals(pass,r.frame);
+        }
+        r.flat=1;
+        for(int i=0;i<20*samples;i++) {
+            base(r);
+            SoldierFlourish.motion(r,SoldierPose.PRONE,dt,.0465*dt,0,0,0,true,false,false);
+            SoldierFlourish.apply(r,0,0,SoldierPose.PRONE,true,(i+1)*dt,dt,-1,-1,0,0);
+            float right=-r.frame[23],left=r.frame[41];
+            assert right>0 && left>0;
+            if(i+1==5*samples) assert left>right+20 && r.frame[109]>0 && r.frame[127]<0;
+            if(i+1==15*samples) assert right>left+20 && r.frame[109]<0 && r.frame[127]>0;
+        }
+        float[] last=r.frame.clone();
+        SoldierFlourish.motion(r,SoldierPose.HOLD,-1,10,10,0,0,false,false,false);
+        assert r.drive==0 && r.crawl==0 && r.gaze==0;
+        return last;
+    }
+    public static void main(String[] args) {
+        if(!SoldierMotionCheck.class.desiredAssertionStatus()) throw new IllegalStateException("use -ea");
+        float[] ref=simulate(1), crawl=advance(1);
+        for(int n:new int[]{2,3,6,12}) {
+            float[] a=simulate(n), b=advance(n);
+            for(int i=0;i<a.length;i++) assert Math.abs(a[i]-ref[i])<.002:"rope rate "+n+" "+i+" "+a[i]+" "+ref[i];
+            for(int i=0;i<b.length;i++) assert Math.abs(b[i]-crawl[i])<.002:"crawl rate";
+        }
+        System.out.println("PASS 20/40/60/120/240 fps, repeated passes, brake, rope wrap, landing, crawl, gaps");
+    }
+}
