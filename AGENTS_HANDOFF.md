@@ -1,5 +1,5 @@
 # 交接
-- guard-50 [战区 P1–P6](docs/ai/tasks/2026-12-20-zone74.md) feature-zone-p1p6-20261220，本地 c17ddc1cf6b3 含光影75，85/85。美术待验收，续作远距载具、电台搭载、TAOV 炮塔跟踪，未推未覆盖。
+- guard-50 [战区 P1–P6](docs/ai/tasks/2026-12-20-zone74.md) feature-zone-p1p6-20261220，本地 a77b52b72216 含光影75，远距载具与炮塔候选 D0268AF6，85/85。电台19，美术待验收，未推未覆盖。
 - 海猴 city54 [全场景与网格](docs/ai/tasks/2026-12-21-frame75.md) fix-optics75-20261221，基于 014cc9b21f92，排查中。
 - 海猴 city54 [大气与海浪](docs/ai/tasks/2026-12-20-optics74.md) feature-optics74-20261220@014cc9b21f92，含 b119671dec04，已登记实装 432FF9B8，84/84，未推，实机待验。
 - guard-50 [战区与拍摄](docs/ai/tasks/2026-12-20-zone72.md) fix-zone72-20261220@b119671dec04，含光影 142039d9246f 和步兵 0c15a14eb2ea，海猴实装 AF97F9B0，83/83，未推，实机待验。
