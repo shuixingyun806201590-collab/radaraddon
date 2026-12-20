@@ -170,10 +170,9 @@ public final class SingleZoneChecks {
             int combat = got.values().stream().mapToInt(Integer::intValue).sum();
             got.put("DEPOT", 1); // the one engineer depot, built by CampaignFront's existing path
             String tag = noCoast ? "no coast" : "coast";
-            check(combat == CampaignSingleZone.COMBAT, tag + ": 9 combat nodes, got " + combat);
-            check(combat + 1 == 10, tag + ": 10 nodes in all");
-            if (noCoast) check(got.getOrDefault("PAC", 0) == 5 && got.getOrDefault("COASTAL", 0) == 0, tag + ": coastal became PAC " + got);
-            else check(got.getOrDefault("PAC", 0) == 4 && got.getOrDefault("COASTAL", 0) == 1, tag + ": PAC 4 + coastal 1 " + got);
+            check(combat == CampaignSingleZone.COMBAT, tag + ": 14 combat nodes, got " + combat);
+            check(combat + 1 == 15, tag + ": 15 nodes in all");
+            check(got.getOrDefault("PAC", 0) == 5 && got.getOrDefault("COASTAL", 0) == 5, tag + ": fixed 5 + 5 " + got);
             check(got.getOrDefault("RADAR", 0) == 2 && got.getOrDefault("STRIKE", 0) == 2, tag + ": radar 2, strike 2 " + got);
         }
         // destroy-and-rebuild (CampaignRuntime.rebuild: singleNeeded excluding the node itself): every node rebuilt one by one, the mix holds
@@ -184,11 +183,10 @@ public final class SingleZoneChecks {
                 for (int i = 0; i < nodes.size(); i++) { String t = next(nodes, i, noCoast); if (t != null) nodes.set(i, t); }
             Map<String, Integer> c = new HashMap<>();
             for (String t : nodes) c.merge(t, 1, Integer::sum);
-            boolean ok = c.getOrDefault("PAC", 0) == (noCoast ? 5 : 4) && c.getOrDefault("RADAR", 0) == 2 && c.getOrDefault("STRIKE", 0) == 2 && c.getOrDefault("COASTAL", 0) == (noCoast ? 0 : 1) && nodes.size() == 9;
+            boolean ok = c.getOrDefault("PAC", 0) == 5 && c.getOrDefault("RADAR", 0) == 2 && c.getOrDefault("STRIKE", 0) == 2 && c.getOrDefault("COASTAL", 0) == 5 && nodes.size() == 14;
             check(ok, (noCoast ? "no coast" : "coast") + ": after destroying and rebuilding every node the mix holds " + c + " (+ depot 1)");
         }
-        // a coast found missing after the coastal node was planned: a 5th PAC is asked for, no second coastal
-        check("PAC".equals(CampaignSingleZone.nextType(4, 2, 2, 0, true)), "no coast after the fact: PAC fills the slot");
-        check(CampaignSingleZone.nextType(4, 2, 2, 1, false) == null, "full zone wants nothing");
+        check("COASTAL".equals(CampaignSingleZone.nextType(5, 2, 2, 0, true)), "no sixth PAC when the coast is unavailable");
+        check(CampaignSingleZone.nextType(5, 2, 2, 5, false) == null, "full zone wants nothing");
     }
 }

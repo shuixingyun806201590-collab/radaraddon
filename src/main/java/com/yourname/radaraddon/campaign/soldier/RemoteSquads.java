@@ -37,6 +37,27 @@ public final class RemoteSquads {
             size+=r.getList("people",10).size();
         return size;
     }
+    public boolean report(Participant unit,CompoundTag row){
+        for(var r:rows)if(r.hasUUID("owner") && r.getUUID("owner").equals(unit.owner()) && id(r).equals(unit.key())){
+            double hp=0,stress=r.getDouble("pressure");
+            for(var member:r.getList("people",10))hp+=((CompoundTag)member).getFloat("Health");
+            String state=stress>=65?"压制":stress>=25?"紧张":"平静";
+            String action=r.getBoolean("firing75")?"交战":r.contains("gx") &&
+                    Math.hypot(r.getDouble("gx")-r.getDouble("x"),r.getDouble("gz")-r.getDouble("z"))>4?"行军":"驻守";
+            row.putString("activity","远距 · "+action+" · "+state);
+            row.putString("detail",state+" · "+(int)Math.ceil(hp)+" HP · "+action);
+            row.putString("state",row.getString("detail"));
+            return true;
+        }
+        return false;
+    }
+    // Only share an enemy location after a participating virtual squad independently
+    // observed it. Never query unloaded terrain or send the enemy's destination.
+    public void witnessed(long now,java.util.function.Predicate<UUID> allowed,java.util.function.BiConsumer<Integer,Vec3> sink){
+        for(var r:rows)if(!r.hasUUID("owner") && r.hasUUID("seenBy75") && r.contains("seenAt75")
+                && now>=r.getLong("seenAt75") && now-r.getLong("seenAt75")<20 && allowed.test(r.getUUID("seenBy75")))
+            sink.accept(r.getInt("id"),new Vec3(r.getDouble("seenX75"),r.getDouble("seenY75"),r.getDouble("seenZ75")));
+    }
     public void collect(Consumer<Participant> out){
         for(var r:rows)if(!r.getList("people",10).isEmpty())
             out.accept(new Participant(id(r),r.hasUUID("owner")?r.getUUID("owner"):null,r.getInt("town"),
@@ -145,10 +166,21 @@ public final class RemoteSquads {
     private static void hurt(ServerLevel l,CompoundTag r,double hit){
         var team=r.getList("people",10);
         while(hit>0 && !team.isEmpty()){
+            // Preserve a single wounded survivor across successive hits. The next
+            // casualty is random only after the current wound has been resolved.
             int i=l.random.nextInt(team.size());
+            if(r.hasUUID("wounded"))for(int n=0;n<team.size();n++){
+                var member=team.getCompound(n);
+                if(member.hasUUID("UUID") && member.getUUID("UUID").equals(r.getUUID("wounded"))){i=n;break;}
+            }
             var m=team.getCompound(i);
             float hp=m.getFloat("Health");
-            if(hp>hit){m.putFloat("Health",(float)(hp-hit));return;}
+            if(hp>hit){
+                m.putFloat("Health",(float)(hp-hit));
+                if(m.hasUUID("UUID"))r.putUUID("wounded",m.getUUID("UUID"));
+                return;
+            }
+            r.remove("wounded");
             hit-=Math.max(0,hp);team.remove(i);
             if(r.hasUUID("owner"))CounterRaid.casualty(l,pos(r));
         }
@@ -177,7 +209,18 @@ public final class RemoteSquads {
             double gap=p.distanceTo(pos(o));if(gap<range){range=gap;enemy=o;}
         }
         double power=enemy==null?0:output(r,range);
-        if(power>0)hits.merge(enemy,power,Double::sum);
+        r.putBoolean("firing75",power>0);
+        if(power>0){
+            hits.merge(enemy,power,Double::sum);
+            if(r.hasUUID("owner") && range<=192){
+                Vec3 seen=pos(enemy);
+                enemy.putUUID("seenBy75",r.getUUID("owner"));
+                enemy.putLong("seenAt75",l.getGameTime());
+                enemy.putDouble("seenX75",seen.x);
+                enemy.putDouble("seenY75",seen.y);
+                enemy.putDouble("seenZ75",seen.z);
+            }
+        }
         if(r.contains("gx") && (power==0 || range>65)){
             Vec3 delta=new Vec3(r.getDouble("gx")-p.x,0,r.getDouble("gz")-p.z);
             Vec3 next=p.add(delta.normalize().scale(Math.min(3,delta.length())));
@@ -212,8 +255,21 @@ public final class RemoteSquads {
             }
         }
     }
-    public boolean tick(ServerLevel l){
+    public boolean tick(ServerLevel l,boolean enabled){
         if(l.players().isEmpty())return false;
+        var campaign=CampaignSavedData.get(l);
+        if(campaign.paused)return false;
+        if(!enabled || !campaign.enabled){
+            // Disabling coordination must not strand a previously parked group.
+            boolean changed=false;
+            for(var r:rows)if(near(l,pos(r),104)){
+                int n=r.getList("people",10).size();
+                wake(l,r);
+                changed|=r.getList("people",10).size()!=n;
+            }
+            rows.removeIf(r->r.getList("people",10).isEmpty());
+            return changed;
+        }
         Map<String,List<SoldierMob>> candidates=new LinkedHashMap<>();
         for(var s:FriendGroup.all(l))if(s.postGroup==null && s.owner!=null && s.squadData!=null)
             candidates.computeIfAbsent("F"+s.squad,k->new ArrayList<>()).add(s);
@@ -223,6 +279,7 @@ public final class RemoteSquads {
         for(var group:candidates.values())if(rows.size()<before+2)transfer(l,group);
         if(rows.isEmpty())return false;
         Map<CompoundTag,Double> hits=new IdentityHashMap<>();
+        for(var r:rows)r.remove("seenBy75");
         for(var r:rows){
             if(!r.hasUUID("owner") && !CampaignCitySiege.running(l,CampaignSavedData.get(l),r.getInt("town"))){
                 r.remove("people");continue;

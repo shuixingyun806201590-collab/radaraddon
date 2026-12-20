@@ -46,6 +46,7 @@ public final class ShipYardCommands {
     public static void onRegister(RegisterCommandsEvent event) {
         event.getDispatcher().register(
                 Commands.literal("myship")
+                        .then(YardFactory.commands())
                         .executes(ctx -> {
                             if (blockedMyship(ctx.getSource())) return 0;
                             ServerPlayer p = ctx.getSource().getPlayerOrException();

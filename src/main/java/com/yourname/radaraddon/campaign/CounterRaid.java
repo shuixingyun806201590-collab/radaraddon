@@ -10,13 +10,13 @@ public final class CounterRaid {
     private static final int TEMP=15;
     final int[] losses=new int[64];
     int target=-1,remaining=-1;
-    long ceasefire,next,decay;
+    long ceasefire,next,decay,reinforceAt;
     UUID column;
     boolean defending(int town){return town>=0 && town==target && remaining>=0;}
     void save(CompoundTag t){
         var r=new CompoundTag();
         r.putIntArray("losses",losses);r.putLong("peace",ceasefire);r.putLong("decay",decay);
-        r.putLong("retry",next);r.putInt("town",target);r.putInt("left",remaining);
+        r.putLong("reinforceAt",reinforceAt);r.putLong("retry",next);r.putInt("town",target);r.putInt("left",remaining);
         if(column!=null)r.putUUID("route",column);
         t.put("response74",r);
     }
@@ -24,7 +24,7 @@ public final class CounterRaid {
         if(!t.contains("response74"))return;
         var r=t.getCompound("response74");var a=r.getIntArray("losses");
         System.arraycopy(a,0,losses,0,Math.min(a.length,losses.length));
-        ceasefire=r.getLong("peace");decay=r.getLong("decay");next=r.getLong("retry");
+        ceasefire=r.getLong("peace");decay=r.getLong("decay");next=r.getLong("retry");reinforceAt=r.getLong("reinforceAt");
         int k=r.getInt("town");
         if(k>=0 && k<64){
             target=k;remaining=Math.max(-1,Math.min(1800,r.getInt("left")));
@@ -91,12 +91,24 @@ public final class CounterRaid {
             CampaignConvoy found=null;
             for(var c:CampaignConvoyData.get(l).convoys)if(c.id.equals(column))found=c;
             var base=d.nodes.get(TEMP);
-            if(base!=null && base.temporary && (base.disabled || base.pacRepairAt>=0) && found!=null && found.alive()==0){
-                end(sd,false,d.clock);return;
-            }
-            if(found==null || found.alive()==0 || !sd.taken.contains(target) || d.clock>=next){
+            if(!sd.taken.contains(target) || d.clock>=next){
                 if(found!=null)ReliefColumn.retire(found);
                 end(sd,false,d.clock);return;
+            }
+            if(found==null || found.alive()==0){
+                // Convoys may be pruned before this tick. Keep the same raid and its
+                // original timeout while a surviving temporary base musters a replacement.
+                if(base==null || !base.temporary || base.disabled || base.pacRepairAt>=0){
+                    end(sd,false,d.clock);return;
+                }
+                if(reinforceAt==0){reinforceAt=d.clock+6000;sd.setDirty();}
+                if(d.clock>=reinforceAt && CampaignBudget.room()){
+                    var reserve=ReliefColumn.send(l,d,base.zone,new Vec3(cd.x[target],0,cd.z[target]),-2,300);
+                    if(reserve!=null){column=reserve.id;reinforceAt=0;}
+                    else reinforceAt=d.clock+1200;
+                    sd.setDirty();
+                }
+                return;
             }
             if(ReliefColumn.reached(found,new Vec3(cd.x[target],0,cd.z[target]),300)){
                 ReliefColumn.retire(found);remaining=1800;sd.setDirty();
@@ -119,18 +131,23 @@ public final class CounterRaid {
         Vec3 center=new Vec3(cd.x[pick],0,cd.z[pick]);
         var c=ReliefColumn.send(l,d,z,center,-2,300);
         if(c==null)return;
-        target=pick;column=c.id;next=d.clock+72000;sd.setDirty();
+        target=pick;reinforceAt=0;column=c.id;next=d.clock+72000;sd.setDirty();
         var n=new CampaignNode();n.temporary=true;n.id=TEMP;n.zone=z;n.type="PAC";
         for(int j=0;j<c.x.length;j+=64){
             var at=c.point(j);
             if(district(cd,z,at)!=pick)continue;
             for(int side:new int[]{-1,1}){
                 double x=at.x+side*112,zp=at.z+side*92;
-                if(!CampaignRuntime.usable(l,d,n,x,zp))continue;
+                if(district(cd,z,new Vec3(x,0,zp))!=pick || !CampaignRuntime.usable(l,d,n,x,zp))continue;
                 n.pos=new Vec3(x,CampaignRuntime.surfaceY(l,x,zp),zp);
                 d.nodes.put(TEMP,n);CampaignRuntime.createComponents(l,d,n);d.setDirty();break;
             }
             if(d.nodes.containsKey(TEMP))break;
+        }
+        if(!d.nodes.containsKey(TEMP)){
+            ReliefColumn.retire(c);
+            target=-1;column=null;next=d.clock+1200;
+            sd.setDirty();CampaignConvoyData.get(l).setDirty();return;
         }
         l.getServer().getPlayerList().broadcastSystemMessage(net.minecraft.network.chat.Component.literal(
                 "§c[反攻] 敌车队逼近城 "+pick+"  X "+cd.x[pick]+"  Z "+cd.z[pick]+"，请拦截"),false);
@@ -138,6 +155,6 @@ public final class CounterRaid {
     void end(CampaignSiegeData sd,boolean won,long clock){
         if(target>=0)losses[target]=0;
         if(won)ceasefire=System.currentTimeMillis()+32L*3600000;
-        next=clock+12000;target=remaining=-1;column=null;sd.setDirty();
+        next=clock+12000;reinforceAt=0;target=remaining=-1;column=null;sd.setDirty();
     }
 }

@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.destruction;
 import com.yourname.radaraddon.campaign.soldier.*;
+import com.yourname.radaraddon.campaign.front.FrontPass;
 import java.io.*;
 import java.util.*;
 
@@ -7,6 +8,13 @@ public final class Check {
     static boolean frameAtRest(double time){return time>=60&&time<80||time>=160&&time<=260;}
     static void check(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args)throws Exception{
+        for(int s:new int[]{-1,1}){
+            check(FrontPass.clear(0,46*s,0,4,(k,m)->64+Math.abs(m)/12));
+            check(!FrontPass.clear(0,46*s,0,4,(k,m)->Math.abs(m)==28?61:64));
+            check(!FrontPass.clear(0,46*s,0,4,(k,m)->k==4?FrontPass.UNKNOWN:64));
+            check(!FrontPass.clear(0,46*s,0,4,(k,m)->k==3?68:64));
+        }
+        check(FrontPass.candidate(0,17,-90,90,4)<-94 && FrontPass.candidate(0,18,-90,90,4)>=94);
         Object hull=new Object();
         AirframeLoss impact=new AirframeLoss(hull,1000);
         check(!impact.lost(hull,1000,300));
@@ -50,10 +58,23 @@ public final class Check {
                     joints.add(String.format(Locale.ROOT,"[%.3f,%.3f,%.3f]",x,y,z));
                 },open,swap);
                 check(joints.size()==5 && parts.size()==3);
-                out.print("[["+String.join(",",joints)+"],"+String.join(",",parts)+"]");
+                out.print("[[["+String.join(",",joints)+"],"+String.join(",",parts)+"],");
+                parts.clear();joints.clear();
+                TowPose.pose((node,x,y,z)->{
+                    check(node==joints.size() && Double.isFinite(x+y+z));
+                    joints.add(String.format(Locale.ROOT,"[%.3f,%.3f,%.3f]",x,y,z));
+                },open,swap/2);
+                TowPose.draw((id,x,y,z,yaw,pitch)->{
+                    check(Double.isFinite(x+y+z+yaw+pitch) && y>=0);
+                    if(id==2 && open==1)check(y<.01);
+                    if(id==3)check(y>=4.8-1e-6);
+                    parts.add(String.format(Locale.ROOT,"[%d,%.3f,%.3f,%.3f,%.3f,%.3f]",id,x,y,z,yaw,pitch));
+                },open,swap/2);
+                check(joints.size()==5 && (parts.size()==8||parts.size()==9));
+                out.print("[["+String.join(",",joints)+"],"+String.join(",",parts)+"]]");
             }
             out.print("]");
         }
-        System.out.println("PASS loss attribution, range, stress, roster, 321 Bread equipment frames");
+        System.out.println("PASS loss attribution, range, stress, roster, 642 Bread and TOW frames");
     }
 }

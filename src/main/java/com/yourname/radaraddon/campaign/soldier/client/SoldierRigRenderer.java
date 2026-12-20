@@ -365,16 +365,23 @@ public final class SoldierRigRenderer {
             if(rolling)pose.mulPose(Axis.YP.rotationDegrees(s.fieldPose.rollDegrees(age)));
             pose.translate(0,-.75f,0);
         }
-        boolean replace=s.kit()==5 && !grenade && !dead && !s.isPassenger() && r.flat<.15 && r.proneNodes[6]>=0
-                && KitRenderer.available();
+        int kit=s.kit(),at=r.proneNodes[6]*SoldierRig.STRIDE;
+        boolean replace=kit>0 && !grenade && !dead && !s.isPassenger() && (kit<4 || r.flat<.15)
+                && at>=0 && KitRenderer.available(kit);
+        // Hide the old mesh only for the body pass. Restore its real per-frame
+        // scale before attaching the replacement and its independently animated magazine.
+        float weaponScale=0;
         if(replace){
-            int at=r.proneNodes[6]*SoldierRig.STRIDE;
-            r.frame[at+6]=r.frame[at+7]=r.frame[at+8]=0;
-            KitRenderer.pose(s,partial,r);
+            weaponScale=r.frame[at+6];
+            r.frame[at+6]=0;
+            if(kit>=4)KitRenderer.pose(s,partial,r);
         }
         boolean dressed = SoldierWardrobe.draw(s, base, r, level, pose, buffers, light, overlay);
         boolean drawn = dressed || SamModels.drawSoldierRig(base, r.frame, level, SoldierLod.EDGE, pose, buffers, light, overlay);
-        if (drawn && replace)KitRenderer.draw(s,partial,pose,buffers,light,overlay);
+        if(replace){
+            r.frame[at+6]=weaponScale;
+            if(drawn)KitRenderer.draw(s,partial,base,r,level,pose,buffers,light,overlay);
+        }
         if (drawn && !dressed) SiegeSoldierRenderer.uniform(s,true,r.frame,level,pose,buffers,light,overlay);
         if (drawn) SoldierGrenadeRenderer.draw(s, base, r.frame, grenade, partial, level, pose, buffers, light, overlay);
         pose.popPose();

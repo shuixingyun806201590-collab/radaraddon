@@ -84,7 +84,7 @@ public final class CampaignRuntime {
         t=CampaignBudget.mark(CampaignBudget.BASES,t);
         if(d.clock%20!=0)return;
         if(!CampaignPacTest.active(d)&&d.nodes.values().stream().filter(n->!n.depot()&&!n.temporary).count()<combatSlots(d))createNode(l,d);
-        else if(!CampaignPacTest.active(d)&&d.layout==CampaignSingleZone.LAYOUT_SINGLE&&!d.nodes.containsKey(CampaignSingleZone.DEPOT_ID))createDepot(l,d); // ZONE-1: the zone's one engineer depot, after its nine combat nodes
+        else if(!CampaignPacTest.active(d)&&d.layout==CampaignSingleZone.LAYOUT_SINGLE&&!d.nodes.containsKey(CampaignSingleZone.DEPOT_ID))createDepot(l,d); // ZONE-1: the zone's one engineer depot, after its combat nodes
         if(!CampaignPacTest.active(d)&&d.clock%200==0)rebalance(l,d);
         t=CampaignBudget.mark(CampaignBudget.NODES,t);
         for(CampaignNode n:d.nodes.values()){
@@ -136,10 +136,10 @@ public final class CampaignRuntime {
         RadarAddonMod.LOGGER.info("Campaign single zone (shape v{}): quadrant {}, centroid {},{}, area {} km2, nearest {} m from origin, vertices x={} z={}",CampaignSingleZone.SHAPE_VERSION,spec.quadrant,(int)c[0],(int)c[1],Math.round(CampaignSingleZone.area(region.x,region.z)/1e6),Math.round(CampaignSingleZone.distance(region.x,region.z,0,0)),java.util.Arrays.toString(java.util.Arrays.stream(region.x).mapToLong(Math::round).toArray()),java.util.Arrays.toString(java.util.Arrays.stream(region.z).mapToLong(Math::round).toArray()));
         d.initialized=true;d.setDirty();
     }
-    /** Combat node slots: 12 in the four zones, 9 in the single zone (ids 0..8). */
+    /** Combat node slots: 12 in the four zones, 14 in the single zone (skip depot 12). */
     static int combatSlots(CampaignSavedData d){return d.layout==CampaignSingleZone.LAYOUT_SINGLE?CampaignSingleZone.COMBAT:12;}
     static int maxPerZone(CampaignSavedData d){return d.layout==CampaignSingleZone.LAYOUT_SINGLE?CampaignSingleZone.COMBAT:MAX_PER_ZONE;}
-    /** ZONE-1: the type the single zone still lacks (fixed order; destroyed nodes keep their slot; no coast -> PAC for the coastal battery). */
+    /** ZONE-1: the type the single zone still lacks (fixed order; destroyed nodes keep their slot; inland fallback keeps the fixed single-zone mix). */
     static String singleNeeded(CampaignSavedData d,int self){
         int pac=0,radar=0,strike=0,coastal=0;
         for(CampaignNode n:d.nodes.values()){if(n.id==self||n.depot()||n.temporary)continue;switch(n.type){case "PAC"->pac++;case "RADAR"->radar++;case "STRIKE"->strike++;case "COASTAL"->coastal++;default->{}}}
@@ -161,8 +161,8 @@ public final class CampaignRuntime {
         Random r=new Random(mix(l.getSeed()^id*0x9E3779B97F4A7C15L^d.clock*0xC2B2AE3D27D4EB4FL));
         // 每个控制区节点数不固定（用户 10-19）：随机控制区（单区上限 MAX_PER_ZONE）、随机选址；类型先补齐每区一个 PAC、一个岸舰，其余随机。
         int f=pickZone(d,r,-1);if(f<0)return;String need=d.layout==CampaignSingleZone.LAYOUT_SINGLE?singleNeeded(d,-1):needed(d,f,-1);if(need==null&&d.layout==CampaignSingleZone.LAYOUT_SINGLE)return;String type=need!=null?need:d.config.nodeType(r);Vec3 site=pickSite(l,d,f,r,-1,type.equals("COASTAL"));
-        // A failed coastal pick falls back to PAC only when the zone really has no coast; otherwise try again next round (players nearby, spacing).
-        if(site==null&&type.equals("COASTAL")){if(hasCoast(l,d,f)){SITE_MISSES[f]++;return;}type="PAC";site=pickSite(l,d,f,r,-1,false);}
+        // Use an inland fallback only if there really is no coast; otherwise try again next round (players nearby, spacing).
+        if(site==null&&type.equals("COASTAL")){if(hasCoast(l,d,f)){SITE_MISSES[f]++;return;}if(d.layout!=CampaignSingleZone.LAYOUT_SINGLE)type="PAC";site=pickSite(l,d,f,r,-1,false);}
         if(site==null){SITE_MISSES[f]++;return;}SITE_MISSES[f]=0;
         if(type.equals("PAC") && d.layout==CampaignSingleZone.LAYOUT_SINGLE){
             double best=spacing(d,site);
@@ -490,7 +490,7 @@ public final class CampaignRuntime {
         Random r=new Random(mix(l.getSeed()^d.clock^((long)n.id<<40)));
         int f=pickZone(d,r,n.id);String need=f<0?null:d.layout==CampaignSingleZone.LAYOUT_SINGLE?singleNeeded(d,n.id):needed(d,f,n.id),type=need!=null?need:d.layout==CampaignSingleZone.LAYOUT_SINGLE?n.type:d.config.nodeType(r); // ZONE-1: a rebuilt node takes the slot it left (fixed mix), never a random type
         Vec3 site=f<0?null:pickSite(l,d,f,r,n.id,type.equals("COASTAL"));
-        if(site==null&&f>=0&&type.equals("COASTAL")&&!hasCoast(l,d,f)){type="PAC";site=pickSite(l,d,f,r,n.id,false);}
+        if(site==null&&f>=0&&type.equals("COASTAL")&&!hasCoast(l,d,f)){if(d.layout!=CampaignSingleZone.LAYOUT_SINGLE)type="PAC";site=pickSite(l,d,f,r,n.id,false);}
         if(site==null){if(f>=0)SITE_MISSES[f]++;n.recoverAt=d.clock+1200;n.diagnostic="rebuild_no_site";d.setDirty();return;}if(f>=0)SITE_MISSES[f]=0;
         reset(l,d,n,f,site,type);
     }

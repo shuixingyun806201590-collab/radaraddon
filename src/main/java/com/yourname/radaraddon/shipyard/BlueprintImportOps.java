@@ -108,6 +108,17 @@ public final class BlueprintImportOps {
 
     /** HUD 对准船体审查：快照 + 同一套上传扫描；自己的船通过则生成港口报价。 */
     public static void reviewLive(ServerPlayer player, long shipId) {
+        reviewLive(player,shipId,false);
+    }
+
+    static void captureForFactory(ServerPlayer player,long shipId){
+        if(!ShipYardPlayerAccess.mayUse(player) || !YardFactory.owns(player,shipId)){
+            player.sendSystemMessage(Component.literal("§c请先在本世界绑定自己的载具"));return;
+        }
+        reviewLive(player,shipId,true);
+    }
+
+    private static void reviewLive(ServerPlayer player,long shipId,boolean factory) {
         if (player == null) return;
         if (ArenaOps.blocksShipYard(player)) {
             fail(player, "live", "对战中禁用");
@@ -174,6 +185,10 @@ public final class BlueprintImportOps {
             return;
         }
         AircraftBlueprint clean = BlueprintImportScan.sanitize(bp);
+        if(factory){
+            ShipYardSavedData.get(player.server).factory.register(player,shipId,clean);
+            return;
+        }
         QuoteSess qs = new QuoteSess();
         qs.id = UUID.randomUUID();
         qs.bp = clean;

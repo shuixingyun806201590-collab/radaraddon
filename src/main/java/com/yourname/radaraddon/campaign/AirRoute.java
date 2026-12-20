@@ -180,8 +180,10 @@ final class AirRoute {
         if(u.fuel<=60||u.hp<u.kind.hp*.25||d.clock-m.airborneAt>=20*AirRules.MINUTE){
             recall(l,d,u,"fuel-damage-or-duration");return;
         }
-        if(m.town<0)return;
-        if(!CampaignCitySiege.running(l,d,m.town)&&!CampaignCitySiege.besieged(m.town)){recall(l,d,u);return;}
+        if(m.town<0){
+            if(m.role!=AirMission.BOMBS)return;
+            if(CampaignRuntime.near(l,m.area)>650){recall(l,d,u);return;}
+        }else if(!CampaignCitySiege.running(l,d,m.town)&&!CampaignCitySiege.besieged(m.town)){recall(l,d,u);return;}
         if(m.role==AirMission.ESCORT){
             for(var plane:d.units.values())if(plane.alive()&&plane.air!=null&&plane.air.town==m.town&&plane.air.role==AirMission.BOMBS
                     &&plane.task.equals("RAID")){m.area=plane.pos;return;}

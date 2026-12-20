@@ -18,6 +18,13 @@ def unpack(n, ref):
     return dict(name=n["name"], p=ref["p"], face=face, q=(ref if face else n)["q"],
                 children=[unpack(a,b) for a,b in zip(n["children"],ref["children"],strict=True) if a["name"]!="weapon"])
 data = unpack(mesh("dress_moss"),mesh("soldier_rifle_rigs_hold"))
+def snapshot(n):
+    tr=n["launch"]
+    def sample(key):
+        return min(tr[key],key=lambda r: abs(r[0]-1.65))[1:] if tr[key] else [0,0,0]
+    return {n["name"]:[n["p"],sample("p"),[a+b for a,b in zip(n["r"],sample("r"))]],
+            **{k:v for m in n["children"] for k,v in snapshot(m).items()}}
+aim = snapshot(mesh("soldier_rifle_rigs_aim"))
 def weapon(n):
     if n["name"]=="weapon":
         return n
@@ -39,8 +46,16 @@ for suffix in ["gun","box","stand"]:
     parts.append(model["elements"])
 assert list(map(len,parts))==[21,14,2]
 kit = [texture("zhong_ji_qiang_zhi_jia_","block"),parts]
-refs = [reference(k) for k in ("rifle","lmg","sniper","rpg")]
-html = template.replace("BREAD_JSON",json.dumps(kit)).replace("REFS_JSON",json.dumps(refs)).replace("/*THREE*/",vendor.read_text(encoding="utf8")).replace(
+def collect(n):
+    return n["q"]+[q for m in n["children"] for q in collect(m)]
+def field(k):
+    return [texture("field_"+k),collect(mesh("field_"+k))]
+refs = [field(k) for k in ("s12","1897","fal")]
+refs[0][1].extend(field("s12_mag")[1])
+refs[1][1].extend(field("1897_slide")[1])
+refs[2][1].extend(field("fal_mag")[1])
+tow = [field("tow_"+k) for k in ("mount","leg","foot","tube")]
+html = template.replace("AIM_JSON",json.dumps(aim)).replace("TOW_JSON",json.dumps(tow)).replace("BREAD_JSON",json.dumps(kit)).replace("REFS_JSON",json.dumps(refs)).replace("/*THREE*/",vendor.read_text(encoding="utf8")).replace(
     "ARMATURE_JSON",json.dumps(data,separators=(",",":"))).replace(
     "SKIN_JSON",json.dumps([texture("dress_moss_blue"),texture("soldier_rifle_rigs_hold")])).replace(
     "POSES_JSON",Path(sys.argv[1]).read_text())

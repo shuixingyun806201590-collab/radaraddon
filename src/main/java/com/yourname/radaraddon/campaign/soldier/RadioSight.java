@@ -42,6 +42,12 @@ public final class RadioSight {
         for(var unit:FrontPlatoon.field())if(unit.level()==l && unit.isAlive()){
             if(unit instanceof FriendlySoldier)observers.add(unit);else enemies.add(unit);
         }
+        com.yourname.radaraddon.campaign.RegionOrders.witnessed(viewer,(squad,p)->{
+            var row=new CompoundTag();
+            row.putLong("seen",now);row.putInt("x",(int)Math.floor(p.x));row.putInt("z",(int)Math.floor(p.z));
+            last.put(squad,row);
+            if(last.size()>64)last.remove(last.keySet().iterator().next());
+        });
         int rays=0;
         for(int n=0;n<Math.min(96,enemies.size()) && rays<18;n++){
             var target=enemies.get(Math.floorMod(cursor++,enemies.size()));
