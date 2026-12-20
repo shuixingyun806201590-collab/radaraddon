@@ -1,0 +1,9 @@
+modLoader="lowcodefml"
+loaderVersion="[47,)"
+license="MIT"
+[[mods]]
+modId="haihou_frame_resize"
+version="1.0"
+displayName="Haihou Frame Resize"
+displayTest="IGNORE_ALL_VERSION"
+description="Client-side resize compatibility for the Haihou SR profile."
