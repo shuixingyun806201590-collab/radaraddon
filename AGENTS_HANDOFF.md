@@ -1,5 +1,5 @@
 # 交接
-- 海猴 city54 [远景与实测](docs/ai/tasks/2026-12-21-frame76.md) feature-frame76-20261221@5ba0850c64ee 含 4b332b57e88b。已装 DA778D63，86/86，按用户要求本机默认开启 DLSS＋X2，独立缩放补丁 03d840670324 已装，缩放 63 次通过。DH 遮挡、海面和 FPS 附件 a729e7d8db0c 已装 35/35，末轮按用户要求停止，待玩家复测。未推未通知。
+- 海猴 city54 [补帧与云边](docs/ai/tasks/2026-12-21-frame76.md) feature-frame76-20261221@7731bf1e8467。已装 7A92923E，已登记 87/87，本机未推。保留 DLSS、X2、输出计数与缩放补丁，关闭额外光影。HaihouFrame 数据接口 30/30。云边已做独立 GPU 对照，待玩家复测。
 - 海猴 city54 [全场景与网格](docs/ai/tasks/2026-12-21-frame75.md) fix-optics75-20261221@4b332b57e88b，含 014cc9b21f92，海猴已装 4895F88B，85/85。未推未通知，外部 SR 未装，暗带及补帧待实测。
 - 海猴 city54 [大气与海浪](docs/ai/tasks/2026-12-20-optics74.md) feature-optics74-20261220@014cc9b21f92，含 b119671dec04，已登记实装 432FF9B8，84/84，未推，实机待验。
 - guard-50 [战区与拍摄](docs/ai/tasks/2026-12-20-zone72.md) fix-zone72-20261220@b119671dec04，含光影 142039d9246f 和步兵 0c15a14eb2ea，海猴实装 AF97F9B0，83/83，未推，实机待验。
