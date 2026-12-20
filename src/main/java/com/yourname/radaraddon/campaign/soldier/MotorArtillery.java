@@ -54,6 +54,7 @@ public final class MotorArtillery {
         MotorArtilleryMission mission = new MotorArtilleryMission(soldier.getUUID(), soldier.town(), soldier.squad(),
                 level.dimension(), origin, aim, RadioServerConfig.miluAllowGrief(), now);
         if (!data.reserve(mission)) return false;
+        soldier.cue(SoldierField.RADIO);
         MiluStrikeOps.playOneVolley(level, mission.job);
         com.yourname.radaraddon.campaign.CampaignCitySiege.supportNotice(level,mission.town);
         RadarAddonMod.LOGGER.info("[MotorArtillery] town {} squad {} called one small HE volley ({} rounds, {}m) at {}",

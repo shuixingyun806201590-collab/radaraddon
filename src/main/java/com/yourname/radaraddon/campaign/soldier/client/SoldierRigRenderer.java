@@ -342,6 +342,12 @@ public final class SoldierRigRenderer {
                 climb,rope,partial);
         if(!dead)s.action.apply(r,want,age,motionDt,s.getHealth()/Math.max(1f,s.getMaxHealth()),
                 grenade || s.isPassenger());
+        if(!dead){
+            SoldierTerrain.sample(s,r,age,motionDt,level);
+            s.fieldPose.apply(r,want,s.getUUID().hashCode(),age,motionDt,moving,
+                    grenade || s.isPassenger(),s.action.busy(age) || want==SoldierPose.SIGNAL,
+                    s.getHealth()/Math.max(1f,s.getMaxHealth()));
+        }
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(180f - yaw));
         if (dead) {
@@ -352,8 +358,11 @@ public final class SoldierRigRenderer {
             float drop = SoldierFlourish.fall(r.flat);
             // Rotate about the hips, moving their actual support point through
             // the knee, hand and chest contacts rather than orbiting the feet.
-            pose.translate(0,SoldierFlourish.hipHeight(r.flat),SoldierFlourish.hipTravel(r.flat));
+            boolean rolling=!dead && want==SoldierPose.PRONE;
+            float lift=rolling?s.fieldPose.rollLift(age):0;
+            pose.translate(0,SoldierFlourish.hipHeight(r.flat)+lift,SoldierFlourish.hipTravel(r.flat));
             pose.mulPose(Axis.XP.rotationDegrees(-90f * drop));
+            if(rolling)pose.mulPose(Axis.YP.rotationDegrees(s.fieldPose.rollDegrees(age)));
             pose.translate(0,-.75f,0);
         }
         boolean dressed = SoldierWardrobe.draw(s, base, r, level, pose, buffers, light, overlay);

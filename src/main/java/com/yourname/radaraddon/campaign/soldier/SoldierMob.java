@@ -236,6 +236,18 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     }
 
     public final SoldierAction action=new SoldierAction();
+    public final SoldierField fieldPose=new SoldierField();
+
+    void noticeLoss(SoldierMob fallen){
+        if(distanceToSqr(fallen)>144)return;
+        double a=Math.toRadians(yBodyRot);
+        double side=(fallen.getX()-getX())*Math.cos(a)+(fallen.getZ()-getZ())*Math.sin(a);
+        cue(side>=0?SoldierField.LOSS:SoldierField.LOSS_RIGHT);
+    }
+
+    void cue(byte cue){
+        if(!level().isClientSide && isAlive() && !isPassenger())level().broadcastEntityEvent(this,cue);
+    }
     private long lastOrder=-1000;
 
     /** One event for the actual commander (fixed rosters assign slot zero).
@@ -247,10 +259,16 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
         if(!manual && now-lastOrder<26 && event!=SoldierAction.RETURN)return;
         lastOrder=now;
         level().broadcastEntityEvent(this,event);
+        // Replies belong only to nearby members of the same formation.
+        for(var mate:group().mates(this)){
+            if(mate!=this && mate.squad()==squad() && mate instanceof SoldierMob other
+                    && other.level()==level() && other.distanceToSqr(this)<=24*24)
+                other.cue(SoldierField.ACK);
+        }
     }
 
     private void relayOrder(int line) {
-        byte event=SoldierAction.orderFor(line);
+        byte event=line==SoldierShout.CONTACT?SoldierAction.POINT:SoldierAction.orderFor(line);
         if(event==0 || level().isClientSide || squad()<0)return;
         if(member()==0){ command(event,false);return; }
         for(SoldierBody other:group().mates(this)){
@@ -262,7 +280,8 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     }
 
     @Override public void handleEntityEvent(byte event) {
-        if(!level().isClientSide || !action.receive(event,tickCount))super.handleEntityEvent(event);
+        if(!level().isClientSide || (!action.receive(event,tickCount) && !fieldPose.receive(event,tickCount)))
+            super.handleEntityEvent(event);
     }
 
     /** Vanilla already sends the accepted damage and its source to trackers.
@@ -421,7 +440,10 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
             boolean fall=amount>=6 && (source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)
                 || source.is(net.minecraft.tags.DamageTypeTags.IS_FALL));
             long now=level().getGameTime();
-            if(fall && motion.stagger(this,now))motion.incident(this,now,35);
+            boolean wounded=getHealth()<=getMaxHealth()*.32f && amount>=3
+                    && (source.getEntity() instanceof SoldierBody || SoldierDamage.isShot(source)
+                    || source.is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE));
+            if((fall || wounded) && motion.stagger(this,now))motion.incident(this,now,35);
             else motion.incident(this,now,amount>=4?25:12);
         }
         // SOLDIER-4A: "hit directly" = by someone (a shot, a blade), not a blast, a fall, fire or a cactus

@@ -183,6 +183,29 @@ public final class SoldierBrainGoal extends Goal {
     private void pathResult(boolean ok,long now){
         if(s instanceof SoldierMob m)m.motion.result(ok,now);
     }
+    private long nextCross, nextCover, nextBound;
+    /** Only redirect an existing suppressive round. Trace the lift and the
+     * raised line, never spawn the round past cover or behind a ceiling. */
+    private Vec3 blindMuzzle(ServerLevel level,Vec3 at,long now){
+        if(!brain.suppress || !sense.seenFresh || sense.moving || !s.onGround() || deploy
+                || poseNow!=SoldierPose.AIM || ship!=0 || !(s instanceof SoldierMob soldier)
+                || SoldierKind.launcher(brain.kind) || now-seenAt>80)return null;
+        Vec3 d=at.subtract(s.position()).multiply(1,0,1).normalize();
+        Vec3 ahead=s.position().add(d.scale(.95));
+        if(!SoldierGrenadeWorld.loaded(level,s.position(),ahead,1))return null;
+        BlockPos block=BlockPos.containing(ahead);
+        if(level.getBlockState(block).getCollisionShape(level,block).isEmpty())return null;
+        boolean high=!level.getBlockState(block.above()).getCollisionShape(level,block.above()).isEmpty();
+        Vec3 up=s.position().add(0,high?2.18:1.51,0);
+        if(!SoldierGrenadeWorld.loaded(level,up,at,.3) || !SoldierPathBudget.ray(now,2))return null;
+        // A short vertical ray cannot use the normal target's endpoint tolerance.
+        WorldShipRayHit lift=WorldShipRayClip.clip(level,s.getEyePosition(),up,0);
+        if(lift==null || !lift.miss() || !clear(level,up,at,0)
+                || body.group().friendInLine(body,up,at))return null;
+        soldier.cue(high?SoldierField.BLIND_HIGH:SoldierField.BLIND);
+        return up;
+    }
+
     private void run() {
         if (!(s.level() instanceof ServerLevel l) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(l)) return;
         if (brain == null) {
@@ -391,6 +414,17 @@ public final class SoldierBrainGoal extends Goal {
         sense.seenFresh = lastSeen != null && seenOwn && now - seenAt <= 100;
         // (riflemen only: the MG's old suppression keeps its old rule - no difficulty change outside the user's list)
         if (aim == null && lastSeen != null && brain.kind == SoldierKind.RIFLE) sense.friendlyInLine = body.group().friendInLine(body, s.getEyePosition(), lastSeen);
+        if(s instanceof SoldierMob actor && !sense.throwing){
+            if(sense.friendlyInLine && now>=nextCross){
+                actor.cue(SoldierField.CROSS);nextCross=now+14;
+            }
+            if(sense.inCover && now>=nextCover){
+                actor.cue(SoldierField.COVER);nextCover=now+16;
+            }
+            if(sense.overwatch && !sense.moving && now>=nextBound){
+                actor.cue(SoldierField.BOUND);nextBound=now+18;
+            }
+        }
         lowStance(l, now);
         int before = brain.state;
         brain.step(sense, rng);
@@ -493,7 +527,9 @@ public final class SoldierBrainGoal extends Goal {
                 } else {
                     // SOLDIER-ANIM-P: "walking" keeps its meaning with the slide (a path, a slide, or moving at all)
                     boolean walking = sense.moving || brain.tempo && slideActive();   // review M1 / M6: a slide that moved the soldier
-                    SoldierFire.shoot(l, body, at, walking, brain.onTarget, rng);
+                    Vec3 raised=blindMuzzle(l,at,now);
+                    if(raised==null)SoldierFire.shoot(l, body, at, walking, brain.onTarget, rng);
+                    else SoldierFire.shoot(l,body,at,true,brain.onTarget,rng,raised);
                     if (brain.state == SoldierBrain.PEEK) trace("shot");
                 }
             }

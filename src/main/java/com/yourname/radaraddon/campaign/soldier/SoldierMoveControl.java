@@ -13,6 +13,34 @@ import net.minecraft.world.phys.Vec3;
 public final class SoldierMoveControl extends MoveControl {
     private double slideX, slideZ, slideSpeed, lastStep;
     private boolean sliding, stopNext;
+    private int checkVault;
+
+    /** Assist a normal path jump over a one-block lip. No change to gravity or position. */
+    private void vault(){
+        if(operation!=Operation.MOVE_TO || !(mob instanceof SoldierMob s)
+                || s.tickCount<checkVault || !s.onGround() || s.isPassenger()
+                || (!s.horizontalCollision && wantedY-s.getY()<.6)
+                || s.isInWater() || s.isInLava() || s.grenadeThrowActive())return;
+        int pose=s.pose();
+        if(pose!=SoldierPose.WALK && pose!=SoldierPose.RUSH && pose!=SoldierPose.HOLD)return;
+        checkVault=s.tickCount+3;
+        Vec3 dir=new Vec3(wantedX-s.getX(),0,wantedZ-s.getZ()).normalize();
+        if(dir.lengthSqr()<.9)return;
+        var level=s.level();
+        var land=s.position().add(dir.scale(1.72));
+        if(!SoldierGrenadeWorld.loaded(level,s.position(),land,1))return;
+        var box=s.getBoundingBox();
+        var lip=box.move(dir.scale(.73));
+        var exit=box.move(dir.scale(1.72));
+        var clearance=box.move(0,1.02,0).expandTowards(dir.scale(1.72));
+        if(!level.getWorldBorder().isWithinBounds(exit)
+                || level.noCollision(s,lip.move(0,.76,0)) || !level.noCollision(s,clearance)
+                || !level.noCollision(s,exit) || level.containsAnyLiquid(clearance)
+                || level.containsAnyLiquid(exit) || level.noCollision(s,exit.move(0,-.14,0)))return;
+        checkVault=s.tickCount+18;
+        s.getJumpControl().jump();
+        s.cue(SoldierField.VAULT);
+    }
 
     public SoldierMoveControl(Mob mob) {
         super(mob);
@@ -58,7 +86,7 @@ public final class SoldierMoveControl extends MoveControl {
             if (SoldierMob.DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] slide {} stop dist {}", mob.getId(),
                     Math.round(Math.hypot(mob.getX() - slideX, mob.getZ() - slideZ) * 1000) / 1000.0);
         }
-        if (!sliding) { lastStep = 0; super.tick(); return; }
+        if (!sliding) { lastStep = 0; vault(); super.tick(); return; }
         double[] st = SoldierSlide.step(mob.getX(), mob.getZ(), slideX, slideZ, slideSpeed);
         operation = Operation.WAIT;
         mob.setZza(0);
