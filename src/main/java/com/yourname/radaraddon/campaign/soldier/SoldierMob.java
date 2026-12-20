@@ -235,10 +235,58 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
         return low ? .56f : super.getStandingEyeHeight(pose, size);
     }
 
+    public final SoldierAction action=new SoldierAction();
+    private long lastOrder=-1000;
+
+    /** One event for the actual commander (fixed rosters assign slot zero).
+     * Only called for an accepted command or a squad-rate-limited call-out. */
+    void command(byte event,boolean manual) {
+        if(event==0 || member()!=0 || squad()<0 || level().isClientSide || !isAlive()
+                || isPassenger() || grenadeThrowActive() || SoldierPose.flat(pose()))return;
+        long now=level().getGameTime();
+        if(!manual && now-lastOrder<26 && event!=SoldierAction.RETURN)return;
+        lastOrder=now;
+        level().broadcastEntityEvent(this,event);
+    }
+
+    private void relayOrder(int line) {
+        byte event=SoldierAction.orderFor(line);
+        if(event==0 || level().isClientSide || squad()<0)return;
+        if(member()==0){ command(event,false);return; }
+        for(SoldierBody other:group().mates(this)){
+            if(other.squad()==squad() && other.member()==0 && other instanceof SoldierMob lead && lead.isAlive()){
+                lead.command(event,false);
+                break;
+            }
+        }
+    }
+
+    @Override public void handleEntityEvent(byte event) {
+        if(!level().isClientSide || !action.receive(event,tickCount))super.handleEntityEvent(event);
+    }
+
+    /** Vanilla already sends the accepted damage and its source to trackers.
+     * Soldier hitscan and converted musket bursts use mobAttack against NPCs. */
+    @Override public void handleDamageEvent(DamageSource source) {
+        super.handleDamageEvent(source);
+        if(!level().isClientSide || source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)
+                || source.is(net.minecraft.tags.DamageTypeTags.IS_FALL))return;
+        var attacker=source.getEntity();
+        boolean shot=attacker instanceof SoldierBody || SoldierDamage.isShot(source)
+                || source.is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE)
+                || source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.Projectile;
+        var from=attacker!=null?attacker.position():source.getSourcePosition();
+        // A distant attacker may be outside client tracking. Keep a centred
+        // reaction for mob hits, but do not turn fire or hunger into gunshots.
+        if(!shot && from==null && !source.is(net.minecraft.world.damagesource.DamageTypes.MOB_ATTACK))return;
+        action.impact(tickCount,from==null?0:from.x-getX(),from==null?0:from.z-getZ(),yBodyRot,shot);
+    }
+
     /** SOLDIER-4A: says a line (server; the squad's rate is checked by the caller). Debug log behind -Dradaraddon.soldier.debug=true. */
     @Override
     public void shout(int line, long now) {
         entityData.set(DATA_SHOUT, SoldierShout.encode(line, now));
+        relayOrder(line);
         if (DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] shout {} by {} side {} squad {}", SoldierShout.KEYS[SoldierShout.clamp(line)], getId(), side(), squad());
         net.minecraft.sounds.SoundEvent sound = line == SoldierShout.CONTACT || line == SoldierShout.SUPPRESS || line == SoldierShout.FLANK
                 ? net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_GENERIC

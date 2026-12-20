@@ -3,13 +3,13 @@ package com.yourname.radaraddon.campaign.soldier;
 /** Last pose layer. Does not feed offsets back into the rig snapshot, path, hit box or animation clock. */
 public final class SoldierFlourish {
     private SoldierFlourish() {}
-    private static float wave(double phase) { return (float)Math.sin(phase); }
+    static float wave(double phase) { return (float)Math.sin(phase); }
     private static float unit(float n) { return Math.min(1,Math.max(0,n)); }
     public static float smooth(float n) { n=unit(n);return n*n*(3-2*n); }
     private static float fade(float old,boolean wanted,float step) {
         return wanted ? Math.min(1,old+step) : Math.max(0,old-step);
     }
-    private static void add(SoldierRigState r,int node,float x,float y,float z) {
+    static void add(SoldierRigState r,int node,float x,float y,float z) {
         if(node<0)return;
         int i=node*9+3;
         r.frame[i]+=x;r.frame[i+1]+=y;r.frame[i+2]+=z;
@@ -21,7 +21,7 @@ public final class SoldierFlourish {
         float diff=degrees-r.rests[node*3+axis]-r.frame[i];
         r.frame[i]+=weight*(diff-360*Math.round(diff/360));
     }
-    private static void arm(SoldierRigState r,int node,float x,float y,float z,float weight) {
+    static void arm(SoldierRigState r,int node,float x,float y,float z,float weight) {
         angle(r,node,0,x,weight);angle(r,node,1,y,weight);angle(r,node,2,z,weight);
     }
     private static float envelope(float t,float a,float b){
@@ -85,7 +85,7 @@ public final class SoldierFlourish {
         for(int i=4;i<=5;i++) add(r,b[i],-22*bend,0,0);
     }
 
-    private static void shift(SoldierRigState r,int bone,float x,float y,float z) {
+    static void shift(SoldierRigState r,int bone,float x,float y,float z) {
         if(bone<0)return;
         int j=bone*9;
         r.frame[j]+=x;r.frame[j+1]+=y;r.frame[j+2]+=z;
@@ -174,14 +174,14 @@ public final class SoldierFlourish {
         float mount=aim*upright;
         boolean tube=SoldierKind.launcher(r.kind);
         boolean heavy=r.kind==SoldierKind.LMG;
-        float up=(tube?.04f:heavy?.20f:.17f)*mount;
+        float up=(tube?.04f:heavy?.124f:.085f)*mount;
         shift(r,b[7],.072f*mount,-.075f*mount,-.035f*mount);
         shift(r,b[6],.024f*mount,up,-.012f*mount);
         add(r,b[6],lean*aim*(tube?.52f:1),0,0);
-        if(!tube && !heavy)add(r,r.leftForearm,24*mount,0,-11*mount);
+        if(!tube && !heavy)add(r,r.leftForearm,18*mount,0,-8*mount);
         for(int i=4;i<=5;i++){
-            shift(r,b[i],.014f*mount,up*(i==5&&!heavy?.97f:.59f),-.01f*mount);
-            add(r,b[i],(tube?2:9)*mount,0,0);
+            shift(r,b[i],.014f*mount,up*(i==5?.53f:.64f),-.01f*mount);
+            add(r,b[i],(tube?2:i==5?6:9)*mount,0,0);
         }
     }
 

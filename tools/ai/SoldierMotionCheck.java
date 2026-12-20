@@ -112,7 +112,8 @@ public final class SoldierMotionCheck {
             SoldierFlourish.apply(r,0,1,pose,false,time,0,-1,-1,0,0);
             assert Arrays.equals(snapshot,r.frame):"second pass at "+time;
             if(i==5*samples) {
-                assert r.frame[57]<-12 && r.frame[147]>12 && r.frame[145]>.15f:"shoulder";
+                assert r.frame[57]<-12 && r.frame[147]>12 && r.frame[145]>.07f && r.frame[145]<.10f
+                        && r.frame[127]>.03f && r.frame[127]<.06f:"lowered stock and support shoulder";
                 assert r.frame[39]-r.frame[21]>30:"stagger";
             }
             if(i==13*samples) assert r.frame[39]>65 && r.frame[30]<-80 && r.frame[10]<-.19f:"kneel";
@@ -137,15 +138,70 @@ public final class SoldierMotionCheck {
             assert Math.abs(r.frame[21]-hip)<22 && Math.abs(r.frame[30]-shin)<27:"swing spike";
         }
     }
+    static void reactions(int samples) {
+        SoldierRigState r=rig();
+        SoldierAction a=new SoldierAction();
+        assert !a.receive((byte)2,0);
+        assert SoldierAction.orderFor(SoldierShout.CONTACT)==SoldierAction.STOP;
+        assert SoldierAction.orderFor(SoldierShout.COVERING)==0;
+        assert SoldierAction.orderFor(SoldierShout.FLANK)==SoldierAction.FLANK;
+        assert SoldierAction.orderFor(SoldierShout.MOVING)==SoldierAction.ADVANCE;
+        assert SoldierAction.orderFor(SoldierShout.FALL_BACK)==SoldierAction.RETURN;
+        float dt=1f/samples;
+        for(byte event=SoldierAction.STOP;event<=SoldierAction.RETURN;event++){
+            assert a.receive(event,0);
+            for(int i=0;i<=27*samples;i++){
+                base(r);
+                a.apply(r,SoldierPose.HOLD,i*dt,dt,1,false);
+                if(i==13*samples){
+                    if(event==SoldierAction.STOP)assert r.frame[129]>120;
+                    if(event==SoldierAction.ADVANCE)assert r.frame[130]>-25 && r.frame[138]<15;
+                    if(event==SoldierAction.FLANK)assert r.frame[130]<-85;
+                    if(event==SoldierAction.RETURN)assert r.frame[138]>30;
+                }
+                float[] frame=r.frame.clone();
+                base(r);
+                a.apply(r,SoldierPose.HOLD,i*dt,0,1,false);
+                assert Arrays.equals(frame,r.frame);
+            }
+            assert r.frame[129]==0 && r.frame[138]==0:"gesture ended";
+        }
+        for(int side:new int[]{-1,1}){
+            a.impact(100,-side,0,0,true);
+            for(int i=0;i<=20*samples;i++){
+                base(r);
+                a.apply(r,SoldierPose.AIM,100+i*dt,dt,1,false);
+                if(i==2*samples)assert side*r.frame[59]<-14 && side*r.frame[9]>0:"impact side";
+                if(i==6*samples)assert r.frame[57]<-15 && r.frame[10]<-.1f:"fold";
+            }
+            assert r.frame[57]==0 && r.frame[129]==0:"recovered";
+        }
+        base(r);
+        a.apply(r,SoldierPose.HOLD,150,-1,.2f,false);
+        assert r.frame[57]<-10 && r.frame[140]<-55:"guard";
+        base(r);r.shoulder=1;
+        a.apply(r,SoldierPose.AIM,151,dt,.2f,false);
+        assert r.frame[140]==0:"support hand back";
+        for(int pose:new int[]{SoldierPose.THROW,SoldierPose.DOWNED,SoldierPose.DRAG,SoldierPose.RELOAD,SoldierPose.HOLD}){
+            base(r);float[] initial=r.frame.clone();
+            a.receive(SoldierAction.STOP,154);a.impact(160,0,1,0,true);
+            a.apply(r,pose,162,dt,.15f,pose==SoldierPose.HOLD);
+            assert Arrays.equals(initial,r.frame):"protected pose";
+        }
+        for(int i=0;i<=40*samples;i++){
+            base(r);a.apply(r,SoldierPose.HOLD,170+i*dt,dt,1,false);
+        }
+        assert r.frame[57]==0:"healed";
+    }
     public static void main(String[] args) {
         if(!SoldierMotionCheck.class.desiredAssertionStatus()) throw new IllegalStateException("use -ea");
-        for(int n:new int[]{1,2,3,6,12})combat(n);
+        for(int n:new int[]{1,2,3,6,12}){combat(n);reactions(n);}
         float[] ref=simulate(1), crawl=advance(1);
         for(int n:new int[]{2,3,6,12}) {
             float[] a=simulate(n), b=advance(n);
             for(int i=0;i<a.length;i++) assert Math.abs(a[i]-ref[i])<.002:"rope rate "+n+" "+i+" "+a[i]+" "+ref[i];
             for(int i=0;i<b.length;i++) assert Math.abs(b[i]-crawl[i])<.002:"crawl rate";
         }
-        System.out.println("PASS 20/40/60/120/240 fps, repeated passes, brake, rope wrap, landing, crawl, gaps, shoulder, stride, kneel, brace");
+        System.out.println("PASS 20/40/60/120/240 fps, repeated passes, brake, rope wrap, landing, crawl, gaps, shoulder, stride, kneel, brace, orders, hits, injury, healing");
     }
 }

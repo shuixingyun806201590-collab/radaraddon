@@ -340,6 +340,8 @@ public final class SoldierRigRenderer {
         if(!dead) SoldierFlourish.apply(r,s.outfit(),
                 s.getUUID().hashCode(),want,moving,age,motionDt,grenade?s.grenadeThrowAge(partial):-1,
                 climb,rope,partial);
+        if(!dead)s.action.apply(r,want,age,motionDt,s.getHealth()/Math.max(1f,s.getMaxHealth()),
+                grenade || s.isPassenger());
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(180f - yaw));
         if (dead) {

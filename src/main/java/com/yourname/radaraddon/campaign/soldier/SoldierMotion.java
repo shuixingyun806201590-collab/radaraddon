@@ -78,6 +78,7 @@ public final class SoldierMotion {
                 q.relay.remove(s.member());
                 q.claims.release(s.member());q.leanClaims.release(s.member());
             }
+            s.command(SoldierAction.ADVANCE,false);
             note("接令",now,4);
         }
         renewed=now;

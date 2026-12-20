@@ -496,6 +496,7 @@ public final class FriendGroup implements SoldierGroup {
                 s.hold = BlockPos.containing(at);
                 s.holdYaw = p.getYRot();
                 s.attack = null;
+                s.command(SoldierAction.RETURN,true);
                 n++;
                 continue;
             }
@@ -507,6 +508,8 @@ public final class FriendGroup implements SoldierGroup {
                 case "dismiss" -> s.discard();
                 default -> { continue; }
             }
+            if(what.equals("hold"))s.command(SoldierAction.STOP,true);
+            if(what.equals("follow"))s.command(SoldierAction.ADVANCE,true);
             n++;
         }
         return n;
@@ -528,7 +531,7 @@ public final class FriendGroup implements SoldierGroup {
         int n = 0;
         float yaw = (float) (Math.toDegrees(Math.atan2(at.z - p.getZ(), at.x - p.getX())) - 90);   // SOLDIER-4B3: owner -> point
         SquadCamp.command(p,"attack",at);
-        for (FriendlySoldier s : of(l, p.getUUID())) { if (s.squadData != null) s.squadData.cancelRetreat(); s.resetOrder(false); s.attack = at; s.holdYaw = yaw; n++; }
+        for (FriendlySoldier s : of(l, p.getUUID())) { if (s.squadData != null) s.squadData.cancelRetreat(); s.resetOrder(false); s.attack = at; s.holdYaw = yaw; s.command(SoldierAction.ADVANCE,true); n++; }
         return new FriendReply("radaraddon.soldier.squad.attack", n, c[0], c[1], c[2]);
     }
 
