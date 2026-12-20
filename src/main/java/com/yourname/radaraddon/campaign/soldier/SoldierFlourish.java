@@ -166,13 +166,14 @@ public final class SoldierFlourish {
         add(r,b[7],lean-6*aim*upright+2*breath*idle,23*observe+3*sway,-roll*.68f-6*aim*upright);
         float mount=aim*upright;
         boolean tube=SoldierKind.launcher(r.kind);
-        float up=(tube?.04f:.17f)*mount;
+        boolean heavy=r.kind==SoldierKind.LMG;
+        float up=(tube?.04f:heavy?.20f:.17f)*mount;
         shift(r,b[7],.072f*mount,-.075f*mount,-.035f*mount);
         shift(r,b[6],.024f*mount,up,-.012f*mount);
-        add(r,b[6],lean*aim,0,0);
-        if(!tube)add(r,r.leftForearm,24*mount,0,-11*mount);
+        add(r,b[6],lean*aim*(tube?.52f:1),0,0);
+        if(!tube && !heavy)add(r,r.leftForearm,24*mount,0,-11*mount);
         for(int i=4;i<=5;i++){
-            shift(r,b[i],.014f*mount,up*(i==5?.97f:.59f),-.01f*mount);
+            shift(r,b[i],.014f*mount,up*(i==5&&!heavy?.97f:.59f),-.01f*mount);
             add(r,b[i],(tube?2:9)*mount,0,0);
         }
     }
