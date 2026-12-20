@@ -15,7 +15,8 @@ import static org.lwjgl.opengl.GL30.*;
 public final class FrameTarget {
     private static Method name, manager, pipeline, get, texture;
     private static Field targets;
-    private static int fbo, colour;
+    private static int fbo, colour, attached;
+    private static Object attachment;
     private static boolean warned;
     private FrameTarget(){}
 
@@ -51,7 +52,7 @@ public final class FrameTarget {
                 texture=get.getReturnType().getMethod("getMainTexture");
             }
             Object current=pipeline.invoke(manager.invoke(null));
-            if(!targets.getDeclaringClass().isInstance(current))return;
+            if(!targets.getDeclaringClass().isInstance(current)){ release(); return; }
             Object image=get.invoke(targets.get(current),0);
             if(image==null)return;
             int id=(int)texture.invoke(image);
@@ -61,9 +62,13 @@ public final class FrameTarget {
                 if(fbo==0)fbo=glGenFramebuffers();
                 if(fbo==0)return;
                 glBindFramebuffer(GL_DRAW_FRAMEBUFFER,fbo);
-                glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,id,0);
-                if(glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)
-                    throw new IllegalStateException("Incomplete world colour attachment");
+                if(attached!=id || attachment!=image){
+                    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,id,0);
+                    if(glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)
+                        throw new IllegalStateException("Incomplete world colour attachment");
+                    attached=id;
+                    attachment=image;
+                }
                 colour=id;
             }finally{glBindFramebuffer(GL_DRAW_FRAMEBUFFER,draw);}
         }catch(ReflectiveOperationException | RuntimeException | LinkageError e){warn(e);}
@@ -71,7 +76,8 @@ public final class FrameTarget {
 
     static void release(){
         if(fbo!=0)glDeleteFramebuffers(fbo);
-        fbo=colour=0;
+        attached=fbo=colour=0;
+        attachment=null;
     }
 
     public static boolean active(){return colour!=0;}

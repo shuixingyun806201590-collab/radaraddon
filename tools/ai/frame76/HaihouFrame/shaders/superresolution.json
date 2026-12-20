@@ -10,7 +10,7 @@
         "motion_jittered": false,
         "trigger": {
           "type": "before",
-          "pass": "composite1"
+          "pass": "composite2"
         },
         "inputs": {
           "color": {

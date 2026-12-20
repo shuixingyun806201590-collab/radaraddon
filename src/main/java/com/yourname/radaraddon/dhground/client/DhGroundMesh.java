@@ -1187,7 +1187,7 @@ public final class DhGroundMesh {
 					if (waterOnly && !part.hasWater) { frameDryWaterSkips++; continue; }
 					if (cull && part.bounds != null && !part.bounds.visible(PART_FRUSTUM, (float)(o[0]-cam.x), (float)(o[2]-cam.z), drawCurve, drawCurveFrom)) { culledParts++; continue; }
 					part.buffer.bind();
-					if (afterPack) DhGroundMeshAfterPack.draw(part.buffer, mv, proj, shader);
+					if (afterPack || FrameTarget.active()) DhGroundMeshAfterPack.draw(part.buffer, mv, proj, shader);
 					else part.buffer.drawWithShader(mv, proj, shader);
 					frameShaderApplies++;
 					drawn++;
@@ -1197,7 +1197,7 @@ public final class DhGroundMesh {
 				// matrices are its standard drawWithShader inputs. Other
 				// named depth samplers and all Far* uniforms stay untouched.
 				try {
-					if(afterPack) DhGroundMeshAfterPack.beginTier(mv,proj,shader);
+					if (afterPack || FrameTarget.active()) DhGroundMeshAfterPack.beginTier(mv,proj,shader);
 					else {
 						for(int i=0;i<3;i++) shader.setSampler("Sampler"+i,RenderSystem.getShaderTexture(i));
 						if(shader.MODEL_VIEW_MATRIX!=null) shader.MODEL_VIEW_MATRIX.set(mv);

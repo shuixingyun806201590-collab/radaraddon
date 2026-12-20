@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.dhground.client;
 
+import com.yourname.radaraddon.dhground.client.cloud.FrameTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.yourname.radaraddon.RadarAddonMod;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -81,7 +82,7 @@ final class DhGroundObjectQuadGpu implements AutoCloseable {
 
     void draw(Matrix4f mv, Matrix4f projection, ShaderInstance shader, boolean afterPack) {
         try {
-            if (afterPack) DhGroundMeshAfterPack.beginTier(mv, projection, shader);
+            if (afterPack || FrameTarget.active()) DhGroundMeshAfterPack.beginTier(mv, projection, shader);
             else {
                 for (int i = 0; i < 3; i++) shader.setSampler("Sampler" + i, RenderSystem.getShaderTexture(i));
                 if (shader.MODEL_VIEW_MATRIX != null) shader.MODEL_VIEW_MATRIX.set(mv);

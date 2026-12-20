@@ -16,7 +16,8 @@ const int colortex3Format = RGBA16F;
 void main(){
  vec2 at=uv;
 #if defined SR_ENABLE && SR_ENABLE == 1
- at=gl_FragCoord.xy/vec2(SR_SCALED_WIDTH,SR_SCALED_HEIGHT);
+ vec2 size=vec2(textureSize(colortex0,0));
+ at=gl_FragCoord.xy/max(vec2(1.),floor(size/SR_UPSCALE_RATIO));
  if(any(greaterThan(at,vec2(1.)))) discard;
 #endif
  float z=texture(depthtex0,at).r;
