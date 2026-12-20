@@ -144,7 +144,8 @@ public final class SoldierRigRenderer {
         float[] up = SoldierRigPlan.upperPick(kind, want, since, age, f[0], f[1]);
         int upperClip = (int) up[0];
         float upperTick = up[1];
-        if (want == SoldierPose.PRONE && kind == SoldierKind.LMG) {
+        if ((want == SoldierPose.PRONE && kind == SoldierKind.LMG) ||
+                (want == SoldierPose.RUSH && !SoldierKind.launcher(kind))) {
             upperClip = SoldierRigPlan.AIM;
             upperTick = SoldierPose.SHOULDERED;
         }
@@ -346,12 +347,12 @@ public final class SoldierRigRenderer {
             pose.mulPose(Axis.ZP.rotationDegrees(Math.min(1f, d) * 90f));
         }
         if (r.flat > 0) {
-            // SOLDIER-ANIM2: lying - the old drawing's lay (face down on the collision box, lifted by the body's front depth)
-            float drop = SoldierFlourish.smooth(r.flat);
-            // Keep the boots down as the knees fold, then slide the hips back onto the ground.
-            float fold = 4 * drop * (1 - drop);
-            pose.translate(0, 0.235f * drop - 0.055f * fold, 0.95f * drop - 0.26f * fold);
+            float drop = SoldierFlourish.fall(r.flat);
+            // Rotate about the hips, moving their actual support point through
+            // the knee, hand and chest contacts rather than orbiting the feet.
+            pose.translate(0,SoldierFlourish.hipHeight(r.flat),SoldierFlourish.hipTravel(r.flat));
             pose.mulPose(Axis.XP.rotationDegrees(-90f * drop));
+            pose.translate(0,-.75f,0);
         }
         boolean dressed = SoldierWardrobe.draw(s, base, r, level, pose, buffers, light, overlay);
         boolean drawn = dressed || SamModels.drawSoldierRig(base, r.frame, level, SoldierLod.EDGE, pose, buffers, light, overlay);

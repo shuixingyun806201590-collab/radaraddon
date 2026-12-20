@@ -95,14 +95,50 @@ public final class SoldierMotionCheck {
         assert r.drive==0 && r.crawl==0 && r.gaze==0;
         return last;
     }
+    static void combat(int samples) {
+        SoldierRigState r=rig();
+        float dt=1f/samples;
+        r.upperClip=SoldierRigPlan.AIM;
+        r.lowerClip=SoldierRigPlan.STAND;
+        for(int i=0;i<45*samples;i++) {
+            float time=i*dt;
+            int pose=time<6?SoldierPose.AIM:time<14?SoldierPose.CROUCH:SoldierPose.PRONE;
+            if(time>=6) r.lowerClip=time<14?SoldierRigPlan.CROUCH:SoldierRigPlan.STAND;
+            r.flat=SoldierRig.flatStep(r.flat,pose,dt,false);
+            base(r);
+            SoldierFlourish.apply(r,0,0,pose,false,time,dt,-1,-1,0,0);
+            float[] snapshot=r.frame.clone();
+            base(r);
+            SoldierFlourish.apply(r,0,0,pose,false,time,0,-1,-1,0,0);
+            assert Arrays.equals(snapshot,r.frame):"second pass at "+time;
+            if(i==5*samples) {
+                assert r.frame[57]<-12 && r.frame[147]>12 && r.frame[145]>.15f:"shoulder";
+                assert r.frame[39]-r.frame[21]>30:"stagger";
+            }
+            if(i==13*samples) assert r.frame[39]>65 && r.frame[30]<-80 && r.frame[10]<-.19f:"kneel";
+            if(i==26*samples) assert r.catchTime>10 && r.frame[146]>.16f:"brace";
+            if(i==42*samples) assert r.catchTime==0 && r.frame[147]>74:"remount";
+        }
+        assert SoldierFlourish.fall(.1f)==0 && SoldierFlourish.fall(1)==1;
+        assert SoldierFlourish.hipHeight(.4f)<.65f && SoldierFlourish.hipHeight(1)<.25f;
+        r.flat=0;
+        r.lowerClip=SoldierRigPlan.RUN;
+        r.rush=1;
+        r.phase=.25;
+        base(r);
+        SoldierFlourish.apply(r,0,0,SoldierPose.RUSH,true,50,-1,-1,-1,0,0);
+        assert r.frame[30]<r.frame[48]-35:"recovery foot must fold";
+        assert r.frame[57]<-18:"drive";
+    }
     public static void main(String[] args) {
         if(!SoldierMotionCheck.class.desiredAssertionStatus()) throw new IllegalStateException("use -ea");
+        for(int n:new int[]{1,2,3,6,12})combat(n);
         float[] ref=simulate(1), crawl=advance(1);
         for(int n:new int[]{2,3,6,12}) {
             float[] a=simulate(n), b=advance(n);
             for(int i=0;i<a.length;i++) assert Math.abs(a[i]-ref[i])<.002:"rope rate "+n+" "+i+" "+a[i]+" "+ref[i];
             for(int i=0;i<b.length;i++) assert Math.abs(b[i]-crawl[i])<.002:"crawl rate";
         }
-        System.out.println("PASS 20/40/60/120/240 fps, repeated passes, brake, rope wrap, landing, crawl, gaps");
+        System.out.println("PASS 20/40/60/120/240 fps, repeated passes, brake, rope wrap, landing, crawl, gaps, shoulder, stride, kneel, brace");
     }
 }

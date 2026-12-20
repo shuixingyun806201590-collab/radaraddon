@@ -41,7 +41,7 @@ public final class SoldierFlourish {
         boolean ground = !riding && !grenade && pose != SoldierPose.DOWNED && pose != SoldierPose.DRAG;
         boolean free = ground && (pose == SoldierPose.WALK || pose == SoldierPose.HOLD ||
                 pose == SoldierPose.CROUCH || pose == SoldierPose.RUSH);
-        if (dt < 0 || riding || grenade) {
+        if (dt < 0 || !ground) {
             r.forward = r.lateral = r.drive = r.bank = r.rush = r.crawl = r.crawlPhase = 0;
             r.gaze = r.reach = 0;
         }
@@ -85,6 +85,147 @@ public final class SoldierFlourish {
         for(int i=4;i<=5;i++) add(r,b[i],-22*bend,0,0);
     }
 
+    private static void shift(SoldierRigState r,int bone,float x,float y,float z) {
+        if(bone<0)return;
+        int j=bone*9;
+        r.frame[j]+=x;r.frame[j+1]+=y;r.frame[j+2]+=z;
+    }
+
+    // Reference 00:47 / 01:00. The stance foot travels the distance advanced by the
+    // gait clock. Only the other boot lifts, folds behind, then swings through.
+    private static void stepLeg(SoldierRigState r,int i,float height,float sprint,float weight) {
+        if(weight<=0)return;
+        double phase=r.lowerFrom!=null && r.lowerFromClip==SoldierRigPlan.RUN?r.lowerFromPhase:r.phase;
+        float p=(float)((phase+(i==0?.5:0))%1);
+        float swing=unit(2*p-1);
+        float z=p<=.5f ? (p-.25f)*1.2f : .30f-.60f*smooth(swing)+(.12f+.18f*sprint)*wave(Math.PI*2*swing);
+        float up=envelope(swing,0,1);
+        float h=height-(.135f+.245f*sprint)*up*(1.23f-.46f*swing);
+        // Two 6-pixel links, with a toe corner on the shin rather than a separate foot.
+        float a=0, knee=0, depth=h;
+        for(int k=0;k<2;k++){
+            knee=(float)Math.acos(unit((float)Math.sqrt(depth*depth+z*z)/.75f));
+            a=(float)Math.atan2(-z,depth)+knee;
+            depth=h-.192f*Math.abs(wave(a-2*knee));
+        }
+        arm(r,r.proneNodes[i],(float)Math.toDegrees(a),0,i==0?-4:4,weight);
+        arm(r,r.proneNodes[i+2],(float)Math.toDegrees(-2*knee),0,0,weight);
+    }
+
+    private static void grounded(SoldierRigState r,float breath,float glance,float upright,float dt) {
+        int[] b=r.proneNodes;
+        float delta=dt<0?1:unit(dt/5);
+        r.shoulder=fade(r.shoulder,r.upperClip==SoldierRigPlan.AIM,delta);
+        r.sidestepping=fade(r.sidestepping,r.lowerClip==SoldierRigPlan.STRAFE_L ||
+                r.lowerClip==SoldierRigPlan.STRAFE_R,delta);
+        float aim=smooth(r.shoulder), side=smooth(r.sidestepping);
+        float knee=smooth(r.kneeWeight), run=smooth(r.strideWeight);
+        float idle=smooth(r.restWeight), sprint=r.rush;
+        float beat=wave(2*Math.PI*r.phase);
+        float load=Math.max(0,r.drive-r.forward);
+        float observe=glance*glance*glance*idle;
+        float ready=aim+(1-aim)*knee;
+        float set=unit(idle+ready+side+run);
+        float spread=unit(idle+aim+knee)*(1-run)*(1-side);
+        float planted=spread*upright;
+        // Left foot forward, right knee goes down. The hips settle back, the
+        // shoulders keep travelling forward. Do not reset the yaw of the legs.
+        float sink=.008f+.05f*ready+.149f*knee+.118f*load;
+        float height=.695f-.019f*beat*beat+.022f*sprint;
+        if(r.pelvis>=0){
+            int j=r.pelvis*9;
+            float y=r.frame[j+1];
+            y+=(-sink-y)*planted;
+            y+=(-.089f-y)*side*upright;
+            y+=(height-.75f-y)*run*upright;
+            r.frame[j+1]=y;
+            shift(r,r.pelvis,upright*(.038f*observe+.042f*beat*run-.13f*r.bank),
+                    0,upright*(.062f*ready+.043f*knee-.08f*load));
+        }
+        for(int i=0;i<2;i++){
+            float sign=i==0?-1:1;
+            float thigh=i==0?18-10*ready:29+18*ready;
+            float shin=i==0?-58-11*ready:-42-14*ready;
+            thigh+=((i==0?-5:72)-thigh)*knee;
+            shin+=((i==0?-91:-73)-shin)*knee;
+            float settle=load*25*(1-knee);
+            arm(r,b[i],thigh+settle,-sign*(6-4*knee),sign*(9-5*knee),planted);
+            arm(r,b[i+2],shin-2*settle,0,-sign*4,planted);
+            add(r,b[i],13*side*upright,0,sign*8*side*upright);
+            add(r,b[i+2],-24*side*upright,0,0);
+            stepLeg(r,i,height,sprint,run*upright);
+        }
+
+        // Pitch below the chest yaw. The head and gun cancel the pitch after
+        // their authored counter-yaw, so the line of sight stays level.
+        float sway=beat*run;
+        float lean=(6*set+9*aim+6*knee+run*(4+2*sprint)+4*side+5*load)*upright;
+        float roll=(-.58f*r.lastLean-10*r.bank+3*sway+2*knee+2*observe)*upright;
+        add(r,r.spine,-lean+breath*idle,-5*sway+6*observe,roll);
+        add(r,b[7],lean-6*aim*upright+2*breath*idle,23*observe+3*sway,-roll*.68f-6*aim*upright);
+        float mount=aim*upright;
+        boolean tube=SoldierKind.launcher(r.kind);
+        float up=(tube?.04f:.17f)*mount;
+        shift(r,b[7],.072f*mount,-.075f*mount,-.035f*mount);
+        shift(r,b[6],.024f*mount,up,-.012f*mount);
+        add(r,b[6],lean*aim,0,0);
+        if(!tube)add(r,r.leftForearm,24*mount,0,-11*mount);
+        for(int i=4;i<=5;i++){
+            shift(r,b[i],.014f*mount,up*(i==5?.97f:.59f),-.01f*mount);
+            add(r,b[i],(tube?2:9)*mount,0,0);
+        }
+    }
+
+    // Run to prone (01:51). Compress, catch the weight on the free hand,
+    // then lower the chest. The rifle returns to the cheek after contact.
+    public static float fall(float flat) {
+        return smooth((flat-.16f)/.84f);
+    }
+    public static float hipHeight(float flat) {
+        return .75f-.112f*smooth(flat/.39f)-.415f*smooth((flat-.42f)/.58f);
+    }
+    public static float hipTravel(float flat) {
+        return -.12f*envelope(flat,0,.78f)+.20f*smooth((flat-.48f)/.52f);
+    }
+
+    private static void plant(SoldierRigState r,float dt,int pose) {
+        float t=r.flat;
+        if(dt<0 || pose!=SoldierPose.PRONE) r.catchTime=0;
+        else if(t>0 && t<1) r.catchTime=13;
+        else if(dt>0) r.catchTime=Math.max(0,r.catchTime-dt);
+        if(t<=0)return;
+        int[] b=r.proneNodes;
+        float kneel=envelope(t,0,.76f);
+        float reach=smooth((t-.21f)/.44f);
+        float brace=reach*Math.max(envelope(t,.36f,1),smooth(r.catchTime/12));
+        float catchHand=envelope(t,.32f,1);
+        float square=smooth((t-.12f)/.55f);
+        // Under the rotating parent, fold the shins before extending them
+        // behind the body. Keep the support side lower than the gun side.
+        if(r.pelvis>=0)for(int i=0;i<3;i++)r.frame[r.pelvis*9+i]*=1-smooth(t/.46f);
+        arm(r,b[0],15,0,-11,kneel);
+        arm(r,b[2],-87,0,0,kneel);
+        arm(r,b[1],77,0,8,kneel);
+        arm(r,b[3],-66,0,0,kneel);
+        add(r,b[2],-25*catchHand,0,0);
+        add(r,b[3],-39*catchHand,0,0);
+        add(r,r.spine,-22*kneel-3*brace,0,5*catchHand);
+        arm(r,r.torso,0,0,0,square);
+        arm(r,b[7],35+27*reach,0,4,square*brace);
+        arm(r,b[5],142-64*catchHand,5,19,brace);
+        arm(r,r.leftForearm,59-46*catchHand,0,-18,brace);
+        arm(r,b[4],140-41*catchHand,-8,-17,brace);
+        arm(r,r.rightForearm,68-25*catchHand,0,16,brace);
+        int prop=b[6];
+        if(prop>=0){
+            int j=prop*9;
+            arm(r,prop,87-27*catchHand,-5,-21,brace);
+            r.frame[j]+=(-.16f-r.frame[j])*brace;
+            r.frame[j+1]+=(.285f-r.frame[j+1])*brace;
+            r.frame[j+2]+=(.198f-r.frame[j+2])*brace;
+        }
+    }
+
     /** Support on one elbow and the opposite knee. Kick and reach decay in place on stopping. */
     private static void low(SoldierRigState r, float breath, float glance, boolean down) {
         int[] b = r.proneNodes;
@@ -94,7 +235,7 @@ public final class SoldierFlourish {
         float roll = stroke*flat;
         // Square the shoulders to the ground. Applying pitch to the standing rig's
         // 40-70 degree torso yaw used to swing the muzzle across the supporting arm.
-        float lift=9-breath-.9f*r.crawl;
+        float lift=10-breath-.8f*r.crawl;
         float kick=down?0:r.proneKick;
         add(r,r.spine,lift*flat-9*support,0,4*roll);
         arm(r,r.torso,0,0,0,flat);
@@ -103,12 +244,12 @@ public final class SoldierFlourish {
         for (int i=0;i<2;i++) {
             float side = i==0 ? -1 : 1;
             float knee = (1+side*stroke)*.5f;
-            add(r,b[i],30*support,0,side*flat*(9+24*knee));
-            add(r,b[i+2],-60*support-flat*(6+25*knee),0,-side*flat*12*knee);
+            add(r,b[i],30*support+4*flat,0,side*flat*(8+35*knee));
+            add(r,b[i+2],-60*support-flat*(3+13*knee+25*r.crawl*knee),0,-side*flat*12*knee);
             int upper=b[i+4];
             arm(r,upper,i==0?111:135, i==0?-8:24, side*7,flat);
             add(r,upper,10*support,0,0);
-            if (upper>=0) r.frame[upper*9+1] -= .085f*side*roll;
+            shift(r,upper,0,-.145f*side*roll,(i==0?.080f:.042f)*flat);
             arm(r,i==0?r.rightForearm:r.leftForearm,(i==0?94:35)+side*stroke*9,
                     i==0?-8:10,i==0?22:-48,flat);
         }
@@ -120,8 +261,8 @@ public final class SoldierFlourish {
             boolean tube=r.kind==SoldierKind.RPG||r.kind==SoldierKind.VERBA;
             int j=prop*9;
             float x=tube?-.08f:r.kind==SoldierKind.SNIPER?.11f:r.kind==SoldierKind.LMG?.025f:0;
-            float y=(tube?.40f:.29f)-.05f*kick;
-            float z=tube?.16f:r.kind==SoldierKind.LMG?.09f:.155f;
+            float y=(tube?.40f:.29f)-.05f*kick+.13f*roll;
+            float z=tube?.185f:r.kind==SoldierKind.LMG?.165f:.195f+.049f*r.crawl;
             r.frame[j]+=flat*(x-r.frame[j]);
             r.frame[j+1]+=flat*(y-r.frame[j+1]);
             r.frame[j+2]+=flat*(z-r.frame[j+2]);
@@ -148,7 +289,6 @@ public final class SoldierFlourish {
         int[] bone=r.proneNodes;
         float step=dt<0?1:unit(dt/5);
         float breath=wave(age*.132+(seed&255)), glance=wave(age*.066+(seed&63));
-        float beat=wave(2*Math.PI*r.phase);
         int group=outfit/2;
         boolean riding=seat>=0;
         if(dt<0 || riding || throwAge>=0 || SoldierPose.flat(pose) || pose==SoldierPose.DRAG)
@@ -160,6 +300,7 @@ public final class SoldierFlourish {
         r.restWeight=fade(r.restWeight,free&&!moving&&pose==SoldierPose.HOLD,step);
         r.kneeWeight=fade(r.kneeWeight,free&&!moving&&r.lowerClip==SoldierRigPlan.CROUCH,step);
         r.strideWeight=fade(r.strideWeight,free&&moving&&(pose==SoldierPose.WALK||pose==SoldierPose.RUSH),step);
+        if(riding || throwAge>=0)r.shoulder=r.sidestepping=r.catchTime=0;
         if(riding) {
             float sit=smooth((seat-.77f)/.23f), climb=smooth(seat/.16f)*(1-smooth((seat-.5f)/.3f));
             float line=rope>0?line(r):0, swing=swing(r);
@@ -214,32 +355,14 @@ public final class SoldierFlourish {
             }
             return;
         }
-        if(r.flat>0) low(r,breath,glance,pose==SoldierPose.DOWNED);
-        if(pose==SoldierPose.DOWNED || pose==SoldierPose.DRAG)return;
-        float upright=1-smooth(r.flat);
-        float knee=smooth(r.kneeWeight)*upright;
-        if(knee>0) {
-            // Lift the rear boot's toe clear of the ground as the lead foot plants.
-            if(r.pelvis>=0)r.frame[r.pelvis*9+1]+=.046f*knee;
-            int lead=seed&1,trail=1-lead;
-            angle(r,bone[lead],0,71,knee);angle(r,bone[lead+2],0,-71,knee);
-            angle(r,bone[trail],0,7,knee);angle(r,bone[trail+2],0,-108,knee);
-            add(r,r.spine,3*knee,0,(lead==0?2:-2)*knee);
+        if(pose==SoldierPose.DOWNED || pose==SoldierPose.DRAG){
+            if(r.flat>0) low(r,breath,glance,pose==SoldierPose.DOWNED);
+            r.shoulder=r.sidestepping=r.catchTime=0;
+            return;
         }
-        float idle=smooth(r.restWeight)*upright;
-        float look=glance*glance*glance*idle;
-        add(r,bone[0],-3*idle,7*idle,-4*idle);
-        add(r,bone[1],3*idle,-7*idle,4*idle);
-        add(r,bone[2],0,0,4*idle);
-        add(r,bone[3],0,0,-4*idle);
-        add(r,bone[7],1.7f*breath*idle,look*(group==SoldierOutfit.MOUNTAIN?24:15),-2*look);
-        add(r,r.spine,breath*1.3f*idle,look*3,0);
-        float walk=smooth(r.strideWeight)*upright;
-        float rock=walk*beat, lean=(group==SoldierOutfit.AIRBORNE?3:1)+4*r.rush;
-        // Shoulders counter the pelvis. Keep the head and held weapon quieter than the trunk.
-        add(r,r.spine,-walk*(lean+1.7f*beat*beat),-4*rock,3*rock);
-        add(r,r.torso,0,1.4f*rock,-rock);
-        add(r,bone[7],lean*.65f*walk,2*rock,-1.6f*rock);
+        grounded(r,breath,glance,1-smooth(r.flat/.55f),dt);
+        if(r.flat>0) low(r,breath,glance,false);
+        plant(r,dt,pose);
         if(r.landingWeight>0 && r.releasePose!=null) {
             // Recover directly from the last displayed rope pose. Never dip a second time.
             SoldierGrenadePose.blend(r.releasePose,smooth(1-r.landingWeight),r.frame);
