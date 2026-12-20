@@ -149,7 +149,10 @@ public final class IrSceneScan {
         }
         // Sun in the field of view outshines everything
         Vec3 sun=AamSeekerLogic.sunDirection(l);
-        if(sun!=null&&!l.isRaining()&&IrSeekerLogic.angleDeg(axis,sun)<=halfDeg+IrSignature.SUN_DISK_DEG)
+        if(sun!=null&&IrSeekerLogic.angleDeg(axis,sun)<=halfDeg+IrSignature.SUN_DISK_DEG
+                &&(com.yourname.radaraddon.weather.RegionalWeatherAccess.enabled(l)
+                ? com.yourname.radaraddon.weather.WeatherPath.depth(l,pos,pos.add(sun.scale(6000)),true)>.5
+                : !l.isRaining()))
             seen.add(new IrHeatSource(IrHeatSource.SUN,"sun",pos.add(sun.scale(1000)),Vec3.ZERO,IrSignature.SUN_APPARENT));
         return seen;
     }

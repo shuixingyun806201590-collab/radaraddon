@@ -4,6 +4,7 @@ uniform mat4 InverseView;
 uniform vec3 Camera, Sun, CloudLight, SkyLight;
 uniform float SeaLevel, WeatherEvolution;
 uniform vec2 RainSlant;
+uniform vec4 Cyclone; // camera-relative xz, condensation, phase
 uniform vec2 WeatherPhase, PatchLargePhase, PatchSmallPhase;
 uniform vec2 StormWeatherPhase, StormPatchLargePhase, StormPatchSmallPhase;
 uniform vec2 BodyPhase, StormBodyPhase, DetailPhase, StormDetailPhase, StratusPhase, CirrusPhase;
@@ -29,8 +30,10 @@ vec4 weatherAt(vec3 p, out vec2 stormExtras) {
     vec4 field = smoothNoise(vec3(p.xz / 96000.0 + WeatherPhase, 0.17 + WeatherEvolution));
     vec4 front = smoothNoise(vec3(p.xz / (96000.0 * STORM_HORIZONTAL_SCALE) + StormWeatherPhase,
                                   0.17 + WeatherEvolution));
-    float storm = smoothstep(STORM_FORMATION_START, STORM_FORMATION_FULL, front.r);
-    stormExtras = vec2(front.b, max(regionalRain(field.rg), storm * regionalRain(front.rg)));
+    float age=fract(3.0*(.17+WeatherEvolution)+front.a);
+    float life=smoothstep(.02,.20,age)*(1.-smoothstep(.38,.96,age));
+    float storm = smoothstep(STORM_FORMATION_START, STORM_FORMATION_FULL, front.r+.09*life-.065);
+    stormExtras = vec2(front.b, max(regionalRain(field.rg), storm * regionalRain(vec2(1.,front.g))));
     return vec4(field.rg, storm, field.b);
 }
 // All authored layers are strictly inside this global slab, including rain and low mist.
@@ -57,6 +60,29 @@ float cloudMedium(vec3 p, vec4 w, vec2 extras, bool detail) {
         float humidity=smoothstep(.62,.82,w.y)*(1.0-.7*w.z);
         d=max(d,humidity*.021*smoothstep(0.0,.12,h)*(1.0-smoothstep(.25,1.0,h)));
     }
+    // Rotating wall cloud and a tapered, wandering condensation funnel.
+    // Keep the expensive helical detail inside the narrow active column.
+    if(Cyclone.z>.025 && p.y<720. && p.y>=SeaLevel-2.) {
+        vec2 radial=p.xz-Cyclone.xy;
+        if(dot(radial,radial)<1200.*1200.) {
+            float h=clamp((p.y-SeaLevel)/240.,0.,1.);
+            float f=Cyclone.w;
+            radial-=vec2(38.*h+16.*sin(f+5.*h),15.*sin(f-3.*h)+46.*h*h);
+            float r=length(radial);
+            float angle=atan(radial.y,radial.x+.001)-f+2.*h;
+            float wall=smoothstep(105.,330.,p.y)*(1.-smoothstep(430.,700.,p.y));
+            float spiral=sin(3.*angle+.016*r);
+            float flare=1.-smoothstep(.0,.19,h);
+            float radius=(18.+148.*h*h*h+22.*flare+6.*spiral+3.*sin(f+angle*7.))*Cyclone.z;
+            float arms=wall*(1.-smoothstep(180.,920.,r))*(.6+.4*spiral);
+            float skirt=1.-smoothstep(.58,1.16,r/max(4.,radius));
+            float grain=textureLod(Shape,vec3(radial*.0025+vec2(cos(f),sin(f))*.08,h-.1*sin(f)),0.).g;
+            float filament=(1.-smoothstep(.72,1.65,r/max(4.,radius)))*smoothstep(-.24,.97,sin(angle*5.+h*12.+grain*9.));
+            float funnel=(.86*skirt+.36*filament)*smoothstep(1.-Cyclone.z-.17,1.-Cyclone.z+.09,h+.07)*(1.-smoothstep(490.,690.,p.y));
+            float spray=flare*(1.-smoothstep(20.,105.,r))*smoothstep(.14,.6,grain);
+            d=max(d,Cyclone.z*(.32+.95*grain)*(.84*funnel+.17*arms+.19*spray));
+        }
+    }
     return d>0.0 ? clamp(d*impulseAt(p).x,0.0,1.0) : 0.0;
 }
 
@@ -65,7 +91,7 @@ float density(vec3 p,vec4 weather,float stormVariation,bool detail) {
     if (p.y<1030.0 && weather.z>rain) {
         vec4 front=smoothNoise(vec3(p.xz/(96000.0*STORM_HORIZONTAL_SCALE)+StormWeatherPhase,
                                    0.17+WeatherEvolution));
-        rain=max(rain,weather.z*regionalRain(front.xy));
+        rain=max(rain,weather.z*regionalRain(vec2(1.,front.g)));
     }
     return cloudMedium(p,weather,vec2(stormVariation,rain),detail);
 }

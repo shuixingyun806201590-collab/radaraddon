@@ -9,12 +9,13 @@ uniform mat4 PreviousInverseViewProjection, CurrentViewProjection;
 uniform vec2 Resolution, SampleOffset;
 uniform vec3 CameraDelta;
 uniform float WindDelta;
+uniform vec2 BendDelta;
 uniform int HistoryValid;
 #include "cloud_wind.glsl"
 uniform vec4 ShearDelta;
 uniform float EyeAltitude;
 vec3 frameWind(float y) {
-    vec2 drift = vec2(6.0,1.8)*WindDelta + offsetAtHeight(ShearDelta, EyeAltitude+y);
+    vec2 drift = vec2(6.0,1.8)*WindDelta + BendDelta + offsetAtHeight(ShearDelta, EyeAltitude+y);
     return vec3(drift.x,0.0,drift.y);
 }
 

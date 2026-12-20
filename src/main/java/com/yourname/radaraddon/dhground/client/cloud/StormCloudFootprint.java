@@ -88,12 +88,12 @@ public final class StormCloudFootprint {
         double sx = WeatherMotion.phaseX(tick, 0.0, x, RegionalWeatherField.STORM_PERIOD);
         double sz = WeatherMotion.phaseZ(tick, 0.0, z, RegionalWeatherField.STORM_PERIOD);
         base = 120.0 + 220.0 * WeatherNoise.channel(sx, sz, evolution, 2);
-        double front = WeatherNoise.channel(sx, sz, evolution, 0);
+        double front = RegionalWeatherField.front(sx, sz, evolution);
         double start = RegionalWeatherField.STORM_FORMATION_START;
         double full = RegionalWeatherField.STORM_FORMATION_FULL;
-        // Allow six thousandths for quantized trilinear interpolation of WeatherNoise.
-        coverLow = smooth(start, full, front - .006);
-        coverHigh = smooth(start, full, front + .006);
+        // Include the pulse derivative in the margin for quantized trilinear interpolation of WeatherNoise.
+        coverLow = smooth(start, full, front - .011);
+        coverHigh = smooth(start, full, front + .011);
         int scale = RegionalWeatherField.STORM_HORIZONTAL_SCALE;
         double patch = .7 * WeatherNoise.channel(WeatherMotion.phaseX(tick, 0.0, x, 48000 * scale),
                 WeatherMotion.phaseZ(tick, 0.0, z, 48000 * scale), .41f, 0)

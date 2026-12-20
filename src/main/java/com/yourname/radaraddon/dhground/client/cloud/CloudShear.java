@@ -17,10 +17,10 @@ public final class CloudShear {
     // Direction of a falling streak: positive gradient in altitude, negative
     // horizontal world velocity. The wind is the derivative of the low drift.
     public static float rainX(long t,double p){
-        return (float)((6.0+104.0*Math.PI/120.0*Math.cos(angle(t,p,4800)))/45.0);
+        return (float)((com.yourname.radaraddon.weather.WeatherMotion.driftX(t,p)+104.0*Math.PI/120.0*Math.cos(angle(t,p,4800)))/45.0);
     }
     public static float rainZ(long t,double p){
-        return (float)((1.8-65.0*Math.PI/120.0*Math.sin(angle(t,p,4800)))/45.0);
+        return (float)((com.yourname.radaraddon.weather.WeatherMotion.driftZ(t,p)-65.0*Math.PI/120.0*Math.sin(angle(t,p,4800)))/45.0);
     }
     private static double ramp(double y, double lo, double hi) {
         double a = Math.max(0,Math.min(1,(y-lo)/(hi-lo)));
