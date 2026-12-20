@@ -1,4 +1,5 @@
 # 交接
+- 海猴 city54 [内置光影](docs/ai/tasks/2026-12-20-optics73.md) feature-optics73-20261220，负责 dhground/client/cloud、远景与天气开关及 SurfaceWeather，已含实装步兵三版 f5bfbd2af7da，构建待验。
 - 海猴 Codex [步兵动作三版](docs/ai/tasks/2026-12-20-soldier-motion.md) integrate-soldier-motion-20261220@f5bfbd2af7da 含 7c2c1d504972、天气72，已装 49FFC775，待实测。未推未通知，bundle 待导入。
 - 海猴 city54 [区域气象](docs/ai/tasks/2026-12-20-weather72.md) feature-weather72-20261220@6c392cac2491 含 cc0f01f07d8f，海猴已装 BDAC8170，78/78，实机待验。
 - 海猴 city54 [战壕演练](docs/ai/tasks/2026-12-18-trench71.md) feature-trench71-20261218@cc0f01f07d8f 含 2da16b897311，本机海猴已装 A8ADA347，77/77，实机待验。
