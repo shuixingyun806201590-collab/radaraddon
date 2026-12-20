@@ -1,0 +1,249 @@
+package com.yourname.radaraddon.campaign.soldier;
+
+import static com.yourname.radaraddon.campaign.soldier.SoldierFlourish.*;
+
+/** Event clocks are in entity ticks. The world supplies events and support heights,
+ * never bone rotations. The result only affects the current render pass. */
+public final class SoldierField {
+    public static final byte WHIZ=-105, PIN=-104, BLAST=-103, DIVE=-102, ROLL_L=-101, ROLL_R=-100,
+        CANCEL_ROLL=-99, BLIND=-98, BLIND_HIGH=-97, COVER=-96, BOUND=-95, CROSS=-94,
+        ACK=-93, LOSS=-92, RADIO=-91, AID=-90, PULLED=-89, VAULT=-88, LOSS_RIGHT=-87;
+    private int whiz=-1000,pinStart=-1000,pin=-1000,blast=-1000,dive=-1000,roll=-1000,blind=-1000,cover=-1000,
+        bound=-1000,cross=-1000,ack=-1000,loss=-1000,radio=-1000,aid=-1000,pulled=-1000,vault=-1000;
+    private int direction,lossSide;
+    private boolean high;
+    private float fatigue,rest,overwatch,braced,crossing,drag,aimCover,blindHeight;
+    public final SoldierFooting feet=new SoldierFooting();
+    public boolean receive(byte cue,int tick){
+        switch(cue){
+            case WHIZ -> whiz=tick;
+            case PIN -> {if(tick-pin>24)pinStart=whiz=tick;pin=tick;}
+            case BLAST -> blast=tick;
+            case DIVE -> dive=tick;
+            case ROLL_L,ROLL_R -> {roll=tick;direction=cue==ROLL_L?-1:1;}
+            case CANCEL_ROLL -> roll=-1000;
+            case BLIND,BLIND_HIGH -> {blind=tick;high=cue==BLIND_HIGH;}
+            case COVER -> cover=tick;
+            case BOUND -> bound=tick;
+            case CROSS -> cross=tick;
+            case ACK -> ack=tick;
+            case LOSS,LOSS_RIGHT -> {loss=tick;lossSide=cue==LOSS?1:-1;}
+            case RADIO -> radio=tick;
+            case AID -> aid=tick;
+            case PULLED -> pulled=tick;
+            case VAULT -> vault=tick;
+            default -> {return false;}
+        }
+        return true;
+    }
+    public static boolean closePass(double x,double y,double z,double dx,double dy,double dz){
+        double d=dx*dx+dy*dy+dz*dz;
+        if(!(d>.0001))return false;
+        double t=(x*dx+y*dy+z*dz)/d;
+        if(!(t>=0 && t<=1))return false;
+        x-=t*dx;y-=t*dy;z-=t*dz;
+        return x*x+y*y+z*z<1.55*1.55;
+    }
+    public static double rollStep(int i){
+        return 1.24*(smooth(i/13f)-smooth((i-1)/13f));
+    }
+    private static float pulse(float t,float rise,float hold,float end){
+        return smooth(t/rise)*(1-smooth((t-hold)/(end-hold)));
+    }
+    private static float follow(float current,float target,float dt,float ticks){
+        if(dt<0)return target;
+        float step=dt/ticks;
+        return current+Math.max(-step,Math.min(step,target-current));
+    }
+    private static void bend(SoldierRigState r,float n){
+        shift(r,r.pelvis,0,-.128f*n,.035f*n);
+        for(int i=0;i<2;i++){
+            add(r,r.proneNodes[i],23*n,0,0);
+            add(r,r.proneNodes[i+2],-46*n,0,0);
+        }
+    }
+    private static void tuck(SoldierRigState r,float n){
+        int[] b=r.proneNodes;
+        shift(r,b[6],0,-.098f*n,.068f*n);
+        add(r,b[6],-23*n,-8*n,-8*n);
+        add(r,b[4],-13*n,0,0);add(r,b[5],-18*n,0,0);
+    }
+    public float rollDegrees(float age){
+        float t=age-roll;
+        return t<0 || t>=14 ? 0 : 360*direction*smooth(t/13);
+    }
+    public float rollLift(float age){
+        return .23f*pulse(age-roll,3,10,13);
+    }
+
+    public void apply(SoldierRigState r,int pose,int seed,float age,float dt,boolean moving,
+                      boolean busy,boolean handsBusy,float health){
+        if(busy || pose==SoldierPose.THROW || r.landingWeight>0){
+            fatigue=rest=overwatch=braced=crossing=drag=aimCover=0;
+            roll=radio=aid=blind=blast=vault=-1000;
+            return;
+        }
+        int[] b=r.proneNodes;
+        float flat=smooth(r.flat), up=1-flat;
+        boolean sprint=pose==SoldierPose.RUSH && moving;
+        if(dt<0)fatigue=0;
+        else fatigue=follow(fatigue,sprint?1:0,dt,sprint?63:89);
+        boolean quiet=pose==SoldierPose.HOLD && !moving && !handsBusy && health>.6f;
+        rest=follow(rest,quiet?1:0,dt,6);
+        float alert=pulse(age-whiz,1.6f,2,10);
+        float press=smooth((age-pinStart)/3)*(1-smooth((age-pin-20)/12));
+        float concussion=pulse(age-blast,2,4,18);
+        float danger=Math.max(concussion,Math.max(press,alert));
+        float crouch=smooth(r.kneeWeight);
+        float idle=smooth(rest)*up*(1-danger);
+        float clock=(age+Math.floorMod(seed,197))%182;
+        float look=pulse(clock-14,8,19,32)-pulse(clock-92,12,25,37);
+        float breath=idle*smooth(fatigue*1.6f);
+        float pant=wave(age*.53);
+        add(r,b[7],breath*(6-3*pant),idle*32*look,2*look*idle);
+        add(r,r.spine,-breath*(15+3*pant),idle*9*look,2*pant*breath);
+        shift(r,r.torso,0,.025f*pant*breath,0);
+        tuck(r,breath*.66f);
+        if(pose==SoldierPose.DOWNED){
+            float carried=pulse(age-pulled,2,12,17)*flat;
+            arm(r,b[5],120,32,15,carried);
+            arm(r,r.leftForearm,48,0,-35,carried);
+            add(r,b[7],14*carried,9*carried,7*carried);
+            return;
+        }
+        if(pose!=SoldierPose.PRONE)roll=-1000;
+        if(rollDegrees(age)!=0){
+            float n=pulse(age-roll,2,11,14);
+            for(int i=0;i<2;i++){
+                arm(r,b[i],0,0,i==0?-4:4,n);
+                arm(r,b[i+2],-9,0,0,n);
+            }
+            shift(r,b[6],0,-.25f*n,.03f*n);
+            arm(r,b[5],100,33,0,n);
+            arm(r,r.leftForearm,91,0,-67,n);
+            add(r,b[7],-24*n,0,0);
+            return;
+        }
+        // Accelerated dive uses the same root curve as the original prone pose.
+        float drop=pulse(age-dive,2.4f,4,8);
+        add(r,r.spine,-15*drop,0,-5*drop);
+        add(r,b[7],10*drop,0,0);
+        if(pose==SoldierPose.RELOAD){
+            float t=r.lastUpperTick;
+            if(r.upperClip==SoldierRigPlan.RELOAD && !SoldierKind.launcher(r.kind)){
+                // Preserve the authored magazine and hand path. Tilt their common parent.
+                float work=pulse(t-2,9,45,60);
+                float seat=pulse(t-38,2,3,8);
+                add(r,r.spine,-8*work+4*seat,7*work,-9*work);
+                add(r,b[7],-17*work,14*work,6*work);
+                shift(r,r.torso,0,.044f*work+.029f*seat,.04f*work);
+                bend(r,.22f*work*(1-crouch));
+            }
+            return;
+        }
+        // The support elbow folds in as the rifle changes from low ready to the shoulder.
+        float mount=smooth(r.shoulder);
+        float tuckIn=4*mount*(1-mount)*up*(handsBusy?0:1);
+        shift(r,b[6],.044f*tuckIn,-.043f*tuckIn,.087f*tuckIn);
+        add(r,b[6],-8*tuckIn,3*tuckIn,-15*tuckIn);
+        add(r,b[5],-11*tuckIn,6*tuckIn,-7*tuckIn);
+        add(r,r.leftForearm,16*tuckIn,0,0);
+        add(r,b[4],-7*tuckIn,0,-5*tuckIn);
+        float recoil=r.lastKick;
+        float kick=switch(r.kind){case SoldierKind.SNIPER->1.2f;case SoldierKind.LMG->.55f;
+            case SoldierKind.RPG->.84f;case SoldierKind.VERBA->-.35f;default->0;};
+        add(r,r.spine,3*recoil*kick,0,-1.6f*recoil*kick);
+        shift(r,r.torso,0,0,.04f*recoil*kick);
+        add(r,b[6],3*kick*r.proneKick*flat,0,0);
+
+        // Flinch first, fold and protect the face, then return the support hand.
+        float reflex=Math.max(alert,concussion);
+        float low=Math.max(reflex,press*.81f)*up;
+        add(r,r.spine,(-12*press-10*alert+14*concussion)*up,8*concussion,-9*reflex);
+        add(r,b[7],-18*danger,-11*alert,6*reflex);
+        shift(r,b[7],0,-.106f*danger*up,0);
+        bend(r,low*(1-crouch));
+        tuck(r,low*(1-recoil));
+        float shield=concussion*up;
+        arm(r,b[5],82,-25,-18,shield);
+        arm(r,r.leftForearm,87,8,-41,shield);
+        shift(r,r.pelvis,.083f*concussion*up,0,.12f*concussion*up);
+        if(up<.001f)return;
+        float control=handsBusy?0:up*(1-danger);
+        stance(r,pose,age,dt,moving,crouch,control);
+        team(r,pose,age,dt,seed,control);
+        feet.apply(r,age,up*(1-crouch),moving,control,age-vault);
+    }
+
+    private void stance(SoldierRigState r,int pose,float age,float dt,boolean moving,float knee,float available){
+        int[] b=r.proneNodes;
+        boolean aim=pose==SoldierPose.AIM;
+        float holding=(!moving && aim && age-bound<21)?1:0;
+        overwatch=follow(overwatch,holding,dt,6);
+        braced=follow(braced,age-cover<18?1:0,dt,5);
+        crossing=follow(crossing,age-cross<12 && age-blind>10?1:0,dt,3);
+        aimCover=follow(aimCover,aim && age-blind<11?1:0,dt,3.6f);
+        blindHeight=follow(blindHeight,high?1:0,dt,4);
+        float raise=smooth(aimCover)*available;
+        float expose=smooth(braced)*available*(1-raise);
+        float duck=smooth(overwatch)*available*(1-knee)*(1-raise);
+        bend(r,.55f*expose*(1-knee)+.34f*duck);
+        add(r,r.spine,-7*expose,0,-5*expose);
+        add(r,b[7],6*expose,0,4*expose);
+        add(r,b[6],7*expose,0,0);
+        tuck(r,smooth(crossing)*available);
+        if(duck>0){
+            shift(r,r.pelvis,0,-.15f*duck,.076f*duck);
+            arm(r,b[0],-5,0,-5,duck);arm(r,b[2],-91,0,0,duck);
+            arm(r,b[1],72,0,5,duck);arm(r,b[3],-73,0,0,duck);
+        }
+        if(raise>0){
+            float h=smooth(blindHeight);
+            bend(r,(1-knee)*raise*(1.23f-.6f*h));
+            add(r,r.spine,(-13+7*h)*raise,0,-8*raise);
+            add(r,b[7],-8*raise,-12*raise,0);
+            shift(r,b[7],0,-.12f*raise,0);
+            float lift=(.23f+.455f*h)*raise;
+            shift(r,b[6],(-.07f+.17f*h)*raise,lift,(.17f-.12f*h)*raise);
+            add(r,b[6],(13-7*h)*raise,0,4*raise);
+            shift(r,b[4],.055f*h*raise,(.065f+.081f*h)*raise,-.044f*h*raise);
+            shift(r,b[5],.035f*h*raise,(.09f+.083f*h)*raise,-.048f*h*raise);
+            arm(r,b[4],53+58*h,-62,0,raise);
+            arm(r,r.rightForearm,117-71*h,0,0,raise);
+            arm(r,b[5],78+58*h,46-20*h,0,raise);
+            arm(r,r.leftForearm,72-69*h,0,0,raise);
+        }
+    }
+
+    private void team(SoldierRigState r,int pose,float age,float dt,int seed,float available){
+        int[] b=r.proneNodes;
+        float reply=pulse(age-ack-3-Math.floorMod(seed,6),3,4,9)*available;
+        float glance=pulse(age-loss,4,9,20)*available;
+        float call=pulse(age-radio,5,24,31)*available;
+        int side=(seed&1)==0?1:-1;
+        add(r,b[7],-13*reply-9*call-6*glance,side*15*reply+lossSide*42*glance,8*call);
+        add(r,r.spine,-5*glance-6*call,lossSide*13*glance,0);
+        tuck(r,call*.9f);
+        arm(r,b[5],54,0,16,call);
+        arm(r,r.leftForearm,145,0,0,call);
+        shift(r,b[5],0,.064f*call,0);
+        float treating=pulse(age-aid,3,10,16)*available;
+        drag=follow(drag,pose==SoldierPose.DRAG?1:0,dt,3);
+        float back=smooth(drag);
+        float reach=Math.max(treating,back);
+        if(reach>0){
+            float tug=wave(age*.69)*back;
+            bend(r,.84f*back);
+            add(r,r.spine,-18*treating-21*back+4*tug,0,-6*reach);
+            add(r,b[7],-14*reach,0,0);
+            float yaw=r.torso<0?0:r.rests[r.torso*3+1]+r.frame[r.torso*9+4];
+            for(int i=0;i<2;i++){
+                arm(r,b[i+4],54+9*back-7*tug,-yaw+(i==0?-12:12),0,reach);
+                arm(r,i==0?r.rightForearm:r.leftForearm,18+10*tug,0,0,reach);
+            }
+            // The weapon stays slung behind the pack while both hands are occupied.
+            shift(r,b[6],0,-.13f*reach,.66f*reach);
+            add(r,b[6],-62*reach,30*reach,0);
+        }
+    }
+}

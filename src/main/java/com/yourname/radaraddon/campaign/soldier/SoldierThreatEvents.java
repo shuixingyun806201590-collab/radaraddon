@@ -47,8 +47,10 @@ public final class SoldierThreatEvents {
         Vec3 w = BlastWorldPoint.worldOrNull(l, at);
         if (w == null || l.getChunkSource().getChunkNow(Mth.floor(w.x) >> 4, Mth.floor(w.z) >> 4) == null) return;
         if(!(source instanceof FriendlySoldier))for(var s:FriendGroup.all(l)){
-            if(s.isAlive() && SoldierThreats.blastHits(s.getX()-w.x,s.getY()+.9-w.y,s.getZ()-w.z))
+            if(s.isAlive() && SoldierThreats.blastHits(s.getX()-w.x,s.getY()+.9-w.y,s.getZ()-w.z)){
+                s.motion.blast(s,l.getGameTime());
                 s.motion.incident(s,l.getGameTime(),12);
+            }
         }
         if(!own(source) && SiegeInfantry.anyAlive())SiegeInfantry.blast(l, w, l.getGameTime(), via);
     }

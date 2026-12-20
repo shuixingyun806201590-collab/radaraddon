@@ -119,12 +119,16 @@ public final class SoldierFire {
 
     /** onTarget: ticks since this target was first seen (SOLDIER-2: the first second is looser, no instant lock). */
     static int shoot(ServerLevel l, SoldierBody soldier, Vec3 aim, boolean walking, int onTarget, Random rng) {
+        return shoot(l,soldier,aim,walking,onTarget,rng,null);
+    }
+
+    static int shoot(ServerLevel l,SoldierBody soldier,Vec3 aim,boolean walking,int onTarget,Random rng,Vec3 raised) {
         var s = soldier.mob();
         int kind = soldier.kind();
         if (SoldierKind.launcher(kind) || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return SoldierShot.MISS;
         soldier.fired();   // SOLDIER-4A-S: a round leaves the barrel (hit or miss): the clients draw the kick
         if (SoldierMob.DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] shot {} kind {}", s.getId(), kind);   // SOLDIER-4B3
-        Vec3 from = muzzle(soldier, aim);
+        Vec3 from = raised==null ? muzzle(soldier, aim) : raised;
         double range = SoldierKind.RANGE[kind];
         double[] d = SoldierShot.scatter(new double[]{from.x, from.y, from.z}, new double[]{aim.x, aim.y, aim.z}, SoldierShot.sigma(kind, walking, from.distanceTo(aim), onTarget), rng);
         Vec3 dir = new Vec3(d[0], d[1], d[2]);
@@ -143,7 +147,8 @@ public final class SoldierFire {
             if (t >= 0 && (bodyAt < 0 || t < bodyAt)) { bodyAt = t; body = p; }
         }
         // SOLDIER-4D2a: the other side's nearest soldiers (at most NPC_BODIES boxes a round)
-        for (SoldierMob n : SoldierBodies.hostiles(l, soldier, range, NPC_BODIES)) {
+        var nearby=SoldierBodies.hostiles(l,soldier,range,NPC_BODIES);
+        for (SoldierMob n : nearby) {
             var b = n.getBoundingBox().inflate(0.1);
             double t = SoldierShot.enter(o, d, new double[]{b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ}, range);
             if (t >= 0 && (bodyAt < 0 || t < bodyAt)) { bodyAt = t; body = n; }
@@ -175,6 +180,7 @@ public final class SoldierFire {
             default:
                 at = end;
         }
+        if(!musket)for(SoldierMob n:nearby)if(n!=body)SoldierFlyby.pass(n,from,at,l.getGameTime());
         if (musket) return met;   // its smoke, shot sound, fly-by and hit effects
         if (met == SoldierShot.HULL || met == SoldierShot.BLOCK) hitSfx(l, hit, at, dir);   // SFX-HIT-1 card 3.2-9 (only without Musket Mod, L2)
         SoldierFx.shot(l, from, dir, at, met != SoldierShot.MISS);

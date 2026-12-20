@@ -420,6 +420,7 @@ public final class SiegeInfantry {
         for (SiegeSoldier o : of(s.town)) if (o != s && o.isAlive() && o.squad == s.squad) mates.add(o);
         double[] dist = new double[mates.size()];
         for (int i = 0; i < dist.length; i++) dist[i] = mates.get(i).distanceTo(s);
+        for(var mate:mates)mate.noticeLoss(s);
         int i = SoldierShout.nearestWithin(dist, SoldierShout.MAN_DOWN_RANGE);
         if (i >= 0 && q.shout(SoldierShout.MAN_DOWN, now)) mates.get(i).shout(SoldierShout.MAN_DOWN, now);
     }
@@ -445,7 +446,7 @@ public final class SiegeInfantry {
         for (Map.Entry<Integer, List<SiegeSoldier>> e : hit.entrySet()) {
             SoldierSquad q = SQUADS.get(e.getKey());
             if (q == null) continue;
-            for(var member:e.getValue())member.motion.incident(member,now,12);
+            for(var member:e.getValue()){member.motion.blast(member,now);member.motion.incident(member,now,12);}
             boolean fresh = q.duck.blast(now, w.x, w.y, w.z);
             if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] blast at {} {} {} via {} -> squad {} duck until {} (fresh {})", (int) w.x, (int) w.y, (int) w.z, via, q.id, q.duck.until, fresh);
             if (fresh) call(q, e.getValue(), null, SoldierShout.ARTY, now);

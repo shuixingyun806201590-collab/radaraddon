@@ -569,6 +569,7 @@ public final class FriendGroup implements SoldierGroup {
         }
         double[] dist = new double[mates.size()];
         for (int i = 0; i < dist.length; i++) dist[i] = mates.get(i).distanceTo(s);
+        for(var mate:mates)mate.noticeLoss(s);
         int i = SoldierShout.nearestWithin(dist, SoldierShout.MAN_DOWN_RANGE);
         if (i >= 0 && q.shout(SoldierShout.MAN_DOWN, now)) mates.get(i).shout(SoldierShout.MAN_DOWN, now);
     }

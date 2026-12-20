@@ -5,7 +5,7 @@ import static com.yourname.radaraddon.campaign.soldier.SoldierFlourish.*;
 /** Transient client clocks. No bone data is accumulated between draws. */
 public final class SoldierAction {
     // Soldier-local vanilla entity events. They are not replayed when tracking begins.
-    public static final byte STOP=-114, ADVANCE=-113, FLANK=-112, RETURN=-111;
+    public static final byte STOP=-114, ADVANCE=-113, FLANK=-112, RETURN=-111, POINT=-110;
     public static byte orderFor(int shout) {
         return switch(shout) {
             case SoldierShout.CONTACT, SoldierShout.ARTY, SoldierShout.DRONE -> STOP;
@@ -20,8 +20,10 @@ public final class SoldierAction {
     private float front=1, side, wound;
     private boolean bullet;
 
+    public boolean busy(float age){return order!=0 && age-ordered<26 || age-struck<18;}
+
     public boolean receive(byte event,int tick) {
-        if(event<STOP || event>RETURN)return false;
+        if(event<STOP || event>POINT)return false;
         order=event;
         ordered=tick;
         return true;
@@ -51,6 +53,7 @@ public final class SoldierAction {
         float beckon=window(t,4,9,11,16)+.8f*window(t,13,16,17,21);
         float pitch=76, outward=65, elbow=96;
         switch(order) {
+            case POINT -> { pitch=94;outward=38-29*sweep;elbow=58-54*sweep; }
             case STOP -> { pitch=125+6*beckon;outward=81;elbow=48; }
             case ADVANCE -> { pitch+=24*sweep;outward-=49*sweep;elbow-=87*sweep; }
             case FLANK -> { pitch+=21*sweep;outward=19+72*sweep;elbow-=90*sweep; }
