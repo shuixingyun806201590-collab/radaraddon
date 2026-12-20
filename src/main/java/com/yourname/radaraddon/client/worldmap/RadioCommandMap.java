@@ -466,7 +466,13 @@ public final class RadioCommandMap {
                 g.fill(cx-off,cy+row,cx+off+1,cy+row+1,ink);
                 if(off>1)g.fill(cx-off+1,cy+row,cx+off,cy+row+1,0xff20252b);
             }
-            g.drawCenteredString(f,lost?"?":"×",cx,cy-4,ink);
+            String symbol=switch(sight.getInt("vehicle76")){
+                case 1 -> "坦";
+                case 2,3 -> "直";
+                case 4 -> "车";
+                default -> "×";
+            };
+            g.drawCenteredString(f,lost?"?":symbol,cx,cy-4,ink);
             contacts.add(new int[]{cx,cy,wx,wz});
         }
         String hover="";

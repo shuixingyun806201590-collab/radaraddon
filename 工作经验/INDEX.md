@@ -3,7 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
-- [面包架设、装备伤害与远距班组](lessons/2026-12-20-zone74.md)
+- [面包架设、远距交战、接送与 VS 炮塔跟踪](lessons/2026-12-20-zone74.md)
 - [天空合成出现蓝色圆盘与远景过亮](lessons/2026-12-21-frame75.md)
 - [光影预览可用，游戏资源名无效](lessons/2026-12-20-optics74.md)
 - [城防落点、分区耗时与录像玩家隔离](lessons/2026-12-20-zone72.md)

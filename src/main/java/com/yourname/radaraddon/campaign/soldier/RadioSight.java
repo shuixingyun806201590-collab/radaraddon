@@ -45,6 +45,7 @@ public final class RadioSight {
         com.yourname.radaraddon.campaign.RegionOrders.witnessed(viewer,(squad,p)->{
             var row=new CompoundTag();
             row.putLong("seen",now);row.putInt("x",(int)Math.floor(p.x));row.putInt("z",(int)Math.floor(p.z));
+            if(squad<0)row.putInt("vehicle76",(squad>>>26)&7);
             last.put(squad,row);
             if(last.size()>64)last.remove(last.keySet().iterator().next());
         });

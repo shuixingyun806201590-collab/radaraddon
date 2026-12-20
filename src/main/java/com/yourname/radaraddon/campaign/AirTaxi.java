@@ -62,7 +62,8 @@ public final class AirTaxi {
         if(s==null || !"ch53-lift".equals(s.blueprint) || !s.dim.equals(player.serverLevel().dimension()))return "§e未找到运输机";
         HeliPilot p=HeliDriver.pilot(s.shipId);
         if(p==null)return "§e运输机暂不可用";
-        if(p.carrying || p.taxi!=null && p.taxi.committed())return "§e请等乘员下机";
+        if(p.carrying || p.taxi!=null && p.taxi.committed() ||
+                RegionOrders.remoteGroups(player.serverLevel()).hasCargo("R"+s.id,player.getUUID()))return "§e请等乘员下机";
         if(p.taxi!=null)p.taxi.close(player.serverLevel(),p);
         return "§a已交还区域指挥";
     }
@@ -72,6 +73,25 @@ public final class AirTaxi {
             groups.isEmpty()?Set.of():new LinkedHashSet<>(Arrays.asList(groups.split(","))),false);
     }
     static String dispatch(ServerPlayer player,AirSupportSortie s,String op,double x,double z,Set<String> groups,boolean append){
+        if(s==null || !player.getUUID().equals(s.owner) || !s.dim.equals(player.serverLevel().dimension()))
+            return "§e请先召唤 CH-53";
+        var service=RegionOrders.get(player.serverLevel());
+        String key="R"+s.id;
+        if(service.outside.hasCargo(key,s.owner)){
+            if(op.equals("cancel")){
+                String result=navigate(player,s,op,x,z,groups,append);
+                if(result.startsWith("§a") && service.outside.cancelLift(player.serverLevel(),s.owner,key))service.setDirty();
+                return result;
+            }
+            if(!op.equals("unload") || !groups.isEmpty())return "§e接送中，请单独指定卸载位置或取消";
+            var result=service.outside.transport(player,key,op,groups,x,z,append);
+            if(result==null)return "§e接送任务已变化";
+            if(result.startsWith("§a"))service.setDirty();
+            return result;
+        }
+        return navigate(player,s,op,x,z,groups,append);
+    }
+    static String navigate(ServerPlayer player,AirSupportSortie s,String op,double x,double z,Set<String> groups,boolean append){
         if(!player.isAlive() || player.isSpectator())return "§e当前无法指挥";
         ServerLevel l=player.serverLevel();
         if(s==null || !player.getUUID().equals(s.owner) || !"ch53-lift".equals(s.blueprint) ||
@@ -126,6 +146,24 @@ public final class AirTaxi {
         if(!append)t.orders.clear();
         t.start(l,order,now);
         return board?"§aCH-53 正在接人":delivery?"§aCH-53 已接收降落指令":"§aCH-53 前往指定位置悬停";
+    }
+    /** Remote passengers that materialized before pickup already have a server-validated order.
+     * Use the exact surviving UUIDs, even before FriendGroup has refreshed its roster. */
+    public static boolean resume(ServerLevel l,AirSupportSortie s,Set<UUID> members,Vec3 drop){
+        if(s==null || s.owner==null || !s.dim.equals(l.dimension()) || !"ch53-lift".equals(s.blueprint)
+                || members.isEmpty() || members.size()>6 || s.state!=AirSupportSortie.LOITER
+                || l.getGameTime()>=s.untilTick || extending(s))return false;
+        HeliPilot pilot=HeliDriver.pilot(s.shipId);
+        if(pilot==null || !pilot.transport() || pilot.taxi==null || pilot.taxi.busyCabin())return false;
+        Map<UUID,Vec3> people=new LinkedHashMap<>();
+        for(UUID id:members){
+            if(!(l.getEntity(id) instanceof FriendlySoldier soldier) || !s.owner.equals(soldier.owner())
+                    || !soldier.isAlive() || soldier.isPassenger() || soldier.busyTransport())return false;
+            people.put(id,soldier.position());
+        }
+        Vec3 p=drop==null?people.values().iterator().next():drop;
+        pilot.taxi.start(l,new ShuttleOrder(drop==null?"board":"unload",new TacV(p.x,0,p.z),people),l.getGameTime());
+        return true;
     }
     private boolean busyCabin(){
         return unloading || ropes || boardedAt>=0 || insideTicks>0 ||

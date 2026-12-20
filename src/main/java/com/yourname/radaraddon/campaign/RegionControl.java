@@ -245,8 +245,11 @@ public final class RegionControl {
         boolean manual=op.equals("embark");
         boolean lift=op.equals("unload") || op.equals("board") || manual;
         FriendlyTank ground=null;
+        if(!op.equals("dismount") && picked.stream().anyMatch(service.outside::onboard))
+            return "已安排接送，请先选择载具卸载或让步兵下车";
         if(op.equals("dismount")){
             if(append || picked.stream().anyMatch(k->service.units.get(k).type()!=Participant.FOOT))return "请只选步兵";
+            if(service.outside.dismount(me,picked))service.setDirty();
             FriendlyArmor.exit(p.serverLevel(),picked);
             return "§a已通知停车下客";
         }
@@ -269,6 +272,21 @@ public final class RegionControl {
             if(!lift && append && route!=null && route.queue.size()>=RegionTask.MAX_QUEUE)return "队列已满";
         }
         if(manual && (infantry.isEmpty() || (flight==null)==(ground==null)))return "请指定一台载具及步兵小队";
+        if(lift && (ground!=null || flight!=null)){
+            String key=ground!=null?"T"+ground.token:aircraft;
+            if(ground!=null && ground.ride!=null && !ground.ride.empty())return "载具正在接送实体步兵";
+            String answer=service.outside.transport(p,key,op,infantry,r.x()+.5,r.z()+.5,append);
+            if(answer!=null){
+                if(answer.startsWith("§a")){
+                    service.setDirty();
+                    if(t!=null){
+                        for(var k:infantry){t.routes.remove(k);t.release(k);}
+                        service.changed(t,"远距接送");
+                    }
+                }
+                return answer;
+            }
+        }
         if(ground!=null){
             if(append || ground.ride!=null && ground.ride.busy())return "载具正在接送，请稍候";
             var soldiers=RegionSquads.manifest(p.serverLevel(),me,infantry);
@@ -409,6 +427,7 @@ public final class RegionControl {
                     row.putDouble("legX",next.x);row.putDouble("legZ",next.z);row.putInt("eta",pilot.eta());
                 }
             }
+            s.outside.vehicleReport(u.key(),row);
             rows.add(row);
             if(rows.size()>=96)break;
         }

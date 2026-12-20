@@ -403,6 +403,21 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
     static void exit(ServerLevel l,java.util.Set<String> keys){
         for(var t:ACTIVE.values())if(t.level==l && t.ride!=null && !keys.contains("T"+t.token))t.ride.unload(keys);
     }
+    static void remoteFront(ServerLevel l,java.util.function.Consumer<FrontTank> sink){
+        for(var v:FRONT.values())if(!v.home && !v.drill && v.death<0 && v.present(l)
+                && v.core.getPersistentData().hasUUID("FrontSpawn")
+                && v.token.equals(v.core.getPersistentData().getUUID("FrontSpawn")))sink.accept(v);
+    }
+    static void remoteTanks(ServerLevel l,java.util.function.Consumer<FriendlyTank> sink){
+        for(var t:ACTIVE.values()){
+            if(t.level!=l || t.build!=null || t.returning || t.ship<=0 || t.token==null)continue;
+            var front=FRONT.get(t.ship);
+            if(front!=null){
+                if(!front.home || front.drill || front.death>=0 || !front.present(l) || !t.token.equals(front.token))continue;
+            }else if(!t.token.equals(campaignToken(l,t.ship)))continue;
+            sink.accept(t);
+        }
+    }
     static FriendlyTank transport(ServerLevel l,String key,UUID owner) {
         for(FriendlyTank t:ACTIVE.values())
             if(t.level==l && java.util.Objects.equals(owner,t.owner) && t.mode.equals("auto") && !t.returning && key.equals("T"+t.token))return t;

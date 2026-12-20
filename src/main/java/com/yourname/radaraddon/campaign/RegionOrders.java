@@ -45,7 +45,7 @@ public final class RegionOrders extends SavedData {
     private long lastScan=-100,lastAuto=-100,lastSnapshot=-100;
     boolean enabled=true, urgent=true;
 
-    private final com.yourname.radaraddon.campaign.soldier.RemoteSquads outside=new com.yourname.radaraddon.campaign.soldier.RemoteSquads();
+    final com.yourname.radaraddon.campaign.soldier.RemoteSquads outside=new com.yourname.radaraddon.campaign.soldier.RemoteSquads();
     static com.yourname.radaraddon.campaign.soldier.RemoteSquads remoteGroups(ServerLevel l){return get(l).outside;}
     public static void witnessed(ServerPlayer viewer,java.util.function.BiConsumer<Integer,Vec3> sink){
         var l=viewer.serverLevel();
@@ -59,9 +59,12 @@ public final class RegionOrders extends SavedData {
                 || plan!=null && plan.joined.contains(owner) && plan.team.equals(team(viewer)),sink);
     }
     public static int remote(ServerLevel l,UUID owner,int town){return get(l).outside.count(owner,town);}
-    public static void splash(ServerLevel l,Vec3 point,double radius){
+    public static void splash(ServerLevel l,Vec3 point,double radius,UUID event,boolean primary){
         if(l.dimension()!=net.minecraft.world.level.Level.OVERWORLD || !l.getServer().isSameThread())return;
-        var data=get(l);data.outside.blast(l,point,radius);data.setDirty();
+        var d=CampaignSavedData.get(l);
+        if(!d.enabled || d.paused)return;
+        var data=get(l);
+        if(data.enabled && data.outside.blast(l,point,radius,event,primary))data.setDirty();
     }
     static RegionOrders get(ServerLevel l) {
         return l.getDataStorage().computeIfAbsent(RegionOrders::load,RegionOrders::new,"radaraddon_coordination");
