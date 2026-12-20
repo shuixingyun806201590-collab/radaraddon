@@ -1,5 +1,5 @@
 # 交接
-- 海猴 city54 [大气与海浪](docs/ai/tasks/2026-12-20-optics74.md) feature-optics74-20261220，云、光影、地表渲染，核对 guard-50 合线后交付。
+- 海猴 city54 [大气与海浪](docs/ai/tasks/2026-12-20-optics74.md) feature-optics74-20261220@014cc9b21f92，含 b119671dec04，已登记实装 432FF9B8，84/84，未推，实机待验。
 - guard-50 [战区与拍摄](docs/ai/tasks/2026-12-20-zone72.md) fix-zone72-20261220@b119671dec04，含光影 142039d9246f 和步兵 0c15a14eb2ea，海猴实装 AF97F9B0，83/83，未推，实机待验。
 - 海猴 city54 [内置光影](docs/ai/tasks/2026-12-20-optics73.md) feature-optics73-20261220@142039d9246f 含步兵三版，已装 3FF4CCC3，81/81，guard-50 已含，未外推，实机待验。
 - 海猴 Codex [步兵动作三版](docs/ai/tasks/2026-12-20-soldier-motion.md) integrate-soldier-motion-20261220@f5bfbd2af7da 含 7c2c1d504972、天气72，已装 49FFC775，待实测。未推，guard-50 已导入并登记。
