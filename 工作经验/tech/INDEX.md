@@ -77,3 +77,5 @@
 
 - [TK-026](TK-026-ai-enemies-guide.md)：AI 敌人总览（12-02 重整）：ACM/战术/地面/舰船/互殴现行命令、ACM 训练流程（`/radar_bench` 已删）、各系统详细卡地图。
 
+
+- [TK-INF](TK-INF-rig.md) 步兵卧姿枪口、局部偏航、索降阶段和渲染时间。
