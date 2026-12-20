@@ -1,0 +1,9 @@
+modLoader="lowcodefml"
+loaderVersion="[47,)"
+license="MIT"
+[[mods]]
+modId="haihou_frame_present"
+version="1.0"
+displayName="Haihou Frame Present"
+displayTest="IGNORE_ALL_VERSION"
+description="Client-side frame presentation counter for the Haihou SR profile."
