@@ -1,5 +1,5 @@
 # 交接
-- guard-50 [交战慢帧和战壕](docs/ai/tasks/2026-12-22-combat80.md) integrate-combat80-20261222，D:/CodexBuilds/haihou-frame77/combat80/merged。客户端特效、战役机体生命周期、演练场、步兵、坦克和虚拟化，基线 a30c069d3ca2 + 4cf336b6f，保留附件 E106464D。
+- guard-50 [交战慢帧和战壕](docs/ai/tasks/2026-12-22-combat80.md) integrate-combat80-20261222，D:/CodexBuilds/haihou-frame77/combat80/merged。客户端特效、战役机体生命周期、演练场、步兵、坦克和虚拟化，基线 a30c069d3ca2 + 4cf336b6f，保留附件 E106464D。 已装 76e3ea012e37 / 00D75B7A，主 388 电台 19。演练同档回放一对二，旁观后原数恢复。未推，后续保留此本地提交。
 - guard-50 [补帧阈值与图形同步](docs/ai/tasks/2026-12-22-frame79.md) fix-frame79-20261222，海猴本机仅更新 continuity E106464D，保留主包 a30c069d3ca2，89/89。回放与隔离验证通过，尖峰仍有，实飞待验，未推。
 - guard-50 [真实帧优先](docs/ai/tasks/2026-12-21-frame78.md) perf-frame78-20261221 基于 2e546e2b00d7，隔离平均 85.47，1% low 27.53，未达标。用户授权先试用，trial-frame78-20261222 仅本机组包与安装，主包及 continuity，未推送。
 - guard-50 [帧生成复核](docs/ai/tasks/2026-12-21-frame77.md) perf-frame77-20261221，基于 7731bf1e8，天气与光影恢复为 cc0f01f07 的源码，保留步兵与战区。2e546e2b00d7 已本机实装，912596AD，88/88。原生 DLSS-G X4 配套 continuity 0F5A62A6，正式成品隔离 +55.1/+53.2，真实约 30。保留天气回退，未推未通知。
