@@ -32,10 +32,9 @@ final class FrontTankMarch {
     int offset(int attempt) {
         int distance = REAR - ticks / STEP;
         if (distance >= 16) return distance;
-        int lane = Math.floorMod(attempt, 11);
-        if (distance <= -16 && lane % 3 == 1)
-            return Math.max(distance, -16 - (lane / 3) * 7);
-        return 16 + (lane * 7) % 23;
+        int lane = Math.floorMod(attempt, 13);
+        if (distance <= -16 && (lane & 1) == 1) return distance;
+        return 0; // Walk complete. Let the pad adapt to the local trench spacing.
     }
 
     static boolean canDeploy(boolean oppositeReady, long heldSince, long now) {

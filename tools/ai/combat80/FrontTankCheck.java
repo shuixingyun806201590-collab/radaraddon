@@ -52,7 +52,9 @@ public final class FrontTankCheck {
                 for(int n=0;n<192;n++){
                     int k=sector.from()+(17*n+96)%192;
                     old|=fits(sector,side,k,32,x,z);
-                    newer|=fits(sector,side,k,copy.offset(n),x,z);
+                    int sign=side==0?e.home():-e.home();
+                    int candidate=FrontTankPad.depth(sector,sign,k,10,n,copy.offset(n));
+                    newer|=fits(sector,side,k,candidate,x,z);
                 }
                 total++;if(old)previous++;if(newer)current++;
                 assert newer : seed+" side="+side+" close="+close;
