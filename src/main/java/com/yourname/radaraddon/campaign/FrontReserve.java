@@ -15,14 +15,23 @@ public final class FrontReserve {
     private final List<Integer> groups=new ArrayList<>();
     private static final int[] UNKITTED=new int[5];
     private long time;
+    private Map<Long,FrontTanks> armor=Map.of();
+    private final List<Seat> vehicles=new ArrayList<>();
+    private record Seat(FrontTanks line,int slot){}
+    void armor(Map<Long,FrontTanks> lines){armor=lines;}
 
     public static FrontReserve of(ServerLevel l){
         return CampaignSiegeData.get(l).fronts.battle.standby;
     }
     void forget(int town){
-        dormant.keySet().removeIf(s->s.edge().held()==town || s.edge().other()==town);
+        dormant.keySet().removeIf(s->{
+            if(s.edge().held()!=town && s.edge().other()!=town)return false;
+            var line=armor.get(s.key());
+            if(line!=null)line.retire();
+            return true;
+        });
     }
-    void clear(){dormant.clear();sources.clear();groups.clear();}
+    void clear(){dormant.clear();sources.clear();groups.clear();vehicles.clear();armor=Map.of();}
 
     // Rebuild in the same pass that transfers ownership to/from FrontPlatoon.
     void advance(CampaignFronts fronts,List<FrontEdge> edges,Map<FrontSector,FrontParty[]> active,
@@ -54,12 +63,13 @@ public final class FrontReserve {
     }
     // The reversible drill owns its own ledgers. Never report a test kill to
     // the campaign, and never run this pass while either platoon is physical.
-    void exercise(FrontSector sector, FrontRoster[] sides, long now){
+    void exercise(FrontSector sector, FrontRoster[] sides, long now,FrontTanks tanks){
         clear();
         time=now;
         replenish(sides[0],sector,sector.edge().home());
         replenish(sides[1],sector,-sector.edge().home());
         dormant.put(sector,sides);
+        armor=Map.of(sector.key(),tanks);
         var frames=new ArrayList<RemoteBattle>();
         sample(frames);
         RemoteBattle.resolve(frames);
@@ -89,7 +99,7 @@ public final class FrontReserve {
     /** Add unobserved groups to the SAME simultaneous resolution as radio
      * squads and vehicles. Bind results by array position, not a display ID. */
     public void sample(List<RemoteBattle> frames){
-        sources.clear();groups.clear();
+        sources.clear();groups.clear();vehicles.clear();
         for(var entry:dormant.entrySet())for(int side=0;side<2;side++){
             var roster=entry.getValue()[side];
             var watch=roster.watch;
@@ -116,6 +126,16 @@ public final class FrontReserve {
                 frames.add(frame);sources.add(roster);groups.add(group);
             }
         }
+        for(var area:dormant.keySet()){
+            var line=armor.get(area.key());
+            if(line==null)continue;
+            for(int i=0;i<FrontArmor.CAP;i++){
+                var v=line.remote(i);
+                if(v==null)continue;
+                frames.add(v.frame(area.key(),i,time));
+                vehicles.add(new Seat(line,i));
+            }
+        }
     }
     public void apply(List<RemoteBattle> frames,int first){
         for(int i=0;i<sources.size();i++){
@@ -125,7 +145,11 @@ public final class FrontReserve {
             r.watch.pressure(group,RemoteBattle.stress(frame.pressure,frame.loss));
             if(frame.loss>0)r.watch.damage(r,group,frame.loss,time,frame.key.hashCode()^time);
         }
-        sources.clear();groups.clear();
+        for(int i=0;i<vehicles.size();i++){
+            var seat=vehicles.get(i);
+            seat.line.damage(seat.slot,frames.get(first+sources.size()+i).loss,time);
+        }
+        sources.clear();groups.clear();vehicles.clear();
     }
     /** Caller already deduplicated the explosion. Never debit a physical squad here. */
     public boolean blast(Vec3 center,double radius){
@@ -142,6 +166,16 @@ public final class FrontReserve {
                 watch.damage(r,group,loss,time,center.hashCode()^time);
                 watch.pressure(group,watch.pressure(group)+loss*1.7);
                 changed=true;
+            }
+        }
+        for(var area:dormant.keySet()){
+            var line=armor.get(area.key());
+            if(line==null)continue;
+            for(int i=0;i<FrontArmor.CAP;i++){
+                var v=line.remote(i);
+                if(v==null)continue;
+                double distance=center.distanceTo(Vec3.atCenterOf(v.pos));
+                if(distance<radius){line.damage(i,(radius-distance)*4,time);changed=true;}
             }
         }
         return changed;

@@ -70,7 +70,7 @@ final class FrontBattle {
             var e=entry.getKey().edge();
             if(e.held()!=town && e.other()!=town)return false;
             var row=armor.get(entry.getKey().key());
-            if(row!=null)row.observe(null,null);
+            if(row!=null)row.retire();
             for(var side:entry.getValue())side.troops.close();
             return true;
         });
@@ -154,6 +154,7 @@ final class FrontBattle {
                 return new FrontParty[]{create(key,home,time,done),create(key,-home,time,done)};
             });
             standby.advance(fronts,edges,active,reserves,time);
+            standby.armor(armor);
         }
         if(time%10==0){
             for(var row:armor.values())row.observe(null,null);
@@ -229,7 +230,7 @@ final class FrontBattle {
     boolean retire(ServerLevel l,long time){
         standby.clear();
         if(armor.isEmpty())return false;
-        for(var row:armor.values())row.observe(null,null);
+        for(var row:armor.values())row.retire();
         armor.values().removeIf(row->!row.maintain(l,time));
         return true;
     }

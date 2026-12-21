@@ -29,6 +29,8 @@ final class FrontTank {
     GroundTankBuild build;
     GroundCoreBlockEntity core;
     boolean fielded, lost, drill;
+    FrontHull parked;
+    double carriedLoss;
     BlockPos goal,crossing;
     boolean crossed;
     int attempt;
@@ -46,6 +48,7 @@ final class FrontTank {
         var t=new CompoundTag();
         t.putInt("slot",slot);t.putUUID("spawn",token);t.putUUID("owner",owner);
         t.putBoolean("home",home);t.putString("team",team);t.putBoolean("fielded",fielded);
+        t.putDouble("carried80",carriedLoss);
         t.putLong("ship",build==null?id:GroundTankSpawner.shipId(build));
         if(goal!=null)t.putLong("approach",goal.asLong());
         if(crossing!=null)t.putLong("crossing75",crossing.asLong());
@@ -56,6 +59,7 @@ final class FrontTank {
     static FrontTank load(CompoundTag t){
         if(t.getLong("ship")<=0 || !t.hasUUID("owner") || !t.hasUUID("spawn"))return null;
         var v=new FrontTank(t.getUUID("spawn"),t.getBoolean("home"),t.getUUID("owner"),t.getString("team"));
+        v.carriedLoss=t.getDouble("carried80");
         v.id=t.getLong("ship");v.fielded=t.getBoolean("fielded");
         if(t.contains("approach"))v.goal=BlockPos.of(t.getLong("approach"));
         if(t.contains("crossing75"))v.crossing=BlockPos.of(t.getLong("crossing75"));
@@ -127,6 +131,9 @@ final class FrontTank {
                     || !token.equals(tag.getUUID("SupportOrder"))))return end(fielded);
         }
         if(!built || c==null || !wanted || home && !team.equals(observerTeam)){
+            // Only park the exact healthy, identified hull relinquished by
+            // its observer. Interrupted assembly and wrecks never mint a unit.
+            if(!wanted && fielded && built && c!=null)parked=FrontHull.park(this,ship);
             FriendlyArmor.frontExit(this);
             if(navigating)GroundNavGoto.stop(id);
             GroundGuardCombat.buildFinished(l,id,null,false);

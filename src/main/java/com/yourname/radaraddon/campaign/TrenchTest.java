@@ -108,7 +108,7 @@ public final class TrenchTest extends SavedData {
         if(field.log.writes.isEmpty())return prefix+"无可施工位置，请远离城市、道路和水面，在开阔平地重新执行。";
         String summary=prefix+"已建 "+field.log.writes.size()+" 格，阵地 "+field.sites.size()+" 处，跳过 "+field.skipped+" 段";
         if(!battle)return summary+"。输入 /campaign test trench battle 开战";
-        if(pair==null)return summary+(occupied()?"。远距演练中，接近后恢复双方守军":"。等待演练玩家到场");
+        if(pair==null)return summary+(occupied()?"。远距演练中，接近后恢复双方守军"+tanks.remoteStatus():"。等待演练玩家到场");
         return prefix+"满烈度 · 步兵 我 "+pair[0].troops.count()+"/50 敌 "+pair[1].troops.count()
                 +"/50 · N-54 我 "+tanks.count(l,true)+" 敌 "+tanks.count(l,false)
                 +tanks.status(l);
@@ -177,7 +177,7 @@ public final class TrenchTest extends SavedData {
         if(!active){
             if(pair!=null){stop(l);setDirty();}
             if(!clearing && battle && field.built() && now%20==0 && occupied()){
-                exercise.exercise(sector(),sides,now);
+                exercise.exercise(sector(),sides,now,tanks);
                 setDirty();
             }
             if(tanks.occupied() && now%5==0){tanks.maintain(l,now);setDirty();}

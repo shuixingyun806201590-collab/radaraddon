@@ -18,6 +18,18 @@ import net.minecraft.world.phys.Vec3;
 final class FrontTanks {
     final FrontArmor plan=new FrontArmor();
     private final FrontTank[] slots=new FrontTank[FrontArmor.CAP];
+    final FrontHull[] parked=new FrontHull[FrontArmor.CAP];
+    private boolean retiring;
+    void retire(){retiring=true;java.util.Arrays.fill(parked,null);observe(null,null);}
+    FrontHull remote(int i){return slots[i]==null && observer==null?parked[i]:null;}
+    void damage(int i,double hit,long now){
+        var v=remote(i);
+        if(v==null || !(hit>0))return;
+        v.loss+=hit;
+        if(v.loss>=FrontHull.MAX){
+            parked[i]=null;plan.destroyed(i,now);arrivals[i].restore(0);pads[i]=null;
+        }
+    }
     private final BlockPos[] pads=new BlockPos[FrontArmor.CAP];
     private final int[] attempts=new int[FrontArmor.CAP];
     private final FrontTankMarch[] arrivals=new FrontTankMarch[FrontArmor.CAP];
@@ -36,6 +48,7 @@ final class FrontTanks {
             if(v!=null)text.append(v.build==null?"等车体加载":"装配中");
             else if(!plan.ready(i,l.getGameTime()))text.append("战损补车中");
             else if(pads[i]!=null)text.append("落点就绪");
+            else if(parked[i]!=null)text.append("恢复原车，寻找安全地面");
             else if(!waiting.isEmpty())text.append(waiting);
             else if(arrivals[i].remaining()>16)text.append("行军余").append(arrivals[i].remaining()).append("米");
             else text.append("查找安全地面 ").append(attempts[i]);
@@ -57,6 +70,9 @@ final class FrontTanks {
             if(slots[i].death>=0)due[i]=slots[i].death+FrontArmor.RESPAWN;
             else hulls.add(slots[i].save(i));
         }
+        ListTag remote=new ListTag();
+        for(int i=0;i<slots.length;i++)if(parked[i]!=null)remote.add(parked[i].save(i));
+        t.put("parked80",remote);
         int[] approach=new int[slots.length];
         for(int i=0;i<slots.length;i++)approach[i]=arrivals[i].elapsed();
         t.putIntArray("march80",approach);
@@ -74,10 +90,23 @@ final class FrontTanks {
             int i=h.getInt("slot");
             if(i>=0 && i<row.slots.length)row.slots[i]=FrontTank.load(h);
         }
+        for(Tag raw:t.getList("parked80",Tag.TAG_COMPOUND)){
+            var saved=(CompoundTag)raw;
+            int i=saved.getInt("slot");
+            if(i<0 || i>=row.slots.length || !row.plan.ready(i,now))continue;
+            var v=FrontHull.load(saved);
+            if(v==null || i<2 && v.home!=(i==0))continue;
+            row.parked[i]=v;row.arrivals[i].restore(Integer.MAX_VALUE);
+        }
         return row;
     }
     void markDrill(){
         for(var v:slots)if(v!=null)v.drill=true;
+    }
+    String remoteStatus(){
+        int home=0,away=0;
+        for(var v:parked)if(v!=null){if(v.home)home++;else away++;}
+        return home+away==0?"":" · 远距 N-54 我 "+home+" 敌 "+away;
     }
     boolean occupied(){
         for(var tank:slots)if(tank!=null)return true;
@@ -89,6 +118,7 @@ final class FrontTanks {
         return count;
     }
     void observe(ServerPlayer viewer,FrontParty[] pair){
+        if(viewer!=null)retiring=false;
         observer=viewer;parties=pair;
         team=viewer==null?null:TaovFactionBridge.teamKey(viewer);
     }
@@ -101,10 +131,19 @@ final class FrontTanks {
             if(v!=null && v.finished(l,watching,watching?observer.getUUID():null,team)){
                 if(v.drill)com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.release(l,v.token);
                 if(v.lost)plan.destroyed(i,v.death>=0?v.death:time);
-                if(v.fielded || v.lost)arrivals[i].restore(0);
+                if(v.lost || retiring){
+                    parked[i]=null;arrivals[i].restore(0);
+                }else if(v.parked!=null){
+                    parked[i]=v.parked;arrivals[i].restore(Integer.MAX_VALUE);attempts[i]=0;
+                }else if(v.fielded)arrivals[i].restore(0);
                 slots[i]=null;
                 retry=time+20;
             }
+            if(slots[i]!=null && slots[i].fielded && slots[i].present(l) && parked[i]!=null){
+                parked[i].restore(l,slots[i]);
+                parked[i]=null;
+            }
+            if(parked[i]!=null)keep=true;
             if(entering && watching && slots[i]!=null && v.crossed && parties!=null){
                 int side=v.home?0:1;
                 parties[side].attack(l,parties[1-side],time);
@@ -193,7 +232,18 @@ final class FrontTanks {
             }
             if(pads[i]==null){
                 int attempt=attempts[i]++;
-                var candidate=locate(l,d,cd,bp,parties[side],side,i,attempt,arrivals[i].offset(attempt));
+                var survivor=parked[i];
+                BlockPos candidate=null;
+                if(survivor!=null && attempt==0 && survivor.home==(side==0)){
+                    var p=survivor.pos;
+                    var e=section.edge();
+                    int k=e.major(p.getX(),p.getZ());
+                    int sign=side==0?e.home():-e.home();
+                    if(k==section.clamp(k) && Math.abs(e.minor(p.getX(),p.getZ())-e.at(k))<=180
+                            && !GroundTankSpawner.reserved(l,bp,p.getX()+.5,p.getZ()+.5))
+                        candidate=FrontTankPad.check(l,d,cd,section,sign,p.below(),radius(bp),width(bp),bp.size.getY()+3);
+                }
+                if(candidate==null)candidate=locate(l,d,cd,bp,parties[side],side,i,attempt,arrivals[i].offset(attempt));
                 if(candidate!=null && FrontTankPad.paired(target,candidate)){
                     pads[i]=candidate;padAt[i]=time;
                 }
