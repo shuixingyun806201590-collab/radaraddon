@@ -313,6 +313,10 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         v.death=sd.fronts.clock();
         sd.setDirty();
     }
+    static boolean frontAlly(ServerLevel l,long id){
+        var v=FRONT.get(id);
+        return v!=null && v.home && v.present(l);
+    }
     public static boolean frontEnemy(ServerLevel l,long id){
         var v=FRONT.get(id);
         return v!=null && !v.home && v.present(l);

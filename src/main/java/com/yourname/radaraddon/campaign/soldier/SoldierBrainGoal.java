@@ -978,7 +978,7 @@ public final class SoldierBrainGoal extends Goal {
                 shipRef = c.isPresent() ? c.get().pos() : null;
             }
         }
-        sense.friendlyInLine = aim != null && (body.group().friendInLine(body, eye, aim) || CampaignGepardGun.friendlyInLine(l, eye, aim, ship > 0 ? ship : -1L));
+        sense.friendlyInLine = aim != null && (body.group().friendInLine(body, eye, aim) || CampaignGepardGun.friendlyInLine(l, eye, aim, ship > 0 ? ship : -1L, s instanceof FriendlySoldier));
         // SOLDIER-2b / GV-21: what this soldier sees goes to its group (the town's memory and shared vision; SiegeGroup.sighted)
         if (aim != null) body.group().sighted(body, aim, person, ship, l, l.getGameTime());
         body.group().visited(body);

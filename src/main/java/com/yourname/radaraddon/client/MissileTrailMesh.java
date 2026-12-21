@@ -23,18 +23,40 @@ public final class MissileTrailMesh {
   Vec3 axis=b.subtract(a),normal=axis.cross(a.add(b).scale(-.5));
   return normal.lengthSqr()>1e-9?normal.normalize():cameraRight;
  }
+ private static final double[] THIN={-1,0,1};
+ // The original integrated opacity across the ribbon is 1.205. Keep
+ // that density when reducing five strips to two on thin, distant trails.
+ private static final float[] THIN_OPACITY={0,1.205f,0};
+ // Vanilla sequential quad indices are (0,1,2,2,3,0), the same
+ // two triangles as the fallback. No per-draw index buffers or sorting.
+ public static void smoke(BufferBuilder out,Matrix4f m,MissileTrailSegment s,boolean thin,boolean indexed){
+  ribbon(out,m,s,thin?THIN:LANES,thin?THIN_OPACITY:OPACITY,indexed);
+ }
  public static void smoke(BufferBuilder out,Matrix4f m,MissileTrailSegment s){
+  ribbon(out,m,s,LANES,OPACITY,false);
+ }
+ private static void ribbon(BufferBuilder out,Matrix4f m,MissileTrailSegment s,double[] lanes,float[] opacity,boolean indexed){
   double distance=Math.sqrt(s.distanceSquared());
   float aa=MissileTrailStyle.ribbonAlpha(s.ageA(),distance),ab=MissileTrailStyle.ribbonAlpha(s.ageB(),distance);
   // Adjacent segments share their endpoint side and radius: no turn-dependent gaps or double seams.
-  for(int i=0;i<LANES.length-1;i++){
-   Vec3 a0=s.a().add(s.sideA().scale(s.widthA()*LANES[i])),a1=s.a().add(s.sideA().scale(s.widthA()*LANES[i+1]));
-   Vec3 b0=s.b().add(s.sideB().scale(s.widthB()*LANES[i])),b1=s.b().add(s.sideB().scale(s.widthB()*LANES[i+1]));
-   quad(out,m,a0,a1,b1,b0,.79f,.82f,.85f,aa*OPACITY[i],aa*OPACITY[i+1],ab*OPACITY[i+1],ab*OPACITY[i]);
+  Vec3 a0=s.a().add(s.sideA().scale(-s.widthA())),b0=s.b().add(s.sideB().scale(-s.widthB()));
+  for(int i=0;i<lanes.length-1;i++){
+   Vec3 a1=s.a().add(s.sideA().scale(s.widthA()*lanes[i+1]));
+   Vec3 b1=s.b().add(s.sideB().scale(s.widthB()*lanes[i+1]));
+   if(indexed){
+    vertex(out,m,a0,.79f,.82f,.85f,aa*opacity[i]);
+    vertex(out,m,a1,.79f,.82f,.85f,aa*opacity[i+1]);
+    vertex(out,m,b1,.79f,.82f,.85f,ab*opacity[i+1]);
+    vertex(out,m,b0,.79f,.82f,.85f,ab*opacity[i]);
+   }else quad(out,m,a0,a1,b1,b0,.79f,.82f,.85f,aa*opacity[i],aa*opacity[i+1],ab*opacity[i+1],ab*opacity[i]);
+   a0=a1;b0=b1;
   }
  }
  /** Uses an existing bread smoke sprite, with no particle objects and no moving emitter attachment. */
  public static void billows(BufferBuilder out,Matrix4f m,MissileTrailSegment s,Vec3 right,Vec3 up,int count){
+  billows(out,m,s,right,up,count,false);
+ }
+ public static void billows(BufferBuilder out,Matrix4f m,MissileTrailSegment s,Vec3 right,Vec3 up,int count,boolean indexed){
   if(count<=0)return;
   double distance=Math.sqrt(s.distanceSquared()),length=s.a().distanceTo(s.b());
   Vec3 axis=s.b().subtract(s.a()).normalize(),view=s.a().add(s.b()).normalize();
@@ -52,11 +74,14 @@ public final class MissileTrailMesh {
        *(float)((.19+.09*Math.exp(-age/100))*visibility);
    // Thin gaps survive, while overdraw along an end-on path stays bounded.
    float tone=(float)(.84+.07*Math.sin(phase));
-   tex(out,m,center.subtract(x).subtract(y),0,1,tone,alpha);
+   Vec3 lo=center.subtract(x).subtract(y),hi=center.add(x).add(y);
+   tex(out,m,lo,0,1,tone,alpha);
    tex(out,m,center.add(x).subtract(y),1,1,tone,alpha);
-   tex(out,m,center.add(x).add(y),1,0,tone,alpha);
-   tex(out,m,center.subtract(x).subtract(y),0,1,tone,alpha);
-   tex(out,m,center.add(x).add(y),1,0,tone,alpha);
+   tex(out,m,hi,1,0,tone,alpha);
+   if(!indexed){
+    tex(out,m,lo,0,1,tone,alpha);
+    tex(out,m,hi,1,0,tone,alpha);
+   }
    tex(out,m,center.subtract(x).add(y),0,0,tone,alpha);
   }
  }

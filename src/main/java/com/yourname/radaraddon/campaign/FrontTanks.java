@@ -20,7 +20,28 @@ final class FrontTanks {
     private final FrontTank[] slots=new FrontTank[FrontArmor.CAP];
     private final BlockPos[] pads=new BlockPos[FrontArmor.CAP];
     private final int[] attempts=new int[FrontArmor.CAP];
-    private final FrontApproach arrivals=new FrontApproach(FrontArmor.CAP);
+    private final FrontTankMarch[] arrivals=new FrontTankMarch[FrontArmor.CAP];
+    private final long[] padAt=new long[FrontArmor.CAP];
+    private String waiting="";
+    FrontTanks(){
+        java.util.Arrays.setAll(arrivals,i->new FrontTankMarch());
+    }
+    String status(ServerLevel l){
+        StringBuilder text=new StringBuilder();
+        for(int i=0;i<2;i++){
+            var v=slots[i];
+            if(v!=null && v.present(l))continue;
+            if(text.length()>0)text.append("，");
+            text.append(i==0?"我":"敌");
+            if(v!=null)text.append(v.build==null?"等车体加载":"装配中");
+            else if(!plan.ready(i,l.getGameTime()))text.append("战损补车中");
+            else if(pads[i]!=null)text.append("落点就绪");
+            else if(!waiting.isEmpty())text.append(waiting);
+            else if(arrivals[i].remaining()>16)text.append("行军余").append(arrivals[i].remaining()).append("米");
+            else text.append("查找安全地面 ").append(attempts[i]);
+        }
+        return text.length()==0?"":"（"+text+"）";
+    }
     private long retry;
     private int turn,passTurn;
     private ServerPlayer observer;
@@ -36,6 +57,9 @@ final class FrontTanks {
             if(slots[i].death>=0)due[i]=slots[i].death+FrontArmor.RESPAWN;
             else hulls.add(slots[i].save(i));
         }
+        int[] approach=new int[slots.length];
+        for(int i=0;i<slots.length;i++)approach[i]=arrivals[i].elapsed();
+        t.putIntArray("march80",approach);
         t.putLongArray("due",due);
         t.put("hulls",hulls);
         return t;
@@ -43,6 +67,8 @@ final class FrontTanks {
     static FrontTanks load(CompoundTag t,long now){
         var row=new FrontTanks();
         row.plan.restore(now,t.getLongArray("due"));
+        int[] approach=t.getIntArray("march80");
+        for(int i=0;i<Math.min(approach.length,row.slots.length);i++)row.arrivals[i].restore(approach[i]);
         for(Tag raw:t.getList("hulls",Tag.TAG_COMPOUND)){
             var h=(CompoundTag)raw;
             int i=h.getInt("slot");
@@ -75,6 +101,7 @@ final class FrontTanks {
             if(v!=null && v.finished(l,watching,watching?observer.getUUID():null,team)){
                 if(v.drill)com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.release(l,v.token);
                 if(v.lost)plan.destroyed(i,v.death>=0?v.death:time);
+                if(v.fielded || v.lost)arrivals[i].restore(0);
                 slots[i]=null;
                 retry=time+20;
             }
@@ -83,15 +110,16 @@ final class FrontTanks {
                 parties[side].attack(l,parties[1-side],time);
             }
             if(slots[i]!=null || !plan.ready(i,time))keep=true;
+            if(watching && slots[i]==null && plan.ready(i,time))arrivals[i].update(time);
+            else arrivals[i].pause();
         }
         if(!watching){
             observe(null,null);java.util.Arrays.fill(pads,null);
-            for(int i=0;i<slots.length;i++)arrivals.reset(i);
+            waiting="";
         }
         return keep;
     }
 
-    // One bounded site probe per budget grant. Check both opponents have room before starting either.
     // One candidate per construction slice, only over the already simulated terrain.
     private boolean advance(ServerLevel l,FrontSector area,FrontTank v,long time){
         if(v==null || !v.present(l) || v.goal!=null || v.crossed || time<v.searchAt)return false;
@@ -126,11 +154,13 @@ final class FrontTanks {
         return true;
     }
     boolean work(ServerLevel l,CampaignSavedData d,CampaignCityData cd,long time){
-        if(observer==null || team==null || team.isBlank() || time<retry || !observer.isAlive()
+        if(observer==null || time<retry || !observer.isAlive()
                 || observer.serverLevel()!=l || observer.isSpectator())return false;
+        if(team==null || team.isBlank()){waiting="等待阵营";return false;}
+        waiting="";
         var section=parties[0].area;
         int ours=section.tanks(true,1),theirs=section.tanks(false,1);
-        for(var v:slots)if(v!=null && v.build!=null)return false;
+        for(var v:slots)if(v!=null && v.build!=null && !GroundTankSpawner.done(v.build))return false;
         // Rotate probes and reserve alternate grants for deployment and replacements.
         if((passTurn++&1)==0){
             int first=Math.floorMod(passTurn/2,slots.length);
@@ -142,26 +172,35 @@ final class FrontTanks {
             int side=FrontArmor.side(i,ours,theirs);
             if(side<0 || slots[i]!=null || !plan.ready(i,time))continue;
             if(i==2 && (slots[0]==null && plan.ready(0,time) || slots[1]==null && plan.ready(1,time)))continue;
-            if((d.enabled || !section.edge().drill()) && !CampaignRoadQuery.planningReady(l))return false;
+            if((d.enabled || !section.edge().drill()) && !CampaignRoadQuery.planningReady(l)){
+                waiting="等路网";return false;
+            }
             var bp=GroundTankSpawner.blueprint(l,"n54");
-            if(bp==null || !bp.guardTank() || !FriendlyArmor.frontIndex(l)){retry=time+100;return true;}
+            if(bp==null || !bp.guardTank() || !FriendlyArmor.frontIndex(l)){
+                waiting="等蓝图或阵营索引";retry=time+100;return true;
+            }
             int opponent=1-side;
             BlockPos target=pads[opponent];
             var enemy=slots[opponent];
             if(enemy!=null){
-                var ship=VsPhysics.loadedShipById(l,enemy.id);
-                if(ship==null)return false;
-                Vec3 pos=VsPhysics.worldPos(ship);
-                if(!CampaignIntel.inWorld(pos) || !Double.isFinite(pos.y))return false;
-                target=BlockPos.containing(pos);
+                // An unloaded hull in the other sector is not a blocker. Its
+                // last world box still participates in the collision check.
+                var ship=VsPhysics.shipById(l,enemy.id);
+                if(ship!=null){
+                    Vec3 pos=VsPhysics.worldPos(ship);
+                    if(CampaignIntel.inWorld(pos) && Double.isFinite(pos.y))target=BlockPos.containing(pos);
+                }
             }
             if(pads[i]==null){
-                var candidate=locate(l,d,cd,bp,parties[side],side,i,attempts[i]++,arrivals.distance(i,time,true));
-                if(FrontTankPad.paired(target,candidate))pads[i]=candidate;
-                if(i!=2 && pads[i]==null && attempts[i]%64==0)pads[opponent]=null;
+                int attempt=attempts[i]++;
+                var candidate=locate(l,d,cd,bp,parties[side],side,i,attempt,arrivals[i].offset(attempt));
+                if(candidate!=null && FrontTankPad.paired(target,candidate)){
+                    pads[i]=candidate;padAt[i]=time;
+                }
                 return true;
             }
-            if(slots[opponent]==null && pads[opponent]==null && plan.ready(opponent,time))continue;
+            if(!FrontTankMarch.canDeploy(enemy!=null || pads[opponent]!=null || !plan.ready(opponent,time),
+                    padAt[i],time))continue;
             var p=pads[i];pads[i]=null;
             int sign=side==0?section.edge().home():-section.edge().home();
             if(!FrontTankPad.paired(target,p) || !clear(l,d,cd,bp,section,sign,p))return true;
@@ -172,13 +211,17 @@ final class FrontTanks {
             v.build=GroundTankSpawner.front(l,at,yaw,v.home?team:null,v.token);
             if(v.build!=null){
                 int k=section.edge().major(p.getX(),p.getZ());
-                int m=section.line(k,sign)+sign*18;
+                // Never send a virtually advanced hull back across its own trench.
+                int line=section.line(k,sign);
+                int depth=(section.edge().minor(p.getX(),p.getZ())-line)*sign;
+                v.crossed=depth<0;
+                int m=v.crossed?section.edge().at(k):line+sign*Math.min(18,depth);
                 v.goal=new BlockPos(section.edge().x(k,m),0,section.edge().z(k,m));
-                arrivals.reset(i);
+                attempts[i]=0;
                 slots[i]=v;
                 v.build.streetCheck(()->observer!=null && observer.isAlive() && !observer.isSpectator()
                         && (v.drill || d.enabled && !d.paused && CampaignRoadQuery.planningReady(l)) && clear(l,d,cd,bp,section,sign,p));
-            }
+            }else waiting="等装配队列";
             retry=time+10;
             return true;
         }
@@ -206,6 +249,11 @@ final class FrontTanks {
         return free(l,p,r,h) && p.equals(FrontTankPad.check(l,d,cd,area,sign,p,r,width(bp),h));
     }
     private static boolean free(ServerLevel l,BlockPos p,int r,int h){
+        for(var player:l.players()){
+            if(!player.isAlive() || player.isSpectator())continue;
+            var at=CampaignIntel.playerPos(player);
+            if(at!=null && Math.hypot(at.x-p.getX()-.5,at.z-p.getZ()-.5)<32)return false;
+        }
         AABB box=new AABB(p).inflate(r,0,r).expandTowards(0,h,0);
         if(!l.getEntitiesOfClass(LivingEntity.class,box.inflate(2),v->v.isAlive() && !v.isSpectator()).isEmpty())return false;
         AABB expanded=box.inflate(1);

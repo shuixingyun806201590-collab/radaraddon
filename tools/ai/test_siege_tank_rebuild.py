@@ -52,6 +52,7 @@ public class CampaignUnit { public java.util.UUID id = java.util.UUID.randomUUID
 public class CampaignSavedData { public long clock; public final java.util.Map<java.util.UUID, CampaignUnit> units = new java.util.HashMap<>(); public final Cfg config = new Cfg();
   public void setDirty() { } public void shipsChanged() { }
   public static class Cfg { public final java.util.Map<String, Double> m = new java.util.HashMap<>(); public double get(String k) { return m.getOrDefault(k, 0.0); } } }''',
+    'com/yourname/radaraddon/campaign/CampaignContestGround.java': 'package com.yourname.radaraddon.campaign; public class CampaignContestGround { public static boolean contest(CampaignUnit u) { return false; } }',
     'com/yourname/radaraddon/campaign/CampaignSiegeTanks.java': '''package com.yourname.radaraddon.campaign;
 public class CampaignSiegeTanks { public static boolean siege(CampaignUnit u) { return u != null && u.kind == CampaignKind.T72 && u.defender; } }''',
     'com/yourname/radaraddon/campaign/CampaignGroundTank.java': '''package com.yourname.radaraddon.campaign;
@@ -95,6 +96,7 @@ public final class CampaignGroundTanks {
   static final Map<Long, CampaignGroundPlatoon> PLATOONS = new HashMap<>();
   static int turretFailsInRow, turretTrips; static long pauseUntil = Long.MIN_VALUE;
   public static int builds, deletes, binds; static long nextShip = 2495; public static boolean failBuilds;
+  static String hullModel(CampaignUnit u) { return "t72"; }
   static boolean pendingMigration(CampaignSavedData d, CampaignUnit u) { return false; }
   private static void turretFailed(CampaignSavedData d, CampaignGroundTank rt, String why) { }
   private static void deleteHull(ServerLevel l, long sid, long tel) { deletes++; }
@@ -136,6 +138,20 @@ public class RebuildHarness {
     // 4. failed builds back off as before
     run(true, 0, true, 1200);
     check(CampaignGroundTanks.builds >= 1 && CampaignGroundTanks.builds <= 4 && CampaignGroundTanks.binds == 0 && log.stream().anyMatch(s -> s.contains("build failed")), "a failed build backs off (" + CampaignGroundTanks.builds + ")");
+    // 5. Several defenders become eligible together. Never run all their street scans on one tick.
+    CampaignGroundTanks.reset();
+    d = new CampaignSavedData(); ServerLevel level = new ServerLevel();
+    for (int i = 0; i < 3; i++) {
+      CampaignUnit more = new CampaignUnit(); more.defender = true;
+      d.units.put(more.id, more); CampaignGroundTanks.add(more, -80000L-i);
+    }
+    for (int tick=0; tick<60; tick++) {
+      d.clock=tick; com.yourname.radaraddon.ai.ground.body.GroundTankBuild.now=tick;
+      int prior=CampaignGroundTanks.builds;
+      CampaignGroundTanks.step(level, d);
+      check(CampaignGroundTanks.builds-prior<=1, "several street scans in one tick");
+    }
+    check(CampaignGroundTanks.binds==3 && CampaignGroundTanks.builds==3, "all defenders eventually bound");
     System.out.println("tank rebuild checks=" + checks + " PASS");
   }
 }

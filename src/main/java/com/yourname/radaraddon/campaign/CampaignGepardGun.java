@@ -69,17 +69,28 @@ public final class CampaignGepardGun {
      * proximity-fuze reach): the flak would burst on it and AP rounds go on past a miss.
      */
     public static boolean friendlyInLine(ServerLevel l, Vec3 muzzle, Vec3 aim, long target) {
+        return friendlyInLine(l,muzzle,aim,target,false);
+    }
+
+    public static boolean friendlyInLine(ServerLevel l, Vec3 muzzle, Vec3 aim, long target, boolean allied) {
         Vec3 d = aim.subtract(muzzle);
         double len = d.length();
         if (len < 1.0e-3) return false;
         Vec3 u = d.scale(1.0 / len);
         for (var s : com.yourname.radaraddon.vs2.VsShipCache.queryAround(l, muzzle, len + LINE_PAST, Double.NEGATIVE_INFINITY)) {
-            if (s.id() == target || s.pos() == null || !campaignSide(l, s.id())) continue;
+            if (s.id() == target || s.pos() == null) continue;
             Vec3 r = s.pos().subtract(muzzle);
             double along = r.dot(u);
             if (along < 2.0 || along > len + LINE_PAST) continue;
             double radius = .5 * Math.sqrt(s.dx() * s.dx() + s.dy() * s.dy() + s.dz() * s.dz()) + LINE_CLEAR;
-            if (r.subtract(u.scale(along)).lengthSqr() < radius * radius) return true;
+            if (r.subtract(u.scale(along)).lengthSqr() >= radius * radius) continue;
+            if (!allied) {
+                if (FriendlyArmor.frontEnemy(l,s.id()) || campaignSide(l,s.id())) return true;
+            } else {
+                if (FriendlyArmor.frontAlly(l,s.id()) || FriendlyArmor.campaignToken(l,s.id())!=null
+                        || com.yourname.radaraddon.compat.taov.TaovAllyIff.isPlayerSideAi(l,s.id())) return true;
+                for(var player:l.players())if(!player.isSpectator() && CampaignIntel.playerShip(player)==s.id())return true;
+            }
         }
         return false;
     }

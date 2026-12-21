@@ -240,10 +240,10 @@ final class FrontPassages {
                     for(int i=0;i<500;i++)party.work(l,p.d,p.cd,i);
                     check(troops.count()==party.limit,"Missing posts "+troops.count()+"/"+party.limit);
                     troops.posts.remove(0);troops.roster.lost(0,500);
-                    party.work(l,p.d,p.cd,1699);
+                    party.work(l,p.d,p.cd,899);
                     check(troops.at(0)==null,"Early replacement");
-                    for(int i=1700;i<1750;i++)party.work(l,p.d,p.cd,i);
-                    check(troops.at(0)!=null && troops.relief==party.limit+1,"Replacement needs route from rear");
+                    for(int i=900;i<950;i++)party.work(l,p.d,p.cd,i);
+                    check(troops.at(0)!=null && troops.relief==1,"Replacement needs route from rear");
                 }
             }
         }

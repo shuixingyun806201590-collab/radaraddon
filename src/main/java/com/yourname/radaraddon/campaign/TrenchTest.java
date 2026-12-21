@@ -27,6 +27,10 @@ public final class TrenchTest extends SavedData {
     private UUID owner;
     private boolean clearing,battle;
     private FrontParty[] pair;
+    private final FrontReserve exercise=new FrontReserve();
+    private FrontRoster[] sides={new FrontRoster(),new FrontRoster()};
+    private boolean occupied(){return sides[0].watch.changed() || sides[1].watch.changed();}
+    private FrontSector sector(){return FrontSector.at(field.edge,field.edge.lo()+96);}
     private FrontTanks tanks=new FrontTanks();
     private final UUID attendance=UUID.randomUUID();
     private int post;
@@ -104,10 +108,10 @@ public final class TrenchTest extends SavedData {
         if(field.log.writes.isEmpty())return prefix+"无可施工位置，请远离城市、道路和水面，在开阔平地重新执行。";
         String summary=prefix+"已建 "+field.log.writes.size()+" 格，阵地 "+field.sites.size()+" 处，跳过 "+field.skipped+" 段";
         if(!battle)return summary+"。输入 /campaign test trench battle 开战";
-        if(pair==null)return summary+"。等待演练玩家到场";
+        if(pair==null)return summary+(occupied()?"。远距演练中，接近后恢复双方守军":"。等待演练玩家到场");
         return prefix+"满烈度 · 步兵 我 "+pair[0].troops.count()+"/50 敌 "+pair[1].troops.count()
                 +"/50 · N-54 我 "+tanks.count(l,true)+" 敌 "+tanks.count(l,false)
-                +(tanks.count(l,true)==0 || tanks.count(l,false)==0?"（寻找安全落点或装配中）":"");
+                +tanks.status(l);
     }
     private void message(ServerLevel l,String text){
         if(l.getPlayerByUUID(owner) instanceof ServerPlayer p)p.sendSystemMessage(Component.literal(text));
@@ -133,12 +137,13 @@ public final class TrenchTest extends SavedData {
     private void fight(ServerLevel l,ServerPlayer player,CampaignSavedData d,CampaignCityData cd,long now){
         if(pair==null){
             var e=field.edge;
-            var area=FrontSector.at(e,e.lo()+96);
+            var area=sector();
+            exercise.clear();
             var pressure=new FrontPressure(e.seed());
             pair=new FrontParty[2];
             for(int i=0;i<2;i++){
                 int side=i==0?e.home():-e.home();
-                var troops=new FrontPlatoon(i==0,area.key()^side,pressure,new FrontRoster());
+                var troops=new FrontPlatoon(i==0,area.key()^side,pressure,sides[i]);
                 pair[i]=new FrontParty(area,side,troops,field.done);
             }
         }
@@ -152,7 +157,7 @@ public final class TrenchTest extends SavedData {
             setDirty();
         }
         // FrontTanks resolves 1v1 or 1v2 once admitted. Bypass only the random
-        // admission roll; both pads, crew identity and respawn timers still apply.
+        // admission roll. Each side still needs a safe pad, crew and respawn clock.
         if(now%4==0 && tanks.work(l,d,cd,now))setDirty();
         pair[(int)(now&1)].work(l,d,cd,now);
         if(!field.sites.isEmpty()){
@@ -170,7 +175,11 @@ public final class TrenchTest extends SavedData {
         boolean active=!clearing && battle && field.built() && !field.log.writes.isEmpty()
                 && player!=null && !player.isSpectator();
         if(!active){
-            if(pair!=null)stop(l);
+            if(pair!=null){stop(l);setDirty();}
+            if(!clearing && battle && field.built() && now%20==0 && occupied()){
+                exercise.exercise(sector(),sides,now);
+                setDirty();
+            }
             if(tanks.occupied() && now%5==0){tanks.maintain(l,now);setDirty();}
         }
         if(clearing){
@@ -178,6 +187,8 @@ public final class TrenchTest extends SavedData {
                 message(l,"演练场已清理，保留变动或受保护位置 "+field.kept+" 项。");
                 field.release(l);
                 field=next;next=null;clearing=false;tanks=new FrontTanks();
+                exercise.clear();
+                sides=new FrontRoster[]{new FrontRoster(),new FrontRoster()};
                 setDirty();
                 if(field!=null)message(l,status(l));
                 return;
@@ -221,6 +232,16 @@ public final class TrenchTest extends SavedData {
         tag.putBoolean("battle",battle);tag.putBoolean("clearing",clearing);
         tag.putLong("clock",clock);
         tag.put("armor",tanks.save(0));
+        if(pair!=null)for(var party:pair)party.troops.remember();
+        for(int i=0;i<sides.length;i++){
+            FrontRoster side=sides[i];
+            CompoundTag row=new CompoundTag();
+            row.putLong("loss",side.missing);
+            row.putLong("next",side.due);
+            row.putLong("rush",side.chargeAfter);
+            row.putLongArray("watch",side.watch.save(clock));
+            tag.put("side"+i,row);
+        }
         return tag;
     }
     static TrenchTest load(CompoundTag tag){
@@ -234,6 +255,15 @@ public final class TrenchTest extends SavedData {
         if(t.clearing)t.next=TrenchField.load(tag.getCompound("next"));
         t.tanks=FrontTanks.load(tag.getCompound("armor"),tag.getLong("clock"));
         t.tanks.markDrill();
+        t.clock=tag.getLong("clock");
+        for(int i=0;i<t.sides.length;i++){
+            FrontRoster side=t.sides[i];
+            CompoundTag row=tag.getCompound("side"+i);
+            side.missing=row.getLong("loss")&((1L<<FrontSector.SLOTS)-1);
+            side.due=Math.min(t.clock+FrontRoster.WAVE,row.getLong("next"));
+            side.chargeAfter=Math.min(t.clock+FrontRoster.CHARGE_REST,row.getLong("rush"));
+            side.watch.load(row.getLongArray("watch"),t.clock);
+        }
         return t;
     }
 }

@@ -27,6 +27,10 @@ public final class MissileTrailStyle {
   if(!Double.isFinite(length)||!Double.isFinite(width)||length<=0||width<=0||distance>=VIEW)return 0;
   return Math.max(1,Math.min(8,(int)Math.ceil(length/Math.max(.7,width*1.5))));
  }
+ // Keep the newly deposited ribbon and near-camera smoke at full resolution.
+ public static boolean thin(int pressure,double distanceSquared,double age){
+  return pressure>0 && age>12 && distanceSquared>(pressure>=2?256*256:720*720);
+ }
  public static int detailBudget(int particleSetting){return particleSetting==0?1536:particleSetting==1?768:256;}
  public static double axisVisibility(double length,double viewDot){
   // End-on smoke must not stack hundreds of equally opaque billboards on the same pixel.

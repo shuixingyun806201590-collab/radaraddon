@@ -14,6 +14,7 @@ public final class FrontPlatoon {
     public final FrontRoster roster=new FrontRoster();
     public final Map<Integer,Order> posts=new HashMap<>();
     public int relief;
+    public final Map<Integer,List<BlockPos>> assaults=new HashMap<>();
     public boolean contact(long now){return false;}
     public void update(long now,long time,int limit){}
     public int count(){return posts.size();}
@@ -26,6 +27,9 @@ public final class FrontPlatoon {
         }
         posts.put(i,new Order(home));return true;
     }
-    public boolean rush(int i,List<BlockPos> path,long time){return false;}
+    public boolean rush(int i,List<BlockPos> path,long time){
+        if(assaults.putIfAbsent(i,path)!=null)return false;
+        return true;
+    }
     public void watch(Order s,List<BlockPos> path,long now){}
 }

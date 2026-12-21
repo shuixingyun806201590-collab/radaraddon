@@ -11,6 +11,7 @@ import net.minecraft.world.phys.Vec3;
 /** Save-local simulation. Only the nearest section per observer is physical. */
 final class FrontBattle {
     private static final int MAX_SECTIONS=2;
+    final FrontReserve standby=new FrontReserve();
     private final Map<Long,FrontPressure> lines=new HashMap<>();
     private final Map<Long,FrontRoster> reserves=new HashMap<>();
     private final Map<FrontSector,FrontParty[]> active=new LinkedHashMap<>();
@@ -33,10 +34,12 @@ final class FrontBattle {
             if(p.kills()==0)return;
             CompoundTag t=new CompoundTag();t.putLong("line",key);t.putLongArray("kills",p.history());history.add(t);
         });
+        for(var pair:active.values())for(var p:pair)p.troops.remember();
         reserves.forEach((key,r)->{
-            if(r.missing==0 && r.chargeAfter<=now)return;
+            if(r.missing==0 && r.chargeAfter<=now && !r.watch.changed())return;
             CompoundTag t=new CompoundTag();t.putLong("section",key);t.putLong("loss",r.missing);
-            t.putLong("next",r.due);t.putLong("rush",r.chargeAfter);posts.add(t);
+            t.putLong("next",r.due);t.putLong("rush",r.chargeAfter);
+            t.putLongArray("watch",r.watch.save(now));posts.add(t);
         });
         ListTag vehicles=new ListTag();
         armor.forEach((key,row)->vehicles.add(row.save(key)));
@@ -57,10 +60,12 @@ final class FrontBattle {
             r.missing=t.getLong("loss")&((1L<<FrontSector.SLOTS)-1);
             r.due=Math.min(now+FrontRoster.WAVE,t.getLong("next"));
             r.chargeAfter=Math.min(now+FrontRoster.CHARGE_REST,t.getLong("rush"));
+            r.watch.load(t.getLongArray("watch"),now);
             reserves.put(t.getLong("section"),r);
         }
     }
     void forget(int town){
+        standby.forget(town);
         active.entrySet().removeIf(entry->{
             var e=entry.getKey().edge();
             if(e.held()!=town && e.other()!=town)return false;
@@ -148,6 +153,7 @@ final class FrontBattle {
                 int home=key.edge().home();
                 return new FrontParty[]{create(key,home,time,done),create(key,-home,time,done)};
             });
+            standby.advance(fronts,edges,active,reserves,time);
         }
         if(time%10==0){
             for(var row:armor.values())row.observe(null,null);
@@ -221,6 +227,7 @@ final class FrontBattle {
         return weights==0?ordinary:Math.max(1,Math.round(ordinary*total/weights));
     }
     boolean retire(ServerLevel l,long time){
+        standby.clear();
         if(armor.isEmpty())return false;
         for(var row:armor.values())row.observe(null,null);
         armor.values().removeIf(row->!row.maintain(l,time));

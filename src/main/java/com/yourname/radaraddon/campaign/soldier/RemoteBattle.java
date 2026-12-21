@@ -13,6 +13,11 @@ public final class RemoteBattle {
     public final double x,y,z,pressure;
     public final int[] roles,kits;
     public final boolean ready;
+    // An allied garrison has a side but no player owner. Never fabricate
+    // a player ID for its casualty credit, spotting rights or radio orders.
+    private boolean friendlyPost;
+    public void friendlyPost(){friendlyPost=true;}
+    private boolean allied(){return friendlyPost || owner!=null;}
     private double orderX=Double.NaN,orderZ;
     public void objective(double x,double z){orderX=x;orderZ=z;}
     public double loss;
@@ -63,11 +68,14 @@ public final class RemoteBattle {
     }
     public static void resolve(List<RemoteBattle> units,java.util.function.BiConsumer<RemoteBattle,RemoteBattle> witness){
         boolean allies=false,enemies=false;
-        for(var unit:units)if(unit.owner==null)enemies=true;else allies=true;
+        for(var unit:units)if(unit.allied())allies=true;else enemies=true;
         if(!allies || !enemies)return;
         RemoteBattle[] nearest=new RemoteBattle[3];
         double[] distance=new double[3];
         for(var unit:units){
+            // Inactive autonomous posts are still candidates, but have no
+            // player to report to and no volley to resolve on this second.
+            if(!unit.ready && unit.owner==null)continue;
             Arrays.fill(nearest,null);Arrays.fill(distance,Double.POSITIVE_INFINITY);
             double sight=unit.type==FOOT?192:250,closestSight=Double.POSITIVE_INFINITY;
             RemoteBattle preferred=null;
@@ -75,7 +83,7 @@ public final class RemoteBattle {
             double reach=unit.type==HELI?240:155;
             for(int j=0;j<units.size();j++){
                 var candidate=units.get(j);
-                if((candidate.owner==null)==(unit.owner==null))continue;
+                if(candidate.allied()==unit.allied())continue;
                 double dx=unit.x-candidate.x,dz=unit.z-candidate.z;
                 if(Math.abs(dx)>250 || Math.abs(dz)>250)continue;
                 // Ground units can have an old terrain Y outside loaded chunks.

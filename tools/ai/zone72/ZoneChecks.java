@@ -18,7 +18,7 @@ public final class ZoneChecks {
         check(march.distance(0,5001,false)==250);
         var roster=new FrontRoster();
         check(roster.sortie(18,18,true,0,-1,0)>0 && roster.sortie(18,18,true,0,1,0)==0);
-        check(roster.sortie(18,18,true,1200,1,0)>0 && roster.sortie(18,18,false,1200,1,0)==0);
+        check(roster.sortie(18,18,true,700,1,0)>0 && roster.sortie(18,18,false,700,1,0)==0);
         for(int i=-537;i<600;i++){
             var e=new FrontEdge(0,1,i,-10,i+1250,-10,1,234L);
             var w=FrontSector.window(e);

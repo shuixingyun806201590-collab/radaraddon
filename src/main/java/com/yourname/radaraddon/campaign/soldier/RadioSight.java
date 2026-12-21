@@ -93,7 +93,7 @@ public final class RadioSight {
             if(l.getChunkSource().getChunkNow(((int)Math.floor(p.x))>>4,((int)Math.floor(p.z))>>4)==null)return false;
         }
         if(com.yourname.radaraddon.weather.RegionalWeatherAccess.enabled(l)
-                && com.yourname.radaraddon.weather.WeatherPath.depth(l,from,to,false)<.22)return false;
+                && com.yourname.radaraddon.weather.RadioWeather.depth(l,from,to)<.22)return false;
         var hit=WorldShipRayClip.clip(l,from,to,hull);
         return hit!=null && hit.miss();
     }

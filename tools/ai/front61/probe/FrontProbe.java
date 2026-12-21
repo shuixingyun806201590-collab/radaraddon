@@ -498,10 +498,11 @@ public final class FrontProbe {
         var area=FrontSector.at(field.edge,field.edge.lo()+96);
         check(area.strength(50)==50 && area.tanks(true,1)+area.tanks(false,1)<=3,"full section");
         BlockPos first=null;
+        var garrison=new FrontParty[2];
         for(int which=0;which<2;which++){
             var troops=new com.yourname.radaraddon.campaign.soldier.FrontPlatoon();
             int sign=which==0?field.edge.home():-field.edge.home();
-            var party=new FrontParty(area,sign,troops,field.done);
+            var party=garrison[which]=new FrontParty(area,sign,troops,field.done);
             party.update(l,0,50);
             for(int tick=0;tick<2000 && troops.count()<50;tick++)party.work(l,d,cd,tick);
             check(troops.count()==50,"muster "+stage+" side "+which+" got "+troops.count());
@@ -514,6 +515,21 @@ public final class FrontProbe {
             int k=field.edge.major(pad.getX(),pad.getZ());
             check((field.edge.minor(pad.getX(),pad.getZ())-area.line(k,sign))*sign==250,"wrong rear");
             first=pad;
+        }
+        for(int which=0;which<2;which++){
+            var p=garrison[which];int sign=which==0?field.edge.home():-field.edge.home();
+            int start=Math.floorMod(-Math.floorMod(area.key(),1400)-(sign>0?700:0),1400);
+            p.attack(l,garrison[1-which],start);
+            for(int tick=0;tick<90;tick++)p.work(l,d,cd,start+tick);
+            check(p.troops.assaults.size()==15,"mass advance "+which+" staged="+p.troops.assaults.size());
+            for(var path:p.troops.assaults.values()){
+                var last=path.get(path.size()-1);
+                int k=field.edge.major(last.getX(),last.getZ());
+                int m=field.edge.minor(last.getX(),last.getZ());
+                int distance=(m-area.line(k,-sign))*sign;
+                check(distance>=6 && distance<=12,"advance ended mid-field: "+distance);
+            }
+            check(p.troops.relief==0,"guard already in position");
         }
         var edit=field.log.writes.get(0).pos();
         l.blocks.put(edit.asLong(),Blocks.DIAMOND_BLOCK.defaultBlockState());

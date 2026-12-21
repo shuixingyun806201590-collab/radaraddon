@@ -70,7 +70,7 @@ final class FrontActions {
             velocity = foot.getDeltaMovement();
             target = 0;
         }
-        if (!clear(l, m, at, target)) return CampaignCityFlak.HOLD;
+        if (!clear(l, m, at, target, site.friendly)) return CampaignCityFlak.HOLD;
         boolean made = light ? CampaignGepardGun.fire(l, m, at, false, reach, source)
                 : CampaignTankGun.fire(l, m, at, velocity.scale(20), source);
         if (!made) return CampaignCityFlak.HOLD;
@@ -79,14 +79,14 @@ final class FrontActions {
         return light ? CampaignCityFlak.LIGHT_GAP : CampaignVehicleBlockEntity.T72_RELOAD;
     }
 
-    private static boolean clear(ServerLevel l, Vec3 m, Vec3 at, long target) {
+    private static boolean clear(ServerLevel l, Vec3 m, Vec3 at, long target, boolean allied) {
         if (!Double.isFinite(at.lengthSqr()) || at.distanceToSqr(m) < 1 || !l.isPositionEntityTicking(BlockPos.containing(at)))
             return false;
         int steps = (int) Math.ceil(m.distanceTo(at) / 4);
         for (int i = 1; i < steps; i++)
             if (!l.isPositionEntityTicking(BlockPos.containing(m.lerp(at, (double) i / steps)))) return false;
         var hit = WorldShipRayClip.clip(l, m, at, 0);
-        return (hit.miss() || target != 0 && hit.shipId() == target)
-                && !CampaignGepardGun.friendlyInLine(l, m, at, target);
+        return hit!=null && (hit.miss() || target != 0 && hit.shipId() == target)
+                && !CampaignGepardGun.friendlyInLine(l, m, at, target, allied);
     }
 }

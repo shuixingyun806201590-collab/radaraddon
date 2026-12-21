@@ -53,13 +53,17 @@ public class FrontBattleCheck {
         assert FrontArmor.side(2,2,2)==-1 && FrontArmor.side(3,1,2)==-1;
         var roster=new FrontRoster();
         for(int i=0;i<50;i++)roster.lost(i,1000);
-        assert Long.bitCount(roster.missing)==50 && !roster.ready(2199,15);
-        for(int i=0;i<3;i++){
-            assert roster.ready(2200+50*i,15);
-            roster.joined(i,2200+50*i);
+        assert Long.bitCount(roster.missing)==50 && !roster.ready(1399,15);
+        for(int i=0;i<5;i++){
+            assert roster.ready(1400+6*i,15);
+            roster.joined(i,1400+6*i);
+            assert !roster.ready(1405+6*i,15);
         }
-        assert !roster.ready(2399,15) && roster.ready(3400,15);
-        assert roster.assault(15,10,true,0)==5 && roster.assault(15,12,true,0)==0;
+        assert !roster.ready(1799,15) && roster.ready(1800,15);
+        assert roster.sortie(20,20,true,0,-1,0)==8 && roster.sortie(50,50,true,700,1,0)==15;
+        assert roster.sortie(20,20,true,0,1,0)==0 && roster.sortie(20,20,true,700,-1,0)==0;
+        assert roster.sortie(8,6,true,0,-1,0)==0 && roster.sortie(20,45,true,0,-1,0)==0;
+        assert roster.assault(15,10,true,0)==6 && roster.assault(15,12,true,0)==0;
         assert roster.assault(15,10,false,0)==0 && roster.assault(50,49,true,0)==0;
         roster.chargeAfter=500;
         assert roster.assault(15,9,true,499)==0;

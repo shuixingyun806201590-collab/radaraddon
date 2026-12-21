@@ -5,7 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-/** Behind an existing trench, inside its own district. Never prepare terrain or load a chunk. */
+/** On an existing trench approach, inside its own district. Never prepare terrain or load a chunk. */
 final class FrontTankPad {
     private FrontTankPad(){}
     // The columns start on opposite sides and close under normal navigation.
@@ -21,7 +21,10 @@ final class FrontTankPad {
         int sign=which==0?e.home():-e.home();
         int span=area.to()-area.from();
         int k=area.from()+Math.floorMod(attempt*17+span*(slot==2?3:2)/4,span);
-        if(!party.trenchAt(l,k))return null;
+        // A straight deployment column need not end on the exact plank
+        // damaged by a shell. Still require an intact nearby firing line.
+        if(!party.trenchAt(l,k) && !party.trenchAt(l,area.clamp(k-7))
+                && !party.trenchAt(l,area.clamp(k+7)))return null;
         int m=area.line(k,sign)+sign*distance;
         int x=e.x(k,m),z=e.z(k,m);
         int top=CampaignVillages.surface(l,x,z);

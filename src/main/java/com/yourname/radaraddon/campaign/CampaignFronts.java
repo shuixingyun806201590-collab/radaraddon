@@ -35,7 +35,11 @@ final class CampaignFronts {
     private int startPlayer;
     private FrontSurvey survey;
 
+    // Existing 74 worlds use one geometry throughout. Older worlds can adopt
+    // compact geometry border by border without ever moving a finished ditch.
     private boolean closeLines=true;
+    private final Set<Long> compact=new HashSet<>();
+    private final Set<Long> legacy=new HashSet<>();
     CampaignFronts() { Arrays.fill(since,-1); }
     void capture(int slot) { since[slot]=time; stale=true; }
     void forget(int slot) {
@@ -50,6 +54,7 @@ final class CampaignFronts {
         CompoundTag tag=new CompoundTag();
         tag.putLong("active",time);
         tag.putBoolean("compact74",closeLines);
+        if(!closeLines)tag.putLongArray("compactLines",compact.stream().mapToLong(Long::longValue).toArray());
         tag.putLongArray("since",since.clone());
         long[] masks=new long[done.size()*2];
         int i=0;
@@ -66,6 +71,7 @@ final class CampaignFronts {
         CompoundTag tag=root.getCompound("fronts");
         closeLines=tag.getBoolean("compact74") || (!tag.contains("pending") && !tag.contains("strips"));
         time=Math.max(0,tag.getLong("active"));
+        for(long key:tag.getLongArray("compactLines"))compact.add(key);
         long[] a=tag.getLongArray("since");
         for(int i=0;i<Math.min(a.length,since.length);i++)since[i]=a[i]>=0&&a[i]<=time?a[i]:-1;
         long[] masks=tag.getLongArray("strips");
@@ -145,12 +151,26 @@ final class CampaignFronts {
             for(int a:districts.keySet()) if(sd.taken.contains(a))
                 for(int b:districts.keySet()) if(!sd.taken.contains(b)){
                     long key=FrontEdge.mix(site(cd,a)^Long.rotateLeft(site(cd,b),23));
-                    for(var edge:FrontEdge.between(a,b,districts.get(a),districts.get(b),cd.x[a],cd.z[a],key))
-                        edges.add(closeLines?edge.compactLine():edge);
+                    var shared=FrontEdge.between(a,b,districts.get(a),districts.get(b),cd.x[a],cd.z[a],key);
+                    if(shared.isEmpty())continue;
+                    if(!closeLines && !compact.contains(key) && !legacy.contains(key)){
+                        if(started(shared))legacy.add(key);
+                        else compact.add(key);
+                    }
+                    for(var edge:shared)edges.add(closeLines || compact.contains(key)?edge.compactLine():edge);
                 }
         }
         // An unfinished strip from an obsolete map may never continue as an old order.
         pending.values().removeIf(j->edges.stream().noneMatch(j::belongs));
+    }
+
+    private boolean started(List<FrontEdge> shared){
+        if(done.isEmpty() && pending.isEmpty())return false;
+        for(var edge:shared){
+            int high=Math.floorDiv(edge.hi()-1,32);
+            for(int i=Math.floorDiv(edge.lo(),32);i<=high;i++)if(existing(edge,i))return true;
+        }
+        return false;
     }
 
     private static long site(CampaignCityData cd,int i) {

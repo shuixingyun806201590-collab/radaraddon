@@ -47,7 +47,14 @@ public final class FrontPlatoon implements SoldierGroup {
     }
     public boolean contact(long now){return now-seen<=300;}
     boolean valid(long now){return now<=activeUntil;}
+    public void remember(){
+        for(int i=0;i<posts.length;i++){
+            var s=posts[i];
+            if(s!=null && s.isAlive()){roster.watch.health(i,s.getHealth());roster.watch.position(i,s.getBlockX(),s.getBlockY(),s.getBlockZ());}
+        }
+    }
     public void update(long now,long time,int limit){
+        remember();
         activeUntil=now+40;clock=time;
         for(int i=0;i<posts.length;i++){
             var s=posts[i];
@@ -62,6 +69,7 @@ public final class FrontPlatoon implements SoldierGroup {
         }
     }
     public void close(){
+        remember();
         for(var s:live){FIELD.remove(s);if(s.isAlive())s.discard();}
         live.clear();Arrays.fill(posts,null);activeUntil=-1;
     }
@@ -94,6 +102,7 @@ public final class FrontPlatoon implements SoldierGroup {
         s.setKind(i%5==0?SoldierKind.LMG:i%15==4?SoldierKind.SNIPER:SoldierKind.RIFLE);
         s.moveTo(start.getX()+.5,start.getY(),start.getZ()+.5,yaw,0);
         if(!path.isEmpty())s.frontMarch=new FrontMarch(path,false,l.getGameTime());
+        s.setHealth(roster.watch.health(i));
         if(!l.addFreshEntity(s))return false;
         FIELD.add(s);live.add(s);posts[i]=s;squads[q].size++;
         return true;
@@ -106,6 +115,12 @@ public final class FrontPlatoon implements SoldierGroup {
         var s=posts[i];
         if(s==null || !s.isAlive() || s.frontMarch!=null || s.grenadeThrowActive()
                 || s.kind()!=SoldierKind.RIFLE || path.size()<3)return false;
+        // The normal brain takes over at the end (or on a blocked path).
+        // Never hand it the old home coordinate after an assault.
+        var destination=path.get(path.size()-1);
+        double x=destination.getX()+.5,z=destination.getZ()+.5;
+        if(s instanceof FriendlySoldier ally){ally.goalX=x;ally.goalZ=z;}
+        else if(s instanceof SiegeSoldier foe){foe.goalX=x;foe.goalZ=z;}
         s.frontMarch=new FrontMarch(path,true,now);
         return true;
     }

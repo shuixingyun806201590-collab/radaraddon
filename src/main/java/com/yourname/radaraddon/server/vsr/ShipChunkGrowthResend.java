@@ -16,6 +16,7 @@ import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -51,7 +52,13 @@ public final class ShipChunkGrowthResend {
 	/** Per level: ship id -> its active chunk keys last seen. */
 	private static final Map<ResourceKey<Level>, Map<Long, Set<Long>>> KNOWN = new HashMap<>();
 	private static final ArrayDeque<Due> QUEUE = new ArrayDeque<>();
-	private static long tick;
+	// Only a handful of previously observed nonempty shipyard chunks may
+    // be waiting for a read-back. No ticking neighbours or blocking getChunk.
+    private static final int READ_LIMIT = 4, WAIT = 36;
+    private static final TicketType<Long> READ_TICKET =
+            TicketType.create("radaraddon_grown_chunk", Long::compare, WAIT + 4);
+    private static final Map<Due,Long> READING = new java.util.LinkedHashMap<>();
+    private static long tick;
 	private static long logWindowStart;
 	private static int logInWindow;
 	private static boolean warned;
@@ -112,6 +119,7 @@ public final class ShipChunkGrowthResend {
 	@SubscribeEvent
 	public static void onStopped(ServerStoppedEvent event) {
 		KNOWN.clear();
+        READING.clear(); // short-lived tickets also expire if a level goes away
 		QUEUE.clear();
 		synchronized (TRIES) {
 			TRIES.clear();
@@ -127,6 +135,8 @@ public final class ShipChunkGrowthResend {
 		}
 		tick++;
 		if (!ShipChunkResendServer.autoEnabled) {
+            for (Due d : READING.keySet()) release(server.getLevel(d.level()),d);
+            READING.clear();
 			QUEUE.clear();
 			return;
 		}
@@ -141,13 +151,36 @@ public final class ShipChunkGrowthResend {
 		// Only delayed visual retries. Keep the FIFO intact and catch up on overdue work.
 		int pressure = com.yourname.radaraddon.world.FlightFramePressure.recent(System.nanoTime());
 		int limit = QUEUE.isEmpty() || QUEUE.peekFirst().at() + 20 < tick ? MAX_PER_TICK : MAX_PER_TICK >> pressure;
-		while (!QUEUE.isEmpty() && QUEUE.peekFirst().at() <= tick && sent < limit) {
-			Due d = QUEUE.pollFirst();
-			ServerLevel level = server.getLevel(d.level());
-			if (level != null && resend(level, d)) {
-				sent++;
-			}
-		}
+        for (var it=READING.entrySet().iterator(); it.hasNext();) {
+            var entry=it.next();
+            Due d=entry.getKey();
+            ServerLevel level=server.getLevel(d.level());
+            boolean expired=level==null || tick>=entry.getValue();
+            if (!expired && sent>=limit) continue;
+            LevelChunk ready=level==null ? null : level.getChunkSource().getChunkNow(
+                    ChunkPos.getX(d.chunk()),ChunkPos.getZ(d.chunk()));
+            if (!expired && (ready==null || sent>=limit)) continue;
+            it.remove();
+            try {
+                if (ready!=null && sent<limit && resend(level,d,ready,true)) sent++;
+            } finally { release(level,d); }
+        }
+        int attempts=0;
+        while (!QUEUE.isEmpty() && QUEUE.peekFirst().at() <= tick && sent < limit && attempts++ < MAX_PER_TICK) {
+            Due d = QUEUE.pollFirst();
+            ServerLevel level = server.getLevel(d.level());
+            if (level == null) continue;
+            LevelChunk chunk=level.getChunkSource().getChunkNow(ChunkPos.getX(d.chunk()),ChunkPos.getZ(d.chunk()));
+            if (chunk==null && READING.size()>=READ_LIMIT) {
+                QUEUE.addFirst(d);
+                break;
+            }
+            if (resend(level,d,chunk,false)) sent++;
+        }
+    }
+
+    private static void release(ServerLevel level,Due d) {
+        if (level!=null) level.getChunkSource().removeRegionTicket(READ_TICKET,new ChunkPos(d.chunk()),0,d.at());
 	}
 
 	/**
@@ -212,25 +245,19 @@ public final class ShipChunkGrowthResend {
 	}
 
 	/** One re-send of a grown chunk; false when there was nothing to send (gone, empty, or no one to send to). */
-	private static boolean resend(ServerLevel level, Due d) {
-		int cx = ChunkPos.getX(d.chunk()), cz = ChunkPos.getZ(d.chunk());
-		LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
-		boolean loaded = chunk == null;
-		if (chunk == null) {
-			// not held loaded any more (nothing keeps a freshly grown shipyard chunk: real client J - every pass found it gone and
-			// VS's own send would have too): read it back to send it; it unloads again as it would
-			chunk = level.getChunk(cx, cz);
-		}
-		if (chunk == null || ShipChunkResendServer.isEmpty(chunk)) {
-			tried(cx + "," + cz + " pass " + d.pass() + ": " + (chunk == null ? "no chunk" : "empty") + (loaded ? " (read back)" : ""));
-			return false;
-		}
-		Set<ServerPlayer> to = new LinkedHashSet<>(VsPhysics.playersWatchingShipChunk(level, cx, cz));
-		int watching = to.size();
-		Object ship = VsPhysics.shipById(level, d.ship());
-		if (ship != null) {
-			int asked = 0;
-			for (long c : VsPhysics.activeChunks(ship)) {
+	private static boolean resend(ServerLevel level, Due d, @Nullable LevelChunk chunk, boolean loaded) {
+        int cx = ChunkPos.getX(d.chunk()), cz = ChunkPos.getZ(d.chunk());
+        Object ship=VsPhysics.shipById(level,d.ship());
+        if (ship==null || !VsPhysics.isShipInDimension(level,ship)) return false;
+        long[] active=VsPhysics.activeChunks(ship);
+        boolean owned=false;
+        for(long key:active) if(key==d.chunk()){owned=true;break;}
+        if(!owned || (chunk!=null && ShipChunkResendServer.isEmpty(chunk)))return false;
+        Set<ServerPlayer> to = new LinkedHashSet<>(VsPhysics.playersWatchingShipChunk(level, cx, cz));
+        int watching = to.size();
+        {
+            int asked = 0;
+			for (long c : active) {
 				if (asked >= PEERS) {
 					break;
 				}
@@ -240,7 +267,15 @@ public final class ShipChunkGrowthResend {
 				}
 			}
 		}
-		ClientboundLevelChunkWithLightPacket packet = null;
+		if (to.isEmpty()) return false;
+        if (chunk==null) {
+            // The next tick rechecks identity and all viewers. No stale player
+            // or LevelChunk references survive in the retry queue.
+            level.getChunkSource().addRegionTicket(READ_TICKET,new ChunkPos(d.chunk()),0,d.at());
+            READING.put(d,tick+WAIT);
+            return false;
+        }
+        ClientboundLevelChunkWithLightPacket packet = null;
 		int packets = 0;
 		for (Iterator<ServerPlayer> it = to.iterator(); it.hasNext(); ) {
 			ServerPlayer p = it.next();

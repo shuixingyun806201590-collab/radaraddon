@@ -1278,7 +1278,9 @@ def main():
     check("@Mod.EventBusSubscriber(modid = \"radaraddon\")" in gr and "static final int[] AFTER_TICKS = {20, 60, 200};" in gr
           and "new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null)" in gr
           and "} else if (filled.add(c) && !fresh && !first) {" in gr and "ShipChunkResendServer.autoEnabled" in gr
-          and "chunk = level.getChunk(cx, cz);" in gr,
+          and "level.getChunk(cx, cz)" not in gr and "addRegionTicket(READ_TICKET" in gr
+          and "removeRegionTicket(READ_TICKET" in gr and "READING.size()>=READ_LIMIT" in gr
+          and "getChunkNow(" in gr and "if (to.isEmpty()) return false;" in gr,
           "LIMB-14b: a ship grown into a new shipyard chunk has it re-sent (vanilla packet, 1 / 3 / 10 s; VSR-1's auto switch)")
     rcv = body(drv, "public static void receive(ServerPlayer p, int keys, int seq)")
     check("!(p.getVehicle() instanceof SeatEntity seat)" in rcv and "if (ship == null) {" in rcv and "LimbWalk.legs(level, at).isEmpty()" in rcv

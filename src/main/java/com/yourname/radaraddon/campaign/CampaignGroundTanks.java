@@ -409,7 +409,7 @@ public final class CampaignGroundTanks {
 			// board (sectors still being cut after the reload) has no goal: it neither marches nor materializes until it is
 			if (!p.real && !held(p)) virtualMarch(l, d, p);
 		}
-		List<double[]> players = players(l, d);
+		List<double[]> players = observers(l);
 		double[] plx = new double[players.size()], plz = new double[players.size()];
 		for (int i = 0; i < players.size(); i++) {
 			plx[i] = players.get(i)[0];
@@ -477,10 +477,13 @@ public final class CampaignGroundTanks {
 		}
 	}
 
-	private static List<double[]> players(ServerLevel l, CampaignSavedData d) {
+	// This list drives only the platoon representation budget. A camera
+    // operator or creative observer can see a battle without being a target.
+    // Combat and siege orders retain their separate CampaignIntel.exempt checks.
+    private static List<double[]> observers(ServerLevel l) {
 		List<double[]> out = new ArrayList<>();
 		for (ServerPlayer p : l.players()) {
-			if (p == null || !p.isAlive() || CampaignIntel.exempt(d, p) || p instanceof net.minecraftforge.common.util.FakePlayer) continue;
+			if (p == null || !p.isAlive() || p.isSpectator() || p instanceof net.minecraftforge.common.util.FakePlayer) continue;
 			Vec3 at = CampaignIntel.playerPos(p);
 			if (at != null) out.add(new double[] {at.x, at.z});
 		}
@@ -610,12 +613,19 @@ public final class CampaignGroundTanks {
 			RadarAddonMod.LOGGER.info("[GV-5] {} {} is real: ship {}", hullModel(u), u.contact, sid);
 		}
 		if (d.clock < pauseUntil) return;   // GV-8 turret breaker open: no new builds (a town's defenders may still be running)
+        boolean searchedStreet = false;
 		for (CampaignGroundPlatoon p : PLATOONS.values()) {
 			if (!p.real || d.clock < p.retryAt) continue;
 			for (CampaignGroundTank rt : p.members) {
 				if (active >= RULES.maxBuilding) return;
 				CampaignUnit u = d.units.get(rt.unit);
 				if (u == null || !GroundCampLedger.mayBuild(u.alive(), u.live(), u.shipId, rt.build != null, pendingMigration(d, u))) continue;
+                // At most one expensive street search per tick, including
+                // misses. A cold road index must not stall other platoons.
+                if (CampaignSiegeTanks.siege(u)) {
+                    if (searchedStreet) continue;
+                    searchedStreet = true;
+                }
 				if (startBuild(l, d, u, rt, p)) active++;
 				else if (d.clock >= p.retryAt) {
 					p.fails++;
@@ -639,6 +649,10 @@ public final class CampaignGroundTanks {
 		Vec3 ground = defender ? siegeSpot(l, bp, u, rt) : spot(l, bp, u.pos.x, u.pos.z);
 		if (ground == null) {
 			if (!defender) rt.why = "附近没有能放车的平地（或区块未加载）";
+            // The lease was just requested. No attempt was made to assemble
+            // anything. Do not compound the 10–120s assembly backoff while
+            // cycling through unloaded origins or waiting for the road index.
+            else p.retryAt = d.clock + 40 + Math.floorMod(rt.contact, 20);
 			return false;
 		}
 		for (BlockPos c : GroundTankSpawner.footprint(bp, ground)) {

@@ -35,7 +35,7 @@ final class FrontTank {
     long searchAt;
     private long nextOrder;
     private boolean navigating;
-    private int missing;
+    private int missing, failedRoutes;
     long death=-1;
     private net.minecraft.core.BlockPos lastCore;
 
@@ -155,14 +155,23 @@ final class FrontTank {
             double x=goal.getX()+.5,z=goal.getZ()+.5;
             if(Math.hypot(pos.x-x,pos.z-z)<(crossing==null?9:4)){
                 if(navigating)GroundNavGoto.stop(id);
+                failedRoutes=0;
                 goal=crossing;crossing=null;navigating=false;
                 if(goal!=null)crossed=true;
             }else if(l.isPositionEntityTicking(goal) && l.isPositionEntityTicking(BlockPos.containing(pos))
                     && (!GroundNavGoto.active(id) || navigating && GroundNavGoto.needsRetry(id))){
-                if(navigating)GroundNavGoto.stop(id);
+                if(navigating){
+                    GroundNavGoto.stop(id);navigating=false;
+                    if(++failedRoutes>=2){
+                        // A changed crossing or a partial path must not leave
+                        // the vehicle retrying the same closed approach forever.
+                        goal=crossing=null;crossed=false;failedRoutes=0;
+                        return false;
+                    }
+                }
                 var pilot=GroundPilots.pilot(id);
                 navigating=VsPhysics.wake(ship) && !VsPhysics.isStaticNow(ship)
-                        && pilot!=null && pilot.lastState()!=null && GroundNavGoto.travel(l,id,x,z,5)==null;
+                        && pilot!=null && pilot.lastState()!=null && GroundNavGoto.start(l,id,x,z,5)==null;
             }
         }
         return false;

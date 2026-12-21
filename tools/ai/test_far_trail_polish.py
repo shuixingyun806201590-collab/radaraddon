@@ -55,6 +55,21 @@ public static void main(String[] args)throws Exception{
  var s2=new MissileTrailSegment(b,c,nb,nc,60,90,1.5,1.8,10000,41);
  var v1=new BufferBuilder();var v2=new BufferBuilder();MissileTrailMesh.smoke(v1,M,s1);MissileTrailMesh.smoke(v2,M,s2);
  ok(v1.vertices.size()==30,"ribbon vertex count");
+ var indexed=new BufferBuilder();var light=new BufferBuilder();
+ MissileTrailMesh.smoke(indexed,M,s1,false,true);
+ MissileTrailMesh.smoke(light,M,s1,true,true);
+ ok(indexed.vertices.size()==20 && light.vertices.size()==8,"indexed and pressure vertex counts");
+ int[] indices={0,1,2,2,3,0};
+ for(int lane=0;lane<5;lane++)for(int j=0;j<6;j++){
+  var idx=indexed.vertices.get(lane*4+indices[j]);
+  var orig=v1.vertices.get(lane*6+new int[]{0,1,2,4,5,3}[j]);
+  ok(java.util.Arrays.equals(idx,orig),"indexed attributes");
+ }
+ ok(!MissileTrailStyle.thin(0,4000000,1000)&&!MissileTrailStyle.thin(2,4000000,5)
+  &&!MissileTrailStyle.thin(2,10000,50)&&MissileTrailStyle.thin(2,1000000,50),"near and fresh smoke kept");
+ var sprite=new BufferBuilder();
+ MissileTrailMesh.billows(sprite,M,s1,R,U,8,true);
+ ok(sprite.vertices.size()==32,"indexed sprites");
  var old1=new BufferBuilder();var old2=new BufferBuilder();LegacyTrailMesh.smoke(old1,M,s1,R,U,true);LegacyTrailMesh.smoke(old2,M,s2,R,U,true);
  ok(!same(old1.vertices.get(2),old2.vertices.get(1)),"old independent normals reproduce join gap");
  ok(old1.vertices.size()>v1.vertices.size()+8*6,"textured detail uses fewer vertices than old billows");

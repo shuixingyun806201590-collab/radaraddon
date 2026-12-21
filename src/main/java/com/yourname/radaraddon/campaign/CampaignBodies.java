@@ -155,6 +155,23 @@ public final class CampaignBodies {
             if(p!=null&&Math.abs(p.x-x)+Math.abs(p.z-z)<1600.0)n++;}
         return n;
     }
+    /** Keep a persistent campaign hull under the airport scheduler. A pilot
+     * can see zero slots for the first few seconds while VS is still binding. */
+    public static void pilotReturn(ServerLevel l, long ship) {
+        CampaignUnit u=CampaignRuntime.unit(l,ship);
+        if(u==null || u.shipId!=ship || !u.alive() || u.air==null || !u.air.fighter()
+                || !u.task.equals("ENGAGE") || AirRoute.runwayMotion(u))return;
+        var d=CampaignSavedData.get(l);
+        if(d.paused)return;
+        long now=d.clock;
+        if(u.pilotReturnFirst<0 || now<u.pilotReturnLast || now-u.pilotReturnLast>20)
+            u.pilotReturnFirst=now;
+        u.pilotReturnLast=now;
+        // No categorical 'dry' verdict from the first report. Require repeated
+        // requests; give an unconfirmed loadout the longer assembly window.
+        if(now-u.pilotReturnFirst >= (u.loadoutKnown?100:300))AirRoute.recall(l,d,u);
+    }
+
     public static boolean member(ServerLevel l,long ship){return ship>0&&CampaignRuntime.unit(l,ship)!=null;}
     // TAOV team strings also identify the individual hull for save recovery. Never
     // merge those strings. Use the live campaign bindings for faction comparisons.
@@ -630,6 +647,7 @@ public final class CampaignBodies {
             var network=com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.getOrCreate(vs);
             network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));vs.setSlug(slug(u));
         }
+        u.pilotReturnFirst=u.pilotReturnLast=-1;
         u.representation="LIVE";u.generation++;u.farSince=-1;u.missingSince=-1;u.diagnostic="";d.setDirty();
         com.yourname.radaraddon.ai.AiFarKeep.keepCampaign(l,ship,u.shipId); // PERF-PHYS: long TAOV expire range before TAOV's first range check
         int blocks=countHull(l,ship);if(blocks>100)u.hullBlocks=blocks; // the block-damage channel's hull size (it stayed at its default 100)

@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.deadlystrike;
 
+import com.yourname.radaraddon.campaign.CampaignBodies;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VS2ShipOps;
 import net.minecraft.commands.CommandSourceStack;
@@ -46,6 +47,12 @@ public final class DsRtbRefresh {
 		if (com.yourname.radaraddon.arena.TaovAiBridge.pooled(shipId)) {
 			return false;
 		}
+        // Campaign hulls already have a persistent owner. A temporary empty
+        // inventory during assembly must never replace that owner's VS ship.
+        if (CampaignBodies.member(level, shipId)) {
+            CampaignBodies.pilotReturn(level, shipId);
+            return false;
+        }
         // V2 uses the returned ship from its own copy. The command path cannot name that ship.
         if (com.yourname.radaraddon.deadlystrike.v2.DsV2Bindings.engaged(shipId)) {
             return DsRtbExchange.start(level, shipId, worldPos, ship);
@@ -129,6 +136,14 @@ public final class DsRtbRefresh {
                 HOLD.remove(job.oldShipId);
                 continue; // Keep the pending record for recovery; never respawn/adopt a V2 job by distance.
             }
+            // Includes jobs loaded from saves made before this ownership guard.
+            // Drop the pending action only. No retirement, copy or nearby adoption.
+            if (CampaignBodies.member(level, job.oldShipId)
+                    || com.yourname.radaraddon.arena.TaovAiBridge.pooled(job.oldShipId)) {
+                HOLD.remove(job.oldShipId);
+                drop.add(job);
+                continue;
+            }
             if (now < job.dueTick) {
 				continue;
 			}
@@ -186,7 +201,7 @@ public final class DsRtbRefresh {
 				continue;
 			}
 			long id = VS2ReflectionHelper.getShipId(ship);
-			if (id <= 0L || seen(job, id)) {
+			if (id <= 0L || seen(job, id) || CampaignBodies.member(level, id)) {
 				continue;
 			}
 			Vec3 c = shipPos(ship);

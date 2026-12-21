@@ -35,9 +35,15 @@ final class TrenchField {
         total=queue.size();
     }
     static FrontEdge edge(int x,int z,boolean alongX,int home,long seed){
+        return edge(x,z,alongX,home,seed,true);
+    }
+    // A pre-compact drill must still point at its original trenches, including
+    // a partially written journal or a field waiting for its owner to return.
+    private static FrontEdge edge(int x,int z,boolean alongX,int home,long seed,boolean compact){
         int mid=Math.floorDiv((alongX?x:z)+16,32)*32;
-        return (alongX?new FrontEdge(-1,-2,mid-96,z,mid+96,z,home,seed)
-                     :new FrontEdge(-1,-2,x,mid-96,x,mid+96,home,seed)).compactLine();
+        FrontEdge line=alongX?new FrontEdge(-1,-2,mid-96,z,mid+96,z,home,seed)
+                     :new FrontEdge(-1,-2,x,mid-96,x,mid+96,home,seed);
+        return compact?line.compactLine():line;
     }
     int x(){return (edge.ax()+edge.bx())/2;}
     int z(){return (edge.az()+edge.bz())/2;}
@@ -123,7 +129,7 @@ final class TrenchField {
 
     CompoundTag save(){
         CompoundTag t=new CompoundTag();
-        t.putInt("x",x());t.putInt("z",z());t.putBoolean("along",edge.alongX());
+        t.putInt("x",x());t.putInt("z",z());t.putBoolean("along",edge.alongX());t.putBoolean("compact",edge.close());
         t.putInt("home",edge.home());t.putLong("seed",edge.seed());t.putInt("stage",stage);
         t.putInt("skipped",skipped);t.putInt("kept",kept);
         long[] masks=new long[done.size()*2];int i=0;
@@ -138,7 +144,7 @@ final class TrenchField {
     static TrenchField load(CompoundTag t){
         int stage=t.getInt("stage"),home=t.getInt("home");
         if(stage<1||stage>4||Math.abs(home)!=1)return null;
-        var field=new TrenchField(edge(t.getInt("x"),t.getInt("z"),t.getBoolean("along"),home,t.getLong("seed")),stage);
+        var field=new TrenchField(edge(t.getInt("x"),t.getInt("z"),t.getBoolean("along"),home,t.getLong("seed"),t.getBoolean("compact")),stage);
         field.skipped=t.getInt("skipped");field.kept=t.getInt("kept");
         long[] mask=t.getLongArray("done");
         for(int i=1;i<mask.length;i+=2)field.done.put(mask[i-1],mask[i]);

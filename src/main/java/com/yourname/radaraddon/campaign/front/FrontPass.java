@@ -13,7 +13,9 @@ public final class FrontPass {
         return base+(index%2==0?1:-1)*(index/2+1)*8;
     }
     public static boolean clear(int k,int from,int to,int half,Floor floor){
-        if(half<1||half>12||Math.abs(from-to)>80)return false;
+        // A legacy diagonal front can be ceil(sqrt(2) * 72) + 7 m
+        // from the boundary, plus the 18 m approach. Bound even malformed saves.
+        if(half<1||half>12||Math.abs((long)from-to)>128)return false;
         int previous=UNKNOWN;
         for(int m=from;;m+=Integer.signum(to-from)){
             int min=Integer.MAX_VALUE,max=Integer.MIN_VALUE;

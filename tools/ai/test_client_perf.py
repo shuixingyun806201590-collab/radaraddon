@@ -20,7 +20,8 @@ sam = (SRC / "fleet/client/SamModels.java").read_text(encoding="utf-8")
 lau = (SRC / "fleet/client/FleetLauncherRenderer.java").read_text(encoding="utf-8")
 mis = (SRC / "fleet/client/FleetMissileRenderer.java").read_text(encoding="utf-8")
 check("static boolean far(PoseStack p,double dist)" in sam and "SamModels.lod(SamModels.far(p,LOD_DIST));" in lau
-      and "finally{SamModels.lod(false);}" in lau and "SamModels.lod(SamModels.far(p,64));" in mis,
+      and "LOD_DIST=48;" in lau and "finally{SamModels.lod(false);CombatPerfProbe.end(CombatPerfProbe.MODEL_NS,start);}" in lau
+      and "SamModels.lod(SamModels.far(p,64));" in mis and "finally{SamModels.lod(false);}" in mis,
       "launchers beyond 48 blocks and missiles beyond 64 draw the icon mesh, always reset after")
 canvas = (SRC / "campaign/client/ThreatCanvas.java").read_text(encoding="utf-8")
 hudc = (SRC / "campaign/client/ContestHud.java").read_text(encoding="utf-8")

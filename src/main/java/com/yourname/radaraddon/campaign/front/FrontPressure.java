@@ -47,7 +47,7 @@ public final class FrontPressure {
     public int kills(){return hits.size();}
     public int intensity(){return (int)Math.round(100*heat);}
     public int strength(){
-        return 15+(int)Math.round(35*Math.max(0,Math.min(1,(heat-.30)/.65)));
+        return 20+(int)Math.round(30*Math.max(0,Math.min(1,(heat-.30)/.65)));
     }
     public double rate(boolean ally){
         double rate=base*(1+(ally?tilt:-tilt));

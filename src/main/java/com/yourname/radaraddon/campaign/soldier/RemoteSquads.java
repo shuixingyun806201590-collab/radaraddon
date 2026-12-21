@@ -128,7 +128,9 @@ public final class RemoteSquads {
         var people=r.getList("people",10);
         Vec3 center=pos(r);
         boolean own=r.hasUUID("owner");
-        if(own && FriendGroup.countOwner(r.getUUID("owner"))+people.size()>FriendRules.PER_OWNER)return;
+        // Do not wake over capacity into permanently idle units.
+        if(own && FriendRules.room(FriendGroup.countOwner(r.getUUID("owner")),
+                FriendGroup.countAll(),people.size())<people.size())return;
         int id=r.getInt("id");
         for(int n=people.size()-1;n>=0;n--){
             var tag=people.getCompound(n);
@@ -169,9 +171,10 @@ public final class RemoteSquads {
     }
     private final BlastReceipts receipts=new BlastReceipts();
     public boolean blast(ServerLevel l,Vec3 center,double radius,UUID event,boolean primary){
-        if(rows.isEmpty() || !Double.isFinite(radius) || radius<=0)return false;
+        if(center==null || !Double.isFinite(center.lengthSqr()) || !Double.isFinite(radius) || radius<=0)return false;
         if(!receipts.accept(l.getGameTime(),event,center,primary))return false;
-        boolean changed=false;
+        boolean changed=FrontReserve.of(l).blast(center,radius);
+        if(changed)CampaignSiegeData.get(l).setDirty();
         for(var r:rows){
             double gap=pos(r).distanceTo(center);
             if(gap<radius && !r.getBoolean("aboard76")){
@@ -379,6 +382,9 @@ public final class RemoteSquads {
             if(order!=null)frame.objective(order.x,order.z);
             frames.add(frame);
         }
+        int firstPost=frames.size();
+        var posts=FrontReserve.of(l);
+        posts.sample(frames);
         RemoteBattle.resolve(frames,(observer,enemy)->{
             var seen=sightings.computeIfAbsent(observer.owner,ignored->new LinkedHashMap<>());
             if(seen.size()>=64)return;
@@ -386,7 +392,9 @@ public final class RemoteSquads {
                     Integer.MIN_VALUE | (enemy.type<<26) | (enemy.key.hashCode()&0x03ffffff);
             seen.computeIfAbsent(key,ignored->new Vec3(enemy.x,enemy.y,enemy.z));
         });
-        for(var f:frames){
+        posts.apply(frames,firstPost);
+        for(int i=0;i<firstPost;i++){
+            var f=frames.get(i);
             if(f.type==RemoteBattle.FOOT)advance(l,foot.get(f.key),f);
             else{
                 var v=vehicles.get(f.key);
