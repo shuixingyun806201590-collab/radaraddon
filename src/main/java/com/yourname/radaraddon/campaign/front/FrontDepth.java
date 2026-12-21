@@ -22,7 +22,7 @@ final class FrontDepth {
 
     static int offset(FrontEdge edge,int lane) {
         double scale=Math.hypot(edge.bx()-edge.ax(),edge.bz()-edge.az())/(edge.hi()-edge.lo());
-        return (int)Math.round(scale*switch(lane){case 0->72;case 1->120;case 2->165;default->throw new IllegalArgumentException();});
+        return (int)Math.round(scale*((edge.close()?-28:0)+switch(lane){case 0->72;case 1->120;case 2->165;default->throw new IllegalArgumentException();}));
     }
 
     static int distance(FrontEdge e,long field,int k,int lane){

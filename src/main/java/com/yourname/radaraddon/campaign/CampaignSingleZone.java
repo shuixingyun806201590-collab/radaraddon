@@ -43,9 +43,9 @@ public final class CampaignSingleZone {
     static final long SALT = 0x5A4F4E45314C4159L;
     static final double FACING_SPREAD = Math.toRadians(20), ANGLE_JITTER = Math.toRadians(8), RADIUS_MIN = .7, RADIUS_MAX = 1.3;
 
-    /** Combat nodes (ids 0..8) and the one engineer depot (id 12). Towns are not nodes (ZONE-2). */
-    public static final int COMBAT = 9, DEPOT_ID = 12;
-    public static final int WANT_PAC = 4, WANT_RADAR = 2, WANT_STRIKE = 2, WANT_COASTAL = 1;
+    /** Combat nodes (ids 0..11, 13, 14) and the one engineer depot (id 12). Towns are not nodes (ZONE-2). */
+    public static final int COMBAT = 14, DEPOT_ID = 12;
+    public static final int WANT_PAC = 5, WANT_RADAR = 2, WANT_STRIKE = 2, WANT_COASTAL = 5;
 
     public static int qx(int q) { return (q & 1) == 0 ? 1 : -1; }
     public static int qz(int q) { return (q & 2) == 0 ? 1 : -1; }
@@ -162,15 +162,14 @@ public final class CampaignSingleZone {
     static long mix(long z) { z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L; z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL; return z ^ (z >>> 31); }
 
     /**
-     * The type the zone still lacks, in the fixed order PAC, RADAR, STRIKE, COASTAL; null when its nine combat nodes are all there.
-     * Counts include destroyed nodes (a destroyed node keeps its slot). {@code noCoast}: the zone has no coast, so its coastal battery
-     * becomes a fifth PAC.
+     * The type the zone still lacks, in the fixed order PAC, RADAR, STRIKE, COASTAL; null at full strength.
+     * Counts include destroyed nodes (a destroyed node keeps its slot). Coast availability changes siting only.
      */
     public static String nextType(int pac, int radar, int strike, int coastal, boolean noCoast) {
-        if (pac < WANT_PAC + (noCoast ? WANT_COASTAL : 0)) return "PAC";
+        if (pac < WANT_PAC) return "PAC";
         if (radar < WANT_RADAR) return "RADAR";
         if (strike < WANT_STRIKE) return "STRIKE";
-        if (!noCoast && coastal < WANT_COASTAL) return "COASTAL";
+        if (coastal < WANT_COASTAL) return "COASTAL";
         return null;
     }
 }

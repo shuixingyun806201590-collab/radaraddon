@@ -15,6 +15,7 @@ import java.util.Map;
  * -1 / absent = not chosen yet). Keyed by CampaignCityData's town slot (4 before CITY-31, 24 after).
  */
 public final class CampaignSiegeData extends SavedData {
+    final CounterRaid raid=new CounterRaid();
     static final int SCHEMA = 1;
     final Map<Integer, int[]> seeds = new HashMap<>(), siege = new HashMap<>();
     final java.util.Set<Integer> taken = new java.util.HashSet<>();
@@ -41,7 +42,7 @@ public final class CampaignSiegeData extends SavedData {
 
     @Override public CompoundTag save(CompoundTag t) {
         t.putInt("schema", SCHEMA);
-        fronts.save(t);
+        fronts.save(t);raid.save(t);
         t.putLongArray("helicopterSlot",helicopter);
         for (int z = 0; z < main.length; z++) if (main[z] >= 0) t.putInt("main" + z, main[z]);
         java.util.Set<Integer> slots = new java.util.TreeSet<>(seeds.keySet());
@@ -73,7 +74,7 @@ public final class CampaignSiegeData extends SavedData {
         }
         long[] timers=t.getLongArray("helicopterSlot");
         System.arraycopy(timers,0,d.helicopter,0,Math.min(timers.length,d.helicopter.length));
-        d.fronts.load(t);
+        d.fronts.load(t);d.raid.load(t);
         return d;
     }
 

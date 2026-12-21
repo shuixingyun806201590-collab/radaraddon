@@ -77,8 +77,8 @@ public final class BlueprintImportAuditEntry {
 
     public String vsphysLine() {
         String when = String.format("%tF %<tT", atMs);
-        String tag = kind == BlueprintImportAuditKind.REJECT ? "§c拒" : "§a放";
-        String extra = kind == BlueprintImportAuditKind.DEPLOY ? (" #" + shipId + " " + price + "券") : (" " + detail);
+        String tag = kind == BlueprintImportAuditKind.REJECT ? "§c拒" : kind == BlueprintImportAuditKind.PRODUCTION ? "§b制" : "§a放";
+        String extra = kind == BlueprintImportAuditKind.DEPLOY ? (" #" + shipId + " " + price + "券") : (" " + detail + (price > 0 ? " " + price + "券" : ""));
         return "§7" + when + " " + tag + " §f" + playerName + " §e「" + bpName + "」§7" + extra;
     }
 }

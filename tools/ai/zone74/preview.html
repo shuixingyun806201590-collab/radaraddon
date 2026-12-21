@@ -1,0 +1,178 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>海猴 · 步兵装备 | 战区装备 75</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101719;color:#eef2ef;font:14px "Microsoft YaHei",system-ui}body,button{font-family:"Microsoft YaHei",system-ui}body{min-height:100dvh;display:flex;flex-direction:column}header,footer,.row,nav{display:flex;align-items:center;gap:12px}header{padding:16px 4vw;border-bottom:1px solid #394143;justify-content:space-between}small,.num,time{font:12px ui-monospace,Consolas,monospace;letter-spacing:.1em;color:#adbfbd}b{font-size:16px;letter-spacing:.1em}em{font-style:normal;color:#efbb71}i{display:inline-block;width:8px;height:8px;background:#efbb71;border-radius:50%;margin-right:10px}
+main{flex:1;position:relative;min-height:380px;overflow:hidden;background:radial-gradient(ellipse at 55% 60%,#49575b,#233035 65%,#182126)}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}#desc{position:absolute;top:5%;left:4vw;pointer-events:none}h1{font-size:clamp(23px,2.3vw,36px);margin:8px 0 6px}#phase{color:#eec287;font-size:14px}nav{gap:6px;position:absolute;top:6%;right:4vw;flex-direction:column;align-items:stretch}button{font-size:14px;background:#182224c7;border:1px solid #48595b;border-radius:5px;color:#dce4e4;padding:9px 15px;cursor:pointer}button:hover{background:#405051}button.on,#play{background:#f0c184;color:#152124;border-color:transparent;font-weight:bold}nav button{text-align:left;min-width:138px}nav .num{margin-right:12px;color:inherit;opacity:.66}.tools{position:absolute;left:4vw;bottom:18px;flex-wrap:wrap;gap:6px}#tips{position:absolute;right:4vw;bottom:28px;pointer-events:none;color:#b2c2c4;font-size:13px}footer{padding:20px 4vw;gap:18px}input{flex:1;accent-color:#f1bf76;min-width:70px}#play{min-width:78px}#error{position:absolute;left:8%;top:46%;color:#ffcf93}.foot{padding:0 4vw 18px;color:#90a5a7;font-size:12px}
+@media(max-width:800px){#tips,header small{display:none}button{font-size:12px;padding:7px 9px}nav{flex-direction:row;flex-wrap:wrap;top:auto;bottom:55px;left:4vw}nav button{min-width:0}.num{display:none}footer{gap:7px}time{letter-spacing:0}main{min-height:535px}}
+</style>
+<header><b><i></i>海猴　/　步兵装备</b><small>FIELD EQUIPMENT　·　<em>REV  /  75</em></small></header>
+<main id="stage"><canvas id="view"></canvas><div id="desc"><small id="serial"></small><h1 id="title"></h1><div id="phase"></div></div>
+<nav id="list"></nav><div class="row tools"><button id="full">全景</button><button id="detail">装备特写</button><button id="side">侧面</button><button id="back">背负</button><button id="toggle">隐藏士兵</button></div>
+<div id="tips">拖动旋转　·　滚轮缩放　·　空格播放</div><div id="error"></div></main>
+<footer><button id="play">播放</button><input id="seek" type="range" min="0" max="320" value="68" step="1"><time id="clock"></time><button id="rate">1.0×</button></footer>
+<div class="foot">装备采用游戏模型和原始像素贴图。架设动画取自 Java 输出，持枪动作取自原步兵骨架。独立布光，非游戏录屏。</div>
+<script>window.onerror=(msg)=>{document.getElementById('error').textContent=msg}</script>
+<script type="module">
+/*THREE*/
+const $=id=>document.getElementById(id);
+const kitFrames=POSES_JSON,skinUrls=SKIN_JSON,rigData=ARMATURE_JSON;
+const modelNames=['面包重机枪 · 一型高架','S12K · 自动霰弹枪','1897 · 泵动霰弹枪','FAL · 远射步枪','TOW · 架设班'];
+const viewer=new WebGLRenderer({canvas:$('view'),antialias:true,alpha:true});
+viewer.setPixelRatio(Math.min(devicePixelRatio,2));
+viewer.shadowMap.enabled=true;viewer.shadowMap.type=PCFSoftShadowMap;
+const world=new Scene(), eye=new OrthographicCamera(-80,80,50,-50,.2,680);
+const fillLamp=new HemisphereLight(0xf2f8ff,0xe2d4c1,1.66);world.add(fillLamp);
+function lamp(x,y,z,color,power,shadow=false){
+ const l=new DirectionalLight(color,power);l.position.set(x,y,z);l.castShadow=shadow;
+ if(shadow){Object.assign(l.shadow.camera,{left:-82,right:82,top:90,bottom:-80,near:1,far:420});l.shadow.mapSize.set(1024,1024);l.shadow.normalBias=.12;l.shadow.bias=-.00025}
+ world.add(l)
+}
+lamp(-80,140,-95,0xffefd6,2.16,true);lamp(90,65,96,0xd4f1ff,2.45);lamp(64,50,-110,0xfff4e0,.6);
+const baseMesh=new Mesh(new CylinderGeometry(69,70,1.3,96),new MeshStandardMaterial({color:0x404e51,roughness:.95}));
+baseMesh.position.set(0,-.72,-25);baseMesh.receiveShadow=true;world.add(baseMesh);
+for(const d of [36,54,55]){
+ const line=new Mesh(new RingGeometry(d,d+.14,100),new MeshBasicMaterial({color:0x798887}));line.rotation.x=-Math.PI/2;line.position.z=-25;world.add(line)
+}
+const actor=new Group(),slots={};world.add(actor);
+const textiles=skinUrls.map(url=>{
+ const tx=new TextureLoader().load(url,()=>{dirty=true});tx.colorSpace=SRGBColorSpace;tx.flipY=false;
+ tx.magFilter=NearestFilter;tx.minFilter=NearestFilter;tx.generateMipmaps=false;
+ return new MeshStandardMaterial({map:tx,side:DoubleSide,alphaTest:.35,roughness:.96})
+});
+function assemble(n,parent,origin){
+ const part=slots[n.name]=new Group();parent.add(part);part.rotation.order='ZYX';
+ const pivot=n.p.map(v=>v*32);part.position.fromArray(pivot.map((v,k)=>v-origin[k]));
+ if(n.q.length){
+  let xyz=[],uvs=[],norm=[];
+  for(const q of n.q)for(const k of [0,8,16,0,16,24]){
+   xyz.push(q[k]*32-pivot[0],q[k+1]*32-pivot[1],q[k+2]*32-pivot[2]);
+   uvs.push(q[k+3],q[k+4]);norm.push(q[k+5],q[k+6],q[k+7]);
+  }
+  const g=new BufferGeometry();for(const [key,arr,size] of [['position',xyz,3],['uv',uvs,2],['normal',norm,3]])g.setAttribute(key,new Float32BufferAttribute(arr,size));
+  const m=new Mesh(g,textiles[+n.face]);m.castShadow=m.receiveShadow=true;part.add(m)
+ }
+ n.children.forEach(child=>assemble(child,part,pivot))
+}
+assemble(rigData,actor,[0,0,0]);
+const [breadUrl,srcParts]=BREAD_JSON, referenceSets=REFS_JSON;
+const deg=Math.PI/180;
+function pixel(url){
+ const tx=new TextureLoader().load(url,()=>{dirty=true});tx.colorSpace=SRGBColorSpace;tx.flipY=false;
+ tx.magFilter=NearestFilter;tx.minFilter=NearestFilter;tx.generateMipmaps=false;
+ return new MeshStandardMaterial({map:tx,alphaTest:.4,roughness:.96})
+}
+function surface(xyz,uvs,material){
+ const g=new BufferGeometry();
+ g.setAttribute('position',new Float32BufferAttribute(xyz,3));g.setAttribute('uv',new Float32BufferAttribute(uvs,2));
+ g.computeVertexNormals();
+ const m=new Mesh(g,material);m.castShadow=m.receiveShadow=true;world.add(m);return m
+}
+const breadMat=pixel(breadUrl);
+const faceVerts={north:[3,1,0,2],south:[6,4,5,7],up:[2,6,7,3],down:[4,0,1,5],east:[7,5,1,3],west:[2,0,4,6]};
+const parts=srcParts.map(blocks=>{
+ const xyz=[],uvs=[];
+ for(const e of blocks){
+  const {axis,origin,angle}=e.rotation,ax=new Vector3();ax[axis]=1;
+  const pivot=new Vector3(...origin);
+  const vs=Array.from({length:8},(_,k)=>new Vector3(...[0,1,2].map(j=>(k&(1<<j)?e.to:e.from)[j]))
+    .sub(pivot).applyAxisAngle(ax,angle*deg).add(pivot).sub(new Vector3(8,17,13)).multiplyScalar(2));
+  for(const [side,f] of Object.entries(e.faces)){
+   const face=faceVerts[side];
+   for(let k of [0,1,2,0,2,3]){
+    const pos=vs[face[k]],key=(k+(f.rotation||0)/90)%4;
+    xyz.push(pos.x,pos.y,pos.z);uvs.push(f.uv[key<2?0:2]/16,f.uv[key===0||key===3?1:3]/16)
+   }
+  }
+ }
+ return surface(xyz,uvs,breadMat)
+});
+const aimPose=AIM_JSON;
+const weaponPivot=new Group();slots.torso.add(weaponPivot);slots.weapon=weaponPivot;
+const defaults=Object.fromEntries(Object.entries(slots).map(([k,node])=>[k,node.position.clone()]));
+function samMesh([url,faces]){
+ const xyz=[],uvs=[],material=pixel(url);material.side=DoubleSide;
+ for(const q of faces)for(const k of [0,8,16,0,16,24]){
+  xyz.push(q[k]*32,q[k+1]*32,q[k+2]*32);uvs.push(q[k+3],q[k+4])
+ }
+ return surface(xyz,uvs,material)
+}
+const refs=referenceSets.map(samMesh),centres=refs.map(m=>{
+ m.geometry.computeBoundingBox();return m.geometry.boundingBox.getCenter(new Vector3())
+});
+const tower=TOW_JSON.map(samMesh),pieces=[0,1,2,1,2,1,2,3,3].map(k=>{const m=tower[k].clone();world.add(m);return m});
+tower.forEach(m=>m.visible=false);
+let kit=0,frame=68,run=false,zoom=1,az=-1.05,el=.24,focus=false,tempo=1,dirty=true,bodyOn=true;
+function show(){
+ const tow=kit===4,heavy=kit===0||tow,t=heavy?Math.floor(frame):0,set=kitFrames[t][tow?1:0];
+ for(let [name,n] of Object.entries(slots)){
+  n.rotation.set(0,0,0,'ZYX');n.position.copy(defaults[name]);
+  if(!heavy&&aimPose[name]){
+   let [p,move,rot]=aimPose[name];
+   if(name==='weapon')n.position.fromArray(p.map((v,j)=>(v-aimPose.torso[0][j])*32));
+   n.position.add(new Vector3(...move).multiplyScalar(32));
+   n.rotation.set(...rot.map(v=>v*deg),'ZYX')
+  }
+ }
+ if(heavy){
+ const names=['right_arm','right_forearm','left_arm','left_forearm','torso'];
+ names.forEach((name,i)=>slots[name].rotation.set(...set[0][i].map(v=>v*deg),'ZYX'));
+ slots.head.rotation.x=.13;slots.left_leg.rotation.x=.17;slots.right_leg.rotation.x=-.17;
+ }
+ actor.visible=bodyOn;
+ refs.forEach((m,i)=>{
+  m.visible=i===kit-1;if(!m.visible)return;
+  if(bodyOn){weaponPivot.add(m);m.position.fromArray(aimPose.weapon[0]).multiplyScalar(-32)}
+  else{world.add(m);m.position.set(0,32,-13).sub(centres[i])}
+ });
+ pieces.forEach((m,i)=>{
+  m.visible=tow&&i+1<set.length;
+  if(m.visible){let [id,x,y,z,yaw,p]=set[i+1];m.position.set(x,y,z);m.rotation.set(p*deg,yaw*deg,0,'YXZ')}
+ });
+ parts.forEach((m,i)=>{
+  m.visible=kit===0;if(!m.visible)return;
+  const [id,x,y,z,p]=set[i+1];m.position.set(x,y,z);m.rotation.x=p*deg
+ });
+ const width=$('stage').clientWidth,height=$('stage').clientHeight;
+ const mobile=width<800,rad=(tow?(focus?35:50):heavy?(focus?43:67):bodyOn?(focus?29:45):26)/zoom*Math.max(1,(mobile?1.46:1.2)*height/width);
+ const progress=heavy?Math.min(1,Math.max(0,(t-20)/40),Math.max(0,(300-t)/40)):1;
+ const center=progress*progress*(3-2*progress);
+ const target=tow?new Vector3(0,focus?29:34,focus?-30:7-28*center):heavy?new Vector3(0,focus?36:46-center*9,focus?-54:7-42*center):new Vector3(0,bodyOn&&focus?41:32,-13);
+ eye.position.set(Math.sin(az)*Math.cos(el)*180,Math.sin(el)*180,-Math.cos(az)*Math.cos(el)*180).add(target);
+ eye.lookAt(target);eye.left=-rad*width/height;eye.right=-eye.left;eye.top=rad;eye.bottom=-rad;
+ eye.updateProjectionMatrix();viewer.render(world,eye);
+ $('phase').textContent=!heavy?(bodyOn?'持枪姿态':'模型检视'):t<20?'背负':t<60?'展开支架':t<80?'就位':tow&&t<240?(t<123?'解锁抬筒':t<157?'卸下旧筒':t<214?'换入新筒':'复位固定'):t<160?'装填 · 枪身下压':t<260?'就位':t<300?'收起支架':'背负';
+ $('seek').value=t;$('clock').textContent=heavy?(t/20).toFixed(2)+' / 16 s':'静态';
+ for(let id of ['play','seek','rate','back'])$(id).disabled=!heavy;
+ $('play').textContent=run?'暂停':'播放';
+ for(let id of ['play','seek','rate','back'])$(id).style.display=heavy?'':'none';
+}
+function resize(){viewer.setSize($('stage').clientWidth,$('stage').clientHeight,false);dirty=true}
+window.addEventListener('resize',resize);resize();
+function selectKit(k){
+ kit=k;bodyOn=k===4||k===0;$('toggle').textContent=bodyOn?'隐藏士兵':'显示士兵';frame=68;run=false;dirty=true;focus=false;az=k===0||k===4?-1.12:1.35;el=k===0||k===4?.24:.12;zoom=1;
+ $('title').textContent=modelNames[k];$('serial').textContent='0'+([4,1,2,3,0].indexOf(k)+1)+'  /  05';
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',+b.dataset.k===k))
+}
+for(const [index,k] of [4,1,2,3,0].entries()){
+ const b=document.createElement('button');b.dataset.k=k;b.innerHTML='<span class="num">0'+(index+1)+'</span>'+modelNames[k];b.onclick=()=>selectKit(k);$('list').append(b)
+}
+$('seek').oninput=e=>{frame=+e.target.value;run=false;dirty=true};
+$('play').onclick=()=>{if(kit!==0&&kit!==4)return;if(!run&&(frame===68||frame>=320)){frame=0;focus=false;zoom=1;}run=!run;dirty=true};
+$('rate').onclick=()=>{tempo=tempo===1?.5:tempo===.5?.25:1;$('rate').textContent=tempo+'×'};
+$('toggle').onclick=()=>{bodyOn=!bodyOn;$('toggle').textContent=bodyOn?'隐藏士兵':'显示士兵';dirty=true};
+$('full').onclick=()=>{zoom=1;focus=false;dirty=true};
+$('detail').onclick=()=>{frame=68;zoom=kit===0?1:1.35;focus=true;run=false;dirty=true};
+$('side').onclick=()=>{az=-Math.PI/2;el=.045;dirty=true};$('back').onclick=()=>{frame=0;zoom=1;focus=run=false;az=3.8;dirty=true};
+window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();$('play').click()}});
+const cv=$('view');cv.onpointerdown=e=>cv.setPointerCapture(e.pointerId);
+cv.onpointermove=e=>{if(cv.hasPointerCapture(e.pointerId)){az-=e.movementX*.009;el=Math.max(-.06,Math.min(1.36,el+e.movementY*.009));dirty=true}};
+cv.onwheel=e=>{e.preventDefault();zoom=Math.min(3.4,Math.max(.65,zoom*Math.exp(-e.deltaY*.001)));dirty=true};
+const flags=new URLSearchParams(location.search);selectKit(+(flags.get('kit')||4));
+if(flags.has('body'))$('toggle').click();if(flags.has('detail'))focus=true;if(flags.has('frame'))frame=+flags.get('frame');if(flags.has('az'))az=+flags.get('az');
+let prevT=0;
+function loop(now){
+ if(run){frame=(frame+Math.min(100,now-prevT)*.02*tempo)%321;dirty=true}
+ if(dirty){show();dirty=false}
+ prevT=now;requestAnimationFrame(loop)
+}requestAnimationFrame(loop);
+</script></html>

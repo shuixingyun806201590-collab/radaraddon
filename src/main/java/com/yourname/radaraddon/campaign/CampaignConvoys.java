@@ -118,7 +118,7 @@ public final class CampaignConvoys {
         var g=CampaignRoadData.get(l).graphs[c.zone];var e=g==null?null:g.edge(c.edge);if(e==null||!e.usable())return false;
         RoadLine line=CampaignRoads.builder(c.zone).line(e);
         if(line.n!=c.x.length)return false;
-        for(int i=Math.max(0,a);i<=Math.min(c.x.length-1,b);i++)if(line.x[i]!=c.x[i]||line.y[i]!=c.y[i]||line.z[i]!=c.z[i]||!CampaignRoadBuilder.isDone(e,i/RoadSection.SECTION)||!CampaignRoads.builder(c.zone).built.test(c.x[i],c.z[i]))return false;
+        for(int i=Math.max(0,a);i<=Math.min(c.x.length-1,b);i++)if(line.x[c.roadIndex(i)]!=c.x[i]||line.y[c.roadIndex(i)]!=c.y[i]||line.z[c.roadIndex(i)]!=c.z[i]||!CampaignRoadBuilder.isDone(e,c.roadIndex(i)/RoadSection.SECTION)||!CampaignRoads.builder(c.zone).built.test(c.x[i],c.z[i]))return false;
         return true;
     }
     static void focus(ServerLevel l,CampaignConvoy c,CampaignConvoyVehicle v){
@@ -148,7 +148,8 @@ public final class CampaignConvoys {
         var data=CampaignConvoyData.get(l);if(data.convoys.isEmpty()||d.clock%20!=0)return;
         boolean spawned=false;
         for(var c:data.convoys){
-            if(d.clock%200==0)rebindUnbuilt(l,d,c);
+            if(c.mission==-1 && d.clock%200==0)rebindUnbuilt(l,d,c);
+            if(c.mission>=0)ReliefColumn.delivery(l,d,c);
             c.status=c.alive()==0?"已全灭":"机动中";boolean contact=false;
             CampaignConvoyVehicle leader=null;
             CampaignConvoyVehicle prior=null;
@@ -192,6 +193,18 @@ public final class CampaignConvoys {
                     int best=v.sample;double dist=Double.POSITIVE_INFINITY;
                     for(int i=Math.max(0,v.sample-32);i<Math.min(c.x.length,v.sample+65);i++){double ds=c.point(i).distanceToSqr(u.pos);if(ds<dist){dist=ds;best=i;}}
                     v.sample=best;focus(l,c,v);
+                    if(c.mission!=-1 && v.sample+64<c.x.length && (leader==null || leader.sample>v.sample+100)
+                            && v.goal>=0 && d.clock-u.lastHit>600 && roadReady(l,c,v.sample,v.sample+48)){
+                        if(v.progress<0 || Math.abs(v.sample-v.progress)>4){v.progress=v.sample;v.progressAt=d.clock;}
+                        else if(d.clock-v.progressAt>=600){
+                            v.progressAt=d.clock;
+                            Vec3 dest=c.point(v.sample+40);
+                            if(owned(ship,v) && freeSpawn(l,v,dest) && ReliefColumn.clear(l,dest)
+                                    && VsPhysics.teleportPose(l,ship,dest,u.rotation)){
+                                stop(l,v);v.sample+=40;u.pos=dest;continue;
+                            }
+                        }
+                    }else v.progress=-1;
                     v.quietSince=CampaignConvoyRules.quietSince(d.clock,v.quietSince,distance(l,u.pos),CampaignCombat.engagedNear(l,u.pos,1500));
                     if(CampaignConvoyRules.maySleep(d.clock,v.quietSince,u.lastHit)&&!nativeRounds(l,u.pos)){
                         stop(l,v);CompoundTag snapshot=CampaignConvoyHull.capture(l,ship,BlockPos.of(v.anchor));

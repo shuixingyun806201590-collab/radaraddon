@@ -203,6 +203,22 @@ final class AirCommand {
             AirRoute.recall(l,d,u);
         d.setDirty();
     }
+    // Fronts have no siege slot. They share the capital stock, launch queue and
+    // cooldown with siege sorties, and pending city waves keep priority.
+    void frontWave(ServerLevel l,CampaignSavedData d,CampaignCityData cd,int zone,Vec3 goal){
+        if(d.clock<nextWave || !d.enabled || d.paused || CampaignPacTest.active(d)
+                || zone<0 || zone>=d.zoneCount() || !CampaignBudget.room())return;
+        for(var w:waves.values())if(w.getBoolean("pending") && d.clock<=w.getLong("expires"))return;
+        for(var u:d.units.values())if(u.alive() && u.air!=null && !u.air.fighter() && !u.task.equals("RETURN"))return;
+        var b=origin(l,d,cd,zone);
+        if(b==null || b.stock[2]<3)return;
+        for(var n:d.nodes.values())if(n.zone==zone && !n.temporary && !n.disabled && !n.depot()){
+            long id=d.allocate();
+            for(int j=0;j<3;j++)launch(d,n,b,id,j,AirMission.BOMBS,-1,goal,null,CampaignRuntime.BOMBER_RAID,2);
+            nextWave=d.clock+AirRules.COOLDOWN;
+            why="前线支援编队出动";d.setDirty();return;
+        }
+    }
     private void dispatchWave(ServerLevel l,CampaignSavedData d,CampaignCityData cd){
         if(d.clock<nextWave)return;
         for(var u:d.units.values())if(u.alive()&&u.air!=null&&!u.air.fighter()&&!u.task.equals("RETURN"))return;

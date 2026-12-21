@@ -157,7 +157,7 @@ public final class TrenchTest extends SavedData {
         pair[(int)(now&1)].work(l,d,cd,now);
         if(!field.sites.isEmpty()){
             var site=field.sites.get(Math.floorMod(post++,field.sites.size()));
-            if(site.next<=now && site.hostile(field.edge,field.stage) && l.isPositionEntityTicking(site.top())
+            if(site.next<=now && site.active(field.edge,field.stage) && l.isPositionEntityTicking(site.top())
                     && site.inspect(p->CampaignVillages.state(l,p)))
                 site.next=now+FrontActions.act(l,d,site,now);
         }

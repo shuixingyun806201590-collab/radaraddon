@@ -19,6 +19,7 @@ public class ShipYardSavedData extends SavedData {
     public static final String DATA_NAME = "radaraddon_shipyard";
 
     /** playerId → profile */
+    final YardFactory factory=new YardFactory();
     public final Map<UUID, PlayerYardProfile> profiles = new HashMap<>();
     /** shipId → binder playerId（世界上的认领） */
     public final Map<Long, UUID> worldClaims = new HashMap<>();
@@ -240,11 +241,13 @@ public class ShipYardSavedData extends SavedData {
         }
         tag.put("bureauOrders", ords);
         DesignBureauOps.saveUnlocks(this, tag);
+        factory.save(tag);
         return tag;
     }
 
     public static ShipYardSavedData load(CompoundTag tag) {
         ShipYardSavedData d = new ShipYardSavedData();
+        d.factory.load(tag);
         ListTag profilesTag = tag.getList("profiles", Tag.TAG_COMPOUND);
         for (int i = 0; i < profilesTag.size(); i++) {
             PlayerYardProfile p = PlayerYardProfile.load(profilesTag.getCompound(i));

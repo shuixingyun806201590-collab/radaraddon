@@ -6,15 +6,23 @@ public final class CampaignConvoyRules {
     // continuously from the rearmost truck, then extend beyond the lead.
     static int firstSection(CampaignConvoy convoy){
         int first=Integer.MAX_VALUE;
-        for(var vehicle:convoy.vehicles)if(vehicle.unit.alive())first=Math.min(first,vehicle.sample);
-        return first==Integer.MAX_VALUE?-1:Math.max(0,first/16-1);
+        for(var vehicle:convoy.vehicles)if(vehicle.unit.alive())first=Math.min(first,convoy.roadIndex(vehicle.sample));
+        return first==Integer.MAX_VALUE?-1:Math.max(0,first/16-(convoy.reverse?12:1));
     }
     static int lastSection(CampaignConvoy convoy){
         int last=-1;
-        for(var vehicle:convoy.vehicles)if(vehicle.unit.alive())last=Math.max(last,vehicle.sample);
-        return last<0?-1:Math.min((convoy.x.length-1)/16,last/16+12);
+        for(var vehicle:convoy.vehicles)if(vehicle.unit.alive())last=Math.max(last,convoy.roadIndex(vehicle.sample));
+        return last<0?-1:Math.min((convoy.x.length-1)/16,last/16+(convoy.reverse?1:12));
     }
     static boolean matches(com.yourname.radaraddon.campaign.road.RoadLine road,CampaignConvoy c){
+        if(c.reverse){
+            if(road.n!=c.x.length)return false;
+            for(int i=0;i<road.n;i++){
+                int j=c.roadIndex(i);
+                if(c.x[j]!=road.x[i] || c.y[j]!=road.y[i] || c.z[j]!=road.z[i])return false;
+            }
+            return true;
+        }
         return road.n==c.x.length && java.util.Arrays.equals(road.x,c.x)
                 && java.util.Arrays.equals(road.y,c.y) && java.util.Arrays.equals(road.z,c.z);
     }

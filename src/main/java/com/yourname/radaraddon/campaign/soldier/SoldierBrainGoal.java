@@ -432,7 +432,20 @@ public final class SoldierBrainGoal extends Goal {
         }
         lowStance(l, now);
         int before = brain.state;
+        int kit=s instanceof SoldierMob fitted?fitted.kit():0;
+        if(kit>=4 && s instanceof SoldierMob crew){
+            crew.setup(now,stopTicks>=3 && aim!=null && !sense.retreating && !s.isPassenger());
+            if(crew.mountTime()<=0 || now-crew.mountTime()<40 || now-crew.swapTime()<(kit==4?160:80))
+                brain.gun.cooldown=Math.max(brain.gun.cooldown,2);
+        }
         brain.step(sense, rng);
+        if(brain.fire && kit!=0 && s instanceof SoldierMob operator){
+            brain.gun.cooldown=Math.max(brain.gun.cooldown,switch(kit){case 1->5;case 2->19;case 3->6;default->2;});
+            if(kit>=4 && brain.gun.rounds==0){
+                operator.swap(now);
+                brain.gun.reloadLeft=kit==4?160:80;
+            }
+        }
         // Accelerate an already approved move. Stop, retreat, cover and player overrides keep priority.
         boolean surge = squad!=null && now<squad.rushUntil && s instanceof SoldierMob runner
                 && SoldierOutfit.mobile(runner.outfit()) && brain.state==SoldierBrain.MOVE
@@ -877,7 +890,7 @@ public final class SoldierBrainGoal extends Goal {
         boolean near = false;
         for (SoldierBody o : body.group().mates(body)) if (o.mob().isAlive() && o.mob().position().distanceToSqr(spot) <= SoldierRocket.SHELL_CLEAR * SoldierRocket.SHELL_CLEAR) { near = true; break; }
         boolean fresh = m.seen && l.getChunkSource().getChunkNow(bx >> 4, bz >> 4) != null;
-        if (SoldierRocket.shell(fresh, now - m.at, dist, SoldierKind.RANGE[brain.kind], fresh && clear(l, eye, spot, 0L), near, rng.nextDouble())) {
+        if (SoldierRocket.shell(fresh, now - m.at, dist, kitRange(brain.kind), fresh && clear(l, eye, spot, 0L), near, rng.nextDouble())) {
             shellAt = spot;
             shellUntil = now + SoldierRocket.SHELL_HOLD;
         }
@@ -896,9 +909,13 @@ public final class SoldierBrainGoal extends Goal {
     private boolean lookLite;
 
     /** The campaign's soldier: players, their vehicles and aircraft (as before) and the nearest of the player's soldiers. */
+    private double kitRange(int kind){
+        int kit=s instanceof SoldierMob member?member.kit():0;
+        return switch(kit){case 1,2->75;case 3->250;case 4->180;case 5->170;default->SoldierKind.RANGE[kind];};
+    }
     private void lookEnemy(ServerLevel l, SoldierSquad squad, long tickNow) {
         int kind = brain.kind;
-        double range = SoldierKind.RANGE[kind];
+        double range = kitRange(kind);
         Vec3 eye = s.getEyePosition();
         CampaignSavedData d = CampaignSavedData.get(l);
         List<SoldierContact> contacts = new ArrayList<>();
@@ -982,13 +999,20 @@ public final class SoldierBrainGoal extends Goal {
      */
     private void lookFriendly(ServerLevel l, SoldierSquad squad, long tickNow) {
         int kind = brain.kind;
-        double range = SoldierKind.RANGE[kind];
+        double range = kitRange(kind);
         Vec3 eye = s.getEyePosition();
         List<SoldierContact> contacts = new ArrayList<>();
         List<Object> refs = new ArrayList<>();
         List<Vec3> points = new ArrayList<>();
         long keep = SoldierTargets.keepId(0, npc != null ? bits(npc) : 0, 0);
         if (!SoldierKind.launcher(kind)) addSoldiers(l, eye, range, contacts, refs, points);
+        else{
+            boolean air=SoldierKind.antiAir(kind);
+            var target=com.yourname.radaraddon.campaign.FriendlyArmor.opposing(l,eye,true,air,range);
+            if(target!=null && sees(l,eye,target.pos(),target.shipId()))
+                add(contacts,refs,points,new SoldierContact(air?SoldierContact.AIR:SoldierContact.GROUND,
+                    target.shipId(),target.dist(),true,false),target.shipId(),target.pos());
+        }
         int pick = SoldierTargets.pick(kind, contacts, keep);
         supportToken = null;
         person = null;
@@ -1005,6 +1029,10 @@ public final class SoldierBrainGoal extends Goal {
             seenSoldier = true;
             if (squad != null && squad.freshContact(tickNow) && say(squad, SoldierShout.CONTACT, tickNow)) signalUntil = tickNow + (long) SoldierPose.SIGNAL_LEN;
             if (refs.get(pick) instanceof SoldierMob m) npc = m.getUUID();
+            else if(refs.get(pick) instanceof Long id){
+                ship=id;shipRef=aim;seenSoldier=false;
+                shipVel=VsShipCache.get(l,id).map(info->info.vel()==null?Vec3.ZERO:info.vel().scale(.05)).orElse(Vec3.ZERO);
+            }
         }
         sense.friendlyInLine = aim != null && body.group().friendInLine(body, eye, aim);
         if (aim != null) body.group().sighted(body, aim, null, 0L, l, l.getGameTime());
@@ -1120,6 +1148,24 @@ public final class SoldierBrainGoal extends Goal {
                 || !withdrawing && (brain.engageT < SoldierBrain.ENGAGE_MIN - 10 || aim == null || body.followPriority())
                 || squad != null && !squad.relay.mayStart(body.member(), kind == SoldierKind.LMG, withdrawing, now)) return null;
         if (withdrawing && aim == null) return lastSeen == null ? null : retreatSpot(l, lastSeen, squad);
+        if(!withdrawing && aim!=null && ship!=0 && SoldierKind.antiArmor(kind) && s instanceof SoldierMob m && m.kit()!=4){
+            Vec3 toward=aim.subtract(s.position()).multiply(1,0,1).normalize();
+            if(aim.distanceTo(s.position())<=16 || !SoldierPathBudget.cover(now))return null;
+            for(var mate:l.getEntitiesOfClass(SoldierMob.class,s.getBoundingBox().inflate(28,6,28))){
+                if(mate==s || !mate.isAlive() || mate.side()!=m.side() || mate.squad()!=m.squad())continue;
+                var delta=mate.position().subtract(s.position());
+                double flank=toward.x*delta.z-toward.z*delta.x;
+                if(Math.abs(flank)<4 || delta.dot(toward)<-2)continue;
+                double side=Math.signum(flank);
+                int[] used={0};
+                int[] spot=SoldierFirePos.fan(world,s.getBlockX(),s.getBlockY(),s.getBlockZ(),
+                        toward.x*.35-toward.z*side,toward.z*.35+toward.x*side,FLANK_MIN,FAN_MAX,
+                        aim.x,aim.z,squad==null?null:squad.claims,body.member(),now,used);
+                SoldierCost.cells(now,used[0]);
+                if(spot!=null)return new Vec3(spot[0]+.5,spot[1],spot[2]+.5);
+            }
+            return null;
+        }
         if (kind == SoldierKind.LMG && squad != null && !withdrawing) return tacticSpot(l, aim);
         int mode = SoldierRetreat.tacticMode(brain.state == SoldierBrain.ADVANCE, tactic != null, squad != null && squad.retreating(now),
                 kind == SoldierKind.LMG || SoldierKind.launcher(kind));
@@ -1247,7 +1293,7 @@ public final class SoldierBrainGoal extends Goal {
     /** Rays a look casts at most: one per player in the world list (line of sight), one for a vehicle, one for the line of fire. */
     private int lookRays(ServerLevel l) {
         if (SoldierKind.launcher(brain.kind)) return 2;
-        double r = SoldierKind.RANGE[brain.kind];
+        double r = kitRange(brain.kind);
         int n = 0;
         // SOLDIER-4D2a: the player's soldiers look at NPCs only; the campaign's at players and the nearest NPCs
         if (body.side() != SoldierSide.FRIENDLY) for (ServerPlayer p : SoldierPlayers.of(l)) if (p.distanceToSqr(s) <= r * r) n++;

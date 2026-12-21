@@ -39,6 +39,25 @@ public final class CraftSessions {
         String path=type.toLowerCase(Locale.ROOT);
         return path.contains("missile") || path.contains("portableantiair");
     }
+    public static void lostHull(ServerLevel level,long id,Object hull){
+        if(!VsPhysics.isLiveLevel(level) || VsPhysics.loadedShipById(level,id)!=hull || !VsPhysics.isShipInDimension(level,hull))return;
+        var u=com.yourname.radaraddon.campaign.CampaignRuntime.unit(level,id);
+        if(u!=null){
+            if(u.shipId==id && u.alive() && switch(u.kind){case FIGHTER,BOMBER,HELI->true;default->false;})
+                com.yourname.radaraddon.campaign.CampaignCombat.damage(level,u,u.hp,null);
+            return;
+        }
+        for(var session:new ArrayList<>(ACTIVE.values())){
+            if(!session.flightSeat || session.ship!=hull || session.shipId!=id || session.plane==null || session.origin!=level)continue;
+            var pilot=level.getServer().getPlayerList().getPlayer(session.player);
+            if(pilot==null || pilot.serverLevel()!=level || !pilot.isAlive())continue;
+            session.missileHit=true;
+            for(var rider:level.players())if(rider.getVehicle()!=null && VsPhysics.shipId(VsPhysics.seatedShip(rider))==id)rider.stopRiding();
+            damagedRelease(pilot,session);
+            CrashFlight.record(pilot,session);
+            return;
+        }
+    }
     public static void missileDamage(ServerLevel level,long id){
         for(var s:ACTIVE.values())if(s.shipId==id && s.origin==level && s.flightSeat)s.missileHit=true;
         for(var s:GRACE.values())if(s.shipId==id && s.origin==level && s.flightSeat)s.missileHit=true;

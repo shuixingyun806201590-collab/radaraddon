@@ -29,7 +29,10 @@ final class FrontTank {
     GroundTankBuild build;
     GroundCoreBlockEntity core;
     boolean fielded, lost, drill;
-    BlockPos goal;
+    BlockPos goal,crossing;
+    boolean crossed;
+    int attempt;
+    long searchAt;
     private long nextOrder;
     private boolean navigating;
     private int missing;
@@ -45,6 +48,8 @@ final class FrontTank {
         t.putBoolean("home",home);t.putString("team",team);t.putBoolean("fielded",fielded);
         t.putLong("ship",build==null?id:GroundTankSpawner.shipId(build));
         if(goal!=null)t.putLong("approach",goal.asLong());
+        if(crossing!=null)t.putLong("crossing75",crossing.asLong());
+        t.putBoolean("advanced75",crossed);
         if(lastCore!=null)t.putLong("core",lastCore.asLong());
         return t;
     }
@@ -53,6 +58,8 @@ final class FrontTank {
         var v=new FrontTank(t.getUUID("spawn"),t.getBoolean("home"),t.getUUID("owner"),t.getString("team"));
         v.id=t.getLong("ship");v.fielded=t.getBoolean("fielded");
         if(t.contains("approach"))v.goal=BlockPos.of(t.getLong("approach"));
+        if(t.contains("crossing75"))v.crossing=BlockPos.of(t.getLong("crossing75"));
+        v.crossed=t.getBoolean("advanced75");
         if(t.contains("core"))v.lastCore=net.minecraft.core.BlockPos.of(t.getLong("core"));
         return v;
     }
@@ -146,9 +153,10 @@ final class FrontTank {
             var pos=VsPhysics.worldPos(ship);
             if(!CampaignIntel.inWorld(pos))return false;
             double x=goal.getX()+.5,z=goal.getZ()+.5;
-            if(Math.hypot(pos.x-x,pos.z-z)<9){
+            if(Math.hypot(pos.x-x,pos.z-z)<(crossing==null?9:4)){
                 if(navigating)GroundNavGoto.stop(id);
-                goal=null;navigating=false;
+                goal=crossing;crossing=null;navigating=false;
+                if(goal!=null)crossed=true;
             }else if(l.isPositionEntityTicking(goal) && l.isPositionEntityTicking(BlockPos.containing(pos))
                     && (!GroundNavGoto.active(id) || navigating && GroundNavGoto.needsRetry(id))){
                 if(navigating)GroundNavGoto.stop(id);

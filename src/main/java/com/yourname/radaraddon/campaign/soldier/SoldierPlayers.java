@@ -23,6 +23,28 @@ public final class SoldierPlayers {
         return out;
     }
 
+    static double distanceXZ(ServerLevel l,Vec3 origin){
+        double best=Double.MAX_VALUE;
+        for(ServerPlayer viewer:l.players()){
+            if(viewer.isSpectator() || FarCoordEntityGuard.isForgeFakePlayer(viewer))continue;
+            Vec3 p=at(l,viewer);
+            if(p!=null)best=Math.min(best,Math.hypot(p.x-origin.x,p.z-origin.z));
+        }
+        return best;
+    }
+
+    /** Repeated virtual-unit queries should not copy the player list once per squad. */
+    static boolean nearXZ(ServerLevel l,Vec3 p,double range){
+        for(ServerPlayer viewer:l.players()){
+            if(FarCoordEntityGuard.isForgeFakePlayer(viewer))continue;
+            Vec3 at=at(l,viewer);
+            if(at==null)continue;
+            double dx=at.x-p.x,dz=at.z-p.z;
+            if(dx*dx+dz*dz<range*range)return true;
+        }
+        return false;
+    }
+
     /** SOLDIER-FIX1: one conversion per player per tick (overworld siege code; cleared on unload). */
     static final SoldierWhereCache WHERE = new SoldierWhereCache();
 

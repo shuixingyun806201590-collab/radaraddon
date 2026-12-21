@@ -30,17 +30,24 @@ public final class CampaignCollision {
     public static void blast(ServerLevel l,UUID event,Vec3 at,double power,UUID owner){
         if(!CampaignRuntime.enabled(l))return;
         CampaignSavedData d=CampaignSavedData.get(l);double radius=Math.max(2,power*2);
-        for(CampaignUnit u:new java.util.ArrayList<>(d.units.values())){
+        RegionOrders.splash(l,at,Math.min(64,radius),event,true);
+        var targets=new java.util.ArrayList<>(d.units.values());
+        var convoys=CampaignConvoyData.get(l);
+        if(!convoys.readOnly())for(var convoy:convoys.convoys)for(var v:convoy.vehicles)
+            if(v.build==null && "VIRTUAL".equals(v.phase) && v.unit.shipId==0)targets.add(v.unit);
+        for(CampaignUnit u:targets){
             if(!u.alive())continue;
             if(u.live()){untracked(l,d,event,u,at,power,owner);continue;}
-            CampaignNode n=d.nodes.get(u.node);boolean placed=!u.kind.mobile()&&n!=null&&n.placed;
+            boolean remote=u.shipId==0 && !u.shell && "VIRTUAL".equals(u.representation)
+                    && (CampaignGroundTanks.owns(d,u) || u.kind==CampaignKind.HELI || CampaignConvoys.owns(u));
+            CampaignNode n=d.nodes.get(u.node);boolean placed=!remote&&!u.kind.mobile()&&n!=null&&n.placed;
             AABB b=bounds(u);Vec3 closest=new Vec3(Math.max(b.minX,Math.min(at.x,b.maxX)),Math.max(b.minY,Math.min(at.y,b.maxY)),Math.max(b.minZ,Math.min(at.z,b.maxZ)));
             double distance=closest.distanceTo(at);if(distance>radius)continue;
             // A placed component dies when the blast takes its block (CampaignBases.tick), which carries no shooter: record the shooter's
             // share here (no hp change) so that kill pays the player who blew it up.
             if(placed){if(owner!=null){u.damage.merge(owner,Math.max(1,power*12*(1-distance/radius)),Double::sum);u.lastHit=d.clock;d.setDirty();}continue;}
             var terrain=com.yourname.radaraddon.munition.terrain.AmmoTerrainProvider.queryFlight(l,at.add(0,.15,0),closest.add(0,.15,0),0,false,null);
-            if(!terrain.exact()||terrain.hasHit())continue;
+            if(terrain.hasHit() || (!terrain.exact() && !remote))continue;
             UUID receipt=UUID.nameUUIDFromBytes((event+":campaign:"+u.id).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             commit(l,receipt,u,Math.max(1,power*12*(1-distance/radius)),owner);
         }

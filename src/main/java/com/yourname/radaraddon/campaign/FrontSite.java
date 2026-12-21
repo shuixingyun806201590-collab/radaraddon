@@ -81,7 +81,12 @@ final class FrontSite {
     }
 
     boolean hostile(FrontEdge edge, int age) {
-        return !destroyed() && side == -edge.home() && age >= (role == FrontRole.LIGHT ? 3 : 4)
+        return side==-edge.home() && active(edge,age);
+    }
+    boolean friendly;
+    boolean active(FrontEdge edge,int age){
+        friendly=side==edge.home();
+        return !destroyed() && (friendly || side==-edge.home()) && age >= (role == FrontRole.LIGHT ? 3 : 4)
                 && id == edge.key(strip, side, 0) && strip * 32L >= edge.lo() && strip * 32L + 32 <= edge.hi()
                 && Math.floorDiv(edge.major(top().getX(), top().getZ()), 32) == strip
                 && (edge.minor(top().getX(), top().getZ()) - edge.at(edge.major(top().getX(), top().getZ()))) * side > 0;

@@ -90,6 +90,12 @@ public final class SiegeInfantry {
 
     // ---------------- register ----------------
 
+    static int nextRemote(){return ++squads;}
+    static void reserve(int id){if(id>0 && id<Integer.MAX_VALUE-1)squads=Math.max(squads,id);}
+    static void resume(SiegeSoldier s){
+        reserve(s.squad);
+        SQUADS.computeIfAbsent(s.squad,k->new SoldierSquad(k,s.town,-1,s.goalX,s.goalZ)).size++;
+    }
     static void joined(SiegeSoldier s) {
         if (s.town() < 0) return;
         BY_TOWN.computeIfAbsent(s.town(), z -> new LinkedHashSet<>()).add(s);
@@ -262,7 +268,7 @@ public final class SiegeInfantry {
 
     /** True when the squad is done (spawned, or the town is full); false when it found no place (the caller keeps it). */
     private static boolean spawnSquad(ServerLevel l, CampaignSiegeInfantryOrder o, SiegeSectors sec, boolean retry) {
-        int room = CampaignCitySiege.limit(l,o.town) - alive(o.town);
+        int room = CampaignCitySiege.limit(l,o.town) - alive(o.town) - com.yourname.radaraddon.campaign.RegionOrders.remote(l,null,o.town);
         if (room <= 0 || o.sector < 0 || o.sector >= sec.zones.size()) return true;
         List<ServerPlayer> near = new ArrayList<>();
         boolean flying = false;
@@ -284,6 +290,10 @@ public final class SiegeInfantry {
         if(defense!=null){
             var corps=defense.owner(o.kind);
             if(corps==null || Math.min(room,CampaignCitySiege.room(l,o.town,corps))<template.roster(0).length)return true;
+        }
+        if(defense==null && template==null && o.kind==0 && !flying && !vehicles && room>=5){
+            template=SquadTemplate.common(squads);
+            o=new CampaignSiegeInfantryOrder(o.town,template.order,template.roster(0).length,o.sector,o.x,o.z,o.at);
         }
         // Preserve complete special squads. Small remaining vacancies use the ordinary five-member roster.
         if (template != null && template.roster(0).length > room) {
@@ -748,6 +758,7 @@ public final class SiegeInfantry {
         s.yBodyRot = yaw;
         s.yHeadRot = yaw;
         s.setKind(kind);
+        s.equip(template,i);
         var pair=CampaignCitySiege.defense(l,o.town);
         s.corps=pair==null?null:pair.owner(o.kind);
         boolean air=s.corps==CityCorps.AIR_ASSAULT;

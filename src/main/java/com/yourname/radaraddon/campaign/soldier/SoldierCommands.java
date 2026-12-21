@@ -26,6 +26,11 @@ public final class SoldierCommands {
                         .then(testCommand(SquadTemplate.INFANTRY))
                         .then(testCommand(SquadTemplate.ANTI_AIR))
                         .then(testCommand(SquadTemplate.ANTI_TANK))
+                        .then(testCommand(SquadTemplate.MARKSMAN))
+                        .then(testCommand(SquadTemplate.BREACH))
+                        .then(testCommand(SquadTemplate.DISTANCE))
+                        .then(testCommand(SquadTemplate.TOW))
+                        .then(testCommand(SquadTemplate.HEAVY))
                         .then(Commands.literal("soldiers")
                                 .executes(c -> run(c.getSource(), 4))
                                 .then(Commands.argument("n", IntegerArgumentType.integer(1, SoldierSquads.MAX))
@@ -40,7 +45,17 @@ public final class SoldierCommands {
                             src.sendSuccess(()->Component.literal(msg),false);return 1;
                         }))
                         .then(Commands.literal("spawn").requires(s -> s.hasPermission(2))
-                                .executes(c -> reply(c.getSource(), FriendGroup.spawn(c.getSource().getPlayerOrException(), 4)))
+                                .executes(c -> reply(c.getSource(), FriendGroup.spawn(c.getSource().getPlayerOrException(), 5)))
+                                .then(Commands.literal("type").then(Commands.argument("team", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                    .suggests((ctx,b)->{for(int i=0;i<8;i++)b.suggest(SquadTemplate.common(i).command);return b.buildFuture();})
+                                    .executes(ctx->{
+                                        String key=ctx.getArgument("team",String.class);
+                                        for(int i=0;i<8;i++){
+                                            var t=SquadTemplate.common(i);
+                                            if(key.equals(t.command))return reply(ctx.getSource(),FriendGroup.spawn(ctx.getSource().getPlayerOrException(),t.roster(0).length,null,t));
+                                        }
+                                        return 0;
+                                    })))
                                 .then(Commands.argument("n", IntegerArgumentType.integer(1, FriendGroup.PER_OWNER))
                                         .executes(c -> reply(c.getSource(), FriendGroup.spawn(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "n"))))))
                         .then(Commands.literal("withdraw").executes(c -> {

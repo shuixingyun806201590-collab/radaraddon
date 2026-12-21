@@ -45,16 +45,39 @@ public final class RegionOrders extends SavedData {
     private long lastScan=-100,lastAuto=-100,lastSnapshot=-100;
     boolean enabled=true, urgent=true;
 
+    final com.yourname.radaraddon.campaign.soldier.RemoteSquads outside=new com.yourname.radaraddon.campaign.soldier.RemoteSquads();
+    static com.yourname.radaraddon.campaign.soldier.RemoteSquads remoteGroups(ServerLevel l){return get(l).outside;}
+    public static void witnessed(ServerPlayer viewer,java.util.function.BiConsumer<Integer,Vec3> sink){
+        var l=viewer.serverLevel();
+        if(l!=l.getServer().overworld())return;
+        var service=get(l);
+        if(!service.enabled)return;
+        var plan=service.membership(viewer.getUUID());
+        var campaign=CampaignSavedData.get(l);
+        if(campaign.paused || !campaign.enabled)return;
+        service.outside.witnessed(l.getGameTime(),owner->viewer.getUUID().equals(owner)
+                || plan!=null && plan.joined.contains(owner) && plan.team.equals(team(viewer)),sink);
+    }
+    public static int remote(ServerLevel l,UUID owner,int town){return get(l).outside.count(owner,town);}
+    public static void splash(ServerLevel l,Vec3 point,double radius,UUID event,boolean primary){
+        if(l.dimension()!=net.minecraft.world.level.Level.OVERWORLD || !l.getServer().isSameThread())return;
+        var d=CampaignSavedData.get(l);
+        if(!d.enabled || d.paused)return;
+        var data=get(l);
+        if(data.enabled && data.outside.blast(l,point,radius,event,primary))data.setDirty();
+    }
     static RegionOrders get(ServerLevel l) {
         return l.getDataStorage().computeIfAbsent(RegionOrders::load,RegionOrders::new,"radaraddon_coordination");
     }
     private static RegionOrders load(CompoundTag tag) {
         RegionOrders r=new RegionOrders();
+        r.outside.load(tag);
         r.enabled=!tag.getBoolean("disabled");
         RegionPlanData.load(tag.getList("plans",Tag.TAG_COMPOUND),r.plans);
         return r;
     }
     @Override public CompoundTag save(CompoundTag tag) {
+        outside.write(tag);
         tag.putBoolean("disabled",!enabled);
         tag.put("plans",RegionPlanData.save(plans));
         return tag;
@@ -128,6 +151,7 @@ public final class RegionOrders extends SavedData {
         ServerLevel l=e.getServer().overworld();
         if(l==null || !VS2ReflectionHelper.isLiveMinecraftLevel(l))return;
         RegionOrders service=get(l);
+        if(l.getGameTime()%20==7 && service.outside.tick(l,service.enabled))service.setDirty();
         if(service.enabled)service.run(l,l.getGameTime());
         else if(l.getGameTime()%5==0){service.helicopters.begin();service.helicopters.finish(l);}
     }
@@ -159,6 +183,7 @@ public final class RegionOrders extends SavedData {
         refreshOwners(l);
         units.clear(); owners.clear(); towns.clear();
         RegionSquads.collect(l,this::register);
+        outside.collect(this::register);
         FriendlyArmor.collectRegion(l,this::register);
         if(!campaign.isEmpty())CampaignGroundTanks.collectRegion(d,this::register);
         air.collect(l,d,!campaign.isEmpty(),this::register);

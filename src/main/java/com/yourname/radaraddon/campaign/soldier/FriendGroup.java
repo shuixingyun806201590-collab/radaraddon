@@ -168,7 +168,7 @@ public final class FriendGroup implements SoldierGroup {
         }
         FriendlySoldier[] q = new FriendlySoldier[SQUAD];
         squads.add(q);
-        SQUADS.put(q, new SoldierSquad(FriendRules.nextSquadId(), -1, -1, s.getX(), s.getZ()));
+        SQUADS.put(q, new SoldierSquad(s.remoteId>=FriendRules.SQUAD_BASE?s.remoteId:FriendRules.nextSquadId(), -1, -1, s.getX(), s.getZ()));
         if(conflict)s.savedMind=null;
         place(s, q, SquadSave.slot(s,q,FriendRules.slot(taken(q), mg)));
     }
@@ -444,10 +444,14 @@ public final class FriendGroup implements SoldierGroup {
     }
 
     private static FriendReply spawn(ServerPlayer p, int want,int[] deployed) {
+        return spawn(p,want,deployed,null);
+    }
+    static FriendReply spawn(ServerPlayer p, int want,int[] deployed,SquadTemplate template) {
         if (!(p.level() instanceof ServerLevel l) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(l)) return new FriendReply("radaraddon.soldier.squad.no_level");
         if (SoldierContent.FRIENDLY == null) return new FriendReply("radaraddon.soldier.squad.no_entity");
         if (seated(p)) return new FriendReply("radaraddon.soldier.squad.seated");
-        int n = FriendRules.room(countOwner(p.getUUID()), countAll(), want);
+        int n = FriendRules.room(countOwner(p.getUUID())+com.yourname.radaraddon.campaign.RegionOrders.remote(l,p.getUUID(),-1),
+            countAll()+com.yourname.radaraddon.campaign.RegionOrders.remote(l,null,-1),want);
         if (n <= 0) return new FriendReply("radaraddon.soldier.squad.full", PER_OWNER, ALL);
         SoldierWorld w = new SoldierWorld(l);
         Vec3 look = p.getLookAngle();
@@ -467,7 +471,8 @@ public final class FriendGroup implements SoldierGroup {
             FriendlySoldier s = SoldierContent.FRIENDLY.create(l);
             if (s == null) continue;
             s.owner = p.getUUID();
-            s.setKind(i % SQUAD == 0 ? SoldierKind.LMG : SoldierKind.RIFLE);
+            s.setKind(template==null?SoldierKind.RIFLE:template.roster(0)[i]);
+            s.equip(template,i);
             s.dress(i % SQUAD, false, false);
             float yaw = p.getYRot();
             s.moveTo(bx + .5, found, bz + .5, yaw, 0f);
@@ -539,6 +544,7 @@ public final class FriendGroup implements SoldierGroup {
 
     /** A fallen soldier: only another side's soldier's spot is a trade (never a player's: no turning on the owner), "man down". */
     static void down(FriendlySoldier s, Entity killer, long now) {
+        if(s.level() instanceof ServerLevel world)com.yourname.radaraddon.campaign.CounterRaid.casualty(world,s.position());
         if (s.postGroup == null) SquadCamp.fallen(s);
         SoldierSquad q = s.squadData;
         if (q == null) return;

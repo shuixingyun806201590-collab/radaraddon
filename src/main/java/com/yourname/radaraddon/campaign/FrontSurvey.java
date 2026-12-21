@@ -135,8 +135,14 @@ final class FrontSurvey {
             && !b.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)
             && b.getFluidState().isEmpty() && !b.hasBlockEntity();
     }
+    // Only the vertical stem directly below a natural crown, with soil below.
+    private static boolean stem(BlockState b){
+        return b.is(BlockTags.LOGS) && b.hasProperty(net.minecraft.world.level.block.RotatedPillarBlock.AXIS)
+            && b.getValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS)==net.minecraft.core.Direction.Axis.Y
+            && !b.hasBlockEntity() && b.getFluidState().isEmpty();
+    }
     static boolean canClear(ServerLevel l,CampaignSavedData d,BlockPos p,BlockState b,boolean drill){
-        return CampaignVillages.replaceable(l,d,p,foliage(b)?Blocks.AIR.defaultBlockState():b,drill);
+        return CampaignVillages.replaceable(l,d,p,foliage(b)||stem(b)?Blocks.AIR.defaultBlockState():b,drill);
     }
     static boolean grass(BlockState b){
         return CampaignVillages.soft(b) && (b.isAir()||b.is(Blocks.GRASS)||b.is(Blocks.FERN)
@@ -186,17 +192,23 @@ final class FrontSurvey {
             var chunk=CampaignVillages.chunk(l,u,v);
             if(chunk==null)return later();
             if(chunk.getBlockState(new BlockPos(u,h,v)).is(Blocks.SNOW))h--;
+            int tip=h;
+            if(stem(chunk.getBlockState(new BlockPos(u,h,v)))){
+                if(!foliage(chunk.getBlockState(new BlockPos(u,h+1,v))))return reject();
+                while(h>l.getMinBuildHeight()+4 && tip-h<18 && stem(chunk.getBlockState(new BlockPos(u,h,v))))h--;
+                if(tip-h<3 || !soil(chunk.getBlockState(new BlockPos(u,h,v))))return reject();
+            }
             min=Math.min(h,min);max=Math.max(h,max);
             if(max-min>(part.level()?3:5))return reject();
             int low=part.level()?(Math.abs(along(b))>=5?-4:-2):part.part()==13||part.part()==14?0:-3;
             int high=part.level()?(Math.abs(u-x)<=1&&Math.abs(v-z)<=1?11:8):3;
-            for(int y=low;y<=high;y++){
+            for(int y=Math.max(high,tip-h);y>=low;y--){
                 BlockPos p=new BlockPos(u,h+y,v);
                 BlockState current=chunk.getBlockState(p);
                 // A flat test world can have bedrock just below the boards. The
                 // write check still forbids cutting bedrock or leaving build height.
                 if(strip.edge.drill() && y<0 && (p.getY()<l.getMinBuildHeight() || current.is(Blocks.BEDROCK)))continue;
-                if(!(y>0?grass(current)||foliage(current):soil(current))||CampaignVillageData.get(l).owned.contains(p.asLong()))return reject();
+                if(!(y>0?grass(current)||foliage(current)||h+y<=tip&&stem(current):soil(current))||CampaignVillageData.get(l).owned.contains(p.asLong()))return reject();
                 if(y>0&&!current.isAir()){
                     if(!canClear(l,d,p,current,strip.edge.drill()))return reject();
                     job.writes.add(new CampaignVillageWrite(p,current,Blocks.AIR.defaultBlockState(),false));
@@ -239,7 +251,7 @@ final class FrontSurvey {
         if(l.isOutsideBuildHeight(p)){reject();return false;}
         var old=CampaignVillages.state(l,p);
         if(old==null){later();return false;}
-        if(!(y<=h?soil(old):grass(old)||foliage(old))){reject();return false;}
+        if(!(y<=h?soil(old):grass(old)||foliage(old)||stem(old))){reject();return false;}
         if(y>h&&!old.isAir())old=Blocks.AIR.defaultBlockState(); // cleared first
         if(old.equals(target))return true;
         if(!CampaignVillages.replaceable(l,d,p,old,strip.edge.drill())){reject();return false;}

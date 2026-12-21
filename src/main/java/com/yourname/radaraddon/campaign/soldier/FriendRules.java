@@ -32,6 +32,7 @@ public final class FriendRules {
     }
 
     /** Next squad id (from SQUAD_BASE, never repeated until the server stops: FriendGroup resets it then). */
+    static void reserve(int id){if(id>=nextSquad && id<Integer.MAX_VALUE-1)nextSquad=id+1;}
     public static int nextSquadId() {
         return nextSquad++;
     }

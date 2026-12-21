@@ -81,6 +81,7 @@ public final class SiegeXaeroLayer {
             String glyph = k == 4 ? r.getString("letter") : k >= 0 && k < SiegeHud.GLYPH.length ? SiegeHud.GLYPH[k] : "?";
             g.drawString(font, glyph, x - font.width(glyph) / 2, y - 4, SiegeHud.sideColor(v), false);
             String name = SiegeHud.sectorName(r);
+            if(t.contains("defenseLeft"))name="§c守城 "+(t.getInt("defenseLeft")+59)/60+"分 §f"+name;
             g.drawString(font, name, x - font.width(name) / 2, y + 11, SiegeHud.TEXT, true);
         }
     }

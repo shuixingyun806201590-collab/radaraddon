@@ -25,6 +25,27 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     public final boolean onFront(){return front!=null && front.valid(level().getGameTime());}
     FrontMarch frontMarch;
     public final SoldierMotion motion=new SoldierMotion();
+    private static final EntityDataAccessor<Byte> KIT=SynchedEntityData.defineId(SoldierMob.class,EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Long> MOUNT=SynchedEntityData.defineId(SoldierMob.class,EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Long> SWAP=SynchedEntityData.defineId(SoldierMob.class,EntityDataSerializers.LONG);
+    public int kit(){return entityData.get(KIT);}
+    public long mountTime(){return entityData.get(MOUNT);}
+    public long swapTime(){return entityData.get(SWAP);}
+    void equip(SquadTemplate template,int index){
+        if(template==null)return;
+        int k=template.equipment(index);
+        entityData.set(KIT,(byte)k);
+        if(template==SquadTemplate.BREACH){
+            var max=getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+            if(max!=null){max.setBaseValue(Math.max(30,max.getBaseValue()));setHealth(getMaxHealth());}
+        }
+    }
+    void setup(long now,boolean ready){
+        long since=mountTime();
+        if(ready && since<=0)entityData.set(MOUNT,since==0?Math.max(1,now):Math.max(1L,now-Math.max(0,40-since-now)));
+        if(!ready && since>0)entityData.set(MOUNT,-Math.max(1L,now-Math.max(0,40+since-now)));
+    }
+    void swap(long now){entityData.set(SWAP,now);}
     static final EntityDataAccessor<Byte> DATA_KIND = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BYTE);
     static final EntityDataAccessor<Byte> DATA_POSE = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BYTE);
     /** SOLDIER-4A: the last call-out (SoldierShout.encode: line << 24 | tick); appended after the others, 0 = none. */
@@ -95,6 +116,9 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     @Override
     protected void defineSynchedData() {
         super.defineSynchedData();
+        entityData.define(KIT,(byte)0);
+        entityData.define(MOUNT,0L);
+        entityData.define(SWAP,-1000L);
         entityData.define(DATA_KIND, (byte) SoldierKind.RIFLE);
         entityData.define(DATA_POSE, (byte) SoldierPose.HOLD);
         entityData.define(DATA_SHOUT, 0);
@@ -173,6 +197,8 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
         SoldierGrenadeState state = grenadeState();
         super.addAdditionalSaveData(tag);
+        tag.putByte("FieldKit",(byte)kit());
+        tag.putLong("KitSwap",swapTime());
         if (entityData.get(DATA_OUTFIT) >= 0) tag.putString("InfantryOutfit", SoldierOutfit.name(outfit()));
         if (state.ammo() >= 0) tag.putInt("InfantryGrenades", state.ammo());
         tag.putInt("InfantryGrenadeCooldown", state.remainingCooldown(level().getGameTime()));
@@ -181,6 +207,9 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     @Override
     public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        byte kit=tag.getByte("FieldKit");
+        if(kit>=1 && kit<=5)entityData.set(KIT,kit);
+        if(tag.contains("KitSwap"))entityData.set(SWAP,tag.getLong("KitSwap"));
         if (grenadeState == null) grenadeState = new SoldierGrenadeState();
         entityData.set(DATA_OUTFIT, (byte) SoldierOutfit.find(tag.getString("InfantryOutfit")));
         grenadeState.restore(tag.contains("InfantryGrenades", net.minecraft.nbt.Tag.TAG_INT)

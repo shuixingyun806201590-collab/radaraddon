@@ -10,7 +10,25 @@ import static java.lang.Math.*;
 
 /** Pick anchors from the finished guide, never from the order terrain happens to be visited.
  * The index holds no reference to its owning guide, world, chunks, or server. */
-final class WonderLayout {
+public final class WonderLayout {
+    /** Broad phase uses the same immutable sites as worldgen, never asks for chunks. */
+    public static double corridor(net.minecraft.server.level.ServerLevel l,double x,double z,double dx,double dz){
+        if(l.dimension()!=net.minecraft.world.level.Level.OVERWORLD || !l.getServer().isSameThread())return 0;
+        var snap=com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot.capture(l.getServer(),l.getSeed());
+        if(snap==null || snap.guide()==null || snap.guide().version<3)return 0;
+        double n=Math.hypot(dx,dz);
+        if(n<.001)return 0;
+        var layout=forGuide(snap.guide());
+        double high=0;
+        for(int d=0;d<=896;d+=64){
+            double px=x+d*dx/n,pz=z+d*dz/n;
+            var site=layout.at((int)Math.floor(px),(int)Math.floor(pz),72);
+            if(site!=null && Math.hypot(site.x()-px,site.z()-pz)<=site.radius()+64)
+                high=Math.max(high,Math.min(WonderColumn.CEILING,site.base()+site.height()+36)+48);
+        }
+        return high;
+    }
+
     static final int CELL=1344;
     private static final Map<ContinentGuide,WonderLayout> INDEX=new WeakHashMap<>();
     static synchronized WonderLayout forGuide(ContinentGuide g){

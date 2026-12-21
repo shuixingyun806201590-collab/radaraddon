@@ -199,6 +199,8 @@ public final class AiCombatMass {
 		if (p < 1.0F) return;
 
 		Vec3 at = new Vec3(x, y, z);
+        com.yourname.radaraddon.campaign.RegionOrders.splash(sl,at,Math.min(64,p*2),
+                source==null?null:com.yourname.radaraddon.destruction.WeaponDestruction.mainBlastId(source.getUUID()),false);
 		Object ship = resolveAiShip(sl, at, preferredShipId);
 		long shipId = VsPhysics.shipId(ship);
 		if (ship == null || shipId <= 0L || !isTaovAi(shipId)) return;
@@ -367,6 +369,15 @@ public final class AiCombatMass {
 	 */
     public static void onCiwsHit(ServerLevel sl, long shipId, boolean aircraft) {
         onCiwsHitApplied(sl, shipId, aircraft);
+    }
+
+    /** Remote combat is already resolved against an identified AI hull. Never find
+     * a replacement by proximity, nor treat a damage tick as a physical explosion. */
+    public static void remoteLoss(ServerLevel level,long id,double fraction){
+        if(id<=0 || !Double.isFinite(fraction) || fraction<=0 || !isTaovAi(id))return;
+        var hull=VsPhysics.loadedShipById(level,id);
+        if(hull==null || VsPhysics.shipId(hull)!=id)return;
+        applyFraction(id,VsPhysics.mass(hull),Math.min(1,fraction),level,null,VsPhysics.worldPos(hull),false);
     }
 
     /** The existing damage route, returning only the fraction actually debited (zero at the cap). */

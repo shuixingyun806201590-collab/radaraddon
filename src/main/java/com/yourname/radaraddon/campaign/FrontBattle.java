@@ -170,6 +170,25 @@ final class FrontBattle {
             armor.values().removeIf(row->!row.maintain(l,time));
         }
         if(active.isEmpty())return;
+        if(time%100==0){
+            int best=-1;
+            FrontSector hot=null;
+            for(var pair:active.values()){
+                var area=pair[0].area;
+                if(area.edge().drill() || !wanted.contains(area) || pair[0].troops.count()==0 || pair[1].troops.count()==0)continue;
+                int heat=line(area.edge(),time).intensity();
+                if(heat>best){best=heat;hot=area;}
+            }
+            if(hot!=null){
+                int k=(hot.from()+hot.to())/2,m=hot.line(k,hot.edge().home());
+                int x=hot.edge().x(k,m),z=hot.edge().z(k,m);
+                var chunk=l.getChunkSource().getChunkNow(x>>4,z>>4);
+                if(chunk!=null){
+                    int y=chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
+                    d.air.frontWave(l,d,cd,d.zoneCount()==1?0:CampaignCityData.zoneOf(hot.edge().held()),new Vec3(x+.5,y+1,z+.5));
+                }
+            }
+        }
         if(!armor.isEmpty() && time%2!=0 && time>=workAt && CampaignBudget.remaining()>=1_000_000L){
             workAt=time+4;
             var rows=new ArrayList<>(active.keySet());

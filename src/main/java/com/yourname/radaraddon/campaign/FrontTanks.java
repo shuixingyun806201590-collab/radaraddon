@@ -22,7 +22,7 @@ final class FrontTanks {
     private final int[] attempts=new int[FrontArmor.CAP];
     private final FrontApproach arrivals=new FrontApproach(FrontArmor.CAP);
     private long retry;
-    private int turn;
+    private int turn,passTurn;
     private ServerPlayer observer;
     private String team;
     private FrontParty[] parties;
@@ -71,11 +71,16 @@ final class FrontTanks {
         boolean keep=watching;
         for(int i=0;i<slots.length;i++){
             var v=slots[i];
+            boolean entering=v!=null && !v.crossed;
             if(v!=null && v.finished(l,watching,watching?observer.getUUID():null,team)){
                 if(v.drill)com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.release(l,v.token);
                 if(v.lost)plan.destroyed(i,v.death>=0?v.death:time);
                 slots[i]=null;
                 retry=time+20;
+            }
+            if(entering && watching && slots[i]!=null && v.crossed && parties!=null){
+                int side=v.home?0:1;
+                parties[side].attack(l,parties[1-side],time);
             }
             if(slots[i]!=null || !plan.ready(i,time))keep=true;
         }
@@ -87,12 +92,51 @@ final class FrontTanks {
     }
 
     // One bounded site probe per budget grant. Check both opponents have room before starting either.
+    // One candidate per construction slice, only over the already simulated terrain.
+    private boolean advance(ServerLevel l,FrontSector area,FrontTank v,long time){
+        if(v==null || !v.present(l) || v.goal!=null || v.crossed || time<v.searchAt)return false;
+        var ship=VsPhysics.loadedShipById(l,v.id);
+        var bp=GroundTankSpawner.blueprint(l,"n54");
+        if(ship==null || bp==null)return false;
+        var p=VsPhysics.worldPos(ship);
+        if(!CampaignIntel.inWorld(p))return false;
+        var edge=area.edge();
+        int side=v.home?edge.home():-edge.home();
+        int base=edge.major((int)Math.floor(p.x),(int)Math.floor(p.z));
+        int half=width(bp)+1;
+        int k=FrontPass.candidate(base,v.attempt++,area.from(),area.to(),half);
+        v.searchAt=time+5;
+        if(v.attempt>18){v.attempt=0;v.searchAt=time+120;}
+        if(k<edge.lo() || k>=edge.hi())return true;
+        int start=area.line(k,side)+side*18,end=edge.at(k);
+        var q=new BlockPos.MutableBlockPos();
+        if(!FrontPass.clear(k,start,end,half,(major,minor)->{
+            int x=edge.x(major,minor),z=edge.z(major,minor);
+            if(!l.isPositionEntityTicking(q.set(x,0,z)) || !l.getWorldBorder().isWithinBounds(q))return FrontPass.UNKNOWN;
+            var chunk=l.getChunkSource().getChunkNow(x>>4,z>>4);
+            if(chunk==null)return FrontPass.UNKNOWN;
+            int y=chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,x&15,z&15);
+            if(y<=l.getMinBuildHeight() || y+bp.size.getY()>=l.getMaxBuildHeight())return FrontPass.UNKNOWN;
+            var floor=chunk.getBlockState(q.set(x,y,z));
+            return floor.getFluidState().isEmpty() && floor.isFaceSturdy(chunk,q,net.minecraft.core.Direction.UP)
+                    ?y:FrontPass.UNKNOWN;
+        }))return true;
+        v.goal=new BlockPos(edge.x(k,start),0,edge.z(k,start));
+        v.crossing=new BlockPos(edge.x(k,end),0,edge.z(k,end));
+        return true;
+    }
     boolean work(ServerLevel l,CampaignSavedData d,CampaignCityData cd,long time){
         if(observer==null || team==null || team.isBlank() || time<retry || !observer.isAlive()
                 || observer.serverLevel()!=l || observer.isSpectator())return false;
         var section=parties[0].area;
         int ours=section.tanks(true,1),theirs=section.tanks(false,1);
         for(var v:slots)if(v!=null && v.build!=null)return false;
+        // Rotate probes and reserve alternate grants for deployment and replacements.
+        if((passTurn++&1)==0){
+            int first=Math.floorMod(passTurn/2,slots.length);
+            for(int j=0;j<slots.length;j++)
+                if(advance(l,section,slots[(first+j)%slots.length],time))return true;
+        }
         for(int n=0;n<slots.length;n++){
             int i=Math.floorMod(turn++,slots.length);
             int side=FrontArmor.side(i,ours,theirs);

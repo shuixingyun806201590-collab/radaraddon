@@ -14,6 +14,21 @@ public final class SoldierShot {
 
     private SoldierShot() {}
 
+    public static final int PELLETS=7;
+    public static float pelletScale(double distance){
+        if(distance>75 || distance<0)return 0;
+        return (float)(Math.max(.12,3.4-.078*Math.max(0,distance-10))/PELLETS);
+    }
+    /** Rotate six samples around one central pellet. A single aim error moves the entire pattern. */
+    public static double[] pellet(double[] axis,int index,double rotation){
+        if(index==0)return axis;
+        double[] a=unit(cross(axis,Math.abs(axis[1])>.95?new double[]{1,0,0}:new double[]{0,1,0}));
+        double[] b=cross(a,axis);
+        double angle=rotation+(index-1)*2*Math.PI/(PELLETS-1);
+        double u=.027*Math.cos(angle),v=.027*Math.sin(angle);
+        return unit(new double[]{axis[0]+a[0]*u+b[0]*v,axis[1]+a[1]*u+b[1]*v,axis[2]+a[2]*u+b[2]*v});
+    }
+
     /**
      * SOLDIER-4D2a: is any of pts (x, y, z) within radius of the segment eye -> aim, between half a block past the eye and the aim
      * (the line-of-fire check: a friend in the way).

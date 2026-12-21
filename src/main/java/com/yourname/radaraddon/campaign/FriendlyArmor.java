@@ -264,6 +264,27 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
 
     // A front vehicle shares target discovery with personal armor, but never enters ORDERS.
     private static final Map<Long,FrontTank> FRONT=new HashMap<>();
+    public static com.yourname.radaraddon.aps.CiwsVsTargeting.Aim opposing(ServerLevel l,Vec3 origin,boolean allied,boolean air,double reach){
+        long chosen=0;
+        if(!air)for(var tank:FRONT.values()){
+            if(tank.home==allied || !tank.present(l))continue;
+            var link=com.yourname.radaraddon.vs2.VsShipCache.get(l,tank.id).orElse(null);
+            if(link==null || link.pos()==null)continue;
+            double gap=origin.distanceTo(link.pos());
+            if(gap>=10 && gap<reach){reach=gap;chosen=tank.id;}
+        }
+        if(allied)for(var u:CampaignSavedData.get(l).units.values()){
+            if(!u.alive() || !u.live() || u.shipId<=0 || u.shell || ACTIVE.containsKey(u.shipId))continue;
+            if(air?u.kind!=CampaignKind.HELI && u.kind!=CampaignKind.FIGHTER && u.kind!=CampaignKind.BOMBER:u.kind!=CampaignKind.T72)continue;
+            double gap=origin.distanceTo(u.pos);
+            if(gap>=10 && gap<reach){reach=gap;chosen=u.shipId;}
+        }
+        if(chosen<=0)return null;
+        var hit=com.yourname.radaraddon.vs2.VsShipCache.get(l,chosen).orElse(null);
+        if(hit==null || hit.pos()==null)return null;
+        return new com.yourname.radaraddon.aps.CiwsVsTargeting.Aim(chosen,hit.pos(),
+                hit.vel()==null?Vec3.ZERO:hit.vel().scale(.05),air,origin.distanceTo(hit.pos()));
+    }
     static boolean frontIndex(ServerLevel l){return GroundIfvTargets.register(l,INDEX);}
     static void frontEnter(ServerLevel l,FrontTank v,GroundCoreBlockEntity core) {
         if(FRONT.get(v.id)==v && v.core==core && (v.home?ACTIVE.containsKey(v.id):TESTS.containsKey(v.id)))return;
@@ -381,6 +402,21 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
     }
     static void exit(ServerLevel l,java.util.Set<String> keys){
         for(var t:ACTIVE.values())if(t.level==l && t.ride!=null && !keys.contains("T"+t.token))t.ride.unload(keys);
+    }
+    static void remoteFront(ServerLevel l,java.util.function.Consumer<FrontTank> sink){
+        for(var v:FRONT.values())if(!v.home && !v.drill && v.death<0 && v.present(l)
+                && v.core.getPersistentData().hasUUID("FrontSpawn")
+                && v.token.equals(v.core.getPersistentData().getUUID("FrontSpawn")))sink.accept(v);
+    }
+    static void remoteTanks(ServerLevel l,java.util.function.Consumer<FriendlyTank> sink){
+        for(var t:ACTIVE.values()){
+            if(t.level!=l || t.build!=null || t.returning || t.ship<=0 || t.token==null)continue;
+            var front=FRONT.get(t.ship);
+            if(front!=null){
+                if(!front.home || front.drill || front.death>=0 || !front.present(l) || !t.token.equals(front.token))continue;
+            }else if(!t.token.equals(campaignToken(l,t.ship)))continue;
+            sink.accept(t);
+        }
     }
     static FriendlyTank transport(ServerLevel l,String key,UUID owner) {
         for(FriendlyTank t:ACTIVE.values())
@@ -578,6 +614,26 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         FriendlyTank t = ACTIVE.get(id);
         if (t != null && t.corePos.equals(core.getBlockPos())
                 && t.token.equals(core.getPersistentData().getUUID("SupportOrder"))) forget(id);
+    }
+
+    /** Offer only same-team, loaded observers. The radio still tests terrain, ships and weather. */
+    public static void radioEyes(ServerPlayer viewer,java.util.function.BiConsumer<Long,Vec3> sink){
+        if(ACTIVE.isEmpty())return;
+        ServerLevel l=viewer.serverLevel();
+        String team=TaovFactionBridge.teamKey(viewer);
+        if(team==null || team.isBlank())return;
+        for(var t:ACTIVE.values()){
+            if(t.level!=l || !team.equals(t.team) || t.build!=null)continue;
+            var field=FRONT.get(t.ship);
+            if(field!=null){
+                if(!field.home || !field.present(l) || !field.token.equals(t.token))continue;
+            }else if(!t.token.equals(campaignToken(l,t.ship)))continue;
+            var link=com.yourname.radaraddon.vs2.VsShipCache.get(l,t.ship).orElse(null);
+            if(link==null || !CampaignIntel.inWorld(link.pos()))continue;
+            var eye=link.pos().add(0,Math.min(2,Math.max(0,link.dy()*.4)),0);
+            if(l.getChunkSource().getChunkNow(((int)Math.floor(eye.x))>>4,((int)Math.floor(eye.z))>>4)!=null)
+                sink.accept(t.ship,eye);
+        }
     }
 
     /** Current spawn identity for campaign NPCs. Never classify a hull just by its model or recycled ship id. */

@@ -74,6 +74,7 @@ public final class DestructionJob {
     boolean contact,missileSource;
     // Ships confirmed deleted during this event; their cells read as empty/stale. Rechecked after reload.
     final Set<Long> goneShips=new HashSet<>();
+    final Map<Long,AirframeLoss> hullLoss=new HashMap<>();
     final Map<Long,Integer> appliedBlocks=new HashMap<>();
     long createdTick, waits, notBeforeTick;
     /**

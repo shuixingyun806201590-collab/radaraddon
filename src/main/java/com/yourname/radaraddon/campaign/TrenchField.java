@@ -36,8 +36,8 @@ final class TrenchField {
     }
     static FrontEdge edge(int x,int z,boolean alongX,int home,long seed){
         int mid=Math.floorDiv((alongX?x:z)+16,32)*32;
-        return alongX?new FrontEdge(-1,-2,mid-96,z,mid+96,z,home,seed)
-                     :new FrontEdge(-1,-2,x,mid-96,x,mid+96,home,seed);
+        return (alongX?new FrontEdge(-1,-2,mid-96,z,mid+96,z,home,seed)
+                     :new FrontEdge(-1,-2,x,mid-96,x,mid+96,home,seed)).compactLine();
     }
     int x(){return (edge.ax()+edge.bx())/2;}
     int z(){return (edge.az()+edge.bz())/2;}
