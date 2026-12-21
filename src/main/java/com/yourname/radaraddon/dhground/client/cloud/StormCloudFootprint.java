@@ -88,12 +88,12 @@ public final class StormCloudFootprint {
         double sx = WeatherMotion.phaseX(tick, 0.0, x, RegionalWeatherField.STORM_PERIOD);
         double sz = WeatherMotion.phaseZ(tick, 0.0, z, RegionalWeatherField.STORM_PERIOD);
         base = 120.0 + 220.0 * WeatherNoise.channel(sx, sz, evolution, 2);
-        double front = RegionalWeatherField.front(sx, sz, evolution);
+        double front = WeatherNoise.channel(sx, sz, evolution, 0);
         double start = RegionalWeatherField.STORM_FORMATION_START;
         double full = RegionalWeatherField.STORM_FORMATION_FULL;
-        // Include the pulse derivative in the margin for quantized trilinear interpolation of WeatherNoise.
-        coverLow = smooth(start, full, front - .011);
-        coverHigh = smooth(start, full, front + .011);
+        // Allow six thousandths for quantized trilinear interpolation of WeatherNoise.
+        coverLow = smooth(start, full, front - .006);
+        coverHigh = smooth(start, full, front + .006);
         int scale = RegionalWeatherField.STORM_HORIZONTAL_SCALE;
         double patch = .7 * WeatherNoise.channel(WeatherMotion.phaseX(tick, 0.0, x, 48000 * scale),
                 WeatherMotion.phaseZ(tick, 0.0, z, 48000 * scale), .41f, 0)
@@ -135,7 +135,7 @@ public final class StormCloudFootprint {
         double fan = smooth(.56, .86, tilt);
         double x = CloudShear.offsetX(columnTick, 0.0, y) + 175.0 * tilt + 294.0 * fan;
         double z = CloudShear.offsetZ(columnTick, 0.0, y) + 61.0 * tilt + 92.0 * fan;
-        sampleShape((float)((bodyX + x / 40000.0) * 4.0), (float)(y / 12500.0),
+        sampleShape((float)((bodyX + x / 40000.0) * 4.0), (float)(y / 21500.0),
                 (float)((bodyZ + z / 40000.0) * 4.0));
         double lo = normalizedShape(false) - highEdge;
         double hi = normalizedShape(true) - lowEdge;

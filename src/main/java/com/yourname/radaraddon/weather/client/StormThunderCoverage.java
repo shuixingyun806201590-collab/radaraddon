@@ -24,8 +24,7 @@ public final class StormThunderCoverage {
   double age=WeatherMotion.deltaSeconds(now,0,born,0);
   if(age<0||age>180)return false;
   // phase(position + wind): a feature travels in the negative X/Z direction.
-  double anchorX=sourceX-age*6-WeatherMotion.bendX(now,0)+WeatherMotion.bendX(born,0),
-         anchorZ=sourceZ-age*1.8-WeatherMotion.bendZ(now,0)+WeatherMotion.bendZ(born,0);
+  double anchorX=sourceX-age*6,anchorZ=sourceZ-age*1.8;
   double dx=anchorX-playerX,dz=anchorZ-playerZ,distance=Math.hypot(dx,dz);
   if(distance>MAX_RANGE||!StormCloudFootprint.belowCloud(now,playerX,playerY,playerZ))return false;
   // Same strong/raining footprint required at lightning creation, with a visible-rain

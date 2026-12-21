@@ -11,16 +11,16 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.phys.Vec3;
 
-import com.yourname.radaraddon.weather.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Samples rain/biome/duct into an MC-free {@link EmClimateSlice}. Loaded chunks only.
  */
 public final class EmClimateAtlas {
-    // Called from server ingestion only. Never retain levels through cached values.
-    private static final java.util.Map<ServerLevel,java.util.LinkedHashMap<Long,Entry>> CELLS=new java.util.WeakHashMap<>();
-    private record Entry(long tick,long terrain,boolean valley,EmClimateSlice slice){}
+    private static final ConcurrentHashMap<Long, EmClimateSlice> LAST = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Long, Long> TICK = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Long, Long> VALLEY_TICK = new ConcurrentHashMap<>();
     private static final AtomicLong VER = new AtomicLong(1);
 
     private EmClimateAtlas() {}
@@ -29,18 +29,13 @@ public final class EmClimateAtlas {
         if (sl == null || origin == null) return EmClimateSlice.EMPTY;
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return EmClimateSlice.EMPTY;
         long dim = SensorPlatform.dimKey(sl);
-        boolean local=RegionalWeatherAccess.enabled(sl);
-        long key=net.minecraft.core.BlockPos.asLong((int)Math.floor(origin.x/128),
-                Math.max(-1000,Math.min(1000,(int)Math.floor(origin.y/96)))*2+(local?1:0),(int)Math.floor(origin.z/128));
-        if(!sl.getServer().isSameThread())return EmClimateSlice.EMPTY;
-        var cells=CELLS.computeIfAbsent(sl,k->new java.util.LinkedHashMap<>(64,.75f,true));
-        var cached=cells.get(key);
-        if(cached!=null && gt>=cached.tick && gt-cached.tick<10)return cached.slice;
-        var s=new WeatherSample();
-        if(local)RegionalWeatherAccess.sample(sl,0,origin.x,origin.z,s);
-        float rain01=local?(float)Atmosphere.rain(s,origin.y):sl.isThundering()?1f:sl.isRaining()?.72f:0;
-        float thunder01=local?(float)(rain01*s.storm):sl.isThundering()?1f:0;
-        boolean rain=rain01>.01,thunder=thunder01>.30;
+        Long last = TICK.get(dim);
+        EmClimateSlice prev = LAST.get(dim);
+        if (prev != null && last != null && gt - last < 10) return prev;
+        boolean rain = sl.isRaining();
+        boolean thunder = sl.isThundering();
+        float rain01 = thunder ? 1f : (rain ? 0.72f : 0f);
+        float thunder01 = thunder ? 1f : 0f;
         long tod = sl.getDayTime() % 24000L;
         float day01 = day01(tod);
         float lightning01 = 0f;
@@ -53,13 +48,12 @@ public final class EmClimateAtlas {
         if (biome == EmClimateSlice.BIOME_SWAMP) fog01 = 0.55f + 0.25f * rain01;
         else if (biome == EmClimateSlice.BIOME_SNOW && day01 < 0.35f) fog01 = 0.35f;
         else if (rain) fog01 = 0.12f;
-        if(local)fog01=(float)Atmosphere.fog(s,origin.y,sea);
         int seaState = 1;
         if (biome == EmClimateSlice.BIOME_DEEP) seaState = 3;
         else if (biome == EmClimateSlice.BIOME_OCEAN || biome == EmClimateSlice.BIOME_SHALLOW) seaState = 2;
         else if (biome == EmClimateSlice.BIOME_COAST) seaState = 1;
-        if(local)seaState+=Math.round(4*(float)Atmosphere.swell(gt,origin.x,origin.z,s));
-        else{if (rain) seaState += 2;if (thunder) seaState += 2;}
+        if (rain) seaState += 2;
+        if (thunder) seaState += 2;
         seaState = SensorMath.clampi(seaState, 0, 6);
 
         float k = 1.333f;
@@ -99,8 +93,15 @@ public final class EmClimateAtlas {
             strength = 0.70f;
         }
 
-        boolean geoDue=cached==null||gt<cached.terrain||gt-cached.terrain>=40;
-        boolean valley=geoDue?valleyU(sl,origin,sea):cached.valley;
+        Long lastValley = VALLEY_TICK.get(dim);
+        boolean geoDue = prev == null || lastValley == null || gt - lastValley >= 40;
+        boolean valley;
+        if (geoDue) {
+            valley = valleyU(sl, origin, sea);
+            VALLEY_TICK.put(dim, gt);
+        } else {
+            valley = prev != null && prev.ductKind == EmClimateSlice.DUCT_VALLEY;
+        }
         if (valley && duct == EmClimateSlice.DUCT_NONE) {
             duct = EmClimateSlice.DUCT_VALLEY;
             baseY = (float) (origin.y - 8);
@@ -110,23 +111,17 @@ public final class EmClimateAtlas {
             strength = Math.min(1f, strength + 0.15f);
         }
 
-        long ver=VER.incrementAndGet();
+        long ver = (prev != null && last != null && gt - last < 10) ? prev.climateVer : VER.incrementAndGet();
         EmClimateSlice slice = new EmClimateSlice(rain01, thunder01, fog01, day01, seaState, k,
                 duct, baseY, topY, strength, biome, lightning01, skipMin, skipMax, ver);
-        cells.put(key,new Entry(gt,geoDue?gt:cached.terrain,valley,slice));
-        if(cells.size()>256)cells.remove(cells.keySet().iterator().next());
+        LAST.put(dim, slice);
+        TICK.put(dim, gt);
         return slice;
     }
 
-    /** Snapshot workers only see deterministic scalar samples, never a level. */
-    static EmClimateSlice receiver(long tick,int sea,double x,double y,double z,EmClimateSlice base){
-        WeatherSample s=new WeatherSample();
-        RegionalWeatherField.sample(tick,0,x,z,s);
-        float rain=(float)Atmosphere.rain(s,y),storm=rain*(float)s.storm;
-        return new EmClimateSlice(rain,storm,(float)Atmosphere.fog(s,y,sea),base.day01,
-                (int)Math.round(6*Atmosphere.swell(tick,x,z,s)),base.kFactor,base.ductKind,
-                base.ductBaseY,base.ductTopY,base.ductStrength,base.biomeClass,storm,
-                base.skipMinR,base.skipMaxR,base.climateVer);
+    public static EmClimateSlice freeze(long dimKey) {
+        EmClimateSlice s = LAST.get(dimKey);
+        return s != null ? s : EmClimateSlice.EMPTY;
     }
 
     private static float day01(long t) {

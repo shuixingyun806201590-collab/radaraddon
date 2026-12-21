@@ -11,9 +11,6 @@ public final class CloudReload {
     private CloudReload() {}
     @SubscribeEvent
     public static void register(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener((ResourceManagerReloadListener) manager -> {
-            CumulusRenderer.reload();
-            com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(WorldLighting::reload);
-        });
+        event.registerReloadListener((ResourceManagerReloadListener) manager -> CumulusRenderer.reload());
     }
 }

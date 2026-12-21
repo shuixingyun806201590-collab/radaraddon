@@ -9,13 +9,12 @@ uniform mat4 PreviousInverseViewProjection, CurrentViewProjection;
 uniform vec2 Resolution, SampleOffset;
 uniform vec3 CameraDelta;
 uniform float WindDelta;
-uniform vec2 BendDelta;
-uniform int HistoryValid, Lattice, HistoryFrames;
+uniform int HistoryValid;
 #include "cloud_wind.glsl"
 uniform vec4 ShearDelta;
 uniform float EyeAltitude;
 vec3 frameWind(float y) {
-    vec2 drift = vec2(6.0,1.8)*WindDelta + BendDelta + offsetAtHeight(ShearDelta, EyeAltitude+y);
+    vec2 drift = vec2(6.0,1.8)*WindDelta + offsetAtHeight(ShearDelta, EyeAltitude+y);
     return vec3(drift.x,0.0,drift.y);
 }
 
@@ -23,13 +22,11 @@ bool previousUV(vec3 point, out vec2 at) {
     vec4 clip = PreviousViewProjection * vec4(point, 1.0);
     if (!(clip.w > 0.0)) return false;
     at = clip.xy / clip.w * 0.5 + 0.5;
-    // Leave the outermost pixel centre inside after floating-point roundoff.
-    // The gathers still validate every contributing texel against the extent.
-    vec2 margin = 0.499 / Resolution;
+    vec2 margin = 0.5 / Resolution;
     return all(greaterThanEqual(at, margin)) && all(lessThanEqual(at, 1.0 - margin));
 }
 bool usableHistory(vec4 meta) {
-    return meta.w >= 0.5 && meta.z >= 0.0 && meta.z < float(HistoryFrames)
+    return meta.w >= 0.5 && meta.z >= 0.0 && meta.z < 4.0
             && meta.x > 0.0 && meta.y > 0.0
             && all(lessThan(abs(meta), vec4(1.0e20)));
 }
@@ -104,14 +101,14 @@ void main() {
     float scene = cloudSceneDistance(uv, eyeRay);
     float clearRange = min(REACH, length(ray * scene + CameraDelta + frameWind(ray.y*scene)));
     ivec2 pixel = ivec2(gl_FragCoord.xy), extent = textureSize(Fresh, 0);
-    bool selected = all(equal(pixel % ivec2(Lattice), ivec2(SampleOffset)));
+    bool selected = all(equal(pixel & ivec2(1), ivec2(SampleOffset)));
     vec2 exactDepth = vec2(0.0);
     vec4 selectedValue = vec4(0.0);
     if (selected) {
-        exactDepth = texelFetch(FreshMeta, pixel / Lattice, 0).rg;
+        exactDepth = texelFetch(FreshMeta, pixel / 2, 0).rg;
         selected = abs(exactDepth.y - scene) < max(1.0, scene * 0.012) * 4.0;
         if (selected) {
-            selectedValue = texelFetch(Fresh, pixel / Lattice, 0);
+            selectedValue = texelFetch(Fresh, pixel / 2, 0);
             // This branch already returned the exact measurement after building
             // nine unused neighbours. Clear observations and history loss need
             // no clamp neighbourhood and must never resurrect an old cloud.
@@ -123,73 +120,7 @@ void main() {
             }
         }
     }
-    vec2 cell = (vec2(pixel) - SampleOffset) / float(Lattice);
-    // Cuts have no reusable history. Interpolate only if every contributing
-    // ray saw open sky. Age 32 keeps estimates out of future reprojections.
-    if(HistoryValid==0 && scene>=REACH-.5){
-        ivec2 b=ivec2(floor(cell)),last=extent-1;
-        float y00=texelFetch(FreshMeta,clamp(b,ivec2(0),last),0).y;
-        float y10=texelFetch(FreshMeta,clamp(b+ivec2(1,0),ivec2(0),last),0).y;
-        float y01=texelFetch(FreshMeta,clamp(b+ivec2(0,1),ivec2(0),last),0).y;
-        float y11=texelFetch(FreshMeta,clamp(b+ivec2(1),ivec2(0),last),0).y;
-        if(min(min(y00,y10),min(y01,y11))>=REACH-.5){
-            cloud=textureLod(Fresh,(cell+.5)/vec2(extent),0.);
-            metadata=vec4(scene,scene,32.,all(equal(cloud,vec4(0.)))?2.:1.);
-            return;
-        }
-    }
-    // Fast sky reprojection. Accept only a homogeneous footprint of
-    // unoccluded sky at the reprojected position. Avoid two 2x2 gathers
-    // and the 3x3 reconstruction for every clear interior pixel.
-    if(scene>=REACH-.5 && HistoryValid!=0 && WeatherHistoryRetain>.99 && HistoryFrames>4){
-        vec2 seed;
-        if(previousUV(ray*REACH,seed)){
-            vec4 anchor=textureLod(HistoryMeta,seed,0.);
-            float r=anchor.w==2.?REACH:anchor.x;
-            vec2 prev;
-            if(usableHistory(anchor) && anchor.y>=REACH-.5 &&
-                    previousUV(ray*r+CameraDelta+frameWind(ray.y*r),prev)){
-                // Subpixel projection roundoff must not import the colour or
-                // age of a different lattice phase along a thin silhouette.
-                // Never promote a spatial estimate, a cut or an occluded texel.
-                if (!selected && length((prev - uv) * Resolution) < .035) {
-                    vec4 here = texelFetch(HistoryMeta, pixel, 0);
-                    if (usableHistory(here) && here.y >= REACH - .5 && here.w == anchor.w
-                            && (here.w == 2. || (here.w == 1. && here.x < scene - 2.
-                                && abs(here.x - r) < max(25., r * .065)))) {
-                        cloud = here.w == 2. ? vec4(0.) : texelFetch(History, pixel, 0);
-                        metadata = vec4(here.x, scene, here.z + 1., here.w);
-                        return;
-                    }
-                }
-                ivec2 origin=ivec2(floor(prev*Resolution-.5));
-                if(all(greaterThanEqual(origin,ivec2(0))) && all(lessThan(origin+1,ivec2(Resolution)))){
-                    vec4 m0=texelFetch(HistoryMeta,origin,0);
-                    vec4 m1=texelFetch(HistoryMeta,origin+ivec2(1,0),0);
-                    vec4 m2=texelFetch(HistoryMeta,origin+ivec2(0,1),0);
-                    vec4 m3=texelFetch(HistoryMeta,origin+ivec2(1,1),0);
-                    vec4 low=min(min(m0,m1),min(m2,m3)),high=max(max(m0,m1),max(m2,m3));
-                    if(low.y>=REACH-.5 && high.z<float(HistoryFrames) && low.z>=0. &&
-                           low.w==high.w && low.w==anchor.w &&
-                           (low.w==2. || max(abs(high.x-r),abs(low.x-r))<max(25.,r*.065))){
-                        vec4 old=low.w==2.?vec4(0.):textureLod(History,prev,0.);
-                        if(selected){
-                            // A measured sample always wins at silhouette changes.
-                            float match=1.-smoothstep(.04,.24,abs(old.a-selectedValue.a));
-                            if(abs(exactDepth.x-r)>max(25.,r*.065))match=0.;
-                            cloud=mix(selectedValue,old,.37*match);
-                            metadata=vec4(exactDepth.x,scene,0.,1.);
-                        }else{
-                            vec4 nearest=textureLod(HistoryMeta,prev,0.);
-                            cloud=old;
-                            metadata=vec4(low.w==2.?REACH:nearest.x,scene,nearest.z+1.,low.w);
-                        }
-                        return;
-                    }
-                }
-            }
-        }
-    }
+    vec2 cell = (vec2(pixel) - SampleOffset) * 0.5;
     ivec2 origin = ivec2(floor(cell + 0.5));
     vec4 fresh = vec4(0.0), lo = vec4(1.0), hi = vec4(0.0);
     float total = 0.0, moment = 0.0, opacity = 0.0;
@@ -215,7 +146,7 @@ void main() {
     lo = min(lo, fresh); hi = max(hi, fresh);
     // A selected texel is an actual measurement of this ray, including clear sky.
     // Preserve it even when history is missing or rejected; neighbouring rays are
-    // only a reconstruction for all other phases.
+    // only a reconstruction for the other three phases.
     vec4 measured = selected ? selectedValue : fresh;
     float measuredMean = selected ? exactDepth.x : mean;
     cloud = measured;
@@ -223,7 +154,7 @@ void main() {
     // The display compositor must retrace it instead of accepting a fog-shaped hole.
     // Spatial estimates are usable for display, but are not new temporal evidence.
     // Only a measured phase or carried, unexpired history can seed the next frame.
-    metadata = vec4(measuredMean, scene, selected ? 0.0 : 32.0,
+    metadata = vec4(measuredMean, scene, selected ? 0.0 : 4.0,
             selected || total > 0.00001 ? 1.0 : 0.0);
     if (metadata.w >= 0.5 && all(equal(cloud, vec4(0.0)))) metadata.w = 2.0;
     if (HistoryValid == 0 || metadata.w < 0.5 || (selected && measured.a < 0.002)) return;
@@ -280,15 +211,7 @@ void main() {
         old = clamp(old, max(vec4(0.0), lo - 0.025), max(lo,hi) + 0.025);
     }
     old.a = min(old.a,1.0);
-    float retain = (selected ? 0.40 * WeatherHistoryRetain : 1.0) * oldMeta.w;
-    if(!selected && total>0.00001){
-        // A different lattice neighbour is not motion. Only chase the spatial
-        // estimate if the reprojected ray actually moved or the weather changed.
-        float drift = length((oldUV - uv) * Resolution);
-        float change = max(smoothstep(.08, .85, drift), 1.0 - WeatherHistoryRetain);
-        float stale = smoothstep(2., float(HistoryFrames), oldMeta.z);
-        retain *= 1. - change * stale * smoothstep(.08, .5, abs(old.a - fresh.a)) * .84;
-    }
+    float retain = (selected ? 0.75 * WeatherHistoryRetain : 1.0) * oldMeta.w;
     cloud = mix(measured, old, retain);
     // Transparent fallback carries no cloud at its scene distance. Lower history
     // confidence fades colour, not the depth of the cloud that still contributes.

@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [原生帧生成的实际输出、清晰度和退出时机](lessons/2026-12-21-frame77.md)
 - [云边跳闪、保留 X2、DH 穿墙与缩放闪退](lessons/2026-12-21-frame76.md)
 - [天空合成出现蓝色圆盘与远景过亮](lessons/2026-12-21-frame75.md)
 - [光影预览可用，游戏资源名无效](lessons/2026-12-20-optics74.md)

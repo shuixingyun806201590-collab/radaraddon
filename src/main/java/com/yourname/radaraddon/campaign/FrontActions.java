@@ -78,8 +78,6 @@ final class FrontActions {
     private static boolean clear(ServerLevel l, Vec3 m, Vec3 at, long target) {
         if (!Double.isFinite(at.lengthSqr()) || at.distanceToSqr(m) < 1 || !l.isPositionEntityTicking(BlockPos.containing(at)))
             return false;
-        if(com.yourname.radaraddon.weather.RegionalWeatherAccess.enabled(l)
-                && com.yourname.radaraddon.weather.WeatherPath.depth(l,m,at,false)<.22)return false;
         int steps = (int) Math.ceil(m.distanceTo(at) / 4);
         for (int i = 1; i < steps; i++)
             if (!l.isPositionEntityTicking(BlockPos.containing(m.lerp(at, (double) i / steps)))) return false;

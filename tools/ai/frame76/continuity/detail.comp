@@ -1,0 +1,25 @@
+#version 450
+layout(local_size_x=16,local_size_y=16) in;
+layout(set=0,binding=0,rgba8) uniform readonly image2D sourceImage;
+layout(set=0,binding=1,rgba8) uniform writeonly image2D outputImage;
+void main() {
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy), end=imageSize(sourceImage)-1;
+    if(any(greaterThan(p,end)))return;
+    vec4 c=imageLoad(sourceImage,p);
+    vec3 l=imageLoad(sourceImage,max(p-ivec2(1,0),ivec2(0))).rgb;
+    vec3 r=imageLoad(sourceImage,min(p+ivec2(1,0),end)).rgb;
+    vec3 u=imageLoad(sourceImage,max(p-ivec2(0,1),ivec2(0))).rgb;
+    vec3 d=imageLoad(sourceImage,min(p+ivec2(0,1),end)).rgb;
+    vec3 low=min(min(l,r),min(u,d)), high=max(max(l,r),max(u,d));
+    // Limit the correction to the local range. Uniform pixels, existing
+    // extrema and hard UI transitions should not acquire bright outlines.
+    vec3 diff=c.rgb-(l+r+u+d)*.25;
+    vec3 span=high-low;
+    float k=smoothstep(.009,.045,max(span.r,max(span.g,span.b)));
+    // Feather the top corners occupied by the map and performance panel.
+    vec2 uv=(vec2(p)+.5)/vec2(end+1);
+    k*=max(smoothstep(.30,.36,uv.y),smoothstep(.17,.22,min(uv.x,1.-uv.x)));
+    vec3 change=clamp(diff*2.45,vec3(-.105),vec3(.105));
+    vec3 result=clamp(c.rgb+k*change,min(low,c.rgb),max(high,c.rgb));
+    imageStore(outputImage,p,vec4(result,c.a));
+}

@@ -73,7 +73,7 @@ public final class SensorPlatform {
         SeenTerrainAtlas.stampAround(sl, origin.x, origin.z, sea, gt);
         SensorHeightGrid grid = sampleTerrain(sl, origin, range, sea, dim, gt);
         List<SensorJamSource> jams = collectJams(sl);
-        var climate=EmClimateAtlas.sample(sl,origin,sea,gt);
+        EmClimateAtlas.sample(sl, origin, sea, gt);
         SensorSnapshot snap = new SensorSnapshot(dim,
                 SensorCore.bank().nextTerrain(),
                 SensorCore.bank().nextDynamic(),
@@ -82,7 +82,7 @@ public final class SensorPlatform {
                 bodies, grid,
                 jams.toArray(new SensorJamSource[0]),
                 SeenTerrainAtlas.freeze(dim),
-                climate,com.yourname.radaraddon.weather.RegionalWeatherAccess.enabled(sl)?EmClimateAtlas::receiver:null);
+                EmClimateAtlas.freeze(dim));
         SensorCore.publish(snap);
     }
 
@@ -111,7 +111,7 @@ public final class SensorPlatform {
         Vec3 climateAt = bodies.length == 0
                 ? new Vec3(0, prev.seaLevel, 0)
                 : new Vec3(bodies[0].x, bodies[0].y, bodies[0].z);
-        var climate=refreshEnvironment?EmClimateAtlas.sample(sl,climateAt,prev.seaLevel,gt):prev.climate;
+        if (refreshEnvironment) EmClimateAtlas.sample(sl, climateAt, prev.seaLevel, gt);
         List<SensorJamSource> jams = collectJams(sl);
         SensorSnapshot snap = new SensorSnapshot(dim, prev.terrainVer,
                 SensorCore.bank().nextDynamic(), prev.radarVer,
@@ -119,7 +119,7 @@ public final class SensorPlatform {
                 bodies, prev.terrain,
                 jams.toArray(new SensorJamSource[0]),
                 refreshEnvironment ? SeenTerrainAtlas.freeze(dim) : prev.seen,
-                climate,com.yourname.radaraddon.weather.RegionalWeatherAccess.enabled(sl)?EmClimateAtlas::receiver:null);
+                refreshEnvironment ? EmClimateAtlas.freeze(dim) : prev.climate);
         SensorCore.publish(snap);
     }
 

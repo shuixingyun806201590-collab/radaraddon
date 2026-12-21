@@ -10,8 +10,7 @@ public final class DhGroundConfig {
 	public static final String FILE = "radaraddon-dhground.toml";
 	public static final ForgeConfigSpec SPEC;
 	private static final ForgeConfigSpec.BooleanValue VOLUME_CLOUDS;
-    private static final ForgeConfigSpec.IntValue CLOUD_QUALITY, LIGHT_QUALITY;
-    private static final ForgeConfigSpec.BooleanValue BUILTIN_LIGHT;
+    private static final ForgeConfigSpec.IntValue CLOUD_QUALITY;
 	private static final ForgeConfigSpec.ConfigValue<String> TERRAIN_MODE;
 	private static final ForgeConfigSpec.IntValue POI_RADIUS;
 	private static final ForgeConfigSpec.BooleanValue MESH_OBJECTS;
@@ -104,10 +103,6 @@ public final class DhGroundConfig {
 		MESH_ART_LIGHT = b.comment("FAR-MESH meshArt (Fable 11-24 item 2, not yet seen in a game): the land lit by the frame's own sun or moon and the sky's light (dark at night, warm low sun), not a sun fixed in the south-east.").define("meshArtLight", false);
 		MESH_CLOUDS = b.comment("FAR-MESH ⑩: a far cloud layer of our own past vanilla's clouds out to the mesh's edge (a made-up pattern, drifting, gone into the haze far off). Vanilla's clouds untouched. On by default from 0.1.6.9 (user 11-25), not yet verified in a full game. Only with meshArt, without a shader pack.").define("meshClouds", true);
 		MESH_CLOUD_Y = b.comment("FAR-MESH ⑩: the far cloud layer's height (vanilla's clouds are at 192).").defineInRange("meshCloudY", 192, 0, 2000);
-        BUILTIN_LIGHT = b.comment("Local atmospheric light and wet reflections. Yields to active shader packs.")
-                .define("builtinLighting", true);
-        LIGHT_QUALITY = b.comment("Lighting: 0 economy, 1 balanced, 2 fine. Independent of clouds.")
-                .defineInRange("lightingQuality", 1, 0, 2);
         CLOUD_QUALITY = b.comment("Client clouds: 0 economy, 1 balanced, 2 fine. Changes trace resolution, not weather or server visibility.")
                 .defineInRange("cloudQuality", 1, 0, 2);
         VOLUME_CLOUDS = b.comment("Client volumetric cumulus and cloud flight, on the standard rendering pipeline.").define("volumetricClouds", true);
@@ -365,16 +360,6 @@ public final class DhGroundConfig {
 		return cloudsEnabled() && on(MESH_CLOUDS, true);
 	}
 
-    public static boolean builtinLighting() { return on(BUILTIN_LIGHT, true); }
-    public static void toggleLighting() {
-        BUILTIN_LIGHT.set(!builtinLighting());
-        BUILTIN_LIGHT.save();
-    }
-    public static int lightingQuality() { return of(LIGHT_QUALITY, 1); }
-    public static void cycleLightingQuality() {
-        LIGHT_QUALITY.set((lightingQuality()+1)%3);
-        LIGHT_QUALITY.save();
-    }
     public static int cloudQuality() { return of(CLOUD_QUALITY, 1); }
     public static void cycleCloudQuality() {
         CLOUD_QUALITY.set((cloudQuality()+1)%3);

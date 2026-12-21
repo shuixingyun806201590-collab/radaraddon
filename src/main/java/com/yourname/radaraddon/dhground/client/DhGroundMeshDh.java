@@ -1,6 +1,5 @@
 package com.yourname.radaraddon.dhground.client;
 
-import com.yourname.radaraddon.dhground.client.cloud.FrameTarget;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.yourname.radaraddon.RadarAddonMod;
 import java.lang.reflect.Field;
@@ -198,7 +197,7 @@ public final class DhGroundMeshDh {
 		// DH API availability and our vanilla-compatible framebuffer are independent.
 		if (framebufferBroken || inPass) return false;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-		int w = main.width, h = main.height, colour = FrameTarget.colour(main);
+		int w = main.width, h = main.height, colour = main.getColorTextureId();
 		if (w <= 0 || h <= 0 || colour <= 0) return false;
 		previousDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
 		previousRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);

@@ -102,13 +102,9 @@ public final class OpticalVisibilityService {
     }
     private static OpticalObservation measured(ServerLevel level, Vec3 origin, OpticalTargetRef target, Vec3 point, OpticalChannel channel,
                                                 double glassTransmission, OpticalSensorSpec spec) {
-        boolean regional=com.yourname.radaraddon.weather.RegionalWeatherAccess.enabled(level);
-        OpticalClimate climate = regional?null:climate(level, origin);
+        OpticalClimate climate = climate(level, origin);
         double transmission = OpticalObscurants.transmission(level, origin, point, channel) * glassTransmission;
-        double q = regional ? OpticalEnvironment.quality(channel,origin.distanceTo(point),
-                OpticalEnvironment.daylight(level.getDayTime()),0,0,0,transmission)
-                *com.yourname.radaraddon.weather.WeatherPath.depth(level,origin,point,channel==OpticalChannel.THERMAL)
-                : OpticalEnvironment.quality(channel, origin.distanceTo(point), climate.day(), climate.rain(), climate.thunder(), climate.fog(), transmission);
+        double q = OpticalEnvironment.quality(channel, origin.distanceTo(point), climate.day(), climate.rain(), climate.thunder(), climate.fog(), transmission);
         double angular = (spec == null ? OpticalSensorSpec.DEFAULT : spec).targetQuality(projectedDiameter(level, target, origin, point), origin.distanceTo(point));
         q *= angular;
         // Same bar as OpticalTrack.usable: below it a "clear" sample could never be acquired.

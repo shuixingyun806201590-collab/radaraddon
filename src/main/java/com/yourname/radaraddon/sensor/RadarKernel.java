@@ -43,7 +43,6 @@ public final class RadarKernel {
     private RadarKernel() {}
 
     public static RadarFrame query(SensorSnapshot snap, RadarQuery q) {
-        if(snap!=null && q!=null)snap=snap.at(q.ox,q.oy,q.oz);
         long t0 = System.nanoTime();
         try {
             RadarFrame frame = (RadarFrame) QUERY.invokeExact(snap, q);

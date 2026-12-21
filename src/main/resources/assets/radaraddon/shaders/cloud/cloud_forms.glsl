@@ -60,32 +60,16 @@ float cloudBody(vec3 q, vec3 scale, float h, float cover, float patchAmount, boo
     } else {
         // Cumulus fractus -> humilis -> mediocris -> congestus. The lifted
         // condensation level varies by patch; towers grow out of shared bases.
-        float crest = 0.69 + 0.30 * growth;
-        threshold = 0.868 + 0.149 * (1.0 - cover) + 0.082 * (0.5 - growth)
+        float crest = 0.46 + 0.50 * growth;
+        threshold = 0.841 + 0.133 * (1.0 - cover) + 0.065 * (0.5 - growth)
                   + 0.19 * (1.0 - smoothstep(0.0, 0.15, h))
-                  + 0.185 * smoothstep(0.48 * crest, crest, h);
-        q.xz += vec2(42.0, 20.0) * h;
+                  + 0.19 * smoothstep(0.31 * crest, crest, h);
+        q.xz += vec2(106.0, 33.0) * h;
         bodyUV = q.xz / scale.xz + BodyPhase;
         fineUV = q.xz / 900.0 + DetailPhase;
     }
     if (threshold >= 1.0) return 0.0;
-    vec4 envelope=textureLod(Shape,vec3(bodyUV.x,q.y/scale.y,bodyUV.y),0.);
-    float surplus = normalizedShape(envelope) - threshold;
-    // Moist thermals have a wide pedestal and clusters of rounded turrets.
-    // Retain the storm witness and the old low condensation boundary.
-    if(!storm){
-        // A broad lower mantle splits into buoyant heads rather than a
-        // vertically stretched noise texture. One extra lookup, including
-        // in the shadow field, supplies smoothly joined mid-sized lobes.
-        float tower=smoothstep(.24,.72,growth)*smoothstep(.34,.92,cover);
-        vec3 cell=vec3(bodyUV.x,q.y/scale.y,bodyUV.y);
-        vec4 heads=textureLod(Shape,cell*3.+.068*envelope.gba,0.);
-        float base=normalizedShape(envelope);
-        float cushion=mix(base,.68+.335*envelope.g,.34);
-        float lobes=(heads.g-.68)*.137+(heads.b-.68)*.044;
-        float buoyancy=tower*smoothstep(.14,.47,h)*(1.-smoothstep(.67,.97,h));
-        surplus=cushion-threshold+.042*buoyancy+lobes+.014*smoothstep(.17,.45,h);
-    }
+    float surplus = formVolume(bodyUV, q.y / scale.y) - threshold;
     // The GBA cellular channels retain rounded lobes and undercut their seams.
     // Distant and shadow samples omit this fetch in favour of the mean erosion.
     if (surplus <= 0.0) return 0.0;
@@ -93,15 +77,9 @@ float cloudBody(vec3 q, vec3 scale, float h, float cover, float patchAmount, boo
     if (detail) {
         float fy = q.y / (storm ? 2150.0 : 1080.0);
         float fine = formCells(textureLod(Shape, vec3(fineUV.x, fy, fineUV.y), 0.0));
-        float detailWeight=formDetailWeight(sheared);
-        if(!storm && detailWeight>.01){
-            vec3 edge=vec3(fineUV.x,fy,fineUV.y);
-            vec4 lobes=textureLod(Shape,edge*2.+envelope.gba*.092,0.);
-            fine+=.39*(lobes.g-.67)+.14*(lobes.b-.67);
-        }
-        cells = mix(cells, fine, detailWeight);
+        cells = mix(cells, fine, formDetailWeight(sheared));
     }
-    float body = max(0.0, surplus - (1.0 - cells) * (storm ? 0.087 : 0.058));
+    float body = max(0.0, surplus - (1.0 - cells) * (storm ? 0.087 : 0.079));
     return min(1.0, body * 9.0) * smoothstep(0.001, 0.16, cover);
 }
 
@@ -111,7 +89,7 @@ float stormForm(vec3 p, float storm, float stormVariation, bool detail) {
     // The large-scale moisture supply is columnar, the actual plume is sheared.
     float amount = cloudPatch(p.xz / STORM_HORIZONTAL_SCALE, StormPatchLargePhase, StormPatchSmallPhase);
     p.xz += layerOffset(p.y);
-    return cloudBody(p, vec3(40000.0, 12500.0, 40000.0), h, storm, amount, true, detail);
+    return cloudBody(p, vec3(40000.0, 21500.0, 40000.0), h, storm, amount, true, detail);
 }
 
 // Low, stable air. The same wet layer grades from separate rolls to a nearly
@@ -126,7 +104,7 @@ float lowDeck(vec3 p, vec4 w, float base, float stable, bool detail) {
     float floorY = base + 46.0 + 170.0 * smoothstep(0.42, 0.94, broad.g);
     float h = (p.y - floorY) / (173.0 + 156.0 * w.y + 195.0 * rain + 45.0 * broad.b);
     if (h <= 0.0 || h >= 1.0) return 0.0;
-    float crests = detail ? mix(0.89, formVolume(uv * vec2(5.0, 6.0), p.y / 3500.0), formDetailWeight(p)) : 0.89;
+    float crests = detail ? mix(0.89, formVolume(uv * vec2(3.0, 8.0), p.y / 1840.0), formDetailWeight(p)) : 0.89;
     float sheet = mix(normalizedShape(broad), crests, 0.23 + 0.56 * rolls);
     // Open stratocumulus streets, closed cellular ridges, smooth stratus and nimbostratus.
     float veil = smoothstep(0.871, 0.962, sheet + 0.066 * rain - 0.031 * rolls);
@@ -164,18 +142,14 @@ float iceDeck(vec3 p, vec4 w, bool detail) {
     if (wet < 0.001) return 0.0;
     float veil = smoothstep(0.55, 0.87, w.x) * (1.0 - w.w);
     float ripples = smoothstep(0.56, 0.87, w.w);
-    vec2 hook = vec2(135.0, -70.0) * (1.0 - h) * (1.0 - h);
+    vec2 hook = vec2(890.0, -230.0) * (1.0 - h) * (1.0 - h);
     vec2 uv = (p.xz + hook) / vec2(28000.0, 6000.0) + CirrusPhase;
-    // Harmonically remap the existing wind periods to 7 km x 6 km.
-    // Reducing the fall streak also stops the cloud tail from being pulled
-    // across three successive high-altitude cells.
-    uv.x*=4.;
-    float filament = formVolume(uv, p.y / 4700.0);
-    float fine = detail ? mix(0.89, formVolume(uv * vec2(3.0, 3.0), p.y / 2250.0), formDetailWeight(p)) : 0.89;
+    float filament = formVolume(uv, p.y / 1950.0);
+    float fine = detail ? mix(0.89, formVolume(uv * vec2(9.0, 5.0), p.y / 2250.0), formDetailWeight(p)) : 0.89;
     float ice = mix(filament, fine, 0.16 + 0.46 * ripples);
-    float edge = 0.924 + 0.011 * ripples - 0.055 * veil;
+    float edge = 0.895 + 0.011 * ripples - 0.081 * veil;
     return wet * smoothstep(edge, edge + 0.059, ice) * smoothstep(0.0, 0.22, h)
-            * (1.0 - smoothstep(0.53, 1.0, h)) * (0.016 - 0.009 * veil);
+            * (1.0 - smoothstep(0.53, 1.0, h)) * (0.076 - 0.046 * veil);
 }
 
 float nonStormForms(vec3 p, vec4 weather, bool detail) {
@@ -188,11 +162,11 @@ float nonStormForms(vec3 p, vec4 weather, bool detail) {
     float stable = 1.0 - smoothstep(0.28, 0.63, weather.w);
     d = max(d, lowDeck(p, weather, base, stable, detail));
     float cover = smoothstep(0.21, 0.65, weather.x) * (1.0 - 0.41 * stable * weather.y);
-    float depth = 1040.0 + 410.0 * smoothstep(0.16, 0.67, weather.w);
+    float depth = 525.0 + 920.0 * smoothstep(0.18, 0.94, weather.w);
     float h = (p.y - base) / depth;
     if (cloudBodyCouldContribute(h, cover, false)) {
         float amount = cloudPatch(p.xz, PatchLargePhase, PatchSmallPhase);
-        d = max(d, cloudBody(p, vec3(8000.0, 7800.0, 8000.0), h, cover, amount, false, detail));
+        d = max(d, cloudBody(p, vec3(8000.0, 6400.0, 8000.0), h, cover, amount, false, detail));
     }
     return d;
 }

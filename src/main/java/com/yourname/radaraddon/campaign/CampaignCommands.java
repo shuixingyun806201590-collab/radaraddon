@@ -9,7 +9,6 @@ import net.minecraftforge.fml.common.Mod;
 public final class CampaignCommands {
     private CampaignCommands(){}
     @SubscribeEvent public static void register(RegisterCommandsEvent e){e.getDispatcher().register(Commands.literal("campaign")
-        .then(WeatherStation.commands())
         .then(FilmMode.commands())
         .then(Commands.literal("air").requires(s->s.hasPermission(2)).executes(c->AirDisplay.open(c.getSource())))
         .then(Commands.literal("map").executes(c->{var p=c.getSource().getPlayerOrException();var l=c.getSource().getServer().overworld();var d=CampaignSavedData.get(l);

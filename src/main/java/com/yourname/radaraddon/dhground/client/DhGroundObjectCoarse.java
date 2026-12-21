@@ -1,6 +1,5 @@
 package com.yourname.radaraddon.dhground.client;
 
-import com.yourname.radaraddon.dhground.client.cloud.FrameTarget;
 import com.yourname.radaraddon.dhground.DhGroundMemoryGuard;
 
 import com.mojang.blaze3d.vertex.VertexBuffer;
@@ -416,7 +415,7 @@ final class DhGroundObjectCoarse {
                 if (compositePass && part.water() != waterPass) continue;
                 if (!afterPack && part.bounds() != null && !part.bounds().visible(FRUSTUM, x, z, curve, curveFrom)) continue;
                 part.buffer().bind();
-                if (afterPack || FrameTarget.active()) DhGroundMeshAfterPack.draw(part.buffer(), mv, projection, shader); else part.buffer().drawWithShader(mv, projection, shader);
+                if (afterPack) DhGroundMeshAfterPack.draw(part.buffer(), mv, projection, shader); else part.buffer().drawWithShader(mv, projection, shader);
                 calls++;
             }
         }

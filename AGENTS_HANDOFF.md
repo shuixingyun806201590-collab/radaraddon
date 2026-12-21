@@ -1,4 +1,5 @@
 # 交接
+- guard-50 [帧生成复核](docs/ai/tasks/2026-12-21-frame77.md) perf-frame77-20261221，基于 7731bf1e8，天气与光影恢复为 cc0f01f07 的源码，保留步兵与战区。隔离实测 +53.09/+50.70，原生 DLSS-G X4，真实 29。制作海猴客户候选，待成品验证。
 - 海猴 city54 [补帧与云边](docs/ai/tasks/2026-12-21-frame76.md) feature-frame76-20261221@7731bf1e8467。已装 7A92923E，已登记 87/87，本机未推。保留 DLSS、X2、输出计数与缩放补丁，关闭额外光影。HaihouFrame 数据接口 30/30。云边已做独立 GPU 对照，待玩家复测。
 - 海猴 city54 [全场景与网格](docs/ai/tasks/2026-12-21-frame75.md) fix-optics75-20261221@4b332b57e88b，含 014cc9b21f92，海猴已装 4895F88B，85/85。未推未通知，外部 SR 未装，暗带及补帧待实测。
 - 海猴 city54 [大气与海浪](docs/ai/tasks/2026-12-20-optics74.md) feature-optics74-20261220@014cc9b21f92，含 b119671dec04，已登记实装 432FF9B8，84/84，未推，实机待验。

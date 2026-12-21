@@ -44,7 +44,7 @@ void main(){
  float layers=4.0+4.0*sqrt(intensity);
  int rank=(layer+int((hash>>24u)&7u))&7;
  float presence=smoothstep(0.0,1.0,layers-float(rank));
- if(snow>.5)presence=float(layer)<2.+5.*storm*intensity?1.0:0.0;
+ if(snow>.5)presence=layer<2?1.0:0.0;
  float rainVisibility=smoothstep(.01,.10,amount)*mix(.48,1.0,intensity);
  strength=mix(rainVisibility,amount,snow)*presence;
  uint perLayer=dropHash(hash^(uint(layer)+1u)*2654435769u);
@@ -67,10 +67,6 @@ void main(){
   jitter=mix(margin,1.0-margin,jitter)+slope*((lane-.5)*5.0);
   strength*=smoothstep(0.0,.07,min(lane,1.0-lane));
  }
- if(snow>.5){
-  float spin=worldY*.58+6.2831853*jitter.x;
-  jitter=.5+(jitter-.5)*.40+vec2(sin(spin),cos(spin))*.19;
- }
  // Layer/cycle variation stays inside the exact block whose roof the CPU sampled.
  vec2 horizontal=GridRelative+vec2(local)*4.0+floor(sampled)+jitter;
  vec3 centre=vec3(horizontal.x,worldY-CameraHeight,horizontal.y);
@@ -83,12 +79,6 @@ void main(){
  float width=mix(mix(.026,.055,intensity),.065,snow)*(1.0+distance*.008);
  // The long axis follows the same wind track as the descending centre.
  vec3 along=mix(fall*(.55+intensity*1.10+storm*.25),up*(.065+distance*.0004),snow);
- if(snow<.5 && storm>.86 && amount>.72 && layer<3){
-  along=up*(.067+distance*.001);
-  right=normalize(InverseView[0].xyz);
-  width=.052;
-  snow=1.;
- }
  relativePoint=centre+right*tex.x*width+along*tex.y;
  strength*=1.0-smoothstep(20.0,32.0,length(horizontal));strength*=1.0-smoothstep(36.0,47.0,abs(worldY-CameraHeight));
  // The longer visible streak must fit above the sampled roof in every camera orientation.

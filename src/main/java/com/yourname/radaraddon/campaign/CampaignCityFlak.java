@@ -156,10 +156,6 @@ public final class CampaignCityFlak {
     static int dispatch(ServerLevel l, Vec3 m, CiwsVsTargeting.Aim aim, boolean heavy, int slot, long source, long now) {
         double[] sol = CampaignCityFlakShot.solve(m, aim.pos(), aim.velTick(), heavy);
         if (sol == null) return CityFlakVerdict.NO_AIR;
-        // Light visual mounts can lose contrast in the rain. Leave heavy directors alone.
-        if(!heavy && com.yourname.radaraddon.weather.RegionalWeatherAccess.enabled(l)
-                && com.yourname.radaraddon.weather.WeatherPath.depth(l,m,aim.pos(),false)<.22)
-            return CityFlakVerdict.BLOCKED;
         if (slot >= 0 && MOOD.contains(slot) && CampaignStrikeFlak.scatterAt(aim.pos().y - townLevel(l, slot), l.isNight()))
             sol = CampaignStrikeFlak.scatter(sol, RNG.nextDouble(), RNG.nextDouble(), RNG.nextDouble(), RNG.nextDouble());
         if (!CityFlakAim.elevOk(sol[0], sol[1], sol[2])) { return CityFlakVerdict.ANGLE; }

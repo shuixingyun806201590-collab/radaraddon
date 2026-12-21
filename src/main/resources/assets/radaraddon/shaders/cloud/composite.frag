@@ -31,20 +31,10 @@ void main() {
     float sceneTolerance = max(1.0, scene * 0.012);
     vec2 cell = uv * Resolution - 0.5, origin = floor(cell + 0.5);
     ivec2 texSize = textureSize(Cloud, 0);
-    // All four bilinear contributors are measured sky or validated sky
-    // reconstructions. Depth boundaries still take the conservative gather.
-    if(scene>=REACH-.5){
-        ivec2 b=ivec2(floor(cell)),last=texSize-1;
-        vec2 a=texelFetch(Metadata,clamp(b,ivec2(0),last),0).yw;
-        vec2 c=texelFetch(Metadata,clamp(b+ivec2(1,0),ivec2(0),last),0).yw;
-        vec2 d=texelFetch(Metadata,clamp(b+ivec2(0,1),ivec2(0),last),0).yw;
-        vec2 e=texelFetch(Metadata,clamp(b+ivec2(1),ivec2(0),last),0).yw;
-        vec2 nearest=min(min(a,c),min(d,e));
-        if(nearest.x>=REACH-.5 && nearest.y>.5){
-            result=cloudOverLitSurface(nearest.y>1.5?vec4(0.):textureLod(Cloud,uv,0.),eyeRay,scene);
-            return;
-        }
-    }
+    vec2 delta = origin - cell;
+    vec3 dx = delta.x + vec3(-1.0, 0.0, 1.0), dy = delta.y + vec3(-1.0, 0.0, 1.0);
+    vec3 wx = exp(-dx * dx * 1.2), wy = exp(-dy * dy * 1.2);
+
     // Cache the same footprint once. Exact depth equality is a conservative
     // certificate; depth edges and unresolved pixels retain the original filter.
     // Validity 2 is emitted only for a proven vec4(0) measurement/reconstruction.
@@ -61,17 +51,6 @@ void main() {
         homogeneous = homogeneous && meta.y >= 0.5 && meta.x == commonScene;
         allClear = allClear && meta.y == 2.0;
     }
-
-    // All samples are certified zero. The centre has spatial weight >=
-    // exp(-0.6), so an accepted centre alone clears the normalization cutoff.
-    // A foreground silhouette with no match still takes the depth rescue.
-    if (allClear && abs(taps[4].x-scene) / sceneTolerance < 4.0) {
-        result = cloudOverLitSurface(vec4(0.0), eyeRay, scene);
-        return;
-    }
-    vec2 delta = origin - cell;
-    vec3 dx = delta.x + vec3(-1.0, 0.0, 1.0), dy = delta.y + vec3(-1.0, 0.0, 1.0);
-    vec3 wx = exp(-dx * dx * 1.2), wy = exp(-dy * dy * 1.2);
 
     vec4 sum = vec4(0.0);
     float weights = 0.0;
@@ -113,7 +92,7 @@ void main() {
     // Reuse the already classified depth; fixed jitter avoids phase flicker.
     float mean;
     vec3 ray = normalize(mat3(InverseView) * eyeRay);
-    result = cloudOverLitSurface(traceCloudPrepared(ray, scene, floor(gl_FragCoord.xy), mean), eyeRay, scene);
+    result = cloudOverLitSurface(traceCloudPrepared(ray, scene, floor(gl_FragCoord.xy), 0.0, mean), eyeRay, scene);
 }
 
 

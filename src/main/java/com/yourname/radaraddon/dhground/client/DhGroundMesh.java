@@ -1,6 +1,5 @@
 package com.yourname.radaraddon.dhground.client;
 
-import com.yourname.radaraddon.dhground.client.cloud.FrameTarget;
 import com.yourname.radaraddon.dhground.DhGroundMemoryGuard;
 
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -925,16 +924,6 @@ public final class DhGroundMesh {
 		// that far: the band 8% short of the approved freeze facing west, a quarter of its pixels over 2% darker. Full from 0.5 up,
 		// smoothly from none)
 		float glow = (float) DhGroundMeshSky.smooth(0, 0.5, sunsetGlow(e.getPartialTick())) * dry * (1f - 0.82f * highSky);
-		// With native atmospheric lighting the world light map already follows
-		// twilight. Do not restore daylight on distant tiles or bleach the skyline.
-		boolean climate = !afterPack && CumulusRenderer.active()
-				&& com.yourname.radaraddon.dhground.client.cloud.WorldLighting.enabled(level);
-		// Keep the procedural surface fixed in world space, independent of wind.
-		shader.safeGetUniform("FarClimate").set(climate ? 1f - highSky : 0f,
-				(float) Math.cos(level.getSunAngle(e.getPartialTick())), (float) cam.x, (float) cam.z);
-		if (climate) {
-			glow *= 0.12f;
-		}
 		for (int i = 0; i < 3; i++) {
 			float freezeHaze = Math.min(1f, (fog[i] + (1 - fog[i]) * 0.12f) * (i == 2 ? 1.05f : 1f)), freezeBand = Math.min(1f, fog[i] + (1 - fog[i]) * 0.75f);
 			HAZE[i] = Math.min(1f, hz[i]) + (freezeHaze - Math.min(1f, hz[i])) * glow;
@@ -1187,7 +1176,7 @@ public final class DhGroundMesh {
 					if (waterOnly && !part.hasWater) { frameDryWaterSkips++; continue; }
 					if (cull && part.bounds != null && !part.bounds.visible(PART_FRUSTUM, (float)(o[0]-cam.x), (float)(o[2]-cam.z), drawCurve, drawCurveFrom)) { culledParts++; continue; }
 					part.buffer.bind();
-					if (afterPack || FrameTarget.active()) DhGroundMeshAfterPack.draw(part.buffer, mv, proj, shader);
+					if (afterPack) DhGroundMeshAfterPack.draw(part.buffer, mv, proj, shader);
 					else part.buffer.drawWithShader(mv, proj, shader);
 					frameShaderApplies++;
 					drawn++;
@@ -1197,7 +1186,7 @@ public final class DhGroundMesh {
 				// matrices are its standard drawWithShader inputs. Other
 				// named depth samplers and all Far* uniforms stay untouched.
 				try {
-					if (afterPack || FrameTarget.active()) DhGroundMeshAfterPack.beginTier(mv,proj,shader);
+					if(afterPack) DhGroundMeshAfterPack.beginTier(mv,proj,shader);
 					else {
 						for(int i=0;i<3;i++) shader.setSampler("Sampler"+i,RenderSystem.getShaderTexture(i));
 						if(shader.MODEL_VIEW_MATRIX!=null) shader.MODEL_VIEW_MATRIX.set(mv);
@@ -1619,7 +1608,7 @@ public final class DhGroundMesh {
 					var main = Minecraft.getInstance().getMainRenderTarget();
 					RadarAddonMod.LOGGER.info("[FarMeshWorld] generation={} frames={} asked={} answered={} tiles={} parts={} last={} composite={} target={}/{} size={}x{} coverage={}",
 						generation, worldFrames, worldAsked, worldAnswered, HAVE.size(), worldParts, lastPartDraws,
-						DhGroundComposite.composite(), main.frameBufferId, FrameTarget.colour(main), main.width, main.height,
+						DhGroundComposite.composite(), main.frameBufferId, main.getColorTextureId(), main.width, main.height,
 						DhGroundDhCoverageTexture.status());
 				}
 			}
@@ -2494,7 +2483,7 @@ public final class DhGroundMesh {
 				packInUse = api.getMethod("isShaderPackInUse");
 				packApi = true;
 			}
-			return packApi && (Boolean) packInUse.invoke(packInstance) && !FrameTarget.active();
+			return packApi && (Boolean) packInUse.invoke(packInstance);
 		} catch (Throwable notThere) {
 			packApi = false;
 			return false;
