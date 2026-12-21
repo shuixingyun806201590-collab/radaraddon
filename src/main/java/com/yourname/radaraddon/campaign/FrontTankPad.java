@@ -5,6 +5,8 @@ import com.yourname.radaraddon.campaign.front.FrontPlan;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 /** On an existing trench approach, inside its own district. Never prepare terrain or load a chunk. */
 final class FrontTankPad {
@@ -32,7 +34,12 @@ final class FrontTankPad {
         }
         // Keep a rear preference; the full swept envelope is checked below.
         return switch(lane){
-            case 0,1,2 -> Math.max(r+2,back/2);
+            case 0,1 -> Math.max(r+2,back/2);
+            case 2,9,10 -> {
+                double scale=Math.hypot(edge.bx()-edge.ax(),edge.bz()-edge.az())/(edge.hi()-edge.lo());
+                int middle=(int)Math.round(scale*(edge.close()?60:88));
+                yield Math.max(r+2,middle-border+Math.floorMod(attempt,5)-2);
+            }
             case 3,4 -> r+3;
             case 5,6 -> Math.max(r+2,back/2-4);
             case 7,8 -> Math.max(r+2,back/2+3);
@@ -56,6 +63,13 @@ final class FrontTankPad {
         if(top<=l.getMinBuildHeight()+1 || top+h>=l.getMaxBuildHeight())return null;
         return check(l,d,cd,area,sign,new BlockPos(x,top-1,z),r,w,h);
     }
+    // The trench builder deliberately interleaves these two surfaces with
+    // dirt. Do not broaden natural soil tests elsewhere or allow slabs, boards,
+    // occupied cells, water or a hole underneath the swept hull.
+    static boolean support(BlockState b){
+        return FrontSurvey.soil(b) || ((b.is(Blocks.PACKED_MUD) || b.is(Blocks.MUD))
+                && b.getFluidState().isEmpty() && !b.hasBlockEntity());
+    }
     static BlockPos check(ServerLevel l,CampaignSavedData d,CampaignCityData cd,FrontSector area,
                           int sign,BlockPos p,int r,int w,int h){
         if(r>16 || h>20 || !l.isPositionEntityTicking(p))return null;
@@ -70,7 +84,7 @@ final class FrontTankPad {
             if(chunk==null || !l.getWorldBorder().isWithinBounds(q.set(x,p.getY(),z)))return null;
             int y=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
             low=Math.min(low,y);high=Math.max(high,y);
-            if(high-low>1 || Math.abs(y-p.getY())>1 || !FrontSurvey.soil(chunk.getBlockState(q.set(x,y,z))))return null;
+            if(high-low>1 || Math.abs(y-p.getY())>1 || !support(chunk.getBlockState(q.set(x,y,z))))return null;
             if(!FrontSurvey.inDistrict(d,cd,e,sign,x,z) || (e.drill()?CampaignTerrain.drillProtected(l,x,z):CampaignTerrain.protectedArea(l,x,z))
                     || CampaignVillages.forbidden(l,d,x,z))return null;
             for(int dy=y+1;dy<=p.getY()+h+1;dy++)

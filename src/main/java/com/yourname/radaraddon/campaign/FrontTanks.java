@@ -135,7 +135,7 @@ final class FrontTanks {
                     parked[i]=null;arrivals[i].restore(0);
                 }else if(v.parked!=null){
                     parked[i]=v.parked;arrivals[i].restore(Integer.MAX_VALUE);attempts[i]=0;
-                }else if(v.fielded)arrivals[i].restore(0);
+                }else if(v.fielded && !v.restoring)arrivals[i].restore(0);
                 slots[i]=null;
                 retry=time+20;
             }

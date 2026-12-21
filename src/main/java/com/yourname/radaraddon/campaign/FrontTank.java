@@ -38,6 +38,8 @@ final class FrontTank {
     private long nextOrder;
     private boolean navigating;
     private int missing, failedRoutes;
+    private long bindUntil=-1;
+    boolean restoring;
     long death=-1;
     private net.minecraft.core.BlockPos lastCore;
 
@@ -60,7 +62,7 @@ final class FrontTank {
         if(t.getLong("ship")<=0 || !t.hasUUID("owner") || !t.hasUUID("spawn"))return null;
         var v=new FrontTank(t.getUUID("spawn"),t.getBoolean("home"),t.getUUID("owner"),t.getString("team"));
         v.carriedLoss=t.getDouble("carried80");
-        v.id=t.getLong("ship");v.fielded=t.getBoolean("fielded");
+        v.id=t.getLong("ship");v.fielded=t.getBoolean("fielded");v.restoring=v.fielded;
         if(t.contains("approach"))v.goal=BlockPos.of(t.getLong("approach"));
         if(t.contains("crossing75"))v.crossing=BlockPos.of(t.getLong("crossing75"));
         v.crossed=t.getBoolean("advanced75");
@@ -78,6 +80,10 @@ final class FrontTank {
     }
     // When a build is interrupted by save/load, retire only that positively identified hull.
     // A missing loaded ship can be an unloaded section. Keep its slot until the global id is gone.
+    private boolean detached(ServerLevel level){
+        if(restoring && level.getGameTime()<bindUntil)return false;
+        return end(fielded && !restoring);
+    }
     boolean finished(ServerLevel l,boolean wanted,UUID observer,String observerTeam){
         if(death>=0)return end(true);
         boolean built=fielded;
@@ -88,7 +94,12 @@ final class FrontTank {
             if(id<=0)return end(false);
         }
         if(core!=null && core.getPersistentData().getBoolean(GroundGuardCasualties.DEAD))return end(true);
-        if(TaovAiBridge.availableNow().contains(id) || CampaignGroundTanks.byShip(id)!=null)return end(fielded);
+        // Pool membership and VS names can precede the core data on world load.
+        // Do not mutate a mismatched ship or book a combat death solely from
+        // a stale saved id. A bound hull still follows the usual loss rules.
+        if(restoring && bindUntil<0)bindUntil=l.getGameTime()+80;
+        if(TaovAiBridge.availableNow().contains(id) || CampaignGroundTanks.byShip(id)!=null)
+            return detached(l);
         if(!(VsPhysics.loadedShipById(l,id) instanceof ServerShip ship)){
             FriendlyArmor.frontExit(this);
             var dormant=VsPhysics.shipById(l,id);
@@ -104,9 +115,9 @@ final class FrontTank {
                 }
                 missing=0;return false;
             }
-            return ++missing>=20 && end(fielded);
+            return ++missing>=20 && detached(l);
         }
-        if(!("ai_front_"+token).equals(ship.getSlug()) || VsPhysics.knownElsewhere(l,ship))return end(fielded);
+        if(!("ai_front_"+token).equals(ship.getSlug()) || VsPhysics.knownElsewhere(l,ship))return detached(l);
         var info=AIBlockNetwork.getOrCreate(ship).getAttachedData().get(TaovAISpawningUtils.AI_INFO);
         if(info==null)return false;
         if(!"radaraddon".equals(info.namespace) || !"n54".equalsIgnoreCase(info.name)
@@ -130,6 +141,7 @@ final class FrontTank {
             if(tag.hasUUID("SupportOwner") && (!home || !tag.hasUUID("SupportOrder")
                     || !token.equals(tag.getUUID("SupportOrder"))))return end(fielded);
         }
+        restoring=false;
         if(!built || c==null || !wanted || home && !team.equals(observerTeam)){
             // Only park the exact healthy, identified hull relinquished by
             // its observer. Interrupted assembly and wrecks never mint a unit.
