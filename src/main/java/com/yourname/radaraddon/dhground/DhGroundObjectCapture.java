@@ -91,13 +91,68 @@ public final class DhGroundObjectCapture {
         return new DhGroundObjectMaterial(kind, rgb & 0xffffff, tint, BlockStateParser.serialize(state));
     }
 
+    // Hold at most two detached work areas. Only primitive arrays survive a build,
+    // including cancellation and exceptional exits. A nested or concurrent caller
+    // never borrows the same arrays, and never waits for a worker.
+    private static final java.util.concurrent.atomic.AtomicReferenceArray<Workspace> POOL =
+            new java.util.concurrent.atomic.AtomicReferenceArray<>(2);
+
+    private static final class Workspace {
+        final int[] cells, sides;
+        final short[] materials;
+        final boolean[] opaque;
+        final int[] colors = new int[DhGroundObjectChunk.MAX_SPANS];
+        final short[] bottom = new short[colors.length], top = new short[colors.length], ids = new short[colors.length];
+        final byte[] kind = new byte[colors.length], lights = new byte[colors.length * DhGroundObjectChunk.FACE_COUNT];
+
+        Workspace(int size) {
+            cells = new int[size];
+            sides = new int[size];
+            materials = new short[size];
+            opaque = new boolean[size];
+        }
+
+        static Workspace acquire(int size) {
+            for (int i = 0; i < POOL.length(); i++) {
+                Workspace area = POOL.get(i);
+                if (area == null || area.cells.length < size || !POOL.compareAndSet(i, area, null)) continue;
+                // Zero code means air. The compressor never reads material/light
+                // for air, but six-neighbour reduction also reads its opacity.
+                Arrays.fill(area.cells, 0, size, 0);
+                Arrays.fill(area.opaque, 0, size, false);
+                return area;
+            }
+            return new Workspace(size);
+        }
+
+        void recycle() {
+            if (cells.length > DhGroundObjectChunk.COLUMNS * 512) return;
+            for (int i = 0; i < POOL.length(); i++) {
+                Workspace prior = POOL.get(i);
+                if ((prior == null || prior.cells.length < cells.length) && POOL.compareAndSet(i, prior, this)) break;
+            }
+        }
+    }
+
+    private record Entry(DhGroundObjectMaterial material, int[] tints, boolean opaque, int emission) {}
+
     /** Worker-only immutable processing. Throws on overflow; the caller keeps its previous complete snapshot. */
     public static DhGroundObjectChunk build(DhGroundObjectSnapshot snapshot, Map<BlockState, DhGroundObjectMaterial> materials, long revision) {
+        checkInterrupted();
+        Workspace area = Workspace.acquire(Math.multiplyExact(DhGroundObjectChunk.COLUMNS, snapshot.maxY - snapshot.minY));
+        try {
+            return build(snapshot, materials, revision, area);
+        } finally {
+            area.recycle();
+        }
+    }
+
+    private static DhGroundObjectChunk build(DhGroundObjectSnapshot snapshot, Map<BlockState, DhGroundObjectMaterial> materials,
+            long revision, Workspace area) {
         int height = snapshot.maxY - snapshot.minY;
-        int[] cells = new int[DhGroundObjectChunk.COLUMNS * height];
-        short[] materialIds = new short[cells.length];
-        int[] sideLight = new int[cells.length];
-        boolean[] opaque = new boolean[cells.length];
+        int[] cells = area.cells, sideLight = area.sides;
+        short[] materialIds = area.materials;
+        boolean[] opaque = area.opaque;
         TreeMap<String, java.util.SortedSet<Integer>> paletteOrder = new TreeMap<>();
         paletteOrder.put("", new java.util.TreeSet<>(List.of(DhGroundObjectMaterial.NONE))); // invisible buried interiors
         for (var entry : materials.entrySet()) if (entry.getValue().kind() != 0) {
@@ -120,31 +175,39 @@ public final class DhGroundObjectCapture {
             for (int tint : entry.getValue()) { palette[next] = entry.getKey(); tints[next] = (byte) tint; byTint[tint] = next++; }
             indices.put(entry.getKey(), byTint);
         }
-        Map<BlockState, int[]> stateIndices = new IdentityHashMap<>();
-        for (var entry : materials.entrySet()) if (entry.getValue().kind() != 0)
-            stateIndices.put(entry.getKey(), indices.get(stateName(entry.getKey(), entry.getValue())));
+        // The no-argument properties belong to the immutable state. Contextual
+        // face light and tint remain per-cell and still use the detached snapshot.
+        Map<BlockState, Entry> entries = new IdentityHashMap<>();
+        for (var item : materials.entrySet()) {
+            BlockState state = item.getKey();
+            DhGroundObjectMaterial m = item.getValue();
+            boolean solid = m.kind() == DhGroundObjectChunk.SOLID || m.kind() == DhGroundObjectChunk.LOG;
+            int[] byTint = m.kind() == 0 ? null : indices.get(stateName(state, m));
+            entries.put(state, new Entry(m, byTint, solid && state.canOcclude(), m.kind() == 0 ? 0 : state.getLightEmission()));
+        }
         for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
             checkInterrupted();
             int base = (x * 16 + z) * height;
             for (int y = snapshot.minY; y < snapshot.maxY; y++) {
                 BlockState state = snapshot.state(x, y, z);
                 if (state.isAir()) continue;
-                DhGroundObjectMaterial m = materials.get(state);
-                if (m == null) throw new IllegalStateException("Missing captured object material");
+                Entry entry = entries.get(state);
+                if (entry == null) throw new IllegalStateException("Missing captured object material");
+                DhGroundObjectMaterial m = entry.material();
                 if (m.kind() != 0) {
                     int at = base + y - snapshot.minY;
                     cells[at] = (m.kind() << 24) | (snapshot.tint(m.tint(), x, z, m.rgb()) & 0xffffff);
-                    materialIds[at] = (short) stateIndices.get(state)[snapshot.tintKind(m.tint(), x, z)];
-                    int ownBlock = Math.max(snapshot.light(x, y, z) & 15, state.getLightEmission());
+                    materialIds[at] = (short) entry.tints()[snapshot.tintKind(m.tint(), x, z)];
+                    int ownBlock = Math.max(snapshot.light(x, y, z) & 15, entry.emission());
                     sideLight[at] = packedFace(snapshot.light(x - 1, y, z), ownBlock)
                             | (packedFace(snapshot.light(x + 1, y, z), ownBlock) << 8)
                             | (packedFace(snapshot.light(x, y, z - 1), ownBlock) << 16)
                             | (packedFace(snapshot.light(x, y, z + 1), ownBlock) << 24);
-                    opaque[at] = state.canOcclude() && (m.kind() == DhGroundObjectChunk.SOLID || m.kind() == DhGroundObjectChunk.LOG);
+                    opaque[at] = entry.opaque();
                 }
             }
         }
-        DhGroundObjectChunk exact = compress(snapshot, cells, materialIds, sideLight, palette, tints, revision);
+        DhGroundObjectChunk exact = compress(snapshot, area, palette, tints, revision);
         if (exact != null) return exact;
         // Deep ores and mixed strata can exhaust a surface cache despite having no visible faces. Only normalize a cell
         // whose SIX neighbours are occupied solids; preserve every air gap, boundary face, fluid and exposed material.
@@ -163,7 +226,7 @@ public final class DhGroundObjectCapture {
                 }
             }
         }
-        DhGroundObjectChunk reduced = compress(snapshot, cells, materialIds, sideLight, palette, tints, revision);
+        DhGroundObjectChunk reduced = compress(snapshot, area, palette, tints, revision);
         if (reduced == null) throw new IllegalArgumentException("Observed object spans exceed bounded snapshot "
                 + spanDemand(cells, materialIds, sideLight, height));
         return reduced;
@@ -188,11 +251,13 @@ public final class DhGroundObjectCapture {
     }
 
     /** Null means whole-chunk overflow, never a truncated success. */
-    private static DhGroundObjectChunk compress(DhGroundObjectSnapshot snapshot, int[] cells, short[] materialIds,
-            int[] sideLights, String[] palette, byte[] tints, long revision) {
-        int[] offsets = new int[DhGroundObjectChunk.COLUMNS + 1], colors = new int[DhGroundObjectChunk.MAX_SPANS];
-        short[] bottom = new short[colors.length], top = new short[colors.length]; byte[] kind = new byte[colors.length];
-        short[] ids = new short[colors.length]; byte[] lights = new byte[colors.length * DhGroundObjectChunk.FACE_COUNT];
+    private static DhGroundObjectChunk compress(DhGroundObjectSnapshot snapshot, Workspace area,
+            String[] palette, byte[] tints, long revision) {
+        int[] cells = area.cells, sideLights = area.sides, colors = area.colors;
+        short[] materialIds = area.materials, bottom = area.bottom, top = area.top, ids = area.ids;
+        byte[] kind = area.kind, lights = area.lights;
+        // offsets belongs to the result. Every other scratch span is copied to n.
+        int[] offsets = new int[DhGroundObjectChunk.COLUMNS + 1];
         int n = 0, height = snapshot.maxY - snapshot.minY;
         for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
             checkInterrupted();

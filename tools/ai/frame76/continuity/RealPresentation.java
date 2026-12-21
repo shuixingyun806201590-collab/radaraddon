@@ -1,0 +1,70 @@
+package haihou.frame.continuity;
+
+import io.homo.superresolution.api.registry.framegeneration.*;
+import io.homo.superresolution.common.framegeneration.FrameGeneration;
+import io.homo.superresolution.common.framegeneration.FrameGenerationMode;
+import io.homo.superresolution.common.presentation.capture.FrameResources;
+import io.homo.superresolution.core.graphics.vulkan.VulkanTexture;
+import java.util.List;
+
+/** Pinned to the SR 0.9.3 alpha 2 worker. Decisions travel WITH the frame, not via a current-mode flag. */
+public final class RealPresentation {
+    private RealPresentation() {}
+
+    // Resolve the legacy X3/X4 option before SR computes its queue and timing
+    // budgets. Never change the player's file or affect other providers.
+    public static FrameGenerationMode supportedMode(FrameGenerationMode mode, FrameGenerationProvider provider) {
+        if (provider != null && mode != null && mode.generatedFrameCount() > 1 &&
+                "org.ireallywanttosleep.wisteria.backend.NgxFrameGenerationBackend".equals(provider.getClass().getName()) &&
+                NativeInputs.available()) return FrameGenerationMode.X2;
+        return mode;
+    }
+
+    private record Budgeted(String providerId, int logicalFrameIndex,
+            io.homo.superresolution.common.framegeneration.constants.FrameGenerationConstants constants,
+            boolean historyResetRequested, boolean present) implements ProviderInputSnapshot {
+        @Override public FrameGenerationMode mode() { return FrameGenerationMode.X2; }
+    }
+
+    public static ProviderInputSnapshot snapshot(String provider, FrameResources resources) {
+        if (resources == null || !"wisteria:ngx".equals(provider) || !NativeInputs.available())
+            return FrameGeneration.captureProviderInputSnapshotForFrame(provider, resources);
+        int id = resources.logicalFrameIndex();
+        int decision = NativeInputs.decision(id);
+        // SR owns the final colour and its synchronization even on its normal real-only path.
+        if (decision == RealFramePolicy.REAL) return null;
+        var input = FrameGeneration.captureProviderInputSnapshotForFrame(provider, resources);
+        if (input == null || input.logicalFrameIndex() != id || !input.mode().isEnabled()) return null;
+        return new Budgeted(provider, id, input.constants(), NativeInputs.reset(id) || input.historyResetRequested(),
+                decision == RealFramePolicy.PRESENT);
+    }
+
+    public static FrameGenerationDispatchResult dispatch(FrameGenerationDispatchInput input) {
+        var result = FrameGeneration.dispatchAsync(input);
+        if (!(input.providerInputSnapshot() instanceof Budgeted budget) || result == null ||
+                !result.succeeded() || result.actualGeneratedCount() != 1) return result;
+        if (budget.present() && !budget.historyResetRequested() &&
+                result.historyDisposition() != FrameGenerationDispatchResult.HistoryDisposition.RESET) return result;
+        // Before validation, semaphore allocation and batch construction, expose only the
+        // real image. SR submits max(1,count) command buffers, exactly one on both X2
+        // paths, so NGX history advances and both original textures stay leased until
+        // completion. Never drop an already signalled semaphore or an acquired image.
+        return FrameGenerationDispatchResult.success(0, new RealOnly(result.output()), result.historyDisposition());
+    }
+
+    // An intentionally unpresented midpoint is a successful NGX evaluation.
+    // Count it for SR's history-state detector only, never for output or timing IDs.
+    public static int historyCount(int displayed, FrameGenerationDispatchResult result) {
+        return result.output() instanceof RealOnly ? 1 : displayed;
+    }
+
+    private record RealOnly(FrameGenerationProviderOutput source) implements FrameGenerationProviderOutput {
+        @Override public List<VulkanTexture> generatedOutputs() { return List.of(); }
+        @Override public VulkanTexture realOutput() { return source.realOutput(); }
+        @Override public FrameGenerationDispatchCompletion completion() { return source.completion(); }
+        @Override public OutputKey outputKey() { return source.outputKey(); }
+        @Override public boolean isReleased() { return source.isReleased(); }
+        @Override public void release() { source.release(); }
+        @Override public void abort() { source.abort(); }
+    }
+}

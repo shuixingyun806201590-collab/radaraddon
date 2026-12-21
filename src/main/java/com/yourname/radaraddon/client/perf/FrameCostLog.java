@@ -189,7 +189,7 @@ public final class FrameCostLog {
         int p95=0,sum=0;
         while(p95<1000 && (sum+=bins[p95])*100L<95L*frames)p95++;
         long tick=longestTick.getAndSet(0);
-        RadarAddonMod.LOGGER.info("[FrameCost] frames={} fps={} p95Ms={} worstMs={} over50={} integratedTickMaxMs={} blockUsPerFrame={} cachedCells={} originalCells={} namedKiB={} namedUs={} streamKiB={} streamUs={} streamDraws={} busy={} largeStreams={} lightUsPerFrame={} lightPeakUs={} lightQueueMax={} lightYields={} pacedFrames={} guiFrames={} namedMaxKiB={} streamMaxKiB={} over4MiB={} uploadPeakUs={} worstFrameUploadUs={} low1={} minSecond={} below70={} worstUs={} atlasUsPerFrame={} atlasPeakUs={} worstFrameAtlasUs={} skippedInterpolations={} pageUs={}/{}/{}/{} parkedMask={} avoided={} avoidedFallback={} pageMiB={} dynamicMask={} staticMask={} streamMask={} heapTight={} plainKiB={} plainUs={} eligibleKiB={} deferredHeapKiB={} excludedShaderOrGLKiB={} smallDraws={} mediumDraws={} hingeDraws={} hingeInstances={} hingeFaces={} staticPartBatches={} c2mePressureWindows={} pageProbes={} pageRecoveries={} isolatedSmall={} arrivalBursts={}",
+        RadarAddonMod.LOGGER.info("[FrameCost] frames={} fps={} p95Ms={} worstMs={} over50={} integratedTickMaxMs={} blockUsPerFrame={} cachedCells={} originalCells={} namedKiB={} namedUs={} streamKiB={} streamUs={} streamDraws={} busy={} largeStreams={} lightUsPerFrame={} lightPeakUs={} lightQueueMax={} lightYields={} pacedFrames={} guiFrames={} namedMaxKiB={} streamMaxKiB={} over4MiB={} uploadPeakUs={} worstFrameUploadUs={} low1={} minSecond={} below70={} worstUs={} atlasUsPerFrame={} atlasPeakUs={} worstFrameAtlasUs={} skippedInterpolations={} pageUs={}/{}/{}/{} parkedMask={} avoided={} avoidedFallback={} pageMiB={} dynamicMask={} staticMask={} streamMask={} heapTight={} plainKiB={} plainUs={} eligibleKiB={} deferredHeapKiB={} excludedShaderOrGLKiB={} smallDraws={} mediumDraws={} hingeDraws={} hingeInstances={} hingeFaces={} staticPartBatches={} c2mePressureWindows={} pageProbes={} pageRecoveries={} isolatedSmall={} arrivalBursts={} mappedRecoveryDraws={}",
                 frames,Math.round(frames*1e10/elapsed)/10.0,p95,worst/1_000_000,slow,tick/1_000_000,
                 blockNs/frames/1000,hit,miss,uploadBytes/1024,uploadNs/1000,streamBytes/1024,streamNs/1000,streamDraws,streamBusy,largeStreams,
                 lightNs/frames/1000,lightPeak/1000,lightQueue,lightYields,pacedFrames,guiFrames,
@@ -199,7 +199,7 @@ public final class FrameCostLog {
                 pageUs(0),pageUs(1),pageUs(2),pageUs(3),parkedMask,avoided,avoidedFallback,
                 LargeQuadDraw.PAGE>>20,DynamicVertexUpload.dynamicMask(),
                 DynamicVertexUpload.staticMask(),LargeQuadDraw.selectedMask(),ClientCapacity.tight(),
-                plainBytes/1024,plainNs/1000,eligibleBytes/1024,deferredBytes/1024,excludedBytes/1024,smallDraws,mediumDraws,jointCalls,jointCount,jointFaces,partBatches,GenerationPressure.drainContention(),pageProbes,pageRecoveries,isolatedSmall,GenerationPressure.drainBursts());
+                plainBytes/1024,plainNs/1000,eligibleBytes/1024,deferredBytes/1024,excludedBytes/1024,smallDraws,mediumDraws,jointCalls,jointCount,jointFaces,partBatches,GenerationPressure.drainContention(),pageProbes,pageRecoveries,isolatedSmall,GenerationPressure.drainBursts(),UploadBackoff.drainMapped());
     }
 
     private static void reset(){

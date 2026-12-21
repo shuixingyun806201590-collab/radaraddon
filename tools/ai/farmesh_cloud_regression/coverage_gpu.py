@@ -36,12 +36,14 @@ def execute(root):
     program = gl.program(VERTEX, source, "actual FarMesh coverage fragment")
     results = []
     local_atlas = atlas(gl, [{"minimum": (0, 0), "shift": 0, "cells": [[1, 0], [1, 1]]}])
+    shadow = gl.texture_int(np.zeros((1, 1, 4), np.int32))
 
     def check(name, xz, hidden, *, water=False, camera=(0, 0), fraction=(0., 0.),
               texture=local_atlas, level_count=1, extra=None):
         pixel = render_probe(gl, program, xz, water=water,
             textures={"UnusedCoverageUnit4": np.zeros((1, 1), np.float32),
-                      "UnusedCoverageUnit5": np.zeros((1, 1), np.float32), "FarDhCoverage": texture},
+                      "UnusedCoverageUnit5": np.zeros((1, 1), np.float32), "FarDhCoverage": texture,
+                      "FarObjectShadow": shadow},
             uniforms={"FarDhCoverageLevels": level_count, "FarDhOwnershipRadius": 1000000.,
                       "FarDhCoverageCameraCell": tuple(map(int, camera)),
                       "FarDhCoverageCameraFraction": tuple(map(float, fraction)), **(extra or {})})
@@ -92,6 +94,24 @@ def execute(root):
     check("zero_levels_preserves_water", (1., 1.), False, level_count=0, water=True)
     check("missing_active_dh_coverage_fails_closed_for_ground", (10000., 10000.), True, level_count=-1)
     check("missing_active_dh_coverage_fails_closed_for_water", (-10000., -10000.), True, level_count=-1, water=True)
+    # The archived baseline contract covers only the original 27 ownership
+    # probes. The later pass and distance checks exercise different rules.
+    original_checks = len(results)
+    # Mixed parts enter both composite passes. Exercise their early rejects
+    # on an otherwise visible column, including the one-chunk overlap.
+    for water in (False, True):
+        for observed in (False, True):
+            name = f"early_water{water}_observed{observed}"
+            square = {"FarObject": float(observed), "FarVanillaSquare": (64., 32., -8., 1.)}
+            check(name + "_other_pass", (82., -8.), True, water=water,
+                  extra={**square, "FarPass": 1. if water else 2.})
+            check(name + "_loaded", (79.99, -8.), True, water=water, extra=square)
+            check(name + "_overlap", (80., -8.), False, water=water, extra=square)
+            check(name + "_legacy", (79.99, -8.), False, water=water, extra={**square, "FarPass": 0.})
+            backfill = {**square, "FarVanillaSquare": (64., 32., -8., 0.)}
+            check(name + "_backfill", (79.99, -8.), False, water=water, extra=backfill)
+            check(name + "_backfill_owned", (1., 1.), True, water=water, extra=backfill)
+
     # Same stored coverage, only the live DH option changes. Both land and water
     # must return outside the cap; vanilla proof must survive that same change.
     broad = atlas(gl, [{"minimum": (-128, -128), "shift": 8, "cells": [[1]]}])
@@ -109,7 +129,7 @@ def execute(root):
         check(f"unknown_radius_does_not_hide_water{water}", (1., 0.), False,
               water=water, texture=broad, extra={"FarDhOwnershipRadius": 0.})
     return {"kind": "isolated_production_fragment_DH_ownership_GPU_regression",
-            "renderer": gl.renderer, "version": gl.version, "tests": results,
+            "renderer": gl.renderer, "version": gl.version, "tests": results, "original_checks": original_checks,
             "source_sha256": hashlib.sha256(fragment_file.read_bytes()).hexdigest(),
             "passed": sum(x["passed"] for x in results), "failed": sum(not x["passed"] for x in results)}
 
@@ -129,9 +149,10 @@ def main():
     if args.expect_baseline_failure:
         # The original shader has no DH world ownership: every would-be hidden
         # fragment remains visible, while the deliberately visible cases pass.
+        original = report["tests"][:report["original_checks"]]
         expected = all(x["actual_alpha"] == 1.0 and
-                       x["passed"] == (x["expected_alpha"] == 1.0) for x in report["tests"])
-        return 0 if report["failed"] == 15 and expected else 1
+                       x["passed"] == (x["expected_alpha"] == 1.0) for x in original)
+        return 0 if len(original) == 27 and sum(not x["passed"] for x in original) == 15 and expected else 1
     return 1 if report["failed"] else 0
 
 

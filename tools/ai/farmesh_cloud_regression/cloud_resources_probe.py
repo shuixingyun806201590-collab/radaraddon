@@ -122,7 +122,7 @@ public final class CloudResourcesProbe {
     private static CloudProgram march,resolve,composite;
     private static Object world;
     private static int noise,shape,vao,depthTarget,sceneDepth,width,height,halfWidth,halfHeight;
-    private static int traceTarget,traceColor,traceMeta;
+    private static int traceTarget,traceColor,traceMeta,quality=1;
     private static boolean validHistory,cloudReady,effectsDepthReady,failed,frameActive;
     private static int assertions,failures;
     private static String group;
@@ -240,6 +240,8 @@ public final class CloudResourcesProbe {
 }
 final class CloudProgram{static int closed;void close(){closed++;}}
 final class CloudPrefixVolume{static void release(){}}
+final class CloudTerrain{static void reset(){}}
+final class StormCloudFootprint{static void clear(){}}
 final class CloudGroundShadow{static void invalidate(){}static void release(){}}
 final class RegionalPrecipitationRenderer{static void release(){}}
 final class StormWeatherVisual{static void release(){}}

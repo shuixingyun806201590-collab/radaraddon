@@ -30,11 +30,11 @@ public final class ContinentNativeColumns {
 	private final NoiseSettings range;
 	private final Aquifer.FluidPicker fluids;
 	private final int cells, span, missing;
-	private final boolean batchCell;
+	private final boolean batchCell, evenGrid;
 	private final boolean lastCellOnly;
 	private final AtomicLong builds = new AtomicLong();
-	// The static value class and constructor reference deliberately do not retain this object or its ThreadLocal key.
-	private final ThreadLocal<Buffers> buffers = ThreadLocal.withInitial(Buffers::new);
+	// The static value class and suppliers deliberately do not retain this object or its ThreadLocal key.
+	private final ThreadLocal<Buffers> buffers;
 
 	public ContinentNativeColumns(NoiseGeneratorSettings settings, RandomState state, LevelHeightAccessor height) {
 		this(settings, state, height, true);
@@ -42,7 +42,7 @@ public final class ContinentNativeColumns {
 
 	/** Dense grids benefit from computing the whole interpolation cell; sparse searches only need the requested column. */
 	public ContinentNativeColumns(NoiseGeneratorSettings settings, RandomState state, LevelHeightAccessor height, boolean batchCell) {
-		this(settings, state, height, batchCell, false);
+		this(settings, state, height, batchCell, false, false);
 	}
 
 	/**
@@ -52,11 +52,16 @@ public final class ContinentNativeColumns {
 	 * cell is retained: sparse callers already memoize the resulting height pair.
 	 */
 	public static ContinentNativeColumns singleCell(NoiseGeneratorSettings settings, RandomState state, LevelHeightAccessor height) {
-		return new ContinentNativeColumns(settings, state, height, false, true);
+		return new ContinentNativeColumns(settings, state, height, false, true, false);
+	}
+
+	/** Batch the 9x9 grid of even coordinates and the far chunk edges. Other queries remain exact. */
+	public static ContinentNativeColumns evenAndEdgeGrid(NoiseGeneratorSettings settings, RandomState state, LevelHeightAccessor height) {
+		return new ContinentNativeColumns(settings, state, height, true, false, true);
 	}
 
 	private ContinentNativeColumns(NoiseGeneratorSettings settings, RandomState state, LevelHeightAccessor height,
-			boolean batchCell, boolean singleCell) {
+			boolean batchCell, boolean singleCell, boolean grid) {
 		this.batchCell = batchCell;
 		this.lastCellOnly = singleCell;
 		this.settings = Objects.requireNonNull(settings, "noise settings");
@@ -66,6 +71,11 @@ public final class ContinentNativeColumns {
 		// The supported overworld recipe uses width 4. For other widths, never combine cells across an aquifer chunk.
 		cells = !singleCell && 16 % width == 0 ? 16 / width : 1;
 		span = cells * width;
+		evenGrid = grid && width == 4 && span == 16;
+		// Completed grid jobs already have a separate chunk-result cache. Keep only a small
+		// working set of heavy native graphs on each worker. Neither supplier captures this.
+		buffers = evenGrid ? ThreadLocal.withInitial(() -> new Buffers(4))
+				: ThreadLocal.withInitial(() -> new Buffers(BUFFER_CAPACITY));
 		missing = height.getMinBuildHeight() - 1;
 		int sea = settings.seaLevel();
 		Aquifer.FluidStatus lava = new Aquifer.FluidStatus(-54, Blocks.LAVA.defaultBlockState());
@@ -87,8 +97,8 @@ public final class ContinentNativeColumns {
 	private int sample(int x, int z, boolean surface) {
 		if (Math.floorDiv(range.height(), range.getCellHeight()) <= 0) return missing;
 		int bx = Math.floorDiv(x, span), bz = Math.floorDiv(z, span);
-		long key = ((long) bx << 32) | (bz & 0xffffffffL);
 		Buffers local = buffers.get();
+		Long key = local.keyFor(((long) bx << 32) | (bz & 0xffffffffL));
 		try {
 			Buffer buffer = local.get(key);
 			if (buffer == null) {
@@ -97,7 +107,7 @@ public final class ContinentNativeColumns {
 				buffer = new Buffer(cells, bx * span, bz * span, range, settings, state, fluids, missing);
 				local.put(key, buffer);
 			}
-			return buffer.top(x, z, surface, batchCell);
+			return buffer.top(x, z, surface, batchCell, evenGrid);
 		} catch (RuntimeException | Error failure) {
 			// A density/feature failure may leave a half-written slice or fillingCell=true. Never reuse that state.
 			local.remove(key);
@@ -109,8 +119,17 @@ public final class ContinentNativeColumns {
 	int bufferCount() { return buffers.get().size(); }
 
 	private static final class Buffers extends LinkedHashMap<Long, Buffer> {
-		Buffers() { super(16, .75f, true); }
-		@Override protected boolean removeEldestEntry(Map.Entry<Long, Buffer> entry) { return size() > BUFFER_CAPACITY; }
+		private final int capacity;
+		private Long lastKey;
+		Buffers(int capacity) {
+			super(16, .75f, true);
+			this.capacity = capacity;
+		}
+		Long keyFor(long key) {
+			if (lastKey == null || lastKey.longValue() != key) lastKey = key;
+			return lastKey;
+		}
+		@Override protected boolean removeEldestEntry(Map.Entry<Long, Buffer> entry) { return size() > capacity; }
 	}
 
 	private static final class Buffer {
@@ -140,12 +159,12 @@ public final class ContinentNativeColumns {
 			noise.initializeForFirstCellX();
 		}
 
-		int top(int x, int z, boolean surface, boolean batchCell) {
+		int top(int x, int z, boolean surface, boolean batchCell, boolean grid) {
 			int lx = x - x0, lz = z - z0, index = lx * span + lz;
 			if (tops[index] != Integer.MIN_VALUE && surfaces[index] != Integer.MIN_VALUE)
 				return surface ? surfaces[index] : tops[index];
 			int cx = Math.floorDiv(lx, width), cz = Math.floorDiv(lz, width);
-			if (batchCell) fill(cx, cz);
+			if (batchCell && (!grid || (onGrid(lx) && onGrid(lz)))) fill(cx, cz, grid);
 			else fillColumn(lx, lz);
 			return surface ? surfaces[index] : tops[index];
 		}
@@ -171,20 +190,33 @@ public final class ContinentNativeColumns {
 			if (surfaces[index] == Integer.MIN_VALUE) surfaces[index] = missing;
 		}
 
-		private void fill(int cx, int cz) {
+		private static boolean onGrid(int local) {
+			return (local & 1) == 0 || local == 15;
+		}
+
+		// The fourth cell also needs offset 3 (block 15), in addition to offsets 0 and 2.
+		private static int offset(int i, boolean grid) {
+			return grid ? Math.min(i * 2, 3) : i;
+		}
+
+		private void fill(int cx, int cz, boolean grid) {
 			selectX(cx);
-			int left = 2 * width * width;
-			// selectCellYZ already computes all density values in the cell. Find the exact native top of every
-			// column in this horizontal cell during one descent, retaining aquifers and the original solid predicate.
+			int nx = grid ? (cx == 3 ? 3 : 2) : width;
+			int nz = grid ? (cz == 3 ? 3 : 2) : width;
+			int left = 2 * nx * nz;
+			// selectCellYZ still computes the same cell density. Only visit the columns in this
+			// batch during the descent, retaining aquifers and both original predicates.
 			for (int cy = countY - 1; cy >= 0; cy--) {
 				noise.selectCellYZ(cy, cz);
 				for (int iy = height - 1; iy >= 0; iy--) {
 					int y = (minCellY + cy) * height + iy;
 					noise.updateForY(y, iy / (double) height);
-					for (int ix = 0; ix < width; ix++) {
+					for (int sx = 0; sx < nx; sx++) {
+						int ix = offset(sx, grid);
 						int lx = cx * width + ix;
 						noise.updateForX(x0 + lx, ix / (double) width);
-						for (int iz = 0; iz < width; iz++) {
+						for (int sz = 0; sz < nz; sz++) {
+							int iz = offset(sz, grid);
 							int lz = cz * width + iz, index = lx * span + lz;
 							if (tops[index] != Integer.MIN_VALUE && surfaces[index] != Integer.MIN_VALUE) continue;
 							noise.updateForZ(z0 + lz, iz / (double) width);
@@ -203,8 +235,9 @@ public final class ContinentNativeColumns {
 					}
 				}
 			}
-			for (int ix = 0; ix < width; ix++) for (int iz = 0; iz < width; iz++) {
-				int index = (cx * width + ix) * span + cz * width + iz;
+			// Leave skipped columns uncached so off-grid queries use the exact single-column path.
+			for (int sx = 0; sx < nx; sx++) for (int sz = 0; sz < nz; sz++) {
+				int index = (cx * width + offset(sx, grid)) * span + cz * width + offset(sz, grid);
 				if (tops[index] == Integer.MIN_VALUE) tops[index] = missing;
 				if (surfaces[index] == Integer.MIN_VALUE) surfaces[index] = missing;
 			}

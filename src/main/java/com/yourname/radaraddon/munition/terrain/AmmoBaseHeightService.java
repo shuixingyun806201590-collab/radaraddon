@@ -251,7 +251,7 @@ public final class AmmoBaseHeightService {
         synchronized (AmmoBaseHeightService.class) {
             while (STARTED.get() < WORKERS) {
                 int index = STARTED.get();
-                Thread thread = new Thread(new AmmoHeightWorker(QUEUE, RESULTS), "radaraddon-base-height-" + index);
+                Thread thread = new Thread(new AmmoHeightWorker(QUEUE, RESULTS, index != 0), "radaraddon-base-height-" + index);
                 thread.setDaemon(true);
                 thread.start();
                 STARTED.incrementAndGet();
@@ -306,12 +306,12 @@ public final class AmmoBaseHeightService {
         if (cached != null && cached.generation() == dim.generation.get()
                 && cached.configVersion() == dim.configVersion) return 0;
         if (dim.pending.contains(chunk)) {
-            if (urgent) {
+            if (urgent || !speculative) {
                 // At most 128 entries, server thread is the sole producer. A running job is not duplicated.
                 for (AmmoHeightJob queued : QUEUE) {
                     if (queued.dimensionId() == dim.id && queued.chunkKey() == chunk
                             && queued.generation() == dim.generation.get()) {
-                        if (QUEUE.remove(queued)) QUEUE.addFirst(queued);
+                        if ((urgent || queued.speculative()) && QUEUE.remove(queued)) QUEUE.addFirst(queued.promoted());
                         break;
                     }
                 }
@@ -325,7 +325,7 @@ public final class AmmoBaseHeightService {
         dim.pending.add(chunk);
         pendingCount++;
         AmmoHeightJob job = new AmmoHeightJob(dim.id, chunk, chunkX, chunkZ, dim.generation.get(),
-                dim.configVersion, dim.column);
+                dim.configVersion, dim.column, speculative);
         if (!(urgent ? QUEUE.offerFirst(job) : QUEUE.offerLast(job))) {
             dim.pending.remove(chunk);
             pendingCount--;

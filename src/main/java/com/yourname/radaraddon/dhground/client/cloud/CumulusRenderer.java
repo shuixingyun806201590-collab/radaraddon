@@ -34,6 +34,10 @@ public final class CumulusRenderer {
     private static final Matrix4f PREVIOUS_INVERSE = new Matrix4f();
     private static final int[] PHASES = {0, 3, 1, 2};
     private static int quality = 1;
+    private static final CloudFrameBudget FRAME_BUDGET = new CloudFrameBudget();
+    private static final boolean ADAPT = !Boolean.getBoolean("radar.clouds.fixedGrid")
+            && net.minecraftforge.fml.ModList.get().isLoaded("haihou_frame_continuity");
+    private static final boolean waterGrid = !Boolean.getBoolean("radar.clouds.disableWaterGrid");
     private static final int[] TARGETS = new int[2], COLORS = new int[2], META = new int[2];
     private static CloudProgram march, resolve, composite;
     private static ClientLevel world;
@@ -85,7 +89,7 @@ public final class CumulusRenderer {
             StormWeatherVisual.suspend();
             return;
         }
-        if (world != level) { world = level; validHistory = false; CloudGroundShadow.invalidate(); CloudTerrain.reset(); }
+        if (world != level) { FRAME_BUDGET.reset(); world = level; validHistory = false; CloudGroundShadow.invalidate(); CloudTerrain.reset(); }
         if (march != null) { FarFxDepth.request(); RegionalPrecipitationRenderer.prepare(event); StormWeatherVisual.prepare(event); return; }
         STATE.save();
         try {
@@ -118,8 +122,15 @@ public final class CumulusRenderer {
             // translucent chunk geometry are still to come, including Fabulous composition.
             STATE.save();
             try {
-                if (width != main.width || height != main.height || quality != DhGroundConfig.cloudQuality())
+                int requested = DhGroundConfig.cloudQuality();
+                int grid = ADAPT ? FRAME_BUDGET.sample(System.nanoTime(), main.width, main.height, requested,
+                        mc.screen == null && mc.isWindowActive() && mc.getWindow().getFramerateLimit() >= 70) : requested;
+                if (width != main.width || height != main.height || quality != grid) {
+                    if (width == main.width && height == main.height && grid != quality)
+                        LogUtils.getLogger().info("[Cumulus] Volume grid {} -> {} (setting {})", quality, grid, requested);
+                    quality = grid;
                     resize(main.width, main.height);
+                }
                 captureDepth(main.frameBufferId);
                 INVERSE_PROJECTION.set(event.getProjectionMatrix()).invert();
                 INVERSE_VIEW.set(event.getPoseStack().last().pose()).invert();
@@ -203,6 +214,10 @@ public final class CumulusRenderer {
         volumeInputs(march, camera, gameTime, partialTick, seaLevel, sunAngle, light);
         CloudGroundShadow.bind(march, camera, gameTime, partialTick);
         march.pair("SampleOffset", phase & 1, phase >> 1);
+        march.integer("WaterRepair", 0);
+        // Avoid sampling an attachment of the active history FBO, even on a driver
+        // which conservatively tracks inactive branches of the fragment program.
+        march.integer("BaseCloud", 0); march.integer("BaseMeta", 0); march.integer("WaterMask", 0);
         march.integer("FullResolution", fullRefresh ? 1 : 0);
         march.scalar("Frame", fullRefresh ? 0 : traceFrame);
         DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_MARCH);
@@ -278,12 +293,33 @@ public final class CumulusRenderer {
         STATE.save();
         try {
             setupDraw();
-            composite.use();
-            depthInputs(composite, farDepthTexture, FarFxDepth.cloudGroundNear(), FarFxDepth.cloudGroundFar());
-            // Uniforms belong to this frame's private program; texture bindings belong to the caller.
-            bindTexture(4, GL_TEXTURE_3D, noise);
-            bindTexture(5, GL_TEXTURE_3D, shape);
-            compositeCloud(Minecraft.getInstance().getMainRenderTarget().frameBufferId, 1 - write, coverageTexture);
+            // Resolve already consumed the previous history. Its target is now scratch
+            // until the NEXT resolve overwrites it. Keep this frame's temporal input
+            // immutable. No additional render target or copy of a full-size depth map.
+            DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_WATER_REPAIR);
+            try {
+                bindTexture(4, GL_TEXTURE_3D, noise);
+                bindTexture(5, GL_TEXTURE_3D, shape);
+                if (waterGrid) {
+                    glBindFramebuffer(GL_FRAMEBUFFER, TARGETS[write]);
+                    glViewport(0, 0, halfWidth, halfHeight);
+                    march.use();
+                    depthInputs(march, farDepthTexture, FarFxDepth.cloudGroundNear(), FarFxDepth.cloudGroundFar());
+                    bindTexture(2, GL_TEXTURE_2D, COLORS[1 - write]);
+                    bindTexture(3, GL_TEXTURE_2D, META[1 - write]);
+                    bindTexture(7, GL_TEXTURE_2D, coverageTexture);
+                    CloudGroundShadow.bindTexture(march);
+                    march.integer("BaseCloud", 2); march.integer("BaseMeta", 3); march.integer("WaterMask", 7);
+                    march.integer("FullResolution", 1); march.integer("WaterRepair", 1);
+                    march.scalar("Frame", 0);
+                    glDrawArrays(GL_TRIANGLES, 0, 3);
+                }
+                composite.use();
+                depthInputs(composite, farDepthTexture, FarFxDepth.cloudGroundNear(), FarFxDepth.cloudGroundFar());
+                compositeCloud(Minecraft.getInstance().getMainRenderTarget().frameBufferId, waterGrid ? write : 1 - write, coverageTexture);
+            } finally {
+                DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_WATER_REPAIR);
+            }
         } catch (RuntimeException error) { failFrame(error); }
         finally { STATE.restore(); }
     }
@@ -299,10 +335,9 @@ public final class CumulusRenderer {
         composite.integer("WaterCoverage", 7); composite.integer("RepairWaterOnly", coverageTexture == 0 ? 0 : 1);
         glEnable(GL_BLEND); glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
         glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
-        int timer = coverageTexture == 0 ? DhGroundComposite.CLOUD_COMPOSITE : DhGroundComposite.CLOUD_WATER_REPAIR;
-        DhGroundComposite.gpuBegin(timer);
+        if (coverageTexture == 0) DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_COMPOSITE);
         try { glDrawArrays(GL_TRIANGLES, 0, 3); }
-        finally { DhGroundComposite.gpuEnd(timer); }
+        finally { if (coverageTexture == 0) DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_COMPOSITE); }
     }
 
     private static void drawEffects(RenderLevelStageEvent event) throws java.io.IOException {
@@ -472,7 +507,6 @@ public final class CumulusRenderer {
         releaseTargets();
         try {
             width = w; height = h;
-            quality = DhGroundConfig.cloudQuality();
             int cap = quality == 0 ? 640 : quality == 2 ? 1280 : 960;
             double scale = Math.min(quality == 2 ? .667 : quality == 0 ? 1.0/3 : .5,
                     Math.min(cap / (double)w, cap * .625 / h));

@@ -19,6 +19,10 @@ void main() {
     // Feather the top corners occupied by the map and performance panel.
     vec2 uv=(vec2(p)+.5)/vec2(end+1);
     k*=max(smoothstep(.30,.36,uv.y),smoothstep(.17,.22,min(uv.x,1.-uv.x)));
+    // Avoid amplifying edges around the centre reticle and the hotbar.
+    vec2 px=abs(uv-.5)*vec2(end+1);
+    k*=smoothstep(24.,48.,max(px.x,px.y));
+    k*=1.-smoothstep(.84,.91,uv.y)*(1.-smoothstep(.18,.24,abs(uv.x-.5)));
     vec3 change=clamp(diff*2.45,vec3(-.105),vec3(.105));
     vec3 result=clamp(c.rgb+k*change,min(low,c.rgb),max(high,c.rgb));
     imageStore(outputImage,p,vec4(result,c.a));

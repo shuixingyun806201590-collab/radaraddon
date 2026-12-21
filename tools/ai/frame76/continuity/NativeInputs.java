@@ -23,7 +23,31 @@ public final class NativeInputs {
  private static int writes;
  private static volatile boolean ready;
 
- private record Snapshot(int id,FrameGenerationConstants data) {}
+ private record Snapshot(int id,FrameGenerationConstants data,int decision,boolean reset) {}
+ private static final RealFramePolicy budget=new RealFramePolicy();
+ private static boolean producing;
+ private static int lastSample;
+ private static boolean sampled, needsColour=true;
+ // Only suppress the pre-HUD copy after the corresponding render callback
+ // made a decision. The final (real) colour is always captured by SR.
+ public static boolean needsHudless(boolean requested) {
+  return requested && (needsColour || !sampled || GameFrameIndex.current()!=lastSample);
+ }
+ static boolean reset(int id) {
+  Snapshot s=frames.get(id&15);
+  return s==null || s.id()!=id || s.reset();
+ }
+ static int decision(int id) {
+  Snapshot s=frames.get(id&15);
+  return s!=null && s.id()==id?s.decision():RealFramePolicy.REAL;
+ }
+ private static void stopCapture() {
+  moving=false;last=null;camera=null;
+  if(producing){
+   producing=false;
+   LOG.log(System.Logger.Level.INFO,"Real frames only at frame "+lastSample);
+  }
+ }
  private static final java.util.concurrent.atomic.AtomicReferenceArray<Snapshot> frames=new java.util.concurrent.atomic.AtomicReferenceArray<>(16);
  private static FGConstantsBuilder.CameraFrame camera;
  public static FrameGenerationConstants lookup(FrameGenerationConstants input,int id) {
@@ -43,8 +67,8 @@ public final class NativeInputs {
  private static int lastPeriod;
  private static long deadline;
  public static int interval(int intervalUs,int multiplier) {
-  boolean pace=multiplier>2 && intervalUs>0 && available() && "wisteria:ngx".equals(FrameGeneration.activeId());
-  capMicros=pace?intervalUs:0;
+  boolean pace=multiplier>=2 && intervalUs>0 && available() && "wisteria:ngx".equals(FrameGeneration.activeId());
+  capMicros=pace?RealFramePolicy.realInterval(intervalUs,multiplier):0;
   return pace?0:intervalUs;
  }
  public static void pace() {
@@ -150,7 +174,7 @@ public final class NativeInputs {
   ready=org.lwjgl.opengl.GL.getCapabilities().OpenGL43;
  }
  static void release(){
-  last=null;camera=null;source=0;moving=false;
+  stopCapture();budget.clear();sampled=false;source=0;capMicros=lastPeriod=0;
   for(int i=0;i<frames.length();i++)frames.set(i,null);
   if(depth!=null){depth.destroy();depth=null;}
   if(motion!=null){motion.destroy();motion=null;}
@@ -160,7 +184,20 @@ public final class NativeInputs {
  }
  static void capture(int src,int width,int height,Matrix4f proj,org.joml.Quaternionf view,Vec3 eye){
   if(!available()||!FrameCaptureManager.isInitialized()||!FrameGeneration.isFrameGenerationEnabled()||
-       width<2||height<2||src<=0||!proj.isFinite()||!view.isFinite()){moving=false;last=null;return;}
+       width<2||height<2||src<=0||!proj.isFinite()||!view.isFinite()||
+       net.minecraft.client.Minecraft.m_91087_().f_91080_!=null){
+   stopCapture();budget.clear();sampled=false;return;
+  }
+  int id=GameFrameIndex.current();
+  if(sampled && lastSample==id)return;
+  sampled=true;lastSample=id;needsColour=true;
+  boolean ngx="wisteria:ngx".equals(FrameGeneration.activeId());
+  int choice=ngx?budget.sample(id,System.nanoTime(),MinecraftUtils.getFramerateLimit()):RealFramePolicy.PRESENT;
+  if(choice==RealFramePolicy.REAL){needsColour=false;stopCapture();return;}
+  if(!producing){
+   LOG.log(System.Logger.Level.INFO,"Starting native history at frame "+id);
+   producing=true;
+  }
   if(program==0){
    program=compile(SOURCE);
    copyProgram=compile(SOURCE.replace("#version 430","#version 430\n#define COPY_Z"));
@@ -172,7 +209,6 @@ public final class NativeInputs {
    depth=allocate("HaihouDepth",TextureFormat.R32F);motion=allocate("HaihouMotion",TextureFormat.RG16F);
   }
   // A discontinuity must not reproject across a level change or a camera cut.
-  int id=GameFrameIndex.current();
   if(camera==null || camera.frameIndex()+1!=id)last=null;
   // Match MinecraftCameraState. The pose stack can be reset by AFTER_LEVEL.
   vp.set(proj).mul(rotation.rotation(view.conjugate(conjugate)));
@@ -181,8 +217,12 @@ public final class NativeInputs {
    // The centre ray at the far clip measures rotation in screen pixels.
    // A stationary view already has sharp native detail.
    double dx=(delta.m20()+delta.m30())*width,dy=(delta.m21()+delta.m31())*height;
-   moving=dx*dx+dy*dy>4.0 || eye.m_82554_(last)>.0004;
-  }else {moving=false;camera=null;delta.identity();FrameGeneration.invalidateHistory();}
+   double roll=delta.m01()*height*.5;
+   moving=dx*dx+dy*dy+roll*roll>4.0 || eye.m_82554_(last)>.0004;
+   if(delta.m22()+delta.m32()<=0 || Math.abs(dx)>.55*width || Math.abs(dy)>.55*height){
+    camera=null;moving=false;delta.identity();
+   }
+  }else {moving=false;camera=null;delta.identity();}
   previous.set(vp);last=eye;
   gpu.set(delta).get(matrix);
   if(!delta.isFinite()||!gpu.isFinite()){moving=false;last=null;return;}
@@ -196,14 +236,15 @@ public final class NativeInputs {
    if(++skips==1||skips==60)LOG.log(System.Logger.Level.WARNING,"Skipped invalid camera frame "+id,e);
    return;
   }
+  if(reset)choice=RealFramePolicy.HISTORY;
   camera=shot;
   source=src;
   writes=0;
   try{
    var frame=FrameCaptureManager.captureCopiedVulkanInputs(id,depth,motion);
-   if(frame==null){camera=null;return;}
+   if(frame==null){camera=null;moving=false;return;}
    if(writes!=3)throw new IllegalStateException("Missing native depth or motion attachment");
-   frames.set(id&15,new Snapshot(id,values));
+   frames.set(id&15,new Snapshot(id,values,choice,reset));
   }finally{source=0;}
  }
 }

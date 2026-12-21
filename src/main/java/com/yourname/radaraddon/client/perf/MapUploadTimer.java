@@ -50,6 +50,12 @@ public final class MapUploadTimer {
         catch (RuntimeException | LinkageError error) { timer.fail(error); return false; }
     }
 
+    private static boolean supportsTimestampQueries() {
+        var caps = GL.getCapabilities();
+        return (caps.OpenGL33 || caps.GL_ARB_timer_query)
+                && caps.glQueryCounter != 0 && caps.glGetQueryObjectui64v != 0;
+    }
+
     private boolean prepare() {
         batch = false;
         if (failed) return false;
@@ -58,7 +64,9 @@ public final class MapUploadTimer {
         for (boolean done : finished) complete &= done;
         if (complete) { close(); return false; }
         if (owner == null) {
-            if (queries == null && !GL.getCapabilities().OpenGL33) {
+            // Vanilla GLFW can request a 3.2 context even on recent hardware.
+            // ARB_timer_query exposes the same core timestamp entry points.
+            if (queries == null && !supportsTimestampQueries()) {
                 fail(new IllegalStateException("OpenGL 3.3 timestamps unavailable")); return false;
             }
             int free = -1;

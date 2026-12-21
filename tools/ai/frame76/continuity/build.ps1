@@ -23,7 +23,7 @@ $cp=("$ClassPath;$SuperResolution;$vk").Replace('\','/')
 if($cp.Contains('"') -or $cp.Contains([char]10) -or $cp.Contains([char]13)){throw 'Invalid classpath'}
 $argsPath=Join-Path $classes "classpath.args"
 [IO.File]::WriteAllText($argsPath,'-cp "'+$cp+'"')
-javac --release 17 -proc:none -encoding UTF-8 "@$argsPath" -d $classes "$PSScriptRoot/GeneratedDetail.java" "$PSScriptRoot/StableCamera.java" "$PSScriptRoot/NativeInputs.java" "$PSScriptRoot/NativeFrameMod.java"
+javac --release 17 -proc:none -encoding UTF-8 "@$argsPath" -d $classes "$PSScriptRoot/GeneratedDetail.java" "$PSScriptRoot/StableCamera.java" "$PSScriptRoot/NativeInputs.java" "$PSScriptRoot/NativeFrameMod.java" "$PSScriptRoot/RealFramePolicy.java" "$PSScriptRoot/RealPresentation.java"
 if ($LASTEXITCODE) {throw "Failed to compile continuity"}
 if ($Package) {
     jar --create --file "$OutDir/haihou-frame-continuity-1.0.jar" -C $classes haihou/frame/continuity -C "$PSScriptRoot/resources" .

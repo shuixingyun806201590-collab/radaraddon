@@ -162,7 +162,8 @@ public final class LargeQuadDraw extends VertexBuffer {
         }
         if (tuners[slot]==null) tuners[slot]=new UploadTuner();
         var lane = tuners[slot].lane(bytes);
-        if (!lane.choose()) {
+        boolean retryMapped = stream != null && UploadBackoff.preferMapped(bytes);
+        if (!lane.choose(retryMapped)) {
             pending = lane;
             identity = System.identityHashCode(batch);
             pendingBytes = bytes;
@@ -173,6 +174,10 @@ public final class LargeQuadDraw extends VertexBuffer {
         long trialStart = System.nanoTime();
         long frameStart = FrameCostLog.start();
         int base = stream.append(data,layout.getVertexSize());
+        if (retryMapped) {
+            long done=System.nanoTime();
+            UploadBackoff.mappedResult(bytes,base>=0,done-trialStart,done);
+        }
         FrameCostLog.page(stream,base>=0);
         if (base < 0) {
             if (stream.failed()) lane.unavailable();

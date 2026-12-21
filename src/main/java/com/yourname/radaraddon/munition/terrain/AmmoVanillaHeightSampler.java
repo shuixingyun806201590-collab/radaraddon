@@ -14,6 +14,6 @@ final class AmmoVanillaHeightSampler {
     AmmoVanillaHeightSampler(Holder<NoiseGeneratorSettings> settings,
                              HolderGetter<NormalNoise.NoiseParameters> noises, long seed, LevelHeightAccessor height) {
         RandomState random = RandomState.create(settings.value(), noises, seed);
-        columns = new ContinentNativeColumns(settings.value(), random, height);
+        columns = ContinentNativeColumns.evenAndEdgeGrid(settings.value(), random, height);
     }
 }

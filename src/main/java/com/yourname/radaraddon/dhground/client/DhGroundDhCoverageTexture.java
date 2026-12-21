@@ -21,6 +21,7 @@ final class DhGroundDhCoverageTexture {
     private static int[] rectangles = new int[0];
     private static IntBuffer upload;
     private static int texture, maxSize;
+    private static int storageWidth, storageHeight;
     private static boolean allocated;
     private static ClientLevel world;
     private static String state = "not sampled", lastFailure;
@@ -132,6 +133,7 @@ final class DhGroundDhCoverageTexture {
     }
 
     private static void upload() {
+        boolean reuse = allocated && storageWidth == atlas.width() && storageHeight == atlas.height();
         allocated = false;
         int count = atlas.width() * atlas.height() * 4;
         if (upload == null || upload.capacity() < count) upload = BufferUtils.createIntBuffer(count);
@@ -147,15 +149,22 @@ final class DhGroundDhCoverageTexture {
             if (texture == 0) texture = GL11.glGenTextures();
             if (texture == 0) throw new IllegalStateException("DH ownership texture allocation failed");
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
-            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA32I, atlas.width(), atlas.height(), 0,
-                    GL30.GL_RGBA_INTEGER, GL11.GL_INT, upload);
+            if (reuse) {
+                GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, atlas.width(), atlas.height(),
+                        GL30.GL_RGBA_INTEGER, GL11.GL_INT, upload);
+            } else {
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
+                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA32I, atlas.width(), atlas.height(), 0,
+                        GL30.GL_RGBA_INTEGER, GL11.GL_INT, upload);
+            }
             int error = GL11.glGetError();
             if (error != GL11.GL_NO_ERROR) throw new IllegalStateException("GL error during DH ownership upload: " + error);
+            storageWidth = atlas.width();
+            storageHeight = atlas.height();
             allocated = true;
         } finally {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture);

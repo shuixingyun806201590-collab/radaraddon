@@ -12,7 +12,71 @@ function initializeCoreMod(){
  var root='io/homo/superresolution/common/';
  var trace=root+'perf/FramePacingTrace';
  var sr=root+'SuperResolution';
+ var mode='L'+root+'framegeneration/FrameGenerationMode;';
+ var presentation='haihou/frame/continuity/RealPresentation';
+ var frame='L'+root+'presentation/capture/FrameResources;';
+ var vkRoot=root+'presentation/vulkan/';
+ var api='Lio/homo/superresolution/api/registry/framegeneration/';
+ function redirect(name,desc) {
+  return function(m){
+   for(var a=m.instructions.getFirst();a!=null;a=a.getNext()){
+    if(a.getOpcode()!=O.INVOKESTATIC || a.owner!=root+'framegeneration/FrameGeneration' ||
+        a.name!=name || a.desc!=desc)continue;
+    a.owner=presentation;
+    a.name=name=='dispatchAsync'?'dispatch':'snapshot';
+    Java.type('net.minecraftforge.coremod.api.ASMAPI').log('INFO','[HaihouFrame] Real frame scheduling '+name);
+    break;
+   }
+   return m;
+  };
+ }
  return {
+  history_tracking:{target:{type:'METHOD',class:(vkRoot+'FrameGenerationWorker').split('/').join('.'),
+    methodName:'buildPresentImageBatch',methodDesc:'(L'+vkRoot+'FrameGenerationWork;JL'+vkRoot+'VulkanSwapchain$PresentationConfiguration;J'+api+'FrameGenerationDispatchResult;L'+vkRoot+'GpuReadyFences;)L'+vkRoot+'PresentImageBatch;'},
+    transformer:function(m){
+     var b=m.instructions;
+     for(var a=b.getFirst();a!=null;a=a.getNext()){
+      if(a.getOpcode()!=O.INVOKEVIRTUAL || a.owner!=vkRoot+'FramePacingEstimator' || a.name!='onBatchResult')continue;
+      if(a.desc!='(I'+api+'FrameGenerationDispatchResult$HistoryDisposition;)Z')break;
+      // Stack is (estimator, int, disposition). Keep line numbers / frame nodes untouched.
+      b.insertBefore(a,new Insn(O.SWAP));
+      b.insertBefore(a,new Var(O.ALOAD,7));
+      b.insertBefore(a,new Call(O.INVOKESTATIC,presentation,'historyCount','(I'+api+'FrameGenerationDispatchResult;)I',false));
+      b.insertBefore(a,new Insn(O.SWAP));
+      Java.type('net.minecraftforge.coremod.api.ASMAPI').log('INFO','[HaihouFrame] Real frame history tracking');
+      break;
+     }
+     return m;
+  }},
+  real_mode:{target:{type:'METHOD',class:'io.homo.superresolution.common.framegeneration.FrameGeneration',
+    methodName:'displayedModeWith',methodDesc:'('+api+'FrameGenerationProvider;)'+mode},transformer:function(m){
+    var b=m.instructions;
+    for(var a=b.getFirst();a!=null;a=a.getNext()){
+     if(a.getOpcode()!=O.INVOKESTATIC || a.owner!=root+'config/SuperResolutionConfig' ||
+         a.name!='getFrameGenerationMode' || a.desc!='()'+mode)continue;
+     b.insert(a,new Call(O.INVOKESTATIC,presentation,'supportedMode','('+mode+api+'FrameGenerationProvider;)'+mode,false));
+     b.insert(a,new Var(O.ALOAD,0));
+     Java.type('net.minecraftforge.coremod.api.ASMAPI').log('INFO','[HaihouFrame] Native X2 budget');
+     break;
+    }
+    return m;
+  }},
+  skip_hudless:{target:{type:'METHOD',class:'io.homo.superresolution.common.presentation.capture.FrameCaptureManager',
+    methodName:'captureHudlessColor',methodDesc:'()V'},transformer:function(m){
+    var b=m.instructions;
+    for(var a=b.getFirst();a!=null;a=a.getNext()){
+     if(a.getOpcode()!=O.INVOKESTATIC || a.owner!=root+'framegeneration/FrameGeneration' ||
+         a.name!='needsCapturedInputs' || a.desc!='()Z')continue;
+     b.insert(a,new Call(O.INVOKESTATIC,'haihou/frame/continuity/NativeInputs','needsHudless','(Z)Z',false));
+     Java.type('net.minecraftforge.coremod.api.ASMAPI').log('INFO','[HaihouFrame] Conditional pre-HUD capture');
+     break;
+    }
+    return m;
+  }},
+  real_capture:{target:{type:'METHOD',class:(vkRoot+'AsyncFramePresenter').split('/').join('.'),methodName:'enqueue',methodDesc:'('+frame+'Z)Z'},
+   transformer:redirect('captureProviderInputSnapshotForFrame','(Ljava/lang/String;'+frame+')'+api+'ProviderInputSnapshot;')},
+  real_dispatch:{target:{type:'METHOD',class:(vkRoot+'FrameGenerationWorker').split('/').join('.'),methodName:'dispatch',methodDesc:'(L'+vkRoot+'FrameGenerationWork;J)L'+vkRoot+'PresentImageBatch;'},
+   transformer:redirect('dispatchAsync','('+api+'FrameGenerationDispatchInput;)'+api+'FrameGenerationDispatchResult;')},
   detail:{target:{type:'METHOD',class:swap,methodName:'recordBlit',methodDesc:'('+vk+'VulkanCommandBuffer;'+vk+'VulkanTexture;IZ)V'},transformer:function(m){
    var b=m.instructions,handle=null;
    for(var a=b.getFirst();a!=null;a=a.getNext()){

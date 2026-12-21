@@ -5,13 +5,14 @@ public final class AtlasBudget {
     private static final boolean OFF = Boolean.getBoolean("radaraddon.disableAtlasBudget");
     private static final long LIMIT = 850_000L;
     private static long start, spent;
-    private static boolean active;
+    private static boolean active, saturated;
     private static int depth;
 
     private AtlasBudget() {}
 
     public static void frame(boolean playing) {
         active = playing;
+        saturated = false;
         depth = 0;
         spent = 0;
     }
@@ -24,11 +25,16 @@ public final class AtlasBudget {
         if (!active || depth == 0 || --depth != 0) return 0;
         long elapsed = now - start;
         spent += elapsed;
+        saturated = spent >= LIMIT;
         return elapsed;
     }
 
     public static boolean exhausted() {
-        return !OFF && active && depth > 0 && exhaustedAt(System.nanoTime());
+        if (OFF || !active || depth == 0) return false;
+        // Elapsed time cannot decrease inside one atlas cycle. Once the frame
+        // budget is spent, avoid another clock read for every remaining sprite.
+        if (!saturated) saturated = exhaustedAt(System.nanoTime());
+        return saturated;
     }
 
     static boolean exhaustedAt(long now) {

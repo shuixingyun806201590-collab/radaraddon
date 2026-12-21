@@ -12,6 +12,9 @@ out vec2 relXZ, worldXZ, texCoord0;
 out vec4 vertexColor;
 out float vertexDistance, curveSagV, fadeV;
 out vec3 normalV, upV, viewPos;
+out vec2 objectLight;
+out float objectWorldY;
+out vec3 objectNormal;
 void main() {
     vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
     gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
@@ -25,6 +28,9 @@ void main() {
     normalV = vec3(0.0, 1.0, 0.0);
     upV = vec3(0.0, 1.0, 0.0);
     viewPos = vec3(0.0, 0.0, -1000.0);
+    objectLight = vec2(0.0, 15.0);
+    objectWorldY = 64.0;
+    objectNormal = normalV;
 }
 """
 
