@@ -12,7 +12,7 @@ public final class RealFrameChecks {
         int extras = 0, history = 0;
         for (int i = 0; i <= fps * 12; i++) {
             int decision = budget.sample(i, now, cap);
-            if (i <= 127) assert decision == RealFramePolicy.REAL;
+            if (i <= 31) assert decision == RealFramePolicy.REAL;
             if (decision != RealFramePolicy.REAL) history++;
             if (i > fps * 2 && decision == RealFramePolicy.PRESENT) extras++;
             now += interval;
@@ -31,8 +31,7 @@ public final class RealFrameChecks {
                 == (1_000_000 + cap - 1) / cap;
         }
         for (int fps = 20; fps <= 120; fps++) {
-            boolean room = fps >= 83 && fps <= 98;
-            if (fps == 82 || fps == 99) continue; // integer clock rounding at the two boundaries
+            boolean room = fps >= 70 && fps < 100;
             rate(fps, 120, room ? 116 : fps);
             rate(fps, 100, room ? 100 : fps);
             rate(fps, 90, fps);
@@ -40,13 +39,56 @@ public final class RealFrameChecks {
         RealFramePolicy controller = new RealFramePolicy();
         long now = 1L;
         for (int i=0; i<240; i++) controller.sample(i, now+=11_000_000L, 120);
-        assert controller.sample(240, now+=16_000_000L, 120) == RealFramePolicy.HISTORY;
-        assert controller.sample(241, now+=16_000_000L, 120) == RealFramePolicy.REAL;
+        assert controller.sample(240, now+=16_000_000L, 120) != RealFramePolicy.REAL;
+        assert controller.sample(241, now+=16_000_000L, 120) != RealFramePolicy.REAL;
+        assert controller.sample(242, now+=23_000_000L, 120) == RealFramePolicy.HISTORY;
+        assert controller.sample(243, now+=40_000_000L, 120) == RealFramePolicy.REAL;
+        assert controller.sample(244, now+=11_000_000L, 120) == RealFramePolicy.REAL;
         assert controller.sample(300, now+=11_000_000L, 120) == RealFramePolicy.REAL;
         controller.clear();
         for (int i=0; i<200; i++) controller.sample(i, now+=11_000_000L, 120);
         assert controller.sample(200, now+=11_000_000L, 60) == RealFramePolicy.REAL;
 
+        controller.clear();
+        for (int i=0;i<120;i++) controller.sample(i, now+=(i%2==0?10_000_000L:16_000_000L), 120);
+        assert controller.state() == RealFramePolicy.READY;
+        for (int i=120;i<152;i++) controller.sample(i, now+=15_000_000L, 120);
+        assert controller.state() == RealFramePolicy.BELOW;
+        assert controller.sample(152,now+=340_000_000L,120)==RealFramePolicy.REAL;
+        assert controller.state() == RealFramePolicy.WARM;
+
+        for(int i=0;i<=7;i++) {
+            int[] value={0x9593};
+            assert ResourceHandoff.correct(value,i)==value;
+            assert value[0]==(i==0?0:0x958c+i);
+        }
+        int[] other={0x9590};
+        assert ResourceHandoff.correct(other,6)[0]==0x9590;
+        assert ResourceHandoff.standalone(29,0,0)==29;
+        assert ResourceHandoff.standalone(29,100,0)==0;
+        assert ResourceHandoff.standalone(29,0,100)==0;
+        StringBuilder order=new StringBuilder();
+        ResourceHandoff.ordered(()->order.append("image"),7,()->order.append("view")).run();
+        ResourceHandoff.ordered(()->order.append("only"),0,()->order.append("invalid")).run();
+        assert "viewimageonly".contentEquals(order);
+
+        // The BConfirm79B 81.63 ms hitch was followed by a spurious cold
+        // start exactly eight intervals later. Also check smaller spikes.
+        for (long spike : new long[]{32_000_000L, 81_630_000L, 249_000_000L}) {
+            controller.clear();
+            for (int i=0;i<160;i++) {
+                now += i==80 ? spike : 9_800_000L;
+                int result = controller.sample(i, now, 120);
+                assert result==RealFramePolicy.REAL : i;
+            }
+        }
+        controller.clear();
+        for (int i=0;i<128;i++) {
+            now += i==80 ? 81_630_000L : 8_333_333L;
+            assert controller.sample(i,now,120)==RealFramePolicy.REAL;
+        }
+        for (int i=128;i<192;i++) controller.sample(i,now+=12_000_000L,120);
+        assert controller.state()==RealFramePolicy.READY;
         ShipMotion poses = new ShipMotion();
         Matrix4d view = new Matrix4d();
         Vector3d pivot = new Vector3d(10_000_000, 0, 0);
@@ -64,6 +106,6 @@ public final class RealFrameChecks {
         assert poses.export(200,poses.draw(42,new Matrix4d().translation(-pivot.x,0,0),pivot),matrix,0)==0;
         poses.clear();
         assert poses.export(200,1,matrix,0)==0;
-        System.out.println("Validated cap arithmetic, 297 playback patterns, stalls, camera cuts and ship transforms");
+        System.out.println("Validated cap arithmetic, 303 playback patterns, texture layouts and ordered releases, stalls, camera cuts and ship transforms");
     }
 }

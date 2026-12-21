@@ -86,7 +86,7 @@ public final class NativeInputs {
   deadline+=step;
  }
  static volatile boolean disabled;
- private static int program,copyProgram,w,h,skips,source;
+ private static int program,copyProgram,w,h,skips,source,observedWidth,observedHeight,observedDepth;
  private static GlTexture2D depth,motion;
  private static final Matrix4d previous=new Matrix4d();
  private static Vec3 last;
@@ -180,20 +180,39 @@ public final class NativeInputs {
   if(motion!=null){motion.destroy();motion=null;}
   if(program!=0)glDeleteProgram(program);
   if(copyProgram!=0)glDeleteProgram(copyProgram);
-  program=copyProgram=w=h=0;
+  program=copyProgram=w=h=observedWidth=observedHeight=observedDepth=0;
+  FramePulse.reset();
  }
  static void capture(int src,int width,int height,Matrix4f proj,org.joml.Quaternionf view,Vec3 eye){
   if(!available()||!FrameCaptureManager.isInitialized()||!FrameGeneration.isFrameGenerationEnabled()||
        width<2||height<2||src<=0||!proj.isFinite()||!view.isFinite()||
        net.minecraft.client.Minecraft.m_91087_().f_91080_!=null){
-   stopCapture();budget.clear();sampled=false;return;
+   stopCapture();budget.clear();sampled=false;FramePulse.reset();return;
   }
   int id=GameFrameIndex.current();
   if(sampled && lastSample==id)return;
+  // A resize can replace the main depth texture before the external capture
+  // ring has switched. Restart history even when the pixel dimensions coincide.
+  if(width!=observedWidth || height!=observedHeight || src!=observedDepth){
+   observedWidth=width;observedHeight=height;observedDepth=src;
+   stopCapture();budget.clear();FramePulse.reset();
+  }
   sampled=true;lastSample=id;needsColour=true;
   boolean ngx="wisteria:ngx".equals(FrameGeneration.activeId());
-  int choice=ngx?budget.sample(id,System.nanoTime(),MinecraftUtils.getFramerateLimit()):RealFramePolicy.PRESENT;
+  long now=System.nanoTime();
+  int choice=ngx?budget.sample(id,now,MinecraftUtils.getFramerateLimit()):RealFramePolicy.PRESENT;
+  if(ngx)FramePulse.render(now,budget.state(),choice);
+  else FramePulse.reset();
   if(choice==RealFramePolicy.REAL){needsColour=false;stopCapture();return;}
+  // Depth is copied at source resolution, motion at SR render resolution.
+  // Reject the pair before signalling either semaphore during window changes.
+  long gl=org.lwjgl.glfw.GLFW.glfwGetCurrentContext();
+  if(gl==0 || gl!=io.homo.superresolution.common.presentation.window.PresentationWindowState.renderHandle()
+    || width!=io.homo.superresolution.common.minecraft.handler.RenderHandlerManager.getRenderWidth()
+    || height!=io.homo.superresolution.common.minecraft.handler.RenderHandlerManager.getRenderHeight()
+    || !glIsTexture(src)){
+   stopCapture();budget.clear();needsColour=false;FramePulse.mismatch();return;
+  }
   if(!producing){
    LOG.log(System.Logger.Level.INFO,"Starting native history at frame "+id);
    producing=true;
@@ -202,7 +221,7 @@ public final class NativeInputs {
    program=compile(SOURCE);
    copyProgram=compile(SOURCE.replace("#version 430","#version 430\n#define COPY_Z"));
   }
-  if(width!=w||height!=h){
+  if(width!=w||height!=h||depth==null||motion==null){
    if(depth!=null){depth.destroy();depth=null;}
    if(motion!=null){motion.destroy();motion=null;}
    w=width;h=height;last=null;
@@ -241,7 +260,9 @@ public final class NativeInputs {
   source=src;
   writes=0;
   try{
+   long begin=System.nanoTime();
    var frame=FrameCaptureManager.captureCopiedVulkanInputs(id,depth,motion);
+   FramePulse.copied(System.nanoTime()-begin);
    if(frame==null){camera=null;moving=false;return;}
    if(writes!=3)throw new IllegalStateException("Missing native depth or motion attachment");
    frames.set(id&15,new Snapshot(id,values,choice,reset));

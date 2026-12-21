@@ -40,7 +40,9 @@ public final class RealPresentation {
     }
 
     public static FrameGenerationDispatchResult dispatch(FrameGenerationDispatchInput input) {
+        long start = System.nanoTime();
         var result = FrameGeneration.dispatchAsync(input);
+        FramePulse.dispatched(System.nanoTime() - start);
         if (!(input.providerInputSnapshot() instanceof Budgeted budget) || result == null ||
                 !result.succeeded() || result.actualGeneratedCount() != 1) return result;
         if (budget.present() && !budget.historyResetRequested() &&

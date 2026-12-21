@@ -6,6 +6,10 @@ function initializeCoreMod(){
  var Field=Java.type('org.objectweb.asm.tree.FieldInsnNode');
  var swap='io.homo.superresolution.common.presentation.vulkan.VulkanSwapchain';
  var vk='Lio/homo/superresolution/core/graphics/vulkan/';
+ var pulse='haihou/frame/continuity/FramePulse';
+ var handoff='haihou/frame/continuity/ResourceHandoff';
+ var textureImpl='io/homo/superresolution/core/graphics/vulkan/VulkanTexture';
+ var apiLog=Java.type('net.minecraftforge.coremod.api.ASMAPI');
  var detail='haihou/frame/continuity/GeneratedDetail';
  var constants='Lio/homo/superresolution/common/framegeneration/constants/FrameGenerationConstants;';
  var texture='Lio/homo/superresolution/core/graphics/impl/texture/ITexture;';
@@ -31,6 +35,86 @@ function initializeCoreMod(){
   };
  }
  return {
+  release_layout:{target:{type:'METHOD',class:'io.homo.superresolution.common.presentation.capture.FrameTextureResource',
+   methodName:'awaitOwnedRelease',methodDesc:'()V'},transformer:function(m){
+    var b=m.instructions,target=null,owner=root+'presentation/capture/FrameTextureResource';
+    for(var a=b.getFirst();a!=null;a=a.getNext()){
+     if(a.getOpcode()!=O.INVOKEVIRTUAL || a.name!='waitVulkanSignal' || a.desc!='([I[I[I)V')continue;
+     if(target!=null){apiLog.log('WARN','[HaihouFrame] Ambiguous layout waits');return m;}
+     target=a;
+    }
+    if(target==null){
+     apiLog.log('WARN','[HaihouFrame] Unknown release layout path');return m;
+    }
+    // The single-element layout array is already on top of the stack here.
+    // Labels and line numbers around its initializer vary across transformers.
+    b.insertBefore(target,new Var(O.ALOAD,0));
+    b.insertBefore(target,new Field(O.GETFIELD,owner,'vkTexture','L'+textureImpl+';'));
+    b.insertBefore(target,new Call(O.INVOKEVIRTUAL,textureImpl,'getCurrentLayout','()I',false));
+    b.insertBefore(target,new Call(O.INVOKESTATIC,handoff,'correct','([II)[I',false));
+    m.maxStack=Math.max(m.maxStack,6);
+    apiLog.log('INFO','[HaihouFrame] Shared texture layout handoff');
+    return m;
+  }},
+  texture_retirement:{target:{type:'METHOD',class:textureImpl.split('/').join('.'),methodName:'destroy',methodDesc:'()V'},
+   transformer:function(m){
+    var b=m.instructions,actions=[],fields=[],viewTest=null;
+    for(var a=b.getFirst();a!=null;a=a.getNext()){
+     if(a.getOpcode()==O.GETFIELD && a.desc=='J' && a.getNext().getOpcode()==O.LSTORE)
+      fields.push(a.name+':'+a.getNext()['var']);
+     if(a.getOpcode()==O.LLOAD && a['var']==1 && a.getNext().getOpcode()==O.LCONST_0)viewTest=a;
+     if(a.getOpcode()==O.INVOKEDYNAMIC && a.getNext().getOpcode()==O.INVOKEVIRTUAL &&
+        a.getNext().name=='queueForDestroy' && a.getNext().desc=='(Ljava/lang/Runnable;)V')actions.push(a);
+    }
+    var prefix='(L'+textureImpl+';';
+    if(fields.join(',')!='imageView:1,image:3,vmaAllocation:5,imageMemory:7,exportedHandle:9' ||
+       viewTest==null || actions.length!=3 || actions[0].desc!=prefix+'J)Ljava/lang/Runnable;' ||
+       actions[1].desc!=prefix+'JJ)Ljava/lang/Runnable;' || actions[2].desc!=actions[1].desc){
+      apiLog.log('WARN','[HaihouFrame] Unknown texture destruction path');return m;
+    }
+    // Serialize handle extraction per texture only. Keep SR's deferred queue and
+    // original view/VMA/raw-memory lambdas. No lock on the device or queue.
+    m.access=m.access|O.ACC_SYNCHRONIZED;
+    var before=viewTest.getNext();
+    b.insertBefore(before,new Var(O.LLOAD,5));
+    b.insertBefore(before,new Var(O.LLOAD,7));
+    b.insertBefore(before,new Call(O.INVOKESTATIC,handoff,'standalone','(JJJ)J',false));
+    for(var i=1;i<=2;i++){
+     var submit=actions[i].getNext();
+     b.insertBefore(submit,new Var(O.LLOAD,1));
+     b.insertBefore(submit,new Var(O.ALOAD,0));
+     b.insertBefore(submit,new Var(O.LLOAD,1));
+     b.insertBefore(submit,actions[0].clone(null));
+     b.insertBefore(submit,new Call(O.INVOKESTATIC,handoff,'ordered','(Ljava/lang/Runnable;JLjava/lang/Runnable;)Ljava/lang/Runnable;',false));
+    }
+    m.maxStack=Math.max(m.maxStack,8);
+    apiLog.log('INFO','[HaihouFrame] Combined texture retirement');
+    return m;
+  }},
+  resize_detail:{target:{type:'METHOD',class:swap,methodName:'recreateLocked',methodDesc:'()V'},transformer:function(m){
+   var b=m.instructions;
+   for(var a=b.getFirst();a!=null;a=a.getNext()){
+    if(a.getOpcode()!=O.INVOKEVIRTUAL || a.name!='waitForDedicatedPresentQueueIdle' || a.desc!='()V')continue;
+    b.insert(a,new Call(O.INVOKESTATIC,detail,'release','()V',false));
+    apiLog.log('INFO','[HaihouFrame] Release detail after swapchain drain');
+    break;
+   }
+   return m;
+  }},
+  pulse_status:{target:{type:'METHOD',class:'haihou.frame.present.PresentedFrames',methodName:'append',methodDesc:'(Ljava/lang/String;)Ljava/lang/String;'},transformer:function(m){
+   var b=m.instructions;
+   for(var a=b.getFirst();a!=null;a=a.getNext())
+    if(a.getOpcode()==O.ARETURN)b.insertBefore(a,new Call(O.INVOKESTATIC,pulse,'status','(Ljava/lang/String;)Ljava/lang/String;',false));
+   apiLog.log('INFO','[HaihouFrame] Real frame HUD state');
+   return m;
+  }},
+  pulse_present:{target:{type:'METHOD',class:'haihou.frame.present.PresentedFrames',methodName:'presented',methodDesc:'(IZ)V'},transformer:function(m){
+   var b=m.instructions,first=b.getFirst();
+   b.insertBefore(first,new Var(O.ILOAD,0));
+   b.insertBefore(first,new Var(O.ILOAD,1));
+   b.insertBefore(first,new Call(O.INVOKESTATIC,pulse,'present','(IZ)V',false));
+   return m;
+  }},
   history_tracking:{target:{type:'METHOD',class:(vkRoot+'FrameGenerationWorker').split('/').join('.'),
     methodName:'buildPresentImageBatch',methodDesc:'(L'+vkRoot+'FrameGenerationWork;JL'+vkRoot+'VulkanSwapchain$PresentationConfiguration;J'+api+'FrameGenerationDispatchResult;L'+vkRoot+'GpuReadyFences;)L'+vkRoot+'PresentImageBatch;'},
     transformer:function(m){
@@ -130,6 +214,8 @@ function initializeCoreMod(){
    var b=m.instructions;
    for(var a=b.getFirst();a!=null;a=a.getNext()){
     if(a.getOpcode()!=O.INVOKESTATIC || a.name!='sleep' || a.desc!='()V')continue;
+    b.insertBefore(a,new Call(O.INVOKESTATIC,pulse,'beforeSleep','()V',false));
+    b.insert(a,new Call(O.INVOKESTATIC,pulse,'afterSleep','()V',false));
     b.insert(a,new Call(O.INVOKESTATIC,'haihou/frame/continuity/NativeInputs','pace','()V',false));
     break;
    }

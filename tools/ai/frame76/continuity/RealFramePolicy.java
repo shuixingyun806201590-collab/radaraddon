@@ -1,25 +1,54 @@
 package haihou.frame.continuity;
 
-/** One sample per real world render. Never sample the presenter or generated frames. */
+/** One sample per real world render. Neither the presenter nor generated frames count. */
 final class RealFramePolicy {
     static final int REAL = 0, HISTORY = 1, PRESENT = 2;
-    private static final long FLOOR = 1_000_000_000L / 70;
-    private static final int WINDOW = 128;
-    private final boolean[] late = new boolean[WINDOW];
-    private long last, cooldown, started;
-    private int count, previousId, misses, retries;
+    static final int WARM = 0, BELOW = 1, ENOUGH = 2, LIMITED = 3, COOLING = 4, READY = 5;
+    private static final int WINDOW = 32, RECENT = 8;
+    private static final long FLOOR = 14_285_715L;
+    private final long[] intervals = new long[WINDOW];
+    private long last, cooldown, started, sum, recent, excess;
+    private int count, cursor, previousId, stalls, retries, clean;
     private boolean active;
-    private double average, credit;
+    private double credit;
+    private int state = WARM;
 
     static int realInterval(int micros, int multiplier) {
         return (int)((micros + (long)multiplier - 1L) / multiplier);
     }
 
+    int state() { return state; }
+
     void clear() {
-        last = cooldown = 0;
-        misses = count = retries = 0;
+        last = cooldown = sum = recent = excess = 0;
+        stalls = count = cursor = retries = clean = 0;
+        state = WARM;
         active = false;
-        credit = average = 0;
+        credit = 0;
+    }
+
+    private static long startupExcess(long interval) {
+        // For startup demand, compare only the sub-20 ms samples with 100 FPS.
+        return interval >= 20_000_000L ? interval - 10_000_000L : 0L;
+    }
+
+    private void add(long dt) {
+        if (count >= RECENT) recent -= intervals[(cursor - RECENT) & (WINDOW - 1)];
+        if (count == WINDOW) {
+            long old = intervals[cursor];
+            sum -= old;
+            excess -= startupExcess(old);
+            if (old >= 22_000_000L) stalls--;
+        } else count++;
+        intervals[cursor] = dt;
+        cursor = (cursor + 1) & (WINDOW - 1);
+        recent += dt;
+        sum += dt;
+        // A hitch on a fast native stream must not create demand for a cold
+        // NGX start. Exclude outliers ONLY for the "already fast enough" check.
+        // Keep the unmodified timings for the 70 FPS floor and all exits.
+        excess += startupExcess(dt);
+        if (dt >= 22_000_000L) stalls++;
     }
 
     int sample(int id, long now, int limit) {
@@ -33,39 +62,54 @@ final class RealFramePolicy {
         }
         previousId = id;
         last = now;
-        int i = count & (WINDOW - 1);
-        if (count >= WINDOW && late[i]) misses--;
-        late[i] = dt > FLOOR;
-        if (late[i]) misses++;
-        average = count++ == 0 ? dt : average + (dt - average) * .075;
+        add(dt);
         int target = limit > 0 ? Math.min(116, limit) : 116;
-        boolean pressure = dt >= 22_000_000L || misses > 1 || average > FLOOR;
-        if (active && (pressure || target < 100 || average < 1.e9 / 103)) {
+        // Exact rolling rate (including slow frames). Single late intervals need
+        // not tear down the whole history. Repeated spikes still force a cooldown.
+        boolean tooSlow = sum > WINDOW * FLOOR;
+        // A queue ramp can make just the short window late. Suppress its
+        // midpoints while the rolling rate is still good; do not oscillate NGX.
+        boolean delayed = recent > RECENT * 15_500_000L;
+        boolean pressure = dt >= 33_000_000L || stalls > 3 || tooSlow;
+        boolean enough = active
+            ? sum * 103L <= WINDOW * 1_000_000_000L
+            : sum - excess <= WINDOW * 10_000_000L;
+        // Do not start eight frames after a spike has left the short window
+        // but is still biasing the long window. Wait for a full fresh sample.
+        if (dt >= 33_000_000L) clean = 0;
+        else if (clean < WINDOW) clean++;
+        if (active && (pressure || target < 100 || enough)) {
             active = false;
             credit = 0;
             if (pressure) {
-                retries = Math.min(4, retries + 1);
-                cooldown = now + (1_000_000_000L << retries);
-            } else cooldown = now + 1_000_000_000L;
+                cooldown = now + (500_000_000L << retries);
+                retries = Math.min(3, retries + 1);
+            } else cooldown = now + 400_000_000L;
         }
         if (!active) {
-            // Reserve headroom for dispatch. Above 100 real FPS there is no gap to fill.
-            if (count < WINDOW || now < cooldown || pressure || target < 100 ||
-                    average > 1.e9 / 82 || average < 1.e9 / 99 || dt > FLOOR) return REAL;
-            active = true;
-            started = now;
-            return HISTORY;
+            if (target < 100) state = LIMITED;
+            else if (count < WINDOW) state = WARM;
+            else if (pressure || delayed) state = BELOW;
+            else if (enough) state = ENOUGH;
+            else if (clean < WINDOW || now < cooldown || dt >= 20_000_000L) state = COOLING;
+            else {
+                active = true;
+                started = now;
+                state = READY;
+                return HISTORY;
+            }
+            return REAL;
         }
-        if (now - started >= 5_000_000_000L) retries = 0;
-        // Keep X2 history continuous. Spend at most one midpoint on this real interval.
-        // A long frame creates no debt and is never used to catch up later.
-        if (dt > FLOOR) {
+        if (now - started >= 4_000_000_000L) retries = 0;
+        state = delayed ? BELOW : READY;
+        if (delayed || dt >= 20_000_000L) {
             credit = 0;
             return HISTORY;
         }
-        credit = Math.max(0, credit + dt * (target / 1.e9) - 1);
+        // A frame can buy at most one midpoint. Do not catch up after a stall.
+        credit = Math.max(0, Math.min(2, credit + dt * (target / 1.e9) - 1));
         if (credit < 1 || dt < 1.e9 / target) return HISTORY;
-        credit = Math.min(1, credit - 1);
+        credit -= 1;
         return PRESENT;
     }
 }
