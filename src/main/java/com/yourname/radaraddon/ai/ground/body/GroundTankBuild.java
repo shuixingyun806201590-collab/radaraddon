@@ -66,6 +66,7 @@ public final class GroundTankBuild {
 	/** Ground point under the turret ring, and the nose heading (MC yaw, deg). */
 	final Vec3 ground;
 	final double headingDeg;
+	private Vec3 taovSpawnCenter;
     private java.util.function.BooleanSupplier street;
     public void streetCheck(java.util.function.BooleanSupplier check){street=check;}
 	int step;
@@ -273,7 +274,11 @@ public final class GroundTankBuild {
 	private void turn() {
 		double yaw = Math.toRadians(headingDeg - bp.localHeading());
 		if (Math.abs(Math.sin(yaw)) > 1.0e-6 || Math.cos(yaw) < 0) {
-			Vec3 at = VsPhysics.worldPos(ship);
+			// A newly repaired TAOV pool ship can still expose the empty hull's
+			// pivot for one tick. Feeding that transient position back to VS for
+			// yaw drove an N-54 31.5 blocks into the ground. Use the actual spawn
+			// request, not a fixed correction. The direct block build turns in place.
+			Vec3 at = taovSpawnCenter != null ? taovSpawnCenter : VsPhysics.worldPos(ship);
 			// local +z (nose) -> world (-sin ψ, 0, cos ψ): a rotation of -ψ about +y
 			Quaterniond q = new Quaterniond().rotateY(-yaw);
 			if (at != null) {
@@ -337,7 +342,8 @@ public final class GroundTankBuild {
 				return;
 			}
 			long[] id = new long[1];
-			String why = GroundTaovSpawn.spawn(level, taovKey == null ? GroundTaovSpawn.T72 : taovKey, ground.add(0.0, street==null?taovLift(bp):streetLift(), 0.0), id, alliedTeam);
+			taovSpawnCenter = ground.add(0.0, street == null ? taovLift(bp) : streetLift(), 0.0);
+			String why = GroundTaovSpawn.spawn(level, taovKey == null ? GroundTaovSpawn.T72 : taovKey, taovSpawnCenter, id, alliedTeam);
 			if (why != null) {
 				finish(false, why);
 				return;
