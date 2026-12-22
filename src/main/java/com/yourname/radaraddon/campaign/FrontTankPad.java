@@ -34,7 +34,11 @@ final class FrontTankPad {
         int row=Math.floorMod(attempt,BATCH);
         int stagger=(row%2==0?-row:row+1)/2;
         int group=Math.floorMod(Math.floorDiv(attempt,BATCH),span);
-        return area.from()+Math.floorMod(group*13+stagger+span*(slot==2?3:2)/4,span);
+        // Start near the same end of both lines. A third vehicle uses
+        // the other end. Rotate over the full width when the first pad is unsafe.
+        int inset=Math.min(18,span/2-1);
+        int start=FrontTankMarch.left(area,slot)?inset:span-1-inset;
+        return area.from()+Math.floorMod(group*13+stagger+start,span);
     }
     static int depth(FrontSector area,int attempt){
         int sweep=Math.floorDiv(attempt,BATCH*(area.to()-area.from()));

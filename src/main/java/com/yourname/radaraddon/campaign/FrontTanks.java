@@ -310,6 +310,14 @@ final class FrontTanks {
             if(!FrontTankPad.paired(target,p) || !clear(l,d,cd,bp,section,sign,p))return true;
             int k=posts[i],m=section.line(k,sign)+sign*18;
             var goal=new BlockPos(section.edge().x(k,m),0,section.edge().z(k,m));
+            // A straight march from the new rear pads runs into the second
+            // and third trenches before the old crossing search even starts.
+            var bend=FrontTankMarch.flank(section,i,sign,204);
+            var end=FrontTankMarch.flank(section,i,sign,56);
+            boolean detour=l.getWorldBorder().isWithinBounds(bend) && l.getWorldBorder().isWithinBounds(end)
+                    && (section.edge().drill() || (FrontSurvey.inDistrict(d,cd,section.edge(),sign,bend.getX(),bend.getZ())
+                    && FrontSurvey.inDistrict(d,cd,section.edge(),sign,end.getX(),end.getZ())));
+            if(detour)goal=bend;
             double yaw=Math.toDegrees(Math.atan2(p.getX()-goal.getX(),goal.getZ()-p.getZ()));
             var v=new FrontTank(UUID.randomUUID(),side==0,observer.getUUID(),team);
             v.drill=section.edge().drill();
@@ -317,6 +325,7 @@ final class FrontTanks {
             v.build=GroundTankSpawner.front(l,at,yaw,v.home?team:null,v.token);
             if(v.build!=null){
                 v.goal=goal;
+                v.flankEnd=detour?end:null;
                 v.assembly=p;
                 AmmoChunkLeases.request(l,v.token,new ChunkPos(p),LeasePurpose.OBSERVATION,3);
                 AmmoChunkLeases.release(l,preparing[i]);

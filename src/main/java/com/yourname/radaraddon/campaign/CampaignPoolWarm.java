@@ -20,6 +20,12 @@ final class CampaignPoolWarm {
 
     static void tick(ServerLevel l, CampaignSavedData d) {
         if (d.clock % WARM_EVERY != 0 || !quiet(d) || l.getServer().getAverageTickTime() > TICK_MS || !CampaignBudget.idle()) return;
+        // joinBlank can synchronously create shipyard chunks even on an idle
+        // 20 TPS server. A moving pilot is not a quiet moment. Real requests
+        // still use CampaignAssembly, including an empty pool and formation mates.
+        if (!CampaignAssemblyWindow.canWarm(
+                com.yourname.radaraddon.world.FlightWorkPressure.active(),
+                com.yourname.radaraddon.world.FlightWorkPressure.level())) return;
         int spare = TaovAiBridge.availableInDimension(l);
         if (spare < 0 || spare >= SPARE) return;
         if (!CampaignBudget.take()) return;

@@ -34,7 +34,7 @@ final class FrontTank {
     boolean fielded, lost, drill;
     FrontHull parked;
     double carriedLoss;
-    BlockPos goal,crossing,assembly;
+    BlockPos goal,crossing,assembly,flankEnd;
     private BlockPos leg;
     private int flank;
     boolean crossed;
@@ -59,6 +59,7 @@ final class FrontTank {
         t.putDouble("carried80",carriedLoss);
         t.putLong("ship",build==null?id:GroundTankSpawner.shipId(build));
         if(goal!=null)t.putLong("approach",goal.asLong());
+        if(flankEnd!=null)t.putLong("flank83",flankEnd.asLong());
         if(crossing!=null)t.putLong("crossing75",crossing.asLong());
         t.putBoolean("advanced75",crossed);
         if(lastCore!=null)t.putLong("core",lastCore.asLong());
@@ -70,6 +71,7 @@ final class FrontTank {
         v.carriedLoss=t.getDouble("carried80");
         v.id=t.getLong("ship");v.fielded=t.getBoolean("fielded");v.restoring=v.fielded;
         if(t.contains("approach"))v.goal=BlockPos.of(t.getLong("approach"));
+        if(v.goal!=null && t.contains("flank83"))v.flankEnd=BlockPos.of(t.getLong("flank83"));
         if(t.contains("crossing75"))v.crossing=BlockPos.of(t.getLong("crossing75"));
         v.crossed=t.getBoolean("advanced75");
         if(t.contains("core"))v.lastCore=net.minecraft.core.BlockPos.of(t.getLong("core"));
@@ -206,6 +208,10 @@ final class FrontTank {
                     leg=null;flank=0;nextOrder=l.getGameTime();
                     return false;
                 }
+                if(flankEnd!=null){
+                    goal=flankEnd;flankEnd=null;flank=0;nextOrder=l.getGameTime();
+                    return false;
+                }
                 goal=crossing;crossing=null;
                 if(goal!=null){crossed=true;nextOrder=l.getGameTime();}
                 else if(crossed)searchAt=l.getGameTime()+120;
@@ -232,7 +238,7 @@ final class FrontTank {
                         return false;
                     }
                     // Preserve which side we reached. A new route should not drive us back into our own trench.
-                    goal=crossing=null;failedRoutes=0;watch.reset();
+                    goal=crossing=flankEnd=null;failedRoutes=0;watch.reset();
                     searchAt=l.getGameTime()+10;
                     if(attempt==0)attempt=1;
                     return false;

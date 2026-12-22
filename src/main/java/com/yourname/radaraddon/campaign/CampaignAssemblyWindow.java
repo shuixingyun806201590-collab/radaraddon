@@ -5,6 +5,10 @@ final class CampaignAssemblyWindow {
     static final int MAX_WAIT = 3;
     private CampaignAssemblyWindow() {}
 
+    static boolean canWarm(boolean movingPilot, int flightPressure) {
+        return !movingPilot && flightPressure == 0;
+    }
+
     static boolean mayWait(long now, long deadline, boolean mate) {
         return !mate && (deadline < 0 || now < deadline);
     }

@@ -45,6 +45,14 @@ public final class FrontTankCheck {
                 if(e.lo()>=e.hi())continue;
                 var sector=FrontSector.at(e,e.lo()+192);
                 for(int side:new int[]{1,-1})for(int slot=0;slot<3;slot++){
+                    var bend=FrontTankMarch.flank(sector,slot,side,204);
+                    var end=FrontTankMarch.flank(sector,slot,side,56);
+                    int station=e.major(end.getX(),end.getZ());
+                    assert station==e.major(bend.getX(),bend.getZ());
+                    assert Math.abs(sector.clamp(station)-station)>=26;
+                    assert (e.minor(bend.getX(),bend.getZ())-e.minor(end.getX(),end.getZ()))*side>=148;
+                    assert FrontTankMarch.left(sector,0)==FrontTankMarch.left(sector,1);
+                    assert FrontTankMarch.left(sector,0)!=FrontTankMarch.left(sector,2);
                     for(int attempt:new int[]{0,1,2,190,380,9999,1000000}){
                         int k=FrontTankPad.column(sector,slot,attempt);
                         int distance=FrontTankPad.depth(sector,attempt);
