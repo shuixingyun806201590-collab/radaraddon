@@ -10,10 +10,10 @@ public final class UploadRecovery78Checks {
         assert UploadBackoff.mappedAt(48000,t);
         assert UploadBackoff.mappedAt(32768,t);
         assert UploadBackoff.mappedAt(65536,t);
-        assert !UploadBackoff.mappedAt(65536,t+120_000_000L);
         assert !UploadBackoff.mappedAt(512,t);
         assert UploadBackoff.mappedAt(131073,t);
         assert !UploadBackoff.mappedAt(524289,t);
+        assert !UploadBackoff.mappedAt(65536,t+120_000_000L);
         assert !UploadBackoff.mappedAt(48000,t+400_000_000L);
         t+=1_000_000_000L;
         UploadBackoff.observe(48000,true,3_000_000L,t);
