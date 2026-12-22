@@ -50,7 +50,13 @@ final class CampaignBlankPreparation {
             // source sits exactly at (0,0) in local coordinates. DriveByWire and
             // vanilla neighbour notifications can therefore read across a corner.
             int dx = edge(source.getX()), dz = edge(source.getZ());
-            if (loaded(cache, next, dx, dz) && loaded(cache, from, dx, dz)) {
+            // TAOV discards the blank into the pool by repairing its previous
+            // bounds, padded by 16 on each side (AISchematic.createToIterate).
+            // Each relative chunk is offset by the actual block, not rounded to
+            // a chunk. An off-grid creation origin needs the last positive edge.
+            int mx = (source.getX() & 15) == 0 ? 1 : 2;
+            int mz = (source.getZ() & 15) == 0 ? 1 : 2;
+            if (yard(cache, next, mx, mz, false) && loaded(cache, from, dx, dz)) {
                 attempts = 0;
                 return true;
             }
@@ -61,7 +67,7 @@ final class CampaignBlankPreparation {
                 RadarAddonMod.LOGGER.warn("[Hull84] source/claim not ready after 100 attempts, demand={}", essential);
                 return essential;
             }
-            refresh(cache, next, dx, dz);
+            yard(cache, next, mx, mz, true);
             refresh(cache, from, dx, dz);
             return false;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
@@ -74,6 +80,16 @@ final class CampaignBlankPreparation {
     static int edge(int block) {
         int x = block & 15;
         return x < 2 ? -1 : x >= 14 ? 1 : 0;
+    }
+
+    private boolean yard(ServerChunkCache cache, ChunkPos pos, int mx, int mz, boolean refresh)
+            throws ReflectiveOperationException {
+        for (int x = pos.x - 1; x <= pos.x + mx; x++)
+            for (int z = pos.z - 1; z <= pos.z + mz; z++) {
+                if (refresh) start.invoke(cache, x, z, ChunkStatus.FULL, true);
+                else if (cache.getChunkNow(x, z) == null) return false;
+            }
+        return true;
     }
 
     private static boolean loaded(ServerChunkCache cache, ChunkPos pos, int dx, int dz) {
