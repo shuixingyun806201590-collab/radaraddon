@@ -9,6 +9,45 @@ sys.path.insert(0, str(ROOT / 'tools/ai/airborne_reliability_regression'))
 from contact_adapter_probe import java_block
 from track_probe import compile_probe, run
 
+# Both harnesses exercise the same production peek, with an explicit holder boundary.
+CACHE = r'''
+ static class ChunkPos {static long asLong(int x,int z){return (x&0xffffffffL)|((long)z<<32);}}
+ static class ChunkStatus {static final ChunkStatus BIOMES=new ChunkStatus(), FULL=new ChunkStatus();}
+ static class Value {ChunkAccess chunk;Value(ChunkAccess c){chunk=c;}Optional<ChunkAccess> left(){return Optional.ofNullable(chunk);}}
+ static class ChunkHolder {
+  static final Value UNLOADED_CHUNK=new Value(null);
+  CompletableFuture<Value> future=new CompletableFuture<>();int reads; final ChunkStatus expected;
+  ChunkHolder(ChunkStatus expected){this.expected=expected;}
+  CompletableFuture<Value> getFutureIfPresent(ChunkStatus s){check(s==expected,"only requested stage queried");reads++;return future;}
+ }
+ __READY__
+ static class ServerChunkCache implements FlightReadyChunks {
+  ChunkAccess full;ChunkAccess getChunkNow(int x,int z){return full;}
+  ChunkHolder holder;int holderReads;long column;
+  private ChunkHolder getVisibleChunkIfPresent(long p){holderReads++;column=p;return holder;}
+  __PEEK__
+ }
+ static class EscapeSeat extends Entity {boolean active;boolean carrying(){return active;}}
+ static class FlightWorkPressure {static int deferred;static void deferredSweep(){deferred++;}}
+'''
+
+
+def adapt_harness(code, sources):
+    mixin = (sources / 'mixin/MixinServerChunkCacheRiderNoWait.java').read_text(encoding='utf-8')
+    ready = (sources / 'world/FlightReadyChunks.java').read_text(encoding='utf-8')
+    cache = CACHE.replace('__READY__', java_block(ready, 'public interface FlightReadyChunks'))
+    cache = cache.replace('__PEEK__', java_block(mixin, 'public ChunkAccess radaraddon$peek('))
+    code = code.replace('__CACHE__', cache)
+    # Only remap fully qualified names to their nested fixtures. Keep all method bodies.
+    for name in ('com.yourname.radaraddon.testflight.craft.EscapeSeat',
+                 'com.yourname.radaraddon.world.RiderChunkGate',
+                 'com.yourname.radaraddon.world.FlightReadyChunks',
+                 'com.yourname.radaraddon.world.FlightWorkPressure',
+                 'net.minecraft.world.level.chunk.ChunkStatus'):
+        code = code.replace(name, name.rsplit('.', 1)[1])
+    return code
+
+
 JAVA = r'''
 import java.util.*;
 import java.util.concurrent.*;
@@ -38,42 +77,29 @@ public class ReadScopesProbe {
   Server server=new Server();ServerChunkCache cache=new ServerChunkCache();boolean debug;Server getServer(){return server;}boolean isDebug(){return debug;}ServerChunkCache getChunkSource(){return cache;}
   int getMinBuildHeight(){return -64;}int getMaxBuildHeight(){return 320;}
  }
- static class Entity {BlockPos pos=new BlockPos(false);Object type;BlockPos blockPosition(){return pos;}Object getType(){return type;}}
+ static class Entity {Entity passenger;double distance2;Entity getFirstPassenger(){return passenger;}double distanceToSqr(Entity ignored){return distance2;}BlockPos pos=new BlockPos(false);Object type;BlockPos blockPosition(){return pos;}Object getType(){return type;}}
  static class ServerPlayer extends Entity {Level level;Entity seat;Level level(){return level;}Entity getVehicle(){return seat;}}
  static class ResourceLocation {String value;ResourceLocation(String a,String b){value=a+":"+b;}public boolean equals(Object o){return o instanceof ResourceLocation r&&value.equals(r.value);}}
  static class Registry {ResourceLocation getKey(Object t){return (ResourceLocation)t;}}
  static class BuiltInRegistries {static final Registry ENTITY_TYPE=new Registry();}
  static class VsPhysics {static boolean isShipyardBlock(ServerLevel l,BlockPos p){return p.shipyard;}}
- static class RiderChunkGate {static boolean thread=true,moving=true;static boolean onServerThread(){return thread;}static boolean movingSeat(ServerPlayer p,Entity s){return moving;}}
+ static class RiderChunkGate {static boolean thread=true,moving=true;static boolean onServerThread(){return thread;}static boolean fast(Entity e){throw new AssertionError("unexpected sweep history");}static boolean movingSeat(ServerPlayer p,Entity s){return moving;}}
  static class VsAheadConfig {static boolean enabled=true;static boolean riders(){return enabled;}}
  static class RiderSupportHeight {static boolean outside(double a,double b,int min,int max){return b<=min||a>=max;}}
  static class VS2ReflectionHelper {static boolean official;static boolean isOfficialShipyardChunk(ServerLevel l,int x,int z){return official;}}
  static class RiderWorldHeight {static final ResourceLocation SEAT=new ResourceLocation("create","seat"),FLIGHT_SEAT=new ResourceLocation("radaraddon","seat_2");static final boolean TRACE=false;__SEAT__ __MISSING__ static void trace(int i,ServerPlayer p,ServerLevel l,int x,int y,int z,AABB box){}}
- static class ChunkPos {static long asLong(int x,int z){return (long)x<<32|(z&0xffffffffL);}}
- static class ChunkStatus {static final ChunkStatus BIOMES=new ChunkStatus();}
- static class Value {ChunkAccess chunk;Value(ChunkAccess c){chunk=c;}Optional<ChunkAccess> left(){return Optional.ofNullable(chunk);}}
- static class ChunkHolder {
-  static final Value UNLOADED_CHUNK=new Value(null);
-  CompletableFuture<Value> future=new CompletableFuture<>();int reads;
-  CompletableFuture<Value> getFutureIfPresent(ChunkStatus s){check(s==ChunkStatus.BIOMES,"only BIOMES holder requested");reads++;return future;}
- }
- static class ServerChunkCache {ChunkAccess full;ChunkAccess getChunkNow(int x,int z){return full;}}
- static class CacheHook {
-  ChunkHolder holder;int holderReads;
-  private ChunkHolder getVisibleChunkIfPresent(long p){holderReads++;return holder;}
-  __CACHE__
- }
+ __CACHE__
  static class WeatherHook {__WEATHER__}
  static class SupportHook {
   static final ResourceLocation radaraddon$createSeat=new ResourceLocation("create","seat");
   __SUPPORT__
  }
  static class CollisionHook {
-  ServerPlayer radaraddon$supportRider,radaraddon$heightRider,radaraddon$bodyRider;AABB box=new AABB();Cursor cursor=new Cursor();
+  ServerPlayer radaraddon$supportRider,radaraddon$heightRider,radaraddon$bodyRider,radaraddon$sweepRider;AABB box=new AABB();Cursor cursor=new Cursor();
   __COLUMN__
  }
  // This legacy probe never initializes the new body-reader field; its old support/height assertions stay unchanged.
- static class FlightPassengerRead {static boolean missingBodyColumn(ServerPlayer p,ServerLevel l,AABB b,int x,int z){throw new AssertionError("legacy support/height probe unexpectedly reached new body branch");}}
+ static class FlightPassengerRead {static boolean seatedSweep(ServerPlayer p,AABB b){throw new AssertionError("unexpected sweep");}static boolean missingBodyColumn(ServerPlayer p,ServerLevel l,AABB b,int x,int z){throw new AssertionError("legacy support/height probe unexpectedly reached new body branch");}}
  public static void main(String[] args)throws Exception {
   Object a=new Object(),b=new Object();
   check(!FlightReadScope.weather(a)&&!FlightReadScope.support(a),"scope initially closed");
@@ -90,14 +116,14 @@ public class ReadScopesProbe {
   try{weather.radaraddon$biome(world,pos,call->{throw FAILURE;});throw new AssertionError("exception swallowed");}catch(RuntimeException ex){check(ex==FAILURE,"original exception preserved");}
   check(FlightReadScope.weather(a)&&!FlightReadScope.weather(world),"weather finally restores enclosing scope");FlightReadScope.leaveWeather(outer);
   world.server.same=false;weather.radaraddon$biome(world,pos,call->{check(!FlightReadScope.weather(world),"off-thread operation unscoped");return biome;});world.server.same=true;
-  var cache=new ServerChunkCache();var hook=new CacheHook();var ready=new ChunkAccess();cache.full=ready;
-  check(hook.radaraddon$weatherBiomeNow(cache,1,2)==ready&&hook.holderReads==0,"resident FULL wins");cache.full=null;
-  check(hook.radaraddon$weatherBiomeNow(cache,1,2)==null,"absent holder fallback");hook.holder=new ChunkHolder();
-  check(hook.radaraddon$weatherBiomeNow(cache,1,2)==null&&!hook.holder.future.isDone(),"pending BIOMES not waited or completed");
-  hook.holder.future.complete(new Value(ready));check(hook.radaraddon$weatherBiomeNow(cache,1,2)==ready,"completed BIOMES preserved before FULL");
-  hook.holder.future=CompletableFuture.completedFuture(ChunkHolder.UNLOADED_CHUNK);check(hook.radaraddon$weatherBiomeNow(cache,1,2)==null,"unloaded future fallback");
-  hook.holder.future=new CompletableFuture<>();hook.holder.future.completeExceptionally(FAILURE);check(hook.radaraddon$weatherBiomeNow(cache,1,2)==null,"failed future fallback");
-  hook.holder.future=new CompletableFuture<>();hook.holder.future.cancel(false);check(hook.radaraddon$weatherBiomeNow(cache,1,2)==null,"cancelled future fallback");
+  var hook=new ServerChunkCache();var ready=new ChunkAccess();hook.full=ready;
+  check(hook.radaraddon$peek(1,2,ChunkStatus.BIOMES)==ready&&hook.holderReads==0,"resident FULL wins");hook.full=null;
+  check(hook.radaraddon$peek(1,2,ChunkStatus.BIOMES)==null,"absent holder fallback");check(hook.column==ChunkPos.asLong(1,2),"same column requested");hook.holder=new ChunkHolder(ChunkStatus.BIOMES);
+  check(hook.radaraddon$peek(1,2,ChunkStatus.BIOMES)==null&&!hook.holder.future.isDone(),"pending BIOMES not waited or completed");
+  hook.holder.future.complete(new Value(ready));check(hook.radaraddon$peek(1,2,ChunkStatus.BIOMES)==ready,"completed BIOMES preserved before FULL");
+  hook.holder.future=CompletableFuture.completedFuture(ChunkHolder.UNLOADED_CHUNK);check(hook.radaraddon$peek(1,2,ChunkStatus.BIOMES)==null,"unloaded future fallback");
+  hook.holder.future=new CompletableFuture<>();hook.holder.future.completeExceptionally(FAILURE);check(hook.radaraddon$peek(1,2,ChunkStatus.BIOMES)==null,"failed future fallback");
+  hook.holder.future=new CompletableFuture<>();hook.holder.future.cancel(false);check(hook.radaraddon$peek(1,2,ChunkStatus.BIOMES)==null,"cancelled future fallback");
   var player=new ServerPlayer();player.level=world;player.seat=new Entity();player.seat.type=new ResourceLocation("create","seat");player.seat.pos.shipyard=true;
   var support=new SupportHook();var box=new AABB();world.expected=player;
   check(support.radaraddon$support(world,player,box,true,null).isPresent(),"loaded support result preserved");check(!FlightReadScope.support(player),"support normal cleanup");
@@ -140,7 +166,6 @@ public class ReadScopesProbe {
 def main():
     sources = ROOT / 'src/main/java/com/yourname/radaraddon'
     methods = {
-        '__CACHE__': ('MixinServerChunkCacheRiderNoWait.java', 'private ChunkAccess radaraddon$weatherBiomeNow('),
         '__WEATHER__': ('MixinWeatherBiomeNoWait.java', 'private Holder<Biome> radaraddon$biome('),
         '__SUPPORT__': ('MixinEntityRiderNoSyncChunk.java', 'private Optional<BlockPos> radaraddon$support('),
         '__COLUMN__': ('MixinRiderWorldBlockCollisions.java', 'private BlockGetter radaraddon$column('),
@@ -150,6 +175,9 @@ def main():
         harness = harness.replace(marker, java_block((sources / 'mixin' / filename).read_text(encoding='utf-8'), signature))
     harness = harness.replace('__MISSING__', java_block((sources / 'world/RiderWorldHeight.java').read_text(encoding='utf-8'), 'public static boolean missingWorldColumn('))
     harness = harness.replace('__SEAT__', java_block((sources / 'world/RiderWorldHeight.java').read_text(encoding='utf-8'), 'public static boolean isFlightSeat('))
+    harness = adapt_harness(harness, sources)
+    route = java_block((sources / 'mixin/MixinServerChunkCacheRiderNoWait.java').read_text(encoding='utf-8'), 'private void radaraddon$riderNoWait(')
+    assert 'FlightReadScope.weather(' in route and 'radaraddon$peek(x, z, ChunkStatus.BIOMES)' in route
     with tempfile.TemporaryDirectory(prefix='flight-read-scopes-') as td:
         work = Path(td)
         out = compile_probe(work, [sources / 'world/FlightReadScope.java'], {'ReadScopesProbe': harness})

@@ -23,8 +23,11 @@ public final class CombatPerfProbe {
     public static final int SERVER_GAP_NS=WIDTH, RACK_ADMITTED=WIDTH+1, RACK_ADMIT_NS=WIDTH+2,
             DIRECT_ADMITTED=WIDTH+3, DIRECT_ADMIT_NS=WIDTH+4, GUIDANCE_BATCHES=WIDTH+5,
             GUIDANCE_NS=WIDTH+6, FLIGHT_STEPS=WIDTH+7, PHYSICS_NS=WIDTH+8, COLLISION_NS=WIDTH+9,
-            DETAIL_WIDTH=10;
-    public static final String DETAIL_CSV="integrated_end_gap_max_ns,rack_spawn_accepted,rack_spawn_ns,direct_missile_spawn_accepted,direct_missile_spawn_ns,guidance_batches,guidance_ns,flight_steps,flight_physics_ns,flight_collision_ns";
+            CAMPAIGN_NEW=WIDTH+10, CAMPAIGN_MOVED=WIDTH+11, CAMPAIGN_STEPS=WIDTH+12,
+            CAMPAIGN_NS=WIDTH+13, SCAR_VISITS=WIDTH+14, SCAR_NS=WIDTH+15, SCAR_NOT_READY=WIDTH+16,
+            DETAIL_WIDTH=17;
+    public static final String DETAIL_CSV="integrated_end_gap_max_ns,rack_spawn_accepted,rack_spawn_ns,direct_missile_spawn_accepted,direct_missile_spawn_ns,guidance_batches,guidance_ns,flight_steps,flight_physics_ns,flight_collision_ns"
+            +",campaign_new,campaign_transfers,campaign_step_calls,campaign_update_ns,scar_visits,scar_ns,scar_deferred_batches";
 
     public static void admitted(boolean rack, long start, boolean accepted) {
         if(!accepted || start == 0 || !enabled) return;

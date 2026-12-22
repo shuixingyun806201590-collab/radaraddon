@@ -238,6 +238,13 @@ final class DhGroundFrameTrace {
                 detail[CombatPerfProbe.GUIDANCE_BATCHES-CombatPerfProbe.WIDTH],detail[CombatPerfProbe.GUIDANCE_NS-CombatPerfProbe.WIDTH]/1e6,
                 detail[CombatPerfProbe.FLIGHT_STEPS-CombatPerfProbe.WIDTH],detail[CombatPerfProbe.PHYSICS_NS-CombatPerfProbe.WIDTH]/1e6,
                 detail[CombatPerfProbe.COLLISION_NS-CombatPerfProbe.WIDTH]/1e6,burst));
+        b.append(String.format(Locale.ROOT,
+                "Campaign logical rounds: new=%d transferred=%d step calls=%d update=%.2f ms (incl. cleanup, overlaps possible).%n"
+                +"Terrain recovery: checked=%d deferred batches=%d time=%.2f ms. Deferred counts include retries.%n",
+                detail[CombatPerfProbe.CAMPAIGN_NEW-CombatPerfProbe.WIDTH],detail[CombatPerfProbe.CAMPAIGN_MOVED-CombatPerfProbe.WIDTH],
+                detail[CombatPerfProbe.CAMPAIGN_STEPS-CombatPerfProbe.WIDTH],detail[CombatPerfProbe.CAMPAIGN_NS-CombatPerfProbe.WIDTH]/1e6,
+                detail[CombatPerfProbe.SCAR_VISITS-CombatPerfProbe.WIDTH],detail[CombatPerfProbe.SCAR_NOT_READY-CombatPerfProbe.WIDTH],
+                detail[CombatPerfProbe.SCAR_NS-CombatPerfProbe.WIDTH]/1e6));
 		b.append("Combat trace: PAC detonations (integrated server only)=").append(pac)
 			.append(", client FX packets=").append(fx)
 			.append("; combat_* CSV columns contain per-frame CPU submission times in ns (not GPU timings). Nested stores/icon times must not be summed.\n");
@@ -287,6 +294,7 @@ final class DhGroundFrameTrace {
 		}
 		b.append("Tail CSV: stage offsets are relative to AFTER_SKY, flip/poll are overlapping durations, CPU is render-thread CPU time; blanks mean missing hooks. AFTER_LEVEL LOWEST is not a guarantee of no subsequent listeners.\n");
         appendCombatWindows(b,m,"Launch",CombatPerfProbe.RACK_ADMITTED,CombatPerfProbe.DIRECT_ADMITTED);
+        appendCombatWindows(b,m,"Campaign new",CombatPerfProbe.CAMPAIGN_NEW,-1);
         appendCombatWindows(b,m,"Detonation",CombatPerfProbe.SAM_EVENTS,-1);
         appendCombatWindows(b,m,"FX",CombatPerfProbe.CLIENT_FX_CALLS,-1);
 		b.append("slowest 20 (t s from start, whole ms | sky>solid(incl. DH) solid>transl transl>end, ms | this mod: ");

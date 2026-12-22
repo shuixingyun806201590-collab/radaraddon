@@ -1,9 +1,11 @@
 package com.yourname.radaraddon.campaign;
 
+import com.yourname.radaraddon.debug.CombatPerfProbe;
+
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
-import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import com.yourname.radaraddon.world.FlightWorkPressure;
+import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -45,7 +47,7 @@ public final class CampaignScars {
     /** VERSION 2 (JRN-1): the states by name (CampaignStateNames); 1, their run-time numbers, still read (and written anew). */
     private static final int MAGIC = 0x52435343, VERSION = 2;
     private static final Map<Integer, CampaignScar> SCARS = new HashMap<>();
-    private static final Long2ObjectOpenHashMap<CampaignScarBatch> QUEUE = new Long2ObjectOpenHashMap<>();
+    private static final Long2ObjectLinkedOpenHashMap<CampaignScarBatch> QUEUE = new Long2ObjectLinkedOpenHashMap<>();
     /** node, x, z of every standing (or not yet replaced) fixed component of a placed node. */
     private static int[] areas = new int[0];
     private static boolean loaded, queueDirty, tanksChecked;
@@ -191,26 +193,48 @@ public final class CampaignScars {
         long now = l.getGameTime();
         if (now % 40 == 0) refreshAreas(l);
         if (now % 5 != 0 || QUEUE.isEmpty() || !live(l)) return;
-        int budget = BUDGET;
-        var it = QUEUE.long2ObjectEntrySet().iterator();
-        while (it.hasNext() && budget > 0) {
-            Long2ObjectMap.Entry<CampaignScarBatch> row = it.next();
-            long chunk = row.getLongKey();
-            if (l.getChunkSource().getChunkNow(ChunkPos.getX(chunk), ChunkPos.getZ(chunk)) == null) continue;   // waits for the chunk
-            budget -= apply(l, row.getValue());
-            it.remove();
-            queueDirty = true;
+        // setBlock(UPDATE_CLIENTS) still sends shape updates across chunk borders.
+        // Never load a missing neighbour just to repair an off-screen site.
+        long started = CombatPerfProbe.start();
+        int checked = 0, skipped = 0;
+        int tier = FlightWorkPressure.level();
+        int budget = tier >= 2 ? 96 : tier == 1 ? 512 : BUDGET;
+        long deadline = System.nanoTime() + (tier >= 2 ? 500_000L : tier == 1 ? 1_000_000L : 2_500_000L);
+        int visits = Math.min(QUEUE.size(), 96);
+        while (visits-- > 0 && budget > 0 && System.nanoTime() - deadline < 0) {
+            long chunk = QUEUE.firstLongKey();
+            CampaignScarBatch batch = QUEUE.getAndMoveToLast(chunk);
+            int x = ChunkPos.getX(chunk), z = ChunkPos.getZ(chunk);
+            if (!ready(l, x, z)) { skipped++; continue; }
+            int used = apply(l, batch, Math.min(512, budget), deadline);
+            budget -= used;
+            checked += used;
+            if (batch.remaining() == 0) QUEUE.remove(chunk);
+            if (used > 0) queueDirty = true;
+        }
+        if (started != 0L) {
+            CombatPerfProbe.add(CombatPerfProbe.SCAR_VISITS, checked);
+            CombatPerfProbe.add(CombatPerfProbe.SCAR_NOT_READY, skipped);
+            CombatPerfProbe.end(CombatPerfProbe.SCAR_NS, started);
         }
     }
 
-    /** Lowest blocks first, so sand and gravel land on what is under them. */
-    private static int apply(ServerLevel l, CampaignScarBatch b) {
-        int n = b.pos.size();
-        Integer[] order = new Integer[n];
-        for (int i = 0; i < n; i++) order[i] = i;
-        java.util.Arrays.sort(order, (a, c) -> Integer.compare(BlockPos.getY(b.pos.getLong(a)), BlockPos.getY(b.pos.getLong(c))));
+    private static boolean ready(ServerLevel l, int x, int z) {
+        var source = l.getChunkSource();
+        if (source.getChunkNow(x, z) == null) return false;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            if ((dx != 0 || dz != 0) && source.getChunkNow(x + dx, z + dz) == null) return false;
+        }
+        return true;
+    }
+
+    /** Lowest blocks first. A single expensive update can exhaust the time slice. */
+    private static int apply(ServerLevel l, CampaignScarBatch b, int limit, long deadline) {
+        int n = 0;
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-        for (int k : order) {
+        while (n < limit && b.remaining() > 0 && System.nanoTime() - deadline < 0) {
+            int k = b.take();
+            n++;
             p.set(b.pos.getLong(k));
             if (CampaignVillages.owns(l,p)) continue; // old queued scars cannot erase/recreate a later village plot
             BlockState want = Block.stateById(b.prior.getInt(k)), cur = l.getBlockState(p);
@@ -314,15 +338,15 @@ public final class CampaignScars {
             }
             if (queueDirty) {
                 int count = 0;
-                for (CampaignScarBatch b : QUEUE.values()) count += b.pos.size();
+                for (CampaignScarBatch b : QUEUE.values()) count += b.remaining();
                 try (DataOutputStream out = open(dir.resolve("queue.bin"))) {
                     CampaignStateNames.Out names = new CampaignStateNames.Out();
                     for (CampaignScarBatch b : QUEUE.values())
-                        for (int i = 0; i < b.pos.size(); i++) { names.index(b.prior.getInt(i)); names.index(b.placed.getInt(i)); }
+                        for (int i = 0; i < b.pos.size(); i++) if (b.outstanding(i)) { names.index(b.prior.getInt(i)); names.index(b.placed.getInt(i)); }
                     names.write(out);
                     out.writeInt(count);
                     for (CampaignScarBatch b : QUEUE.values())
-                        for (int i = 0; i < b.pos.size(); i++) { out.writeLong(b.pos.getLong(i)); out.writeInt(names.index(b.prior.getInt(i))); out.writeInt(names.index(b.placed.getInt(i))); }
+                        for (int i = 0; i < b.pos.size(); i++) if (b.outstanding(i)) { out.writeLong(b.pos.getLong(i)); out.writeInt(names.index(b.prior.getInt(i))); out.writeInt(names.index(b.placed.getInt(i))); }
                 }
                 queueDirty = false;
             }
@@ -359,7 +383,7 @@ public final class CampaignScars {
     static String status() {
         int journal = 0, queued = 0;
         for (CampaignScar s : SCARS.values()) journal += s.prior.size();
-        for (CampaignScarBatch b : QUEUE.values()) queued += b.pos.size();
+        for (CampaignScarBatch b : QUEUE.values()) queued += b.remaining();
         return "地形记录 " + journal + " 格（" + SCARS.size() + " 个节点），待复原 " + queued + " 格 / " + QUEUE.size() + " 区块";
     }
 }

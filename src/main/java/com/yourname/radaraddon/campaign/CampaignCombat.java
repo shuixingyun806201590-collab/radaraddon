@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.campaign;
 
+import com.yourname.radaraddon.debug.CombatPerfProbe;
+
 import com.yourname.radaraddon.*;
 import com.yourname.radaraddon.fleet.*;
 import com.yourname.radaraddon.flight.*;
@@ -52,6 +54,8 @@ public final class CampaignCombat {
         if(shooter!=null&&shooter.kind==CampaignKind.TOR)s.torShot=true;
         CampaignUnit victim=CampaignRuntime.unit(l,s.target);if(victim!=null){s.target=victim.contact;s.entityData.getCompound("ForgeData").putLong("target_ship",s.target);}s.shell=EntityType.loadEntityRecursive(s.entityData.copy(),l,x->x);if(s.shell==null)return false;s.shell.setUUID(s.id);
         s.shell.getPersistentData().putBoolean("CampaignLogical",true);map.put(s.id,s);d.shots.put(s.id,s.save());d.setDirty();
+        // Count only a new entry. Duplicate adoptions and restored saves are not launches.
+        CombatPerfProbe.count(e.isAddedToWorld() ? CombatPerfProbe.CAMPAIGN_MOVED : CombatPerfProbe.CAMPAIGN_NEW);
         if(e.isAddedToWorld()){e.getPersistentData().putBoolean("CampaignTransfer",true);e.discard();}WeaponFlightChunkSupport.forget(l,e.getUUID());return true;
     }
     static boolean isOurs(Entity e){return FleetRound.of(e)!=null||BreadMissileVsSafety.isRadaraddonEntity(e);}
@@ -79,10 +83,16 @@ public final class CampaignCombat {
             // Only rounds at a virtual unit (a live one is a real VS ship and takes real hits); only this mod's munitions (forEntity never returns null).
             if(victim!=null&&victim.alive()&&!victim.live()&&!com.yourname.radaraddon.guidance.ir.IrSeekerFlight.owns(e)&&!com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(e)&&e instanceof Projectile&&isOurs(e))transfers.add(e);});transfers.forEach(e->adopt(l,e));
         if(map.isEmpty())return;
+        long started=CombatPerfProbe.start();
+        int steps=0;
         AmmoBaseHeightService.setEnabled(true);AmmoBaseHeightService.prepare(l);AmmoBaseHeightService.drain(l);
-        for(CampaignShot s:new ArrayList<>(map.values()))if(!s.ended)step(l,d,s);
+        for(CampaignShot s:new ArrayList<>(map.values()))if(!s.ended){steps++;step(l,d,s);}
         for(CampaignShot s:new ArrayList<>(map.values()))if(s.ended){map.remove(s.id);d.shots.remove(s.id);d.setDirty();ActiveMissileIndex.remove(l,s.id);AmmoChunkLeases.release(l,s.id);}
         else if(d.clock%20==0){d.shots.put(s.id,s.save());d.setDirty();}
+        if(started!=0L){
+            CombatPerfProbe.add(CombatPerfProbe.CAMPAIGN_STEPS,steps);
+            CombatPerfProbe.end(CombatPerfProbe.CAMPAIGN_NS,started);
+        }
     }
     private static void step(ServerLevel l,CampaignSavedData d,CampaignShot s){
         Entity e=s.shell;if(s.impactPending){worldImpact(l,d,s);return;}
