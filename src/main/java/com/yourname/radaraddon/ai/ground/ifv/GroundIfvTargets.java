@@ -442,9 +442,18 @@ public final class GroundIfvTargets {
     static int offer(GroundIfvTarget[] out, int count, int cap, GroundIfvTarget candidate,
             Vec3 center, boolean armorFirst) {
         if (candidate == null) return count;
-        for (int i = 0; i < count; i++) if (out[i].key().equals(candidate.key())
-                || candidate.shipId() > 0 && candidate.shipId() == out[i].shipId()
-                || candidate.entityUuid() != null && candidate.entityUuid().equals(out[i].entityUuid())) return count;
+        for (int i = 0; i < count; i++) {
+            if (out[i].key().equals(candidate.key())) return count;
+            if (candidate.shipId() > 0 && candidate.shipId() == out[i].shipId()) {
+                // A passenger may have introduced the same hull as a generic ship.
+                // Keep one contact, with the validated armor provider's identity.
+                if (!armorFirst || armorPriority(candidate) <= armorPriority(out[i])) return count;
+                System.arraycopy(out, i + 1, out, i, count - i - 1);
+                out[--count] = null;
+                break;
+            }
+            if (candidate.entityUuid() != null && candidate.entityUuid().equals(out[i].entityUuid())) return count;
+        }
         double distance = rank(candidate, center, armorFirst);
         int place = count;
         while (place > 0 && rank(out[place - 1], center, armorFirst) > distance) place--;

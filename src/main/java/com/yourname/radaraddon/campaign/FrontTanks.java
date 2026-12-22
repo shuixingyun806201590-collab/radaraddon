@@ -160,7 +160,10 @@ final class FrontTanks {
     }
 
     // One candidate per construction slice, only over the already simulated terrain.
-    private boolean advance(ServerLevel l,FrontSector area,FrontTank v,long time){
+    private boolean advance(ServerLevel l,FrontSector area,FrontTank v){
+        // FrontTank.nextOrder and searchAt are world ticks, unlike the front's
+        // paused reinforcement clock. Mixing clocks stranded old saves after a retry.
+        long time=l.getGameTime();
         if(v==null || !v.present(l) || v.goal!=null || time<v.searchAt)return false;
         var ship=VsPhysics.loadedShipById(l,v.id);
         var bp=GroundTankSpawner.blueprint(l,"n54");
@@ -229,7 +232,7 @@ final class FrontTanks {
         if((passTurn++&1)==0){
             int first=Math.floorMod(passTurn/2,slots.length);
             for(int j=0;j<slots.length;j++)
-                if(advance(l,section,slots[(first+j)%slots.length],time))return true;
+                if(advance(l,section,slots[(first+j)%slots.length]))return true;
         }
         for(int n=0;n<slots.length;n++){
             int i=Math.floorMod(turn++,slots.length);

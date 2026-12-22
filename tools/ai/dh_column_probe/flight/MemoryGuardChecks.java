@@ -11,6 +11,15 @@ public final class MemoryGuardChecks {
         assert p.update(sec, -1, -1, 500, 1024) == 0;
         assert p.update(sec, -1, -1, 955, 1024) == 1;
         p.reset();
+        // Windows headroom alone must not readmit optional work on a full heap.
+        assert p.update(sec, 8000, 8000, 18100, 18432) == 1;
+        assert p.update(sec*6, 8000, 8000, 18100, 18432) == 1;
+        assert p.update(sec*7, 8000, 8000, 18100, 18432) == 1;
+        assert p.update(sec*8, 8000, 8000, 18100, 18432) == 2;
+        for(int i=9;i<20;i++)assert p.update(sec*i, 8000, 8000, 17000, 18432) == 2;
+        for(int i=20;i<30;i++)p.update(sec*i, 8000, 8000, 13000, 18432);
+        assert p.update(sec*30, 8000, 8000, 13000, 18432) == 0;
+        p.reset();
         assert p.update(sec, 8000, 5000, 500, 1024) == 1;
         assert p.update(sec, 8000, 0, 500, 1024) == 2;
         p.reset();

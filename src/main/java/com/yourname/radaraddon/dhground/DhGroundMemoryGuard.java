@@ -20,10 +20,19 @@ public final class DhGroundMemoryGuard {
     static final class Policy {
         private int state;
         private long safeSince;
-        private int good;
+        private int good, tightSamples;
+        private long lastTight;
 
         int update(long now, long phys, long available, long used, long ceiling) {
-            int demand = low(phys, 1024) || low(available, 2048) ? 2
+            // Windows commit can recover while the Java heap stays saturated.
+            // One transient high-water mark before a collection is not a stall.
+            if (ceiling > 0 && used >= ceiling * .95) {
+                tightSamples = tightSamples == 0 || now <= lastTight || now - lastTight > 2 * SECOND
+                        ? 1 : Math.min(3, tightSamples + 1);
+                lastTight = now;
+            } else tightSamples = 0;
+            boolean saturated = tightSamples == 3 || (state == 2 && ceiling > 0 && used >= ceiling * .91);
+            int demand = low(phys, 1024) || low(available, 2048) || saturated ? 2
                     : low(phys, 2048) || low(available, 5120)
                     || (ceiling > 0 && used >= ceiling * .93) ? 1 : 0;
             if (demand >= state || low(phys, state == 2 ? 1536 : 2560)
@@ -39,7 +48,7 @@ public final class DhGroundMemoryGuard {
         }
 
         private static boolean low(long measured, long threshold) { return measured >= 0 && measured <= threshold; }
-        void reset() { state = good = 0; }
+        void reset() { state = good = tightSamples = 0; lastTight = 0; }
     }
 
     /** No allocation on ordinary frame/tick checks. Log transitions and a slow heartbeat under stress. */

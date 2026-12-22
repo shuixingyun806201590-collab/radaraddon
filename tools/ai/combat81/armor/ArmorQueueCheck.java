@@ -25,6 +25,11 @@ public final class ArmorQueueCheck {
                 assert out[0].key().equals("provider:B");
                 assert out[1].shipId() == 1 && out[2].shipId() == 3 && out[3].shipId() == 0;
                 assert out[31].key().equals("infantry:29");
+                count = GroundIfvTargets.offer(out,count,out.length,
+                        target("provider:passenger",3,"radaraddon:armor_support",65),Vec3.ZERO,true);
+                assert count == 32 && out[0].key().equals("provider:passenger");
+                assert out[1].shipId()==2 && out[2].shipId()==1 && out[3].shipId()==0;
+                assert out[31].key().equals("infantry:29");
             } else {
                 assert out[0].shipId() == 0 && out[31].key().equals("infantry:32");
             }
