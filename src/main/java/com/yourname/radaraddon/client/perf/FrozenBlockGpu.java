@@ -21,7 +21,7 @@ public final class FrozenBlockGpu {
     private static ShaderInstance shader;
     private static final ArrayList<FrozenBlockGpu> resident=new ArrayList<>();
     private static long bytes, nextCheck;
-    private final WeakReference<FrozenVertices> owner;
+    private final WeakReference<Object> owner;
     private final VertexBuffer vbo;
     private final int size;
     private final ShaderInstance generation;
@@ -37,11 +37,11 @@ public final class FrozenBlockGpu {
         }
     }
 
-    private FrozenBlockGpu(FrozenVertices vertices, VertexBuffer vbo){
-        owner=new WeakReference<>(vertices);
+    private FrozenBlockGpu(Object lifetime, int count, VertexBuffer vbo){
+        owner=new WeakReference<>(lifetime);
         this.vbo=vbo;
         generation=shader;
-        size=vertices.count()*FrozenVertices.STRIDE;
+        size=count*FrozenVertices.STRIDE;
     }
 
     public static void collect(boolean all){
@@ -67,6 +67,12 @@ public final class FrozenBlockGpu {
 
     /** Takes ownership of batch, including release via VertexBuffer.upload. */
     public static FrozenBlockGpu upload(FrozenVertices vertices,BufferBuilder.RenderedBuffer batch){
+        return uploadStatic(vertices,batch);
+    }
+
+    /** Render thread, already checked NEW_ENTITY cutout geometry. No CPU mirror required. */
+    public static FrozenBlockGpu uploadStatic(Object lifetime,BufferBuilder.RenderedBuffer batch){
+        int count=batch.drawState().vertexCount();
         VertexBuffer buffer=new VertexBuffer(VertexBuffer.Usage.STATIC);
         try{
             buffer.bind();
@@ -75,15 +81,22 @@ public final class FrozenBlockGpu {
             buffer.close();
             throw e;
         }finally{VertexBuffer.unbind();}
-        var handle=new FrozenBlockGpu(vertices,buffer);
+        var handle=new FrozenBlockGpu(lifetime,count,buffer);
         bytes+=handle.size;
         resident.add(handle);
         return handle;
     }
 
     public boolean draw(PoseStack.Pose pose,MultiBufferSource source,int light){
-        if(generation!=shader || vbo.isInvalid() || source!=Minecraft.getInstance().renderBuffers().bufferSource())return false;
-        var layer=Sheets.cutoutBlockSheet();
+        return draw(pose,source,light,Sheets.cutoutBlockSheet());
+    }
+
+    public boolean valid(){
+        return generation==shader && !vbo.isInvalid();
+    }
+
+    public boolean draw(PoseStack.Pose pose,MultiBufferSource source,int light,RenderType layer){
+        if(!valid() || source!=Minecraft.getInstance().renderBuffers().bufferSource())return false;
         var previous=RenderSystem.getShader();
         layer.setupRenderState();
         try{

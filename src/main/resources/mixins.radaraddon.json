@@ -26,6 +26,7 @@
         "MixinRegionalWeatherChunk",
         "MixinWeatherBiomeNoWait",
         "MixinFlightLocationBiome",
+        "MixinClockworkWandGate",
         "vmod.MixinLoadedToolRay",
         "vmod.MixinPlacementQueue",
         "vmod.MixinPlacementBounds",

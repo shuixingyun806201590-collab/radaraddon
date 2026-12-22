@@ -670,7 +670,7 @@ public final class DhGroundServer {
 		boolean urgent=VS_PRIORITY && tick<vsPriorityUntil;
         // Only the visual terrain workers yield extra CPU. VS collision preparation, real
         // loaded chunks and persistent 20 km combat tickets are not touched.
-        boolean lowFlight=FlightWorkPressure.active();
+        boolean lowFlight=FlightWorkPressure.active() || FlightWorkPressure.level() >= 2;
 		if (LEGACY_PERMIT_GOVERNOR && !urgent && !lowFlight) {
             // Return any extra low-flight holdbacks before restoring the legacy policy.
             if (heldBack>half) { gate.release(heldBack-half); heldBack=half; }

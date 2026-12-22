@@ -22,6 +22,9 @@ public final class DhGroundFrameTail {
     private static final ThreadMXBean MX=ManagementFactory.getThreadMXBean();
     private static volatile boolean active;
     private static long clientStart,serverStart,postStart,allocStart;
+    private static long serverEnd;
+    private static int starts,ends;
+    private static final DhGroundFrameEvidence evidence=new DhGroundFrameEvidence();
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void clientTick(TickEvent.ClientTickEvent e) {
         if(!active)return;
@@ -56,7 +59,10 @@ public final class DhGroundFrameTail {
         if(!active)return;
         if(e.phase==TickEvent.Phase.START) serverStart=System.nanoTime();
         else if(serverStart!=0) {
-            CombatPerfProbe.max(CombatPerfProbe.SERVER_TICK_MAX_NS,System.nanoTime()-serverStart);
+            long now = System.nanoTime();
+            CombatPerfProbe.max(CombatPerfProbe.SERVER_TICK_MAX_NS,now-serverStart);
+            if(serverEnd != 0) CombatPerfProbe.max(CombatPerfProbe.SERVER_GAP_NS,now-serverEnd);
+            serverEnd=now;
             CombatPerfProbe.count(CombatPerfProbe.SERVER_TICKS);
             serverStart=0;
         }
@@ -76,7 +82,7 @@ public final class DhGroundFrameTail {
     private static Thread owner;
     private static long sky,flipStart,pollStart,flip,poll,flipN,pollN,cpu0,levelN;
     private DhGroundFrameTail() {}
-    static void start() { owner=Thread.currentThread(); clientStart=postStart=serverStart=0; active=true; boundary(0); }
+    static void start() { owner=Thread.currentThread(); clientStart=postStart=serverStart=serverEnd=0; evidence.begin(); active=true; boundary(0); }
     static void stop() { active=false; clientStart=postStart=0; owner=null; }
     private static boolean valid() { return active && sky!=0 && Thread.currentThread()==owner; }
     private static long cpu() {
@@ -84,7 +90,7 @@ public final class DhGroundFrameTail {
     }
     static void boundary(long t) {
         sky=t; Arrays.fill(stamps,-1); flipStart=pollStart=0;
-        flip=poll=flipN=pollN=levelN=0; cpu0=cpu();
+        starts=ends=0; flip=poll=flipN=pollN=levelN=0; cpu0=cpu();
     }
     private static void mark(int i) {
         if(valid() && stamps[i]<0) stamps[i]=System.nanoTime()-sky;
@@ -95,7 +101,9 @@ public final class DhGroundFrameTail {
     }
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void tickHigh(TickEvent.RenderTickEvent e) {
-        if(e.phase==TickEvent.Phase.END) mark(1); else mark(3);
+        if(!valid())return;
+        if(e.phase==TickEvent.Phase.END) { ends++; mark(1); }
+        else { starts++; mark(3); }
     }
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void tickLow(TickEvent.RenderTickEvent e) {
@@ -109,12 +117,15 @@ public final class DhGroundFrameTail {
     public static void pollEnd() {
         if(valid() && pollStart!=0) { poll+=System.nanoTime()-pollStart; pollN++; pollStart=0; }
     }
-    static void copy(long[] rows,int at,long end) {
+    static void presented(long[] rows,int at) { evidence.sample(rows,at); }
+
+    static int copy(long[] rows,int at,long end) {
         long span=end-sky;
         for(int i=0;i<5;i++) rows[at+i]=stamps[i]>=0 && stamps[i]<=span?stamps[i]:-1;
         rows[at+5]=flipN>0?flip:-1; rows[at+6]=pollN>0?poll:-1;
         rows[at+7]=flipN; rows[at+8]=pollN;
         long c=cpu(); rows[at+9]=c>=0 && cpu0>=0?Math.max(0,c-cpu0):-1;
         rows[at+10]=levelN;
+        return DhGroundFrameEvidence.classify(rows,at,starts,ends);
     }
 }

@@ -17,8 +17,12 @@ public final class FlightTraceContext {
     public static void reset() { paused = false; correctionUntil = 0; }
 
     public static int interval(long start, boolean gap, long flips, long polls) {
+        return interval(start, gap, flips == 1 && polls == 1);
+    }
+
+    public static int interval(long start, boolean gap, boolean verified) {
         long spark = sparkUntil;
-        int bits = (gap ? 1 : 0) | (flips != 1 || polls != 1 ? 2 : 0) | (paused ? 4 : 0)
+        int bits = (gap ? 1 : 0) | (verified ? 0 : 2) | (paused ? 4 : 0)
                 | (correctionUntil != 0 && correctionUntil > start ? 8 : 0)
                 | (spark != 0 && spark > start ? 16 : 0);
         paused = false;
@@ -45,7 +49,7 @@ public final class FlightTraceContext {
 
         public String report() {
             String counts = String.format(Locale.ROOT,
-                    "context_flags (overlap): gap2s=1 flip_or_poll_count_ne_1=2 paused=4 position_jump32_1.5s=8 spark_stop_15s=16 counts=%s excluded_s=%.3f%n",
+                    "context_flags (overlap): gap2s=1 unverified_render=2 paused=4 position_jump32_1.5s=8 spark_stop_15s=16 counts=%s excluded_s=%.3f%n",
                     Arrays.toString(reasons), skipped / 1e9);
             if (n == 0) return counts + "unflagged n=0\n";
             Arrays.sort(times,0,n);

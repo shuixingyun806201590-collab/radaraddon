@@ -137,6 +137,7 @@ public final class MunitionRuntime {
         }
         emptyTicks=0;
         long started=System.nanoTime(),physics=0,collision=0;
+        int flightSteps=0;
         if(!AmmoBaseHeightService.enabled())AmmoBaseHeightService.setEnabled(true);
         interactionFrame.capture(level);
         tickRecords.clear(); tickRecords.addAll(data.records.values());
@@ -194,6 +195,7 @@ public final class MunitionRuntime {
             }
             long simulationNs=System.nanoTime()-pt;
             physics+=simulationNs;
+            flightSteps++;
             if(!r.result.valid) { metrics.invalidSteps++; stall(r); continue; }
             long ct=System.nanoTime();
             boolean clear=collide(r);
@@ -214,6 +216,7 @@ public final class MunitionRuntime {
         data.records.values().removeIf(r->r.terminated);
         data.setDirty();
         MunitionNetwork.sync(level,records(),metrics);
+        com.yourname.radaraddon.debug.CombatPerfProbe.simulated(flightSteps,physics,collision);
         metrics.physics.add(physics); metrics.collision.add(collision); metrics.total.add(System.nanoTime()-started);
     }
 

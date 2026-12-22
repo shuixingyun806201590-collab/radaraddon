@@ -49,10 +49,12 @@ public final class RackNativeFire {
         if(ours && entity instanceof Projectile projectile) projectile.setOwner(active.operator);
         boolean accepted;
         if(ours) active.admitting=true;
+        long traceStart=com.yourname.radaraddon.debug.CombatPerfProbe.start();
         try { accepted=CrewRackGps.admit(level,pos,entity,()->com.yourname.radaraddon.crew.CrewRackRadarLaunch.admit(level,pos,entity,
             ()->com.yourname.radaraddon.crew.CrewIrService.admit(level,pos,entity,
             ()->com.yourname.radaraddon.crew.CrewArmLaunch.admit(level,pos,entity,()->level.addFreshEntity(entity))))); }
         finally { if(ours) active.admitting=false; }
+        com.yourname.radaraddon.debug.CombatPerfProbe.admitted(true,traceStart,accepted);
         if(ours && accepted) active.admitted++;
         return accepted;
     }

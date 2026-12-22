@@ -924,13 +924,17 @@ final class CampaignCityBuild {
 
     private static void plannerCheckpoint() {
         long now = System.nanoTime();
-        int pressure = com.yourname.radaraddon.world.TerrainPacing.integrated(now);
-        boolean contention = com.yourname.radaraddon.world.TerrainPacing.contended(now);
-        if ((!contention && pressure == 0) || Thread.currentThread().isInterrupted()) return;
+        if (Thread.currentThread().isInterrupted()) return;
+        int pressure = Math.max(com.yourname.radaraddon.world.FlightWorkPressure.level(),
+                com.yourname.radaraddon.world.TerrainPacing.integrated(now));
         Runtime vm = Runtime.getRuntime();
-        if (contention || com.yourname.radaraddon.dhground.DhGroundMemoryGuard.pressure() > 0
-                || vm.totalMemory() - vm.freeMemory() >= vm.maxMemory() * 85 / 100)
-            java.util.concurrent.locks.LockSupport.parkNanos(pressure == 2 ? 2_000_000L : 500_000L);
+        boolean tight = vm.totalMemory() - vm.freeMemory() >= vm.maxMemory() * 85 / 100
+                || com.yourname.radaraddon.dhground.DhGroundMemoryGuard.pressure() > 0;
+        // This callback only runs on the single planner worker. Keep making
+        // bounded progress, including during a prolonged server or GL stall.
+        if (tight || pressure > 0 || com.yourname.radaraddon.world.TerrainPacing.contended(now))
+            java.util.concurrent.locks.LockSupport.parkNanos(pressure == 2 ? (tight ? 12_000_000L : 4_000_000L)
+                    : tight ? 2_000_000L : 500_000L);
     }
 
     static String status(ServerLevel l) {

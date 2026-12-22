@@ -103,8 +103,16 @@ public final class ShipChunkResendServer {
                 if (ShipRenderHealPlan.isVerify(DUE_STEPS[i])) continue;
                 Object ship = find(ships, DUE_IDS[i]);
                 if (ship == null) continue;
-                int[] sent = resend(level, ship, null, ShipRenderHealPlan.MAX_CHUNKS_PER_SHIP);
-                if (sent[1] > 0) log(DUE_IDS[i], sent, DUE_STEPS[i] + 1);
+                // The manual repair command stays synchronous. Automatic repairs share the growth
+                // scheduler's packet budget. At dispatch the hull and watchers are looked up again.
+                int queued = 0;
+                for (long chunkKey : VsPhysics.activeChunks(ship)) {
+                    int cx = ChunkPos.getX(chunkKey), cz = ChunkPos.getZ(chunkKey);
+                    LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+                    if (chunk == null || isEmpty(chunk) || VsPhysics.playersWatchingShipChunk(level, cx, cz).isEmpty()) continue;
+                    ShipChunkGrowthResend.initial(key, DUE_IDS[i], chunkKey, DUE_STEPS[i] + 1);
+                    if (++queued >= ShipRenderHealPlan.MAX_CHUNKS_PER_SHIP) break;
+                }
             }
         }
     }

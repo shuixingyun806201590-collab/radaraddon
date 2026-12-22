@@ -5,7 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.phys.HitResult;
+import com.yourname.radaraddon.world.FlightSightRead;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
@@ -32,8 +32,8 @@ final class CampaignSight {
         if (hit != null && now - hit[0] < HOLD) return hit[1] != 0;
         // A line through a chunk that is not loaded: VS's clip loaded it on the server thread (hitch 10-25: 2.3 s tick, getChunkBlocking under
         // CampaignSight). Past the loaded area the player cannot see the unit anyway: not visible, no ray.
-        boolean clear = pathLoaded(l, eye, to) && !terrainBlocks(l, eye, to) && l.clip(new ClipContext(eye, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p))
-                .getType() == HitResult.Type.MISS;
+        boolean clear = pathLoaded(l, eye, to) && !terrainBlocks(l, eye, to) && FlightSightRead.clear(l,
+                new ClipContext(eye, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
         if (CACHE.size() > 4096) CACHE.clear();
         CACHE.put(key, new long[]{now, clear ? 1 : 0});
         return clear;

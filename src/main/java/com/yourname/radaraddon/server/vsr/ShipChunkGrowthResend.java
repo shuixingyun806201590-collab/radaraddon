@@ -3,12 +3,10 @@ package com.yourname.radaraddon.server.vsr;
 import com.yourname.radaraddon.RadarAddonLog;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import javax.annotation.Nullable;
@@ -51,7 +49,7 @@ public final class ShipChunkGrowthResend {
 
 	/** Per level: ship id -> its active chunk keys last seen. */
 	private static final Map<ResourceKey<Level>, Map<Long, Set<Long>>> KNOWN = new HashMap<>();
-	private static final ArrayDeque<Due> QUEUE = new ArrayDeque<>();
+	private static final ShipRetryQueue<Due> QUEUE = new ShipRetryQueue<>();
 	// Only a handful of previously observed nonempty shipyard chunks may
     // be waiting for a read-back. No ticking neighbours or blocking getChunk.
     private static final int READ_LIMIT = 4, WAIT = 36;
@@ -67,7 +65,13 @@ public final class ShipChunkGrowthResend {
 
 	private ShipChunkGrowthResend() {}
 
-	private record Due(ResourceKey<Level> level, long ship, long chunk, long at, int pass) {}
+	private record Due(ResourceKey<Level> level, long ship, long chunk, long at, int pass, boolean growth) {}
+
+    // Called by ShipChunkResendServer before this tick's drain. Keep no chunk, player or ship references.
+    static void initial(ResourceKey<Level> level, long ship, long chunk, int pass) {
+        long at = tick + 1;
+        QUEUE.add(at, new Due(level, ship, chunk, at, pass, false));
+    }
 
 	public static long chunksSent() {
 		return chunksSent;
@@ -101,7 +105,7 @@ public final class ShipChunkGrowthResend {
 		return "polls " + polls + ", grown " + grown + ", queued " + QUEUE.size() + ", tick " + tick;
 	}
 
-	@SubscribeEvent
+	@SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOW)
 	public static void onServerTick(TickEvent.ServerTickEvent event) {
 		if (event.phase != TickEvent.Phase.END) {
 			return;
@@ -148,9 +152,10 @@ public final class ShipChunkGrowthResend {
 			}
 		}
 		int sent = 0;
-		// Only delayed visual retries. Keep the FIFO intact and catch up on overdue work.
-		int pressure = com.yourname.radaraddon.world.FlightFramePressure.recent(System.nanoTime());
-		int limit = QUEUE.isEmpty() || QUEUE.peekFirst().at() + 20 < tick ? MAX_PER_TICK : MAX_PER_TICK >> pressure;
+        if (QUEUE.size() == 0 && READING.isEmpty()) return;
+        int pressure = Math.max(com.yourname.radaraddon.world.FlightFramePressure.recent(System.nanoTime()),
+                com.yourname.radaraddon.world.FlightWorkPressure.level());
+        int limit = ShipRetryQueue.sends(pressure);
         for (var it=READING.entrySet().iterator(); it.hasNext();) {
             var entry=it.next();
             Due d=entry.getKey();
@@ -162,18 +167,21 @@ public final class ShipChunkGrowthResend {
             if (!expired && (ready==null || sent>=limit)) continue;
             it.remove();
             try {
-                if (ready!=null && sent<limit && resend(level,d,ready,true)) sent++;
+                if (ready!=null && sent>=limit) QUEUE.add(tick+1,d);
+                else if (ready!=null && resend(level,d,ready,true)) sent++;
             } finally { release(level,d); }
         }
         int attempts=0;
-        while (!QUEUE.isEmpty() && QUEUE.peekFirst().at() <= tick && sent < limit && attempts++ < MAX_PER_TICK) {
-            Due d = QUEUE.pollFirst();
+        while (sent < limit && attempts++ < MAX_PER_TICK) {
+            Due d = QUEUE.next(tick);
+            if (d == null) break;
             ServerLevel level = server.getLevel(d.level());
-            if (level == null) continue;
+            if (level == null || !VsPhysics.isLiveLevel(level)) continue;
             LevelChunk chunk=level.getChunkSource().getChunkNow(ChunkPos.getX(d.chunk()),ChunkPos.getZ(d.chunk()));
+            if (chunk==null && !d.growth()) continue; // new-ship retries never load a chunk
             if (chunk==null && READING.size()>=READ_LIMIT) {
-                QUEUE.addFirst(d);
-                break;
+                QUEUE.add(tick+1,d);
+                continue;
             }
             if (resend(level,d,chunk,false)) sent++;
         }
@@ -220,28 +228,13 @@ public final class ShipChunkGrowthResend {
 				} else if (filled.add(c) && !fresh && !first) {
 					grown++;
 					for (int i = 0; i < AFTER_TICKS.length; i++) {
-						enqueue(new Due(key, id, c, tick + AFTER_TICKS[i], i + 1));
+						long at = tick + AFTER_TICKS[i];
+                        QUEUE.add(at, new Due(key, id, c, at, i + 1, true));
 					}
 				}
 			}
 		}
 		ships.keySet().retainAll(seen);
-	}
-
-	/** In time order (the queue is short: the passes of the chunks grown in the last 10 s). */
-	private static void enqueue(Due d) {
-		if (QUEUE.isEmpty() || QUEUE.peekLast().at() <= d.at()) {
-			QUEUE.addLast(d);
-			return;
-		}
-		List<Due> tail = new ArrayList<>();
-		while (!QUEUE.isEmpty() && QUEUE.peekLast().at() > d.at()) {
-			tail.add(QUEUE.pollLast());
-		}
-		QUEUE.addLast(d);
-		for (int i = tail.size() - 1; i >= 0; i--) {
-			QUEUE.addLast(tail.get(i));
-		}
 	}
 
 	/** One re-send of a grown chunk; false when there was nothing to send (gone, empty, or no one to send to). */
@@ -255,7 +248,7 @@ public final class ShipChunkGrowthResend {
         if(!owned || (chunk!=null && ShipChunkResendServer.isEmpty(chunk)))return false;
         Set<ServerPlayer> to = new LinkedHashSet<>(VsPhysics.playersWatchingShipChunk(level, cx, cz));
         int watching = to.size();
-        {
+        if (d.growth()) {
             int asked = 0;
 			for (long c : active) {
 				if (asked >= PEERS) {
@@ -288,6 +281,10 @@ public final class ShipChunkGrowthResend {
 			p.connection.send(packet);
 			packets++;
 		}
+        if (!d.growth()) {
+            if (packets != 0) ShipChunkResendServer.log(d.ship(), new int[] {1, packets}, d.pass());
+            return packets != 0;
+        }
 		tried(cx + "," + cz + " pass " + d.pass() + (loaded ? " (read back)" : "") + ": watching " + watching + ", with the ship's others " + to.size()
 				+ ", ship " + (ship != null) + ", sent " + packets);
 		if (packets == 0) {

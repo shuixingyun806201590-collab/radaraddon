@@ -83,7 +83,9 @@ public final class TacWeapons {
             nbt.putLong(com.yourname.radaraddon.guidance.aam.IrLaunchCueService.NBT_SHOT,
                     com.yourname.radaraddon.guidance.aam.IrLaunchCueService.nextShot());
         }
+        long traceStart = com.yourname.radaraddon.debug.CombatPerfProbe.start();
         if (!sl.addFreshEntity(missile)) return false;
+        com.yourname.radaraddon.debug.CombatPerfProbe.admitted(false, traceStart, true);
         if (!close) MissileGuidanceSystem.register(missile, targetId);
         else com.yourname.radaraddon.RadarAddonMod.LOGGER.debug("[ai-fox2-launch] own={} target={} missile={} range={} handoff={}",
                 myId, targetId, missile.getUUID(), Math.round(own.distanceTo(target)), "AI_SIMPLE");

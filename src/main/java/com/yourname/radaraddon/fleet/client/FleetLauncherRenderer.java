@@ -23,7 +23,7 @@ public class FleetLauncherRenderer implements BlockEntityRenderer<FleetLauncherB
   float[] a=new float[16];for(int i=0;i<be.kind().cells;i++)a[i]=be.kind().sam()?be.launchAge(i,pt):be.hatch(i,pt);
   p.pushPose();shift(be,p);p.translate(.5,0,.5);p.mulPose(Axis.YP.rotationDegrees(180-be.getBlockState().getValue(FleetLauncherBlock.FACING).toYRot()));p.translate(-.5,0,-.5);
   if(be.kind().sam())SamModels.launcher(be.kind(),be.mask(),a,p,b,light,overlay);
-  else FleetModels.launcher(be.kind(),be.mask(),a,be.capGone(),p,b,light,overlay);p.popPose();
+  else FleetModels.launcher(be.kind(),be.mask(),a,be.capGone(),p,b,light,overlay,be.getLevel()==net.minecraft.client.Minecraft.getInstance().level);p.popPose();
  }
  /** Wrench nudge (RackVisualShift): world-axis pixels before facing rotation, same as the baked-model racks. */
  private static void shift(FleetLauncherBlockEntity be,PoseStack p){

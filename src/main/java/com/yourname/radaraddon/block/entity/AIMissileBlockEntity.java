@@ -245,7 +245,9 @@ public class AIMissileBlockEntity extends BlockEntity implements MenuProvider {
 
 		RackVsLaunch.stampShipVelocityBeforeSpawn(missile, level, this.worldPosition);
 		if (optical != null && !OpticalWeaponService.bindObservedAgm(missile, optical)) return false;
+		long traceStart = com.yourname.radaraddon.debug.CombatPerfProbe.start();
 		if (!level.addFreshEntity(missile)) return false;
+		com.yourname.radaraddon.debug.CombatPerfProbe.admitted(false, traceStart, true);
 		if (optical != null) OpticalAiLaunches.consumed(level, worldPosition);
 		if (useVls) {
 			VlsFlight.leaveTube(missile, launch);

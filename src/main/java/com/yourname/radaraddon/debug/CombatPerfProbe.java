@@ -19,6 +19,29 @@ public final class CombatPerfProbe {
             +",dynamic_upload_calls,dynamic_upload_bytes,dynamic_upload_ns,named_upload_calls,named_upload_bytes,named_upload_ns,near_queries_saved,quad_stream_calls,quad_stream_bytes,quad_stream_ns,quad_stream_busy"
             +",client_pre_ns,client_post_ns,client_entities_ns,chunk_packet_ns,chunk_packet_calls,dh_client_tick_ns,client_tick_max_ns,client_tick_alloc_bytes"
             +",track_hulls_seen,track_render_ns,soldier_draws,soldier_render_ns,ground_sight_queries,ground_sight_unready";
+    // Appended after the original CSV fields to keep existing column indexes.
+    public static final int SERVER_GAP_NS=WIDTH, RACK_ADMITTED=WIDTH+1, RACK_ADMIT_NS=WIDTH+2,
+            DIRECT_ADMITTED=WIDTH+3, DIRECT_ADMIT_NS=WIDTH+4, GUIDANCE_BATCHES=WIDTH+5,
+            GUIDANCE_NS=WIDTH+6, FLIGHT_STEPS=WIDTH+7, PHYSICS_NS=WIDTH+8, COLLISION_NS=WIDTH+9,
+            DETAIL_WIDTH=10;
+    public static final String DETAIL_CSV="integrated_end_gap_max_ns,rack_spawn_accepted,rack_spawn_ns,direct_missile_spawn_accepted,direct_missile_spawn_ns,guidance_batches,guidance_ns,flight_steps,flight_physics_ns,flight_collision_ns";
+
+    public static void admitted(boolean rack, long start, boolean accepted) {
+        if(!accepted || start == 0 || !enabled) return;
+        end(rack ? RACK_ADMIT_NS : DIRECT_ADMIT_NS, start);
+        count(rack ? RACK_ADMITTED : DIRECT_ADMITTED);
+    }
+    public static void simulated(int steps,long physics,long collision) {
+        if(!enabled) return;
+        add(FLIGHT_STEPS,steps);
+        add(PHYSICS_NS,physics);
+        add(COLLISION_NS,collision);
+    }
+    public static void guided(long elapsed) {
+        if(!enabled) return;
+        add(GUIDANCE_NS,elapsed);
+        count(GUIDANCE_BATCHES);
+    }
     // Only render thread calls trackHull and drain. Do not retain world or ship objects.
     private static final long[] seen = new long[256];
     private static int hulls;
@@ -28,13 +51,13 @@ public final class CombatPerfProbe {
         seen[hulls++]=id;
         count(TRACK_HULLS);
     }
-    private static final AtomicLongArray VALUES=new AtomicLongArray(WIDTH);
+    private static final AtomicLongArray VALUES=new AtomicLongArray(WIDTH+DETAIL_WIDTH);
     private static volatile boolean enabled;
     private CombatPerfProbe() {}
     public static void enable(boolean value) {
         enabled=false;
         hulls=0;
-        for(int i=0;i<WIDTH;i++) VALUES.set(i,0L);
+        for(int i=0;i<VALUES.length();i++) VALUES.set(i,0L);
         enabled=value;
     }
     public static long start() { return enabled ? System.nanoTime() : 0L; }
@@ -53,6 +76,12 @@ public final class CombatPerfProbe {
         add(named ? NAMED_NS : DYNAMIC_NS,ns);
     }
     public static void count(int metric) { if(enabled) VALUES.incrementAndGet(metric); }
+    public static void drainDetails(long[] row,int offset) {
+        for(int i=0;i<DETAIL_WIDTH;i++) {
+            long value=VALUES.getAndSet(WIDTH+i,0L);
+            if(row!=null) row[offset+i]=value;
+        }
+    }
     public static void drain(long[] row,int offset) {
         hulls=0;
         for(int i=0;i<WIDTH;i++) row[offset+i]=VALUES.getAndSet(i,0L);

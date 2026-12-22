@@ -28,7 +28,9 @@ final class DhGroundFrameTrace {
 	/** Stage stamps kept: sky (start), solid, translucent, level end. */
 	private static final int S_SOLID = 0, S_TRANS = 1, S_LEVEL = 2, STAGES = 3;
 	private static final int C_START = 0, C_WHOLE = 1, C_STAGE = 2, C_PART = C_STAGE + STAGES, C_GC_N = C_PART + DhGroundFrameClock.ALL, C_GC_MS = C_GC_N + 1,
-		C_SERVER = C_GC_MS + 1, C_MESH = C_SERVER + 1, C_LANDING=C_MESH+1, C_TAIL=C_LANDING+8, C_FLIGHT=C_TAIL+DhGroundFrameTail.WIDTH, C_HEAP=C_FLIGHT+DhGroundMesh.FLIGHT_TRACE_WIDTH, C_COMBAT=C_HEAP+1, C_LIGHT=C_COMBAT+com.yourname.radaraddon.debug.CombatPerfProbe.WIDTH, C_GPU=C_LIGHT+com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_WIDTH, C_EXTRA=C_GPU+3, C_CONTEXT=C_EXTRA+5, W=C_CONTEXT+1;
+		C_SERVER = C_GC_MS + 1, C_MESH = C_SERVER + 1, C_LANDING=C_MESH+1, C_TAIL=C_LANDING+8, C_FLIGHT=C_TAIL+DhGroundFrameTail.WIDTH, C_HEAP=C_FLIGHT+DhGroundMesh.FLIGHT_TRACE_WIDTH, C_COMBAT=C_HEAP+1, C_LIGHT=C_COMBAT+com.yourname.radaraddon.debug.CombatPerfProbe.WIDTH, C_GPU=C_LIGHT+com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_WIDTH, C_EXTRA=C_GPU+3, C_CONTEXT=C_EXTRA+5,
+        C_VERIFY=C_CONTEXT+1, C_PRESENT=C_VERIFY+1, C_GENERATED=C_PRESENT+1,
+        C_DETAIL=C_GENERATED+1, W=C_DETAIL+CombatPerfProbe.DETAIL_WIDTH;
     private static final long[] extra=new long[3];
     private static long allocStart;
     private static final long[] discarded=new long[com.yourname.radaraddon.debug.CombatPerfProbe.WIDTH];
@@ -114,6 +116,8 @@ final class DhGroundFrameTrace {
             rows[o+C_EXTRA+4]=paused?1:0;
             if (DhGroundFlightRadius.suspended()) CombatPerfProbe.count(CombatPerfProbe.GEAR_TERRAIN_OFF);
             com.yourname.radaraddon.debug.CombatPerfProbe.drain(rows,o+C_COMBAT);
+            CombatPerfProbe.drainDetails(rows,o+C_DETAIL);
+            DhGroundFrameTail.presented(rows,o+C_PRESENT);
 			com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.traceLighting(rows,o+C_LIGHT);
 			rows[o + C_START] = frameStart - t0;
 			rows[o + C_WHOLE] = t - frameStart;
@@ -128,8 +132,8 @@ final class DhGroundFrameTrace {
 			rows[o + C_MESH] = DhGroundConfig_mesh() ? 1 : 0;
 			DhGroundMesh.landingTrace(rows,o+C_LANDING);
 			DhGroundMesh.flightTrace(rows,o+C_FLIGHT);
-			DhGroundFrameTail.copy(rows,o+C_TAIL,t);
-			rows[o+C_CONTEXT] = FlightTraceContext.interval(frameStart, paused, rows[o+C_TAIL+7], rows[o+C_TAIL+8]);
+			rows[o+C_VERIFY] = DhGroundFrameTail.copy(rows,o+C_TAIL,t);
+			rows[o+C_CONTEXT] = FlightTraceContext.interval(frameStart, paused, rows[o+C_VERIFY]!=0);
 			// Heap in use (MiB) at this frame end: with ZGC near its maximum, collections run back to back and threads stall on allocation.
 			Runtime rt = Runtime.getRuntime();
 			rows[o + C_HEAP] = (rt.totalMemory() - rt.freeMemory()) >> 20;
@@ -138,6 +142,8 @@ final class DhGroundFrameTrace {
             FlightTraceContext.interval(frameStart, paused, 0, 0);
             FlightGpuTrace.boundary(rows,-1);
             com.yourname.radaraddon.debug.CombatPerfProbe.drain(discarded,0);
+            CombatPerfProbe.drainDetails(null,0);
+            DhGroundFrameTail.presented(null,0);
             gcN=gcCount(); gcMs=gcTime();
 		}
 		allocStart=allocated;
@@ -191,13 +197,47 @@ final class DhGroundFrameTrace {
 		StringBuilder b = new StringBuilder("\n== FM2-0 frame times (AFTER_SKY sampling intervals; monotonic clock, not GPU) ==\n");
 		if (m == 0) return b.append("no frames\n").toString();
 		FlightTraceContext.Summary context = new FlightTraceContext.Summary(m);
-		long pac=0,fx=0;
+        long pac=0,fx=0,burst=0,gap=0,serverMax=0,verifiedNs=0,present=0,generated=0,observedNs=0;
+        long[] detail = new long[CombatPerfProbe.DETAIL_WIDTH];
+        int verified=0,bypass=0;
 		for(int i=0;i<m;i++) {
 			context.add(at(i,C_WHOLE), (int)at(i,C_CONTEXT));
 			pac+=at(i,C_COMBAT+com.yourname.radaraddon.debug.CombatPerfProbe.PAC_EVENTS);
-			fx+=at(i,C_COMBAT+com.yourname.radaraddon.debug.CombatPerfProbe.CLIENT_FX_CALLS);
+			fx+=at(i,C_COMBAT+CombatPerfProbe.CLIENT_FX_CALLS);
+            burst+=at(i,C_COMBAT+CombatPerfProbe.SERVER_BURST_CALLS);
+            serverMax=Math.max(serverMax,at(i,C_COMBAT+CombatPerfProbe.SERVER_TICK_MAX_NS));
+            gap=Math.max(gap,detail(i,CombatPerfProbe.SERVER_GAP_NS));
+            for(int j=1;j<detail.length;j++) detail[j]+=at(i,C_DETAIL+j);
+            if(at(i,C_VERIFY)!=0 && at(i,C_WHOLE)>0) {
+                verified++;
+                verifiedNs+=at(i,C_WHOLE);
+                if(at(i,C_VERIFY)==2) bypass++;
+            }
+            if(at(i,C_PRESENT)>=0 && at(i,C_GENERATED)>=0) {
+                observedNs+=at(i,C_WHOLE);
+                present+=at(i,C_PRESENT);
+                generated+=at(i,C_GENERATED);
+            }
 		}
 		b.append(context.report());
+        if(verifiedNs>0) b.append(String.format(Locale.ROOT,
+                "Verified scene renders including stalls: n=%d flip_bypass=%d rate=%.2f Hz. render_evidence=1 single flip, 2 Forge end/start with no flip, 0 ambiguous.%n",
+                verified,bypass,verified*1e9/verifiedNs));
+        if(observedNs>0 && present>0) b.append(String.format(Locale.ROOT,
+                "Optional FramePulse: successful presents=%d (%.2f Hz), generated=%d over %.2f s. Async deltas can straddle intervals. Do not add to scene renders.%n",
+                present,present*1e9/observedNs,generated,observedNs/1e9));
+        else b.append("No successful FramePulse presents observed. Display rate unavailable.\n");
+        b.append(String.format(Locale.ROOT,
+                "Integrated server: longest tick body %.2f ms, longest gap between completed ticks %.2f ms (includes pauses and work outside ticks).%n",
+                serverMax/1e6,gap/1e6));
+        b.append(String.format(Locale.ROOT,
+                "Integrated launch admissions: rack payloads=%d (%.2f ms), direct AI missiles=%d (%.2f ms). Successful spawn calls only, excludes preflight and uninstrumented launchers.%n"
+                +"Flight: guidance batches=%d (%.2f ms), simulated steps=%d (physics %.2f ms, collision %.2f ms), naval burst calls=%d. Timings can overlap.%n",
+                detail[CombatPerfProbe.RACK_ADMITTED-CombatPerfProbe.WIDTH],detail[CombatPerfProbe.RACK_ADMIT_NS-CombatPerfProbe.WIDTH]/1e6,
+                detail[CombatPerfProbe.DIRECT_ADMITTED-CombatPerfProbe.WIDTH],detail[CombatPerfProbe.DIRECT_ADMIT_NS-CombatPerfProbe.WIDTH]/1e6,
+                detail[CombatPerfProbe.GUIDANCE_BATCHES-CombatPerfProbe.WIDTH],detail[CombatPerfProbe.GUIDANCE_NS-CombatPerfProbe.WIDTH]/1e6,
+                detail[CombatPerfProbe.FLIGHT_STEPS-CombatPerfProbe.WIDTH],detail[CombatPerfProbe.PHYSICS_NS-CombatPerfProbe.WIDTH]/1e6,
+                detail[CombatPerfProbe.COLLISION_NS-CombatPerfProbe.WIDTH]/1e6,burst));
 		b.append("Combat trace: PAC detonations (integrated server only)=").append(pac)
 			.append(", client FX packets=").append(fx)
 			.append("; combat_* CSV columns contain per-frame CPU submission times in ns (not GPU timings). Nested stores/icon times must not be summed.\n");
@@ -238,7 +278,7 @@ final class DhGroundFrameTrace {
 				if (w[i] > 100_000_000L) singleOver100++;
 			} else unknownN++;
 		}
-		b.append(String.format(Locale.ROOT, "Sampling quality: single flip/poll %d, multiple calls %d, incomplete/invalid %d. All-interval rates above are not necessarily actual FPS.%n", singleN, multiN, unknownN));
+		b.append(String.format(Locale.ROOT, "Raw flip/poll coverage: single flip/poll %d, multiple calls %d, incomplete/invalid %d. See render_evidence for bypassed flips.%n", singleN, multiN, unknownN));
 		if (singleN > 0) {
 			long[] clean = java.util.Arrays.copyOf(single, singleN);
 			java.util.Arrays.sort(clean);
@@ -246,7 +286,9 @@ final class DhGroundFrameTrace {
 				singleN * 1e9 / singleSum, q(clean, .99), low(clean, .01), clean[singleN - 1] / 1e6, singleOver100));
 		}
 		b.append("Tail CSV: stage offsets are relative to AFTER_SKY, flip/poll are overlapping durations, CPU is render-thread CPU time; blanks mean missing hooks. AFTER_LEVEL LOWEST is not a guarantee of no subsequent listeners.\n");
-        appendCombatWindows(b,m);
+        appendCombatWindows(b,m,"Launch",CombatPerfProbe.RACK_ADMITTED,CombatPerfProbe.DIRECT_ADMITTED);
+        appendCombatWindows(b,m,"Detonation",CombatPerfProbe.SAM_EVENTS,-1);
+        appendCombatWindows(b,m,"FX",CombatPerfProbe.CLIENT_FX_CALLS,-1);
 		b.append("slowest 20 (t s from start, whole ms | sky>solid(incl. DH) solid>transl transl>end, ms | this mod: ");
 		for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(p == 0 ? "" : ", ").append(DhGroundFrameClock.NAMES[p]);
 		b.append(" ms | GC n/ms | server tick ms | mesh):\n");
@@ -271,21 +313,27 @@ final class DhGroundFrameTrace {
 	}
 
 	/** Every frame, one line each, for the bench and the user to send back. */
-    private static void appendCombatWindows(StringBuilder b,int m) {
-        b.append("FX windows: single flip/poll intervals only. Nested timings overlap. GPU spans include idle. -1 means unavailable.\n");
+    private static long detail(int i,int key) {
+        return at(i,C_DETAIL+key-CombatPerfProbe.WIDTH);
+    }
+    private static long metric(int i,int key) {
+        return key >= CombatPerfProbe.WIDTH ? detail(i,key) : at(i,C_COMBAT+key);
+    }
+    private static void appendCombatWindows(StringBuilder b,int m,String label,int primary,int secondary) {
+        b.append(label).append(" windows: verified scene renders only. Windows can overlap across stages. GPU spans include idle. -1 means unavailable.\n");
         byte[] groups=new byte[m];
         long last=-1;
         int gaps=0;
         for(int i=0;i<m;i++){
-            if(at(i,C_EXTRA+4)!=0){gaps++;last=-1;groups[i]=-1;continue;}
+            if(at(i,C_CONTEXT)!=0){gaps++;last=-1;groups[i]=-1;continue;}
             long t=at(i,C_START);
-            if(at(i,C_COMBAT+CombatPerfProbe.PAC_EVENTS)>0 || at(i,C_COMBAT+CombatPerfProbe.CLIENT_FX_CALLS)>0){
+            if(metric(i,primary)>0 || (secondary>=0 && metric(i,secondary)>0)){
                 last=t+at(i,C_WHOLE);
                 for(int j=i-1;j>=0 && groups[j]==0 && t-at(j,C_START)-at(j,C_WHOLE)<=500_000_000L;j--)groups[j]=1;
             }
             if(last>=0 && t-last<=500_000_000L)groups[i]=2;
         }
-        b.append("Intervals >=2s (pause or stall, excluded from windows): ").append(gaps).append('\n');
+        b.append("Intervals excluded by context_flags: ").append(gaps).append('\n');
         String[] names={"other","before_500ms","event_to_500ms"};
         for(int group=0;group<3;group++){
             long total=0,hud=0,icons=0,models=0,gpu=0,server=0;
@@ -293,7 +341,7 @@ final class DhGroundFrameTrace {
             int size=0,valid=0;
             for(int i=0;i<m;i++){
                 long dt=at(i,C_WHOLE);
-                if(group!=groups[i] || dt<=0 || at(i,C_TAIL+7)!=1 || at(i,C_TAIL+8)!=1)continue;
+                if(group!=groups[i] || dt<=0)continue;
                 times[size++]=dt;
                 total+=dt;
                 hud+=at(i,C_COMBAT+CombatPerfProbe.HMD_NS);
@@ -313,7 +361,7 @@ final class DhGroundFrameTrace {
     static String csv() {
 		StringBuilder b = new StringBuilder("t_ms,whole_ms,solid_ms,transl_ms,level_ms");
 		for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(',').append(DhGroundFrameClock.NAMES[p].replace(' ', '_')).append("_ms");
-		b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies,level_event_end_ms,render_end_begin_ms,render_end_done_ms,next_render_start_begin_ms,next_render_start_done_ms,flip_ms,poll_ms,flip_calls,poll_calls,render_thread_cpu_ms,level_end_events,low_cruise,cruise_pressure,colour_pending,ready_parts,truth_pending,requests_held_total,build_held_total,slow_flush_total,fence_busy_total,heap_used_mb,").append(com.yourname.radaraddon.debug.CombatPerfProbe.CSV).append(',').append(com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_CSV).append(",gpu_interval_ns,gpu_sky_level_ns,gpu_level_render_end_ns,after_entities_ns,after_block_entities_ns,after_particles_ns,render_alloc_bytes,gap_2s,context_flags").append('\n');
+		b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies,level_event_end_ms,render_end_begin_ms,render_end_done_ms,next_render_start_begin_ms,next_render_start_done_ms,flip_ms,poll_ms,flip_calls,poll_calls,render_thread_cpu_ms,level_end_events,low_cruise,cruise_pressure,colour_pending,ready_parts,truth_pending,requests_held_total,build_held_total,slow_flush_total,fence_busy_total,heap_used_mb,").append(com.yourname.radaraddon.debug.CombatPerfProbe.CSV).append(',').append(com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_CSV).append(",gpu_interval_ns,gpu_sky_level_ns,gpu_level_render_end_ns,after_entities_ns,after_block_entities_ns,after_particles_ns,render_alloc_bytes,gap_2s,context_flags,render_evidence,present_completed,generated_completed,").append(CombatPerfProbe.DETAIL_CSV).append('\n');
 		int m = frames();
         b.ensureCapacity(Math.min(32_000_000, m * 420));
 		for (int i = 0; i < m; i++) {

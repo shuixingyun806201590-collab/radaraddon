@@ -34,6 +34,7 @@ public abstract class MixinRiderWorldBlockCollisions {
     @Unique private ServerPlayer radaraddon$heightRider;
     @Unique private ServerPlayer radaraddon$supportRider;
     @Unique private ServerPlayer radaraddon$bodyRider;
+    @Unique private ServerPlayer radaraddon$sweepRider;
 
     @Inject(method = "<init>", at = @At("RETURN"), remap = false, require = 1)
     private void radaraddon$worldBox(CollisionGetter world, Entity entity, AABB input, boolean suffocatingOnly,
@@ -45,6 +46,8 @@ public abstract class MixinRiderWorldBlockCollisions {
             radaraddon$supportRider = p;
         if (entity instanceof ServerPlayer p && world == p.level() && world.getClass() == ServerLevel.class
                 && FlightPassengerRead.bodyQuery(p, input)) radaraddon$bodyRider = p;
+        else if (entity instanceof ServerPlayer r && world == r.level() && world.getClass() == ServerLevel.class
+                && FlightPassengerRead.seatedSweep(r, input)) radaraddon$sweepRider = r;
     }
 
     @Group(name = "radaraddonWorldCollisionColumn", min = 1, max = 1)
@@ -81,6 +84,18 @@ public abstract class MixinRiderWorldBlockCollisions {
         if (body != null && world instanceof ServerLevel level
                 && FlightPassengerRead.missingBodyColumn(body, level, box, cx, cz))
             return EmptyBlockGetter.INSTANCE;
+        ServerPlayer sweep = radaraddon$sweepRider;
+        if (sweep != null && world instanceof ServerLevel level
+                && RiderWorldHeight.missingWorldColumn(sweep, level, cx, cz)
+                && FlightPassengerRead.seatedSweep(sweep, box)
+                && (com.yourname.radaraddon.world.RiderChunkGate.movingSeat(sweep, sweep.getVehicle())
+                    || com.yourname.radaraddon.world.RiderChunkGate.fast(sweep))) {
+            // Vanilla FULL,false is nullable. Keep every completed column.
+            var ready = ((com.yourname.radaraddon.world.FlightReadyChunks)level.getChunkSource())
+                    .radaraddon$peek(cx, cz, net.minecraft.world.level.chunk.ChunkStatus.FULL);
+            if (ready == null) com.yourname.radaraddon.world.FlightWorkPressure.deferredSweep();
+            return ready;
+        }
         return world.getChunkForCollisions(cx, cz);
     }
 }

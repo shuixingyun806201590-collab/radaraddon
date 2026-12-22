@@ -30,7 +30,30 @@ public final class FlightWorkPressure {
     private static volatile boolean observed;
     private static volatile long expiresAt;
 
+    private static final FlightLoadWindow LOAD = new FlightLoadWindow();
+    private static long tickStart, report;
+    private static int structures, rays, sweeps, peak;
+
     private FlightWorkPressure() {}
+
+    public static int level() { return ENABLED ? LOAD.read(System.nanoTime()) : 0; }
+
+    public static void deferredStructure() { structures++; }
+    public static void deferredSight() { rays++; }
+    public static void deferredSweep() { sweeps++; }
+
+    private static void sample(long now, boolean integrated) {
+        Runtime vm = Runtime.getRuntime();
+        int frames = integrated ? Math.max(FlightFramePressure.recent(now), TerrainPacing.integrated(now)) : 0;
+        LOAD.finish(now, tickStart == 0 ? 0 : now - tickStart, frames, vm.totalMemory() - vm.freeMemory(), vm.maxMemory());
+        peak = Math.max(peak, LOAD.read(now));
+        if (now < report) return;
+        if ((structures | rays | sweeps | peak) != 0)
+            RadarAddonMod.LOGGER.info("[FlightWork82] peak={} locationDeferred={} sightDeferred={} sweepDeferred={}",
+                    peak, structures, rays, sweeps);
+        structures = rays = sweeps = peak = 0;
+        report = now + 10_000_000_000L;
+    }
 
     public static boolean active() {
         return ENABLED && observed && System.nanoTime() - expiresAt < 0L;
@@ -38,8 +61,10 @@ public final class FlightWorkPressure {
 
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
-        if (!ENABLED || event.phase != TickEvent.Phase.END || event.getServer() == null
-                || !event.getServer().isSameThread()) return;
+        if (!ENABLED || event.getServer() == null || !event.getServer().isSameThread()) return;
+        long now = System.nanoTime();
+        if (event.phase == TickEvent.Phase.START) { tickStart = now; return; }
+        sample(now, !event.getServer().isDedicatedServer());
         for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
             if (player.isSpectator() || !(player.level() instanceof ServerLevel level)) continue;
             Entity seat = player.getVehicle();
@@ -55,6 +80,9 @@ public final class FlightWorkPressure {
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
+        LOAD.reset();
+        tickStart = report = 0;
+        structures = rays = sweeps = peak = 0;
         observed = false;
         expiresAt = 0L;
     }

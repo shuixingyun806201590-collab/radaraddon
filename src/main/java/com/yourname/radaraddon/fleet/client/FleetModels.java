@@ -12,18 +12,22 @@ import java.util.EnumMap;
 import java.util.function.Consumer;
 public final class FleetModels {
  private static final EnumMap<FleetVisual,FleetBakedModel> MODELS=new EnumMap<>(FleetVisual.class);
- public static void reset(){MODELS.clear();SamModels.reset();}
+ public static void reset(){MODELS.clear();FleetPayloadMesh.reset();SamModels.reset();}
  public static void draw(FleetVisual v,PoseStack p,MultiBufferSource b,int light,int overlay,Consumer<ModelPart> pose){
+  FleetBakedModel baked=prepare(v);
+  if(pose!=null)pose.accept(baked.root());
+  baked.model().renderToBuffer(p,b.getBuffer(RenderType.entityCutoutNoCull(v.texture)),light,overlay,1,1,1,1);
+ }
+ static FleetBakedModel prepare(FleetVisual v){
   FleetBakedModel baked=MODELS.computeIfAbsent(v,k->{
    EntityModel<Entity> m=k.factory.apply(Minecraft.getInstance().getEntityModels().bakeLayer(k.layer));
    ModelPart root=((FleetGeometry)m).fleetRoot();return new FleetBakedModel(m,root,root.getAllParts().toList());
   });
-  EntityModel<Entity> m=baked.model();ModelPart root=baked.root();
+  ModelPart root=baked.root();
   for(ModelPart part:baked.parts()){part.resetPose();part.xScale=part.yScale=part.zScale=1;part.visible=true;}
   FleetSuspensionPose.apply(v,root);
   FleetHousingPose.apply(v,root);
-  if(pose!=null)pose.accept(root);
-  m.renderToBuffer(p,b.getBuffer(RenderType.entityCutoutNoCull(v.texture)),light,overlay,1,1,1,1);
+  return baked;
  }
  private static void hinge(ModelPart part,org.joml.Quaternionf q,org.joml.Vector3f pivot){
   FleetHingePose a=FleetHingePose.around(q,pivot);part.x=a.x();part.y=a.y();part.z=a.z();part.xRot=a.xRot();part.yRot=a.yRot();part.zRot=a.zRot();
@@ -77,10 +81,13 @@ public final class FleetModels {
   });
  }
  public static void launcher(FleetLauncherKind k,int mask,float[] hatch,int capGone,PoseStack p,MultiBufferSource b,int light,int overlay){
+  launcher(k,mask,hatch,capGone,p,b,light,overlay,false);
+ }
+ static void launcher(FleetLauncherKind k,int mask,float[] hatch,int capGone,PoseStack p,MultiBufferSource b,int light,int overlay,boolean world){
   if(k.sam()){SamModels.launcher(k,mask,null,p,b,light,overlay);return;}
   FleetVisualFit fit=FleetVisualFit.of(k);
   p.pushPose();p.translate(fit.tx(),fit.ty(),fit.tz());p.scale(fit.x(),fit.y(),fit.z());
-  authoredLauncher(k,mask,hatch,capGone,p,b,light,overlay);p.popPose();
+  authoredLauncher(k,mask,hatch,capGone,p,b,light,overlay,world);p.popPose();
  }
  /** Keep ammunition at its flight scale while the housing and cell spacing fill the footprint. */
  public static void payload(FleetLauncherKind k,FleetVisual v,PoseStack p,MultiBufferSource b,int light,int overlay){
@@ -107,7 +114,7 @@ public final class FleetModels {
   p.mulPose(Axis.YP.rotationDegrees(180));p.mulPose(Axis.XP.rotationDegrees(-90));
   SamModels.raw(apu6?k.id:k.round.id,apu6?mask:-1,null,p,b,light,overlay);p.popPose();
  }
- private static void authoredLauncher(FleetLauncherKind k,int mask,float[] hatch,int capGone,PoseStack p,MultiBufferSource b,int light,int overlay){
+ private static void authoredLauncher(FleetLauncherKind k,int mask,float[] hatch,int capGone,PoseStack p,MultiBufferSource b,int light,int overlay,boolean world){
   if(k.mk41()||k==FleetLauncherKind.SM6_TUBE){NavalLauncherVisual.draw(k,mask,hatch,p,b,light,overlay);return;}
   if(k==FleetLauncherKind.SEA_SPARROW_QUAD){
    // Art mesh already in this frame; lid track runs t 0..1 = hatch 0..1 (ages are seconds * 20).
@@ -117,7 +124,10 @@ public final class FleetModels {
   if(k.round.meshModel()){meshRack(k,mask,p,b,light,overlay);return;}
   if(k.standardRack()){
    Minecraft.getInstance().getBlockRenderer().renderSingleBlock(com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState(),p,b,light,overlay);
-   if(mask!=0){p.pushPose();p.translate(.5,FleetMountPose.center(k.round),.5);p.mulPose(Axis.XP.rotationDegrees(-90));if(k.round.authoredModel())p.mulPose(Axis.ZP.rotationDegrees(Kh38Mount.MODEL_Z_ROTATION));else if(k.round!=FleetRound.MK62)p.scale(1,-1,1);if(k.round==FleetRound.MK62)p.scale(1.25f,1.25f,1.25f);draw(missile(k.round),p,b,light,overlay,null);p.popPose();}return;
+   if(mask!=0){p.pushPose();p.translate(.5,FleetMountPose.center(k.round),.5);p.mulPose(Axis.XP.rotationDegrees(-90));if(k.round.authoredModel())p.mulPose(Axis.ZP.rotationDegrees(Kh38Mount.MODEL_Z_ROTATION));else if(k.round!=FleetRound.MK62)p.scale(1,-1,1);if(k.round==FleetRound.MK62)p.scale(1.25f,1.25f,1.25f);
+    FleetVisual mounted=missile(k.round);
+    if(!world || (!k.round.authoredModel() && k.round!=FleetRound.MK62) || !FleetPayloadMesh.draw(mounted,p,b,light,overlay))draw(mounted,p,b,light,overlay,null);
+    p.popPose();}return;
   }
   p.pushPose();
   double height=switch(k){case SPIKE_BOX->.1794114;case SPIKE_TWIN->.3314839;case ONIKS_TUBE->4.51;case ONIKS_TWIN->4.9;case TERMIT_RACK,TERMIT_BOX->0;default->.5;};

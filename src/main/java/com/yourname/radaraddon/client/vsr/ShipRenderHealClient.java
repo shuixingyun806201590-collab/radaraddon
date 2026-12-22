@@ -38,6 +38,7 @@ public final class ShipRenderHealClient {
     private static final ShipRenderHealPlan PLAN = new ShipRenderHealPlan();
     private static final long[] IDS = new long[ShipRenderHealPlan.MAX_TRACKED];
     private static final long[] DUE_IDS = new long[ShipRenderHealPlan.MAX_SHIPS_PER_TICK];
+    private static final long[] SINGLE_ID = new long[1];
     private static final int[] DUE_STEPS = new int[ShipRenderHealPlan.MAX_SHIPS_PER_TICK];
 
     private static ClientLevel lastLevel;
@@ -87,16 +88,18 @@ public final class ShipRenderHealClient {
             }
             PLAN.observe(tick, IDS, n);
         }
-        int due = PLAN.due(tick, DUE_IDS, DUE_STEPS);
+        // PLAN leaves work beyond the length of the supplied array due for the next tick.
+        long[] ids = com.yourname.radaraddon.world.FlightFramePressure.local() > 0 ? SINGLE_ID : DUE_IDS;
+        int due = PLAN.due(tick, ids, DUE_STEPS);
         if (due == 0) return;
         List<Object> ships = VsPhysics.allShips(level);
         for (int i = 0; i < due; i++) {
-            Object ship = find(ships, DUE_IDS[i]);
+            Object ship = find(ships, ids[i]);
             if (ship == null) continue;
             int step = DUE_STEPS[i];
             ShipRenderHealResult h = heal(level, ship, ShipRenderHealPlan.isVerify(step));
             if (h != null && (h.sections() > 0 || h.recreatedChunks() > 0 || h.pending() > 0 || h.missingChunks() > 0)) {
-                log(DUE_IDS[i], h, step + 1);
+                log(ids[i], h, step + 1);
             }
         }
     }

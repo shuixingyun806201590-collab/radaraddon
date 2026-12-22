@@ -1281,7 +1281,9 @@ public final class CityPlanner {
         // CITY-46 (v51): every quarter block (the wider streets' cross-sections fanned apart round a sharp turn: the outer corner's
         // cells lay alone and were dropped, the carriageway narrower there)
         int sub = p.version >= 51 && !p.mut(CityParams.MUT_NARROW_STREETS) ? 4 : 2;
+        Runnable roadCheckpoint = CityPlan.WORKER.get();
         for (int i2 = 0; i2 < sub * st.n() - (sub - 1); i2++) {
+            if (roadCheckpoint != null && (i2 & 255) == 0) roadCheckpoint.run();
             int i = i2 / sub, j = Math.min(st.n() - 1, i + 1);
             double f = (i2 % sub) / (double) sub;
             double sx = st.x[i] + (st.x[j] - st.x[i]) * f, sz = st.z[i] + (st.z[j] - st.z[i]) * f;
@@ -1293,10 +1295,14 @@ public final class CityPlanner {
                 if (!inside(x, z) || wet(x, z)) continue;
                 // CITY-32: the main street's extra width keeps off the water's edge (a cell beside the river paved under its surface)
                 if (Math.abs(l) > dry() && (wet(x + 1, z) || wet(x - 1, z) || wet(x, z + 1) || wet(x, z - 1))) continue;
-                long c = CityPlan.cell(x, z);
+                Long c = CityPlan.cell(x, z); // one key shared by the three lookups
                 if (lots.contains(c)) continue;                 // CITY-8: never over a lot already built on
                 int[] old = cells.get(c);
-                if (old == null || Math.abs(k) < old[0]) cells.put(c, new int[]{Math.abs(k), (int) Math.floor(lev + 0.5)});
+                if (old == null) cells.put(c, new int[]{Math.abs(k), (int) Math.floor(lev + 0.5)});
+                else if (Math.abs(k) < old[0]) {
+                    old[0] = Math.abs(k);
+                    old[1] = (int) Math.floor(lev + 0.5);
+                }
                 double wt = 1 / Math.pow(1 + Math.abs(l), 2);
                 double[] a = acc.computeIfAbsent(c, q -> new double[2]);
                 a[0] += lev * wt;

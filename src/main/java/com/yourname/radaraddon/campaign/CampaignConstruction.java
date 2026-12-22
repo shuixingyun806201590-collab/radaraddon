@@ -123,7 +123,7 @@ public final class CampaignConstruction {
     static boolean beginCities(ServerLevel level, boolean mainland, boolean unfinished) {
         long now = System.nanoTime(), spent = elapsed(now);
         boolean available = mainland && enabled(level);
-        boolean pressure = FlightWorkPressure.active() || com.yourname.radaraddon.world.FlightFramePressure.recent(now) != 0;
+        boolean pressure = FlightWorkPressure.level() != 0 || FlightWorkPressure.active() || com.yourname.radaraddon.world.FlightFramePressure.recent(now) != 0;
         boolean focused = available && hasFocus(level);
         double ms = available ? level.getServer().getAverageTickTime() : 0;
         long slice = available ? MainlandBudget.cityNanos(ms,pressure,focused) : 0;

@@ -36,7 +36,10 @@ public final class CombinedRackRenderer implements BlockEntityRenderer<CombinedR
             pose.mulPose(Axis.XP.rotationDegrees(-90));
             if(!round.meshModel())pose.mulPose(Axis.ZP.rotationDegrees(Kh38Mount.MODEL_Z_ROTATION));
             if(round.meshModel())SamModels.raw(round.id,-1,null,pose,buffers,light,overlay);
-            else FleetModels.draw(FleetModels.missile(round), pose, buffers, light, overlay, null);
+            else {
+                FleetVisual mounted=FleetModels.missile(round);
+                if(be.getLevel()!=net.minecraft.client.Minecraft.getInstance().level || !FleetPayloadMesh.draw(mounted,pose,buffers,light,overlay))FleetModels.draw(mounted,pose,buffers,light,overlay,null);
+            }
             pose.popPose();
         }
     }

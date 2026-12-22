@@ -549,7 +549,7 @@ public final class CampaignBodies {
         u.pos=p;u.vel=VsPhysics.pointVelocity(ship,p);var hullRot=VsPhysics.rotation(ship);CampaignShell.learnNose(u,hullRot);u.rotation=CampaignShell.attitude(u,hullRot);u.fuel=Math.max(0,u.fuel-.05);
         if(AirRoute.landing(u)){CampaignShell.enter(l,d,u,ship);return;}
         if(u.task.equals("REINFORCE")&&u.pos.distanceToSqr(u.lastKnown)<250*250)u.task="ENGAGE";
-        if(d.clock%40==0)scanLoadout(l,u);
+        if(d.clock%40==Math.floorMod(u.contact+11,40))scanLoadout(l,u);
         if(u.fuel<=60||!u.armed()&&!u.task.equals("EGRESS"))u.task="RETURN"; // an emptied stronghold bomber flies its egress leg (CampaignFront.egress)
         // A live unit looks for players itself (same rule as the virtual mover, CampaignRuntime.acquire).
         if(d.clock%20==Math.floorMod(u.contact,20)){CampaignRuntime.acquire(l,d,u);
@@ -634,9 +634,7 @@ public final class CampaignBodies {
         ServerLevel yard=com.yourname.radaraddon.vs2.VS2ReflectionHelper.resolveShipyardLevel(ship,l);if(yard==null)yard=l;
         int x0=(int)Math.floor(box.minX),y0=(int)Math.floor(box.minY),z0=(int)Math.floor(box.minZ),x1=(int)Math.ceil(box.maxX)-1,y1=(int)Math.ceil(box.maxY)-1,z1=(int)Math.ceil(box.maxZ)-1;
         if((long)(x1-x0+1)*(y1-y0+1)*(z1-z0+1)>600_000L)return 0;
-        int n=0;BlockPos.MutableBlockPos p=new BlockPos.MutableBlockPos();
-        for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++){if(!CampaignChunks.loaded(yard,p.set(x,y0,z)))return 0;for(int y=y0;y<=y1;y++)if(!yard.getBlockState(p.set(x,y,z)).isAir())n++;}
-        return n;
+        return Math.max(0,CampaignHullVolume.scan(yard,x0,y0,z0,x1,y1,z1,false,false));
     }
     private static boolean bind(ServerLevel l,CampaignSavedData d,CampaignUnit u,Object ship){
         // DIM-1: TAOV built the unit on a pooled hull of another dimension (its pool spawn keeps the hull's own dimension, see TaovAiBridge.spawn):
@@ -709,8 +707,9 @@ public final class CampaignBodies {
         int x=(int)Math.ceil(u.kind.dx/2+4),y=(int)Math.ceil(u.kind.dy/2+4),z=(int)Math.ceil(u.kind.dz/2+4);
         var p=BlockPos.containing(u.pos);
         // A ship only needs the volume above the waterline clear (the seabed check is done when it is placed: CampaignTerrain.spawnShip).
-        for(BlockPos b:BlockPos.betweenClosed(p.offset(-x,-y,-z),p.offset(x,y,z))){if(u.kind==CampaignKind.SHIP&&b.getY()<l.getSeaLevel()-1)continue;var chunk=l.getChunkSource().getChunkNow(b.getX()>>4,b.getZ()>>4);if(chunk==null)return false;var state=chunk.getBlockState(b);if(!state.isAir()&&!(u.kind==CampaignKind.SHIP&&!state.getFluidState().isEmpty()))return false;}
-        return true;
+        boolean ship=u.kind==CampaignKind.SHIP;
+        int bottom=ship?Math.max(l.getSeaLevel()-1,p.getY()-y):p.getY()-y;
+        return CampaignHullVolume.scan(l,p.getX()-x,bottom,p.getZ()-z,p.getX()+x,p.getY()+y,p.getZ()+z,true,ship)==0;
     }
     /**
      * find(), unless TAOV has no schematic for that row: spawning it anyway made TAOV abort halfway and leave the pool's one-block blank

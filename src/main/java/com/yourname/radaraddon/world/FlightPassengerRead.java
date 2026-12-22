@@ -21,6 +21,13 @@ public final class FlightPassengerRead {
                 && query.minZ >= body.minZ - 1 && query.maxZ <= body.maxZ + 1;
     }
 
+    /** A seated player's move can sweep well beyond the one-block support probe.
+     * Require a sweep anchored on the current body, never a detached search. */
+    public static boolean seatedSweep(ServerPlayer player, AABB query) {
+        return !(player instanceof FakePlayer) && RiderWorldHeight.isFlightSeat(player.getVehicle())
+                && FlightSweepBounds.includes(player.getBoundingBox(), query);
+    }
+
     private static boolean finite(AABB box) {
         return Double.isFinite(box.minX) && Double.isFinite(box.minY) && Double.isFinite(box.minZ)
                 && Double.isFinite(box.maxX) && Double.isFinite(box.maxY) && Double.isFinite(box.maxZ);

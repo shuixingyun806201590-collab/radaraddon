@@ -332,6 +332,17 @@ public final class FighterAirPilot {
 
 	public void tick(ServerLevel sl, BlockPos worldPosition, Object ship, long myId) {
 		if (sl == null || worldPosition == null || myId == 0L) return;
+		// All decisions in this invocation share a snapshot. Never keep an Entity past the pilot tick.
+		try {
+			tickAirframe(sl, worldPosition, ship, myId);
+		} finally {
+			senseOrigin = null;
+			senseNearest = null;
+			inboundChecked = false;
+		}
+	}
+
+	private void tickAirframe(ServerLevel sl, BlockPos worldPosition, Object ship, long myId) {
 		taovShipId = myId;
 		if (com.yourname.radaraddon.ai.tac.TacRoster.flies(myId)) return; // TAC-1: the tactical AI flies this hull (/radar_ai tac)
         if(com.yourname.radaraddon.campaign.CampaignBodies.holdsPilot(sl,ship,myId))return;
@@ -991,12 +1002,13 @@ public final class FighterAirPilot {
 	}
 
 	/** Weapons hung around this brain, rescanned once a second: refreshGraph runs every tick and each scan walks the nearby block entities. */
-	private long frameScanAt = -20L;
+	private long frameScanAt = -20L, frameScanHull;
 	private boolean frameHeliAgm, frameHeli, frameJdam, frameMine, frameArm, frameTorpedo, frameBvr;
 
 	private void scanAirframe(ServerLevel sl, BlockPos worldPosition) {
 		long now = sl.getGameTime();
-		if (now >= frameScanAt && now - frameScanAt < 20L) return;
+		if (frameScanHull == taovShipId && !AirScanPeriod.due(now, frameScanAt, taovShipId + 7, 20)) return;
+		frameScanHull = taovShipId;
 		frameScanAt = now;
 		frameHeliAgm = DsHeliAirframe.aroundAgm(sl, worldPosition);
 		frameHeli = DsHeliAirframe.around(sl, worldPosition);
@@ -1191,8 +1203,9 @@ public final class FighterAirPilot {
 		int wepClass = Math.round(DsGraphProgram.knobOf(prog, DsNodeKind.CFG_WEPCLASS,
 				DsWepClass.ofKind(wepKind)));
 		graphSpeedCap = DsGraphProgram.knobOf(prog, DsNodeKind.CFG_SPEED, 48.0f);
-		boolean inbound = hasInbound(sl, worldPosition, myId)
-				|| DsAirSense.missileInbound(sl, myId, own);
+		boolean inbound = hasInbound(sl, worldPosition, myId);
+		Entity missile = nearestAt(sl, myId, own);
+		inbound |= missile != null;
 		boolean fcLock = DsAirSense.fcLocked(sl, myId, own);
 		graphInbound = inbound;
 		graphFcLock = fcLock;
@@ -1211,7 +1224,6 @@ public final class FighterAirPilot {
 		} else {
 			DsAgmLock.clear(myId);
 		}
-		Entity missile = DsAirSense.nearestMissile(sl, myId, own);
 		double missileX = missile == null ? Double.NaN : missile.getX();
 		double missileZ = missile == null ? Double.NaN : missile.getZ();
 		double agl = Double.NaN;
@@ -1625,7 +1637,9 @@ public final class FighterAirPilot {
 			nbt.putLong(com.yourname.radaraddon.guidance.aam.IrLaunchCueService.NBT_SHOT,
 					com.yourname.radaraddon.guidance.aam.IrLaunchCueService.nextShot());
 		}
+		long traceStart = com.yourname.radaraddon.debug.CombatPerfProbe.start();
 		boolean added = sl.addFreshEntity(missile);
+		com.yourname.radaraddon.debug.CombatPerfProbe.admitted(false, traceStart, added);
 		if (!added) {
 			DsLearnGuide.abandon(shot);
 			return false;
@@ -3831,10 +3845,11 @@ public final class FighterAirPilot {
 	}
 
     private ServerLevel composedSenseWorld;
+    private long composedSenseHull;
     private DsSituationSnapshot composedSense;
     private DsSituationSnapshot senseComposed(ServerLevel sl, Object ship, BlockPos pos, long myId) {
         long now = sl.getGameTime();
-        if (composedSenseWorld == sl && composedSense != null && composedSense.gameTime == now) return composedSense;
+        if (composedSenseWorld == sl && composedSenseHull == myId && composedSense != null && composedSense.gameTime == now) return composedSense;
         long oldGround = composedGroundId;
         if (!composedLegal(sl, ship, pos, myId, composedGroundId, false)) composedGroundId = 0;
         if (!composedLegal(sl, ship, pos, myId, composedAirId, true)) composedAirId = 0;
@@ -3870,7 +3885,7 @@ public final class FighterAirPilot {
         Vec3 focus = liveComposedPosition(sl, composedAirId);
         if (focus == null) focus = at;
         double range = ownAlt != null && focus != null ? Math.sqrt(ownAlt.distanceToSqr(focus)) : Double.NaN;
-        boolean inbound = hasInbound(sl, pos, myId) || DsAirSense.missileInbound(sl, myId, ownAlt);
+        boolean inbound = hasInbound(sl, pos, myId) || nearestAt(sl, myId, ownAlt) != null;
         Vec3 ownVel = VS2ReflectionHelper.getShipVelocity(ship);
         AiRwrPicture rwr = ownAlt == null ? AiRwrPicture.none(now)
                 : AiRwrSense.sense(sl, myId, ownAlt, ownVel == null ? Vec3.ZERO : ownVel, now);
@@ -3884,6 +3899,7 @@ public final class FighterAirPilot {
                 rwr.threatLevel(), rwrCode, rwr.sector8(), rwr.localized(), rwr.emitterShipId());
         snap = snap.withJoint(com.yourname.radaraddon.deadlystrike.DsJointSense.picture(sl, myId, ship, ownAlt, selfNose, now, snap));
         composedSenseWorld = sl;
+        composedSenseHull = myId;
         composedSense = snap.withExtra(strikeExtra(sl, ship, myId, ownAlt, selfNose, snap, rwr));
         return composedSense;
     }
@@ -4976,7 +4992,28 @@ public final class FighterAirPilot {
 		return false;
 	}
 
+	private Vec3 senseOrigin;
+	private Entity senseNearest;
+	private boolean inboundChecked, inboundAnswer;
+
+	private Entity nearestAt(ServerLevel sl, long myId, Vec3 own) {
+		if (own == null) return null;
+		if (!own.equals(senseOrigin) || (senseNearest != null && !senseNearest.isAlive())) {
+			senseNearest = DsAirSense.nearestMissile(sl, myId, own);
+			senseOrigin = own;
+		}
+		return senseNearest;
+	}
+
 	private boolean hasInbound(ServerLevel sl, BlockPos worldPosition, long myId) {
+		if (!inboundChecked) {
+			inboundAnswer = scanInbound(sl, worldPosition, myId);
+			inboundChecked = true;
+		}
+		return inboundAnswer;
+	}
+
+	private boolean scanInbound(ServerLevel sl, BlockPos worldPosition, long myId) {
 		Vec3 own = origin(sl, worldPosition);
 		Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
 		AABB world = ship == null ? null : VS2ReflectionHelper.getShipAABB(ship);

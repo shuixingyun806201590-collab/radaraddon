@@ -463,8 +463,8 @@ public final class ChunkDemand {
         // Sample once per world tick. Only optional status reads and outer
         // hand-backs are paced. Do not withhold near recovery or cancel submitted I/O.
         var server = w.level.getServer();
-        w.terrainPressure = Math.max(server.getAverageTickTime() >= 45f ? 1 : 0,
-                server.isDedicatedServer() ? 0 : TerrainPacing.integrated(System.nanoTime()));
+        w.terrainPressure = Math.max(FlightWorkPressure.level(), Math.max(server.getAverageTickTime() >= 45f ? 1 : 0,
+                server.isDedicatedServer() ? 0 : TerrainPacing.integrated(System.nanoTime())));
 		if (w.primeOwner != null && (w.primeOwner.dimension != w.dimension || w.primeOwner.lead == null || !w.primeOwner.lead.valid()
 				|| tick - w.primeOwner.brakeSampleTick > 1 || tick - w.primeTick >= 60 || !VsAheadConfig.noNewChunks()
 				|| RiderChunkGate.sharesRecoveryView(w.level, w.primeOwner, view(w)))) w.primeOwner = null;

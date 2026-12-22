@@ -133,13 +133,14 @@ public final class DhGroundObjectServer {
         PRODUCER.tick(tick);
         // Legacy FarMesh object generation uses the same private FULL-request queue.
         // Lower admission, not its active-request lifecycle/leases/capture cleanup.
-        boolean lowFlight = FlightWorkPressure.active();
+        int flightLoad = FlightWorkPressure.level();
+        boolean lowFlight = FlightWorkPressure.active() || flightLoad != 0;
         boolean integrated = !event.getServer().isDedicatedServer();
         int memory = integrated ? DhGroundMemoryGuard.pressure() : 0;
         long nowForPacing = System.nanoTime();
         int terrainPressure = com.yourname.radaraddon.world.TerrainPacing.integrated(nowForPacing);
-        boolean yieldVisual = integrated && (memory != 0 || yieldNewTerrain(tick, Math.max(terrainPressure,
-                com.yourname.radaraddon.world.FlightFramePressure.recent(nowForPacing))));
+        boolean yieldVisual = yieldNewTerrain(tick, flightLoad) || (integrated && (memory != 0 || yieldNewTerrain(tick, Math.max(terrainPressure,
+                com.yourname.radaraddon.world.FlightFramePressure.recent(nowForPacing)))));
         PREPARE.tick(tick,
                 FlightVisualBudget.concurrency(DhGroundConfig.meshObjectsGenerationConcurrency(), lowFlight),
                 FlightVisualBudget.maxMspt(DhGroundConfig.meshObjectsGenerationMaxMspt(), lowFlight, tick, 100), 1, yieldVisual);

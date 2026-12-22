@@ -3,6 +3,7 @@ package com.yourname.radaraddon.mixin;
 import com.yourname.radaraddon.world.RiderChunkGate;
 import com.yourname.radaraddon.world.ChunkDemand;
 import com.yourname.radaraddon.world.FlightReadScope;
+import com.yourname.radaraddon.world.FlightSightRead;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
@@ -24,18 +25,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * none, at once (vanilla waits here too when the chunk is on its way). Woven into vanilla: may name this mod's classes.
  */
 @Mixin(value = ServerChunkCache.class, priority = 2090)
-public abstract class MixinServerChunkCacheRiderNoWait {
+public abstract class MixinServerChunkCacheRiderNoWait implements com.yourname.radaraddon.world.FlightReadyChunks {
 	@Shadow(aliases = "m_8364_", remap = false)
 	private ChunkHolder getVisibleChunkIfPresent(long pos) { throw new AssertionError(); }
 
-	@Unique
-	private ChunkAccess radaraddon$weatherBiomeNow(ServerChunkCache self, int x, int z) {
+	@Override
+	public ChunkAccess radaraddon$peek(int x, int z, ChunkStatus stage) {
+		ServerChunkCache self = (ServerChunkCache) (Object) this;
 		ChunkAccess ready = self.getChunkNow(x, z);
 		if (ready != null) return ready;
 		ChunkHolder holder = getVisibleChunkIfPresent(ChunkPos.asLong(x, z));
 		if (holder == null) return null;
-		// Preserve already-completed BIOMES even before FULL. Never schedule, ticket or join it.
-		var future = holder.getFutureIfPresent(ChunkStatus.BIOMES);
+		// A completed stage can exist before FULL. Never schedule, ticket or join it.
+		var future = holder.getFutureIfPresent(stage);
 		if (!future.isDone() || future.isCompletedExceptionally()) return null;
 		return future.getNow(ChunkHolder.UNLOADED_CHUNK).left().orElse(null);
 	}
@@ -51,7 +53,7 @@ public abstract class MixinServerChunkCacheRiderNoWait {
 		if (!create && status == ChunkStatus.BIOMES) {
 			boolean location = FlightReadScope.location(self.getLevel());
 			if (location || FlightReadScope.weather(self.getLevel())) {
-				ChunkAccess ready = radaraddon$weatherBiomeNow(self, x, z);
+				ChunkAccess ready = radaraddon$peek(x, z, ChunkStatus.BIOMES);
 				if (location) com.yourname.radaraddon.world.FlightReadStats.biome(ready != null);
 				cir.setReturnValue(ready);
 				return;
@@ -59,6 +61,13 @@ public abstract class MixinServerChunkCacheRiderNoWait {
 		}
 		if (!RiderChunkGate.onServerThread()) {
 			RiderChunkGate.offThread(1);
+			return;
+		}
+		// Only the synchronous visual query, never writes, tickets or projectile ticks.
+		if (status == ChunkStatus.FULL && create && FlightSightRead.active(self.getLevel())
+				&& self.getLevel() instanceof ServerLevel world && self.getChunkNow(x, z) == null) {
+			FlightSightRead.missing();
+			cir.setReturnValue(RiderChunkGate.empty(world, x, z));
 			return;
 		}
 		boolean traceBrake = radaraddon$traceBrakeRead && self.getLevel() instanceof ServerLevel level && ChunkDemand.tracingBrakeReads(level);

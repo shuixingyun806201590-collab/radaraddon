@@ -104,6 +104,22 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 
 	/** Game time of the last loadout scan from {@link #defaultProgram()}. */
 	private long rememberedAt = -20L;
+	private long scanHull;
+	private long bomberAt = Long.MIN_VALUE, fighterAt = Long.MIN_VALUE;
+
+	private void scanBomber(long now) {
+		if (bomberAt == now && level != null) return;
+		rememberBomber();
+		bomberAt = now;
+	}
+
+	private void scanFighter(long now) {
+		if (fighterAt == now && level != null) return;
+		rememberBvr();
+		rememberFox2();
+		rememberHeli();
+		fighterAt = now;
+	}
 
 	@Override
 	public DsGraphProgram defaultProgram() {
@@ -113,12 +129,10 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 		// The console asks for this every tick (DsConsoleOps.push); the loadout scans walk the nearby block entities, so they run
 		// at most once a second (spark rQynPgudQC: rememberBomber alone was 0.9 % of the server tick).
 		long now = level == null ? 0L : level.getGameTime();
-		if (level == null || now < rememberedAt || now - rememberedAt >= 20L) {
+		if (level == null || com.yourname.radaraddon.ai.AirScanPeriod.due(now, rememberedAt, scanHull, 20)) {
 			rememberedAt = now;
-			rememberBomber();
-			rememberBvr();
-			rememberFox2();
-			rememberHeli();
+			scanBomber(now);
+			scanFighter(now);
 		}
 		if (mine) {
 			return DsGraphProgram.mineDefault();
@@ -193,17 +207,21 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 			e.program = null;
 			e.setChanged();
 		}
-		if (e.brainText().isBlank()) {
-			if (!e.agm && !e.mine && !e.arm && !e.jdam && (sl.getGameTime() % 20L) == 0L && e.bomberScanLeft < 40) {
-				e.rememberBomber();
+		if (e.scanHull != myId) {
+			e.scanHull = myId;
+			e.rememberedAt = -20L;
+			e.bomberAt = e.fighterAt = Long.MIN_VALUE;
+		}
+		long now = sl.getGameTime();
+		if (e.brainText().isBlank() && now % 20L == Math.floorMod(myId ^ (myId >>> 32), 20)) {
+			if (!e.agm && !e.mine && !e.arm && !e.jdam && e.bomberScanLeft < 40) {
+				e.scanBomber(now);
 				if (!e.agm && !e.mine && !e.arm && !e.jdam) {
 					e.bomberScanLeft++;
 				}
 			}
-			if (!e.bvr && !e.fox2 && !e.heli && (sl.getGameTime() % 20L) == 0L) {
-				e.rememberBvr();
-				e.rememberFox2();
-				e.rememberHeli();
+			if (!e.bvr && !e.fox2 && !e.heli) {
+				e.scanFighter(now);
 			}
 		}
 		DsConsoleOps.push(e);
@@ -275,6 +293,8 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 	@Override
 	public void load(CompoundTag tag) {
 		super.load(tag);
+		rememberedAt = -20L;
+		bomberAt = fighterAt = Long.MIN_VALUE;
 		pilot.load(tag);
 		policy = DsEngagePolicy.load(tag.getCompound("pol"));
 		customProgram = tag.getBoolean("custom");

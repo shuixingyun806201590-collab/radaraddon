@@ -927,7 +927,9 @@ public class MissileGuidanceSystem {
             TrackFile.removeStale(level, 400);
         }
         // #region agent log
-        com.yourname.radaraddon.debug.TickOccupancyProbe.addMgs(System.nanoTime() - mgsT0);
+        long guidanceNs = System.nanoTime() - mgsT0;
+        com.yourname.radaraddon.debug.TickOccupancyProbe.addMgs(guidanceNs);
+        com.yourname.radaraddon.debug.CombatPerfProbe.guided(guidanceNs);
         // #endregion
     }
 
