@@ -13,7 +13,7 @@ import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLCapabilities;
 import static org.lwjgl.opengl.GL45.*;
 
-/** Unsorted vanilla quad batches only. Keep vanilla shader setup and draw order. */
+/** Vanilla shader setup and draw order. Original index order for sorted quads. */
 @Mod.EventBusSubscriber(modid="radaraddon", value=Dist.CLIENT)
 public final class LargeQuadDraw extends VertexBuffer {
     private static final boolean OFF = Boolean.getBoolean("radaraddon.disableQuadStream")
@@ -23,7 +23,10 @@ public final class LargeQuadDraw extends VertexBuffer {
     // Only try smaller batches on measured local wins. Keep a separate history for each stride.
     private static final int MEDIUM = QuadStream.SMALL_LIMIT;
     private static final boolean SMALL = !Boolean.getBoolean("radaraddon.disableSmallQuadStream");
-    private static final UploadTuner[] tuners = new UploadTuner[6];
+    private static final boolean MIXED = !Boolean.getBoolean("radaraddon.disableMixedStream");
+    // Separate training and VAOs for regular quads, sorted quads and the triangle HUD.
+    private static final int SORTED = 6, TRIANGLE = 12;
+    private static final UploadTuner[] tuners = new UploadTuner[TRIANGLE + 1];
     private static final LargeQuadDraw[] buffers = new LargeQuadDraw[tuners.length];
 
     private static int slot(VertexFormat layout) {
@@ -70,20 +73,25 @@ public final class LargeQuadDraw extends VertexBuffer {
     private static QuadStream stream;
     private static int elements;
     private final VertexFormat layout;
-    private int first, vertices;
+    private int first, vertices, indexType;
+    private final boolean triangles, sorted;
 
-    private LargeQuadDraw(VertexFormat layout) {
+    private LargeQuadDraw(VertexFormat layout, int slot) {
         super(Usage.DYNAMIC);
         this.layout = layout;
+        triangles = slot == TRIANGLE;
+        sorted = slot >= SORTED && !triangles;
         bind();
         glBindBuffer(GL_ARRAY_BUFFER, stream.buffer());
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, elements);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, sorted ? stream.buffer() : elements);
         layout.setupBufferState();
     }
 
     @Override public VertexFormat getFormat() { return layout; }
     @Override public void draw() {
-        QuadStream.draw(first,vertices);
+        if (triangles) glDrawArrays(GL_TRIANGLES,first,vertices);
+        else if (sorted) QuadStream.drawSorted(first,vertices,layout.getVertexSize(),indexType);
+        else QuadStream.draw(first,vertices);
     }
 
     private static boolean capable() {
@@ -136,13 +144,26 @@ public final class LargeQuadDraw extends VertexBuffer {
         if (OFF || drawing || !RenderSystem.isOnRenderThread()) return false;
         var state = batch.drawState();
         int vertices = state.vertexCount();
-        if (vertices < 4 || vertices > PAGE/16 || (vertices & 3)!=0 || !state.sequentialIndex()
-                || state.indexOnly() || state.mode()!=VertexFormat.Mode.QUADS || state.indexCount()!=vertices/4*6)
-            return false;
+        if (vertices < 3 || vertices > PAGE/16 || state.indexOnly()) return false;
         VertexFormat layout = state.format();
         int slot = slot(layout);
         if (slot<0) return false;
-        int bytes = vertices * layout.getVertexSize();
+        boolean triangles = state.mode()==VertexFormat.Mode.TRIANGLES;
+        boolean sorted = !state.sequentialIndex();
+        if (triangles) {
+            if (!MIXED || slot!=2 || sorted || vertices%3!=0 || state.indexCount()!=vertices) return false;
+            slot = TRIANGLE;
+        } else {
+            if (state.mode()!=VertexFormat.Mode.QUADS || (vertices&3)!=0 || state.indexCount()!=vertices/4*6)
+                return false;
+            if (sorted) {
+                if (!MIXED) return false;
+                slot += SORTED;
+            }
+        }
+        int vertexBytes = vertices * layout.getVertexSize();
+        int indexBytes = sorted ? state.indexCount() * state.indexType().bytes : 0;
+        int bytes = vertexBytes + indexBytes;
         if ((!SMALL && bytes<MEDIUM) || bytes > PAGE - 4 * layout.getVertexSize() + 1) return false;
         long start = CombatPerfProbe.start();
         var shader = RenderSystem.getShader();
@@ -154,7 +175,9 @@ public final class LargeQuadDraw extends VertexBuffer {
             return false;
         }
         var data = batch.vertexBuffer();
-        if (data.remaining()!=bytes) return false;
+        if (data.remaining()!=vertexBytes) return false;
+        var indices = sorted ? batch.indexBuffer() : null;
+        if (sorted && indices.remaining()!=indexBytes) return false;
         FrameCostLog.streamCandidate(bytes);
         if (stream == null && ClientCapacity.tight()) {
             FrameCostLog.streamDeferred(bytes);
@@ -173,7 +196,7 @@ public final class LargeQuadDraw extends VertexBuffer {
         if (!ready()) return false;
         long trialStart = System.nanoTime();
         long frameStart = FrameCostLog.start();
-        int base = stream.append(data,layout.getVertexSize());
+        int base = stream.append(data,layout.getVertexSize(),indices,triangles);
         if (retryMapped) {
             long done=System.nanoTime();
             UploadBackoff.mappedResult(bytes,base>=0,done-trialStart,done);
@@ -186,16 +209,18 @@ public final class LargeQuadDraw extends VertexBuffer {
             return false;
         }
         FrameCostLog.uploaded(frameStart,bytes,true);
+        if (triangles || sorted) FrameCostLog.mixedStream(triangles, bytes);
         if (vertices > 65532) FrameCostLog.largeStream();
         drawing = true;
         int oldArray = glGetInteger(GL_ARRAY_BUFFER_BINDING);
         int oldVao = glGetInteger(GL_VERTEX_ARRAY_BINDING);
         try {
             LargeQuadDraw buffer = buffers[slot];
-            if (buffer==null) buffers[slot]=buffer=new LargeQuadDraw(layout);
+            if (buffer==null) buffers[slot]=buffer=new LargeQuadDraw(layout,slot);
             buffer.bind();
             buffer.first = base;
             buffer.vertices = vertices;
+            if (sorted) buffer.indexType = state.indexType().asGLType;
             if (start!=0) {
                 CombatPerfProbe.count(CombatPerfProbe.STREAM_CALLS);
                 CombatPerfProbe.add(CombatPerfProbe.STREAM_BYTES,bytes);

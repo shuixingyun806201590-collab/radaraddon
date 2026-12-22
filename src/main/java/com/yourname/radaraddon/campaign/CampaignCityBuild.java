@@ -915,26 +915,11 @@ final class CampaignCityBuild {
     /** The town planner's thread (plans, names, and the capital test command's search, one after another). */
     static synchronized java.util.concurrent.ExecutorService pool() {
         if (pool == null) pool = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
-            Thread t = new Thread(() -> CityPlan.runWorker(r, CampaignCityBuild::plannerCheckpoint), "radaraddon-campaign-city");
+            Thread t = new Thread(() -> CityPlan.runWorker(r, new CityPlanningSlice()), "radaraddon-campaign-city");
             t.setDaemon(true);
             return t;
         });
         return pool;
-    }
-
-    private static void plannerCheckpoint() {
-        long now = System.nanoTime();
-        if (Thread.currentThread().isInterrupted()) return;
-        int pressure = Math.max(com.yourname.radaraddon.world.FlightWorkPressure.level(),
-                com.yourname.radaraddon.world.TerrainPacing.integrated(now));
-        Runtime vm = Runtime.getRuntime();
-        boolean tight = vm.totalMemory() - vm.freeMemory() >= vm.maxMemory() * 85 / 100
-                || com.yourname.radaraddon.dhground.DhGroundMemoryGuard.pressure() > 0;
-        // This callback only runs on the single planner worker. Keep making
-        // bounded progress, including during a prolonged server or GL stall.
-        if (tight || pressure > 0 || com.yourname.radaraddon.world.TerrainPacing.contended(now))
-            java.util.concurrent.locks.LockSupport.parkNanos(pressure == 2 ? (tight ? 12_000_000L : 4_000_000L)
-                    : tight ? 2_000_000L : 500_000L);
     }
 
     static String status(ServerLevel l) {

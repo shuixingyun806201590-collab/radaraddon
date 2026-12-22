@@ -286,13 +286,22 @@ public final class CampaignBodies {
     }
     public static long focus(ServerLevel l,long ship){CampaignUnit u=CampaignRuntime.unit(l,ship);if(u==null||u.hostile==null)return 0;ServerPlayer p=l.getServer().getPlayerList().getPlayer(u.hostile);return p!=null&&p.serverLevel()==l?CampaignIntel.playerShip(p):0;}
     public static void schedule(ServerLevel l,CampaignSavedData d){
-        exiles(l,d);
-        reclaimHulls(l,d);
-        purgePooled(l,d); // PERF-PHYS: big campaign hulls TAOV parked in its pool
+        schedule(l,d,null,false);
+    }
+    /** A pending slot may be reconsidered between passes. Only that unit, after
+     * fresh range, runway, cap, template and physical checks. No second sweep. */
+    static void schedule(ServerLevel l,CampaignSavedData d,CampaignUnit retry,boolean mate){
+        if(retry==null){
+            exiles(l,d);
+            reclaimHulls(l,d);
+            purgePooled(l,d);
+        } // PERF-PHYS: big campaign hulls TAOV parked in its pool
         // Physics budget (live_limit): shells are static and do not count (CampaignShell, shell_limit of their own).
         int live=CampaignShell.physics(d);
         // Live slots go to bombers attacking a player ship (or raiding) first (user 10-19), then everything else in saved order.
-        List<CampaignUnit> order=new ArrayList<>(d.units.values());order.sort(Comparator.comparingInt(CampaignBodies::slotPriority));List<CampaignUnit> candidates=new ArrayList<>();
+        List<CampaignUnit> order=retry==null?new ArrayList<>(d.units.values()):List.of(retry);
+        if(retry==null)order.sort(Comparator.comparingInt(CampaignBodies::slotPriority));
+        List<CampaignUnit> candidates=new ArrayList<>();
         for(CampaignUnit u:order){
             if(!u.alive()){if(CampaignWreck.falling(u))continue; // shot down, still falling (CampaignWreck deletes it on impact)
                 if(u.shipId>0){if(u.destroyed&&VsPhysics.shipById(l,u.shipId)!=null){AiCombatMass.discardAi(l,u.shipId);VS2ShipOps.deleteShipById(l,u.shipId);}if(VsPhysics.shipById(l,u.shipId)==null){u.shipId=0;d.shipsChanged();d.setDirty();}}continue;}if(!u.kind.mobile())continue;
@@ -368,7 +377,7 @@ public final class CampaignBodies {
             if(!freed&&transportWaits&&live<d.config.get("live_limit")+OVER_LIMIT){transportOver=true;for(CampaignUnit u:candidates)if(mustBeReal(d,u))u.diagnostic="over_live_limit";}
         }
         boolean physicsFull=live>=d.config.get("live_limit");
-        if(d.clock<d.nextSpawn||physicsFull&&!CampaignShell.room(d)&&!transportOver)return;
+        if((d.clock<d.nextSpawn&&!mate)||physicsFull&&!CampaignShell.room(d)&&!transportOver)return;
         int tries=0,formation=0;
         for(CampaignUnit u:candidates){
             if(formation!=0&&u.group!=formation)continue; // after a formation hull: only its mates this tick
@@ -383,7 +392,7 @@ public final class CampaignBodies {
             // Spawned (live, or awaiting its ack) uses the slot.
             // A stronghold formation comes in together: the rest of it may spawn this same tick (it used to be one hull per spawn_gap, the lead
             // real and its wingmen still virtual when it reached the site; 10-24 "one plane in the sky").
-            spawnNs=0;boolean made=materialize(l,d,u,formation!=0);
+            spawnNs=0;boolean made=materialize(l,d,u,mate||formation!=0);
             if(!made && CampaignAssembly.WAIT.equals(u.diagnostic)){
                 // Keep the existing slot through a brief shipyard warmup.
                 // No failure/backoff, no second hull or reservation.
@@ -617,8 +626,8 @@ public final class CampaignBodies {
         if(template==null&&u.blueprint.equals(CampaignSiege.TRANSPORT)){template=spawnable(CampaignSiege.TRANSPORT_OLD);if(template!=null)u.blueprint=CampaignSiege.TRANSPORT_OLD;} // an older jar without ch53-2
         if(template==null&&u.kind==CampaignKind.HELI){template=spawnable(CampaignRuntime.HELI_FALLBACK);if(template!=null)u.blueprint=CampaignRuntime.HELI_FALLBACK;}
         if(template==null){u.diagnostic="missing_blueprint:"+u.blueprint;if(u.spawnFails==0)com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign unit {}: TAOV blueprint {} not found",u.id,u.blueprint);return false;}
-        // TAOV spawns from its AI pool; an empty pool made spawns fail silently. Take a slot first (= /cai join taov blank, only when none is free).
-        if(!CampaignAssembly.ready(l,u,d.clock,mate))return false;
+        // Consume only a ready slot. Blank creation and repair must run in separate turns.
+        if(!CampaignAssembly.ready(l,d,u,mate))return false;
         u.representation="MATERIALIZING";u.missingSince=-1;d.setDirty();
         try{
             AIVehicleBlackboard bb=info(u);bb.generateDistance=4000;

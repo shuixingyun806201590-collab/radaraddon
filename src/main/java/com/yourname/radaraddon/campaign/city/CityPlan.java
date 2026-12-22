@@ -252,6 +252,51 @@ public final class CityPlan {
         finally { WORKER.remove(); }
     }
 
+    // Insert distinct columns in exactly their first write order. Outside the
+    // grade square (e.g. an airport approach) keep the unbounded original path.
+    void collectFootprint(int x0, int z0, int n) {
+        java.util.BitSet seen = new java.util.BitSet(n * n);
+        forEach((x, y, z, id) -> {
+            int i = x - x0, j = z - z0;
+            if (i >= 0 && j >= 0 && i < n && j < n) {
+                if (seen.get(i * n + j)) return;
+                seen.set(i * n + j);
+            }
+            footprint.add(cell(x, z));
+        });
+    }
+
+    // No boxed Long per block. Only distance is consumed, never BFS tie order.
+    int[] columnDistances(java.util.Set<Long> reserved, int x0, int z0, int n,
+                          int[][] steps, int limit, int outside) {
+        int[] dist = new int[n * n];
+        java.util.Arrays.fill(dist, outside);
+        forEach((x, y, z, id) -> {
+            int i = x - x0, j = z - z0;
+            if (i >= 0 && j >= 0 && i < n && j < n) dist[i * n + j] = 0;
+        });
+        for (long c : reserved) {
+            int i = cellX(c) - x0, j = cellZ(c) - z0;
+            if (i >= 0 && j >= 0 && i < n && j < n) dist[i * n + j] = 0;
+        }
+        int[] queue = new int[dist.length];
+        int tail = 0;
+        for (int i = 0; i < dist.length; i++) if (dist[i] == 0) queue[tail++] = i;
+        Runnable checkpoint = WORKER.get();
+        for (int head = 0; head < tail; head++) {
+            if ((head & 16383) == 0 && checkpoint != null) checkpoint.run();
+            int k = queue[head], i = k / n, j = k % n;
+            if (dist[k] >= limit) continue;
+            for (int[] d : steps) {
+                int a = i + d[0], b = j + d[1];
+                if (a < 0 || b < 0 || a >= n || b >= n || dist[a * n + b] != outside) continue;
+                dist[a * n + b] = dist[k] + 1;
+                queue[tail++] = a * n + b;
+            }
+        }
+        return dist;
+    }
+
     public void copyIndex(int[] xs, int[] ys, int[] zs, int[] ids) {
         blocks.copyIndex(xs, ys, zs, ids);
     }

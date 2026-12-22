@@ -397,8 +397,10 @@ public final class DhGroundServer {
 	}
 
 	private static void makeAhead(DhGroundWorld world, long[] keys, double x, double z) {
-		int threads = DhGroundConfig.threads();
-		for (long key : keys) {
+        // Never fill the held-back slots with speculative work. Preserve
+        // heading order and the existing queue for actually requested tiles.
+        int threads = Math.max(1, DhGroundConfig.threads() - heldBack);
+        for (long key : keys) {
 			// (only while a tile thread is idle: what is asked for goes first)
 			if (waiting.get() >= threads) break;
 			if (world.coloured.containsKey(key)) continue;
@@ -670,7 +672,8 @@ public final class DhGroundServer {
 		boolean urgent=VS_PRIORITY && tick<vsPriorityUntil;
         // Only the visual terrain workers yield extra CPU. VS collision preparation, real
         // loaded chunks and persistent 20 km combat tickets are not touched.
-        boolean lowFlight=FlightWorkPressure.active() || FlightWorkPressure.level() >= 2;
+        int background = FlightWorkPressure.backgroundLevel();
+        boolean lowFlight=FlightWorkPressure.active() || background != 0;
 		if (LEGACY_PERMIT_GOVERNOR && !urgent && !lowFlight) {
             // Return any extra low-flight holdbacks before restoring the legacy policy.
             if (heldBack>half) { gate.release(heldBack-half); heldBack=half; }
@@ -683,7 +686,7 @@ public final class DhGroundServer {
 			}
 			return;
 		}
-		int target=lowFlight ? Math.max(0,poolThreads-2)
+		int target=lowFlight ? Math.max(0,poolThreads-(background >= 2 ? 1 : 2))
                 : urgent || mspt>45 ? half : mspt<35 ? 0 : heldBack;
 		// Nonblocking, incremental: a busy pool rarely has all half free at once.
 		while (heldBack<target && gate.tryAcquire()) heldBack++;

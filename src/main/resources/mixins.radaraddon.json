@@ -210,6 +210,7 @@
         "perf.MixinChunkMapHolderIndex",
         "perf.MixinUniformSectionRead",
         "perf.MixinLevelMetadataGzip",
+        "perf.MixinForgeSnapshotIds",
         "perf.MixinServerChunkCacheScanMark",
         "perf.MixinChunkHolderIndex",
         "perf.MixinChunkMapDistanceDrop",

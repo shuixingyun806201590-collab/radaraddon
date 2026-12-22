@@ -1,4 +1,5 @@
 # 交接
+- guard-50 [持续飞行 84](docs/ai/tasks/2026-12-23-combat84.md) integrate-combat80-20261222 基线 d475ebfe4。负责战役空池、追赶、保存、上传、后台负载和隔离验证，海猴本机，保留 83 与插帧附件。施工中。
 - guard-50 [长帧和战壕 83](docs/ai/tasks/2026-12-23-combat83.md) integrate-combat80-20261222 已装本机 6f19bc50c565 / BEBBA714，附件 09CEA232。双方后方出场与绕壕互射通过。空战前 80 秒 34.62 真实 FPS，仍未达标。未推，后续保留该提交。
 - guard-50 [高速与持续交战 82](docs/ai/tasks/2026-12-23-combat82.md) integrate-combat80-20261222 已装 dc7210dff12d / C3A3BC05。高速取块、地形队列、调度、挂架和探针。短测 19.99 TPS、25.08 真实 FPS，长战未通过。未推，后续保留本机提交。
 - guard-50 [持续交战与任务恢复](docs/ai/tasks/2026-12-22-combat81.md) integrate-combat80-20261222 已装 de1ada42cb48 / BF644D91，保留插帧 E106464D。隔离双坦和卡车已验，原档奇观、车队全程和长战待验。未推，后续保留本机提交。

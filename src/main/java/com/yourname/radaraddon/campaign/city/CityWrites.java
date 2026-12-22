@@ -85,7 +85,9 @@ final class CityWrites {
     }
     int size() { return count; }
     void visit(CityPlan.BlockVisitor visitor, java.util.List<String> palette) {
+        Runnable checkpoint = CityPlan.WORKER.get();
         for (int i = 0, end = used; i < end; i++) {
+            if ((i & MASK) == 0 && checkpoint != null) checkpoint.run();
             int id = state(i);
             if (id < 0) continue;
             long k = key(i);

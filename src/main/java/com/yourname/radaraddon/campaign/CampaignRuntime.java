@@ -38,7 +38,7 @@ public final class CampaignRuntime {
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!(e.level instanceof ServerLevel l)||!VsPhysics.isLiveLevel(l)||l.dimension()!=Level.OVERWORLD)return;
         CampaignSavedData d=CampaignSavedData.get(l);if(!d.enabled){CampaignFronts.inactive(l);CampaignVillageFarWork.clear(l);VillageContinuation.clear(l);CampaignConvoys.hold(l,true);return;}boolean held=d.paused||l.players().stream().noneMatch(p->!p.isSpectator()&&!(p instanceof net.minecraftforge.common.util.FakePlayer));CampaignBodies.holdAll(l,d,held);CampaignConvoys.hold(l,held);if(held){CampaignVillageFarWork.clear(l);VillageContinuation.clear(l);for(CampaignUnit unit:d.units.values())if(unit.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(unit.pos));return;}
-        CampaignBudget.begin();
+        CampaignBudget.begin(d.tickPace.begin(System.nanoTime()));
         try{run(l,d);}finally{CampaignBudget.end(d.clock);}
     }
     /** One campaign tick; each part's time is charged to CampaignBudget (slow ticks log where it went). */
@@ -82,6 +82,9 @@ public final class CampaignRuntime {
         else CampaignFronts.inactive(l);
         CampaignVillages.tick(l,d); // village scenery is incremental; also covers formerly empty DEPOT/STRIKE nodes
         t=CampaignBudget.mark(CampaignBudget.BASES,t);
+        // Short service window between the one-second scheduling passes.
+        d.hullSupply.tick(l,d);
+        t=CampaignBudget.mark(CampaignBudget.POOL,t);
         if(d.clock%20!=0)return;
         if(!CampaignPacTest.active(d)&&d.nodes.values().stream().filter(n->!n.depot()&&!n.temporary).count()<combatSlots(d))createNode(l,d);
         else if(!CampaignPacTest.active(d)&&d.layout==CampaignSingleZone.LAYOUT_SINGLE&&!d.nodes.containsKey(CampaignSingleZone.DEPOT_ID))createDepot(l,d); // ZONE-1: the zone's one engineer depot, after its combat nodes
@@ -101,7 +104,7 @@ public final class CampaignRuntime {
         CampaignBodies.schedule(l,d);t=CampaignBudget.mark(CampaignBudget.SCHEDULE,t);
         CampaignIntel.tick(l,d);t=CampaignBudget.mark(CampaignBudget.INTEL,t);
         if(!CampaignPacTest.active(d))CampaignRaids.tick(l,d);t=CampaignBudget.mark(CampaignBudget.RAIDS,t);
-        CampaignPoolWarm.tick(l,d);CampaignBudget.mark(CampaignBudget.POOL,t);
+        d.hullSupply.forecast(l,d);CampaignBudget.mark(CampaignBudget.POOL,t);
         d.prune();
         // Moving units, live battles and node state changes persist; an idle campaign only persists its clock once a minute.
         if(moved||d.clock%1200==0||d.nodes.values().stream().anyMatch(n->n.battleStart>=0||n.inTransit!=null||n.placing))d.setDirty();

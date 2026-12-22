@@ -87,10 +87,8 @@ public final class CityNature {
         int half = r + CityFarms.OUT, n = 2 * half + 1, x0 = cx - half, z0 = cz - half;
         Random rng = new Random(seed ^ 0x9A7EL);
         // what is taken: every column the plan writes (the town, its fields), the corridors kept for the road and the railway
-        Set<Long> taken = new HashSet<>();
-        plan.forEach((x, y, z, st) -> taken.add(CityPlan.cell(x, z)));
-        taken.addAll(keepOff);
-        int[] dist = distance(anywhere ? new HashSet<>() : taken, x0, z0, n, 40);
+        int[] taken = plan.columnDistances(keepOff, x0, z0, n, EIGHT, anywhere ? 0 : 39, 40);
+        int[] dist = anywhere ? distance(java.util.Set.of(), x0, z0, n, 40) : taken;
         boolean[] free = new boolean[n * n];
         int[] ground = new int[n * n];
         for (int i = 1; i < n - 1; i++)
@@ -207,7 +205,7 @@ public final class CityNature {
                     for (int[] d : FOUR) { int m = (i + d[0]) * n + j + d[1]; if (free[m]) bank = true; }
                     if (!bank || depth < 1 || depth > 3) continue;
                     long c = CityPlan.cell(x, z);
-                    if (taken.contains(c)) continue;
+                    if (taken[i * n + j] == 0) continue;
                     if (depth <= 2 && noise(x / 3.0 + wave[2], z / 3.0 + wave[4]) > 0.58 && plan.get(x, w + 1, z) == null) { plan.set(x, w + 1, z, "minecraft:lily_pad"); count[LILY]++; plan.nature.add(c); }
                     else if (depth >= 2 && rng.nextDouble() < 0.3) { plan.set(x, u.ground(x, z) + 1, z, "minecraft:seagrass"); count[LILY]++; plan.nature.add(c); }
                 }

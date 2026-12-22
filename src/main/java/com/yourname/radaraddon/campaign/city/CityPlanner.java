@@ -173,7 +173,7 @@ public final class CityPlanner {
             plan.graded = s;
             int given = 0;
             if (plan.size() > 0 && p.version >= 40) {
-                plan.forEach((x, y, z, st) -> plan.footprint.add(CityPlan.cell(x, z)));   // CITY-34: what the town builds
+                plan.collectFootprint(s.x0, s.z0, s.n);   // CITY-34: what the town builds
                 if (!p.mut(CityParams.MUT_ROUND_GRADE)) given = CityGrading.release(s, u, plan.footprint::contains, cx, cz, p.radius, RELEASE_NEAR);
             }
             plan.ponds.addAll(s.ponds);                          // filled by the grade: built over as land, as any puddle
@@ -1283,7 +1283,7 @@ public final class CityPlanner {
         int sub = p.version >= 51 && !p.mut(CityParams.MUT_NARROW_STREETS) ? 4 : 2;
         Runnable roadCheckpoint = CityPlan.WORKER.get();
         for (int i2 = 0; i2 < sub * st.n() - (sub - 1); i2++) {
-            if (roadCheckpoint != null && (i2 & 255) == 0) roadCheckpoint.run();
+            if (roadCheckpoint != null && (i2 & 127) == 0) roadCheckpoint.run();
             int i = i2 / sub, j = Math.min(st.n() - 1, i + 1);
             double f = (i2 % sub) / (double) sub;
             double sx = st.x[i] + (st.x[j] - st.x[i]) * f, sz = st.z[i] + (st.z[j] - st.z[i]) * f;
@@ -3903,7 +3903,8 @@ public final class CityPlanner {
         for (CityTemplates.Template t : all) {
             String manner = t.name.substring(0, t.name.lastIndexOf('.'));
             boolean used = false;
-            for (CityPlan.House h : plan.houses) if (h.type.contains(":" + manner + ".")) { used = true; break; }
+            String token = ":" + manner + ".";
+            for (CityPlan.House h : plan.houses) if (h.type.contains(token)) { used = true; break; }
             if (!used) fresh.add(t);
         }
         List<CityTemplates.Template> from = fresh.isEmpty() ? all : fresh;
@@ -7446,7 +7447,7 @@ public final class CityPlanner {
     private double huntR;
 
     /** Cells of the turned houses (CITY-8): they stand wall to wall with each other, a gap of one to the compass lots. */
-    private final Set<Long> angledLots = new HashSet<>();
+    private final CityCellSet angledLots = new CityCellSet();
 
     // No pavement or lot changes until angledLot accepts a front. Reuse
     // column facts across its slides, pushbacks, width and depth retries.
@@ -7573,7 +7574,7 @@ public final class CityPlanner {
      * along the street, 0 when none fits.
      */
     private int angledLot(CityPlan.Street st, int i, int s, int hw, boolean main, boolean harbour, boolean infill) {
-        if ((++lotAttempts & 63) == 0) {
+        if ((++lotAttempts & 15) == 0) {
             Runnable checkpoint = CityPlan.WORKER.get();
             if (checkpoint != null) checkpoint.run();
         }

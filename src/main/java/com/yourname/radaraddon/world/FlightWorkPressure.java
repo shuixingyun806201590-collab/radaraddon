@@ -27,7 +27,7 @@ public final class FlightWorkPressure {
     private static final long LINGER_NS = 1_500_000_000L;
     /** Broad world-height gate, not an invented exact above-ground measurement. */
     private static final double ABOVE_SEA_MAX = 512.0;
-    private static volatile boolean observed;
+    private static volatile boolean observed, integratedHost;
     private static volatile long expiresAt;
 
     private static final FlightLoadWindow LOAD = new FlightLoadWindow();
@@ -38,6 +38,14 @@ public final class FlightWorkPressure {
 
     public static int level() { return ENABLED ? LOAD.read(System.nanoTime()) : 0; }
 
+    // Optional producers share one signal, including physical RAM and commit
+    // pressure from the local host. Never change flight physics or prediction
+    // based on another player's memory. This only reads published fields.
+    public static int backgroundLevel() {
+        return integratedHost && ENABLED
+                ? Math.max(level(), com.yourname.radaraddon.dhground.DhGroundMemoryGuard.pressure()) : level();
+    }
+
     public static double predictionFraction() { return FlightLoadWindow.predictionFraction(level()); }
 
     public static void deferredStructure() { structures++; }
@@ -45,10 +53,11 @@ public final class FlightWorkPressure {
     public static void deferredSweep() { sweeps++; }
 
     private static void sample(long now, boolean integrated) {
+        integratedHost = integrated;
         Runtime vm = Runtime.getRuntime();
         int frames = integrated ? Math.max(FlightFramePressure.recent(now), TerrainPacing.integrated(now)) : 0;
         LOAD.finish(now, tickStart == 0 ? 0 : now - tickStart, frames, vm.totalMemory() - vm.freeMemory(), vm.maxMemory());
-        peak = Math.max(peak, LOAD.read(now));
+        peak = Math.max(peak, backgroundLevel());
         if (now < report) return;
         if ((structures | rays | sweeps | peak) != 0)
             RadarAddonMod.LOGGER.info("[FlightWork82] peak={} locationDeferred={} sightDeferred={} sweepDeferred={}",
@@ -85,7 +94,7 @@ public final class FlightWorkPressure {
         LOAD.reset();
         tickStart = report = 0;
         structures = rays = sweeps = peak = 0;
-        observed = false;
+        observed = integratedHost = false;
         expiresAt = 0L;
     }
 }

@@ -1,6 +1,5 @@
 package com.yourname.radaraddon.campaign.city;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -47,28 +46,7 @@ public final class CityFarms {
         boolean cold = climate == CityNature.SNOWY || climate == CityNature.TAIGA;
         int half = r + OUT + 2, n = 2 * half + 1, x0 = cx - half, z0 = cz - half;   // the town's square and the fringe beyond it
         // what is built (every column the plan writes) and the ground kept off; how far each column is from them (4-neighbour)
-        int[] dist = new int[n * n];
-        java.util.Arrays.fill(dist, Integer.MAX_VALUE);
-        ArrayDeque<Integer> q = new ArrayDeque<>();
-        Set<Long> built = new HashSet<>();
-        plan.forEach((x, y, z, st) -> built.add(CityPlan.cell(x, z)));
-        built.addAll(keepOff);
-        for (long c : built) {
-            int i = CityPlan.cellX(c) - x0, j = CityPlan.cellZ(c) - z0;
-            if (i < 0 || j < 0 || i >= n || j >= n || dist[i * n + j] == 0) continue;
-            dist[i * n + j] = 0;
-            q.add(i * n + j);
-        }
-        while (!q.isEmpty()) {
-            int c = q.poll(), i = c / n, j = c % n;
-            if (dist[c] >= 200) continue;
-            for (int[] d : FOUR) {
-                int a = i + d[0], b = j + d[1];
-                if (a < 0 || b < 0 || a >= n || b >= n || dist[a * n + b] != Integer.MAX_VALUE) continue;
-                dist[a * n + b] = dist[c] + 1;
-                q.add(a * n + b);
-            }
-        }
+        int[] dist = plan.columnDistances(keepOff, x0, z0, n, FOUR, 200, Integer.MAX_VALUE);
         Random rng = new Random(seed ^ 0xFA4AL);
         double[] wave = new double[8];
         for (int k = 0; k < wave.length; k++) wave[k] = rng.nextDouble() * 2 * Math.PI;

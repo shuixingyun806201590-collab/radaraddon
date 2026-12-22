@@ -185,7 +185,7 @@ public final class DhPoiServer {
         // preparation, not the player's physical terrain or a combat ticket. When
         // a real flight-seat rider is moving low, let already-running requests finish,
         // but start fewer *new* requests while the server is busy.
-        boolean lowFlight = FlightWorkPressure.active();
+        boolean lowFlight = FlightWorkPressure.active() || FlightWorkPressure.backgroundLevel() != 0;
         PREPARE.tick(ticks,
                 FlightVisualBudget.concurrency(DhConfig.poiConcurrency(), lowFlight),
                 FlightVisualBudget.maxMspt(DhConfig.poiMaxMspt(), lowFlight, ticks, 0));

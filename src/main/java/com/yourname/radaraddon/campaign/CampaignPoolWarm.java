@@ -5,36 +5,103 @@ import com.yourname.radaraddon.arena.TaovAiBridge;
 import net.minecraft.server.level.ServerLevel;
 
 /**
- * Keeps SPARE blank hulls in TAOV's pool, built in quiet moments (user 10-25; hitch 10-25: AIPool.joinPool took up to 1.9 s inside
- * materialization, i.e. the moment reinforcements, a formation or the transport appeared). A spawn then takes a ready hull and only
- * the blueprint goes on. One hull per WARM_EVERY ticks at most, only with no battle, no recent hit, a healthy server tick and room
- * in this tick's budget. Top-level class.
+ * Single coalescing producer per world. Only the server thread enters TAOV.
+ * No ship ID is held while a unit is virtual; the pool remains shared with TAOV.
  */
 final class CampaignPoolWarm {
-    private CampaignPoolWarm() {}
+    private static final int SPARE = 3;
+    private static final long QUIET = 600;
+    private final CampaignBlankPreparation preparation = new CampaignBlankPreparation();
+    private CampaignUnit waiting;
+    private boolean wing, optional;
+    private long expires = -1, joined = -1, next, since;
+    private int goal;
 
-    static final int SPARE = 3;
-    static final long WARM_EVERY = 200, QUIET = 600;
-    static final float TICK_MS = 35f;
-    private static boolean logged;
+    boolean joinedAt(long now) { return joined == now; }
 
-    static void tick(ServerLevel l, CampaignSavedData d) {
-        if (d.clock % WARM_EVERY != 0 || !quiet(d) || l.getServer().getAverageTickTime() > TICK_MS || !CampaignBudget.idle()) return;
-        // joinBlank can synchronously create shipyard chunks even on an idle
-        // 20 TPS server. A moving pilot is not a quiet moment. Real requests
-        // still use CampaignAssembly, including an empty pool and formation mates.
-        if (!CampaignAssemblyWindow.canWarm(
-                com.yourname.radaraddon.world.FlightWorkPressure.active(),
-                com.yourname.radaraddon.world.FlightWorkPressure.level())) return;
-        int spare = TaovAiBridge.availableInDimension(l);
-        if (spare < 0 || spare >= SPARE) return;
-        if (!CampaignBudget.take()) return;
-        long t0 = System.nanoTime();
-        if (TaovAiBridge.joinBlank(l) && !logged) {
-            logged = true;
-            RadarAddonMod.LOGGER.info("Campaign: TAOV pool warmed ahead of need ({} -> {} spare hulls, {} ms; logged once)",
-                    spare, TaovAiBridge.availableInDimension(l), (System.nanoTime() - t0) / 1_000_000L);
+    void demand(long now) { plan(now, 2); }
+
+    private void plan(long now, int count) {
+        if (goal == 0) since = now;
+        optional = false;
+        goal = Math.max(goal, Math.min(count, SPARE));
+        expires = now + 120;
+    }
+
+    void request(CampaignUnit unit, long clock, boolean mate) {
+        if (waiting == null || !waiting.alive() || waiting.assemblyUntil < clock || waiting == unit) {
+            waiting = unit;
+            wing = mate;
         }
+        plan(clock, 1);
+    }
+
+    void forecast(ServerLevel level, CampaignSavedData data) {
+        long now = data.clock;
+        if (now < next) return;
+        // Look ahead to committed groups even before the first wing reaches
+        // the entity radius. No ticket for the aircraft's flight path.
+        int due = 0;
+        for (CampaignUnit u : data.units.values()) {
+            if (!u.alive() || !u.kind.mobile() || !"VIRTUAL".equals(u.representation)
+                    || !CampaignRuntime.committed(u) || u.spawnRetryAt > now + 60) continue;
+            if (CampaignRuntime.near(level,u.pos) <= CampaignShell.spawnRange(data,u.kind) + 900
+                    && ++due == SPARE) break;
+        }
+        if (due > 0) plan(now, due);
+        else if (goal == 0 && now % 200 == 0 && quiet(data) && safeIdle(level)) { plan(now, SPARE); optional = true; }
+    }
+
+    private static boolean safeIdle(ServerLevel level) {
+        return level.getServer().getAverageTickTime() <= 35f && CampaignAssemblyWindow.canWarm(
+                com.yourname.radaraddon.world.FlightWorkPressure.active(),
+                com.yourname.radaraddon.world.FlightWorkPressure.level());
+    }
+
+    void tick(ServerLevel level, CampaignSavedData data) {
+        long now = data.clock;
+        if (waiting != null && (!waiting.alive() || data.units.get(waiting.id) != waiting
+                || !"VIRTUAL".equals(waiting.representation) || waiting.shipId != 0
+                || !CampaignAssembly.WAIT.equals(waiting.diagnostic))) waiting = null;
+        if (now > expires) {
+            waiting = null;
+            if (goal != 0) { goal = 0; preparation.clear(); }
+            return;
+        }
+        if (now < next || joined == now || (goal == 0 && waiting == null)) return;
+        int free = TaovAiBridge.availableInDimension(level);
+        if (free < 0) { next = now + 20; return; }
+        if (free > 0 && waiting != null) {
+            if (now % 20 == 0 || !CampaignBudget.fresh()) return;
+            CampaignUnit u = waiting;
+            boolean mate = wing && CampaignBodies.formationMate(data, u);
+            waiting = null;
+            // Re-run normal admission, never bind a stale slot directly.
+            CampaignBodies.schedule(level, data, u, mate);
+            return;
+        }
+        if (free >= goal) { goal = 0; preparation.clear(); return; }
+        boolean essential = waiting != null;
+        if (now % 20 == 0 || !CampaignBudget.fresh() || (!CampaignBudget.idle() && now - since < 10)) return;
+        if (optional && (!safeIdle(level) || !quiet(data))) { goal = 0; preparation.clear(); return; }
+        if (!preparation.ready(level, now, essential)) return;
+        // Once the chunk is ready check admission again, independently of the
+        // potentially stale estimate before scheduling. Give rare busy worlds
+        // one opportunity after ten ticks.
+        if (!CampaignBudget.take()) return;
+        long started = System.nanoTime();
+        boolean ok = TaovAiBridge.joinBlank(level);
+        int after = TaovAiBridge.availableInDimension(level);
+        long elapsed = System.nanoTime() - started;
+        joined = now;
+        preparation.clear();
+        boolean made = ok && after > free;
+        next = now + (made ? 1 : 40);
+        if (elapsed >= 40_000_000L) CampaignBudget.spike((int)Math.min(20, 1 + elapsed / 50_000_000L));
+        RadarAddonMod.LOGGER.info("[Hull84] blank {} -> {} preview={} waited={} ticks joinUs={} clock={}",
+                free, after, preparation.compatible(), now - since, elapsed / 1000, now);
+        since = now;
+        if (after >= goal) goal = 0;
     }
 
     /** No node fighting, no campaign unit hit in the last QUIET ticks. */

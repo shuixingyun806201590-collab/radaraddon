@@ -1006,6 +1006,34 @@ public final class VsPhysics {
       return ship != null && VS2ReflectionHelper.chunkClaimContains(ship, chunkX, chunkZ);
    }
 
+   /**
+    * VS 2.3 beta.10 places a one-block assembly at the next claim centre.
+    * Read a Kotlin data-class copy. This never reserves an ID, predicts a
+    * dimension or increments the world's claim counter. Re-check before use.
+    */
+   @Nullable
+   public static net.minecraft.world.level.ChunkPos previewBlankClaim(ServerLevel level)
+         throws ReflectiveOperationException {
+      if (!isLiveLevel(level) || !level.getServer().isSameThread()) return null;
+      Object world = level.getClass().getMethod("getShipObjectWorld").invoke(level);
+      Object dim = level.getClass().getMethod("getDimensionId").invoke(level);
+      if (!(dim instanceof String id) || id.isBlank() || world == null) return null;
+      Method allocators = world.getClass().getMethod("getChunkAllocators");
+      Object map = allocators.invoke(world);
+      Method read = allocators.getReturnType().getMethod("a", String.class);
+      Class<?> type = read.getReturnType();
+      if (!type.getName().equals("org.valkyrienskies.core.impl.game.ChunkAllocator")) return null;
+      Object live = read.invoke(map, id);
+      Object copy = type.getMethod("copy$default", type, int.class, int.class, long.class, int.class, Object.class)
+            .invoke(null, live, 0, 0, 0L, 7, null);
+      if (copy == null || copy == live) return null;
+      Object claim = type.getMethod("allocateNewChunkClaim").invoke(copy);
+      if (!(claim instanceof org.valkyrienskies.core.api.ships.properties.ChunkClaim area)) return null;
+      int x = area.getXMiddle(), z = area.getZMiddle();
+      if (!VS2ReflectionHelper.isOfficialShipyardChunk(level, x, z)) return null;
+      return new net.minecraft.world.level.ChunkPos(x, z);
+   }
+
    /** VSR-1: players VS core counts as watching this shipyard chunk (server only); empty when unknown. */
    public static List<net.minecraft.server.level.ServerPlayer> playersWatchingShipChunk(ServerLevel level, int chunkX,
                                                                                         int chunkZ) {

@@ -42,16 +42,32 @@ public final class QuadStream implements AutoCloseable {
 
     /** Caller must issue a draw before reserving the next range. */
     public int append(ByteBuffer data, int stride) {
-        last = data.remaining() < SMALL_LIMIT ? small : large;
-        int base = last.append(mapped, data, stride);
+        return append(data, stride, null, false);
+    }
+
+    // A sorted batch must reserve vertices and indices together. Crossing a
+    // page between copies could fence off vertices before their draw is issued.
+    int append(ByteBuffer data, int stride, ByteBuffer indices, boolean triangles) {
+        if (triangles && indices != null) return -1;
+        if (indices != null && (!indices.isDirect() || !indices.hasRemaining())) return -1;
+        long total = (long)data.remaining() + (indices == null ? 0 : indices.remaining());
+        if (total > large.pageSize) return -1;
+        int group = triangles ? 3 : 4;
+        last = total < SMALL_LIMIT ? small : large;
+        int base = last.append(mapped, data, stride, indices, group, (int)total);
         // A dense UI burst can fill the small ring before the window swaps.
         // Borrow space only while bulk still has a usable pair. No duplicate writes.
         if (base < 0 && last == small && !small.blocked && mapped != null && data.isDirect()
                 && data.hasRemaining() && stride > 0 && Integer.bitCount(large.pages.mask()) < 3) {
             last = large;
-            base = large.append(mapped, data, stride);
+            base = large.append(mapped, data, stride, indices, group, (int)total);
         }
         return base;
+    }
+
+    static void drawSorted(int base, int vertices, int stride, int indexType) {
+        long offset = ((long)base + vertices) * stride;
+        glDrawElementsBaseVertex(GL_TRIANGLES, vertices/4*6, indexType, offset, base);
     }
 
     /** Rebase only between complete quads. Leave 0xffff unused for primitive restart. */
@@ -98,11 +114,10 @@ final class QuadStreamRange {
         return true;
     }
 
-    int append(ByteBuffer mapped, ByteBuffer data, int stride) {
+    int append(ByteBuffer mapped, ByteBuffer data, int stride, ByteBuffer indices, int group, int size) {
         avoided = probed = false;
-        int size = data.remaining();
         if (blocked || mapped == null || !data.isDirect() || stride <= 0 || stride > pageSize / 4
-                || size <= 0 || size > pageSize || size % (4*stride) != 0) return -1;
+                || !data.hasRemaining() || size > pageSize || data.remaining() % (group*stride) != 0) return -1;
         int align = 4*stride;
         int offset = ((cursor + align-1)/align)*align;
         long now = System.nanoTime();
@@ -142,7 +157,10 @@ final class QuadStreamRange {
             offset = ((start + page*pageSize + align-1)/align)*align;
         }
         long begin = System.nanoTime();
-        MemoryUtil.memCopy(MemoryUtil.memAddress(data), MemoryUtil.memAddress(mapped)+offset, size);
+        long dest = MemoryUtil.memAddress(mapped)+offset;
+        MemoryUtil.memCopy(MemoryUtil.memAddress(data), dest, data.remaining());
+        if (indices != null)
+            MemoryUtil.memCopy(MemoryUtil.memAddress(indices), dest + data.remaining(), indices.remaining());
         long end = System.nanoTime();
         copyNs = end - begin;
         pages.record(page, size, begin, end);

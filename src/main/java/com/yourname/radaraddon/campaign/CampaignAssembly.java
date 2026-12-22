@@ -11,17 +11,20 @@ final class CampaignAssembly {
     static final String WAIT = "taov_assembly_wait";
     private CampaignAssembly() {}
 
-    static boolean ready(ServerLevel level, CampaignUnit unit, long clock, boolean mate) {
-        boolean probe = mayWait(clock, unit.assemblyUntil, mate);
-        boolean replenish = probe && TaovAiBridge.availableInDimension(level) == 0;
-        if (!TaovAiBridge.ensurePoolSlot(level)) {
+    static boolean ready(ServerLevel level, CampaignSavedData data, CampaignUnit unit, boolean mate) {
+        long clock = data.clock;
+        int available = TaovAiBridge.availableInDimension(level);
+        if (available < 0) {
             unit.assemblyUntil = -1;
-            unit.diagnostic = "taov_pool_empty";
+            unit.diagnostic = "taov_pool_unavailable";
             return false;
         }
-        if (probe && (replenish || awaitingCenter(level))) {
-            // A join can itself take a full tick. Never also repair in that tick.
-            unit.assemblyUntil = deadline(clock, unit.assemblyUntil);
+        if (available == 0 || data.hullSupply.joinedAt(clock)
+                || (mayWait(clock, unit.assemblyUntil, false) && awaitingCenter(level))) {
+            // No creation, reservation, repair, orphan or failure penalty in the
+            // cold path. Only the dispatcher may replenish a missing blank.
+            if (unit.assemblyUntil < 0) unit.assemblyUntil = clock + (available == 0 ? 100 : MAX_WAIT);
+            data.hullSupply.request(unit, clock, mate);
             unit.diagnostic = WAIT;
             return false;
         }

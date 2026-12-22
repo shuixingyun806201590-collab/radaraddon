@@ -6,7 +6,7 @@ final class FlightLoadWindow {
     private volatile long completed;
     private volatile int tier;
     private int slow, hot, good;
-    private long nextHeap;
+    private long nextHeap, tierSince;
 
     // Only speculative sampling uses this fraction. Keep a minimum of five simulation
     // ticks at 20 TPS. Urgent samples and the actual swept path are separate callers.
@@ -37,15 +37,19 @@ final class FlightLoadWindow {
         if (demand >= tier) {
             tier = demand;
             good = 0;
-        } else if (++good >= 20) {
+            tierSince = now;
+        } else if (++good >= 20 && now - tierSince >= 1_000_000_000L) {
+            // Catch-up ticks may be compressed into a fraction of a second.
+            // Require real breathing room before authorizing another burst.
             tier--;
             good = 0;
+            tierSince = now;
         }
         completed = now;
     }
 
     void reset() {
-        completed = nextHeap = 0;
+        completed = nextHeap = tierSince = 0;
         tier = slow = hot = good = 0;
     }
 }

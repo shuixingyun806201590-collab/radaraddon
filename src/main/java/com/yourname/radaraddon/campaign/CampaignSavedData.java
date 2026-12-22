@@ -12,6 +12,9 @@ public final class CampaignSavedData extends SavedData {
     /** New worlds start disabled; an administrator opts in with /campaign enable. Saved worlds keep their stored flag. */
     public boolean enabled=false,paused,initialized;
     final AirCommand air=new AirCommand();
+    // Per-world transient work. No pool IDs or generation futures are persisted.
+    final CampaignPoolWarm hullSupply = new CampaignPoolWarm();
+    final CampaignTickPace tickPace = new CampaignTickPace();
     public long clock,nextId=1,nextSpawn;
     public int pacTestNode=-1;public boolean pacTestReset,pacTestAir;public double pacTestCreative;
     /** /campaign debug：实体化为什么在等（不存档）。 */
