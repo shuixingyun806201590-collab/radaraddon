@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compile actual terrain/lease sources against small Minecraft/Forge stubs.
 
-This validates conservative traversal and lease bookkeeping only. It does not
+This validates conservative traversal, lease bookkeeping and pressure-based prefetch. It does not
 validate Forge loading, VS collisions, native terrain generation or game TPS.
 No game build/deployment; requires Java 17+ javac/java (JAVA_HOME or PATH).
 """
@@ -108,7 +108,7 @@ STUBS = {'TerrainHarness.java': 'import com.yourname.radaraddon.munition.terrain
                         '}',
  'com/yourname/radaraddon/RadarAddonMod.java': 'package com.yourname.radaraddon; public class '
                                                'RadarAddonMod {public static final String '
-                                               'MOD_ID="radaraddon";}',
+                                               'MOD_ID="radaraddon"; public static final Log LOGGER=new Log(); public static class Log{public void info(String s,Object... args){}}}',
  'com/yourname/radaraddon/vs2/VS2ReflectionHelper.java': 'package com.yourname.radaraddon.vs2; '
                                                          'import '
                                                          'net.minecraft.server.level.ServerLevel; '
@@ -135,7 +135,10 @@ STUBS = {'TerrainHarness.java': 'import com.yourname.radaraddon.munition.terrain
                                                      'miss){}',
  'javax/annotation/Nullable.java': 'package javax.annotation; public @interface Nullable {}',
  'net/minecraft/server/MinecraftServer.java': 'package net.minecraft.server; public class '
-                                              'MinecraftServer {public boolean '
+                                              'MinecraftServer {public boolean isDedicatedServer(){return false;} '
+                                              'public MinecraftServer getPlayerList(){return this;} '
+                                              'public java.util.List<net.minecraft.server.level.ServerPlayer> getPlayers(){return java.util.List.of();} '
+                                              'public boolean '
                                               'isSameThread(){return true;}}',
  'net/minecraft/server/level/ServerChunkCache.java': 'package net.minecraft.server.level; import '
                                                      'java.util.*; import '
@@ -157,7 +160,8 @@ STUBS = {'TerrainHarness.java': 'import com.yourname.radaraddon.munition.terrain
                                                      'removeRegionTicket(TicketType<T> t,ChunkPos '
                                                      'c,int r,T k,boolean f){removes++;}}',
  'net/minecraft/server/level/ServerLevel.java': 'package net.minecraft.server.level; public class '
-                                                'ServerLevel {public static int workerTouches; public static void touch(){if(Thread.currentThread().getName().startsWith("radaraddon-base-height"))workerTouches++;} '
+                                                'ServerLevel extends net.minecraft.world.level.Level {public Object dimension(){touch();return OVERWORLD;} '
+                                                'public static int workerTouches; public static void touch(){if(Thread.currentThread().getName().startsWith("radaraddon-base-height"))workerTouches++;} '
                                                 'public long time; public long seed=1L; public '
                                                 'ServerChunkCache source=new ServerChunkCache(); '
                                                 'public net.minecraft.server.MinecraftServer '
@@ -202,7 +206,10 @@ STUBS = {'TerrainHarness.java': 'import com.yourname.radaraddon.munition.terrain
                                        '(x-b.x)*(x-b.x)+(y-b.y)*(y-b.y)+(z-b.z)*(z-b.z);} }',
  'net/minecraftforge/event/TickEvent.java': 'package net.minecraftforge.event; public class '
                                             'TickEvent {public enum Phase {START,END} public '
-                                            'static class LevelTickEvent {public Phase phase; '
+                                            'static class ServerTickEvent {public Phase phase=Phase.END; '
+                                            'final net.minecraft.server.MinecraftServer server=new net.minecraft.server.MinecraftServer(); '
+                                            'public net.minecraft.server.MinecraftServer getServer(){return server;}} '
+                                            'public static class LevelTickEvent {public Phase phase; '
                                             'public Object level;}}',
  'net/minecraftforge/event/entity/player/PlayerEvent.java': 'package '
                                                             'net.minecraftforge.event.entity.player; '
@@ -224,7 +231,7 @@ STUBS = {'TerrainHarness.java': 'import com.yourname.radaraddon.munition.terrain
                                                         'public @interface SubscribeEvent {}',
  'net/minecraftforge/fml/common/Mod.java': 'package net.minecraftforge.fml.common; public '
                                            '@interface Mod {public @interface EventBusSubscriber '
-                                           '{String modid();}}',
+                                           '{enum Bus {FORGE} String modid(); Bus bus() default Bus.FORGE;}}',
  'net/minecraft/core/Holder.java': '''package net.minecraft.core;
 public class Holder<T> {
     public static final class Reference<T> extends Holder<T> {
@@ -372,6 +379,10 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.phys.Vec3;
+
+import com.yourname.radaraddon.world.FlightWorkPressure;
+import com.yourname.radaraddon.world.TerrainPacing;
+import net.minecraftforge.event.TickEvent;
 
 public class BaseHeightHarness {
     static void run() {
@@ -591,7 +602,55 @@ public class BaseHeightHarness {
         NoiseBasedChunkGenerator.hold = false;
         awaitIdle();
         TerrainHarness.check(AmmoBaseHeightService.confidence(look, 0, 0) == TerrainConfidence.APPROXIMATE, "lookahead result is approximate");
+        checkPredictionPressure();
         TerrainHarness.check(ServerLevel.workerTouches == 0, "workers did not touch the level");
+    }
+
+    static void checkPredictionPressure() {
+        // Half-chunk start avoids ambiguous endpoint rounding. At 128 blocks/s
+        // the normal two seconds span sixteen boundaries, plus the start key.
+        Vec3 origin = new Vec3(8, 160, -8);
+        Vec3 east = new Vec3(128, 0, 0);
+        double[] fractions = {1.0, 0.5, 0.125};
+        int[] counts = {17, 9, 3};
+        AmmoBaseHeightService.setChunkFreeEnabled(true);
+        try {
+            for (int tier = 0; tier < counts.length; ++tier) {
+                int expected = counts[tier];
+                ServerLevel logical = noise(), nativeFlight = noise(), motion = noise();
+                AmmoBaseHeightService.prepareChunkFreePass(motion);
+                NoiseBasedChunkGenerator.hold = true;
+                FlightWorkPressure.onServerStopped(null);
+                TerrainPacing.input = tier;
+                FlightWorkPressure.onServerTick(new TickEvent.ServerTickEvent());
+                TerrainHarness.check(FlightWorkPressure.predictionFraction() == fractions[tier], "tier " + tier + " prediction fraction");
+                TerrainHarness.check(AmmoBaseHeightService.prefetch(logical, origin, east) == expected, "logical near prefix");
+                TerrainHarness.check(AmmoBaseHeightService.prefetchChunkFree(nativeFlight, origin, east) == expected, "native near prefix");
+                TerrainHarness.check(AmmoBaseHeightService.surfaceForMotion(motion,origin,new Vec3(0,0,-6.4)) == null
+                        && AmmoBaseHeightService.pending(motion) == expected, "per-tick negative Z prediction stays unknown");
+                TerrainHarness.check(AmmoBaseHeightService.prefetch(logical, origin, east) == 0, "duplicate prefix reuses keys");
+                TerrainHarness.check(AmmoBaseHeightService.prefetch(logical, new Vec3(29999960,160,0), east) == 0,
+                        "validate absolute endpoint before shortening lookahead");
+                TerrainHarness.check(AmmoBaseHeightService.offerChunkFree(nativeFlight, 20, -1)
+                        && AmmoBaseHeightService.pending(nativeFlight) == expected + 1, "urgent sample unaffected by prediction tier");
+                TerrainHarness.check(AmmoBaseHeightService.confidence(logical,0,-1) == TerrainConfidence.UNKNOWN,
+                        "pending prefetch still unknown under pressure");
+                NoiseBasedChunkGenerator.hold = false;
+                awaitIdle();
+                TerrainHarness.check(AmmoBaseHeightService.confidence(logical,expected-1,-1) == TerrainConfidence.APPROXIMATE
+                        && AmmoBaseHeightService.lookup(logical,expected,-1) == null, "exact extent of eastward prefix");
+                TerrainHarness.check(AmmoBaseHeightService.lookupChunkFree(motion,0,-expected) != null
+                        && AmmoBaseHeightService.lookupChunkFree(motion,0,-expected-1) == null, "exact extent of negative Z prefix");
+                AmmoHeightSample urgent = AmmoBaseHeightService.lookupChunkFree(nativeFlight,20,-1);
+                TerrainHarness.check(urgent != null && urgent.maxHeight() == 49, "urgent sample retains full grid edge");
+            }
+        } finally {
+            NoiseBasedChunkGenerator.hold = false;
+            TerrainPacing.input = 0;
+            FlightWorkPressure.onServerStopped(null);
+            AmmoBaseHeightService.setChunkFreeEnabled(false);
+        }
+        TerrainHarness.check(FlightWorkPressure.predictionFraction() == 1.0, "new session starts with full lookahead");
     }
 
     static ServerLevel noise() {
@@ -652,6 +711,85 @@ public class ChunkDemand {
  }
 }"""
 
+# Vanilla worlds have no terrain overlay. Reject every unknown density node, just
+# as the live gate must when it cannot obtain a matching immutable snapshot.
+STUBS.update({
+    "net/minecraft/world/level/Level.java": """package net.minecraft.world.level;
+public class Level { public static final Object OVERWORLD = new Object(); }""",
+    "com/yourname/radaraddon/worldgen/zone/TerrainWorldSnapshot.java": """
+package com.yourname.radaraddon.worldgen.zone;
+import net.minecraft.server.MinecraftServer;
+public class TerrainWorldSnapshot {
+    public static TerrainWorldSnapshot capture(MinecraftServer server, long seed) { return null; }
+    public static TerrainWorldScope bind(TerrainWorldSnapshot snapshot) { throw new AssertionError("not vanilla"); }
+    public boolean isCurrent() { return false; }
+    public boolean isCurrent(MinecraftServer server, long seed) { return false; }
+    public Object table() { return null; }
+    public Object guide() { return null; }
+}""",
+    "com/yourname/radaraddon/worldgen/zone/TerrainWorldScope.java": """
+package com.yourname.radaraddon.worldgen.zone;
+public interface TerrainWorldScope extends AutoCloseable { void close(); }""",
+    "com/yourname/radaraddon/worldgen/zone/ZoneFieldFunction.java": """
+package com.yourname.radaraddon.worldgen.zone; public class ZoneFieldFunction {}""",
+    "com/yourname/radaraddon/worldgen/continent/ContinentField.java": """
+package com.yourname.radaraddon.worldgen.continent; public class ContinentField {}""",
+    "com/yourname/radaraddon/worldgen/continent/ContinentRegionDensity.java": """
+package com.yourname.radaraddon.worldgen.continent;
+public class ContinentRegionDensity {
+    public static boolean belongsTo(Object fn,Object terrain) { return false; }
+}""",
+    "com/yourname/radaraddon/worldgen/continent/ContinentWorldOverlay.java": """
+package com.yourname.radaraddon.worldgen.continent;
+import net.minecraft.world.level.levelgen.*;
+public class ContinentWorldOverlay {
+    public static net.minecraft.core.Holder<NoiseGeneratorSettings> originalSettings(NoiseBasedChunkGenerator gen) {
+        return gen.generatorSettings();
+    }
+}""",
+    # Keep the original deterministic height function, sampling counters, holds
+    # and injected failures. Never expose the live generator to a worker.
+    "com/yourname/radaraddon/worldgen/continent/ContinentNativeColumns.java": """
+package com.yourname.radaraddon.worldgen.continent;
+import net.minecraft.world.level.levelgen.*;
+import net.minecraft.world.level.LevelHeightAccessor;
+public record ContinentNativeColumns(NoiseBasedChunkGenerator detached, RandomState state, LevelHeightAccessor height) {
+    public static ContinentNativeColumns evenAndEdgeGrid(NoiseGeneratorSettings settings, RandomState state, LevelHeightAccessor height) {
+        return new ContinentNativeColumns(new NoiseBasedChunkGenerator(null,new net.minecraft.core.Holder<>(settings)),state,height);
+    }
+    public int floorHeight(int x,int z) {
+        return detached.getBaseHeight(x,z,Heightmap.Types.OCEAN_FLOOR_WG,height,state);
+    }
+}""",
+    # Drive the actual FlightWorkPressure server event on an integrated server
+    # without riders. Only the observed input tier is supplied by the fixture.
+    "com/yourname/radaraddon/world/TerrainPacing.java": """package com.yourname.radaraddon.world;
+public class TerrainPacing {
+    public static volatile int input;
+    public static int integrated(long now) { return input; }
+    public static boolean contended(long now) { return false; }
+}""",
+    "com/yourname/radaraddon/dhground/DhGroundMemoryGuard.java": """
+package com.yourname.radaraddon.dhground;
+public class DhGroundMemoryGuard { public static int pressure() { return 0; } }""",
+    "net/minecraft/world/entity/Entity.java": """package net.minecraft.world.entity; public class Entity {}""",
+    "net/minecraft/server/level/ServerPlayer.java": """package net.minecraft.server.level;
+public class ServerPlayer extends net.minecraft.world.entity.Entity {
+    public boolean isSpectator(){return false;}
+    public net.minecraft.world.level.Level level(){throw new AssertionError();}
+    public net.minecraft.world.entity.Entity getVehicle(){throw new AssertionError();}
+}""",
+    "com/yourname/radaraddon/vs2/VsPhysics.java": """package com.yourname.radaraddon.vs2;
+public class VsPhysics { public static net.minecraft.world.phys.Vec3 viewerPosition(Object p){throw new AssertionError();} }""",
+    "com/yourname/radaraddon/world/RiderWorldHeight.java": """package com.yourname.radaraddon.world;
+public class RiderWorldHeight { public static boolean isFlightSeat(Object e){throw new AssertionError();} }""",
+    "com/yourname/radaraddon/world/RiderChunkGate.java": """package com.yourname.radaraddon.world;
+public class RiderChunkGate {
+    public static boolean movingSeat(Object p,Object e){throw new AssertionError();}
+    public static boolean tooFast(Object p){throw new AssertionError();}
+}""",
+})
+
 # Stand-ins for the same primitive-key collections bundled with the game.
 STUBS["it/unimi/dsi/fastutil/longs/Long2ObjectLinkedOpenHashMap.java"] = """package it.unimi.dsi.fastutil.longs;
 public class Long2ObjectLinkedOpenHashMap<V> extends java.util.LinkedHashMap<Long,V> {
@@ -684,6 +822,8 @@ def main():
     sources = sorted((repo / "src/main/java/com/yourname/radaraddon/munition/terrain").glob("*.java"))
     if not sources:
         raise SystemExit("terrain sources missing")
+    world = repo / "src/main/java/com/yourname/radaraddon/world"
+    sources += [world / (name + ".java") for name in ("FlightLoadWindow", "FlightFramePressure", "FlightWorkPressure")]
     javac, java = java_tools()
     with tempfile.TemporaryDirectory(prefix="ammo-terrain-test-") as directory:
         work = Path(directory)
