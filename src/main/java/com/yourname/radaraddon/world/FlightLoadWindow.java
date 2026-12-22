@@ -8,6 +8,12 @@ final class FlightLoadWindow {
     private int slow, hot, good;
     private long nextHeap;
 
+    // Only speculative sampling uses this fraction. Keep a minimum of five simulation
+    // ticks at 20 TPS. Urgent samples and the actual swept path are separate callers.
+    static double predictionFraction(int tier) {
+        return tier >= 2 ? 0.125 : tier == 1 ? 0.5 : 1.0;
+    }
+
     int read(long now) {
         long last = completed;
         if (last == 0) return 0;

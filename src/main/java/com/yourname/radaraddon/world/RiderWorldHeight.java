@@ -53,6 +53,25 @@ public final class RiderWorldHeight {
                 && missingWorldColumn(player, level, x >> 4, z >> 4);
     }
 
+    /** Entity.isInWall uses a thin eye slab. A mounted eye can be outside the body
+     * during seat motion. Keep all loaded cells and all shipyard reads intact. */
+    public static boolean missingWallCell(ServerPlayer player, ServerLevel level, BlockPos pos) {
+        if (missingFluidCell(player, level, pos)) return true;
+        if (player instanceof net.minecraftforge.common.util.FakePlayer || player.level() != level
+                || !fluidPassenger(player, player.getVehicle())) return false;
+        var eye = player.getEyePosition();
+        AABB body = player.getBoundingBox();
+        double half = Math.min(1.0, player.getBbWidth() * 0.8F * 0.5);
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+        return eye.x >= body.minX - 1 && eye.x <= body.maxX + 1
+                && eye.y >= body.minY - 1 && eye.y <= body.maxY + 1
+                && eye.z >= body.minZ - 1 && eye.z <= body.maxZ + 1
+                && x + 1.0 > eye.x - half && x <= eye.x + half
+                && y + 1.0 > eye.y - 0.0000005 && y <= eye.y + 0.0000005
+                && z + 1.0 > eye.z - half && z <= eye.z + half
+                && missingWorldColumn(player, level, x >> 4, z >> 4);
+    }
+
     public static boolean missingWorldColumn(ServerPlayer player, ServerLevel level, int cx, int cz) {
         if (player.level() != level || level.getClass() != ServerLevel.class || level.isDebug()
                 || !level.getServer().isSameThread() || !VsAheadConfig.riders()) return false;

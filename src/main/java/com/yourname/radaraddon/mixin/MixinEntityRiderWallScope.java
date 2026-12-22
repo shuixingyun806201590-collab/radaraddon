@@ -43,7 +43,7 @@ public abstract class MixinEntityRiderWallScope {
     private static Object radaraddon$wallOwner(Object self) {
         if (self instanceof ServerPlayer player && !(player instanceof net.minecraftforge.common.util.FakePlayer)
                 && RiderChunkGate.onServerThread() && RiderWorldHeight.isFlightSeat(player.getVehicle())
-                && RiderChunkGate.movingSeat(player, player.getVehicle())) return player;
+                && RiderWorldHeight.fluidPassenger(player, player.getVehicle())) return player;
         // A nested ordinary entity must not inherit the outer passenger's read permission.
         return null;
     }

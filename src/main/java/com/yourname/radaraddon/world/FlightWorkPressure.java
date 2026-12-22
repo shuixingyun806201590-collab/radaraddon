@@ -38,6 +38,8 @@ public final class FlightWorkPressure {
 
     public static int level() { return ENABLED ? LOAD.read(System.nanoTime()) : 0; }
 
+    public static double predictionFraction() { return FlightLoadWindow.predictionFraction(level()); }
+
     public static void deferredStructure() { structures++; }
     public static void deferredSight() { rays++; }
     public static void deferredSweep() { sweeps++; }

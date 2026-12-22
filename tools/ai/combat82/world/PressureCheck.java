@@ -8,6 +8,9 @@ public final class PressureCheck {
     static void check(boolean ok) { if (!ok) throw new AssertionError(count); count++; }
 
     public static void main(String[] args) {
+        check(FlightLoadWindow.predictionFraction(0) == 1.0);
+        check(FlightLoadWindow.predictionFraction(1) == .5);
+        check(FlightLoadWindow.predictionFraction(2) * 2 * 20 == 5);
         FlightLoadWindow load = new FlightLoadWindow();
         long tick = 50_000_000L, now = tick;
         check(load.read(now) == 0);

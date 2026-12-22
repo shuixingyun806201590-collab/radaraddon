@@ -109,7 +109,7 @@ public final class AmmoBaseHeightService {
     }
 
     /**
-     * Enqueue chunks along the two-second horizontal flight corridor.
+     * Enqueue speculative chunks up to two seconds ahead. Under sustained pressure only the near prefix is queued.
      * Velocity is blocks/second. Unsampled gaps stay unknown.
      * @return how many new keys were queued
      */
@@ -337,6 +337,13 @@ public final class AmmoBaseHeightService {
 
     private static int walk(ServerLevel level, Vec3 from, double toX, double toZ) {
         if (!running() || level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return 0;
+        // Only walk() enqueues speculative work. Keep the original endpoint validation,
+        // full 9x9 samples, and every explicit urgent request. A cache miss stays unknown.
+        double fraction = com.yourname.radaraddon.world.FlightWorkPressure.predictionFraction();
+        if (fraction < 1.0) {
+            toX = from.x + (toX - from.x) * fraction;
+            toZ = from.z + (toZ - from.z) * fraction;
+        }
         // Bulk admission is a single server-thread sweep; only the producer
         // looks at pending keys. Keep a second drain so surfaceForMotion can
         // observe completions that happened while admitting this corridor.

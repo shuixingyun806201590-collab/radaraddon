@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Only unknown cells touching the carried player's body defer the original suffocation check. */
+/** Only unknown cells touching the carried player's body or eye probe defer the original suffocation check. */
 @Mixin(Level.class)
 public abstract class MixinLevelRiderWallNoWait {
     @Inject(method = {"getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -21,7 +21,7 @@ public abstract class MixinLevelRiderWallNoWait {
             at = @At("HEAD"), cancellable = true, remap = false, require = 1)
     private void radaraddon$wallCell(BlockPos pos, CallbackInfoReturnable<BlockState> result) {
         if ((Object) this instanceof ServerLevel level && FlightReadScope.wall() instanceof ServerPlayer player
-                && RiderWorldHeight.missingFluidCell(player, level, pos))
+                && RiderWorldHeight.missingWallCell(player, level, pos))
             result.setReturnValue(Blocks.AIR.defaultBlockState());
     }
 }
