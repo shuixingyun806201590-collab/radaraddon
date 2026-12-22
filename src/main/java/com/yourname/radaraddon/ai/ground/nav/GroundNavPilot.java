@@ -177,7 +177,16 @@ public final class GroundNavPilot {
      * reverse sampler and the same destination. Never interrupt a traffic yield. */
     public boolean recoverFront() {
         if (model.car() || trip != null || escapeTicks > 0 || local.blocked && !local.staticBlocked
-                || "yield".equals(intent.why) || mode != FOLLOWING) return false;
+                || "yield".equals(intent.why)) return false;
+        // Local static rejection can hit its limit before the front watchdog
+        // samples a stall. Only resume a usable, collision-checked route.
+        if (mode == FAILED && blockedReplans >= blockedReplanLimit && local.blocked && local.staticBlocked
+                && follower.route != null && follower.route.usable()) {
+            searching = false;
+            mode = FOLLOWING;
+            blockedTicks = blockedReplans = 0;
+            blockedProgress = follower.progress;
+        } else if (mode != FOLLOWING) return false;
         escapeTicks = escapeDuration;
         replanAfterEscape = true;
         return true;

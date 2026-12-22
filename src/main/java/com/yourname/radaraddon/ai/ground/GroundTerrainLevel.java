@@ -71,6 +71,8 @@ public final class GroundTerrainLevel implements GroundTerrain {
 	private final TrackCrushLevel crushLevel;
 	private final TrackCrushBlock[] crushUp = new TrackCrushBlock[TrackCrush.COLUMN_MAX];
 	private final ServerLevel level;
+	// Only enabled on the front's private N54 map.
+	boolean frontTracks;
 	private final Map<Long, Integer> versions = new HashMap<>();
 	/** GV-16: the surface under a thin overhang (tram wires over town streets), {@link GroundColumnRead}. */
 	private final GroundColumnRead column;
@@ -198,6 +200,14 @@ public final class GroundTerrainLevel implements GroundTerrain {
 			return;
 		}
 		// [rule crush] GV-13: a fence / garden wall / glass the tracks crush (before the overhang and tag rules that would call it SOLID)
+		if (frontTracks && road == CampaignRoadQuery.NONE && earth(state)) {
+			int lip = narrowRut(chunk,x,z,top);
+			if (lip > top) {
+				lastHeight=lip+1.0;
+				lastClass=GroundCell.OPEN;
+				return;
+			}
+		}
 		if (crushColumn(x, z, top)) return;
 		// [rule above] what stands above the surface within the hull height
 		for (int dy = 1; dy <= hullHeight; dy++) {
@@ -259,6 +269,46 @@ public final class GroundTerrainLevel implements GroundTerrain {
 		if (boreOpen(chunk, x, deck, z)) return deck;
 		if (boreOpen(chunk, x, deck - 2, z)) return deck - 2;
 		return Integer.MIN_VALUE;
+	}
+
+	private static boolean earth(BlockState b) {
+		return (b.is(Blocks.GRASS_BLOCK) || b.is(Blocks.DIRT) || b.is(Blocks.COARSE_DIRT))
+				&& b.getFluidState().isEmpty() && !b.hasBlockEntity();
+	}
+
+	// A narrow, dry slot in the ground cannot swallow a tracked hull. The
+	// normal map would mark the slot AND both sides as cliffs. Only bridge
+	// one cell between two level grass/dirt banks with firm outer shoulders.
+	// Never infer support across a second void or look up a missing chunk.
+	private int narrowRut(LevelChunk center,int x,int z,int floor) {
+		for(int axis=0;axis<2;axis++){
+			int dx=axis,dz=1-axis;
+			int lip=rawHeight(x+dx,z+dz);
+			if(lip<=floor || lip>floor+4 || rawHeight(x-dx,z-dz)!=lip)continue;
+			if(!bank(x+dx,z+dz,lip) || !bank(x-dx,z-dz,lip))continue;
+			int a=rawHeight(x+2*dx,z+2*dz),b=rawHeight(x-2*dx,z-2*dz);
+			if(!shoulders(floor,lip,a,b) || !bank(x+2*dx,z+2*dz,a) || !bank(x-2*dx,z-2*dz,b))continue;
+			for(int y=floor+1;y<=lip+hullHeight;y++)
+				if(!center.getBlockState(pos.set(x,y,z)).isAir())return floor;
+			return lip;
+		}
+		return floor;
+	}
+	static boolean shoulders(int floor,int lip,int a,int b){
+		return lip>floor && lip<=floor+4 && a>=lip-1 && a<=lip && b>=lip-1 && b<=lip;
+	}
+	private int rawHeight(int x,int z){
+		var chunk=level.getChunkSource().getChunkNow(x>>4,z>>4);
+		return chunk==null?Integer.MIN_VALUE:chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
+	}
+	private boolean bank(int x,int z,int lip){
+		var chunk=level.getChunkSource().getChunkNow(x>>4,z>>4);
+		if(chunk==null || !earth(chunk.getBlockState(pos.set(x,lip,z))))return false;
+		for(int y=lip+1;y<=lip+hullHeight;y++){
+			var block=chunk.getBlockState(pos.set(x,y,z));
+			if(!block.isAir() && !block.is(Blocks.GRASS) && !block.is(Blocks.FERN))return false;
+		}
+		return true;
 	}
 
 	/** GV-16: the pavement at y has collision and the hull's height over it has none (no fluid): a tunnel bore is open there. */

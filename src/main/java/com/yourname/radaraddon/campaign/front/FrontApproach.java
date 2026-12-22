@@ -7,13 +7,19 @@ public final class FrontApproach {
     // Offset a *particular* post along that edge's unit normal. Adding 250
     // on the minor axis alone leaves only 177 m on a 45-degree border.
     public static int rearMajor(FrontEdge e,int k,int side){
+        return rearMajor(e,k,side,REAR);
+    }
+    public static int rearMajor(FrontEdge e,int k,int side,int distance){
         int rise=e.minor(e.bx(),e.bz())-e.minor(e.ax(),e.az());
-        return k-(int)Math.round(side*REAR*rise/Math.hypot(e.hi()-e.lo(),rise));
+        return k-(int)Math.round(side*distance*rise/Math.hypot(e.hi()-e.lo(),rise));
     }
     public static int rearMinor(FrontSector area,int k,int side){
+        return rearMinor(area,k,side,REAR);
+    }
+    public static int rearMinor(FrontSector area,int k,int side,int distance){
         var e=area.edge();
         int run=e.hi()-e.lo(),rise=e.minor(e.bx(),e.bz())-e.minor(e.ax(),e.az());
-        return area.line(k,side)+(int)Math.round(side*REAR*run/Math.hypot(run,rise));
+        return area.line(k,side)+(int)Math.round(side*distance*run/Math.hypot(run,rise));
     }
     // Recover the section followed by an observer flying along the same
     // normal. A 45-degree approach is 177 blocks away on the major axis.

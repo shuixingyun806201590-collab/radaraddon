@@ -4,6 +4,7 @@ import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ai.ship.core.ShipCores;
 import com.yourname.radaraddon.campaign.CampaignIntel;
+import com.yourname.radaraddon.campaign.FriendlyArmor;
 import com.yourname.radaraddon.campaign.soldier.FriendlySoldier;
 import com.yourname.radaraddon.campaign.soldier.SoldierMob;
 import com.yourname.radaraddon.campaign.soldier.SoldierSide;
@@ -37,6 +38,7 @@ public final class GroundIfvTargets {
     public static final int MAX_PROVIDERS = 4;
     public static final int MAX_PATH_POINTS = 9;
     public static final double MAX_REACH = 250.0;
+    public static final double FRONT_ARMOR_REACH = 384.0;
     private static final double MAX_PATH_LENGTH = 512.0;
     private static final double LINE_MARGIN = 0.35;
     private static final UUID UNKNOWN_OWNER = new UUID(0L, 0L);
@@ -103,6 +105,9 @@ public final class GroundIfvTargets {
         int cap = Math.min(MAX_CANDIDATES, out.length);
         Arrays.fill(out, 0, cap, null);
         if (cap == 0 || !query(level, ownShipId, center, reach)) return 0;
+        // Expanding the trench armor feed must not expand the infantry AABB,
+        // the player/occupied hull window, or the other providers' searches.
+        double armorReach = Math.min(armorFirst ? FRONT_ARMOR_REACH : MAX_REACH, reach);
         reach = Math.min(MAX_REACH, reach);
         GroundIfvTargetWorld state = state(level);
         UUID ownOwner = sourceOwner(level, ownShipId, state);
@@ -111,7 +116,8 @@ public final class GroundIfvTargets {
         if (support(level, ownShipId)) {
             if (!eligibleArmorOwner(level, connected(level, ownOwner), ownShipId)) return 0;
             for (long id : state.providers.get("radaraddon:armor_support").campaignHulls(level))
-                count = offer(out, count, cap, campaignTank(level, ownShipId, id, center, reach), center, armorFirst);
+                count = offer(out, count, cap, campaignTank(level, ownShipId, id, center,
+                        armorReach(level, ownShipId, id, armorReach)), center, armorFirst);
         }
         List<ServerPlayer> players = level.players();
         int size = players.size(), checks = Math.min(size, MAX_PLAYER_CHECKS);
@@ -136,12 +142,14 @@ public final class GroundIfvTargets {
         }
         for (String id : state.order) {
             GroundIfvTargetProvider provider = state.providers.get(id);
-            int refs = collect(level, state, id, provider, center, reach);
+            boolean armor = "radaraddon:armor_support".equals(id);
+            int refs = collect(level, state, id, provider, center, armor ? armorReach : reach);
             if (refs < 0) continue;
             for (int i = 0; i < refs; i++) {
                 GroundIfvTargetRef ref = state.scratch[i];
                 if (hullsOnly && (ref == null || ref.shipId() <= 0)) continue;
-                GroundIfvTarget target = supplied(level, ownShipId, ownOwner, id, ref, center, reach);
+                double limit = armor && ref != null ? armorReach(level, ownShipId, ref.shipId(), armorReach) : reach;
+                GroundIfvTarget target = supplied(level, ownShipId, ownOwner, id, ref, center, limit);
                 count = offer(out, count, cap, target, center, armorFirst);
             }
         }
@@ -153,7 +161,8 @@ public final class GroundIfvTargets {
      */
     public static GroundIfvTarget refresh(ServerLevel level, long ownShipId, Vec3 center, double reach, GroundIfvTarget previous) {
         if (previous == null || !query(level, ownShipId, center, reach)) return null;
-        reach = Math.min(MAX_REACH, reach);
+        reach = armorPriority(previous) == 2 ? armorReach(level, ownShipId, previous.shipId(), reach)
+                : Math.min(MAX_REACH, reach);
         GroundIfvTargetWorld state = state(level);
         UUID ownOwner = sourceOwner(level, ownShipId, state);
         if (UNKNOWN_OWNER.equals(ownOwner)) return null;
@@ -238,7 +247,14 @@ public final class GroundIfvTargets {
                 GroundIfvTargetBody body = body(level, ref.shipId(), ref.entityUuid());
                 if (body == null || !intersects(body.bounds(), path)) continue;
                 GroundIfvTargetRef current = resolve(level, state, id, provider, ref.key());
-                if (!sameRef(ref, current) || supplied(level, ownShipId, ownOwner, id, current, path[0], MAX_REACH) == null) return true;
+                // Recheck the selected front hull from the muzzle. The distance
+                // cap was applied from the vehicle center, not this offset point.
+                // Never widen the clearance policy for an intervening body.
+                boolean selected = target != null && ref.shipId() > 0 && ref.shipId() == target.shipId()
+                        && id.equals(target.providerId()) && ref.key().equals(target.providerKey())
+                        && "radaraddon:armor_support".equals(id) && frontPair(level, ownShipId, ref.shipId());
+                if (!sameRef(ref, current) || supplied(level, ownShipId, ownOwner, id, current, path[0],
+                        selected ? MAX_PATH_LENGTH : MAX_REACH) == null) return true;
             }
         }
         return false;
@@ -455,9 +471,19 @@ public final class GroundIfvTargets {
         return t.key().startsWith("campaignTank:") || "radaraddon:armor_support".equals(t.providerId()) ? 2 : 1;
     }
 
+    private static boolean frontPair(ServerLevel level, long own, long other) {
+        return (FriendlyArmor.frontAlly(level, own) && FriendlyArmor.frontEnemy(level, other))
+                || (FriendlyArmor.frontEnemy(level, own) && FriendlyArmor.frontAlly(level, other));
+    }
+
+    private static double armorReach(ServerLevel level, long own, long other, double requested) {
+        if (requested <= MAX_REACH) return requested;
+        return other > 0 && frontPair(level, own, other) ? Math.min(requested, FRONT_ARMOR_REACH) : MAX_REACH;
+    }
+
     private static double rank(GroundIfvTarget t, Vec3 center, boolean armorFirst) {
         double distance = t.position().distanceToSqr(center);
-        return armorFirst ? distance - armorPriority(t) * (MAX_REACH * MAX_REACH + 1) : distance;
+        return armorFirst ? distance - armorPriority(t) * (FRONT_ARMOR_REACH * FRONT_ARMOR_REACH + 1) : distance;
     }
 
     static int offer(GroundIfvTarget[] out, int count, int cap, GroundIfvTarget candidate,

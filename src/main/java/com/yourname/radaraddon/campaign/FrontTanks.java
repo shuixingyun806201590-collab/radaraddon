@@ -264,32 +264,42 @@ final class FrontTanks {
                 }
             }
             if(pads[i]==null){
-                int attempt=attempts[i];
+                var party=parties[side];
                 var edge=section.edge();
                 int sign=side==0?edge.home():-edge.home();
-                int k=FrontTankPad.column(section,i,attempt);
-                int u=FrontApproach.rearMajor(edge,k,sign),m=FrontApproach.rearMinor(section,k,sign);
-                int x=edge.x(u,m),z=edge.z(u,m);
-                // Check a real firing line before requesting even one staging
-                // window. An invalid post cannot keep a distant chunk alive.
-                var party=parties[side];
-                if(!(party.trenchAt(l,k) || party.trenchAt(l,section.clamp(k-7))
-                        || party.trenchAt(l,section.clamp(k+7)))
-                        || !FrontSurvey.inDistrict(d,cd,edge,sign,x,z)
-                        || !l.getWorldBorder().isWithinBounds(new BlockPos(x,0,z))){
-                    attempts[i]++;waitingSince[i]=0;return true;
-                }
                 int r=radius(bp);
-                AmmoChunkLeases.request(l,preparing[i],new ChunkPos(x>>4,z>>4),LeasePurpose.OBSERVATION,3);
-                if(!ready(l,x,z,r)){
-                    if(waitingSince[i]==0)waitingSince[i]=time+1;
-                    if(time+1-waitingSince[i]<100)return true;
-                }
-                waitingSince[i]=0;
-                attempts[i]++;
-                var candidate=locate(l,d,cd,bp,party,side,i,attempt);
-                if(candidate!=null && FrontTankPad.paired(target,candidate)){
-                    pads[i]=candidate;padAt[i]=time;posts[i]=k;
+                // A bad column must not cost an entire scheduling turn, but
+                // never open several async windows or queue two hulls at once.
+                long start=System.nanoTime();
+                for(int probe=0;probe<FrontTankPad.BATCH;probe++){
+                    if(probe>0 && System.nanoTime()-start>=300_000L)break;
+                    int attempt=attempts[i];
+                    int k=FrontTankPad.column(section,i,attempt);
+                    int distance=FrontTankPad.depth(section,attempt);
+                    int u=FrontApproach.rearMajor(edge,k,sign,distance);
+                    int m=FrontApproach.rearMinor(section,k,sign,distance);
+                    int x=edge.x(u,m),z=edge.z(u,m);
+                    // No post, no ticket. Never shift the spawn to the trench.
+                    if(!(party.trenchAt(l,k) || party.trenchAt(l,section.clamp(k-7))
+                            || party.trenchAt(l,section.clamp(k+7)))
+                            || !FrontSurvey.inDistrict(d,cd,edge,sign,x,z)
+                            || !l.getWorldBorder().isWithinBounds(new BlockPos(x,0,z))){
+                        attempts[i]++;waitingSince[i]=0;continue;
+                    }
+                    if(!ready(l,x,z,r)){
+                        AmmoChunkLeases.request(l,preparing[i],new ChunkPos(x>>4,z>>4),LeasePurpose.OBSERVATION,3);
+                        if(waitingSince[i]==0)waitingSince[i]=time+1;
+                        if(time+1-waitingSince[i]>=100){attempts[i]++;waitingSince[i]=0;}
+                        return true;
+                    }
+                    waitingSince[i]=0;
+                    attempts[i]++;
+                    var candidate=locate(l,d,cd,bp,party,side,i,attempt);
+                    if(candidate!=null && FrontTankPad.paired(target,candidate)){
+                        AmmoChunkLeases.request(l,preparing[i],new ChunkPos(candidate),LeasePurpose.OBSERVATION,3);
+                        pads[i]=candidate;padAt[i]=time;posts[i]=k;
+                        break;
+                    }
                 }
                 return true;
             }

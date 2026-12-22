@@ -32,9 +32,9 @@ def boundaries():
 
     amend('FriendlySoldier', 'public java.util.UUID owner()', 'public boolean onFront(){return false;} public java.util.UUID owner()')
     amend('FriendlyArmor', 'public final class FriendlyArmor {', '''public final class FriendlyArmor {
-        public static long ally;
+        public static long ally, enemy;
         public static boolean frontAlly(net.minecraft.server.level.ServerLevel l,long id){return ally==id;}
-        public static boolean frontEnemy(net.minecraft.server.level.ServerLevel l,long id){return true;}''')
+        public static boolean frontEnemy(net.minecraft.server.level.ServerLevel l,long id){return enemy==id;}''')
     files[prefix+'campaign/FilmMode.java'] = '''package com.yourname.radaraddon.campaign;
         public class FilmMode {public static boolean filming; public static boolean hidden(net.minecraft.world.entity.Entity e){return filming;}}'''
     amend('GroundTacSight', 'public class GroundTacSight {', '''public class GroundTacSight {
@@ -52,6 +52,7 @@ def boundaries():
         return level.visible''')
     amend('NativeGunBoundary', 'return solved&&target!=null', '''return solved&&target!=null
         && (!com.yourname.radaraddon.ai.ground.GroundOpticalSight.low || target.position().y > 1.25)''')
+    amend('NativeGunBoundary', 'new Vec3(0,1,0),250,target)', 'new Vec3(0,1,0),384,target)')
     return files
 
 

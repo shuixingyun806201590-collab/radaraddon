@@ -155,7 +155,7 @@ final class FrontTank {
             // its observer. Interrupted assembly and wrecks never mint a unit.
             if(!wanted && fielded && built && c!=null)parked=FrontHull.park(this,ship);
             FriendlyArmor.frontExit(this);
-            if(navigating)GroundNavGoto.stop(id);
+            if(navigating && GroundNavGoto.frontOrder(id))GroundNavGoto.stop(id);
             GroundGuardCombat.buildFinished(l,id,null,false);
             ship.setSlug("ai_"+id);
             TaovAiBridge.release(id);
@@ -198,7 +198,7 @@ final class FrontTank {
             double x=waypoint.getX()+.5,z=waypoint.getZ()+.5;
             double distance=Math.hypot(pos.x-x,pos.z-z);
             if(distance<(crossing==null?6:4)){
-                if(navigating)GroundNavGoto.stop(id);
+                if(navigating && GroundNavGoto.frontOrder(id))GroundNavGoto.stop(id);
                 failedRoutes=0;
                 watch.reset();
                 navigating=false;
@@ -211,12 +211,12 @@ final class FrontTank {
                 else if(crossed)searchAt=l.getGameTime()+120;
             }else if(l.isPositionEntityTicking(waypoint) && l.isPositionEntityTicking(current)){
                 boolean active=GroundNavGoto.active(id);
-                if(active && !navigating)return false;
+                if(active && (!navigating || !GroundNavGoto.frontOrder(id)))return false;
                 boolean stuck=watch.stalled(l.getGameTime(),distance);
                 if(active && !stuck && !GroundNavGoto.needsRetry(id))return false;
                 // Do not discard the driver every six seconds while it is pressed
                 // into a trench lip. One bounded reverse before changing flanks.
-                if(stuck && navigating && l.getGameTime()>=nextBackout && GroundNavGoto.recoverFront(id,x,z)){
+                if(active && navigating && l.getGameTime()>=nextBackout && GroundNavGoto.recoverFront(id,x,z)){
                     nextBackout=l.getGameTime()+400;
                     watch.reset();
                     return false;
@@ -239,7 +239,7 @@ final class FrontTank {
                 }
                 var pilot=GroundPilots.pilot(id);
                 navigating=VsPhysics.wake(ship) && !VsPhysics.isStaticNow(ship)
-                        && pilot!=null && pilot.lastState()!=null && GroundNavGoto.start(l,id,x,z,5)==null;
+                        && pilot!=null && pilot.lastState()!=null && GroundNavGoto.startFront(l,id,x,z,5)==null;
             }else watch.reset();
         }
         return false;

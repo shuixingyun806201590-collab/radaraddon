@@ -95,7 +95,7 @@ public final class GroundGuardCombat {
             return;
         }
         if (state.target != null) {
-            GroundIfvTarget fresh = GroundIfvTargets.refresh(level, id, state.center, GroundGuardRules.RANGE, state.target);
+            GroundIfvTarget fresh = GroundIfvTargets.refresh(level, id, state.center, mainReach(state), state.target);
             if (fresh == null) state.searchNow(now, "目标资格变化，立即转移");
             else {
                 state.target = observe(state, origin, fresh, state.upper);
@@ -130,7 +130,7 @@ public final class GroundGuardCombat {
             return;
         }
         // Revalidate the ownership feed immediately before the actual shot, then its curved native trajectory.
-        GroundIfvTarget current = GroundIfvTargets.refresh(level, id, state.center, GroundGuardRules.RANGE, target);
+        GroundIfvTarget current = GroundIfvTargets.refresh(level, id, state.center, mainReach(state), target);
         Vec3 muzzle = state.gun.muzzle();
         Vec3[] path = state.gun.path();
         if (current != null && state.upper) current = upperPoint(state, current);
@@ -158,12 +158,17 @@ public final class GroundGuardCombat {
             state.searchNow(now, "短暂跳过无法命中的目标");
     }
 
+    private static double mainReach(GroundGuardState state) {
+        return "n54".equals(state.model) && state.core.getPersistentData().hasUUID("FrontSpawn")
+                ? GroundIfvTargets.FRONT_ARMOR_REACH : GroundGuardRules.RANGE;
+    }
+
     private static void acquire(GroundGuardState state, Vec3 origin, long now) {
         GroundIfvTarget current = state.target;
         boolean cannon = GroundGuardRules.cannon(state.model);
         int count = current != null && cannon
-                ? GroundIfvTargets.reviewHulls(state.level, state.shipId, state.center, GroundGuardRules.RANGE, state.candidates)
-                : cannon ? GroundIfvTargets.gatherArmorFirst(state.level, state.shipId, state.center, GroundGuardRules.RANGE, state.candidates)
+                ? GroundIfvTargets.reviewHulls(state.level, state.shipId, state.center, mainReach(state), state.candidates)
+                : cannon ? GroundIfvTargets.gatherArmorFirst(state.level, state.shipId, state.center, mainReach(state), state.candidates)
                 : GroundIfvTargets.gatherNearest(state.level, state.shipId, state.center,
                 GroundGuardRules.RANGE, state.candidates);
         GroundIfvTarget best = null;

@@ -508,7 +508,8 @@ public final class FrontProbe {
             // has not arrived. Long waits must not create anyone closer.
             for(int k=area.from();k<area.to();k++){
                 int m=area.line(k,sign)+sign*250;
-                l.missing.add(chunk(field.edge.x(k,m),field.edge.z(k,m)));
+                for(int j=m-24;j<=m+24;j++)
+                    l.missing.add(chunk(field.edge.x(k,j),field.edge.z(k,j)));
             }
             for(int tick=0;tick<2400;tick++)party.work(l,d,cd,tick);
             check(troops.count()==0,"no front-line fallback after 120 seconds");
@@ -517,6 +518,12 @@ public final class FrontProbe {
             l.missing.clear();
             for(int tick=2400;tick<4400 && troops.count()<50;tick++)party.work(l,d,cd,tick);
             check(troops.count()==50,"muster "+stage+" side "+which+" got "+troops.count());
+            // Obstruct the whole infantry line. A legal tank needs another
+            // row inside the rear band; waiting may not move it to the front.
+            for(int k=area.from();k<area.to();k++){
+                int m=area.line(k,sign)+sign*250;
+                l.restricted.add(column(field.edge.x(k,m),field.edge.z(k,m)));
+            }
             BlockPos pad=null;
             for(int i=0;i<500 && pad==null;i++){
                 var candidate=FrontTankPad.locate(l,d,cd,party,which,which,i,10,4,7);
@@ -524,7 +531,9 @@ public final class FrontProbe {
             }
             check(area.tanks(which==0,1)>0 && pad!=null,"mandatory N-54 pad");
             int k=field.edge.major(pad.getX(),pad.getZ());
-            check((field.edge.minor(pad.getX(),pad.getZ())-area.line(k,sign))*sign==250,"wrong rear");
+            int depth=(field.edge.minor(pad.getX(),pad.getZ())-area.line(k,sign))*sign;
+            check(depth>=226 && depth<=274 && Math.abs(depth-250)>10,"wrong rear");
+            l.restricted.clear();
             first=pad;
         }
         for(int which=0;which<2;which++){

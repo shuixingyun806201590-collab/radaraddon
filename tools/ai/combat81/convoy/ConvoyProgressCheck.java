@@ -85,6 +85,34 @@ public final class ConvoyProgressCheck implements GroundTerrain {
         }
         check(backing>0 && resumed>0,"tank reverse and resume");
         System.out.println("tank escape "+backing+" forward "+resumed);
+        // The front controller samples every 40 ticks, so a blocked pilot can
+        // already be FAILED by the time the next watchdog poll arrives.
+        var failed=new GroundNavPilot(3,GroundModel.T72,map,new GroundReservations(4));
+        failed.goTo(.5,44.5);
+        for(int i=0;i<50 && failed.mode!=GroundNavPilot.FOLLOWING;i++){
+            b.beginTick();failed.tick(state,none,0,b);
+        }
+        check(failed.mode==GroundNavPilot.FOLLOWING,"test needs a real route");
+        failed.mode=GroundNavPilot.FAILED;
+        failed.local.blocked=true;
+        failed.local.staticBlocked=true;
+        check(!failed.recoverFront(),"reject an unrelated failure");
+        // Simulate the static rejection limit at the first blocked decision.
+        failed.blockedReplanLimit=0;
+        failed.local.staticBlocked=false;
+        check(!failed.recoverFront(),"yield before recovery");
+        failed.local.staticBlocked=true;
+        check(failed.recoverFront(),"blocked route resumes");
+        check(!failed.recoverFront(),"no duplicate recovery");
+        failed.blockedReplanLimit=4;
+        int reverse=0,forwardAgain=0;
+        for(int i=0;i<140;i++){
+            b.beginTick();
+            var intent=failed.tick(state,none,0,b);
+            if(intent.speed<0 && "escape".equals(intent.why))reverse++;
+            if(reverse>0 && intent.speed>0)forwardAgain++;
+        }
+        check(reverse>0 && forwardAgain>0,"recover after blocked limit");
         System.out.println("PASS convoy progress "+checks+" checks, escape "+back+", forward "+forward);
     }
 }

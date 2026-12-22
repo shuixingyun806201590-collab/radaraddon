@@ -19,9 +19,13 @@ public final class FrontArmorChecks {
     private static final String ENEMY = "campaignTank:h81:81";
 
     private static void setup(boolean home) {
-        reset("n54");
+        setup(home, "n54");
+    }
+    private static void setup(boolean home, String model) {
+        reset(model);
         FilmMode.filming = false;
         FriendlyArmor.ally = home ? SELF : 81;
+        FriendlyArmor.enemy = home ? 81 : SELF;
         GroundOpticalSight.cover = GroundOpticalSight.trench = GroundOpticalSight.low = false;
         GroundOpticalSight.missing = GroundOpticalSight.other = false;
         GroundOpticalSight.firstShot = 1000;
@@ -51,6 +55,38 @@ public final class FrontArmorChecks {
     public static void main(String[] args) {
         for (boolean home : new boolean[]{true, false}) {
             String key = home ? ENEMY : ALLY;
+            scenario(key+" closing front vehicles can engage at 330 m", () -> {
+                setup(home); hull(81, 330, 0);
+                if (!home) ship(89, 22, 14);
+                run(0, 42); expect(key);
+                check(NativeGunBoundary.shotTargets.stream().allMatch(key::equals), "near non-front hull displaced armor");
+            });
+            scenario(key+" 384 m inclusive and beyond range rejected", () -> {
+                setup(home); hull(81, 384.1, 0);
+                run(0, 42); check(NativeGunBoundary.fires==0, "beyond front reach");
+                hull(81, 384, 0); run(43, 68); expect(key);
+            });
+            scenario(key+" leaving range before shot cancels", () -> {
+                setup(home); hull(81, 330, 0);
+                NativeGunBoundary.onReady = () -> hull(81, 385, 0);
+                run(0, 42); check(NativeGunBoundary.onReady==null && NativeGunBoundary.fires==0, "range not refreshed");
+            });
+            scenario(key+" 330 m protected bystander veto still applies", () -> {
+                setup(home); hull(81, 330, 0); player(299, 0);
+                run(0, 42); aimed(key); check(NativeGunBoundary.fires==0, "bystander beyond 250 m");
+            });
+            scenario(key+" both tanks must be registered at front", () -> {
+                setup(home); hull(81, 330, 0);
+                if (home) FriendlyArmor.enemy=0; else FriendlyArmor.ally=0;
+                run(0, 42); check(NativeGunBoundary.fires==0, "extended non-front contact");
+                hull(81, 240, 0); run(43, 68); expect(key);
+            });
+            scenario(key+" non-front N54 and other guards retain 250 m", () -> {
+                setup(home); hull(81, 330, 0); core.getPersistentData().remove("FrontSpawn");
+                run(0, 42); check(NativeGunBoundary.fires==0, "non-front N54");
+                setup(home, "n90m"); hull(81, 330, 0);
+                run(0, 42); check(NativeGunBoundary.fires==0, "unrelated model");
+            });
             scenario(key+" close armor through infantry crowd", () -> {
                 setup(home); hull(81, 46, 0);
                 if (!home) {
@@ -115,6 +151,16 @@ public final class FrontArmorChecks {
                 check(NativeGunBoundary.fires==0, "personal vehicle exposed");
             });
         }
+        scenario("front review switches from infantry to tank at 330 m", () -> {
+            setup(false); var p=player(10, 12); soldier(p, 8, 0);
+            run(0, 33); check(NativeGunBoundary.fires>0, "initial infantry");
+            hull(81, 330, 0); run(34, 62); expect(ALLY);
+        });
+        scenario("person, infantry and occupied non-front ship remain outside 250 m", () -> {
+            setup(false); var p=player(298, 0); p.gameMode.mode=net.minecraft.world.level.GameType.SURVIVAL;
+            soldier(p, 290, 0); ship(89, 300, 20);
+            run(0, 45); check(NativeGunBoundary.fires==0, "expanded generic search");
+        });
         scenario("review progresses past three occluded hulls while tracking infantry", () -> {
             setup(false); var p=player(10, 12); soldier(p, 4, 0);
             run(0, 33); check(NativeGunBoundary.fires>0, "setup");

@@ -35,7 +35,7 @@ public final class GroundNavGoto {
 	private static final GroundContact[] NONE = new GroundContact[0];
 
 	private static ServerLevel world;
-	private static GroundNavMap map;
+	private static GroundNavMap map, frontMap;
 	private static GroundReservations reservations;
 	private static GroundNavBudget budget;
 	public static int[] preview(long shipId,double x,double z) {
@@ -66,25 +66,41 @@ public final class GroundNavGoto {
 
 	/** Starts (or re-aims) a routed drive; null = started, else why not. */
 	public static String start(ServerLevel level, long shipId, double x, double z, double speed) {
-		return start(level,shipId,x,z,speed,false);
+		return start(level,shipId,x,z,speed,false,false);
+	}
+
+	/** Rear deployment only. A manual order must regain the ordinary terrain map. */
+	public static String startFront(ServerLevel level,long shipId,double x,double z,double speed){
+		return start(level,shipId,x,z,speed,false,true);
 	}
 
 	/** An AI travel order. The pilot re-evaluates road eligibility every tick. */
 	public static String travel(ServerLevel level, long shipId, double x, double z, double offRoad) {
-		return start(level,shipId,x,z,offRoad,true);
+		return start(level,shipId,x,z,offRoad,true,false);
 	}
 
-	private static String start(ServerLevel level, long shipId, double x, double z, double speed, boolean travel) {
+	private static String start(ServerLevel level, long shipId, double x, double z, double speed, boolean travel, boolean front) {
 		if (!ensureWorld(level)) {
 			return "这个维度不能寻路";
 		}
 		GroundNavPilot p = PILOTS.get(shipId);
+		if (front && p != null) return "已有驾驶指令";
+		if (front && frontMap == null) {
+			var terrain=GroundTerrainLevel.of(level);
+			if(terrain==null)return "这个维度不能寻路";
+			terrain.frontTracks=true;
+			frontMap=new GroundNavMap(terrain,new GroundNavRules(GroundModel.T72));
+		}
+		if (!front && p!=null && p.map==frontMap) {
+			stop(shipId);
+			p=null;
+		}
 		if (p == null) {
 			int slot = freeSlot();
 			if (slot < 0) {
 				return "同时寻路的车已满（" + MAX + "）";
 			}
-			p = new GroundNavPilot(slot, GroundPilots.modelOf(shipId), map, reservations);  // GV-10：轮胎车按汽车模型（不原地转）
+			p = new GroundNavPilot(slot, GroundPilots.modelOf(shipId), front ? frontMap : map, reservations);  // GV-10：轮胎车按汽车模型（不原地转）
 			PILOTS.put(shipId, p);
 		}
 		p.roadBase = travel ? speed : Double.NaN;
@@ -98,7 +114,7 @@ public final class GroundNavGoto {
 
     public static boolean recoverFront(long shipId, double x, double z) {
         GroundNavPilot p = PILOTS.get(shipId);
-        if (p == null || p.goalX != x || p.goalZ != z || GroundNavLink.driverBusy(shipId)
+        if (p == null || p.map!=frontMap || p.goalX != x || p.goalZ != z || GroundNavLink.driverBusy(shipId)
                 || !p.recoverFront()) return false;
         GroundNavLink.replanned(shipId);
         return true;
@@ -134,6 +150,11 @@ public final class GroundNavGoto {
 	public static boolean needsRetry(long shipId) {
 		GroundNavPilot p = PILOTS.get(shipId);
 		return p != null && p.trip == null && (p.failed() || (p.arrived() && p.partial));
+	}
+
+	public static boolean frontOrder(long shipId) {
+		GroundNavPilot p=PILOTS.get(shipId);
+		return p!=null && p.map==frontMap;
 	}
 
 	public static boolean active(long shipId) {
@@ -205,7 +226,7 @@ public final class GroundNavGoto {
 		ROUTE.clear();
 		MODE.clear();
 		world = null;
-		map = null;
+		map = frontMap = null;
 		reservations = null;
 		budget = null;
 	}
@@ -223,6 +244,7 @@ public final class GroundNavGoto {
 		ROUTE.clear();
 		MODE.clear();
 		world = level;
+		frontMap = null;
 		map = new GroundNavMap(terrain, new GroundNavRules(GroundModel.T72));
 		reservations = new GroundReservations(MAX);
 		budget = new GroundNavBudget();
