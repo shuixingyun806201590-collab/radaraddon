@@ -16,6 +16,16 @@ final class CampaignPoolWarm {
     private boolean wing, optional;
     private long expires = -1, joined = -1, next, since;
     private int goal;
+    private long groundUntil = -1;
+
+    // The ground builder calls once per tick before its first TAOV step.
+    boolean groundWait(ServerLevel level, long now) {
+        if (joined == now) return true;
+        if (TaovAiBridge.availableInDimension(level) != 0) return false;
+        groundUntil = now + 3;
+        plan(now, 1);
+        return true;
+    }
 
     boolean joinedAt(long now) { return joined == now; }
 
@@ -78,13 +88,28 @@ final class CampaignPoolWarm {
             waiting = null;
             // Re-run normal admission, never bind a stale slot directly.
             CampaignBodies.schedule(level, data, u, mate);
+            if (u.shipId > 0 && u.group != 0 && CampaignBodies.formationMate(data,u)) {
+                // A cold RAID lead just consumed its slot. Resume only its own
+                // remaining formation across ticks, not unrelated candidates.
+                for (CampaignUnit x : data.units.values()) {
+                    if (x != u && x.group == u.group && x.alive() && x.shipId == 0
+                            && "VIRTUAL".equals(x.representation) && x.spawnRetryAt <= now + 1
+                            && CampaignBodies.formationMate(data, x)) {
+                        x.diagnostic = CampaignAssembly.WAIT;
+                        x.assemblyUntil = now + 100;
+                        x.spawnHoldUntil = x.assemblyUntil;
+                        request(x,now,true);
+                        break;
+                    }
+                }
+            }
             return;
         }
         if (free >= goal) { goal = 0; preparation.clear(); return; }
-        boolean essential = waiting != null;
+        boolean essential = waiting != null || now <= groundUntil;
         if (now % 20 == 0 || !CampaignBudget.fresh() || (!CampaignBudget.idle() && now - since < 10)) return;
         if (optional && (!safeIdle(level) || !quiet(data))) { goal = 0; preparation.clear(); return; }
-        if (!preparation.ready(level, now, essential)) return;
+        if (!preparation.ready(level, essential)) return;
         // Once the chunk is ready check admission again, independently of the
         // potentially stale estimate before scheduling. Give rare busy worlds
         // one opportunity after ten ticks.

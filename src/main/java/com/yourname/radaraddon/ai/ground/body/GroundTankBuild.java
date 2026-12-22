@@ -335,12 +335,21 @@ public final class GroundTankBuild {
 		finish(false, "turret did not assemble after " + tries + " attempts: " + why[0] + " (" + GroundTurretWhy.text(why[0]) + ") | " + why[1]);
 	}
 
+    private int blankWait;
+
 	private void taovTick() {
 		if (step == 0) {
 			if (level.dimension() != Level.OVERWORLD) {
 				finish(false, "not the overworld");
 				return;
 			}
+            // Tanks share TAOV's pool. A build may also be running outside a
+            // campaign; keep its original fallback when that clock is disabled.
+            if (blankWait < 120 && com.yourname.radaraddon.campaign.CampaignSavedData.get(level)
+                    .waitForGroundBlank(level)) {
+                blankWait++;
+                return;
+            }
 			long[] id = new long[1];
 			taovSpawnCenter = ground.add(0.0, street == null ? taovLift(bp) : streetLift(), 0.0);
 			String why = GroundTaovSpawn.spawn(level, taovKey == null ? GroundTaovSpawn.T72 : taovKey, taovSpawnCenter, id, alliedTeam);

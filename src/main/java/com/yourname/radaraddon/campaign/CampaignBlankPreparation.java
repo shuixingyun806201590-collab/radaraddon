@@ -15,9 +15,9 @@ import net.minecraft.world.level.chunk.ChunkStatus;
 final class CampaignBlankPreparation {
     private Method start;
     private ChunkPos destination;
-    private CompletableFuture<?> inFlight;
+    private int attempts;
     private boolean compatibility;
-    private long requested;
+
 
     private static Method dispatcher() throws NoSuchMethodException {
         // The public main-thread wrapper managedBlocks on the result. Invoke its
@@ -31,10 +31,8 @@ final class CampaignBlankPreparation {
         throw new NoSuchMethodException("ServerChunkCache.getChunkFutureMainThread");
     }
 
-    boolean ready(ServerLevel level, long now, boolean essential) {
+    boolean ready(ServerLevel level, boolean essential) {
         if (compatibility) return essential;
-        if (inFlight != null && !inFlight.isDone() && now - requested < 120) return false;
-        inFlight = null;
         try {
             ServerChunkCache cache = level.getChunkSource();
             if (start == null) start = dispatcher();
@@ -48,13 +46,23 @@ final class CampaignBlankPreparation {
                 if (VsPhysics.shipAt(level, next.getMiddleBlockPosition(96)) != null) return false;
                 destination = next;
             }
-            // Stage the slow destination first. A different mod can allocate a
-            // ship between turns: re-read the allocator above on EVERY decision.
-            ChunkPos need = cache.getChunkNow(next.x, next.z) == null ? next :
-                    cache.getChunkNow(from.x, from.z) == null ? from : null;
-            if (need == null) return true;
-            requested = now;
-            inFlight = (CompletableFuture<?>) start.invoke(cache, need.x, need.z, ChunkStatus.FULL, true);
+            // Relocation updates neighbours on BOTH sides of the move. The default
+            // source sits exactly at (0,0) in local coordinates. DriveByWire and
+            // vanilla neighbour notifications can therefore read across a corner.
+            int dx = edge(source.getX()), dz = edge(source.getZ());
+            if (loaded(cache, next, dx, dz) && loaded(cache, from, dx, dz)) {
+                attempts = 0;
+                return true;
+            }
+            // UNKNOWN is deliberately short lived. Refresh the complete footprint
+            // together; vanilla reuses each holder future. Keep no callbacks.
+            if (++attempts > 100) {
+                attempts = 0;
+                RadarAddonMod.LOGGER.warn("[Hull84] source/claim not ready after 100 attempts, demand={}", essential);
+                return essential;
+            }
+            refresh(cache, next, dx, dz);
+            refresh(cache, from, dx, dz);
             return false;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
             compatibility = true;
@@ -63,6 +71,24 @@ final class CampaignBlankPreparation {
         }
     }
 
+    static int edge(int block) {
+        int x = block & 15;
+        return x < 2 ? -1 : x >= 14 ? 1 : 0;
+    }
+
+    private static boolean loaded(ServerChunkCache cache, ChunkPos pos, int dx, int dz) {
+        for (int i = 0; i <= Math.abs(dx); i++)
+            for (int j = 0; j <= Math.abs(dz); j++)
+                if (cache.getChunkNow(pos.x + i * dx, pos.z + j * dz) == null) return false;
+        return true;
+    }
+
+    private void refresh(ServerChunkCache cache, ChunkPos pos, int dx, int dz) throws ReflectiveOperationException {
+        for (int i = 0; i <= Math.abs(dx); i++)
+            for (int j = 0; j <= Math.abs(dz); j++)
+                start.invoke(cache, pos.x + i * dx, pos.z + j * dz, ChunkStatus.FULL, true);
+    }
+
     boolean compatible() { return !compatibility; }
-    void clear() { inFlight = null; destination = null; }
+    void clear() { attempts = 0; destination = null; }
 }

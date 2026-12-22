@@ -58,6 +58,9 @@ public final class CampaignRuntime {
         if(CampaignPacTest.prepare(l,d))return;
         CampaignScars.removeStaticTanks(l,d);
         long t=System.nanoTime();
+        // Short service window between the one-second scheduling passes.
+        d.hullSupply.tick(l,d);
+        t=CampaignBudget.mark(CampaignBudget.POOL,t);
         CampaignCombat.tick(l,d);t=CampaignBudget.mark(CampaignBudget.COMBAT,t);CampaignThreats.tick(l,d);t=CampaignBudget.mark(CampaignBudget.THREATS,t);boolean moved=false;
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
             if(!u.alive()||!u.kind.mobile())continue;
@@ -82,9 +85,6 @@ public final class CampaignRuntime {
         else CampaignFronts.inactive(l);
         CampaignVillages.tick(l,d); // village scenery is incremental; also covers formerly empty DEPOT/STRIKE nodes
         t=CampaignBudget.mark(CampaignBudget.BASES,t);
-        // Short service window between the one-second scheduling passes.
-        d.hullSupply.tick(l,d);
-        t=CampaignBudget.mark(CampaignBudget.POOL,t);
         if(d.clock%20!=0)return;
         if(!CampaignPacTest.active(d)&&d.nodes.values().stream().filter(n->!n.depot()&&!n.temporary).count()<combatSlots(d))createNode(l,d);
         else if(!CampaignPacTest.active(d)&&d.layout==CampaignSingleZone.LAYOUT_SINGLE&&!d.nodes.containsKey(CampaignSingleZone.DEPOT_ID))createDepot(l,d); // ZONE-1: the zone's one engineer depot, after its combat nodes
