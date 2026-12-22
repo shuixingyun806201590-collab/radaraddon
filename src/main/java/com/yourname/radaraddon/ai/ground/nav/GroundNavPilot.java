@@ -173,6 +173,16 @@ public final class GroundNavPilot {
 		if (haveState) startSearch(x, z);
 	}
 
+    /** Recovery for a stalled trench order only. Use the ordinary collision-tested
+     * reverse sampler and the same destination. Never interrupt a traffic yield. */
+    public boolean recoverFront() {
+        if (model.car() || trip != null || escapeTicks > 0 || local.blocked && !local.staticBlocked
+                || "yield".equals(intent.why) || mode != FOLLOWING) return false;
+        escapeTicks = escapeDuration;
+        replanAfterEscape = true;
+        return true;
+    }
+
 	/** A convoy truck can hit the local blocked limit before the driver's stuck
 	 * timer fires. Reuse the collision-tested reverse sampler, then re-route. */
 	public boolean recoverConvoy(double x, double z) {

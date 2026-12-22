@@ -35,7 +35,7 @@ final class FrontTank {
     boolean crossed;
     int attempt;
     long searchAt;
-    private long nextOrder;
+    private long nextOrder, nextBackout;
     private boolean navigating;
     final FrontDriveWatch watch = new FrontDriveWatch();
     private int missing, failedRoutes;
@@ -186,6 +186,13 @@ final class FrontTank {
                 if(active && !navigating)return false;
                 boolean stuck=watch.stalled(l.getGameTime(),distance);
                 if(active && !stuck && !GroundNavGoto.needsRetry(id))return false;
+                // Do not discard the driver every six seconds while it is pressed
+                // into a trench lip. One bounded reverse before changing flanks.
+                if(stuck && navigating && l.getGameTime()>=nextBackout && GroundNavGoto.recoverFront(id,x,z)){
+                    nextBackout=l.getGameTime()+400;
+                    watch.reset();
+                    return false;
+                }
                 if(navigating){
                     GroundNavGoto.stop(id);navigating=false;
                     failedRoutes++;

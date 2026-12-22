@@ -96,6 +96,14 @@ public final class GroundNavGoto {
 		return null;
 	}
 
+    public static boolean recoverFront(long shipId, double x, double z) {
+        GroundNavPilot p = PILOTS.get(shipId);
+        if (p == null || p.goalX != x || p.goalZ != z || GroundNavLink.driverBusy(shipId)
+                || !p.recoverFront()) return false;
+        GroundNavLink.replanned(shipId);
+        return true;
+    }
+
 	/** Traffic waits never count towards the convoy's 30s terrain-stall timer. */
 	public static boolean convoyYielding(long shipId) {
 		GroundNavPilot p = PILOTS.get(shipId);

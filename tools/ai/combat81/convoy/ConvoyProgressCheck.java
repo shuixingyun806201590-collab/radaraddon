@@ -67,6 +67,24 @@ public final class ConvoyProgressCheck implements GroundTerrain {
             if(back>0 && intent.speed>0)forward++;
         }
         check(back>0 && forward>0,"reverse and resume "+back+"/"+forward);
+        check(!pilot.recoverFront(),"truck excluded");
+        var tracks=new GroundNavPilot(2,GroundModel.T72,map,new GroundReservations(4));
+        check(!tracks.recoverFront(),"idle tank");
+        tracks.goTo(.5,44.5);
+        for(int i=0;i<50 && tracks.mode!=GroundNavPilot.FOLLOWING;i++){
+            b.beginTick();tracks.tick(state,none,0,b);
+        }
+        check(tracks.recoverFront(),"route stalled");
+        check(!tracks.recoverFront(),"one reverse window");
+        int backing=0,resumed=0;
+        for(int i=0;i<140;i++){
+            b.beginTick();
+            var intent=tracks.tick(state,none,0,b);
+            if(intent.speed<0 && "escape".equals(intent.why))backing++;
+            if(backing>0 && intent.speed>0)resumed++;
+        }
+        check(backing>0 && resumed>0,"tank reverse and resume");
+        System.out.println("tank escape "+backing+" forward "+resumed);
         System.out.println("PASS convoy progress "+checks+" checks, escape "+back+", forward "+forward);
     }
 }
