@@ -61,6 +61,7 @@ public final class DhGroundNearCoverage {
     private static final AtomicLong resets = new AtomicLong();
     private static long sampledReset;
 
+    static long coverageRevision() { return chunkChanges.get(); }
     static void chunkChanged(int x, int z) {
         revisions.incrementAndGet(Math.floorMod(x, SIDE) + Math.floorMod(z, SIDE) * SIDE);
         chunkChanges.incrementAndGet();

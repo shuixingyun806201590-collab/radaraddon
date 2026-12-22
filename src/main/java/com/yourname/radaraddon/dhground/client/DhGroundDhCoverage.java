@@ -274,6 +274,7 @@ public final class DhGroundDhCoverage {
     }
 
     /** Actual main-camera opaque pass, independent of whether its footprint is available. */
+    static long observationRevision() { return observations; }
     public static boolean hasFrame() { return observedPass && frameLevel != null && frameLevel == Minecraft.getInstance().level; }
     /** Complete current-frame ownership; zero rectangles is a valid empty observation. */
     public static boolean ready() { return hasFrame() && captured; }

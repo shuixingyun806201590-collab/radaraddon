@@ -3,6 +3,30 @@ package com.yourname.radaraddon.campaign.front;
 /** Virtual departure times, one per roster slot. No terrain tickets or entity allocations. */
 public final class FrontApproach {
     public static final int REAR=250;
+    // The district edge is oriented along increasing major coordinates.
+    // Offset a *particular* post along that edge's unit normal. Adding 250
+    // on the minor axis alone leaves only 177 m on a 45-degree border.
+    public static int rearMajor(FrontEdge e,int k,int side){
+        int rise=e.minor(e.bx(),e.bz())-e.minor(e.ax(),e.az());
+        return k-(int)Math.round(side*REAR*rise/Math.hypot(e.hi()-e.lo(),rise));
+    }
+    public static int rearMinor(FrontSector area,int k,int side){
+        var e=area.edge();
+        int run=e.hi()-e.lo(),rise=e.minor(e.bx(),e.bz())-e.minor(e.ax(),e.az());
+        return area.line(k,side)+(int)Math.round(side*REAR*run/Math.hypot(run,rise));
+    }
+    // Recover the section followed by an observer flying along the same
+    // normal. A 45-degree approach is 177 blocks away on the major axis.
+    public static int observedPost(FrontEdge e,int k,int m){
+        int run=e.hi()-e.lo(),rise=e.minor(e.bx(),e.bz())-e.minor(e.ax(),e.az());
+        if(rise==0)return k;
+        int delta=m-e.at(k),side=delta<0?-1:1;
+        double slope=(double)rise/run;
+        double offset=delta-side*(FrontDepth.offset(e,0)-8);
+        if(offset*side<=0)return k;
+        return k+(int)Math.round(offset*slope/(1+slope*slope));
+    }
+    // Virtual travel is used only for distant combat and never as a physical spawn offset.
     private final long[] start;
     public FrontApproach(int count){start=new long[count];}
     public void reset(int slot){start[slot]=0;}

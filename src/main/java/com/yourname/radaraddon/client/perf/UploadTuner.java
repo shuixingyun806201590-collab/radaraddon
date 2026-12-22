@@ -25,6 +25,16 @@ public final class UploadTuner {
         private final long[] scratch = new long[SAMPLES];
         private int ordinary, alternative, calls, failures, cooldown, nextOrdinary, nextAlternative;
         private boolean preferred;
+        private long namedRetryAt;
+
+        public boolean chooseAt(long now) {
+            return (namedRetryAt == 0 || now - namedRetryAt >= 0) && choose();
+        }
+
+        public void staticResult(boolean named, long cost, long now) {
+            if (named && cost >= 8_000_000L) namedRetryAt = now + 1_000_000_000L;
+            else if (!named && cost >= 8_000_000L) namedRetryAt = 0;
+        }
 
         public boolean choose() { return choose(false); }
 

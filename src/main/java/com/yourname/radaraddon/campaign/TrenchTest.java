@@ -96,7 +96,8 @@ public final class TrenchTest extends SavedData {
     }
     private String location(){return "X "+field.x()+" Z "+field.z();}
     private boolean near(ServerPlayer p){
-        return Math.hypot(p.getX()-field.x(),p.getZ()-field.z())<=300;
+        // Include the actual rear stations and their flanks on pre-compact saves.
+        return Math.hypot(p.getX()-field.x(),p.getZ()-field.z())<=FrontApproach.REAR+130;
     }
     String status(ServerLevel l){
         if(field==null)return "战壕测试 · 1–4 建造，battle 满烈度交战，clear 清理。请选择开阔平地。";
@@ -119,7 +120,7 @@ public final class TrenchTest extends SavedData {
 
     private void stop(ServerLevel l){
         if(pair!=null){
-            for(var side:pair)side.troops.close();
+            for(var side:pair)side.close(l);
             pair=null;
             AmmoChunkLeases.release(l,attendance);
         }

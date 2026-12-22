@@ -215,7 +215,7 @@ final class FrontPassages {
                         int which=p.side==p.edge.home()?0:1;
                         BlockPos pad=null;
                         for(int i=0;i<384 && pad==null;i++){
-                            var candidate=FrontTankPad.locate(l,p.d,p.cd,party,which,which,i,10,4,7,250);
+                            var candidate=FrontTankPad.locate(l,p.d,p.cd,party,which,which,i,10,4,7);
                             if(FrontTankPad.paired(candidate,firstPad))pad=candidate;
                         }
                         check(pad!=null,"No N-54 pad on completed front "+orientation+" "+which);
@@ -243,7 +243,7 @@ final class FrontPassages {
                     party.work(l,p.d,p.cd,899);
                     check(troops.at(0)==null,"Early replacement");
                     for(int i=900;i<950;i++)party.work(l,p.d,p.cd,i);
-                    check(troops.at(0)!=null && troops.relief==1,"Replacement needs route from rear");
+                    check(troops.at(0)!=null && troops.relief==n+1,"Replacement needs route from rear");
                 }
             }
         }

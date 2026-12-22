@@ -28,6 +28,9 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".MixinTaovReadyWorld"))
+            return matchesResource("com/verr1/taov/foundation/ai/context/IWorld$4.class",
+                    "cb5a25875c8b6dfcccca04b7cf8ce190bd5dc849727f46d45a86228e86b56c6e");
         if (mixinClassName.endsWith(".MixinClockworkWandGate"))
             return matchesResource("org/valkyrienskies/clockwork/content/curiosities/tools/wanderwand/WanderWandItem$Companion.class",
                     "6fbb8af48d7a854e7b31435686781eb01c5968754c0486f1cf605ddb8f42bd3c");

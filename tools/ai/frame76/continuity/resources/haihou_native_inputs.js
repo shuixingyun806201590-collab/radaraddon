@@ -21,6 +21,20 @@ function initializeCoreMod(){
  var frame='L'+root+'presentation/capture/FrameResources;';
  var vkRoot=root+'presentation/vulkan/';
  var api='Lio/homo/superresolution/api/registry/framegeneration/';
+ var snapshot=api+'ProviderInputSnapshot;';
+ function gate(m,dispatch){
+  var b=m.instructions;
+  for(var a=b.getFirst();a!=null;a=a.getNext()){
+   if(a.getOpcode()!=O.INVOKEVIRTUAL || a.owner!=vkRoot+'FrameGenerationWork' ||
+      a.name!='providerInputSnapshot' || a.desc!='()'+snapshot)continue;
+   b.insert(a,new Call(O.INVOKESTATIC,presentation,'admit','('+snapshot+'Z)'+snapshot,false));
+   b.insert(a,new Insn(dispatch?O.ICONST_1:O.ICONST_0));
+   m.maxStack=Math.max(m.maxStack,2);
+   apiLog.log('INFO','[HaihouFrame] Guard generation work at '+m.name);
+   break;
+  }
+  return m;
+ }
  function redirect(name,desc) {
   return function(m){
    for(var a=m.instructions.getFirst();a!=null;a=a.getNext()){
@@ -158,9 +172,29 @@ function initializeCoreMod(){
     return m;
   }},
   real_capture:{target:{type:'METHOD',class:(vkRoot+'AsyncFramePresenter').split('/').join('.'),methodName:'enqueue',methodDesc:'('+frame+'Z)Z'},
-   transformer:redirect('captureProviderInputSnapshotForFrame','(Ljava/lang/String;'+frame+')'+api+'ProviderInputSnapshot;')},
+   transformer:function(m){
+    var b=m.instructions;
+    for(var a=b.getFirst();a!=null;a=a.getNext()){
+     if(a.getOpcode()!=O.INVOKEVIRTUAL || a.owner!=vkRoot+'FrameQueue' ||
+        a.name!='put' || a.desc!='(Ljava/lang/Object;)J')continue;
+     // Only observe the wait returned by SR. Do not interrupt an enqueue or
+     // change the real-frame ownership, capacity or excluded-wait accounting.
+     b.insert(a,new Call(O.INVOKESTATIC,presentation,'queueWait','(JLjava/lang/String;)J',false));
+     b.insert(a,new Field(O.GETFIELD,vkRoot+'AsyncFramePresenter','providerId','Ljava/lang/String;'));
+     b.insert(a,new Var(O.ALOAD,0));
+     m.maxStack=Math.max(m.maxStack,4);
+     apiLog.log('INFO','[HaihouFrame] Observe generation queue wait');
+     break;
+    }
+    return redirect('captureProviderInputSnapshotForFrame','(Ljava/lang/String;'+frame+')'+snapshot)(m);
+  }},
+  real_reserve:{target:{type:'METHOD',class:(vkRoot+'FrameGenerationWorker').split('/').join('.'),methodName:'runLoop',methodDesc:'()V'},
+   transformer:function(m){return gate(m,false);}},
   real_dispatch:{target:{type:'METHOD',class:(vkRoot+'FrameGenerationWorker').split('/').join('.'),methodName:'dispatch',methodDesc:'(L'+vkRoot+'FrameGenerationWork;J)L'+vkRoot+'PresentImageBatch;'},
-   transformer:redirect('dispatchAsync','('+api+'FrameGenerationDispatchInput;)'+api+'FrameGenerationDispatchResult;')},
+   transformer:function(m){
+    gate(m,true);
+    return redirect('dispatchAsync','('+api+'FrameGenerationDispatchInput;)'+api+'FrameGenerationDispatchResult;')(m);
+   }},
   detail:{target:{type:'METHOD',class:swap,methodName:'recordBlit',methodDesc:'('+vk+'VulkanCommandBuffer;'+vk+'VulkanTexture;IZ)V'},transformer:function(m){
    var b=m.instructions,handle=null;
    for(var a=b.getFirst();a!=null;a=a.getNext()){
@@ -227,6 +261,7 @@ function initializeCoreMod(){
    var b=m.instructions;
    for(var a=b.getFirst();a!=null;a=a.getNext()){
     if(a.getOpcode()==O.INVOKEVIRTUAL && a.owner==sr && a.name=='destroy' && a.desc=='()V'){
+     b.insertBefore(a,new Call(O.INVOKESTATIC,'haihou/frame/continuity/NativeInputs','release','()V',false));
      b.insert(a,new Call(O.INVOKESTATIC,root+'upscale/InteropResourcesPreprocessor','destroy','()V',false));
      b.insert(a,new Call(O.INVOKESTATIC,'io/homo/superresolution/core/gui/core/backends/nanovg/NanoVGBackend','destroy','()V',false));
      break;
@@ -235,14 +270,17 @@ function initializeCoreMod(){
    return m;
   }},
   direct_write:{target:{type:'METHOD',class:'io.homo.superresolution.common.presentation.capture.FrameTextureResource',methodName:'copyFrom',methodDesc:'('+texture+'Z)V'},transformer:function(m){
-  var b=m.instructions;
+  var b=m.instructions,depth=null,motion=null;
   for(var a=b.getFirst();a!=null;a=a.getNext()){
     if(a.getOpcode()!=O.INVOKESTATIC || a.owner!='io/homo/superresolution/common/upscale/InteropResourcesPreprocessor' || a.desc!='('+texture+texture+')V') continue;
-    if(a.name=='flipMotionVectorY'||a.name=='flipY'){
-     a.owner='haihou/frame/continuity/NativeInputs';
-     a.name=a.name=='flipY'?'flip':'flipMotion';
-    }
+    if(a.name=='flipMotionVectorY')motion=a;
+    if(a.name=='flipY')depth=a;
   }
+  if(depth==null || motion==null){apiLog.log('WARN','[HaihouFrame] Direct capture unavailable');return m;}
+  depth.owner=motion.owner='haihou/frame/continuity/NativeInputs';
+  depth.name='flip';
+  motion.name='flipMotion';
+  apiLog.log('INFO','[HaihouFrame] Direct depth and motion outputs');
   return m;
  }},camera_source:{target:{type:'METHOD',class:'io.homo.superresolution.common.framegeneration.constants.FGConstantsFeature',methodName:'getConstants',methodDesc:'(I)'+constants},transformer:function(m){
   var b=m.instructions;

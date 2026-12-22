@@ -14,6 +14,7 @@ public final class FrontPlatoon {
     public final FrontRoster roster=new FrontRoster();
     public final Map<Integer,Order> posts=new HashMap<>();
     public int relief;
+    public void close() {posts.clear();}
     public final Map<Integer,List<BlockPos>> assaults=new HashMap<>();
     public boolean contact(long now){return false;}
     public void update(long now,long time,int limit){}
@@ -21,6 +22,9 @@ public final class FrontPlatoon {
     public Order at(int i){return posts.get(i);}
     public boolean spawn(ServerLevel l,int i,BlockPos start,BlockPos home,float yaw,List<BlockPos> path){
         if(posts.values().contains(new Order(home)))return false;
+        assert !path.isEmpty() : "direct spawn at trench";
+        double length=Math.hypot(home.getX()-start.getX(),home.getZ()-start.getZ());
+        assert Math.abs(length-250)<1 : "rear distance "+length;
         if(!path.isEmpty()){
             assert !start.equals(home) && path.get(path.size()-1).equals(home);
             relief++;

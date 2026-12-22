@@ -19,6 +19,7 @@ public final class DynamicVertexUpload {
         GLCapabilities caps = GL.getCapabilities();
         if (caps != checked) {
             checked = caps;
+            UploadBackoff.resetContext();
             supported = caps.OpenGL45 && caps.glNamedBufferData != 0;
             dynamic = new UploadTuner();
             fixed = new UploadTuner();

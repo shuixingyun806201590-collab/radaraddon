@@ -22,6 +22,7 @@ final class CraftLease {
     final CraftActivityDeadline outputDeadline = new CraftActivityDeadline(born);
     volatile CraftFrame frame;
     volatile long lastOutput;
+    final java.util.concurrent.atomic.AtomicBoolean queuedLua = new java.util.concurrent.atomic.AtomicBoolean();
     boolean manual, autoThrottle,automaticSeat;
     Airframe plane;
     long graceUntil;

@@ -14,6 +14,9 @@ import com.yourname.radaraddon.world.ExistingBlockEntities;
 import com.yourname.radaraddon.ai.ground.GroundNavGoto;
 import com.yourname.radaraddon.ai.ground.GroundPilots;
 import net.minecraft.core.BlockPos;
+import com.yourname.radaraddon.munition.terrain.AmmoChunkLeases;
+import com.yourname.radaraddon.munition.terrain.LeasePurpose;
+import net.minecraft.world.level.ChunkPos;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -31,7 +34,9 @@ final class FrontTank {
     boolean fielded, lost, drill;
     FrontHull parked;
     double carriedLoss;
-    BlockPos goal,crossing;
+    BlockPos goal,crossing,assembly;
+    private BlockPos leg;
+    private int flank;
     boolean crossed;
     int attempt;
     long searchAt;
@@ -89,7 +94,11 @@ final class FrontTank {
         if(death>=0)return end(true);
         boolean built=fielded;
         if(build!=null){
-            if(!GroundTankSpawner.done(build))return false;
+            if(!GroundTankSpawner.done(build)){
+                if(wanted && assembly!=null)AmmoChunkLeases.request(l,token,new ChunkPos(assembly),LeasePurpose.OBSERVATION,3);
+                return false;
+            }
+            assembly=null;
             id=GroundTankSpawner.shipId(build);
             built=GroundTankSpawner.ok(build);
             if(id<=0)return end(false);
@@ -107,12 +116,10 @@ final class FrontTank {
             if(dormant!=null){
                 // A distant /clear must be able to finish even after a restart.
                 // Wake the hull for the normal token checks before releasing it.
-                if(drill && !wanted){
+                if(wanted || drill){
                     var pos=VsPhysics.worldPos(dormant);
                     if(CampaignIntel.inWorld(pos))
-                        com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l,token,
-                            new net.minecraft.world.level.ChunkPos(net.minecraft.core.BlockPos.containing(pos)),
-                            com.yourname.radaraddon.munition.terrain.LeasePurpose.OBSERVATION,2);
+                        AmmoChunkLeases.request(l,token,new ChunkPos(BlockPos.containing(pos)),LeasePurpose.OBSERVATION,2);
                 }
                 missing=0;return false;
             }
@@ -168,20 +175,41 @@ final class FrontTank {
         lastCore=c.getBlockPos().immutable();
         fielded=true;build=null;lease=l.getGameTime()+22;
         FriendlyArmor.frontEnter(l,this,c);
+        var pos=VsPhysics.worldPos(ship);
+        if(!CampaignIntel.inWorld(pos))return false;
+        BlockPos current=BlockPos.containing(pos);
+        AmmoChunkLeases.request(l,token,new ChunkPos(current),LeasePurpose.OBSERVATION,3);
+        // Keep the real objective for persistence. Only its next short leg is
+        // offered to the driver. At short simulation distances the actual firing
+        // step and vehicle can be separated by many unloaded chunks.
+        if(goal!=null && leg==null){
+            double dx=goal.getX()+.5-pos.x,dz=goal.getZ()+.5-pos.z;
+            double distance=Math.hypot(dx,dz);
+            double ratio=FrontTankMarch.fraction(distance);
+            if(ratio<1){
+                double offset=flank==0?0:(flank%2==0?-1:1)*Math.min(20,((flank+1)/2)*6);
+                leg=BlockPos.containing(pos.x+dx*ratio-dz/distance*offset,0,pos.z+dz*ratio+dx/distance*offset);
+            }
+        }
+        if(goal!=null)AmmoChunkLeases.request(l,token,new ChunkPos(leg==null?goal:leg),LeasePurpose.OBSERVATION,3);
         if(goal!=null && l.getGameTime()>=nextOrder){
             nextOrder=l.getGameTime()+40;
-            var pos=VsPhysics.worldPos(ship);
-            if(!CampaignIntel.inWorld(pos))return false;
-            double x=goal.getX()+.5,z=goal.getZ()+.5;
+            var waypoint=leg==null?goal:leg;
+            double x=waypoint.getX()+.5,z=waypoint.getZ()+.5;
             double distance=Math.hypot(pos.x-x,pos.z-z);
             if(distance<(crossing==null?6:4)){
                 if(navigating)GroundNavGoto.stop(id);
                 failedRoutes=0;
                 watch.reset();
-                goal=crossing;crossing=null;navigating=false;
+                navigating=false;
+                if(leg!=null){
+                    leg=null;flank=0;nextOrder=l.getGameTime();
+                    return false;
+                }
+                goal=crossing;crossing=null;
                 if(goal!=null){crossed=true;nextOrder=l.getGameTime();}
                 else if(crossed)searchAt=l.getGameTime()+120;
-            }else if(l.isPositionEntityTicking(goal) && l.isPositionEntityTicking(BlockPos.containing(pos))){
+            }else if(l.isPositionEntityTicking(waypoint) && l.isPositionEntityTicking(current)){
                 boolean active=GroundNavGoto.active(id);
                 if(active && !navigating)return false;
                 boolean stuck=watch.stalled(l.getGameTime(),distance);
@@ -198,6 +226,11 @@ final class FrontTank {
                     failedRoutes++;
                 }
                 if(stuck || failedRoutes>=2){
+                    if(leg!=null){
+                        // Try another flank without discarding the distant trench objective.
+                        leg=null;flank=(flank+1)%9;watch.reset();failedRoutes=0;
+                        return false;
+                    }
                     // Preserve which side we reached. A new route should not drive us back into our own trench.
                     goal=crossing=null;failedRoutes=0;watch.reset();
                     searchAt=l.getGameTime()+10;

@@ -52,6 +52,10 @@ final class RealFramePolicy {
     }
 
     int sample(int id, long now, int limit) {
+        return sample(id, now, limit, false);
+    }
+
+    int sample(int id, long now, int limit, boolean backpressure) {
         if (last != 0 && id == previousId) return REAL;
         long dt = now - last;
         if (last == 0 || id != previousId + 1 || dt <= 0 || dt > 250_000_000L) {
@@ -63,6 +67,13 @@ final class RealFramePolicy {
         previousId = id;
         last = now;
         add(dt);
+        if (backpressure) {
+            if (dt >= 33_000_000L) clean = 0;
+            active = false;
+            credit = 0;
+            state = COOLING;
+            return REAL;
+        }
         int target = limit > 0 ? Math.min(116, limit) : 116;
         // Exact rolling rate (including slow frames). Single late intervals need
         // not tear down the whole history. Repeated spikes still force a cooldown.

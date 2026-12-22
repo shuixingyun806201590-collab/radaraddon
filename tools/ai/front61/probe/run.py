@@ -33,18 +33,19 @@ final class CampaignVillages {
     static boolean owns(ServerLevel l,BlockPos p){return CampaignVillageData.get(l).owned.contains(p.asLong());}
 """ + source[source.index("    static LevelChunk chunk("):], encoding="utf-8")
 sources = [campaign / (name + ".java") for name in
-           ("CampaignVillageWrite", "FrontSite", "FrontSites", "FrontStrip", "FrontParty", "FrontTankPad", "FrontJournal", "FrontSurvey", "TrenchField", "TrenchLog")]
+           ("CampaignVillageWrite", "FrontSite", "FrontSites", "FrontStrip", "FrontParty", "FrontEscort", "FrontTankPad", "FrontJournal", "FrontSurvey", "TrenchField", "TrenchLog")]
 leases = out / "AmmoChunkLeases.java"
 leases.write_text("""package com.yourname.radaraddon.munition.terrain;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import java.util.UUID;
 public final class AmmoChunkLeases {
+    public static final int OWNER_TTL=40;
     public static void release(ServerLevel l, UUID id) {}
     public static boolean request(ServerLevel l, UUID id, ChunkPos p, LeasePurpose purpose, int radius){return true;}
 }
 """, encoding="utf-8")
-sources.append(leases)
+sources.extend([leases, campaign / "soldier/FrontMarch.java", campaign / "soldier/SoldierPathBudget.java", here / "FrontMarchCheck.java"])
 sources.extend(sorted((campaign / "front").glob("*.java")))
 sources.extend([fragment, here / "FrontPlatoon.java", here / "FrontProbe.java", here / "FrontPassages.java", here / "FakePlayer.java"])
 subprocess.run(["javac", "-J-Xmx224m", "-J-XX:ActiveProcessorCount=1", "-J-Duser.language=en",

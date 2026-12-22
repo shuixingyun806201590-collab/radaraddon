@@ -1,6 +1,13 @@
 package com.yourname.radaraddon.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.yourname.radaraddon.client.perf.FrozenBlockGpu;
+import com.yourname.radaraddon.client.perf.FrozenVertices;
+import net.minecraft.client.Minecraft;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.yourname.radaraddon.block.entity.AesaArrayBlockEntity;
@@ -23,6 +30,12 @@ final class RadarMesh {
     private BBFace[] fixed, carriage, dish;
     private Vector3f pivot;
     private RenderType layer;
+    private static final boolean GPU = !Boolean.getBoolean("radaraddon.disableRadarMeshGpu");
+    private static BufferBuilder scratch;
+    private final FrozenBlockGpu[] rigid = new FrozenBlockGpu[3];
+    private final int[] counts = new int[3];
+    private boolean failed;
+    private long retryAt;
 
     RadarMesh(BBModel model) {
         this.model = model;
@@ -55,6 +68,9 @@ final class RadarMesh {
         carriage = yoke.toArray(BBFace[]::new);
         dish = array.toArray(BBFace[]::new);
         layer = RenderType.entityCutoutNoCull(model.getTexture(0).location);
+        counts[0] = vertexCount(fixed);
+        counts[1] = vertexCount(carriage);
+        counts[2] = vertexCount(dish);
     }
 
     void render(PoseStack pose, MultiBufferSource buffers, int light,
@@ -69,15 +85,19 @@ final class RadarMesh {
             state = states.computeIfAbsent(be, ignored -> new RadarMotion());
             state.update(be, facing, partial);
         }
-        VertexConsumer out = buffers.getBuffer(layer);
-        draw(fixed, pose.last(), out, light);
+        boolean direct = GPU && !failed && be != null && RenderSystem.isOnRenderThread()
+                && buffers == Minecraft.getInstance().renderBuffers().bufferSource()
+                && layer.format() == DefaultVertexFormat.NEW_ENTITY && layer.mode() == VertexFormat.Mode.QUADS
+                && DefaultVertexFormat.NEW_ENTITY.getVertexSize() == FrozenVertices.STRIDE
+                && !ShaderPipelineCompat.packInUse() && !ShaderPipelineCompat.shadowPass();
+        part(0, fixed, pose.last(), buffers, light, direct);
         pose.pushPose();
         if (state != null) {
             pose.translate(pivot.x, pivot.y, pivot.z);
             pose.mulPose(Axis.YP.rotationDegrees(state.yaw));
             if (carriage.length > 0) {
                 pose.translate(-pivot.x, -pivot.y, -pivot.z);
-                draw(carriage, pose.last(), out, light);
+                part(1, carriage, pose.last(), buffers, light, direct);
                 pose.translate(pivot.x, pivot.y, pivot.z);
             }
             if (state.pitch != 0) pose.mulPose(Axis.XP.rotationDegrees(state.pitch));
@@ -90,9 +110,45 @@ final class RadarMesh {
             }
             pose.translate(-pivot.x, -pivot.y, -pivot.z);
         }
-        if (state == null && carriage.length > 0) draw(carriage, pose.last(), out, light);
-        draw(dish, pose.last(), out, light);
+        if (state == null && carriage.length > 0) part(1, carriage, pose.last(), buffers, light, direct);
+        part(2, dish, pose.last(), buffers, light, direct);
         pose.popPose();
+    }
+
+    private static int vertexCount(BBFace[] faces) {
+        for (BBFace f : faces) if (f.vertices.length != 4) return 0;
+        return faces.length <= 65535 ? faces.length * 4 : 0;
+    }
+
+    // Each rigid part retains its own local transform, including yaw-only
+    // carriage and rolling dish. Reload drops the owner of all three VBOs.
+    private void part(int slot, BBFace[] faces, PoseStack.Pose pose, MultiBufferSource source, int light, boolean direct) {
+        if (faces.length == 0) return;
+        if (direct && !failed && counts[slot] >= 256) {
+            try {
+                FrozenBlockGpu gpu = rigid[slot];
+                if (gpu == null || !gpu.valid()) {
+                    long now = System.nanoTime();
+                    if (now >= retryAt && FrozenBlockGpu.available(counts[slot])) {
+                        retryAt = now + 40_000_000L;
+                        if (scratch == null) scratch = new BufferBuilder(131072);
+                        scratch.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
+                        draw(faces, new PoseStack().last(), scratch, 0);
+                        gpu = rigid[slot] = FrozenBlockGpu.uploadStatic(this, scratch.end());
+                        com.yourname.radaraddon.RadarAddonMod.LOGGER.debug("[RadarMesh] {} part={} vertices={}", model.id, slot, counts[slot]);
+                    }
+                }
+                if (gpu != null && gpu.draw(pose, source, light, layer)) return;
+            } catch (RuntimeException failure) {
+                failed = true;
+                if (scratch != null && scratch.building()) {
+                    var partial = scratch.endOrDiscardIfEmpty();
+                    if (partial != null) partial.release();
+                }
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[RadarMesh] falling back to vertex batches", failure);
+            }
+        }
+        draw(faces, pose, source.getBuffer(layer), light);
     }
 
     private static void draw(BBFace[] faces, PoseStack.Pose pose, VertexConsumer out, int light) {

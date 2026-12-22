@@ -38,6 +38,8 @@
         "MixinServerChunkCacheRiderNoWait",
         "MixinEntityRiderNoSyncChunk",
         "MixinEntityWetAirNoWait",
+        "MixinPhantomReadySpawn",
+        "taov.MixinTaovReadyWorld",
         "MixinEntityRiderFluidScope",
         "MixinLevelRiderFluidNoWait",
         "MixinEntityRiderWallScope",

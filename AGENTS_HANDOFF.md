@@ -1,4 +1,5 @@
 # 交接
+- guard-50 [长帧和战壕 83](docs/ai/tasks/2026-12-23-combat83.md) integrate-combat80-20261222 @1225d7b8c。海猴主包及 continuity，负责 P1–P5、双方出生与坦克 AI，施工中。
 - guard-50 [高速与持续交战 82](docs/ai/tasks/2026-12-23-combat82.md) integrate-combat80-20261222 已装 dc7210dff12d / C3A3BC05。高速取块、地形队列、调度、挂架和探针。短测 19.99 TPS、25.08 真实 FPS，长战未通过。未推，后续保留本机提交。
 - guard-50 [持续交战与任务恢复](docs/ai/tasks/2026-12-22-combat81.md) integrate-combat80-20261222 已装 de1ada42cb48 / BF644D91，保留插帧 E106464D。隔离双坦和卡车已验，原档奇观、车队全程和长战待验。未推，后续保留本机提交。
 - guard-50 [交战慢帧和战壕](docs/ai/tasks/2026-12-22-combat80.md) integrate-combat80-20261222，D:/CodexBuilds/haihou-frame77/combat80/merged。客户端特效、战役机体生命周期、演练场、步兵、坦克和虚拟化，基线 a30c069d3ca2 + 4cf336b6f，保留附件 E106464D。 已装 76e3ea012e37 / 00D75B7A，主 388 电台 19。演练同档回放一对二，旁观后原数恢复。未推，后续保留此本地提交。

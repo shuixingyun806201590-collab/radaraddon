@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
@@ -30,6 +31,11 @@ public final class NativeFrameMod {
         private static Object world, camera;
         private static final boolean HAS_SR=ModList.get().isLoaded("super_resolution");
 
+        @SubscribeEvent
+        public static void warmup(ScreenEvent.Init.Post event) {
+            if (HAS_SR && Minecraft.m_91087_().f_91073_==null) NativeInputs.warmup();
+        }
+
         @SubscribeEvent(priority=EventPriority.LOWEST)
         public static void capture(RenderLevelStageEvent event) {
             if (!HAS_SR || failed || event.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
@@ -38,7 +44,7 @@ public final class NativeFrameMod {
             try {
                 var entity=event.getCamera().m_90592_();
                 if (world!=mc.f_91073_ || camera!=entity) {
-                    NativeInputs.release();
+                    NativeInputs.resetHistory();
                     world=mc.f_91073_;
                     camera=entity;
                 }
@@ -57,8 +63,8 @@ public final class NativeFrameMod {
         public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
             world=camera=null;
             if (!HAS_SR) return;
-            if (RenderSystem.isOnRenderThread()) NativeInputs.release();
-            else RenderSystem.recordRenderCall(NativeInputs::release);
+            if (RenderSystem.isOnRenderThread()) NativeInputs.resetHistory();
+            else RenderSystem.recordRenderCall(NativeInputs::resetHistory);
         }
     }
 }

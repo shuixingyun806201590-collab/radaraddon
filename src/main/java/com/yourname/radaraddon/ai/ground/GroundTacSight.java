@@ -29,6 +29,11 @@ public final class GroundTacSight implements GroundSight {
 	public long rays, retries, ownSkips, targetHulls;
 	/** GV-5: the tank whose sense runs now (0 = none) and its hull's world box. */
 	private long ownShip;
+	private long hitHull;
+
+	/** Actual first non-self ship block hit by the last completed clear ray, if any.
+	 * Read only immediately after rayClear returns true on the server thread. */
+	public long hitHull() { return hitHull; }
 	private double ox0, oy0, oz0, ox1, oy1, oz1;
 	private boolean ownBox;
 
@@ -73,6 +78,7 @@ public final class GroundTacSight implements GroundSight {
 
 	@Override
 	public boolean rayClear(double ax, double ay, double az, double bx, double by, double bz) {
+		hitHull = 0;
 		// spark 11-03: exact chunk-grid walk (4-block sampling missed corner chunks and VS's clip loaded them)
 		CombatPerfProbe.count(CombatPerfProbe.SIGHT);
         if (!ChunkLineLoaded.all(ax, az, bx, bz, (cx, cz) -> level.getChunkSource().getChunkNow(cx, cz) != null)) {
@@ -122,7 +128,7 @@ public final class GroundTacSight implements GroundSight {
             }
             int v = GroundRayTrim.verdict(hit, hitShip, ownShip, endIn, retry);
 			if (v == GroundRayTrim.CLEAR) {
-				if (hit) targetHulls++;
+				if (hit) { targetHulls++; hitHull = hitShip; }
 				return true;
 			}
 			if (v == GroundRayTrim.BLOCKED) return false;

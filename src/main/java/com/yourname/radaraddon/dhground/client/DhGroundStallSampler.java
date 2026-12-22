@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.locks.LockSupport;
 
 /** Flight trace sampler; only takes stacks after a sky-to-sky interval
- * exceeds 80ms. Bounded to 256 samples, 24 frames per stack. No render-thread join.
+ * exceeds 80ms. 256 regular samples plus a 32-entry late-stall ring, 24 frames per stack. No render-thread join.
  * Thread.getStackTrace can perturb timings; compare ordinary traces separately.
  */
 final class DhGroundStallSampler {
@@ -22,7 +22,16 @@ final class DhGroundStallSampler {
     private long ownerFrame=Long.MIN_VALUE;
     private final long origin;
     private final ConcurrentLinkedQueue<String> samples=new ConcurrentLinkedQueue<>();
+    private final ConcurrentLinkedQueue<String> lateSamples = new ConcurrentLinkedQueue<>();
+    private volatile int lateAttempts;
     private volatile long sky;
+
+    // The ordinary stack budget can run out several minutes before the worst
+    // stall. Keep a separate sparse window for late, long frames.
+    static boolean lateDue(long elapsed, int captures, long sinceCapture) {
+        return elapsed >= 350_000_000L && elapsed < 10_000_000_000L
+                && captures < 3 && sinceCapture >= 500_000_000L;
+    }
     private volatile boolean active;
     private volatile int attempts, discarded, expensive;
     private volatile long maxCaptureNs;
@@ -55,12 +64,18 @@ final class DhGroundStallSampler {
     private void run() {
         int n=0, perInterval=0;
         long interval=0, retryAt=0;
-        while(active && n<LIMIT && attempts<(light?64:ATTEMPT_LIMIT)) {
+        long lastLate=0;
+        int lateInFrame=0;
+        while(active && (!light || attempts<64)) {
             long s=sky,t=System.nanoTime();
-            if(s!=interval) { interval=s; perInterval=0; }
-            if((!light || lightBudget(t-s,attempts,perInterval)) && mayCapture(s,t,n,attempts,perInterval,retryAt)) {
-                attempts++;
-                perInterval++;
+            if(s!=interval) { interval=s; perInterval=lateInFrame=0; }
+            boolean ordinary=(!light || lightBudget(t-s,attempts,perInterval)) && mayCapture(s,t,n,attempts,perInterval,retryAt);
+            boolean late=!ordinary && !light && s!=0 && (retryAt==0 || t-retryAt>=0)
+                    && (n>=LIMIT || attempts>=ATTEMPT_LIMIT || t-s>=MAX_INTERVAL || perInterval>=PER_INTERVAL)
+                    && lateDue(t-s,lateInFrame,lastLate==0 ? Long.MAX_VALUE : t-lastLate);
+            if(ordinary || late) {
+                if(late) { lateAttempts++; lateInFrame++; lastLate=t; }
+                else { attempts++; perInterval++; }
                 Thread.State state=target.getState();
                 StackTraceElement[] stack=target.getStackTrace();
                 long end=System.nanoTime();
@@ -73,14 +88,19 @@ final class DhGroundStallSampler {
                 long cost=end-t;
                 maxCaptureNs=Math.max(maxCaptureNs,cost);
                 if(cost>=EXPENSIVE_CAPTURE) { expensive++; retryAt=end+BACKOFF; }
-                if(active && sky==s && end-s<MAX_INTERVAL) {
+                if(active && sky==s && end-s<(light?MAX_INTERVAL:10_000_000_000L)) {
                     StringBuilder b=new StringBuilder(String.format(Locale.ROOT,
                         "sample t=%.3fs frame_start=%.3fs elapsed=%.1fms capture=%.1fms state=%s%n",
                         (t-origin)/1e9,(s-origin)/1e9,(t-s)/1e6,(end-t)/1e6,state));
                     for(int i=0;i<Math.min(DEPTH,stack.length);i++) b.append("  at ").append(stack[i]).append('\n');
                     b.append(owner);
-                    samples.add(b.toString());
-                    n++;
+                    if(late) {
+                        if(lateSamples.size()>=32) lateSamples.poll();
+                        lateSamples.add(b.toString());
+                    } else {
+                        samples.add(b.toString());
+                        n++;
+                    }
                 } else discarded++;
             }
             LockSupport.parkNanos(PERIOD);
@@ -115,13 +135,17 @@ final class DhGroundStallSampler {
     String report() {
         StringBuilder b=new StringBuilder("\n== Optional slow-frame stacks (observational, not CPU percentages) ==\n");
         b.append("Captured ").append(samples.size()).append(" of at most ").append(light?64:LIMIT)
-            .append("; threshold ").append(light?100:80).append("ms; intervals >=2s ignored; capture may perturb timings.\n");
+            .append("; threshold ").append(light?100:80).append("ms; regular starts below 2s; capture may perturb timings.\n");
         b.append("Optional DH lock-owner capture: ").append(!light && LOCK_OWNER).append("; one attempt per interval, owner may be unavailable.\n");
         b.append("Attempts ").append(attempts).append('/').append(light?64:ATTEMPT_LIMIT)
             .append("; discarded ").append(discarded).append("; expensive captures ").append(expensive)
             .append("; max capture ms ").append(maxCaptureNs/1e6).append("; per interval limit ").append(light?2:PER_INTERVAL)
             .append("; expensive capture backoff 250ms. Snapshot may omit an in-flight capture.\n");
         for(String s:samples) b.append(s);
+        if(!light) {
+            b.append("Long interval reserve, last 32 captures, attempts ").append(lateAttempts).append('\n');
+            for(String s:lateSamples) b.append(s);
+        }
         return b.toString();
     }
 }

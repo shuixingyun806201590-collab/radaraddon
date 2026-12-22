@@ -24,6 +24,13 @@ final class DhGroundDhCoverageTexture {
     private static int storageWidth, storageHeight;
     private static boolean allocated;
     private static ClientLevel world;
+    private static Vec3 pairedCamera;
+    private static long pairedFrame, nearRevision, dhRevision;
+    private static boolean pairedRequired, pairedReady;
+    private static int pairedDistance;
+    private static final boolean REUSE = !Boolean.getBoolean("radaraddon.disablePairedCoverage");
+
+    static void invalidatePair() { pairedCamera = null; }
     private static String state = "not sampled", lastFailure;
 
     private DhGroundDhCoverageTexture() {}
@@ -77,9 +84,19 @@ final class DhGroundDhCoverageTexture {
 
     /** Only proven columns suppress terrain; unknown DH ownership is not a global blanking switch. */
     static boolean bind(ShaderInstance shader, Vec3 camera) {
+        return bindPass(shader, camera, 0, false, false);
+    }
+
+    // Only the matching ground->water pair may share the prepared atlas and
+    // draw list. Always bind the shader state, even when the atlas is unchanged.
+    static boolean bindPass(ShaderInstance shader, Vec3 camera, long frame, boolean paired, boolean water) {
         shader.safeGetUniform("FarDhCoverageLevels").set(-1);
         ClientLevel current = Minecraft.getInstance().level;
-        if (world != current) { atlas.invalidate(); world = current; }
+        if (world != current) { invalidatePair(); atlas.invalidate(); world = current; }
+        boolean same = REUSE && paired && water && camera != null && pairedCamera == camera && frame == pairedFrame;
+        invalidatePair();
+        long near = DhGroundNearCoverage.coverageRevision(), dh = DhGroundDhCoverage.observationRevision();
+        int distance = Minecraft.getInstance().options.getEffectiveRenderDistance();
         boolean nearReady = DhGroundNearCoverage.sample(camera);
         // Success retires the small bitmap; unknown vanilla coverage holds only its finite near square.
         DhGroundNearCoverage.bind(shader, camera);
@@ -88,6 +105,11 @@ final class DhGroundDhCoverageTexture {
         // suppress all terrain outside the configured DH range on a server join.
         boolean dhReady = required && DhGroundDhCoverage.ready();
         try {
+            if (same && allocated && near == nearRevision && dh == dhRevision && distance == pairedDistance
+                    && pairedRequired == required && pairedReady == dhReady && nearReady) {
+                bindAtlas(shader, camera, required);
+                return true;
+            }
             int dhCount = dhReady ? DhGroundDhCoverage.count() : 0;
             int nearCount = DhGroundNearCoverage.count();
             int objectCount = DhGroundObjectClient.prepareCoverage(camera, DhGroundDhCoverageAtlas.MAX_RECTANGLES - dhCount - nearCount);
@@ -104,18 +126,21 @@ final class DhGroundDhCoverageTexture {
             if (maxSize == 0) maxSize = GL11.glGetInteger(GL11.GL_MAX_TEXTURE_SIZE);
             boolean changed = atlas.update(rectangles, count, maxSize, dhCount, nearCount, DhGroundObjectClient.fineCoverageCount(), DhGroundObjectCoarse.surfaceCoverage());
             if (!allocated || changed) upload();
-            int cx = (int) Math.floor(camera.x / 16.0), cz = (int) Math.floor(camera.z / 16.0);
-            shader.setSampler("FarDhCoverage", texture);
-            DhGroundObjectShadows.bind(shader);
-            shader.safeGetUniform("FarDhCoverageCameraCell").set(cx, cz);
-            shader.safeGetUniform("FarDhCoverageCameraFraction").set((float) (camera.x - cx * 16.0), (float) (camera.z - cz * 16.0));
-            shader.safeGetUniform("FarDhCoverageLevels").set(atlas.levels());
-            shader.safeGetUniform("FarDhOwnershipRadius").set(required ? DhGroundDhRange.blocks() : 0f);
+            bindAtlas(shader, camera, required);
             DhGroundObjectClient.priorityCoverage(atlas, camera, required ? DhGroundDhRange.blocks() : 0f,
                     Minecraft.getInstance().options.getEffectiveRenderDistance());
             state = (dhReady ? dhCount + " DH rectangles" : required ? "DH ownership pending; no claimed coverage" : "DH rendering inactive") + "; "
                     + nearCount + " vanilla rectangles / " + objectCount + " uploaded object chunks / " + atlas.levels() + " shared atlas levels"
                     + (nearReady ? "" : "; local near hold: " + DhGroundNearCoverage.status());
+            if (REUSE && paired && !water && nearReady && current != null) {
+                pairedCamera = camera;
+                pairedFrame = frame;
+                nearRevision = near;
+                dhRevision = dh;
+                pairedDistance = distance;
+                pairedRequired = required;
+                pairedReady = dhReady;
+            }
             lastFailure = null;
             return true;
         } catch (RuntimeException ex) {
@@ -124,7 +149,18 @@ final class DhGroundDhCoverageTexture {
         }
     }
 
+    private static void bindAtlas(ShaderInstance shader, Vec3 camera, boolean required) {
+        int cx = (int) Math.floor(camera.x / 16.0), cz = (int) Math.floor(camera.z / 16.0);
+        shader.setSampler("FarDhCoverage", texture);
+        DhGroundObjectShadows.bind(shader);
+        shader.safeGetUniform("FarDhCoverageCameraCell").set(cx, cz);
+        shader.safeGetUniform("FarDhCoverageCameraFraction").set((float) (camera.x - cx * 16.0), (float) (camera.z - cz * 16.0));
+        shader.safeGetUniform("FarDhCoverageLevels").set(atlas.levels());
+        shader.safeGetUniform("FarDhOwnershipRadius").set(required ? DhGroundDhRange.blocks() : 0f);
+    }
+
     private static void unavailable(RuntimeException ex) {
+        invalidatePair();
         DhGroundObjectClient.priorityCoverage(null, null, 0f, -1);
         atlas.invalidate();
         state = "DH ownership atlas unavailable; far terrain held: " + ex.getMessage();
@@ -174,7 +210,7 @@ final class DhGroundDhCoverageTexture {
         }
     }
 
-    static void reset() { world = null; atlas.invalidate(); state = "reset"; }
+    static void reset() { invalidatePair(); world = null; atlas.invalidate(); state = "reset"; }
     static String status() { return state; }
 }
 

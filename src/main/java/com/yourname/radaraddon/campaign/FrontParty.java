@@ -17,7 +17,8 @@ final class FrontParty {
     private final int side;
     private final FrontEdge e;
     private final Map<Long,Long> done;
-    private final Map<Integer,List<int[]>> routes=new HashMap<>();
+    private final FrontEscort escort=new FrontEscort();
+    private final int aheadX,aheadZ;
     private int turns,chargeLeft,chargeIndex,planned,chargeWork;
     private long chargeUntil,nextWatch,chargeAt;
     private final int[] search=new int[FrontSector.SLOTS];
@@ -25,6 +26,9 @@ final class FrontParty {
 
     FrontParty(FrontSector area,int side,FrontPlatoon troops,Map<Long,Long> done){
         this.area=area;this.side=side;this.troops=troops;this.done=done;e=area.edge();
+        int u=FrontApproach.rearMajor(e,area.from(),side)-area.from();
+        int v=FrontApproach.rearMinor(area,area.from(),side)-area.line(area.from(),side);
+        aheadX=-e.x(u,v)/15;aheadZ=-e.z(u,v)/15;
     }
     private boolean built(int k,int lane){
         long mask=done.getOrDefault(e.key(Math.floorDiv(k,32),side,lane),0L);
@@ -71,56 +75,53 @@ final class FrontParty {
         }
         return true;
     }
-    private BlockPos relief(ServerLevel l,CampaignSavedData d,CampaignCityData cd,int k,List<BlockPos> path){
-        int strip=Math.floorDiv(k,32);
-        for(int offset:new int[]{0,1,-1}){
-            int s=strip+offset;
-            if(s*32<area.from() || s*32>=area.to() || !built(s*32,3))continue;
-            var route=routes.computeIfAbsent(s,i->FrontPlan.relief(e,i,side));
-            if(route.isEmpty())continue;
-            int back=route.get(route.size()-1)[0],front=route.get(0)[0];
-            BlockPos start=line(l,back,1);
-            if(!safe(l,d,cd,start))continue;
-            path.clear();
-            for(int j=route.size()-1;j>=0;j-=5){
-                var pt=route.get(j);
-                var p=floor(l,pt[0],pt[1],false);
-                if(p==null){path.clear();break;}
-                path.add(p);
-            }
-            if(!path.isEmpty() && follow(l,path,front,front) && follow(l,path,front,k))return start;
+    // First arrivals, physical replacements and re-materialised survivors all
+    // enter through the same rear line. Preserve the slot's HP, not a spawn
+    // permission at the last casualty, the firing step or no man's land.
+    private BlockPos arrive(ServerLevel l,CampaignSavedData d,CampaignCityData cd,int k,BlockPos home,List<BlockPos> path){
+        int u=FrontApproach.rearMajor(e,k,side),m=FrontApproach.rearMinor(area,k,side);
+        int x=e.x(u,m),z=e.z(u,m);
+        BlockPos rear=new BlockPos(x,0,z);
+        if(!l.getWorldBorder().isWithinBounds(rear) || !FrontSurvey.inDistrict(d,cd,e,side,x,z))return null;
+        if(!l.isPositionEntityTicking(rear)){
+            escort.request(l,x,z,l.getGameTime());
+            return null;
         }
-        // Discontinuous first-stage ditches have no communication trench.
-        path.clear();
-        for(int distance:new int[]{28,38,23}){
-            int m=area.line(k,side)+side*distance;
-            var p=floor(l,k,m,false);
-            if(p==null || !FrontSurvey.soil(CampaignVillages.state(l,p.below())) || !safe(l,d,cd,p))continue;
-            if(follow(l,path,k,k))return p;
-        }
-        return null;
-    }
-
-    private BlockPos arrive(ServerLevel l,CampaignSavedData d,CampaignCityData cd,int k,int distance,List<BlockPos> path){
-        if(distance<=28)return relief(l,d,cd,k,path);
-        int origin=area.line(k,side);
-        int m=origin+side*distance;
-        if(!l.isPositionEntityTicking(new BlockPos(e.x(k,m),0,e.z(k,m))))return null;
-        BlockPos start=floor(l,k,m,false);
+        BlockPos start=floor(l,u,m,false);
         if(!safe(l,d,cd,start) || !FrontSurvey.soil(CampaignVillages.state(l,start.below())))return null;
-        // Feed short goals to the existing path budget. Never request terrain beyond simulation.
-        for(int remaining=distance-8;remaining>0;remaining-=8){
-            var p=floor(l,k,origin+side*remaining,false);
-            if(p==null || !l.isPositionEntityTicking(p) || !FrontSurvey.inDistrict(d,cd,e,side,p.getX(),p.getZ()))return null;
-            path.add(p);
+        // Keep only XZ waypoints. FrontMarch looks up the current surface
+        // immediately before walking a leg, inside its rolling window.
+        int goal=e.minor(home.getX(),home.getZ());
+        for(int i=1;i<30;i++){
+            int a=u+(k-u)*i/30,b=m+(goal-m)*i/30;
+            int px=e.x(a,b),pz=e.z(a,b);
+            if(!FrontSurvey.inDistrict(d,cd,e,side,px,pz))return null;
+            path.add(new BlockPos(px,home.getY(),pz));
         }
-        return follow(l,path,k,k)?start:null;
+        path.add(home);
+        return start;
+    }
+    void close(ServerLevel l){
+        troops.close();
+        escort.close(l);
+    }
+    private void escort(ServerLevel l,long now){
+        for(int i=0;i<limit;i++){
+            var s=troops.at(i);
+            if(s==null || !s.isAlive())continue;
+            int x=s.getBlockX(),z=s.getBlockZ(),k=e.major(x,z),m=e.minor(x,z);
+            // A post at the firing step already uses the normal local simulation.
+            if((m-area.line(area.clamp(k),side))*side<=10)continue;
+            escort.request(l,x,z,now);
+            escort.request(l,x+aheadX,z+aheadZ,now);
+        }
     }
 
     void update(ServerLevel l,long time,int target){
         limit=area.strength(target);
         if(nextWatch==0)nextWatch=time+100;
         troops.update(l.getGameTime(),time,limit);
+        escort(l,l.getGameTime());
     }
     void attack(ServerLevel l,FrontParty other,long time){
         // Simulation distance or incomplete construction can make the planned
@@ -181,18 +182,6 @@ final class FrontParty {
             chargeLeft--;
         }
     }
-    private boolean resume(ServerLevel l,CampaignSavedData d,CampaignCityData cd,int slot,float yaw){
-        var watch=troops.roster.watch;
-        if(!watch.known(slot))return false;
-        int k=e.major(watch.x(slot),watch.z(slot)),m=e.minor(watch.x(slot),watch.z(slot));
-        // Recreate a survivor only inside this battlefield, in a loaded,
-        // unoccupied cell on roughly the same surface. Never revive a corpse.
-        if(k!=area.clamp(k) || (m-area.line(k,side))*side>6 || (m-area.line(k,-side))*side<0)return false;
-        var p=floor(l,k,m,false);
-        if(p==null || Math.abs(p.getY()-watch.elevation(slot))>2 || !l.isPositionEntityTicking(p)
-                || !safe(l,d,cd,p,m<e.at(k)?-1:1))return false;
-        return troops.spawn(l,slot,p,p,yaw,List.of());
-    }
     void work(ServerLevel l,CampaignSavedData d,CampaignCityData cd,long time){
         if(chargeLeft>0 && (troops.count()>=limit || (++chargeWork&3)!=0)){charge(l,time);return;}
         // One lookout at a time may approach the firing step even during a lull.
@@ -223,11 +212,7 @@ final class FrontParty {
             int i=Math.floorMod(turns++,limit);
             boolean replacement=troops.roster.replacement(i);
             if(troops.at(i)!=null || replacement && !ready)continue;
-            float yaw=e.alongX()?(side>0?180:0):(side>0?90:-90);
-            if(!replacement && resume(l,d,cd,i,yaw))return;
-            // Initial guards and already-arrived virtual reinforcements belong
-            // at the boards. Only a replacement starts another 250 m approach.
-            int distance=replacement?troops.roster.watch.distance(i,time):0;
+            float yaw=(float)Math.toDegrees(Math.atan2(-aheadX,aheadZ));
             int center=area.post(i,limit);
             for(int j=0;j<4;j++){
                 // Sweep the entire section on subsequent turns, including real
@@ -236,11 +221,19 @@ final class FrontParty {
                 int step=search[i]++%span;
                 int shift=step%2==0?step/2:-(step+1)/2;
                 int k=area.from()+Math.floorMod(center-area.from()+shift,span);
+                // A player standing at the rear may have no firing step simulated.
+                if(built(k,0)){
+                    int m=area.line(k,side),x=e.x(k,m),z=e.z(k,m);
+                    if(!l.isPositionEntityTicking(new BlockPos(x,0,z))){
+                        escort.request(l,x,z,l.getGameTime());
+                        continue;
+                    }
+                }
                 var home=line(l,k,0);
                 if(!safe(l,d,cd,home) || !l.isPositionEntityTicking(home))continue;
                 List<BlockPos> path=new ArrayList<>();
-                var start=distance==0?home:arrive(l,d,cd,k,distance,path);
-                if(start==null || !l.isPositionEntityTicking(start))break;
+                var start=arrive(l,d,cd,k,home,path);
+                if(start==null || !l.isPositionEntityTicking(start))continue;
                 if(troops.spawn(l,i,start,home,yaw,path)){
                     troops.roster.joined(i,time);
                     search[i]=0;

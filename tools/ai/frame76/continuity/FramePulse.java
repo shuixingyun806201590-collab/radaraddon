@@ -22,7 +22,15 @@ public final class FramePulse {
     // overlap real render time. Never add it to the render interval.
     private static volatile long slowDispatch;
     private static volatile int dispatchCount;
-    private static int dispatchBase;
+    private static volatile int fallbackCount;
+    private static int dispatchBase, fallbackBase, queueLate;
+    private static long worstQueue;
+
+    static void realFallback() { fallbackCount++; }
+    static void enqueued(long nanos) {
+        worstQueue = Math.max(worstQueue, nanos);
+        if (nanos >= 4_000_000L) queueLate++;
+    }
 
     static void dispatched(long nanos) {
         if (nanos < 20_000_000L) return;
@@ -63,6 +71,8 @@ public final class FramePulse {
         baseGenerated = generated;
         baseLate = presentSlow;
         dispatchBase = dispatchCount;
+        fallbackBase = fallbackCount;
+        worstQueue = queueLate = 0;
     }
 
     static void reset() {
@@ -94,10 +104,11 @@ public final class FramePulse {
             long span = now - started;
             if (span >= 5_000_000_000L) {
                 int slowCalls = dispatchCount - dispatchBase;
-                LOG.info("[Frame79] state={} ms={} render={} late={} over33={} over50={} worstUs={} waitUs={} copyUs={} switches={} requests={} present={} generated={} presentOver33={} mismatches={} fgOver20={} lastSlowFgUs={} layoutsGeneralSrcDstOther={}/{}/{}/{}",
+                LOG.info("[Frame79] state={} ms={} render={} late={} over33={} over50={} worstUs={} waitUs={} copyUs={} switches={} requests={} present={} generated={} presentOver33={} mismatches={} fgOver20={} lastSlowFgUs={} layoutsGeneralSrcDstOther={}/{}/{}/{} queueMaxUs={} queueOver4={} staleRealOnly={}",
                     LABELS[state],span/1000000,frames,late,over33,over50,slowest/1000,worstWait/1000,worstCopy/1000,
                     changes,requests,shown-baseShown,generated-baseGenerated,presentSlow-baseLate,mismatch,slowCalls,slowCalls == 0 ? 0 : slowDispatch/1000,
-                    ResourceHandoff.general,ResourceHandoff.source,ResourceHandoff.destination,ResourceHandoff.unexpected);
+                    ResourceHandoff.general,ResourceHandoff.source,ResourceHandoff.destination,ResourceHandoff.unexpected,
+                    worstQueue/1000,queueLate,fallbackCount-fallbackBase);
                 window(now);
             }
         }

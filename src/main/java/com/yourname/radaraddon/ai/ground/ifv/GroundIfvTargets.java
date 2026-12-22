@@ -74,24 +74,31 @@ public final class GroundIfvTargets {
      * A hull occupied by several players, or also supplied by a provider, appears once. No fake-player pilots are candidates.
      */
     public static int gather(ServerLevel level, long ownShipId, Vec3 center, double reach, GroundIfvTarget[] out) {
-        return gather(level, ownShipId, center, reach, out, false, false);
+        return gather(level, ownShipId, center, reach, out, false, false, false);
     }
 
     /** Guard handoff scans all native infantry buckets within the same fixed entity budget.
      * The resulting candidates are ordered by distance from the hull; no terrain is loaded.
      */
     public static int gatherNearest(ServerLevel level, long ownShipId, Vec3 center, double reach, GroundIfvTarget[] out) {
-        return gather(level, ownShipId, center, reach, out, true, false);
+        return gather(level, ownShipId, center, reach, out, true, false, false);
     }
 
     /** Keep hostile armour in the finite sight queue even in a full infantry crowd. */
     public static int gatherArmorFirst(ServerLevel level, long ownShipId, Vec3 center, double reach,
             GroundIfvTarget[] out) {
-        return gather(level, ownShipId, center, reach, out, true, true);
+        return gather(level, ownShipId, center, reach, out, true, true, false);
+    }
+
+    /** Periodic armor handoff only. Do not scan 128 soldiers every time a working
+     * controller asks whether a higher-priority vehicle entered its sector. */
+    public static int reviewHulls(ServerLevel level, long ownShipId, Vec3 center, double reach,
+            GroundIfvTarget[] out) {
+        return gather(level, ownShipId, center, reach, out, false, true, true);
     }
 
     private static int gather(ServerLevel level, long ownShipId, Vec3 center, double reach,
-            GroundIfvTarget[] out, boolean allInfantryBuckets, boolean armorFirst) {
+            GroundIfvTarget[] out, boolean allInfantryBuckets, boolean armorFirst, boolean hullsOnly) {
         if (out == null) return 0;
         int cap = Math.min(MAX_CANDIDATES, out.length);
         Arrays.fill(out, 0, cap, null);
@@ -102,7 +109,7 @@ public final class GroundIfvTargets {
         if (UNKNOWN_OWNER.equals(ownOwner)) return 0;
         int count = 0;
         if (support(level, ownShipId)) {
-            if (!eligibleAssetOwner(level, connected(level, ownOwner))) return 0;
+            if (!eligibleArmorOwner(level, connected(level, ownOwner), ownShipId)) return 0;
             for (long id : state.providers.get("radaraddon:armor_support").campaignHulls(level))
                 count = offer(out, count, cap, campaignTank(level, ownShipId, id, center, reach), center, armorFirst);
         }
@@ -112,17 +119,20 @@ public final class GroundIfvTargets {
         for (int i = 0; i < checks; i++) {
             ServerPlayer player = players.get((start + i) % size);
             GroundIfvTarget target = player(level, ownShipId, ownOwner, player, center, reach);
+            if (hullsOnly && target != null && target.shipId() == 0) continue;
             count = offer(out, count, cap, target, center, armorFirst);
         }
         state.playerCursor = size == 0 ? 0 : (start + checks) % size;
-        AABB infantryArea = new AABB(center.x - reach, center.y - reach, center.z - reach,
-                center.x + reach, center.y + reach, center.z + reach);
-        int infantryBucket = allInfantryBuckets ? -1
-                : Math.floorMod(Math.floorDiv(level.getGameTime(), 4L) + ownShipId, GroundIfvInfantry.SENSE_BUCKETS);
-        int infantryChecks = 0;
-        for (SoldierMob soldier : GroundIfvInfantry.nearby(level, infantryArea, infantryBucket)) {
-            if (infantryChecks++ >= GroundIfvInfantry.MAX_CHECKS) break;
-            count = offer(out, count, cap, infantry(level, ownShipId, ownOwner, soldier, center, reach), center, armorFirst);
+        if (!hullsOnly) {
+            AABB infantryArea = new AABB(center.x - reach, center.y - reach, center.z - reach,
+                    center.x + reach, center.y + reach, center.z + reach);
+            int infantryBucket = allInfantryBuckets ? -1
+                    : Math.floorMod(Math.floorDiv(level.getGameTime(), 4L) + ownShipId, GroundIfvInfantry.SENSE_BUCKETS);
+            int infantryChecks = 0;
+            for (SoldierMob soldier : GroundIfvInfantry.nearby(level, infantryArea, infantryBucket)) {
+                if (infantryChecks++ >= GroundIfvInfantry.MAX_CHECKS) break;
+                count = offer(out, count, cap, infantry(level, ownShipId, ownOwner, soldier, center, reach), center, armorFirst);
+            }
         }
         for (String id : state.order) {
             GroundIfvTargetProvider provider = state.providers.get(id);
@@ -130,6 +140,7 @@ public final class GroundIfvTargets {
             if (refs < 0) continue;
             for (int i = 0; i < refs; i++) {
                 GroundIfvTargetRef ref = state.scratch[i];
+                if (hullsOnly && (ref == null || ref.shipId() <= 0)) continue;
                 GroundIfvTarget target = supplied(level, ownShipId, ownOwner, id, ref, center, reach);
                 count = offer(out, count, cap, target, center, armorFirst);
             }
@@ -148,7 +159,7 @@ public final class GroundIfvTargets {
         if (UNKNOWN_OWNER.equals(ownOwner)) return null;
         GroundIfvTarget fresh;
         if (previous.key().startsWith("campaignTank:")) {
-            if (!support(level, ownShipId) || !eligibleAssetOwner(level, connected(level, ownOwner))) return null;
+            if (!support(level, ownShipId) || !eligibleArmorOwner(level, connected(level, ownOwner), ownShipId)) return null;
             fresh = campaignTank(level, ownShipId, previous.shipId(), center, reach);
         } else if (!previous.fromProvider() && previous.key().startsWith("infantry:")) {
             Entity entity = previous.entityUuid() == null ? null : level.getEntity(previous.entityUuid());
@@ -255,7 +266,9 @@ public final class GroundIfvTargets {
             return nativeTarget != null && Objects.equals(ref.owner(), nativeTarget.owner()) ? nativeTarget : null;
         }
         ServerPlayer owner = connected(level, ref.owner());
-        if (!eligibleAssetOwner(level, owner) || friendlyOwner(level, ownShipId, ownOwner, owner)) return null;
+        boolean frontIndex = "radaraddon:armor_support".equals(providerId) && ref.shipId() > 0;
+        if (!(frontIndex ? eligibleArmorOwner(level, owner, ref.shipId()) : eligibleAssetOwner(level, owner))
+                || friendlyOwner(level, ownShipId, ownOwner, owner)) return null;
         if (ref.shipId() > 0 && friendlyShip(level, ownShipId, ref.shipId())) return null;
         GroundIfvTargetBody body = body(level, ref.shipId(), ref.entityUuid());
         if (body == null || !within(body.position(), center, reach)) return null;
@@ -283,7 +296,7 @@ public final class GroundIfvTargets {
             }
         } else if (soldier.side() == SoldierSide.ENEMY) {
             ServerPlayer owner = connected(level, ownOwner);
-            if (!eligibleAssetOwner(level, owner) || owner.isAlliedTo(soldier)) return null;
+            if (!eligibleArmorOwner(level, owner, ownShipId) || owner.isAlliedTo(soldier)) return null;
             ownerId = null; // Native campaign infantry has no player owner; its UUID is the target identity.
         } else return null;
         GroundIfvTargetBody body = body(level, 0L, soldier.getUUID());
@@ -332,8 +345,16 @@ public final class GroundIfvTargets {
 
     /** A player's game-mode invulnerability must not propagate to their independently damageable units. */
     private static boolean eligibleAssetOwner(ServerLevel level, ServerPlayer player) {
+        return eligibleArmorOwner(level, player, 0);
+    }
+
+    /** The front uses the observer UUID for team assignment. Film mode hides
+     * the person, not the independent trench AI with that temporary lease. */
+    private static boolean eligibleArmorOwner(ServerLevel level, ServerPlayer player, long shipId) {
         return player != null && !(player instanceof FakePlayer) && player.isAlive() && !player.isRemoved() && player.serverLevel() == level
-                && connected(level, player.getUUID()) == player && !player.isSpectator() && !com.yourname.radaraddon.campaign.FilmMode.hidden(player)
+                && connected(level, player.getUUID()) == player && !player.isSpectator()
+                && (!com.yourname.radaraddon.campaign.FilmMode.hidden(player)
+                    || shipId > 0 && com.yourname.radaraddon.campaign.FriendlyArmor.frontAlly(level, shipId))
                 && (player.gameMode.getGameModeForPlayer() == GameType.SURVIVAL
                     || player.gameMode.getGameModeForPlayer() == GameType.CREATIVE);
     }

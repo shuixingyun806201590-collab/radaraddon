@@ -27,8 +27,10 @@ final class GroundGuardState {
     GroundIfvTarget target, infantry;
     long nextInfantryScan;
     int infantryCursor;
-    Vec3 center;
-    long lastTick = Long.MIN_VALUE, nextScan, nextFind, shots;
+    Vec3 center, look;
+    boolean upper;
+    int sightTests, armorChecks, armorMasked, aimBlocked, laneBlocked, friendlyBlocked;
+    long lastTick = Long.MIN_VALUE, nextScan, nextFind, shots, armorShots, lastArmor;
     final GroundGuardReview review = new GroundGuardReview();
     long nextReview;
     String status = "等待车体与炮塔";
@@ -41,7 +43,7 @@ final class GroundGuardState {
         nextScan = now + Math.floorMod(shipId, GroundGuardRules.SCAN_INTERVAL);
     }
 
-    void clear(String why) { target = null; gate.clear(); review.resetAim(); status = why; }
+    void clear(String why) { target = null; upper = false; gate.clear(); review.resetAim(); status = why; }
     void searchNow(long now, String why) { clear(why); scanChecked.clear(); nextScan = now; }
     void release(String why) {
         clear(why);

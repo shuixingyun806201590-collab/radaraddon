@@ -83,7 +83,9 @@ final class FrontBattle {
         for(FrontEdge e:edges){
             int stage=fronts.stage(e.held());
             if(stage<1)continue;
-            int k=e.major(x,z);
+            int along=e.major(x,z),across=e.minor(x,z);
+            if(along<e.lo()-320 || along>e.hi()+320)continue;
+            int k=FrontApproach.observedPost(e,along,across);
             var sector=FrontSector.at(e,k);
             if(sector==null)continue;
             k=sector.clamp(k);
@@ -95,10 +97,15 @@ final class FrontBattle {
                 int u=e.x(k,m),v=e.z(k,m);
                 // Keep a section observed along its reinforcement corridor as well as at the ditch.
                 // Still require actual completed construction for observers outside the usual radius.
-                int depth=(e.minor(x,z)-m)*side;
-                if(lane==0 && depth>=112 && depth<=FrontApproach.REAR+24 && fronts.existing(e,Math.floorDiv(k,32))){
-                    int rear=m+side*Math.min(depth,FrontApproach.REAR);
-                    u=e.x(k,rear);v=e.z(k,rear);
+                if(lane==0 && (across-m)*side>0 && fronts.existing(e,Math.floorDiv(k,32))){
+                    double dk=FrontApproach.rearMajor(e,k,side)-k;
+                    double dm=FrontApproach.rearMinor(sector,k,side)-m;
+                    double progress=((along-k)*dk+(across-m)*dm)/(dk*dk+dm*dm);
+                    if(progress>=0 && progress<=1.1){
+                        int a=k+(int)Math.round(dk*Math.min(1,progress));
+                        int b=m+(int)Math.round(dm*Math.min(1,progress));
+                        u=e.x(a,b);v=e.z(a,b);
+                    }
                 }
                 double dist=(p.x-u)*(p.x-u)+(p.z-v)*(p.z-v);
                 if(dist>=best)continue;
@@ -130,7 +137,9 @@ final class FrontBattle {
                 var sector=nearest(l,pos,fronts,edges);
                 var old=previous.get(player.getUUID());
                 if(sector!=null && old!=null && old.edge().equals(sector.edge())){
-                    int k=old.edge().major((int)Math.floor(pos.x),(int)Math.floor(pos.z));
+                    var edge=old.edge();
+                    int x=(int)Math.floor(pos.x),z=(int)Math.floor(pos.z);
+                    int k=FrontApproach.observedPost(edge,edge.major(x,z),edge.minor(x,z));
                     if(Math.abs(k-old.clamp(k))<16)sector=old;
                 }
                 if(sector==null || wanted.size()>=MAX_SECTIONS && !wanted.contains(sector))continue;
@@ -146,7 +155,7 @@ final class FrontBattle {
             }
             active.entrySet().removeIf(entry->{
                 if(wanted.contains(entry.getKey()))return false;
-                for(var party:entry.getValue())party.troops.close();
+                for(var party:entry.getValue())party.close(l);
                 return true;
             });
             for(var sector:wanted)active.computeIfAbsent(sector,key->{
@@ -229,7 +238,10 @@ final class FrontBattle {
     }
     boolean retire(ServerLevel l,long time){
         standby.clear();
-        if(armor.isEmpty())return false;
+        boolean changed=!active.isEmpty();
+        for(var pair:active.values())for(var party:pair)party.close(l);
+        active.clear();watching.clear();wanted.clear();scanAt=0;
+        if(armor.isEmpty())return changed;
         for(var row:armor.values())row.retire();
         armor.values().removeIf(row->!row.maintain(l,time));
         return true;

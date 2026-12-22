@@ -504,11 +504,22 @@ public final class FrontProbe {
             int sign=which==0?field.edge.home():-field.edge.home();
             var party=garrison[which]=new FrontParty(area,sign,troops,field.done);
             party.update(l,0,50);
-            for(int tick=0;tick<2000 && troops.count()<50;tick++)party.work(l,d,cd,tick);
+            // At simulation distance five the trench is present, but the rear
+            // has not arrived. Long waits must not create anyone closer.
+            for(int k=area.from();k<area.to();k++){
+                int m=area.line(k,sign)+sign*250;
+                l.missing.add(chunk(field.edge.x(k,m),field.edge.z(k,m)));
+            }
+            for(int tick=0;tick<2400;tick++)party.work(l,d,cd,tick);
+            check(troops.count()==0,"no front-line fallback after 120 seconds");
+            for(int i=0;i<400;i++)
+                check(FrontTankPad.locate(l,d,cd,party,which,which,i,10,4,7)==null,"cold rear");
+            l.missing.clear();
+            for(int tick=2400;tick<4400 && troops.count()<50;tick++)party.work(l,d,cd,tick);
             check(troops.count()==50,"muster "+stage+" side "+which+" got "+troops.count());
             BlockPos pad=null;
             for(int i=0;i<500 && pad==null;i++){
-                var candidate=FrontTankPad.locate(l,d,cd,party,which,which,i,10,4,7,250);
+                var candidate=FrontTankPad.locate(l,d,cd,party,which,which,i,10,4,7);
                 if(FrontTankPad.paired(candidate,first))pad=candidate;
             }
             check(area.tanks(which==0,1)>0 && pad!=null,"mandatory N-54 pad");
@@ -529,7 +540,7 @@ public final class FrontProbe {
                 int distance=(m-area.line(k,-sign))*sign;
                 check(distance>=6 && distance<=12,"advance ended mid-field: "+distance);
             }
-            check(p.troops.relief==0,"guard already in position");
+            check(p.troops.relief==50,"all 50 deploy from rear");
         }
         var edit=field.log.writes.get(0).pos();
         l.blocks.put(edit.asLong(),Blocks.DIAMOND_BLOCK.defaultBlockState());
@@ -555,6 +566,22 @@ public final class FrontProbe {
         BuiltInRegistries.BLOCK.bindTags(Map.of(BlockTags.DIRT,List.of(
                 Blocks.GRASS_BLOCK.builtInRegistryHolder(),Blocks.DIRT.builtInRegistryHolder(),
                 Blocks.COARSE_DIRT.builtInRegistryHolder())));
+        var moving=ProbeLevel.create();
+        moving.ticking=true;
+        moving.slope=100000;
+        com.yourname.radaraddon.campaign.soldier.FrontMarchCheck.walk(moving,moving.missing);
+        var escort=new FrontEscort();
+        check(escort.request(moving,-48,-1,1),"first rear request");
+        check(escort.request(moving,-1,-48,1),"share negative quadrant");
+        check(!escort.request(moving,1,1,1),"pace new stations");
+        for(int i=1;i<=15;i++){
+            for(int j=0;j<i;j++)check(escort.request(moving,(j-1)*48,-1,1+5*i),"keep occupied station");
+            check(escort.request(moving,(i-1)*48,-1,1+5*i),"add station");
+        }
+        check(!escort.request(moving,1024,1024,81),"backpressure at 16 live station windows");
+        check(escort.request(moving,1024,1024,121),"idle window reclaimed");
+        escort.close(moving);
+        check(escort.request(moving,1024,1024,126),"new attendance");
         for(int i=1;i<=4;i++)new FrontProbe(-3,1,false).drill(i);
         new FrontProbe(-3,1,false).unsafeTerrain();
         new FrontProbe(-3,1,false).corner();

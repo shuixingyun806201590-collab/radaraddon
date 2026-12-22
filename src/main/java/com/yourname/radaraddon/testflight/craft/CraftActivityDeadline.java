@@ -13,7 +13,9 @@ public final class CraftActivityDeadline {
             graceUsed = false;
             resumeUntil = 0;
         }
-        if (now - lastCheck > 500_000_000L && !graceUsed) {
+        // A short earlier hitch must not consume the only recovery window
+        // before the input is even late (several long ticks can occur in succession).
+        if (now - lastCheck > 500_000_000L && now - lastActivity > timeout && !graceUsed) {
             resumeUntil = now + 500_000_000L;
             graceUsed = true;
         }

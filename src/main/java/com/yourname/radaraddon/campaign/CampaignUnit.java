@@ -44,6 +44,7 @@ public final class CampaignUnit {
     public long pendingAt;
     /** 实体化失败退避（不存档）：下次再试的时刻、连续失败次数。 */
     public long spawnRetryAt;public int spawnFails;
+    transient long assemblyUntil = -1;
     /** 等出生区块加载（不存档）：到这个时刻前虚拟单位原地停住、每半秒续租重试；-1 = 没在等。 */
     public long spawnHoldUntil=-1;
     /** 虚拟舰艇在未加载区块的水深判定缓存（不存档）。 */

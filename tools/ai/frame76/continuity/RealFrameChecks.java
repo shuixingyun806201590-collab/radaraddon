@@ -26,6 +26,7 @@ public final class RealFrameChecks {
     }
 
     public static void main(String[] args) {
+        generationBackpressure();
         for (int cap = 1; cap < 260; cap++) for (int x = 2; x <= 6; x++) {
             assert RealFramePolicy.realInterval((1_000_000 * x + cap - 1) / cap, x)
                 == (1_000_000 + cap - 1) / cap;
@@ -106,6 +107,49 @@ public final class RealFrameChecks {
         assert poses.export(200,poses.draw(42,new Matrix4d().translation(-pivot.x,0,0),pivot),matrix,0)==0;
         poses.clear();
         assert poses.export(200,1,matrix,0)==0;
-        System.out.println("Validated cap arithmetic, 303 playback patterns, texture layouts and ordered releases, stalls, camera cuts and ship transforms");
+        System.out.println("Validated cap arithmetic, 303 playback patterns, texture layouts and ordered releases, stalls, camera cuts, ship transforms and generation pressure");
+    }
+
+    private static void generationBackpressure() {
+        // Ahead of a long provider operation, the worker can already have
+        // acquired the last real image. Only new optional work is gated.
+        GenerationGuard guard = new GenerationGuard();
+        long t = 1_000_000L;
+        guard.begin(t);
+        assert !guard.blocked(t + 12_000_000L);
+        assert !guard.expired(t, t + 14_285_714L);
+        assert guard.blocked(t + 14_285_715L);
+        assert guard.expired(t, t + 14_285_715L);
+        long done = t + 423_569_000L;
+        guard.finish(done, done - t);
+        guard.enqueueWait(done, 365_100_000L);
+        assert guard.blocked(done + 3_999_999_999L);
+        long resumed = done + 4_000_000_000L;
+        assert !guard.blocked(resumed);
+        // Rejections cannot be reversed between the two worker checks.
+        assert guard.expired(t, resumed);
+        assert !guard.expired(resumed, resumed + 10_000_000L);
+        assert guard.expired(resumed, resumed + 14_285_715L);
+        assert guard.blocked(resumed + 500_000_000L);
+        assert !guard.blocked(resumed + 515_000_000L);
+        guard.enqueueWait(resumed + 520_000_000L, 3_999_999L);
+        assert !guard.blocked(resumed + 530_000_000L);
+        guard.enqueueWait(resumed + 550_000_000L, 4_000_000L);
+        assert guard.blocked(resumed + 570_000_000L);
+        long cut = resumed + 2_000_000_000L;
+        guard.cut(cut);
+        assert guard.expired(cut - 1, cut + 1);
+        assert !guard.blocked(cut + 14_285_715L);
+        assert !guard.expired(cut + 14_285_716L,cut + 14_285_717L);
+
+        RealFramePolicy controller = new RealFramePolicy();
+        for (int i=0;i<120;i++) controller.sample(i,t+=12_000_000L,120,false);
+        assert controller.state()==RealFramePolicy.READY;
+        for (int i=120;i<160;i++) {
+            assert controller.sample(i,t+=12_000_000L,120,true)==RealFramePolicy.REAL;
+            assert controller.state()==RealFramePolicy.COOLING;
+        }
+        assert controller.sample(160,t+=12_000_000L,120,false)==RealFramePolicy.HISTORY;
+        assert controller.sample(161,t+=12_000_000L,120,false)==RealFramePolicy.HISTORY;
     }
 }

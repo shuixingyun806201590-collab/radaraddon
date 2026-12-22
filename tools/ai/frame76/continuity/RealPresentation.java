@@ -22,7 +22,7 @@ public final class RealPresentation {
 
     private record Budgeted(String providerId, int logicalFrameIndex,
             io.homo.superresolution.common.framegeneration.constants.FrameGenerationConstants constants,
-            boolean historyResetRequested, boolean present) implements ProviderInputSnapshot {
+            boolean historyResetRequested, boolean present, long issued) implements ProviderInputSnapshot {
         @Override public FrameGenerationMode mode() { return FrameGenerationMode.X2; }
     }
 
@@ -33,19 +33,50 @@ public final class RealPresentation {
         int decision = NativeInputs.decision(id);
         // SR owns the final colour and its synchronization even on its normal real-only path.
         if (decision == RealFramePolicy.REAL) return null;
+        long issued = System.nanoTime();
+        if (GenerationGuard.NGX.blocked(issued)) return null;
         var input = FrameGeneration.captureProviderInputSnapshotForFrame(provider, resources);
         if (input == null || input.logicalFrameIndex() != id || !input.mode().isEnabled()) return null;
         return new Budgeted(provider, id, input.constants(), NativeInputs.reset(id) || input.historyResetRequested(),
-                decision == RealFramePolicy.PRESENT);
+                decision == RealFramePolicy.PRESENT, issued);
+    }
+
+    public static long queueWait(long nanos, String provider) {
+        if ("wisteria:ngx".equals(provider)) {
+            FramePulse.enqueued(nanos);
+            if (nanos >= 4_000_000L) GenerationGuard.NGX.enqueueWait(System.nanoTime(), nanos);
+        }
+        return nanos;
+    }
+
+    // SR asks for a snapshot once to reserve capacity and once to record
+    // commands. Returning null invokes its own real-only path before any
+    // NGX command buffers, presentation images or signals are acquired.
+    public static ProviderInputSnapshot admit(ProviderInputSnapshot input, boolean dispatch) {
+        if (input instanceof Budgeted b && GenerationGuard.NGX.expired(b.issued(), System.nanoTime())) {
+            if (dispatch) FramePulse.realFallback();
+            return null;
+        }
+        return input;
     }
 
     public static FrameGenerationDispatchResult dispatch(FrameGenerationDispatchInput input) {
+        if (!(input.providerInputSnapshot() instanceof Budgeted budget))
+            return FrameGeneration.dispatchAsync(input);
         long start = System.nanoTime();
-        var result = FrameGeneration.dispatchAsync(input);
-        FramePulse.dispatched(System.nanoTime() - start);
-        if (!(input.providerInputSnapshot() instanceof Budgeted budget) || result == null ||
+        GenerationGuard.NGX.begin(start);
+        FrameGenerationDispatchResult result;
+        try {
+            result = FrameGeneration.dispatchAsync(input);
+        } finally {
+            long end = System.nanoTime();
+            GenerationGuard.NGX.finish(end, end - start);
+            FramePulse.dispatched(end - start);
+        }
+        if (result == null ||
                 !result.succeeded() || result.actualGeneratedCount() != 1) return result;
         if (budget.present() && !budget.historyResetRequested() &&
+                !GenerationGuard.NGX.expired(budget.issued(), System.nanoTime()) &&
                 result.historyDisposition() != FrameGenerationDispatchResult.HistoryDisposition.RESET) return result;
         // Before validation, semaphore allocation and batch construction, expose only the
         // real image. SR submits max(1,count) command buffers, exactly one on both X2

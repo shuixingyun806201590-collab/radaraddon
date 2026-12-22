@@ -77,7 +77,11 @@ private static net.minecraft.world.level.block.state.BlockState radaraddon$wetAi
 
 BRIDGE_MAIN = r'''public static void main(String[] args){
  for(ResourceLocation seatType:new ResourceLocation[]{new ResourceLocation("create","seat"),new ResourceLocation("radaraddon","seat_2")}){
- var world=new ServerLevel();var p=new ServerPlayer();p.level=world;p.seat=new Entity();p.seat.type=seatType;p.seat.pos.shipyard=true;
+ var world=new ServerLevel();var p=new ServerPlayer();p.level=world;
+ for (Entity actor:new Entity[]{new Mob(),new ItemEntity()}) {
+  actor.level=world;
+  check(WetHook.radaraddon$wetAir(world,actor.pos,actor)==Blocks.AIR.state,"pending mob or item wet read");
+ }p.seat=new Entity();p.seat.type=seatType;p.seat.pos.shipyard=true;
  check(WetHook.radaraddon$wetAir(world,p.pos,p)==Blocks.AIR.state&&world.reads==0,"qualified missing column skips only read: "+seatType.value);
  check(WetHook.radaraddon$wetAir(world,new BlockPos(false),p)==Blocks.AIR.state&&world.reads==0,"equal coordinates do not require identical BlockPos object");
  world.cache.full=new ChunkAccess();check(WetHook.radaraddon$wetAir(world,p.pos,p)==world.state&&world.reads==1,"ready column original read");world.cache.full=null;
@@ -157,15 +161,16 @@ def main():
         harness = harness.replace('int getZ(){return z;}}', 'int getZ(){return z;}public boolean equals(Object other){return other instanceof BlockPos p&&x==p.x&&z==p.z;}public int hashCode(){return 31*x+z;}}')
         harness = harness.replace(java_block(harness, 'public static void main(String[] args)'), BRIDGE_MAIN)
         harness = harness.replace('static class Level implements CollisionGetter {', 'static class Level implements CollisionGetter {int reads;BlockState state=new BlockState();BlockState getBlockState(BlockPos p){reads++;return state;}')
-        bridge = java_block((src / 'mixin/MixinEntityWetAirNoWait.java').read_text(encoding='utf-8'), 'private static BlockState radaraddon$wetAir(').replace('net.minecraftforge.common.util.FakePlayer', 'FakePlayer').replace('net.minecraft.world.entity.projectile.Projectile','Projectile')
-        harness = harness.replace('public class ReadScopesProbe {', 'public class ReadScopesProbe {static class Projectile extends Entity {Level level;Level level(){return level;}} static class FakePlayer extends ServerPlayer {} static class BlockState {} static class Block {BlockState state=new BlockState();BlockState defaultBlockState(){return state;}} static class Blocks {static final Block AIR=new Block();}static class WetHook {' + bridge + '}')
-        for marker in ('__CACHE__', '__WEATHER__', '__SUPPORT__', '__COLUMN__'):
+        bridge = java_block((src / 'mixin/MixinEntityWetAirNoWait.java').read_text(encoding='utf-8'), 'private static BlockState radaraddon$wetAir(').replace('net.minecraftforge.common.util.FakePlayer', 'FakePlayer').replace('net.minecraft.world.entity.projectile.Projectile','Projectile').replace('net.minecraft.world.entity.item.ItemEntity','ItemEntity').replace('net.minecraft.world.entity.Mob','Mob')
+        harness = harness.replace('public class ReadScopesProbe {', 'public class ReadScopesProbe {static class Projectile extends Entity {Level level;Level level(){return level;}} static class Mob extends Entity {} static class ItemEntity extends Entity {} static class FakePlayer extends ServerPlayer {} static class BlockState {} static class Block {BlockState state=new BlockState();BlockState defaultBlockState(){return state;}} static class Blocks {static final Block AIR=new Block();}static class WetHook {' + bridge + '}')
+        harness = harness.replace('__CACHE__','static class ServerChunkCache { ChunkAccess full; ChunkAccess getChunkNow(int x,int z){return full;} }')
+        for marker in ('__WEATHER__', '__SUPPORT__', '__COLUMN__'):
             harness = harness.replace(marker, '')
         missing = java_block((src / 'world/RiderWorldHeight.java').read_text(encoding='utf-8'), 'public static boolean missingWorldColumn(')
         harness = harness.replace('__MISSING__', missing)
         harness = harness.replace('__SEAT__', java_block((src / 'world/RiderWorldHeight.java').read_text(encoding='utf-8'), 'public static boolean isFlightSeat('))
         harness = harness.replace('com.yourname.radaraddon.testflight.craft.EscapeSeat', 'EscapeSeat')
-        harness = harness.replace('static class Entity {', 'static class EscapeSeat extends Entity {boolean carrying(){return false;}} static class Entity {Entity getFirstPassenger(){return null;} double distanceToSqr(Entity e){return 0;}')
+        harness = harness.replace('static class Entity {', 'static class EscapeSeat extends Entity {boolean carrying(){return false;}} static class Entity {Level level;Level level(){return level;}')
         compiled = compile_probe(work / 'bridge', [src / 'world/FlightReadScope.java'], {'ReadScopesProbe': harness})
         print(run(['java', '-cp', str(compiled), 'ReadScopesProbe']).stdout.strip())
         if args.before_ref:

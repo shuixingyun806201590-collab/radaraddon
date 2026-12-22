@@ -595,6 +595,7 @@ public final class DhGroundObjectClient {
 
     /** One bounded GPU operation in FarMesh's shared upload budget, never a second unbounded upload loop. */
     static boolean uploadStep() {
+        DhGroundDhCoverageTexture.invalidatePair();
         if (!enabled(Minecraft.getInstance())) return false;
         // Each caller still consumes only one of FarMesh's four global slots, irrespective of detail layer.
         for (int tries = 0; tries < 4; tries++) {
@@ -855,6 +856,7 @@ public final class DhGroundObjectClient {
     }
 
     private static void clearData() {
+        DhGroundDhCoverageTexture.invalidatePair();
         previousFrame = previousWork = heldTicks = 0;
         sampleTick = aheadSamples = worstMissing = worstCached = worstTotal = 0;
         VICTIMS.clear();

@@ -12,22 +12,38 @@ public final class UploadBackoff {
     private static final long[] mappedQuietUntil = new long[18];
     private static final boolean NO_MAPPED_RETRY = Boolean.getBoolean("radaraddon.disableMappedRetry");
     private static int mappedRetries;
+    // Only the existing coherent quad stream can borrow this larger range.
+    // Ordinary and named GL selection continue to use the small-batch policy.
+    private static final int MAP_LIMIT = 512 << 10;
+    private static long pressureUntil;
+
+    static void resetContext() {
+        pressureUntil = until = quietUntil = 0;
+        java.util.Arrays.fill(retryNamed, 0);
+        java.util.Arrays.fill(preferMappedUntil, 0);
+        java.util.Arrays.fill(mappedQuietUntil, 0);
+    }
 
     static boolean preferMapped(int bytes) {
-        if (OFF || NO_MAPPED_RETRY || bytes < 1024 || bytes > 131072 || preferMappedUntil[bucket(bytes)] == 0) return false;
+        if (OFF || NO_MAPPED_RETRY || bytes < 1024 || bytes > MAP_LIMIT || (pressureUntil == 0 && preferMappedUntil[bucket(bytes)] == 0)) return false;
         return mappedAt(bytes, System.nanoTime());
     }
 
     static boolean mappedAt(int bytes, long now) {
-        if (OFF || NO_MAPPED_RETRY || bytes < 1024 || bytes > 131072) return false;
+        if (OFF || NO_MAPPED_RETRY || bytes < 1024 || bytes > MAP_LIMIT) return false;
         int i = bucket(bytes);
+        if (mappedQuietUntil[i] != 0 && now - mappedQuietUntil[i] < 0) return false;
+        if (pressureUntil != 0) {
+            if (now - pressureUntil < 0) return true;
+            pressureUntil = 0;
+        }
         if (preferMappedUntil[i] != 0 && now - preferMappedUntil[i] < 0) return true;
         preferMappedUntil[i] = 0;
         return false;
     }
 
     static void mappedResult(int bytes, boolean success, long elapsed, long now) {
-        if (bytes < 1024 || bytes > 131072) return;
+        if (bytes < 1024 || bytes > MAP_LIMIT) return;
         if (success) mappedRetries++;
         if (!success || elapsed >= 1_000_000L) {
             int i = bucket(bytes);
@@ -65,13 +81,17 @@ public final class UploadBackoff {
     }
 
     public static void observe(int bytes, boolean named, long ns, long now) {
-        if (OFF || bytes <= 0 || bytes > 131072 || ns < 2_000_000L) return;
+        if (OFF || bytes <= 0 || bytes > MAP_LIMIT || ns < 2_000_000L) return;
+        // Several sizes often arrive together. After a severe hitch use the
+        // warmed ring for a short burst, without waiting on a fence or
+        // allocating a new ring. An unsuccessful size still observes cooldown.
         if (!NO_MAPPED_RETRY && bytes >= 1024) {
+            if (ns >= 12_000_000L) pressureUntil = now + 120_000_000L;
             int i = bucket(bytes);
             if (mappedQuietUntil[i] == 0 || now - mappedQuietUntil[i] >= 0)
                 preferMappedUntil[i] = now + 400_000_000L;
         }
-        if (ns < 12_000_000L) return;
+        if (bytes > 131072 || ns < 12_000_000L) return;
         if (quietUntil != 0 && now < quietUntil) return;
         if (named ? preferNamed(bytes, now) : (until != 0 && now < until)) {
             // Both paths blocked. Leave the normal tuner alone for two seconds.

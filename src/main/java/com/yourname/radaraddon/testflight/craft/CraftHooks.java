@@ -7,6 +7,14 @@ public final class CraftHooks {
     static final ConcurrentHashMap<Object,CraftLease> BUSES = new ConcurrentHashMap<>();
     static final ConcurrentHashMap<Object,CraftLease> COMPUTERS = new ConcurrentHashMap<>();
     private CraftHooks() {}
+    private static final boolean ORIGINAL = Boolean.getBoolean("radaraddon.disableFlightLuaQueue");
+    public static java.util.concurrent.Future<Void> submit(Object component, java.util.concurrent.ExecutorService pool,
+                                                           java.util.concurrent.Callable<Void> job) {
+        CraftLease lease = COMPUTERS.get(component);
+        if (ORIGINAL || lease == null || !Thread.currentThread().getName().startsWith("Physics thread"))
+            return pool.submit(job);
+        return FlightLuaTask.submit(pool, job, lease.queuedLua);
+    }
     public static double input(Object component, String port) {
         CraftLease s=COMPUTERS.get(component);
         if(s==null) return Double.NaN;

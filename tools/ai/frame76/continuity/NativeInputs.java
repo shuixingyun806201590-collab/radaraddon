@@ -4,7 +4,8 @@ import io.homo.superresolution.common.upscale.InteropResourcesPreprocessor;
 import io.homo.superresolution.common.framegeneration.FrameGeneration;
 import io.homo.superresolution.common.presentation.capture.FrameCaptureManager;
 import io.homo.superresolution.core.graphics.impl.texture.*;
-import io.homo.superresolution.core.graphics.opengl.texture.GlTexture2D;
+import io.homo.superresolution.common.presentation.window.PresentationWindowState;
+import io.homo.superresolution.common.minecraft.B3DVulkanBridge;
 import io.homo.superresolution.common.framegeneration.constants.*;
 import io.homo.superresolution.common.minecraft.MinecraftUtils;
 import io.homo.superresolution.common.minecraft.GameFrameIndex;
@@ -44,6 +45,7 @@ public final class NativeInputs {
  private static void stopCapture() {
   moving=false;last=null;camera=null;
   if(producing){
+   GenerationGuard.NGX.cut(System.nanoTime());
    producing=false;
    LOG.log(System.Logger.Level.INFO,"Real frames only at frame "+lastSample);
   }
@@ -87,7 +89,9 @@ public final class NativeInputs {
  }
  static volatile boolean disabled;
  private static int program,copyProgram,w,h,skips,source,observedWidth,observedHeight,observedDepth;
- private static GlTexture2D depth,motion;
+ private static CaptureInput depth,motion;
+ private static long programContext;
+ private static volatile boolean direct;
  private static final Matrix4d previous=new Matrix4d();
  private static Vec3 last;
 
@@ -119,11 +123,6 @@ public final class NativeInputs {
    #endif
  }
  """;
- static GlTexture2D allocate(String label,TextureFormat format){
-  return GlTexture2D.create(TextureDescription.create().label(label).mipmapsDisabled().format(format)
-    .usages(TextureUsages.create().storage().sampler()).type(TextureType.Texture2D)
-    .wrapMode(TextureWrapMode.ClampToEdge).size(w,h).build());
- }
  static int compile(String shader){
   int program;
 
@@ -142,7 +141,12 @@ public final class NativeInputs {
  // All wait/signal pairs and ownership transitions remain in FrameTextureResource.
  public static void flip(ITexture input,ITexture output){
   if(source!=0 && input==depth)write(output,true);
-  else InteropResourcesPreprocessor.flipY(input,output);
+  else {
+   InteropResourcesPreprocessor.flipY(input,output);
+   // A regular colour transfer has exercised our paired GL hooks. Until
+   // then never hand SR a metadata-only texture (including on B3D Vulkan).
+   direct=true;
+  }
  }
  public static void flipMotion(ITexture input,ITexture output){
   if(source!=0 && input==motion)write(output,false);
@@ -172,16 +176,44 @@ public final class NativeInputs {
  private static final Matrix4f gpu=new Matrix4f();
  static void enable() {
   ready=org.lwjgl.opengl.GL.getCapabilities().OpenGL43;
+  warmup();
  }
- static void release(){
-  stopCapture();budget.clear();sampled=false;source=0;capMicros=lastPeriod=0;
+ static void warmup() {
+  if(!ready || disabled || B3DVulkanBridge.isB3DVulkanBackend())return;
+  long gl=org.lwjgl.glfw.GLFW.glfwGetCurrentContext();
+  if(!PresentationWindowState.isRender(gl) || programContext==gl)return;
+  // Program names belong to the render context, not a camera or a world.
+  // Never delete stale names after a context change.
+  long start=System.nanoTime();
+  int reprojection=0;
+  try {
+   reprojection=compile(SOURCE);
+   copyProgram=compile(SOURCE.replace("#version 430","#version 430\n#define COPY_Z"));
+   program=reprojection;
+   programContext=gl;
+  } catch(RuntimeException | LinkageError error) {
+   if(reprojection!=0)glDeleteProgram(reprojection);
+   disabled=true;
+   LOG.log(System.Logger.Level.ERROR,"Native compute warmup failed",error);
+   return;
+  }
+  LOG.log(System.Logger.Level.INFO,"Native compute programs ready in "+(System.nanoTime()-start)/1000+" us");
+ }
+ static void resetHistory(){
+  stopCapture();budget.clear();sampled=false;source=0;needsColour=true;
   for(int i=0;i<frames.length();i++)frames.set(i,null);
-  if(depth!=null){depth.destroy();depth=null;}
-  if(motion!=null){motion.destroy();motion=null;}
-  if(program!=0)glDeleteProgram(program);
-  if(copyProgram!=0)glDeleteProgram(copyProgram);
-  program=copyProgram=w=h=observedWidth=observedHeight=observedDepth=0;
   FramePulse.reset();
+ }
+ public static void release(){
+  resetHistory();
+  direct=false;capMicros=lastPeriod=0;
+  if(programContext!=0 && programContext==org.lwjgl.glfw.GLFW.glfwGetCurrentContext()){
+   glDeleteProgram(program);
+   glDeleteProgram(copyProgram);
+  }
+  depth=motion=null;
+  programContext=0;
+  program=copyProgram=w=h=observedWidth=observedHeight=observedDepth=0;
  }
  static void capture(int src,int width,int height,Matrix4f proj,org.joml.Quaternionf view,Vec3 eye){
   if(!available()||!FrameCaptureManager.isInitialized()||!FrameGeneration.isFrameGenerationEnabled()||
@@ -200,32 +232,32 @@ public final class NativeInputs {
   sampled=true;lastSample=id;needsColour=true;
   boolean ngx="wisteria:ngx".equals(FrameGeneration.activeId());
   long now=System.nanoTime();
-  int choice=ngx?budget.sample(id,now,MinecraftUtils.getFramerateLimit()):RealFramePolicy.PRESENT;
+  int choice=ngx?budget.sample(id,now,MinecraftUtils.getFramerateLimit(),GenerationGuard.NGX.blocked(now)):RealFramePolicy.PRESENT;
   if(ngx)FramePulse.render(now,budget.state(),choice);
   else FramePulse.reset();
   if(choice==RealFramePolicy.REAL){needsColour=false;stopCapture();return;}
   // Depth is copied at source resolution, motion at SR render resolution.
   // Reject the pair before signalling either semaphore during window changes.
   long gl=org.lwjgl.glfw.GLFW.glfwGetCurrentContext();
-  if(gl==0 || gl!=io.homo.superresolution.common.presentation.window.PresentationWindowState.renderHandle()
+  if(!direct || B3DVulkanBridge.isB3DVulkanBackend() || !PresentationWindowState.isRender(gl)
     || width!=io.homo.superresolution.common.minecraft.handler.RenderHandlerManager.getRenderWidth()
     || height!=io.homo.superresolution.common.minecraft.handler.RenderHandlerManager.getRenderHeight()
     || !glIsTexture(src)){
    stopCapture();budget.clear();needsColour=false;FramePulse.mismatch();return;
   }
+  if(programContext!=gl){
+   resetHistory();
+   warmup();
+   return;
+  }
   if(!producing){
    LOG.log(System.Logger.Level.INFO,"Starting native history at frame "+id);
    producing=true;
   }
-  if(program==0){
-   program=compile(SOURCE);
-   copyProgram=compile(SOURCE.replace("#version 430","#version 430\n#define COPY_Z"));
-  }
   if(width!=w||height!=h||depth==null||motion==null){
-   if(depth!=null){depth.destroy();depth=null;}
-   if(motion!=null){motion.destroy();motion=null;}
    w=width;h=height;last=null;
-   depth=allocate("HaihouDepth",TextureFormat.R32F);motion=allocate("HaihouMotion",TextureFormat.RG16F);
+   depth=CaptureInput.of("HaihouDepth",TextureFormat.R32F,w,h);
+   motion=CaptureInput.of("HaihouMotion",TextureFormat.RG16F,w,h);
   }
   // A discontinuity must not reproject across a level change or a camera cut.
   if(camera==null || camera.frameIndex()+1!=id)last=null;

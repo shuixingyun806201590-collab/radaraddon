@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.debug;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.testflight.craft.FlightLuaTask;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadInfo;
 import java.lang.management.ThreadMXBean;
@@ -61,7 +62,13 @@ public final class ServerTickStallProbe {
                 ThreadInfo server = bean.getThreadInfo(serverId, 36);
                 if (server == null || started != tick || worker != Thread.currentThread()) continue;
                 StringBuilder report = new StringBuilder(2048);
+                report.append(FlightLuaTask.status());
                 append(report, server);
+                long lua = FlightLuaTask.activeWorker();
+                if (lua > 0) {
+                    ThreadInfo script = bean.getThreadInfo(lua, 20);
+                    if (script != null && lua == FlightLuaTask.activeWorker()) append(report, script);
+                }
                 for (ThreadInfo t : bean.getThreadInfo(bean.getAllThreadIds(), 0)) {
                     if (t == null || !t.getThreadName().startsWith("Physics thread")) continue;
                     ThreadInfo physics = bean.getThreadInfo(t.getThreadId(), 16);

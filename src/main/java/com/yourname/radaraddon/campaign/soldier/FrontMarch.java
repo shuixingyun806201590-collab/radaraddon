@@ -3,9 +3,11 @@ package com.yourname.radaraddon.campaign.soldier;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Temporary movement only. Yield to the normal soldier brain on arrival or obstruction. */
 final class FrontMarch {
+    private static final int LEG_RANGE=16;
     private final List<BlockPos> route;
     private final long until,depart;
     final boolean assault;
@@ -18,33 +20,59 @@ final class FrontMarch {
         // time to resolve under shared path budgets, retaining the stall cutoff.
         until=now+(assault?Math.max(380,Math.min(1800,route.size()*55)):Math.max(1200,Math.min(2400,route.size()*75)));
     }
+    // Vanilla path construction looks up every chunk in a square with
+    // radius FOLLOW_RANGE+8. A soldier's normal range is 64. These 8 m legs
+    // need only a 16+8 window; prove it exists before entering vanilla.
+    private static boolean ready(ServerLevel l,int x,int z){
+        int r=LEG_RANGE+8;
+        var chunks=l.getChunkSource();
+        for(int u=(x-r)>>4;u<=(x+r)>>4;u++)
+            for(int v=(z-r)>>4;v<=(z+r)>>4;v++)if(chunks.getChunkNow(u,v)==null)return false;
+        return true;
+    }
     boolean step(ServerLevel l,SoldierMob s,long now){
-        if(now>=until || now-progress>140 || s.isPassenger())return false;
+        if(now>=until || s.isPassenger() || assault && now-progress>140)return false;
         if(now<depart){s.getNavigation().stop();return true;}
         while(cursor<route.size()){
             BlockPos pos=route.get(cursor);
+            var chunk=l.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
+            if(chunk==null || !l.isPositionEntityTicking(pos)){
+                if(assault)return false;
+                s.getNavigation().stop();
+                progress=now;
+                return true;
+            }
+            int y=!assault && cursor+1<route.size()
+                    ?chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,pos.getX()&15,pos.getZ()&15)+1
+                    :pos.getY();
             double x=pos.getX()+.5,z=pos.getZ()+.5;
-            double dx=x-s.getX(),dz=z-s.getZ(),dy=pos.getY()-s.getY();
+            double dx=x-s.getX(),dz=z-s.getZ(),dy=y-s.getY();
             double dist=dx*dx+dz*dz;
             if(dist<1.8 && Math.abs(dy)<(assault?.7:1.15)){cursor++;nextPath=0;progress=now;continue;}
-            if(l.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)==null)return false;
+            if(!assault && now-progress>140)return false;
             // A crater, fence or another soldier can make one exact sample
             // unreachable. Let normal navigation attempt the following sample,
             // but never skip the final destination or snap across a collision.
-            if(assault && now-progress>60 && cursor+1<route.size()
-                    && route.get(cursor+1).distSqr(s.blockPosition())<=16*16){
+            if(now-progress>60 && cursor+1<route.size()
+                    && (assault?route.get(cursor+1).distSqr(s.blockPosition())<=16*16:dist<9*9)){
                 cursor++;nextPath=0;progress=now;continue;
             }
             // The forward parapet has a raised step. Hop from it over the last slab,
             // respecting collision and gravity. No block edits or position snaps.
-            if(assault && dist<3.3 && dy>1 && dy<=2.1 && s.onGround()){
+            if(dist<3.3 && dy>1 && dy<=2.1 && s.onGround()){
                 s.getNavigation().stop();
                 double scale=.17/Math.max(.25,Math.sqrt(dist));
                 s.setDeltaMovement(dx*scale,.64,dz*scale);
                 nextPath=now+9;
             }else if(now>=nextPath && SoldierPathBudget.request(now,s.squad(),s.getId(),false)){
                 nextPath=now+16;
-                s.getNavigation().moveTo(x,pos.getY(),z,assault?1.24:1.05);
+                if(!ready(l,s.getBlockX(),s.getBlockZ())){
+                    progress=now;
+                    return true;
+                }
+                var nav=s.getNavigation();
+                var path=nav.createPath(new BlockPos(pos.getX(),y,pos.getZ()),0,LEG_RANGE);
+                if(path!=null)nav.moveTo(path,assault?1.24:1.05);
             }
             return true;
         }

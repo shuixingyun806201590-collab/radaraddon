@@ -383,7 +383,14 @@ public final class CampaignBodies {
             // Spawned (live, or awaiting its ack) uses the slot.
             // A stronghold formation comes in together: the rest of it may spawn this same tick (it used to be one hull per spawn_gap, the lead
             // real and its wingmen still virtual when it reached the site; 10-24 "one plane in the sky").
-            spawnNs=0;boolean made=materialize(l,d,u);
+            spawnNs=0;boolean made=materialize(l,d,u,formation!=0);
+            if(!made && CampaignAssembly.WAIT.equals(u.diagnostic)){
+                // Keep the existing slot through a brief shipyard warmup.
+                // No failure/backoff, no second hull or reservation.
+                u.spawnHoldUntil=u.assemblyUntil;
+                u.spawnRetryAt=d.clock+1;
+                return;
+            }
             if(u.air!=null&&spawnNs>0)u.air.spawnMs=spawnNs/1e6;
             if(spawnNs>0){int hold=PACE.spawned(d.clock,u.blueprint,spawnNs);if(hold>0){CampaignBudget.spike(hold);
                 com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign spawn of {} {} took {} ms in TAOV: other heavy campaign work waits {} ticks, the next spawn {} ticks",u.contact,u.blueprint,spawnNs/1_000_000L,hold,PACE.coolUntil()-d.clock);}}
@@ -587,7 +594,7 @@ public final class CampaignBodies {
         info.team="campaign_"+u.faction+"_"+u.id;info.dropLoots=false;info.maxTime=-1;info.isInBattle=true;info.isFriendly=false;info.targetingType=AITargetingTypes.NORMAL;return info;
     }
     /** Spawning always goes through TAOV's own API (same path as /cai spawn); strategic damage stays on the unit. */
-    private static boolean materialize(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+    private static boolean materialize(ServerLevel l,CampaignSavedData d,CampaignUnit u,boolean mate){
         CampaignCitySiege.beforeSpawn(l,u); // a town's siege jet/bomber: out of town and at cruise height first, and its spawn point logged (user 11-06)
         lease(l,u);
         // Missing chunks queue; a lease never grants invulnerability.
@@ -611,7 +618,7 @@ public final class CampaignBodies {
         if(template==null&&u.kind==CampaignKind.HELI){template=spawnable(CampaignRuntime.HELI_FALLBACK);if(template!=null)u.blueprint=CampaignRuntime.HELI_FALLBACK;}
         if(template==null){u.diagnostic="missing_blueprint:"+u.blueprint;if(u.spawnFails==0)com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign unit {}: TAOV blueprint {} not found",u.id,u.blueprint);return false;}
         // TAOV spawns from its AI pool; an empty pool made spawns fail silently. Take a slot first (= /cai join taov blank, only when none is free).
-        if(!com.yourname.radaraddon.arena.TaovAiBridge.ensurePoolSlot(l)){u.diagnostic="taov_pool_empty";return false;}
+        if(!CampaignAssembly.ready(l,u,d.clock,mate))return false;
         u.representation="MATERIALIZING";u.missingSince=-1;d.setDirty();
         try{
             AIVehicleBlackboard bb=info(u);bb.generateDistance=4000;

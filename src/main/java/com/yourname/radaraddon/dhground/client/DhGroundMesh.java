@@ -1133,7 +1133,7 @@ public final class DhGroundMesh {
 		// the game's cache, including the legacy path which has no outer DhGroundGlState transaction.
 		DhGroundDhCoverageTexture.saveBinding(TIER_OWNERSHIP_BINDING);
 		try {
-			if (!DhGroundDhCoverageTexture.bind(shader, cam)) return 0;
+			if (!DhGroundDhCoverageTexture.bindPass(shader, cam, frames, compositePass && !afterPack, waterPass)) return 0;
 			org.lwjgl.opengl.GL13.glActiveTexture(TIER_OWNERSHIP_BINDING[0]);
 			com.mojang.blaze3d.platform.GlStateManager._activeTexture(TIER_OWNERSHIP_BINDING[0]);
 			return drawOwnedTiers(shader, camView, proj, cam, afterPack, waterPass, compositePass);
