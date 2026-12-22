@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [战壕后方出车、索敌与备用车体卡刻](lessons/2026-12-23-combat83.md)
 - [高速取块等待、地形修复和空战帧率口径](lessons/2026-12-23-combat82.md)
 - [战机卡山、车队停滞、坦克切换与后程慢帧](lessons/2026-12-22-combat81.md)
 - [交战尖峰、战壕演练与虚拟驻军交接](lessons/2026-12-22-combat80.md)
