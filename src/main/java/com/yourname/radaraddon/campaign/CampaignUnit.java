@@ -11,6 +11,7 @@ public final class CampaignUnit {
     transient Vec3 regionGoal;
     transient com.yourname.radaraddon.ai.tac.HeliRoute airRoute;
     transient Vec3 airLeg;
+    transient CampaignFlightClearance flightClearance;
     transient long airRefresh;
     transient long pilotReturnFirst=-1, pilotReturnLast=-1;
     public final long contact;

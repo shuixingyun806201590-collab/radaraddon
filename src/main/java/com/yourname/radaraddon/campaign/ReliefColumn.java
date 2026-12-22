@@ -4,20 +4,38 @@ import com.yourname.radaraddon.campaign.road.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.core.BlockPos;
 
 /** Road deliveries share the convoy lifecycle, including its ownership and hull checks. */
 final class ReliefColumn {
-    static boolean clear(ServerLevel l,Vec3 p){
-        var box=new net.minecraft.world.phys.AABB(p.x-5,p.y+.1,p.z-5,p.x+5,p.y+7,p.z+5);
-        if(!l.getWorldBorder().isWithinBounds(box))return false;
-        for(int dx=-5;dx<=5;dx++)for(int dz=-5;dz<=5;dz++){
-            var q=net.minecraft.core.BlockPos.containing(p.x+dx,p.y,p.z+dz);
-            var chunk=l.getChunkSource().getChunkNow(q.getX()>>4,q.getZ()>>4);
-            if(chunk==null || !l.isPositionEntityTicking(q))return false;
-            int floor=chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,q.getX()&15,q.getZ()&15);
-            if(floor<q.getY()-1 || floor>q.getY() || !chunk.getBlockState(q.atY(floor)).getFluidState().isEmpty())return false;
+    /** RoadLine.y is the first free block. Only use loaded, fully supported, unoccupied pavement. */
+    static Vec3 safePose(ServerLevel l,Vec3 road,AABB hull,Vec3 center,long id){
+        Vec3 dest=ConvoyProgress.pose(road,hull,center);
+        if(dest==null)return null;
+        AABB box=hull.move(dest.subtract(center)).inflate(.1,0,.1);
+        if(!l.getWorldBorder().isWithinBounds(box) || box.maxY>=l.getMaxBuildHeight())return null;
+        // Include a collision-query margin before touching the level. Never load terrain for recovery.
+        int x0=(int)Math.floor(box.minX),x1=(int)Math.floor(box.maxX);
+        int z0=(int)Math.floor(box.minZ),z1=(int)Math.floor(box.maxZ);
+        for(int x=x0-2;x<=x1+2;x++)for(int z=z0-2;z<=z1+2;z++){
+            BlockPos below=new BlockPos(x,(int)road.y-1,z);
+            var chunk=l.getChunkSource().getChunkNow(x>>4,z>>4);
+            if(chunk==null || !l.isPositionEntityTicking(below))return null;
+            if(x<x0 || x>x1 || z<z0 || z>z1)continue;
+            var floor=chunk.getBlockState(below);
+            if(!floor.getFluidState().isEmpty() || !floor.isFaceSturdy(l,below,net.minecraft.core.Direction.UP)
+                    || !chunk.getBlockState(below.above()).getFluidState().isEmpty())return null;
         }
-        return l.noCollision(box) && l.getEntities(null,box).isEmpty();
+        var clearance=box.inflate(1);
+        if(!l.noCollision(box) || !l.getEntities(null,clearance).isEmpty())return null;
+        for(Object other:VsPhysics.allShips(l)){
+            if(VsPhysics.shipId(other)==id)continue;
+            var occupied=VsPhysics.worldBounds(other);
+            if(occupied!=null && occupied.intersects(clearance))return null;
+        }
+        return dest;
     }
     static void request(ServerLevel l,CampaignSavedData d,CampaignNode n){
         boolean damaged=n.disabled || n.pacRepairAt>=0 || n.pacEmptyAt>=0;

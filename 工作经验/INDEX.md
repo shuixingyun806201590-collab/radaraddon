@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [战机卡山、车队停滞、坦克切换与后程慢帧](lessons/2026-12-22-combat81.md)
 - [交战尖峰、战壕演练与虚拟驻军交接](lessons/2026-12-22-combat80.md)
 - [AI 补帧空白、共享纹理接回与退出诊断](lessons/2026-12-22-frame79.md)
 - [原生插帧倍率、历史重置和卡顿判读](lessons/2026-12-21-frame78.md)

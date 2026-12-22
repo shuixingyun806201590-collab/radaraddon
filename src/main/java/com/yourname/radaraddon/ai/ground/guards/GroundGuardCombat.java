@@ -95,6 +95,8 @@ public final class GroundGuardCombat {
         }
         if (state.target == null && now >= state.nextScan) {
             acquire(state, origin, now);
+        } else if (state.target != null && now >= state.nextReview && GroundGuardRules.cannon(state.model)) {
+            acquire(state, origin, now);
         }
         GroundIfvTarget target = state.target;
         boolean acquired = target != null && state.gate.observe(now, target.key(), true, true);
@@ -106,17 +108,15 @@ public final class GroundGuardCombat {
             return;
         }
         if (state.gun != null && !state.gun.hasSolution()) {
-            if (state.unsolvedSince == Long.MIN_VALUE) state.unsolvedSince = now;
-            state.status = "主武器当前目标无可用射击解";
-            if (now - state.unsolvedSince >= 20) {
-                state.rejectedKey = target.key(); state.rejectUntil = now + 40;
-                state.searchNow(now, "短暂跳过无法命中的目标");
-            }
+            failed(state, target, now, true, "主武器当前目标无可用射击解");
             return;
         }
-        state.unsolvedSince = Long.MIN_VALUE;
         state.status = !acquired ? "确认并瞄准目标" : state.gun == null ? "主炮不可用，副武器交战" : state.gun.status();
-        if (!acquired || state.gun == null || !state.gun.ready()) return;
+        if (!acquired || state.gun == null) return;
+        if (!state.gun.ready()) {
+            failed(state, target, now, false, state.status);
+            return;
+        }
         // Revalidate the ownership feed immediately before the actual shot, then its curved native trajectory.
         GroundIfvTarget current = GroundIfvTargets.refresh(level, id, state.center, GroundGuardRules.RANGE, target);
         Vec3 muzzle = state.gun.muzzle();
@@ -124,13 +124,25 @@ public final class GroundGuardCombat {
         boolean sight = current != null && visible(state, muzzle, current.position());
         boolean lane = sight && pathClear(state, path) && !GroundIfvTargets.friendlyInPath(level, id, path, current);
         if (!state.gate.mayFire(now, target.key(), current != null, sight, lane, state.gun.ready())) {
-            state.status = "弹道受阻或存在友军，等待"; return;
+            failed(state, target, now, true, "弹道受阻或存在友军，等待"); return;
         }
-        if (state.gun.fire()) { state.gate.fired(now); state.shots++; state.status = "主武器开火"; }
+        if (state.gun.fire()) {
+            state.review.resetAim(); state.gate.fired(now); state.shots++; state.status = "主武器开火";
+        } else failed(state, target, now, true, "主武器未能开火");
+    }
+
+    private static void failed(GroundGuardState state, GroundIfvTarget target, long now, boolean obstructed, String why) {
+        state.status = why;
+        int reload = GroundGuardRules.cannon(state.model) ? GroundGuardRules.CANNON_RELOAD : GroundGuardRules.MACHINE_GUN_RELOAD;
+        if (state.review.failed(target.key(), now, obstructed, reload))
+            state.searchNow(now, "短暂跳过无法命中的目标");
     }
 
     private static void acquire(GroundGuardState state, Vec3 origin, long now) {
-        int count = GroundIfvTargets.gatherNearest(state.level, state.shipId, state.center,
+        GroundIfvTarget current = state.target;
+        int count = GroundGuardRules.cannon(state.model)
+                ? GroundIfvTargets.gatherArmorFirst(state.level, state.shipId, state.center, GroundGuardRules.RANGE, state.candidates)
+                : GroundIfvTargets.gatherNearest(state.level, state.shipId, state.center,
                 GroundGuardRules.RANGE, state.candidates);
         GroundIfvTarget best = null;
         int checked = 0;
@@ -139,20 +151,25 @@ public final class GroundGuardCombat {
         // list indices: a dead contact can compact the next list and hide its nearest successor.
         for (int i = 0; i < count; i++) {
             GroundIfvTarget candidate = state.candidates[i];
-            if (state.scanChecked.contains(candidate.key())) continue;
+            if (state.review.skip(candidate.key(), now) || state.scanChecked.contains(candidate.key())) continue;
+            if (current != null && (checked >= 3 || !GroundGuardReview.upgrade(
+                    GroundIfvTargets.armorPriority(candidate), GroundIfvTargets.armorPriority(current),
+                    candidate.position().distanceToSqr(state.center), current.position().distanceToSqr(state.center)))) break;
             if (checked >= SIGHT_CHECKS_PER_TICK || state.scanChecked.size() >= GroundIfvTargets.MAX_CANDIDATES) {
                 more = true; break;
             }
             state.scanChecked.add(candidate.key());
             checked++;
-            if (candidate.key().equals(state.rejectedKey) && now < state.rejectUntil) continue;
             if (visible(state, origin, candidate.position())) { best = candidate; break; }
         }
         // A changing crowd must not grow the retained identities or the failed-pass budget.
         more = best == null && more && state.scanChecked.size() < GroundIfvTargets.MAX_CANDIDATES;
         if (!more) state.scanChecked.clear();
         state.nextScan = now + (more ? 1 : GroundGuardRules.SCAN_INTERVAL);
-        state.target = best; state.gate.clear(); Arrays.fill(state.candidates, null);
+        Arrays.fill(state.candidates, null);
+        state.nextReview = now + 20;
+        if (best == null && current != null) return; // Keep uninterrupted aim and reload on routine review.
+        state.target = best; state.gate.clear(); state.review.resetAim();
     }
 
     private static void updateDevices(GroundGuardState state, long now, boolean support, boolean acquired) {

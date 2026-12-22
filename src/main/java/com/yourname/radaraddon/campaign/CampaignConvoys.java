@@ -109,7 +109,7 @@ public final class CampaignConvoys {
     static boolean owned(Object ship,CampaignConvoyVehicle v){return ship instanceof org.valkyrienskies.core.api.ships.ServerShip s&&("ai_convoy_"+v.unit.id).equals(s.getSlug());}
     public static boolean owns(CampaignUnit u){return u!=null&&u.kind==CampaignKind.TRUCK;}
     static double distance(ServerLevel l,Vec3 pos){double best=Double.POSITIVE_INFINITY;for(ServerPlayer p:l.players())if(!p.isSpectator())best=Math.min(best,CampaignIntel.playerPos(p).distanceTo(pos));return best;}
-    static void stop(ServerLevel l,CampaignConvoyVehicle v){GroundNavGoto.stop(v.unit.shipId);GroundPilots.post(v.unit.shipId,GroundDriveIntent.STOP,l.getGameTime());v.goal=-1;}
+    static void stop(ServerLevel l,CampaignConvoyVehicle v){GroundNavGoto.stop(v.unit.shipId);GroundPilots.post(v.unit.shipId,GroundDriveIntent.STOP,l.getGameTime());v.goal=-1;v.progress.reset();}
     static int priorityEdge(ServerLevel l,int zone){
         for(var c:CampaignConvoyData.get(l).convoys)if(c.zone==zone&&c.alive()>0)return c.edge;
         return -1;
@@ -141,6 +141,27 @@ public final class CampaignConvoys {
             if(!CampaignConvoyRules.separated(at,occupied))return false;
         }
         return true;
+    }
+
+    /** After the existing 30s timeout, find the nearest safe pad on this built road only. */
+    private static boolean recoverOnRoad(ServerLevel l,CampaignConvoy c,CampaignConvoyVehicle v,Object ship){
+        var u=v.unit;
+        if(!owned(ship,v) || GroundNavLink.driverBusy(u.shipId) || !roadReady(l,c,v.sample,v.sample+48))return false;
+        var hull=VsPhysics.worldBounds(ship);
+        if(hull==null || u.rotation==null || !hull.contains(u.pos))return false;
+        for(int i=v.sample+1;i<=v.sample+40;i++){
+            if(l.getChunkSource().getChunkNow(c.x[i]>>4,c.z[i]>>4)==null)return false;
+            if(i-v.sample<16 || (i-v.sample)%8!=0)continue;
+            Vec3 road=c.point(i);
+            if(road.distanceToSqr(u.pos)>48*48 || !freeSpawn(l,v,road))continue;
+            Vec3 dest=ReliefColumn.safePose(l,road,hull,u.pos,u.shipId);
+            if(dest==null)continue;
+            if(!VsPhysics.teleportPose(l,ship,dest,u.rotation))return false;
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Convoy {} recovered on road {} sample {} -> {}",u.shipId,c.edge,v.sample,i);
+            stop(l,v);v.sample=i;u.pos=dest;u.vel=Vec3.ZERO;u.diagnostic="已在原公路恢复行驶";
+            return true;
+        }
+        return false;
     }
 
     /** Called from the campaign clock. Lifecycle is checked every second. */
@@ -185,7 +206,7 @@ public final class CampaignConvoys {
                     if((ship==null||TaovAiBridge.pooled(u.shipId))&&v.phase.equals("SLEEPING")&&!v.hull.isEmpty()){u.shipId=0;v.phase="VIRTUAL";u.representation="VIRTUAL";continue;}
                     if(ship==null||TaovAiBridge.pooled(u.shipId)||!owned(ship,v)){
                         // Never turn an unknown missing hull into a repaired template. May simply be waiting for VS after load.
-                        u.diagnostic="等待原车体恢复；不会生成替身";c.status=u.diagnostic;continue;
+                        v.progress.reset();u.diagnostic="等待原车体恢复；不会生成替身";c.status=u.diagnostic;continue;
                     }
                     if(!v.phase.equals("LIVE")){v.phase="LIVE";u.representation="LIVE";}
                     AiFarKeep.keepCampaign(l,ship,u.shipId);Vec3 p=VsPhysics.worldPos(ship);if(p!=null&&CampaignIntel.inWorld(p))u.pos=p;
@@ -193,18 +214,6 @@ public final class CampaignConvoys {
                     int best=v.sample;double dist=Double.POSITIVE_INFINITY;
                     for(int i=Math.max(0,v.sample-32);i<Math.min(c.x.length,v.sample+65);i++){double ds=c.point(i).distanceToSqr(u.pos);if(ds<dist){dist=ds;best=i;}}
                     v.sample=best;focus(l,c,v);
-                    if(c.mission!=-1 && v.sample+64<c.x.length && (leader==null || leader.sample>v.sample+100)
-                            && v.goal>=0 && d.clock-u.lastHit>600 && roadReady(l,c,v.sample,v.sample+48)){
-                        if(v.progress<0 || Math.abs(v.sample-v.progress)>4){v.progress=v.sample;v.progressAt=d.clock;}
-                        else if(d.clock-v.progressAt>=600){
-                            v.progressAt=d.clock;
-                            Vec3 dest=c.point(v.sample+40);
-                            if(owned(ship,v) && freeSpawn(l,v,dest) && ReliefColumn.clear(l,dest)
-                                    && VsPhysics.teleportPose(l,ship,dest,u.rotation)){
-                                stop(l,v);v.sample+=40;u.pos=dest;continue;
-                            }
-                        }
-                    }else v.progress=-1;
                     v.quietSince=CampaignConvoyRules.quietSince(d.clock,v.quietSince,distance(l,u.pos),CampaignCombat.engagedNear(l,u.pos,1500));
                     if(CampaignConvoyRules.maySleep(d.clock,v.quietSince,u.lastHit)&&!nativeRounds(l,u.pos)){
                         stop(l,v);CompoundTag snapshot=CampaignConvoyHull.capture(l,ship,BlockPos.of(v.anchor));
@@ -216,8 +225,27 @@ public final class CampaignConvoys {
                     if(!roadReady(l,c,v.sample-8,goal+12))goal=Math.min(c.x.length-1,v.sample+24);
                     boolean close=leader!=null&&leader.unit.pos.distanceToSqr(u.pos)<44*44;
                     if(!CampaignConvoyHull.movable(v.hull)||close||!roadReady(l,c,v.sample-8,goal+12)||v.sample>=c.x.length-8){stop(l,v);u.diagnostic=close?"保持车距":"等待路面或已到达终点";}
-                    else if(v.goal<0||Math.abs(goal-v.goal)>=16||!GroundNavGoto.active(u.shipId)){
-                        Vec3 q=c.point(goal);String fail=GroundNavGoto.travel(l,u.shipId,q.x,q.z,4);v.goal=fail==null?goal:-1;u.diagnostic=fail==null?"沿公路机动":fail;
+                    else {
+                        boolean active=v.goal>=0 && GroundNavGoto.active(u.shipId);
+                        if(!active || GroundNavGoto.convoyYielding(u.shipId))v.progress.reset();
+                        boolean canRecover=ConvoyProgress.eligible(c.mission,v.sample,c.x.length,
+                                leader==null?-1:leader.sample,d.clock,u.lastHit);
+                        var action=v.progress.update(d.clock,v.sample,u.vel.length(),canRecover);
+                        if(action==ConvoyProgress.Action.CHECK_ROAD && recoverOnRoad(l,c,v,ship)){
+                            leader=v;continue;
+                        }
+                        if(action!=ConvoyProgress.Action.DRIVE){
+                            // Keep the new leg beyond heavy-car final approach. Reacquire the same road.
+                            int leg=Math.min(goal,v.sample+44);
+                            Vec3 q=c.point(leg);
+                            if(GroundNavGoto.recoverConvoy(u.shipId,q.x,q.z)){
+                                v.goal=leg;u.diagnostic="倒车脱困，重新驶入公路";
+                                leader=v;continue;
+                            }
+                        }
+                        if(!active || Math.abs(goal-v.goal)>=16){
+                            Vec3 q=c.point(goal);String fail=GroundNavGoto.travel(l,u.shipId,q.x,q.z,4);v.goal=fail==null?goal:-1;u.diagnostic=fail==null?"沿公路机动":fail;
+                        }
                     }
                     leader=v;continue;
                 }

@@ -590,6 +590,7 @@ public final class CampaignRuntime {
         // and bombed unseen (10-24: "one plane in the sky, three bomb trails").
         Vec3[] fs=holding?null:CampaignSteer.slot(d,u);
         if(fs!=null){Vec3 to=fs[0].subtract(u.pos);double ahead=to.x*fs[1].x+to.z*fs[1].z;target=fs[0].add(fs[1].scale(250));pace=1+Math.max(-.35,Math.min(.35,ahead/250));}
+        target=CampaignFlightClearance.route(l,d,u,target);
         Vec3 desired=target.subtract(u.pos).normalize().scale(AirRoute.speed(u,pace)),change=desired.subtract(u.vel);double limit=(u.kind==CampaignKind.SHIP?2:8+u.skill*10)/20;
         if(u.lastThreat+80>d.clock&&PlayerAirFeel.aircraft(u.kind))limit*=d.config.playerAirFeel().evadeScale(); // BAL1: lastThreat is only set by player rounds (CampaignCombat)
         if(change.length()>limit)change=change.normalize().scale(limit);Vec3 velocity=u.vel.add(change),next=u.pos.add(velocity.scale(.05));

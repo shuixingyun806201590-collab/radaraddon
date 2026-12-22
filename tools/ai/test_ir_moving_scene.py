@@ -52,7 +52,9 @@ stub(SERVER+"ServerLevel", """class $ extends Level { public long tick; public l
         com.yourname.radaraddon.vs2.VsPhysics.loadedReads++;
         return com.yourname.radaraddon.vs2.VsPhysics.members.stream().filter(h -> h.loaded).map(h -> (Object)h).toList();
     }
-    public int getHeight(Object type,int x,int z){return 63;} public boolean hasChunkAt(BlockPos p){return true;}
+    public ServerLevel getChunkSource(){return this;}
+    public ServerLevel getChunkNow(int x,int z){return this;}
+    public int getHeight(Object type,int x,int z){if((x|z)>>>4!=0)throw new AssertionError();return 62;}
     public <T> List<T> getEntitiesOfClass(Class<T> c,AABB box,java.util.function.Predicate<T> predicate){return List.of();}
 }""")
 stub(ENT+"Entity", "class $ { public int tickCount; }")

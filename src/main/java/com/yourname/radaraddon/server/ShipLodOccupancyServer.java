@@ -10,6 +10,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
@@ -67,6 +68,11 @@ public final class ShipLodOccupancyServer {
         MinecraftServer server = event.getServer();
         if (server == null) return;
         try {
+            long now = System.currentTimeMillis();
+            CACHE.values().removeIf(snap -> {
+                long age = now - snap.builtAtMs;
+                return age < 0 || age >= (snap.packet == null ? skipTtlMs(snap) : 8_000L);
+            });
             capturesThisPulse = 0;
             for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
                 syncToPlayer(sp, false);
@@ -74,6 +80,13 @@ public final class ShipLodOccupancyServer {
         } catch (Throwable t) {
             disable("server tick", t);
         }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(net.minecraftforge.event.server.ServerStoppedEvent event) {
+        CACHE.clear();
+        capturesThisPulse = tick = 0;
+        disabled = false;
     }
 
     private static void disable(String where, Throwable t) {
@@ -220,15 +233,29 @@ public final class ShipLodOccupancyServer {
         int detailCount = 0;
         double ySpan = Math.max(1.0, yard.maxY - yard.minY);
 
+        // A Level read can still synchronously request FULL after isLoaded. Snapshot
+        // each shipyard chunk (including missing ones) only once for this capture.
+        int x0 = minX >> 4, z0 = minZ >> 4;
+        int width = ((minX + (nx - 1) * step) >> 4) - x0 + 1;
+        int depth = ((minZ + (nz - 1) * step) >> 4) - z0 + 1;
+        LevelChunk[] ready = new LevelChunk[width * depth];
+        for (int cx = 0; cx < width; cx++) {
+            for (int cz = 0; cz < depth; cz++) {
+                ready[cx * depth + cz] = level.getChunkSource().getChunkNow(cx + x0, cz + z0);
+            }
+        }
         for (int ix = 0; ix < nx; ix++) {
-            for (int iy = 0; iy < ny; iy++) {
-                for (int iz = 0; iz < nz; iz++) {
-                    int x = minX + ix * step;
+            int x = minX + ix * step;
+            int row = ((x >> 4) - x0) * depth;
+            for (int iz = 0; iz < nz; iz++) {
+                int z = minZ + iz * step;
+                LevelChunk chunk = ready[row + ((z >> 4) - z0)];
+                if (chunk == null) continue;
+                for (int iy = 0; iy < ny; iy++) {
                     int y = minY + iy * step;
-                    int z = minZ + iz * step;
+                    if (level.isOutsideBuildHeight(y)) continue;
                     cursor.set(x, y, z);
-                    if (!level.isLoaded(cursor)) continue;
-                    BlockState st = level.getBlockState(cursor);
+                    BlockState st = chunk.getBlockState(cursor);
                     if (st.isAir()) continue;
                     Object owner = VS2ReflectionHelper.getShipManagingPos(level, cursor);
                     if (owner == null || VS2ReflectionHelper.getShipId(owner) != shipId) continue;

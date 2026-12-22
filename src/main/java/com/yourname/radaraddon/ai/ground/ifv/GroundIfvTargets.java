@@ -74,18 +74,24 @@ public final class GroundIfvTargets {
      * A hull occupied by several players, or also supplied by a provider, appears once. No fake-player pilots are candidates.
      */
     public static int gather(ServerLevel level, long ownShipId, Vec3 center, double reach, GroundIfvTarget[] out) {
-        return gather(level, ownShipId, center, reach, out, false);
+        return gather(level, ownShipId, center, reach, out, false, false);
     }
 
     /** Guard handoff scans all native infantry buckets within the same fixed entity budget.
      * The resulting candidates are ordered by distance from the hull; no terrain is loaded.
      */
     public static int gatherNearest(ServerLevel level, long ownShipId, Vec3 center, double reach, GroundIfvTarget[] out) {
-        return gather(level, ownShipId, center, reach, out, true);
+        return gather(level, ownShipId, center, reach, out, true, false);
+    }
+
+    /** Keep hostile armour in the finite sight queue even in a full infantry crowd. */
+    public static int gatherArmorFirst(ServerLevel level, long ownShipId, Vec3 center, double reach,
+            GroundIfvTarget[] out) {
+        return gather(level, ownShipId, center, reach, out, true, true);
     }
 
     private static int gather(ServerLevel level, long ownShipId, Vec3 center, double reach,
-            GroundIfvTarget[] out, boolean allInfantryBuckets) {
+            GroundIfvTarget[] out, boolean allInfantryBuckets, boolean armorFirst) {
         if (out == null) return 0;
         int cap = Math.min(MAX_CANDIDATES, out.length);
         Arrays.fill(out, 0, cap, null);
@@ -98,7 +104,7 @@ public final class GroundIfvTargets {
         if (support(level, ownShipId)) {
             if (!eligibleAssetOwner(level, connected(level, ownOwner))) return 0;
             for (long id : state.providers.get("radaraddon:armor_support").campaignHulls(level))
-                count = offer(out, count, cap, campaignTank(level, ownShipId, id, center, reach), center);
+                count = offer(out, count, cap, campaignTank(level, ownShipId, id, center, reach), center, armorFirst);
         }
         List<ServerPlayer> players = level.players();
         int size = players.size(), checks = Math.min(size, MAX_PLAYER_CHECKS);
@@ -106,7 +112,7 @@ public final class GroundIfvTargets {
         for (int i = 0; i < checks; i++) {
             ServerPlayer player = players.get((start + i) % size);
             GroundIfvTarget target = player(level, ownShipId, ownOwner, player, center, reach);
-            count = offer(out, count, cap, target, center);
+            count = offer(out, count, cap, target, center, armorFirst);
         }
         state.playerCursor = size == 0 ? 0 : (start + checks) % size;
         AABB infantryArea = new AABB(center.x - reach, center.y - reach, center.z - reach,
@@ -116,7 +122,7 @@ public final class GroundIfvTargets {
         int infantryChecks = 0;
         for (SoldierMob soldier : GroundIfvInfantry.nearby(level, infantryArea, infantryBucket)) {
             if (infantryChecks++ >= GroundIfvInfantry.MAX_CHECKS) break;
-            count = offer(out, count, cap, infantry(level, ownShipId, ownOwner, soldier, center, reach), center);
+            count = offer(out, count, cap, infantry(level, ownShipId, ownOwner, soldier, center, reach), center, armorFirst);
         }
         for (String id : state.order) {
             GroundIfvTargetProvider provider = state.providers.get(id);
@@ -125,7 +131,7 @@ public final class GroundIfvTargets {
             for (int i = 0; i < refs; i++) {
                 GroundIfvTargetRef ref = state.scratch[i];
                 GroundIfvTarget target = supplied(level, ownShipId, ownOwner, id, ref, center, reach);
-                count = offer(out, count, cap, target, center);
+                count = offer(out, count, cap, target, center, armorFirst);
             }
         }
         return count;
@@ -423,14 +429,25 @@ public final class GroundIfvTargets {
         return state;
     }
 
-    private static int offer(GroundIfvTarget[] out, int count, int cap, GroundIfvTarget candidate, Vec3 center) {
+    public static int armorPriority(GroundIfvTarget t) {
+        if (t.shipId() <= 0) return 0;
+        return t.key().startsWith("campaignTank:") || "radaraddon:armor_support".equals(t.providerId()) ? 2 : 1;
+    }
+
+    private static double rank(GroundIfvTarget t, Vec3 center, boolean armorFirst) {
+        double distance = t.position().distanceToSqr(center);
+        return armorFirst ? distance - armorPriority(t) * (MAX_REACH * MAX_REACH + 1) : distance;
+    }
+
+    static int offer(GroundIfvTarget[] out, int count, int cap, GroundIfvTarget candidate,
+            Vec3 center, boolean armorFirst) {
         if (candidate == null) return count;
         for (int i = 0; i < count; i++) if (out[i].key().equals(candidate.key())
                 || candidate.shipId() > 0 && candidate.shipId() == out[i].shipId()
                 || candidate.entityUuid() != null && candidate.entityUuid().equals(out[i].entityUuid())) return count;
-        double distance = candidate.position().distanceToSqr(center);
+        double distance = rank(candidate, center, armorFirst);
         int place = count;
-        while (place > 0 && out[place - 1].position().distanceToSqr(center) > distance) place--;
+        while (place > 0 && rank(out[place - 1], center, armorFirst) > distance) place--;
         if (place >= cap) return count;
         int end = Math.min(count, cap - 1);
         for (int i = end; i > place; i--) out[i] = out[i - 1];

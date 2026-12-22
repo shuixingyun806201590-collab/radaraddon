@@ -133,7 +133,10 @@ public final class IrSceneScan {
         // Low look-down targets sit against warm ground
         if(axis.y<-.03)for(IrHeatSource h:out){
             if(h.kind==IrHeatSource.FLARE)continue;BlockPos b=BlockPos.containing(h.pos);
-            double ground=l.hasChunkAt(b)?l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,b.getX(),b.getZ()):l.getSeaLevel();
+            // Match Level.getHeight (+1), without requesting a missing or unloading FULL chunk.
+            var ready=l.getChunkSource().getChunkNow(b.getX()>>4,b.getZ()>>4);
+            double ground=ready==null?l.getSeaLevel():
+                    ready.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,b.getX()&15,b.getZ()&15)+1;
             if(h.pos.y-Math.max(ground,l.getSeaLevel())<CLUTTER_ALT)h.apparent*=IrSignature.GROUND_CLUTTER;
         }
         // Terrain occlusion for the hottest few; the rest are dropped (the seeker cannot use them anyway)

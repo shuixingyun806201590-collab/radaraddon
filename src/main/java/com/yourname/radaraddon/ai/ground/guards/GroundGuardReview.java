@@ -1,0 +1,33 @@
+package com.yourname.radaraddon.ai.ground.guards;
+
+/** Per-core, bounded memory. Do not bounce back and forth between two obstructed contacts. */
+final class GroundGuardReview {
+    private final String[] rejected = new String[8];
+    private final long[] retry = new long[8];
+    private int cursor;
+    private long blocked = Long.MIN_VALUE, aim = Long.MIN_VALUE;
+
+    void resetAim() { blocked = aim = Long.MIN_VALUE; }
+
+    boolean skip(String key, long now) {
+        for (int i = 0; i < rejected.length; i++)
+            if (now < retry[i] && key.equals(rejected[i])) return true;
+        return false;
+    }
+
+    boolean failed(String key, long now, boolean obstructed, int reload) {
+        if (aim == Long.MIN_VALUE) aim = now;
+        if (!obstructed) blocked = Long.MIN_VALUE;
+        else if (blocked == Long.MIN_VALUE) blocked = now;
+        if ((blocked == Long.MIN_VALUE || now - blocked < 16) && now - aim < reload + 80) return false;
+        rejected[cursor] = key;
+        retry[cursor] = now + 80;
+        cursor = (cursor + 1) % rejected.length;
+        resetAim();
+        return true;
+    }
+
+    static boolean upgrade(int next, int current, double nextSq, double currentSq) {
+        return next > current || next == current && nextSq < currentSq * 0.49;
+    }
+}

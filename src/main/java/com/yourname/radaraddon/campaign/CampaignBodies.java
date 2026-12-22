@@ -268,6 +268,7 @@ public final class CampaignBodies {
             return true;
         }
         if(u.kind!=CampaignKind.SHIP){double[] st=CampaignSteer.steer(d,u,liveGoal(d,u)); // level orbits / bombing passes / formation slots instead of diving at a point (10-23)
+            CampaignFlightClearance.steer(l,d,u,st);
             com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,com.yourname.radaraddon.compat.taov.TaovPilotOwner.CAMPAIGN,st[0],st[1],st[2],st[3]);}
         return true;
     }
@@ -326,7 +327,7 @@ public final class CampaignBodies {
             // Fighters and bombers only become real once committed (engaging/reinforcing/raiding): a patrol passing a player stays virtual (caps, user 10-19).
             // Aircraft never pop up inside SPAWN_MIN_AIR of a player (in-face spawns); the virtual mover holds them out on the standoff ring meanwhile.
             double gap=CampaignRuntime.near(l,u.pos);
-            if((!AirRoute.taxi(u)||d.clock>=u.air.departure)&&d.clock>=u.spawnRetryAt&&gap<=CampaignShell.spawnRange(d,u.kind)&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR||AirRoute.nearRunway(d,u,gap)||repooled(d,u))&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)||u.task.equals("SUPPLY")))candidates.add(u); // the stronghold transport is not "committed" but must become real (10-23: it waited on the 0.9 km ring for good)
+            if((!AirRoute.taxi(u)||d.clock>=u.air.departure&&AirRoute.runwayFree(d,u))&&d.clock>=u.spawnRetryAt&&gap<=CampaignShell.spawnRange(d,u.kind)&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR||AirRoute.nearRunway(d,u,gap)||repooled(d,u))&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)||u.task.equals("SUPPLY")))candidates.add(u); // the stronghold transport is not "committed" but must become real (10-23: it waited on the 0.9 km ring for good)
         }
         // At most fighter_cap real fighters+helicopters / bomber_cap real bombers at once: a committed one replaces a live one that has left the fight
         // (patrol/return), else waits virtual on the standoff ring.
@@ -406,7 +407,7 @@ public final class CampaignBodies {
     }
     /** Slug keeps the blueprint name (airframe checks such as DsBomberAirframe read it). */
     static String slug(CampaignUnit u){String b=u.blueprint;int c=b.indexOf(':');return "ai_campaign_"+u.id+"_"+(c<0?b:b.substring(c+1));}
-    private static boolean matches(org.valkyrienskies.core.api.ships.ServerShip ship,CampaignUnit u){
+    static boolean matches(org.valkyrienskies.core.api.ships.ServerShip ship,CampaignUnit u){
         if(POOLED.contains(ship.getId()))return false;
         var network=ship.getAttachment(com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.class);var info=network==null?null:network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);
         if(info!=null&&("campaign_"+u.faction+"_"+u.id).equals(info.team))return true;
@@ -563,6 +564,7 @@ public final class CampaignBodies {
         if(d.clock%5==0)com.yourname.radaraddon.ai.AiFarKeep.pulse(l,u.shipId,p.x,p.y,p.z);
         CampaignRaids.overTarget(l,d,u);
         if(u.ace)CampaignAce.tick(l,d,u,ship);
+        CampaignFlightClearance.live(l,d,u,ship);
         if(u.air!=null&&u.air.fighter()&&u.vel.lengthSqr()>150*150){
             Vec3 capped=u.vel.normalize().scale(150);
             VsPhysics.applyDeltaV(ship,capped.subtract(u.vel));u.vel=capped;
@@ -592,6 +594,7 @@ public final class CampaignBodies {
         // The whole leased square, not just the centre: TAOV/VS touch the chunks around the new hull at once, and one still loading
         // was then loaded on the server thread (hitch 10-23: CampaignRuntime.tick 1111 ms waiting in beforeAwaitChunk).
         if(!spawnChunksReady(l,u.pos)){u.diagnostic="spawn_chunk_not_ready";return false;}
+        if(!CampaignFlightClearance.prepareSpawn(l,d,u))return false;
         if(!clearSpawn(l,u)){
             // An aircraft in trees/terrain climbs up to 64 blocks for a clear volume; a ship has nowhere to go.
             Vec3 at=u.pos;boolean clear=false;if(u.kind!=CampaignKind.SHIP)for(int up=16;up<=64&&!clear;up+=16){u.pos=at.add(0,up,0);clear=clearSpawn(l,u);}

@@ -7,7 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 public final class CampaignConvoyVehicle {
     public CampaignUnit unit;
     public int sample;
-    int progress=-1;long progressAt;
+    final transient ConvoyProgress progress=new ConvoyProgress();
     public long anchor;
     public CompoundTag hull = new CompoundTag();
     public String phase = "VIRTUAL";

@@ -62,13 +62,27 @@ final class AirRoute {
     static boolean nearRunway(CampaignSavedData d,CampaignUnit u,double gap){
         return taxi(u)&&d.clock>=u.air.departure&&gap>48;
     }
+    // A nominal 65-tick separation can be lost while a previous launch waits for chunks.
+    static boolean runwayFree(CampaignSavedData d,CampaignUnit u){
+        for(CampaignUnit other:d.units.values()){
+            if(other==u||other.air==null||other.air.base!=u.air.base||!other.alive())continue;
+            if(blocksStart(u,other))return false;
+        }
+        return true;
+    }
+    static boolean blocksStart(CampaignUnit u,CampaignUnit other){
+        if(other.pos.distanceToSqr(u.pos)>=48*48)return false;
+        if(other.live()||"MATERIALIZING".equals(other.representation))return true;
+        return taxi(other)&&(other.air.departure<u.air.departure
+                ||other.air.departure==u.air.departure&&other.contact<u.contact);
+    }
     static boolean departure(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         if(!taxi(u))return false;
         AirMission m=u.air;var b=d.air.bases.get(m.base);
         if(b==null||b.state>=AirRules.CLOSED||u.task.equals("RETURN")){
             retire(l,d,u);return true;
         }
-        if(d.clock<m.departure)return true;
+        if(d.clock<m.departure||!u.live()&&!runwayFree(d,u))return true;
         // Allow the normal, paced spawn queue a chance to show the start to observers.
         if(!u.live()&&d.clock-m.departure<35&&CampaignRuntime.near(l,u.pos)<1200)return true;
         if(!u.live()&&d.clock<u.spawnHoldUntil)return true;

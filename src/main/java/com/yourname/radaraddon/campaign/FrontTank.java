@@ -37,6 +37,7 @@ final class FrontTank {
     long searchAt;
     private long nextOrder;
     private boolean navigating;
+    final FrontDriveWatch watch = new FrontDriveWatch();
     private int missing, failedRoutes;
     private long bindUntil=-1;
     boolean restoring;
@@ -172,26 +173,34 @@ final class FrontTank {
             var pos=VsPhysics.worldPos(ship);
             if(!CampaignIntel.inWorld(pos))return false;
             double x=goal.getX()+.5,z=goal.getZ()+.5;
-            if(Math.hypot(pos.x-x,pos.z-z)<(crossing==null?9:4)){
+            double distance=Math.hypot(pos.x-x,pos.z-z);
+            if(distance<(crossing==null?6:4)){
                 if(navigating)GroundNavGoto.stop(id);
                 failedRoutes=0;
+                watch.reset();
                 goal=crossing;crossing=null;navigating=false;
-                if(goal!=null)crossed=true;
-            }else if(l.isPositionEntityTicking(goal) && l.isPositionEntityTicking(BlockPos.containing(pos))
-                    && (!GroundNavGoto.active(id) || navigating && GroundNavGoto.needsRetry(id))){
+                if(goal!=null){crossed=true;nextOrder=l.getGameTime();}
+                else if(crossed)searchAt=l.getGameTime()+120;
+            }else if(l.isPositionEntityTicking(goal) && l.isPositionEntityTicking(BlockPos.containing(pos))){
+                boolean active=GroundNavGoto.active(id);
+                if(active && !navigating)return false;
+                boolean stuck=watch.stalled(l.getGameTime(),distance);
+                if(active && !stuck && !GroundNavGoto.needsRetry(id))return false;
                 if(navigating){
                     GroundNavGoto.stop(id);navigating=false;
-                    if(++failedRoutes>=2){
-                        // A changed crossing or a partial path must not leave
-                        // the vehicle retrying the same closed approach forever.
-                        goal=crossing=null;crossed=false;failedRoutes=0;
-                        return false;
-                    }
+                    failedRoutes++;
+                }
+                if(stuck || failedRoutes>=2){
+                    // Preserve which side we reached. A new route should not drive us back into our own trench.
+                    goal=crossing=null;failedRoutes=0;watch.reset();
+                    searchAt=l.getGameTime()+10;
+                    if(attempt==0)attempt=1;
+                    return false;
                 }
                 var pilot=GroundPilots.pilot(id);
                 navigating=VsPhysics.wake(ship) && !VsPhysics.isStaticNow(ship)
                         && pilot!=null && pilot.lastState()!=null && GroundNavGoto.start(l,id,x,z,5)==null;
-            }
+            }else watch.reset();
         }
         return false;
     }

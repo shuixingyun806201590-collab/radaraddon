@@ -96,6 +96,22 @@ public final class GroundNavGoto {
 		return null;
 	}
 
+	/** Traffic waits never count towards the convoy's 30s terrain-stall timer. */
+	public static boolean convoyYielding(long shipId) {
+		GroundNavPilot p = PILOTS.get(shipId);
+		return p != null && p.model == GroundModel.TRUCK && p.trip != null
+				&& (p.local.blocked && !p.local.staticBlocked || "yield".equals(p.intent.why));
+	}
+
+	/** Only the convoy director may request an early, traffic-aware reverse. */
+	public static boolean recoverConvoy(long shipId, double x, double z) {
+		GroundNavPilot p = PILOTS.get(shipId);
+		if (p == null || GroundNavLink.driverBusy(shipId) || !p.recoverConvoy(x,z)) return false;
+		MODE.remove(shipId);
+		GroundNavLink.replanned(shipId);
+		return true;
+	}
+
 	/** Drops the routed drive (the caller stops the vehicle). */
 	public static void stop(long shipId) {
         com.yourname.radaraddon.campaign.CampaignConstruction.forget(shipId);

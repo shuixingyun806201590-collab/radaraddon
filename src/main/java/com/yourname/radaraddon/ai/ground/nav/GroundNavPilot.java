@@ -173,6 +173,18 @@ public final class GroundNavPilot {
 		if (haveState) startSearch(x, z);
 	}
 
+	/** A convoy truck can hit the local blocked limit before the driver's stuck
+	 * timer fires. Reuse the collision-tested reverse sampler, then re-route. */
+	public boolean recoverConvoy(double x, double z) {
+		if (model != GroundModel.TRUCK || trip == null || escapeTicks > 0
+				|| local.blocked && !local.staticBlocked) return false;
+		trip = new GroundRoadTrip(x, z);
+		goTo(x, z);
+		escapeTicks = escapeDuration;
+		replanAfterEscape = true;
+		return true;
+	}
+
 	/** Take and hold a moving station (formation follower); call every tick with the current station. */
 	public void seek(double x, double z, double heading, double speed) {
 		slotX = x;

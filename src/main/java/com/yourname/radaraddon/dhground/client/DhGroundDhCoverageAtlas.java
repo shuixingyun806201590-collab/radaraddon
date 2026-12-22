@@ -57,21 +57,21 @@ final class DhGroundDhCoverageAtlas {
         if (inputCount==count && lastDh==dhCount && lastNear==nearCount && lastFine==fineCount
                 && lastSurface==coarseSurfaceCount && lastLimit==maxTextureSize
                 && Arrays.equals(input,0,count*3,rectangles,0,count*3)) return false;
+        int oldCount = inputCount;
         inputCount=-1;
         if (pending.length < count) pending = new long[count];
-        for (int i = 0; i < count; i++) {
-            int x = rectangles[i * 3], z = rectangles[i * 3 + 1], size = rectangles[i * 3 + 2];
-            if (size < 16 || (size & (size - 1)) != 0 || Math.floorMod(x, size) != 0 || Math.floorMod(z, size) != 0
-                    || (long) x + size > Integer.MAX_VALUE || (long) z + size > Integer.MAX_VALUE)
-                throw new IllegalArgumentException("Invalid DH ownership rectangle: " + x + "," + z + "/" + size);
-            pending[i] = (((long) (x >> 4) & CELL_MASK) << 33)
-                    | (((long) (z >> 4) & CELL_MASK) << 5) | (Integer.numberOfTrailingZeros(size) - 4)
-                    | ((long) (i < dhCount ? 0 : i < dhCount + nearCount ? 1 : i < dhCount + nearCount + fineCount ? 2 : 3) << 61)
-                    | (i >= dhCount + nearCount + fineCount + coarseSurfaceCount ? Long.MIN_VALUE : 0);
-        }
-        Arrays.sort(pending, 0, count);
-        int unique = 0;
-        for (int i = 0; i < count; i++) if (unique == 0 || pending[i] != pending[unique - 1]) pending[unique++] = pending[i];
+        // Signed packed order: empty coarse (negative), DH, near, fine, solid coarse.
+        // Reuse each unchanged source independently, including when a preceding
+        // source grew or shrank. Compare all triples, never just their hashes.
+        int coarse = dhCount + nearCount + fineCount;
+        int oldCoarse = lastDh + lastNear + lastFine;
+        boolean reuse = oldCount >= 0 && previousCount >= 0;
+        int unique = append(rectangles, coarse + coarseSurfaceCount, count - coarse - coarseSurfaceCount,
+                oldCoarse + lastSurface, reuse ? oldCount - oldCoarse - lastSurface : -1, 7, 0);
+        unique = append(rectangles, 0, dhCount, 0, reuse ? lastDh : -1, 0, unique);
+        unique = append(rectangles, dhCount, nearCount, lastDh, reuse ? lastNear : -1, 1, unique);
+        unique = append(rectangles, dhCount + nearCount, fineCount, lastDh + lastNear, reuse ? lastFine : -1, 2, unique);
+        unique = append(rectangles, coarse, coarseSurfaceCount, oldCoarse, reuse ? lastSurface : -1, 3, unique);
         if (unique == previousCount && lastLimit==maxTextureSize && Arrays.equals(pending, 0, unique, previous, 0, unique)) {
             remember(rectangles,count,maxTextureSize,dhCount,nearCount,fineCount,coarseSurfaceCount);
             return false;
@@ -128,6 +128,41 @@ final class DhGroundDhCoverageAtlas {
 
     private static int x(long key) { return ((int) ((key >>> 33) & CELL_MASK) << 4) >> 4; }
     private static int z(long key) { return ((int) ((key >>> 5) & CELL_MASK) << 4) >> 4; }
+    private int boundary(long key) {
+        int lo = 0, hi = previousCount;
+        while (lo < hi) {
+            int mid = (lo + hi) >>> 1;
+            if (previous[mid] < key) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo;
+    }
+
+    private int append(int[] source, int start, int n, int oldStart, int oldLength, int owner, int base) {
+        if (n == 0) return base;
+        long prefix = (long) owner << 61;
+        if (n == oldLength && Arrays.equals(input, oldStart * 3, (oldStart + n) * 3,
+                source, start * 3, (start + n) * 3)) {
+            int from = owner == 7 ? 0 : boundary(prefix);
+            int to = owner == 3 ? previousCount : boundary(owner == 7 ? 0L : (long)(owner + 1) << 61);
+            System.arraycopy(previous, from, pending, base, to - from);
+            return base + to - from;
+        }
+        for (int i = 0, j = start * 3; i < n; i++, j += 3) {
+            int x = source[j], z = source[j + 1], size = source[j + 2];
+            if (size < 16 || (size & (size - 1)) != 0 || Math.floorMod(x, size) != 0 || Math.floorMod(z, size) != 0
+                    || (long) x + size > Integer.MAX_VALUE || (long) z + size > Integer.MAX_VALUE)
+                throw new IllegalArgumentException("Invalid DH ownership rectangle: " + x + "," + z + "/" + size);
+            pending[base + i] = prefix | (((long) (x >> 4) & CELL_MASK) << 33)
+                    | (((long) (z >> 4) & CELL_MASK) << 5) | (Integer.numberOfTrailingZeros(size) - 4);
+        }
+        Arrays.sort(pending, base, base + n);
+        int end = base;
+        for (int i = base; i < base + n; i++)
+            if (end == base || pending[i] != pending[end - 1]) pending[end++] = pending[i];
+        return end;
+    }
+
     private void remember(int[] source,int count,int limit,int dh,int near,int fine,int surface) {
         if(input.length<count*3)input=new int[count*3];
         System.arraycopy(source,0,input,0,count*3);

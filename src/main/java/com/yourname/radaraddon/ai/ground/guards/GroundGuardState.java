@@ -29,8 +29,8 @@ final class GroundGuardState {
     int infantryCursor;
     Vec3 center;
     long lastTick = Long.MIN_VALUE, nextScan, nextFind, shots;
-    long unsolvedSince = Long.MIN_VALUE, rejectUntil;
-    String rejectedKey;
+    final GroundGuardReview review = new GroundGuardReview();
+    long nextReview;
     String status = "等待车体与炮塔";
 
     GroundGuardState(ServerLevel level, long shipId, GroundCoreBlockEntity core, String model, long now) {
@@ -41,7 +41,7 @@ final class GroundGuardState {
         nextScan = now + Math.floorMod(shipId, GroundGuardRules.SCAN_INTERVAL);
     }
 
-    void clear(String why) { target = null; gate.clear(); unsolvedSince = Long.MIN_VALUE; status = why; }
+    void clear(String why) { target = null; gate.clear(); review.resetAim(); status = why; }
     void searchNow(long now, String why) { clear(why); scanChecked.clear(); nextScan = now; }
     void release(String why) {
         clear(why);

@@ -161,7 +161,7 @@ final class FrontTanks {
 
     // One candidate per construction slice, only over the already simulated terrain.
     private boolean advance(ServerLevel l,FrontSector area,FrontTank v,long time){
-        if(v==null || !v.present(l) || v.goal!=null || v.crossed || time<v.searchAt)return false;
+        if(v==null || !v.present(l) || v.goal!=null || time<v.searchAt)return false;
         var ship=VsPhysics.loadedShipById(l,v.id);
         var bp=GroundTankSpawner.blueprint(l,"n54");
         if(ship==null || bp==null)return false;
@@ -174,11 +174,23 @@ final class FrontTanks {
         int k=FrontPass.candidate(base,v.attempt++,area.from(),area.to(),half);
         v.searchAt=time+5;
         if(v.attempt>18){v.attempt=0;v.searchAt=time+120;}
-        if(k<edge.lo() || k>=edge.hi())return true;
-        int start=area.line(k,side)+side*18,end=edge.at(k);
+        // A flank can be just outside a short edge. Anchor its depth inside the actual boundary.
+        int anchor=Math.max(edge.lo(),Math.min(edge.hi()-1,k));
+        int start=area.line(anchor,side)+side*18,end=edge.at(anchor);
+        int minor=edge.minor((int)Math.floor(p.x),(int)Math.floor(p.z));
+        if(v.crossed){
+            // Probe towards the opposing lip, not back towards the rally point.
+            start=minor;
+            end=area.line(anchor,-side)+side*16;
+            if((minor-end)*side>28)end=minor-side*28;
+            if((minor-end)*side<8){
+                v.searchAt=time+120;
+                return true;
+            }
+        }
         var q=new BlockPos.MutableBlockPos();
-        if(!FrontPass.clear(k,start,end,half,(major,minor)->{
-            int x=edge.x(major,minor),z=edge.z(major,minor);
+        FrontPass.Floor surface=(major,m)->{
+            int x=edge.x(major,m),z=edge.z(major,m);
             if(!l.isPositionEntityTicking(q.set(x,0,z)) || !l.getWorldBorder().isWithinBounds(q))return FrontPass.UNKNOWN;
             var chunk=l.getChunkSource().getChunkNow(x>>4,z>>4);
             if(chunk==null)return FrontPass.UNKNOWN;
@@ -187,9 +199,22 @@ final class FrontTanks {
             var floor=chunk.getBlockState(q.set(x,y,z));
             return floor.getFluidState().isEmpty() && floor.isFaceSturdy(chunk,q,net.minecraft.core.Direction.UP)
                     ?y:FrontPass.UNKNOWN;
-        }))return true;
-        v.goal=new BlockPos(edge.x(k,start),0,edge.z(k,start));
-        v.crossing=new BlockPos(edge.x(k,end),0,edge.z(k,end));
+        };
+        if(FrontPass.clear(k,start,end,half,surface)){
+            var dest=new BlockPos(edge.x(k,end),0,edge.z(k,end));
+            v.goal=v.crossed?dest:new BlockPos(edge.x(k,start),0,edge.z(k,start));
+            v.crossing=v.crossed?null:dest;
+        }else if(v.attempt==0){
+            // No straight lane. Try a short, loaded lateral move and search again from there.
+            int sign=((time/120+v.id)&1)==0?1:-1;
+            for(int dir: new int[]{sign,-sign}){
+                int flank=base+dir*16;
+                if(Math.abs(area.clamp(flank)-flank)>half+1)continue;
+                if(!FrontPass.clear(minor,base,flank,half,(m,j)->surface.height(j,m)))continue;
+                v.goal=new BlockPos(edge.x(flank,minor),0,edge.z(flank,minor));
+                break;
+            }
+        }
         return true;
     }
     boolean work(ServerLevel l,CampaignSavedData d,CampaignCityData cd,long time){
