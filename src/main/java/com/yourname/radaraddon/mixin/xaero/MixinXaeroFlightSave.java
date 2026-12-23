@@ -1,8 +1,8 @@
 package com.yourname.radaraddon.mixin.xaero;
 
-import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.world.FlightWorkPressure;
-import com.yourname.radaraddon.world.RiderChunkGate;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import net.minecraft.server.level.ServerLevel;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -20,31 +20,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets="xaero.map.file.worldsave.WorldDataReader", remap=false)
 abstract class MixinXaeroFlightSave {
-    @Unique private static long radaraddon$lastMapReport;
-    @Unique private static int radaraddon$mapReads;
+    @Unique private static MethodHandle radaraddon$readSaved;
+    @Unique private static boolean radaraddon$mapUnavailable;
 
     @Inject(method="lambda$buildRegion$1(Lnet/minecraft/server/level/ServerLevel;)V",
             at=@At("HEAD"), cancellable=true, require=0, remap=false)
     private static void radaraddon$readLastSave(ServerLevel level, CallbackInfo ci) {
-        var server = level.getServer();
-        if (!server.isSameThread() || server.isDedicatedServer() || !server.isRunning()) return;
-        boolean flying = FlightWorkPressure.active();
-        if (!flying) {
-            for (var p : level.players()) {
-                if (p.getVehicle() != null && RiderChunkGate.tooFast(p)) {
-                    flying = true;
-                    break;
-                }
+        if (radaraddon$mapUnavailable) return;
+        try {
+            if (radaraddon$readSaved == null) {
+                Class<?> owner = Class.forName("com.yourname.radaraddon.world.FlightWorkPressure");
+                radaraddon$readSaved = MethodHandles.publicLookup().findStatic(owner, "readSavedRegion",
+                        MethodType.methodType(boolean.class, ServerLevel.class));
             }
-        }
-        if (!flying) return;
-        ci.cancel();
-        radaraddon$mapReads++;
-        long now = System.nanoTime();
-        if (radaraddon$lastMapReport == 0 || now - radaraddon$lastMapReport >= 30_000_000_000L) {
-            RadarAddonMod.LOGGER.info("[MapFlight86] extra region saves avoided={}", radaraddon$mapReads);
-            radaraddon$lastMapReport = now;
-            radaraddon$mapReads = 0;
+            if ((boolean) radaraddon$readSaved.invokeExact(level)) ci.cancel();
+        } catch (Throwable failure) {
+            if (failure instanceof VirtualMachineError fatal) throw fatal;
+            if (failure instanceof ThreadDeath death) throw death;
+            radaraddon$mapUnavailable = true;
+            System.err.println("[RadarAddon] WorldMap flight bridge unavailable, using original save: " + failure);
         }
     }
 }

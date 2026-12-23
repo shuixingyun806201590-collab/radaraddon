@@ -135,7 +135,7 @@ STUBS = {'TerrainHarness.java': 'import com.yourname.radaraddon.munition.terrain
                                                      'miss){}',
  'javax/annotation/Nullable.java': 'package javax.annotation; public @interface Nullable {}',
  'net/minecraft/server/MinecraftServer.java': 'package net.minecraft.server; public class '
-                                              'MinecraftServer {public boolean isDedicatedServer(){return false;} '
+                                              'MinecraftServer {public boolean isRunning(){return true;} public boolean isDedicatedServer(){return false;} '
                                               'public MinecraftServer getPlayerList(){return this;} '
                                               'public java.util.List<net.minecraft.server.level.ServerPlayer> getPlayers(){return java.util.List.of();} '
                                               'public boolean '
@@ -172,7 +172,7 @@ STUBS = {'TerrainHarness.java': 'import com.yourname.radaraddon.munition.terrain
                                                 'getMinBuildHeight(){touch();return 0;} public int getHeight(){touch();return 384;} public '
                                                 'ServerChunkCache getChunkSource(){touch();return source;} '
                                                 'public net.minecraft.server.MinecraftServer '
-                                                'getServer(){touch();return server;}}',
+                                                'getServer(){touch();return server;} public java.util.List<ServerPlayer> players(){return java.util.List.of();}}',
  'net/minecraft/server/level/TicketType.java': 'package net.minecraft.server.level; import '
                                                'java.util.Comparator; public class TicketType<T> '
                                                '{public static <T> TicketType<T> create(String '

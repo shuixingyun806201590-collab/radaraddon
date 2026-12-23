@@ -33,6 +33,8 @@ public final class FlightWorkPressure {
     private static final FlightLoadWindow LOAD = new FlightLoadWindow();
     private static long tickStart, report;
     private static int structures, rays, sweeps, peak;
+    private static long lastMapReport;
+    private static int mapReads;
 
     private FlightWorkPressure() {}
 
@@ -72,6 +74,32 @@ public final class FlightWorkPressure {
         report = now + 10_000_000_000L;
     }
 
+    /** Optional WorldMap bridge. Only the extra region refresh can use the last saved snapshot. */
+    public static boolean readSavedRegion(ServerLevel level) {
+        var server = level.getServer();
+        if (!server.isSameThread() || server.isDedicatedServer() || !server.isRunning()) return false;
+        // active() is process-wide. A LAN guest in a different dimension
+        // must not switch this level to an older on-disk view by themselves.
+        boolean flying = false;
+        for (ServerPlayer p : level.players()) {
+            var seat = p.getVehicle();
+            if (seat != null && (RiderChunkGate.tooFast(p) || active()
+                    && RiderWorldHeight.isFlightSeat(seat) && RiderChunkGate.movingSeat(p, seat))) {
+                flying = true;
+                break;
+            }
+        }
+        if (!flying) return false;
+        mapReads++;
+        long now = System.nanoTime();
+        if (lastMapReport == 0 || now - lastMapReport >= 30_000_000_000L) {
+            RadarAddonMod.LOGGER.info("[MapFlight86] extra region saves avoided={}", mapReads);
+            lastMapReport = now;
+            mapReads = 0;
+        }
+        return true;
+    }
+
     public static boolean active() {
         return ENABLED && observed && System.nanoTime() - expiresAt < 0L;
     }
@@ -99,6 +127,7 @@ public final class FlightWorkPressure {
     public static void onServerStopped(ServerStoppedEvent event) {
         LOAD.reset();
         BackgroundBudget.LIVE.reset();
+        lastMapReport = mapReads = 0;
         tickStart = report = 0;
         structures = rays = sweeps = peak = 0;
         observed = integratedHost = false;
