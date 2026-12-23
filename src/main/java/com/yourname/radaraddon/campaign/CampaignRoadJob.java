@@ -4,6 +4,7 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.road.RoadGraph;
 import com.yourname.radaraddon.campaign.road.RoadPlanner;
 import com.yourname.radaraddon.campaign.road.RoadPlanGuard;
+import com.yourname.radaraddon.world.FlightWorkPressure;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
@@ -55,10 +56,22 @@ final class CampaignRoadJob {
 
     /** Worker body: step until complete; any throwable ends the job as failed (logged with its stack, nothing swallowed). */
     void run() {
-        try (CampaignPlanningBudget ignored = CampaignPlanningBudget.open()) {
-            while (!superseded && !planner.step(WORKER_SLICE_NS)) {
-                CampaignPlanningBudget.checkpoint(spareCore);
-                if (Thread.currentThread().isInterrupted()) { failed = true; if (error.isEmpty()) error = "interrupted"; break; }
+        try {
+            CityPlanningSlice allocations = null;
+            while (!superseded && !Thread.currentThread().isInterrupted()) {
+                if (FlightWorkPressure.backgroundLevel() == 0) allocations = null;
+                else if (allocations == null) {
+                    allocations = new CityPlanningSlice();
+                    allocations.run(); // baseline before the first pressured step
+                }
+                // A non-final step consumes at least WORKER_SLICE_NS. Include its
+                // usual flight/spare-core rest in the allocation window. Keep any
+                // extra wait out of the next CPU batch so it cannot compound.
+                try (CampaignPlanningBudget ignored = CampaignPlanningBudget.open()) {
+                    if (planner.step(WORKER_SLICE_NS)) break;
+                    CampaignPlanningBudget.checkpoint(spareCore);
+                }
+                if (allocations != null && !superseded) allocations.run();
             }
             if (!failed && Thread.currentThread().isInterrupted()) { failed = true; if (error.isEmpty()) error = "interrupted"; } // planner.step ends early on interrupt
         } catch (Throwable t) {

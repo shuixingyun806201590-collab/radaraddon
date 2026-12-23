@@ -163,9 +163,12 @@ public final class CampaignTerrain {
         return com.yourname.radaraddon.worldgen.continent.ContinentSurface.height(terrain.guide(),x,z,height);
     }
     private static int generator(ServerLevel l,int x,int z,Heightmap.Types type){
-        if(!l.getServer().isSameThread())return l.getChunkSource().getGenerator().getBaseHeight(x,z,type,l,l.getChunkSource().randomState());
+        boolean measure=l.getServer().isSameThread();
         // CAMP-PERF: timed by caller on the server thread; a line in the log a minute when it took more than a second (CampaignGenClock)
-        long t0=System.nanoTime();int h=l.getChunkSource().getGenerator().getBaseHeight(x,z,type,l,l.getChunkSource().randomState());long t1=System.nanoTime();
+        long t0=measure?System.nanoTime():0;
+        int h=l.getChunkSource().getGenerator().getBaseHeight(x,z,type,l,l.getChunkSource().randomState());
+        if(!measure)return h;
+        long t1=System.nanoTime();
         String line=CLOCK.add(t1,l.getGameTime(),t1-t0,CampaignGenClock.caller());
         if(line!=null)com.yourname.radaraddon.RadarAddonMod.LOGGER.info(line);
         return h;

@@ -172,7 +172,11 @@ def source_checks():
           "sources: genHeight memo per world with generations (no whole clear), one generator call site")
     check("book.floorY(x, z, now, TALLY, gen)" in depth and "GEN.clear()" not in depth and "ShipDepth.forget(l);" in nav,
           "sources: ShipDepth goes through ShipDepthBook; a world unload drops its book")
-    check("AmmoVanillaHeightCapture.tryCapture(l) != null" in worker and "radaraddon.shipDepthWorker" in worker and "setDaemon(true)" in worker
+    check("reviewed = ENABLED ? AmmoVanillaHeightCapture.tryCapture(l) : null" in worker
+          and re.search(r"if\s*\(reviewed != null\s*&& l.getChunkSource\(\).getGenerator\(\) instanceof NoiseBasedChunkGenerator noise\)", worker)
+          and "new NoiseBasedChunkGenerator(c.biomes, c.settings)" in worker.split("public void run()")[1]
+          and "terrain.isCurrent(l.getServer(), l.getSeed())" in worker
+          and "radaraddon.shipDepthWorker" in worker and "setDaemon(true)" in worker
           and not re.search(r"getChunk|ServerLevel\s+\w+\s*;|\.level\b", worker.split("public void run()")[1]),
           "sources: worker only for reviewed vanilla generators, own generator, never a world/chunk on its thread, -D switch")
     bad = [f for f in PURE if re.search(r"import net\.minecraft|import net\.minecraftforge|org\.valkyrienskies", rd(f))]

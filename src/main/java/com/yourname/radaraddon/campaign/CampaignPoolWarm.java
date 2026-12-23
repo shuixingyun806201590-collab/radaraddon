@@ -81,10 +81,24 @@ final class CampaignPoolWarm {
         if (now < next || joined == now || (goal == 0 && waiting == null)) return;
         int free = TaovAiBridge.availableInDimension(level);
         if (free < 0) { next = now + 20; return; }
+        // A shared slot may have been used by a different TAOV caller
+        // while we were cooling down. Restore demand without extending its TTL.
+        if (waiting != null && free == 0 && goal == 0) { goal = 1; since = now; }
+        if (goal > 0 && free >= goal) {
+            // An external join or the previous tick's blank satisfied demand.
+            // Do this before the retry can consume it and make the pool look
+            // empty again. Otherwise a third, unrequested assembly follows.
+            goal = 0;
+            preparation.clear();
+        }
         if (free > 0 && waiting != null) {
             if (now % 20 == 0 || !CampaignBudget.fresh()) return;
             CampaignUnit u = waiting;
             boolean mate = wing && CampaignBodies.formationMate(data, u);
+            // A resumed mate is starting on a NEW tick. Keep its place through
+            // the original heavy-spawn cooldown, then recheck all conditions.
+            if (now < data.spawnPace.coolUntil() || (!mate && now < data.nextSpawn)
+                    || now < u.spawnRetryAt) return;
             waiting = null;
             // Re-run normal admission, never bind a stale slot directly.
             CampaignBodies.schedule(level, data, u, mate);
@@ -105,7 +119,7 @@ final class CampaignPoolWarm {
             }
             return;
         }
-        if (free >= goal) { goal = 0; preparation.clear(); return; }
+        if (free >= goal) return;
         boolean essential = waiting != null || now <= groundUntil;
         if (now % 20 == 0 || !CampaignBudget.fresh() || (!CampaignBudget.idle() && now - since < 10)) return;
         if (optional && (!safeIdle(level) || !quiet(data))) { goal = 0; preparation.clear(); return; }

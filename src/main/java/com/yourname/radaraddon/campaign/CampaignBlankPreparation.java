@@ -15,7 +15,8 @@ import net.minecraft.world.level.chunk.ChunkStatus;
 final class CampaignBlankPreparation {
     private Method start;
     private ChunkPos destination;
-    private int attempts;
+    private int attempts, conflicts;
+    private long retryAfter;
     private boolean compatibility;
 
 
@@ -31,19 +32,34 @@ final class CampaignBlankPreparation {
         throw new NoSuchMethodException("ServerChunkCache.getChunkFutureMainThread");
     }
 
+    private boolean conflict(long now, String reason) {
+        // An unsafe preview must never fall through to the timeout path.
+        // Stop polling VS every tick, even when forecast renews demand.
+        if ((conflicts++ % 30) == 0)
+            RadarAddonMod.LOGGER.warn("[Hull84] waiting for safe blank claim: {}", reason);
+        retryAfter = now + 20;
+        clear();
+        return false;
+    }
+
     boolean ready(ServerLevel level, boolean essential) {
-        if (compatibility) return essential;
+        long now = level.getGameTime();
+        if (now < retryAfter) return false;
         try {
             ServerChunkCache cache = level.getChunkSource();
-            if (start == null) start = dispatcher();
             var pos = AIPool.SIMPLE_CREATE_POSITION;
             BlockPos source = BlockPos.containing(pos.x(), pos.y(), pos.z());
-            if (VsPhysics.isShipyardBlock(level, source)) return false;
+            if (VsPhysics.isShipyardBlock(level, source)) return conflict(now, "source in shipyard");
+            if (compatibility) return essential;
+            if (start == null) start = dispatcher();
             ChunkPos from = new ChunkPos(source);
             ChunkPos next = VsPhysics.previewBlankClaim(level);
             if (next == null) throw new IllegalStateException("unknown VS allocator");
+            if (VsPhysics.shipAt(level, next.getMiddleBlockPosition(96)) != null)
+                return conflict(now, "claim occupied");
+            conflicts = 0;
             if (!next.equals(destination)) {
-                if (VsPhysics.shipAt(level, next.getMiddleBlockPosition(96)) != null) return false;
+                attempts = 0;
                 destination = next;
             }
             // Relocation updates neighbours on BOTH sides of the move. The default
