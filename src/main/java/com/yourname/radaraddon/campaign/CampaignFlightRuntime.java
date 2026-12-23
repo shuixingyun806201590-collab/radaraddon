@@ -15,7 +15,7 @@ public final class CampaignFlightRuntime {
     private final long id;
     private final long generation;
     private long tick = Long.MIN_VALUE;
-    private boolean protectedFlight;
+    private boolean protectedFlight, pilotReported, guardReported;
     private BlockPos reference;
     private long nextReference;
 
@@ -72,7 +72,13 @@ public final class CampaignFlightRuntime {
                 VsAheadConfig.playerViewSpeed(), VsAheadConfig.noNewSpeed(), VsAheadConfig.onSpeed(),
                 VsPhysics.aircraftTerrainReady(l,id), AirRoute.runwayMotion(u) || AirRoute.landing(u));
         if (was != protectedFlight) {
-            if (protectedFlight) AmmoChunkLeases.release(l,u.id,LeasePurpose.REPRESENTATION);
+            if (protectedFlight) {
+                AmmoChunkLeases.release(l,u.id,LeasePurpose.REPRESENTATION);
+                if (!guardReported) {
+                    com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Flight85] aircraft {} entered terrain guard {} m/s",id,Math.round(Math.sqrt(u.vel.horizontalDistanceSqr())));
+                    guardReported=true;
+                }
+            }
             else CampaignBodies.lease(l,u);
             AiFarKeep.pulse(l,id,u.pos.x,u.pos.y,u.pos.z);
         }
@@ -82,7 +88,12 @@ public final class CampaignFlightRuntime {
             reference = TaovAirFlightBridge.flightBlock(l, ship);
             nextReference = now + (reference == null ? 5 : 40);
         }
-        if (reference != null && l.hasChunkAt(reference))
+        if (reference != null && l.hasChunkAt(reference)) {
             BvrAirGhost.driveCampaign(l, reference, ship, id);
+            if (!pilotReported && BvrAirGhost.isPiloted(id)) {
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Flight85] fighter {} scheduled by campaign",id);
+                pilotReported=true;
+            }
+        }
     }
 }

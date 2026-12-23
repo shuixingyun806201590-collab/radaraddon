@@ -28,9 +28,21 @@ record CampaignAirframe(long id, BlockPos center, AISchematic source, SchematicK
         var network = AIBlockNetwork.getOrCreate(ship);
         if (layout==null) {
             RadarAddonMod.LOGGER.info("[Flight85] {} recycled non-blank hull {}, compatibility repair",key.getFullName(),id);
-            AISpawnResult r=pool.spawn(id,key,new Vector3d(pos.x,pos.y,pos.z),new Quaterniond(),new Vector3d(),new Vector3d());
-            if (r.status==AISpawnResult.Status.SUCCESS) network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info);
-            return r;
+            boolean ok = false;
+            try {
+                AISpawnResult r=pool.spawn(id,key,new Vector3d(pos.x,pos.y,pos.z),new Quaterniond(),new Vector3d(),new Vector3d());
+                if (r.status==AISpawnResult.Status.SUCCESS && r.id==id) {
+                    network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info);
+                    ok=true;
+                    return r;
+                }
+                return AISpawnResult.NOT_AVAILABLE;
+            } finally {
+                if (!ok && !pool.isInPool(id) && pool.getShipOf(id).orElse(null)==ship) {
+                    if (!TaovAiBridge.purge(l,id)) RadarAddonMod.LOGGER.error("[Flight85] failed recycled slot cleanup {}",id);
+                    pool.setDirty();
+                }
+            }
         }
         if (!TaovAiBridge.claimBlank(l,pool,id)) return AISpawnResult.NOT_AVAILABLE;
         long start=System.nanoTime();
@@ -44,7 +56,7 @@ record CampaignAirframe(long id, BlockPos center, AISchematic source, SchematicK
             network.onPostRepair();
             if (!VsPhysics.teleportPose(l,ship,pos,new Quaterniond()))
                 throw new IllegalStateException("airframe relocation failed");
-            VsPhysics.setStatic(ship,false);
+            if (!VsPhysics.setStatic(ship,false)) throw new IllegalStateException("airframe remained static");
             network.onSpawn();
             network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info);
             pool.setDirty();
