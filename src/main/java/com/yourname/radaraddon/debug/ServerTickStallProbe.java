@@ -2,6 +2,13 @@ package com.yourname.radaraddon.debug;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.testflight.craft.FlightLuaTask;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** Samples only a continuously active server tick. No world references or game API calls on the worker. */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class ServerTickStallProbe {
     private static final boolean OFF = Boolean.getBoolean("radaraddon.disableTickStallProbe");
