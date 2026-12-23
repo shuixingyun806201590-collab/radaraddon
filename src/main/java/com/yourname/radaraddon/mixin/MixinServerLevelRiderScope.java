@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinServerLevelRiderScope {
 	@Inject(method = {"tickNonPassenger(Lnet/minecraft/world/entity/Entity;)V", "m_8647_(Lnet/minecraft/world/entity/Entity;)V"}, at = @At("HEAD"), remap = false, require = 0)
 	private void radaraddon$riderEnter(Entity entity, CallbackInfo ci) {
-		RiderChunkGate.enter(entity, 1);
+		RiderChunkGate.enter(entity, 1 | RiderChunkGate.NON_PASSENGER_HOOK);
 	}
 
 	@Inject(method = {"tickNonPassenger(Lnet/minecraft/world/entity/Entity;)V", "m_8647_(Lnet/minecraft/world/entity/Entity;)V"}, at = @At("RETURN"), remap = false, require = 0)

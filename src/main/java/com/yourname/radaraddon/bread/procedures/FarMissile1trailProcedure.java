@@ -8,11 +8,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.util.RandomSource;
-import net.minecraft.util.Mth;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.network.chat.Component;
-import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.CommandSource;
 
@@ -23,7 +20,6 @@ import com.yourname.radaraddon.guidance.LivingAamGuidance;
 import com.yourname.radaraddon.guidance.aam.AamKind;
 import com.yourname.radaraddon.guidance.aam.AamProfile;
 import com.yourname.radaraddon.guidance.aam.AamSeekerOutcome;
-import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModMobEffects;
 import com.yourname.radaraddon.bread.entity.CountermeasureEntity;
 
@@ -52,12 +48,8 @@ public class FarMissile1trailProcedure {
 		// 跨区飞行由 WeaponFlightChunkSupport 的临时票维护。
 		immediatesourceentity.getPersistentData().putDouble("fadongji1", (immediatesourceentity.getPersistentData().getDouble("fadongji1") + 1));
 		immediatesourceentity.setNoGravity(!com.yourname.radaraddon.munition.MissileBurnout.wantsGravity(immediatesourceentity));
-		if (com.yourname.radaraddon.munition.MissileBurnout.showExhaust(immediatesourceentity)) {
-			world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.ROCKETMISSILETRAIL_3.get()), x, y, z, 0, 0, 0);
-			world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get()), x, y, z, (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)), (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)),
-					(Mth.nextDouble(RandomSource.create(), -0.5, 0.5)));
-			world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get()), x, y, z, (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)), (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)),
-					(Mth.nextDouble(RandomSource.create(), -0.5, 0.5)));
+		if (com.yourname.radaraddon.munition.MissileBurnout.showExhaust(immediatesourceentity) && world.isClientSide()) {
+			AirMissilePlume.visual(world, x, y, z, immediatesourceentity);
 		}
 		if (immediatesourceentity.getPersistentData().getDouble("fadongji1") <= 10
 				&& !com.yourname.radaraddon.guidance.GuidanceAuthority.shouldSkipBreadHoming(immediatesourceentity)) {

@@ -27,6 +27,22 @@ public final class MissileTrailStyle {
   if(!Double.isFinite(length)||!Double.isFinite(width)||length<=0||width<=0||distance>=VIEW)return 0;
   return Math.max(1,Math.min(8,(int)Math.ceil(length/Math.max(.7,width*1.5))));
  }
+ // Estimate projected length from the midpoint ray. Long trails viewed down
+ // the axis would otherwise draw eight overlapping sprites on the same pixels.
+ static int detailCount(MissileTrailSegment segment,int pressure){
+  var a=segment.a();var b=segment.b();
+  double d2=segment.distanceSquared(),width=(segment.widthA()+segment.widthB())*.5;
+  double length=a.distanceTo(b);
+  int full=billows(length,width,Math.sqrt(d2));
+  if(full<=1)return full;
+  if(d2<=width*width)return 1;
+  double x=a.y*b.z-a.z*b.y,y=a.z*b.x-a.x*b.z,z=a.x*b.y-a.y*b.x;
+  double projected=Math.sqrt((x*x+y*y+z*z)/d2);
+  int visible=Math.min(full,billows(projected,width,Math.sqrt(d2)));
+  // Always leave the ribbon, at least one billow and the newly deposited plume.
+  if(pressure>0&&segment.ageA()>12)visible=Math.min(visible,pressure>=2?2:4);
+  return Math.max(1,visible);
+ }
  // Keep the newly deposited ribbon and near-camera smoke at full resolution.
  public static boolean thin(int pressure,double distanceSquared,double age){
   return pressure>0 && age>12 && distanceSquared>(pressure>=2?256*256:720*720);

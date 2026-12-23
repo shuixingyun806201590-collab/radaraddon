@@ -153,7 +153,7 @@ public class BombWhistleOutput {
  static void pause(boolean value){paused=value;}
  static int active(){return voices.size();}
 }''')
-stub('com.yourname.radaraddon.client.FarMunitionPass','public class FarMunitionPass { public static boolean beyond(Object event,double x,double y,double z,double extent){return false;} public static void begin(Object buffers){} public static void end(Object buffers){} }')
+stub('com.yourname.radaraddon.client.FarMunitionPass','public class FarMunitionPass { static boolean far; static int begins,ends; public static boolean beyond(Object event,double x,double y,double z,double extent){return far;} public static void begin(Object buffers){begins++;} public static void end(Object buffers){ends++;} }')
 stub('net.minecraft.client.Camera', 'public class Camera {public net.minecraft.world.phys.Vec3 getPosition(){return net.minecraft.world.phys.Vec3.ZERO;}}')
 stub('net.minecraft.client.renderer.GameRenderer', 'public class GameRenderer {public net.minecraft.client.Camera getMainCamera(){return new net.minecraft.client.Camera();}}')
 stub('net.minecraft.client.renderer.MultiBufferSource', '''public class MultiBufferSource {
@@ -334,13 +334,22 @@ public class FxHarness {
   check(BombWhistleOutput.active()==1,"vanilla removal cannot stop colliding logical sound");
   check(rp.physicsWrites==0 && bp.physicsWrites==0,"FX never ticks or changes flight");
   tick(0);check(mc.level.flame==1,"same client tick cannot duplicate emissions");
+  FarMunitionPass.far=true;
   for(int n=0;n<12;n++)MunitionDisplay.onRender(new RenderLevelStageEvent());
+  check(FarMunitionPass.begins==12 && FarMunitionPass.ends==12,"two far models share one pass per view");
+  FarMunitionPass.far=false;
   check(mc.level.flame==1 && BombWhistleOutput.active()==1,"render/PiP does not emit or start sounds");
 
   Entity nearBomb=new BombtansheEntity(null,mc.level);nearBomb.setUUID(bomb);mc.level.entities.put(nearBomb.getId(),nearBomb);
   Entity nearRocket=new RocketstanshewuEntity(null,mc.level);nearRocket.setUUID(rocket);mc.level.entities.put(nearRocket.getId(),nearRocket);
   mc.level.tick=1;accept(row(bomb,2,0,nearBomb.getId(),false),101);accept(row(rocket,2,1,nearRocket.getId(),false),101);
   check(MunitionDisplay.apply(nearBomb) && MunitionDisplay.apply(nearRocket),"near entities stay snapshot managed");
+  com.yourname.radaraddon.debug.AirCombatProbe.enable(true);
+  MunitionDisplay.onRender(new RenderLevelStageEvent());
+  long[] counters=new long[com.yourname.radaraddon.debug.AirCombatProbe.WORDS];
+  com.yourname.radaraddon.debug.AirCombatProbe.drain(counters,0);
+  check(counters[5]==0 && FarMunitionPass.begins==12,"native near models do not get duplicate proxy passes");
+  com.yourname.radaraddon.debug.AirCombatProbe.enable(false);
   nearBomb.setYRot(83); nearBomb.setXRot(25);
   check(MunitionDisplay.modelAngle(nearBomb,.2f,false)==0 && MunitionDisplay.modelAngle(nearBomb,.8f,true)==0,
       "native managed renderer reads the presented identity pose independent of client entity angles");
@@ -621,7 +630,8 @@ def main():
              'client/MunitionDisplayStamp.java', 'client/JdamFallLoopSound.java', 'client/BombWhistleRelease.java', 'client/BombWhistleMix.java',
              'munition/runtime/net/MunitionSnapshot.java', 'munition/runtime/net/MunitionRemoval.java',
              'munition/runtime/net/MunitionSyncPolicy.java', 'munition/MissileSmokeBudget.java',
-             'munition/MissileSmokeEmitterState.java', 'bread/procedures/Rocket_trailProcedure.java']
+             'munition/MissileSmokeEmitterState.java', 'bread/procedures/Rocket_trailProcedure.java',
+             'bread/procedures/RocketPlumeBudget.java', 'world/FlightFramePressure.java', 'debug/AirCombatProbe.java']
     particle = (package / 'bread/client/particle/Newsmoke2Particle.java').read_text(encoding='utf-8')
     assert 'this.lifetime = com.yourname.radaraddon.munition.MissileSmokeBudget.NEWSMOKE2_LIFETIME;' in particle
     javac, java = java_tools()

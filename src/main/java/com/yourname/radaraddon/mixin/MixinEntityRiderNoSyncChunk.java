@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.mixin;
 
+import com.yourname.radaraddon.debug.AirCombatProbe;
+import com.yourname.radaraddon.world.AiPilotMove;
 import com.yourname.radaraddon.world.RiderChunkGate;
 import com.yourname.radaraddon.world.ChunkFreeWeapons;
 import com.yourname.radaraddon.munition.runtime.MunitionRuntime;
@@ -67,6 +69,7 @@ public abstract class MixinEntityRiderNoSyncChunk {
 	@Redirect(method = {"setPosRaw(DDD)V", "m_20343_(DDD)V"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;m_6325_(II)Lnet/minecraft/world/level/chunk/LevelChunk;"), remap = false, require = 0)
 	private LevelChunk radaraddon$riderNoSyncLoad(Level level, int cx, int cz) {
 		if (level instanceof ServerLevel sl && RiderChunkGate.onServerThread()) {
+			RiderChunkGate.sawHook(16);
 			LevelChunk now = sl.getChunkSource().getChunkNow(cx, cz);
 			if (now != null) return now;
 			Entity moved = (Entity) (Object) this;
@@ -80,7 +83,13 @@ public abstract class MixinEntityRiderNoSyncChunk {
 			// this move and separately requests exact terrain for contacts that need it.
 			if (ChunkFreeWeapons.active(moved) || (ChunkFreeWeapons.supportsLogicalFlight(moved) && MunitionRuntime.managed(moved))
 					|| RiderChunkGate.open(sl, cx, cz) || RiderChunkGate.fast(moved)) {
-				RiderChunkGate.sawHook(16);
+				RiderChunkGate.countAnswered();
+				return null;
+			}
+			// Forge discards this return value (POP). Keep the move, so TAOV can update its
+			// normal chunk tickets at the destination even when no chunk is ready yet.
+			if (moved instanceof ServerPlayer pilot && AiPilotMove.deferResidency(sl, pilot)) {
+				AirCombatProbe.pilotDeferred();
 				RiderChunkGate.countAnswered();
 				return null;
 			}

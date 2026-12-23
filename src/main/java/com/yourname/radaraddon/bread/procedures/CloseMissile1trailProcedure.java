@@ -3,14 +3,10 @@ package com.yourname.radaraddon.bread.procedures;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.util.RandomSource;
-import net.minecraft.util.Mth;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.core.particles.SimpleParticleType;
 
 import com.yourname.radaraddon.combat.CombatRangeConfig;
 import com.yourname.radaraddon.combat.MunitionFlightBudget;
-import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
 
 /** 近距红外空空弹 trail：推力包线 + 尾烟；制导与近炸全部交给红外导引头（guidance/ir/IrSeekerFlight）。 */
 public class CloseMissile1trailProcedure {
@@ -22,12 +18,9 @@ public class CloseMissile1trailProcedure {
 		// 跨区飞行由 WeaponFlightChunkSupport 的临时票维护。
 		immediatesourceentity.getPersistentData().putDouble("fadongji1", (immediatesourceentity.getPersistentData().getDouble("fadongji1") + 1));
 		immediatesourceentity.setNoGravity(!com.yourname.radaraddon.munition.MissileBurnout.wantsGravity(immediatesourceentity));
-		if (com.yourname.radaraddon.munition.MissileBurnout.showExhaust(immediatesourceentity)) {
-			world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.ROCKETMISSILETRAIL_3.get()), x, y, z, 0, 0, 0);
-			world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get()), x, y, z, (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)), (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)),
-					(Mth.nextDouble(RandomSource.create(), -0.5, 0.5)));
-			world.addParticle((SimpleParticleType) (MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get()), x, y, z, (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)), (Mth.nextDouble(RandomSource.create(), -0.5, 0.5)),
-					(Mth.nextDouble(RandomSource.create(), -0.5, 0.5)));
+		// showExhaust advances the engine snapshot on both sides. Only the particle work is local.
+		if (com.yourname.radaraddon.munition.MissileBurnout.showExhaust(immediatesourceentity) && world.isClientSide()) {
+			AirMissilePlume.visual(world, x, y, z, immediatesourceentity);
 		}
 		if (immediatesourceentity.getPersistentData().getDouble("fadongji1") <= 10
 				&& !com.yourname.radaraddon.guidance.GuidanceAuthority.shouldSkipBreadHoming(immediatesourceentity)) {

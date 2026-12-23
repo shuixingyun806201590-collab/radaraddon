@@ -3,6 +3,7 @@ package com.yourname.radaraddon.client;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.debug.AirCombatProbe;
 import com.yourname.radaraddon.munition.runtime.MunitionTypes;
 import com.yourname.radaraddon.bread.procedures.Rocket_trailProcedure;
 import com.yourname.radaraddon.munition.runtime.net.MunitionBatchPacket;
@@ -43,6 +44,8 @@ public final class MunitionDisplay {
     private static ClientLevel world;
     private static UUID session;
     private static boolean rendering;
+    // Only holds references for the duration of this render pass.
+    private static final ArrayList<MunitionDisplayTrack> FAR = new ArrayList<>();
     private MunitionDisplay() {}
 
     public static void clear() {
@@ -90,7 +93,11 @@ public final class MunitionDisplay {
             if (track != null && !newer(snapshot.generation(), packet.tick(), track.current.generation(), track.currentTick)) continue;
             // A logical identity cannot change type, even across representation generations.
             if(track!=null && track.current.kind()!=snapshot.kind())continue;
-            if (track == null) { track = new MunitionDisplayTrack(); TRACKS.put(snapshot.id(), track); }
+            if (track == null) {
+                track = new MunitionDisplayTrack();
+                TRACKS.put(snapshot.id(), track);
+                if (snapshot.kind() == 3) AirCombatProbe.newInfraredTrack();
+            }
             track.update(snapshot, packet.tick(), now, receiptTime, receiptNanos, MunitionFrameClock.rate());
             HELD_ENTITIES.remove(snapshot.id());
             REMOVED.remove(snapshot.id());
@@ -212,7 +219,11 @@ public final class MunitionDisplay {
             JdamFallLoopSound.detach(e.getKey());
             return actual(track) == null;
         });
-        for (MunitionDisplayTrack track : TRACKS.values()) tickEffects(track, now);
+        if (!TRACKS.isEmpty()) {
+            long start = AirCombatProbe.enabled() ? System.nanoTime() : 0;
+            for (MunitionDisplayTrack track : TRACKS.values()) tickEffects(track, now);
+            if (start != 0) AirCombatProbe.effects(System.nanoTime() - start);
+        }
         JdamFallLoopSound.tickAll();
         HELD_ENTITIES.entrySet().removeIf(e -> e.getValue().isRemoved()
                 || world.getEntity(e.getValue().getId()) != e.getValue());
@@ -272,6 +283,9 @@ public final class MunitionDisplay {
     private static void tickEffects(MunitionDisplayTrack track, long now) {
         if (now - track.receivedTick > 60 || track.lastFxTick == now) return;
         track.lastFxTick = now;
+        var style = MunitionTypes.CATALOG.requireKind(track.current.kind()).visualStyle();
+        // A coasting rocket has no motor FX. Preserve other styles' sound/lifecycle paths.
+        if (!track.current.powered() && style == com.yourname.radaraddon.munition.runtime.MunitionVisualStyle.ROCKET_TRAIL) return;
         float partial = Minecraft.getInstance().getFrameTime();
         present(track, partial, MunitionFrameClock.present(partial));
         Entity proxy = proxy(track);
@@ -282,7 +296,7 @@ public final class MunitionDisplay {
             JdamFallLoopSound.terminalIfBound(proxy.getUUID());
             return;
         }
-        switch(MunitionTypes.CATALOG.requireKind(track.current.kind()).visualStyle()) {
+        switch(style) {
             case BOMB_FALL -> JdamFallLoopSound.ensureLogical(proxy);
             case ROCKET_TRAIL -> {
                 if(track.current.powered())Rocket_trailProcedure.visual(world, track.shownX, track.shownY, track.shownZ, proxy, track.current.id());
@@ -301,39 +315,66 @@ public final class MunitionDisplay {
                 || !ensureWorld() || TRACKS.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         Vec3 camera = event.getCamera().getPosition();
-        PoseStack pose = event.getPoseStack();
         double time = MunitionFrameClock.present(event.getPartialTick());
+        boolean measure = AirCombatProbe.enabled();
+        long start = measure ? System.nanoTime() : 0;
+        int draws = 0;
         rendering = true;
         try {
             for (MunitionDisplayTrack track : TRACKS.values()) {
-                // Native near entities keep their existing renderer; never draw a second copy.
-                Entity nativeEntity=actual(track);
                 present(track,event.getPartialTick(),time);
                 double x=track.shownX, y=track.shownY, z=track.shownZ;
+                if (measure && track.current.kind()==3 && world.getGameTime()-track.receivedTick<=60)
+                    AirCombatProbe.infrared(x-camera.x,y-camera.y,z-camera.z);
                 double extent=Math.max(2,track.current.layout().size()*.5+1);
-                AABB box = new AABB(x-extent, y-extent, z-extent, x+extent, y+extent, z+extent);
-                boolean far=FarMunitionPass.beyond(event,x,y,z,extent);
-                if (!far && (nativeEntity!=null || !event.getFrustum().isVisible(box))) continue;
-                Entity proxy = proxy(track);
-                applyLayout(proxy, track.current);
-                proxy.setPos(x, y, z);
-                proxy.xo=x; proxy.yo=y; proxy.zo=z;
-                proxy.setYRot(0); proxy.yRotO=0; proxy.setXRot(0); proxy.xRotO=0;
-                BlockPos pos = BlockPos.containing(x, y, z);
-                int light = world.hasChunkAt(pos) ? LevelRenderer.getLightColor(world, pos) : LightTexture.FULL_BRIGHT;
-                pose.pushPose();
+                // Classify against the original camera projection before changing framebuffers.
+                if (FarMunitionPass.beyond(event,x,y,z,extent)) {
+                    FAR.add(track);
+                    continue;
+                }
+                if (actual(track)!=null) continue;
+                if (!event.getFrustum().isVisible(new AABB(x-extent,y-extent,z-extent,x+extent,y+extent,z+extent))) continue;
+                drawProxy(track,mc,event,camera);
+                draws++;
+            }
+            if (!FAR.isEmpty()) {
+                // Flush near models once. All distant models share one depth target and camera.
+                FarMunitionPass.begin(BUFFERS);
                 try {
-                    pose.translate(x-camera.x, y-camera.y, z-camera.z);
-                    // Body +Z -> world. Native zero-angle model correction stays inside its renderer.
-                    pose.mulPose(track.shownRotation);
-                    if(far)FarMunitionPass.begin(BUFFERS);
-                    try {mc.getEntityRenderDispatcher().getRenderer(proxy).render(proxy, 0, event.getPartialTick(), pose, BUFFERS, light);}
-                    finally {if(far)FarMunitionPass.end(BUFFERS);}
-                    MissileFarTrail.noteModel(proxy,x,y,z);
-                } finally { pose.popPose(); }
+                    for (int i=0; i<FAR.size(); i++) drawProxy(FAR.get(i),mc,event,camera);
+                } finally {
+                    FarMunitionPass.end(BUFFERS);
+                }
             }
         } finally {
-            try { BUFFERS.endBatch(); } finally { rendering=false; }
+            try {
+                BUFFERS.endBatch();
+            } finally {
+                if (measure) AirCombatProbe.display(System.nanoTime()-start,draws+FAR.size(),FAR.isEmpty()?0:1);
+                FAR.clear();
+                rendering=false;
+            }
+        }
+    }
+
+    private static void drawProxy(MunitionDisplayTrack track,Minecraft mc,RenderLevelStageEvent event,Vec3 camera) {
+        double x=track.shownX, y=track.shownY, z=track.shownZ;
+        Entity proxy = proxy(track);
+        applyLayout(proxy, track.current);
+        proxy.setPos(x,y,z);
+        proxy.xo=x; proxy.yo=y; proxy.zo=z;
+        proxy.setYRot(0); proxy.yRotO=0; proxy.setXRot(0); proxy.xRotO=0;
+        BlockPos pos = BlockPos.containing(x,y,z);
+        int light = world.hasChunkAt(pos) ? LevelRenderer.getLightColor(world,pos) : LightTexture.FULL_BRIGHT;
+        PoseStack pose=event.getPoseStack();
+        pose.pushPose();
+        try {
+            pose.translate(x-camera.x,y-camera.y,z-camera.z);
+            pose.mulPose(track.shownRotation);
+            mc.getEntityRenderDispatcher().getRenderer(proxy).render(proxy,0,event.getPartialTick(),pose,BUFFERS,light);
+            MissileFarTrail.noteModel(proxy,x,y,z);
+        } finally {
+            pose.popPose();
         }
     }
 }

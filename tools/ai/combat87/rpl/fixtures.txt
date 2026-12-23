@@ -1,0 +1,98 @@
+/// net.minecraft.world.level.saveddata.SavedData
+public class SavedData {
+    public int dirty;
+    public void m_77762_() { dirty++; }
+}
+/// net.minecraft.world.level.ChunkPos
+public class ChunkPos {
+    public final int f_45578_, f_45579_;
+    public ChunkPos(long key) { f_45578_ = (int)key; f_45579_ = (int)(key >>> 32); }
+    public long m_45588_() { return (f_45578_ & 0xffffffffL) | ((long)f_45579_ << 32); }
+}
+/// net.minecraft.core.BlockPos
+public record BlockPos(int x, int y, int z) {}
+/// net.minecraft.core.SectionPos
+public class SectionPos {
+    public static int m_123223_(int x) { return x << 4; }
+}
+/// net.minecraft.nbt.CompoundTag
+public class CompoundTag {
+    public long[] chunks;
+    public long[] m_128467_(String key) { return chunks; }
+    public void m_128388_(String key, long[] values) { chunks = values; }
+}
+/// net.minecraft.world.level.chunk.ChunkAccess
+public class ChunkAccess {}
+/// net.minecraft.world.level.chunk.ProtoChunk
+public class ProtoChunk extends ChunkAccess {}
+/// net.minecraft.world.level.chunk.LevelChunk
+public class LevelChunk extends ChunkAccess {}
+/// net.minecraft.world.level.chunk.ChunkStatus
+public class ChunkStatus {
+    public static final ChunkStatus f_62314_ = new ChunkStatus(), f_62326_ = new ChunkStatus();
+}
+/// net.minecraft.server.level.TicketType
+public class TicketType {
+    public static final TicketType f_9449_ = new TicketType();
+}
+/// net.minecraft.server.level.ServerChunkCache
+import java.util.*;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.*;
+public class ServerChunkCache {
+    public long delay;
+    public final Set<Long> hot = new HashSet<>(), missing = new HashSet<>();
+    public final List<Long> on = new ArrayList<>(), off = new ArrayList<>(), reads = new ArrayList<>();
+    static long key(int x, int z) { return (x & 0xffffffffL) | ((long)z << 32); }
+    public LevelChunk getChunkNow(int x, int z) { return hot.contains(key(x, z)) ? new LevelChunk() : null; }
+    public LevelChunk m_7131_(int x, int z) { return getChunkNow(x, z); }
+    public ChunkAccess m_7587_(int x, int z, ChunkStatus status, boolean create) {
+        long key = key(x, z);
+        reads.add(key);
+        ServerLevel.now += delay;
+        return missing.contains(key) ? null : new LevelChunk();
+    }
+    public void m_6692_(ChunkPos pos, boolean load) { (load ? on : off).add(pos.m_45588_()); }
+    public void m_8438_(TicketType kind, ChunkPos pos, int level, Object ticket) { throw new AssertionError(); }
+}
+/// net.minecraft.server.level.ServerLevel
+import it.unimi.dsi.fastutil.longs.*;
+import net.minecraft.core.BlockPos;
+public class ServerLevel {
+    public static long now;
+    public static long nanoTime() { return now; }
+    public int checks;
+    public long setup;
+    public boolean ready = true;
+    public final LongSet forced = new LongOpenHashSet();
+    public final ServerChunkCache chunks = new ServerChunkCache();
+    public LongSet getForcedChunks() { return forced; }
+    public LongSet m_8902_() { checks++; now += setup; return forced; }
+    public ServerChunkCache getChunkSource() { return chunks; }
+    public ServerChunkCache m_7726_() { return chunks; }
+    public boolean m_143340_(BlockPos pos) { return ready; }
+}
+/// net.minecraftforge.common.ForgeConfigSpec
+public class ForgeConfigSpec {
+    public record IntValue(int n) { public Object get() { return n; } }
+}
+/// rbasamoyai.ritchiesprojectilelib.config.RPLConfigs
+import net.minecraftforge.common.ForgeConfigSpec.IntValue;
+public class RPLConfigs {
+    public static class Server {
+        public IntValue maxChunksForceLoaded = new IntValue(64), maxChunksLoadedEachTick = new IntValue(8),
+                projectileChunkAge = new IntValue(3), entityLoadTimeout = new IntValue(4);
+    }
+    public static final Server cfg = new Server();
+    public static Server server() { return cfg; }
+}
+/// net.minecraftforge.fml.ModContainer
+public class ModContainer {
+    public Object getMod() { return this; }
+}
+/// net.minecraftforge.fml.ModList
+import java.util.Optional;
+public class ModList {
+    public static ModList get() { return new ModList(); }
+    public Optional<ModContainer> getModContainerById(String id) { return Optional.of(new ModContainer()); }
+}

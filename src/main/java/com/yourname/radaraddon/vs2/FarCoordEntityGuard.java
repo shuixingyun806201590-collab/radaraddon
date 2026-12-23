@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.vs2;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.world.AiPilotMove;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -461,11 +462,13 @@ public final class FarCoordEntityGuard {
 	/**
 	 * TAOV's AiBoundFakePlayer is teleported onto its hull every tick and ticked like a player; over a chunk that is not loaded yet that
 	 * tick loads and generates it on the server thread (10-24 hitch: AiBoundFakePlayer.tick 21 % of the server, waiting in
-	 * beforeAwaitChunk on fluid post-processing). Skip its tick until the 3x3 chunks around it are in: the teleport's player ticket loads
-	 * them in the background. Counted, and logged at most once a minute.
+	 * beforeAwaitChunk on fluid post-processing). The legacy 3x3 check covers only the old position and
+	 * can strand a pilot there, freezing its cleanup counter. Keep it as a fallback if the destination
+	 * hook or TAOV version is unverified. Hazardous coordinates and the shipyard guard still take precedence.
 	 */
 	private static boolean aiPilotOverUnloaded(ServerLevel sl, Entity entity) {
 		if (!entity.getClass().getSimpleName().equals("AiBoundFakePlayer")) return false;
+		if (entity instanceof ServerPlayer pilot && AiPilotMove.followsHull(sl, pilot)) return false;
 		int cx = (int) Math.floor(entity.getX()) >> 4, cz = (int) Math.floor(entity.getZ()) >> 4;
 		var src = sl.getChunkSource();
 		for (int x = cx - 1; x <= cx + 1; x++)

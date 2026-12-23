@@ -11,6 +11,7 @@ public final class MissileFarTrailTrack {
  public final UUID id;
  public final Vec3[] position=new Vec3[CAP];
  public final double[] time=new double[CAP];
+ final double[] turbulence=new double[CAP];
  public final boolean[] joined=new boolean[CAP];
  public int head,count;
  public boolean powered;
@@ -46,27 +47,27 @@ public final class MissileFarTrailTrack {
   if(!on)return;
   if(count==CAP)compact(tick);
   position[head]=p;time[head]=tick;joined[head]=link;
+  turbulence[head]=MissileTrailStyle.turbulence(tick,id.getLeastSignificantBits());
   head=(head+1)%CAP;count=Math.min(CAP,count+1);
  }
  /** Keep the newest four seconds at packet resolution, then one sample per half second.
   * Original timestamps and both sides of emission breaks survive compaction. */
  public void compact(long tick){
   if(count<3)return;
-  Vec3[] oldPosition=position.clone();double[] oldTime=time.clone();boolean[] oldJoined=joined.clone();
-  int oldHead=head,oldCount=count;
-  head=0;count=0;
-  for(int age=oldCount-1;age>=0;age--){
-   int i=Math.floorMod(oldHead-1-age,CAP),newer=Math.floorMod(i+1,CAP);
-   // Retain one faded endpoint for the last segment crossing the lifetime boundary.
-   if(tick-oldTime[i]>LIFE&&(age==0||tick-oldTime[newer]>LIFE))continue;
-   boolean keep=age<2||tick-oldTime[i]<=RECENT||!oldJoined[i]||!oldJoined[newer]
-       ||Math.floor(oldTime[i]/OLD_STEP)!=Math.floor(oldTime[newer]/OLD_STEP);
-   if(!keep)continue;
-   position[head]=oldPosition[i];time[head]=oldTime[i];joined[head]=count>0&&oldJoined[i];
-   head=(head+1)%CAP;count++;
+  // Move forward from the oldest point. The write cursor never passes a source
+  // point, even when the ring wraps. Keep one faded endpoint for the final join.
+  int oldCount=count,start=prev(oldCount-1),kept=0;
+  for(int n=0;n<oldCount;n++){
+   int i=(start+n)%CAP,newer=(i+1)%CAP;
+   if(tick-time[i]>LIFE&&(n==oldCount-1||tick-time[newer]>LIFE))continue;
+   if(n<oldCount-2&&tick-time[i]>RECENT&&joined[i]&&joined[newer]
+       &&Math.floor(time[i]/OLD_STEP)==Math.floor(time[newer]/OLD_STEP))continue;
+   int out=(start+kept)%CAP;
+   position[out]=position[i];time[out]=time[i];turbulence[out]=turbulence[i];
+   joined[out]=kept>0&&joined[i];kept++;
   }
-  // Release old positions after shrinking the ring.
-  if(count<CAP)java.util.Arrays.fill(position,count,CAP,null);
+  for(int n=kept;n<oldCount;n++)position[(start+n)%CAP]=null;
+  head=(start+kept)%CAP;count=kept;
  }
  public boolean expired(long tick){return count==0?tick-receivedTick>10:tick-time[prev(0)]>LIFE+4;}
  /** Two-tick visual delay hides the network staircase without unbounded prediction. */
@@ -76,14 +77,15 @@ public final class MissileFarTrailTrack {
   double u=dt<=0?1:Math.max(0,Math.min(1,(now-2-time[a])/dt));
   return position[a].lerp(position[b],u);
  }
- public Vec3 drifted(int age,double now){
+ public Vec3 drifted(int age,double now){return drifted(age,now,Vec3.ZERO);}
+ Vec3 drifted(int age,double now,Vec3 camera){
   int i=prev(age);double t=Math.max(0,now-time[i]);
   Vec3 p=age==0?smoothHead(now):position[i];
   double phase=(id.getLeastSignificantBits()&65535)*.001+time[i]*.09;
   double spread=Math.min(1,t/30)*Math.min(1.2,t*.018);
   // Gentle bounded drift keeps a minute-old flight path recognizable.
   double drift=300*(1-Math.exp(-t/300));
-  return p.add(drift*.009+Math.sin(phase+t*.035)*spread,drift*.012,
-      drift*.004+Math.cos(phase*.71+t*.027)*spread);
+  return new Vec3(p.x+(drift*.009+Math.sin(phase+t*.035)*spread)-camera.x,
+      p.y+drift*.012-camera.y,p.z+(drift*.004+Math.cos(phase*.71+t*.027)*spread)-camera.z);
  }
 }

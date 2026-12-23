@@ -97,6 +97,8 @@ public final class RiderChunkGate {
 	private static volatile Thread server;
 	private static int top, depth, nextEmpty, fastNow;
 	private static long tick, answered;
+	/** Passenger ticks share bit 1 but do not prove that tickNonPassenger was woven. */
+	public static final int NON_PASSENGER_HOOK = 32;
 	private static int hooks;
 
 	private RiderChunkGate() {
@@ -569,7 +571,7 @@ public final class RiderChunkGate {
 		return waits;
 	}
 
-	/** Which of the hooks have run at all (bits: 1 an entity's tick, 2 a player's tick, 4 a movement packet, 8 the chunk source, 16 Forge's load on a move). */
+	/** Which of the hooks have run at all (bits: 1 an entity's tick, 2 a player's tick, 4 a movement packet, 8 the chunk source, 16 Forge's load on a move, 32 non-passenger scope). */
 	public static int hooksSeen() {
 		return hooks;
 	}

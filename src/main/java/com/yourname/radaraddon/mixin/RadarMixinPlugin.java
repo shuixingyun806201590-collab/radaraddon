@@ -28,6 +28,9 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".MixinProjectileChunkQueue"))
+            return matchesResource("rbasamoyai/ritchiesprojectilelib/chunkloading/ChunkManager.class",
+                    "2ccdd95517d1831f7f412b67da08abb0927e7db493df91bb67c738a1a6440b33");
         if (mixinClassName.endsWith(".MixinTaovReadyWorld"))
             return matchesResource("com/verr1/taov/foundation/ai/context/IWorld$4.class",
                     "cb5a25875c8b6dfcccca04b7cf8ce190bd5dc849727f46d45a86228e86b56c6e");

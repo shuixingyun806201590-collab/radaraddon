@@ -1,0 +1,94 @@
+import com.verr1.taov.unstable.AIServer;
+import com.verr1.taov.unstable.blocks.AiBoundFakePlayer;
+import com.yourname.radaraddon.world.*;
+import com.yourname.radaraddon.debug.AirCombatProbe;
+import net.minecraft.server.level.*;
+import net.minecraft.world.entity.Entity;
+import net.minecraftforge.common.util.FakePlayer;
+
+public class Check {
+    static long pilotSkips,lastPilotLogMs;
+    static class RadarAddonMod {
+        static final RadarAddonMod LOGGER=new RadarAddonMod();
+        void info(String s,Object... args){}
+    }
+    // PREVIOUS_POSITION
+    record Point(double x,double y,double z) implements org.joml.Vector3dc {}
+    static Point point;
+    static int checks;
+    static void check(boolean ok,String reason){checks++; if (!ok)throw new AssertionError(reason);}
+    static void tick(ServerLevel level, AiBoundFakePlayer p){
+        if (aiPilotOverUnloaded(level,p)) return;
+        RiderChunkGate.current=p;
+        try {p.m_8119_();} finally {RiderChunkGate.current=null;}
+    }
+    public static void main(String[] args){
+        ServerLevel l=new ServerLevel();
+        var p=new AiBoundFakePlayer(l,43);
+        AIServer.MANAGER.ship=()->()->point;
+        p.activate();
+        check(p.valid() && AiBoundFakePlayer.INSTANCES.contains(p),"activation");
+        point=new Point(-160.01,600,161.0);
+        p.x=600;
+        RiderChunkGate.hooks=16;
+        check(aiPilotOverUnloaded(l,p),"scope absent");
+        RiderChunkGate.hooks=1 | 16;
+        check(aiPilotOverUnloaded(l,p),"passenger-only scope does not qualify");
+        RiderChunkGate.hooks=1 | RiderChunkGate.NON_PASSENGER_HOOK;
+        check(aiPilotOverUnloaded(l,p),"move redirect absent");
+        p.x=0;
+        check(p.move(l,0,0)==l.cache.ready,"real chunk passthrough");
+        check(RiderChunkGate.hooks==(17 | RiderChunkGate.NON_PASSENGER_HOOK),"hook detected on loaded move");
+        tick(l,p);
+        if(!"0.7.21".equals(System.getProperty("version"))){
+            check(l.waits==1 && AirCombatProbe.n==0 && aiPilotOverUnloaded(l,p),"unverified version retains fallback");
+            System.out.println("PASS old-position guard retained for unverified version");
+            return;
+        }
+        check(l.waits==0 && AirCombatProbe.n==1,"unready destination from ready neighbourhood");
+        check(l.cache.lastX==-11 && l.cache.lastZ==10,"negative fractional destination");
+        check(l.cache.moves==1 && p.x==point.x && p.z==point.z,"ticket move after teleport");
+        for(int i=0;i<600;i++){
+            if(i%25==0)p.activate();
+            point=new Point(224+i*10,130,-88-i*5);
+            tick(l,p);
+            check(l.waits==0 && p.x==point.x && p.z==point.z,"follow without waiting");
+            check(p.valid() && l.pilots.size()==1 && l.cache.moves==2+i,"lease renewed");
+        }
+        check(AirCombatProbe.n==601,"exactly one deferred check per move");
+        point=new Point(6,31,2);
+        tick(l,p);
+        check(AirCombatProbe.n==601 && l.cache.moves==602 && p.x==6,"ready again");
+        point=new Point(-81,34,990);
+        p.activate();
+        for(int i=0;i<30;i++)tick(l,p);
+        check(p.valid(),"active through expiry boundary");
+        tick(l,p);
+        tick(l,p);
+        check(!p.valid() && l.pilots.isEmpty() && !AiBoundFakePlayer.INSTANCES.contains(p),"cleanup despite missing terrain");
+        p.activate();tick(l,p);
+        check(p.valid() && l.pilots.size()==1 && AiBoundFakePlayer.INSTANCES.contains(p),"pool reuse");
+        check(l.waits==0,"no implicit waits");
+        int moves=l.cache.moves;
+        AIServer.MANAGER.ship=null;
+        for(int i=0;i<32;i++)tick(l,p);
+        check(!p.valid() && l.pilots.isEmpty() && l.cache.moves==moves && !AiBoundFakePlayer.INSTANCES.contains(p),
+                "unloaded ship still releases the pilot without moving tickets");
+        var real=new ServerPlayer();real.world=l;
+        var fellow=new FakePlayer(l,null);
+        for(ServerPlayer other:new ServerPlayer[]{real,fellow}){
+            RiderChunkGate.current=other;
+            check(other.move(l,9,9)!=null,"non-pilot vanilla path");
+        }
+        check(p.move(l,9,9)!=null,"wrong entity scope");
+        RiderChunkGate.current=null;
+        check(p.move(l,9,9)!=null,"outside tick");
+        RiderChunkGate.current=p;
+        ServerLevel elsewhere=new ServerLevel();
+        check(p.move(elsewhere,9,9)!=null && elsewhere.waits==1,"different world");
+        RiderChunkGate.server=false;
+        check(p.move(l,9,9)!=null,"off thread");
+        check(l.waits==5 && AirCombatProbe.n==633,"counter isolation "+l.waits+"/"+AirCombatProbe.n);
+        System.out.println("PASS "+checks+" checks, installed pilot executed with fake server/cache and extracted hooks");
+    }
+}

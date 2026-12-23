@@ -16,6 +16,8 @@ public final class MissileSmokeBudget {
     public static final double VIEW_BLOCKS = 5000.0;
     private static final int WINDOW = 256;
     private static final int MAX_EMITTERS = 4096;
+    private static final java.util.UUID[] PLUMES = new java.util.UUID[MAX_EMITTERS];
+    private static int plumes;
     private static final Map<Object, MissileSmokeEmitterState> EMITTERS = new HashMap<>();
     private static final int[] EXPIRING = new int[512]; // Bread large explosions live up to 359 ticks
     private static Object world;
@@ -30,6 +32,7 @@ public final class MissileSmokeBudget {
         world = null;
         lastTick = Long.MIN_VALUE;
         generated = reservedAlive = 0;
+        clearPlumes();
         hasCamera = false;
         EMITTERS.clear();
         java.util.Arrays.fill(EXPIRING, 0);
@@ -45,6 +48,34 @@ public final class MissileSmokeBudget {
         cameraX = x;
         cameraY = y;
         cameraZ = z;
+    }
+
+    private static void clearPlumes() {
+        if (plumes == 0) return;
+        java.util.Arrays.fill(PLUMES, null);
+        plumes = 0;
+    }
+
+    /** A proxy, a camera and a live entity may describe the same exhaust in one tick. */
+    public static boolean beginPlume(Object level, long tick, java.util.UUID id) {
+        if (level == null || id == null) return false;
+        advance(level, tick);
+        if (plumes >= PLUMES.length) return false;
+        int slot = Math.floorMod(id.hashCode(), PLUMES.length);
+        while (PLUMES[slot] != null) {
+            if (id.equals(PLUMES[slot])) return false;
+            if (++slot == PLUMES.length) slot = 0;
+        }
+        PLUMES[slot] = id;
+        plumes++;
+        return true;
+    }
+
+    /** Unknown or stale camera state uses full near-field quality. */
+    public static double cameraDistanceSquared(Object level, double x, double y, double z) {
+        if (!hasCamera || level != world) return 0;
+        double dx = x - cameraX, dy = y - cameraY, dz = z - cameraZ;
+        return dx * dx + dy * dy + dz * dz;
     }
 
     public static boolean tryReserve(Object level, long tick, int emitterId,
@@ -63,8 +94,7 @@ public final class MissileSmokeBudget {
         if (level == null || count <= 0 || lifetime <= 0 || lifetime >= WINDOW
                 || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return false;
         advance(level, tick);
-        double dx = x - cameraX, dy = y - cameraY, dz = z - cameraZ;
-        double distanceSq = hasCamera ? dx * dx + dy * dy + dz * dz : 0;
+        double distanceSq = cameraDistanceSquared(level, x, y, z);
         if (distanceSq > VIEW_BLOCKS * VIEW_BLOCKS) {
             // #region agent log
             dbgSmoke(false, distanceSq);
@@ -122,6 +152,7 @@ public final class MissileSmokeBudget {
             world = level;
         }
         if (tick == lastTick) return;
+        clearPlumes();
         if (lastTick == Long.MIN_VALUE || tick - lastTick >= EXPIRING.length) {
             java.util.Arrays.fill(EXPIRING, 0);
             reservedAlive = 0;
