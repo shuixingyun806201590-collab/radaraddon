@@ -144,6 +144,10 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
             String resource = "loaderCommon/forge/com/seibel/distanthorizons/common/wrappers/worldGeneration/mimicObject/DhLitWorldGenRegion.class";
             return matchesResource(resource, "1f3519edfb9fb334980694b52f653732a6d459f5dbca9acd1915283f0d7454d8");
         }
+        if (mixinClassName.endsWith(".MixinXaeroFlightSave"))
+            return !Boolean.getBoolean("radaraddon.disableXaeroFlightSave")
+                    && matchesResource("xaero/map/file/worldsave/WorldDataReader.class",
+                    "b822968ad414cd24439c356538279bdb3ac3479e9c0131b454a20bd7ecbfa520");
         if (mixinClassName.endsWith(".MixinXaeroUploadBenchmark")
                 || mixinClassName.endsWith(".MixinXaeroTextureUploader")) {
             // Both halves require the inspected WorldMap 1.38.8 bytecode; unknown versions keep their own timing.

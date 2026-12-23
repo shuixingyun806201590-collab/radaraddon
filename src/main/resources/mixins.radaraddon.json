@@ -253,6 +253,7 @@
         "client.MixinRegionalPrecipitation",
         "xaero.MixinXaeroVram",
         "xaero.MixinXaeroFrame",
+        "xaero.MixinXaeroFlightSave",
         "xaero.MixinXaeroEmptyMapPage",
     "xaero.MixinXaeroUploadBenchmark",
     "xaero.MixinXaeroTextureUploader",
