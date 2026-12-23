@@ -17,11 +17,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = ClientPacketListener.class, priority = 2100)
 public abstract class MixinClientPacketListenerShipyardChunk {
 
-    @Unique private long radaraddon$chunkPacketStart;
+    @Unique private long radaraddon$chunkPacketStart, radaraddon$chunkAlloc;
 
     @Inject(method = {"handleLevelChunkWithLight", "m_183388_"}, at = @At("RETURN"), remap = false, require = 0)
     private void radaraddon$chunkHandled(ClientboundLevelChunkWithLightPacket pkt, CallbackInfo ci) {
-        if (radaraddon$chunkPacketStart != 0 && Minecraft.getInstance().isSameThread()) {
+        if (Minecraft.getInstance().isSameThread() && radaraddon$chunkPacketStart != 0) {
+            long now=System.nanoTime();
+            com.yourname.radaraddon.world.TerrainPacing.packet(now-radaraddon$chunkPacketStart,now);
+            if (radaraddon$chunkAlloc>=0) com.yourname.radaraddon.debug.AirCombatProbe.chunkBytes(
+                    com.yourname.radaraddon.debug.AllocationMeter.delta(radaraddon$chunkAlloc));
             CombatPerfProbe.end(CombatPerfProbe.CHUNK_PACKET_NS, radaraddon$chunkPacketStart);
             CombatPerfProbe.count(CombatPerfProbe.CHUNK_PACKET_COUNT);
             radaraddon$chunkPacketStart = 0;
@@ -36,8 +40,12 @@ public abstract class MixinClientPacketListenerShipyardChunk {
     )
     private void radaraddon$dropTinyFarChunk(ClientboundLevelChunkWithLightPacket pkt, CallbackInfo ci) {
         // Netty dispatches the same packet again on the render thread. Only time that pass.
-        long start = CombatPerfProbe.start();
-        if (start != 0 && Minecraft.getInstance().isSameThread()) radaraddon$chunkPacketStart = start;
+        boolean main=Minecraft.getInstance().isSameThread();
+        if (main) {
+            radaraddon$chunkPacketStart=System.nanoTime();
+            radaraddon$chunkAlloc=com.yourname.radaraddon.debug.AirCombatProbe.enabled()
+                    ? com.yourname.radaraddon.debug.AllocationMeter.start() : -1;
+        }
         if (pkt == null) {
             return;
         }
@@ -52,7 +60,7 @@ public abstract class MixinClientPacketListenerShipyardChunk {
         } catch (Throwable ignored) {
         }
         if (n >= 0 && n < 400) {
-            if (start != 0 && Minecraft.getInstance().isSameThread()) radaraddon$chunkPacketStart = 0;
+            if (main) radaraddon$chunkPacketStart = 0;
             ci.cancel();
         }
     }

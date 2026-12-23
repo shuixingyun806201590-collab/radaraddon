@@ -227,6 +227,8 @@ public final class FlightChunkRadius {
         // Both the native and Chunk Sending paths have already bypassed near chunks.
         if (!s.landing && s.recovering && s.meshCoverage)
             n = FlightFramePressure.batch(n, TerrainPacing.localPlayer(p.getUUID(), System.nanoTime()));
+        if (s.radius.flying && !s.landing && s.meshCoverage)
+            n=TerrainPacing.outerBatch(p.getUUID(),System.nanoTime(),n,q.size());
         return q.takeFlight(s.cx, s.cz, s.vx, s.vz, s.landing, s.landingX, s.landingZ, n, out);
     }
 

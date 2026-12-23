@@ -167,6 +167,7 @@ public final class AiTailGun {
 				spawn = spawn.add(rear.scale(1.2));
 			}
 		}
+		int beforeBurst = spawned;
 		while (acc >= 1.0f && burstLeft > 0) {
 			acc -= 1.0f;
 			if (virtual) {
@@ -181,6 +182,7 @@ public final class AiTailGun {
             spawned += com.yourname.radaraddon.deadlystrike.DsMountedGuns.fire(sl, ship, myId, new Vec3(tx, ty, tz));
 			}
 		}
+		com.yourname.radaraddon.debug.AirCombatProbe.aircraftRounds(true,spawned-beforeBurst);
 		burstLeft--;
 		if (burstLeft <= 0) {
 			coolLeft = useCool;

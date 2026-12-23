@@ -12,7 +12,7 @@ public final class CbcSmokeChecks {
     private static int burst(int rounds, int groups, int pressure) {
         CbcSmokeBudget smoke = new CbcSmokeBudget();
         int[] samples = new int[rounds];
-        int limit = new int[] {48, 32, 20}[pressure];
+        int limit = new int[] {48, 32, 20, 12}[pressure];
         int total = 0;
         for (int t = 0; t < 100; t++) {
             int n = 0;
@@ -43,7 +43,12 @@ public final class CbcSmokeChecks {
         for (int t = 0; t < 10; t++) slots |= b.select(3, t, 77, 0, 1, 0);
         assert slots == 1023 : "unvarying phase";
 
-        for (int p = 0; p <= 2; p++) for (int g : new int[] {1, 3}) {
+        assert CbcSmokeBudget.lifetime(149,0)==149;
+        assert CbcSmokeBudget.lifetime(10,3)==10;
+        assert CbcSmokeBudget.lifetime(149,3)==18;
+        assert CbcSmokeBudget.lifetime(50,2)==32;
+        assert CbcSmokeBudget.lifetime(100,1)==60;
+        for (int p = 0; p <= 3; p++) for (int g : new int[] {1, 3}) {
             int total = burst(92, g, p);
             System.out.println("pressure=" + p + " requests=" + (92 * g * 10 * 100) + " forwarded=" + total);
         }

@@ -9,6 +9,13 @@ final class CbcSmokeBudget {
     private long tick = Long.MIN_VALUE;
     private int world, limit, sent, demand, divisor, carry;
 
+    // Clamp only the lifetime of newly admitted smoke under sustained load.
+    // The luminous projectile, hit particles, velocity and trajectory stay intact.
+    static int lifetime(int original,int pressure) {
+        if (original<=0 || pressure<=0) return original;
+        return Math.min(original,pressure>=3 ? 18 : pressure==2 ? 32 : 60);
+    }
+
     int select(int worldId, long now, int entityId, int group, double distanceSquared, int pressure) {
         if (worldId != world || now != tick) {
             // Last tick's total lets a sustained burst share the cap even when
@@ -17,7 +24,7 @@ final class CbcSmokeBudget {
             world = worldId;
             tick = now;
             sent = demand = 0;
-            limit = pressure >= 2 ? 20 : pressure == 1 ? 32 : 48;
+            limit = pressure >= 3 ? 12 : pressure == 2 ? 20 : pressure == 1 ? 32 : 48;
             divisor = Math.max(limit * 4, lastDemand);
             carry = Math.floorMod(now * 0x9E3779B9L, divisor);
         }

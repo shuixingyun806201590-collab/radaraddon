@@ -141,6 +141,11 @@ public final class CampaignCityFlak {
             int result = dispatch(l, m, aim, heavy, g.town(), -(900000L + g.town()), now);
             if (result == CityFlakVerdict.SHOT) {
                 c[CityFlakVerdict.SHOT]++;
+                if (com.yourname.radaraddon.debug.AirCombatProbe.enabled()) {
+                    CampaignCityData data=CampaignCityData.get(l);
+                    com.yourname.radaraddon.debug.AirCombatProbe.cityShot(
+                            g.town()>=0 && g.town()<data.state.length && CampaignCitySiege.capital(data,g.town()), heavy);
+                }
                 GUN.get(key(g.town(), g.id()))[1] = heavy ? HEAVY_GAP : LIGHT_GAP;
             } else if (result == CityFlakVerdict.FAILED) {
                 c[CityFlakVerdict.FAILED]++;

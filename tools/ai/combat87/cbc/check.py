@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory(dir=sys.argv[3] if len(sys.argv) > 3 else None)
     cp = os.pathsep.join([out.as_posix(), *(j.name for j in jars), libs])
     args = out / "class.args"
     args.write_text('-cp "' + cp.replace("\\", "/") + '"', encoding="utf-8")
-    production = ["debug/AirCombatProbe", "client/perf/CbcVisualWork", "client/perf/CbcSmokeBudget",
+    production = ["debug/AirCombatProbe", "debug/AllocationMeter", "client/perf/CbcVisualWork", "client/perf/CbcSmokeBudget",
                   "mixin/cbc/MixinAutocannonDrawCost", "mixin/cbc/MixinAutocannonTrailBudget"]
     subprocess.run(["javac", "@class.args", "-encoding", "UTF-8", "-proc:none", "--release", "17",
                     "-d", out, tests.parents[1] / "vs_idle/ProbeService.java",

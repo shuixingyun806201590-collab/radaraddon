@@ -313,6 +313,7 @@ public final class AiNoseGun {
             spawned += com.yourname.radaraddon.deadlystrike.DsMountedGuns.fire(sl, ship, myId, new Vec3(tx, ty, tz));
 			}
 		}
+		com.yourname.radaraddon.debug.AirCombatProbe.aircraftRounds(false,spawned);
 		if (!continuous) {
 			burstLeft--;
 			if (burstLeft <= 0) {

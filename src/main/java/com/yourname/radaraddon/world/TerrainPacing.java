@@ -11,7 +11,31 @@ public final class TerrainPacing {
     private static final boolean OFF = Boolean.getBoolean("radaraddon.disableTerrainPacing");
     private static long last, activeUntil, strongUntil, softUntil, meshNs, glNs;
     private static int arrivals, late, ships;
-    private static long entityNs, beforeRenderNs;
+    private static long entityNs, beforeRenderNs, packetNs;
+    private static volatile long packetUntil;
+    private static volatile int packetTier;
+
+    /** Client main thread, after vanilla finished a chunk. Only publish a short
+     * lease. A Netty callback must never queue, reorder or drop terrain here. */
+    public static void packet(long elapsed,long now) {
+        if (OFF || elapsed<=0 || last==0 || now<=last || now-last>2_000_000_000L) return;
+        packetNs+=elapsed;
+        int demand=packetNs>=6_000_000L ? 2 : packetNs>=2_500_000L ? 1 : 0;
+        if (demand==0) return;
+        if (packetUntil>now && demand<packetTier) return;
+        packetTier=demand;
+        packetUntil=now+(demand==2 ? 300_000_000L : 160_000_000L);
+    }
+
+    /** Applies only to already paced outer-ring packets to the integrated host.
+     * Backlog relief prevents repeated bursts from starving fast flight. */
+    static int outerBatch(UUID player,long now,int requested,int backlog) {
+        if (player==null || !player.equals(host) || now>=packetUntil) return requested;
+        int cap=packetTier==2 ? 2 : 4;
+        if (backlog>=64) cap=Math.max(cap,6);
+        else if (backlog>=24) cap=Math.max(cap,4);
+        return Math.min(requested,cap);
+    }
     private static volatile long contentionUntil;
     private static volatile long expires;
     private static volatile int level;
@@ -28,7 +52,7 @@ public final class TerrainPacing {
     // Only the render thread consults unfinished frame counters. Avoid summing
     // nested timings. The existing forced and minimum-progress lanes still run.
     public static int renderPressure(long now) {
-        int saved = recent(now);
+        int saved = Math.max(recent(now), now<packetUntil ? packetTier : 0);
         long age = now - last;
         if (OFF || last == 0 || age < 0 || age > 500_000_000L) return saved;
         // ClientLevel.tickEntities normally ends just before RenderTick START.
@@ -59,7 +83,8 @@ public final class TerrainPacing {
         if (reset || OFF || last == 0 || dt <= 0 || dt > 500_000_000L || !java.util.Objects.equals(localHost, host)) {
             level = late = 0;
             beforeRenderNs = 0;
-            contentionUntil = 0;
+            contentionUntil = packetUntil = 0;
+            packetTier = 0;
             activeUntil = strongUntil = softUntil = expires = now;
             host = localHost;
         } else {
@@ -82,7 +107,7 @@ public final class TerrainPacing {
         }
         last = reset ? 0 : now;
         arrivals = ships = 0;
-        entityNs = meshNs = glNs = 0;
+        packetNs = entityNs = meshNs = glNs = 0;
     }
 
     public static int recent(long now) { return now < expires ? level : 0; }

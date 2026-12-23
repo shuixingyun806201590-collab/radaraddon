@@ -20,7 +20,7 @@ public final class GpsTileCodec {
         CRC32 checksum=new CRC32();
         try(var raw=new BufferedInputStream(Files.newInputStream(file));
             var inflated=new InflaterInputStream(raw);
-            var checked=new CheckedInputStream(inflated,checksum);
+            var checked=new CheckedInputStream(new BufferedInputStream(inflated,16384),checksum);
             var in=new DataInputStream(checked)) {
             if(in.readInt()!=MAGIC)throw new IOException("GPS cache magic mismatch");
             int version=in.readUnsignedByte();
@@ -67,10 +67,13 @@ public final class GpsTileCodec {
     public static GpsTileData merge(GpsTileData old,GpsTileData fresh) {
         if(old==null)return fresh;
         if(old.lod()!=fresh.lod()||old.rx()!=fresh.rx()||old.rz()!=fresh.rz())throw new IllegalArgumentException("GPS merge key mismatch");
-        int[] c=fresh.colors().clone();short[] h=fresh.heights().clone();byte[] q=fresh.quality().clone();long[] mask=fresh.chunkMask().clone();
+        // The canonical constructor already owns a defensive copy. Complete it
+        // here, before publication, keeping both caller-owned snapshots untouched.
+        GpsTileData merged=new GpsTileData(fresh.lod(),fresh.rx(),fresh.rz(),fresh.colors(),fresh.heights(),fresh.quality(),fresh.chunkMask());
+        int[] c=merged.colors();short[] h=merged.heights();byte[] q=merged.quality();long[] mask=merged.chunkMask();
         for(int i=0;i<c.length;i++)if(old.quality()[i]>q[i]){c[i]=old.colors()[i];h[i]=old.heights()[i];q[i]=old.quality()[i];}
         for(int i=0;i<4;i++)mask[i]|=old.chunkMask()[i];
-        return new GpsTileData(fresh.lod(),fresh.rx(),fresh.rz(),c,h,q,mask);
+        return merged;
     }
 
     /** Invalid existing cache is preserved. Temp files are published only after a complete CRC protected payload. */
@@ -84,7 +87,7 @@ public final class GpsTileCodec {
             CRC32 checksum=new CRC32();
             try(var raw=new BufferedOutputStream(Files.newOutputStream(tmp,StandardOpenOption.CREATE_NEW));
                 var compressed=new DeflaterOutputStream(raw);
-                var checked=new CheckedOutputStream(compressed,checksum);
+                var checked=new CheckedOutputStream(new BufferedOutputStream(compressed,16384),checksum);
                 var out=new DataOutputStream(checked)) {
                 out.writeInt(MAGIC);out.writeByte(VERSION);out.writeByte(data.lod());out.writeInt(data.rx());out.writeInt(data.rz());
                 for(long n:data.chunkMask())out.writeLong(n);

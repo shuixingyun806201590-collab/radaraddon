@@ -12,10 +12,12 @@ public final class AirCombatProbe {
     public static final String CSV = "cbc_smoke_requests,cbc_smoke_emitted,cbc_ticks,cbc_tick_us,cbc_draws,cbc_draw_us"
             + ",ir_tracks,ir_nearest_cm,aam_draws,aam_model_us,munition_proxy_draws,munition_far_batches"
             + ",munition_display_us,munition_fx_us,trail_tracks,trail_segments,trail_details,trail_us"
-            + ",plume_requests,plume_emitted,pilot_deferred,rpl_deferred,rpl_chunks,rpl_queue_us,ir_new_tracks,ir_untracked_draws";
-    public static final int WORDS = 13;
-    private static final long[] client = new long[22];
-    private static final AtomicLongArray server = new AtomicLongArray(4);
+            + ",plume_requests,plume_emitted,pilot_deferred,rpl_deferred,rpl_chunks,rpl_queue_us,ir_new_tracks,ir_untracked_draws"
+            + ",capital_light_shots,capital_heavy_shots,town_light_shots,town_heavy_shots"
+            + ",chunk_decode_alloc_bytes,cbc_tick_alloc_bytes,map_tick_alloc_bytes,alloc_sampled,ai_tail_rounds,ai_nose_rounds";
+    public static final int WORDS = 18;
+    private static final long[] client = new long[26];
+    private static final AtomicLongArray server = new AtomicLongArray(10);
     private static volatile boolean active;
     private static double closest;
     public static boolean enabled() { return active; }
@@ -31,6 +33,16 @@ public final class AirCombatProbe {
         server.addAndGet(2, processed);
         server.addAndGet(3, nanos);
     }
+    public static void aircraftRounds(boolean tail,int added) {
+        if (active && added>0) server.addAndGet(tail ? 8 : 9,added);
+    }
+    public static void cityShot(boolean capital,boolean heavy) {
+        if (active) server.incrementAndGet((capital ? 4 : 6)+(heavy ? 1 : 0));
+    }
+    static void measured() { if (active) client[25]=1; }
+    public static void chunkBytes(long value) { if (active && value>0) client[22]+=value; }
+    public static void roundBytes(long value) { if (active && value>0) client[23]+=value; }
+    public static void mapBytes(long value) { if (active && value>0) client[24]+=value; }
     public static void smoke(int requested, int emitted) {
         if (!active) return;
         client[0] += requested; client[1] += emitted;
@@ -91,6 +103,16 @@ public final class AirCombatProbe {
             long first=server.getAndSet(i, 0), second=server.getAndSet(i+1, 0);
             if (row != null) row[at+10+i/2] = pack(first, i==2 ? second/1000 : second);
         }
+        for (int i=4;i<8;i+=2) {
+            long a=server.getAndSet(i,0), b=server.getAndSet(i+1,0);
+            if (row!=null) row[at+13+(i-4)/2]=pack(a,b);
+        }
+        if (row!=null) {
+            row[at+15]=pack(client[22],client[23]);
+            row[at+16]=pack(client[24],client[25]);
+        }
+        long tail=server.getAndSet(8,0), nose=server.getAndSet(9,0);
+        if (row!=null) row[at+17]=pack(tail,nose);
         java.util.Arrays.fill(client, 0);
         closest = Double.POSITIVE_INFINITY;
     }

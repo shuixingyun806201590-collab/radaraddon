@@ -39,7 +39,7 @@ final class DhGroundStallSampler {
                 && captures < 3 && sinceCapture >= 500_000_000L;
     }
     private volatile boolean active;
-    private volatile int attempts, discarded, expensive;
+    private volatile int attempts, discarded, expensive, gated;
     private volatile long maxCaptureNs;
     private Thread worker;
     DhGroundStallSampler(Thread target,long origin) { this(target,origin,false); }
@@ -100,19 +100,31 @@ final class DhGroundStallSampler {
                     && (retryAt == 0 || t - retryAt >= 0)
                     && steadyDue(t - s, slowScore, lastSteady == 0 ? Long.MAX_VALUE : t - lastSteady, steadyAttempts, light);
             if(ordinary || late || steady) {
-                if (steady) { steadyAttempts++; lastSteady=t; }
-                else if(late) { lateAttempts++; lateInFrame++; lastLate=t; }
-                else { attempts++; perInterval++; }
-                lastCapture=s;
-                Thread.State state=target.getState();
-                StackTraceElement[] stack=target.getStackTrace();
-                long end=System.nanoTime();
-                String owner="";
-                if(!steady && !light && LOCK_OWNER && active && sky==s && state==Thread.State.WAITING && ownerFrame!=s && end-t<EXPENSIVE_CAPTURE && isDhReadLock(stack)) {
-                    ownerFrame=s;
-                    owner=ownerEvidence(target);
-                    end=System.nanoTime();
+                if (!com.yourname.radaraddon.debug.StallCaptureGate.enter(t,t-s)) {
+                    gated++;
+                    retryAt=t+500_000_000L;
+                    lastCapture=s;
+                    continue;
                 }
+                Thread.State state;
+                StackTraceElement[] stack;
+                long end;
+                String owner="";
+                try {
+                    if (!active || sky!=s) continue;
+                    if (steady) { steadyAttempts++; lastSteady=t; }
+                    else if(late) { lateAttempts++; lateInFrame++; lastLate=t; }
+                    else { attempts++; perInterval++; }
+                    lastCapture=s;
+                    state=target.getState();
+                    stack=target.getStackTrace();
+                    end=System.nanoTime();
+                    if(!steady && !light && LOCK_OWNER && active && sky==s && state==Thread.State.WAITING && ownerFrame!=s && end-t<EXPENSIVE_CAPTURE && isDhReadLock(stack)) {
+                        ownerFrame=s;
+                        owner=ownerEvidence(target);
+                        end=System.nanoTime();
+                    }
+                } finally { com.yourname.radaraddon.debug.StallCaptureGate.leave(t,System.nanoTime()); }
                 long cost=end-t;
                 maxCaptureNs=Math.max(maxCaptureNs,cost);
                 if(cost>=EXPENSIVE_CAPTURE) expensive++;
@@ -167,10 +179,10 @@ final class DhGroundStallSampler {
     String report() {
         StringBuilder b=new StringBuilder("\n== Optional slow-frame stacks (observational, not CPU percentages) ==\n");
         b.append("Captured ").append(samples.size()).append(" of at most ").append(light?64:LIMIT)
-            .append("; threshold ").append(light?100:80).append("ms; regular starts below 2s; capture may perturb timings.\n");
+            .append("; threshold ").append(light?100:80).append("ms; shared stack guard below 1.5s; capture may perturb timings.\n");
         b.append("Optional DH lock-owner capture: ").append(!light && LOCK_OWNER).append("; one attempt per interval, owner may be unavailable.\n");
         b.append("Attempts ").append(attempts).append('/').append(light?64:ATTEMPT_LIMIT)
-            .append("; discarded ").append(discarded).append("; expensive captures ").append(expensive)
+            .append("; pressure/busy gate skips ").append(gated).append("; discarded ").append(discarded).append("; expensive captures ").append(expensive)
             .append("; max capture ms ").append(maxCaptureNs/1e6).append("; per interval limit ").append(PER_INTERVAL)
             .append("; capture spacing 300ms, 3s or 15s by measured cost. Snapshot may omit an in-flight capture.\n");
         for(String s:samples) b.append(s);

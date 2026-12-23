@@ -62,27 +62,36 @@ public final class ServerTickStallProbe {
                 Thread target = server;
                 if (target == null || worker != Thread.currentThread()) return;
                 lastTick = tick;
-                StringBuilder report = new StringBuilder(2048);
-                report.append(FlightLuaTask.status());
-                append(report, target, 36);
-                if (PAIRED && started == tick && System.nanoTime() - now < 5_000_000L) {
-                    // Enumerate live references only. Never collect stacks of unrelated threads.
-                    long lua = FlightLuaTask.activeWorker();
-                    ThreadGroup root = target.getThreadGroup();
-                    if (root == null) return;
-                    while (root.getParent() != null) root = root.getParent();
-                    Thread[] candidates = new Thread[1024];
-                    int n = root.enumerate(candidates, true);
-                    boolean physics = false;
-                    for (int i = 0; i < n && started == tick && System.nanoTime() - now < 5_000_000L; ++i) {
-                        Thread thread = candidates[i];
-                        if (lua > 0 && thread.getId() == lua) append(report, thread, 20);
-                        else if (!physics && thread.getName().startsWith("Physics thread")) {
-                            append(report, thread, 16);
-                            physics = true;
+                if (!StallCaptureGate.enter(now,now-tick)) {
+                    retry=now+2_000_000_000L;
+                    RadarAddonMod.LOGGER.warn("[TickStall] elapsedMs={} captureSkipped=pressure_or_busy", (now-tick)/1_000_000L);
+                    continue;
+                }
+                StringBuilder report;
+                try {
+                    if (started!=tick || worker!=Thread.currentThread()) continue;
+                    report = new StringBuilder(2048);
+                    report.append(FlightLuaTask.status());
+                    append(report, target, 36);
+                    if (PAIRED && started == tick && System.nanoTime() - now < 5_000_000L) {
+                        // Enumerate live references only. Never collect stacks of unrelated threads.
+                        long lua = FlightLuaTask.activeWorker();
+                        ThreadGroup root = target.getThreadGroup();
+                        if (root == null) return;
+                        while (root.getParent() != null) root = root.getParent();
+                        Thread[] candidates = new Thread[1024];
+                        int n = root.enumerate(candidates, true);
+                        boolean physics = false;
+                        for (int i = 0; i < n && started == tick && System.nanoTime() - now < 5_000_000L; ++i) {
+                            Thread thread = candidates[i];
+                            if (lua > 0 && thread.getId() == lua) append(report, thread, 20);
+                            else if (!physics && thread.getName().startsWith("Physics thread")) {
+                                append(report, thread, 16);
+                                physics = true;
+                            }
                         }
                     }
-                }
+                } finally { StallCaptureGate.leave(now,System.nanoTime()); }
                 long end = System.nanoTime();
                 retry = end + cooldown(end - now);
                 if (worker != Thread.currentThread()) return;

@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import rbasamoyai.createbigcannons.effects.particles.smoke.TrailSmokeParticleData;
 import rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile;
@@ -19,7 +20,7 @@ import rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjec
 /** Client only. The integrated server shares this transformed class, so it must always pass through. */
 @Mixin(value = AbstractAutocannonProjectile.class, remap = false)
 abstract class MixinAutocannonTrailBudget {
-    @Unique private static MethodHandle radar$trailStart, radar$trailSelect, radar$trailEnd;
+    @Unique private static MethodHandle radar$trailStart, radar$trailSelect, radar$trailEnd, radar$trailLife;
     @Unique private static boolean radar$trailUnavailable;
     @Unique private int radar$trailRequested, radar$trailEmitted, radar$trailMask;
     @Unique private long radar$trailStarted;
@@ -34,14 +35,23 @@ abstract class MixinAutocannonTrailBudget {
                 Class<?> bridge = Class.forName("com.yourname.radaraddon.client.perf.CbcVisualWork", true,
                         mod.getClass().getClassLoader());
                 MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+                radar$trailLife = lookup.findStatic(bridge, "trailLife", MethodType.methodType(int.class, int.class));
                 radar$trailSelect = lookup.findStatic(bridge, "select", MethodType.methodType(int.class, Entity.class, int.class));
                 radar$trailEnd = lookup.findStatic(bridge, "endTick", MethodType.methodType(void.class, long.class, int.class, int.class));
-                radar$trailStart = lookup.findStatic(bridge, "start", MethodType.methodType(long.class));
+                radar$trailStart = lookup.findStatic(bridge, "startTick", MethodType.methodType(long.class));
             }
             radar$trailStarted = (long) radar$trailStart.invokeExact();
         } catch (Throwable ex) {
             radar$trailFallback(ex);
         }
+    }
+
+    @ModifyArg(method = {"m_8119_()V", "tick()V"}, index = 0, remap = false, require = 0,
+            at = @At(value = "INVOKE", target = "Lrbasamoyai/createbigcannons/effects/particles/smoke/TrailSmokeParticleData;<init>(I)V"))
+    private int radar$smokeLife(int original) {
+        if (radar$trailUnavailable || radar$trailLife == null || !((Entity)(Object)this).level().isClientSide) return original;
+        try { return (int) radar$trailLife.invokeExact(original); }
+        catch (Throwable ex) { radar$trailFallback(ex); return original; }
     }
 
     // CBC 5.8.3edited has exactly two such calls (10 + optionally 20 samples).

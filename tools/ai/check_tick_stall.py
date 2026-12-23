@@ -53,7 +53,7 @@ class Test {
 """
 with tempfile.TemporaryDirectory() as t:
  f=Path(t)/p.name
- f.write_text(s,encoding='utf8')
- subprocess.run(['javac','-encoding','utf8',str(f)],check=True)
+ f.write_text('import com.yourname.radaraddon.debug.StallCaptureGate;\n'+s,encoding='utf8')
+ subprocess.run(['javac','-encoding','utf8','-d',t,str(p.parent/'StallCaptureGate.java'),str(p.parents[1]/'dhground/DhGroundMemoryGuard.java'),str(f)],check=True)
  for paired in ['true','false']:
   subprocess.run(['java','-Dradaraddon.pairedStallStacks='+paired,'-cp',t,'Test'],check=True)

@@ -11,6 +11,7 @@ public final class AirCombatReport {
     private final int[] spikes = new int[LABELS.length];
     private final long[] sums = new long[LABELS.length];
     private final long[] maximumUs = new long[6];
+    private final long[] details=new long[10];
     private long smoke, admitted, plume, emitted, pilot, yields, queue, views;
     private long cbcUntil = Long.MIN_VALUE, firstUntil = Long.MIN_VALUE;
 
@@ -31,6 +32,11 @@ public final class AirCombatReport {
         boolean near = (row[at+3] >>> 32) <= 9_600;
         int group = ir ? (cbc ? 4 : near ? 3 : 2) : (cbc ? 1 : 0);
         add(group,duration);
+        for(int k=0;k<5;k++) {
+            long word=row[at+13+k];
+            details[k*2]+=word & 0xffffffffL;
+            details[k*2+1]+=word >>> 32;
+        }
         if (start < firstUntil) add(5,duration);
         smoke += row[at] & 0xffffffffL;
         admitted += row[at] >>> 32;
@@ -72,6 +78,13 @@ public final class AirCombatReport {
            .append(" plume=").append(emitted).append('/').append(plume)
            .append(" IR new tracks=").append(views).append(" pilot deferrals=").append(pilot)
            .append(" RPL yields=").append(yields).append(" dequeue attempts=").append(queue).append('\n');
+        out.append("  integrated reports (counts, no projectile identity): capital light/heavy=")
+           .append(details[0]).append('/').append(details[1]).append(" other town light/heavy=")
+           .append(details[2]).append('/').append(details[3]).append(" aircraft tail/nose=")
+           .append(details[8]).append('/').append(details[9]).append('\n');
+        out.append("  main-thread allocated bytes (nested, not retained): chunk packet=").append(details[4])
+           .append(" CBC tick=").append(details[5]).append(" map tick=").append(details[6])
+           .append(" metered frames=").append(details[7]).append('\n');
         out.append("  peak_us [CBC tick, CBC draw, AAM model, proxy pass, trail, RPL queue] ")
            .append(Arrays.toString(maximumUs)).append('\n');
     }

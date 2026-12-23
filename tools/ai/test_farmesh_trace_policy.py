@@ -29,5 +29,5 @@ public class TracePolicyCheck {
 }"""
 with tempfile.TemporaryDirectory() as d:
  p=Path(d)/"TracePolicyCheck.java";p.write_text(java)
- subprocess.run(["javac","-d",d,str(base/"DhGroundColourDemand.java"),str(base/"DhGroundStallSampler.java"),str(p)],check=True)
+ subprocess.run(["javac","-d",d,str(base/"DhGroundColourDemand.java"),str(base/"DhGroundStallSampler.java"),str(base.parents[1]/"debug/StallCaptureGate.java"),str(base.parent/"DhGroundMemoryGuard.java"),str(p)],check=True)
  subprocess.run(["java","-cp",d,"com.yourname.radaraddon.dhground.client.TracePolicyCheck"],check=True)

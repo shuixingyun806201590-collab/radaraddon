@@ -47,6 +47,16 @@ public final class WorldMapEngine {
     private WorldMapEngine(){}
 
     public void tick(Minecraft mc) {
+        if (!com.yourname.radaraddon.debug.AirCombatProbe.enabled()) { tickMap(mc); return; }
+        long start=com.yourname.radaraddon.debug.AllocationMeter.start();
+        try { tickMap(mc); }
+        finally {
+            com.yourname.radaraddon.debug.AirCombatProbe.mapBytes(
+                    com.yourname.radaraddon.debug.AllocationMeter.delta(start));
+        }
+    }
+
+    private void tickMap(Minecraft mc) {
         ticks++;drainRetired(2);
         if(mc.level==null&&activeLevel!=null)onLogout();
         if(mc.level==null||mc.player==null||!VsPhysics.isLiveLevel(mc.level))return;
@@ -63,17 +73,21 @@ public final class WorldMapEngine {
             epoch=WorldMapDisk.beginSession(dir);suspended=false;revision++;
             WorldMapDh.onLogout();WorldMapPreview.onLogout();WorldMapSharedAtlas.onLogout();
         }
-        WorldMapPreview.tick(mc,mc.level);WorldMapSharedAtlas.tick(mc,mc.level);drainLoads(2);
+        boolean tight=com.yourname.radaraddon.dhground.DhGroundMemoryGuard.emergency()
+                && com.yourname.radaraddon.world.TerrainPacing.recent(System.nanoTime())>0;
+        WorldMapPreview.tick(mc,mc.level);WorldMapSharedAtlas.tick(mc,mc.level);drainLoads(tight?1:2);
         views.entrySet().removeIf(e->ticks-e.getValue().lastTick>12);
         if(retired.size()>=MAX_TILES){warning="正在保存先前世界的地图";return;}
-        WorldMapViewport view=nextView();if(view!=null)prefetch(view,6);
+        WorldMapViewport view=nextView();if(view!=null)prefetch(view,tight?3:6);
         long until=System.nanoTime()+(view==null?650_000:1_500_000);
         // Always retain a low-power survey of already loaded client chunks. The server's
         // shared atlas does not write this client's replay cache on its own.
         if(ticks%4==0||view!=null&&WorldMapSharedAtlas.unavailable())sampleLoaded(mc,view,until);
-        drainShared(512);drainPreview(64);foldIncrementally(1024,System.nanoTime()+600_000);
+        boolean background=tight && view==null && !mapOpen && !hudPanel;
+        drainShared(background?128:512);drainPreview(background?16:64);
+        foldIncrementally(background?256:1024,System.nanoTime()+(background?250_000:600_000));
         // All seed surveys share these four slots per second, including the broad replay map.
-        if(ticks%5==0){
+        if(ticks%(background?10:5)==0){
             // This cursor advances only on request slots. Reusing the every-tick cursor
             // would serve the same panel forever when exactly five panels are open.
             boolean recordingSlot=(surveySlot++&1)==0;

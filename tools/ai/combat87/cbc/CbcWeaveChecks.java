@@ -32,6 +32,7 @@ public final class CbcWeaveChecks extends ProbeService {
             assert calls(node, "$trailBegin") == 1;
             assert calls(node, "$trailFinish") > 0;
             assert calls(node, "$trailParticle") == 2;
+            assert calls(node, "$smokeLife") == 2;
             assert calls(node, "m_6485_") == 2;
         } else {
             assert calls(node, "$beginDraw") == 1;

@@ -18,7 +18,7 @@ public final class AirCombatProbeTest {
     }
 
     public static void main(String[] args) throws InterruptedException {
-        String zero = "0,0,0,0,0,0,0,-1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0";
+        String zero = "0,0,0,0,0,0,0,-1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0"+",0".repeat(10);
         AirCombatProbe.smoke(8,3);
         expect(sample(),zero);
         AirCombatProbe.enable(true);
@@ -36,12 +36,19 @@ public final class AirCombatProbeTest {
         AirCombatProbe.trail(9001,3,8,4);
         AirCombatProbe.plume(100,7);
         Thread t = new Thread(() -> {
+            AirCombatProbe.cityShot(true,false);
+            AirCombatProbe.cityShot(false,true);
+            AirCombatProbe.aircraftRounds(true,6);
+            AirCombatProbe.aircraftRounds(false,3);
             AirCombatProbe.pilotDeferred();
             AirCombatProbe.projectileQueue(6,1,10010);
         });
+        AirCombatProbe.chunkBytes(456);
+        AirCombatProbe.roundBytes(321);
+        AirCombatProbe.mapBytes(654);
         t.start();
         t.join();
-        expect(sample(),"20,4,2,4,1,5,2,500,1,6,2,1,7,8,3,8,4,9,100,7,1,1,6,10,1,1");
+        expect(sample(),"20,4,2,4,1,5,2,500,1,6,2,1,7,8,3,8,4,9,100,7,1,1,6,10,1,1,1,0,0,1,456,321,654,0,6,3");
         expect(sample(),zero);
         AirCombatProbe.infrared(0,0,0);
         AirCombatProbe.pilotDeferred();
@@ -70,6 +77,6 @@ public final class AirCombatProbeTest {
         for (String part : new String[]{"other n=1","CBC only n=1","IR + CBC n=1","IR >96m n=1",
                 "IR <=96m n=1 fps=16.7 p99_ms=60.00 max_ms=60.00 over50=1","first seen (overlap) n=3"})
             if (!out.toString().contains(part)) throw new AssertionError(out);
-        System.out.println("PASS 26 column mapping, nearest, disabled, per-frame drain, session reset");
+        System.out.println("PASS 36 column mapping, nearest, disabled, per-frame drain, session reset");
     }
 }
