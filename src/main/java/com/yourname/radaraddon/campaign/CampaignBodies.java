@@ -136,6 +136,7 @@ public final class CampaignBodies {
     static void release(ServerLevel l,long id){
         if(id<=0)return;
         com.yourname.radaraddon.ai.BvrAirGhost.detachCampaign(l,id);
+        com.yourname.radaraddon.deadlystrike.DsAirPilotClaim.retire(id);
         com.yourname.radaraddon.deadlystrike.DsHooks.clear(id);com.yourname.radaraddon.ai.AiFarKeep.release(l,id);
         if(VsPhysics.shipById(l,id) instanceof org.valkyrienskies.core.api.ships.ServerShip vs&&vs.getSlug()!=null&&vs.getSlug().startsWith("ai_campaign_"))vs.setSlug("ai_"+id);
     }
@@ -578,7 +579,7 @@ public final class CampaignBodies {
         CampaignAiPilots.tick(l,d,u,ship); // CZ-1: the stronghold's new attack types and the nuke bomber are flown by the new AI; SH-1: every warship by the ship AI
         CampaignFlightRuntime.advance(l,u,ship);
         boolean piloted = u.kind == CampaignKind.FIGHTER
-                ? com.yourname.radaraddon.ai.BvrAirGhost.drivenNow(l,u.shipId)
+                ? com.yourname.radaraddon.deadlystrike.DsAirPilotClaim.driven(u.shipId,l.getGameTime())
                 : com.yourname.radaraddon.ai.BvrAirGhost.isPiloted(u.shipId);
         if(u.kind!=CampaignKind.SHIP&&!piloted&&!CampaignAiPilots.flies(u.shipId)){
             if(holdsPilot(l,ship,u.shipId))u.taovMuted=true;else if(u.taovMuted&&com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.release(l,ship,com.yourname.radaraddon.compat.taov.TaovPilotOwner.CAMPAIGN))u.taovMuted=false;}
@@ -682,6 +683,7 @@ public final class CampaignBodies {
             network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));vs.setSlug(slug(u));
         }
         com.yourname.radaraddon.ai.BvrAirGhost.detachCampaign(l,u.shipId);
+        com.yourname.radaraddon.deadlystrike.DsAirPilotClaim.retire(u.shipId);
         u.flightRuntime=null;
         u.pilotReturnFirst=u.pilotReturnLast=-1;
         u.representation="LIVE";u.generation++;u.farSince=-1;u.missingSince=-1;u.diagnostic="";d.setDirty();

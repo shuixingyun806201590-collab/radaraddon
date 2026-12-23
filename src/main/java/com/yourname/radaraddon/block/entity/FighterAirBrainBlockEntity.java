@@ -27,7 +27,13 @@ public class FighterAirBrainBlockEntity extends BlockEntity {
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
 		Object ship = VS2ReflectionHelper.getShipManagingPos(sl, pos);
 		long myId = ship == null ? 0L : VS2ReflectionHelper.getShipId(ship);
-		if (myId == 0L) return;
+		if (myId == 0L || com.yourname.radaraddon.campaign.CampaignFlightRuntime.ownsBrain(sl,myId,e)) return;
+		drive(sl,pos,e,ship,myId);
+	}
+
+	/** The campaign dispatches the same saved pilot even when a shipyard block
+	 * isn't ticking. Its console and program keep their existing lifecycle. */
+	public static void drive(ServerLevel sl, BlockPos pos, FighterAirBrainBlockEntity e, Object ship, long myId) {
 		if (!DsAirPilotClaim.tryOnce(myId, sl.getGameTime())) {
 			return;
 		}

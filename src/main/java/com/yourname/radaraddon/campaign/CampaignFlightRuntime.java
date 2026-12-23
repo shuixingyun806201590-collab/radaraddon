@@ -8,6 +8,11 @@ import com.yourname.radaraddon.munition.terrain.LeasePurpose;
 import com.yourname.radaraddon.vs2.VsAheadConfig;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import com.yourname.radaraddon.block.entity.BvrAirBrainBlockEntity;
+import com.yourname.radaraddon.block.entity.FighterAirBrainBlockEntity;
+import com.yourname.radaraddon.deadlystrike.DsAirPilotClaim;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.server.level.ServerLevel;
 
 /** World-owned, ephemeral. No block ticker or fake player drives a campaign fighter. */
@@ -17,6 +22,7 @@ public final class CampaignFlightRuntime {
     private long tick = Long.MIN_VALUE;
     private boolean protectedFlight, pilotReported, guardReported;
     private BlockPos reference;
+    private BlockEntity brain;
     private long nextReference;
 
     private CampaignFlightRuntime(CampaignUnit u) {
@@ -42,6 +48,13 @@ public final class CampaignFlightRuntime {
     public static boolean schedules(ServerLevel level, long id) {
         var u = active(level, id);
         return u != null && u.kind == CampaignKind.FIGHTER;
+    }
+
+    public static boolean ownsBrain(ServerLevel l, long id, BlockEntity be) {
+        var u = active(l,id);
+        if (u == null || u.kind != CampaignKind.FIGHTER) return false;
+        var flight = current(u);
+        return u.shell || flight != null && flight.brain == be;
     }
 
     public static boolean managed(ServerLevel level, long id) {
@@ -87,18 +100,39 @@ public final class CampaignFlightRuntime {
             AiFarKeep.pulse(l,id,u.pos.x,u.pos.y,u.pos.z);
         }
         if (u.kind != CampaignKind.FIGHTER || CampaignAiPilots.flies(id) || CampaignWreck.falling(u)) return;
+        if (brain!=null && (brain.isRemoved() || brain.getLevel()!=l || !l.hasChunkAt(brain.getBlockPos()))) {
+            brain=null;
+            nextReference=now;
+        }
         if (now >= nextReference || reference != null && !l.hasChunkAt(reference)) {
-            // A blueprint may have no ai_air ticker. Use the actual flight block as the scan origin.
             reference = TaovAirFlightBridge.flightBlock(l, ship);
+            if (reference==null) {
+                var box = VsPhysics.localBounds(ship);
+                if (box!=null) reference=BlockPos.containing(box.getCenter());
+            }
             if (reference != null && !l.hasChunkAt(reference)) reference=null;
             nextReference = now + (reference == null ? 5 : 40);
-        }
-        if (reference != null && l.hasChunkAt(reference)) {
-            BvrAirGhost.driveCampaign(l, reference, ship, id);
-            if (!pilotReported && BvrAirGhost.drivenNow(l,id)) {
-                com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Flight85] fighter {} scheduled by campaign",id);
-                pilotReported=true;
+            if (reference!=null && brain==null) {
+                ExistingBlockEntities.forEach(l,reference,32,24,32,be -> {
+                    if (brain==null && !be.isRemoved() && (be instanceof BvrAirBrainBlockEntity
+                            || be instanceof FighterAirBrainBlockEntity)
+                            && VsPhysics.shipId(VsPhysics.shipAt(l,be.getBlockPos()))==id) brain=be;
+                });
+                if (brain!=null) BvrAirGhost.detachCampaign(l,id);
             }
+        }
+        if (DsAirPilotClaim.driven(id,now)) return;
+        if (brain instanceof BvrAirBrainBlockEntity bvr) {
+            BvrAirBrainBlockEntity.drive(l,bvr.getBlockPos(),bvr,ship,id);
+        } else if (brain instanceof FighterAirBrainBlockEntity fighter) {
+            FighterAirBrainBlockEntity.drive(l,fighter.getBlockPos(),fighter,ship,id);
+        } else if (reference != null) {
+            BvrAirGhost.driveCampaign(l, reference, ship, id);
+        }
+        if (!pilotReported && DsAirPilotClaim.driven(id,now)) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Flight85] fighter {} scheduled by campaign ({})",
+                    id,brain==null ? "virtual pilot" : brain.getClass().getSimpleName());
+            pilotReported=true;
         }
     }
 }

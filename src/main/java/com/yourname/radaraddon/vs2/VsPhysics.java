@@ -284,13 +284,13 @@ public final class VsPhysics {
    public static boolean isShipyardBlock(Level level, BlockPos pos) {
       return pos != null && VS2ReflectionHelper.isOfficialShipyardChunk(level, pos.getX() >> 4, pos.getZ() >> 4);
    }
-   @Nullable
    /** Keep the original integer bounds for schematic callbacks. The MC box
     * deliberately widens zero extents and cannot prove a single-block hull. */
    public static Object localVoxelBounds(Object ship) throws ReflectiveOperationException {
       return ship==null ? null : ReflectCache.publicMethod(ship.getClass(),"getShipAABB").invoke(ship);
    }
 
+   @Nullable
    public static AABB localBounds(Object ship) { return ship == null ? null : VS2ReflectionHelper.getShipyardAABB(ship); }
    public static Level shipLevel(Level fallback, Object ship) {
       ServerLevel yard = ship == null ? null : VS2ReflectionHelper.getShipyardLevel(ship);
@@ -746,11 +746,6 @@ public final class VsPhysics {
       return true;
    }
 
-   /**
-    * VSPEED-2: is this ship, right now, too fast for chunks to be made about it, its physics ground given ahead of it by
-    * VsTerrainAhead instead (config noNewChunksSpeed, and two seconds after)? Whoever keeps world chunks about a ship for its
-    * physics' sake asks only for saved ones then (world/ChunkDemand.saved). Server thread.
-    */
    /** The aircraft guard only borrows the VS terrain feed already running for this live hull. */
    public static boolean aircraftTerrainReady(ServerLevel level, long id) {
       if (!isLiveLevel(level) || !VsAheadConfig.noNewChunks()) return false;
@@ -760,6 +755,11 @@ public final class VsPhysics {
       return age >= 0 && age <= 2;
    }
 
+   /**
+    * VSPEED-2: is this ship, right now, too fast for chunks to be made about it, its physics ground given ahead of it by
+    * VsTerrainAhead instead (config noNewChunksSpeed, and two seconds after)? Whoever keeps world chunks about a ship for its
+    * physics' sake asks only for saved ones then (world/ChunkDemand.saved). Server thread.
+    */
    public static boolean tooFastForChunks(@Nullable net.minecraft.server.level.ServerLevel level, long shipId) {
       return VsTerrainAhead.carries(level, shipId);
    }

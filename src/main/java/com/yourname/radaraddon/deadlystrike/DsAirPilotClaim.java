@@ -12,6 +12,14 @@ public final class DsAirPilotClaim {
 	private DsAirPilotClaim() {
 	}
 
+	public static boolean driven(long id, long tick) {
+		return TICK.getOrDefault(id,Long.MIN_VALUE)==tick;
+	}
+
+	public static void retire(long id) {
+		TICK.remove(id);
+	}
+
 	public static boolean tryOnce(long shipId, long gameTime) {
 		if (shipId <= 0L) {
 			return false;

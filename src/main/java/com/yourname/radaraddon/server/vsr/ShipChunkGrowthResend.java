@@ -260,6 +260,10 @@ public final class ShipChunkGrowthResend {
 				}
 			}
 		}
+        // AI seats are VS observers with no client renderer. Never construct a
+        // packet or read a dormant chunk solely for synthetic players.
+        to.removeIf(p -> p instanceof net.minecraftforge.common.util.FakePlayer
+                || level.getServer().getPlayerList().getPlayer(p.getUUID()) != p);
 		if (to.isEmpty()) return false;
         if (chunk==null) {
             // The next tick rechecks identity and all viewers. No stale player

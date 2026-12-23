@@ -197,9 +197,13 @@ public class BvrAirBrainBlockEntity extends BlockEntity implements DsConsoleHost
 		}
 		Object ship = VS2ReflectionHelper.getShipManagingPos(sl, pos);
 		long myId = ship == null ? 0L : VS2ReflectionHelper.getShipId(ship);
-		if (myId == 0L) {
-			return;
-		}
+		if (myId == 0L || com.yourname.radaraddon.campaign.CampaignFlightRuntime.ownsBrain(sl,myId,e)) return;
+		drive(sl,pos,e,ship,myId);
+	}
+
+	/** The campaign dispatches the same saved pilot even when a shipyard block
+	 * isn't ticking. Its console and program keep their existing lifecycle. */
+	public static void drive(ServerLevel sl, BlockPos pos, BvrAirBrainBlockEntity e, Object ship, long myId) {
 		if (!com.yourname.radaraddon.deadlystrike.DsRtbExchange.hostReady(sl, pos, e.deployMarker())) return;
         DsBrainV2Attach.ensure(sl, pos, e.brainText(), e.runtimeV2);
 		if (e.jdam && e.customProgram && !DsGraphProgram.looksLikePgm(e.program)) {
