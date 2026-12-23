@@ -48,6 +48,7 @@ def generate(out):
                 begin = (begin.replace("level.getServer().getAverageTickTime()", "mean")
                          .replace("level.getServer().getTickCount()", "turn")
                          .replace("FlightWorkPressure.active()", "false")
+                         .replace("FlightWorkPressure.level()", "0")
                          .replace("com.yourname.radaraddon.world.FlightFramePressure.recent(now)", "0")
                          .replace("enabled(level)", "true").replace("hasFocus(level)", "false"))
                 args = "null,true,true" if "boolean unfinished" in begin else "null,true"

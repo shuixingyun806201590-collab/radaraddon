@@ -73,6 +73,8 @@ final class RadarMesh {
         counts[2] = vertexCount(dish);
     }
 
+    boolean staticIcon() { return layer != null; }
+
     void render(PoseStack pose, MultiBufferSource buffers, int light,
                 AesaArrayBlockEntity be, Direction facing, float partial) {
         if (layer == null) {

@@ -135,6 +135,7 @@ public final class CampaignBodies {
      */
     static void release(ServerLevel l,long id){
         if(id<=0)return;
+        com.yourname.radaraddon.ai.BvrAirGhost.detachCampaign(l,id);
         com.yourname.radaraddon.deadlystrike.DsHooks.clear(id);com.yourname.radaraddon.ai.AiFarKeep.release(l,id);
         if(VsPhysics.shipById(l,id) instanceof org.valkyrienskies.core.api.ships.ServerShip vs&&vs.getSlug()!=null&&vs.getSlug().startsWith("ai_campaign_"))vs.setSlug("ai_"+id);
     }
@@ -315,7 +316,7 @@ public final class CampaignBodies {
             }
             if(u.live()){
                 if(VsPhysics.shipById(l,u.shipId)==null){if(missing(l,d,u))live--;continue;}
-                u.missingSince=-1;if(!u.shell)lease(l,u); // a shell holds no world-chunk lease
+                u.missingSince=-1;if(!u.shell&&!CampaignFlightRuntime.guarded(l,u))lease(l,u); // a shell holds no world-chunk lease
                 double distance=CampaignRuntime.near(l,u.pos);
                 // Flying home out past `materialize`: no player will meet it, so it gives its physics slot back now (10-23: six live aircraft going
                 // home to a node 3300 blocks out sat inside dropRange 4100 for good, "实体上限 6/6", and nothing new became real near the player).
@@ -403,7 +404,7 @@ public final class CampaignBodies {
             }
             if(u.air!=null&&spawnNs>0)u.air.spawnMs=spawnNs/1e6;
             if(spawnNs>0){int hold=paceGate.spawned(d.clock,u.blueprint,spawnNs);if(hold>0){CampaignBudget.spike(hold);
-                com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign spawn of {} {} took {} ms in TAOV: other heavy campaign work waits {} ticks, the next spawn {} ticks",u.contact,u.blueprint,spawnNs/1_000_000L,hold,paceGate.coolUntil()-d.clock);}}
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign spawn of {} {} took {} ms in assembly: other heavy campaign work waits {} ticks, the next spawn {} ticks",u.contact,u.blueprint,spawnNs/1_000_000L,hold,paceGate.coolUntil()-d.clock);}}
             if(made||!u.representation.equals("VIRTUAL")){u.spawnFails=0;u.spawnHoldUntil=-1;d.nextSpawn=d.clock+d.config.ticks("spawn_gap");
                 if(!formationMate(d,u))return;formation=u.group;continue;}
             // Spawn chunk still loading (user 10-19: far units never appeared, only ones already over the player): the chunk lease lasts 2 s,
@@ -575,6 +576,7 @@ public final class CampaignBodies {
         // Hulls without a radaraddon ghost pilot (e.g. the il-28 without racks/radar) were never steered by the campaign: steer them here,
         // and hand them back to TAOV's own attack AI when the campaign releases the stick.
         CampaignAiPilots.tick(l,d,u,ship); // CZ-1: the stronghold's new attack types and the nuke bomber are flown by the new AI; SH-1: every warship by the ship AI
+        CampaignFlightRuntime.advance(l,u,ship);
         if(u.kind!=CampaignKind.SHIP&&!com.yourname.radaraddon.ai.BvrAirGhost.isPiloted(u.shipId)&&!CampaignAiPilots.flies(u.shipId)){
             if(holdsPilot(l,ship,u.shipId))u.taovMuted=true;else if(u.taovMuted&&com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.release(l,ship,com.yourname.radaraddon.compat.taov.TaovPilotOwner.CAMPAIGN))u.taovMuted=false;}
         // Keep the flight and physics-terrain tickets with a fast aircraft (lease() runs once a second with a 3-chunk radius).
@@ -603,7 +605,7 @@ public final class CampaignBodies {
         var info=AIVehicleBlackboard.getDefault();var template=find(u.blueprint);if(template!=null){info.namespace=template.namespace;info.name=template.name;info.type=template.vehicleType;info.profession=template.profession;info.strength=template.strengthReference;}
         info.team="campaign_"+u.faction+"_"+u.id;info.dropLoots=false;info.maxTime=-1;info.isInBattle=true;info.isFriendly=false;info.targetingType=AITargetingTypes.NORMAL;return info;
     }
-    /** Spawning always goes through TAOV's own API (same path as /cai spawn); strategic damage stays on the unit. */
+    /** Fixed-wing aircraft use a prepared layout when supported; strategic damage stays on the unit. */
     private static boolean materialize(ServerLevel l,CampaignSavedData d,CampaignUnit u,boolean mate){
         CampaignCitySiege.beforeSpawn(l,u); // a town's siege jet/bomber: out of town and at cruise height first, and its spawn point logged (user 11-06)
         lease(l,u);
@@ -633,7 +635,19 @@ public final class CampaignBodies {
         try{
             AIVehicleBlackboard bb=info(u);bb.generateDistance=4000;
             long t0=System.nanoTime();
-            AISpawnResult result;com.yourname.radaraddon.compat.taov.TaovBuildScope.enter(l);try{result=TaovAISpawningUtils.spawnVehicleFromUnit(template,u.pos,l,bb);}finally{com.yourname.radaraddon.compat.taov.TaovBuildScope.exit(l);spawnNs=Math.max(1,System.nanoTime()-t0);} // PERF2-S: TAOV's own time
+            AISpawnResult result;
+            CampaignAirframe frame=u.pendingFrame;
+            u.pendingFrame=null;
+            com.yourname.radaraddon.compat.taov.TaovBuildScope.enter(l);
+            try {
+                if(frame!=null) {
+                    d.airframes.publishing(l);
+                    result=frame.publish(l,u.pos,bb);
+                } else result=TaovAISpawningUtils.spawnVehicleFromUnit(template,u.pos,l,bb);
+            } finally {
+                com.yourname.radaraddon.compat.taov.TaovBuildScope.exit(l);
+                spawnNs=Math.max(1,System.nanoTime()-t0);
+            }
             if(result==null||result.status!=AISpawnResult.Status.SUCCESS||result.id<=0){u.diagnostic="spawn_rejected";u.representation="VIRTUAL";if(result!=null&&result.id>0)dropOrphan(l,result.id);return false;}
             u.shipId=result.id;d.shipsChanged();Object ship=VsPhysics.shipById(l,u.shipId);
             if(ship==null){u.diagnostic="awaiting_spawn_ack";return false;}
@@ -715,7 +729,7 @@ public final class CampaignBodies {
     }
     /** Inside the representation lease (radius 3 = fully loaded), with a chunk to spare for its border. */
     static final int SPAWN_READY=2;
-    private static void lease(ServerLevel l,CampaignUnit u){
+    static void lease(ServerLevel l,CampaignUnit u){
         var cp=new net.minecraft.world.level.ChunkPos(BlockPos.containing(u.pos));
         com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.retain(l,u.id,com.yourname.radaraddon.munition.terrain.LeasePurpose.REPRESENTATION,Set.of(cp.toLong()));
         com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l,u.id,cp,com.yourname.radaraddon.munition.terrain.LeasePurpose.REPRESENTATION,3);

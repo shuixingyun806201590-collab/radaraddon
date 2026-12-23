@@ -269,7 +269,8 @@ public final class AiFarKeep {
 		// that was never made it holds no ticket at all (every chunk once asked for is generated to the end, long after the hull
 		// has gone: 11-18, container). TICKETS / DIM are kept all the same: the hull is still ours to keep (holdsChunksFor), its
 		// TAOV pilot must not get its own view-distance tickets back.
-		boolean carried = com.yourname.radaraddon.vs2.VsPhysics.tooFastForChunks(sl, shipId);
+		boolean corridor = com.yourname.radaraddon.campaign.CampaignFlightRuntime.guarded(sl, shipId);
+		boolean carried = corridor || com.yourname.radaraddon.vs2.VsPhysics.tooFastForChunks(sl, shipId);
 		boolean ask = !carried || com.yourname.radaraddon.world.ChunkDemand.saved(sl, next.x, next.z, RADIUS + 2);
 		if (old != null && (!ask || oldDim == null || oldDim != dimKey || old.x != next.x || old.z != next.z)) {
 			try {
@@ -282,6 +283,14 @@ public final class AiFarKeep {
 			TICKETS.put(shipId, next);
 			DIM.put(shipId, dimKey);
 		} catch (Throwable ignored) {
+		}
+		if (corridor) {
+			// VS already predicts this flight. Don't submit a second fan of terrain
+			// or lead requests through disk lookups for an ungenerated route.
+			dropLead(sl, shipId);
+			dropTerrain(sl, shipId);
+			LAST.remove(shipId);
+			return;
 		}
 		lead(sl, shipId, x, z, here, carried);
 		terrain(sl, shipId, x, z, carried);

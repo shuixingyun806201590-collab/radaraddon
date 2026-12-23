@@ -53,6 +53,11 @@ public final class TieredAirborneRadarModels extends SimplePreparableReloadListe
         models = Map.copyOf(loaded);
     }
 
+    public boolean staticIcon(AirborneRadarHardware hardware) {
+        RadarMesh mesh = models.get(hardware);
+        return mesh != null && mesh.staticIcon();
+    }
+
     public void render(AirborneRadarHardware hardware, PoseStack pose, MultiBufferSource buffers, int light, Direction facing) {
         render(hardware, pose, buffers, light, facing, null, 0);
     }

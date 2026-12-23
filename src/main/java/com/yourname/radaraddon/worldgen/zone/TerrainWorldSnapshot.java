@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.ToDoubleBiFunction;
 import java.util.zip.CheckedOutputStream;
 import java.util.zip.CRC32;
 
@@ -30,6 +31,7 @@ public final class TerrainWorldSnapshot {
 	private final long guideFingerprint;
 	private final long baseTerrainFingerprint;
 	private final boolean ready;
+	private final TerrainWorldScope scalarBinding;
 
 	private TerrainWorldSnapshot(Object owner, long seed, ZoneDistanceTable table, ContinentGuide guide,
 			double[] polygonX, double[] polygonZ, long baseTerrainFingerprint, boolean ready) {
@@ -42,6 +44,7 @@ public final class TerrainWorldSnapshot {
 		this.guideFingerprint = ready ? fingerprint(guide) : 0L;
 		this.baseTerrainFingerprint = baseTerrainFingerprint;
 		this.ready = ready;
+		this.scalarBinding = ready ? new TerrainWorldScope(this) : null;
 	}
 
 	/** Called before preparing this server's table/guide. Old captured snapshots remain readable, but become obsolete. */
@@ -117,6 +120,24 @@ public final class TerrainWorldSnapshot {
 		TerrainWorldScope scope = new TerrainWorldScope(snapshot, BOUND.get());
 		BOUND.set(scope);
 		return scope;
+	}
+
+	/**
+	 * Ore and aquifer probes can enter the same router once per block with no outer job binding.
+	 * Keep the previous binding on the Java stack for this synchronous operation. The marker is
+	 * immutable in use and never exposed to callers. Explicit scopes still own their close tokens.
+	 * Pass a non-capturing method reference so the call itself needs no per-sample object.
+	 */
+	public <F, C> double sampleBound(F function, C context, ToDoubleBiFunction<F, C> evaluate) {
+		if (!ready) throw new IllegalArgumentException("Terrain snapshot is not ready");
+		TerrainWorldScope previous = BOUND.get();
+		if (previous != null && previous.snapshot() == this) return evaluate.applyAsDouble(function, context);
+		BOUND.set(scalarBinding);
+		try {
+			return evaluate.applyAsDouble(function, context);
+		} finally {
+			close(scalarBinding, previous);
+		}
 	}
 
 	/** For the terrain getters only. A bound null guide/table must not fall back to another world's global state. */

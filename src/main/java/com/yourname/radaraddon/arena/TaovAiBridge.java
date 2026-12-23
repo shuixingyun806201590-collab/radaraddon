@@ -339,6 +339,21 @@ public final class TaovAiBridge {
     }
 
     /** Builds one blank hull into TAOV's pool now (the slow part of a spawn: VS assembly plus parking it), ahead of need. */
+    // Consume the checked blank, not an arbitrary first slot. There are no
+    // world mutations, callbacks or yields between this removal and construction.
+    public static boolean claimBlank(ServerLevel level, Object expected, long id) {
+        ensure();
+        if (!present || expected == null || id <= 0 || !level.getServer().isSameThread()) return false;
+        try {
+            if (expected != managerField.get(null)) return false;
+            if (!(availableField.get(expected) instanceof Set<?> slots) || !slots.remove(id)) return false;
+            POOLED.remove(id);
+            return true;
+        } catch (IllegalAccessException ex) {
+            throw new IllegalStateException("TAOV blank ownership inaccessible", ex);
+        }
+    }
+
     public static boolean joinBlank(ServerLevel level) {
         ensure();
         if (!present || level == null) return false;

@@ -2,9 +2,7 @@ package com.yourname.radaraddon.dhground.client;
 
 import com.yourname.radaraddon.client.perf.FlightTraceContext;
 
-import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
-import java.util.List;
 import java.util.Locale;
 import com.yourname.radaraddon.debug.CombatPerfProbe;
 import net.minecraft.client.Minecraft;
@@ -30,7 +28,7 @@ final class DhGroundFrameTrace {
 	private static final int C_START = 0, C_WHOLE = 1, C_STAGE = 2, C_PART = C_STAGE + STAGES, C_GC_N = C_PART + DhGroundFrameClock.ALL, C_GC_MS = C_GC_N + 1,
 		C_SERVER = C_GC_MS + 1, C_MESH = C_SERVER + 1, C_LANDING=C_MESH+1, C_TAIL=C_LANDING+8, C_FLIGHT=C_TAIL+DhGroundFrameTail.WIDTH, C_HEAP=C_FLIGHT+DhGroundMesh.FLIGHT_TRACE_WIDTH, C_COMBAT=C_HEAP+1, C_LIGHT=C_COMBAT+com.yourname.radaraddon.debug.CombatPerfProbe.WIDTH, C_GPU=C_LIGHT+com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_WIDTH, C_EXTRA=C_GPU+3, C_CONTEXT=C_EXTRA+5,
         C_VERIFY=C_CONTEXT+1, C_PRESENT=C_VERIFY+1, C_GENERATED=C_PRESENT+1,
-        C_DETAIL=C_GENERATED+1, W=C_DETAIL+CombatPerfProbe.DETAIL_WIDTH;
+        C_DETAIL=C_GENERATED+1, C_GC_SPLIT=C_DETAIL+CombatPerfProbe.DETAIL_WIDTH, W=C_GC_SPLIT+FlightTraceGc.WIDTH;
     private static final long[] extra=new long[3];
     private static long allocStart;
     private static final long[] discarded=new long[com.yourname.radaraddon.debug.CombatPerfProbe.WIDTH];
@@ -49,7 +47,7 @@ final class DhGroundFrameTrace {
             sampler=new DhGroundStallSampler(Thread.currentThread(),t0,!stacks);
             sampler.start();
         }
-		return "[DhGround] frame trace started"+(stacks?" with slow-frame stacks":sampler!=null?" with bounded 100ms stack samples":"")+"; fly normally, then /radar_farmesh trace stop";
+		return "[DhGround] frame trace started"+(stacks?" with slow-frame stacks":sampler!=null?" with bounded slow-frame stack samples":"")+"; fly normally, then /radar_farmesh trace stop";
 	}
 	static String stopManual() {
 		if(!manual) return "[DhGround] no manual trace running";
@@ -64,17 +62,15 @@ final class DhGroundFrameTrace {
 		} catch(java.io.IOException e) { return "[DhGround] trace save failed: "+e.getClass().getSimpleName(); }
 		finally { sampler=null; }
 	}
-	private static long t0, frameStart, gcN, gcMs;
+	private static long t0, frameStart;
 	private static final long[] STAMP = new long[STAGES];
-	private static List<GarbageCollectorMXBean> gcs;
+	private static FlightTraceGc gc;
 
 	static void start() {
 		if (rows == null) rows = new long[CAP * W];
 		n = 0;
 		frameStart = 0;
-		gcs = ManagementFactory.getGarbageCollectorMXBeans();
-		gcN = gcCount();
-		gcMs = gcTime();
+		gc = new FlightTraceGc(ManagementFactory.getGarbageCollectorMXBeans());
 		t0 = System.nanoTime();
 		java.util.Arrays.fill(STAMP, -1);
 		on = true;
@@ -123,11 +119,7 @@ final class DhGroundFrameTrace {
 			rows[o + C_WHOLE] = t - frameStart;
 			for (int s = 0; s < STAGES; s++) rows[o + C_STAGE + s] = STAMP[s];
 			System.arraycopy(partNow, 0, rows, o + C_PART, DhGroundFrameClock.ALL);
-			long g = gcCount(), gm = gcTime();
-			rows[o + C_GC_N] = g - gcN;
-			rows[o + C_GC_MS] = gm - gcMs;
-			gcN = g;
-			gcMs = gm;
+			gc.sample(rows, o + C_GC_N, o + C_GC_SPLIT);
 			rows[o + C_SERVER] = serverTick();
 			rows[o + C_MESH] = DhGroundConfig_mesh() ? 1 : 0;
 			DhGroundMesh.landingTrace(rows,o+C_LANDING);
@@ -144,13 +136,13 @@ final class DhGroundFrameTrace {
             com.yourname.radaraddon.debug.CombatPerfProbe.drain(discarded,0);
             CombatPerfProbe.drainDetails(null,0);
             DhGroundFrameTail.presented(null,0);
-            gcN=gcCount(); gcMs=gcTime();
+            gc.sample(null, 0, 0);
 		}
 		allocStart=allocated;
         java.util.Arrays.fill(extra,-1L);
         frameStart = t;
 		DhGroundFrameTail.boundary(t);
-		if(sampler!=null) sampler.boundary(t);
+		if(sampler!=null) sampler.boundary(t, n == 0 ? 0 : at(frames() - 1, C_CONTEXT));
 		java.util.Arrays.fill(STAMP, -1);
 	}
 
@@ -173,18 +165,6 @@ final class DhGroundFrameTrace {
 		} catch (RuntimeException racing) {
 			return -1;
 		}
-	}
-
-	private static long gcCount() {
-		long c = 0;
-		for (GarbageCollectorMXBean b : gcs) c += Math.max(0, b.getCollectionCount());
-		return c;
-	}
-
-	private static long gcTime() {
-		long c = 0;
-		for (GarbageCollectorMXBean b : gcs) c += Math.max(0, b.getCollectionTime());
-		return c;
 	}
 
 	private static long at(int i, int c) {
@@ -270,8 +250,10 @@ final class DhGroundFrameTrace {
 		long heapPeak = 0, heapSum = 0, gcTotal = 0;
 		for (int i = 0; i < m; i++) { heapPeak = Math.max(heapPeak, at(i, C_HEAP)); heapSum += at(i, C_HEAP); gcTotal += at(i, C_GC_N); }
 		long heapMax = Runtime.getRuntime().maxMemory() >> 20;
-		b.append(String.format(Locale.ROOT, "heap: max %d MiB, in use mean %d / peak %d MiB (%.0f%%); collections %d (%.1f a second)\n",
+		b.append(String.format(Locale.ROOT, "heap: max %d MiB, in use mean %d / peak %d MiB (%.0f%%); legacy MXBean events %d (%.1f a second)\n",
 			heapMax, heapSum / m, heapPeak, heapMax > 0 ? 100.0 * heapPeak / heapMax : 0, gcTotal, gcTotal / Math.max(1e-9, sum / 1e9)));
+        appendGc(b, m);
+        appendRecovery(b, m);
 		// Retain all-interval statistics for comparison. Call counts do not prove display presentation.
 		long[] single = new long[m];
 		int singleN = 0, multiN = 0, unknownN = 0, singleOver100 = 0;
@@ -299,7 +281,7 @@ final class DhGroundFrameTrace {
         appendCombatWindows(b,m,"FX",CombatPerfProbe.CLIENT_FX_CALLS,-1);
 		b.append("slowest 20 (t s from start, whole ms | sky>solid(incl. DH) solid>transl transl>end, ms | this mod: ");
 		for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(p == 0 ? "" : ", ").append(DhGroundFrameClock.NAMES[p]);
-		b.append(" ms | GC n/ms | server tick ms | mesh):\n");
+		b.append(" ms | raw MXBean n/ms | server tick ms | mesh):\n");
 		Integer[] idx = new Integer[m];
 		for (int i = 0; i < m; i++) idx[i] = i;
 		java.util.Arrays.sort(idx, (x, y) -> Long.compare(w[y], w[x]));
@@ -369,7 +351,7 @@ final class DhGroundFrameTrace {
     static String csv() {
 		StringBuilder b = new StringBuilder("t_ms,whole_ms,solid_ms,transl_ms,level_ms");
 		for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(',').append(DhGroundFrameClock.NAMES[p].replace(' ', '_')).append("_ms");
-		b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies,level_event_end_ms,render_end_begin_ms,render_end_done_ms,next_render_start_begin_ms,next_render_start_done_ms,flip_ms,poll_ms,flip_calls,poll_calls,render_thread_cpu_ms,level_end_events,low_cruise,cruise_pressure,colour_pending,ready_parts,truth_pending,requests_held_total,build_held_total,slow_flush_total,fence_busy_total,heap_used_mb,").append(com.yourname.radaraddon.debug.CombatPerfProbe.CSV).append(',').append(com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_CSV).append(",gpu_interval_ns,gpu_sky_level_ns,gpu_level_render_end_ns,after_entities_ns,after_block_entities_ns,after_particles_ns,render_alloc_bytes,gap_2s,context_flags,render_evidence,present_completed,generated_completed,").append(CombatPerfProbe.DETAIL_CSV).append('\n');
+		b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies,level_event_end_ms,render_end_begin_ms,render_end_done_ms,next_render_start_begin_ms,next_render_start_done_ms,flip_ms,poll_ms,flip_calls,poll_calls,render_thread_cpu_ms,level_end_events,low_cruise,cruise_pressure,colour_pending,ready_parts,truth_pending,requests_held_total,build_held_total,slow_flush_total,fence_busy_total,heap_used_mb,").append(com.yourname.radaraddon.debug.CombatPerfProbe.CSV).append(',').append(com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_CSV).append(",gpu_interval_ns,gpu_sky_level_ns,gpu_level_render_end_ns,after_entities_ns,after_block_entities_ns,after_particles_ns,render_alloc_bytes,gap_2s,context_flags,render_evidence,present_completed,generated_completed,").append(CombatPerfProbe.DETAIL_CSV).append(',').append(FlightTraceGc.CSV).append('\n');
 		int m = frames();
         b.ensureCapacity(Math.min(32_000_000, m * 420));
 		for (int i = 0; i < m; i++) {
@@ -407,6 +389,80 @@ final class DhGroundFrameTrace {
 		}
 		return b.toString();
 	}
+
+    // Offline only. Missing split beans (e.g. a JVM exposing just combined collectors)
+    // must stay unavailable, not become a healthy-looking zero-pause recording.
+    private static void appendGc(StringBuilder out, int m) {
+        long[] sum = new long[FlightTraceGc.WIDTH];
+        int activeLong = 0, withPause = 0, withCycle = 0;
+        for (int i = 0; i < m; i++) {
+            for (int j = 0; j < sum.length; j++) {
+                long v = at(i, C_GC_SPLIT + j);
+                sum[j] = sum[j] < 0 || v < 0 ? -1 : sum[j] + v;
+            }
+            if (at(i, C_CONTEXT) != 0 || at(i, C_WHOLE) <= 100_000_000L) continue;
+            activeLong++;
+            if (at(i, C_GC_SPLIT) > 0) withCycle++;
+            if (at(i, C_GC_SPLIT + 2) > 0) withPause++;
+        }
+        out.append("GC MXBeans: ").append(gc == null ? "unknown" : gc.names).append('\n');
+        out.append("GC split, all intervals: cycles=").append(sum[0]).append(" cycle_ms=").append(sum[1])
+                .append(" pauses=").append(sum[2]).append(" pause_ms=").append(sum[3]).append('\n');
+        out.append("Unflagged >100ms frames=").append(activeLong)
+                .append(" with cycle counter change=").append(sum[0] < 0 ? -1 : withCycle)
+                .append(" with pause counter change=").append(sum[2] < 0 ? -1 : withPause).append('\n');
+        out.append("gc_n/gc_ms sum all MXBeans for compatibility. Cycles can be concurrent. -1 indicates unavailable. ")
+                .append("Counter changes can overlap and describe completions, not causes. ")
+                .append("MXBean pauses do not isolate safepoint entry or per-thread allocation stalls.\n");
+    }
+
+    // End-of-frame bins, not a second server clock. A delayed server completion
+    // must be followed by an actual surplus, not just by a long rendered frame.
+    private static void appendRecovery(StringBuilder out, int m) {
+        int delayed = 0, bursts = 0, complete = 0;
+        long longest = 0, worst = 0, when = 0, span = 0, server = 0, client = 0;
+        boolean available = false;
+        for (int i = 0; i < m; i++) {
+            if (at(i, C_COMBAT + CombatPerfProbe.SERVER_TICKS) > 0) available = true;
+            long gap = detail(i, CombatPerfProbe.SERVER_GAP_NS);
+            if (gap < 150_000_000L || (at(i, C_CONTEXT) & ~2L) != 0) continue;
+            long end = at(i, C_START) + at(i, C_WHOLE);
+            // Reject any pause/menu/jump overlapping the stalled interval.
+            boolean valid = true;
+            for (int j = i - 1; j >= 0 && at(j, C_START) + at(j, C_WHOLE) > end - gap; j--)
+                if ((at(j, C_CONTEXT) & ~2L) != 0) { valid = false; break; }
+            if (!valid) continue;
+            delayed++;
+            longest = Math.max(longest, gap);
+            long elapsed = 0, s = 0, c = 0;
+            for (int j = i + 1; j < m && elapsed < 500_000_000L; j++) {
+                if ((at(j, C_CONTEXT) & ~2L) != 0 || detail(j, CombatPerfProbe.SERVER_GAP_NS) >= 150_000_000L) break;
+                elapsed += at(j, C_WHOLE);
+                s += at(j, C_COMBAT + CombatPerfProbe.SERVER_TICKS);
+                c += at(j, C_COMBAT + CombatPerfProbe.CLIENT_TICKS);
+            }
+            if (elapsed < 500_000_000L || elapsed > 750_000_000L) continue;
+            complete++;
+            long extraTicks = s - Math.max(c, (elapsed + 49_999_999L) / 50_000_000L);
+            if (extraTicks < 2) continue;
+            bursts++;
+            if (extraTicks > worst) {
+                worst = extraTicks;
+                when = end;
+                span = elapsed;
+                server = s;
+                client = c;
+            }
+        }
+        if (!available) { out.append("Integrated recovery: no server completions observed.\n"); return; }
+        out.append(String.format(Locale.ROOT, "Integrated recovery: gaps>=150ms=%d max_ms=%.2f complete_windows=%d catch_up_windows=%d%n",
+                delayed, longest / 1e6, complete, bursts));
+        if (worst > 0) out.append(String.format(Locale.ROOT,
+                "Strongest recovery after t=%.3fs: server=%d client=%d ticks over %.1f ms, excess=%d%n",
+                when / 1e9, server, client, span / 1e6, worst));
+        out.append("Frame-binned estimate: >=2 extra ticks vs both 20 TPS and client over the next ~0.5s. ")
+                .append("Excludes pauses, corrections, spark stop and incomplete windows. Unverified renders retained for tick counts.\n");
+    }
 
 	private static double q(long[] sorted, double p) {
 		int i = (int) Math.ceil(p * sorted.length) - 1;

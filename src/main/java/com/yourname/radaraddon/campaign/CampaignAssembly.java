@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 
 import static com.yourname.radaraddon.campaign.CampaignAssemblyWindow.*;
 
-/** Server-thread preflight. TAOV remains the sole owner of pool selection and repair. */
+/** Server-thread preflight. Fixed-wing aircraft prepare a specific world-local blank before publication. */
 final class CampaignAssembly {
     static final String WAIT = "taov_assembly_wait";
     private CampaignAssembly() {}
@@ -28,6 +28,7 @@ final class CampaignAssembly {
             unit.diagnostic = WAIT;
             return false;
         }
+        if (CampaignFlightRuntime.fixed(unit) && !data.airframes.prepare(level,data,unit,mate)) return false;
         unit.assemblyUntil = -1;
         return true;
     }

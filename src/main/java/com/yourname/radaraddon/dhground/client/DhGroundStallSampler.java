@@ -7,9 +7,9 @@ import java.lang.management.ThreadMXBean;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.locks.LockSupport;
 
-/** Flight trace sampler; only takes stacks after a sky-to-sky interval
- * exceeds 80ms. 256 regular samples plus a 32-entry late-stall ring, 24 frames per stack. No render-thread join.
- * Thread.getStackTrace can perturb timings; compare ordinary traces separately.
+/** Trace worker: preserve the regular and late-stall budgets, plus a sparse,
+ * separately capped sample of sustained moderate frames. No render-thread join.
+ * Thread.getStackTrace can perturb timings; capture costs are reported.
  */
 final class DhGroundStallSampler {
     static final long THRESHOLD=80_000_000L, MAX_INTERVAL=2_000_000_000L, PERIOD=30_000_000L;
@@ -23,7 +23,10 @@ final class DhGroundStallSampler {
     private final long origin;
     private final ConcurrentLinkedQueue<String> samples=new ConcurrentLinkedQueue<>();
     private final ConcurrentLinkedQueue<String> lateSamples = new ConcurrentLinkedQueue<>();
-    private volatile int lateAttempts;
+    private final ConcurrentLinkedQueue<String> steadySamples = new ConcurrentLinkedQueue<>();
+    private volatile int lateAttempts, steadyAttempts;
+    private volatile int slowScore;
+    private static final boolean STEADY = !Boolean.getBoolean("radaraddon.disableSustainedStacks");
     private volatile long sky;
 
     // The ordinary stack budget can run out several minutes before the worst
@@ -59,12 +62,23 @@ final class DhGroundStallSampler {
         worker.setPriority(Thread.NORM_PRIORITY-1);
         worker.start();
     }
-    void boundary(long t) { sky=t; }
+    void boundary(long t) { boundary(t, 0); }
+    void boundary(long t, long flags) {
+        long dt = t - sky;
+        slowScore = sky == 0 || flags != 0 || dt <= 0 || dt >= THRESHOLD ? 0
+                : Math.max(0, Math.min(6, slowScore + (dt >= 24_000_000L ? 1 : -1)));
+        sky=t;
+    }
+
+    static boolean steadyDue(long age, int score, long since, int tries, boolean light) {
+        return age >= 20_000_000L && age < THRESHOLD && score >= 3 && tries < (light ? 64 : 256)
+                && since >= (light ? 4_000_000_000L : 1_500_000_000L);
+    }
     void stop() { active=false; if(worker!=null) LockSupport.unpark(worker); }
     private void run() {
         int n=0, perInterval=0;
         long interval=0, retryAt=0;
-        long lastLate=0;
+        long lastLate=0, lastSteady=0;
         int lateInFrame=0;
         while(active && (!light || attempts<64)) {
             long s=sky,t=System.nanoTime();
@@ -73,14 +87,18 @@ final class DhGroundStallSampler {
             boolean late=!ordinary && !light && s!=0 && (retryAt==0 || t-retryAt>=0)
                     && (n>=LIMIT || attempts>=ATTEMPT_LIMIT || t-s>=MAX_INTERVAL || perInterval>=PER_INTERVAL)
                     && lateDue(t-s,lateInFrame,lastLate==0 ? Long.MAX_VALUE : t-lastLate);
-            if(ordinary || late) {
-                if(late) { lateAttempts++; lateInFrame++; lastLate=t; }
+            boolean steady = STEADY && !ordinary && !late && s != 0 && expensive < 3
+                    && (retryAt == 0 || t - retryAt >= 0)
+                    && steadyDue(t - s, slowScore, lastSteady == 0 ? Long.MAX_VALUE : t - lastSteady, steadyAttempts, light);
+            if(ordinary || late || steady) {
+                if (steady) { steadyAttempts++; lastSteady=t; }
+                else if(late) { lateAttempts++; lateInFrame++; lastLate=t; }
                 else { attempts++; perInterval++; }
                 Thread.State state=target.getState();
                 StackTraceElement[] stack=target.getStackTrace();
                 long end=System.nanoTime();
                 String owner="";
-                if(!light && LOCK_OWNER && active && sky==s && state==Thread.State.WAITING && ownerFrame!=s && end-t<EXPENSIVE_CAPTURE && isDhReadLock(stack)) {
+                if(!steady && !light && LOCK_OWNER && active && sky==s && state==Thread.State.WAITING && ownerFrame!=s && end-t<EXPENSIVE_CAPTURE && isDhReadLock(stack)) {
                     ownerFrame=s;
                     owner=ownerEvidence(target);
                     end=System.nanoTime();
@@ -94,7 +112,10 @@ final class DhGroundStallSampler {
                         (t-origin)/1e9,(s-origin)/1e9,(t-s)/1e6,(end-t)/1e6,state));
                     for(int i=0;i<Math.min(DEPTH,stack.length);i++) b.append("  at ").append(stack[i]).append('\n');
                     b.append(owner);
-                    if(late) {
+                    if (steady) {
+                        if (steadySamples.size() >= 96) steadySamples.poll();
+                        steadySamples.add(b.toString());
+                    } else if(late) {
                         if(lateSamples.size()>=32) lateSamples.poll();
                         lateSamples.add(b.toString());
                     } else {
@@ -145,6 +166,26 @@ final class DhGroundStallSampler {
         if(!light) {
             b.append("Long interval reserve, last 32 captures, attempts ").append(lateAttempts).append('\n');
             for(String s:lateSamples) b.append(s);
+        }
+        b.append("Sustained frame samples, last 96, attempts ").append(steadyAttempts)
+                .append(", retained ").append(steadySamples.size())
+                .append(". Triggered at 20–80ms after repeated >=24ms frames. Independent of the long-frame budget.\n");
+        if (!steadySamples.isEmpty()) {
+            var leaves = new java.util.HashMap<String,Integer>();
+            StringBuilder detail = new StringBuilder();
+            for (String sample : steadySamples) {
+                int start = sample.indexOf("  at ");
+                if (start >= 0) {
+                    start += 5;
+                    int end = sample.indexOf('(', start);
+                    if (end > start) leaves.merge(sample.substring(start, end), 1, Integer::sum);
+                }
+                detail.append(sample);
+            }
+            b.append("Most frequent sampled top methods (counts only):\n");
+            leaves.entrySet().stream().sorted(java.util.Map.Entry.<String,Integer>comparingByValue().reversed())
+                    .limit(8).forEach(e -> b.append("  ").append(e.getValue()).append(' ').append(e.getKey()).append('\n'));
+            b.append(detail);
         }
         return b.toString();
     }

@@ -14,6 +14,7 @@ public final class CampaignSavedData extends SavedData {
     final AirCommand air=new AirCommand();
     // Per-world transient work. No pool IDs or generation futures are persisted.
     final CampaignPoolWarm hullSupply = new CampaignPoolWarm();
+    final CampaignAirframes airframes = new CampaignAirframes();
     final CampaignTickPace tickPace = new CampaignTickPace();
     final CampaignSpawnPace spawnPace = new CampaignSpawnPace();
 

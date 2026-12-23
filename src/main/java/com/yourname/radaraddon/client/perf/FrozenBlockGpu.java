@@ -97,6 +97,17 @@ public final class FrozenBlockGpu {
 
     public boolean draw(PoseStack.Pose pose,MultiBufferSource source,int light,RenderType layer){
         if(!valid() || source!=Minecraft.getInstance().renderBuffers().bufferSource())return false;
+        return drawPrepared(pose,light,layer);
+    }
+
+    /** Only a renderer-owned immediate source may be explicitly flushed here. */
+    public boolean drawOwned(PoseStack.Pose pose,MultiBufferSource.BufferSource owned,int light,RenderType layer){
+        if(!valid() || owned == Minecraft.getInstance().renderBuffers().bufferSource())return false;
+        owned.endBatch();
+        return drawPrepared(pose,light,layer);
+    }
+
+    private boolean drawPrepared(PoseStack.Pose pose,int light,RenderType layer){
         var previous=RenderSystem.getShader();
         layer.setupRenderState();
         try{

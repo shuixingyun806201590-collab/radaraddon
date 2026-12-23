@@ -40,7 +40,16 @@ public final class BvrAirGhost {
 		Object ship = VS2ReflectionHelper.getShipManagingPos(sl, pos);
 		if (ship == null) return;
 		long myId = VS2ReflectionHelper.getShipId(ship);
-		if (myId == 0L) return;
+		if (myId == 0L || com.yourname.radaraddon.campaign.CampaignFlightRuntime.schedules(sl, myId)) return;
+		driveCampaign(sl, pos, ship, myId);
+	}
+
+	public static void detachCampaign(ServerLevel level, long id) {
+		if (WORLDS.get(id) == level) removePilot(id, level);
+	}
+
+	/** Same fit, ownership and once-per-tick gates for campaign and ordinary craft. */
+	public static void driveCampaign(ServerLevel sl, BlockPos pos, Object ship, long myId) {
 		ServerLevel previous = WORLDS.get(myId);
 		if (previous != null && previous != sl) removePilot(myId, previous);
 		long gt = sl.getGameTime();

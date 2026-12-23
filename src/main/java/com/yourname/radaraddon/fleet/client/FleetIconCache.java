@@ -8,6 +8,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.client.perf.GpuProbe;
+import com.yourname.radaraddon.client.TieredAirborneRadarItemRenderer;
+import com.yourname.radaraddon.client.TieredAirborneRadarModels;
+import com.yourname.radaraddon.item.TieredAirborneRadarBlockItem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -67,7 +70,9 @@ public final class FleetIconCache {
 	}
 
 	static boolean fleet(Item item) {
-		return IClientItemExtensions.of(item).getCustomRenderer() instanceof FleetItemRenderer;
+		var renderer = IClientItemExtensions.of(item).getCustomRenderer();
+		return renderer instanceof FleetItemRenderer
+				|| (renderer instanceof TieredAirborneRadarItemRenderer && item instanceof TieredAirborneRadarBlockItem);
 	}
 
 	/** GuiGraphics.renderItem head (MixinGuiGraphicsFleetIcon): true when the cached icon was drawn and the call is done. */
@@ -75,6 +80,10 @@ public final class FleetIconCache {
 		if (baking || failed || stack.isEmpty() || GpuProbe.off(GpuProbe.AB_ICONS)) return false;
 		Item item = stack.getItem();
 		if (!fleet(item) || stack.hasFoil()) return false;
+		// The GUI version has no block entity, motion or per-stack state.
+		// Custom/animated resource packs retain their original renderer.
+		if (item instanceof TieredAirborneRadarBlockItem radar
+				&& (stack.hasTag() || !TieredAirborneRadarModels.INSTANCE.staticIcon(radar.hardware()))) return false;
 		Minecraft mc = Minecraft.getInstance();
 		int scale = scale(mc);
 		if (scale <= 0 || !aligned(g.pose().last().pose())) return false;
@@ -183,6 +192,20 @@ public final class FleetIconCache {
 		try {
 			RenderSystem.bindTexture(scratch.getColorTextureId());
 			img.downloadTexture(0, false);
+			if (item instanceof TieredAirborneRadarBlockItem) {
+				boolean visible = false;
+				for (int y = 0; y < px; y++) for (int x = 0; x < px; x++) {
+					int alpha = img.getPixelRGBA(x, y) >>> 24;
+					if (alpha == 0) continue;
+					// Never cache an oversized, clipped or translucent replacement.
+					if (alpha != 255 || x == 0 || y == 0 || x == px - 1 || y == px - 1) {
+						CELL.put(item, NONE);
+						return;
+					}
+					visible = true;
+				}
+				if (!visible) return;
+			}
 			int idx = next++, cx = (idx % cols) * px, cy = (idx / cols) * px;
 			for (int y = 0; y < px; y++) {
 				for (int x = 0; x < px; x++) {

@@ -20,7 +20,7 @@ final class CampaignBlankPreparation {
     private boolean compatibility;
 
 
-    private static Method dispatcher() throws NoSuchMethodException {
+    static Method dispatcher() throws NoSuchMethodException {
         // The public main-thread wrapper managedBlocks on the result. Invoke its
         // scheduling half and return to the tick loop without waiting.
         for (String name : new String[]{"m_8456_", "getChunkFutureMainThread"}) {

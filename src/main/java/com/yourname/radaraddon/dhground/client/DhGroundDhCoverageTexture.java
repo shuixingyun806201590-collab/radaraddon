@@ -115,7 +115,8 @@ final class DhGroundDhCoverageTexture {
             int objectCount = DhGroundObjectClient.prepareCoverage(camera, DhGroundDhCoverageAtlas.MAX_RECTANGLES - dhCount - nearCount);
             int count = dhCount + nearCount + objectCount;
             if (count > DhGroundDhCoverageAtlas.MAX_RECTANGLES) throw new IllegalStateException("DH ownership rectangle capacity: " + count);
-            if (rectangles.length < count * 3) rectangles = new int[count * 3];
+            if (rectangles.length < count * 3)
+                rectangles = new int[DhGroundDhCoverageAtlas.capacity(count, DhGroundDhCoverageAtlas.MAX_RECTANGLES) * 3];
             for (int i = 0; i < dhCount; i++) {
                 rectangles[i * 3] = DhGroundDhCoverage.minX(i);
                 rectangles[i * 3 + 1] = DhGroundDhCoverage.minZ(i);
@@ -172,7 +173,8 @@ final class DhGroundDhCoverageTexture {
         boolean reuse = allocated && storageWidth == atlas.width() && storageHeight == atlas.height();
         allocated = false;
         int count = atlas.width() * atlas.height() * 4;
-        if (upload == null || upload.capacity() < count) upload = BufferUtils.createIntBuffer(count);
+        if (upload == null || upload.capacity() < count)
+            upload = BufferUtils.createIntBuffer(DhGroundDhCoverageAtlas.capacity(count, DhGroundDhCoverageAtlas.MAX_TEXELS * 4));
         upload.clear(); upload.put(atlas.pixels(), 0, count); upload.flip();
         int oldTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         int oldPbo = GL11.glGetInteger(GL21.GL_PIXEL_UNPACK_BUFFER_BINDING);

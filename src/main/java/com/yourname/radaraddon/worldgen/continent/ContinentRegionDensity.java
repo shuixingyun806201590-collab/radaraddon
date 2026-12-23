@@ -51,15 +51,15 @@ public record ContinentRegionDensity(DensityFunction original, DensityFunction c
 		double value;
 		if (weight <= 0.0) value = original.compute(ctx);
 		else if (weight >= 1.0) {
-			try (TerrainWorldScope ignored = sampler.bind()) { value = continent.compute(ctx); }
+			sampler.requireCurrent();
+			value = sampler.snapshot().sampleBound(continent, ctx, DensityFunction::compute);
 		} else if (mode == Mode.FINAL) {
 			double height = sampler.height(ctx.blockX(), ctx.blockZ());
 			value = Math.max(-1.0, Math.min(1.0, (height + .5 - ctx.blockY()) * .125));
 		} else {
 			double outside = original.compute(ctx);
-			try (TerrainWorldScope ignored = sampler.bind()) {
-				value = outside + (continent.compute(ctx) - outside) * weight;
-			}
+			sampler.requireCurrent();
+			value = outside + (sampler.snapshot().sampleBound(continent, ctx, DensityFunction::compute) - outside) * weight;
 		}
 		sampler.requireCurrent();
 		return value;

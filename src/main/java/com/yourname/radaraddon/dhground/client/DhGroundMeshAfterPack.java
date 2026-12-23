@@ -1249,7 +1249,7 @@ public final class DhGroundMeshAfterPack {
 			meshNear = proj.m32() / (proj.m22() - 1f);
 			meshFar = proj.m32() / (proj.m22() + 1f);
 		}
-		for (int i = 0; i < 3; i++) shader.setSampler("Sampler" + i, com.mojang.blaze3d.systems.RenderSystem.getShaderTexture(i));
+		DhGroundObjectQuadGpu.samplers(shader);
 		if (shader.MODEL_VIEW_MATRIX != null) shader.MODEL_VIEW_MATRIX.set(mv);
 		if (shader.PROJECTION_MATRIX != null) shader.PROJECTION_MATRIX.set(proj);
 		shader.apply();

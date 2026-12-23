@@ -6,7 +6,9 @@ path='src/main/java/com/yourname/radaraddon/campaign/CampaignRoadJournal.java'
 def body(s):
  return s[s.index('        try (DataInputStream in'):s.index('        } catch (IOException ex)',s.index('        try (DataInputStream in'))]
 old=body(subprocess.check_output(['git','show','4f09c029c188:'+path],cwd=root).decode())
-new=body((root/path).read_text(encoding='utf8'))
+journal=(root/path).read_text(encoding='utf8')
+new=body(journal)
+store=journal[journal.index('    final int zone;'):journal.index('    /**\n     * RD-3 rebuild')]
 src="""import it.unimi.dsi.fastutil.longs.*;
 import java.util.*;
 import java.io.*;
@@ -26,16 +28,31 @@ class Test {
   }
   static int at(int[] names,int i)throws IOException{if(i<0)return -1;if(i>=names.length)throw new IOException();return names[i];}
  }
+ static final class CampaignRoadJournal {
+"""+store+"""
+  void read(Path f)throws IOException{
+   long start=System.nanoTime();
+"""+new+"""
+  }}
+ }
+ CampaignRoadJournal next;
  void read(Path f,boolean fast)throws IOException{
   long start=System.nanoTime();
-  if(fast){
-"""+new+"""
-  }}else{
+  if (fast) {
+   next=new CampaignRoadJournal(zone);
+   next.read(f);
+  }else{
 """+old+"""
   }}
  }
  static void verify(Test a,Test b){
-  if(a.dirty!=b.dirty||!a.prior.equals(b.prior)||!a.placed.equals(b.placed))throw new AssertionError();
+  var j=b.next;
+  if(a.dirty!=j.dirty||a.prior.size()!=j.prior.size()||a.placed.size()!=j.placed.size())throw new AssertionError();
+  for(var e:a.placed.long2IntEntrySet()){
+   long key=e.getLongKey();
+   if(!j.placed.containsKey(key)||e.getIntValue()!=j.placed.get(key)||a.prior.get(key)!=j.prior.get(key))
+    throw new AssertionError("row "+key);
+  }
  }
  public static void main(String[] files)throws Exception{
   Path sample=Files.createTempFile("boundary",".bin");

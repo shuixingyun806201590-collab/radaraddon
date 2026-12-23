@@ -32,7 +32,7 @@ public final class SamModels {
  }
  /** Draw with the icon mesh while set (render thread only); FleetLauncherRenderer / FleetMissileRenderer set it by distance. */
  static void lod(boolean on){icon=on;}
- public static void reset(){MODELS.clear();LOADING.clear();SOLDIER_LOD.clear();}
+ public static void reset(){MODELS.clear();LOADING.clear();SOLDIER_LOD.clear();SamRigidMesh.reset();}
  /** Soldier models whose LOD lists are built (render thread). */
  private static final java.util.Set<String> SOLDIER_LOD=new java.util.HashSet<>();
  /**
@@ -174,6 +174,11 @@ public final class SamModels {
   }
   var out=b.getBuffer(RenderType.entityCutoutNoCull(texture(id)));
   for(SamNode node:model)node.draw(p,out,light,overlay,mask,ages,icon);
+ }
+ static void rigid(String id,PoseStack p,MultiBufferSource b,int light,int overlay,boolean owned){
+  var model=MODELS.get(id);
+  if(model!=null && SamRigidMesh.draw(id,model,p,b,light,overlay,icon,owned))return;
+  raw(id,-1,null,p,b,light,overlay);
  }
  /** Same mesh drawn again with a full-bright emissive texture (as CiwsBlockEntityRenderer's glow pass): ART-INT-1 SeaRAM. */
  public static void rawGlow(String id,ResourceLocation glow,int mask,float[] ages,PoseStack p,MultiBufferSource b,int light,int overlay){

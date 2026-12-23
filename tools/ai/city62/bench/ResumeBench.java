@@ -141,8 +141,11 @@ public final class ResumeBench {
             if (world.getBlockState(at(i))!=initial[i]) world.setBlock(pos,initial[i],FLAGS);
         var writer=writer(current);
         var journal=new CampaignRoadJournal(100);
-        journal.placed=half.placed.clone();
-        journal.prior=half.prior.clone();
+        for (var entry:half.prior.long2IntEntrySet()) {
+            long key=entry.getLongKey();
+            journal.prior.put(key,entry.getIntValue());
+            journal.placed.put(key,half.placed.get(key));
+        }
         var built=new HashSet<>(finished);
         var times=new ArrayList<Long>();
         var ticks=new ArrayList<Long>();
@@ -203,12 +206,21 @@ public final class ResumeBench {
         long wall=activeWall;
         if (paced) report("paced %s %s signal=%d turns=%d wallMs=%.3f TPS=%.3f",
                 warmup?"warm":"test",current?"new":"old",load,turns,wall*1e-6,turns*1e9/wall);
-        long hash=((long)journal.placed.hashCode()<<32)^(journal.prior.hashCode()&0xffffffffL);
+        int placedHash=0,priorHash=0;
+        for (var entry:journal.prior.long2IntEntrySet()) {
+            long key=entry.getLongKey();
+            placedHash+=Long.hashCode(key)^journal.placed.get(key);
+            priorHash+=Long.hashCode(key)^entry.getIntValue();
+        }
+        long hash=((long)placedHash<<32)^(priorHash&0xffffffffL);
         long blockHash=0;
         for (int i=0;i<initial.length;i++) blockHash=31*blockHash+Block.getId(world.getBlockState(at(i)));
         if (expected==Long.MIN_VALUE) {
             expected=hash;
-            expectedPrior=journal.prior.clone();
+            expectedPrior=new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap(journal.size());
+            expectedPrior.defaultReturnValue(-1);
+            for (var entry:journal.prior.long2IntEntrySet())
+                expectedPrior.put(entry.getLongKey(),entry.getIntValue());
         } else if (expected!=hash) {
             int changes=0;
             for (var entry:journal.prior.long2IntEntrySet()) {

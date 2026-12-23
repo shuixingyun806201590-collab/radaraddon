@@ -79,11 +79,25 @@ final class DhGroundObjectQuadGpu implements AutoCloseable {
         glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, count);
     }
 
+    private static final String[] SAMPLERS = {"Sampler0", "Sampler1", "Sampler2"};
+    private static final Integer[] TEXTURES = new Integer[SAMPLERS.length];
+
+    // Hundreds of pages can share one binding. Still read every live texture
+    // and update the shader's own sampler map even across reloads and passes.
+    static void samplers(ShaderInstance shader) {
+        for (int i = 0; i < SAMPLERS.length; i++) {
+            int current = RenderSystem.getShaderTexture(i);
+            Integer id = TEXTURES[i];
+            if (id == null || id.intValue() != current) TEXTURES[i] = id = current;
+            shader.setSampler(SAMPLERS[i], id);
+        }
+    }
+
     void draw(Matrix4f mv, Matrix4f projection, ShaderInstance shader, boolean afterPack) {
         try {
             if (afterPack) DhGroundMeshAfterPack.beginTier(mv, projection, shader);
             else {
-                for (int i = 0; i < 3; i++) shader.setSampler("Sampler" + i, RenderSystem.getShaderTexture(i));
+                samplers(shader);
                 if (shader.MODEL_VIEW_MATRIX != null) shader.MODEL_VIEW_MATRIX.set(mv);
                 if (shader.PROJECTION_MATRIX != null) shader.PROJECTION_MATRIX.set(projection);
                 shader.apply();

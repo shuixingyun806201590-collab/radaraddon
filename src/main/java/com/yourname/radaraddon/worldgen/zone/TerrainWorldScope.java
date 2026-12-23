@@ -13,6 +13,13 @@ public final class TerrainWorldScope implements AutoCloseable {
 		this.thread = Thread.currentThread();
 	}
 
+	/** Private to synchronous sample evaluation. Never returned by bind(), never closed, never retains a thread. */
+	TerrainWorldScope(TerrainWorldSnapshot snapshot) {
+		this.snapshot = snapshot;
+		this.previous = null;
+		this.thread = null;
+	}
+
 	TerrainWorldSnapshot snapshot() { return snapshot; }
 
 	@Override

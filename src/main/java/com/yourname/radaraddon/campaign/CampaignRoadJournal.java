@@ -1,7 +1,6 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
-import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -27,13 +26,127 @@ final class CampaignRoadJournal {
     /** VERSION 2 (JRN-1): the states by name (CampaignStateNames); 1, their run-time numbers, still read. */
     private static final int MAGIC = 0x52445231, VERSION = 2, CAP = 24_000_000;
     final int zone;
-    Long2IntOpenHashMap prior = new Long2IntOpenHashMap(), placed = new Long2IntOpenHashMap();
+    // Position -> dense row. Keep a single index so the two state IDs are
+    // always captured and deleted together, even when a worker is writing.
+    private Long2IntOpenHashMap index = new Long2IntOpenHashMap();
+    private static final int SHIFT = 11, ROWS = 1 << SHIFT, MASK = ROWS - 1;
+    // Each row: packed position followed by the prior and placed IDs.
+    private long[][] pages = new long[4][];
+    private final java.util.BitSet shared = new java.util.BitSet();
+    final Column prior = new Column(true), placed = new Column(false);
     boolean dirty, loaded;
 
     CampaignRoadJournal(int zone) {
         this.zone = zone;
-        prior.defaultReturnValue(-1);
-        placed.defaultReturnValue(-1);
+        index.defaultReturnValue(-1);
+    }
+
+    // Owned by the server, or by the detached loader before adoption. The
+    // writer sees only frozen pages and never changes this ownership bitmap.
+    private long[] writable(int row) {
+        int p = row >>> SHIFT;
+        if (p == pages.length) pages = java.util.Arrays.copyOf(pages, p * 2);
+        if (pages[p] == null) pages[p] = new long[ROWS * 2];
+        else if (shared.get(p)) {
+            pages[p] = pages[p].clone();
+            shared.clear(p);
+        }
+        return pages[p];
+    }
+
+    private long[][] snapshot(int count) {
+        int n = (count + MASK) >>> SHIFT;
+        long[][] frozen = java.util.Arrays.copyOf(pages, n);
+        shared.set(0, n);
+        return frozen;
+    }
+
+    private static long pair(int before, int after) {
+        return ((long)before << 32) | (after & 0xffffffffL);
+    }
+
+    private long states(int row) {
+        return pages[row >>> SHIFT][(row & MASK) * 2 + 1];
+    }
+
+    // First write wins for prior during building. Loading a duplicate record
+    // must still replace both IDs (the file reader historically did this).
+    private void putRow(long key, int before, int after, boolean load) {
+        int next = index.size();
+        int row = index.putIfAbsent(key, next);
+        if (row < 0) {
+            long[] page = writable(next);
+            int at = (next & MASK) * 2;
+            page[at] = key;
+            page[at + 1] = pair(before, after);
+        } else {
+            long old = states(row);
+            long value = pair(load ? before : (int)(old >>> 32), after);
+            if (value != old) writable(row)[(row & MASK) * 2 + 1] = value;
+        }
+    }
+
+    private void removeRow(long key) {
+        int row = index.remove(key);
+        if (row < 0) return;
+        int last = index.size();
+        if (row != last) {
+            long[] tail = pages[last >>> SHIFT];
+            int src = (last & MASK) * 2, dst = (row & MASK) * 2;
+            long[] page = writable(row);
+            page[dst] = tail[src];
+            page[dst + 1] = tail[src + 1];
+            index.put(page[dst], row);
+        }
+        if ((last & MASK) == 0) {
+            pages[last >>> SHIFT] = null;
+            shared.clear(last >>> SHIFT);
+        }
+    }
+
+    /** Existing journal readers use key order from the hash index. Roof and
+     * tram repairs also replace individual placed IDs through this view. */
+    final class Column {
+        private final boolean before;
+
+        Column(boolean before) { this.before = before; }
+        int size() { return index.size(); }
+        boolean isEmpty() { return index.isEmpty(); }
+        boolean containsKey(long key) { return index.containsKey(key); }
+        int get(long key) {
+            int row = index.get(key);
+            return row < 0 ? -1 : value(row);
+        }
+        private int value(int row) {
+            long both = states(row);
+            return before ? (int)(both >>> 32) : (int)both;
+        }
+        void put(long key, int id) {
+            if (before) putRow(key, id, placed.get(key), true);
+            else putRow(key, -1, id, false);
+            dirty = true;
+        }
+        it.unimi.dsi.fastutil.longs.LongSet keySet() {
+            return it.unimi.dsi.fastutil.longs.LongSets.unmodifiable(index.keySet());
+        }
+        Entries long2IntEntrySet() { return new Entries(); }
+
+        final class Entries implements Iterable<Cursor> {
+            @Override public Cursor iterator() { return fastIterator(); }
+            Cursor fastIterator() { return new Cursor(); }
+        }
+
+        // All callers consume the entry immediately. Keep the original fast
+        // iterator's allocation behaviour even for very large cities.
+        final class Cursor implements java.util.Iterator<Cursor> {
+            private final it.unimi.dsi.fastutil.objects.ObjectIterator<it.unimi.dsi.fastutil.longs.Long2IntMap.Entry>
+                    rows = index.long2IntEntrySet().fastIterator();
+            private it.unimi.dsi.fastutil.longs.Long2IntMap.Entry entry;
+            public boolean hasNext() { return rows.hasNext(); }
+            public Cursor next() { entry = rows.next(); return this; }
+            long getLongKey() { return entry.getLongKey(); }
+            int getIntValue() { return value(entry.getIntValue()); }
+        }
     }
 
     /**
@@ -73,8 +186,7 @@ final class CampaignRoadJournal {
             n++;
             stale.remove(k);
             BlockState mine = Block.stateById(placed.get(k)), want = Block.stateById(prior.get(k)), cur = l.getBlockState(p);
-            placed.remove(k);
-            prior.remove(k);
+            removeRow(k);
             dirty = true;
             if (CampaignVillages.owns(l, p) || mine == null || want == null || cur.getBlock() != mine.getBlock()) continue;   // somebody changed it since: theirs now
             if (l.setBlock(p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS)) CampaignFarPreparation.changed(l, p.getX() >> 4, p.getZ() >> 4);
@@ -101,8 +213,7 @@ final class CampaignRoadJournal {
     void note(BlockPos pos, BlockState before, BlockState after) {
         long k = pos.asLong();
         stale.remove(k);
-        prior.putIfAbsent(k, Block.getId(before));
-        placed.put(k, Block.getId(after));
+        putRow(k, Block.getId(before), Block.getId(after), false);
         dirty = true;
     }
 
@@ -125,8 +236,7 @@ final class CampaignRoadJournal {
             if (l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) continue;   // waits for the chunk; never loads it
             n++;
             BlockState mine = Block.stateById(placed.get(k)), want = Block.stateById(prior.get(k)), cur = l.getBlockState(p);
-            placed.remove(k);
-            prior.remove(k);
+            removeRow(k);
             dirty = true;
             if (CampaignVillages.owns(l, p) || mine == null || want == null || cur.getBlock() != mine.getBlock()) continue;   // somebody changed it since: theirs now
             if (l.setBlock(p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS)) CampaignFarPreparation.changed(l, p.getX() >> 4, p.getZ() >> 4);
@@ -145,8 +255,7 @@ final class CampaignRoadJournal {
         p.set(k);
         if (l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) return false;
         BlockState mine = Block.stateById(placed.get(k)), want = Block.stateById(prior.get(k)), cur = l.getBlockState(p);
-        placed.remove(k);
-        prior.remove(k);
+        removeRow(k);
         dirty = true;
         if (CampaignVillages.owns(l, p) || mine == null || want == null || cur.getBlock() != mine.getBlock()) return false;
         if (l.setBlock(p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS)) CampaignFarPreparation.changed(l, p.getX() >> 4, p.getZ() >> 4);
@@ -193,13 +302,9 @@ final class CampaignRoadJournal {
             int[] names = version >= 2 ? CampaignStateNames.read(in) : null;
             int n = in.readInt();
             if (n < 0 || n > CAP) throw new IOException("road journal size " + n);
-            // Records arrive in the writer's hash-table iteration order, not random order.
-            // Growing from tiny tables causes long probe chains at intermediate sizes.
-            if (n > 16 && prior.isEmpty() && placed.isEmpty()) {
-                prior = new Long2IntOpenHashMap(Math.min(n, 4_000_000));
-                placed = new Long2IntOpenHashMap(Math.min(n, 4_000_000));
-                prior.defaultReturnValue(-1);
-                placed.defaultReturnValue(-1);
+            if (n > 16 && index.isEmpty()) {
+                index = new Long2IntOpenHashMap(Math.min(n, 4_000_000));
+                index.defaultReturnValue(-1);
             }
             byte[] bytes = new byte[Math.min(n, 4096) * 16];
             java.nio.ByteBuffer records = java.nio.ByteBuffer.wrap(bytes); // big endian, as DataOutputStream
@@ -210,8 +315,8 @@ final class CampaignRoadJournal {
                 for (int i = 0; i < count; i++) {
                     long k = records.getLong();
                     int a = records.getInt(), b = records.getInt();
-                    prior.put(k, names == null ? a : CampaignStateNames.at(names, a));
-                    placed.put(k, names == null ? b : CampaignStateNames.at(names, b));
+                    putRow(k, names == null ? a : CampaignStateNames.at(names, a),
+                            names == null ? b : CampaignStateNames.at(names, b), true);
                 }
                 left -= count;
             }
@@ -228,46 +333,53 @@ final class CampaignRoadJournal {
     /** CAMP-PERF: set from the writer's thread when a write of this journal failed; the next save writes it anew. */
     private final java.util.concurrent.atomic.AtomicBoolean writeFailed = new java.util.concurrent.atomic.AtomicBoolean();
 
-    /**
-     * CAMP-PERF (spark 11-23: 7 s in one save on the server thread, 2 M entries compressed): the server thread only copies the
-     * entries out (three arrays, in the map's order); naming the states, compressing and writing happen on
-     * {@link CampaignFileWriter}'s thread, to a side file moved over the old one when whole. The file is byte for byte what it was.
-     */
+    /** A save captures references to immutable pages. Mutations copy only
+     * touched 32 KiB pages. Different pending saves may safely share pages
+     * even when the writer coalesces jobs or a previous write fails. */
     boolean persisted() { return !dirty && !CampaignFileWriter.busy() && !writeFailed.get(); }
 
     void save(MinecraftServer server) {
         if (writeFailed.getAndSet(false)) dirty = true;
         if (!dirty) return;
-        dirty = false;
+        int n = size();
+        if (n > CAP) {
+            RadarAddonMod.LOGGER.warn("Campaign road journal of zone {} exceeds the readable record limit ({}), keeping previous file", zone, n);
+            return;
+        }
         java.util.function.Consumer<Throwable> failed = ex -> {
             writeFailed.set(true);
             RadarAddonMod.LOGGER.warn("Campaign road journal of zone {} not saved (tried again at the next save): {}", zone, ex.toString());
         };
-        if (placed.isEmpty()) { CampaignFileWriter.delete(file(server), failed); return; }
-        int n = placed.size(), i = 0;
-        long[] keys = new long[n];
-        int[] before = new int[n], after = new int[n];
-        // Millions of entries per city. Copy primitive values immediately from the reusable cursor.
-        var entries = placed.long2IntEntrySet().fastIterator();
-        while (entries.hasNext()) {
-            var e = entries.next();
-            keys[i] = e.getLongKey();
-            before[i] = prior.get(keys[i]);
-            after[i++] = e.getIntValue();
+        if (n == 0) CampaignFileWriter.delete(file(server), failed);
+        else {
+            long[][] frozen = snapshot(n);
+            CampaignFileWriter.write(file(server), raw -> write(raw, frozen, n), failed);
         }
-        CampaignFileWriter.write(file(server), raw -> write(raw, keys, before, after), failed);
+        dirty = false;
     }
 
-    /** The file's content from a snapshot (the writer's thread; touches nothing of the game but the registry's state names). */
-    static void write(java.io.OutputStream raw, long[] keys, int[] before, int[] after) throws IOException {
+    /** Same V2 palette and record format. Physical order is now dense row
+     * order; each file has its own palette, and entries are keyed by position. */
+    private static void write(java.io.OutputStream raw, long[][] pages, int n) throws IOException {
         try (DataOutputStream out = new DataOutputStream(new java.io.BufferedOutputStream(new GZIPOutputStream(raw, 1 << 16), 1 << 16))) {
             out.writeInt(MAGIC);
             out.writeInt(VERSION);
             CampaignStateNames.Out names = new CampaignStateNames.Out();
-            for (int i = 0; i < keys.length; i++) { names.index(before[i]); names.index(after[i]); }
+            for (int row = 0; row < n; row++) {
+                long both = pages[row >>> SHIFT][(row & MASK) * 2 + 1];
+                names.index((int)(both >>> 32));
+                names.index((int)both);
+            }
             names.write(out);
-            out.writeInt(keys.length);
-            for (int i = 0; i < keys.length; i++) { out.writeLong(keys[i]); out.writeInt(names.index(before[i])); out.writeInt(names.index(after[i])); }
+            out.writeInt(n);
+            for (int row = 0; row < n; row++) {
+                long[] page = pages[row >>> SHIFT];
+                int at = (row & MASK) * 2;
+                long both = page[at + 1];
+                out.writeLong(page[at]);
+                out.writeInt(names.index((int)(both >>> 32)));
+                out.writeInt(names.index((int)both));
+            }
         }
     }
 }

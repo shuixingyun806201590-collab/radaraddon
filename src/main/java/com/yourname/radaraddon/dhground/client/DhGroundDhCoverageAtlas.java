@@ -59,7 +59,7 @@ final class DhGroundDhCoverageAtlas {
                 && Arrays.equals(input,0,count*3,rectangles,0,count*3)) return false;
         int oldCount = inputCount;
         inputCount=-1;
-        if (pending.length < count) pending = new long[count];
+        if (pending.length < count) pending = new long[capacity(count, MAX_RECTANGLES)];
         // Signed packed order: empty coarse (negative), DH, near, fine, solid coarse.
         // Reuse each unchanged source independently, including when a preceding
         // source grew or shrank. Compare all triples, never just their hashes.
@@ -101,7 +101,7 @@ final class DhGroundDhCoverageAtlas {
         long texels = (long) nextWidth * nextHeight;
         if (texels > MAX_TEXELS) throw new IllegalArgumentException("DH ownership atlas capacity: " + texels + " texels");
         int values = (int) texels * 4;
-        if (pixels.length < values) pixels = new int[values];
+        if (pixels.length < values) pixels = new int[capacity(values, MAX_TEXELS * 4)];
         else Arrays.fill(pixels, 0, values, 0);
         int header = 0;
         for (int level = 0; level < MAX_LEVELS; level++) if (used[level]) {
@@ -163,8 +163,14 @@ final class DhGroundDhCoverageAtlas {
         return end;
     }
 
+    // During flight, ownership grows a handful of rectangles at a time. Reuse
+    // scratch storage across adjacent sizes, without raising any hard ceiling.
+    static int capacity(int needed, int limit) {
+        return Math.min(limit, needed + Math.min(65536, Math.max(64, needed >>> 2)));
+    }
+
     private void remember(int[] source,int count,int limit,int dh,int near,int fine,int surface) {
-        if(input.length<count*3)input=new int[count*3];
+        if(input.length<count*3)input=new int[capacity(count, MAX_RECTANGLES)*3];
         System.arraycopy(source,0,input,0,count*3);
         lastDh=dh; lastNear=near; lastFine=fine; lastSurface=surface; lastLimit=limit;
         inputCount=count;

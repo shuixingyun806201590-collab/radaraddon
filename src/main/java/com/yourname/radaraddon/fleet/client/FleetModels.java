@@ -39,6 +39,16 @@ public final class FleetModels {
  public static void missile(FleetRound r,float age,PoseStack p,MultiBufferSource b,int light,int overlay){
   missile(r,age,0,p,b,light,overlay);
  }
+ /** Only the campaign renderer supplies its own immediate source here. */
+ public static void campaignRound(FleetRound r,float age,PoseStack p,MultiBufferSource.BufferSource owned,int light,int overlay){
+  if(r.sam()){
+   p.pushPose();
+   try{
+    p.mulPose(Axis.XP.rotationDegrees(180));p.translate(0,-r.halfLength(),0);
+    SamModels.rigid(SamCatalog.model(r),p,owned,light,overlay,true);
+   }finally{p.popPose();}
+  }else missile(r,age,p,owned,light,overlay);
+ }
  public static void missile(FleetRound r,float age,int detached,PoseStack p,MultiBufferSource b,int light,int overlay){
   if(r.sam()){SamModels.missile(r,p,b,light,overlay);return;}
   if(r==FleetRound.S25O){SamModels.raw(r.id,1,new float[]{age},p,b,light,overlay);return;}
@@ -101,7 +111,7 @@ public final class FleetModels {
   * (0.5-oz, y, 0.5+ox) = translate * YP(180) * XP(-90) applied to the runtime frame (nose -Y, dorsal +Z).
   * APU-6 tubes hang from the rack origin (y-.5); fired cells hide their missile and both tube covers (ages=null).
   */
- private static void meshRack(FleetLauncherKind k,int mask,PoseStack p,MultiBufferSource b,int light,int overlay){
+ private static void meshRack(FleetLauncherKind k,int mask,PoseStack p,MultiBufferSource b,int light,int overlay,boolean world){
   Minecraft.getInstance().getBlockRenderer().renderSingleBlock(com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState(),p,b,light,overlay);
   boolean apu6=k==FleetLauncherKind.VIKHR_APU6;
   if(k==FleetLauncherKind.O25){
@@ -112,7 +122,9 @@ public final class FleetModels {
   if(!apu6&&mask==0)return;
   p.pushPose();p.translate(.5,apu6?-.5:FleetMountPose.center(k.round),.5);
   p.mulPose(Axis.YP.rotationDegrees(180));p.mulPose(Axis.XP.rotationDegrees(-90));
-  SamModels.raw(apu6?k.id:k.round.id,apu6?mask:-1,null,p,b,light,overlay);p.popPose();
+  if(world&&!apu6)SamModels.rigid(k.round.id,p,b,light,overlay,false);
+  else SamModels.raw(apu6?k.id:k.round.id,apu6?mask:-1,null,p,b,light,overlay);
+  p.popPose();
  }
  private static void authoredLauncher(FleetLauncherKind k,int mask,float[] hatch,int capGone,PoseStack p,MultiBufferSource b,int light,int overlay,boolean world){
   if(k.mk41()||k==FleetLauncherKind.SM6_TUBE){NavalLauncherVisual.draw(k,mask,hatch,p,b,light,overlay);return;}
@@ -121,7 +133,7 @@ public final class FleetModels {
    float[] ages=new float[k.cells];for(int i=0;i<ages.length;i++)ages[i]=hatch==null?0:hatch[i]*20;
    SamModels.raw(k.id,mask,ages,p,b,light,overlay);return;
   }
-  if(k.round.meshModel()){meshRack(k,mask,p,b,light,overlay);return;}
+  if(k.round.meshModel()){meshRack(k,mask,p,b,light,overlay,world);return;}
   if(k.standardRack()){
    Minecraft.getInstance().getBlockRenderer().renderSingleBlock(com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState(),p,b,light,overlay);
    if(mask!=0){p.pushPose();p.translate(.5,FleetMountPose.center(k.round),.5);p.mulPose(Axis.XP.rotationDegrees(-90));if(k.round.authoredModel())p.mulPose(Axis.ZP.rotationDegrees(Kh38Mount.MODEL_Z_ROTATION));else if(k.round!=FleetRound.MK62)p.scale(1,-1,1);if(k.round==FleetRound.MK62)p.scale(1.25f,1.25f,1.25f);

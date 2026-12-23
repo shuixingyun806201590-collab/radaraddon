@@ -97,7 +97,7 @@ public class StateNamesCheck {
 '''
 
 
-def run(mutant=None):
+def run(mutant=None, harness=HARNESS):
     cp = os.environ.get('VILLAGE_TEST_CLASSPATH', '')
     if not cp:
         print('SKIP: set VILLAGE_TEST_CLASSPATH (fastutil)')
@@ -105,7 +105,12 @@ def run(mutant=None):
     with tempfile.TemporaryDirectory(prefix='campaign-state-names-') as tmp:
         tmp = Path(tmp)
         files = []
-        for name, body in STUB.items():
+        # This test uses the real file writer, not a full city builder.
+        # Avoid unrelated worldgen doubles and duplicate railway stubs.
+        stubs = {n: body for n, body in STUB.items() if n.startswith('net.minecraft.')
+                 or n.endswith(('.RadarAddonMod', '.CampaignVillages'))}
+        stubs[PACKAGE + '.CampaignFarPreparation'] = 'final class CampaignFarPreparation{static void changed(Object l,int x,int z){}}'
+        for name, body in stubs.items():
             p = tmp / Path(name.replace('.', '/') + '.java'); p.parent.mkdir(parents=True, exist_ok=True); p.write_text('package ' + name.rsplit('.', 1)[0] + ';' + body); files.append(p)
         base = ROOT / 'src/main/java/com/yourname/radaraddon/campaign'
         names = (base / 'CampaignStateNames.java').read_text()
@@ -118,15 +123,14 @@ def run(mutant=None):
         assert mutant is None or names != (base / 'CampaignStateNames.java').read_text() or journal != (base / 'CampaignRoadJournal.java').read_text(), 'mutant ' + mutant + ' changed nothing'
         for n, text in (('CampaignStateNames', names), ('CampaignRoadJournal', journal)):
             p = tmp / (n + '.java'); p.write_text(text); files.append(p)
-        for n in ('CampaignRoadGround', 'CampaignNatural', 'CampaignCityFelling', 'CampaignCityFellLevel', 'CampaignCityFellWorld', 'CampaignCityWork', 'CampaignFileWriter'):
+        for n in ('CampaignFileWriter',):
             p = tmp / (n + '.java'); p.write_text((base / (n + '.java')).read_text()); files.append(p)
-        p = tmp / 'StateNamesCheck.java'; p.write_text(HARNESS); files.append(p)
-        files += sorted((base / 'road').glob('*.java')) + sorted((base / 'city').glob('*.java')) + sorted((base / 'rail').glob('*.java'))
+        p = tmp / 'StateNamesCheck.java'; p.write_text(harness); files.append(p)
         c = subprocess.run(['javac', '-nowarn', '-encoding', 'UTF-8', '-cp', cp, '-d', str(tmp / 'classes'), *map(str, files)], capture_output=True, text=True)
         if c.returncode != 0:
             print(c.stdout + c.stderr)
             raise SystemExit('compile failed')
-        return subprocess.run(['java', '-cp', str(tmp / 'classes') + os.pathsep + cp, PACKAGE + '.StateNamesCheck'], capture_output=True, text=True)
+        return subprocess.run(['java', '-Djava.io.tmpdir=' + str(tmp), '-cp', str(tmp / 'classes') + os.pathsep + cp, PACKAGE + '.StateNamesCheck'], capture_output=True, text=True)
 
 
 def main():
