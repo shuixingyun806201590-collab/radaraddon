@@ -1,5 +1,5 @@
 # 交接
-- guard-50 [内存和同步卡顿 86](docs/ai/tasks/2026-12-23-combat86.md) integrate-combat80-20261222 本机，施工中，组包由本会话负责。
+- guard-50 [内存和同步卡顿 86](docs/ai/tasks/2026-12-23-combat86.md) integrate-combat80-20261222 本机 cd9d46ee331b 已装 58CDFDD2，附件不变。地图额外保存、乘客、预算、地形和起落架。短测仍有长帧，未推，请保留。
 - guard-50 [战役飞机和实飞 85](docs/ai/tasks/2026-12-23-combat85.md) integrate-combat80-20261222 本机 7ca0980799aa 已装 F553601F，附件 09CEA232。双机调度和高速保护通过，五趟实飞帧率无稳定收益。未推，请保留。
 - guard-50 [持续飞行 84](docs/ai/tasks/2026-12-23-combat84.md) integrate-combat80-20261222 本机 56bcf44fd3c6 含 6f19bc50c565。海猴实装 3CB03321，附件 09CEA232 未改。空池、假驾驶员、保存、上传、地形和 DH。两次 80 秒交战 26.4 / 26.5 真实 FPS，仍未达标。未推，请保留该提交。
 - guard-50 [长帧和战壕 83](docs/ai/tasks/2026-12-23-combat83.md) integrate-combat80-20261222 已装本机 6f19bc50c565 / BEBBA714，附件 09CEA232。双方后方出场与绕壕互射通过。空战前 80 秒 34.62 真实 FPS，仍未达标。未推，后续保留该提交。
