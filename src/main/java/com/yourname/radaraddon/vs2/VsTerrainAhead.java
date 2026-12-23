@@ -294,10 +294,12 @@ public final class VsTerrainAhead {
 				w.laneCount = java.util.Arrays.copyOf(w.laneCount, ships * 2 + 8);
 				w.laneLow = java.util.Arrays.copyOf(w.laneLow, ships * 2 + 8);
 				w.laneFast = java.util.Arrays.copyOf(w.laneFast, ships * 2 + 8);
+				w.coveredLane = java.util.Arrays.copyOf(w.coveredLane, ships * 2 + 8);
 			}
 			// (not fast now: no heading to go by, the hull's box with two chunks about it)
 			int n = isFast ? VsAheadMath.lane(box.minX, box.minZ, box.maxX, box.maxZ, v.x(), v.z(), seconds, 64, most, 6, w.lanes.get(ships))
 					: VsAheadMath.lane(box.minX, box.minZ, box.maxX, box.maxZ, 0, 0, 0, 0, 0, 32, w.lanes.get(ships));
+			w.coveredLane[ships] = isFast && n > 0 ? ship.getId() : 0;
 			w.laneCount[ships] = n;
 			w.laneFast[ships] = isFast;
 			w.laneLow[ships] = VsAheadMath.lowestSection(box.minY, v.y(), seconds, 24, bottom);
@@ -332,6 +334,7 @@ public final class VsTerrainAhead {
 				if (h.have <= low) continue;
 				long due = w.laneFast[k] ? tick + (long) (i * seconds * 20.0 / Math.max(1, w.laneCount[k])) : tick;
 				if (due-tick<=20) w.urgentMissing++;
+				if (due-tick<=5) w.coveredLane[k]=0;
 				if (h.pending) {
 					if (COALESCE_LOW && due-tick<=COALESCE_TICKS && h.request!=null && h.request.lower(low)) w.coalescedLow++;
 					if (queueEdits>0 && h.job!=null && h.job.shouldPromote(due)) {
@@ -375,9 +378,11 @@ public final class VsTerrainAhead {
 				}
 			}
 		}
+		for (int k=0;k<ships;k++) if (w.coveredLane[k]>0) w.coveredAt.put(w.coveredLane[k],tick);
 		w.urgentPeak=Math.max(w.urgentPeak,w.urgentMissing);
 		if (tick % 200 == 0) {
 			long now = tick;
+			w.coveredAt.values().removeIf(t -> now - t > 2);
 			w.lastFast.values().removeIf(t -> now - t > LINGER_TICKS);
 			w.lastTooFast.values().removeIf(t -> now - t > LINGER_TICKS);
 		}

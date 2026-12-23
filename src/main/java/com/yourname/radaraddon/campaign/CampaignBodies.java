@@ -270,7 +270,7 @@ public final class CampaignBodies {
         }
         if(u.kind!=CampaignKind.SHIP){double[] st=CampaignSteer.steer(d,u,liveGoal(d,u)); // level orbits / bombing passes / formation slots instead of diving at a point (10-23)
             CampaignFlightClearance.steer(l,d,u,st);
-            com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,com.yourname.radaraddon.compat.taov.TaovPilotOwner.CAMPAIGN,st[0],st[1],st[2],st[3]);}
+            return com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.tickTakeover(l,ship,com.yourname.radaraddon.compat.taov.TaovPilotOwner.CAMPAIGN,st[0],st[1],st[2],st[3]);}
         return true;
     }
     /** Where a live aircraft flies while the campaign holds its stick (same intent as the virtual mover; no stale lastKnown orbit). */
@@ -577,7 +577,10 @@ public final class CampaignBodies {
         // and hand them back to TAOV's own attack AI when the campaign releases the stick.
         CampaignAiPilots.tick(l,d,u,ship); // CZ-1: the stronghold's new attack types and the nuke bomber are flown by the new AI; SH-1: every warship by the ship AI
         CampaignFlightRuntime.advance(l,u,ship);
-        if(u.kind!=CampaignKind.SHIP&&!com.yourname.radaraddon.ai.BvrAirGhost.isPiloted(u.shipId)&&!CampaignAiPilots.flies(u.shipId)){
+        boolean piloted = u.kind == CampaignKind.FIGHTER
+                ? com.yourname.radaraddon.ai.BvrAirGhost.drivenNow(l,u.shipId)
+                : com.yourname.radaraddon.ai.BvrAirGhost.isPiloted(u.shipId);
+        if(u.kind!=CampaignKind.SHIP&&!piloted&&!CampaignAiPilots.flies(u.shipId)){
             if(holdsPilot(l,ship,u.shipId))u.taovMuted=true;else if(u.taovMuted&&com.yourname.radaraddon.compat.taov.TaovAirFlightBridge.release(l,ship,com.yourname.radaraddon.compat.taov.TaovPilotOwner.CAMPAIGN))u.taovMuted=false;}
         // Keep the flight and physics-terrain tickets with a fast aircraft (lease() runs once a second with a 3-chunk radius).
         if(d.clock%5==0)com.yourname.radaraddon.ai.AiFarKeep.pulse(l,u.shipId,p.x,p.y,p.z);
@@ -641,8 +644,7 @@ public final class CampaignBodies {
             com.yourname.radaraddon.compat.taov.TaovBuildScope.enter(l);
             try {
                 if(frame!=null) {
-                    d.airframes.publishing(l);
-                    result=frame.publish(l,u.pos,bb);
+                    result=d.airframes.publish(l,frame,u.pos,bb);
                 } else result=TaovAISpawningUtils.spawnVehicleFromUnit(template,u.pos,l,bb);
             } finally {
                 com.yourname.radaraddon.compat.taov.TaovBuildScope.exit(l);
@@ -679,6 +681,8 @@ public final class CampaignBodies {
             var network=com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.getOrCreate(vs);
             network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));vs.setSlug(slug(u));
         }
+        com.yourname.radaraddon.ai.BvrAirGhost.detachCampaign(l,u.shipId);
+        u.flightRuntime=null;
         u.pilotReturnFirst=u.pilotReturnLast=-1;
         u.representation="LIVE";u.generation++;u.farSince=-1;u.missingSince=-1;u.diagnostic="";d.setDirty();
         com.yourname.radaraddon.ai.AiFarKeep.keepCampaign(l,ship,u.shipId); // PERF-PHYS: long TAOV expire range before TAOV's first range check

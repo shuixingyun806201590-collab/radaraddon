@@ -756,7 +756,7 @@ public final class VsPhysics {
       if (!isLiveLevel(level) || !VsAheadConfig.noNewChunks()) return false;
       VsAheadWorld w = VsTerrainAhead.peek(level);
       if (w == null || w.retiring) return false;
-      long age = level.getGameTime() - w.lastFast.getOrDefault(id, Long.MIN_VALUE / 2);
+      long age = level.getGameTime() - w.coveredAt.getOrDefault(id, Long.MIN_VALUE / 2);
       return age >= 0 && age <= 2;
    }
 

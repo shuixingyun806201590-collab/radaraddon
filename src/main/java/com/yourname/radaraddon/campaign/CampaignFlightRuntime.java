@@ -44,6 +44,10 @@ public final class CampaignFlightRuntime {
         return u != null && u.kind == CampaignKind.FIGHTER;
     }
 
+    public static boolean managed(ServerLevel level, long id) {
+        return active(level,id)!=null;
+    }
+
     public static boolean guarded(ServerLevel level, long id) {
         var u = active(level,id);
         return u != null && guarded(level,u);
@@ -86,11 +90,12 @@ public final class CampaignFlightRuntime {
         if (now >= nextReference || reference != null && !l.hasChunkAt(reference)) {
             // A blueprint may have no ai_air ticker. Use the actual flight block as the scan origin.
             reference = TaovAirFlightBridge.flightBlock(l, ship);
+            if (reference != null && !l.hasChunkAt(reference)) reference=null;
             nextReference = now + (reference == null ? 5 : 40);
         }
         if (reference != null && l.hasChunkAt(reference)) {
             BvrAirGhost.driveCampaign(l, reference, ship, id);
-            if (!pilotReported && BvrAirGhost.isPiloted(id)) {
+            if (!pilotReported && BvrAirGhost.drivenNow(l,id)) {
                 com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Flight85] fighter {} scheduled by campaign",id);
                 pilotReported=true;
             }

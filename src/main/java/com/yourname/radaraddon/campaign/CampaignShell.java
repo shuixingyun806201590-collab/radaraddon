@@ -108,6 +108,8 @@ public final class CampaignShell {
         if (ship == null) return;
         VsPhysics.setStatic(ship, true); // a hold: QoS / control wake never clear it
         u.shell = true;
+        u.flightRuntime = null;
+        com.yourname.radaraddon.ai.BvrAirGhost.detachCampaign(l,u.shipId);
         com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.release(l, u.id);
         com.yourname.radaraddon.ai.AiFarKeep.release(l, u.shipId);
         KinematicShipVelocity.put(u.shipId, u.vel);

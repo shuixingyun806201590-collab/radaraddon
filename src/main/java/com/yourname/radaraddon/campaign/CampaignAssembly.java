@@ -20,7 +20,7 @@ final class CampaignAssembly {
             return false;
         }
         if (available == 0 || data.hullSupply.joinedAt(clock)
-                || (mayWait(clock, unit.assemblyUntil, false) && awaitingCenter(level))) {
+                || (!CampaignFlightRuntime.fixed(unit) && mayWait(clock, unit.assemblyUntil, false) && awaitingCenter(level))) {
             // No creation, reservation, repair, orphan or failure penalty in the
             // cold path. Only the dispatcher may replenish a missing blank.
             if (unit.assemblyUntil < 0) unit.assemblyUntil = clock + (available == 0 ? 100 : MAX_WAIT);

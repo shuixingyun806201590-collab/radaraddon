@@ -41,30 +41,33 @@ final class CampaignAirframes {
                 layouts.put(source,layout);
                 if (layout != null) return waitFor(level,data,u,mate);
             }
-            if (layout == null) return true;
+
             if (publishedAt == level.getGameTime()) return waitFor(level,data,u,mate);
-            CampaignAirframe fallback = null;
+            CampaignAirframe fallback = null, cold = null;
             for (long id : pool.listAvailableAI()) {
                 if (pool.getLevelOf(id).orElse(null)!=level || !pool.isAI(id)) continue;
                 var ship = pool.getShipOf(id).orElse(null);
                 var stored = pool.getDataOf(id).orElse(null);
                 if (ship == null || stored == null || stored.center==null || stored.storageSchematic==null) continue;
                 BlockPos center = stored.center;
-                Object box = VsPhysics.localVoxelBounds(ship);
-                if (box==null || !VsPhysics.isShipyardBlock(level,center)
-                        || VsPhysics.shipId(VsPhysics.shipAt(level,center)) != id) continue;
-                if (center.getY()+layout.minY<level.getMinBuildHeight()
-                        || center.getY()+layout.maxY>=level.getMaxBuildHeight()) continue;
-                boolean blank = "taov-blank".equals(stored.storageSchematic.getFullName())
-                        && single(box,center);
-                CampaignAirframe candidate = new CampaignAirframe(id,center,source,key,blank?layout:null);
-                if (!blank) {
-                    if (fallback == null) fallback = candidate;
+                if (!VsPhysics.isShipyardBlock(level,center)) continue;
+                if (layout != null && (center.getY()+layout.minY<level.getMinBuildHeight()
+                        || center.getY()+layout.maxY>=level.getMaxBuildHeight())) continue;
+                if (layout != null && !ready(level,center,layout,false)) {
+                    if (cold==null) cold = new CampaignAirframe(id,center,source,key,layout);
                     continue;
                 }
-                if (!ready(level,center,layout)) return waitFor(level,data,u,mate);
-                u.pendingFrame = candidate;
-                return true;
+                if (VsPhysics.shipId(VsPhysics.shipAt(level,center)) != id) continue;
+                if (layout!=null && "taov-blank".equals(stored.storageSchematic.getFullName())
+                        && pristine(level,ship,center)) {
+                    u.pendingFrame = new CampaignAirframe(id,center,source,key,layout);
+                    return true;
+                }
+                if (fallback == null) fallback = new CampaignAirframe(id,center,source,key,null);
+            }
+            if (cold != null) {
+                ready(level,cold.center(),layout,true);
+                return waitFor(level,data,u,mate);
             }
             // Non-blank or recycled large hulls require clearing the previous volume.
             // Keep the existing format-specific repair path on that exact id only.
@@ -80,17 +83,18 @@ final class CampaignAirframes {
         }
     }
 
-    private static boolean single(Object box, BlockPos c) throws ReflectiveOperationException {
-        Class<?> type=box.getClass();
-        for(String prefix : new String[]{"min","max"}) {
-            if ((Integer)type.getMethod(prefix+"X").invoke(box)!=c.getX()
-                    || (Integer)type.getMethod(prefix+"Y").invoke(box)!=c.getY()
-                    || (Integer)type.getMethod(prefix+"Z").invoke(box)!=c.getZ()) return false;
-        }
-        return true;
+    // VS versions disagree on inclusive max vs exclusive max. Verify actual
+    // occupancy around the anchor, not just a particular box convention.
+    private static boolean pristine(ServerLevel level, Object ship, BlockPos c) {
+        var box=VsPhysics.localBounds(ship);
+        int x=c.getX(),y=c.getY(),z=c.getZ();
+        if (box==null || box.minX<x-1 || box.minY<y-1 || box.minZ<z-1
+                || box.maxX>x+1 || box.maxY>y+1 || box.maxZ>z+1) return false;
+        return CampaignHullVolume.scan(level,x-1,y-1,z-1,x+1,y+1,z+1,false,false)==1
+                && !level.getBlockState(c).isAir();
     }
 
-    private boolean ready(ServerLevel l, BlockPos c, AircraftLayout layout) throws ReflectiveOperationException {
+    private boolean ready(ServerLevel l, BlockPos c, AircraftLayout layout, boolean refresh) throws ReflectiveOperationException {
         // Include the neighbour ring for devices at chunk edges. Only ask vanilla
         // for the same short-lived FULL futures used by relocation, never force-load the yard.
         int x0=(c.getX()+layout.minX-1)>>4, x1=(c.getX()+layout.maxX+1)>>4;
@@ -98,7 +102,10 @@ final class CampaignAirframes {
         var cache=l.getChunkSource();
         boolean done=true;
         for (int x=x0;x<=x1;x++) for(int z=z0;z<=z1;z++) {
-            if (cache.getChunkNow(x,z)!=null) continue;
+            if (!refresh) {
+                if (cache.getChunkNow(x,z)==null) return false;
+                continue;
+            }
             done=false;
             if (start==null) start=CampaignBlankPreparation.dispatcher();
             start.invoke(cache,x,z,ChunkStatus.FULL,true);
@@ -119,5 +126,14 @@ final class CampaignAirframes {
         return false;
     }
 
-    void publishing(ServerLevel l) { publishedAt=l.getGameTime(); }
+    com.verr1.taov.unstable.management.AISpawnResult publish(ServerLevel l, CampaignAirframe frame,
+            net.minecraft.world.phys.Vec3 pos, com.verr1.taov.foundation.data.battles.AIVehicleBlackboard info) {
+        publishedAt=l.getGameTime();
+        try {
+            return frame.publish(l,pos,info);
+        } catch (RuntimeException ex) {
+            if (frame.layout()!=null) layouts.put(frame.source(),null);
+            throw ex;
+        }
+    }
 }

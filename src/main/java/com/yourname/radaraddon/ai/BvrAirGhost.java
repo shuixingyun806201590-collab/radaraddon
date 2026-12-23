@@ -44,6 +44,10 @@ public final class BvrAirGhost {
 		driveCampaign(sl, pos, ship, myId);
 	}
 
+	public static boolean drivenNow(ServerLevel level,long id) {
+		return WORLDS.get(id)==level && LAST_TICK.getOrDefault(id,Long.MIN_VALUE)==level.getGameTime();
+	}
+
 	public static void detachCampaign(ServerLevel level, long id) {
 		if (WORLDS.get(id) == level) removePilot(id, level);
 	}

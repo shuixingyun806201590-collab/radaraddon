@@ -270,7 +270,8 @@ public final class AiFarKeep {
 		// has gone: 11-18, container). TICKETS / DIM are kept all the same: the hull is still ours to keep (holdsChunksFor), its
 		// TAOV pilot must not get its own view-distance tickets back.
 		boolean corridor = com.yourname.radaraddon.campaign.CampaignFlightRuntime.guarded(sl, shipId);
-		boolean carried = corridor || com.yourname.radaraddon.vs2.VsPhysics.tooFastForChunks(sl, shipId);
+		boolean carried = corridor || (com.yourname.radaraddon.vs2.VsPhysics.tooFastForChunks(sl, shipId)
+				&& !com.yourname.radaraddon.campaign.CampaignFlightRuntime.managed(sl, shipId));
 		boolean ask = !carried || com.yourname.radaraddon.world.ChunkDemand.saved(sl, next.x, next.z, RADIUS + 2);
 		if (old != null && (!ask || oldDim == null || oldDim != dimKey || old.x != next.x || old.z != next.z)) {
 			try {

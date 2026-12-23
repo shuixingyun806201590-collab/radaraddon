@@ -20,6 +20,10 @@ public final class VsAheadWorld {
 	public int[] laneCount = new int[8], laneLow = new int[8];
 	/** Is the ship of each lane fast now (its lane runs ahead of it), and the jobs handed to the workers so far (their order). */
 	public boolean[] laneFast = new boolean[8];
+	// Only publish coverage after a successful pass and only for the
+	// near-term corridor, never from the ship's measured speed alone.
+	public long[] coveredLane = new long[8];
+	public final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap coveredAt = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
 	public long jobs2;
 	/** Ship id to the last tick it was fast. */
 	public final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap lastFast = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
