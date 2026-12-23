@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [实飞更新间隔、假驾驶员与光源分配](lessons/2026-12-23-combat84.md)
 - [战壕后方出车、索敌与备用车体卡刻](lessons/2026-12-23-combat83.md)
 - [高速取块等待、地形修复和空战帧率口径](lessons/2026-12-23-combat82.md)
 - [战机卡山、车队停滞、坦克切换与后程慢帧](lessons/2026-12-22-combat81.md)
