@@ -99,11 +99,37 @@ public class StagingChecks {
         assert j.done && j.layout()==null && j.batch==null;
         assert src.glue==0 && level.written.isEmpty();
     }
+    static void publication(int mode){
+        var pool=AIServer.MANAGER;
+        pool.purged=0;pool.available=true;pool.level.written.clear();
+        var src=AIServer.current=new AISchematic(185);
+        var lane=new AircraftStaging();
+        var j=lane.request(unit(),KEY,src,data.clock,true);
+        for(int k=0;k<100 && !j.done;k++) lane.tick(pool.level,data);
+        assert j.done;
+        var frame=new CampaignAirframe(6,pool.center,src,KEY,j.layout(),j.batch);
+        if(mode==0) AIServer.current=new AISchematic(2);
+        if(mode==1) pool.available=false;
+        pool.level.missing=mode==2;
+        com.yourname.radaraddon.vs2.VsPhysics.relocate=mode!=3;
+        try {
+            var result=frame.publish(pool.level,new net.minecraft.world.phys.Vec3(),null);
+            assert result.id==(mode==4?6:0);
+            assert mode<2 || mode==4;
+            assert pool.purged==0;
+            if(mode<2) assert pool.level.written.isEmpty();
+        } catch(IllegalStateException expected) {
+            assert mode==2 || mode==3;
+            assert pool.purged==1 && !pool.available;
+        }
+        assert !com.verr1.taov.unstable.data.schematic.SchematicDropSuppressor.active;
+    }
     public static void main(String[] args) throws Exception {
         for(int n:new int[]{185,2000,20000,100000}) budgets(n);
         for(int n:new int[]{185,2000,20000,32768}) pair(n);
         for(int k=0;k<8;k++) cancel(k);
         rejected(32769,12); rejected(1,12); rejected(3,2100000);
-        System.out.println("isolation, cancellation and fallback checks passed");
+        for(int i=0;i<5;i++) publication(i);
+        System.out.println("isolation, cancellation, fallback and publication cleanup passed");
     }
 }

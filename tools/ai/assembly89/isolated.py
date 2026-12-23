@@ -51,9 +51,42 @@ def setup():
         public ServerLevel getServer(){return this;} public float getAverageTickTime(){return 10;}
         public BlockState getBlockState(BlockPos p){return new BlockState(null,true,false);}
         public boolean setBlock(BlockPos p,BlockState b,int flags){assert flags==34; written.add(p); return true;}
-        public BlockEntity getBlockEntity(BlockPos p){return new BlockEntity();}
+        public boolean missing; public BlockEntity getBlockEntity(BlockPos p){return missing?null:new BlockEntity();}
     }""")
-    fixture("org.joml.Vector3d", "record @@(double x,double y,double z) {}")
+    taov="com.verr1.taov."
+    fixture("org.joml.Quaterniond","class @@ {}")
+    fixture(taov+"foundation.data.battles.AIVehicleBlackboard","class @@ {}")
+    fixture(taov+"util.TaovAISpawningUtils","class @@ {public static Object AI_INFO;}")
+    fixture(taov+"unstable.management.AISpawnResult","""class @@ {
+        public static final AISpawnResult NOT_AVAILABLE=new AISpawnResult(0);
+        public enum Status { SUCCESS }
+        public Status status;
+        public long id;
+        public AISpawnResult(long value){id=value;if(value>0)status=Status.SUCCESS;}
+    }""")
+    fixture(taov+"unstable.valkyrienskies.attachments.AIBlockNetwork","""class @@ {
+        public static AIBlockNetwork getOrCreate(Object ship){return new AIBlockNetwork();}
+        public AIBlockNetwork getAttachedData(){return this;}
+        public void set(Object k,Object v){}
+        public void onPreRepair(){}
+        public void onPostRepair(){}
+        public void onSpawn(){}
+    }""")
+    fixture(schematic+".SchematicDropSuppressor","""class @@ implements AutoCloseable {
+        public static boolean active;
+        public static SchematicDropSuppressor suppressDrops(){assert !active;active=true;return new SchematicDropSuppressor();}
+        public void close(){active=false;}
+    }""")
+    fixture(addon+"arena.TaovAiBridge","""class @@ {
+        public static boolean claimBlank(ServerLevel l,com.verr1.taov.unstable.AIServer pool,long id){
+            assert pool.available;pool.available=false;return true;
+        }
+        public static boolean purge(ServerLevel l,long id){
+            assert !SchematicDropSuppressor.active;
+            com.verr1.taov.unstable.AIServer.MANAGER.purged++;return true;
+        }
+    }""")
+    fixture("org.joml.Vector3d", "record @@(double x,double y,double z) { public Vector3d(){this(0,0,0);} }")
     fixture("org.joml.primitives.AABBic", "interface @@ {}")
     fixture("kotlin.Pair", "record @@<A,B>(A a,B b) {}")
     fixture(schem+".interfaces.ICopyableBlock", """interface @@ {
@@ -62,7 +95,7 @@ def setup():
         }
     }""")
     fixture(schem+".containers.v1.BlockItem", "record @@(int getPaletteId,int getExtraDataId) {}")
-    fixture(schematic+".SchematicKey","record @@(String ns,String name) {}")
+    fixture(schematic+".SchematicKey","record @@(String ns,String name) {public String getFullName(){return name;}}")
     fixture(schematic+".AISchematic", """class @@ implements net.spaceeye.valkyrien_ship_schematics.interfaces.ICopyableBlock {
         private final AISchematic blockData=this,offsetPalette=this;
         public final List<CompoundTag> savedBeTags=List.of(new CompoundTag());
@@ -84,11 +117,24 @@ def setup():
     fixture("com.verr1.taov.unstable.AIServer","""class @@ {
         public static final AIServer SCHEMATICS_MANAGER=new AIServer();
         public static AISchematic current;
+        public static final AIServer MANAGER=SCHEMATICS_MANAGER;
+        public Object ship=new Object();
+        public ServerLevel level=new ServerLevel();
+        public boolean available=true;
+        public int purged;
+        public BlockPos center=new BlockPos(0,0,0);
+        public Optional<Object> getShipOf(long id){return Optional.of(ship);}
+        public boolean isInPool(long id){return available;}
+        public boolean isAI(long id){return true;}
+        public Optional<AIServer> getDataOf(long id){return Optional.of(this);}
+        public Optional<ServerLevel> getLevelOf(long id){return Optional.of(level);}
+        public void setDirty(){}
+        public com.verr1.taov.unstable.management.AISpawnResult spawn(Object... args){throw new AssertionError();}
         public AISchematic getLoaded(SchematicKey k){return current;}
     }""")
     fixture(addon+"RadarAddonMod","""class @@ {
         public static final RadarAddonMod LOGGER=new RadarAddonMod();
-        public void warn(String s,Object... args){} public void info(String s,Object... args){}
+        public void error(String s,Object... args){} public void warn(String s,Object... args){} public void info(String s,Object... args){}
     }""")
     fixture(addon+"world.FlightWorkPressure","class @@ { public static int level(){return 0;} }")
     fixture(addon+"dhground.DhGroundMemoryGuard","class @@ { public static boolean hot; public static boolean emergency(){return hot;} }")
@@ -136,6 +182,10 @@ def client():
     fixture(addon+"RadarAddonLog","class @@ {public static void info(String s){} public static void warn(String s,Throwable t){throw new AssertionError(t);}}")
     fixture(addon+"world.FlightFramePressure","class @@ {public static int pressure; public static int local(){return pressure;}}")
     fixture(addon+"vs2.VsPhysics","""class @@ {
+        public static boolean relocate=true;
+        public static org.joml.primitives.AABBic localVoxelBounds(Object s){return null;}
+        public static boolean teleportPose(Object... args){return relocate;}
+        public static boolean setStatic(Object s,boolean value){return true;}
         public static Object ship=new Object();
         public static long shipId(Object o){return 1L;}
         public static boolean knownElsewhere(Object l,Object o){return false;}
@@ -202,7 +252,7 @@ with tempfile.TemporaryDirectory() as folder:
     root=Path(folder)
     setup()
     client()
-    java=[str(src/"campaign"/(n+".java")) for n in ("AssemblySlices","AircraftStaging","AircraftLayout","AssemblyTrace")]
+    java=[str(src/"campaign"/(n+".java")) for n in ("AssemblySlices","AircraftStaging","AircraftLayout","AssemblyTrace","CampaignAirframe")]
     java.extend(str(src/"client/vsr"/(n+".java")) for n in ("ShipRenderHealClient","ShipRenderHealResult"))
     java.append(str(src/"vsr/ShipRenderHealPlan.java"))
     java.extend(str(f) for f in root.rglob("*.java"))
