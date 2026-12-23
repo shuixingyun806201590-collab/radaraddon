@@ -62,7 +62,17 @@ final class CityPlanningSlice implements Runnable {
         long current = bytes();
         long allocated = baseline < 0 || current < baseline ? 0 : current - baseline;
         baseline = current;
-        debt = charge(last == 0 ? 0 : now - last, allocated, pressure, debt);
+        long elapsed = last == 0 ? 0 : now - last;
+        debt = charge(elapsed, allocated, pressure, debt);
+        var budget = com.yourname.radaraddon.world.BackgroundBudget.LIVE;
+        long excess = budget.charge(allocated);
+        if (excess > 0) {
+            // The normal slice caps debt at 120ms. Apply the same cap when
+            // the shared pool runs out, still allowing progress in every slice.
+            long rate = (budget.band() >= 2 ? 16L : 64L) << 20;
+            long rest = (Math.min(excess,64L<<20) * 1_000_000_000L) / rate - elapsed;
+            debt = Math.max(debt,Math.min(120*MS,rest));
+        }
         if (debt != 0) {
             long until = now + Math.min(36 * MS, debt);
             long remaining;

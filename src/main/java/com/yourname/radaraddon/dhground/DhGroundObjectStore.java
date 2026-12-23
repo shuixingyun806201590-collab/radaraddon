@@ -53,6 +53,7 @@ public final class DhGroundObjectStore implements AutoCloseable {
     }
     private long sequence, clock, warnedAt = Long.MIN_VALUE;
     private boolean closed;
+    private long cachedBytes;
     public long copyAttempts, copyRejected, buildRejected, lastCopyNanos, maxCopyNanos;
 
     public DhGroundObjectStore(Path dir, long stamp, long epoch, Consumer<String> warn) {
@@ -151,6 +152,7 @@ public final class DhGroundObjectStore implements AutoCloseable {
         if (closed || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)
                 || !level.getServer().isSameThread()) return false;
         clock = tick;
+        if ((tick & 3) == 0 && System.nanoTime() < deadlineNanos) trimCold();
         for (DhGroundObjectDiskLoad loaded : disk.drain(4)) restored(loaded);
         flush(4);
         scheduleEdits(tick, deadlineNanos);
@@ -277,6 +279,7 @@ public final class DhGroundObjectStore implements AutoCloseable {
     private void install(DhGroundObjectEntry e, DhGroundObjectChunk next, boolean persist) {
         missing.remove(e.key);
         if (e.chunk != null && e.chunk.sameContent(next)) return;
+        long oldBytes = e.chunk == null ? 0 : e.chunk.estimatedBytes();
         if (persist) {
             if (sequence == Long.MAX_VALUE) throw new IllegalStateException("Observed revision exhausted");
             e.chunk = next.withRevision(++sequence);
@@ -284,6 +287,7 @@ public final class DhGroundObjectStore implements AutoCloseable {
             // Cache eviction/reload is not a world edit. Keeping the on-disk revision preserves Watch.sent de-duplication.
             sequence = Math.max(sequence, next.revision); e.chunk = next;
         }
+        cachedBytes += e.chunk.estimatedBytes() - oldBytes;
         e.dirty = persist;
         if (complete.size() >= MAX_COMPLETED && !complete.containsKey(e.key)) {
             var it = complete.entrySet().iterator(); it.next(); it.remove();
@@ -310,12 +314,31 @@ public final class DhGroundObjectStore implements AutoCloseable {
         while (verified.size() > 8192) { var it = verified.entrySet().iterator(); it.next(); it.remove(); }
     }
 
+    // Soft per-world target. Bound both work and eviction rate and never send
+    // dirty entries to disk just to reclaim memory on the tick thread.
+    private void trimCold() {
+        long target = com.yourname.radaraddon.world.BackgroundBudget.LIVE.cacheLimit(64 << 20);
+        if (cachedBytes <= target) return;
+        int inspected = 0, freed = 0;
+        var it = entries.values().iterator();
+        while (cachedBytes > target && inspected++ < 24 && freed < 4 && it.hasNext()) {
+            DhGroundObjectEntry e = it.next();
+            if (e.chunk == null || clock - e.requested <= REQUEST_TTL_TICKS || e.loading || e.dirty
+                    || inProgress(e) || pending.containsKey(e.key) || edits.containsKey(e.key)
+                    || complete.containsKey(e.key)) continue;
+            cachedBytes -= e.chunk.estimatedBytes();
+            it.remove();
+            freed++;
+        }
+    }
+
     private boolean evict() {
         for (var it = entries.entrySet().iterator(); it.hasNext();) {
             DhGroundObjectEntry e = it.next().getValue();
             if (e.loading || pending.containsKey(e.key) || inProgress(e)
                     || (edits.containsKey(e.key) && clock - e.requested <= REQUEST_TTL_TICKS)) continue;
             if (e.dirty && disk.isWriting() && !disk.put(e.chunk)) continue;
+            if (e.chunk != null) cachedBytes -= e.chunk.estimatedBytes();
             missing.remove(e.key); edits.remove(e.key); it.remove(); return true;
         }
         return false;
@@ -344,6 +367,7 @@ public final class DhGroundObjectStore implements AutoCloseable {
         if (staged != null) { staged.cancel(); staged = null; }
         ready.clear(); previewTick = Long.MIN_VALUE;
         worker.shutdownNow(); flush(DhGroundObjectDisk.MAX_PENDING_WRITES); disk.close();
+        cachedBytes = 0;
         entries.clear(); pending.clear(); complete.clear(); missing.clear(); edits.clear(); verified.clear(); priorityKey = null;
     }
 }

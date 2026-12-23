@@ -15,7 +15,8 @@ text = budget.read_text(encoding="utf-8")
 pressure = priority.read_text(encoding="utf-8")
 ground = dh.read_text(encoding="utf-8")
 assert "FlightWorkPressure.active()" in text
-assert "restNanos(worked, FlightWorkPressure.active())" in text
+assert "boolean flight = FlightWorkPressure.active();" in text
+assert "restNanos(worked, flight || pressure >= 2, spareCore && pressure == 0)" in text
 assert "RiderWorldHeight.isFlightSeat(seat)" in pressure
 assert "RiderChunkGate.movingSeat(player, seat)" in pressure
 assert "RiderChunkGate.tooFast(player)" in pressure
@@ -24,7 +25,7 @@ assert "getChunk(" not in pressure and "getChunkNow(" not in pressure and "getBa
 assert "onServerStopped(ServerStoppedEvent event)" in pressure
 assert 'radaraddon.lowFlightWorkPriority' in pressure
 assert "boolean lowFlight=FlightWorkPressure.active()" in ground
-assert "int target=lowFlight ? Math.max(0,poolThreads-2)" in ground
+assert "int target=lowFlight ? Math.max(0,poolThreads-(background >= 2 ? 1 : 2))" in ground
 assert "if (LEGACY_PERMIT_GOVERNOR && !urgent && !lowFlight)" in ground
 assert "gate.release(heldBack-half); heldBack=half;" in ground
 assert "if (heldBack>target)" in ground
@@ -37,7 +38,7 @@ with tempfile.TemporaryDirectory(prefix="sead-lowflight-") as temp:
     classes.mkdir()
     cmd = [
         "javac", "-encoding", "UTF-8", "-source", "17", "-target", "17",
-        "-d", str(classes), str(budget),
+        "-d", str(classes), str(budget), str(SRC / "world/BackgroundBudget.java"),
         str(HERE / "FlightWorkPressure.java"), str(HERE / "LowFlightBudgetCheck.java"),
     ]
     subprocess.run(cmd, check=True)

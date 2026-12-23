@@ -149,7 +149,7 @@ public final class RiderChunkGate {
 				var velocity = VsPhysics.carrierVelocity(p);
 				double carried = velocity == null ? -1 : velocity.lengthSqr();
 				Entity seat = p.getVehicle();
-				was.movingSeat = seat != null && Double.isFinite(carried) && carried >= CARRIED * CARRIED ? seat.getId() : -1;
+				was.sampleSeat(seat == null ? -1 : seat.getId(), Double.isFinite(carried) && carried >= CARRIED * CARRIED);
 				if (was.faster(speed) || carried >= speed * speed) {
 					was.gate = was.fast = now;
 					was.gateTick = tick;
@@ -314,6 +314,19 @@ public final class RiderChunkGate {
 		RiderTrack was = PLAYERS.get(player);
 		return was != null && was.movingSeat == seat.getId() && was.ownTick >= tick - 1
 				&& was.dimension == player.level().dimension().hashCode();
+	}
+
+	/** Called only for a missing, exact legacy floor cell. Keep the same verified
+	 * mount across a speed sample lost while slowing down, including a long tick.
+	 * Neither the extended ground wait nor a neighbour's fast scope grants this. */
+	public static boolean floorGrace(ServerPlayer player, int cx, int cz) {
+		if (currentPlayerRead() != player || !open(player.serverLevel(), cx, cz)) return false;
+		RiderTrack was = PLAYERS.get(player);
+		Entity seat = player.getVehicle();
+		if (was == null || seat == null || !was.floorGrace(seat.getId(), player.level().dimension().hashCode(),
+				tick, LINGER_TICKS)) return false;
+		FlightReadStats.floorGrace();
+		return true;
 	}
 
 	/** Only for the optional feet wet-air probe. A seat can disappear before its last world column arrives. */

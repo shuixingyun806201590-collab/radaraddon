@@ -823,7 +823,7 @@ def main():
     if not sources:
         raise SystemExit("terrain sources missing")
     world = repo / "src/main/java/com/yourname/radaraddon/world"
-    sources += [world / (name + ".java") for name in ("FlightLoadWindow", "FlightFramePressure", "FlightWorkPressure")]
+    sources += [world / (name + ".java") for name in ("FlightLoadWindow", "FlightFramePressure", "FlightWorkPressure", "BackgroundBudget")]
     javac, java = java_tools()
     with tempfile.TemporaryDirectory(prefix="ammo-terrain-test-") as directory:
         work = Path(directory)

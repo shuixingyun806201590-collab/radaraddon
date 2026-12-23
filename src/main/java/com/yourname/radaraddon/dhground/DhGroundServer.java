@@ -216,8 +216,9 @@ public final class DhGroundServer {
 	 * passed, on a tile thread: some tens of MB of long-lived tiles at a time, and the near ones made again.)
 	 */
 	private static void trim(java.util.Map<Long, CompletableFuture<DhGroundTile>> kept) {
-		int over = kept.size() - DhGroundWorld.TILES_KEPT * 7 / 8;
-		if (kept.size() <= DhGroundWorld.TILES_KEPT || over <= 0) return;
+		int limit = com.yourname.radaraddon.world.BackgroundBudget.LIVE.cacheLimit(DhGroundWorld.TILES_KEPT);
+		int over = kept.size() - limit * 7 / 8;
+		if (kept.size() <= limit || over <= 0) return;
 		List<double[]> at = new ArrayList<>();
 		for (Map.Entry<ServerPlayer, DhGroundAsker> e : ASKERS.entrySet()) {
 			DhGroundAsker a = e.getValue();
@@ -404,6 +405,8 @@ public final class DhGroundServer {
 			// (only while a tile thread is idle: what is asked for goes first)
 			if (waiting.get() >= threads) break;
 			if (world.coloured.containsKey(key)) continue;
+			// Player requests and existing tiles are never charged as speculation.
+			if (!com.yourname.radaraddon.world.BackgroundBudget.LIVE.admit(256L << 10)) break;
 			// (kept within bounds on the server tick: DhGroundServer.trim)
 			if (make(world, key, true, world.coloured) != null) madeAhead++;
 		}

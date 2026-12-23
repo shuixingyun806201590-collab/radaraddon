@@ -23,9 +23,7 @@ public final class PhysTpsHudOverlay {
 
     private static volatile boolean show;
     private static volatile double tps = -1;
-    private static volatile boolean running;
-    private static volatile int voxels = -1;
-    private static volatile boolean hooked;
+    private static volatile String line1 = "", line2 = "";
     private static volatile long lastMs;
 
     private PhysTpsHudOverlay() {}
@@ -34,9 +32,12 @@ public final class PhysTpsHudOverlay {
         if (pkt == null) return;
         show = pkt.show;
         tps = pkt.tps;
-        running = pkt.running;
-        voxels = pkt.voxels;
-        hooked = pkt.hooked;
+        if (show) {
+            String tpsStr = pkt.tps < 0 ? "—" : String.format(Locale.ROOT, "%.1f", pkt.tps);
+            String run = !pkt.hooked ? "NO PIPE" : (pkt.running ? "RUN" : "STOP");
+            line1 = "SRV PhysTPS " + tpsStr + " / 60";
+            line2 = run + "  voxels " + (pkt.voxels < 0 ? "—" : Integer.toString(pkt.voxels));
+        }
         lastMs = System.currentTimeMillis();
     }
 
@@ -56,14 +57,10 @@ public final class PhysTpsHudOverlay {
 
         GuiGraphics g = event.getGuiGraphics();
         Font font = mc.font;
-        String tpsStr = tps < 0 ? "—" : String.format(Locale.ROOT, "%.1f", tps);
         int tpsCol = tps < 0 ? RadarGuiTheme.C_MUTED
                 : tps >= 55 ? RadarGuiTheme.C_GREEN
                 : tps >= 45 ? RadarGuiTheme.C_AMBER : RadarGuiTheme.C_WARN;
-        String run = !hooked ? "NO PIPE" : (running ? "RUN" : "STOP");
-        String voxel = voxels < 0 ? "—" : Integer.toString(voxels);
-        String line1 = "SRV PhysTPS " + tpsStr + " / 60";
-        String line2 = run + "  voxels " + voxel;
+        String line1 = PhysTpsHudOverlay.line1, line2 = PhysTpsHudOverlay.line2;
 
         int w = Math.max(font.width(line1), font.width(line2)) + 12;
         int x = 4;

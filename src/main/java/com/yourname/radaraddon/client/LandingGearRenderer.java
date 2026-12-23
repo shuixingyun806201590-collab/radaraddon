@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.yourname.radaraddon.vehicle.wheel.FlatLandingGearBlock;
@@ -27,6 +28,23 @@ import software.bernie.geckolib.renderer.GeoBlockRenderer;
 public class LandingGearRenderer extends GeoBlockRenderer<LandingGearBlockEntity> {
 
 	private final GearVertexWriter vertices = new GearVertexWriter();
+	private static final boolean FAST = !Boolean.getBoolean("radaraddon.disableGearMesh");
+	private final java.util.IdentityHashMap<BakedGeoModel, GearBoneCache> models = new java.util.IdentityHashMap<>();
+	private GearBoneCache current;
+	private boolean cull;
+
+	@Override
+	public void renderCubesOfBone(PoseStack poses, GeoBone bone, VertexConsumer buffer, int light, int overlay,
+			float red, float green, float blue, float alpha) {
+		if (bone.isHidden() || bone.getCubes().isEmpty()) return;
+		TrackRigidMesh mesh = FAST && current != null && alpha == 1f ? current.mesh(bone) : null;
+		if (mesh == null) {
+			super.renderCubesOfBone(poses, bone, buffer, light, overlay, red, green, blue, alpha);
+			return;
+		}
+		mesh.draw(poses.last(), buffer, light, overlay, red, green, blue, alpha,
+				cull ? RenderSystem.getModelViewMatrix() : null, cull ? RenderSystem.getProjectionMatrix() : null);
+	}
 
 	@Override
 	public void createVerticesOfQuad(software.bernie.geckolib.cache.object.GeoQuad quad,
@@ -40,21 +58,28 @@ public class LandingGearRenderer extends GeoBlockRenderer<LandingGearBlockEntity
 	}
 
 	@Override
-	public void preRender(PoseStack poseStack, LandingGearBlockEntity be, BakedGeoModel model,
+	public void preRender(PoseStack poseStack, LandingGearBlockEntity be, BakedGeoModel baked,
 			@Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer, boolean isReRender,
 			float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+		// Each kind has its own baked model. A reload provides fresh identities.
+		if (models.size() >= 9 && !models.containsKey(baked)) models.clear();
+		GearBoneCache model = current = models.computeIfAbsent(baked, GearBoneCache::new);
+		cull = FAST && model.opaque && !isReRender
+				&& com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(be.getLevel())
+				&& !ShaderPipelineCompat.packInUse() && !ShaderPipelineCompat.shadowPass();
 		LandingGearPose p = LandingGearPose.of(be.kind(), be.renderGear(), be.renderDoor(),
 				be.renderCompression(partialTick), be.renderSteer(partialTick), be.renderSpin(partialTick),
 				be.renderExtension(partialTick));
 		posY(model, "root", FlatLandingGearBlock.offsetY(be.getBlockState()) * 16.0);  // VW-3 半砖起落架上半装法：整套上移 8 px
 		rotX(model, "leg", p.legRotX);
 		rotY(model, "twist", p.twistRotY);
-		model.getBone("ext").ifPresent(bone -> {
+		GeoBone bone = model.bone("ext");
+		if (bone != null) {
 			bone.setScaleY((float) p.extScaleY);
 			bone.markScaleAsChanged();
 			// ZF-1：没加长时撑杆缩到 1e-4 高，各块上下端面全压在支柱接头那一个平面上 → 闪；直接不画（ext 没有子骨骼）
 			bone.setHidden(p.extScaleY < 0.01);
-		});
+		}
 		posY(model, "lower", p.lowerPosY);
 		posY(model, "piston", p.pistonPosY);
 		rotY(model, "steer", p.steerRotY);
@@ -75,7 +100,7 @@ public class LandingGearRenderer extends GeoBlockRenderer<LandingGearBlockEntity
 		// EM-1：只有前起落架有这根骨骼；放下角按机体相对甲板俯仰修正（R2：挂头一直坐在梭车推块前、甲板上方）
 		double bar = be.renderLaunchBar(partialTick);
 		rotX(model, "launch_bar", LandingGearPose.launchBarRotX(be.kind(), bar, bar > 0 ? be.renderBarPitch() : 0.0));
-		super.preRender(poseStack, be, model, bufferSource, buffer, isReRender, partialTick,
+		super.preRender(poseStack, be, baked, bufferSource, buffer, isReRender, partialTick,
 				packedLight, packedOverlay, red, green, blue, alpha);
 	}
 
@@ -111,33 +136,37 @@ public class LandingGearRenderer extends GeoBlockRenderer<LandingGearBlockEntity
 		if (flat) poseStack.popPose();
 	}
 
-	private static void rotX(BakedGeoModel model, String name, double rad) {
-		model.getBone(name).ifPresent(bone -> {
+	private static void rotX(GearBoneCache model, String name, double rad) {
+		GeoBone bone = model.bone(name);
+		if (bone != null) {
 			bone.setRotX((float) rad);
 			bone.markRotationAsChanged();
-		});
+		}
 	}
 
-	private static void rotY(BakedGeoModel model, String name, double rad) {
-		model.getBone(name).ifPresent(bone -> {
+	private static void rotY(GearBoneCache model, String name, double rad) {
+		GeoBone bone = model.bone(name);
+		if (bone != null) {
 			bone.setRotY((float) rad);
 			bone.markRotationAsChanged();
-		});
+		}
 	}
 
-	private static void posY(BakedGeoModel model, String name, double px) {
-		model.getBone(name).ifPresent(bone -> {
+	private static void posY(GearBoneCache model, String name, double px) {
+		GeoBone bone = model.bone(name);
+		if (bone != null) {
 			bone.setPosY((float) px);
 			bone.markPositionAsChanged();
-		});
+		}
 	}
 
 	/** 舱门铰链在开口外侧（x = ±ox）：绕 Z 轴翻开；主轮向下外翻、前轮向上内翻（doorAngle 已带方向），左右由铰点在哪一侧决定。 */
-	private static void door(BakedGeoModel model, String name, double rad) {
-		model.getBone(name).ifPresent(bone -> {
+	private static void door(GearBoneCache model, String name, double rad) {
+		GeoBone bone = model.bone(name);
+		if (bone != null) {
 			bone.setRotZ((float) (Math.signum(bone.getPivotX()) * rad));
 			bone.markRotationAsChanged();
-		});
+		}
 	}
 
 	@Override

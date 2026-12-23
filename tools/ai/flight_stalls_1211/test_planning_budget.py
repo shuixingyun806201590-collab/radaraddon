@@ -35,7 +35,7 @@ def main():
         td=Path(td);f=td/'PlanningBudgetReview.java';f.write_text(JAVA,encoding='utf-8')
         pressure=td/'FlightWorkPressure.java'
         pressure.write_text('package com.yourname.radaraddon.world; public class FlightWorkPressure {public static boolean active(){return false;}}',encoding='utf-8')
-        subprocess.run([java,'-m','jdk.compiler/com.sun.tools.javac.Main','-proc:none','-d',str(td),str(ROOT/'src/main/java/com/yourname/radaraddon/campaign/CampaignPlanningBudget.java'),str(f),str(pressure)],check=True)
+        subprocess.run([java,'-m','jdk.compiler/com.sun.tools.javac.Main','-proc:none','-d',str(td),str(ROOT/'src/main/java/com/yourname/radaraddon/campaign/CampaignPlanningBudget.java'),str(ROOT/'src/main/java/com/yourname/radaraddon/world/BackgroundBudget.java'),str(f),str(pressure)],check=True)
         subprocess.run([java,'-ea','-cp',str(td),'com.yourname.radaraddon.campaign.PlanningBudgetReview'],check=True,timeout=5)
     print('LIMIT: standalone helper timing/thread semantics; planner slice/result reasoning reviewed separately, no game performance claim')
 if __name__=='__main__':main()

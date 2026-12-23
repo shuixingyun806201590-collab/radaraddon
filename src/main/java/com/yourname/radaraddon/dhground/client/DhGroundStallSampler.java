@@ -13,8 +13,11 @@ import java.util.concurrent.locks.LockSupport;
  */
 final class DhGroundStallSampler {
     static final long THRESHOLD=80_000_000L, MAX_INTERVAL=2_000_000_000L, PERIOD=30_000_000L;
-    static final int LIMIT=256, DEPTH=24, PER_INTERVAL=12, ATTEMPT_LIMIT=512;
-    private static final long EXPENSIVE_CAPTURE=5_000_000L, BACKOFF=250_000_000L;
+    static final int LIMIT=256, DEPTH=24, PER_INTERVAL=1, ATTEMPT_LIMIT=512;
+    private static final long EXPENSIVE_CAPTURE=5_000_000L;
+    static long spacing(long cost) {
+        return cost >= 25_000_000L ? 15_000_000_000L : cost >= EXPENSIVE_CAPTURE ? 3_000_000_000L : 300_000_000L;
+    }
     // Lock-owner evidence defaults on inside the opt-in stack trace; no all-thread dumps.
     private static final boolean LOCK_OWNER=Boolean.parseBoolean(System.getProperty("radar.farmesh.trace.lockOwner", "true"));
     private final Thread target;
@@ -78,22 +81,29 @@ final class DhGroundStallSampler {
     private void run() {
         int n=0, perInterval=0;
         long interval=0, retryAt=0;
-        long lastLate=0, lastSteady=0;
+        long lastLate=0, lastSteady=0, lastCapture=Long.MIN_VALUE;
         int lateInFrame=0;
         while(active && (!light || attempts<64)) {
             long s=sky,t=System.nanoTime();
             if(s!=interval) { interval=s; perInterval=lateInFrame=0; }
+            // At most one capture per interval across all buckets. Never let
+            // a late or sustained sample bypass the measured-cost cooldown.
+            if (s==lastCapture || (retryAt!=0 && t-retryAt<0)) {
+                LockSupport.parkNanos(PERIOD);
+                continue;
+            }
             boolean ordinary=(!light || lightBudget(t-s,attempts,perInterval)) && mayCapture(s,t,n,attempts,perInterval,retryAt);
             boolean late=!ordinary && !light && s!=0 && (retryAt==0 || t-retryAt>=0)
                     && (n>=LIMIT || attempts>=ATTEMPT_LIMIT || t-s>=MAX_INTERVAL || perInterval>=PER_INTERVAL)
                     && lateDue(t-s,lateInFrame,lastLate==0 ? Long.MAX_VALUE : t-lastLate);
-            boolean steady = STEADY && !ordinary && !late && s != 0 && expensive < 3
+            boolean steady = STEADY && !ordinary && !late && s != 0
                     && (retryAt == 0 || t - retryAt >= 0)
                     && steadyDue(t - s, slowScore, lastSteady == 0 ? Long.MAX_VALUE : t - lastSteady, steadyAttempts, light);
             if(ordinary || late || steady) {
                 if (steady) { steadyAttempts++; lastSteady=t; }
                 else if(late) { lateAttempts++; lateInFrame++; lastLate=t; }
                 else { attempts++; perInterval++; }
+                lastCapture=s;
                 Thread.State state=target.getState();
                 StackTraceElement[] stack=target.getStackTrace();
                 long end=System.nanoTime();
@@ -105,7 +115,8 @@ final class DhGroundStallSampler {
                 }
                 long cost=end-t;
                 maxCaptureNs=Math.max(maxCaptureNs,cost);
-                if(cost>=EXPENSIVE_CAPTURE) { expensive++; retryAt=end+BACKOFF; }
+                if(cost>=EXPENSIVE_CAPTURE) expensive++;
+                retryAt=end+spacing(cost);
                 if(active && sky==s && end-s<(light?MAX_INTERVAL:10_000_000_000L)) {
                     StringBuilder b=new StringBuilder(String.format(Locale.ROOT,
                         "sample t=%.3fs frame_start=%.3fs elapsed=%.1fms capture=%.1fms state=%s%n",
@@ -160,8 +171,8 @@ final class DhGroundStallSampler {
         b.append("Optional DH lock-owner capture: ").append(!light && LOCK_OWNER).append("; one attempt per interval, owner may be unavailable.\n");
         b.append("Attempts ").append(attempts).append('/').append(light?64:ATTEMPT_LIMIT)
             .append("; discarded ").append(discarded).append("; expensive captures ").append(expensive)
-            .append("; max capture ms ").append(maxCaptureNs/1e6).append("; per interval limit ").append(light?2:PER_INTERVAL)
-            .append("; expensive capture backoff 250ms. Snapshot may omit an in-flight capture.\n");
+            .append("; max capture ms ").append(maxCaptureNs/1e6).append("; per interval limit ").append(PER_INTERVAL)
+            .append("; capture spacing 300ms, 3s or 15s by measured cost. Snapshot may omit an in-flight capture.\n");
         for(String s:samples) b.append(s);
         if(!light) {
             b.append("Long interval reserve, last 32 captures, attempts ").append(lateAttempts).append('\n');

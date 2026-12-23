@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory() as tmp:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(body, encoding="utf-8")
     sources = [*work.rglob("*.java"), *(src / "munition/terrain").glob("*.java"),
-               *(src / "world" / (name + ".java") for name in ("FlightLoadWindow","FlightWorkPressure","FlightFramePressure")),
+               *(src / "world" / (name + ".java") for name in ("FlightLoadWindow","FlightWorkPressure","FlightFramePressure","BackgroundBudget")),
                src / "campaign/CityPlanningSlice.java", here / "BackgroundCheck.java", here / "CatchUpCheck.java"]
     subprocess.run([javac, "-encoding", "UTF-8", "-d", work / "out", *sources], check=True)
     for check in ("TerrainHarness","com.yourname.radaraddon.world.CatchUpCheck","com.yourname.radaraddon.campaign.BackgroundCheck"):

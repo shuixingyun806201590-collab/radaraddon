@@ -25,6 +25,20 @@ public final class RiderTrack {
 	/** The world (its key's hash) the places are in. */
 	public int dimension;
 	public int movingSeat = -1;
+	private int lastCarriedSeat = -1;
+
+	// The gate can follow the player for a while. A floor read may only follow the
+	// actual carrier and must not inherit history from a different or missing mount.
+	void sampleSeat(int seat, boolean carried) {
+		movingSeat = carried ? seat : -1;
+		if (carried || lastCarriedSeat != seat) lastCarriedSeat = movingSeat;
+	}
+
+	boolean floorGrace(int seat, int dim, long tick, int limit) {
+		return seat >= 0 && lastCarriedSeat == seat && dimension == dim
+				&& ownTick <= tick && ownTick >= tick - limit;
+	}
+
 	/** ns: when last seen carried fast as the gate has it (it runs on a while after), when last really so, when last too fast for new chunks. */
 	public long gate = Long.MIN_VALUE / 2, fast = Long.MIN_VALUE / 2, tooFast = Long.MIN_VALUE / 2;
 	/** The server ticks at which `gate` and `tooFast` were last set: a time that the server spends standing still does not run them out (see RiderChunkGate). */
@@ -66,7 +80,7 @@ public final class RiderTrack {
 		slowViewTicks = 0;
 		gateTick = tooFastTick = ownTick = Long.MIN_VALUE / 2;
 		own = Long.MIN_VALUE / 2;
-		movingSeat = -1;
+		movingSeat = lastCarriedSeat = -1;
 		brakeSeat = -1;
 		brakeApproach = false;
 		priorVelocityTime = 0;

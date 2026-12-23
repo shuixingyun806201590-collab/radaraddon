@@ -8053,6 +8053,12 @@ public final class CityPlanner {
     private void blend() {
         Map<Long, BlendCell> field = new HashMap<>();
         ArrayDeque<BlendCell> q = new ArrayDeque<>();
+        // Adjacent columns share most neighbours. Packed x/z longs hash to x^z,
+        // turning these probes into boxed tree walks. Keep the original map and
+        // its iteration order, caching only exact hits on the mutable cells.
+        // At most 65536 references, local to this pass. Entries are never removed.
+        int side = fixed.size() < 4096 ? 64 : 256;
+        BlendCell[] nearby = new BlendCell[side * side];
         // CITY-26: on graded ground the slopes run out until they meet it (gradeBlend), never a wall short of that: within 6 the
         // free ground was pulled to the street or lot and the hill beyond stood as it lay, its face open 20 and more high
         int radius = gradedGround ? Math.max(p.blendRadius, p.gradeBlend) : p.blendRadius;
@@ -8060,6 +8066,7 @@ public final class CityPlanner {
         for (Map.Entry<Long, Integer> e : fixed.entrySet()) {
             BlendCell seed = new BlendCell(e.getKey(), 0, e.getValue(), e.getValue());
             field.put(e.getKey(), seed);
+            nearby[(CityPlan.cellX(seed.cell) & (side - 1)) * side + (CityPlan.cellZ(seed.cell) & (side - 1))] = seed;
             q.add(seed);
         }
         while (!q.isEmpty()) {
@@ -8069,7 +8076,9 @@ public final class CityPlanner {
             for (int[] d : BLEND_STEPS) {
                 int nx = x + d[0], nz = z + d[1];
                 long n = CityPlan.cell(nx, nz);
-                BlendCell next = field.get(n);
+                int slot = (nx & (side - 1)) * side + (nz & (side - 1));
+                BlendCell next = nearby[slot];
+                if (next == null || next.cell != n) next = field.get(n);
                 if (next == null) {
                     if (!worked(nx, nz) || fortZone.contains(n)) continue;
                     next = new BlendCell(n, c.distance + 1, c.low - 1, c.high + 1);
@@ -8079,6 +8088,7 @@ public final class CityPlanner {
                     next.low = Math.max(next.low, c.low - 1);
                     next.high = Math.min(next.high, c.high + 1);
                 }
+                nearby[slot] = next;
             }
         }
         List<long[]> walls = new ArrayList<>();

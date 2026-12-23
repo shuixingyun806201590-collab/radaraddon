@@ -6,8 +6,10 @@ import net.minecraft.util.KeyDispatchDataCodec;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.DensityFunctions;
+import net.minecraft.world.level.levelgen.NoiseChunk;
 
 import java.util.Arrays;
+import java.util.IdentityHashMap;
 import java.util.Objects;
 
 /**
@@ -120,7 +122,33 @@ public record ContinentRegionDensity(DensityFunction original, DensityFunction c
 	 * skip the irrelevant side beyond a conservative interpolation margin. Forward visitNoise: RandomState needs it to bind
 	 * normal noise parameters, and forwarding apply alone would leave those noises uninitialized.
 	 */
-	private record MarkerVisitor(Visitor visitor, boolean inner, ContinentTransitionSampler sampler) implements Visitor {
+	// Vanilla 1.20.1 passes this::wrap from NoiseChunk. That visitor already interns each
+	// transformed node, but only *after* mapAll rebuilt the whole subtree. RandomState
+	// interns the original gates. Reuse only an identical gate's completed transform
+	// within one side of one traversal. Never retain mutable caches across chunks,
+	// threads or snapshots. Arbitrary visitors (including RandomState itself) must
+	// still see every child, in order.
+	private static final class MarkerVisitor implements BranchGate.ChunkMapping {
+		private final Visitor visitor;
+		private final boolean inner;
+		private final ContinentTransitionSampler sampler;
+		private final boolean chunk;
+		private IdentityHashMap<BranchGate, DensityFunction> mapped;
+
+		MarkerVisitor(Visitor visitor, boolean inner, ContinentTransitionSampler sampler) {
+			this.visitor = visitor;
+			this.inner = inner;
+			this.sampler = sampler;
+			Class<?> type = visitor.getClass();
+			chunk = type.isHidden() && type.isSynthetic() && type.getNestHost() == NoiseChunk.class;
+		}
+
+		@Override public IdentityHashMap<BranchGate, DensityFunction> memo() {
+			if (!chunk) return null;
+			if (mapped == null) mapped = new IdentityHashMap<>(16);
+			return mapped;
+		}
+
 		@Override public DensityFunction apply(DensityFunction function) {
 			if (function instanceof DensityFunctions.MarkerOrMarked marker && !(marker.wrapped() instanceof BranchGate)) {
 				DensityFunction argument = new BranchGate(marker.wrapped(), inner, sampler);
@@ -143,6 +171,10 @@ public record ContinentRegionDensity(DensityFunction original, DensityFunction c
 	/** Structural keys in NoiseChunk.wrapped recur inside parent markers. Keep record equality and
 	 * the exact record hash formula, but walk an immutable subtree at most once per gate per worker. */
 	private static final class BranchGate implements DensityFunction {
+		private interface ChunkMapping extends Visitor {
+			java.util.IdentityHashMap<BranchGate, DensityFunction> memo();
+		}
+
 		private final DensityFunction argument;
 		private final boolean inner;
 		private final ContinentTransitionSampler sampler;
@@ -208,8 +240,14 @@ public record ContinentRegionDensity(DensityFunction original, DensityFunction c
 		}
 		@Override public DensityFunction mapAll(Visitor visitor) {
 			try (TerrainWorldScope ignored = sampler.bind()) {
+				var memo = visitor instanceof ChunkMapping mapper ? mapper.memo() : null;
+				if (memo != null) {
+					DensityFunction mapped = memo.get(this);
+					if (mapped != null) return mapped;
+				}
 				DensityFunction result = visitor.apply(new BranchGate(argument.mapAll(visitor), inner, sampler));
 				sampler.requireCurrent();
+				if (memo != null) memo.put(this, result);
 				return result;
 			}
 		}

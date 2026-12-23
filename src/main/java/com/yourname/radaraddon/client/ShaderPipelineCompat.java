@@ -60,7 +60,7 @@ public final class ShaderPipelineCompat {
 		try {
 			Object api = irisApi();
 			if (api == null || isPackInUse == null) return true;
-			Object v = isPackInUse.invoke(api);
+			Object v = isPackInUse.invoke(api, (Object[]) null);
 			return v instanceof Boolean b && b;
 		} catch (Throwable t) {
 			return true;
@@ -73,7 +73,7 @@ public final class ShaderPipelineCompat {
 		Object api = irisApi();
 		if (api == null || isShadowPass == null) return false;
 		try {
-			return Boolean.TRUE.equals(isShadowPass.invoke(api));
+			return Boolean.TRUE.equals(isShadowPass.invoke(api, (Object[]) null));
 		} catch (ReflectiveOperationException e) {
 			return false;
 		}

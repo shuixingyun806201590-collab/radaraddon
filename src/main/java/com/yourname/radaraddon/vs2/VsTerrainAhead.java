@@ -348,6 +348,14 @@ public final class VsTerrainAhead {
 				// not fast stands in what it asks for: at once.) No more than WAITING are out at a time, but for those due
 				// within a second: they may not be kept back by a far end waiting.
 				if (w.pending >= (due - tick <= 20 ? 2 * WAITING : WAITING)) continue;
+				// No change for the near corridor, already queued work, or
+				// a deeper request for an existing column. A denied outer
+				// request is reconsidered each tick and ages into urgent work.
+				if (due - tick > 20 && h.have > top) {
+					var budget = com.yourname.radaraddon.world.BackgroundBudget.LIVE;
+					if (w.pending >= budget.farJobs(WAITING)
+							|| !budget.admit(low > top ? 4096L : 128L << 10)) continue;
+				}
 				h.pending = true;
 				w.pending++;
 				w.asked++;

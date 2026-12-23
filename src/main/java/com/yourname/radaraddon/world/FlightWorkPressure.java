@@ -42,8 +42,9 @@ public final class FlightWorkPressure {
     // pressure from the local host. Never change flight physics or prediction
     // based on another player's memory. This only reads published fields.
     public static int backgroundLevel() {
-        return integratedHost && ENABLED
+        int signal = integratedHost && ENABLED
                 ? Math.max(level(), com.yourname.radaraddon.dhground.DhGroundMemoryGuard.pressure()) : level();
+        return Math.max(signal,BackgroundBudget.LIVE.band());
     }
 
     public static double predictionFraction() { return FlightLoadWindow.predictionFraction(level()); }
@@ -57,6 +58,11 @@ public final class FlightWorkPressure {
         Runtime vm = Runtime.getRuntime();
         int frames = integrated ? Math.max(FlightFramePressure.recent(now), TerrainPacing.integrated(now)) : 0;
         LOAD.finish(now, tickStart == 0 ? 0 : now - tickStart, frames, vm.totalMemory() - vm.freeMemory(), vm.maxMemory());
+        var budget = BackgroundBudget.LIVE;
+        if (budget.sample(now,integrated ? com.yourname.radaraddon.dhground.DhGroundMemoryGuard.pressure() : 0,
+                LOAD.read(now),vm.totalMemory()-vm.freeMemory(),vm.maxMemory()))
+            RadarAddonMod.LOGGER.info("[Budget86] band={} allocationMiBs={} sharedKiB={}",
+                    budget.band(),budget.rateMiB(),budget.remainingKiB());
         peak = Math.max(peak, backgroundLevel());
         if (now < report) return;
         if ((structures | rays | sweeps | peak) != 0)
@@ -92,6 +98,7 @@ public final class FlightWorkPressure {
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         LOAD.reset();
+        BackgroundBudget.LIVE.reset();
         tickStart = report = 0;
         structures = rays = sweeps = peak = 0;
         observed = integratedHost = false;

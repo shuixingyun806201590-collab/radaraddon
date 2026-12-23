@@ -45,7 +45,8 @@ final class CampaignPlanningBudget implements AutoCloseable {
         if (worked < BATCH_NS) return;
         // Keep the original 1:1 pacing outside active low flight; charge overruns.
         boolean flight = FlightWorkPressure.active();
-        long rest = restNanos(worked, flight, spareCore);
+        int pressure = com.yourname.radaraddon.world.BackgroundBudget.LIVE.band();
+        long rest = restNanos(worked, flight || pressure >= 2, spareCore && pressure == 0);
         long end = now + rest;
         long remaining = rest;
         while (remaining > 0 && !Thread.currentThread().isInterrupted()) {

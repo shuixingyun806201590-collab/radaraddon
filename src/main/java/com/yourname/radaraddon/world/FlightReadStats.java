@@ -4,7 +4,7 @@ import com.yourname.radaraddon.RadarAddonMod;
 
 /** Main server thread only. Totals include successful reads. No retained player references. */
 public final class FlightReadStats {
-    private static int ready, fallback, deferred, grace, slow, scoped;
+    private static int ready, fallback, deferred, grace, slow, scoped, floorGrace;
     private static long reportAt, worst;
     private FlightReadStats() {}
 
@@ -14,6 +14,9 @@ public final class FlightReadStats {
     public static void fluid(boolean linger) {
         deferred++;
         if (linger) grace++;
+    }
+    static void floorGrace() {
+        floorGrace++;
     }
     public static void finish(long start, boolean passenger) {
         long now = System.nanoTime();
@@ -25,9 +28,9 @@ public final class FlightReadStats {
         }
         if (now - reportAt < 0) return;
         reportAt = now + 10_000_000_000L;
-        if ((ready | fallback | deferred | slow) != 0)
-            RadarAddonMod.LOGGER.info("[FlightReads] biomeReady={} generator={} deferredFluid={} grace={} bodyMaxUs={} bodyOver20={} scopedOver20={}",
-                    ready, fallback, deferred, grace, worst / 1000, slow, scoped);
-        worst = ready = fallback = deferred = grace = slow = scoped = 0;
+        if ((ready | fallback | deferred | floorGrace | slow) != 0)
+            RadarAddonMod.LOGGER.info("[FlightReads] biomeReady={} generator={} deferredFluid={} grace={} bodyMaxUs={} bodyOver20={} scopedOver20={} floorGrace={}",
+                    ready, fallback, deferred, grace, worst / 1000, slow, scoped, floorGrace);
+        worst = ready = fallback = deferred = grace = slow = scoped = floorGrace = 0;
     }
 }

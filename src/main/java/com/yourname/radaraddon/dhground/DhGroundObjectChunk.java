@@ -128,9 +128,17 @@ public final class DhGroundObjectChunk {
     public static long key(int x, int z) { return (x & 0xffffffffL) | ((long) z << 32); }
     public static int x(long key) { return (int) key; }
     public static int z(long key) { return (int) (key >> 32); }
+    // Only internally owned, validated snapshots can share these buffers.
+    private DhGroundObjectChunk(DhGroundObjectChunk src, long next) {
+        if (next < 0) throw new IllegalArgumentException("Invalid object revision");
+        chunkX = src.chunkX; chunkZ = src.chunkZ; minY = src.minY; maxY = src.maxY;
+        revision = next;
+        offsets = src.offsets; colors = src.colors; bottoms = src.bottoms; tops = src.tops;
+        kinds = src.kinds; palette = src.palette; tintKinds = src.tintKinds; lights = src.lights;
+        materialIds = src.materialIds; paletteWireBytes = src.paletteWireBytes;
+    }
     public DhGroundObjectChunk withRevision(long next) {
-        return new DhGroundObjectChunk(chunkX, chunkZ, minY, maxY, next, offsets, bottoms, tops, colors, kinds,
-                palette, tintKinds, materialIds, lights);
+        return next == revision ? this : new DhGroundObjectChunk(this, next);
     }
     /** A material-only edit is a change too. Revision is deliberately not part of content identity. */
     public boolean sameContent(DhGroundObjectChunk other) {

@@ -2,29 +2,22 @@ package com.yourname.radaraddon.debug;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.testflight.craft.FlightLuaTask;
-import java.lang.management.ManagementFactory;
-import java.lang.management.ThreadInfo;
-import java.lang.management.ThreadMXBean;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-
-/** Samples only a continuously active server tick. No world references or game API calls on the worker. */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class ServerTickStallProbe {
     private static final boolean OFF = Boolean.getBoolean("radaraddon.disableTickStallProbe");
     private static volatile Thread worker;
     private static volatile long started;
-    private static volatile long serverId;
+    private static volatile Thread server;
+    // Full paired captures are opt-in. Normal diagnosis must never enumerate JVM
+    // threads or issue a series of MXBean thread dumps on a wedged tick.
+    private static final boolean PAIRED = Boolean.getBoolean("radaraddon.pairedStallStacks");
     private ServerTickStallProbe() {}
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void begin(TickEvent.ServerTickEvent event) {
         if (OFF || event.phase != TickEvent.Phase.START || !event.getServer().isSameThread()) return;
         if (worker == null) {
-            serverId = Thread.currentThread().getId();
+            server = Thread.currentThread();
             Thread sampler = new Thread(ServerTickStallProbe::watch, "radaraddon-tick-stalls");
             sampler.setDaemon(true);
             worker = sampler;
@@ -35,48 +28,59 @@ public final class ServerTickStallProbe {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void end(TickEvent.ServerTickEvent event) {
-        if (!OFF && event.phase == TickEvent.Phase.END && Thread.currentThread().getId() == serverId) started = 0;
+        if (!OFF && event.phase == TickEvent.Phase.END && Thread.currentThread() == server) started = 0;
     }
 
     @SubscribeEvent public static void stop(ServerStoppedEvent event) {
         started = 0;
         Thread previous = worker;
         worker = null;
+        server = null;
         if (previous != null) previous.interrupt();
     }
 
+    static long cooldown(long cost) {
+        return cost >= 25_000_000L ? 30_000_000_000L : cost >= 5_000_000L ? 10_000_000_000L : 2_000_000_000L;
+    }
+
     private static void watch() {
-        long lastTick = 0, lastSample = 0;
-        int count = 0;
+        long lastTick = 0, retry = 0;
         try {
             while (worker == Thread.currentThread()) {
                 Thread.sleep(100);
                 long tick = started;
-                if (tick == 0) continue;
                 long now = System.nanoTime();
-                if (now - tick < 250_000_000L || (lastSample != 0 && now - lastSample < 1_000_000_000L)) continue;
-                if (tick != lastTick) { lastTick = tick; count = 0; }
-                if (count >= 6) continue;
-                lastSample = now;
-                ThreadMXBean bean = ManagementFactory.getThreadMXBean();
-                ThreadInfo server = bean.getThreadInfo(serverId, 36);
-                if (server == null || started != tick || worker != Thread.currentThread()) continue;
+                if (tick == 0 || tick == lastTick || now - tick < 250_000_000L
+                        || (retry != 0 && now - retry < 0)) continue;
+                Thread target = server;
+                if (target == null || worker != Thread.currentThread()) return;
+                lastTick = tick;
                 StringBuilder report = new StringBuilder(2048);
                 report.append(FlightLuaTask.status());
-                append(report, server);
-                long lua = FlightLuaTask.activeWorker();
-                if (lua > 0) {
-                    ThreadInfo script = bean.getThreadInfo(lua, 20);
-                    if (script != null && lua == FlightLuaTask.activeWorker()) append(report, script);
+                append(report, target, 36);
+                if (PAIRED && started == tick && System.nanoTime() - now < 5_000_000L) {
+                    // Enumerate live references only. Never collect stacks of unrelated threads.
+                    long lua = FlightLuaTask.activeWorker();
+                    ThreadGroup root = target.getThreadGroup();
+                    if (root == null) return;
+                    while (root.getParent() != null) root = root.getParent();
+                    Thread[] candidates = new Thread[1024];
+                    int n = root.enumerate(candidates, true);
+                    boolean physics = false;
+                    for (int i = 0; i < n && started == tick && System.nanoTime() - now < 5_000_000L; ++i) {
+                        Thread thread = candidates[i];
+                        if (lua > 0 && thread.getId() == lua) append(report, thread, 20);
+                        else if (!physics && thread.getName().startsWith("Physics thread")) {
+                            append(report, thread, 16);
+                            physics = true;
+                        }
+                    }
                 }
-                for (ThreadInfo t : bean.getThreadInfo(bean.getAllThreadIds(), 0)) {
-                    if (t == null || !t.getThreadName().startsWith("Physics thread")) continue;
-                    ThreadInfo physics = bean.getThreadInfo(t.getThreadId(), 16);
-                    if (physics != null) append(report, physics);
-                    break;
-                }
+                long end = System.nanoTime();
+                retry = end + cooldown(end - now);
                 if (worker != Thread.currentThread()) return;
-                RadarAddonMod.LOGGER.warn("[TickStall] elapsedMs={} sample={}{}", (now-tick)/1_000_000L, ++count, report);
+                if (started == tick)
+                    RadarAddonMod.LOGGER.warn("[TickStall] elapsedMs={} captureUs={}{}", (now-tick)/1_000_000L, (end-now)/1000, report);
             }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
@@ -85,9 +89,9 @@ public final class ServerTickStallProbe {
         }
     }
 
-    private static void append(StringBuilder out, ThreadInfo info) {
-        out.append('\n').append(info.getThreadName()).append(' ').append(info.getThreadState());
-        if (info.getLockName()!=null) out.append(" lock=").append(info.getLockName()).append(" owner=").append(info.getLockOwnerName());
-        for (StackTraceElement frame : info.getStackTrace()) out.append("\n  at ").append(frame);
+    private static void append(StringBuilder out, Thread target, int limit) {
+        out.append('\n').append(target.getName()).append(' ').append(target.getState());
+        StackTraceElement[] stack = target.getStackTrace();
+        for (int i = 0; i < Math.min(stack.length, limit); i++) out.append("\n  at ").append(stack[i]);
     }
 }
