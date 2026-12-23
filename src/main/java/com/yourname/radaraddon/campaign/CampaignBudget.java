@@ -22,6 +22,16 @@ final class CampaignBudget {
     private static int deferred, holdTicks;
 
     private static boolean recovering;
+    private static CampaignTickPace owner; // timing state only, no world reference
+
+    static void begin(CampaignTickPace pace) {
+        if (pace != owner) {
+            holdTicks = 0;
+            lastLog = Long.MIN_VALUE / 2;
+            owner = pace;
+        }
+        begin(pace.begin(System.nanoTime()));
+    }
 
     static void begin() { begin(false); }
 

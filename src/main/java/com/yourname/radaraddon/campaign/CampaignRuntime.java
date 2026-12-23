@@ -37,8 +37,8 @@ public final class CampaignRuntime {
     public static boolean componentAlive(CampaignSavedData d,CampaignNode n,CampaignKind k){CampaignUnit u=component(d,n,k);return u!=null&&u.alive();}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!(e.level instanceof ServerLevel l)||!VsPhysics.isLiveLevel(l)||l.dimension()!=Level.OVERWORLD)return;
-        CampaignSavedData d=CampaignSavedData.get(l);if(!d.enabled){CampaignFronts.inactive(l);CampaignVillageFarWork.clear(l);VillageContinuation.clear(l);CampaignConvoys.hold(l,true);return;}boolean held=d.paused||l.players().stream().noneMatch(p->!p.isSpectator()&&!(p instanceof net.minecraftforge.common.util.FakePlayer));CampaignBodies.holdAll(l,d,held);CampaignConvoys.hold(l,held);if(held){CampaignVillageFarWork.clear(l);VillageContinuation.clear(l);for(CampaignUnit unit:d.units.values())if(unit.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(unit.pos));return;}
-        CampaignBudget.begin(d.tickPace.begin(System.nanoTime()));
+        CampaignSavedData d=CampaignSavedData.get(l);if(!d.enabled){CampaignFronts.inactive(l);CampaignVillageFarWork.clear(l);VillageContinuation.clear(l);CampaignConvoys.hold(l,true);return;}boolean held=d.paused||l.players().stream().noneMatch(p->observer(l,p));CampaignBodies.holdAll(l,d,held);CampaignConvoys.hold(l,held);if(held){CampaignVillageFarWork.clear(l);VillageContinuation.clear(l);for(CampaignUnit unit:d.units.values())if(unit.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(unit.pos));return;}
+        CampaignBudget.begin(d.tickPace);
         try{run(l,d);}finally{CampaignBudget.end(d.clock);}
     }
     /** One campaign tick; each part's time is charged to CampaignBudget (slow ticks log where it went). */
@@ -580,7 +580,7 @@ public final class CampaignRuntime {
         // Same for the formation (10-24: shown 0.2 km out after its spawns failed, flying on virtually where it can never become real).
         boolean holding=false;
         if(!u.live()&&(u.air!=null&&!u.task.equals("RETURN")&&!u.task.equals("EGRESS")||u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null)){
-            ServerPlayer close=null;double best=Double.MAX_VALUE;for(ServerPlayer p:l.players()){if(p.isSpectator())continue;double hd=CampaignFront.flat(u.pos,CampaignIntel.playerPos(p));if(hd<best){best=hd;close=p;}}
+            ServerPlayer close=null;double best=Double.MAX_VALUE;for(ServerPlayer p:l.players()){if(!observer(l,p))continue;double hd=CampaignFront.flat(u.pos,CampaignIntel.playerPos(p));if(hd<best){best=hd;close=p;}}
             double ring=SPAWN_MIN_AIR+300;
             if(close!=null&&best<ring+100){Vec3 pp=CampaignIntel.playerPos(close);Vec3 out=best<1?new Vec3(1,0,0):new Vec3(u.pos.x-pp.x,0,u.pos.z-pp.z).normalize();target=new Vec3(pp.x+out.x*(ring+150),target.y,pp.z+out.z*(ring+150));holding=true;}
         }
@@ -627,5 +627,17 @@ public final class CampaignRuntime {
     }
     /** 丢失目标：巡逻单位回到巡逻（还有油弹时），增援/没油没弹的返航。原来一律返航，一次接触就打光整个巡逻组。 */
     static void lostContact(CampaignUnit u){u.hostile=null;u.task=!u.reinforcement&&u.fuel>900&&u.armed()?"PATROL":"RETURN";}
-    public static double near(ServerLevel l,Vec3 p){double best=Double.POSITIVE_INFINITY;for(ServerPlayer player:l.players())if(!player.isSpectator())best=Math.min(best,CampaignIntel.playerPos(player).distanceTo(p));return best;}
+    // Modded pilots can appear in Level.players() alongside the first materialized hull.
+    // Keep the same-world check and the standoff ring for every connected human.
+    private static boolean observer(ServerLevel level, ServerPlayer player) {
+        return !player.isSpectator() && !(player instanceof net.minecraftforge.common.util.FakePlayer)
+                && level.getServer().getPlayerList().getPlayer(player.getUUID()) == player;
+    }
+
+    public static double near(ServerLevel l, Vec3 p) {
+        double best = Double.POSITIVE_INFINITY;
+        for (ServerPlayer player : l.players()) if (observer(l, player))
+            best = Math.min(best, CampaignIntel.playerPos(player).distanceToSqr(p));
+        return Math.sqrt(best);
+    }
 }

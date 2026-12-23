@@ -15,6 +15,7 @@ public final class CampaignSavedData extends SavedData {
     // Per-world transient work. No pool IDs or generation futures are persisted.
     final CampaignPoolWarm hullSupply = new CampaignPoolWarm();
     final CampaignTickPace tickPace = new CampaignTickPace();
+    final CampaignSpawnPace spawnPace = new CampaignSpawnPace();
 
     public boolean waitForGroundBlank(ServerLevel level) {
         return enabled && !paused && hullSupply.groundWait(level,clock);

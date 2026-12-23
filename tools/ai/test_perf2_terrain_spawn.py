@@ -159,9 +159,9 @@ def pace_checks(r):
 def source_checks():
     bodies, budget, terrain = rd("campaign/CampaignBodies.java"), rd("campaign/CampaignBudget.java"), rd("campaign/CampaignTerrain.java")
     depth, worker, nav = rd("ai/ship/ShipDepth.java"), rd("ai/ship/ShipDepthWorker.java"), rd("ai/ship/ShipNav.java")
-    sched = bodies.split("public static void schedule(ServerLevel l,CampaignSavedData d){")[1].split("\n    }\n")[0]
-    i_admit, i_take = sched.find("PACE.admit("), sched.find("if(formation==0&&!CampaignBudget.take())break;")
-    check(0 <= i_admit < i_take and "CampaignBudget.fresh()" in sched and "PACE.spawned(d.clock,u.blueprint,spawnNs)" in sched
+    sched = bodies.split("static void schedule(ServerLevel l,CampaignSavedData d,CampaignUnit retry,boolean mate){")[1].split("\n    }\n")[0]
+    i_admit, i_take = sched.find("paceGate.admit("), sched.find("if(formation==0&&!CampaignBudget.take())break;")
+    check(0 <= i_admit < i_take and "CampaignBudget.fresh()" in sched and "paceGate.spawned(d.clock,u.blueprint,spawnNs)" in sched
           and "CampaignBudget.spike(hold)" in sched, "sources: schedule asks CampaignSpawnPace before the budget and reports the TAOV time")
     check("spawnNs=Math.max(1,System.nanoTime()-t0)" in bodies and "TaovAISpawningUtils.spawnVehicleFromUnit(template,u.pos,l,bb)" in bodies,
           "sources: materialize times TAOV's own spawn call (also when it throws)")

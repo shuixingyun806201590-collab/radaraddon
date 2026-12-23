@@ -28,7 +28,7 @@ public final class CampaignBodies {
     static final int OVER_LIMIT=4;
     /** Stronghold aircraft that must be real hulls to be shot down: the transport and the bomber formation (10-24: both shown inbound and never there). */
     /** PERF2-S: spawn pacing, and the TAOV time of the spawn materialize() just made (0 = TAOV was not called). */
-    static final CampaignSpawnPace PACE=new CampaignSpawnPace();private static long spawnNs;
+    private static long spawnNs;
     static boolean formationMate(CampaignSavedData d,CampaignUnit u){return u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null;}
     static boolean mustBeReal(CampaignSavedData d,CampaignUnit u){return u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null||CampaignFront.nukeBomber(d,u)&&u.alive();} // CZ-1: the nuke bomber must be there to be shot down
     /** 最多等出生区块加载这么久（tick）。 */
@@ -291,6 +291,7 @@ public final class CampaignBodies {
     /** A pending slot may be reconsidered between passes. Only that unit, after
      * fresh range, runway, cap, template and physical checks. No second sweep. */
     static void schedule(ServerLevel l,CampaignSavedData d,CampaignUnit retry,boolean mate){
+        CampaignSpawnPace paceGate = d.spawnPace;
         if(retry==null){
             exiles(l,d);
             reclaimHulls(l,d);
@@ -385,7 +386,7 @@ public final class CampaignBodies {
             if(physicsFull&&!(transportOver&&mustBeReal(d,u))&&!(CampaignShell.kind(u.kind)&&CampaignRuntime.near(l,u.pos)>d.config.get("shell_near")))continue;
             // PERF2-S (log 10-30: one 9.1 Mt ship spawn 1384 ms inside TAOV, 41 ticks behind): a big hull only as the first heavy work of a fresh
             // tick, nothing after it this tick, the next spawn after the catch-up. Order and choice of hulls unchanged: a waiting one keeps its turn.
-            int pace=PACE.admit(d.clock,u.blueprint,u.kind==CampaignKind.SHIP,formation!=0,CampaignBudget.fresh());
+            int pace=paceGate.admit(d.clock,u.blueprint,u.kind==CampaignKind.SHIP,formation!=0,CampaignBudget.fresh());
             if(pace!=CampaignSpawnPace.OK){if(pace==CampaignSpawnPace.COOLDOWN)d.spawnWhy="大船生成后冷却";if(formation!=0)continue;break;}
             if(tries++>=3)break;
             if(formation==0&&!CampaignBudget.take())break; // tick budget spent: next round (a formation's mates still come in together)
@@ -401,8 +402,8 @@ public final class CampaignBodies {
                 return;
             }
             if(u.air!=null&&spawnNs>0)u.air.spawnMs=spawnNs/1e6;
-            if(spawnNs>0){int hold=PACE.spawned(d.clock,u.blueprint,spawnNs);if(hold>0){CampaignBudget.spike(hold);
-                com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign spawn of {} {} took {} ms in TAOV: other heavy campaign work waits {} ticks, the next spawn {} ticks",u.contact,u.blueprint,spawnNs/1_000_000L,hold,PACE.coolUntil()-d.clock);}}
+            if(spawnNs>0){int hold=paceGate.spawned(d.clock,u.blueprint,spawnNs);if(hold>0){CampaignBudget.spike(hold);
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign spawn of {} {} took {} ms in TAOV: other heavy campaign work waits {} ticks, the next spawn {} ticks",u.contact,u.blueprint,spawnNs/1_000_000L,hold,paceGate.coolUntil()-d.clock);}}
             if(made||!u.representation.equals("VIRTUAL")){u.spawnFails=0;u.spawnHoldUntil=-1;d.nextSpawn=d.clock+d.config.ticks("spawn_gap");
                 if(!formationMate(d,u))return;formation=u.group;continue;}
             // Spawn chunk still loading (user 10-19: far units never appeared, only ones already over the player): the chunk lease lasts 2 s,
