@@ -270,6 +270,7 @@
         "client.MixinWorldRenderWindow",
         "dh.MixinDhFreshStorage",
         "dh.MixinDhOptifinePresence",
+        "dh.MixinDhUploadPressure",
         "dh.MixinDhGenerationPressure",
         "dh.MixinDhTerrainOwnership",
         "dh.MixinDhOpaqueFootprint",

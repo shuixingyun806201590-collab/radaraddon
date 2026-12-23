@@ -129,6 +129,7 @@ final class CampaignAirframes {
     com.verr1.taov.unstable.management.AISpawnResult publish(ServerLevel l, CampaignAirframe frame,
             net.minecraft.world.phys.Vec3 pos, com.verr1.taov.foundation.data.battles.AIVehicleBlackboard info) {
         publishedAt=l.getGameTime();
+        CampaignJournalPacer.assembling();
         try {
             return frame.publish(l,pos,info);
         } catch (RuntimeException ex) {

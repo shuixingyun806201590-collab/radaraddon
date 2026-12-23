@@ -1996,26 +1996,14 @@ public final class CityPlanner {
      * its middle line runs through one (a street stopped short of the patch by a railway or a works' ground came as near as the crow
      * flies and served none of it: the checks' bay town laid the same one twelve times).
      */
-    private Set<Long> gapNear(double tx, double tz) {
-        Set<Long> out = new HashSet<>();
-        ArrayDeque<long[]> q = new ArrayDeque<>();
-        int x0 = (int) Math.round(tx), z0 = (int) Math.round(tz);
-        out.add(CityPlan.cell(x0, z0));
-        q.add(new long[]{x0, z0, 0});
-        while (!q.isEmpty()) {
-            long[] e = q.poll();
-            if (e[2] >= GAP_REACH) continue;
-            for (int dx = -1; dx <= 1; dx++)
-                for (int dz = -1; dz <= 1; dz++) {
-                    int x = (int) e[0] + dx, z = (int) e[1] + dz;
-                    long c = CityPlan.cell(x, z);
-                    if ((dx | dz) == 0 || out.contains(c) || !gapFree(x, z, c)) continue;
-                    out.add(c);
-                    q.add(new long[]{x, z, e[2] + 1});
-                }
-        }
-        return out;
+    private CityGapReach gapNear(double tx, double tz) {
+        if (reach == null) reach = new CityGapReach(GAP_REACH);
+        return reach.search((int) Math.round(tx), (int) Math.round(tz), freeGround);
     }
+
+    // gapStreet and its fallback gapPath consume the result before the next query.
+    private CityGapReach reach;
+    private final CityGapReach.Ground freeGround = (x, z) -> gapFree(x, z, CityPlan.cell(x, z));
 
     /** CITY-46: water on the straight line from (x0, z0) to (x1, z1). */
     private boolean wetBetween(double x0, double z0, double x1, double z1) {
@@ -2024,8 +2012,8 @@ public final class CityPlanner {
         return false;
     }
 
-    private static boolean touches(CityPlan.Street st, Set<Long> near) {
-        for (int k = 0; k < st.n(); k++) if (near.contains(CityPlan.cell((int) Math.round(st.x[k]), (int) Math.round(st.z[k])))) return true;
+    private static boolean touches(CityPlan.Street st, CityGapReach near) {
+        for (int k = 0; k < st.n(); k++) if (near.contains((int) Math.round(st.x[k]), (int) Math.round(st.z[k]))) return true;
         return false;
     }
 
@@ -2045,7 +2033,7 @@ public final class CityPlanner {
     }
 
     private CityPlan.Street gapStreet(double tx, double tz, int hw) {
-        Set<Long> into = gapNear(tx, tz);
+        CityGapReach into = gapNear(tx, tz);
         List<double[]> near = new ArrayList<>();                 // {distance, street index, sample}
         for (int si = 0; si < plan.streets.size(); si++) {
             CityPlan.Street st = plan.streets.get(si);

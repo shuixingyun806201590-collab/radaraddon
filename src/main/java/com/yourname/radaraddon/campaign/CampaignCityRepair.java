@@ -265,7 +265,11 @@ final class CampaignCityRepair {
         CampaignRoadJournal mem = CampaignCityBuild.journalIfLoaded(k);
         if (mem != null) { journal = mem; return true; }
         int file = 100 + k;
-        loading = CompletableFuture.supplyAsync(() -> { CampaignRoadJournal f = new CampaignRoadJournal(file); f.load(l); return f; }, CampaignCityBuild.pool());
+        loading = CompletableFuture.supplyAsync(() -> {
+            CampaignRoadJournal f = new CampaignRoadJournal(file);
+            f.read(f.file(l.getServer()), false, new CampaignJournalPacer());
+            return f;
+        }, CampaignCityBuild.pool());
         return false;
     }
 

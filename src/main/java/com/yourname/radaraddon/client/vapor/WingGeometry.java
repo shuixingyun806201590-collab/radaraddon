@@ -26,6 +26,15 @@ public final class WingGeometry {
 
 	public boolean isEmpty() { return normalAxis < 0 || (panels[0] == null && panels[1] == null); }
 
+	/** A rescan may retain a previous tip while the part now has no usable axes
+	 * or has a different panel. Never join old wing coordinates to a new frame. */
+	boolean ownsTip(WingPanel panel) {
+		return panel != null && panel.tip != null && !isEmpty()
+			&& (panels[0] == panel || panels[1] == panel)
+			&& normalAxis < 3 && chordAxis >= 0 && chordAxis < 3 && spanAxis >= 0 && spanAxis < 3
+			&& normalAxis != chordAxis && normalAxis != spanAxis && chordAxis != spanAxis;
+	}
+
 	public int panelCount() { return (panels[0] != null ? 1 : 0) + (panels[1] != null ? 1 : 0); }
 
 	public int totalArea() {

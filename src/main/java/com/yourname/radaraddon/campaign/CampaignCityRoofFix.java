@@ -91,7 +91,11 @@ final class CampaignCityRoofFix {
             CampaignRoadJournal mem = CampaignCityBuild.journalIfLoaded(k);
             if (mem != null) { begin(mem); return; }
             int file = 100 + k;
-            loading = CompletableFuture.supplyAsync(() -> { CampaignRoadJournal f = new CampaignRoadJournal(file); f.load(l); return f; }, CampaignCityBuild.pool());
+            loading = CompletableFuture.supplyAsync(() -> {
+                CampaignRoadJournal f = new CampaignRoadJournal(file);
+                f.read(f.file(l.getServer()), false, new CampaignJournalPacer());
+                return f;
+            }, CampaignCityBuild.pool());
             return;
         }
         if (fixedRound > 0) RadarAddonMod.LOGGER.info("Campaign cities: {} roof stairs laid back to front turned round this round", fixedRound);

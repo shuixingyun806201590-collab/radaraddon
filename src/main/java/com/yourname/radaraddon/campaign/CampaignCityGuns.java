@@ -230,7 +230,7 @@ public final class CampaignCityGuns {
             if (mem != null) { found(l, cd, k, barrels(mem, ids)); return; }
             j.future = CompletableFuture.supplyAsync(() -> {
                 CampaignRoadJournal file = new CampaignRoadJournal(100 + k);   // the city's own file zone-1nn.bin (CampaignCityBuild.journal), read, never saved
-                file.load(l);
+                file.read(file.file(l.getServer()), false, new CampaignJournalPacer());
                 return new Object[]{barrels(file, ids)};
             }, CampaignCityBuild.pool());
             return;

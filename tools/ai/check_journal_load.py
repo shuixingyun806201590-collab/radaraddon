@@ -31,6 +31,7 @@ class Test {
  static final class CampaignRoadJournal {
 """+store+"""
   void read(Path f)throws IOException{
+   java.util.function.IntConsumer checkpoint=null;
    long start=System.nanoTime();
 """+new+"""
   }}

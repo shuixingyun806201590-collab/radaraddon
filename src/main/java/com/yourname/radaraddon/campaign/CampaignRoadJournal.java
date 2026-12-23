@@ -1,7 +1,6 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
-import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -28,7 +27,7 @@ final class CampaignRoadJournal {
     final int zone;
     // Position -> dense row. Keep a single index so the two state IDs are
     // always captured and deleted together, even when a worker is writing.
-    private Long2IntOpenHashMap index = new Long2IntOpenHashMap();
+    private JournalIndex index = new JournalIndex(16);
     private static final int SHIFT = 11, ROWS = 1 << SHIFT, MASK = ROWS - 1;
     // Each row: packed position followed by the prior and placed IDs.
     private long[][] pages = new long[4][];
@@ -38,7 +37,6 @@ final class CampaignRoadJournal {
 
     CampaignRoadJournal(int zone) {
         this.zone = zone;
-        index.defaultReturnValue(-1);
     }
 
     // Owned by the server, or by the detached loader before adoption. The
@@ -69,17 +67,145 @@ final class CampaignRoadJournal {
         return pages[row >>> SHIFT][(row & MASK) * 2 + 1];
     }
 
+    private long keyAt(int row) {
+        return pages[row >>> SHIFT][(row & MASK) * 2];
+    }
+
+    /**
+     * The dense pages already contain every key. Store one row number plus one per slot
+     * (zero means empty), in bounded arrays. Preserve the old fastutil map's layout:
+     * same hash, linear probing, grow/shrink thresholds, zero key first, descending scan.
+     * No index is retained by asynchronous writers, which only read frozen pages.
+     */
+    private final class JournalIndex extends it.unimi.dsi.fastutil.longs.AbstractLongSet {
+        private static final int SLOT_BITS = 13, SLOTS = 1 << SLOT_BITS, SLOT_MASK = SLOTS - 1;
+        private static final float LOAD = .75f;
+        private final int minimum;
+        private int[][] table;
+        private int capacity, limit, count, zero;
+
+        JournalIndex(int expected) {
+            minimum = it.unimi.dsi.fastutil.HashCommon.arraySize(expected, LOAD);
+            allocate(minimum);
+        }
+
+        private void allocate(int n) {
+            table = new int[Math.max(1, n >>> SLOT_BITS)][Math.min(n, SLOTS)];
+            capacity = n;
+            limit = it.unimi.dsi.fastutil.HashCommon.maxFill(n, LOAD);
+        }
+
+        private int code(int slot) { return table[slot >>> SLOT_BITS][slot & SLOT_MASK]; }
+        private void set(int slot, int value) { table[slot >>> SLOT_BITS][slot & SLOT_MASK] = value; }
+        private int home(long key) {
+            return (int) it.unimi.dsi.fastutil.HashCommon.mix(key) & (capacity - 1);
+        }
+
+        // Nonnegative slot if present. Otherwise the complement of the insertion slot.
+        int find(long key) {
+            if (key == 0) return zero == 0 ? ~capacity : capacity;
+            int slot = home(key);
+            for (;;) {
+                int value = code(slot);
+                if (value == 0) return ~slot;
+                if (keyAt(value - 1) == key) return slot;
+                slot = (slot + 1) & (capacity - 1);
+            }
+        }
+
+        @Override public int size() { return count; }
+        @Override public boolean contains(long key) { return find(key) >= 0; }
+        int row(int slot) { return (slot == capacity ? zero : code(slot)) - 1; }
+        int get(long key) {
+            int slot = find(key);
+            return slot < 0 ? -1 : row(slot);
+        }
+
+        // Called after the dense row has been filled, so a resize can already read its key.
+        void point(int slot, int row) {
+            if (slot == capacity) zero = row + 1;
+            else set(slot, row + 1);
+        }
+
+        void append(int slot) {
+            point(slot, count);
+            if (++count > limit) resize(it.unimi.dsi.fastutil.HashCommon.arraySize(count + 1, LOAD));
+        }
+
+        private void resize(int n) {
+            int[][] old = table;
+            allocate(n);
+            for (int p = old.length - 1; p >= 0; p--) {
+                int[] page = old[p];
+                for (int i = page.length - 1; i >= 0; i--) {
+                    int v = page[i];
+                    if (v == 0) continue;
+                    int slot = home(keyAt(v - 1));
+                    while (code(slot) != 0) slot = (slot + 1) & (capacity - 1);
+                    set(slot, v);
+                }
+            }
+        }
+
+        int drop(long key) {
+            int slot = find(key);
+            if (slot < 0) return -1;
+            int removed = row(slot);
+            if (slot == capacity) zero = 0;
+            else closeGap(slot);
+            if (--count < limit / 4 && capacity > minimum) resize(capacity >>> 1);
+            return removed;
+        }
+
+        // Move an entry only when the gap is on its circular probe path.
+        private void closeGap(int gap) {
+            int mask = capacity - 1;
+            for (int pos = (gap + 1) & mask; ; pos = (pos + 1) & mask) {
+                int v = code(pos);
+                if (v == 0) { set(gap, 0); return; }
+                int start = home(keyAt(v - 1));
+                if (((gap - start) & mask) < ((pos - start) & mask)) {
+                    set(gap, v);
+                    gap = pos;
+                }
+            }
+        }
+
+        @Override public Rows iterator() { return new Rows(); }
+
+        private final class Rows implements it.unimi.dsi.fastutil.longs.LongIterator {
+            private int remaining = count, pos = capacity;
+            private boolean zeroPending = zero != 0;
+
+            @Override public boolean hasNext() { return remaining > 0; }
+            @Override public long nextLong() { return keyAt(nextRow()); }
+
+            int nextRow() {
+                if (!hasNext()) throw new java.util.NoSuchElementException();
+                remaining--;
+                if (zeroPending) { zeroPending = false; return zero - 1; }
+                while (pos > 0) {
+                    int v = code(--pos);
+                    if (v != 0) return v - 1;
+                }
+                throw new java.util.ConcurrentModificationException();
+            }
+        }
+    }
+
     // First write wins for prior during building. Loading a duplicate record
     // must still replace both IDs (the file reader historically did this).
     private void putRow(long key, int before, int after, boolean load) {
-        int next = index.size();
-        int row = index.putIfAbsent(key, next);
-        if (row < 0) {
+        int slot = index.find(key);
+        if (slot < 0) {
+            int next = index.size();
             long[] page = writable(next);
             int at = (next & MASK) * 2;
             page[at] = key;
             page[at + 1] = pair(before, after);
+            index.append(~slot);
         } else {
+            int row = index.row(slot);
             long old = states(row);
             long value = pair(load ? before : (int)(old >>> 32), after);
             if (value != old) writable(row)[(row & MASK) * 2 + 1] = value;
@@ -87,7 +213,7 @@ final class CampaignRoadJournal {
     }
 
     private void removeRow(long key) {
-        int row = index.remove(key);
+        int row = index.drop(key);
         if (row < 0) return;
         int last = index.size();
         if (row != last) {
@@ -96,7 +222,7 @@ final class CampaignRoadJournal {
             long[] page = writable(row);
             page[dst] = tail[src];
             page[dst + 1] = tail[src + 1];
-            index.put(page[dst], row);
+            index.point(index.find(page[dst]), row);
         }
         if ((last & MASK) == 0) {
             pages[last >>> SHIFT] = null;
@@ -112,7 +238,7 @@ final class CampaignRoadJournal {
         Column(boolean before) { this.before = before; }
         int size() { return index.size(); }
         boolean isEmpty() { return index.isEmpty(); }
-        boolean containsKey(long key) { return index.containsKey(key); }
+        boolean containsKey(long key) { return index.contains(key); }
         int get(long key) {
             int row = index.get(key);
             return row < 0 ? -1 : value(row);
@@ -127,7 +253,7 @@ final class CampaignRoadJournal {
             dirty = true;
         }
         it.unimi.dsi.fastutil.longs.LongSet keySet() {
-            return it.unimi.dsi.fastutil.longs.LongSets.unmodifiable(index.keySet());
+            return it.unimi.dsi.fastutil.longs.LongSets.unmodifiable(index);
         }
         Entries long2IntEntrySet() { return new Entries(); }
 
@@ -139,13 +265,12 @@ final class CampaignRoadJournal {
         // All callers consume the entry immediately. Keep the original fast
         // iterator's allocation behaviour even for very large cities.
         final class Cursor implements java.util.Iterator<Cursor> {
-            private final it.unimi.dsi.fastutil.objects.ObjectIterator<it.unimi.dsi.fastutil.longs.Long2IntMap.Entry>
-                    rows = index.long2IntEntrySet().fastIterator();
-            private it.unimi.dsi.fastutil.longs.Long2IntMap.Entry entry;
+            private final JournalIndex.Rows rows = index.iterator();
+            private int row;
             public boolean hasNext() { return rows.hasNext(); }
-            public Cursor next() { entry = rows.next(); return this; }
-            long getLongKey() { return entry.getLongKey(); }
-            int getIntValue() { return value(entry.getIntValue()); }
+            public Cursor next() { row = rows.nextRow(); return this; }
+            long getLongKey() { return keyAt(row); }
+            int getIntValue() { return value(row); }
         }
     }
 
@@ -286,6 +411,10 @@ final class CampaignRoadJournal {
 
     // A private background snapshot is never adopted after a partial read or a flush timeout.
     void read(Path f, boolean strict) {
+        read(f, strict, null);
+    }
+
+    void read(Path f, boolean strict, java.util.function.IntConsumer checkpoint) {
         loaded = true;
         // CAMP-PERF: a write of this file may still be under way (a world left and entered again at once)
         long start = System.nanoTime();
@@ -302,10 +431,8 @@ final class CampaignRoadJournal {
             int[] names = version >= 2 ? CampaignStateNames.read(in) : null;
             int n = in.readInt();
             if (n < 0 || n > CAP) throw new IOException("road journal size " + n);
-            if (n > 16 && index.isEmpty()) {
-                index = new Long2IntOpenHashMap(Math.min(n, 4_000_000));
-                index.defaultReturnValue(-1);
-            }
+            if (checkpoint != null) checkpoint.accept(0);
+            if (n > 16 && index.isEmpty()) index = new JournalIndex(Math.min(n, 4_000_000));
             byte[] bytes = new byte[Math.min(n, 4096) * 16];
             java.nio.ByteBuffer records = java.nio.ByteBuffer.wrap(bytes); // big endian, as DataOutputStream
             for (int left = n; left > 0; ) {
@@ -319,6 +446,7 @@ final class CampaignRoadJournal {
                             names == null ? b : CampaignStateNames.at(names, b), true);
                 }
                 left -= count;
+                if (checkpoint != null) checkpoint.accept(count);
             }
             long ms = (System.nanoTime() - start) / 1_000_000L;
             if (n >= 10000 || ms >= 50)

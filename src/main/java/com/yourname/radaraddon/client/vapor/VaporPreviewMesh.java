@@ -204,6 +204,7 @@ public final class VaporPreviewMesh {
 	 * sideways wobble grows with age; the texture is pinned to the air (v from each point's birth time).
 	 */
 	void trail(VaporTrail t, WingPanel head, WingGeometry g, int nose, double now, float gain) {
+		if (head != null && (g == null || !g.ownsTip(head))) head = null;
 		int n = t.count + (head != null ? 1 : 0);
 		if (n < 2) return;
 		// Share an integer origin across the whole ribbon; fract-ing each point separately would create UV seams.

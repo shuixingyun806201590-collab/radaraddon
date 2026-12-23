@@ -245,6 +245,12 @@ public final class VaporClient {
 	 * no part has wings yet.
 	 */
 	static boolean arrange(VaporAircraft a) {
+		// Tick time can repeat while paused. Invalidate the old heads before any
+		// early return, independently of the seenTick decay check. World-space
+		// history stays attached to the aircraft and fades on its own clock.
+		a.active = false;
+		a.tipPart[0] = a.tipPart[1] = null;
+		a.tipPanel[0] = a.tipPanel[1] = null;
 		for (VaporPart p : a.parts) p.frameOk = VaporFrames.frame(p, false, 1f, p.frame);
 		VaporPart main = a.main;
 		if (main == null || !main.frameOk) return false;
@@ -397,8 +403,6 @@ public final class VaporClient {
 			p.nose = dot(axis, a.chord) >= 0 ? a.nose : -a.nose;
 		}
 		double[] far = {-1, -1};
-		a.tipPart[0] = a.tipPart[1] = null;
-		a.tipPanel[0] = a.tipPanel[1] = null;
 		double[][] tipAt = new double[2][3];
 		float[] local = new float[3];
 		boolean single = a.parts.size() == 1;
@@ -602,7 +606,7 @@ public final class VaporClient {
 				mesh.light(light(a, partial) * (pack ? VaporPuffs.PACK_BRIGHT : 1f));
 				for (int side = 0; side < 2; side++) {
 					VaporPart tp = a.tipPart[side];
-					boolean head = a.active && a.state.tip > .02 && tp != null && tp.geometry != null && VaporFrames.frame(tp, true, partial, RF);
+					boolean head = a.active && a.state.tip > .02 && tp != null && tp.geometry != null && tp.geometry.ownsTip(a.tipPanel[side]) && VaporFrames.frame(tp, true, partial, RF);
 					if (head) mesh.setFrame(RF);
 					mesh.trail(a.trails[side], head ? a.tipPanel[side] : null, head ? tp.geometry : null, head ? tp.nose : 1, now, gain);
 				}
@@ -745,7 +749,7 @@ public final class VaporClient {
 					}
 					for (int side = 0; side < 2 && !hybrid; side++) {
 						VaporPart tp = a.tipPart[side];
-						boolean head = a.active && a.state.tip > .02 && tp != null && tp.geometry != null && VaporFrames.frame(tp, true, partial, RF);
+						boolean head = a.active && a.state.tip > .02 && tp != null && tp.geometry != null && tp.geometry.ownsTip(a.tipPanel[side]) && VaporFrames.frame(tp, true, partial, RF);
 						if (head) mesh.setFrame(RF);
 						mesh.trail(a.trails[side], head ? a.tipPanel[side] : null, head ? tp.geometry : null, head ? tp.nose : 1, now, gain);
 					}
@@ -909,7 +913,7 @@ public final class VaporClient {
 					VaporPart tp = a.tipPart[side];
 					WingPanel panel = a.tipPanel[side];
 					double[] head = null;
-					if (a.active && a.vis > .02 && tp != null && panel != null && tp.geometry != null && VaporFrames.frame(tp, true, partial, RF)) {
+					if (a.active && a.vis > .02 && tp != null && tp.geometry != null && tp.geometry.ownsTip(panel) && VaporFrames.frame(tp, true, partial, RF)) {
 						tp.geometry.local(panel.tip.top, panel.tip.chord(tp.nose), panel.tip.span, l);
 						VaporPart.apply(RF, l[0], l[1], l[2], HEAD);
 						HEAD[0] -= cam.x; HEAD[1] -= cam.y; HEAD[2] -= cam.z;

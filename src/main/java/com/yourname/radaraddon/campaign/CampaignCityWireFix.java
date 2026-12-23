@@ -119,7 +119,11 @@ final class CampaignCityWireFix {
         CampaignRoadJournal mem = CampaignCityBuild.journalIfLoaded(slot);
         if (mem != null) { begin(found, mem); return; }
         int file = 100 + slot;
-        loading = CompletableFuture.supplyAsync(() -> { CampaignRoadJournal f = new CampaignRoadJournal(file); f.load(l); return f; }, CampaignCityBuild.pool());
+        loading = CompletableFuture.supplyAsync(() -> {
+            CampaignRoadJournal f = new CampaignRoadJournal(file);
+            f.read(f.file(l.getServer()), false, new CampaignJournalPacer());
+            return f;
+        }, CampaignCityBuild.pool());
         pending = found;
     }
 

@@ -628,7 +628,7 @@ final class CampaignCityBuild {
                 CampaignRoadJournal snapshot = new CampaignRoadJournal(100 + slot);
                 var file = snapshot.file(l.getServer());
                 return CompletableFuture.supplyAsync(() -> {
-                    snapshot.read(file, true);
+                    snapshot.read(file, true, new CampaignJournalPacer());
                     return snapshot;
                 }, pool());
             });

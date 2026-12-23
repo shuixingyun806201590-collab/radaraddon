@@ -9,6 +9,7 @@ public final class DhGroundMemoryGuard {
     private static final boolean WINDOWS = System.getProperty("os.name", "").startsWith("Windows");
     private static final Policy policy = new Policy();
     private static volatile int level;
+    private static volatile boolean emergency;
     private static long sampled;
     private static long nextSample, slowUntil, nextReport;
     private static boolean unavailable;
@@ -82,6 +83,10 @@ public final class DhGroundMemoryGuard {
         heap = used;
         max = ceiling;
         level = policy.update(now, freeRam, freeCommit, used, ceiling);
+        // One published value for detached workers, with a larger exit margin.
+        emergency = level == 2 && (freeCommit >= 0 && freeCommit <= (emergency ? 1536 : 1024)
+                || freeRam >= 0 && freeRam <= (emergency ? 1024 : 640)
+                || ceiling > 0 && used >= ceiling * (emergency ? .92 : .97));
         boolean first = sampled == 0;
         sampled = now;
         if (first || old != level || (level != 0 && now - nextReport >= 0)) {
@@ -92,6 +97,7 @@ public final class DhGroundMemoryGuard {
     }
 
     public static int pressure() { return level; }
+    public static boolean emergency() { return emergency; }
     public static boolean critical() { return level == 2; }
     /** Only the client clipmap can use this floor. Keep all other level-2 gates closed.
      * Sampled on the client thread; never poll the OS from a draw or a worker. */
@@ -114,12 +120,13 @@ public final class DhGroundMemoryGuard {
     }
 
     public static String status() {
-        return "level=" + level + " freeRamMiB=" + physical + " commitLeftMiB=" + commit
+        return "level=" + level + " emergency=" + emergency + " freeRamMiB=" + physical + " commitLeftMiB=" + commit
                 + " heapMiB=" + heap + "/" + max + " baseRoom=" + baseRoom() + " slow=" + slow(System.nanoTime());
     }
 
     public static void clear() {
         level = 0;
+        emergency = false;
         sampled = slowUntil = nextSample = nextReport = 0;
         policy.reset();
     }
