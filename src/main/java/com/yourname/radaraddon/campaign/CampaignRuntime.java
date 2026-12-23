@@ -59,6 +59,7 @@ public final class CampaignRuntime {
         CampaignScars.removeStaticTanks(l,d);
         long t=System.nanoTime();
         // Short service window between the one-second scheduling passes.
+        d.airframes.staging.tick(l,d);
         d.hullSupply.tick(l,d);
         t=CampaignBudget.mark(CampaignBudget.POOL,t);
         CampaignCombat.tick(l,d);t=CampaignBudget.mark(CampaignBudget.COMBAT,t);CampaignThreats.tick(l,d);t=CampaignBudget.mark(CampaignBudget.THREATS,t);boolean moved=false;

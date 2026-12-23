@@ -654,7 +654,12 @@ public final class CampaignBodies {
             if(result==null||result.status!=AISpawnResult.Status.SUCCESS||result.id<=0){u.diagnostic="spawn_rejected";u.representation="VIRTUAL";if(result!=null&&result.id>0)dropOrphan(l,result.id);return false;}
             u.shipId=result.id;d.shipsChanged();Object ship=VsPhysics.shipById(l,u.shipId);
             if(ship==null){u.diagnostic="awaiting_spawn_ack";return false;}
-            return bind(l,d,u,ship);
+            long bindAt=System.nanoTime();
+            try { return bind(l,d,u,ship); }
+            finally {
+                if (frame!=null) com.yourname.radaraddon.RadarAddonMod.LOGGER.info(
+                    "[Assembly89] ship={} spawnUs={} bindUs={}",result.id,spawnNs/1000,(System.nanoTime()-bindAt)/1000);
+            }
         }catch(RuntimeException ex){com.yourname.radaraddon.RadarAddonMod.LOGGER.error("Campaign spawn failed for {}",u.id,ex);u.diagnostic="spawn:"+ex.getClass().getSimpleName();if(u.shipId==0)u.representation="VIRTUAL";return false;}
     }
     /** Identity, pose and fire program for a spawned TAOV hull. */

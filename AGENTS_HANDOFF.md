@@ -1,4 +1,5 @@
 # 交接
+- guard-50 [VS 组装 89](docs/ai/tasks/2026-12-24-assembly89.md) integrate-combat80-20261222，开发中。战役装配预处理和客户端补绘，保留其他会话。
 - guard-50 [刷出与提交内存 88](docs/ai/tasks/2026-12-24-combat88.md) 本机 integrate-combat80-20261222@4d2e15b76cdf 已装海猴 48B32F1E，保留 ea4e860c488a 和附件。受损翼尖、城市内存、DH 上传。实飞待验，未推。
 - guard-50 [机炮和近景长帧 87](docs/ai/tasks/2026-12-24-combat87.md) integrate-combat80-20261222 本机 ea4e860c488a 已装海猴 F7FDF9C6，含 cd9d46ee331b，附件不变。机炮、近景烟、虚拟飞行员、队列和 26 列诊断。两次进世界，交战前内存保护退出，未推，请保留。
 - guard-50 [内存和同步卡顿 86](docs/ai/tasks/2026-12-23-combat86.md) integrate-combat80-20261222 本机 cd9d46ee331b 已装 58CDFDD2，附件不变。地图额外保存、乘客、预算、地形和起落架。短测仍有长帧，未推，请保留。

@@ -76,10 +76,13 @@ public final class GroundTaovSpawn {
 		bb.generateDistance = 4000;
 		AISpawnResult r;
 		com.yourname.radaraddon.compat.taov.TaovBuildScope.enter(level); // 11-06: no neighbour shape updates / TAOV debug lines while it builds
+		long started = System.nanoTime();
 		try {
 			r = TaovAISpawningUtils.spawnVehicleFromUnit(template, pos, level, bb);
 		} finally {
 			com.yourname.radaraddon.compat.taov.TaovBuildScope.exit(level);
+            long us=(System.nanoTime()-started)/1000;
+            if (us>=5000) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Assembly89] ground={} spawnUs={}",key,us);
 		}
 		if (r == null || r.status != AISpawnResult.Status.SUCCESS || r.id <= 0) {
 			return "TAOV 拒绝生成（" + (r == null ? "null" : r.status) + "）";

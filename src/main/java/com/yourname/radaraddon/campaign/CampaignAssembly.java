@@ -19,6 +19,7 @@ final class CampaignAssembly {
             unit.diagnostic = "taov_pool_unavailable";
             return false;
         }
+        if (available==0 && CampaignFlightRuntime.fixed(unit)) data.airframes.staging.forecast(unit,clock);
         if (available == 0 || data.hullSupply.joinedAt(clock)
                 || (!CampaignFlightRuntime.fixed(unit) && mayWait(clock, unit.assemblyUntil, false) && awaitingCenter(level))) {
             // No creation, reservation, repair, orphan or failure penalty in the

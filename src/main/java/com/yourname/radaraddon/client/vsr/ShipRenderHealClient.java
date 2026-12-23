@@ -35,6 +35,7 @@ public final class ShipRenderHealClient {
     static final int LOG_PER_MINUTE = 40;
     public static final int PASS_MANUAL = 0;
 
+    private static final java.util.ArrayDeque<Pass> QUEUE = new java.util.ArrayDeque<>();
     private static final ShipRenderHealPlan PLAN = new ShipRenderHealPlan();
     private static final long[] IDS = new long[ShipRenderHealPlan.MAX_TRACKED];
     private static final long[] DUE_IDS = new long[ShipRenderHealPlan.MAX_SHIPS_PER_TICK];
@@ -66,17 +67,19 @@ public final class ShipRenderHealClient {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null) {
-            if (lastLevel != null) { PLAN.reset(); lastLevel = null; }
+            if (lastLevel != null) { QUEUE.clear(); PLAN.reset(); lastLevel = null; }
             return;
         }
         if (level != lastLevel) {
-            PLAN.reset();
+            QUEUE.clear(); PLAN.reset();
             lastLevel = level;
             tick = 0;
         }
         tick++;
-        if (!ShipRenderHealConfig.get(ShipRenderHealConfig.AUTO_HEAL, true)) return;
-        if (!VsPhysics.isLiveLevel(level)) return;
+        if (!ShipRenderHealConfig.get(ShipRenderHealConfig.AUTO_HEAL, true) || !VsPhysics.isLiveLevel(level)) {
+            QUEUE.clear();
+            return;
+        }
         if (tick % POLL_TICKS == 0) {
             List<Object> ships = VsPhysics.allShips(level);
             int n = 0;
@@ -90,17 +93,44 @@ public final class ShipRenderHealClient {
         }
         // PLAN leaves work beyond the length of the supplied array due for the next tick.
         long[] ids = com.yourname.radaraddon.world.FlightFramePressure.local() > 0 ? SINGLE_ID : DUE_IDS;
-        int due = PLAN.due(tick, ids, DUE_STEPS);
-        if (due == 0) return;
+        int due = QUEUE.size()+ids.length<=8 ? PLAN.due(tick, ids, DUE_STEPS) : 0;
+        if (due==0 && QUEUE.isEmpty()) return;
+        long start=System.nanoTime();
         List<Object> ships = VsPhysics.allShips(level);
-        for (int i = 0; i < due; i++) {
-            Object ship = find(ships, ids[i]);
-            if (ship == null) continue;
-            int step = DUE_STEPS[i];
-            ShipRenderHealResult h = heal(level, ship, ShipRenderHealPlan.isVerify(step));
-            if (h != null && (h.sections() > 0 || h.recreatedChunks() > 0 || h.pending() > 0 || h.missingChunks() > 0)) {
-                log(ids[i], h, step + 1);
+        for (int i=0;i<due;i++) {
+            Object ship=find(ships,ids[i]);
+            if (ship==null) continue;
+            // Finish the current snapshot before revisiting its first chunks.
+            boolean queued=false;
+            for (Pass other:QUEUE) {
+                if (other.ship==ship &&
+                        ShipRenderHealPlan.isVerify(other.step)==ShipRenderHealPlan.isVerify(DUE_STEPS[i])) {
+                    if (other.chunks!=null) other.repeat=DUE_STEPS[i];
+                    queued=true;
+                    break;
+                }
             }
+            if (!queued) QUEUE.addLast(new Pass(ship,ids[i],DUE_STEPS[i]));
+        }
+        boolean hot=ids==SINGLE_ID;
+        int left=hot?4:8, scans=hot?48:96;
+        long budget=hot?350_000L:800_000L;
+        // Give each pass a turn. A stale ID must never redraw its replacement's yard.
+        for (int n=QUEUE.size();n>0 && left>0 && scans>0;n--) {
+            Pass pass=QUEUE.removeFirst();
+            if (find(ships,pass.id)!=pass.ship || VsPhysics.knownElsewhere(level,pass.ship)) continue;
+            if (pass.chunks==null) pass.chunks=shipChunks(pass.ship);
+            if (pass.chunks==null) continue;
+            int before=pass.marked, checked=pass.visits;
+            if (pass.advance(level,start,budget,left,scans)) {
+                if (pass.repeat>=0) QUEUE.addLast(new Pass(pass.ship,pass.id,pass.repeat));
+                ShipRenderHealResult h=pass.result();
+                if (h.sections()>0 || h.recreatedChunks()>0 || h.pending()>0 || h.missingChunks()>0)
+                    log(pass.id,h,pass.step+1);
+            } else QUEUE.addLast(pass);
+            left-=pass.marked-before;
+            scans-=pass.visits-checked;
+            if (System.nanoTime()-start>=budget) break;
         }
     }
 
@@ -118,38 +148,72 @@ public final class ShipRenderHealClient {
      * are unknown.
      */
     static ShipRenderHealResult heal(ClientLevel level, Object ship, boolean verifyOnly) {
-        long[] chunks = shipChunks(ship);
-        if (chunks == null) return null;
-        LevelRenderer renderer = Minecraft.getInstance().levelRenderer;
-        boolean probe = EmbeddiumSectionProbe.available();
-        boolean repair = probe && ShipRenderHealConfig.get(ShipRenderHealConfig.REPAIR_MISSING, true);
-        int marked = 0, recreated = 0, pending = 0, missingChunks = 0, scanned = 0;
-        outer:
-        for (long key : chunks) {
-            int cx = ChunkPos.getX(key), cz = ChunkPos.getZ(key);
-            LevelChunk chunk = level.getChunkSource().getChunk(cx, cz, false);
-            if (chunk == null) {
-                missingChunks++;
-                continue;
-            }
-            boolean chunkRepaired = false;
-            for (int sy = level.getMinSection(); sy < level.getMaxSection(); sy++) {
-                if (scanned >= ShipRenderHealPlan.MAX_SECTIONS_PER_SHIP) break outer;
-                scanned++;
-                LevelChunkSection section = chunk.getSection(level.getSectionIndexFromSectionY(sy));
-                if (section == null || section.hasOnlyAir()) continue;
-                int state = probe ? EmbeddiumSectionProbe.state(level, cx, sy, cz) : EmbeddiumSectionProbe.UNKNOWN;
-                if (state == EmbeddiumSectionProbe.PENDING) pending++;
-                if (!ShipRenderHealPlan.shouldMark(verifyOnly, state)) continue;
-                if (ShipRenderHealPlan.isMissing(state) && repair && !chunkRepaired) {
-                    chunkRepaired = true;
-                    if (EmbeddiumSectionProbe.ensureChunkSections(level, cx, cz)) recreated++;
-                }
-                renderer.setSectionDirty(cx, sy, cz);
-                marked++;
-            }
+        Pass pass=new Pass(ship,VsPhysics.shipId(ship),verifyOnly?ShipRenderHealPlan.HEAL_STEPS:0);
+        pass.chunks=shipChunks(ship);
+        if (pass.chunks==null) return null;
+        pass.scanLimit=ShipRenderHealPlan.MAX_SECTIONS_PER_SHIP;
+        pass.advance(level,System.nanoTime(),Long.MAX_VALUE,Integer.MAX_VALUE,Integer.MAX_VALUE);
+        return pass.result();
+    }
+
+    private static final class Pass {
+        final Object ship;
+        final long id;
+        final int step;
+        long[] chunks;
+        // Automatic scans are bounded per tick. Large ships can reach the tail of the snapshot.
+        int repeat=-1, scanLimit=Integer.MAX_VALUE;
+        int index, offset, marked, recreated, pending, missingChunks, scanned, visits;
+        boolean chunkRepaired;
+        Pass(Object ship,long id,int step) { this.ship=ship; this.id=id; this.step=step; }
+        ShipRenderHealResult result() {
+            return new ShipRenderHealResult(marked,recreated,pending,missingChunks,scanned);
         }
-        return new ShipRenderHealResult(marked, recreated, pending, missingChunks, scanned);
+        void nextChunk() { index++; offset=0; chunkRepaired=false; }
+
+        boolean advance(ClientLevel level,long start,long budget,int marks,int checks) {
+            LevelRenderer renderer=Minecraft.getInstance().levelRenderer;
+            boolean probe=EmbeddiumSectionProbe.available();
+            boolean repair=probe && ShipRenderHealConfig.get(ShipRenderHealConfig.REPAIR_MISSING,true);
+            boolean verifyOnly=ShipRenderHealPlan.isVerify(step);
+            int begin=visits;
+            while (index<chunks.length && scanned<scanLimit) {
+                if (visits!=begin && System.nanoTime()-start>=budget) return false;
+                long key=chunks[index];
+                int cx=ChunkPos.getX(key), cz=ChunkPos.getZ(key);
+                LevelChunk chunk=level.getChunkSource().getChunk(cx,cz,false);
+                if (chunk==null) {
+                    missingChunks++;
+                    nextChunk();
+                    visits++;
+                    if (--checks==0) return false;
+                    continue;
+                }
+                while (level.getMinSection()+offset<level.getMaxSection()) {
+                    if (scanned>=scanLimit) return true;
+                    if (marks<=0 || checks<=0 || (visits!=begin && System.nanoTime()-start>=budget)) return false;
+                    int sy=level.getMinSection()+offset++;
+                    scanned++;
+                    visits++;
+                    checks--;
+                    LevelChunkSection section=chunk.getSection(level.getSectionIndexFromSectionY(sy));
+                    if (section==null || section.hasOnlyAir()) continue;
+                    int state=probe ? EmbeddiumSectionProbe.state(level,cx,sy,cz) : EmbeddiumSectionProbe.UNKNOWN;
+                    if (state==EmbeddiumSectionProbe.PENDING) pending++;
+                    if (!ShipRenderHealPlan.shouldMark(verifyOnly,state)) continue;
+                    if (ShipRenderHealPlan.isMissing(state) && repair && !chunkRepaired) {
+                        chunkRepaired=true;
+                        if (EmbeddiumSectionProbe.ensureChunkSections(level,cx,cz)) recreated++;
+                    }
+                    renderer.setSectionDirty(cx,sy,cz);
+                    marked++;
+                    marks--;
+                }
+                nextChunk();
+                if (checks<=0 || marks<=0) break;
+            }
+            return index>=chunks.length || scanned>=scanLimit;
+        }
     }
 
     /**

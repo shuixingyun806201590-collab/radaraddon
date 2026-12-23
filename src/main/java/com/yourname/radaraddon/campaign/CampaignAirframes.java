@@ -6,8 +6,6 @@ import com.verr1.taov.unstable.data.schematic.SchematicKey;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.lang.reflect.Method;
-import java.util.Map;
-import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.ChunkStatus;
@@ -16,7 +14,8 @@ import net.minecraft.world.level.chunk.ChunkStatus;
 /** Server-thread scheduler. Re-evaluate the actual blank on every attempt.
  * Never reserve a hull, load a chunk synchronously or keep a ticket while waiting. */
 final class CampaignAirframes {
-    private final Map<AISchematic,AircraftLayout> layouts = new WeakHashMap<>();
+    final AircraftStaging staging = new AircraftStaging();
+    private int refreshCursor;
     private Method start;
     private long publishedAt = Long.MIN_VALUE;
     private boolean incompatible;
@@ -31,17 +30,13 @@ final class CampaignAirframes {
         AISchematic source = AIServer.SCHEMATICS_MANAGER.getLoaded(key);
         if (source == null) return true;
         try {
-            AircraftLayout layout = layouts.get(source);
-            if (!layouts.containsKey(source)) {
-                try {
-                    layout = new AircraftLayout(source);
-                } catch (ReflectiveOperationException | RuntimeException | LinkageError err) {
-                    RadarAddonMod.LOGGER.warn("[Flight85] unsupported aircraft {}; use existing builder",u.blueprint,err);
-                }
-                layouts.put(source,layout);
-                if (layout != null) return waitFor(level,data,u,mate);
+            var job=staging.request(u,key,source,data.clock,true);
+            if (job==null || !job.done) {
+                // Time spent compiling a large template does not consume the hull timeout.
+                u.assemblyUntil=data.clock+100;
+                return waitFor(level,data,u,mate);
             }
-
+            AircraftLayout layout=job.layout();
             if (publishedAt == level.getGameTime()) return waitFor(level,data,u,mate);
             CampaignAirframe fallback = null, cold = null;
             for (long id : pool.listAvailableAI()) {
@@ -54,16 +49,17 @@ final class CampaignAirframes {
                 if (layout != null && (center.getY()+layout.minY<level.getMinBuildHeight()
                         || center.getY()+layout.maxY>=level.getMaxBuildHeight())) continue;
                 if (layout != null && !ready(level,center,layout,false)) {
-                    if (cold==null) cold = new CampaignAirframe(id,center,source,key,layout);
+                    if (cold==null) cold = new CampaignAirframe(id,center,source,key,layout,job.batch);
                     continue;
                 }
                 if (VsPhysics.shipId(VsPhysics.shipAt(level,center)) != id) continue;
                 if (layout!=null && "taov-blank".equals(stored.storageSchematic.getFullName())
                         && pristine(level,ship,center)) {
-                    u.pendingFrame = new CampaignAirframe(id,center,source,key,layout);
+                    u.pendingFrame = new CampaignAirframe(id,center,source,key,layout,job.batch);
+                    handoff(data,job,id);
                     return true;
                 }
-                if (fallback == null) fallback = new CampaignAirframe(id,center,source,key,null);
+                if (fallback == null) fallback = new CampaignAirframe(id,center,source,key,null,null);
             }
             if (cold != null) {
                 ready(level,cold.center(),layout,true);
@@ -73,6 +69,7 @@ final class CampaignAirframes {
             // Keep the existing format-specific repair path on that exact id only.
             if (fallback != null) {
                 u.pendingFrame = fallback;
+                handoff(data,job,fallback.id());
                 return true;
             }
             return waitFor(level,data,u,mate);
@@ -81,6 +78,13 @@ final class CampaignAirframes {
             RadarAddonMod.LOGGER.warn("[Flight85] incompatible chunk dispatcher; reverting before claim",err);
             return true;
         }
+    }
+
+    private void handoff(CampaignSavedData data, AircraftStaging.Job job,long id) {
+        staging.consume(job,data.clock);
+        var s=job.slices;
+        RadarAddonMod.LOGGER.info("[Assembly89] {} ship={} ageTicks={} slices={} steps={} prepUs={} peakSliceUs={} worstOpUs={} staged={}",
+                job.name,id,data.clock-job.created,s.slices,s.steps,s.spent/1000,s.peak/1000,s.worst/1000,job.batch!=null);
     }
 
     // VS versions disagree on inclusive max vs exclusive max. Verify actual
@@ -101,14 +105,17 @@ final class CampaignAirframes {
         int z0=(c.getZ()+layout.minZ-1)>>4, z1=(c.getZ()+layout.maxZ+1)>>4;
         var cache=l.getChunkSource();
         boolean done=true;
-        for (int x=x0;x<=x1;x++) for(int z=z0;z<=z1;z++) {
-            if (!refresh) {
-                if (cache.getChunkNow(x,z)==null) return false;
-                continue;
-            }
+        int depth=z1-z0+1, count=(x1-x0+1)*depth, issued=0;
+        int first=refresh ? refreshCursor%count : 0;
+        for (int n=0;n<count;n++) {
+            int ix=(first+n)%count, x=x0+ix/depth, z=z0+ix%depth;
+            if (cache.getChunkNow(x,z)!=null) continue;
+            if (!refresh) return false;
             done=false;
             if (start==null) start=CampaignBlankPreparation.dispatcher();
             start.invoke(cache,x,z,ChunkStatus.FULL,true);
+            refreshCursor=ix+1;
+            if (++issued>=4) break;
         }
         return done;
     }
@@ -133,7 +140,7 @@ final class CampaignAirframes {
         try {
             return frame.publish(l,pos,info);
         } catch (RuntimeException ex) {
-            if (frame.layout()!=null) layouts.put(frame.source(),null);
+            if (frame.layout()!=null) staging.invalidate(frame.source());
             throw ex;
         }
     }

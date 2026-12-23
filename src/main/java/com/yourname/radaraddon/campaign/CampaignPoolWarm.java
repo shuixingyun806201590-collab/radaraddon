@@ -55,8 +55,9 @@ final class CampaignPoolWarm {
         for (CampaignUnit u : data.units.values()) {
             if (!u.alive() || !u.kind.mobile() || !"VIRTUAL".equals(u.representation)
                     || !CampaignRuntime.committed(u) || u.spawnRetryAt > now + 60) continue;
-            if (CampaignRuntime.near(level,u.pos) <= CampaignShell.spawnRange(data,u.kind) + 900
-                    && ++due == SPARE) break;
+            double gap=CampaignRuntime.near(level,u.pos)-CampaignShell.spawnRange(data,u.kind);
+            if (gap<=2400) data.airframes.staging.forecast(u,now);
+            if (gap<=900 && ++due==SPARE) break;
         }
         if (due > 0) plan(now, due);
         else if (goal == 0 && now % 200 == 0 && quiet(data) && safeIdle(level)) { plan(now, SPARE); optional = true; }
@@ -94,6 +95,7 @@ final class CampaignPoolWarm {
         if (free > 0 && waiting != null) {
             if (now % 20 == 0 || !CampaignBudget.fresh()) return;
             CampaignUnit u = waiting;
+            if (data.airframes.staging.preparing(u)) return;
             boolean mate = wing && CampaignBodies.formationMate(data, u);
             // A resumed mate is starting on a NEW tick. Keep its place through
             // the original heavy-spawn cooldown, then recheck all conditions.

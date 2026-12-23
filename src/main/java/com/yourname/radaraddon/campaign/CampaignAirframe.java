@@ -18,7 +18,7 @@ import org.joml.Quaterniond;
 import org.joml.Vector3d;
 
 /** One server-thread transaction. No save, packet or next tick sees a half-built fighter. */
-record CampaignAirframe(long id, BlockPos center, AISchematic source, SchematicKey key, AircraftLayout layout) {
+record CampaignAirframe(long id, BlockPos center, AISchematic source, SchematicKey key, AircraftLayout layout, AircraftLayout.Batch batch) {
     AISpawnResult publish(ServerLevel l, Vec3 pos, AIVehicleBlackboard info) {
         var pool= AIServer.MANAGER;
         var ship=pool.getShipOf(id).orElse(null);
@@ -45,15 +45,18 @@ record CampaignAirframe(long id, BlockPos center, AISchematic source, SchematicK
             }
         }
         if (!TaovAiBridge.claimBlank(l,pool,id)) return AISpawnResult.NOT_AVAILABLE;
-        long start=System.nanoTime();
+        AssemblyTrace trace=new AssemblyTrace();
         boolean published=false;
         try {
             var bounds=VsPhysics.localVoxelBounds(ship);
             network.onPreRepair();
+            trace.preAt=System.nanoTime();
             try (var drops=SchematicDropSuppressor.suppressDrops()) {
-                layout.install(l,source,bounds,center,id);
+                layout.install(l,source,bounds,center,id,batch,trace);
             }
+            trace.gluedAt=System.nanoTime();
             network.onPostRepair();
+            trace.postAt=System.nanoTime();
             if (!VsPhysics.teleportPose(l,ship,pos,new Quaterniond()))
                 throw new IllegalStateException("airframe relocation failed");
             if (!VsPhysics.setStatic(ship,false)) throw new IllegalStateException("airframe remained static");
@@ -61,7 +64,7 @@ record CampaignAirframe(long id, BlockPos center, AISchematic source, SchematicK
             network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info);
             pool.setDirty();
             published=true;
-            RadarAddonMod.LOGGER.info("[Flight85] {} aircraft {} placed {} cells in {} us",key.getFullName(),id,layout.size(),(System.nanoTime()-start)/1000);
+            RadarAddonMod.LOGGER.info("[Flight85] {} aircraft {} placed {} cells in {} us",key.getFullName(),id,layout.size(),(System.nanoTime()-trace.start)/1000);
             return new AISpawnResult(id);
         } catch (ReflectiveOperationException | LinkageError e) {
             throw new IllegalStateException("aircraft assembly "+key.getFullName(),e);
@@ -71,6 +74,7 @@ record CampaignAirframe(long id, BlockPos center, AISchematic source, SchematicK
                 if (!TaovAiBridge.purge(l,id)) RadarAddonMod.LOGGER.error("[Flight85] check failed airframe cleanup {}",id);
                 pool.setDirty();
             }
+            trace.finish(id,published);
         }
     }
 }
