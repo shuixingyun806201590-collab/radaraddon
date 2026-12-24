@@ -2,6 +2,7 @@ package com.yourname.radaraddon.ai.ground.core;
 
 import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.ai.ground.GroundOpticalSight;
+import com.yourname.radaraddon.ai.ground.GroundTacSight;
 import com.yourname.radaraddon.ai.ground.guards.NativeGunBoundary;
 import com.yourname.radaraddon.ai.ground.ifv.GroundIfvTargetProvider;
 import com.yourname.radaraddon.ai.ground.ifv.GroundIfvTargetRef;
@@ -24,6 +25,8 @@ public final class FrontArmorChecks {
     private static void setup(boolean home, String model) {
         reset(model);
         FilmMode.filming = false;
+        FriendlyArmor.front = true;
+        GroundTacSight.blocked = GroundOpticalSight.smoke = false;
         FriendlyArmor.ally = home ? SELF : 81;
         FriendlyArmor.enemy = home ? 81 : SELF;
         GroundOpticalSight.cover = GroundOpticalSight.trench = GroundOpticalSight.low = false;
@@ -75,17 +78,35 @@ public final class FrontArmorChecks {
                 setup(home); hull(81, 330, 0); player(299, 0);
                 run(0, 42); aimed(key); check(NativeGunBoundary.fires==0, "bystander beyond 250 m");
             });
-            scenario(key+" both tanks must be registered at front", () -> {
+            scenario(key+" both vehicles need known armor sides for extended reach", () -> {
                 setup(home); hull(81, 330, 0);
                 if (home) FriendlyArmor.enemy=0; else FriendlyArmor.ally=0;
                 run(0, 42); check(NativeGunBoundary.fires==0, "extended non-front contact");
                 hull(81, 240, 0); run(43, 68); expect(key);
             });
-            scenario(key+" non-front N54 and other guards retain 250 m", () -> {
-                setup(home); hull(81, 330, 0); core.getPersistentData().remove("FrontSpawn");
-                run(0, 42); check(NativeGunBoundary.fires==0, "non-front N54");
-                setup(home, "n90m"); hull(81, 330, 0);
-                run(0, 42); check(NativeGunBoundary.fires==0, "unrelated model");
+            for (String model : new String[]{"n54", "n90m", "n1000"}) {
+                scenario(key+" non-front "+model+" prefers armor at 300 m", () -> {
+                    setup(home, model);
+                    FriendlyArmor.front = false;
+                    core.getPersistentData().remove("FrontSpawn");
+                    hull(81, 300, 0);
+                    if (!home) soldier(player(9, 12), 8, 0);
+                    run(0, 85); expect(key);
+                    check(NativeGunBoundary.shotTargets.stream().allMatch(key::equals), "lost armor priority");
+                });
+            }
+            scenario(key+" Z90M retains 250 m", () -> {
+                setup(home, "z90m"); hull(81, 300, 0);
+                run(0, 42); check(NativeGunBoundary.fires==0, "extended machine gun reach");
+                hull(81, 240, 0); run(43, 68); expect(key);
+            });
+            scenario(key+" visible contact cannot override path or smoke veto", () -> {
+                setup(home); hull(81, 300, 0);
+                GroundTacSight.blocked=true;
+                run(0, 33); aimed(key); check(NativeGunBoundary.fires==0, "blocked path");
+                GroundTacSight.blocked=false; GroundOpticalSight.smoke=true;
+                run(34, 38); check(NativeGunBoundary.fires==0, "smoke");
+                GroundOpticalSight.smoke=false; run(39, 90); expect(key);
             });
             scenario(key+" close armor through infantry crowd", () -> {
                 setup(home); hull(81, 46, 0);
@@ -156,10 +177,14 @@ public final class FrontArmorChecks {
             run(0, 33); check(NativeGunBoundary.fires>0, "initial infantry");
             hull(81, 330, 0); run(34, 62); expect(ALLY);
         });
-        scenario("person, infantry and occupied non-front ship remain outside 250 m", () -> {
+        scenario("person and infantry remain outside 250 m", () -> {
             setup(false); var p=player(298, 0); p.gameMode.mode=net.minecraft.world.level.GameType.SURVIVAL;
-            soldier(p, 290, 0); ship(89, 300, 20);
+            soldier(p, 290, 0);
             run(0, 45); check(NativeGunBoundary.fires==0, "expanded generic search");
+        });
+        scenario("occupied hostile ship acquired and refreshed at 300 m", () -> {
+            setup(false); ship(89, 300, 0);
+            run(0, 45); expect("ship:89");
         });
         scenario("review progresses past three occluded hulls while tracking infantry", () -> {
             setup(false); var p=player(10, 12); soldier(p, 4, 0);

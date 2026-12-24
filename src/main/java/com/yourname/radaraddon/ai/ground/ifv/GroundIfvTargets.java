@@ -124,7 +124,7 @@ public final class GroundIfvTargets {
         int start = size == 0 ? 0 : Math.floorMod(state.playerCursor, size);
         for (int i = 0; i < checks; i++) {
             ServerPlayer player = players.get((start + i) % size);
-            GroundIfvTarget target = player(level, ownShipId, ownOwner, player, center, reach);
+            GroundIfvTarget target = player(level, ownShipId, ownOwner, player, center, armorReach);
             if (hullsOnly && target != null && target.shipId() == 0) continue;
             count = offer(out, count, cap, target, center, armorFirst);
         }
@@ -202,8 +202,9 @@ public final class GroundIfvTargets {
 
     public static GroundIfvTarget refresh(ServerLevel level, long ownShipId, Vec3 center, double reach, GroundIfvTarget previous) {
         if (previous == null || !query(level, ownShipId, center, reach)) return null;
-        reach = armorPriority(previous) == 2 ? armorReach(level, ownShipId, previous.shipId(), reach)
-                : Math.min(MAX_REACH, reach);
+        if (armorPriority(previous) == 2) reach = armorReach(level, ownShipId, previous.shipId(), reach);
+        else if (previous.shipId() <= 0 || previous.fromProvider()) reach = Math.min(MAX_REACH, reach);
+        else reach = Math.min(FRONT_ARMOR_REACH, reach);
         GroundIfvTargetWorld state = state(level);
         UUID ownOwner = sourceOwner(level, ownShipId, state);
         if (UNKNOWN_OWNER.equals(ownOwner)) return null;
@@ -293,7 +294,7 @@ public final class GroundIfvTargets {
                 // Never widen the clearance policy for an intervening body.
                 boolean selected = target != null && ref.shipId() > 0 && ref.shipId() == target.shipId()
                         && id.equals(target.providerId()) && ref.key().equals(target.providerKey())
-                        && "radaraddon:armor_support".equals(id) && frontPair(level, ownShipId, ref.shipId());
+                        && "radaraddon:armor_support".equals(id) && armorPair(level, ownShipId, ref.shipId());
                 if (!sameRef(ref, current) || supplied(level, ownShipId, ownOwner, id, current, path[0],
                         selected ? MAX_PATH_LENGTH : MAX_REACH) == null) return true;
             }
@@ -307,6 +308,7 @@ public final class GroundIfvTargets {
         long shipId = CampaignIntel.playerShip(player);
         if (shipId == ownShipId || shipId < 0 || shipId > 0 && friendlyShip(level, ownShipId, shipId)) return null;
         if (shipId == 0 && !eligible(level, player)) return null;
+        if (shipId == 0) reach = Math.min(reach, MAX_REACH);
         GroundIfvTargetBody body = shipId == 0 ? playerBody(level, player) : shipBody(level, shipId);
         if (body == null || !within(body.position(), center, reach)) return null;
         String key = shipId == 0 ? "player:" + player.getUUID() : "ship:" + shipId;
@@ -512,14 +514,14 @@ public final class GroundIfvTargets {
         return t.key().startsWith("campaignTank:") || "radaraddon:armor_support".equals(t.providerId()) ? 2 : 1;
     }
 
-    private static boolean frontPair(ServerLevel level, long own, long other) {
-        return (FriendlyArmor.frontAlly(level, own) && FriendlyArmor.frontEnemy(level, other))
-                || (FriendlyArmor.frontEnemy(level, own) && FriendlyArmor.frontAlly(level, other));
+    private static boolean armorPair(ServerLevel level, long own, long other) {
+        int side = FriendlyArmor.armorSide(level, own);
+        return side != 0 && FriendlyArmor.armorSide(level, other) == -side;
     }
 
     private static double armorReach(ServerLevel level, long own, long other, double requested) {
         if (requested <= MAX_REACH) return requested;
-        return other > 0 && frontPair(level, own, other) ? Math.min(requested, FRONT_ARMOR_REACH) : MAX_REACH;
+        return other > 0 && armorPair(level, own, other) ? Math.min(requested, FRONT_ARMOR_REACH) : MAX_REACH;
     }
 
     private static double rank(GroundIfvTarget t, Vec3 center, boolean armorFirst) {

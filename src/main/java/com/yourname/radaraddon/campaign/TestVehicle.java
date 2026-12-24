@@ -9,7 +9,10 @@ import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
 
 /** Identity of one loaded test NPC. Never infer it from a reused ship number or a blueprint. */
-record TestVehicle(ServerLevel level, long id, GroundCoreBlockEntity core, UUID token) {
+record TestVehicle(ServerLevel level, long id, GroundCoreBlockEntity core, UUID token, ArmorApproach approach) {
+    TestVehicle(ServerLevel level, long id, GroundCoreBlockEntity core, UUID token) {
+        this(level, id, core, token, new ArmorApproach());
+    }
     boolean live() {
         // The cached pool can still include a just-spawned vehicle for up to a second.
         if (core.isRemoved() || (TaovAiBridge.pooled(id) && TaovAiBridge.availableNow().contains(id))) return false;

@@ -58,6 +58,20 @@ public final class GroundTurretMount implements GroundTurretPort {
 	@Nullable
 	private MountedBigCannonContraption cannon;
 	private float sampleTime;
+	private boolean guard, giant, follower;
+	private long nextClear;
+	public void guardMount(boolean giant, boolean follower) {
+		this.guard = true;
+		this.giant = giant;
+		this.follower = follower;
+	}
+	public void checkBarrel() {
+		if (!giant || gameTime() < nextClear) return;
+		nextClear = gameTime() + 40;
+		resolve();
+		if (cannon != null && poce != null && GroundGunLoader.clearStuckRound(cannon, poce))
+			LOG.info("[FrontArmor] cleared old blocked barrel on ship {} at {}", shipId, telYard);
+	}
 	public void currentFrame(){sampleTime=1F;}
 	private double sentYaw = Double.NaN, sentPitch = Double.NaN;
 	private long resolvedAt = Long.MIN_VALUE;
@@ -150,7 +164,7 @@ public final class GroundTurretMount implements GroundTurretPort {
 			mount = acc;
 			poce = p;
 			cannon = (MountedBigCannonContraption) p.getContraption();
-			if (!quiet) layMount();
+			if (!quiet && !follower) layMount();
 			return;
 		}
 		if (!(be instanceof OrdinanceTelBlockEntity t) || !t.taov$isAssembled()) {
@@ -374,6 +388,7 @@ public final class GroundTurretMount implements GroundTurretPort {
 			return false;
 		}
 		try {
+			if (guard) return GroundGunLaunch.fire(sl, poce, cannon, giant);
 			cannon.fireShot(sl, poce);
 		} catch (RuntimeException e) {
 			warnOnce("fireShot", e);

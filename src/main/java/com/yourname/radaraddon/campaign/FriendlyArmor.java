@@ -188,10 +188,44 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                 && AirSupportIdentity.ok(t.team,info.team,info.allies,info.hired,info.isFriendly);
     }
 
+    // Once per server tick, after the cores have published their visible targets and
+    // before the navigation system consumes its current route.
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGH)
+    public static void approach(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        ServerLevel l = event.getServer().overworld();
+        for (FrontTank v : FRONT.values()) {
+            if (v.present(l) && v.death < 0) v.approach.update(l, v.id, false);
+            else v.approach.cancel(v.id);
+        }
+        if (!TESTS.isEmpty()) TESTS.values().removeIf(v -> {
+            if (!v.live()) {
+                v.approach().cancel(v.id());
+                return true;
+            }
+            if (!FRONT.containsKey(v.id())) v.approach().update(v.level(), v.id(), false);
+            return false;
+        });
+        for (FriendlyTank t : ORDERS.values()) {
+            if (t.build != null || t.ship <= 0) continue;
+            if (t.level != l || !t.mode.equals("auto") || t.cease || t.returning || t.ride != null
+                    || t.seen < t.regroup || l.getGameTime() - t.seen > 2
+                    || (RegionOrders.location(l, "T"+t.token, 0) != null && orderedShip(l, t.ship) <= 0)) {
+                t.approach.cancel(t.ship);
+                continue;
+            }
+            t.approach.update(l, t.ship, t.routed != null);
+            if (t.approach.engaged()) {
+                t.routed = t.laneOrigin = null;
+                t.nextDrive = 0;
+                t.driveStatus = t.approach.holding() ? "保持间距" : "接近装甲目标";
+            }
+        }
+    }
+
     @SubscribeEvent
     public static void tick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
-        if (!TESTS.isEmpty()) TESTS.values().removeIf(v -> !v.live());
         if (ORDERS.isEmpty()) return;
         for (FriendlyTank t : List.copyOf(ORDERS.values())) {
             ServerLevel l = t.level;
@@ -309,7 +343,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         }else TESTS.put(v.id,new TestVehicle(l,v.id,core,v.token));
     }
     static void frontExit(FrontTank v){
-        FRONT.remove(v.id,v);
+        if (FRONT.remove(v.id,v)) v.approach.cancel(v.id);
         var t=ACTIVE.get(v.id);
         if(t!=null && t.token.equals(v.token))ACTIVE.remove(v.id,t);
         var hostile=TESTS.get(v.id);
@@ -421,7 +455,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         }
         if(t.ride!=null && t.ride.busy()){
             t.driveStatus=t.ride.status();stop(t);
-        }else if (t.seen >= t.nextDrive && !t.mode.equals("hold")) drive(t,player);
+        }else if (!t.approach.engaged() && t.seen >= t.nextDrive && !t.mode.equals("hold")) drive(t,player);
         return !t.cease && !t.mode.equals("goto");
     }
 
@@ -454,6 +488,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
     }
 
     static void stop(FriendlyTank t) {
+        t.approach.cancel(t.ship);
         GroundNavGoto.stop(t.ship);
         GroundPilots.post(t.ship, GroundDriveIntent.STOP,t.level.getGameTime());
         t.routed = null;
@@ -677,7 +712,10 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
 
     public static void forget(long id) {
         FriendlyTank t = ACTIVE.remove(id);
-        if (t != null) ORDERS.remove(t.owner,t);
+        if (t != null) {
+            t.approach.cancel(id);
+            ORDERS.remove(t.owner,t);
+        }
     }
 
     @SubscribeEvent public static void unload(LevelEvent.Unload event) {

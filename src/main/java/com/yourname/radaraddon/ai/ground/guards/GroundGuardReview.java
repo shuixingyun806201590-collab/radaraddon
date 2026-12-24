@@ -6,6 +6,8 @@ final class GroundGuardReview {
     private final long[] retry = new long[8];
     private final long[] interrupt = new long[8];
     private int cursor;
+    // Wait through a brief puff of smoke, but never authorise a shot from memory.
+    static final int CONTACT_MEMORY = 60;
     private long blocked = Long.MIN_VALUE, aim = Long.MIN_VALUE;
 
     void resetAim() { blocked = aim = Long.MIN_VALUE; }

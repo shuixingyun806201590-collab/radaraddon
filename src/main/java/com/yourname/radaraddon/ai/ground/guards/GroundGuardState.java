@@ -35,7 +35,7 @@ final class GroundGuardState {
     int sightTests, armorChecks, armorMasked, aimBlocked, laneBlocked, friendlyBlocked;
     long lastTick = Long.MIN_VALUE, nextScan, nextFind, shots, armorShots, lastArmor;
     final GroundGuardReview review = new GroundGuardReview();
-    long nextReview;
+    long nextReview, reserveArmorUntil;
     String status = "等待车体与炮塔";
 
     GroundGuardState(ServerLevel level, long shipId, GroundCoreBlockEntity core, String model, long now) {

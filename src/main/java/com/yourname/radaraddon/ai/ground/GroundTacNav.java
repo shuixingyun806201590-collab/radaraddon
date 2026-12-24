@@ -20,6 +20,8 @@ public final class GroundTacNav implements GroundNavPort {
 	public final GroundNavPilot pilot;
 	private double face = Double.NaN, cap = Double.NaN, backX = Double.NaN, backZ = Double.NaN, backSpeed;
 	private GroundRoute lastRoute;
+	private boolean approaching;
+	private double approachSpeed, resumeX = Double.NaN, resumeZ;
 	private final GroundSpacing spacing = new GroundSpacing();
 	private GroundContact[] traffic = new GroundContact[0], nearby = new GroundContact[0];
 	private com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent lastIntent;
@@ -29,14 +31,48 @@ public final class GroundTacNav implements GroundNavPort {
 		this.pilot = pilot;
 	}
 
+	/** Keep just one navigator and one reservation. Orders from the platoon are
+	 * remembered while a vehicle closes, then resumed when contact is lost. */
+	public void approach(boolean active, boolean newLeg, double x, double z, double speed) {
+		if (!active) {
+			if (!approaching) return;
+			approaching = false;
+			if (Double.isFinite(resumeX)) goTo(resumeX, resumeZ);
+			else pilot.halt();
+			return;
+		}
+		if (!approaching) {
+			resumeX = driving() ? pilot.goalX : Double.NaN;
+			resumeZ = pilot.goalZ;
+		}
+		if (speed == 0 && (!approaching || approachSpeed != 0)) {
+			pilot.halt();
+			GroundNavLink.replanned(shipId);
+		} else if (newLeg && speed > 0) {
+			pilot.goTo(x, z);
+			GroundNavLink.replanned(shipId);
+		}
+		approachSpeed = speed;
+		approaching = true;
+	}
+
 	@Override
 	public void goTo(double x, double z) {
+		if (approaching) {
+			resumeX = x;
+			resumeZ = z;
+			return;
+		}
 		pilot.goTo(x, z);
 		GroundNavLink.replanned(shipId);
 	}
 
 	@Override
 	public void halt() {
+		if (approaching) {
+			resumeX = Double.NaN;
+			return;
+		}
 		pilot.halt();
 	}
 
@@ -91,7 +127,7 @@ public final class GroundTacNav implements GroundNavPort {
 	/** Use nearby game objects as physical obstacles even for a driver-only model. */
 	boolean giveSpace(GroundNavState own, GroundContact[] friends, int n, GroundObs[] obs, int count,
 			GroundNavBudget budget, long now, boolean immobile) {
-		if (immobile || Double.isFinite(backX) || GroundNavLink.driverBusy(shipId)) {
+		if (immobile || approaching && approachSpeed == 0 || Double.isFinite(backX) || GroundNavLink.driverBusy(shipId)) {
 			spacing.reset();
 			return false;
 		}
@@ -129,10 +165,15 @@ public final class GroundTacNav implements GroundNavPort {
 
 	/** One tick: nav → (cap) → driver. {@code own} was filled by {@code GroundNavLink.feed} this tick. */
 	public void drive(GroundNavState own, GroundContact[] contacts, int nContacts, GroundNavBudget budget, long gameTime, boolean marching) {
-		pilot.roadBase = marching ? cap : Double.NaN;
+		if (approaching && approachSpeed == 0) {
+			GroundPilots.post(shipId, GroundDriveIntent.STOP, gameTime);
+			return;
+		}
+		pilot.roadBase = marching && !approaching ? cap : Double.NaN;
 		if (GroundNavLink.driverBusy(shipId)) pilot.follower.touchProgress(budget.tick);
 		com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent in = pilot.tick(own, contacts, nContacts, budget);
-		if (!marching) GroundNavBridge.cap(in, cap);
+		if (approaching) GroundNavBridge.cap(in, approachSpeed);
+		else if (!marching) GroundNavBridge.cap(in, cap);
 		lastIntent = in;
 		GroundRoute r = pilot.route();
 		if (r != lastRoute) {
@@ -140,7 +181,7 @@ public final class GroundTacNav implements GroundNavPort {
 			GroundNavLink.replanned(shipId);
 		}
 		boolean standing = pilot.mode == GroundNavPilot.IDLE || pilot.mode == GroundNavPilot.ARRIVED || pilot.mode == GroundNavPilot.FAILED;
-		if (!Double.isNaN(backX) && standing) {
+		if (!approaching && !Double.isNaN(backX) && standing) {
 			GroundNavLink.back(shipId, backX, backZ, backSpeed, gameTime);   // GV-11: backing out, front to the threat
 		} else if (!Double.isNaN(face) && standing && pilot.local.canPivotTo(own, face, pilot.map)) {
 			// GV-13: only when the hull corners clear the walls all the way round (bench tac_duel_urban: the 30° angled stance pivoted an

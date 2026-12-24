@@ -35,6 +35,15 @@ public final class GroundGuardCombat {
     private GroundGuardCombat() {}
     public static boolean supports(String model) { return GroundGuardRules.supports(model); }
 
+    /** Never feed navigation a remembered contact or an inactive core. */
+    public static long approachTarget(ServerLevel level, long shipId) {
+        GroundGuardState state = get(level, shipId);
+        if (state == null || !GroundGuardRules.cannon(state.model) || state.target == null
+                || state.target.shipId() <= 0 || state.gun == null || state.gun.manual()) return 0;
+        long age = level.getGameTime() - state.lastTick;
+        return age >= 0 && age <= 2 ? state.target.shipId() : 0;
+    }
+
     public static void coreTick(ServerLevel level, BlockPos pos, String model) {
         if (!supports(model) || !VsPhysics.isLiveLevel(level) || !level.getServer().isSameThread()) return;
         if (!(ExistingBlockEntities.get(level, pos) instanceof GroundCoreBlockEntity core)) return;
@@ -69,7 +78,7 @@ public final class GroundGuardCombat {
         // A depressed barrel can be in the grass or behind the trench lip even when
         // the vehicle can see over it. Observation does not authorize the actual shot.
         state.look = state.center.add(0, bounds == null ? 1.5 :
-                Math.min(1.75, Math.max(0, bounds.maxY - state.center.y)), 0);
+                Math.max(0, bounds.maxY - state.center.y - .15), 0);
         if ((now + id) % 200 == 0 && ("n1000".equals(model) || core.getPersistentData().hasUUID("FrontSpawn"))) report(state);
         if (now - state.createdAt < GroundGuardRules.WARMUP_TICKS) { stop(state, now, "等待出生稳定"); return; }
         if ((state.gun == null || !state.gun.available()) && now >= state.nextFind) {
@@ -116,6 +125,8 @@ public final class GroundGuardCombat {
         }
         GroundIfvTarget target = state.target;
         boolean acquired = target != null && state.gate.observe(now, target.key(), true, true);
+        if (target != null && target.shipId() > 0 && GroundGuardRules.cannon(state.model))
+            state.reserveArmorUntil = now + GroundGuardReview.CONTACT_MEMORY;
         if (target != null && state.gun != null) state.gun.aim(target);
         updateDevices(state, now, support, acquired);
         if (target == null) {
@@ -131,29 +142,40 @@ public final class GroundGuardCombat {
         }
         state.status = !acquired ? "确认并瞄准目标" : state.gun == null ? "主炮不可用，副武器交战" : state.gun.status();
         if (!acquired || state.gun == null) return;
-        if (!state.gun.ready()) {
+        int ready = state.gun.readyBarrels();
+        if (ready == 0) {
+            if (state.gun.loading()) { state.review.resetAim(); return; }
             failed(state, target, now, false, state.status);
             return;
         }
         // Revalidate the ownership feed immediately before the actual shot, then its curved native trajectory.
         GroundIfvTarget current = GroundIfvTargets.refresh(level, id, state.center, mainReach(state), target);
-        Vec3 muzzle = state.gun.muzzle();
-        Vec3[] path = state.gun.path();
         if (current != null && state.upper) current = upperPoint(state, current);
-        boolean sight = current != null && clearTo(state, muzzle, current, state.upper);
-        boolean clear = sight && pathClear(state, path, current.shipId());
-        boolean lane = clear && !GroundIfvTargets.friendlyInPath(level, id, path, current);
-        if (!state.gate.mayFire(now, target.key(), current != null, sight, lane, state.gun.ready())) {
-            if (!clear) state.laneBlocked++; else if (!lane) state.friendlyBlocked++;
-            if (!clear && canCheckUpper(state, target)) state.upper = true;
-            failed(state, target, now, true, !clear ? "炮口或弹道受阻" : !lane ? "友军挡线" : "主武器未就绪"); return;
+        int allowed = 0;
+        boolean anyClear = false;
+        for (int bits = ready; bits != 0; bits &= bits - 1) {
+            int index = Integer.numberOfTrailingZeros(bits);
+            Vec3[] path = state.gun.path(index);
+            boolean sight = current != null && path != null && path.length >= 2
+                    && clearTo(state, path[0], current, state.upper);
+            boolean clear = sight && pathClear(state, path, current.shipId());
+            boolean lane = clear && !GroundIfvTargets.friendlyInPath(level, id, path, current);
+            anyClear |= clear;
+            if (!clear) state.laneBlocked++;
+            else if (!lane) state.friendlyBlocked++;
+            if (state.gate.mayFire(now, target.key(), current != null, sight, lane, true)) allowed |= 1 << index;
         }
-        if (state.gun.fire()) {
+        if (allowed == 0) {
+            if (!anyClear && canCheckUpper(state, target)) state.upper = true;
+            failed(state, target, now, true, !anyClear ? "炮口或弹道受阻" : "友军挡线"); return;
+        }
+        int fired = Integer.bitCount(state.gun.fireBarrels(allowed));
+        if (fired != 0) {
             if (GroundIfvTargets.armorPriority(current) == 2) {
-                state.armorShots++;
+                state.armorShots += fired;
                 state.lastArmor = current.shipId();
             }
-            state.review.resetAim(); state.gate.fired(now); state.shots++; state.status = "主武器开火";
+            state.review.resetAim(); state.gate.fired(now); state.shots += fired; state.status = "主武器开火";
         } else failed(state, target, now, true, "主武器未能开火");
     }
 
@@ -226,7 +248,7 @@ public final class GroundGuardCombat {
     }
 
     private static double mainReach(GroundGuardState state) {
-        return ("n54".equals(state.model) || "n1000".equals(state.model)) && state.core.getPersistentData().hasUUID("FrontSpawn")
+        return GroundGuardRules.cannon(state.model)
                 ? GroundIfvTargets.FRONT_ARMOR_REACH : GroundGuardRules.RANGE;
     }
 
@@ -243,6 +265,7 @@ public final class GroundGuardCombat {
         // list indices: a dead contact can compact the next list and hide its nearest successor.
         for (int i = 0; i < count; i++) {
             GroundIfvTarget candidate = state.candidates[i];
+            if (candidate.shipId() == 0 && now < state.reserveArmorUntil) break;
             if (state.review.skip(candidate.key(), now, current != null && current.shipId() > 0)
                     || state.scanChecked.contains(candidate.key())) continue;
             if (current != null && !GroundGuardReview.upgrade(
@@ -298,7 +321,7 @@ public final class GroundGuardCombat {
         Object ship = VsPhysics.loadedShipById(state.level, contact.shipId());
         var box = ship == null ? null : VsPhysics.worldBounds(ship);
         if (box == null) return null;
-        Vec3 point = contact.position().add(0, Math.min(1.0, box.getYsize() * .28), 0);
+        Vec3 point = contact.position().add(0, Math.max(0, box.maxY - contact.position().y - .45), 0);
         if (!box.contains(point)) return null;
         return new GroundIfvTarget(contact.key(), contact.owner(), contact.shipId(), contact.entityUuid(),
                 contact.providerId(), contact.providerKey(), point, contact.velocity(), contact.radius());
@@ -313,11 +336,11 @@ public final class GroundGuardCombat {
     private static void report(GroundGuardState state) {
         GroundIfvTarget target = state.target;
         RadarAddonMod.LOGGER.info("[FrontArmor] ship={} target={} range={} upper={} state={} shots={} armorShots={} lastArmor={} "
-                        + "armorChecks={} masked={} aimBlocked={} pathBlocked={} friendlyBlocked={}",
+                        + "armorChecks={} masked={} aimBlocked={} pathBlocked={} friendlyBlocked={} {}",
                 state.shipId, target == null ? "none" : target.shipId() > 0 ? target.shipId() : "person",
                 target == null ? -1 : Math.round(target.position().distanceTo(state.center)), state.upper,
                 state.status, state.shots, state.armorShots, state.lastArmor, state.armorChecks, state.armorMasked, state.aimBlocked,
-                state.laneBlocked, state.friendlyBlocked);
+                state.laneBlocked, state.friendlyBlocked, state.gun instanceof GroundGuardCannon c ? c.diagnostic() : "");
         state.armorChecks = state.armorMasked = state.aimBlocked = state.laneBlocked = state.friendlyBlocked = 0;
     }
 
@@ -375,7 +398,10 @@ public final class GroundGuardCombat {
     private static boolean pathClear(GroundGuardState state, Vec3[] path, long targetShip) {
         if (path == null || path.length < 2 || path.length > 9) return false;
         for (int i = 1; i < path.length; i++) {
-            if (!visible(state, path[i - 1], path[i])) return false;
+            Vec3 a = path[i - 1], b = path[i];
+            state.sightTests++;
+            if (!finite(a) || !finite(b) || state.sight.screened(a.x, a.y, a.z, b.x, b.y, b.z)
+                    || !state.terrain.rayClear(a.x, a.y, a.z, b.x, b.y, b.z, targetShip)) return false;
             long hit = state.terrain.hitHull();
             if (hit != 0) return hit == targetShip;
         }

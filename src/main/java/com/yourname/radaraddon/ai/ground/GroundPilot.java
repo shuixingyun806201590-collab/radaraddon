@@ -33,6 +33,10 @@ public final class GroundPilot {
 		if (m != null && m != driver.model()) driver = new GroundDriver(m);
 	}
 
+	public boolean hasDebugOrder() {
+		return debug;
+	}
+
 	public GroundModel model() {
 		return driver.model();
 	}

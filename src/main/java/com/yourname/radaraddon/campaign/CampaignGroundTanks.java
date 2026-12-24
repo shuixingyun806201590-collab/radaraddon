@@ -3,6 +3,9 @@ package com.yourname.radaraddon.campaign;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ai.AiFarKeep;
 import com.yourname.radaraddon.ai.ground.GroundModel;
+import com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat;
+import com.yourname.radaraddon.ai.ground.tac.GroundTrack;
+import com.yourname.radaraddon.ai.ground.tac.GroundMode;
 import com.yourname.radaraddon.ai.ground.GroundRoadNet;
 import com.yourname.radaraddon.ai.ground.GroundTacSight;
 import com.yourname.radaraddon.ai.ground.GroundTacSense;
@@ -1024,6 +1027,7 @@ public final class CampaignGroundTanks {
 		}
 		rt.pilotId = id;
 		GroundNavPilot pilot = new GroundNavPilot(id, GroundModel.T72, map, reservations);
+		rt.approach = new ArmorApproach();
 		rt.tac = driverOnly ? GroundTacUnit.driver(sid, id, pilot, tacRules, navBudget)
                 : new GroundTacUnit(sid, id, pilot, tacRules, gun, navBudget);
 		rt.tac.label = String.valueOf(u.contact);   // GV-21 P4: the id the log lines name
@@ -1147,6 +1151,7 @@ public final class CampaignGroundTanks {
 			Vec3 shared=rank==0 ? RegionOrders.location(l,"P"+p.key,0) : null;
             rt.tac.march(rank == 0 ? (shared==null?p.goalX:shared.x) : Double.NaN,
                     rank == 0 ? (shared==null?p.goalZ:shared.z) : Double.NaN);
+			approachArmor(l, rt, gameTime, p.key, hold);
 			int nc = contacts(rt);
 			sight.own(rt.shipId, rt.box);
 			try {
@@ -1174,6 +1179,26 @@ public final class CampaignGroundTanks {
 	 * report for its defender tanks this tick (GroundSense: a fix within {@link SiegeSightings#REPORT_ERR} m - the turret and the commander
 	 * turn to it, the platoon closes; a round only once the crew sees it, GV-14 blindShots).
 	 */
+	private static void approachArmor(ServerLevel level, CampaignGroundTank rt, long now, long platoon, boolean standDown) {
+		var unit = rt.tac;
+		var memory = unit.tac.memory;
+		long opponent = 0;
+		if (!standDown && !rt.immobile && memory.mode != GroundMode.REPAIR && memory.mode != GroundMode.BREAK
+				&& memory.mode != GroundMode.SCOOT && memory.mode != GroundMode.FLANK
+				&& (RegionOrders.location(level, "P" + platoon, 0) == null || RegionOrders.focusShip(level, "P" + platoon) > 0)) {
+			if (unit.driverOnly()) opponent = GroundGuardCombat.approachTarget(level, rt.shipId);
+			else {
+				GroundTrack track = memory.target();
+				if (track != null && track.kind == GroundTrack.VEHICLE && track.visible(now, 10)) opponent = track.id;
+			}
+		}
+		var approach = rt.approach;
+		boolean changed = approach.plan(level, rt.shipId, opponent, now, unit.nav.failed());
+		Vec3 point = approach.waypoint();
+		unit.nav.approach(approach.engaged(), changed, point == null ? 0 : point.x,
+				point == null ? 0 : point.z, point == null ? 0 : approach.speed());
+	}
+
 	private static void cueFromSoldiers(CampaignGroundPlatoon p, int zone, long now) {
 		for (int i = 0; i < p.nObs; i++) {
 			com.yourname.radaraddon.ai.ground.tac.GroundObs o = p.obs[i];

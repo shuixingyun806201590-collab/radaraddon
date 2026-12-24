@@ -43,6 +43,7 @@ final class FrontTank {
     private long nextOrder, nextBackout;
     private boolean navigating;
     final FrontDriveWatch watch = new FrontDriveWatch();
+    final ArmorApproach approach = new ArmorApproach();
     private int missing, failedRoutes;
     private long bindUntil=-1;
     boolean restoring;
@@ -190,6 +191,16 @@ final class FrontTank {
         // Keep the real objective for persistence. Only its next short leg is
         // offered to the driver. At short simulation distances the actual firing
         // step and vehicle can be separated by many unloaded chunks.
+        if (approach.engaged()) {
+            if (approach.waypoint() != null)
+                AmmoChunkLeases.request(l,token,new ChunkPos(BlockPos.containing(approach.waypoint())),LeasePurpose.OBSERVATION,3);
+            watch.reset();
+            navigating=false;
+            leg=null;
+            failedRoutes=0;
+            nextOrder=0;
+            return false;
+        }
         if(goal!=null && leg==null){
             double dx=goal.getX()+.5-pos.x,dz=goal.getZ()+.5-pos.z;
             double distance=Math.hypot(dx,dz);

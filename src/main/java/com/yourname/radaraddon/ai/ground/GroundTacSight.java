@@ -78,6 +78,11 @@ public final class GroundTacSight implements GroundSight {
 
 	@Override
 	public boolean rayClear(double ax, double ay, double az, double bx, double by, double bz) {
+        return rayClear(ax, ay, az, bx, by, bz, 0);
+    }
+
+    // A curved path can enter the intended hull and leave it before the sample endpoint.
+    public boolean rayClear(double ax, double ay, double az, double bx, double by, double bz, long intended) {
 		hitHull = 0;
 		// spark 11-03: exact chunk-grid walk (4-block sampling missed corner chunks and VS's clip loaded them)
 		CombatPerfProbe.count(CombatPerfProbe.SIGHT);
@@ -118,6 +123,11 @@ public final class GroundTacSight implements GroundSight {
             }
             boolean hit = !h.miss();
             long hitShip = h.shipId();
+            if (hit && intended > 0 && hitShip == intended && hitShip != ownShip) {
+                targetHulls++;
+                hitHull = hitShip;
+                return true;
+            }
             boolean endIn = false;
 			if (hitShip != 0 && hitShip != ownShip) {
                 for (var target : targets) if (target.id() == hitShip) {

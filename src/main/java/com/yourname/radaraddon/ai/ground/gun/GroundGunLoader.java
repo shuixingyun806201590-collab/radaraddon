@@ -103,6 +103,30 @@ public final class GroundGunLoader {
 		return CannonMountPoint.bigCannonInsert(stack, simulate, cannon, poce);
 	}
 
+	/** An old failed launch can leave one projectile far down an otherwise empty tube.
+	 * Never clear a charged, open, manually loaded or ambiguous assembly. */
+	static boolean clearStuckRound(MountedBigCannonContraption cannon, PitchOrientedContraptionEntity poce) {
+		if (!poce.isAlive() || bore(cannon) != GroundTurretPort.BORE_EMPTY) return false;
+		BlockPos start = cannon.getStartPos();
+		Direction push = cannon.initialOrientation();
+		BlockPos stuck = null;
+		for (int i = 2; i < 64; i++) {
+			BlockPos pos = start.relative(push, i);
+			StructureBlockInfo info = contained(cannon, pos);
+			if (info == null) break;
+			if (info.state().isAir()) continue;
+			if (stuck != null || !(info.state().getBlock() instanceof ProjectileBlock)) return false;
+			stuck = pos;
+		}
+		if (stuck == null || !(cannon.presentBlockEntities.get(stuck) instanceof IBigCannonBlockEntity be)) return false;
+		Object raw = be.cannonBehavior();
+		if (!(raw instanceof BigCannonBehavior behavior)) return false;
+		behavior.removeBlock();
+		rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBlock.writeAndSyncMultipleBlockData(
+				java.util.Set.of(stuck), poce, cannon);
+		return true;
+	}
+
 	/** A CBC HE shell with an impact fuze (BlockEntityTag.Fuze, as CBC's FuzedProjectileBlockItem reads it); empty if either is missing. */
 	private static ItemStack heShell() {
 		Item shell = ForgeRegistries.ITEMS.getValue(HE_SHELL), fuze = ForgeRegistries.ITEMS.getValue(IMPACT_FUZE);

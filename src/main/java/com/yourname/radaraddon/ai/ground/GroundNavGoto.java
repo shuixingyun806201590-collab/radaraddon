@@ -107,6 +107,17 @@ public final class GroundNavGoto {
 	}
 
 	/** An AI travel order. The pilot re-evaluates road eligibility every tick. */
+	public static boolean approachFront(ServerLevel level, long id, double x, double z, double speed) {
+		if (world != level && !PILOTS.isEmpty()) return false;
+		if (!frontOrder(id)) return startFront(level, id, x, z, speed) == null;
+		if (world != level) return false;
+		// Reuse this hull's navigator and its search buffers for successive short legs.
+		SPEED.put(id, speed);
+		PILOTS.get(id).goTo(x, z);
+		GroundNavLink.replanned(id);
+		return true;
+	}
+
 	public static String travel(ServerLevel level, long shipId, double x, double z, double offRoad) {
 		return start(level,shipId,x,z,offRoad,true,false);
 	}

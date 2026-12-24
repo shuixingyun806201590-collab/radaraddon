@@ -29,6 +29,28 @@ public abstract class MixinMountedBigCannonFire {
 	private static volatile long radar$retryAt;
 	@Unique
 	private static volatile Method radar$push;
+
+	@Unique
+	private static volatile Method radar$giantMount;
+
+	// Restrict the long-barrel exception to the exact AI mount during its native shot.
+	@Redirect(method = "fireShot", at = @At(value = "INVOKE",
+			target = "Lrbasamoyai/createbigcannons/munitions/big_cannon/AbstractBigCannonProjectile;canSquib()Z",
+			remap = false), remap = false, require = 0)
+	private boolean radaraddon$giantBarrel(AbstractBigCannonProjectile projectile, ServerLevel level,
+											PitchOrientedContraptionEntity mount) {
+		if (!projectile.canSquib()) return false;
+		try {
+			Method method = radar$giantMount;
+			if (method == null) {
+				Class<?> bridge = Class.forName("com.yourname.radaraddon.ai.ground.gun.GroundGunLaunch", true, radar$cl());
+				radar$giantMount = method = bridge.getMethod("giantMount", PitchOrientedContraptionEntity.class);
+			}
+			return !Boolean.TRUE.equals(method.invoke(null, mount));
+		} catch (ReflectiveOperationException | LinkageError unavailable) {
+			return true;
+		}
+	}
 	@Unique
 	private static volatile Method radar$pop;
 	@Unique

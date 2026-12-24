@@ -21,6 +21,7 @@ final class FriendlyTank {
     long nextNotice;
     Vec3 goal, routed, home;
     boolean returning;
+    final ArmorApproach approach = new ArmorApproach();
     long regroup;
     int escort = Integer.MIN_VALUE;
     boolean cease, airDelivery;

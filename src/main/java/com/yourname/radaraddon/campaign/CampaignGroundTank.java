@@ -20,6 +20,7 @@ public final class CampaignGroundTank {
 	public long buildAt;
 	/** GV-4 unit (null while virtual or before the hull's driver state exists). */
 	public GroundTacUnit tac;
+	ArmorApproach approach = new ArmorApproach();
 	/** GV-2 pilot / reservation slot (−1 = none). */
 	public int pilotId = -1;
 	/** Platoon key (node·16 + index) and rank in it (0 = leader). */

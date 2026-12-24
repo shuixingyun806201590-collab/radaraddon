@@ -8,6 +8,7 @@ import com.yourname.radaraddon.ai.ground.gun.GroundGunHold;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunSpec;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunnery;
 import com.yourname.radaraddon.ai.ground.gun.GroundTurretMount;
+import com.yourname.radaraddon.ai.ground.gun.GroundTurretPort;
 import com.yourname.radaraddon.ai.ground.ifv.GroundIfvTarget;
 import com.yourname.radaraddon.crew.CrewGun;
 import com.yourname.radaraddon.crew.CrewShipScan;
@@ -27,6 +28,10 @@ final class GroundGuardCannon implements GroundGuardGun {
     private final GroundTurretMount port;
     private final boolean giant;
     private final GroundGunnery gun;
+    private final GroundTurretMount[] barrels;
+    private final BlockPos[] positions;
+    private static final int[] OFFSETS = {0, -1, 3, 4};
+    private int lastMask;
 
     private GroundGuardCannon(ServerLevel level, ServerLevel yard, long shipId, BlockEntity core, BlockEntity mount, String model) {
         this.level = level; this.yard = yard; this.shipId = shipId; this.core = core; this.mountBlock = mount;
@@ -38,7 +43,17 @@ final class GroundGuardCannon implements GroundGuardGun {
         GroundGunSpec spec = new GroundGunSpec(24, 6, floor, 25, new double[] {floor}, 360, giant ? -90 : 90,
                 GroundGuardRules.CANNON_RELOAD, 8, -.05, .01, true, 200, giant ? 21 : 9, Integer.MAX_VALUE);
         port = new GroundTurretMount(level, shipId, mount.getBlockPos(), spec.yawSlewDps);
-        if(giant)port.currentFrame();
+        port.guardMount(giant, false);
+        // All four barrels must use the same transform as CBC fireShot (partial tick 0).
+        barrels = new GroundTurretMount[giant ? OFFSETS.length : 1];
+        positions = new BlockPos[barrels.length];
+        positions[0] = mount.getBlockPos();
+        barrels[0] = port;
+        for (int i = 1; i < barrels.length; i++) {
+            positions[i] = positions[0].offset(0, 0, OFFSETS[i]);
+            barrels[i] = new GroundTurretMount(level, shipId, positions[i], spec.yawSlewDps);
+            barrels[i].guardMount(true, true);
+        }
         gun = new GroundGunnery(port, spec, shipId);
     }
 
@@ -81,16 +96,29 @@ final class GroundGuardCannon implements GroundGuardGun {
     }
 
     public boolean manual() {
-        return GroundGunHold.held(shipId, level.getGameTime()) || CrewGun.crewOwnsMount(yard, mountBlock.getBlockPos());
+        if (GroundGunHold.held(shipId, level.getGameTime())) return true;
+        for (var pos : positions) if (CrewGun.crewOwnsMount(yard, pos)) return true;
+        return false;
     }
 
     public void aim(GroundIfvTarget target) {
         if (!available() || manual()) return;
         Vec3 p = target.position(), v = target.velocity();
+        if (giant) port.checkBarrel();
         gun.loadHe(target.shipId() == 0);
         gun.aimAt(new double[] {p.x, p.y, p.z}, new double[] {v.x, v.y, v.z}, target.radius());
         gun.tick();
-        if (giant) GiantTurret.follow(yard, shipId, mountBlock);
+        if (giant) {
+            GiantTurret.follow(yard, shipId, mountBlock);
+            for (int i = 1; i < barrels.length; i++) {
+                var other = barrels[i];
+                if (!present(i)) continue;
+                other.checkBarrel();
+                int bore = other.bore();
+                if (bore == GroundTurretPort.BORE_EMPTY || bore == GroundTurretPort.BORE_SHOT)
+                    other.insert(bore == GroundTurretPort.BORE_SHOT, target.shipId() == 0);
+            }
+        }
     }
 
     public void idle() {
@@ -102,11 +130,24 @@ final class GroundGuardCannon implements GroundGuardGun {
     }
     public Vec3 muzzle() { double[] p = gun.muzzle(); return p == null ? null : new Vec3(p[0], p[1], p[2]); }
 
-    public Vec3[] path() {
+    public Vec3[] path() { return path(0); }
+
+    private boolean present(int index) {
+        return barrels[index].alive() && VsPhysics.shipId(VsPhysics.shipAt(yard, positions[index])) == shipId;
+    }
+
+    public Vec3[] path(int index) {
+        GroundTurretMount barrel = barrels[index];
+        double[] direction = GroundGunFrame.rotate(barrel.shipRotation(),
+                GroundGunFrame.dir(barrel.gunYawLocal(), barrel.gunPitchLocal()));
         Vec3 from = muzzle();
+        if (giant) {
+            double[] pivot = barrel.trunnionWorld();
+            if (pivot == null || !GroundGunFrame.plausibleWorld(pivot, barrel.shipWorld())) return null;
+            from = new Vec3(pivot[0],pivot[1],pivot[2]).add(direction[0]*21,direction[1]*21,direction[2]*21);
+        }
         double ticks = gun.timeOfFlight() * 20;
         if (!available() || from == null || !gun.solved() || !Double.isFinite(ticks) || ticks <= 0 || ticks > 200) return null;
-        double[] direction = GroundGunFrame.rotate(port.shipRotation(), GroundGunFrame.dir(port.gunYawLocal(), port.gunPitchLocal()));
         Vec3 own = VsPhysics.pointVelocity(VsPhysics.loadedShipById(level, shipId), from).scale(.05);
         Vec3 launch = new Vec3(direction[0], direction[1], direction[2]).scale(8).add(own);
         Vec3[] path = new Vec3[9];
@@ -130,16 +171,53 @@ final class GroundGuardCannon implements GroundGuardGun {
         return GroundGuardRules.ready(now, started, until, present);
     }
 
-    public boolean ready() { return available() && !manual() && cooled() && gun.ready(); }
+    public boolean loading() { return !cooled() || readyBores() == 0; }
+    private int readyBores() {
+        int mask = gun.loaded() ? 1 : 0;
+        for (int i = 1; i < barrels.length; i++) {
+            if (present(i) && barrels[i].bore() == GroundTurretPort.BORE_READY) mask |= 1 << i;
+        }
+        return mask;
+    }
+    public int readyBarrels() {
+        if (!available() || manual() || !cooled()) return 0;
+        if (!giant) return gun.ready() ? 1 : 0;
+        if (!gun.aimReady()) return 0;
+        int mask = readyBores();
+        double[] wanted = gun.wanted();
+        for (int i = 1; i < barrels.length; i++) {
+            if ((mask & (1 << i)) == 0) continue;
+            var other = barrels[i];
+            double[] direction = GroundGunFrame.rotate(other.shipRotation(),
+                    GroundGunFrame.dir(other.gunYawLocal(), other.gunPitchLocal()));
+            if (!(GroundGunFrame.angleDeg(direction, wanted) <= gun.errLimit())) mask &= ~(1 << i);
+        }
+        return mask;
+    }
+    public boolean ready() { return readyBarrels() != 0; }
     public boolean hasSolution() { return gun.solved() && !gun.limited(); }
-    public boolean fire() {
-        if (!ready() || !gun.fire()) return false;
+    public boolean fire() { return fireBarrels(1) != 0; }
+    public int fireBarrels(int clear) {
+        int mask = clear & readyBarrels();
+        lastMask = 0;
+        for (int i = 0; i < barrels.length; i++) {
+            if ((mask & (1 << i)) != 0 && (i == 0 ? gun.fire() : barrels[i].fire())) lastMask |= 1 << i;
+        }
+        if (lastMask == 0) return 0;
         long now = level.getGameTime();
         core.getPersistentData().putLong(START, now);
         core.getPersistentData().putLong(UNTIL, now + GroundGuardRules.CANNON_RELOAD);
         core.setChanged();
-        return true;
+        return lastMask;
+    }
+    String diagnostic() {
+        return "bores=" + Integer.toBinaryString(readyBores()) + " fired=" + Integer.toBinaryString(lastMask);
     }
     public void release() { if (available() && !manual()) port.idle(); }
-    public String status() { return !cooled() ? "主炮装填 5.5 秒" : gun.blockReason(); }
+    public String status() {
+        if (!cooled()) return "主炮装填 5.5 秒";
+        if (!giant || readyBores() == 0) return gun.blockReason();
+        String reason = gun.aimBlockReason();
+        return reason == null ? "主炮就绪" : reason;
+    }
 }

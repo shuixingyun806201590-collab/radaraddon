@@ -467,7 +467,15 @@ public final class GroundGunnery {
 		port.insert(bore == GroundTurretPort.BORE_SHOT, wantHe);
 	}
 
-	private String why() {
+	public String aimBlockReason() { return why(false); }
+
+	public boolean aimReady() {
+		return why(false) == null;
+	}
+
+	private String why() { return why(true); }
+
+	private String why(boolean checkLoad) {
 		if (!crew && GroundGunHold.held(tankId, port.gameTime())) {
 			return "crew has the gun";
 		}
@@ -486,7 +494,7 @@ public final class GroundGunnery {
 		if (ammo <= 0) {
 			return "out of ammo";
 		}
-		if (!loaded()) {
+		if (checkLoad && !loaded()) {
 			return "reloading";
 		}
 		if (!solOk) {
