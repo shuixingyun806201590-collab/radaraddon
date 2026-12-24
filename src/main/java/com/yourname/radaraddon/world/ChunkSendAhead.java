@@ -141,7 +141,7 @@ public final class ChunkSendAhead {
 			int cx = ChunkSendQueue.x(key), cz = ChunkSendQueue.z(key);
 			if (Math.max(Math.abs(cx - at.x()), Math.abs(cz - at.z())) > radius - 1) forget(p, a, map, at, view, key);
 		}
-		int budget = VsAheadConfig.aheadPerTick();
+		int budget = TerrainPacing.aheadBudget(p.getUUID(), now, VsAheadConfig.aheadPerTick());
 		long[] want = ChunkAheadTable.ahead(at.x(), at.z(), hx, hz, view, radius, view + 2);
 		for (long key : want) {
 			if (budget <= 0) break;

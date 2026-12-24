@@ -84,8 +84,12 @@ public final class WorldMapEngine {
         // shared atlas does not write this client's replay cache on its own.
         if(ticks%4==0||view!=null&&WorldMapSharedAtlas.unavailable())sampleLoaded(mc,view,until);
         boolean background=tight && view==null && !mapOpen && !hudPanel;
+        // Leave queued tiles and folding cursors in place. Keep receiving, saving
+        // and servicing visible panels, even during a sustained stream.
+        boolean deferFold = background && (ticks & 3) != 0
+                && com.yourname.radaraddon.world.TerrainPacing.streaming(System.nanoTime());
         drainShared(background?128:512);drainPreview(background?16:64);
-        foldIncrementally(background?256:1024,System.nanoTime()+(background?250_000:600_000));
+        if (!deferFold) foldIncrementally(background?256:1024,System.nanoTime()+(background?250_000:600_000));
         // All seed surveys share these four slots per second, including the broad replay map.
         if(ticks%(background?10:5)==0){
             // This cursor advances only on request slots. Reusing the every-tick cursor

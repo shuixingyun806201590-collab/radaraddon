@@ -83,6 +83,10 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
             return !Boolean.getBoolean("radaraddon.disableLoadedToolRay")
                 && matchesResource("net/spaceeye/vmod/utils/RaycastFunctions.class",
                     "16e2386d1ab56fd82adef7423e906b1aff2966747d3129a470ce4c61901d6f32");
+        if (mixinClassName.endsWith(".MixinPlacementEntities"))
+            return !Boolean.getBoolean("radaraddon.disablePlacementEntities")
+                && matchesResource("net/spaceeye/vmod/schematic/SchematicActionsQueue$SchemPlacementItem.class",
+                    "5e32aea33eddc0f3bcfa6f6167070b4fa71e6fa19670b08d3a91e0cac1161792");
         if (mixinClassName.endsWith(".MixinPlacementQueue") || mixinClassName.endsWith(".MixinPlacementBounds"))
             return !Boolean.getBoolean("radaraddon.disablePlacementBounds")
                 && matchesResource("net/spaceeye/vmod/schematic/VModShipSchematicV2Kt.class",

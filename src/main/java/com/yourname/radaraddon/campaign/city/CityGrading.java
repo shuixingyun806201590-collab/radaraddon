@@ -13,6 +13,8 @@ package com.yourname.radaraddon.campaign.city;
  * it is kept at the water's surface or above (never dug below it to flood).
  */
 public final class CityGrading {
+    private static final int[][] FOUR = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
     private CityGrading() {
     }
 
@@ -53,7 +55,13 @@ public final class CityGrading {
 
     /** The max (or min) over a square of half side r, dry columns only (separable: rows, then columns); wet columns kept as they are. */
     static double[] filter(double[] v, boolean[] wet, int n, int r, boolean max) {
-        double[] row = new double[n * n], out = new double[n * n];
+        return filter(v, wet, n, r, max, new double[n * n], new double[n * n]);
+    }
+
+    // The horizontal pass completes before any vertical write. Output
+    // may alias input, never the row buffer. Buffers belong to one grade.
+    private static double[] filter(double[] v, boolean[] wet, int n, int r, boolean max,
+                                   double[] row, double[] out) {
         for (int i = 0; i < n; i++)
             for (int j = 0; j < n; j++) {
                 int c = i * n + j;
@@ -106,27 +114,29 @@ public final class CityGrading {
         // builds over it as land; left out of the grade it stood as a pit in it (a capital's swamp hollows: a street across one on
         // an embankment 20 high)
         Surface s = new Surface(x0, z0, n, new int[n * n]);
+        // Every cell enters a given traversal at most once. Keep the visited
+        // prefix as the component in BFS order. Reuse for the dry pit pass.
+        int[] queue = new int[n * n];
         boolean[] seen = new boolean[n * n];
         for (int c0 = 0; c0 < n * n; c0++) {
             if (!wet[c0] || seen[c0] || t.channel(x0 + c0 / n, z0 + c0 % n)) continue;
-            java.util.List<Integer> comp = new java.util.ArrayList<>();
-            java.util.ArrayDeque<Integer> q = new java.util.ArrayDeque<>();
-            q.add(c0); seen[c0] = true;
+            int tail = 0;
+            queue[tail++] = c0; seen[c0] = true;
             boolean edge = false;
-            while (!q.isEmpty()) {
-                int c = q.poll();
-                comp.add(c);
+            for (int head = 0; head < tail; head++) {
+                int c = queue[head];
                 int i = c / n, j = c % n;
                 if (i == 0 || j == 0 || i == n - 1 || j == n - 1) edge = true;
-                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                for (int[] d : FOUR) {
                     int a = i + d[0], b = j + d[1];
                     if (a < 0 || b < 0 || a >= n || b >= n) continue;
                     int m = a * n + b;
-                    if (wet[m] && !seen[m]) { seen[m] = true; q.add(m); }
+                    if (wet[m] && !seen[m]) { seen[m] = true; queue[tail++] = m; }
                 }
             }
-            if (edge || comp.size() > CityPlanner.PONDS) continue;
-            for (int c : comp) {
+            if (edge || tail > CityPlanner.PONDS) continue;
+            for (int pos = 0; pos < tail; pos++) {
+                int c = queue[pos];
                 wet[c] = false;
                 g[c] = water[c];
                 if (!fixed[c]) s.ponds.add(CityPlan.cell(x0 + c / n, z0 + c % n));
@@ -135,9 +145,11 @@ public final class CityGrading {
         // 0b: narrow pits and spikes (a ravine, a cave's mouth, a column read as a hole) taken out before the envelopes - one deep
         // column drew a cone of cut k per block round it (the checks' river town: a hole at -8 at its rim and a ravine at 41 graded
         // its middle 13 under the river); a pit or spike narrower than 2 * OUTLIER + 1 is filled or cut to its surroundings
-        double[] f = open(g, wet, n, OUTLIER, true);
-        f = open(f, wet, n, OUTLIER, false);
-        System.arraycopy(f, 0, g, 0, g.length);
+        double[] row = new double[n * n], temp = new double[n * n];
+        filter(g, wet, n, OUTLIER, false, row, temp);
+        filter(temp, wet, n, OUTLIER, true, row, g);
+        filter(g, wet, n, OUTLIER, true, row, temp);
+        filter(temp, wet, n, OUTLIER, false, row, g);
         // 0c (CITY-39, v45; user 11-14 "这个效果不太行", an island capital half empty): a deep dry pit or trench wider than an outlier
         // and narrower than 2 * pits + 1 - a ravine across the town, a cave's open mouth - filled to its rim (a closing over that
         // square), where it lies PIT_DEPTH and more below it; a shallower hollow stays ground as it lies. Graded as ground, a ravine
@@ -149,38 +161,40 @@ public final class CityGrading {
         // filled, up to that surface (the bay capital's dry ravine runs into the bay, its floor 45 under the sea); a hollow with dry
         // land all round is filled to its rim
         if (pits > 0) {
-            double[] closed = open(g, wet, n, pits, false);
-            boolean[] pit = new boolean[n * n], seen2 = new boolean[n * n];
+            filter(g, wet, n, pits, true, row, temp);
+            double[] closed = filter(temp, wet, n, pits, false, row, temp);
+            boolean[] pit = seen;
             for (int c = 0; c < n * n; c++) pit[c] = !wet[c] && closed[c] - g[c] >= PIT_DEPTH;
-            java.util.ArrayDeque<Integer> q2 = new java.util.ArrayDeque<>();
             for (int c0 = 0; c0 < n * n; c0++) {
-                if (!pit[c0] || seen2[c0]) continue;
-                java.util.List<Integer> comp = new java.util.ArrayList<>();
+                if (!pit[c0]) continue;
+                int tail = 0;
                 boolean shore = false;
                 double low = Double.MAX_VALUE;                  // the lowest water surface beside it
-                q2.add(c0); seen2[c0] = true;
-                while (!q2.isEmpty()) {
-                    int c = q2.poll();
-                    comp.add(c);
+                queue[tail++] = c0; pit[c0] = false;
+                for (int head = 0; head < tail; head++) {
+                    int c = queue[head];
                     int i = c / n, j = c % n;
-                    for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    for (int[] d : FOUR) {
                         int a = i + d[0], b = j + d[1];
                         if (a < 0 || b < 0 || a >= n || b >= n) continue;
                         int m = a * n + b;
                         if (wet[m]) { shore = true; low = Math.min(low, water[m]); }
-                        else if (pit[m] && !seen2[m]) { seen2[m] = true; q2.add(m); }
+                        else if (pit[m]) { pit[m] = false; queue[tail++] = m; }
                     }
                 }
-                if (!shore) for (int c : comp) g[c] = closed[c];
-                else for (int c : comp) if (g[c] < low) g[c] = Math.min(closed[c], low);
+                for (int pos = 0; pos < tail; pos++) {
+                    int c = queue[pos];
+                    if (!shore) g[c] = closed[c];
+                    else if (g[c] < low) g[c] = Math.min(closed[c], low);
+                }
             }
         }
         // 1: the ring held as it lies bounds the town's ground: within k per block of every rim column (a cone from each)
-        double[] hi = new double[n * n], lo = new double[n * n];
+        double[] hi = row, lo = temp;
         for (int c = 0; c < n * n; c++) { hi[c] = fixed[c] && !wet[c] ? g[c] : FAR; lo[c] = fixed[c] && !wet[c] ? g[c] : -FAR; }
         sweep(hi, wet, n, k, true);
         sweep(lo, wet, n, k, false);
-        double[] up = new double[n * n], dn = new double[n * n];
+        double[] up = hi, dn = lo; // last read of each hi/lo precedes its overwrite
         for (int c = 0; c < n * n; c++) {
             double v = g[c];
             if (!fixed[c] && !wet[c]) {
@@ -238,21 +252,22 @@ public final class CityGrading {
         int[] ground = new int[n * n];
         int[] dist = new int[n * n];
         java.util.Arrays.fill(dist, Integer.MAX_VALUE);
-        java.util.ArrayDeque<Integer> q = new java.util.ArrayDeque<>();
+        int[] q = new int[n * n];
+        int tail = 0;
         for (int i = 0; i < n; i++)
             for (int j = 0; j < n; j++) {
                 int x = x0 + i, z = z0 + j, c = i * n + j;
                 long cell = CityPlan.cell(x, z);
                 ground[c] = t.ground(x, z);
-                boolean pond = s.ponds.contains(cell);
+                boolean pond = !s.ponds.isEmpty() && s.ponds.contains(cell);
                 wet[c] = t.water(x, z) > ground[c] && !pond;
                 inside[c] = Math.hypot(x - cx, z - cz) <= r;
-                if (!wet[c] && (foot.test(cell) || pond)) { kept[c] = true; dist[c] = 0; q.add(c); }
+                if (!wet[c] && (foot.test(cell) || pond)) { kept[c] = true; dist[c] = 0; q[tail++] = c; }
             }
-        if (q.isEmpty()) return 0;
+        if (tail == 0) return 0;
         int[][] eight = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
-        while (!q.isEmpty()) {                                   // the ground near what is built: as graded
-            int c = q.poll(), i = c / n, j = c % n;
+        for (int head = 0; head < tail; head++) {                                   // the ground near what is built: as graded
+            int c = q[head], i = c / n, j = c % n;
             if (dist[c] >= near) continue;
             for (int[] d : eight) {
                 int a = i + d[0], b = j + d[1];
@@ -261,19 +276,20 @@ public final class CityGrading {
                 if (wet[m] || dist[m] != Integer.MAX_VALUE) continue;
                 dist[m] = dist[c] + 1;
                 kept[m] = true;
-                q.add(m);
+                q[tail++] = m;
             }
         }
-        for (int c = 0; c < n * n; c++) if (kept[c]) q.add(c);
-        while (!q.isEmpty()) {                                   // and on while the grade is KEEP or more off the land
-            int c = q.poll(), i = c / n, j = c % n;
-            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+        tail = 0;
+        for (int c = 0; c < n * n; c++) if (kept[c]) q[tail++] = c;
+        for (int head = 0; head < tail; head++) {                                   // and on while the grade is KEEP or more off the land
+            int c = q[head], i = c / n, j = c % n;
+            for (int[] d : FOUR) {
                 int a = i + d[0], b = j + d[1];
                 if (a < 0 || b < 0 || a >= n || b >= n) continue;
                 int m = a * n + b;
                 if (wet[m] || kept[m] || !inside[m] || Math.abs(s.level[m] - ground[m]) < KEEP) continue;
                 kept[m] = true;
-                q.add(m);
+                q[tail++] = m;
             }
         }
         int given = 0;

@@ -173,8 +173,8 @@ public final class CityPlanner {
             plan.graded = s;
             int given = 0;
             if (plan.size() > 0 && p.version >= 40) {
-                plan.collectFootprint(s.x0, s.z0, s.n);   // CITY-34: what the town builds
-                if (!p.mut(CityParams.MUT_ROUND_GRADE)) given = CityGrading.release(s, u, plan.footprint::contains, cx, cz, p.radius, RELEASE_NEAR);
+                var built = plan.collectFootprint(s.x0, s.z0, s.n);   // CITY-34: what the town builds
+                if (!p.mut(CityParams.MUT_ROUND_GRADE)) given = CityGrading.release(s, u, built, cx, cz, p.radius, RELEASE_NEAR);
             }
             plan.ponds.addAll(s.ponds);                          // filled by the grade: built over as land, as any puddle
             if (plan.size() == 0) return plan;

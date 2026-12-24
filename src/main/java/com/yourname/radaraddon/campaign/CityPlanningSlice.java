@@ -44,6 +44,11 @@ final class CityPlanningSlice implements Runnable {
         return Math.min(120 * MS, Math.max(0, debt + Math.max(work * (pressure >= 2 ? 4 : 2), duration) - elapsed));
     }
 
+    static long streamDebt(long allocated, long elapsed) {
+        long bytes = Math.max(0, Math.min(64L << 20, allocated));
+        return Math.min(120 * MS, Math.max(0, bytes * 1_000_000_000L / (24L << 20) - elapsed));
+    }
+
     @Override public void run() {
         if (Thread.currentThread().isInterrupted()) return;
         long now = System.nanoTime();
@@ -63,7 +68,11 @@ final class CityPlanningSlice implements Runnable {
         long allocated = baseline < 0 || current < baseline ? 0 : current - baseline;
         baseline = current;
         long elapsed = last == 0 ? 0 : now - last;
+        // A parked planner must not count the rest period twice. Use the
+        // existing extra headroom outside sustained, heap-tight streaming.
+        boolean stream = pressure >= 2 && TerrainPacing.streaming(now);
         debt = charge(elapsed, allocated, pressure, debt);
+        if (stream) debt = Math.max(debt, streamDebt(allocated, elapsed));
         var budget = com.yourname.radaraddon.world.BackgroundBudget.LIVE;
         long excess = budget.charge(allocated);
         if (excess > 0) {
@@ -74,7 +83,7 @@ final class CityPlanningSlice implements Runnable {
             debt = Math.max(debt,Math.min(120*MS,rest));
         }
         if (debt != 0) {
-            long until = now + Math.min(36 * MS, debt);
+            long until = now + Math.min((stream ? 80 : 36) * MS, debt);
             long remaining;
             while ((remaining = until - System.nanoTime()) > 0 && !Thread.currentThread().isInterrupted())
                 LockSupport.parkNanos(remaining);
