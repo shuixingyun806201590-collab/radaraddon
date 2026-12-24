@@ -21,6 +21,7 @@
             16,
             16
           ],
+          "cullface": "up",
           "tintindex": 0
         },
         "down": {

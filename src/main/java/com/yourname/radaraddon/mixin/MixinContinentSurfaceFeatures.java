@@ -26,8 +26,9 @@ public abstract class MixinContinentSurfaceFeatures {
             Method hook = radaraddon$continentFeaturePolicy;
             if (hook == null) radaraddon$continentFeaturePolicy = hook = Class.forName(
                     "com.yourname.radaraddon.worldgen.continent.ContinentPlacementGuards")
-                    .getMethod("allowFeature", Object.class, FeaturePlaceContext.class);
-            if (Boolean.FALSE.equals(hook.invoke(null, this, context))) result.setReturnValue(false);
+                    .getMethod("placeFeature", Object.class, FeaturePlaceContext.class);
+            Boolean decision = (Boolean) hook.invoke(null, this, context);
+            if (decision != null) result.setReturnValue(decision);
         } catch (InvocationTargetException failure) {
             Throwable cause = failure.getCause();
             if (cause instanceof RuntimeException runtime) throw runtime;

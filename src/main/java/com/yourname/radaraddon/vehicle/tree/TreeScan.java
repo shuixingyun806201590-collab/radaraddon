@@ -54,6 +54,19 @@ public final class TreeScan {
 
 	/** 从 (hx, hy, hz) 那格树干认整棵树。 */
 	public static TreeShape scan(TreeWorld w, int hx, int hy, int hz, TreeLimits lim) {
+		return scan(w, hx, hy, hz, lim, false);
+	}
+
+	/** AI 估速只需要原木、粗细和足够证明是天然树的叶片。不能把导航用的局部树冠交给倒树执行。 */
+	public static double routeSpeed(TreeWorld w, int x, int baseY, int z, boolean giant, double mass, double massMax) {
+		TreeShape s = scan(w, x, baseY, z, giant ? TreeLimits.GIANT : TreeLimits.NORMAL, true);
+		if (!s.ok() || s.baseY != baseY || s.girth > (giant ? TreeFell.GIRTH_MAX_GIANT : TreeFell.GIRTH_MAX)) {
+			return Double.POSITIVE_INFINITY;
+		}
+		return TreeFell.minSpeed(s, mass, massMax);
+	}
+
+	private static TreeShape scan(TreeWorld w, int hx, int hy, int hz, TreeLimits lim, boolean route) {
 		if (w == null || lim == null) return TreeShape.fail(TreeShape.NOT_LOG);
 		if (!w.loaded(hx, hy, hz)) return TreeShape.fail(TreeShape.UNLOADED);
 		if (w.part(hx, hy, hz) != TreePart.LOG) return TreeShape.fail(TreeShape.NOT_LOG);
@@ -110,7 +123,7 @@ public final class TreeScan {
 				}
 			}
 		}
-		while (!front0.isEmpty()) {   // 多源广度优先：每格归先到的树根簇
+		while (clusters > 1 && !front0.isEmpty()) {   // 多源广度优先：只在有多个树根簇时分配归属
 			int[] c = front0.poll();
 			for (int[] d : N26) {
 				int x = c[0] + d[0], y = c[1] + d[1], z = c[2] + d[2];
@@ -120,7 +133,7 @@ public final class TreeScan {
 				front0.add(new int[]{x, y, z, c[3]});
 			}
 		}
-		Integer mine = owner.get(key(hx, hy, hz));
+		Integer mine = clusters > 1 ? owner.get(key(hx, hy, hz)) : null;
 		TreeIntList logs = new TreeIntList();
 		for (int i = 0; i < comp.size(); i += 3) {
 			int x = comp.get(i), y = comp.get(i + 1), z = comp.get(i + 2);
@@ -154,7 +167,7 @@ public final class TreeScan {
 				if (nd > Math.max(1, w.leafDistance(x, y, z)) || w.blocked(x, y, z)) continue;
 				seen.add(k);
 				leaves.add3(x, y, z);
-				if (leaves.size() / 3 >= lim.leaves()) {
+				if (leaves.size() / 3 >= (route ? NATURAL_LEAVES_MIN : lim.leaves())) {
 					full = true;
 					break;
 				}
@@ -166,8 +179,10 @@ public final class TreeScan {
 		// 3 挂件：贴着树干 / 树叶 / 已算进来的挂件
 		TreeIntList att = new TreeIntList();
 		ArrayDeque<int[]> hang = new ArrayDeque<>();
-		for (int i = 0; i < logs.size(); i += 3) hang.add(new int[]{logs.get(i), logs.get(i + 1), logs.get(i + 2)});
-		for (int i = 0; i < leaves.size(); i += 3) hang.add(new int[]{leaves.get(i), leaves.get(i + 1), leaves.get(i + 2)});
+		if (!route) {
+			for (int i = 0; i < logs.size(); i += 3) hang.add(new int[]{logs.get(i), logs.get(i + 1), logs.get(i + 2)});
+			for (int i = 0; i < leaves.size(); i += 3) hang.add(new int[]{leaves.get(i), leaves.get(i + 1), leaves.get(i + 2)});
+		}
 		while (!hang.isEmpty() && att.size() / 3 < ATTACHED_MAX) {
 			int[] c = hang.poll();
 			for (int[] d : N6) {
@@ -254,10 +269,12 @@ public final class TreeScan {
 	}
 
 	/**
-	 * 一格树干所在那棵树的规范树根格（审查 M2 去重用）：沿树干往下走（正下方优先，其次斜下方：大橡树的枝斜着通回主干），走到底后在那一层
-	 * 8 邻接的树干里取坐标最小的一格（2×2 树干的四列归到同一格）。走不动 / 超过步数就停在当前格。
+	 * 一格树干所在那棵树的规范树根格（审查 M2 去重用）：沿树干往下走（正下方优先，其次斜下方）。悬空横枝沿同层找能继续往下的树干。
+	 * 到底时取同层 8 邻接树干中坐标最小的一格（2×2 树干归到同一格）。各层合计最多查 64 个横向相连的格。
 	 */
 	public static int[] root(TreeWorld w, int x, int y, int z) {
+		Set<Long> seen = new HashSet<>();
+		ArrayDeque<int[]> open = new ArrayDeque<>();
 		for (int steps = 0; steps < DOWN_MAX + 64; steps++) {
 			if (w.part(x, y - 1, z) == TreePart.LOG) {
 				y--;
@@ -272,27 +289,35 @@ public final class TreeScan {
 					moved = true;
 				}
 			}
-			if (!moved) break;
-		}
-		int bx = x, bz = z;
-		Set<Long> seen = new HashSet<>();
-		ArrayDeque<int[]> open = new ArrayDeque<>();
-		open.add(new int[]{x, z});
-		seen.add(key(x, y, z));
-		while (!open.isEmpty() && seen.size() < 64) {
-			int[] c = open.poll();
-			if (c[0] < bx || (c[0] == bx && c[1] < bz)) {
-				bx = c[0];
-				bz = c[1];
+			if (moved) continue;
+			boolean branch = w.part(x, y - 1, z) != TreePart.OTHER;
+			int bx = x, bz = z;
+			open.clear();
+			open.add(new int[]{x, z});
+			seen.add(key(x, y, z));
+			while (!open.isEmpty() && seen.size() < 64) {
+				int[] c = open.poll();
+				if (branch && w.part(c[0], y - 1, c[1]) == TreePart.LOG) {
+					x = c[0];
+					z = c[1];
+					y--;
+					moved = true;
+					break;
+				}
+				if (c[0] < bx || (c[0] == bx && c[1] < bz)) {
+					bx = c[0];
+					bz = c[1];
+				}
+				for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+					int nx = c[0] + dx, nz = c[1] + dz;
+					if (seen.size() >= 64 || seen.contains(key(nx, y, nz)) || w.part(nx, y, nz) != TreePart.LOG) continue;
+					seen.add(key(nx, y, nz));
+					open.add(new int[]{nx, nz});
+				}
 			}
-			for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
-				int nx = c[0] + dx, nz = c[1] + dz;
-				if (seen.contains(key(nx, y, nz)) || w.part(nx, y, nz) != TreePart.LOG) continue;
-				seen.add(key(nx, y, nz));
-				open.add(new int[]{nx, nz});
-			}
+			if (!moved) return new int[]{bx, y, bz};
 		}
-		return new int[]{bx, y, bz};
+		return new int[]{x, y, z};
 	}
 
 	private static int pack(int[] out, int o, TreeIntList xyz, int part) {

@@ -22,13 +22,26 @@ import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
 
-/** Read-only planning gates: reject an incompatible placement before it writes any house, tree or small surface pit. */
+/** Reject incompatible placement before it writes any house, tree or small surface pit. */
 public final class ContinentPlacementGuards {
     private ContinentPlacementGuards() {}
 
+    /** null continues native generation, otherwise the feature has been handled here. */
+    public static Boolean placeFeature(Object feature, FeaturePlaceContext<?> context) {
+        TerrainWorldSnapshot snapshot = ContinentGenerationSurface.snapshot(context.level());
+        if (snapshot == null) return null;
+        if (!allowFeature(feature, context, snapshot)) return false;
+        if (feature instanceof TreeFeature && snapshot.guide().version >= ContinentGuide.FORESTS)
+            return ContinentForest.place(context, snapshot);
+        return null;
+    }
+
     public static boolean allowFeature(Object feature, FeaturePlaceContext<?> context) {
         TerrainWorldSnapshot snapshot = ContinentGenerationSurface.snapshot(context.level());
-        if (snapshot == null) return true;
+        return snapshot == null || allowFeature(feature, context, snapshot);
+    }
+
+    private static boolean allowFeature(Object feature, FeaturePlaceContext<?> context, TerrainWorldSnapshot snapshot) {
         BlockPos origin = context.origin();
         if (feature instanceof TreeFeature) {
             // A 2x2 trunk/root cannot straddle the wet bank. A canopy may naturally overhang the river from dry land.

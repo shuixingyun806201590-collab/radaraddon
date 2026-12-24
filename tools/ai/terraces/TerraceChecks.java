@@ -97,24 +97,68 @@ public final class TerraceChecks {
         return copy;
     }
 
+    private static void meadows() {
+        TerraceProfile g = new TerraceProfile(FIELD);
+        int s = g.stride;
+        for (int z = 0; z < s; z++)
+            for (int x = 0; x < s; x++) g.heights[z*s+x] = x < FIELD ? 70 : 71;
+        g.measure();
+        int p = FIELD*(s+1), last = 0, repeated = 0;
+        for (int i = 0; i < 16; i++) {
+            int h = g.meadow(p+i, 75);
+            require(h >= last && h <= last+1, "monotone meadow");
+            if (h == last) repeated++;
+            last = h;
+        }
+        require(last == 8 && repeated == 8, "long shoulder");
+        g.heights[p-1] = 66;
+        g.measure();
+        require(g.meadow(p, 75) == 8, "retain cliff");
+        for (int run=0;run<64;run++) {
+            int[] values = new int[256];
+            for (int pass=0;pass<=1;pass++) {
+                int dx = pass*7, dz = pass*5;
+                for (int z=0;z<s;z++) for (int x=0;x<s;x++)
+                    g.heights[z*s+x] = (int)Math.floor(68 + .056*(x+dx) - .021*(z+dz)
+                            + .93*Math.sin((x+dx+run)*.074+(z+dz)*.137));
+                g.measure();
+                for (int z=5;z<16;z++) for (int x=7;x<16;x++) {
+                    int v = g.meadow((z+FIELD-dz)*s+x+FIELD-dx,TerraceProfile.shoulder(x+run,z));
+                    require(v>0 && v<=8, "layer bounds");
+                    if(pass==0) values[z*16+x]=v;
+                    else require(values[z*16+x]==v, "meadow seam");
+                }
+            }
+        }
+        long start=0,sum=0;
+        for(int run=-2000;run<10000;run++){
+            if(run==0)start=System.nanoTime();
+            g.heights[p+10]=72+(run&1);
+            g.measure();
+            for(int z=0;z<16;z++)for(int x=0;x<16;x++)
+                sum+=g.meadowAt(p+z*s+x, x+run, z);
+        }
+        System.out.printf("Meadow kernel only, 10000 chunks: %.2f us/chunk (%d)%n",(System.nanoTime()-start)/1e7,sum);
+    }
+
     private static void sea() throws IOException {
         var polygon = CampaignSingleZone.shape(42);
         double[] xs = polygon.xs(), zs = polygon.zs();
         var table = ZoneDistanceTable.build(xs, zs, (x,z) -> CampaignSingleZone.signedDistance(xs,zs,x,z));
         double previous = 0;
-        for (int version = 2; version <= 5; version++) {
+        for (int version = 2; version <= ContinentGuide.VERSION; version++) {
             var g = guide(version, xs, zs);
             Object owner = new Object();
             TerrainWorldSnapshot.begin(owner, 42);
             TerrainWorldSnapshot.publish(owner, 42, table, g);
             var s = TerrainWorldSnapshot.capture(owner, 42);
             require(s.table() == table, "unchanged zone table");
-            require(s.oceanWidth() == (version == 5 ? 2000 : 0), "versioned ring");
+            require(s.oceanWidth() == (version >= 5 ? 2000 : 0), "versioned ring");
             double a = ContinentShaping.offset((71 - 128) / 128., -900, -8, -8, g, new double[6]);
             if (version == 4) previous = a;
-            if (version != 5) require(s.sea() == table, "legacy boundary");
+            if (version < 5) require(s.sea() == table, "legacy boundary");
             else {
-                require(Math.abs(previous - a - 2 / 128.) < 1e-8, "reduce lowland amplitude");
+                require(Math.abs(previous - a - (version == 5 ? 2. : 2.56) / 128.) < 1e-8, "reduce lowland amplitude");
                 var random = new Random(95);
                 int inside = 0, outer = 0, band = 0;
                 double maxError = 0;
@@ -140,6 +184,7 @@ public final class TerraceChecks {
 
     public static void main(String[] args) throws IOException {
         contours();
+        meadows();
         shoreline();
         sea();
         System.out.println("TerraceChecks PASS");

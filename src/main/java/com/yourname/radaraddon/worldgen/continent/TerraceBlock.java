@@ -11,6 +11,11 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Fallable;
+import net.minecraft.world.level.block.SaplingBlock;
+import net.minecraft.world.level.block.TallGrassBlock;
+import net.minecraft.world.level.block.FlowerBlock;
+import net.minecraftforge.common.IPlantable;
+import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -56,6 +61,31 @@ public final class TerraceBlock extends Block implements SimpleWaterloggedBlock,
 
     public Block material() { return material; }
     public BlockState slice(int layers, boolean submerged) { return (submerged ? wet : dry)[layers]; }
+
+    /** Only plants with render offsets can follow a fractional surface. Never put crops,
+     * persistent saplings or block entities above a gap. */
+    public static boolean meadowPlant(Block flower) {
+        return flower instanceof TallGrassBlock || flower instanceof FlowerBlock
+                || flower == Blocks.TALL_GRASS || flower == Blocks.LARGE_FERN
+                || flower == Blocks.PEONY || flower == Blocks.LILAC
+                || flower == Blocks.SUNFLOWER || flower == Blocks.ROSE_BUSH;
+    }
+
+    @Override
+    public boolean canSustainPlant(BlockState state, BlockGetter level, BlockPos pos, Direction face, IPlantable plant) {
+        if (face == Direction.UP && plant instanceof Block bush
+                && (meadowPlant(bush) || bush instanceof SaplingBlock)) {
+            if (state.getValue(WATER)) return false;
+            if (level instanceof WorldGenRegion region) {
+                var snapshot = ContinentGenerationSurface.snapshot(region);
+                if (snapshot == null || snapshot.guide().version < ContinentGuide.FORESTS
+                        || !ContinentGenerationSurface.protectedColumn(snapshot, pos.getX(), pos.getZ()))
+                    return super.canSustainPlant(state, level, pos, face, plant);
+            } else if (bush instanceof SaplingBlock) return false;
+            return material.defaultBlockState().canSustainPlant(level, pos, face, plant);
+        }
+        return super.canSustainPlant(state, level, pos, face, plant);
+    }
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) {
         b.add(LAYERS, WATER);

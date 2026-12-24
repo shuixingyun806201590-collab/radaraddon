@@ -25,8 +25,55 @@ public class TreeProbe {
 		sim();
 		plan();
 		touch();
+		continent();
 		perf();
 		System.out.println("DONE " + total + " " + bad);
+	}
+
+	// V6 大陆：车头横跨 2×2 树干，负坐标方向的长横枝和树顶也会同时碰到巨履。
+	static void continent() {
+		int[] leafReads = {0};
+		TreeTestWorld w = new TreeTestWorld(48) {
+			@Override public int leafDistance(int x, int y, int z) {
+				leafReads[0]++;
+				return super.leafDistance(x, y, z);
+			}
+		};
+		w.bigTree(0, 1, 5, 2, 24);
+		for (int i = 1; i <= 5; i++) w.set(-i, 10, 5, TreeTestWorld.LOG);
+		w.set(-5, 11, 5, TreeTestWorld.LOG);
+		w.ball(-5, 12, 5, 2);
+		TreeTouch touch = TreeTouch.of(w, List.of(new int[]{1, 3, 6}, new int[]{-5, 11, 5}, new int[]{-6, 12, 5}));
+		check(touch.trunks().size() == 1 && Arrays.equals(touch.owner(), new int[]{0, 0, 0}),
+				"V6 横枝、树冠和粗干归到同一树根（" + touch.trunks().size() + "）");
+		TrackHullShape hull = TrackHullShape.of(new int[]{0, 1, 4, 1, 1, 4}, 0, 1, null, 0);
+		WheelBodyState pose = new WheelBodyState(WheelVec.ZERO, WheelVec.ZERO, WheelFrame.IDENTITY,
+				new WheelVec(0, 0, 8), WheelVec.ZERO, 40000);
+		TrackCrushPlan p = TrackCrushPlan.plan(w, TrackCrushQueue.forShip(9701), 100, List.of(hit(1, 4.95, 8, 40000)),
+				1_000_000_000L, 4.0, hull, pose, 1, 300);
+		TrackCrushQueue.forget(9701);
+		check(p.breaks.isEmpty() && p.fells.size() == 1 && p.fells.get(0).shape().logs == 102
+				&& p.crushed == 1 && !p.held && p.impulse != null,
+				"V6 宽车头推倒 24 高分枝粗树，仅计一次（held=" + p.held + "）");
+		TreeShape full = TreeScan.scan(w, 0, 1, 5, TreeLimits.GIANT);
+		leafReads[0] = 0;
+		double speed = TreeScan.routeSpeed(w, 0, 1, 5, true, 600000, 600000);
+		check(speed == TreeFell.minSpeed(full, 600000, 600000) && speed <= 2.75 && leafReads[0] == TreeScan.NATURAL_LEAVES_MIN,
+				"V6 巨履 AI 需速与实车一致（" + f(speed) + " m/s），只验 " + leafReads[0] + " / " + full.leaves + " 片叶");
+		check(TreeScan.routeSpeed(w, 0, 1, 5, false, 40000, 60000) > 2.75
+				&& Double.isInfinite(TreeScan.routeSpeed(w, -5, 10, 5, true, 600000, 600000)),
+				"V6 普通履带 AI 不冒进，悬空横枝不是树根");
+		w.guard(-5, 11, 5);
+		check(Double.isInfinite(TreeScan.routeSpeed(w, 0, 1, 5, true, 600000, 600000))
+				&& TreeScan.scan(w, 1, 1, 6, TreeLimits.NORMAL).status == TreeShape.BLOCKED,
+				"V6 末端分枝受保护，AI 不规划穿越，实际碰撞不推倒");
+		TreeTestWorld border = TreeTestWorld.flat(40);
+		border.oak(14, 1, 5, 12);
+		border.set(15, 8, 5, TreeTestWorld.LOG);
+		border.unloadChunkAt(16, 5);
+		check(Double.isInfinite(TreeScan.routeSpeed(border, 14, 1, 5, false, 40000, 60000))
+				&& TreeScan.scan(border, 14, 1, 5, TreeLimits.NORMAL).status == TreeShape.UNLOADED,
+				"V6 横枝进入未加载区块时不推、不通行");
 	}
 
 	// ---------------- 识别 ----------------

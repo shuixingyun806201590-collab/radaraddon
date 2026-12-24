@@ -30,6 +30,7 @@ public final class DhGroundObjectRoof {
     private static long material(BlockState s) {
         if (s == null) return -1;
         if (s.isAir()) return 1L << 32;
+        s = DhGroundObjectCapture.surfaceMaterial(s);
         boolean liquid = s.getBlock() instanceof LiquidBlock || (!s.blocksMotion() && s.canBeReplaced());
         if (liquid && s.getFluidState().is(FluidTags.WATER))
             return DhGroundObjectChunk.WATER << 24 | MapColor.WATER.col;

@@ -52,6 +52,9 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith(".MixinNativeShipRayPhase") || mixinClassName.endsWith(".MixinVsInducerMeter"))
             return matchesResource("org/valkyrienskies/core/impl/shadow/Aq.class",
                     "15676a04b2efe8925374ef27c6f2627f9507cc4da09e0c88f2b2c1383a949f00");
+        if (mixinClassName.endsWith(".MixinDhTerraceColour"))
+            return matchesResource("loaderCommon/forge/com/seibel/distanthorizons/common/wrappers/world/ClientLevelWrapper.class",
+                    "815d66ae23ef5f4c5aa56da07850e13f181fc74c4951e9b567b8399903bb0c9a");
         if (mixinClassName.endsWith(".MixinDhLightScan"))
             return !Boolean.getBoolean("radaraddon.disableDhLightScan")
                     && matchesResource("loaderCommon/forge/com/seibel/distanthorizons/common/wrappers/chunk/ChunkWrapper.class",

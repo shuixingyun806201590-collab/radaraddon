@@ -20,7 +20,8 @@
             0,
             16,
             16
-          ]
+          ],
+          "cullface": "up"
         },
         "down": {
           "texture": "#down",

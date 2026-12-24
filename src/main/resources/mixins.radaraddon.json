@@ -260,6 +260,8 @@
         "xaero.MixinXaeroEmptyMapPage",
     "xaero.MixinXaeroUploadBenchmark",
     "xaero.MixinXaeroTextureUploader",
+        "MixinTerracePlantOffset",
+        "dh.MixinDhTerraceColour",
         "dh.MixinDhAirColumns",
         "dh.MixinDhAirOrder",
         "dh.MixinDhLazyGlTask",

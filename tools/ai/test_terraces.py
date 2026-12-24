@@ -24,6 +24,14 @@ def models():
             block = json.loads((ASSETS / f'models/{key}.json').read_text('utf8'))
             parent = block['parent'].split(':')[1]
             model = json.loads((ASSETS / f'models/{parent}.json').read_text('utf8'))
+            # Map and LOD sampling must see just the surface, never a dirt side or overlay.
+            tops = [face for box in model['elements'] for face in box['faces'].values()
+                    if face.get('cullface') == 'up']
+            assert len(tops) == 1 and tops[0] is model['elements'][0]['faces']['up']
+            assert tops[0]['texture'] == '#up' and tops[0]['uv'] == [0, 0, 16, 16]
+            assert tops[0].get('tintindex') == (0 if name == 'grass_block' else None)
+            if name == 'grass_block':
+                assert block['textures']['up'] == 'minecraft:block/grass_block_top'
             for box in model['elements']:
                 assert box['to'] == [16, 2*n, 16] and box['from'] == [0, 0, 0]
                 assert box['faces']['north']['uv'] == [0, 0, 16, 2*n]
@@ -36,5 +44,7 @@ if __name__ == '__main__':
     models()
     with tempfile.TemporaryDirectory(prefix='terraces-') as d:
         subprocess.run(['javac', '-encoding', 'UTF-8', '-sourcepath', str(SRC), '-d', d,
-                        str(Path(__file__).with_name('terraces') / 'TerraceChecks.java')], check=True)
+                        str(Path(__file__).with_name('terraces') / 'TerraceChecks.java'),
+                        str(Path(__file__).with_name('terraces') / 'ForestChecks.java')], check=True)
         subprocess.run(['java', '-Xmx256m', '-cp', d, PKG + '.TerraceChecks'], check=True)
+        subprocess.run(['java', '-Xmx256m', '-cp', d, PKG + '.ForestChecks'], check=True)

@@ -129,6 +129,8 @@ public final class TrackCrushPlan {
 					else treeHeld = true;
 				}
 				if (felled > 0) {
+					// 同一车头面可能覆盖 2×2 主干的两列，或先遇树叶后遇树干。整棵已移走的列不能再按墙判成顶住。
+					walls.removeIf(b -> gone.contains(TrackCrush.key(b[0], b[1], b[2])));
 					for (TreeFall f : fells.subList(fells.size() - felled, fells.size())) spent += f.cost();
 					crushed++;
 					if (first == null) {

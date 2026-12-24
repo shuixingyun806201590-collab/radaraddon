@@ -9,8 +9,7 @@ import com.yourname.radaraddon.vehicle.wheel.TrackCrushBlock;
 import com.yourname.radaraddon.vehicle.wheel.TrackCrushLevel;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vehicle.tree.TreeScan;
-import com.yourname.radaraddon.vehicle.tree.TreeLimits;
-import com.yourname.radaraddon.vehicle.tree.TreeFell;
+import com.yourname.radaraddon.vehicle.tree.TreePart;
 import com.yourname.radaraddon.vehicle.wheel.TrackCrushTier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -182,6 +181,11 @@ public final class GroundTerrainLevel implements GroundTerrain {
 			return;
 		}
 		BlockState state = chunk.getBlockState(pos.set(x, top, z));
+		if (gap > 0 && state.is(BlockTags.LOGS)) {
+			// MOTION_BLOCKING_NO_LEAVES still reports high horizontal branches. Check clearance on the tracked map only.
+			top = underBranches(chunk, x, top, z, minY);
+			state = chunk.getBlockState(pos.set(x, top, z));
+		}
 		FluidState fluid = state.getFluidState();
 		// [rule fluid]
 		if (!fluid.isEmpty()) {
@@ -219,7 +223,7 @@ public final class GroundTerrainLevel implements GroundTerrain {
 			// trunk: the ground is under it
 			int y = top;
 			while (y > minY && chunk.getBlockState(pos.set(x, y, z)).is(BlockTags.LOGS)) y--;
-			if (gap>0 && y>minY && top-y>=2 && top-y<=64 && naturalTree(x,y+1,z)) return;
+			if (gap > 0 && y > minY && top - y >= 2 && top - y <= 64 && naturalTree(x, y + 1, z)) return;
             lastClass = GroundCell.TREE;
 			lastHeight = y + 1.0;
 			return;
@@ -246,8 +250,7 @@ public final class GroundTerrainLevel implements GroundTerrain {
 		for (int dy = 1; dy <= hullHeight; dy++) {
 			BlockState above = chunk.getBlockState(pos.set(x, top + dy, z));
 			if (above.isAir()) continue;
-			if (gap>0 && above.is(BlockTags.LEAVES) && crushLevel.part(x,top+dy,z)
-                        ==com.yourname.radaraddon.vehicle.tree.TreePart.LEAF) continue;
+			if (gap > 0 && above.is(BlockTags.LEAVES) && crushLevel.part(x, top + dy, z) == TreePart.LEAF) continue;
             if (above.is(BlockTags.LEAVES) || above.is(BlockTags.LOGS)) {
 				lastClass = GroundCell.TREE;
 				lastHeight = top + 1.0;
@@ -308,16 +311,40 @@ public final class GroundTerrainLevel implements GroundTerrain {
 		return Integer.MIN_VALUE;
 	}
 
-	private boolean naturalTree(int x,int y,int z) {
-        var tree=TreeScan.scan(crushLevel,x,y,z,giant?TreeLimits.GIANT:TreeLimits.NORMAL);
-        if(tree==null || !tree.ok() || tree.baseY!=y || tree.girth>(giant?TreeFell.GIRTH_MAX_GIANT:TreeFell.GIRTH_MAX))return false;
-        double speed=TreeFell.minSpeed(tree,crushMass,(giant?TrackCrushTier.GIANT:TrackCrushTier.NORMAL).massMax());
-        if(!Double.isFinite(speed) || speed>2.75)return false;
-        lastClass=GroundCell.CRUSH;
-        lastHeight=y;
-        lastDepth=speed+.1;
-        return true;
-    }
+	/** Stay in this loaded column. Never skip water, a low limb, persistent leaves or a solid obstruction. */
+	private int underBranches(LevelChunk chunk, int x, int top, int z, int minY) {
+		int lowestLog = top, runTop = top;
+		int stop = Math.max(minY, top - GroundColumnFloor.SCAN);
+		for (int y = top - 1; y >= stop; y--) {
+			BlockState b = chunk.getBlockState(pos.set(x, y, z));
+			if (b.isAir()) continue;
+			if (b.is(BlockTags.LOGS)) {
+				if (lowestLog != y + 1) runTop = y;
+				lowestLog = y;
+				continue;
+			}
+			if (b.is(BlockTags.LEAVES)) {
+				if (b.getFluidState().isEmpty() && crushLevel.part(x, y, z) == TreePart.LEAF) continue;
+				return top;
+			}
+			if (b.getFluidState().isEmpty()) {
+				if (b.getCollisionShape(level, pos).isEmpty()) continue;
+			}
+			if (lowestLog == y + 1) return runTop; // rooted column: let the ordinary tree test decide
+			return lowestLog - y > hullHeight ? y : top;
+		}
+		return top;
+	}
+
+	private boolean naturalTree(int x, int y, int z) {
+		double massMax = (giant ? TrackCrushTier.GIANT : TrackCrushTier.NORMAL).massMax();
+		double speed = TreeScan.routeSpeed(crushLevel, x, y, z, giant, crushMass, massMax);
+		if (!Double.isFinite(speed) || speed > 2.75) return false;
+		lastClass = GroundCell.CRUSH;
+		lastHeight = y;
+		lastDepth = speed + .1;
+		return true;
+	}
 
     private static boolean floorMaterial(BlockState b) {
         return !b.hasBlockEntity() && b.getFluidState().isEmpty() && (b.is(BlockTags.DIRT)

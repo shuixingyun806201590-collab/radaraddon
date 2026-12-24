@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.dhground;
 
+import com.yourname.radaraddon.worldgen.continent.TerraceBlock;
 import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -60,6 +61,15 @@ public final class DhGroundObjectCapture {
                 grass, foliage, water, lights, grassKinds, foliageKinds);
     }
 
+    /** FarMesh has one material per voxel. The water surface covers a submerged
+     * terrace, while a dry slice exposes the same material as its full block.
+     * Only normalize the palette lookup, never the state in the source column. */
+    static BlockState surfaceMaterial(BlockState state) {
+        if (state.getBlock() instanceof TerraceBlock slice)
+            return (state.getValue(TerraceBlock.WATER) ? Blocks.WATER : slice.material()).defaultBlockState();
+        return state;
+    }
+
     /** Called on the server thread. A detached getter prevents custom material lookup from loading neighbours or BEs. */
     public static DhGroundObjectMaterial material(DhGroundObjectSnapshot snapshot, BlockState state) {
         return material(snapshot, state, snapshot);
@@ -67,6 +77,7 @@ public final class DhGroundObjectCapture {
     static DhGroundObjectMaterial material(DhGroundObjectSnapshot snapshot, BlockState state,
             net.minecraft.world.level.BlockGetter view) {
         if (state.isAir()) return new DhGroundObjectMaterial(0, 0, 0);
+        state = surfaceMaterial(state);
         int kind;
         // Waterlogged stairs/fences are still structures. Only a fluid-rendered cell or aquatic replaceable plant is liquid.
         boolean fluid = !state.getFluidState().isEmpty() && (state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock

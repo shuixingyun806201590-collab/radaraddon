@@ -23,8 +23,10 @@ def shape(h, grass):
                 continue
             tex = 'overlay' if overlay else ('side' if horizontal else side)
             face = {'texture': '#' + tex, 'uv': [0, 0, 16, h if horizontal else 16]}
-            if side != 'up':
-                face['cullface'] = side
+            # Xaero and DH resolve the UP group before particles/side quads.
+            # Each cap ends below y=16, so its UP occlusion shape is empty:
+            # Minecraft still draws this face under an overhanging full block.
+            face['cullface'] = side
             if overlay or (grass and side == 'up'):
                 face['tintindex'] = 0
             faces[side] = face
