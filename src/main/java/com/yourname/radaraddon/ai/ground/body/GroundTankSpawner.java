@@ -69,6 +69,14 @@ public final class GroundTankSpawner {
         if(b!=null){
             b.alliedTeam=team;
             b.frontSlug="ai_lift_"+token;
+            // Allocate before the carrier can be returned to TAOV. Otherwise a
+            // same-tick shootdown can give the falling tank the old aircraft slot.
+            // Leave turret assembly and completion callbacks on the usual queue.
+            b.tick();
+            if(b.shipId<=0){
+                ACTIVE.remove(b);
+                return null;
+            }
         }
         return b;
     }

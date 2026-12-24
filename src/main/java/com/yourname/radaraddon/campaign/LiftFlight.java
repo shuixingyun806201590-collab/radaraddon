@@ -126,9 +126,11 @@ final class LiftFlight {
             if(c.people==0){
                 c.home=friendly();
                 var watcher=CampaignLift.observer(l,c.pad);
-                if(watcher!=null && flat(ramp,c.pad)<600 && d.clock%10==0)
+                if(watcher!=null && flat(ramp,c.pad)<600 && d.clock%10==0){
+                    d.hullSupply.demand(d.clock);
                     AmmoChunkLeases.request(l,key,new net.minecraft.world.level.ChunkPos(net.minecraft.core.BlockPos.containing(c.pad)),
                             com.yourname.radaraddon.munition.terrain.LeasePurpose.OBSERVATION,3);
+                }
                 Vec3 to=c.pad.subtract(ramp);
                 if(watcher==null){
                     if(crossed(to.dot(dir),to.x*dir.z-to.z*dir.x,travel) && ramp.y>c.pad.y+24)

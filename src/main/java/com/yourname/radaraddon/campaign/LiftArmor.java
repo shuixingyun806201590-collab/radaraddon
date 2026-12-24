@@ -49,6 +49,7 @@ final class LiftArmor {
         a.yaw=yaw;
         a.build=GroundTankSpawner.airlift(l,model,at,yaw,team,a.token);
         if(a.build==null)return false;
+        a.ship=GroundTankSpawner.shipId(a.build);
         c.release(at,now);
         c.armor=a;
         a.renew(l);
@@ -112,15 +113,7 @@ final class LiftArmor {
         if(a.build!=null){
             a.ship=GroundTankSpawner.shipId(a.build);
             if(!GroundTankSpawner.done(a.build))return;
-            if(!GroundTankSpawner.ok(a.build)){
-                // A slot recycled in the release tick can be temporarily unavailable.
-                // Only retry an empty assembly. Never replace a destroyed or known hull.
-                if(a.ship<=0 && a.missing<200){
-                    a.build=null;a.missing=Math.max(1,a.missing);
-                    return;
-                }
-                a.lose(l,c,now);return;
-            }
+            if(!GroundTankSpawner.ok(a.build)){a.lose(l,c,now);return;}
             a.tel=GroundTankSpawner.telYard(a.build);
             a.build=null;
         }
