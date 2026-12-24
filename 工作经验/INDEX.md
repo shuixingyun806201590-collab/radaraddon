@@ -3,6 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+- [CBC 机炮分流与服务器追踪](lessons/2026-12-24-cbc91.md)
 - [首都长帧与通用 CBC 烟迹](lessons/2026-12-24-capital90.md)
 - [跨刻组装的隔离边界和大船补绘](lessons/2026-12-24-assembly89.md)
 - [刷出分配等待与受损翼尖越界](lessons/2026-12-24-combat88.md)
