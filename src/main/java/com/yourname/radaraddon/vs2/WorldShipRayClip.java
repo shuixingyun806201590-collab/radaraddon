@@ -548,12 +548,14 @@ public final class WorldShipRayClip {
         if (inFrom && inTo) {
             return new Vec3[]{from, to};
         }
+        // AABB.clip returns the entry face. Start outside in each one-ended case.
+        // Otherwise a remote sight ray tests empty shipyard chunks all the way to the observer.
         if (inFrom) {
-            Optional<Vec3> exit = fat.clip(from, to);
+            Optional<Vec3> exit = fat.clip(to, from);
             return new Vec3[]{from, exit.orElse(to)};
         }
         if (inTo) {
-            Optional<Vec3> enter = fat.clip(to, from);
+            Optional<Vec3> enter = fat.clip(from, to);
             return new Vec3[]{enter.orElse(from), to};
         }
         Optional<Vec3> enter = fat.clip(from, to);

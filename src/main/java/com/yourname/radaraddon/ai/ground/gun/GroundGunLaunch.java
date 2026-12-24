@@ -3,14 +3,12 @@ package com.yourname.radaraddon.ai.ground.gun;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.common.MinecraftForge;
 import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption;
 import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
 import rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile;
 
 /** CBC can consume the cartridge without ever adding the round to the level. */
-@Mod.EventBusSubscriber(modid="radaraddon")
 public final class GroundGunLaunch {
     private static final ThreadLocal<GroundGunLaunch> ACTIVE = new ThreadLocal<>();
     private final PitchOrientedContraptionEntity mount;
@@ -25,8 +23,12 @@ public final class GroundGunLaunch {
         GroundGunLaunch call = ACTIVE.get();
         return call != null && call.giant && call.mount == entity;
     }
-    @SubscribeEvent(priority=EventPriority.LOWEST)
-    public static void joined(EntityJoinLevelEvent event) {
+    // Load only together with the optional CBC integration.
+    static {
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, false,
+                EntityJoinLevelEvent.class, GroundGunLaunch::joined);
+    }
+    private static void joined(EntityJoinLevelEvent event) {
         if (!(event.getEntity() instanceof AbstractBigCannonProjectile shot)) return;
         GroundGunLaunch call = ACTIVE.get();
         if (call != null && event.getLevel() == call.mount.level() && !event.loadedFromDisk()) call.round = shot;
