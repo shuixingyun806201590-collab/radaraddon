@@ -94,7 +94,13 @@ public final class GroundGuardCombat {
             updateDevices(state, now, support, false);
             return;
         }
-        if (state.target != null) {
+        boolean locked = retaliate(state, origin, now);
+        if (locked && state.target == null) {
+            if (state.gun != null) state.gun.idle();
+            updateDevices(state, now, support, false);
+            return;
+        }
+        if (!locked && state.target != null) {
             GroundIfvTarget fresh = GroundIfvTargets.refresh(level, id, state.center, mainReach(state), state.target);
             if (fresh == null) state.searchNow(now, "目标资格变化，立即转移");
             else {
@@ -105,7 +111,7 @@ public final class GroundGuardCombat {
         }
         if (state.target == null && now >= state.nextScan) {
             acquire(state, origin, now);
-        } else if (state.target != null && now >= state.nextReview && GroundGuardRules.cannon(state.model)) {
+        } else if (!locked && state.target != null && now >= state.nextReview) {
             acquire(state, origin, now);
         }
         GroundIfvTarget target = state.target;
@@ -151,10 +157,57 @@ public final class GroundGuardCombat {
         } else failed(state, target, now, true, "主武器未能开火");
     }
 
+    private static boolean retaliate(GroundGuardState state, Vec3 origin, long now) {
+        var hit = com.yourname.radaraddon.ai.ground.GroundCrewHits.get(state.shipId);
+        long source = hit == null ? 0 : hit.attacker(now);
+        if (source > 0) {
+            long until = now + hit.remaining(now);
+            if (source != state.checkedAttacker || until != state.checkedUntil) {
+                state.checkedAttacker = source;
+                state.checkedUntil = until;
+                if (state.focus != null && state.focus.shipId() == source) {
+                    state.focusUntil = until; // repeated hits must not restart the firing gate
+                } else {
+                    var contact = GroundIfvTargets.attacker(state.level, state.shipId, source);
+                    if (contact != null) {
+                        state.focus = contact;
+                        state.focusUntil = until;
+                        if (state.target == null || !state.target.key().equals(contact.key()))
+                            state.searchNow(now, "切换至来袭载具");
+                    }
+                }
+            }
+        }
+        if (state.focus == null) return false;
+        if (now >= state.focusUntil) {
+            state.focus = null;
+            state.searchNow(now, "反击结束，恢复载具优先");
+            return false;
+        }
+        var fresh = GroundIfvTargets.refresh(state.level, state.shipId, state.center, mainReach(state), state.focus);
+        if (fresh == null) {
+            // Separate a range miss from a dead, newly friendly or recycled hull.
+            var out = GroundIfvTargets.attacker(state.level, state.shipId, state.focus.shipId());
+            if (out == null || !out.key().equals(state.focus.key()) || !java.util.Objects.equals(out.owner(), state.focus.owner())) {
+                state.focus = null;
+                state.searchNow(now, "攻击者失效，恢复索敌");
+                return false;
+            }
+        }
+        var visible = fresh == null ? null : observe(state, origin, fresh, state.upper);
+        if (visible == null) {
+            state.clear(fresh == null ? "攻击者超出射程，保留反击" : "攻击者被遮挡，保留反击");
+        } else {
+            state.target = visible;
+            state.upper = visible != fresh;
+        }
+        return true;
+    }
+
     private static void failed(GroundGuardState state, GroundIfvTarget target, long now, boolean obstructed, String why) {
         state.status = why;
         int reload = GroundGuardRules.cannon(state.model) ? GroundGuardRules.CANNON_RELOAD : GroundGuardRules.MACHINE_GUN_RELOAD;
-        if (state.review.failed(target.key(), now, obstructed, reload, GroundIfvTargets.armorPriority(target) > 0))
+        if (state.focus == null && state.review.failed(target.key(), now, obstructed, reload, GroundIfvTargets.armorPriority(target) > 0))
             state.searchNow(now, "短暂跳过无法命中的目标");
     }
 
@@ -165,12 +218,9 @@ public final class GroundGuardCombat {
 
     private static void acquire(GroundGuardState state, Vec3 origin, long now) {
         GroundIfvTarget current = state.target;
-        boolean cannon = GroundGuardRules.cannon(state.model);
-        int count = current != null && cannon
+        int count = current != null
                 ? GroundIfvTargets.reviewHulls(state.level, state.shipId, state.center, mainReach(state), state.candidates)
-                : cannon ? GroundIfvTargets.gatherArmorFirst(state.level, state.shipId, state.center, mainReach(state), state.candidates)
-                : GroundIfvTargets.gatherNearest(state.level, state.shipId, state.center,
-                GroundGuardRules.RANGE, state.candidates);
+                : GroundIfvTargets.gatherArmorFirst(state.level, state.shipId, state.center, mainReach(state), state.candidates);
         GroundIfvTarget best = null;
         boolean upper = false;
         int checked = 0, startTests = state.sightTests;
@@ -258,7 +308,7 @@ public final class GroundGuardCombat {
     }
 
     private static void updateDevices(GroundGuardState state, long now, boolean support, boolean acquired) {
-        GroundIfvTarget target = support ? infantry(state, now) : null;
+        GroundIfvTarget target = support && state.focus == null ? infantry(state, now) : null;
         // A separate NPC contact survives a main-target change. Devices still validate visibility,
         // identity and the full friendly path before every action.
         state.infantry = target;

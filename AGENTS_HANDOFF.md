@@ -1,5 +1,5 @@
 # 交接
-- guard-50 [巨履94](docs/ai/tasks/2026-12-24-giant94.md) integrate-giant94-20261224@8d9234f0f 含战线 f8c701819，合入电台 b2443f23e，独立候选构建。海猴运行中，field92 负责当前覆盖。未推。
+- guard-50 [巨履94、N1000、AI 近防和反击](docs/ai/tasks/2026-12-24-giant94.md) integrate-giant94-20261224，巨履 8d9234f0f，蓝图 62a9fcdea，含已装电台 b2443f23e。负责 ai/ground、beampd、战役坦克观察、受击归属和海猴本轮组包。未推。
 - field92 [动态战线、步兵作战与 N90M 空投](docs/ai/tasks/2026-12-24-field92.md) / 本会话 Codex，D:/CodexBuilds/field92 integrate-field92-20261224@be4da2eda44f（含实装 aae6e99567c6），campaign、radionet、步兵、投掷物与地图。候选包 F507A363，11 组离线通过，隔离实机 N90M 原车交接与 N‑54 双车同刻击落场景通过。用户指定本会话合线并构建覆盖海猴主包，合入 frame93 e8523b136，保留附件 A08C1F62。追加电台虚拟交战报点简化，范围 RadioSight、RadioCommandMap、RadioContacts 和回归测试。待构建，未推。
 - guard-50 [突发补帧93](docs/ai/tasks/2026-12-24-frame93.md) integrate-frame93-20261224 功能 91c1ca0ead83，已合 field92 633b3c4a2，仅安装附件 A08C1F62，未推。主包由战线会话管理，后续请保留附件。
 - guard-50 [长帧和蓝图92](docs/ai/tasks/2026-12-24-fix92.md) integrate-combat80-20261222@aae6e99567c6 含 06e889c39c48。已装海猴主包 2B683490，附件、协议未改。隔离进世界，持续实飞待验。未推，后续 field92 请保留。

@@ -26,12 +26,14 @@ final class GroundGuardCannon implements GroundGuardGun {
     private final GroundTurretMount port;
     private final GroundGunnery gun;
 
-    private GroundGuardCannon(ServerLevel level, ServerLevel yard, long shipId, BlockEntity core, BlockEntity mount) {
+    private GroundGuardCannon(ServerLevel level, ServerLevel yard, long shipId, BlockEntity core, BlockEntity mount, String model) {
         this.level = level; this.yard = yard; this.shipId = shipId; this.core = core; this.mountBlock = mount;
         // CBC's fireShot exits its bore walk one cell past the barrel, moves one farther, then backs up two.
         // The bundled N90M trunnion is x=2 and the resulting spawn is the last barrel centre x=-7: nine blocks forward.
-        GroundGunSpec spec = new GroundGunSpec(24, 6, -5, 25, new double[] {-5}, 360, 90,
-                GroundGuardRules.CANNON_RELOAD, 8, -.05, .01, true, 200, 9, Integer.MAX_VALUE);
+        // N1000 faces east (+X), with the mount at -5 and the final barrel at +16.
+        boolean giant = "n1000".equals(model);
+        GroundGunSpec spec = new GroundGunSpec(24, 6, -5, 25, new double[] {-5}, 360, giant ? -90 : 90,
+                GroundGuardRules.CANNON_RELOAD, 8, -.05, .01, true, 200, giant ? 21 : 9, Integer.MAX_VALUE);
         port = new GroundTurretMount(level, shipId, mount.getBlockPos(), spec.yawSlewDps);
         gun = new GroundGunnery(port, spec, shipId);
     }
@@ -64,7 +66,7 @@ final class GroundGuardCannon implements GroundGuardGun {
             core.getPersistentData().putBoolean(INITIALIZED, true);
             core.setChanged();
         }
-        GroundGuardCannon gun = new GroundGuardCannon(level, yard, shipId, core, be);
+        GroundGuardCannon gun = new GroundGuardCannon(level, yard, shipId, core, be, model);
         return gun.available() ? gun : null;
     }
 

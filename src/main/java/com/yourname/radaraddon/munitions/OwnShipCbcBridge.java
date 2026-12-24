@@ -21,7 +21,8 @@ public final class OwnShipCbcBridge {
 
 	/** At the muzzle: the ship carrying the cannon contraption entity (contraptions on a ship live in its shipyard). */
 	public static void stampLaunch(ServerLevel level, Entity cannonEntity, Entity projectile) {
-		if (level == null || cannonEntity == null || projectile == null || !ours(projectile)) return;
+		if (level == null || cannonEntity == null || projectile == null
+                || !(ours(projectile) || projectile instanceof rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile)) return;
 		var tag = projectile.getPersistentData();
 		if (tag.getLong(BreadMissileVsSafety.NBT_LAUNCH_SHIP) != 0L) return;
 		long id = VsPhysics.shipId(VsPhysics.shipAt(level, cannonEntity.blockPosition()));

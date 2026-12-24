@@ -84,6 +84,14 @@ def generate(model, source):
     hi = tuple(map(max, zip(*coords)))
     center, manager = SLOTS[model]
     by_pos = dict(zip(coords, entries))
+    if model=='n1000':
+        # Guard against silently using N90M's opposite forward vector or shorter barrel.
+        def block(pos):
+            return palette[by_pos[pos]['pid'][1]]
+        assert block(CORE_CELLS[model])['Properties'][1]['facing'][1]=='east'
+        assert block(MOUNTS[model])['Name'][1]=='createbigcannons:cannon_mount'
+        assert block((-5,2,-2))['Name'][1].endswith('quickfiring_breech')
+        assert all('cannon_' in block((x,2,-2))['Name'][1] for x in range(-4,17))
     original_core = next(p for p,b in by_pos.items() if palette[b['pid'][1]]['Name'][1]==CORE)
     core_pos = CORE_CELLS[model]
     core_cell = by_pos[original_core]

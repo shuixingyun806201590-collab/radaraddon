@@ -159,6 +159,47 @@ public final class GroundIfvTargets {
     /** Resolve the same identity again, including current mode, world, owner, occupied hull and IFF.
      * A player boarding/leaving a hull changes identity and must be acquired anew; stale snapshots cannot keep firing.
      */
+    public static GroundIfvTarget supportContact(ServerLevel level, long own, GroundIfvTargetRef ref,
+                                                  double x, double z, double reach) {
+        var index = state(level);
+        if (!index.providers.containsKey("radaraddon:armor_support")) return null;
+        var owner = sourceOwner(level, own, index);
+        if (UNKNOWN_OWNER.equals(owner)) return null;
+        return supplied(level, own, owner, "radaraddon:armor_support", ref, new Vec3(x, level.getSeaLevel(), z), reach);
+    }
+
+    /** Resolve a reported hull through the same ownership and team checks as ordinary sensing.
+     * No visibility or range permission is granted by this lookup. */
+    public static GroundIfvTarget attacker(ServerLevel level, long own, long ship) {
+        if (ship <= 0 || ship == own || friendlyShip(level, own, ship)) return null;
+        GroundIfvTargetBody hull = shipBody(level, ship);
+        if (hull == null) return null;
+        GroundIfvTargetWorld state = state(level);
+        UUID owner = sourceOwner(level, own, state);
+        if (UNKNOWN_OWNER.equals(owner)) return null;
+        Vec3 at = hull.position();
+        if (support(level, own)) {
+            if (!eligibleArmorOwner(level, connected(level, owner), own)) return null;
+            return campaignTank(level, own, ship, at, MAX_REACH);
+        }
+        String id = "radaraddon:armor_support";
+        var provider = state.providers.get(id);
+        if (provider != null) {
+            int count = collect(level, state, id, provider, at, MAX_REACH);
+            for (int i = 0; i < count; i++) {
+                var ref = state.scratch[i];
+                if (ref != null && ref.shipId() == ship)
+                    return supplied(level, own, owner, id, ref, at, MAX_REACH);
+            }
+        }
+        for (ServerPlayer p : level.players()) {
+            if (!eligibleAssetOwner(level, p) || CampaignIntel.playerShip(p) != ship) continue;
+            var target = player(level, own, owner, p, at, MAX_REACH);
+            if (target != null && target.shipId() == ship) return target;
+        }
+        return null;
+    }
+
     public static GroundIfvTarget refresh(ServerLevel level, long ownShipId, Vec3 center, double reach, GroundIfvTarget previous) {
         if (previous == null || !query(level, ownShipId, center, reach)) return null;
         reach = armorPriority(previous) == 2 ? armorReach(level, ownShipId, previous.shipId(), reach)

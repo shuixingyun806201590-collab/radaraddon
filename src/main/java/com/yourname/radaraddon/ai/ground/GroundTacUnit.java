@@ -43,7 +43,7 @@ public final class GroundTacUnit {
     private boolean driverOnly;
 
     /** This layer owns navigation only. Its counters do not describe the separate vehicle controller. */
-    boolean driverOnly() {
+    public boolean driverOnly() {
         return driverOnly;
     }
 
@@ -128,6 +128,8 @@ public final class GroundTacUnit {
 		if (!GroundNavLink.feed(shipId, navState)) return false;
 		GroundPicture p = picture;
 		p.t = gameTime;
+        GroundCrewHit hit = driverOnly ? null : GroundCrewHits.get(shipId);
+        p.attacker = hit == null ? 0 : hit.attacker(gameTime);
 		p.x = navState.x;
 		p.y = navState.y;
 		p.z = navState.z;

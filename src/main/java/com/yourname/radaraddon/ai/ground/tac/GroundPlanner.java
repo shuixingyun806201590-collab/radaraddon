@@ -1152,8 +1152,9 @@ public final class GroundPlanner {
 		GroundTrack cur = m.target();
 		boolean searching = m.mode == GroundMode.SEARCH;   // the track being searched for outlives the memory ttl until the search ends
 		if (cur != null && cur.age(now) > cur.ttl(rules) && !searching) cur = null;
-		GroundTrack best = null;
-		double bestScore = Double.NEGATIVE_INFINITY, curScore = Double.NEGATIVE_INFINITY;
+		GroundTrack best = null, attacker = null, vehicle = null;
+        double vehicleScore = Double.NEGATIVE_INFINITY;
+        double bestScore = Double.NEGATIVE_INFINITY, curScore = Double.NEGATIVE_INFINITY;
 		for (GroundTrack t : m.tracks) {
 			if (!t.used || t.age(now) > t.ttl(rules) && !(searching && t == cur)) continue;
 			double r = Math.hypot(t.x - p.x, t.z - p.z);
@@ -1163,13 +1164,20 @@ public final class GroundPlanner {
 			// see turned the gun away from the hull in front of it: AI-vs-AI 3v3, 10-19 over 32 fights)
 			if (rules.focus && net != null && t.visible(now, rules.losHold) && !t.shared) s += rules.focusBonus * Math.min(2, net.engagedBy(t.id, member));
 			if (rules.spread && net != null && t.visible(now, rules.losHold) && !t.shared && (t.kind == GroundTrack.VEHICLE || t.kind == GroundTrack.SHIP) && net.engagedBy(t.id, member) == 0) s += rules.spreadBonus;
-			if (t == cur) curScore = s;
+			if (t.kind != GroundTrack.FOOT && p.attacker != 0 && t.id == p.attacker) attacker = t;
+            if (t.kind == GroundTrack.VEHICLE && t.visible(now, rules.losHold) && s > vehicleScore) {
+                vehicle = t;
+                vehicleScore = s;
+            }
+            if (t == cur) curScore = s;
 			if (s > bestScore) {
 				bestScore = s;
 				best = t;
 			}
 		}
 		if (cur != null && best != cur && bestScore <= curScore + 1.0) best = cur;
+        if (attacker != null) best = attacker;
+        else if (vehicle != null && best != null && best.kind == GroundTrack.FOOT) best = vehicle;
 		if (best != cur) {
 			m.targetId = best == null ? 0 : best.id;
 			m.targetSince = now;

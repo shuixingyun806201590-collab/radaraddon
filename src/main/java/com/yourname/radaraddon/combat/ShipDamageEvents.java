@@ -57,19 +57,25 @@ public final class ShipDamageEvents {
 	}
 
 	/** {launch ship, game time} of the last round that hit each ship. */
-	private static final java.util.Map<Long, long[]> RECENT_LAUNCH = new java.util.concurrent.ConcurrentHashMap<>();
+	private static final java.util.Map<Long, ShipLaunchNote> RECENT_LAUNCH = new java.util.concurrent.ConcurrentHashMap<>();
 
 	private static void noteLaunch(ServerLevel level, long targetShipId, long launchShip) {
 		if (launchShip <= 0L || targetShipId <= 0L || launchShip == targetShipId) return;
 		long tick = time(level);
-		if (RECENT_LAUNCH.size() > 4096) RECENT_LAUNCH.values().removeIf(r -> tick - r[1] > 200L);
-		RECENT_LAUNCH.put(targetShipId, new long[]{launchShip, tick});
+		if (RECENT_LAUNCH.size() > 4096) RECENT_LAUNCH.values().removeIf(r -> tick - r.tick() > 200L);
+		RECENT_LAUNCH.put(targetShipId, new ShipLaunchNote(launchShip, tick, level.dimension()));
+	}
+
+	/** Retaliation must not inherit a previous hit's two-second kill credit. */
+	public static long launchAtHit(ServerLevel level, long target, long tick) {
+		ShipLaunchNote r = RECENT_LAUNCH.get(target);
+		return r != null && r.tick() == tick && r.dimension().equals(level.dimension()) ? r.ship() : 0L;
 	}
 
 	/** The ship whose round hit this ship within the last 2 s (0 if none): kill credit for rack rounds with no player owner. */
 	public static long recentLaunchShip(long targetShipId, long gameTime) {
-		long[] r = RECENT_LAUNCH.get(targetShipId);
-		return r != null && gameTime - r[1] <= 40L && gameTime >= r[1] ? r[0] : 0L;
+		ShipLaunchNote r = RECENT_LAUNCH.get(targetShipId);
+		return r != null && gameTime - r.tick() <= 40L && gameTime >= r.tick() ? r.ship() : 0L;
 	}
 
 	public static void sink(ServerLevel level, long targetShipId, @Nullable Entity source, double amount) {
@@ -141,6 +147,7 @@ public final class ShipDamageEvents {
 	@SubscribeEvent
 	public static void onStop(ServerStoppedEvent event) {
 		ShipDamageLedger.clearAll();
+        RECENT_LAUNCH.clear();
 	}
 
 	private static void note(ServerLevel level, long targetShipId, @Nullable Entity source, ShipDamageKind kind, double amount) {

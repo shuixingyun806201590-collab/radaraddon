@@ -119,6 +119,7 @@ public final class GroundTurretArmor {
 		AiCombatMass.onPercent(sl, hit.x, hit.y, hit.z, null, shipId, fraction);
 		Vec3 back = dir.lengthSqr() < 1.0e-9 ? Vec3.ZERO : dir.normalize().scale(-150.0);
 		GroundCrewHits.note(shipId, now, hit.x + back.x, hit.z + back.z, back.lengthSqr() > 0.0);
+        GroundCrewHits.vehicleHit(sl, shipId, com.yourname.radaraddon.combat.ShipDamageEvents.launchShipOf(projectile), now);
 		String module = "";
 		if (big) {
 			if (gun) {

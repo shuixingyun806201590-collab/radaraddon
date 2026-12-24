@@ -26,6 +26,9 @@ final class GroundGuardState {
     GroundGuardGun gun;
     GroundIfvTarget target, infantry;
     long nextInfantryScan;
+    GroundIfvTarget focus;
+    long focusUntil;
+    long checkedAttacker, checkedUntil;
     int infantryCursor;
     Vec3 center, look;
     boolean upper;
@@ -55,7 +58,8 @@ final class GroundGuardState {
     }
     String describe() {
         return model.toUpperCase(java.util.Locale.ROOT) + " 船" + shipId + "；" + status + "；目标 "
-                + (target == null ? "无" : target.key()) + "；主武器已发 " + shots + "；副武器已发 " + devices.shots()
+                + (target == null ? "无" : target.key()) + (focus == null ? "" : "；反击船" + focus.shipId() + " 剩余" + Math.max(0, (focusUntil - lastTick + 19) / 20) + "秒")
+                + "；主武器已发 " + shots + "；副武器已发 " + devices.shots()
                 + (infantry == null ? "" : "；机枪跟踪 " + infantry.key())
                 + (GroundGuardRules.hasAps(model) ? "；APS " + devices.apsRemaining() + "/4" : "；未安装 APS");
     }

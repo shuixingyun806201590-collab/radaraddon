@@ -8,6 +8,8 @@ package com.yourname.radaraddon.ai.ground.tac;
 public final class GroundPicture {
 	/** Game tick. */
 	public long t;
+    /** Last hostile vehicle to land a hit, never a substitute for an observed track. */
+    public long attacker;
 	public double x, y, z, heading, speed;
 	/** Navigation state this tick ({@code GroundNavPilot.arrived() / failed()}) and whether a goal is being driven. */
 	public boolean navArrived, navFailed, navDriving;

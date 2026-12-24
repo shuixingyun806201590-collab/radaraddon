@@ -1071,8 +1071,15 @@ public final class CampaignGroundTanks {
 		// PL-016 S5 (11-12 audit): a town's defenders whose siege is over hold their fire until they leave out of the players' sight
 		CampaignUnit first = d.units.get(p.members.get(0).unit);
 		// CZ-G: a stronghold's counterattack tanks whose wave is over hold their fire too, driving back down the road
-		p.nObs = p.node < 0 && (CampaignSiegeTanks.standDown(first) || CampaignContestGround.standDown(d, first)) ? 0
-				: GroundTacSense.gather(l, p.homeX, p.homeZ, RULES.senseReach, p.obs);
+		boolean hold = p.node < 0 && (CampaignSiegeTanks.standDown(first) || CampaignContestGround.standDown(d, first));
+        p.nObs = hold ? 0 : GroundTacSense.gather(l, p.homeX, p.homeZ, RULES.senseReach, p.obs);
+        if (!hold) {
+            for (CampaignGroundTank tank : p.members) {
+                if (tank.tac == null || tank.tac.driverOnly() || tank.shipId <= 0) continue;
+                p.nObs = FriendlyArmor.observeForPlatoon(l, tank.shipId, p.homeX, p.homeZ, RULES.senseReach, p.obs, p.nObs);
+                break;
+            }
+        }
 		int sightZone = p.node < 0 && first != null ? SiegeTankPlan.zoneOf(first.group) : -1;
 		if (sightZone >= 0) cueFromSoldiers(p, sightZone, gameTime);
 		if (p.formation != null) {

@@ -26,7 +26,7 @@ public final class GroundCrewHits {
 
 	@SubscribeEvent
 	public static void onDamage(ShipDamageEvent e) {
-		if (e.targetShipId <= 0L || e.amount <= 0.0) return;
+		if (e.targetShipId <= 0L || !(e.amount > 0.0) || !Double.isFinite(e.amount)) return;
 		GroundCrewHit h = HITS.get(e.targetShipId);
 		if (h == null) {
 			if (HITS.size() > 512) prune(e.gameTime);
@@ -34,7 +34,11 @@ public final class GroundCrewHits {
 			HITS.put(e.targetShipId, h);
 		}
 		// a hit GroundTurretArmor already noted this tick with its direction keeps it (the event it posts has no attacker)
-		boolean keep = h.tick == e.gameTime && h.known;
+		long source = e.attackerShipId > 0 ? e.attackerShipId :
+                com.yourname.radaraddon.combat.ShipDamageEvents.launchAtHit(e.level, e.targetShipId, e.gameTime);
+        if (e.level != null && source > 0 && e.kind != com.yourname.radaraddon.combat.ShipDamageKind.SINK)
+            vehicleHit(e.level, e.targetShipId, source, e.gameTime);
+        boolean keep = h.tick == e.gameTime && h.known;
 		h.tick = e.gameTime;
 		if (keep && e.attackerShipId <= 0L && e.attackerPlayer == null) return;
 		h.known = false;
@@ -54,7 +58,15 @@ public final class GroundCrewHits {
 	}
 
 	/** GV-11: a hit our own code resolved (GroundTurretArmor: a round on the turret), with where it came from when known. */
-	public static void note(long shipId, long tick, double fromX, double fromZ, boolean known) {
+	public static void vehicleHit(net.minecraft.server.level.ServerLevel level, long victim, long source, long now) {
+        GroundCrewHit hit = HITS.get(victim);
+        if (hit == null || source <= 0 || source == victim) return;
+        if (com.yourname.radaraddon.IffRegistry.isFriend(level, victim, source)
+                || com.yourname.radaraddon.compat.taov.TaovAllyIff.isSameTeamOrAlly(level, victim, source)) return;
+        hit.hitBy(source, now);
+    }
+
+    public static void note(long shipId, long tick, double fromX, double fromZ, boolean known) {
 		if (shipId <= 0L) return;
 		GroundCrewHit h = HITS.get(shipId);
 		if (h == null) {

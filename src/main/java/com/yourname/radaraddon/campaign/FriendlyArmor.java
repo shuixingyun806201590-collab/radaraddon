@@ -692,6 +692,27 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         if (v.live()) TESTS.put(id,v);
     }
 
+    // Campaign T-72s share a platoon picture. A support vehicle still goes through normal
+    // perception and sight checks; sharing a hull does not grant a firing solution.
+    static int observeForPlatoon(ServerLevel l, long own, double x, double z, double reach,
+            com.yourname.radaraddon.ai.ground.tac.GroundObs[] obs, int n) {
+        for (FriendlyTank tank : ACTIVE.values()) {
+            if (n >= obs.length) break;
+            if (tank.level != l || tank.ship <= 0 || l.getGameTime() - tank.seen > 5) continue;
+            boolean duplicate = false;
+            for (int i = 0; i < n; i++) if (obs[i].id == tank.ship) { duplicate = true; break; }
+            if (duplicate) continue;
+            var contact = GroundIfvTargets.supportContact(l, own,
+                    GroundIfvTargetRef.ship(tank.token.toString(), tank.owner, tank.ship), x, z, reach);
+            if (contact == null) continue;
+            Vec3 at = contact.position(), v = contact.velocity();
+            if (Math.hypot(at.x - x, at.z - z) > reach) continue;
+            obs[n++].set(tank.ship, com.yourname.radaraddon.ai.ground.tac.GroundTrack.VEHICLE,
+                    at.x, at.y, at.z, v.x, v.y, v.z, contact.radius(), 3.0, 0);
+        }
+        return n;
+    }
+
     @Override public long[] campaignHulls(ServerLevel l) {
         var campaign = CampaignGroundTanks.deployedTanks().stream().filter(t -> t.shipId > 0 && t.build == null)
                 .mapToLong(t -> t.shipId);

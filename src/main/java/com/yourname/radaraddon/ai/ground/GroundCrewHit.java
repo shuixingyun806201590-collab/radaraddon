@@ -5,4 +5,20 @@ public final class GroundCrewHit {
 	public long tick = Long.MIN_VALUE;
 	public double fromX, fromZ;
 	public boolean known;
+    public static final int FOCUS_TICKS = 30 * 20;
+    private long vehicleTick = Long.MIN_VALUE, vehicle;
+
+    public void hitBy(long attacker, long now) {
+        if (attacker <= 0 || now < vehicleTick) return;
+        vehicleTick = now;
+        vehicle = attacker;
+    }
+
+    public long attacker(long now) {
+        return vehicle > 0 && now >= vehicleTick && now - vehicleTick < FOCUS_TICKS ? vehicle : 0;
+    }
+
+    public int remaining(long now) {
+        return attacker(now) == 0 ? 0 : (int) (FOCUS_TICKS - (now - vehicleTick));
+    }
 }
