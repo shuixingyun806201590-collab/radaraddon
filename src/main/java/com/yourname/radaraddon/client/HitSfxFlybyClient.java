@@ -40,17 +40,30 @@ public final class HitSfxFlybyClient {
             if (!(en instanceof rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile)) continue;
             if (en.distanceToSqr(c) > r2 || en.tickCount < MIN_AGE) continue;
             if (++checked > MAX_CHECKED) break;
-            HitSfxCaliber cal = caliber(en);
             Vec3 b = en.position();
-            double speed = Math.sqrt(en.distanceToSqr(en.xo, en.yo, en.zo));
-            double d = HitSfxRules.passDistance(c.x, c.y, c.z, en.xo, en.yo, en.zo, b.x, b.y, b.z);
-            if (d < 0) continue;
-            HitSfxKind kind = HitSfxRules.flybyKind(speed);
-            HitSfxLayer layer = HitSfxRules.layer(kind, cal, d);
-            if (layer == HitSfxLayer.NONE || !HitSfxClient.GATE.firstFlyby(en.getId())) continue;
-            if (!HitSfxClient.GATE.allowPlay(kind, b.x, b.y, b.z, mc.level.getGameTime())) continue;   // R4: flybys share the per-tick cap
-            HitSfxClient.play(mc, HitSfxRules.eventName(kind, cal, HitSfxMaterial.STEEL, layer), kind, cal, d, 1, b.x, b.y, b.z, 0);
+            playSegment(mc,c,caliber(en),en.getId(),en.xo,en.yo,en.zo,b.x,b.y,b.z);
         }
+    }
+
+    /** Display-only rounds are intentionally absent from entitiesForRendering. */
+    public static void stream(Minecraft mc,Vec3 eye,int id,double x,double y,double z,double dx,double dy,double dz) {
+        playSegment(mc,eye,HitSfxRules.cbcCaliber(false,false),id,x-dx,y-dy,z-dz,x,y,z);
+    }
+
+    public static void endStream(int id) {
+        HitSfxClient.GATE.forgetEntity(id);
+    }
+
+    private static void playSegment(Minecraft mc,Vec3 c,HitSfxCaliber cal,int id,
+                                    double ax,double ay,double az,double x,double y,double z) {
+        double d=HitSfxRules.passDistance(c.x,c.y,c.z,ax,ay,az,x,y,z);
+        if (d<0) return;
+        double dx=x-ax,dy=y-ay,dz=z-az;
+        HitSfxKind kind=HitSfxRules.flybyKind(Math.sqrt(dx*dx+dy*dy+dz*dz));
+        HitSfxLayer layer=HitSfxRules.layer(kind,cal,d);
+        if (layer==HitSfxLayer.NONE || !HitSfxClient.GATE.firstFlyby(id)) return;
+        if (!HitSfxClient.GATE.allowPlay(kind,x,y,z,mc.level.getGameTime())) return;
+        HitSfxClient.play(mc,HitSfxRules.eventName(kind,cal,HitSfxMaterial.STEEL,layer),kind,cal,d,1,x,y,z,0);
     }
 
     static HitSfxCaliber caliber(Entity en) {

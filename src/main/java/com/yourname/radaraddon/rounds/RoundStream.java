@@ -95,7 +95,10 @@ public final class RoundStream {
                 // Transmit the actual segment, including the incoming leg of a ricochet.
                 double dx=pos.x-w.previous.x,dy=pos.y-w.previous.y,dz=pos.z-w.previous.z;
                 w.previous=pos;
-                if (w.flags<0 && !last && dx==0 && dy==0 && dz==0) continue;
+                if (w.flags<0 && dx==0 && dy==0 && dz==0) {
+                    if (last) it.remove();
+                    continue;
+                }
                 int flags=(r instanceof FlakAutocannonProjectile ? RoundBatch.FLAK : 0)
                         | (r.isTracer()?RoundBatch.TRACER:0) | (last?RoundBatch.LAST:0);
                 RoundMotion m=w.predicted;

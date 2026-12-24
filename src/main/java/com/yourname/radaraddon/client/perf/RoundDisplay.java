@@ -2,6 +2,8 @@ package com.yourname.radaraddon.client.perf;
 
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.client.HitSfxClientConfig;
+import com.yourname.radaraddon.client.HitSfxFlybyClient;
 import com.yourname.radaraddon.debug.AirCombatProbe;
 import com.yourname.radaraddon.rounds.RoundBatch;
 import com.yourname.radaraddon.rounds.RoundMotion;
@@ -44,7 +46,7 @@ public final class RoundDisplay {
 
     private static final class Trace {
         final RoundMotion motion=new RoundMotion();
-        int flags, quiet;
+        int flags, quiet, ticks;
         boolean fresh;
         Vec3 direction=Vec3.ZERO;
         AABB bounds;
@@ -93,6 +95,8 @@ public final class RoundDisplay {
         int life=trail==AbstractAutocannonProjectile.TrailType.NONE ? 0 :
                 CbcVisualWork.trailLife(trail==AbstractAutocannonProjectile.TrailType.SHORT?50:125);
         boolean sounds=CBCConfigs.CLIENT.enableAutocannonFlybySounds.get();
+        boolean flyby=HitSfxClientConfig.flyby();
+        int checked=0;
         int key=System.identityHashCode(world);
         long now=world.getGameTime();
         var it=LIVE.int2ObjectEntrySet().fastIterator();
@@ -102,6 +106,7 @@ public final class RoundDisplay {
             RoundMotion m=t.motion;
             if (!t.fresh && ((t.flags&LAST)!=0 || m.age>=RoundMotion.EXPIRE)) {
                 if ((t.flags&LAST)==0) AirCombatProbe.visualExpired();
+                HitSfxFlybyClient.endStream(entry.getIntKey());
                 it.remove();
                 continue;
             }
@@ -111,6 +116,7 @@ public final class RoundDisplay {
                 if (m.age<=RoundMotion.REFRESH+1) t.segment();
             }
             t.fresh=false;
+            t.ticks++;
             if (t.quiet>0) t.quiet--;
             int requested=0, emitted=0;
             if (camera.isInitialized() && t.direction.lengthSqr()>1e-8 && m.age<=RoundMotion.REFRESH+1) {
@@ -127,6 +133,10 @@ public final class RoundDisplay {
                                     drift(),drift(),drift());
                         }
                     }
+                }
+                if (flyby && t.ticks>=3 && checked<128 && eye.distanceToSqr(m.x,m.y,m.z)<=4096) {
+                    checked++;
+                    HitSfxFlybyClient.stream(mc,eye,entry.getIntKey(),m.x,m.y,m.z,m.dx,m.dy,m.dz);
                 }
                 if (sounds && mc.player!=null && t.bounds.distanceToSqr(mc.player.position())<4.0) {
                     if (t.quiet==0) {
@@ -174,7 +184,8 @@ public final class RoundDisplay {
                     display.setTracer(pass==TRACER);
                     display.setDeltaMovement(t.direction);
                     display.setOrientation(t.direction);
-                    display.setTotalDisplacement(t.direction.length()*2);
+                    // The first segment grows from the muzzle. CBC caps later ones to one step.
+                    display.setTotalDisplacement(t.direction.length()*(t.ticks<=1?1:2));
                     display.xOld=-m.dx; display.yOld=-m.dy; display.zOld=-m.dz;
                     pose.pushPose();
                     try {
@@ -190,6 +201,8 @@ public final class RoundDisplay {
     @SubscribeEvent public static void unload(LevelEvent.Unload e) { if (e.getLevel()==world) reset(); }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e) { reset(); }
     private static void reset() {
+        var ids=LIVE.keySet().iterator();
+        while (ids.hasNext()) HitSfxFlybyClient.endStream(ids.nextInt());
         LIVE.clear();
         MODELS[0]=MODELS[1]=null;
         world=null;
