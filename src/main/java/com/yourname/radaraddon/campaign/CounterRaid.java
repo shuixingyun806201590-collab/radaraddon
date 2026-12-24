@@ -69,12 +69,12 @@ public final class CounterRaid {
         for(var n:d.nodes.values()){
             if(n.temporary || !(n.coastal() || CampaignPacCycle.manages(n)))continue;
             if(n.occupied>=0){
-                if(sd.taken.contains(n.occupied) || defending(n.occupied) || !n.blocks.isEmpty())continue;
+                if(sd.territory.controls(n.zone,n.occupied,n.pos) || !n.blocks.isEmpty())continue;
                 n.occupied=-1;n.disabled=false;n.placed=false;n.placing=false;n.pacRepairAt=n.pacEmptyAt=-1;
                 CampaignRuntime.createComponents(l,d,n);d.setDirty();
             }else if(!n.placing){
                 int k=district(cd,n.zone,n.pos);
-                if(k>=0 && sd.taken.contains(k)){n.occupied=k;offline(l,d,n);}
+                if(k>=0 && sd.territory.controls(n.zone,k,n.pos)){n.occupied=k;offline(l,d,n);}
             }
         }
     }

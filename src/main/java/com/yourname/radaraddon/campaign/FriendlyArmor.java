@@ -285,6 +285,23 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         return new com.yourname.radaraddon.aps.CiwsVsTargeting.Aim(chosen,hit.pos(),
                 hit.vel()==null?Vec3.ZERO:hit.vel().scale(.05),air,origin.distanceTo(hit.pos()));
     }
+    public static List<com.yourname.radaraddon.aps.CiwsVsTargeting.Aim> infantryTargets(ServerLevel l,Vec3 origin,long keep,double reach){
+        var contacts=new ArrayList<com.yourname.radaraddon.aps.CiwsVsTargeting.Aim>();
+        var ids=new LinkedHashSet<Long>();
+        for(var tank:FRONT.values())if(!tank.home && tank.present(l))ids.add(tank.id);
+        for(var unit:CampaignSavedData.get(l).units.values())
+            if(unit.kind==CampaignKind.T72 && unit.alive() && unit.live() && !unit.shell && unit.shipId>0 && !ACTIVE.containsKey(unit.shipId))
+                ids.add(unit.shipId);
+        for(long id:ids){
+            var hit=com.yourname.radaraddon.vs2.VsShipCache.get(l,id).orElse(null);
+            if(hit==null || hit.pos()==null)continue;
+            double dist=origin.distanceTo(hit.pos());
+            if(dist>=10 && dist<=reach)contacts.add(new com.yourname.radaraddon.aps.CiwsVsTargeting.Aim(
+                    id,hit.pos(),hit.vel()==null?Vec3.ZERO:hit.vel().scale(.05),false,dist));
+        }
+        contacts.sort(Comparator.comparingDouble(a->a.shipId()==keep?-1:a.dist()));
+        return contacts;
+    }
     static boolean frontIndex(ServerLevel l){return GroundIfvTargets.register(l,INDEX);}
     static void frontEnter(ServerLevel l,FrontTank v,GroundCoreBlockEntity core) {
         if(FRONT.get(v.id)==v && v.core==core && (v.home?ACTIVE.containsKey(v.id):TESTS.containsKey(v.id)))return;

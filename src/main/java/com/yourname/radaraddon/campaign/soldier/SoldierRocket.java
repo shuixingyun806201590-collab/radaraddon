@@ -30,6 +30,23 @@ public final class SoldierRocket {
 
     private SoldierRocket() {}
 
+    // These two AI kits share the registered collision entity, not player reload or aim.
+    public static int reload(int kit){return kit==4?160:120;}
+    public static double spread(int kit){return kit==4?.12:.32;}
+    public static double reach(int kit){return kit==4?180:90;}
+
+    /** The dedicated RPG entity advances at a fixed distance per game tick.
+     * Use its actual per-point velocity, including motion around the VS pivot. */
+    public static double[] intercept(double[] from,double[] at,double[] velocity,double speed){
+        double[] point=at.clone();
+        for(int n=0;n<5;n++){
+            double x=point[0]-from[0],y=point[1]-from[1],z=point[2]-from[2];
+            double ticks=Math.min(48,Math.sqrt(x*x+y*y+z*z)/speed);
+            for(int j=0;j<3;j++)point[j]=at[j]+ticks*velocity[j];
+        }
+        return point;
+    }
+
     /** Unit launch direction from `from` at a target at `at` moving `vel` blocks a tick. */
     public static double[] aim(double[] from, double[] at, double[] vel) {
         double[] point = at.clone();

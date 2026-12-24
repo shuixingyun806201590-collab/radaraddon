@@ -291,6 +291,8 @@ public final class FriendlySoldier extends SoldierMob {
 
     @Override
     public void onRemovedFromWorld() {
+        if(postGroup!=null && level() instanceof ServerLevel l && getRemovalReason()==RemovalReason.UNLOADED_TO_CHUNK)
+            com.yourname.radaraddon.campaign.RegionOrders.remoteGroups(l).parkPost(l,this);
         super.onRemovedFromWorld();
         if(front!=null)return;
         if (!level().isClientSide) FriendGroup.leave(this);

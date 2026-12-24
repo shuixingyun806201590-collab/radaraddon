@@ -199,8 +199,14 @@ public final class AiCombatMass {
 		if (p < 1.0F) return;
 
 		Vec3 at = new Vec3(x, y, z);
-        com.yourname.radaraddon.campaign.RegionOrders.splash(sl,at,Math.min(64,p*2),
-                source==null?null:com.yourname.radaraddon.destruction.WeaponDestruction.mainBlastId(source.getUUID()),false);
+        // Additional hull debits are not additional explosions. Non-null sources have the
+        // same receipt as the primary destruction request. Anonymous children are handled
+        // exclusively by WeaponDestruction, which assigns a separate UUID to each bomblet.
+        if(source!=null&&preferredShipId==0L){
+            Vec3 burst=com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(sl,at);
+            if(burst!=null)com.yourname.radaraddon.campaign.RegionOrders.splash(sl,burst,p*2,
+                com.yourname.radaraddon.destruction.WeaponDestruction.mainBlastId(source.getUUID()),false);
+        }
 		Object ship = resolveAiShip(sl, at, preferredShipId);
 		long shipId = VsPhysics.shipId(ship);
 		if (ship == null || shipId <= 0L || !isTaovAi(shipId)) return;

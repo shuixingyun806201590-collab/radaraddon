@@ -158,8 +158,10 @@ public final class CampaignCitySiege {
         if(!FORCED.isEmpty()||!sd.siege.isEmpty()||CampaignFront.current(d)!=null)return "已有战斗进行中";
         if(sd.taken.contains(slot))return "该城已占领";
         if(!enabled(d)){d.config.values.put("city_siege",1d);d.setDirty();}
-        board.start();
-        all(l,"§6[攻城] "+townName(CampaignCityData.get(l),slot)+" 作战开始，2 小时内须占领新区域");
+        sd.territory.prepare(l,d,sd);
+        if(!sd.territory.ready(slot))return "正在核对行省地形，请稍后再施行";
+        board.start(l);
+        all(l,"§6[攻城] "+townName(CampaignCityData.get(l),slot)+" "+board.mode()+"开始，2 小时内须占领新区域");
         if(board.landing(slot)){
             CampaignCityData cd=CampaignCityData.get(l);
             all(l,"§b[登陆战] "+board.destination()+" · 城心 "+cd.x[slot]+", "+cd.z[slot]+"。下船站稳，面向空地输入 /campaign squad land 集合步兵。");
@@ -248,21 +250,6 @@ public final class CampaignCitySiege {
             if(!planned&&!sd.siege.containsKey(slot)&&!FORCED.contains(slot))continue;
             if(planned){
                 if(!CampaignCityBuild.operational(cd,slot)){board.phase("等待建成",0,0);continue;}
-                if(!present(l,d,cd,slot)){
-                    if(!sd.siege.containsKey(slot))sectors(d,cd,sd,slot);
-                    board.away(sd.siege.containsKey(slot));
-                    if(board.absent==60&&CITY[slot]!=null){
-                        int id=slot;
-                        d.air.suspend(l,d,id);
-                        CityAirlift.end(l,id);
-                        infantryOrders.removeIf(o->o.town==id);
-                        if(infantry!=null)infantry.end(l,slot);
-                        HOUSES.remove(slot);
-                        CITY[slot]=null;
-                        SHAPES_SENT.remove(slot);
-                    }
-                    continue;
-                }
                 board.absent=0;
             }
             if(!CampaignCityBuild.operational(cd,slot)||sd.taken.contains(slot))continue;
@@ -389,6 +376,12 @@ public final class CampaignCitySiege {
 
     /** The defenders queued when a siege begins: soldier squads into the sectors (SiegeCity.garrisonSquads) and the garrison's
      *  tanks to the square (SiegeDirector.garrison, for S5). The ground side takes them off the queues like the director's orders. */
+    public static boolean posts(ServerLevel l,int slot){
+        var b=OperationBoard.get(l);return b.active()!=slot||"地面战".equals(b.mode());
+    }
+    public static UUID remoteSponsor(ServerLevel l,int slot){
+        var b=OperationBoard.get(l);return b.active()==slot?b.sponsor():null;
+    }
     public static CityDefense defense(ServerLevel l,int slot){
         return slot<0?null:OperationBoard.get(l).defense(slot);
     }
@@ -408,7 +401,7 @@ public final class CampaignCitySiege {
     public static int room(ServerLevel l,int town,CityCorps corps){
         CityDefense pair=defense(l,town);
         if(pair==null)return 0;
-        return pair.quota(infantryLimit(town),corps)-SiegeInfantry.alive(town,corps);
+        return pair.quota(infantryLimit(town),corps)-SiegeInfantry.alive(town,corps)-RegionOrders.remoteGroups(l).corps(town,corps.template().order);
     }
     private static void squad(int slot,SiegeSectors sec,int sector,CityCorps corps,long clock){
         SquadTemplate t=corps.template();
@@ -648,28 +641,44 @@ public final class CampaignCitySiege {
         int r = cd.radius[slot];
         Map<UUID, Integer> town = TOWN.computeIfAbsent(slot, k -> new HashMap<>());
         List<Map<UUID, Integer>> recent = RECENT_IN.get(slot);
+        var board=OperationBoard.get(l);
         if (recent == null || recent.size() != city.sectors) {
             recent = new ArrayList<>();
             for (int i = 0; i < city.sectors; i++) recent.add(new HashMap<>());
             RECENT_IN.put(slot, recent);
+            if(board.active()==slot)board.credits(town,recent,false);
         }
 
         SiegeTally tally = new SiegeTally(city.sectors);
         List<ServerPlayer> near = players(l, d, c, r + NEAR), inTown = new ArrayList<>();
-        Map<UUID, Integer> where = new HashMap<>();
+        List<Map<UUID,Integer>> where=new ArrayList<>();
+        for(int k=0;k<city.sectors;k++)where.add(new HashMap<>());
+        Map<UUID,Integer> here=new HashMap<>();
+        java.util.function.Consumer<com.yourname.radaraddon.ai.coordination.Participant> credit=p->{
+            if(p.owner()==null)return;
+            int k=sec.at((int)Math.floor(p.x()),(int)Math.floor(p.z()));
+            if(k<0||k>=city.sectors)return;
+            where.get(k).merge(p.owner(),p.size(),Integer::sum);
+            here.merge(p.owner(),p.size(),Integer::sum);
+        };
+        com.yourname.radaraddon.campaign.soldier.RegionSquads.ground(l,credit);
+        RegionOrders.remoteGroups(l).ground(credit);
         for (ServerPlayer p : near) {
             Vec3 at = CampaignIntel.playerPos(p);
-            if (CampaignFront.flat(at, c) <= r + IN_TOWN) { inTown.add(p); town.merge(p.getUUID(), 1, Integer::sum); }
+            if (CampaignFront.flat(at, c) <= r + IN_TOWN) { inTown.add(p); here.merge(p.getUUID(),1,Integer::sum); }
             int s = SiegeTally.sectorOf(sec, at.x, at.y, at.z, ground(l, at), CampaignIntel.airborne(l, p));
-            if (s >= 0) { tally.players[s]++; where.put(p.getUUID(), s); }
+            if (s >= 0) { tally.players[s]++; where.get(s).merge(p.getUUID(),1,Integer::sum); }
         }
         for (int i = 0; i < city.sectors; i++) {
             final int sector = i;
             Map<UUID, Integer> m = recent.get(sector);
-            for (Map.Entry<UUID, Integer> e : where.entrySet()) if (e.getValue() == sector) m.merge(e.getKey(), 1, (a, b) -> Math.min(RECENT, a + b));
-            m.replaceAll((u, v) -> where.getOrDefault(u, -1) == sector ? v : v - 1);
+            var present=where.get(sector);
+            present.forEach((id,n)->m.merge(id,n,(a,b)->Math.min(RECENT*32,a+b)));
+            m.replaceAll((u,v)->present.containsKey(u)?v:v-Math.max(1,(v+RECENT-1)/RECENT));
             m.values().removeIf(v -> v <= 0);
         }
+        here.forEach((id,n)->town.merge(id,n,Integer::sum));
+        if(board.active()==slot)board.credits(town,recent,true);
         int liveTanks = 0, contact = 0;
         for (CampaignUnit u : d.units.values()) {
             if (!u.alive()) continue;
@@ -708,11 +717,21 @@ public final class CampaignCitySiege {
             defenseStep(l,d,sd,slot,city,sec,tally,liveTanks);
             return;
         }
-        city.step(tally.players, tally.enemies, !inTown.isEmpty(), !near.isEmpty(), 1);
+        boolean fighting=java.util.Arrays.stream(tally.players).sum()>0;
+        city.step(tally.players,tally.enemies,fighting||!inTown.isEmpty(),fighting||!near.isEmpty(),1);
+        if(!city.won()&&board.active()==slot){
+            RegionOrders.remoteGroups(l).objectives(l,slot,sec,city);
+            if(board.sponsor()!=null&&"空降作战".equals(board.mode())){
+                int wave=l.random.nextInt(city.sectors);
+                SiegeZone zone=sec.zones.get(wave);
+                int room=com.yourname.radaraddon.campaign.soldier.RegionSquads.room(l,board.sponsor());
+                if(room>0)CampaignLift.reinforce(l,slot,board.sponsor(),new Vec3(zone.x+.5,zone.level,zone.z+.5),
+                        Math.min(room,10),CampaignSiegeData.frontInterval(l,slot,true,6000));
+            }
+        }
         if (infantry != null && !city.won())
             com.yourname.radaraddon.campaign.soldier.SiegePosts.step(l,slot,sec,city,near,d.clock);
-        Map<UUID, Integer> here = new HashMap<>();
-        for (ServerPlayer p : inTown) here.put(p.getUUID(), 1);
+
         if (events(l, d, cd, slot, city, sec, recent, here, town)) { finish(l, d, sd, slot, true); return; }
         steer(l, d, slot, c, inTown);
         airTrace(l, d, slot);
@@ -761,9 +780,11 @@ public final class CampaignCitySiege {
     private static void finish(ServerLevel l, CampaignSavedData d, CampaignSiegeData sd, int slot, boolean won) {
         d.air.finish(l,d,slot);
         CityAirlift.end(l,slot);
+        CampaignLift.endTown(l,slot);
         OperationBoard.get(l).end(slot);
         SHAPES_SENT.remove(slot);
         if (won && sd.taken.add(slot)) sd.fronts.capture(slot);
+        sd.territory.sync(sd);
         sd.siege.remove(slot);
         sd.setDirty();
         HOUSES.remove(slot);
@@ -1124,7 +1145,7 @@ public final class CampaignCitySiege {
         SiegeDirectorInput in = new SiegeDirectorInput();
         city.fill(in);
         if (in.frontTarget < 0) in.frontTarget = SiegeCity.busiest(LAST_P[slot]);   // nothing held yet: send them where the players are
-        in.players = inTown.size();
+        in.players = Math.max(inTown.size(),java.util.Arrays.stream(LAST_P[slot]).sum()>0?1:0);
         in.newDeaths = deaths;
         in.newDamage = damage;
         deaths = 0;
@@ -1137,11 +1158,11 @@ public final class CampaignCitySiege {
         in.airborne = airborne(l,slot);
         in.helicopterOnCooldown = in.airborne && CampaignSiegeData.get(l).helicopter[slot]!=0;
         in.infantry = infantry != null && infantry.available(l, slot);
-        in.liveInfantry = infantry != null ? infantry.alive(l, slot) : 0;
+        in.liveInfantry = infantry != null ? infantry.alive(l, slot)+RegionOrders.remote(l,null,slot) : 0;
         CityDefense pair=defense(l,slot);
         if(pair!=null){
             int sector=in.frontTarget;
-            if(!inTown.isEmpty()){
+            if(in.players>0){
                 requestVehicle(l,d,slot,city,sec);
                 long interval=CampaignSiegeData.frontInterval(l,slot,false,city.clock<180?360:700);
                 if(in.infantry && city.clock*20>=interval && sector>=0 && sector<sec.zones.size()){

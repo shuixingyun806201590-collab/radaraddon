@@ -112,7 +112,18 @@ public final class RadioWheelOverlay {
     private static final int KIND_WING_DISMISS = 30;
     private static final int KIND_ARMOR_DROP = 39;
     private static final int KIND_REGION=40, KIND_ORDER=41, KIND_POINT=42, KIND_EXIT=43,
-        KIND_JOIN_REGION=44, KIND_NEXT_REGION=45, LAYER_REGION=19;
+        KIND_JOIN_REGION=44, KIND_NEXT_REGION=45, KIND_SMOKE=60, KIND_SIGNAL=61, KIND_SQUAD=62, LAYER_REGION=19;
+    private static int smokeIndex;
+    private static String smokeKey="";
+    private static java.util.List<String> smokeGroups(){
+        var groups=new java.util.ArrayList<String>();
+        for(var tag:region.members()){
+            var row=(net.minecraft.nbt.CompoundTag)tag;
+            if(row.getBoolean("available") && row.getString("key").startsWith("F") && row.getInt("type")==1)
+                groups.add(row.getString("key"));
+        }
+        groups.sort(String::compareTo);return groups;
+    }
     private static RegionLink region;
     private static final List<BlockPos> regionPoints=new java.util.ArrayList<>();
     private static final List<String> regionNames=new java.util.ArrayList<>();
@@ -123,7 +134,7 @@ public final class RadioWheelOverlay {
 
     private static void startRegion(Minecraft mc,BlockPos radio) {
         region=new RegionLink(com.yourname.radaraddon.network.RegionRequest.HAND,radio);
-        regionPoint=regionOption=0;confirmExit=false;
+        smokeKey="";smokeIndex=regionPoint=regionOption=0;confirmExit=false;
         regionPoints.clear();regionNames.clear();
         Vec3 aim=aimNow(mc);
         if(aim!=null){regionPoints.add(BlockPos.containing(aim));regionNames.add("准星");}
@@ -140,6 +151,13 @@ public final class RadioWheelOverlay {
             if(!regionPoints.isEmpty())for(String name:RegionLink.PRESETS)add(name,KIND_ORDER);
             else add("准星无落点",KIND_NOP);
             if(regionPoints.size()>1)add("切换落点",KIND_POINT);
+            var squads=smokeGroups();
+            if(!squads.isEmpty()){
+                smokeKey=squads.get(Math.floorMod(smokeIndex,squads.size()));
+                if(squads.size()>1)add("换班 "+smokeKey,KIND_SQUAD);
+                add("投掷烟幕 "+smokeKey,KIND_SMOKE);
+                if(!regionPoints.isEmpty())add("标记橙烟",KIND_SIGNAL);
+            }
         }
         if(region.active())add(region.leader()?(confirmExit?"确认取消":"取消任务"):"退出编组",KIND_EXIT);
         else if(!region.options().isEmpty()) {
@@ -250,7 +268,7 @@ public final class RadioWheelOverlay {
 
     /** 松开右键就执行的项：标记、改敌友、移动、回执。付费 / 删除 / 清除 / 发送 / 进子菜单都不在内。 */
     private static boolean releaseExecutes(int kind) {
-        return kind == KIND_ORDER || kind == KIND_QUICK || kind == KIND_NATO_FN || kind == KIND_NATO_NOW || kind == KIND_ACK
+        return kind == KIND_SMOKE || kind == KIND_SIGNAL || kind == KIND_ORDER || kind == KIND_QUICK || kind == KIND_NATO_FN || kind == KIND_NATO_NOW || kind == KIND_ACK
                 || kind == KIND_EDIT_AFF || kind == KIND_EDIT_MOVE;
     }
 
@@ -821,6 +839,12 @@ public final class RadioWheelOverlay {
             case KIND_REGION -> startRegion(mc,radio);
             case KIND_POINT -> {regionPoint=(regionPoint+1)%regionPoints.size();confirmExit=false;}
             case KIND_NEXT_REGION -> regionOption++;
+            case KIND_SQUAD -> smokeIndex++;
+            case KIND_SIGNAL,KIND_SMOKE -> {
+                if(region.mayOrder() && !smokeKey.isEmpty() && (kind==KIND_SMOKE||!regionPoints.isEmpty()))
+                    region.send(kind==KIND_SMOKE?"smoke":"signal",kind==KIND_SMOKE?null:regionPoints.get(regionPoint),smokeKey);
+                closeWheel();consumeHold=true;return;
+            }
             case KIND_ORDER -> {
                 if(region.mayOrder() && hover<RegionLink.ORDERS.length && !regionPoints.isEmpty())
                     region.send(RegionLink.ORDERS[hover],regionPoints.get(regionPoint),"");

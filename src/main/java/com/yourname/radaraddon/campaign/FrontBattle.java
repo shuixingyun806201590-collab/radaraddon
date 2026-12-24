@@ -36,9 +36,12 @@ final class FrontBattle {
         });
         for(var pair:active.values())for(var p:pair)p.troops.remember();
         reserves.forEach((key,r)->{
-            if(r.missing==0 && r.chargeAfter<=now && !r.watch.changed())return;
-            CompoundTag t=new CompoundTag();t.putLong("section",key);t.putLong("loss",r.missing);
+            if(r.smokeSpent==0 && !r.depleted() && r.chargeAfter<=now && !r.watch.changed())return;
+            CompoundTag t=new CompoundTag();t.putLong("section",key);t.putLong("loss",r.missing);t.putLong("loss92",r.missingHigh);
             t.putLong("next",r.due);t.putLong("rush",r.chargeAfter);
+            t.putInt("smokeSpent",r.smokeSpent);
+            t.putLong("searched92",r.searched);
+            t.putBoolean("secured92",r.secured);
             t.putLongArray("watch",r.watch.save(now));posts.add(t);
         });
         ListTag vehicles=new ListTag();
@@ -57,12 +60,66 @@ final class FrontBattle {
         }
         for(Tag raw:tag.getList("rosters",Tag.TAG_COMPOUND)){
             var t=(CompoundTag)raw;FrontRoster r=new FrontRoster();
-            r.missing=t.getLong("loss")&((1L<<FrontSector.SLOTS)-1);
+            r.restoreLoss(t.getLong("loss"),t.getLong("loss92"));
             r.due=Math.min(now+FrontRoster.WAVE,t.getLong("next"));
             r.chargeAfter=Math.min(now+FrontRoster.CHARGE_REST,t.getLong("rush"));
+            r.smokeSpent=t.getInt("smokeSpent");
+            r.searched=t.getLong("searched92");
+            r.secured=t.getBoolean("secured92");
             r.watch.load(t.getLongArray("watch"),now);
             reserves.put(t.getLong("section"),r);
         }
+    }
+    boolean contested(FrontEdge e){
+        int strip=Math.floorDiv(e.lo(),32);
+        var a=reserves.get(e.key(strip,e.home(),71));
+        var b=reserves.get(e.key(strip,-e.home(),71));
+        return a!=null && b!=null && !a.secured && !b.secured && a.manned() && b.manned();
+    }
+    /** The construction window already has these columns. Seed each real plank
+     * only once so a newly completed remote line can fight without a spectator.
+     * The journal can seal a rejected strip, so inspect the actual ground. */
+    void posts(ServerLevel l,FrontStrip task,long now){
+        if(task.band!=0 || task.edge.drill())return;
+        var e=task.edge;
+        var area=FrontSector.at(e,task.index*32);
+        if(area==null || active.containsKey(area))return;
+        int count=area.strength(line(e,now).strength());
+        long key=e.key(Math.floorDiv(area.from(),32),task.side,71);
+        var roster=reserves.computeIfAbsent(key,id->new FrontRoster());
+        var boards=new ArrayList<net.minecraft.core.BlockPos>();
+        for(int k=task.index*32;k<task.index*32+32;k++){
+            int m=area.line(k,task.side),x=e.x(k,m),z=e.z(k,m);
+            var c=CampaignVillages.chunk(l,x,z);
+            if(c==null)continue;
+            int y=CampaignVillages.surface(l,x,z);
+            if(y<=l.getMinBuildHeight() || y+1>=l.getMaxBuildHeight())continue;
+            var p=new net.minecraft.core.BlockPos(x,y,z);
+            var floor=c.getBlockState(p.below());
+            if(!floor.is(net.minecraft.world.level.block.Blocks.SPRUCE_PLANKS) &&
+                    !floor.is(net.minecraft.world.level.block.Blocks.DARK_OAK_PLANKS))continue;
+            if(FrontSurvey.grass(c.getBlockState(p)) && FrontSurvey.grass(c.getBlockState(p.above())))boards.add(p);
+        }
+        for(int i=0;i<count && !boards.isEmpty();i++){
+            int k=area.post(i,count);
+            if(Math.floorDiv(k,32)!=task.index || roster.watch.known(i) || roster.replacement(i))continue;
+            int nearest=0;
+            for(int j=1;j<boards.size();j++){
+                var a=boards.get(j);var b=boards.get(nearest);
+                if(Math.abs(e.major(a.getX(),a.getZ())-k)<Math.abs(e.major(b.getX(),b.getZ())-k))nearest=j;
+            }
+            var p=boards.remove(nearest);
+            roster.watch.position(i,p.getX(),p.getY(),p.getZ());
+        }
+    }
+    void reconcile(List<FrontEdge> edges){
+        var kept=new HashSet<Long>();
+        for(var edge:edges){
+            var area=FrontSector.at(edge,edge.lo());
+            if(area!=null)kept.add(area.key());
+        }
+        armor.forEach((key,row)->{if(!kept.contains(key))row.retire();});
+        scanAt=0;
     }
     void forget(int town){
         standby.forget(town);
@@ -164,6 +221,7 @@ final class FrontBattle {
             });
             standby.advance(fronts,edges,active,reserves,time);
             standby.armor(armor);
+            standby.reinforce(l,time,(sector)->line(sector.edge(),time).intensity());
         }
         if(time%10==0){
             for(var row:armor.values())row.observe(null,null);
@@ -177,10 +235,11 @@ final class FrontBattle {
                 var row=armor.get(section.key());
                 if(row==null){
                     var pressure=line(section.edge(),time);
-                    if(section.tanks(false,pressure.tankChance())==0)continue;
+                    if(pair[0].troops.count()+pair[1].troops.count()<8)continue;
                     row=new FrontTanks();
                     armor.put(section.key(),row);
                 }
+                row.quota(line(section.edge(),time).intensity());
                 row.observe(player,pair);
             }
             armor.values().removeIf(row->!row.maintain(l,time));

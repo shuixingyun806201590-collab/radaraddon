@@ -65,6 +65,8 @@ public final class BreadRpgTerminal {
 	}
 
 	public static void hurtLiving(ServerLevel level, AbstractArrow rocket, Vec3 at, double radius, float damage) {
+        com.yourname.radaraddon.campaign.RegionOrders.splash(level,at,radius,
+                com.yourname.radaraddon.destruction.WeaponDestruction.mainBlastId(rocket.getUUID()),true);
 		double r2 = radius * radius;
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(radius),
 				e -> e.isAlive() && !e.isSpectator())) {

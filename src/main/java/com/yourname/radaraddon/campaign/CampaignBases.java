@@ -200,6 +200,11 @@ public final class CampaignBases {
             if(reason==null){if(ship==0||ship!=n.lockShip&&(target==n.lockShip||dist<best)){best=dist;ship=target;at=seen;}}
             else if(ship==0&&dist<best){best=dist;why=reason;}
         }
+        if(ship==0 && radar.radiating && armed && CampaignPacCycle.manages(n)
+                && CampaignPacCycle.radarOn(n,d.clock) && !n.disabled && n.occupied<0){
+            var transport=CampaignLift.target(l,radar.pos,d.config.get("threat_pac"),n.lockShip);
+            if(transport!=null){ship=transport.contact;at=transport.position;}
+        }
         if(ship==0){
             // Brief track gap on the same vehicle: keep the lock timer (no pulse, no launch) instead of starting the wait over.
             if(n.lockShip!=0&&d.clock-n.lockSeen<=LOCK_MEMORY){n.fireWhy="航迹短暂中断（"+why+"）";return;}

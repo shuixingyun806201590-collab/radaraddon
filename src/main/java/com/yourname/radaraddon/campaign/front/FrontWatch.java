@@ -11,15 +11,18 @@ public final class FrontWatch {
     private final int[] x=new int[SLOTS],y=new int[SLOTS],z=new int[SLOTS];
     private final long[] start=new long[SLOTS];
     private final double[] stress=new double[SLOTS/5];
-    private long known;
+    private long known,knownHigh;
     public FrontWatch(){Arrays.fill(hp,20);}
-    public boolean changed(){return known!=0 || Arrays.stream(start).anyMatch(v->v!=0);}
-    public boolean known(int slot){return (known&(1L<<slot))!=0;}
+    public boolean changed(){return (known|knownHigh)!=0 || Arrays.stream(start).anyMatch(v->v!=0);}
+    public boolean known(int slot){return slot<64?(known&(1L<<slot))!=0:(knownHigh&(1L<<(slot-64)))!=0;}
+    public boolean manned(long loss,long highLoss){
+        return (known&~loss)!=0 || (knownHigh&~highLoss)!=0;
+    }
     public float health(int slot){return hp[slot];}
     public void health(int slot,float value){
         if(Float.isFinite(value) && value>0)hp[slot]=Math.min(20,value);
     }
-    public void elevation(int slot,int altitude){known|=1L<<slot;y[slot]=altitude;}
+    public void elevation(int slot,int altitude){if(slot<64)known|=1L<<slot;else knownHigh|=1L<<(slot-64);y[slot]=altitude;}
     public int elevation(int slot){return y[slot];}
     public int x(int slot){return x[slot];}
     public int z(int slot){return z[slot];}
@@ -33,6 +36,13 @@ public final class FrontWatch {
     public int distance(int slot,long now){
         if(start[slot]==0 || now<start[slot]-1)start[slot]=now+1;
         return FrontApproach.REAR-(int)(Math.min(WALK,now-(start[slot]-1))/5);
+    }
+    /** Blast damage has already been measured at this soldier, unlike a group volley. */
+    public void blast(FrontRoster roster,int slot,double loss,long now){
+        if(!known(slot) || roster.replacement(slot) || !(loss>0))return;
+        if(loss>=hp[slot])roster.lost(slot,now);
+        else hp[slot]-=(float)loss;
+        pressure(slot/5,pressure(slot/5)+loss*1.7);
     }
     /** Sequential loss within a five-person post group. Finish a previous
      * wound before choosing a new slot, preserving each survivor's role. */
@@ -54,8 +64,8 @@ public final class FrontWatch {
 
     // The optional long array has a fixed versioned shape, no entity references.
     public long[] save(long now){
-        long[] values=new long[2+3*SLOTS+stress.length];
-        values[0]=1;values[1]=known;
+        long[] values=new long[3+3*SLOTS+stress.length];
+        values[0]=2;values[1]=known;values[values.length-1]=knownHigh;
         for(int i=0;i<SLOTS;i++){
             values[2+3*i]=((long)y[i]<<32)|Integer.toUnsignedLong(Float.floatToIntBits(hp[i]));
             values[4+3*i]=((long)x[i]<<32)|Integer.toUnsignedLong(z[i]);
@@ -65,9 +75,13 @@ public final class FrontWatch {
         return values;
     }
     public void load(long[] values,long now){
-        if(values.length!=2+3*SLOTS+stress.length || values[0]!=1)return;
-        known=values[1]&((1L<<SLOTS)-1);
-        for(int i=0;i<SLOTS;i++){
+        int count;
+        if(values.length==162 && values[0]==1)count=50;
+        else if(values.length==3+3*SLOTS+stress.length && values[0]==2)count=SLOTS;
+        else return;
+        known=count==50?values[1]&((1L<<50)-1):values[1];
+        knownHigh=count==50?0:values[values.length-1]&((1L<<(SLOTS-64))-1);
+        for(int i=0;i<count;i++){
             long packed=values[2+3*i],age=values[3+3*i];
             y[i]=(int)(packed>>32);
             x[i]=(int)(values[4+3*i]>>32);
@@ -75,6 +89,6 @@ public final class FrontWatch {
             health(i,Float.intBitsToFloat((int)packed));
             start[i]=age>0 && age<=WALK+1?Math.max(1,now+2-age):0;
         }
-        for(int i=0;i<stress.length;i++)pressure(i,values[2+3*SLOTS+i]/100.);
+        for(int i=0;i<count/5;i++)pressure(i,values[2+3*count+i]/100.);
     }
 }

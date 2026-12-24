@@ -214,10 +214,12 @@ final class OperationAtlas {
         CampaignCityData cd=CampaignCityData.get(l);
         CampaignSiegeData sd=CampaignSiegeData.get(l);
         charts(cd,now);
+        sd.territory.prepare(l,d,sd);
+        ListTag control=new ListTag();
         CompoundTag out=new CompoundTag();
         ListTag cities=new ListTag(), borders=new ListTag(), roads=new ListTag();
         out.put("cities",cities); out.put("regions",borders); out.put("roads",roads);
-        terrain(l,out);
+        terrain(l,out);out.put("control92",control);
         int total=0, held=0;
         for(int i=0;i<CampaignCityData.SLOTS;i++) if(cd.vertex(i)&&i%CampaignCityData.ZONES<d.regions.size()) {
             centres[i]=CityPlan.cell(cd.x[i],cd.z[i]);
@@ -228,6 +230,7 @@ final class OperationAtlas {
         out.putInt("held",held);
         out.putBoolean("enabled",d.enabled);
         for(CampaignRegion zone:d.regions) {
+            control.add(sd.territory.snapshot(zone.id));
             int[] poly=new int[2*zone.x.length];
             for(int k=0;k<zone.x.length;k++){poly[2*k]=(int)Math.round(zone.x[k]); poly[2*k+1]=(int)Math.round(zone.z[k]);}
             borders.add(new IntArrayTag(poly));
@@ -245,9 +248,7 @@ final class OperationAtlas {
                     for(String key:chart.getAllKeys())t.put(key,chart.get(key));
                 boolean capital=CampaignCitySiege.capital(cd,i), taken=sd.taken.contains(i);
                 boolean locked=capital && (expected<=1||held<expected-1);
-                boolean land=false;
-                for(int j:districts.keySet()) if(sd.taken.contains(j)&&i!=j &&
-                        adjoining(districts.get(i),districts.get(j),g,i,j)) {land=true;break;}
+                boolean land=sd.territory.path(cd,i);
                 t.putInt("id",i); t.putLong("site",site(cd,i)); t.putInt("x",cd.x[i]); t.putInt("z",cd.z[i]);
                 t.putInt("radius",cd.radius[i]); t.putIntArray("district",districts.get(i));
                 t.putBoolean("capital",capital); t.putBoolean("held",taken); t.putBoolean("locked",locked);
@@ -257,6 +258,8 @@ final class OperationAtlas {
                     t.putBoolean("coast",false);
                 t.putString("mode",!taken && !locked && !t.contains("tile") ? chartStatus(cd,i,now)
                         : OperationGeometry.mode(taken,locked,land,t.getBoolean("coast"),t.contains("tile")));
+                if(OperationBoard.get(l).active()==i)t.putString("mode",OperationBoard.get(l).mode());
+                sd.territory.progress(l,d,cd,i,t);
                 cities.add(t);
             }
         }

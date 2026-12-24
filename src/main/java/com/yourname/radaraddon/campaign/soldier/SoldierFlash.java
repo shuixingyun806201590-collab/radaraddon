@@ -22,7 +22,7 @@ final class SoldierFlash {
             if (actor instanceof SoldierMob mob) {
                 if (mob.side()==side || mob.side()==SoldierSide.NONE) continue;
             } else if (!(actor instanceof Player p) || side!=SoldierSide.ENEMY || p.isCreative() || p.isSpectator()) continue;
-            if (!actor.hasLineOfSight(orb)) continue;
+            if (!actor.hasLineOfSight(orb) || SquadSmoke.blocked(level, actor.getEyePosition(), orb.position())) continue;
             if (actor instanceof SoldierMob mob) mob.dazedUntil=level.getGameTime()+32;
             actor.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 32, 0, false, true));
         }

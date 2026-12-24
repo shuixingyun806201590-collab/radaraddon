@@ -17,7 +17,10 @@ public final class SoldierTargets {
     /** Index into contacts of the target to shoot, or -1. keep: id of the current target (0 = none). */
     public static int pick(int kind, List<SoldierContact> contacts, long keep) {
         kind = SoldierKind.clamp(kind);
-        double range = SoldierKind.RANGE[kind];
+        return pick(kind,contacts,keep,SoldierKind.RANGE[kind]);
+    }
+    public static int pick(int kind,List<SoldierContact> contacts,long keep,double range){
+        kind=SoldierKind.clamp(kind);
         int best = -1, kept = -1;
         double bestScore = Double.MAX_VALUE;
         for (int i = 0; i < contacts.size(); i++) {

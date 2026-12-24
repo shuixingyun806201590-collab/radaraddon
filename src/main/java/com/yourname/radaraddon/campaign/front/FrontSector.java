@@ -2,7 +2,7 @@ package com.yourname.radaraddon.campaign.front;
 
 /** Half-open section of full construction strips. Use world length on diagonal borders. */
 public record FrontSector(FrontEdge edge, int from, int to) {
-    public static final int SLOTS=50;
+    public static final int SLOTS=70;
     // Keep the world-aligned 32-block construction keys used by saved journals.
     // Round each half independently on sloping borders. Clip short edges, never extend them.
     public static FrontSector window(FrontEdge e) {

@@ -227,8 +227,11 @@ public final class MunitionRuntime {
         List<Entity> candidates=level.getEntities((Entity)null,box.inflate(1),e->e!=r.representation && !managed(e) && !BreadMissileVsSafety.isVsCollider(e) && e.isAlive() && e.isPickable());
         Vec3 ahead=r.position().add(r.velocity().scale(2)).add(0,2*r.environment.gravityY,0);
         AABB preparationSweep=box.minmax(new AABB(r.position(),ahead));
-        boolean precise=interactionFrame.precise(box,r.preciseTerrain) || r.inFluid || !candidates.isEmpty() || com.yourname.radaraddon.campaign.CampaignCollision.nearby(level,box);
-        boolean chunkFree = com.yourname.radaraddon.world.ChunkFreeWeapons.supportsLogicalFlight(r.representation)
+        // Only the final battlefield sweep requires an exact surface. Leave the rest
+        // of an unobserved flight on its existing chunk-free server trajectory.
+        boolean battlefield=com.yourname.radaraddon.campaign.RegionOrders.fieldContact(level,box);
+        boolean precise=battlefield || interactionFrame.precise(box,r.preciseTerrain) || r.inFluid || !candidates.isEmpty() || com.yourname.radaraddon.campaign.CampaignCollision.nearby(level,box);
+        boolean chunkFree = !battlefield && com.yourname.radaraddon.world.ChunkFreeWeapons.supportsLogicalFlight(r.representation)
                 && (r.virtual || !level.isPositionEntityTicking(r.representation.blockPosition()));
         if(r.lastPreparationTick==Long.MIN_VALUE || level.getGameTime()-r.lastPreparationTick>=5 || precise!=r.preciseTerrain) {
             // The look-ahead can include a rider more than a thousand blocks from this step.
@@ -277,6 +280,14 @@ public final class MunitionRuntime {
             if(campaignHit!=null&&from.distanceToSqr(campaignHit.point())<best){
                 if(!terrain.exact()){for(ChunkPos cp:terrain.requiredChunks())AmmoChunkLeases.request(level,r.id,cp,LeasePurpose.COLLISION);waitTerrain(r,TerrainWaitReason.PRECISE_REGION);return false;}
                 if(r.definition.blocksDetonation().test(r.representation)||CloseMissileCommand.coldContact(r))return false;
+                if(battlefield){
+                    // Use the registered warhead and its normal receipt at a confirmed
+                    // contact. Do not also debit a direct hit using the preparation radius.
+                    Vec3 at=campaignHit.point();r.state.copyFrom(r.result.nextState);
+                    r.state.positionX=at.x;r.state.positionY=at.y;r.state.positionZ=at.z;
+                    r.impactEntity=null;r.contact=null;metrics.steps++;requestImpact(r,at);
+                    return false;
+                }
                 double damage=Math.max(5,r.definition.eventRadius()*4);
                 com.yourname.radaraddon.campaign.CampaignCollision.commit(level,r.id,campaignHit.unit(),damage,r.owner);
                 terminate(r);data.setDirty();return false;

@@ -110,8 +110,8 @@ public final class TrenchTest extends SavedData {
         String summary=prefix+"已建 "+field.log.writes.size()+" 格，阵地 "+field.sites.size()+" 处，跳过 "+field.skipped+" 段";
         if(!battle)return summary+"。输入 /campaign test trench battle 开战";
         if(pair==null)return summary+(occupied()?"。远距演练中，接近后恢复双方守军"+tanks.remoteStatus():"。等待演练玩家到场");
-        return prefix+"满烈度 · 步兵 我 "+pair[0].troops.count()+"/50 敌 "+pair[1].troops.count()
-                +"/50 · N-54 我 "+tanks.count(l,true)+" 敌 "+tanks.count(l,false)
+        return prefix+"满烈度 · 步兵 我 "+pair[0].troops.count()+"/"+FrontSector.SLOTS+" 敌 "+pair[1].troops.count()
+                +"/"+FrontSector.SLOTS+" · N-54 我 "+tanks.count(l,true)+" 敌 "+tanks.count(l,false)
                 +tanks.status(l);
     }
     private void message(ServerLevel l,String text){
@@ -157,7 +157,7 @@ public final class TrenchTest extends SavedData {
             pair[1].attack(l,pair[0],now);
             setDirty();
         }
-        // FrontTanks resolves 1v1 or 1v2 once admitted. Bypass only the random
+        // Exercise the same four seats and replacement clocks. Skip flight
         // admission roll. Each side still needs a safe pad, crew and respawn clock.
         if(now%4==0 && tanks.work(l,d,cd,now))setDirty();
         pair[(int)(now&1)].work(l,d,cd,now);
@@ -237,9 +237,11 @@ public final class TrenchTest extends SavedData {
         for(int i=0;i<sides.length;i++){
             FrontRoster side=sides[i];
             CompoundTag row=new CompoundTag();
-            row.putLong("loss",side.missing);
+            row.putLong("searched92",side.searched);row.putBoolean("secured92",side.secured);
+            row.putLong("loss",side.missing);row.putLong("loss92",side.missingHigh);
             row.putLong("next",side.due);
             row.putLong("rush",side.chargeAfter);
+            row.putInt("smokeSpent",side.smokeSpent);
             row.putLongArray("watch",side.watch.save(clock));
             tag.put("side"+i,row);
         }
@@ -260,9 +262,11 @@ public final class TrenchTest extends SavedData {
         for(int i=0;i<t.sides.length;i++){
             FrontRoster side=t.sides[i];
             CompoundTag row=tag.getCompound("side"+i);
-            side.missing=row.getLong("loss")&((1L<<FrontSector.SLOTS)-1);
+            side.restoreLoss(row.getLong("loss"),row.getLong("loss92"));
+            side.searched=row.getLong("searched92");side.secured=row.getBoolean("secured92");
             side.due=Math.min(t.clock+FrontRoster.WAVE,row.getLong("next"));
             side.chargeAfter=Math.min(t.clock+FrontRoster.CHARGE_REST,row.getLong("rush"));
+            side.smokeSpent=row.getInt("smokeSpent");
             side.watch.load(row.getLongArray("watch"),t.clock);
         }
         return t;

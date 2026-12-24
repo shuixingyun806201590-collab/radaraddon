@@ -62,14 +62,14 @@ public final class RadioCommandMap {
     }
     private final java.util.function.Consumer<Float> cue;
     private double pressX,pressY;
-    private boolean right,shiftOrder;
+    private boolean right,shiftOrder,signalPoint;
     private int editIndex,flash=-30,rosterUntil,rosterChangedAt;
     private String editKey="",placeArgs="",pendingRoster="";
     private static final String[] ORGANIZE={"split","merge","balance"};
     private List<CompoundTag> targets(){return rows.stream().filter(this::selected).toList();}
     private boolean footOnly(){return !selection.automatic() && types(true)==1 && link.mayOrder() && !handheld;}
     private void clearTools(){
-        placeArgs=pendingRoster="";editIndex=0;right=false;movement.cancel();movement.follow=false;
+        signalPoint=false;placeArgs=pendingRoster="";editIndex=0;right=false;movement.cancel();movement.follow=false;
     }
     private List<CompoundTag> rows=List.of();
     private String lastPick="";
@@ -839,8 +839,9 @@ public final class RadioCommandMap {
                 boolean armed=age<rosterUntil && pendingRoster.equals(ORGANIZE[i]);
                 cell(g,f,bottom(),i,3,armed?"确认":names[i],armed,canOrganize(i));
             }
-            line(g,f,8,bottom()+22,"拆一班 · 合班上限 5 人",MIL_TEXT);
-            line(g,f,8,bottom()+38,"均分保留班数，重排成员",MIL_TEXT);
+            cell(g,f,bottom()+19,0,2,"投掷烟幕",false,footOnly());
+            cell(g,f,bottom()+19,1,2,"标记橙烟",signalPoint,footOnly());
+            line(g,f,8,bottom()+40,signalPoint?"左键选标记点 · 右键取消":"全班投烟仅一次 · 合班上限 5 人",MIL_TEXT);
             line(g,f,8,bottom()+57,age<noticeUntil?notice:"仅限自己的步兵",MIL_AMBER);
             return;
         }
@@ -863,6 +864,12 @@ public final class RadioCommandMap {
     }
     private void toolClick(int col,double a,double b){
         if(tab==3){
+            if(b>=bottom()+19 && b<bottom()+36){
+                if(!footOnly()){note("请单独选中步兵班组");return;}
+                signalPoint=a>=rail+4+(rw-4)/2;
+                if(!signalPoint)submit("smoke",null,recipients(false),false);
+                return;
+            }
             if(b>=bottom()+17 || !canOrganize(col)){note("请检查归属、人数和选组");return;}
             String op=ORGANIZE[col];
             if(age<rosterUntil && op.equals(pendingRoster)){
@@ -931,7 +938,7 @@ public final class RadioCommandMap {
             inFlight=click;waitUntil=age+2;
         }else waypoints.addLast(click);
         echo=point;orderTick=age;rejected=false;
-        echoText=action.endsWith("fast")?"快速移动":action.endsWith("enter")?"进驻建筑":action.startsWith("line")?"队形":action.equals("place")?"改点":action.equals("embark")?"搭乘":action.equals("dismount")?"下车":action.endsWith("board")?"登机":action.endsWith("unload")?"降落":
+        echoText=action.equals("signal")?"橙烟":action.equals("smoke")?"烟幕":action.endsWith("fast")?"快速移动":action.endsWith("enter")?"进驻建筑":action.startsWith("line")?"队形":action.equals("place")?"改点":action.equals("embark")?"搭乘":action.equals("dismount")?"下车":action.endsWith("board")?"登机":action.endsWith("unload")?"降落":
             (append?"追加 ":"")+(mode==0?"移动":RegionLink.PRESETS[mode]);
     }
     private final java.util.List<int[]> contacts=new java.util.ArrayList<>();
@@ -1105,6 +1112,11 @@ public final class RadioCommandMap {
             if(button==0 && point!=null)submit("place",BlockPos.containing(point),placeArgs,false);
             placeArgs="";return true;
         }
+        if(signalPoint){
+            var point=view.screenToWorld(a,b,x,y,w,h);
+            if(button==0 && point!=null && footOnly())submit("signal",BlockPos.containing(point),recipients(false),false);
+            signalPoint=false;return true;
+        }
         if(landing && button==0){requestShuttle(a,b);return true;}
         if(button==1 && landing){landing=false;return true;}
         if(button==1 && footOnly()){
@@ -1176,7 +1188,7 @@ public final class RadioCommandMap {
     public boolean key(int key) {
         if(key!=340 && key!=344)flushTap();
         if(key==256){
-            if(!placeArgs.isEmpty() || right || age<rosterUntil && !pendingRoster.isEmpty()){
+            if(signalPoint || !placeArgs.isEmpty() || right || age<rosterUntil && !pendingRoster.isEmpty()){
                 clearTools();noticeUntil=0;return true;
             }
             if(landing || box || mode!=0 || confirm>age){landing=box=false;mode=confirm=0;}

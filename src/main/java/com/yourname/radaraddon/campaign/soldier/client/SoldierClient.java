@@ -18,8 +18,9 @@ public final class SoldierClient {
             return;
         }
         e.registerEntityRenderer(SoldierContent.SOLDIER, SiegeSoldierRenderer::new);
+        if (SoldierContent.CLOUD != null) e.registerEntityRenderer(SoldierContent.CLOUD, SoldierSmokeRenderer::new);
         if (SoldierContent.GRENADE != null) e.registerEntityRenderer(SoldierContent.GRENADE,
-                context -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(context, 0.5f, false));
+                SoldierGrenadeFlightRenderer::new);
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Siege] soldier renderer registered for {}", SoldierContent.ID);
         // SOLDIER-4D2a: the player's soldiers draw the same way (plus a friend mark)
         if (SoldierContent.FRIENDLY != null) e.registerEntityRenderer(SoldierContent.FRIENDLY, SiegeSoldierRenderer::new);

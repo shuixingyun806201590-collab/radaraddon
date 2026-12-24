@@ -1,7 +1,10 @@
 {
   "radaraddon.camp.build": "Building squad tent %s%%",
-  "item.radaraddon.infantry_flash": "Flash (Special Forces)",
-  "item.radaraddon.mechanized_kit_prop": "Grenade (Guards Tank Division Prop)",
+  "item.radaraddon.infantry_flash": "M84 Flashbang",
+  "item.radaraddon.infantry_smoke_grenade": "M18 Smoke Grenade",
+  "item.radaraddon.infantry_throw.hint": "Hold Use to increase range. Aim at the ground and release to throw.",
+  "item.radaraddon.infantry_throw.smoke": "Screens both sides for 30 seconds and reduces thermal visibility.",
+  "item.radaraddon.mechanized_kit_prop": "Stick Grenade",
   "block.radaraddon.heavy_era_lvse": "Heavy Reactive Armor 1 (Green, Vertical)",
   "block.radaraddon.heavy_era_lvse_2": "Heavy Reactive Armor 2 (Green, Vertical)",
   "block.radaraddon.heavy_era_lvse_3": "Heavy Reactive Armor 3 (Green, Vertical)",

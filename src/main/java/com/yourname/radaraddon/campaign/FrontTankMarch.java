@@ -9,7 +9,7 @@ final class FrontTankMarch {
     private FrontTankMarch(){}
 
     static boolean left(FrontSector area, int slot) {
-        return ((area.key() & 1) == 0) != (slot == 2);
+        return ((area.key() & 1) == 0) != (slot >= 2);
     }
 
     // The intermediate trenches span the whole section. Go around the

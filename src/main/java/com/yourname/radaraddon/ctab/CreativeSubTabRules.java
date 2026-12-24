@@ -82,7 +82,7 @@ public final class CreativeSubTabRules {
 				"targeting", "designator", "console", "display", "#hud", "radio", "#ai", "brain", "terminal", "#iff",
 				"pointer", "rangefinder", "sensor", "jammer", "^aesa", "#fcr", "ircm", "fire_computer", "ballistic",
 				"weaponcontrol", "recon", "bombsight");
-		rule(CreativeSubTab.INFANTRY, "portable", "grenade", "medical", "helmet", "nightvision", "grapple",
+		rule(CreativeSubTab.INFANTRY, "portable", "grenade", "infantry_flash", "mechanized_kit_prop", "medical", "helmet", "nightvision", "grapple",
 				"soldier", "spawn_egg", "paraglider", "night_vision");
 		rule(CreativeSubTab.VEHICLES, "rotor", "steering", "telegraph", "hover", "submersible", "track", "limb",
 				"crane", "gantry", "#seat", "seatblock", "cockpit", "parachute", "rappel", "airship", "engine",
@@ -135,7 +135,7 @@ public final class CreativeSubTabRules {
 		section(CreativeSubTab.ARMOR, "plate", "armour", "armor", "^nera", "spaced", "reactive");
 		section(CreativeSubTab.INFANTRY, "summon", "spawn_egg");
 		section(CreativeSubTab.INFANTRY, "medical", "medical");
-		section(CreativeSubTab.INFANTRY, "weapon", "portable", "grenade", "cutter", "weaponbox");
+		section(CreativeSubTab.INFANTRY, "weapon", "portable", "grenade", "infantry_flash", "mechanized_kit_prop", "cutter", "weaponbox");
 		section(CreativeSubTab.INFANTRY, "gear", "helmet", "nightvision", "night_vision", "paraglider", "grapple", "chestplate");
 		section(CreativeSubTab.DECOR, "light", "lightbelt", "#light", "frontlight", "backlight", "lamp");
 		section(CreativeSubTab.DECOR, "sign", "$sign", "#sign", "crosssign", "$star", "flag", "air_force", "^white_", "mark", "^symbol_");

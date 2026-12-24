@@ -184,6 +184,10 @@ public final class CampaignShell {
         long since = LOCK_SINCE.computeIfAbsent(u.id, k -> d.clock);
         if (d.clock - since < LOCK_LEAD || d.clock < u.restartAfter) return;
         if (CampaignCombat.shots(l).stream().anyMatch(s -> s.source == u.contact && !s.ended)) return; // shoot-look-shoot
+        launchAir(l,d,u,target,aim);
+    }
+
+    static void launchAir(ServerLevel l,CampaignSavedData d,CampaignUnit u,long target,Vec3 aim) {
         net.minecraft.world.entity.projectile.Projectile arrow = com.yourname.radaraddon.fleet.FleetLaunch.create(l, AAM);
         if (arrow == null) return;
         Vec3 fwd = u.vel.lengthSqr() > 1 ? u.vel.normalize() : aim.subtract(u.pos).normalize();

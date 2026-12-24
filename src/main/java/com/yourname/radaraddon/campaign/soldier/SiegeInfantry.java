@@ -80,7 +80,7 @@ public final class SiegeInfantry {
     private static volatile List<double[]> tanks = List.of();
     // Outside both city slots and stronghold keys. Transient like the soldiers themselves.
     private static boolean testTown(int town) {
-        return SquadTemplate.testOffset(ContestGroundPlan.SOLDIER_BASE-town);
+        return town==RemoteSquads.FIELD || SquadTemplate.testOffset(ContestGroundPlan.SOLDIER_BASE-town);
     }
     private static boolean enabled;
     private static final Random RNG = new Random();
@@ -299,6 +299,10 @@ public final class SiegeInfantry {
         if (template != null && template.roster(0).length > room) {
             o = new CampaignSiegeInfantryOrder(o.town,0,o.count,o.sector,o.x,o.z,o.at);
             template = null;
+        }
+        if(near.isEmpty() && template!=null && defense!=null){
+            var point=sec.zones.get(o.sector);
+            return com.yourname.radaraddon.campaign.RegionOrders.defend(l,o.town,new Vec3(point.x+.5,point.level,point.z+.5),template);
         }
         int[] kinds = template != null ? template.roster(0) : java.util.Arrays.copyOf(
                 SoldierSquads.compose(SiegeStrength.SQUAD,flying,vehicles), Math.min(room,SiegeStrength.SQUAD));
@@ -699,7 +703,7 @@ public final class SiegeInfantry {
      * sector the enemy still holds, the square first, within 24 (SoldierRoster.resumeGarrison), through the normal intake.
      */
     private static void resume(ServerLevel l, int town, SiegeSectors sec) {
-        if (alive(town) > 0 || CampaignCitySiege.limit(l,town) == 0) return;
+        if (alive(town) > 0 || com.yourname.radaraddon.campaign.RegionOrders.remote(l,null,town)>0 || CampaignCitySiege.limit(l,town) == 0) return;
         for (CampaignSiegeInfantryOrder o : CampaignCitySiege.infantryOrders) if (o.town == town) return;
         java.util.ArrayDeque<CampaignSiegeInfantryOrder> waiting = WAITING.get(town);
         if (waiting != null && !waiting.isEmpty()) return;
@@ -779,6 +783,7 @@ public final class SiegeInfantry {
         s.member = i;
         SoldierSquad spawnedSquad = SQUADS.computeIfAbsent(squad, id -> new SoldierSquad(id, o.town, o.sector, o.x, o.z));
         spawnedSquad.motorized = motor;
+        s.smokeSpent = spawnedSquad.smokeSpent;
         s.goalX = o.x + off[0];
         s.goalZ = o.z + off[1];
         s.hasGoal = true;

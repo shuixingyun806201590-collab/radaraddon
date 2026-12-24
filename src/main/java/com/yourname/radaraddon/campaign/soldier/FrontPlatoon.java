@@ -21,10 +21,11 @@ public final class FrontPlatoon implements SoldierGroup {
     public final FrontRoster roster;
     private long seen=-1000,activeUntil,clock;
     private final int base;
+    void spentSmoke(SoldierMob member){roster.smokeSpent |= 1 << (member.squad()-base);}
 
     public FrontPlatoon(boolean friendly,long key,FrontPressure pressure,FrontRoster roster){
         this.friendly=friendly;this.pressure=pressure;this.roster=roster;
-        base=100000+(int)Math.floorMod(FrontEdge.mix(key),100000000L)*10;
+        base=100000+(int)Math.floorMod(FrontEdge.mix(key),100000000L)*16;
     }
     static int opponents(ServerLevel l,SoldierBody me,List<SoldierMob> into){
         int n=0;
@@ -102,6 +103,7 @@ public final class FrontPlatoon implements SoldierGroup {
         s.setKind(i%5==0?SoldierKind.LMG:i%15==4?SoldierKind.SNIPER:SoldierKind.RIFLE);
         s.moveTo(start.getX()+.5,start.getY(),start.getZ()+.5,yaw,0);
         if(!path.isEmpty())s.frontMarch=new FrontMarch(path,false,l.getGameTime());
+        s.smokeSpent = (roster.smokeSpent & (1 << q)) != 0;
         s.setHealth(roster.watch.health(i));
         if(!l.addFreshEntity(s))return false;
         FIELD.add(s);live.add(s);posts[i]=s;squads[q].size++;
@@ -110,6 +112,19 @@ public final class FrontPlatoon implements SoldierGroup {
     public void watch(SoldierMob s,List<BlockPos> path,long now){
         if(s.front==this && s.isAlive() && s.frontMarch==null && !s.grenadeThrowActive())
             s.frontMarch=new FrontMarch(path,true,now);
+    }
+    public boolean marching(SoldierMob s){return s.frontMarch!=null;}
+    public boolean movePost(SoldierMob s,BlockPos p){
+        if(s.front!=this || s.frontMarch!=null || !s.isAlive() || s.grenadeThrowActive())return false;
+        double x=p.getX()+.5,z=p.getZ()+.5;
+        if(s instanceof FriendlySoldier a){a.goalX=x;a.goalZ=z;a.hasGoal=true;}
+        else if(s instanceof SiegeSoldier b){b.goalX=x;b.goalZ=z;b.hasGoal=true;}
+        return true;
+    }
+    public boolean step(SoldierMob s,List<BlockPos> path,long now){
+        if(path.isEmpty() || !movePost(s,path.get(path.size()-1)))return false;
+        s.frontMarch=new FrontMarch(path,true,now);
+        return true;
     }
     public boolean rush(int i,List<BlockPos> path,long now){
         var s=posts[i];

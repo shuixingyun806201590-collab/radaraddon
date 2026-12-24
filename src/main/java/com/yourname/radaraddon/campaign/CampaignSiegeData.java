@@ -16,7 +16,8 @@ import java.util.Map;
  */
 public final class CampaignSiegeData extends SavedData {
     final CounterRaid raid=new CounterRaid();
-    static final int SCHEMA = 1;
+    static final int SCHEMA = 2;
+    final CampaignTerritory territory=new CampaignTerritory();
     final Map<Integer, int[]> seeds = new HashMap<>(), siege = new HashMap<>();
     final java.util.Set<Integer> taken = new java.util.HashSet<>();
     final long[] helicopter = new long[CampaignCityData.SLOTS];
@@ -42,7 +43,7 @@ public final class CampaignSiegeData extends SavedData {
 
     @Override public CompoundTag save(CompoundTag t) {
         t.putInt("schema", SCHEMA);
-        fronts.save(t);raid.save(t);
+        fronts.save(t);raid.save(t);territory.save(t);
         t.putLongArray("helicopterSlot",helicopter);
         for (int z = 0; z < main.length; z++) if (main[z] >= 0) t.putInt("main" + z, main[z]);
         java.util.Set<Integer> slots = new java.util.TreeSet<>(seeds.keySet());
@@ -74,7 +75,7 @@ public final class CampaignSiegeData extends SavedData {
         }
         long[] timers=t.getLongArray("helicopterSlot");
         System.arraycopy(timers,0,d.helicopter,0,Math.min(timers.length,d.helicopter.length));
-        d.fronts.load(t);d.raid.load(t);
+        d.fronts.load(t);d.raid.load(t);d.territory.load(t,d.taken);
         return d;
     }
 
@@ -83,7 +84,7 @@ public final class CampaignSiegeData extends SavedData {
         seeds.remove(slot);
         siege.remove(slot);
         taken.remove(slot);
-        fronts.forget(slot);
+        fronts.forget(slot);territory.forget(slot);
         for (int z = 0; z < main.length; z++) if (main[z] == slot) main[z] = -1;
         setDirty();
     }

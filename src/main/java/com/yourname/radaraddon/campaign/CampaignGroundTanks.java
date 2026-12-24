@@ -277,7 +277,7 @@ public final class CampaignGroundTanks {
 		Map<Integer, List<CampaignUnit>> groups = new HashMap<>();
 		Set<UUID> alive = new HashSet<>();
 		for (CampaignUnit u : d.units.values()) {
-			if (u.kind != CampaignKind.T72 || !u.alive()) continue;
+			if (u.kind != CampaignKind.T72 || !u.alive() || u.awaitingLift) continue;
 			boolean contest = CampaignContestGround.contest(u);
 			if (!all && !CampaignSiegeTanks.siege(u) && !contest) continue;
 			alive.add(u.id);

@@ -23,6 +23,69 @@ final class FrontTanks {
     private final FrontTank[] slots=new FrontTank[FrontArmor.CAP];
     final FrontHull[] parked=new FrontHull[FrontArmor.CAP];
     private boolean retiring;
+    // Dispatch owns a seat until the drop has landed or been destroyed. Physical and
+    // virtual combat consume the same parked hull and never start a second flight.
+    private final int[] offered={-1,-1,-1,-1};
+    private final BlockPos[] flight=new BlockPos[FrontArmor.CAP];
+    private long sectionKey;
+    private int ceiling=FrontArmor.CAP;
+    void quota(int heat){ceiling=FrontArmor.cap(heat);}
+    private int sideOf(int i){
+        if(slots[i]!=null)return slots[i].home?0:1;
+        return parked[i]!=null?(parked[i].home?0:1):offered[i];
+    }
+    private int grant(FrontSector sector,int i,int us,int them,boolean watched,long time){
+        if(sideOf(i)!=-1)return sideOf(i);
+        int count=0;
+        for(int j=0;j<slots.length;j++)if(sideOf(j)!=-1)count++;
+        if(count>=ceiling)return -1;
+        // During the initial march use equal representation in the exercise.
+        return offered[i]=sector.edge().drill() && i<2?i:FrontArmor.grant(sector.key(),i,time/200,us,them,watched);
+    }
+    private void loss(int i,long now){
+        parked[i]=null;offered[i]=-1;flight[i]=null;pads[i]=null;
+        plan.destroyed(i,now);
+    }
+    private boolean delivered(ServerLevel l,FrontSector section,int i,BlockPos p,long time){
+        if(parked[i]!=null || section.edge().drill())return true;
+        if(flight[i]==null)flight[i]=p;
+        sectionKey=section.key();
+        long lostAt=CampaignLift.failedAt(l,sectionKey,i);
+        int state=CampaignLift.front(l,sectionKey,i,offered[i]==0,flight[i]);
+        if(state<0){
+            long delay=lostAt<0?0:Math.max(0,CampaignSavedData.get(l).clock-lostAt);
+            loss(i,Math.max(0,time-delay));
+        }
+        if(state<=0)return false;
+        parked[i]=new FrontHull(offered[i]==0,flight[i],0);
+        flight[i]=null;
+        return true;
+    }
+    void distant(ServerLevel l,FrontSector sector,int us,int them,int y,long time){
+        if(retiring || observer!=null)return;
+        var e=sector.edge();
+        for(int i=0;i<slots.length;i++){
+            if(slots[i]!=null || parked[i]!=null || !plan.ready(i,time))continue;
+            int side=grant(sector,i,us,them,false,time);
+            if(side<0)continue;
+            int sign=side==0?e.home():-e.home();
+            int k=sector.post(i,slots.length);
+            int a=FrontApproach.rearMajor(e,k,sign),b=FrontApproach.rearMinor(sector,k,sign);
+            var p=new BlockPos(e.x(a,b),y,e.z(a,b));
+            delivered(l,sector,i,p,time);
+        }
+        for(int i=0;i<slots.length;i++){
+            var v=remote(i);
+            if(v==null)continue;
+            int sign=v.home?e.home():-e.home();
+            int k=sector.clamp(e.major(v.pos.getX(),v.pos.getZ()));
+            int m=e.minor(v.pos.getX(),v.pos.getZ());
+            int gap=(m-sector.line(k,sign))*sign;
+            if(gap<=12)continue;
+            int next=m-sign*Math.min(5,gap-12);
+            parked[i]=new FrontHull(v.home,new BlockPos(e.x(k,next),v.pos.getY(),e.z(k,next)),v.loss);
+        }
+    }
     void retire(){retiring=true;java.util.Arrays.fill(parked,null);observe(null,null);}
     FrontHull remote(int i){return slots[i]==null && observer==null?parked[i]:null;}
     void damage(int i,double hit,long now){
@@ -30,7 +93,7 @@ final class FrontTanks {
         if(v==null || !(hit>0))return;
         v.loss+=hit;
         if(v.loss>=FrontHull.MAX){
-            parked[i]=null;plan.destroyed(i,now);pads[i]=null;
+            loss(i,now);
         }
     }
     private final BlockPos[] pads=new BlockPos[FrontArmor.CAP];
@@ -45,11 +108,11 @@ final class FrontTanks {
     }
     String status(ServerLevel l){
         StringBuilder text=new StringBuilder();
-        for(int i=0;i<2;i++){
+        for(int i=0;i<slots.length;i++){
             var v=slots[i];
             if(v!=null && v.present(l))continue;
             if(text.length()>0)text.append("，");
-            text.append(i==0?"我":"敌");
+            text.append(sideOf(i)==0?"我":sideOf(i)==1?"敌":"候补");
             if(v!=null)text.append(v.build==null?"等车体加载":"装配中");
             else if(!plan.ready(i,l.getGameTime()))text.append("战损补车中");
             else if(pads[i]!=null)text.append("落点就绪");
@@ -78,6 +141,13 @@ final class FrontTanks {
         ListTag remote=new ListTag();
         for(int i=0;i<slots.length;i++)if(parked[i]!=null)remote.add(parked[i].save(i));
         t.put("parked80",remote);
+        ListTag lifts=new ListTag();
+        for(int i=0;i<slots.length;i++)if(flight[i]!=null){
+            var dispatch=new CompoundTag();
+            dispatch.putInt("slot",i);dispatch.putInt("team",offered[i]);dispatch.putLong("to",flight[i].asLong());
+            lifts.add(dispatch);
+        }
+        t.put("lifts92",lifts);
         // Older march80 entries represented a virtual offset. Never apply it to a new hull.
         t.putLongArray("due",due);
         t.put("hulls",hulls);
@@ -86,6 +156,13 @@ final class FrontTanks {
     static FrontTanks load(CompoundTag t,long now){
         var row=new FrontTanks();
         row.plan.restore(now,t.getLongArray("due"));
+        row.sectionKey=t.getLong("section");
+        for(Tag raw:t.getList("lifts92",Tag.TAG_COMPOUND)){
+            var dispatch=(CompoundTag)raw;
+            int i=dispatch.getInt("slot"),team=dispatch.getInt("team");
+            if(i<0 || i>=row.slots.length || team<0 || team>1 || !row.plan.ready(i,now))continue;
+            row.offered[i]=team;row.flight[i]=BlockPos.of(dispatch.getLong("to"));
+        }
         for(Tag raw:t.getList("hulls",Tag.TAG_COMPOUND)){
             var h=(CompoundTag)raw;
             int i=h.getInt("slot");
@@ -96,7 +173,7 @@ final class FrontTanks {
             int i=saved.getInt("slot");
             if(i<0 || i>=row.slots.length || !row.plan.ready(i,now))continue;
             var v=FrontHull.load(saved);
-            if(v==null || i<2 && v.home!=(i==0))continue;
+            if(v==null)continue;
             row.parked[i]=v;
         }
         return row;
@@ -127,11 +204,15 @@ final class FrontTanks {
         boolean watching=observer!=null && observer.isAlive() && !observer.isSpectator() && observer.serverLevel()==l;
         boolean keep=watching;
         for(int i=0;i<slots.length;i++){
+            if(flight[i]!=null){
+                if(retiring){CampaignLift.cancelFront(l,sectionKey,i);flight[i]=null;offered[i]=-1;}
+                else keep=true;
+            }
             var v=slots[i];
             boolean entering=v!=null && !v.crossed;
             if(v!=null && v.finished(l,watching,watching?observer.getUUID():null,team)){
                 AmmoChunkLeases.release(l,v.token);
-                if(v.lost)plan.destroyed(i,v.death>=0?v.death:time);
+                if(v.lost)loss(i,v.death>=0?v.death:time);
                 if(v.lost || retiring){
                     parked[i]=null;
                 }else if(v.parked!=null){
@@ -231,7 +312,7 @@ final class FrontTanks {
         if(team==null || team.isBlank()){waiting="等待阵营";return false;}
         waiting="";
         var section=parties[0].area;
-        int ours=section.tanks(true,1),theirs=section.tanks(false,1);
+        int ours=parties[0].troops.count(),theirs=parties[1].troops.count();
         for(var v:slots)if(v!=null && v.build!=null && !GroundTankSpawner.done(v.build))return false;
         // Rotate probes and reserve alternate grants for deployment and replacements.
         if((passTurn++&1)==0){
@@ -241,9 +322,10 @@ final class FrontTanks {
         }
         for(int n=0;n<slots.length;n++){
             int i=Math.floorMod(turn++,slots.length);
-            int side=FrontArmor.side(i,ours,theirs);
-            if(side<0 || slots[i]!=null || !plan.ready(i,time))continue;
-            if(i==2 && (slots[0]==null && plan.ready(0,time) || slots[1]==null && plan.ready(1,time)))continue;
+            if(slots[i]!=null || !plan.ready(i,time))continue;
+            int side=grant(section,i,ours,theirs,true,time);
+            if(side<0)continue;
+            if(flight[i]!=null && !delivered(l,section,i,flight[i],time))continue;
             if((d.enabled || !section.edge().drill()) && !CampaignRoadQuery.planningReady(l)){
                 waiting="等路网";return false;
             }
@@ -251,9 +333,12 @@ final class FrontTanks {
             if(bp==null || !bp.guardTank() || !FriendlyArmor.frontIndex(l)){
                 waiting="等蓝图或阵营索引";retry=time+100;return true;
             }
-            int opponent=1-side;
-            BlockPos target=pads[opponent];
-            var enemy=slots[opponent];
+            int opponent=-1;
+            for(int j=0;j<slots.length;j++)if(sideOf(j)==1-side){
+                opponent=j;if(slots[j]!=null)break;
+            }
+            BlockPos target=opponent<0?null:pads[opponent];
+            var enemy=opponent<0?null:slots[opponent];
             if(enemy!=null){
                 // An unloaded hull in the other sector is not a blocker. Its
                 // last world box still participates in the collision check.
@@ -296,6 +381,9 @@ final class FrontTanks {
                     attempts[i]++;
                     var candidate=locate(l,d,cd,bp,party,side,i,attempt);
                     if(candidate!=null && FrontTankPad.paired(target,candidate)){
+                        boolean overlap=false;
+                        for(int j=0;j<pads.length;j++)if(j!=i && pads[j]!=null && pads[j].distSqr(candidate)<24*24)overlap=true;
+                        if(overlap)continue;
                         AmmoChunkLeases.request(l,preparing[i],new ChunkPos(candidate),LeasePurpose.OBSERVATION,3);
                         pads[i]=candidate;padAt[i]=time;posts[i]=k;
                         break;
@@ -303,9 +391,11 @@ final class FrontTanks {
                 }
                 return true;
             }
-            if(!FrontTankMarch.canDeploy(enemy!=null || pads[opponent]!=null || !plan.ready(opponent,time),
+            if(!FrontTankMarch.canDeploy(opponent<0 || enemy!=null || pads[opponent]!=null || !plan.ready(opponent,time),
                     padAt[i],time))continue;
-            var p=pads[i];pads[i]=null;
+            var p=pads[i];
+            if(!delivered(l,section,i,p,time))continue;
+            pads[i]=null;
             int sign=side==0?section.edge().home():-section.edge().home();
             if(!FrontTankPad.paired(target,p) || !clear(l,d,cd,bp,section,sign,p))return true;
             int k=posts[i],m=section.line(k,sign)+sign*18;

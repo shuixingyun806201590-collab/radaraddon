@@ -46,7 +46,7 @@ public final class RegionOrders extends SavedData {
     boolean enabled=true, urgent=true;
 
     final com.yourname.radaraddon.campaign.soldier.RemoteSquads outside=new com.yourname.radaraddon.campaign.soldier.RemoteSquads();
-    static com.yourname.radaraddon.campaign.soldier.RemoteSquads remoteGroups(ServerLevel l){return get(l).outside;}
+    public static com.yourname.radaraddon.campaign.soldier.RemoteSquads remoteGroups(ServerLevel l){return get(l).outside;}
     public static void witnessed(ServerPlayer viewer,java.util.function.BiConsumer<Integer,Vec3> sink){
         var l=viewer.serverLevel();
         if(l!=l.getServer().overworld())return;
@@ -58,9 +58,28 @@ public final class RegionOrders extends SavedData {
         service.outside.witnessed(l.getGameTime(),owner->viewer.getUUID().equals(owner)
                 || plan!=null && plan.joined.contains(owner) && plan.team.equals(team(viewer)),sink);
     }
+    public static boolean defend(ServerLevel l,int town,Vec3 point,com.yourname.radaraddon.campaign.soldier.SquadTemplate type){
+        var service=get(l);
+        int before=service.outside.count(null,town);
+        service.outside.wave(l,town,point,point,type);
+        if(service.outside.count(null,town)==before)return false;
+        service.setDirty();return true;
+    }
+    public static void remoteDirty(ServerLevel l){get(l).setDirty();}
+    public static int deploy(ServerLevel l,int town,UUID owner,Vec3 from,Vec3 target,int count){
+        var service=get(l);
+        int n=service.outside.deploy(l,town,owner,from,target,count);
+        if(n>0)service.setDirty();
+        return n;
+    }
     public static int remote(ServerLevel l,UUID owner,int town){return get(l).outside.count(owner,town);}
+    public static boolean fieldContact(ServerLevel l,net.minecraft.world.phys.AABB box){
+        if(box.minY>l.getMaxBuildHeight()+96||!CampaignProtection.active(l)||!l.getServer().isSameThread())return false;
+        var area=box.inflate(96);
+        return get(l).outside.nearby(area)||FrontReserve.of(l).near(area);
+    }
     public static void splash(ServerLevel l,Vec3 point,double radius,UUID event,boolean primary){
-        if(l.dimension()!=net.minecraft.world.level.Level.OVERWORLD || !l.getServer().isSameThread())return;
+        if(!VS2ReflectionHelper.isLiveMinecraftLevel(l)||l.dimension()!=net.minecraft.world.level.Level.OVERWORLD || !l.getServer().isSameThread())return;
         var d=CampaignSavedData.get(l);
         if(!d.enabled || d.paused)return;
         var data=get(l);
@@ -151,7 +170,11 @@ public final class RegionOrders extends SavedData {
         ServerLevel l=e.getServer().overworld();
         if(l==null || !VS2ReflectionHelper.isLiveMinecraftLevel(l))return;
         RegionOrders service=get(l);
-        if(l.getGameTime()%20==7 && service.outside.tick(l,service.enabled))service.setDirty();
+        if(l.getGameTime()%20==7){
+            if(service.outside.tick(l,service.enabled))service.setDirty();
+            var siege=CampaignSiegeData.get(l);
+            siege.territory.tick(l,siege,service.outside);
+        }
         if(service.enabled)service.run(l,l.getGameTime());
         else if(l.getGameTime()%5==0){service.helicopters.begin();service.helicopters.finish(l);}
     }

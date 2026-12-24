@@ -1,6 +1,12 @@
 package com.yourname.radaraddon.campaign.soldier;
 
 import com.yourname.radaraddon.bread.cannon.AaLauncherAmmo;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.bread.rpg.BreadRpgRules;
+import com.yourname.radaraddon.bread.rpg.BreadRpgCollision;
+import com.yourname.radaraddon.BreadMissileVsSafety;
+import com.yourname.radaraddon.eo.OpticalObscurants;
+import com.yourname.radaraddon.eo.OpticalChannel;
 import com.yourname.radaraddon.bread.cannon.ManpadsLauncherOps;
 import com.yourname.radaraddon.bread.entity.AntiairmissiletansheEntity;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
@@ -303,30 +309,74 @@ public final class SoldierFire {
         return true;
     }
 
-    /**
-     * SOLDIER-3: the RPG soldier's HE rocket at a player's vehicle - this mod's FarrocketexplosiontansheEntity (its own blast and
-     * block damage), led and lifted by SoldierRocket, scattered SoldierRocket.SPREAD_DEG, stamped CampaignSource (soldiers and
-     * the campaign's interceptors leave it alone). velTick: the vehicle's velocity, blocks a tick.
-     */
-    static boolean rocket(ServerLevel l, SoldierBody soldier, Vec3 aim, Vec3 velTick, Random rng) {
-        var s = soldier.mob();
-        if (!VS2ReflectionHelper.isLiveMinecraftLevel(l)) return false;
-        Vec3 eye = s.getEyePosition();
-        Vec3 look = aim.subtract(eye);
-        if (look.lengthSqr() < 1e-6) return false;
-        Vec3 from = eye.add(look.normalize().scale(1.2));
-        Vec3 v = velTick == null ? Vec3.ZERO : velTick;
-        double[] d = SoldierRocket.aim(new double[]{from.x, from.y, from.z}, new double[]{aim.x, aim.y, aim.z}, new double[]{v.x, v.y, v.z});
-        double[] far = {from.x + d[0] * 100, from.y + d[1] * 100, from.z + d[2] * 100};
-        d = SoldierShot.scatter(new double[]{from.x, from.y, from.z}, far, SoldierRocket.SPREAD_DEG, rng);
-        net.minecraft.world.entity.projectile.AbstractArrow r = new com.yourname.radaraddon.bread.entity.FarrocketexplosiontansheEntity(
-                MianbaosModernwarfareModEntities.FARROCKETEXPLOSIONTANSHE.get(), s, l);
+    /** Require a real, visible hull voxel. A nearest AABB corner can be empty. */
+    static Vec3 visibleHull(ServerLevel l,Vec3 eye,long id,Vec3 fallback,int member){
+        var hull=VsPhysics.loadedShipById(l,id);
+        if(hull==null)return null;
+        var box=VsPhysics.worldBounds(hull);
+        var center=box==null?fallback:box.getCenter();
+        for(int j=0;j<3;j++){
+            if(j>0 && !SoldierPathBudget.ray(l.getGameTime(),1))break;
+            Vec3 p=j==0?center:j==1?fallback:center.add(0,((member&1)==0?1:-1)*Math.min(1.4,box==null?.5:box.getYsize()*.22),0);
+            Vec3 delta=p.subtract(eye);
+            if(delta.lengthSqr()<1)continue;
+            var hit=WorldShipRayClip.clipShip(l,id,eye,p.add(delta.normalize().scale(4)));
+            if(hit==null || hit.miss() || hit.location()==null)continue;
+            return hit.location().add(delta.normalize().scale(.28));
+        }
+        return null;
+    }
+
+    static boolean rocket(ServerLevel l,SoldierBody soldier,Vec3 aim,Vec3 velTick,Random rng,long ship) {
+        if(!(soldier.mob() instanceof SoldierMob s) || !VS2ReflectionHelper.isLiveMinecraftLevel(l))return false;
+        long now=l.getGameTime();
+        int kit=s.kit();
+        if(now<s.roundReady || s.isPassenger())return false;
+        Vec3 eye=s.getEyePosition(),base=eye.add(0,-.19,0);
+        var hull=ship>0?VsPhysics.loadedShipById(l,ship):null;
+        if(ship>0){
+            if(hull==null)return false;
+            var voxel=visibleHull(l,eye,ship,aim,soldier.member());
+            if(voxel==null)return false;
+            aim=voxel;
+        }
+        if(base.distanceTo(aim)<SoldierRocket.MIN_RANGE || base.distanceTo(aim)>SoldierRocket.reach(kit)+2)return false;
+        Vec3 from=base.add(aim.subtract(base).normalize().scale(.88));
+        Vec3 pointVelocity=hull==null?null:VsPhysics.pointVelocity(hull,aim);
+        Vec3 v=pointVelocity==null?velTick:pointVelocity.scale(.05);
+        if(v==null || !Double.isFinite(v.lengthSqr()))v=Vec3.ZERO;
+        var point=SoldierRocket.intercept(new double[]{from.x,from.y,from.z},new double[]{aim.x,aim.y,aim.z},
+                new double[]{v.x,v.y,v.z},BreadRpgRules.SPEED);
+        Vec3 impact=new Vec3(point[0],point[1],point[2]);
+        if(!SoldierSmoke.sees(true,()->OpticalObscurants.transmission(l,from,impact,OpticalChannel.TV)) ||
+                soldier.group().friendInLine(soldier,from,impact) ||
+                BreadRpgCollision.clipBlocks(l,eye,base,null,false)!=null ||
+                BreadRpgCollision.clipBlocks(l,base,from,null,false)!=null)return false;
+        double[] d=SoldierShot.scatter(new double[]{from.x,from.y,from.z},point,SoldierRocket.spread(kit),rng);
+        Vec3 path=new Vec3(d[0],d[1],d[2]).scale(impact.distanceTo(from));
+        var obstacle=WorldShipRayClip.clip(l,from,from.add(path),ship);
+        if(obstacle!=null && !obstacle.miss() && obstacle.location().distanceToSqr(from)<path.lengthSqr()-.25)return false;
+        AbstractArrow r=new com.yourname.radaraddon.bread.entity.PortableantitankrockettansheEntity(
+                MianbaosModernwarfareModEntities.PORTABLEANTITANKROCKETTANSHE.get(),s,l);
         r.setOwner(s);
-        r.setPos(from.x, from.y, from.z);
-        r.shoot(d[0], d[1], d[2], (float) SoldierRocket.SPEED, 0f);
+        r.setPos(from.x,from.y,from.z);
+        r.shoot(d[0],d[1],d[2],BreadRpgRules.SPEED,0);
+        r.setNoGravity(true);
         r.setSilent(true);
-        if (soldier.stamp() != 0) r.getPersistentData().putLong("CampaignSource", soldier.stamp());
-        if (!l.addFreshEntity(r)) return false;
+        r.pickup=AbstractArrow.Pickup.DISALLOWED;
+        var data=r.getPersistentData();
+        data.putDouble(BreadMissileVsSafety.NBT_SPAWN_X,from.x);
+        data.putDouble(BreadMissileVsSafety.NBT_SPAWN_Y,from.y);
+        data.putDouble(BreadMissileVsSafety.NBT_SPAWN_Z,from.z);
+        data.putLong(BreadMissileVsSafety.NBT_LAUNCH_SHIP,0);
+        data.putBoolean(BreadMissileVsSafety.NBT_INERTIA,true);
+        data.putInt("InfantryAt92",kit==4?2:1);
+        data.putLong("InfantryTarget92",ship);
+        if(soldier.stamp()!=0)data.putLong("CampaignSource",soldier.stamp());
+        if(!l.addFreshEntity(r))return false;
+        s.roundReady=now+SoldierRocket.reload(kit);
+        if(SoldierMob.DEBUG)com.yourname.radaraddon.RadarAddonMod.LOGGER.info(
+                "[InfantryAT] shot={} kit={} ship={} aim={} muzzle={} expected={}",r.getUUID(),kit,ship,aim,from,impact);
         soldier.fired();   // SOLDIER-4A-S: recoil on the clients
         l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.ROCKET_LAUNCHER.get(), SoundSource.HOSTILE, 2.5F, 0.8F);
         Vec3 dir = new Vec3(d[0], d[1], d[2]);

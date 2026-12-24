@@ -60,7 +60,7 @@ public final class RemoteVehicle {
         if(!convoys.readOnly())for(var column:convoys.convoys)for(var truck:column.vehicles)
             if(truck.build==null && ("VIRTUAL".equals(truck.phase) || "LIVE".equals(truck.phase)))campaignUnits.add(truck.unit);
         for(var u:campaignUnits){
-            if(!u.alive() || u.shell || !CampaignIntel.inWorld(u.pos))continue;
+            if(!u.alive() || u.awaitingLift || u.shell || !CampaignIntel.inWorld(u.pos))continue;
             int type=switch(u.kind){
                 case T72 -> CampaignGroundTanks.owns(d,u)?RemoteBattle.TANK:-1;
                 case HELI -> RemoteBattle.HELI;
@@ -98,10 +98,13 @@ public final class RemoteVehicle {
         if(unit!=null){
             if(!unit.alive() || unit.shipId!=hull)return;
             if(frame.fired && unit.ammo>0){unit.ammo--;d.setDirty();}
+            double unattended=frame.loss;
             for(var entry:frame.credit.entrySet()){
                 if(!unit.alive())break;
                 CampaignCombat.damage(l,unit,entry.getValue(),entry.getKey());
+                unattended-=entry.getValue();
             }
+            if(unattended>1e-6 && unit.alive())CampaignCombat.damage(l,unit,unattended,null);
         }else if(frame.loss>0 && hull>0){
             AiCombatMass.remoteLoss(l,hull,frame.loss/(type==RemoteBattle.TANK?150:120));
         }

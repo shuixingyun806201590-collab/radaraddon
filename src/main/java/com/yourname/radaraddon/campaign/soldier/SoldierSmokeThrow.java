@@ -1,58 +1,78 @@
 package com.yourname.radaraddon.campaign.soldier;
 
-import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.bread.entity.SmokelauncherammogoEntity;
-import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * SOLDIER-4B1: a soldier throws one of the mod's smoke rounds (SmokelauncherammogoEntity, as GroundSmokeWorld fires them: no
- * damage, no knockback, no pickup, fused to burst over the spot) at a spot on the ground. Released 0.6 blocks over the eye, 0.6
- * toward the spot; the lob is SoldierSmoke.lob. Server thread; top-level class.
- */
-public final class SoldierSmokeThrow {
-    /**
-     * Release point: AHEAD ahead of the eye toward the spot (off the thrower's own box) and UP above it - over a squad mate's head
-     * (real-game run 11-18: a bounder crossing right in front of the thrower took the round at eye height, the smoke burst at his
-     * feet; the lob only rises from there).
-     */
-    static final double AHEAD = 0.6, UP = 0.6;
+/** A single server-clock action. Membership is captured before windup, availability checked again on release. */
+final class SoldierSmokeThrow {
+    static final int FUSE = 36;
+    final List<SoldierMob> members;
+    private final List<SoldierMob> ready = new ArrayList<>();
+    private final long release;
+    private final int squad;
 
-    private SoldierSmokeThrow() {}
+    SoldierSmokeThrow(ServerLevel level, List<SoldierMob> group) {
+        members = List.copyOf(group);
+        squad = group.get(0).squad();
+        release = level.getGameTime() + SoldierGrenadePose.RELEASE;
+    }
 
-    /** True when the round is in the level (the squad's smoke gap starts then: SoldierSquad.released). */
-    public static boolean toss(ServerLevel l, PathfinderMob thrower, double x, double y, double z) {
-        Vec3 eye = thrower.getEyePosition();
-        double hx = x - eye.x, hz = z - eye.z, d = Math.hypot(hx, hz);
-        if (d < 1.5) return false;
-        double ox = eye.x + hx / d * AHEAD, oz = eye.z + hz / d * AHEAD;
-        double oy = eye.y + UP;
-        // a low ceiling (eaves, a door frame) over the thrower: released at eye height instead (an arrow made in a block sticks there)
-        net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(ox, oy, oz);
-        if (!l.getBlockState(at).getCollisionShape(l, at).isEmpty()) oy = eye.y;
-        double[] lob = SoldierSmoke.lob(d - AHEAD, y - oy);
-        if (lob == null) {
-            if (SoldierMob.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] smoke by {}: no lob to {} {} {} ({} blocks)", thrower.getId(), x, y, z, d);
-            return false;
+    private boolean available(ServerLevel level, SoldierMob actor) {
+        return actor.level() == level && actor.isAlive() && !actor.isRemoved() && actor.squad() == squad
+                && !actor.isPassenger() && !actor.smokeSpent && !actor.isInWater()
+                && !actor.isNoAi() && actor.dazedUntil <= level.getGameTime() && !SoldierPose.flat(actor.pose());
+    }
+
+    int prepare(ServerLevel level) {
+        for (SoldierMob actor : members) {
+            if (!available(level, actor) || actor.grenadeThrowActive()) continue;
+            Vec3 dir = Vec3.directionFromRotation(0, actor.yBodyRot);
+            for (int distance : new int[]{11, 8, 6}) {
+                Vec3 target = actor.position().add(dir.scale(distance));
+                var floor = SoldierGrenadeWorld.clip(level, target.add(0, 3, 0), target.add(0, -4, 0));
+                if (floor == null || floor.miss()) continue;
+                Vec3 aim = floor.location().add(0, .06, 0);
+                if (SoldierGrenadeThrow.arc(level, actor, aim, true) == null) continue;
+                actor.smokeStart(level.getGameTime(), aim);
+                ready.add(actor);
+                break;
+            }
         }
-        double p = Math.toRadians(SoldierSmoke.PITCH);
-        try {
-            AbstractArrow round = new SmokelauncherammogoEntity(MianbaosModernwarfareModEntities.SMOKELAUNCHERAMMOGO.get(), thrower, l);
-            round.setBaseDamage(0);
-            round.setKnockback(0);
-            round.pickup = AbstractArrow.Pickup.DISALLOWED;
-            round.setPos(ox, oy, oz);
-            round.shoot(hx / d * Math.cos(p), Math.sin(p), hz / d * Math.cos(p), (float) lob[0], 0f);
-            round.getPersistentData().putInt("ai_smoke_life", (int) Math.min(120, Math.ceil(lob[1]) + 4));
-            if (!l.addFreshEntity(round)) return false;
-            if (SoldierMob.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] smoke thrown by {} to {} {} {} (speed {}, {} ticks)", thrower.getId(), x, y, z, lob[0], lob[1]);
-            return true;
-        } catch (RuntimeException e) {
-            RadarAddonMod.LOGGER.warn("[Soldier] smoke by {} not thrown", thrower.getId(), e);
-            return false;
+        if (!ready.isEmpty()) for (SoldierMob actor : members) actor.smokeReserved = true;
+        return ready.size();
+    }
+
+    boolean step(ServerLevel level) {
+        if (level.getGameTime() < release) return false;
+        boolean any = false;
+        for (SoldierMob actor : ready) {
+            boolean ok = available(level, actor) && actor.smoking() && actor.smokeAim != null
+                    && actor.position().distanceToSqr(actor.smokeAim) >= 16
+                    && SoldierGrenadeThrow.toss(level, actor,
+                        SoldierGrenadeThrow.arc(level, actor, actor.smokeAim, true), true);
+            actor.smokeEnd(ok);
+            any |= ok;
         }
+        for (SoldierMob actor : members) {
+            actor.smokeReserved = false;
+            if (any) actor.smokeSpent = true;
+        }
+        if (any) {
+            for (SoldierMob actor : members) {
+                if (actor.front != null) actor.front.spentSmoke(actor);
+                if (actor.isRemoved() || actor.squad() != squad) continue;
+                var group = actor.group().squad(actor);
+                if (group != null) group.smokeSpent = true;
+                // A reinforcement can join between windup and release.
+                for (SoldierBody mate : actor.group().mates(actor)) {
+                    if (mate.squad() == squad && mate.side() == actor.side() && mate.mob() instanceof SoldierMob other)
+                        other.smokeSpent = true;
+                }
+                break;
+            }
+        }
+        return true;
     }
 }

@@ -85,6 +85,22 @@ public final class RegionSquads {
         });
     }
 
+    public static int room(ServerLevel l,UUID owner){
+        return FriendRules.room(FriendGroup.countOwner(owner)+RegionOrders.remote(l,owner,-1),
+                FriendGroup.countAll()+RegionOrders.remote(l,null,-1),FriendRules.PER_OWNER);
+    }
+    public static void ground(ServerLevel l,Consumer<Participant> sink){
+        for(var s:FriendGroup.all(l)){
+            if(s.owner==null||s.idle||s.isPassenger()||!s.isAlive()||!s.onGround()||s.squad<0)continue;
+            sink.accept(new Participant("F"+s.squad,s.owner,s.homeTown,Participant.FOOT,s.getX(),s.getZ(),1,true,true));
+        }
+        for(var s:SiegeInfantry.everyone())if(s.level()==l&&s.isAlive()&&!s.isPassenger()&&s.onGround()&&s.squad>=0)
+            sink.accept(new Participant("S"+s.squad,null,s.town,Participant.FOOT,s.getX(),s.getZ(),1,true,true));
+    }
+    public static String smoke(ServerLevel l,Participant p){
+        return SquadSmoke.command(l,FriendGroup.of(l,p.owner()).stream().filter(s->s.isAlive()&&!s.idle&&s.postGroup==null
+                && p.key().equals("F"+s.squad)).toList());
+    }
     static Vec3 goal(ServerLevel l,String key,double y) {
         return RegionOrders.location(l,key,y);
     }

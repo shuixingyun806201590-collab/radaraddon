@@ -27,6 +27,10 @@ public final class OpticalObscurants {
         if (!tag.contains(BORN) || tag.getLong(BORN)>now) tag.putLong(BORN,now-Math.max(0,legacyAge));
         return (int)Math.min(320,Math.max(legacyAge,now-tag.getLong(BORN)));
     }
+    /** Reinstall the original expiry when loading an infantry smoke screen. */
+    public static void screen(ServerLevel level, UUID id, Vec3 at, long born, long expires) {
+        if (VsPhysics.isLiveLevel(level)) field(level).put(new OpticalSmokeVolume(id, at, 6, born, expires, false));
+    }
     public static void fire(ServerLevel level, BlockPos pos) {
         if (!VsPhysics.isLiveLevel(level)) return;
         long now = level.getGameTime(); Vec3 point = Vec3.atCenterOf(pos);

@@ -32,6 +32,7 @@ public final class CampaignNuke {
         if(!CampaignRuntime.enabled(l)||at==null||!Double.isFinite(at.lengthSqr()))return;
         CampaignSavedData d=CampaignSavedData.get(l);
         double s=Math.max(.25,Math.min(2,scale)),nodeR=NODE_RADIUS*s,kill=KILL_RADIUS*s,reach=DAMAGE_RADIUS*s,siteR=SITE_RADIUS*s,sink=TAOV_SINK_RADIUS*s;
+        RegionOrders.splash(l,at,reach,event,true);
         int nodes=0,units=0,sites=0;
         // 1. Nodes at ground zero: every fixed component goes, the node is marked so it never becomes a stronghold or is rebuilt in place.
         for(CampaignNode n:d.nodes.values()){

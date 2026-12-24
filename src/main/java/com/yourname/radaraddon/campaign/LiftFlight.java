@@ -1,0 +1,150 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.IffRegistry;
+import com.yourname.radaraddon.ai.tac.GaDropRun;
+import com.yourname.radaraddon.compat.taov.TaovFactionBridge;
+import com.yourname.radaraddon.munition.terrain.AmmoChunkLeases;
+import com.yourname.radaraddon.radionet.AirdropCatalog;
+import com.yourname.radaraddon.radionet.CampaignLiftPlane;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+import java.util.*;
+import static com.yourname.radaraddon.campaign.LiftRules.*;
+
+/** Persistent flight track. Its identity stays constant through observation, staging and withdrawal. */
+final class LiftFlight {
+    final long contact,created;
+    final UUID key;
+    final int side;
+    final List<LiftCargo> cargo=new ArrayList<>(2);
+    Vec3 position,dir=Vec3.ZERO,velocity=Vec3.ZERO,zone;
+    boolean gone;
+    transient CampaignLiftPlane plane;
+    private long nextAttempt;
+    private transient long queued=-1;
+    private transient boolean failedStage;
+    LiftFlight(long contact,UUID key,long created,int side) {
+        this.contact=contact;this.key=key;this.created=created;this.side=side;
+    }
+    boolean accepts(LiftCargo c,int faction,long now){
+        return !gone && position==null && !cargo.isEmpty() && pair(side==faction,
+                c.people>0 || cargo.get(0).people>0,cargo.size(),now-created,flat(cargo.get(0).pad,c.pad));
+    }
+    private static double flat(Vec3 a,Vec3 b){return Math.hypot(a.x-b.x,a.z-b.z);}
+    private void depart(ServerLevel l) {
+        zone=cargo.get(0).pad;
+        Vec3 delta=cargo.get(cargo.size()-1).pad.subtract(zone).multiply(1,0,1);
+        double heading=Math.toRadians(Math.floorMod(key.getLeastSignificantBits(),360));
+        dir=delta.lengthSqr()>1?delta.normalize():new Vec3(Math.sin(heading),0,Math.cos(heading));
+        double high=Math.max(l.getMaxBuildHeight()+90,zone.y+115);
+        position=zone.subtract(dir.scale(AirdropCatalog.SPAWN_DIST)).add(0,high-zone.y,0);
+    }
+    boolean active(){return !gone && position!=null;}
+    boolean friendly(){return side<0;}
+    boolean aboard(){for(var c:cargo)if(c.state==ABOARD)return true;return false;}
+    void destroy(ServerLevel l) {
+        for(var c:cargo){
+            if(c.state==ABOARD)c.landing=CampaignSavedData.get(l).clock;
+            c.state=shotDown(c.state);
+        }
+        gone=true;unload(l);
+    }
+    void unload(ServerLevel l){
+        if(plane!=null){plane.remove(l);plane=null;}
+        if(queued>=0){AmmoChunkLeases.release(l,key);queued=-1;}
+    }
+    private void stage(ServerLevel l,ServerPlayer viewer,long now) {
+        if(queued<0)queued=now;
+        var owner=cargo.isEmpty()?null:cargo.get(0).owner;
+        ServerPlayer friend=owner==null?null:l.getServer().getPlayerList().getPlayer(owner);
+        if(friend==null)friend=viewer;
+        String team=friendly()?TaovFactionBridge.teamKey(friend):"campaign_"+side+"_"+key;
+        if(team==null || team.isBlank())team=friend.getUUID().toString();
+        int iff=friendly()?IffRegistry.get(l,CampaignIntel.playerShip(friend)):9;
+        plane=CampaignLiftPlane.stage(l,key,position,zone,dir,friendly(),team,iff>0?iff:1);
+        nextAttempt=now+10;
+        if(plane==null && now-queued>200){
+            failedStage=true;
+            unload(l);
+        }
+    }
+    /** True if this tick spent the single expensive physical assembly attempt. */
+    boolean tick(ServerLevel l,CampaignSavedData d,boolean canStage){
+        if(gone)return false;
+        if(position==null){
+            if(d.clock-created<BATCH)return false;
+            if(cargo.isEmpty()){gone=true;return false;}
+            depart(l);
+        }
+        boolean loaded=aboard();
+        if(!loaded && plane==null){gone=true;unload(l);return false;}
+        ServerPlayer nearest=null;double range=Double.MAX_VALUE;
+        for(var p:l.players())if(!(p instanceof net.minecraftforge.common.util.FakePlayer)){
+            double r=flat(CampaignIntel.playerPos(p),position);
+            if(r<range){nearest=p;range=r;}
+        }
+        boolean combat=CampaignCombat.engagedNear(l,position,800);
+        if(plane!=null && range>2600 && !combat)unload(l);
+        boolean attempted=false;
+        Vec3 last=position;
+        if(plane==null && !failedStage && nearest!=null && (range<1750 || combat)){
+            if(!canStage || d.clock<nextAttempt){velocity=Vec3.ZERO;return false;}
+            stage(l,nearest,d.clock);attempted=true;
+            if(plane==null && !failedStage){velocity=Vec3.ZERO;return true;}
+        }
+        if(plane!=null){
+            int result=plane.tick(l,loaded);
+            if(result<0 || result==1){destroy(l);return attempted;}
+            if(result==2){
+                failedStage=true;unload(l);
+            }else{
+                if(!plane.flying() || plane.pos()==null){velocity=Vec3.ZERO;return attempted;}
+                position=plane.pos();
+            }
+        }
+        if(plane==null){
+            double speed=zone.subtract(position).dot(dir)>AirdropCatalog.IP_DIST?GaDropRun.CARGO_CRUISE:GaDropRun.CARGO_RUN;
+            position=position.add(dir.scale(speed/20));
+        }
+        velocity=position.subtract(last).scale(20);
+        if(velocity.lengthSqr()>400*400)velocity=Vec3.ZERO;
+        double travel=flat(position,last);
+        for(var c:cargo)if(c.state==ABOARD){
+            Vec3 v=c.pad.subtract(position);
+            if(crossed(v.dot(dir),v.x*dir.z-v.z*dir.x,travel) && position.y>c.pad.y+24){
+                c.release(position.subtract(dir.scale(12)).add(0,-5,0),d.clock);
+            }
+            break;
+        }
+        if(plane==null && position.subtract(zone).dot(dir)>AirdropCatalog.EXIT_DIST)destroy(l);
+        return attempted;
+    }
+    CompoundTag tag(){
+        var t=new CompoundTag();t.putLong("id",contact);t.putUUID("key",key);t.putLong("created",created);
+        t.putInt("side",side);t.putBoolean("gone",gone);
+        if(position!=null){
+            CampaignUnit.vector(t,"p",position);CampaignUnit.vector(t,"dir",dir);
+            CampaignUnit.vector(t,"zone",zone);CampaignUnit.vector(t,"v",velocity);
+        }
+        var list=new ListTag();for(var c:cargo)list.add(c.tag());t.put("cargo",list);
+        return t;
+    }
+    static LiftFlight load(CompoundTag t){
+        if(!t.hasUUID("key") || !CampaignSavedData.contactId(t.getLong("id")))return null;
+        var f=new LiftFlight(t.getLong("id"),t.getUUID("key"),t.getLong("created"),t.getInt("side"));
+        f.gone=t.getBoolean("gone");
+        if(t.contains("px")){
+            f.position=CampaignUnit.vector(t,"p");f.dir=CampaignUnit.vector(t,"dir");
+            f.zone=CampaignUnit.vector(t,"zone");f.velocity=CampaignUnit.vector(t,"v");
+            if(!CampaignIntel.inWorld(f.position) || !Double.isFinite(f.position.y+f.dir.lengthSqr()+f.velocity.lengthSqr())
+                || !CampaignIntel.inWorld(f.zone) || Math.abs(f.dir.length()-1)>.01)return null;
+        }
+        for(Tag a:t.getList("cargo",Tag.TAG_COMPOUND)){
+            LiftCargo c=LiftCargo.load((CompoundTag)a);
+            if(c!=null && f.cargo.size()<2)f.cargo.add(c);
+        }
+        return f.cargo.isEmpty()?null:f;
+    }
+}

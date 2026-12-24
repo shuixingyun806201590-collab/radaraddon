@@ -76,8 +76,25 @@ public final class FrontReserve {
         apply(frames,0);
     }
 
+    void reinforce(ServerLevel l,long now,java.util.function.ToIntFunction<FrontSector> heat){
+        for(var entry:dormant.entrySet()){
+            int[] count=new int[2];int height=0;
+            for(int j=0;j<2;j++){
+                var roster=entry.getValue()[j];
+                for(int k=0;k<FrontSector.SLOTS;k++)if(roster.watch.known(k)&& !roster.replacement(k)){
+                    height=roster.watch.elevation(k);count[j]++;
+                }
+            }
+            var area=entry.getKey();
+            if(count[0]+count[1]<8 && !armor.containsKey(area.key()))continue;
+            var row=armor.computeIfAbsent(area.key(),key->new FrontTanks());
+            row.quota(heat.applyAsInt(area));
+            row.distant(l,area,count[0],count[1],height,now);
+        }
+    }
+
     private void replenish(FrontRoster r,FrontSector sector,int side){
-        if(r.missing==0)return;
+        if(!r.depleted())return;
         int limit=0;
         for(int i=0;i<FrontSector.SLOTS;i++)if(r.watch.known(i))limit++;
         if(!r.ready(time,limit))return;
@@ -152,19 +169,28 @@ public final class FrontReserve {
         sources.clear();groups.clear();vehicles.clear();
     }
     /** Caller already deduplicated the explosion. Never debit a physical squad here. */
+    public boolean near(net.minecraft.world.phys.AABB box){
+        for(var s:dormant.keySet()){
+            int k=(s.from()+s.to())/2;
+            var e=s.edge();
+            double x=e.x(k,e.at(k)),z=e.z(k,e.at(k)),pad=(s.to()-s.from())*.5+128;
+            if(x+pad>=box.minX && x-pad<=box.maxX && z+pad>=box.minZ && z-pad<=box.maxZ)return true;
+        }
+        return false;
+    }
     public boolean blast(Vec3 center,double radius){
         boolean changed=false;
         for(var pair:dormant.values())for(var r:pair){
             var watch=r.watch;
-            for(int first=0;first<FrontSector.SLOTS;first+=5){
-                double nearest=radius*radius;
-                for(int i=first;i<first+5;i++)if(watch.known(i) && !r.replacement(i))
-                    nearest=Math.min(nearest,center.distanceToSqr(watch.x(i)+.5,watch.elevation(i)+1,watch.z(i)+.5));
-                if(nearest>=radius*radius)continue;
-                double loss=(radius-Math.sqrt(nearest))*4;
-                int group=first/5;
-                watch.damage(r,group,loss,time,center.hashCode()^time);
-                watch.pressure(group,watch.pressure(group)+loss*1.7);
+            // Only off-screen sections are in dormant. Resolve each member once
+            // at their own stored position and never carry damage to a nearby slot.
+            for(int i=0;i<FrontSector.SLOTS;i++){
+                if(!watch.known(i) || r.replacement(i))continue;
+                double d2=center.distanceToSqr(watch.x(i)+.5,watch.elevation(i)+1,watch.z(i)+.5);
+                if(d2>=radius*radius)continue;
+                double loss=FieldDamage.explosion(radius,Math.sqrt(d2));
+                if(!(loss>0))continue;
+                watch.blast(r,i,loss,time);
                 changed=true;
             }
         }

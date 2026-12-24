@@ -13,6 +13,7 @@ final class FrontMarch {
     final boolean assault;
     private int cursor;
     private long nextPath,progress;
+    private int jumps;
 
     FrontMarch(List<BlockPos> route,boolean assault,long now){
         this.route=route;this.assault=assault;progress=depart=now;
@@ -48,22 +49,31 @@ final class FrontMarch {
             double x=pos.getX()+.5,z=pos.getZ()+.5;
             double dx=x-s.getX(),dz=z-s.getZ(),dy=y-s.getY();
             double dist=dx*dx+dz*dz;
-            if(dist<1.8 && Math.abs(dy)<(assault?.7:1.15)){cursor++;nextPath=0;progress=now;continue;}
+            if(dist<1.8 && Math.abs(dy)<(assault?.7:1.15)){cursor++;nextPath=0;progress=now;jumps=0;continue;}
             if(!assault && now-progress>140)return false;
             // A crater, fence or another soldier can make one exact sample
             // unreachable. Let normal navigation attempt the following sample,
             // but never skip the final destination or snap across a collision.
             if(now-progress>60 && cursor+1<route.size()
                     && (assault?route.get(cursor+1).distSqr(s.blockPosition())<=16*16:dist<9*9)){
-                cursor++;nextPath=0;progress=now;continue;
+                cursor++;nextPath=0;progress=now;jumps=0;continue;
             }
             // The forward parapet has a raised step. Hop from it over the last slab,
             // respecting collision and gravity. No block edits or position snaps.
-            if(dist<3.3 && dy>1 && dy<=2.1 && s.onGround()){
+            if(dist<3.3 && dy>1 && dy<=2.1 && s.onGround() && now>=nextPath){
+                if(++jumps>2)return false;
                 s.getNavigation().stop();
                 double scale=.17/Math.max(.25,Math.sqrt(dist));
                 s.setDeltaMovement(dx*scale,.64,dz*scale);
                 nextPath=now+9;
+            }else if(assault && dist<3.3 && dy<-.7 && dy>=-3.1 && s.onGround() && now>=nextPath){
+                // Vault into verified dry cover. Never teleport, tunnel a wall or loop a blocked jump.
+                if(++jumps>2 || !chunk.getFluidState(pos).isEmpty() ||
+                        !l.noCollision(s,s.getBoundingBox().move(dx,dy,dz)))return false;
+                s.getNavigation().stop();
+                double scale=.20/Math.max(.25,Math.sqrt(dist));
+                s.setDeltaMovement(dx*scale,.18,dz*scale);
+                nextPath=now+11;
             }else if(now>=nextPath && SoldierPathBudget.request(now,s.squad(),s.getId(),false)){
                 nextPath=now+16;
                 if(!ready(l,s.getBlockX(),s.getBlockZ())){

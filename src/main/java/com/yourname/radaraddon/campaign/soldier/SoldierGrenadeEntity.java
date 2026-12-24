@@ -22,7 +22,7 @@ import net.minecraftforge.entity.IEntityAdditionalSpawnData;
 /**
  * A shared Minecraft throwable. The native stack distinguishes the flash effect from the existing item. Vanilla throwable flight and
  * entity collisions stay authoritative; the additional ship-voxel check prevents crossing a loaded VS hull. Impact never
- * causes contact damage: it stops the grenade outside the surface and gravity lets it drop before the fuse expires.
+ * causes contact damage: a solid hit loses energy, a body or ship hit arrests forward movement.
  */
 public final class SoldierGrenadeEntity extends ThrowableItemProjectile implements IEntityAdditionalSpawnData {
     private static final String FUSE_KEY = "SoldierGrenadeFuse", SIDE_KEY = "SoldierGrenadeSide";
@@ -31,6 +31,19 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
     private int spawnOwnerId;
     private int sourceSquad = Integer.MIN_VALUE;
     private boolean detonated;
+    private Vec3 rebound;
+
+    public SoldierGrenadeEntity(ServerLevel level, net.minecraft.world.entity.player.Player player, net.minecraft.world.item.ItemStack stack) {
+        this(SoldierContent.GRENADE, level);
+        setOwner(player);
+        sourceSide = SoldierSide.FRIENDLY;
+        setItem(stack.copyWithCount(1));
+        if (stack.is(SoldierContent.SMOKE_PROP)) fuse = SoldierSmokeThrow.FUSE;
+    }
+    void asSmoke() {
+        setItem(new net.minecraft.world.item.ItemStack(SoldierContent.SMOKE_PROP));
+        fuse = SoldierSmokeThrow.FUSE;
+    }
 
     public SoldierGrenadeEntity(EntityType<? extends SoldierGrenadeEntity> type, Level level) {
         super(type, level);
@@ -87,7 +100,9 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
         if (shipStop != null) setDeltaMovement(shipStop.subtract(from));
         // End gateways test the portal cooldown directly rather than canChangeDimensions(). Neither portal may request terrain.
         setPortalCooldown();
+        rebound = null;
         super.tick();
+        if (rebound != null) setDeltaMovement(rebound);
         if (shipStop != null && position().distanceToSqr(shipStop) < 1.0e-6) {
             setDeltaMovement(0, -SoldierGrenadeBallistics.GRAVITY, 0);
             hasImpulse = true;
@@ -98,6 +113,13 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
 
     @Override
     protected void onHitBlock(BlockHitResult hit) {
+        Vec3 v = getDeltaMovement();
+        Vec3 normal = Vec3.atLowerCornerOf(hit.getDirection().getNormal());
+        double impact = v.dot(normal);
+        if (impact < -.15) {
+            // Short, damped rebound. Install after the vanilla step to avoid an extra move on impact.
+            rebound = v.subtract(normal.scale(impact)).scale(.24).subtract(normal.scale(.14 * impact));
+        }
         stopAt(hit.getLocation());
     }
 
@@ -130,6 +152,12 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
     private void detonate() {
         if (!(level() instanceof ServerLevel server) || detonated) return;
         Vec3 at = position();
+        if (getItem().is(SoldierContent.SMOKE_PROP)) {
+            detonated = true;
+            SquadSmoke.cloud(server, at);
+            discard();
+            return;
+        }
         // Even ExplosionInteraction.NONE computes vanilla blast/exposure rays. Guard those reads before invoking it.
         if (!SoldierGrenadeWorld.loaded(server, at, at, SoldierGrenadeWorld.BLAST_GUARD)) {
             reject("unavailable blast columns");
@@ -146,8 +174,7 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
             discard();
             return;
         }
-        server.explode(this, server.damageSources().explosion(this, owner), null,
-                at.x, at.y, at.z, SoldierGrenadeBallistics.POWER, false, Level.ExplosionInteraction.NONE);
+        SoldierGrenadeBlast.detonate(server, this, owner);
         discard();
     }
 

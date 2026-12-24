@@ -50,29 +50,33 @@ public final class SoldierGrenadeThrow {
     public static SoldierGrenadePlan plan(ServerLevel level, SoldierMob thrower, LivingEntity target, Vec3 observedChest) {
         if (target == null || !SoldierGrenadeWorld.finite(observedChest)) return null;
         Vec3 aim = observedChest.add(0, -target.getBbHeight() * 0.62 + 0.1, 0);
+        return arc(level, thrower, aim, false);
+    }
+
+    static SoldierGrenadePlan arc(ServerLevel level, SoldierMob thrower, Vec3 aim, boolean smoke) {
         Vec3 from = releasePoint(thrower);
         double dx = aim.x - from.x, dz = aim.z - from.z, horizontal = Math.hypot(dx, dz);
-        if (!SoldierGrenadeRules.range(Math.hypot(aim.x - thrower.getX(), aim.z - thrower.getZ()), aim.y - thrower.getY())
+        if (!smoke && !SoldierGrenadeRules.range(Math.hypot(aim.x - thrower.getX(), aim.z - thrower.getZ()), aim.y - thrower.getY())
                 || !SoldierGrenadeWorld.loaded(level, from, aim, SoldierGrenadeWorld.FLIGHT_GUARD)
-                || !SoldierGrenadeWorld.loaded(level, aim, aim, SoldierGrenadeWorld.BLAST_GUARD)) return null;
+                || !smoke && !SoldierGrenadeWorld.loaded(level, aim, aim, SoldierGrenadeWorld.BLAST_GUARD)) return null;
         WorldShipRayHit hand = SoldierGrenadeWorld.clip(level, thrower.getEyePosition(), from);
         if (hand == null || !hand.miss() || !level.noCollision(new AABB(from.x - 0.125, from.y - 0.125, from.z - 0.125,
                 from.x + 0.125, from.y + 0.125, from.z + 0.125))) return null;
         List<LivingEntity> bodies = level.getEntitiesOfClass(LivingEntity.class, new AABB(from, aim).inflate(12),
                 body -> body.isAlive() && !body.isSpectator());
-        if (bodies.size() > SoldierGrenadeRules.MAX_BODIES || !safeBlast(thrower, aim, bodies)) return null;
+        if (bodies.size() > SoldierGrenadeRules.MAX_BODIES || !smoke && !safeBlast(thrower, aim, bodies)) return null;
         for (int high = 0; high < 2; high++) {
             double[] lob = SoldierGrenadeBallistics.lob(horizontal, aim.y - from.y, high != 0);
-            if (lob == null) continue;
+            if (lob == null || smoke && lob[2] >= SoldierSmokeThrow.FUSE) continue;
             Vec3 velocity = new Vec3(dx / horizontal * lob[0], lob[1], dz / horizontal * lob[0]);
-            Vec3 landing = forecast(level, thrower, from, velocity, aim, bodies);
+            Vec3 landing = forecast(level, thrower, from, velocity, aim, bodies, smoke);
             if (landing != null) return new SoldierGrenadePlan(from, velocity, landing, aim);
         }
         return null;
     }
 
     private static Vec3 forecast(ServerLevel level, SoldierMob thrower, Vec3 from, Vec3 initial,
-                                 Vec3 aim, List<LivingEntity> bodies) {
+                                 Vec3 aim, List<LivingEntity> bodies, boolean smoke) {
         Vec3 position = from, velocity = initial;
         for (int tick = 1; tick <= SoldierGrenadeBallistics.MAX_FLIGHT; tick++) {
             Vec3 to = position.add(velocity);
@@ -103,6 +107,8 @@ public final class SoldierGrenadeThrow {
                 }
             }
             if (contact != null) {
+                if (smoke) return tick < SoldierSmokeThrow.FUSE && contact.distanceToSqr(aim) < 6.25
+                        && contact.distanceToSqr(from) > 16 ? contact : null;
                 if (Math.hypot(contact.x - aim.x, contact.z - aim.z) > SoldierGrenadeRules.LAND_TOLERANCE
                         || Math.abs(contact.y - aim.y) > SoldierGrenadeRules.LAND_TOLERANCE
                         || from.distanceToSqr(contact) < SoldierGrenadeRules.MIN_RANGE * SoldierGrenadeRules.MIN_RANGE
@@ -125,7 +131,7 @@ public final class SoldierGrenadeThrow {
     }
 
     private static boolean safeBlast(SoldierMob thrower, Vec3 point, List<LivingEntity> bodies) {
-        double radiusSq = SoldierGrenadeRules.FRIEND_SAFE * SoldierGrenadeRules.FRIEND_SAFE;
+        double radiusSq = Math.pow(SoldierGrenadeRules.FRIEND_SAFE + 1.5, 2); // also clear the rebound envelope
         for (LivingEntity body : bodies) {
             if (!protectedBody(thrower, body)) continue;
             Vec3 at = body.position().add(0, body.getBbHeight() * 0.5, 0);
@@ -137,8 +143,13 @@ public final class SoldierGrenadeThrow {
     }
 
     public static boolean toss(ServerLevel level, SoldierMob thrower, SoldierGrenadePlan plan) {
+        return toss(level, thrower, plan, false);
+    }
+
+    static boolean toss(ServerLevel level, SoldierMob thrower, SoldierGrenadePlan plan, boolean smoke) {
         if (plan == null || SoldierContent.GRENADE == null || !thrower.isAlive()) return false;
         SoldierGrenadeEntity grenade = new SoldierGrenadeEntity(level, thrower);
+        if (smoke) grenade.asSmoke();
         grenade.setPos(plan.from.x, plan.from.y, plan.from.z);
         grenade.setDeltaMovement(plan.velocity);
         if (!level.addFreshEntity(grenade)) return false;

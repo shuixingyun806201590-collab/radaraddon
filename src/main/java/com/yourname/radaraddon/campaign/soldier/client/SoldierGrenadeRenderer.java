@@ -2,7 +2,7 @@ package com.yourname.radaraddon.campaign.soldier.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.yourname.radaraddon.campaign.soldier.SoldierGrenadePose;
-import com.yourname.radaraddon.campaign.soldier.SoldierKind;
+import com.yourname.radaraddon.campaign.soldier.SoldierContent;
 import com.yourname.radaraddon.campaign.soldier.SoldierMob;
 import com.yourname.radaraddon.campaign.soldier.SoldierRigPlan;
 import com.yourname.radaraddon.fleet.client.SamModels;
@@ -20,7 +20,7 @@ final class SoldierGrenadeRenderer {
     private SoldierGrenadeRenderer() {}
 
     static boolean active(SoldierMob soldier) {
-        return soldier.isAlive() && soldier.deathTime == 0 && soldier.kind() == SoldierKind.RIFLE && soldier.grenadeThrowActive();
+        return soldier.isAlive() && soldier.deathTime == 0 && soldier.grenadeThrowActive();
     }
 
     static boolean ready(boolean rig) {
@@ -35,14 +35,14 @@ final class SoldierGrenadeRenderer {
 
     static void draw(SoldierMob soldier, String body, float[] frame, boolean animating, float partial, int lod,
                      PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
-        if (frame == null || lod >= 2 || !soldier.isAlive() || soldier.deathTime > 0 || !soldier.hasGrenadeKit()) return;
+        if (frame == null || lod >= 2 || !soldier.isAlive() || soldier.deathTime > 0 || !soldier.hasGrenadeKit() && !soldier.smoking()) return;
         boolean action = active(soldier);
         boolean released = soldier.grenadeReleased();
         float age = soldier.grenadeThrowAge(partial);
         boolean hand = SoldierGrenadePose.inHand(action && animating, released, age);
-        boolean belt = SoldierGrenadePose.onBelt(action, released, age, soldier.grenadesLeft());
+        boolean belt = SoldierGrenadePose.onBelt(action, released, age, soldier.smoking() ? 1 : soldier.grenadesLeft());
         if (!hand && !belt) return;
-        ItemStack item = soldier.getOffhandItem();
+        ItemStack item = soldier.smoking() ? new ItemStack(SoldierContent.SMOKE_PROP) : soldier.getOffhandItem();
         if (item.isEmpty()) return;
         pose.pushPose();
         if (SamModels.attachSoldier(body, hand ? "left_forearm" : "body", frame, pose)) {
@@ -50,7 +50,7 @@ final class SoldierGrenadeRenderer {
             if (hand) pose.translate(.375, .78, -.22);   // outside the palm rather than inside the forearm mesh
             else pose.translate(.38, .93, -.21);
             pose.scale(.5f, .5f, .5f);
-            // NONE avoids the grenade's authored FIXED display transform (2x scale, -4 Y translation).
+            // NONE preserves the authored hand scale.
             Minecraft.getInstance().getItemRenderer().renderStatic(item, ItemDisplayContext.NONE, light, overlay,
                     pose, buffers, soldier.level(), soldier.getId());
         }

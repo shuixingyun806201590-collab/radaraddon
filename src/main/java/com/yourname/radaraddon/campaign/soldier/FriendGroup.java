@@ -160,6 +160,7 @@ public final class FriendGroup implements SoldierGroup {
         boolean conflict=false;
         boolean mg = s.kind() == SoldierKind.LMG;
         for (FriendlySoldier[] q : squads) {
+            if(s.remoteId>=FriendRules.SQUAD_BASE && SQUADS.get(q).id!=s.remoteId)continue;
             if(stored!=null && !stored.equals(SQUADS.get(q).mind.identity))continue;
             if(stored!=null)conflict=true;
             if (java.util.Arrays.stream(q).anyMatch(member -> member != null && member.paratrooper() != para)) continue;
@@ -185,7 +186,7 @@ public final class FriendGroup implements SoldierGroup {
                 if(aboard.contains(s.getUUID()) && s.isPassenger())seated.add(s.getUUID());
                 else rest.add(s);
             }
-            if(seated.isEmpty() || rest.isEmpty())continue;
+            if(seated.isEmpty() || rest.isEmpty() || java.util.Arrays.stream(old).anyMatch(s -> s != null && s.smokeReserved))continue;
             var leader=rest.get(0);
             var data=new SoldierSquad(FriendRules.nextSquadId(),-1,-1,leader.getX(),leader.getZ());
             var before=SQUADS.get(old);
@@ -222,6 +223,7 @@ public final class FriendGroup implements SoldierGroup {
                 if(!s.isAlive() || !owner.equals(s.owner) || s.idle || s.postGroup!=null || s.isPassenger()
                     || s.boarding() || s.meetingTransport() || !s.autonomous() || s.squadData.skipPick(l.getGameTime()))
                     return "请等成员离开载具并结束独立指令";
+                if(s.smokeReserved)return "请等齐投烟雾弹结束再重编";
                 if(!members.isEmpty() && members.get(0).paratrooper()!=s.paratrooper())return "不同类型的步兵请分别编组";
                 members.add(s);
             }
@@ -267,6 +269,11 @@ public final class FriendGroup implements SoldierGroup {
         q[m] = s;
         SoldierSquad data = SQUADS.get(q);
         SquadSave.apply(s,data.mind);
+        // Joining a depleted team cannot recreate its charge. Carry depletion through either kind of split.
+        if (s.smokeSpent || data.smokeSpent) {
+            data.smokeSpent = true;
+            for (var mate : q) if (mate != null) mate.smokeSpent = true;
+        }
         s.savedMind=null;
         s.squadData = data;
         int present = 0;
@@ -410,8 +417,8 @@ public final class FriendGroup implements SoldierGroup {
         for (FriendlySoldier s : slots)
             if (s != null && s.isAlive() && s.autonomous()) { lead = s; break; }
         if (lead == null) return;
-        Vec3 point = lead.postGroup != null && assigned.isEmpty() ? SiegePosts.home(lead) : null;
-        if (point == null) point = com.yourname.radaraddon.campaign.CampaignCitySiege.friendlyPoint(
+        Vec3 point = lead.postGroup != null ? SiegePosts.home(lead) : null;
+        if (point == null && lead.postGroup == null) point = com.yourname.radaraddon.campaign.CampaignCitySiege.friendlyPoint(
                 l,lead.position(),lead.objective,lead.postGroup == null && !assigned.isEmpty(),assigned,lead.homeTown);
         if (point != null) assigned.add(BlockPos.containing(point.x,0,point.z).asLong());
         for (FriendlySoldier s : slots) {

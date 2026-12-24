@@ -26,16 +26,19 @@ public final class SoldierContent {
 
     public static final ResourceLocation GRENADE_ID = new ResourceLocation("radaraddon", "soldier_grenade");
     public static EntityType<SoldierGrenadeEntity> GRENADE;
-    static net.minecraft.world.item.Item KIT_PROP, FLASH_PROP;
+    public static EntityType<SoldierSmokeCloud> CLOUD;
+    public static net.minecraft.world.item.Item KIT_PROP, FLASH_PROP, SMOKE_PROP;
     private SoldierContent() {}
 
     @SubscribeEvent
     public static void register(RegisterEvent e) {
         e.register(Registries.ITEM, h -> {
-            KIT_PROP = new net.minecraft.world.item.Item(new net.minecraft.world.item.Item.Properties().stacksTo(1));
+            KIT_PROP = new SoldierThrowableItem();
             h.register(new ResourceLocation("radaraddon","mechanized_kit_prop"), KIT_PROP);
-            FLASH_PROP = new net.minecraft.world.item.Item(new net.minecraft.world.item.Item.Properties().stacksTo(1));
+            FLASH_PROP = new SoldierThrowableItem();
             h.register(new ResourceLocation("radaraddon","infantry_flash"), FLASH_PROP);
+            SMOKE_PROP = new SoldierThrowableItem();
+            h.register(new ResourceLocation("radaraddon","infantry_smoke_grenade"), SMOKE_PROP);
         });
         e.register(Registries.ENTITY_TYPE, h -> {
             SOLDIER = EntityType.Builder.<SiegeSoldier>of(SiegeSoldier::new, MobCategory.MISC)
@@ -47,6 +50,10 @@ public final class SoldierContent {
             GRENADE = EntityType.Builder.<SoldierGrenadeEntity>of(SoldierGrenadeEntity::new, MobCategory.MISC)
                     .sized(0.25f, 0.25f).clientTrackingRange(10).updateInterval(1).build(GRENADE_ID.toString());
             h.register(GRENADE_ID, GRENADE);
+            ResourceLocation smoke = new ResourceLocation("radaraddon", "infantry_smoke_cloud");
+            CLOUD = EntityType.Builder.<SoldierSmokeCloud>of(SoldierSmokeCloud::new, MobCategory.MISC)
+                    .sized(0.1f, 0.1f).noSave().noSummon().clientTrackingRange(12).updateInterval(40).build(smoke.toString());
+            h.register(smoke, CLOUD);
         });
     }
 

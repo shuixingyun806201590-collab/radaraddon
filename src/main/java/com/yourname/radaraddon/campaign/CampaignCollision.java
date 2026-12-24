@@ -10,7 +10,7 @@ public final class CampaignCollision {
     public static boolean nearby(ServerLevel l,AABB sweep){
         if(!CampaignRuntime.enabled(l))return false;
         for(CampaignUnit u:CampaignSavedData.get(l).units.values())
-            if(u.alive()&&!u.live()&&bounds(u).intersects(sweep))return true;
+            if(u.alive()&&!u.awaitingLift&&!u.live()&&bounds(u).intersects(sweep))return true;
         return false;
     }
     public static CampaignContact trace(ServerLevel l,Vec3 from,Vec3 to){return trace(l,from,to,0);}
@@ -18,7 +18,7 @@ public final class CampaignCollision {
         if(!CampaignRuntime.enabled(l))return null;
         CampaignContact best=null;double distance=Double.POSITIVE_INFINITY;
         for(CampaignUnit u:CampaignSavedData.get(l).units.values()){
-            if(!u.alive()||u.live()||u.contact==source)continue;
+            if(!u.alive()||u.awaitingLift||u.live()||u.contact==source)continue;
             AABB box=bounds(u);Vec3 p=box.contains(from)?from:box.clip(from,to).orElse(null);
             if(p!=null&&from.distanceToSqr(p)<distance){distance=from.distanceToSqr(p);best=new CampaignContact(u,p);}
         }
@@ -30,13 +30,13 @@ public final class CampaignCollision {
     public static void blast(ServerLevel l,UUID event,Vec3 at,double power,UUID owner){
         if(!CampaignRuntime.enabled(l))return;
         CampaignSavedData d=CampaignSavedData.get(l);double radius=Math.max(2,power*2);
-        RegionOrders.splash(l,at,Math.min(64,radius),event,true);
+        RegionOrders.splash(l,at,radius,event,true);
         var targets=new java.util.ArrayList<>(d.units.values());
         var convoys=CampaignConvoyData.get(l);
         if(!convoys.readOnly())for(var convoy:convoys.convoys)for(var v:convoy.vehicles)
             if(v.build==null && "VIRTUAL".equals(v.phase) && v.unit.shipId==0)targets.add(v.unit);
         for(CampaignUnit u:targets){
-            if(!u.alive())continue;
+            if(!u.alive() || u.awaitingLift)continue;
             if(u.live()){untracked(l,d,event,u,at,power,owner);continue;}
             boolean remote=u.shipId==0 && !u.shell && "VIRTUAL".equals(u.representation)
                     && (CampaignGroundTanks.owns(d,u) || u.kind==CampaignKind.HELI || CampaignConvoys.owns(u));

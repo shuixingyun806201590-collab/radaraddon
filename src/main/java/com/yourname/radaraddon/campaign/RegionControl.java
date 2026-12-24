@@ -39,7 +39,7 @@ public final class RegionControl {
         return RadioNetFeed.listeners(p.level().dimension(),old.iff,p.level().getGameTime()).contains(p.getUUID())?old.iff:0;
     }
 
-    private static boolean allowedPoint(ServerPlayer p,RegionRequest r,int iff) {
+    static boolean allowedPoint(ServerPlayer p,RegionRequest r,int iff) {
         ServerLevel l=p.serverLevel();
         Vec3 point=new Vec3(r.x()+.5,0,r.z()+.5);
         if(!CampaignIntel.inWorld(point) || !l.getWorldBorder().isWithinBounds(BlockPos.containing(point)))return false;
@@ -100,7 +100,7 @@ public final class RegionControl {
         }
         else {
             int iff=network(p,r);
-            if(service.plans.isEmpty() && r.source()==RADIO && service.snapshotDue(now))
+            if(service.plans.isEmpty() && (r.source()==RADIO||r.source()==HAND) && service.snapshotDue(now))
                 service.scan(l,CampaignSavedData.get(l),now);
             RegionTask before=service.membership(p.getUUID());
             long version=before==null?0:before.version;
@@ -110,7 +110,7 @@ public final class RegionControl {
             data.putString("reply",reply);
             data.putString("op",r.action());
             data.putInt("iff",iff);
-            snapshot(p,service,data,iff,r.source()==RADIO);
+            snapshot(p,service,data,iff,r.source()==RADIO||r.source()==HAND);
         }
         RadioNetChannel.sendTo(p,new RegionSnapshot(r.screen(),data));
     }

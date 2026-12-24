@@ -1,7 +1,10 @@
 {
   "radaraddon.camp.build": "搭建队包 %s%%",
-  "item.radaraddon.infantry_flash": "闪光弹（特种部队）",
-  "item.radaraddon.mechanized_kit_prop": "手雷（近卫坦克师展示道具）",
+  "item.radaraddon.infantry_flash": "M84 闪光弹",
+  "item.radaraddon.infantry_smoke_grenade": "M18 烟雾弹",
+  "item.radaraddon.infantry_throw.hint": "按住使用键蓄力，松开投掷。瞄准地面可控制落点。",
+  "item.radaraddon.infantry_throw.smoke": "灰白烟幕持续 30 秒，遮挡双方视线，削弱热成像。",
+  "item.radaraddon.mechanized_kit_prop": "木柄手榴弹",
   "block.radaraddon.heavy_era_lvse": "重型爆炸反应装甲 1（绿色竖置）",
   "block.radaraddon.heavy_era_lvse_2": "重型爆炸反应装甲 2（绿色竖置）",
   "block.radaraddon.heavy_era_lvse_3": "重型爆炸反应装甲 3（绿色竖置）",

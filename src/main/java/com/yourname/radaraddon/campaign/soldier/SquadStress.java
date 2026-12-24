@@ -18,6 +18,11 @@ public final class SquadStress {
     void retainMembers(Set<UUID> members){witnesses.keySet().retainAll(members);}
     public SquadMood mood(){return state;}
     public int pressure(){return (fifths+2)/5;}
+    void resumeRemote(double pressure,long now){
+        if(!Double.isFinite(pressure))return;
+        fifths=(int)Math.round(5*Math.max(0,Math.min(100,pressure)));clock=last=now;
+        change(fifths>=325?SquadMood.PINNED:fifths>=150?SquadMood.NERVOUS:SquadMood.CALM,now);
+    }
     public long since(){return changed;}
     public long lastEvent(){return last;}
     public void report(long now,UUID who,int weight,boolean alone){

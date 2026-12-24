@@ -11,7 +11,7 @@ import java.util.*;
 
 final class RadioSquadOrders {
     private RadioSquadOrders(){}
-    static final Set<String> OPS=Set.of("split","merge","balance","line","lineAdd","omit","earlier","place");
+    static final Set<String> OPS=Set.of("smoke","signal","split","merge","balance","line","lineAdd","omit","earlier","place");
 
     private static boolean allowed(ServerPlayer p,RegionOrders service,RegionTask parent,Participant u,int iff){
         return u!=null && u.type()==Participant.FOOT && u.key().startsWith("F") && visible(p,service,parent,u,iff);
@@ -58,7 +58,8 @@ final class RadioSquadOrders {
         out.putIntArray("path",path);
     }
     static String apply(ServerPlayer p,RegionRequest r,RegionOrders service,RegionTask parent,int iff,CompoundTag out){
-        if(r.source()!=RegionRequest.RADIO)return "请使用战术电台";
+        boolean utility=r.action().equals("smoke")||r.action().equals("signal");
+        if(r.source()!=RegionRequest.RADIO&&(!utility||r.source()!=RegionRequest.HAND))return "请使用战术电台";
         String[] args=r.arg().split("[|]",-1);
         String[] keys=args[0].split(",",-1);
         Set<String> picked=new LinkedHashSet<>(Arrays.asList(keys));
@@ -70,6 +71,22 @@ final class RadioSquadOrders {
             sizes.add(u.size());
         }
         String action=r.action();
+        if(utility){
+            if(args.length!=1||picked.isEmpty())return "请先选中班组";
+            if(action.equals("signal")){
+                if(!RegionControl.allowedPoint(p,r,iff))return "标记点无效";
+                var nearest=picked.stream().map(service.units::get)
+                    .min(Comparator.comparingDouble(u->Math.hypot(r.x()-u.x(),r.z()-u.z()))).orElseThrow();
+                return FieldSignals.request(p.serverLevel(),nearest.x(),nearest.z(),r.x(),r.z());
+            }
+            int done=0;String reply="无法投烟";
+            for(String key:picked){
+                var unit=service.units.get(key);
+                reply=service.outside.smoke(p.serverLevel(),unit);
+                if(reply.startsWith("§a")){service.setDirty();done++;}
+            }
+            return picked.size()==1||done==0?reply:"§a已下令投烟 "+done+" / "+picked.size()+" 班";
+        }
         if(action.equals("split") || action.equals("balance") || action.equals("merge")){
             if(args.length!=1)return "编组无效";
             var result=new ArrayList<String>();

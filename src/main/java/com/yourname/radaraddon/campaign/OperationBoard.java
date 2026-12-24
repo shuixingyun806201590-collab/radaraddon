@@ -40,7 +40,7 @@ final class OperationBoard extends SavedData {
         if(made<=0)return;
         CompoundTag counts=plan.getCompound("parties");
         counts.putInt(id.toString(),LandingRules.PARTY-remaining(id)+made);
-        plan.put("parties",counts); setDirty();
+        plan.put("parties",counts); changed();
     }
     boolean guardReady(int slot,long now){return guardWait(slot,now)==0;}
     long guardWait(int slot,long now){
@@ -88,10 +88,49 @@ final class OperationBoard extends SavedData {
         absent=Math.min(61,absent+1);
         phase(started?"暂离战场":"等待抵达",plan.getInt("held"),plan.getInt("total"));
     }
-    void start(){
+    String mode(){return plan.contains("battle92")?plan.getString("battle92"):plan.getBoolean("landing")?"登陆战":"地面战";}
+    UUID sponsor(){return plan.hasUUID("owner")?plan.getUUID("owner"):null;}
+    void credits(Map<UUID,Integer> town,List<Map<UUID,Integer>> recent,boolean save){
+        if(active()<0)return;
+        if(save){
+            var list=new ListTag();
+            for(int i=-1;i<recent.size();i++){
+                var row=new CompoundTag();
+                (i<0?town:recent.get(i)).forEach((id,n)->row.putInt(id.toString(),n));list.add(row);
+            }
+            plan.put("credits92",list);setDirty();
+        }else{
+            var list=plan.getList("credits92",10);
+            if(list.size()!=recent.size()+1)return;
+            for(int i=0;i<list.size();i++){
+                var row=list.getCompound(i);
+                for(String key:row.getAllKeys())try{
+                    (i==0?town:recent.get(i-1)).put(UUID.fromString(key),row.getInt(key));
+                }catch(IllegalArgumentException ignored){}
+            }
+        }
+    }
+    private String beach(ServerLevel l,UUID id,OperationRequest q){
+        if(!landing(q.id()) || !plan.hasUUID("key") || q.plan()!=plan.getUUID("key").getLeastSignificantBits())return "登陆任务已变更";
+        var d=CampaignSavedData.get(l);
+        if(!d.enabled || d.paused || !matches(CampaignCityData.get(l),q.id()))return "本场暂不可增援";
+        if(!plan.contains("shoreX"))return "未找到可用滩头，请现场登陆";
+        if(remaining(id)<=0)return "本场登陆名额已用完";
+        var cd=CampaignCityData.get(l);
+        var from=new net.minecraft.world.phys.Vec3(plan.getInt("shoreX")+.5,64,plan.getInt("shoreZ")+.5);
+        from=new net.minecraft.world.phys.Vec3(from.x,RemoteVehicle.surface(l,from),from.z);
+        var to=new net.minecraft.world.phys.Vec3(cd.x[q.id()],from.y,cd.z[q.id()]);
+        int n=RegionOrders.deploy(l,q.id(),id,from,to,Math.min(5,remaining(id)));
+        if(n<=0)return "步兵编制已满或滩头不可用，未扣名额";
+        deployed(id,n);
+        return "§a滩头已派出 "+n+" 人，剩余 "+remaining(id);
+    }
+    void start(ServerLevel l){
         absent=0;
         CompoundTag city=map.city(plan.getInt("target"));
-        if(city!=null && "登陆战".equals(city.getString("mode"))){
+        boolean land=CampaignSiegeData.get(l).territory.path(CampaignCityData.get(l),plan.getInt("target"));
+        plan.putString("battle92",land?"地面战":city!=null&&city.getBoolean("coast")?"登陆战":"空降作战");
+        if(city!=null && "登陆战".equals(mode())){
             plan.putBoolean("landing",true);
             if(city.contains("shoreX")){
                 plan.putInt("shoreX",city.getInt("shoreX"));plan.putInt("shoreZ",city.getInt("shoreZ"));
@@ -99,7 +138,7 @@ final class OperationBoard extends SavedData {
         }
         plan.putBoolean("active",true);
         plan.putInt("left",7200);
-        phase("等待抵达",0,0);
+        phase("划分城区",0,0);
         changed();
     }
     void phase(String s,int held,int total){
@@ -163,7 +202,7 @@ final class OperationBoard extends SavedData {
                 else if(b.missingSince<0) b.missingSince=now;
             }
         }
-        String msg=q.action()==EXECUTE?b.execute(l,user,q):edit?b.edit(user,player.getGameProfile().getName(),q,now):"";
+        String msg=q.action()==BEACH?b.beach(l,user,q):q.action()==EXECUTE?b.execute(l,user,q):edit?b.edit(user,player.getGameProfile().getName(),q,now):"";
         b.reply(player,q,msg);
     }
     private void clear(){plan=new CompoundTag();missingSince=-1;changed();}
@@ -221,7 +260,7 @@ final class OperationBoard extends SavedData {
     private void reply(ServerPlayer p,OperationRequest q,String msg){
         CompoundTag t=new CompoundTag();
         if(q.atlas()!=map.version) {t.put("atlas",map.atlas); t.putLong("version",map.version);}
-        if(q.action()!=READ||q.plan()!=revision) {var snapshot=plan.copy();snapshot.remove("parties");snapshot.remove("ifvSlots");snapshot.remove("guardSlots");snapshot.remove("motorSlots");t.put("plan",snapshot);t.putLong("rev",revision);}
+        if(q.action()!=READ||q.plan()!=revision) {var snapshot=plan.copy();snapshot.putInt("quota",remaining(p.getUUID()));snapshot.remove("credits92");snapshot.remove("parties");snapshot.remove("ifvSlots");snapshot.remove("guardSlots");snapshot.remove("motorSlots");t.put("plan",snapshot);t.putLong("rev",revision);}
         if(active()>=0)t.putInt("left",plan.getInt("left"));
         t.putBoolean("available",available(p.serverLevel().getServer().overworld().getGameTime()));
         if(!msg.isEmpty())t.putString("msg",msg);

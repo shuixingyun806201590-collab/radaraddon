@@ -21,6 +21,11 @@ public final class RemoteBattle {
     private double orderX=Double.NaN,orderZ;
     public void objective(double x,double z){orderX=x;orderZ=z;}
     public double loss;
+    private java.util.function.IntPredicate available=i->true;
+    private java.util.function.IntConsumer spent=i->{};
+    public RemoteBattle magazines(java.util.function.IntPredicate loaded,java.util.function.IntConsumer consume){
+        available=loaded;spent=consume;return this;
+    }
     public int seen=-1;
     public boolean fired;
     public final Map<UUID,Double> credit=new LinkedHashMap<>();
@@ -48,8 +53,13 @@ public final class RemoteBattle {
                 int role=roles[n],kit=kits[n];
                 if(SoldierKind.antiAir(role) && nearest[2]!=null && distance[2]<=240)
                     shoot(nearest[2],15*morale);
-                else if(SoldierKind.antiArmor(role) && nearest[1]!=null && distance[1]<=(kit==4?180:90))
-                    shoot(nearest[1],(kit==4?21:11)*morale);
+                else if(SoldierKind.antiArmor(role)){
+                    if(nearest[1]==null || distance[1]<10 || distance[1]>(kit==4?180:90) || !available.test(n))continue;
+                    // One launch, one reload. Armoured units resist this attack more than trucks.
+                    double damage=(kit==4?42:30)*morale;
+                    if(nearest[1].type==TANK)damage*=.80;
+                    shoot(nearest[1],damage);spent.accept(n);
+                }
                 else if(nearest[0]!=null)shoot(nearest[0],RemoteRules.strength(role,kit,distance[0])*morale);
             }
         }else{
@@ -67,6 +77,11 @@ public final class RemoteBattle {
         resolve(units,(observer,target)->{});
     }
     public static void resolve(List<RemoteBattle> units,java.util.function.BiConsumer<RemoteBattle,RemoteBattle> witness){
+        resolve(units,witness,(a,b)->false);
+    }
+    public static void resolve(List<RemoteBattle> units,
+                               java.util.function.BiConsumer<RemoteBattle,RemoteBattle> witness,
+                               java.util.function.BiPredicate<RemoteBattle,RemoteBattle> blocked){
         boolean allies=false,enemies=false;
         for(var unit:units)if(unit.allied())allies=true;else enemies=true;
         if(!allies || !enemies)return;
@@ -89,6 +104,7 @@ public final class RemoteBattle {
                 // Ground units can have an old terrain Y outside loaded chunks.
                 double dy=unit.air() || candidate.air()?unit.y-candidate.y:0;
                 double gap=Math.sqrt(dx*dx+dy*dy+dz*dz);
+                if(gap>250 || blocked.test(unit,candidate))continue;
                 int index=category(candidate);
                 if(!(unit.nativeBody && candidate.nativeBody) && gap<=250 && gap<distance[index]){nearest[index]=candidate;distance[index]=gap;}
                 if(unit.owner!=null && !unit.air() && gap<=sight){

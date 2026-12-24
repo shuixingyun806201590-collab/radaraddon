@@ -45,6 +45,15 @@ public final class CampaignProtection {
         float r=com.yourname.radaraddon.strike.StrikeZoneOps.explosionRadius(ex);if(r<.5f)r=4; // radius unreadable: count it as TNT
         double base=Math.max(20,Math.min(150,15*r)),reach=2*r;
         var source=ex.getDirectSourceEntity();UUID owner=CampaignCombat.owner(source);if(owner==null)owner=CampaignCombat.owner(ex.getIndirectSourceEntity());
+        // Vanilla, CBC (including the old no-Detonate fallback) and third-party explosives.
+        // DestructionExplosion is a compatibility descriptor: its authoritative request has already run.
+        if(!(ex instanceof com.yourname.radaraddon.destruction.DestructionExplosion)){
+            net.minecraft.world.phys.Vec3 point=com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(l,at);
+            if(point!=null){
+                UUID key=source==null?UUID.randomUUID():com.yourname.radaraddon.destruction.WeaponDestruction.mainBlastId(source.getUUID());
+                RegionOrders.splash(l,point,reach,key,true);
+            }
+        }
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
             // Prefilter on the component's own position: node vehicles stand 200-800 blocks from the node centre, and the old 128-block
             // node box skipped them, so bombs next to a Tor never hurt it while its block was still kept out of toBlow (user 10-22).

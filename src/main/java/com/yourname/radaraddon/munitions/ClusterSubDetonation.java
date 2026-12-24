@@ -5,6 +5,11 @@ public final class ClusterSubDetonation implements Comparable<ClusterSubDetonati
     long tick;
     double x, y, z, vx, vy, vz;
     int age;
+    // Only a child that meets missing terrain owns a ticket. Never reuse the parent's identity.
+    java.util.UUID lease;
+    long nextLease;
+    int waiting;
+    net.minecraft.world.phys.Vec3 contact;
     final boolean blocksAllowed;
     final long launchShip;
 

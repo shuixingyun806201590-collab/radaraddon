@@ -2,6 +2,7 @@ package com.yourname.radaraddon.campaign.soldier;
 
 import com.yourname.radaraddon.campaign.CampaignCitySiege;
 import com.yourname.radaraddon.campaign.CampaignIntel;
+import com.yourname.radaraddon.campaign.RegionOrders;
 import com.yourname.radaraddon.campaign.siege.SiegeCapture;
 import com.yourname.radaraddon.campaign.siege.SiegeCity;
 import com.yourname.radaraddon.campaign.siege.SiegeSectors;
@@ -19,26 +20,32 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** Server-thread, one independent register per captured sector. Only live siege units, never chunk saves. */
+/** One garrison per point. The same roster covers live and simulated guards. */
+@net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid="radaraddon")
 public final class SiegePosts {
     private static final Map<Integer, SiegePosts[]> TOWNS = new HashMap<>();
-    private final UUID group = UUID.randomUUID();
+    private final UUID group;
     private final SiegeStrength wave = new SiegeStrength();
     private int cursor;
 
-    private SiegePosts() {}
+    static UUID group(int town,int sector){
+        return UUID.nameUUIDFromBytes(("siege-post/"+town+"/"+sector).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+    private SiegePosts(ServerLevel l,int town,int sector){
+        group=group(town,sector);
+        wave.restore(RegionOrders.remoteGroups(l).postTimers(town,sector));
+    }
 
     public static int alive(ServerLevel l, int town, int sector) {
-        SiegePosts[] posts = TOWNS.get(town);
-        if (posts == null || sector < 0 || sector >= posts.length || posts[sector] == null) return 0;
-        int alive = 0;
-        for (FriendlySoldier s : FriendGroup.of(l,posts[sector].group)) if (s.isAlive() && !s.idle) alive++;
+        int alive = RegionOrders.remoteGroups(l).postCount(town,sector);
+        for (FriendlySoldier s : FriendGroup.of(l,group(town,sector))) if (s.isAlive() && !s.idle) alive++;
         return alive;
     }
 
     static Vec3 home(FriendlySoldier s) {
         SiegeSectors sec = CampaignCitySiege.sectorsOf(s.homeTown);
-        if (sec == null || CampaignCitySiege.holder(s.homeTown,s.homeSector) != SiegeCapture.OURS) return null;
+        if (sec == null || s.homeSector<0 || s.homeSector>=sec.zones.size()
+                || CampaignCitySiege.holder(s.homeTown,s.homeSector)==SiegeCapture.FOE) return null;
         SiegeZone z = sec.zones.get(s.homeSector);
         return new Vec3(z.x+.5,z.level,z.z+.5);
     }
@@ -49,19 +56,27 @@ public final class SiegePosts {
         if (!near.isEmpty() && SoldierContent.SOLDIER != null && CampaignCitySiege.defense(l,town)==null)
             SiegeInfantry.reinforce(town,sec,city.frontTarget(),now,
                     com.yourname.radaraddon.campaign.CampaignSiegeData.frontInterval(l,town,false,SiegeStrength.INTERVAL));
+        if(!CampaignCitySiege.posts(l,town))return;
+        var remote=RegionOrders.remoteGroups(l);
         long interval=com.yourname.radaraddon.campaign.CampaignSiegeData.frontInterval(l,town,true,SiegeStrength.INTERVAL);
         int attempts = 0;
         for (int k = 0; k < posts.length; k++) {
             int i = Math.floorMod(now / 20 + k,posts.length);
             if (city.cap[i].holder != SiegeCapture.OURS) {
-                if (posts[i] != null) posts[i].wave.suspend();
+                if(city.cap[i].holder==SiegeCapture.FOE){
+                    if(remote.endPost(town,i))RegionOrders.remoteDirty(l);
+                    if(posts[i]!=null || !FriendGroup.of(l,group(town,i)).isEmpty())
+                        for(var s:List.copyOf(FriendGroup.of(l,group(town,i))))s.discard();
+                    posts[i]=null;
+                }
                 continue;
             }
-            if (posts[i] == null) posts[i] = new SiegePosts();
-            if (attempts >= 2 || near.isEmpty() || SoldierContent.FRIENDLY == null) continue;
+            if (posts[i] == null) posts[i] = new SiegePosts(l,town,i);
+            if (attempts >= 2 || SoldierContent.FRIENDLY == null) continue;
             SiegePosts post = posts[i];
             int alive = alive(l,town,i);
             int due = post.wave.due(now,alive,SiegeStrength.POST,interval);
+            remote.timers(l,town,i,post.wave.snapshot());
             if (due == 0 || city.cap[i].status != SiegeCapture.IDLE) continue;
             SiegeZone zone = sec.zones.get(i);
             ServerPlayer sponsor = null;
@@ -72,9 +87,18 @@ public final class SiegePosts {
                 double dist = Math.hypot(pos.x-zone.x,pos.z-zone.z);
                 if (dist <= closest) { closest = dist; sponsor = p; }
             }
-            if (sponsor == null) continue;
+            if(sponsor==null){
+                var owner=CampaignCitySiege.remoteSponsor(l,town);
+                if(owner==null)continue;
+                var point=new Vec3(zone.x+.5,zone.level,zone.z+.5);
+                int count=remote.placePost(l,town,i,owner,point,due,alive);
+                for(int n=0;n<count;n++)post.wave.joined();
+                remote.timers(l,town,i,post.wave.snapshot());
+                attempts++;continue;
+            }
             attempts++;
             post.place(l,town,sec,i,zone,sponsor.getUUID(),due,alive);
+            remote.timers(l,town,i,post.wave.snapshot());
         }
     }
 
@@ -110,10 +134,17 @@ public final class SiegePosts {
     }
 
     static void clear(ServerLevel l, int town) {
-        SiegePosts[] posts = TOWNS.remove(town);
-        if (posts == null) return;
-        for (SiegePosts post : posts) if (post != null)
-            for (FriendlySoldier s : List.copyOf(FriendGroup.of(l,post.group))) s.discard();
+        TOWNS.remove(town);
+        if(RegionOrders.remoteGroups(l).endPost(town,-1))RegionOrders.remoteDirty(l);
+        for(var s:List.copyOf(FriendGroup.all(l)))if(s.postGroup!=null && s.homeTown==town)s.discard();
+    }
+
+    @net.minecraftforge.eventbus.api.SubscribeEvent
+    public static void stopping(net.minecraftforge.event.server.ServerStoppingEvent e){
+        ServerLevel l=e.getServer().overworld();
+        if(l==null)return;
+        var remote=RegionOrders.remoteGroups(l);
+        for(var s:List.copyOf(FriendGroup.all(l)))if(s.postGroup!=null)remote.parkPost(l,s);
     }
 
     static void clearTown(int town) {

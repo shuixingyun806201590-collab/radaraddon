@@ -6,7 +6,7 @@ public final class FrontAge {
     public static int stage(long now,long since) {
         if (since<0 || now<since) return 0;
         long age=(now-since)/HOUR;
-        return age>=168?4:age>=36?3:age>=10?2:age>=2?1:0;
+        return age>=168?4:age>=36?3:age>=10?2:1;
     }
     public static String name(int stage) {
         return switch (stage) {
@@ -18,7 +18,8 @@ public final class FrontAge {
         };
     }
     public static long remaining(long now,long since) {
-        int hours=switch (stage(now,since)) {case 0 -> 2; case 1 -> 10; case 2 -> 36; default -> 168;};
+        if(since<0 || now<since)return since<0?0:since-now;
+        int hours=switch (stage(now,since)) { case 1 -> 10; case 2 -> 36; default -> 168;};
         return Math.max(0,hours*HOUR-Math.max(0,now-since));
     }
 }

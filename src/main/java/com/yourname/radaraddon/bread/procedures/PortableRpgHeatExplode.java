@@ -24,7 +24,14 @@ public final class PortableRpgHeatExplode {
 		if (at == null) {
 			return;
 		}
-		BreadRpgBlockBreak.apply(level, hit, BreadRpgTerminal.worldDirection(rocket), true);
+		int removed=BreadRpgBlockBreak.apply(level, hit, BreadRpgTerminal.worldDirection(rocket), true);
+		if (rocket.getPersistentData().contains("InfantryAt92") && Boolean.getBoolean("radaraddon.soldier.debug")) {
+			long target=rocket.getPersistentData().getLong("InfantryTarget92");
+			long actual=hit==null?0:com.yourname.radaraddon.vs2.VsPhysics.shipId(
+					com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,hit.getBlockPos()));
+			com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[InfantryAT] terminal={} target={} ship={} point={} blocks={}",
+					rocket.getUUID(),target,actual,at,removed);
+		}
 		BreadRpgTerminal.hurtLiving(level, rocket, at, BreadRpgRules.HEAT_RADIUS, BreadRpgRules.HEAT_DAMAGE);
 		BreadRpgTerminal.effects(level, at);
 		rocket.discard();

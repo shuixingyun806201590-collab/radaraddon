@@ -38,5 +38,13 @@ public final class SiegeStrength {
     }
 
     public void joined() { if (queued > 0) queued--; }
+    long[] snapshot(){return new long[]{next,queued,lastLimit,interval};}
+    void restore(long[] state){
+        if(state==null || state.length!=4 || state[3]<1)return;
+        next=state[0];
+        queued=(int)Math.max(0,Math.min(POST,state[1]));
+        lastLimit=(int)Math.max(0,Math.min(POST,state[2]));
+        interval=state[3];
+    }
     public void suspend() { queued = 0; next = Long.MIN_VALUE; }
 }

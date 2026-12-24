@@ -64,7 +64,7 @@ public final class CampaignIntel {
     public static boolean airborne(double bottom,double floor){return bottom-floor>AIR_CLEARANCE;}
     public static List<SensorBody> bodies(ServerLevel l,Vec3 origin,double range){
         if(!CampaignRuntime.enabled(l))return List.of();List<SensorBody> result=new ArrayList<>();
-        for(CampaignUnit u:CampaignSavedData.get(l).units.values())if(u.alive()&&!u.live()&&u.pos.distanceToSqr(origin)<=range*range)result.add(body(u,l.getGameTime()));return result;
+        for(CampaignUnit u:CampaignSavedData.get(l).units.values())if(u.alive()&&!u.awaitingLift&&!u.live()&&u.pos.distanceToSqr(origin)<=range*range)result.add(body(u,l.getGameTime()));return result;
     }
     public static SensorBody body(CampaignUnit u,long now){return new SensorBody(u.contact,u.pos.x,u.pos.y,u.pos.z,u.vel.x,u.vel.y,u.vel.z,u.kind.dx,u.kind.dy,u.kind.dz,now,null,false,false,true,u.kind.name());}
     public static void observe(ServerLevel l,Vec3 origin,long ownShip,RadarFrame frame){
@@ -112,9 +112,11 @@ public final class CampaignIntel {
                 coords[n++]=cities.x[i];coords[n++]=cities.z[i];coords[n++]=owned.contains(i)?1:0;
             }
             row.putIntArray("districtSites",java.util.Arrays.copyOf(coords,n));
+            row.put("control92",CampaignSiegeData.get(l).territory.snapshot(region.id));
             regions.add(row);
         }
         data.put("regions",regions);
+        data.put("signals92",CampaignSiegeData.get(l).territory.signals.visible(l.getGameTime()));
         ListTag contacts=new ListTag();var known=CampaignSavedData.get(l).intel.computeIfAbsent(p.getUUID(),k->new LinkedHashMap<>());
         // Fog of war: non-op players get only their own radar contacts as a size class (no type on the wire);
         // node components are represented by the public node icons instead.

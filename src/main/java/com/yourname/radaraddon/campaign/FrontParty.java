@@ -20,6 +20,14 @@ final class FrontParty {
     private final FrontEscort escort=new FrontEscort();
     private final int aheadX,aheadZ;
     private int turns,chargeLeft,chargeIndex,planned,chargeWork;
+    private final boolean[] assaulting=new boolean[FrontSector.SLOTS];
+    private final long[] retryAt=new long[FrontSector.SLOTS];
+    private final int[] retries=new int[FrontSector.SLOTS];
+    private final BlockPos[] checks=new BlockPos[48];
+    private int sweep,guard,patrol;
+    private long stationAt,required;
+    private boolean complete;
+    private FrontParty opposing;
     private long chargeUntil,nextWatch,chargeAt;
     private final int[] search=new int[FrontSector.SLOTS];
     int limit;
@@ -126,7 +134,9 @@ final class FrontParty {
     void attack(ServerLevel l,FrontParty other,long time){
         // Simulation distance or incomplete construction can make the planned
         // complement unattainable. Base the wave on actual occupied posts.
-        if(chargeLeft>0 || troops.count()<10)return;
+        opposing=other;
+        sweep(l,other,time);
+        if(chargeLeft>0 || troops.count()<10 || troops.roster.secured)return;
         chargeLeft=troops.roster.sortie(troops.count(),other.troops.count(),
                 troops.contact(l.getGameTime()) || other.troops.contact(l.getGameTime())
                 || (troops.count()>=10 && other.troops.count()>=10),time,side,area.key());
@@ -177,12 +187,152 @@ final class FrontParty {
         for(int j=0;j<5 && finish==null;j++)finish=floor(l,lane,target+side*(7+j),false);
         if(finish==null || !l.isPositionEntityTicking(finish))return;
         if((m-e.minor(finish.getX(),finish.getZ()))*side>last)path.add(finish);
+        // The next assignment starts at the parapet, even if this short leg is interrupted.
         if(troops.rush(slot,path,l.getGameTime()+Math.max(0,chargeAt-time))){
+            assaulting[slot]=true;retries[slot]=0;retryAt[slot]=time+60;
             troops.roster.chargeAfter=time+FrontRoster.CHARGE_REST;
             chargeLeft--;
         }
     }
+    private boolean inside(SoldierMob s,int sign,int width){
+        int k=e.major(s.getBlockX(),s.getBlockZ());
+        return area.clamp(k)==k && Math.abs(e.minor(s.getBlockX(),s.getBlockZ())-area.line(k,sign))<=width;
+    }
+    // Sample a real walkable plank in every eight-block part. A sealed band may
+    // contain rejected terrain or a collapsed ditch. Missing chunks are unknown.
+    private void sample(ServerLevel l,FrontParty other){
+        required=0;complete=true;
+        Arrays.fill(checks,null);
+        for(int k=area.from(),i=0;k<area.to() && i<checks.length;k+=8,i++){
+            long mask=done.getOrDefault(e.key(Math.floorDiv(k,32),-side,0),0L);
+            if((mask&(FrontStrip.seal(1)|FrontStrip.seal(2)|FrontStrip.seal(3)|FrontStrip.seal(4)))==0)complete=false;
+            if(!other.built(k,0))continue;
+            for(int j=0;j<8;j++){
+                int u=k+(j+4)%8,m=area.line(u,-side);
+                int x=e.x(u,m),z=e.z(u,m);
+                if(CampaignVillages.chunk(l,x,z)==null){complete=false;break;}
+                BlockPos p=other.line(l,u,0);
+                if(p==null)continue;
+                checks[i]=p;required|=1L<<i;break;
+            }
+        }
+        stationAt=l.getGameTime()+80;
+    }
+    private void sweep(ServerLevel l,FrontParty other,long time){
+        boolean advancing=false,occupied=false,opposed=false;
+        var roster=troops.roster;
+        for(int i=0;i<limit;i++){
+            var s=troops.at(i);
+            if(s==null || !s.isAlive())continue;
+            boolean entered=inside(s,-side,area.width(area.clamp(e.major(s.getBlockX(),s.getBlockZ())),-side));
+            if(entered)assaulting[i]=true;
+            if(!assaulting[i])continue;
+            advancing=true;
+            if(!entered || !s.onGround() || s.isInWater())continue;
+            int k=e.major(s.getBlockX(),s.getBlockZ());
+            var floor=other.line(l,k,0);
+            if(floor==null || Math.abs(floor.getY()-s.getY())>1.1)continue;
+            occupied=true;
+            for(int j=0;j<checks.length;j++)if(checks[j]!=null && checks[j].distSqr(s.blockPosition())<36)
+                roster.searched|=1L<<j;
+        }
+        if(!advancing && !roster.secured)return;
+        if(l.getGameTime()>=stationAt)sample(l,other);
+        for(int i=0;i<other.limit;i++){
+            var foe=other.troops.at(i);
+            if(foe==null || !foe.isAlive() || !inside(foe,-side,5))continue;
+            opposed=true;
+            int k=e.major(foe.getBlockX(),foe.getBlockZ());
+            for(int j=Math.max(0,(k-area.from())/8-1);j<=Math.min(checks.length-1,(k-area.from())/8+1);j++)
+                roster.searched&=~(1L<<j);
+        }
+        if(roster.secured && opposed && !occupied){
+            if(++roster.stable>=8){
+                roster.stable=0;roster.secured=false;roster.searched=0;claim(l,other.side);
+            }
+        }else if(roster.secured)roster.stable=0;
+        else if(roster.consolidate(complete?required:0,occupied,opposed)){
+            claim(l,side);
+            chargeLeft=0;
+            roster.chargeAfter=time+FrontRoster.CHARGE_REST;
+            for(int i=0;i<limit;i++)retryAt[i]=0;
+        }
+    }
+    private void claim(ServerLevel l,int claimant){
+        if(e.drill())return;
+        for(int k=area.from()+8;k<area.to();k+=24){
+            int m=area.line(k,-side);
+            CampaignTerritory.claim(l,e.x(k,m),e.z(k,m),claimant==e.home());
+        }
+    }
+    private boolean direct(ServerLevel l,long time){
+        if(opposing==null || limit<=0)return false;
+        // Keep the sweep moving through a full garrison. Reserve a periodic turn
+        // for defenders, with separate cursors so idle posts cannot starve a search.
+        for(int pass=0;pass<2;pass++)for(int n=0;n<limit;n++){
+            boolean priority=(guard%8!=0)==(pass==0);
+            int i=Math.floorMod(priority?sweep++:patrol++,limit);
+            if(priority!=(assaulting[i] && !troops.roster.secured))continue;
+            var s=troops.at(i);
+            if(s==null || !s.isAlive() || retryAt[i]>time || troops.marching(s) || s.grenadeThrowActive())continue;
+            retryAt[i]=time+20;
+            if(!assaulting[i] || troops.roster.secured){
+                // Rotate guarded firing bays. A soldier with a live contact stays with
+                // the normal cover, leaning, friend-line and ammunition checks.
+                int sign=assaulting[i]?-side:side;
+                if(!inside(s,sign,6) || s.recentlyHurt())continue;
+                int here=e.major(s.getBlockX(),s.getBlockZ());
+                int u=area.clamp(here+((i+retries[i]++)%9)-4);
+                int m=area.line(u,sign);
+                boolean cover=i%5==0 || i%5==4 || troops.contact(l.getGameTime());
+                BlockPos post=floor(l,u,m-(cover?side*area.width(u,sign):0),false);
+                if(post==null || !l.isPositionEntityTicking(post) || Math.abs(s.getY()-post.getY())>1.1)continue;
+                if(troops.movePost(s,post))retryAt[i]=time+80;
+                return false;
+            }
+            int here=area.clamp(e.major(s.getBlockX(),s.getBlockZ()));
+            int offset=(e.minor(s.getBlockX(),s.getBlockZ())-area.line(here,-side))*side;
+            if(offset>26 || offset< -10){
+                if(++retries[i]>=5){assaulting[i]=false;retries[i]=0;}
+                continue;
+            }
+            if(inside(s,-side,area.width(here,-side))){
+                int pick=-1;double best=Double.MAX_VALUE;
+                int dir=i%2==0?1:-1;
+                for(int j=0;j<checks.length;j++){
+                    var p=checks[j];
+                    if(p==null || (troops.roster.searched&(1L<<j))!=0)continue;
+                    int delta=e.major(p.getX(),p.getZ())-here;
+                    double score=Math.abs(delta)+(dir*delta<0?15:0);
+                    if(score<best){best=score;pick=j;}
+                }
+                if(pick<0)continue;
+                int target=e.major(checks[pick].getX(),checks[pick].getZ());
+                int u=here+Math.max(-6,Math.min(6,target-here));
+                var next=opposing.line(l,u,0);
+                if(next==null)next=checks[pick];
+                if(next.distSqr(s.blockPosition())<=144 && Math.abs(s.getY()-next.getY())<=1.2 &&
+                        troops.step(s,List.of(next),l.getGameTime()))return true;
+                if(troops.movePost(s,checks[pick]))return true;
+            }else{
+                // Reject flooded, blocked and excessively deep entries. An entrance
+                // which fails is not tried repeatedly while others are available.
+                int nudge=retries[i]++%21;
+                int k=area.clamp(here+(nudge%2==0?nudge/2:-(nudge+1)/2));
+                var base=opposing.line(l,k,0);
+                if(base==null || !l.isPositionEntityTicking(base))continue;
+                int m=area.line(k,-side),w=area.width(k,-side);
+                var lip=floor(l,k,m+side*(w+1),false);
+                var shelf=floor(l,k,m+side*w,false);
+                if(lip==null || shelf==null || lip.getY()-shelf.getY()>3 || lip.getY()-shelf.getY()<0 ||
+                        Math.abs(shelf.getY()-base.getY())>1 || !l.isPositionEntityTicking(lip))continue;
+                if(troops.step(s,List.of(lip,shelf,base),l.getGameTime()))return true;
+            }
+        }
+        return false;
+    }
     void work(ServerLevel l,CampaignSavedData d,CampaignCityData cd,long time){
+        if((++guard&1)==0 && direct(l,time))return;
         if(chargeLeft>0 && (troops.count()>=limit || (++chargeWork&3)!=0)){charge(l,time);return;}
         // One lookout at a time may approach the firing step even during a lull.
         // The ordinary sight and weapon checks still decide whether he can engage.
@@ -235,6 +385,7 @@ final class FrontParty {
                 var start=arrive(l,d,cd,k,home,path);
                 if(start==null || !l.isPositionEntityTicking(start))continue;
                 if(troops.spawn(l,i,start,home,yaw,path)){
+                    assaulting[i]=false;retries[i]=0;retryAt[i]=0;
                     troops.roster.joined(i,time);
                     search[i]=0;
                 }

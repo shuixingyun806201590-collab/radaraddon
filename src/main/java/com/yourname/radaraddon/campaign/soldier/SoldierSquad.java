@@ -34,6 +34,8 @@ public final class SoldierSquad {
     /** SOLDIER-4A #3: a member of this team is actually moving up (ADVANCE) - refreshed by that member every tick. */
     /** Short cosmetic/stride boost on the current order. Never queues a new destination. */
     public long rushUntil;
+    // Stagger shots at the same hull until the previous round can reach it.
+    public long armorTarget,armorWait;
     public long boundingUntil = Long.MIN_VALUE / 2;
     public int boundTeam = -1;
 
@@ -147,6 +149,7 @@ public final class SoldierSquad {
     public boolean tradeKnown, forcePick;
     /** Members the squad was spawned with. */
     public int size;
+    public boolean smokeSpent;
     public long smokeAt = Long.MIN_VALUE / 2;
     /** A throw on: by which member, from when, to where. */
     public int throwBy = -1;

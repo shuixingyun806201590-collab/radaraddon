@@ -138,8 +138,8 @@ public final class OperationScreen extends Screen {
                     String both=pair.first.title+" + "+pair.second.title;
                     info(g,p+42,font.width(both)<=r-l-4?both:shortName(pair.first)+" + "+shortName(pair.second),MUTED);
                 }
-            }else if(base-19>=p+56)info(g,p+42,"我方驻守",MUTED);
-            info(g,p+28,c.getString("mode"),C_ACCENT);
+            }else if(base-19>=p+56)info(g,p+42,c.getBoolean("liberated")?"行省已解放":"未控节点 "+c.getInt("nodesLeft"),MUTED);
+            info(g,p+28,c.getString("mode")+" · "+c.getInt("control")+"%",C_ACCENT);
             if(base-19>=p+70){
                 String coast=c.getBoolean("port")?"港口":c.getBoolean("coast")?"沿海":"内陆";
                 String stage=c.getString("stage");
@@ -162,7 +162,9 @@ public final class OperationScreen extends Screen {
             listY+=15;
         }
         button(g,l,base-19,r-l,16,"<  切换城市  >",false,my>=base-19&&my<base-3&&mx>=l);
-        if(canLaunch()){
+        if(executing()&&plan.getBoolean("landing")&&target()==selected && plan.getInt("quota")>0){
+            button(g,l,base,r-l,20,"派登陆队 · 余 "+plan.getInt("quota"),true,my>=base&&mx>=l);
+        }else if(canLaunch()){
             int split=r-(side<120?38:48);
             button(g,l,base,split-l-2,20,"施行计划",true,my>=base&&mx>=l&&mx<split);
             button(g,split,base,r-split,20,confirm>System.currentTimeMillis()?"确认":"撤销",false,my>=base&&mx>=split);
@@ -185,8 +187,9 @@ public final class OperationScreen extends Screen {
             if(layers[2]){
                 for(Tag t:atlas.getList("cities",10)){
                     CompoundTag c=(CompoundTag)t;
-                    map.district(g,c.getIntArray("district"),c.getBoolean("held"));
+                    map.district(g,c.getIntArray("district"),false);
                 }
+                for(Tag t:atlas.getList("control92",10))new ControlLayer((CompoundTag)t).draw(g,map);
                 for(Tag t:atlas.getList("regions",11))map.path(g,((IntArrayTag)t).getAsIntArray(),true,0xfff68972,1.6f);
             }
             if(layers[1])for(Tag t:atlas.getList("roads",11))map.path(g,((IntArrayTag)t).getAsIntArray(),false,0xd6f5cf93,1.4f);
@@ -278,6 +281,7 @@ public final class OperationScreen extends Screen {
         if(target()<0){
             if("制定作战计划".equals(action()))send(CREATE,selected,new int[0],"");
         }else if(selected!=target())focus(target());
+        else if(executing()&&plan.getBoolean("landing")&&plan.getInt("quota")>0)send(BEACH,target(),new int[0],"");
         else if(executing())focus(target());
         else if(mine()){
             if(confirm>System.currentTimeMillis()){send(CANCEL,0,new int[0],"");confirm=0;tool=0;}

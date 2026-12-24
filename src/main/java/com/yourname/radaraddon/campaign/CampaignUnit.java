@@ -58,6 +58,9 @@ public final class CampaignUnit {
     /** GV-5 地面 AI 坦克（CampaignGroundTanks，可选键，0 = 无）：gvTel = 实体化坦克炮塔 TEL 的船坞坐标（BlockPos.asLong，读档后重新接管火控用）；
      *  gvBuild = 正在建造、还没交给本单位的船号（中途停服后读档删掉这条半成品）。 */
     public long gvTel,gvBuild;
+    /** Newly ordered automatic armor reserves its roster slot while the IL-76 is en route.
+     * Older saves and vehicles returning from virtual travel are already on the ground. */
+    public boolean awaitingLift;
     /** Guard APS budget follows this identity through virtual travel; -1 means an older unit has not been observed yet. */
     public int guardApsRemaining=-1;
     /** PL-016 S5: a town defender's sector (CampaignSiegeTanks; -1 = not a defender). Optional key "siegeSector". */
@@ -89,6 +92,7 @@ public final class CampaignUnit {
         t.putLong("ship",shipId);t.putLong("generation",generation);t.putLong("far",farSince);t.putLong("seen",lastSeen);t.putLong("born",born);t.putLong("threat",lastThreat);t.putLong("restart",restartAfter);
         t.putDouble("hp",hp);t.putDouble("fuel",fuel);t.putDouble("skill",skill);t.putInt("ammo",ammo);t.putInt("decoys",decoys);t.putInt("group",group);t.putInt("route",route);t.putInt("leg",leg);
         if(ace)t.putBoolean("ace",true);t.putBoolean("loadoutKnown",loadoutKnown);t.putBoolean("shell",shell);t.putInt("bvr",bvr);t.putBoolean("pausedHeld",pausedHeld);t.putBoolean("destroyed",destroyed);t.putBoolean("settled",settled);t.putBoolean("radiating",radiating);t.putBoolean("reinforcement",reinforcement);t.putBoolean("retired",retired);t.putLong("hit",lastHit);t.putLong("ended",endedAt);
+        if(awaitingLift)t.putBoolean("awaitingLift",true);
         // Legacy "hull" snapshots are no longer written: every materialization spawns from the TAOV template.
         if(hostile!=null)t.putUUID("hostile",hostile);t.put("pending",pending.copy());if(gvTel!=0)t.putLong("gvTel",gvTel);if(gvBuild!=0)t.putLong("gvBuild",gvBuild);if(siegeSector>=0)t.putInt("siegeSector",siegeSector);
         if(guardApsRemaining>=0)t.putInt("guardApsRemaining",Math.min(4,guardApsRemaining));
@@ -101,6 +105,7 @@ public final class CampaignUnit {
         u.shipId=t.getLong("ship");u.generation=t.getLong("generation");u.farSince=t.getLong("far");u.lastSeen=t.getLong("seen");u.born=t.getLong("born");u.lastThreat=t.getLong("threat");u.restartAfter=t.getLong("restart");
         u.hp=t.getDouble("hp");u.fuel=t.getDouble("fuel");u.skill=t.getDouble("skill");u.ammo=t.getInt("ammo");if(CampaignPacCycle.launcher(u.kind))u.ammo=Math.min(CampaignPacCycle.capacity(u.kind),u.ammo);u.decoys=t.getInt("decoys");u.group=t.getInt("group");u.route=t.getInt("route");u.leg=t.getInt("leg");if(u.route<0||u.route>2)u.route=0;
         if(t.contains("airportOrder",10))u.air=AirMission.read(t.getCompound("airportOrder"));
+        u.awaitingLift=u.kind==CampaignKind.T72 && t.getBoolean("awaitingLift") && u.shipId==0;
         u.ace=t.getBoolean("ace");u.loadoutKnown=t.getBoolean("loadoutKnown");u.shell=t.getBoolean("shell");u.bvr=Math.max(0,t.getInt("bvr"));u.pausedHeld=t.getBoolean("pausedHeld");u.destroyed=t.getBoolean("destroyed");u.settled=t.getBoolean("settled");u.radiating=t.getBoolean("radiating");u.reinforcement=t.getBoolean("reinforcement");u.retired=t.getBoolean("retired");u.lastHit=t.contains("hit")?t.getLong("hit"):-1000;u.endedAt=t.contains("ended")?t.getLong("ended"):-1;
         if(t.hasUUID("hostile"))u.hostile=t.getUUID("hostile");u.pending=t.getCompound("pending").copy();u.gvTel=t.getLong("gvTel");u.gvBuild=t.getLong("gvBuild");u.siegeSector=t.contains("siegeSector")?t.getInt("siegeSector"):-1; // a schema-1 "hull" key is ignored
         if(t.contains("guardApsRemaining",Tag.TAG_INT))u.guardApsRemaining=Math.max(0,Math.min(4,t.getInt("guardApsRemaining")));

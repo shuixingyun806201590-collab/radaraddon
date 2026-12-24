@@ -93,12 +93,11 @@ public final class SoldierBrainGoal extends Goal {
     private boolean duckSearched, inPosition;
     /** SOLDIER-4A-S: the pose last written and for how many ticks (SoldierPose.settle). */
     private int poseNow = SoldierPose.HOLD, poseHeld;
-    /** SOLDIER-4B1: throwing the squad's smoke (to throwTo); the throw pose runs on until throwPoseUntil after the release. */
+    /** During the shared windup and follow-through, stop firing and face the reserved landing point. */
     private boolean throwing;
     private SoldierGrenadeAttack grenades;
     private boolean surging;
     private Vec3 throwTo;
-    private long throwPoseUntil = Long.MIN_VALUE / 2;
     /** SOLDIER-4B1: fan search for a move-up / fall-back spot: 8 blocks out to at most 12. */
     static final double FAN_MIN = 8, FAN_MAX = 12;
     /**
@@ -210,10 +209,23 @@ public final class SoldierBrainGoal extends Goal {
         if (!(s.level() instanceof ServerLevel l) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(l)) return;
         if (brain == null) {
             brain = new SoldierBrain(body.kind());
+            if(SoldierKind.antiArmor(brain.kind) && s instanceof SoldierMob m && m.roundReady>l.getGameTime()){
+                brain.gun.rounds=0;
+                brain.gun.reloadLeft=(int)Math.min(SoldierRocket.reload(m.kit()),m.roundReady-l.getGameTime());
+            }
             rng = new Random(s.getUUID().getLeastSignificantBits() ^ s.getUUID().getMostSignificantBits());
             world = new SoldierWorld(l);
             // launchers cast no shot ray (the missile / rocket flies on its own); gunners' hitscan casts one per round
             sense.shotRay = SoldierKind.launcher(brain.kind) ? () -> {
+                if(SoldierKind.antiArmor(brain.kind) && s instanceof SoldierMob m){
+                    long tick=l.getGameTime();
+                    var team=squadOf();
+                    if(m.roundReady>tick || (team!=null && ship!=0 && team.armorTarget==ship && team.armorWait>tick))return false;
+                    if(ship==0)return shellAt!=null && sees(l,s.getEyePosition(),shellAt,0);
+                    if(aim==null || !SoldierPathBudget.ray(tick,1) || !sees(l,s.getEyePosition(),aim,ship))return false;
+                    for(ServerPlayer p:SoldierPlayers.of(l))if(CampaignIntel.playerShip(p)==ship &&
+                            CampaignIntel.exempt(CampaignSavedData.get(l),p))return false;
+                }
                 if (supportToken == null || ship == 0) return true;
                 if (!supportToken.equals(com.yourname.radaraddon.campaign.FriendlyArmor.campaignToken(l,ship))) {
                     nextLook = l.getGameTime();
@@ -228,7 +240,7 @@ public final class SoldierBrainGoal extends Goal {
                 if (!deploy) return SoldierPathBudget.ray(tick, 1);
                 Vec3 at = aim != null ? aim : lastSeen;
                 return at != null && SoldierPathBudget.ray(tick, 2)
-                        && clear(l, s.position().add(0, .31, 0), at, ship)
+                        && sees(l, s.position().add(0, .31, 0), at, ship)
                         && !body.group().friendInLine(body, s.getEyePosition(), at);
             };
         }
@@ -240,10 +252,14 @@ public final class SoldierBrainGoal extends Goal {
         }
         // SOLDIER-4B3: a due burst sum lands before the sleep check; the shooter killed back by it does nothing more this tick
         if (s instanceof SoldierMob m && !SoldierFire.settle(l, m, burstOver())) return;
-        throwStep(l, now);   // SOLDIER-4B1: before the sleep check - a due throw is never missed
+        throwStep();
         if(s instanceof SoldierMob marcher && marcher.frontMarch!=null && !marcher.grenadeThrowActive()){
             if(grenades!=null)grenades.cancel(now);
-            if(marcher.frontMarch.step(l,marcher,now)){
+            // Short assault legs yield to close contact and suppression. The section
+            // controller can reassign a blocked or completed leg on its next pass.
+            boolean engage=marcher.frontMarch.assault && (now<marcher.dazedUntil ||
+                    marcher.hitDirectlySince(3) || aim!=null && now-seenAt<10 && s.distanceToSqr(aim)<24*24);
+            if(!engage && marcher.frontMarch.step(l,marcher,now)){
                 interruptMove(squadOf(),now,marcher.frontMarch.assault?SoldierPose.RUSH:SoldierPose.WALK);
                 return;
             }
@@ -343,7 +359,7 @@ public final class SoldierBrainGoal extends Goal {
         sense.retreating = retreating;
         sense.breakContact = retreating && (now - squad.retreatSince >= SoldierRetreat.MAX_RUN - 120
                 || now - squad.retreatSince >= 25 && squad.relay.unsupported(now));
-        sense.throwing = throwing || now < throwPoseUntil;
+        sense.throwing = throwing;
         sense.relayMove = squad != null;
         sense.supporting = squad != null && squad.relay.supporting(body.member(), now);
         sense.mayMove = squad == null || squad.relay.mayStart(body.member(), brain.kind == SoldierKind.LMG, retreating, now);
@@ -410,7 +426,7 @@ public final class SoldierBrainGoal extends Goal {
             boolean permitted = mob.pose() != SoldierPose.PRONE && s.isAlive() && s.onGround() && !s.isPassenger() && !s.isInWater() && !s.isInLava()
                     && !sense.yieldTank && !sense.retreating && sense.duck == SoldierThreats.NONE && !sense.duckProne
                     && !sense.newHit && !brain.gun.reloading() && body.group().mayThink(body);
-            grenades.tick(l, squad, now, permitted, throwing || now < throwPoseUntil || squad != null && squad.pending(now));
+            grenades.tick(l, squad, now, permitted, throwing || mob.smokeReserved);
             sense.throwing |= mob.grenadeThrowActive();
         }
         // SOLDIER-4A #3 (after duel: a trade's killer spot is not an own sighting): a squad mate of the other team is moving up
@@ -435,15 +451,15 @@ public final class SoldierBrainGoal extends Goal {
         int kit=s instanceof SoldierMob fitted?fitted.kit():0;
         if(kit>=4 && s instanceof SoldierMob crew){
             crew.setup(now,stopTicks>=3 && aim!=null && !sense.retreating && !s.isPassenger());
-            if(crew.mountTime()<=0 || now-crew.mountTime()<40 || now-crew.swapTime()<(kit==4?160:80))
+            if(crew.mountTime()<=0 || now-crew.mountTime()<40 || (crew.swapTime()>0 && now-crew.swapTime()<(kit==4?160:80)))
                 brain.gun.cooldown=Math.max(brain.gun.cooldown,2);
         }
         brain.step(sense, rng);
         if(brain.fire && kit!=0 && s instanceof SoldierMob operator){
             brain.gun.cooldown=Math.max(brain.gun.cooldown,switch(kit){case 1->5;case 2->19;case 3->6;default->2;});
-            if(kit>=4 && brain.gun.rounds==0){
+            if(kit==5 && brain.gun.rounds==0){
                 operator.swap(now);
-                brain.gun.reloadLeft=kit==4?160:80;
+                brain.gun.reloadLeft=80;
             }
         }
         // Accelerate an already approved move. Stop, retreat, cover and player overrides keep priority.
@@ -537,7 +553,24 @@ public final class SoldierBrainGoal extends Goal {
                     cue = null;
                 } else if (SoldierKind.antiArmor(brain.kind)) {
                     boolean onSpot = aim == null;   // shelling a last seen spot: no lead
-                    if (!SoldierFire.rocket(l, body, at, onSpot ? Vec3.ZERO : shipVel, rng)) brain.gun.reload();
+                    if(SoldierFire.rocket(l,body,at,onSpot?Vec3.ZERO:shipVel,rng,onSpot?0:ship)){
+                        if(s instanceof SoldierMob member){
+                            member.obstructed=0;
+                            if(kit==4)member.swap(now);
+                            brain.gun.reloadLeft=SoldierRocket.reload(kit);
+                        }
+                        if(!onSpot && squad!=null){
+                            squad.armorTarget=ship;
+                            squad.armorWait=now+Math.min(18,Math.max(4,(long)(at.distanceTo(s.position())/6)));
+                        }
+                    }else{
+                        // The gun state reserves a round before committing the entity.
+                        // A blocked muzzle or failed spawn never spends that round.
+                        brain.gun.rounds=1;brain.gun.reloadLeft=0;brain.gun.cooldown=12;
+                        brain.gun.fired=Math.max(0,brain.gun.fired-1);
+                        if(s instanceof SoldierMob member){member.obstructed++;member.nextArmorMove=now+10;}
+                        nextLook=now+1;
+                    }
                     if (onSpot) {
                         RadarAddonMod.LOGGER.debug("[Siege] RPG soldier {} shelled a player's last seen spot {}", s.getId(), at);
                         shellAt = null;
@@ -845,7 +878,7 @@ public final class SoldierBrainGoal extends Goal {
             Vec3 along = aim.subtract(from).multiply(1, 0, 1).normalize().scale(.82);
             deploy = SoldierGrenadeWorld.loaded(level, from.subtract(along), from.add(along), 1)
                     && level.noCollision(s, new net.minecraft.world.phys.AABB(from.subtract(along), from.add(along)).inflate(.28, .29, .28))
-                    && clear(level, from, aim, ship);
+                    && sees(level, from, aim, ship);
             if (deploy) settleUntil = now + 12;
         }
         if (wasLow && !deploy) settleUntil = now + 8;
@@ -929,8 +962,9 @@ public final class SoldierBrainGoal extends Goal {
                 if (a.dist() < SoldierRocket.MIN_RANGE) continue;
                 if (checked >= 4 || checked > 0 && !SoldierPathBudget.ray(tickNow,1)) break;
                 checked++;
-                if (!sees(l,eye,a.pos(),a.shipId())) continue;
-                add(contacts,refs,points,new SoldierContact(SoldierContact.GROUND,a.shipId(),a.dist(),true,false),a.shipId(),a.pos());
+                var point=SoldierFire.visibleHull(l,eye,a.shipId(),a.pos(),body.member());
+                if(point==null || !sees(l,eye,point,a.shipId()))continue;
+                add(contacts,refs,points,new SoldierContact(SoldierContact.GROUND,a.shipId(),eye.distanceTo(point),true,false),a.shipId(),point);
                 break;
             }
         } else if (SoldierKind.antiAir(kind)) {
@@ -950,7 +984,7 @@ public final class SoldierBrainGoal extends Goal {
             if (a != null) add(contacts, refs, points, new SoldierContact(SoldierContact.GROUND, a.shipId(), a.dist(), sees(l, eye, a.pos(), a.shipId()), false), a.shipId(), a.pos());
             addSoldiers(l, eye, range, contacts, refs, points);   // SOLDIER-4D2a: the nearest of the player's soldiers
         }
-        int pick = SoldierTargets.pick(kind, contacts, keep);
+        int pick = SoldierKind.antiArmor(kind)?SoldierTargets.pick(kind,contacts,keep,range):SoldierTargets.pick(kind,contacts,keep);
         supportToken = null;
         person = null;
         npc = null;
@@ -1006,14 +1040,24 @@ public final class SoldierBrainGoal extends Goal {
         List<Vec3> points = new ArrayList<>();
         long keep = SoldierTargets.keepId(0, npc != null ? bits(npc) : 0, 0);
         if (!SoldierKind.launcher(kind)) addSoldiers(l, eye, range, contacts, refs, points);
-        else{
+        else if(SoldierKind.antiArmor(kind)){
+            int checked=0;
+            for(var a:com.yourname.radaraddon.campaign.FriendlyArmor.infantryTargets(l,eye,ship,range)){
+                if(checked>=4 || checked>0 && !SoldierPathBudget.ray(tickNow,1))break;
+                checked++;
+                var point=SoldierFire.visibleHull(l,eye,a.shipId(),a.pos(),body.member());
+                if(point==null || !sees(l,eye,point,a.shipId()))continue;
+                add(contacts,refs,points,new SoldierContact(SoldierContact.GROUND,a.shipId(),eye.distanceTo(point),true,false),a.shipId(),point);
+                break;
+            }
+        }else{
             boolean air=SoldierKind.antiAir(kind);
             var target=com.yourname.radaraddon.campaign.FriendlyArmor.opposing(l,eye,true,air,range);
             if(target!=null && sees(l,eye,target.pos(),target.shipId()))
                 add(contacts,refs,points,new SoldierContact(air?SoldierContact.AIR:SoldierContact.GROUND,
                     target.shipId(),target.dist(),true,false),target.shipId(),target.pos());
         }
-        int pick = SoldierTargets.pick(kind, contacts, keep);
+        int pick = SoldierKind.antiArmor(kind)?SoldierTargets.pick(kind,contacts,keep,range):SoldierTargets.pick(kind,contacts,keep);
         supportToken = null;
         person = null;
         npc = null;
@@ -1030,7 +1074,7 @@ public final class SoldierBrainGoal extends Goal {
             if (squad != null && squad.freshContact(tickNow) && say(squad, SoldierShout.CONTACT, tickNow)) signalUntil = tickNow + (long) SoldierPose.SIGNAL_LEN;
             if (refs.get(pick) instanceof SoldierMob m) npc = m.getUUID();
             else if(refs.get(pick) instanceof Long id){
-                ship=id;shipRef=aim;seenSoldier=false;
+                ship=id;shipRef=VsShipCache.get(l,id).map(info->info.pos()).orElse(aim);seenSoldier=false;
                 shipVel=VsShipCache.get(l,id).map(info->info.vel()==null?Vec3.ZERO:info.vel().scale(.05)).orElse(Vec3.ZERO);
             }
         }
@@ -1143,6 +1187,19 @@ public final class SoldierBrainGoal extends Goal {
     private Vec3 nextTactic(ServerLevel l, SoldierSquad squad, long now, int kind) {
         if (window != null) return null;
         if (brain.state == SoldierBrain.ADVANCE) return tactic;
+        if(SoldierKind.antiArmor(kind) && aim!=null && s instanceof SoldierMob crew &&
+                (crew.obstructed>0 || sense.friendlyInLine) && now>=crew.nextArmorMove &&
+                !body.followPriority() && !sense.retreating && SoldierPathBudget.cover(now)){
+            crew.nextArmorMove=now+(crew.kit()==4?60:25);
+            int[] used={0};
+            int[] point=SoldierFirePos.near(world,s.getBlockX(),s.getBlockY(),s.getBlockZ(),aim.x,aim.z,8,
+                    squad==null?null:squad.claims,body.member(),now,used);
+            SoldierCost.cells(now,used[0]);
+            if(point!=null){
+                crew.obstructed=0;
+                return new Vec3(point[0]+.5,point[1],point[2]+.5);
+            }
+        }
         boolean withdrawing = squad != null && squad.retreating(now);
         if (now < pathRetry || brain.advanceRest > 0 || brain.state == SoldierBrain.COVER || coverFire && !withdrawing
                 || !withdrawing && (brain.engageT < SoldierBrain.ENGAGE_MIN - 10 || aim == null || body.followPriority())
@@ -1318,8 +1375,8 @@ public final class SoldierBrainGoal extends Goal {
         if (st == SoldierBrain.ADVANCE) squad.bounding(body.member(), now);
         if (st == SoldierBrain.ADVANCE && before != SoldierBrain.ADVANCE) inPosition = false;
         boolean reload = st == SoldierBrain.RELOAD && before != SoldierBrain.RELOAD;
-        // SOLDIER-4B1 (PL-022 #10): a bound over open ground in an enemy's sight - the squad's thrower smokes it, calling "smoke!"
-        SoldierBody smokeBy = st == SoldierBrain.ADVANCE && before != SoldierBrain.ADVANCE && body.member() % 2 == 0 && body.side() == SoldierSide.ENEMY
+        // Player-led squads wait for an explicit order. Other squads may screen an exposed advance.
+        SoldierBody smokeBy = st == SoldierBrain.ADVANCE && before != SoldierBrain.ADVANCE && body.member() % 2 == 0 && s instanceof SoldierMob mobile && SquadSmoke.autonomous(mobile)
                 && !squad.retreating(now) && tactic != null && aim != null && s.level() instanceof ServerLevel l ? planSmoke(l, now, squad) : null;
         int line = SoldierShout.forState(before, st, body.member(), reload && nearestMate(SoldierShout.RELOAD_MATE, false) != null, smokeBy != null);
         if (smokeBy != null && squad.shout(SoldierShout.SMOKE, now)) smokeBy.shout(SoldierShout.SMOKE, now);
@@ -1336,58 +1393,20 @@ public final class SoldierBrainGoal extends Goal {
         if (brain.suppressStart) say(squad, SoldierShout.SUPPRESS, now);
     }
 
-    /**
-     * SOLDIER-4B1: smoke for this bound? Open cells on the run (flood budget), the smoke spot between the run and the enemy this
-     * soldier watches, the squad's thrower (SoldierSquad.leader) in reach, the squad's last smoke long ago (SoldierSmoke.want).
-     * Yes: the throw is set on the squad (SoldierSquad.startThrow) and the thrower is returned; no: null.
-     */
-    private SoldierBody planSmoke(ServerLevel l, long now, SoldierSquad squad) {
-        if (squad.pending(now) || squad.grenades.busy(now) || now - squad.smokeAt < SoldierSmoke.SQUAD_GAP) return null;
-        int bx = s.getBlockX(), by = s.getBlockY(), bz = s.getBlockZ(), tx = Mth.floor(tactic.x), tz = Mth.floor(tactic.z);
+    private SoldierBody planSmoke(ServerLevel level, long now, SoldierSquad squad) {
+        if (!(s instanceof SoldierMob actor) || squad.grenades.busy(now) || actor.smokeSpent || actor.smoking()) return null;
+        int bx = s.getBlockX(), bz = s.getBlockZ(), tx = Mth.floor(tactic.x), tz = Mth.floor(tactic.z);
         int cells = Math.max(Math.abs(tx - bx), Math.abs(tz - bz));
-        if (cells < SoldierSmoke.OPEN_RUN || SoldierPathBudget.flood(now, cells) < cells) return null;
-        int open = SoldierSmoke.openRun(world, bx, by, bz, tx, tz);
+        if (cells < SoldierSmoke.OPEN_RUN || cells > 64 || SoldierPathBudget.flood(now, cells) < cells) return null;
+        int open = SoldierSmoke.openRun(world, bx, s.getBlockY(), bz, tx, tz);
         SoldierPathBudget.usedFlood(now, cells);
-        double[] sp = SoldierSmoke.screenPoint(s.getX(), s.getZ(), tactic.x, tactic.z, aim.x, aim.z);
-        SoldierBody thrower = leader(false);   // not the bounder itself: its bound would stand for the throw
-        if (thrower == null) return null;
-        var t = thrower.mob();
-        if (!SoldierSmoke.want(open, Math.hypot(aim.x - sp[0], aim.z - sp[1]), Math.hypot(t.getX() - sp[0], t.getZ() - sp[1]), now - squad.smokeAt)) return null;
-        squad.startThrow(thrower.member(), now, sp[0], groundY(l, sp[0], sp[1]), sp[1]);
-        if (SoldierMob.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] smoke planned by {} for {}: {} open cells, spot {} {}", t.getId(), s.getId(), open, sp[0], sp[1]);
-        return thrower;
+        if (open < SoldierSmoke.OPEN_RUN || aim.distanceToSqr(s.position()) > SoldierSmoke.WATCH * SoldierSmoke.WATCH) return null;
+        return SquadSmoke.command(level, List.of(actor)).startsWith("§a") ? body : null;
     }
 
-    /** SOLDIER-4B1: the squad's thrower (SoldierSquad.leader) among its living squad mates (and this soldier: self); null if none. */
-    private SoldierBody leader(boolean self) {
-        List<SoldierBody> all = new ArrayList<>();
-        if (self) all.add(body);
-        for (SoldierBody o : body.group().mates(body)) if (o != body && o.mob().isAlive() && o.squad() == body.squad()) all.add(o);
-        int[] m = new int[all.size()];
-        boolean[] mg = new boolean[m.length], alive = new boolean[m.length];
-        for (int i = 0; i < m.length; i++) { m[i] = all.get(i).member(); mg[i] = all.get(i).kind() == SoldierKind.LMG; alive[i] = true; }
-        int who = SoldierSquad.leader(m, mg, alive);
-        for (SoldierBody b : all) if (b.member() == who) return b;
-        return null;
-    }
-
-    /**
-     * SOLDIER-4B1: this soldier's part in its squad's smoke - it holds the throw pose and does not fire while the throw is on;
-     * at the release tick the round goes (SoldierSmokeThrow) and the squad's smoke gap starts; too late: dropped.
-     */
-    private void throwStep(ServerLevel l, long now) {
-        SoldierSquad q = body.group().squad(body);
-        throwing = q != null && q.throwPending && q.throwBy == body.member();
-        if (throwing) throwTo = new Vec3(q.throwX, q.throwY, q.throwZ);
-        int r = q == null ? SoldierSquad.HOLD_THROW : q.throwStep(now, body.member());
-        if (r == SoldierSquad.RELEASE_NOW) {
-            if (SoldierSmokeThrow.toss(l, s, throwTo.x, throwTo.y, throwTo.z)) {
-                q.released(now);
-                throwPoseUntil = now + (long) SoldierPose.THROW_LEN - SoldierSmoke.RELEASE;
-            }
-        } else if (r == SoldierSquad.CANCEL) {
-            if (SoldierMob.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] smoke by {} dropped: not thrown within {} ticks", s.getId(), SoldierSmoke.THROW_TIMEOUT);
-        }
+    private void throwStep() {
+        throwing = s instanceof SoldierMob actor && actor.smoking();
+        throwTo = throwing ? ((SoldierMob)s).smokeAim : null;
     }
 
     /** Preview from the exterior face only, without requesting any new chunk. */

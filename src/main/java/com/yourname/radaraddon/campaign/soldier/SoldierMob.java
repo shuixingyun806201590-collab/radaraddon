@@ -24,6 +24,9 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     FrontPlatoon front;
     public final boolean onFront(){return front!=null && front.valid(level().getGameTime());}
     FrontMarch frontMarch;
+    long roundReady;
+    long nextArmorMove;
+    int obstructed;
     public final SoldierMotion motion=new SoldierMotion();
     private static final EntityDataAccessor<Byte> KIT=SynchedEntityData.defineId(SoldierMob.class,EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Long> MOUNT=SynchedEntityData.defineId(SoldierMob.class,EntityDataSerializers.LONG);
@@ -57,6 +60,23 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     static final EntityDataAccessor<Boolean> DATA_GRENADE_RELEASED = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BOOLEAN);
     static final EntityDataAccessor<Byte> DATA_GRENADE_AMMO = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Byte> DATA_OUTFIT = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Long> SMOKE_START = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Boolean> SMOKE_RELEASED = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BOOLEAN);
+    boolean smokeSpent, smokeReserved;
+    net.minecraft.world.phys.Vec3 smokeAim;
+    void smokeStart(long now, net.minecraft.world.phys.Vec3 point) {
+        smokeAim = point;
+        entityData.set(SMOKE_RELEASED, false);
+        entityData.set(SMOKE_START, now);
+    }
+    void smokeEnd(boolean thrown) {
+        entityData.set(SMOKE_RELEASED, thrown);
+        if (!thrown) entityData.set(SMOKE_START, -1L);
+    }
+    public boolean smoking() {
+        long start = entityData.get(SMOKE_START);
+        return start >= 0 && level().getGameTime() - start < SoldierGrenadePose.LENGTH;
+    }
     private SoldierGrenadeState grenadeState;
     long dazedUntil;
     /** Ticks after a hit that the brain counts as "under fire". */
@@ -123,6 +143,8 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
         entityData.define(DATA_POSE, (byte) SoldierPose.HOLD);
         entityData.define(DATA_SHOUT, 0);
         entityData.define(DATA_FIRE, (byte) 0);
+        entityData.define(SMOKE_START, -1L);
+        entityData.define(SMOKE_RELEASED, false);
         entityData.define(DATA_GRENADE_START, -1L);
         entityData.define(DATA_GRENADE_RELEASED, false);
         entityData.define(DATA_GRENADE_AMMO, (byte) -1);
@@ -166,17 +188,17 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     public int grenadesLeft() { return Math.max(0, entityData.get(DATA_GRENADE_AMMO)); }
 
     public boolean grenadeThrowActive() {
-        long start = entityData.get(DATA_GRENADE_START);
+        long start = smoking() ? entityData.get(SMOKE_START) : entityData.get(DATA_GRENADE_START);
         return isAlive() && start >= 0 && level().getGameTime() - start < SoldierGrenadePose.LENGTH;
     }
 
     public float grenadeThrowAge(float partial) {
-        long start = entityData.get(DATA_GRENADE_START);
+        long start = smoking() ? entityData.get(SMOKE_START) : entityData.get(DATA_GRENADE_START);
         return start < 0 ? 0 : (float) Math.max(0, Math.min(SoldierGrenadePose.LENGTH,
                 level().getGameTime() - start + partial));
     }
 
-    public boolean grenadeReleased() { return entityData.get(DATA_GRENADE_RELEASED); }
+    public boolean grenadeReleased() { return entityData.get(smoking() ? SMOKE_RELEASED : DATA_GRENADE_RELEASED); }
 
     SoldierGrenadeState grenadeState() {
         if (grenadeState == null) grenadeState = new SoldierGrenadeState();
@@ -198,20 +220,24 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
         SoldierGrenadeState state = grenadeState();
         super.addAdditionalSaveData(tag);
         tag.putByte("FieldKit",(byte)kit());
+        if(roundReady>level().getGameTime())tag.putLong("AtReady92",roundReady);
         tag.putLong("KitSwap",swapTime());
         if (entityData.get(DATA_OUTFIT) >= 0) tag.putString("InfantryOutfit", SoldierOutfit.name(outfit()));
         if (state.ammo() >= 0) tag.putInt("InfantryGrenades", state.ammo());
+        tag.putBoolean(SquadSmoke.SPENT, smokeSpent);
         tag.putInt("InfantryGrenadeCooldown", state.remainingCooldown(level().getGameTime()));
     }
 
     @Override
     public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        roundReady=tag.getLong("AtReady92");
         byte kit=tag.getByte("FieldKit");
         if(kit>=1 && kit<=5)entityData.set(KIT,kit);
         if(tag.contains("KitSwap"))entityData.set(SWAP,tag.getLong("KitSwap"));
         if (grenadeState == null) grenadeState = new SoldierGrenadeState();
         entityData.set(DATA_OUTFIT, (byte) SoldierOutfit.find(tag.getString("InfantryOutfit")));
+        smokeSpent = tag.getBoolean(SquadSmoke.SPENT);
         grenadeState.restore(tag.contains("InfantryGrenades", net.minecraft.nbt.Tag.TAG_INT)
                 ? tag.getInt("InfantryGrenades") : -1, tag.getInt("InfantryGrenadeCooldown"), level().getGameTime());
         grenadeState.provision(hasGrenadeKit());
@@ -462,7 +488,7 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (immuneTo(source)) return false;
+        if (!source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION) && immuneTo(source)) return false;
         boolean hit = super.hurt(source, amount);
         if (hit) lastHurt = tickCount;
         if(hit && isAlive() && !level().isClientSide){

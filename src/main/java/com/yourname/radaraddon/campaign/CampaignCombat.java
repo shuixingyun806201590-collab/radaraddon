@@ -100,6 +100,7 @@ public final class CampaignCombat {
         e.setPos(s.pos);e.setDeltaMovement(s.vel);e.tickCount=(int)s.age;
         var profile=MissileFlightProfiles.forEntity(e);if(profile==null||s.age>profile.burnTicks()+600){s.ended=true;return;}
         Vec3 aim=null,targetVelocity=Vec3.ZERO;CampaignUnit target=CampaignRuntime.unit(l,s.target);
+        LiftFlight lift=target==null && s.source!=0?CampaignLift.track(l,s.target):null;
         // BAL1: a player's round at a virtual campaign aircraft uses the pm_* feel (decoy roll, body fuze); everything else stays LEGACY.
         PlayerAirFeel feel=s.source==0&&target!=null&&PlayerAirFeel.aircraft(target.kind)?d.config.playerAirFeel():PlayerAirFeel.LEGACY;
         CampaignUnit launcher=CampaignRuntime.unit(l,s.source);CampaignNode node=launcher==null?null:d.nodes.get(launcher.node);CampaignUnit radar=CampaignRuntime.component(d,node,CampaignKind.RADAR);
@@ -114,6 +115,13 @@ public final class CampaignCombat {
                 s.track=MunitionKinematics.worldPos(incoming);s.trackVelocity=MunitionKinematics.worldDelta(incoming).scale(20);s.trackAt=d.clock;
             }
             if(d.clock-s.trackAt<80){aim=s.track.add(s.trackVelocity.scale((d.clock-s.trackAt)/20d));targetVelocity=s.trackVelocity;}
+        }
+        else if(lift!=null && launcher!=null){
+            boolean illuminated=node!=null && node.lockShip==lift.contact && radar!=null && radar.alive() && radar.radiating;
+            boolean fighter=launcher.alive() && launcher.kind==CampaignKind.FIGHTER && launcher.radiating;
+            boolean terminal=(FleetRound.of(e)==FleetRound.PAC3_MSE || FleetRound.of(e)==CampaignShell.AAM)
+                    && s.pos.distanceToSqr(lift.position)<AAM_SEEKER*AAM_SEEKER;
+            if(illuminated || fighter || terminal){aim=lift.position;targetVelocity=lift.velocity;}
         }
         else if(target!=null&&target.alive()){
             if(AntiRadiationHelper.isArm(e)){if(com.yourname.radaraddon.guidance.EmitterWatch.ensureArm(l,e,com.yourname.radaraddon.guidance.GuidanceContract.fromEntity(e)).guiding())aim=target.pos;}
@@ -204,10 +212,12 @@ public final class CampaignCombat {
         Vec3 physicalTarget=target!=null&&target.alive()?target.pos:null,fuzeVelocity=targetVelocity;
         if(s.intercept!=null){Entity incoming=ActiveMissileIndex.resolve(l,s.intercept);if(incoming!=null&&!incoming.isRemoved()){physicalTarget=MunitionKinematics.worldPos(incoming);fuzeVelocity=MunitionKinematics.worldDelta(incoming).scale(20);}}
         else if(s.targetPlayer!=null){ServerPlayer p=l.getServer().getPlayerList().getPlayer(s.targetPlayer);if(p!=null&&p.serverLevel()==l&&p.isAlive())physicalTarget=CampaignIntel.playerPos(p).add(0,1,0);}
+        else if(lift!=null){physicalTarget=lift.position;fuzeVelocity=lift.velocity;}
         else if(target==null&&s.target!=0){Object ship=VsPhysics.shipById(l,s.target);if(ship!=null)physicalTarget=VsPhysics.worldPos(ship);}
         if(physicalTarget!=null){Vec3 actual=physicalTarget;double radius=s.intercept!=null?4:s.targetPlayer!=null?PERSON_FUSE:target==null?5:Math.max(3,target.kind.dy*.55);
             // Proximity fuse against a player vehicle measures to its hull box, not its centre (a wing-tip pass used to be a clean miss).
-            net.minecraft.world.phys.AABB hull=null;if(s.intercept==null&&s.targetPlayer==null&&target==null&&s.target!=0){Object ts=VsPhysics.shipById(l,s.target);hull=ts==null?null:VsPhysics.worldBounds(ts);}
+            long physicalShip=lift==null?s.target:lift.plane==null?0:lift.plane.id();
+            net.minecraft.world.phys.AABB hull=null;if(s.intercept==null&&s.targetPlayer==null&&target==null&&physicalShip!=0){Object ts=VsPhysics.shipById(l,physicalShip);hull=ts==null?null:VsPhysics.worldBounds(ts);}
             double tHit=hull!=null?segmentToBox(s.pos,next,hull,FleetRound.of(e)==FleetRound.ONIKS?ASM_FUSE:SHIP_FUSE)
                 // BAL1: the old player fuze measured 3 blocks to the aircraft's centre (a 12x4x15 airframe) on the player's intel velocity;
                 // now the whole tick is swept in the unit's frame with its true motion and measured to the same body box contact uses.
@@ -218,10 +228,10 @@ public final class CampaignCombat {
             // (direct voxel hit, or the hull within SHIP_FUSE of the shell point / segment end); no hull in reach: keep flying.
             Vec3 hullAt=null;
             if(hull!=null&&tHit>=0&&FleetRound.of(e)!=FleetRound.ONIKS){
-                var direct=com.yourname.radaraddon.vs2.ShipAimContact.raycast(l,s.target,s.pos,next);
+                var direct=com.yourname.radaraddon.vs2.ShipAimContact.raycast(l,physicalShip,s.pos,next);
                 hullAt=direct!=null?direct.worldLocation():null;
                 for(double tq:new double[]{tHit,1}){if(hullAt!=null)break;
-                    Vec3 q=s.pos.add(next.subtract(s.pos).scale(tq));hullAt=com.yourname.radaraddon.vs2.ShipHullRange.contactToward(l,s.target,q,SHIP_FUSE);}
+                    Vec3 q=s.pos.add(next.subtract(s.pos).scale(tq));hullAt=com.yourname.radaraddon.vs2.ShipHullRange.contactToward(l,physicalShip,q,SHIP_FUSE);}
                 if(hullAt==null)tHit=-1;
                 else{Vec3 seg=next.subtract(s.pos);double len2=seg.lengthSqr();tHit=len2<1e-9?0:Math.max(0,Math.min(1,hullAt.subtract(s.pos).dot(seg)/len2));
                     Vec3 back=s.pos.subtract(hullAt);if(back.lengthSqr()>1e-6)hullAt=hullAt.add(back.normalize().scale(.5));} // just outside the plating
@@ -234,6 +244,13 @@ public final class CampaignCombat {
                 if(confirmation.hasHit()&&!(s.age<OWN_GRACE&&ownBlock(l,confirmation.hit().location(),v))){s.pos=confirmation.hit().location();impact(l,d,s,null);return;}
                 s.pos=burst;if(FleetRound.of(e)==FleetRound.ONIKS&&v.lengthSqr()>1e-6)s.pos=burst.add(v.normalize().scale(1.5)); // anti-ship: the warhead goes off in the hull
                 if(s.intercept!=null){killIncoming(l,s.intercept);proximityKill(l,s,actual);s.ended=true;
+                }else if(lift!=null && lift.plane==null){
+                    s.ended=true;
+                    if(d.impacts.putIfAbsent(s.id,d.clock)==null){
+                        lift.destroy(l);d.setDirty();
+                        com.yourname.radaraddon.munitions.WeaponSpectacle.broadcast(l,s.pos.x,s.pos.y,s.pos.z,
+                                com.yourname.radaraddon.munitions.WeaponSpectacle.SMALL,1f);
+                    }
                 }else impact(l,d,s,target);return;
             }
         }
@@ -352,7 +369,9 @@ public final class CampaignCombat {
     static double segmentDistance(Vec3 a,Vec3 b){Vec3 delta=b.subtract(a);double t=delta.lengthSqr()<1e-12?0:Math.max(0,Math.min(1,-a.dot(delta)/delta.lengthSqr()));return a.add(delta.scale(t)).length();}
     private static void impact(ServerLevel l,CampaignSavedData d,CampaignShot s,CampaignUnit target){
         if(s.ended)return;Entity e=s.shell;e.setPos(s.pos);FleetRound r=FleetRound.of(e);float power=r==null?6:r.power;
-        if(target!=null){s.ended=true;if(AntiRadiationHelper.isArm(e))CampaignEmcon.armHit(d,target);CampaignCollision.commit(l,s.id,target,power*12,s.owner);
+        if(target!=null){s.ended=true;
+            RegionOrders.splash(l,s.pos,power*2,com.yourname.radaraddon.destruction.WeaponDestruction.mainBlastId(s.id),true);
+            if(AntiRadiationHelper.isArm(e))CampaignEmcon.armHit(d,target);CampaignCollision.commit(l,s.id,target,power*12,s.owner);
             return;}
         s.impactPending=true;s.waitTicks=0;d.shots.put(s.id,s.save());d.setDirty();worldImpact(l,d,s);
     }
@@ -364,7 +383,7 @@ public final class CampaignCombat {
         s.shell.setPos(s.pos);s.shell.tickCount=(int)s.age;s.shell.getPersistentData().putInt("radar_eng_on",(int)s.age);FleetRound r=FleetRound.of(s.shell);NavalWarhead.explode(s.shell,s.pos,r==null?6:r.power);d.setDirty();
     }
     public static void damage(ServerLevel l,CampaignUnit u,double amount,UUID owner){
-        if(u==null||!u.alive()||!Double.isFinite(amount)||amount<=0)return;
+        if(u==null||!u.alive()||u.awaitingLift||!Double.isFinite(amount)||amount<=0)return;
         if(CampaignConvoys.owns(u)){CampaignConvoys.damage(l,u,amount,owner);return;}
         CampaignSavedData d=CampaignSavedData.get(l);
         if(!u.kind.mobile()&&!CampaignFront.sideVehicle(u)){CampaignNode home=d.nodes.get(u.node);if(home!=null&&d.clock<home.invulnUntil)return;} // repaired after a lost stronghold: 10 minutes untouchable (not the side-mission vehicles hung on it)

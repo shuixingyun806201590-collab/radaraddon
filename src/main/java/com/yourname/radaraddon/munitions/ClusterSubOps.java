@@ -1,6 +1,9 @@
 package com.yourname.radaraddon.munitions;
 
 import com.yourname.radaraddon.BombDropSafe;
+import com.yourname.radaraddon.munition.terrain.AmmoChunkLeases;
+import com.yourname.radaraddon.munition.terrain.LeasePurpose;
+import net.minecraft.world.level.ChunkPos;
 import com.yourname.radaraddon.destruction.BlastWorldPoint;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
@@ -147,30 +150,62 @@ public final class ClusterSubOps {
 			}
 			PriorityQueue<ClusterSubDetonation> queue = PENDING.get(level);
 			long now = level.getGameTime();
-			while (queue != null && PENDING.get(level) == queue
+            // A cold salvo cannot submit an unbounded number of terrain probes per server tick.
+            int steps = 512;
+            while (steps-- > 0 && queue != null && PENDING.get(level) == queue
 					&& event.getServer().getLevel(level.dimension()) == level
 					&& !queue.isEmpty() && queue.peek().tick <= now) {
 				// Remove before submitting, so event callbacks cannot execute the same child twice.
 				ClusterSubDetonation child = queue.poll();
                 if (advance(level, child)) {
-                    child.tick = now + 1;
+                    child.tick = now + (child.waiting > 0 ? 3 : 1);
                     queue.add(child);
+                } else if (child.lease != null) {
+                    AmmoChunkLeases.release(level, child.lease);
                 }
 			}
 			if (queue != null && queue.isEmpty()) PENDING.remove(level);
 		}
 	}
 
-    /** Cleanup never detonates. Unknown columns wait; sweeps cannot tunnel through a thin deck. */
+    /** Probe every chunk in the short bounded segment, including both sides of a diagonal crossing.
+     * Missing terrain pauses the trajectory. The shared lease queue adds tickets asynchronously under
+     * its global budget. Co-located children share the physical lease but release their own claim. */
+    private static boolean ready(ServerLevel level, ClusterSubDetonation child, Vec3 from, Vec3 to) {
+        int x0 = (int)Math.floor(Math.min(from.x,to.x)) >> 4, x1 = (int)Math.floor(Math.max(from.x,to.x)) >> 4;
+        int z0 = (int)Math.floor(Math.min(from.z,to.z)) >> 4, z1 = (int)Math.floor(Math.max(from.z,to.z)) >> 4;
+        if (x1-x0 > 2 || z1-z0 > 2) return false;
+        boolean all = true;
+        long now = level.getGameTime();
+        for (int x=x0; x<=x1; x++) for (int z=z0; z<=z1; z++) {
+            if (level.hasChunkAt(BlockPos.containing(x*16.0,0,z*16.0))) continue;
+            all = false;
+            if (now < child.nextLease) continue;
+            if (child.lease == null) child.lease = java.util.UUID.randomUUID();
+            AmmoChunkLeases.request(level,child.lease,new ChunkPos(x,z),LeasePurpose.COLLISION);
+        }
+        if (!all && now >= child.nextLease) child.nextLease = now+12;
+        return all;
+    }
+
+    /** Waiting never consumes flight time. Abort corrupt or permanently unavailable geometry after
+     * three minutes of consecutive retries, without an approximate explosion or synchronous read. */
     private static boolean advance(ServerLevel level, ClusterSubDetonation child) {
-        if (++child.age > com.yourname.radaraddon.munition.ClusterBombletKinematics.MAX_AGE || child.y < level.getMinBuildHeight() - 64) return false;
+        if (child.age >= com.yourname.radaraddon.munition.ClusterBombletKinematics.MAX_AGE
+                || child.y < level.getMinBuildHeight() - 64 || ++child.waiting > 1200) return false;
+        if (child.contact != null) {
+            Vec3 at = child.contact;
+            if (!ready(level,child,at,at) || !level.isLoaded(BlockPos.containing(at))) return true;
+            detonate(level,at.x,at.y,at.z,child.blocksAllowed);
+            return false;
+        }
         Vec3 from = new Vec3(child.x, child.y, child.z);
         // values shared with the bombsight / CCIP pattern-centre solve (NordenCcip.bombletCentre)
         double vy = Math.max(com.yourname.radaraddon.munition.ClusterBombletKinematics.VY_MIN, child.vy - com.yourname.radaraddon.munition.ClusterBombletKinematics.GRAVITY);
         Vec3 to = new Vec3(child.x + child.vx, child.y + vy, child.z + child.vz);
-        if (!level.hasChunkAt(BlockPos.containing(from)) || !level.hasChunkAt(BlockPos.containing(to))) return true;
+        if (!ready(level,child,from,to)) return true;
         // Same loaded-world/real ship-voxel contract as PBK, not a ship AABB hit.
-        var trace = com.yourname.radaraddon.pbk.PbkTrace.contact(level, from, to, child.age < 3 ? child.launchShip : -1);
+        var trace = com.yourname.radaraddon.pbk.PbkTrace.contact(level, from, to, child.age < 2 ? child.launchShip : -1);
         if (trace == null || !trace.complete()) return true;
         var hit = trace.hit();
         var water = com.yourname.radaraddon.vs2.WorldShipRayClip.clipFluid(level, from, to);
@@ -178,7 +213,13 @@ public final class ClusterSubOps {
         if (water != null && water.getType() != net.minecraft.world.phys.HitResult.Type.MISS
                 && (contact == null || from.distanceToSqr(water.getLocation()) < from.distanceToSqr(contact)))
             contact = water.getLocation();
+        child.age++;
+        child.waiting = 0;
         if (contact != null) {
+            if (!level.isLoaded(BlockPos.containing(contact))) {
+                child.contact = contact;
+                return true;
+            }
             detonate(level, contact.x, contact.y, contact.z, child.blocksAllowed);
             return false;
         }

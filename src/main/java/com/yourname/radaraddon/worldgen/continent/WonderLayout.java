@@ -29,6 +29,15 @@ public final class WonderLayout {
         return high;
     }
 
+    /** Immutable landform cores, sampled off-thread by the campaign survey. */
+    public static java.util.function.BiPredicate<Integer,Integer> difficult(ContinentGuide guide){
+        if(guide==null || guide.version<3)return (x,z)->false;
+        var layout=forGuide(guide);
+        return (x,z)->{
+            var s=layout.at(x,z,0);
+            return s!=null && Math.hypot(s.x()-x,s.z()-z)<s.radius()*.8;
+        };
+    }
     static final int CELL=1344;
     private static final Map<ContinentGuide,WonderLayout> INDEX=new WeakHashMap<>();
     static synchronized WonderLayout forGuide(ContinentGuide g){
