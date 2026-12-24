@@ -272,6 +272,11 @@ public final class NativeInputs {
    moving=dx*dx+dy*dy+roll*roll>4.0 || eye.m_82554_(last)>.0004;
    if(delta.m22()+delta.m32()<=0 || Math.abs(dx)>.55*width || Math.abs(dy)>.55*height){
     camera=null;moving=false;delta.identity();
+   }else if(ngx && choice==RealFramePolicy.PRESENT &&
+        !RealFramePolicy.safeMotion(dx/width,dy/height,delta.m01(),delta.m23()+delta.m33(),delta.m00())){
+    // Feed the new viewpoint to NGX without presenting a smeared midpoint.
+    choice=RealFramePolicy.HISTORY;
+    FramePulse.motionSkip();
    }
   }else {moving=false;camera=null;delta.identity();}
   previous.set(vp);last=eye;

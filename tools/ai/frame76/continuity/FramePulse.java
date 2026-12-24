@@ -8,12 +8,14 @@ import org.slf4j.LoggerFactory;
 public final class FramePulse {
     private FramePulse() {}
     private static final Logger LOG = LoggerFactory.getLogger("HaihouFrame");
-    private static final String[] LABELS = {"预热", "稳帧保护", "原生已够", "限帧", "恢复中", "准备中", "重建中"};
+    private static final String[] LABELS = {"预热", "稳帧保护", "原生已够", "限帧", "恢复中", "低帧补偿", "重建中"};
     private static final String IDLE = "AI补帧 —";
     private static String previous, formatted;
     private static int previousState, state = -1;
     private static long started, last, slowest, sleepStart, sleepEnd, copy, worstWait, worstCopy;
     private static int frames, late, over33, over50, requests, changes, mismatch;
+    private static int motionSkips;
+    static void motionSkip() { motionSkips++; }
     private static boolean active;
     // Single presentation writer. The render thread never resets these totals.
     private static volatile int shown, generated, presentSlow;
@@ -66,7 +68,7 @@ public final class FramePulse {
     private static void window(long now) {
         started = now;
         slowest = worstWait = worstCopy = 0;
-        frames = late = over33 = over50 = requests = changes = mismatch = 0;
+        frames = late = over33 = over50 = requests = changes = mismatch = motionSkips = 0;
         baseShown = shown;
         baseGenerated = generated;
         baseLate = presentSlow;
@@ -104,11 +106,11 @@ public final class FramePulse {
             long span = now - started;
             if (span >= 5_000_000_000L) {
                 int slowCalls = dispatchCount - dispatchBase;
-                LOG.info("[Frame79] state={} ms={} render={} late={} over33={} over50={} worstUs={} waitUs={} copyUs={} switches={} requests={} present={} generated={} presentOver33={} mismatches={} fgOver20={} lastSlowFgUs={} layoutsGeneralSrcDstOther={}/{}/{}/{} queueMaxUs={} queueOver4={} staleRealOnly={}",
+                LOG.info("[Frame93] state={} ms={} render={} late={} over33={} over50={} worstUs={} waitUs={} copyUs={} switches={} requests={} present={} generated={} presentOver33={} mismatches={} fgOver20={} lastSlowFgUs={} layoutsGeneralSrcDstOther={}/{}/{}/{} queueMaxUs={} queueOver4={} staleRealOnly={} motionSkips={}",
                     LABELS[state],span/1000000,frames,late,over33,over50,slowest/1000,worstWait/1000,worstCopy/1000,
                     changes,requests,shown-baseShown,generated-baseGenerated,presentSlow-baseLate,mismatch,slowCalls,slowCalls == 0 ? 0 : slowDispatch/1000,
                     ResourceHandoff.general,ResourceHandoff.source,ResourceHandoff.destination,ResourceHandoff.unexpected,
-                    worstQueue/1000,queueLate,fallbackCount-fallbackBase);
+                    worstQueue/1000,queueLate,fallbackCount-fallbackBase,motionSkips);
                 window(now);
             }
         }

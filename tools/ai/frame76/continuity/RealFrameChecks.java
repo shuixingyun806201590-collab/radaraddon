@@ -12,7 +12,7 @@ public final class RealFrameChecks {
         int extras = 0, history = 0;
         for (int i = 0; i <= fps * 12; i++) {
             int decision = budget.sample(i, now, cap);
-            if (i <= 31) assert decision == RealFramePolicy.REAL;
+            if (i <= 1) assert decision == RealFramePolicy.REAL;
             if (decision != RealFramePolicy.REAL) history++;
             if (i > fps * 2 && decision == RealFramePolicy.PRESENT) extras++;
             now += interval;
@@ -20,8 +20,8 @@ public final class RealFrameChecks {
         assert Math.abs(extras - (output - fps) * 10) <= 1 : fps + " extras=" + extras;
         if (output == fps) assert history == 0;
         if (history != 0) {
-            assert budget.sample(fps * 12 + 1, now + 40_000_000L, cap) == RealFramePolicy.REAL;
-            assert budget.sample(fps * 12 + 2, now + 50_000_000L, cap) == RealFramePolicy.REAL;
+            assert budget.sample(fps * 12 + 1, now + 60_000_000L, cap) == RealFramePolicy.REAL;
+            assert budget.sample(fps * 12 + 2, now + 70_000_000L, cap) == RealFramePolicy.REAL;
         }
     }
 
@@ -32,20 +32,26 @@ public final class RealFrameChecks {
                 == (1_000_000 + cap - 1) / cap;
         }
         for (int fps = 20; fps <= 120; fps++) {
-            boolean room = fps >= 70 && fps < 100;
-            rate(fps, 120, room ? 116 : fps);
-            rate(fps, 100, room ? 100 : fps);
-            rate(fps, 90, fps);
+            for (int cap : new int[]{50,60,90,100,120}) {
+                int limit = Math.min(116, cap);
+                boolean room = fps >= 26 && fps <= 70 && cap >= 60 && fps * 115 <= limit * 100;
+                rate(fps,cap,room ? Math.min(2*fps,limit) : fps);
+            }
         }
+        assert RealFramePolicy.safeMotion(.03,.02,.04,1,1);
+        assert !RealFramePolicy.safeMotion(.25,.01,0,1,1);
+        assert !RealFramePolicy.safeMotion(0,0,.2,1,1);
+        assert !RealFramePolicy.safeMotion(0,0,0,1,.75);
+        assert !RealFramePolicy.safeMotion(0,0,0,Double.NaN,1);
         RealFramePolicy controller = new RealFramePolicy();
         long now = 1L;
-        for (int i=0; i<240; i++) controller.sample(i, now+=11_000_000L, 120);
-        assert controller.sample(240, now+=16_000_000L, 120) != RealFramePolicy.REAL;
-        assert controller.sample(241, now+=16_000_000L, 120) != RealFramePolicy.REAL;
-        assert controller.sample(242, now+=23_000_000L, 120) == RealFramePolicy.HISTORY;
-        assert controller.sample(243, now+=40_000_000L, 120) == RealFramePolicy.REAL;
-        assert controller.sample(244, now+=11_000_000L, 120) == RealFramePolicy.REAL;
-        assert controller.sample(300, now+=11_000_000L, 120) == RealFramePolicy.REAL;
+        for (int i=0; i<240; i++) assert controller.sample(i, now+=9_090_909L, 120)==RealFramePolicy.REAL;
+        assert controller.sample(240, now+=33_333_333L, 120)==RealFramePolicy.REAL;
+        assert controller.sample(241, now+=33_333_333L, 120)==RealFramePolicy.HISTORY;
+        assert controller.sample(242, now+=33_333_333L, 120)==RealFramePolicy.PRESENT;
+        assert controller.sample(243, now+=40_000_000L, 120)==RealFramePolicy.HISTORY;
+        assert controller.sample(244, now+=40_000_000L, 120)==RealFramePolicy.REAL;
+        assert controller.sample(300, now+=11_000_000L, 120)==RealFramePolicy.REAL;
         controller.clear();
         for (int i=0; i<200; i++) controller.sample(i, now+=11_000_000L, 120);
         assert controller.sample(200, now+=11_000_000L, 60) == RealFramePolicy.REAL;
@@ -54,7 +60,7 @@ public final class RealFrameChecks {
         for (int i=0;i<120;i++) controller.sample(i, now+=(i%2==0?10_000_000L:16_000_000L), 120);
         assert controller.state() == RealFramePolicy.READY;
         for (int i=120;i<152;i++) controller.sample(i, now+=15_000_000L, 120);
-        assert controller.state() == RealFramePolicy.BELOW;
+        assert controller.state() == RealFramePolicy.READY;
         assert controller.sample(152,now+=340_000_000L,120)==RealFramePolicy.REAL;
         assert controller.state() == RealFramePolicy.WARM;
 
@@ -88,7 +94,7 @@ public final class RealFrameChecks {
             now += i==80 ? 81_630_000L : 8_333_333L;
             assert controller.sample(i,now,120)==RealFramePolicy.REAL;
         }
-        for (int i=128;i<192;i++) controller.sample(i,now+=12_000_000L,120);
+        for (int i=128;i<192;i++) controller.sample(i,now+=20_000_000L,120);
         assert controller.state()==RealFramePolicy.READY;
         ShipMotion poses = new ShipMotion();
         Matrix4d view = new Matrix4d();
@@ -107,7 +113,7 @@ public final class RealFrameChecks {
         assert poses.export(200,poses.draw(42,new Matrix4d().translation(-pivot.x,0,0),pivot),matrix,0)==0;
         poses.clear();
         assert poses.export(200,1,matrix,0)==0;
-        System.out.println("Validated cap arithmetic, 303 playback patterns, texture layouts and ordered releases, stalls, camera cuts, ship transforms and generation pressure");
+        System.out.println("Validated cap arithmetic, 505 playback patterns, texture layouts and ordered releases, stalls, camera cuts, ship transforms and generation pressure");
     }
 
     private static void generationBackpressure() {
@@ -143,13 +149,13 @@ public final class RealFrameChecks {
         assert !guard.expired(cut + 14_285_716L,cut + 14_285_717L);
 
         RealFramePolicy controller = new RealFramePolicy();
-        for (int i=0;i<120;i++) controller.sample(i,t+=12_000_000L,120,false);
+        for (int i=0;i<120;i++) controller.sample(i,t+=20_000_000L,120,false);
         assert controller.state()==RealFramePolicy.READY;
         for (int i=120;i<160;i++) {
-            assert controller.sample(i,t+=12_000_000L,120,true)==RealFramePolicy.REAL;
+            assert controller.sample(i,t+=20_000_000L,120,true)==RealFramePolicy.REAL;
             assert controller.state()==RealFramePolicy.COOLING;
         }
-        assert controller.sample(160,t+=12_000_000L,120,false)==RealFramePolicy.HISTORY;
-        assert controller.sample(161,t+=12_000_000L,120,false)==RealFramePolicy.HISTORY;
+        assert controller.sample(160,t+=20_000_000L,120,false)==RealFramePolicy.REAL;
+        assert controller.sample(161,t+=20_000_000L,120,false)==RealFramePolicy.HISTORY;
     }
 }
