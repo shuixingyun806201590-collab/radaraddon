@@ -29,6 +29,7 @@ final class LiftArmor {
     final boolean front;
     Vec3 position;
     long ship;
+    double yaw;
     BlockPos pack,tel;
     transient GroundTankBuild build;
     transient GroundCoreBlockEntity cachedCore;
@@ -45,6 +46,7 @@ final class LiftArmor {
         Vec3 at=ArmorDelivery.releaseOver(l,model,release.x,release.z,release.y,reason->{});
         if(at==null)return false;
         var a=new LiftArmor(UUID.randomUUID(),model,team,front,at);
+        a.yaw=yaw;
         a.build=GroundTankSpawner.airlift(l,model,at,yaw,team,a.token);
         if(a.build==null)return false;
         c.release(at,now);
@@ -110,15 +112,22 @@ final class LiftArmor {
         if(a.build!=null){
             a.ship=GroundTankSpawner.shipId(a.build);
             if(!GroundTankSpawner.done(a.build))return;
-            if(!GroundTankSpawner.ok(a.build)){a.lose(l,c,now);return;}
+            if(!GroundTankSpawner.ok(a.build)){
+                // A slot recycled in the release tick can be temporarily unavailable.
+                // Only retry an empty assembly. Never replace a destroyed or known hull.
+                if(a.ship<=0 && a.missing<200){
+                    a.build=null;a.missing=Math.max(1,a.missing);
+                    return;
+                }
+                a.lose(l,c,now);return;
+            }
             a.tel=GroundTankSpawner.telYard(a.build);
             a.build=null;
         }
-        // No VS id means a save interrupted the queue before creation. Resume only
-        // that empty queue entry. Never request a second vehicle for a known id.
+        // Resume a pending assembly after a save or a temporary pool miss.
         if(a.ship<=0){
             if(++a.missing>200){a.lose(l,c,now);return;}
-            if(a.missing%10==1)a.build=GroundTankSpawner.airlift(l,a.model,a.position,0,a.team,a.token);
+            if(a.missing%10==1)a.build=GroundTankSpawner.airlift(l,a.model,a.position,a.yaw,a.team,a.token);
             return;
         }
         var hull=a.owned(l);
@@ -185,6 +194,7 @@ final class LiftArmor {
         var t=new CompoundTag();t.putUUID("token",token);t.putString("model",model);
         if(team!=null)t.putString("team",team);
         t.putBoolean("front",front);t.putBoolean("cancelled",cancelled);
+        t.putDouble("yaw",yaw);
         t.putLong("ship",build==null?ship:GroundTankSpawner.shipId(build));
         if(pack!=null)t.putLong("pack",pack.asLong());
         if(tel!=null)t.putLong("tel",tel.asLong());
@@ -196,6 +206,8 @@ final class LiftArmor {
         Vec3 pos=CampaignUnit.vector(t,"world");
         if(!armorModel(model)||!t.hasUUID("token")||!CampaignIntel.inWorld(pos)||!Double.isFinite(pos.y))return null;
         var a=new LiftArmor(t.getUUID("token"),model,t.contains("team")?t.getString("team"):null,t.getBoolean("front"),pos);
+        a.yaw=t.getDouble("yaw");
+        if(!Double.isFinite(a.yaw))return null;
         a.ship=t.getLong("ship");a.cancelled=t.getBoolean("cancelled");
         if(t.contains("pack"))a.pack=BlockPos.of(t.getLong("pack"));
         if(t.contains("tel"))a.tel=BlockPos.of(t.getLong("tel"));

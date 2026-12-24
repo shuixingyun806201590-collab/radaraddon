@@ -3,7 +3,7 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
-- [战役步兵远近交接和小额分券](lessons/2026-12-24-field92.md)
+- [战役步兵交接、小额分券与 N90M 空投](lessons/2026-12-24-field92.md)
 - [VMod 蓝图实体回填与长帧](lessons/2026-12-24-fix92.md)
 - [CBC 机炮分流与服务器追踪](lessons/2026-12-24-cbc91.md)
 - [首都长帧与通用 CBC 烟迹](lessons/2026-12-24-capital90.md)
