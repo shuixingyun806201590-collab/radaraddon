@@ -1,5 +1,5 @@
 # 交接
-- guard-50 [坦克98](docs/ai/tasks/2026-12-25-armor98.md) / Codex，integrate-giant94-20261224 基于 3a779c38a 含大陆 97，负责坦克接敌、主炮和行驶。
+- guard-50 [坦克98](docs/ai/tasks/2026-12-25-armor98.md) / Codex，integrate-giant94-20261224@c3256e46678e 含 b211f16d539c、大陆 97。海猴主包已装 C6E30A47。已登记，协议与补帧未改，本机未推。
 - city54 [新大陆缓坡、地图与森林97](docs/ai/tasks/2026-12-25-continent97.md) / Codex，integrate-continent97-20261225@88d4effc69b8 含 8157653cd5b7。成品 01C71CC7 已覆盖海猴，95/95，补帧未改。首轮隔离实测通过，手工树形仅预览。已登记，未推。
 - city54 [大陆含水缓坡与外海](docs/ai/tasks/2026-12-24-continent95.md) / Codex，integrate-continent95-20261225@699795d91fdb 含 762ff810b02b。本机海猴主包已装 FD418A79，92/92，补帧附件未动。仅新大陆世界。未推，已登记。
 - guard-50 [装甲与区域指挥96](docs/ai/tasks/2026-12-25-armor96.md) integrate-giant94-20261224@8157653cd5b7 含大陆 699795d91fdb，radionet 21。海猴主包已装 69738D19，94/94，未推，已登记。隔离交战未跑完。

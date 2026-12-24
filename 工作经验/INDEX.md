@@ -3,6 +3,8 @@
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
 ## 定位
+
+- [N1000 四管、近视与船坞射线](lessons/armor98.md)
 - [分层草地的地图色、植被、承重与碾树](lessons/2026-12-25-continent97.md)
 - [原生 X2 低帧触发与呈现验证](lessons/2026-12-24-frame93.md)
 - [战役步兵交接、小额分券与 N90M 空投](lessons/2026-12-24-field92.md)
