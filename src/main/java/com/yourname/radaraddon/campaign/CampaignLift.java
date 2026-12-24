@@ -43,9 +43,22 @@ public final class CampaignLift extends SavedData {
             service.order(CampaignSavedData.get(l),new LiftCargo(id,Vec3.atBottomCenterOf(pad)),friendly?-1:4);
             return 0;
         }
+        if(c.armor!=null && c.state==LANDED)return 0;
         int result=receipt(c.state);
         if(result!=0)service.cancel(l,id);
         return result;
+    }
+    static FrontTank takeFront(ServerLevel l,long section,int slot){
+        var service=get(l);
+        String id=key(section,slot);
+        var c=service.booked.get(id);
+        if(c==null || c.state!=LANDED || c.armor==null)return null;
+        var v=c.armor.takeFront(l,c.owner);
+        if(v!=null){
+            c.armor=null; // The front now owns the same hull, core and lease.
+            service.cancel(l,id);
+        }
+        return v;
     }
     public static void cancelFront(ServerLevel l,long section,int slot){get(l).cancel(l,key(section,slot));}
     public static void reinforce(ServerLevel l,int town,UUID owner,Vec3 target,int count,long interval){
@@ -100,8 +113,10 @@ public final class CampaignLift extends SavedData {
         setDirty();
     }
     private void cancel(ServerLevel l,String id){
-        var c=booked.remove(id);
+        var c=booked.get(id);
         if(c==null)return;
+        if(c.armor!=null && c.state!=LOST && !c.armor.dispose(l)){setDirty();return;}
+        booked.remove(id);
         c.removeBodies();
         for(var it=flights.values().iterator();it.hasNext();){
             var trip=it.next();
@@ -163,6 +178,8 @@ public final class CampaignLift extends SavedData {
         if(d.clock%10==0)for(var u:d.units.values())if(u.awaitingLift && u.alive() && CampaignGroundTanks.owns(d,u)){
             String id="U"+u.id;
             if(service.booked.containsKey(id))continue;
+            // An earlier in-progress save may still have a generic aircraft key on a tank.
+            if(!armorModel(CampaignGroundTanks.hullModel(u))){u.blueprint=CityDefense.N90;d.setDirty();}
             Vec3 pad=u.pos;
             if(CampaignChunks.loaded(l,BlockPos.containing(u.pos))){
                 if(checkedPad)continue;
@@ -189,14 +206,59 @@ public final class CampaignLift extends SavedData {
         }
         service.setDirty();
     }
+    static net.minecraft.server.level.ServerPlayer observer(ServerLevel l,Vec3 pad){
+        net.minecraft.server.level.ServerPlayer best=null;
+        double limit=640;
+        for(var p:l.players()){
+            if(!p.isAlive() || p instanceof net.minecraftforge.common.util.FakePlayer)continue;
+            Vec3 pos=CampaignIntel.playerPos(p);
+            double distance=Math.hypot(pos.x-pad.x,pos.z-pad.z);
+            if(distance<limit){limit=distance;best=p;}
+        }
+        return best;
+    }
+    static boolean materialize(ServerLevel l,CampaignSavedData d,LiftCargo c,net.minecraft.server.level.ServerPlayer viewer,
+                               Vec3 ramp,double yaw){
+        var u=c.unit==null?null:d.units.get(c.unit);
+        if(c.unit!=null && (u==null || !u.alive() || !u.awaitingLift))return false;
+        if(u!=null && !armorModel(CampaignGroundTanks.hullModel(u))){u.blueprint=CityDefense.N90;d.setDirty();}
+        boolean front=u==null;
+        String model=front?"n54":CampaignGroundTanks.hullModel(u);
+        String team=null;
+        if(front){
+            c.owner=viewer.getUUID();
+            if(c.home){
+                team=com.yourname.radaraddon.compat.taov.TaovFactionBridge.teamKey(viewer);
+                if(team==null || team.isBlank())return false;
+            }
+        }
+        return LiftArmor.start(l,c,ramp,model,team,front,yaw,d.clock);
+    }
+
     private boolean advance(ServerLevel l,CampaignSavedData d,LiftCargo c){
         CampaignUnit u=c.unit==null?null:d.units.get(c.unit);
-        if(c.unit!=null && (u==null || !u.awaitingLift || !u.alive()))return true;
-        if(c.state==FALLING){
+        if(c.armor!=null && c.armor.cancelled)return c.armor.dispose(l);
+        if(c.unit!=null && (u==null || !u.awaitingLift || !u.alive()))
+            return c.armor==null || c.armor.dispose(l);
+        if(c.armor!=null){
+            if(c.state==FALLING)LiftArmor.tick(l,c,d.clock);
+            if(c.state==LANDED){
+                if(u!=null && c.armor.handoff(l,d,u))return true;
+                // The trench owner may be between scheduling ticks, or its chunk still loading.
+                if(d.clock%10==0)c.armor.keep(l);
+                if(d.clock-c.landing<400 || (u==null && c.owner!=null && c.armor.front && c.armor.intact(l)))return false;
+                c.armor.lose(l,c,d.clock);
+            }
+        }else if(c.state==FALLING){
             if(d.clock>=c.landing)c.state=LANDED;
             else {
                 if(c.people>0)OperationBoard.get(l).reinforcement(c.town,"正在伞降 "+c.waiting()+" 人");
-                LiftLoadEntity.watch(l,c,d.clock);
+                if(c.people>0)LiftLoadEntity.watch(l,c,d.clock);
+                else if(d.clock%5==0 && d.clock<c.landing-80){
+                    // An observer joined after a remote release. Resume at the current altitude.
+                    var watcher=observer(l,c.pad);
+                    if(watcher!=null)materialize(l,d,c,watcher,c.at(d.clock,0),0);
+                }
             }
         }
         if(c.state==ABOARD || c.state==FALLING)return false;

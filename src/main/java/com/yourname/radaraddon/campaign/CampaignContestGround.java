@@ -201,7 +201,7 @@ public final class CampaignContestGround {
             u.group = group;
             u.home = at;   // where it goes back to once the wave is over
             u.task = "PATROL";
-            RadarAddonMod.LOGGER.info("[Contest] site {} wave {}: T-72 {} on the road at {} {} ({} m out, virtual until a player is near)", s.id, s.wave, u.contact,
+            RadarAddonMod.LOGGER.info("[Contest] site {} wave {}: N90M {} on the road at {} {} ({} m out, virtual until a player is near)", s.id, s.wave, u.contact,
                     (int) at.x, (int) at.z, Math.round(along[j]));
         }
         st.lastTanks = alive + free;

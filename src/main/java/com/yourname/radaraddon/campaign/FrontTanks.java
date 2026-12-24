@@ -46,20 +46,46 @@ final class FrontTanks {
         parked[i]=null;offered[i]=-1;flight[i]=null;pads[i]=null;
         plan.destroyed(i,now);
     }
+    private void releasePad(ServerLevel l,int i){
+        AmmoChunkLeases.release(l,preparing[i]);
+        pads[i]=null;flight[i]=null;waitingSince[i]=0;padAt[i]=0;attempts[i]=0;
+    }
+    // Claim the existing VS hull before consuming any virtual receipt. Finish registration
+    // and parking through FrontTank.finished, exactly as for a restored field vehicle.
+    private boolean takeLanding(ServerLevel l,FrontSector section,int i){
+        var v=CampaignLift.takeFront(l,sectionKey,i);
+        if(v==null)return false;
+        slots[i]=v;offered[i]=v.home?0:1;
+        if(section!=null){
+            int k=pads[i]!=null?posts[i]:section.post(i,slots.length);
+            approach(l,CampaignSavedData.get(l),CampaignCityData.get(l),section,i,k,v);
+        }
+        releasePad(l,i);
+        return true;
+    }
     private boolean delivered(ServerLevel l,FrontSector section,int i,BlockPos p,long time){
         if(parked[i]!=null || section.edge().drill())return true;
         if(flight[i]==null)flight[i]=p;
         sectionKey=section.key();
+        if(takeLanding(l,section,i))return false;
         long lostAt=CampaignLift.failedAt(l,sectionKey,i);
         int state=CampaignLift.front(l,sectionKey,i,offered[i]==0,flight[i]);
         if(state<0){
             long delay=lostAt<0?0:Math.max(0,CampaignSavedData.get(l).clock-lostAt);
+            releasePad(l,i);
             loss(i,Math.max(0,time-delay));
         }
         if(state<=0)return false;
         parked[i]=new FrontHull(offered[i]==0,flight[i],0);
         flight[i]=null;
         return true;
+    }
+    private boolean overlaps(int i,BlockPos p){
+        for(int j=0;j<slots.length;j++)if(i!=j){
+            var other=flight[j]!=null?flight[j]:pads[j];
+            if(other!=null && Math.hypot((double)p.getX()-other.getX(),(double)p.getZ()-other.getZ())<24)return true;
+        }
+        return false;
     }
     void distant(ServerLevel l,FrontSector sector,int us,int them,int y,long time){
         if(retiring || observer!=null)return;
@@ -68,11 +94,20 @@ final class FrontTanks {
             if(slots[i]!=null || parked[i]!=null || !plan.ready(i,time))continue;
             int side=grant(sector,i,us,them,false,time);
             if(side<0)continue;
+            if(flight[i]!=null){delivered(l,sector,i,flight[i],time);continue;}
             int sign=side==0?e.home():-e.home();
             int k=sector.post(i,slots.length);
-            int a=FrontApproach.rearMajor(e,k,sign),b=FrontApproach.rearMinor(sector,k,sign);
-            var p=new BlockPos(e.x(a,b),y,e.z(a,b));
-            delivered(l,sector,i,p,time);
+            // A short sector may put two same-side posts just eight blocks apart.
+            // Stagger the rear pads, retaining the first assigned point across reloads.
+            for(int n=0;n<slots.length;n++){
+                int depth=FrontApproach.REAR+((n+1)/2)*(n%2==1?28:-28);
+                int a=FrontApproach.rearMajor(e,k,sign,depth),b=FrontApproach.rearMinor(sector,k,sign,depth);
+                var p=new BlockPos(e.x(a,b),y,e.z(a,b));
+                if(overlaps(i,p) || !l.getWorldBorder().isWithinBounds(p))continue;
+                if(n>0 && !FrontSurvey.inDistrict(CampaignSavedData.get(l),CampaignCityData.get(l),e,sign,p.getX(),p.getZ()))continue;
+                delivered(l,sector,i,p,time);
+                break;
+            }
         }
         for(int i=0;i<slots.length;i++){
             var v=remote(i);
@@ -205,8 +240,13 @@ final class FrontTanks {
         boolean keep=watching;
         for(int i=0;i<slots.length;i++){
             if(flight[i]!=null){
-                if(retiring){CampaignLift.cancelFront(l,sectionKey,i);flight[i]=null;offered[i]=-1;}
-                else keep=true;
+                if(retiring){CampaignLift.cancelFront(l,sectionKey,i);releasePad(l,i);offered[i]=-1;}
+                else {
+                    // Drain every landed slot together. A road-index delay, another build or
+                    // the observer leaving must not strand the second cargo of the flight.
+                    if(slots[i]==null && parked[i]==null)takeLanding(l,watching && parties!=null?parties[0].area:null,i);
+                    keep=true;
+                }
             }
             var v=slots[i];
             boolean entering=v!=null && !v.crossed;
@@ -381,9 +421,7 @@ final class FrontTanks {
                     attempts[i]++;
                     var candidate=locate(l,d,cd,bp,party,side,i,attempt);
                     if(candidate!=null && FrontTankPad.paired(target,candidate)){
-                        boolean overlap=false;
-                        for(int j=0;j<pads.length;j++)if(j!=i && pads[j]!=null && pads[j].distSqr(candidate)<24*24)overlap=true;
-                        if(overlap)continue;
+                        if(overlaps(i,candidate))continue;
                         AmmoChunkLeases.request(l,preparing[i],new ChunkPos(candidate),LeasePurpose.OBSERVATION,3);
                         pads[i]=candidate;padAt[i]=time;posts[i]=k;
                         break;
@@ -398,24 +436,13 @@ final class FrontTanks {
             pads[i]=null;
             int sign=side==0?section.edge().home():-section.edge().home();
             if(!FrontTankPad.paired(target,p) || !clear(l,d,cd,bp,section,sign,p))return true;
-            int k=posts[i],m=section.line(k,sign)+sign*18;
-            var goal=new BlockPos(section.edge().x(k,m),0,section.edge().z(k,m));
-            // A straight march from the new rear pads runs into the second
-            // and third trenches before the old crossing search even starts.
-            var bend=FrontTankMarch.flank(section,i,sign,204);
-            var end=FrontTankMarch.flank(section,i,sign,56);
-            boolean detour=l.getWorldBorder().isWithinBounds(bend) && l.getWorldBorder().isWithinBounds(end)
-                    && (section.edge().drill() || (FrontSurvey.inDistrict(d,cd,section.edge(),sign,bend.getX(),bend.getZ())
-                    && FrontSurvey.inDistrict(d,cd,section.edge(),sign,end.getX(),end.getZ())));
-            if(detour)goal=bend;
-            double yaw=Math.toDegrees(Math.atan2(p.getX()-goal.getX(),goal.getZ()-p.getZ()));
             var v=new FrontTank(UUID.randomUUID(),side==0,observer.getUUID(),team);
             v.drill=section.edge().drill();
+            approach(l,d,cd,section,i,posts[i],v);
+            double yaw=Math.toDegrees(Math.atan2(p.getX()-v.goal.getX(),v.goal.getZ()-p.getZ()));
             var at=new Vec3(p.getX()+.5,p.getY(),p.getZ()+.5);
             v.build=GroundTankSpawner.front(l,at,yaw,v.home?team:null,v.token);
             if(v.build!=null){
-                v.goal=goal;
-                v.flankEnd=detour?end:null;
                 v.assembly=p;
                 AmmoChunkLeases.request(l,v.token,new ChunkPos(p),LeasePurpose.OBSERVATION,3);
                 AmmoChunkLeases.release(l,preparing[i]);
@@ -428,6 +455,21 @@ final class FrontTanks {
             return true;
         }
         return false;
+    }
+
+    private static void approach(ServerLevel l,CampaignSavedData d,CampaignCityData cd,
+                                 FrontSector section,int i,int k,FrontTank v){
+        int sign=v.home?section.edge().home():-section.edge().home();
+        int m=section.line(k,sign)+sign*18;
+        // A straight march from the new rear pads runs into the second
+        // and third trenches before the old crossing search even starts.
+        var bend=FrontTankMarch.flank(section,i,sign,204);
+        var end=FrontTankMarch.flank(section,i,sign,56);
+        boolean detour=l.getWorldBorder().isWithinBounds(bend) && l.getWorldBorder().isWithinBounds(end)
+                && (section.edge().drill() || (FrontSurvey.inDistrict(d,cd,section.edge(),sign,bend.getX(),bend.getZ())
+                && FrontSurvey.inDistrict(d,cd,section.edge(),sign,end.getX(),end.getZ())));
+        v.goal=detour?bend:new BlockPos(section.edge().x(k,m),0,section.edge().z(k,m));
+        v.flankEnd=detour?end:null;
     }
 
     private static boolean ready(ServerLevel l,int x,int z,int r){

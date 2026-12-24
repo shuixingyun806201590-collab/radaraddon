@@ -346,7 +346,7 @@ public final class CampaignRuntime {
     static CampaignUnit newUnit(CampaignSavedData d,CampaignNode n,CampaignKind kind,Vec3 p){
         long id=d.allocate();CampaignUnit u=new CampaignUnit(UUID.randomUUID(),id,n.id,n.faction,kind,p);u.born=d.clock;u.skill=.35+(id%4)*.15;
         u.awaitingLift=kind==CampaignKind.T72;
-        u.blueprint=kind==CampaignKind.BOMBER?BOMBER_LOADOUTS[(int)Math.floorMod(mix(id),(long)BOMBER_LOADOUTS.length)]:kind==CampaignKind.SHIP?"default:xgetl":kind==CampaignKind.HELI?HELI_BLUEPRINT
+        u.blueprint=u.awaitingLift?CityDefense.N90:kind==CampaignKind.BOMBER?BOMBER_LOADOUTS[(int)Math.floorMod(mix(id),(long)BOMBER_LOADOUTS.length)]:kind==CampaignKind.SHIP?"default:xgetl":kind==CampaignKind.HELI?HELI_BLUEPRINT
             :(id%2==0?"default:noxes-FOX3":"default:noxes-FOX2");d.add(u);return u;
     }
     /** 轰炸机挂载（用户 10-19：鱼雷、水雷、AGM 和炸弹四种随机）；空袭陆上基地固定用炸弹型（CampaignRaids）。 */

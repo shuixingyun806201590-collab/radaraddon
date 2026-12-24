@@ -19,8 +19,7 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.registries.RegisterEvent;
 
-/** A visible and damageable descending load. The manifest owns the final soldier/vehicle,
- * so changing the observer or unloading a chunk cannot spawn another squad. */
+/** A descending paratrooper. The manifest owns the final squad, even if its observer changes. */
 @Mod.EventBusSubscriber(modid="radaraddon",bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class LiftLoadEntity extends Entity {
     public static EntityType<LiftLoadEntity> ARMOR,PARA;
@@ -40,13 +39,14 @@ public final class LiftLoadEntity extends Entity {
         super(type,level);noPhysics=true;setNoGravity(true);
     }
     static void watch(ServerLevel l,LiftCargo c,long now){
+        if(c.people<=0)return; // lift_armor stays registered only for older registry snapshots.
         boolean visible=false;
         for(var p:l.players()){
             Vec3 at=CampaignIntel.playerPos(p);
             if(Math.hypot(at.x-c.pad.x,at.z-c.pad.z)<480){visible=true;break;}
         }
         if(!visible){c.removeBodies();return;}
-        for(int i=0;i<Math.max(c.people,1);i++){
+        for(int i=0;i<c.people;i++){
             if(c.destroyed(i))continue;
             Vec3 p=c.at(now,i);
             var body=c.bodies[i];
@@ -55,7 +55,7 @@ public final class LiftLoadEntity extends Entity {
                 c.bodies[i]=null;continue;
             }
             if(body==null || body.isRemoved()){
-                body=(c.people==0?ARMOR:PARA).create(l);
+                body=PARA.create(l);
                 if(body==null)continue;
                 body.cargo=c;body.seat=i;body.setPos(p);body.refreshed=l.getGameTime();
                 if(l.addFreshEntity(body))c.bodies[i]=body;

@@ -2,8 +2,6 @@ package com.yourname.radaraddon.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.yourname.radaraddon.campaign.LiftLoadEntity;
-import com.yourname.radaraddon.campaign.client.VehicleModels;
-import com.yourname.radaraddon.campaign.client.VehiclePose;
 import com.yourname.radaraddon.para.client.ParatrooperModel;
 import com.yourname.radaraddon.parachute.RoundShape;
 import net.minecraft.client.model.geom.ModelPart;
@@ -18,7 +16,7 @@ import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Reuses the existing T-5, cluster and campaign vehicle meshes while the cargo is aloft. */
+/** Only paratroopers use a visual proxy. Armor is a real VS vehicle with a rocket parachute. */
 @Mod.EventBusSubscriber(modid="radaraddon",bus=Mod.EventBusSubscriber.Bus.MOD,value=Dist.CLIENT)
 public final class LiftLoadRenderer extends EntityRenderer<LiftLoadEntity> {
     private static final ResourceLocation CLOTH=new ResourceLocation("radaraddon","textures/entity/paratrooper.png");
@@ -39,11 +37,7 @@ public final class LiftLoadRenderer extends EntityRenderer<LiftLoadEntity> {
         double age=e.tickCount+pt;
         int overlay=OverlayTexture.NO_OVERLAY;
         pose.pushPose();
-        if(e.getType()==LiftLoadEntity.ARMOR){
-            VehicleModels.draw("t72_lod2",VehiclePose.REST,pose,buffers,light,overlay);
-            pose.translate(0,2,0);
-            RetroCanopyRenderer.draw(pose,buffers,light,light,e.position(),null,null,0x727753,age,false,0,0);
-        }else{
+        if(e.getType()==LiftLoadEntity.PARA){
             pose.pushPose();
             pose.translate(0,1.5,0);pose.scale(-1,-1,1);
             jumper.leftArm.xRot=jumper.rightArm.xRot=-2.5f;

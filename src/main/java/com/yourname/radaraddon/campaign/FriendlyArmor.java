@@ -355,7 +355,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             for (FriendlyTank pending : ORDERS.values())
                 if (pending.build != null && GroundTankSpawner.shipId(pending.build)==id) return false;
             if (VsPhysics.loadedShipById(l,id) instanceof ServerShip hull) {
-                if(hull.getSlug()!=null && hull.getSlug().startsWith("ai_front_"))return false;
+                if(hull.getSlug()!=null && (hull.getSlug().startsWith("ai_front_") || hull.getSlug().startsWith("ai_lift_")))return false;
                 var bb = AIBlockNetwork.getOrCreate(hull).getAttachedData().get(TaovAISpawningUtils.AI_INFO);
                 if (bb != null && "radaraddon".equals(bb.namespace) && supported(bb.name)
                         && (bb.isFriendly || bb.hired)) return false;
@@ -384,11 +384,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             t.driveStatus = "空降中";
             net.minecraft.core.BlockPos pack = net.minecraft.core.BlockPos.of(tag.getLong("SupportDropPack"));
             Object hull = VsPhysics.loadedShipById(l,id);
-            if (hull==null || !(VsPhysics.shipLevel(l,hull) instanceof ServerLevel yard) || !yard.hasChunkAt(pack)) return false;
-            if (yard.getBlockEntity(pack) instanceof com.yourname.radaraddon.parachute.RetroChuteBlockEntity be && be.deployed()) return false;
-            if (com.yourname.radaraddon.parachute.RetroCanopyEntity.airBelow(l,hull)>3
-                    || Math.abs(VsPhysics.linearVelocity(hull).y)>1) return false;
-            if (VsPhysics.shipId(VsPhysics.shipAt(yard,pack))==id) ArmorDelivery.remove(yard,pack);
+            if(!ArmorDelivery.landed(l,hull,pack))return false;
             tag.remove("SupportDropPack");
             core.setChanged();
             t.home=VsPhysics.worldPos(hull);

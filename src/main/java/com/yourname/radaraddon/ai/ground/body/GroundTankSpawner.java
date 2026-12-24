@@ -61,6 +61,19 @@ public final class GroundTankSpawner {
 	}
 
 	@Nullable
+    public static GroundTankBuild airlift(ServerLevel l,String model,Vec3 at,double yaw,String team,java.util.UUID token){
+        GroundBlueprint bp=blueprint(l,model);
+        if(bp==null || !bp.guardTank() || token==null)return null;
+        if(team!=null && team.isBlank())return null;
+        var b=request(l,model,at,yaw);
+        if(b!=null){
+            b.alliedTeam=team;
+            b.frontSlug="ai_lift_"+token;
+        }
+        return b;
+    }
+
+    @Nullable
     public static GroundTankBuild front(ServerLevel level, Vec3 at, double yaw, String alliedTeam, java.util.UUID token) {
         GroundTankBuild build = request(level,"n54",at,yaw);
         if(build!=null){

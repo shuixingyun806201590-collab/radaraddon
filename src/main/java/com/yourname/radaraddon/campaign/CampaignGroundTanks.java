@@ -100,12 +100,14 @@ public final class CampaignGroundTanks {
 	public static final String BLUEPRINT = "t72";
 
     // The existing saved campaign key survives unload, rejoin and virtual travel.
-    private static String hullModel(CampaignUnit u) {
+    static String hullModel(CampaignUnit u) {
+        // Existing non-airlift saves retain their original hull. New automatic armor
+        // records the selected vehicle independently of the historical tank enum.
+        if(CityDefense.N90.equals(u.blueprint))return "n90m";
+        if(CityDefense.Z90.equals(u.blueprint))return "z90m";
+        if(CityDefense.N54.equals(u.blueprint))return "n54";
         if (CampaignSiegeTanks.siege(u)) {
-            if (CityDefense.N54.equals(u.blueprint))return "n54";
             if ("radaraddon:ifv8".equals(u.blueprint)) return "ifv8";
-            if ("radaraddon:n90m".equals(u.blueprint)) return "n90m";
-            if ("radaraddon:z90m".equals(u.blueprint)) return "z90m";
         }
         return BLUEPRINT;
     }

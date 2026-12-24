@@ -38,8 +38,10 @@ final class LiftFlight {
         Vec3 delta=cargo.get(cargo.size()-1).pad.subtract(zone).multiply(1,0,1);
         double heading=Math.toRadians(Math.floorMod(key.getLeastSignificantBits(),360));
         dir=delta.lengthSqr()>1?delta.normalize():new Vec3(Math.sin(heading),0,Math.cos(heading));
-        double high=Math.max(l.getMaxBuildHeight()+90,zone.y+115);
-        position=zone.subtract(dir.scale(AirdropCatalog.SPAWN_DIST)).add(0,high-zone.y,0);
+        Vec3 start=zone.subtract(dir.scale(AirdropCatalog.SPAWN_DIST));
+        double high=CampaignLiftPlane.routeHeight(l,start,dir,zone);
+        for(var c:cargo)high=Math.max(high,c.pad.y+115);
+        position=new Vec3(start.x,high,start.z);
     }
     boolean active(){return !gone && position!=null;}
     boolean friendly(){return side<0;}
@@ -53,7 +55,7 @@ final class LiftFlight {
     }
     void unload(ServerLevel l){
         if(plane!=null){plane.remove(l);plane=null;}
-        if(queued>=0){AmmoChunkLeases.release(l,key);queued=-1;}
+        AmmoChunkLeases.release(l,key);queued=-1;
     }
     private void stage(ServerLevel l,ServerPlayer viewer,long now) {
         if(queued<0)queued=now;
@@ -86,7 +88,8 @@ final class LiftFlight {
             if(r<range){nearest=p;range=r;}
         }
         boolean combat=CampaignCombat.engagedNear(l,position,800);
-        if(plane!=null && range>2600 && !combat)unload(l);
+        // A loaded IL-76 turns well outside the observation radius on its second pass.
+        if(plane!=null && range>2600 && !combat && (!loaded || CampaignLift.observer(l,zone)==null))unload(l);
         boolean attempted=false;
         Vec3 last=position;
         if(plane==null && !failedStage && nearest!=null && (range<1750 || combat)){
@@ -111,10 +114,37 @@ final class LiftFlight {
         velocity=position.subtract(last).scale(20);
         if(velocity.lengthSqr()>400*400)velocity=Vec3.ZERO;
         double travel=flat(position,last);
-        for(var c:cargo)if(c.state==ABOARD){
-            Vec3 v=c.pad.subtract(position);
-            if(crossed(v.dot(dir),v.x*dir.z-v.z*dir.x,travel) && position.y>c.pad.y+24){
-                c.release(position.subtract(dir.scale(12)).add(0,-5,0),d.clock);
+        boolean onRun=plane==null || plane.onRun();
+        Vec3 ramp=ArmorDelivery.ramp(position,dir.x,dir.z,position.y);
+        if(loaded && plane!=null && onRun){
+            var body=com.yourname.radaraddon.vs2.VsPhysics.worldBounds(
+                    com.yourname.radaraddon.vs2.VsPhysics.shipById(l,plane.id()));
+            if(body==null)onRun=false;
+            else ramp=ArmorDelivery.ramp(position,dir.x,dir.z,body.minY);
+        }
+        for(var c:cargo)if(c.state==ABOARD && onRun){
+            if(c.people==0){
+                c.home=friendly();
+                var watcher=CampaignLift.observer(l,c.pad);
+                if(watcher!=null && flat(ramp,c.pad)<600 && d.clock%10==0)
+                    AmmoChunkLeases.request(l,key,new net.minecraft.world.level.ChunkPos(net.minecraft.core.BlockPos.containing(c.pad)),
+                            com.yourname.radaraddon.munition.terrain.LeasePurpose.OBSERVATION,3);
+                Vec3 to=c.pad.subtract(ramp);
+                if(watcher==null){
+                    if(crossed(to.dot(dir),to.x*dir.z-to.z*dir.x,travel) && ramp.y>c.pad.y+24)
+                        c.release(ramp,d.clock);
+                }else if(armorWindow(to.dot(dir),to.x*dir.z-to.z*dir.x,travel) && d.clock>=c.retry){
+                    c.retry=d.clock+3;
+                    CampaignLift.materialize(l,d,c,watcher,ramp,Math.toDegrees(Math.atan2(-dir.x,dir.z)));
+                }
+                // Leave a blocked load aboard for GaDropRun's go-around without
+                // preventing a later cargo on this run from using its own pad.
+                if(c.state!=ABOARD)break;
+                continue;
+            }
+            Vec3 v=c.pad.subtract(ramp);
+            if(crossed(v.dot(dir),v.x*dir.z-v.z*dir.x,travel) && ramp.y>c.pad.y+24){
+                c.release(ramp,d.clock);
             }
             break;
         }
@@ -143,7 +173,7 @@ final class LiftFlight {
         }
         for(Tag a:t.getList("cargo",Tag.TAG_COMPOUND)){
             LiftCargo c=LiftCargo.load((CompoundTag)a);
-            if(c!=null && f.cargo.size()<2)f.cargo.add(c);
+            if(c!=null && f.cargo.size()<2){c.home=f.friendly();f.cargo.add(c);}
         }
         return f.cargo.isEmpty()?null:f;
     }

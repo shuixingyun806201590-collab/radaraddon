@@ -94,6 +94,8 @@ final class FrontTank {
     }
     boolean finished(ServerLevel l,boolean wanted,UUID observer,String observerTeam){
         if(death>=0)return end(true);
+        // A parachuted vehicle arrives with the tagged core bound before its first update.
+        if(fielded && lastCore==null && core!=null)lastCore=core.getBlockPos().immutable();
         boolean built=fielded;
         if(build!=null){
             if(!GroundTankSpawner.done(build)){
@@ -118,7 +120,7 @@ final class FrontTank {
             if(dormant!=null){
                 // A distant /clear must be able to finish even after a restart.
                 // Wake the hull for the normal token checks before releasing it.
-                if(wanted || drill){
+                if(wanted || drill || fielded){
                     var pos=VsPhysics.worldPos(dormant);
                     if(CampaignIntel.inWorld(pos))
                         AmmoChunkLeases.request(l,token,new ChunkPos(BlockPos.containing(pos)),LeasePurpose.OBSERVATION,2);
@@ -155,7 +157,9 @@ final class FrontTank {
         if(!built || c==null || !wanted || home && !team.equals(observerTeam)){
             // Only park the exact healthy, identified hull relinquished by
             // its observer. Interrupted assembly and wrecks never mint a unit.
-            if(!wanted && fielded && built && c!=null)parked=FrontHull.park(this,ship);
+            // A different team's observer may replace the drop observer before touchdown.
+            // Preserve this slot's hull and damage rather than ordering a second airlift.
+            if(fielded && built && c!=null)parked=FrontHull.park(this,ship);
             FriendlyArmor.frontExit(this);
             if(navigating && GroundNavGoto.frontOrder(id))GroundNavGoto.stop(id);
             GroundGuardCombat.buildFinished(l,id,null,false);

@@ -10,6 +10,8 @@ final class LiftCargo {
     final String key;
     final Vec3 pad;
     UUID unit,owner;
+    LiftArmor armor;
+    boolean home;
     int town=-1,people,state,dead;
     int delivered;
     long retry;
@@ -53,6 +55,7 @@ final class LiftCargo {
     }
     CompoundTag tag(){
         var t=new CompoundTag();t.putString("key",key);
+        if(armor!=null)t.put("nativeArmor",armor.tag());
         if(unit!=null)t.putUUID("unit",unit);
         if(owner!=null)t.putUUID("owner",owner);
         t.putInt("town",town);t.putInt("people",people);t.putInt("dead",dead);t.putInt("state",state);
@@ -66,6 +69,10 @@ final class LiftCargo {
         LiftCargo c=new LiftCargo(t.getString("key"),CampaignUnit.vector(t,"pad"));
         if(t.hasUUID("unit"))c.unit=t.getUUID("unit");
         if(t.hasUUID("owner"))c.owner=t.getUUID("owner");
+        if(t.contains("nativeArmor")){
+            c.armor=LiftArmor.load(t.getCompound("nativeArmor"));
+            if(c.armor==null)return null;
+        }
         c.town=t.getInt("town");c.people=t.getInt("people");c.dead=t.getInt("dead");c.state=t.getInt("state");
         c.released=t.getLong("released");c.landing=t.getLong("landing");c.ramp=CampaignUnit.vector(t,"ramp");
         c.delivered=Math.max(0,t.getInt("delivered"));c.retry=t.getLong("retry");

@@ -39,6 +39,13 @@ public final class CampaignLiftPlane {
         return new CampaignLiftPlane(s,VsPhysics.shipById(l,ship));
     }
 
+    public static double routeHeight(ServerLevel l,Vec3 start,Vec3 dir,Vec3 target){
+        return ArmorFlight.routeHeight(l,start,dir,target);
+    }
+    public boolean onRun(){
+        var order=GaDriver.dropOf(id());
+        return order!=null && order.phase==GaDropRun.RUN;
+    }
     public long id(){return flight.shipId;}
     public Vec3 pos(){return flight.motionAnchor;}
     public boolean flying(){return flight.phase==AirdropSortie.FLY;}
