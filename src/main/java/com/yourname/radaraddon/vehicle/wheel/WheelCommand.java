@@ -40,6 +40,12 @@ public record WheelCommand(double brake, double steer, double deployed, double d
 	 * 按刹车处理后地面 AI 台架 10 项变红（排行军车体相撞、遮挡时开火、搜残骸 60 s），关掉 RB-1 即恢复（用户 11-14 选：AI 车不走 RB-1，玩家照旧）。
 	 */
 	public static final int AI_DRIVE = 64;
+	// Local physics snapshot only. No network bitfield or change to saved flags.
+	public static final int GIANT_WORN = 128, GIANT_COLLAPSED = 256;
+	public double giantGrip() {
+		if (noDrive() || bare()) return 1.0;
+		return (track & GIANT_WORN) != 0 ? 2.5 : 5.0;
+	}
 
 	public WheelCommand(double brake, double steer, double deployed, double driveSpeed, double driveAccel) {
 		this(brake, steer, deployed, driveSpeed, driveAccel, 0.0);

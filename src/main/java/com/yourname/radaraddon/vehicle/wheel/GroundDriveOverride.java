@@ -154,6 +154,14 @@ public record GroundDriveOverride(double left, double right, double brake, Wheel
 		if (Math.abs(align) < ALIGN_MIN) return new WheelCommand(o.brake, 0.0, deployed, Double.NaN, accel, extension, caster, ai);
 		int side = o.sideOf(anchorShip);
 		double v = side > 0 ? o.right : side < 0 ? o.left : 0.5 * (o.left + o.right);
+		if (kind == WheelKind.TRACK_GIANT && o.ai && Double.isFinite(o.left) && Double.isFinite(o.right)) {
+			// Keep the requested speed difference at the giant governor. Pivot in first gear.
+			double top = 256 * kind.speedPerRpm;
+			if (o.left * o.right < 0) top = TrackGearbox.gearTop(1, top);
+			double delta = WheelTuning.clamp((o.right - o.left) * 0.5, -top, top);
+			double room = top - Math.abs(delta);
+			v = WheelTuning.clamp((o.right + o.left) * 0.5, -room, room) + side * delta;
+		}
 		return new WheelCommand(o.brake, 0.0, deployed, Double.isFinite(v) ? Math.signum(align) * v : Double.NaN, accel, extension, caster, ai);
 	}
 

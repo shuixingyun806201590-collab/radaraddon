@@ -481,7 +481,8 @@ def damage_checks():
     armor, scope, guard, bridge = rd("TrackArmor"), rd("TrackShellScope"), rd("TrackExplosionGuard"), rd("TrackArmorBridge")
     check("s.getBlock() instanceof TrackBlock || GiantArmor.isGiant(s)" in armor
           and "if (GiantArmor.isGiant(s)) return GiantArmor.hit(level, pos, at, round, fast);" in armor
-          and "if (GiantArmor.isGiant(s)) return GiantArmor.heat(level, pos, entry);" in armor,
+          and "return warhead(level, pos, entry, true);" in armor
+          and "if (GiantArmor.isGiant(s)) return GiantArmor.rpgImpact(level, pos, entry, heat);" in armor,
           "巨型部件格算履带格：穿甲 / 射流转 GiantArmor（爆炸剔除、WeaponDestructionService / NavalAp / RCWS 走 isTrack 自动带上）")
     check("if (GiantArmor.isGiant(cur)) return giantBlocks(level, pos, p);" in scope and "TrackArmor.isTrack(level.getBlockState(p))" in guard
           and "TrackArmor.isTrack(projectile.level().getBlockState(pos))" in bridge,

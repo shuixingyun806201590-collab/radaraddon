@@ -27,7 +27,7 @@ SRC = ROOT / "src/main/java/com/yourname/radaraddon/vehicle/wheel"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_track_sim  # noqa: E402  纯类清单同一份
 
-PURE = list(test_track_sim.PURE) + ["GiantKind", "GiantShoe"]
+PURE = list(test_track_sim.PURE) + ["GiantKind", "GiantShoe", "GroundDriveOverride"]
 
 SOURCE = r'''
 package com.yourname.radaraddon.vehicle.wheel;
@@ -138,9 +138,16 @@ public class GiantSimProbe {
  /** 目标地速 v（m/s，前进为正）要的转速（同 test_track_sim：车头 −Z、轴 +X）。 */
  double rpmFor(double v) { return -v / K.speedPerRpm; }
  double driveSpeed() { return WheelTuning.driveSpeed(K, rpm * CarTireMount.driveSign(new WheelVec(1, 0, 0), new WheelVec(0, 0, -1))); }
+ boolean useDriver;
+ double leftRequest, rightRequest;
  WheelCommand cmd(int i) {
   // 同 GiantRoadBlockEntity.trackFlags：打坏 = 不驱动（硬底）；对照 = TRACK_LOST（不接地）
   int f = !isDead(i) ? 0 : deadMode == 1 ? WheelCommand.TRACK_NO_DRIVE : WheelCommand.TRACK_LOST;
+  if (useDriver) {
+   WheelVec fw = new WheelVec(0,0,-1);
+   GroundDriveOverride o = GroundDriveOverride.drive(leftRequest,rightRequest,brake,fw,comShip,step/3);
+   return GroundDriveOverride.command(o,step/3,K,anchors[i],fw,0,0,1,0,accel,0,Double.NaN,f);
+  }
   return new WheelCommand(brake, 0, 1, driveSpeed(), accel, 0.0, Double.NaN, f);
  }
  WheelHeightProbe probe() { return (x, z, top, bottom) -> { double g = terrain.h(x, z); return g >= bottom ? Math.min(g, Math.ceil(top)) : Double.NaN; }; }
@@ -194,7 +201,7 @@ public class GiantSimProbe {
    }
   }
   // 直线行驶：偏航阻尼（同 test_track_sim yawHold）
-  t = t.add(new WheelVec(0, -4.0 * iy * omega.y, 0));
+  if (!useDriver) t = t.add(new WheelVec(0, -4.0 * iy * omega.y, 0));
   WheelVec total = contactF.add(new WheelVec(0, -mass * WheelTuning.G, 0));
   WheelFrame m = rot();
   WheelVec wb = m.unapply(omega);
@@ -285,6 +292,27 @@ public class GiantSimProbe {
  }
 
  public static void main(String[] a) {
+  for (int turn : new int[]{-1,1}) {
+   GiantSimProbe p = new GiantSimProbe(false,(x,z) -> GROUND);
+   p.useDriver = true;
+   for (int i=0; i<120; i++) p.tick();
+   p.leftRequest = turn*3;
+   p.rightRequest = -turn*3;
+   for (int i=0; i<180; i++) p.tick();
+   out("ai",turn>0?"right":"left",turn*p.fwdW().x);
+  }
+  {
+   GiantSimProbe p = new GiantSimProbe(false,(x,z) -> GROUND+(z < -3 ? 1 : 0));
+   p.useDriver = true;
+   for (int i=0; i<120; i++) p.tick();
+   p.leftRequest=p.rightRequest=6;
+   for (int i=0; i<600; i++) p.tick();
+   out("ai","advance",-p.frontZ());
+   p.brake=1;
+   p.leftRequest=p.rightRequest=0;
+   for (int i=0; i<120; i++) p.tick();
+   out("ai","stop",Math.abs(p.speed()));
+  }
   // 静置：负重轮托住整车、VS 碰撞格离地
   for (int o = 0; o < 2; o++) {
    boolean old = o == 1;
@@ -359,6 +387,10 @@ public class GiantSimProbe {
 
 # (场景, 指标, 比较, 阈值, 说明)
 GATES = [
+    ("ai","right",">=",0.1,"巨履 AI 右转，无辅助偏航力"),
+    ("ai","left",">=",0.1,"巨履 AI 左转，无辅助偏航力"),
+    ("ai","advance",">=",24,"巨履 AI 起步上 1 格坎，整车通过"),
+    ("ai","stop","<=",0.05,"巨履 AI 停车"),
     ("rest", "minGiantSolid", ">=", 0.9, "静置：进 VS 碰撞的巨型格（悬挂 / 端轮上两排）离地 ≥ 0.9 m（负重轮托住，方块不贴地）"),
     ("rest", "vy", "<=", 0.01, "静置：落稳不弹"),
     ("old_rest", "minGiantSolid", "<=", 0.05, "复现：改前负重轮方块底贴地（离地 ≈ 0）"),

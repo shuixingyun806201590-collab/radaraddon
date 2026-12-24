@@ -70,7 +70,7 @@ public enum WheelKind {
 	 * 256 RPM = 8 m/s（GT-1 R2 用户 11-14「跑的巨慢」：原 1.5 m/s；同功率下牵引力按顶速反比，{@link TrackGearbox}，低档仍到附着上限）；
 	 * 驱动 / 应力半径 = 主动轮节圆 22 px。
 	 */
-	TRACK_GIANT("track_g", 1.0, 0.50, 0.35, 0.45, 0.85, 1.5, 0.0, 0.0, false, true, false, 0.0,
+	TRACK_GIANT("track_g", 1.0, 0.50, 0.35, 0.68, 1.05, 1.18, 0.0, 0.0, false, true, false, 0.0,
 			8.0 / 256.0, 1.0 + 0.65 * 0.50, 0.0, 0.0, 0.6, 22.0 / 16.0);
 
 	public final String id;

@@ -396,7 +396,8 @@ def static_checks():
     checks = [
         ("baseline source had exactly the old WheelCommand expression", old_expr in base_old),
         ("WheelBlockEntityBase: GroundDriveOverride.command with the old arguments in the old order (rpm in place of driveSpeed(kind, rpm))",
-         "GroundDriveOverride.command(ind.groundDrive(), gameTime, kind, anchorShip, forward, controls.brake(), steerCmd,\n\t\t\t\tsequencer.gear(), rpm, accel, extensionNow(), caster, trackFlags());" in base and old_expr not in base),
+         "GroundDriveOverride manualDrive = ind.groundDrive();" in base and "!manualDrive.ai()" in base and
+         "GroundDriveOverride.command(manualDrive, gameTime, kind, anchorShip, forward, controls.brake(), steerCmd,\n\t\t\t\tsequencer.gear(), rpm, accel, extensionNow(), caster, trackFlags());" in base and old_expr not in base),
         ("GroundDriveOverride fallback = the old expression", ovr.count(
             "return new WheelCommand(brake, steer, deployed, WheelTuning.driveSpeed(kind, rpm), accel, extension, caster, track);") >= 2),
         ("fresh window = 2 ticks", "FRESH_TICKS = 2;" in ovr and "age >= 0 && age <= FRESH_TICKS" in ovr),

@@ -51,6 +51,8 @@ public final class TrackHullSampler {
 		// GT-1 R3 巨型履带推平软方块（树叶等，TrackFoliage）：车身贴着的 + 运动方向前方的，不看速度 / 厚度；R4 碰到车身的树整棵推倒；拆法同碾压（不掉落）
 		if (shape != null && pose != null && ind.giantTrack()) {
 			TrackCrushLevel lv = new TrackCrushLevel(sl);
+			GiantGrade grade = ind.grade();
+			if (grade != null && gradeBlocks(sl, lv, grade)) ind.touchTerrain();
 			java.util.List<int[]> cells = TrackFoliage.cells(new TrackCrushLevel(sl), shape.extent, shape.fx, shape.fz, pose);
 			// TC-1：碰到的树干 / 天然树叶按树去重（TreeTouch，审查 M2），每棵交倒树一次（整棵带动画倒下，树冠随树走）；
 			// 这一 tick 倒了 / 预算满了的那棵的格不拆，倒不了 / 不是天然树的照 R3 / R4 原样拆
@@ -69,6 +71,21 @@ public final class TrackHullSampler {
 	}
 
 	/** TC-1 巨型履带推树：车重心速度为推向、碰到那格为接触点；推倒了（或预算用完、这一 tick 先留着）→ true。 */
+	private static boolean gradeBlocks(ServerLevel sl, TrackCrushLevel lv, GiantGrade grade) {
+		int[] xyz = new int[GiantGrade.MAX_BLOCKS * 3];
+		int count = grade.sweep(lv, System.nanoTime(), xyz);
+		boolean changed = false;
+		for (int i = 0; i < count * 3; i += 3) {
+			int x = xyz[i], y = xyz[i + 1], z = xyz[i + 2];
+			// A falling block or update may have changed the column since planning.
+			if (lv.solid(x, y + 1, z) || !GiantGrade.canCut(lv.block(x, y, z, 1))) continue;
+			BlockPos p = new BlockPos(x, y, z);
+			com.yourname.radaraddon.campaign.CampaignScars.noteBreak(sl, p, sl.getBlockState(p));
+			changed |= sl.destroyBlock(p, false);
+		}
+		return changed;
+	}
+
 	static boolean fellGiant(ServerLevel sl, TrackCrushLevel lv, WheelBodyState pose, int[] trunk, long tick) {
 		WheelVec v = pose.vel();
 		String r = com.yourname.radaraddon.vehicle.tree.TreeFellService.fellAt(sl, new BlockPos(trunk[0], trunk[1], trunk[2]), v.x, v.z,

@@ -13,7 +13,7 @@ import java.util.Arrays;
  *   <li>履带板按块记、跟着履带转（同 {@link TrackPlates}）：块数 {@link #plateCount}（同渲染：max(4, round(静载环长 / 节距))），第 k 块占静载环带
  *       弧长 [(相位 + k), (相位 + k + 1)) × 节距（画面上按当前环长同比伸缩）；履带相对车身走 → 相位按负重轮滚动线速度积分（{@link #advance}）；</li>
  *   <li>命中点（侧视，画面坐标 px：z 沿履带、y 向上）→ {@link #partAt}：离环带中心线 {@link #BELT_BAND} px 以内 = 履带板；落在轮缘圆里 = 那只轮；
- *       打在悬挂上 = 它下面那只负重轮；别处（部件方块角上）= 履带板；</li>
+ *       打在悬挂上 = 该支柱；别处（部件方块角上）= 履带板；</li>
  *   <li>板：离销近两块分伤（{@link TrackPlates#spread}），分完各自再波及前后一块 {@link TrackPlates#SPLASH}；轮：各一份耐久；</li>
  *   <li>巨型更耐打：板伤 ÷ {@link #PLATE_TOUGH}、轮伤 ÷ {@link #WHEEL_TOUGH}（大口径穿甲同一块板 2 发断、同一只轮 3 发打坏；机炮板心 6 发）；</li>
  *   <li>后果同 {@link TrackDamage#flags}：板打到 0 / 主动轮或诱导轮打坏（断口在那只轮的弧上，{@link TrackDamage#breakOnWheel}）= 断带
@@ -32,7 +32,7 @@ public final class GiantDamage {
 	public static final int BELT = -1;
 
 	private int state = TrackDamage.OK;
-	/** 各部件耐久（按摆法序号；悬挂那几项不用、恒满）。 */
+	/** 各部件耐久（按摆法序号；悬挂独立耐久，沿用原槽位）。 */
 	private double[] wheel = new double[0];
 	/** 对应的部件根格（摆法变了按根格把耐久挪过去）。 */
 	private BlockPos[] roots = new BlockPos[0];
@@ -42,6 +42,32 @@ public final class GiantDamage {
 	private double phase;
 	/** 断带以后车又走了多少 m。 */
 	private double rolled;
+
+	// Client-only clocks, not saved. Never replay destruction on first tracking or layout replacement.
+	private long[] lostAt = new long[0];
+	private long beltAt = Long.MIN_VALUE;
+	public double lossAge(int i, long now, float partial) {
+		long at = i < 0 ? beltAt : i < lostAt.length ? lostAt[i] : Long.MIN_VALUE;
+		return at == Long.MIN_VALUE || now < at ? 1000 : now - at + partial;
+	}
+
+	public void sync(CompoundTag t, @Nullable GiantLayout layout, long tick) {
+		double[] previous = wheel;
+		int prevState = state;
+		load(t, layout);
+		boolean fresh = tick == Long.MIN_VALUE || previous.length != wheel.length || lostAt.length != wheel.length;
+		if (fresh) {
+			lostAt = new long[wheel.length];
+			Arrays.fill(lostAt, Long.MIN_VALUE);
+		} else {
+			for (int i = 0; i < wheel.length; i++) {
+				if (wheel[i] > 0) lostAt[i] = Long.MIN_VALUE;
+				else if (previous[i] > 0) lostAt[i] = tick;
+			}
+		}
+		if (fresh || state != TrackDamage.BROKEN) beltAt = Long.MIN_VALUE;
+		else if (prevState == TrackDamage.OK) beltAt = tick;
+	}
 
 	public static int plateCount(double loopLen) {
 		return Math.max(4, (int) Math.round(loopLen / GiantGeom.PITCH));
@@ -78,7 +104,7 @@ public final class GiantDamage {
 	}
 
 	/**
-	 * 侧视命中点 (y, z)（画面坐标 px）打在什么上：{@link #BELT} 或部件序号（悬挂 → 它下面那只负重轮）。{@code loop} = 静载环带（null = 没环带：只认轮子）。
+	 * 侧视命中点 (y, z)（画面坐标 px）打在什么上：{@link #BELT} 或部件序号（含独立悬挂）。{@code loop} = 静载环带（null = 没环带：只认轮子）。
 	 * 履带已甩掉 / 打在履带板带外的部件方块角上时：没打着轮子 = {@link #BELT}（由调用方决定还算不算）。
 	 */
 	public int partAt(GiantLayout l, @Nullable TrackLoop loop, double y, double z) {
@@ -92,8 +118,7 @@ public final class GiantDamage {
 		for (int i = 0; i < l.size(); i++) {
 			if (l.kinds[i] != GiantKind.SUSP) continue;
 			if (z < l.along[i] * 16.0 || z > (l.along[i] + GiantKind.SUSP.along) * 16.0 || y < l.y[i] * 16.0 || y > (l.y[i] + GiantKind.SUSP.up) * 16.0) continue;
-			int r = roadUnder(l, i);
-			if (r >= 0 && !wheelGone(r)) return r;
+			if (!wheelGone(i)) return i;
 		}
 		return BELT;
 	}
@@ -197,7 +222,37 @@ public final class GiantDamage {
 	public int roadFlags(GiantLayout l, int i) {
 		boolean sprocketDead = false;
 		for (int j = 0; j < l.size(); j++) if (l.kinds[j] == GiantKind.SPROCKET && wheelGone(j)) sprocketDead = true;
-		return TrackDamage.flags(state, sprocketDead, wheelHp(i), false);
+		int flags = TrackDamage.flags(state, sprocketDead, wheelHp(i), false);
+		int strut = suspension(l, i);
+		if (strut >= 0 && wheelGone(strut)) flags |= WheelCommand.GIANT_COLLAPSED | WheelCommand.TRACK_NO_DRIVE;
+		if (wheelHp(i) <= TrackDamage.FULL * 0.5 || strut >= 0 && wheelHp(strut) <= TrackDamage.FULL * 0.5)
+			flags |= WheelCommand.GIANT_WORN;
+		return flags;
+	}
+
+	public static int suspension(GiantLayout l, int road) {
+		for (int j = 0; j < l.size(); j++) if (l.kinds[j] == GiantKind.SUSP && l.along[j] == l.along[road]
+				&& l.y[road] + GiantKind.ROAD.up == l.y[j]) return j;
+		return -1;
+	}
+
+	/** A single failed station does not stop the whole side. */
+	public boolean disabled(GiantLayout l) {
+		if (state != TrackDamage.OK) return true;
+		boolean live = false;
+		for (int i = 0; i < l.size(); i++) {
+			if (l.kinds[i] == GiantKind.ROAD) {
+				int strut = suspension(l, i);
+				if (strut >= 0 && !wheelGone(i) && !wheelGone(strut)) live = true;
+			} else if (l.kinds[i].wheel() && wheelGone(i)) return true;
+		}
+		return !live;
+	}
+
+	public int brokenStruts(GiantLayout l) {
+		int count = 0;
+		for (int i = 0; i < l.size(); i++) if (l.kinds[i] == GiantKind.SUSP && wheelGone(i)) count++;
+		return count;
 	}
 
 	public boolean platesDamaged() {

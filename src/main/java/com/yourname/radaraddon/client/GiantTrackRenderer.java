@@ -13,7 +13,7 @@ import com.yourname.radaraddon.vehicle.wheel.GiantRoadBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.GiantSprocketBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.TrackDamage;
 import com.yourname.radaraddon.vehicle.wheel.TrackLoop;
-import java.util.HashMap;
+import java.util.WeakHashMap;
 import java.util.Map;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -39,7 +39,7 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRenderer<T> {
 	private static final ResourceLocation TEX = new ResourceLocation("radaraddon", "textures/block/giant_track.png");
-	private final Map<Long, GiantLoopCache> loops = new HashMap<>();
+	private final Map<GiantSprocketBlockEntity, GiantLoopCache> loops = new WeakHashMap<>();
 	private final double[] pt = new double[4], mid = new double[4];
 
 	public GiantTrackRenderer(BlockEntityRendererProvider.Context ctx) {
@@ -74,41 +74,73 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 
 	private void drawAssembly(Level level, GiantSprocketBlockEntity sp, GiantLayout l, float partial, PoseStack ps, VertexConsumer vc, int light, int overlay) {
 		GiantDamage dmg = sp.damage();
-		double[] lift = new double[l.size()];
-		boolean[] skip = new boolean[l.size()];
+		GiantLoopCache cache = loops.computeIfAbsent(sp, key -> new GiantLoopCache());
+		cache.size(l.size());
+		double[] lift = cache.lift;
+		boolean[] skip = cache.skip;
+		long now = level.getGameTime();
 		for (int i = 0; i < l.size(); i++) {
-			if (l.kinds[i] == GiantKind.ROAD && level.getBlockEntity(l.roots[i]) instanceof GiantRoadBlockEntity rb) lift[i] = roadLift(rb, partial);
-			skip[i] = l.kinds[i] == GiantKind.ROAD && dmg.wheelGone(i);
+			lift[i] = 0;
+			if (l.kinds[i] == GiantKind.ROAD && level.isLoaded(l.roots[i]) && level.getBlockEntity(l.roots[i]) instanceof GiantRoadBlockEntity rb)
+				lift[i] = roadLift(rb, partial);
+			skip[i] = l.kinds[i].wheel() && dmg.wheelGone(i);
 		}
 		double belt = sp.beltPx(partial);
 		ps.pushPose();
 		frame(ps, sp.getBlockPos(), l.dir, l.originAlong, l.originLat, l.originY);
 		for (int i = 0; i < l.size(); i++) {
 			GiantKind k = l.kinds[i];
-			if (k.wheel() && dmg.wheelGone(i)) continue;   // GT-1 R1 打坏的轮子拿掉（碎片 / 声音服务端放过了）
+			if (skip[i]) {
+				drawLoss(ps, vc, k, l.along[i], l.y[i], lift[i], dmg.lossAge(i, now, partial), light, overlay);
+				continue;
+			}
 			double partLift = lift[i];
 			int under = k == GiantKind.SUSP ? GiantDamage.roadUnder(l, i) : -1;
 			if (under >= 0) partLift = skip[under] ? -GiantGeom.STATIC_COMP * 16.0 : lift[under];   // 悬挂活塞杆跟它下面那只负重轮（没了 = 垂到底）
-			drawPart(ps, vc, k, l.along[i], l.y[i], belt, partLift, light, overlay, shade(k.wheel() ? dmg.wheelHp(i) : TrackDamage.FULL));
+			double wear = 1 - dmg.wheelHp(i) / TrackDamage.FULL;
+			double collapse = k == GiantKind.SUSP && dmg.wheelGone(i) ? settle(dmg.lossAge(i, now, partial) / 7) : 0;
+			drawPart(ps, vc, k, l.along[i], l.y[i], belt, partLift, light, overlay, shade(dmg.wheelHp(i)), wear, collapse);
 		}
 		TrackLoop loop = dmg.state() == TrackDamage.OFF ? null
-				: loops.computeIfAbsent(sp.getBlockPos().asLong(), key -> new GiantLoopCache()).get(l, lift, skip);
+				: cache.get(l, lift, skip);
 		GiantMesh pad = GiantMeshes.get(GiantMeshes.PAD);
 		if (loop != null && pad != null && loop.length > 1.0) {
 			// GT-1 R1 板按块记、跟着履带转（GiantDamage：第 k 块在 (相位 + k) × 节距；打到 0 的那块不画 = 断口，受损的压暗）；断了 / 甩掉的不转
 			int n = dmg.plates() > 0 ? dmg.plates() : GiantDamage.plateCount(loop.length);
 			double pitch = loop.length / n, phase = sp.visPhase(partial);
+			double slack = dmg.state() == TrackDamage.BROKEN ? settle(dmg.lossAge(-1, now, partial) / 9) : 0;
 			for (int k = 0; k < n; k++) {
 				double hp = dmg.plateHp(k);
-				if (!(hp > 0)) continue;
+				double age = hp > 0 ? 0 : dmg.lossAge(-1, now, partial);
+				if (hp <= 0 && (age >= 13 || dmg.state() != TrackDamage.BROKEN)) continue;
 				double s = (phase + k) * pitch;
 				loop.point(s, pt);
 				loop.point(s + pitch / 2.0, mid);
 				// 板的销在环带上、内面往里半个板厚（逆时针环带的左手边 = 里）
 				double y = pt[0] + pt[3] * GiantGeom.T / 2.0, z = pt[1] - pt[2] * GiantGeom.T / 2.0;
 				ps.pushPose();
-				ps.translate(0.0, y, z);
-				ps.mulPose(Axis.XP.rotation((float) TrackLoop.linkAngle(mid[2], mid[3])));
+				double bend = 0;
+				if (slack > 0) {
+					// Unpin each side of the break. Keep the contact patch out of the floor.
+					double before = dangling(dmg, n, k);
+					double after = dangling(dmg, n, (k + 1) % n);
+					double free = slack * Math.max(0, Math.min(1, (y - 4) / 18));
+					y -= 12 * free * before;
+					bend = Math.atan2((after - before) * free * 12, pitch);
+				}
+				if (hp <= 0) {
+					// The severed link kicks away before falling clear of the opening.
+					double fall = Math.min(Math.max(0, y - 3), age * age * 0.196 - 1.7 * age);
+					ps.translate(32, y - fall, z + age * 0.8);
+					ps.mulPose(Axis.ZP.rotation((float) (age * 0.042)));
+					ps.mulPose(Axis.XP.rotation((float) (TrackLoop.linkAngle(mid[2], mid[3]) + age * 0.24)));
+					float shrink = (float) (1 - 0.98 * settle((age - 9) / 4));
+					ps.scale(shrink, shrink, shrink);
+					ps.translate(-32, 0, 0);
+				} else {
+					ps.translate(0.0, y, z);
+					ps.mulPose(Axis.XP.rotation((float) (TrackLoop.linkAngle(mid[2], mid[3]) + bend)));
+				}
 				pad.draw(ps.last(), vc, light, overlay, shade(hp));
 				ps.popPose();
 			}
@@ -138,16 +170,18 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 
 	/** 一件部件（沿履带起点 along、底 y：格，相对画面原点；轮子按履带行驶距离 belt px 转；lift = 负重轮 / 悬挂活塞杆抬高 px）。 */
 	private static void drawPart(PoseStack ps, VertexConsumer vc, GiantKind k, int along, int y, double belt, double lift, int light, int overlay) {
-		drawPart(ps, vc, k, along, y, belt, lift, light, overlay, 255);
+		drawPart(ps, vc, k, along, y, belt, lift, light, overlay, 255, 0, 0);
 	}
 
-	private static void drawPart(PoseStack ps, VertexConsumer vc, GiantKind k, int along, int y, double belt, double lift, int light, int overlay, int shade) {
+	private static void drawPart(PoseStack ps, VertexConsumer vc, GiantKind k, int along, int y, double belt, double lift, int light, int overlay, int shade, double wear, double collapse) {
 		if (k == GiantKind.SUSP) {
 			GiantMesh m = GiantMeshes.get(GiantMeshes.SUSP), rod = GiantMeshes.get(GiantMeshes.SUSP_ROD);
 			ps.pushPose();
 			ps.translate(0.0, y * 16.0, along * 16.0);
 			if (m != null) m.draw(ps.last(), vc, light, overlay, shade);
-			ps.translate(0.0, lift, 0.0);
+			ps.translate(0.0, lift + 6 * collapse - wear, 16.0);
+			if (collapse > 0) ps.mulPose(Axis.XP.rotation((float) (0.32 * collapse)));
+			ps.translate(0.0, 0.0, -16.0);
 			if (rod != null) rod.draw(ps.last(), vc, light, overlay, shade);
 			ps.popPose();
 			return;
@@ -156,8 +190,52 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 		if (m == null) return;
 		ps.pushPose();
 		ps.translate(0.0, (y + k.up / 2.0) * 16.0 + (k == GiantKind.ROAD ? lift : 0.0), (along + k.along / 2.0) * 16.0);
+		if (wear > 0) {
+			ps.translate(32, 0, 0);
+			ps.mulPose(Axis.ZP.rotation((float) (0.045 * wear * Math.sin(belt / k.rimR()))));
+			ps.translate(-32, 0, 0);
+		}
 		ps.mulPose(Axis.XP.rotation((float) (-belt / k.rimR())));
 		m.draw(ps.last(), vc, light, overlay, shade);
+		ps.popPose();
+	}
+
+	private static double settle(double t) {
+		t = Math.max(0, Math.min(1, t));
+		return t * t * (3 - 2 * t);
+	}
+
+	private static double dangling(GiantDamage damage, int n, int pin) {
+		for (int d = 0; d < 3; d++)
+			if (damage.plateHp((pin + n - 1 - d) % n) <= 0 || damage.plateHp((pin + d) % n) <= 0)
+				return d == 0 ? 1 : d == 1 ? 0.46 : 0.13;
+		return 0;
+	}
+
+	private static void drawLoss(PoseStack ps, VertexConsumer vc, GiantKind k, int along, int y, double lift,
+			double age, int light, int overlay) {
+		GiantMesh mesh = GiantMeshes.get(k == GiantKind.SPROCKET ? GiantMeshes.SPROCKET : k == GiantKind.IDLER ? GiantMeshes.IDLER : GiantMeshes.ROAD);
+		if (mesh == null) return;
+		ps.pushPose();
+		double center = (y + k.up * 0.5) * 16 + lift;
+		ps.translate(0, center, (along + k.along * 0.5) * 16);
+		mesh.drawBank(ps.last(), vc, light, overlay, 95, 0);
+		// Cosmetic fragments only, no extra entities or tracking packets. Keep the failed axle visible until repair.
+		if (age < 22) for (int side = -1; side <= 1; side += 2) {
+			double t = Math.max(0, age - (side > 0 ? 0.8 : 0));
+			double pivot = 32 + side * 17, pitch = t * 0.14, out = 19 * (1 - Math.exp(-0.21 * t));
+			double floor = Math.max(0, center - k.rimR());
+			double drop = Math.min(floor, 0.19 * t * t - 1.18 * t);
+			float scale = (float) (1 - 0.98 * settle((age - 15) / 7));
+			ps.pushPose();
+			ps.translate(pivot + side * out, -drop, side * t * 0.62);
+			ps.mulPose(Axis.ZP.rotation((float) (-side * 0.44 * settle(t / 12))));
+			ps.mulPose(Axis.XP.rotation((float) (pitch * side)));
+			ps.scale(scale, scale, scale);
+			ps.translate(-pivot, 0, 0);
+			mesh.drawBank(ps.last(), vc, light, overlay, 155, side);
+			ps.popPose();
+		}
 		ps.popPose();
 	}
 

@@ -46,6 +46,8 @@ public class GiantSprocketBlockEntity extends KineticBlockEntity {
 	private GiantLayout layout;
 	private int reason = GiantScan.NO_IDLER;
 	private long seenEpoch = -1;
+	private long reportedShip;
+	private boolean disabledRow;
 	private int scanCd, idleScans, stressCd;
 	private float stress;
 	private final List<BlockPos> assigned = new ArrayList<>();
@@ -148,7 +150,10 @@ public class GiantSprocketBlockEntity extends KineticBlockEntity {
 			stressCd = STRESS_TICKS;
 			refreshStress();
 		}
-		if (layout != null) damageTick();
+		if (layout != null) {
+			damageTick();
+			if (disabledRow && level.getGameTime() % 20 == 0) reportDrive();
+		}
 	}
 
 	private void rescan() {
@@ -193,6 +198,8 @@ public class GiantSprocketBlockEntity extends KineticBlockEntity {
 	/** GT-1 R1 各负重轮的物理损伤标志（{@link GiantDamage#roadFlags}）。 */
 	private void pushFlags() {
 		GiantLayout l = layout;
+		disabledRow = l != null && damage.disabled(l);
+		reportDrive();
 		if (l == null || level == null) return;
 		for (int i = 0; i < l.size(); i++) {
 			if (l.kinds[i] != GiantKind.ROAD || !level.isLoaded(l.roots[i])) continue;
@@ -300,7 +307,7 @@ public class GiantSprocketBlockEntity extends KineticBlockEntity {
 	private void wheelLost(int i, double y, double z) {
 		GiantLayout l = layout;
 		TrackLoop rest = restLoop();
-		if (l == null || rest == null || l.kinds[i] == GiantKind.ROAD || damage.state() != TrackDamage.OK) return;
+		if (l == null || rest == null || !l.kinds[i].wheel() || damage.state() != TrackDamage.OK) return;
 		GiantKind k = l.kinds[i];
 		double cz = (l.along[i] + k.along / 2.0) * 16.0, cy = (l.y[i] + k.up / 2.0) * 16.0;
 		double[] b = TrackDamage.breakOnWheel(cz, cy, k.beltR(), z, y);
@@ -398,7 +405,7 @@ public class GiantSprocketBlockEntity extends KineticBlockEntity {
 		}
 		int gone = damage.wheelsGone(l);
 		if (gone > 0 && !relay) kind = REPAIR_WHEEL_NEW;
-		double need = Math.max(TrackBlockEntity.REPAIR_SECONDS, belt + gone * TrackBlockEntity.REPAIR_SECONDS);
+		double need = Math.max(TrackBlockEntity.REPAIR_SECONDS, belt + (gone + damage.brokenStruts(l)) * TrackBlockEntity.REPAIR_SECONDS);
 		long now = level.getGameTime();
 		if (repairLast == Long.MIN_VALUE || now - repairLast > REPAIR_KEEP_TICKS || repairNeed != need) repairDone = 0.0;
 		if (repairLast == Long.MIN_VALUE || now - repairLast > 10) TrackDamageFx.repairStart(sl, here);
@@ -471,24 +478,25 @@ public class GiantSprocketBlockEntity extends KineticBlockEntity {
 				wheelLost(i, cy + want.beltR(), cz);
 				TrackDamageFx.destroyed(sl, TrackDamageFx.world(level, worldPosition, l.fromFrame(32.0, cy, cz)));
 			}
-			case "road" -> {
+			case "road", "susp" -> {
+				GiantKind target = part.equals("susp") ? GiantKind.SUSP : GiantKind.ROAD;
 				double[] f = l.toFrame(near);
 				int i = -1;
 				double best = Double.POSITIVE_INFINITY;
 				for (int j = 0; j < l.size(); j++) {
-					if (l.kinds[j] != GiantKind.ROAD || damage.wheelGone(j)) continue;
+					if (l.kinds[j] != target || damage.wheelGone(j)) continue;
 					double d = Math.abs((l.along[j] + 1.0) * 16.0 - f[2]);
 					if (d < best) {
 						best = d;
 						i = j;
 					}
 				}
-				if (i < 0) return "没有还在的负重轮";
+				if (i < 0) return target == GiantKind.SUSP ? "没有完好的悬挂" : "没有还在的负重轮";
 				damage.wheelHit(i, 2.0 * TrackDamage.FULL);
-				TrackDamageFx.destroyed(sl, TrackDamageFx.world(level, worldPosition, l.fromFrame(32.0, (l.y[i] + 1.0) * 16.0, (l.along[i] + 1.0) * 16.0)));
+				TrackDamageFx.destroyed(sl, TrackDamageFx.world(level, worldPosition, l.fromFrame(32.0, (l.y[i] + target.up * 0.5) * 16.0, (l.along[i] + 1.0) * 16.0)));
 			}
 			default -> {
-				return "用法：/trackbreak [belt|sprocket|idler|road|repair]";
+				return "用法：/trackbreak [belt|sprocket|idler|road|susp|repair]";
 			}
 		}
 		pushFlags();
@@ -566,8 +574,30 @@ public class GiantSprocketBlockEntity extends KineticBlockEntity {
 	}
 
 	/** 卸载 / 拆掉（SmartBlockEntity.setRemoved 是 final，走 invalidate）：客户端注销整条画的登记。 */
+	private void reportDrive() {
+		long id = disabledRow && level instanceof ServerLevel && VsPhysics.isLiveLevel(level)
+				? VsPhysics.shipId(VsPhysics.shipAt(level, worldPosition)) : 0;
+		if (id != reportedShip) clearReport();
+		if (id > 0) {
+			TrackRowWatch.report(id, worldPosition.asLong(), true);
+			reportedShip = id;
+		}
+	}
+
+	private void clearReport() {
+		if (reportedShip > 0) TrackRowWatch.report(reportedShip, worldPosition.asLong(), false);
+		reportedShip = 0;
+	}
+
+	@Override
+	public void onChunkUnloaded() {
+		clearReport();
+		super.onChunkUnloaded();
+	}
+
 	@Override
 	public void invalidate() {
+		clearReport();
 		super.invalidate();
 		if (level != null && level.isClientSide) GiantClientIndex.unregister(worldPosition);
 		indexed = false;
@@ -605,7 +635,11 @@ public class GiantSprocketBlockEntity extends KineticBlockEntity {
 				indexed = false;
 			}
 		}
-		if (tag.contains("GiantDmg")) damage.load(tag.getCompound("GiantDmg"), layout);
+		if (tag.contains("GiantDmg")) {
+			if (clientPacket) damage.sync(tag.getCompound("GiantDmg"), layout,
+					level != null && seenHp >= 0 ? level.getGameTime() : Long.MIN_VALUE);
+			else damage.load(tag.getCompound("GiantDmg"), layout);
+		}
 		thrownId = tag.hasUUID("GiantThrown") ? tag.getUUID("GiantThrown") : null;
 		if (clientPacket) {
 			repairDone = tag.getFloat("GiantRepairDone");

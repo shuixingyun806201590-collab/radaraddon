@@ -179,7 +179,7 @@ public class GiantRoadBlockEntity extends WheelBlockEntityBase {
 
 	@Override
 	protected int trackFlags() {
-		return giantFlags;
+		return sprocket == null || front == null || sprocketBe() == null ? WheelCommand.TRACK_NO_DRIVE : giantFlags;
 	}
 
 	@Override

@@ -1268,7 +1268,8 @@ public class GroundBench {
 				if (ok) flagsKept++;
 				if ((fl & WheelCommand.TRACK_NO_DRIVE) == 0 && acc > 0 && Math.abs(anchor.x) > 0.1) {
 					sideN++;
-					double want = (anchor.x > 0 ? -3 : 3) * (wf.z < 0 ? 1 : -1);
+					double pivot = k == WheelKind.TRACK_GIANT ? 0.8 : 3.0;
+					double want = (anchor.x > 0 ? -pivot : pivot) * (wf.z < 0 ? 1 : -1);
 					if (Math.abs(fc.driveSpeed() - want) < 1e-12) sideOk++;
 				}
 			}

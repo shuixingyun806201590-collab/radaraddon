@@ -9,6 +9,7 @@ import com.yourname.radaraddon.vehicle.catapult.CatapultOutput;
 import com.yourname.radaraddon.vehicle.catapult.CatapultTuning;
 import com.yourname.radaraddon.vehicle.wheel.GroundDriveOverride;
 import com.yourname.radaraddon.vehicle.wheel.TrackCrushScan;
+import com.yourname.radaraddon.vehicle.wheel.GiantGrade;
 import com.yourname.radaraddon.vehicle.wheel.TrackHullFace;
 import com.yourname.radaraddon.vehicle.wheel.TrackHullShape;
 import com.yourname.radaraddon.vehicle.wheel.WheelBodyState;
@@ -80,6 +81,8 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	private transient volatile boolean hudPark;
 	private transient volatile WheelBodyState lastState;
 	private transient volatile boolean giantTrack;
+	private transient volatile GiantGrade grade;
+	public GiantGrade grade() { return grade; }
 	private transient volatile WheelStepResult lastResult;
 	/** 与 {@link #lastResult} 各数组同序的轮子 key。 */
 	private transient volatile long[] lastKeys = new long[0];
@@ -387,6 +390,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 		// TR-6 G：履带格顶到世界地形墙面且够快 → 记碾压候选进本船队列（物理线程只入队，判定 / 拆方块 / 补速度在主线程 TrackCrushService）；
 		// G R2 车体正面（主线程采好的快照）同样只入队
 		try {
+			grade = giantTrack ? GiantGrade.capture(state, specs, r, now) : null;
 			if (r.contacts() > 0) TrackCrushScan.offer(shipId, state, specs, solver.lastContacts(), dt, now);
 			TrackHullFace hull = hullFace;
 			if (hull != null) TrackCrushScan.offerHull(shipId, state, hull, dt, now, hasGiantTrack(specs));

@@ -202,7 +202,11 @@ public final class WheelVehicleSolver {
 			WheelKind k = s.kind();
 			double w = staticLoads[i];
 			double kk = WheelTuning.springRate(w, k.sag * s.travel()) * s.tune().stiff();  // TU-1 硬度（默认 ×1 逐位同）
-			double c = WheelTuning.damping(kk, w, xdot[i] > 0 ? k.zetaCompress : k.zetaRebound) * s.tune().damp();  // IB-1 层数阻尼（默认 ×1）
+			double c = WheelTuning.damping(kk, w, xdot[i] > 0 ? k.zetaCompress : k.zetaRebound) * s.tune().damp();
+			if (k == WheelKind.TRACK_GIANT && (s.cmd().track() & WheelCommand.GIANT_COLLAPSED) != 0) {
+				kk *= 0.18;
+				c *= 0.32;
+			}  // IB-1 层数阻尼（默认 ×1）
 			double mEff = 1.0 / colInv[3 * i];
 			double kMax = WheelTuning.SPRING_DT_CAP * mEff / (dt * dt);
 			kk = Math.min(kk, kMax);
@@ -365,6 +369,8 @@ public final class WheelVehicleSolver {
 			double grip = WheelTuning.MU * load * s.tune().grip();  // TU-1 抓地（默认 ×1 逐位同）
 			if (cmd.onWheels()) grip *= WheelTuning.CHRISTIE_WHEEL_GRIP;  // CH-1 克里斯蒂断带：胶胎负重轮直接压地
 			double latGrip = s.kind().latGrip;
+			boolean giant = s.kind() == WheelKind.TRACK_GIANT;
+			if (giant) grip *= cmd.giantGrip();
 			// WD-1 爆胎：纵向（刹车上限 / 驱动饱和 / 摩擦椭圆）× FLAT_LON、侧向 × FLAT_LAT；没爆胎时两者照原式（逐位不变）
 			boolean flat = cmd.flat();
 			double gripLon = flat ? grip * WheelTuning.FLAT_LON : grip;
@@ -379,6 +385,8 @@ public final class WheelVehicleSolver {
 			} else {
 				double alpha = Math.atan2(vs, Math.max(Math.abs(vl), WheelTuning.LOW_SPEED));
 				lat = -gripLat * WheelTuning.pacejka(alpha);
+				// Shed side scrub at the ends during yaw. Do not erase the differential steering moment.
+				if (giant) lat /= 1.0 + (cmd.giantGrip() - 1.0) * Math.min(1.0, Math.abs(b.omega().dot(up)) * 4.0);
 				if (Math.signum(lat) == Math.signum(stopLat) && Math.abs(lat) > Math.abs(stopLat)) lat = stopLat;
 			}
 			if (cmd.castering()) lat = 0.0;  // 随动轮：横向只由弹射器导向托住
@@ -391,6 +399,7 @@ public final class WheelVehicleSolver {
 			if (brake > 0) {
 				double stopLong = -(meLon * vl * ko + me * (gl + (hold ? kp * holdOffset.dot(fP) : 0)));
 				double cap = brake * gripLon;
+				if (giant && !hold) cap = Math.min(cap, brake * load * 1.25);
 				// TR-2 急刹：履带满刹且这一步停不住 → 抱死在地上滑，纵向只剩动摩擦（画面履带停转，见下）
 				// TU-1：抱死看红石满没满（cmd.brake()），不看乘了刹车力的量——不然刹车力 < 100% 进不了滑刹、上限反比 100% 时的动摩擦大（刹得更快）
 				if (s.kind().isTrack() && cmd.brake() >= 1.0 && Math.abs(vl) > WheelTuning.TRACK_SLIDE_SPEED && Math.abs(stopLong) > cap) {
@@ -409,6 +418,7 @@ public final class WheelVehicleSolver {
 				// CH-1 克里斯蒂断带：胶胎负重轮在地上滚，滚阻同普通车轮
 				double rolling = cmd.bare() ? WheelTuning.ROLLING_BARE
 						: s.kind().isTrack() && cmd.noDrive() && !cmd.onWheels() ? WheelTuning.ROLLING_DEAD_TRACK : WheelTuning.ROLLING;
+				if (giant && !cmd.noDrive()) rolling *= 2.4;
 				rr = -Math.signum(vl) * Math.min(rolling * load, meLon * Math.abs(vl) * ko);
 			}
 			double lon = drive + brk + rr;
@@ -588,6 +598,11 @@ public final class WheelVehicleSolver {
 			double vl = b.pointVelocity(contact[i].point()).sub(groundVel[i]).dot(fP);
 			double err = WheelTuning.clamp((cmd - vl) / WheelTuning.DRIVE_BAND, -1, 1);
 			out[i] = WheelTuning.MU * spring[i] * err * s.tune().grip();
+			if (s.kind() == WheelKind.TRACK_GIANT) {
+				// Limit servo stiffness near target and cap differential thrust independently of the net gearbox demand.
+				double limit = Math.min(1.25 * spring[i], 0.48 * mass * Math.abs(cmd - vl) * spring[i] / (dt * drivenLoad));
+				out[i] = WheelTuning.clamp(out[i] * s.cmd().giantGrip(), -limit, limit);
+			}
 			if (s.cmd().onWheels()) out[i] *= WheelTuning.CHRISTIE_WHEEL_GRIP;  // CH-1 克里斯蒂断带：负重轮直接驱动
 			sum += out[i];
 			load += spring[i];
@@ -598,10 +613,31 @@ public final class WheelVehicleSolver {
 			return null;
 		}
 		double cap = gearbox.step(vF, want, fwd && back, vTop, mass, power, dt);
+		if (fwd && back) {
+			// Opposing forces cancel in sum, but both tracks still consume power.
+			double pivotDemand = 0;
+			for (int i = 0; i < n; i++) if (!Double.isNaN(out[i]) && specs[i].kind() == WheelKind.TRACK_GIANT) pivotDemand += Math.abs(out[i]);
+			double pivotCap = Math.min(cap, mass * 7.5);
+			if (pivotDemand > pivotCap && pivotDemand > 0) {
+				sum = 0;
+				for (int i = 0; i < n; i++) if (!Double.isNaN(out[i])) {
+					if (specs[i].kind() == WheelKind.TRACK_GIANT) out[i] *= pivotCap / pivotDemand;
+					sum += out[i];
+				}
+			}
+		}
 		if (sides > 1 && driving < sides) cap *= (double) driving / sides;
 		if (Math.abs(sum) > cap && load > 0) {
-			double excess = sum - Math.copySign(cap, sum);
-			for (int i = 0; i < n; i++) if (!Double.isNaN(out[i]) && out[i] != 0.0) out[i] -= excess * spring[i] / load;
+			boolean giantDrive = false;
+			for (int i = 0; i < n; i++) if (!Double.isNaN(out[i]) && specs[i].kind() == WheelKind.TRACK_GIANT) giantDrive = true;
+			if (giantDrive) {
+				// Subtracting equal load shares could reverse a lightly driven wheel.
+				double ratio = cap / Math.abs(sum);
+				for (int i = 0; i < n; i++) out[i] *= ratio;
+			} else {
+				double excess = sum - Math.copySign(cap, sum);
+				for (int i = 0; i < n; i++) if (!Double.isNaN(out[i]) && out[i] != 0.0) out[i] -= excess * spring[i] / load;
+			}
 			sum = Math.copySign(cap, sum);
 		}
 		gearbox.noteLoad(sum, cap);

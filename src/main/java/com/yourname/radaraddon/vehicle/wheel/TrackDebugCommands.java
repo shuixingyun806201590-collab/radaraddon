@@ -35,7 +35,7 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class TrackDebugCommands {
 	private static final double RANGE = 24.0;
-	private static final String[] PARTS = {"belt", "sprocket", "idler", "road", "repair"};
+	private static final String[] PARTS = {"belt", "sprocket", "idler", "road", "susp", "repair"};
 
 	private TrackDebugCommands() {}
 
@@ -61,7 +61,7 @@ public final class TrackDebugCommands {
 		TrackBlockEntity t = nearest(level, src.getPosition());
 		// GT-1 R1 巨型履带：比最近那排普通履带还近（主块）→ 打它
 		GiantSprocketBlockEntity g = nearestGiant(level, src.getPosition());
-		if (g != null && (t == null || dist(level, g, src.getPosition()) < dist(level, t, src.getPosition()))) return runGiant(src, g, part);
+		if (g != null && ("susp".equals(part) || t == null || dist(level, g, src.getPosition()) < dist(level, t, src.getPosition()))) return runGiant(src, g, part);
 		if (t == null) {
 			src.sendFailure(Component.literal("附近 " + (int) RANGE + " 格内没有已加载的履带"));
 			return 0;
@@ -91,6 +91,7 @@ public final class TrackDebugCommands {
 			}
 			case "road" -> t.applyHit(TrackDamage.ROAD, TrackDamage.FULL, Vec3.atCenterOf(t.getBlockPos()), false);
 			case "repair" -> t.repairRowNow();
+			case "susp" -> { src.sendFailure(Component.literal("附近没有巨型履带悬挂")); return 0; }
 			default -> {
 				src.sendFailure(Component.literal("用法：/trackbreak [belt|sprocket|idler|road|repair]"));
 				return 0;

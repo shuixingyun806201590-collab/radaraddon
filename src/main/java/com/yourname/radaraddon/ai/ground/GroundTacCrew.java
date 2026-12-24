@@ -7,6 +7,7 @@ import com.yourname.radaraddon.ai.ground.tac.GroundSight;
 import com.yourname.radaraddon.ai.ground.tac.GroundTacRules;
 import com.yourname.radaraddon.munitions.AiCombatMass;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity;
+import com.yourname.radaraddon.vehicle.wheel.GiantSprocketBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.TrackRowWatch;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
@@ -117,8 +118,13 @@ public final class GroundTacCrew implements GroundCrewPort {
 			if (be instanceof TrackBlockEntity t) {
 				t.repairRowNow();
 				n++;
+			} else if (be instanceof GiantSprocketBlockEntity g && g.isMaster() && g.layout() != null
+					&& VsPhysics.shipId(VsPhysics.shipAt(level, g.getBlockPos())) == shipId) {
+				g.repairNow();
+				n++;
 			}
 		}
+		if (n == 0) return;
 		repairs++;
 		repairedAt = level.getGameTime();
 		RadarAddonMod.LOGGER.info("[GV-11] tank ship {}: crew repaired {} track row(s)", shipId, n);

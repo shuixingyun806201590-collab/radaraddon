@@ -14,12 +14,23 @@ import org.joml.Matrix4f;
 public final class GiantMesh {
 	final int quads;
 	final float[] pos, nrm, uv;
+	// Classify wheel quads once, so the two banks can peel off the axle independently.
+	private final byte[] bank;
 
 	private GiantMesh(int quads, float[] pos, float[] nrm, float[] uv) {
 		this.quads = quads;
 		this.pos = pos;
 		this.nrm = nrm;
 		this.uv = uv;
+		bank = new byte[quads];
+		for (int q = 0; q < quads; q++) {
+			double radius2 = 0, x = 0;
+			for (int o = q * 12; o < q * 12 + 12; o += 3) {
+				x += pos[o];
+				radius2 = Math.max(radius2, pos[o + 1] * pos[o + 1] + pos[o + 2] * pos[o + 2]);
+			}
+			bank[q] = (byte) (radius2 <= 10 || Math.abs(x / 4 - 32) < 1 ? 0 : x < 128 ? -1 : 1);
+		}
 	}
 
 	static GiantMesh parse(JsonObject root) {
@@ -45,10 +56,15 @@ public final class GiantMesh {
 
 	/** 同上，GT-1 R1 {@code shade} = 顶点灰度 0..255（受损压暗）。 */
 	void draw(PoseStack.Pose pose, VertexConsumer vc, int light, int overlay, int shade) {
+		drawBank(pose, vc, light, overlay, shade, 2);
+	}
+
+	void drawBank(PoseStack.Pose pose, VertexConsumer vc, int light, int overlay, int shade, int piece) {
 		int c = Math.max(0, Math.min(255, shade));
 		Matrix4f m = pose.pose();
 		Matrix3f nm = pose.normal();
 		for (int q = 0; q < quads; q++) {
+			if (piece != 2 && bank[q] != piece) continue;
 			float nx = nrm[q * 3], ny = nrm[q * 3 + 1], nz = nrm[q * 3 + 2];
 			for (int k = 0; k < 4; k++) {
 				int o = q * 12 + k * 3, t = q * 8 + k * 2;
