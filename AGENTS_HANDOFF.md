@@ -1,5 +1,5 @@
 # 交接
-- city54 [新大陆缓坡、地图与森林97](docs/ai/tasks/2026-12-25-continent97.md) / Codex，integrate-continent97-20261225@88d4effc69b8 含 8157653cd5b7。成品 01C71CC7，首轮实测和树形预览已完成，正式海猴运行中，待安全覆盖。未推。
+- city54 [新大陆缓坡、地图与森林97](docs/ai/tasks/2026-12-25-continent97.md) / Codex，integrate-continent97-20261225@88d4effc69b8 含 8157653cd5b7。成品 01C71CC7 已覆盖海猴，95/95，补帧未改。首轮隔离实测通过，手工树形仅预览。已登记，未推。
 - city54 [大陆含水缓坡与外海](docs/ai/tasks/2026-12-24-continent95.md) / Codex，integrate-continent95-20261225@699795d91fdb 含 762ff810b02b。本机海猴主包已装 FD418A79，92/92，补帧附件未动。仅新大陆世界。未推，已登记。
 - guard-50 [装甲与区域指挥96](docs/ai/tasks/2026-12-25-armor96.md) integrate-giant94-20261224@8157653cd5b7 含大陆 699795d91fdb，radionet 21。海猴主包已装 69738D19，94/94，未推，已登记。隔离交战未跑完。
 - field92 [动态战线、步兵、实车空投与电台报点](docs/ai/tasks/2026-12-24-field92.md) / 本会话 Codex，D:/CodexBuilds/field92 integrate-field92-20261224@b2443f23e7b3（合线 f8c701819，含 92 与 frame93）。海猴已覆盖 0E4A77CF，附件 A08C1F62 未改，共享清单 89/89。13 组回归通过，实机 UI 待验。未推。巨履94 独立候选已含本提交，后续请核对安装哈希。
