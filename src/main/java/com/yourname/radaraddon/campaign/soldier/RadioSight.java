@@ -10,6 +10,11 @@ import net.minecraft.world.phys.Vec3;
 /** Per viewer. A contact contains only a witnessed position, never an entity reference or destination. */
 public final class RadioSight {
     private static final Map<ServerPlayer,RadioSight> VIEWS=new WeakHashMap<>();
+    // Bound stale clutter while retaining a short gap for the staggered visibility scan.
+    static final int LAST_SEEN=20, EXPIRE=100;
+    static int visibility(long age){
+        return age<0 || age>=EXPIRE ? -1 : age>=LAST_SEEN ? 0 : 1;
+    }
     private final Map<Integer,CompoundTag> last=new LinkedHashMap<>();
     private long refresh;
     private int cursor;
@@ -23,13 +28,15 @@ public final class RadioSight {
         }
         if(now>=view.refresh){
             view.refresh=now+10;
-            view.last.values().removeIf(row->now-row.getLong("seen")>=300);
+            view.last.values().removeIf(row->now-row.getLong("seen")>=EXPIRE);
             view.scan(level,viewer,now);
         }
         ListTag contacts=new ListTag();
         for(var row:view.last.values()){
+            int visibility=visibility(now-row.getLong("seen"));
+            if(visibility<0)continue;
             var copy=row.copy();
-            copy.putBoolean("lost",now-row.getLong("seen")>=20);
+            copy.putBoolean("lost",visibility==0);
             copy.remove("seen");contacts.add(copy);
         }
         packet.put("contacts",contacts);
