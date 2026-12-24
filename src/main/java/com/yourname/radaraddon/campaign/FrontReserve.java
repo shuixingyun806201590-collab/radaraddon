@@ -76,6 +76,7 @@ public final class FrontReserve {
         apply(frames,0);
     }
 
+    java.util.Set<FrontSector> remoteSectors(){ return dormant.keySet(); }
     void reinforce(ServerLevel l,long now,java.util.function.ToIntFunction<FrontSector> heat){
         for(var entry:dormant.entrySet()){
             int[] count=new int[2];int height=0;

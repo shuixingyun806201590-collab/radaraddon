@@ -75,6 +75,11 @@ stub("com.yourname.radaraddon.beampd.BeamPdMenu", "public class BeamPdMenu exten
 stub("com.yourname.radaraddon.beampd.BeamPdAi", '''public class BeamPdAi {
  public static boolean ai;
  public static net.minecraft.world.entity.Entity shell,bomb;
+ static boolean approaching(net.minecraft.world.phys.Vec3 c,net.minecraft.world.entity.Entity e){
+   if(priorityNeed(e)!=8)return true;
+   double z=c.z-e.position().z;
+   return BeamPdTuning.shellWindow(z*z,z*8,64);
+ }
  static boolean powered(long id){return ai;}
  static boolean protectedRound(net.minecraft.server.level.ServerLevel l,long id,net.minecraft.world.entity.Entity e){return e.launchShip==95;}
  static int priorityNeed(net.minecraft.world.entity.Entity e){return e==null || !e.isAlive()?0:e==shell?8:e==bomb?28:0;}
@@ -119,14 +124,18 @@ public class BeamRun {
   req(be.phase()==BeamPdTuning.P_READY && be.energyStorage().getEnergyStored()==0,"AI ready without stored energy");
   Entity slow=missile(0,65.5,-80);run(50);
   req(slow.isAlive()&&slow.data.getFloat(BeamPdBlockEntity.NBT_DOSE)>0,"AI missile low dose");
-  BeamPdAi.shell=missile(0,65.5,-440);BeamPdAi.shell.launchShip=95;run(3);
+  BeamPdAi.shell=missile(0,65.5,-80);BeamPdAi.shell.launchShip=95;run(3);
   req(BeamPdAi.shell.isAlive()&&!BeamPdAi.shell.getUUID().equals(be.target()),"same-side CBC veto in both scans");
   slow.launchShip=95;run(1);
   req(!slow.getUUID().equals(be.target()),"release held target on identity correction");
   slow.launchShip=0;
   BeamPdAi.shell=missile(0,65.5,-450);BeamPdAi.shell.threat=false;run(1);
-  req(!BeamPdAi.shell.isAlive()&&slow.isAlive(),"CBC preempts missile, one tick");
-  req(be.getUpdateTag().contains("cTx"),"single tick kill still renders");
+  req(BeamPdAi.shell.isAlive(),"distant CBC survives");
+  req(!BeamPdTuning.shellWindow(100,-10,1)&&!BeamPdTuning.shellWindow(2500,10,1),"receding and crossing");
+  BeamPdAi.shell=missile(0,65.5,-80);BeamPdAi.shell.threat=false;run(1);
+  req(BeamPdAi.shell.isAlive(),"CBC needs dwell");run(2);
+  req(!BeamPdAi.shell.isAlive()&&slow.isAlive(),"terminal CBC preempts missile");
+  req(be.getUpdateTag().contains("cTx"),"terminal kill still renders");
   BeamPdAi.bomb=missile(0,65.5,-500);BeamPdAi.bomb.threat=false;run(2);
   req(!BeamPdAi.bomb.isAlive()&&slow.isAlive(),"bomb in two ticks");
   be.setMode(SeaRamMode.OFF);BeamPdAi.shell=missile(0,65.5,-350);BeamPdAi.shell.threat=false;run(25);

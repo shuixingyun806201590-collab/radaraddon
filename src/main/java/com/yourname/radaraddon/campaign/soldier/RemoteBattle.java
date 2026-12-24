@@ -26,6 +26,10 @@ public final class RemoteBattle {
     public RemoteBattle magazines(java.util.function.IntPredicate loaded,java.util.function.IntConsumer consume){
         available=loaded;spent=consume;return this;
     }
+    public Integer focus;
+    public int contact(){
+        return type==FOOT?Integer.parseInt(key.substring(1)):Integer.MIN_VALUE|(type<<26)|(key.hashCode()&0x03ffffff);
+    }
     public int seen=-1;
     public boolean fired;
     public final Map<UUID,Double> credit=new LinkedHashMap<>();
@@ -98,6 +102,8 @@ public final class RemoteBattle {
             if(!unit.ready && unit.owner==null)continue;
             Arrays.fill(nearest,null);Arrays.fill(distance,Double.POSITIVE_INFINITY);
             double sight=unit.type==FOOT?192:250,closestSight=Double.POSITIVE_INFINITY;
+            RemoteBattle marked=null;
+            double markedGap=0;
             RemoteBattle preferred=null;
             double offset=32*32;
             double reach=unit.type==HELI?240:155;
@@ -110,6 +116,9 @@ public final class RemoteBattle {
                 double dy=unit.air() || candidate.air()?unit.y-candidate.y:0;
                 double gap=Math.sqrt(dx*dx+dy*dy+dz*dz);
                 if(gap>250 || blocked.test(unit,candidate))continue;
+                if(unit.focus!=null && !(unit.nativeBody && candidate.nativeBody) && unit.focus==candidate.contact()){
+                    marked=candidate;markedGap=gap;
+                }
                 int index=category(candidate);
                 if(!(unit.nativeBody && candidate.nativeBody) && gap<=250 && gap<distance[index]){nearest[index]=candidate;distance[index]=gap;}
                 if(unit.owner!=null && !unit.air() && gap<=sight){
@@ -124,6 +133,10 @@ public final class RemoteBattle {
                     double d=x*x+z*z;
                     if(d<offset){offset=d;preferred=candidate;}
                 }
+            }
+            if(marked!=null){
+                int slot=category(marked);nearest[slot]=marked;distance[slot]=markedGap;
+                if(unit.ready && unit.type==TANK && !marked.air() && markedGap<=reach)preferred=marked;
             }
             if(preferred==null)unit.attack(nearest,distance);
             else unit.vehicleShot(preferred);

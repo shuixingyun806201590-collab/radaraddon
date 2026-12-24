@@ -15,6 +15,38 @@ public final class TaovCompanionPose {
     private static final TaovCompanionFieldCache FIELDS=new TaovCompanionFieldCache();
     private TaovCompanionPose() {}
     public static boolean companion(AbstractContraptionEntity entity) {return entity.getClass().getName().equals(TYPE);}
+    // Read both ends of CBC's own interpolation; a second chase on the housing lags during turns.
+    public static void clientFrame(AbstractContraptionEntity shell) throws ReflectiveOperationException {
+        if(!shell.level().isClientSide || !companion(shell))return;
+        var f=FIELDS.get(shell.getClass());
+        var pivot=(BlockPos)f.controller.get(shell);
+        var level=shell.level();
+        if(pivot==null || !level.hasChunkAt(pivot))return;
+        var controller=level.getBlockEntity(pivot);
+        if(!(controller instanceof com.verr1.taov.blocks.cannon_companion.CannonCompanionBlockEntity turret))return;
+        BlockPos primary=pivot.relative(turret.leftDirection());
+        if(!level.hasChunkAt(primary) || !(level.getBlockEntity(primary) instanceof com.verr1.taov.mixinduck.ICannonAccess mount))return;
+        var lead=mount.taov$getContraption();
+        if(lead==null || lead.isRemoved() || !Float.isFinite(lead.prevYaw+lead.yaw))return;
+        f.prevAngle.setDouble(shell,-lead.prevYaw);f.angle.setDouble(shell,-lead.yaw);f.yaw.setFloat(shell,lead.getYawOffset());
+        if(!f.multi.getBoolean(shell))return;
+        var offsets=turret.getMountPos();
+        if(offsets.size()<2 || offsets.size()>12)return;
+        for(var offset:offsets){
+            var pos=pivot.offset(offset);
+            if(Math.abs(offset.getX())>12 || Math.abs(offset.getZ())>12 || offset.getY()!=0 || !level.hasChunkAt(pos)
+                    || !(level.getBlockEntity(pos) instanceof com.verr1.taov.mixinduck.ICannonAccess other))continue;
+            var barrel=other.taov$getContraption();
+            if(barrel==null || barrel.isRemoved())continue;
+            if(barrel instanceof com.verr1.taov.mixinduck.IPitchOrientedAccess access)
+                access.taov$setPivotOffset(-offset.getX(),-offset.getZ());
+            if(offsets.size()==4 && offsets.contains(new BlockPos(0,0,3)) && offsets.contains(new BlockPos(0,0,-2))
+                    && offsets.contains(new BlockPos(0,0,2)) && offsets.contains(new BlockPos(0,0,-1))){
+                barrel.prevYaw=lead.prevYaw;barrel.yaw=lead.yaw;
+                barrel.prevPitch=lead.prevPitch;barrel.pitch=lead.pitch;
+            }
+        }
+    }
     static boolean ready(AbstractContraptionEntity entity) {
         if(!companion(entity))return true;
         try {FIELDS.get(entity.getClass());return entity.level().isClientSide || prepare(entity);}

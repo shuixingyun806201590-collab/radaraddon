@@ -32,14 +32,24 @@ public final class RadioSight {
             view.scan(level,viewer,now);
         }
         ListTag contacts=new ListTag();
-        for(var row:view.last.values()){
+        for(var entry:view.last.entrySet()){
+            var row=entry.getValue();
             int visibility=visibility(now-row.getLong("seen"));
             if(visibility<0)continue;
             var copy=row.copy();
             copy.putBoolean("lost",visibility==0);
-            copy.remove("seen");contacts.add(copy);
+            copy.remove("seen");copy.remove("hull");copy.putInt("contact",entry.getKey());contacts.add(copy);
         }
         packet.put("contacts",contacts);
+    }
+    public static CompoundTag live(ServerPlayer viewer,int id){
+        RadioSight view=VIEWS.get(viewer);
+        if(view==null || viewer.level().dimension()!=view.world)return null;
+        var row=view.last.get(id);
+        if(row==null || visibility(viewer.level().getGameTime()-row.getLong("seen"))!=1)return null;
+        long hull=row.getLong("hull");
+        if(hull!=0 && com.yourname.radaraddon.campaign.FriendlyArmor.armorSide(viewer.serverLevel(),hull)>=0)return null;
+        return row;
     }
     private void scan(ServerLevel l,ServerPlayer viewer,long now){
         List<SoldierMob> enemies=new ArrayList<>(SiegeInfantry.everyone());
@@ -57,8 +67,32 @@ public final class RadioSight {
             if(last.size()>64)last.remove(last.keySet().iterator().next());
         });
         Map<Long,Vec3> armor=new HashMap<>();
-        if(!enemies.isEmpty())com.yourname.radaraddon.campaign.FriendlyArmor.radioEyes(viewer,armor::put);
+        com.yourname.radaraddon.campaign.FriendlyArmor.radioEyes(viewer,armor::put);
         int rays=0;
+        Vec3 origin=viewer.getEyePosition();
+        for(var tank:com.yourname.radaraddon.campaign.FriendlyArmor.infantryTargets(l,origin,0,65536)){
+            if(rays>=6)break;
+            Vec3 point=tank.pos(),eye=null;
+            double best=250*250;
+            long own=0;
+            for(var observer:observers){
+                double d=observer.distanceToSqr(point);
+                if(d<best){best=d;eye=observer.getEyePosition();}
+            }
+            for(var e:armor.entrySet()){
+                double d=e.getValue().distanceToSqr(point);
+                if(d<best){best=d;eye=e.getValue();own=e.getKey();}
+            }
+            if(eye==null)continue;
+            rays++;
+            if(!visible(l,eye,point,own,tank.shipId()))continue;
+            int id=0xc0000000|(Long.hashCode(tank.shipId())&0x03ffffff);
+            CompoundTag row=new CompoundTag();
+            row.putLong("seen",now);row.putLong("hull",tank.shipId());row.putInt("vehicle76",1);
+            row.putInt("x",(int)Math.floor(point.x));row.putInt("z",(int)Math.floor(point.z));
+            last.put(id,row);
+            if(last.size()>64)last.remove(last.keySet().iterator().next());
+        }
         for(int n=0;n<Math.min(96,enemies.size()) && rays<18;n++){
             var target=enemies.get(Math.floorMod(cursor++,enemies.size()));
             if(target.level()!=l || !target.isAlive())continue;
@@ -94,6 +128,9 @@ public final class RadioSight {
         }
     }
     private static boolean visible(ServerLevel l,Vec3 from,Vec3 to,long hull){
+        return visible(l,from,to,hull,0);
+    }
+    private static boolean visible(ServerLevel l,Vec3 from,Vec3 to,long hull,long target){
         int steps=1+(int)(from.distanceTo(to)/4);
         for(int i=0;i<=steps;i++){
             var p=from.lerp(to,(double)i/steps);
@@ -102,6 +139,6 @@ public final class RadioSight {
         if(com.yourname.radaraddon.weather.RegionalWeatherAccess.enabled(l)
                 && com.yourname.radaraddon.weather.RadioWeather.depth(l,from,to)<.22)return false;
         var hit=WorldShipRayClip.clip(l,from,to,hull);
-        return hit!=null && hit.miss();
+        return hit!=null && (hit.miss() || target!=0 && hit.shipId()==target);
     }
 }

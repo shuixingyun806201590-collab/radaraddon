@@ -29,22 +29,50 @@ final class FrontTanks {
     private final BlockPos[] flight=new BlockPos[FrontArmor.CAP];
     private long sectionKey;
     private int ceiling=FrontArmor.CAP;
+    // One vehicle owns the primary slot and an empty, blocked slot for its entire lifetime.
+    private int heavy=-1,extra=-1;
+    private boolean eligible;
+    boolean hasHeavy(){return heavy>=0;}
+    void heavyAllowed(ServerLevel level,boolean yes){
+        eligible=yes;
+        if(!yes && heavy>=0 && slots[heavy]==null){
+            releasePad(level,heavy);
+            if(parked[heavy]==null)offered[heavy]=-1;
+            heavy=extra=-1;
+        }
+    }
+    private String model(int slot){return slot==heavy?"n1000":"n54";}
+    private void pairHeavy(FrontSector area,long time,int us,int them,boolean watched){
+        if(!eligible || hasHeavy() || area.edge().drill() || retiring)return;
+        int first=-1,second=-1,used=0;
+        for(int j=0;j<slots.length;j++){
+            if(sideOf(j)>=0){used++;continue;}
+            if(plan.ready(j,time) && flight[j]==null && pads[j]==null){
+                if(first<0)first=j;else if(second<0)second=j;
+            }
+        }
+        if(second<0 || used+2>ceiling)return;
+        heavy=first;extra=second;eligible=false;
+        offered[first]=FrontArmor.grant(area.key(),first,time/200,us,them,watched);
+    }
     void quota(int heat){ceiling=FrontArmor.cap(heat);}
     private int sideOf(int i){
         if(slots[i]!=null)return slots[i].home?0:1;
         return parked[i]!=null?(parked[i].home?0:1):offered[i];
     }
     private int grant(FrontSector sector,int i,int us,int them,boolean watched,long time){
+        if(i==extra)return -1;
         if(sideOf(i)!=-1)return sideOf(i);
         int count=0;
         for(int j=0;j<slots.length;j++)if(sideOf(j)!=-1)count++;
-        if(count>=ceiling)return -1;
+        if(count+(extra>=0?1:0)>=ceiling)return -1;
         // During the initial march use equal representation in the exercise.
         return offered[i]=sector.edge().drill() && i<2?i:FrontArmor.grant(sector.key(),i,time/200,us,them,watched);
     }
     private void loss(int i,long now){
         parked[i]=null;offered[i]=-1;flight[i]=null;pads[i]=null;
         plan.destroyed(i,now);
+        if(i==heavy){plan.destroyed(extra,now);heavy=extra=-1;}
     }
     private void releasePad(ServerLevel l,int i){
         AmmoChunkLeases.release(l,preparing[i]);
@@ -65,6 +93,11 @@ final class FrontTanks {
     }
     private boolean delivered(ServerLevel l,FrontSector section,int i,BlockPos p,long time){
         if(parked[i]!=null || section.edge().drill())return true;
+        if(i==heavy){
+            // N1000 enters on the ground. The N54 airlift cannot carry its blueprint.
+            parked[i]=new FrontHull(offered[i]==0,p,0);
+            return true;
+        }
         if(flight[i]==null)flight[i]=p;
         sectionKey=section.key();
         if(takeLanding(l,section,i))return false;
@@ -89,6 +122,7 @@ final class FrontTanks {
     }
     void distant(ServerLevel l,FrontSector sector,int us,int them,int y,long time){
         if(retiring || observer!=null)return;
+        pairHeavy(sector,time,us,them,false);
         var e=sector.edge();
         for(int i=0;i<slots.length;i++){
             if(slots[i]!=null || parked[i]!=null || !plan.ready(i,time))continue;
@@ -145,8 +179,13 @@ final class FrontTanks {
         StringBuilder text=new StringBuilder();
         for(int i=0;i<slots.length;i++){
             var v=slots[i];
-            if(v!=null && v.present(l))continue;
+            if(i==extra)continue;
+            if(v!=null && v.present(l)){
+                if(i==heavy)text.append(text.length()>0?"，":"").append("N1000 在场 · 占2位");
+                continue;
+            }
             if(text.length()>0)text.append("，");
+            if(i==heavy)text.append("N1000 占2位 ");
             text.append(sideOf(i)==0?"我":sideOf(i)==1?"敌":"候补");
             if(v!=null)text.append(v.build==null?"等车体加载":"装配中");
             else if(!plan.ready(i,l.getGameTime()))text.append("战损补车中");
@@ -167,10 +206,13 @@ final class FrontTanks {
     CompoundTag save(long key){
         CompoundTag t=new CompoundTag();
         t.putLong("section",key);
+        if(heavy>=0 && ((slots[heavy]!=null && slots[heavy].death<0) || parked[heavy]!=null)){
+            t.putInt("heavy96",heavy);t.putInt("second96",extra);
+        }
         long[] due=plan.timers();
         ListTag hulls=new ListTag();
         for(int i=0;i<slots.length;i++)if(slots[i]!=null){
-            if(slots[i].death>=0)due[i]=slots[i].death+FrontArmor.RESPAWN;
+            if(slots[i].death>=0){due[i]=slots[i].death+FrontArmor.RESPAWN;if(i==heavy)due[extra]=due[i];}
             else hulls.add(slots[i].save(i));
         }
         ListTag remote=new ListTag();
@@ -211,6 +253,13 @@ final class FrontTanks {
             if(v==null)continue;
             row.parked[i]=v;
         }
+        if(t.contains("heavy96") && t.contains("second96")){
+            int a=t.getInt("heavy96"),b=t.getInt("second96");
+            if(a>=0 && a<row.slots.length && b>=0 && b<row.slots.length && a!=b && row.sideOf(b)<0
+                    && (row.parked[a]!=null || row.slots[a]!=null && "n1000".equals(row.slots[a].model))){
+                row.heavy=a;row.extra=b;
+            }
+        }
         return row;
     }
     void markDrill(){
@@ -219,7 +268,7 @@ final class FrontTanks {
     String remoteStatus(){
         int home=0,away=0;
         for(var v:parked)if(v!=null){if(v.home)home++;else away++;}
-        return home+away==0?"":" · 远距 N-54 我 "+home+" 敌 "+away;
+        return home+away==0?"":" · 远距装甲 我 "+home+" 敌 "+away;
     }
     boolean occupied(){
         for(var tank:slots)if(tank!=null)return true;
@@ -292,7 +341,7 @@ final class FrontTanks {
         long time=l.getGameTime();
         if(v==null || !v.present(l) || v.goal!=null || time<v.searchAt)return false;
         var ship=VsPhysics.loadedShipById(l,v.id);
-        var bp=GroundTankSpawner.blueprint(l,"n54");
+        var bp=GroundTankSpawner.blueprint(l,v.model);
         if(ship==null || bp==null)return false;
         var p=VsPhysics.worldPos(ship);
         if(!CampaignIntel.inWorld(p))return false;
@@ -318,11 +367,18 @@ final class FrontTanks {
             }
         }
         var q=new BlockPos.MutableBlockPos();
+        var route=com.yourname.radaraddon.ai.ground.GroundTerrainLevel.of(l);
+        if(route==null)return false;
+        route.tracked("n1000".equals(v.model)?20:10);
         FrontPass.Floor surface=(major,m)->{
             int x=edge.x(major,m),z=edge.z(major,m);
             if(!l.isPositionEntityTicking(q.set(x,0,z)) || !l.getWorldBorder().isWithinBounds(q))return FrontPass.UNKNOWN;
             var chunk=l.getChunkSource().getChunkNow(x>>4,z>>4);
             if(chunk==null)return FrontPass.UNKNOWN;
+            int kind=route.cellClass(x,z);
+            if(kind==com.yourname.radaraddon.ai.ground.nav.GroundCell.TREE)return FrontPass.UNKNOWN;
+            if(kind==com.yourname.radaraddon.ai.ground.nav.GroundCell.OPEN ||
+                    kind==com.yourname.radaraddon.ai.ground.nav.GroundCell.CRUSH)return (int)Math.round(route.height(x,z))-1;
             int y=chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,x&15,z&15);
             if(y<=l.getMinBuildHeight() || y+bp.size.getY()>=l.getMaxBuildHeight())return FrontPass.UNKNOWN;
             var floor=chunk.getBlockState(q.set(x,y,z));
@@ -333,16 +389,6 @@ final class FrontTanks {
             var dest=new BlockPos(edge.x(k,end),0,edge.z(k,end));
             v.goal=v.crossed?dest:new BlockPos(edge.x(k,start),0,edge.z(k,start));
             v.crossing=v.crossed?null:dest;
-        }else if(v.attempt==0){
-            // No straight lane. Try a short, loaded lateral move and search again from there.
-            int sign=((time/120+v.id)&1)==0?1:-1;
-            for(int dir: new int[]{sign,-sign}){
-                int flank=base+dir*16;
-                if(Math.abs(area.clamp(flank)-flank)>half+1)continue;
-                if(!FrontPass.clear(minor,base,flank,half,(m,j)->surface.height(j,m)))continue;
-                v.goal=new BlockPos(edge.x(flank,minor),0,edge.z(flank,minor));
-                break;
-            }
         }
         return true;
     }
@@ -353,6 +399,7 @@ final class FrontTanks {
         waiting="";
         var section=parties[0].area;
         int ours=parties[0].troops.count(),theirs=parties[1].troops.count();
+        pairHeavy(section,time,ours,theirs,true);
         for(var v:slots)if(v!=null && v.build!=null && !GroundTankSpawner.done(v.build))return false;
         // Rotate probes and reserve alternate grants for deployment and replacements.
         if((passTurn++&1)==0){
@@ -366,10 +413,10 @@ final class FrontTanks {
             int side=grant(section,i,ours,theirs,true,time);
             if(side<0)continue;
             if(flight[i]!=null && !delivered(l,section,i,flight[i],time))continue;
-            if((d.enabled || !section.edge().drill()) && !CampaignRoadQuery.planningReady(l)){
+            if(!section.edge().drill() && !CampaignRoadQuery.planningReady(l)){
                 waiting="等路网";return false;
             }
-            var bp=GroundTankSpawner.blueprint(l,"n54");
+            var bp=GroundTankSpawner.blueprint(l,model(i));
             if(bp==null || !bp.guardTank() || !FriendlyArmor.frontIndex(l)){
                 waiting="等蓝图或阵营索引";retry=time+100;return true;
             }
@@ -437,11 +484,12 @@ final class FrontTanks {
             int sign=side==0?section.edge().home():-section.edge().home();
             if(!FrontTankPad.paired(target,p) || !clear(l,d,cd,bp,section,sign,p))return true;
             var v=new FrontTank(UUID.randomUUID(),side==0,observer.getUUID(),team);
+            v.model=model(i);
             v.drill=section.edge().drill();
             approach(l,d,cd,section,i,posts[i],v);
             double yaw=Math.toDegrees(Math.atan2(p.getX()-v.goal.getX(),v.goal.getZ()-p.getZ()));
             var at=new Vec3(p.getX()+.5,p.getY(),p.getZ()+.5);
-            v.build=GroundTankSpawner.front(l,at,yaw,v.home?team:null,v.token);
+            v.build=GroundTankSpawner.front(l,at,yaw,v.home?team:null,v.token,v.model);
             if(v.build!=null){
                 v.assembly=p;
                 AmmoChunkLeases.request(l,v.token,new ChunkPos(p),LeasePurpose.OBSERVATION,3);
@@ -463,13 +511,9 @@ final class FrontTanks {
         int m=section.line(k,sign)+sign*18;
         // A straight march from the new rear pads runs into the second
         // and third trenches before the old crossing search even starts.
-        var bend=FrontTankMarch.flank(section,i,sign,204);
-        var end=FrontTankMarch.flank(section,i,sign,56);
-        boolean detour=l.getWorldBorder().isWithinBounds(bend) && l.getWorldBorder().isWithinBounds(end)
-                && (section.edge().drill() || (FrontSurvey.inDistrict(d,cd,section.edge(),sign,bend.getX(),bend.getZ())
-                && FrontSurvey.inDistrict(d,cd,section.edge(),sign,end.getX(),end.getZ())));
-        v.goal=detour?bend:new BlockPos(section.edge().x(k,m),0,section.edge().z(k,m));
-        v.flankEnd=detour?end:null;
+        // Let the track-aware planner choose the approach. A flank is only a fallback.
+        v.goal=new BlockPos(section.edge().x(k,m),0,section.edge().z(k,m));
+        v.flankEnd=null;
     }
 
     private static boolean ready(ServerLevel l,int x,int z,int r){
@@ -485,10 +529,12 @@ final class FrontTanks {
                 && free(l,p,r,bp.size.getY()+3)?p:null;
     }
     private static int radius(GroundBlueprint bp){
+        if("n1000".equals(bp.name))return 19;
         return Math.max(Math.max(bp.tel.getX(),bp.size.getX()-1-bp.tel.getX()),
                        Math.max(bp.tel.getZ(),bp.size.getZ()-1-bp.tel.getZ()))+1;
     }
     private static int width(GroundBlueprint bp){
+        if("n1000".equals(bp.name))return 11;
         return Math.min(Math.max(bp.tel.getX(),bp.size.getX()-1-bp.tel.getX()),
                        Math.max(bp.tel.getZ(),bp.size.getZ()-1-bp.tel.getZ()))+1;
     }

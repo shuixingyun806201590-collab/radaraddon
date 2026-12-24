@@ -283,6 +283,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         var contacts=new ArrayList<com.yourname.radaraddon.aps.CiwsVsTargeting.Aim>();
         var ids=new LinkedHashSet<Long>();
         for(var tank:FRONT.values())if(!tank.home && tank.present(l))ids.add(tank.id);
+        for(var test:TESTS.entrySet())if(armorSide(l,test.getKey())<0)ids.add(test.getKey());
         for(var unit:CampaignSavedData.get(l).units.values())
             if(unit.kind==CampaignKind.T72 && unit.alive() && unit.live() && !unit.shell && unit.shipId>0 && !ACTIVE.containsKey(unit.shipId))
                 ids.add(unit.shipId);
@@ -303,7 +304,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         v.core=core;
         if(v.home){
             var t=new FriendlyTank(l,v.owner,v.token,v.team);
-            t.model="n54";t.ship=v.id;t.corePos=core.getBlockPos().immutable();
+            t.model=v.model;t.ship=v.id;t.corePos=core.getBlockPos().immutable();
             ACTIVE.put(v.id,t);
         }else TESTS.put(v.id,new TestVehicle(l,v.id,core,v.token));
     }
@@ -325,6 +326,10 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         sd.setDirty();
     }
     /** Explicit battlefield side only. Unregistered hulls still use TAOV team and ship IFF. */
+    public static long orderedShip(ServerLevel l,long ship){
+        var tank=ACTIVE.get(ship);
+        return tank==null || tank.level!=l?0:RegionOrders.focusShip(l,"T"+tank.token);
+    }
     public static int armorSide(ServerLevel l, long id) {
         if (id == 0L) return 0;
         FriendlyTank t = ACTIVE.get(id);

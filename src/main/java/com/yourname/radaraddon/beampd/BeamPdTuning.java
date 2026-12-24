@@ -55,8 +55,13 @@ public final class BeamPdTuning {
     }
 
     /** Lasing ticks to kill a munition that needs {@code need} hits (Integer.MAX_VALUE when it cannot). */
+    public static boolean shellWindow(double d2,double dot,double speed2) {
+        return d2<=120*120 && dot>0 && speed2>.0001 && dot<=14*speed2
+                && d2*speed2-dot*dot<=22*22*speed2;
+    }
+
     public static double aiDose(double dist, double weather, int need) {
-        double scale = need == NEED_SHELL ? 32 : need == NEED_BOMB ? 40 : 0.06;
+        double scale = need == NEED_SHELL ? 5 : need == NEED_BOMB ? 40 : 0.06;
         return dose(dist, weather) * scale;
     }
 

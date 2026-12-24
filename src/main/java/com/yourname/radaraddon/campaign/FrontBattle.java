@@ -10,6 +10,37 @@ import net.minecraft.world.phys.Vec3;
 
 /** Save-local simulation. Only the nearest section per observer is physical. */
 final class FrontBattle {
+    private Long hottest;
+
+    private void allocateHeavy(ServerLevel level,long now) {
+        FrontSector best=null;
+        int max=-1;
+        var all=new java.util.LinkedHashSet<FrontSector>(active.keySet());
+        all.addAll(standby.remoteSectors());
+        for(var area:all){
+            if(area.edge().drill())continue;
+            var pair=active.get(area);
+            if(pair!=null && (pair[0].troops.count()==0 || pair[1].troops.count()==0))continue;
+            int heat=line(area.edge(),now).intensity();
+            if(heat>max || (heat==max && (java.util.Objects.equals(hottest,area.key())
+                    || (!java.util.Objects.equals(hottest,best.key()) && area.key()<best.key())))){
+                best=area;max=heat;
+            }
+        }
+        hottest=best==null?null:best.key();
+        boolean occupied=false;
+        for(var e:armor.entrySet()){
+            var row=e.getValue();
+            if(!java.util.Objects.equals(e.getKey(),hottest))row.heavyAllowed(level,false);
+            occupied |= row.hasHeavy();
+        }
+        if(best!=null && !occupied){
+            var row=armor.computeIfAbsent(best.key(),ignored->new FrontTanks());
+            row.quota(max);
+            row.heavyAllowed(level,true);
+        }
+    }
+
     private static final int MAX_SECTIONS=2;
     final FrontReserve standby=new FrontReserve();
     private final Map<Long,FrontPressure> lines=new HashMap<>();
@@ -220,6 +251,7 @@ final class FrontBattle {
                 return new FrontParty[]{create(key,home,time,done),create(key,-home,time,done)};
             });
             standby.advance(fronts,edges,active,reserves,time);
+            allocateHeavy(l,time);
             standby.armor(armor);
             standby.reinforce(l,time,(sector)->line(sector.edge(),time).intensity());
         }
@@ -318,6 +350,6 @@ final class FrontBattle {
         }
         return " · 烈度 "+p.intensity()+"% · 每段每侧 "+p.strength()+" 人 · 在场我/敌 "+ours+"/"+theirs
             +"\n每小时消耗 我 "+Math.round(p.rate(true))+" / 敌 "+Math.round(p.rate(false))
-            +" · 近一小时玩家击杀 "+p.kills()+" · N-54 触发率 "+Math.round(p.tankChance()*100)+"% · 在场我/敌 "+armorHome+"/"+armorAway+" · 战损后 5 分钟补车";
+            +" · 近一小时玩家击杀 "+p.kills()+" · 装甲支援触发率 "+Math.round(p.tankChance()*100)+"% · 在场我/敌 "+armorHome+"/"+armorAway+" · 战损后 5 分钟补车";
     }
 }

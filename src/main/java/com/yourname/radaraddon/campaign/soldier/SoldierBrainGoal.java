@@ -1039,10 +1039,12 @@ public final class SoldierBrainGoal extends Goal {
         List<Object> refs = new ArrayList<>();
         List<Vec3> points = new ArrayList<>();
         long keep = SoldierTargets.keepId(0, npc != null ? bits(npc) : 0, 0);
+        String squadKey="F"+((SoldierMob)s).squad();
+        long marked=com.yourname.radaraddon.campaign.RegionOrders.focusShip(l,squadKey);
         if (!SoldierKind.launcher(kind)) addSoldiers(l, eye, range, contacts, refs, points);
         else if(SoldierKind.antiArmor(kind)){
             int checked=0;
-            for(var a:com.yourname.radaraddon.campaign.FriendlyArmor.infantryTargets(l,eye,ship,range)){
+            for(var a:com.yourname.radaraddon.campaign.FriendlyArmor.infantryTargets(l,eye,marked>0?marked:ship,range)){
                 if(checked>=4 || checked>0 && !SoldierPathBudget.ray(tickNow,1))break;
                 checked++;
                 var point=SoldierFire.visibleHull(l,eye,a.shipId(),a.pos(),body.member());
@@ -1057,6 +1059,9 @@ public final class SoldierBrainGoal extends Goal {
                 add(contacts,refs,points,new SoldierContact(air?SoldierContact.AIR:SoldierContact.GROUND,
                     target.shipId(),target.dist(),true,false),target.shipId(),target.pos());
         }
+        Integer focus=com.yourname.radaraddon.campaign.RegionOrders.focusId(l,squadKey);
+        if(focus!=null)for(int i=0;i<refs.size();i++)
+            if(refs.get(i) instanceof SoldierMob foe && foe.squad()==focus && contacts.get(i).visible){keep=contacts.get(i).id;break;}
         int pick = SoldierKind.antiArmor(kind)?SoldierTargets.pick(kind,contacts,keep,range):SoldierTargets.pick(kind,contacts,keep);
         supportToken = null;
         person = null;

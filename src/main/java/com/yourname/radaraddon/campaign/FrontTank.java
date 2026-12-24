@@ -46,6 +46,7 @@ final class FrontTank {
     private int missing, failedRoutes;
     private long bindUntil=-1;
     boolean restoring;
+    String model="n54";
     long death=-1;
     private net.minecraft.core.BlockPos lastCore;
 
@@ -54,7 +55,7 @@ final class FrontTank {
     }
     CompoundTag save(int slot){
         var t=new CompoundTag();
-        t.putInt("slot",slot);t.putUUID("spawn",token);t.putUUID("owner",owner);
+        t.putString("armorModel",model);t.putInt("slot",slot);t.putUUID("spawn",token);t.putUUID("owner",owner);
         t.putBoolean("home",home);t.putString("team",team);t.putBoolean("fielded",fielded);
         t.putDouble("carried80",carriedLoss);
         t.putLong("ship",build==null?id:GroundTankSpawner.shipId(build));
@@ -68,6 +69,7 @@ final class FrontTank {
     static FrontTank load(CompoundTag t){
         if(t.getLong("ship")<=0 || !t.hasUUID("owner") || !t.hasUUID("spawn"))return null;
         var v=new FrontTank(t.getUUID("spawn"),t.getBoolean("home"),t.getUUID("owner"),t.getString("team"));
+        if("n1000".equals(t.getString("armorModel")))v.model="n1000";
         v.carriedLoss=t.getDouble("carried80");
         v.id=t.getLong("ship");v.fielded=t.getBoolean("fielded");v.restoring=v.fielded;
         if(t.contains("approach"))v.goal=BlockPos.of(t.getLong("approach"));
@@ -132,7 +134,7 @@ final class FrontTank {
         if(!("ai_front_"+token).equals(ship.getSlug()) || VsPhysics.knownElsewhere(l,ship))return detached(l);
         var info=AIBlockNetwork.getOrCreate(ship).getAttachedData().get(TaovAISpawningUtils.AI_INFO);
         if(info==null)return false;
-        if(!"radaraddon".equals(info.namespace) || !"n54".equalsIgnoreCase(info.name)
+        if(!"radaraddon".equals(info.namespace) || !model.equalsIgnoreCase(info.name)
                 || (home?!AirSupportIdentity.ok(team,info.team,info.allies,info.hired,info.isFriendly)
                     :info.hired || info.isFriendly || !"gv_ground".equals(info.team)))return end(fielded);
         var c=core;
@@ -174,7 +176,7 @@ final class FrontTank {
             if(home){
                 owner=observer;
                 tag.putUUID("SupportOwner",owner);tag.putUUID("SupportOrder",token);
-                tag.putLong("SupportHull",id);tag.putString("SupportTeam",team);tag.putString("SupportModel","n54");
+                tag.putLong("SupportHull",id);tag.putString("SupportTeam",team);tag.putString("SupportModel",model);
             }
             c.setChanged();
         }

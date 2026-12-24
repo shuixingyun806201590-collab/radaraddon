@@ -692,11 +692,11 @@ public final class RemoteSquads {
         int firstPost=frames.size();
         var posts=FrontReserve.of(l);
         posts.sample(frames);
+        for(var f:frames)if(f.owner!=null)f.focus=RegionOrders.focusId(l,f.key);
         RemoteBattle.resolve(frames,(observer,enemy)->{
             var seen=sightings.computeIfAbsent(observer.owner,ignored->new LinkedHashMap<>());
             if(seen.size()>=64)return;
-            int key=enemy.type==RemoteBattle.FOOT?Integer.parseInt(enemy.key.substring(1)):
-                    Integer.MIN_VALUE | (enemy.type<<26) | (enemy.key.hashCode()&0x03ffffff);
+            int key=enemy.contact();
             seen.computeIfAbsent(key,ignored->new Vec3(enemy.x,enemy.y,enemy.z));
         },sight::blocked);
         posts.apply(frames,firstPost);

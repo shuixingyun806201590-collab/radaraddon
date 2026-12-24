@@ -57,6 +57,10 @@ public final class RegionControl {
         ServerLevel l=p.serverLevel();
         long now=l.getGameTime();
         RegionOrders service=RegionOrders.get(l);
+        if(r.source()==RADIO && (r.action().equals("read") || r.action().equals("survey") || r.action().equals("surveyStop"))){
+            if(service.enabled && access(p,r))RadioSurvey.handle(p,r);
+            if(!r.action().equals("read"))return;
+        }
         if(r.action().equals("lots")){
             RadioBuildings buildings=service.transit.buildings;
             if(r.source()!=RADIO || !service.enabled || !access(p,r) || !allowedPoint(p,r,0)
@@ -140,8 +144,12 @@ public final class RegionControl {
         if(RadioSquadOrders.OPS.contains(op))return RadioSquadOrders.apply(p,r,service,t,iff,data);
         boolean append=op.startsWith("+");
         if(append)op=op.substring(1);
+        if(op.startsWith("atk")){
+            if(append || r.source()!=RADIO || r.arg().isEmpty() || r.arg().equals("*"))return "请选中地面班组";
+            op="attack";
+        }
         int mode=switch(op) {
-            case "advance","fast","enter" -> RegionTask.ADVANCE;
+            case "advance","fast","enter","attack" -> RegionTask.ADVANCE;
             case "hold" -> RegionTask.HOLD;
             case "gather" -> RegionTask.GATHER;
             case "return" -> RegionTask.RETURN;
@@ -242,6 +250,14 @@ public final class RegionControl {
                                    String team,int iff,String op,int mode,boolean append,Set<String> picked) {
         UUID me=p.getUUID();
         boolean edit=op.equals("pop") || op.equals("cancel");
+        Integer enemy=null;
+        if(op.equals("attack")){
+            try{enemy=Integer.valueOf(r.action().substring(3));}catch(NumberFormatException bad){return "无效敌标";}
+            var sight=com.yourname.radaraddon.campaign.soldier.RadioSight.live(p,enemy);
+            if(sight==null || Math.hypot((double)sight.getInt("x")-r.x(),(double)sight.getInt("z")-r.z())>48)
+                return "目标已失去目视，请重新选择";
+            if(picked.isEmpty() || picked.stream().anyMatch(k->service.units.get(k).air()))return "请选择地面班组";
+        }
         boolean manual=op.equals("embark");
         boolean lift=op.equals("unload") || op.equals("board") || manual;
         FriendlyTank ground=null;
@@ -344,11 +360,12 @@ public final class RegionControl {
             }else {
                 boolean quick=op.equals("fast") && !service.units.get(key).air();
                 parent.direct(key,quick?target.rapid(batch):target,mode,append,batch);
+                if(enemy!=null)parent.routes.get(key).attack=enemy;
             }
         }
         if(parent.reselect && parent.routes.isEmpty())service.plans.remove(parent.id);
         service.changed(parent,op);
-        return (edit?"已更新":append?"已追加":op.equals("fast")?"快速移动":op.equals("enter")?"进驻建筑":"已下达")+" · "+picked.size()+" 组";
+        return (enemy!=null?"攻击敌标":edit?"已更新":append?"已追加":op.equals("fast")?"快速移动":op.equals("enter")?"进驻建筑":"已下达")+" · "+picked.size()+" 组";
     }
 
     private static boolean availableLeader(ServerPlayer p,RegionTask t) {

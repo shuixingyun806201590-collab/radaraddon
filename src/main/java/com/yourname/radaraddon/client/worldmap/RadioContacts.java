@@ -11,12 +11,15 @@ final class RadioContacts {
     private static final int[] PRIORITY={1,5,4,3,2};
     private final int[] x=new int[64],y=new int[64],wx=new int[64],wz=new int[64],type=new int[64];
     private final int[][] kinds=new int[64][5];
+    private final int[] keys=new int[64];
+    int key(int i){return keys[i];}
     int size,live;
     void clear(){size=live=0;}
 
     // Pass live reports first, then last-known positions. Stale sightings never
     // increase the live count or replace a live anchor, even at minimum zoom.
-    void add(int px,int py,int worldX,int worldZ,int kind,boolean stale){
+    void add(int px,int py,int worldX,int worldZ,int kind,boolean stale){add(px,py,worldX,worldZ,kind,stale,0);}
+    void add(int px,int py,int worldX,int worldZ,int kind,boolean stale,int key){
         if(kind<0 || kind>=LABEL.length)kind=0;
         int best=-1,range=Integer.MAX_VALUE;
         for(int i=0;i<size;i++){
@@ -27,7 +30,7 @@ final class RadioContacts {
         }
         if(best<0){
             if(size==64)return;
-            best=size++;
+            best=size++;keys[best]=key;
             x[best]=px;y[best]=py;wx[best]=worldX;wz[best]=worldZ;type[best]=kind;
             java.util.Arrays.fill(kinds[best],0);
             if(!stale)live++;

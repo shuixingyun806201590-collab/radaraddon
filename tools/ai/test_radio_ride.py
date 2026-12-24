@@ -60,7 +60,7 @@ class DeckSeat {
  void release(){rider.riding=false;}
 }
 enum SoldierKind {LMG,OTHER}
-class FriendlySoldier {
+class FriendlySoldier { boolean smokeReserved;
  UUID id=UUID.randomUUID();boolean riding;int squad=1;double dist;
  UUID getUUID(){return id;}int squad(){return squad;}
  double getX(){return 0;}double getZ(){return 0;}

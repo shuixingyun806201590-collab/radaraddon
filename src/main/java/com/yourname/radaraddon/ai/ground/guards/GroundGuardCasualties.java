@@ -199,11 +199,12 @@ public final class GroundGuardCasualties {
                 : VsPhysics.pointToWorld(state.ship, Vec3.atCenterOf(state.mount).add(0, 1, 0), false);
         double mass = GroundTaovTurret.inertiaMass(state.ship);
         if (Double.isFinite(mass) && mass > 0) AiCombatMass.sinkNow(state.level, state.shipId, mass);
+        if("n1000".equals(state.model))state.mount=com.yourname.radaraddon.ai.ground.body.GiantTurret.primary(state.core.getBlockPos());
         boolean detached = GroundGuardRules.cannon(state.model) && state.mount != null
                 && com.yourname.radaraddon.ai.ground.debris.GroundTurretBlowoff.detach(state.level, state.shipId, state.mount);
         // Capture before native settlement can return the ship to its pool. Never
         // remove a VS structure from inside a block replacement callback.
-        if(detached || "z90m".equals(state.model)){
+        if(GroundGuardRules.cannon(state.model) || "z90m".equals(state.model)){
             state.hullWreck=com.yourname.radaraddon.ai.ground.debris.HullDebris.create(state.level,state.ship,state.shipId);
             if(state.hullWreck==null)RadarAddonMod.LOGGER.warn("[debris] no complete hull snapshot for {}, retaining normal cleanup",state.shipId);
         }

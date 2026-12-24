@@ -168,9 +168,10 @@ public final class RadioNatoMenu {
     }
 
     public static void frame(GuiGraphics g, Font font, int left, int top, int width, int height, String caption) {
-        g.fill(left,top,left+width,top+height,0xF2101418);
-        g.fill(left,top,left+3,top+height,RadarWorkstationUi.MIL_AMBER);
-        g.drawString(font,font.plainSubstrByWidth(caption,width-12),left+8,top+4,RadarWorkstationUi.MIL_PHOS,false);
+        g.fill(left,top,left+width,top+height,0xff091310);
+        g.renderOutline(left,top,width,height,0xff30453d);
+        g.fill(left,top,left+2,top+height,0xff79f49f);
+        g.drawString(font,font.plainSubstrByWidth(caption,width-12),left+8,top+4,0xff79f49f,false);
     }
 
     public static void draw(GuiGraphics g, Font font, int mouseX, int mouseY) {

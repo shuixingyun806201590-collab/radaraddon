@@ -88,7 +88,7 @@ public final class WorldMapEngine {
         // and servicing visible panels, even during a sustained stream.
         boolean deferFold = background && (ticks & 3) != 0
                 && com.yourname.radaraddon.world.TerrainPacing.streaming(System.nanoTime());
-        drainShared(background?128:512);drainPreview(background?16:64);
+        mergeSurvey();drainShared(background?128:512);drainPreview(background?16:64);
         if (!deferFold) foldIncrementally(background?256:1024,System.nanoTime()+(background?250_000:600_000));
         // All seed surveys share these four slots per second, including the broad replay map.
         if(ticks%(background?10:5)==0){
@@ -417,6 +417,25 @@ public final class WorldMapEngine {
             if(!WorldMapDh.budgetSkip()&&++view.dhCursor>=64){view.dhCursor=0;view.farCursor++;}
         }
     }
+    private final java.util.ArrayDeque<net.minecraft.nbt.CompoundTag> surveyInbox=new java.util.ArrayDeque<>();
+    public void surveyTile(net.minecraft.nbt.CompoundTag tag){
+        if(activeLevel!=null && activeLevel==Minecraft.getInstance().level && surveyInbox.size()<512)surveyInbox.addLast(tag);
+    }
+    private void mergeSurvey(){
+        for(int n=0;n<4 && !surveyInbox.isEmpty();n++){
+            var tag=surveyInbox.peekFirst();
+            int cx=tag.getInt("cx"),cz=tag.getInt("cz");
+            var tile=getOrCreate(0,cx>>4,cz>>4);
+            if(tile==null)return;
+            surveyInbox.removeFirst();
+            int[] data=tag.getIntArray("surface");
+            if(data.length!=512)continue;
+            int ox=(cx&15)*16,oz=(cz&15)*16;
+            long before=tile.revision();
+            for(int i=0;i<256;i++)if(data[i]!=0)tile.setPixel(ox+(i&15),oz+(i>>4),data[i],data[i+256]);
+            if(before!=tile.revision()){dirty(tile,ox,oz,16,16);revision++;sampled++;}
+        }
+    }
     private void drainPreview(int budget) {
         for(int i=0;i<budget;i++) {
             var point=deferredPreview!=null?deferredPreview:WorldMapPreview.poll();if(point==null)return;
@@ -513,7 +532,7 @@ public final class WorldMapEngine {
         for(WorldMapTile tile:tiles.values()) {
             tile.closeGpu();if(tile.isDiskDirty()&&dir!=null)retired.add(new WorldMapRetiredTile(dir,tile));
         }
-        tiles.clear();folds.clear();loading.clear();diskChecked.clear();unavailable.clear();sampledChunks.clear();views.clear();
+        surveyInbox.clear();tiles.clear();folds.clear();loading.clear();diskChecked.clear();unavailable.clear();sampledChunks.clear();views.clear();
         survey.initialized=false;
         recordingWindows.clear();overviews.clear();pendingOverviews.clear();overviewTurns=0;
         downloadedRoute=List.of();routeSectors=Set.of();progressTick=-20;

@@ -34,9 +34,11 @@ final class GroundGuardCannon implements GroundGuardGun {
         // The bundled N90M trunnion is x=2 and the resulting spawn is the last barrel centre x=-7: nine blocks forward.
         // N1000 faces east (+X), with the mount at -5 and the final barrel at +16.
         giant = "n1000".equals(model);
-        GroundGunSpec spec = new GroundGunSpec(24, 6, -5, 25, new double[] {-5}, 360, giant ? -90 : 90,
+        double floor=giant?-10:-5;
+        GroundGunSpec spec = new GroundGunSpec(24, 6, floor, 25, new double[] {floor}, 360, giant ? -90 : 90,
                 GroundGuardRules.CANNON_RELOAD, 8, -.05, .01, true, 200, giant ? 21 : 9, Integer.MAX_VALUE);
         port = new GroundTurretMount(level, shipId, mount.getBlockPos(), spec.yawSlewDps);
+        if(giant)port.currentFrame();
         gun = new GroundGunnery(port, spec, shipId);
     }
 

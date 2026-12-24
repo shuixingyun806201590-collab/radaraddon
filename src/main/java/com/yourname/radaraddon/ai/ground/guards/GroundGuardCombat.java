@@ -70,7 +70,7 @@ public final class GroundGuardCombat {
         // the vehicle can see over it. Observation does not authorize the actual shot.
         state.look = state.center.add(0, bounds == null ? 1.5 :
                 Math.min(1.75, Math.max(0, bounds.maxY - state.center.y)), 0);
-        if ((now + id) % 300 == 0 && core.getPersistentData().hasUUID("FrontSpawn")) report(state);
+        if ((now + id) % 200 == 0 && ("n1000".equals(model) || core.getPersistentData().hasUUID("FrontSpawn"))) report(state);
         if (now - state.createdAt < GroundGuardRules.WARMUP_TICKS) { stop(state, now, "等待出生稳定"); return; }
         if ((state.gun == null || !state.gun.available()) && now >= state.nextFind) {
             if (state.gun != null) state.gun.release();
@@ -94,7 +94,7 @@ public final class GroundGuardCombat {
             updateDevices(state, now, support, false);
             return;
         }
-        boolean locked = retaliate(state, origin, now);
+        boolean locked = ordered(state,origin,now) || retaliate(state, origin, now);
         if (locked && state.target == null) {
             if (state.gun != null) state.gun.idle();
             updateDevices(state, now, support, false);
@@ -157,6 +157,20 @@ public final class GroundGuardCombat {
         } else failed(state, target, now, true, "主武器未能开火");
     }
 
+    private static boolean ordered(GroundGuardState state,Vec3 origin,long now){
+        long id=com.yourname.radaraddon.campaign.FriendlyArmor.orderedShip(state.level,state.shipId);
+        if(id<=0)return false;
+        var candidate=GroundIfvTargets.attacker(state.level,state.shipId,id);
+        if(candidate==null)return false;
+        var fresh=GroundIfvTargets.refresh(state.level,state.shipId,state.center,mainReach(state),candidate);
+        if(fresh==null)return false;
+        var visible=observe(state,origin,fresh,state.upper);
+        if(visible==null)return false;
+        if(state.target==null || !visible.key().equals(state.target.key()))state.searchNow(now,"指挥指定目标");
+        state.target=visible;state.upper=visible!=fresh;
+        return true;
+    }
+
     private static boolean retaliate(GroundGuardState state, Vec3 origin, long now) {
         var hit = com.yourname.radaraddon.ai.ground.GroundCrewHits.get(state.shipId);
         long source = hit == null ? 0 : hit.attacker(now);
@@ -212,7 +226,7 @@ public final class GroundGuardCombat {
     }
 
     private static double mainReach(GroundGuardState state) {
-        return "n54".equals(state.model) && state.core.getPersistentData().hasUUID("FrontSpawn")
+        return ("n54".equals(state.model) || "n1000".equals(state.model)) && state.core.getPersistentData().hasUUID("FrontSpawn")
                 ? GroundIfvTargets.FRONT_ARMOR_REACH : GroundGuardRules.RANGE;
     }
 

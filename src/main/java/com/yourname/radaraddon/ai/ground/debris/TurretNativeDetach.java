@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.ai.ground.debris;
 
+import com.yourname.radaraddon.vs2.VsPhysics;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -23,6 +24,7 @@ final class TurretNativeDetach {
     final AbstractContraptionEntity gun, shell;
     private final Field gunField, runningField, shellField;
     private final boolean running;
+    private final List<TurretNativeDetach> followers=new ArrayList<>(3);
 
     private TurretNativeDetach(BlockEntity mount, BlockEntity companion, Field gunField, Field runningField, Field shellField)
             throws ReflectiveOperationException {
@@ -55,28 +57,45 @@ final class TurretNativeDetach {
                 companion=be;
             }
         }
-        return new TurretNativeDetach(mount,companion,gun,running,companion==null?null:field(companion.getClass(),"cannonCompanion"));
+        var main=new TurretNativeDetach(mount,companion,gun,running,companion==null?null:field(companion.getClass(),"cannonCompanion"));
+        if(companion!=null && companion.getClass().getMethod("getMountPos").invoke(companion) instanceof List<?> offsets
+                && offsets.size()==4 && companion.getBlockPos().equals(position.south())
+                && offsets.containsAll(List.of(new BlockPos(0,0,-1),new BlockPos(0,0,-2),new BlockPos(0,0,2),new BlockPos(0,0,3)))){
+            long id=VsPhysics.shipId(VsPhysics.shipAt(yard,position));
+            for(int dz:new int[]{-1,3,4}){
+                BlockPos p=position.offset(0,0,dz);
+                var peer=ExistingBlockEntities.get(yard,p);
+                if(id<=0 || VsPhysics.shipId(VsPhysics.shipAt(yard,p))!=id || peer==null || !hasClass(peer.getClass(),MOUNT)
+                    || gun.get(peer)==null)continue;
+                main.followers.add(new TurretNativeDetach(peer,null,gun,running,null));
+            }
+        }
+        return main;
     }
 
     List<AbstractContraptionEntity> parts() {
-        List<AbstractContraptionEntity> parts=new ArrayList<>();parts.add(gun);if(shell!=null)parts.add(shell);return parts;
+        List<AbstractContraptionEntity> parts=new ArrayList<>();parts.add(gun);for(var peer:followers)parts.add(peer.gun);if(shell!=null)parts.add(shell);return parts;
     }
     boolean current() throws IllegalAccessException {
+        for(var peer:followers)if(!peer.current())return false;
         return !mount.isRemoved() && !gun.isRemoved() && gunField.get(mount)==gun && runningField.getBoolean(mount)==running
                 && (companion==null || (!companion.isRemoved() && shellField.get(companion)==shell && (shell==null || !shell.isRemoved())));
     }
     /** Roll back the controller changes if any write fails. Entity retirement happens only after this succeeds. */
     void clear() throws IllegalAccessException {
         try {
+            for(var peer:followers)peer.clear();
             gunField.set(mount,null);runningField.setBoolean(mount,false);
             if(companion!=null)shellField.set(companion,null);
         } catch(IllegalAccessException | RuntimeException failure) {
+            for(var peer:followers){peer.gunField.set(peer.mount,peer.gun);peer.runningField.setBoolean(peer.mount,peer.running);}
             gunField.set(mount,gun);runningField.setBoolean(mount,running);
             if(companion!=null)shellField.set(companion,shell);
             throw failure;
         }
     }
     void dirty() {
+        for(var peer:followers)peer.dirty();
         for(BlockEntity be:companion==null?List.of(mount):List.of(mount,companion)) {
             be.setChanged();
             try { be.getClass().getMethod("sendData").invoke(be); }

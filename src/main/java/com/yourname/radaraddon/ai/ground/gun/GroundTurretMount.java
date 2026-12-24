@@ -57,6 +57,8 @@ public final class GroundTurretMount implements GroundTurretPort {
 	private PitchOrientedContraptionEntity poce;
 	@Nullable
 	private MountedBigCannonContraption cannon;
+	private float sampleTime;
+	public void currentFrame(){sampleTime=1F;}
 	private double sentYaw = Double.NaN, sentPitch = Double.NaN;
 	private long resolvedAt = Long.MIN_VALUE;
 	/** CREW-P3 Q9: this port is the crew's (it keeps driving while {@link GroundGunHold} holds the ship); the AI's are not. */
@@ -383,7 +385,7 @@ public final class GroundTurretMount implements GroundTurretPort {
 	@Nullable
 	private Vec3 trunnionYard() {
 		PitchOrientedContraptionEntity p = poce;
-		return p == null ? null : p.toGlobalVector(Vec3.atCenterOf(BlockPos.ZERO), 0.0F);
+		return p == null ? null : p.toGlobalVector(Vec3.atCenterOf(BlockPos.ZERO), sampleTime);
 	}
 
 	/** Bore axis in the ship frame (the shipyard axes), measured from the contraption: what CBC will fire along. */
@@ -396,9 +398,9 @@ public final class GroundTurretMount implements GroundTurretPort {
 			return null;
 		}
 		Direction d = c.initialOrientation();
-		Vec3 a = p.toGlobalVector(Vec3.atCenterOf(BlockPos.ZERO), 0.0F);
+		Vec3 a = p.toGlobalVector(Vec3.atCenterOf(BlockPos.ZERO), sampleTime);
 		Vec3 b = p.toGlobalVector(Vec3.atCenterOf(BlockPos.ZERO).add(d.getStepX() * BORE_PROBE, d.getStepY() * BORE_PROBE,
-				d.getStepZ() * BORE_PROBE), 0.0F);
+				d.getStepZ() * BORE_PROBE), sampleTime);
 		Vec3 v = b.subtract(a);
 		double len = v.length();
 		return len < 1.0e-6 ? null : new double[] {v.x / len, v.y / len, v.z / len};

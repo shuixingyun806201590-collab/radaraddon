@@ -165,6 +165,56 @@ public final class RadioCommandMap {
         this.x=x;this.y=y;this.w=w;this.h=h;this.rail=rail;this.rw=rw;
         box=pan=right=false;movement.layout(x,y,w,h);lots.layout(x,y,w,h);drawer(drawer);
     }
+    private boolean network, plotting;
+    private BlockPos startSurvey, endSurvey;
+    private int predicted;
+    public boolean network(){return network;}
+    public boolean radioPoint(double a,double b){
+        return !handheld && !plotting && !landing && !signalPoint && placeArgs.isEmpty() && inside(a,b) && control(a,b)==0
+            && (network || Screen.hasAltDown() || mode==0 && selection.automatic() && !link.active());
+    }
+    public void showNetwork(boolean open){
+        if(handheld)return;
+        if(plotting){plotting=false;startSurvey=null;}
+        flushTap();network=open;drawer(open);pan=box=right=false;movement.cancel();clearTools();
+    }
+    public void surveyButton(){
+        if(handheld || !link.ready())return;
+        if(link.surveyStatus.startsWith("航测中") || link.surveyStatus.startsWith("等待航测")){
+            link.survey(BlockPos.ZERO,null);link.surveyStatus="已请求停止";startSurvey=endSurvey=null;return;
+        }
+        showNetwork(false);movement.follow=false;plotting=true;startSurvey=endSurvey=null;link.surveyStatus="";
+    }
+    public String flight(){return link.surveyStatus;}
+    public void closeSurvey(){
+        if(!handheld && link!=null && endSurvey!=null)link.survey(BlockPos.ZERO,null);
+    }
+    private void previewFlight(){
+        if(startSurvey==null || endSurvey==null || !flight().startsWith("航测中"))return;
+        int dx=endSurvey.getX()-startSurvey.getX(),dz=endSurvey.getZ()-startSurvey.getZ();
+        int n=Math.max(1,(int)Math.ceil(Math.hypot(dx,dz)/48));
+        var mc=net.minecraft.client.Minecraft.getInstance();
+        if(predicted<=n && age%4==0 && !WorldMapPreview.unavailable()
+            && WorldMapPreview.request(mc,mc.level,startSurvey.getX()+dx*predicted/n,startSurvey.getZ()+dz*predicted/n,8))predicted++;
+    }
+    private void drawFlight(GuiGraphics g,int a,int b){
+        if(startSurvey==null || !view.valid())return;
+        var target=endSurvey==null?BlockPos.containing(view.screenToWorld(a,b,x,y,w,h)):endSurvey;
+        int dx=target.getX()-startSurvey.getX(),dz=target.getZ()-startSurvey.getZ();
+        double length=Math.hypot(dx,dz);
+        int color=length>1536?0xffff725c:GOLD;
+        for(int side=-1;side<=1;side++){
+            int sx=Math.abs(dx)<Math.abs(dz)?side*24:0,sz=sx==0?side*24:0;
+            var p=view.worldToScreen(startSurvey.getX()+sx,startSurvey.getZ()+sz,x,y,w,h);
+            var q=view.worldToScreen(target.getX()+sx,target.getZ()+sz,x,y,w,h);
+            if(p==null || q==null)continue;
+            int steps=Math.max(1,Math.min(600,(int)(Math.hypot(q[0]-p[0],q[1]-p[1])/(side==0?6:2))));
+            for(int i=0;i<=steps;i++){
+                int xx=p[0]+(int)(((double)q[0]-p[0])*i/steps),yy=p[1]+(int)(((double)q[1]-p[1])*i/steps);
+                if(inside(xx,yy))g.fill(xx,yy,xx+2,yy+2,side==0?color:0x998aded0);
+            }
+        }
+    }
     public boolean enabled(){return link!=null;}
     public void toggle() {
         flushTap();RadioCopHandoff.close();clearTools();contacts.clear();
@@ -179,7 +229,7 @@ public final class RadioCommandMap {
     }
     public void tick() {
         if(!enabled())return;
-        age++;if(tap!=null && late())flushTap();link.tick();
+        age++;previewFlight();if(tap!=null && late())flushTap();link.tick();
         if(!link.ready()){tap=null;waypoints.clear();inFlight=null;rows=List.of();clearTools();return;}
         if(inFlight!=null && !link.busy() && !inFlight.action().equals(link.data.getString("op"))){
             String keys=inFlight.keys();
@@ -253,8 +303,11 @@ public final class RadioCommandMap {
             g.drawString(f,"战术电台",x+20,9,WHITE,false);
             g.fill(l-6,6,l-5,y-6,EDGE);
         }
-        g.drawString(f,"‹ 电台网",l+2,9,switchHit(mx,my)?GREEN:GRAY,false);
-        if(groupX()-l>=100){
+        if(!handheld){
+            if(network){g.fill(l,3,l+45,y,SELECT);g.fill(l,y-2,l+45,y,GREEN);}
+            g.drawString(f,"电台网",l+6,9,network || switchHit(mx,my)?GREEN:GRAY,false);
+        }
+        if(groupX()-l>=100 && !network){
             g.fill(l+47,3,l+96,y,0xff10231b);
             g.fill(l+47,y-2,l+96,y,GREEN);
             g.drawString(f,"指挥地图",l+54,9,GREEN,false);
@@ -328,7 +381,7 @@ public final class RadioCommandMap {
     }
     private boolean inside(double a,double b){return a>=x && a<x+visibleW() && b>=y && b<y+h;}
     public boolean switchHit(double a,double b){
-        if(enabled())return a>=menuX() && a<menuX()+45 && b>=2 && b<y;
+        if(enabled())return !handheld && a>=menuX() && a<menuX()+45 && b>=2 && b<y;
         return a>=x+4 && a<x+78 && b>=y+4 && b<y+21;}
     public void switchLabel(GuiGraphics g,Font f,int a,int b) {
         if(enabled())return;
@@ -409,7 +462,7 @@ public final class RadioCommandMap {
         }
     }
     public void overlay(GuiGraphics g,Font f,int a,int b) {
-        mx=a;my=b;badges.clear();
+        mx=a;my=b;badges.clear();drawFlight(g,a,b);
         if(lines && view.valid())marginalia(g,f,x,y,w,h,visibleW(),view);
         if(link.ready()){
             if(selection.automatic())route(g,f,route());
@@ -449,7 +502,7 @@ public final class RadioCommandMap {
         }
         drawContacts(g,f);
         int sight=inside(a,b) && control(a,b)==0 && !right && !pan && !landing && !signalPoint?contacts.hit(a,b,true):-1;
-        String hover=sight>=0?contacts.hover(sight):"";
+        String hover=sight>=0?contacts.hover(sight)+(sight<contacts.live && ground()?"  ·  右击攻击":""):"";
         boolean preview=box && Math.hypot(startX-a,startY-b)>=4;
         Set<String> projected=new HashSet<>();
         if(preview && extend)for(var u:rows)if(selection.contains(u.getString("key")))projected.add(u.getString("key"));
@@ -655,13 +708,16 @@ public final class RadioCommandMap {
             !placeArgs.isEmpty()?"左键指定新位置   Esc 取消":movement.follow?"跟随中   G 解除跟随":
             !drawer && age<noticeUntil?notice:!link.mayOrder()?link.status():
             mode!=0?"右键"+RegionLink.PRESETS[mode]+"  ·  Esc 取消":"";
+        if(!handheld && hint.isEmpty() && selection.automatic() && !link.active())hint="右击放置兵牌  ·  选组后右击敌标攻击";
+        if(plotting)hint=startSurvey==null?"航测  ·  左击起点   Esc 取消":"左击终点  ·  最长 1536 米   右击取消";
+        else if(!network && !flight().isEmpty() && hint.isEmpty())hint=flight();
         boolean cursor=inside(a,b) && control(a,b)==0;
         if(hint.isEmpty() && link.ready() && contacts.size>0){
             hint="红色目击  ·  灰色旧位置";
         }
         instruments(g,f,x,y,visibleW(),h,view,cursor?a:-1,cursor?b:-1,hint);
         controls(g,f,x,y,visibleW(),drawer,relief,lines,rows.size(),selection.size(),control(a,b));
-        if(!drawer)return;
+        if(!drawer || network)return;
         int count=0,men=0,active=0,blocked=0;
         String focus="全部";
         for(var u:rows)if(selected(u)){
@@ -779,7 +835,7 @@ public final class RadioCommandMap {
     public void footer(GuiGraphics g,Font f,int width,int top){
         if(width>=575){
             int px=x+2;
-            for(String pair:new String[]{"右键 移动","双击 快移","Shift 追加","M 底图","Tab 轮选","F 居中","Esc 返回","Ctrl+数字 存组","I 步兵","G 跟随","B 边移"}){
+            for(String pair:new String[]{"右键 移动/攻击","双击 快移","Shift 追加","M 底图","Tab 轮选","F 居中","Esc 返回","Ctrl+数字 存组","I 步兵","G 跟随","B 边移"}){
                 int split=pair.indexOf(' ');
                 String key=pair.substring(0,split),name=pair.substring(split+1);
                 int len=f.width(key)+6;
@@ -918,7 +974,7 @@ public final class RadioCommandMap {
             inFlight=click;waitUntil=age+2;
         }else waypoints.addLast(click);
         echo=point;orderTick=age;rejected=false;
-        echoText=action.equals("signal")?"橙烟":action.equals("smoke")?"烟幕":action.endsWith("fast")?"快速移动":action.endsWith("enter")?"进驻建筑":action.startsWith("line")?"队形":action.equals("place")?"改点":action.equals("embark")?"搭乘":action.equals("dismount")?"下车":action.endsWith("board")?"登机":action.endsWith("unload")?"降落":
+        echoText=action.startsWith("atk")?"攻击":action.equals("signal")?"橙烟":action.equals("smoke")?"烟幕":action.endsWith("fast")?"快速移动":action.endsWith("enter")?"进驻建筑":action.startsWith("line")?"队形":action.equals("place")?"改点":action.equals("embark")?"搭乘":action.equals("dismount")?"下车":action.endsWith("board")?"登机":action.endsWith("unload")?"降落":
             (append?"追加 ":"")+(mode==0?"移动":RegionLink.PRESETS[mode]);
     }
     private final RadioContacts contacts=new RadioContacts();
@@ -941,7 +997,7 @@ public final class RadioCommandMap {
                 var lot=lots.hit(new BlockPos(wx,0,wz));
                 if(lot!=null)lots.occupied(g,lot);
             }
-            contacts.add(cx,cy,wx,wz,kind,stale);
+            contacts.add(cx,cy,wx,wz,kind,stale,r.getInt("contact"));
         }
         for(int i=contacts.size-1;i>=0;i--){
             int cx=contacts.x(i),cy=contacts.y(i);
@@ -1130,6 +1186,15 @@ public final class RadioCommandMap {
         if(!inside(a,b))return b>=y;
         if(button==2){pan=true;right=false;movement.cancel();movement.follow=false;return true;}
         if(b>=y+h-19)return true;
+        if(plotting && button!=2){
+            if(button!=0){plotting=false;startSurvey=null;return true;}
+            var point=BlockPos.containing(view.screenToWorld(a,b,x,y,w,h));
+            if(startSurvey==null)startSurvey=point;
+            else if(Math.hypot(point.getX()-startSurvey.getX(),point.getZ()-startSurvey.getZ())<=1536){
+                endSurvey=point;plotting=false;predicted=0;link.surveyStatus="等待航测";link.survey(startSurvey,point);
+            }
+            return true;
+        }
         if(!placeArgs.isEmpty()){
             var point=view.screenToWorld(a,b,x,y,w,h);
             if(button==0 && point!=null)submit("place",BlockPos.containing(point),placeArgs,false);
@@ -1142,6 +1207,13 @@ public final class RadioCommandMap {
         }
         if(landing && button==0){requestShuttle(a,b);return true;}
         if(button==1 && landing){landing=false;return true;}
+        if(button==1 && ground()){
+            int hit=contacts.hit(a,b,false);
+            if(hit>=0){
+                submit("atk"+contacts.key(hit),new BlockPos(contacts.worldX(hit),0,contacts.worldZ(hit)),recipients(false),false);
+                return true;
+            }
+        }
         if(button==1 && footOnly()){
             String recipients=recipients(false);
             if(recipients==null){note("请重选可用班组");return true;}
@@ -1211,11 +1283,12 @@ public final class RadioCommandMap {
     public boolean key(int key) {
         if(key!=340 && key!=344)flushTap();
         if(key==256){
+            if(plotting){plotting=false;startSurvey=null;return true;}
             if(signalPoint || !placeArgs.isEmpty() || right || age<rosterUntil && !pendingRoster.isEmpty()){
                 clearTools();noticeUntil=0;return true;
             }
             if(landing || box || mode!=0 || confirm>age){landing=box=false;mode=confirm=0;}
-            else toggle();
+            else if(drawer)drawer(false);else return false;
             return true;
         }
         if(key==77){relief=!relief;return true;}

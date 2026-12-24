@@ -27,7 +27,7 @@ public final class RadioNetChannel {
      * 2: RadioNetOpPacket (C2S, D7: call with chosen marks / addressee marks done / caller cancels).
      * 1: RadioNetDeltaPacket (S2C, per-net incremental marks/stations for subscribed players).
      */
-    private static final String PROTOCOL = "20";
+    private static final String PROTOCOL = "21";
     public static String protocol() { return PROTOCOL; }
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "radionet"),

@@ -134,6 +134,16 @@ final class RegionTransit {
         List<FriendlySoldier> all=new ArrayList<>();
         for(Participant p:groups)if(p.type()==Participant.FOOT){
             var members=RegionSquads.members(l,p);
+            // Off-screen squads march via the saved roster, without live tickets.
+            if(members.isEmpty()){
+                var a=t.active.get(p.key());
+                if(a!=null && a.waiting() && a.state().equals("等待区块")){
+                    boolean near=t.goal.distance(p.x(),p.z())<24;
+                    if(near)window.request(l,t.goal.x(),t.goal.z());
+                    t.active.put(p.key(),new Assignment(t.goal,near,near?"等待现场":"远程行军"));
+                }
+                continue;
+            }
             squads.put(p.key(),members);all.addAll(members);
         }
         if(t.individual)all=passengers.getOrDefault(t.cohort,List.of());

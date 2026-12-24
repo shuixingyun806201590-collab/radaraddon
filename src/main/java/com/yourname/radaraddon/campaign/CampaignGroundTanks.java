@@ -259,7 +259,8 @@ public final class CampaignGroundTanks {
 		if (terrain == null || sight == null) return false;
 		world = l;
 		navRules = new GroundNavRules(GroundModel.T72);
-		map = new GroundNavMap(terrain, navRules);
+		terrain.tracked(7);
+        map = new GroundNavMap(terrain, navRules);
 		reservations = new GroundReservations(PILOTS);
 		navBudget = new GroundNavBudget();
 		navBudget.nanosPerTick = RULES.navNanosPerTick;

@@ -94,6 +94,10 @@ public final class TeamPlanner {
     }
 
     public static boolean update(RegionTask t, Map<String,Participant> units, long now, boolean loaded, boolean marching) {
+        return update(t,units,now,loaded,marching,Set.of());
+    }
+    public static boolean update(RegionTask t, Map<String,Participant> units,long now,boolean loaded,boolean marching,Set<String> virtual) {
+        boolean travelling=false;
         double behind=0;
         int ground=0, arrived=0, airHere=0;
         for(String k:List.copyOf(t.active.keySet())) {
@@ -110,7 +114,9 @@ public final class TeamPlanner {
                 : t.order==RegionTask.GATHER?12:t.goal.sector()<0?48:16;
             boolean flying=t.flightState.containsKey(key);
             if(t.individual && !u.air())radius=t.goal.building()?36:12;
-            boolean here=(flying?t.settled.contains(key):d<=radius) && u.real() && (loaded || u.air());
+            boolean remote=virtual.contains(key);
+            travelling|=remote;
+            boolean here=(flying?t.settled.contains(key):d<=radius) && u.real() && (loaded || u.air() || remote);
             boolean pause=false;
             if(here) {
                 t.waiting.remove(key);
@@ -125,15 +131,15 @@ public final class TeamPlanner {
             } else if(now-t.progress.getOrDefault(key,now)>(u.air()?600:300)) {
                 t.release(key,"移动超时"); t.blocked.put(key,now+200); continue;
             }
-            String state=flying?t.flightState.get(key):!loaded && !u.air()?"等待区块":!u.real()?"等待实体":here?"到位":pause?"等队":"转移中";
+            String state=remote?(here?"远程到位":"远程行军"):flying?t.flightState.get(key):!loaded && !u.air()?"等待区块":!u.real()?"等待实体":here?"到位":pause?"等队":"转移中";
             Assignment prior=t.active.get(key);
-            boolean wait=pause || !loaded && !u.air();
+            boolean wait=pause || !loaded && !u.air() && !remote;
             RegionGoal endpoint=u.air()?t.goal:endpoint(t,index++,ground);
             if(!prior.goal().equals(endpoint) || wait!=prior.waiting() || !state.equals(prior.state()))
                 t.active.put(key,new Assignment(endpoint,wait,state));
         }
         boolean done=ground>0 ? arrived*2>ground : airHere>0 && t.settled.containsAll(t.flightState.keySet());
-        t.phase=!loaded?(t.flightState.isEmpty()?"等待区块":"沿途预载"):t.active.isEmpty()?(t.blocked.isEmpty()?"等待成员":"等待重组"):
+        t.phase=!loaded && travelling?(done?"远程到位":"远程行军"):!loaded?(t.flightState.isEmpty()?"等待区块":"沿途预载"):t.active.isEmpty()?(t.blocked.isEmpty()?"等待成员":"等待重组"):
             done?"到位":t.active.values().stream().anyMatch(Assignment::waiting)?"等队":"转移中";
         return done;
     }

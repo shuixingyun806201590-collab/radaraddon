@@ -17,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Bounded, versioned visual snapshot. Reloading it never creates a server block entity or a weapon. */
 public final class TurretDebrisSnapshot {
-    public static final int MAX_PARTS = 4, MAX_BLOCKS = 512, MAX_BYTES = 262144;
+    public static final int MAX_PARTS = 5, MAX_BLOCKS = 4096, MAX_BYTES = 262144;
     public static final double MAX_RADIUS = 32;
     private final List<TurretDebrisPart> parts;
     private final double[] points;
@@ -33,20 +33,34 @@ public final class TurretDebrisSnapshot {
             cells += part.cells().size();
         }
         if (cells == 0 || cells > MAX_BLOCKS) throw new IllegalArgumentException("turret cell count");
-        points = new double[cells * 24];
+        // Bound the physics solver independently of the number of rendered blocks. Keep global extremes.
+        int stride=(cells+479)/480;
+        double[] sampled = new double[(480+6)*24];
+        double[] extrema=new double[18];
+        double[] limits={-1e9,-1e9,-1e9,-1e9,-1e9,-1e9};
+        int ordinal=0;
         int i = 0;
         double r2 = 0;
         for (TurretDebrisPart part : parts) for (TurretDebrisCell cell : part.cells()) {
             if (cell.state().isAir() || Math.abs(cell.pos().getX()) > 64 || Math.abs(cell.pos().getY()) > 64
                     || Math.abs(cell.pos().getZ()) > 64) throw new IllegalArgumentException("turret cell");
             // Conservative voxel corners: the collision body includes the entire actual barrel and shell.
+            boolean sample=ordinal++%stride==0;
             for (int corner = 0; corner < 8; corner++) {
                 Vec3 p = part.point(Vec3.atLowerCornerOf(cell.pos()).add(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1));
                 if (!finite(p) || p.lengthSqr() > MAX_RADIUS * MAX_RADIUS) throw new IllegalArgumentException("turret radius");
-                points[i++] = p.x; points[i++] = p.y; points[i++] = p.z;
+                if(sample){sampled[i++] = p.x; sampled[i++] = p.y; sampled[i++] = p.z;}
+                if(stride>1)for(int n=0;n<6;n++){
+                    double v=(n<2?p.x:n<4?p.y:p.z)*(n%2==0?1:-1);
+                    if(v>limits[n]){
+                        limits[n]=v;extrema[3*n]=p.x;extrema[3*n+1]=p.y;extrema[3*n+2]=p.z;
+                    }
+                }
                 r2 = Math.max(r2, p.lengthSqr());
             }
         }
+        if(stride>1){System.arraycopy(extrema,0,sampled,i,18);i+=18;}
+        points=java.util.Arrays.copyOf(sampled,i);
         radius = Math.sqrt(r2);
         encoded = encode();
         if (bytes(encoded) > MAX_BYTES) throw new IllegalArgumentException("turret snapshot size");
@@ -59,12 +73,30 @@ public final class TurretDebrisSnapshot {
 
     private CompoundTag encode() {
         CompoundTag tag = new CompoundTag();
-        tag.putInt("Version", 1);
+        boolean compact=parts.size()>4 || parts.stream().mapToInt(part->part.cells().size()).sum()>256;
+        tag.putInt("Version", compact?2:1);
         ListTag list = new ListTag();
         for (TurretDebrisPart part : parts) {
             CompoundTag p = new CompoundTag();
             p.put("Origin", vector(part.origin())); p.put("X", vector(part.x()));
             p.put("Y", vector(part.y())); p.put("Z", vector(part.z()));
+            if(compact){
+                var ids=new java.util.LinkedHashMap<CompoundTag,Integer>();
+                long[] packed=new long[part.cells().size()];
+                int n=0;
+                for(var cell:part.cells()){
+                    CompoundTag entry=new CompoundTag();
+                    entry.put("State",NbtUtils.writeBlockState(cell.state()));
+                    if(!cell.visual().isEmpty())entry.put("Visual",cell.visual().copy());
+                    Integer key=ids.get(entry);
+                    if(key==null){key=ids.size();ids.put(entry,key);}
+                    var pos=cell.pos();
+                    packed[n++]=((long)key<<24)|((pos.getX()+64)<<16)|((pos.getY()+64)<<8)|(pos.getZ()+64);
+                }
+                ListTag palette=new ListTag();palette.addAll(ids.keySet());
+                p.put("Palette",palette);p.putLongArray("Blocks",packed);
+                list.add(p);continue;
+            }
             ListTag cells = new ListTag();
             for (TurretDebrisCell cell : part.cells()) {
                 CompoundTag c = new CompoundTag();
@@ -79,13 +111,38 @@ public final class TurretDebrisSnapshot {
     }
 
     public static TurretDebrisSnapshot read(CompoundTag tag) {
-        if (tag == null || tag.getInt("Version") != 1 || bytes(tag) > MAX_BYTES) throw new IllegalArgumentException("turret snapshot format");
+        if (tag == null || (tag.getInt("Version") != 1 && tag.getInt("Version") != 2) || bytes(tag) > MAX_BYTES) throw new IllegalArgumentException("turret snapshot format");
         ListTag list = tag.getList("Parts", Tag.TAG_COMPOUND);
         if (list.isEmpty() || list.size() > MAX_PARTS) throw new IllegalArgumentException("turret part count");
         List<TurretDebrisPart> parts = new ArrayList<>();
         int count = 0;
         for (int i = 0; i < list.size(); i++) {
             CompoundTag p = list.getCompound(i);
+            if(tag.getInt("Version")==2){
+                long[] packed=p.getLongArray("Blocks");
+                ListTag palette=p.getList("Palette",Tag.TAG_COMPOUND);
+                count+=packed.length;
+                if(count>MAX_BLOCKS || packed.length==0 || palette.isEmpty() || palette.size()>packed.length)
+                    throw new IllegalArgumentException("wreck palette size");
+                var entries=new ArrayList<TurretDebrisCell>();
+                for(int j=0;j<palette.size();j++){
+                    CompoundTag c=palette.getCompound(j);
+                    entries.add(new TurretDebrisCell(BlockPos.ZERO,NbtUtils.readBlockState(
+                            BuiltInRegistries.BLOCK.asLookup(),c.getCompound("State")),c.getCompound("Visual")));
+                }
+                List<TurretDebrisCell> data=new ArrayList<>();
+                long expanded=0;
+                for(long word:packed){
+                    if((word>>>24)>=entries.size())throw new IllegalArgumentException("wreck palette index");
+                    var item=entries.get((int)(word>>>24));
+                    expanded+=item.visual().sizeInBytes();
+                    if(expanded>MAX_BYTES*8L)throw new IllegalArgumentException("wreck visual size");
+                    var pos=new BlockPos((int)(word>>16&255)-64,(int)(word>>8&255)-64,(int)(word&255)-64);
+                    data.add(new TurretDebrisCell(pos,item.state(),item.visual()));
+                }
+                parts.add(new TurretDebrisPart(vector(p,"Origin"),vector(p,"X"),vector(p,"Y"),vector(p,"Z"),data));
+                continue;
+            }
             ListTag cells = p.getList("Cells", Tag.TAG_COMPOUND);
             count += cells.size();
             if (count > MAX_BLOCKS) throw new IllegalArgumentException("turret cell count");

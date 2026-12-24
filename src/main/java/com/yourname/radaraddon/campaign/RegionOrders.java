@@ -35,6 +35,15 @@ public final class RegionOrders extends SavedData {
     final RegionAir air=new RegionAir();
     private final Map<UUID,List<Participant>> owners=new HashMap<>();
     private final Map<Integer,List<Participant>> towns=new HashMap<>();
+    private final Map<String,RegionTask> focus=new HashMap<>();
+    public static long focusShip(ServerLevel l,String key){
+        if(l!=l.getServer().overworld())return 0;
+        var t=get(l).focus.get(key);return t==null || t.attack==null?0:t.attackHull;
+    }
+    public static Integer focusId(ServerLevel l,String key){
+        if(l!=l.getServer().overworld())return null;
+        var t=get(l).focus.get(key);return t==null?null:t.attack;
+    }
     private final Map<String,Vec3> goals=new HashMap<>();
     private final Map<String,Participant> assigned=new HashMap<>();
     private final Set<UUID> ready=new HashSet<>();
@@ -198,6 +207,7 @@ public final class RegionOrders extends SavedData {
             for(UUID id:t.joined)if(online.containsKey(id))ready.add(id);
         }
     }
+    private final Set<String> remoteFoot=new HashSet<>();
     private void register(Participant p) {
         if(!Double.isFinite(p.x()+p.z()))return;
         units.put(p.key(),p);
@@ -211,7 +221,12 @@ public final class RegionOrders extends SavedData {
         refreshOwners(l);
         units.clear(); owners.clear(); towns.clear();
         RegionSquads.collect(l,this::register);
-        outside.collect(this::register);
+        remoteFoot.clear();
+        outside.collect(p->{
+            if(units.containsKey(p.key()))return;
+            remoteFoot.add(p.key());
+            register(p);
+        });
         FriendlyArmor.collectRegion(l,this::register);
         if(!campaign.isEmpty())CampaignGroundTanks.collectRegion(d,this::register);
         air.collect(l,d,!campaign.isEmpty(),this::register);
@@ -262,7 +277,7 @@ public final class RegionOrders extends SavedData {
             if(now-lastAuto>=20 || urgent){auto(d);lastAuto=now;}
             if(plans.isEmpty() && campaign.isEmpty() && goals.isEmpty()) {
                 helicopters.begin();helicopters.finish(l);
-                transit.clear(l);
+                focus.clear();transit.clear(l);
                 lastScan=now; lastSnapshot=-100; urgent=false; pending.clear(); air.clear(); units.clear(); owners.clear(); towns.clear();
                 return;
             }
@@ -294,6 +309,17 @@ public final class RegionOrders extends SavedData {
             local.put(p.key(),p);
             if(p.available() && t.permits(p))hash+=p.key().hashCode();
         }
+        if(t.attack!=null){
+            var player=l.getServer().getPlayerList().getPlayer(t.leader);
+            var contact=player==null?null:com.yourname.radaraddon.campaign.soldier.RadioSight.live(player,t.attack);
+            if(contact==null){
+                t.attack=null;t.attackHull=0;note(t,"敌标消失，前往最后目击点");
+            }else{
+                t.attackHull=contact.getLong("hull");
+                int x=contact.getInt("x"),z=contact.getInt("z");
+                if(t.goal.distance(x,z)>3)t.goal=new RegionGoal(x,z,-1,-1);
+            }
+        }
         RegionGoal g=t.goal;
         boolean loaded=CampaignChunks.loaded(l,new BlockPos(g.x(),0,g.z()));
         if(t.leader!=null && g.sector()>=0 && CampaignCitySiege.sectorsOf(g.town())==null) {
@@ -304,17 +330,19 @@ public final class RegionOrders extends SavedData {
             }
         }
         helicopters.status(t,local,air);
-        boolean arrived=TeamPlanner.update(t,local,now,loaded,t.leader!=null);
+        boolean virtual=t.leader!=null && !g.building() && !g.line() && g.sector()<0;
+        boolean arrived=TeamPlanner.update(t,local,now,loaded,t.leader!=null,virtual?remoteFoot:Set.of());
         if(t.needsUpdate(now) || hash!=t.rosterHash) {
             t.rosterHash=hash;
             TeamPlanner.form(t,pool,Set.of(),now);
             helicopters.status(t,local,air);
-            arrived=TeamPlanner.update(t,local,now,loaded,t.leader!=null);
+            arrived=TeamPlanner.update(t,local,now,loaded,t.leader!=null,virtual?remoteFoot:Set.of());
             if(t.leader!=null && !t.individual)setDirty();
         }
         if(t.reselect)t.phase=t.routes.isEmpty()?"重新选择成员":"独立指挥";
         else if(t.leader!=null && !ready.contains(t.leader))t.phase="发起人离线";
-        else if(arrived && transit.forming(l,t,local)){
+        else if(t.attack!=null)t.phase="接敌中";
+        else if(arrived && !(virtual && t.individual && remoteFoot.containsAll(t.selected)) && transit.forming(l,t,local)){
             t.phase=t.goal.line()?"调整站位":"等待队员";
             t.active.replaceAll((key,a)->new Assignment(a.goal(),a.waiting(),t.phase));
         }
@@ -350,15 +378,17 @@ public final class RegionOrders extends SavedData {
         for(RegionTask t:work)if(t.leader!=null && enabled && ready.contains(t.leader))
             transit.apply(l,t,units,helicopters.reserved,p->p.available() && t.permits(p) && ready.contains(p.owner()) && air.allowed(p.key(),t.team,t.iff));
         transit.finish(l);
+        focus.clear();
         for(RegionTask t:work)if(t.leader==null || enabled && ready.contains(t.leader))for(var entry:t.active.entrySet()) {
             String key=entry.getKey();
             Participant p=units.get(key);
             if(p==null || !p.available() || !t.permits(p) || p.owner()!=null &&
                 (!ready.contains(p.owner()) || !air.allowed(key,t.team,t.iff)))continue;
+            if(t.attack!=null)focus.put(key,t);
             Assignment a=entry.getValue();
             if(a.waiting() && p.air())continue;
             RegionGoal goal=a.goal();
-            if(!goal.equals(t.goal) && !CampaignChunks.loaded(l,new BlockPos(goal.x(),0,goal.z())))goal=t.goal;
+            if(!remoteFoot.contains(key) && !goal.equals(t.goal) && !CampaignChunks.loaded(l,new BlockPos(goal.x(),0,goal.z())))goal=t.goal;
             Vec3 target=a.waiting()?new Vec3(p.x(),0,p.z()):new Vec3(goal.x()+.5,0,goal.z()+.5);
             Vec3 before=goals.get(key);
             old.remove(key);

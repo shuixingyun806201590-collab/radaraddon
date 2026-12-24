@@ -8,6 +8,10 @@ import com.yourname.radaraddon.vehicle.wheel.TrackCrush;
 import com.yourname.radaraddon.vehicle.wheel.TrackCrushBlock;
 import com.yourname.radaraddon.vehicle.wheel.TrackCrushLevel;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vehicle.tree.TreeScan;
+import com.yourname.radaraddon.vehicle.tree.TreeLimits;
+import com.yourname.radaraddon.vehicle.tree.TreeFell;
+import com.yourname.radaraddon.vehicle.wheel.TrackCrushTier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -73,6 +77,15 @@ public final class GroundTerrainLevel implements GroundTerrain {
 	private final ServerLevel level;
 	// Only enabled on the front's private N54 map.
 	boolean frontTracks;
+    private int gap;
+    private boolean giant;
+    /** The tracked surface is separate from the wheeled map. Span excludes the raised idler and sprocket. */
+    public void tracked(int contactLength) {
+        gap = Math.min(8, Math.max(1, (contactLength-1)/2));
+        giant = contactLength >= 16;
+        crushMass = giant ? 600000 : 40000;
+        hullHeight = giant ? 7 : 3;
+    }
 	private final Map<Long, Integer> versions = new HashMap<>();
 	/** GV-16: the surface under a thin overhang (tram wires over town streets), {@link GroundColumnRead}. */
 	private final GroundColumnRead column;
@@ -102,6 +115,7 @@ public final class GroundTerrainLevel implements GroundTerrain {
 		long key = ((long) (x >> 4) << 32) ^ ((z >> 4) & 0xffffffffL);
 		Integer v = versions.get(key);
 		versions.put(key, v == null ? 1 : v + 1);
+        lastX = Integer.MIN_VALUE;
 	}
 
 	public void clear() {
@@ -205,12 +219,21 @@ public final class GroundTerrainLevel implements GroundTerrain {
 			// trunk: the ground is under it
 			int y = top;
 			while (y > minY && chunk.getBlockState(pos.set(x, y, z)).is(BlockTags.LOGS)) y--;
-			lastClass = GroundCell.TREE;
+			if (gap>0 && y>minY && top-y>=2 && top-y<=64 && naturalTree(x,y+1,z)) return;
+            lastClass = GroundCell.TREE;
 			lastHeight = y + 1.0;
 			return;
 		}
 		// [rule crush] GV-13: a fence / garden wall / glass the tracks crush (before the overhang and tag rules that would call it SOLID)
-		if (frontTracks && road == CampaignRoadQuery.NONE && earth(state)) {
+		if (gap>0 && road==CampaignRoadQuery.NONE && floorMaterial(state)) {
+            int bank=bridgeHeight(x,z,top);
+            if (bank>top) {
+                lastHeight=bank+1.0;
+                lastClass=GroundCell.OPEN;
+                return;
+            }
+        }
+        if (frontTracks && gap==0 && road == CampaignRoadQuery.NONE && earth(state)) {
 			int lip = narrowRut(chunk,x,z,top);
 			if (lip > top) {
 				lastHeight=lip+1.0;
@@ -223,7 +246,9 @@ public final class GroundTerrainLevel implements GroundTerrain {
 		for (int dy = 1; dy <= hullHeight; dy++) {
 			BlockState above = chunk.getBlockState(pos.set(x, top + dy, z));
 			if (above.isAir()) continue;
-			if (above.is(BlockTags.LEAVES) || above.is(BlockTags.LOGS)) {
+			if (gap>0 && above.is(BlockTags.LEAVES) && crushLevel.part(x,top+dy,z)
+                        ==com.yourname.radaraddon.vehicle.tree.TreePart.LEAF) continue;
+            if (above.is(BlockTags.LEAVES) || above.is(BlockTags.LOGS)) {
 				lastClass = GroundCell.TREE;
 				lastHeight = top + 1.0;
 				return;
@@ -283,7 +308,60 @@ public final class GroundTerrainLevel implements GroundTerrain {
 		return Integer.MIN_VALUE;
 	}
 
-	private static boolean earth(BlockState b) {
+	private boolean naturalTree(int x,int y,int z) {
+        var tree=TreeScan.scan(crushLevel,x,y,z,giant?TreeLimits.GIANT:TreeLimits.NORMAL);
+        if(tree==null || !tree.ok() || tree.baseY!=y || tree.girth>(giant?TreeFell.GIRTH_MAX_GIANT:TreeFell.GIRTH_MAX))return false;
+        double speed=TreeFell.minSpeed(tree,crushMass,(giant?TrackCrushTier.GIANT:TrackCrushTier.NORMAL).massMax());
+        if(!Double.isFinite(speed) || speed>2.75)return false;
+        lastClass=GroundCell.CRUSH;
+        lastHeight=y;
+        lastDepth=speed+.1;
+        return true;
+    }
+
+    private static boolean floorMaterial(BlockState b) {
+        return !b.hasBlockEntity() && b.getFluidState().isEmpty() && (b.is(BlockTags.DIRT)
+            || b.is(Blocks.STONE) || b.is(Blocks.GRAVEL) || b.is(Blocks.PACKED_MUD)
+            || b.is(Blocks.SPRUCE_PLANKS) || b.is(Blocks.DARK_OAK_PLANKS));
+    }
+
+    // A continuous dry depression with two solid shoulders. Reject cliffs, fluid, roofs and unloaded columns.
+    private int bridgeHeight(int x,int z,int floor) {
+        for(int dx=0;dx<=1;dx++){
+            int dz=1-dx;
+            int l=rawHeight(x-dx,z-dz), r=rawHeight(x+dx,z+dz);
+            if(l<floor || r<floor) continue;
+            int left=1,right=1;
+            while(left<=gap && l==floor)l=rawHeight(x-(++left)*dx,z-left*dz);
+            if(left>gap || l<=floor)continue;
+            while(left+right<=gap+1 && r==floor)r=rawHeight(x+(++right)*dx,z+right*dz);
+            if(left+right>gap+1 || l<=floor || r<=floor || Math.abs(l-r)>1 || Math.max(l,r)>floor+5)continue;
+            if(!shoulder(x,z,-dx,-dz,left,l) || !shoulder(x,z,dx,dz,right,r))continue;
+            boolean ok=true;
+            for(int k=1-left;k<right;k++){
+                int px=x+dx*k,pz=z+dz*k;
+                var ch=level.getChunkSource().getChunkNow(px>>4,pz>>4);
+                if(ch==null || !floorMaterial(ch.getBlockState(pos.set(px,floor,pz)))){ok=false;break;}
+            }
+            if(ok)return Math.min(l,r);
+        }
+        return floor;
+    }
+
+    private boolean shoulder(int x,int z,int dx,int dz,int step,int lip){
+        for(int i=0;i<2;i++){
+            int px=x+dx*(step+i),pz=z+dz*(step+i);
+            int top=rawHeight(px,pz);
+            if(top<lip-1 || top>lip+1)return false;
+            var ch=level.getChunkSource().getChunkNow(px>>4,pz>>4);
+            if(ch==null)return false;
+            var st=ch.getBlockState(pos.set(px,top,pz));
+            if(!floorMaterial(st) || !st.isCollisionShapeFullBlock(level,pos))return false;
+        }
+        return true;
+    }
+
+    private static boolean earth(BlockState b) {
 		return (b.is(Blocks.GRASS_BLOCK) || b.is(Blocks.DIRT) || b.is(Blocks.COARSE_DIRT))
 				&& b.getFluidState().isEmpty() && !b.hasBlockEntity();
 	}

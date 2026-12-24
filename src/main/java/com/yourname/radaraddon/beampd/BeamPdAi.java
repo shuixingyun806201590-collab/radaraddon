@@ -83,6 +83,12 @@ public final class BeamPdAi {
                 && BeamPdKill.isBomb(e);
     }
 
+    static boolean approaching(Vec3 center, Entity e) {
+        if(priorityNeed(e)!=BeamPdTuning.NEED_SHELL)return true;
+        Vec3 d=center.subtract(e.position()), v=e.getDeltaMovement();
+        return BeamPdTuning.shellWindow(d.lengthSqr(),d.dot(v),v.lengthSqr());
+    }
+
     static int priorityNeed(Entity e) {
         if (e == null || !e.isAlive() || e.isRemoved() || e.getType().is(EXEMPT)) return 0;
         if (e instanceof AbstractAutocannonProjectile round)

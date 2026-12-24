@@ -35,7 +35,39 @@ public final class GroundNavGoto {
 	private static final GroundContact[] NONE = new GroundContact[0];
 
 	private static ServerLevel world;
-	private static GroundNavMap map, frontMap;
+	private static GroundNavMap map;
+    private static final java.util.Map<Integer,GroundNavMap> tracks = new java.util.HashMap<>();
+    private static final java.util.Set<Long> frontOrders = new java.util.HashSet<>();
+    private static final java.util.Map<String,Integer> spans = new java.util.HashMap<>();
+    private static int span(ServerLevel level,String name){
+        var bp= com.yourname.radaraddon.ai.ground.body.GroundTankSpawner.blueprint(level,name);
+        if(bp==null)return 0;
+        int loX=999,hiX=-999,loZ=999,hiZ=-999;
+        for(int i=0;i<bp.positions.size();i++){
+            var key=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(bp.states.get(i).getBlock());
+            if(!"radaraddon".equals(key.getNamespace()) || !(key.getPath().startsWith("track_heavy")
+                    || key.getPath().equals("track_giant_road")))continue;
+            var p=bp.positions.get(i);
+            loX=Math.min(loX,p.getX());hiX=Math.max(hiX,p.getX());
+            loZ=Math.min(loZ,p.getZ());hiZ=Math.max(hiZ,p.getZ());
+        }
+        return Math.max(0,1+Math.max(hiX-loX,hiZ-loZ));
+    }
+    private static GroundNavMap terrainMap(ServerLevel level,long shipId){
+        if(GroundPilots.modelOf(shipId)!=GroundModel.T72)return map;
+        String name=com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat.model(level,shipId);
+        if(name==null||name.isBlank())name="t72";
+        int length=spans.computeIfAbsent(name,n->span(level,n));
+        if(length<2)return map;
+        return tracks.computeIfAbsent(length,n->{
+            var terrain=GroundTerrainLevel.of(level);
+            if(terrain==null)return map;
+            terrain.tracked(n);
+            var rules=new GroundNavRules(GroundModel.T72);
+            rules.crushCost=1.35;
+            return new GroundNavMap(terrain,rules);
+        });
+    }
 	private static GroundReservations reservations;
 	private static GroundNavBudget budget;
 	public static int[] preview(long shipId,double x,double z) {
@@ -85,23 +117,18 @@ public final class GroundNavGoto {
 		}
 		GroundNavPilot p = PILOTS.get(shipId);
 		if (front && p != null) return "已有驾驶指令";
-		if (front && frontMap == null) {
-			var terrain=GroundTerrainLevel.of(level);
-			if(terrain==null)return "这个维度不能寻路";
-			terrain.frontTracks=true;
-			frontMap=new GroundNavMap(terrain,new GroundNavRules(GroundModel.T72));
-		}
-		if (!front && p!=null && p.map==frontMap) {
-			stop(shipId);
-			p=null;
-		}
-		if (p == null) {
+		if (!front && p!=null && frontOrders.remove(shipId)) {
+            stop(shipId);
+            p=null;
+        }
+        if (p == null) {
 			int slot = freeSlot();
 			if (slot < 0) {
 				return "同时寻路的车已满（" + MAX + "）";
 			}
-			p = new GroundNavPilot(slot, GroundPilots.modelOf(shipId), front ? frontMap : map, reservations);  // GV-10：轮胎车按汽车模型（不原地转）
+			p = new GroundNavPilot(slot, GroundPilots.modelOf(shipId), terrainMap(level,shipId), reservations);  // GV-10：轮胎车按汽车模型（不原地转）
 			PILOTS.put(shipId, p);
+            if(front)frontOrders.add(shipId);
 		}
 		p.roadBase = travel ? speed : Double.NaN;
 		p.trip = travel ? new com.yourname.radaraddon.ai.ground.nav.GroundRoadTrip(x,z) : null;
@@ -114,7 +141,7 @@ public final class GroundNavGoto {
 
     public static boolean recoverFront(long shipId, double x, double z) {
         GroundNavPilot p = PILOTS.get(shipId);
-        if (p == null || p.map!=frontMap || p.goalX != x || p.goalZ != z || GroundNavLink.driverBusy(shipId)
+        if (p == null || !frontOrders.contains(shipId) || p.goalX != x || p.goalZ != z || GroundNavLink.driverBusy(shipId)
                 || !p.recoverFront()) return false;
         GroundNavLink.replanned(shipId);
         return true;
@@ -139,7 +166,8 @@ public final class GroundNavGoto {
 	/** Drops the routed drive (the caller stops the vehicle). */
 	public static void stop(long shipId) {
         com.yourname.radaraddon.campaign.CampaignConstruction.forget(shipId);
-		GroundNavPilot p = PILOTS.remove(shipId);
+		frontOrders.remove(shipId);
+        GroundNavPilot p = PILOTS.remove(shipId);
 		if (p != null && reservations != null) reservations.release(p.id);
 		SPEED.remove(shipId);
 		ROUTE.remove(shipId);
@@ -154,7 +182,7 @@ public final class GroundNavGoto {
 
 	public static boolean frontOrder(long shipId) {
 		GroundNavPilot p=PILOTS.get(shipId);
-		return p!=null && p.map==frontMap;
+		return p!=null && frontOrders.contains(shipId);
 	}
 
 	public static boolean active(long shipId) {
@@ -187,7 +215,8 @@ public final class GroundNavGoto {
 				SPEED.remove(sid);
 				ROUTE.remove(sid);
 				MODE.remove(sid);
-				it.remove();
+				frontOrders.remove(sid);
+                it.remove();
 				continue;
 			}
 			if (!GroundNavLink.feed(sid, STATE)) {
@@ -226,7 +255,7 @@ public final class GroundNavGoto {
 		ROUTE.clear();
 		MODE.clear();
 		world = null;
-		map = frontMap = null;
+		map = null; tracks.clear(); spans.clear(); frontOrders.clear();
 		reservations = null;
 		budget = null;
 	}
@@ -244,7 +273,7 @@ public final class GroundNavGoto {
 		ROUTE.clear();
 		MODE.clear();
 		world = level;
-		frontMap = null;
+		tracks.clear(); spans.clear(); frontOrders.clear();
 		map = new GroundNavMap(terrain, new GroundNavRules(GroundModel.T72));
 		reservations = new GroundReservations(MAX);
 		budget = new GroundNavBudget();

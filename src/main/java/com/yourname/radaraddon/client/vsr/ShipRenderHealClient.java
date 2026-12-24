@@ -43,6 +43,7 @@ public final class ShipRenderHealClient {
     private static final int[] DUE_STEPS = new int[ShipRenderHealPlan.MAX_SHIPS_PER_TICK];
 
     private static ClientLevel lastLevel;
+    private static int verifyCursor;
     private static long tick;
     private static long logWindowStart;
     private static int logInWindow;
@@ -73,7 +74,7 @@ public final class ShipRenderHealClient {
         if (level != lastLevel) {
             QUEUE.clear(); PLAN.reset();
             lastLevel = level;
-            tick = 0;
+            tick = 0; verifyCursor=0;
         }
         tick++;
         if (!ShipRenderHealConfig.get(ShipRenderHealConfig.AUTO_HEAL, true) || !VsPhysics.isLiveLevel(level)) {
@@ -90,6 +91,18 @@ public final class ShipRenderHealClient {
                 if (id != 0L) IDS[n++] = id;
             }
             PLAN.observe(tick, IDS, n);
+            if(tick%60==0 && QUEUE.isEmpty() && mc.player!=null && EmbeddiumSectionProbe.available()){
+                Vec3 p=mc.player.position();
+                for(int k=0;k<Math.min(16,ships.size());k++){
+                    Object ship=ships.get(Math.floorMod(verifyCursor++,ships.size()));
+                    if(VsPhysics.knownElsewhere(level,ship))continue;
+                    AABB box=VsPhysics.worldBounds(ship);
+                    if(box==null || Math.max(box.getXsize(),box.getZsize())<16 ||
+                        !ShipRenderHealPlan.withinRadius(p.x,p.y,p.z,box.minX,box.minY,box.minZ,box.maxX,box.maxY,box.maxZ,128))continue;
+                    long id=VsPhysics.shipId(ship);
+                    if(id!=0L){QUEUE.addLast(new Pass(ship,id,5));break;}
+                }
+            }
         }
         // PLAN leaves work beyond the length of the supplied array due for the next tick.
         long[] ids = com.yourname.radaraddon.world.FlightFramePressure.local() > 0 ? SINGLE_ID : DUE_IDS;
@@ -222,12 +235,20 @@ public final class ShipRenderHealClient {
      */
     static long[] shipChunks(Object ship) {
         long[] active = VsPhysics.activeChunks(ship);
-        if (active.length > 0) return active;
+        if (active.length > 64) return active;
         AABB yard = VsPhysics.localBounds(ship);
-        if (yard == null) return null;
+        if (yard == null) return active;
         int x0 = (int) Math.floor(yard.minX) >> 4, x1 = (int) Math.floor(yard.maxX) >> 4;
         int z0 = (int) Math.floor(yard.minZ) >> 4, z1 = (int) Math.floor(yard.maxZ) >> 4;
         long count = (long) (x1 - x0 + 1) * (z1 - z0 + 1);
+        if(active.length>0){
+            if(count<=0 || count>64)return active;
+            java.util.Set<Long> all=new java.util.LinkedHashSet<>();
+            for(long key:active)all.add(key);
+            for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++)
+                if(VsPhysics.inChunkClaim(ship,x,z))all.add(ChunkPos.asLong(x,z));
+            return all.stream().mapToLong(Long::longValue).toArray();
+        }
         if (x1 < x0 || z1 < z0 || count > ShipRenderHealPlan.MAX_CHUNKS_PER_SHIP * 4L) return null;
         long[] out = new long[(int) count];
         int n = 0;

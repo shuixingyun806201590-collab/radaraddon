@@ -345,7 +345,7 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
     private boolean protectedTarget(ServerLevel sl, Vec3 c, Entity t) {
         long own = VsPhysics.shipId(VsPhysics.shipAt(sl, worldPosition));
         return IncomingMunitionFilter.ignoreForWarnAndAps(sl, own, c, t)
-                || (aiPower && BeamPdAi.protectedRound(sl, own, t));
+                || (aiPower && (BeamPdAi.protectedRound(sl, own, t) || !BeamPdAi.approaching(c,t)));
     }
 
     private int vetHeld(ServerLevel sl, Vec3 c, Entity t, long now) {
@@ -371,7 +371,7 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
             if (++seen > BeamPdTuning.MAX_CANDIDATES) break;
             Entity e = ActiveMissileIndex.resolve(sl, snap.id());
             if (BeamPdAi.priorityNeed(e) == 0 || IncomingMunitionFilter.ignoreForWarnAndAps(sl, owner, c, e)
-                    || BeamPdAi.protectedRound(sl, owner, e)) continue;
+                    || !BeamPdAi.approaching(c,e) || BeamPdAi.protectedRound(sl, owner, e)) continue;
             Vec3 to = aimPoint(e);
             if (to.distanceTo(c) > BeamPdTuning.RANGE) continue;
             Object ship = VsPhysics.shipAt(sl, worldPosition);

@@ -27,7 +27,7 @@ import net.minecraftforge.network.NetworkHooks;
 
 /**
  * Physical, unarmed snapshot of the real assembled turret. Never a Create contraption, VS ship, container or block entity holder.
- * Position and quaternion follow the thrown-wheel synchronization pattern. Five game minutes, 64 loaded wrecks, 512 cells each;
+ * Position and quaternion follow the thrown-wheel synchronization pattern. Five game minutes, 64 loaded wrecks, up to 4096 visual cells with bounded collision samples;
  * expiry survives unload/reload and elapsed unloaded time. Snapshot version, pose and motion are validated before use.
  */
 public final class ThrownTurretEntity extends Entity implements IEntityAdditionalSpawnData {

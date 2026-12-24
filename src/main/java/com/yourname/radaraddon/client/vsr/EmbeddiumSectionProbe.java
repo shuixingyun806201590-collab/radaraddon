@@ -122,7 +122,7 @@ public final class EmbeddiumSectionProbe {
             if (section == null) return chunkReady(level, sx, sz) ? MISSING : NOT_READY;
             if (getBuildToken.invoke(section) != null) return OK;
             if (getPendingUpdate.invoke(section) != null) return PENDING;
-            if (!Boolean.TRUE.equals(isBuilt.invoke(section))) return OK;
+            if (!Boolean.TRUE.equals(isBuilt.invoke(section))) return EMPTY_MESH;
             Object flags = getFlags.invoke(section);
             return flags instanceof Integer f && f == 0 ? EMPTY_MESH : OK;
         } catch (ReflectiveOperationException | RuntimeException e) {

@@ -72,7 +72,8 @@ final class FrontTankPad {
     }
     static BlockPos check(ServerLevel l,CampaignSavedData d,CampaignCityData cd,FrontSector area,
                           int sign,BlockPos p,int r,int w,int h){
-        if(r>16 || h>20 || !l.isPositionEntityTicking(p))return null;
+        int slope=r>16?3:1;
+        if(r>20 || h>20 || !l.isPositionEntityTicking(p))return null;
         var e=area.edge();
         var q=new BlockPos.MutableBlockPos();
         int low=Integer.MAX_VALUE,high=Integer.MIN_VALUE;
@@ -84,7 +85,7 @@ final class FrontTankPad {
             if(chunk==null)return null;
             int y=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
             low=Math.min(low,y);high=Math.max(high,y);
-            if(high-low>1 || Math.abs(y-p.getY())>1 || !support(chunk.getBlockState(q.set(x,y,z))))return null;
+            if(high-low>slope || Math.abs(y-p.getY())>slope || !support(chunk.getBlockState(q.set(x,y,z))))return null;
         }
         // Native schematic and final heading are cardinal. Test both orientations before TAOV turns the hull.
         for(int x=p.getX()-r;x<=p.getX()+r;x++)for(int z=p.getZ()-r;z<=p.getZ()+r;z++){
@@ -94,7 +95,7 @@ final class FrontTankPad {
             if(chunk==null || !l.getWorldBorder().isWithinBounds(q.set(x,p.getY(),z)))return null;
             int y=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
             low=Math.min(low,y);high=Math.max(high,y);
-            if(high-low>1 || Math.abs(y-p.getY())>1 || !support(chunk.getBlockState(q.set(x,y,z))))return null;
+            if(high-low>slope || Math.abs(y-p.getY())>slope || !support(chunk.getBlockState(q.set(x,y,z))))return null;
             if(!FrontSurvey.inDistrict(d,cd,e,sign,x,z) || (e.drill()?CampaignTerrain.drillProtected(l,x,z):CampaignTerrain.protectedArea(l,x,z))
                     || CampaignVillages.forbidden(l,d,x,z))return null;
             for(int dy=y+1;dy<=p.getY()+h+1;dy++)

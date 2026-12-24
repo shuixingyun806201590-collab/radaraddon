@@ -22,6 +22,9 @@ public final class RegionTask {
     public final Map<String,String> flightState=new HashMap<>();
     public final Set<String> settled=new HashSet<>();
     public double flightBearing=Double.NaN;
+    // View-scoped orders never reacquire an identity across logins or save loads.
+    public Integer attack;
+    public long attackHull;
     public RegionGoal goal;
     public int order, mask=Participant.ALL, priority=1, stage;
     public long version=1, round;
@@ -58,7 +61,7 @@ public final class RegionTask {
         release(key);
     }
     public void move(RegionGoal next,int mode) {
-        goal=next; order=mode; stage++; phase="转移";
+        attack=null;attackHull=0;goal=next; order=mode; stage++; phase="转移";
         flightState.clear();settled.clear();flightBearing=Double.NaN;
         best.clear(); progress.clear(); waiting.clear(); blocked.clear();
         dirty=true; version++;
