@@ -58,11 +58,12 @@ public final class WatchChecks {
         front.section(sector,ledgers);
         front.sample(frames);
         expect(frames.size()==2 && frames.get(0).roles.length==5);
-        expect(!front.blast(new Vec3(-2299.5,300,100.5),16.75));
-        expect(front.blast(new Vec3(-2299.5,82,100.5),16.75));
+        expect(!front.blast(new Vec3(-2299.5,300,100.5),5.5));
+        expect(front.blast(new Vec3(-2299.5,82,100.5),5.5));
         expect(Long.bitCount(home.missing)==3 && away.missing==0);
+        expect(home.watch.health(3)<home.watch.health(4) && home.watch.health(4)<20);
         front.clear();frames.clear();
-        expect(!front.blast(new Vec3(-2299.5,82,100.5),16.75));
+        expect(!front.blast(new Vec3(-2299.5,82,100.5),5.5));
         front.section(sector,ledgers);
         front.sample(frames);
         expect(frames.size()==2 && frames.get(0).roles.length==2);

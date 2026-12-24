@@ -226,6 +226,31 @@ public final class RpgTrackChecks {
         check(!GroundGuardCasualties.hits.contains(p.offset(4, 0, 0)), "No core hit behind exhausted budget");
     }
 
+    private static void infantryBreach() {
+        BlockPos p = new BlockPos(1000, 1, 0);
+        for (String mode : List.of("ordinary", "track", "core", "era", "cage", "protected", "resistant", "terrain")) {
+            ServerLevel l = new ServerLevel();
+            BlockPos start = mode.equals("terrain") ? new BlockPos(5, 1, 0) : p;
+            BlockState core = solid("test:core", 6);
+            for (int i = 0; i < 4; i++) l.put(start.offset(i, 0, 0), solid("test:iron", 6), null);
+            switch (mode) {
+                case "track" -> new Row(l, WheelKind.TRACK_LIGHT, 1, start.east());
+                case "core" -> l.put(start.east(), core, null);
+                case "era" -> l.getBlockState(start.east()).tags.add(BreadRpgBlockBreak.ERA);
+                case "cage" -> l.getBlockState(start).tags.add(BreadRpgBlockBreak.FENCE_ARMOR);
+                case "protected" -> l.protectedCells.add(start);
+                case "resistant" -> l.put(start, solid("test:obsidian", 30), null);
+            }
+            List<Object> charges = new ArrayList<>();
+            int n = BreadRpgBlockBreak.apply(l, side(start), new Vec3(1, 0, 0), true, s -> s == core, charges::add);
+            if (mode.equals("ordinary")) {
+                equal(4, n, "Four hull cells removed");
+                check(charges.equals(List.of(VsPhysics.SHIP)), "Exactly one debit to struck hull");
+            } else check(charges.isEmpty(), "No secondary hull debit for " + mode);
+            if (mode.equals("track")) equal(1, TrackDamageFx.hits, "Native track damage still runs once");
+        }
+    }
+
     private static void armorStops(boolean era) {
         ServerLevel level = new ServerLevel();
         BlockPos p = new BlockPos(0, 1, 0);
@@ -389,6 +414,7 @@ public final class RpgTrackChecks {
         scenario("direct_high_resistance_HE", () -> highResistance(false));
         scenario("HE_splash_track_immunity", RpgTrackChecks::splash);
         scenario("HEAT_selected_track_penetration", RpgTrackChecks::penetration);
+        scenario("infantry_single_hull_debit", RpgTrackChecks::infantryBreach);
         scenario("ERA_stops_before_track", () -> armorStops(true));
         scenario("cage_stops_before_track", () -> armorStops(false));
         scenario("surface_protected_track", RpgTrackChecks::protectedTrack);

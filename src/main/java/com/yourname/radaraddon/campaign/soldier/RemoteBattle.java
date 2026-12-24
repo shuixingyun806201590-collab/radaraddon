@@ -44,6 +44,12 @@ public final class RemoteBattle {
     public static double stress(double previous,double loss){
         return Math.min(100,Math.max(0,previous-10)+loss*1.7);
     }
+    /** The same round code is stamped on the live projectile. Unknown and player rounds have no AI debit. */
+    public static int armorRound(int kit){return kit==4?2:1;}
+    public static double armorDamage(int round,int vehicle){
+        if(vehicle!=TANK && vehicle!=TRUCK)return 0;
+        return (round==2?42:round==1?30:0)*(vehicle==TANK?.80:1);
+    }
     private static int category(RemoteBattle unit){return unit.air()?2:unit.type==FOOT?0:1;}
     private void attack(RemoteBattle[] nearest,double[] distance){
         if(!ready || type==TRUCK || type==LIFT)return;
@@ -56,8 +62,7 @@ public final class RemoteBattle {
                 else if(SoldierKind.antiArmor(role)){
                     if(nearest[1]==null || distance[1]<10 || distance[1]>(kit==4?180:90) || !available.test(n))continue;
                     // One launch, one reload. Armoured units resist this attack more than trucks.
-                    double damage=(kit==4?42:30)*morale;
-                    if(nearest[1].type==TANK)damage*=.80;
+                    double damage=armorDamage(armorRound(kit),nearest[1].type)*morale;
                     shoot(nearest[1],damage);spent.accept(n);
                 }
                 else if(nearest[0]!=null)shoot(nearest[0],RemoteRules.strength(role,kit,distance[0])*morale);

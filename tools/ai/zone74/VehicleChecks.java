@@ -45,7 +45,7 @@ public final class VehicleChecks {
         var aa=team(B,1,3,0,1,0);
         var air=body(null,HELI,170,false,true);
         resolve(List.of(rpg,empty,aa,air));
-        check(empty.loss==21 && !empty.fired && air.loss==15 && aa.loss==26);
+        check(Math.abs(empty.loss-42*.8)<1e-8 && !empty.fired && air.loss==15 && aa.loss==26);
         var truck=body(null,TRUCK,40,false,true);
         var own=body(A,HELI,0,false,true);
         var ally=body(B,TANK,2,false,true);

@@ -26,7 +26,7 @@ import com.yourname.radaraddon.vs2.VsPhysics;
  * ExplosionEvent or level.explode, never ShipDamageEvents: a hit takes out at most 4 cells and at most 24 explosion
  * resistance (each cell costs max(resistance, 1): iron 6 -> exactly 4, obsidian none), and the blocks just go
  * (destroyBlock without drops). Custom tracks keep their support blocks and receive native track damage; a direct
- * N90M / Z90M core hit is handed to their casualty handler. Other vehicle / ship / campaign HP is untouched.
+ * N90M / Z90M core hit is handed to their casualty handler. Only a tagged infantry hit has a hull callback.
  */
 public final class BreadRpgBlockBreak {
 	public static final int MAX_CELLS = 4;
@@ -76,6 +76,12 @@ public final class BreadRpgBlockBreak {
 
 	/** Breaks what the hit takes; returns the number of blocks removed. No hit (air burst) breaks nothing. */
 	public static int apply(ServerLevel level, BlockHitResult hit, Vec3 worldDir, boolean heat) {
+		return apply(level, hit, worldDir, heat, null, null);
+	}
+
+	/** Report at most one ordinary hull breach, and only after native track/core and armour handling. */
+	public static int apply(ServerLevel level, BlockHitResult hit, Vec3 worldDir, boolean heat,
+			java.util.function.Predicate<BlockState> critical, java.util.function.Consumer<Object> breached) {
 		if (hit == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return 0;
 		}
@@ -92,6 +98,16 @@ public final class BreadRpgBlockBreak {
 			// HE splash never damages track supports or their native running gear.
 			if (!heat && i > 0 && TrackArmor.isTrack(s)) kind[i] = BreadRpgCell.BLOCKED;
 		}
+		List<Integer> selected = pick(kind, res, heat);
+		boolean ordinary = heat && ship != null && breached != null && critical != null && kind[0] == BreadRpgCell.SOLID;
+		// Inspect the selected path before any mutation. A core hit may retire the whole hull immediately.
+		if (ordinary) for (int i : selected) {
+			BlockState state = level.getBlockState(cells.get(i));
+			if (kind[i] != BreadRpgCell.SOLID || TrackArmor.isTrack(state) || critical.test(state)) {
+				ordinary = false;
+				break;
+			}
+		}
 		if (kind[0] != BreadRpgCell.AIR && kind[0] != BreadRpgCell.BLOCKED) GroundGuardCasualties.hit(level, origin);
 		// A direct warhead acts on the running gear even if its support block exceeds the block-break budget.
 		// Surface protection still applies; the origin is handled once, not again if pick also selects it.
@@ -100,7 +116,8 @@ public final class BreadRpgBlockBreak {
 			TrackArmor.rpgImpact(level, origin, localImpact(level, ship, hit.getLocation()), heat);
 		}
 		int n = 0;
-		for (int i : pick(kind, res, heat)) {
+		boolean opened = false;
+		for (int i : selected) {
 			BlockPos p = cells.get(i);
 			if (i > 0) GroundGuardCasualties.hit(level, p);
 			if (TrackArmor.isTrack(level.getBlockState(p))) {
@@ -108,9 +125,11 @@ public final class BreadRpgBlockBreak {
 				continue;
 			}
 			if (level.destroyBlock(p, false)) {
+				if (i == 0) opened = true;
 				n++;
 			}
 		}
+		if (ordinary && opened) breached.accept(ship);
 		return n;
 	}
 

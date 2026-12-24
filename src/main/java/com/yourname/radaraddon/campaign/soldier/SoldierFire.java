@@ -370,7 +370,9 @@ public final class SoldierFire {
         data.putDouble(BreadMissileVsSafety.NBT_SPAWN_Z,from.z);
         data.putLong(BreadMissileVsSafety.NBT_LAUNCH_SHIP,0);
         data.putBoolean(BreadMissileVsSafety.NBT_INERTIA,true);
-        data.putInt("InfantryAt92",kit==4?2:1);
+        data.putInt("InfantryAt92",RemoteBattle.armorRound(kit));
+        if(s instanceof FriendlySoldier f && !f.onFront() && f.postGroup==null && f.owner()!=null)
+            data.putUUID("InfantryOwner92",f.owner());
         data.putLong("InfantryTarget92",ship);
         if(soldier.stamp()!=0)data.putLong("CampaignSource",soldier.stamp());
         if(!l.addFreshEntity(r))return false;

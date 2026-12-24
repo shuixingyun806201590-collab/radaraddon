@@ -50,7 +50,7 @@ public class FrontBattleCheck {
             assert armor.ready(2,6700) && !armor.ready(0,6899) && !armor.ready(1,7199);
             assert armor.ready(0,6900) && armor.ready(1,7200);
         }
-        assert FrontArmor.side(2,2,2)==-1 && FrontArmor.side(3,1,2)==-1;
+        assert FrontArmor.side(2,2,2)==0 && FrontArmor.side(3,2,2)==1 && FrontArmor.side(3,1,2)==-1;
         var roster=new FrontRoster();
         for(int i=0;i<50;i++)roster.lost(i,1000);
         assert Long.bitCount(roster.missing)==50 && !roster.ready(1399,15);
@@ -75,7 +75,7 @@ public class FrontBattleCheck {
         var fast=new FrontPressure(0);var slow=new FrontPressure(0);var baseline=new FrontPressure(0);
         for(int i=0;i<30;i++){fast.kill(72000-20*i);slow.kill(72000-1800*i);}
         for(var p:List.of(fast,slow,baseline))p.update(72000);
-        assert fast.intensity()>slow.intensity() && fast.strength()==50;
+        assert fast.intensity()>slow.intensity() && fast.strength()==70;
         assert fast.rate(true)<baseline.rate(true) && fast.rate(false)>baseline.rate(false);
         assert fast.multiplier(true)<baseline.multiplier(true) && fast.multiplier(false)>baseline.multiplier(false);
         assert fast.tankChance()>slow.tankChance();

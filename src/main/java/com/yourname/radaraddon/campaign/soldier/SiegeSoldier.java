@@ -12,7 +12,7 @@ import net.minecraft.world.level.Level;
  * PL-016 S8 (D7): a campaign soldier (radaraddon:siege_soldier). Its own PathfinderMob with only its own goal (SoldierBrainGoal):
  * not a raider / illager / monster, so vanilla raids, villages, patrols and mob caps never pick it up (MobCategory.MISC, no Enemy
  * interface: iron golems and vanilla AI leave it alone). Spawned only by SiegeInfantry for a running siege; never saved to the
- * chunk (it vanishes on unload, no NBT of its own), and it discards itself as soon as its town's siege is no longer running.
+ * chunk (unloaded campaign members return to the remote roster), and it discards itself as soon as its town's siege is no longer running.
  * Ignores damage from other soldiers and campaign-sourced rounds (friendly fire). Pose and kind ride vanilla entity data, so
  * no packet of this mod's is involved. SOLDIER-4D2a: the parts every soldier shares (entity data, pose clock, draw state, hurt
  * bookkeeping, pathing, attributes) moved verbatim to SoldierMob. Top-level class.
@@ -135,12 +135,15 @@ public final class SiegeSoldier extends SoldierMob {
 
     @Override
     public void onRemovedFromWorld() {
+        if(front==null && getRemovalReason()==RemovalReason.UNLOADED_TO_CHUNK && level() instanceof ServerLevel l
+                && l.dimension()==net.minecraft.world.level.Level.OVERWORLD && VS2ReflectionHelper.isLiveMinecraftLevel(l))
+            com.yourname.radaraddon.campaign.RegionOrders.remoteGroups(l).parkEnemy(l,this);
         super.onRemovedFromWorld();
         if(front!=null)return;
         if (!level().isClientSide) SiegeInfantry.left(this);
     }
 
-    /** Never written to the chunk: a soldier only lives while its siege runs (no NBT, no SavedData). */
+    /** Never written to the chunk: active defenders are kept in the coordination ledger. */
     @Override
     public boolean shouldBeSaved() {
         return false;

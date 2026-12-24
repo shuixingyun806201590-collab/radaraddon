@@ -66,6 +66,11 @@ def registrations():
             add(id,cls)
         # Manual RegisterEvent: entity type field + helper.register(id("..."), FIELD).
         fields=dict((field,cls) for cls,field in re.findall(r"\bstatic\s+(?:final\s+)?EntityType\s*<\s*([\w.]+)\s*>\s+(\w+)\s*[;=]",s))
+        # RegisterEvent also accepts named ResourceLocation constants, e.g. the squad grenade.
+        if fields:
+            ids = dict(re.findall(r'\bResourceLocation\s+(\w+)\s*=\s*new ResourceLocation\(\s*"radaraddon"\s*,\s*"([\w./-]+)"\s*\)',s))
+            for key,field in re.findall(r'\bregister\s*\(\s*(\w+)\s*,\s*(\w+)\s*\)',s):
+                if key in ids and field in fields:add(ids[key],fields[field])
         for id,field in re.findall(r"\bregister\s*\(\s*(?:\w+\.)?id\s*\(\s*\"([^\"]+)\"\s*\)\s*,\s*(\w+)\s*\)",s):
             if field in fields:add(id,fields[field])
         for field,cls,id in re.findall(r"\b(\w+)\s*=\s*EntityType\.Builder\s*\.\s*<([\w.]+)>of\([^;]*?\.build\(\s*\"([^\"]+)\"\s*\)",s,re.S):

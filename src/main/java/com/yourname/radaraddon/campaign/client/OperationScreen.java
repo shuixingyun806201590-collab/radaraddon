@@ -72,6 +72,8 @@ public final class OperationScreen extends Screen {
     }
     private void send(int op,int id,int[] pts,String s){
         long key=plan.hasUUID("key")?plan.getUUID("key").getLeastSignificantBits():0;
+        // The control overlay can advance every second while the same town remains selected.
+        if(op==CREATE && city(id)!=null)key=city(id).getLong("site");
         CampaignNetwork.operations(new OperationRequest(hall,op,version,key,id,pts,s));
     }
     private void button(GuiGraphics g,int x,int y,int w,int h,String s,boolean on,boolean hover){
@@ -136,14 +138,16 @@ public final class OperationScreen extends Screen {
                 g.drawString(font,font.plainSubstrByWidth(name,space),l+2,p,executing()?C_AMBER:MUTED,false);
                 if(base-19>=p+56){
                     String both=pair.first.title+" + "+pair.second.title;
-                    info(g,p+42,font.width(both)<=r-l-4?both:shortName(pair.first)+" + "+shortName(pair.second),MUTED);
+                    if(executing())info(g,p+42,action(),C_AMBER);
+                    else info(g,p+42,font.width(both)<=r-l-4?both:shortName(pair.first)+" + "+shortName(pair.second),MUTED);
                 }
             }else if(base-19>=p+56)info(g,p+42,c.getBoolean("liberated")?"行省已解放":"未控节点 "+c.getInt("nodesLeft"),MUTED);
             info(g,p+28,c.getString("mode")+" · "+c.getInt("control")+"%",C_ACCENT);
             if(base-19>=p+70){
                 String coast=c.getBoolean("port")?"港口":c.getBoolean("coast")?"沿海":"内陆";
                 String stage=c.getString("stage");
-                info(g,p+56,c.contains("tile") && font.width(coast+" / "+stage)<=r-l-4?coast+" / "+stage:stage,MUTED);
+                if(executing() && plan.contains("lift92"))info(g,p+56,plan.getString("lift92"),C_ACCENT);
+                else info(g,p+56,c.contains("tile") && font.width(coast+" / "+stage)<=r-l-4?coast+" / "+stage:stage,MUTED);
             }
 
             if(base-19>=p+85)info(g,p+70,"半径  "+c.getInt("radius")+" m",MUTED);

@@ -57,7 +57,12 @@ public final class ChunkFreeWeapons {
         return entity instanceof ChunkFreeAccess a && a.radaraddon$isChunkFree();
     }
     public static boolean skipTickets(Entity entity) {
-        return entity instanceof ChunkFreeAccess a && a.radaraddon$isChunkFree() && a.radaraddon$isChunkFreeTicketless();
+        return entity instanceof ChunkFreeAccess a && a.radaraddon$isChunkFree()
+                && (a.radaraddon$isChunkFreeTicketless() || independentSweep(entity));
+    }
+    private static boolean independentSweep(Entity e) {
+        return e instanceof com.yourname.radaraddon.pbk.PbkBombEntity
+                || e instanceof com.yourname.radaraddon.munitions.big_cannon.ClusterSubProjectile;
     }
     private static boolean own(EntityType<?> type) {
         ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(type);
@@ -178,6 +183,8 @@ public final class ChunkFreeWeapons {
                 continue;
             }
             if (e.getPersistentData().getBoolean("radaraddonLogicalMunition")) continue;
+            // Always tick these entities but never replay a generic onHit/discard after their own swept collision.
+            if (independentSweep(e)) continue;
             long now = level.getGameTime();
             if (entry.impactAt != Long.MIN_VALUE) {
                 if (ChunkFreePolicy.expire(now, entry.impactAt)) {

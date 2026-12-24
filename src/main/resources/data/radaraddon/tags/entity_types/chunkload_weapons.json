@@ -4,6 +4,22 @@
     "#radaraddon:missile",
     "#radaraddon:bomb",
     {
+      "id": "radaraddon:cluster_sub",
+      "required": false
+    },
+    {
+      "id": "radaraddon:agm154a",
+      "required": false
+    },
+    {
+      "id": "radaraddon:pbk500",
+      "required": false
+    },
+    {
+      "id": "radaraddon:spbe_k",
+      "required": false
+    },
+    {
       "id": "radaraddon:highresistancebombtanshe",
       "required": false
     },

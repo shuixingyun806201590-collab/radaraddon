@@ -207,6 +207,10 @@
       "required": false
     },
     {
+      "id": "radaraddon:quad_modular_missile",
+      "required": false
+    },
+    {
       "id": "radaraddon:agm154a",
       "required": false
     },

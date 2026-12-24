@@ -8,6 +8,7 @@ import net.minecraft.world.phys.Vec3;
 import com.yourname.radaraddon.bread.rpg.BreadRpgBlockBreak;
 import com.yourname.radaraddon.bread.rpg.BreadRpgRules;
 import com.yourname.radaraddon.bread.rpg.BreadRpgTerminal;
+import com.yourname.radaraddon.bread.rpg.InfantryArmorHit;
 
 /**
  * BREAD-B2A HEAT terminal (review r4, 3.2a): blocks only through BreadRpgBlockBreak (line of up to 5 cells, at most 4
@@ -24,7 +25,9 @@ public final class PortableRpgHeatExplode {
 		if (at == null) {
 			return;
 		}
-		int removed=BreadRpgBlockBreak.apply(level, hit, BreadRpgTerminal.worldDirection(rocket), true);
+		int removed=rocket.getPersistentData().contains("InfantryAt92")
+				? InfantryArmorHit.apply(level, rocket, hit)
+				: BreadRpgBlockBreak.apply(level, hit, BreadRpgTerminal.worldDirection(rocket), true);
 		if (rocket.getPersistentData().contains("InfantryAt92") && Boolean.getBoolean("radaraddon.soldier.debug")) {
 			long target=rocket.getPersistentData().getLong("InfantryTarget92");
 			long actual=hit==null?0:com.yourname.radaraddon.vs2.VsPhysics.shipId(

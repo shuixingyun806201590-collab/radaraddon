@@ -335,6 +335,10 @@
       "required": false
     },
     {
+      "id": "radaraddon:cluster_sub",
+      "required": false
+    },
+    {
       "id": "radaraddon:cluster_munition",
       "required": false
     },
@@ -432,6 +436,10 @@
     },
     {
       "id": "radaraddon:patriot_pac3_mse_missile",
+      "required": false
+    },
+    {
+      "id": "radaraddon:quad_modular_missile",
       "required": false
     },
     {

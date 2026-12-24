@@ -1,6 +1,5 @@
 package com.yourname.radaraddon.munitions.big_cannon;
 
-import com.yourname.radaraddon.init.ModSounds;
 import com.yourname.radaraddon.munitions.ExplosionSequence;
 import com.yourname.radaraddon.compat.cbcms.CbcMsApSpawn;
 import com.yourname.radaraddon.munitions.BreadMunitionFx;
@@ -11,7 +10,6 @@ import com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity;
 import com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -317,24 +315,24 @@ public class ClusterMunitionProjectile extends FuzedBigCannonProjectile {
     }
 
     private void split() {
-        if (this.getPersistentData().getBoolean("did_split")) return;
+        if (level().isClientSide() || this.getPersistentData().getBoolean("did_split")) return;
         this.getPersistentData().putBoolean("did_split", true);
 
+        // Convert before applying child offsets. A stale shipyard coordinate must not become
+        // an independent flight ticket or a blast in the storage dimension.
         Vec3 pos = this.position();
-
-        if (!level().isClientSide()) {
-            WeaponSpectacle.broadcast(level(), pos.x, pos.y, pos.z, WeaponSpectacle.LARGE);
-            level().playSound(null, pos.x, pos.y, pos.z, ModSounds.MISSILE_EXPLODE.get(), SoundSource.BLOCKS, 2.5f, 1.1f);
-            if (level() instanceof ServerLevel sl) {
-                BreadMunitionFx.clusterBurst(sl, pos);
-            }
-        }
-        // 小爆炸仅特效，避免把刚刷出的穿甲弹直接炸没
-        if (level() instanceof ServerLevel sl) {
-            sl.explode(this, pos.x, pos.y, pos.z, 1.2f, false, Level.ExplosionInteraction.NONE);
-        }
-
         Vec3 centerVel = this.getDeltaMovement();
+        if (com.yourname.radaraddon.vs2.VS2ShipOps.looksLikeShipyardCoord(pos)) {
+            Object ship = com.yourname.radaraddon.vs2.VsPhysics.shipAt(level(), BlockPos.containing(pos));
+            if (ship == null) return;
+            pos = VS2ReflectionHelper.worldPosForFlightTicket(level(), pos.x, pos.y, pos.z);
+            centerVel = com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship, centerVel, false);
+            if (pos == null || centerVel == null || !Double.isFinite(pos.lengthSqr()+centerVel.lengthSqr())) return;
+        }
+        // ExplosionSequence already emits the opening effect. Level.explode(NONE) would
+        // also deal entity damage and post a second combat event before the children.
+        WeaponSpectacle.broadcast(level(), pos.x, pos.y, pos.z, WeaponSpectacle.LARGE);
+        java.util.UUID shooter = com.yourname.radaraddon.campaign.CampaignCombat.owner(this);
         double speed = Math.max(centerVel.length(), 10.0);
         Vec3 centerDir = centerVel.lengthSqr() > 0.001 ? centerVel.normalize() : new Vec3(0, -1, 0);
 
@@ -383,8 +381,9 @@ public class ClusterMunitionProjectile extends FuzedBigCannonProjectile {
             ClusterSubProjectile sub = new ClusterSubProjectile(RadarAddonMod.CLUSTER_SUB_ENTITY.get(), level());
             sub.setPos(pos.x + dir.x * 2.0, pos.y + dir.y * 2.0, pos.z + dir.z * 2.0);
             sub.setDeltaMovement(subVel);
-            level().addFreshEntity(sub);
-            spawned++;
+            if (shooter != null) sub.getPersistentData().putUUID(com.yourname.radaraddon.campaign.CampaignCbcHits.SHOOTER, shooter);
+            sub.getPersistentData().putLong("launch_ship", this.getPersistentData().getLong("launch_ship"));
+            if (level().addFreshEntity(sub)) spawned++;
         }
         if (spawned == 0) {
             System.err.println("[雷达附属] 子母弹分裂失败：未生成任何子弹");

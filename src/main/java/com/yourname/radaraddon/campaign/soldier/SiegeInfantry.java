@@ -164,11 +164,11 @@ public final class SiegeInfantry {
         SECTORS.put(town, sec);
         if (SEEN.add(town)) resume(l, town, sec);
         for(FriendlySoldier s:FriendGroup.all(l)){
-            if(!s.isAlive()||s.idle||s.isPassenger())continue;
+            if(!s.isAlive()||s.idle||s.isPassenger()||!s.onGround()||s.squad<0)continue;
             tally.player(sec,s.getX(),s.getY(),s.getZ(),ground(l,s.getX(),s.getY(),s.getZ()),false);
         }
         for (SiegeSoldier s : of(town)) {
-            if (!s.isAlive()) continue;
+            if (!s.isAlive() || s.isPassenger() || !s.onGround() || s.squad<0) continue;
             tally.enemy(sec, s.getX(), s.getY(), s.getZ(), ground(l, s));
         }
     }

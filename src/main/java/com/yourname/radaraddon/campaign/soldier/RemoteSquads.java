@@ -127,6 +127,38 @@ public final class RemoteSquads {
         if(spent)for(int i=0;i<team.size();i++)team.getCompound(i).putBoolean(SquadSmoke.SPENT,true);
         RegionOrders.remoteDirty(l);
     }
+    /** Called before the final dimension save and on unexpected entity unload. No chunk copy exists. */
+    public void stopping(ServerLevel l){
+        for(var s:SiegeInfantry.everyone())if(s.level()==l && s.isAlive())parkEnemy(l,s);
+        for(var s:FriendGroup.all(l))if(s.isAlive() && s.postGroup!=null)parkPost(l,s);
+    }
+    void parkEnemy(ServerLevel l,SiegeSoldier s){
+        if(s.town<0 || (s.town>=64 && s.town!=FIELD) || s.squad<0 || s.getHealth()<=0 || s.isPassenger())return;
+        CompoundTag r=null;
+        for(var old:rows)if(!old.hasUUID("owner") && old.getInt("town")==s.town && old.getInt("id")==s.squad){r=old;break;}
+        if(r==null){
+            r=new CompoundTag();at(r,s.position());r.putInt("town",s.town);r.putInt("id",s.squad);
+            if(s.corps!=null)r.putInt("order92",s.corps.template().order);
+            if(s.town==FIELD)r.putLong("retire92",l.getGameTime()+18000);
+            if(s.hasGoal()){r.putDouble("gx",s.goalX());r.putDouble("gz",s.goalZ());}
+            var brain=s.group().squad(s);
+            if(brain!=null)r.putDouble("pressure",brain.mind.stress.pressure());
+            r.put("people",new ListTag());rows.add(r);
+        }
+        var people=r.getList("people",10);
+        for(int n=0;n<people.size();n++){
+            var saved=people.getCompound(n);
+            if(saved.hasUUID("UUID") && saved.getUUID("UUID").equals(s.getUUID()))return;
+        }
+        var tag=s.saveWithoutId(new CompoundTag());
+        tag.putInt("role74",s.roleId());tag.putInt("index74",s.member());tag.putInt("kit74",s.kit());
+        tag.putDouble("dx92",s.getX()-r.getDouble("x"));tag.putDouble("dz92",s.getZ()-r.getDouble("z"));
+        people.add(tag);
+        boolean used=false;
+        for(int n=0;n<people.size();n++)used|=people.getCompound(n).getBoolean(SquadSmoke.SPENT);
+        if(used)for(int n=0;n<people.size();n++)people.getCompound(n).putBoolean(SquadSmoke.SPENT,true);
+        RegionOrders.remoteDirty(l);
+    }
     public boolean report(Participant unit,CompoundTag row){
         for(var r:rows)if(r.hasUUID("owner") && r.getUUID("owner").equals(unit.owner()) && id(r).equals(unit.key())){
             double hp=0,stress=r.getDouble("pressure");
@@ -256,7 +288,7 @@ public final class RemoteSquads {
     public void tally(ServerLevel l,int town,com.yourname.radaraddon.campaign.siege.SiegeSectors sectors,
                       com.yourname.radaraddon.campaign.siege.SiegeTally tally){
         for(var r:rows){
-            if(r.contains("carrier76") || !r.hasUUID("owner") && r.getInt("town")!=town)continue;
+            if(!r.hasUUID("owner") && r.getInt("town")!=town)continue;
             var p=pos(r);
             if(r.getBoolean("aboard76"))continue;
             int sector=sectors.at((int)Math.floor(p.x),(int)Math.floor(p.z));
@@ -305,15 +337,19 @@ public final class RemoteSquads {
         if(own && !r.contains(POST) && FriendRules.room(FriendGroup.countOwner(r.getUUID("owner")),
                 FriendGroup.countAll(),people.size())<people.size())return;
         int id=r.getInt("id");
+        // A blocked fifth landing must leave one squad, one radio handle and one smoke charge.
+        var staged=new ArrayList<SoldierMob>(people.size());
+        var reserved=new HashSet<BlockPos>();
         for(int n=people.size()-1;n>=0;n--){
             var tag=people.getCompound(n);
-            if(!tag.hasUUID("UUID") || l.getEntity(tag.getUUID("UUID"))!=null)continue;
+            if(!tag.hasUUID("UUID") || l.getEntity(tag.getUUID("UUID"))!=null)return;
             SoldierMob unit=own?SoldierContent.FRIENDLY.create(l):SoldierContent.SOLDIER.create(l);
             if(unit==null)return;
             unit.load(tag);unit.setKind(tag.getInt("role74"));
             boolean safe=false;
-            for(int j=0;j<(district==null?16:32);j++){
-                int x=(int)Math.floor(center.x)+(j%4-2)*2,z=(int)Math.floor(center.z)+(j/4-2)*2;
+            for(int j=0;j<(district==null?49:32);j++){
+                int q0=(j*17+24)%49;
+                int x=(int)Math.floor(center.x)+(q0%7-3)*2,z=(int)Math.floor(center.z)+(q0/7-3)*2;
                 if(district!=null){
                     var home=district.zones.get(r.getInt(POST));
                     int q=Math.floorMod(j*137+n*47+id,625);
@@ -330,10 +366,10 @@ public final class RemoteSquads {
                     if(y<span[1] || !ground.open(x,y,z))continue;
                 }
                 var p=new BlockPos(x,y,z);
-                if(!l.isPositionEntityTicking(p) || !l.getWorldBorder().isWithinBounds(p)
+                if(reserved.contains(p) || !l.isPositionEntityTicking(p) || !l.getWorldBorder().isWithinBounds(p)
                         || !chunk.getBlockState(p.below()).isFaceSturdy(chunk,p.below(),net.minecraft.core.Direction.UP))continue;
                 unit.moveTo(x+.5,y,z+.5,unit.getYRot(),0);
-                if(l.noCollision(unit,unit.getBoundingBox()) && l.getEntities(unit,unit.getBoundingBox()).isEmpty()){safe=true;break;}
+                if(l.noCollision(unit,unit.getBoundingBox()) && l.getEntities(unit,unit.getBoundingBox()).isEmpty()){reserved.add(p);safe=true;break;}
             }
             if(!safe)return;
             unit.setDeltaMovement(Vec3.ZERO);unit.fallDistance=0;
@@ -351,13 +387,22 @@ public final class RemoteSquads {
                 }
                 if(r.contains("gx")){s.hasGoal=true;s.goalX=r.getDouble("gx");s.goalZ=r.getDouble("gz");}
             }
-            if(l.addFreshEntity(unit)){
-                if(unit instanceof FriendlySoldier guard && guard.postGroup!=null && guard.idle){guard.discard();return;}
-                if(unit instanceof SiegeSoldier e)SiegeInfantry.resume(e);
-                var brain=unit.group().squad(unit);
-                if(brain!=null)brain.mind.stress.resumeRemote(r.getDouble("pressure"),l.getGameTime());
-                people.remove(n);
+            staged.add(unit);
+        }
+        for(int n=0;n<staged.size();n++){
+            var unit=staged.get(n);
+            boolean joined=l.addFreshEntity(unit);
+            if(!joined || unit instanceof FriendlySoldier guard && guard.idle){
+                for(int i=0;i<n;i++)staged.get(i).discard();
+                if(joined)unit.discard();
+                return;
             }
+        }
+        people.clear();
+        for(var unit:staged){
+            if(unit instanceof SiegeSoldier e)SiegeInfantry.resume(e);
+            var brain=unit.group().squad(unit);
+            if(brain!=null)brain.mind.stress.resumeRemote(r.getDouble("pressure"),l.getGameTime());
         }
     }
     private static void hurt(ServerLevel l,CompoundTag r,double hit){
@@ -638,7 +683,7 @@ public final class RemoteSquads {
             r.putDouble("y",sight.surface(pos(r)));
             if(foot.putIfAbsent(id(r),r)==null)frames.add(sample(r,l.getGameTime()));
         }
-        for(var v:vehicles.values())if(!near(l,v.pos,104)){
+        for(var v:vehicles.values())if(v.hull==0 || !near(l,v.pos,104)){
             var frame=v.sample(l.getGameTime());
             var order=frame.owner==null?null:RegionOrders.location(l,v.key,v.pos.y);
             if(order!=null)frame.objective(order.x,order.z);
@@ -673,7 +718,9 @@ public final class RemoteSquads {
         if(SoldierPlayers.of(l).isEmpty())return false;
         var campaign=CampaignSavedData.get(l);
         if(campaign.paused)return false;
-        if(!enabled || !campaign.enabled){
+        // The radio coordination toggle controls orders, not the existence of deployed soldiers.
+        if(!enabled)for(var r:rows)if(r.contains("carrier76"))release(r);
+        if(!campaign.enabled){
             // Disabling coordination must not strand a previously parked group.
             boolean changed=false;
             for(var r:rows)if(r.contains("carrier76")){release(r);changed=true;}
@@ -699,7 +746,7 @@ public final class RemoteSquads {
         for(var group:candidates.values())if(rows.size()<before+2)transfer(l,group);
         sightTick=l.getGameTime();
         var vehicles=RemoteVehicle.collect(l,campaign);
-        transportTick(l,vehicles);
+        if(enabled)transportTick(l,vehicles);
         encounter(l,campaign,vehicles);
         var riders=new HashMap<String,Integer>();
         for(var r:rows)if(r.contains("carrier76")){

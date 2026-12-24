@@ -60,6 +60,7 @@ public final class CampaignLift extends SavedData {
         var c=new LiftCargo(id,pad);
         c.town=town;c.owner=owner;c.people=Math.min(count,12);
         service.order(d,c,-1);
+        OperationBoard.get(l).reinforcement(town,"空运途中 "+c.people+" 人");
         service.nextWave.put(town,d.clock+Math.max(20,interval));
     }
     private static Vec3 landing(ServerLevel l,Vec3 target){
@@ -158,10 +159,17 @@ public final class CampaignLift extends SavedData {
         }
         service.held=false;
         service.clock=d.clock;
+        boolean checkedPad=false;
         if(d.clock%10==0)for(var u:d.units.values())if(u.awaitingLift && u.alive() && CampaignGroundTanks.owns(d,u)){
             String id="U"+u.id;
             if(service.booked.containsKey(id))continue;
-            var c=new LiftCargo(id,u.pos);c.unit=u.id;
+            Vec3 pad=u.pos;
+            if(CampaignChunks.loaded(l,BlockPos.containing(u.pos))){
+                if(checkedPad)continue;
+                checkedPad=true;
+                pad=CampaignGroundTanks.liftPad(l,u);
+            }
+            var c=new LiftCargo(id,pad);c.unit=u.id;
             service.order(d,c,u.faction);
         }
         if(d.clock%20==0)service.intercept(l,d);
@@ -186,7 +194,10 @@ public final class CampaignLift extends SavedData {
         if(c.unit!=null && (u==null || !u.awaitingLift || !u.alive()))return true;
         if(c.state==FALLING){
             if(d.clock>=c.landing)c.state=LANDED;
-            else LiftLoadEntity.watch(l,c,d.clock);
+            else {
+                if(c.people>0)OperationBoard.get(l).reinforcement(c.town,"正在伞降 "+c.waiting()+" 人");
+                LiftLoadEntity.watch(l,c,d.clock);
+            }
         }
         if(c.state==ABOARD || c.state==FALLING)return false;
         c.removeBodies();
@@ -206,8 +217,11 @@ public final class CampaignLift extends SavedData {
                 Vec3 goal=town.vertex(c.town)?new Vec3(town.x[c.town],c.pad.y,town.z[c.town]):c.pad;
                 // Capacity can shrink during the approach. Keep undelivered survivors on the
                 // manifest and hold the next wave until this transfer is fully acknowledged.
-                return c.delivered(RegionOrders.deploy(l,c.town,c.owner,c.pad,goal,c.waiting()),d.clock);
+                boolean done=c.delivered(RegionOrders.deploy(l,c.town,c.owner,c.pad,goal,c.waiting()),d.clock);
+                OperationBoard.get(l).reinforcement(c.town,done?"伞兵已到位 "+c.delivered+" 人":"待编入 "+c.waiting()+" 人");
+                return done;
             }
+            if(c.state==LOST)OperationBoard.get(l).reinforcement(c.town,c.released>0?"伞兵全部损失":"运输机被拦截");
             return true;
         }
         if(c.state==LOST && (c.landing==0 || c.landing>d.clock))c.landing=d.clock;

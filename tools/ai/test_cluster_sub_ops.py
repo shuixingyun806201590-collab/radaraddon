@@ -159,8 +159,19 @@ STUBS[PACKAGE+'vs2/WorldShipRayClip.java']="""package com.yourname.radaraddon.vs
 """
 STUBS[PACKAGE+'vs2/WorldShipRayCheck.java']='package com.yourname.radaraddon.vs2;public record WorldShipRayCheck(WorldShipRayHit hit,boolean complete){}'
 STUBS[PACKAGE+'pbk/PbkTrace.java']='package com.yourname.radaraddon.pbk;import com.yourname.radaraddon.vs2.*;import net.minecraft.world.phys.Vec3;import net.minecraft.server.level.ServerLevel;public class PbkTrace{public static boolean complete=true;public static WorldShipRayCheck contact(ServerLevel l,Vec3 a,Vec3 b,long skip){return new WorldShipRayCheck(WorldShipRayClip.clip(l,a,b,skip),complete);}}'
+STUBS['net/minecraft/world/level/ChunkPos.java']='package net.minecraft.world.level; public record ChunkPos(int x,int z) {}'
+STUBS[PACKAGE+'munition/terrain/LeasePurpose.java']='package com.yourname.radaraddon.munition.terrain; public enum LeasePurpose { COLLISION }'
+STUBS[PACKAGE+'munition/terrain/AmmoChunkLeases.java']="""package com.yourname.radaraddon.munition.terrain;
+import java.util.*;import net.minecraft.server.level.ServerLevel;import net.minecraft.world.level.ChunkPos;
+public class AmmoChunkLeases {
+ public static final Set<UUID> owners=new HashSet<>();public static int tries;
+ public static boolean request(ServerLevel l,UUID id,ChunkPos p,LeasePurpose purpose){tries++;owners.add(id);return true;}
+ public static void release(ServerLevel l,UUID id){owners.remove(id);}
+}
+"""
 STUBS['ClusterEntryTest.java']="""
 import com.yourname.radaraddon.munitions.*;import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.munition.terrain.AmmoChunkLeases;
 import net.minecraft.server.MinecraftServer;import net.minecraft.server.level.ServerLevel;import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;import net.minecraftforge.event.TickEvent;import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -208,6 +219,14 @@ public class ClusterEntryTest {
   reset();l.ground=Double.NEGATIVE_INFINITY;ClusterSubOps.scatter(l,0,100000,0,6);fly(s,l,1300);
   check(TestReceipts.blasts.isEmpty(),"cleanup is not an airburst");l.ground=99999;fly(s,l,100);check(TestReceipts.blasts.isEmpty(),"expired children removed");l.ground=0;
   reset();l.loaded=false;ClusterSubOps.scatter(l,0,10,0,6);fly(s,l,50);check(TestReceipts.blasts.isEmpty(),"unloaded column not hit");l.loaded=true;fly(s,l,60);check(TestReceipts.blasts.size()==6,"resume when terrain available");
+  reset();l.loaded=false;AmmoChunkLeases.tries=0;
+  ClusterSubOps.scatter(l,0,10,0,6);fly(s,l,1300);
+  check(TestReceipts.blasts.isEmpty(),"waiting beyond flight age never invents a contact");
+  check(AmmoChunkLeases.owners.size()==6,"each pending child owns its short lease");
+  check(AmmoChunkLeases.tries>6&&AmmoChunkLeases.tries<720,"cold terrain retries are throttled");
+  l.loaded=true;fly(s,l,80);
+  check(TestReceipts.blasts.size()==6&&TestReceipts.bomblets.size()==6,"cold children resume only once each");
+  check(AmmoChunkLeases.owners.isEmpty(),"every finished child releases its own lease");
   reset();var e=new Entity(l);e.n.putBoolean("noGrief",true);e.motion=new Vec3(1,-1,0);ClusterSubOps.openCanister(l,28000000,40,28000000,e);e.n.putBoolean("noGrief",false);
   check(TestReceipts.blasts.get(0).x==100&&TestReceipts.blasts.get(0).y==80,"shipyard converted before offsets");fly(s,l,150);
   check(TestReceipts.blasts.size()==17,"world-space children survive parent discard");for(boolean b:TestReceipts.blocks)check(!b,"captured no-grief preserved");

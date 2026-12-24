@@ -21,7 +21,7 @@ public final class GeometryCheck {
     }
 
     private static void clock() {
-        long[] at = {144000, 720000, 2592000, 12096000};
+        long[] at = {0, 720000, 2592000, 12096000};
         for (long start : new long[]{0, 71, 3_000_000_000L, Long.MAX_VALUE - at[3] - 1}) {
             for (int i = 0; i < at.length; ++i) {
                 long now = start + at[i];

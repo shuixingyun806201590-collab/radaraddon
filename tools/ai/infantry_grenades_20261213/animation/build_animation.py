@@ -182,18 +182,21 @@ def desired(t, refs, bones):
     arm_ref = np.linalg.inv(src_torso) @ refs['left_arm']
     fore_ref = np.linalg.inv(refs['left_arm']) @ refs['left_forearm']
     start_hand = point(np.linalg.inv(src_torso) @ refs['left_forearm'], HAND)
-    wind, follow = np.array([.45, 1.82, .03]), np.array([.27, 1.22, -.51])
+    wind, follow = np.array([.48, 1.85, .08]), np.array([.24, 1.15, -.56])
     if 10 <= t < 15:
         # Sweep around the shoulder, never through it (a straight chest-to-back
         # path brings the hand too close to the shoulder and snaps the elbow).
-        u = smooth((t-10)/5)
+        u = .25*((t-10)/5) + .75*smooth((t-10)/5)
         target = (1-u)**2*np.array([.21, 1.32, -.37])+2*u*(1-u)*np.array([.67, 1.68, -.42])+u*u*wind
     elif 15 <= t <= 21:
-        u = (t-15)/6
-        target = (1-u)**2*wind+2*u*(1-u)*np.array([.37, 1.78, -.60])+u*u*follow
+        # Keep the shared world release anchor. Slow at the top, accelerate through
+        # release and carry the hand across the body before recovering the weapon.
+        progress = (t-15)/6
+        u = .65*progress + .35*smooth(progress)
+        target = (1-u)**2*wind + 2*u*(1-u)*np.array([.37, 1.80, -.60]) + u*u*follow
     else:
         target = curve(t, [(0, start_hand), (6, BELT), (10, [.21, 1.32, -.37]),
-                           (15, wind), (21, follow), (26, [.31, 1.20, -.35]), (32, start_hand)])
+                           (15, wind), (21, follow), (23, [.24, 1.16, -.46]), (26, [.33, 1.24, -.32]), (32, start_hand)])
     ar, fr = elbow_ik(sp, ep, HAND, target)
     if t < DRAW:
         u = t/DRAW   # the renderer supplies the eased entry; do not accelerate two easing curves together
@@ -204,10 +207,10 @@ def desired(t, refs, bones):
         ar = interpolate_rotation(ar, arm_ref[:3, :3], u)
         fr = interpolate_rotation(fr, fore_ref[:3, :3], u)
     body = curve(t, [(0, [0, 55, 0]), (6, [0, 45, 0]), (10, [-2, 30, -2]),
-                     (15, [-6, 45, -3]), (18, [7, 12, 2]), (21, [10, 0, 2]),
+                     (15, [-8, 47, -4]), (18, [7, 12, 2]), (21, [13, -7, 4]),
                      (26, [2, 30, 0]), (32, [0, 55, 0])])
     torso_w = about(torso['p'], rotate(*body))
-    down = float(curve(t, [(0, 0), (6, 1), (22, 1), (26, .5), (32, 0)]))
+    down = float(curve(t, [(0, 0), (6, 1), (14, 1.06), (19, .94), (22, 1), (26, .6), (32, 0)]))
     lower = about(right['p'], rotate(-32*down, 0, 0))
     right_local = lower @ np.linalg.inv(src_torso) @ refs['right_arm']
     weapon_local = lower @ np.linalg.inv(src_torso) @ refs['weapon']
@@ -280,7 +283,7 @@ def main():
         if args.check:
             assert path.read_text() == data, f'{path.name}: generated output differs'
         else:
-            path.write_text(data)
+            path.write_text(data, encoding='utf-8', newline='\n')
         print(f'{path.name}: {len(data)} bytes, {"verified" if args.check else "written"}')
 
 

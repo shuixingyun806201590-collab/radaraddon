@@ -171,7 +171,7 @@ public final class GroundGuardCasualties {
                 || "taov_core:ai_schematic".equals(id) || "vscontrolcraft:ai_manager".equals(id)
                 || "vscontrolcraft:ai_schematic".equals(id);
     }
-    private static boolean criticalBlock(BlockState state) {
+    public static boolean criticalBlock(BlockState state) {
         return coreBlock(state) || "createbigcannons:cannon_mount".equals(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
     }
     private static void parts(GroundGuardLife state) {

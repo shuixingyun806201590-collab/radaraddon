@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.munitions.big_cannon;
 
-import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.munition.ClusterFlight;
+import com.yourname.radaraddon.pbk.PbkTrace;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -11,8 +13,6 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MoverType;
-import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -25,6 +25,7 @@ public class ClusterSubProjectile extends Entity {
     private static final EntityDataAccessor<Integer> FUSE = SynchedEntityData.defineId(ClusterSubProjectile.class, EntityDataSerializers.INT);
     private static final double GRAVITY = 0.05;
     private static final int MAX_FUSE = 60; // 3 秒
+    private final ClusterFlight flight = new ClusterFlight();
     private int age = 0;
     private boolean exploded = false;
 
@@ -43,28 +44,24 @@ public class ClusterSubProjectile extends Entity {
         super.tick();
         if (level().isClientSide()) {
             // 客户端粒子：尾迹
-            if (age % 2 == 0) {
+            if (tickCount % 2 == 0) {
                 level().addParticle(ParticleTypes.SMOKE, getX(), getY(), getZ(), 0, 0, 0);
             }
             return;
         }
 
-        age++;
-        int fuse = this.entityData.get(FUSE) - 1;
+        if (!(level() instanceof ServerLevel sl) || !VsPhysics.isLiveLevel(sl) || isRemoved()) return;
+        if (exploded) { discard(); return; }
+        Vec3 from = position(), vel = getDeltaMovement().add(0, -GRAVITY, 0), to = from.add(vel);
+        if (!flight.ready(sl, this, from, to, 0, age + 1 >= MAX_FUSE)) return;
+        var ray = PbkTrace.contact(sl, from, to, -1);
+        if (ray == null || !ray.complete()) return;
+        flight.advanced();
+        int fuse = Math.max(0, MAX_FUSE - ++age);
         this.entityData.set(FUSE, fuse);
-
-        // 受重力
-        Vec3 vel = getDeltaMovement();
-        vel = new Vec3(vel.x, vel.y - GRAVITY, vel.z);
         setDeltaMovement(vel);
-
-        // 移动并碰撞检测
-        move(MoverType.SELF, vel);
-
-        // 落地或超时爆炸
-        if (onGround() || fuse <= 0) {
-            explode();
-        }
+        setPos(ray.hit().miss() ? to : ray.hit().location());
+        if (!ray.hit().miss() || fuse == 0) explode();
     }
 
     /** 被拦截/打炸时走同一套子炸弹爆炸。 */
@@ -73,7 +70,7 @@ public class ClusterSubProjectile extends Entity {
     }
 
     private void explode() {
-        if (exploded) return;
+        if (exploded || !isAlive()) return;
         exploded = true;
         if (level() instanceof ServerLevel sl) {
             // 小范围爆炸，威力约为普通炮弹的 1/3
@@ -84,7 +81,8 @@ public class ClusterSubProjectile extends Entity {
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
-        age = tag.getInt("age");
+        age = Math.max(0, Math.min(MAX_FUSE, tag.getInt("age")));
+        this.entityData.set(FUSE, MAX_FUSE - age);
         exploded = tag.getBoolean("exploded");
     }
 

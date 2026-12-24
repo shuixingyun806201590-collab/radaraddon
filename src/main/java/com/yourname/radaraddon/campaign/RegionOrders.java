@@ -83,7 +83,7 @@ public final class RegionOrders extends SavedData {
         var d=CampaignSavedData.get(l);
         if(!d.enabled || d.paused)return;
         var data=get(l);
-        if(data.enabled && data.outside.blast(l,point,radius,event,primary))data.setDirty();
+        if(data.outside.blast(l,point,radius,event,primary))data.setDirty();
     }
     static RegionOrders get(ServerLevel l) {
         return l.getDataStorage().computeIfAbsent(RegionOrders::load,RegionOrders::new,"radaraddon_coordination");
@@ -165,11 +165,16 @@ public final class RegionOrders extends SavedData {
         if(!t.goal.equals(goal))t.move(goal,RegionTask.ADVANCE);
     }
 
+    @SubscribeEvent public static void stopping(net.minecraftforge.event.server.ServerStoppingEvent e){
+        var l=e.getServer().overworld();
+        if(l!=null && VS2ReflectionHelper.isLiveMinecraftLevel(l))get(l).outside.stopping(l);
+    }
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent e) {
         if(e.phase!=TickEvent.Phase.END)return;
         ServerLevel l=e.getServer().overworld();
         if(l==null || !VS2ReflectionHelper.isLiveMinecraftLevel(l))return;
         RegionOrders service=get(l);
+        CampaignSiegeData.get(l).territory.signals.trail(l);
         if(l.getGameTime()%20==7){
             if(service.outside.tick(l,service.enabled))service.setDirty();
             var siege=CampaignSiegeData.get(l);

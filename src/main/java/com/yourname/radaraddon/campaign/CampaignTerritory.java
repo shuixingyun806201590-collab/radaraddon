@@ -47,7 +47,10 @@ public final class CampaignTerritory {
         ProvinceGrid g=grids.get(id);
         return g==null?saved.getOrDefault(id,new CompoundTag()):g.snapshot();
     }
-    boolean ready(int id){return grids.containsKey(CampaignCityData.zoneOf(id));}
+    boolean ready(int id){
+        int zone=CampaignCityData.zoneOf(id);
+        return grids.containsKey(zone)&&!scans.containsKey(zone);
+    }
     boolean controls(int zone,int id,Vec3 point){
         ProvinceGrid g=grids.get(zone);
         if(g==null){
@@ -83,7 +86,7 @@ public final class CampaignTerritory {
             final int[] sites=Arrays.copyOf(a,n);
             final long key=Objects.hash(Arrays.hashCode(r.x),Arrays.hashCode(r.z),Arrays.hashCode(sites),guide==null?0:guide.version,r.exclusions);
             var old=grids.get(zone);
-            if(old!=null&&old.key==key){nodes(d,cd,zone,old);continue;}
+            if(old!=null&&old.key==key){scans.remove(zone);nodes(d,cd,zone,old);continue;}
             var task=scans.get(zone);
             if(task==null){
                 CampaignRegion region=CampaignRegion.load(r.save());

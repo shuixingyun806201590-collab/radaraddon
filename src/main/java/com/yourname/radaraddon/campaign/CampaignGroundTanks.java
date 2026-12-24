@@ -677,6 +677,17 @@ public final class CampaignGroundTanks {
 	}
 
 	/** A ground point near (x, z) where the blueprint fits (air, plants, an old T-72 wreck), dry, away from other tanks; null = none yet. */
+    /** Resolve the original ground placement before launch where there is real terrain to read.
+     * The materializer still checks the footprint at touchdown in case the street has changed. */
+    static Vec3 liftPad(ServerLevel l,CampaignUnit u){
+        GroundBlueprint bp=GroundTankSpawner.blueprint(l,hullModel(u));
+        if(bp==null)return u.pos;
+        Vec3 pad=CampaignSiegeTanks.siege(u)
+                ? siegeSpot(l,bp,u,new CampaignGroundTank(u.id,u.contact))
+                : spot(l,bp,u.pos.x,u.pos.z);
+        return pad==null?u.pos:pad;
+    }
+
 	@Nullable
 	static Vec3 spot(ServerLevel l, GroundBlueprint bp, double x, double z) {
 		com.yourname.radaraddon.ai.ground.GroundColumnRead column = new com.yourname.radaraddon.ai.ground.GroundColumnRead(l);

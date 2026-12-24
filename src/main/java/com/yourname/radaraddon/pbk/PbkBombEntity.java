@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.pbk;
 
 import com.yourname.radaraddon.BombDropSafe;
+import com.yourname.radaraddon.munition.ClusterFlight;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -20,6 +21,7 @@ import net.minecraftforge.network.NetworkHooks;
 /** Own server-authoritative game projectile. Vanilla arrow damage and physics never run. */
 public final class PbkBombEntity extends AbstractArrow {
     private static final EntityDataAccessor<Integer> OPEN=SynchedEntityData.defineId(PbkBombEntity.class,EntityDataSerializers.INT);
+    private final ClusterFlight flight = new ClusterFlight();
     private int life,opening;
     private long launchShip;
     private Vec3 target;
@@ -75,8 +77,19 @@ public final class PbkBombEntity extends AbstractArrow {
         if(velocity.lengthSqr()>64)velocity=velocity.normalize().scale(8);
         Vec3 next=old.add(velocity);
         long skip=life<Math.max(PbkRules.ARM_TICKS,BombDropSafe.fuseTicks(this))?launchShip:-1;
+        boolean descending=!submunition()&&life>=Math.max(PbkRules.ARM_TICKS,BombDropSafe.fuseTicks(this))&&velocity.y<0;
+        boolean targetHeight=descending&&target!=null&&new Vec3(next.x-target.x,0,next.z-target.z).lengthSqr()<144
+                &&PbkRules.canOpen(life,velocity.y,next.y-target.y);
+        if(!flight.ready(sl,this,old,next,descending?PbkRules.AIRBURST_HEIGHT:0,targetHeight)){life--;return;}
         var ray=PbkTrace.contact(sl,old,next,skip);
-        if(ray==null||!ray.complete())return; // Wait without tickets or terrain generation; lifetime stays bounded.
+        if(ray==null||!ray.complete()){life--;return;}
+        boolean split=targetHeight;
+        if(descending&&ray.hit().miss()&&!split){
+            var below=PbkTrace.contact(sl,next,next.add(0,-PbkRules.AIRBURST_HEIGHT,0),-1);
+            if(below==null||!below.complete()){life--;return;}
+            split=!below.hit().miss()||PbkTrace.waterBelow(sl,next,PbkRules.AIRBURST_HEIGHT);
+        }
+        flight.advanced();
         setDeltaMovement(velocity);
         if(!ray.hit().miss()){
             Vec3 hit=ray.hit().location();setPos(hit.x,hit.y,hit.z);
@@ -93,13 +106,7 @@ public final class PbkBombEntity extends AbstractArrow {
         setYRot((float)Math.toDegrees(Math.atan2(velocity.x,velocity.z)));
         setXRot((float)Math.toDegrees(Math.atan2(velocity.y,velocity.horizontalDistance())));
         hasImpulse=true;
-        if(!submunition()&&life>=Math.max(PbkRules.ARM_TICKS,BombDropSafe.fuseTicks(this))&&velocity.y<0){
-            boolean targetHeight=target!=null&&new Vec3(next.x-target.x,0,next.z-target.z).lengthSqr()<144
-                    &&PbkRules.canOpen(life,velocity.y,next.y-target.y);
-            var below=PbkTrace.contact(sl,next,next.add(0,-PbkRules.AIRBURST_HEIGHT,0),-1);
-            // clipWorld 不看流体：深水上空按水面空爆，而不是一头扎到海底。
-            if(targetHeight||(below!=null&&below.complete()&&!below.hit().miss())||PbkTrace.waterBelow(sl,next,PbkRules.AIRBURST_HEIGHT))open(sl,false);
-        }
+        if(split)open(sl,false);
     }
     private static final int SUB_ARM_TICKS=3;
     private void open(ServerLevel sl,boolean impact){
@@ -107,10 +114,13 @@ public final class PbkBombEntity extends AbstractArrow {
         opening=1;entityData.set(OPEN,1);
         PbkEffects.burst(sl,position(),true);
         Vec3 inherited=getDeltaMovement().scale(.35);
+        java.util.UUID shooter=com.yourname.radaraddon.campaign.CampaignCombat.owner(this);
         // A reproducible disk with varied azimuths, not fifteen overlapping copies at the origin.
         for(int i=0;i<PbkRules.SUBMUNITIONS;i++){
             double angle=i*2.399963229728653;double radius=.12+.34*Math.sqrt((i+.5)/PbkRules.SUBMUNITIONS);
-            var sub=new PbkBombEntity(PbkContent.SUB_ENTITY,sl);sub.setOwner(getOwner());
+            var sub=new PbkBombEntity(PbkContent.SUB_ENTITY,sl);sub.setOwner(getOwner());sub.setLaunchShip(launchShip);
+            if(shooter!=null)sub.getPersistentData().putUUID(com.yourname.radaraddon.campaign.CampaignCbcHits.SHOOTER,shooter);
+            sub.getPersistentData().putLong("launch_ship",launchShip);
             sub.setPos(getX()+Math.cos(angle)*.25,getY()-.15,getZ()+Math.sin(angle)*.25);
             sub.setDeltaMovement(inherited.add(Math.cos(angle)*radius,-.15-(i%3)*.03,Math.sin(angle)*radius));
             if(impact)sub.life=SUB_ARM_TICKS;sl.addFreshEntity(sub);

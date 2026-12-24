@@ -96,19 +96,32 @@ public final class LedgerCheck {
     }
 
     private static List<FrontEdge> edges(CampaignSiegeData sd, CampaignCityData cd, CampaignSavedData d) throws Exception {
-        sd.fronts.refresh(cd, d, sd);
+        sd.fronts.refresh(null, cd, d, sd);
         return List.copyOf(field(sd, "edges"));
+    }
+
+    private static CompoundTag legacyPart(CompoundTag t){
+        var legacy=t.copy();
+        for(var key:new String[]{"response74","helicopterSlot","territory92"})legacy.remove(key);
+        legacy.putInt("schema",1);
+        return legacy;
     }
 
     private static void dates(CampaignSavedData d, CampaignCityData cd) throws Exception {
         CampaignSiegeData sd = CampaignSiegeData.load(compressed(oldFile()));
-        check(sd.save(new CompoundTag()).equals(oldFile()), "pre-upgrade round trip");
+        var upgraded=sd.save(new CompoundTag());
+        check(upgraded.getInt("schema")==CampaignSiegeData.SCHEMA,"current schema");
+        check(java.util.Arrays.equals(upgraded.getLongArray("helicopterSlot"),new long[CampaignCityData.SLOTS]),"old air timers");
+        check(java.util.BitSet.valueOf(upgraded.getCompound("territory92").getLongArray("inherit")).equals(
+              java.util.BitSet.valueOf(new long[]{1L<<A})),"exact legacy control");
+        check(CampaignSiegeData.load(compressed(upgraded)).save(new CompoundTag()).equals(upgraded),"stable migration");
+        check(legacyPart(upgraded).equals(oldFile()),"pre-upgrade round trip");
         check(edges(sd, cd, d).size() == 1 && sd.isDirty(), "legacy capture migration");
-        check(sd.fronts.stage(A) == 0 && ledger(sd).getLongArray("since")[A] == 0, "backdated old town");
+        check(sd.fronts.stage(A) == 1 && ledger(sd).getLongArray("since")[A] == 0, "backdated old town");
         sd = reload(sd, 314159);
         sd.fronts.capture(A);
-        int stage = 0;
-        for (long hours : new long[]{2, 10, 36, 168}) {
+        int stage = 1;
+        for (long hours : new long[]{10, 36, 168}) {
             long tick = 314159 + H * hours;
             sd = reload(sd, tick - 1);
             check(sd.fronts.stage(A) == stage, "premature upgrade at " + hours);
@@ -121,7 +134,7 @@ public final class LedgerCheck {
         }
         CompoundTag still = sd.save(new CompoundTag());
         still.remove("fronts");
-        check(still.equals(oldFile()), "legacy ownership, seeds, siege or main slot changed");
+        check(legacyPart(still).equals(oldFile()), "legacy ownership, seeds, siege or main slot changed");
         sd.forget(A);
         check(sd.main[0] == -1 && !sd.taken.contains(A) && !sd.seeds.containsKey(A), "demolition did not forget A");
         check(sd.fronts.stage(A) == 0 && ledger(sd).getLongArray("since")[A] == -1, "old capture still active");
@@ -135,7 +148,10 @@ public final class LedgerCheck {
         sd.taken.add(A);
         FrontEdge ab = edges(sd, cd, d).get(0);
         check(ab.held() == A && ab.other() == B && ab.ax() == 0 && ab.bx() == 0, "wrong midpoint");
-        check(ab.home() == -1 && ab.lo() == -1024 && ab.hi() == 1024, "side orientation");
+        check(ab.home() == -1 && !ab.alongX() && ab.az()<ab.bz(), "side orientation");
+        // On the symmetric flat fixture the best site is the central six strips.
+        check(ab.lo()==-96 && ab.hi()==96, "flat frontier should select one central 192-block section");
+        check(ab.equals(edges(reload(sd,0),cd,d).get(0)), "selected site moved after reload");
         put(cd, C, 0, CampaignCityData.SITED);
         check(edges(sd, cd, d).isEmpty(), "sited town clips the district but cannot build");
         cd.state[C] = CampaignCityData.BUILDING;
@@ -157,7 +173,7 @@ public final class LedgerCheck {
         sd.fronts.capture(B);
         List<FrontEdge> both = edges(sd, cd, d);
         check(both.size() == 2 && both.stream().allMatch(e -> e.other() == C), "two opposing districts");
-        check(sd.fronts.stage(A) == 2 && sd.fronts.stage(B) == 0, "capture clocks not independent");
+        check(sd.fronts.stage(A) == 2 && sd.fronts.stage(B) == 1, "capture clocks not independent");
         sd.taken.add(C);
         check(edges(sd, cd, d).isEmpty(), "friendly vs friendly");
         sd.forget(C);
@@ -171,7 +187,7 @@ public final class LedgerCheck {
     private static void progression(CampaignSavedData d, CampaignCityData cd) throws Exception {
         CampaignSiegeData sd = CampaignSiegeData.load(oldFile());
         FrontEdge edge = edges(sd, cd, d).get(0);
-        int[] hours = {2, 10, 36, 168};
+        int[] hours = {0, 10, 36, 168};
         for (int phase = 1; phase <= 4; phase++) {
             sd = reload(sd, H * hours[phase - 1]);
             edges(sd, cd, d);
@@ -208,7 +224,7 @@ public final class LedgerCheck {
     private static void bands(CampaignSavedData d, CampaignCityData cd) throws Exception {
         CampaignSiegeData sd = CampaignSiegeData.load(oldFile());
         FrontEdge edge = edges(sd, cd, d).get(0);
-        int[] hours = {2, 10, 36, 168};
+        int[] hours = {0, 10, 36, 168};
         java.util.Set<Long> ids = new java.util.HashSet<>();
         long seen = 0;
         for (int phase = 1; phase <= 4; phase++) {
@@ -401,7 +417,12 @@ public final class LedgerCheck {
         sd = reload(sd, 168 * H);
         Map<Long,Long> masks = field(sd,"done");
         int n = 0;
-        for (int index = -4; index < 4; index++) for (int side : new int[]{-1, 1}) {
+        int start=Math.floorDiv(edge.lo(),32), end=Math.floorDiv(edge.hi(),32);
+        for(int side:new int[]{-1,1}) {
+            check(FrontPlan.strip(edge,start-1,side,4).isEmpty() && FrontPlan.strip(edge,end,side,4).isEmpty(),
+                    "shelter outside the selected site");
+        }
+        for (int index = start; index < end; index++) for (int side : new int[]{-1, 1}) {
             FrontStrip strip = new FrontStrip(edge,index,side,4);
             FrontPiece piece = FrontPlan.strip(edge,index,side,4).stream().filter(p -> p.post()!=null).findFirst().orElseThrow();
             FrontJournal job = new FrontJournal(strip.id,index,side,16);
@@ -447,7 +468,7 @@ public final class LedgerCheck {
         }
         sd = reload(sd,168 * H);
         ListTag list = ledger(sd).getList("sites",Tag.TAG_COMPOUND);
-        check(list.size()==n, "lost site or duplicate");
+        check(n==12 && list.size()==n, "lost site or duplicate");
         for(Tag t:list) check(FrontSite.load((CompoundTag)t).destroyed(),"ruins reactivated");
         CompoundTag file = sd.save(new CompoundTag());
         file.getCompound("fronts").remove("strips");

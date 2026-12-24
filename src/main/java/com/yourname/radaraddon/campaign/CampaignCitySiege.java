@@ -30,7 +30,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -190,12 +189,6 @@ public final class CampaignCitySiege {
         return "§b[登陆战] "+made+" 人已上岸，剩余 "+(left-made)+" 人。步兵自主攻守。/campaign squad follow 跟随，auto 恢复自主";
     }
 
-    private static boolean present(ServerLevel l,CampaignSavedData d,CampaignCityData cd,int slot) {
-        for(ServerPlayer p:players(l,d,centre(cd,slot),cd.radius[slot]+(OperationBoard.get(l).landing(slot)?LandingRules.BUFFER:(CITY[slot]==null?0:16))))
-            if(p.isAlive()&&!(p instanceof net.minecraftforge.common.util.FakePlayer))return true;
-        return false;
-    }
-
     /** Once a second (CampaignRuntime, after CampaignFront.tick). */
     public static void tick(ServerLevel l, CampaignSavedData d) {
         CityAirlift.tick(l,enabled(d));
@@ -250,7 +243,6 @@ public final class CampaignCitySiege {
             if(!planned&&!sd.siege.containsKey(slot)&&!FORCED.contains(slot))continue;
             if(planned){
                 if(!CampaignCityBuild.operational(cd,slot)){board.phase("等待建成",0,0);continue;}
-                board.absent=0;
             }
             if(!CampaignCityBuild.operational(cd,slot)||sd.taken.contains(slot))continue;
             SiegeCity city = city(cd, sd, slot);
@@ -283,6 +275,8 @@ public final class CampaignCitySiege {
             d.air.finish(l,d,s);
             CityAirlift.end(l,s);
             sd.forget(s);
+            OperationBoard.get(l).endRewards(s);
+            TOWN.remove(s);RECENT_IN.remove(s);
             if (infantry != null) infantry.end(l, s);
             HOUSES.remove(s);
             SECTORS[s] = null;
@@ -356,6 +350,8 @@ public final class CampaignCitySiege {
         if (sec == null) return false;   // still cutting (planner pool) or waiting for a plan; next second
         SiegeCity city = SiegeCity.of(slot, capital(cd, slot), sec, cd.x[slot], cd.z[slot], cd.seed[slot]);
         CITY[slot] = city;
+        OperationBoard.get(l).beginRewards(slot);
+        TOWN.remove(slot);RECENT_IN.remove(slot);
         if (!HOUSES.containsKey(slot)) {
             CityPlan plan = CampaignCityBuild.planOf(slot);
             indexHouses(slot, plan == null ? CampaignCityBuild.replan(cd, slot) : CompletableFuture.completedFuture(plan));
@@ -646,7 +642,7 @@ public final class CampaignCitySiege {
             recent = new ArrayList<>();
             for (int i = 0; i < city.sectors; i++) recent.add(new HashMap<>());
             RECENT_IN.put(slot, recent);
-            if(board.active()==slot)board.credits(town,recent,false);
+            board.credits(slot,town,recent,false);
         }
 
         SiegeTally tally = new SiegeTally(city.sectors);
@@ -678,7 +674,7 @@ public final class CampaignCitySiege {
             m.values().removeIf(v -> v <= 0);
         }
         here.forEach((id,n)->town.merge(id,n,Integer::sum));
-        if(board.active()==slot)board.credits(town,recent,true);
+        board.credits(slot,town,recent,true);
         int liveTanks = 0, contact = 0;
         for (CampaignUnit u : d.units.values()) {
             if (!u.alive()) continue;
@@ -751,7 +747,7 @@ public final class CampaignCitySiege {
                     int s = ev[1];
                     OperationBoard.get(l).firstTake(slot,s);
                     d.air.take(l,d,slot,s,sec.zones.get(s));
-                    pay(d, recent.get(s), ev[2], "take:" + slot + ":" + s + ":" + Math.round(city.clock));
+                    pay(l,d,slot,"take:"+s,Math.round(city.clock),recent.get(s),ev[2]);
                     all(l, "§9[攻城] " + townName(cd, slot) + "：拿下" + sec.zones.get(s).name() + (ev[2] > 0 ? "（+" + ev[2] + " 券）" : ""));
                     RadarAddonMod.LOGGER.info("[Siege] town {} sector {} taken ({} cheques)", slot, s, ev[2]);
                     break;
@@ -761,12 +757,12 @@ public final class CampaignCitySiege {
                     RadarAddonMod.LOGGER.info("[Siege] town {} sector {} lost", slot, ev[1]);
                     break;
                 case SiegeCity.EV_HOLD:
-                    pay(d, here, ev[2], "hold:" + slot + ":" + Math.round(city.clock));
+                    pay(l,d,slot,"hold",Math.round(city.clock),here,ev[2]);
                     break;
                 case SiegeCity.EV_WIN:
-                    pay(d, town, ev[2], "win:" + slot);
+                    pay(l,d,slot,"win",Math.round(city.clock),town,ev[2]);
                     won = true;
-                    all(l, "§9[攻城] " + townName(cd, slot) + "已攻占！城市永久归所有玩家，城防停火（+" + ev[2] + " 券）");
+                    all(l, "§9[攻城] " + townName(cd, slot) + "已攻占！城区与机场易主，城外节点仍须逐一夺取（+" + ev[2] + " 券）");
                     RadarAddonMod.LOGGER.info("[Siege] town {} taken for good ({} cheques)", slot, ev[2]);
                     break;
                 default:
@@ -1376,22 +1372,21 @@ public final class CampaignCitySiege {
         return l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, b.getX(), b.getZ());
     }
 
-    /** Splits money among the players by weight (seconds); reward ids stay unique per tag and player. */
-    private static void pay(CampaignSavedData d, Map<UUID, Integer> weights, int money, String tag) {
-        if (money <= 0 || weights == null || weights.isEmpty()) return;
-        long total = 0;
-        for (int w : weights.values()) total += Math.max(0, w);
-        if (total <= 0) return;
-        for (Map.Entry<UUID, Integer> e : weights.entrySet()) {
-            int m = (int) Math.floor(money * (double) Math.max(0, e.getValue()) / total);
-            if (m <= 0) continue;
-            UUID id = UUID.nameUUIDFromBytes(("siege:" + tag + ":" + e.getKey()).getBytes(StandardCharsets.UTF_8));
-            CompoundTag w = new CompoundTag();
-            w.putUUID("player", e.getKey());
-            w.putInt("money", m);
-            w.putInt("rp", 0);
-            w.putBoolean("paid", false);
-            d.rewards.putIfAbsent(id, w);
+    /** Create immutable receipt rows using the same battle ID across saves. */
+    private static void pay(ServerLevel l,CampaignSavedData d,int slot,String event,long second,
+                            Map<UUID,Integer> weights,int money){
+        var board=OperationBoard.get(l);
+        var shares=board.distribute(slot,event,second,weights,money);
+        if(shares.isEmpty())return;
+        UUID battle=board.battleId(slot);
+        for(var share:shares.entrySet()){
+            UUID id=SiegePayouts.receipt(battle,slot,event,second,share.getKey());
+            var w=new CompoundTag();
+            w.putUUID("player",share.getKey());
+            w.putInt("money",share.getValue());
+            w.putInt("rp",0);
+            w.putBoolean("paid",false);
+            d.rewards.putIfAbsent(id,w);
         }
         d.setDirty();
     }

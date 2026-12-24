@@ -12,12 +12,42 @@ final class OperationBoard extends SavedData {
     final OperationAtlas map=new OperationAtlas();
     private final Map<UUID,Long> reads=new HashMap<>(), edits=new HashMap<>();
     private CompoundTag plan=new CompoundTag();
+    // Kept out of the radio snapshot. A forced siege may run without a draft.
+    private CompoundTag settlements=new CompoundTag();
     private long revision=UUID.randomUUID().getLeastSignificantBits(), missingSince=-1;
     static OperationBoard load(CompoundTag t){
         OperationBoard b=new OperationBoard();
-        b.plan=t.getCompound("draft");return b;
+        b.plan=t.getCompound("draft");
+        b.settlements=t.getCompound("settlements92").copy();
+        return b;
     }
-    @Override public CompoundTag save(CompoundTag t){t.put("draft",plan.copy());return t;}
+    @Override public CompoundTag save(CompoundTag t){
+        t.put("draft",plan.copy());
+        if(!settlements.isEmpty())t.put("settlements92",settlements.copy());
+        return t;
+    }
+    void beginRewards(int slot){
+        var row=new CompoundTag();
+        row.putUUID("battle",active()==slot && plan.hasUUID("key")?plan.getUUID("key"):UUID.randomUUID());
+        settlements.put(Integer.toString(slot),row);
+        setDirty();
+    }
+    void endRewards(int slot){
+        String key=Integer.toString(slot);
+        if(settlements.contains(key)){settlements.remove(key);setDirty();}
+    }
+    private CompoundTag ledger(int slot){
+        String key=Integer.toString(slot);
+        // Old saves have a siege but no separate settlement ledger.
+        if(!settlements.getCompound(key).hasUUID("battle"))beginRewards(slot);
+        return settlements.getCompound(key);
+    }
+    UUID battleId(int slot){return ledger(slot).getUUID("battle");}
+    Map<UUID,Integer> distribute(int slot,String event,long second,Map<UUID,Integer> weights,int pool){
+        var paid=SiegePayouts.allocate(ledger(slot),event,second,weights,pool);
+        if(!paid.isEmpty())setDirty();
+        return paid;
+    }
     static OperationBoard get(ServerLevel l){
         return l.getDataStorage().computeIfAbsent(OperationBoard::load,OperationBoard::new,"radaraddon_operations");
     }
@@ -83,24 +113,26 @@ final class OperationBoard extends SavedData {
             plan.remove("ifvSlots");plan.remove("ifvIssued");setDirty();
         }
     }
-    int absent;
-    void away(boolean started){
-        absent=Math.min(61,absent+1);
-        phase(started?"暂离战场":"等待抵达",plan.getInt("held"),plan.getInt("total"));
+    void reinforcement(int town,String status){
+        if(town!=active() || status.equals(plan.getString("lift92")))return;
+        plan.putString("lift92",status);changed();
     }
     String mode(){return plan.contains("battle92")?plan.getString("battle92"):plan.getBoolean("landing")?"登陆战":"地面战";}
     UUID sponsor(){return plan.hasUUID("owner")?plan.getUUID("owner"):null;}
     void credits(Map<UUID,Integer> town,List<Map<UUID,Integer>> recent,boolean save){
-        if(active()<0)return;
+        if(active()>=0)credits(active(),town,recent,save);
+    }
+    void credits(int slot,Map<UUID,Integer> town,List<Map<UUID,Integer>> recent,boolean save){
+        var book=slot==active()?plan:ledger(slot);
         if(save){
             var list=new ListTag();
             for(int i=-1;i<recent.size();i++){
                 var row=new CompoundTag();
                 (i<0?town:recent.get(i)).forEach((id,n)->row.putInt(id.toString(),n));list.add(row);
             }
-            plan.put("credits92",list);setDirty();
+            book.put("credits92",list);setDirty();
         }else{
-            var list=plan.getList("credits92",10);
+            var list=book.getList("credits92",10);
             if(list.size()!=recent.size()+1)return;
             for(int i=0;i<list.size();i++){
                 var row=list.getCompound(i);
@@ -126,7 +158,6 @@ final class OperationBoard extends SavedData {
         return "§a滩头已派出 "+n+" 人，剩余 "+remaining(id);
     }
     void start(ServerLevel l){
-        absent=0;
         CompoundTag city=map.city(plan.getInt("target"));
         boolean land=CampaignSiegeData.get(l).territory.path(CampaignCityData.get(l),plan.getInt("target"));
         plan.putString("battle92",land?"地面战":city!=null&&city.getBoolean("coast")?"登陆战":"空降作战");
@@ -156,7 +187,7 @@ final class OperationBoard extends SavedData {
         if(seen.get(id))return;
         seen.set(id);plan.putLongArray("seen",seen.toLongArray());plan.putInt("left",7200);changed();
     }
-    void end(int slot){if(active()==slot)clear();}
+    void end(int slot){endRewards(slot);if(active()==slot)clear();}
     private String execute(ServerLevel l,UUID user,OperationRequest q){
         if(!plan.hasUUID("owner")||q.plan()!=plan.getUUID("key").getLeastSignificantBits()
                 ||q.id()!=plan.getInt("target"))return "计划已变更";
@@ -217,7 +248,7 @@ final class OperationBoard extends SavedData {
         if(q.action()==CREATE) {
             if(plan.hasUUID("owner"))return "已有全服计划，请加入标绘";
             CompoundTag c=map.city(q.id());
-            if(c==null||q.atlas()!=map.version)return "地图已更新，请重新确认";
+            if(c==null||(q.atlas()!=map.version && q.plan()!=c.getLong("site")))return "地图已更新，请重新确认";
             if(c.getBoolean("held")||c.getBoolean("locked")||!c.contains("tile"))return "该城市暂不可选";
             plan.putInt("target",q.id());plan.putLong("site",c.getLong("site"));
             plan.putUUID("key",UUID.randomUUID());plan.put("marks",new ListTag());owner(user,name);return "已建立全服计划";
