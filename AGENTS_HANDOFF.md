@@ -1,6 +1,6 @@
 # 交接
 - city54 [大陆含水缓坡与外海](docs/ai/tasks/2026-12-24-continent95.md) / Codex，integrate-continent95-20261225@699795d91fdb 含 762ff810b02b。本机海猴主包已装 FD418A79，92/92，补帧附件未动。仅新大陆世界。未推，已登记。
-- guard-50 [装甲与区域指挥96](docs/ai/tasks/2026-12-25-armor96.md) integrate-giant94-20261224 含大陆 699795d91fdb，radionet 21。联合编译与专项检查通过，待成品核验。
+- guard-50 [装甲与区域指挥96](docs/ai/tasks/2026-12-25-armor96.md) integrate-giant94-20261224@8157653cd5b7 含大陆 699795d91fdb，radionet 21。海猴主包已装 69738D19，94/94，未推，已登记。隔离交战未跑完。
 - field92 [动态战线、步兵、实车空投与电台报点](docs/ai/tasks/2026-12-24-field92.md) / 本会话 Codex，D:/CodexBuilds/field92 integrate-field92-20261224@b2443f23e7b3（合线 f8c701819，含 92 与 frame93）。海猴已覆盖 0E4A77CF，附件 A08C1F62 未改，共享清单 89/89。13 组回归通过，实机 UI 待验。未推。巨履94 独立候选已含本提交，后续请核对安装哈希。
 - guard-50 [突发补帧93](docs/ai/tasks/2026-12-24-frame93.md) integrate-frame93-20261224 功能 91c1ca0ead83，已合 field92 633b3c4a2，仅安装附件 A08C1F62，未推。主包由战线会话管理，后续请保留附件。
 - guard-50 [长帧和蓝图92](docs/ai/tasks/2026-12-24-fix92.md) integrate-combat80-20261222@aae6e99567c6 含 06e889c39c48。已装海猴主包 2B683490，附件、协议未改。隔离进世界，持续实飞待验。未推，后续 field92 请保留。
