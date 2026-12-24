@@ -1,14 +1,12 @@
 package haihou.frame.continuity;
 
-/** One sample per real world render. Neither the presenter nor generated frames count. */
+/** Decisions use real render timestamps only. Generated presents never buy more work. */
 final class RealFramePolicy {
     static final int REAL = 0, HISTORY = 1, PRESENT = 2;
     static final int WARM = 0, BELOW = 1, ENOUGH = 2, LIMITED = 3, COOLING = 4, READY = 5;
-    private static final int WINDOW = 32, RECENT = 8;
-    private static final long FLOOR = 14_285_715L;
-    private final long[] intervals = new long[WINDOW];
-    private long last, cooldown, started, sum, recent, excess;
-    private int count, cursor, previousId, stalls, retries, clean;
+    private static final long MAX_PAIR = 39_000_000L;
+    private long last;
+    private int previousId, demand, recovered, misses;
     private boolean active;
     private double credit;
     private int state = WARM;
@@ -20,35 +18,19 @@ final class RealFramePolicy {
     int state() { return state; }
 
     void clear() {
-        last = cooldown = sum = recent = excess = 0;
-        stalls = count = cursor = retries = clean = 0;
+        last = 0;
+        demand = recovered = misses = 0;
         state = WARM;
         active = false;
         credit = 0;
     }
 
-    private static long startupExcess(long interval) {
-        // For startup demand, compare only the sub-20 ms samples with 100 FPS.
-        return interval >= 20_000_000L ? interval - 10_000_000L : 0L;
-    }
-
-    private void add(long dt) {
-        if (count >= RECENT) recent -= intervals[(cursor - RECENT) & (WINDOW - 1)];
-        if (count == WINDOW) {
-            long old = intervals[cursor];
-            sum -= old;
-            excess -= startupExcess(old);
-            if (old >= 22_000_000L) stalls--;
-        } else count++;
-        intervals[cursor] = dt;
-        cursor = (cursor + 1) & (WINDOW - 1);
-        recent += dt;
-        sum += dt;
-        // A hitch on a fast native stream must not create demand for a cold
-        // NGX start. Exclude outliers ONLY for the "already fast enough" check.
-        // Keep the unmodified timings for the 70 FPS floor and all exits.
-        excess += startupExcess(dt);
-        if (dt >= 22_000_000L) stalls++;
+    private int stop(int why) {
+        active = false;
+        state = why;
+        demand = recovered = misses = 0;
+        credit = 0;
+        return REAL;
     }
 
     int sample(int id, long now, int limit) {
@@ -58,69 +40,58 @@ final class RealFramePolicy {
     int sample(int id, long now, int limit, boolean backpressure) {
         if (last != 0 && id == previousId) return REAL;
         long dt = now - last;
-        if (last == 0 || id != previousId + 1 || dt <= 0 || dt > 250_000_000L) {
-            clear();
-            last = now;
-            previousId = id;
-            return REAL;
-        }
+        boolean discontinuity = last == 0 || id != previousId + 1 || dt <= 0 || dt > 250_000_000L;
         previousId = id;
         last = now;
-        add(dt);
-        if (backpressure) {
-            if (dt >= 33_000_000L) clean = 0;
-            active = false;
-            credit = 0;
-            state = COOLING;
-            return REAL;
-        }
+        if (discontinuity) return stop(WARM);
+        if (backpressure) return stop(COOLING);
         int target = limit > 0 ? Math.min(116, limit) : 116;
-        // Exact rolling rate (including slow frames). Single late intervals need
-        // not tear down the whole history. Repeated spikes still force a cooldown.
-        boolean tooSlow = sum > WINDOW * FLOOR;
-        // A queue ramp can make just the short window late. Suppress its
-        // midpoints while the rolling rate is still good; do not oscillate NGX.
-        boolean delayed = recent > RECENT * 15_500_000L;
-        boolean pressure = dt >= 33_000_000L || stalls > 3 || tooSlow;
-        boolean enough = active
-            ? sum * 103L <= WINDOW * 1_000_000_000L
-            : sum - excess <= WINDOW * 10_000_000L;
-        // Do not start eight frames after a spike has left the short window
-        // but is still biasing the long window. Wait for a full fresh sample.
-        if (dt >= 33_000_000L) clean = 0;
-        else if (clean < WINDOW) clean++;
-        if (active && (pressure || target < 100 || enough)) {
-            active = false;
+        if (target < 60) return stop(LIMITED);
+
+        // A single late image cannot be repaired retroactively. Never bridge
+        // a long freeze. Allow one moderately late capture to maintain history.
+        if (dt > MAX_PAIR) {
+            demand = recovered = 0;
             credit = 0;
-            if (pressure) {
-                cooldown = now + (500_000_000L << retries);
-                retries = Math.min(3, retries + 1);
-            } else cooldown = now + 400_000_000L;
-        }
-        if (!active) {
-            if (target < 100) state = LIMITED;
-            else if (count < WINDOW) state = WARM;
-            else if (pressure || delayed) state = BELOW;
-            else if (enough) state = ENOUGH;
-            else if (clean < WINDOW || now < cooldown || dt >= 20_000_000L) state = COOLING;
-            else {
-                active = true;
-                started = now;
-                state = READY;
-                return HISTORY;
-            }
-            return REAL;
-        }
-        if (now - started >= 4_000_000_000L) retries = 0;
-        state = delayed ? BELOW : READY;
-        if (delayed || dt >= 20_000_000L) {
-            credit = 0;
+            if (!active || dt >= 50_000_000L || ++misses > 1) return stop(BELOW);
+            state = BELOW;
             return HISTORY;
         }
-        // A frame can buy at most one midpoint. Do not catch up after a stall.
-        credit = Math.max(0, Math.min(2, credit + dt * (target / 1.e9) - 1));
-        if (credit < 1 || dt < 1.e9 / target) return HISTORY;
-        credit -= 1;
+        misses = 0;
+        // Need at least 15% output headroom under a low user cap. Use a
+        // short vote, not the average of the last half second of fast flight.
+        long enter = Math.max(14_285_714L, 1_150_000_000L / target);
+        long leave = Math.max(12_500_000L, 1_040_000_000L / target);
+        demand = ((demand << 1) | (dt >= enter ? 1 : 0)) & 15;
+        if (!active) {
+            if (dt < enter || Integer.bitCount(demand) < 2) {
+                state = dt < enter ? ENOUGH : WARM;
+                return REAL;
+            }
+            active = true;
+            state = READY;
+            return HISTORY; // establish a consecutive native colour/depth pair
+        }
+        if (dt < leave) {
+            credit = 0;
+            if (++recovered >= 4) return stop(ENOUGH);
+            state = ENOUGH;
+            return HISTORY;
+        }
+        recovered = 0;
+        state = READY;
+        // At most one midpoint between real frames. Never carry whole frames
+        // of credit over a stall, a camera cut, or a return to native speed.
+        credit += Math.min(1, dt * (target / 1.e9) - 1);
+        if (credit < .9999999) return HISTORY;
+        credit = Math.max(0, credit - 1);
         return PRESENT;
+    }
+
+    // Normalized displacement of the far centre and roll. A camera turn
+    // can be continuous yet too broad for clean interpolation of silhouettes.
+    static boolean safeMotion(double x, double y, double roll, double w, double scale) {
+        return w > 0 && x*x + y*y <= .018 * w*w && Math.abs(roll) <= .09
+                && scale >= .92 && scale <= 1.08;
     }
 }
