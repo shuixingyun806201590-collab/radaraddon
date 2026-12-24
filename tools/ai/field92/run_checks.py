@@ -5,6 +5,7 @@ HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[2]
 tests = [
     "field92/FieldChecks", "field92/SiegePayoutChecks", "field92/FrontlineChecks",
+    "field92/RadioContactChecks", "field92/RadioAgeChecks",
     "ArmorDropChecks", "campaign-tests/LiftChecks", "campaign-tests/GarrisonChecks", "zone74/VehicleChecks",
     "zone74/WatchChecks", "front61/FrontBattleCheck", "front61/GeometryCheck", "front61/LedgerCheck"
 ]

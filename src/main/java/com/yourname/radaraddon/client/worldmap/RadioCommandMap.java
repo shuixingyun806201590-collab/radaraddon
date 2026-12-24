@@ -167,7 +167,7 @@ public final class RadioCommandMap {
     }
     public boolean enabled(){return link!=null;}
     public void toggle() {
-        flushTap();RadioCopHandoff.close();clearTools();
+        flushTap();RadioCopHandoff.close();clearTools();contacts.clear();
         link=enabled()?null:new RegionLink(handheld?RegionRequest.CABIN:RegionRequest.RADIO,station);
         reopenKeys=List.of();selection.clear();drawer(false);rows=List.of();lastPick="";lastGroup=0;badges.clear();waypoints.clear();inFlight=null;echo=null;initialized=box=pan=false;landing=false;
         mode=tab=scroll=noticeUntil=confirm=revision=0;planId=null;
@@ -447,35 +447,9 @@ public final class RadioCommandMap {
                 g.drawString(f,echoText,tx,ty,color,false);
             }
         }
-        contacts.clear();
-        var sights=link.data.getList("contacts",10);
-        for(int j=0;j<sights.size();j++){
-            var sight=sights.getCompound(j);
-            int wx=sight.getInt("x"),wz=sight.getInt("z");
-            int[] pt=view.worldToScreen(wx+.5,wz+.5,x,y,w,h);
-            int cx=pt[0],cy=pt[1];
-            if(!inside(cx,cy)||control(cx,cy)!=0||cy<y+12||cy>=y+h-29||cx<x+10||cx>x+visibleW()-11)continue;
-            boolean lost=sight.getBoolean("lost");
-            if(!lost && sight.getBoolean("inside")){
-                var lot=lots.hit(new BlockPos(wx,0,wz));
-                if(lot!=null)lots.occupied(g,lot);
-            }
-            int ink=lost?0xffa4acb5:0xffff6856;
-            for(int row=-8;row<=8;row++){
-                int off=8-Math.abs(row);
-                g.fill(cx-off,cy+row,cx+off+1,cy+row+1,ink);
-                if(off>1)g.fill(cx-off+1,cy+row,cx+off,cy+row+1,0xff20252b);
-            }
-            String symbol=switch(sight.getInt("vehicle76")){
-                case 1 -> "坦";
-                case 2,3 -> "直";
-                case 4 -> "车";
-                default -> "×";
-            };
-            g.drawCenteredString(f,lost?"?":symbol,cx,cy-4,ink);
-            contacts.add(new int[]{cx,cy,wx,wz});
-        }
-        String hover="";
+        drawContacts(g,f);
+        int sight=inside(a,b) && control(a,b)==0 && !right && !pan && !landing && !signalPoint?contacts.hit(a,b,true):-1;
+        String hover=sight>=0?contacts.hover(sight):"";
         boolean preview=box && Math.hypot(startX-a,startY-b)>=4;
         Set<String> projected=new HashSet<>();
         if(preview && extend)for(var u:rows)if(selection.contains(u.getString("key")))projected.add(u.getString("key"));
@@ -531,11 +505,11 @@ public final class RadioCommandMap {
         }
         var active=targets();
         if(link.ready() && !landing && !box && !pan && (right || inside(a,b) && control(a,b)==0)){
-            boolean building=!handheld && !right && mode==0 && placeArgs.isEmpty() && !switchHit(a,b)
+            boolean building=sight<0 && !handheld && !right && mode==0 && placeArgs.isEmpty() && !switchHit(a,b)
                 && (hover.isEmpty() || ground() && (types(true)&1)!=0)
                 && (active.isEmpty() || (types(true)&1)!=0) && lots.draw(g,f,a,b,ground());
             if(building)hover="";
-            if(!building)movement.draw(g,f,a,b,link,active.isEmpty()?0:roster.number(active.get(0)));
+            if(!building && sight<0)movement.draw(g,f,a,b,link,active.isEmpty()?0:roster.number(active.get(0)));
         }
         if(box) {
             int l=Math.min(startX,a),t=Math.min(startY,b),right=Math.max(startX,a),bottom=Math.max(startY,b);
@@ -595,8 +569,7 @@ public final class RadioCommandMap {
         g.drawString(f,f.plainSubstrByWidth(name,rw-offset-4),rail+offset,top,color,false);
     }
     private static String description(CompoundTag u){
-        String info=u.contains("mood")?u.getString("profile")+" · "+u.getString("mood")+"  ":"";
-        return info+u.getString("state")+" "+u.getString("activity")+" "+u.getString("detail")+"  "+u.getString("name");
+        return RadioContacts.describe(u);
     }
     private String moods(){
         int calm=0,nervous=0,pinned=0;
@@ -639,6 +612,9 @@ public final class RadioCommandMap {
         if(level>0){
             if(u.contains("activity") && !current.getBoolean("house"))state=u.getString("activity");
         }
+        String remote=RadioContacts.remoteStatus(u);
+        if(!remote.isEmpty() && !current.getBoolean("house"))state=remote;
+        boolean danger=state.startsWith("受压") || state.startsWith("受击");
         int tx=left+26,ty=top+(large?(rowHeight()-21)/2:5);
         if(large){
             String owner=shared?"":f.plainSubstrByWidth(u.getString("owner"),(right-tx-6)/3);
@@ -669,7 +645,8 @@ public final class RadioCommandMap {
         String status=f.plainSubstrByWidth(state,large?right-tx-4:level>0?right-tx-f.width(id)-5:rw/3);
         int sx=large?tx:right-2-f.width(status);
         if(!large)g.drawString(f,f.plainSubstrByWidth(id,sx-tx-2),tx,ty,color,false);
-        g.drawString(f,status,sx,ty,!enabled?FADE:u.contains("detail")?GOLD:0xffbed2c9,false);
+        g.drawString(f,status,sx,ty,!enabled?FADE:danger?0xffff8068:state.contains("交战") ||
+                remote.isEmpty() && u.contains("detail")?GOLD:0xffbed2c9,false);
     }
     public void draw(GuiGraphics g,Font f,int a,int b) {
         mx=a;my=b;
@@ -679,6 +656,9 @@ public final class RadioCommandMap {
             !drawer && age<noticeUntil?notice:!link.mayOrder()?link.status():
             mode!=0?"右键"+RegionLink.PRESETS[mode]+"  ·  Esc 取消":"";
         boolean cursor=inside(a,b) && control(a,b)==0;
+        if(hint.isEmpty() && link.ready() && contacts.size>0){
+            hint="红色目击  ·  灰色旧位置";
+        }
         instruments(g,f,x,y,visibleW(),h,view,cursor?a:-1,cursor?b:-1,hint);
         controls(g,f,x,y,visibleW(),drawer,relief,lines,rows.size(),selection.size(),control(a,b));
         if(!drawer)return;
@@ -941,11 +921,54 @@ public final class RadioCommandMap {
         echoText=action.equals("signal")?"橙烟":action.equals("smoke")?"烟幕":action.endsWith("fast")?"快速移动":action.endsWith("enter")?"进驻建筑":action.startsWith("line")?"队形":action.equals("place")?"改点":action.equals("embark")?"搭乘":action.equals("dismount")?"下车":action.endsWith("board")?"登机":action.endsWith("unload")?"降落":
             (append?"追加 ":"")+(mode==0?"移动":RegionLink.PRESETS[mode]);
     }
-    private final java.util.List<int[]> contacts=new java.util.ArrayList<>();
+    private final RadioContacts contacts=new RadioContacts();
+    private void drawContacts(GuiGraphics g,Font f){
+        contacts.clear();
+        if(!link.ready())return;
+        ListTag reports=link.data.getList("contacts",10);
+        // Prefer an observed vehicle as the anchor. A cluster never snaps an
+        // order to an average position or to an old report behind a live one.
+        for(int priority=5;priority>=0;priority--)for(int j=0;j<reports.size();j++){
+            CompoundTag r=reports.getCompound(j);
+            boolean stale=r.getBoolean("lost");
+            int kind=r.getInt("vehicle76");
+            if((stale?0:RadioContacts.priority(kind))!=priority)continue;
+            int wx=r.getInt("x"),wz=r.getInt("z");
+            int[] pt=view.worldToScreen(wx+.5,wz+.5,x,y,w,h);
+            int cx=pt[0],cy=pt[1];
+            if(!inside(cx,cy)||control(cx,cy)!=0||cy<y+12||cy>=y+h-29||cx<x+10||cx>x+visibleW()-11)continue;
+            if(!stale && r.getBoolean("inside")){
+                var lot=lots.hit(new BlockPos(wx,0,wz));
+                if(lot!=null)lots.occupied(g,lot);
+            }
+            contacts.add(cx,cy,wx,wz,kind,stale);
+        }
+        for(int i=contacts.size-1;i>=0;i--){
+            int cx=contacts.x(i),cy=contacts.y(i);
+            boolean live=i<contacts.live;
+            int radius=live?9:4,ink=live?0xffff7965:0x999faeae;
+            for(int row=-radius;row<=radius;row++){
+                int off=radius-Math.abs(row);
+                if(live && off>0)g.fill(cx-off+1,cy+row,cx+off,cy+row+1,0xff241a1a);
+                g.fill(cx-off,cy+row,cx-off+1,cy+row+1,ink);
+                if(off>0)g.fill(cx+off,cy+row,cx+off+1,cy+row+1,ink);
+            }
+            if(!live)continue;
+            g.drawCenteredString(f,contacts.glyph(i),cx,cy-4,0xffffe6df);
+            int n=contacts.count(i);
+            if(n>1){
+                String number=Integer.toString(n);
+                int left=Math.min(cx+5,x+visibleW()-f.width(number)-5);
+                g.fill(left,cy-10,left+f.width(number)+4,cy,0xff8f312b);
+                g.drawString(f,number,left+2,cy-9,0xffffffff,false);
+            }
+        }
+    }
     private void issue(double a,double b,boolean append) {
-        if(ground())for(var hit:contacts)if(Math.abs(hit[0]-a)+Math.abs(hit[1]-b)<=10){
+        int hit=ground()?contacts.hit(a,b,false):-1;
+        if(hit>=0){
             String keys=recipients(false);
-            if(keys!=null)groundClick(new BlockPos(hit[2],0,hit[3]),keys,append,a,b);
+            if(keys!=null)groundClick(new BlockPos(contacts.worldX(hit),0,contacts.worldZ(hit)),keys,append,a,b);
             return;
         }
         Vec3 at=view.screenToWorld(a,b,x,y,w,h);
