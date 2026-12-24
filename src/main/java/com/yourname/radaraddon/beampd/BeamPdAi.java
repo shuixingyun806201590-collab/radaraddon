@@ -1,6 +1,11 @@
 package com.yourname.radaraddon.beampd;
 
 import com.yourname.radaraddon.ActiveMissileSnap;
+import com.yourname.radaraddon.BreadMissileVsSafety;
+import com.yourname.radaraddon.campaign.FriendlyArmor;
+import com.yourname.radaraddon.cannon.CannonStackPenalty;
+import com.yourname.radaraddon.combat.LaunchIdentity;
+import rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.arena.TaovAiBridge;
 import com.yourname.radaraddon.combat.RwrScan;
@@ -32,6 +37,39 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class BeamPdAi {
     private BeamPdAi() {}
+    private static final String ARMOR_SIDE = "RadarArmorSide";
+
+    private static void recordCannon(ServerLevel sl, Entity e) {
+        var data = e.getPersistentData();
+        long launch = BreadMissileVsSafety.launchShipId(e);
+        if (launch == 0L) {
+            var gun = CannonStackPenalty.peekPoce();
+            if (gun == null || gun.level() != sl) return;
+            var pos = CannonStackPenalty.mountPosOf(gun);
+            launch = VsPhysics.shipId(VsPhysics.shipAt(sl, pos == null ? gun.blockPosition() : pos));
+            if (launch == 0L) return;
+            data.putLong(BreadMissileVsSafety.NBT_LAUNCH_SHIP, launch);
+        }
+        LaunchIdentity.stampAtLaunch(sl, e);
+        if (!data.contains(ARMOR_SIDE)) {
+            int side = FriendlyArmor.armorSide(sl, launch);
+            if (side != 0) data.putInt(ARMOR_SIDE, side);
+        }
+    }
+
+    // Additional veto after ship/team IFF. Do not assume that two AI vehicles are allies.
+    static boolean protectedRound(ServerLevel sl, long owner, Entity e) {
+        long launch = BreadMissileVsSafety.launchShipId(e);
+        long host = LaunchIdentity.hostShip(e), from = LaunchIdentity.fromShip(e);
+        int side = FriendlyArmor.armorSide(sl, owner);
+        int stamp = e.getPersistentData().getInt(ARMOR_SIDE);
+        if (side != 0 && (stamp == side || FriendlyArmor.armorSide(sl, launch) == side
+                || FriendlyArmor.armorSide(sl, host) == side || FriendlyArmor.armorSide(sl, from) == side)) return true;
+        // Unknown CBC origin is not proof of hostility, especially when another mod spawned it.
+        return (e instanceof AbstractAutocannonProjectile || e instanceof AbstractBigCannonProjectile)
+                && launch == 0L && host == 0L && from == 0L && stamp == 0
+                && LaunchIdentity.stampCode(e) == 0 && LaunchIdentity.ownerPlayer(e) == null;
+    }
     private static final TagKey<EntityType<?>> EXEMPT = TagKey.create(Registries.ENTITY_TYPE,
             new ResourceLocation(RadarAddonMod.MOD_ID, "no_effect_by_aps"));
     private static final IdentityHashMap<ServerLevel, LinkedHashMap<UUID, Entity>> EXTRA = new IdentityHashMap<>();
@@ -57,8 +95,12 @@ public final class BeamPdAi {
     public static void join(EntityJoinLevelEvent event) {
         if (!(event.getLevel() instanceof ServerLevel sl)) return;
         Entity e = event.getEntity();
-        if (!(e instanceof AbstractAutocannonProjectile) && !(bomb(e) && !RwrScan.shouldIndex(e))) return;
+        boolean auto = e instanceof AbstractAutocannonProjectile;
+        boolean big = e instanceof AbstractBigCannonProjectile;
+        if (!auto && !big && !(bomb(e) && !RwrScan.shouldIndex(e))) return;
         if (!VsPhysics.isLiveLevel(sl)) return;
+        if (auto || big) recordCannon(sl, e);
+        if (big) return;
         var map = EXTRA.computeIfAbsent(sl, unused -> new LinkedHashMap<>());
         map.put(e.getUUID(), e);
         if (map.size() > 512) map.remove(map.keySet().iterator().next());

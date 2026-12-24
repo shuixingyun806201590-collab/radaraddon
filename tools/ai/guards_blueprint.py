@@ -58,7 +58,8 @@ CORE_CELLS['n1000']=(-3,-3,0)
 MOUNTS['n1000']=ANCHORS['n1000']=(-5,0,-2)
 KINDS['n1000']='cbc'
 ELEVATION['n1000']=(-5.,25.)
-TURRET_GLUE_TRIMS['n1000']={}
+# Exclude the fixed row of mount controllers and companion beneath the rotating shell.
+TURRET_GLUE_TRIMS['n1000']={(-5,0,-3,-4,2,3):(-5,1,-3,-4,2,3)}
 TURRET_BRIDGES['n1000']=()
 
 
@@ -134,6 +135,15 @@ def generate(model, source):
         if tag is not None:
             for k in ('x','y','z','KineticPos','Source','Network'):
                 tag.pop(k,None)
+            if model=='n1000' and state['Name'][1]=='taov_core:cannon_companion':
+                assert pos==(-5,0,-1)
+                mounts={'count':(4,4)}
+                for j,dz in enumerate((-1,-2,2,3)):
+                    mount=(pos[0],pos[1],pos[2]+dz)
+                    assert block(mount)['Name'][1]=='createbigcannons:cannon_mount'
+                    assert block((mount[0],2,mount[2]))['Name'][1].endswith('quickfiring_breech')
+                    mounts['element_'+str(j)]=(10,{'value':(4,(dz & 0x3ffffff)<<12)})
+                tag['saveloads'][1]['mount_pos']=(10,mounts)
             if model=='n1000' and state['Name'][1].startswith('radaraddon:track_giant_'):
                 # Let the new ship reconstruct the belt in its own shipyard.
                 for k in ('GiantSprocket','GiantMaster','Giant','GiantDmg','GiantWhy','GiantFront','Speed'):
@@ -181,6 +191,27 @@ def generate(model, source):
     # A controller glued to the turret disappears from the hull on assembly.
     for pos in (center,manager,core_pos):
         assert all(not all(b[i]<=pos[i]<b[i+3] for i in range(3)) for b in boxes), pos
+    if model=='n1000':
+        assert all(b[1]>=1 for b in boxes)
+        # CBC removes the four bores first. Check Create glue adjacency for the shell left behind.
+        shell={p for p in coords if p[1]>=1 and not block(p)['Name'][1].startswith('createbigcannons:')}
+        anchor=(-5,1,-1)
+        seen={anchor}
+        stack=[anchor]
+        while stack:
+            point=stack.pop()
+            for i in range(3):
+                for d in (-1,1):
+                    q=list(point)
+                    q[i]+=d
+                    q=tuple(q)
+                    if q not in shell or q in seen: continue
+                    if any(all(b[k]<=r[k]<b[k+3] for k in range(3) for r in (point,q)) for b in boxes):
+                        stack.append(q)
+                        seen.add(q)
+        assert anchor in shell and not any(block(p)['Name'][1]=='radaraddon:beam_pd' for p in seen)
+        print('Turret shell',len(seen),'cells, unglued above deck',len(shell-seen))
+        assert len(seen)>300
     assert len(blocks)==len(entries), 'Only exchange existing interior cells'
     anchor = offset(ANCHORS[model])
     root = {'DataVersion':(3,3465),'palette':(9,(10,states)),'blocks':(9,(10,blocks)),

@@ -97,8 +97,13 @@ public final class GroundTankSpawner {
     }
     @Nullable
     public static GroundTankBuild ally(ServerLevel level,Vec3 at,String team,String model){
+        return ally(level, at, team, model, 0);
+    }
+
+    @Nullable
+    public static GroundTankBuild ally(ServerLevel level, Vec3 at, String team, String model, double heading) {
         if (team == null || team.isBlank()) return null;
-        GroundTankBuild build = request(level, model, at, 0);
+        GroundTankBuild build = request(level, model, at, heading);
         if (build != null) build.alliedTeam = team;
         return build;
     }

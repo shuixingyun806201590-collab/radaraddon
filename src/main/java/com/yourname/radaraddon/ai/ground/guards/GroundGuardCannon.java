@@ -2,6 +2,7 @@ package com.yourname.radaraddon.ai.ground.guards;
 
 import com.verr1.taov.mixinduck.ICannonAccess;
 import com.yourname.radaraddon.ai.ground.body.GroundTaovTurret;
+import com.yourname.radaraddon.ai.ground.body.GiantTurret;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunFrame;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunHold;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunSpec;
@@ -24,6 +25,7 @@ final class GroundGuardCannon implements GroundGuardGun {
     private final long shipId;
     private final BlockEntity core, mountBlock;
     private final GroundTurretMount port;
+    private final boolean giant;
     private final GroundGunnery gun;
 
     private GroundGuardCannon(ServerLevel level, ServerLevel yard, long shipId, BlockEntity core, BlockEntity mount, String model) {
@@ -31,7 +33,7 @@ final class GroundGuardCannon implements GroundGuardGun {
         // CBC's fireShot exits its bore walk one cell past the barrel, moves one farther, then backs up two.
         // The bundled N90M trunnion is x=2 and the resulting spawn is the last barrel centre x=-7: nine blocks forward.
         // N1000 faces east (+X), with the mount at -5 and the final barrel at +16.
-        boolean giant = "n1000".equals(model);
+        giant = "n1000".equals(model);
         GroundGunSpec spec = new GroundGunSpec(24, 6, -5, 25, new double[] {-5}, 360, giant ? -90 : 90,
                 GroundGuardRules.CANNON_RELOAD, 8, -.05, .01, true, 200, giant ? 21 : 9, Integer.MAX_VALUE);
         port = new GroundTurretMount(level, shipId, mount.getBlockPos(), spec.yawSlewDps);
@@ -45,7 +47,7 @@ final class GroundGuardCannon implements GroundGuardGun {
         // N1000 has five mounts, including a central one without a breech.
         // The blueprint's primary mount is relative to the drive core, in shipyard axes.
         if ("n1000".equals(model)) {
-            var pos = core.getBlockPos().offset(-2, 3, -2);
+            var pos = GiantTurret.primary(core.getBlockPos());
             if (VsPhysics.shipId(VsPhysics.shipAt(yard, pos)) != shipId) return null;
             found[0] = ExistingBlockEntities.get(yard, pos);
         } else CrewShipScan.forEach(yard, ship, be -> {
@@ -59,7 +61,8 @@ final class GroundGuardCannon implements GroundGuardGun {
         if (!access.taov$isAssembled()) {
             // Only the first successful initialization may rebase TAOV mass. A destroyed/reassembled veteran must not heal.
             if (core.getPersistentData().getBoolean(INITIALIZED)) return null;
-            String failure = GroundTaovTurret.bringUp(yard, ship, be.getBlockPos(), shipId);
+            String failure = "n1000".equals(model) ? GiantTurret.assemble(yard, ship, be.getBlockPos(), shipId)
+                    : GroundTaovTurret.bringUp(yard, ship, be.getBlockPos(), shipId);
             if (failure != null) return null;
         }
         if (!core.getPersistentData().getBoolean(INITIALIZED)) {
@@ -85,6 +88,7 @@ final class GroundGuardCannon implements GroundGuardGun {
         gun.loadHe(target.shipId() == 0);
         gun.aimAt(new double[] {p.x, p.y, p.z}, new double[] {v.x, v.y, v.z}, target.radius());
         gun.tick();
+        if (giant) GiantTurret.follow(yard, shipId, mountBlock);
     }
 
     public void idle() {
@@ -92,6 +96,7 @@ final class GroundGuardCannon implements GroundGuardGun {
         gun.holdCurrent();
         // Support vehicles wait for the first contact before choosing an item for an empty slot.
         gun.tick(!core.getPersistentData().hasUUID("SupportOwner"));
+        if (giant) GiantTurret.follow(yard, shipId, mountBlock);
     }
     public Vec3 muzzle() { double[] p = gun.muzzle(); return p == null ? null : new Vec3(p[0], p[1], p[2]); }
 

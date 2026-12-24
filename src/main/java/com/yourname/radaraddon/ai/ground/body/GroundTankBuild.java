@@ -429,7 +429,7 @@ public final class GroundTankBuild {
 			return;
 		}
 		if (step == 2) {
-			telYard = findMount(yard(), ship);
+			telYard = "n1000".equals(bp.name) ? GiantTurret.primary(yard(), ship) : findMount(yard(), ship);
 			if (telYard == null) {
 				if (++waited >= TAOV_MOUNT_WAIT) {
 					turretFailed = true;
@@ -453,7 +453,8 @@ public final class GroundTankBuild {
 			return;   // assemble next tick (block entities settle)
 		}
 		// mount, then its cannon_companion, then TAOV's full-health mass, in one call (GroundTaovTurret)
-		String why = GroundTaovTurret.bringUp(yard, ship, telYard, shipId);
+		String why = "n1000".equals(bp.name) ? GiantTurret.assemble(yard, ship, telYard, shipId)
+                : GroundTaovTurret.bringUp(yard, ship, telYard, shipId);
 		if (why == null) {
 			finish(true, "ship " + shipId + " TAOV hull, turret assembled" + (tries > 0 ? " on attempt " + (tries + 1) : ""));
 			return;

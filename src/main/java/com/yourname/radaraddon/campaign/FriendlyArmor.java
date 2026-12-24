@@ -73,21 +73,14 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             if (team == null || team.isBlank() || !GroundIfvTargets.register(l, INDEX)) return fail(src,"友军身份尚未就绪");
             var bp = GroundTankSpawner.blueprint(l,model);
             if (bp == null || TaovAiBridge.schematicMissing("radaraddon-"+model)) return fail(src,"缺少 "+model+" 蓝图");
-            boolean giant = "n1000".equals(model);
-            Vec3 at = p.position().add(p.getLookAngle().multiply(1,0,1).normalize().scale(giant ? 36 : 16));
-            Vec3 ground = CampaignGroundTanks.spot(l,bp,at.x,at.z);
-            if (ground == null || Math.abs(ground.y-p.getY()) > 5 || !l.getWorldBorder().isWithinBounds(net.minecraft.core.BlockPos.containing(ground)))
-                return fail(src,"附近没有可用平地");
-            AABB box = new AABB(ground,ground.add(0,10,0)).inflate(giant ? 21 : 8,0,giant ? 21 : 8);
-            if (!l.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,box).isEmpty()) return fail(src,"生成点有人");
-            for (Object hull : VsPhysics.loadedShips(l)) {
-                AABB bounds = VsPhysics.worldBounds(hull);
-                if (bounds != null && bounds.intersects(box)) return fail(src,"生成点有载具");
-            }
+            FriendlyArmorPad pad = new FriendlyArmorPad(l, bp, p.getYRot());
+            Vec3 ground = pad.find(p.position());
+            if (ground == null) return fail(src, pad.reason());
             t = new FriendlyTank(l,p.getUUID(),UUID.randomUUID(),team);
             t.model=model;
-            t.build = GroundTankSpawner.ally(l,ground,team,model);
+            t.build = GroundTankSpawner.ally(l,ground,team,model,pad.heading);
             if (t.build == null) return fail(src,"车体队列已满或模板未加载");
+            t.build.streetCheck(() -> pad.stillClear(ground));
             ORDERS.put(t.owner,t);
             p.sendSystemMessage(Component.literal("友军 "+model+" 正在生成"));
             return 1;
@@ -331,6 +324,19 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         v.death=sd.fronts.clock();
         sd.setDirty();
     }
+    /** Explicit battlefield side only. Unregistered hulls still use TAOV team and ship IFF. */
+    public static int armorSide(ServerLevel l, long id) {
+        if (id == 0L) return 0;
+        FriendlyTank t = ACTIVE.get(id);
+        if (t != null && t.level == l) return 1;
+        var v = FRONT.get(id);
+        if (v != null && v.present(l)) return v.home ? 1 : -1;
+        TestVehicle test = TESTS.get(id);
+        if (test != null && test.level() == l && test.live()) return -1;
+        var tank = CampaignGroundTanks.byShip(id);
+        return tank != null && !TaovAiBridge.pooled(id) ? -1 : 0;
+    }
+
     public static boolean frontAlly(ServerLevel l,long id){
         var v=FRONT.get(id);
         return v!=null && v.home && v.present(l);

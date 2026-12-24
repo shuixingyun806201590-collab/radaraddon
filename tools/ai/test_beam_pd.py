@@ -76,6 +76,7 @@ stub("com.yourname.radaraddon.beampd.BeamPdAi", '''public class BeamPdAi {
  public static boolean ai;
  public static net.minecraft.world.entity.Entity shell,bomb;
  static boolean powered(long id){return ai;}
+ static boolean protectedRound(net.minecraft.server.level.ServerLevel l,long id,net.minecraft.world.entity.Entity e){return e.launchShip==95;}
  static int priorityNeed(net.minecraft.world.entity.Entity e){return e==null || !e.isAlive()?0:e==shell?8:e==bomb?28:0;}
  static void supplement(net.minecraft.server.level.ServerLevel l, net.minecraft.world.phys.Vec3 p, java.util.List<com.yourname.radaraddon.ActiveMissileSnap> s){}
 }''')
@@ -118,6 +119,11 @@ public class BeamRun {
   req(be.phase()==BeamPdTuning.P_READY && be.energyStorage().getEnergyStored()==0,"AI ready without stored energy");
   Entity slow=missile(0,65.5,-80);run(50);
   req(slow.isAlive()&&slow.data.getFloat(BeamPdBlockEntity.NBT_DOSE)>0,"AI missile low dose");
+  BeamPdAi.shell=missile(0,65.5,-440);BeamPdAi.shell.launchShip=95;run(3);
+  req(BeamPdAi.shell.isAlive()&&!BeamPdAi.shell.getUUID().equals(be.target()),"same-side CBC veto in both scans");
+  slow.launchShip=95;run(1);
+  req(!slow.getUUID().equals(be.target()),"release held target on identity correction");
+  slow.launchShip=0;
   BeamPdAi.shell=missile(0,65.5,-450);BeamPdAi.shell.threat=false;run(1);
   req(!BeamPdAi.shell.isAlive()&&slow.isAlive(),"CBC preempts missile, one tick");
   req(be.getUpdateTag().contains("cTx"),"single tick kill still renders");
@@ -242,7 +248,7 @@ MUTANTS = [
     ("beampd/BeamPdTuning.java", "return energy >= FE_FIRE;", "return energy >= 0;"),
     ("beam/BeamWeatherMath.java", "return rainingHere ? (thundering ? thunder : rain) : CLEAR;", "return thundering ? thunder : rainingHere ? rain : CLEAR;"),
     ("beam/BeamWeather.java", "boolean raining = level.isRainingAt(sky);", "boolean raining = level.isRainingAt(sky) || level.isThundering();"),
-    ("beampd/BeamPdBlockEntity.java", "if (IncomingMunitionFilter.ignoreForWarnAndAps(sl, VsPhysics.shipId(VsPhysics.shipAt(sl, worldPosition)), c, e)) { last = BeamPdStatus.R_FRIENDLY; continue; }", ""),
+    ("beampd/BeamPdBlockEntity.java", "if (protectedTarget(sl, c, e)) { last = BeamPdStatus.R_FRIENDLY; continue; }", ""),
     ("beampd/BeamPdBlockEntity.java", "if (clear(sl, c, aimPoint(e))) return e;", "if (true) return e;"),
     ("beampd/BeamPdBlockEntity.java", "boolean auto = SeaRamControl.autonomous(mode, leased);", "boolean auto = mode != SeaRamMode.OFF;"),
     ("beampd/BeamPdBlockEntity.java", "m -> m instanceof Enemy && m.isAlive() && !m.isRemoved());", "m -> m.isAlive() && !m.isRemoved());"),

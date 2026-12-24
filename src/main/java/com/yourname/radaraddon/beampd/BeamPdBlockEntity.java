@@ -335,16 +335,23 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
     /** Checks for a new munition target: valid threat, not own / allied (IFF), in reach, clear line of sight. */
     int vet(ServerLevel sl, Vec3 c, Entity t) {
         if (!valid(t)) return BeamPdStatus.R_NO_TARGET;
-        if (IncomingMunitionFilter.ignoreForWarnAndAps(sl, VsPhysics.shipId(VsPhysics.shipAt(sl, worldPosition)), c, t)) return BeamPdStatus.R_FRIENDLY;
+        if (protectedTarget(sl, c, t)) return BeamPdStatus.R_FRIENDLY;
         if (aimPoint(t).distanceTo(c) > BeamPdTuning.RANGE) return BeamPdStatus.R_OUT_OF_REACH;
         if (!clear(sl, c, aimPoint(t))) return BeamPdStatus.R_BLOCKED;
         return BeamPdStatus.R_NONE;
     }
 
     /** Held target, each tick: reach always, line of sight every LOS_RECHECK ticks (dropped after LOS_LOST_TICKS). */
+    private boolean protectedTarget(ServerLevel sl, Vec3 c, Entity t) {
+        long own = VsPhysics.shipId(VsPhysics.shipAt(sl, worldPosition));
+        return IncomingMunitionFilter.ignoreForWarnAndAps(sl, own, c, t)
+                || (aiPower && BeamPdAi.protectedRound(sl, own, t));
+    }
+
     private int vetHeld(ServerLevel sl, Vec3 c, Entity t, long now) {
         if (aimPoint(t).distanceTo(c) > (targetMob ? BeamPdTuning.MOB_RANGE : BeamPdTuning.RANGE)) return BeamPdStatus.R_OUT_OF_REACH;
         if (!targetMob && !valid(t)) return BeamPdStatus.R_LOST;
+        if (!targetMob && protectedTarget(sl, c, t)) return BeamPdStatus.R_FRIENDLY;
         if (now - losAt >= BeamPdTuning.LOS_RECHECK) {
             los = clear(sl, c, aimPoint(t));
             losAt = now;
@@ -363,7 +370,8 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
         for (ActiveMissileSnap snap : snaps) {
             if (++seen > BeamPdTuning.MAX_CANDIDATES) break;
             Entity e = ActiveMissileIndex.resolve(sl, snap.id());
-            if (BeamPdAi.priorityNeed(e) == 0 || IncomingMunitionFilter.ignoreForWarnAndAps(sl, owner, c, e)) continue;
+            if (BeamPdAi.priorityNeed(e) == 0 || IncomingMunitionFilter.ignoreForWarnAndAps(sl, owner, c, e)
+                    || BeamPdAi.protectedRound(sl, owner, e)) continue;
             Vec3 to = aimPoint(e);
             if (to.distanceTo(c) > BeamPdTuning.RANGE) continue;
             Object ship = VsPhysics.shipAt(sl, worldPosition);
@@ -393,7 +401,7 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
             if (++seen > BeamPdTuning.MAX_CANDIDATES) break;
             Entity e = ActiveMissileIndex.resolve(sl, s.id());
             if (!ApsInterceptorGuidance.isValidThreat(e)) continue;
-            if (IncomingMunitionFilter.ignoreForWarnAndAps(sl, VsPhysics.shipId(VsPhysics.shipAt(sl, worldPosition)), c, e)) { last = BeamPdStatus.R_FRIENDLY; continue; }
+            if (protectedTarget(sl, c, e)) { last = BeamPdStatus.R_FRIENDLY; continue; }
             if (aimPoint(e).distanceTo(c) > BeamPdTuning.RANGE) continue;
             if (tries++ >= BeamPdTuning.LOS_TRIES) break;
             if (clear(sl, c, aimPoint(e))) return e;
