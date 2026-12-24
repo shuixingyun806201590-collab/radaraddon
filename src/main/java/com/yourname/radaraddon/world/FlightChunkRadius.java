@@ -142,7 +142,10 @@ public final class FlightChunkRadius {
         boolean gearUp = enabled() && wheels != null && wheels.allGearClosed();
         s.recoveryDebt = !gearUp && holdExpand(p, s);
         s.recoveryBusy = p.getServer() != null && p.getServer().getAverageTickTime() > BUSY_MSPT;
-        int pressure = FlightFramePressure.forFlight(p.getUUID(), System.nanoTime(), s.agl, s.vy);
+        long now = System.nanoTime();
+        // Keep the existing height, approach and owner gates on the severe radius.
+        int pressure = FlightFramePressure.forFlight(p.getUUID(), now, s.agl, s.vy,
+                s.meshCoverage && s.radius.flying && TerrainPacing.streaming(p.getUUID(), now));
         // Pacing the outer rings must not shrink the landing radius or
         // slow the first two rings when the gear reopens the terrain.
         int restorePressure = s.radius.effective > ChunkSendSpread.NEAR
@@ -221,7 +224,13 @@ public final class FlightChunkRadius {
 
     static int take(ServerPlayer p, ChunkSendQueue q, int n, long[] out) {
         FlightChunkPlayer s = PLAYERS.get(p);
-        if (s == null || !s.active()) return q.take(p.getLastSectionPos().x(), p.getLastSectionPos().z(), n, out);
+        if (s == null || !s.active()) {
+            // The legacy spread queue also contains only non-near chunks.
+            long now = System.nanoTime();
+            if (TerrainPacing.streaming(p.getUUID(), now))
+                n = TerrainPacing.outerBatch(p.getUUID(), now, n, q.size());
+            return q.take(p.getLastSectionPos().x(), p.getLastSectionPos().z(), n, out);
+        }
         if (s.radius.flying && !s.landing && s.meshCoverage)
             n = FlightFramePressure.batch(n, FlightFramePressure.forFlight(p.getUUID(), System.nanoTime(), s.agl, s.vy));
         // Both the native and Chunk Sending paths have already bypassed near chunks.

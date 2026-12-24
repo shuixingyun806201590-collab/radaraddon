@@ -50,8 +50,12 @@ public final class FlightFramePressure {
     }
 
     public static int forFlight(UUID player, long now, double agl, double vy) {
+        return forFlight(player, now, agl, vy, false);
+    }
+
+    static int forFlight(UUID player, long now, double agl, double vy, boolean streaming) {
         if (!(agl >= 48) || (vy < -0.5 && agl < 256) || !player.equals(owner)) return 0;
-        return recent(now);
+        return streaming ? 2 : recent(now);
     }
 
     public static int radius(int configured, boolean high, int pressure) {

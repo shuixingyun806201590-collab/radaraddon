@@ -14,11 +14,39 @@ public final class TerrainPacing {
     private static long entityNs, beforeRenderNs, packetNs;
     private static volatile long packetUntil;
     private static volatile int packetTier;
+    private static int packets, windowPackets, windowLate;
+    private static long windowStart;
+    private static volatile long streamUntil;
+
+    // Many cheap decodes may never cross the per-frame time threshold.
+    // Latch only while arrivals coincide with slow frames AND heap pressure.
+    private static void streamWindow(long now, long dt, boolean highHeap) {
+        windowPackets += packets;
+        if (dt >= 32_000_000L) windowLate++;
+        if (now - windowStart < 250_000_000L) return;
+        if (highHeap && windowPackets >= 8 && windowLate >= 2)
+            streamUntil = now + 1_250_000_000L;
+        windowStart = now;
+        windowPackets = windowLate = 0;
+    }
+
+    public static boolean streaming(long now) {
+        return streamUntil != 0 && now < streamUntil && now < expires;
+    }
+
+    static boolean streaming(UUID player, long now) {
+        return player != null && player.equals(host) && streaming(now);
+    }
+
+    static int aheadBudget(UUID player, long now, int requested) {
+        return streaming(player, now) ? Math.min(requested, 1) : requested;
+    }
 
     /** Client main thread, after vanilla finished a chunk. Only publish a short
      * lease. A Netty callback must never queue, reorder or drop terrain here. */
     public static void packet(long elapsed,long now) {
         if (OFF || elapsed<=0 || last==0 || now<=last || now-last>2_000_000_000L) return;
+        packets++;
         packetNs+=elapsed;
         int demand=packetNs>=6_000_000L ? 2 : packetNs>=2_500_000L ? 1 : 0;
         if (demand==0) return;
@@ -30,8 +58,10 @@ public final class TerrainPacing {
     /** Applies only to already paced outer-ring packets to the integrated host.
      * Backlog relief prevents repeated bursts from starving fast flight. */
     static int outerBatch(UUID player,long now,int requested,int backlog) {
-        if (player==null || !player.equals(host) || now>=packetUntil) return requested;
-        int cap=packetTier==2 ? 2 : 4;
+        if (player==null || !player.equals(host)) return requested;
+        boolean stream = streaming(now);
+        if (!stream && now>=packetUntil) return requested;
+        int cap=stream || packetTier==2 ? 2 : 4;
         if (backlog>=64) cap=Math.max(cap,6);
         else if (backlog>=24) cap=Math.max(cap,4);
         return Math.min(requested,cap);
@@ -84,10 +114,13 @@ public final class TerrainPacing {
             level = late = 0;
             beforeRenderNs = 0;
             contentionUntil = packetUntil = 0;
-            packetTier = 0;
+            packetTier = windowPackets = windowLate = 0;
+            windowStart = now;
+            streamUntil = 0;
             activeUntil = strongUntil = softUntil = expires = now;
             host = localHost;
         } else {
+            streamWindow(now, dt, highHeap);
             beforeRenderNs = entityNs;
             boolean burst = arrivals >= 4 || ships >= 8;
             boolean costly = meshNs >= 3_000_000L || glNs >= 4_000_000L;
@@ -106,7 +139,7 @@ public final class TerrainPacing {
             expires = now + 550_000_000L;
         }
         last = reset ? 0 : now;
-        arrivals = ships = 0;
+        arrivals = ships = packets = 0;
         packetNs = entityNs = meshNs = glNs = 0;
     }
 

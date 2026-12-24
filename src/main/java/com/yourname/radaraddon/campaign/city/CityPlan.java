@@ -254,7 +254,7 @@ public final class CityPlan {
 
     // Insert distinct columns in exactly their first write order. Outside the
     // grade square (e.g. an airport approach) keep the unbounded original path.
-    void collectFootprint(int x0, int z0, int n) {
+    java.util.function.LongPredicate collectFootprint(int x0, int z0, int n) {
         java.util.BitSet seen = new java.util.BitSet(n * n);
         forEach((x, y, z, id) -> {
             int i = x - x0, j = z - z0;
@@ -264,6 +264,12 @@ public final class CityPlan {
             }
             footprint.add(cell(x, z));
         });
+        // The immediately following grading pass walks this same square.
+        // Keep the public set and its iteration order for all later users.
+        return cell -> {
+            int i = cellX(cell) - x0, j = cellZ(cell) - z0;
+            return i >= 0 && j >= 0 && i < n && j < n ? seen.get(i * n + j) : footprint.contains(cell);
+        };
     }
 
     // No boxed Long per block. Only distance is consumed, never BFS tie order.

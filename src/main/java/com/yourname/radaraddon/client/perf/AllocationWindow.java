@@ -19,6 +19,9 @@ final class AllocationWindow {
         if (name.startsWith("DH-")) return 3;
         if (name.endsWith(" - Light")) return 4;
         if (name.startsWith("Worker-Main-")) return 5;
+        if (name.equals("radaraddon-campaign-city")) return 16;
+        if (name.equals("radaraddon-campaign-roads")) return 17;
+        if (name.equals("radaraddon-campaign-files")) return 18;
         if (name.startsWith("radaraddon-campaign")) return 6;
         if (name.equals("Render thread")) return 7;
         if (name.equals("Server thread")) return 8;
@@ -49,7 +52,7 @@ final class AllocationWindow {
             Arrays.sort(current);
             long[] next=bean.getThreadAllocatedBytes(current);
             long max=0,total=0,top=-1;
-            long[] amounts = new long[16];
+            long[] amounts = new long[19];
             long otherMax=0, otherId=-1;
             byte[] nextGroups = new byte[current.length];
             for(int i=0;i<current.length;i++){
@@ -71,13 +74,14 @@ final class AllocationWindow {
                 var info=bean.getThreadInfo(top,0);
                 var runtime=Runtime.getRuntime();
                 var unknown=otherId<0 ? null : otherId==top ? info : bean.getThreadInfo(otherId,0);
-                RadarAddonMod.LOGGER.info("[AllocationWindow] ms={} heapMiB={} maxMiB={} gcDelta={} survivingThreadsMiB={} top={} topMiB={} c2meMiB={} dhGenMiB={} dhOtherMiB={} lightMiB={} workerMiB={} campaignMiB={} renderMiB={} serverMiB={} otherMiB={} dhDeferrals={} heightMiB={} meshMiB={} vsMiB={} gpsMiB={} netMiB={} addonMiB={} commonPoolMiB={} unknownTop={} unknownMiB={}",
+                RadarAddonMod.LOGGER.info("[AllocationWindow] ms={} heapMiB={} maxMiB={} gcDelta={} survivingThreadsMiB={} top={} topMiB={} c2meMiB={} dhGenMiB={} dhOtherMiB={} lightMiB={} workerMiB={} campaignMiB={} renderMiB={} serverMiB={} otherMiB={} dhDeferrals={} heightMiB={} meshMiB={} vsMiB={} gpsMiB={} netMiB={} addonMiB={} commonPoolMiB={} unknownTop={} unknownMiB={} cityMiB={} roadsMiB={} filesMiB={} streamPacing={}",
                         (now-previous)/1000000,(runtime.totalMemory()-runtime.freeMemory())>>20,runtime.maxMemory()>>20,
                         gc-collections,total>>20,info==null?"exited":info.getThreadName(),max>>20,
                         amounts[1]>>20,amounts[2]>>20,amounts[3]>>20,amounts[4]>>20,amounts[5]>>20,
-                        amounts[6]>>20,amounts[7]>>20,amounts[8]>>20,amounts[0]>>20,GenerationPressure.drainDeferrals(),amounts[9]>>20,
+                        (amounts[6]+amounts[16]+amounts[17]+amounts[18])>>20,amounts[7]>>20,amounts[8]>>20,amounts[0]>>20,GenerationPressure.drainDeferrals(),amounts[9]>>20,
                         amounts[10]>>20,amounts[11]>>20,amounts[12]>>20,amounts[13]>>20,amounts[14]>>20,amounts[15]>>20,
-                        unknown==null?"-":unknown.getThreadName(),otherMax>>20);
+                        unknown==null?"-":unknown.getThreadName(),otherMax>>20,amounts[16]>>20,amounts[17]>>20,amounts[18]>>20,
+                        com.yourname.radaraddon.world.TerrainPacing.streaming(now));
             }
             groups=nextGroups;ids=current;bytes=next;previous=now;collections=gc;
         } catch(RuntimeException | LinkageError unsupported){unavailable=true;}

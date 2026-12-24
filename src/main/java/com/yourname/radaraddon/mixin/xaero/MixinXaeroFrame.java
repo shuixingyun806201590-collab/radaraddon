@@ -14,7 +14,22 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets="xaero.map.MapProcessor", remap=false)
 abstract class MixinXaeroFrame {
-    @Unique private long radaraddon$beforeTile;
+    @Unique private long radaraddon$beforeTile, radaraddon$resumeTiles;
+
+    // This exact max feeds the initial remaining-nanos local (slot 21).
+    // Native no-budget path still runs postUpload, cache and queue bookkeeping.
+    @ModifyExpressionValue(method="onRenderProcess", require=1,
+        at=@At(value="INVOKE", target="Ljava/lang/Math;max(JJ)J", ordinal=1))
+    private long radaraddon$tileAllowance(long budget) {
+        var mc = Minecraft.getInstance();
+        if (mc.screen != null || mc.level == null) {
+            radaraddon$resumeTiles = 0;
+            return budget;
+        }
+        long now = System.nanoTime();
+        if (radaraddon$resumeTiles != 0 && now < radaraddon$resumeTiles) return 0;
+        return Math.min(budget, 1_250_000L);
+    }
 
     @Inject(method="onRenderProcess", require=1, at=@At(value="INVOKE",
         target="Lxaero/map/region/texture/RegionTexture;preUpload(Lxaero/map/MapProcessor;Lxaero/map/biome/BlockTintProvider;Lxaero/map/region/OverlayManager;Lxaero/map/region/LeveledRegion;ZLxaero/map/cache/BlockStateShortShapeCache;)V"))
@@ -28,7 +43,12 @@ abstract class MixinXaeroFrame {
         long start = radaraddon$beforeTile;
         if (start == 0L) return nativeCost;
         radaraddon$beforeTile = 0L;
-        long elapsed = System.nanoTime() - start;
+        long now = System.nanoTime();
+        long elapsed = now - start;
+        // Repay expensive preUpload work over subsequent frames. Bounded
+        // even when a tile coincided with a GC pause or the window lost focus.
+        if (elapsed >= 1_250_000L)
+            radaraddon$resumeTiles = now + Math.min(80_000_000L, elapsed * 8);
         // Once a single tile overruns the frame allowance, finish the current
         // tile but don't start another costly one from this frame's budget.
         return Math.max(nativeCost, elapsed >= 1_250_000L ? Math.max(elapsed, remaining) : elapsed);
