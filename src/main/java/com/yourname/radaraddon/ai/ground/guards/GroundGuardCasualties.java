@@ -256,7 +256,7 @@ public final class GroundGuardCasualties {
             if (!state.campaignSettled) {
                 state.campaignSettled = true;
                 CampaignUnit unit = CampaignSavedData.get(state.level).byShip(state.shipId);
-                if (unit != null && unit.alive() && ("radaraddon:n54".equals(unit.blueprint) || "radaraddon:n90m".equals(unit.blueprint) || "radaraddon:z90m".equals(unit.blueprint)))
+                if (unit != null && unit.alive() && ("radaraddon:n1000".equals(unit.blueprint) || "radaraddon:n54".equals(unit.blueprint) || "radaraddon:n90m".equals(unit.blueprint) || "radaraddon:z90m".equals(unit.blueprint)))
                     CampaignCombat.damage(state.level, unit, unit.hp, null);
             }
             long age = state.level.getGameTime() - state.deadAt;

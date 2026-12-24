@@ -38,3 +38,4 @@ radaraddon-ifv8.nbt
 radaraddon-n90m.nbt
 radaraddon-z90m.nbt
 radaraddon-n54.nbt
+radaraddon-n1000.nbt

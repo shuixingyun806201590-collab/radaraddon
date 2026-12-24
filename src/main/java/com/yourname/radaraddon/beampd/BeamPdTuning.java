@@ -55,6 +55,11 @@ public final class BeamPdTuning {
     }
 
     /** Lasing ticks to kill a munition that needs {@code need} hits (Integer.MAX_VALUE when it cannot). */
+    public static double aiDose(double dist, double weather, int need) {
+        double scale = need == NEED_SHELL ? 32 : need == NEED_BOMB ? 40 : 0.06;
+        return dose(dist, weather) * scale;
+    }
+
     public static int ticksToKill(double dist, double weather, int need) {
         double d = dose(dist, weather);
         return d <= 0 ? Integer.MAX_VALUE : (int) Math.ceil(need / d - 1e-9);

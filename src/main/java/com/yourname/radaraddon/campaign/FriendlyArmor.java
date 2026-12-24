@@ -48,7 +48,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         var root = Commands.literal("tank");
         var spawn=Commands.literal("spawn").requires(c -> c.hasPermission(2))
                 .executes(c -> order(c.getSource(),"spawn",null));
-        for(String type:List.of("truck","ifv8","n54","n90m","z90m"))
+        for(String type:List.of("truck","ifv8","n54","n90m","z90m","n1000"))
             spawn.then(Commands.literal(type).executes(c->order(c.getSource(),"spawn-"+type,null)));
         root.then(spawn);
         for (String verb : List.of("status","auto","hold","follow","escort","withdraw","cease","resume","dismiss"))
@@ -73,11 +73,12 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             if (team == null || team.isBlank() || !GroundIfvTargets.register(l, INDEX)) return fail(src,"友军身份尚未就绪");
             var bp = GroundTankSpawner.blueprint(l,model);
             if (bp == null || TaovAiBridge.schematicMissing("radaraddon-"+model)) return fail(src,"缺少 "+model+" 蓝图");
-            Vec3 at = p.position().add(p.getLookAngle().multiply(1,0,1).normalize().scale(16));
+            boolean giant = "n1000".equals(model);
+            Vec3 at = p.position().add(p.getLookAngle().multiply(1,0,1).normalize().scale(giant ? 36 : 16));
             Vec3 ground = CampaignGroundTanks.spot(l,bp,at.x,at.z);
             if (ground == null || Math.abs(ground.y-p.getY()) > 5 || !l.getWorldBorder().isWithinBounds(net.minecraft.core.BlockPos.containing(ground)))
                 return fail(src,"附近没有可用平地");
-            AABB box = new AABB(ground,ground.add(0,10,0)).inflate(8,0,8);
+            AABB box = new AABB(ground,ground.add(0,10,0)).inflate(giant ? 21 : 8,0,giant ? 21 : 8);
             if (!l.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,box).isEmpty()) return fail(src,"生成点有人");
             for (Object hull : VsPhysics.loadedShips(l)) {
                 AABB bounds = VsPhysics.worldBounds(hull);
@@ -259,7 +260,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
     }
 
     private static boolean supported(String name){
-        return "n54".equalsIgnoreCase(name)||"n90m".equalsIgnoreCase(name)||"z90m".equalsIgnoreCase(name)||"ifv8".equalsIgnoreCase(name)||"truck".equalsIgnoreCase(name);
+        return "n1000".equalsIgnoreCase(name)||"n54".equalsIgnoreCase(name)||"n90m".equalsIgnoreCase(name)||"z90m".equalsIgnoreCase(name)||"ifv8".equalsIgnoreCase(name)||"truck".equalsIgnoreCase(name);
     }
 
     // A front vehicle shares target discovery with personal armor, but never enters ORDERS.

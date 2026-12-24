@@ -75,7 +75,7 @@ public final class GroundGuardCombat {
         if ((state.gun == null || !state.gun.available()) && now >= state.nextFind) {
             if (state.gun != null) state.gun.release();
             state.nextFind = now + GroundGuardRules.DEVICE_SCAN_INTERVAL;
-            state.gun = GroundGuardRules.cannon(model) ? GroundGuardCannon.find(level, id, core) : GroundGuardHeavyGun.find(level, id);
+            state.gun = GroundGuardRules.cannon(model) ? GroundGuardCannon.find(level, id, core, model) : GroundGuardHeavyGun.find(level, id);
             state.searchNow(now, state.gun == null ? "等待原生主武器" : "主武器已连接");
         }
         if (!com.yourname.radaraddon.campaign.FriendlyArmor.ready(level, id, core)) {

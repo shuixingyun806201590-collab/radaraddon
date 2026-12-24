@@ -53,6 +53,15 @@ CORE_CELLS['n54']=(3,-1,0)
 TURRET_GLUE_TRIMS['n54']={}
 
 
+SLOTS['n1000']=((0,-3,0),(1,-3,0))
+CORE_CELLS['n1000']=(-3,-3,0)
+MOUNTS['n1000']=ANCHORS['n1000']=(-5,0,-2)
+KINDS['n1000']='cbc'
+ELEVATION['n1000']=(-5.,25.)
+TURRET_GLUE_TRIMS['n1000']={}
+TURRET_BRIDGES['n1000']=()
+
+
 def ints(values):
     return 9, (3, list(values))
 
@@ -117,6 +126,10 @@ def generate(model, source):
         if tag is not None:
             for k in ('x','y','z','KineticPos','Source','Network'):
                 tag.pop(k,None)
+            if model=='n1000' and state['Name'][1].startswith('radaraddon:track_giant_'):
+                # Let the new ship reconstruct the belt in its own shipyard.
+                for k in ('GiantSprocket','GiantMaster','Giant','GiantDmg','GiantWhy','GiantFront','Speed'):
+                    tag.pop(k,None)
         if state['Name'][1]==CORE:
             cores.append(offset(pos))
         if state['Name'][1]=='radaraddon:aps_type_2_green':
@@ -139,6 +152,8 @@ def generate(model, source):
     for group in v['entityData'][1].values():
         for entry in group[1][1]:
             entity = entry['entity'][1]
+            if model=='n1000' and entity['id'][1] in ('minecraft:wandering_trader','minecraft:trader_llama'):
+                continue
             assert entity['id'][1]=='create:super_glue'
             local = [dbl(x)-o for x,o in zip(entity['Pos'][1][1],origin)]
             bounds = [a+dbl(x) for k in ('From','To') for a,x in zip(local,entity[k][1][1])]
@@ -179,12 +194,30 @@ def generate(model, source):
 
 
 if __name__=='__main__':
-    manifest = json.loads((FIXTURES/'manifest.json').read_text('utf8'))
-    manifest['vehicles'].update(json.loads((FIXTURES.parent/'motorized/manifest.json').read_text('utf8'))['vehicles'])
+    if '--n1000' in sys.argv:
+        src = Path(sys.argv[sys.argv.index('--n1000')+1]).resolve()
+        manifest = {'vehicles':{'N1000':{'file':src,'entities':10,
+            'sha256':'a0fc5a3312ffd1d6b25bfde108e07855bf0582a8748982c3550c6b896ed23477'}}}
+    else:
+        manifest = json.loads((FIXTURES/'manifest.json').read_text('utf8'))
+        manifest['vehicles'].update(json.loads((FIXTURES.parent/'motorized/manifest.json').read_text('utf8'))['vehicles'])
     for name,source in manifest['vehicles'].items():
         if '--motor-only' in sys.argv and name!='N54':continue
         model = name.lower()
         root,taov = generate(model,source)
+        if model=='n1000':
+            blocks=root['blocks'][1][1]
+            states=root['palette'][1][1]
+            def of_type(name):
+                return [e for e in blocks if states[e['state'][1]]['Name'][1]==name]
+            assert len(blocks)==2824 and root['size']==ints((34,10,20))
+            assert len(of_type('radaraddon:beam_pd'))==2
+            assert all(e['nbt'][1]['PdMode'][1]==0 for e in of_type('radaraddon:beam_pd'))
+            assert len(of_type('createbigcannons:cannon_mount'))==5
+            assert len(of_type('radaraddon:track_giant_road'))==320
+            assert of_type(CORE)[0]['nbt'][1]['DriveModel'][1]==model
+            assert all(len(of_type('taov_core:'+k))==1 for k in ('ai_schematic','ai_manager'))
+            assert all('GiantSprocket' not in b.get('nbt',(10,{}))[1] for b in blocks)
         for path,data in [(DATA/f'ground_blueprints/{model}.nbt',root),
                           (DATA/f'ai_schematics/radaraddon-{model}.nbt',taov)]:
             if '--check' not in sys.argv:

@@ -9,7 +9,7 @@ public final class GroundGuardRules {
     private GroundGuardRules() {}
 
     public static boolean hasAps(String model){return "n90m".equals(model) || "z90m".equals(model);}
-    public static boolean cannon(String model){return "n90m".equals(model) || "n54".equals(model);}
+    public static boolean cannon(String model){return "n90m".equals(model) || "n54".equals(model) || "n1000".equals(model);}
     public static boolean supports(String model) { return cannon(model) || "z90m".equals(model); }
 
     /** An expired or missing cooldown is ready; a clock rollback requires a fresh full cycle. */

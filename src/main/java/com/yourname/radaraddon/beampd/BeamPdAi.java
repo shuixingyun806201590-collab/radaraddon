@@ -1,0 +1,88 @@
+package com.yourname.radaraddon.beampd;
+
+import com.yourname.radaraddon.ActiveMissileSnap;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.arena.TaovAiBridge;
+import com.yourname.radaraddon.combat.RwrScan;
+import com.yourname.radaraddon.firecontrol.FireControlShellTrace;
+import com.yourname.radaraddon.munitions.AiCombatMass;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile;
+
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.UUID;
+
+/** Server-thread supplement for rounds absent from the shared missile / big cannon index. */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
+public final class BeamPdAi {
+    private BeamPdAi() {}
+    private static final TagKey<EntityType<?>> EXEMPT = TagKey.create(Registries.ENTITY_TYPE,
+            new ResourceLocation(RadarAddonMod.MOD_ID, "no_effect_by_aps"));
+    private static final IdentityHashMap<ServerLevel, LinkedHashMap<UUID, Entity>> EXTRA = new IdentityHashMap<>();
+
+    static boolean powered(long ship) {
+        return ship > 0 && AiCombatMass.isTaovAi(ship) && !TaovAiBridge.pooled(ship);
+    }
+
+    private static boolean bomb(Entity e) {
+        return e instanceof AbstractArrow && e.getClass().getName().startsWith("com.yourname.radaraddon.")
+                && BeamPdKill.isBomb(e);
+    }
+
+    static int priorityNeed(Entity e) {
+        if (e == null || !e.isAlive() || e.isRemoved() || e.getType().is(EXEMPT)) return 0;
+        if (e instanceof AbstractAutocannonProjectile round)
+            return round.isInGround() ? 0 : BeamPdTuning.NEED_SHELL;
+        if (FireControlShellTrace.isCiwsCannonShell(e)) return BeamPdTuning.NEED_SHELL;
+        return bomb(e) ? BeamPdTuning.NEED_BOMB : 0;
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void join(EntityJoinLevelEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel sl)) return;
+        Entity e = event.getEntity();
+        if (!(e instanceof AbstractAutocannonProjectile) && !(bomb(e) && !RwrScan.shouldIndex(e))) return;
+        if (!VsPhysics.isLiveLevel(sl)) return;
+        var map = EXTRA.computeIfAbsent(sl, unused -> new LinkedHashMap<>());
+        map.put(e.getUUID(), e);
+        if (map.size() > 512) map.remove(map.keySet().iterator().next());
+    }
+
+    @SubscribeEvent
+    public static void leave(EntityLeaveLevelEvent event) {
+        if (event.getLevel() instanceof ServerLevel sl) {
+            var map = EXTRA.get(sl);
+            if (map != null) map.remove(event.getEntity().getUUID(), event.getEntity());
+        }
+    }
+
+    @SubscribeEvent
+    public static void unload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel sl) EXTRA.remove(sl);
+    }
+
+    static void supplement(ServerLevel sl, Vec3 center, List<ActiveMissileSnap> snaps) {
+        var map = EXTRA.get(sl);
+        if (map == null) return;
+        for (Entity e : map.values()) {
+            if (e.isAlive() && e.position().distanceToSqr(center) <= BeamPdTuning.RANGE * BeamPdTuning.RANGE)
+                snaps.add(new ActiveMissileSnap(e.getUUID(), e.position(), sl.getGameTime()));
+        }
+    }
+}

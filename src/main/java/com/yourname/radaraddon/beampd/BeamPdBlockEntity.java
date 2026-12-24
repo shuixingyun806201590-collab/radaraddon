@@ -78,7 +78,7 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
     private boolean los = true;
     private long losAt;
     private int blocked;
-    private boolean powered;
+    private boolean powered, aiPower;
     private long burstUntil;
     // Read-outs (runtime).
     private int lastResult = BeamPdStatus.R_NONE, lastSource = BeamPdStatus.S_NONE, lastTargetDist = -1, kills, dosePct;
@@ -89,6 +89,7 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
     // Client view (from the update tag).
     @Nullable private Vec3 beamTo;
     private int clientKills;
+    @Nullable private Vec3 lastImpact;
     private final float[] shown = {Float.NaN, 0f, 0f, 0f};
     private long shownAt;
 
@@ -108,7 +109,7 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
     public long phaseAt() { return phaseAt; }
     public SeaRamMode mode() { return mode; }
     public boolean mobs() { return mobs; }
-    public int energy() { return energy.getEnergyStored(); }
+    public int energy() { return aiPower ? BeamPdTuning.FE_CAPACITY : energy.getEnergyStored(); }
     public BeamPdEnergy energyStorage() { return energy; }
     public int drawPerSec() { return drawPerSec; }
     public double weather() { return weather; }
@@ -186,6 +187,10 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
 
     void serverTick(ServerLevel sl, BlockPos pos) {
         long now = sl.getGameTime();
+        lastImpact = null;
+        long owner = VsPhysics.shipId(VsPhysics.shipAt(sl, pos));
+        boolean supplied = BeamPdAi.powered(owner);
+        if (aiPower != supplied) { dropTarget(); aiPower = supplied; }
         boolean leased = SeaRamControl.leased(now, leaseUntil);
         if (!leased) { ecsConsole = null; ecsTarget = null; if (source == BeamPdStatus.S_ECS) dropTarget(); }
         if (now % 20 == Math.floorMod(pos.asLong(), 20)) weather = BeamWeather.factor(sl, pos, BeamPdTuning.RAIN, BeamPdTuning.THUNDER);
@@ -205,6 +210,10 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
             dropTarget();
         }
         long phaseKey = Math.floorMod(pos.asLong(), BeamPdTuning.SEARCH_TICKS);
+        if (aiPower && auto && (t == null || targetMob || BeamPdAi.priorityNeed(t) == 0)) {
+            Entity urgent = findPriority(sl, c, owner);
+            if (urgent != null) { take(urgent, false, BeamPdStatus.S_AUTO); t = urgent; }
+        }
         if (t == null && (auto || burst) && BeamPdTuning.canLase(energy()) && Math.floorMod(now - phaseKey, BeamPdTuning.SEARCH_TICKS) == 0) {
             Entity m = findThreat(sl, c);
             if (m != null) { take(m, false, burst && !auto ? BeamPdStatus.S_REDSTONE : BeamPdStatus.S_AUTO); t = m; }
@@ -229,8 +238,9 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
             Vec3 local = ship == null ? los0 : VsPhysics.directionToLocal(ship, los0, false);
             if (local != null && local.lengthSqr() > 1e-6) {
                 float wy = BeamPdGeometry.yawOf(local), wp = BeamPdGeometry.pitchOf(local);
-                yaw = BeamPdTuning.slewYaw(yaw, wy, BeamPdTuning.YAW_RATE);
-                pitch = BeamPdTuning.slewPitch(pitch, wp, BeamPdTuning.PITCH_RATE);
+                boolean quick = aiPower && !targetMob && BeamPdAi.priorityNeed(t) != 0;
+                yaw = BeamPdTuning.slewYaw(yaw, wy, quick ? 60f : BeamPdTuning.YAW_RATE);
+                pitch = BeamPdTuning.slewPitch(pitch, wp, quick ? 45f : BeamPdTuning.PITCH_RATE);
                 lase = BeamPdTuning.aligned(yaw, pitch, wy, wp) && los && BeamPdTuning.canLase(energy());
             }
             idle = 0;
@@ -241,15 +251,15 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
                 pitch = BeamPdTuning.slewPitch(pitch, 0, BeamPdTuning.PITCH_RATE / 2);
             }
         }
-        boolean want = t != null && BeamPdTuning.canLase(energy());
+        boolean want = (aiPower && auto) || (t != null && BeamPdTuning.canLase(energy()));
         int was = phase;
         int next = BeamPdTuning.next(phase, want, lase, (int) Math.min(Integer.MAX_VALUE, now - phaseAt), idle);
         if (next != phase) { phase = next; phaseAt = now; }
-        if (!energy.draw(BeamPdTuning.draw(phase))) {
+        if (!aiPower && !energy.draw(BeamPdTuning.draw(phase))) {
             if (phase == BeamPdTuning.P_LASING) { phase = BeamPdTuning.P_READY; phaseAt = now; }
             note(BeamPdStatus.R_NO_POWER, source);
         } else {
-            drawAcc += BeamPdTuning.draw(phase);
+            if (!aiPower) drawAcc += BeamPdTuning.draw(phase);
         }
         if (now % 20 == 0) { drawPerSec = drawAcc; drawAcc = 0; }
         if (phase == BeamPdTuning.P_LASING && t != null) lase(sl, c, t, now);
@@ -276,12 +286,14 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
             }
             return;
         }
-        int need = BeamPdKill.need(t);
-        float dose = t.getPersistentData().getFloat(NBT_DOSE) + (float) BeamPdTuning.dose(dist, weather);
+        int need = aiPower ? BeamPdAi.priorityNeed(t) : BeamPdKill.need(t);
+        if (need == 0) need = BeamPdTuning.NEED_MISSILE;
+        float dose = t.getPersistentData().getFloat(NBT_DOSE) + (float) (aiPower ? BeamPdTuning.aiDose(dist, weather, need) : BeamPdTuning.dose(dist, weather));
         t.getPersistentData().putFloat(NBT_DOSE, dose);
         dosePct = (int) Math.min(100, Math.round(100.0 * dose / need));
         lastResult = BeamPdStatus.R_LASING;
         if (dose >= need) {
+            lastImpact = aimPoint(t);
             BeamPdKill.kill(sl, worldPosition, t);
             kills++;
             lastResult = BeamPdStatus.R_KILLED;
@@ -322,7 +334,7 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
 
     /** Checks for a new munition target: valid threat, not own / allied (IFF), in reach, clear line of sight. */
     int vet(ServerLevel sl, Vec3 c, Entity t) {
-        if (!ApsInterceptorGuidance.isValidThreat(t)) return BeamPdStatus.R_NO_TARGET;
+        if (!valid(t)) return BeamPdStatus.R_NO_TARGET;
         if (IncomingMunitionFilter.ignoreForWarnAndAps(sl, VsPhysics.shipId(VsPhysics.shipAt(sl, worldPosition)), c, t)) return BeamPdStatus.R_FRIENDLY;
         if (aimPoint(t).distanceTo(c) > BeamPdTuning.RANGE) return BeamPdStatus.R_OUT_OF_REACH;
         if (!clear(sl, c, aimPoint(t))) return BeamPdStatus.R_BLOCKED;
@@ -332,13 +344,43 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
     /** Held target, each tick: reach always, line of sight every LOS_RECHECK ticks (dropped after LOS_LOST_TICKS). */
     private int vetHeld(ServerLevel sl, Vec3 c, Entity t, long now) {
         if (aimPoint(t).distanceTo(c) > (targetMob ? BeamPdTuning.MOB_RANGE : BeamPdTuning.RANGE)) return BeamPdStatus.R_OUT_OF_REACH;
-        if (!targetMob && !ApsInterceptorGuidance.isValidThreat(t)) return BeamPdStatus.R_LOST;
+        if (!targetMob && !valid(t)) return BeamPdStatus.R_LOST;
         if (now - losAt >= BeamPdTuning.LOS_RECHECK) {
             los = clear(sl, c, aimPoint(t));
             losAt = now;
         }
         blocked = los ? 0 : blocked + 1;
         return blocked >= BeamPdTuning.LOS_LOST_TICKS ? BeamPdStatus.R_BLOCKED : BeamPdStatus.R_NONE;
+    }
+
+    @Nullable
+    private Entity findPriority(ServerLevel sl, Vec3 c, long owner) {
+        List<ActiveMissileSnap> snaps = new ArrayList<>(ActiveMissileIndex.query(sl, c, BeamPdTuning.RANGE));
+        BeamPdAi.supplement(sl, c, snaps);
+        if (snaps.isEmpty()) return null;
+        snaps.sort(Comparator.comparingDouble(s -> s.pos().distanceToSqr(c)));
+        int seen = 0, tries = 0;
+        for (ActiveMissileSnap snap : snaps) {
+            if (++seen > BeamPdTuning.MAX_CANDIDATES) break;
+            Entity e = ActiveMissileIndex.resolve(sl, snap.id());
+            if (BeamPdAi.priorityNeed(e) == 0 || IncomingMunitionFilter.ignoreForWarnAndAps(sl, owner, c, e)) continue;
+            Vec3 to = aimPoint(e);
+            if (to.distanceTo(c) > BeamPdTuning.RANGE) continue;
+            Object ship = VsPhysics.shipAt(sl, worldPosition);
+            Vec3 direction = to.subtract(c);
+            if (ship != null) direction = VsPhysics.directionToLocal(ship, direction, false);
+            if (direction == null) continue;
+            float angle = BeamPdGeometry.pitchOf(direction);
+            if (angle < BeamPdTuning.PITCH_MIN - BeamPdTuning.AIM_TOL ||
+                    angle > BeamPdTuning.PITCH_MAX + BeamPdTuning.AIM_TOL) continue;
+            if (tries++ >= BeamPdTuning.LOS_TRIES) break;
+            if (clear(sl, c, to)) return e;
+        }
+        return null;
+    }
+
+    private boolean valid(Entity t) {
+        return (aiPower && BeamPdAi.priorityNeed(t) != 0) || ApsInterceptorGuidance.isValidThreat(t);
     }
 
     @Nullable
@@ -479,8 +521,8 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
         tag.putInt("cKills", kills);
         if (phase == BeamPdTuning.P_LASING && level instanceof ServerLevel sl) {
             Entity t = resolve(sl);
-            if (t != null) {
-                Vec3 a = aimPoint(t);
+            if (t != null || lastImpact != null) {
+                Vec3 a = t != null ? aimPoint(t) : lastImpact;
                 tag.putDouble("cTx", a.x);
                 tag.putDouble("cTy", a.y);
                 tag.putDouble("cTz", a.z);

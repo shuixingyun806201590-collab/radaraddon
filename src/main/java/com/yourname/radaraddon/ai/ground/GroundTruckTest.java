@@ -35,6 +35,7 @@ public final class GroundTruckTest {
         event.getDispatcher().register(Commands.literal("radar_ai").requires(s -> s.hasPermission(2))
                 .then(guardCommands("n54"))
                 .then(guardCommands("n90m"))
+                .then(guardCommands("n1000"))
                 .then(guardCommands("z90m"))
                 .then(Commands.literal("truck").then(Commands.literal("spawn").executes(c -> spawn(c.getSource(),"truck"))))
                 .then(Commands.literal("ifv8").then(Commands.literal("spawn").executes(c -> spawn(c.getSource(),"ifv8")))));
@@ -76,7 +77,8 @@ public final class GroundTruckTest {
             return 0;
         }
         double heading = Math.round(player.getYRot() / 90.0) * 90.0;
-        Vec3 ahead = player.position().add(Vec3.directionFromRotation(0, (float) heading).scale(18));
+        int gap = model.equals("n1000") ? 36 : 18;
+        Vec3 ahead = player.position().add(Vec3.directionFromRotation(0, (float) heading).scale(gap));
         BlockPos cell = BlockPos.containing(ahead);
         if (!source.getLevel().hasChunk(cell.getX() >> 4, cell.getZ() >> 4)) {
             source.sendFailure(Component.literal("前方区块未加载，请换到开阔平地测试"));
@@ -90,10 +92,11 @@ public final class GroundTruckTest {
             return 0;
         }
         PENDING.put(player.getUUID(), build);
-        source.sendSuccess(() -> Component.literal("正在前方18格生成" + switch (model) {
+        source.sendSuccess(() -> Component.literal("正在前方" + gap + "格生成" + switch (model) {
             case "truck" -> "卡车";
             case "ifv8" -> "八轮步战车";
             case "n54" -> "摩托化部队 N-54";
+            case "n1000" -> "超重型坦克 N1000";
             case "n90m" -> "近卫坦克师 N90M";
             default -> "近卫坦克师 Z90M";
         } + "；完成后通知。请选择开阔平地。"), false);

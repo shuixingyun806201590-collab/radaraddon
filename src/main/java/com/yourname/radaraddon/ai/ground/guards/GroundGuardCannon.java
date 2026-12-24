@@ -36,11 +36,17 @@ final class GroundGuardCannon implements GroundGuardGun {
         gun = new GroundGunnery(port, spec, shipId);
     }
 
-    static GroundGuardCannon find(ServerLevel level, long shipId, BlockEntity core) {
+    static GroundGuardCannon find(ServerLevel level, long shipId, BlockEntity core, String model) {
         Object ship = VsPhysics.loadedShipById(level, shipId);
         if (ship == null || !(VsPhysics.shipLevel(level, ship) instanceof ServerLevel yard)) return null;
         BlockEntity[] found = {null};
-        CrewShipScan.forEach(yard, ship, be -> {
+        // N1000 has five mounts, including a central one without a breech.
+        // The blueprint's primary mount is relative to the drive core, in shipyard axes.
+        if ("n1000".equals(model)) {
+            var pos = core.getBlockPos().offset(-2, 3, -2);
+            if (VsPhysics.shipId(VsPhysics.shipAt(yard, pos)) != shipId) return null;
+            found[0] = ExistingBlockEntities.get(yard, pos);
+        } else CrewShipScan.forEach(yard, ship, be -> {
             var id = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(be.getBlockState().getBlock());
             if (found[0] == null && be instanceof ICannonAccess && id != null
                     && "createbigcannons:cannon_mount".equals(id.toString()))

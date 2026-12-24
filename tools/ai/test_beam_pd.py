@@ -72,6 +72,13 @@ stub("com.yourname.radaraddon.vs2.WorldShipRayClip", '''public class WorldShipRa
 stub("com.yourname.radaraddon.beampd.BeamPdBlock", "public class BeamPdBlock {public static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING=new net.minecraft.world.level.block.state.properties.DirectionProperty(\"facing\");}")
 stub("com.yourname.radaraddon.beampd.BeamPdRegistry", "public class BeamPdRegistry {" + H + "public static final H<net.minecraft.world.level.block.entity.BlockEntityType<BeamPdBlockEntity>> BE=new H<>(new net.minecraft.world.level.block.entity.BlockEntityType<>());}")
 stub("com.yourname.radaraddon.beampd.BeamPdMenu", "public class BeamPdMenu extends net.minecraft.world.inventory.AbstractContainerMenu {public BeamPdMenu(int i,net.minecraft.world.entity.player.Inventory v,net.minecraft.core.BlockPos p,net.minecraft.world.inventory.ContainerData d){}}")
+stub("com.yourname.radaraddon.beampd.BeamPdAi", '''public class BeamPdAi {
+ public static boolean ai;
+ public static net.minecraft.world.entity.Entity shell,bomb;
+ static boolean powered(long id){return ai;}
+ static int priorityNeed(net.minecraft.world.entity.Entity e){return e==null || !e.isAlive()?0:e==shell?8:e==bomb?28:0;}
+ static void supplement(net.minecraft.server.level.ServerLevel l, net.minecraft.world.phys.Vec3 p, java.util.List<com.yourname.radaraddon.ActiveMissileSnap> s){}
+}''')
 # BeamPdKill: hit counts as CombatRangeConfig (checked against the source by test_beam_pd_assets), kill recorded.
 stub("com.yourname.radaraddon.beampd.BeamPdKill", '''public class BeamPdKill {public static final java.util.List<java.util.UUID> killed=new java.util.ArrayList<>();
  public static int need(net.minecraft.world.entity.Entity t){return BeamPdTuning.NEED_MISSILE;}
@@ -107,6 +114,20 @@ public class BeamRun {
  static int runUntilKill(int max){for(int i=1;i<=max;i++){run(1);if(!BeamPdKill.killed.isEmpty())return i;}return -1;}
  static void redstone(boolean on){try{var m=BeamPdBlockEntity.class.getDeclaredMethod("redstone",boolean.class);m.setAccessible(true);m.invoke(be,on);}catch(Exception x){throw new RuntimeException(x);}}
  public static void main(String[] a){
+  BeamPdAi.ai=true;fresh(0);run(22);
+  req(be.phase()==BeamPdTuning.P_READY && be.energyStorage().getEnergyStored()==0,"AI ready without stored energy");
+  Entity slow=missile(0,65.5,-80);run(50);
+  req(slow.isAlive()&&slow.data.getFloat(BeamPdBlockEntity.NBT_DOSE)>0,"AI missile low dose");
+  BeamPdAi.shell=missile(0,65.5,-450);BeamPdAi.shell.threat=false;run(1);
+  req(!BeamPdAi.shell.isAlive()&&slow.isAlive(),"CBC preempts missile, one tick");
+  req(be.getUpdateTag().contains("cTx"),"single tick kill still renders");
+  BeamPdAi.bomb=missile(0,65.5,-500);BeamPdAi.bomb.threat=false;run(2);
+  req(!BeamPdAi.bomb.isAlive()&&slow.isAlive(),"bomb in two ticks");
+  be.setMode(SeaRamMode.OFF);BeamPdAi.shell=missile(0,65.5,-350);BeamPdAi.shell.threat=false;run(25);
+  req(BeamPdAi.shell.isAlive(),"AI respects off");
+  BeamPdAi.ai=false;be.setMode(SeaRamMode.AUTO);run(30);
+  req(be.energy()==0&&BeamPdAi.shell.isAlive(),"AI ownership ends without free FE");
+
   // ---- weather: shared rule, own numbers; the light lance keeps its own.
   req(BeamWeatherMath.factor(false,false,BeamPdTuning.RAIN,BeamPdTuning.THUNDER)==1.0&&BeamWeatherMath.factor(true,false,BeamPdTuning.RAIN,BeamPdTuning.THUNDER)==0.5
    &&BeamWeatherMath.factor(true,true,BeamPdTuning.RAIN,BeamPdTuning.THUNDER)==0.25&&BeamWeatherMath.factor(false,true,BeamPdTuning.RAIN,BeamPdTuning.THUNDER)==1.0,"clear 1 / rain .5 / thunder .25 / thunder elsewhere 1");
