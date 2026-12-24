@@ -144,6 +144,7 @@ public final class RegionControl {
         if(RadioSquadOrders.OPS.contains(op))return RadioSquadOrders.apply(p,r,service,t,iff,data);
         boolean append=op.startsWith("+");
         if(append)op=op.substring(1);
+        if(op.equals("attack"))return "请右击可见的敌标";
         if(op.startsWith("atk")){
             if(append || r.source()!=RADIO || r.arg().isEmpty() || r.arg().equals("*"))return "请选中地面班组";
             op="attack";

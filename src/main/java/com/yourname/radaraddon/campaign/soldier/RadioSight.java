@@ -19,7 +19,8 @@ public final class RadioSight {
     private long refresh;
     private int cursor;
     private net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> world;
-    public static void append(ServerPlayer viewer,CompoundTag packet){
+    // Active orders use the same scan budget even when the map has closed.
+    private static RadioSight refresh(ServerPlayer viewer){
         var view=VIEWS.computeIfAbsent(viewer,k->new RadioSight());
         var level=viewer.serverLevel();
         long now=level.getGameTime();
@@ -31,6 +32,16 @@ public final class RadioSight {
             view.last.values().removeIf(row->now-row.getLong("seen")>=EXPIRE);
             view.scan(level,viewer,now);
         }
+        return view;
+    }
+    public static CompoundTag follow(ServerPlayer viewer,int id){
+        if(!viewer.isAlive() || viewer.isSpectator() || viewer.serverLevel()!=viewer.getServer().overworld())return null;
+        refresh(viewer);
+        return live(viewer,id);
+    }
+    public static void append(ServerPlayer viewer,CompoundTag packet){
+        var view=refresh(viewer);
+        long now=viewer.level().getGameTime();
         ListTag contacts=new ListTag();
         for(var entry:view.last.entrySet()){
             var row=entry.getValue();

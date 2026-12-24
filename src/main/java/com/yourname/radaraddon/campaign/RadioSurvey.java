@@ -52,10 +52,11 @@ public final class RadioSurvey {
             String[] end=r.arg().split(",");
             int x=Integer.parseInt(end[0]),z=Integer.parseInt(end[1]);
             if(end.length!=2 || Math.hypot((double)x-r.x(),(double)z-r.z())>1536)throw new IllegalArgumentException();
+            var observer=CampaignIntel.playerPos(p);
             for(long key:SurveyStrip.cells(r.x(),r.z(),x,z)){
                 ChunkPos c=new ChunkPos(key);
                 ServerLevel l=job.level;
-                if(Math.hypot(p.getX()-c.getMiddleBlockX(),p.getZ()-c.getMiddleBlockZ())>65536
+                if(Math.hypot(observer.x-c.getMiddleBlockX(),observer.z-c.getMiddleBlockZ())>65536
                     || !l.getWorldBorder().isWithinBounds(c.getBlockAt(0,0,0))
                     || !l.getWorldBorder().isWithinBounds(c.getBlockAt(15,0,15))
                     || VS2ReflectionHelper.chunkRegionTouchesShipyard(l,c.x,c.z,2))throw new IllegalArgumentException();

@@ -311,7 +311,7 @@ public final class RegionOrders extends SavedData {
         }
         if(t.attack!=null){
             var player=l.getServer().getPlayerList().getPlayer(t.leader);
-            var contact=player==null?null:com.yourname.radaraddon.campaign.soldier.RadioSight.live(player,t.attack);
+            var contact=player==null?null:com.yourname.radaraddon.campaign.soldier.RadioSight.follow(player,t.attack);
             if(contact==null){
                 t.attack=null;t.attackHull=0;note(t,"敌标消失，前往最后目击点");
             }else{
