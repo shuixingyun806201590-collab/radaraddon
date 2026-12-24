@@ -62,7 +62,7 @@ def build_path_rows(blocks, build_src, spawner_src):
     fm = re.search(r"static BlockPos findMount\(ServerLevel yard, Object ship\) \{(.*?)\n\t\}\n", build_src, re.S)
     finds = bool(fm) and "instanceof ICannonAccess && !(be instanceof OrdinanceTelBlockEntity)" in fm.group(1)
     flow = all(k in body for k in ("GroundTaovSpawn.spawn(", "turn();", "findMount(", "GroundTaovTurret.bringUp(yard, ship, telYard, shipId)"))
-    dispatch = "if (taov) {\n\t\t\t\ttaovTick();" in build_src
+    dispatch = "if (taov) { taovTick();" in " ".join(build_src.split())
     rows.append((has_tel or (routed and finds and flow and dispatch), "build:t72-takes-taov-path",
                  "无 tel 的蓝图：GroundTankSpawner 把 t72 交给 TAOV 路径；taovTick 生成 → 转向 → 找 CBC 炮座 → GroundTaovTurret 组装"))
     # GV-16: the IFVs spawn from their own TAOV schematic, at their centre-of-mass height, and finish on the heavy RCWS (no CBC mount)
@@ -71,9 +71,12 @@ def build_path_rows(blocks, build_src, spawner_src):
     lift = re.search(r"static double taovLift\(GroundBlueprint bp\) \{(.*?)\n\t\}\n", build_src, re.S)
     rows.append((routed and "taovKey == null ? GroundTaovSpawn.T72 : taovKey" in body and "taovLift(bp)" in body
                  and "GroundRcwsGun.find(level, shipId)" in rb and "finish(true" in rb and "findMount(" not in rb
-                 and bool(lift) and "bp.comHeight + TAOV_DROP" in lift.group(1) and body.index("step == 2 && bp.rcws()") < body.index("telYard = findMount("),
+                 and bool(lift) and "bp.comHeight + TAOV_DROP" in lift.group(1) and body.index("step == 2 && bp.rcws()") < body.index("findMount(yard(), ship)"),
                  "build:ifv-takes-taov-path",
                  "GV-16：ifv / ifv_wheeled 用自己的 TAOV 蓝图（keyFor），刷点 = 质心高 + 落差，第 2 步找重型武器站就完成（不找 CBC 炮座）"))
+    rows.append(('telYard = "n1000".equals(bp.name) ? GiantTurret.primary(yard(), ship) : findMount(yard(), ship)' in body
+                 and 'GiantTurret.assemble(yard, ship, telYard, shipId)' in body,
+                 "build:n1000-linked", "N1000 selects its linked mount, other tanks retain the original lookup"))
     # GV-16: a TAOV build ends by clearing the reused ship id's debit and noting the bar span (else a hit is a fraction of 100 t)
     fin = re.search(r"private void finish\(boolean success, String why\) \{(.*?)\n\t\}\n", build_src, re.S)
     fb = fin.group(1) if fin else ""
@@ -154,7 +157,8 @@ def graft_rows(graft_src, build_src):
     rows.append(('"ground_ai/t72_turret_ref.nbt"' in graft_src, "graft:java-reads-protected-ref", "GroundTurretGraft.REF = 随包参考（不随 sync 变）"))
     rows.append(("if (!yard.getBlockState(p).isAir()) {" in graft_src, "graft:java-only-into-air", "不覆盖玩家改过的方块"))
     i_g, i_b = build_src.find("GroundTurretGraft.graft(yard, telYard)"), build_src.find("GroundTaovTurret.bringUp(yard, ship, telYard, shipId)")
-    gate = "!grafted && !GroundTurretGraft.gunPresent(yard, telYard) && !(GroundTaovTurret.isAssembled(yard, telYard))" in build_src
+    gate = ('if ("t72".equals(bp.name) && !grafted && !GroundTurretGraft.gunPresent(yard, telYard) '
+            '&& !GroundTaovTurret.isAssembled(yard, telYard)) {' in " ".join(build_src.split()))
     rows.append((0 <= i_g < i_b and gate, "graft:java-before-bringup", "造车：炮座 + 2 无炮且未组装 → 移植一次 → 下一拍 bringUp"))
     return rows
 
@@ -392,7 +396,7 @@ SRC_MUTATIONS = [
     ("taov-path-looks-for-tel", BUILD_JAVA, "instanceof ICannonAccess && !(be instanceof OrdinanceTelBlockEntity)", "instanceof OrdinanceTelBlockEntity",
      ["build:t72-takes-taov-path"]),
     ("why-ignores-exception", WHY_JAVA, "if (createException != null && !createException.isEmpty()) return CREATE_EXCEPTION;", "", ["java:turret-why"]),
-    ("taov-path-skips-bringup", BUILD_JAVA, "String why = GroundTaovTurret.bringUp(yard, ship, telYard, shipId);", "String why = null;",
+    ("taov-path-skips-bringup", BUILD_JAVA, "GroundTaovTurret.bringUp(yard, ship, telYard, shipId);", "null;",
      ["build:t72-takes-taov-path"]),
     ("bringup-no-rebaseline", TURRET_JAVA, "String managers = rebaseline(yard, ship, after);", "String managers = \"skipped\";", ["taov:bringup-order"]),
     ("bringup-mass-before-companion", TURRET_JAVA, "\t\tString companion = companion(yard, ship, mount);\n\t\tdouble after = inertiaMass(ship);\n",
@@ -404,7 +408,7 @@ SRC_MUTATIONS = [
      ["taov:companion-follows-left-mount"]),
     ("graft-overwrites", GRAFT_JAVA, "if (!yard.getBlockState(p).isAir()) {", "if (false) {", ["graft:java-only-into-air"]),
     ("graft-reads-synced-blueprint", GRAFT_JAVA, '"ground_ai/t72_turret_ref.nbt"', '"ai_schematics/default-T72.nbt"', ["graft:java-reads-protected-ref"]),
-    ("graft-even-when-gun-there", BUILD_JAVA, "!grafted && !GroundTurretGraft.gunPresent(yard, telYard) && ", "!grafted && ",
+    ("graft-even-when-gun-there", BUILD_JAVA, "!grafted && !GroundTurretGraft.gunPresent(yard, telYard)", "!grafted",
      ["graft:java-before-bringup"]),
 ]
 
