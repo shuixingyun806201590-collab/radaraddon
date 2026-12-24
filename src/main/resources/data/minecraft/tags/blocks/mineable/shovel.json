@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    "radaraddon:terrace_grass_block",
+    "radaraddon:terrace_dirt",
+    "radaraddon:terrace_coarse_dirt",
+    "radaraddon:terrace_rooted_dirt",
+    "radaraddon:terrace_podzol",
+    "radaraddon:terrace_mycelium",
+    "radaraddon:terrace_sand",
+    "radaraddon:terrace_red_sand",
+    "radaraddon:terrace_gravel",
+    "radaraddon:terrace_mud",
+    "radaraddon:terrace_clay",
+    "radaraddon:terrace_snow_block"
+  ]
+}

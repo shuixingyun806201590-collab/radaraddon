@@ -178,7 +178,17 @@ public final class GroundTerrainLevel implements GroundTerrain {
 			}
 			// water: walk down to the floor
 			int y = top;
-			while (y > minY && !chunk.getBlockState(pos.set(x, y, z)).getFluidState().isEmpty()) y--;
+			while (y > minY) {
+				BlockState bed = chunk.getBlockState(pos.set(x, y, z));
+				if (bed.getFluidState().isEmpty()) break;
+				if (bed.getBlock() instanceof com.yourname.radaraddon.worldgen.continent.TerraceBlock) {
+					lastClass = GroundCell.WATER;
+					lastHeight = y + bed.getCollisionShape(level, pos).max(Direction.Axis.Y);
+					lastDepth = top + 1.0 - lastHeight;
+					return;
+				}
+				y--;
+			}
 			lastClass = GroundCell.WATER;
 			lastHeight = y + 1.0;
 			lastDepth = top - y;
@@ -243,6 +253,8 @@ public final class GroundTerrainLevel implements GroundTerrain {
 		}
 		lastHeight = surface;
 		// [rule built-road]
+		if (state.getBlock() instanceof com.yourname.radaraddon.worldgen.continent.TerraceBlock slice)
+			state = slice.material().defaultBlockState(); // keep exact contact height, classify by parent material
 		if (road != CampaignRoadQuery.NONE) {
 			lastClass = GroundCell.ROAD;
 		} else if (/* [rule road-blocks] */ state.is(Blocks.DIRT_PATH) || state.is(Blocks.GRAVEL) || state.is(Blocks.COBBLESTONE) || state.is(Blocks.MOSSY_COBBLESTONE)

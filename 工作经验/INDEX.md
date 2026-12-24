@@ -78,7 +78,7 @@
 - `大陆采样 EnhancedBeardifierData getEnhancedRigidIterator 空指针 Integrated API`→[空结构采样兼容](lessons/continent-empty-beardifier.md)
 - `FarMesh 未探索 光照 managedBlock FULL票 物理在途许可 4096段 DH-only细节恢复 LOD驻留`→[远距数据/基础设施预建](lessons/farmesh-world-data-lighting.md)
 - `FarMesh 建筑树林 绿色突起 屋顶 竖墙 一格树干 桥下空气 缓存淘汰返航 subscription token`→[真实地物远景](lessons/farmesh-observed-objects.md)
-- `大陆默认 TERR2 全局覆盖 群岛主世界 薄壳 INITIAL 高位河水 远景缓存 L0晚覆盖 世界快照`→[大陆生成与远景一致性](lessons/continent-farmesh-consistency.md)
+- `大陆默认 TERR2 全局覆盖 群岛主世界 薄壳 INITIAL 高位河水 远景缓存 L0晚覆盖 世界快照 水线坡层`→[大陆生成与远景一致性](lessons/continent-farmesh-consistency.md)
 - `城市 岩浆池 荷叶 流动岩浆 填土预算 断渠重启 整池清单 undo取消`→[城市液体景观](lessons/city-lava-ponds.md)
 - `雷达弹擦过玩家VS 红外命中 无anchor 同目标重捕 snap空停扫 radar-flight 分频hold 连续舵令 control_exit`→[雷达船体近炸与重捕](lessons/radar-player-vs-fuze-reacquire.md)
 - `机载雷达 近处消失 拉远出现 雷达屏中心点不中 黄框没出现 红外圈一直捕获中 临近雷达串图 高速 NONE S0 红外探针 空中分类未通过 TAOV默认船舶 1200m 雷达贴脸 丢失后 SLV`→[近距离航迹显示](lessons/airborne-close-contact-display.md)

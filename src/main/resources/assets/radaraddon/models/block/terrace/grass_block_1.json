@@ -1,0 +1,10 @@
+{
+  "parent": "radaraddon:block/terrace/grass_1",
+  "textures": {
+    "particle": "minecraft:block/grass_block_side",
+    "up": "minecraft:block/grass_block_top",
+    "side": "minecraft:block/grass_block_side",
+    "down": "minecraft:block/dirt",
+    "overlay": "minecraft:block/grass_block_side_overlay"
+  }
+}

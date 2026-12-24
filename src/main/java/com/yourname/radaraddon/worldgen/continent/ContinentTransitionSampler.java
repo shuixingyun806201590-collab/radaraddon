@@ -62,7 +62,7 @@ public final class ContinentTransitionSampler {
 	/** The immutable snapshot's distance field, never a newly started world's global table. */
 	public double weightAt(int x, int z) {
 		requireCurrent();
-		return ContinentRegion.weight(snapshot.table().distance(x, z));
+		return ContinentRegion.weight(snapshot.sea().distance(x, z));
 	}
 
 	/** Smooth target top-solid-block height. Callers use their exact original branches at the two band endpoints. */

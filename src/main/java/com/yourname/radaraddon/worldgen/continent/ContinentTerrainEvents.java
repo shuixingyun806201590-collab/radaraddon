@@ -97,7 +97,7 @@ public final class ContinentTerrainEvents {
 						+ " is unreadable; file preserved and world generation stopped (no automatic version migration)", e);
 			}
 			if (loaded == null)
-				throw new IllegalStateException("Continent guide " + file + " uses an unsupported version (supported: 2, 3 and "
+				throw new IllegalStateException("Continent guide " + file + " uses an unsupported version (supported: 2, 3, 4 and "
 						+ ContinentGuide.VERSION + "); file preserved and world generation stopped");
 			if (!loaded.matches(spec.seed, spec.xs(), spec.zs()))
 				throw new IllegalStateException("Continent guide " + file
@@ -112,14 +112,18 @@ public final class ContinentTerrainEvents {
 		ContinentGuide g;
 		long t0 = System.nanoTime();
 		try {
-			g = build(server.registryAccess(), spec.seed, spec.xs(), spec.zs());
+			// A missing guide alone is not proof of a fresh world. An existing vanilla
+			// or legacy save can enable the continent pack after it was first played.
+			int version = server.getWorldData().overworldData().isInitialized() ? 4 : ContinentGuide.VERSION;
+			g = build(server.registryAccess(), spec.seed, spec.xs(), spec.zs(), version);
 		} catch (Exception e) {
 			ContinentTerrain.set(null);
 			throw new IllegalStateException("Continent guide could not be built; world generation stopped instead of changing terrain algorithms", e);
 		}
 		if (g == null) throw new IllegalStateException("Continent guide was not built for the selected overworld generator");
 		long ms = (System.nanoTime() - t0) / 1_000_000;
-		publish(server, spec, g, generator, original.value(), continent, baseFingerprint); // a failed write must not change terrain
+		// Publish only after persisting v5. A silent fallback to v4 after a failed
+		// first save would make the outside sea and slopes disappear on restart.
 		if (ms > SLOW_MS) LOG.warn("[TERR2] built {} in {} ms (slow)", g, ms);
 		else LOG.info("[TERR2] built {} in {} ms", g, ms);
 		try {
@@ -130,8 +134,11 @@ public final class ContinentTerrainEvents {
 			}
 			Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 		} catch (Exception e) {
+			if (g.version >= ContinentGuide.TERRACES)
+				throw new IllegalStateException("Cannot persist new continent version before generation", e);
 			LOG.warn("[TERR2] could not write {} ({}); the guide is in use and is rebuilt identically at the next start", file, e.toString());
 		}
+		publish(server, spec, g, generator, original.value(), continent, baseFingerprint);
 	}
 
 	private static void publish(MinecraftServer server, CampaignZoneSpec.Spec spec, ContinentGuide guide,
@@ -145,23 +152,27 @@ public final class ContinentTerrainEvents {
 		ContinentWorldOverlay.install(generator, continent, sampler);
 		LOG.info("[TERR2] installed regional continent; original settings={}, full until {} blocks outside zone, original beyond {}; base fingerprint={}",
 				ContinentWorldOverlay.originalSettings(generator).unwrapKey().map(key -> key.location().toString()).orElse("inline"),
-				ContinentRegion.INNER, ContinentRegion.OUTER, Long.toUnsignedString(fingerprint, 16));
+				ContinentRegion.INNER + snapshot.oceanWidth(), ContinentRegion.OUTER + snapshot.oceanWidth(), Long.toUnsignedString(fingerprint, 16));
 	}
 
 	/** New guides use the latest private recipe, independently of the modpack's surrounding island densities. */
 	static ContinentGuide build(RegistryAccess ra, long seed, double[] xs, double[] zs) {
+		return build(ra, seed, xs, zs, ContinentGuide.VERSION);
+	}
+
+	private static ContinentGuide build(RegistryAccess ra, long seed, double[] xs, double[] zs, int version) {
 		LevelStem stem = ra.registryOrThrow(Registries.LEVEL_STEM).get(LevelStem.OVERWORLD);
 		ChunkGenerator cg = stem == null ? null : stem.generator();
 		if (!(cg instanceof NoiseBasedChunkGenerator gen)) {
 			LOG.warn("[TERR2] the overworld is not a noise generator: no continent guide");
 			return null;
 		}
-		Holder<NoiseGeneratorSettings> recipe = ContinentWorldOverlay.recipe(ra, ContinentGuide.VERSION);
+		Holder<NoiseGeneratorSettings> recipe = ContinentWorldOverlay.recipe(ra, version);
 		NoiseGeneratorSettings ns = recipe.value();
 		NoiseBasedChunkGenerator inner = new NoiseBasedChunkGenerator(gen.getBiomeSource(), recipe);
 		RandomState rs = RandomState.create(ns, ra.lookupOrThrow(Registries.NOISE), seed);
 		LevelHeightAccessor h = LevelHeightAccessor.create(ns.noiseSettings().minY(), ns.noiseSettings().height());
-		return ContinentGuideBuilder.buildAll(seed, xs, zs, (x, z) -> inner.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, h, rs) - 1);
+		return ContinentGuideBuilder.buildAll(seed, xs, zs, (x, z) -> inner.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, h, rs) - 1, version);
 	}
 
 }

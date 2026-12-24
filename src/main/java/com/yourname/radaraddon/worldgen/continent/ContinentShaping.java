@@ -111,7 +111,18 @@ public final class ContinentShaping {
 		if (g == null) return ZoneFieldConstants.offset(v, d);
 		double w = weight(d);
 		if (w <= 0) return v;
-		double t = v + (g.lift(x, z) + TILT * smoothstep(0, TILT_TO, g.coast(x, z))) / OFFSET_SCALE;
+		double coast = g.coast(x, z), lift = g.lift(x, z);
+		double base = v;
+		if (g.version >= ContinentGuide.TERRACES && coast > 128 && lift < 12) {
+			// Reduce only small deviations around the lowland datum. Keep
+			// valleys, wetlands, the watershed and the landmark range.
+			double erosion = g.erosion(x, z);
+			double plain = smoothstep(128, 640, coast) * (1 - smoothstep(3, 12, lift))
+					* smoothstep(0.18, 0.32, erosion) * (1 - smoothstep(.40, .54, erosion));
+			double deviation = 128 + v * OFFSET_SCALE - 67;
+			base -= plain * .50 * deviation * (1 - smoothstep(6, 18, Math.abs(deviation))) / OFFSET_SCALE;
+		}
+		double t = base + (lift + TILT * smoothstep(0, TILT_TO, coast)) / OFFSET_SCALE;
 		if (g.version >= 3) {
 			double[] water = r.length >= 6 ? r : WATER_SCRATCH.get();
 			if (g.water(x, z, water)) {

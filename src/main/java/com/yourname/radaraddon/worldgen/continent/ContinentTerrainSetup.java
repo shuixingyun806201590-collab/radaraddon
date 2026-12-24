@@ -37,6 +37,7 @@ public final class ContinentTerrainSetup {
 
 	@SubscribeEvent
 	public static void onRegister(RegisterEvent event) {
+		event.register(Registries.BLOCK, TerracePalette::register);
 		event.register(Registries.DENSITY_FUNCTION_TYPE, h ->
 				h.register(new ResourceLocation(RadarAddonMod.MOD_ID, "continent_field"), ContinentField.CODEC.codec()));
 		event.register(Registries.FEATURE, h -> {

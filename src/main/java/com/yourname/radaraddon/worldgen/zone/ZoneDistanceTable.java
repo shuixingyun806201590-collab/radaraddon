@@ -44,10 +44,15 @@ public final class ZoneDistanceTable {
 
 	/** Builds the table for a polygon (its vertices give the bounding box; {@code sd} gives the distance). */
 	public static ZoneDistanceTable build(double[] xs, double[] zs, Source sd) {
+		return build(xs, zs, sd, 0);
+	}
+
+	static ZoneDistanceTable build(double[] xs, double[] zs, Source sd, int padding) {
 		double x0 = Double.MAX_VALUE, z0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, z1 = -Double.MAX_VALUE;
 		for (int i = 0; i < xs.length; i++) {
 			x0 = Math.min(x0, xs[i]); x1 = Math.max(x1, xs[i]); z0 = Math.min(z0, zs[i]); z1 = Math.max(z1, zs[i]);
 		}
+		x0 -= padding; z0 -= padding; x1 += padding; z1 += padding;
 		int bx0 = Math.floorDiv((int) Math.floor(x0) - FAR, BLOCK), bz0 = Math.floorDiv((int) Math.floor(z0) - FAR, BLOCK);
 		int bx1 = Math.floorDiv((int) Math.ceil(x1) + FAR, BLOCK), bz1 = Math.floorDiv((int) Math.ceil(z1) + FAR, BLOCK);
 		int nbx = bx1 - bx0 + 1, nbz = bz1 - bz0 + 1;

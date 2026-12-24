@@ -206,7 +206,7 @@ public record ContinentRegionDensity(DensityFunction original, DensityFunction c
 
 		private boolean open(FunctionContext ctx) {
 			sampler.requireCurrent();
-			double distance = sampler.snapshot().table().distance(ctx.blockX(), ctx.blockZ());
+			double distance = sampler.snapshot().sea().distance(ctx.blockX(), ctx.blockZ());
 			return inner ? distance < ContinentRegion.OUTER + MARKER_MARGIN : distance > ContinentRegion.INNER - MARKER_MARGIN;
 		}
 		@Override public double compute(FunctionContext ctx) {

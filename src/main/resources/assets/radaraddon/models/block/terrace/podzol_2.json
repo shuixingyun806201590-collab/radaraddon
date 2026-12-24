@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:block/terrace/cut_2",
+  "textures": {
+    "particle": "minecraft:block/podzol_side",
+    "up": "minecraft:block/podzol_top",
+    "side": "minecraft:block/podzol_side",
+    "down": "minecraft:block/dirt"
+  }
+}

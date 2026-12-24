@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:block/terrace/cut_1",
+  "textures": {
+    "particle": "minecraft:block/andesite",
+    "up": "minecraft:block/andesite",
+    "side": "minecraft:block/andesite",
+    "down": "minecraft:block/andesite"
+  }
+}

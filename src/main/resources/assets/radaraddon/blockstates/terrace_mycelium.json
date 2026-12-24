@@ -1,0 +1,25 @@
+{
+  "variants": {
+    "layers=1": {
+      "model": "radaraddon:block/terrace/mycelium_1"
+    },
+    "layers=2": {
+      "model": "radaraddon:block/terrace/mycelium_2"
+    },
+    "layers=3": {
+      "model": "radaraddon:block/terrace/mycelium_3"
+    },
+    "layers=4": {
+      "model": "radaraddon:block/terrace/mycelium_4"
+    },
+    "layers=5": {
+      "model": "radaraddon:block/terrace/mycelium_5"
+    },
+    "layers=6": {
+      "model": "radaraddon:block/terrace/mycelium_6"
+    },
+    "layers=7": {
+      "model": "radaraddon:block/terrace/mycelium_7"
+    }
+  }
+}

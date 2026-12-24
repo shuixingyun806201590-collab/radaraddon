@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:block/terrace/cut_3",
+  "textures": {
+    "particle": "minecraft:block/mycelium_side",
+    "up": "minecraft:block/mycelium_top",
+    "side": "minecraft:block/mycelium_side",
+    "down": "minecraft:block/dirt"
+  }
+}

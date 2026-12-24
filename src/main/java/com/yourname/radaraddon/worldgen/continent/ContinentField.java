@@ -99,6 +99,7 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 		ZoneDistanceTable t = ZoneTerrain.table();
 		if (t == null) return v;
 		double d = t.distance(ctx.blockX(), ctx.blockZ());
+		if (role == Role.CONTINENTS && d >= ZoneFieldConstants.CORE && offshore()) return ZoneFieldConstants.DEEP;
 		if (d >= ZoneFieldConstants.OUTER) return v;
 		if (role == Role.TOP_SLIDE) return ContinentShaping.topSlide(v, d, ctx.blockY(), ctx.blockX(), ctx.blockZ(), ContinentTerrain.guide());
 		return apply(v, d, ctx.blockX(), ctx.blockZ(), ctx);
@@ -135,16 +136,25 @@ public record ContinentField(Role role, DensityFunction input, java.util.Optiona
 		if (t == null) return;
 		FunctionContext first = provider.forIndex(0), last = provider.forIndex(n - 1);
 		double reach = ZoneDistanceTable.ARRAY_REACH;
-		if (t.distance(first.blockX(), first.blockZ()) >= ZoneFieldConstants.OUTER + reach
+		boolean ocean = role == Role.CONTINENTS && offshore();
+		if (!ocean && t.distance(first.blockX(), first.blockZ()) >= ZoneFieldConstants.OUTER + reach
 				&& t.distance(last.blockX(), last.blockZ()) >= ZoneFieldConstants.OUTER + reach
 				&& Math.abs(first.blockX() - last.blockX()) <= reach && Math.abs(first.blockZ() - last.blockZ()) <= reach) return;
 		for (int i = 0; i < n; i++) {
 			FunctionContext c = provider.forIndex(i);
 			double d = t.distance(c.blockX(), c.blockZ());
-			if (d < ZoneFieldConstants.OUTER) values[i] = role == Role.TOP_SLIDE
+			if (ocean && d >= ZoneFieldConstants.CORE) values[i] = ZoneFieldConstants.DEEP;
+			else if (d < ZoneFieldConstants.OUTER) values[i] = role == Role.TOP_SLIDE
 					? ContinentShaping.topSlide(values[i], d, c.blockY(), c.blockX(), c.blockZ(), ContinentTerrain.guide())
 					: apply(values[i], d, c.blockX(), c.blockZ(), c);
 		}
+	}
+
+	// This graph is private. The regional branch gate and the original
+	// router own the return to the island world outside the new ring.
+	private static boolean offshore() {
+		ContinentGuide guide = ContinentTerrain.guide();
+		return guide != null && guide.version >= ContinentGuide.TERRACES;
 	}
 
 	private double apply(double v, double d, int x, int z, FunctionContext ctx) {

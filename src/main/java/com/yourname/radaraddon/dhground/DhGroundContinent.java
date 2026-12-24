@@ -50,7 +50,7 @@ public final class DhGroundContinent {
 
 	/** Use the captured table even if this bridge is queried without its Maker's thread scope. */
 	private double weight(int x, int z) {
-		return guide == null ? 0 : ContinentRegion.weight(snapshot.table().distance(x, z));
+		return guide == null ? 0 : ContinentRegion.weight(snapshot.sea().distance(x, z));
 	}
 
 	private boolean river(int x, int z, double[] out) {
@@ -141,8 +141,8 @@ public final class DhGroundContinent {
 			for (int k = 0; k < x.length; k++) { out.writeDouble(x[k]); out.writeDouble(z[k]); }
 			out.writeDouble(ContinentShaping.TILT);
 			out.writeDouble(ContinentShaping.TILT_TO);
-			out.writeDouble(ContinentRegion.INNER);
-			out.writeDouble(ContinentRegion.OUTER);
+			out.writeDouble(ContinentRegion.INNER + snapshot.oceanWidth());
+			out.writeDouble(ContinentRegion.OUTER + snapshot.oceanWidth());
 			out.writeLong(snapshot.baseTerrainFingerprint());
 			// The full guide (about 24 MB) was hashed once before this snapshot was published at startup, not on a tick.
 			if (guide != null) out.writeLong(snapshot.guideFingerprint());

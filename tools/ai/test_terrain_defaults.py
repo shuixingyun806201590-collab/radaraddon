@@ -24,7 +24,8 @@ def main():
         sources = [str(SRC / name) for name in NAMES]
         sources.append(str(ROOT / "tools/ai/terrain-defaults/TerrainDefaultsCheck.java"))
         # A runtime image with jdk.compiler may omit ct.sym; source/target still checks Java 17 syntax/bytecode.
-        subprocess.run(compiler + ["-source", "17", "-target", "17", "-d", directory] + sources, check=True)
+        subprocess.run(compiler + ["-source", "17", "-target", "17", "-encoding", "UTF-8",
+                                   "-sourcepath", str(SRC.parents[2]), "-d", directory] + sources, check=True)
         subprocess.run(["java", "-cp", directory,
                         "com.yourname.radaraddon.worldgen.continent.TerrainDefaultsCheck"], check=True)
 

@@ -1,0 +1,9 @@
+{
+  "parent": "radaraddon:block/terrace/cut_4",
+  "textures": {
+    "particle": "minecraft:block/deepslate",
+    "up": "minecraft:block/deepslate_top",
+    "side": "minecraft:block/deepslate",
+    "down": "minecraft:block/deepslate_top"
+  }
+}

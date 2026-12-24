@@ -16,7 +16,7 @@ public final class ContinentNaturalSurface {
 
     public static boolean ground(BlockState state) {
         if (!state.getFluidState().isEmpty()) return false;
-        return state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(BlockTags.DIRT)
+        return state.getBlock() instanceof TerraceBlock || state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(BlockTags.DIRT)
                 || state.is(Blocks.STONE) || state.is(Blocks.DEEPSLATE) || state.is(Blocks.GRANITE)
                 || state.is(Blocks.DIORITE) || state.is(Blocks.ANDESITE) || state.is(Blocks.TUFF)
                 || state.is(Blocks.CALCITE) || state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.DIRT)

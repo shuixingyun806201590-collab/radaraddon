@@ -25,6 +25,8 @@ public final class TerrainWorldSnapshot {
 	private final WeakReference<Object> owner;
 	private final long seed;
 	private final ZoneDistanceTable table;
+	private final ZoneDistanceTable sea;
+	private static final int OFFSHORE = 2000;
 	private final ContinentGuide guide;
 	private final double[] polygonX;
 	private final double[] polygonZ;
@@ -41,6 +43,10 @@ public final class TerrainWorldSnapshot {
 		this.guide = guide;
 		this.polygonX = polygonX.clone();
 		this.polygonZ = polygonZ.clone();
+		this.sea = table != null && guide != null && guide.version >= ContinentGuide.TERRACES
+				? ZoneDistanceTable.build(this.polygonX, this.polygonZ, (x, z) ->
+				com.yourname.radaraddon.campaign.CampaignSingleZone.signedDistance(
+						this.polygonX, this.polygonZ, x, z) - OFFSHORE, OFFSHORE) : table;
 		this.guideFingerprint = ready ? fingerprint(guide) : 0L;
 		this.baseTerrainFingerprint = baseTerrainFingerprint;
 		this.ready = ready;
@@ -88,6 +94,9 @@ public final class TerrainWorldSnapshot {
 	}
 
 	public ZoneDistanceTable table() { return table; }
+	/** Only for continental terrain composition. Towns and rivers still use table(). */
+	public ZoneDistanceTable sea() { return sea; }
+	public int oceanWidth() { return sea == table ? 0 : OFFSHORE; }
 	public ContinentGuide guide() { return guide; }
 	public double[] polygonX() { return polygonX.clone(); }
 	public double[] polygonZ() { return polygonZ.clone(); }

@@ -127,7 +127,11 @@ public final class ContinentGuideBuilder {
 	 * river cells (a few parallel workers), stage 2. Leaves the guide without rivers installed; the caller installs the result.
 	 */
 	public static ContinentGuide buildAll(long seed, double[] xs, double[] zs, Ground ground) {
-		Stage1 s1 = build(seed, xs, zs);
+		return buildAll(seed, xs, zs, ground, ContinentGuide.VERSION);
+	}
+
+	static ContinentGuide buildAll(long seed, double[] xs, double[] zs, Ground ground, int version) {
+		Stage1 s1 = build(seed, xs, zs, version);
 		ContinentTerrain.set(s1.guideWithoutRivers());
 		int n = s1.riverCells();
 		int[] top = new int[n];

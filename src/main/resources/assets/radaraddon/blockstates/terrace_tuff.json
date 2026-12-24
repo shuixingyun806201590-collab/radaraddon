@@ -1,0 +1,25 @@
+{
+  "variants": {
+    "layers=1": {
+      "model": "radaraddon:block/terrace/tuff_1"
+    },
+    "layers=2": {
+      "model": "radaraddon:block/terrace/tuff_2"
+    },
+    "layers=3": {
+      "model": "radaraddon:block/terrace/tuff_3"
+    },
+    "layers=4": {
+      "model": "radaraddon:block/terrace/tuff_4"
+    },
+    "layers=5": {
+      "model": "radaraddon:block/terrace/tuff_5"
+    },
+    "layers=6": {
+      "model": "radaraddon:block/terrace/tuff_6"
+    },
+    "layers=7": {
+      "model": "radaraddon:block/terrace/tuff_7"
+    }
+  }
+}

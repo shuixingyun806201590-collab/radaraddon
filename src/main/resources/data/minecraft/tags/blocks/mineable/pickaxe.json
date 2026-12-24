@@ -191,6 +191,16 @@
     "radaraddon:zhuk_me",
     "radaraddon:n011m_bars",
     "radaraddon:n035_irbis",
-    "radaraddon:n036_byelka"
+    "radaraddon:n036_byelka",
+    "radaraddon:terrace_stone",
+    "radaraddon:terrace_andesite",
+    "radaraddon:terrace_granite",
+    "radaraddon:terrace_diorite",
+    "radaraddon:terrace_tuff",
+    "radaraddon:terrace_calcite",
+    "radaraddon:terrace_deepslate",
+    "radaraddon:terrace_sandstone",
+    "radaraddon:terrace_red_sandstone",
+    "radaraddon:terrace_terracotta"
   ]
 }

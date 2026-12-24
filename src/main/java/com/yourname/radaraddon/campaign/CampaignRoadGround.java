@@ -123,6 +123,7 @@ final class CampaignRoadGround implements RoadGroundProbe {
         if (CampaignProtection.locked(level, pos)) return keep("protected", s);
         // RD-3: a block our own roads placed (bridge bricks, walls, stairs where two roads meet) is ours to rebuild, not a player's
         // (log 10-30: sections stopped where a new road met an older one, gaps in the road)
+        if (s.getBlock() instanceof com.yourname.radaraddon.worldgen.continent.TerraceBlock) return NATURAL;
         if (CampaignRoads.placedByRoads(level, pos, s)) return NATURAL;
         // RD-3 round 8 (user: "有些地方的路会被树阻拦然后断开"): modded tree parts (branches, rooty soil, fruit leaves with a block
         // entity, pods hanging in a canopy) failed clearable() and stopped the whole section at every tree
@@ -210,7 +211,9 @@ final class CampaignRoadGround implements RoadGroundProbe {
     }
 
     static boolean wetSlab(BlockState s) {
-        return s.getBlock() instanceof net.minecraft.world.level.block.SlabBlock && !s.getFluidState().isEmpty();
+        return (s.getBlock() instanceof net.minecraft.world.level.block.SlabBlock
+                || s.getBlock() instanceof com.yourname.radaraddon.worldgen.continent.TerraceBlock)
+                && !s.getFluidState().isEmpty();
     }
 
     static boolean waterPlant(BlockState s) {
