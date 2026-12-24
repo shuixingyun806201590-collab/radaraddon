@@ -14,9 +14,10 @@ public final class AirCombatProbe {
             + ",munition_display_us,munition_fx_us,trail_tracks,trail_segments,trail_details,trail_us"
             + ",plume_requests,plume_emitted,pilot_deferred,rpl_deferred,rpl_chunks,rpl_queue_us,ir_new_tracks,ir_untracked_draws"
             + ",capital_light_shots,capital_heavy_shots,town_light_shots,town_heavy_shots"
-            + ",chunk_decode_alloc_bytes,cbc_tick_alloc_bytes,map_tick_alloc_bytes,alloc_sampled,ai_tail_rounds,ai_nose_rounds";
-    public static final int WORDS = 18;
-    private static final long[] client = new long[26];
+            + ",chunk_decode_alloc_bytes,cbc_tick_alloc_bytes,map_tick_alloc_bytes,alloc_sampled,ai_tail_rounds,ai_nose_rounds"
+            + ",round_batches,round_segments,round_stream_ticks,round_stream_draws,round_rejected,round_expired";
+    public static final int WORDS = 21;
+    private static final long[] client = new long[32];
     private static final AtomicLongArray server = new AtomicLongArray(10);
     private static volatile boolean active;
     private static double closest;
@@ -47,6 +48,13 @@ public final class AirCombatProbe {
         if (!active) return;
         client[0] += requested; client[1] += emitted;
     }
+    public static void batch(int records) {
+        if (active) { client[26]++; client[27]+=records; }
+    }
+    public static void visualTick() { if (active) client[28]++; }
+    public static void visualDraw() { if (active) client[29]++; }
+    public static void visualRejected() { if (active) client[30]++; }
+    public static void visualExpired() { if (active) client[31]++; }
     public static void cbcTick(long ns) {
         if (!active) return;
         client[2]++; client[3] += ns;
@@ -110,6 +118,7 @@ public final class AirCombatProbe {
         if (row!=null) {
             row[at+15]=pack(client[22],client[23]);
             row[at+16]=pack(client[24],client[25]);
+            for (int i=0;i<3;i++) row[at+18+i]=pack(client[26+i*2],client[27+i*2]);
         }
         long tail=server.getAndSet(8,0), nose=server.getAndSet(9,0);
         if (row!=null) row[at+17]=pack(tail,nose);

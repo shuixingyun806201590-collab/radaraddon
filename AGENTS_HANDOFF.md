@@ -1,4 +1,5 @@
 # 交接
+- guard-50 [机炮视觉流91](docs/ai/tasks/2026-12-24-cbc91.md) integrate-combat80-20261222，ServerEntity、机炮网络和客户端显示，施工中。
 - guard-50 [首都长帧 90](docs/ai/tasks/2026-12-24-capital90.md) 本机 integrate-combat80-20261222@a7b924f7f20d，已装海猴 D93B5510，含 09c9372c0574。通用 CBC 烟迹、地图内存、区块、采样。实飞待验，未推。
 - guard-50 [VS 组装 89](docs/ai/tasks/2026-12-24-assembly89.md) 本机 integrate-combat80-20261222@09c9372c0574，已装海猴 4CEAFFDA，含 4d2e15b76cdf，附件未改。固定翼分段准备、VS 补绘，实飞待验。未推，请保留。
 - guard-50 [刷出与提交内存 88](docs/ai/tasks/2026-12-24-combat88.md) 本机 integrate-combat80-20261222@4d2e15b76cdf 已装海猴 48B32F1E，保留 ea4e860c488a 和附件。受损翼尖、城市内存、DH 上传。实飞待验，未推。

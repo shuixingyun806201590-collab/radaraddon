@@ -47,6 +47,10 @@ public final class CbcVisualWork {
                 group, round.distanceToSqr(camera.getPosition()), pressure());
     }
 
+    static int streamMask(int world,long tick,int id,double distanceSquared) {
+        return SMOKE.select(world,tick,id,0,distanceSquared,pressure());
+    }
+
     public static long start() {
         return AirCombatProbe.enabled() ? System.nanoTime() : 0L;
     }

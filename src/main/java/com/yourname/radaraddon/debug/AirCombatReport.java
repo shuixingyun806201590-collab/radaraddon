@@ -11,7 +11,7 @@ public final class AirCombatReport {
     private final int[] spikes = new int[LABELS.length];
     private final long[] sums = new long[LABELS.length];
     private final long[] maximumUs = new long[6];
-    private final long[] details=new long[10];
+    private final long[] details=new long[16];
     private long smoke, admitted, plume, emitted, pilot, yields, queue, views;
     private long cbcUntil = Long.MIN_VALUE, firstUntil = Long.MIN_VALUE;
 
@@ -32,7 +32,7 @@ public final class AirCombatReport {
         boolean near = (row[at+3] >>> 32) <= 9_600;
         int group = ir ? (cbc ? 4 : near ? 3 : 2) : (cbc ? 1 : 0);
         add(group,duration);
-        for(int k=0;k<5;k++) {
+        for(int k=0;k<8;k++) {
             long word=row[at+13+k];
             details[k*2]+=word & 0xffffffffL;
             details[k*2+1]+=word >>> 32;
@@ -85,6 +85,10 @@ public final class AirCombatReport {
         out.append("  main-thread allocated bytes (nested, not retained): chunk packet=").append(details[4])
            .append(" CBC tick=").append(details[5]).append(" map tick=").append(details[6])
            .append(" metered frames=").append(details[7]).append('\n');
+        out.append("  CBC visual stream (ticks and draws included in CBC): batches=").append(details[10])
+           .append(" segments=").append(details[11]).append(" ticks=").append(details[12])
+           .append(" draws=").append(details[13]).append(" rejected=").append(details[14])
+           .append(" expired=").append(details[15]).append('\n');
         out.append("  peak_us [CBC tick, CBC draw, AAM model, proxy pass, trail, RPL queue] ")
            .append(Arrays.toString(maximumUs)).append('\n');
     }

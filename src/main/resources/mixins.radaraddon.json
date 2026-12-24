@@ -14,6 +14,7 @@
         "vs.MixinNativeShipRayPhase",
         "perf.MixinAiPilotClientTracking",
         "perf.MixinAiPilotEntityAudience",
+        "perf.MixinRoundAudience",
         "MixinDensityAddScratch",
         "MixinNoiseChunkWrapped",
         "controlcraft.MixinFlightField",
