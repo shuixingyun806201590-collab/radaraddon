@@ -1,6 +1,5 @@
 # 交接
-- 本会话 Codex 在 field92 继续修正战役自动装甲投放，基线 7ed7efb2a，涉及 ArmorDelivery、CampaignLift、FrontTanks 和 GroundTankSpawner。见[任务卡](docs/ai/tasks/2026-12-24-field92.md)。
-- field92 [动态战线与步兵作战](docs/ai/tasks/2026-12-24-field92.md) / 本会话 Codex，D:/CodexBuilds/field92 integrate-field92-20261224@19977315e4b4（含实装 aae6e99567c6），campaign、radionet、投掷物、步兵与地图。候选包 933AD7EB，10 组离线与两项隔离复测通过，正式审查待办，未推未部署。
+- field92 [动态战线、步兵作战与 N90M 空投](docs/ai/tasks/2026-12-24-field92.md) / 本会话 Codex，D:/CodexBuilds/field92 integrate-field92-20261224@a5125db99abb（含实装 aae6e99567c6），campaign、radionet、步兵、投掷物与地图。候选包 3BC7BD3C，11 组离线通过，隔离实机伊尔‑76 投 N90M 原车落地交接通过。正式审查待办，未推未部署。
 - guard-50 [长帧和蓝图92](docs/ai/tasks/2026-12-24-fix92.md) integrate-combat80-20261222@aae6e99567c6 含 06e889c39c48。已装海猴主包 2B683490，附件、协议未改。隔离进世界，持续实飞待验。未推，后续 field92 请保留。
 - guard-50 [机炮视觉流91](docs/ai/tasks/2026-12-24-cbc91.md) integrate-combat80-20261222@06e889c39c48，海猴主包已装 E24EE779，含 a7b924f7f20d，独立通道 round_visual=1。隔离双路径已跑，真实 VS 和专服待验，未推。
 - guard-50 [首都长帧 90](docs/ai/tasks/2026-12-24-capital90.md) 本机 integrate-combat80-20261222@a7b924f7f20d，已装海猴 D93B5510，含 09c9372c0574。通用 CBC 烟迹、地图内存、区块、采样。实飞待验，未推。

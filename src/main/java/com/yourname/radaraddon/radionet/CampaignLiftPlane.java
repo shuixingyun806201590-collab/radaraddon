@@ -53,7 +53,8 @@ public final class CampaignLiftPlane {
     /** -1 = shot down, 0 = active, 1 = exited, 2 = staging/control problem. */
     public int tick(ServerLevel l,boolean aboard) {
         long now=l.getGameTime(),age=now-flight.startTick;
-        if(age>20 && (TaovAiBridge.pooled(id()) || AiCombatMass.confirmedAbsent(id())))return -1;
+        if(age>20 && ((TaovAiBridge.pooled(id()) && TaovAiBridge.availableNow().contains(id()))
+                || AiCombatMass.confirmedAbsent(id())))return -1;
         Object ship=VsPhysics.shipById(l,id());
         if(ship==null){
             if(missing<0)missing=now;
@@ -92,7 +93,9 @@ public final class CampaignLiftPlane {
         GaDriver.endDrop(l,id(),"战役空运结束");
         Object ship=VsPhysics.shipById(l,id());
         if(ship==null || (original!=null && ship!=original) || TaovAiBridge.availableNow().contains(id()))return;
-        AiCombatMass.discardAi(l,id());
-        VS2ShipOps.deleteShipById(l,id());
+        // Discard hands the VS hull back to TAOV. Deleting it too leaves an invalid
+        // pool entry, which can be selected for the cargo in the very next tick.
+        if(!AiCombatMass.discardAi(l,id()) && !TaovAiBridge.availableNow().contains(id()))
+            VS2ShipOps.deleteShipById(l,id());
     }
 }

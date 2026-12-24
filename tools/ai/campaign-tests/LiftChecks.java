@@ -71,10 +71,11 @@ public final class LiftChecks {
             var hull=new LiftCargo("U"+tank.id,one.pad);
             hull.unit=tank.id;hull.release(new Vec3(2,170,9),123);
             hull.armor=new LiftArmor(UUID.randomUUID(),model,null,false,hull.ramp);
-            hull.armor.ship=987;
+            hull.armor.ship=987;hull.armor.yaw=26.5;
             hull.armor.pack=new net.minecraft.core.BlockPos(28371000,120,28210000);
             var restored=LiftCargo.load(hull.tag());
             check(restored.armor.ship==987 && restored.armor.model.equals(model));
+            check(restored.armor.yaw==26.5);
             check(restored.armor.token.equals(hull.armor.token) && restored.armor.pack.equals(hull.armor.pack));
             check(restored.state==FALLING && shotDown(restored.state)==FALLING);
             check(!restored.armor.front && restored.armor.team==null && restored.unit.equals(tank.id));
