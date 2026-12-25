@@ -117,6 +117,7 @@ public final class GroundNavBridge {
 	public static void toNav(GroundState s, GroundDriveOutput o, GroundNavState out) {
 		out.set(s.x(), s.z(), s.y(), yawToNavHeading(s.yaw()), s.speed(), driveTurnToNav(s.yawRate()));
 		out.driverStuck = o != null && o.status() == GroundDriver.STUCK;
+		out.waitingForTraffic = o != null && o.status() == GroundDriver.TRAFFIC;
 	}
 
 	/** 驾驶员正在自己脱困（导航这几秒不要把"无进展"算成卡住，也不要换意图）。 */

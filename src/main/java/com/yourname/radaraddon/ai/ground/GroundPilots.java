@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.ai.ground;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.campaign.FriendlyArmor;
+import net.minecraft.server.level.ServerLevel;
 import com.yourname.radaraddon.ai.ground.core.GroundCores;
 import com.yourname.radaraddon.vehicle.wheel.GroundDriveOverride;
 import com.yourname.radaraddon.vehicle.wheel.WheelBodyState;
@@ -122,6 +124,18 @@ public final class GroundPilots {
 		if (p.debug) p.intentTick = now;
 		double age = p.intent == null ? Double.POSITIVE_INFINITY : (now - p.intentTick) * 0.05;
 		GroundDriveOutput o = p.driver.step(s, p.intent, age, 0.05);
+		if (level instanceof ServerLevel server && !p.debug) {
+			int side = FriendlyArmor.armorSide(server, sid);
+			if (side != 0) {
+				GroundTraffic traffic = p.traffic;
+				if (traffic.needsBounds(server.dimension(), side, now)) {
+					var box = VsPhysics.localBounds(ship);
+					if (box != null) traffic.bounds(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);
+				}
+				traffic.observe(server.dimension(), side, now, b, s, p.model());
+				o = traffic.apply(p, PILOTS.values(), o);
+			}
+		}
 		GroundDriveOverride drive = o.car() ? GroundDriveOverride.driveCar(o.left(), o.right(), o.steer(), o.brake(), fwd, b.comShip(), now)
 				: GroundDriveOverride.drive(o.left(), o.right(), o.brake(), fwd, b.comShip(), now);
         ind.setGroundDrive(o.car() && p.model().heavyWheeled() ? drive.truckDrive() : drive);

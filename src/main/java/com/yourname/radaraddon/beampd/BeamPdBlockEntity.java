@@ -79,6 +79,7 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
     private long losAt;
     private int blocked;
     private boolean powered, aiPower;
+    private final BeamPdSalvo salvo = new BeamPdSalvo();
     private long burstUntil;
     // Read-outs (runtime).
     private int lastResult = BeamPdStatus.R_NONE, lastSource = BeamPdStatus.S_NONE, lastTargetDist = -1, kills, dosePct;
@@ -191,6 +192,7 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
         long owner = VsPhysics.shipId(VsPhysics.shipAt(sl, pos));
         boolean supplied = BeamPdAi.powered(owner);
         if (aiPower != supplied) { dropTarget(); aiPower = supplied; }
+        if (aiPower && salvo.sync(sl, owner, now)) setChanged();
         boolean leased = SeaRamControl.leased(now, leaseUntil);
         if (!leased) { ecsConsole = null; ecsTarget = null; if (source == BeamPdStatus.S_ECS) dropTarget(); }
         if (now % 20 == Math.floorMod(pos.asLong(), 20)) weather = BeamWeather.factor(sl, pos, BeamPdTuning.RAIN, BeamPdTuning.THUNDER);
@@ -210,9 +212,9 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
             dropTarget();
         }
         long phaseKey = Math.floorMod(pos.asLong(), BeamPdTuning.SEARCH_TICKS);
-        if (aiPower && auto && (t == null || targetMob || BeamPdAi.priorityNeed(t) == 0)) {
+        if (aiPower && (auto || burst) && (t == null || targetMob || BeamPdAi.priorityNeed(t) == 0)) {
             Entity urgent = findPriority(sl, c, owner);
-            if (urgent != null) { take(urgent, false, BeamPdStatus.S_AUTO); t = urgent; }
+            if (urgent != null) { take(urgent, false, auto ? BeamPdStatus.S_AUTO : BeamPdStatus.S_REDSTONE); t = urgent; }
         }
         if (t == null && (auto || burst) && BeamPdTuning.canLase(energy()) && Math.floorMod(now - phaseKey, BeamPdTuning.SEARCH_TICKS) == 0) {
             Entity m = findThreat(sl, c);
@@ -338,19 +340,30 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
         if (protectedTarget(sl, c, t)) return BeamPdStatus.R_FRIENDLY;
         if (aimPoint(t).distanceTo(c) > BeamPdTuning.RANGE) return BeamPdStatus.R_OUT_OF_REACH;
         if (!clear(sl, c, aimPoint(t))) return BeamPdStatus.R_BLOCKED;
+        if (aiPower && BeamPdAi.cannon(t)) {
+            long owner = VsPhysics.shipId(VsPhysics.shipAt(sl, worldPosition));
+            long now = sl.getGameTime();
+            if (salvo.sync(sl, owner, now)) setChanged();
+            if (salvo.ready(now)) findPriority(sl, c, owner);
+            if (!salvo.active(now)) return BeamPdStatus.R_MODE;
+        }
         return BeamPdStatus.R_NONE;
     }
 
-    /** Held target, each tick: reach always, line of sight every LOS_RECHECK ticks (dropped after LOS_LOST_TICKS). */
+    private boolean shellClosed(Entity e, long now) {
+        return aiPower && BeamPdAi.cannon(e) && !salvo.active(now);
+    }
+
     private boolean protectedTarget(ServerLevel sl, Vec3 c, Entity t) {
         long own = VsPhysics.shipId(VsPhysics.shipAt(sl, worldPosition));
         return IncomingMunitionFilter.ignoreForWarnAndAps(sl, own, c, t)
-                || (aiPower && (BeamPdAi.protectedRound(sl, own, t) || !BeamPdAi.approaching(c,t)));
+                || (aiPower && (BeamPdAi.protectedRound(sl, own, t) || (BeamPdAi.cannon(t) && !BeamPdAi.inbound(c, t))));
     }
 
     private int vetHeld(ServerLevel sl, Vec3 c, Entity t, long now) {
         if (aimPoint(t).distanceTo(c) > (targetMob ? BeamPdTuning.MOB_RANGE : BeamPdTuning.RANGE)) return BeamPdStatus.R_OUT_OF_REACH;
         if (!targetMob && !valid(t)) return BeamPdStatus.R_LOST;
+        if (!targetMob && shellClosed(t, now)) return BeamPdStatus.R_MODE;
         if (!targetMob && protectedTarget(sl, c, t)) return BeamPdStatus.R_FRIENDLY;
         if (now - losAt >= BeamPdTuning.LOS_RECHECK) {
             los = clear(sl, c, aimPoint(t));
@@ -366,29 +379,64 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
         BeamPdAi.supplement(sl, c, snaps);
         if (snaps.isEmpty()) return null;
         snaps.sort(Comparator.comparingDouble(s -> s.pos().distanceToSqr(c)));
-        int seen = 0, tries = 0;
+        long now = sl.getGameTime();
+        boolean armed = salvo.active(now), waiting = salvo.ready(now);
+        int seen = 0, tries = 0, count = 0;
+        Entity fallback = null;
+        Entity[] rounds = null;
+        Object ship = VsPhysics.shipAt(sl, worldPosition);
+        candidates:
         for (ActiveMissileSnap snap : snaps) {
             if (++seen > BeamPdTuning.MAX_CANDIDATES) break;
             Entity e = ActiveMissileIndex.resolve(sl, snap.id());
-            if (BeamPdAi.priorityNeed(e) == 0 || IncomingMunitionFilter.ignoreForWarnAndAps(sl, owner, c, e)
-                    || !BeamPdAi.approaching(c,e) || BeamPdAi.protectedRound(sl, owner, e)) continue;
+            int need = BeamPdAi.priorityNeed(e);
+            boolean shell = need == BeamPdTuning.NEED_SHELL;
+            if (need == 0 || (shell && !armed && !waiting) || (!shell && fallback != null)
+                    || (shell && !BeamPdAi.inbound(c, e))
+                    || IncomingMunitionFilter.ignoreForWarnAndAps(sl, owner, c, e)
+                    || BeamPdAi.protectedRound(sl, owner, e)) continue;
             Vec3 to = aimPoint(e);
             if (to.distanceTo(c) > BeamPdTuning.RANGE) continue;
-            Object ship = VsPhysics.shipAt(sl, worldPosition);
             Vec3 direction = to.subtract(c);
             if (ship != null) direction = VsPhysics.directionToLocal(ship, direction, false);
             if (direction == null) continue;
             float angle = BeamPdGeometry.pitchOf(direction);
             if (angle < BeamPdTuning.PITCH_MIN - BeamPdTuning.AIM_TOL ||
                     angle > BeamPdTuning.PITCH_MAX + BeamPdTuning.AIM_TOL) continue;
-            if (tries++ >= BeamPdTuning.LOS_TRIES) break;
-            if (clear(sl, c, to)) return e;
+            if (shell && waiting) {
+                // A round may be in both indices. Collect distinct rounds only for this scan.
+                if (rounds == null) rounds = new Entity[BeamPdSalvo.MIN_ROUNDS + BeamPdTuning.LOS_TRIES];
+                if (count == rounds.length) continue;
+                for (int i = 0; i < count; i++)
+                    if (rounds[i].getUUID().equals(snap.id())) continue candidates;
+                rounds[count++] = e;
+            } else if (tries++ < BeamPdTuning.LOS_TRIES && clear(sl, c, to)) {
+                if (!waiting || count == 0) return e;
+                fallback = e;
+            }
         }
-        return null;
+        if (count < BeamPdSalvo.MIN_ROUNDS) return fallback;
+        // No additional rays for 1-3 rounds. Give the salvo its own bounded LOS budget.
+        int visible = 0;
+        Entity first = null;
+        for (int i = 0; i < count && visible + count - i >= BeamPdSalvo.MIN_ROUNDS; i++) {
+            if (!clear(sl, c, aimPoint(rounds[i]))) continue;
+            if (first == null) first = rounds[i];
+            if (++visible == BeamPdSalvo.MIN_ROUNDS) {
+                salvo.open(sl, now);
+                setChanged();
+                return first;
+            }
+        }
+        return fallback;
     }
 
     private boolean valid(Entity t) {
-        return (aiPower && BeamPdAi.priorityNeed(t) != 0) || ApsInterceptorGuidance.isValidThreat(t);
+        if (aiPower) {
+            if (BeamPdAi.priorityNeed(t) != 0) return true;
+            if (BeamPdAi.cannon(t)) return false;
+        }
+        return ApsInterceptorGuidance.isValidThreat(t);
     }
 
     @Nullable
@@ -400,7 +448,8 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
         for (ActiveMissileSnap s : snaps) {
             if (++seen > BeamPdTuning.MAX_CANDIDATES) break;
             Entity e = ActiveMissileIndex.resolve(sl, s.id());
-            if (!ApsInterceptorGuidance.isValidThreat(e)) continue;
+            if (!ApsInterceptorGuidance.isValidThreat(e) || shellClosed(e, sl.getGameTime())) continue;
+            if (aiPower && BeamPdAi.cannon(e) && !valid(e)) continue;
             if (protectedTarget(sl, c, e)) { last = BeamPdStatus.R_FRIENDLY; continue; }
             if (aimPoint(e).distanceTo(c) > BeamPdTuning.RANGE) continue;
             if (tries++ >= BeamPdTuning.LOS_TRIES) break;
@@ -498,6 +547,7 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
         tag.putInt(NBT_ENERGY, energy.getEnergyStored());
         tag.putByte(NBT_MODE, (byte) mode.code);
         tag.putBoolean(NBT_MOBS, mobs);
+        salvo.save(tag);
     }
 
     @Override
@@ -508,6 +558,7 @@ public class BeamPdBlockEntity extends BlockEntity implements MenuProvider {
         energy.set(tag.getInt(NBT_ENERGY));
         mode = tag.contains(NBT_MODE) ? SeaRamMode.fromCode(tag.getByte(NBT_MODE)) : SeaRamMode.AUTO;
         mobs = tag.getBoolean(NBT_MOBS);
+        salvo.load(tag);
         // Client view (update tag only).
         if (tag.contains("cPhase")) {
             int p = tag.getInt("cPhase");

@@ -21,7 +21,10 @@ def stub(name, body):
 
 
 H = ram.H
+vs = "com.yourname.radaraddon.vs2.VsPhysics"
+S[vs] = S[vs].replace("public static long shipId(Object s){return 0L;}", "public static long hull;public static long shipId(Object s){return hull;}")
 stub("net.minecraft.nbt.CompoundTag", '''public class CompoundTag {public final java.util.Map<String,Object> m=new java.util.HashMap<>();
+ public void putLong(String k,long v){m.put(k,v);}public long getLong(String k){return (long)m.getOrDefault(k,0L);}
  public boolean contains(String k){return m.containsKey(k);}
  public void putFloat(String k,float v){m.put(k,v);}public float getFloat(String k){Object o=m.get(k);return o instanceof Float f?f:0f;}
  public void putDouble(String k,double v){m.put(k,v);}public double getDouble(String k){Object o=m.get(k);return o instanceof Double f?f:0d;}
@@ -49,7 +52,7 @@ stub("net.minecraft.world.phys.AABB", '''public class AABB {final net.minecraft.
  public AABB(net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b){lo=a;hi=b;}
  public AABB inflate(double d){return new AABB(lo.add(-d,-d,-d),hi.add(d,d,d));}
  public boolean contains(net.minecraft.world.phys.Vec3 v){return v.x>=lo.x&&v.x<=hi.x&&v.y>=lo.y&&v.y<=hi.y&&v.z>=lo.z&&v.z<=hi.z;} }''')
-stub("net.minecraft.world.entity.Entity", '''public class Entity {static int next=100;public final int id=next++;public final java.util.UUID uuid=java.util.UUID.randomUUID();public net.minecraft.world.phys.Vec3 pos=net.minecraft.world.phys.Vec3.ZERO;public boolean alive=true,threat;
+stub("net.minecraft.world.entity.Entity", '''public class Entity {static int next=100;public final int id=next++;public final java.util.UUID uuid=java.util.UUID.randomUUID();public net.minecraft.world.phys.Vec3 pos=net.minecraft.world.phys.Vec3.ZERO;public boolean alive=true,threat,round;
  public long launchShip;public int stamp;public final net.minecraft.nbt.CompoundTag data=new net.minecraft.nbt.CompoundTag();public float height=0.5f;
  public int getId(){return id;}public java.util.UUID getUUID(){return uuid;}public net.minecraft.world.phys.Vec3 position(){return pos;}public boolean isAlive(){return alive;}public boolean isRemoved(){return !alive;}
  public float getBbHeight(){return height;}public net.minecraft.nbt.CompoundTag getPersistentData(){return data;} }''')
@@ -75,14 +78,15 @@ stub("com.yourname.radaraddon.beampd.BeamPdMenu", "public class BeamPdMenu exten
 stub("com.yourname.radaraddon.beampd.BeamPdAi", '''public class BeamPdAi {
  public static boolean ai;
  public static net.minecraft.world.entity.Entity shell,bomb;
- static boolean approaching(net.minecraft.world.phys.Vec3 c,net.minecraft.world.entity.Entity e){
+ static boolean cannon(net.minecraft.world.entity.Entity e){return e!=null&&(e==shell||e.round);}
+ static boolean inbound(net.minecraft.world.phys.Vec3 c,net.minecraft.world.entity.Entity e){
    if(priorityNeed(e)!=8)return true;
    double z=c.z-e.position().z;
    return BeamPdTuning.shellWindow(z*z,z*8,64);
  }
  static boolean powered(long id){return ai;}
  static boolean protectedRound(net.minecraft.server.level.ServerLevel l,long id,net.minecraft.world.entity.Entity e){return e.launchShip==95;}
- static int priorityNeed(net.minecraft.world.entity.Entity e){return e==null || !e.isAlive()?0:e==shell?8:e==bomb?28:0;}
+ static int priorityNeed(net.minecraft.world.entity.Entity e){return e==null || !e.isAlive()?0:cannon(e)?8:e==bomb?28:0;}
  static void supplement(net.minecraft.server.level.ServerLevel l, net.minecraft.world.phys.Vec3 p, java.util.List<com.yourname.radaraddon.ActiveMissileSnap> s){}
 }''')
 # BeamPdKill: hit counts as CombatRangeConfig (checked against the source by test_beam_pd_assets), kill recorded.
@@ -116,6 +120,7 @@ public class BeamRun {
   var st=new net.minecraft.world.level.block.state.BlockState().setValue(BeamPdBlock.FACING,Direction.NORTH);
   be=new BeamPdBlockEntity(P,st);be.setLevel(l);be.energyStorage().set(fe);return be;}
  static Entity missile(double x,double y,double z){Entity e=new Entity();e.threat=true;e.pos=new Vec3(x,y,z);ActiveMissileIndex.all.add(e);return e;}
+ static Entity round(int z){Entity e=missile(0,65.5,z);e.round=true;return e;}
  static void run(int ticks){for(int i=0;i<ticks;i++){l.time++;BeamPdBlockEntity.tick(l,P,be.getBlockState(),be);}}
  static int runUntilKill(int max){for(int i=1;i<=max;i++){run(1);if(!BeamPdKill.killed.isEmpty())return i;}return -1;}
  static void redstone(boolean on){try{var m=BeamPdBlockEntity.class.getDeclaredMethod("redstone",boolean.class);m.setAccessible(true);m.invoke(be,on);}catch(Exception x){throw new RuntimeException(x);}}
@@ -132,17 +137,60 @@ public class BeamRun {
   BeamPdAi.shell=missile(0,65.5,-450);BeamPdAi.shell.threat=false;run(1);
   req(BeamPdAi.shell.isAlive(),"distant CBC survives");
   req(!BeamPdTuning.shellWindow(100,-10,1)&&!BeamPdTuning.shellWindow(2500,10,1),"receding and crossing");
-  BeamPdAi.shell=missile(0,65.5,-80);BeamPdAi.shell.threat=false;run(1);
-  req(BeamPdAi.shell.isAlive(),"CBC needs dwell");run(2);
-  req(!BeamPdAi.shell.isAlive()&&slow.isAlive(),"terminal CBC preempts missile");
+  Entity first=round(-70);run(8);
+  req(first.data.getFloat(BeamPdBlockEntity.NBT_DOSE)==0,"one inbound across scans");
+  Entity second=round(-80),third=round(-90);
+  ActiveMissileIndex.all.add(second); // Shared index + supplementary scan may see the same UUID.
+  round(80);round(-400);round(-50).launchShip=95;
+  run(10);
+  req(first.isAlive()&&!first.getUUID().equals(be.target())&&!be.ecsEngage(l,first),"three plus duplicate, friendly, receding, distant shells");
+  Entity fourth=round(-100);l.wall=true;run(2);
+  req(be.saveWithoutMetadata().getLong("PdShellReady")==0,"blocked shots do not arm");
+  l.wall=false;run(1);long start=l.time;
+  req(be.saveWithoutMetadata().getLong("PdShellReady")==start+260,"four distinct hostile inbound");
+  req(first.getUUID().equals(be.target())&&first.data.getFloat(BeamPdBlockEntity.NBT_DOSE)>0,"fires on activation");
+  run(4);req(first.isAlive(),"one turret needs longer dwell");
+  run(1);req(!first.isAlive()&&slow.isAlive(),"six ticks at 70 blocks");
   req(be.getUpdateTag().contains("cTx"),"terminal kill still renders");
+  third.alive=fourth.alive=false;run(1);
+  req(second.getUUID().equals(be.target()),"one shell during active window");
+  second.alive=false;
   BeamPdAi.bomb=missile(0,65.5,-500);BeamPdAi.bomb.threat=false;run(2);
   req(!BeamPdAi.bomb.isAlive()&&slow.isAlive(),"bomb in two ticks");
+  l.time=start+98;
+  Entity tail=round(-50);round(-60);round(-70);round(-80);run(1);
+  float lastDose=tail.data.getFloat(BeamPdBlockEntity.NBT_DOSE);
+  req(lastDose>0&&be.saveWithoutMetadata().getLong("PdShellReady")==start+260,"tick 99 no extension");
+  run(1);
+  req(tail.data.getFloat(BeamPdBlockEntity.NBT_DOSE)==lastDose&&!tail.getUUID().equals(be.target()),"tick 100 drops held round");
+  req(!be.ecsEngage(l,tail),"ECS respects cooldown");
+  var saved=be.saveWithoutMetadata();
+  var main=be;
+  be=new BeamPdBlockEntity(P,main.getBlockState());be.setLevel(l);run(22);
+  req(!tail.getUUID().equals(be.target())&&be.saveWithoutMetadata().getLong("PdShellReady")==start+260,"shared cooldown for second turret");
+  com.yourname.radaraddon.vs2.VsPhysics.hull=41;run(1);
+  req(tail.getUUID().equals(be.target()),"independent AI vehicle");
+  com.yourname.radaraddon.vs2.VsPhysics.hull=0;
+  fresh(0);be.load(saved);l.time=start+124;
+  tail=round(-50);round(-60);round(-70);round(-80);run(20);
+  req(tail.data.getFloat(BeamPdBlockEntity.NBT_DOSE)==0,"reload cannot reset cooldown");
+  BeamPdAi.bomb=missile(0,65.5,-500);BeamPdAi.bomb.threat=false;run(2);
+  req(!BeamPdAi.bomb.isAlive(),"cooldown only applies to shells");
+  be.setMode(SeaRamMode.OFF);run(1);be.setMode(SeaRamMode.AUTO);
+  l.time=start+258;run(1);
+  req(tail.data.getFloat(BeamPdBlockEntity.NBT_DOSE)==0,"tick 259 even after mode change");
+  run(1);req(tail.getUUID().equals(be.target()),"tick 260 rearms from current four");
+  fresh(0);run(22);round(-70);round(-80);round(-90);round(-100);run(1);
+  ActiveMissileIndex.all.clear();run(260);tail=round(-70);run(6);
+  req(tail.data.getFloat(BeamPdBlockEntity.NBT_DOSE)==0,"old rounds never rearm system");
+
   be.setMode(SeaRamMode.OFF);BeamPdAi.shell=missile(0,65.5,-350);BeamPdAi.shell.threat=false;run(25);
   req(BeamPdAi.shell.isAlive(),"AI respects off");
   BeamPdAi.ai=false;be.setMode(SeaRamMode.AUTO);run(30);
   req(be.energy()==0&&BeamPdAi.shell.isAlive(),"AI ownership ends without free FE");
 
+  fresh(BeamPdTuning.FE_CAPACITY);tail=round(-55);run(35);
+  req(tail.data.getFloat(BeamPdBlockEntity.NBT_DOSE)>0,"player turret still engages a single valid threat");
   // ---- weather: shared rule, own numbers; the light lance keeps its own.
   req(BeamWeatherMath.factor(false,false,BeamPdTuning.RAIN,BeamPdTuning.THUNDER)==1.0&&BeamWeatherMath.factor(true,false,BeamPdTuning.RAIN,BeamPdTuning.THUNDER)==0.5
    &&BeamWeatherMath.factor(true,true,BeamPdTuning.RAIN,BeamPdTuning.THUNDER)==0.25&&BeamWeatherMath.factor(false,true,BeamPdTuning.RAIN,BeamPdTuning.THUNDER)==1.0,"clear 1 / rain .5 / thunder .25 / thunder elsewhere 1");
@@ -241,13 +289,17 @@ public class BeamRun {
 }
 '''
 
-REAL = ["beampd/BeamPdBlockEntity.java", "beampd/BeamPdTuning.java", "beampd/BeamPdGeometry.java", "beampd/BeamPdStatus.java",
+REAL = ["beampd/BeamPdSalvo.java", "beampd/BeamPdBlockEntity.java", "beampd/BeamPdTuning.java", "beampd/BeamPdGeometry.java", "beampd/BeamPdStatus.java",
         "beampd/BeamPdEnergy.java", "beampd/BeamPdMenuData.java", "beampd/BeamPdClientHook.java",
         "beam/BeamWeather.java", "beam/BeamWeatherMath.java", "ActiveMissileSnap.java",
         "antimissile/SeaRamControl.java", "antimissile/SeaRamMode.java", "antimissile/SeaRamGeometry.java",
         "combat/MunitionIffRule.java", "combat/MunitionIffFacts.java"]
 
 MUTANTS = [
+    ("beampd/BeamPdSalvo.java", "MIN_ROUNDS = 4", "MIN_ROUNDS = 3"),
+    ("beampd/BeamPdSalvo.java", "ACTIVE = 5 * 20", "ACTIVE = 6 * 20"),
+    ("beampd/BeamPdSalvo.java", "COOLDOWN = 8 * 20", "COOLDOWN = 7 * 20"),
+    ("beampd/BeamPdTuning.java", "need == NEED_SHELL ? 2.5", "need == NEED_SHELL ? 5"),
     ("beampd/BeamPdTuning.java", "RAIN = 0.5, THUNDER = 0.25;", "RAIN = 0.75, THUNDER = 0.5;"),
     ("beampd/BeamPdTuning.java", "RANGE = 600;", "RANGE = 400;"),
     ("beampd/BeamPdTuning.java", "DOSE_NEAR = 0.6, DOSE_FAR = 0.36;", "DOSE_NEAR = 0.9, DOSE_FAR = 0.36;"),

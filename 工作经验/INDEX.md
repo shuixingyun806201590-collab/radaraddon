@@ -4,6 +4,7 @@
 
 ## 定位
 
+- [AI 激光塔混合来袭与友车排队](lessons/armor99.md)
 - [N1000 四管、近视与船坞射线](lessons/armor98.md)
 - [分层草地的地图色、植被、承重与碾树](lessons/2026-12-25-continent97.md)
 - [原生 X2 低帧触发与呈现验证](lessons/2026-12-24-frame93.md)

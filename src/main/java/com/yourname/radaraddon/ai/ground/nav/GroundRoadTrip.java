@@ -37,7 +37,7 @@ public final class GroundRoadTrip {
             turn=flips=0;
             attempts=0;
         }
-        if(busy || p.mode==GroundNavPilot.SEEKING || p.mode==GroundNavPilot.IDLE){
+        if(busy || state.waitingForTraffic || p.mode==GroundNavPilot.SEEKING || p.mode==GroundNavPilot.IDLE){
             lastMove=now;turn=flips=0;return false;
         }
         if(bypass && (Math.hypot(p.goalX-state.x,p.goalZ-state.z)<5 || p.arrived() && !p.partial)){

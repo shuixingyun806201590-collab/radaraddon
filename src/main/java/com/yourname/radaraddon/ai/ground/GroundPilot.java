@@ -7,6 +7,7 @@ import java.util.Locale;
  */
 public final class GroundPilot {
 	final long shipId;
+	final GroundTraffic traffic = new GroundTraffic();
 	GroundDriver driver;
 	/** GV-10：上次按车轮种类挑模型的 gameTime；pinned = 生成路径指定了模型（不再自动挑）。 */
 	long modelCheck = Long.MIN_VALUE;
@@ -31,6 +32,10 @@ public final class GroundPilot {
 	/** GV-10：换驾驶员模型（履带 T72 / 汽车 IFV_W）；同一个模型不动。 */
 	void model(GroundModel m) {
 		if (m != null && m != driver.model()) driver = new GroundDriver(m);
+	}
+
+	public boolean waitingForTraffic(long now) {
+		return lastOut != null && lastOut.status() == GroundDriver.TRAFFIC && (lastTick == now || lastTick == now - 1);
 	}
 
 	public boolean hasDebugOrder() {

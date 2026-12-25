@@ -5,7 +5,7 @@ import com.yourname.radaraddon.BreadMissileVsSafety;
 import com.yourname.radaraddon.campaign.FriendlyArmor;
 import com.yourname.radaraddon.cannon.CannonStackPenalty;
 import com.yourname.radaraddon.combat.LaunchIdentity;
-import rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile;
+import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.arena.TaovAiBridge;
 import com.yourname.radaraddon.combat.RwrScan;
@@ -57,7 +57,17 @@ public final class BeamPdAi {
         }
     }
 
-    // Additional veto after ship/team IFF. Do not assume that two AI vehicles are allies.
+    // More Shells dual/flak rounds extend the CBC base directly. Its rack ordnance,
+    // torpedoes and rockets also use that base, but are not incoming cannon rounds.
+    static boolean cannon(Entity e) {
+        if (!(e instanceof AbstractCannonProjectile)) return false;
+        String type = e.getClass().getName();
+        if (type.contains(".cbcmoreshells.") && (type.contains(".racked_projectile.")
+                || type.contains("Torpedo") || type.contains("Rocket"))) return false;
+        return e instanceof AbstractAutocannonProjectile || FireControlShellTrace.isCiwsCannonShellType(e);
+    }
+
+    // Same-side and unidentifiable rounds must not arm a hull or get lased.
     static boolean protectedRound(ServerLevel sl, long owner, Entity e) {
         long launch = BreadMissileVsSafety.launchShipId(e);
         long host = LaunchIdentity.hostShip(e), from = LaunchIdentity.fromShip(e);
@@ -66,7 +76,7 @@ public final class BeamPdAi {
         if (side != 0 && (stamp == side || FriendlyArmor.armorSide(sl, launch) == side
                 || FriendlyArmor.armorSide(sl, host) == side || FriendlyArmor.armorSide(sl, from) == side)) return true;
         // Unknown CBC origin is not proof of hostility, especially when another mod spawned it.
-        return (e instanceof AbstractAutocannonProjectile || e instanceof AbstractBigCannonProjectile)
+        return cannon(e)
                 && launch == 0L && host == 0L && from == 0L && stamp == 0
                 && LaunchIdentity.stampCode(e) == 0 && LaunchIdentity.ownerPlayer(e) == null;
     }
@@ -83,17 +93,14 @@ public final class BeamPdAi {
                 && BeamPdKill.isBomb(e);
     }
 
-    static boolean approaching(Vec3 center, Entity e) {
-        if(priorityNeed(e)!=BeamPdTuning.NEED_SHELL)return true;
+    static boolean inbound(Vec3 center, Entity e) {
         Vec3 d=center.subtract(e.position()), v=e.getDeltaMovement();
         return BeamPdTuning.shellWindow(d.lengthSqr(),d.dot(v),v.lengthSqr());
     }
 
     static int priorityNeed(Entity e) {
         if (e == null || !e.isAlive() || e.isRemoved() || e.getType().is(EXEMPT)) return 0;
-        if (e instanceof AbstractAutocannonProjectile round)
-            return round.isInGround() ? 0 : BeamPdTuning.NEED_SHELL;
-        if (FireControlShellTrace.isCiwsCannonShell(e)) return BeamPdTuning.NEED_SHELL;
+        if (cannon(e)) return ((AbstractCannonProjectile) e).isInGround() ? 0 : BeamPdTuning.NEED_SHELL;
         return bomb(e) ? BeamPdTuning.NEED_BOMB : 0;
     }
 
@@ -102,7 +109,7 @@ public final class BeamPdAi {
         if (!(event.getLevel() instanceof ServerLevel sl)) return;
         Entity e = event.getEntity();
         boolean auto = e instanceof AbstractAutocannonProjectile;
-        boolean big = e instanceof AbstractBigCannonProjectile;
+        boolean big = !auto && cannon(e);
         if (!auto && !big && !(bomb(e) && !RwrScan.shouldIndex(e))) return;
         if (!VsPhysics.isLiveLevel(sl)) return;
         if (auto || big) recordCannon(sl, e);
@@ -122,7 +129,10 @@ public final class BeamPdAi {
 
     @SubscribeEvent
     public static void unload(LevelEvent.Unload event) {
-        if (event.getLevel() instanceof ServerLevel sl) EXTRA.remove(sl);
+        if (event.getLevel() instanceof ServerLevel sl) {
+            EXTRA.remove(sl);
+            BeamPdSalvo.unload(sl);
+        }
     }
 
     static void supplement(ServerLevel sl, Vec3 center, List<ActiveMissileSnap> snaps) {

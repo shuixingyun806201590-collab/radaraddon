@@ -235,6 +235,11 @@ final class FrontTank {
             }else if(l.isPositionEntityTicking(waypoint) && l.isPositionEntityTicking(current)){
                 boolean active=GroundNavGoto.active(id);
                 if(active && (!navigating || !GroundNavGoto.frontOrder(id)))return false;
+                var pilot=GroundPilots.pilot(id);
+                if(active && pilot!=null && pilot.waitingForTraffic(l.getGameTime())){
+                    watch.reset();
+                    return false;
+                }
                 boolean stuck=watch.stalled(l.getGameTime(),distance);
                 if(active && !stuck && !GroundNavGoto.needsRetry(id))return false;
                 // Do not discard the driver every six seconds while it is pressed
@@ -260,7 +265,6 @@ final class FrontTank {
                     if(attempt==0)attempt=1;
                     return false;
                 }
-                var pilot=GroundPilots.pilot(id);
                 navigating=VsPhysics.wake(ship) && !VsPhysics.isStaticNow(ship)
                         && pilot!=null && pilot.lastState()!=null && GroundNavGoto.startFront(l,id,x,z,5)==null;
             }else watch.reset();

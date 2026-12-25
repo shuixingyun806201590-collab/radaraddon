@@ -280,6 +280,7 @@ public final class GroundNavPilot {
 		long tick = budget.tick;
 		own.set(state.x, state.z, state.y, state.heading, state.speed, state.yawRate);
 		own.driverStuck = state.driverStuck;
+		if (state.waitingForTraffic) follower.touchProgress(tick);
 		if (!haveState) {
 			haveState = true;
 			if (mode == PLANNING) startSearch(goalX, goalZ);

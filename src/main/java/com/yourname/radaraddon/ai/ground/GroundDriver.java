@@ -23,8 +23,8 @@ package com.yourname.radaraddon.ai.ground;
  * 脱困 = 倒车同时把车头摆向偏开方向 → 前进（没有原地转向那一段）；下坡刹车不与转向互斥（轮胎刹着也能转）。
  */
 public final class GroundDriver {
-	public static final int IDLE = 0, DRIVE = 1, PIVOT = 2, ARRIVED = 3, ESCAPE = 4, STUCK = 5, NO_HEARTBEAT = 6;
-	private static final String[] NAMES = {"IDLE", "DRIVE", "PIVOT", "ARRIVED", "ESCAPE", "STUCK", "NO_HEARTBEAT"};
+	public static final int IDLE = 0, DRIVE = 1, PIVOT = 2, ARRIVED = 3, ESCAPE = 4, STUCK = 5, NO_HEARTBEAT = 6, TRAFFIC = 7;
+	private static final String[] NAMES = {"IDLE", "DRIVE", "PIVOT", "ARRIVED", "ESCAPE", "STUCK", "NO_HEARTBEAT", "TRAFFIC"};
 
 	public static final double HEARTBEAT_SECONDS = 2.0;
 	/** 到点半径 m；已经错过（点不在前方）且在此距离内也算到。 */
@@ -143,6 +143,13 @@ public final class GroundDriver {
 		stuckX = Double.NaN;
 		stuckZ = Double.NaN;
 		esc = ESC_NONE;
+	}
+
+	// Waiting for a friendly hull is not failed progress against terrain.
+	GroundDriveOutput waitForTraffic(GroundDriveOutput requested) {
+		clearStuck();
+		yawI = 0;
+		return out(0, 0, 1, TRAFFIC, requested.dist());
 	}
 
 	private void clearStuck() {

@@ -8,6 +8,7 @@ package com.yourname.radaraddon.ai.ground.nav;
 public final class GroundNavState {
 	public double x, z, y, heading, speed, yawRate;
 	public boolean driverStuck;
+	public boolean waitingForTraffic;
 
 	public void set(double x, double z, double y, double heading, double speed, double yawRate) {
 		this.x = x;
