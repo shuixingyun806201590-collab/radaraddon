@@ -190,6 +190,38 @@ public final class OperationView {
             }
         }
     }
+    /** One highlighted objective. A disabled depot is a local status, never a second objective. */
+    void situation(GuiGraphics g) {
+        HallSituation report = HallSituation.current();
+        int pulse = (int) (60 + 50 * Math.sin(net.minecraft.Util.getMillis() * .005));
+        BlockPos focus = report.focus();
+        CompoundTag town = report.town() < 0 ? null : city(report.town());
+        if (town != null) focus = new BlockPos(town.getInt("x"), 0, town.getInt("z"));
+        if (report.shortage()) {
+            int dx = sx(report.depot().getX()), dz = sy(report.depot().getZ());
+            if (dx >= x && dx < x+w && dz >= y && dz < y+h) {
+                g.fill(dx-5, dz-5, dx+6, dz+6, 0xff253137);
+                g.fill(dx-3, dz-3, dx+4, dz+4, (145+pulse)<<24 | 0x00c8d0d4);
+                g.drawString(Minecraft.getInstance().font,"缺粮",dx+7,dz+3,0xffd3d9dc,true);
+            }
+        }
+        if (focus == null) return;
+        int a = sx(focus.getX()), b = sy(focus.getZ());
+        if (a < x || a >= x+w || b < y || b >= y+h) return;
+        int col = report.alert() == 2 ? 0xffff7057 : 0xffffc05b;
+        int halo = (145+pulse)<<24 | (col & 0xffffff);
+        int radius = 11 + pulse/33;
+        for (int i=-1; i<=1; i+=2) for (int j=-1; j<=1; j+=2) {
+            line(g,a+i*radius,b+j*radius,a+i*(radius-6),b+j*radius,halo,2);
+            line(g,a+i*radius,b+j*radius,a+i*radius,b+j*(radius-6),halo,2);
+        }
+        var font = Minecraft.getInstance().font;
+        int half = font.width(report.marker())/2;
+        int cx = Math.max(x+half+3,Math.min(x+w-half-4,a));
+        int cy = b < y+42 ? b+24 : b-27;
+        g.fill(cx-half-3,cy-2,cx+half+4,cy+10,0xed111e1e);
+        g.drawString(font,report.marker(),cx-half,cy,col,false);
+    }
     void mark(GuiGraphics g,int kind,int[] p,String label,int c) {
         if(p.length<2)return;
         int a=sx(p[0]),b=sy(p[1]);

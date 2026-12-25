@@ -200,6 +200,7 @@ public final class OperationScreen extends Screen {
             if(layers[0])map.towns(g,selected,true);
             if(layers[3])map.marks(g);
             AirOverlay.paint(g,map::sx,map::sy);
+            map.situation(g);
             CompoundTag focus=city(selected);
             if(layers[0] && focus!=null && "登陆战".equals(focus.getString("mode")) && focus.contains("shoreX") && camera.pxPerBlock*focus.getInt("radius")>=32){
                 int ax=map.sx(focus.getInt("shoreX")),az=map.sy(focus.getInt("shoreZ"));

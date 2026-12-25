@@ -1,5 +1,9 @@
 package com.yourname.radaraddon.client.screen;
 
+import com.yourname.radaraddon.campaign.client.HallSituation;
+import com.yourname.radaraddon.campaign.client.OperationView;
+import com.yourname.radaraddon.client.lesson.GalLessonClient;
+import org.lwjgl.glfw.GLFW;
 import com.yourname.radaraddon.client.ReconPhotoDraw;
 import com.yourname.radaraddon.client.ReconPhotoTextures;
 import com.yourname.radaraddon.company.CompanyContract;
@@ -41,7 +45,13 @@ import java.util.UUID;
 /** 全息电台与公司业务入口。 */
 public class CompanyHallScreen extends Screen {
 
-    private enum Tab { HALL, TECH, FACTORY, CONTRACTS }
+    private final HallCutscenePlayer cutscene=new HallCutscenePlayer();
+    private HallCanvas desk;
+    private int deskWidth,deskHeight;
+    private boolean quickList, introChecked;
+    private long clickAt=-1000, syncUntil;
+    private Button toggleList,btnFill;
+    private int cursorInk=MINT;
 
     /** CALL-1：合同板空时的提示（公司门槛已去掉）。 */
     static final String EMPTY_OFFERS = "今日暂无合同，明天再来（也可点「刷新合同」）";
@@ -49,7 +59,7 @@ public class CompanyHallScreen extends Screen {
     private CompanySnapshot snap;
     private TechSnapshot tech = new TechSnapshot();
     private final BlockPos hallPos;
-    private Tab tab = Tab.HALL;
+    private HallTab tab = HallTab.HALL;
     private int selectedContact;
     private int selectedOffer = -1;
     private int selectedContract = -1;
@@ -81,7 +91,7 @@ public class CompanyHallScreen extends Screen {
     private boolean petting;
     private static final String[] REPLIES = {"", "耳朵听得见哦。", "镜片上有指纹了。", "我在听，指挥官。", "要检查我的徽章吗？", "头发都要打结了。", "再摸一下就好。"};
 
-    private HallTerminalButton railTalk, railTech, railFactory, railNews, railContracts, railOperations, railRoulette;
+    private HallTerminalButton railTalk, railTech, railFactory, railNews, railContracts, railOperations;
     private Button btnRefresh, btnBack, btnCampaign;
     private String claimFeedback = "";
     private int feedbackTicks;
@@ -133,7 +143,8 @@ public class CompanyHallScreen extends Screen {
 
     private void layout() {
         int lb = RadarGuiTheme.letterboxH(height);
-        if (tab == Tab.HALL) {
+        if (tab == HallTab.HALL) {
+            if(desk==null || width!=deskWidth || height!=deskHeight) { desk=HallCanvas.fit(width,height); deskWidth=width; deskHeight=height; }
             railX = width - Math.max(94, Math.min(224, width / 4)) - 8;
             briefingW = Math.max(92, (railX - 24) * 40 / 100);
             briefingX = railX - 10 - briefingW;
@@ -151,7 +162,12 @@ public class CompanyHallScreen extends Screen {
             portraitX = 0;
             portraitY = 0;
             briefingW = 0;
-            if (tab == Tab.TECH || tab == Tab.FACTORY) {
+            if(tab==HallTab.TECH && !treeView) {
+                panelX=0;
+                panelY=2;
+                panelW=width;
+                panelH=height-2;
+            } else if (tab == HallTab.TECH || tab == HallTab.FACTORY) {
                 panelX = 6;
                 panelY = lb + 26;
                 panelW = width - 12;
@@ -174,27 +190,91 @@ public class CompanyHallScreen extends Screen {
         centerTree=true;
         clearWidgets();
 
-        int pitch = (height - 34) / 8;
-        int railY = 28 + (height - 34 - pitch * 8) / 2;
+        int pitch = (height - 49) / 8;
+        int railY = 28 + (height - 49 - pitch * 8) / 2;
         int rowH = pitch - Math.min(6, pitch / 8);
         int w = width - railX - 8;
         railTalk = addRenderableWidget(new HallTerminalButton(railX, railY, w, rowH, 0, "对话", "CHANNEL 07", b -> playTalk()));
-        railTech = addRenderableWidget(new HallTerminalButton(railX, railY+pitch, w, rowH, 1, "科技", "RESEARCH", b -> setTab(Tab.TECH)));
-        railFactory = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*2, w, rowH, 2, "工厂", "PRODUCTION", b -> setTab(Tab.FACTORY)));
-        railNews = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*3, w, rowH, 3, "报纸", "DAILY", b ->
-                RadarAddonNetwork.sendToServer(new GalActionPacket(GalActionPacket.Op.NEWS_OPEN, "", "", "auto"))));
-        railContracts = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*4, w, rowH, 4, "合同", "CONTRACTS", b -> setTab(Tab.CONTRACTS)));
+        railTech = addRenderableWidget(new HallTerminalButton(railX, railY+pitch, w, rowH, 1, "科技", "RESEARCH", b -> setTab(HallTab.TECH)));
+        railFactory = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*2, w, rowH, 2, "工厂", "PRODUCTION", b -> setTab(HallTab.FACTORY)));
+        railNews = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*3, w, rowH, 3, "报纸", "DAILY", b -> openNews()));
+        railContracts = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*4, w, rowH, 4, "合同", "CONTRACTS", b -> setTab(HallTab.CONTRACTS)));
         railOperations = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*5, w, rowH, 5, "战略计划", "OPERATIONS", b ->
                 minecraft.setScreen(new com.yourname.radaraddon.campaign.client.OperationScreen(this, hallPos))));
-        railRoulette = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*6, w, rowH, 6, "轮盘", "ROULETTE", b ->
-                minecraft.setScreen(new RouletteScreen(this, hallPos))));
-        btnRefresh = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*7, w, rowH, 7, "同步", "REFRESH", b -> syncHall()));
+        addRenderableWidget(new HallTerminalButton(railX,railY+pitch*6,w,rowH,6,"教程","MANUAL",
+                b->GalLessonClient.open("lesson:radar_station"))).visible=tab==HallTab.HALL && quickList;
+        btnRefresh = addRenderableWidget(new HallTerminalButton(railX,railY+pitch*7,w,rowH,7,"同步","REFRESH",b->refreshSituation()));
+        toggleList=addRenderableWidget(new RadarGuiTheme.StyledButton(width-63,height-18,56,15,
+                Component.literal(quickList ? "回指挥室" : "快捷列表"), b->toggleQuickList()));
 
         btnBack = addRenderableWidget(new RadarGuiTheme.StyledButton(
-                Math.max(panelX + 8, panelX + panelW - 64), panelY + 2, 52, 14, Component.literal("← 大厅"), b -> setTab(Tab.HALL)));
+                Math.max(panelX + 8, panelX + panelW - 64), panelY + 2, 52, 14, Component.literal("← 大厅"), b -> setTab(HallTab.HALL)));
 
+        if(tab==HallTab.HALL) {
+            syncHall();
+            if(!introChecked) {
+                introChecked=true;
+                if(!cutscene.seen("intro")) cutscene.play("intro",this::rebuildActions);
+            }
+        }
         rebuildActions();
-        if (tab == Tab.HALL) syncHall();
+        cursorMode(tab==HallTab.HALL);
+    }
+
+    private void cursorMode(boolean hidden) {
+        GLFW.glfwSetInputMode(minecraft.getWindow().getWindow(),GLFW.GLFW_CURSOR,
+                hidden ? GLFW.GLFW_CURSOR_HIDDEN : GLFW.GLFW_CURSOR_NORMAL);
+    }
+
+    @Override public void removed() {
+        cutscene.cancel();
+        cursorMode(false);
+        super.removed();
+    }
+
+    private void toggleQuickList() {
+        quickList=!quickList;
+        init();
+    }
+
+    private void refreshSituation() {
+        syncHall();
+        OperationView.poll();
+        syncUntil=net.minecraft.Util.getMillis()+1800;
+    }
+
+    private void openNews() {
+        HallSituation.current().markRead();
+        RadarAddonNetwork.sendToServer(new GalActionPacket(GalActionPacket.Op.NEWS_OPEN,"","","auto"));
+    }
+
+    private void activate(HallDeskHotspot target,boolean factory) {
+        if(target==HallDeskHotspot.MILU) { playTalk(); return; }
+        cutscene.play(target.script,()->{
+            rebuildActions();
+            switch(target) {
+                case BOOKSHELF -> GalLessonClient.open("lesson:radar_station");
+                case TERMINAL -> setTab(factory ? HallTab.FACTORY : HallTab.TECH);
+                case MAP -> minecraft.setScreen(new com.yourname.radaraddon.campaign.client.OperationScreen(this,hallPos));
+                case FOLDER -> setTab(HallTab.CONTRACTS);
+                case RADAR -> refreshSituation();
+                case NEWS -> openNews();
+                default -> { }
+            }
+        });
+        toggleList.visible=tab==HallTab.HALL && !cutscene.playing();
+    }
+
+    @Override public boolean keyPressed(int key,int scan,int mods) {
+        if(getFocused()!=null && !children().contains(getFocused())) setFocused(null);
+        if(tab==HallTab.HALL) {
+            if(cutscene.playing() && key!=GLFW.GLFW_KEY_ESCAPE) {
+                if(key==GLFW.GLFW_KEY_SPACE) cutscene.finish();
+                return true;
+            }
+            if(key==GLFW.GLFW_KEY_ESCAPE && quickList) { toggleQuickList(); return true; }
+        }
+        return super.keyPressed(key,scan,mods);
     }
 
     private void syncHall() {
@@ -202,16 +282,21 @@ public class CompanyHallScreen extends Screen {
         RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.REFRESH, null, 0, ""));
     }
 
-    private void setTab(Tab t) {
+    private void setTab(HallTab t) {
+        if(tab==HallTab.HALL && t==HallTab.FACTORY) {
+            factoryShowAll=true;
+            factoryScroll=0;
+        }
         tab = t;
-        if(t==Tab.TECH && !treeView && phases.enabled) browseStage(phases.current);
-        if (t == Tab.TECH || t == Tab.FACTORY) {
+        if(t==HallTab.TECH && !treeView && phases.enabled) browseStage(phases.current);
+        if (t == HallTab.TECH || t == HallTab.FACTORY) {
             RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.REFRESH, ""));
         }
         init();
     }
 
     private void rebuildActions() {
+        removeIfPresent(btnFill);
         removeIfPresent(btnFund);
         removeIfPresent(btnFundRp);
         removeIfPresent(btnFundItems);
@@ -228,23 +313,20 @@ public class CompanyHallScreen extends Screen {
         removeIfPresent(btnPhoto);
         removeIfPresent(btnPhotoBig);
 
-        boolean home = tab == Tab.HALL;
-        if (railTalk != null) railTalk.visible = home;
-        if (railTech != null) railTech.visible = home;
-        if (railFactory != null) railFactory.visible = home;
-        if (railContracts != null) railContracts.visible = home;
-        if (railNews != null) railNews.visible = home;   // STRIKE-1 fix: the 04 button sat over the contract page
-        if (railOperations != null) railOperations.visible = home;
-        if (railRoulette != null) railRoulette.visible = home;
-        if (btnRefresh != null) btnRefresh.visible = home;
-        if (btnBack != null) btnBack.visible = !home;
-
+        boolean home = tab == HallTab.HALL;
+        boolean shortcuts=home && quickList && !cutscene.playing();
+        railTalk.visible=railTech.visible=railFactory.visible=railContracts.visible=shortcuts;
+        railNews.visible=railOperations.visible=btnRefresh.visible=shortcuts;
+        btnBack.visible=!home;
+        toggleList.visible=home && !cutscene.playing();
         if (home) return;
         int y = panelY + panelH - 22;
         int x = panelX + 10;
-        if (tab == Tab.TECH) {
-            addRenderableWidget(new RadarGuiTheme.StyledButton(x+244,y,Math.min(66,panelW-256),16,
-                    Component.literal(treeView ? "阶段" : "树图"),b->{
+        if (tab == HallTab.TECH) {
+            int pitch=Math.min(75,(panelW-16)/6);
+            x=panelX+8;
+            addRenderableWidget(new RadarGuiTheme.StyledButton(x+5*pitch,y,pitch-3,16,
+                    Component.literal(treeView ? "蓝图" : "树图"),b->{
                         treeView=!treeView;
                         rebuildTree();
                         studyStage=phases.stage(selectedNodeId);
@@ -252,19 +334,21 @@ public class CompanyHallScreen extends Screen {
                         studyScroll=Math.max(0,studies.indexOf(tech.node(selectedNodeId)));
                         init();
                     }));
-            btnFund = addRenderableWidget(new RadarGuiTheme.PrimaryButton(x, y, 56, 16,
+            btnFund = addRenderableWidget(new RadarGuiTheme.PrimaryButton(x, y, pitch-3, 16,
                     Component.literal("投券"),
                     b -> RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.FUND, selectedNodeId))));
-            btnFundRp = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 60, y, 72, 16,
-                    Component.literal("投研发点"),
+            btnFundRp = addRenderableWidget(new RadarGuiTheme.StyledButton(x+pitch,y,pitch-3,16,
+                    Component.literal(pitch>=52 ? "投研发点" : "投点"),
                     b -> RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.FUND_RP, selectedNodeId))));
-            btnFundItems = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 136, y, 56, 16,
+            btnFundItems = addRenderableWidget(new RadarGuiTheme.StyledButton(x+2*pitch,y,pitch-3,16,
                     Component.literal("投材料"),
                     b -> RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.FUND_ITEMS, selectedNodeId))));
-            btnDeliver = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 196, y, 44, 16,
+            btnDeliver = addRenderableWidget(new RadarGuiTheme.StyledButton(x+3*pitch,y,pitch-3,16,
                     Component.literal("交货"),
                     b -> RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.DELIVER, ""))));
-        } else if (tab == Tab.CONTRACTS) {
+            btnFill=addRenderableWidget(new RadarGuiTheme.PrimaryButton(x+4*pitch,y,pitch-3,16,
+                    Component.literal(pitch>=52 ? "一键补满" : "补满"),b->fundMissing()));
+        } else if (tab == HallTab.CONTRACTS) {
             btnAccept = addRenderableWidget(new RadarGuiTheme.PrimaryButton(x, y, 56, 16, Component.literal("接单"), b -> {
                 CompanyOffer o = selectedOfferObj();
                 if (o != null) RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.ACCEPT_OFFER, o.id, 0, ""));
@@ -288,7 +372,7 @@ public class CompanyHallScreen extends Screen {
             }));
             btnPhotoBig = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 308, y, 56, 16, Component.literal("看大图"),
                     b -> openBigPhoto()));
-        } else if (tab == Tab.FACTORY) {
+        } else if (tab == HallTab.FACTORY) {
             if(com.yourname.radaraddon.industry.Industry.ENABLED) btnPark = addRenderableWidget(new RadarGuiTheme.StyledButton(x+218,y,60,16,Component.literal("工业园"),
                     b -> minecraft.setScreen(new com.yourname.radaraddon.campaign.client.ParkScreen(this))));
             btnMake = addRenderableWidget(new RadarGuiTheme.PrimaryButton(x, y, 72, 16,
@@ -340,8 +424,9 @@ public class CompanyHallScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        if(cutscene.playing()) { cutscene.tick(); return; }
         if (feedbackTicks > 0) feedbackTicks--;
-        if (tab == Tab.CONTRACTS) {
+        if (tab == HallTab.CONTRACTS) {
             // 合同页每 2 秒轻量同步（不带照片字节）：倒计时、已投当量、精度
             if (++contractTick >= 40) {
                 contractTick = 0;
@@ -352,8 +437,8 @@ public class CompanyHallScreen extends Screen {
         } else {
             contractTick = 0;
         }
-        if (tab == Tab.TECH || tab == Tab.FACTORY || tab == Tab.HALL) {
-            int interval = tab == Tab.HALL ? 40 : 20;
+        if (tab == HallTab.TECH || tab == HallTab.FACTORY || tab == HallTab.HALL) {
+            int interval = tab == HallTab.HALL ? 40 : 20;
             if (++techTick >= interval) {
                 techTick = 0;
                 RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.REFRESH, ""));
@@ -366,8 +451,17 @@ public class CompanyHallScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         layout();
-        if (tab == Tab.HALL) {
-            renderTerminal(g, mx, my);
+        if (tab == HallTab.HALL) {
+            if(quickList) { cursorInk=MINT; renderTerminal(g,mx,my); }
+            else renderDesk(g,mx,my);
+        } else if(tab==HallTab.TECH && !treeView) {
+            g.fill(0,0,width,height,0xff04100c);
+            g.fill(8,23,width-8,24,0xff1c7152);
+            String funds="券 "+tech.walletCheque+"    研发点 "+tech.walletRp;
+            int fx=width-75-font.width(funds);
+            label(g,width<420 ? "OKB-07  /  蓝图室" : "OKB-07   /   航空与军工蓝图室",9,8,fx-14,MINT);
+            g.drawString(font,funds,fx,8,PALE,false);
+            renderTech(g,panelY+26,panelY+panelH-28,mx,my);
         } else {
             renderBackground(g);
             g.fillGradient(0, 0, width, height, 0xE0010302, 0xF8020806);
@@ -381,15 +475,15 @@ public class CompanyHallScreen extends Screen {
             int topBar = RadarGuiTheme.letterboxH(height) + 4;
             int chipRight = width - 16;
             int chipY = topBar + 4;
-            boolean contracts = tab == Tab.CONTRACTS;
+            boolean contracts = tab == HallTab.CONTRACTS;
             boolean compact = contracts && width < 410;
             chipRight -= RadarGuiTheme.drawResourceChip(g, font, compact ? "研 " : "研发点 ",
                     String.valueOf(contracts ? snap.walletRp : tech.walletRp), chipRight, chipY);
             chipRight -= RadarGuiTheme.drawResourceChip(g, font, compact ? "券 " : "绿宝石券 ",
                     String.valueOf(contracts ? snap.chequePoints : tech.walletCheque), chipRight, chipY);
             if (contracts) renderCampaignBalance(chipRight);
-            String en = tab == Tab.FACTORY ? "FACTORY  //  PRODUCTION" : tab == Tab.CONTRACTS ? "CONTRACTS  //  ORDERS" : "WORLD TECH  //  TREE";
-            String zh = tab == Tab.FACTORY ? "制造序列" : tab == Tab.CONTRACTS ? "合同板" : "全服科技";
+            String en = tab == HallTab.FACTORY ? "FACTORY  //  PRODUCTION" : tab == HallTab.CONTRACTS ? "CONTRACTS  //  ORDERS" : "WORLD TECH  //  TREE";
+            String zh = tab == HallTab.FACTORY ? "制造序列" : tab == HallTab.CONTRACTS ? "合同板" : "全服科技";
             RadarGuiTheme.drawEpicPanel(g, panelX, panelY, panelW, panelH, en, zh, font);
             int contentTop = panelY + 26;
             int contentBot = panelY + panelH - 28;
@@ -402,7 +496,13 @@ public class CompanyHallScreen extends Screen {
             }
         }
         super.render(g, mx, my, pt);
-        if (tab == Tab.CONTRACTS && btnCampaign.isHovered()) {
+        if(tab==HallTab.HALL) {
+            boolean hot=(!quickList && desk.hit(mx,my)!=null) || getChildAt(mx,my).isPresent();
+            HallDeskArt.cursor(g,mx,my,cursorInk,hot,cutscene.playing(),net.minecraft.Util.getMillis()-clickAt);
+        }
+        if(tab==HallTab.TECH && btnFill.isHovered())
+            g.renderTooltip(font,Component.literal("按缺口投入背包里的券和研发点，材料需单独投入。"),mx,my);
+        if (tab == HallTab.CONTRACTS && btnCampaign.isHovered()) {
             String detail = "战役待领  " + snap.pendingMoney + " 券 · " + snap.pendingRp + " 研发点";
             if (feedbackTicks > 0) detail += "\n" + claimFeedback;
             g.renderTooltip(font, font.split(Component.literal(detail), Math.min(210, width - 32)), mx, my);
@@ -427,6 +527,46 @@ public class CompanyHallScreen extends Screen {
     private void label(GuiGraphics g, String value, int x, int y, int limit, int color) {
         String fit = font.width(value) <= limit ? value : font.plainSubstrByWidth(value, Math.max(0,limit-9))+"…";
         g.drawString(font,fit,x,y,color,false);
+    }
+
+    private void renderDesk(GuiGraphics g,int mx,int my) {
+        long now=net.minecraft.Util.getMillis();
+        var report=HallSituation.current();
+        cursorInk=switch(report.alert()) {
+            case 2 -> 0xffff7960;
+            case 1 -> 0xffffbd61;
+            default -> MINT;
+        };
+        g.fill(0,0,width,height,0xff04100c);
+        if(cutscene.playing()) {
+            cutscene.render(g,desk,now,cursorInk);
+            g.drawString(font,"空格或左键跳过",9,7,cursorInk,true);
+            return;
+        }
+        var hover=toggleList.isMouseOver(mx,my) ? null : desk.hit(mx,my);
+        HallDeskArt.desk(g,desk,hover,now,cursorInk);
+        int scan=desk.y()+ (int)(now%5200*desk.h()/5200);
+        g.fill(desk.x(),scan,desk.x(1),scan+1,0x25000000|(cursorInk&0xffffff));
+        if(report.alert()>0) HallDeskArt.pulse(g,desk.x(.88),desk.y(.16),cursorInk,now);
+        if(report.shortage()) HallDeskArt.pulse(g,desk.x(.53),desk.y(.84),cursorInk,now);
+        if(report.unread()) HallDeskArt.pulse(g,desk.x(.9),desk.y(.68),cursorInk,now);
+        if(snap.pendingMoney>0 || snap.pendingRp>0) HallDeskArt.pulse(g,desk.x(.14),desk.y(.82),0xffffcf73,now);
+        for(var order:tech.lines) if(order.outputReady>0) {
+            HallDeskArt.pulse(g,desk.x(.18),desk.y(.48),cursorInk,now);
+            break;
+        }
+        g.fillGradient(0,0,width,19,0xf004100c,0x3004100c);
+        String funds="券 "+tech.walletCheque+"    研发点 "+tech.walletRp+"    声望 "+snap.tradeRep;
+        int fx=width-font.width(funds)-9;
+        label(g,"CHANNEL 07    /    米露指挥室",9,5,fx-16,cursorInk);
+        g.drawString(font,funds,fx,5,PALE,false);
+        String line=now<syncUntil ? "米露  /  正在同步战场态势…" :
+                report.shortage() && report.focus()!=null && now%7000<2800 ? "米露  /  敌方工兵补给点已停摆，位置标在图上了。" :
+                !report.text().isBlank() ? "米露  /  "+report.text() :
+                snap.pendingMoney>0 || snap.pendingRp>0 ? "有战役奖励待领，翻开左边的文件夹吧。" :
+                "米露  /  频道已接通，点桌上的物件就能查看。";
+        g.fillGradient(0,height-20,width,height,0x3004100c,0xf004100c);
+        label(g,line,9,height-13,width-80,cursorInk);
     }
 
     private void renderTerminal(GuiGraphics g, int mx, int my) {
@@ -588,17 +728,28 @@ public class CompanyHallScreen extends Screen {
         return null;
     }
 
-    private int studySplit() { return panelX+panelW*42/100; }
+    private int studySplit() { return panelX+Mth.clamp(panelW*26/100,102,255); }
     private int stageWidth() { return (panelW-16)/(phases.enabled ? 4 : 1); }
-    private int studyHeight(int top,int bot) { return Mth.clamp((bot-top-43)/7,22,38); }
-    private int studyRows(int top,int bot) { return Math.max(1,(bot-top-43)/studyHeight(top,bot)); }
+    private int studyBudget(int bot) { return bot-56; }
+    private int studyHeight(int top,int bot) { return Mth.clamp((studyBudget(bot)-top-24)/7,18,37); }
+    private int studyRows(int top,int bot) { return Math.max(1,(studyBudget(bot)-top-24)/studyHeight(top,bot)); }
 
     private void meter(GuiGraphics g,int x,int y,int w,String name,int value,int need,int color) {
-        String count=need==0 ? "无需" : value+" / "+need;
-        g.drawString(font,name,x,y,DIM,false);
+        String count=need==0 ? "无需" : value+"/"+need;
+        label(g,name,x,y,w-font.width(count)-2,DIM);
         g.drawString(font,count,x+w-font.width(count),y,PALE,false);
-        g.fill(x,y+11,x+w,y+14,0xff193d34);
-        g.fill(x,y+11,x+(need==0 ? w : (int)(w*Mth.clamp(value/(float)need,0,1))),y+14,color);
+        g.fill(x,y+10,x+w,y+12,0xff193d34);
+        g.fill(x,y+10,x+(need==0 ? w : (int)(w*Mth.clamp(value/(float)need,0,1))),y+12,color);
+    }
+
+    private void fundMissing() {
+        var n=tech.node(selectedNodeId);
+        if(n==null || !n.unlocked || n.complete) return;
+        // Each existing server action takes at most the current shortfall, even if others invested meanwhile.
+        if(n.cheque<n.chequeNeed && tech.walletCheque>0)
+            RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.FUND,n.id));
+        if(n.rp<n.rpNeed && tech.walletRp>0)
+            RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.FUND_RP,n.id));
     }
 
     private void renderStudies(GuiGraphics g,int top,int bot,int mx,int my) {
@@ -607,95 +758,80 @@ public class CompanyHallScreen extends Screen {
         for(int i=0;i<count;i++) {
             int a=x+i*stageWidth();
             boolean hot=i==studyStage;
-            g.fill(a,top,a+stageWidth()-2,top+19,hot ? 0xff226347 : 0xff0c2c26);
-            if(i==phases.current) g.fill(a,top+18,a+stageWidth()-2,top+20,MINT);
+            boolean hover=mx>=a && mx<a+stageWidth() && my>=top && my<top+18;
+            g.fill(a,top,a+stageWidth()-2,top+18,hot ? 0xff18543e : hover ? 0xff0e372b : 0xff09201a);
+            if(i==phases.current) g.fill(a,top+17,a+stageWidth()-2,top+18,MINT);
             label(g,phases.title(i),a+5,top+5,stageWidth()-8,i>phases.current ? DIM : PALE);
         }
-        label(g,"全服 "+(phases.current+1)+"  /  "+phases.summary(phases.current)
-                +(phases.enabled && studyStage>phases.current ? "   ·   预览" : ""),x,top+26,right-x,MINT);
-        int y=top+42, row=studyHeight(top,bot), rows=studyRows(top,bot);
+        int y=top+23,row=studyHeight(top,bot),rows=studyRows(top,bot);
         studyScroll=Mth.clamp(studyScroll,0,Math.max(0,studies.size()-rows));
+        TechSnapshot.NodeView hovered=null;
         for(int i=0;i<rows && i+studyScroll<studies.size();i++) {
             var n=studies.get(i+studyScroll);
             int a=y+i*row;
             boolean selected=n.id.equals(selectedNodeId), core=phases.isCore(n.id);
             boolean hover=mx>=x && mx<split && my>=a && my<a+row;
+            if(hover) hovered=n;
             int accent=core ? 0xffffd486 : n.complete ? MINT : n.unlocked ? PALE : DIM;
-            g.fill(x,a,split-5,a+row-2,selected ? 0xff18543e : hover ? 0xff123e30 : 0xff09221f);
+            g.fill(x,a,split-5,a+row-2,selected ? 0xff18543e : hover ? 0xff123e30 : 0xff09221b);
             g.fill(x,a,x+2,a+row-2,accent);
-            blitTechIcon(g,n.id,x+5,a+(row-18)/2,1);
-            int ty=a+(row>=29 ? 4 : (row-11)/2);
-            label(g,n.name,x+25,ty,split-x-68,accent);
-            String state=statusOf(n);
-            g.drawString(font,state,split-10-font.width(state),ty,n.unlocked ? MINT : DIM,false);
-            if(row>=29) label(g,core ? "核心" : phases.isChoice(n.id) ? "自选" : "扩展",x+25,a+16,split-x-35,DIM);
+            float progress=TechBlueprintRenderer.progress(n);
+            label(g,n.name,x+6,a+(row>=29 ? 3 : (row-12)/2),split-x-15,accent);
+            if(row>=29) {
+                String value=Math.round(100*progress)+"%";
+                label(g,branchName(n.branch)+" / "+statusOf(n),x+6,a+15,split-x-font.width(value)-18,DIM);
+                g.drawString(font,value,split-10-font.width(value),a+15,MINT,false);
+            }
+            g.fill(x+2,a+row-4,x+2+(int)((split-x-7)*progress),a+row-3,MINT);
         }
         if(studies.size()>rows) {
             int sy=y+row*rows*studyScroll/studies.size();
             g.fill(split-4,sy,split-2,sy+row*rows*rows/studies.size(),MINT);
         }
         var n=tech.node(selectedNodeId);
-        if(n==null || phases.stage(n.id)!=studyStage) return;
-        g.fill(split,y,right,bot,0xf008201d);
-        int dx=split+7,w=right-dx-7,space=bot-y;
+        if(n==null || phases.stage(n.id)!=studyStage) {
+            label(g,"等待科研目录同步…",split+12,y+10,right-split-20,DIM);
+            return;
+        }
+        int w=split-x-11,b=studyBudget(bot);
+        g.fill(x,b,split-5,bot,0xff09221b);
+        meter(g,x+3,b+5,w,"券",n.cheque,n.chequeNeed,MINT);
+        meter(g,x+3,b+22,w,"研发点",n.rp,n.rpNeed,0xff6cd9f4);
+        meter(g,x+3,b+39,w,"秒",n.time,n.timeNeed,0xffffcd79);
+        TechBlueprintRenderer.render(g,n,split+2,y,right-split-2,bot-y-21);
         var pre=missing(n);
-        String role=phases.isCore(n.id) ? "核心" : phases.isChoice(n.id) ? "自选" : "扩展";
-        label(g,role+"  /  "+n.name,dx,y+5,w,PALE);
-        String hint=pre!=null ? "前置  >  "+pre.name : !n.unlocked ? "需进入阶段 "+(studyStage+1)
-                : n.complete ? "已完成 · 全服共享" : "可由多名玩家共同投入";
-        label(g,hint,dx,y+19,w,pre!=null ? 0xffffd486 : DIM);
-        int next;
-        if(space<100) {
-            label(g,"券 "+n.cheque+"/"+n.chequeNeed+"   点 "+n.rp+"/"+n.rpNeed,dx,y+32,w,PALE);
-            meter(g,dx,y+44,w,"秒",n.time,n.timeNeed,MINT);
-            next=y+60;
-        } else {
-            int gap=Mth.clamp((space-67)/2,16,25);
-            meter(g,dx,y+33,w,"券",n.cheque,n.chequeNeed,MINT);
-            meter(g,dx,y+33+gap,w,"研发点",n.rp,n.rpNeed,0xff6cd9f4);
-            meter(g,dx,y+33+2*gap,w,"时间 / 秒",n.time,n.timeNeed,0xffffcd79);
-            next=y+50+2*gap;
+        String hint=pre!=null ? "前置  >  "+pre.name : !n.unlocked ? "需进入时代 "+(studyStage+1)
+                : n.complete ? "已完成 · 全服共享" : n.matNeed>0 ? "材料 "+n.mat+"/"+n.matNeed
+                : n.questNeed>0 ? questLine(TechCatalog.node(n.id),tech.questFor(n.id)) : phases.summary(phases.current);
+        int recipes=TechCatalog.recipesForTech(n.id).size();
+        label(g,hint,split+4,bot-12,right-split-(recipes>0 ? 85 : 8),pre!=null ? 0xffffd486 : DIM);
+        if(recipes>0) {
+            g.fill(right-76,bot-17,right,bot,0xff15513e);
+            g.drawCenteredString(font,"工厂  "+recipes+" 项  >",right-38,bot-13,MINT);
         }
-        if(n.matNeed>0 && next+10<bot-19) {
-            label(g,"材料 "+n.mat+"/"+n.matNeed,dx,next,w,DIM);
-            next+=13;
-        }
-        if(n.questNeed>0 && next+10<bot-19) {
-            label(g,questLine(TechCatalog.node(n.id),tech.questFor(n.id)),dx,next,w,DIM);
-            next+=13;
-        }
-        for(var line:font.split(Component.literal(n.blurb),w)) {
-            if(next+10>bot-20) break;
-            g.drawString(font,line,dx,next,DIM,false);
-            next+=11;
-        }
-        var recipes=TechCatalog.recipesForTech(n.id);
-        if(!recipes.isEmpty()) {
-            g.fill(split+3,bot-19,right-3,bot-2,0xff15513e);
-            label(g,"工厂  >  "+recipes.get(0).name()+"  ("+recipes.size()+")",dx,bot-15,w,MINT);
-        }
-        if(mx>=split && mx<right && my>=y && my<bot-19) {
+        if(hovered!=null || mx>=split && mx<right-76 && my>=bot-17 && my<bot) {
+            var h=hovered==null ? n : hovered;
             var lines=new java.util.ArrayList<String>();
-            if(!n.blurb.isBlank()) lines.add(n.blurb);
-            for(String id:n.prereqs) {
+            lines.add(branchName(h.branch)+"    "+statusOf(h)+"    "+Math.round(100*TechBlueprintRenderer.progress(h))+"%");
+            if(!h.blurb.isBlank()) lines.add(h.blurb);
+            for(String id:h.prereqs) {
                 var p=tech.node(id);
                 if(p!=null) lines.add("前置 "+p.name+" · "+statusOf(p));
             }
-            for(var c:n.extraMats) lines.add(itemZh(c.itemId())+" × "+c.count());
-            if(n.questNeed>0) lines.add(questLine(TechCatalog.node(n.id),tech.questFor(n.id)));
-            if(!lines.isEmpty() && my<y+17) RadarGuiTheme.drawTnoTooltip(g,font,mx,my,width,height,n.name,
-                    lines.toArray(String[]::new),n.media);
+            for(var c:h.extraMats) lines.add(itemZh(c.itemId())+" × "+c.count());
+            if(h.questNeed>0) lines.add(questLine(TechCatalog.node(h.id),tech.questFor(h.id)));
+            RadarGuiTheme.drawTnoTooltip(g,font,mx,my,width,height,h.name,lines.toArray(String[]::new),h.media);
         }
     }
 
     private boolean clickStudy(double mx,double my,int top,int bot) {
-        int x=panelX+8,split=studySplit();
-        if(mx<x || mx>=panelX+panelW-8 || my<top || my>=bot) return false;
-        if(my<top+20) {
+        int x=panelX+8,split=studySplit(),right=panelX+panelW-8;
+        if(mx<x || mx>=right || my<top || my>=bot) return false;
+        if(my<top+18) {
             browseStage(Math.min(phases.enabled ? 3 : 0,(int)(mx-x)/stageWidth()));
             return true;
         }
-        int y=top+42;
+        int y=top+23;
         if(my<y) return false;
         if(mx<split) {
             int i=(int)(my-y)/studyHeight(top,bot);
@@ -703,16 +839,16 @@ public class CompanyHallScreen extends Screen {
             return true;
         }
         var n=tech.node(selectedNodeId);
-        if(n==null || phases.stage(n.id)!=studyStage) return false;
+        if(n==null || phases.stage(n.id)!=studyStage || my<bot-17) return false;
         var pre=missing(n);
-        if(my>=y+16 && my<y+31 && pre!=null) {
+        if(mx>=right-76 && !TechCatalog.recipesForTech(n.id).isEmpty()) {
+            chooseStudy(n.id);
+            factoryShowAll=false;
+            setTab(HallTab.FACTORY);
+        } else if(pre!=null) {
             browseStage(phases.stage(pre.id));
             chooseStudy(pre.id);
             studyScroll=studies.indexOf(pre);
-        } else if(my>=bot-19 && !TechCatalog.recipesForTech(n.id).isEmpty()) {
-            chooseStudy(n.id);
-            factoryShowAll=false;
-            setTab(Tab.FACTORY);
         }
         return true;
     }
@@ -723,6 +859,8 @@ public class CompanyHallScreen extends Screen {
                 && (treeView || phases.stage(selected.id)==studyStage);
         btnFund.active=can && selected.cheque<selected.chequeNeed;
         btnFundRp.active=can && selected.rp<selected.rpNeed;
+        btnFill.active=can && (selected.cheque<selected.chequeNeed && tech.walletCheque>0
+                || selected.rp<selected.rpNeed && tech.walletRp>0);
         btnFundItems.active=can && selected.mat<selected.matNeed;
         if(!treeView) {
             renderStudies(g,contentTop,contentBot,mx,my);
@@ -742,7 +880,10 @@ public class CompanyHallScreen extends Screen {
             case "industry" -> "工业";
             case "field" -> "工具";
             case "vehicle" -> "载具";
-            case "radar" -> "雷达";
+            case "radar" -> "雷达防空";
+            case "aviation" -> "航空对地";
+            case "naval" -> "海军远程";
+            case "ground" -> "陆战工程";
             case "ecm" -> "电子战";
             case "missile" -> "导弹";
             case "bomb" -> "航弹";
@@ -756,7 +897,7 @@ public class CompanyHallScreen extends Screen {
             String group=branchName(n.branch);
             if(!branches.contains(group)) branches.add(group);
         }
-        var order=List.of("工业","工具","载具","雷达","电子战","导弹","航弹","扩展");
+        var order=List.of("工业","雷达防空","航空对地","海军远程","陆战工程","工具","载具","电子战","导弹","航弹","扩展");
         branches.sort(java.util.Comparator.comparingInt(order::indexOf));
         var selected=tech.node(selectedNodeId);
         String next=selected==null ? "" : branchName(selected.branch);
@@ -965,7 +1106,7 @@ public class CompanyHallScreen extends Screen {
                 && !TechCatalog.recipesForTech(n.id).isEmpty()) {
             chooseStudy(n.id);
             factoryShowAll=false;
-            setTab(Tab.FACTORY);
+            setTab(HallTab.FACTORY);
             return true;
         }
         return false;
@@ -1377,9 +1518,23 @@ public class CompanyHallScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        if(tab==HallTab.HALL) {
+            if(button==0) clickAt=net.minecraft.Util.getMillis();
+            if(cutscene.playing()) {
+                if(button==0) cutscene.finish();
+                return true;
+            }
+            if(!quickList && !toggleList.isMouseOver(mx,my)) {
+                var target=desk.hit(mx,my);
+                if(target==null || button!=0 && !(button==1 && target==HallDeskHotspot.TERMINAL)) return false;
+                activate(target,button==1);
+                return true;
+            }
+        }
         if (super.mouseClicked(mx, my, button)) return true;
         if (button != 0) return false;
-        if (tab == Tab.HALL) {
+        if (tab == HallTab.HALL) {
+            if(!quickList) return false;
             int part = hitPart(mx, my);
             if (part == 0) return false;
             projection.rig.touch(part,artX(mx));
@@ -1388,14 +1543,14 @@ public class CompanyHallScreen extends Screen {
         }
         int contentTop = panelY + 26;
         int contentBot = panelY + panelH - 28;
-        if (tab == Tab.CONTRACTS) {
+        if (tab == HallTab.CONTRACTS) {
             return clickContractTab(mx, my, contentTop, contentBot);
         }
-        if (tab == Tab.TECH) {
+        if (tab == HallTab.TECH) {
             if(!treeView) return clickStudy(mx,my,contentTop,contentBot);
             return clickTree(mx,my);
         }
-        if (tab == Tab.FACTORY) {
+        if (tab == HallTab.FACTORY) {
             List<TechCatalog.Recipe> recs = factoryRecipes();
             int[] geo = factoryGeom(contentTop, contentBot);
             int listTop = geo[0];
@@ -1440,11 +1595,11 @@ public class CompanyHallScreen extends Screen {
 
     @Override
     public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
-        if (tab == Tab.FACTORY && factoryQtyDrag && button == 0) {
+        if (tab == HallTab.FACTORY && factoryQtyDrag && button == 0) {
             applyFactoryQty(mx);
             return true;
         }
-        if (tab == Tab.TECH && treeView && techDrag && button == 0) {
+        if (tab == HallTab.TECH && treeView && techDrag && button == 0) {
             techPanX += (int) Math.round(mx - techDragMx);
             techPanY += (int) Math.round(my - techDragMy);
             techDragMx = mx;
@@ -1466,7 +1621,7 @@ public class CompanyHallScreen extends Screen {
     public boolean mouseScrolled(double mx, double my, double delta) {
         int contentTop = panelY + 26;
         int contentBot = panelY + panelH - 28;
-        if (tab == Tab.TECH && mx >= panelX && mx <= panelX + panelW && my >= contentTop && my <= contentBot) {
+        if (tab == HallTab.TECH && mx >= panelX && mx <= panelX + panelW && my >= contentTop && my <= contentBot) {
             if(!treeView) {
                 studyScroll=Mth.clamp(studyScroll-(int)Math.signum(delta),0,
                         Math.max(0,studies.size()-studyRows(contentTop,contentBot)));
@@ -1480,7 +1635,7 @@ public class CompanyHallScreen extends Screen {
             }
             return true;
         }
-        if (tab == Tab.FACTORY && mx >= panelX && mx <= panelX + panelW && my >= contentTop && my <= contentBot) {
+        if (tab == HallTab.FACTORY && mx >= panelX && mx <= panelX + panelW && my >= contentTop && my <= contentBot) {
             if (hitFactoryQtyBar(mx, my) || factoryQtyDrag) {
                 factoryQty = Mth.clamp(factoryQty + (int) Math.signum(delta), 1, TechCatalog.MAX_FACTORY_BATCH);
                 return true;

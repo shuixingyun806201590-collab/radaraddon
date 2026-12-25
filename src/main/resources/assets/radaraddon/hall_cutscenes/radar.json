@@ -1,0 +1,6 @@
+[
+  {"image":"radar_1","ms":400,"zoom":1.065,"u":0.71,"v":0.35},
+  {"image":"radar_2","ms":450,"zoom":1.15,"u":0.45,"v":0.44,"sound":"block.lever.click"},
+  {"image":"radar_3","ms":550,"zoom":1.08,"u":0.69,"v":0.32,"text":"我重新校准了一遍频道，等这圈扫完应该就能把最新态势拉下来了。"},
+  {"image":"radar_4","ms":400,"zoom":1.22,"u":0.5,"v":0.5,"sound":"block.note_block.pling"}
+]

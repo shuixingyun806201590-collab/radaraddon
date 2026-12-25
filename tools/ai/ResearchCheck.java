@@ -1,58 +1,49 @@
 import com.yourname.radaraddon.company.tech.ResearchStages;
+import com.yourname.radaraddon.company.tech.ResearchLayout;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.nio.file.*;
 
+/** Pure JDK smoke test. Compile with ResearchStages.java and ResearchLayout.java. */
 public class ResearchCheck {
     static void check(boolean ok,String why) { if(!ok) throw new AssertionError(why); }
+
     public static void main(String[] args) throws Exception {
-        String seed=Files.readString(Path.of("src/main/java/com/yourname/radaraddon/company/tech/TechCatalogSeed.java"));
-        var graph=new LinkedHashMap<String,List<String>>();
-        var nodes=Pattern.compile("n\\(\"(\\w+)\"[^\n]*?List\\.of\\(([^)]*)\\)").matcher(seed);
-        while(nodes.find()) {
-            String deps=nodes.group(2).replace("\"","").replace(" ","");
-            check(graph.put(nodes.group(1),deps.isEmpty()?List.of():List.of(deps.split(",")))==null,"duplicate node");
+        var dir = Path.of("src/main/java/com/yourname/radaraddon/company/tech");
+        String seed = Files.readString(dir.resolve("TechCatalogSeed.java"));
+        String catalog = Files.readString(dir.resolve("TechCatalog.java"));
+        Map<String,List<String>> graph = new LinkedHashMap<>();
+        Map<String,Map<String,List<String>>> branches = new LinkedHashMap<>();
+        Map<String,int[]> costs = new LinkedHashMap<>();
+        var nodes = Pattern.compile("n\\(\"(\\w+)\", \"([^\"]+)\", \"(\\w+)\", List\\.of\\(([^)]*)\\), (\\d+), (\\d+), (\\d+),").matcher(seed);
+        while (nodes.find()) {
+            String id=nodes.group(1), deps=nodes.group(4).replace("\"","").replace(" ","");
+            check(graph.put(id, deps.isEmpty() ? List.of() : List.of(deps.split(",")))==null, "duplicate node "+id);
+            check(nodes.group(2).length()<=24 && id.length()<=24 && nodes.group(3).length()<=16, "node wire limit "+id);
+            branches.computeIfAbsent(nodes.group(3), k->new LinkedHashMap<>()).put(id, graph.get(id));
+            costs.put(id,new int[]{1,Integer.parseInt(nodes.group(5)),Integer.parseInt(nodes.group(6)),Integer.parseInt(nodes.group(7))});
         }
-        check(graph.size()==91,"node count "+graph.size());
-        var recipes=Pattern.compile("r\\(\"(\\w+)\",\\s*\"[^\"]*\",\\s*\"(\\w+)\"").matcher(seed);
-        Set<String> ids=new HashSet<>();
-        while(recipes.find()) {
-            check(ids.add(recipes.group(1)),"duplicate recipe "+recipes.group(1));
-            check(graph.containsKey(recipes.group(2)),"unknown tech "+recipes.group(2));
-        }
-        check(ids.size()==344,"recipe count "+ids.size());
+        check(graph.size()==44,"node count "+graph.size());
+        check(branches.keySet().equals(Set.of("industry","radar","aviation","naval","ground")),"branches");
         Set<String> done=new HashSet<>();
         var initial=new ResearchStages(graph,done::contains);
-        Map<String,Map<String,List<String>>> branches=new LinkedHashMap<>();
-        var groups=Pattern.compile("n\\(\"(\\w+)\",\\s*\"[^\"]+\",\\s*\"(\\w+)\"").matcher(seed);
-        while(groups.find()) branches.computeIfAbsent(groups.group(2),k->new LinkedHashMap<>())
-                .put(groups.group(1),graph.get(groups.group(1)));
-        check(branches.size()==7,"branches");
-        int visible=0;
-        for(var branch:branches.values()) {
-            var map=new com.yourname.radaraddon.company.tech.ResearchLayout(branch,initial);
+        int[][] sums=new int[4][4];
+        for (var branch:branches.values()) {
+            var layout=new ResearchLayout(branch,initial);
             for(String a:branch.keySet()) {
-                visible++;
-                for(String b:branch.keySet()) if(!a.equals(b) && map.columns.get(a).equals(map.columns.get(b)))
-                    check(Math.abs(map.halfRows.get(a)-map.halfRows.get(b))>=2,"overlap "+a+" "+b);
+                check(initial.isChoice(a)!=initial.isCore(a),"unassigned "+a);
+                for(int i=0;i<4;i++) sums[initial.stage(a)][i]+=costs.get(a)[i];
+                for(String b:branch.keySet()) if(!a.equals(b) && layout.columns.get(a).equals(layout.columns.get(b)))
+                    check(Math.abs(layout.halfRows.get(a)-layout.halfRows.get(b))>=2,"overlap "+a+" "+b);
                 for(String pre:branch.get(a)) {
                     check(graph.containsKey(pre),"unknown dependency "+pre);
-                    if(branch.containsKey(pre)) check(map.columns.get(pre)<map.columns.get(a),"back edge "+a);
+                    if(branch.containsKey(pre)) check(layout.columns.get(pre)<layout.columns.get(a),"back edge "+a);
                 }
             }
         }
-        check(visible==graph.size(),"missing cards");
-        check(graph.size()+32<=128 && ids.size()+32<=384,"snapshot budget");
-        var products=Pattern.compile("r\\(\"dev_\\w+\",\"([^\"]+)\",\"(dev_\\w+)\",.*?\"radaraddon:([^\"]+)\"").matcher(seed);
-        var outputs=new HashSet<String>();
-        while(products.find()) {
-            check(products.group(1).length()<=24 && products.group(3).length()+11<=64,"wire limit");
-            check(outputs.add(products.group(3)),"duplicate new product");
-        }
-        check(outputs.size()==184,"new products");
-        System.out.println("PASS seven branches, "+visible+" cards, "+outputs.size()+" new products");
+        check(Arrays.deepEquals(sums,new int[][]{{10,4000,90,40},{12,9900,226,170},{12,21200,488,340},{10,44000,995,670}}),Arrays.deepToString(sums));
+        for (String id:List.of("bmb_nuke","msl_ncruise")) check(costs.get(id)[3]==120,"nuclear cap");
         check(initial.current==0 && !initial.allows("ind_tools",false) && initial.allows("ind_tools",true),"old investment");
-        for(var id:graph.keySet()) check(initial.isChoice(id)!=initial.isCore(id),"unassigned "+id);
         for(int s=0;s<3;s++) {
             int tier=s;
             String core=graph.keySet().stream().filter(id->initial.stage(id)==tier&&initial.isCore(id)).findFirst().orElseThrow();
@@ -60,22 +51,46 @@ public class ResearchCheck {
             check(new ResearchStages(graph,done::contains).choices(s)==0,"double counted");
             for(int i=0;i<new int[]{2,4,5}[s];i++) {
                 check(new ResearchStages(graph,done::contains).current==s,"early advance");
-                String id=graph.keySet().stream().filter(k->!done.contains(k)&&k.startsWith("eng_")&&initial.stage(k)==tier&&done.containsAll(graph.get(k))).findFirst().orElseThrow();
+                String id=graph.keySet().stream().filter(k->!done.contains(k)&&initial.isChoice(k)&&initial.stage(k)==tier&&done.containsAll(graph.get(k))).findFirst().orElseThrow();
                 done.add(id);
             }
             done.remove(core);
             check(new ResearchStages(graph,done::contains).current==s,"no core");
             done.add(core);
-            check(new ResearchStages(graph,done::contains).current==s+1,"stuck");
+            var next=new ResearchStages(graph,done::contains);
+            check(next.current==s+1,"stuck");
+            for(String id:graph.keySet()) if(initial.stage(id)<=s && !done.contains(id)) check(next.allows(id,false),"late funding "+id);
+            // Make all earlier choices available as prerequisites for the next boundary test.
+            for(String id:graph.keySet()) if(initial.stage(id)==s && done.containsAll(graph.get(id))) done.add(id);
         }
-        for(int i=0;i<50;i++) for(var id:graph.keySet()) if(done.containsAll(graph.get(id))) done.add(id);
-        check(done.size()==91,"inaccessible node");
+        for(int i=0;i<graph.size();i++) for(var id:graph.keySet())
+            if(done.containsAll(graph.get(id)) && new ResearchStages(graph,done::contains).allows(id,false)) done.add(id);
+        check(done.size()==44,"inaccessible node");
+        var recipes=Pattern.compile("r\\(\"(\\w+)\", \"([^\"]+)\", \"(\\w+)\", .*?\"((?:minecraft|radaraddon):\\w+)\", \\d+, \\d+").matcher(seed);
+        Set<String> ids=new HashSet<>();
+        Map<String,String> outputs=new HashMap<>();
+        while(recipes.find()) {
+            String id=recipes.group(1), tech=recipes.group(3), out=recipes.group(4);
+            check(ids.add(id),"duplicate recipe "+id);
+            check(graph.containsKey(tech),"unknown tech "+tech);
+            check(id.length()<=24 && recipes.group(2).length()<=24 && out.length()<=64,"recipe wire limit "+id);
+            check(outputs.put(out,tech)==null,"duplicate product "+out);
+            check(!out.matches(".*:(steering_gear|engine_telegraph|.*torpedo(item|block)|fightercockpit.*|tank_gun_.*|tank_apfsds_round|naval_(core|panel|edge|corner)|carrier_deck|portable_aps|rotary_giant_.*|.*armor_steel.*|era_.*)"),"excluded "+out);
+        }
+        check(ids.size()==389 && outputs.values().containsAll(graph.keySet()),"factory count "+ids.size());
+        check("dev_sam".equals(outputs.get("radaraddon:patriot_radar")) && "msl_ncruise".equals(outputs.get("radaraddon:naval_nuke_shell")),"endgame");
+        check("radar_airborne".equals(outputs.get("radaraddon:seatblock")) && "radar_sonar".equals(outputs.get("radaraddon:torpedo_net")),"entry kit");
+        var constants=Pattern.compile("public static final int (MAX_CUSTOM|SYNC_MAX_NODES|SYNC_MAX_RECIPES) = (\\d+);").matcher(catalog);
+        Map<String,Integer> limits=new HashMap<>();
+        while(constants.find()) limits.put(constants.group(1), Integer.parseInt(constants.group(2)));
+        check(graph.size()+limits.get("MAX_CUSTOM")<=limits.get("SYNC_MAX_NODES") &&
+                ids.size()+limits.get("MAX_CUSTOM")<=limits.get("SYNC_MAX_RECIPES"),"snapshot budget");
         graph.put("custom",List.of());
         check(new ResearchStages(graph,k->k.equals("custom")).choices(0)==0,"custom counted");
         graph.keySet().removeIf(k->initial.isChoice(k)&&initial.stage(k)==0);
         check(new ResearchStages(graph,id->id.equals("ind_build")).current==1,"removed electives");
         graph.keySet().removeIf(initial::isCore);
         check(!new ResearchStages(graph,done::contains).enabled,"pack fallback");
-        System.out.println("PASS 91 nodes / 344 recipes / 3 gates / completed graph / custom packs");
+        System.out.println("PASS 44 nodes, 4 eras, "+ids.size()+" products, 3 gates, backfill, DAG, 79100 / 1799 / 1220, custom packs");
     }
 }

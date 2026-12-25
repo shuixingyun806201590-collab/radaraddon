@@ -58,7 +58,18 @@ public final class WorldTechOps {
         if (r == null) return false;
         if (r.techId() == null || r.techId().isBlank()) return true;
         WorldTechSavedData.NodeState st = data.nodes.get(r.techId());
-        return st != null && st.complete;
+        if (st != null && st.complete) return true;
+
+        // Grandfather individual recipes, never new products or OP overrides. msl_pads is
+        // the only split whose original technology ID still exists: its old completion cost
+        // was 18 cheques and 12 RP. A new shoulder-launcher kit cannot grant fixed launchers.
+        if (TechCatalog.builtinRecipes().get(r.id()) != r || data.overlays.containsKey(r.techId())) return false;
+        String oldId = TechCatalogSeed.previousTech(r.id());
+        if (oldId == null || data.removedIds.contains(oldId) || data.overlays.containsKey(oldId)) return false;
+        var old = data.nodes.get(oldId);
+        if (old == null || !old.complete) return false;
+        if ("msl_pads".equals(oldId)) return old.chequePts == 18 && old.rpPts == 12;
+        return !TechCatalog.isBuiltin(oldId);
     }
 
     public static String fundHeld(ServerPlayer player, String nodeId) {
@@ -239,18 +250,21 @@ public final class WorldTechOps {
         for (WorldTechSavedData.LineState line : lines) {
             if (line.outputReady <= 0) continue;
             TechCatalog.Recipe rec = TechCatalog.recipe(data, line.recipeId);
-            if (rec == null) {
+            // These pre-upgrade orders have already consumed materials. Their products are
+            // collectable once, but there is no recipe to start another batch.
+            String output = rec == null ? TechCatalogSeed.retiredOrderOutput(line.recipeId) : rec.outputId();
+            if (output == null) {
                 line.outputReady = 0;
                 line.batchQty = 0;
                 continue;
             }
-            Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(rec.outputId()));
+            Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(output));
             if (item == null) {
                 line.outputReady = 0;
                 line.batchQty = 0;
                 continue;
             }
-            int n = rec.outputCount() * line.outputReady;
+            int n = (rec == null ? 1 : rec.outputCount()) * line.outputReady;
             int max = Math.max(1, item.getMaxStackSize());
             int left = n;
             while (left > 0) {

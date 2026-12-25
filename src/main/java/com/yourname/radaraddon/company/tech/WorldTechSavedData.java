@@ -241,6 +241,43 @@ public class WorldTechSavedData extends SavedData {
             while (arr.size() < TechCatalog.MAX_LINES) arr.add(new LineState());
             d.lines.put(t.getUUID("p"), arr);
         }
+        d.transferLegacyInvestments();
         return d;
+    }
+
+    /**
+     * Credit a retired, partially paid technology to one successor only. Both records use
+     * the original NBT fields. Leave excess on the old record and never spend a point twice.
+     * Completed old technologies keep their former factory rights without financing other items.
+     */
+    void transferLegacyInvestments() {
+        Map<String, TechCatalog.Node> builtins = TechCatalog.builtinNodes();
+        for (var entry : TechCatalogSeed.creditTargets().entrySet()) {
+            String from = entry.getKey(), to = entry.getValue();
+            NodeState source = nodes.get(from);
+            TechCatalog.Node def = builtins.get(to);
+            if (source == null || source.complete || def == null || builtins.containsKey(from)
+                    || removedIds.contains(from) || removedIds.contains(to)
+                    || overlays.containsKey(from) || overlays.containsKey(to)) continue;
+            if (source.chequePts <= 0 && source.rpPts <= 0) continue;
+            NodeState target = node(to);
+            if (target.complete) continue;
+            int cheque = transferAmount(source.chequePts, target.chequePts, def.chequeNeed());
+            int rp = transferAmount(source.rpPts, target.rpPts, def.rpNeed());
+            int time = transferAmount(source.timePts, target.timePts, def.timeNeed());
+            if (cheque == 0 && rp == 0 && time == 0) continue;
+            source.chequePts -= cheque;
+            source.rpPts -= rp;
+            source.timePts -= time;
+            target.chequePts += cheque;
+            target.rpPts += rp;
+            target.timePts += time;
+            setDirty();
+        }
+    }
+
+    private static int transferAmount(int available, int paid, int need) {
+        if (available <= 0 || paid < 0 || paid >= need) return 0;
+        return Math.min(available, need - paid);
     }
 }

@@ -1,0 +1,118 @@
+package com.yourname.radaraddon.company.tech;
+
+import io.netty.buffer.Unpooled;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Offline Forge 1.20.1 check. Uses only in-memory NBT and the actual catalogue, gates and wire codec. */
+public final class ResearchWorldCheck {
+    private static void check(boolean ok, String reason) {
+        if (!ok) throw new AssertionError(reason);
+    }
+
+    private static WorldTechSavedData roundTrip(WorldTechSavedData data) {
+        return WorldTechSavedData.load(data.save(new CompoundTag()));
+    }
+
+    public static void main(String[] args) {
+        var old = new WorldTechSavedData();
+        old.node("dev_naval").complete = true;
+        old.node("msl_pads").complete = true;
+        old.node("msl_pads").chequePts = 18;
+        old.node("msl_pads").rpPts = 12;
+        old.node("msl_rkt").chequePts = 12;
+        old.node("msl_rkt").rpPts = 9;
+        old.node("msl_rkt").timePts = 330;
+        old.node("msl_ir").chequePts = 440;
+        old.node("msl_ir").rpPts = 8;
+        old.node("msl_ir").timePts = 100;
+        var user = UUID.randomUUID();
+        old.linesOf(user).get(0).recipeId = "torp_he";
+        old.linesOf(user).get(0).outputReady = 5;
+        var migrated = roundTrip(old);
+        check(migrated.node("msl_ir").chequePts == 450 && migrated.node("msl_ir").rpPts == 10
+                && migrated.node("msl_ir").timePts == 300, "recover investment");
+        check(migrated.node("msl_rkt").chequePts == 2 && migrated.node("msl_rkt").rpPts == 7
+                && migrated.node("msl_rkt").timePts == 130, "preserve overflow");
+        check(!migrated.nodes.containsKey("msl_rkt_mlrs"), "no split duplication");
+        var twice = roundTrip(migrated);
+        check(twice.save(new CompoundTag()).equals(migrated.save(new CompoundTag())), "idempotent load");
+        check(WorldTechOps.recipeUnlocked(twice, "dev_naval_5"), "previous SM-6 cell");
+        check(!WorldTechOps.recipeUnlocked(twice, "dev_ocean_5"), "no upgrade to free SM-6");
+        check(WorldTechOps.recipeUnlocked(twice, "pads_cell"), "old fixed launcher");
+        twice.node("msl_pads").chequePts = 450;
+        twice.node("msl_pads").rpPts = 10;
+        check(!WorldTechOps.recipeUnlocked(twice, "pads_cell"), "new kit excludes fixed launchers");
+        check(!WorldTechOps.recipeUnlocked(twice, "torp_he")
+                && "radaraddon:highexplosivetorpedoitem".equals(TechCatalogSeed.retiredOrderOutput(twice.linesOf(user).get(0).recipeId))
+                && twice.linesOf(user).get(0).outputReady == 5, "retired orders");
+        var custom = new WorldTechSavedData();
+        custom.node("dev_scan").chequePts = 87;
+        custom.overlays.put("radar_airborne", TechCatalog.builtinNodes().get("radar_airborne"));
+        custom.node("dev_array").chequePts = 45;
+        custom.removedIds.add("dev_recovery");
+        var after = roundTrip(custom);
+        check(after.node("dev_scan").chequePts == 87 && !after.nodes.containsKey("radar_airborne")
+                && after.node("dev_array").chequePts == 45 && !after.nodes.containsKey("dev_recovery"), "OP precedence");
+        var fresh = new WorldTechSavedData();
+        for (String id : List.of("ind_build", "radar_airborne", "radar_search", "radar_sonar")) {
+            check(WorldTechOps.unlocked(fresh,id), "parallel opening "+id);
+            fresh.node(id).chequePts = 1;
+        }
+        check(!WorldTechOps.unlocked(fresh, "ind_tools") && !WorldTechOps.unlocked(fresh,"dev_wheel"), "prereqs and phase");
+        for (String id : List.of("ind_build", "radar_search", "radar_sonar")) fresh.node(id).complete=true;
+        check(WorldTechOps.unlocked(fresh,"ind_tools") && WorldTechOps.unlocked(fresh,"dev_wheel"), "advance and backfill");
+        check(TechCatalog.node(fresh,"bmb_nuke").extraMats().equals(List.of(TechCatalog.cost("minecraft:diamond",3)))
+                && TechCatalog.node(fresh,"msl_ncruise").extraMats().equals(List.of(TechCatalog.cost("minecraft:diamond",2))), "diamond costs");
+
+        var snap = new TechSnapshot();
+        for (var n : TechCatalog.merged(fresh).values()) {
+            var v = new TechSnapshot.NodeView();
+            v.id=n.id(); v.name=n.name(); v.branch=n.branch(); v.prereqs.addAll(n.prereqs());
+            v.unlocked=WorldTechOps.unlocked(fresh,n.id()); v.complete=fresh.node(n.id()).complete;
+            v.chequeNeed=n.chequeNeed(); v.rpNeed=n.rpNeed(); v.timeNeed=n.timeNeed(); v.matNeed=n.extraMatTotal();
+            v.unlockRecipe=n.unlockRecipe(); v.iconId=n.iconId(); v.col=n.col(); v.row=n.row();
+            v.blurb=n.blurb(); v.media=n.media(); v.extraMats.addAll(n.extraMats());
+            var product=TechCatalog.recipe(fresh,v.unlockRecipe);
+            check(product!=null && product.techId().equals(v.id) && product.outputId().equals(v.iconId), "representative "+v.id);
+            snap.nodes.add(v);
+        }
+        for (var r : TechCatalog.recipes(fresh)) {
+            var v = new TechSnapshot.RecipeView();
+            v.id=r.id(); v.name=r.name(); v.techId=r.techId(); v.inputs.addAll(r.inputs());
+            v.outputId=r.outputId(); v.outputCount=r.outputCount(); v.seconds=r.seconds();
+            v.unlocked=WorldTechOps.recipeAvailable(fresh,r);
+            snap.recipes.add(v);
+        }
+        for (int i=0;i<TechCatalog.MAX_LINES;i++) snap.lines.add(new TechSnapshot.LineView());
+        check(snap.nodes.size()==44 && snap.recipes.size()==389,"runtime catalogue");
+        int payload=wire(snap);
+        for (int i=0;i<TechCatalog.MAX_CUSTOM;i++) {
+            var extra = new TechSnapshot.RecipeView();
+            extra.id="extra_"+i; extra.name="OP "+i; extra.techId="ind_build";
+            extra.outputId="minecraft:stone"; extra.inputs.add(TechCatalog.cost("minecraft:cobblestone",1));
+            snap.recipes.add(extra);
+        }
+        System.out.println("PASS old NBT, investments, retired orders, OP overlays, shared gates, diamonds, default payload "
+                +payload+" bytes, plus 32 custom recipes "+wire(snap)+" bytes");
+    }
+
+    private static int wire(TechSnapshot snap) {
+        var buf=new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            snap.write(buf);
+            int size=buf.readableBytes();
+            check(size<1048576,"S2C custom payload");
+            var decoded=TechSnapshot.read(buf);
+            check(!buf.isReadable() && decoded.recipes.size()==snap.recipes.size() && decoded.nodes.size()==snap.nodes.size(), "wire boundaries");
+            decoded.installClientCatalog();
+            for (var r:snap.recipes) check(TechCatalog.recipe(r.id).outputId().equals(r.outputId),r.id);
+            return size;
+        } finally {
+            buf.release();
+        }
+    }
+}
