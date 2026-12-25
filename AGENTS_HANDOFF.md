@@ -1,6 +1,6 @@
 # 交接
-- hall07 [呼叫电台与科研](docs/ai/tasks/2026-12-26-hall07.md) / Codex，integrate-hall07-20261226 基于 forest99 a0b66a09d。占用 CompanyHallScreen、米露演出、蓝图、company/tech 与战役态势联动，海猴主包，实施中。
-- guard-50 [坦克99](docs/ai/tasks/2026-12-25-armor99.md) / Codex，进行中。AI 激光塔与友车车距，含森林 a0b66a09dd45。
+- hall07 [呼叫电台与科研](docs/ai/tasks/2026-12-26-hall07.md) / Codex，integrate-hall07-20261226@b87a00f453f8 含森林、坦克 99。电台演出、蓝图、44 项科研和战报联动，海猴主包统一组包中。
+- guard-50 [坦克99](docs/ai/tasks/2026-12-25-armor99.md) / Codex，integrate-giant94-20261224@8f9d3a0e05a5 含森林 a0b66a09dd45。已登记，离线通过，hall07 已合入并接手统一组包，待安装。本机未推。
 - city54 [大陆手工树林99](docs/ai/tasks/2026-12-25-forest99.md) / Codex，integrate-forest99-20261225 基于 98fdf8b17。负责 V7 树形、生成、离线倒树检查、单独海猴组包。用户要求不再开测试世界。
 - guard-50 [坦克98](docs/ai/tasks/2026-12-25-armor98.md) / Codex，integrate-giant94-20261224@c3256e46678e 含 b211f16d539c、大陆 97。海猴主包已装 C6E30A47。已登记，协议与补帧未改，本机未推。
 - city54 [新大陆缓坡、地图与森林97](docs/ai/tasks/2026-12-25-continent97.md) / Codex，integrate-continent97-20261225@88d4effc69b8 含 8157653cd5b7。成品 01C71CC7 已覆盖海猴，95/95，补帧未改。首轮隔离实测通过，手工树形仅预览。已登记，未推。
