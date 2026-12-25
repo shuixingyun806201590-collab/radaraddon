@@ -1,6 +1,7 @@
 """Run real contour, guide and ring code without Minecraft or access to saves."""
 from pathlib import Path
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -45,6 +46,9 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='terraces-') as d:
         subprocess.run(['javac', '-encoding', 'UTF-8', '-sourcepath', str(SRC), '-d', d,
                         str(Path(__file__).with_name('terraces') / 'TerraceChecks.java'),
-                        str(Path(__file__).with_name('terraces') / 'ForestChecks.java')], check=True)
+                        str(Path(__file__).with_name('terraces') / 'ForestChecks.java'),
+                        str(Path(__file__).with_name('terraces') / 'ArtisanChecks.java')], check=True)
         subprocess.run(['java', '-Xmx256m', '-cp', d, PKG + '.TerraceChecks'], check=True)
         subprocess.run(['java', '-Xmx256m', '-cp', d, PKG + '.ForestChecks'], check=True)
+        cp = os.pathsep.join((d, str(SRC.parent / 'resources')))
+        subprocess.run(['java', '-Xmx256m', '-cp', cp, PKG + '.ArtisanChecks'], check=True)

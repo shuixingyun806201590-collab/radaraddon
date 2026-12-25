@@ -61,6 +61,8 @@ final class ContinentForest {
         if (form == null || form != Form.AZALEA && !(config.foliageProvider instanceof SimpleStateProvider)) return null;
         BlockState leaves = config.foliageProvider.getState(random, root);
         if (!(leaves.getBlock() instanceof LeavesBlock)) return null;
+        if (snapshot.guide().version >= ContinentGuide.ARTISAN_TREES)
+            return ArtisanForest.place(region, root, snapshot, config, random, trunk, leaves, form);
         return LOCAL.get().plant(region, root, snapshot, config, random, trunk, leaves, form);
     }
 
@@ -183,7 +185,7 @@ final class ContinentForest {
         return (base.getBlock() instanceof TerraceBlock) == buried && soil(base, form);
     }
 
-    private static Block barkFor(Block log) {
+    static Block barkFor(Block log) {
         if (log == Blocks.BIRCH_LOG) return Blocks.BIRCH_WOOD;
         if (log == Blocks.SPRUCE_LOG) return Blocks.SPRUCE_WOOD;
         if (log == Blocks.DARK_OAK_LOG) return Blocks.DARK_OAK_WOOD;
@@ -198,14 +200,14 @@ final class ContinentForest {
         return cursor.setWithOffset(origin, ForestCrown.x(p), ForestCrown.y(p), ForestCrown.z(p));
     }
 
-    private static boolean soil(BlockState state, Form form) {
+    static boolean soil(BlockState state, Form form) {
         if (!state.getFluidState().isEmpty() || state.hasBlockEntity()) return false;
         if (state.getBlock() instanceof TerraceBlock t) state = t.material().defaultBlockState();
         return state.is(BlockTags.DIRT) || form == Form.MANGROVE && (state.is(Blocks.MUD) || state.is(Blocks.CLAY))
                 || (form == Form.PINE || form == Form.SPRUCE) && (state.is(Blocks.SNOW_BLOCK) || state.is(Blocks.POWDER_SNOW));
     }
 
-    private static boolean replaceable(BlockState state) {
+    static boolean replaceable(BlockState state) {
         return state.isAir() || state.is(Blocks.GRASS) || state.is(Blocks.FERN) || state.is(Blocks.SNOW);
     }
 }
