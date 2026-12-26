@@ -34,7 +34,7 @@ public final class DirectorTrace {
     private Vec3 cull, actual;
     private net.minecraft.client.renderer.culling.Frustum frustum;
     private boolean entityPass, blockPass;
-    private int details;
+    private int details, passes;
 
     private DirectorTrace(ClientLevel level, List<DirectorActor> actors, Map<Long, DirectorActor> fallback,
                           DirectorHulls hulls, String tag, Vec3 camera) {
@@ -52,6 +52,7 @@ public final class DirectorTrace {
     }
 
     public static void cull(Vec3 pos) { if (current != null) current.cull = pos; }
+    public static void flywheelPass() { if (current != null) current.passes++; }
     public static void listed(BlockEntity be) {
         if (current != null && current.listed.size() < 4096) current.listed.add(be);
     }
@@ -78,9 +79,9 @@ public final class DirectorTrace {
         DirectorTrace t = current;
         clear();
         if (t == null || t.frustum == null || !VsPhysics.isLiveLevel(t.level)) return;
-        RadarAddonMod.LOGGER.info("[DirectorTrace] {} camera={} cull={} delta={} entities={} blockEntities={} flywheel={} matrices={}",
+        RadarAddonMod.LOGGER.info("[DirectorTrace] {} camera={} cull={} delta={} entities={} blockEntities={} flywheel={} layerPasses={} matrices={}",
                 t.tag, t.actual, t.cull, t.cull == null ? -1 : t.camera.distanceTo(t.cull),
-                t.entityPass, t.blockPass, Backend.getBackendType(), t.layers.size());
+                t.entityPass, t.blockPass, Backend.getBackendType(), t.passes, t.layers.size());
         for (var actor : t.actors) {
             if (actor.kind().equals("ship") && actor.id().startsWith("ship_"))
                 t.ship(Long.parseLong(actor.id().substring(5)), actor);
@@ -95,8 +96,11 @@ public final class DirectorTrace {
         Vec3 p = box.getCenter();
         if (!VsPhysics.clientShipyard(level, p)) return frustum.isVisible(box);
         Vec3 center = world(a, p);
-        double r = .5 * Math.sqrt(box.getXsize()*box.getXsize()+box.getYsize()*box.getYsize()+box.getZsize()*box.getZsize());
-        return frustum.isVisible(AABB.ofSize(center, 2*r*a.scale().x, 2*r*a.scale().y, 2*r*a.scale().z));
+        Vec3 x = a.offset(new Vec3(box.getXsize() * a.scale().x, 0, 0));
+        Vec3 y = a.offset(new Vec3(0, box.getYsize() * a.scale().y, 0));
+        Vec3 z = a.offset(new Vec3(0, 0, box.getZsize() * a.scale().z));
+        return frustum.isVisible(AABB.ofSize(center, Math.abs(x.x)+Math.abs(y.x)+Math.abs(z.x),
+                Math.abs(x.y)+Math.abs(y.y)+Math.abs(z.y), Math.abs(x.z)+Math.abs(y.z)+Math.abs(z.z)));
     }
 
     private void ship(long id, DirectorActor actor) {
@@ -122,7 +126,7 @@ public final class DirectorTrace {
             if (vis) inView++;
             if (rendered.contains(part)) drawn++;
             if (layers.contains(part)) matrix++;
-            if (details++ < 12 || !(part instanceof CranePartEntity) && details < 64)
+            if (details++ < 32 || !(part instanceof CranePartEntity) && details < 64)
                 RadarAddonMod.LOGGER.info("[DirectorTrace] {} ship={} entity={}#{} anchor={} pos={} owner={} match={} list=true frustum={} dispatch={} createMatrices={} ready={}",
                         tag, id, part.getType(), e.getId(), key, e.position(), owner == null ? -1 : owner.getId(), matches,
                         vis, rendered.contains(part), layers.contains(part), part.isReadyForRender());
