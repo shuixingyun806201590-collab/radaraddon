@@ -129,6 +129,25 @@ function initializeCoreMod(){
    b.insertBefore(first,new Call(O.INVOKESTATIC,pulse,'present','(IZ)V',false));
    return m;
   }},
+  real_retired:{target:{type:'METHOD',class:(vkRoot+'FrameGenerationWorker').split('/').join('.'),
+    methodName:'releaseBatch',methodDesc:'(L'+vkRoot+'FrameGenerationWorker$RetiredBatch;)V'},
+    transformer:function(m){
+     var b=m.instructions, batch=vkRoot+'PresentImageBatch', slot=-1, released=false, exit=null;
+     for(var a=b.getFirst();a!=null;a=a.getNext()){
+      if(a.getOpcode()==O.INVOKEVIRTUAL && a.name=='batch' && a.desc=='()L'+batch+';' &&
+          a.getNext().getOpcode()==O.ASTORE)slot=a.getNext()['var'];
+      if(a.getOpcode()==O.INVOKEVIRTUAL && a.owner==vkRoot+'GpuReadyFences' && a.name=='release')released=true;
+      if(a.getOpcode()==O.RETURN && released)exit=a;
+     }
+     if(slot<0 || exit==null){apiLog.log('WARN','[HaihouFrame] Unknown batch retirement; restart disabled');return m;}
+     // Observe normal completion only. Do not move or repeat waits or releases.
+     b.insertBefore(exit,new Var(O.ALOAD,slot));
+     b.insertBefore(exit,new Call(O.INVOKEVIRTUAL,batch,'producerTimeNanos','()J',false));
+     b.insertBefore(exit,new Call(O.INVOKESTATIC,presentation,'retired','(J)V',false));
+     m.maxStack=Math.max(m.maxStack,2);
+     apiLog.log('INFO','[HaihouFrame] Observe retired real frames');
+     return m;
+  }},
   history_tracking:{target:{type:'METHOD',class:(vkRoot+'FrameGenerationWorker').split('/').join('.'),
     methodName:'buildPresentImageBatch',methodDesc:'(L'+vkRoot+'FrameGenerationWork;JL'+vkRoot+'VulkanSwapchain$PresentationConfiguration;J'+api+'FrameGenerationDispatchResult;L'+vkRoot+'GpuReadyFences;)L'+vkRoot+'PresentImageBatch;'},
     transformer:function(m){

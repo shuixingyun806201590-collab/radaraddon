@@ -20,8 +20,8 @@ public final class RealFrameChecks {
         assert Math.abs(extras - (output - fps) * 10) <= 1 : fps + " extras=" + extras;
         if (output == fps) assert history == 0;
         if (history != 0) {
-            assert budget.sample(fps * 12 + 1, now + 60_000_000L, cap) == RealFramePolicy.REAL;
-            assert budget.sample(fps * 12 + 2, now + 70_000_000L, cap) == RealFramePolicy.REAL;
+            assert budget.sample(fps * 12 + 1, now + 60_000_000L, cap) == RealFramePolicy.HISTORY;
+            assert budget.sample(fps * 12 + 2, now + 70_000_000L, cap) != RealFramePolicy.REAL;
         }
     }
 
@@ -34,7 +34,7 @@ public final class RealFrameChecks {
         for (int fps = 20; fps <= 120; fps++) {
             for (int cap : new int[]{50,60,90,100,120}) {
                 int limit = Math.min(116, cap);
-                boolean room = fps >= 26 && fps <= 70 && cap >= 60 && fps * 115 <= limit * 100;
+                boolean room = fps >= 26 && fps < 68 && cap >= 60 && fps * 115 <= limit * 100;
                 rate(fps,cap,room ? Math.min(2*fps,limit) : fps);
             }
         }
@@ -46,23 +46,23 @@ public final class RealFrameChecks {
         RealFramePolicy controller = new RealFramePolicy();
         long now = 1L;
         for (int i=0; i<240; i++) assert controller.sample(i, now+=9_090_909L, 120)==RealFramePolicy.REAL;
-        assert controller.sample(240, now+=33_333_333L, 120)==RealFramePolicy.REAL;
-        assert controller.sample(241, now+=33_333_333L, 120)==RealFramePolicy.HISTORY;
-        assert controller.sample(242, now+=33_333_333L, 120)==RealFramePolicy.PRESENT;
-        assert controller.sample(243, now+=40_000_000L, 120)==RealFramePolicy.HISTORY;
-        assert controller.sample(244, now+=40_000_000L, 120)==RealFramePolicy.REAL;
-        assert controller.sample(300, now+=11_000_000L, 120)==RealFramePolicy.REAL;
+        for (int i=240;i<270;i++) assert controller.sample(i,now+=33_333_333L,120)==RealFramePolicy.REAL;
+        for (int i=270;i<300;i++) controller.sample(i,now+=33_333_333L,120);
+        assert controller.sample(300,now+=33_333_333L,120)==RealFramePolicy.PRESENT;
+        for (int i=301;i<304;i++) {
+            assert controller.sample(i,now+=50_000_000L,120)==RealFramePolicy.HISTORY;
+            assert controller.softSkip();
+        }
+        assert controller.sample(304,now+=20_000_000L,120)==RealFramePolicy.PRESENT;
+        assert controller.sample(305,now+=340_000_000L,120)==RealFramePolicy.HISTORY;
+        assert controller.sample(306,now+=20_000_000L,120)==RealFramePolicy.PRESENT;
+        assert controller.sample(400,now+=11_000_000L,120)==RealFramePolicy.REAL;
         controller.clear();
-        for (int i=0; i<200; i++) controller.sample(i, now+=11_000_000L, 120);
-        assert controller.sample(200, now+=11_000_000L, 60) == RealFramePolicy.REAL;
-
-        controller.clear();
-        for (int i=0;i<120;i++) controller.sample(i, now+=(i%2==0?10_000_000L:16_000_000L), 120);
-        assert controller.state() == RealFramePolicy.READY;
-        for (int i=120;i<152;i++) controller.sample(i, now+=15_000_000L, 120);
-        assert controller.state() == RealFramePolicy.READY;
-        assert controller.sample(152,now+=340_000_000L,120)==RealFramePolicy.REAL;
-        assert controller.state() == RealFramePolicy.WARM;
+        for (int i=0;i<200;i++) controller.sample(i,now+=11_000_000L,120);
+        assert controller.sample(200,now+=11_000_000L,60)==RealFramePolicy.REAL;
+        assert !RealFramePolicy.teleport(8.1 * 8.1,54_000_000L);
+        assert RealFramePolicy.teleport(10000,54_000_000L);
+        hysteresis();
 
         for(int i=0;i<=7;i++) {
             int[] value={0x9593};
@@ -117,45 +117,77 @@ public final class RealFrameChecks {
     }
 
     private static void generationBackpressure() {
-        // Ahead of a long provider operation, the worker can already have
-        // acquired the last real image. Only new optional work is gated.
-        GenerationGuard guard = new GenerationGuard();
-        long t = 1_000_000L;
-        guard.begin(t);
-        assert !guard.blocked(t + 12_000_000L);
-        assert !guard.expired(t, t + 14_285_714L);
-        assert guard.blocked(t + 14_285_715L);
-        assert guard.expired(t, t + 14_285_715L);
-        long done = t + 423_569_000L;
-        guard.finish(done, done - t);
-        guard.enqueueWait(done, 365_100_000L);
-        assert guard.blocked(done + 3_999_999_999L);
-        long resumed = done + 4_000_000_000L;
-        assert !guard.blocked(resumed);
-        // Rejections cannot be reversed between the two worker checks.
-        assert guard.expired(t, resumed);
-        assert !guard.expired(resumed, resumed + 10_000_000L);
-        assert guard.expired(resumed, resumed + 14_285_715L);
-        assert guard.blocked(resumed + 500_000_000L);
-        assert !guard.blocked(resumed + 515_000_000L);
-        guard.enqueueWait(resumed + 520_000_000L, 3_999_999L);
-        assert !guard.blocked(resumed + 530_000_000L);
-        guard.enqueueWait(resumed + 550_000_000L, 4_000_000L);
-        assert guard.blocked(resumed + 570_000_000L);
-        long cut = resumed + 2_000_000_000L;
-        guard.cut(cut);
-        assert guard.expired(cut - 1, cut + 1);
-        assert !guard.blocked(cut + 14_285_715L);
-        assert !guard.expired(cut + 14_285_716L,cut + 14_285_717L);
-
-        RealFramePolicy controller = new RealFramePolicy();
-        for (int i=0;i<120;i++) controller.sample(i,t+=20_000_000L,120,false);
-        assert controller.state()==RealFramePolicy.READY;
-        for (int i=120;i<160;i++) {
-            assert controller.sample(i,t+=20_000_000L,120,true)==RealFramePolicy.REAL;
-            assert controller.state()==RealFramePolicy.COOLING;
+        GenerationGuard g = new GenerationGuard();
+        long t = 12_000_000_000L;
+        assert g.reserveReset(t);
+        g.begin(t+60_000_000L,true);
+        assert !g.pressure(t+72_000_000L);
+        assert g.pressure(t+75_000_000L);
+        g.finish(30_000_000L);
+        assert g.pressure(t+90_000_000L) && !g.pressure(t+91_000_000L);
+        assert !g.reserveReset(t+1_559_999_999L);
+        assert g.reserveReset(t+1_560_000_000L);
+        g.enqueueWait(4_000_000L);
+        assert g.pressure(t) && !g.pressure(t);
+        t+=2_000_000_000L;
+        g.begin(t,false);
+        g.cut(t);
+        for (int i=0;i<4;i++) g.retired(t-1);
+        for (int i=1;i<=3;i++) {
+            assert !g.ready(t+9_000_000_000L);
+            g.presented();
+            g.retired(t+i);
         }
-        assert controller.sample(160,t+=20_000_000L,120,false)==RealFramePolicy.REAL;
-        assert controller.sample(161,t+=20_000_000L,120,false)==RealFramePolicy.HISTORY;
+        assert !g.ready(t+9_000_000_000L);
+        g.finish(1);
+        assert g.ready(t+9_000_000_000L);
+        assert g.obsolete(t) && !g.obsolete(t+1);
+        g.fail(t-1);
+        assert !g.failed();
+        g.fail(t+1);
+        assert g.obsolete(t+2);
+        g.cut(t+3);
+        assert !g.failed() && g.obsolete(t+2);
+    }
+
+    private static void hysteresis() {
+        RealFramePolicy p=new RealFramePolicy(1);
+        long now=1;
+        int id=0;
+        for (;id<350;id++) p.sample(id,now+=20_000_000L,120);
+        // 68..84 is an actual hold band, not an alternating vote.
+        for (;id<750;id++) assert p.sample(id,now+=13_000_000L,120)!=RealFramePolicy.REAL;
+        for (int i=0;i<299;i++) assert p.sample(id++,now+=10_000_000L,120)!=RealFramePolicy.REAL;
+        for (int i=0;i<25;i++) p.sample(id++,now+=10_000_000L,120);
+        assert p.sample(id++,now+=10_000_000L,120)==RealFramePolicy.REAL;
+        for (int i=0;i<190;i++) assert p.sample(id++,now+=20_000_000L,120)==RealFramePolicy.REAL;
+        assert p.cooldownSkip();
+        for (int i=0;i<340;i++) p.sample(id++,now+=20_000_000L,120);
+        for (int i=0;i<7;i++) assert p.sample(id++,now+=20_000_000L,120,true)==RealFramePolicy.HISTORY;
+        assert p.sample(id++,now+=20_000_000L,120,true)==RealFramePolicy.REAL;
+        for (int i=0;i<400;i++) p.sample(id++,now+=20_000_000L,120);
+        p.stopped(now);
+        p.clear(); // repeated resize or world reset must not remove the lock
+        for(int i=0;i<124;i++) assert p.sample(id++,now+=20_000_000L,120)==RealFramePolicy.REAL;
+        for(int i=0;i<15;i++) assert p.sample(id++,now+=20_000_000L,120,false,false)==RealFramePolicy.REAL;
+        assert p.sample(id++,now+=20_000_000L,120)==RealFramePolicy.HISTORY;
+        p.stopped(now);
+        for(int i=0;i<100;i++) assert p.sample(id++,now+=65_000_000L,120)==RealFramePolicy.REAL;
+        for(int i=0;i<17;i++) assert p.sample(id++,now+=20_000_000L,120)==RealFramePolicy.REAL;
+        for(int i=0;i<30;i++) p.sample(id++,now+=20_000_000L,120);
+        assert p.state()==RealFramePolicy.READY;
+        // Include a cold start in the same adverse trace, without a warm prefix.
+        RealFramePolicy cold = new RealFramePolicy();
+        long coldTime=1;
+        for(int i=0;i<308;i++) cold.sample(i,coldTime+=(i%11<3?55_000_000L:20_000_000L),120);
+        assert cold.state()==RealFramePolicy.READY;
+        int switches=0, extras=0;
+        for(int i=0;i<100_000;i++) {
+            int d=p.sample(id++,now+=(i%11<3?55_000_000L:20_000_000L),120,i%13==0);
+            if(d==RealFramePolicy.REAL) switches++;
+            if(d==RealFramePolicy.PRESENT) extras++;
+        }
+        assert switches==0 && extras>60_000 : switches+" / "+extras;
+        System.out.println("100000 mixed-pressure frames, real-only cuts="+switches+" midpoint requests="+extras);
     }
 }

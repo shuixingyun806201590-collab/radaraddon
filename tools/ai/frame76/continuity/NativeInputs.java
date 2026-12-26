@@ -26,7 +26,8 @@ public final class NativeInputs {
 
  private record Snapshot(int id,FrameGenerationConstants data,int decision,boolean reset) {}
  private static final RealFramePolicy budget=new RealFramePolicy();
- private static boolean producing;
+ private static boolean producing, producingNgx;
+ private static long lastCapture;
  private static int lastSample;
  private static boolean sampled, needsColour=true;
  // Only suppress the pre-HUD copy after the corresponding render callback
@@ -45,8 +46,13 @@ public final class NativeInputs {
  private static void stopCapture() {
   moving=false;last=null;camera=null;
   if(producing){
-   GenerationGuard.NGX.cut(System.nanoTime());
-   producing=false;
+   if(producingNgx){
+    long now=System.nanoTime();
+    budget.confirmStop(now);
+    GenerationGuard.NGX.cut(now);
+    FramePulse.switched();
+   }
+   producing=producingNgx=false;
    LOG.log(System.Logger.Level.INFO,"Real frames only at frame "+lastSample);
   }
  }
@@ -232,10 +238,18 @@ public final class NativeInputs {
   sampled=true;lastSample=id;needsColour=true;
   boolean ngx="wisteria:ngx".equals(FrameGeneration.activeId());
   long now=System.nanoTime();
-  int choice=ngx?budget.sample(id,now,MinecraftUtils.getFramerateLimit(),GenerationGuard.NGX.blocked(now)):RealFramePolicy.PRESENT;
-  if(ngx)FramePulse.render(now,budget.state(),choice);
-  else FramePulse.reset();
-  if(choice==RealFramePolicy.REAL){needsColour=false;stopCapture();return;}
+  if(producing && (producingNgx!=ngx || (ngx && GenerationGuard.NGX.failed())))stopCapture();
+  int choice=ngx?budget.sample(id,now,MinecraftUtils.getFramerateLimit(),
+      GenerationGuard.NGX.pressure(now),GenerationGuard.NGX.ready(now)):RealFramePolicy.PRESENT;
+  if(ngx){
+   FramePulse.render(now,budget.state(),choice,budget.cooldownSkip());
+   if(budget.softSkip())choice=RealFramePolicy.SKIP;
+  }else FramePulse.reset();
+  if(choice==RealFramePolicy.REAL){
+   needsColour=false;
+   if(producing)stopCapture();
+   return;
+  }
   // Depth is copied at source resolution, motion at SR render resolution.
   // Reject the pair before signalling either semaphore during window changes.
   long gl=org.lwjgl.glfw.GLFW.glfwGetCurrentContext();
@@ -250,10 +264,6 @@ public final class NativeInputs {
    warmup();
    return;
   }
-  if(!producing){
-   LOG.log(System.Logger.Level.INFO,"Starting native history at frame "+id);
-   producing=true;
-  }
   if(width!=w||height!=h||depth==null||motion==null){
    w=width;h=height;last=null;
    depth=CaptureInput.of("HaihouDepth",TextureFormat.R32F,w,h);
@@ -263,23 +273,27 @@ public final class NativeInputs {
   if(camera==null || camera.frameIndex()+1!=id)last=null;
   // Match MinecraftCameraState. The pose stack can be reset by AFTER_LEVEL.
   vp.set(proj).mul(rotation.rotation(view.conjugate(conjugate)));
-  if(last!=null&&eye.m_82554_(last)<64){
+  if(last!=null && !(ngx ? RealFramePolicy.teleport(eye.m_82554_(last),now-lastCapture) : eye.m_82554_(last)>=64)){
    delta.set(previous).translate(eye.f_82479_-last.f_82479_,eye.f_82480_-last.f_82480_,eye.f_82481_-last.f_82481_).mul(vp.invert(inv));
    // The centre ray at the far clip measures rotation in screen pixels.
    // A stationary view already has sharp native detail.
    double dx=(delta.m20()+delta.m30())*width,dy=(delta.m21()+delta.m31())*height;
    double roll=delta.m01()*height*.5;
    moving=dx*dx+dy*dy+roll*roll>4.0 || eye.m_82554_(last)>.0004;
-   if(delta.m22()+delta.m32()<=0 || Math.abs(dx)>.55*width || Math.abs(dy)>.55*height){
+   if(delta.m22()+delta.m32()<=0 || (!ngx && (Math.abs(dx)>.55*width || Math.abs(dy)>.55*height))){
     camera=null;moving=false;delta.identity();
    }else if(ngx && choice==RealFramePolicy.PRESENT &&
         !RealFramePolicy.safeMotion(dx/width,dy/height,delta.m01(),delta.m23()+delta.m33(),delta.m00())){
     // Feed the new viewpoint to NGX without presenting a smeared midpoint.
-    choice=RealFramePolicy.HISTORY;
+    choice=RealFramePolicy.SKIP;
     FramePulse.motionSkip();
    }
   }else {moving=false;camera=null;delta.identity();}
-  previous.set(vp);last=eye;
+  if(ngx && producing && camera==null){
+   // Never pass a cut into the same history or reinitialize in the cut frame.
+   stopCapture();needsColour=false;return;
+  }
+  previous.set(vp);last=eye;lastCapture=now;
   gpu.set(delta).get(matrix);
   if(!delta.isFinite()||!gpu.isFinite()){moving=false;last=null;return;}
   var shot=MinecraftCameraState.capture(id,proj,MinecraftUtils.getCameraNear(),MinecraftUtils.getCameraFar(),
@@ -303,6 +317,12 @@ public final class NativeInputs {
    if(frame==null){camera=null;moving=false;return;}
    if(writes!=3)throw new IllegalStateException("Missing native depth or motion attachment");
    frames.set(id&15,new Snapshot(id,values,choice,reset));
+   if(!producing){
+    producing=true;
+    producingNgx=ngx;
+    if(ngx)FramePulse.switched();
+    LOG.log(System.Logger.Level.INFO,"Starting native history at frame "+id);
+   }
   }finally{source=0;}
  }
 }

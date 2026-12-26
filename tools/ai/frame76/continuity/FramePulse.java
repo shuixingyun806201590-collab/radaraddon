@@ -16,7 +16,11 @@ public final class FramePulse {
     private static int frames, late, over33, over50, requests, changes, mismatch;
     private static int motionSkips;
     static void motionSkip() { motionSkips++; }
-    private static boolean active;
+    private static int cooldownSkips, resetRequests, baseSoft;
+    private static volatile int softSkips;
+    static void softSkip() { softSkips++; } // generation worker
+    static void switched() { changes++; }   // render thread, actual transitions only
+    static void requestReset() { resetRequests++; }
     // Single presentation writer. The render thread never resets these totals.
     private static volatile int shown, generated, presentSlow;
     private static long prevPresent;
@@ -51,6 +55,7 @@ public final class FramePulse {
         if (prevPresent != 0 && elapsed >= 33_000_000L && elapsed < 1_000_000_000L) presentSlow++;
         prevPresent = now;
         if (synthetic) generated++;
+        else GenerationGuard.NGX.presented();
         shown++;
     }
 
@@ -69,6 +74,8 @@ public final class FramePulse {
         started = now;
         slowest = worstWait = worstCopy = 0;
         frames = late = over33 = over50 = requests = changes = mismatch = motionSkips = 0;
+        cooldownSkips = resetRequests = 0;
+        baseSoft = softSkips;
         baseShown = shown;
         baseGenerated = generated;
         baseLate = presentSlow;
@@ -79,24 +86,21 @@ public final class FramePulse {
 
     static void reset() {
         last = copy = 0;
-        active = false;
         state = -1;
     }
 
     static void mismatch() { mismatch++; state = 6; }
 
-    static void render(long now, int current, int decision) {
+    static void render(long now, int current, int decision, boolean held) {
         state = current;
-        boolean capturing = decision != RealFramePolicy.REAL;
-        if (last == 0 || now - last > 1_000_000_000L) {
-            window(now);
-        } else {
+        if (started == 0) window(now);
+        if (held) cooldownSkips++;
+        if (last != 0) {
             long delta = now - last;
             frames++;
             if (delta > 14_285_715L) late++;
             if (delta >= 33_000_000L) over33++;
             if (delta >= 50_000_000L) over50++;
-            if (active != capturing) changes++;
             if (decision == RealFramePolicy.PRESENT) requests++;
             if (delta > slowest) {
                 slowest = delta;
@@ -106,15 +110,14 @@ public final class FramePulse {
             long span = now - started;
             if (span >= 5_000_000_000L) {
                 int slowCalls = dispatchCount - dispatchBase;
-                LOG.info("[Frame93] state={} ms={} render={} late={} over33={} over50={} worstUs={} waitUs={} copyUs={} switches={} requests={} present={} generated={} presentOver33={} mismatches={} fgOver20={} lastSlowFgUs={} layoutsGeneralSrcDstOther={}/{}/{}/{} queueMaxUs={} queueOver4={} staleRealOnly={} motionSkips={}",
+                LOG.info("[Frame93] state={} ms={} render={} late={} over33={} over50={} worstUs={} waitUs={} copyUs={} switches={} requests={} present={} generated={} presentOver33={} mismatches={} fgOver20={} lastSlowFgUs={} layoutsGeneralSrcDstOther={}/{}/{}/{} queueMaxUs={} queueOver4={} staleRealOnly={} motionSkips={} cooldownSkips={} softSkips={} resetRequests={}",
                     LABELS[state],span/1000000,frames,late,over33,over50,slowest/1000,worstWait/1000,worstCopy/1000,
                     changes,requests,shown-baseShown,generated-baseGenerated,presentSlow-baseLate,mismatch,slowCalls,slowCalls == 0 ? 0 : slowDispatch/1000,
                     ResourceHandoff.general,ResourceHandoff.source,ResourceHandoff.destination,ResourceHandoff.unexpected,
-                    worstQueue/1000,queueLate,fallbackCount-fallbackBase,motionSkips);
+                    worstQueue/1000,queueLate,fallbackCount-fallbackBase,motionSkips,cooldownSkips,softSkips-baseSoft,resetRequests);
                 window(now);
             }
         }
-        active = capturing;
         copy = 0;
         last = now;
     }

@@ -28,7 +28,7 @@ public final class NativeFrameMod {
     @Mod.EventBusSubscriber(modid="haihou_frame_continuity",value=Dist.CLIENT)
     public static final class Client {
         private static boolean failed;
-        private static Object world, camera;
+        private static Object world, camera, perspective;
         private static final boolean HAS_SR=ModList.get().isLoaded("super_resolution");
 
         @SubscribeEvent
@@ -43,10 +43,12 @@ public final class NativeFrameMod {
             if (mc.f_91073_==null || event.getCamera()!=mc.f_91063_.m_109153_()) return;
             try {
                 var entity=event.getCamera().m_90592_();
-                if (world!=mc.f_91073_ || camera!=entity) {
+                var view=mc.f_91066_.m_92176_();
+                if (world!=mc.f_91073_ || camera!=entity || perspective!=view) {
                     NativeInputs.resetHistory();
                     world=mc.f_91073_;
                     camera=entity;
+                    perspective=view;
                 }
                 var target=mc.m_91385_();
                 NativeInputs.capture(target.m_83980_(),target.f_83915_,target.f_83916_,
@@ -55,13 +57,14 @@ public final class NativeFrameMod {
             } catch (RuntimeException | LinkageError error) {
                 failed=true;
                 NativeInputs.disabled=true;
+                NativeInputs.resetHistory();
                 System.getLogger("HaihouFrame").log(System.Logger.Level.ERROR,"Native capture disabled",error);
             }
         }
 
         @SubscribeEvent
         public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
-            world=camera=null;
+            world=camera=perspective=null;
             if (!HAS_SR) return;
             if (RenderSystem.isOnRenderThread()) NativeInputs.resetHistory();
             else RenderSystem.recordRenderCall(NativeInputs::resetHistory);
