@@ -95,6 +95,9 @@ public final class SoundManager {
  });}
  public void play(SoundInstance s){s.resolve(this);played.add(s);playTicks.add(now);if(!detached)active.put(s,now);peak=Math.max(peak,active.size());}
  public void stop(SoundInstance s){if(active.remove(s)!=null)interrupted++;}
+ public void stop(net.minecraft.resources.ResourceLocation id,net.minecraft.sounds.SoundSource category){
+  active.keySet().removeIf(s->s.getSource()==category&&s.getLocation().equals(id));
+ }
  public boolean isActive(SoundInstance s){return active.containsKey(s);}
  public void reset(){active.clear();played.clear();playTicks.clear();duration=24;peak=interrupted=0;detached=false;now=0;}
 }

@@ -46,7 +46,14 @@ uniform vec4 RainFog;   // target colour and local optical weight
 uniform vec4 RainGrade; // near, far, chroma, skylight
 vec4 cloudOverLitSurface(vec4 cloud, vec3 eyeRay, float scene, bool nativeNearest) {
     float light = cloudSurfaceLight(eyeRay, scene);
-    if (RainFog.a > .0001 && !nativeNearest) {
+    if (RainFog.a > .0001 && nativeNearest) {
+        // RenderFog handles the foreground. At the far end of the fog band,
+        // converge cutout pixels to the same colour even if their shader
+        // skipped fog. Use exact per-pixel depth, including clear/rescue rays.
+        float guardStart = mix(RainGrade.x,RainGrade.y,.56);
+        float veil = RainFog.a * smoothstep(guardStart,RainGrade.y,scene);
+        cloud = mix(cloud,vec4(RainFog.rgb,1.0),veil);
+    } else if (RainFog.a > .0001) {
         float grey = dot(cloud.rgb, vec3(.2126,.7152,.0722));
         cloud.rgb = mix(vec3(grey),cloud.rgb,RainGrade.z)*RainGrade.w;
         // Apply the cold tint to the premultiplied sky. Fade distant LOD into the

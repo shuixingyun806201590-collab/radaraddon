@@ -46,7 +46,8 @@ public final class WeatherAudioChecks {
         var light=voice("rain_light_loop");
         ok(sounds.played.size()==1&&light!=null,"steady drizzle loops without restarting the buffer");
         ok(light.isLooping()&&light.getSource()==SoundSource.WEATHER&&light.isRelative()
-                &&light.getAttenuation()==SoundInstance.Attenuation.NONE&&light.getPitch()==1,"loop properties");
+                &&light.getAttenuation()==SoundInstance.Attenuation.NONE
+                &&light.getPitch()>=.98f&&light.getPitch()<=1.02f,"loop properties");
         ok(sounds.interrupted==0&&RegionalPrecipitationRenderer.queries==0,"dry roofs are never scanned outdoors");
         float before=light.getVolume();WeatherAtmosphere.rain=.35f;rainTick(200);rainTick(201);
         ok(voice("rain_moderate_loop")!=null&&voice("rain_light_loop")==light
@@ -63,8 +64,10 @@ public final class WeatherAudioChecks {
         float wind=voice("sad_wind_loop").getVolume();
         WeatherAtmosphere.shelter=1;RegionalPrecipitationRenderer.available=false;
         for(int t=340;t<580;t++)rainTick(t);
-        ok(voice("rain_heavy_loop")==null&&voice("rain_muffled_loop")!=null
-                &&voice("sad_wind_loop").getVolume()<wind*.3f,"high roof keeps enclosed rain and attenuates wind");
+        var direct=voice("rain_heavy_loop");var roof=voice("rain_muffled_loop");
+        ok(direct!=null&&roof!=null&&direct.getVolume()>.2f&&direct.getVolume()<roof.getVolume()
+                &&roof.getPitch()>=.82f&&roof.getPitch()<=.85f
+                &&voice("sad_wind_loop").getVolume()<wind*.3f,"high roof keeps clear rain below the enclosed recording");
         ok(RegionalPrecipitationRenderer.queries<=16&&voice("roof_drip")==null,"missing roof cache cannot create a drip");
         RegionalPrecipitationRenderer.available=true;RegionalPrecipitationRenderer.above=true;
         for(int t=580;t<820;t++)rainTick(t);
@@ -74,10 +77,31 @@ public final class WeatherAudioChecks {
         var drops=sounds.played.stream().filter(s->s.getLocation().getPath().equals("weather.roof_drip")).toList();
         ok(drops.size()>=2&&drops.size()<=6&&!drops.get(0).isRelative()&&!drops.get(0).isLooping()
                 &&drops.get(0).getAttenuation()==SoundInstance.Attenuation.LINEAR,"occasional directional eave drip");
-        ok(sounds.peak<=6,"five loops plus one drip maximum");
+        ok(sounds.peak<=4,"loops, fades and drip share four slots");
         WeatherAtmosphere.rain=0;
         for(int t=1220;t<1280;t++)rainTick(t);
         ok(sounds.active.isEmpty(),"dry, snowy and above-cloud listeners fade to silence");
+        reset();sounds=MC.getSoundManager();
+        WeatherAtmosphere.storm=1;WeatherAtmosphere.shelter=1;
+        for(int t=0;t<1800;t++){
+            WeatherAtmosphere.rain=switch(t/37%4){case 0->.35f;case 1->.70f;case 2->.95f;default->.18f;};
+            rainTick(t);
+            if(sounds.played.size()>1&&sounds.playTicks.get(sounds.playTicks.size()-1)==t)
+                ok(t-sounds.playTicks.get(sounds.playTicks.size()-2)>=(sounds.active.size()>2?15:8),
+                        "new rain voices staggered even under abrupt changes");
+            ok(sounds.active.keySet().stream().map(SoundInstance::getLocation).distinct().count()==sounds.active.size(),
+                    "never duplicate a recording");
+        }
+        ok(sounds.peak==4,"hard ceiling includes overlapping tails");
+        RegionalPrecipitationRenderer.enabled=false;
+        ok(!RegionalRainAudio.ownsRainTick()&&sounds.active.isEmpty(),"release before vanilla tickRain plays");
+        var keep=unrelated();sounds.play(keep);
+        for(var event:new net.minecraft.sounds.SoundEvent[]{SoundEvents.WEATHER_RAIN,SoundEvents.WEATHER_RAIN_ABOVE})
+            sounds.play(new SimpleSoundInstance(event,SoundSource.WEATHER,1,1,SoundInstance.createUnseededRandom(),1,2,3));
+        RegionalPrecipitationRenderer.enabled=true;rainTick(1800);
+        ok(sounds.active.size()==3,"renderer change before END cannot start a second rain source");
+        ok(RegionalRainAudio.ownsRainTick()&&sounds.active.size()==1&&sounds.isActive(keep),"only vanilla rain tails stop");
+        rainTick(1801);ok(sounds.active.size()==2&&sounds.isActive(keep),"regional takeover restarts cleanly");
         reset();sounds=MC.getSoundManager();sounds.detached=true;
         for(int t=0;t<100;t++)rainTick(t);
         ok(sounds.played.size()==5&&sounds.active.isEmpty(),"missing device retries at most once a second");

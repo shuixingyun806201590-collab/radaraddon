@@ -51,11 +51,14 @@ float cloudMedium(vec3 p, vec4 w, vec2 extras, bool detail) {
     if (p.y<=bounds.x || p.y>=bounds.y) return 0.0;
     float d = detail ? skyForms(p,w,extras.x,true) : distantSkyForms(p,w,extras.x);
     if (p.y<1030.0) d=max(d,frontalCloud(p,w,extras.y,detail));
-    if (p.y<650.0) d=max(d,terrainWeather(p,w,detail));
+    // A storm already has a rain curtain and a distance veil. Reduce only
+    // the overlapping low mist, leaving dry valley banks and ridge caps intact.
+    float wetMist = 1.0 - .55*smoothstep(.32,.88,extras.y);
+    if (p.y<650.0) d=max(d,terrainWeather(p,w,detail,wetMist));
     float h = (p.y - (SeaLevel - 12.0))/112.0;
     if (h>0.0 && h<1.0) {
         float humidity=smoothstep(.62,.82,w.y)*(1.0-.7*w.z);
-        d=max(d,humidity*.021*smoothstep(0.0,.12,h)*(1.0-smoothstep(.25,1.0,h)));
+        d=max(d,humidity*.021*wetMist*smoothstep(0.0,.12,h)*(1.0-smoothstep(.25,1.0,h)));
     }
     return d>0.0 ? clamp(d*impulseAt(p).x,0.0,1.0) : 0.0;
 }
@@ -89,7 +92,7 @@ float rainExtinction(vec3 p,vec4 weather,float rain,float distance){
         curtain=mix(.58,1.42,veil);
         curtain=mix(curtain,1.0,smoothstep(4500.0,12000.0,distance));
     }
-    return rain*curtain*mix(.65,1.45,smoothstep(.20,.90,rain))*source*below*smoothstep(24.0,96.0,distance)*mix(.00012,.00035,weather.z);
+    return rain*curtain*mix(.65,1.45,smoothstep(.20,.90,rain))*source*below*smoothstep(24.0,136.0,distance)*mix(.00012,.00035,weather.z);
 }
 #include "cloud_light.glsl"
 #include "cloud_distance.glsl"

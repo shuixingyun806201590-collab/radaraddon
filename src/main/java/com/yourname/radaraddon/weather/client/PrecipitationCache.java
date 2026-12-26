@@ -114,7 +114,7 @@ public final class PrecipitationCache {
   double x=eyeX+dx,z=eyeZ+dz;
   RegionalWeatherAccess.sample(level,0,x,z,sample);
   if(sample.rain<=RegionalWeatherField.PRECIPITATION_THRESHOLD
-    ||(PrecipitationLayout.hash(hash,ordinal)&255)/256.0>sample.rain)return false;
+    ||(PrecipitationLayout.hash(hash,ordinal)&255)/256.0>=Math.max(.28,Math.sqrt(sample.rain)))return false;
   int bx=(int)Math.floor(x),bz=(int)Math.floor(z);
   var chunk=RegionalWeatherAccess.loaded(level,bx,bz);if(chunk==null)return false;
   int roof=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING,bx&15,bz&15)+1;

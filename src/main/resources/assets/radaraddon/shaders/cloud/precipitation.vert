@@ -39,7 +39,8 @@ void main(){
    vec2 size=foam?vec2(.12+.24*t,.04+.075*arc):vec2(.045+.13*t,.025+.06*arc);
    relativePoint=centre+right*tex.x*size.x+up*tex.y*size.y;
   }
-  strength=life.y*(1.0-t)*(1.0-t)*(1.0-smoothstep(.76*reach,reach,length(centre.xz)));
+  // Event frequency already tracks the rain rate. Keep individual ripples visible.
+  strength=max(.36,life.y)*(1.0-t)*(1.0-t)*(1.0-smoothstep(.76*reach,reach,length(centre.xz)));
   if(foam)strength*=storm;
   vec4 clip=ViewProjection*vec4(relativePoint,1.0);axial=clip.w;
   gl_Position=strength>.002?clip:vec4(2.0,2.0,2.0,1.0);return;
@@ -59,15 +60,16 @@ void main(){
  float amount=clamp(abs(surface.g),0.0,1.0);
  float medium=smoothstep(.30,.56,amount);
  storm=smoothstep(.65,.91,amount);
- rainOpacity=.30+.18*smoothstep(.01,.35,amount)+.22*smoothstep(.35,.70,amount)+.19*smoothstep(.70,1.0,amount);
- float layers=4.0+2.0*smoothstep(.01,.35,amount)+6.0*smoothstep(.35,.70,amount)+4.0*smoothstep(.70,1.0,amount);
+ // Match the CPU's 8/12/16 layer ceilings without shifting existing drops.
+ rainOpacity=.40-.06*medium-.02*storm;
+ float layers=8.0+4.0*smoothstep(.35,.70,amount)+4.0*smoothstep(.70,1.0,amount);
  float presence=smoothstep(0.0,1.0,layers-float(layer));
  if(snow>.5)presence=!distant&&layer<2?1.0:0.0;
  float d=length(base+.5);
  float blend=smoothstep(20.0,28.0,d);
  float range=distant?blend*(1.0-smoothstep(28.0+12.0*medium+8.0*storm,44.0+20.0*medium+16.0*storm,d))
                      :1.0-(snow>.5?smoothstep(20.0,32.0,d):blend);
- strength=mix(smoothstep(.01,.10,amount),amount,snow)*presence*range;
+ strength=mix(smoothstep(.01,.02,amount),amount,snow)*presence*range;
  if(strength<=.002){strength=0.0;gl_Position=vec4(2.0,2.0,2.0,1.0);return;}
  uint perLayer=dropHash(hash^(uint(layer)+1u)*2654435769u);
  // Distribute each group of four new drops over the same 96 m band. Adding a
@@ -81,8 +83,9 @@ void main(){
  uint random=dropHash(perLayer^cycle*2246822507u);
  vec2 jitter=.1+vec2(float(random&65535u),float(random>>16u))*(.8/65536.0);
  vec2 slope=vec2(0.0);
- float width=mix((.020+.020*medium+.013*storm)*(1.0+d*.009),.065,snow);
- float halfLength=.56+.40*medium+.11*storm;
+ float coreWidth=mix(.010,.018,amount);
+ float width=mix(coreWidth*min(1.8,1.0+d*.003),.065,snow);
+ float halfLength=.26+.36*amount+.14*storm;
  // A soft vertical rain sheet inside one surveyed block. Its wind lines
  // are animated in the fragment shader, with no unsampled neighbouring roof.
  bool curtain=snow<.5&&(distant?layer==3:layer==15);
@@ -105,7 +108,7 @@ void main(){
   float speed=max(abs(slope.x),abs(slope.y));
   // The landing position and length cannot depend on the camera distance.
   // Reserve the largest possible width at the edge of this ring.
-  float bound=(.020+.020*medium+.013*storm)*(1.0+(distant?80.0:28.0)*.009);
+  float bound=coreWidth*(1.0+(distant?80.0:28.0)*.003);
   halfLength=min(halfLength,(.375-bound)/max(.001,speed));
   vec2 drift=slope*.18;
   vec2 margin=vec2(bound+.003)+abs(slope)*halfLength+abs(drift);
@@ -113,6 +116,7 @@ void main(){
  }
  vec2 horizontal=base+jitter;
  vec3 centre=vec3(horizontal.x,worldY-CameraHeight,horizontal.y);
+ if(!curtain&&snow<.5)strength*=smoothstep(1.2,2.8,length(centre));
  vec3 fall=normalize(vec3(-slope.x,-1.0,-slope.y));
  vec3 facing=cross(fall,centre);
  vec3 right=dot(facing,facing)>.000001?normalize(facing):normalize(InverseView[0].xyz);

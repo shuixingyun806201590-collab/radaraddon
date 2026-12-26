@@ -19,7 +19,7 @@ vec4 terrainPatch(vec2 cell, int first) {
          * smoothstep(0.0, 0.25, min(edge.x, edge.y));
 }
 
-float terrainWeather(vec3 p, vec4 weather, bool detail) {
+float terrainWeather(vec3 p, vec4 weather, bool detail, float wetMist) {
     float dist = max(abs(p.x), abs(p.z));
     if (TerrainCycle.x < 0.5 || dist >= 1152.0 || p.y >= 650.0 || weather.y < 0.22)
         return 0.0;
@@ -63,7 +63,7 @@ float terrainWeather(vec3 p, vec4 weather, bool detail) {
     float depth = 14.0 + 31.0 * dawn + 35.0 * marine + 16.0 * basin;
     float bank = smoothstep(-3.0, 6.0, above) *
         (1.0 - smoothstep(0.22, 1.0, above / (depth * (0.62 + 0.74 * roll))));
-    float mist = pools * bank * (0.010 + dawn * 0.065 + marine * 0.030)
+    float mist = wetMist * pools * bank * (0.010 + dawn * 0.065 + marine * 0.030)
                * (0.38 + 0.82 * roll);
 
     // A cap rides over the crest with a torn lee edge. Sun-warmed islands and

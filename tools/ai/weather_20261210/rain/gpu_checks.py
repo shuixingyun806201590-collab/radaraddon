@@ -99,7 +99,7 @@ def uniforms(tick=0, partial=0, camera=(0, 100, 0)):
             'CloudPrefixReady': 0, 'FarDepth': 0, 'DhDepth': 0, 'CloudPrefix': 0,
             'CloudSceneDepth': 0, 'ImpactTime': float(tick % 4096) + partial}
 
-def capture(u, instances=2048):
+def capture(u, instances=2048, material=texture):
     result = np.empty((instances, 6, 6), dtype=np.float32)
     output = C.c_uint()
     gl.glGenBuffers(1, C.byref(output))
@@ -108,7 +108,7 @@ def capture(u, instances=2048):
     gl.glBindBufferBase(0x8C8E, 0, output.value)
     gl.glUseProgram(program)
     gl.glActiveTexture(0x84C2)
-    gl.glBindTexture(texture[0], texture[1])
+    gl.glBindTexture(material[0], material[1])
     gl.uniform(program, 'Surface', 2)
     for name, value in u.items():
         gl.uniform(program, name, value)
@@ -210,6 +210,14 @@ for origin in np.unique(rows[:, :2], axis=0):
         ok(np.all(np.floor(actual[column][:, [0, 2]]) == np.floor(expected[column, 3:5])),
            'every layer remains in the CPU-sampled block at positive/negative world-border origin')
 
+# Place the eye directly below the same live drop. Horizontal distance alone would hide it even overhead.
+index = (8*16+8)*8
+index += int(np.argmin(np.abs(ca[index:index+8,1])))
+x,y,z = ca[index]
+for distance, expected in ((1.,0.),(2.,.5),(3.,1.)):
+    strength = capture(uniforms(camera=(x,100+y-distance,z)))[index,0,3]
+    ok(abs(strength-expected)<.001, 'near-camera rain fades with actual 3D distance')
+
 # Inspect all four corners under full wind, including the outer 12-block cells.
 wind = uniforms()
 wind.update(RainBands=(16,4),RainSlant=[.16,.03])
@@ -230,11 +238,11 @@ u = uniforms(104, camera=(0, 65, 0))
 u['ViewProjection'], u['InverseView'] = projection @ view, np.linalg.inv(view)
 gl.glDrawArrays = lambda mode, first, count: gl.glDrawArraysInstanced(mode, first, 6, 2560)
 images = {}
-for kind, age in [('water', 4), ('water_later', 8), ('ground', 2), ('expired', 16), ('missing', 0), ('occluded', 4)]:
+for kind, age in [('water', 4), ('water_later', 8), ('ground', 2), ('drizzle_water',4), ('drizzle_ground',2), ('expired', 16), ('missing', 0), ('occluded', 4)]:
     data = np.zeros((1024, 4), np.float32)
     if kind != 'missing':
-        data[512] = (32, 63.90, 30, 2 if kind == 'ground' else 1)
-        data[513] = (100, 1, .23, 8 if kind == 'ground' else 16)
+        data[512] = (32, 63.90, 30, 2 if kind.endswith('ground') else 1)
+        data[513] = (100, .02 if kind.startswith('drizzle') else 1, .23, 8 if kind.endswith('ground') else 16)
     u['ImpactTime'] = float(100 + age)
     depth = float(depth_for(1, .05, 30000)) if kind == 'occluded' else 1.
     images[kind] = gl.draw(program, 512, 256, textures={'SceneDepth': np.full((256, 512, 1), depth, np.float32),
@@ -243,9 +251,48 @@ for kind, age in [('water', 4), ('water_later', 8), ('ground', 2), ('expired', 1
 pixels = {k: int(np.count_nonzero(v[:, :, 3] > .002)) for k, v in images.items()}
 ok(pixels['water'] > 5, 'water impact visibly renders a ring')
 ok(pixels['ground'] > 5, 'ground impact visibly renders droplets')
+for name in ('drizzle_water','drizzle_ground'):
+    ok(pixels[name]>5 and images[name][:,:,3].max()>.04,'visible light rain impact on '+name)
 ok(pixels['water_later'] > pixels['water'], 'water ring expands')
 ok(not np.array_equal(images['water'], images['ground']), 'ground and water feedback differ')
 ok(pixels['expired'] == pixels['missing'] == pixels['occluded'] == 0, 'expired, absent and hidden impacts do not render')
-report.update(checks=checks, pixels=pixels, max_instances_per_draw=5632, stream_bytes=16384, result='PASS')
+# Read back physical edges and premultiplied rain over a light-grey sky and a dim night.
+visibility = {}
+for amount, layers, daylight in [(.02,8,1.), (1.,16,.18)]:
+    data=surface.copy()
+    data[:512,1]=amount
+    material=buffer_surface(data)
+    u=uniforms(7,camera=(0,65,0))
+    u.update(RainBands=(layers,4),RainSlant=[.16,.03],Viewport=[1024.,512.],Daylight=daylight,RainFallout=0.)
+    count=256*(layers+4)
+    near=capture(u,count,material)[:256*layers].reshape(256,layers,6,6)
+    if layers==16:
+        near=near[:,:15]  # the 16th band is a separate storm curtain
+    live=near[near[:,:,0,3]>.002]
+    lengths=np.linalg.norm(live[:,2,:3]-live[:,1,:3],axis=-1)
+    widths=np.linalg.norm(live[:,1,:3]-live[:,0,:3],axis=-1)
+    ok(len(live)>1000 and lengths.min()>.53 and lengths.max()<1.521,'short dense rain')
+    ok(widths.max()<.04,'no oversized near white rods')
+    gl.glDrawArrays=lambda mode,first,n:gl.glDrawArraysInstanced(mode,first,6,count)
+    textures={'SceneDepth':np.ones((512,1024,1),np.float32),'Surface':material}
+    for degrees in (0,-75):
+        th=np.deg2rad(degrees)
+        view=np.array([[1,0,0,0],[0,np.cos(th),-np.sin(th),0],[0,np.sin(th),np.cos(th),0],[0,0,0,1]])
+        u.update(ViewProjection=projection@view,InverseView=np.linalg.inv(view))
+        image=gl.draw(program,1024,512,textures=textures,uniforms=u)
+        rgba=image[image[:,:,3]>.002]
+        luma=rgba[:,:3]@np.array([.2126,.7152,.0722])
+        peak=float(rgba[:,3].max())
+        if amount<1:
+            contrast=int(np.count_nonzero(np.abs(luma-.94*rgba[:,3])>.03))
+            ok(.34<peak<.42 and contrast>80,'drizzle readable against bright overcast')
+            visibility[f'drizzle_{degrees}_contrast_gt_3pct']=contrast
+        else:
+            ok(.27<peak<.38 and luma.max()<.06,'no glowing storm rods at night')
+            visibility[f'storm_{degrees}_peak_luma']=float(luma.max())
+    ash=gl.draw(program,1024,512,textures=textures,uniforms=dict(u,RainFallout=1.))
+    ok(np.array_equal(ash[:,:,3],image[:,:,3]) and ash[:,:,2].sum()<image[:,:,2].sum(),
+       'fallout warms rain without altering geometry or coverage')
+report.update(checks=checks, pixels=pixels, visibility=visibility, max_instances_per_draw=5632, stream_bytes=16384, result='PASS')
 (ARGS.output / 'gpu-results.json').write_text(json.dumps(report, indent=2) + '\n')
 print(json.dumps(report))

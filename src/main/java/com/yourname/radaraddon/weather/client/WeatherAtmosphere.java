@@ -9,8 +9,11 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
@@ -52,7 +55,14 @@ public final class WeatherAtmosphere {
                 POS.set(bx,Math.max(roof,Mth.floor(y)),bz);
                 if (chunk.getNoiseBiome(bx >> 2,POS.getY() >> 2,bz >> 2).value()
                         .getPrecipitationAt(POS) != Biome.Precipitation.RAIN) localRain = 0;
-                covered = y < roof;
+                if (localRain > .01f && y < roof) {
+                    // The synced column includes leaves and open fluids. Check the actual
+                    // hit in this loaded chunk, not the drip cache or a server-only heightmap.
+                    covered = solidRoof(chunk.getBlockState(POS.set(bx,roof-1,bz)));
+                    int overhead = Mth.floor(y) + 1;
+                    if (!covered && overhead < roof-1)
+                        covered = solidRoof(chunk.getBlockState(POS.set(bx,overhead,bz)));
+                }
             }
         }
         float rate = jump ? 1 : .16f;
@@ -62,6 +72,12 @@ public final class WeatherAtmosphere {
         shelter = Mth.lerp(rate, shelter, covered ? 1 : 0);
         daylight = Mth.clamp(.5f + 1.1f*Mth.cos(level.getSunAngle(0)),0,1);
         sampled = true;
+    }
+
+    private static boolean solidRoof(BlockState state) {
+        // Use only the material predicate (solid even when waterlogged), never build a heightmap.
+        return Heightmap.Types.OCEAN_FLOOR.isOpaque().test(state)
+                && !(state.getBlock() instanceof LeavesBlock) && !state.is(BlockTags.LEAVES);
     }
 
     /** Returned scratch is valid until the next call on the client thread. */

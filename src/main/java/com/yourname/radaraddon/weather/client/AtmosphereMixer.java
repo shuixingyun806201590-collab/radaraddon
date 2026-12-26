@@ -21,16 +21,16 @@ public final class AtmosphereMixer {
         weight = 1 - (1-rainWeight)*(1-ash);
         float tint = weight == 0 ? 0 : ash*(1-.40f*rainWeight)/weight;
         float sun = (.29f + .71f*unit(daylight)) / 255;
-        red   = mix((178*light + 75*medium + 37*heavy)*sun, .540f, tint);
-        green = mix((184*light + 82*medium + 42*heavy)*sun, .404f, tint);
-        blue  = mix((190*light + 92*medium + 51*heavy)*sun, .208f, tint);
-        saturation = mix(1, .72f*light + .48f*medium + .28f*heavy, rainWeight)*(1-.16f*ash);
-        brightness = mix(1, .86f*light + .66f*medium + .44f*heavy, rainWeight)*(1-.20f*ash);
+        red   = mix((178*light + 124*medium + 88*heavy)*sun, .540f, tint);
+        green = mix((184*light + 139*medium + 105*heavy)*sun, .404f, tint);
+        blue  = mix((190*light + 153*medium + 124*heavy)*sun, .208f, tint);
+        saturation = mix(1, .72f*light + .56f*medium + .43f*heavy, rainWeight)*(1-.16f*ash);
+        brightness = mix(1, .86f*light + .75f*medium + .65f*heavy, rainWeight)*(1-.20f*ash);
         // Use a smooth optical depth at drizzle onset. No sudden wall when the first drops appear.
         float reach = (1 - .09f*unit(mist)*(1-heavy) - .04f*unit(storm)*heavy)
                 * (1 + .32f*unit(shelter)) / Math.max(.001f, wet);
-        near = (90*light + 35*medium + 14*heavy)*reach;
-        far = (180*light + 85*medium + 32*heavy)*reach;
+        near = (90*light + 48*medium + 30*heavy)*reach;
+        far = (180*light + 128*medium + 100*heavy)*reach;
     }
 
     // Only the sky / distant LOD pass needs its own range. Native pixels already

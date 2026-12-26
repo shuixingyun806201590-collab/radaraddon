@@ -10,8 +10,8 @@ public final class AtmosphereChecks {
     }
     public static void main(String[] args) {
         AtmosphereMixer m = new AtmosphereMixer();
-        float[][] anchors = {{.2f,90,180,178,184,190,.72f,.86f},{.5f,35,85,75,82,92,.48f,.66f},
-                             {.9f,14,32,37,42,51,.28f,.44f}};
+        float[][] anchors = {{.2f,90,180,178,184,190,.72f,.86f},{.5f,48,128,124,139,153,.56f,.75f},
+                             {.9f,30,100,88,105,124,.43f,.65f}};
         for (float[] a : anchors) {
             m.set(a[0],0,0,1,0,0);
             close(m.near,a[1]); close(m.far,a[2]);
@@ -32,6 +32,9 @@ public final class AtmosphereChecks {
         close(m.weight,0); close(m.fogEnd(320,0),320); close(m.brightness,1);
         m.set(0,0,0,1,0,1);
         close(m.fogStart(200,54,1),-5); close(m.fogEnd(320,1),54); close(m.red,.54f);
+        m.set(1,1,1,1,0,0);
+        check(m.near > 25 && m.near < 50 && m.far > 80 && m.blue > m.green && m.green > m.red);
+        check(m.fogEnd(48,0)==48 && m.fogEnd(160,0)>80);
         int samples = 0;
         for (int ash=0; ash<=10; ash++) for(int roof=0; roof<=2; roof++) {
             float last = 512, lastWeight = 0, lastRed = 0;

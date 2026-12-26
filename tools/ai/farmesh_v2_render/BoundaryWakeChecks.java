@@ -2,6 +2,7 @@ package com.yourname.radaraddon.dhground.client;
 
 import com.yourname.radaraddon.dhground.DhGroundConfig;
 import com.yourname.radaraddon.dhground.DhGroundObjectChunk;
+import com.yourname.radaraddon.dhground.DhGroundMemoryGuard;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.world.phys.Vec3;
@@ -100,6 +101,34 @@ public final class BoundaryWakeChecks {
         System.out.println("LIVE_ONLY_WAKE event=" + event + " completed=true owners=8 noNewPackets=true");
         DhGroundObjectClient.forget();
     }
+    private static void memoryWake() throws Exception {
+        long sec = 1_000_000_000L;
+        Class<?>[] signature = {long.class,long.class,long.class,long.class,long.class};
+        DhGroundMemoryGuard.clear();
+        reset();
+        LifecycleV2Checks.invoke(DhGroundMemoryGuard.class,"publish",signature,sec,7357L,2048L,960L,1000L);
+        LifecycleV2Checks.tick(Vec3.ZERO);
+        accept(LifecycleV2Checks.flat(0, 0, 20), true);
+        Map<Long,DhGroundObjectLive> fine = get(C,"LIVE"), coarse = get(L,"LIVE");
+        Set<Long> fineDirty = get(C,"DIRTY"), coarseDirty = get(L,"DIRTY");
+        Set<Long> waiting = get(C,"WAITING_ROOM"), deferred = get(L,"WAITING");
+        check(fineDirty.remove(0L) && coarseDirty.remove(0L), "fixture is queued at both resolutions");
+        waiting.add(0L); deferred.add(0L);
+        for (int i=0; i<7; i++) {
+            LifecycleV2Checks.invoke(DhGroundMemoryGuard.class,"publish",signature,2*sec+i*sec/2,7357L,20582L,960L,1000L);
+            LifecycleV2Checks.tick(Vec3.ZERO);
+            if (i<6) check(DhGroundMemoryGuard.critical() && waiting.contains(0L) && deferred.contains(0L),
+                    "real OS pressure must hold deferred work throughout recovery hysteresis");
+        }
+        check(DhGroundMemoryGuard.pressure()==1 && waiting.isEmpty() && deferred.isEmpty(),
+                "the 2->1 transition alone must requeue both resolutions");
+        LifecycleV2Checks.pumpUntil(() -> fine.containsKey(0L) && coarse.containsKey(0L));
+        check(fine.get(0L).bytes > 0 && coarse.get(0L).bytes > 0, "both resolutions uploaded resident geometry");
+        System.out.println("MEMORY_WAKE recovered=1 camera=stationary newPackets=0 fineBytes="+fine.get(0L).bytes
+                +" coarseBytes="+coarse.get(0L).bytes);
+        DhGroundObjectClient.forget();
+        DhGroundMemoryGuard.clear();
+    }
     public static void main(String[] args) throws Exception {
         String selected = args.length == 0 ? "all" : args[0];
         if (selected.equals("all") || selected.equals("range")) {
@@ -107,6 +136,7 @@ public final class BoundaryWakeChecks {
         }
         for (String event : new String[]{"coverage", "move", "shrink"})
             if (selected.equals("all") || selected.equals(event)) wake(event);
+        if (selected.equals("all") || selected.equals("memory")) memoryWake();
         System.out.println("BoundaryWakeChecks PASS " + checks + " assertions scenarios=range-source/revision/coverage/move/shrink; production lifecycle and explicit GL boundary");
     }
 }

@@ -9,7 +9,7 @@ public final class PrecipitationLayout {
  public static final int IMPACT_BUDGET=16;
  public static final double IMPACT_RADIUS=32;
  public static int layers(float amount){
-  return amount<=0?0:amount<=.35f?6:amount<=.70f?12:RAIN_LAYERS;
+  return amount<=0?0:amount<=.35f?8:amount<=.70f?12:RAIN_LAYERS;
  }
  private PrecipitationLayout(){}
  public static int hash(int x,int z){int v=x*1973+z*9277+89173;v=(v^(v>>>16))*0x85ebca6b;return v^(v>>>13);}
