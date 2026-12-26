@@ -156,5 +156,15 @@ public final class EoFlightLaserLink {
         if(player!=null&&rack.eo().hasSession())rack.eo().setLaserEnabled(player,false);
     }
 
+    void syncRacks(ServerPlayer player){
+        // After the last shot valid() rejects the empty rack. Only recheck the original pod lease.
+        if(designator!=null&&!designator.isRemoved()&&designator.getLevel()==player.serverLevel()
+                &&player.getUUID().equals(owner)&&owner.equals(designator.getUser())
+                &&source.equals(designator.eo().sourceId())){
+            designator.refreshRackCache();
+            designator.syncRacksToUser();
+        }
+    }
+
     public void detach(){detach(actor());}
 }

@@ -57,9 +57,11 @@ stub(P+'RadarAddonMod','''public class RadarAddonMod {public static final Holder
  public static class Holder {public com.yourname.radaraddon.block.LaserTargetingPodBlock get(){return new com.yourname.radaraddon.block.LaserTargetingPodBlock();}}}''')
 stub(P+'LaserPodRackScan','''import net.minecraft.core.BlockPos;import net.minecraft.server.level.ServerLevel;
 public class LaserPodRackScan {
+ public static final byte KIND_VIKHR=47;
  public record Slot(byte kind,boolean loaded){}public static final java.util.Map<BlockPos,Slot> SLOTS=new java.util.HashMap<>();
  public static Slot classify(ServerLevel l,Object state,BlockPos pos,Object be){return SLOTS.get(pos);}
- public static boolean isOpticalSeekerKind(byte kind){return kind==1;}public static boolean isLaserSeekerKind(byte kind){return kind==2;}
+ public static boolean isOpticalSeekerKind(byte kind){return kind==1||kind==KIND_VIKHR;}
+ public static boolean isLaserSeekerKind(byte kind){return kind==2||kind==KIND_VIKHR;}
  public static boolean isDualModeBombKind(byte kind){return kind==3;}
  public static boolean supportsOpticalMode(byte kind,com.yourname.radaraddon.eo.WeaponSeekerMode mode){return kind>0;}
 }''')
@@ -94,8 +96,12 @@ stub(P+'eo/WeaponLaunchContext','''public record WeaponLaunchContext(WeaponSeeke
  public java.util.UUID laserSourceId(){return source;}
 }''')
 stub(P+'eo/OpticalWeaponService','''public class OpticalWeaponService {
- public static int fires;public static WeaponLaunchContext firedContext;
- public static net.minecraft.world.entity.Entity fire(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos rack,WeaponLaunchContext context){fires++;firedContext=context;return new net.minecraft.world.entity.Entity();}
+ public static int fires;public static WeaponLaunchContext firedContext;public static boolean failFire,lastTube;
+ public static net.minecraft.world.entity.Entity fire(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos rack,WeaponLaunchContext context){
+  fires++;firedContext=context;if(failFire)return null;
+  if(lastTube)com.yourname.radaraddon.LaserPodRackScan.SLOTS.put(rack,new com.yourname.radaraddon.LaserPodRackScan.Slot((byte)47,false));
+  return new net.minecraft.world.entity.Entity();
+ }
 }''')
 stub(P+'eo/OpticalLaserSources','''public class OpticalLaserSources {
  public static final java.util.Map<java.util.UUID,OpticalLaserSpot> spots=new java.util.HashMap<>();public static java.util.UUID requestedSource;public static int requestedCode;
@@ -149,8 +155,10 @@ public class LaserTargetingPodBlockEntity {
  public void setLevel(ServerLevel l){level=l;}public net.minecraft.world.level.Level getLevel(){return level;}public BlockPos getBlockPos(){return worldPosition;}
  public BlockState getBlockState(){return state;}public boolean isRemoved(){return removed;}public EoStationRuntime eo(){return runtime;}
  public UUID getUser(){return user;}public boolean setUser(UUID value){if(value!=null&&user!=null&&!value.equals(user))return false;user=value;if(value==null)runtime.close();return true;}
- public void setChanged(){}public void onLoad(){}public void refreshRackCache(){}public BlockPos eoSelectedRack(){return worldPosition;}
- public void syncRacksToUser(){}public void syncRacksToUserKeyed(BlockPos pos){}public void eoPublishObservation(){publications++;}
+ public int refreshes,syncs,syncedRevision;public UUID syncedTo;
+ public void setChanged(){}public void onLoad(){}public void refreshRackCache(){refreshes++;}public BlockPos eoSelectedRack(){return worldPosition;}
+ public void syncRacksToUser(){syncs++;syncedRevision=refreshes;syncedTo=user;}
+ public void syncRacksToUserKeyed(BlockPos pos){}public void eoPublishObservation(){publications++;}
  public boolean eoCanIlluminate(){return illuminator;}public boolean eoCanUse(ServerPlayer player){return canUse&&player!=null&&player.level()==level;}
  public Vec3 eoOrigin(){return origin==null?Vec3.atCenterOf(worldPosition):origin;}public float getYawOffset(){return yaw;}public float getPitchOffset(){return pitch;}
  public void setLook(float y,float p){yaw=y;pitch=p;}public Vec3 computeLookDir(BlockState state){return look;}public Vec3 eoDirection(float y,float p){return look;}

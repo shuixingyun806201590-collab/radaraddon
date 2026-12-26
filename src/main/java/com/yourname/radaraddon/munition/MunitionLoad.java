@@ -11,6 +11,7 @@ import com.yourname.radaraddon.bread.cannon.MountedAntiairLauncherContraption;
 import com.yourname.radaraddon.cannon.CannonScopeAim;
 import com.yourname.radaraddon.ordnance.OrdinanceTelFcr;
 import com.yourname.radaraddon.combat.CombatRangeConfig;
+import com.yourname.radaraddon.fleet.FleetLauncherKind;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -124,6 +125,12 @@ public final class MunitionLoad {
         if (LaserPodRackScan.isDecoyKind(kind)) {
             int ammo = Math.max(0, count);
             return new MunitionLoadHud((byte) 100, (byte) (ammo > 0 ? 1 : 0), (byte) 1, (byte) -1, (byte) -1);
+        }
+        if (kind == LaserPodRackScan.KIND_VIKHR) {
+            int cap = FleetLauncherKind.VIKHR_APU6.cells;
+            int pct = armingPct(data, now);
+            int ready = pct >= 100 ? Mth.clamp(count, 0, cap) : 0;
+            return new MunitionLoadHud((byte) pct, (byte) ready, (byte) cap, (byte) -1, (byte) -1);
         }
         if (RocketpodOps.isRocketKind(kind)) {
             int ammo = Math.max(0, count);

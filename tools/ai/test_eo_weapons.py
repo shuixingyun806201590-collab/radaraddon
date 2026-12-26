@@ -66,7 +66,7 @@ stub(P+'bread/procedures/RackLaunchSpawn', '''public record RackLaunchSpawn(net.
 stub(P+'bread/procedures/RackVsLaunch', '''public class RackVsLaunch {public static net.minecraft.world.phys.Vec3 opticalOrigin(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return net.minecraft.world.phys.Vec3.ZERO;} public static RackLaunchSpawn resolve(net.minecraft.server.level.ServerLevel l,double x,double y,double z,double a,double b,double c){return new RackLaunchSpawn(net.minecraft.world.phys.Vec3.ZERO);} public static net.minecraft.world.phys.Vec3 seekerBoresight(net.minecraft.server.level.ServerLevel l,double x,double y,double z){return new net.minecraft.world.phys.Vec3(0,0,1);}}''')
 stub(P+'guidance/AgmFamily', '''public class AgmFamily {public static final int NONE=0;public static int role(net.minecraft.world.entity.Entity e){return e.agm?1:0;}}''')
 stub(P+'guidance/GuidanceContract', '''public class GuidanceContract {public static final String NBT_CONTRACT="contract",NBT_OWNS="owns";}''')
-stub(P+'guidance/LaserSpotGuidance', '''public class LaserSpotGuidance {public static final String NBT_FROM_POD="fromPod",NBT_SPOT="spot";public static boolean isFarLaserRocket(net.minecraft.world.entity.Entity e){return e.n.getBoolean("far");}}''')
+stub(P+'guidance/LaserSpotGuidance', '''public class LaserSpotGuidance {public static final String NBT_FROM_POD="fromPod",NBT_SPOT="spot",NBT_LASER_CODE="code",NBT_LASER_GROUP="group";public static boolean isFarLaserRocket(net.minecraft.world.entity.Entity e){return e.n.getBoolean("far");}}''')
 stub(P+'munition/runtime/MunitionRuntime', '''public class MunitionRuntime {public static Object live(net.minecraft.world.entity.Entity e){return e.managed?e:null;}}''')
 stub(P+'ActiveMissileIndex', '''public class ActiveMissileIndex {public static net.minecraft.world.entity.Entity resolve(net.minecraft.server.level.ServerLevel l,java.util.UUID id){return l.getEntity(id);}}''')
 stub(P+'BreadMissileVsSafety', '''public class BreadMissileVsSafety {public static final String NBT_LAUNCH_SHIP="launchShip";}''')
@@ -101,7 +101,8 @@ stub(P+'eo/OpticalVisibilityService', '''import net.minecraft.server.level.Serve
 stub(P+'eo/OpticalTargets', '''public class OpticalTargets {public static net.minecraft.world.phys.Vec3 center;public static net.minecraft.world.phys.Vec3 bodyCenter(net.minecraft.server.level.ServerLevel l,OpticalTargetRef r){return center;}}''')
 stub(P+'IffRegistry', '''public class IffRegistry {public static java.util.Map<Long,Integer> codes=new java.util.HashMap<>();public static int get(net.minecraft.server.level.ServerLevel l,long ship){return codes.getOrDefault(ship,0);}}''')
 
-stub(P+'fleet/FleetRound', '''public enum FleetRound {KH38MT;public static FleetRound of(net.minecraft.world.entity.Entity e){return e.n.getBoolean("kh38")?KH38MT:null;}}''')
+stub(P+'fleet/FleetRound', '''public enum FleetRound {KH38MT,VIKHR;public static FleetRound of(net.minecraft.world.entity.Entity e){return e.n.getBoolean("kh38")?KH38MT:e.n.getBoolean("vikhr")?VIKHR:null;}}''')
+stub(P+'AamDropSafe', '''public class AamDropSafe {public static net.minecraft.world.phys.Vec3 getLaunchDir(net.minecraft.world.entity.Entity e){return e.vel;}}''')
 
 stub(P+'fleet/SpikeTvguidedEntity', '''public class SpikeTvguidedEntity extends net.minecraft.world.entity.Entity {public SpikeTvguidedEntity(net.minecraft.server.level.ServerLevel l){super(l);}}''')
 stub(P+'fleet/FleetRadarGuidance', '''public class FleetRadarGuidance {public static net.minecraft.world.phys.Vec3 direction(net.minecraft.world.entity.Entity e,net.minecraft.world.phys.Vec3 p,net.minecraft.world.phys.Vec3 v){return p.subtract(e.position()).normalize();}}''')
@@ -274,7 +275,45 @@ public class EoWeaponChecks {
   check(launchRejected(l,rack,stale),"stale IR observation cannot release");l.time=saved;
   OpticalVisibilityService.clear=false;
   check(launchRejected(l,rack,context(l,WeaponSeekerMode.INFRARED,op,null)),"blocked IR nose observation denied");
+  checkVikhr(rack,op);
   System.out.println("EO weapons: "+count+" checks passed");
+ }
+ static void checkVikhr(BlockPos rack,UUID op){
+  ServerLevel l=new ServerLevel();
+  UUID id=UUID.randomUUID(),foreign=UUID.randomUUID();
+  l.blocks.put(rack,new BlockEntity());
+  OpticalVisibilityService.clear=true;
+  for(Vec3 dir:new Vec3[]{new Vec3(0,0,1),new Vec3(1,0,0),new Vec3(0,0,-1),new Vec3(-1,0,0)}){
+   l.time+=10;
+   Vec3 point=dir.scale(100); OpticalVisibilityService.measured=point;
+   var ref=OpticalTargetRef.world(l.dimension().location(),point);
+   var c=new WeaponLaunchContext(op,rack,WeaponSeekerMode.LASER,ref,point,Vec3.ZERO,l.time,id,2345,1).withPodCue();
+   OpticalLaserSources.publish(l,new OpticalLaserSpot(id,2345,7,Vec3.ZERO,point,ref,l.time,op,3,true));
+   Entity shot=new Entity(l); shot.tickCount=1;shot.vel=dir;shot.n.putBoolean("vikhr",true);
+   Entity released=OpticalWeaponService.fireUsing(l,rack,c,()->{
+    OpticalWeaponService.bindBeforeSpawn(shot,rack);
+    check(OpticalWeaponService.bindVikhr(l,rack,shot),"exact Vikhr station");
+    if(!l.addFreshEntity(shot))return false;
+    OpticalWeaponService.committedSpawn(l,rack,shot);return true;
+   });
+   check(released==shot&&shot.n.getBoolean("fromPod")&&shot.n.getUUID("spot").equals(id)
+       &&shot.n.getInt("code")==2345&&shot.n.getInt("group")==7,"fresh optical contract and laser tags on admitted round");
+   check(OpticalSeekerAdapter.observedAim(shot).equals(point)&&OpticalWeaponService.state(shot).captured,"first observation on launch axis");
+   int before=FlightPublisher.steers;
+   OpticalWeaponService.guide(shot);OpticalWeaponService.guide(shot);
+   check(FlightPublisher.steers==before+1,"one EO command per tick");
+   l.time+=100;
+   OpticalLaserSources.publish(l,new OpticalLaserSpot(id,2345,8,Vec3.ZERO,point,ref,l.time,op,3,true));
+   OpticalLaserSources.publish(l,new OpticalLaserSpot(foreign,2345,7,Vec3.ZERO,point,ref,l.time,op,9,true));
+   check(OpticalSeekerAdapter.observedAim(shot)==null,"changed group and other ship blocked");
+   Entity direct=new Entity(l);direct.n.putLong("launchShip",3);direct.n.putLong("target_ship",15);
+   check(OpticalWeaponService.bindVikhr(l,rack,direct)&&id.equals(direct.n.getUUID("spot"))&&!direct.n.contains("target_ship"),"same carrier source overrides stale radar");
+   Entity spare=new Entity(l);spare.n.putLong("launchShip",11);
+   check(OpticalWeaponService.bindVikhr(l,rack,spare)&&!OpticalWeaponService.owns(spare),"other carriers never implicitly bound");
+   OpticalLaserSources.publish(l,new OpticalLaserSpot(foreign,2345,7,Vec3.ZERO,point,ref,l.time,op,3,true));
+   spare.n.putLong("launchShip",3);
+   check(!OpticalWeaponService.bindVikhr(l,rack,spare)&&!OpticalWeaponService.owns(spare),"ambiguous direct release has no admission");
+  }
  }
  static boolean launchRejected(ServerLevel l,BlockPos p,WeaponLaunchContext c){return OpticalWeaponService.fireUsing(l,p,c,()->{throw new AssertionError("must not launch");})==null;}
 }'''
@@ -300,7 +339,15 @@ def main():
         assert 'OpticalWeaponService.guide' in (JAVA/(P+'bread/procedures/'+name+'.java')).read_text(encoding='utf-8')
     runtime=(JAVA/(P+'munition/runtime/MunitionRuntime.java')).read_text(encoding='utf-8')
     assert 'OpticalSeekerAdapter.observe' in runtime and 'observationPeriod=optical?2:4' in runtime
-    print('EO actual launch/runtime wiring: 4 checks passed')
+    laser=(JAVA/(P+'guidance/LaserSpotGuidance.java')).read_text(encoding='utf-8')
+    capable=laser[laser.index('public static boolean isLaserCapable('):]
+    assert capable.index('f.round() == FleetRound.VIKHR) return true;') < capable.index('n.contains("cruise")')
+    launch=(JAVA/(P+'fleet/FleetLaunch.java')).read_text(encoding='utf-8')
+    vikhr=launch.index('OpticalWeaponService.bindVikhr(')
+    assert launch.index('RackVsLaunch.stampShipVelocityBeforeSpawn(')<vikhr<launch.index('RackNativeFire.add(',vikhr)
+    entity=(JAVA/(P+'fleet/FleetCruisemissileEntity.java')).read_text(encoding='utf-8')
+    assert entity.index('super.tick()')<entity.index('OpticalWeaponService.owns(this)')<entity.index('FleetFlight.hold(this)')
+    print('EO actual launch/runtime wiring: 7 checks passed')
 
 if __name__ == '__main__':
     main()

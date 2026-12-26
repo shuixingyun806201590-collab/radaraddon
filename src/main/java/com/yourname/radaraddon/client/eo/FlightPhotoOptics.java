@@ -27,7 +27,11 @@ public final class FlightPhotoOptics {
 
     static boolean active() { return source.active(); }
     static boolean controlsRack() {
-        return FlightPhotoView.selected() && source.rack() && source.valid(Minecraft.getInstance(), System.nanoTime());
+        if (!source.rack() || !source.valid(Minecraft.getInstance(), System.nanoTime())) return false;
+        if (FlightPhotoView.selected()) return true;
+        // Keep the exact flight lease after short T. A generic radar shot loses the pod source.
+        var rack = FlightPhotoWeapons.selected();
+        return marking && source.ready() && rack != null && rack.kind() == com.yourname.radaraddon.LaserPodRackScan.KIND_VIKHR;
     }
     public static boolean resumeLens() { return source.ready() && track.keep(marking); }
     public static boolean badge() { return searching > 0 || source.ready() && track.keep(marking); }

@@ -4,6 +4,7 @@
 - city54 [远景101与原野V8](docs/ai/tasks/2026-12-26-farmesh101.md) / Codex，远景 98be5c8e57f6 已随 759aca32b448 安装。原野 feb192f94100 随 hall07 统一包 43215022f9b1 已装，14A54539，复核 108/108。仅新大陆，实机待验。
 - hall07 [分层指挥室](docs/ai/tasks/2026-12-26-hall07-layered.md) / Codex，integrate-hall07-20261226@759aca32b448 已推登记。12-26 09:04 海猴已装 4038E9AF，含 T 视角、装甲 100 和远景 101。覆盖前 105/105 后 104/104，旧 0448C8C8 已备份。仅海猴，实机待验。
 - guard-50 [装甲101](docs/ai/tasks/2026-12-26-armor101.md) / Codex，integrate-giant94-20261224 接手 hall07 本地合线 46a188668b17。12-26 10:23 海猴已装 1A7D913C，含 [T 终版](docs/ai/tasks/2026-12-26-flight-tv.md)、装甲、3D 指挥室和 V8。旧 14A54539 已备份。实机待验，下一轮由 hall07 接续。
+- optics / Codex [旋风六联架](docs/ai/tasks/2026-12-26-vikhr.md)，海猴 integrate-vikhr-20261226 基于 01f5e629b746，六管余弹和光点跟踪已编译，待推交内存102。
 - optics / Codex [T 终版](docs/ai/tasks/2026-12-26-flight-tv.md)，integrate-optics-tv-20261226@c656fc8fc1e5 已推登记，含 43215022f9b1，109/109。已交 hall07 合包。含[首版](docs/ai/tasks/2026-12-26-flight-optics.md) ee9b61947115，实机待验。
 - guard-50 [装甲100](docs/ai/tasks/2026-12-26-armor100.md) / Codex，integrate-giant94-20261224@53960300b3f9 含 c4bda093e，radionet 22。N1000 驾驶、编队、维修和地图离线通过。本机已登记，已通知 hall07 统一合入装甲与视角 ee9b61947115 后组包，未单独覆盖。
 - hall07 [呼叫电台与科研](docs/ai/tasks/2026-12-26-hall07.md) / Codex，integrate-hall07-20261226 功能 b87a00f453f8，含森林、坦克 99，合线 21a9e52dc8e7 已推。海猴于 12-26 07:47 已装 A2FE88F2，前后 100/100，原 C6E30A47 已备份。实机待验。

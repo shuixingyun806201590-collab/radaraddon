@@ -9,7 +9,7 @@ EO = CLIENT / "eo"
 
 
 def method(src, name):
-    start = re.search(r"(?m)^    (?:private )?static void " + name + r"\(", src).start()
+    start = re.search(r"(?m)^    (?:private )?static (?:void|String) " + name + r"\(", src).start()
     return src[start:src.index("\n    }", start) + 6] + "\n"
 
 
@@ -86,10 +86,13 @@ class FlightPhotoOptics {
     static boolean active(){return true;} static boolean illuminating(){return aim!=null;}
 }
 class AirbornePylonSnap {static String hudTag(byte kind){return "VKHR";}}
-record LaserPodRackEntry(byte kind,int count){}
+class LaserPodRackScan {static final byte KIND_VIKHR=47;}
+enum FleetLauncherKind {VIKHR_APU6; final int cells=6;}
+record LaserPodRackEntry(byte kind,int count){boolean loaded(){return count>0;}}
 class FlightPhotoWeapons {
     static LaserPodRackEntry rack;
-    static LaserPodRackEntry selected(){return rack;}
+    static LaserPodRackEntry display(){return rack;}
+    // AMMO_TEXT
 }
 class KeyBindings {static String HUD_EO="T";}
 class EoKeys {static String UNTRACK="G";}
@@ -138,12 +141,18 @@ class Probe {
         FlightPhotoOptics.aim=new Vec3(0,6,702);
         GuiGraphics g=new GuiGraphics(w,h);
         FlightPhotoFrame.cinematic(g,mc,1,0,4,new Vec3(0,0,999),"PT",1);
-        assert g.labels.equals(Set.of("BELLY / C","VKHR 6","PT","4.0x","LAS ON","R 702")):g.labels;
+        assert g.labels.equals(Set.of("BELLY / C","VKHR 6/6","PT","4.0x","LAS ON","R 702")):g.labels;
         assert g.strings==5*g.labels.size()&&g.passes==1&&g.fills<240:g.fills;
         assert g.pixels[x-32][y+2]==white&&g.pixels[x-32][y+14]==0;
         assert g.pixels[x+32][y-18]==white&&g.pixels[x+32][y-13]==0;
         assert g.pixels[x][y]==0&&g.pixels[x][y+6]==white&&g.pixels[x][y+r+10]==white;
         assert g.pixels[x][y+r+16]==0;
+        for(int n=5;n>=0;n--){
+            FlightPhotoWeapons.rack=new LaserPodRackEntry((byte)47,n);
+            g=new GuiGraphics(w,h);
+            FlightPhotoFrame.cinematic(g,mc,1,0,4,null,"SRCH",0);
+            assert g.labels.contains("VKHR "+n+"/6") && !g.labels.contains("NO WPN"):g.labels;
+        }
         FlightPhotoOptics.aim=null;FlightPhotoWeapons.rack=null;
         g=new GuiGraphics(w,h);
         FlightPhotoFrame.cinematic(g,mc,1,.6,1,new Vec3(0,0,999),"SRCH",0);
@@ -159,7 +168,7 @@ class Probe {
     public static void main(String[] args){
         for(int[] wh:new int[][]{{216,184},{320,240},{427,240},{640,360},{853,481},{1280,720},{1920,1080}})
             scene(wh[0],wh[1]);
-        assert FlightPhotoRecognition.calls==14;
+        assert FlightPhotoRecognition.calls==56;
         var s=new SensorFeedCache.AirborneFeed();
         warnings(s,false);
         assert HmdSymbology.labels.contains("SRCH")&&HmdSymbology.ticks==16;
@@ -169,7 +178,7 @@ class Probe {
         warnings(s,true);
         assert HmdSymbology.labels.equals(Set.of("AI","MSL"))&&HmdSymbology.arcs==3;
         assert HmdSymbology.missiles==1&&HmdSymbology.ticks==0;
-        System.out.println("FlightPhoto TV PASS: 7 GUI sizes, 14 TV passes, 3 RWR states");
+        System.out.println("FlightPhoto TV PASS: 7 GUI sizes, 56 TV passes, VKHR 6/6 to 0/6, 3 RWR states");
     }
 """
 
@@ -182,7 +191,9 @@ def main():
             (temp / name).write_text(re.sub(r"(?m)^(?:package|import) .*;\n", "", src), encoding="utf-8")
         hud = (CLIENT / "hmd/AirborneHmdHud.java").read_text(encoding="utf-8")
         eo = (EO / "EoTgpHud.java").read_text(encoding="utf-8")
-        src = FIXTURE + method(hud, "drawRwrRing") + "}\nclass EoTgpHud {\n"
+        weapons = (EO / "FlightPhotoWeapons.java").read_text(encoding="utf-8")
+        src = FIXTURE.replace("// AMMO_TEXT", method(weapons, "ammoText"))
+        src += method(hud, "drawRwrRing") + "}\nclass EoTgpHud {\n"
         src += "static String key(String s){return s;}\n"
         src += "\n".join(re.findall(r"(?m)^    static final int .*;", eo)) + "\n"
         for name in ("hLine", "vLine", "box", "brackets", "dot", "text"):

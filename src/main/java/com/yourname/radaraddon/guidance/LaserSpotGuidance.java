@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.guidance;
 
 import com.yourname.radaraddon.BreadMissileVsSafety;
+import com.yourname.radaraddon.fleet.FleetCruisemissileEntity;
+import com.yourname.radaraddon.fleet.FleetRound;
 import com.yourname.radaraddon.bread.entity.Laserpoint4Entity;
 import com.yourname.radaraddon.client.AgentDebugLog;
 import com.yourname.radaraddon.combat.CombatRangeConfig;
@@ -193,6 +195,7 @@ public final class LaserSpotGuidance {
 
     public static boolean isLaserCapable(Entity e) {
         if (e == null) return false;
+        if (e instanceof FleetCruisemissileEntity f && f.round() == FleetRound.VIKHR) return true;
         if (e instanceof com.yourname.radaraddon.ordnance.OrdinanceMissileEntity om) {
             return com.yourname.radaraddon.ordnance.OrdinanceGuidance.guideOf(om)
                     == com.yourname.radaraddon.ordnance.OrdinanceKind.GUIDE_LASER;

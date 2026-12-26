@@ -133,9 +133,9 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
    if(threat==null)return false;
    com.yourname.radaraddon.aps.ApsInterceptorGuidance.tagLock(arrow,threat);
   }else{
-  // Freeze launch intent while its explicit scope is active; never search for a nearby missile.
-  if(!kind().round.unguided()&&kind().round!=FleetRound.MK62&&kind().round!=FleetRound.KH38MT&&!kind().round.airDefense()&&!kind().round.antiRadiation())OpticalWeaponService.bindBeforeSpawn(arrow,original);
-  // KH38MT has no delayed lid: bind the actual restored spawn object in FleetLaunch, inside this request scope.
+  // Zero-delay EO racks bind the restored projectile in FleetLaunch, preserving the first observation.
+  boolean bindOnRelease=kind().round==FleetRound.KH38MT||kind().round==FleetRound.VIKHR;
+  if(!bindOnRelease&&!kind().round.unguided()&&kind().round!=FleetRound.MK62&&!kind().round.airDefense()&&!kind().round.antiRadiation())OpticalWeaponService.bindBeforeSpawn(arrow,original);
   if(!kind().round.unguided()&&kind().round!=FleetRound.KH38MT&&!OpticalWeaponService.owns(arrow)){
    long ship=PendingPgBind.peekShipId();if(ship!=0)arrow.getPersistentData().putLong("target_ship",ship);
    Vec3 aim=PendingPgBind.peekAim();
@@ -222,7 +222,8 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   OpticalWeaponService.committedSpawn(sl,original,arrow);
   com.yourname.radaraddon.crew.CrewOpticalStations.launched(sl,original,arrow);
   if(kind().exactHandoff())SamRadarLink.spawned(sl,arrow,original);
-  if(kind().standardRack()&&kind()!=FleetLauncherKind.O25){
+  // APU-6 is a reloadable tube assembly, including at 0/6.
+  if(mask==0&&kind().cells==1&&kind().standardRack()&&kind()!=FleetLauncherKind.O25){
    BlockState empty=MountableWeaponRack.copyFacing(getBlockState(),com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState());
    if(ace!=null){ace.setBlock(local,new StructureBlockInfo(local,empty,null));com.yourname.radaraddon.contraption.ContraptionBlockEntitySwap.sync(ace.getContraption(),ace.level(),local,empty,null);}
    else level.setBlock(worldPosition,empty,3);
@@ -275,6 +276,8 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   setBlockState(next);
   if(ace==null&&level!=null)level.setBlock(worldPosition,next,3);
   changed(ace,local);
+  if(level instanceof ServerLevel&&kind()==FleetLauncherKind.VIKHR_APU6)
+   com.yourname.radaraddon.LaserPodRackScan.invalidateCacheNear(worldPosition);
  }
  private void changed(AbstractContraptionEntity ace,BlockPos local){
   setChanged();if(level==null||level.isClientSide)return;

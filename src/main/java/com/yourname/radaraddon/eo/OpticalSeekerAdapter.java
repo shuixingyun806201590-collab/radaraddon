@@ -6,6 +6,8 @@ import com.yourname.radaraddon.flight.FlightCommand;
 import com.yourname.radaraddon.flight.FlightPublisher;
 import com.yourname.radaraddon.flight.MunitionState;
 import com.yourname.radaraddon.guidance.AgmSeaSkim;
+import com.yourname.radaraddon.guidance.LaserSpotGuidance;
+import com.yourname.radaraddon.fleet.FleetRound;
 import com.yourname.radaraddon.guidance.ProportionalNav;
 import com.yourname.radaraddon.guidance.SurfacePassGate;
 import com.yourname.radaraddon.munition.runtime.MunitionRuntime;
@@ -27,6 +29,11 @@ public final class OpticalSeekerAdapter {
             OpticalTargetRef ref = s.anchor;
             if (c.mode() == WeaponSeekerMode.LASER) {
                 OpticalLaserSpot spot = c.laserSourceId() == null ? null : OpticalLaserSources.get(level, c.laserSourceId(), c.laserCode());
+                var n = e.getPersistentData();
+                if (spot != null && n.getBoolean(LaserSpotGuidance.NBT_FROM_POD)
+                        && (!n.hasUUID(LaserSpotGuidance.NBT_SPOT) || !spot.sourceId().equals(n.getUUID(LaserSpotGuidance.NBT_SPOT))
+                        || !OpticalLaserSources.matches(spot, n.getInt(LaserSpotGuidance.NBT_LASER_CODE),
+                                n.getInt(LaserSpotGuidance.NBT_LASER_GROUP)))) spot = null;
                 double gate = OpticalTuning.FAR_LASER_RECEIVE;
                 if (spot != null && com.yourname.radaraddon.guidance.LaserSpotGuidance.isFarLaserRocket(e)
                         && spot.point().distanceToSqr(e.position()) > gate * gate
@@ -95,9 +102,13 @@ public final class OpticalSeekerAdapter {
     }
     private static boolean withinCone(Entity e, Vec3 target) {
         Vec3 axis = e.getDeltaMovement();
-        if (axis == null || axis.lengthSqr() < 1.0e-8 || e.tickCount < 12) axis = e.getLookAngle();
+        // Arrow yaw/pitch differ from camera angles. Use the stamped rail axis on release.
+        if (e.tickCount < 12 && FleetRound.of(e) == FleetRound.VIKHR) {
+            Vec3 launch = com.yourname.radaraddon.AamDropSafe.getLaunchDir(e);
+            if (launch != null) axis = launch;
+        } else if (axis == null || axis.lengthSqr() < 1.0e-8 || e.tickCount < 12) axis = e.getLookAngle();
         Vec3 line = target.subtract(e.position());
-        return line.lengthSqr() < 1.0e-8 || axis.lengthSqr() < 1.0e-8
+        return line.lengthSqr() < 1.0e-8 || axis == null || axis.lengthSqr() < 1.0e-8
                 || axis.normalize().dot(line.normalize()) >= Math.cos(Math.toRadians(OpticalTuning.FLIGHT_CONE_DEGREES));
     }
     /** Entity path. true also means lost/corrupt EO ownership: callers must not fall back to radar. */
