@@ -7,7 +7,7 @@ import com.yourname.radaraddon.campaign.soldier.GasMaskItem;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.util.Mth;
+import com.yourname.radaraddon.weather.client.WeatherAtmosphere;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.FogType;
 import net.minecraftforge.api.distmarker.Dist;
@@ -74,7 +74,7 @@ public final class NukeFalloutClient {
         if (haze>0) FalloutSky.tick(world,eye);
     }
 
-    private static float at(Camera camera) {
+    public static float at(Camera camera) {
         if (haze==0 || camera.getFluidInCamera()!=FogType.NONE || ShaderPipelineCompat.shadowPass()) return 0;
         var p=camera.getPosition();
         // Periscope, drone and nested view passes must not inherit a different location's haze.
@@ -83,23 +83,12 @@ public final class NukeFalloutClient {
 
     @SubscribeEvent(priority=EventPriority.LOWEST,receiveCanceled=true)
     public static void fog(ViewportEvent.RenderFog event) {
-        float s=at(event.getCamera());
-        if (s<=0 || event.getType()!=FogType.NONE) return;
-        float far=event.getFarPlaneDistance();
-        float target=Math.min(54,far);
-        float end=Mth.lerp(s,far,target);
-        event.setFarPlaneDistance(end);
-        event.setNearPlaneDistance(Math.min(end*.94f,Mth.lerp(s,event.getNearPlaneDistance(),-5)));
-        event.setCanceled(true);
+        WeatherAtmosphere.fog(event);
     }
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void color(ViewportEvent.ComputeFogColor event) {
-        float s=at(event.getCamera());
-        if (s<=0) return;
-        event.setRed(Mth.lerp(s,event.getRed(),.54f));
-        event.setGreen(Mth.lerp(s,event.getGreen(),.404f));
-        event.setBlue(Mth.lerp(s,event.getBlue(),.208f));
+        WeatherAtmosphere.color(event);
     }
 
     @SubscribeEvent(priority=EventPriority.HIGH)

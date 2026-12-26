@@ -10,5 +10,5 @@ void main(){vec2 at=gl_FragCoord.xy/Viewport;
  if(length(relativePoint)>cloudSceneDistance(at,cloudEyeRay(at))+.3)discard;
  float core=exp(-tex.x*tex.x*65.0),halo=exp(-tex.x*tex.x*5.0);
  float alpha=clamp((core+halo*.25)*strength,0.0,1.0);if(alpha<.002)discard;
- vec3 glow=cloudTransparentColor(vec3(.72,.83,1.0)*(1.0+core*1.4),axial,Viewport);color=vec4(glow*alpha,alpha);
+ vec3 glow=cloudTransparentColor(vec3(.65,.68,.73)*(1.0+core*.28),axial,Viewport);color=vec4(glow*alpha,alpha);
 }

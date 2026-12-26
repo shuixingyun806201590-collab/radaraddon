@@ -14,7 +14,7 @@ public final class StormFlashField {
    if(age<0||age>=18||tick<Long.MIN_VALUE+age)continue;
    double px=(double)x*CELL+((seed>>>16)&65535)*(CELL/65536.),pz=(double)z*CELL+((seed>>>32)&65535)*(CELL/65536.);
    double dx=px-eyeX,dz=pz-eyeZ,d2=dx*dx+dz*dz;if(d2>14000.*14000)continue;
-   RegionalWeatherField.sample(tick-age,0,px,pz,weather);if(weather.storm<.65||weather.rain<.25)continue;
+   RegionalWeatherField.sample(tick-age,0,px,pz,weather);if(weather.storm<.86||weather.rain<.70)continue;
    int slot=count;
    if(count==LIMIT){slot=0;for(int i=1;i<LIMIT;i++)if(out[i].distanceSquared>out[slot].distanceSquared)slot=i;if(d2>=out[slot].distanceSquared)continue;}else count++;
    StormFlash flash=out[slot];flash.cellX=x;flash.cellZ=z;flash.born=tick-age;flash.x=px;flash.z=pz;

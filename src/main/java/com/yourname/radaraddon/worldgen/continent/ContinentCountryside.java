@@ -97,54 +97,77 @@ final class ContinentCountryside {
         return patch(seed, x, z, 17) * .68 + patch(~seed, x, z, 6) * .32;
     }
 
-    static void shallows(Output out, long seed, int x, int bed, int z, int depth, boolean marine, boolean lilyClear) {
+    // V8 only. Reuse the water survey: [3] is clamp(.60 * river width,64,128),
+    // not the width itself. A lake rim has no river-width meaning. The dry gradient
+    // uses bank rise above the usual one-block shelf, never the depth of a channel.
+    static double reach(long seed, int x, int y, int z, double[] water) {
+        double wide = water[5] == 1 ? ramp(64,110,water[3]) : .55;
+        double low = 1 - ramp(66,106,water[2]);
+        double grade = max(0, y-water[2]-1) / max(3,water[0]);
+        double offset = .18 * (patch(seed ^ 0x30b2fc75L,x,z,49)-.5);
+        return min(1,max(0,.52*wide + .48*low - .34*ramp(.07,.58,grade) + offset));
+    }
+
+    private static double ramp(double a, double b, double value) {
+        double t = min(1,max(0,(value-a)/(b-a)));
+        return t*t*(3-2*t);
+    }
+
+    static void shallows(Output out, long seed, int x, int bed, int z, int depth,
+                         boolean marine, boolean lilyClear, double reach) {
         // The surveyed substrate is gravel. Never replace the last water layer with seagrass.
         if (depth < 1 || depth > 10) return;
         double bar = shoal(seed, x, z);
-        if (bar > .45) out.put(x, bed, z, Material.SAND);
-        else if (bar < .23 && !marine) out.put(x, bed, z, Material.SILT);
+        double delta = ramp(.50,.88,reach), head = 1-ramp(.10,.48,reach);
+        if (bar > .65 + .28*head - .26*delta) out.put(x, bed, z, Material.SAND);
+        else if (bar < .14 + .20*delta - .14*head && !marine) out.put(x, bed, z, Material.SILT);
         if (depth > 6) return;
         long k = mix(seed ^ 0x591ea73dL, x, z);
         double reeds = patch(seed ^ 0x71dcL, x, z, 12);
-        if (depth >= 2 && reeds > .49 && (k & 7) < 5) out.put(x, bed + 1, z, Material.WATER_GRASS);
-        if (lilyClear && !marine && depth <= 3 && reeds > .63 && (k >>> 5 & 15) == 0)
+        if (depth >= 2 && reeds > .60 + .31*head - .22*delta && (k & 7) < 4 + 2*delta)
+            out.put(x, bed + 1, z, Material.WATER_GRASS);
+        if (lilyClear && !marine && depth <= 3 && reeds > .77 + .22*head - .22*delta
+                && (k >>> 5 & 31) < 1 + 4*delta)
             out.put(x, bed + depth + 1, z, Material.LILY);
     }
 
-    // V8. False hands this column back to the ordinary meadow. The bank's influence is
-    // sampled once per column so plants and their substrates fade together, never in pieces.
-    static boolean floodplain(Output out, long seed, int x, int y, int z, double edge, boolean soil, boolean sand,
-                              boolean reed, boolean cutBank, boolean lowerReed) {
+    // A contiguous inner bar, then a 7..32-block herb ecotone fading into native cover.
+    static boolean floodplain(Output out, long seed, int x, int y, int z, double edge, boolean soil,
+                              boolean sand, boolean reed, boolean lowerReed, double reach) {
         if (edge < 0 || edge >= 32) return false;
         long k = mix(seed ^ 0x591ea73dL, x, z);
-        double t = edge / 32;
-        if ((k >>> 48) < 65536 * t * t * (3 - 2 * t)) return false;
+        if ((k >>> 48) < 65536 * ramp(7,32,edge)) return false;
         double reeds = patch(seed ^ 0x71dcL, x, z, 12);
-        if (reed && edge < 2 && reeds > .42 && (k & 7) < 6) {
-            // Many natural banks stand one block above a source. Only use the lower
-            // rooting position if the caller has verified the support and adjacent water.
+        double delta = ramp(.50,.88,reach), head = 1-ramp(.10,.48,reach);
+        if (reed && edge < 2 && reeds > .63 + .30*head - .29*delta && (k & 7) < 4 + 3*delta) {
+            // Both rooting positions have a verified support and adjacent water source.
             int root = lowerReed ? y : y + 1;
             int height = 1 + (int)((k >>> 7) % 3);
             for (int i = 0; i < height; i++) out.put(x, root + i, z, Material.SEDGE);
             return true;
         }
         double bar = shoal(seed, x, z);
-        if (edge < 4 && (cutBank || !soil && !sand) && reeds < .23 && bar < .47) {
-            // Embedded stones in small scoured patches, no stacked blocks or slab obstacles.
-            out.put(x, y, z, (k & 7) < 3 ? Material.MOSSY : Material.LANE);
-        } else if (edge < .8 + (1 - reeds) * (cutBank ? 1.4 : 3.7)) {
-            Material ground = bar < .23 ? Material.SILT : bar < .45 ? Material.LANE :
-                    soil && bar > .77 ? Material.TRAIL : Material.SAND;
-            if (!sand || ground != Material.SAND) out.put(x, y, z, ground);
+        if (edge < (.55 + 4.7*head + 6.2*delta) * (.55 + .45*reeds) + .95*bar) {
+            // Scoured cobble/andesite shelves give way to short gravel bars, then
+            // broad sand and silt. Preserve grass between the middle reach's bars.
+            if (bar < .68*head) {
+                out.put(x,y,z,reeds < .30 ? Material.MOSSY : bar < .36 ? Material.ASH : Material.RUBBLE);
+            } else if (bar < .31 + .65*head - .30*delta) {
+                out.put(x,y,z,Material.LANE);
+            } else if (delta > 0 && bar < .41*delta) {
+                out.put(x,y,z,bar < .26*delta ? Material.SILT : Material.MUD);
+            } else if (!sand && bar > .82 - .43*delta + .17*head) {
+                out.put(x,y,z,Material.SAND);
+            }
         } else if (soil) {
-            if (bar < .24 && (k & 3) != 0) out.put(x, y, z, Material.TRAIL);
-            if ((k >>> 4 & 255) < 45 + reeds * 129) {
-                boolean fern = bar < .42;
-                if (reeds > .55 && (k >>> 12 & 7) == 0) {
+            double colony = .77*reeds + .23*(1-bar) - .25*head + .07*delta;
+            if (colony > .47 && (k >>> 4 & 255) < min(200,(colony-.47)*660)) {
+                boolean fern = bar < .43 && delta < .72;
+                if ((k >>> 12 & 7) < 2 && head < .55) {
                     out.put(x, y + 1, z, fern ? Material.LARGE_FERN : Material.TALL_GRASS);
                     out.put(x, y + 2, z, fern ? Material.LARGE_FERN_TOP : Material.TALL_GRASS_TOP);
-                } else if ((bar > .70 || reeds > .82) && (k >>> 16 & 3) == 0) {
-                    out.put(x, y + 1, z, reeds > .82 ? Material.BLUET : bar > .8 ? Material.CORNFLOWER : Material.DAISY);
+                } else if (colony > .66 && !fern && (k >>> 16 & 7) < 4) {
+                    out.put(x, y + 1, z, reeds > .82 ? Material.BLUET : bar > .73 ? Material.CORNFLOWER : Material.DAISY);
                 } else out.put(x, y + 1, z, fern ? Material.FERN : Material.GRASS);
             }
         }
@@ -255,7 +278,15 @@ final class ContinentCountryside {
             if (a > site.width || b > site.depth) continue;
             switch (site.use) {
                 case GRAIN, PASTURE -> {
-                    if (soil[i] && gentle(x,z,y)) parcel(x,y,z,dx,dz,k);
+                    if (soil[i] && gentle(x,z,y)) {
+                        int inset = min(site.width-a, site.depth-b);
+                        if (modern && min(a,b) > 3 && inset >= 2 && inset <= 5
+                                && patch(site.key,bx+x,bz+z,12) > .22*(inset-2)) {
+                            // Keep the fence and inner trail intact. A wavering verge
+                            // interrupts the straight, saturated outer row of crops.
+                            if ((k & 7) < 4) set(x,y+1,z,Material.GRASS);
+                        } else parcel(x,y,z,dx,dz,k);
+                    }
                 }
                 case TIMBER -> {
                     if (a <= 2 || b <= 2) set(x,y,z,(k & 3) == 0 ? Material.TRAIL : Material.LANE);

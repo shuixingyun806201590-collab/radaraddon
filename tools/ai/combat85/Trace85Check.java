@@ -71,7 +71,7 @@ public final class Trace85Check {
             sample[j+client]=1;
         }
         sample[19*width+gap]=912*MS;
-        field("rows").set(null,sample);
+        ((long[][])field("pages").get(null))[0]=sample;
         field("n").setInt(null,36);
         field("gc").set(null,gc);
         String report=DhGroundFrameTrace.report();
@@ -85,7 +85,8 @@ public final class Trace85Check {
         for (int i=20;i<36;i++) sample[i*width+ticks]=1;
         assert DhGroundFrameTrace.report().contains("catch_up_windows=0");
         String[] csv = DhGroundFrameTrace.csv().split("\n");
-        assert csv[0].endsWith("," + FlightTraceGc.CSV);
+        assert csv[0].endsWith("," + FlightTraceGc.CSV + "," + com.yourname.radaraddon.debug.AirCombatProbe.CSV
+                + ",request_keys_pending,build_dirty_tiers,building_tiers,resident_tiles");
         assert csv[0].split(",",-1).length==csv[1].split(",",-1).length;
         for(String arg:args) {
             var file=Files.readAllLines(Path.of(arg));
@@ -103,7 +104,10 @@ public final class Trace85Check {
                 sample[j+client]=Long.parseLong(row[names.indexOf("client_ticks")]);
                 sample[j+flags]=Long.parseLong(row[names.indexOf("context_flags")]);
             }
-            field("rows").set(null,sample);
+            long[][] pages=(long[][])field("pages").get(null);
+            int words=col("PAGE")*width;
+            for(int i=0;i<sample.length;i+=words)
+                pages[i/words]=java.util.Arrays.copyOfRange(sample,i,i+words);
             field("n").setInt(null,n);
             DhGroundFrameTrace.report().lines().filter(line->line.startsWith("Integrated recovery") ||
                     line.startsWith("Strongest recovery")).forEach(System.out::println);

@@ -27,7 +27,8 @@ vec4 homogeneousCloud(vec2 origin, vec3 wx, vec3 wy, ivec2 extent) {
 void main() {
     if (RepairWaterOnly != 0 && texelFetch(WaterCoverage, ivec2(gl_FragCoord.xy), 0).r < 0.5) discard;
     vec3 eyeRay = cloudEyeRay(uv);
-    float scene = cloudSceneDistance(uv, eyeRay);
+    bool nativeNearest;
+    float scene = cloudSceneDistance(uv, eyeRay, nativeNearest);
     float sceneTolerance = max(1.0, scene * 0.012);
     vec2 cell = uv * Resolution - 0.5, origin = floor(cell + 0.5);
     ivec2 texSize = textureSize(Cloud, 0);
@@ -62,7 +63,7 @@ void main() {
         for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x)
             weights += (wx[x + 1] * wy[y + 1]) * depthWeight;
         if (difference < 4.0 && weights > 0.00001) {
-            result = cloudOverLitSurface(allClear ? vec4(0.0) : homogeneousCloud(origin, wx, wy, texSize), eyeRay, scene);
+            result = cloudOverLitSurface(allClear ? vec4(0.0) : homogeneousCloud(origin, wx, wy, texSize), eyeRay, scene, nativeNearest);
             return;
         }
     } else {
@@ -82,7 +83,7 @@ void main() {
             weights += w;
         }
         if (weights > 0.00001) {
-            result = cloudOverLitSurface(sum / weights, eyeRay, scene);
+            result = cloudOverLitSurface(sum / weights, eyeRay, scene, nativeNearest);
             return;
         }
     }
@@ -92,7 +93,7 @@ void main() {
     // Reuse the already classified depth; fixed jitter avoids phase flicker.
     float mean;
     vec3 ray = normalize(mat3(InverseView) * eyeRay);
-    result = cloudOverLitSurface(traceCloudPrepared(ray, scene, floor(gl_FragCoord.xy), 0.0, mean), eyeRay, scene);
+    result = cloudOverLitSurface(traceCloudPrepared(ray, scene, floor(gl_FragCoord.xy), 0.0, mean), eyeRay, scene, nativeNearest);
 }
 
 

@@ -90,6 +90,7 @@ final class WorldMapAppearance {
     }
 
     private static BlockState camo(Level level, BlockPos pos, BlockState st) {
+        if (!st.hasBlockEntity()) return st;
         BlockEntity be = existingBe(level, pos);
         if (be == null) return st;
         BlockState mat = materialOf(be);

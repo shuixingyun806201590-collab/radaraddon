@@ -9,6 +9,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.sound.PlaySoundEvent;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
@@ -18,6 +19,8 @@ import net.minecraftforge.fml.common.Mod;
 /** Fixed 8 sound slots, 64-event de-duplication. Time of flight is measured from the shared birth tick. */
 @Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT)
 public final class StormThunderAudio {
+ private static final net.minecraft.sounds.SoundEvent RUMBLE=RegionalRainSound.clip("thunder_low");
+ private static int generation;
  private static final long[] born=new long[64],due=new long[8];
  private static final int[] cellX=new int[64],cellZ=new int[64];private static final boolean[] used=new boolean[64],queued=new boolean[8];
  private static final float[] volume=new float[8],pitch=new float[8];
@@ -33,11 +36,20 @@ public final class StormThunderAudio {
   for(int i=0;i<playing.length;i++)if(playing[i]!=null){manager.stop(playing[i]);playing[i]=null;}
   java.util.Arrays.fill(queued,false);nextPlaying=0;
  }
- private static void world(){Object current=Minecraft.getInstance().level;if(world!=current){clearSounds();world=current;java.util.Arrays.fill(used,false);next=0;tickKnown=false;}}
+ @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event){
+  clearSounds();world=null;java.util.Arrays.fill(used,false);next=0;tickKnown=false;
+ }
+ private static void world(){
+  Object current=Minecraft.getInstance().level;int audio=RegionalRainSound.generation();
+  if(world!=current||generation!=audio){
+   clearSounds();generation=audio;
+   if(world!=current){world=current;java.util.Arrays.fill(used,false);next=0;tickKnown=false;}
+  }
+ }
  private static boolean ownsWeather(){var mc=Minecraft.getInstance();return mc.level!=null
    &&com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active()&&WeatherClientState.ready()
    &&com.yourname.radaraddon.weather.RegionalWeatherAccess.enabled(mc.level);}
- private static boolean enabled(){return Minecraft.getInstance().player!=null&&ownsWeather();}
+ private static boolean enabled(){var mc=Minecraft.getInstance();return mc.player!=null&&ownsWeather()&&RegionalRainSound.audible(mc);}
  private static Vec3 listener(){
   var mc=Minecraft.getInstance();Vec3 at=VsPhysics.viewerPosition(mc.player);
   if(at==null||!Double.isFinite(at.x)||!Double.isFinite(at.y)||!Double.isFinite(at.z)
@@ -54,7 +66,6 @@ public final class StormThunderAudio {
  @SubscribeEvent public static void onPlaySound(PlaySoundEvent event){
   SoundInstance sound=event.getSound();
   if(sound==null||!sound.getLocation().equals(SoundEvents.LIGHTNING_BOLT_THUNDER.getLocation())||!ownsWeather())return;
-  if(world==Minecraft.getInstance().level)for(SoundInstance owned:playing)if(sound==owned)return;
   event.setSound(null);
  }
  public static void offer(StormFlash event,double distance,long now){
@@ -67,8 +78,8 @@ public final class StormThunderAudio {
     ||!covered(now,event.born,event.x,event.z,listener()))return;
   int slot=-1;for(int i=0;i<8;i++)if(!queued[i]){slot=i;break;}
   if(slot<0)return;queued[slot]=true;due[slot]=when;volume[slot]=(float)Math.max(.08,.7/(1+distance/2500));
-  // Vanilla's thunder pitch range, with a stable event seed so clients hear the same strike.
-  pitch[slot]=.8f+(event.seed&65535)*(.2f/65535);
+  // A narrow range preserves the low recording. Every client hears the same variation.
+  pitch[slot]=.88f+(event.seed&65535)*(.12f/65535);
   soundX[slot]=event.x;soundY[slot]=event.y-event.span*.4;soundZ[slot]=event.z;
   queuedBorn[slot]=event.born;
  }
@@ -95,8 +106,8 @@ public final class StormThunderAudio {
    if(playing[slot]!=null)manager.stop(playing[slot]);
    // Coverage, not this manual distance gain, decides who can hear the event. Keep the
    // original strike position for direction; only its cloud-ownership anchor advects.
-   playing[slot]=new SimpleSoundInstance(SoundEvents.LIGHTNING_BOLT_THUNDER.getLocation(),SoundSource.WEATHER,
-       volume[i],pitch[i],SoundInstance.createUnseededRandom(),false,0,SoundInstance.Attenuation.NONE,
+   playing[slot]=new SimpleSoundInstance(RUMBLE.getLocation(),SoundSource.WEATHER,
+       volume[i]*(1-.35f*WeatherAtmosphere.shelter()),pitch[i],SoundInstance.createUnseededRandom(),false,0,SoundInstance.Attenuation.NONE,
        soundX[i],soundY[i],soundZ[i],false);
    playingBorn[slot]=queuedBorn[i];playingX[slot]=soundX[i];playingZ[slot]=soundZ[i];
    started[slot]=now;nextPlaying=(slot+1)&7;manager.play(playing[slot]);

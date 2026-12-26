@@ -26,6 +26,7 @@ public final class RegionalPrecipitationRenderer {
  public static void suspend(){frame=false;gain=0;submerged=false;if(preparedWorld!=null){CACHE.clear();preparedWorld=null;}}
  public static boolean active(){return frame&&!failed&&CumulusRenderer.active()&&WeatherConfig.precipitation();}
  public static boolean needsDraw(){return active()&&!submerged&&(CACHE.wet()||CACHE.impacts());}
+ public static boolean submerged(){return submerged;}
  public static float soundGain(){return active()?gain:0;}
  public static boolean sampleRainSound(int slot,double x,double y,double z,RainAudioSample out){
   out.valid=false;
@@ -45,7 +46,7 @@ public final class RegionalPrecipitationRenderer {
   Vec3 eye=event.getCamera().getPosition();
   submerged=event.getCamera().getFluidInCamera()!=FogType.NONE;
   var quality=mc.options.particles().get();
-  CACHE.impactBudget(submerged||quality==net.minecraft.client.ParticleStatus.MINIMAL?0:quality==net.minecraft.client.ParticleStatus.DECREASED?4:8);
+  CACHE.impactBudget(submerged||quality==net.minecraft.client.ParticleStatus.MINIMAL?0:quality==net.minecraft.client.ParticleStatus.DECREASED?6:PrecipitationLayout.IMPACT_BUDGET);
   CACHE.update(mc.level,eye.x,eye.y,eye.z);frame=true;
   gain=submerged?0:CACHE.soundGain(eye.x,eye.y,eye.z);
   if(needsDraw())CloudPrefixVolume.request(100);
@@ -60,6 +61,9 @@ public final class RegionalPrecipitationRenderer {
   try{
   program.integer("Surface",2);program.intPair("GridOrigin",CACHE.originX(),CACHE.originZ());
   program.pair("GridRelative",(float)(CACHE.originX()*4.-camera.x),(float)(CACHE.originZ()*4.-camera.z));
+  program.intPair("FarOrigin",CACHE.farX(),CACHE.farZ());
+  program.pair("FarRelative",(float)(CACHE.farX()*12.-camera.x),(float)(CACHE.farZ()*12.-camera.z));
+  program.intPair("RainBands",CACHE.nearLayers(),CACHE.farLayers());
   program.pair("RainSlant",CloudShear.rainX(time,partial),CloudShear.rainZ(time,partial));
   program.scalar("CameraHeight",(float)camera.y);program.pair("FallPhase",PrecipitationLayout.fallPhase(time,partial,false),PrecipitationLayout.fallPhase(time,partial,true));
   program.intPair("FallCycle",PrecipitationLayout.fallCycle(time,partial,false),PrecipitationLayout.fallCycle(time,partial,true));
@@ -70,7 +74,7 @@ public final class RegionalPrecipitationRenderer {
   glDisable(GL_DEPTH_TEST);glDepthMask(false);glDisable(GL_CULL_FACE);glEnable(GL_BLEND);
   glBlendFuncSeparate(GL_ONE,GL_ONE_MINUS_SRC_ALPHA,GL_ZERO,GL_ONE);
   DhGroundComposite.gpuBegin(DhGroundComposite.PRECIPITATION);
-  try{glDrawArraysInstanced(GL_TRIANGLES,0,6,PrecipitationLayout.MAX_INSTANCES);}finally{DhGroundComposite.gpuEnd(DhGroundComposite.PRECIPITATION);}
+  try{glDrawArraysInstanced(GL_TRIANGLES,0,6,CACHE.instances());}finally{DhGroundComposite.gpuEnd(DhGroundComposite.PRECIPITATION);}
   }finally{glActiveTexture(GL_TEXTURE2);RainColumnStream.restore(previousSurface);}
  }
  static void release(){if(program!=null)program.close();COLUMNS.close();program=null;uploaded=-1;frame=false;failed=false;submerged=false;preparedWorld=null;gain=0;CACHE.clear();}

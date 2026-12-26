@@ -2,12 +2,21 @@ package com.yourname.radaraddon.weather;
 
 /** Integer world-cell hashing stays stable during high speed flight and at world borders. */
 public final class PrecipitationLayout {
- public static final int SIDE=16,CELL=4,COUNT=SIDE*SIDE,RAIN_LAYERS=8,RAIN_INSTANCES=COUNT*RAIN_LAYERS;
- public static final int IMPACTS=128,STREAM_FLOATS=COUNT*4+IMPACTS*8,MAX_INSTANCES=RAIN_INSTANCES+IMPACTS;
+ // Two independently wrapped grids. The audio API keeps its original first 256 slots.
+ public static final int SIDE=16,CELL=4,FAR_CELL=12,COUNT=SIDE*SIDE,COLUMNS=COUNT*2;
+ public static final int RAIN_LAYERS=16,FAR_LAYERS=4,RAIN_INSTANCES=COUNT*(RAIN_LAYERS+FAR_LAYERS);
+ public static final int IMPACTS=256,STREAM_FLOATS=COLUMNS*4+IMPACTS*8,MAX_INSTANCES=RAIN_INSTANCES+IMPACTS*2;
+ public static final int IMPACT_BUDGET=16;
+ public static final double IMPACT_RADIUS=32;
+ public static int layers(float amount){
+  return amount<=0?0:amount<=.35f?6:amount<=.70f?12:RAIN_LAYERS;
+ }
  private PrecipitationLayout(){}
  public static int hash(int x,int z){int v=x*1973+z*9277+89173;v=(v^(v>>>16))*0x85ebca6b;return v^(v>>>13);}
- public static double x(int cellX,int cellZ){return (double)cellX*CELL+.5+(hash(cellX,cellZ)&1023)*(3./1024);}
- public static double z(int cellX,int cellZ){return (double)cellZ*CELL+.5+((hash(cellX,cellZ)>>>10)&1023)*(3./1024);}
+ public static double x(int cellX,int cellZ){return x(cellX,cellZ,CELL);}
+ public static double z(int cellX,int cellZ){return z(cellX,cellZ,CELL);}
+ public static double x(int cellX,int cellZ,int step){return (double)cellX*step+.5+(hash(cellX,cellZ)&1023)*((step-1.)/1024);}
+ public static double z(int cellX,int cellZ,int step){return (double)cellZ*step+.5+((hash(cellX,cellZ)>>>10)&1023)*((step-1.)/1024);}
  public static int slot(int cellX,int cellZ){return Math.floorMod(cellX,SIDE)+Math.floorMod(cellZ,SIDE)*SIDE;}
  public static float fallPhase(long tick,double partial,boolean snow){
   long period=9600;int rate=snow?18:225;

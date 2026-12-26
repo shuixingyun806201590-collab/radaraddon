@@ -91,18 +91,25 @@ public final class CityNature {
         int[] dist = anywhere ? distance(java.util.Set.of(), x0, z0, n, 40) : taken;
         boolean[] free = new boolean[n * n];
         int[] ground = new int[n * n];
+        // v55 and older must reproduce exactly when a partially built town is resumed.
+        Banks banks = p.version >= 56 && !dry(climate) ? new Banks(u, n, x0, z0, seed) : null;
+        plan.layeredNature = banks != null;
+        if (banks != null) java.util.Arrays.fill(ground, Integer.MIN_VALUE);
         for (int i = 1; i < n - 1; i++)
             for (int j = 1; j < n - 1; j++) {
                 int c = i * n + j, x = x0 + i, z = z0 + j;
                 if (Math.hypot(x - cx, z - cz) > half - 1) continue;
                 int g = u.ground(x, z), l = s == null ? Integer.MIN_VALUE : s.at(x, z);
-                ground[c] = g;
-                if (u.wet(x, z) || u.blocked(x, z)) continue;
+                boolean wet = u.wet(x, z);
+                ground[c] = banks != null && wet ? u.water(x, z) : g;
+                if (banks != null) banks.visit(c, x, z, wet, ground);
+                if (wet || u.blocked(x, z)) continue;
                 if (!anywhere && ((l != Integer.MIN_VALUE && l != g) || dist[c] == 0)) continue;
                 free[c] = true;
             }
         Plants pl = new Plants(climate);
-        Set<Long> crown = new HashSet<>();                       // columns a crown or a plant took (trees keep apart)
+        CityColumns.SetView crowns = banks == null ? null : new CityColumns.SetView();
+        Set<Long> crown = banks == null ? new HashSet<>() : crowns;                       // columns a crown or a plant took (trees keep apart)
         LongPredicate leafOk = c -> {
             int i = CityPlan.cellX(c) - x0, j = CityPlan.cellZ(c) - z0;
             return i >= 0 && j >= 0 && i < n && j < n && free[i * n + j] && dist[i * n + j] >= 2;
@@ -127,10 +134,16 @@ public final class CityNature {
                 if (near || rng.nextDouble() < 0.08) continue;             // a gap here and there (F7)
                 planted.add(q);
                 int g = u.ground(q[0], q[1]);
-                pl.tree(plan, pl.avenue, q[0], g + 1, q[1], rng, leafOk, crown);
+                if (banks == null) pl.tree(plan, pl.avenue, q[0], g + 1, q[1], rng, leafOk, crown);
+                else CityTrees.wild(plan, pl.avenue, q[0], g + 1, q[1], rng, leafOk, crowns, u);
                 count[AVENUE]++;
             }
         }
+        if (banks != null) {
+            banks.plant(plan, pl, climate, free, ground, dist, rng, leafOk, crowns, count);
+            return count;
+        }
+        // v42–55 and arid climates keep their original species, random stream and placement order.
         // 2. copses on the wild ground the fields left: a noise mask, trees Poisson-spread, the wood's edge in shrubs, its floor
         double[] wave = new double[6];
         for (int k = 0; k < wave.length; k++) wave[k] = rng.nextDouble() * 1000;
@@ -250,6 +263,283 @@ public final class CityNature {
         return count;
     }
 
+    /**
+     * v56. A local shoreline, not a watershed simulation. Built while reading the existing
+     * city snapshot. Negative = water, zero = inland, otherwise width and dry distance.
+     * No terrain queries outside the snapshot, shared caches, or per-column plant objects.
+     */
+    static final class Banks {
+        static final int REACH = 12, MAX_WIDTH = 32;
+        final CityTerrain u;
+        final int n, x0, z0, sea;
+        final short[] shore;
+        final double dx, dz;
+        // Scratch for one column of this single plan.
+        int distance, slope;
+        double upper, lower;
+
+        Banks(CityTerrain u, int n, int x0, int z0, long seed) {
+            this.u = u;
+            this.n = n; this.x0 = x0; this.z0 = z0;
+            sea = u.seaLevel();
+            shore = new short[n * n];
+            Random phase = new Random(seed ^ 0x4C4F43414CL);
+            dx = phase.nextDouble() * 1000;
+            dz = phase.nextDouble() * 1000;
+        }
+
+        void visit(int c, int x, int z, boolean wet, int[] ground) {
+            if ((c & 8191) == 0) CityPlan.checkpoint();
+            if (wet) shore[c] = -1;
+            // Each dry/wet edge is seen exactly once, irrespective of the direction of the river.
+            if ((shore[c - n] < 0) != wet) {
+                if (wet) edge(x - 1, z, 1, 0, ground[c - n], ground[c]);
+                else edge(x, z, -1, 0, ground[c], ground[c - n]);
+            }
+            if ((shore[c - 1] < 0) != wet) {
+                if (wet) edge(x, z - 1, 0, 1, ground[c - 1], ground[c]);
+                else edge(x, z, 0, -1, ground[c], ground[c - 1]);
+            }
+        }
+
+        private void edge(int x, int z, int ax, int az, int dryY, int waterY) {
+            int i = x - x0, j = z - z0;
+            if (i <= 0 || j <= 0 || dryY < waterY - 1) return;
+            int width = MAX_WIDTH;
+            // Three chords from the same wet cell. A ray running down a diagonal
+            // stream must not make it look like an estuary.
+            for (int k = -1; k <= 1; k++) {
+                int sx = ax - k * az, sz = az + k * ax;
+                for (int steps = 1; steps < width; steps++) {
+                    int a = i + ax + steps * sx, b = j + az + steps * sz;
+                    if (a < 0 || b < 0 || a >= n || b >= n) break;
+                    if (!u.wet(x0 + a, z0 + b)) {
+                        int length = k == 0 ? steps : (int) Math.round(1 + (steps - 1) * 1.414);
+                        // Ignore a grazing diagonal which leaves the water on its very first step.
+                        if (steps > 1 || k == 0) width = Math.min(width, length);
+                        break;
+                    }
+                }
+            }
+            int step = ax * n + az, q = i * n + j;
+            for (int d = 1; d <= REACH && i > 0 && j > 0 && i < n - 1 && j < n - 1;
+                 d++, i -= ax, j -= az, q -= step) {
+                if (shore[q] < 0 || d > 1 && u.wet(x0 + i, z0 + j)) break;
+                int old = shore[q] & 15;
+                if (old != 0 && (old < d || old == d && (shore[q] >> 4) <= width)) continue;
+                shore[q] = (short) (width * 16 + d);
+            }
+        }
+
+        static double smooth(double a, double b, double x) {
+            double v = Math.max(0, Math.min(1, (x - a) / (b - a)));
+            return v * v * (3 - 2 * v);
+        }
+
+        void sample(int c, int[] ground) {
+            int x = x0 + c / n, z = z0 + c % n, g = ground[c];
+            distance = shore[c] == 0 ? REACH + 1 : shore[c] & 15;
+            // Wet neighbours store the waterline, never the riverbed. Deep pools aren't cliffs.
+            slope = 0;
+            for (int[] dir : FOUR) {
+                int y = ground[c + dir[0] * n + dir[1]];
+                if (y != Integer.MIN_VALUE) slope = Math.max(slope, Math.abs(y - g));
+            }
+            double influence = 1 - smooth(2, REACH, distance);
+            double river = .49 - 1.02 * smooth(5, 29, shore[c] >> 4);
+            double score = .72 * smooth(4, 36, g - sea) + .49 * smooth(0, 3, slope)
+                    + influence * river + .18 * (noise(x / 49.0 + dx, z / 49.0 + dz) - .5);
+            upper = smooth(.19, .62, score);
+            lower = smooth(.12, .46, -score);
+        }
+
+        void plant(CityPlan plan, Plants pl, int climate, boolean[] free, int[] ground, int[] dist, Random rng,
+                   LongPredicate ok, CityColumns.SetView crown, int[] count) {
+            byte[] wood = new byte[free.length];
+            int size = 0;
+            for (int c = 0; c < free.length; c++) {
+                if ((c & 8191) == 0) CityPlan.checkpoint();
+                if (!free[c] || dist[c] < CLEAR) continue;
+                sample(c, ground);
+                if (distance <= 2) continue; // room for seasonal bars, reed beds and low willow branches
+                int x = x0 + c / n, z = z0 + c % n;
+                double mass = .68 * noise(x / 31.0 + dx, z / 31.0 + dz)
+                            + .32 * noise(x / 11.0 - dz, z / 11.0 + dx);
+                double cover = mass - pl.woodLevel - .07 * upper - .20 * lower;
+                if (cover <= 0) continue;
+                wood[c] = (byte) (cover > .16 ? 2 : 1);
+                size++;
+            }
+            // Unboxed Fisher-Yates, then local exclusion disks instead of comparing each
+            // candidate against the entire list of trees. The low two bits retain the forest mask.
+            int[] cells = new int[size];
+            int used = 0;
+            for (int c = 0; c < wood.length; c++) if (wood[c] != 0) {
+                int k = rng.nextInt(used + 1);
+                cells[used++] = cells[k];
+                cells[k] = c;
+            }
+            for (int k = 0; k < size; k++) {
+                if ((k & 2047) == 0) CityPlan.checkpoint();
+                int c = cells[k], i = c / n, j = c % n, x = x0 + i, z = z0 + j;
+                if ((wood[c] & 4) != 0 || crown.contains(CityPlan.cell(x, z))) continue;
+                boolean edge = false;
+                for (int[] dir : EIGHT) if ((wood[c + dir[0] * n + dir[1]] & 3) == 0) { edge = true; break; }
+                if (edge) continue;
+                sample(c, ground);
+                int space = pl.spacing - (wood[c] == 2 ? 1 : 0) + rng.nextInt(2) + (int) (upper + lower + .5);
+                CityTrees.wild(plan, pl.localTree(climate, upper, rng), x, ground[c] + 1, z, rng, ok, crown, u);
+                count[WOOD]++;
+                mark(wood, i, j, space, 4);
+            }
+            // Prioritise bank plants over the forest floor. Dry bank supports and
+            // aquatic plants are chosen from the same local mixture.
+            for (int c = 0; c < free.length; c++) {
+                if ((c & 8191) == 0) CityPlan.checkpoint();
+                if (!free[c] || dist[c] < 2 || shore[c] <= 0 || (shore[c] & 15) > 5) continue;
+                sample(c, ground);
+                bank(plan, pl, climate, c, ground, dist, rng, ok, crown, wood, count);
+            }
+            for (int c = 0; c < free.length; c++) {
+                if ((c & 8191) == 0) CityPlan.checkpoint();
+                if (!free[c]) continue;
+                int x = x0 + c / n, z = z0 + c % n, g = ground[c];
+                if (plan.get(x, g + 1, z) != null || plan.get(x, g, z) != null) continue;
+                sample(c, ground);
+                if (distance <= 1) continue;
+                cover(plan, pl, climate, c, x, g, z, ground, dist, wood, crown, rng, count);
+            }
+        }
+
+        private void mark(byte[] mask, int i, int j, int space, int flag) {
+            for (int a = Math.max(1, i - space + 1); a <= Math.min(n - 2, i + space - 1); a++)
+                for (int b = Math.max(1, j - space + 1); b <= Math.min(n - 2, j + space - 1); b++)
+                    if ((a-i)*(a-i) + (b-j)*(b-j) < space * space) mask[a*n+b] |= flag;
+        }
+
+        private void bank(CityPlan plan, Plants pl, int climate, int c, int[] ground, int[] dist,
+                          Random rng, LongPredicate ok, CityColumns.SetView crown, byte[] mask, int[] count) {
+            int i = c / n, j = c % n, x = x0 + i, z = z0 + j, g = ground[c];
+            long key = CityPlan.cell(x, z);
+            boolean flush = false;
+            if (distance == 1) for (int[] d : FOUR) {
+                int q = c + d[0] * n + d[1], wx = x + d[0], wz = z + d[1];
+                if (shore[q] >= 0) continue;
+                int w = ground[q];
+                if (g == w) flush = true;
+                if (!pl.lily || dist[q] == 0 || u.blocked(wx, wz) || upper > .72 || Math.abs(g - w) > 1) continue;
+                int bed = u.ground(wx, wz), depth = w - bed;
+                if (depth < 1 || depth > 3 || plan.natureAt(wx, wz)) continue;
+                double pool = noise(wx / 6.0 + dz, wz / 6.0 - dx);
+                if (pool <= .69 + .28 * upper - .29 * lower) continue;
+                if (depth <= 2 && pool > .77 - .24 * lower)
+                    plan.set(wx, w + 1, wz, "minecraft:lily_pad");
+                else plan.set(wx, bed + 1, wz, "minecraft:seagrass");
+                plan.natureCells.add(CityPlan.cell(wx, wz));
+                count[LILY]++;
+            }
+            if (crown.contains(key) || plan.get(x, g + 1, z) != null) return;
+            double bar = noise(x / 12.0 - dx, z / 12.0 + dz);
+            double fringe = noise(x / 7.0 + dz, z / 7.0 + dx);
+            boolean alluvial = climate != SNOWY && climate != TAIGA && climate != SAVANNA;
+            if (pl.reed && flush && fringe > .60 + .38 * upper - .31 * lower) {
+                // Sugar cane must have a valid substrate touching water at the same level.
+                plan.set(x, g, z, alluvial && lower > .42 ? bar < .5 ? "minecraft:sand" : "minecraft:mud"
+                        : climate == SWAMP ? pl.bank : turf(climate));
+                int h = 1 + rng.nextInt(2) + (lower > .50 ? 1 : 0);
+                for (int y = 1; y <= h; y++) plan.set(x, g + y, z, "minecraft:sugar_cane");
+                count[REED]++;
+            } else if (pl.willow != null && upper < .5 && slope <= 1 && dist[c] >= CLEAR && distance <= 3
+                    && (mask[c] & 8) == 0 && bar > .71 - .36 * lower && fringe < .65
+                    && rng.nextDouble() < .12 + .27 * lower) {
+                CityTrees.wild(plan, pl.willow, x, g + 1, z, rng, ok, crown, u);
+                mark(mask, i, j, (int) (13 - lower * 6), 8);
+                count[WILLOW]++;
+            } else if (distance <= 1 + lower * (2 + 2 * fringe) && alluvial && lower > .42 && slope <= 1) {
+                plan.set(x, g, z, bar < .52 ? "minecraft:sand" : "minecraft:mud");
+            } else if (distance <= 1 + 2 * upper && bar > .70 - .56 * upper && lower < .4) {
+                String material = upper < .4 || fringe < .27 ? "minecraft:gravel" : fringe < .55
+                        ? "minecraft:andesite" : bar > .65 ? "minecraft:mossy_cobblestone" : "minecraft:cobblestone";
+                // The live natural-ground guard accepts andesite, but reserves cobble
+                // and mossy cobble for structures. Use them only for exposed boulders.
+                plan.set(x, g, z, material.endsWith("cobblestone") ? "minecraft:andesite" : material);
+                if (upper > .55 && fringe > .62 && rng.nextDouble() < .33) {
+                    plan.set(x, g + 1, z, material);
+                    count[BOULDER]++;
+                }
+            } else if (climate != SNOWY && distance <= 2 && fringe > .69 && rng.nextDouble() < .23 * (1 - upper)) {
+                pl.shrub(plan, x, g + 1, z, rng);
+                count[SHRUB]++;
+            } else return;
+            plan.natureCells.add(key);
+        }
+
+        private boolean farmEdge(CityPlan plan, int x, int z) {
+            for (int[] d : EIGHT)
+                for (int r = 1; r <= 3; r++)
+                    if (plan.farmAt(x + d[0] * r, z + d[1] * r)) return true;
+            return false;
+        }
+
+        private void cover(CityPlan plan, Plants pl, int climate, int c, int x, int g, int z,
+                           int[] ground, int[] dist, byte[] wood, CityColumns.SetView crown, Random rng, int[] count) {
+            long key = CityPlan.cell(x, z);
+            boolean shade = crown.contains(key);
+            boolean hem = dist[c] <= 3 && farmEdge(plan, x, z);
+            if (!hem && dist[c] < 2) return;
+            double patch = noise(x / 8.0 + dz, z / 8.0 - dx);
+            if (shade && pl.floor != null && patch > .61 + .23 * lower && (wood[c] & 3) != 0) {
+                // Only paint adjacent, shaded pairs. Never scatter single blocks of coarse dirt or podzol.
+                for (int[] dir : FOUR) {
+                    int q = c + dir[0] * n + dir[1], px = x + dir[0], pz = z + dir[1];
+                    if ((wood[q] & 3) == 0 || !crown.contains(CityPlan.cell(px, pz)) || Math.abs(ground[q] - g) > 1
+                            || plan.get(px, ground[q], pz) != null || plan.get(px, ground[q] + 1, pz) != null) continue;
+                    String floor = upper > .56 && climate == TEMPERATE ? "minecraft:podzol" : pl.floor;
+                    plan.set(x, g, z, floor);
+                    plan.set(px, ground[q], pz, floor);
+                    break;
+                }
+            }
+            String decoration = null;
+            if (!shade && !hem && slope >= 2 && (wood[c] & 16) == 0 && lower < .2 && rng.nextDouble() < .055) {
+                decoration = pl.rock[rng.nextInt(pl.rock.length)];
+                if (decoration.endsWith("coarse_dirt")) decoration = "minecraft:andesite";
+                mark(wood, c / n, c % n, 9, 16);
+                count[BOULDER]++;
+            } else if (!shade && !hem && (wood[c] & 3) != 0 && patch > .48 && rng.nextDouble() < .17 * (1 - .65 * upper)) {
+                boolean edge = false;
+                for (int[] d : EIGHT) if ((wood[c + d[0] * n + d[1]] & 3) == 0) { edge = true; break; }
+                if (edge) {
+                    String leaves = "minecraft:" + pl.shrubLeaves + "[distance=1,persistent=true]";
+                    int h = 1 + rng.nextInt(3);
+                    for (int y = 1; y <= h; y++) plan.set(x, g + y, z, leaves);
+                    plan.natureCells.add(key);
+                    count[SHRUB]++;
+                    return;
+                }
+            } else if (shade && pl.fern != null) {
+                if (patch > .51 && rng.nextDouble() < .27 * (1 - .60 * upper))
+                    decoration = patch > .78 && rng.nextInt(10) == 0 ? "minecraft:mossy_cobblestone" : pl.fern;
+            } else if (climate != SNOWY && slope <= 1) {
+                double meadow = noise(x / 17.0 - dx, z / 17.0 - dz);
+                if (hem && patch > .28 && rng.nextDouble() < .42) decoration = "minecraft:grass";
+                else if (!hem && meadow > .70 - .12 * lower && patch > .47 && rng.nextDouble() < .47 * (1 - upper)) {
+                    if (patch > .68 && climate != TAIGA && climate != SAVANNA)
+                        decoration = meadow > .83 ? "minecraft:oxeye_daisy" : "minecraft:dandelion";
+                    else if (climate == TAIGA) decoration = "minecraft:fern";
+                    else if (rng.nextInt(4) == 0) {
+                        decoration = "minecraft:tall_grass[half=lower]";
+                        plan.set(x, g + 2, z, "minecraft:tall_grass[half=upper]");
+                    } else decoration = "minecraft:grass";
+                }
+            }
+            if (decoration != null) {
+                plan.set(x, g + 1, z, decoration);
+                plan.natureCells.add(key);
+            }
+        }
+    }
+
     static boolean freeAt(boolean[] free, int[] dist, int x0, int z0, int n, int x, int z) {
         int i = x - x0, j = z - z0;
         return i >= 1 && j >= 1 && i < n - 1 && j < n - 1 && free[i * n + j] && dist[i * n + j] >= 2;
@@ -304,6 +594,8 @@ public final class CityNature {
 
     static final class Plants {
         final String[] avenue, willow;
+        final String[] fir = {"spruce_log", "spruce_leaves", CONE};
+        final String[] pineTree = {"spruce_log", "spruce_leaves", PINE};
         final String[][] wood;
         final double woodLevel;
         final int spacing;
@@ -342,6 +634,19 @@ public final class CityNature {
             };
             willow = wl == null ? null : willowOak;
             woodLevel = lvl; spacing = sp; floor = fl; fern = fe; bank = bk; scree = sc; dry = dr; rock = rk; reed = rd; lily = ly; cactus = ca; shrubLeaves = sh;
+        }
+
+        String[] localTree(int climate, double upper, Random random) {
+            // Only broadly temperate woods admit extra conifers. Other biomes retain their own palette.
+            double conifers = switch (climate) {
+                case TEMPERATE -> .78;
+                case BIRCH, DARK -> .42;
+                case HIGHLAND -> .65;
+                default -> 0;
+            };
+            if (conifers > 0 && random.nextDouble() < conifers * upper)
+                return random.nextInt(3) == 0 ? pineTree : fir;
+            return wood[random.nextInt(wood.length)];
         }
 
         void shrub(CityPlan plan, int x, int y, int z, Random rng) {

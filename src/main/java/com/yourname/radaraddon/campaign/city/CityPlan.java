@@ -115,6 +115,8 @@ public final class CityPlan {
      */
     final CityColumns.SetView natureCells = new CityColumns.SetView();
     public final java.util.Set<Long> nature = natureCells;
+    /** Transient capability for newly planned banks. Never reinterpret a pre-v56 soft placement. */
+    public boolean layeredNature;
     /** CITY-36: what the nature layer laid by kind (CityNature.KINDS); null where it laid nothing (before v42). */
     public int[] natureCount;
     /** CITY-37: the town's building sites (CitySites): lots where a house is going up, at its stage. */

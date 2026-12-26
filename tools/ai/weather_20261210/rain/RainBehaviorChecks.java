@@ -78,13 +78,18 @@ public final class RainBehaviorChecks {
   RegionalWeatherAccess.bindClient(w,true);return w;
  }
  static void tick(PrecipitationCache cache,ProbeWorld w,double x,double y,double z){w.time++;int before=w.chunks.reads;for(int f=0;f<12;f++)cache.update(w,x,y,z);ok(w.chunks.reads-before<=64,"columns and impacts share 64 total loaded-column calls across all frames");}
- static int count(FloatBuffer data,int kind){int count=0;for(int i=0;i<128;i++)if(data.get(1024+i*8+3)==kind)count++;return count;}
+ static int count(FloatBuffer data,int kind){int count=0;for(int i=0;i<PrecipitationLayout.IMPACTS;i++)if(data.get(PrecipitationLayout.COLUMNS*4+i*8+3)==kind)count++;return count;}
  static void bootstrap(){
   SharedConstants.tryDetectVersion();Bootstrap.bootStrap();
-  // Client tag synchronization is outside this isolated world fixture. Bind the vanilla fluid members.
-  var fluids=net.minecraft.core.registries.BuiltInRegistries.FLUID;
-  fluids.bindTags(Map.of(net.minecraft.tags.FluidTags.WATER,java.util.List.of(fluids.wrapAsHolder(net.minecraft.world.level.material.Fluids.WATER),fluids.wrapAsHolder(net.minecraft.world.level.material.Fluids.FLOWING_WATER)),
-    net.minecraft.tags.FluidTags.LAVA,java.util.List.of(fluids.wrapAsHolder(net.minecraft.world.level.material.Fluids.LAVA),fluids.wrapAsHolder(net.minecraft.world.level.material.Fluids.FLOWING_LAVA))));
+  // Forge prepares state caches after registry freeze. Standalone bootstrap omits that phase.
+  for(var block:java.util.List.of(Blocks.WATER,Blocks.STONE_SLAB,Blocks.STONE_STAIRS,Blocks.STONE,Blocks.LAVA,Blocks.AIR))
+   block.getStateDefinition().getPossibleStates().forEach(BlockState::initCache);
+  // Forge keeps intrusive holders on the fluid instances. Bind those exact
+  // references, the same ones used by FluidState.is in the production path.
+  for(var water:java.util.List.of(net.minecraft.world.level.material.Fluids.WATER,net.minecraft.world.level.material.Fluids.FLOWING_WATER))
+   water.builtInRegistryHolder().bindTags(java.util.List.of(net.minecraft.tags.FluidTags.WATER));
+  for(var lava:java.util.List.of(net.minecraft.world.level.material.Fluids.LAVA,net.minecraft.world.level.material.Fluids.FLOWING_LAVA))
+   lava.builtInRegistryHolder().bindTags(java.util.List.of(net.minecraft.tags.FluidTags.LAVA));
  }
  static void asymmetricSurfaceChecks(ProbeWorld w,RainSurface surface){
   RainSurfaceView view=new RainSurfaceView();view.bind(w.chunks.chunk,w.getMinBuildHeight(),w.getHeight());
@@ -108,13 +113,22 @@ public final class RainBehaviorChecks {
   for(int i=0;i<10000;i++){int x=i*113-500000,z=i*47-250000;RegionalWeatherField.sample(1000,0,x,z,sample);if(sample.rain>.9){wetX=x;wetZ=z;found=true;break;}}
   ok(found,"stable actual weather fixture found");PrecipitationCache cache=new PrecipitationCache();
   for(int t=0;t<12;t++)tick(cache,w,wetX,66,wetZ);
-  FloatBuffer data=cache.upload();ok(data.remaining()==2048,"complete 8192-byte stream includes 128 impact records");
+  FloatBuffer data=cache.upload();ok(data.remaining()==4096,"complete 16384-byte stream includes 256 impact records");
   ok(cache.wet()&&cache.impacts()&&count(data,RainImpactPool.GROUND)>0,"actual production cache emits visible ground events");
-  for(int i=0;i<128;i++)if(data.get(1024+i*8+3)==RainImpactPool.GROUND)ok(Math.abs(data.get(1024+i*8+1)-64.012)<.0001,"ground event follows actual collision top");
+  for(int i=0;i<PrecipitationLayout.IMPACTS;i++)if(data.get(PrecipitationLayout.COLUMNS*4+i*8+3)==RainImpactPool.GROUND)ok(Math.abs(data.get(PrecipitationLayout.COLUMNS*4+i*8+1)-64.012)<.0001,"ground event follows actual collision top");
   w.chunks.chunk.material=Blocks.WATER.defaultBlockState();
+  ok(w.chunks.chunk.material.getFluidState().is(net.minecraft.tags.FluidTags.WATER),"Water tag bound for MC fixture");
   for(int t=0;t<20;t++)tick(cache,w,wetX,66,wetZ);
-  data=cache.upload();ok(count(data,RainImpactPool.WATER)>0&&count(data,RainImpactPool.GROUND)==0,"water rings replace old ground events after bounded lifetime");
-  for(int i=0;i<128;i++)if(data.get(1024+i*8+3)==RainImpactPool.WATER)ok(Math.abs(data.get(1024+i*8+1)-(63+8./9+.012))<.0001,"water event follows actual fluid height");
+  data=cache.upload();ok(count(data,RainImpactPool.WATER)>0&&count(data,RainImpactPool.GROUND)==0,"water rings replace old ground events after bounded lifetime: "+count(data,RainImpactPool.WATER)+"/"+count(data,RainImpactPool.GROUND));
+  for(int i=0;i<PrecipitationLayout.IMPACTS;i++)if(data.get(PrecipitationLayout.COLUMNS*4+i*8+3)==RainImpactPool.WATER)ok(Math.abs(data.get(PrecipitationLayout.COLUMNS*4+i*8+1)-(63+8./9+.012))<.0001,"water event follows actual fluid height");
+  int distant=0;
+  for(int i=0;i<PrecipitationLayout.IMPACTS;i++){
+   int at=PrecipitationLayout.COLUMNS*4+i*8;
+   if(data.get(at+3)!=RainImpactPool.WATER)continue;
+   double d=Math.hypot(data.get(at)+cache.originX()*4.-wetX,data.get(at+2)+cache.originZ()*4.-wetZ);
+   ok(d<=32,"splash pool bounded by 32 blocks");if(d>18)distant++;
+  }
+  ok(distant>0,"production cache emits real distant water impacts");
   RainSurface surface=new RainSurface();w.chunks.chunk.location=new ChunkPos(0,0);
   w.chunks.chunk.material=Blocks.STONE_SLAB.defaultBlockState();
   ok(surface.read(w,w.chunks.chunk,2,2,2.3,2.7,64)&&surface.kind==RainImpactPool.GROUND&&Math.abs(surface.height-63.512)<.0001,"actual half slab collision height");
@@ -134,11 +148,11 @@ public final class RainBehaviorChecks {
   w.chunks.chunk.biome=biome(.8f,true);w.chunks.chunk.roof=90;for(int t=0;t<20;t++)tick(cache,w,wetX,66,wetZ);ok(!cache.impacts(),"roof far above camera emits no indoor floor impacts");
   w.chunks.chunk.roof=63;for(int t=0;t<10;t++)tick(cache,w,wetX,66,wetZ);ok(cache.impacts(),"valid exposed ground resumes events");
   for(int i=0;i<70;i++)tick(cache,w,wetX+i*50,66,wetZ-i*27);
-  tick(cache,w,-29999900,66,29999900);ok(cache.upload().remaining()==2048,"world-border teleport keeps fixed stream size");
+  tick(cache,w,-29999900,66,29999900);ok(cache.upload().remaining()==4096,"world-border teleport keeps fixed stream size");
   ProbeWorld other=world();other.chunks.missing=true;cache.update(other,wetX,66,wetZ);ok(!cache.impacts()&&!cache.matches(w)&&cache.matches(other),"world switch clears old event pool and world identity");
   cache.clear();ok(!cache.wet()&&!cache.impacts()&&!cache.matches(other),"actual clear path resets all effects and references");
   RainImpactPool pool=new RainImpactPool();for(int i=0;i<10000;i++)pool.add(i,64,i,RainImpactPool.WATER,1,i,100);
-  ok(pool.count()==128,"event capacity stays 128 under overflow");pool.expire(116);ok(pool.count()==0,"all finite events expire including overwritten ones");
+  ok(pool.count()==256,"event capacity stays 256 under overflow");pool.expire(116);ok(pool.count()==0,"all finite events expire including overwritten ones");
   pool.add(1,64,2,RainImpactPool.GROUND,1,2,200);pool.expire(199);ok(pool.count()==0,"time rewind discards old event");
   for(long t:new long[]{0,1,42,43,127,128,1599,1600,Long.MAX_VALUE-1,Long.MIN_VALUE+1})for(boolean snow:new boolean[]{false,true}){
    float phase=PrecipitationLayout.fallPhase(t,.5,snow);ok(phase>=0&&phase<1,"bounded ancient phase");PrecipitationLayout.fallCycle(t,.5,snow);
@@ -146,7 +160,7 @@ public final class RainBehaviorChecks {
   ok(PrecipitationLayout.fallCycle(42,.6,false)==0&&PrecipitationLayout.fallCycle(42,.7,false)==1,"rain cycle carry includes fractional tick at 128/3");
   ok(PrecipitationLayout.fallCycle(85,.3,false)==1&&PrecipitationLayout.fallCycle(85,.4,false)==2,"rain second carry does not wait for next whole tick");
   ok(PrecipitationLayout.fallCycle(533,.3,true)==0&&PrecipitationLayout.fallCycle(533,.4,true)==1,"snow cycle carry includes fractional tick at 1600/3");
-  ok(PrecipitationLayout.MAX_INSTANCES==2176&&PrecipitationLayout.STREAM_FLOATS*4==8192,"all rain and impact work counted in fixed budgets");
+  ok(PrecipitationLayout.MAX_INSTANCES==5632&&PrecipitationLayout.STREAM_FLOATS*4==16384,"all rain and impact work counted in fixed budgets");
   System.out.println("PASS rain_behavior_checks="+checks+" actualMC=BlockState,FluidState,VoxelShape,Biome,ClientLevel,LevelChunk controlledBoundary=world/chunk scheduling liveGame=false");
  }
 }

@@ -381,20 +381,20 @@ public final class HudRadarScope {
             float sweepAz = sweepAzimuth(feed, displayAz, azHalf);
             int sx = azToX(L, sweepAz, azHalf);
             int sweepCol = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.45f);
-            g.fill(sx, L.gy, sx + 1, L.gy + L.gh, sweepCol);
+            HmdSymbology.fillMark(g, sx, L.gy, sx + 1, L.gy + L.gh, sweepCol);
         }
         if (feed != null) {
             float userAz = feed.scan != null && Float.isFinite(feed.scan.userAzWorld) ? feed.scan.userAzWorld : feed.scrScanAngle;
             float scanAz = HmdSymbology.wrap180(userAz - displayAz);
             int scx = azToX(L, scanAz, azHalf);
             int scanCol = HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha * 0.85f);
-            g.fill(scx, L.gy, scx + 2, L.gy + L.gh, scanCol);
-            g.fill(scx - 2, L.gy, scx + 4, L.gy + 3, scanCol);
+            HmdSymbology.fillMark(g, scx, L.gy, scx + 2, L.gy + L.gh, scanCol);
+            HmdSymbology.fillMark(g, scx - 2, L.gy, scx + 4, L.gy + 3, scanCol);
             if (viewMode == 0) {
                 float userEl = feed.scan != null && Float.isFinite(feed.scan.userElWorld) ? feed.scan.userElWorld : feed.scrScanEl;
                 int ey = elToY(L, userEl - displayEl, elHalf);
-                g.fill(L.gx, ey, L.gx + L.gw, ey + 2, scanCol);
-                g.fill(L.gx, ey - 2, L.gx + 3, ey + 4, scanCol);
+                HmdSymbology.fillMark(g, L.gx, ey, L.gx + L.gw, ey + 2, scanCol);
+                HmdSymbology.fillMark(g, L.gx, ey - 2, L.gx + 3, ey + 4, scanCol);
             }
         }
         float beam = mode == AirborneRadarBlockEntity.AirborneMode.STT ? 8f
@@ -417,7 +417,7 @@ public final class HudRadarScope {
                 dashedH(g, L.gx, L.gx + L.gw - 1, yy, grid);
             }
             int zeroY = L.gy + L.gh - 1;
-            g.fill(L.gx, zeroY, L.gx + L.gw, zeroY + 1, HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.55f));
+            HmdSymbology.fillMark(g, L.gx, zeroY, L.gx + L.gw, zeroY + 1, HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.55f));
         }
         paintClutter(g, L, feed, displayAz, azHalf, beam, scanRel, mode, rangeM);
         boolean radarOn = feed != null && feed.powered;
@@ -490,8 +490,8 @@ public final class HudRadarScope {
                 int py = viewMode == 1 ? rangeToY(L, t.distance(), rangeM)
                         : (viewMode == 2 ? vcToY(L, vc) : elToY(L, el, elHalf));
                 int triY = L.gy + 3;
-                g.fill(px, triY, px + 1, triY + 1, HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.7f));
-                g.fill(px - 1, triY + 1, px + 2, triY + 2, HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.7f));
+                HmdSymbology.fillMark(g, px, triY, px + 1, triY + 1, HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.7f));
+                HmdSymbology.fillMark(g, px - 1, triY + 1, px + 2, triY + 2, HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.7f));
                 int hook = cueIds.indexOf(t.shipId());
                 boolean cand = hook >= 0;
                 boolean sel = t.shipId() == selectedShipId;
@@ -574,7 +574,7 @@ public final class HudRadarScope {
                 int h = (int) (t0 / 18L + i * 131L);
                 int nx = L.gx + Math.floorMod(h, gw);
                 int ny = L.gy + Math.floorMod(h / 19, gh);
-                g.fill(nx, ny, nx + 1, ny + 1, snow);
+                HmdSymbology.fillMark(g, nx, ny, nx + 1, ny + 1, snow);
             }
             HmdSymbology.text(g, font, "JAM", L.gx + 4, L.gy + 4,
                     HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha));
@@ -644,7 +644,7 @@ public final class HudRadarScope {
                 int lampX = L.x + 6 + srcWidth;
                 for (int i = 0; i < 4; i++) {
                     int c = i < lampN ? HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha) : HmdSymbology.withAlpha(HmdSymbology.DIM, alpha * 0.4f);
-                    g.fill(lampX + i * 4, L.y + L.h - 9, lampX + i * 4 + 2, L.y + L.h - 4, c);
+                    HmdSymbology.fillMark(g, lampX + i * 4, L.y + L.h - 9, lampX + i * 4 + 2, L.y + L.h - 4, c);
                 }
             }
         }
@@ -1050,11 +1050,11 @@ public final class HudRadarScope {
             float barHalf = AirborneScanRaster.clampElHalf(w.volElHalf) / bars;
             int by0 = elToY(L, w.volElWorld - centerEl + beam[1] + barHalf, elHalf);
             int by1 = elToY(L, w.volElWorld - centerEl + beam[1] - barHalf, elHalf);
-            g.fill(bx - 1, Math.min(by0, by1), bx + 2, Math.max(by0, by1) + 1, beamCol);
+            HmdSymbology.fillMark(g, bx - 1, Math.min(by0, by1), bx + 2, Math.max(by0, by1) + 1, beamCol);
         } else {
             dashedV(g, x0, L.gy, L.gy + L.gh - 1, boxCol);
             dashedV(g, x1, L.gy, L.gy + L.gh - 1, boxCol);
-            g.fill(bx, L.gy, bx + 1, L.gy + L.gh, beamCol);
+            HmdSymbology.fillMark(g, bx, L.gy, bx + 1, L.gy + L.gh, beamCol);
         }
         if (!detailed) return;
         String vol = String.format("AZ±%.0f", w.userAzHalf);

@@ -4,10 +4,9 @@
 
 ## 活跃任务
 
-- **limb1227 / Codex** [触手、斜装和猎杀蛛程序](docs/ai/tasks/2026-12-27-limb-bio.md)，海猴 `feature-limb-bio-20261227@4f93f6754fa6` 已入 `integrate-rivers-20261226@c3a72bb90e55`，129/129。limb_drive 19 双端一致。18 组专项通过，待游戏退出由 rivers 统一封包安装。等用户 VMOD 后再按坦克流程转换。
-
-- **guard-50 · 客户端性能 104**　`integrate-giant94-20261224` 的 `combat80/merged` 工作树从 `1c8889a4d` 开始排查内存、渲染提交和 CPU。按本地卡 `docs/ai/tasks/2026-12-26-perf104.md` 对照采样验证 P0–P2。未验改动留在本机，下一轮先核对 FM12 实装和并行提交。
-- **rivers · 下轮统一组包与安装**　`integrate-rivers-20261226` 将从 `970366ce5` 接续。按本地卡 `docs/ai/tasks/2026-12-26-rivers.md` 验证城市 V56 河岸、大陆 V8 植被、阴雨与核霾混色。组包前核对 guard-50、nuke1226 的登记，避免并行覆盖。
+- **guard-50 · [客户端性能104](docs/ai/tasks/2026-12-26-perf104.md)**　integrate-giant94-20261224@b380df1a9356 含 9ede92be4、9adbe05ab，基线 e71866ee2。采样、地图、HUD、上传和客户端查询已联编验证，交 rivers 统一组包，待实飞。
+- **rivers · 下轮统一组包与安装**　[河岸 V56、原野 V8 林地、阴雨与核霾](docs/ai/tasks/2026-12-26-rivers.md) 已推登记 `integrate-rivers-20261226@507e2a658584`，含功能 17598aa5c、面具 5124d49bf086、性能 b380df1a9356。继续并入 ac4b37aa52be 和 4f93f6754fa6。待玩家退出后按清单封包、核验、安装。
+- **limb1227 / Codex** [触手、斜装与猎杀蛛](docs/ai/tasks/2026-12-27-limb-bio.md) 4f93f6754fa6 已入 c3a72bb90e55。接用户 S50 原图，在 feature-stalker-s50-20261227 负责 AI 蓝图双格式、地面核心与机械肢、专项和交接。rivers 统一组包。
 - **nuke1226 · 面具外观**　[FM12](docs/ai/tasks/2026-12-26-nuke-fallout.md) 已装，新外观 `feature-mask-concept-20261227@9ee360a10ce9` 及精修 5124d49bf086 已由 rivers 接入，待统一安装。复核玩家与步兵穿戴、远近层级和光影。
 - **实机回归**　[核爆与防化](docs/ai/tasks/2026-12-26-nuke-fallout.md)待验灰区、守军恢复与 Xaero 显示。[战地简报](docs/ai/tasks/2026-12-26-field-dispatch.md)、[行动卷宗](docs/ai/tasks/2026-12-26-ops07.md)、[研发蓝图](docs/ai/tasks/2026-12-26-tech07.md)按卡核对入口、领取与存档。已安装不代表实机通过。
 

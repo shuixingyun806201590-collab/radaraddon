@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.weather.client;
 
 import com.yourname.radaraddon.weather.*;
+import static com.yourname.radaraddon.weather.PrecipitationLayout.*;
 import java.nio.FloatBuffer;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -10,9 +11,9 @@ import org.lwjgl.BufferUtils;
 
 /** At most 64 column/impact candidates per tick combined; no world lookups during GPU drawing. */
 public final class PrecipitationCache {
- private final int[] cellX=new int[256],cellZ=new int[256];
- private final boolean[] valid=new boolean[256],loaded=new boolean[256];
- private final float[] data=new float[1024];
+ private final int[] cellX=new int[COLUMNS],cellZ=new int[COLUMNS];
+ private final boolean[] valid=new boolean[COLUMNS],loaded=new boolean[COLUMNS];
+ private final float[] data=new float[COLUMNS*4];
  private final WeatherSample sample=new WeatherSample();
  private final BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
  private final FloatBuffer upload=BufferUtils.createFloatBuffer(PrecipitationLayout.STREAM_FLOATS);
@@ -24,35 +25,57 @@ public final class PrecipitationCache {
   for(int i=0;i<256;i++)ORDER[i]=values[i];}
  private ClientLevel world;
  private long tick=Long.MIN_VALUE;
- private int remaining,refresh,originX,originZ,revision,impactBudget=8;
- private boolean wet;
+ private int remaining,refresh,originX,originZ,farX,farZ,revision,impactBudget=IMPACT_BUDGET;
+ private int nearLayers,farLayers;
+ private double lastY;
+ private boolean wet,positioned;
+ public int farX(){return farX;}public int farZ(){return farZ;}
+ public int nearLayers(){return nearLayers;}public int farLayers(){return farLayers;}
+ public int instances(){return (nearLayers+farLayers)*COUNT+(impacts()?IMPACTS*2:0);}
  public int originX(){return originX;}public int originZ(){return originZ;}public int revision(){return revision;}public boolean wet(){return wet;}
  public boolean impacts(){return impacts.count()>0;}
- public void impactBudget(int budget){impactBudget=Math.max(0,Math.min(8,budget));}
+ public void impactBudget(int budget){impactBudget=Math.max(0,Math.min(IMPACT_BUDGET,budget));}
  public boolean matches(ClientLevel level){return level!=null&&world==level;}
- public void clear(){java.util.Arrays.fill(valid,false);java.util.Arrays.fill(loaded,false);java.util.Arrays.fill(data,0);impacts.clear();world=null;tick=Long.MIN_VALUE;revision++;wet=false;}
+ public void clear(){java.util.Arrays.fill(valid,false);java.util.Arrays.fill(loaded,false);java.util.Arrays.fill(data,0);impacts.clear();world=null;tick=Long.MIN_VALUE;revision++;wet=positioned=false;nearLayers=farLayers=refresh=0;}
  public void update(ClientLevel level,double x,double y,double z){
   if(world!=level){clear();world=level;}
   boolean newTick=tick!=level.getGameTime();
   if(newTick){tick=level.getGameTime();remaining=64;}
-  originX=Math.floorDiv((int)Math.floor(x),4)-8;originZ=Math.floorDiv((int)Math.floor(z),4)-8;
-  boolean changed=false;
-  for(int ordered:ORDER){int cx=originX+ordered%16,cz=originZ+ordered/16,slot=PrecipitationLayout.slot(cx,cz);
-   if(!valid[slot]||cellX[slot]!=cx||cellZ[slot]!=cz){
-    if(remaining>0){read(level,cx,cz,slot,y);remaining--;}
-    else {valid[slot]=loaded[slot]=false;data[slot*4+1]=0;}
-    changed=true;
+  int ox=Math.floorDiv((int)Math.floor(x),CELL)-SIDE/2,oz=Math.floorDiv((int)Math.floor(z),CELL)-SIDE/2;
+  boolean moved=!positioned||originX!=ox||originZ!=oz;
+  if(!newTick&&!moved&&lastY==y)return;
+  if(positioned&&(Math.abs(ox-originX)>=SIDE||Math.abs(oz-originZ)>=SIDE))impacts.clear();
+  originX=ox;originZ=oz;lastY=y;positioned=true;
+  farX=Math.floorDiv((int)Math.floor(x),FAR_CELL)-SIDE/2;
+  farZ=Math.floorDiv((int)Math.floor(z),FAR_CELL)-SIDE/2;
+  boolean changed=moved;
+  if(newTick||moved){
+   // Resolve the near ring first. Invalidate both grids even when this tick's
+   // budget is gone, so a jump can never reuse a roof from the old position.
+   fill(level,0,originX,originZ,CELL,y);
+   fill(level,COUNT,farX,farZ,FAR_CELL,y);
+   // A full refresh takes 16 ticks. Physical slots rotate independently of
+   // camera movement and the same 64 reads also pay for warming and impacts.
+   int n=Math.min(32,remaining);
+   for(int i=0;i<n;i++){
+    int at=refresh++&(COLUMNS-1),far=at&1,local=at>>1;
+    int cx=(far==0?originX:farX)+local%SIDE,cz=(far==0?originZ:farZ)+local/SIDE;
+    read(level,cx,cz,far*COUNT+slot(cx,cz),y,far==0?CELL:FAR_CELL);
+    remaining--;
    }
+   changed=true;
   }
-  // Once the new footprint is filled, rotate through old roof/biome samples without exceeding the same budget.
-  int refreshes=Math.min(16,remaining);
-  for(int i=0;i<refreshes;i++){int local=refresh++&255,cx=originX+local%16,cz=originZ+local/16;
-   read(level,cx,cz,PrecipitationLayout.slot(cx,cz),y);remaining--;changed=true;}
-  // Shader centres are confined to eyeY +/- 48m. A column with no overlap
-  // cannot emit a visible quad; skip the entire draw/prefix request if none overlap.
-  // Keep a conservative margin: never cull a partially visible vertical interval.
-  wet=false;for(int i=0;i<256;i++)if(valid[i] && Math.abs(data[i*4+1])>RegionalWeatherField.PRECIPITATION_THRESHOLD
-    && y+48.0>=data[i*4]+1.5 && y-48.0<=data[i*4+2]){wet=true;break;}
+  // Clip conservatively in height. Only submit the near layers needed for
+  // the heaviest visible local rain. Snow stays on its original two layers.
+  nearLayers=farLayers=0;
+  for(int i=0;i<COLUMNS;i++){
+   int at=i*4;
+   if(!valid[i]||Math.abs(data[at+1])<=RegionalWeatherField.PRECIPITATION_THRESHOLD
+     ||y+48.0<data[at]+1.5||y-48.0>data[at+2])continue;
+   if(i<COUNT)nearLayers=Math.max(nearLayers,data[at+1]<0?2:layers(data[at+1]));
+   else if(data[at+1]>0)farLayers=FAR_LAYERS;
+  }
+  wet=nearLayers+farLayers>0;
   if(newTick){
    changed|=impacts.expire(tick);
    int tries=wet?Math.min(impactBudget,remaining):0;
@@ -60,11 +83,19 @@ public final class PrecipitationCache {
   }
   if(changed)revision++;
  }
- private void read(ClientLevel level,int cx,int cz,int slot,double eyeY){
-  double x=PrecipitationLayout.x(cx,cz),z=PrecipitationLayout.z(cx,cz);int bx=(int)Math.floor(x),bz=(int)Math.floor(z);
+ private void fill(ClientLevel level,int base,int ox,int oz,int step,double eyeY){
+  for(int ordered:ORDER){
+   int cx=ox+ordered%SIDE,cz=oz+ordered/SIDE,index=base+slot(cx,cz);
+   if(valid[index]&&cellX[index]==cx&&cellZ[index]==cz)continue;
+   if(remaining>0){read(level,cx,cz,index,eyeY,step);remaining--;}
+   else{valid[index]=loaded[index]=false;data[index*4+1]=0;}
+  }
+ }
+ private void read(ClientLevel level,int cx,int cz,int slot,double eyeY,int step){
+  double x=PrecipitationLayout.x(cx,cz,step),z=PrecipitationLayout.z(cx,cz,step);int bx=(int)Math.floor(x),bz=(int)Math.floor(z);
   RegionalWeatherAccess.sample(level,0,x,z,sample);
   var chunk=RegionalWeatherAccess.loaded(level,bx,bz);
-  int roof=level.getMinBuildHeight();float amount=(float)sample.rain;
+  int roof=level.getMinBuildHeight();float amount=chunk==null?0:(float)sample.rain;
   if(chunk!=null){roof=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING,bx&15,bz&15)+1;
    pos.set(bx,Math.max(roof,(int)Math.floor(eyeY)),bz);
    var type=chunk.getNoiseBiome(bx>>2,pos.getY()>>2,bz>>2).value().getPrecipitationAt(pos);
@@ -75,10 +106,15 @@ public final class PrecipitationCache {
  }
  private boolean impact(ClientLevel level,double eyeX,double eyeY,double eyeZ,int ordinal){
   int hash=PrecipitationLayout.hash((int)tick+ordinal*731,(int)(tick>>>32)^0x68bc21eb);
-  double x=eyeX+((hash&65535)/65536.0-.5)*18,z=eyeZ+((hash>>>16)/65536.0-.5)*18;
-  if((x-eyeX)*(x-eyeX)+(z-eyeZ)*(z-eyeZ)>81)return false;
+  // Spend half the pool nearby. A uniform 64 m square alone would thin out
+  // the player's feet and windowsills just as the distant ripples become visible.
+  double radius=(ordinal&1)==0?10:IMPACT_RADIUS;
+  double dx=((hash&65535)/32768.-1)*radius,dz=((hash>>>16)/32768.-1)*radius;
+  if(dx*dx+dz*dz>radius*radius)return false;
+  double x=eyeX+dx,z=eyeZ+dz;
   RegionalWeatherAccess.sample(level,0,x,z,sample);
-  if(sample.rain<=RegionalWeatherField.PRECIPITATION_THRESHOLD||((hash>>>8)&255)/256.0>sample.rain)return false;
+  if(sample.rain<=RegionalWeatherField.PRECIPITATION_THRESHOLD
+    ||(PrecipitationLayout.hash(hash,ordinal)&255)/256.0>sample.rain)return false;
   int bx=(int)Math.floor(x),bz=(int)Math.floor(z);
   var chunk=RegionalWeatherAccess.loaded(level,bx,bz);if(chunk==null)return false;
   int roof=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING,bx&15,bz&15)+1;

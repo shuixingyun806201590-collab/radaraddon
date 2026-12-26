@@ -34,10 +34,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 import static com.yourname.radaraddon.worldgen.continent.ContinentCountryside.mix;
-import static com.yourname.radaraddon.worldgen.continent.ContinentCountryside.patch;
 import static com.yourname.radaraddon.worldgen.continent.ForestCrown.Form;
 
-/** Keep biome placement, age distributions and vanilla decorations. Replace only the tree
+/** Keep biome placement and vanilla decorations. Replace only the tree
  * itself in a new continental overworld, never a sapling, a structure or another dimension. */
 final class ContinentForest {
     private static final ThreadLocal<ContinentForest> LOCAL = ThreadLocal.withInitial(ContinentForest::new);
@@ -63,14 +62,19 @@ final class ContinentForest {
         if (form == null || form != Form.AZALEA && !(config.foliageProvider instanceof SimpleStateProvider)) return null;
         BlockState leaves = config.foliageProvider.getState(random, root);
         if (!(leaves.getBlock() instanceof LeavesBlock)) return null;
-        if (snapshot.guide().version >= ContinentGuide.WILDLANDS && glade(snapshot.guide().seed, x, z)) {
+        double density = 1;
+        boolean temperate = false;
+        if (snapshot.guide().version >= ContinentGuide.WILDLANDS) {
+            density = WildlandField.density(snapshot.guide().seed, x, z);
             // Keep isolated meadow trees and intentional azalea cave markers.
             var biome = chunk.getNoiseBiome(x >> 2, root.getY() >> 2, z >> 2);
-            if (form != Form.AZALEA && (biome.is(BiomeTags.IS_FOREST)
+            if (glade(density) && form != Form.AZALEA && (biome.is(BiomeTags.IS_FOREST)
                     || biome.is(BiomeTags.IS_TAIGA) || biome.is(BiomeTags.IS_JUNGLE))) return false;
+            temperate = !biome.is(BiomeTags.IS_BADLANDS) && biome.value().hasPrecipitation()
+                    && !biome.value().coldEnoughToSnow(root);
         }
         if (snapshot.guide().version >= ContinentGuide.ARTISAN_TREES)
-            return ArtisanForest.place(region, root, snapshot, config, random, trunk, leaves, form);
+            return ArtisanForest.place(region, root, snapshot, config, random, trunk, leaves, form, density, temperate);
         return LOCAL.get().plant(region, root, snapshot, config, random, trunk, leaves, form);
     }
 
@@ -84,8 +88,11 @@ final class ContinentForest {
 
     // Correlated openings instead of thinning individual saplings at random.
     static boolean glade(long seed, int x, int z) {
-        long s = seed ^ 0x2721046a078e9b5bL;
-        return .76 * patch(s, x, z, 33) + .24 * patch(~s, x, z, 13) < .421;
+        return glade(WildlandField.density(seed, x, z));
+    }
+
+    private static boolean glade(double density) {
+        return density < .43;
     }
 
     // Only the 2..8 m dry bank band calls this predicate. One jittered point per
@@ -99,13 +106,22 @@ final class ContinentForest {
 
     record BankTree(boolean willow, int scale, int transform) {}
 
-    static boolean riverside(WorldGenRegion region, BlockPos root, TerrainWorldSnapshot snapshot) {
+    static boolean riverside(WorldGenRegion region, BlockPos root, TerrainWorldSnapshot snapshot, double reach) {
         int x = root.getX(), z = root.getZ();
         if (snapshot.guide().version < ContinentGuide.WILDLANDS || !snapshot.isCurrent()
                 || (x >> 4) != region.getCenter().x || (z >> 4) != region.getCenter().z
                 || !ContinentGenerationSurface.protectedColumn(snapshot, x, z)) return false;
-        BankTree tree = bankTree(snapshot.guide().seed, x, z);
-        return tree != null && ArtisanForest.riverside(region, root, snapshot, tree);
+        long seed = snapshot.guide().seed;
+        BankTree tree = bankTree(seed, x, z);
+        if (tree == null) return false;
+        // A willow-sized site can also take the compact, long-axis-aligned birch or spruce.
+        // Thin headwaters and keep sheltered low banks grouped by the same reach field as the reeds.
+        long k = mix(seed ^ 0x5199a531L, x, z);
+        if ((k & 255) < 132 * Math.max(0, 1 - reach * 2)) return false;
+        int roll = (int)(k >>> 8 & 255);
+        Form form = roll < 184 * Math.max(0, 1 - reach * 2) ? Form.SPRUCE
+                : tree.willow() && roll < 256 * reach * reach ? Form.SWAMP : Form.BIRCH;
+        return ArtisanForest.riverside(region, root, snapshot, tree, form);
     }
 
     static BankTree bankTree(long seed, int x, int z) {
@@ -170,9 +186,7 @@ final class ContinentForest {
     private static void plantShade(WorldGenRegion region, BlockPos.MutableBlockPos p, int x, int y, int z,
                                    boolean terrace, Block soil, int sample) {
         Block plant = WildlandPattern.plant(sample);
-        // Extra pockets on shaded soil only. Mushrooms need podzol in daylight.
-        if (plant == null && (sample >>> 12 & 255) < 45)
-            plant = soil == Blocks.MOSS_BLOCK ? Blocks.MOSS_CARPET : Blocks.FERN;
+        // Respect the empty space between herb colonies, even underneath a tree.
         if (plant == null) return;
         if (terrace && !TerraceBlock.meadowPlant(plant)
                 || soil != Blocks.PODZOL && (plant == Blocks.RED_MUSHROOM || plant == Blocks.BROWN_MUSHROOM))

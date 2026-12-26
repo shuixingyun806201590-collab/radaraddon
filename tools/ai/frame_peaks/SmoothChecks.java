@@ -36,6 +36,17 @@ public final class SmoothChecks {
         assert WorldRenderWindow.mayPrepare();
         WorldRenderWindow.begin();
         assert WorldRenderWindow.mayPrepare();
+        assert !WorldRenderWindow.verified();
+        WorldRenderWindow.beforeCull();
+        assert WorldRenderWindow.verified();
+        assert WorldRenderWindow.consumeCamera();
+        assert !WorldRenderWindow.consumeCamera();
+        WorldRenderWindow.afterCull();
+        WorldRenderWindow.begin();
+        assert !WorldRenderWindow.consumeCamera();
+        WorldRenderWindow.beforeCull();
+        WorldRenderWindow.afterCull();
+        assert !WorldRenderWindow.consumeCamera();
         WorldRenderWindow.end();
         assert !WorldRenderWindow.mayPrepare();
         UploadTuner.Lane lane = new UploadTuner().lane(4096);

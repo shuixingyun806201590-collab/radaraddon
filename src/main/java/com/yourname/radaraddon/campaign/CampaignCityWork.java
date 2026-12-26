@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.campaign.city.CityHeights;
+import com.yourname.radaraddon.worldgen.continent.TerraceBlock;
+import com.yourname.radaraddon.worldgen.continent.TerracePalette;
 import com.yourname.radaraddon.campaign.city.CityPlan;
 import com.yourname.radaraddon.campaign.road.RoadGroundProbe;
 import net.minecraft.core.BlockPos;
@@ -384,7 +386,13 @@ final class CampaignCityWork {
                     // begun is not gone on with higher up (no piece of stem over a branch of the land's own tree)
                     long col = CityPlan.cell(ox[i], oz[i]);
                     boolean stem = CampaignCityFelling.log(want) || want.is(net.minecraft.world.level.block.Blocks.SUGAR_CANE) || want.is(net.minecraft.world.level.block.Blocks.CACTUS);
-                    if ((stem && softLeft.contains(col)) || !takes(cur, want)) { softLeft.add(col); continue; }
+                    // Recolour a fractional slope only after village, road and water protection.
+                    // Keep its exact shape/fluid, never let scenery fill a partial support to a cube.
+                    TerraceBlock target = plan.layeredNature && cur.getBlock() instanceof TerraceBlock && CampaignNatural.ground(want)
+                            ? TerracePalette.forMaterial(want.getBlock()) : null;
+                    if (target != null) {
+                        want = target.slice(cur.getValue(TerraceBlock.LAYERS), cur.getValue(TerraceBlock.WATER));
+                    } else if ((stem && softLeft.contains(col)) || !takes(cur, want)) { softLeft.add(col); continue; }
                 }
                 if (cur == want) {
                     // CITY-15: the plan's own log or leaves already standing there (an oak street tree in an oak wood) is noted as placed,

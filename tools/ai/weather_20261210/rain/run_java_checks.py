@@ -1,5 +1,6 @@
 """Compile/exercise actual rain production classes against official MC 1.20.1 classes."""
 from pathlib import Path
+import os
 import argparse
 import hashlib
 import json
@@ -35,7 +36,7 @@ for name, content in stubs.items():
     path.write_text(content + '\n')
 paths = ['weather/' + name + '.java' for name in ['PrecipitationLayout', 'RegionalWeatherAccess', 'RegionalWeatherField', 'WeatherNoise', 'WeatherMotion', 'WeatherSample', 'WeatherImpulse', 'WeatherImpulseSample', 'WeatherTimeline']]
 paths += ['weather/client/' + name + '.java' for name in ['PrecipitationCache', 'RainImpactPool', 'RainSurface', 'RainSurfaceView', 'RainAudioSample']]
-paths += ['dhground/client/cloud/' + name + '.java' for name in ['RegionalPrecipitationRenderer', 'RainColumnStream']]
+paths += ['dhground/client/cloud/' + name + '.java' for name in ['RegionalPrecipitationRenderer', 'RainColumnStream','CloudShear']]
 production = [ROOT / 'src/main/java/com/yourname/radaraddon' / p for p in paths]
 cp = args.classpath.read_text().strip()
 command = [args.javac, '--release', '17', '-encoding', 'UTF-8', '-cp', cp, '-d', str(classes), *map(str, production), *map(str, fixtures.rglob('*.java')), str(Path(__file__).with_name('RainBehaviorChecks.java')), str(Path(__file__).with_name('RainRendererLifecycleChecks.java'))]
@@ -45,7 +46,7 @@ print('actual MC API compile', r.returncode)
 if r.returncode:
     print(r.stdout + r.stderr)
     raise SystemExit(r.returncode)
-r = subprocess.run([java, '-cp', str(classes) + ':' + cp, 'com.yourname.radaraddon.weather.client.RainBehaviorChecks'], text=True, capture_output=True, timeout=90)
+r = subprocess.run([java, '-cp', str(classes) + os.pathsep + cp, 'com.yourname.radaraddon.weather.client.RainBehaviorChecks'], text=True, capture_output=True, timeout=90)
 (out / 'checks.txt').write_text(r.stdout + r.stderr)
 print(r.stdout + r.stderr)
 behavior_status=r.returncode
@@ -66,7 +67,7 @@ e=subprocess.run([args.javac,'--release','17','-cp',cp,'-d',str(engine_classes),
 (out/'engine-boundary-compile.txt').write_text(e.stdout+e.stderr)
 if e.returncode:
     print(e.stdout+e.stderr);raise SystemExit(e.returncode)
-r=subprocess.run([java,'-cp',str(engine_classes)+':'+str(classes)+':'+cp,'com.yourname.radaraddon.weather.client.RainRendererLifecycleChecks'],text=True,capture_output=True,timeout=90)
+r=subprocess.run([java,'-cp',os.pathsep.join((str(engine_classes),str(classes),cp)),'com.yourname.radaraddon.weather.client.RainRendererLifecycleChecks'],text=True,capture_output=True,timeout=90)
 (out/'lifecycle.txt').write_text(r.stdout+r.stderr);print(r.stdout+r.stderr)
 result = {'production_sources': [{'path': str(p.relative_to(ROOT)), 'sha256': hashlib.sha256(p.read_bytes()).hexdigest()} for p in production], 'api_compile_exit': 0, 'behavior_exit': behavior_status,'renderer_lifecycle_exit':r.returncode, 'boundary': 'Actual MC classes and actual block/fluid/collision behavior; controlled ClientLevel/ChunkCache/LevelChunk subclasses, Forge config/VS/server adapters. Renderer entry additionally models Minecraft singleton/options and GL program/state. Not a live game', 'java': '--release 17 using supplied JDK; targeted API compile, not whole mod/reobf/seal'}
 (out / 'java-results.json').write_text(json.dumps(result, indent=2) + '\n')

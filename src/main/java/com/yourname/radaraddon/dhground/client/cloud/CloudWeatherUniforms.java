@@ -23,6 +23,9 @@ final class CloudWeatherUniforms {
         }
         shader.integer("ImpulseCount",count);
         shader.integer("RainEnabled",RegionalPrecipitationRenderer.active()?1:0);
+        var air = com.yourname.radaraddon.weather.client.WeatherAtmosphere.distant();
+        shader.quartet("RainFog", air.red, air.green, air.blue, air.rainWeight);
+        shader.quartet("RainGrade", air.near, air.far, air.saturation, air.brightness);
         StormWeatherVisual.bind(shader,camera,tick,partial);
     }
     static float historyRetain(long tick,double partial){

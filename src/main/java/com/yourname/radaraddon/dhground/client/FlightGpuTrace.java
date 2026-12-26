@@ -9,6 +9,8 @@ import java.util.Arrays;
 final class FlightGpuTrace {
     private static final int SLOTS=12, MARKS=4;
     private static final int[] ids=new int[SLOTS*MARKS], mask=new int[SLOTS], row=new int[SLOTS];
+    // Queries complete several frames later, possibly across a trace page boundary.
+    private static final long[][] target = new long[SLOTS][];
     private static int slot;
     private static boolean enabled;
     private FlightGpuTrace(){}
@@ -30,14 +32,17 @@ final class FlightGpuTrace {
         if(offset>=0 && mask[slot]!=0){
             mark(3);
             row[slot]=offset;
+            target[slot]=rows;
         }
         slot=(slot+1)%SLOTS;
-        collect(rows,slot);
+        collect(slot);
         mask[slot]=0;
         row[slot]=-1;
         mark(0);
     }
-    private static void collect(long[] rows,int s){
+    private static void collect(int s){
+        long[] rows=target[s];
+        target[s]=null;
         if(row[s]<0)return;
         int base=s*MARKS;
         for(int i=0;i<MARKS;i++)if((mask[s]&(1<<i))!=0 &&
@@ -56,10 +61,13 @@ final class FlightGpuTrace {
     private static long timestamp(int id){
         return GL33C.glGetQueryObjecti64(ids[id],GL15C.GL_QUERY_RESULT);
     }
-    static void stop(long[] rows){
+    static void stop(){
         if(!enabled)return;
         enabled=false;
-        for(int i=0;i<SLOTS;i++)collect(rows,i);
-        GL15C.glDeleteQueries(ids);
+        try { for(int i=0;i<SLOTS;i++)collect(i); }
+        finally {
+            Arrays.fill(target, null);
+            GL15C.glDeleteQueries(ids);
+        }
     }
 }

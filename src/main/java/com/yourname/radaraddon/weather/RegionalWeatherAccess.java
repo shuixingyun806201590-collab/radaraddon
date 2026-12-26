@@ -15,7 +15,7 @@ public final class RegionalWeatherAccess {
  private static volatile WeatherTimeline clientTimeline;
  private static final ThreadLocal<WeatherImpulseSample> IMPULSE=ThreadLocal.withInitial(WeatherImpulseSample::new);
  private static float rainBefore,rainNow,thunderBefore,thunderNow;
- private static final ThreadLocal<WeatherSample> SAMPLE=ThreadLocal.withInitial(WeatherSample::new);
+ private static final ThreadLocal<RainColumn> COLUMN=ThreadLocal.withInitial(RainColumn::new);
  private RegionalWeatherAccess(){}
  public static void bindClient(Level level,boolean enabled){clientEnabled=false;if(clientWorld!=level){rainBefore=rainNow=thunderBefore=thunderNow=0;}clientWorld=level;clientEnabled=enabled;}
  public static void bindTimeline(WeatherTimeline timeline){clientTimeline=timeline;}
@@ -37,17 +37,28 @@ public final class RegionalWeatherAccess {
   if(level==clientWorld){var chunk=level.getChunkSource().getChunk(x>>4,z>>4,ChunkStatus.FULL,false);return chunk instanceof LevelChunk full?full:null;}
   return null;
  }
+ // Entity.isInRain checks feet and head on the same column. Only the base
+ // field is deterministic for (game time,x,z). Never memoize chunk, roof or biome.
+ private static WeatherSample column(Level level,BlockPos pos){
+  RainColumn column=COLUMN.get();
+  var timeline=clientTimeline;
+  if(level==clientWorld && (timeline==null || timeline.size()==0))
+   return column.base(level.getGameTime(),pos.getX(),pos.getZ());
+  column.valid=false;
+  sample(level,0,pos.getX(),pos.getZ(),column.value);
+  return column.value;
+ }
  public static boolean precipitationAt(Level level,BlockPos pos){
-  var weather=SAMPLE.get();sample(level,0,pos.getX(),pos.getZ(),weather);
+  var weather=column(level,pos);
   return weather.rain>RegionalWeatherField.PRECIPITATION_THRESHOLD && pos.getY()<=RegionalWeatherField.precipitationTop(weather);
  }
  public static boolean stormingAt(Level level,BlockPos pos){
   if(!rainingAt(level,pos))return false;
-  var weather=SAMPLE.get();return weather.storm>.65;
+  return COLUMN.get().value.storm>.65;
  }
  public static boolean rainingAt(Level level,BlockPos pos){
   LevelChunk chunk=loaded(level,pos.getX(),pos.getZ());if(chunk==null)return false;
-  var weather=SAMPLE.get();sample(level,0,pos.getX(),pos.getZ(),weather);
+  var weather=column(level,pos);
   if(weather.rain<=RegionalWeatherField.PRECIPITATION_THRESHOLD || pos.getY()>RegionalWeatherField.precipitationTop(weather) || pos.getY()<chunk.getHeight(Heightmap.Types.MOTION_BLOCKING,pos.getX()&15,pos.getZ()&15)+1)return false;
   return chunk.getNoiseBiome(pos.getX()>>2,pos.getY()>>2,pos.getZ()>>2).value().getPrecipitationAt(pos)==Biome.Precipitation.RAIN;
  }

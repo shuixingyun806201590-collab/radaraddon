@@ -79,7 +79,7 @@ public final class FrameEvidenceCheck {
             batch[i*width+index("C_GENERATED")]=i==1?1:0;
             batch[i*width+index("C_TAIL")+8]=1;
         }
-        field("rows").set(null,batch);
+        ((long[][])field("pages").get(null))[0]=batch;
         field("n").setInt(null,3);
         String report=DhGroundFrameTrace.report();
         assert report.contains("Verified scene renders including stalls: n=3 flip_bypass=3 rate=62.50");

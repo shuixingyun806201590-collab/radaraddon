@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import com.yourname.radaraddon.client.ShaderPipelineCompat;
 import com.yourname.radaraddon.debug.CombatPerfProbe;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.GameShuttingDownEvent;
@@ -25,8 +26,9 @@ public final class LargeQuadDraw extends VertexBuffer {
     private static final boolean SMALL = !Boolean.getBoolean("radaraddon.disableSmallQuadStream");
     private static final boolean MIXED = !Boolean.getBoolean("radaraddon.disableMixedStream");
     // Separate training and VAOs for regular quads, sorted quads and the triangle HUD.
-    private static final int SORTED = 6, TRIANGLE = 12;
-    private static final UploadTuner[] tuners = new UploadTuner[TRIANGLE + 1];
+    private static final int SORTED = 6, TRIANGLE = 12, PARTICLE = 13;
+    private static final boolean PARTICLES = !Boolean.getBoolean("radaraddon.disableParticleStream");
+    private static final UploadTuner[] tuners = new UploadTuner[PARTICLE + 1];
     private static final LargeQuadDraw[] buffers = new LargeQuadDraw[tuners.length];
 
     private static int slot(VertexFormat layout) {
@@ -37,6 +39,8 @@ public final class LargeQuadDraw extends VertexBuffer {
         if (layout==DefaultVertexFormat.POSITION_TEX && layout.getVertexSize()==20) return 3;
         if (layout==DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP && layout.getVertexSize()==28) return 4;
         if (layout==DefaultVertexFormat.POSITION_COLOR_TEX && layout.getVertexSize()==24) return 5;
+        // Same stride as slot 4, different attribute order. Never share its VAO.
+        if (PARTICLES && layout==DefaultVertexFormat.PARTICLE && layout.getVertexSize()==28) return PARTICLE;
         return -1;
     }
 
@@ -80,7 +84,7 @@ public final class LargeQuadDraw extends VertexBuffer {
         super(Usage.DYNAMIC);
         this.layout = layout;
         triangles = slot == TRIANGLE;
-        sorted = slot >= SORTED && !triangles;
+        sorted = slot >= SORTED && slot < TRIANGLE;
         bind();
         glBindBuffer(GL_ARRAY_BUFFER, stream.buffer());
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, sorted ? stream.buffer() : elements);
@@ -157,18 +161,21 @@ public final class LargeQuadDraw extends VertexBuffer {
             if (state.mode()!=VertexFormat.Mode.QUADS || (vertices&3)!=0 || state.indexCount()!=vertices/4*6)
                 return false;
             if (sorted) {
-                if (!MIXED) return false;
+                if (!MIXED || slot==PARTICLE) return false;
                 slot += SORTED;
             }
         }
         int vertexBytes = vertices * layout.getVertexSize();
         int indexBytes = sorted ? state.indexCount() * state.indexType().bytes : 0;
         int bytes = vertexBytes + indexBytes;
+        if (slot==PARTICLE && bytes>=MEDIUM) return false;
         if ((!SMALL && bytes<MEDIUM) || bytes > PAGE - 4 * layout.getVertexSize() + 1) return false;
         long start = CombatPerfProbe.start();
         var shader = RenderSystem.getShader();
         if (shader == null || shader.getClass()!=ShaderInstance.class
-                || ((slot>=2 || bytes<MEDIUM) && !knownShader(shader.getName()))
+                || (slot==PARTICLE
+                    ? shader!=GameRenderer.getParticleShader() || !"particle".equals(shader.getName())
+                    : (slot>=2 || bytes<MEDIUM) && !knownShader(shader.getName()))
                 || ShaderPipelineCompat.packInUse()
                 || ShaderPipelineCompat.shadowPass() || !capable()) {
             FrameCostLog.streamExcluded(bytes);

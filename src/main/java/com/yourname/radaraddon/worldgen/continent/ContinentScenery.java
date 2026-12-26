@@ -22,6 +22,7 @@ final class ContinentScenery implements ContinentCountryside.Output {
     private WildlandCover cover;
     private boolean[] claimed;
     private BlockPos riverRoot;
+    private double rootReach;
 
     private ContinentScenery(WorldGenRegion region) { this.region = region; }
 
@@ -57,7 +58,7 @@ final class ContinentScenery implements ContinentCountryside.Output {
             if (writer.cover != null && snapshot.isCurrent()) {
                 writer.changed |= writer.cover.finish(writer.claimed);
                 if (writer.riverRoot != null)
-                    writer.changed |= ContinentForest.riverside(region,writer.riverRoot,snapshot);
+                    writer.changed |= ContinentForest.riverside(region,writer.riverRoot,snapshot,writer.rootReach);
             }
             return writer.changed;
         } finally {
@@ -104,11 +105,13 @@ final class ContinentScenery implements ContinentCountryside.Output {
                     boolean marine = guide.coast(x,z)<140;
                     if (modern) {
                         int surface = bed + depth;
+                        if (!cover.temperate(i,surface)) continue;
                         boolean clear = depth <= 3 && surface + 1 < chunk.getMaxBuildHeight()
                                 && chunk.getBlockState(p.set(x,surface,z)).is(Blocks.WATER)
                                 && chunk.getBlockState(p).getFluidState().isSource()
                                 && chunk.getBlockState(p.set(x,surface+1,z)).isAir();
-                        ContinentCountryside.shallows(this,guide.seed,x,bed,z,depth,marine,clear);
+                        ContinentCountryside.shallows(this,guide.seed,x,bed,z,depth,marine,clear,
+                                ContinentCountryside.reach(guide.seed,x,surface,z,water));
                     } else ContinentCountryside.margin(this,guide.seed,x,bed,z,depth,marine);
                 }
                 continue;
@@ -127,9 +130,12 @@ final class ContinentScenery implements ContinentCountryside.Output {
             if (top.hasBlockEntity() || !top.getFluidState().isEmpty()
                     || !ContinentNaturalSurface.ground(chunk.getBlockState(p.set(x,y-1,z)))) continue;
             if (bank && modern) {
+                if (!cover.temperate(i,y)) continue;
+                double reach = ContinentCountryside.reach(guide.seed,x,y,z,water);
                 if (riverRoot == null && soil && water[0] >= 2 && water[0] <= 8
                         && ContinentForest.riversideSite(guide.seed,x,z)) {
                     riverRoot = new BlockPos(x,y+1,z);
+                    rootReach = reach;
                     continue;
                 }
                 int wl = (int)water[2];
@@ -151,7 +157,7 @@ final class ContinentScenery implements ContinentCountryside.Output {
                     }
                 }
                 if (!ContinentCountryside.floodplain(this,guide.seed,x,y,z,water[0],soil,sand,
-                        reed,y>wl+1,reed && lower) && top.is(Blocks.GRASS_BLOCK)) cover.survey(i,y);
+                        reed,reed && lower,reach) && top.is(Blocks.GRASS_BLOCK)) cover.survey(i,y);
                 continue;
             }
             if (bank) {
