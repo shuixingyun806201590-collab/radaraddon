@@ -144,6 +144,7 @@ public class EoRackDevice extends LaserTargetingPodBlockEntity {
         Entity fired=OpticalWeaponService.fire(server,worldPosition,context);
         if(fired==null)return "§c武器未截获或发射失败";
         lastFire=server.getGameTime();
+        if(slot.kind()==LaserPodRackScan.KIND_VIKHR)flightLaser.syncRacks(player);
         RadarAddonNetwork.sendToClient(player,new LaserPodMunitionSpawnPacket(fired.getId(),fired.getUUID()));
         return "§a"+context.mode().name()+" 已发射";
     }

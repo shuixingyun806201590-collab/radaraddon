@@ -641,6 +641,8 @@ public final class RackSeekerTile {
             LaserPodRackEntry e = slots != null && i >= 0 && i < slots.size() ? slots.get(i) : null;
             byte k = e != null ? e.kind() : kind();
             count = e != null ? e.count() : 0;
+            if (e != null && k == LaserPodRackScan.KIND_VIKHR)
+                return vikhrLine(font, maxW, FlightPhotoWeapons.ammoText(e));
             name = LaserPodRackScan.zhName(k, count);
         } else {
             AirbornePylonSnap p = selectedSnap();
@@ -648,6 +650,8 @@ public final class RackSeekerTile {
                 name = p.hudTag();
                 count = p.count() & 0xFF;
                 tubes = p.tubeMax() & 0xFF;
+                if (p.kind() == LaserPodRackScan.KIND_VIKHR && tubes > 0)
+                    return vikhrLine(font, maxW, count + "/" + tubes);
             } else {
                 name = label == null || label.isEmpty() ? "SKR" : label;
             }
@@ -656,6 +660,11 @@ public final class RackSeekerTile {
         String line = tubes > 0 ? name + " " + count + "/" + tubes : name;
         if (font.width(line) > maxW) line = font.plainSubstrByWidth(line, maxW);
         return line;
+    }
+
+    private static String vikhrLine(Font font, int maxW, String ammo) {
+        String full = AirbornePylonSnap.hudTag(LaserPodRackScan.KIND_VIKHR) + " " + ammo;
+        return font.width(full) + font.width(slaved ? "SLAVE" : "CAGE") + 3 <= maxW ? full : ammo;
     }
 
     private static AirbornePylonSnap selectedSnap() {

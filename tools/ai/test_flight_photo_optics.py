@@ -46,7 +46,10 @@ def main():
     stub(client+'FlightPhotoRecognition', '''class FlightPhotoRecognition {
         static int scans;static boolean visible;
         static void tick(Object mc,long id){scans++;visible=true;}static void clear(){visible=false;}}''')
+    stub(P+'LaserPodRackScan', 'public class LaserPodRackScan {public static final byte KIND_VIKHR=47;}')
     stub(client+'FlightPhotoWeapons', '''class FlightPhotoWeapons {
+        static byte current=47;static FlightPhotoWeapons selected(){return new FlightPhotoWeapons();}
+        byte kind(){return current;}
         static boolean image;static boolean imageSelected(){return image;}}''')
     stub(client+'FlightPhotoSource', '''import net.minecraft.core.BlockPos;import net.minecraft.client.Minecraft;
         class FlightPhotoSource {
@@ -163,6 +166,8 @@ public class PhotoSessionProbe {
         start(0);state("TRACKING",0,EoClientSession.lastSentSequence(),true,true);step();closeLens();
         ok("AREA".equals(code())&&badge(),"persistent marker");
         ok(FlightPhotoBeam.live,"live laser remains after short T");
+        ok(controlsRack(),"background Vikhr keeps exact pod fire route");
+        FlightPhotoWeapons.current=46;ok(!controlsRack(),"no other background fire takeover");FlightPhotoWeapons.current=47;
         state("TRACKING",0,EoClientSession.lastSentSequence(),true,false);step();ok("MEM".equals(code())&&!FlightPhotoBeam.live&&aimPoint()==null,"pin shadow");
         for(int i=0;i<60;i++)step();ok(!active()&&"SRCH".equals(code()),"no indefinite pin memory");
         start(0);EoKeyLatch.press=EoKeys.TRACK;step();var old=p;p=new Vec3(36,0,64);

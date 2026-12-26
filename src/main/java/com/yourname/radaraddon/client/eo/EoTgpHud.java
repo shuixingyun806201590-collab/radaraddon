@@ -359,9 +359,12 @@ public final class EoTgpHud {
         }
         centered(g, font, line, L.cx, L.rangeY, SYM);
         String weapon = "NO WPN";
-        if (slots != null && sel >= 0 && sel < slots.size() && slots.get(sel).loaded()) {
+        if (slots != null && sel >= 0 && sel < slots.size()) {
             LaserPodRackEntry e = slots.get(sel);
-            weapon = LaserPodRackScan.zhName(e.kind(), e.count()) + " x" + Math.max(1, e.count());
+            if (e.kind() == LaserPodRackScan.KIND_VIKHR)
+                weapon = LaserPodRackScan.zhName(e.kind(), e.count()) + " " + FlightPhotoWeapons.ammoText(e);
+            else if (e.loaded())
+                weapon = LaserPodRackScan.zhName(e.kind(), e.count()) + " x" + Math.max(1, e.count());
         }
         EoStatePacket s = EoClientSession.state();
         String state = s == null || s.weaponState == null ? "" : s.weaponState;

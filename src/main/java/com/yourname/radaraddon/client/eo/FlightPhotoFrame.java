@@ -76,10 +76,10 @@ public final class FlightPhotoFrame {
         String mode = code == null ? "CAGE" : "MARK".equals(code) ? "SRCH" : code;
         int mx = r - 5 - font.width(mode), row = t + 5;
         EoTgpHud.text(g, font, mode, mx, row, "MEM".equals(mode) || "ACQ".equals(mode) ? warm : ink);
-        LaserPodRackEntry rack = FlightPhotoWeapons.selected();
+        LaserPodRackEntry rack = FlightPhotoWeapons.display();
         String store = "NO WPN";
         if (rack != null) {
-            String ammo = " " + rack.count();
+            String ammo = " " + FlightPhotoWeapons.ammoText(rack);
             int space = mx - l - 10 - font.width(ammo);
             store = font.plainSubstrByWidth(AirbornePylonSnap.hudTag(rack.kind()), space) + ammo;
             // A U below the frame denotes a selected station. Never imply a rack on an empty airframe.

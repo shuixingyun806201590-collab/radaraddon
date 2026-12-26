@@ -44,6 +44,7 @@ public class FleetCruisemissileEntity extends CruisemissiletansheEntity {
      if(!isRemoved()){
      com.yourname.radaraddon.munition.MissileBurnout.tick(this);
      if(getPersistentData().getLong("radaraddon_flight_step")!=level().getGameTime()
+        && !(round()==FleetRound.VIKHR && com.yourname.radaraddon.eo.OpticalWeaponService.owns(this))
         && !com.yourname.radaraddon.guidance.GuidanceAuthority.ownsSteering(this))
          FleetFlight.hold(this);
      entityData.set(AGE,flightAge()+1);FleetStages.tick(this);FleetExhaust.tick(this);

@@ -128,6 +128,38 @@ public final class OpticalWeaponService {
     public static boolean launching(ServerLevel level,BlockPos rack) {
         var scope=LAUNCH.get();return scope!=null && scope.level==level && scope.rack.equals(rack) && validContext(level,scope.context);
     }
+    /** Called on the actual APU-6 projectile, after rack stamping but before admission/Join. */
+    public static boolean bindVikhr(ServerLevel level, BlockPos rack, Entity e) {
+        WeaponLaunchContext c = flightContext(e);
+        OpticalLaserSpot spot = null;
+        if (owns(e)) {
+            // A selected source (including an explicitly selected cooperating pod) is never substituted.
+            if (c == null || c.mode() != WeaponSeekerMode.LASER || c.laserSourceId() == null) return false;
+            spot = OpticalLaserSources.get(level, c.laserSourceId(), c.laserCode());
+            if (spot == null) return false;
+        } else {
+            if (LAUNCH.get() != null) return false;
+            long ship = e.getPersistentData().getLong(com.yourname.radaraddon.BreadMissileVsSafety.NBT_LAUNCH_SHIP);
+            if (ship == 0) return true;
+            // A direct rack release has no selected station. Only one live on-board source is unambiguous.
+            for (var live : OpticalLaserSources.liveStations(level)) {
+                if (live.ownerShip() != ship) continue;
+                if (spot != null) return false;
+                spot = live;
+            }
+            if (spot == null) return true;
+            bind(e, new WeaponLaunchContext(spot.operator(), rack, WeaponSeekerMode.LASER, spot.target(),
+                    spot.point(), Vec3.ZERO, spot.tick(), spot.sourceId(), spot.code(), 1).withPodCue());
+        }
+        // Mirror the source for legacy consumers. EO remains the sole steering owner.
+        CompoundTag n = e.getPersistentData();
+        n.putUUID(LaserSpotGuidance.NBT_SPOT, spot.sourceId());
+        n.putInt(LaserSpotGuidance.NBT_LASER_CODE, spot.code());
+        n.putInt(LaserSpotGuidance.NBT_LASER_GROUP, spot.group());
+        n.putBoolean(LaserSpotGuidance.NBT_FROM_POD, true);
+        return true;
+    }
+
     /** A native launcher may serialize then restore within this request. Match its UUID and immutable contract. */
     public static void committedSpawn(ServerLevel level,BlockPos rack,Entity entity) {
         var scope=LAUNCH.get();

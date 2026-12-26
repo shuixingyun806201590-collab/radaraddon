@@ -32,7 +32,7 @@ public class LinkChecks {
  static void reset(){
   EoStations.stop(new net.minecraftforge.event.server.ServerStoppedEvent());EoRackStations.stop(new net.minecraftforge.event.server.ServerStoppedEvent());
   LaserPodRackScan.SLOTS.clear();RadarAddonNetwork.sent.clear();OpticalWeaponService.fires=0;OpticalWeaponService.firedContext=null;
-  OpticalLaserSources.clear(null);
+  OpticalLaserSources.clear(null);OpticalWeaponService.failFire=false;
   com.yourname.radaraddon.crew.CrewGun.owned=false;com.yourname.radaraddon.munition.MunitionLoad.denied=null;
   world=new ServerLevel();world.time=100;player=new ServerPlayer(world);player.at=Vec3.atCenterOf(RACK);player.seatedShip=SHIP;
   world.ships.put(RACK,SHIP);LaserPodRackScan.SLOTS.put(RACK,new LaserPodRackScan.Slot((byte)2,true));
@@ -159,6 +159,19 @@ public class LinkChecks {
  static void spot(LaserTargetingPodBlockEntity pod,UUID owner,boolean station,long ship,int group,Vec3 point,int code){
   OpticalLaserSources.spots.put(pod.eo().sourceId(),new OpticalLaserSpot(owner,station,ship,group,point,code));
  }
+ static void inventory(){
+  reset();LaserPodRackScan.SLOTS.put(RACK,new LaserPodRackScan.Slot(LaserPodRackScan.KIND_VIKHR,true));
+  LaserTargetingPodBlockEntity real=pod(12,SHIP);EoRackDevice d=begin(EoIntentPacket.BEGIN_FLIGHT_SUBVIEW);action(EoAction.LASER);
+  LaserTargetingPodBlockEntity nearer=pod(11,SHIP);
+  d.eo().launch=new WeaponLaunchContext(WeaponSeekerMode.LASER,real.eo().sourceId(),1688,0,player.id);
+  spot(real,player.id,true,SHIP,0,real.eoOrigin().add(0,0,-500),1688);
+  OpticalWeaponService.failFire=true;d.tryFireSelectedRack(player);
+  ok(OpticalWeaponService.fires==1&&real.refreshes==0&&real.syncs==0,"rejected Vikhr spawn cannot refresh or send inventory");
+  OpticalWeaponService.failFire=false;OpticalWeaponService.lastTube=true;d.tryFireSelectedRack(player);
+  OpticalWeaponService.lastTube=false;ok(!d.usable(),"last tube empties the rack before its inventory is sent");
+  ok(real.refreshes==1&&real.syncs==1&&real.syncedRevision==1&&player.id.equals(real.syncedTo),"successful Vikhr release syncs the refreshed physical inventory exactly once");
+  ok(nearer.refreshes==0&&nearer.syncs==0,"a closer same-aircraft pod cannot take over the inventory update");
+ }
  static void release(){
   reset();LaserTargetingPodBlockEntity real=pod(12,SHIP);EoRackDevice d=begin(EoIntentPacket.BEGIN_FLIGHT_SUBVIEW);action(EoAction.LASER);
   Vec3 point=real.eoOrigin().add(0,0,-500);UUID source=real.eo().sourceId();
@@ -167,6 +180,7 @@ public class LinkChecks {
   ok(d.eoFireReady(world)&&real.eo().tickCalls>0,"server release readiness rechecks the live linked physical pod");
   ok(source.equals(OpticalLaserSources.requestedSource)&&OpticalLaserSources.requestedCode==1688,"release queries the exact linked source and code");
   d.tryFireSelectedRack(player);ok(OpticalWeaponService.fires==1&&OpticalWeaponService.firedContext==valid,"valid physical source permits the selected laser weapon context to reach release");
+  ok(real.refreshes==0&&real.syncs==0,"other laser weapons leave the linked pod inventory alone");
   d.eo().launch=new WeaponLaunchContext(WeaponSeekerMode.LASER,UUID.randomUUID(),1688,0,player.id);
   ok(!d.eoFireReady(world),"cached context from another same-code source cannot release");
   d.eo().launch=new WeaponLaunchContext(WeaponSeekerMode.LASER,source,1688,0,UUID.randomUUID());ok(!d.eoFireReady(world),"cached context from another operator cannot release");
@@ -188,7 +202,7 @@ public class LinkChecks {
  }
  public static void main(String[]args){
   if(args.length>0&&args[0].equals("tick_retirement"))tickRetirement();
-  else{entry();selection();delegation();exitAndNonce();lifecycle();replacementAndModes();logout();release();tickRetirement();}
+  else{entry();selection();delegation();exitAndNonce();lifecycle();replacementAndModes();logout();release();inventory();tickRetirement();}
   System.out.println("Production flight/pod bridge: "+checks+" checks, "+failures+" failed");if(failures>0)System.exit(1);
  }
 }'''

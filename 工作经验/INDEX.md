@@ -105,7 +105,7 @@
 - 高速飞机动态舵面闪黑、明暗条纹、光照取样错位→[VS 装配体光照坐标](lessons/vs-contraption-light-coordinates.md)
 - [战壕接驳与损毁](lessons/front-sites.md) · 战役身份/增援/回收→[领奖](lessons/campaign-identity.md)；`支线战区炸不掉`→[战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机 一船两单位`→[互不删](lessons/taov-campaign-separation.md)/[船主](lessons/campaign-hull-owner.md)；`工业维`→[维度](lessons/campaign-dimension.md)；`核弹锁节点`→[3小时](lessons/campaign-nuke-lock.md)；岸舰RWR→[链路](lessons/campaign-asm-chain.md)；`来袭`→[CZ3](lessons/cz3-herald.md)
 - `光电 运镜 三圈 飞控 L/F`→[光电](lessons/eo-observation-authority.md)、[短 T 挂架与照射](lessons/flight-photo-optics.md)
-- `HUD干扰弹有弹不能发射 四联挂架不合并 发射后选中空管`→[挂架发射与分组](lessons/hud-rack-live-ammo.md)
+- `HUD干扰弹 四联挂架分组 旋风APU6首发丢架/不跟光点`→[挂架发射与分组](lessons/hud-rack-live-ammo.md)
 - `导弹过靶 AGM回追 关车悬停`→[气动](lessons/missile-aero-energy.md)；`弹入海`→[海面](lessons/fleet-sea-level.md)；`目标点-64 抢锁`→[ONX](lessons/onx-target-point.md)
 - 红外/AI/乘员→[排错](lessons/ir-ai-vehicle-capture.md)
 - `固定VS CAPT后打不中 擦过绕圈 目标点随弹偏移 离架MEMORY 无引擎热 旧船位 AamOrient反号 挂架锁太阳 2度60tick太阳延迟`→[红外发射接续](lessons/ir-rack-flight-handoff.md)

@@ -3,6 +3,7 @@ package com.yourname.radaraddon.client.eo;
 import com.yourname.radaraddon.LaserPodRackScan;
 import com.yourname.radaraddon.client.LaserPodClientController;
 import com.yourname.radaraddon.eo.WeaponSeekerMode;
+import com.yourname.radaraddon.fleet.FleetLauncherKind;
 import com.yourname.radaraddon.network.LaserPodRackEntry;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.lang.ref.WeakReference;
@@ -18,6 +19,13 @@ public final class FlightPhotoWeapons {
     private static LaserPodRackEntry result;
 
     public static LaserPodRackEntry selected() {
+        var entry = display();
+        if (entry == null || !entry.loaded()) return null;
+        return entry.kind() == LaserPodRackScan.KIND_VIKHR && entry.count() <= 0 ? null : entry;
+    }
+
+    /** The empty APU-6 remains mounted and visible, but cannot own a camera or EO lease. */
+    static LaserPodRackEntry display() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !VsPhysics.isLiveLevel(mc.level)) return null;
         var seat = mc.player.getVehicle();
@@ -29,20 +37,30 @@ public final class FlightPhotoWeapons {
             int i = LaserPodClientController.getSelectedRack();
             if (slots == null || i < 0 || i >= slots.size()) return null;
             pod = slots.get(i);
-            if (pod == null || !pod.loaded() || pod.rackPos() == null) return null;
-        } else if (!p.loaded() || p.pos() == null) {
+            if (pod == null || pod.rackPos() == null) return null;
+        } else if (p.pos() == null) {
             // An empty cockpit selection is authoritative. Never resurrect an older pod selection.
             return null;
         }
+        boolean loaded = p == null ? pod.loaded() : p.loaded();
+        byte kind = p == null ? pod.kind() : p.kind();
+        if (!loaded && kind != LaserPodRackScan.KIND_VIKHR) return null;
         Object current = p == null ? pod : p;
         if (lastSeat.get() == seat && lastTick == mc.player.tickCount && snapshot == current) return result;
         if (lastSeat.get() != seat) lastSeat = new WeakReference<>(seat);
         lastTick = mc.player.tickCount;
         snapshot = current;
-        var entry = p == null ? pod : new LaserPodRackEntry(p.pos(), true, Byte.toUnsignedInt(p.count()), p.kind());
+        var entry = p == null ? pod : new LaserPodRackEntry(p.pos(), loaded, Byte.toUnsignedInt(p.count()), kind);
         long id = VsPhysics.shipId(VsPhysics.seatedShip(mc.player));
         result = id != 0 && id == VsPhysics.shipId(VsPhysics.shipAt(mc.level, entry.rackPos())) ? entry : null;
         return result;
+    }
+
+    static String ammoText(LaserPodRackEntry entry) {
+        if (entry.kind() != LaserPodRackScan.KIND_VIKHR) return Integer.toString(entry.count());
+        int cap = FleetLauncherKind.VIKHR_APU6.cells;
+        int count = entry.loaded() ? Math.max(0, Math.min(cap, entry.count())) : 0;
+        return count + "/" + cap;
     }
 
     static boolean laserKind(byte kind) {

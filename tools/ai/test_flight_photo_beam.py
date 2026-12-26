@@ -75,12 +75,14 @@ public class VsPhysics {
 public class VS2ReflectionHelper {
     public static Vec3 transformDirectionToWorld(Object ship,Vec3 v){return v;}
 }""",
+    "@.fleet.FleetLauncherKind": """
+public enum FleetLauncherKind { VIKHR_APU6; public final int cells=6; }""",
     "@.LaserPodRackScan": """
 public class LaserPodRackScan {
-    public static final byte KIND_KH38MT=46,KIND_S25O=51;
-    public static boolean isLaserSeekerKind(byte k){return k==1;}
+    public static final byte KIND_KH38MT=46,KIND_VIKHR=47,KIND_S25O=51;
+    public static boolean isLaserSeekerKind(byte k){return k==1 || k==KIND_VIKHR;}
     public static boolean isDualModeBombKind(byte k){return k==4;}
-    public static boolean isOpticalSeekerKind(byte k){return k==46 || k==9 || k==1 || k==4;}
+    public static boolean isOpticalSeekerKind(byte k){return k==46 || k==9 || k==1 || k==4 || k==KIND_VIKHR;}
     public static boolean supportsOpticalMode(byte k,Object mode){return k==9;}
 """ + "".join("public static boolean is"+name+"Kind(byte k){return false;}" for name in
                ("PgWeapon", "RadarSeeker", "Rocket", "Cruise", "Glide", "Jdam", "Bomb", "Decoy",
@@ -129,6 +131,23 @@ public class BeamCheck {
     public static void main(String[] args){
         LaserPodClientController.slots=List.of(new LaserPodRackEntry(BlockPos.ZERO,true,1,(byte)46));
         assert FlightPhotoWeapons.imageSelected();
+        assert FlightPhotoWeapons.ammoText(FlightPhotoWeapons.display()).equals("1");
+        for(int n:new int[]{6,5,4,3,2,1,0,1}){
+            RackSeekerTile.active=new RackSeekerTile.Pylon(BlockPos.ZERO,n>0,(byte)n,(byte)47);
+            assert FlightPhotoWeapons.ammoText(FlightPhotoWeapons.display()).equals(n+"/6");
+            assert (FlightPhotoWeapons.selected()!=null)==(n>0);
+            assert !FlightPhotoWeapons.imageSelected();
+        }
+        RackSeekerTile.active=new RackSeekerTile.Pylon(BlockPos.ZERO,false,(byte)0,(byte)46);
+        assert FlightPhotoWeapons.display()==null && FlightPhotoWeapons.selected()==null;
+        RackSeekerTile.active=new RackSeekerTile.Pylon(new BlockPos(12,0,1),false,(byte)0,(byte)47);
+        assert FlightPhotoWeapons.display()==null && FlightPhotoWeapons.selected()==null;
+        RackSeekerTile.active=null;
+        for(boolean loaded:new boolean[]{false,true}){
+            LaserPodClientController.slots=List.of(new LaserPodRackEntry(BlockPos.ZERO,loaded,0,(byte)47));
+            assert FlightPhotoWeapons.ammoText(FlightPhotoWeapons.display()).equals("0/6");
+            assert FlightPhotoWeapons.selected()==null;
+        }
         rack(9);assert FlightPhotoWeapons.imageSelected();
         s.seekerMode=2;assert !FlightPhotoWeapons.imageSelected();
         RackSeekerTile.active=new RackSeekerTile.Pylon(new BlockPos(12,0,1),true,(byte)1,(byte)1);
