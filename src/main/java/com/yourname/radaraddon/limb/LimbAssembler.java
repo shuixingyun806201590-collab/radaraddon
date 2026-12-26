@@ -137,6 +137,45 @@ public final class LimbAssembler {
 		return n;
 	}
 
+
+    // Preview and capture must see the exact same cross-sections and glued decorations.
+    private static Set<BlockPos> occupied(BlockPos base, Direction facing, LimbChain chain) {
+		// LIMB-8b: every cell the chain holds (and the base, the fixed cells) is no segment's glued decoration
+		Set<BlockPos> taken = new HashSet<>();
+		taken.add(base);
+		for (int k : chain.fixed) {
+			taken.add(at(base, facing, k, 0, 0));
+		}
+		for (int[][] seg : chain.cells) {
+			for (int[] c : seg) {
+				taken.add(at(base, facing, c[0], c[1], c[2]));
+			}
+		}
+        return taken;
+    }
+
+    private static List<BlockPos> section(ServerLevel level, BlockPos base, Direction facing,
+                                          LimbChain chain, Set<BlockPos> taken, int j) {
+			List<BlockPos> ps = new ArrayList<>();
+			int k1 = Integer.MIN_VALUE;
+			for (int[] c : chain.cells.get(j)) {
+				ps.add(at(base, facing, c[0], c[1], c[2]));
+				k1 = Math.max(k1, c[0]);
+			}
+			glued(level, base, facing, ps, chain.hinges[j], j + 1 < chain.hinges.length ? chain.hinges[j + 1][0] - 1 : k1, taken);
+        return ps;
+    }
+
+    static boolean readyForS50(ServerLevel level, BlockPos base, Direction facing, int expected) {
+        LimbChain chain=LimbChain.parse(new LimbWorldCells(level,base,facing));
+        if (!chain.ok() || chain.hinges.length!=(expected==180 ? 15 : 3)) return false;
+        Set<BlockPos> taken=occupied(base,facing,chain);
+        int total=0;
+        for (int j=0;j<chain.cells.size();j++)
+            total+=section(level,base,facing,chain,taken,j).size();
+        return total==expected;
+    }
+
 	/** The player's message for a chain that did not lay out. */
 	static Component error(LimbChain chain, BlockPos base, Direction facing) {
 		BlockPos at = base.relative(facing, chain.errorAt);
@@ -196,30 +235,14 @@ public final class LimbAssembler {
 			return LimbAssembly.failed(error(chain, base, facing));
 		}
 		int f2 = facing.get2DDataValue();
-		// LIMB-8b: every cell the chain holds (and the base, the fixed cells) is no segment's glued decoration
-		Set<BlockPos> taken = new HashSet<>();
-		taken.add(base);
-		for (int k : chain.fixed) {
-			taken.add(at(base, facing, k, 0, 0));
-		}
-		for (int[][] seg : chain.cells) {
-			for (int[] c : seg) {
-				taken.add(at(base, facing, c[0], c[1], c[2]));
-			}
-		}
+        Set<BlockPos> taken=occupied(base,facing,chain);
 		LinkedHashMap<SuperGlueEntity, Integer> glue = new LinkedHashMap<>();
 		int total = 0;
 		// every part captures its own blocks first (nothing leaves the world if one cannot)
 		List<CranePartContraption> cons = new ArrayList<>();
 		List<BlockPos> anchors = new ArrayList<>();
 		for (int j = 0; j < chain.cells.size(); j++) {
-			List<BlockPos> ps = new ArrayList<>();
-			int k1 = Integer.MIN_VALUE;
-			for (int[] c : chain.cells.get(j)) {
-				ps.add(at(base, facing, c[0], c[1], c[2]));
-				k1 = Math.max(k1, c[0]);
-			}
-			glued(level, base, facing, ps, chain.hinges[j], j + 1 < chain.hinges.length ? chain.hinges[j + 1][0] - 1 : k1, taken);
+            List<BlockPos> ps=section(level,base,facing,chain,taken,j);
 			total += ps.size();
 			if (total > LimbChain.MAX_BLOCKS) {
 				return LimbAssembly.failed(msg("too_many_blocks", LimbChain.MAX_BLOCKS));

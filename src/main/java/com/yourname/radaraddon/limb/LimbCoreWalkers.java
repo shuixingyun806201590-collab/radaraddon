@@ -49,10 +49,18 @@ public final class LimbCoreWalkers {
 	static void auto(ServerLevel level, long id, List<LimbBaseBlockEntity> legs) {
 		if (legs.size() < 4 || id < 0 || BY_SHIP.containsKey(id) || manualOld.contains(id) || failed.contains(id)) return;
 		listen();
-		BY_SHIP.put(id, new LimbCoreWalker(id, level.dimension(), legs.get(0).getBlockPos().immutable()));
+        var walker=new LimbCoreWalker(id,level.dimension(),legs.get(0).getBlockPos().immutable());
+        if (StalkerCore.bound(id)!=null) walker.stalkerForward=LimbKinematics.forward(net.minecraft.core.Direction.WEST.get2DDataValue());
+        BY_SHIP.put(id,walker);
 	}
 
-	private LimbCoreWalkers() {}
+	static LimbCoreWalker forStalker(ServerLevel level,long id,BlockPos anchor) {
+        if (manualOld.contains(id) || failed.contains(id) || StalkerCore.bound(id)==null) return null;
+        listen();
+        return BY_SHIP.computeIfAbsent(id,k -> new LimbCoreWalker(k,level.dimension(),anchor));
+    }
+
+    private LimbCoreWalkers() {}
 
 	/** Whether ship {@code ship} runs on the new core. */
 	public static boolean enabled(long ship) {

@@ -65,6 +65,19 @@ public final class StalkerPathTest {
         check(p.valid && p.x > .9, "patrol without a target");
         p.choose(flat, 21, .5, 1, 0, 1, 6, Double.NaN, Double.NaN, b, s);
         check(p.valid && p.x < -.9, "return to patrol centre");
+        b.climb = b.high = 1;
+        CoreGround lip = (x,z) -> x <= -12 ? 3 : 0;
+        p = new StalkerPath();
+        p.choose(lip, .5, .5, -1, 0, 5.5, 6, -24, .5, b, s, 9);
+        check(p.valid && p.align && !p.wall && p.x > -.5, "S50 turns before the nose reaches a high ledge");
+        p.choose((x,z) -> x <= -12 ? 1 : 0, .5, .5, -1, 0, 5.5, 6, -24, .5, b, s, 9);
+        check(p.valid && !p.align && !p.wall && p.x < -.99, "S50 crosses a low step");
+        p.choose((x,z) -> Math.max(0, -x/3), .5, .5, -1, 0, 5.5, 6, -24, .5, b, s, 9);
+        check(p.valid && !p.wall && p.x < -.99, "S50 distinguishes a ramp from a single tall ledge");
+        p.choose((x,z) -> x <= -12 && z == 9 ? Double.NaN : 0, .5, .5, -1, 0, 5.5, 6, -24, .5, b, s, 9);
+        check(p.valid && p.x > -.99, "outer S50 pads avoid unloaded columns");
+        p.choose(lip, .5, .5, -1, 0, 1, 6, -24, .5, b, s);
+        check(p.valid && !p.align && p.x < -.99, "the small walker retains its short scan");
         System.out.println("StalkerPath: " + checks + " checks passed");
     }
 }

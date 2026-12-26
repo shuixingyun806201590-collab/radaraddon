@@ -1,0 +1,98 @@
+package com.yourname.radaraddon.limb;
+
+import com.yourname.radaraddon.campaign.soldier.SoldierMob;
+import com.yourname.radaraddon.campaign.soldier.SoldierSide;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import java.util.ArrayList;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** Share one bounded search per S50, never a single aim point. Reserve candidates for each flank. */
+final class StalkerGunTargets {
+    private static final int PERIOD=6, PER_SIDE=8;
+    private static final EntityTypeTest<net.minecraft.world.entity.Entity,SoldierMob> SOLDIERS=
+            EntityTypeTest.forClass(SoldierMob.class);
+    private final BlockPos core;
+    private final ArrayList<SoldierMob> soldiers=new ArrayList<>(48);
+    private final LivingEntity[] bodies=new LivingEntity[3*PER_SIDE];
+    private final double[] costs=new double[bodies.length];
+    private final int[] count=new int[3];
+    private final int[] selected=new int[bodies.length];
+    private ServerLevel level;
+    private Object ship;
+    private UUID held;
+    private boolean friendly;
+    private double rangeSq;
+    private int size,playerCursor;
+
+    StalkerGunTargets(BlockPos core) { this.core=core; }
+    int size() { return size; }
+    LivingEntity get(int i) { return bodies[selected[i]]; }
+
+    boolean allowed(LivingEntity entity) {
+        return entity!=null && !entity.getUUID().equals(held)
+                && StalkerPerception.mayHold(level,ship,friendly,entity);
+    }
+
+    boolean inRange(Vec3 origin,LivingEntity target) {
+        return origin!=null && target!=null && origin.distanceToSqr(target.getBoundingBox().getCenter())<=rangeSq;
+    }
+
+    void update(ServerLevel level,Object ship,Vec3 origin,boolean friendly,StalkerSense sense,UUID held) {
+        boolean first=this.level!=level || this.friendly!=friendly;
+        this.level=level;
+        this.ship=ship;
+        this.held=held;
+        this.friendly=friendly;
+        double range=StalkerSensorRules.vision(sense.rain,sense.storm,sense.nukeHaze);
+        rangeSq=range*range;
+        if (!first && Math.floorMod(sense.now+VsPhysics.shipId(ship),PERIOD)!=0) return;
+        java.util.Arrays.fill(bodies,null);
+        java.util.Arrays.fill(count,0);
+        size=0;
+        if (!friendly && level.getServer().isPvpAllowed()) {
+            var players=level.players();
+            int n=players.size(), limit=Math.min(n,24);
+            for (int i=0;i<limit;i++) consider(players.get((playerCursor+i)%n),origin,range);
+            if (n>0) playerCursor=(playerCursor+limit)%n;
+        }
+        level.getEntities(SOLDIERS,new AABB(origin,origin).inflate(range+16),
+                friendly ? StalkerGunTargets::enemy : StalkerGunTargets::allied,soldiers,48);
+        for (int i=0;i<soldiers.size();i++) consider(soldiers.get(i),origin,range);
+        soldiers.clear();
+        // Interleave so all 3 sectors still get a chance with a per-tick ray budget.
+        for (int i=0;i<PER_SIDE;i++) for (int sector=0;sector<3;sector++)
+            if (i<count[sector]) selected[size++]=sector*PER_SIDE+i;
+    }
+
+    private static boolean enemy(SoldierMob soldier) { return soldier.isAlive() && soldier.side()==SoldierSide.ENEMY; }
+    private static boolean allied(SoldierMob soldier) { return soldier.isAlive() && soldier.side()==SoldierSide.FRIENDLY; }
+
+    private void consider(LivingEntity e,Vec3 origin,double range) {
+        double dist=e.distanceToSqr(origin);
+        if (dist>(range+16)*(range+16) || !allowed(e)) return;
+        Vec3 pos=VsPhysics.pointToLocal(ship,e.position(),false);
+        if (pos==null) return;
+        double x=pos.x-core.getX()-.5, z=pos.z-core.getZ()-.5;
+        int sector=-x>Math.abs(z) ? 0 : z<0 ? 1 : 2;
+        int first=sector*PER_SIDE, end=first+count[sector];
+        double cost=dist*(e instanceof ServerPlayer ? .85 : 1);
+        int i=first;
+        while (i<end && costs[i]<=cost) i++;
+        if (i==first+PER_SIDE) return;
+        int last=Math.min(first+PER_SIDE-1,end);
+        for (int k=last;k>i;k--) {
+            bodies[k]=bodies[k-1];
+            costs[k]=costs[k-1];
+        }
+        bodies[i]=e;
+        costs[i]=cost;
+        if (count[sector]<PER_SIDE) count[sector]++;
+    }
+}

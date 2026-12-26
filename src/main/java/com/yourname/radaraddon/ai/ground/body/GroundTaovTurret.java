@@ -111,7 +111,7 @@ public final class GroundTaovTurret {
 	}
 
 	/** Sets {@code initialMass} of every TAOV ai_manager on the hull to {@code mass} (not when the mass is unreadable); a short state for the log. */
-	static String rebaseline(ServerLevel yard, Object ship, double mass) {
+	public static String rebaseline(ServerLevel yard, Object ship, double mass) {
 		Class<?> cls = load(MANAGER);
 		AABB box = VsPhysics.localBounds(ship);
 		if (cls == null || box == null || !(mass > 1.0) || !Double.isFinite(mass)) {

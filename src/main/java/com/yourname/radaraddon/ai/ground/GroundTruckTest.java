@@ -33,6 +33,14 @@ public final class GroundTruckTest {
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("radar_ai").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("s50")
+                        .then(Commands.literal("spawn").executes(c -> spawn(c.getSource(),"s50"))
+                                .then(Commands.literal("hostile").executes(c -> spawn(c.getSource(),"s50")))
+                                .then(Commands.literal("friendly").executes(c -> spawn(c.getSource(),"s50",true))))
+                        .then(Commands.literal("status").executes(c -> s50(c.getSource(),null)))
+                        .then(Commands.literal("combat")
+                                .then(Commands.literal("on").executes(c -> s50(c.getSource(),true)))
+                                .then(Commands.literal("off").executes(c -> s50(c.getSource(),false)))))
                 .then(guardCommands("n54"))
                 .then(guardCommands("n90m"))
                 .then(guardCommands("n1000"))
@@ -67,7 +75,22 @@ public final class GroundTruckTest {
         return 1;
     }
 
+    private static int s50(CommandSourceStack source, Boolean enabled) {
+        var unit=com.yourname.radaraddon.limb.StalkerCore.nearest(source.getLevel(),source.getPosition(),GroundCommands.RANGE);
+        if (unit==null) {
+            source.sendFailure(Component.literal("附近没有已就绪的 S50 猎杀蛛"));
+            return 0;
+        }
+        if (enabled!=null) unit.setEnabled(enabled);
+        source.sendSuccess(() -> Component.literal(unit.status()),false);
+        return 1;
+    }
+
     private static int spawn(CommandSourceStack source,String model) {
+        return spawn(source,model,false);
+    }
+
+    private static int spawn(CommandSourceStack source,String model,boolean friendly) {
         if (!(source.getEntity() instanceof ServerPlayer player) || source.getLevel().dimension() != Level.OVERWORLD) {
             source.sendFailure(Component.literal("请由主世界玩家执行"));
             return 0;
@@ -77,7 +100,7 @@ public final class GroundTruckTest {
             return 0;
         }
         double heading = Math.round(player.getYRot() / 90.0) * 90.0;
-        int gap = model.equals("n1000") ? 36 : 18;
+        int gap = model.equals("s50") ? 64 : model.equals("n1000") ? 36 : 18;
         Vec3 ahead = player.position().add(Vec3.directionFromRotation(0, (float) heading).scale(gap));
         BlockPos cell = BlockPos.containing(ahead);
         if (!source.getLevel().hasChunk(cell.getX() >> 4, cell.getZ() >> 4)) {
@@ -85,14 +108,17 @@ public final class GroundTruckTest {
             return 0;
         }
         int y = source.getLevel().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cell.getX(), cell.getZ());
-        GroundTankBuild build = GroundTankSpawner.request(source.getLevel(), model,
-                new Vec3(cell.getX() + .5, y, cell.getZ() + .5), heading);
+        Vec3 at=new Vec3(cell.getX() + .5, y, cell.getZ() + .5);
+        GroundTankBuild build = friendly
+                ? GroundTankSpawner.ally(source.getLevel(),at,com.yourname.radaraddon.compat.taov.TaovFactionBridge.teamKey(player),model,heading)
+                : GroundTankSpawner.request(source.getLevel(),model,at,heading);
         if (build == null) {
             source.sendFailure(Component.literal("TAOV 测试车蓝图不可用或生成队列已满（不会回退为普通 VS 船）"));
             return 0;
         }
         PENDING.put(player.getUUID(), build);
         source.sendSuccess(() -> Component.literal("正在前方" + gap + "格生成" + switch (model) {
+            case "s50" -> (friendly ? "友方" : "敌方")+" S50 猎杀蛛";
             case "truck" -> "卡车";
             case "ifv8" -> "八轮步战车";
             case "n54" -> "摩托化部队 N-54";
@@ -113,6 +139,13 @@ public final class GroundTruckTest {
             if (GroundTankSpawner.ok(build) && GroundTankSpawner.blueprintOf(build).guardTank())
                 com.yourname.radaraddon.campaign.FriendlyArmor.registerTestVehicle(build);
             ServerPlayer player = GroundTankSpawner.level(build).getServer().getPlayerList().getPlayer(entry.getKey());
+            if (player != null && GroundTankSpawner.blueprintOf(build).stalker()) {
+                player.sendSystemMessage(Component.literal(GroundTankSpawner.ok(build)
+                        ? "S50 猎杀蛛已装配，船号 "+GroundTankSpawner.shipId(build)+"。/radar_ai s50 status 查看状态，combat off 停止自动控制。"
+                        : "S50 生成失败，"+GroundTankSpawner.result(build)));
+                it.remove();
+                continue;
+            }
             if (player != null) player.sendSystemMessage(Component.literal(GroundTankSpawner.ok(build)
                     ? "测试车已生成（船" + GroundTankSpawner.shipId(build) + "）。先等待落地，再走到目标位置输入 /radar_ai ground goto ~ ~ ~ 4；状态 /radar_ai ground status，刹停 /radar_ai ground stop"
                         + ("ifv8".equals(GroundTankSpawner.blueprintOf(build).name)

@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public class GroundCoreBlockEntity extends BlockEntity {
 	private boolean unloading;
 	private String driveModel="";
+    private com.yourname.radaraddon.limb.StalkerCore stalker;
 	/** A failed IFV8 build must not arm itself later merely because it left the spawn queue. */
 	private boolean ifvCombatBlocked;
 	private boolean guardCombatBlocked;
@@ -29,6 +30,10 @@ public class GroundCoreBlockEntity extends BlockEntity {
 	/** 服务端 tick（{@link GroundCoreTicker}）。 */
 	void serverTick() {
 		if (level == null || level.isClientSide || !VsPhysics.isLiveLevel(level)) return;
+        if (stalker!=null && level instanceof net.minecraft.server.level.ServerLevel server) {
+            stalker.tick(server);
+            return; // The limb walker is the sole driver. A GroundPilot would take its lease.
+        }
 		if (level instanceof net.minecraft.server.level.ServerLevel server
 				&& !GroundGuardCasualties.tick(server, this, driveModel)) return;
 		GroundPilots.coreTick(level, worldPosition, facing(), driveModel);
@@ -54,8 +59,10 @@ public class GroundCoreBlockEntity extends BlockEntity {
 			GroundGuardCombat.coreRemoved(level, worldPosition);
 			GroundGuardCasualties.coreUnloaded(level, worldPosition);
 		}
+        if (stalker!=null) stalker.detach();
 		super.load(tag);
 		driveModel = tag.getString("DriveModel");
+        stalker = "s50".equals(driveModel) ? new com.yourname.radaraddon.limb.StalkerCore(this,tag) : null;
 		ifvCombatBlocked = tag.getBoolean("IfvCombatBlocked");
 		guardCombatBlocked = tag.getBoolean("GuardCombatBlocked");
 	}
@@ -63,6 +70,7 @@ public class GroundCoreBlockEntity extends BlockEntity {
 	@Override
 	protected void saveAdditional(net.minecraft.nbt.CompoundTag tag) {
 		super.saveAdditional(tag);
+        if (stalker!=null) stalker.save(tag);
 		if (!driveModel.isEmpty()) tag.putString("DriveModel", driveModel);
 		if (ifvCombatBlocked) tag.putBoolean("IfvCombatBlocked", true);
 		else tag.remove("IfvCombatBlocked");
@@ -97,19 +105,21 @@ public class GroundCoreBlockEntity extends BlockEntity {
 
 	@Override
 	public void setRemoved() {
+        if (stalker!=null) stalker.detach();
 		if (level != null && !level.isClientSide) {
 			GroundIfvCombat.coreRemoved(level, worldPosition);
 			GroundGuardCombat.coreRemoved(level, worldPosition);
 			GroundGuardCasualties.coreUnloaded(level, worldPosition);
 			GroundCores.removed(level, worldPosition);
 			// 区块卸载也会走到这里：只有真被拆 / 打掉才让 AI 放手并驻车
-			if (!unloading && VsPhysics.isLiveLevel(level)) GroundPilots.coreBroken(level, worldPosition, facing());
+			if (!unloading && stalker==null && VsPhysics.isLiveLevel(level)) GroundPilots.coreBroken(level, worldPosition, facing());
 		}
 		super.setRemoved();
 	}
 
 	@Override
 	public void onChunkUnloaded() {
+        if (stalker!=null) stalker.detach();
 		unloading = true;
 		if (level != null && !level.isClientSide) {
 			GroundIfvCombat.coreRemoved(level, worldPosition);

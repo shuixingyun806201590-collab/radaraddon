@@ -40,6 +40,11 @@ public final class BreadHmgCbcRound {
 
 	/** One round from {@code from} along {@code dir}; {@code ownShip} 0 on the ground; {@code owner} may be null (redstone). */
 	public static Result fire(ServerLevel level, Vec3 from, Vec3 dir, long ownShip, Entity owner) {
+        return fire(level,from,dir,ownShip,owner,null);
+    }
+
+    static Result fire(ServerLevel level, Vec3 from, Vec3 dir, long ownShip, Entity owner,
+                       net.minecraft.world.entity.LivingEntity target) {
 		if (level == null || from == null || dir == null || dir.lengthSqr() < 1.0E-8) return Result.NO_ROUND;
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) return Result.NO_ROUND;
 		Vec3 u = dir.normalize();
@@ -66,7 +71,9 @@ public final class BreadHmgCbcRound {
 		round.setTracer(true);
 		if (owner != null) round.setOwner(owner);
 		if (ownShip != 0L) round.getPersistentData().putLong(LaunchIdentity.NBT_HOST_SHIP, ownShip);
-		return level.addFreshEntity(round) ? Result.FIRED : Result.NO_ROUND;
+		if (target!=null && !com.yourname.radaraddon.limb.StalkerShot.authorize(level,ownShip,round,target))
+            return Result.BLOCKED;
+        return level.addFreshEntity(round) ? Result.FIRED : Result.NO_ROUND;
 	}
 
 	private static Entity create(ServerLevel level) {

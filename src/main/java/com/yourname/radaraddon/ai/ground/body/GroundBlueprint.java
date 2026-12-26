@@ -137,6 +137,8 @@ public final class GroundBlueprint {
 		return "rcws".equals(kind);
 	}
 
+	public boolean stalker() { return "s50".equals(name) && "stalker".equals(kind); }
+
 	public boolean unarmed() { return "unarmed".equals(kind); }
 
 	/** Imported Guards tanks use the original hull orientation even after their guns are enabled. */
@@ -144,7 +146,7 @@ public final class GroundBlueprint {
 
 	/** Imported hulls retain their original core-facing block orientation. */
 	public double localHeading() {
-		if (unarmed() || guardTank()) {
+		if (unarmed() || guardTank() || stalker()) {
 			int i = positions.indexOf(core);
 			if (i >= 0 && states.get(i).hasProperty(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING))
 				return states.get(i).getValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING).toYRot();

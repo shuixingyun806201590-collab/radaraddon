@@ -1,10 +1,11 @@
 package com.yourname.radaraddon.limb;
 
 import com.yourname.radaraddon.limb.core.CoreGround;
+import com.yourname.radaraddon.limb.core.CorePlanner;
 
 /** Short horizon in the ship's world. One choice per scan, no terrain or world references retained. */
 final class StalkerPath {
-    static final int SCAN_TICKS = 5, LOOK = 6;
+    static final int SCAN_TICKS = 5, LOOK = 6, S50_LOOK = 16;
     private static final double SIDE_STEP = Math.PI / 8;
     double x, z;
     boolean wall, valid, align;
@@ -14,6 +15,15 @@ final class StalkerPath {
 
     void choose(CoreGround ground, double px, double pz, double fx, double fz, double width, double maxRise,
                 double tx, double tz, StalkerBrain brain, StalkerSense s) {
+        choose(ground, px, pz, fx, fz, width, maxRise, tx, tz, brain, s, 0);
+    }
+
+    void choose(CoreGround ground, double px, double pz, double fx, double fz, double width, double maxRise,
+                double tx, double tz, StalkerBrain brain, StalkerSense s, double s50FootSpan) {
+        // S50's nose extends 9.4 blocks from the centre. Leave another six for turning and braking.
+        boolean large = s50FootSpan > 0;
+        int look = large ? S50_LOOK : LOOK;
+        if (large) maxRise = Math.min(maxRise, CorePlanner.STEP_MAX);
         if (!home) {
             home = true;
             patrolX = lastX = px;
@@ -34,7 +44,7 @@ final class StalkerPath {
         boolean flank = brain.state == StalkerBrain.FLANK || exposed;
         boolean back = brain.retreat || wounded;
         if (wounded) maxRise = Math.min(1.05, maxRise);
-        for (int d = 1; d <= LOOK; d++) {
+        for (int d = 1; d <= look; d++) {
             double top = ground.top(cell(px + fx*d), cell(pz + fz*d));
             if (!Double.isFinite(top) || top - floor > maxRise || top - floor < -2) {
                 align = true;
@@ -64,12 +74,14 @@ final class StalkerPath {
             if (enemy && (back && dot > -.2 || exposed && dot > .55)) continue;
             double score = -Math.abs(a) + .18 * (ux * previousX + uz * previousZ);
             boolean clear = true, climb = false;
-            double centralGain = 0;
+            double centralGain = 0, padApproach = floor;
             // Sample both shoulders. A wall must offer a reachable top across the body, not a lone pillar.
-            for (int lane = 0; lane < 3 && clear; lane++) {
-                double lateral = lane == 0 ? 0 : lane == 1 ? width : -width;
-                double last = floor;
-                for (int d = 1; d <= LOOK; d++) {
+            for (int lane = 0; lane < (large ? 5 : 3) && clear; lane++) {
+                boolean pad = lane >= 3;
+                double lateral = lane == 0 ? 0 : (lane % 2 == 1 ? 1 : -1) * (pad ? s50FootSpan : width);
+                double last = pad ? padApproach : floor;
+                // The two extra lanes only sample the coming footfalls outside the hull.
+                for (int d = pad ? look - LOOK : 1; d <= look; d++) {
                     int cx = cell(px + ux*d - uz*lateral), cz = cell(pz + uz*d + ux*lateral);
                     double top = ground.top(cx, cz);
                     if (!Double.isFinite(top)) { clear = false; break; }
@@ -78,10 +90,12 @@ final class StalkerPath {
                     double rise = top - last;
                     if (rise < (wounded ? -1.1 : -2.0) || top - floor > 8 || rise > maxRise
                             || ground.solid(cx, (int)Math.ceil(top)+1, cz)) { clear = false; break; }
-                    if (rise > 2.5) {
+                    if (rise > CorePlanner.STEP_MAX) {
                         if (back || brain.climb < .4) { clear = false; break; }
                         climb = true;
                     }
+                    // A continuous uphill approach has already gained height before the outer pads arrive.
+                    if (lane == 0 && d == look - LOOK - 1) padApproach = top;
                     last = top;
                 }
                 if (lane == 0) centralGain = last - floor;

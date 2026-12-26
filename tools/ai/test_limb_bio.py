@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[2]
 CASES = (
     "LimbMountTest", "LimbJointMotionTest", "CapsuleBoxTest", "LimbInstinctTest",
-    "StalkerBrainTest", "StalkerSensorTest", "StalkerPathTest", "CrawlSimTest",
+    "StalkerGunAimTest", "StalkerBrainTest", "StalkerSensorTest", "StalkerPathTest", "CrawlSimTest",
     "TentacleWheelTest", "TentacleIkTest", "TentacleIk2Test", "MovingPoseTest",
     "SlideTest", "JointSmoothTest", "ClawGuideTest", "ClawRouteTest", "ToolPoseTest",
     "StationRulesTest",

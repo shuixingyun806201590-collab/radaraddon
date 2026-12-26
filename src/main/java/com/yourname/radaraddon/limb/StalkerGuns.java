@@ -1,0 +1,151 @@
+package com.yourname.radaraddon.limb;
+
+import com.yourname.radaraddon.ai.ground.secondary.GroundSecondaryBallistics;
+import com.yourname.radaraddon.ai.ground.secondary.GroundSecondaryGuns;
+import com.yourname.radaraddon.ai.ground.secondary.GroundSecondaryReload;
+import com.yourname.radaraddon.ai.ground.secondary.GroundSecondaryRules;
+import com.yourname.radaraddon.bread.block.BreadHmgAccess;
+import com.yourname.radaraddon.bread.block.BreadHmgAim;
+import com.yourname.radaraddon.bread.block.BreadHmgBlock;
+import com.yourname.radaraddon.bread.block.BreadHmgCbcRound;
+import com.yourname.radaraddon.bread.block.BreadHmgFire;
+import com.yourname.radaraddon.bread.block.BreadHmgGun;
+import com.yourname.radaraddon.bread.block.BreadHmgRules;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
+import com.yourname.radaraddon.rcws.RcwsBallistics.Vec3d;
+import com.yourname.radaraddon.turret.TurretSignals;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
+
+/** Only the three original, hull-mounted S50 guns. No global registration or latched trigger. */
+final class StalkerGuns {
+    private static final int ATTEMPTS=2;
+    private static final double MIN_DOT=Math.cos(Math.toRadians(GroundSecondaryRules.AIM_TOLERANCE));
+    private final BlockPos core;
+    private final BlockPos[] mounts;
+    private final int[] cursor=new int[3];
+    private final Vec3[] localTargets=new Vec3[24];
+    private final StalkerGunLine sight=new StalkerGunLine();
+
+    StalkerGuns(BlockPos core) {
+        this.core=core.immutable();
+        mounts=new BlockPos[]{core.offset(-3,0,0),core.offset(7,0,-5),core.offset(7,0,5)};
+    }
+
+    void stop() {
+        java.util.Arrays.fill(cursor,0);
+        // Ammo, reload timing, last shot and player controls all belong to the real BE.
+    }
+
+    void tick(ServerLevel level,Object ship,boolean friendly,StalkerGunTargets targets) {
+        long id=VsPhysics.shipId(ship);
+        StalkerCore owner=StalkerCore.bound(id);
+        if (owner==null || !core.equals(owner.position()) || owner.friendly()!=friendly
+                || !VsPhysics.isLiveLevel(level) || !owner.owns(level,ship)) return;
+        long now=level.getGameTime();
+        int count=targets.size();
+        if (count>0) java.util.Arrays.fill(localTargets,null);
+        for (int i=0;i<mounts.length;i++) {
+            BlockPos p=mounts[i];
+            BlockEntity be=ExistingBlockEntities.get(level,p);
+            if (!(be instanceof BreadHmgGun gun) || count==0 && gun.belt()>0
+                    || !automatic(level,id,p,be,gun,now)) continue;
+            // The original VMod guns are empty and have never fired. A spent gun retains HmgShot
+            // across unloads, so reattaching an AI cannot bypass a belt change.
+            if (gun.belt()==0 && gun.lastShotTick()==0) {
+                gun.setBelt(BreadHmgRules.BELT);
+                BreadHmgAccess.changed(be);
+            } else if (gun.belt()==0) {
+                GroundSecondaryReload.service(be,now);
+            }
+            if (count==0 || gun.belt()<=0 || !GroundSecondaryRules.cooled(now,gun.lastShotTick(),gun.fireIntervalTicks())) continue;
+            Direction face=be.getBlockState().getValue(BreadHmgBlock.FACING);
+            Vec3 origin=Vec3.atCenterOf(p), center=VsPhysics.pointToWorld(ship,origin,false);
+            if (!finite(center)) continue;
+            // One cursor per gun. Move past concealed candidates even when the ray budget is exhausted.
+            int start=cursor[i]%count;
+            for (int c=0,tried=0;c<count && tried<ATTEMPTS;c++) {
+                int index=(start+c)%count;
+                LivingEntity target=targets.get(index);
+                if (!targets.inRange(center,target)) continue;
+                Vec3 local=index<localTargets.length ? localTargets[index] : null;
+                if (local==null) {
+                    local=VsPhysics.pointToLocal(ship,target.getBoundingBox().getCenter(),false);
+                    if (index<localTargets.length) localTargets[index]=local;
+                }
+                if (local==null) continue;
+                Vec3 delta=local.subtract(origin);
+                if (!StalkerGunAim.possible(delta.x,delta.y,delta.z,delta.x*face.getStepX()+delta.z*face.getStepZ())
+                        || !targets.allowed(target)) continue;
+                cursor[i]=index+1;
+                tried++;
+                if (fire(level,ship,id,p,be,gun,face,center,targets,target,now)) {
+                    cursor[i]=index;
+                    break;
+                }
+            }
+        }
+    }
+
+    private static boolean automatic(ServerLevel level,long id,BlockPos p,BlockEntity be,BreadHmgGun gun,long now) {
+        if (be.isRemoved() || be.getLevel()!=level || !be.getBlockState().is(MianbaosModernwarfareModBlocks.HEAVYMACHINEGUN.get())
+                || !be.getBlockState().hasProperty(BreadHmgBlock.FACING) || VsPhysics.shipId(VsPhysics.shipAt(level,p))!=id
+                || gun.triggerUntil()>now || gun.reloadUntil()!=Long.MIN_VALUE || GroundSecondaryGuns.manual(level,be,p)) return false;
+        // TurretSignals reads the six neighbouring cells. Never ask it to bring in a missing column.
+        for (int x=(p.getX()-1)>>4;x<=(p.getX()+1)>>4;x++)
+            for (int z=(p.getZ()-1)>>4;z<=(p.getZ()+1)>>4;z++)
+                if (level.getChunkSource().getChunkNow(x,z)==null) return false;
+        return !TurretSignals.powered(level,p);
+    }
+
+    private boolean fire(ServerLevel level,Object ship,long id,BlockPos p,BlockEntity be,BreadHmgGun gun,Direction face,
+                         Vec3 center,StalkerGunTargets targets,LivingEntity target,long now) {
+        Vec3 at=target.getBoundingBox().getCenter(), motion=target.getDeltaMovement();
+        Vec3 dir=at.subtract(center).normalize();
+        if (!finite(motion) || !finite(dir)) return false;
+        for (int attempt=0;attempt<3;attempt++) {
+            Vec3 built=BreadHmgAim.toBuilt(level,p,dir);
+            if (!finite(built) || built.lengthSqr()<1.e-8) return false;
+            double[] aim=BreadHmgRules.relAim(built.x,built.y,built.z,face.toYRot());
+            // The first provisional pose can point outside the arc. Only a valid final pose may be applied.
+            Vec3[] pose=BreadHmgAim.pose(level,p,face,aim[0],aim[1]);
+            Vec3 muzzle=pose[0], axis=pose[1];
+            if (!finite(muzzle) || !finite(axis) || axis.lengthSqr()<.99 || muzzle.distanceToSqr(center)>16) return false;
+            Vec3 spawn=muzzle.add(axis.scale(BreadHmgCbcRound.SPAWN_AHEAD));
+            Vec3 own=VsPhysics.pointVelocity(ship,muzzle);
+            if (!finite(own)) return false;
+            own=own.scale(1.0/20);
+            var shot=GroundSecondaryBallistics.hmg(v(spawn),v(at),v(motion),v(own),BreadHmgCbcRound.SPEED,12);
+            if (shot==null) return false;
+            double dot=v(axis).dot(shot.direction());
+            if (attempt<2 && dot<.9999995) {
+                double arm=spawn.subtract(center).dot(axis);
+                dir=mc(StalkerGunAim.correct(v(axis),shot.direction(),shot.ticks()*BreadHmgCbcRound.SPEED,arm));
+                continue;
+            }
+            if (!(dot>=MIN_DOT) || !StalkerGunAim.inside(aim[0],aim[1])) return false;
+            Vec3 start=center.lerp(muzzle,StalkerGunAim.exit(face.toYRot(),aim[0],aim[1]));
+            Vec3 launch=axis.scale(BreadHmgCbcRound.SPEED).add(own);
+            if (!sight.clear(level,ship,start,muzzle,spawn,launch,shot.ticks(),target,targets)
+                    || !targets.allowed(target) || !targets.inRange(center,target)
+                    || ExistingBlockEntities.get(level,p)!=be || !automatic(level,id,p,be,gun,now)) return false;
+            // BreadHmgControl applies a new pose directly. Native fire rechecks the muzzle against the
+            // ship, the actual belt and the gun's last-shot tick. No trigger is left behind on handoff.
+            gun.setAim(aim[0],aim[1]);
+            boolean fired=BreadHmgFire.fireS50(level,p,be.getBlockState(),be,target);
+            if (fired && gun.belt()==0) GroundSecondaryReload.service(be,now);
+            return fired;
+        }
+        return false;
+    }
+
+    static boolean finite(Vec3 p) { return p!=null && Double.isFinite(p.lengthSqr()); }
+    static Vec3d v(Vec3 p) { return new Vec3d(p.x,p.y,p.z); }
+    static Vec3 mc(Vec3d p) { return new Vec3(p.x(),p.y(),p.z()); }
+}

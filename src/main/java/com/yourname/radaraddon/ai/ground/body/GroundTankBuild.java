@@ -93,6 +93,7 @@ public final class GroundTankBuild {
 	boolean taov;
     String alliedTeam, frontSlug;
     private boolean frontStamped;
+    private Object s50Identity;
 	/** GV-16: the TAOV schematic ({@link GroundTaovSpawn#keyFor}); null on the old path. */
 	@Nullable
 	String taovKey;
@@ -358,6 +359,7 @@ public final class GroundTankBuild {
 				return;
 			}
 			shipId = id[0];
+            if (bp.stalker()) s50Identity=GroundTaovSpawn.stalkerIdentity(level,shipId);
             // Persist this spawn's identity before assembly. TAOV may later reuse the same ship number.
             if(frontSlug!=null && VsPhysics.shipById(level,shipId) instanceof org.valkyrienskies.core.api.ships.ServerShip hull){
                 hull.setSlug(frontSlug);
@@ -366,6 +368,10 @@ public final class GroundTankBuild {
 			step = 1;
 			return;
 		}
+        if (bp.stalker() && (s50Identity==null || s50Identity!=GroundTaovSpawn.stalkerIdentity(level,shipId))) {
+            finish(false,"S50 已回池或所属实例已更换");
+            return;
+        }
 		if (step == 1) {
 			ship = VsPhysics.shipById(level, shipId);
 			if (ship == null) {
@@ -389,6 +395,24 @@ public final class GroundTankBuild {
 			step = 2;
 			return;
 		}
+        if (step==2 && bp.stalker()) {
+            // The matching S50 ground core owns assembly. TAOV also uses it on direct /cai spawn.
+            var core=com.yourname.radaraddon.limb.StalkerCore.bound(shipId);
+            if (VsPhysics.shipId(VsPhysics.shipById(level,shipId))!=shipId) {
+                finish(false,"S50 船体已回池或更换");
+                return;
+            }
+            if (core!=null && core.ready()) {
+                telYard=core.position();
+                finish(true,core.status());
+            } else if ((core!=null && core.failed()) || ++waited>=TAOV_MOUNT_WAIT) {
+                finish(false,core==null ? "未找到匹配的 S50 地面核心" : core.status());
+                if (core!=null) core.abortBuild(level,ship);
+                else if (s50Identity!=null && GroundTaovSpawn.stalkerIdentity(level,shipId)==s50Identity)
+                    com.verr1.taov.unstable.AIServer.MANAGER.discard(shipId);
+            }
+            return;
+        }
         if (step == 2 && bp.unarmed()) {
             if (com.yourname.radaraddon.arena.TaovAiBridge.pooled(shipId)) {
                 finish(false, "TAOV " + bp.name + " returned to pool during initialization");
@@ -470,6 +494,8 @@ public final class GroundTankBuild {
 
 	/** Spawn point height over the ground: the blueprint's centre of mass + {@link #TAOV_DROP}, else the T-72's {@link #TAOV_LIFT}. */
 	static double taovLift(GroundBlueprint bp) {
+        // Assembled S50 feet stand ~9.14 blocks below the hip. Allow for four ticks of settling.
+        if (bp.stalker()) return 11.5;
 		return bp.comHeight > 0.5 && !"t72".equals(bp.name) ? bp.comHeight + TAOV_DROP : TAOV_LIFT;
 	}
 
@@ -497,7 +523,7 @@ public final class GroundTankBuild {
 	}
 
 	private void finish(boolean success, String why) {
-		if (success && taov && shipId > 0) {
+		if (success && taov && shipId > 0 && !bp.stalker()) {
 			// GV-16: TAOV hands out pooled ship ids again: the debit / bar of the last hull on this id is not this one's. The bar is set now,
 			// from the full-health mass, not left to the 100 t default (11-03 log: one AP hit debited 30 t from a 14 t T-72)
 			AiCombatMass.clear(shipId);

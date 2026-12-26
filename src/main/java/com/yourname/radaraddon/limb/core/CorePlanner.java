@@ -144,7 +144,9 @@ public final class CorePlanner {
 					>= t0[best]-Math.min(0.75,offNeutral(best,s)*0.4)) continue;
 			double margin=supportMargin(s,i,-1);
 			if (stalkerGait && tripod) {
-				if (shortStep && margin >= -Math.min(5.5, h0*1.5)
+				// The S50 rear pads sit over five blocks to each side even with the legs vertical.
+				double span = s50 ? h0 : Math.min(5.5, h0*1.5);
+				if (shortStep && margin >= -span
 						|| mode[i] == CoreTargets.FOOT_READY && margin >= 0) best=i;
 			} else if (margin>=0 || (brace==null && tripod && margin>=-Math.min(2.5,h0*.55)
 					&& supported(s)>=3 && s.tilt()<14 && Math.abs(s.v[1])<1.5)) best=i;
@@ -216,8 +218,14 @@ public final class CorePlanner {
 	private final double[] halfRange;
 	/** The tick's time (s), for the stroke limit in #targets. */
 	private double tickNow;
+	private final boolean s50;
 
 	public CorePlanner(CoreLeg[] legs, double[] comB, double[][] hullBoxes) {
+		this(legs, comB, hullBoxes, null);
+	}
+
+	public CorePlanner(CoreLeg[] legs, double[] comB, double[][] hullBoxes, double[] stalkerForward) {
+		s50 = stalkerForward != null;
         origin=comB.clone();
         orders=new FootOrders(legs.length);
         customDue=new double[legs.length];
@@ -256,7 +264,12 @@ public final class CorePlanner {
 		h0 = h / n;
 		crouchDepth = CROUCH_SHARE * stand;
 		legRise = Math.max(0.0, rise);
-		setDirection(comB, dirB);
+		setDirection(comB, s50 ? stalkerForward : dirB);
+	}
+
+	/** The S50 hip rotates inside its own 2x2x2 socket. Keep checking the arm outside that cube's circumsphere. */
+	double socketRadius(CoreLeg leg) {
+		return s50 && leg.radius == 1 ? Math.sqrt(3) : .9;
 	}
 
 	/** The walk direction (body frame, horizontal): groups, stride and the top speed follow it. */
@@ -378,7 +391,7 @@ public final class CorePlanner {
 		double[][] at = {{0, 0, 0}, {0, WORK_TOL, 0}, {0, -WORK_TOL, 0}, {ax * WORK_TOL, 0, az * WORK_TOL}, {-ax * WORK_TOL, 0, -az * WORK_TOL}};
 		for (double[] d : at) {
 			CorePose p = l.solve(new double[] {tb[0] + d[0], tb[1] + d[1], tb[2] + d[2]});
-			if (p.miss > 2.0 * CoreLeg.REACH_TOL || CoreClip.hull(p.points, l.radius, hullBoxes, l.hip, 0.9) > CLIP_OK) {
+			if (p.miss > 2.0 * CoreLeg.REACH_TOL || CoreClip.hull(p.points, l.radius, hullBoxes, l.hip, socketRadius(l)) > CLIP_OK) {
 				return false;
 			}
 		}
@@ -554,7 +567,7 @@ public final class CorePlanner {
                 double[] bias=profile.sample(i,phase);
                 CorePose custom=leg.solve(s.toBody(fw),bias,profile.shaped[i]);
                 if(custom.miss<=Math.max(.07,poses[i].miss+(profile.shaped[i]?.025:0))
-                    && CoreClip.hull(custom.points,leg.radius,hullBoxes,leg.hip,.9)<=CLIP_OK){
+                    && CoreClip.hull(custom.points,leg.radius,hullBoxes,leg.hip,socketRadius(leg))<=CLIP_OK){
                     double depth=intrusion(custom,leg,s,g);
                     if(depth<=.035 || (profile.shaped[i] && lgF==null && surfN[1]>.9
                             && depth<=intrusion(poses[i],leg,s,g)+.001)) poses[i]=custom;
@@ -613,7 +626,7 @@ public final class CorePlanner {
 			CorePose candidate=profile!=null && profile.shaped[i] && jump==JUMP_NONE ?
                     leg.solve(s.toBody(raised),profile.sample(i,phase),true):leg.solve(s.toBody(raised));
 			double next=intrusion(candidate,leg,s,g);
-			if(next>=depth || CoreClip.hull(candidate.points,leg.radius,hullBoxes,leg.hip,0.9)>CLIP_OK) break;
+			if(next>=depth || CoreClip.hull(candidate.points,leg.radius,hullBoxes,leg.hip,socketRadius(leg))>CLIP_OK) break;
 			pose=candidate;
 			depth=next;
 		}
@@ -1233,7 +1246,7 @@ public final class CorePlanner {
 		if (p.miss > 2.0 * CoreLeg.REACH_TOL) {
 			return false;
 		}
-		if (CoreClip.hull(p.points, l.radius, hullBoxes, l.hip, 0.9) > CLIP_OK) {
+		if (CoreClip.hull(p.points, l.radius, hullBoxes, l.hip, socketRadius(l)) > CLIP_OK) {
 			return false;
 		}
 		double[][] wp = new double[p.points.length][];

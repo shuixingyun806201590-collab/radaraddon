@@ -29,6 +29,7 @@ public final class GroundShipReset {
 			TrackRowWatch.forget(shipId);
 			com.yourname.radaraddon.vehicle.wheel.TrackCrushQueue.forget(shipId);
 			com.yourname.radaraddon.campaign.FriendlyArmor.forget(shipId);
+            com.yourname.radaraddon.limb.StalkerCore.pooled(shipId);
             GroundNavGoto.stop(shipId);       // stop before removing the old pilot
 			GroundPilots.forget(shipId);      // discard pinned model, intent and driver together
 			if (test) RadarAddonMod.LOGGER.info("[GV-12] ship {} went back to TAOV's pool: its test-tank AI and ground state dropped", shipId);

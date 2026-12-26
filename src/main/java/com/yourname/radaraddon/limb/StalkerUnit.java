@@ -31,6 +31,9 @@ final class StalkerUnit {
     private final StalkerDrive drive=new StalkerDrive();
     private final StalkerPerception sensor=new StalkerPerception();
     private LimbTentacle arm;
+    private StalkerCore owner;
+    private StalkerGuns guns;
+    private StalkerGunTargets candidates;
     private UUID pursuing;
     private long started, nextServo, nextScrape, nextSpark;
     private int slams, stalled;
@@ -46,19 +49,60 @@ final class StalkerUnit {
 
     static boolean active(long id) { return ACTIVE.containsKey(id); }
 
+    static boolean authorized(long id,LivingEntity body) {
+        var unit=ACTIVE.get(id);
+        return unit!=null && unit.owner!=null && unit.candidates!=null && unit.candidates.allowed(body)
+                && (unit.arm==null || !body.getUUID().equals(unit.arm.heldId()));
+    }
+
+    static boolean bind(ServerLevel level,long id,BlockPos[] parts,StalkerCore owner) {
+        if (ACTIVE.size()>=MAX_ACTIVE || ACTIVE.containsKey(id)) return false;
+        StalkerUnit unit=new StalkerUnit(level,id,owner.friendly(),parts);
+        unit.owner=owner;
+        unit.guns=new StalkerGuns(owner.position());
+        unit.candidates=new StalkerGunTargets(owner.position());
+        if (ExistingBlockEntities.get(level,parts[4]) instanceof LimbBaseBlockEntity tip)
+            unit.arm=tip.tentacleControl();
+        ACTIVE.put(id,unit);
+        return true;
+    }
+
+    static void drop(StalkerCore owner,long id) {
+        StalkerUnit unit=ACTIVE.get(id);
+        if (unit!=null && unit.owner==owner) {
+            ACTIVE.remove(id);
+            unit.stop();
+        }
+    }
+
+    static String describe(long id) {
+        StalkerUnit old=ACTIVE.get(id);
+        if (old==null) return "猎杀蛛未启用";
+        return "Stalker " + (old.friendly ? "友方 " : "敌方 ") + NAMES[old.brain.state]
+                    + "  断腿 " + old.sense.lostLegs + "  尾爪 " + (old.sense.tailLost ? "离线" : "正常")
+                    + "  完整度 " + Math.round(100*old.sense.health) + "%"
+                    + "  目标 " + old.sense.targetId + "  暴雨 " + Math.round(100*old.sense.storm)
+                    + "%  核霾 " + Math.round(100*old.sense.nukeHaze)+"%";
+    }
+
     static String command(ServerLevel level,LimbBaseBlockEntity base,String op) {
         if (!VsPhysics.isLiveLevel(level)) return "需要真实服务端世界";
         Object ship=VsPhysics.shipAt(level,base.getBlockPos());
         long id=VsPhysics.shipId(ship);
         if (id<=0) return "请对准 VS 船上的机械肢基座";
         StalkerUnit old=ACTIVE.get(id);
+        var core=StalkerCore.bound(id);
+        if (core!=null) {
+            if ("off".equals(op)) core.setEnabled(false);
+            else if (!"status".equals(op)) {
+                if ("friendly".equals(op)!=core.friendly()) return "已入库 S50 跟随生成时的 TAOV 阵营";
+                core.setEnabled(true);
+            }
+            return core.status();
+        }
         if ("status".equals(op)) {
             if (old==null) return "猎杀蛛未启用";
-            return "Stalker " + (old.friendly ? "友方 " : "敌方 ") + NAMES[old.brain.state]
-                    + "  断腿 " + old.sense.lostLegs + "  尾爪 " + (old.sense.tailLost ? "离线" : "正常")
-                    + "  肢体完整度 " + Math.round(100*old.sense.health) + "%"
-                    + "  目标 " + old.sense.targetId + "  暴雨 " + Math.round(100*old.sense.storm)
-                    + "%  核霾 " + Math.round(100*old.sense.nukeHaze)+"%";
+            return describe(id);
         }
         if ("off".equals(op)) {
             if (old!=null) { ACTIVE.remove(id); old.stop(); }
@@ -98,6 +142,7 @@ final class StalkerUnit {
             var unit=it.next();
             if (unit.arm!=claw) continue;
             it.remove();
+            if (unit.owner!=null) unit.owner.manual();
             unit.arm=null; // the player now owns this arm, including any held entity
             unit.stop();
             return;
@@ -129,13 +174,14 @@ final class StalkerUnit {
         ACTIVE.clear();
     }
 
-    private static boolean taken(ServerLevel level,Object ship,long id) {
+    static boolean taken(ServerLevel level,Object ship,long id) {
         return LimbDrive.drives(id) || LimbCoreWalkers.navigating(id) || LimbCrawl.BY_SHIP.containsKey(id)
                 || CrewDrive.intent(id)!=null || CrewDrive.backend().aiCore(level,ship);
     }
 
     private void stop() {
         drive.stop();
+        if (guns!=null) guns.stop();
         if (arm!=null) {
             if (pursuing!=null && (pursuing.equals(arm.heldId()) || pursuing.equals(arm.grabTarget()))) arm.release();
             else if (aimed && arm.freeGuide() && !arm.busy()) arm.rest();
@@ -146,13 +192,18 @@ final class StalkerUnit {
     private boolean step(ServerLevel level) {
         if (level==null || !VsPhysics.isLiveLevel(level)) return false;
         Object ship=VsPhysics.loadedShipById(level,id);
-        if (ship==null || !VsPhysics.isShipInDimension(level,ship) || taken(level,ship,id)) return false;
+        if (ship==null || !VsPhysics.isShipInDimension(level,ship) || owner!=null && !owner.owns(level,ship)) return false;
+        if (taken(level,ship,id)) {
+            if (owner!=null) owner.manual();
+            return false;
+        }
         Vec3 origin=VsPhysics.worldPos(ship);
         if (origin==null || !Double.isFinite(origin.lengthSqr())) return false;
         long now=level.getGameTime();
         sense.now=now;
         sense.lostLegs=0;
-        sense.health=1;
+        sense.health=owner==null ? 1 : owner.health(ship);
+        if (sense.health<=0) return false;
         sense.tailLost=true;
         BlockPos base=null;
         LimbTentacle current=null;
@@ -165,7 +216,10 @@ final class StalkerUnit {
                 if (i<4) sense.lostLegs++;
                 continue;
             }
-            if (b.anyOut() || b.operator!=null) return false;
+            if (b.anyOut() || b.operator!=null) {
+                if (owner!=null) owner.manual();
+                return false;
+            }
             if (i<4) {
                 if (b.leg()==null || !b.legUsable()) { sense.lostLegs++; continue; }
                 if (base==null) base=p;
@@ -173,9 +227,9 @@ final class StalkerUnit {
                 current=b.tentacleControl();
                 sense.tailLost=current==null;
             }
-            // This binding has no blueprint core HP yet. Use the weakest surviving joint.
+            // Standalone debug rigs have no TAOV health bar. Keep their weakest joint proxy.
             var damage=b.damage().core();
-            if (damage.usable()) for (int j=0;j<damage.size();j++)
+            if (owner==null && damage.usable()) for (int j=0;j<damage.size();j++)
                 sense.health=Math.min(sense.health,damage.hp(j)/LimbDamageCore.FULL);
             var servo=b.servo();
             if (servo!=null) for (int j=0;j<servo.size();j++)
@@ -211,6 +265,11 @@ final class StalkerUnit {
         brain.tick(sense);
         drive.tick(level,ship,base,origin,sensor.target,brain,sense);
         if (arm!=null) actuate(level,ship,origin,now);
+        // Each gun has its own firing arc, irrespective of the claw, locomotion or a missing tail.
+        if (guns!=null && sense.health>0) {
+            candidates.update(level,ship,origin,friendly,sense,arm==null ? null : arm.heldId());
+            guns.tick(level,ship,friendly,candidates);
+        }
         if (brain.alert) StalkerSounds.play(level,origin,StalkerSounds.ALERT,.74f,1);
         if (brain.charge) StalkerSounds.play(level,origin,StalkerSounds.CHARGE,.86f,1);
         if (now>=nextServo && angular>5) {

@@ -40,6 +40,7 @@ public final class LimbStationEvents {
 	@SubscribeEvent
 	public static void onServerStopped(net.minecraftforge.event.server.ServerStoppedEvent e) {
 		StalkerUnit.clear();
+        StalkerCore.clear();
 		LimbStation.clear();
 		LimbCrawl.clear();
 	}

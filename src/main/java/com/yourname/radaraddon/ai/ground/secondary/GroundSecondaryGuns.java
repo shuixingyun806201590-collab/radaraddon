@@ -68,7 +68,7 @@ public final class GroundSecondaryGuns {
         return false;
     }
 
-    static boolean manual(ServerLevel level, BlockEntity be, BlockPos address) {
+    public static boolean manual(ServerLevel level, BlockEntity be, BlockPos address) {
         if (be instanceof BreadHmgGun gun && gun.operator() != null) return true;
         if (be instanceof RcwsStationBlockEntity station && RcwsCrewControl.manual(station)) return true;
         if (CrewGun.crewOwnsMount(level, address)) return true;

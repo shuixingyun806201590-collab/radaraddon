@@ -820,7 +820,12 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		toggleBy = player.getUUID();
 	}
 
-	private void toggle(@Nullable ServerPlayer player) {
+	boolean assembleForS50() {
+        if (!assembled && !toggleNextTick && operator==null) toggle(null);
+        return assembled && !anyOut();
+    }
+
+    private void toggle(@Nullable ServerPlayer player) {
 		if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return;
 		}

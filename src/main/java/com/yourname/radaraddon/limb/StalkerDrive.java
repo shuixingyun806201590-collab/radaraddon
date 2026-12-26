@@ -144,13 +144,19 @@ final class StalkerDrive {
             nextScan = now + StalkerPath.SCAN_TICKS;
             previousState = brain.state;
             retreat = brain.retreat;
-            double width = 1, rise = 8;
+            boolean large = walker.stalkerForward != null;
+            double width = large ? 5.5 : 1, rise = 8, footSpan = 0;
             for (var leg : plan.legs) {
-                width = Math.max(width, Math.abs((leg.hip[0]-s.comB[0])*cmd.dir[2] - (leg.hip[2]-s.comB[2])*cmd.dir[0]));
+                double hip = (leg.hip[0]-s.comB[0])*cmd.dir[2] - (leg.hip[2]-s.comB[2])*cmd.dir[0];
+                width = Math.max(width, Math.abs(hip));
+                if (large) {
+                    double out = leg.fwd[0]*cmd.dir[2] - leg.fwd[2]*cmd.dir[0];
+                    footSpan = Math.max(footSpan, Math.abs(hip + leg.standOut*out));
+                }
                 // Leave travel for the rear pair to unweight and the front pair to get over the lip.
                 rise = Math.min(rise, leg.reachMax * .57);
             }
-            path.choose(ground, s.p[0], s.p[2], fx, fz, width, rise, targetX, targetZ, brain, sense);
+            path.choose(ground, s.p[0], s.p[2], fx, fz, width, rise, targetX, targetZ, brain, sense, footSpan);
         }
         if (!path.valid || path.wall && hurt) return;
         double angle = Math.atan2(fx*path.z - fz*path.x, fx*path.x + fz*path.z);

@@ -130,6 +130,8 @@ public final class LimbCoreWalker {
 	public final CoreCommand cmd = new CoreCommand();
 	LimbPilot pilot;
 	StalkerDrive stalker;
+	/** S50 blueprint's horizontal front in ship coordinates. Unset for normal walkers. */
+	double[] stalkerForward;
 	void stopPilot() {
 		pilot=null;
 		cmd.speed=cmd.turn=cmd.side=0;
@@ -354,13 +356,16 @@ public final class LimbCoreWalker {
 				return CANNOT;
 			}
 		}
-		CorePlanner fresh = new CorePlanner(legs, new double[] {com.x, com.y, com.z}, boxes);
-		if (plan != null) {
+		CorePlanner fresh = new CorePlanner(legs, new double[] {com.x, com.y, com.z}, boxes, stalkerForward);
+		if (stalkerForward != null && pilot == null && !LimbDrive.drives(ship)) {
+			cmd.dir = fresh.direction();
+		} else if (plan != null) {
 			fresh.setDirection(new double[] {com.x, com.y, com.z}, plan.direction());
 		}
 		if (!(fresh.strideMax > 0.0)) return CANNOT;
 		plan = fresh;
-        for(var base:all) if(base.gaitDesign.length>0){
+        // S50 contains an old single-leg editor preset. Its four legs use the paired gait.
+        if (stalkerForward == null) for(var base:all) if(base.gaitDesign.length>0){
             try{
                 var g=GaitProfile.capture(fresh);
                 g.importFrom(GaitProfile.decode(base.gaitDesign));

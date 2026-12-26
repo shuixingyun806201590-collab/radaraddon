@@ -14,6 +14,43 @@ public class CoreSim {
 	static String terrain = "flat";
 	static int W = 5, D = 8;
 
+	// User's S50, after the four 76-cell legs and 180-cell tail have been removed.
+	// Greedy boxes in original shipyard axes. Treat the 756 surviving blocks as equal-mass cubes.
+	static final double[][] S50_HULL = {
+		{-12,-4,-4,-8,-2,0}, {-23,-4,-3,-21,-1,4}, {-25,-4,-2,-23,2,3}, {-21,-4,-2,-20,3,3},
+		{-12,-4,1,-8,-2,5}, {-18,-3,-4,-12,0,4}, {-21,-3,-3,-18,2,-2}, {-20,-3,-2,-18,3,4},
+		{-26,-3,-1,-25,1,2}, {-12,-3,0,-9,-2,1}, {-21,-3,3,-20,2,4}, {-18,-3,4,-13,3,5},
+		{-17,-2,-5,-14,1,-4}, {-19,-2,-4,-18,2,-3}, {-12,-2,-3,-8,0,-2}, {-26,-2,-2,-25,1,-1},
+		{-10,-2,-2,-8,0,0}, {-10,-2,0,-9,0,4}, {-9,-2,1,-8,0,4}, {-26,-2,2,-25,1,3},
+		{-12,-2,3,-10,3,4}, {-19,-2,4,-18,2,5}, {-13,-2,4,-12,2,5}, {-17,-2,5,-14,1,6},
+		{-23,-1,-2,-21,2,3}, {-12,-1,-2,-10,0,3}, {-18,0,-4,-12,2,-1}, {-12,0,-3,-9,3,-1},
+		{-18,0,-1,-17,3,4}, {-17,0,2,-9,3,3}, {-17,0,3,-12,3,4}, {-10,0,3,-9,3,4},
+		{-17,1,-5,-16,2,-4}, {-15,1,-5,-14,2,-4}, {-17,1,5,-16,2,6}, {-15,1,5,-14,2,6},
+		{-18,2,-4,-13,3,-1}, {-20,2,-3,-18,3,-2}, {-13,2,-3,-12,3,-1}, {-22,2,-2,-21,3,3},
+		{-18,3,-2,-10,4,-1}, {-18,3,-1,-17,4,3}, {-17,3,2,-10,4,3}
+	};
+
+	static double[][] s50Surface() {
+		int[][][] count = new int[19][9][12];
+		for (double[] box : S50_HULL)
+			for (int x = (int)box[0]; x < box[3]; x++)
+				for (int y = (int)box[1]; y < box[4]; y++)
+					for (int z = (int)box[2]; z < box[5]; z++)
+						for (int k = 0; k < 8; k++)
+							count[x + 26 + (k & 1)][y + 4 + ((k >> 1) & 1)][z + 5 + (k >> 2)]++;
+		var out = new java.util.ArrayList<double[]>();
+		for (int x=0; x<19; x++) for (int y=0; y<9; y++) for (int z=0; z<12; z++)
+			if (count[x][y][z]>0 && count[x][y][z]<8) out.add(new double[]{x-26,y-4,z-5});
+		return out.toArray(new double[0][]);
+	}
+
+	static double[][] boxSurface() {
+		var out = new java.util.ArrayList<double[]>();
+		for (int x=0; x<=W; x++) for (int y=0; y<=2; y++) for (int z=0; z<=D; z++)
+			if (x==0 || x==W || y==0 || y==2 || z==0 || z==D) out.add(new double[]{x,y,z});
+		return out.toArray(new double[0][]);
+	}
+
 	static double groundAt(double x, double z) {
 		int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
 		int u = -bz - 12;
@@ -60,6 +97,8 @@ public class CoreSim {
 				return lift + (Math.floorMod(h, 10) < 3 ? 1 : 0);
 			}
 			case "stalkerLip": return bz <= -10 ? 3 : 0;
+			case "s50Step": return bx < -40 ? 1 : 0;
+			case "s50Lip": return bx < -40 ? 3 : 0;
 			case "wall": {
 				return bz <= -20 ? 10 : 0;
 			}
@@ -137,7 +176,16 @@ public class CoreSim {
 		boolean swivel = false;
 		double[] dir = {0, 0, -1};
 		float[] mounts = null;
+		boolean s50 = layout.equals("s50");
+		double sample = s50 && Boolean.getBoolean("coarse") ? .35 : .12;
 		switch (layout) {
+			case "s50" -> {
+				bases = new double[][] {{-22,-3,-3}, {-22,-3,3}, {-11,-3,-4}, {-11,-3,4}};
+				f2 = new int[] {2,0,2,0};
+				mounts = new float[] {-45,45,45,-45};
+				dir = LimbKinematics.forward(Boolean.getBoolean("s50North") ? 2 : 1);
+				if (Boolean.getBoolean("missingBase")) bases = java.util.Arrays.copyOf(bases, 3);
+			}
 			case "stalker" -> {
 				W = D = 3;
 				bases = new double[][] {{0,1,0}, {2,1,0}, {0,1,2}, {2,1,2}};
@@ -178,17 +226,50 @@ public class CoreSim {
 		int n = bases.length;
 		CoreLeg[] legs = new CoreLeg[n];
 		for (int i = 0; i < n; i++) {
+			if (s50) {
+				int side = i==0 || i==3 ? -1 : 0;
+				hinges = new int[][] {{1,side,-1,2,0}, {4,side,-1,2,0}, {7,side,-1,2,0}};
+				footCell = new int[] {13,side,-1};
+			}
 			legs[i] = new CoreLeg(bases[i], f2[i], mounts == null ? hinges : LimbKinematics.mounted(hinges, mounts[i]), footCell, swivel);
 		}
-		double[][] boxes = new double[n + 1][];
-		boxes[0] = new double[] {0, 0, 0, W, 2, D};
-		for (int i = 0; i < n; i++) {
+		double[][] boxes = s50 ? S50_HULL : new double[n + 1][];
+		if (!s50) boxes[0] = new double[] {0, 0, 0, W, 2, D};
+		for (int i = 0; !s50 && i < n; i++) {
 			boxes[i + 1] = new double[] {bases[i][0], bases[i][1], bases[i][2], bases[i][0] + 1, bases[i][1] + 1, bases[i][2] + 1};
 		}
 		double[] comB = {W / 2.0, 1.0, D / 2.0};
-		CorePlanner plan = new CorePlanner(legs, comB, boxes);
+		if (s50) comB = new double[]{-16.57010582, -.48412698, .49470899};
+		CorePlanner plan = new CorePlanner(legs, comB, boxes, s50 && !Boolean.getBoolean("oldSocket") ? dir : null);
+		double initialStride = plan.strideMax;
 		plan.stalkerGait = mounts != null && !Boolean.getBoolean("singleStep");
-		plan.setDirection(comB, dir);
+		if (!s50 || Boolean.getBoolean("oldSocket")) plan.setDirection(comB, dir);
+		if (s50) System.out.printf(java.util.Locale.ROOT,
+				"S50 initialStride %.4f stride %.4f speed %.4f h0 %.3f groups %s%n",initialStride,
+				plan.strideMax,plan.vMax,plan.h0,java.util.Arrays.toString(plan.group));
+		if (s50 && Boolean.getBoolean("s50Inspect")) {
+			for (CoreLeg l : legs) {
+				var p = l.solve(l.neutral());
+				System.out.printf(java.util.Locale.ROOT, "leg %s miss %.3f clip",
+						java.util.Arrays.deepToString(p.points), p.miss);
+				for (double skip=.9; skip<2.6; skip+=.25)
+					System.out.printf(java.util.Locale.ROOT," %.3f", CoreClip.hull(p.points,l.radius,boxes,l.hip,skip));
+				System.out.println();
+				for (double[] box : boxes) if (CoreClip.hull(p.points,l.radius,new double[][]{box},l.hip,.9) > CorePlanner.CLIP_OK)
+					System.out.println("intersects " + java.util.Arrays.toString(box));
+			}
+		}
+		if (s50 && System.getProperty("gait") != null) {
+			try {
+				var src = GaitProfile.decode(java.nio.file.Files.readAllBytes(java.nio.file.Path.of(System.getProperty("gait"))));
+				plan.profile = GaitProfile.capture(plan);
+				plan.profile.importFrom(src);
+				System.out.println("loaded " + src.size() + " phase " + java.util.Arrays.toString(plan.profile.phase)
+						+ " style " + java.util.Arrays.toString(plan.profile.style));
+			} catch (java.io.IOException ex) {
+				throw new AssertionError(ex);
+			}
+		}
 		CoreHull hull = new CoreHull(n);
 		CoreGround ground = new CoreGround() {
 			public double top(int x, int z) {
@@ -201,11 +282,21 @@ public class CoreSim {
 		};
 		// body inertia (box W x 2 x D)
 		double ix = mass / 12.0 * (4 + D * D), iy = mass / 12.0 * (W * W + D * D), iz = mass / 12.0 * (W * W + 4);
+		double[][] bodyPoints = s50 ? s50Surface() : boxSurface();
+		if (s50) {
+			ix = mass * 9.83569889; iy = mass * 27.80061273; iz = mass * 25.22102370;
+		}
 		CoreState s = new CoreState();
 		s.mass = mass;
 		System.arraycopy(comB, 0, s.comB, 0, 3);
 		s.p[0] = comB[0];
-		s.p[1] = plan.h0;
+		s.p[1] = s50 && Boolean.getBoolean("grounded") ? comB[1]+4.02 : plan.h0;
+		if (s50 && System.getProperty("spawnY") != null) {
+			// Original uniform COM was -.813 before detaching 484 limb blocks.
+			double delay = Integer.getInteger("spawnDelay", 0) / 20.0;
+			s.p[1] = Double.parseDouble(System.getProperty("spawnY")) + .813 + comB[1] - G*delay*delay*.5;
+			s.v[1] = -G*delay;
+		}
 		s.p[2] = comB[2];
 		s.setInertia(ix, iy, iz);
 		plan.plantAll(s, ground);
@@ -278,8 +369,9 @@ public class CoreSim {
 					missMax = plan.mode[i] == CoreTargets.FOOT_PLANTED ? Math.max(missMax, p.miss) : missMax;
 					final int own = i;
 					double vh0 = volHull;
-					volHull = Math.max(volHull, CoreClip.volume(p.points, legs[i].radius, 0.12, (x, y, z) -> {
-						if (Math.pow(x - legs[own].hip[0], 2) + Math.pow(y - legs[own].hip[1], 2) + Math.pow(z - legs[own].hip[2], 2) < 0.81) return false;
+					volHull = Math.max(volHull, CoreClip.volume(p.points, legs[i].radius, sample, (x, y, z) -> {
+						double skip = plan.socketRadius(legs[own]);
+						if (Math.pow(x - legs[own].hip[0], 2) + Math.pow(y - legs[own].hip[1], 2) + Math.pow(z - legs[own].hip[2], 2) < skip*skip) return false;
 						for (double[] b : boxes) if (x > b[0] && x < b[3] && y > b[1] && y < b[4] && z > b[2] && z < b[5]) return true;
 						return false;
 					}));
@@ -288,7 +380,7 @@ public class CoreSim {
 					for (int k = 0; k < p.points.length; k++) wps[i][k] = s.toWorld(p.points[k]);
 					final double[] footW = wps[i][wps[i].length - 1];
 					final double fr = legs[i].footR + 0.05;
-					double vg0 = volGround, vgi = CoreClip.volume(wps[i], legs[i].radius, 0.12, (x, y, z) -> {
+					double vg0 = volGround, vgi = CoreClip.volume(wps[i], legs[i].radius, sample, (x, y, z) -> {
 						if (Math.pow(x - footW[0], 2) + Math.pow(y - footW[1], 2) + Math.pow(z - footW[2], 2) < fr * fr) return false;
 						// Volume on fractional-height obstacles must use the actual surface, not ceil(top).
 						if ("village".equals(terrain)) return y-1.0e-6 < groundAt(x,z);
@@ -305,7 +397,7 @@ public class CoreSim {
 						final double rj = legs[j].radius;
 						double vl0 = volLegs;
 						final int ii = i, jj = j;
-						volLegs = Math.max(volLegs, CoreClip.volume(plan.poses[i].points, legs[i].radius, 0.12, (x, y, z) -> {
+						volLegs = Math.max(volLegs, CoreClip.volume(plan.poses[i].points, legs[i].radius, sample, (x, y, z) -> {
 							for (int k = 0; k + 1 < pj.length; k++) {
 								if (CoreClip.segDist(new double[] {x, y, z}, new double[] {x, y, z}, pj[k], pj[k + 1]) < rj) return true;
 							}
@@ -357,24 +449,19 @@ public class CoreSim {
 			boolean touching = false;
 			int pts = 0;
 			java.util.List<double[]> cps = new java.util.ArrayList<>();
-			for (int ix2 = 0; ix2 <= W; ix2++) {
-				for (int iy2 = 0; iy2 <= 2; iy2++) {
-					for (int iz2 = 0; iz2 <= D; iz2++) {
-						if (ix2 != 0 && ix2 != W && iy2 != 0 && iy2 != 2 && iz2 != 0 && iz2 != D) continue;
-						double[] w = s.toWorld(new double[] {ix2, iy2, iz2});
-						int cx = (int) Math.floor(w[0]), cy = (int) Math.floor(w[1] - 1e-9), cz = (int) Math.floor(w[2]);
-						if (!solidAt(cx, cy, cz)) continue;
-						if (HULL_UP && iy2 != 0) continue;
-						double best = 9, nx = 0, ny = 0, nz = 0;
-						double[][] faces = {{cx + 1 - w[0], 1, 0, 0}, {w[0] - cx, -1, 0, 0}, {cy + 1 - w[1], 0, 1, 0}, {w[1] - cy, 0, -1, 0}, {cz + 1 - w[2], 0, 0, 1}, {w[2] - cz, 0, 0, -1}};
-						for (double[] f : faces) {
-							if (HULL_UP && f[2] != 1) continue;
-							if (f[0] < best && !solidAt(cx + (int) f[1], cy + (int) f[2], cz + (int) f[3])) { best = f[0]; nx = f[1]; ny = f[2]; nz = f[3]; }
-						}
-						if (best > 1.5) continue;
-						cps.add(new double[] {w[0], w[1], w[2], nx, ny, nz, Math.min(best, 0.5)});
-					}
+			for (double[] point : bodyPoints) {
+				if (HULL_UP && point[1] != (s50 ? -4 : 0)) continue;
+				double[] w = s.toWorld(point);
+				int cx = (int) Math.floor(w[0]), cy = (int) Math.floor(w[1] - 1e-9), cz = (int) Math.floor(w[2]);
+				if (!solidAt(cx, cy, cz)) continue;
+				double best = 9, nx = 0, ny = 0, nz = 0;
+				double[][] faces = {{cx + 1 - w[0], 1, 0, 0}, {w[0] - cx, -1, 0, 0}, {cy + 1 - w[1], 0, 1, 0}, {w[1] - cy, 0, -1, 0}, {cz + 1 - w[2], 0, 0, 1}, {w[2] - cz, 0, 0, -1}};
+				for (double[] f : faces) {
+					if (HULL_UP && f[2] != 1) continue;
+					if (f[0] < best && !solidAt(cx + (int) f[1], cy + (int) f[2], cz + (int) f[3])) { best = f[0]; nx = f[1]; ny = f[2]; nz = f[3]; }
 				}
+				if (best > 1.5) continue;
+				cps.add(new double[] {w[0], w[1], w[2], nx, ny, nz, Math.min(best, 0.5)});
 			}
 			double share = 6.0 / Math.max(6, cps.size());
 			for (double[] cp : cps) {
@@ -474,7 +561,7 @@ public class CoreSim {
 		lyingEnd = plan.lying;
 		double[] dw = s.dirToWorld(dir);
 		double prog = (s.p[0] - start[0]) * dir[0] + (s.p[2] - start[2]) * dir[2];
-		prog = Boolean.getBoolean("side") ? s.p[0] - start[0] : -(s.p[2] - start[2]);
+		if (Boolean.getBoolean("side")) prog = s.p[0] - start[0];
 		if (Double.isFinite(repairAt) && (!restored || plan.mode[loseLeg] == CoreTargets.FOOT_LOST
 				|| plan.poses[loseLeg] == null || lyingEnd || !(s.tilt() < 20))) throw new AssertionError("repair");
 		System.out.printf(java.util.Locale.ROOT, "W maxY %.2f y %.2f z %.2f fell %d relTilt %.1f ceil %.2f surf %.0f/%.0f/%.0f%n", wMaxY, s.p[1], s.p[2], wFell, wRelTilt, wCeil,

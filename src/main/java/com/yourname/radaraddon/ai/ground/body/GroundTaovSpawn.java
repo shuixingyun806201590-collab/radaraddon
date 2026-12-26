@@ -34,7 +34,7 @@ public final class GroundTaovSpawn {
 	public static String keyFor(String blueprint) {
 		return switch (blueprint) {
 			case "ifv8" -> "radaraddon:ifv8";
-			case "truck", "n54", "n90m", "z90m", "n1000" -> "radaraddon:" + blueprint;
+			case "s50", "truck", "n54", "n90m", "z90m", "n1000" -> "radaraddon:" + blueprint;
 			case "t72" -> T72;
 			case "ifv" -> IFV;
 			case "ifv_wheeled" -> IFV_WHEELED;
@@ -95,6 +95,16 @@ public final class GroundTaovSpawn {
 		out[0] = r.id;
 		return null;
 	}
+
+    // The pool reuses ship numbers. Keep the exact board written by spawnHere for this one request.
+    static AIVehicleBlackboard stalkerIdentity(ServerLevel level,long id) {
+        var pool=AIServer.MANAGER;
+        if (pool==null || id<=0 || !pool.isAI(id) || pool.isInPool(id) || pool.getLevelOf(id).orElse(null)!=level) return null;
+        var net=pool.getNetworkOf(id);
+        if (net==null) return null;
+        var info=net.getAttachedData().get(TaovAISpawningUtils.AI_INFO);
+        return info!=null && "radaraddon".equals(info.namespace) && "s50".equals(info.name) ? info : null;
+    }
 
     // ensurePoolSlot checks this dimension, whereas TAOV's implicit spawn draws
     // from the entire pool. Keep the original repair, move and networking path.

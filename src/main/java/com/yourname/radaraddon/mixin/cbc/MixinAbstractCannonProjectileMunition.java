@@ -26,6 +26,8 @@ public abstract class MixinAbstractCannonProjectileMunition {
     @Unique
     private static boolean radar$resolved;
     @Unique
+    private static java.util.function.BiPredicate<Entity,Entity> radar$s50Permit;
+    @Unique
     private static Method radar$canBeStruck;
     @Unique
     private static Method radar$applyHits;
@@ -50,6 +52,13 @@ public abstract class MixinAbstractCannonProjectileMunition {
 
     @Inject(method = "onHitEntity", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private void radaraddon$hitMunition(Entity entity, ProjectileContext ctx, CallbackInfoReturnable<Boolean> cir) {
+        Entity projectile=(Entity)(Object)this;
+        if (entity instanceof net.minecraft.world.entity.LivingEntity && projectile.getTags().contains("radar_s50_auto")) {
+            radar$resolve();
+            // Reject before native knockback or damage. Leave block hits and ordinary shells alone.
+            if (radar$s50Permit==null || !radar$s50Permit.test(projectile,entity)) cir.setReturnValue(false);
+            return;
+        }
         try {
             radar$resolve();
             if (radar$canBeStruck == null || !Boolean.TRUE.equals(radar$canBeStruck.invoke(null, entity))) {
@@ -85,12 +94,20 @@ public abstract class MixinAbstractCannonProjectileMunition {
     }
 
     @Unique
+    @SuppressWarnings("unchecked")
     private static void radar$resolve() {
         if (radar$resolved) {
             return;
         }
         radar$resolved = true;
         ClassLoader cl = radar$cl();
+        try {
+            Object permit=Class.forName("com.yourname.radaraddon.limb.StalkerShot",true,cl)
+                    .getField("MAY_HIT").get(null);
+            radar$s50Permit=(java.util.function.BiPredicate<Entity,Entity>)permit;
+        } catch (ReflectiveOperationException | LinkageError ex) {
+            com.mojang.logging.LogUtils.getLogger().error("[S50] CBC target check unavailable",ex);
+        }
         try {
             Class<?> burst = Class.forName("com.yourname.radaraddon.combat.MunitionAirburst", true, cl);
             radar$canBeStruck = burst.getMethod("canBeStruck", Entity.class);

@@ -88,7 +88,7 @@ public final class GroundGunRegistry {
 				GroundBlueprint fbp = GroundTankSpawner.blueprintOf(b);
 				// Guard cores own both native main-gun and auxiliary fire control; never attach the T72 controller too.
 				if (fbp != null && com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat.supports(fbp.name)) continue;
-				if (fbp != null && (fbp.rcws() || fbp.unarmed())) continue; // no CBC gunnery on IFVs or trucks
+				if (fbp != null && (fbp.rcws() || fbp.unarmed() || fbp.stalker())) continue; // no CBC gunnery on IFVs or trucks
 				attach(GroundTankSpawner.level(b), GroundTankSpawner.shipId(b), GroundTankSpawner.telYard(b),
 						GroundTankSpawner.blueprintOf(b));
 			}
