@@ -376,14 +376,15 @@ public final class SoldierRigRenderer {
             r.frame[at+6]=0;
             if(kit>=4)KitRenderer.pose(s,partial,r);
         }
-        boolean dressed = SoldierWardrobe.draw(s, base, r, level, pose, buffers, light, overlay);
-        boolean drawn = dressed || SamModels.drawSoldierRig(base, r.frame, level, SoldierLod.EDGE, pose, buffers, light, overlay);
+        boolean masked = SoldierWardrobe.masked(s, base, r.frame);
+        boolean dressed = SoldierWardrobe.draw(s, base, r, level, pose, buffers, light, overlay, masked);
+        boolean drawn = dressed || SamModels.drawSoldierRig(base, r.frame, level, SoldierLod.EDGE, pose, buffers, light, overlay, masked);
         if(replace){
             r.frame[at+6]=weaponScale;
             if(drawn)KitRenderer.draw(s,partial,base,r,level,pose,buffers,light,overlay);
         }
-        if (drawn && !dressed) SiegeSoldierRenderer.uniform(s,true,r.frame,level,pose,buffers,light,overlay);
-        if (drawn) SoldierWardrobe.mask(s,base,r.frame,level,pose,buffers,light,overlay);
+        if (drawn && !dressed) SiegeSoldierRenderer.uniform(s,true,r.frame,level,pose,buffers,light,overlay,masked);
+        if (drawn && masked) SoldierWardrobe.mask(base,r.frame,level,pose,buffers,light,overlay);
         if (drawn) SoldierGrenadeRenderer.draw(s, base, r.frame, grenade, partial, level, pose, buffers, light, overlay);
         pose.popPose();
         if (drawn) r.drawnAge = age;

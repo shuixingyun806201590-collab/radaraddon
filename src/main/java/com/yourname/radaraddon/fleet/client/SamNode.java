@@ -74,7 +74,10 @@ public final class SamNode {
   return next;
  }
  /** SOLDIER-4A-S: nodes in this subtree (this one included). */
- int soldierCount(){int n=1;for(SamNode child:children)n+=child.soldierCount();return n;}
+ int soldierCount(){
+  if(soldierIndex>=0 && soldierEnd>soldierIndex)return soldierEnd-soldierIndex;
+  int n=1;for(SamNode child:children)n+=child.soldierCount();return n;
+ }
  private static float wrapDeg(float a){float r=(a+180f)%360f;if(r<0)r+=360f;return r-180f;}
  /**
   * SOLDIER-4A-S soldier draw with a blend: the same clip sample as drawSoldier, each component taken w of the way from the
@@ -82,7 +85,7 @@ public final class SamNode {
   * and w is under 1; what is drawn goes into last. A node scaled away (blended scale under .001) is not drawn and neither is its
   * subtree, but every node's transform still goes into last. Same LOD lists as drawSoldier.
   */
- void drawSoldierBlend(PoseStack p,VertexConsumer out,int light,int overlay,float t,int level,float[] s,float[] from,float w,float[] last,boolean draw){
+ void drawSoldierBlend(PoseStack p,VertexConsumer out,int light,int overlay,float t,int level,float[] s,float[] from,float w,float[] last,boolean draw,boolean masked){
   float px=0,py=0,pz=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1;
   if(!launch[0].empty()||!launch[1].empty()||!launch[2].empty()){
    launch[0].sample3(t,0,s);px=s[0];py=s[1];pz=s[2];
@@ -97,7 +100,7 @@ public final class SamNode {
   }
   if(last!=null&&o>=0&&o+9<=last.length){last[o]=px;last[o+1]=py;last[o+2]=pz;last[o+3]=rx;last[o+4]=ry;last[o+5]=rz;last[o+6]=sx;last[o+7]=sy;last[o+8]=sz;}
   boolean shown=draw&&Math.min(sx,Math.min(sy,sz))>=.001;
-  if(!shown){for(SamNode child:children)child.drawSoldierBlend(p,out,light,overlay,t,level,s,from,w,last,false);return;}
+  if(!shown){for(SamNode child:children)child.drawSoldierBlend(p,out,light,overlay,t,level,s,from,w,last,false,masked);return;}
   float az=rotation[2]+rz,ay=rotation[1]+ry,ax=rotation[0]+rx;
   boolean still=px==0&&py==0&&pz==0&&az==0&&ay==0&&ax==0&&sx==1&&sy==1&&sz==1;
   if(!still){
@@ -109,23 +112,33 @@ public final class SamNode {
    p.translate(-pivot[0],-pivot[1],-pivot[2]);
   }
   var pose=p.last();
-  List<float[]> list=soldierQuads!=null&&level>=0&&level<soldierQuads.length?soldierQuads[level]:quads;
-  SamMeshVertices.draw(list,pose,out,light,overlay);
-  for(SamNode child:children)child.drawSoldierBlend(p,out,light,overlay,t,level,s,from,w,last,true);
+  SamMeshVertices.draw(soldierFaces(level,masked),pose,out,light,overlay);
+  for(SamNode child:children)child.drawSoldierBlend(p,out,light,overlay,t,level,s,from,w,last,true,masked);
   if(!still)p.popPose();
  }
  /** Soldier LOD lists (PL-016 S8): level i keeps quads whose longest edge is at least edges[i]; built once per model load. */
- private List<float[]>[] soldierQuads;
+ private List<float[]>[] soldierQuads,maskedHat;
+ void soldierLod(float[] edges){soldierLod(edges,null);}
+ void soldierLod(float[] edges,java.util.function.UnaryOperator<List<float[]>> fit){
+  soldierQuads=lods(quads,edges);
+  maskedHat=fit!=null&&"hat".equals(name)?lods(fit.apply(quads),edges):null;
+  for(SamNode child:children)child.soldierLod(edges,fit);
+ }
+ private List<float[]> soldierFaces(int level,boolean masked){
+  if(masked&&"nose".equals(name))return List.of();
+  var levels=masked&&maskedHat!=null?maskedHat:soldierQuads;
+  return levels!=null&&level>=0&&level<levels.length?levels[level]:quads;
+ }
  @SuppressWarnings("unchecked")
- void soldierLod(float[] edges){
-  soldierQuads=new List[edges.length];
+ private static List<float[]>[] lods(List<float[]> quads,float[] edges){
+  List<float[]>[] levels=new List[edges.length];
   for(int l=0;l<edges.length;l++){
-   if(edges[l]<=0){soldierQuads[l]=quads;continue;}
+   if(edges[l]<=0){levels[l]=quads;continue;}
    List<float[]> keep=new ArrayList<>();float m2=edges[l]*edges[l];
    for(float[] q:quads){float e=0;for(int a=0;a<4;a++){int b=(a+1)%4;float dx=q[a*8]-q[b*8],dy=q[a*8+1]-q[b*8+1],dz=q[a*8+2]-q[b*8+2];e=Math.max(e,dx*dx+dy*dy+dz*dz);}if(e>=m2)keep.add(q);}
-   soldierQuads[l]=keep;
+   levels[l]=keep;
   }
-  for(SamNode child:children)child.soldierLod(edges);
+  return levels;
  }
  /**
   * Soldier draw (PL-016 S8 render cost; the fleet draw() above is unchanged): the launch clip at t seconds, each track sampled
@@ -152,8 +165,7 @@ public final class SamNode {
    p.translate(-pivot[0],-pivot[1],-pivot[2]);
   }
   var pose=p.last();
-  List<float[]> list=soldierQuads!=null&&level>=0&&level<soldierQuads.length?soldierQuads[level]:quads;
-  SamMeshVertices.draw(list,pose,out,light,overlay);
+  SamMeshVertices.draw(soldierFaces(level,false),pose,out,light,overlay);
   for(SamNode child:children)child.drawSoldier(p,out,light,overlay,t,level,s);
   if(!still)p.popPose();
  }
@@ -183,6 +195,9 @@ public final class SamNode {
  }
  // Always transform on the source skeleton. The optional second tree supplies only the visible faces.
  void drawSoldierArray(PoseStack p,VertexConsumer out,int light,int overlay,int level,float[] v,SamNode mesh,int from){
+  drawSoldierArray(p,out,light,overlay,level,v,mesh,from,false);
+ }
+ void drawSoldierArray(PoseStack p,VertexConsumer out,int light,int overlay,int level,float[] v,SamNode mesh,int from,boolean masked){
   // The original head and nose keep their own atlas and pivot underneath the new hat.
   boolean originalFace=from>0&&("head".equals(name)||"nose".equals(name));
   if(soldierEnd<=from&&!originalFace&&children.isEmpty())return;
@@ -201,10 +216,9 @@ public final class SamNode {
    p.translate(-pivot[0],-pivot[1],-pivot[2]);
   }
   if(soldierIndex>=from||originalFace){
-   List<float[]> list=mesh.soldierQuads!=null&&level>=0&&level<mesh.soldierQuads.length?mesh.soldierQuads[level]:mesh.quads;
-   SamMeshVertices.draw(list,p.last(),out,light,overlay);
+   SamMeshVertices.draw(mesh.soldierFaces(level,masked),p.last(),out,light,overlay);
   }
-  for(int i=0;i<children.size();i++)children.get(i).drawSoldierArray(p,out,light,overlay,level,v,mesh.children.get(i),from);
+  for(int i=0;i<children.size();i++)children.get(i).drawSoldierArray(p,out,light,overlay,level,v,mesh.children.get(i),from,masked);
   if(!still)p.popPose();
  }
  /** SOLDIER-ANIM: this node and its children are the spine's subtree (the upper layer); marks by soldierIndex. */

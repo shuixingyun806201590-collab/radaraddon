@@ -26,6 +26,11 @@
 - 编译通过。最初 768 MiB 堆耗尽。首次封存的 11484832 因 Gradle 子进程丢失空的 GIT_CONFIG_VALUE_0，提交号 unknown，作废未装。本轮仅离线构建子进程使用 GIT_CONFIG_COUNT=0，D 盘临时目录，1856 MiB 堆，2 处理器 1 worker。复核 Git 真值后重新执行 reobfJar --offline，sealCores、三项封存、CRC、提交号、dirty=false、资源与混入签名均通过。
 - 专项通过。test_campaign_nuke.py 38 项，test_nuke_spectacle.py 7202 个时间与画质采样，gen_gas_mask.py --check。Java 17 映射主类和编译依赖下运行 tools/ai/campaign-tests 的 NukeCampaignChecks 80 项，NukeFalloutCheck 1228 项，MaskMeshChecks 480 组合、222240 顶点。额外旧断言仍失败，test_siege_glue.py 写死通道 11 和旧固定翼条件，test_bsl_world_colors.py 假定 MissileFarTrail 名为大写 MESH，96fabd3be 上也不成立。既有交接和经验索引预算超限，未改无关记录。
 
+## FM12 返修
+
+- feature-fm12-20261226@7e6a2d6e3ec2。对照 [Avon FM12 厂商图册封面与第 3 页](https://www.avon-protection.com/media/zmskjscx/avon-protection_fm12-respirator_product-brochure_en.pdf#page=3) 的侧滤罐、颊部接口和面封，按用户要求改宽斜切镜片和浅阀。原鼻必须按穿戴隐藏，否则仅减薄阀盖仍要留出 2 像素。换装前后保留原网格，戴具时收起护目镜、麦杆和颊带。耳垫外移会悬空，改裁内缘并等比裁 UV。迷彩布碰后上带，带宽已收至 8.24。
+- 前阀突出 2.76→1.379，士兵滤罐外沿 6.504→5.522，下倾 15°，涂装内衬覆盖侧脸和后颈。近中远与玩家网格 228/101/47/266 面。gen_gas_mask.py --check 验证 64×32 和 16×16、16 纹素/格、边与对角线误差 <0.000001。Java 17 MaskHelmetChecks 戴卸 525 次、面与盔间隙 76386 次，MaskMeshChecks 480 组合，UniformMeshChecks 150 组合，test_campaign_nuke.py 38 项通过。正视、左右斜视及侧后方沿用原相机。进出污染圈、瞄准、卧姿、切档、皮肤外层和着色器仍需实机观察。
+
 ## 安装与实机验收
 
 guard-50 于 2026-12-26 23:23 仅安装海猴，安装记录本机 1c8889a4df40。覆盖前 121/121，覆盖后 120/120。实装 SHA256 为 4EFBDACD1D0B6AD7D3C43A9F78EF4EA26EFAE20B935F35B5277895B6AECC8040，旧 BA14C713 备份已复核。未动专服和存档。双端使用同包完整重启，无需重新入库。

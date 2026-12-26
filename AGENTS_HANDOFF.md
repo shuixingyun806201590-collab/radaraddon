@@ -1,4 +1,5 @@
 # 交接
+- nuke1226 [面具外观](docs/ai/tasks/2026-12-26-nuke-fallout.md) / Codex，海猴 feature-fm12-20261226@7e6a2d6e3ec2 基于 2155945c534d，面具与步兵盔饰已推登记并通知。沿本机 40f939ab59e9 统一合入 Xaero 94877053d7b3，待打包。
 - guard-50 [弹射和堆压力103](docs/ai/tasks/2026-12-26-spike103.md) / Codex，海猴 23:23 已装本机 40f939ab59e9 / 4EFBDACD。含 66141a9c191a（8084f7ace0d6、简报、卷宗、科技、城市、飞行）与 2155945c534d，campaign 29。旧 BA14C713 已备份，前 121/121，后 120/120，待实机。
 - nuke1226 [核爆与防化](docs/ai/tasks/2026-12-26-nuke-fallout.md) / Codex，feature-nuke-20261226@2155945c534d 已推登记并通知。海猴 40f939ab59e9 / 4EFBDACD，campaign 29，guard-50 已装，旧 BA14C713 已备。画面、灰区与攻城实机待验。
 - hall07 [战地简报](docs/ai/tasks/2026-12-26-field-dispatch.md) / Codex，integrate-hall07-20261226@96fabd3be0a1 已推登记，含实装、科技、飞行、城市和卷宗 595e8ca380fd，119/119。campaign 28，交 guard-50 统一安装，待实机。

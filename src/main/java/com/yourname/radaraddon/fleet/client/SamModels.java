@@ -35,6 +35,11 @@ public final class SamModels {
  public static void reset(){MODELS.clear();LOADING.clear();SOLDIER_LOD.clear();SamRigidMesh.reset();}
  /** Soldier models whose LOD lists are built (render thread). */
  private static final java.util.Set<String> SOLDIER_LOD=new java.util.HashSet<>();
+ private static void prepareSoldier(String id,List<SamNode> model,float[] edges){
+  if(!SOLDIER_LOD.add(id))return;
+  boolean helmet=id.startsWith("dress_")||id.startsWith("soldier_para_uniform");
+  for(SamNode node:model)node.soldierLod(edges,helmet?SamMaskedHelmet::fit:null);
+ }
  /**
   * PL-016 S8 soldiers only (the fleet raw() path is unchanged): draws a parsed model at clip tick `tick` with LOD level `level`
   * (quads whose longest edge is under edges[level] dropped; edges fixed per caller, level 0 = every quad). False when the model
@@ -43,7 +48,7 @@ public final class SamModels {
  public static boolean rawSoldier(String id,float tick,int level,float[] edges,PoseStack p,MultiBufferSource b,int light,int overlay){
   List<SamNode> model=MODELS.get(id);
   if(model==null){ready(id);return false;}
-  if(SOLDIER_LOD.add(id))for(SamNode n:model)n.soldierLod(edges);
+  prepareSoldier(id,model,edges);
   var out=b.getBuffer(RenderType.entityCutoutNoCull(texture(id)));
   float t=Math.max(0,tick)/20;float[] s=new float[3];
   for(SamNode n:model)n.drawSoldier(p,out,light,overlay,t,level,s);
@@ -67,13 +72,16 @@ public final class SamModels {
   * The model's LOD lists and node numbers are built on first use whichever soldier path comes first.
   */
  public static boolean rawSoldierBlend(String id,float tick,float[] from,float w,float[] last,int level,float[] edges,PoseStack p,MultiBufferSource b,int light,int overlay){
+  return rawSoldierBlend(id,tick,from,w,last,level,edges,p,b,light,overlay,false);
+ }
+ public static boolean rawSoldierBlend(String id,float tick,float[] from,float w,float[] last,int level,float[] edges,PoseStack p,MultiBufferSource b,int light,int overlay,boolean masked){
   List<SamNode> model=MODELS.get(id);
   if(model==null){ready(id);return false;}
-  if(SOLDIER_LOD.add(id))for(SamNode n:model)n.soldierLod(edges);
+  prepareSoldier(id,model,edges);
   if(!model.isEmpty()&&model.get(0).soldierIndex<0){int next=0;for(SamNode n:model)next=n.indexSoldier(next);}
   var out=b.getBuffer(RenderType.entityCutoutNoCull(texture(id)));
   float t=Math.max(0,tick)/20;float[] s=new float[3];
-  for(SamNode n:model)n.drawSoldierBlend(p,out,light,overlay,t,level,s,from,w,last,true);
+  for(SamNode n:model)n.drawSoldierBlend(p,out,light,overlay,t,level,s,from,w,last,true,masked);
   return true;
  }
  /** SOLDIER-ANIM: the parsed model's launch tracks at clip tick `tick` into out (soldierNodes(id) * 9); false while parsing. */
@@ -87,29 +95,39 @@ public final class SamModels {
  }
  /** SOLDIER-ANIM: draws the model with the given track values (soldierNodes(id) * 9); false while parsing. */
  public static boolean drawSoldierRig(String id,float[] values,int level,float[] edges,PoseStack p,MultiBufferSource b,int light,int overlay){
-  return drawSoldierRig(id,values,level,edges,p,b,light,overlay,texture(id));
+  return drawSoldierRig(id,values,level,edges,p,b,light,overlay,false);
+ }
+ public static boolean drawSoldierRig(String id,float[] values,int level,float[] edges,PoseStack p,MultiBufferSource b,int light,int overlay,boolean masked){
+  return drawSoldierRig(id,values,level,edges,p,b,light,overlay,texture(id),masked);
  }
  public static boolean drawSoldierRig(String id,float[] values,int level,float[] edges,PoseStack p,MultiBufferSource b,int light,int overlay,ResourceLocation skin){
+  return drawSoldierRig(id,values,level,edges,p,b,light,overlay,skin,false);
+ }
+ public static boolean drawSoldierRig(String id,float[] values,int level,float[] edges,PoseStack p,MultiBufferSource b,int light,int overlay,ResourceLocation skin,boolean masked){
   List<SamNode> model=MODELS.get(id);
   if(model==null){ready(id);return false;}
-  if(SOLDIER_LOD.add(id))for(SamNode n:model)n.soldierLod(edges);
+  prepareSoldier(id,model,edges);
   if(soldierNodes(id)*9>values.length)return false;
   var out=b.getBuffer(RenderType.entityCutoutNoCull(skin));
-  for(SamNode n:model)n.drawSoldierArray(p,out,light,overlay,level,values);
+  for(SamNode n:model)n.drawSoldierArray(p,out,light,overlay,level,values,n,0,masked);
   return true;
  }
  /** Original pivots, animation tracks and held-item subtree with a replacement body mesh. */
  public static boolean drawDressed(String id,String dress,ResourceLocation skin,int itemRoot,float[] values,int level,
                                    float[] edges,PoseStack p,MultiBufferSource b,int light,int overlay){
+  return drawDressed(id,dress,skin,itemRoot,values,level,edges,p,b,light,overlay,false);
+ }
+ public static boolean drawDressed(String id,String dress,ResourceLocation skin,int itemRoot,float[] values,int level,
+                                   float[] edges,PoseStack p,MultiBufferSource b,int light,int overlay,boolean masked){
   List<SamNode> rig=MODELS.get(id), mesh=MODELS.get(dress);
   if(mesh==null){ready(dress);return false;}
   if(rig==null||rig.size()!=1||mesh.size()!=1||itemRoot<=0||soldierNodes(id)*9>values.length)return false;
   SamNode root=rig.get(0),body=mesh.get(0);
   if(!root.sameSkeleton(body))return false;
-  if(SOLDIER_LOD.add(id))root.soldierLod(edges);
-  if(SOLDIER_LOD.add(dress))body.soldierLod(edges);
-  root.drawSoldierArray(p,b.getBuffer(RenderType.entityCutoutNoCull(skin)),light,overlay,level,values,body,0);
-  root.drawSoldierArray(p,b.getBuffer(RenderType.entityCutoutNoCull(texture(id))),light,overlay,level,values,root,itemRoot);
+  prepareSoldier(id,rig,edges);
+  prepareSoldier(dress,mesh,edges);
+  root.drawSoldierArray(p,b.getBuffer(RenderType.entityCutoutNoCull(skin)),light,overlay,level,values,body,0,masked);
+  root.drawSoldierArray(p,b.getBuffer(RenderType.entityCutoutNoCull(texture(id))),light,overlay,level,values,root,itemRoot,masked);
   return true;
  }
  /** SOLDIER-ANIM: per node, whether it is under the named node (the upper layer: "spine"); null while parsing. */
