@@ -13,106 +13,141 @@ import javax.imageio.ImageIO;
 
 import static com.yourname.radaraddon.client.screen.HallDeskHotspot.*;
 
-/** Run from the project root with Java 17 and HallCanvas, HallDeskHotspot, HallMilu only. */
+/** From the project root, run with Java 17, CameraRig, HallCanvas, HallDeskHotspot and HallMilu. */
 public final class HallDeskChecks {
     private static final Path ASSETS=Path.of("src/main/resources/assets/radaraddon");
     private static final Path SCREENS=Path.of("src/main/java/com/yourname/radaraddon/client/screen");
     private static final long T=4_000_000_000L; // A long-running client must not wrap at Integer.MAX_VALUE.
-    private static final String IDLE="milu_idle", GLITCH="milu_glitch_yandere", WIDE="milu_yandere_wide";
-    private static final String LINE="前线态势已同步，等待下一次指令。".repeat(4);
-    private static final String[] PRIORITY={"milu_alert_smirk","milu_shadow_serious",
-            "milu_yandere_frown","milu_yandere_smile","milu_yandere_gaze"};
+    private static final Set<String> PORTRAITS=Set.of("milu_idle","milu_talk","milu_alert_smirk","milu_shadow_serious",
+            "milu_yandere_frown","milu_yandere_smile","milu_yandere_gaze","milu_glitch_yandere",
+            "milu_yandere_wide","milu_yandere_talk");
     private static final Set<String> CUES=Set.of("power","radar","terminal","map","folder","fax","glitch","alert");
 
     private static void expect(boolean ok,String reason) {
         if(!ok) throw new AssertionError(reason);
     }
 
-    private static boolean update(HallMilu milu,long now,int mask) {
-        return milu.update(now,(mask&1)!=0,(mask&2)!=0,(mask&4)!=0,(mask&8)!=0,(mask&16)!=0);
+    private static void checkSpeech() {
+        var milu=new HallMilu();
+        expect(milu.type("",T).isEmpty() && !milu.speaking(T),"initial silence");
+        // The middle symbol uses a surrogate pair and must appear as one character.
+        String line="战📡报";
+        for(int ms=0;ms<=132;ms++) {
+            String expected=ms<44 ? "战" : ms<88 ? "战📡" : line;
+            expect(milu.type(line,T+ms).equals(expected),"typewriter at "+ms);
+            expect(milu.speaking(T+ms)==(ms<132),"speech interval at "+ms);
+        }
+        expect(milu.type(new String(line),T+1000).equals(line) && !milu.speaking(T+1000),"same line restarted");
+        expect(milu.type("正在同步",T+1010).equals("正") && milu.speaking(T+1010),"changed line");
+        expect(milu.type("同步完毕",T+1020).equals("同"),"interrupted line");
+        expect(milu.type("",T+1021).isEmpty() && !milu.speaking(T+1021),"clear line");
     }
 
-    private static void checkPriority() {
-        for(int mask=0;mask<32;mask++) {
-            var milu=new HallMilu();
-            String pose=mask==0 ? IDLE : PRIORITY[Integer.numberOfTrailingZeros(mask)];
-            expect(milu.sprite(T,"").equals(IDLE),"initial pose");
-            expect(update(milu,T,mask)==(mask!=0),"transition for mask "+mask);
-            var offsets=new HashSet<Integer>();
-            for(int ms=0;ms<140;ms++) {
-                long now=T+ms;
-                expect(!update(milu,now,mask),"repeated alarm cue for "+pose);
-                expect(milu.sprite(now,"").equals(mask==0 ? IDLE : GLITCH),"glitch length for "+pose);
-                offsets.add(milu.shake(now));
-            }
-            expect(offsets.equals(mask==0 ? Set.of(0) : Set.of(-2,2)),"glitch movement for "+pose);
-            expect(milu.shake(T+140)==0 && milu.sprite(T+140,"").equals(pose),"priority for mask "+mask);
-            expect(!update(milu,T+141,0) && milu.sprite(T+141,"").equals(IDLE),"return to idle");
+    private static void checkCamera() {
+        close(CameraRig.ease(-1),0,0,"ease lower bound");
+        close(CameraRig.ease(2),1,0,"ease upper bound");
+        // Known point at t=.5 on cubic-bezier(.22,1,.36,1). The input is x(t), not t.
+        close(CameraRig.ease(.3425),.875,.000002,"Bezier inversion");
+        var rig=new CameraRig();
+        expect(!rig.push(null,T) && !rig.push(MILU,T) && !rig.push(RADAR,T) && !rig.active(),"direct actions");
+        rig.pull(T);
+        expect(!rig.active() && rig.dispatch(T+480)==null,"pull without destination");
+        rig.hover(TERMINAL,T);
+        close(rig.bracket(T),1,0,"hover opening");
+        rig.hover(TERMINAL,T+60);
+        expect(rig.bracket(T+60)>0 && rig.bracket(T+60)<1 && rig.bracket(T+120)==0,"hover easing");
+        rig.hover(MAP,T+121);
+        close(rig.bracket(T+121),1,0,"change hover");
+        close(rig.research("a",.1f,T),.1,.00001,"initial progress");
+        close(rig.research("a",.9f,T+180),.9-.8/Math.E,.00001,"CRT easing");
+        close(rig.research("b",.3f,T+181),.3,.00001,"new research entry");
+
+        for(int[] size:SIZES) {
+            var base=HallCanvas.fit(size[0],size[1]);
+            checkParallax(base);
+            checkDevice(base,FOLDER,.180,.835,2.8);
+            checkDevice(base,TERMINAL,.159,.532,4.8);
+            checkDevice(base,MAP,.519,.796,2.4);
+            checkDevice(base,NEWS,.870,.690,2.6);
         }
-        var milu=new HallMilu();
-        update(milu,T,16);
-        expect(update(milu,T+150,17),"mission supersedes capital");
-        expect(!update(milu,T+180,31),"lower-priority changes must not restart glitch");
-        expect(milu.sprite(T+290,"").equals(PRIORITY[0]),"mission after capital");
-        expect(update(milu,T+300,30) && milu.sprite(T+440,"").equals(PRIORITY[1]),"resume shortage");
+        for(var spot:new HallDeskHotspot[]{FOLDER,TERMINAL,MAP,NEWS})
+            for(int at:new int[]{0,30,60,240,479}) checkCancel(spot,at);
+        var slow=new CameraRig();
+        expect(slow.push(MAP,T) && slow.dispatch(T+800)==MAP && slow.dispatch(T+801)==null,
+                "frame skip dispatches exactly once");
     }
 
-    private static void checkClicks() {
-        var milu=new HallMilu();
-        milu.click(T);
-        expect(!milu.takeTalk(T+539) && milu.takeTalk(T+540) && !milu.takeTalk(T+541),"single click once");
-        milu.click(T+600);
-        milu.cancelTalk();
-        expect(!milu.takeTalk(T+1200),"cancelled click");
-        milu.click(T+1300);
-        milu.click(T+1400);
-        expect(!milu.takeTalk(T+1939) && milu.takeTalk(T+1940) && !milu.takeTalk(T+2000),
-                "short burst opens dialogue once after the last click");
-
-        // The previous pair has expired. Only five consecutive new clicks may override all alarms.
-        long fifth=T+2500;
-        for(int i=4;i>=0;i--) {
-            long now=fifth-100L*i;
-            milu.click(now);
-            expect(milu.staring(now)==(i==0),"five-click threshold");
-        }
-        expect(update(milu,fifth,31),"stare starts with glitch");
-        for(int ms=0;ms<2140;ms++) {
-            long now=fifth+ms;
-            if(ms==200) milu.click(now); // A sixth click used to open dialogue mid-stare.
-            expect(milu.staring(now) && !milu.takeTalk(now),"stare interrupted at "+ms);
-            expect(!update(milu,now,31),"stare cue repeated");
-            expect(milu.sprite(now,LINE).equals(ms<140 ? GLITCH : WIDE),"140 ms glitch + 2 s stare at "+ms);
-        }
-        long end=fifth+2140;
-        expect(!milu.staring(end) && !milu.takeTalk(end),"stare must expire cleanly");
-        expect(update(milu,end,31) && milu.sprite(end+140,"").equals(PRIORITY[0]),"resume mission");
-        milu.click(end+200);
-        expect(milu.takeTalk(end+740),"dialogue after stare");
-    }
-
-    private static void checkSpeech(int mask,String closed,String open) {
-        var milu=new HallMilu();
-        update(milu,T,mask);
-        long start=T+140;
-        String previous=milu.sprite(start,LINE);
-        int changes=0,last=0;
-        for(int ms=1;ms<=3200;ms++) {
-            String sprite=milu.sprite(start+ms,LINE);
-            expect(sprite.equals(closed) || sprite.equals(open),"incorrect mouth for "+closed);
-            if(!previous.equals(sprite)) {
-                if(changes>0) expect(ms-last==180,"mouth cadence for "+closed+" at "+ms);
-                changes++;
-                last=ms;
-                previous=sprite;
+    private static void checkParallax(HallCanvas base) {
+        var rig=new CameraRig();
+        int w=base.width(),h=base.height();
+        rig.view(base,w/2,h/2,T);
+        for(int i=0;i<4;i++) {
+            var c=rig.view(base,(i&1)*w,(i>>1)*h,T+(i+1)*100L);
+            expect(c.scale()>=base.scale() && c.scale()<=base.scale()*1.006,"bounded mouse pan");
+            for(var spot:values()) {
+                int x=Math.round(c.x((spot.l+spot.r)/2)),y=Math.round(c.y((spot.t+spot.b)/2));
+                expect(x>=0 && x<w && c.hit(x,y)==spot,"parallax picking "+spot+" on "+c);
             }
         }
-        expect(changes>=16,"mouth failed to animate for "+closed);
-        for(int ms=3200;ms<4000;ms+=30)
-            expect(milu.sprite(start+ms,LINE).equals(closed),"same text restarted speech");
-        boolean spoke=false;
-        for(int ms=4000;ms<4360;ms+=30) spoke|=milu.sprite(start+ms,"新情报").equals(open);
-        expect(spoke && milu.sprite(start+4360," ").equals(closed),"changed text and silence");
+    }
+
+    private static void checkDevice(HallCanvas base,HallDeskHotspot spot,double cx,double cy,double zoom) {
+        var rig=new CameraRig();
+        int w=base.width(),h=base.height();
+        var wide=rig.view(base,w/2,h/2,T);
+        close(wide.scale()/base.scale(),1,.00001,"centred wide");
+        expect(rig.push(spot,T) && rig.pushing() && rig.target()==spot,"start push "+spot);
+        expect(!rig.push(spot,T+1) && !rig.push(spot==MAP ? NEWS : MAP,T+2),"reject repeated clicks");
+        double prev=0;
+        for(int ms=0;ms<=480;ms+=16) {
+            long now=T+ms;
+            if(ms==480) expect(rig.dispatch(now-1)==null && rig.pushing(),"no early dispatch "+spot);
+            double k=rig.progress(now);
+            expect(k>=prev && k<=1,"monotonic push "+spot);
+            prev=k;
+            var c=rig.view(base,w/2,h/2,now);
+            double scale=wide.scale()+(zoom*base.scale()-wide.scale())*k;
+            close(c.scale(),scale,.00001,"zoom interpolation "+spot);
+            close(c.x(.5+(cx-.5)*k),w*.5,.01,"projected camera x "+spot);
+            close(c.y(.5+(cy-.5)*k),h*.5,.01,"projected camera y "+spot);
+        }
+        expect(rig.dispatch(T+480)==spot && rig.held() && !rig.pushing(),"480 ms dispatch "+spot);
+        long back=T+60_000;
+        expect(rig.dispatch(back)==null && !rig.push(TERMINAL,back),"held once "+spot);
+        var held=rig.view(base,0,0,back);
+        close(held.scale()/base.scale(),zoom,.00001,"held zoom "+spot);
+        close(held.x(cx),w*.5,.01,"held device x "+spot);
+        close(held.y(cy),h*.5,.01,"held device y "+spot);
+        expect(held.hit(w*.5,h*.5)==spot && rig.unfold(back)==1,"hold target "+spot);
+        rig.pull(back);
+        expect(rig.active() && !rig.held() && !rig.pushing() && rig.target()==spot,"return "+spot);
+        close(rig.progress(back),1,0,"continuous pull start");
+        rig.pull(back+5);
+        expect(!rig.push(MAP,back+10) && rig.dispatch(back+100)==null,"no action during return");
+        close(rig.progress(back+200),1-CameraRig.ease(.5),.000001,"400 ms pull "+spot);
+        rig.view(base,w/2,h/2,back+399);
+        expect(rig.active() && rig.unfold(back+399)==0,"pull still active at 399 ms");
+        var restored=rig.view(base,w/2,h/2,back+400);
+        close(restored.scale(),wide.scale(),.00001,"restored room");
+        expect(!rig.active() && rig.target()==null && rig.push(spot,back+401),"ready at 400 ms "+spot);
+    }
+
+    private static void checkCancel(HallDeskHotspot spot,int at) {
+        var rig=new CameraRig();
+        var base=HallCanvas.fit(1920,1080);
+        expect(rig.push(spot,T),"start "+spot);
+        long cancel=T+at;
+        var before=rig.view(base,960,540,cancel);
+        double unfold=rig.unfold(cancel);
+        rig.pull(cancel);
+        var after=rig.view(base,960,540,cancel);
+        close(after.left(),before.left(),.001,"no jump on cancel x");
+        close(after.top(),before.top(),.001,"no jump on cancel y");
+        close(after.scale(),before.scale(),.00001,"no jump on cancel zoom");
+        close(rig.unfold(cancel),unfold,.00001,"no jump on cancel "+spot+" at "+at);
+        expect(rig.dispatch(cancel+399)==null && !rig.held(),"cancelled dispatch at "+at);
+        rig.view(base,960,540,cancel+400);
+        expect(!rig.active() && rig.target()==null && rig.dispatch(cancel+500)==null,"cancelled return at "+at);
     }
 
     private static void checkHotspots() {
@@ -244,26 +279,25 @@ public final class HallDeskChecks {
 
     private static void checkRoom(Path path) throws IOException {
         var room=ImageIO.read(path.toFile());
-        expect(room!=null && room.getWidth()==1920 && room.getHeight()==1080 && !room.getColorModel().hasAlpha(),
-                "clean 1920 x 1080 room RGB texture");
+        expect(room!=null && room.getWidth()==2720 && room.getHeight()==1530 && !room.getColorModel().hasAlpha(),
+                "clean 2720 x 1530 room RGB texture");
         // The clean supplied file must not be replaced by the annotated or pre-composited example.
         var crc=new CRC32();
         crc.update(Files.readAllBytes(path));
-        expect(crc.getValue()==0x6758870cL,"room must be the original clean company_hall_room_3d.png");
+        expect(crc.getValue()==0xd62a2f17L,"room must match the supplied high-resolution room_3d.png");
         checkSampling(path);
     }
 
     private static void checkTextures() throws IOException {
         ImageIO.setUseCache(false);
-        var ids=new HashSet<>(Set.of(PRIORITY));
-        ids.addAll(Set.of(IDLE,GLITCH,WIDE,"milu_talk","milu_yandere_talk"));
         Path dir=ASSETS.resolve("textures/gui/company_hall");
-        var textures=new HashSet<>(ids);
+        var textures=new HashSet<>(PORTRAITS);
         textures.add("room_3d");
-        expect(textures.equals(names(dir,".png")) && textures.equals(names(dir,".png.mcmeta")),"room and portrait inventory");
+        expect(names(dir,".png").containsAll(textures) && names(dir,".png.mcmeta").containsAll(textures),
+                "room and portrait inventory");
         checkRoom(dir.resolve("room_3d.png"));
         var distinct=new HashSet<Long>();
-        for(String id:ids) expect(distinct.add(checkPortrait(dir.resolve(id+".png"))),"duplicate portrait "+id);
+        for(String id:PORTRAITS) expect(distinct.add(checkPortrait(dir.resolve(id+".png"))),"duplicate portrait "+id);
     }
 
     // Walk the Ogg lacing tables to check for truncated pages and a usable final sample count.
@@ -318,28 +352,30 @@ public final class HallDeskChecks {
         expect(names(ASSETS.resolve("textures/gui/hall"),".png").isEmpty(),"old static desk / frames still bundled");
         expect(names(ASSETS.resolve("hall_cutscenes"),".json").isEmpty(),"old storyboards still bundled");
         String art=Files.readString(SCREENS.resolve("HallDeskArt.java")).replaceAll("\\s+","");
-        expect(art.contains("\"room_3d\"") && art.contains(".blit(ROOM,"),"3D room layer missing");
+        expect(art.contains("\"textures/gui/company_hall/room_3d.png\"")
+                && art.contains(".blit(ROOM,0,0,W,H,0f,0f,2720,1530,2720,1530)"),
+                "full-resolution 3D room source rectangle");
         expect(!art.contains("voidroom(") && !art.contains("voidtable(")
                 && !art.contains(".bezel(") && !art.contains(".trapezoid("),"obsolete wireframe shells");
         expect(!art.contains("声望") && !art.contains("RouletteScreen"),"retired HUD elements");
-        for(String file:Set.of("CompanyHallScreen.java","HallDeskArt.java")) {
+        for(String file:Set.of("CompanyHallScreen.java","HallDeskArt.java","HallMilu.java","SpriteSheetPlayer.java")) {
             String source=Files.readString(SCREENS.resolve(file));
             expect(!source.contains("textures/gui/hall/") && !source.contains("HallCutscene")
                     && !source.contains("hall_cutscenes/"),"old desk reference in "+file);
+            for(String id:PORTRAITS) if(!id.equals("milu_idle") && !id.equals("milu_talk"))
+                expect(!source.contains(id),"archived portrait still referenced in "+file);
         }
     }
 
     public static void main(String[] args) throws IOException {
-        checkPriority();
-        checkClicks();
-        checkSpeech(0,IDLE,"milu_talk");
-        checkSpeech(1,PRIORITY[0],"milu_yandere_talk");
+        checkSpeech();
+        checkCamera();
         checkCanvas();
         checkTextures();
         checkSounds();
         checkLegacyRemoved();
-        System.out.println("PASS 32 priorities, 140 ms glitch, 2 s stare, click routing, 180 ms speech, "
+        System.out.println("PASS typewriter, 4 camera targets, 480 ms push, single dispatch, hold, cancellation, 400 ms pull, "
                 +SIZES.length+" 16:9 projections, 6 hotspots, CRT, map trapezoid, desk clipping, "
-                +"clean room, 10 portraits, 8 Vorbis cues, legacy assets removed");
+                +"2720 x 1530 room, 10 portraits, 8 Vorbis cues, retired effects excluded");
     }
 }

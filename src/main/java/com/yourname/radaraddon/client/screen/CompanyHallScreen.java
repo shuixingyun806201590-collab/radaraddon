@@ -46,10 +46,15 @@ import java.util.UUID;
 public class CompanyHallScreen extends Screen {
 
     private final HallMilu milu=new HallMilu();
+    private final CameraRig camera=new CameraRig();
+    private final SpriteSheetPlayer operator=new SpriteSheetPlayer();
+    private HallCanvas view;
+    private boolean factoryRequested,editorRequested,returning;
+    private long paperDeadline,paperErrorUntil;
     private HallInbox inbox=new HallInbox(false,false,-1);
     private HallCanvas desk;
     private boolean quickList, powered;
-    private long clickAt=-1000, syncUntil, alertAt;
+    private long clickAt=-1000, syncUntil;
     private Button toggleList,btnFill;
     private int lastAlert,deskTicks;
     private HallDeskHotspot lastHover;
@@ -166,7 +171,12 @@ public class CompanyHallScreen extends Screen {
     @Override
     protected void init() {
         layout();
-        milu.cancelTalk();
+        view=desk;
+        if(returning && tab==HallTab.HALL) {
+            camera.pull(net.minecraft.Util.getMillis());
+            returning=false;
+            paperDeadline=0;
+        }
         setFocused(null);
         centerTree=true;
         clearWidgets();
@@ -206,7 +216,7 @@ public class CompanyHallScreen extends Screen {
     }
 
     @Override public void removed() {
-        milu.cancelTalk();
+        returning=camera.held() && tab==HallTab.HALL;
         cursorMode(false);
         super.removed();
     }
@@ -224,30 +234,71 @@ public class CompanyHallScreen extends Screen {
     }
 
     private void openNews(boolean allowEditor) {
-        HallAudio.FAX.play();
-        RadarAddonNetwork.sendToServer(new GalActionPacket(GalActionPacket.Op.NEWS_OPEN,"","",allowEditor?"auto":"daily"));
+        editorRequested=allowEditor;
+        activate(HallDeskHotspot.NEWS,false);
     }
 
     private void activate(HallDeskHotspot target,boolean factory) {
-        if(target==HallDeskHotspot.MILU) { milu.click(net.minecraft.Util.getMillis()); return; }
-        milu.cancelTalk();
+        if(camera.active()) return;
+        if(target==HallDeskHotspot.MILU) { playTalk(); return; }
+        if(target==HallDeskHotspot.RADAR) { refreshSituation(); return; }
+        if(!camera.push(target,net.minecraft.Util.getMillis())) return;
+        factoryRequested=factory;
+        if(quickList) {
+            quickList=false;
+            for(var child:children()) if(child instanceof HallTerminalButton button) button.visible=false;
+            toggleList.setMessage(Component.literal("快捷列表"));
+        }
+        setFocused(null);
+        toggleList.visible=false;
         switch(target) {
-            case TERMINAL -> { HallAudio.TERMINAL.play(); setTab(factory ? HallTab.FACTORY : HallTab.TECH); }
-            case FOLDER -> { HallAudio.FOLDER.play(); setTab(HallTab.CONTRACTS); }
-            case MAP -> {
-                HallAudio.MAP.play();
-                minecraft.setScreen(new com.yourname.radaraddon.campaign.client.OperationScreen(this,hallPos));
-            }
-            case NEWS -> openNews(false);
-            case RADAR -> refreshSituation();
+            case TERMINAL -> HallAudio.TERMINAL.play();
+            case FOLDER -> HallAudio.FOLDER.play();
+            case MAP -> HallAudio.MAP.play();
+            case NEWS -> HallAudio.FAX.play();
             default -> { }
         }
     }
 
+    private void arrive(HallDeskHotspot target,long now) {
+        switch(target) {
+            case TERMINAL -> setTab(factoryRequested ? HallTab.FACTORY : HallTab.TECH);
+            case FOLDER -> setTab(HallTab.CONTRACTS);
+            case MAP -> minecraft.setScreen(new com.yourname.radaraddon.campaign.client.OperationScreen(this,hallPos));
+            case NEWS -> {
+                if(!snap.taovOk) { paperFailed(now); return; }
+                paperDeadline=now+4000;
+                RadarAddonNetwork.sendToServer(new GalActionPacket(GalActionPacket.Op.NEWS_OPEN,"","",editorRequested?"auto":"daily"));
+                editorRequested=false;
+            }
+            default -> camera.pull(now);
+        }
+    }
+    private void paperFailed(long now) {
+        paperDeadline=0;
+        paperErrorUntil=now+3200;
+        editorRequested=false;
+        camera.pull(now);
+        HallAudio.GLITCH.play();
+    }
+
+    boolean expectingPaper() {
+        return camera.held() && camera.target()==HallDeskHotspot.NEWS && paperDeadline>0;
+    }
+
     @Override public boolean keyPressed(int key,int scan,int mods) {
         if(getFocused()!=null && !children().contains(getFocused())) setFocused(null);
-        if(tab==HallTab.HALL) {
-            if(key==GLFW.GLFW_KEY_ESCAPE && quickList) { toggleQuickList(); return true; }
+        if(tab==HallTab.HALL && camera.active()) {
+            if(key==GLFW.GLFW_KEY_ESCAPE) {
+                camera.pull(net.minecraft.Util.getMillis());
+                editorRequested=false;
+                paperDeadline=0;
+            }
+            return true;
+        }
+        if(key==GLFW.GLFW_KEY_ESCAPE) {
+            if(tab!=HallTab.HALL) { setTab(HallTab.HALL); return true; }
+            if(quickList) { toggleQuickList(); return true; }
         }
         return super.keyPressed(key,scan,mods);
     }
@@ -258,6 +309,7 @@ public class CompanyHallScreen extends Screen {
     }
 
     private void setTab(HallTab t) {
+        if(t==HallTab.HALL) camera.pull(net.minecraft.Util.getMillis());
         if(tab==HallTab.HALL && t==HallTab.FACTORY) {
             factoryShowAll=true;
             factoryScroll=0;
@@ -293,7 +345,7 @@ public class CompanyHallScreen extends Screen {
         railTalk.visible=railTech.visible=railFactory.visible=railContracts.visible=shortcuts;
         railNews.visible=railOperations.visible=btnRefresh.visible=shortcuts;
         btnBack.visible=!home;
-        toggleList.visible=home;
+        toggleList.visible=home && !camera.active();
         if (home) return;
         int y = panelY + panelH - 22;
         int x = panelX + 10;
@@ -390,7 +442,8 @@ public class CompanyHallScreen extends Screen {
     public void tick() {
         super.tick();
         if(tab==HallTab.HALL) {
-            if(milu.takeTalk(net.minecraft.Util.getMillis())) { playTalk(); return; }
+            long now=net.minecraft.Util.getMillis();
+            if(expectingPaper() && now>=paperDeadline) paperFailed(now);
             inbox=HallInbox.read(snap);
             if(++deskTicks%40==0)
                 RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.REFRESH,null,2,""));
@@ -424,6 +477,12 @@ public class CompanyHallScreen extends Screen {
         layout();
         if (tab == HallTab.HALL) {
             renderDesk(g,mx,my);
+            if(camera.active()) {
+                long now=net.minecraft.Util.getMillis();
+                var next=camera.dispatch(now);
+                if(next!=null) arrive(next,now);
+                return;
+            }
         } else if(tab==HallTab.TECH && !treeView) {
             g.fill(0,0,width,height,0xff04100c);
             g.fill(8,23,width-8,24,0xff1c7152);
@@ -467,7 +526,7 @@ public class CompanyHallScreen extends Screen {
         }
         super.render(g, mx, my, pt);
         if(tab==HallTab.HALL) {
-            boolean hot=(!quickList && desk.hit(mx,my)!=null) || getChildAt(mx,my).isPresent();
+            boolean hot=(!quickList && view.hit(mx,my)!=null) || getChildAt(mx,my).isPresent();
             HallDeskArt.cursor(g,mx,my,HallDeskArt.MINT,hot,net.minecraft.Util.getMillis()-clickAt);
         }
         if(tab==HallTab.TECH && btnFill.isHovered())
@@ -503,7 +562,10 @@ public class CompanyHallScreen extends Screen {
         long now=net.minecraft.Util.getMillis();
         var intel=HallDeskIntel.current();
         var report=HallSituation.current();
-        var hover=quickList || toggleList.isMouseOver(mx,my) ? null : desk.hit(mx,my);
+        view=camera.view(desk,mx,my,now);
+        toggleList.visible=!camera.active();
+        var hover=camera.active() || quickList || toggleList.isMouseOver(mx,my) ? null : view.hit(mx,my);
+        camera.hover(hover,now);
         if(hover!=lastHover) {
             lastHover=hover;
             hintUntil=now+2200;
@@ -513,19 +575,10 @@ public class CompanyHallScreen extends Screen {
         boolean alarm=urgent || intel.shortage() || intel.justLost() || intel.counterattack()
                 || intel.alert()>0 && !"车队".equals(report.marker());
         int alert=alarm ? Math.max(1,intel.alert()) : 0;
-        boolean transition=milu.update(now,inbox.special() || urgent,intel.shortage() || intel.justLost(),
-                intel.enemyBuff(),intel.offlinePlanFull() || intel.counterattack(),
-                intel.capitalReady() || hover==HallDeskHotspot.MAP && intel.capitalSiege());
-        if(transition) HallAudio.GLITCH.play();
-        if(alert>lastAlert) alertAt=now+(transition?420:0);
-        if(alert==0) alertAt=0;
-        if(alertAt!=0 && now>=alertAt) {
-            HallAudio.ALERT.play();
-            alertAt=0;
-        }
+        if(alert>lastAlert) HallAudio.ALERT.play();
         lastAlert=alert;
         String line;
-        if(milu.staring(now)) line="……第五次了。我一直都在看着你。";
+        if(now<paperErrorUntil) line="日报未能接通，请检查报社连接后重试。";
         else if(now<syncUntil) line="正在校准频道，同步最新态势。";
         else if(!snap.taovOk && (hover==HallDeskHotspot.NEWS || quickList)) line="未接通 TAOV，战地日报暂不可用。";
         else if(hint && hover==HallDeskHotspot.FOLDER && inbox.claimable()) line="特殊行动的奖金已经备好，打开档案夹领取吧。";
@@ -545,8 +598,15 @@ public class CompanyHallScreen extends Screen {
         else if(snap.pendingMoney>0 || snap.pendingRp>0) line="有战役奖励待领，翻开左边的文件夹吧。";
         else if(!report.text().isBlank() && report.focus()!=null) line=report.text();
         else line="七号电台接通。指挥官，今天从哪里开始？";
-        String sprite=milu.sprite(now,line);
-        HallDeskArt.render(g,desk,hover,now,tech,intel,inbox,sprite,milu.shake(now),line,alert);
+        String typed=milu.type(line,now);
+        SpriteSheetPlayer.Action action;
+        if(camera.pushing() && camera.target()==HallDeskHotspot.TERMINAL) action=SpriteSheetPlayer.Action.FOCUS_LEFT;
+        else if(camera.pushing() && camera.target()==HallDeskHotspot.MAP) action=SpriteSheetPlayer.Action.FOCUS_MAP;
+        else if(alarm) action=SpriteSheetPlayer.Action.ALERT;
+        else if(!camera.active() && milu.speaking(now)) action=SpriteSheetPlayer.Action.TALK;
+        else action=SpriteSheetPlayer.Action.IDLE;
+        operator.update(action,now);
+        HallDeskArt.render(g,view,hover,now,tech,intel,inbox,operator,camera,typed,alert);
         if(quickList) {
             g.fill(railX-5,22,width-4,height-23,0xf004100c);
             railContracts.alert=inbox.special() || inbox.claimable() || inbox.urgent() || snap.pendingMoney>0 || snap.pendingRp>0;
@@ -1393,10 +1453,12 @@ public class CompanyHallScreen extends Screen {
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if(tab==HallTab.HALL) {
+            if(camera.active()) return true;
             if(button==0) clickAt=net.minecraft.Util.getMillis();
             if(!quickList && !toggleList.isMouseOver(mx,my)) {
-                var target=desk.hit(mx,my);
+                var target=view.hit(mx,my);
                 if(target==null || button!=0 && !(button==1 && target==HallDeskHotspot.TERMINAL)) return false;
+                if(target==HallDeskHotspot.NEWS) editorRequested=false;
                 activate(target,button==1);
                 return true;
             }

@@ -8,32 +8,16 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 
-import java.util.HashMap;
-import java.util.Map;
-
 import static com.yourname.radaraddon.client.screen.HallCanvas.*;
 
 /** Static perspective plate, live operator, then the instruments and controls. */
 final class HallDeskArt {
     static final int DARK=0xff04100c, MINT=0xff46e6a2, GOLD=0xffd8a84e;
     private static final int HI=0xffbcffe2, EDGE=0xff51c89e, MID=0xff246e57;
-    private static final Map<String,ResourceLocation> SPRITES=new HashMap<>();
-    private static final ResourceLocation ROOM=texture("room_3d");
-
-    private static ResourceLocation texture(String id) {
-        return SPRITES.computeIfAbsent(id,k->new ResourceLocation("radaraddon","textures/gui/company_hall/"+k+".png"));
-    }
-    private static boolean load(ResourceLocation tex) {
-        var mc=Minecraft.getInstance();
-        var manager=mc.getTextureManager();
-        if(manager.getTexture(tex,null)!=null) return true;
-        if(mc.getResourceManager().getResource(tex).isEmpty()) return false;
-        manager.getTexture(tex).setFilter(true,false);
-        return true;
-    }
+    private static final ResourceLocation ROOM=new ResourceLocation("radaraddon","textures/gui/company_hall/room_3d.png");
 
     static void render(GuiGraphics g,HallCanvas c,HallDeskHotspot hover,long now,TechSnapshot tech,
-                       HallDeskIntel intel,HallInbox inbox,String sprite,int shake,String line,int alarm) {
+                       HallDeskIntel intel,HallInbox inbox,SpriteSheetPlayer player,CameraRig rig,String line,int alarm) {
         double guiScale=Minecraft.getInstance().getWindow().getGuiScale();
         var p=new HallPen(g,c,guiScale);
         int alert=alarm==0 ? MINT : alarm==1 ? GOLD : 0xffff685a;
@@ -41,46 +25,48 @@ final class HallDeskArt {
         var pose=g.pose();
         pose.pushPose();
         try {
+            // World layers share a single camera. Scissor boxes always use absolute GUI coordinates.
             pose.translate(c.left(),c.top(),0);
             pose.scale((float)(1/guiScale),(float)(1/guiScale),1);
             g.setColor(1,1,1,1);
-            if(load(ROOM)) {
-                pose.pushPose();
-                pose.scale(p.unit,p.unit,1);
-                g.blit(ROOM,0,0,W,H,0f,0f,W,H,W,H);
-                pose.popPose();
-            }
-            portrait(g,p,c,sprite,shake,now);
-            // Scissors take absolute GUI coordinates, independent of the current pose.
-            g.enableScissor(Math.round(c.x(CRT_L)),Math.round(c.y(CRT_T)),
-                    Math.round(c.x(CRT_R)),Math.round(c.y(CRT_B)));
+            pose.pushPose();
             try {
-                g.drawManaged(()->terminal(p,now,tech,hover==HallDeskHotspot.TERMINAL));
-            } finally { g.disableScissor(); }
+                pose.scale(p.unit,p.unit,1);
+                g.blit(ROOM,0,0,W,H,0f,0f,2720,1530,2720,1530);
+            } finally { pose.popPose(); }
+            portrait(g,p,c,player,now);
+            int l=Math.max(0,Math.round(c.x(CRT_L))),r=Math.min(c.width(),Math.round(c.x(CRT_R)));
+            int t=Math.max(0,Math.round(c.y(CRT_T))),b=Math.min(c.height(),Math.round(c.y(CRT_B)));
+            if(l<r && t<b) {
+                g.enableScissor(l,t,r,b);
+                try {
+                    g.drawManaged(()->terminal(p,now,tech,hover==HallDeskHotspot.TERMINAL,rig));
+                } finally { g.disableScissor(); }
+            }
             g.drawManaged(()->{
-                radar(p,now,intel,hover==HallDeskHotspot.RADAR,alert);
-                map(p,intel);
+                if(c.x(.88)>0 && c.x(.79)<c.width() && c.y(.37)>0 && c.y(.16)<c.height())
+                    radar(p,now,intel,hover==HallDeskHotspot.RADAR,alert);
+                if(c.y(.68)<c.height() && c.x(.26)<c.width() && c.x(.75)>0)
+                    map(p,intel,now,rig.target()==HallDeskHotspot.MAP?rig.unfold(now):0);
                 if(inbox.special() || inbox.claimable() || inbox.urgent()) badge(p,now);
-                if(inbox.unread()) fax(p,now);
-                if(hover!=null && hover!=HallDeskHotspot.MILU) highlight(p,hover);
+                if(inbox.unread() && rig.target()!=HallDeskHotspot.NEWS) fax(p,now);
+                if(hover!=null && hover!=HallDeskHotspot.MILU) highlight(p,hover,rig.bracket(now));
             });
         } finally { pose.popPose(); }
-        status(g,c,tech,line,hover,alert,now);
+        if(rig.active()) HallTransition.draw(g,c,rig,now,intel,inbox);
+        else status(g,c,tech,line,hover,alert,now);
     }
 
     private static int alpha(int rgb,int a) { return (a<<24)|(rgb&0xffffff); }
     private static int pulse(long now) { return 140+(int)(105*Math.sin(now*.005)); }
 
-    private static void portrait(GuiGraphics g,HallPen p,HallCanvas c,String id,int shake,long now) {
-        ResourceLocation tex=texture(id);
-        if(!load(tex)) {
-            tex=texture("milu_idle");
-            if(!load(tex)) return;
-        }
+    private static void portrait(GuiGraphics g,HallPen p,HallCanvas c,SpriteSheetPlayer player,long now) {
+        int bottom=Math.min(c.height(),Math.round(c.y(DESK_Y)));
+        if(bottom<=0 || c.x(.325)>c.width() || c.x(.675)<0) return;
         double h=.820*H*p.unit;
-        double x=.500*W*p.unit-.375*h+shake;
+        double x=.500*W*p.unit-.375*h;
         double y=.065*H*p.unit+1.8*Math.sin((now%3500)*2*Math.PI/3500);
-        g.enableScissor(0,0,c.width(),Math.round(c.y(DESK_Y)));
+        g.enableScissor(0,0,c.width(),bottom);
         g.flush();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -89,7 +75,7 @@ final class HallDeskArt {
         try {
             pose.translate(x,y,0);
             pose.scale((float)(h/1024),(float)(h/1024),1);
-            g.blit(tex,0,0,768,1024,0f,0f,768,1024,768,1024);
+            player.draw(g,now);
         } finally {
             pose.popPose();
             RenderSystem.disableBlend();
@@ -98,13 +84,19 @@ final class HallDeskArt {
     }
 
     // Fit the useful text inside the sloping glass, keeping the outer scissor on the full CRT.
-    private static void terminal(HallPen p,long now,TechSnapshot tech,boolean hot) {
+    private static void terminal(HallPen p,long now,TechSnapshot tech,boolean hot,CameraRig rig) {
         int count=0;
         for(var n:tech.nodes) if(researching(n)) count++;
         int index=count==0 ? 0 : (int)(now/3200%count);
         TechSnapshot.NodeView node=null;
         for(var n:tech.nodes) if(researching(n) && index--==0) { node=n; break; }
-        int percent=Math.round(TechBlueprintRenderer.progress(node)*100);
+        float value=rig.research(node==null?"":node.id,TechBlueprintRenderer.progress(node),now);
+        int percent=Math.round(value*100);
+        double focus=rig.target()==HallDeskHotspot.TERMINAL ? rig.progress(now) : 0;
+        if(focus>0) {
+            p.fill(202,494,406,640,alpha(0xff072d1c,(int)(focus*135)));
+            for(int y=495;y<640;y+=3) p.line(202,y,406,y,alpha(MINT,(int)(24*focus)));
+        }
         int active=0;
         for(var job:tech.lines) if(job.busy) active++;
         if(hot) p.fill(202,494,406,640,0x1846e6a2);
@@ -117,9 +109,9 @@ final class HallDeskArt {
         p.label("工厂 "+active+"/"+tech.lines.size(),208,574,20,117,EDGE);
         p.label(percent+"%",335,574,20,66,ink);
         p.box(207,607,399,625,hot?MINT:MID);
-        if(percent>0) p.fill(210,610,210+186*percent/100.,623,ink);
+        if(value>0) p.fill(210,610,210+186*value,623,ink);
         double scan=495+(now%2250)*144/2250.;
-        p.line(202,scan,406,scan,0x3746e6a2);
+        for(int i=0;i<6;i++) p.fill(202,scan-i*1.5,406,scan+1-i*1.5,alpha(MINT,(int)((6-i)*(7+focus*6))));
     }
     private static boolean researching(TechSnapshot.NodeView n) {
         return !n.complete && n.unlocked && n.cheque+n.rp+n.time+n.mat+n.quest>0;
@@ -138,9 +130,13 @@ final class HallDeskArt {
         p.line(CX-RX,CY,CX+RX,CY,MID);
         p.line(CX,CY-RY,CX,CY+RY,MID);
         double angle=2*Math.PI*(now%4000)/4000;
-        for(int i=0;i<64;i++) {
-            double a=angle-i*.0098;
-            p.strong(CX,CY,CX+RX*Math.cos(a),CY+RY*Math.sin(a),alpha(ink,5+(63-i)*2));
+        // Twenty exponentially fading sectors. Short sub-strokes prevent gaps at high DPI.
+        for(int i=0;i<20;i++) {
+            int phosphor=alpha(ink,(int)(126*Math.exp(-i*.16)));
+            for(int j=0;j<4;j++) {
+                double a=angle-(i+j*.25)*.034;
+                p.strong(CX,CY,CX+RX*Math.cos(a),CY+RY*Math.sin(a),phosphor);
+            }
         }
         p.strong(CX,CY,CX+RX*Math.cos(angle),CY+RY*Math.sin(angle),ink);
         // Only show transponders for known city positions, plus the current front.
@@ -158,12 +154,14 @@ final class HallDeskArt {
         }
     }
 
-    private static void map(HallPen p,HallDeskIntel intel) {
+    private static void map(HallPen p,HallDeskIntel intel,long now,double unfolding) {
+        double flat=unfolding*unfolding*(3-2*unfolding);
+        if(flat>0) HallTransition.chart(p,flat);
         boolean south=false;
         for(var flag:intel.flags()) {
-            double x=W*mapX(flag.u(),flag.v()),y=H*mapY(flag.v());
+            double x=chartX(flag.u(),flag.v(),flat),y=chartY(flag.v(),flat);
             if(y>=930 && x>=826 && x<=1086) south=true;
-            double size=.8+.4*flag.v();
+            double size=(.8+.4*flag.v())*(1-flat)+flat;
             int color=flag.held()?0xff6ad8ff:0xffff746b;
             // Keep each flag on the paper even at the far edge.
             double top=Math.max(.690*H,y-21*size);
@@ -173,11 +171,25 @@ final class HallDeskArt {
             p.strong(x-4,y,x+4,y,color);
             if(flag.capital()) p.ellipse(x,y,10*size,6*size,GOLD);
         }
+        if(intel.focusU()>=0 && intel.focusV()>=0) {
+            double u=intel.focusU(),v=intel.focusV(),beat=(now%1450)/1450.;
+            double x=chartX(u,v,flat),y=chartY(v,flat),r=6+22*beat;
+            p.ellipse(x,y,r,r*(.54+.46*flat),alpha(GOLD,(int)(238-208*beat)));
+            p.fill(x-2,y-2,x+2,y+2,GOLD);
+        }
         String caption=intel.total()==0 ? "战略计划" : "已占领  "+intel.held()+" / "+intel.total();
         // Keep an occupied southern city visible even when its flag sits under the counter.
-        int top=south ? 968 : 937;
-        p.fill(846,top,1074,top+(south?23:35),0xe004100c);
-        p.center(caption,960,top+(south?2:7),south?18:21,210,HI);
+        double center=960+36*flat;
+        double top=(south?968:937)*(1-flat)+982*flat;
+        p.fill(center-114,top,center+114,top+(south?23:35),0xe004100c);
+        p.center(caption,center,top+(south?2:7),south?18:21,210,HI);
+    }
+
+    private static double chartX(double u,double v,double flat) {
+        return W*(mapX(u,v)*(1-flat)+(.339+.36*u)*flat);
+    }
+    private static double chartY(double v,double flat) {
+        return H*(mapY(v)*(1-flat)+(.66+.27*v)*flat);
     }
 
     private static void badge(HallPen p,long now) {
@@ -189,10 +201,13 @@ final class HallDeskArt {
 
     private static void fax(HallPen p,long now) {
         // Draw on the angled feed visible in the plate. Anchor the lower edge in the slot.
-        double y=633+6*Math.sin(now*.004);
+        double phase=(now%5300)/5300.;
+        double u=Math.min(1,Math.min(phase/.65,(1-phase)/.15));
+        double y=665-38*(1-Math.pow(1-u,3));
         int paper=0xffc1ffdd;
         p.path(paper,1674,698,1704,(int)y,1828,(int)y+16,1804,711);
         for(int i=0;i<4;i++) {
+            if(y+14+i*10>691) break;
             int x=1711-4*i;
             double row=y+14+i*10;
             p.line(x,row,x+(i==3?51:92),row+(i==3?6:12),i==0?paper:EDGE);
@@ -200,11 +215,12 @@ final class HallDeskArt {
         p.fill(1666,679,1675,687,alpha(MINT,pulse(now)));
     }
 
-    private static void highlight(HallPen p,HallDeskHotspot h) {
+    private static void highlight(HallPen p,HallDeskHotspot h,double opening) {
         int l=(int)Math.round(h.l*W),r=(int)Math.round(h.r*W);
         int t=(int)Math.round(h.t*H),b=(int)Math.round(h.b*H);
         p.fill(l,t,r,b,alpha(GOLD,9));
-        p.corners(l,t,r,b,34,GOLD);
+        int d=(int)Math.round(13*opening);
+        p.corners(l-d,t-d,r+d,b+d,34,GOLD);
     }
 
     private static void status(GuiGraphics g,HallCanvas c,TechSnapshot tech,String line,HallDeskHotspot hover,

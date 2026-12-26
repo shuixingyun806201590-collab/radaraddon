@@ -163,6 +163,11 @@ public final class ThreatCanvas {
     }
 
     /* ---- strokes ---- */
+    /** Single pass for calibrated map strokes. Unlike HUD strokes, these have no implicit halo. */
+    void mapLine(double x1,double y1,double x2,double y2,double width,int rgb,float opacity) {
+        quad(tx(x1,y1),ty(x1,y1),tx(x2,y2),ty(x2,y2),Math.max(minPx,width*unit()),rgb,opacity*alpha);
+    }
+
     public void stroke(double[] pts, boolean closed, double w, int rgb, float al) {
         if (al * alpha <= 0.01f) return;
         int n = pts.length / 2;

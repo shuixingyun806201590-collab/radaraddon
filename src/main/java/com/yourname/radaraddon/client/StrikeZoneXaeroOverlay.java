@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.campaign.client.CampaignClient;
+import com.yourname.radaraddon.campaign.client.XaeroLegend;
 import com.yourname.radaraddon.client.worldmap.RadioCopChrome;
 import com.yourname.radaraddon.strike.BomberRaidSnap;
 import com.yourname.radaraddon.strike.StrikeZoneSnap;
@@ -65,6 +67,10 @@ public final class StrikeZoneXaeroOverlay {
 	private static Method dimDivM;
 	private static Object dimDivTarget;
 	private static boolean guiTried;
+	private static Field rightMenuF, waypointMenuF, playersMenuF;
+	private static Screen legendScreen, captured;
+	private static XaeroLegend legend;
+	private static boolean warned;
 
 	private StrikeZoneXaeroOverlay() {}
 
@@ -85,6 +91,8 @@ public final class StrikeZoneXaeroOverlay {
 	}
 
 	public static void clear() {
+		captured = legendScreen = null;
+		legend = null;
 		LIVE = List.of();
 		RAID = BomberRaidSnap.inactive();
 		if (!ok) {
@@ -115,13 +123,65 @@ public final class StrikeZoneXaeroOverlay {
 	public static void onXaeroMap(ScreenEvent.Render.Post event) {
 		Screen screen = event.getScreen();
 		if (screen == null || !GUI_MAP.equals(screen.getClass().getName())) return;
-		if ((LIVE == null || LIVE.isEmpty()) && (RAID == null || !RAID.active || RAID.count <= 0) && !com.yourname.radaraddon.campaign.client.CampaignClient.available()
+		legend = null;
+		legendScreen = null;
+		if ((LIVE == null || LIVE.isEmpty()) && (RAID == null || !RAID.active || RAID.count <= 0) && !CampaignClient.available()
 				&& !StrikeTargetClient.any()) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null) return;
 		try {
-			paintGuiMap(screen, event.getGuiGraphics(), mc);
-		} catch (Throwable ignored) {}
+			paintGuiMap(screen, event.getGuiGraphics(), mc, event.getMouseX(), event.getMouseY());
+		} catch (Throwable error) {
+			if (!warned) {
+				warned = true;
+				RadarAddonMod.LOGGER.warn("Xaero map overlay could not be drawn", error);
+			}
+		}
+	}
+
+	@SubscribeEvent(priority = EventPriority.HIGHEST)
+	public static void pressLegend(ScreenEvent.MouseButtonPressed.Pre event) {
+		if (event.getButton() != 0) return;
+		captured = null;
+		Screen screen = event.getScreen();
+		if (screen != legendScreen || legend == null || !CampaignClient.onCurrentMap(Minecraft.getInstance())
+				|| !mapIsOverworld(screen) || menuOpen(screen)) return;
+		if (legend.toggle(event.getMouseX(), event.getMouseY())) {
+			captured = screen;
+			event.setCanceled(true);
+		}
+	}
+
+	@SubscribeEvent(priority = EventPriority.HIGHEST)
+	public static void dragLegend(ScreenEvent.MouseDragged.Pre event) {
+		if (event.getMouseButton() == 0 && event.getScreen() == captured) event.setCanceled(true);
+	}
+
+	@SubscribeEvent(priority = EventPriority.HIGHEST)
+	public static void releaseLegend(ScreenEvent.MouseButtonReleased.Pre event) {
+		if (event.getButton() == 0 && event.getScreen() == captured) {
+			captured = null;
+			event.setCanceled(true);
+		}
+	}
+
+	@SubscribeEvent
+	public static void closeLegend(ScreenEvent.Closing event) {
+		if (event.getScreen() == captured) captured = null;
+		if (event.getScreen() == legendScreen) {
+			legendScreen = null;
+			legend = null;
+		}
+	}
+
+	private static boolean menuOpen(Screen screen) {
+		try {
+			return rightMenuF != null && rightMenuF.get(screen) != null
+					|| waypointMenuF != null && waypointMenuF.getBoolean(screen)
+					|| playersMenuF != null && playersMenuF.getBoolean(screen);
+		} catch (IllegalAccessException | IllegalArgumentException ignored) {
+			return true;
+		}
 	}
 
 	private static boolean ensure() {
@@ -356,7 +416,7 @@ public final class StrikeZoneXaeroOverlay {
 		} catch (Throwable ignored) {}
 	}
 
-	private static void paintGuiMap(Screen screen, GuiGraphics g, Minecraft mc) throws Exception {
+	private static void paintGuiMap(Screen screen, GuiGraphics g, Minecraft mc, int mouseX, int mouseY) throws Exception {
 		if (g == null) return;
 		if (!bindGui(screen.getClass())) return;
 		if (!mapIsOverworld(screen)) return;
@@ -373,7 +433,11 @@ public final class StrikeZoneXaeroOverlay {
 		int h = screen.height;
 		if (w < 8 || h < 8) return;
 		double dimDiv = readDimDiv();
-        com.yourname.radaraddon.campaign.client.CampaignClient.paint(g,w,h,camX,camZ,px,dimDiv);
+		boolean menu = menuOpen(screen);
+		XaeroLegend bar = !menu && CampaignClient.onCurrentMap(mc) ? XaeroLegend.place(screen, mc.font) : null;
+		boolean hover = !menu && (bar == null || !bar.contains(mouseX, mouseY));
+		CampaignClient.paint(g, w, h, camX, camZ, px, dimDiv, hover ? mouseX : Double.NaN,
+				hover ? mouseY : Double.NaN, XaeroLegend.sam(), XaeroLegend.asm());
         com.yourname.radaraddon.campaign.client.SiegeXaeroLayer.paint(g,w,h,camX,camZ,px,dimDiv); // PL-016 S2: siege sectors, Xaero map only
         StrikeTargetXaeroLayer.paint(g,w,h,camX,camZ,px,dimDiv); // user 11-10: the bombing contract's town and box
 		Font font = mc.font;
@@ -415,6 +479,11 @@ public final class StrikeZoneXaeroOverlay {
 		} finally {
 			g.disableScissor();
 		}
+		if (bar != null) {
+			bar.draw(g, mc.font, mouseX, mouseY, (float) (1 / guiScale));
+			legendScreen = screen;
+			legend = bar;
+		}
 	}
 
 	private static boolean bindGui(Class<?> clz) {
@@ -425,6 +494,9 @@ public final class StrikeZoneXaeroOverlay {
 			camZF = field(clz, "cameraZ");
 			scaleF = field(clz, "scale");
 			screenScaleF = field(clz, "screenScale");
+			rightMenuF = field(clz, "rightClickMenu");
+			waypointMenuF = field(clz, "waypointMenu");
+			playersMenuF = field(clz, "playersMenu");
 			bindDimDiv();
 			return camXF != null && camZF != null && scaleF != null;
 		} catch (Throwable t) {
