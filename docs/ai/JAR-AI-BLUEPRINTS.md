@@ -1,4 +1,4 @@
-# TAOV AI 敌人蓝图打进 jar（技术说明 / Grok 操作手册）
+# TAOV AI 敌人蓝图打进 jar（技术说明与操作手册）
 
 目的：AI 敌人蓝图随本模组 jar 发布，玩家**不用**在整合包 `ai_schematics/` 文件夹放任何文件。
 
@@ -27,7 +27,7 @@ python tools/ai/jar_ai_blueprint.py sync --game "<实例目录>" --world "<训�
 - 训练出的 ACM 难度档：存档 `radaraddon/acm/train-current.tiers.json`（训练自动导出的冠军），没有则 `tiers.json`，复制为 jar 内 `data/radaraddon/acm/tiers.json`（`AcmTierFiles` 在没有存档档案时读它）。不给 `--world` 时取所有存档里最新的一份。
 - 之后照下面第 2–5 步检查、提交、打包。提交说明写同步了哪些文件及指纹。
 
-## Grok 操作步骤
+## 操作步骤
 在源码仓库根目录（Windows 是 `D:/5`）、自己的工作分支上：
 
 1. 拿到用户给的 `.nbt`（或从实例 `ai_schematics/` 复制），加入 jar：
@@ -50,7 +50,7 @@ python tools/ai/jar_ai_blueprint.py sync --game "<实例目录>" --world "<训�
    - 开服检查资源加载和 `[radaraddon] bundled AI schematics added=N skipExisting=M`。TAOV 0.7.21 可能已原生加载 jar 资源，此时 `added=0 skipExisting=10` 正常；不能仅要求 N=10。
    - 空 AI 池先 `/cai join <namespace> <name>`，再 `/cai spawn <namespace> <name> ~ ~20 ~40`（TAOV 0.7.21 要求坐标）。确认实际船体和 AI 网络，不能只看命令返回值；DS 库预览另外验证。
    - 报告分：编译通过 / 运行已验 / 运行待验。
-7. 部署照常：合入 `integrate-*` 后由 Grok 4.6 从 integrate 部署。部署后玩家实例**不需要**任何 `ai_schematics` 文件。
+7. 合入 `integrate-*` 后，由指定的 GPT 组包会话从整合线按授权部署。部署后玩家实例**不需要**任何 `ai_schematics` 文件。
 
 移除：`python tools/ai/jar_ai_blueprint.py remove default-foo`（文件、清单、生成池行一起删；`--keep-pool` 保留池行）。
 

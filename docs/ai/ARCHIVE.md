@@ -9,3 +9,5 @@
 2026-10-14 弹药已交付条目：[handoff-completed](archive/2026-10-14-handoff-completed.md)。部署身份：[deploy-log](deploy-log.md)。
 交接"最近结果"滚出的条目：[handoff-results](archive/2026-10-27-handoff-results.md)。
 2026-11-02 整合会话旧条目：[handoff-archive](archive/2026-11-02-handoff-archive.md)。
+
+[2026-12-27 海猴交接归档](archive/2026-12-27-handoff.md)保留截至 FM12 实装的历史记录、证据与待验项。继续工作先看[当前交接](../../AGENTS_HANDOFF.md)。
