@@ -130,6 +130,14 @@ public final class CameraSelfTest {
         for (int i = 0; i < 40; i++) released = camera.clip(Vec3.ZERO, eye, .05, null, clear);
         check(released.z > blocked.z && released.z < 10, "clip ease out");
         check(DirectorActor.angle(179, -179, .5) == 180, "shortest arc");
+        DirectorActor player = new DirectorActor("player_probe", "player", "minecraft:player",
+                new Vec3(5888.5, 176, 5750.5), 0, 0, 0, Vec3.ZERO,
+                new org.joml.Quaterniond(), Vec3.ZERO, new Vec3(1, 1, 1));
+        Vec3 at = player.focus();
+        Vec3 lowChase = at.add(8, 2, 14);
+        Vec3 safe = new DirectorCamera().clip(at, lowChase, .05, null,
+                (mc, a, b) -> a.y < 176.125 ? .01 : Double.POSITIVE_INFINITY);
+        check(safe.equals(lowChase) && safe.y > 178, "feet and snow must not pull lens inside the player");
         JsonObject original = JsonParser.parseString(Files.readString(planFile)).getAsJsonObject();
         roundTrip(Path.of(args[1]), plan, original);
         JsonObject bad = original.deepCopy();

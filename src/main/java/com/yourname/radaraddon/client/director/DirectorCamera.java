@@ -42,7 +42,7 @@ final class DirectorCamera {
                 follow = take.first(lens.followEntity(), shot);
             } else if (seen) missingSec += dt;
 
-            Vec3 center = follow == null ? lens.lookAt() : follow.pos();
+            Vec3 center = follow == null ? lens.lookAt() : follow.focus();
             Vec3 local = follow != null && lens.avoidOcclusion()
                     ? take.outside(follow, lens.localOffset()) : lens.localOffset();
             Vec3 arm = follow == null ? local : follow.offset(local);
@@ -66,7 +66,7 @@ final class DirectorCamera {
                 else if (last == null) target = take.first(id, shot);
             }
         }
-        Vec3 focus = target == null ? lens.lookAt() : target.pos();
+        Vec3 focus = target == null ? lens.lookAt() : target.focus();
         if (focus == null) throw new IllegalArgumentException("焦点轨迹缺失 " + shot.camId());
         // Bound terrain work before traversing user-authored distant coordinates.
         if (eye.distanceToSqr(focus) > 2048.0 * 2048.0 && lens.avoidOcclusion())

@@ -60,6 +60,26 @@ class DirectorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan_take(dict(self.take, frames=self.take["frames"][5:]))
 
+    def test_late_target_after_impact(self):
+        t = self.take
+        t["events"][2]["t"] = 550
+        t["events"][4]["t"] = 394
+        t["events"][5]["t"] = 425
+        for frame in t["frames"]:
+            frame["actors"][0]["vel"] = [0, 0, 0]
+            frame["actors"][1:] = [
+                dict(id="ship_55", kind="ship", pos=[10, 72, 126], vel=[0, 0, 2]),
+                dict(id="trooper", kind="living", pos=[6, 65, 12], vel=[0, 0, 0])]
+        plan = plan_take(t)
+        pairs = list(zip(plan["cameras"], plan["timeline"]))
+        self.assertTrue(20 <= validate(plan, t) <= 30)
+        self.assertTrue(any(c["archetype"] == "intent_closeup" and shot["startTick"] == 520
+                            for c, shot in pairs))
+        self.assertTrue(any(shot["startTick"] == 425 for _, shot in pairs))
+        self.assertTrue(any(c.get("lookAtEntity") == "trooper" for c, _ in pairs))
+        self.assertTrue(any(c["archetype"] == "lead_chase_dutch" and c["followEntity"] == "ship_55"
+                            for c, _ in pairs))
+
     def test_v1(self):
         self.plan["schemaVersion"] = 1
         del self.plan["cameras"][0]["archetype"]

@@ -38,7 +38,7 @@ def plan_take(take):
                     "素材不足或时长无效，请至少录满 20 秒，durationTicks", integer=True)
 
     # Keep the actual primary actor at each tick, including changes of vehicle.
-    times, leads, movement = [], [], []
+    times, leads, movement, actors = [], [], [], []
     for frame in take["frames"]:
         t = number(frame["t"], 0, length - 1, "frame.t", integer=True)
         require(not times or times[-1] < t, "帧时间必须递增")
@@ -52,12 +52,32 @@ def plan_take(take):
         movement.append((speed, speed + max(0, change) * 2))
         times.append(t)
         leads.append(source)
+        actors.append(frame["actors"])
     require(times and times[0] <= 20 and length - times[-1] <= 21
             and all(y - x <= 20 for x, y in zip(times, times[1:])),
             "主角轨迹缺失超过 1 秒，请重新录制或检查丢帧")
 
+    def frame_at(t):
+        return max(0, bisect.bisect_right(times, t) - 1)
+
     def lead(t):
-        return leads[max(0, bisect.bisect_right(times, t) - 1)]
+        return leads[frame_at(t)]
+
+    def lineup(e):
+        cam = flyby(e["axisStart"], e["axisEnd"])
+        center = cam["lookAt"]
+        # A PCA axis can pass through a gap between two squads. Track a real
+        # member near its center, within the row's lateral corridor.
+        a, b = e["axisStart"], e["axisEnd"]
+        dx, dz = axis(b[0]-a[0], b[2]-a[2])
+        members = [m for m in actors[frame_at(e["t"])] if m["kind"] in ("living", "vehicle", "ship")
+                   and abs(m["pos"][1] - a[1]) < 3
+                   and abs((m["pos"][0]-a[0])*dz - (m["pos"][2]-a[2])*dx) < 3
+                   and math.dist(m["pos"], center) <= math.dist(a, b)/2 + 2]
+        if members:
+            subject = min(members, key=lambda m: math.dist(m["pos"], center))
+            cam.update(lookAtEntity=subject["id"], lookAt=shifted(subject["pos"], 0, 1, 0))
+        return cam
 
     events = {}
     for event in take.get("events", []):
@@ -83,8 +103,20 @@ def plan_take(take):
     hit = max(hits, key=lambda e: (launches.get(e["projectileId"], length) <= e["t"] - 26, e["t"]),
               default=None)
     outro = min(hit["t"], length - 75) if hit else length - 75
-    focus = shifted(hit["pos"] if hit else lead(outro)["pos"], 0, .45, 0)
-    add(outro, outro + 75, dict(archetype="aftermath_pullback", dollyStart=shifted(focus, 14, 17, 19),
+    intents = sorted(events.get("TARGET_INTENT", []), key=lambda e: -e.get("confidence", 0))
+    late = next((e for e in intents if hit and hit["t"] + 80 <= e["t"] <= length - 90), None)
+    if late:
+        # Keep the impact at source time and reserve a separate reveal after the later lock.
+        point = shifted(hit["pos"], 0, .45, 0)
+        add(hit["t"], hit["t"] + 50, dict(archetype="aftermath_pullback",
+            dollyStart=shifted(point, 5, 3, 7), dollyEnd=shifted(point, 17, 9, 21),
+            lookAt=point, fov=63, smoothTauSec=.16), "impact_hold")
+        outro = length - 60
+        focus = shifted(late["pos"], 0, .45, 0)
+        intents = [late]
+    else:
+        focus = shifted(hit["pos"] if hit else lead(outro)["pos"], 0, .45, 0)
+    add(outro, outro + (60 if late else 75), dict(archetype="aftermath_pullback", dollyStart=shifted(focus, 14, 17, 19),
         dollyEnd=shifted(focus, 49, 46, 67), lookAt=focus, fov=58, smoothTauSec=.25), "impact_hold")
 
     # Scores within a family break ties; a manual landmark is a quiet establishing shot.
@@ -93,7 +125,7 @@ def plan_take(take):
     formations = sorted(events.get("FORMATION_CLUSTER", []), key=lambda e: -e["count"])
     early = next((e for e in formations if e["t"] < 65), None)
     if early:
-        opening = flyby(early["axisStart"], early["axisEnd"])
+        opening = lineup(early)
     elif mark:
         p = mark["pos"]
         opening = flyby(shifted(p, -8, 0, 0), shifted(p, 8, 0, 0))
@@ -102,7 +134,7 @@ def plan_take(take):
         opening = follow("lead_chase_dutch", actor["id"], [18, 8, 26], actor["pos"], 59, 0, .24)
     add(0, 65, opening)
 
-    for e in sorted(events.get("TARGET_INTENT", []), key=lambda e: -e.get("confidence", 0)):
+    for e in intents:
         start = e["t"] - 30
         if start + 60 <= outro and free(start, start + 60):
             add(start, start + 60, follow("intent_closeup", e["targetId"], [6.5, 1.2, 11],
@@ -111,7 +143,7 @@ def plan_take(take):
     for e in formations:
         start = max(65, e["t"] - 30)
         if 65 <= e["t"] and start + 80 <= outro and free(start, start + 80):
-            add(start, start + 80, flyby(e["axisStart"], e["axisEnd"]))
+            add(start, start + 80, lineup(e))
             break
     for e in sorted(spawns, key=lambda e: 0 if hit and e["projectileId"] == hit["projectileId"] else 1):
         start = e["t"]
@@ -148,9 +180,17 @@ def plan_take(take):
             if width < 32:
                 continue
             for j in range(bisect.bisect_left(times, a), bisect.bisect_left(times, b)):
-                score = movement[j][1] * min(1, width / 50)
+                actor = leads[j]
+                score = movement[j][1]
+                if movement[j][0] < .75:
+                    for other in actors[j]:
+                        if other["kind"] in ("ship", "vehicle"):
+                            speed = math.hypot(*other["vel"])
+                            if speed > max(.75, score):
+                                actor, score = other, speed
+                score *= min(1, width / 50)
                 if best is None or score > best[0]:
-                    best = (score, max(a, min(b-width, times[j] - width//2)), width, leads[j])
+                    best = (score, max(a, min(b-width, times[j] - width//2)), width, actor)
         if not best:
             break
         _, start, width, actor = best

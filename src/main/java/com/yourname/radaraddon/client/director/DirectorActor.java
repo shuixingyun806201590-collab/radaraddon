@@ -37,6 +37,16 @@ record DirectorActor(String id, String kind, String type, Vec3 pos, float yaw, f
         return new Vec3(v.x, v.y, v.z);
     }
 
+    /** Entity positions are feet. Starting a spread ray there clips into the supporting block. */
+    Vec3 focus() {
+        return switch (kind) {
+            case "player" -> pos.add(0, 1.25, 0);
+            case "living" -> pos.add(0, 1, 0);
+            case "vehicle" -> pos.add(0, .55, 0);
+            default -> pos;
+        };
+    }
+
     static float angle(float a, float b, double amount) {
         return (float) (a + Math.IEEEremainder((double) b - a, 360) * amount);
     }
