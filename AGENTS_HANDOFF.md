@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **director1227 / Codex** [导演 v2](docs/ai/tasks/2026-12-27-director.md) 海猴，D:/CodexBuilds/director1227，feature-director-20261227@507008a08979 已推登记，已通知 limb1227。client/director、相机、弹药客户端采样、VsPhysics、天气预览、AT 与 tools/director。本会话在 S50 之后组包验收。
+
 - **guard-50 · [客户端性能104](docs/ai/tasks/2026-12-26-perf104.md)**　integrate-giant94-20261224@b380df1a9356 含 9ede92be4、9adbe05ab，基线 e71866ee2。采样、地图、HUD、上传和客户端查询已联编验证，已合入 c3a72bb90e55，待实飞。
 - **rivers · [河岸与阴雨](docs/ai/tasks/2026-12-26-rivers.md)** 新版中大雨 ae3ed715fb1f 已随 d37f4543fa4f 装入海猴。待实机检查雾距、河段与林缘。
 - **limb1227 / Codex** [机械肢、S50 和仿生作战部队](docs/ai/tasks/2026-12-27-limb-bio.md) integrate-s50-20261227@2df5207f679c 已装，含实装 d37f4543fa4f。campaign 30 和 limb_drive 20 双端一致。待实机检验 /radar_ai bionic spawn、原面具挂点、起落与独立三枪。
