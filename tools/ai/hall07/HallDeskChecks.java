@@ -108,8 +108,8 @@ public final class HallDeskChecks {
             var c=rig.view(base,w/2,h/2,now);
             double scale=wide.scale()+(zoom*base.scale()-wide.scale())*k;
             close(c.scale(),scale,.00001,"zoom interpolation "+spot);
-            close(c.x(.5+(cx-.5)*k),w*.5,.01,"projected camera x "+spot);
-            close(c.y(.5+(cy-.5)*k),h*.5,.01,"projected camera y "+spot);
+            close(c.x(cx),wide.x(cx)*(1-k)+w*.5*k,.01,"no lateral overshoot "+spot);
+            close(c.y(cy),wide.y(cy)*(1-k)+h*.5*k,.01,"no vertical overshoot "+spot);
         }
         expect(rig.dispatch(T+480)==spot && rig.held() && !rig.pushing(),"480 ms dispatch "+spot);
         long back=T+60_000;
@@ -125,6 +125,12 @@ public final class HallDeskChecks {
         rig.pull(back+5);
         expect(!rig.push(MAP,back+10) && rig.dispatch(back+100)==null,"no action during return");
         close(rig.progress(back+200),1-CameraRig.ease(.5),.000001,"400 ms pull "+spot);
+        for(int ms=0;ms<400;ms+=5) {
+            var c=rig.view(base,w/2,h/2,back+ms);
+            double k=rig.progress(back+ms);
+            close(c.x(cx),wide.x(cx)*(1-k)+w*.5*k,.01,"reverse x drift "+spot);
+            close(c.y(cy),wide.y(cy)*(1-k)+h*.5*k,.01,"reverse y drift "+spot);
+        }
         rig.view(base,w/2,h/2,back+399);
         expect(rig.active() && rig.unfold(back+399)==0,"pull still active at 399 ms");
         var restored=rig.view(base,w/2,h/2,back+400);

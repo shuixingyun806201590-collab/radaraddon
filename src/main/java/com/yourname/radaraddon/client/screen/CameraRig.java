@@ -97,8 +97,11 @@ final class CameraRig {
         double rest=1+.005*Math.max(Math.abs(parallaxX),Math.abs(parallaxY));
         double z=rest+(zoom-rest)*t;
         float scale=(float)(base.scale()*z);
-        double x=.5+(cx-.5)*t+.0023*parallaxX*(1-t);
-        double y=.5+(cy-.5)*t+.0023*parallaxY*(1-t);
+        // Interpolate the projected translation. Interpolating centre and zoom independently
+        // pushes the CRT beyond the left edge halfway through its 4.8x zoom.
+        double shift=t*zoom/z, pan=.0023*(1-t)*rest/z;
+        double x=.5+(cx-.5)*shift+parallaxX*pan;
+        double y=.5+(cy-.5)*shift+parallaxY*pan;
         return new HallCanvas(base.width(),base.height(),
                 (float)(base.width()*.5-x*HallCanvas.W*scale),
                 (float)(base.height()*.5-y*HallCanvas.H*scale),scale);
