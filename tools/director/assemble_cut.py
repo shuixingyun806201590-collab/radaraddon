@@ -119,11 +119,16 @@ def filters(clip, fps, count, audio, *, first=True, last=True):
 
 
 def assemble(plan, manifest_path, out, *, ffmpeg=None, original=None, force=False):
+    return render(plan, read_json(manifest_path), manifest_path.resolve().parent, out,
+                  ffmpeg=ffmpeg, original=original, force=force)
+
+
+def render(plan, manifest, folder, out, *, ffmpeg=None, original=None, force=False, mix=None):
+    """Render a checked shot list. Optional (audio source, graph) mixes PCM before AAC encoding."""
     validate(plan)
     require(out.suffix.lower() == ".mp4", "输出文件应为 .mp4")
     require(force or not out.exists(), f"{out} 已存在，指定 --force 才会替换")
-    manifest = read_json(manifest_path)
-    inputs = sources(plan, manifest, manifest_path.resolve().parent, original)
+    inputs = sources(plan, manifest, folder, original)
     fps = plan["output"].get("fps", 30)
     audio = plan["output"].get("audio", True)
     common = [executable(ffmpeg), "-hide_banner", "-loglevel", "error", "-nostdin", "-xerror", "-n"]
@@ -158,10 +163,13 @@ def assemble(plan, manifest_path, out, *, ffmpeg=None, original=None, force=Fals
                            "-bf", "0", "-threads", "4", name], cwd=work, check=True)
             playlist.append(f"file '{name}'\nduration {count / fps:.9f}\n")
         (work / "parts.txt").write_text("".join(playlist), encoding="ascii")
-        args = ["-f", "concat", "-safe", "1", "-i", "parts.txt", "-map", "0:v:0", "-c:v", "copy",
-                "-map_metadata", "-1", "-sn", "-dn"]
+        args = ["-f", "concat", "-safe", "1", "-i", "parts.txt"]
+        if mix is not None:
+            path, graph = mix
+            args += ["-i", str(path.resolve()), "-filter_complex", graph]
+        args += ["-map", "0:v:0", "-c:v", "copy", "-map_metadata", "-1", "-map_chapters", "-1", "-sn", "-dn"]
         if audio:
-            args += ["-map", "0:a:0", "-c:a", "aac", "-b:a", "192k"]
+            args += ["-map", "[mixed]" if mix is not None else "0:a:0", "-c:a", "aac", "-b:a", "192k"]
         subprocess.run(common + args + ["-movflags", "+faststart", "cut.mp4"], cwd=work, check=True)
         require(force or not out.exists(), f"{out} 已存在")
         (work / "cut.mp4").replace(out)
