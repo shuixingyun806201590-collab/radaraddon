@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.ai.coordination.*;
+import com.yourname.radaraddon.ai.ground.GroundModel;
 import com.yourname.radaraddon.campaign.soldier.RegionSquads;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
 import com.yourname.radaraddon.network.*;
@@ -141,6 +142,12 @@ public final class RegionControl {
             service.changed(t,"成员退出");
             return "已退出";
         }
+        if(op.equals("repair")){
+            Participant u=service.units.get(r.arg());
+            if(r.source()!=RADIO || u==null || u.type()!=Participant.VEHICLE || !me.equals(u.owner()))
+                return "请选择自己的支援车";
+            return FriendlyArmor.repair(p,FriendlyArmor.transport(p.serverLevel(),u.key(),me));
+        }
         if(RadioSquadOrders.OPS.contains(op))return RadioSquadOrders.apply(p,r,service,t,iff,data);
         boolean append=op.startsWith("+");
         if(append)op=op.substring(1);
@@ -270,12 +277,26 @@ public final class RegionControl {
             FriendlyArmor.exit(p.serverLevel(),picked);
             return "§a已通知停车下客";
         }
+        List<Participant> vehicles=new ArrayList<>();
+        double width=0,length=0;
         Set<String> infantry=new LinkedHashSet<>();
         AirSupportSortie flight=null;
         String aircraft=null;
         for(String key:picked){
             Participant u=service.units.get(key);
             if(op.equals("enter") && u.type()!=Participant.FOOT)return "仅步兵可进驻";
+            if(!edit && u.type()==Participant.VEHICLE){
+                FriendlyTank tank=FriendlyArmor.transport(p.serverLevel(),key,u.owner());
+                if(tank!=null && tank.service.busy())return "车辆救援中，请稍后再下令";
+                if(!lift && enemy==null){
+                    String model=tank==null?"":tank.model;
+                    GroundModel body="n1000".equalsIgnoreCase(model)?GroundModel.N1000:
+                            "truck".equals(model) || "ifv8".equals(model)?GroundModel.wheeled(model):GroundModel.T72;
+                    width=Math.max(width,body.width);
+                    length=Math.max(length,body.length);
+                    vehicles.add(u);
+                }
+            }
             if(manual && u.type()==Participant.VEHICLE){
                 if(ground!=null)return "请指定一辆友军载具";
                 ground=FriendlyArmor.transport(p.serverLevel(),key,u.owner());
@@ -323,6 +344,14 @@ public final class RegionControl {
         if(lift && (flight==null || op.equals("board") && infantry.isEmpty()))return "请选择运输机和己方步兵";
         if(t!=null && !lift && !edit && t.routes.size()+picked.stream().filter(k->!t.routes.containsKey(k)).count()>96)
             return "独立任务已满，请先取消闲置任务";
+        RegionGoal destination=new RegionGoal(r.x(),r.z(),-1,-1);
+        Map<String,RegionGoal> parking=ArmorParking.assign(vehicles,destination,width,length);
+        // Validate every displaced stop before dispatching the first member of a mixed order.
+        for(RegionGoal slot:parking.values()){
+            if(!CampaignIntel.inWorld(new Vec3(slot.x()+.5,0,slot.z()+.5))
+                    || !p.serverLevel().getWorldBorder().isWithinBounds(new BlockPos(slot.x(),0,slot.z())))
+                return "车队停车位超出边界，请向内移动";
+        }
         String reply=null;
         if(flight!=null){
             reply=AirTaxi.dispatch(p,flight,op.equals("fast")?"advance":op,r.x()+.5,r.z()+.5,lift?infantry:Set.of(),append);
@@ -338,7 +367,7 @@ public final class RegionControl {
             return reply;
         }
         if(edit && t==null)return "暂无路线";
-        RegionGoal target=new RegionGoal(r.x(),r.z(),-1,-1);
+        RegionGoal target=destination;
         if(op.equals("enter")){
             if(service.transit.buildings.at(p.serverLevel(),r.x(),r.z())==null)return "建筑已变化，请重新选择";
             target=target.enter();
@@ -360,13 +389,14 @@ public final class RegionControl {
                 parent.routes.remove(key);
             }else {
                 boolean quick=op.equals("fast") && !service.units.get(key).air();
-                parent.direct(key,quick?target.rapid(batch):target,mode,append,batch);
+                RegionGoal stop=parking.getOrDefault(key,target);
+                parent.direct(key,quick?stop.rapid(batch):stop,mode,append,batch);
                 if(enemy!=null)parent.routes.get(key).attack=enemy;
             }
         }
         if(parent.reselect && parent.routes.isEmpty())service.plans.remove(parent.id);
         service.changed(parent,op);
-        return (enemy!=null?"攻击敌标":edit?"已更新":append?"已追加":op.equals("fast")?"快速移动":op.equals("enter")?"进驻建筑":"已下达")+" · "+picked.size()+" 组";
+        return (enemy!=null?"攻击敌标":edit?"已更新":append?"已追加":op.equals("fast")?"快速移动":op.equals("enter")?"进驻建筑":"已下达")+" · "+picked.size()+" 组"+(parking.isEmpty()?"":" · 分配 "+parking.size()+" 个车位");
     }
 
     private static boolean availableLeader(ServerPlayer p,RegionTask t) {
@@ -425,6 +455,12 @@ public final class RegionControl {
                 if(tank!=null){
                     row.putBoolean("ride",p.getUUID().equals(tank.owner));
                     row.putString("name",owner.getScoreboardName()+" · "+tank.model.toUpperCase(Locale.ROOT));
+                    row.putString("model",tank.model.toUpperCase(Locale.ROOT));
+                    row.putString("detail",FriendlyArmor.condition(tank));
+                    if(!tank.service.status().isEmpty())row.putBoolean("damage",true);
+                    if(tank.service.busy())row.putBoolean("service",true);
+                    if(tank.owner.equals(p.getUUID()) && tank.service.canRequest()
+                            && (tank.ride==null || tank.ride.empty()))row.putBoolean("repair",true);
                     if(tank.ride!=null)row.putString("state",tank.ride.status());
                     row.putIntArray("drive",com.yourname.radaraddon.ai.ground.GroundNavGoto.preview(tank.ship,u.x(),u.z()));
                     row.putIntArray("road",s.transit.remaining(u));
@@ -455,6 +491,9 @@ public final class RegionControl {
             row.putString("state",exit.getValue()); rows.add(row);
         }
         data.put("members",rows);
+        ListTag fronts=new ListTag();
+        CampaignSiegeData.get(p.serverLevel()).fronts.battle.appendFormations(fronts,16);
+        if(!fronts.isEmpty())data.put("armorFronts",fronts);
         if(advanced)com.yourname.radaraddon.campaign.soldier.RadioSight.append(p,data);
     }
 }

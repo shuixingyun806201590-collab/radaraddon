@@ -45,15 +45,23 @@ public final class GroundNavMap {
 	public long tick() {
 		return tick;
 	}
-	// derived-layer working buffers (36 x 36 window: chunk + 10 halo)
-	private static final int W = 36, HALO = 10, DT_HALO = 8, DW = 32;
-	private final float[] wh = new float[W * W];
-	private final boolean[] wvalid = new boolean[W * W];
-	private final boolean[] wblocked = new boolean[W * W];
-	private final byte[] wcls = new byte[W * W];
-	private final int[] wdist = new int[DW * DW];
-	// graph working buffers
-	private final double[] dj = new double[256];
+	// derived-layer working buffers: chunk + 10 halo, or 16 for oversized hulls
+	private final int W, HALO, DT_HALO, DW;
+    private final float[] wh;
+    private final boolean[] wvalid, wblocked;
+    private final byte[] wcls;
+    private final int[] wdist;
+    // One raw lookup per footprint sample. No chunk requests and no stale partial rows.
+    double supportAt(double x, double z) {
+        int bx=GroundNavMath.floor(x), bz=GroundNavMath.floor(z);
+        GroundNavChunk c=peek(bx >> 4,bz >> 4);
+        if(c==null || !c.rawDone)return Double.NaN;
+        int i=GroundNavChunk.index(bx & 15,bz & 15);
+        if(rules.hardBlocked(c.cls[i],c.depth[i]*.25))return Double.NaN;
+        return c.h[i];
+    }
+
+    private final double[] dj = new double[256];
 	private final GroundNavHeap djHeap = new GroundNavHeap(512);
 	private final boolean[] djClosed = new boolean[256];
 	private int[] entTmpCell = new int[64], entTmpSide = new int[64];
@@ -77,6 +85,17 @@ public final class GroundNavMap {
 	public GroundNavMap(GroundTerrain terrain, GroundNavRules rules) {
 		this.terrain = terrain;
 		this.rules = rules;
+        // The 8 m distance-transform radius saturates before a giant's half-width.
+        // Still contained in the same 3x3 raw chunks. Keep the old small maps unchanged.
+        DT_HALO = rules.clearNeed > 8 ? 12 : 8;
+        HALO = DT_HALO == 12 ? 16 : 10;
+        W = 16 + 2 * HALO;
+        DW = 16 + 2 * DT_HALO;
+        wh = new float[W * W];
+        wvalid = new boolean[W * W];
+        wblocked = new boolean[W * W];
+        wcls = new byte[W * W];
+        wdist = new int[DW * DW];
 	}
 
 	// ---------------------------------------------------------------- chunk store
@@ -419,7 +438,7 @@ public final class GroundNavMap {
 
 	private void computeClearance(GroundNavChunk c) {
 		// 3. chamfer 3-4 distance transform over the 32 x 32 window; cells beyond the window are irrelevant (cap = 8 cells = 24 units)
-		int cap = 24;
+		int cap = DT_HALO * 3;
 		boolean obstacle = false;
 		for (int z = 0; z < DW; z++) {
 			for (int x = 0; x < DW; x++) {
@@ -430,7 +449,7 @@ public final class GroundNavMap {
 		}
 		// An unobstructed window (including the entire halo) has constant capped clearance.
 		if (!obstacle) {
-			java.util.Arrays.fill(c.clear8, (byte) 64);
+			java.util.Arrays.fill(c.clear8, (byte) (DT_HALO * 8));
 			return;
 		}
 		for (int z = 0; z < DW; z++) {
@@ -463,7 +482,7 @@ public final class GroundNavMap {
 			for (int lx = 0; lx < 16; lx++) {
 				int d = wdist[(lz + DT_HALO) * DW + lx + DT_HALO];
 				int e = (d * 8 + 1) / 3;
-				if (e > 64) e = 64;
+				if (e > DT_HALO * 8) e = DT_HALO * 8;
 				c.clear8[GroundNavChunk.index(lx, lz)] = (byte) e;
 			}
 		}

@@ -233,6 +233,15 @@ public final class GroundModel {
 			new double[]{0.519, 0.839, 0.839, 0.758, 0.569, 0.455, 0.379, 0.325},
 			new double[]{0.0, 2.38, 4.77, 7.91, 14.07, 21.98, 31.65, 43.08},
 			8.08, 26.6, 1.0, 49.0, 1.0, 66.0, 2.25);
+
+    // Ground footprint excludes barrel overhang. Sprockets/idlers span 26 m, road shoes
+    // contact 20 m, track centre spacing 14 m. Control estimates, not VS mass overrides.
+    public static final GroundModel N1000 = new GroundModel(26, 20, 7, 600000,
+            new double[]{2.6, 3.6, 5.0, 7.0, 9.0}, 1.6, 1.2, 4.0,
+            new double[]{0, 2, 4, 6, 9},
+            new double[]{.31, .33, .33, .30, .24},
+            new double[]{0, 6.06, 12.12, 20, 37.5},
+            16, 31, 2, 23, 1, 52, 1.1);
 	// GENERATED END
 
 	// ---- GV-10 轮式步战车（ifv_wheeled.nbt：CT-1 中号轮胎一边 3 个、f -3 / 0 / 3，前轴转向；转向臂 = 前轴到后两轴中点 4.5 m）----

@@ -21,6 +21,7 @@ import net.minecraft.world.phys.Vec3;
 final class FrontTanks {
     final FrontArmor plan=new FrontArmor();
     private final FrontTank[] slots=new FrontTank[FrontArmor.CAP];
+    FrontTank member(int slot){return slots[slot];}
     final FrontHull[] parked=new FrontHull[FrontArmor.CAP];
     private boolean retiring;
     // Dispatch owns a seat until the drop has landed or been destroyed. Physical and
@@ -35,7 +36,7 @@ final class FrontTanks {
     boolean hasHeavy(){return heavy>=0;}
     void heavyAllowed(ServerLevel level,boolean yes){
         eligible=yes;
-        if(!yes && heavy>=0 && slots[heavy]==null){
+        if(!yes && heavy>=0 && slots[heavy]==null && parked[heavy]==null){
             releasePad(level,heavy);
             if(parked[heavy]==null)offered[heavy]=-1;
             heavy=extra=-1;
@@ -149,10 +150,19 @@ final class FrontTanks {
             int sign=v.home?e.home():-e.home();
             int k=sector.clamp(e.major(v.pos.getX(),v.pos.getZ()));
             int m=e.minor(v.pos.getX(),v.pos.getZ());
+            int tow=v.service.remote(l.getGameTime());
+            v.loss=v.service.loss()*FrontHull.MAX;
+            if(tow>0){
+                int major=e.major(v.pos.getX(),v.pos.getZ());
+                int next=m+sign*tow;
+                var rear=new BlockPos(e.x(major,next),v.pos.getY(),e.z(major,next));
+                if(l.getWorldBorder().isWithinBounds(rear))v.pos=rear;
+            }
+            if(v.service.busy() || tow>0)continue;
             int gap=(m-sector.line(k,sign))*sign;
             if(gap<=12)continue;
             int next=m-sign*Math.min(5,gap-12);
-            parked[i]=new FrontHull(v.home,new BlockPos(e.x(k,next),v.pos.getY(),e.z(k,next)),v.loss);
+            v.pos=new BlockPos(e.x(k,next),v.pos.getY(),e.z(k,next));
         }
     }
     void retire(){retiring=true;java.util.Arrays.fill(parked,null);observe(null,null);}
@@ -161,6 +171,7 @@ final class FrontTanks {
         var v=remote(i);
         if(v==null || !(hit>0))return;
         v.loss+=hit;
+        if(v.loss<FrontHull.MAX)v.service.hit(v.loss/FrontHull.MAX);
         if(v.loss>=FrontHull.MAX){
             loss(i,now);
         }
@@ -182,6 +193,8 @@ final class FrontTanks {
             if(i==extra)continue;
             if(v!=null && v.present(l)){
                 if(i==heavy)text.append(text.length()>0?"，":"").append("N1000 在场 · 占2位");
+                String state=v.service.status();
+                if(!state.isEmpty())text.append(text.length()>0?"，":"").append(v.home?"我":"敌").append(v.model).append(' ').append(state);
                 continue;
             }
             if(text.length()>0)text.append("，");
@@ -298,8 +311,7 @@ final class FrontTanks {
                 }
             }
             var v=slots[i];
-            boolean entering=v!=null && !v.crossed;
-            if(v!=null && v.finished(l,watching,watching?observer.getUUID():null,team)){
+            if(v!=null && v.finished(l,watching,watching?observer.getUUID():null,team,parked[i])){
                 AmmoChunkLeases.release(l,v.token);
                 if(v.lost)loss(i,v.death>=0?v.death:time);
                 if(v.lost || retiring){
@@ -311,14 +323,9 @@ final class FrontTanks {
                 retry=time+20;
             }
             if(slots[i]!=null && slots[i].fielded && slots[i].present(l) && parked[i]!=null){
-                parked[i].restore(l,slots[i]);
                 parked[i]=null;
             }
             if(parked[i]!=null)keep=true;
-            if(entering && watching && slots[i]!=null && v.crossed && parties!=null){
-                int side=v.home?0:1;
-                parties[side].attack(l,parties[1-side],time);
-            }
             if(slots[i]!=null || !plan.ready(i,time))keep=true;
             if(!watching || slots[i]!=null){
                 if(waitingSince[i]!=0 || pads[i]!=null)AmmoChunkLeases.release(l,preparing[i]);
@@ -339,7 +346,8 @@ final class FrontTanks {
         // FrontTank.nextOrder and searchAt are world ticks, unlike the front's
         // paused reinforcement clock. Mixing clocks stranded old saves after a retry.
         long time=l.getGameTime();
-        if(v==null || !v.present(l) || v.goal!=null || time<v.searchAt)return false;
+        if(v==null || !v.present(l) || v.service.busy() || v.goal!=null || time<v.searchAt)return false;
+        if(parties!=null && parties[v.home?0:1].rally.hold(v.id,v.crossed,time))return false;
         var ship=VsPhysics.loadedShipById(l,v.id);
         var bp=GroundTankSpawner.blueprint(l,v.model);
         if(ship==null || bp==null)return false;
@@ -348,6 +356,7 @@ final class FrontTanks {
         var edge=area.edge();
         int side=v.home?edge.home():-edge.home();
         int base=edge.major((int)Math.floor(p.x),(int)Math.floor(p.z));
+        if(parties!=null)base=parties[v.home?0:1].rally.lane(v.id,base,v.attempt);
         int half=width(bp)+1;
         int k=FrontPass.candidate(base,v.attempt++,area.from(),area.to(),half);
         v.searchAt=time+5;
@@ -369,14 +378,16 @@ final class FrontTanks {
         var q=new BlockPos.MutableBlockPos();
         var route=com.yourname.radaraddon.ai.ground.GroundTerrainLevel.of(l);
         if(route==null)return false;
-        route.tracked("n1000".equals(v.model)?20:10);
+        boolean giant="n1000".equals(v.model);
+        route.tracked(giant?20:10);
         FrontPass.Floor surface=(major,m)->{
             int x=edge.x(major,m),z=edge.z(major,m);
             if(!l.isPositionEntityTicking(q.set(x,0,z)) || !l.getWorldBorder().isWithinBounds(q))return FrontPass.UNKNOWN;
             var chunk=l.getChunkSource().getChunkNow(x>>4,z>>4);
             if(chunk==null)return FrontPass.UNKNOWN;
             int kind=route.cellClass(x,z);
-            if(kind==com.yourname.radaraddon.ai.ground.nav.GroundCell.TREE)return FrontPass.UNKNOWN;
+            if(kind==com.yourname.radaraddon.ai.ground.nav.GroundCell.TREE
+                    || giant && com.yourname.radaraddon.ai.ground.nav.GroundCell.hard(kind))return FrontPass.UNKNOWN;
             if(kind==com.yourname.radaraddon.ai.ground.nav.GroundCell.OPEN ||
                     kind==com.yourname.radaraddon.ai.ground.nav.GroundCell.CRUSH)return (int)Math.round(route.height(x,z))-1;
             int y=chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,x&15,z&15);
@@ -385,7 +396,8 @@ final class FrontTanks {
             return floor.getFluidState().isEmpty() && floor.isFaceSturdy(chunk,q,net.minecraft.core.Direction.UP)
                     ?y:FrontPass.UNKNOWN;
         };
-        if(FrontPass.clear(k,start,end,half,surface)){
+        if(giant ? FrontPass.clearGiant(k,start,end,half,surface) : FrontPass.clear(k,start,end,half,surface)){
+            v.attempt=0;
             var dest=new BlockPos(edge.x(k,end),0,edge.z(k,end));
             v.goal=v.crossed?dest:new BlockPos(edge.x(k,start),0,edge.z(k,start));
             v.crossing=v.crossed?null:dest;
@@ -483,7 +495,7 @@ final class FrontTanks {
             pads[i]=null;
             int sign=side==0?section.edge().home():-section.edge().home();
             if(!FrontTankPad.paired(target,p) || !clear(l,d,cd,bp,section,sign,p))return true;
-            var v=new FrontTank(UUID.randomUUID(),side==0,observer.getUUID(),team);
+            var v=new FrontTank(parked[i]==null?UUID.randomUUID():parked[i].token,side==0,observer.getUUID(),team);
             v.model=model(i);
             v.drill=section.edge().drill();
             approach(l,d,cd,section,i,posts[i],v);
