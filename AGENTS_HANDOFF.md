@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **guard-50 · [插帧105](docs/ai/tasks/2026-12-27-frame105.md) / [TK-017](工作经验/tech/TK-017-real-game-test-in-container.md)**　integrate-frame105-20261227，07:49 已单独安装 bb99646c11a0 的 continuity 6B6BC096，旧件已备。910833369939 含测试池多阶段探针与异常收尾，模拟 16 项通过。待 NVIDIA 实机与真游戏审图。主包由 rivers 负责。
+
 - **director1227 · 导出复查** [导演 v2](docs/ai/tasks/2026-12-27-director.md) 基线 5abdb5035，integrate-director-20261227。负责 client/director、渲染观测和 tools/director。先查 Create、BER、船体坐标与黑帧，再做隔离复验。与 limb1227 协调构建窗口，暂不覆盖。
 - **limb1227 / Codex** [S50 战斗](docs/ai/tasks/2026-12-27-s50-combat.md) 海猴，C:/Users/3k9s/CodexBuilds/limb1227，feature-s50-combat-1227，基于导演 5abdb5035，机枪、蝎尾、载具与跳杀联调。
 
