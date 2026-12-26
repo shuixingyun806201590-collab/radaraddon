@@ -1,6 +1,6 @@
 # 激光响应、无 GPS 投放、T 机位同侧
 
-optics / Codex 负责。海猴 integrate-flight-laser-20261226，D:/CodexBuilds/radar-optics-1226，基于 0f4d91719，含实装 e6e055beada7 / BA14C713 和 9b9d86a3f0f7，开工含现装 114/114。改游戏光点弹种响应、双模投放条件、T 机位与专项，不改存档和协议。待交主线统一合包。
+optics / Codex 负责。海猴 integrate-flight-laser-20261226，D:/CodexBuilds/radar-optics-1226，基于 0f4d91719，含实装 e6e055beada7 / BA14C713 和 9b9d86a3f0f7，开工含现装 114/114。改游戏光点弹种响应、双模投放条件、T 机位与专项，不改存档和协议。已交主线统一合包。
 
 用户追加客户端高速弹平滑，范围为 MunitionSmoothing、NativeFlightSamples、MunitionTrack 与平滑回归。
 
@@ -50,3 +50,9 @@ optics / Codex 负责。海猴 integrate-flight-laser-20261226，D:/CodexBuilds/
 - `test_eo_laser_bomb.py` 61 项，`test_eo_weapons.py` 128 项加 7 项接线，机位、TV、光学、车组、站点、挂架、桥接和联合测试通过。历史桥接脚本按本机缓存的官方映射 Forge 1.20.1 依赖执行。
 - `test_munition_smoothing.py`、低 TPS 与客户端平滑通过。18 格/tick 在 16–20 TPS 变速测试 2220 个采样步，速度误差 P95 为 7.256%，无倒退或停帧。固定 16、17、18、19、20 TPS 各做稳定和抖动丢包，误差 P95 分别为 0% 和 20%，最大外推 1 tick。完全断流仍会逐渐停止，恢复后消化偏差。
 - `test_eo_reset.py` 对旧拼写的检查，以及 `test_observer_weapon_chase.py` 缺少 MunitionSmoothing 测试依赖均在未改基线单独复现。未改这些历史断言。游戏内画面、真实网络和实际投放仍待统一包验证。
+
+## 交付记录
+
+- 激光与投放 `1d5ebf2d81d7`，T 机位 `fabc74536ba3`，高速弹平滑 `0963cbbacfac`。一次推送包含这三个提交，末提交已登记并复核含实装 115/115。已通知 guard-50、city54、hall07 与城市内存会话，不在本会话覆盖。
+- 本机源码补丁放在 `D:/CodexBuilds/flight-0963cbbacfac/`。已装主线可用 `flight-all.patch` 或各模块独立版。旧 forest99 未打上次补丁用 `flight-forest99.patch`，已打过上次旋风补丁用 `flight-forest99-update.patch`。两种旧树路径最终得到相同文件，均与编译用源码一致。主线三个独立补丁互不覆盖。
+- 仓库 workspace.py check 因历史交接、经验索引、旧文档预算与链接未过，新增任务卡和经验无单项错误。未处理无关旧文档。
