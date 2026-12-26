@@ -104,6 +104,7 @@ public final class DirectorTrace {
     }
 
     private void ship(long id, DirectorActor actor) {
+        details = 0;
         var live = VsPhysics.clientShip(level, id);
         double delta = -1;
         if (live != null) {
@@ -135,12 +136,14 @@ public final class DirectorTrace {
         var o = hulls.origins.get(id);
         int beCount=0, registered=0, dispatched=0, calls=0, beView=0, hmg=0, missing=0;
         if (hull != null && o != null) for (var block : hull.blocks()) {
-            if (!block.state().contains("radaraddon:") && !block.state().contains("create:")) continue;
+            if (!block.state().contains("radaraddon:") && !block.state().contains("create:")
+                    && !block.state().contains("createbigcannons:cannon_mount")) continue;
             var pos = new BlockPos((int)o.x()+block.x(), (int)o.y()+block.y(), (int)o.z()+block.z());
             var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
             BlockEntity be = chunk == null ? null : chunk.getBlockEntities().get(pos);
             if (be == null || be.isRemoved()) {
-                if (block.state().contains("machinegun") || block.state().contains("limb_base") || block.state().contains("bearing")) {
+                if (block.state().contains("machinegun") || block.state().contains("limb_base")
+                        || block.state().contains("bearing") || block.state().contains("createbigcannons:cannon_mount")) {
                     missing++;
                     if (details++ < 64) RadarAddonMod.LOGGER.info("[DirectorTrace] {} ship={} missingBE={} pos={}",tag,id,block.state(),pos);
                 }

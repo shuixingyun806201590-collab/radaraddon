@@ -10,6 +10,10 @@ DOLLY = {"lineup_flyby", "aftermath_pullback"}
 FOLLOW = {"lead_chase_dutch", "intent_closeup", "projectile_bridge"}
 ARCHETYPES = DOLLY | FOLLOW | {"cpa_whip_pass"}
 PACING = {"quiet_build", "whip_cut", "impact_hold"}
+PROMO = "promo38"
+PROMO_FRAMES = 1134
+PROMO_FPS = 30
+PROMO_SECONDS = PROMO_FRAMES / PROMO_FPS
 
 
 def require(condition, message):
@@ -99,7 +103,14 @@ def validate(plan, take=None):
     for k, default in (("fps", 30), ("width", 1920), ("height", 1080)):
         number(output.get(k, default if version == 1 else None), 1, 120 if k == "fps" else 8192,
                k, integer=True)
-    if "targetDurationSec" in plan:
+    promo = plan.get("profile") == PROMO
+    if promo:
+        require(version == 2 and output["audio"] and output["fps"] == PROMO_FPS
+                and (output["width"], output["height"]) == (1920, 1080),
+                "promo38 要求 v2、1920×1080、30 fps 和音频")
+        number(plan.get("targetDurationSec", PROMO_SECONDS), PROMO_SECONDS, PROMO_SECONDS,
+               "targetDurationSec")
+    elif "targetDurationSec" in plan:
         number(plan["targetDurationSec"], 18, 32, "targetDurationSec")
     limit = 2_147_483_647
     if take is not None:
@@ -136,7 +147,11 @@ def validate(plan, take=None):
                     require(any(start <= f["t"] < end and any(a["id"] == camera[field] for a in f["actors"])
                                 for f in take.get("frames", [])), f"{name} 缺少 {field} 对应轨迹且无 lookAt")
     seconds = math.fsum(duration(c) for c in plan["timeline"])
-    require(18 - 1e-8 <= seconds <= 32 + 1e-8, f"变速后 {seconds:.3f} 秒，不在 18–32 秒内")
+    if promo:
+        require(round(seconds * PROMO_FPS) == PROMO_FRAMES,
+                f"变速后 {seconds:.4f} 秒，promo38 需要 37.8 秒（1134 帧）")
+    else:
+        require(18 - 1e-8 <= seconds <= 32 + 1e-8, f"变速后 {seconds:.3f} 秒，不在 18–32 秒内")
     return seconds
 
 

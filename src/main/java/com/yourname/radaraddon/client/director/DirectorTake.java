@@ -65,7 +65,8 @@ final class DirectorTake {
         try (JsonReader r = open(file, 512L << 20)) {
             r.beginObject();
             while (r.hasNext()) {
-                switch (r.nextName()) {
+                String key = r.nextName();
+                switch (key) {
                     case "schemaVersion" -> version = integer(r, "schemaVersion");
                     case "takeId" -> id = string(r, "takeId");
                     case "dimension" -> take.dimension = string(r, "dimension");
@@ -78,9 +79,9 @@ final class DirectorTake {
                         if (plan.audio()) take.readSounds(r);
                         else r.skipValue();
                     }
-                    case "activeMounts" -> {
+                    case "activeMounts", "occupiedMounts" -> {
                         if (hulls == null) r.skipValue();
-                        else hulls.readMounts(r);
+                        else hulls.readMounts(r, key.equals("activeMounts"));
                     }
                     case "hulls" -> {
                         if (hulls == null) r.skipValue();

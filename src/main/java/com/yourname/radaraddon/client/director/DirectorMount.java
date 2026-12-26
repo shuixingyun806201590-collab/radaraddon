@@ -3,6 +3,8 @@ package com.yourname.radaraddon.client.director;
 import com.simibubi.create.content.contraptions.bearing.MechanicalBearingBlockEntity;
 import com.yourname.radaraddon.limb.LimbBaseBlockEntity;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.vehicle.wheel.GiantKind;
+import com.yourname.radaraddon.vehicle.wheel.GiantKineticPartBlock;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -20,17 +22,30 @@ record DirectorMount(BlockPos pos, Block block, String facing, boolean active) {
             var origin = hulls.origins.get(id);
             for (var cell : hull.blocks()) {
                 String name = field(cell.state(), "Name");
-                if (!name.startsWith("radaraddon:") && !name.startsWith("create:")) continue;
+                if (!name.startsWith("radaraddon:") && !name.startsWith("create:")
+                        && !name.equals("createbigcannons:cannon_mount")) continue;
                 ResourceLocation key = ResourceLocation.tryParse(name);
                 if (key == null) continue;
                 Block block = BuiltInRegistries.BLOCK.get(key);
                 if (!block.defaultBlockState().hasBlockEntity()) continue;
                 var p = new BlockPos((int)origin.x()+cell.x(), (int)origin.y()+cell.y(), (int)origin.z()+cell.z());
+                // A multiblock's outer cells can have hasBlockEntity=true while newBlockEntity returns null.
+                if (!required(name, cell.state(), hulls.occupiedMounts, p.asLong())) continue;
                 byShip.computeIfAbsent(id, ignored -> new ArrayList<>()).add(
                         new DirectorMount(p, block, field(cell.state(), "facing"), hulls.activeMounts.contains(p.asLong())));
             }
         });
         return byShip;
+    }
+
+    static boolean required(String name, String state, Set<Long> occupied, long pos) {
+        if (name.contains("machinegun") || name.endsWith(":limb_base") || name.endsWith("_bearing")
+                || name.equals("createbigcannons:cannon_mount")) return true;
+        if (occupied != null) return occupied.contains(pos);
+        // Legacy v2 hulls have no occupancy table. Match the actual block factories.
+        if (!name.startsWith("radaraddon:track_giant_")) return true;
+        int part = Integer.parseInt(field(state, "part"));
+        return name.endsWith("_sprocket") ? GiantKineticPartBlock.axleEnd(GiantKind.SPROCKET, part) : part == 0;
     }
 
     // The writer uses NbtUtils.writeBlockState; do not deserialize user-supplied BE tags.
