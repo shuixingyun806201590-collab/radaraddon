@@ -1,14 +1,15 @@
 package com.yourname.radaraddon.client.screen;
 
-/** The image and pointer always use the same letterbox transform. */
-record HallCanvas(int x,int y,int w,int h) {
+/** A 960 x 480 drafting area between the live status bars. Geometry and input share the transform. */
+record HallCanvas(int width,int height,int left,int top,float scale) {
     static HallCanvas fit(int width,int height) {
-        int w=Math.min(width,height*16/9),h=Math.min(height,width*9/16);
-        return new HallCanvas((width-w)/2,(height-h)/2,w,h);
+        float scale=Math.min((width-6)/960f,(height-46)/480f);
+        return new HallCanvas(width,height,Math.round((width-960*scale)*.5f),
+                Math.round((height-480*scale)*.5f)-2,scale);
     }
-    int x(double u) { return x+(int)Math.round(w*u); }
-    int y(double v) { return y+(int)Math.round(h*v); }
-    HallDeskHotspot hit(double mx,double my) {
-        return HallDeskHotspot.at((mx-x)/w,(my-y)/h);
+    float x(double x) { return left+(float)x*scale; }
+    float y(double y) { return top+(float)y*scale; }
+    HallDeskHotspot hit(double x,double y) {
+        return HallDeskHotspot.at((x-left)/scale,(y-top)/scale);
     }
 }

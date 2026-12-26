@@ -1,24 +1,21 @@
 package com.yourname.radaraddon.client.screen;
 
-/** Foreground objects win in the overlapping strips of the 16:9 drawing. */
 enum HallDeskHotspot {
-    TERMINAL(.03,.38,.27,.70,"研发终端  /  右键工厂","terminal"),
-    FOLDER(.04,.74,.27,.94,"合同与结算","folder"),
-    MAP(.26,.73,.72,.95,"战略计划","map"),
-    NEWS(.74,.60,.98,.95,"每日战报","news"),
-    MILU(.35,.16,.65,.72,"米露  /  对话",""),
-    BOOKSHELF(.13,.15,.35,.56,"战术手册","bookshelf"),
-    RADAR(.63,.11,.91,.45,"同步态势","radar");
+    TERMINAL(35,92,307,324,"左键看研发进度，右键安排工厂生产。"),
+    FOLDER(34,339,246,463,"这里是合同和特殊行动，别忘了领取结算。"),
+    MAP(265,327,695,468,"我把前线标在图上了。去看战略计划吧。"),
+    NEWS(721,244,931,461,"刚收到的战地日报都放在这儿。"),
+    RADAR(665,18,927,228,"点击校准雷达，同步最新态势。"),
+    MILU(341,7,619,307,"是找我吗？点一下就能通话。");
 
-    final double x1,y1,x2,y2;
-    final String label,script;
-    HallDeskHotspot(double x1,double y1,double x2,double y2,String label,String script) {
-        this.x1=x1; this.y1=y1; this.x2=x2; this.y2=y2;
-        this.label=label; this.script=script;
+    final int l,t,r,b;
+    final String hint;
+    HallDeskHotspot(int l,int t,int r,int b,String hint) {
+        this.l=l; this.t=t; this.r=r; this.b=b; this.hint=hint;
     }
-
-    static HallDeskHotspot at(double u,double v) {
-        for(var h:values()) if(u>=h.x1 && u<h.x2 && v>=h.y1 && v<h.y2) return h;
+    private static final HallDeskHotspot[] ALL=values();
+    static HallDeskHotspot at(double x,double y) {
+        for(var h:ALL) if(x>=h.l && x<h.r && y>=h.t && y<h.b) return h;
         return null;
     }
 }

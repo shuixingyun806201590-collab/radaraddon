@@ -1,6 +1,0 @@
-[
-  {"image":"news_1","ms":450,"zoom":1.12,"u":0.57,"v":0.37,"sound":"block.piston.extend"},
-  {"image":"news_2","ms":500,"zoom":1.07,"u":0.58,"v":0.56,"sound":"item.book.page_turn"},
-  {"image":"news_3","ms":650,"zoom":1.06,"u":0.45,"v":0.3,"text":"新一轮的战报刚传过来，这回前线动静不小，我帮你留好头版了。"},
-  {"image":"news_4","ms":500,"zoom":1.24,"u":0.48,"v":0.6}
-]

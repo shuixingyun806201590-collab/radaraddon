@@ -1,4 +1,12 @@
 {
+  "hall07.power": {"sounds": ["radaraddon:hall07/power"]},
+  "hall07.radar": {"sounds": ["radaraddon:hall07/radar"]},
+  "hall07.terminal": {"sounds": ["radaraddon:hall07/terminal"]},
+  "hall07.map": {"sounds": ["radaraddon:hall07/map"]},
+  "hall07.folder": {"sounds": ["radaraddon:hall07/folder"]},
+  "hall07.fax": {"sounds": ["radaraddon:hall07/fax"]},
+  "hall07.glitch": {"sounds": ["radaraddon:hall07/glitch"]},
+  "hall07.alert": {"sounds": ["radaraddon:hall07/alert"]},
   "missile_launch": {
     "sounds": [
       "radaraddon:missile_launch"

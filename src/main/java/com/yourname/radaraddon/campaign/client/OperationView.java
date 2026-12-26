@@ -31,6 +31,7 @@ public final class OperationView {
         return (c.getBoolean("capital")?"★ ":"")+id+(id.equals(name)?"":" "+name);
     }
     static void reset(){
+        HallDeskIntel.reset();
         release();atlas=new CompoundTag();plan=new CompoundTag();version=rev=until=0;available=false;
     }
     static void message(String s){notice=s;until=System.currentTimeMillis()+3200;}
@@ -38,6 +39,7 @@ public final class OperationView {
         if(!com.yourname.radaraddon.industry.Industry.ENABLED && (t.contains("industrialPark") || t.contains("minerals"))) return;
         if(t.contains("industrialPark")) { ParkScreen.receive(t.getCompound("industrialPark")); return; }
         if(t.contains("minerals")) { MineralScreen.receive(t.getIntArray("minerals")); return; }
+        HallDeskIntel.chartReceived(Minecraft.getInstance().level);
         if(t.contains("atlas")){
             CompoundTag updated=t.getCompound("atlas");
             for(int id:new ArrayList<>(tiles.keySet())){
