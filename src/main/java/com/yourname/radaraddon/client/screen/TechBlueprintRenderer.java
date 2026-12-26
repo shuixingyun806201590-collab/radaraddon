@@ -88,7 +88,13 @@ public final class TechBlueprintRenderer {
         }
         label(detailed ? "VIEW 01  /  俯视图   TOP PLAN VIEW" : "01  /  俯视图",left+7,top+6,splitX-left-12,INK);
         label(detailed ? "VIEW 02  /  横截面   A-A" : "02  /  剖面 A-A",splitX+7,top+6,right-splitX-12,GOLD);
-        label(detailed ? "VIEW 03  /  左上俯视图    ISOMETRIC" : "03  /  左上俯视图",left+7,splitY+6,splitX-left-12,INK);
+        int headingX = left+7;
+        if (atlas != null && atlas.nuclear) {
+            int size = detailed ? 56 : 36;
+            emblem(headingX,splitY+6,size);
+            headingX += size+6;
+        }
+        label(detailed ? "VIEW 03  /  左上俯视图    ISOMETRIC" : "03  /  左上俯视图",headingX,splitY+6,splitX-headingX-5,INK);
         if (atlas == null) {
             center("正在生成投影…",width/2,(splitY+bottom)/2,INK);
             return;
@@ -97,7 +103,7 @@ public final class TechBlueprintRenderer {
             String source = atlas.fallback ? "无可用模型  /  参考框架" : atlas.concept ? "工业概念图" : "模型  /  "+atlas.source;
             label(source,left+7,top+18,splitX-left-12,DIM);
             label("中段剖切   /   45° 剖面线",splitX+7,top+18,right-splitX-12,DIM);
-            label("方位 -38°   /   俯角 +34°",left+7,splitY+18,splitX-left-12,DIM);
+            label("方位 "+atlas.drawing.yaw+"°   /   俯角 +"+atlas.drawing.pitch+"°",headingX,splitY+18,splitX-headingX-5,DIM);
         }
         int midY = top+(splitY-top)/2;
         for (int x=left+5; x<right-6; x+=16) {
@@ -108,8 +114,21 @@ public final class TechBlueprintRenderer {
         view(0,left+8,top+pad,splitX-9,splitY-pad);
         view(1,splitX+7,top+pad,right-7,splitY-pad);
         int stampX=left+(right-left)*64/100;
-        view(2,left+8,splitY+pad,stampX-5,bottom-7);
+        // Keep the warning clear of the entire projection, even on the narrowest page.
+        view(2,headingX+1,splitY+pad,stampX-5,bottom-7);
         titleBlock(stampX,splitY+7,right,bottom);
+    }
+
+    private void emblem(int x, int y, int size) {
+        g.flush();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        try {
+            g.blit(atlas.texture,x,y,size,size,TechProjection.MARK_X,TechProjection.MARK_Y,
+                    TechProjection.MARK_SIZE,TechProjection.MARK_SIZE,TechProjection.WIDTH,TechProjection.HEIGHT);
+        } finally {
+            RenderSystem.disableBlend();
+        }
     }
 
     private void view(int index, int x, int y, int right, int bottom) {
@@ -157,7 +176,8 @@ public final class TechBlueprintRenderer {
                 for (int step=0; step<=3; step++) {
                     int sx=a+w*step/3;
                     String mark=step==0?"00":Integer.toString(step*16);
-                    center("STA."+mark,sx,bottom+3,DIM);
+                    String station="STA."+mark;
+                    center(station,Math.max(x+font.width(station)/2,sx),bottom+3,DIM);
                 }
             }
         }
@@ -192,13 +212,20 @@ public final class TechBlueprintRenderer {
     private void titleBlock(int x, int y, int right, int bottom) {
         String percent=Math.round(progress*100)+"%";
         int gap = detailed ? 17 : 14, w=right-x-10;
-        y=Math.max(y,bottom-6*gap-5);
+        y=Math.max(y,bottom-(atlas.nuclear ? 7 : 6)*gap-5);
         g.fill(x,y,right,bottom,0xff061b14);
         frame(x,y,right,bottom);
         int row=y+5;
+        if (atlas.nuclear) {
+            line(x,y,right,y,TechProjection.AMBER);
+            label("NUCLEAR / 核威慑",x+5,row,w,TechProjection.AMBER);
+            row+=gap;
+        }
         label("OKB-07   /   工程蓝图",x+5,row,w,INK);
         line(x,row+10,right,row+10,RULE);
-        label(node.name,x+5,row+gap,w,PALE);
+        String name=node.name;
+        if (atlas.nuclear && name.startsWith("战略") && font.width(name)>w) name=name.substring(2);
+        label(name,x+5,row+gap,w,PALE);
         String product = atlas.product.isBlank() ? atlas.source : atlas.product;
         label(atlas.fallback ? "参考框架" : atlas.concept ? "工业概念图" : product,x+5,row+gap*2,w,DIM);
         line(x,row+gap*2+10,right,row+gap*2+10,RULE);

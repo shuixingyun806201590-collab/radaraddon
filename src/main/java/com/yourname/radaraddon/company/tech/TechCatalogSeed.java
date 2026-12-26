@@ -43,6 +43,8 @@ final class TechCatalogSeed {
     }
 
     static void install() {
+        // Only the sight moved to the starter pack. Keep unfinished dev_rack funding on the heavy racks.
+        CREDIT_TARGET.put("dev_rack", "bmb_med");
         firstEra();
         secondEra();
         thirdEra();
@@ -57,8 +59,9 @@ final class TechCatalogSeed {
         r("eng_survey", "指南针", "ind_build", List.of(cost("minecraft:iron_ingot", 4), cost("minecraft:redstone", 1)), "minecraft:compass", 1, 15, "eng_survey");
 
         n("radar_search", "基础防空感知套件", "radar", List.of(), 350, 8, 3,
-                "search_radar", "radaraddon:search_radar", "搜索雷达、天线、馈源、传感器屏和 HUD 墙屏。", 0, 3);
+                "search_radar", "radaraddon:search_radar", "搜索雷达、跟踪雷达、天线、馈源、传感器屏和 HUD 墙屏。", 0, 3);
         r("search_radar", "搜索雷达", "radar_search", sen(12, 8, 4), "radaraddon:search_radar", 1, 40);
+        r("tracking_radar", "跟踪雷达", "radar_search", gold(16, 12, 4), "radaraddon:tracking_radar", 1, 55);
         r("radar_antenna", "雷达天线", "radar_search", sen(8, 4, 2), "radaraddon:radar_antenna", 1, 25, "radar_ant");
         r("radar_feed", "雷达馈源", "radar_search", sen(6, 6, 2), "radaraddon:radar_feed", 1, 25, "radar_feed");
         r("radar_hud", "传感器屏", "radar_search", sen(8, 8, 4), "radaraddon:sensor_display", 1, 30, "radar_disp");
@@ -83,7 +86,7 @@ final class TechCatalogSeed {
         r("seatblock", "战斗机座椅", "radar_airborne", sen(8, 4, 2), "radaraddon:seatblock", 1, 30);
 
         n("msl_ir", "初级航空挂载包", "aviation", List.of("radar_airborne"), 450, 10, 5,
-                "ir_aam", "radaraddon:closemissile_1", "小型和通用航弹、近距红外空空弹、航空火箭弹和挂架。", 1, 6);
+                "ir_aam", "radaraddon:closemissile_1", "小型和通用航弹、诺顿投弹瞄准器、近距红外空空弹、航空火箭弹和挂架。", 1, 6);
         r("ir_aam", "近距红外弹", "msl_ir", war(6, 8, 4), "radaraddon:closemissile_1", 1, 25);
         r("ir_rack", "近距挂架", "msl_ir", sen(8, 4, 2), "radaraddon:close_missile_1rack", 1, 20);
         r("empty_rack", "空挂架", "msl_ir", sen(6, 2, 2), "radaraddon:rack", 1, 15);
@@ -95,6 +98,7 @@ final class TechCatalogSeed {
         r("bmb_he", "航弹", "msl_ir", war(6, 12, 2), "radaraddon:bombitem", 1, 25, "bmb_he");
         r("bmb_he_rack", "航弹挂架", "msl_ir", sen(8, 4, 2), "radaraddon:bombrack", 1, 20, "bmb_he");
         r("bmb_he_mix", "混装航弹架", "msl_ir", sen(10, 6, 2), "radaraddon:mixedbombrack", 1, 26, "bmb_he");
+        r("dev_rack_0", "诺顿投弹瞄准器", "msl_ir", sen(10, 5, 4), "radaraddon:norden_bombsight", 1, 60, "dev_rack");
 
         n("n001", "Lv.2 倒卡机头雷达", "aviation", List.of("radar_airborne"), 600, 14, 6,
                 "dev_scan_1", "radaraddon:n001", "替换基础机头雷达的可选方案。", 2, 6);
@@ -129,7 +133,7 @@ final class TechCatalogSeed {
         r("naval_powder_charge", "巨炮药包", "dev_naval_1", war(10, 8, 2), "radaraddon:naval_powder_charge", 1, 45);
 
         n("dev_wheel", "轮履底盘、乘员与野外支援包", "ground", List.of("ind_build"), 350, 8, 3,
-                "dev_wheel_0", "radaraddon:standard_wheel", "轮胎、轻重履带、野外通信、伞具与梯绳、乘员座、炮长椅、炮塔组件和潜望镜。部分乘员与炮塔功能仍在完善。", 0, 12);
+                "dev_wheel_0", "radaraddon:standard_wheel", "主起落架、前起落架、轮胎、轻重履带、野外通信、伞具与梯绳、乘员座、炮长椅、炮塔组件和潜望镜。部分乘员与炮塔功能仍在完善。", 0, 12);
         r("dev_wheel_0", "标准车轮", "dev_wheel", sen(5, 2, 3), "radaraddon:standard_wheel", 1, 15);
         r("dev_radio_0", "战术电台", "dev_wheel", sen(5, 2, 3), "radaraddon:tactical_radio", 1, 15, "dev_radio");
         r("dev_radio_1", "背负电台（放置）", "dev_wheel", sen(5, 2, 3), "radaraddon:backpack_radio", 1, 15, "dev_radio");
@@ -140,6 +144,8 @@ final class TechCatalogSeed {
         r("dev_wheel_1", "小型汽车轮胎", "dev_wheel", sen(5, 2, 3), "radaraddon:car_tire_small", 1, 15);
         r("dev_wheel_2", "中型汽车轮胎", "dev_wheel", sen(5, 2, 3), "radaraddon:car_tire_medium", 1, 15);
         r("dev_wheel_3", "大型汽车轮胎", "dev_wheel", sen(5, 2, 3), "radaraddon:car_tire_large", 1, 15);
+        r("dev_landing_1", "主起落架", "dev_wheel", sen(10, 5, 4), "radaraddon:landing_gear_main", 1, 60, "dev_landing");
+        r("dev_landing_3", "前起落架", "dev_wheel", sen(10, 5, 4), "radaraddon:landing_gear_nose", 1, 60, "dev_landing");
         r("dev_track_0", "大诱导轮", "dev_wheel", sen(10, 5, 4), "radaraddon:track_big_idler", 1, 60, "dev_track");
         r("dev_track_1", "大主动轮", "dev_wheel", sen(10, 5, 4), "radaraddon:track_big_sprocket", 1, 60, "dev_track");
         r("dev_track_2", "重型履带", "dev_wheel", sen(10, 5, 4), "radaraddon:track_heavy", 1, 60, "dev_track");
@@ -192,23 +198,20 @@ final class TechCatalogSeed {
         r("ecm_cm_lnch", "诱饵发射器", "ecm_esm", sen(10, 6, 2), "radaraddon:countermeasurelauncher", 1, 30, "ecm_cm");
         r("ecm_cm_ammo", "热诱弹", "ecm_esm", war(4, 8, 4), "radaraddon:countermeasureammo", 4, 18, "ecm_cm");
 
-        n("radar_track", "跟踪火控与固定防空套件", "radar", List.of("radar_search"), 1400, 32, 25,
-                "tracking_radar", "radaraddon:tracking_radar", "跟踪雷达、坐标指示器、注油机和固定式防空发射器。", 6, 3);
-        r("tracking_radar", "跟踪雷达", "radar_track", gold(16, 12, 4), "radaraddon:tracking_radar", 1, 55);
+        n("radar_track", "火控支援与固定防空套件", "radar", List.of("radar_search"), 1400, 32, 25,
+                "pads_cell", "radaraddon:antiairmissilelauncherblock", "坐标指示器、导弹注油机、防空导弹发射器、左右发射架和混装防空架。", 6, 3);
         r("radar_gps", "坐标指示器", "radar_track", gold(10, 12, 4), "radaraddon:coordinate_designator", 1, 50, "radar_gps");
         r("radar_fueler", "注油机", "radar_track", sen(14, 8, 6), "radaraddon:missile_fueler", 1, 50, "radar_fuel");
-        r("pads_cell", "舰载防空单元", "radar_track", sen(14, 6, 4), "radaraddon:antiairmissilelauncherblock", 1, 40, "msl_pads");
+        r("pads_cell", "防空导弹发射器", "radar_track", sen(14, 6, 4), "radaraddon:antiairmissilelauncherblock", 1, 40, "msl_pads");
         r("pads_left", "防空发射左", "radar_track", sen(12, 6, 4), "radaraddon:antiairmissilelauncherleft", 1, 38, "msl_pads");
         r("pads_right", "防空发射右", "radar_track", sen(12, 6, 4), "radaraddon:antiairmissilelauncherright", 1, 38, "msl_pads");
         r("pads_mix", "混装防空架", "radar_track", sen(14, 6, 4), "radaraddon:mixedmissilelauncher_h_1", 1, 42, "msl_pads");
 
-        n("dev_landing", "航空起落与 Lv.3 航电包", "aviation", List.of("radar_airborne"), 700, 16, 12,
-                "dev_scan_2", "radaraddon:zhuk_me", "九型起落架、Lv.3 甲虫机头雷达和光电吊舱。", 5, 6);
+        n("dev_landing", "进阶起落架与 Lv.3 航电包", "aviation", List.of("radar_airborne"), 700, 16, 12,
+                "dev_scan_2", "radaraddon:zhuk_me", "半砖平收、大轮主架与前架、重型多轮架、尾轮等七型起落架，Lv.3 甲虫机头雷达和光电吊舱。", 5, 6);
         r("dev_scan_2", "Lv.3 甲虫 Zhuk-ME", "dev_landing", gold(16, 8, 3), "radaraddon:zhuk_me", 1, 135, "dev_scan");
         r("dev_landing_0", "半砖平收起落架", "dev_landing", sen(10, 5, 4), "radaraddon:landing_gear_flat", 1, 60);
-        r("dev_landing_1", "主起落架", "dev_landing", sen(10, 5, 4), "radaraddon:landing_gear_main", 1, 60);
         r("dev_landing_2", "大轮主起落架", "dev_landing", sen(10, 5, 4), "radaraddon:landing_gear_main_big", 1, 60);
-        r("dev_landing_3", "前起落架", "dev_landing", sen(10, 5, 4), "radaraddon:landing_gear_nose", 1, 60);
         r("dev_landing_4", "大轮前起落架", "dev_landing", sen(10, 5, 4), "radaraddon:landing_gear_nose_big", 1, 60);
         r("dev_landing_5", "重型侧边多轮起落架", "dev_landing", sen(10, 5, 4), "radaraddon:landing_gear_pod", 1, 60);
         r("dev_landing_6", "尾轮", "dev_landing", sen(10, 5, 4), "radaraddon:landing_gear_tail", 1, 60);
@@ -217,9 +220,8 @@ final class TechCatalogSeed {
         r("radar_eopt", "光电吊舱", "dev_landing", gold(12, 14, 4), "radaraddon:electroopticalpod_2", 1, 55, "radar_eopt");
 
         n("bmb_med", "中重型常规航弹包", "aviation", List.of("msl_ir"), 700, 16, 12,
-                "bmb_med", "radaraddon:medium_bombitem", "常规中型航弹、诺顿瞄准器、重型弹架、六发弹舱与 110 至 870 千克航弹。", 6, 6);
+                "bmb_med", "radaraddon:medium_bombitem", "常规中型航弹、重型弹架、六发弹舱与 110 至 870 千克航弹。", 6, 6);
         r("bmb_med", "中航弹", "bmb_med", war(8, 14, 3), "radaraddon:medium_bombitem", 1, 32);
-        r("dev_rack_0", "诺顿投弹瞄准器", "bmb_med", sen(10, 5, 4), "radaraddon:norden_bombsight", 1, 60, "dev_rack");
         r("dev_rack_1", "航弹挂架", "bmb_med", sen(10, 5, 4), "radaraddon:kg_bomb_rack", 1, 60, "dev_rack");
         r("dev_rack_2", "大型六发弹舱", "bmb_med", sen(10, 5, 4), "radaraddon:kg110_bomb_bay", 1, 60, "dev_rack");
         r("dev_rack_3", "110KG 航弹", "bmb_med", sen(10, 5, 4), "radaraddon:kg110_bomb", 1, 60, "dev_rack");
