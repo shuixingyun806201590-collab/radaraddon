@@ -171,6 +171,18 @@ class DirectorTests(unittest.TestCase):
         self.assertNotIn("fade=", str(filters(bridge, 30, 46, True)))
         self.assertIn("d=0.500000000", filters(tail, 30, 113, True)[-1])
         self.assertNotIn("-af", filters(tail, 30, 113, False))
+        middle = dict(self.plan["timeline"][1], pacingTag="quiet_build")
+        graph = filters(middle, 30, 90, True, first=False, last=False)
+        self.assertNotIn("fade=", graph[1])
+        self.assertIn("afade=t=in", graph[-1])
+        self.assertIn("afade=t=out", graph[-1])
+        explicit = dict(middle, fadeInSec=.2, fadeOutSec=.4)
+        graph = filters(explicit, 30, 90, False, first=False, last=False)
+        self.assertIn("fade=t=in:st=0.000000000:d=0.200000000", graph[1])
+        self.assertIn("fade=t=out:st=2.600000000:d=0.400000000", graph[1])
+        impact = dict(middle, pacingTag="impact_hold")
+        self.assertNotIn("fade=", filters(impact, 30, 90, False, first=False, last=False)[1])
+        self.assertIn("fade=t=out", filters(impact, 30, 90, False, first=False, last=True)[1])
 
     def test_manifest_validation(self):
         with tempfile.TemporaryDirectory() as root:
@@ -213,6 +225,16 @@ class DirectorTests(unittest.TestCase):
             self.assertAlmostEqual(float(re.search(r"Duration: 00:00:([\d.]+)", meta).group(1)),
                                    seconds, delta=.05)
             self.assertEqual(int(re.findall(r"frame=\s*(\d+)", meta)[-1]), round(seconds * 30))
+            # A single black frame at a cut is shorter than blackdetect's usual
+            # threshold. Decode the middle of every known non-black swatch.
+            gray = subprocess.check_output([ffmpeg, "-loglevel", "error", "-i", str(out), "-an",
+                                            "-vf", "crop=2:2,format=gray", "-fps_mode", "passthrough",
+                                            "-f", "rawvideo", "-"])[::4]
+            self.assertEqual(len(gray), round(seconds * 30))
+            self.assertEqual([i for i, level in enumerate(gray) if level == 0], [])
+            self.assertLess(gray[0], gray[15])
+            self.assertLess(gray[-1], gray[-20])
+            self.assertGreater(min(gray[15:-20]), 50)
             pcm = subprocess.check_output([ffmpeg, "-loglevel", "error", "-ss", "1", "-i", str(out),
                                            "-t", "0.5", "-f", "s16le", "-ac", "1", "-"])
             self.assertGreater(max(v[0] for v in struct.iter_unpack("<h", pcm)), 500)

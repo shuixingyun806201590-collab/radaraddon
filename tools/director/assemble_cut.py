@@ -87,7 +87,7 @@ def tempo(speed):
     return chain
 
 
-def filters(clip, fps, count, audio):
+def filters(clip, fps, count, audio, *, first=True, last=True):
     speed = clip.get("speed", 1)
     seconds = count / fps
     video = ["settb=AVTB", f"setpts=(PTS-STARTPTS)/{speed:.12f}",
@@ -101,10 +101,19 @@ def filters(clip, fps, count, audio):
     quiet = min(.10, seconds / 3) if tag == "quiet_build" else 0
     enter = min(clip.get("fadeInSec", quiet), seconds)
     leave = min(clip.get("fadeOutSec", .5 if tag == "impact_hold" else quiet), seconds - enter)
-    for mode, start, length in (("in", 0, enter), ("out", seconds - leave, leave)):
+    # Each segment starts at PTS zero. Applying a default video fade to
+    # internal cuts inserts a black frame, even for a very short fade.
+    for mode, start, length, picture in (
+            ("in", 0, enter, first or "fadeInSec" in clip),
+            ("out", seconds - leave, leave, last or "fadeOutSec" in clip)):
         if length > 0:
             settings = f"t={mode}:st={start:.9f}:d={length:.9f}"
-            video.append("fade=" + settings)
+            if picture and mode == "in":
+                # Sample the fade at the end of each frame interval, then
+                # restore its timestamp. Frame zero keeps visible image data.
+                video.extend(["setpts=PTS+1", "fade=" + settings, "setpts=PTS-1"])
+            elif picture:
+                video.append("fade=" + settings)
             sound.append("afade=" + settings)
     return ["-vf", ",".join(video)] + (["-af", ",".join(sound)] if audio else [])
 
@@ -143,7 +152,7 @@ def assemble(plan, manifest_path, out, *, ffmpeg=None, original=None, force=Fals
             args += ["-map", "0:v:0", "-sn", "-dn", "-map_metadata", "-1"]
             if audio:
                 args += ["-map", "1:a:0", "-c:a", "pcm_s16le"]
-            args += filters(clip, fps, count, audio)
+            args += filters(clip, fps, count, audio, first=i == 1, last=i == len(inputs))
             name = f"part{i:02d}.mkv"
             subprocess.run(common + args + ["-c:v", "libx264", "-crf", "17", "-preset", "veryfast",
                            "-bf", "0", "-threads", "4", name], cwd=work, check=True)
