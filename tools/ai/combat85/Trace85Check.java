@@ -85,7 +85,8 @@ public final class Trace85Check {
         for (int i=20;i<36;i++) sample[i*width+ticks]=1;
         assert DhGroundFrameTrace.report().contains("catch_up_windows=0");
         String[] csv = DhGroundFrameTrace.csv().split("\n");
-        assert csv[0].contains("," + FlightTraceGc.CSV + ",");
+        assert csv[0].endsWith("," + FlightTraceGc.CSV + "," + com.yourname.radaraddon.debug.AirCombatProbe.CSV
+                + ",request_keys_pending,build_dirty_tiers,building_tiers,resident_tiles");
         assert csv[0].split(",",-1).length==csv[1].split(",",-1).length;
         for(String arg:args) {
             var file=Files.readAllLines(Path.of(arg));

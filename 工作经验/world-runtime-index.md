@@ -5,6 +5,7 @@
 ## 区块、远景与城市生成
 
 - [城郊岩岸、分层含水与近景重复雨雾](lessons/2026-12-27-bank-rain.md)
+- [飞行秒级尖峰、累计限流与实际队列](lessons/flight-perf104.md)
 
 - [河口断流、含水半砖和奇观洞底](lessons/2026-12-18-estuary.md) · 土墙/洞口/河湖/泡水→[地表水系](lessons/continent-surface-hydrology-v3.md)
 - [单大陆城镇与公路预建](lessons/campaign-infrastructure-prebuild.md)

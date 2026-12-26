@@ -14,12 +14,15 @@ def analyse(path):
     steady, allocations, heap, gauges, counters = [], [], [], {}, {}
     seconds = active = gc = pauses = flags0 = over = with_pause = gaps = late = map_bytes = 0
     end = {}
+    steady_heap = 0
+    gc_valid = True
     with path.open(encoding="utf-8-sig", newline="") as src:
         for r in csv.DictReader(src):
             t = float(r["t_ms"])/1000
             ms = float(r["whole_ms"])
             heap.append(int(r["heap_used_mb"]))
             seconds += ms / 1000
+            gc_valid &= int(r["gc_cycle_n"]) >= 0 and int(r["gc_pause_ms"]) >= 0
             gc += int(r["gc_cycle_n"])
             pauses += int(r["gc_pause_ms"])
             gaps += ms >= 1000
@@ -34,6 +37,7 @@ def analyse(path):
                     with_pause += int(r["gc_pause_n"]) > 0
                 if ms < 100:
                     steady.append(ms)
+                    steady_heap += heap[-1]
                     if int(r["render_alloc_bytes"]) >= 0:
                         allocations.append(int(r["render_alloc_bytes"]))
             for key in GAUGES:
@@ -52,8 +56,8 @@ def analyse(path):
           f" >=1s={gaps} >=1s_from_368s={late} unflagged>100ms={over} with_pause={with_pause}"
           f" >100ms_per_active_min={over*60/active:.2f}")
     print(f"frame_weighted_heap_MiB_mean/peak={statistics.mean(heap):.2f}/{max(heap)}"
-          f" cycles={gc} cycles/s={gc/seconds:.3f} pause_ms={pauses}" if gc>=0 and pauses>=0
-          else "GC split unavailable")
+          f" steady_heap_MiB={steady_heap/len(steady):.2f}")
+    print(f"cycles={gc} cycles/s={gc/seconds:.3f} pause_ms={pauses}" if gc_valid else "GC split unavailable")
     print(f"steady_ms_mean/p95={statistics.mean(steady):.3f}/{steady[math.ceil(.95*len(steady))-1]:.3f}"
           f" render_B/frame={statistics.mean(allocations):.2f} unflagged_map_B={map_bytes}"
           f" map_B/active_s={map_bytes/active:.0f}")
