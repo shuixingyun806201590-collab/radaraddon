@@ -25,7 +25,7 @@ final class ClientRackDeparture {
         var at = VS2ReflectionHelper.shipyardPosToWorld(ship, local.x, local.y, local.z);
         if (at == null) return false;
         var relative = shot.relativeVelocity;
-        double lead = Math.max(0, Math.min(MunitionTrack.LEAD_MAX, (now - track.at) / track.period));
+        double lead = track.lead(now);
         out[0] = at.x + relative.x * age;
         out[1] = at.y + relative.y * age;
         out[2] = at.z + relative.z * age;

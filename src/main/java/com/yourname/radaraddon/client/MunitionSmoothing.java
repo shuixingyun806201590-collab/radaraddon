@@ -97,8 +97,8 @@ public final class MunitionSmoothing {
             t.seed(position.x, position.y, position.z, velocity.x, velocity.y, velocity.z, drawn.x, drawn.y, drawn.z, now);
         }
         if (t.flight == null) t.flight = new NativeFlightSamples();
-        t.flight.add(serverTick, now, MunitionFrameClock.rate(), position.x, position.y, position.z, velocity.x, velocity.y, velocity.z);
-        t.lastStampedPacket = now;
+        if (t.flight.add(serverTick, now, MunitionFrameClock.rate(), position.x, position.y, position.z, velocity.x, velocity.y, velocity.z))
+            t.lastStampedPacket = now;
     }
 
     /** Called after the client applied a server position to e; pos is the position the server sent. */
@@ -137,22 +137,10 @@ public final class MunitionSmoothing {
                 continue;
             }
             MunitionTrack t = row.getValue();
-            t.display(now, OUT);
             var departure = DEPARTURES.get(e);
             boolean onRail = departure != null && departure.sample(level, now, t, OUT);
             if (!onRail && departure != null) DEPARTURES.remove(e);
-            // Vanilla updates stay warm if the player leaves this feed's interest range or its cap is reached.
-            if (t.flight != null && now - t.lastStampedPacket > 900_000_000L && t.at > t.lastStampedPacket
-                    && now - t.at < 400_000_000L) {
-                if (t.flight.active && t.drawable) {
-                    double lead = Math.max(0, Math.min(MunitionTrack.LEAD_MAX, (now-t.at)/t.period));
-                    t.align(t.sx + t.vx*lead, t.sy + t.vy*lead, t.sz + t.vz*lead,
-                            t.drawX, t.drawY, t.drawZ, now);
-                    t.display(now, OUT);
-                }
-                t.flight = null;
-            }
-            boolean stamped = !onRail && t.flight != null && t.flight.sample(presentation, OUT, t.drawable);
+            boolean stamped = !onRail && t.sample(now, presentation, OUT);
             t.drawX = OUT[0]; t.drawY = OUT[1]; t.drawZ = OUT[2]; t.drawable = true;
             if (!ownAnimation(e)) {
                 if (stamped) t.attitude(now, t.flight.vx, t.flight.vy, t.flight.vz, ROT);
