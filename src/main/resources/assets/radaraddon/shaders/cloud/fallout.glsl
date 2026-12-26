@@ -23,18 +23,24 @@ float falloutWeight(vec3 p) {
 float falloutDensity(vec3 p, float weight, bool detail) {
     // Integer spatial harmonics and integral vertical turns per weather cycle
     // keep drifting lobes continuous when the camera or weather phase wraps.
-    vec2 q = p.xz + layerOffset(p.y);
-    vec2 uv = (q / 8000.0 + BodyPhase) * 4.0;
+    vec2 q = p.xz + layerOffset(p.y) + vec2(.14,.056)*(p.y-SeaLevel-240.0);
+    vec2 uv = fract((q / 8000.0 + BodyPhase) * 4.0);
     vec4 cell = textureLod(Shape, vec3(uv.x, p.y / 1680.0 - WeatherEvolution * 9.0, uv.y), 0.0);
-    float eddy = .70;
+    float billow = normalizedShape(cell);
     if (detail) {
-        vec2 curl = q / 900.0 + DetailPhase + .08 * cell.gb;
+        vec2 curl = fract(q / 900.0 + DetailPhase) + .053 * cell.gb;
         vec4 small = textureLod(Shape, vec3(curl.x, p.y / 760.0 - WeatherEvolution * 21.0, curl.y), 0.0);
-        eddy = mix(eddy, formCells(small), 1.0-smoothstep(5700.0,8200.0,length(p-Camera)));
+        float dist = length(p-Camera);
+        billow += .24*(formCells(small)-.70)*(1.0-smoothstep(5700.0,8200.0,dist));
+        // Reserve the finest erosion for nearby lit samples. The sun cone
+        // and the shadow atlas still use a single macro-volume lookup.
+        if (dist < 3400.0 && billow > .78) {
+            vec4 fray = textureLod(Shape,vec3(curl.x*4.0, p.y/245.0-WeatherEvolution*39.0,curl.y*4.0),0.0);
+            billow += .118*(formCells(fray)-.70)*(1.0-smoothstep(2600.0,3400.0,dist));
+        }
     }
-    float billow = normalizedShape(cell) + .21*(eddy-.70);
-    float body = smoothstep(.785,.943,billow-.072*(1.0-weight));
-    return weight * (.042*weight + .31*body);
+    float excess = billow - mix(.969,.830,weight);
+    return smoothstep(.0,.53,weight) * min(.7, max(0.0,excess) * 5.0);
 }
 
 // Share optical mass across the primary trace, silhouette rescue, transparent
