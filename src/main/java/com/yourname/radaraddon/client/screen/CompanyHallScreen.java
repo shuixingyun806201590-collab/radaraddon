@@ -52,6 +52,8 @@ public class CompanyHallScreen extends Screen {
     private long clickAt=-1000, syncUntil, alertAt;
     private Button toggleList,btnFill;
     private int lastAlert,deskTicks;
+    private HallDeskHotspot lastHover;
+    private long hintUntil;
 
     /** CALL-1：合同板空时的提示（公司门槛已去掉）。 */
     static final String EMPTY_OFFERS = "今日暂无合同，明天再来（也可点「刷新合同」）";
@@ -502,6 +504,11 @@ public class CompanyHallScreen extends Screen {
         var intel=HallDeskIntel.current();
         var report=HallSituation.current();
         var hover=quickList || toggleList.isMouseOver(mx,my) ? null : desk.hit(mx,my);
+        if(hover!=lastHover) {
+            lastHover=hover;
+            hintUntil=now+2200;
+        }
+        boolean hint=hover!=null && now<hintUntil;
         boolean urgent=inbox.urgent() || intel.buffExpiring();
         boolean alarm=urgent || intel.shortage() || intel.justLost() || intel.counterattack()
                 || intel.alert()>0 && !"车队".equals(report.marker());
@@ -519,15 +526,17 @@ public class CompanyHallScreen extends Screen {
         lastAlert=alert;
         String line;
         if(milu.staring(now)) line="……第五次了。我一直都在看着你。";
-        else if(hover==HallDeskHotspot.FOLDER && inbox.special()) line="有份特殊行动等你签字，目标资料夹在里面。";
-        else if(hover==HallDeskHotspot.NEWS && inbox.unread()) line="新一期战地日报到了，看看头版吧。";
-        else if(hover!=null) line=hover.hint;
         else if(now<syncUntil) line="正在校准频道，同步最新态势。";
+        else if(!snap.taovOk && (hover==HallDeskHotspot.NEWS || quickList)) line="未接通 TAOV，战地日报暂不可用。";
+        else if(hint && hover==HallDeskHotspot.FOLDER && inbox.special()) line="有份特殊行动等你签字，目标资料夹在里面。";
+        else if(hint && hover==HallDeskHotspot.NEWS && inbox.unread()) line="新一期战地日报到了，看看头版吧。";
+        else if(hint) line=hover.hint;
         else if(urgent) line="行动时限快到了，请尽快核对目标。";
         else if(intel.justLost()) line="刚收到失守报告，先看一眼作战图。";
         else if(intel.shortage()) line="敌方工兵补给点已停摆，我标在图上了。";
         else if(intel.counterattack()) line="敌军开始反推了，留意城防。";
         else if(!report.text().isBlank() && alert>0) line=report.text();
+        else if(hover!=null && hover!=HallDeskHotspot.MILU) line=hover.hint;
         else if(inbox.special()) line="有份特殊行动，左手边的档案夹里有详情。";
         else if(inbox.unread()) line="新一期战地日报到了。";
         else if(intel.capitalReady()) line="外围城市已拿下，下一站就是首都。";

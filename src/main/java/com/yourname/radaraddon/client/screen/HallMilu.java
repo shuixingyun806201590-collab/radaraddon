@@ -11,8 +11,9 @@ final class HallMilu {
         if(staring(now)) return;
         if(now>nextClickBy) clicks=0;
         nextClickBy=now+540;
-        talkAt=++clicks==1 ? nextClickBy : 0;
-        if(clicks>=5) {
+        talkAt=nextClickBy;
+        if(++clicks>=5) {
+            talkAt=0;
             clicks=0;
             wideUntil=now+2140;
         }

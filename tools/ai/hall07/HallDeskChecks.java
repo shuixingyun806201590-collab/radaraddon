@@ -66,7 +66,8 @@ public final class HallDeskChecks {
         expect(!milu.takeTalk(T+1200),"cancelled click");
         milu.click(T+1300);
         milu.click(T+1400);
-        expect(!milu.takeTalk(T+2000),"double click must not open dialogue");
+        expect(!milu.takeTalk(T+1939) && milu.takeTalk(T+1940) && !milu.takeTalk(T+2000),
+                "short burst opens dialogue once after the last click");
 
         // The previous pair has expired. Only five consecutive new clicks may override all alarms.
         long fifth=T+2500;
