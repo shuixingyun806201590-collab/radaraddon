@@ -282,12 +282,13 @@ public final class DhGroundMesh {
 	}
 
 	// Atlas layout is embedded in live vertex UVs; a slot-mode change requires a full generation reset.
-	private static boolean atlasSlots;
-	private static boolean atlasModeMatches() { return atlasSlots == DhGroundMeshColours.slots(); }
+	private static boolean atlasSlots, atlasUpgraded;
+	private static boolean atlasModeMatches() { return atlasSlots == DhGroundMeshColours.slots() && atlasUpgraded == DhGroundConfig.meshVisualUpgrade(); }
 	private static void tick0(Minecraft mc, Vec3 cam, long now) {
 		if (mc.level != level || !atlasModeMatches()) {
 			forget();
 			atlasSlots = DhGroundMeshColours.slots();
+			atlasUpgraded = DhGroundConfig.meshVisualUpgrade();
 			level = mc.level;
 		}
 		if (!groundWorld(level)) {
@@ -300,6 +301,7 @@ public final class DhGroundMesh {
 			}
 			return;
 		}
+		DhGroundProxies.tick(level, cam, now);
 		NEAR_BACKFILL.update(level, mc.getCameraEntity(), cam.x, cam.y, cam.z, now, DhGroundFlightRadius.active());
 		tick++;
 		lowCruise = FLIGHT_GUARD && DhGroundUploadPacer.lowCruise(cam.y-level.getSeaLevel(), Math.hypot(wayX,wayZ),lowCruise);
@@ -846,6 +848,7 @@ public final class DhGroundMesh {
 			sh.safeGetUniform("FarCurveFrom").set(0f);
 			sh.safeGetUniform("FarMode").set(0f);
 			sh.safeGetUniform("FarArt").set(0f);
+			sh.safeGetUniform("FarSurface").set(0f, 0f, 0f, 0f);
 			sh.safeGetUniform("FarOrigin").set(0f, 0f, 0f);
 			boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
 			int wasTex0 = RenderSystem.getShaderTexture(0), wasTex1 = RenderSystem.getShaderTexture(1);
@@ -895,6 +898,11 @@ public final class DhGroundMesh {
 		// (meshArt, Fable 11-24 round 1: aerial perspective L 14 km up to 500 over the sea, 60 km at 8000 and on; the haze the
 		// horizon's sky 15 % toward white, a little bluer; desaturation (1 - T)^0.7)
 		boolean art = DhGroundConfig.meshArt() && !afterPack;
+		boolean surface = art && atlasUpgraded;
+		float solarY = (float) Math.cos(2 * Math.PI * level.getTimeOfDay(e.getPartialTick()));
+		// No visual tone mapping for third-party packs. Positions repeat exactly at 64 km, independently of cloud drift.
+		shader.safeGetUniform("FarSurface").set(surface ? 1f : 0f, (float) (cam.x % 65536), (float) (cam.z % 65536), solarY);
+		DhGroundProxies.light(level, shader, solarY);
 		double hazeH = Math.max(0, cam.y - level.getSeaLevel());
 		// (round 6, Fable A: thicker, sooner: 9.5 km low, the same ratio up as before, 18 km at 8000)
 		// (the far clouds still take a length by the height; the ground's haze is by height in the shader, r10)
@@ -924,6 +932,8 @@ public final class DhGroundMesh {
 		// that far: the band 8% short of the approved freeze facing west, a quarter of its pixels over 2% darker. Full from 0.5 up,
 		// smoothly from none)
 		float glow = (float) DhGroundMeshSky.smooth(0, 0.5, sunsetGlow(e.getPartialTick())) * dry * (1f - 0.82f * highSky);
+		// Match DH's lightmap. The sunset band no longer restores full noon illumination.
+		if (surface) glow *= 0.12f;
 		for (int i = 0; i < 3; i++) {
 			float freezeHaze = Math.min(1f, (fog[i] + (1 - fog[i]) * 0.12f) * (i == 2 ? 1.05f : 1f)), freezeBand = Math.min(1f, fog[i] + (1 - fog[i]) * 0.75f);
 			HAZE[i] = Math.min(1f, hz[i]) + (freezeHaze - Math.min(1f, hz[i])) * glow;
@@ -943,19 +953,23 @@ public final class DhGroundMesh {
 		// (the stutter / water session's water (6b049d1ab): the vanilla sky's own colour now, and the sun or moon always)
 		Vec3 skyTop = level.getSkyColor(cam, e.getPartialTick());
 		shader.safeGetUniform("FarSkyTop").set((float) skyTop.x, (float) skyTop.y, (float) skyTop.z);
-		sunNow(shader, e, dry);
 		shader.safeGetUniform("FarArt").set(art ? 1f : 0f);
 		if (art && DhGroundConfig.meshArtLight()) artLight(shader, e, fog, dry);
-		else shader.safeGetUniform("FarLight").set(0f, 0f, 0f, 0f);
+		else {
+			sunNow(shader, e, dry);
+			shader.safeGetUniform("FarLight").set(0f, 0f, 0f, 0f);
+		}
 		// (round 4: the desaturation sooner from high up: at 2000 m the half way was twice as saturated as near, r2)
 		// (r10: the haze by height, analytic in the shader: 6.5 km long at the sea, its density down by e every 1350 blocks up)
 		shader.safeGetUniform("FarHazeH").set((float) hazeH, 1350f);
-		shader.safeGetUniform("FarHaze").set(6500f, (float) (1.5 - 0.9 * Math.max(0, Math.min(1, (hazeH - 500) / 1500))));
+		float altitudeMix = (float) Math.max(0, Math.min(1, (hazeH - 500) / 1500));
+		shader.safeGetUniform("FarHaze").set(surface ? 6350f + 1050f * dry : 6500f,
+				surface ? 1.90f - 0.55f * altitudeMix : 1.5f - 0.9f * altitudeMix);
 		shader.safeGetUniform("FarHazeColor").set(HAZE[0], HAZE[1], HAZE[2]);
 		// (cloud shadows, Fable E: 6 blocks a second east, 3.6 south; the place wrapped at the pattern's period, 64 x 3000 blocks;
 		// 16% dark at most, none in rain)
 		double drift = (level.getGameTime() + e.getPartialTick()) / 20.0, period = 64 * 3000.0;
-		float shadow = art && DhGroundConfig.cloudsEnabled() && DhGroundConfig.meshArtCloudShadows() && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active() ? 0.18f * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
+		float shadow = art && DhGroundConfig.cloudsEnabled() && DhGroundConfig.meshArtCloudShadows() && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active() ? (surface ? 0.105f : 0.18f) * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
 		double driftX = cam.x + 6 * drift, driftZ = cam.z + 3.6 * drift;
 		CLOUD_X = (float) ((driftX % period + period) % period);
 		CLOUD_Z = (float) ((driftZ % period + period) % period);
@@ -1208,6 +1222,7 @@ public final class DhGroundMesh {
 		}
 		frameTerrainDraws += drawn;
 		int objects = DhGroundObjectClient.draw(shader, camView, proj, cam, afterPack, waterPass, compositePass, drawCurve, drawCurveFrom);
+		if (!waterPass && drawn > 0) objects += DhGroundProxies.draw(shader, camView, proj, cam, afterPack);
 		drawn += objects;
 		frameShaderApplies += objects;
 		framePartDraws+=drawn;
@@ -2020,6 +2035,8 @@ public final class DhGroundMesh {
 		// Shared across all lane calls this frame, not restarted each put.
 		colourIntakeLeft = colourCleanupLeft = readyScanLeft = QUEUE_BUDGET ? (uploadPressure ? 64 : 256) : Integer.MAX_VALUE;
 		try {
+		// One ready packed page at most, sharing the ordinary upload time budget.
+		if (terrainPressure < 2 && System.nanoTime() - start < laneBudget) DhGroundProxies.upload(frames);
 		if(uploadPressure || STRICT_UPLOAD_BUDGET) {
 			// Fair rotation: at least one lane per frame, but not three
 			// unconditional costly operations when landing work is already late.
@@ -2386,6 +2403,7 @@ public final class DhGroundMesh {
 	}
 
 	static void forget() {
+		DhGroundProxies.reset();
 		DhGroundObjectClient.forget();
 		compFrame = dhFrame = dhReady = false;
 		compCam = dhCam = null;
@@ -2507,6 +2525,12 @@ public final class DhGroundMesh {
 				DhGroundMeshBuild.debug = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "mode");
 				java.util.Arrays.fill(DIRTY, true);
 				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH debug " + DhGroundMeshBuild.debug + " (0 off, 1 full light, 2 no texture, 3 ground the server called water (sea bed above the sea) in red)"), false);
+				return 1;
+			})))
+			.then(Commands.literal("visual").then(Commands.argument("enabled", com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c -> {
+				boolean enabled = com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "enabled");
+				DhGroundConfig.setMeshVisualUpgrade(enabled);
+				c.getSource().sendSuccess(() -> Component.literal("[FarMesh] 远景视觉升级" + (enabled ? "已开启" : "已回退") + "，仅在 legacy 模式生效"), false);
 				return 1;
 			})))
 			.then(Commands.literal("selfcheck")
@@ -2669,7 +2693,7 @@ public final class DhGroundMesh {
 			+ (DhGroundConfig.meshTruthHeights() ? "; " + DhGroundMeshTruth.status() + "; " + DhGroundL1Feed.status() : "")
 			+ String.format(Locale.ROOT, "; near backfill %s (camera %.1f blocks/s, server flight/recovery %s); %s",
 				nearBackfillFrame ? "on" : "off", NEAR_BACKFILL.speed(), DhGroundFlightRadius.active(), DhGroundNearCoverage.status())
-			+ DhGroundObjectClient.status() + DhGroundFrameClock.status() + DhGroundMacroLod.status();
+			+ DhGroundObjectClient.status() + DhGroundProxies.status() + DhGroundFrameClock.status() + DhGroundMacroLod.status();
 	}
 
 	// FM2-1b (11-25): what DhGroundMeshTruth needs of the mesh (client and render thread, but had() and firstLive(): any thread)

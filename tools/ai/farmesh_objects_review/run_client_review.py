@@ -18,7 +18,7 @@ public final class RadarAddonMod { public static final Log LOGGER=new Log();
  public static final class Log { public void warn(String s,Object...args){} } }""",
     D + "DhGroundConfig.java": """package com.yourname.radaraddon.dhground;
 public final class DhGroundConfig { public static boolean ENABLED=true;public static int RADIUS=2048;
- public static boolean meshObjects(){return ENABLED;}public static int meshObjectsRadius(){return RADIUS;}
+ public static boolean meshVisualUpgrade(){return true;} public static boolean meshObjects(){return ENABLED;}public static int meshObjectsRadius(){return RADIUS;}
  public static boolean client(){return true;} }""",
     D + "DhGroundObjectDemandPacket.java": """package com.yourname.radaraddon.dhground;
 public record DhGroundObjectDemandPacket(boolean enabled,int radius,long subscription){}""",

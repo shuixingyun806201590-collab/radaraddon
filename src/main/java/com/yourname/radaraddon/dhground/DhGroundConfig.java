@@ -17,6 +17,8 @@ public final class DhGroundConfig {
 	private static final ForgeConfigSpec.IntValue MESH_OBJECTS_RADIUS;
 	private static final ForgeConfigSpec.BooleanValue MESH_OBJECTS_GENERATE, MESH_OBJECTS_DH_IMPORT, MESH_OBJECTS_CITIES;
 	private static final ForgeConfigSpec.IntValue MESH_OBJECTS_GENERATION_CONCURRENCY;
+	private static final ForgeConfigSpec.BooleanValue MESH_VISUAL_UPGRADE, MESH_PLAN_PROXIES, MESH_PLAN_LIGHTS;
+	private static final ForgeConfigSpec.DoubleValue MESH_PLAN_BRIGHTNESS;
 	private static final ForgeConfigSpec.DoubleValue MESH_OBJECTS_GENERATION_MAX_MSPT;
 	private static final ForgeConfigSpec.BooleanValue MESH_CURVATURE, MESH_SKY, PREFETCH_AHEAD, MESH_TEXTURE_SLOTS, VERIFY_COLUMN_CACHE, SERVER_ON, CLIENT_ON, CLIENT_LOG, MESH, MESH_DETAIL, HORIZON_DISK, MESH_HOLE_LOG;
 	public static final int DEFAULT_PLANET_KM = 5000;
@@ -100,6 +102,10 @@ public final class DhGroundConfig {
 		MESH_BATCH_UPLOAD = b.comment("FAR-MESH (11-25): the tiles put in a frame sent to the GPU together at its end, one upload for blocks near each other in a row of the texture, not up to ten a tile (slow drivers pay a lot an upload). false: each tile's at once, as before.").define("meshBatchUpload", true);
 		MESH_ART_AO = b.comment("FAR-MESH: valleys darker by the ground's curvature (ambient occlusion). On by default from 0.1.6.9 (user 11-25); not yet verified in a full game.").define("meshArtAo", true);
 		MESH_WATER_OPTICS = b.comment("FAR-MESH meshArt: the far water's optics (ripples, the sky reflected by Fresnel, the sun's glint). On by default from 0.1.6.9 (user 11-25), not yet verified in a full game; false: the water as the approved 11-24 freeze had it. Biome water colours and the sea bed's shading are not affected.").define("meshWaterOptics", true);
+		MESH_VISUAL_UPGRADE = b.comment("Legacy FarMesh only. Improved surface lighting, seams, textures and object LOD. False also disables plan silhouettes and lights. /radar_farmesh visual true|false").define("meshVisualUpgrade", true);
+		MESH_PLAN_PROXIES = b.comment("Low detail campaign skyline, runways and road decks in uncovered FarMesh areas.").define("meshPlanProxies", true);
+		MESH_PLAN_LIGHTS = b.comment("Distant dusk lights from known settlements and airfields. Independent of the daytime silhouettes.").define("meshPlanLights", true);
+		MESH_PLAN_BRIGHTNESS = b.comment("Relative distant settlement light intensity. Zero disables the lights.").defineInRange("meshPlanBrightness", 1.0, 0.0, 1.5);
 		MESH_ART_LIGHT = b.comment("FAR-MESH meshArt (Fable 11-24 item 2, not yet seen in a game): the land lit by the frame's own sun or moon and the sky's light (dark at night, warm low sun), not a sun fixed in the south-east.").define("meshArtLight", false);
 		MESH_CLOUDS = b.comment("FAR-MESH ⑩: a far cloud layer of our own past vanilla's clouds out to the mesh's edge (a made-up pattern, drifting, gone into the haze far off). Vanilla's clouds untouched. On by default from 0.1.6.9 (user 11-25), not yet verified in a full game. Only with meshArt, without a shader pack.").define("meshClouds", true);
 		MESH_CLOUD_Y = b.comment("FAR-MESH ⑩: the far cloud layer's height (vanilla's clouds are at 192).").defineInRange("meshCloudY", 192, 0, 2000);
@@ -350,6 +356,17 @@ public final class DhGroundConfig {
 
 	public static boolean meshDhCover() {
 		return on(MESH_DH_COVER, true);
+	}
+
+	public static boolean meshVisualUpgrade() { return on(MESH_VISUAL_UPGRADE, true); }
+	public static void setMeshVisualUpgrade(boolean enabled) {
+		MESH_VISUAL_UPGRADE.set(enabled);
+		MESH_VISUAL_UPGRADE.save();
+	}
+	public static boolean meshPlanProxies() { return meshVisualUpgrade() && on(MESH_PLAN_PROXIES, true); }
+	public static double meshPlanBrightness() {
+		return meshVisualUpgrade() && on(MESH_PLAN_LIGHTS, true)
+				? Math.max(0, Math.min(1.5, of(MESH_PLAN_BRIGHTNESS, 1.0))) : 0;
 	}
 
 	public static boolean meshArtLight() {

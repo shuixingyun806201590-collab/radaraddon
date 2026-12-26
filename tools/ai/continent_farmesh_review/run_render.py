@@ -35,12 +35,17 @@ def main():
     stubs = dict(boundaries.STUBS)
     stubs[P + "DhGroundConfig.java"] = """package com.yourname.radaraddon.dhground;
 public final class DhGroundConfig {
+ public static boolean upgrade = true, slots;
+ public static boolean meshVisualUpgrade(){return upgrade;}
  public static boolean meshArt(){return false;}
  public static boolean meshAdaptive(){return true;}
- public static boolean meshTextureSlots(){return false;}
- public static boolean meshBatchUpload(){throw new AssertionError("No GPU upload in CPU test");}
+ public static boolean meshTextureSlots(){return slots;}
+ public static boolean meshBatchUpload(){return true;}
 } """
-    stubs["com/mojang/blaze3d/vertex/BufferBuilder.java"] = (ROOT / "tools/ai/farmesh/modbench/stub/com/mojang/blaze3d/vertex/BufferBuilder.java.txt").read_text()
+    # Memory-only textures model the exact rectangles copied by flush(). No GL context is created.
+    for name in ("com/mojang/blaze3d/vertex/BufferBuilder.java", "com/mojang/blaze3d/platform/NativeImage.java",
+                 "net/minecraft/client/renderer/texture/DynamicTexture.java"):
+        stubs[name] = (ROOT / "tools/ai/farmesh/modbench/stub" / (name + ".txt")).read_text(encoding="utf-8")
     files = [str(ROOT / "src/main/java" / name) for name in SOURCES]
     for name, body in stubs.items():
         path = args.output / "fixtures" / name
@@ -48,6 +53,7 @@ public final class DhGroundConfig {
         path.write_text(body)
         files.append(str(path))
     files.append(str(Path(__file__).with_name("FarMeshRenderReview.java")))
+    files.append(str(Path(__file__).with_name("FarMeshSeamReview.java")))
     flags = ["-source","17","-target","17","-Xlint:-options"] if args.source_target else ["--release","17"]
     compile = subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main",*flags,"-encoding","UTF-8","-d",str(classes),*files],
                              text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
