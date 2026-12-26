@@ -36,6 +36,7 @@ def main():
     stubs[P + "DhGroundConfig.java"] = """package com.yourname.radaraddon.dhground;
 public final class DhGroundConfig {
  public static boolean upgrade = true, slots;
+ public static boolean meshPolish() { return false; }
  public static boolean meshVisualUpgrade(){return upgrade;}
  public static boolean meshArt(){return false;}
  public static boolean meshAdaptive(){return true;}

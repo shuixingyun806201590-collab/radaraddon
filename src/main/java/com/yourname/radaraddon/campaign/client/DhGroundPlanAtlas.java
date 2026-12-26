@@ -13,6 +13,10 @@ import java.util.List;
 
 /** Client-thread adapter for existing OperationAtlas responses. No packet or save changes. */
 public final class DhGroundPlanAtlas {
+    private final boolean refined;
+    public DhGroundPlanAtlas() { this(false); }
+    public DhGroundPlanAtlas(boolean refined) { this.refined = refined; }
+
     private View cached = DhGroundPlanLocal.EMPTY;
     private long copiedVersion;
     private boolean copied;
@@ -60,7 +64,7 @@ public final class DhGroundPlanAtlas {
             boolean valid = true;
             for (int p : xz) if (!coordinate(p)) { valid = false; break; }
             if (!valid) continue;
-            Road r = Road.remote(xz);
+            Road r = Road.remote(xz,refined);
             Road prev = roads.size() < cached.roads().size() ? cached.roads().get(roads.size()) : null;
             roads.add(prev != null && prev.matches(r) ? prev : r);
         }

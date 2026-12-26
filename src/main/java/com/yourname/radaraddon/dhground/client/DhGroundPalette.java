@@ -65,8 +65,18 @@ final class DhGroundPalette {
 	 * in grassland, in clumps of some 400 blocks; the rest as ground(look).
 	 */
 	static int ground(DhGroundLook look, double wx, double wz) {
+		return ground(look, wx, wz, false);
+	}
+
+	static int ground(DhGroundLook look, double wx, double wz, boolean polish) {
 		if (!"GRASS".equals(look.material) && !"LEAVES".equals(look.material)) return ground(look);
 		double n = noise(wx, wz, 400, 16);
+		if (polish) {
+			// Keep the 400 m landscape seed, but ease the dark binary edge into the meadow.
+			double t = Math.max(0, Math.min(1, (n - (look.lift > 0 ? -0.45 : 0.55) + 0.23) / 0.46));
+			int cover = mix(GRASS, FOREST, t*t*(3-2*t) * (look.lift > 0 ? 0.92 : 0.77));
+			return DhGroundLook.scale(mix(cover, look.rgb, BIOME_KEPT), BRIGHT);
+		}
 		boolean woods = look.lift > 0 ? n > -0.45 : n > 0.55;
 		return DhGroundLook.scale(mix(woods ? FOREST : GRASS, look.rgb, BIOME_KEPT), BRIGHT);
 	}

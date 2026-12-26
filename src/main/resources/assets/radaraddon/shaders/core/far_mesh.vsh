@@ -14,6 +14,7 @@ uniform vec3 FarFade;
 uniform float FarPass;
 uniform float FarObject;
 uniform vec4 FarPlan;
+uniform vec4 FarPolish;
 uniform vec2 FarFog;
 out float fadeV;
 uniform mat4 ModelViewMat;
@@ -40,6 +41,11 @@ out vec3 viewPos;
 out vec2 objectLight;
 out float objectWorldY;
 out vec3 objectNormal;
+// Six tapered sides followed by a cap. Repeating the first rim vertex twice
+// joins both strips without a visible diagonal. One 16-byte instance per clump.
+const vec2 rim[6] = vec2[6](vec2(1,0),vec2(0.5,0.866025),vec2(-0.5,0.866025),
+    vec2(-1,0),vec2(-0.5,-0.866025),vec2(0.5,-0.866025));
+const int cap[6] = int[6](0,1,5,2,4,3);
 void main() {
     vec3 localPos = Position;
     vec3 localNormal = Normal;
@@ -48,8 +54,8 @@ void main() {
     ivec2 localLight = UV2.xy;
     // Normal mesh attributes provide only two components, so their default W is 1.
     // Plan faces use four integer words per instance and the existing packed-object VAO.
-    // Modes 3 and 4 never share a draw with captured blocks or conventional vertices.
-    bool plan = FarObject > 2.5, lamp = FarObject > 3.5;
+    // Modes 3, 4 and 5 never share a draw with captured blocks or conventional vertices.
+    bool plan = FarObject > 2.5, lamp = FarObject > 3.5 && FarObject < 4.5, crown = FarObject > 4.5;
     if (plan) {
         vec2 a = vec2((UV2.x << 16) >> 16, UV2.x >> 16);
         vec2 b = vec2((UV2.y << 16) >> 16, UV2.y >> 16);
@@ -63,7 +69,14 @@ void main() {
         localUV = vec2(0.0, 1.0);
         vec2 at = mix(a, b, corner);
         float dist = length(0.5 * (a + b) + FarOrigin.xz);
+        // Fill the old fixed-radius gap when DH ends early. Only unowned columns
+        // survive the fragment masks. Keep lamps and the skyline well back.
+        bool detailed = FarPolish.x > 0.5;
         float visibility = smoothstep(760.0, 950.0, dist);
+        if (detailed && !lamp) {
+            if (!crown && kind > 1) visibility = smoothstep(128.0, 240.0, dist);
+            else visibility = smoothstep(360.0, 780.0, dist);
+        }
         if (lamp) {
             at = a;
             float end = kind == 0 ? 7000.0 : 14200.0;
@@ -72,7 +85,23 @@ void main() {
             localColor.rgb *= visibility;
         } else {
             visibility *= (1.0 - smoothstep(6020.0, 7000.0, dist));
-            if (kind <= 1) {
+            if (crown) {
+                int id = gl_VertexID;
+                int k = id < 14 ? (id >> 1) % 6 : cap[clamp(id - 14, 0, 5)];
+                bool upper = id >= 14 || (id & 1) != 0;
+                vec2 dir = rim[k];
+                if ((kind & 1) != 0) dir = mat2(0.866025,0.5,-0.5,0.866025) * dir;
+                float bias = ((kind & 2) != 0 ? -1.0 : 1.0) * dir.x;
+                float notch = float((k + kind) & 1);
+                float radius = upper ? (0.58 + 0.09 * bias + 0.05 * float(kind) - 0.16 * notch) : 1.0;
+                at = (a + b) * 0.5 + dir * (b - a) * (0.5 * radius * visibility);
+                float rise = upper ? (0.94 + 0.06 * bias - 0.20 * notch) * visibility : 0.0;
+                localUV = dir * radius;
+                heights.y = mix(heights.x, heights.y, rise);
+                localNormal = normalize(vec3(dir.x, upper ? 1.6 : 0.24, dir.y));
+                localColor.rgb *= upper ? 1.18 - 0.21 * notch : 0.83;
+            } else if (kind <= 1) {
+                if (kind == 0) localUV = corner;
                 heights.y = mix(heights.x, heights.y, visibility);
                 if (kind == 1) {
                     at = mix(a, b, corner.x);
@@ -80,8 +109,12 @@ void main() {
                     localNormal = normalize(vec3(a.y-b.y, 0.0, b.x-a.x));
                 }
             } else {
+                localUV.x = -1.0;
                 vec2 lateral = normalize(vec2(a.y-b.y, b.x-a.x));
                 at = mix(a, b, corner.x) + lateral * (corner.y - 0.5) * float(kind - 1) * visibility;
+                // Short end caps cover the small wedge between successive chords on bends.
+                if (detailed && kind <= 11)
+                    at += vec2(lateral.y, -lateral.x) * (corner.x - 0.5) * min(2.5, float(kind-1)*0.44) * visibility;
                 heights.y = mix(heights.x, heights.y, corner.x);
             }
         }

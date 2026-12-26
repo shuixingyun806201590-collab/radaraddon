@@ -25,7 +25,10 @@ public final class PlanCheck {
 
     private static final class Collect implements DhGroundPlan.Sink {
         int boxes, strips, lamps, horizon, runways, bridges, hash = 1, max = 50_000;
-        boolean night = true;
+        boolean night = true, roads = true, buildings = true;
+        int lanes, approaches, tracks, airportSurfaces, lastHeight, firstStripX;
+        public boolean roads() { return roads; }
+        public boolean buildings() { return buildings; }
         final Set<Long> skyline = new HashSet<>();
 
         public boolean full() { return boxes + strips + lamps >= max; }
@@ -33,13 +36,21 @@ public final class PlanCheck {
 
         public void box(int x, int z, int endX, int endZ, int y, int height, int wall, int roof) {
             require(!full() && endX > x && endZ > z && height >= 1, "box extent or sink overflow");
+            require(buildings, "building when disabled");
             boxes++;
+            lastHeight = height;
             hash = 31 * hash + Objects.hash(x,z,endX,endZ,y,height,wall,roof);
         }
 
         public void strip(int x, int z, int endX, int endZ, int y, int width, int color, boolean bridge) {
             require(!full() && (x != endX || z != endZ), "empty road or sink overflow");
+            require(width >= 10 ? buildings : roads, "disabled strip class " + width);
+            if (strips == 0) firstStripX = x;
             strips++;
+            if (width >= 10) airportSurfaces++;
+            if (width == 3) lanes++;
+            if (width == 9 && color == 0xa28b68) tracks++;
+            if (width == 9 && color == 0x87827a) approaches++;
             if (width == 40) runways++;
             if (bridge) bridges++;
             hash = 31 * hash + Objects.hash(x,z,endX,endZ,y,width,color,bridge);
@@ -87,9 +98,17 @@ public final class PlanCheck {
             e.py[i] = 81;
             e.kind[i] = i == 32 ? RoadKind.GAP : i > 90 && i < 220 ? RoadKind.BRIDGE : RoadKind.GROUND;
         }
-        var make = Road.class.getDeclaredMethod("local",RoadEdge.class);
+        e.a = 1; e.b = 2;
+        var make = Road.class.getDeclaredMethod("local",RoadEdge.class,boolean.class);
         make.setAccessible(true);
-        Road r = (Road)make.invoke(null,e);
+        RoadEdge stub = new RoadEdge();
+        require(make.invoke(null,stub,true) == null, "empty edge");
+        stub.px = new int[]{1}; stub.pz = new int[]{2};
+        require(make.invoke(null,stub,true) == null, "one-point edge");
+        stub.px = new int[]{1,2};
+        require(make.invoke(null,stub,true) == null, "mismatched edge");
+        Road r = (Road)make.invoke(null,e,false);
+        Road dressed = (Road)make.invoke(null,e,true);
         e.px[0] = 0;
         require(r.x(0) == -2000 && r.size() == 128, "mutable or unbounded road");
         boolean gap = false;
@@ -125,6 +144,56 @@ public final class PlanCheck {
         var stress = emit(max,0,new Collect());
         require(stress.boxes <= 5500 && stress.lamps <= 4000 && stress.strips <= 7000, "quota");
         System.out.println("stress: " + stress);
-        System.out.println("PASS plan copies, bridge, ferry gap, airfield, villages, day, abort, skyline sweep and limits");
+        require(first.boxes == 591 && first.strips == 642 && first.lamps == 271, "101 fallback changed");
+
+        var polished = new DhGroundPlan(new View(List.of(a,b,c),List.of(dressed),List.of(hamlet,lane)),true);
+        var enhanced = emit(polished,0,new Collect());
+        System.out.println("refined: " + enhanced);
+        require(enhanced.approaches > 0 && enhanced.tracks > 0 && enhanced.lanes > 1
+                && enhanced.bridges == first.bridges && enhanced.runways == 1, "surface categories or village route");
+        require(enhanced.lamps < first.lamps && enhanced.horizon == first.horizon, "lamp density or horizon");
+        require(enhanced.hash == emit(polished,0,new Collect()).hash, "refined stability");
+        for (int mask=0; mask<8; mask++) {
+            Collect toggle = new Collect();
+            toggle.buildings = (mask&1)!=0;
+            toggle.roads = (mask&2)!=0;
+            toggle.night = (mask&4)!=0;
+            emit(polished,0,toggle);
+            require(toggle.boxes == (toggle.buildings ? enhanced.boxes : 0), "building toggle");
+            require(toggle.airportSurfaces == (toggle.buildings ? enhanced.airportSurfaces : 0), "airport toggle");
+            require(toggle.strips-toggle.airportSurfaces == (toggle.roads ? enhanced.strips-enhanced.airportSurfaces : 0),
+                    "road toggle");
+            require(toggle.lamps == (toggle.night ? enhanced.lamps : 0), "lights toggle");
+        }
+        var airOnly = ctor.newInstance(-2500,500,680,null,runway,null,null);
+        var airfield = emit(new DhGroundPlan(new View(List.of(airOnly),List.of(),List.of()),true),0,new Collect());
+        require(airfield.runways==1 && airfield.boxes==5 && airfield.horizon==0, "unmapped airport or phantom city");
+        CityPlan approved = new CityPlan(1200,100,320);
+        var house = CityPlan.House.class.getDeclaredConstructor(String.class,int[].class,int.class,int.class,
+                int.class,int.class,int.class,int.class,int.class,int.class);
+        house.setAccessible(true);
+        approved.houses.add(house.newInstance("villa",new int[]{1204,106,1212,112},80,0,1208,81,106,1208,105,19));
+        var set = CityPlan.class.getDeclaredMethod("set",int.class,int.class,int.class,String.class);
+        set.setAccessible(true);
+        set.invoke(approved,1208,83,106,"minecraft:lantern");
+        var pending = ctor.newInstance(1200,100,368,null,null,null,approved);
+        approved.houses.clear();
+        var preview = emit(new DhGroundPlan(new View(List.of(pending),List.of(),List.of()),true),0,new Collect());
+        require(preview.boxes == 1 && preview.lastHeight == 19 && preview.horizon == 1
+                && pending.elevation(73,73)==80 && (pending.profile(73,73)&0x800)!=0,
+                "approved footprint, height or CityLights lost before chart");
+        var near = Road.remote(new int[]{950,500,1000,500},true);
+        var far = Road.remote(new int[]{5500,500,6000,500},true);
+        var order = new DhGroundPlan(new View(List.of(),List.of(far,near),List.of()),true);
+        var narrow = new Collect();
+        narrow.night = false;
+        narrow.max = 1;
+        require(emit(order,0,narrow).firstStripX == 950 && narrow.full(), "last route starved at allocation limit");
+        var busy = new DhGroundPlan(new View(Collections.nCopies(64,a),Collections.nCopies(256,dressed),
+                Collections.nCopies(128,hamlet)),true);
+        var capped = emit(busy,0,new Collect());
+        require(capped.boxes <= 5500 && capped.lamps <= 4000 && capped.strips <= 7000, "refined quota");
+        System.out.println("refined stress: " + capped);
+        System.out.println("PASS 101, toggles, copies, surfaces, ferry gap, airfield, villages, CityLights, abort, skyline and limits");
     }
 }
