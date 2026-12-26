@@ -1,17 +1,18 @@
 package com.yourname.radaraddon.client.screen;
 
+/** In picking order. The keyboard wins over the top left corner of the strategic map. */
 enum HallDeskHotspot {
-    TERMINAL(35,92,307,324,"左键看研发进度，右键安排工厂生产。"),
-    FOLDER(34,339,246,463,"这里是合同和特殊行动，别忘了领取结算。"),
-    MAP(265,327,695,468,"我把前线标在图上了。去看战略计划吧。"),
-    NEWS(721,244,931,461,"刚收到的战地日报都放在这儿。"),
-    RADAR(665,18,927,228,"点击校准雷达，同步最新态势。"),
-    MILU(341,7,619,307,"是找我吗？点一下就能通话。");
+    FOLDER(.088,.755,.275,.915,"特殊行动","这里是合同和特殊行动，别忘了领取结算。"),
+    TERMINAL(.032,.410,.295,.752,"科研终端","左键看研发进度，右键安排工厂生产。"),
+    MAP(.276,.680,.762,.912,"战略计划","我把前线标在图上了。去看战略计划吧。"),
+    NEWS(.765,.578,.975,.815,"战地日报","刚收到的战地日报都放在这儿。"),
+    RADAR(.765,.088,.962,.438,"战区态势","点击校准雷达，同步最新态势。"),
+    MILU(.350,.075,.660,HallCanvas.DESK_Y,"米露","是找我吗？点一下就能通话。");
 
-    final int l,t,r,b;
-    final String hint;
-    HallDeskHotspot(int l,int t,int r,int b,String hint) {
-        this.l=l; this.t=t; this.r=r; this.b=b; this.hint=hint;
+    final double l,t,r,b;
+    final String title,hint;
+    HallDeskHotspot(double l,double t,double r,double b,String title,String hint) {
+        this.l=l; this.t=t; this.r=r; this.b=b; this.title=title; this.hint=hint;
     }
     private static final HallDeskHotspot[] ALL=values();
     static HallDeskHotspot at(double x,double y) {

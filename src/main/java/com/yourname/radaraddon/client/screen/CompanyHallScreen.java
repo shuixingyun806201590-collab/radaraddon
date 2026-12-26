@@ -528,6 +528,7 @@ public class CompanyHallScreen extends Screen {
         if(milu.staring(now)) line="……第五次了。我一直都在看着你。";
         else if(now<syncUntil) line="正在校准频道，同步最新态势。";
         else if(!snap.taovOk && (hover==HallDeskHotspot.NEWS || quickList)) line="未接通 TAOV，战地日报暂不可用。";
+        else if(hint && hover==HallDeskHotspot.FOLDER && inbox.claimable()) line="特殊行动的奖金已经备好，打开档案夹领取吧。";
         else if(hint && hover==HallDeskHotspot.FOLDER && inbox.special()) line="有份特殊行动等你签字，目标资料夹在里面。";
         else if(hint && hover==HallDeskHotspot.NEWS && inbox.unread()) line="新一期战地日报到了，看看头版吧。";
         else if(hint) line=hover.hint;
@@ -537,6 +538,7 @@ public class CompanyHallScreen extends Screen {
         else if(intel.counterattack()) line="敌军开始反推了，留意城防。";
         else if(!report.text().isBlank() && alert>0) line=report.text();
         else if(hover!=null && hover!=HallDeskHotspot.MILU) line=hover.hint;
+        else if(inbox.claimable()) line="特殊行动有奖金待领，左手边的档案夹里有结算单。";
         else if(inbox.special()) line="有份特殊行动，左手边的档案夹里有详情。";
         else if(inbox.unread()) line="新一期战地日报到了。";
         else if(intel.capitalReady()) line="外围城市已拿下，下一站就是首都。";
@@ -547,7 +549,7 @@ public class CompanyHallScreen extends Screen {
         HallDeskArt.render(g,desk,hover,now,tech,intel,inbox,sprite,milu.shake(now),line,alert);
         if(quickList) {
             g.fill(railX-5,22,width-4,height-23,0xf004100c);
-            railContracts.alert=inbox.special() || inbox.urgent() || snap.pendingMoney>0 || snap.pendingRp>0;
+            railContracts.alert=inbox.special() || inbox.claimable() || inbox.urgent() || snap.pendingMoney>0 || snap.pendingRp>0;
             railNews.alert=inbox.unread();
         }
     }

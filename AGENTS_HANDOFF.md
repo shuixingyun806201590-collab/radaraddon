@@ -1,4 +1,5 @@
 # 交接
+- hall07 [透视指挥室](docs/ai/tasks/2026-12-26-hall07-perspective.md) / Codex，integrate-hall07-20261226 承接 759aca32b448，负责用户底图、透视标定与本轮海猴统一组包。
 - hall07 [分层指挥室](docs/ai/tasks/2026-12-26-hall07-layered.md) / Codex，integrate-hall07-20261226@759aca32b448 已推登记。12-26 09:04 海猴已装 4038E9AF，含 T 视角、装甲 100 和远景 101。覆盖前 105/105 后 104/104，旧 0448C8C8 已备份。仅海猴，实机待验。
 - optics / Codex [T 视角](docs/ai/tasks/2026-12-26-flight-optics.md)，integrate-optics-20261226@ee9b61947115 已推登记。12-26 08:57 海猴已装 integrate-optics-check-20261226@998d4e6dc6ee，含装甲 100，0448C8C8，前 103/103 后 102/102。已通知 hall07 接续，待实机。
 - guard-50 [装甲100](docs/ai/tasks/2026-12-26-armor100.md) / Codex，integrate-giant94-20261224@53960300b3f9 含 c4bda093e，radionet 22。N1000 驾驶、编队、维修和地图离线通过。本机已登记，已通知 hall07 统一合入装甲与视角 ee9b61947115 后组包，未单独覆盖。

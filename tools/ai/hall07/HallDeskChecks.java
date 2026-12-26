@@ -115,39 +115,93 @@ public final class HallDeskChecks {
         expect(spoke && milu.sprite(start+4360," ").equals(closed),"changed text and silence");
     }
 
-    private static void checkCanvas() {
-        var spots=HallDeskHotspot.values();
-        expect(spots.length==6,"unexpected desk hotspots");
-        for(var h:spots) {
-            expect(h.l>=0 && h.t>=0 && h.r<=960 && h.b<=480 && !h.hint.isBlank(),"bounds/hint "+h);
-            expect(at(h.l,h.t)==h && at(h.r-.01,h.b-.01)==h && at(h.r,h.t)!=h && at(h.l,h.b)!=h,
-                    "half-open hitbox "+h);
-            for(var other:spots) if(h!=other)
-                expect(h.r<=other.l || h.l>=other.r || h.b<=other.t || h.t>=other.b,"overlap "+h+" "+other);
+    private static void checkHotspots() {
+        var order=new HallDeskHotspot[]{FOLDER,TERMINAL,MAP,NEWS,RADAR,MILU};
+        expect(java.util.Arrays.equals(values(),order),"folder > terminal > map > fax > radar > Milu");
+        double[][] boxes={{.088,.755,.275,.915},{.032,.410,.295,.752},{.276,.680,.762,.912},
+                {.765,.578,.975,.815},{.765,.088,.962,.438}};
+        for(int i=0;i<order.length;i++) {
+            var h=order[i];
+            expect(h.l>=0 && h.t>=0 && h.r<=1 && h.b<=1 && !h.title.isBlank() && !h.hint.isBlank(),"bounds/hint "+h);
+            if(i<boxes.length) {
+                double[] b=boxes[i];
+                expect(h.l==b[0] && h.t==b[1] && h.r==b[2] && h.b==b[3],"calibrated rectangle "+h);
+            }
+            double x=(h.l+h.r)/2,y=(h.t+h.b)/2;
+            expect(at(h.l,y)==h && at(x,h.t)==h && at(h.r,y)!=h && at(x,h.b)!=h,"half-open edges "+h);
         }
-        for(int[] size:new int[][]{{320,240},{427,240},{540,960},{854,480},{960,540},{1280,720},
-                {1365,767},{2560,1080},{3840,2160}}) {
-            var c=HallCanvas.fit(size[0],size[1]);
-            expect(c.scale()>0 && c.x(0)>=0 && c.y(0)>=20 && c.x(960)<=size[0] && c.y(480)<=size[1]-23,
-                    "status bar clearance "+c);
-            for(var h:spots)
-                expect(c.hit(Math.round(c.x((h.l+h.r)/2)),Math.round(c.y((h.t+h.b)/2)))==h,"center "+h+" "+c);
-            // Independent anchors catch rectangles that are internally consistent but on the wrong object.
-            anchor(c,156,170,TERMINAL);
-            anchor(c,160,300,TERMINAL);
-            anchor(c,140,400,FOLDER);
-            anchor(c,470,395,MAP);
-            anchor(c,820,340,NEWS);
-            anchor(c,800,120,RADAR);
-            anchor(c,480,110,MILU);
-            anchor(c,640,185,null);
-            anchor(c,320,310,null);
-            expect(c.hit(size[0]/2,0)==null && c.hit(0,size[1]/2)==null && c.hit(-1,0)==null,"margins "+c);
+        // The map overlaps the keyboard. Its upper left corner belongs to the terminal.
+        expect(at(.276,.680)==TERMINAL && at(.2949,.7519)==TERMINAL,"keyboard over map");
+        expect(at(.295,.680)==MAP && at(.276,.752)==MAP,"map immediately beyond keyboard");
+        expect(at(.270,.754)==null && at(.270,.755)==FOLDER && at(.275,.800)==null,"folder margins");
+        expect(at(.5,HallCanvas.DESK_Y-.0001)==MILU && at(.5,HallCanvas.DESK_Y)==null,"Milu clipped at desk edge");
+    }
+
+    private static void close(double actual,double expected,double tolerance,String area) {
+        expect(Math.abs(actual-expected)<=tolerance,area+" expected "+expected+", found "+actual);
+    }
+
+    private static void checkCalibration() {
+        var c=HallCanvas.fit(1920,1080);
+        close(c.y(HallCanvas.DESK_Y),718,.1,"portrait cut at desk edge");
+        close(c.x(HallCanvas.CRT_L),198,.1,"CRT left");
+        close(c.x(HallCanvas.CRT_R),414,.1,"CRT right");
+        close(c.y(HallCanvas.CRT_T),487,.1,"CRT top");
+        close(c.y(HallCanvas.CRT_B),662,.1,"CRT bottom");
+        for(int row=0;row<=8;row++) {
+            double v=row/8d;
+            close(HallCanvas.mapY(v),.690+.210*v,.00001,"map row");
+            for(int col=0;col<=8;col++) {
+                double u=col/8d;
+                double x=HallCanvas.mapX(u,v);
+                close(x,(.350+.305*u)*(1-v)+(.265+.480*u)*v,.00001,"perspective map column");
+                // The left edge of the paper runs behind the folder and its narrow margin.
+                if(col>0) expect(at(x,HallCanvas.mapY(v))==MAP,"flag outside map at "+u+","+v);
+            }
+        }
+    }
+
+    private static final int[][] SIZES={{320,240},{427,240},{540,960},{854,480},{960,540},{1280,720},
+            {1365,767},{1920,1080},{2560,1080},{3840,2160}};
+    private static void checkCanvas() {
+        checkHotspots();
+        checkCalibration();
+        for(int[] size:SIZES) {
+            int w=size[0],h=size[1];
+            var c=HallCanvas.fit(w,h);
+            double vw=c.x(1)-c.x(0),vh=c.y(1)-c.y(0);
+            expect(c.scale()>0 && c.width()==w && c.height()==h,"invalid viewport "+c);
+            close(vw,1920*c.scale(),.001,"room width");
+            close(vh,1080*c.scale(),.001,"room height");
+            close(vw/vh,16d/9,.00001,"room aspect ratio");
+            close(c.x(.5),w*.5,.51,"room center x");
+            close(c.y(.5),h*.5,.51,"room center y");
+            if(Math.abs(w/(double)h-16d/9)<.003)
+                expect(vw>=w-.01 && vh>=h-.01,"cover near 16:9 "+c);
+            expect(vw>=w-.51 || vh>=h-.51,"unexpected border on all sides "+c);
+            for(var spot:values()) {
+                int x=(int)Math.round(c.x((spot.l+spot.r)/2)),y=(int)Math.round(c.y((spot.t+spot.b)/2));
+                expect(x>=0 && x<w && y>=20 && y<h-(h<280?19:23) && c.hit(x,y)==spot,"click "+spot+" "+c);
+            }
+            // Independent artwork landmarks in original 1920 x 1080 pixels.
+            anchor(c,300,565,TERMINAL);
+            anchor(c,548,754,TERMINAL);
+            anchor(c,348,902,FOLDER);
+            anchor(c,950,850,MAP);
+            anchor(c,1710,762,NEWS);
+            anchor(c,1600,283,RADAR);
+            anchor(c,960,390,MILU);
+            anchor(c,1400,546,null);
+            expect(c.hit(w/2d,19)==null && c.hit(c.x(.20),h-(h<280?19:23))==null
+                    && c.hit(0,h/2d)==null && c.hit(-1,0)==null,"HUD and margins "+c);
         }
     }
 
     private static void anchor(HallCanvas c,int x,int y,HallDeskHotspot expected) {
-        expect(c.hit(Math.round(c.x(x)),Math.round(c.y(y)))==expected,"desk point "+x+","+y+" on "+c);
+        double sx=c.x(x/1920d),sy=c.y(y/1080d);
+        close(sx,c.left()+x*c.scale(),.001,"screen x");
+        close(sy,c.top()+y*c.scale(),.001,"screen y");
+        expect(c.hit(Math.round(sx),Math.round(sy))==expected,"desk point "+x+","+y+" on "+c);
     }
 
     private static Set<String> names(Path dir,String suffix) throws IOException {
@@ -179,17 +233,35 @@ public final class HallDeskChecks {
             crc.update(b);
         }
         expect(clear>300_000 && ink>300_000 && green>10_000,"transparent surround / dark fill / green lines "+path);
-        String metadata=Files.readString(Path.of(path+".mcmeta")).replaceAll("\\s+","");
-        expect(metadata.contains("\"blur\":true") && metadata.contains("\"clamp\":true"),"sampling "+path);
+        checkSampling(path);
         return crc.getValue();
     }
 
-    private static void checkPortraits() throws IOException {
+    private static void checkSampling(Path path) throws IOException {
+        String metadata=Files.readString(Path.of(path+".mcmeta")).replaceAll("\\s+","");
+        expect(metadata.contains("\"blur\":true") && metadata.contains("\"clamp\":true"),"sampling "+path);
+    }
+
+    private static void checkRoom(Path path) throws IOException {
+        var room=ImageIO.read(path.toFile());
+        expect(room!=null && room.getWidth()==1920 && room.getHeight()==1080 && !room.getColorModel().hasAlpha(),
+                "clean 1920 x 1080 room RGB texture");
+        // The clean supplied file must not be replaced by the annotated or pre-composited example.
+        var crc=new CRC32();
+        crc.update(Files.readAllBytes(path));
+        expect(crc.getValue()==0x6758870cL,"room must be the original clean company_hall_room_3d.png");
+        checkSampling(path);
+    }
+
+    private static void checkTextures() throws IOException {
         ImageIO.setUseCache(false);
         var ids=new HashSet<>(Set.of(PRIORITY));
         ids.addAll(Set.of(IDLE,GLITCH,WIDE,"milu_talk","milu_yandere_talk"));
         Path dir=ASSETS.resolve("textures/gui/company_hall");
-        expect(ids.equals(names(dir,".png")) && ids.equals(names(dir,".png.mcmeta")),"portrait inventory");
+        var textures=new HashSet<>(ids);
+        textures.add("room_3d");
+        expect(textures.equals(names(dir,".png")) && textures.equals(names(dir,".png.mcmeta")),"room and portrait inventory");
+        checkRoom(dir.resolve("room_3d.png"));
         var distinct=new HashSet<Long>();
         for(String id:ids) expect(distinct.add(checkPortrait(dir.resolve(id+".png"))),"duplicate portrait "+id);
     }
@@ -245,6 +317,11 @@ public final class HallDeskChecks {
     private static void checkLegacyRemoved() throws IOException {
         expect(names(ASSETS.resolve("textures/gui/hall"),".png").isEmpty(),"old static desk / frames still bundled");
         expect(names(ASSETS.resolve("hall_cutscenes"),".json").isEmpty(),"old storyboards still bundled");
+        String art=Files.readString(SCREENS.resolve("HallDeskArt.java")).replaceAll("\\s+","");
+        expect(art.contains("\"room_3d\"") && art.contains(".blit(ROOM,"),"3D room layer missing");
+        expect(!art.contains("voidroom(") && !art.contains("voidtable(")
+                && !art.contains(".bezel(") && !art.contains(".trapezoid("),"obsolete wireframe shells");
+        expect(!art.contains("声望") && !art.contains("RouletteScreen"),"retired HUD elements");
         for(String file:Set.of("CompanyHallScreen.java","HallDeskArt.java")) {
             String source=Files.readString(SCREENS.resolve(file));
             expect(!source.contains("textures/gui/hall/") && !source.contains("HallCutscene")
@@ -258,10 +335,11 @@ public final class HallDeskChecks {
         checkSpeech(0,IDLE,"milu_talk");
         checkSpeech(1,PRIORITY[0],"milu_yandere_talk");
         checkCanvas();
-        checkPortraits();
+        checkTextures();
         checkSounds();
         checkLegacyRemoved();
         System.out.println("PASS 32 priorities, 140 ms glitch, 2 s stare, click routing, 180 ms speech, "
-                +"9 viewports, 6 hotspots, 10 CRT portraits, 8 Vorbis cues, legacy assets removed");
+                +SIZES.length+" 16:9 projections, 6 hotspots, CRT, map trapezoid, desk clipping, "
+                +"clean room, 10 portraits, 8 Vorbis cues, legacy assets removed");
     }
 }

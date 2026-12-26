@@ -13,24 +13,11 @@ final class HallPen {
     HallPen(GuiGraphics g,HallCanvas c,double guiScale) {
         this.g=g;
         unit=(float)guiScale*c.scale();
-        bold=Math.max(1,Math.round(unit));
+        bold=Math.max(1,Math.round(unit*2));
     }
     int px(double n) { return (int)Math.round(n*unit); }
     void fill(double x,double y,double right,double bottom,int color) {
         g.fill(px(x),px(y),px(right),px(bottom),color);
-    }
-    // Opaque silhouettes hide the plane behind a device. Batch rows with equal edges.
-    void trapezoid(int top,int bottom,int left,int right,int baseLeft,int baseRight,int color) {
-        int start=px(top), end=px(bottom), a=px(left), b=px(right);
-        int step=end-start, dl=px(baseLeft)-a, dr=px(baseRight)-b;
-        int row=start, l=a, r=b;
-        for(int y=start+1;y<end;y++) {
-            int x=a+dl*(y-start)/step, x2=b+dr*(y-start)/step;
-            if(x==l && x2==r) continue;
-            g.fill(l,row,r,y,color);
-            row=y; l=x; r=x2;
-        }
-        if(row<end) g.fill(l,row,r,end,color);
     }
     void box(double l,double t,double r,double b,int color) {
         int x=px(l),y=px(t),u=px(r),v=px(b);
@@ -58,20 +45,23 @@ final class HallPen {
     void path(int color,int... points) {
         for(int i=2;i+1<points.length;i+=2) line(points[i-2],points[i-1],points[i],points[i+1],color);
     }
-    void bezel(int x,int y,int w,int h,int r,int col) {
-        path(col,x+r,y,x+w-r,y,x+w,y+r,x+w,y+h-r,x+w-r,y+h,x+r,y+h,x,y+h-r,x,y+r,x+r,y);
-    }
-    void circle(double x,double y,double r,int col) {
-        int n=r>45?72:r>15?40:16;
-        double a=r,b=0;
+    void ellipse(double x,double y,double rx,double ry,int col) {
+        int n=rx>40?64:rx>15?36:16;
+        double a=rx,b=0;
         for(int i=1;i<=n;i++) {
-            double f=i*(2*Math.PI/n),u=r*Math.cos(f),v=r*Math.sin(f);
+            double f=i*(2*Math.PI/n),u=rx*Math.cos(f),v=ry*Math.sin(f);
             line(x+a,y+b,x+u,y+v,col); a=u;b=v;
         }
     }
+    void center(String text,double x,double y,double size,int maxWidth,int color) {
+        var font=Minecraft.getInstance().font;
+        float scale=(float)Math.max(.8,size*unit/9);
+        double width=Math.min(maxWidth,font.width(text)*scale/unit);
+        label(text,x-width*.5,y,size,maxWidth,color);
+    }
     void label(String text,double x,double y,double size,int maxWidth,int color) {
         var font=Minecraft.getInstance().font;
-        float scale=(float)Math.max(.81,size*unit/9);
+        float scale=(float)Math.max(.8,size*unit/9);
         int width=(int)(maxWidth*unit/scale);
         if(width<4) return;
         if(font.width(text)>width) text=font.plainSubstrByWidth(text,Math.max(0,width-font.width("…")))+"…";

@@ -22,7 +22,7 @@ import java.util.concurrent.CompletableFuture;
 
 /** Desk indicators. No wall-clock estimates of campaign events and no gameplay effects. */
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
-public record HallInbox(boolean unread, boolean special, int remainingSeconds) {
+public record HallInbox(boolean unread, boolean special, int remainingSeconds, boolean claimable) {
     private static final String DAILY = "com.verr1.taov.items.economy_daily.EconomyDailyScreen";
     private static final String STATS = "com.verr1.taov.foundation.data.TaovWorldStatsStorage";
     private static final String AD = "screen.taov_core.economy_daily.news.ads";
@@ -36,6 +36,10 @@ public record HallInbox(boolean unread, boolean special, int remainingSeconds) {
     private static long nextPoll;
     private static CompletableFuture<List<String>> pending;
     private static boolean warned;
+
+    public HallInbox(boolean unread, boolean special, int remainingSeconds) {
+        this(unread, special, remainingSeconds, false);
+    }
 
     public boolean urgent() {
         return remainingSeconds > 0 && remainingSeconds <= WARNING_SECONDS;
@@ -58,16 +62,22 @@ public record HallInbox(boolean unread, boolean special, int remainingSeconds) {
             }
         }
         int seconds = -1;
+        boolean claimable = false;
         for (var c : s.contracts) {
-            if (c.kind != CompanyContract.Kind.BOMB || !c.active()) continue;
+            if (c.kind != CompanyContract.Kind.BOMB || c.claimed || c.failed || c.strike == null) continue;
             var d = c.strike;
+            // StrikeOps.claim also settles a due strike between automatic settlement checks.
+            // live() uses the frozen result after settlement. A fine never counts as a reward.
+            if (!claimable && d.debt == 0 && (d.settled || d.due(s.gameTime)) && d.live().payout > 0) {
+                claimable = true;
+            }
             // StrikeOps settles shortly after reaching the target. No warning during that grace period.
-            if (d == null || d.settled || d.reachedTick >= 0 || s.gameTime < d.startTick || s.gameTime >= d.deadlineTick) continue;
+            if (!c.active() || d.settled || d.reachedTick >= 0 || s.gameTime < d.startTick || s.gameTime >= d.deadlineTick) continue;
             long left = d.remaining(s.gameTime);
             int remaining = (int) Math.min(Integer.MAX_VALUE, 1 + (left - 1) / 20);
             if (seconds < 0 || remaining < seconds) seconds = remaining;
         }
-        return new HallInbox(unread, offer, seconds);
+        return new HallInbox(unread, offer, seconds, claimable);
     }
 
     private static boolean localSession(Minecraft mc) {

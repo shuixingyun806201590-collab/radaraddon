@@ -44,7 +44,50 @@ public final class HallInboxCheck {
         }
     }
 
+    private static void rewards(CompanyOffer offer) {
+        var s = new CompanySnapshot();
+        s.maxActive = 1;
+        s.pendingMoney = s.pendingRp = 50;
+        var cargo = contract(CompanyContract.Kind.CARGO);
+        cargo.completed = true;
+        s.contracts.add(cargo);
+        var c = contract(CompanyContract.Kind.BOMB);
+        s.contracts.add(c);
+        check(!read(s).claimable(), "campaign balance, ordinary reward and missing strike");
+        var d = c.strike = StrikeContractData.start(offer.strike, 0, UUID.randomUUID());
+        check(d.record(d.target.cx, d.target.cz, StrikeConfig.REQUIRED_YIELD, 1), "on target");
+        s.gameTime = d.reachedTick + StrikeConfig.SETTLE_GRACE_TICKS - 1;
+        check(!read(s).claimable(), "projected payout still in grace");
+        s.gameTime++;
+        check(HallInbox.fromSnapshot(s, false).claimable() && !d.settled && !c.claimed,
+                "claim can settle due strike without mutating preview");
+        d.settle(s.gameTime, false);
+        c.completed = true;
+        check(d.claim(0, 0).give > 0 && read(s).claimable() && !read(s).special(), "uncollected reward");
+        s.offers.add(offer);
+        check(read(s).special() && read(s).claimable(), "offer and reward coexist");
+        var next = contract(CompanyContract.Kind.BOMB);
+        next.strike = StrikeContractData.start(offer.strike, s.gameTime, UUID.randomUUID());
+        s.contracts.add(next);
+        s.gameTime = next.strike.deadlineTick - 1;
+        check(read(s).urgent() && read(s).claimable() && !read(s).special(), "previous reward and active deadline");
+        s.contracts.remove(next);
+        c.claimed = true;
+        check(!read(s).claimable(), "already collected");
+        c.claimed = c.completed = false;
+        d = c.strike = StrikeContractData.start(offer.strike, 0, UUID.randomUUID());
+        s.gameTime = d.deadlineTick;
+        check(!read(s).claimable(), "timeout without delivery");
+        d.settle(s.gameTime, false);
+        c.completed = c.failed = true;
+        check(d.debt > 0 && !read(s).claimable() && !read(s).special(), "fine is never a reward");
+        c.completed = c.failed = false;
+        d = c.strike = StrikeContractData.start(offer.strike, 0, UUID.randomUUID());
+        check(d.record(d.target.cx, d.target.cz, 32, 1) && read(s).claimable(), "partial reward at deadline");
+    }
+
     public static void main(String[] args) throws Exception {
+        check(!new HallInbox(false, true, -1).claimable(), "legacy constructor");
         var snapshot = new CompanySnapshot();
         snapshot.maxActive = 2;
         snapshot.gameTime = 40 * 60 * 20;
@@ -58,6 +101,7 @@ public final class HallInboxCheck {
         check(!read(snapshot).special(), "invalid target");
         o.strike = new StrikeTarget(3, "town", "rail", "B7", 0, 0, 55,
                 new int[]{0, 20, 20}, new int[]{0, 0, 20}, 0, 0, 50, 192, 0);
+        rewards(o);
         check(read(snapshot).special(), "available strike");
         snapshot.activeCount = 2;
         check(!read(snapshot).special(), "full slots");
@@ -86,7 +130,7 @@ public final class HallInboxCheck {
         data.debt = 12;
         check(!read(snapshot).special(), "debt");
         data.debt = 0;
-        check(read(snapshot).special(), "slot restored");
+        check(read(snapshot).special() && !read(snapshot).claimable(), "slot restored, zero payout");
         var paper = new HallInboxCheck();
         paper.news.add(paper);
         check(HallInbox.headlines(paper).isEmpty(), "advertisement excluded");
@@ -96,6 +140,6 @@ public final class HallInboxCheck {
         check(HallInbox.hasNewLines(List.of("A","B"), List.of("C","B")), "edited issue");
         check(!HallInbox.hasNewLines(List.of(), List.of()), "empty issue");
         check(HallInbox.fromSnapshot(snapshot,true).unread(), "paper independent of contract");
-        System.out.println("PASS HallInbox: light snapshot, offers, slots, debt, game time, deadline, grace, ads, new articles");
+        System.out.println("PASS HallInbox: light snapshot, offers, rewards, slots, debt, game time, deadline, grace, ads, new articles");
     }
 }
