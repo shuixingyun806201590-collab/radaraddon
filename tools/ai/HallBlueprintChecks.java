@@ -25,7 +25,27 @@ public final class HallBlueprintChecks {
                 if (!Arrays.equals(p.pixels, bundled.getRGB(0,0,1024,640,null,0,1024))) throw new AssertionError(node);
             }
         }
-        var pbk = pbk500().draw();
+        for (String name : new String[]{"he_zha_dan_", "xun_hang_he_dao_dan_"}) {
+            var standard = model("custom/"+name).draw();
+            var nuclear = model("custom/"+name).draw(true);
+            render(out,name,nuclear);
+            if (nuclear.w[2]*standard.h[2] <= standard.w[2]*nuclear.h[2])
+                throw new AssertionError("Nuclear fit "+name);
+            // Both engineering views must be identical. The amber emblem has its own unused tile.
+            for (int i=0; i<256*TechProjection.WIDTH; i++) {
+                if (standard.pixels[i]!=nuclear.pixels[i]) throw new AssertionError("View 01/02 "+name);
+            }
+            int fill=0, edge=0;
+            for (int i=0; i<nuclear.pixels.length; i++) {
+                int x=i%TechProjection.WIDTH, y=i/TechProjection.WIDTH;
+                int ink=nuclear.pixels[i];
+                if ((ink & 0xffffff)!=0xe8b84a) continue;
+                if (x<768 || y<256 || standard.pixels[i]!=0) throw new AssertionError("Emblem overlap");
+                if ((ink>>>24)<128) fill++; else edge++;
+            }
+            if (fill<100 || edge<100) throw new AssertionError("Missing trefoil fill or outline");
+        }
+        var pbk = model("custom/pbk500").draw();
         if (pbk.faces() != 6*202 || Math.abs(pbk.length-47.99f) > .001) throw new AssertionError("PBK-500 dimensions");
         render(out,"pbk500",pbk);
         render(out,"frame",TechProjection.frame().draw());
@@ -135,8 +155,8 @@ public final class HallBlueprintChecks {
         return p;
     }
 
-    private static TechProjection pbk500() throws Exception {
-        var source = JsonParser.parseString(Files.readString(ASSETS.resolve("models/custom/pbk500.json"))).getAsJsonObject();
+    static TechProjection model(String path) throws Exception {
+        var source = JsonParser.parseString(Files.readString(ASSETS.resolve("models/"+path+".json"))).getAsJsonObject();
         TechProjection p = new TechProjection();
         for (var raw : source.getAsJsonArray("elements")) {
             JsonObject e = raw.getAsJsonObject();

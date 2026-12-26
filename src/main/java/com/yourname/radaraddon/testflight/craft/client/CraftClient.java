@@ -179,7 +179,7 @@ public final class CraftClient {
                 }
             }
             if(at==null)return;
-            at=FlightPhotoView.position(mc,ship,at,(float)view.pitch(),(float)view.yaw(),dt);
+            at=FlightPhotoView.position(mc,ship,at,(float)view.pitch(),dt);
             orientPhoto(at,ship,dt);
             com.yourname.radaraddon.client.CameraPositions.set(e.getCamera(),at);
             // Viewport angles alone change the render matrix, not Camera's look/up vectors used by HUDs and weapons.

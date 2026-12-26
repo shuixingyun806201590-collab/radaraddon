@@ -16,7 +16,7 @@ public final class MunitionTrack {
     static final long PERIOD_MIN = 25_000_000L, PERIOD_MAX = 400_000_000L, PERIOD_START = 50_000_000L;
     /** Extrapolate at most this many update periods past the last one: covers a late packet, and a stalled server
      *  freezes the model there instead of flying it on (an overshoot would have to be taken back). */
-    static final double LEAD_MAX = 4;
+    static final double LEAD_MAX = 4, FAST_STEP = 12;
     private boolean awaitingFirstMove;
     /** A correction bigger than this (blocks, or this many updates of travel) is a teleport: snap. */
     static final double SNAP_BLOCKS = 24, SNAP_STEPS = 4;
@@ -74,8 +74,9 @@ public final class MunitionTrack {
         if (awaitingFirstMove && now - at < 3 * PERIOD_START
                 && Math.abs(x-sx) < 0.0003 && Math.abs(y-sy) < 0.0003 && Math.abs(z-sz) < 0.0003) return;
         awaitingFirstMove = false;
-        // What is on screen right now must stay on screen: fold the jump into the offset.
-        display(now, null);
+        // During stamped playback only remember packet evidence for a possible fallback.
+        boolean stamped = flight != null && flight.active;
+        if (!stamped) display(now, null);
         long dt = now - at;
         double jx = x - sx, jy = y - sy, jz = z - sz;
         double ex = lx - x, ey = ly - y, ez = lz - z;
@@ -88,19 +89,19 @@ public final class MunitionTrack {
             double tolerance = Math.max(1, prevStep * intervals * 0.20);
             matchesGap = rx * rx + ry * ry + rz * rz <= tolerance * tolerance;
         }
-        if (updates > 1 && !matchesGap && Math.sqrt(jx * jx + jy * jy + jz * jz) > Math.max(SNAP_BLOCKS, SNAP_STEPS * prevStep)) {
+        if (!stamped && updates > 1 && !matchesGap && Math.sqrt(jx * jx + jy * jy + jz * jz) > Math.max(SNAP_BLOCKS, SNAP_STEPS * prevStep)) {
             // A discontinuity invalidates the old velocity. Learn the next step from the new origin.
             sx = x; sy = y; sz = z; lx = x; ly = y; lz = z; ox = oy = oz = vx = vy = vz = 0; at = now; shownAt = now; updates = 1; correctionSeconds = TAU;
             return;
         }
         if (matchesGap) {
             vx = jx / intervals; vy = jy / intervals; vz = jz / intervals;
-        } else {
-            if (dt > BURST)
-                period += (Math.max(PERIOD_MIN, Math.min(PERIOD_MAX, dt)) - period) * .3;
+        } else if (dt > BURST) {
+            period += (Math.max(PERIOD_MIN, Math.min(PERIOD_MAX, dt)) - period) * .3;
             vx = jx; vy = jy; vz = jz;
         }
         sx = x; sy = y; sz = z; at = now; updates++;
+        if (stamped) return;
         ox = ex; oy = ey; oz = ez;
         // After a sudden slowdown (e.g. entering water), retire a forward error at a fraction of
         // the new speed. An unrestricted exponential would send the model backwards, then the
@@ -152,22 +153,46 @@ public final class MunitionTrack {
         out[0] = vx * k; out[1] = vy * k; out[2] = vz * k;
     }
 
-    /** Position to draw at time now (nanoTime). Never steps backwards along the flight direction. */
-    public void display(long now, double[] out) {
-        double lead = updates > 1 ? Math.max(0, (now - at) / period) : 0;
-        if (lead > 2) {
-            double late = lead - 2;
-            lead = 2 + late / (1 + late / (LEAD_MAX - 2));
+    /** One position owner at a time. Only switch back when fresh vanilla evidence exists. */
+    boolean sample(long now, double clock, double[] out) {
+        if (flight != null && now - lastStampedPacket > Math.min(900_000_000L, Math.max(200_000_000L, 4 * period))
+                && at > lastStampedPacket && now - at < 400_000_000L) {
+            if (flight.active && drawable) {
+                vx = flight.vx; vy = flight.vy; vz = flight.vz;
+                double lead = lead(now);
+                align(sx + vx*lead, sy + vy*lead, sz + vz*lead, drawX, drawY, drawZ, now);
+            }
+            flight = null;
         }
+        // The pending track needs a release pose only until its first usable segment.
+        if (flight == null || !flight.active) display(now, out);
+        return flight != null && flight.sample(clock, out, drawable, vx, vy, vz);
+    }
+
+    double lead(long now) {
+        double ahead = updates > 1 ? Math.max(0, (now - at) / period) : 0;
+        if (vx*vx + vy*vy + vz*vz >= FAST_STEP * FAST_STEP) return NativeFlightSamples.lead(ahead);
+        double late = Math.max(0, ahead - 2);
+        return late == 0 ? ahead : 2 + late / (1 + late / (LEAD_MAX - 2));
+    }
+
+    public void display(long now, double[] out) {
+        double lead = lead(now);
         double fade = Math.exp(-Math.max(0, now - shownAt) / 1e9 / correctionSeconds);
+        double v = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        if (v > 1e-6) {
+            // Limit the correction itself instead of pinning the rendered position after overshooting.
+            double error = (ox * vx + oy * vy + oz * vz) / v;
+            double travel = Math.max(0, lead - lead(shownAt)) * v;
+            if (error > 0) fade = Math.max(fade, 1 - .5 * travel / error);
+            else if (error < 0) fade = Math.max(fade, 1 - .65 * travel / -error);
+        }
         ox *= fade; oy *= fade; oz *= fade;
         shownAt = now;
         double px = sx + vx * lead + ox, py = sy + vy * lead + oy, pz = sz + vz * lead + oz;
-        double v = Math.sqrt(vx * vx + vy * vy + vz * vz);
         if (v > 1e-6) {
-            // An overshoot is absorbed by holding still along the track, not by flying back (the twitch users see).
-            double dx = px - lx, dy = py - ly, dz = pz - lz, along = (dx * vx + dy * vy + dz * vz) / v;
-            if (along < 0) { px -= along * vx / v; py -= along * vy / v; pz -= along * vz / v; }
+            double along = ((px - lx) * vx + (py - ly) * vy + (pz - lz) * vz) / v;
+            if (along < 0 && along > -1e-4) { px -= along * vx / v; py -= along * vy / v; pz -= along * vz / v; }
         }
         lx = px; ly = py; lz = pz;
         if (out != null) { out[0] = px; out[1] = py; out[2] = pz; }

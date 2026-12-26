@@ -108,8 +108,7 @@ public final class LaserSpotGuidance {
             tag.putIntArray(NBT_POD_POS, new int[]{podPos.getX(), podPos.getY(), podPos.getZ()});
         }
         // 挂架 BE 常残留 GPS；激光线控期间必须清掉，否则 trail 先走坐标模式。
-        tag.putBoolean("\u5750\u6807\u6A21\u5F0F", false);
-        tag.remove("radaraddon_gps_only");
+        clearGps(tag);
         tag.remove("target_ship");
         tag.remove("ai_target_ship");
     }
@@ -159,11 +158,11 @@ public final class LaserSpotGuidance {
         boolean far = isFarLaserRocket(munition);
         if (munition.getPersistentData().getBoolean(NBT_FROM_POD)) {
             Vec3 exact = podSourcePoint(world, munition);
-            return exact == null ? null : clipLos(world, munition, exact);
+            return exact == null ? null : laserHit(world, munition, exact);
         }
         if (isLaserCapable(munition)) {
             LaserIlluminationSnap illum = LaserIlluminationIndex.pick(world, munition, far);
-            if (illum != null && illum.aim != null) return clipLos(world, munition, illum.aim);
+            if (illum != null && illum.aim != null) return laserHit(world, munition, illum.aim);
         }
         return null;
     }
@@ -259,23 +258,31 @@ public final class LaserSpotGuidance {
             // Pod-fired rounds: exact bound source only. Others: joint illumination pick (code + group for EO pods).
             LaserIlluminationSnap illum = fromPod ? null : LaserIlluminationIndex.pick(world, munition, far);
             Vec3 laser = fromPod ? resolveLaserPoint(world, munition)
-                    : illum != null && illum.aim != null ? clipLos(world, munition, illum.aim) : null;
+                    : illum != null && illum.aim != null ? laserHit(world, munition, illum.aim) : null;
             if (laser != null) {
-                if (illum != null && illum.source == LaserIlluminationSnap.HANDHELD) {
-                    tag.putBoolean("\u5750\u6807\u6A21\u5F0F", false);
-                    tag.remove("radaraddon_gps_only");
-                }
                 if (illum != null) applyIllum(munition, laser);
-                double wireCap = isCruiseMunition(munition)
-                        ? mitlTurnCap(munition, turnCap)
-                        : Math.max(3.0, turnCap * 0.5);
-                steerTowardPoint(munition, laser, speedScale, wireCap);
+                // Only the legacy bomb blend consumes this divisor. Missiles use their flight profiles.
+                double wireCap = isCruiseMunition(munition) ? mitlTurnCap(munition, turnCap) : 4.0;
+                if (isBomb(munition)) steerTowardDirection(munition, laser.subtract(munition.position()), speedScale, wireCap);
+                else BreadPnSteer.toward(munition, laser, false, speedScale, false, 0.0, true);
                 return true;
             }
             if (!fromPod) clearIllum(munition);
         }
 
         return false;
+    }
+
+    public static void clearGps(CompoundTag tag) {
+        tag.remove("坐标模式");
+        tag.remove("radaraddon_gps_only");
+    }
+
+    private static Vec3 laserHit(LevelAccessor world, Entity munition, Vec3 point) {
+        Vec3 hit = clipLos(world, munition, point);
+        if (hit == null || !Double.isFinite(hit.lengthSqr())) return null;
+        clearGps(munition.getPersistentData());
+        return hit;
     }
 
     /** 激光/手动瞄准必须打到第一面实心（世界方块或船坞体素），不能停在 VS 船 AABB 空面上。GPS JDAM 不走这里。 */
@@ -299,8 +306,27 @@ public final class LaserSpotGuidance {
         return hit;
     }
 
+    /** Blend the launch sight into the existing command, never write motion outside the flight kernel. */
+    public static Vec3 laserCommand(Entity e, Vec3 target, Vec3 desired) {
+        if (FleetRound.of(e) != FleetRound.VIKHR) {
+            switch (e.getClass().getSimpleName()) {
+                case "Antitankmissile5tansheEntity", "Antitankmissile6tansheEntity",
+                        "MissiletansheEntity", "FarrocketlaserguidedtansheEntity" -> { }
+                default -> { return desired; }
+            }
+        }
+        Vec3 delta = target.subtract(e.position());
+        double distance = delta.length();
+        if (distance < 1.0e-5 || delta.dot(e.getDeltaMovement()) <= 0) return desired;
+        double release = Math.min(1, Math.max(0, (30 - e.tickCount) / 20.0));
+        double follow = 0.25 + 0.40 * release;
+        // Smoothly remove pitch assist on approach. A below-horizon spot remains a valid command.
+        double lift = (0.020 + 0.005 * release) * Math.min(1, distance / 24);
+        return desired.normalize().scale(1 - follow).add(delta.scale(follow / distance)).add(0, lift, 0).normalize();
+    }
+
     static boolean isCruiseMunition(Entity e) {
-        if (e == null) return false;
+        if (e == null || FleetRound.of(e) == FleetRound.VIKHR) return false;
         String n = (e.getType().toShortString() + " " + e.getClass().getSimpleName()).toLowerCase();
         return n.contains("cruise");
     }

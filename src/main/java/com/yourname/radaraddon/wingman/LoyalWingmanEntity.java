@@ -692,6 +692,7 @@ public class LoyalWingmanEntity extends OrientedContraptionEntity {
 	public void beginCrash(String reason) {
 		if (this.crashTicks > 0 || this.isRemoved()) return;
 		this.crashTicks = 80;
+		if (level() instanceof ServerLevel level) com.yourname.radaraddon.campaign.DispatchCombat.crash(level);
 		this.setContraptionMotion(this.getDeltaMovement().add(0.0, -0.12, 0.0));
 		tellCrew("§c僚机坠毁" + (reason == null || reason.isEmpty() ? "" : "：" + reason));
 	}

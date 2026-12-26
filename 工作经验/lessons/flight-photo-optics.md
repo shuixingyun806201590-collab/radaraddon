@@ -12,3 +12,9 @@
 
 - [终版任务卡](../../docs/ai/tasks/2026-12-26-flight-tv.md)。EoStationRuntime.send 里委托源的 laser 与 selectedSource 来自物理吊舱，未固定时的 aim 可能仍是挂架瞄点。只读这一点会使近处遮挡的落点错误。用实际设备 UUID 关联已有 EoPosePacket，拒绝旧姿态和其他源，优先 laserHold。不要从挂架位置假造激光。主摄像机可能被视频捕获复用，要额外排除 feedCapturing。
 - 机位、HUD 与会话共用同机选择，重选挂架前先处理取消键。用 test_flight_photo_beam 验两型吊舱、偏移和乱序，用 test_flight_photo_optics 验同刻 G 与换架。空间索引射线的横向限制不能直接套到远处已识别框，仍需在准星接近后复查可见性和服务端命中。
+
+## 2026-12-26 挂架镜像与光点
+
+- 左架显示到右翼时先核对机体局部的 `nose × UP` 和 `lat`，再查初始化与切换插值两处。原版侧别已经正确，`-station` 反转了相机。左为负，右为正，中线带含正负 22% 边界，机腹收敛后前后与横向位移都为零。用 `test_flight_photo_mount.py` 查四向、滚转、换向与缓动。
+- 双模弹在吊舱先走 EO 分支。旧版 `nonOpticalDenial` 已有 laserKind 豁免，只改该分支无法解除双模的默认 GPS 模式。按选中源、码、组和有效光点决定模式。清空后的零坐标、遮挡的定点不能单独放行。投下后需用原光源做视场及可见性校验，再清旧坐标标记。检查 `test_eo_laser_bomb.py` 与 `test_eo_weapons.py`。
+- 旧炸弹的 turnCap 是速度混合除数。旋风响应需查实际 profile 与 EO、旧光点两路的方向输入。仅换巡航分类，仍会因重力下沉。用 `test_laser_response.py --baseline 0f4d91719` 对照同高、俯仰、侧偏与移动光点。

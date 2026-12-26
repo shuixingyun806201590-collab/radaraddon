@@ -420,6 +420,7 @@ public final class CampaignFront {
         recall(l,d,s);clearSide(l,d,s);s.phase=CampaignSite.REPAIR;s.repairAt=d.clock+repair;s.hover=0;d.setDirty();
         all(l,"§c[战役] 据点 #"+s.id+" 失守："+why+"。敌方节点武器 "+span(repair)+"后修复，控制区恢复。");
         RadarAddonMod.LOGGER.info("Campaign site {} lost: {}",s.id,why);
+        if(!CampaignPacTest.active(d)) FieldDispatchData.urgent(l,"lost","据点 #"+s.id+" 失守，"+why);
     }
     private static void repaired(ServerLevel l,CampaignSavedData d,CampaignSite s){
         CampaignNode n=d.nodes.get(s.node);

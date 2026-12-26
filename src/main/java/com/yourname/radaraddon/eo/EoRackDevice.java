@@ -143,6 +143,7 @@ public class EoRackDevice extends LaserTargetingPodBlockEntity {
         if(!LaserPodRackScan.supportsOpticalMode(slot.kind(),context.mode()))return "§c该武器不支持所选导引头";
         Entity fired=OpticalWeaponService.fire(server,worldPosition,context);
         if(fired==null)return "§c武器未截获或发射失败";
+        OpticalWeaponService.rememberBombLaser(fired,slot.kind(),context,eo().laserGroup());
         lastFire=server.getGameTime();
         if(slot.kind()==LaserPodRackScan.KIND_VIKHR)flightLaser.syncRacks(player);
         RadarAddonNetwork.sendToClient(player,new LaserPodMunitionSpawnPacket(fired.getId(),fired.getUUID()));

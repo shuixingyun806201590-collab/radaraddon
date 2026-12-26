@@ -6,6 +6,7 @@
 
 - [VS 船坞合法空包、悬空残影与 TAOV 池槽归属](lessons/2026-12-26-memory102.md)
 - [远景接缝、昼夜亮度与大陆树冠路径](lessons/2026-12-26-farmesh101.md)
+- [OKB-07 共模与配方下放](lessons/2026-12-26-tech07.md)
 - [CHANNEL 07 线框透线、点击冲突与未读提示](lessons/2026-12-26-hall07.md)
 - [AI 炮塔转速与瞄准超时](lessons/armor101.md)
 - [N1000 斜向越障与误脱困](lessons/armor100.md)
@@ -104,7 +105,7 @@
 - `Gradle commit=unknown GIT_CONFIG_VALUE_0`→[构建身份](lessons/windows-gradle-git-identity.md)
 - 高速飞机动态舵面闪黑、明暗条纹、光照取样错位→[VS 装配体光照坐标](lessons/vs-contraption-light-coordinates.md)
 - [战壕接驳与损毁](lessons/front-sites.md) · 战役身份/增援/回收→[领奖](lessons/campaign-identity.md)；`支线战区炸不掉`→[战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机 一船两单位`→[互不删](lessons/taov-campaign-separation.md)/[船主](lessons/campaign-hull-owner.md)；`工业维`→[维度](lessons/campaign-dimension.md)；`核弹锁节点`→[3小时](lessons/campaign-nuke-lock.md)；岸舰RWR→[链路](lessons/campaign-asm-chain.md)；`来袭`→[CZ3](lessons/cz3-herald.md)
-- `光电 运镜 三圈 飞控 L/F`→[光电](lessons/eo-observation-authority.md)、[短 T 挂架与照射](lessons/flight-photo-optics.md)
+- `光电 运镜 三圈 飞控 L/F`→[光电](lessons/eo-observation-authority.md)、[T 机位左右、光点投弹与响应](lessons/flight-photo-optics.md)
 - `HUD干扰弹 四联挂架分组 旋风APU6首发丢架/不跟光点`→[挂架发射与分组](lessons/hud-rack-live-ammo.md)
 - `导弹过靶 AGM回追 关车悬停`→[气动](lessons/missile-aero-energy.md)；`弹入海`→[海面](lessons/fleet-sea-level.md)；`目标点-64 抢锁`→[ONX](lessons/onx-target-point.md)
 - 红外/AI/乘员→[排错](lessons/ir-ai-vehicle-capture.md)
@@ -115,7 +116,7 @@
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何`→[寻的接触](lessons/munition-guidance-contact.md)
 - `spark 票普查 存档 genHeight 走栈 GPS 变速慢帧 近景光照`→[性能汇总](lessons/perf.md)；`Seat2 查水等块`→[眼部探测](lessons/seat-eye-fluid-stall.md)；`UNKNOWN票`→[PERF4](lessons/perf4-sync-chunk-loads.md)；`AI交界减速`→[票](lessons/ai-terrain-tickets.md)；`高速船 空气墙 light票`→[VSPEED-2](lessons/vs-overspeed-no-new-chunks.md)；`多船高速 TPS低MSPT低`→[2b](lessons/vs-many-fast-players.md)；`vsphys 重启掉静态船`→[vsphys](lessons/vsphys-static-ownership.md)；`多船同屏掉帧 剔面`→[SHIPFPS](lessons/shipfps-ship-face-culling.md)；`静态壳 传送朝向`→[静态壳](lessons/campaign-shell.md)；`Create 幽灵转速`→[传动](lessons/create-kinetics-guard.md)；待验
 - `滑翔定速 舵角存档 预测过期 未知高度 封存测试`→[控制预测](lessons/munition-control-prediction.md)
-- `逻辑弹 UUID 区块 弹轴 舰速 座椅 尖啸 音爆 拖尾`→[逻辑弹](lessons/munition-runtime.md)、[越区停弹、显示抖动与声音](lessons/hse-flight-presentation.md)
+- `逻辑弹 UUID 区块 弹轴 舰速 座椅 尖啸 音爆 拖尾`→[逻辑弹](lessons/munition-runtime.md)、[越区与声音](lessons/hse-flight-presentation.md)、[高速弹平滑](lessons/flight-stamped-poses.md)
 - `EVENT 169 租约全表扫描 等待永不过期 owns kind3`→[EVENT](lessons/munition-event-leases.md)；替身过G1/G2
 - `虚拟弹/扫射特效 烟预算 高度代次 ID冲突`→[特效高度](lessons/munition-fx-height.md)
 - `机炮吊舱 开一炮卡一下 CBC穿甲高爆`→[吊舱弹](lessons/gun-pod-cbc.md)

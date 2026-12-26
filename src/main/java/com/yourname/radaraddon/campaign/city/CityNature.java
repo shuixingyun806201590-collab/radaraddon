@@ -167,7 +167,7 @@ public final class CityNature {
                 int x = x0 + c / n, z = z0 + c % n;
                 if (pl.floor != null && noise(x / 5.0 + wave[4], z / 5.0 + wave[5]) > 0.62 && plan.get(x, ground[c] + 1, z) == null) plan.set(x, ground[c], z, pl.floor);
                 if (pl.fern != null && rng.nextDouble() < 0.07 && plan.get(x, ground[c] + 1, z) == null) plan.set(x, ground[c] + 1, z, pl.fern);
-                plan.nature.add(CityPlan.cell(x, z));
+                plan.natureCells.add(CityPlan.cell(x, z));
             }
         }
         // 3. the water's edge: reeds on a low bank, lily pads and weed in the shallows, willows behind
@@ -182,7 +182,7 @@ public final class CityNature {
                 plan.set(x, g, z, pl.bank);
                 int h = 2 + rng.nextInt(2);
                 for (int y = g + 1; y <= g + h; y++) plan.set(x, y, z, "minecraft:sugar_cane");
-                plan.nature.add(CityPlan.cell(x, z));
+                plan.natureCells.add(CityPlan.cell(x, z));
                 crown.add(CityPlan.cell(x, z));                       // no boulder over a cane's bank
                 count[REED]++;
             } else if (pl.willow != null) {
@@ -206,8 +206,8 @@ public final class CityNature {
                     if (!bank || depth < 1 || depth > 3) continue;
                     long c = CityPlan.cell(x, z);
                     if (taken[i * n + j] == 0) continue;
-                    if (depth <= 2 && noise(x / 3.0 + wave[2], z / 3.0 + wave[4]) > 0.58 && plan.get(x, w + 1, z) == null) { plan.set(x, w + 1, z, "minecraft:lily_pad"); count[LILY]++; plan.nature.add(c); }
-                    else if (depth >= 2 && rng.nextDouble() < 0.3) { plan.set(x, u.ground(x, z) + 1, z, "minecraft:seagrass"); count[LILY]++; plan.nature.add(c); }
+                    if (depth <= 2 && noise(x / 3.0 + wave[2], z / 3.0 + wave[4]) > 0.58 && plan.get(x, w + 1, z) == null) { plan.set(x, w + 1, z, "minecraft:lily_pad"); count[LILY]++; plan.natureCells.add(c); }
+                    else if (depth >= 2 && rng.nextDouble() < 0.3) { plan.set(x, u.ground(x, z) + 1, z, "minecraft:seagrass"); count[LILY]++; plan.natureCells.add(c); }
                 }
         }
         // 4. boulders on the steep ground, a few together (M5), with scree at their foot
@@ -235,7 +235,7 @@ public final class CityNature {
                 int x = x0 + c / n, z = z0 + c % n, g = ground[c];
                 if (crown.contains(CityPlan.cell(x, z)) || plan.get(x, g + 1, z) != null) continue;
                 double roll = rng.nextDouble();
-                if (roll < 0.035) { plan.set(x, g + 1, z, pl.dry); count[DRY]++; plan.nature.add(CityPlan.cell(x, z)); }
+                if (roll < 0.035) { plan.set(x, g + 1, z, pl.dry); count[DRY]++; plan.natureCells.add(CityPlan.cell(x, z)); }
                 else if (pl.cactus && roll < 0.042 && cactusRoom(plan, u, x, g, z)) {
                     plan.set(x, g, z, "minecraft:sand");
                     int h = 1 + rng.nextInt(3);
@@ -243,7 +243,7 @@ public final class CityNature {
                     crown.add(CityPlan.cell(x, z));                   // nothing beside a cactus (it breaks on a solid side)
                     for (int[] d : FOUR) crown.add(CityPlan.cell(x + d[0], z + d[1]));
                     count[DRY]++;
-                    plan.nature.add(CityPlan.cell(x, z));
+                    plan.natureCells.add(CityPlan.cell(x, z));
                 }
             }
         }
@@ -287,13 +287,13 @@ public final class CityNature {
                     plan.set(x, y, z, pl.rock[rng.nextInt(pl.rock.length)]);
                 }
                 crown.add(CityPlan.cell(x, z));
-                plan.nature.add(CityPlan.cell(x, z));
+                plan.natureCells.add(CityPlan.cell(x, z));
             }
         for (int k = 0; k < 3; k++) {                                  // scree
             int x = bx + rng.nextInt(2 * rad + 3) - rad - 1, z = bz + rng.nextInt(2 * rad + 3) - rad - 1;
             if (!freeAt(free, dist, x0, z0, n, x, z) || crown.contains(CityPlan.cell(x, z)) || plan.get(x, u.ground(x, z) + 1, z) != null) continue;
             plan.set(x, u.ground(x, z), z, pl.scree);
-            plan.nature.add(CityPlan.cell(x, z));
+            plan.natureCells.add(CityPlan.cell(x, z));
         }
     }
 
@@ -368,7 +368,7 @@ public final class CityNature {
             }
             for (int k = 0; k < trunk; k++) plan.set(x, y + k, z, log);
             crown.add(CityPlan.cell(x, z));
-            plan.nature.add(CityPlan.cell(x, z));
+            plan.natureCells.add(CityPlan.cell(x, z));
             int top = y + trunk;
             for (int dx = -4; dx <= 4; dx++)
                 for (int dz = -4; dz <= 4; dz++)
@@ -393,7 +393,7 @@ public final class CityNature {
                         if (cur != null && !CityPlan.AIR.equals(cur)) continue;
                         plan.set(x + dx, yy, z + dz, leaves);
                         crown.add(c);
-                        plan.nature.add(c);
+                        plan.natureCells.add(c);
                         if (shape.equals(WILLOW_SHAPE) && dy == -2 && r2 >= 5 && rng.nextDouble() < 0.35) {   // hanging vines at the crown's rim
                             String under = plan.get(x + dx, yy - 1, z + dz);   // one under the leaf: a vine hangs on a full block only
                             if (under == null) plan.set(x + dx, yy - 1, z + dz, "minecraft:vine[up=true]");

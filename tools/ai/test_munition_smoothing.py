@@ -67,7 +67,7 @@ public class TrackHarness {
   }
   static double cv(java.util.List<Double> s){double m=0;for(double v:s)m+=v;m/=s.size();double q=0;for(double v:s)q+=(v-m)*(v-m);return Math.sqrt(q/s.size())/Math.max(1e-9,Math.abs(m));}
   static void near(double actual,double expected,String reason){
-    if(Math.abs(actual-expected)>1e-5)throw new AssertionError(reason+" "+actual+" != "+expected);
+    if(!Double.isFinite(actual) || Math.abs(actual-expected)>1e-5)throw new AssertionError(reason+" "+actual+" != "+expected);
   }
   static void timestamped(){
     NativeFlightSamples s=new NativeFlightSamples();
@@ -88,7 +88,7 @@ public class TrackHarness {
       previous=p[0];
     }
     s.sample(520,p,true);
-    if(p[0]>90||p[0]<87)throw new AssertionError("stale extrapolation unbounded");
+    if(p[0]>70.001||p[0]<67)throw new AssertionError("stale extrapolation unbounded "+p[0]);
     double held=p[0];
     s.add(518,900_000_000,1,172,0,0,10,0,0);
     s.sample(520,p,true);near(p[0],held,"late real point changed the prior rendered frame");
@@ -105,8 +105,118 @@ public class TrackHarness {
     if(Math.abs(rot[0])<179)throw new AssertionError("yaw interpolated the long way");
     System.out.println("timestamped native frames, birth, catch-up, gap, teleport, stop, yaw PASS");
   }
+  static void fastRecovery(){
+    NativeFlightSamples s=new NativeFlightSamples();
+    double[] p=new double[3];
+    s.add(0,0,1,0,0,0,0,0,18);
+    s.add(2,100_000_000L,1,0,0,36,0,0,18);
+    // First sample uses the initial two-tick reserve. Continuous travel for .75, then taper to one tick.
+    if(!s.sample(4.75,p,false))throw new AssertionError("missing native track");
+    near(p[2],49.5,"short lead started slowing early");
+    s.sample(4.875,p,false);
+    if(!(p[2]>49.5 && p[2]<49.5+18*.125*1.08))throw new AssertionError("missing lead taper");
+    s.sample(16,p,false);
+    near(p[2],54,"native one-tick horizon");
+    MunitionTrack pose=new MunitionTrack();
+    float[] rot=new float[2];
+    pose.attitude(100_000_000L,s.vx,s.vy,s.vz,rot);
+    // A 90-degree bend arrived in a burst after a gap. Receipt must not steer the rendered pose.
+    s.add(14,800_000_000L,1,172.8,129.6,36,14.4,10.8,0);
+    s.add(16,800_000_000L,1,201.6,151.2,36,14.4,10.8,0);
+    for(long stale:new long[]{16,15,4,14})
+      if(s.add(stale,801_000_000L,1,-1000,500,2000,-50,-50,-50))
+        throw new AssertionError("duplicate/reordered snapshot accepted");
+    near(s.vx,0,"packet overwrote vx");near(s.vy,0,"packet overwrote vy");near(s.vz,18,"packet overwrote vz");
+    s.sample(16,p,true);
+    near(p[0],0,"burst moved X");near(p[1],0,"burst moved Y");near(p[2],54,"burst moved Z");
+    double maxYaw=0,maxPitch=0;
+    for(int i=1;i<=60;i++){
+      s.sample(16+i/6.0,p,true);
+      if(i==1 && !(s.vx>0 && s.vx<7.2 && s.vy>0 && s.vy<5.4 && s.vz>9 && s.vz<18))
+        throw new AssertionError("segment velocity must ease after a gap");
+      double yaw=rot[0],pitch=rot[1];
+      pose.attitude(800_000_000L+i*8_333_333L,s.vx,s.vy,s.vz,rot);
+      maxYaw=Math.max(maxYaw,Math.abs(MunitionTrack.wrap(rot[0]-yaw)));
+      maxPitch=Math.max(maxPitch,Math.abs(rot[1]-pitch));
+    }
+    if(!(maxYaw<20 && maxPitch<15 && Math.abs(rot[0]-90)<1 && Math.abs(rot[1]-36.87)<1))
+      throw new AssertionError("pose snapped or failed to converge: "+maxYaw+" "+maxPitch+" "+rot[0]+" "+rot[1]);
+    System.out.printf("18 b/t stale burst recovery: max frame yaw %.2f pitch %.2f%n",maxYaw,maxPitch);
+  }
+  static void vanilla(){
+    double[] out=new double[3];
+    MunitionTrack t=new MunitionTrack();
+    t.seed(0,0,0,18,0,0,0,0,0,0);
+    t.display(37_500_000L,out);near(out[0],13.5,"fast vanilla slowed early");
+    t.display(50_000_000L,out);
+    if(!(out[0]>13.5 && out[0]<18))throw new AssertionError("fast vanilla missing lead taper");
+    t.display(500_000_000L,out);near(out[0],18,"fast vanilla extrapolation horizon");
+    t=new MunitionTrack();
+    t.seed(0,0,0,10,0,0,0,0,0,0);
+    t.display(100_000_000L,out);near(out[0],20,"slow vanilla must bridge two full steps");
+    t.display(500_000_000L,out);near(MunitionTrack.LEAD_MAX,4,"slow vanilla reserve");
+    if(!(out[0]>30 && out[0]<=40))throw new AssertionError("slow vanilla fallback horizon");
+    t=new MunitionTrack();
+    t.server(0,0,0,0);t.server(18,0,0,50_000_000L);
+    for(int i=1;i<=5;i++){
+      t.server(18+i*4,3-i,i,50_000_000L+i*1000L);
+      near(t.sx,18+i*4,"coalesced position lost");
+      t.rate(out);near(out[0],360,"coalesced X speed");near(out[1],0,"coalesced Y speed");near(out[2],0,"coalesced Z speed");
+    }
+  }
+  static boolean frame(MunitionTrack t,long ns,double[] p){
+    boolean stamped=t.sample(ns,ns/50_000_000.0,p);
+    t.drawX=p[0];t.drawY=p[1];t.drawZ=p[2];t.drawable=true;
+    return stamped;
+  }
+  static void handoff(){
+    MunitionTrack t=new MunitionTrack();double[] p=new double[3];
+    t.seed(0,70,0,0,0,18,2,69,3,0);
+    t.flight=new NativeFlightSamples();
+    t.flight.add(0,0,1,0,70,0,1,1,17.95);
+    if(frame(t,0,p))throw new AssertionError("single snapshot took over");
+    t.server(0,70,18,50_000_000L);t.server(0,70,36,100_000_000L);
+    frame(t,100_000_000L,p);double[] prior=p.clone();
+    t.flight.add(2,100_000_000L,1,2,72,35.9,1,1,17.95);
+    t.lastStampedPacket=100_000_000L;
+    if(!frame(t,100_000_000L,p))throw new AssertionError("usable stamps did not take over");
+    for(int i=0;i<3;i++)near(p[i],prior[i],"takeover snapped");
+    near(t.flight.vx,0,"takeover vx");near(t.flight.vy,0,"takeover vy");near(t.flight.vz,18,"takeover vz");
+    double ox=t.ox,oy=t.oy,oz=t.oz;
+    for(int i=3;i<=6;i++){
+      long ns=i*50_000_000L;
+      t.server(0,70,i*18,ns);
+      if(i==3){ t.server(2,69,i*18-1,ns);t.server(0,70,i*18,ns); }
+      if(!frame(t,ns,p))throw new AssertionError("premature stamp timeout");
+      near(t.ox,ox,"double correction X");near(t.oy,oy,"double correction Y");near(t.oz,oz,"double correction Z");
+    }
+    prior=p.clone();
+    double vx=t.flight.vx,vy=t.flight.vy,vz=t.flight.vz;
+    if(frame(t,301_000_000L,p) || t.flight!=null)throw new AssertionError("fresh vanilla failed to take over");
+    for(int i=0;i<3;i++)near(p[i],prior[i],"fallback snapped");
+    near(t.vx,vx,"fallback vx");near(t.vy,vy,"fallback vy");near(t.vz,vz,"fallback vz");
+    frame(t,309_333_333L,p);
+    // Catch-up can add at most 65% of this frame's normal forward travel.
+    if(!(p[2]>prior[2] && p[2]-prior[2]<=vz/6*1.65+1e-5))
+      throw new AssertionError("fallback failed to resume smoothly: "+(p[2]-prior[2]));
+    t=new MunitionTrack();t.flight=new NativeFlightSamples();
+    t.flight.add(0,0,1,0,0,0,18,0,0);t.flight.add(2,100_000_000L,1,36,0,0,18,0,0);
+    t.lastStampedPacket=100_000_000L;
+    if(!frame(t,100_000_000L,p) || !frame(t,1_200_000_000L,p))
+      throw new AssertionError("no fresh vanilla evidence should not revoke stamped playback");
+    near(p[0],54,"isolated snapshot reserve");
+    // An entire ring of bunched positions can advance beyond the old playout cursor.
+    for(int i=4;i<=26;i+=2)t.flight.add(i,1_200_000_000L,1,i*18,0,0,18,0,0);
+    p[0]=9000;
+    if(!frame(t,1_200_000_000L,p))throw new AssertionError("ring rollover lost authority");
+    near(p[0],54,"burst ring reused another track's render buffer");
+    System.out.println("PASS vanilla short/long horizons, burst velocity, single-owner handoff and timeout");
+  }
   public static void main(String[] a){
     timestamped();
+    fastRecovery();
+    vanilla();
+    handoff();
     run("FAST",15); run("SLOW",2);
     MunitionTrack burst = new MunitionTrack();
     for (int i = 0; i < 6; i++) burst.server(0, 130 - i * 2, i * 12, i * 50_000_000L);
@@ -219,6 +329,9 @@ def main():
           "server positions taken after the vanilla handlers (official + SRG names)")
     check('"client.MixinClientPacketListenerMunitionSmooth"' in (ROOT / "src/main/resources/mixins.radaraddon.json").read_text(encoding="utf-8"), "mixin registered client-side")
     sm = rd("client/MunitionSmoothing.java")
+    check("!onRail && t.sample(now, presentation, OUT)" in sm and "t.display(now," not in sm
+          and "if (t.flight.add(" in sm,
+          "single off-rail position owner and only accepted stamps extend the native feed")
     check("RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS" in sm and "e.setPos(" not in sm
           and "MunitionSmoothing.renderOffset" in rd("mixin/client/MixinEntityRenderDispatcherSeekerHide.java"),
           "sample the actual world render stage without moving the tick entity")

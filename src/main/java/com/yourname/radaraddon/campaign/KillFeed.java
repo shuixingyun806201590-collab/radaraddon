@@ -64,7 +64,10 @@ public final class KillFeed {
         try {
             com.yourname.radaraddon.observer.ReplayCombatHooks.taov(sl,shipId,pos,destroyType);
             if (!String.valueOf(destroyType).contains("NO_MASS")) return;
-            if (Boolean.TRUE.equals(field(blackboard, "isFriendly"))) return;
+            if (Boolean.TRUE.equals(field(blackboard, "isFriendly"))) {
+                DispatchCombat.supportLost(sl,shipId);
+                return;
+            }
             if (CampaignRuntime.enabled(sl) && CampaignRuntime.unit(sl, shipId) != null) return; // campaign settles its own kill
             Map<UUID, Double> share = new HashMap<>();
             Object raw = field(blackboard, "contribution");
@@ -88,6 +91,7 @@ public final class KillFeed {
             }
             if (online.isEmpty() || !claim(sl, shipId)) return;
             byte visual = visual(String.valueOf(field(blackboard, "type")), String.valueOf(field(blackboard, "name")));
+            DispatchCombat.kill(sl,visual,top);
             for (ServerPlayer p : online) {
                 CampaignNetwork.sendKill(p, new CampaignKillPacket((byte) -1, visual, !p.getUUID().equals(top), 0, 0));
             }

@@ -116,6 +116,7 @@ public final class TaovNukeStrike {
 			return;
 		}
 		ServerPlayer actor = actorOf(sl, bomb, at);
+		com.yourname.radaraddon.campaign.DispatchCombat.nuclear(sl,detonationId,bomb,at,TaovHeBlast.aiNukeScale(bomb));
 		String actorTeam = playerDataKey(actor);
 		// Campaign nodes are blocks and virtual units: the nuke's TAOV settlement below never touched them (user 10-20).
 		try {

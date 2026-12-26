@@ -54,6 +54,7 @@ public final class StrikeChecks {
         Path root = Path.of(args[1]);
         Path previews = args.length > 2 ? Path.of(args[2]) : null;
         picker();
+        facilities();
         flakMood();
         scoring();
         ledger();
@@ -138,6 +139,24 @@ public final class StrikeChecks {
         StrikeTarget none = StrikeTargetPicker.pick(4, "X", 100, 100, 120, null, null, null, null, 5L);
         check(Math.hypot(none.cx - 100, none.cz - 100) < 8, "picker_no_zones_uses_city_centre");
         check(near(a.area(), a.equivRadius() * a.equivRadius() * Math.PI, 1e-6), "target_equiv_radius_matches_area");
+    }
+
+    static void facilities() {
+        String[][] cases = {
+                {"广场", "通信枢纽"}, {"市中心", "通信枢纽"}, {"机场", "航空燃料库"},
+                {"火车站", "弹药中转站"}, {"港口", "港口油库"},
+                {"居民区 A", "前线雷达阵地"}, {"居民区 B", "防空指挥所"},
+                {"居民区 C", "军需仓库"}, {"居民区 D", "车辆维修站"},
+                {"居民区B", "防空指挥所"}, {"装甲整备厂", "装甲整备厂"}};
+        for (String[] pair : cases) {
+            var t = StrikeTargetPicker.pick(5, "X", 0, 0, 200, new int[]{0}, new int[]{0},
+                    new String[]{pair[0]}, null, 42);
+            var saved = StrikeTarget.load(t.save());
+            var synced = StrikeTarget.read(new FriendlyByteBuf(nbtRoundTripBuf(t::write)));
+            check(t.facility().equals(pair[1]) && t.label().equals("X · " + pair[1])
+                    && saved != null && saved.sector.equals(pair[0]) && synced.sector.equals(pair[0])
+                    && saved.label().equals(t.label()) && synced.label().equals(t.label()), "ops_facility_" + pair[0]);
+        }
     }
 
     // ------------------------------------------------------------------ 2 scoring
@@ -636,7 +655,7 @@ public final class StrikeChecks {
     static void protocol(Path root) throws Exception {
         // Source check (the network class needs Forge to compile): the main channel version carries this change.
         String src = Files.readString(root.resolve("src/main/java/com/yourname/radaraddon/network/RadarAddonNetwork.java"));
-        check(src.contains("PROTOCOL_VERSION = \"386\""), "protocol_main_channel_386");
+        check(src.contains("PROTOCOL_VERSION = \"388\""), "protocol_main_channel_388");
     }
 
     // ------------------------------------------------------------------ real town + previews

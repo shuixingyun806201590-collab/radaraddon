@@ -376,11 +376,16 @@ public final class EoStationRuntime {
         int pixels=pod.getBlockState().getBlock() instanceof com.yourname.radaraddon.block.ElectroOpticalPod2Block?OpticalTuning.POD2_PIXELS:OpticalTuning.POD_PIXELS;
         return new OpticalSensorSpec(OpticalTuning.POD_FOV_DEGREES*pod.getZoom(),pixels,2);
     }
+    private OpticalLaserSpot selectedSpot(ServerLevel level){
+        OpticalLaserSpot spot=selectedSource==null?null:OpticalLaserSources.get(level,selectedSource,code);
+        return spot!=null&&spot.group()==group&&OpticalTargetRef.finite(spot.point())?spot:null;
+    }
     private void updateWeapon(ServerLevel level,long own,long now){
         launch=null;BlockPos rack=pod.eoSelectedRack();
         if(rack==null){weaponState="无挂架";return;}
         if(!rack.equals(seekerRack)){seekerRack=rack;seeker.clear();}
-        WeaponSeekerMode mode=OpticalWeaponService.mode(level,rack);
+        OpticalLaserSpot spot=selectedSpot(level);
+        WeaponSeekerMode mode=OpticalWeaponService.mode(level,rack,spot!=null);
         if(acquiring&&(mode==WeaponSeekerMode.VISIBLE||mode==WeaponSeekerMode.INFRARED)){weaponState="等待新目标捕获确认";return;}
         OpticalObservation obs=laserHold!=null?(OpticalTrack.usable(laserObservation,now)?laserObservation:null):(track.valid(now)?track.observation():null);
         if(mode==WeaponSeekerMode.TV){
@@ -397,8 +402,7 @@ public final class EoStationRuntime {
             return;
         }
         if(mode==WeaponSeekerMode.LASER){
-            OpticalLaserSpot spot=selectedSource==null?null:OpticalLaserSources.get(level,selectedSource,code);
-            if(spot==null||spot.group()!=group){weaponState="等待所选照射源";return;}
+            if(spot==null){weaponState="等待所选照射源";return;}
             Vec3 origin=pod.eoRackOrigin(rack);
             if(origin==null){weaponState="挂架位置未确认";return;}
             OpticalObservation receiver=OpticalVisibilityService.observe(level,origin,spot.target(),OpticalChannel.LASER,own);metrics.measurements++;
@@ -413,9 +417,9 @@ public final class EoStationRuntime {
             // GPS remains an explicit fixed world-point mission, never an imaging-loss fallback.
             Vec3 saved=designatedGps!=null?designatedGps:OpticalWeaponService.savedGpsAim(level,rack);
             if(saved!=null){
-                launch=new WeaponLaunchContext(taskOwner,pod.getBlockPos(),mode,null,saved,Vec3.ZERO,now,null,code,1);
-            }else if(obs!=null && obs.target().kind()==OpticalTargetKind.WORLD_POINT)launch=context(mode,obs,now);
-            else {weaponState="需要明确GPS地点";return;}
+                launch=new WeaponLaunchContext(taskOwner,pod.getBlockPos(),mode,null,saved,Vec3.ZERO,now,selectedSource,code,1);
+            }else if(laserHold==null && obs!=null && obs.target().kind()==OpticalTargetKind.WORLD_POINT)launch=context(mode,obs,now);
+            else {weaponState="需要 GPS 地点，双模弹也可用有效激光照射";return;}
             weaponState="GPS任务可发射";return;
         }
         if(!seeking||obs==null){weaponState="需要吊舱跟踪及武器截获";return;}
@@ -436,7 +440,13 @@ public final class EoStationRuntime {
         return new WeaponLaunchContext(taskOwner,pod.getBlockPos(),mode,o==null?null:o.target(),o==null?null:o.position(),
                 o==null?Vec3.ZERO:o.velocity(),o==null?now:o.tick(),selectedSource,code,1);
     }
-    public WeaponLaunchContext launchContext(long now){return launch!=null && session.operator()!=null && session.operator().equals(launch.operator()) && java.util.Objects.equals(seekerRack,pod.eoSelectedRack()) && now>=launch.observedTick() && now-launch.observedTick()<=5?launch:null;}
+    public WeaponLaunchContext launchContext(long now){
+        if(launch==null||session.operator()==null||!session.operator().equals(launch.operator())
+                ||!Objects.equals(seekerRack,pod.eoSelectedRack())||now<launch.observedTick()||now-launch.observedTick()>5)return null;
+        Object world=pod.getLevel();
+        if(launch.mode()==WeaponSeekerMode.LASER&&(!(world instanceof ServerLevel level)||selectedSpot(level)==null))return null;
+        return launch;
+    }
     public String weaponState(){return weaponState;}
     /** The client's world sight point (from this pod's own optics) or, without one, its world look angles. */
     private Vec3 worldAim(EoIntentPacket p){
@@ -510,7 +520,7 @@ public final class EoStationRuntime {
     }
     public void send(ServerPlayer player){
         ServerLevel level=player.serverLevel();BlockPos rack=pod.eoSelectedRack();
-        WeaponSeekerMode mode=rack==null?WeaponSeekerMode.VISIBLE:OpticalWeaponService.mode(level,rack);
+        WeaponSeekerMode mode=rack==null?WeaponSeekerMode.VISIBLE:OpticalWeaponService.mode(level,rack,selectedSpot(level)!=null);
         EoStationRuntime delegate=pod.eoLaserDelegate(),laser=delegate==null?this:delegate;
         Vec3 held=laser.laserHold;
         OpticalTargetRef target=held!=null?OpticalTargetRef.world(level.dimension().location(),held):track.target();

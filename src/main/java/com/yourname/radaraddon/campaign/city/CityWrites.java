@@ -5,6 +5,7 @@ import java.util.ArrayList;
 /** Append order is write order. A replacement retires its previous slot, including when the value is identical. */
 final class CityWrites {
     private static final int SHIFT = 14, PAGE = 1 << SHIFT, MASK = PAGE - 1;
+    private static final int CHECK_MASK = 2048 - 1; // independent of page size and compaction
     private final ArrayList<long[]> keys = new ArrayList<>();
     private final ArrayList<int[]> states = new ArrayList<>();
     private int[] table = new int[128]; // one-based position, zero is empty
@@ -20,18 +21,17 @@ final class CityWrites {
         return at;
     }
     void put(long k, int value) {
+        if ((used & CHECK_MASK) == 0) CityPlan.checkpoint();
         if ((used & MASK) == 0) {
-            Runnable checkpoint = CityPlan.WORKER.get();
-            if (checkpoint != null) checkpoint.run();
             // Reclaim retired pages before allocating more. Bound compaction
             // frequency by requiring at least a third of all slots to be dead.
             if (used >= PAGE * 4 && used - count >= used / 3) compact();
         }
         int at = slot(k);
         if (table[at] == 0 && count >= table.length * 3 / 4) {
-            int[] old = table;
-            table = new int[old.length * 2];
-            for (int pos : old) if (pos != 0) table[slot(key(pos - 1))] = pos;
+            CityPlan.checkpoint();
+            grow();
+            CityPlan.checkpoint();
             at = slot(k);
         }
         int before = table[at] - 1;
@@ -42,10 +42,16 @@ final class CityWrites {
         states.get(used >>> SHIFT)[used & MASK] = value;
         table[at] = ++used;
     }
+    private void grow() {
+        int[] old = table;
+        table = new int[old.length * 2];
+        for (int pos : old) if (pos != 0) table[slot(key(pos - 1))] = pos;
+    }
     private void compact() {
         java.util.Arrays.fill(table, 0);
         int dst = 0;
         for (int i = 0; i < used; i++) {
+            if ((i & CHECK_MASK) == 0) CityPlan.checkpoint();
             int id = state(i);
             if (id < 0) continue;
             long k = key(i);
@@ -62,6 +68,7 @@ final class CityWrites {
     void copyIndex(int[] xs, int[] ys, int[] zs, int[] ids) {
         int dst = 0;
         for (int i = 0; i < used; i++) {
+            if ((i & CHECK_MASK) == 0) CityPlan.checkpoint();
             int id = state(i);
             if (id < 0) continue;
             long k = key(i);
@@ -87,7 +94,7 @@ final class CityWrites {
     void visit(CityPlan.BlockVisitor visitor, java.util.List<String> palette) {
         Runnable checkpoint = CityPlan.WORKER.get();
         for (int i = 0, end = used; i < end; i++) {
-            if ((i & MASK) == 0 && checkpoint != null) checkpoint.run();
+            if ((i & CHECK_MASK) == 0 && checkpoint != null) checkpoint.run();
             int id = state(i);
             if (id < 0) continue;
             long k = key(i);

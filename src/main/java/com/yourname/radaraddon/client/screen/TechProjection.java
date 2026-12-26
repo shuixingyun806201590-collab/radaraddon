@@ -9,9 +9,10 @@ import java.util.Arrays;
 final class TechProjection {
     static final int WIDTH = 1024, HEIGHT = 640;
     static final int MAX_FACES = 8192;
-    private static final double YAW = Math.toRadians(-38), PITCH = Math.toRadians(34);
-    private static final float CY = (float) Math.cos(YAW), SY = (float) Math.sin(YAW);
-    private static final float CP = (float) Math.cos(PITCH), SP = (float) Math.sin(PITCH);
+    // The lower right tile is outside all three view crops.
+    static final int MARK_X = 768, MARK_Y = 256, MARK_SIZE = 192;
+    static final int AMBER = 0xffe8b84a;
+    int yaw = -38, pitch = 34;
 
     private float[] points = new float[512 * 12];
     private int count;
@@ -61,9 +62,20 @@ final class TechProjection {
         return p;
     }
 
-    TechProjection draw() {
+    TechProjection draw() { return draw(false); }
+
+    TechProjection draw(boolean nuclear) {
         if (count == 0) throw new IllegalStateException("Empty model");
         pixels = new int[WIDTH * HEIGHT];
+        if (nuclear) {
+            // A shallower slope keeps the full fuselage large when height limits the fit.
+            yaw = -28;
+            pitch = 22;
+            trefoil();
+        }
+        double az = Math.toRadians(yaw), el = Math.toRadians(pitch);
+        float cy = (float)Math.cos(az), sy = (float)Math.sin(az);
+        float cp = (float)Math.cos(el), sp = (float)Math.sin(el);
         // Present the major horizontal dimension on the drawing's long axis.
         int major = high[2] - low[2] >= high[0] - low[0] ? 2 : 0;
         length = high[major] - low[major];
@@ -89,16 +101,31 @@ final class TechProjection {
                     projected[i+1] = -y;
                     projected[i+2] = x;
                 } else {
-                    float front = -SY * x + CY * z;
-                    projected[i] = CY * x + SY * z;
-                    projected[i+1] = SP * front - CP * y;
-                    projected[i+2] = CP * front + SP * y;
+                    float front = -sy * x + cy * z;
+                    projected[i] = cy * x + sy * z;
+                    projected[i+1] = sp * front - cp * y;
+                    projected[i+2] = cp * front + sp * y;
                 }
             }
             raster(view, projected);
         }
         points = null;
         return this;
+    }
+
+    // Rasterize once per atlas, independent of progress tint, zoom and model silhouette.
+    private void trefoil() {
+        for (int y=0; y<MARK_SIZE; y++) for (int x=0; x<MARK_SIZE; x++) {
+            double dx=x+.5-MARK_SIZE/2, dy=y+.5-MARK_SIZE/2;
+            double radius=Math.hypot(dx,dy)*96/MARK_SIZE;
+            // Fold the three 60-degree sectors around the downward spoke.
+            double angle=Math.abs(Math.IEEEremainder(Math.atan2(dx,dy),2*Math.PI/3));
+            boolean blade=radius>=14 && radius<=38 && angle<=Math.PI/6;
+            boolean stroke=radius<=9 || (radius>=42 && radius<=46)
+                    || (blade && (radius<=18 || radius>=34 || radius*(Math.PI/6-angle)<4));
+            if (stroke || blade) pixels[MARK_X+x+(MARK_Y+y)*WIDTH] =
+                    (stroke ? 0xe0000000 : 0x48000000) | (AMBER & 0xffffff);
+        }
     }
 
     private void raster(int view, float[] p) {

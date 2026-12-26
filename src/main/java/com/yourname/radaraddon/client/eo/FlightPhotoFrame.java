@@ -226,7 +226,7 @@ public final class FlightPhotoFrame {
 
         String zoomText = magnification(zoom);
         int y = Math.max(1, top - 12);
-        EoTgpHud.text(g, font, "WING   /   R", left, y, ink);
+        EoTgpHud.text(g, font, FlightPhotoView.mountLabel(), left, y, ink);
         EoTgpHud.text(g, font, zoomText, right - font.width(zoomText), y, accent);
         int mark = (int)Math.round(4 * Math.log(zoom) / Math.log(2));
         for (int i=0; i<=8; i++) {

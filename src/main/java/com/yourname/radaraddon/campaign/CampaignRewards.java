@@ -19,6 +19,7 @@ public final class CampaignRewards {
         List<Map.Entry<UUID,Double>> shares=new ArrayList<>(u.damage.entrySet());shares.sort(Map.Entry.comparingByKey());
         int top=0;for(int i=1;i<shares.size();i++)if(shares.get(i).getValue()>shares.get(top).getValue())top=i;
         boolean notify=l!=null&&KillFeed.claim(l,u.shipId); // one notice per hull: TAOV's destruction hook may report the same kill
+        if(notify) DispatchCombat.kill(l,CampaignKillPacket.visual(u),shares.get(top).getKey());
         for(int i=0;i<shares.size();i++){var s=shares.get(i);boolean last=i==shares.size()-1;int m=last?remainingMoney:(int)Math.floor(money*s.getValue()/total),r=last?remainingRp:(int)Math.floor(rp*s.getValue()/total);remainingMoney-=m;remainingRp-=r;
             UUID id=UUID.nameUUIDFromBytes((u.id+":"+s.getKey()).getBytes(java.nio.charset.StandardCharsets.UTF_8));CompoundTag w=new CompoundTag();w.putUUID("player",s.getKey());w.putInt("money",m);w.putInt("rp",r);w.putBoolean("paid",false);if(m>0||r>0)d.rewards.putIfAbsent(id,w);
             ServerPlayer killer=!notify?null:l.getServer().getPlayerList().getPlayer(s.getKey());if(killer!=null)CampaignNetwork.sendKill(killer,new CampaignKillPacket((byte)u.kind.ordinal(),CampaignKillPacket.visual(u),i!=top,m,r));
@@ -57,7 +58,7 @@ public final class CampaignRewards {
     }
 
     // Match giveChequePoints: packed stacks first, then the remainder in loose cheques.
-    private static int fits(ServerPlayer player, long total) {
+    static int fits(ServerPlayer player, long total) {
         if (total <= 0 || !ChequeCurrency.itemsPresent()) return 0;
         int empty = 0, packed = 0, loose = 0;
         for (var item : player.getInventory().items) {

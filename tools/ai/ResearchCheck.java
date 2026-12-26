@@ -80,6 +80,16 @@ public class ResearchCheck {
         check(ids.size()==389 && outputs.values().containsAll(graph.keySet()),"factory count "+ids.size());
         check("dev_sam".equals(outputs.get("radaraddon:patriot_radar")) && "msl_ncruise".equals(outputs.get("radaraddon:naval_nuke_shell")),"endgame");
         check("radar_airborne".equals(outputs.get("radaraddon:seatblock")) && "radar_sonar".equals(outputs.get("radaraddon:torpedo_net")),"entry kit");
+        check(graph.get("radar_track").equals(List.of("radar_search")) &&
+                "radar_search".equals(outputs.get("radaraddon:tracking_radar")) &&
+                "radar_track".equals(outputs.get("radaraddon:missile_fueler")) &&
+                "radar_track".equals(outputs.get("radaraddon:antiairmissilelauncherblock")), "radar split");
+        check("msl_ir".equals(outputs.get("radaraddon:norden_bombsight")) &&
+                "msl_ir".equals(outputs.get("radaraddon:bombitem")), "starter bombing");
+        for (String gear : List.of("main","nose","flat","main_big","nose_big","pod","tail","tail_big","tandem")) {
+            String bundle = gear.equals("main") || gear.equals("nose") ? "dev_wheel" : "dev_landing";
+            check(bundle.equals(outputs.get("radaraddon:landing_gear_"+gear)), "gear "+gear);
+        }
         var constants=Pattern.compile("public static final int (MAX_CUSTOM|SYNC_MAX_NODES|SYNC_MAX_RECIPES) = (\\d+);").matcher(catalog);
         Map<String,Integer> limits=new HashMap<>();
         while(constants.find()) limits.put(constants.group(1), Integer.parseInt(constants.group(2)));

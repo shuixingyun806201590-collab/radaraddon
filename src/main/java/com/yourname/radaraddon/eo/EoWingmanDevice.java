@@ -130,6 +130,7 @@ public final class EoWingmanDevice extends LaserTargetingPodBlockEntity {
         if(!LaserPodRackScan.supportsOpticalMode(slot.kind(),context.mode()))return "§c该武器不支持所选导引头";
         Entity fired=OpticalWeaponService.fireUsing(server,rack,context,()->ContraptionRackAccess.tryFireOn(server,wingman,rack));
         if(fired==null)return "§c武器未截获或发射失败";
+        OpticalWeaponService.rememberBombLaser(fired,slot.kind(),context,eo().laserGroup());
         lastFire=now;WingmanContactRegistry.stampLaunch(fired,wingman);wingman.fireAsk=false;
         if(server.hasChunkAt(worldPosition)&&server.getExistingBlockEntity(worldPosition) instanceof DroneStationBlockEntity station)station.setFireAsk(false);
         refreshRackCache();syncRacksToUser();

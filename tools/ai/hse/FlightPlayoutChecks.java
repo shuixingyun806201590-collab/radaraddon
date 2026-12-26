@@ -17,6 +17,10 @@ public final class FlightPlayoutChecks {
     }
 
     private static double run(int rttMs, int tps, boolean disturbed) {
+        return run(rttMs,tps,disturbed,10);
+    }
+
+    private static double run(int rttMs, int tps, boolean disturbed, double speed) {
         double msPerTick = 1000.0 / tps;
         int count = 120;
         long[] arrival = new long[count];
@@ -39,7 +43,7 @@ public final class FlightPlayoutChecks {
         for (long wall=0; wall<arrival[sent-1]; wall+=frame) {
             while (next<sent && arrival[next]<=wall) {
                 int tick=stamps[next];
-                flight.add(tick,arrival[next],tps/20.0,tick*10.0,0,0,10,0,0);
+                flight.add(tick,arrival[next],tps/20.0,tick*speed,0,0,speed,0,0);
                 buffer.observe(tick,arrival[next],tps/20.0);
                 next++;
             }
@@ -56,20 +60,20 @@ public final class FlightPlayoutChecks {
             if (!flight.sample(clock,out,false)) continue;
             if (previousNanos>=0) {
                 check(out[0]>=lastX-1e-5,"constant-speed trajectory reversed");
-                double velocityRatio=(out[0]-lastX)/((wall-previousNanos)*1e-6/msPerTick*10);
+                double velocityRatio=(out[0]-lastX)/((wall-previousNanos)*1e-6/msPerTick*speed);
                 if (serverNow>=25) {
-                    age[measured]=(serverNow-out[0]/10)*msPerTick;
+                    age[measured]=(serverNow-out[0]/speed)*msPerTick;
                     error[measured++]=Math.abs(velocityRatio-1);
                     maxReserve=Math.max(maxReserve,buffer.delay());
-                    maxLead=Math.max(maxLead,out[0]/10-stamps[next-1]);
+                    maxLead=Math.max(maxLead,out[0]/speed-stamps[next-1]);
                 }
             }
             previousNanos=wall; lastX=out[0];
         }
         double median=percentile(age,measured,.5), e95=percentile(error,measured,.95);
-        System.out.printf(Locale.ROOT,"RTT=%d ms TPS=%d burst_loss=%b pairs=%d age_p50=%.2f ms speed_error_p95=%.2f%% max_reserve=%.2f ticks max_lead=%.2f ticks%n",
-                rttMs,tps,disturbed,measured,median,100*e95,maxReserve,maxLead);
-        check(maxLead<=3.001,"extrapolation horizon");
+        System.out.printf(Locale.ROOT,"RTT=%d ms TPS=%d speed=%.0f burst_loss=%b pairs=%d age_p50=%.2f ms speed_error_p95=%.2f%% max_reserve=%.2f ticks max_lead=%.2f ticks%n",
+                rttMs,tps,speed,disturbed,measured,median,100*e95,maxReserve,maxLead);
+        check(maxLead<=1.001,"extrapolation horizon");
         check(Math.abs(buffer.delay()-1.25)<.025,"steady delivery did not recover its short reserve");
         if (disturbed) check(maxReserve>2.25 && e95<.25,"burst reserve/trajectory");
         else check(e95<.001 && Math.abs(median-(rttMs*.5+1.25*msPerTick))<.15,"stable flight latency");
@@ -120,12 +124,45 @@ public final class FlightPlayoutChecks {
                 rtt,20*rate,offset);
     }
 
+    private static void variableTps() {
+        var flight = new NativeFlightSamples();
+        double[] out = new double[3], speeds = new double[2400];
+        long start = 0;
+        int n = 0;
+        double previous = 0, maxLead = 0;
+        int[] rates = {20,19,18,17,16,17,18,19};
+        for (int tick=0;tick<400;tick++) {
+            int tps = rates[(tick/10)%rates.length];
+            long period = Math.round(1e9/tps);
+            if ((tick & 1)==0) flight.add(tick,start,tps/20.0,tick*18,0,0,18,0,0);
+            for (int f=0;f<6;f++) {
+                if (!flight.sample(tick + f/6.0,out,false)) continue;
+                if (tick>=30) {
+                    double step = out[0] - previous;
+                    check(step>0 && step<=3.61,"variable TPS stalled or surged: "+step);
+                    speeds[n++]=Math.abs(step/3-1);
+                    maxLead=Math.max(maxLead,out[0]/18-(tick&~1));
+                }
+                previous=out[0];
+            }
+            start+=period;
+        }
+        check(maxLead<=1.0001 && percentile(speeds,n,.95)<.10,"16-20 TPS trajectory");
+        System.out.printf(Locale.ROOT,"18 blocks/tick variable TPS 16..20 steps=%d speed_error_p95=%.3f%% max_lead=%.2f ticks%n",
+                n,percentile(speeds,n,.95)*100,maxLead);
+    }
+
     public static void main(String[] args) {
+        variableTps();
         double local=run(0,20,false), moderate=run(80,20,false), remote=run(180,20,false);
         check(Math.abs(moderate-local-40)<.2 && Math.abs(remote-local-90)<.2,"constant latency counted twice");
         run(180,20,true);
         run(80,8,false);
         run(180,8,true);
+        for (int tps=16; tps<=20; tps++) {
+            run(80,tps,false,18);
+            run(180,tps,true,18);
+        }
         var track=new FlightPlayout(2,6);
         track.observe(10,0,1);track.sample(10);
         double cursor=track.sample(12);

@@ -60,16 +60,16 @@ public final class WorldTechOps {
         WorldTechSavedData.NodeState st = data.nodes.get(r.techId());
         if (st != null && st.complete) return true;
 
-        // Grandfather individual recipes, never new products or OP overrides. msl_pads is
-        // the only split whose original technology ID still exists: its old completion cost
-        // was 18 cheques and 12 RP. A new shoulder-launcher kit cannot grant fixed launchers.
+        // Grandfather individual recipes, never new products or OP overrides.
         if (TechCatalog.builtinRecipes().get(r.id()) != r || data.overlays.containsKey(r.techId())) return false;
         String oldId = TechCatalogSeed.previousTech(r.id());
         if (oldId == null || data.removedIds.contains(oldId) || data.overlays.containsKey(oldId)) return false;
         var old = data.nodes.get(oldId);
         if (old == null || !old.complete) return false;
+        // Only the old shoulder-launcher kit included fixed launchers.
         if ("msl_pads".equals(oldId)) return old.chequePts == 18 && old.rpPts == 12;
-        return !TechCatalog.isBuiltin(oldId);
+        // The former landing pack did not require dev_wheel. Retain its two moved recipes only.
+        return "dev_landing".equals(oldId) || !TechCatalog.isBuiltin(oldId);
     }
 
     public static String fundHeld(ServerPlayer player, String nodeId) {
@@ -147,6 +147,7 @@ public final class WorldTechOps {
             }
         }
         if (completed) {
+            com.yourname.radaraddon.campaign.DispatchFront.researchCompleted(server.overworld());
             var next=stages(data,catalog);
             if(next.current>phase.current) broadcast(server,"§a全服研究进入阶段 "+next.title(next.current));
         }

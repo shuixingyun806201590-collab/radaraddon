@@ -94,6 +94,7 @@ stub(P+'eo/EoStationRuntime', '''public class EoStationRuntime {
  public EoControlSession session(){return session;}public void begin(net.minecraft.server.level.ServerPlayer p,java.util.UUID nonce){session.open(p.getUUID(),nonce);}
  public void intent(net.minecraft.server.level.ServerPlayer p,com.yourname.radaraddon.eo.net.EoIntentPacket i){if(session.accept(p.getUUID(),i.session(),i.sequence()))intents++;}
  public void tick(net.minecraft.server.level.ServerLevel l){ticks++;}public void remove(net.minecraft.server.level.ServerLevel l){removed++;session.close();}
+ public int laserGroup(){return 0;}
  public WeaponLaunchContext launchContext(long now){return launch;}public String weaponState(){return "fixture";}
 }''')
 stub(P+'eo/EoRackStations', '''public class EoRackStations {public static EoRackDevice occupied;public static EoRackDevice get(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return occupied;}}''')

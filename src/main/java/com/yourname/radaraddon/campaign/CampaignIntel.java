@@ -93,6 +93,7 @@ public final class CampaignIntel {
     static final int VISUAL_TICKS=10;
     public static void tick(ServerLevel l,CampaignSavedData d){
         for(ServerPlayer p:l.players()){
+            if(Math.floorMod(d.clock+p.getId(),40)==0) DispatchCombat.sample(l,p);
             // Visual sighting: twice a second per player (staggered); intel ages are 40/100 ticks, so nothing downstream goes stale.
             // spark 10-19: every unit within 256 blocks, every tick, through VS's ship-aware clip was 22% of the server tick.
             if(Math.floorMod(d.clock+p.getId(),VISUAL_TICKS)==0)

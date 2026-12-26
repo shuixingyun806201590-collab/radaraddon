@@ -33,6 +33,12 @@ public final class MissileFlightProfiles {
         return resolve(n, kind, false);
     }
 
+    public static MissileFlightProfile bomb(boolean laser) {
+        return p(laser ? 3.0 : 2.0, 0.0, 3.5, 0.4, 85.0, true, false,
+                0, 0, 1.0, 0.9990, 0.9920, 0.010, laser ? 110 : 90, laser ? 125 : 100, 0.35,
+                FlightAeroCoeff.balance(0.02, 3.5), 0.002);
+    }
+
     public static MissileFlightProfile ordinanceSam() {
         return p(5.5, 0.10, 7.0, 1.45, 88.0, false, false,
                 48, 1200, 1.25, 0.9994, 0.99955, 0.045, 175, 220, 1.20,
@@ -58,11 +64,7 @@ public final class MissileFlightProfiles {
                 || (className.contains("tanshe") && kind == AamKind.NONE && !arm && !close
                 && !agm && !cruise && !bomb);
 
-        if (bomb) {
-            return p(2.0, 0.0, 3.5, 0.4, 85.0, true, false,
-                    0, 0, 1.0, 0.9990, 0.9920, 0.010, 90, 100, 0.35,
-                    FlightAeroCoeff.balance(0.02, 3.5), 0.002);
-        }
+        if (bomb) return bomb(false);
         if (manpads) {
             return p(8.0, 0.09, 4.0, 1.35, 82.0, false, false,
                     30, 300, 1.35, 0.9992, 0.990, 0.070, 210, 242, 1.15,
@@ -139,13 +141,16 @@ public final class MissileFlightProfiles {
                     FlightAeroCoeff.balance(0.06, 4.0), 0.0045);
         }
         if (close) {
-            return p(6.0, 0.055, 3.6, 1.20, 80.0, false, false,
-                    40, 360, 1.30, 0.9991, 0.990, 0.045, 128, 160, 1.20,
+            boolean laser = className.contains("antitankmissile");
+            return p(laser ? 8.0 : 6.0, 0.055, 3.6, 1.20, 80.0, false, false,
+                    40, 360, 1.30, 0.9991, 0.990, 0.045, laser ? 150 : 128, laser ? 185 : 160, 1.20,
                     FlightAeroCoeff.balance(0.055, 3.6), 0.0055);
         }
         if (rocket) {
-            return p(2.8, 0.070, 4.5, 0.90, 70.0, false, false,
-                    35, 300, 1.35, 0.9990, 0.99600, 0.035, 120, 145, 0.85,
+            boolean laser = className.contains("farrocketlaser") || className.endsWith(".missiletansheentity")
+                    || className.equals("missiletansheentity");
+            return p(laser ? 5.0 : 2.8, 0.070, 4.5, 0.90, 70.0, false, false,
+                    35, 300, 1.35, 0.9990, 0.99600, 0.035, laser ? 145 : 120, laser ? 175 : 145, 0.85,
                     FlightAeroCoeff.balance(0.070, 4.5), 0.0035);
         }
         return fallback();

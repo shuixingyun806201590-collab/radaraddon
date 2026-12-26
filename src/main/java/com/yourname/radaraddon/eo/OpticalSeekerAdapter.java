@@ -22,14 +22,18 @@ public final class OpticalSeekerAdapter {
     static Vec3 aim(ServerLevel level, Entity e, OpticalFlightState s) {
         long now = level.getGameTime();
         WeaponLaunchContext c = s.context;
-        if (c.mode() == WeaponSeekerMode.GPS) return c.aim();
+        boolean gps = c.mode() == WeaponSeekerMode.GPS;
+        var n = e.getPersistentData();
+        // Only a dual-mode release records both the selected source and its cooperation group.
+        if (gps && (c.laserSourceId() == null || !n.contains(LaserSpotGuidance.NBT_LASER_GROUP))) return c.aim();
+        boolean laser = gps || c.mode() == WeaponSeekerMode.LASER;
         int period = OpticalTuning.SEEKER_OBSERVATION_TICKS;
         if (s.checkedTick == Long.MIN_VALUE || now != s.checkedTick
                 && Math.floorMod(now, period) == Math.floorMod(e.getUUID().hashCode(), period)) {
             OpticalTargetRef ref = s.anchor;
-            if (c.mode() == WeaponSeekerMode.LASER) {
+            if (laser) {
                 OpticalLaserSpot spot = c.laserSourceId() == null ? null : OpticalLaserSources.get(level, c.laserSourceId(), c.laserCode());
-                var n = e.getPersistentData();
+                if (gps && spot != null && (!spot.station() || spot.group() != n.getInt(LaserSpotGuidance.NBT_LASER_GROUP))) spot = null;
                 if (spot != null && n.getBoolean(LaserSpotGuidance.NBT_FROM_POD)
                         && (!n.hasUUID(LaserSpotGuidance.NBT_SPOT) || !spot.sourceId().equals(n.getUUID(LaserSpotGuidance.NBT_SPOT))
                         || !OpticalLaserSources.matches(spot, n.getInt(LaserSpotGuidance.NBT_LASER_CODE),
@@ -45,15 +49,20 @@ public final class OpticalSeekerAdapter {
             else {
                 long skip = e.getPersistentData().getLong(BreadMissileVsSafety.NBT_LAUNCH_SHIP);
                 OpticalRayBudget budget = OpticalRayBudget.of(level);
-                OpticalObservation o = budget.observeShared(level, e.position(), ref, c.mode().channel(), skip, OpticalSensorSpec.WEAPON_SEEKER);
+                OpticalObservation o = budget.observeShared(level, e.position(), ref, laser ? OpticalChannel.LASER : c.mode().channel(), skip, OpticalSensorSpec.WEAPON_SEEKER);
                 // Budget exhausted this tick: coast on memory and look again next tick (checkedTick unchanged).
                 if (o != null) {
                     s.checkedTick = now;
-                    if (!usable(e, o) && ref.kind() == OpticalTargetKind.SHIP && c.mode() != WeaponSeekerMode.LASER) {
+                    if (!usable(e, o) && ref.kind() == OpticalTargetKind.SHIP && !laser) {
                         OpticalObservation other = reanchor(level, e, s, ref, c.mode().channel(), skip, now, budget);
                         if (other != null) { o = other; s.anchor = other.target(); }
                     }
                     if (usable(e, o)) {
+                        if (gps && !n.getBoolean(LaserSpotGuidance.NBT_FROM_POD)) {
+                            n.putUUID(LaserSpotGuidance.NBT_SPOT, c.laserSourceId());
+                            n.putBoolean(LaserSpotGuidance.NBT_FROM_POD, true);
+                        }
+                        if (laser) LaserSpotGuidance.clearGps(n);
                         Vec3 velocity = o.velocity() == null ? Vec3.ZERO : o.velocity();
                         if(com.yourname.radaraddon.ai.tac.HeliAgmGuidance.owns(e)&&ref.kind()==OpticalTargetKind.ENTITY)
                             velocity=com.yourname.radaraddon.ai.tac.HeliAgmGuidance.observedVelocity(s.point,s.observedTick,o.position(),now,s.velocity);
@@ -63,6 +72,8 @@ public final class OpticalSeekerAdapter {
                 }
             }
         }
+        if (gps && !n.getBoolean(LaserSpotGuidance.NBT_FROM_POD)) return c.aim();
+        if (gps && !s.captured) return null; // Reloaded laser mission has no fresh observation yet.
         long age = now - s.observedTick;
         int memory = OpticalTuning.memoryTicks(c.podCue(), s.captured);
         long ahead = OpticalTuning.extrapolationTicks(age, memory);
@@ -131,7 +142,10 @@ public final class OpticalSeekerAdapter {
         if (target == null) { FlightPublisher.hold(e); return true; }
         Vec3 dir = command(level, e, target, s);
         if (dir == null) { FlightPublisher.hold(e); return true; }
-        FlightPublisher.steer(e, dir, MissileFlightProfiles.forEntity(e), e.position().distanceTo(target) <= 80.0,
+        var profile = MissileFlightProfiles.forEntity(e);
+        if (profile.useGravity() && (s.context.mode() == WeaponSeekerMode.LASER
+                || e.getPersistentData().getBoolean(LaserSpotGuidance.NBT_FROM_POD))) profile = MissileFlightProfiles.bomb(true);
+        FlightPublisher.steer(e, dir, profile, e.position().distanceTo(target) <= 80.0,
                 e.position().distanceTo(target), 0.0);
         return true;
         } finally { EoDiagnostics.addSeeker(level,System.nanoTime()-start); }
@@ -151,6 +165,8 @@ public final class OpticalSeekerAdapter {
         Vec3 direction = ProportionalNav.compute(e.position(), e.getDeltaMovement(), shaped,
                 s.velocity, null, false, null).desiredDir();
         if (direction == null) direction = shaped.subtract(e.position());
+        if (s.context.mode() == WeaponSeekerMode.LASER)
+            direction = LaserSpotGuidance.laserCommand(e, shaped, direction);
         if (profile.topAttack()) {
             double age = e.getPersistentData().getDouble("fadongji");
             if (age < 10 || top) direction = new Vec3(direction.x, 0.0, direction.z);

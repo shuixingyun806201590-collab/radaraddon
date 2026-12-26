@@ -20,6 +20,7 @@ final class TechBlueprintVertices implements VertexConsumer {
 
     static TechProjection fleet(Minecraft mc, String item) {
         FleetVisual model = switch (item) {
+            case "ww2_contact_mine" -> FleetVisual.CONTACT_MINE;
             case "p15_termit" -> FleetVisual.TERMIT;
             case "rgm84_harpoon" -> FleetVisual.HARPOON;
             case "mk41_essm_vls" -> FleetVisual.MK41_EIGHT;
@@ -37,7 +38,8 @@ final class TechBlueprintVertices implements VertexConsumer {
         if (model == null) return null;
         var output = new TechBlueprintVertices();
         var pose = new PoseStack();
-        if (model != FleetVisual.MK41_EIGHT) pose.mulPose(Axis.XP.rotationDegrees(-90));
+        if (model == FleetVisual.CONTACT_MINE) pose.mulPose(Axis.XP.rotationDegrees(180));
+        else if (model != FleetVisual.MK41_EIGHT) pose.mulPose(Axis.XP.rotationDegrees(-90));
         mc.getEntityModels().bakeLayer(model.layer).render(pose,output,0,0);
         return output.draft.faces() > 0 ? output.draft : null;
     }

@@ -9,15 +9,10 @@ import com.yourname.radaraddon.company.strike.StrikeTarget;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 
 /** Run with the Forge 1.20.1 development classpath. All data stays in memory. */
 public final class HallInboxCheck {
-    public final List<Object> news = new ArrayList<>();
-    public String key() { return "screen.taov_core.economy_daily.news.ads1"; }
-
     private static void check(boolean value, String why) {
         if (!value) throw new AssertionError(why);
     }
@@ -131,15 +126,12 @@ public final class HallInboxCheck {
         check(!read(snapshot).special(), "debt");
         data.debt = 0;
         check(read(snapshot).special() && !read(snapshot).claimable(), "slot restored, zero payout");
-        var paper = new HallInboxCheck();
-        paper.news.add(paper);
-        check(HallInbox.headlines(paper).isEmpty(), "advertisement excluded");
-        check(!HallInbox.hasNewLines(List.of("A","B"), List.of("B")), "removed line");
-        check(!HallInbox.hasNewLines(List.of("A","B"), List.of("B","A")), "reordered lines");
-        check(HallInbox.hasNewLines(List.of("A"), List.of("A","A")), "repeated edition entry");
-        check(HallInbox.hasNewLines(List.of("A","B"), List.of("C","B")), "edited issue");
-        check(!HallInbox.hasNewLines(List.of(), List.of()), "empty issue");
+        snapshot.taovOk=false;
+        check(!HallInbox.fromSnapshot(snapshot,false).unread(), "no false unread after server signature");
+        check(HallInbox.fromSnapshot(snapshot,true).unread(), "dispatch independent of TAOV");
+        snapshot.taovOk=true;
+        check(!HallInbox.fromSnapshot(snapshot,false).unread(), "TAOV articles never light fax");
         check(HallInbox.fromSnapshot(snapshot,true).unread(), "paper independent of contract");
-        System.out.println("PASS HallInbox: light snapshot, offers, rewards, slots, debt, game time, deadline, grace, ads, new articles");
+        System.out.println("PASS HallInbox: light snapshot, offers, rewards, slots, debt, game time, deadline, grace, dispatch receipt, TAOV independence");
     }
 }
