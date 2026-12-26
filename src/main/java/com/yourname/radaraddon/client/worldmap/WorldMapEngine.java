@@ -64,7 +64,10 @@ public final class WorldMapEngine {
         if(mc.level==null&&activeLevel!=null)onLogout();
         if(mc.level==null||mc.player==null||!VsPhysics.isLiveLevel(mc.level))return;
         if("valkyrienskies".equals(mc.level.dimension().location().getNamespace()))return;
-        String wk=worldId(mc),dk=mc.level.dimension().location().toString();
+        // A local level cannot change save roots. Remote world keys can change in place.
+        boolean sameLevel = !suspended && activeLevel == mc.level;
+        String wk = sameLevel && mc.getSingleplayerServer() != null ? worldKey : worldId(mc);
+        String dk = sameLevel ? dimKey : mc.level.dimension().location().toString();
         if(wk.isEmpty()){
             if(!suspended){suspended=true;revision++;}
             return;

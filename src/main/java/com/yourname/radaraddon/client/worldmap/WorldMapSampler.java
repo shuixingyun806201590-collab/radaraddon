@@ -106,14 +106,13 @@ final class WorldMapSampler {
         }
         int wx = chunk.getPos().getMinBlockX() + lx;
         int wz = chunk.getPos().getMinBlockZ() + lz;
-        int top = y;
-        BlockState st = chunk.getBlockState(mp.set(wx, top, wz));
-        for (int i = 0; i < 16 && top > min; i++) {
-            mp.setY(top);
-            st = chunk.getBlockState(mp);
+        int top = y, skipped = 0;
+        BlockState st;
+        do {
+            st = chunk.getBlockState(mp.set(wx, top, wz));
             if (!WorldMapAppearance.skippable(st)) break;
             top--;
-        }
+        } while (++skipped < 16 && top > min);
         hy[0] = top;
         mp.setY(top);
         if (isWater(st)) {

@@ -136,7 +136,8 @@ public final class DhGroundMesh {
 	private static final float BAND_LIFT = 1.0f;
 	/** Render-thread membership for the request scan. The cover worker reads HAVE's concurrent key view. */
 	private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet REQUEST_HAVE = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
-	private static final Map<Long, Long> ASKED = new HashMap<>();
+	private static final int OWED = 256;
+	private static final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap ASKED = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap(OWED);
 	private static LongOpenHashSet wanted = new LongOpenHashSet();
 	/**
 	 * The tiles above the wanted ones (split into them), and the tiles drawn: a wanted one there is, or, until all of a split
@@ -189,7 +190,6 @@ public final class DhGroundMesh {
 	private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet EVER_ASKED = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
 	private static boolean saidShader;
 	private static final long ASK_AGAIN = 4_000_000_000L;
-	private static final int OWED = 256;
 	// Experimental: never trade proven V4e.1 cruise throughput for unmeasured pacing by default.
 	private static final boolean FLIGHT_GUARD = Boolean.getBoolean("radar.farmesh.opt.flightGuard")
 		&& !Boolean.getBoolean("radar.farmesh.opt.noFlightGuard");
@@ -413,7 +413,7 @@ public final class DhGroundMesh {
 		}
 		// (asks for stand-ins above the wanted tiles stand too)
 		final Set<Long> keepWanted = now, keepAbove = above;
-		ASKED.keySet().removeIf(k -> !keepWanted.contains(k) && !keepAbove.contains(k));
+		ASKED.keySet().removeIf((long k) -> !keepWanted.contains(k) && !keepAbove.contains(k));
 		wanted = now;
 		split = above;
 		if (!sameKeys) {
@@ -475,6 +475,15 @@ public final class DhGroundMesh {
 	}
 	// Append-only CSV diagnostics: no per-frame allocations or GL readback.
 	static final int FLIGHT_TRACE_WIDTH=9;
+	// Instantaneous gauges. ASKED expires on the next admitted scan. Held totals count deferrals.
+	static void queueTrace(long[] rows, int offset) {
+		int dirty = 0;
+		for (boolean d : DIRTY) if (d) dirty++;
+		rows[offset] = ASKED.size();
+		rows[offset + 1] = dirty;
+		rows[offset + 2] = building();
+		rows[offset + 3] = HAVE.size();
+	}
 	static void flightTrace(long[] rows,int offset) {
 		rows[offset]=lowCruise?1:0;
 		rows[offset+1]=cruisePressure?1:0;
@@ -492,8 +501,12 @@ public final class DhGroundMesh {
 
 	private static void ask(long now) {
 		if (!DhGroundMemoryGuard.baseRoom()) { requestHeld++; return; }
-		int owed = 0;
-		for (Long since : ASKED.values()) if (now - since < ASK_AGAIN) owed++;
+		// Expired timestamps no longer suppress retries. Prune in the original scan
+		// so the same OWED limit also bounds storage when answers never arrive.
+		for (var it = ASKED.values().iterator(); it.hasNext();) {
+			if (now - it.nextLong() >= ASK_AGAIN) it.remove();
+		}
+		int owed = ASKED.size();
 		int allowance = FLIGHT_GUARD && lowCruise ? DhGroundUploadPacer.requestLimit(cruisePressure, colourPending()+owed) : DhGroundAskPacket.MOST;
 		allowance = DhGroundHorizon.requestBudget(allowance, colourPending() + owed, worldFrames,
 			DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian(), DhGroundConfig.meshPutQuota(),
@@ -506,8 +519,7 @@ public final class DhGroundMesh {
 		long[] ask = TO_PUT.ask(order, wanted, split, REQUEST_HAVE::contains, k -> {
 			// (come, its colours being worked out: not asked again)
 			if (COLOURING.containsKey(k)) return true;
-			Long since = ASKED.get(k);
-			return since != null && now - since < ASK_AGAIN;
+			return ASKED.containsKey(k);
 		}, top, Math.min(allowance, Math.min(DhGroundAskPacket.MOST, OWED - owed)));
 		int n = ask.length;
 		if (n == 0) return;

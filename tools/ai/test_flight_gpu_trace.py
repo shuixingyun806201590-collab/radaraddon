@@ -30,10 +30,10 @@ import org.lwjgl.opengl.*;
 import java.util.Arrays;
 public class FlightCheck {
  public static void main(String[] args) {
-  long[] out=new long[300];
-  Arrays.fill(out,-1);
+  long[][] pages=new long[13][8*3];
+  for(long[] page:pages) Arrays.fill(page,-1);
   FlightGpuTrace.start();
-  FlightGpuTrace.boundary(out,-1);
+  FlightGpuTrace.boundary(null,-1);
   for(int i=0;i<100;i++){
    GL33C.now+=3+i;
    if(i!=5) FlightGpuTrace.mark(1);
@@ -41,15 +41,16 @@ public class FlightCheck {
    FlightGpuTrace.mark(2);
    GL33C.now+=4;
    GL15C.ready=i!=11;
-   FlightGpuTrace.boundary(out,i*3);
+   FlightGpuTrace.boundary(pages[i/8],i%8*3);
   }
-  FlightGpuTrace.stop(out);
+  FlightGpuTrace.stop();
   for(int i=0;i<100;i++){
-   assert out[3*i]==(i==0?-1:15+i):i;
-   assert out[3*i+1]==(i==0||i==5?-1:3+i):i;
-   assert out[3*i+2]==(i==0||i==5?-1:8):i;
+   long[] out=pages[i/8];
+   assert out[3*(i%8)]==(i==0?-1:15+i):i;
+   assert out[3*(i%8)+1]==(i==0||i==5?-1:3+i):i;
+   assert out[3*(i%8)+2]==(i==0||i==5?-1:8):i;
   }
-  System.out.println("PASS 100 delayed GPU rows, unavailable sample, missing stage, ring reuse and final drain");
+  System.out.println("PASS 100 delayed GPU rows, unavailable sample, missing stage, page boundaries, ring reuse and final drain");
  }
 }'''}
 with TemporaryDirectory() as td:

@@ -61,4 +61,6 @@ for name,(_,hook) in targets.items():
         assert code.index('CopycatMaterialStore.setMaterial:') < code.index('radaraddon$previewMaterialOnly') < code.index('Method updateLight:')
     if hook == 'radaraddon$prepare':
         assert code.count('radaraddon$world:') >= 2
+        target = 'LevelRenderer.m_253210_:' if release else 'LevelRenderer.prepareCullFrustum:'
+        assert code.index('radaraddon$beforeCull:') < code.index(target) < code.index('radaraddon$afterCull:') < code.index('radaraddon$world:')
     print('PASS',hook)

@@ -21,6 +21,10 @@ import net.minecraftforge.server.ServerLifecycleHooks;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.lang.invoke.WrongMethodTypeException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -68,6 +72,8 @@ public class VS2ReflectionHelper {
 
     // Ship 核心 API
     private static Method m_getId;
+    private static boolean directShipId;
+    private static MethodHandle velocityGetter;
     private static Method m_getTransform;
     private static Method m_getPositionInWorld;
     private static Method m_getWorldAABB;
@@ -147,6 +153,7 @@ public class VS2ReflectionHelper {
         if (m_getWorldAABB == null) m_getAABB = safeGetMethod(shipClass, "getAABB");
         m_getShipYardAabb = safeGetMethod(shipClass, "getShipAABB");
         m_getVelocity = safeGetMethod(shipClass, "getVelocity");
+        bindShipGetters();
         m_getOmega = safeGetMethod(shipClass, "getOmega");
         m_getMass = safeGetMethod(shipClass, "getMass");
         m_getChunkClaim = safeGetMethod(shipClass, "getChunkClaim");
@@ -166,6 +173,22 @@ public class VS2ReflectionHelper {
         } else {
             present = false;
             agentDbgWarn("present=false");
+        }
+    }
+
+    /** Bind the VS 2.3 signatures once. Other versions keep the original reflective conversion. */
+    private static void bindShipGetters() {
+        // The compile stub exposes getId() only. getVelocity() is supplied by the runtime API.
+        directShipId = m_getId != null && m_getId.getReturnType() == long.class
+                && m_getId.getDeclaringClass().isInterface() && !java.lang.reflect.Modifier.isStatic(m_getId.getModifiers())
+                && m_getId.getDeclaringClass() == org.valkyrienskies.core.api.ships.Ship.class;
+        velocityGetter = null;
+        if (m_getVelocity == null || m_getVelocity.getReturnType() != org.joml.Vector3dc.class) return;
+        try {
+            velocityGetter = MethodHandles.lookup().unreflect(m_getVelocity)
+                    .asType(MethodType.methodType(org.joml.Vector3dc.class, Object.class));
+        } catch (IllegalAccessException | WrongMethodTypeException | SecurityException unsupported) {
+            // Keep m_getVelocity for the reflective fallback.
         }
     }
 
@@ -1914,7 +1937,19 @@ public class VS2ReflectionHelper {
             if (kinematic != null) return kinematic;
         }
         try {
-            Object vec = m_getVelocity.invoke(ship);
+            Object vec;
+            if (velocityGetter == null) {
+                vec = m_getVelocity.invoke(ship);
+            } else {
+                try { vec = (org.joml.Vector3dc) velocityGetter.invokeExact(ship); }
+                catch (Throwable failure) { return Vec3.ZERO; } // Method.invoke wrapped target failures.
+            }
+            if (vec == null) return Vec3.ZERO;
+            // Custom vectors can expose different fields and getters. Preserve their old resolution order.
+            if (vec.getClass() == org.joml.Vector3d.class) {
+                org.joml.Vector3d v = (org.joml.Vector3d) vec;
+                return new Vec3(v.x, v.y, v.z);
+            }
             double x = vecCoord(vec, "x");
             double y = vecCoord(vec, "y");
             double z = vecCoord(vec, "z");
@@ -2236,6 +2271,10 @@ public class VS2ReflectionHelper {
 
     public static long getShipId(Object ship) {
         if (!isVS2Present() || m_getId == null || ship == null) return -1;
+        if (directShipId && ship instanceof org.valkyrienskies.core.api.ships.Ship typed) {
+            try { return typed.getId(); }
+            catch (Throwable failure) { return -1; }
+        }
         try {
             Object id = m_getId.invoke(ship);
             return coerceShipId(id);

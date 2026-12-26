@@ -28,6 +28,8 @@ public final class HmdSymbology {
     public static final int WHITE = 0xFFFFFFFF;
     public static final int DIM = 0xFF2A5A38;
 
+    private static final boolean LEGACY_MARKS = Boolean.getBoolean("radaraddon.hudLegacyMarks");
+
     private HmdSymbology() {}
 
     /** 武器官面罩：琥珀投弹 HUD，和驾驶员青绿搜索面罩拆开。 */
@@ -74,6 +76,16 @@ public final class HmdSymbology {
         return (a << 24) | (argb & 0x00FFFFFF);
     }
 
+    // Keep adjacent marks in the same GUI batch as the lines and radar grid.
+    // Leave text, scissor and item boundaries to their existing callers.
+    static void fillMark(GuiGraphics g, int left, int top, int right, int bottom, int color) {
+        if (LEGACY_MARKS || left >= right || top >= bottom) {
+            g.fill(left, top, right, bottom, color);
+            return;
+        }
+        bar(g, left, top, right, bottom, color);
+    }
+
     private static void bar(GuiGraphics g,int left,int top,int right,int bottom,int color){
         var out=com.yourname.radaraddon.client.GuiShaderSafeMesh.quads(g);
         com.yourname.radaraddon.client.GuiShaderSafeMesh.quad(out,g.pose().last().pose(),
@@ -118,7 +130,7 @@ public final class HmdSymbology {
         if (len < 0.5f) {
             int x = Math.round(x0);
             int y = Math.round(y0);
-            g.fill(x, y, x + 1, y + 1, color);
+            fillMark(g, x, y, x + 1, y + 1, color);
             return;
         }
         float ix = dx / len;
@@ -183,11 +195,11 @@ public final class HmdSymbology {
         hLine(g, cx + 4, cx + arm, cy, col);
         vLine(g, cx, cy - arm, cy - 4, col);
         vLine(g, cx, cy + 4, cy + arm, col);
-        g.fill(cx - 1, cy - 1, cx + 2, cy + 2, glowOf(col));
-        g.fill(cx, cy, cx + 1, cy + 1, col);
+        fillMark(g, cx - 1, cy - 1, cx + 2, cy + 2, glowOf(col));
+        fillMark(g, cx, cy, cx + 1, cy + 1, col);
         if (tdcDot) {
-            g.fill(cx - 2, cy - 2, cx + 3, cy + 3, glowOf(col));
-            g.fill(cx - 1, cy - 1, cx + 2, cy + 2, col);
+            fillMark(g, cx - 2, cy - 2, cx + 3, cy + 3, glowOf(col));
+            fillMark(g, cx - 1, cy - 1, cx + 2, cy + 2, col);
         }
     }
 
@@ -264,7 +276,7 @@ public final class HmdSymbology {
         vLine(g, cx, cy + r, cy + r + 3, color);
         hLine(g, cx - r - 3, cx - r, cy, color);
         hLine(g, cx + r, cx + r + 3, cy, color);
-        g.fill(cx - 1, cy - 1, cx + 2, cy + 2, WHITE);
+        fillMark(g, cx - 1, cy - 1, cx + 2, cy + 2, WHITE);
     }
 
     public static void drawCaret(GuiGraphics g, int x, int y, int dx, int dy, int color) {
@@ -313,7 +325,7 @@ public final class HmdSymbology {
 
     public static void drawCircle(GuiGraphics g, int cx, int cy, int r, int color, int stepDeg) {
         if (r < 2) {
-            g.fill(cx, cy, cx + 1, cy + 1, color);
+            fillMark(g, cx, cy, cx + 1, cy + 1, color);
             return;
         }
         int step = Math.max(6, stepDeg);
@@ -526,7 +538,7 @@ public final class HmdSymbology {
         hLine(g, cx + rr - 1, cx + rr + 5, cy, color);
         vLine(g, cx, cy - rr - 5, cy - rr + 1, color);
         vLine(g, cx, cy + rr - 1, cy + rr + 5, color);
-        g.fill(cx - 1, cy - 1, cx + 2, cy + 2, color);
+        fillMark(g, cx - 1, cy - 1, cx + 2, cy + 2, color);
     }
 
     /** 航向误差条：中心=机头，菱形=目标方位。 */
