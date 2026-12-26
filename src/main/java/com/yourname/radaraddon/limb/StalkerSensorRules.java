@@ -16,6 +16,19 @@ final class StalkerSensorRules {
         return 56-34*obscurity;
     }
 
+    /** A bound S50 searches both ordinary and front infantry, just like its three mounted guns. */
+    static boolean infantry(boolean s50,boolean friendly,int side,boolean front) {
+        return SoldierSide.hittable(friendly ? SoldierSide.FRIENDLY : SoldierSide.ENEMY,false,side)
+                && (s50 || friendly || front);
+    }
+
+    /** The ordinary hand owns route retries and its GRAB_TICKS deadline. A long tail can travel
+     * considerably farther than a debug rig's 42 ticks at 0.82 blocks per tick. */
+    static boolean timedOut(boolean s50,boolean reaching,long age,int stalled,int handLimit) {
+        if (!reaching) return age>140;
+        return s50 ? age>handLimit : age>42 || stalled>9;
+    }
+
     /** Even the outer gun search (vision + 16) fits within one 8192 squared-block band. */
     static double priority(double distanceSq,boolean marked,boolean shaken) {
         return distanceSq-(marked ? 16384 : shaken ? 8192 : 0);

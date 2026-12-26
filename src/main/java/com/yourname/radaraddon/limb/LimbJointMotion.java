@@ -13,7 +13,7 @@ final class LimbJointMotion {
     private long last=Long.MIN_VALUE;
     private int constrained;
     private boolean crowded;
-    boolean contactTip;
+    boolean contactTip,socket;
     private final double[] knuckle=new double[3], tipHit=new double[5];
 
     LimbJointMotion(int joints) {
@@ -50,6 +50,13 @@ final class LimbJointMotion {
                 travel[j]=reach;
             }
             for (int i=0;i<angle.length;i++) {
+                // The first square spar is keyed by a slot of exactly its own width.
+                // A tiny nonzero yaw after a resync used to bounce between the walls,
+                // cancelling the entire chain on every substep. Centre this axis only.
+                if (socket && i==1) {
+                    next[i]=angle[i]-clamp(angle[i],vmax*DT);
+                    continue;
+                }
                 double goal=Double.isFinite(desired[i]) ? limit(h,i,desired[i]) : angle[i];
                 double acc=clamp(k*(goal-angle[i])-c*velocity[i],amax);
                 double v=clamp(velocity[i]+acc*DT,vmax);
@@ -163,6 +170,8 @@ final class LimbJointMotion {
         double x=a[0]+hit[4]*(b[0]-a[0]), y=a[1]+hit[4]*(b[1]-a[1]), z=a[2]+hit[4]*(b[2]-a[2]);
         double sum=0;
         for (int i=0;i<2*j+2;i++) {
+            // A wall impulse must not reintroduce motion along the keyed axis.
+            if (socket && i==1) { gradient[i]=0; continue; }
             double[] p=pose.point[i/2], u=pose.axes[i];
             double dx=x-p[0],dy=y-p[1],dz=z-p[2];
             double g=Math.toRadians(hit[1]*(u[1]*dz-u[2]*dy)+hit[2]*(u[2]*dx-u[0]*dz)+hit[3]*(u[0]*dy-u[1]*dx));

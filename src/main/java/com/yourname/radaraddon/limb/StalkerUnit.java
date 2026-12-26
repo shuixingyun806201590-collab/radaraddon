@@ -2,6 +2,7 @@ package com.yourname.radaraddon.limb;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.soldier.BionicSignals;
+import com.yourname.radaraddon.campaign.soldier.FriendlySoldier;
 import com.yourname.radaraddon.crew.CrewDrive;
 import com.yourname.radaraddon.limb.damage.LimbDamageCore;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -27,6 +28,7 @@ final class StalkerUnit {
     private final long id;
     private final boolean friendly;
     private final BlockPos[] parts;
+    private final Vec3 localEye;
     private final StalkerSense sense=new StalkerSense();
     private final StalkerBrain brain=new StalkerBrain();
     private final StalkerDrive drive=new StalkerDrive();
@@ -39,6 +41,10 @@ final class StalkerUnit {
     private UUID pursuing;
     private long started, nextServo, nextScrape, nextSpark;
     private int slams, stalled;
+    private double tailRate, rootPitch;
+    private int tailSections;
+    private boolean lifted;
+    private final double[] watchGoal=new double[3];
     private boolean aimed, gripping, struck;
 
     private StalkerUnit(ServerLevel level,long id,boolean friendly,BlockPos[] parts) {
@@ -46,6 +52,7 @@ final class StalkerUnit {
         dimension=level.dimension();
         this.friendly=friendly;
         this.parts=parts;
+        localEye=Vec3.atCenterOf(parts[4]).add(0,.65,0);
         sense.team=friendly ? 1 : 0;
     }
 
@@ -71,7 +78,7 @@ final class StalkerUnit {
         for (var unit:ACTIVE.values()) {
             if (unit.leap==null || !unit.leap.available(now) || unit.friendly!=friendly
                     || !unit.dimension.equals(level.dimension()) || !unit.owner.ready() || unit.pursuing!=null
-                    || unit.drive.climbing() || unit.arm==null
+                    || unit.drive.climbing() || unit.arm==null || !unit.lifted
                     || unit.arm.busy() && unit.arm.task()!=LimbTentacle.TASK_GRIP || unit.sense.lostLegs>1
                     || unit.sense.tailLost || unit.sense.health<StalkerBrain.WOUNDED) continue;
             Object ship=VsPhysics.loadedShipById(level,unit.id);
@@ -97,6 +104,7 @@ final class StalkerUnit {
         if (ACTIVE.size()>=MAX_ACTIVE || ACTIVE.containsKey(id)) return false;
         StalkerUnit unit=new StalkerUnit(level,id,owner.friendly(),parts);
         unit.owner=owner;
+        unit.sense.s50=true;
         unit.leap=new StalkerLeap(id,owner.friendly());
         unit.guns=new StalkerGuns(owner.position());
         unit.candidates=new StalkerGunTargets(owner.position());
@@ -119,10 +127,41 @@ final class StalkerUnit {
         if (old==null) return "猎杀蛛未启用";
         return "Stalker " + (old.friendly ? "友方 " : "敌方 ") + NAMES[old.brain.state]
                     + (old.leap==null ? "" : "  "+old.leap.phase())
-                    + "  断腿 " + old.sense.lostLegs + "  尾爪 " + (old.sense.tailLost ? "离线" : "正常")
+                    + "  断腿 " + old.sense.lostLegs + "  尾爪 " + (old.sense.tailLost ? "离线"
+                    : old.sense.s50 && !old.lifted ? "抬起中" : "正常")
                     + "  完整度 " + Math.round(100*old.sense.health) + "%"
-                    + "  目标 " + old.sense.targetId + "  暴雨 " + Math.round(100*old.sense.storm)
+                    + "  目标 " + old.sense.targetId + (old.sense.s50 ? old.tailStatus() : "")
+                    + "  暴雨 " + Math.round(100*old.sense.storm)
                     + "%  核霾 " + Math.round(100*old.sense.nukeHaze)+"%";
+    }
+
+    /** Format diagnostics on request only. A bound controller alone does not prove a joint is moving. */
+    private String tailStatus() {
+        if (arm==null) return "  尾爪不可用";
+        String kind=sensor.prey instanceof FriendlySoldier ? "友军步兵" : sense.infantry ? "敌军步兵"
+                : sense.player ? "玩家" : sense.heavy ? "载具" : "无";
+        String action=switch (arm.task()) {
+            case LimbTentacle.TASK_GRIP -> arm.crawlShut() ? "抓地承重" : "探抓支点";
+            case LimbTentacle.TASK_GRAB -> "追抓";
+            case LimbTentacle.TASK_HOLD -> "已抓牢";
+            case LimbTentacle.TASK_SLAM -> "砸击";
+            case LimbTentacle.TASK_FLING -> "抛掷";
+            default -> arm.mode()==LimbTentacle.REST ? "待命" : sense.visible ? "瞄准" : "抬尾巡视";
+        };
+        int blocked=LimbTentacleClearance.heldLast(parts[4]);
+        Vec3 goal=arm.target(), grip=arm.grip();
+        String gate=leap.busy() ? leap.phase() : grip==null || !(arm.reach()>0) ? "等待机械臂更新"
+                : !lifted ? "抬尾出槽"
+                : sense.lostLegs>0 || sense.health<StalkerBrain.WOUNDED ? "受损"
+                : sense.supporting ? "支撑优先" : pursuing!=null ? "执行中" : !sense.visible ? "无可见目标"
+                : sense.heavy ? "重装绕侧" : sense.covered ? "遮挡" : sense.frontFire ? "避开火线"
+                : sense.range>StalkerBrain.strikeRange(sense) ? "未进抓距"
+                : brain.recovering(sense.now) ? "重试冷却" : "准备出击";
+        return " "+kind+(sense.visible ? " 距离"+Math.round(sense.range) : "")
+                +"  抓距"+Math.round(StalkerBrain.strikeRange(sense))+"  "+gate+"  "+action
+                +" 根俯仰"+Math.round(rootPitch)+"° "+Math.round(tailRate)+"°/秒"
+                +(goal!=null && grip!=null ? " 爪差"+Math.round(grip.distanceTo(goal)*10)/10.0 : "")
+                +(blocked>0 ? " 碰撞限位"+blocked : arm.obstructed() ? " 避障中" : "");
     }
 
     static String command(ServerLevel level,LimbBaseBlockEntity base,String op) {
@@ -250,6 +289,8 @@ final class StalkerUnit {
         LimbBaseBlockEntity tail=null;
         LimbTentacle current=null;
         double angular=0;
+        double elbow=0;
+        tailRate=rootPitch=0;
         for (int i=0;i<parts.length;i++) {
             BlockPos p=parts[i];
             if (!level.hasChunkAt(p)) return false;
@@ -267,6 +308,7 @@ final class StalkerUnit {
                 if (base==null) base=p;
             } else if (b.tentacle() && !b.lance() && b.legUsable()) {
                 tail=b;
+                tailSections=b.slide.sections;
                 current=b.tentacleControl();
                 sense.tailLost=current==null;
             }
@@ -275,12 +317,23 @@ final class StalkerUnit {
             if (owner==null && damage.usable()) for (int j=0;j<damage.size();j++)
                 sense.health=Math.min(sense.health,damage.hp(j)/LimbDamageCore.FULL);
             var servo=b.servo();
-            if (servo!=null) for (int j=0;j<servo.size();j++)
-                angular=Math.max(angular,Math.abs(servo.value(j)-servo.value(j,0))*20);
+            if (servo!=null) for (int j=0;j<servo.size();j++) {
+                double rate=Math.abs(servo.value(j)-servo.value(j,0))*20;
+                angular=Math.max(angular,rate);
+                if (i==4) {
+                    tailRate=Math.max(tailRate,rate);
+                    if (j==0) rootPitch=servo.value(j);
+                    if (j==2) elbow=servo.value(j);
+                }
+            }
         }
-        if (base==null || !LimbCoreWalkers.enabled(id)) return false;
+        var walker=LimbCoreWalkers.walker(id);
+        if (base==null || walker==null) return false;
         if (arm!=null && current!=arm && pursuing!=null) arm.release();
+        if (arm!=current) { lifted=false; aimed=false; }
         arm=current;
+        // Use the post-clearance servo values, including the second shaft.
+        if (sense.s50 && arm!=null) lifted=StalkerBrain.lifted(lifted,rootPitch,elbow);
         sense.reach=arm==null ? 0 : arm.reach();
         if (leap!=null && leap.busy()) {
             leap.tick(level,ship,origin,sense,arm,tail);
@@ -294,11 +347,13 @@ final class StalkerUnit {
         }
         sensor.bionic=leap!=null;
         sensor.marked=leap==null ? null : leap.focus(now);
-        Vec3 eye=VsPhysics.pointToWorld(ship,Vec3.atCenterOf(parts[4]).add(0,.65,0),false);
+        sensor.tracking=sense.s50 && pursuing!=null && arm!=null ? arm.grabTarget() : null;
+        Vec3 eye=VsPhysics.pointToWorld(ship,localEye,false);
         sensor.update(level,ship,eye==null ? origin : eye,friendly,sense);
         sense.missed=false;
         if (pursuing!=null) {
             boolean active=arm!=null && (pursuing.equals(arm.heldId()) || pursuing.equals(arm.grabTarget()));
+            if (sense.s50 && active && !gripping && arm.heldId()!=null) started=now;
             if (active && arm.mobSlams()>slams) {
                 slams=arm.mobSlams();
                 StalkerSounds.play(level,arm.grip(),StalkerSounds.IMPACT,.88f,1);
@@ -307,8 +362,9 @@ final class StalkerUnit {
             else stalled=0;
             if (!active || !(level.getEntity(pursuing) instanceof LivingEntity e)
                     || !StalkerPerception.mayHold(level,ship,friendly,e)
-                    || arm.grabTarget()!=null && (now-started>42 || stalled>9 || sensor.prey!=e || !sense.visible || sense.covered)
-                    || now-started>140 || sense.lostLegs>0 || sense.health<StalkerBrain.WOUNDED) {
+                    || arm.grabTarget()!=null && (sensor.prey!=e || !sense.visible || sense.covered)
+                    || StalkerSensorRules.timedOut(sense.s50,arm.grabTarget()!=null,now-started,stalled,LimbTentacle.GRAB_TICKS)
+                    || sense.lostLegs>0 || sense.health<StalkerBrain.WOUNDED) {
                 if (active) arm.release();
                 sense.missed=!gripping;
                 pursuing=null;
@@ -316,7 +372,10 @@ final class StalkerUnit {
         }
         sense.busy=pursuing!=null;
         // A borrowed claw supports the walker. Do not brake the legs or promise a strike until it is free.
-        if (arm!=null && arm.task()==LimbTentacle.TASK_GRIP) sense.reach=0;
+        boolean borrowed=arm!=null && arm.task()==LimbTentacle.TASK_GRIP;
+        sense.supporting=sense.s50 && (drive.climbing() || borrowed
+                || walker.planner()!=null && walker.planner().needsGrip());
+        if (borrowed || sense.supporting || sense.s50 && !lifted) sense.reach=0;
         brain.tick(sense);
         drive.tick(level,ship,base,origin,sensor.target,brain,sense,leap);
         if (arm!=null) actuate(level,ship,origin,now);
@@ -358,7 +417,12 @@ final class StalkerUnit {
             }
             return;
         }
-        if (arm.busy()) return;
+        if (arm.busy() || sense.s50 && !lifted) return;
+        if (sense.supporting) {
+            if (aimed && arm.freeGuide()) arm.rest();
+            aimed=false;
+            return;
+        }
         if (brain.grab && sense.visible && !sense.covered && sensor.prey!=null
                 && StalkerPerception.mayHold(level,ship,friendly,sensor.prey)) {
             arm.hunt(sensor.prey,friendly);
@@ -378,6 +442,20 @@ final class StalkerUnit {
             arm.aim(goal,dir,brain.feint ? 170 : 85);
             arm.claw(true);
             aimed=true;
+        } else if (sense.s50 && !sense.visible && !drive.climbing() && arm.freeGuide()
+                && arm.reach()>tailSections && !arm.extracting()) {
+            // Keep the tip over the rear deck in the actual S50 frame. Stay within the unextended
+            // chain and use the normal IK, joint limits, obstruction tests and manual handoff.
+            double span=arm.reach()-tailSections;
+            double wave=(now/20.0+LimbTentacle.phaseOf(parts[4]))*Math.PI*2*LimbTentacle.WAVE_HZ;
+            StalkerBrain.watch(watchGoal,span,wave,LimbTentacle.WAVE_PITCH,LimbTentacle.WAVE_YAW);
+            BlockPos p=parts[4];
+            Vec3 watch=VsPhysics.pointToWorld(ship,new Vec3(p.getX()+watchGoal[0],p.getY()+watchGoal[1],p.getZ()+watchGoal[2]),false);
+            if (watch!=null && Double.isFinite(watch.lengthSqr())) {
+                arm.aim(watch,null,85);
+                arm.claw(false);
+                aimed=true;
+            }
         } else if (aimed) {
             arm.rest();
             aimed=false;

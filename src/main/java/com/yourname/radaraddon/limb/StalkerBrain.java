@@ -19,6 +19,28 @@ public final class StalkerBrain {
     private int target = -1, team, attempts;
     private boolean armed;
 
+    static double strikeRange(StalkerSense s) {
+        double fog = Math.max(unit(s.nukeHaze), 0.25 * unit(s.rain) + 0.75 * unit(s.storm));
+        return Double.isFinite(s.reach) && s.reach>0 ? s.reach * (0.92 - 0.23 * fog) : 0;
+    }
+
+    boolean recovering(long now) { return now<retryAt; }
+
+    /** Check the actual shafts, not the claw height or an elapsed timer. With the yaw
+     * centred at launch, 9 degrees at the base and 22 cumulative raise the first
+     * thin link by over four blocks. The channel walls still constrain both spars. */
+    static boolean lifted(boolean wasLifted,double pitch,double elbow) {
+        return wasLifted || Double.isFinite(pitch) && Double.isFinite(elbow)
+                && pitch>=9 && pitch+elbow>=22;
+    }
+
+    /** Body-local goal measured from the S50 socket. No extension or spare reach needed to scan. */
+    static void watch(double[] goal,double span,double wave,double pitch,double yaw) {
+        goal[0]=.5+span*.55;
+        goal[1]=.5+span*(.62+Math.sin(Math.toRadians(pitch))*Math.cos(wave));
+        goal[2]=.5+span*Math.sin(Math.toRadians(yaw))*Math.sin(wave);
+    }
+
     public void tick(StalkerSense s) {
         long now = s.now;
         alert = charge = grab = false;
@@ -72,6 +94,8 @@ public final class StalkerBrain {
             }
             return;
         }
+        // The mounted scorpion keeps watching while its legs circle a firing lane.
+        look = s.s50 && !s.supporting;
         if (target != s.targetId) {
             target = s.targetId;
             armed = false;
@@ -85,18 +109,18 @@ public final class StalkerBrain {
         seen = now;
         if (now < stareEnd) {
             state = STARE;
-            look = now >= lookAt;
+            look |= now >= lookAt;
             speed = 0;
             return;
         }
 
         double reach = Double.isFinite(s.reach) && s.reach > 0 ? s.reach : 0;
         boolean exposed = s.heavy || s.frontFire || s.covered;
-        boolean solitary = s.isolated || s.player || s.priority;
-        boolean close = reach > 0 && s.range <= reach * (0.92 - 0.23 * fog);
+        boolean close = reach > 0 && s.range <= strikeRange(s);
+        boolean canPick = s.isolated || s.player || s.priority || s.s50 && s.infantry && close;
         // Hard safety gates win over utility and interrupt a pending lunge.
-        if (armed && (exposed || !solitary || !close)) evade(now);
-        if (exposed || now < retryAt || reach == 0) {
+        if (armed && (exposed || !canPick || !close || s.supporting)) evade(now);
+        if (exposed || now < retryAt || reach == 0 || s.supporting) {
             bypass(now, (s.heavy || s.frontFire) && s.range < Math.max(4, 0.55 * reach));
             return;
         }
@@ -105,10 +129,10 @@ public final class StalkerBrain {
         // alternating aim and movement near the boundary between two choices.
         double proximity = 1 - unit(s.range / (2 * reach));
         double stalk = 0.50 - 0.22 * proximity + (state == STALK ? 0.06 : 0);
-        double flank = 0.18 + 0.45 * fog + (solitary ? 0 : 0.60) + (state == FLANK ? 0.06 : 0);
-        double engage = 0.11 + 0.64 * proximity + (solitary ? 0.12 : 0)
+        double flank = 0.18 + 0.45 * fog + (canPick ? 0 : 0.60) + (state == FLANK ? 0.06 : 0);
+        double engage = 0.11 + 0.64 * proximity + (canPick ? 0.12 : 0)
                 + (close ? 0.33 : 0) + (state == ENGAGE ? 0.06 : 0);
-        if (flank >= Math.max(stalk, engage) || !solitary) {
+        if (flank >= Math.max(stalk, engage) || !canPick) {
             bypass(now, false);
         } else if (stalk > engage) {
             state = STALK;
