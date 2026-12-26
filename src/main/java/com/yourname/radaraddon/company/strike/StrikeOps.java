@@ -237,6 +237,11 @@ public final class StrikeOps {
                 StrikeConfig.REQUIRED_YIELD);
         String tail = r.payout >= 0 ? "，回电台合同页领 " + r.payout + " 券" : "，罚款 " + (-r.payout) + " 券（回电台结清）";
         notifyMembers(server, p, head + tail);
+        if(!abandon && r.payout>0)
+            com.yourname.radaraddon.campaign.FieldDispatchData.urgent(server.overworld(),"special",
+                    "轰炸行动完成，战果评级为 "+r.grade.zh());
+        else if(!abandon && c.failed && now>=c.strike.deadlineTick)
+            com.yourname.radaraddon.campaign.FieldDispatchData.hit(server.overworld(),"missed");
         recount(server);
     }
 
@@ -259,7 +264,9 @@ public final class StrikeOps {
             }
             settle(player.server, p, c, now, false);
         }
-        p.ensureDay(System.currentTimeMillis());
+        long dayNow=System.currentTimeMillis();
+        com.yourname.radaraddon.campaign.DispatchFront.expireOffers(player.server.overworld(),p,dayNow);
+        p.ensureDay(dayNow);
         int room = Math.max(0, CompanyOps.dailyCap(p.tradeRep) - p.dayNetProfit);
         // user 11-09 "我身上有钱为什么不能结清": fines are paid like ship purchases - the shipyard balance (货款余额) first, then
         // the cheques in the backpack (ChequeCurrency.payable/pay); the old code looked at backpack cheques only

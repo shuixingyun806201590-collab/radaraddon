@@ -47,11 +47,19 @@ final class LiftFlight {
     boolean friendly(){return side<0;}
     boolean aboard(){for(var c:cargo)if(c.state==ABOARD)return true;return false;}
     void destroy(ServerLevel l) {
+        destroy(l,true);
+    }
+    private void destroy(ServerLevel l,boolean intercepted) {
+        boolean cargoLost=intercepted && active() && aboard();
         for(var c:cargo){
             if(c.state==ABOARD)c.landing=CampaignSavedData.get(l).clock;
             c.state=shotDown(c.state);
         }
         gone=true;unload(l);
+        if(cargoLost) {
+            if(friendly()) FieldDispatchData.hit(l,"starved");
+            else FieldDispatchData.urgent(l,"special","敌方伊尔-76 在空投前被截击，前线增援未能送达");
+        }
     }
     void unload(ServerLevel l){
         if(plane!=null){plane.remove(l);plane=null;}
@@ -99,7 +107,7 @@ final class LiftFlight {
         }
         if(plane!=null){
             int result=plane.tick(l,loaded);
-            if(result<0 || result==1){destroy(l);return attempted;}
+            if(result<0 || result==1){destroy(l,result<0);return attempted;}
             if(result==2){
                 failedStage=true;unload(l);
             }else{

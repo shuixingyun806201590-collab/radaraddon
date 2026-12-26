@@ -49,8 +49,7 @@ public class CompanyHallScreen extends Screen {
     private final CameraRig camera=new CameraRig();
     private final SpriteSheetPlayer operator=new SpriteSheetPlayer();
     private HallCanvas view;
-    private boolean factoryRequested,editorRequested,returning;
-    private long paperDeadline,paperErrorUntil;
+    private boolean factoryRequested,returning;
     private HallInbox inbox=new HallInbox(false,false,-1);
     private HallCanvas desk;
     private boolean quickList, powered;
@@ -175,7 +174,6 @@ public class CompanyHallScreen extends Screen {
         if(returning && tab==HallTab.HALL) {
             camera.pull(net.minecraft.Util.getMillis());
             returning=false;
-            paperDeadline=0;
         }
         setFocused(null);
         centerTree=true;
@@ -188,7 +186,7 @@ public class CompanyHallScreen extends Screen {
         railTalk = addRenderableWidget(new HallTerminalButton(railX, railY, w, rowH, 0, "对话", "CHANNEL 07", b -> playTalk()));
         railTech = addRenderableWidget(new HallTerminalButton(railX, railY+pitch, w, rowH, 1, "科技", "RESEARCH", b -> activate(HallDeskHotspot.TERMINAL,false)));
         railFactory = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*2, w, rowH, 2, "工厂", "PRODUCTION", b -> activate(HallDeskHotspot.TERMINAL,true)));
-        railNews = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*3, w, rowH, 3, "报纸", "DAILY", b -> openNews(true)));
+        railNews = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*3, w, rowH, 3, "简报", "DISPATCH", b -> activate(HallDeskHotspot.NEWS,false)));
         railContracts = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*4, w, rowH, 4, "合同", "CONTRACTS", b -> activate(HallDeskHotspot.FOLDER,false)));
         railOperations = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*5, w, rowH, 5, "战略计划", "OPERATIONS", b -> activate(HallDeskHotspot.MAP,false)));
         addRenderableWidget(new HallTerminalButton(railX,railY+pitch*6,w,rowH,6,"教程","MANUAL",
@@ -233,14 +231,9 @@ public class CompanyHallScreen extends Screen {
         syncUntil=net.minecraft.Util.getMillis()+1800;
     }
 
-    private void openNews(boolean allowEditor) {
-        editorRequested=allowEditor;
-        activate(HallDeskHotspot.NEWS,false);
-    }
-
     private void activate(HallDeskHotspot target,boolean factory) {
         if(camera.active()) return;
-        if(target==HallDeskHotspot.MILU) { playTalk(); return; }
+        if(target==HallDeskHotspot.MILU) { FieldDispatchClient.milu(); playTalk(); return; }
         if(target==HallDeskHotspot.RADAR) { refreshSituation(); return; }
         if(!camera.push(target,net.minecraft.Util.getMillis())) return;
         factoryRequested=factory;
@@ -265,25 +258,9 @@ public class CompanyHallScreen extends Screen {
             case TERMINAL -> setTab(factoryRequested ? HallTab.FACTORY : HallTab.TECH);
             case FOLDER -> setTab(HallTab.CONTRACTS);
             case MAP -> minecraft.setScreen(new com.yourname.radaraddon.campaign.client.OperationScreen(this,hallPos));
-            case NEWS -> {
-                if(!snap.taovOk) { paperFailed(now); return; }
-                paperDeadline=now+4000;
-                RadarAddonNetwork.sendToServer(new GalActionPacket(GalActionPacket.Op.NEWS_OPEN,"","",editorRequested?"auto":"daily"));
-                editorRequested=false;
-            }
+            case NEWS -> minecraft.setScreen(new FieldDispatchScreen(this));
             default -> camera.pull(now);
         }
-    }
-    private void paperFailed(long now) {
-        paperDeadline=0;
-        paperErrorUntil=now+3200;
-        editorRequested=false;
-        camera.pull(now);
-        HallAudio.GLITCH.play();
-    }
-
-    boolean expectingPaper() {
-        return camera.held() && camera.target()==HallDeskHotspot.NEWS && paperDeadline>0;
     }
 
     @Override public boolean keyPressed(int key,int scan,int mods) {
@@ -291,8 +268,6 @@ public class CompanyHallScreen extends Screen {
         if(tab==HallTab.HALL && camera.active()) {
             if(key==GLFW.GLFW_KEY_ESCAPE) {
                 camera.pull(net.minecraft.Util.getMillis());
-                editorRequested=false;
-                paperDeadline=0;
             }
             return true;
         }
@@ -303,7 +278,10 @@ public class CompanyHallScreen extends Screen {
         return super.keyPressed(key,scan,mods);
     }
 
+    void dispatchTimeout() { HallAudio.GLITCH.play(); }
+
     private void syncHall() {
+        FieldDispatchClient.status(hallPos);
         RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.REFRESH, ""));
         RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.REFRESH, null, 0, ""));
     }
@@ -442,8 +420,6 @@ public class CompanyHallScreen extends Screen {
     public void tick() {
         super.tick();
         if(tab==HallTab.HALL) {
-            long now=net.minecraft.Util.getMillis();
-            if(expectingPaper() && now>=paperDeadline) paperFailed(now);
             inbox=HallInbox.read(snap);
             if(++deskTicks%40==0)
                 RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.REFRESH,null,2,""));
@@ -578,12 +554,10 @@ public class CompanyHallScreen extends Screen {
         if(alert>lastAlert) HallAudio.ALERT.play();
         lastAlert=alert;
         String line;
-        if(now<paperErrorUntil) line="日报未能接通，请检查报社连接后重试。";
-        else if(now<syncUntil) line="正在校准频道，同步最新态势。";
-        else if(!snap.taovOk && (hover==HallDeskHotspot.NEWS || quickList)) line="未接通 TAOV，战地日报暂不可用。";
+        if(now<syncUntil) line="正在校准频道，同步最新态势。";
         else if(hint && hover==HallDeskHotspot.FOLDER && inbox.claimable()) line="特殊行动的奖金已经备好，打开档案夹领取吧。";
         else if(hint && hover==HallDeskHotspot.FOLDER && inbox.special()) line="有份特殊行动等你签字，目标资料夹在里面。";
-        else if(hint && hover==HallDeskHotspot.NEWS && inbox.unread()) line="新一期战地日报到了，看看头版吧。";
+        else if(hint && hover==HallDeskHotspot.NEWS && inbox.unread()) line="新一期战地简报到了，看看头版吧。";
         else if(hint) line=hover.hint;
         else if(urgent) line="行动时限快到了，请尽快核对目标。";
         else if(intel.justLost()) line="刚收到失守报告，先看一眼作战图。";
@@ -593,7 +567,7 @@ public class CompanyHallScreen extends Screen {
         else if(hover!=null && hover!=HallDeskHotspot.MILU) line=hover.hint;
         else if(inbox.claimable()) line="特殊行动有奖金待领，左手边的档案夹里有结算单。";
         else if(inbox.special()) line="有份特殊行动，左手边的档案夹里有详情。";
-        else if(inbox.unread()) line="新一期战地日报到了。";
+        else if(inbox.unread()) line="新一期战地简报到了。";
         else if(intel.capitalReady()) line="外围城市已拿下，下一站就是首都。";
         else if(snap.pendingMoney>0 || snap.pendingRp>0) line="有战役奖励待领，翻开左边的文件夹吧。";
         else if(!report.text().isBlank() && report.focus()!=null) line=report.text();
@@ -1458,7 +1432,6 @@ public class CompanyHallScreen extends Screen {
             if(!quickList && !toggleList.isMouseOver(mx,my)) {
                 var target=view.hit(mx,my);
                 if(target==null || button!=0 && !(button==1 && target==HallDeskHotspot.TERMINAL)) return false;
-                if(target==HallDeskHotspot.NEWS) editorRequested=false;
                 activate(target,button==1);
                 return true;
             }

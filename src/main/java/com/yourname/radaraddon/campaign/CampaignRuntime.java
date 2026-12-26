@@ -37,7 +37,9 @@ public final class CampaignRuntime {
     public static boolean componentAlive(CampaignSavedData d,CampaignNode n,CampaignKind k){CampaignUnit u=component(d,n,k);return u!=null&&u.alive();}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!(e.level instanceof ServerLevel l)||!VsPhysics.isLiveLevel(l)||l.dimension()!=Level.OVERWORLD)return;
-        CampaignSavedData d=CampaignSavedData.get(l);if(!d.enabled){CampaignFronts.inactive(l);CampaignVillageFarWork.clear(l);VillageContinuation.clear(l);CampaignConvoys.hold(l,true);return;}boolean held=d.paused||l.players().stream().noneMatch(p->observer(l,p));CampaignBodies.holdAll(l,d,held);CampaignConvoys.hold(l,held);if(held){CampaignVillageFarWork.clear(l);VillageContinuation.clear(l);for(CampaignUnit unit:d.units.values())if(unit.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(unit.pos));return;}
+        CampaignSavedData d=CampaignSavedData.get(l);
+        if(l.getGameTime()%20==0) FieldDispatchData.calendar(l,d);
+        if(!d.enabled){CampaignFronts.inactive(l);CampaignVillageFarWork.clear(l);VillageContinuation.clear(l);CampaignConvoys.hold(l,true);return;}boolean held=d.paused||l.players().stream().noneMatch(p->observer(l,p));CampaignBodies.holdAll(l,d,held);CampaignConvoys.hold(l,held);if(held){CampaignVillageFarWork.clear(l);VillageContinuation.clear(l);for(CampaignUnit unit:d.units.values())if(unit.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(unit.pos));return;}
         CampaignBudget.begin(d.tickPace);
         try{run(l,d);}finally{CampaignBudget.end(d.clock);}
     }
@@ -50,6 +52,7 @@ public final class CampaignRuntime {
     }
     private static void run(ServerLevel l,CampaignSavedData d){
         d.clock++;
+        if(d.initialized && d.clock%48000==0) FieldDispatchData.recon(l,d);
         if(d.clock%20==0&&CampaignNuke.prune(d))d.setDirty(); // fallout zones last 3 h (user 10-26)
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.setEnabled(true);
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.prepare(l);

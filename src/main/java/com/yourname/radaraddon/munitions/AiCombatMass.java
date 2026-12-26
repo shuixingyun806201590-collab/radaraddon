@@ -455,6 +455,7 @@ public final class AiCombatMass {
 		if (posted > 0.0 && level != null && !Boolean.TRUE.equals(SINKING.get())) {
 			try {
 				ShipDamageEvents.mass(level, shipId, source, posted);
+				com.yourname.radaraddon.campaign.DispatchCombat.hull(level,shipId,source,posted);
 				com.yourname.radaraddon.observer.ReplayCombatHooks.contact(level,source,shipId,at);
                 if (source != null) com.yourname.radaraddon.deadlystrike.DsLearnHits.ship(
                         level, source.getUUID(), shipId, posted, false);

@@ -604,6 +604,7 @@ public final class CampaignCitySiege {
             boolean won=lost<city.sectors;
             raid.end(sd,won,d.clock);
             finish(l,d,sd,slot,won);
+            if(!won) FieldDispatchData.urgent(l,"lost",townName(CampaignCityData.get(l),slot)+"未能守住，敌军已占领全部街区");
             all(l,won?"§a[守城] 反攻结束，防守成功":"§c[守城] 城市失守");
             return;
         }
@@ -728,7 +729,11 @@ public final class CampaignCitySiege {
         if (infantry != null && !city.won())
             com.yourname.radaraddon.campaign.soldier.SiegePosts.step(l,slot,sec,city,near,d.clock);
 
-        if (events(l, d, cd, slot, city, sec, recent, here, town)) { finish(l, d, sd, slot, true); return; }
+        if (events(l, d, cd, slot, city, sec, recent, here, town)) {
+            finish(l, d, sd, slot, true);
+            FieldDispatchData.urgent(l,"city",townName(cd,slot)+"已解放，城区与机场易主");
+            return;
+        }
         steer(l, d, slot, c, inTown);
         airTrace(l, d, slot);
         if (d.clock % 100 == 0) director(l, d, cd, slot, city, sec, inTown, liveTanks, contact);

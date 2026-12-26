@@ -147,6 +147,7 @@ public final class WorldTechOps {
             }
         }
         if (completed) {
+            com.yourname.radaraddon.campaign.DispatchFront.researchCompleted(server.overworld());
             var next=stages(data,catalog);
             if(next.current>phase.current) broadcast(server,"§a全服研究进入阶段 "+next.title(next.current));
         }

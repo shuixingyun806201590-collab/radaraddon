@@ -49,15 +49,15 @@ final class HallTransition {
 
     private static void paper(GuiGraphics g,boolean fax,int feed,double time,HallDeskIntel intel,HallInbox inbox) {
         int ink=fax?0xff15362b:0xffc6f6da;
-        int base=fax?0xffdce9d7:0xff09281f;
+        int base=fax?0xffd8d5c7:0xff09281f;
         int top=100-feed;
         g.fill(-155,top+6,166,106,0x80020a06);
         g.fill(-160,top,160,100,base);
         if(feed<36) return;
         var font=Minecraft.getInstance().font;
         g.fill(-145,top+8,145,top+10,ink);
-        g.drawString(font,fax?"战 地 日 报":"特 殊 行 动",-143,top+16,ink,false);
-        String code=fax?"FIELD REPORT    /    07":"OPS    /    07";
+        g.drawString(font,fax?"战 地 简 报":"特 殊 行 动",-143,top+16,ink,false);
+        String code=fax?"FIELD DISPATCH    /    07":"OPS    /    07";
         g.drawString(font,code,142-font.width(code),top+16,ink,false);
         g.fill(-145,top+29,145,top+30,ink);
         int rule=fax?0x5615362b:0x8846e6a2;
@@ -87,7 +87,7 @@ final class HallTransition {
             if(feed>=163) {
                 int stamp=fax?0xff965431:GOLD;
                 g.fill(31,y+85,142,y+101,stamp);
-                g.drawString(font,fax?"正在接收本期日报":"行动档案  /  07",36,y+89,base,false);
+                g.drawString(font,fax?"正在接收本期简报":"行动档案  /  07",36,y+89,base,false);
             }
             if(feed>=179) {
                 String caption=intel.total()>0?"已占领 "+intel.held()+" / "+intel.total():"战略计划";

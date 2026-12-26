@@ -42,7 +42,9 @@ public final class CompanyOps {
         // CALL-1：一人一档，打开电台就有（不再需要成立/加入公司）
         CompanyProfile p = data.personal(player.getUUID(), player.getGameProfile().getName());
         if (p != null) {
-            p.ensureDay(System.currentTimeMillis());
+            long dayNow=System.currentTimeMillis();
+            com.yourname.radaraddon.campaign.DispatchFront.expireOffers(player.server.overworld(),p,dayNow);
+            p.ensureDay(dayNow);
             ensureOffers(player, p);
             s.hasCompany = true;
             s.companyId = p.id;
@@ -223,6 +225,7 @@ public final class CompanyOps {
         long now = System.currentTimeMillis();
         boolean dirty = false;
         for (CompanyProfile p : data.companies.values()) {
+            com.yourname.radaraddon.campaign.DispatchFront.expireOffers(sl,p,now);
             p.ensureDay(now);
             for (CompanyContract c : p.contracts) {
                 if (!c.active()) continue;
@@ -253,7 +256,9 @@ public final class CompanyOps {
     }
 
     static void ensureOffers(ServerPlayer player, CompanyProfile p) {
-        p.ensureDay(System.currentTimeMillis());
+        long dayNow=System.currentTimeMillis();
+        com.yourname.radaraddon.campaign.DispatchFront.expireOffers(player.server.overworld(),p,dayNow);
+        p.ensureDay(dayNow);
         if (!p.offers.isEmpty()) return;
         // STRIKE-1：轰炸单不依赖 TAOV（目标是战役城市）
         boolean strikes = StrikeOps.addOffers(player.server, p);
@@ -346,7 +351,9 @@ public final class CompanyOps {
     }
 
     private static String pay(ServerPlayer player, CompanyProfile p, CompanyContract c) {
-        p.ensureDay(System.currentTimeMillis());
+        long dayNow=System.currentTimeMillis();
+        com.yourname.radaraddon.campaign.DispatchFront.expireOffers(player.server.overworld(),p,dayNow);
+        p.ensureDay(dayNow);
         int cap = dailyCap(p.tradeRep);
         int room = Math.max(0, cap - p.dayNetProfit);
         int pay = Math.min(c.bonusCheque, room);
