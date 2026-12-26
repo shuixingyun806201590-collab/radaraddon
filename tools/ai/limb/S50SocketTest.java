@@ -128,7 +128,10 @@ public final class S50SocketTest implements LimbCapsuleField {
                 ik.motion(3,h,rest,motion.desired,goal,null,null,null,comfort,null,false,false,false,true);
             }
             step(i,raised<0?LimbJointMotion.IDLE:LimbJointMotion.TRACK);
-            if (raised<0 && values[0]>=12) raised=i;
+            if (raised<0) {
+                check(values[0]<11.5,"housing clearance");
+                if (StalkerBrain.lifted(false,values[0],values[2])) raised=i;
+            }
             double[] tip=motion.pose.point[15];
             if (i>50 && i<200) { low=Math.min(low,tip[2]); high=Math.max(high,tip[2]); }
             if (i>=200) front=Math.min(front,tip[0]);

@@ -26,10 +26,12 @@ public final class StalkerBrain {
 
     boolean recovering(long now) { return now<retryAt; }
 
-    /** The S50's next 3x3 hinge is eight blocks behind its root. At 12 degrees its centre
-     * has risen 1.66 blocks, just beyond half the socket width. Re-arm only on a new chain. */
-    static boolean lifted(boolean wasLifted,double pitch) {
-        return wasLifted || Double.isFinite(pitch) && pitch>=12;
+    /** Check the actual shafts, not the claw height or an elapsed timer. With the yaw
+     * centred at launch, 9 degrees at the base and 22 cumulative raise the first
+     * thin link by over four blocks. The channel walls still constrain both spars. */
+    static boolean lifted(boolean wasLifted,double pitch,double elbow) {
+        return wasLifted || Double.isFinite(pitch) && Double.isFinite(elbow)
+                && pitch>=9 && pitch+elbow>=22;
     }
 
     /** Body-local goal measured from the S50 socket. No extension or spare reach needed to scan. */

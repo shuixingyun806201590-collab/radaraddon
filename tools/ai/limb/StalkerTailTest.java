@@ -87,9 +87,9 @@ public final class StalkerTailTest {
     }
 
     private static void patrol() {
-        check(!StalkerBrain.lifted(false,0) && !StalkerBrain.lifted(false,Double.NaN),"socket starts locked");
-        check(!StalkerBrain.lifted(false,8) && StalkerBrain.lifted(false,12),"lift before turning");
-        check(StalkerBrain.lifted(true,0),"do not re-latch a lowered grabbing arm");
+        check(!StalkerBrain.lifted(false,0,0) && !StalkerBrain.lifted(false,Double.NaN,21),"socket starts locked");
+        check(!StalkerBrain.lifted(false,8,20) && !StalkerBrain.lifted(false,10,0) && StalkerBrain.lifted(false,9,13),"lift before turning");
+        check(StalkerBrain.lifted(true,0,0),"do not re-latch a lowered grabbing arm");
         // Blueprint-local socket (-18,1,0) looks EAST. The two large joints occupy slices 1..3 and 9..11.
         int[][] h=new int[15][];
         h[0]=new int[]{1,-1,-1,3,0};

@@ -289,6 +289,7 @@ final class StalkerUnit {
         LimbBaseBlockEntity tail=null;
         LimbTentacle current=null;
         double angular=0;
+        double elbow=0;
         tailRate=rootPitch=0;
         for (int i=0;i<parts.length;i++) {
             BlockPos p=parts[i];
@@ -322,6 +323,7 @@ final class StalkerUnit {
                 if (i==4) {
                     tailRate=Math.max(tailRate,rate);
                     if (j==0) rootPitch=servo.value(j);
+                    if (j==2) elbow=servo.value(j);
                 }
             }
         }
@@ -330,9 +332,8 @@ final class StalkerUnit {
         if (arm!=null && current!=arm && pursuing!=null) arm.release();
         if (arm!=current) { lifted=false; aimed=false; }
         arm=current;
-        // Let normal standby lift the large socket vertically before looking sideways. Measure
-        // the real pitch, since a blocked joint must not be released by an elapsed-time guess.
-        if (sense.s50 && arm!=null) lifted=StalkerBrain.lifted(lifted,rootPitch);
+        // Use the post-clearance servo values, including the second shaft.
+        if (sense.s50 && arm!=null) lifted=StalkerBrain.lifted(lifted,rootPitch,elbow);
         sense.reach=arm==null ? 0 : arm.reach();
         if (leap!=null && leap.busy()) {
             leap.tick(level,ship,origin,sense,arm,tail);

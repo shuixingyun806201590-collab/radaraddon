@@ -20,7 +20,10 @@ final class S50TailSocket {
     // Give only the two shafts a centred idle intent. The ordinary spring, joint limits,
     // hull and terrain sweeps still decide how far the arm can actually rise.
     static void lift(double[] desired) {
-        desired[0]=Math.max(18,desired[0]);
+        // The rear corners of the housing hit the hull just below 12 degrees in the
+        // final per-block clearance check. Let the elbow carry the rest of the lift.
+        desired[0]=10;
+        desired[2]=Math.max(15,desired[2]);
         desired[1]=desired[3]=0;
     }
 
