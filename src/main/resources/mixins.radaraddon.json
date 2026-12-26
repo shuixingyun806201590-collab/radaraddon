@@ -253,6 +253,7 @@
         "create.MixinFlapDisplaySectionCycleLock"
     ],
     "client": [
+        "client.MixinIntegratedViewRelief",
         "client.MixinCumulusVanillaClouds",
         "client.MixinRegionalPrecipitation",
         "xaero.MixinXaeroVram",
