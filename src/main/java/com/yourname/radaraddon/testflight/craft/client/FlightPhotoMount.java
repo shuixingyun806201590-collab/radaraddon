@@ -1,6 +1,5 @@
 package com.yourname.radaraddon.testflight.craft.client;
 
-import com.yourname.radaraddon.LaserPodRackScan;
 import com.yourname.radaraddon.client.eo.FlightPhotoWeapons;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
@@ -13,6 +12,7 @@ import org.valkyrienskies.mod.common.world.RaycastUtilsKt;
 final class FlightPhotoMount {
     private static final int LEFT = -1, BELLY = 0, RIGHT = 1;
     private static final double CENTER_BAND = .22;
+    private static final Vec3 UP = new Vec3(0, 1, 0);
     private int station = LEFT, sampleTick;
     private long carrier;
     private double shoulder, belly, fromShoulder, fromBelly, elapsed;
@@ -31,17 +31,17 @@ final class FlightPhotoMount {
     String label() { return station == BELLY ? "BELLY / C" : station == RIGHT ? "WING / R" : "WING / L"; }
     Vec3 forward() { return forward; }
 
-    static int classify(double lat, double vert, double halfSpan, boolean bomb) {
+    static int classify(double lat, double halfSpan) {
         if (lat < -CENTER_BAND * halfSpan) return LEFT;
         if (lat > CENTER_BAND * halfSpan) return RIGHT;
-        return vert <= 0 || bomb ? BELLY : LEFT;
+        return BELLY;
     }
 
     private static int selected(Vec3 center, Vec3 right, double halfSpan) {
         var rack = FlightPhotoWeapons.selected(); // Current aircraft and loaded slot checked by the shared selector.
         if (rack == null || !rack.loaded() || rack.rackPos() == null) return LEFT;
         Vec3 offset = Vec3.atCenterOf(rack.rackPos()).subtract(center);
-        return classify(offset.dot(right), offset.y, halfSpan, LaserPodRackScan.isBombKind(rack.kind()));
+        return classify(offset.dot(right), halfSpan);
     }
 
     void compose(FlightPhotoGimbal gimbal, boolean tracking) {
@@ -49,7 +49,7 @@ final class FlightPhotoMount {
         compose = false;
     }
 
-    private static Vec3 right(Vec3 nose) { return new Vec3(-nose.z, 0, nose.x); }
+    static Vec3 right(Vec3 fwd) { return fwd.cross(UP).normalize(); }
 
     static double rightY(Object ship) {
         Vec3 wing = VsPhysics.directionToWorld(ship, right(CraftClient.nose()), true);
@@ -79,37 +79,38 @@ final class FlightPhotoMount {
                 initialized = true;
                 carrier = id;
                 station = next;
-                // Opposite shoulder. Toe in towards the selected wing to put the fuselage on the other edge.
-                fromShoulder = fresh ? -next : shoulder;
+                // Both the rack and the camera use signed distance along aircraft right.
+                fromShoulder = fresh ? next : shoulder;
                 fromBelly = fresh ? (next == BELLY ? 1 : 0) : belly;
                 elapsed = 0;
-                double toe = Math.toDegrees(Math.atan2(lateral + .72 * halfSpan, tail));
-                neutralYaw = Math.toDegrees(Math.atan2(-forward.x, forward.z)) + next * Math.min(48, toe);
-                double inclination = Math.toDegrees(Math.atan2(-forward.y, Math.hypot(forward.x, forward.z)));
+                // Look from the same-side boom towards the wing, including aircraft bank.
+                Vec3 aim = VsPhysics.directionToWorld(ship,
+                        nose.scale(tail).add(wing.scale(next * (.72 * halfSpan - lateral))), true);
+                if (aim == null || !Double.isFinite(aim.lengthSqr()) || aim.lengthSqr() < 1e-10) aim = forward;
+                neutralYaw = Math.toDegrees(Math.atan2(-aim.x, aim.z));
+                double inclination = Math.toDegrees(Math.atan2(-aim.y, Math.hypot(aim.x, aim.z)));
                 neutralPitch = next == BELLY ? 34 : inclination + 5;
                 compose = selected;
             }
         }
         elapsed += dt;
         double u = FlightPhotoMotion.armBlend(elapsed);
-        shoulder = fromShoulder + (-station - fromShoulder) * u;
+        shoulder = fromShoulder + (station - fromShoulder) * u;
         belly = fromBelly + ((station == BELLY ? 1 : 0) - fromBelly) * u;
         // First descend behind the tail, then move forward under the belly. The reverse path
         // clears the landing gear before the boom rises, including during rapid reversals.
         double down = .5 * box.getYsize() + 1 + FlightPhotoGimbal.clearance(pitch);
         double up = .5 * box.getYsize() + .8 + .09 * halfSpan;
         double height = up - (up + down) * smooth(belly / .60);
-        double aft = tail + (.24 * halfLength + .45 - tail) * smooth((belly - .60) / .40);
+        double aft = tail * (1 - smooth((belly - .60) / .40));
         Vec3 local = center.add(nose.scale(-aft)).add(wing.scale(lateral * shoulder)).add(0, height, 0);
         Vec3 lens = VsPhysics.pointToWorld(ship, local, true);
         if (lens == null || !Double.isFinite(lens.lengthSqr())) { reset(); return origin; }
         Vec3 at = origin.lerp(lens, mix);
         if (mix < 1 && belly > 0 && !mc.options.getCameraType().isFirstPerson()) {
-            Vec3 side = VsPhysics.directionToWorld(ship, wing, true);
-            if (side != null && Double.isFinite(side.lengthSqr())) {
-                double arc = Math.min(42, halfSpan * 1.3 + 1) * Math.sin(Math.PI * mix) * belly;
-                at = at.add(side.scale(arc));
-            }
+            // Clear the tail on entry without bending a centreline view toward the right wing.
+            double arc = Math.min(42, halfLength * 1.3 + 1) * Math.sin(Math.PI * mix) * belly;
+            at = at.subtract(forward.scale(arc));
         }
         Vec3 limited = clip(mc, ship, pivot, at);
         if (limited != at && mix > .5 && height < 0) {
