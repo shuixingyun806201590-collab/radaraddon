@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from assemble_cut import assemble, executable, filters, sources, tempo
+from assemble_promo import assemble_promo, merge_manifests, mix_graph
 from plan_director import plan_take
 from validate_director_plan import ARCHETYPES, read_json, validate
 
@@ -205,6 +206,72 @@ class DirectorTests(unittest.TestCase):
             (folder / "run_1/shot_001/000011.png").unlink()
             with self.assertRaisesRegex(ValueError, "缺帧"):
                 sources(self.plan, manifest, folder)
+
+    def promo(self):
+        plan = dict(self.plan, profile="promo38", targetDurationSec=37.8)
+        plan["timeline"] = [
+            dict(self.plan["timeline"][0], startTick=0, endTick=378),
+            dict(self.plan["timeline"][1], startTick=378, endTick=756, fadeOutSec=.8)]
+        return plan
+
+    def test_promo_requires_explicit_profile_and_frame_count(self):
+        plan = self.promo()
+        self.assertEqual(validate(plan), 37.8)
+        ordinary = plan.copy()
+        del ordinary["profile"], ordinary["targetDurationSec"]
+        with self.assertRaisesRegex(ValueError, "18–32"):
+            validate(ordinary)
+        with self.assertRaisesRegex(ValueError, "30 fps"):
+            validate(dict(plan, output=dict(plan["output"], fps=60)))
+        with self.assertRaisesRegex(ValueError, "字幕|subtitles"):
+            validate(dict(plan, output=dict(plan["output"], subtitles=True)))
+        plan["timeline"][-1]["endTick"] -= 1
+        with self.assertRaisesRegex(ValueError, "1134"):
+            validate(plan)
+
+    def test_promo_multimanifest_and_mix(self):
+        plan = self.promo()
+        ffmpeg = executable()
+        with tempfile.TemporaryDirectory(prefix="director 音视频 ") as root:
+            folder = Path(root).resolve()
+            data = fixtures(folder, plan)
+            paths = [folder / f"manifest_{i:02d}.json" for i in (1, 2)]
+            for path, row in zip(paths, reversed(data["segments"])):
+                path.write_text(json.dumps(dict(data, segments=[row])), encoding="utf-8")
+            self.assertEqual(merge_manifests(plan, paths)[0]["segments"], data["segments"])
+            with self.assertRaisesRegex(ValueError, "重复"):
+                merge_manifests(plan, paths*2)
+            with self.assertRaisesRegex(ValueError, "缺少"):
+                merge_manifests(plan, paths[:1])
+            with self.assertRaisesRegex(ValueError, "takeId"):
+                merge_manifests(dict(plan, takeId="other"), paths)
+            with self.assertRaisesRegex(ValueError, "不足"):
+                mix_graph(ffmpeg, folder / data["segments"][0]["audio"])
+            bgm = folder / "source.mp4"
+            # Broadband test noise in an MP4. The source video must not enter the output.
+            subprocess.run([ffmpeg, "-loglevel", "error", "-f", "lavfi", "-i",
+                            "color=black:s=32x18:r=1:d=38", "-f", "lavfi", "-i",
+                            "anoisesrc=d=37.824:r=48000:a=0.02:s=19",
+                            "-c:v", "libx264", "-c:a", "aac", str(bgm)], check=True)
+            out = folder / "promo38.mp4"
+            self.assertEqual(assemble_promo(plan, paths, bgm, out, ffmpeg=ffmpeg), 37.8)
+            result = subprocess.run([ffmpeg, "-hide_banner", "-i", str(out), "-filter:a", "ebur128=peak=true",
+                                     "-f", "null", "-"], check=True, capture_output=True,
+                                    encoding="utf-8", errors="replace")
+            self.assertRegex(result.stderr, r"Video: h264.*1920x1080")
+            self.assertRegex(result.stderr, r"Audio: aac.*48000 Hz, stereo")
+            self.assertNotIn("Subtitle:", result.stderr)
+            self.assertEqual(int(re.findall(r"frame=\s*(\d+)", result.stderr)[-1]), 1134)
+            self.assertRegex(result.stderr, r"Duration: 00:00:37\.8\d")
+            level = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", result.stderr)[-1])
+            self.assertAlmostEqual(level, -14, delta=1)
+            pcm = subprocess.check_output([ffmpeg, "-loglevel", "error", "-i", str(out),
+                                           "-vn", "-f", "s16le", "-ac", "1", "-"])
+            def peak(start):
+                offset = round(start * 48000) * 2
+                return max(abs(x) for x, in struct.iter_unpack("<h", pcm[offset:offset+4800]))
+            self.assertGreater(peak(0), 1000)
+            self.assertLess(peak(37.75), peak(36.9) / 4)
 
     def test_actual_ffmpeg(self):
         ffmpeg = executable()
