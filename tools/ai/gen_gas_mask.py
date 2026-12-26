@@ -147,25 +147,31 @@ def bake(lod):
     # Start at the brim. A short return on each temple ends ahead of the ear cup.
     # Keep the side panels short to leave the head visible under the straps.
     reach = 4.63 if player else 4.10
-    prism(0, 3.02, -4.68, 8, 5.66, .72, 'rubber', 'seal', .65 if not far else 0, back=player)
+    # The two long lower bevels taper from just below the lenses to the chin.
+    seal = [(-3.35,2.83),(3.35,2.83),(4,2.18),(4,-.62),
+            (2.64,-2.83),(-2.64,-2.83),(-4,-.62),(-4,2.18)]
+    cheek = [(-1.10,1.235),(1.10,1.235),(1.55,.82),(1.46,.44),
+             (.14,-1.235),(-1.1,-1.235),(-1.58,-.755),(-1.58,.755)]
+    prism(0, 3.02, -4.68, 8, 5.66, .72, 'rubber', 'seal', outline=seal, back=player)
     for sign in (-1,1):
         if player:
-            prism(sign*4.12, 3.11, -4.57, 1.03, 4.88, .65, 'seal', 'rubber', .36, sign*16)
+            prism(sign*4.12, 3.50, -4.57, 1.03, 4.10, .65, 'seal', 'rubber', .36, sign*16)
         # Dark, quiet cheek planes, set back from the centre line on either side.
         if not far:
-            prism(sign*2.61, 1.36, -5.00, 3.16, 2.47, .97, 'rubber', 'seal', .48, sign*19, back=False)
-        prism(sign*reach, 3.08, -3.36, 2.32, 4.95, .27, 'seal', 'rubber', .36 if near else 0,
+            prism(sign*2.61, 1.36, -5.00, 3.16, 2.47, .97, 'rubber', 'seal',
+                  yaw=sign*19, outline=cheek, mirror=sign<0, back=False)
+        prism(sign*reach, 3.57, -3.36, 2.32, 3.97, .27, 'seal', 'rubber', .36 if near else 0,
               sign*90, back=player)
 
     # Distinct bevelled, almost square eye frames. Reserve the inside corner for the bridge.
-    surround = [(-1.39,1.60),(1.35,1.60),(1.79,1.16),(1.79,-1.11),
-                (1.33,-1.60),(-.86,-1.60),(-1.79,-.67),(-1.79,1.20)]
-    rim = [(-1.32,1.47),(1.27,1.47),(1.65,1.10),(1.65,-1.03),
-           (1.25,-1.46),(-.80,-1.46),(-1.65,-.61),(-1.65,1.14)]
-    lens = [(-1.10,1.15),(1.03,1.15),(1.30,.91),(1.30,-.86),
-            (1.02,-1.15),(-.68,-1.15),(-1.30,-.52),(-1.30,.92)]
+    surround = [(-1.27,1.60),(1.12,1.60),(1.67,1.05),(1.67,-1.03),
+                (1.10,-1.60),(-.74,-1.60),(-1.67,-.67),(-1.67,1.20)]
+    rim = [(-1.22,1.47),(1.08,1.47),(1.56,.99),(1.56,-.96),
+           (1.06,-1.46),(-.70,-1.46),(-1.56,-.60),(-1.56,1.14)]
+    lens = [(-1.04,1.15),(.90,1.15),(1.26,.79),(1.26,-.77),
+            (.88,-1.15),(-.61,-1.15),(-1.26,-.50),(-1.26,.92)]
     for sign in (-1,1):
-        center = (sign*2.015,4.15,-5.13)
+        center = (sign*1.915,4.15,-5.13)
         rotation = dict(yaw=sign*6.5, mirror=sign<0, back=False)
         if not far:
             if near:
@@ -173,13 +179,17 @@ def bake(lod):
             prism(*center, 4, 4, .16 if near else .89, 'frame', 'light', outline=rim, **rotation)
             prism(*center, 3, 3, .056 if near else 0, 'glass', 'inside', outline=lens, shift=-.035, **rotation)
         else:
-            prism(*center, 3.30, 3, .92, 'far_lens', 'seal', **rotation)
+            prism(*center, 3.12, 3, .92, 'far_lens', 'seal', **rotation)
 
     # The bridge widens as it slopes down from between the two lenses. Each band consists
     # of a trapezoid, bevels and a pair of returns. Parallel horizontal edges keep UVs rigid.
+    # Move the complete stepped assembly, keeping all rib, outlet and diaphragm depths.
+    # Only the returns lengthen to keep the seal anchored to the cheeks at z=-4.51.
+    advance = .50
     if not far:
         rings = []
         for y,half,z in [(3.78,.24,-5.29),(2.43,1.14,-5.98),(.21,1.31,-5.89),(-.52,.85,-5.32)]:
+            z -= advance
             rings.append([(-half-.34,y,-4.51),(-half-.34,y,z+.28),(-half,y,z),
                           (half,y,z),(half+.34,y,z+.28),(half+.34,y,-4.51)])
         for level,(above,below) in enumerate(zip(rings, rings[1:])):
@@ -189,19 +199,20 @@ def bake(lod):
             for ids in [(1,2,3,4),(0,1,4,5)]:
                 face('seal', [row[i] for i in ids], mirrored=top)
     else:
-        prism(0, 1.44, -5.98, 3.10, 3.78, 1.45, 'far', 'seal', .67, back=False)
+        prism(0, 1.44, -5.98-advance, 3.10, 3.78, 1.45+advance, 'far', 'seal', .67, back=False)
     if not far:
         # Octagonal speech diaphragm. The slots and the smaller square outlet are separate steps.
-        prism(0, 1.46, -6.25, 2.55, 2.45, .47, 'light' if near else 'middle_valve', 'seal', .70, back=False)
+        prism(0, 1.46, -6.25-advance, 2.55, 2.45, .47, 'light' if near else 'middle_valve', 'seal', .70, back=False)
         if near:
-            prism(0, 1.46, -6.30, 2.15, 2.05, .085, 'diaphragm', 'inside', .57, back=False)
+            prism(0, 1.46, -6.30-advance, 2.15, 2.05, .085, 'diaphragm', 'inside', .57, back=False)
             for y in [1.88,1.31]:
                 for x in [-.57,0,.57]:
-                    prism(x, y, -6.319, .38, .29, 0, 'inside', back=False)
-        prism(0, .01, -6.48, 1.72, 1.31, .91, 'vent', 'seal', .14 if near else 0, pitch=10, back=False)
-        prism(0, .01, -6.48, 1.07, .69, .075 if near else 0, 'inside', 'rubber', pitch=10, shift=-.048, back=False)
+                    prism(x, y, -6.319-advance, .38, .29, 0, 'inside', back=False)
+        outlet = (0, .01, -6.48-advance)
+        prism(*outlet, 1.72, 1.31, .91, 'vent', 'seal', .14 if near else 0, pitch=10, back=False)
+        prism(*outlet, 1.07, .69, .075 if near else 0, 'inside', 'rubber', pitch=10, shift=-.048, back=False)
         if near:
-            prism(0, .01, -6.48, .60, .34, 0, 'dark', pitch=10, shift=-.06, back=False)
+            prism(*outlet, .60, .34, 0, 'dark', pitch=10, shift=-.06, back=False)
         prism(-2.86, 1.42, -5.46, 1.53, 1.52, .73, 'frame', 'light', .19, -19, -6, back=False)
         prism(-2.86, 1.42, -5.46, .83, .82, 0, 'inside', yaw=-19, pitch=-6, shift=-.03, back=False)
 
@@ -217,35 +228,23 @@ def bake(lod):
         prism(*pos, 2.57, 2.57, .10, 'cap', 'groove', .69, shift=-.18, back=False, **axis)
         prism(*pos, 1.31, 1.31, .05, 'socket', 'groove', .34, shift=-.21, back=False, **axis)
 
-    # A short charcoal facing behind the headset. Keep the lower jaw, temple and neck
-    # open to the original head colour. The player wears just the two elastic bands.
-    if not player:
-        for sign in (-1,1):
-            x = sign*4.035
-            face('skirt', [(x,4.71,-2.34),(x,4.71,4.035),(x,1.91,4.035),(x,1.91,-2.34)],
-                 mirrored=sign<0)
-        face('skirt', [(4.035,4.71,4.035),(-4.035,4.71,4.035),(-4.035,1.91,4.035),(4.035,1.91,4.035)])
-    # The upper webbing passes under the headset. Avoid protruding through the ear pads.
-    outer = reach+.13
-    for sign in (-1,1):
+    # Two narrow bands replace the continuous black facing. Keep the upper band
+    # inboard of the 4.105 px ear pads, with the same strap path at each distance.
+    for y,width in [(1.65,.56),(3.24,.49)]:
+        outer = 4.69 if player else (4.08 if y>3 else 4.14)
+        depth = outer - (4.48 if player else 3.98)
         if far:
-            x = 4.05*sign
-            face('strap', [(x,1.99,-3.96),(x,1.99,4.05),(x,1.13,4.05),(x,1.13,-3.96)], mirrored=sign<0)
+            top, bottom = y+width/2, y-width/2
+            for sign in (-1,1):
+                x = sign*outer
+                face('strap', [(x,top,-4),(x,top,outer),(x,bottom,outer),(x,bottom,-4)], mirrored=sign<0)
+            face('strap', [(outer,top,outer),(-outer,top,outer),(-outer,bottom,outer),(outer,bottom,outer)])
         else:
-            prism(sign*outer, 1.56, .02, 2*outer-.04, .86, .26, 'strap', 'seal', yaw=sign*90, back=player)
-        if near:
-            if player:
-                prism(sign*outer, 4.29, .02, 2*outer-.04, .78, .26, 'strap', 'seal', yaw=sign*90)
-            else:
-                prism(sign*outer, 4.29, -3.14, 2.08, .78, .26, 'strap', 'seal', yaw=sign*90, back=False)
-                prism(sign*4.08, 4.29, 1.04, 6.4, .78, .1, 'strap', 'seal', yaw=sign*90, back=False)
-    if far:
-        face('strap', [(4.05,1.99,4.05),(-4.05,1.99,4.05),(-4.05,1.13,4.05),(4.05,1.13,4.05)])
-    else:
-        prism(0, 1.56, outer+.02, 2*outer-.03, .86, .26, 'strap', 'seal', yaw=180, back=player)
+            for sign in (-1,1):
+                prism(sign*outer, y, 0, 2*outer, width, depth, 'strap', 'seal', yaw=sign*90, back=player)
+            prism(0, y, outer+.015, 2*outer-.04, width+.02, depth, 'strap', 'seal', yaw=180, back=player)
     if near:
-        prism(0, 4.29, outer+.02, 2*(reach+.01), .78, .26, 'strap', 'seal', yaw=180, back=player)
-        prism(0, 2.88, outer+.14, 2.4, 3.52, .25, 'clasp', 'seal', .45, 180, back=False)
+        prism(0, 2.45, 4.82 if player else 4.25, 1.54, 2.36, .27, 'clasp', 'seal', .31, 180, back=False)
     track = {'p': [], 'r': [], 's': []}
     return dict(name=['near', 'middle', 'far', 'player'][lod], cell=0, p=[0]*3, r=[0]*3,
                 ready=track, launch=track, q=quads, children=[])
@@ -261,7 +260,7 @@ def verify(nodes):
         assert max(y for x,y,z in xyz) < 5.91, 'brim clearance'
         if node['name'] != 'far':
             projection = max(-z-4 for x,y,z in xyz if abs(x)<1.4 and y<2.4)
-            assert 2.0 < projection < 2.9, 'check the sloping nose and the exhaust step'
+            assert abs(projection - (2.59374+.50)) < .00001, 'check the sloping nose and exhaust step'
         err = 0.0
         for face in node['q']:
             vertices = [face[k:k+8] for k in range(0,32,8)]
