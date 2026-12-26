@@ -1,5 +1,5 @@
 # 交接
-- hall07 [透视指挥室](docs/ai/tasks/2026-12-26-hall07-perspective.md) / Codex，电台 8f296f080472，含装甲 101 的 74d1a5315a60 已推登记，接续 V8 feb192f94100。唯一组包者 hall07。原装 4038E9AF。等海猴 7232 退出后构建与替换，先查 ../desk3/install-status.txt、部署记录与实际指纹，避免并行。
+- hall07 [透视指挥室](docs/ai/tasks/2026-12-26-hall07-perspective.md) / Codex，integrate-hall07-20261226@43215022f9b1 含电台 8f296f080472、装甲 101 和 V8 feb192f94100。12-26 09:43 海猴已装 14A54539，前后 107/107，旧 4038E9AF 已备份，自动任务已结束。待实测。T 视角终版另行合线。
 - hall07 [分层指挥室](docs/ai/tasks/2026-12-26-hall07-layered.md) / Codex，integrate-hall07-20261226@759aca32b448 已推登记。12-26 09:04 海猴已装 4038E9AF，含 T 视角、装甲 100 和远景 101。覆盖前 105/105 后 104/104，旧 0448C8C8 已备份。仅海猴，实机待验。
 - guard-50 [装甲101](docs/ai/tasks/2026-12-26-armor101.md) / Codex，integrate-giant94-20261224@7f010f50c7b0 含现装 759aca32b448，AI 炮塔按大小限速。协议不变，本机提交登记 105/105，通知 hall07 和 city54。hall07 统一组包覆盖，未单独安装，实机待验。
 - optics / Codex [T 视角](docs/ai/tasks/2026-12-26-flight-optics.md)，integrate-optics-20261226@ee9b61947115 已推登记。12-26 08:57 海猴已装 integrate-optics-check-20261226@998d4e6dc6ee，含装甲 100，0448C8C8，前 103/103 后 102/102。已通知 hall07 接续，待实机。
