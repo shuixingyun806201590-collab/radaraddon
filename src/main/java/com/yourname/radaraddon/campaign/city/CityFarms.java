@@ -1,10 +1,8 @@
 package com.yourname.radaraddon.campaign.city;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
@@ -86,16 +84,25 @@ public final class CityFarms {
         int[] owner = new int[n * n];
         java.util.Arrays.fill(owner, -1);
         int cellSize = spacing;
-        Map<Long, List<Integer>> grid = new HashMap<>();
-        for (int k = 0; k < seeds.size(); k++) grid.computeIfAbsent(((long) (seeds.get(k)[0] / cellSize) << 32) | (seeds.get(k)[1] / cellSize), v -> new ArrayList<>()).add(k);
+        // Keep each bucket in seed order. Equal distances pick the first seed visited.
+        // The square is bounded, so no boxed key or iterator is needed per probe.
+        int side = (n - 1) / cellSize + 1;
+        int[] first = new int[side * side], next = new int[seeds.size()];
+        java.util.Arrays.fill(first, -1);
+        for (int k = seeds.size() - 1; k >= 0; k--) {
+            int[] point = seeds.get(k);
+            int bucket = point[0] / cellSize * side + point[1] / cellSize;
+            next[k] = first[bucket];
+            first[bucket] = k;
+        }
         List<List<Integer>> parcels = new ArrayList<>();
         for (int k = 0; k < seeds.size(); k++) parcels.add(new ArrayList<>());
         for (int c : cells) {
             int i = c / n, j = c % n, best = -1;
             double bd = Double.MAX_VALUE;
-            for (int gi = i / cellSize - 2; gi <= i / cellSize + 2; gi++)
-                for (int gj = j / cellSize - 2; gj <= j / cellSize + 2; gj++)
-                    for (int k : grid.getOrDefault(((long) gi << 32) | gj, List.of())) {
+            for (int gi = Math.max(0, i / cellSize - 2); gi <= Math.min(side - 1, i / cellSize + 2); gi++)
+                for (int gj = Math.max(0, j / cellSize - 2); gj <= Math.min(side - 1, j / cellSize + 2); gj++)
+                    for (int k = first[gi * side + gj]; k >= 0; k = next[k]) {
                         double dd = Math.hypot(seeds.get(k)[0] - i, seeds.get(k)[1] - j);
                         if (dd < bd) { bd = dd; best = k; }
                     }

@@ -109,6 +109,24 @@ public final class EmbeddiumSectionProbe {
         return ready instanceof Collection<?> c && c.contains(ChunkPos.asLong(cx, cz));
     }
 
+    // Embeddium 0.3.31 (1.20.1) ChunkRenderList uses bit 0 for terrain geometry.
+    // Block entities, sprites and translucent sorting flags alone do not prove a stale mesh.
+    static boolean staleGeometry(Level level, int sx, int sy, int sz) {
+        if (!available()) return false;
+        try {
+            Object mgr = manager();
+            if (mgr == null) return false;
+            Object section = getRenderSection.invoke(mgr, sx, sy, sz);
+            return section != null && getFlags.invoke(section) instanceof Integer flags && (flags & 1) != 0
+                    && Boolean.TRUE.equals(isBuilt.invoke(section))
+                    && getPendingUpdate.invoke(section) == null && getBuildToken.invoke(section) == null
+                    && chunkReady(level, sx, sz);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            disable(e);
+            return false;
+        }
+    }
+
     /**
      * Render state of one non-empty section. Reflection failure disables the probe (one warn with stack)
      * and returns {@link #UNKNOWN}.

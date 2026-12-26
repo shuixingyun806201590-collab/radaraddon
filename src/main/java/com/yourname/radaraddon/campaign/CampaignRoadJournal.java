@@ -28,6 +28,8 @@ final class CampaignRoadJournal {
     // Position -> dense row. Keep a single index so the two state IDs are
     // always captured and deleted together, even when a worker is writing.
     private JournalIndex index = new JournalIndex(16);
+    // Server-thread cursors survive state replacements and copy-on-write, but not moved rows.
+    private long layoutVersion;
     private static final int SHIFT = 11, ROWS = 1 << SHIFT, MASK = ROWS - 1;
     // Each row: packed position followed by the prior and placed IDs.
     private long[][] pages = new long[4][];
@@ -204,6 +206,7 @@ final class CampaignRoadJournal {
             page[at] = key;
             page[at + 1] = pair(before, after);
             index.append(~slot);
+            layoutVersion++;
         } else {
             int row = index.row(slot);
             long old = states(row);
@@ -215,6 +218,7 @@ final class CampaignRoadJournal {
     private void removeRow(long key) {
         int row = index.drop(key);
         if (row < 0) return;
+        layoutVersion++;
         int last = index.size();
         if (row != last) {
             long[] tail = pages[last >>> SHIFT];
@@ -266,6 +270,8 @@ final class CampaignRoadJournal {
         // iterator's allocation behaviour even for very large cities.
         final class Cursor implements java.util.Iterator<Cursor> {
             private final JournalIndex.Rows rows = index.iterator();
+            private final long originalLayout = layoutVersion;
+            boolean valid() { return originalLayout == layoutVersion; }
             private int row;
             public boolean hasNext() { return rows.hasNext(); }
             public Cursor next() { row = rows.nextRow(); return this; }

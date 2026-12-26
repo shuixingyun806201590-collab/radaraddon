@@ -362,8 +362,12 @@ final class CampaignCityBuild {
                     return 0;
                 }
                 }
+                // The verification order has one int per block. Construction
+                // and final shapes only use the per-chunk index.
+                w.vorder = w.vstart = null;
                 if (w.blockedSome && ++w.attempts < MAX_ATTEMPTS) {
                     RadarAddonMod.LOGGER.info("Campaign city zone {}: virtual run met {} kept columns; planned again round them ({}/{})", zone, w.heights.blocked.size(), w.attempts, MAX_ATTEMPTS);
+                    w.discardIndex();
                     startPlan(cd, zone, w);
                     return 0;
                 }
@@ -733,10 +737,12 @@ final class CampaignCityBuild {
             if (w.localShapes != null) { w.localShapes.release(l); w.localShapes = null; }
             w.releasePondDependencies();
             cd.state[zone] = CampaignCityData.BUILT;
-            if (cd.radius[zone] >= CityParams.TOWN_RADIUS) {
+            if (cd.radius[zone] >= CityParams.TOWN_RADIUS)
                 CampaignRailLines.completed(l, cd, zone, w.plan.station);
-                WORK[zone] = null; // let later metadata requests use the saved snapshot
-            }
+            // Older, smaller towns also carry three coordinates and a chunk
+            // index per block. Keep just the name once every shape is final.
+            if (!w.plan.name.isEmpty()) who(cd, zone);
+            WORK[zone] = null;
             cd.setDirty();
             RadarAddonMod.LOGGER.info("Campaign city of zone {} complete ({} blocks journaled)", zone, journalIfLoaded(zone)==null ? "on disk" : journalIfLoaded(zone).size());
             CampaignCities.tell(l, zone, w.plan.name + " 建成了");
@@ -849,7 +855,8 @@ final class CampaignCityBuild {
         }
         if (w.localShapes != null) { w.localShapes.release(l); w.localShapes = null; }
         w.clearPondWork(); // explicit undo/drop/forced paths retire the persistent intent before reaching this reset
-        w.finishing = false; w.phase = 0; w.plan = null; w.chart = null; w.future = null; w.heights = null; w.requested = false; w.band = 0; w.loaded = false; w.vorder = null; w.vstart = null;
+        w.discardIndex();
+        w.finishing = false; w.phase = 0; w.future = null; w.heights = null; w.requested = false; w.band = 0; w.loaded = false;
     }
 
     /** CITY-31: the city's preparation has begun (this server run): its place is not given up to another. */
@@ -980,6 +987,8 @@ final class CampaignCityBuild {
                 else sb.append(" 第").append(Math.min(w.band + 1, bands(cd.x[z] - size / 2, size))).append('/').append(bands(cd.x[z] - size / 2, size)).append("片");
             }
             if (cd.state[z] >= CampaignCityData.BUILDING && w != null && w.byChunk != null) sb.append(" 区块 ").append(cd.doneChunks[z].size()).append('/').append(w.byChunk.size());
+            else if (cd.state[z] == CampaignCityData.BUILT && cd.radius[z] < CityParams.TOWN_RADIUS && cd.shapeTotal[z] > 0)
+                sb.append(" 区块 ").append(cd.doneChunks[z].size()).append('/').append(cd.shapeTotal[z]);
             if (w != null && cd.state[z] == CampaignCityData.BUILDING && w.plan != null) {
                 if (w.inlineCheck && !w.finishing) sb.append(" 随建随验");
                 if (w.finishing && w.curvesDone.size() == w.plan.railCurves.size()) sb.append(" 连接校正 ").append(cd.shapeCursor[z]).append('/').append(w.byChunk.size());

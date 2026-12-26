@@ -15,6 +15,9 @@ import java.util.*;
 public final class WorldMapEngine {
     public static final WorldMapEngine INSTANCE=new WorldMapEngine();
     private static final int MAX_TILES=128,MAX_VIEWS=8,MAX_RETIRED=256;
+    // 64 recent pages keep 28 MiB of pixel data. Pressure never changes the hard admission limit.
+    private static final int HOT_TILES=64;
+    private static final long COLD_AFTER_MS=15_000L;
     private final LinkedHashMap<Long,WorldMapTile> tiles=new LinkedHashMap<>(128,.75f,true);
     private final LinkedHashMap<WorldMapView,WorldMapViewport> views=new LinkedHashMap<>();
     /** A map panel is not required to keep the local copy of the shared terrain up to date. */
@@ -73,8 +76,8 @@ public final class WorldMapEngine {
             epoch=WorldMapDisk.beginSession(dir);suspended=false;revision++;
             WorldMapDh.onLogout();WorldMapPreview.onLogout();WorldMapSharedAtlas.onLogout();
         }
-        boolean tight=com.yourname.radaraddon.dhground.DhGroundMemoryGuard.emergency()
-                && com.yourname.radaraddon.world.TerrainPacing.recent(System.nanoTime())>0;
+        boolean emergency=com.yourname.radaraddon.dhground.DhGroundMemoryGuard.emergency();
+        boolean tight=emergency && com.yourname.radaraddon.world.TerrainPacing.recent(System.nanoTime())>0;
         WorldMapPreview.tick(mc,mc.level);WorldMapSharedAtlas.tick(mc,mc.level);drainLoads(tight?1:2);
         views.entrySet().removeIf(e->ticks-e.getValue().lastTick>12);
         if(retired.size()>=MAX_TILES){warning="正在保存先前世界的地图";return;}
@@ -83,7 +86,10 @@ public final class WorldMapEngine {
         // Always retain a low-power survey of already loaded client chunks. The server's
         // shared atlas does not write this client's replay cache on its own.
         if(ticks%4==0||view!=null&&WorldMapSharedAtlas.unavailable())sampleLoaded(mc,view,until);
-        boolean background=tight && view==null && !mapOpen && !hudPanel;
+        boolean idle=view==null && !mapOpen && !hudPanel;
+        boolean background=tight && idle;
+        boolean reclaim=emergency && idle && (downloadedRoute.isEmpty() || ticks>=routeExpires)
+                && WorldMapSurveyFocus.point(0)==null;
         // Leave queued tiles and folding cursors in place. Keep receiving, saving
         // and servicing visible panels, even during a sustained stream.
         boolean deferFold = background && (ticks & 3) != 0
@@ -101,7 +107,9 @@ public final class WorldMapEngine {
                 var center=mc.player.chunkPosition();
                 surveyView.center(center.x*16.0+8,center.z*16.0+8);
                 survey.update(surveyView,512,512,ticks);demand=survey;
-                prefetch(demand,2);
+                // Do not immediately refill cold pages with speculative disk reads.
+                // Observations and real panels still request their tiles on demand.
+                if(!reclaim)prefetch(demand,2);
             }
             requestShared(mc,demand);
             boolean broad=demand.recorded?sampleOverview(mc,demand):
@@ -109,7 +117,8 @@ public final class WorldMapEngine {
             if(!broad)sampleDistant(mc,demand);
         }
         if(ticks%20==0)flushSome(2);
-        trim();hudPanel=false;
+        if(reclaim && (ticks&3)==0)trimColdTile();
+        hudPanel=false;
     }
     /** Called after a verified download, on its original client connection. */
     public boolean surveyRecording(Minecraft mc,String key,String dimension,List<Long> areas) {
@@ -520,7 +529,28 @@ public final class WorldMapEngine {
             tile.closeGpu();it.remove();folds.remove(item.getKey());diskChecked.remove(item.getKey());revision++;return true;
         }return false;
     }
-    private void trim(){while(tiles.size()>MAX_TILES&&evictOne()){} }
+    /** Client tick end, outside map drawing. Release at most one clean texture and never enqueue a save here. */
+    private void trimColdTile() {
+        int candidates=tiles.size()-HOT_TILES;
+        if(candidates<=0)return;
+        long now=System.currentTimeMillis();
+        var it=tiles.entrySet().iterator();
+        // Access-ordered map. Even when the oldest pages are pinned, protect the entire hot tail.
+        while(candidates-->0 && it.hasNext()) {
+            var entry=it.next();
+            WorldMapTile tile=entry.getValue();
+            Long key=entry.getKey();
+            if(tile==sampling || tile==foldSource || tile.isDiskDirty() || now-tile.lastUseMs()<COLD_AFTER_MS
+                    || loading.contains(key) || folds.containsKey(key))continue;
+            tile.closeGpu();
+            it.remove();
+            diskChecked.remove(key);
+            // A previously missing file may have been saved since the negative lookup.
+            if(tile.hasContent())unavailable.remove(key);
+            revision++;
+            return;
+        }
+    }
     private void drainRetired(int budget) {
         while(budget-->0&&!retired.isEmpty()) {
             WorldMapRetiredTile first=retired.peek();if(!WorldMapDisk.trySave(first.directory(),first.tile()))return;retired.remove();

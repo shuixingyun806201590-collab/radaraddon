@@ -124,6 +124,14 @@ public final class DhGroundClient {
 	}
 
 	private static void tickClientTerrain(Minecraft mc) {
+		// The atlas and integrated server share this signal even in native terrain mode.
+		// Keep sampling during world load. Dropping the renderer must not reset OS pressure.
+		if (mc.level == null && mc.getSingleplayerServer() == null) {
+			DhGroundMemoryGuard.clear();
+		} else if (DhGroundMemoryGuard.tick(System.nanoTime(), DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian())) {
+			if (DhGroundMemoryGuard.critical()) RadarAddonMod.LOGGER.warn("[FarMeshMemory] {}", DhGroundMemoryGuard.status());
+			else RadarAddonMod.LOGGER.info("[FarMeshMemory] {}", DhGroundMemoryGuard.status());
+		}
 		DhPoiClient.tick(mc);
 		// Native/off never enters the old terrain/object pipeline, including its rough-box fallback.
 		// Cleanup belongs to the transition; repeatedly clearing each tick would churn shared cloud resources.
@@ -143,16 +151,11 @@ public final class DhGroundClient {
 			if (level != null) drop();
 			Camera camera = mc.gameRenderer.getMainCamera();
 			long t0 = System.nanoTime();
-			if (DhGroundMemoryGuard.tick(t0, DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian())) {
-				if (DhGroundMemoryGuard.critical()) RadarAddonMod.LOGGER.warn("[FarMeshMemory] {}", DhGroundMemoryGuard.status());
-				else RadarAddonMod.LOGGER.info("[FarMeshMemory] {}", DhGroundMemoryGuard.status());
-			}
 			DhGroundMesh.tick(mc, camera.isInitialized() ? camera.getPosition() : mc.player.position(), t0);
 			DhGroundObjectClient.tick(mc, camera.isInitialized() ? camera.getPosition() : mc.player.position());
 			DhGroundSelfCheck.tickTime(System.nanoTime() - t0);
 			return;
 		}
-		DhGroundMemoryGuard.clear();
 		DhGroundObjectClient.tick(mc, mc.player == null ? Vec3.ZERO : mc.player.position());
 		if (mc.level == null || mc.player == null || !DhGroundConfig.client() || !ModList.get().isLoaded("distanthorizons")) {
 			if (level != null) drop();
@@ -245,7 +248,6 @@ public final class DhGroundClient {
 	}
 
 	private static void stopLegacy(Minecraft mc) {
-		DhGroundMemoryGuard.clear();
 		if (!legacyActive && level == null) return;
 		DhGroundObjectClient.stopDemand(mc);
 		if (level != null) drop();

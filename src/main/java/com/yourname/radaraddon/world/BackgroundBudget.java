@@ -14,6 +14,7 @@ public final class BackgroundBudget {
     private static final long MB=1L<<20, PERIOD=500_000_000L;
     private final AtomicLong left=new AtomicLong();
     private volatile int band;
+    private volatile boolean reserve;
     private long previous, before=-1, next, relax, logAt;
     private int busy, rate;
     private boolean noCounter;
@@ -60,6 +61,10 @@ public final class BackgroundBudget {
         busy=Math.max(0,Math.min(6,busy+(burst||tight?1:-2)));
         int want=host>=2 && (timing>0 || tight || busy>=2) || busy>=3 && tight ? 2
                 : host>0 || busy>=2 || timing>=2 ? 1 : 0;
+        // Host 3 is the integrated server with critically low process/OS headroom.
+        // The client owns that signal's hysteresis. Do not react to a single slow frame.
+        reserve = host >= 3;
+        if (reserve) want = 2;
         if (want>=band) {
             band=want;
             relax=now+3_000_000_000L;
@@ -68,8 +73,8 @@ public final class BackgroundBudget {
             if(dt<=2*PERIOD) band--;
             relax=now+3_000_000_000L;
         }
-        // 48 or 160 MiB/s, shared by all dimensions. Never accumulate idle credits.
-        left.set(band==2 ? 24*MB : band==1 ? 80*MB : 0);
+        // Emergency 16, otherwise 48 or 160 MiB/s across all dimensions. No idle credit.
+        left.set(reserve ? 8*MB : band==2 ? 24*MB : band==1 ? 80*MB : 0);
     }
 
     public boolean admit(long cost) {
@@ -87,12 +92,13 @@ public final class BackgroundBudget {
     }
 
     public int farJobs(int normal) {
-        return band==0 ? normal : Math.min(normal,band==2?96:256);
+        return band==0 ? normal : Math.min(normal,reserve?24:band==2?96:256);
     }
     public int cacheLimit(int usual) {
-        return band==2 ? usual/2 : band==1 ? usual*3/4 : usual;
+        return reserve ? usual/4 : band==2 ? usual/2 : band==1 ? usual*3/4 : usual;
     }
     public void reset() {
+        reserve=false;
         band=busy=rate=0;
         previous=next=relax=logAt=0; before=-1;
         left.set(0);

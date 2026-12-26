@@ -225,6 +225,21 @@ final class CampaignCityWork {
         finishing = true;
     }
 
+    // A rejected virtual run only contributes blocked columns to the next
+    // attempt. Drop its block arrays before the worker allocates another plan.
+    // Never clear the terrain snapshot, journals or saved construction cursors here.
+    void discardIndex() {
+        plan = null;
+        chart = null;
+        ox = oy = oz = oid = null;
+        soft = null;
+        paletteStates = null;
+        vorder = vstart = null;
+        fixtures = new long[0];
+        byChunk.clear();
+        order.clear();
+    }
+
     void install(Index data) {
         finishing = false;
         paletteStates = new BlockState[data.plan.palette.size()];

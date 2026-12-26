@@ -25,11 +25,19 @@ for p in J.rglob("*.java"):
     for m in re.finditer(r"TaovAISpawningUtils\.spawnVehicleFromUnit\(", t):
         before = t[max(0, m.start() - 400):m.start()]
         after = t[m.end():m.end() + 400]
+        if p.relative_to(J).as_posix() == "mixin/taov/MixinTaovAiSpawnBoost.java":
+            # This redirect forwards TAOV's own ambient call, outside our blueprint construction scope.
+            check("radaraddon$blocksNatural(level, at)" in before and "return TaovAISpawningUtils.spawnVehicleFromUnit(unit, at, level, board);" in t,
+                  "TAOV ambient call checks the campaign border and preserves original arguments")
+            continue
         calls.append((p.relative_to(J).as_posix(), "TaovBuildScope.enter(" in before and "TaovBuildScope.exit(" in after
                       and "finally" in after.split("TaovBuildScope.exit(")[0]))
+ground = code((J / "ai/ground/body/GroundTaovSpawn.java").read_text(encoding="utf-8"))
+calls.append(("ground explicit ID", re.search(r"TaovBuildScope\.enter\(level\);.*?try\s*\{\s*r = spawnHere\(.*?finally\s*\{\s*.*?TaovBuildScope\.exit\(level\);", ground, re.S)
+              and "pool.spawn(id, key," in ground and "pool.getLevelOf(id).orElse(null) != level" in ground))
 check(len(calls) >= 5, f"found our TAOV spawn calls: {len(calls)}")
 for f, ok in calls:
-    check(ok, f"{f}: spawnVehicleFromUnit runs inside TaovBuildScope.enter ... finally exit")
+    check(ok, f"{f}: spawn runs inside TaovBuildScope.enter ... finally exit")
 
 scope = code((J / "compat/taov/TaovBuildScope.java").read_text(encoding="utf-8"))
 check("com.verr1" not in re.sub(r'"[^"]*"', '""', scope), "scope class does not link TAOV types")

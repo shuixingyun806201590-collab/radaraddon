@@ -2,6 +2,7 @@ package com.yourname.radaraddon.worldgen.continent;
 
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldScope;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
+import it.unimi.dsi.fastutil.longs.Long2LongLinkedOpenHashMap;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.BiomeSource;
@@ -9,8 +10,6 @@ import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.synth.NormalNoise;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicLong;
@@ -27,13 +26,9 @@ public final class ContinentTransitionSampler {
 	private final ContinentNativeColumns originalColumns;
 	private final ContinentNativeColumns continentColumns;
 	private final AtomicLong sampleMisses = new AtomicLong();
-	private final Map<Long, Heights> cache = new LinkedHashMap<>(128, .75f, true) {
-		@Override protected boolean removeEldestEntry(Map.Entry<Long, Heights> entry) {
-			return size() > CACHE_CAPACITY;
-		}
-	};
-
-	private record Heights(int original, int continent) {}
+	// FINAL revisits the same column at every Y. Store both signed heights without
+	// allocating boxed keys on hits, or pairs and linked-list nodes on eviction.
+	private final Long2LongLinkedOpenHashMap cache = new Long2LongLinkedOpenHashMap(128);
 
 	public ContinentTransitionSampler(NoiseGeneratorSettings original, NoiseGeneratorSettings continent,
 			BiomeSource biomes, HolderGetter<NormalNoise.NoiseParameters> noises, long seed,
@@ -68,31 +63,36 @@ public final class ContinentTransitionSampler {
 	/** Smooth target top-solid-block height. Callers use their exact original branches at the two band endpoints. */
 	public double height(int x, int z) {
 		double weight = weightAt(x, z);
-		Heights heights = heights(x, z);
+		long heights = heights(x, z);
+		int original = (int) (heights >> 32), continent = (int) heights;
 		requireCurrent();
-		return heights.original + (heights.continent - (double) heights.original) * weight;
+		return original + (continent - (double) original) * weight;
 	}
 
-	private Heights heights(int x, int z) {
+	private long heights(int x, int z) {
 		long key = ((long) x << 32) | (z & 0xffffffffL);
-		Heights found;
-		synchronized (cache) { found = cache.get(key); }
-		if (found != null) {
-			requireCurrent();
-			return found;
+		long found;
+		synchronized (cache) {
+			found = cache.getAndMoveToLast(key);
+			// Both heights may be zero, including for the special (0,0) key.
+			if (found != 0L || cache.containsKey(key)) return found;
 		}
 		// Native sampling is deliberately outside the cache monitor: unrelated generation columns do not serialize.
 		// Two concurrent misses may duplicate a pair, which is harmless and keeps the cache bound independent of jobs.
-		Heights sampled;
+		long sampled;
 		try (TerrainWorldScope ignored = bind()) {
 			sampleMisses.incrementAndGet();
-			sampled = new Heights(originalColumns.top(x, z), continentColumns.top(x, z));
+			sampled = ((long) originalColumns.top(x, z) << 32) | (continentColumns.top(x, z) & 0xffffffffL);
 		}
 		requireCurrent();
 		synchronized (cache) {
 			requireCurrent();
-			found = cache.get(key);
-			if (found == null) { cache.put(key, sampled); found = sampled; }
+			found = cache.getAndMoveToLast(key);
+			if (found == 0L && !cache.containsKey(key)) {
+				if (cache.size() == CACHE_CAPACITY) cache.removeFirstLong();
+				cache.put(key, sampled);
+				found = sampled;
+			}
 		}
 		requireCurrent();
 		return found;

@@ -61,7 +61,9 @@ public final class FlightWorkPressure {
         int frames = integrated ? Math.max(FlightFramePressure.recent(now), TerrainPacing.integrated(now)) : 0;
         LOAD.finish(now, tickStart == 0 ? 0 : now - tickStart, frames, vm.totalMemory() - vm.freeMemory(), vm.maxMemory());
         var budget = BackgroundBudget.LIVE;
-        if (budget.sample(now,integrated ? com.yourname.radaraddon.dhground.DhGroundMemoryGuard.pressure() : 0,
+        int host = !integrated ? 0 : com.yourname.radaraddon.dhground.DhGroundMemoryGuard.emergency()
+                ? 3 : com.yourname.radaraddon.dhground.DhGroundMemoryGuard.pressure();
+        if (budget.sample(now,host,
                 LOAD.read(now),vm.totalMemory()-vm.freeMemory(),vm.maxMemory()))
             RadarAddonMod.LOGGER.info("[Budget86] band={} allocationMiBs={} sharedKiB={}",
                     budget.band(),budget.rateMiB(),budget.remainingKiB());

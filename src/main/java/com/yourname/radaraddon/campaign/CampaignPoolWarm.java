@@ -48,7 +48,7 @@ final class CampaignPoolWarm {
 
     void forecast(ServerLevel level, CampaignSavedData data) {
         long now = data.clock;
-        if (now < next) return;
+        if (now < next || com.yourname.radaraddon.dhground.DhGroundMemoryGuard.emergency()) return;
         // Look ahead to committed groups even before the first wing reaches
         // the entity radius. No ticket for the aircraft's flight path.
         int due = 0;
@@ -123,6 +123,12 @@ final class CampaignPoolWarm {
         }
         if (free >= goal) return;
         boolean essential = waiting != null || now <= groundUntil;
+        if (!essential && com.yourname.radaraddon.dhground.DhGroundMemoryGuard.emergency()) {
+            // Do not park speculative VS bodies while native physics is short of memory.
+            goal = 0;
+            preparation.clear();
+            return;
+        }
         if (now % 20 == 0 || !CampaignBudget.fresh() || (!CampaignBudget.idle() && now - since < 10)) return;
         if (optional && (!safeIdle(level) || !quiet(data))) { goal = 0; preparation.clear(); return; }
         if (!preparation.ready(level, essential)) return;

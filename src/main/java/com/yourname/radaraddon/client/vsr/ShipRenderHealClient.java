@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.EmptyLevelChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
@@ -156,7 +157,8 @@ public final class ShipRenderHealClient {
 
     /**
      * Marks the non-empty sections of the ship's client-loaded active chunks dirty (verifyOnly: only sections
-     * Embeddium reports missing or meshed empty). Active chunks absent on the client are counted, not healable
+     * Embeddium reports missing or meshed empty). Both passes also retire stale geometry over confirmed air.
+     * Active chunks absent on the client are counted, not healable
      * here (the server resend in {@code ShipChunkResendServer} covers them). Returns null when the ship's chunks
      * are unknown.
      */
@@ -195,7 +197,8 @@ public final class ShipRenderHealClient {
                 long key=chunks[index];
                 int cx=ChunkPos.getX(key), cz=ChunkPos.getZ(key);
                 LevelChunk chunk=level.getChunkSource().getChunk(cx,cz,false);
-                if (chunk==null) {
+                if (chunk==null || chunk instanceof EmptyLevelChunk || chunk.getPos().toLong()!=key
+                        || chunk.getSections().length!=level.getSectionsCount()) {
                     missingChunks++;
                     nextChunk();
                     visits++;
@@ -210,13 +213,18 @@ public final class ShipRenderHealClient {
                     visits++;
                     checks--;
                     LevelChunkSection section=chunk.getSection(level.getSectionIndexFromSectionY(sy));
-                    if (section==null || section.hasOnlyAir()) continue;
-                    int state=probe ? EmbeddiumSectionProbe.state(level,cx,sy,cz) : EmbeddiumSectionProbe.UNKNOWN;
-                    if (state==EmbeddiumSectionProbe.PENDING) pending++;
-                    if (!ShipRenderHealPlan.shouldMark(verifyOnly,state)) continue;
-                    if (ShipRenderHealPlan.isMissing(state) && repair && !chunkRepaired) {
-                        chunkRepaired=true;
-                        if (EmbeddiumSectionProbe.ensureChunkSections(level,cx,cz)) recreated++;
+                    if (section==null) continue;
+                    if (section.hasOnlyAir()) {
+                        if (!probe || !EmbeddiumSectionProbe.staleGeometry(level,cx,sy,cz)
+                                || !VsPhysics.inChunkClaim(ship,cx,cz)) continue;
+                    } else {
+                        int state=probe ? EmbeddiumSectionProbe.state(level,cx,sy,cz) : EmbeddiumSectionProbe.UNKNOWN;
+                        if (state==EmbeddiumSectionProbe.PENDING) pending++;
+                        if (!ShipRenderHealPlan.shouldMark(verifyOnly,state)) continue;
+                        if (ShipRenderHealPlan.isMissing(state) && repair && !chunkRepaired) {
+                            chunkRepaired=true;
+                            if (EmbeddiumSectionProbe.ensureChunkSections(level,cx,cz)) recreated++;
+                        }
                     }
                     renderer.setSectionDirty(cx,sy,cz);
                     marked++;

@@ -50,6 +50,10 @@ public final class ShipChunkGrowthResend {
 	/** Per level: ship id -> its active chunk keys last seen. */
 	private static final Map<ResourceKey<Level>, Map<Long, Set<Long>>> KNOWN = new HashMap<>();
 	private static final ShipRetryQueue<Due> QUEUE = new ShipRetryQueue<>();
+    // Pass zero is one authoritative clear, never a growth read-back. The due
+    // time lives in QUEUE, so the pending key is stable across repeated edits.
+    private static final int CLEAR_PASS = 0, MAX_PENDING_CLEARS = 128;
+    private static final Set<Due> CLEARING = new HashSet<>();
 	// Only a handful of previously observed nonempty shipyard chunks may
     // be waiting for a read-back. No ticking neighbours or blocking getChunk.
     private static final int READ_LIMIT = 4, WAIT = 36;
@@ -65,7 +69,9 @@ public final class ShipChunkGrowthResend {
 
 	private ShipChunkGrowthResend() {}
 
-	private record Due(ResourceKey<Level> level, long ship, long chunk, long at, int pass, boolean growth) {}
+	private record Due(ResourceKey<Level> level, long ship, long chunk, long at, int pass, boolean growth) {
+        boolean clearing() { return pass == CLEAR_PASS; }
+    }
 
     // Called by ShipChunkResendServer before this tick's drain. Keep no chunk, player or ship references.
     static void initial(ResourceKey<Level> level, long ship, long chunk, int pass) {
@@ -123,6 +129,7 @@ public final class ShipChunkGrowthResend {
 	@SubscribeEvent
 	public static void onStopped(ServerStoppedEvent event) {
 		KNOWN.clear();
+        CLEARING.clear();
         READING.clear(); // short-lived tickets also expire if a level goes away
 		QUEUE.clear();
 		synchronized (TRIES) {
@@ -141,6 +148,7 @@ public final class ShipChunkGrowthResend {
 		if (!ShipChunkResendServer.autoEnabled) {
             for (Due d : READING.keySet()) release(server.getLevel(d.level()),d);
             READING.clear();
+            CLEARING.clear();
 			QUEUE.clear();
 			return;
 		}
@@ -175,16 +183,25 @@ public final class ShipChunkGrowthResend {
         while (sent < limit && attempts++ < MAX_PER_TICK) {
             Due d = QUEUE.next(tick);
             if (d == null) break;
+            if (d.clearing()) CLEARING.remove(d);
             ServerLevel level = server.getLevel(d.level());
             if (level == null || !VsPhysics.isLiveLevel(level)) continue;
             LevelChunk chunk=level.getChunkSource().getChunkNow(ChunkPos.getX(d.chunk()),ChunkPos.getZ(d.chunk()));
-            if (chunk==null && !d.growth()) continue; // new-ship retries never load a chunk
+            // Neither initial sends nor clears lease chunks. An old growth
+            // retry must not revive a chunk observed empty in the meantime.
+            if (chunk == null && (!d.growth() || !lastFilled(d))) continue;
             if (chunk==null && READING.size()>=READ_LIMIT) {
                 QUEUE.add(tick+1,d);
                 continue;
             }
             if (resend(level,d,chunk,false)) sent++;
         }
+    }
+
+    private static boolean lastFilled(Due d) {
+        var ships = KNOWN.get(d.level());
+        var filled = ships == null ? null : ships.get(d.ship());
+        return filled != null && filled.contains(d.chunk());
     }
 
     private static void release(ServerLevel level,Due d) {
@@ -224,7 +241,13 @@ public final class ShipChunkGrowthResend {
 					continue;
 				}
 				if (ShipChunkResendServer.isEmpty(ch)) {
-					filled.remove(c);
+                    // Keep the old observation while full, so a later poll
+                    // can still perform the transition without another queue.
+                    if (CLEARING.size() < MAX_PENDING_CLEARS && filled.remove(c)
+                            && VsPhysics.inChunkClaim(ship, ChunkPos.getX(c), ChunkPos.getZ(c))) {
+                        Due clear = new Due(key, id, c, 0, CLEAR_PASS, false);
+                        if (CLEARING.add(clear)) QUEUE.add(tick, clear);
+                    }
 				} else if (filled.add(c) && !fresh && !first) {
 					grown++;
 					for (int i = 0; i < AFTER_TICKS.length; i++) {
@@ -237,15 +260,20 @@ public final class ShipChunkGrowthResend {
 		ships.keySet().retainAll(seen);
 	}
 
-	/** One re-send of a grown chunk; false when there was nothing to send (gone, empty, or no one to send to). */
+	/** Recheck ownership and contents on the server thread, after any queue delay. */
 	private static boolean resend(ServerLevel level, Due d, @Nullable LevelChunk chunk, boolean loaded) {
         int cx = ChunkPos.getX(d.chunk()), cz = ChunkPos.getZ(d.chunk());
-        Object ship=VsPhysics.shipById(level,d.ship());
+        Object ship = d.clearing() ? VsPhysics.loadedShipById(level, d.ship()) : VsPhysics.shipById(level,d.ship());
         if (ship==null || !VsPhysics.isShipInDimension(level,ship)) return false;
         long[] active=VsPhysics.activeChunks(ship);
         boolean owned=false;
         for(long key:active) if(key==d.chunk()){owned=true;break;}
-        if(!owned || (chunk!=null && ShipChunkResendServer.isEmpty(chunk)))return false;
+        if (!owned) return false;
+        if (d.clearing()) {
+            if (chunk == null || VsPhysics.shipId(ship) != d.ship() || !VsPhysics.inChunkClaim(ship, cx, cz)
+                    || chunk.getPos().toLong() != d.chunk() || chunk.getSections().length != level.getSectionsCount()) return false;
+            for (var section : chunk.getSections()) if (section == null || !section.hasOnlyAir()) return false;
+        } else if (chunk != null && ShipChunkResendServer.isEmpty(chunk)) return false;
         Set<ServerPlayer> to = new LinkedHashSet<>(VsPhysics.playersWatchingShipChunk(level, cx, cz));
         int watching = to.size();
         if (d.growth()) {
@@ -276,7 +304,8 @@ public final class ShipChunkGrowthResend {
 		int packets = 0;
 		for (Iterator<ServerPlayer> it = to.iterator(); it.hasNext(); ) {
 			ServerPlayer p = it.next();
-			if (p.serverLevel() != level || p.connection == null) {
+			if (p.serverLevel() != level || p.connection == null
+                    || d.clearing() && (p.hasDisconnected() || p.isRemoved())) {
 				continue;
 			}
 			if (packet == null) {
@@ -285,6 +314,7 @@ public final class ShipChunkGrowthResend {
 			p.connection.send(packet);
 			packets++;
 		}
+        if (d.clearing()) return packets != 0;
         if (!d.growth()) {
             if (packets != 0) ShipChunkResendServer.log(d.ship(), new int[] {1, packets}, d.pass());
             return packets != 0;

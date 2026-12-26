@@ -30,8 +30,10 @@ final class CampaignCityRoofFix {
     static final long PAUSE = 6000;
 
     private static final boolean[] CLEAN = new boolean[CampaignCityData.SLOTS];
-    private static int slot = -1, at, fixedHere, waiting, fixedRound;
-    private static long[] keys;
+    private static int slot = -1, fixedHere, waiting, fixedRound;
+    private static CampaignRoadJournal.Column.Cursor entries;
+    private static java.util.Iterator<Long> footprint;
+    private static final int CHUNKS_PER_STEP = 32;
     private static CampaignRoadJournal journal;
     static boolean usesJournal(CampaignRoadJournal candidate) { return journal == candidate; }
     private static CompletableFuture<CampaignRoadJournal> loading;
@@ -41,15 +43,20 @@ final class CampaignCityRoofFix {
 
     static void tick(ServerLevel l, CampaignCityData cd, long now) {
         if (now < resumeAt) return;
-        if (keys == null) { start(l, cd, now); return; }
-        if (cd.state[slot] != CampaignCityData.BUILT || CampaignCityBuild.undoing(slot)) { keys = null; journal = null; return; }
+        if (entries == null) { start(l, cd, now); return; }
+        if (cd.state[slot] != CampaignCityData.BUILT || CampaignCityBuild.undoing(slot)
+                || CampaignCityBuild.journalIfLoaded(slot) != journal) { entries = null; journal = null; return; }
         CampaignRoadJournal j = journal;
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         int looked = 0;
-        while (at < keys.length && looked++ < PER_TICK) {
-            long k = keys[at++];
-            if (!j.placed.containsKey(k)) continue;
-            BlockState mine = Block.stateById(j.placed.get(k));
+        while (looked++ < PER_TICK) {
+            // A rebuild/removal can move rows between slices, even at the same final size.
+            // Revisit conservatively next round instead of reading an invalid cursor.
+            if (!entries.valid()) { waiting++; break; }
+            if (!entries.hasNext()) break;
+            var entry = entries.next();
+            long k = entry.getLongKey();
+            BlockState mine = Block.stateById(entry.getIntValue());
             if (!(mine.getBlock() instanceof StairBlock) || mine.getValue(StairBlock.HALF) != Half.BOTTOM) continue;
             p.set(k);
             if (l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) { waiting++; continue; }
@@ -66,11 +73,11 @@ final class CampaignCityRoofFix {
             j.dirty = true;
             fixedHere++;
         }
-        if (at < keys.length) return;
+        if (entries.valid() && entries.hasNext()) return;
         if (fixedHere > 0) RadarAddonMod.LOGGER.info("Campaign city {}: {} roof stairs laid back to front turned round{}", slot, fixedHere, waiting > 0 ? " (" + waiting + " stairs wait for their chunks)" : "");
         fixedRound += fixedHere;
         CLEAN[slot] = fixedHere == 0 && waiting == 0;
-        keys = null;
+        entries = null;
         journal = null;
     }
 
@@ -85,17 +92,15 @@ final class CampaignCityRoofFix {
             begin(CampaignCityBuild.adopt(slot, got));
             return;
         }
+        if (footprint != null) { checkFootprint(l, cd); return; }
         for (int k = slot + 1; k < CampaignCityData.SLOTS; k++) {
             if (cd.state[k] != CampaignCityData.BUILT || CampaignCityBuild.undoing(k) || CLEAN[k]) continue;
             slot = k;
-            CampaignRoadJournal mem = CampaignCityBuild.journalIfLoaded(k);
-            if (mem != null) { begin(mem); return; }
-            int file = 100 + k;
-            loading = CompletableFuture.supplyAsync(() -> {
-                CampaignRoadJournal f = new CampaignRoadJournal(file);
-                f.read(f.file(l.getServer()), false, new CampaignJournalPacer());
-                return f;
-            }, CampaignCityBuild.pool());
+            if (cd.doneChunks[k].isEmpty()) loadJournal(l); // legacy town without recorded coverage
+            else {
+                footprint = cd.doneChunks[k].iterator();
+                checkFootprint(l, cd);
+            }
             return;
         }
         if (fixedRound > 0) RadarAddonMod.LOGGER.info("Campaign cities: {} roof stairs laid back to front turned round this round", fixedRound);
@@ -104,10 +109,40 @@ final class CampaignCityRoofFix {
         resumeAt = now + PAUSE;
     }
 
+    // No tickets. Distant sites with no loaded chunks are eligible again next round.
+    private static void checkFootprint(ServerLevel l, CampaignCityData cd) {
+        if (cd.state[slot] != CampaignCityData.BUILT || CampaignCityBuild.undoing(slot)) {
+            footprint = null;
+            return;
+        }
+        for (int i = 0; i < CHUNKS_PER_STEP; i++) {
+            if (!footprint.hasNext()) { footprint = null; return; }
+            long c;
+            try { c = footprint.next(); }
+            catch (java.util.ConcurrentModificationException changed) { footprint = null; return; }
+            if (l.getChunkSource().getChunkNow(net.minecraft.world.level.ChunkPos.getX(c),
+                    net.minecraft.world.level.ChunkPos.getZ(c)) != null) {
+                footprint = null;
+                loadJournal(l);
+                return;
+            }
+        }
+    }
+
+    private static void loadJournal(ServerLevel l) {
+        CampaignRoadJournal mem = CampaignCityBuild.journalIfLoaded(slot);
+        if (mem != null) { begin(mem); return; }
+        CampaignRoadJournal f = new CampaignRoadJournal(100 + slot);
+        var path = f.file(l.getServer());
+        loading = CompletableFuture.supplyAsync(() -> {
+            f.read(path, true, new CampaignJournalPacer());
+            return f;
+        }, CampaignCityBuild.pool());
+    }
+
     private static void begin(CampaignRoadJournal j) {
         journal = j;
-        keys = j.placed.keySet().toLongArray();
-        at = 0;
+        entries = j.placed.long2IntEntrySet().fastIterator();
         fixedHere = 0;
         waiting = 0;
     }
@@ -128,7 +163,7 @@ final class CampaignCityRoofFix {
 
     static void clear() {
         java.util.Arrays.fill(CLEAN, false);
-        slot = -1; at = 0; fixedHere = 0; waiting = 0; fixedRound = 0; keys = null; journal = null; resumeAt = 0;
+        slot = -1; footprint = null; fixedHere = 0; waiting = 0; fixedRound = 0; entries = null; journal = null; resumeAt = 0;
         if (loading != null) loading.cancel(true);
         loading = null;
     }

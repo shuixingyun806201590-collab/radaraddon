@@ -1,9 +1,13 @@
 package com.yourname.radaraddon.mixin.client;
 
 import com.yourname.radaraddon.debug.CombatPerfProbe;
+import com.yourname.radaraddon.vsr.ShipChunkPacketCheck;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -11,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * C2ME 在船坞坐标把区块包截成 144/304 字节。不要把截断包交给 replaceWithPacketData。
+ * 拦截船坞截断包。完整的全空区块也可能短于 400 字节，必须交给原版清除旧结构。
  * 禁止内部类。
  */
 @Mixin(value = ClientPacketListener.class, priority = 2100)
@@ -46,22 +50,17 @@ public abstract class MixinClientPacketListenerShipyardChunk {
             radaraddon$chunkAlloc=com.yourname.radaraddon.debug.AirCombatProbe.enabled()
                     ? com.yourname.radaraddon.debug.AllocationMeter.start() : -1;
         }
-        if (pkt == null) {
-            return;
+        // Only the main-thread pass has the correct dimension and synced biome IDs.
+        if (!main || pkt == null || !ShipChunkPacketCheck.far(pkt.getX(), pkt.getZ())) return;
+        var buf = pkt.getChunkData().getReadBuffer();
+        if (buf.readableBytes() >= ShipChunkPacketCheck.SHORT_LIMIT) return;
+        var level = Minecraft.getInstance().level;
+        if (level != null) {
+            var biomes = level.registryAccess().registryOrThrow(Registries.BIOME).asHolderIdMap();
+            if (ShipChunkPacketCheck.complete(buf.nioBuffer(), level.getSectionsCount(),
+                    Block.BLOCK_STATE_REGISTRY::byId, BlockState::isAir, biomes.size(), biomes::byId)) return;
         }
-        int x = pkt.getX();
-        int z = pkt.getZ();
-        if (Math.abs(x) < 100_000 && Math.abs(z) < 100_000) {
-            return;
-        }
-        int n = -1;
-        try {
-            n = pkt.getChunkData().getReadBuffer().readableBytes();
-        } catch (Throwable ignored) {
-        }
-        if (n >= 0 && n < 400) {
-            if (main) radaraddon$chunkPacketStart = 0;
-            ci.cancel();
-        }
+        radaraddon$chunkPacketStart = 0;
+        ci.cancel();
     }
 }

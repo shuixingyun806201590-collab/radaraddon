@@ -48,17 +48,21 @@ final class ContinentScenery implements ContinentCountryside.Output {
         int bx = origin.getX() & ~15, bz = origin.getZ() & ~15;
         if (region.getCenter().getMinBlockX() != bx || region.getCenter().getMinBlockZ() != bz) return false;
         var writer = new ContinentScenery(region);
-        writer.survey(snapshot,bx,bz);
-        // Preserve the original site -> slope order, then replay sparse ground cover. This
-        // prevents carpets, trees and fallen wood from influencing the slope height field.
-        if (snapshot.guide().version >= ContinentGuide.TERRACES)
-            writer.changed |= TerraceSurface.place(level,origin,snapshot);
-        if (writer.cover != null && snapshot.isCurrent()) {
-            writer.changed |= writer.cover.finish(writer.claimed);
-            if (writer.riverRoot != null)
-                writer.changed |= ContinentForest.riverside(region,writer.riverRoot,snapshot);
+        try {
+            writer.survey(snapshot,bx,bz);
+            // Preserve the original site -> slope order, then replay sparse ground cover. This
+            // prevents carpets, trees and fallen wood from influencing the slope height field.
+            if (snapshot.guide().version >= ContinentGuide.TERRACES)
+                writer.changed |= TerraceSurface.place(level,origin,snapshot);
+            if (writer.cover != null && snapshot.isCurrent()) {
+                writer.changed |= writer.cover.finish(writer.claimed);
+                if (writer.riverRoot != null)
+                    writer.changed |= ContinentForest.riverside(region,writer.riverRoot,snapshot);
+            }
+            return writer.changed;
+        } finally {
+            if (writer.cover != null) writer.cover.release();
         }
-        return writer.changed;
     }
 
     private void survey(TerrainWorldSnapshot snapshot, int bx, int bz) {

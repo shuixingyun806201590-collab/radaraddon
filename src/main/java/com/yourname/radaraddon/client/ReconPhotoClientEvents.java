@@ -14,6 +14,7 @@ public final class ReconPhotoClientEvents {
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        ShipYardMeshClient.clearCache();
         ReconPhotoTextures.clear();
         StrikeTargetClient.clear();
     }

@@ -98,6 +98,7 @@
         "taov.MixinAIManagerCombatMass",
         "taov.MixinAIManagerClearItems",
         "taov.MixinAIPoolArenaKeep",
+        "taov.MixinAIPoolOwnership",
         "taov.MixinAIPoolDiscardNoDrops",
         "taov.MixinPlayerHelmGyroTarget",
         "taov.MixinPlayerHelmUncouplePivot",

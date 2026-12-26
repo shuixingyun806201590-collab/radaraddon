@@ -1,13 +1,17 @@
 package com.yourname.radaraddon.mixin.client;
 
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vsr.ShipChunkPacketCheck;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,7 +24,7 @@ import java.util.function.Consumer;
 
 /**
  * 服务端 forget 船坞 chunk 后，客户端网格缺一块。玩家还在船体旁边时不要 drop。
- * 截断的远距区块包（C2ME IOBE 144/304 字节）不要覆盖已有网格。
+ * 缓存入口也校验短包，允许完整清空包更新已有网格。
  */
 @Mixin(value = ClientChunkCache.class, priority = 2100)
 public abstract class MixinClientChunkCacheShipYardGuard {
@@ -56,14 +60,15 @@ public abstract class MixinClientChunkCacheShipYardGuard {
     private void radaraddon$skipTinyFarChunk(int x, int z, FriendlyByteBuf buf, CompoundTag tag,
                                             Consumer<ClientboundLevelChunkPacketData.BlockEntityTagOutput> extra,
                                             CallbackInfoReturnable<LevelChunk> cir) {
-        int n = buf == null ? -1 : buf.readableBytes();
-        boolean far = Math.abs(x) >= 100_000 || Math.abs(z) >= 100_000;
-        if (!(far && n >= 0 && n < 400)) {
-            return;
+        if (buf == null || !ShipChunkPacketCheck.far(x, z)
+                || buf.readableBytes() >= ShipChunkPacketCheck.SHORT_LIMIT) return;
+        ClientChunkCache cache = (ClientChunkCache) (Object) this;
+        if (cache.getLevel() instanceof Level level) {
+            var biomes = level.registryAccess().registryOrThrow(Registries.BIOME).asHolderIdMap();
+            if (ShipChunkPacketCheck.complete(buf.nioBuffer(), level.getSectionsCount(),
+                    Block.BLOCK_STATE_REGISTRY::byId, BlockState::isAir, biomes.size(), biomes::byId)) return;
         }
-        LevelChunk have = ((ClientChunkCache) (Object) this).getChunk(x, z, ChunkStatus.FULL, false);
-        if (have != null) {
-            cir.setReturnValue(have);
-        }
+        // Direct callers bypassing the packet listener get the previous chunk or null.
+        cir.setReturnValue(cache.getChunk(x, z, ChunkStatus.FULL, false));
     }
 }

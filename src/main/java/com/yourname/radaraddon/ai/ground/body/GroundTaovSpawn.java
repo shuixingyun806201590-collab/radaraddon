@@ -3,7 +3,12 @@ package com.yourname.radaraddon.ai.ground.body;
 import com.verr1.taov.blocks.ai_spawner.AIVehicleUnit;
 import com.verr1.taov.foundation.ai.targeting.AITargetingTypes;
 import com.verr1.taov.foundation.data.battles.AIVehicleBlackboard;
+import com.verr1.taov.unstable.AIServer;
+import com.verr1.taov.unstable.data.schematic.SchematicKey;
+import com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork;
 import com.verr1.taov.unstable.management.AISpawnResult;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
 import com.verr1.taov.util.TaovAISpawningUtils;
 import com.yourname.radaraddon.arena.TaovAiBridge;
 import com.yourname.radaraddon.campaign.CampaignBodies;
@@ -78,7 +83,7 @@ public final class GroundTaovSpawn {
 		com.yourname.radaraddon.compat.taov.TaovBuildScope.enter(level); // 11-06: no neighbour shape updates / TAOV debug lines while it builds
 		long started = System.nanoTime();
 		try {
-			r = TaovAISpawningUtils.spawnVehicleFromUnit(template, pos, level, bb);
+			r = spawnHere(level, new SchematicKey(template.namespace, template.name), pos, bb);
 		} finally {
 			com.yourname.radaraddon.compat.taov.TaovBuildScope.exit(level);
             long us=(System.nanoTime()-started)/1000;
@@ -90,4 +95,37 @@ public final class GroundTaovSpawn {
 		out[0] = r.id;
 		return null;
 	}
+
+    // ensurePoolSlot checks this dimension, whereas TAOV's implicit spawn draws
+    // from the entire pool. Keep the original repair, move and networking path.
+    private static AISpawnResult spawnHere(ServerLevel level, SchematicKey key, Vec3 pos, AIVehicleBlackboard bb) {
+        var pool = AIServer.MANAGER;
+        for (long id : pool.listAvailableAI()) {
+            if (pool.getLevelOf(id).orElse(null) != level || !pool.isInPool(id) || !pool.isAI(id)) continue;
+            var data = pool.getDataOf(id).orElse(null);
+            var ship = pool.getShipOf(id).orElse(null);
+            if (data == null || data.center == null || ship == null) continue;
+            var center = data.center.immutable();
+            if (!owns(level, center, id)) continue;
+            AISpawnResult result = pool.spawn(id, key, new Vector3d(pos.x, pos.y, pos.z),
+                    new Quaterniond(), new Vector3d(), new Vector3d());
+            if (result == AISpawnResult.NOT_AVAILABLE && pool.isInPool(id)) continue;
+            if (result == null || result.status != AISpawnResult.Status.SUCCESS) return result;
+            if (result.id != id || pool.isInPool(id) || pool.getLevelOf(id).orElse(null) != level
+                    || pool.getShipOf(id).orElse(null) != ship || !owns(level, center, id)
+                    || !pool.getDataOf(id).map(d -> center.equals(d.center)).orElse(false)) {
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.error(
+                        "[VSOwner] ground spawn identity changed id={} returned={} key={}", id, result.id, key);
+                return AISpawnResult.NOT_AVAILABLE;
+            }
+            AIBlockNetwork.getOrCreate(ship).getAttachedData().set(TaovAISpawningUtils.AI_INFO, bb);
+            return result;
+        }
+        return AISpawnResult.NOT_AVAILABLE;
+    }
+
+    private static boolean owns(ServerLevel level, net.minecraft.core.BlockPos center, long id) {
+        var owner = com.verr1.controlcraft.foundation.vsapi.ValkyrienSkies.getShipManagingBlock(level, center);
+        return owner != null && owner.getId() == id;
+    }
 }

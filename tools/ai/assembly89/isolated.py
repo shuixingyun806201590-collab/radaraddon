@@ -155,14 +155,26 @@ def client():
     fixture(forge+"fml.common.Mod","class @@ { public @interface EventBusSubscriber { String modid(); net.minecraftforge.api.distmarker.Dist value(); } }")
     fixture(forge+"event.TickEvent","class @@ { public enum Phase { END } public static class ClientTickEvent { public Phase phase=Phase.END; } }")
     fixture(mc+"world.phys.Vec3","class @@ {public double x,y,z;}")
-    fixture(mc+"world.phys.AABB","class @@ {public AABB(Vec3 a,Vec3 b){} public double minX,maxX,minY,maxY,minZ,maxZ;}")
-    fixture(mc+"world.level.ChunkPos","class @@ {public static int getX(long key){return (int)key;} public static int getZ(long key){return 0;} public static long asLong(int x,int z){return x;}}")
-    fixture(mc+"world.level.chunk.LevelChunkSection","class @@ {public boolean hasOnlyAir(){return false;}}")
-    fixture(mc+"world.level.chunk.LevelChunk","class @@ {public LevelChunkSection getSection(int i){return new LevelChunkSection();}}")
-    fixture(mc+"client.multiplayer.ClientLevel","""class @@ {
+    fixture(mc+"world.phys.AABB","class @@ {public AABB(Vec3 a,Vec3 b){} public double minX,maxX,minY,maxY,minZ,maxZ; public double getXsize(){return maxX-minX;} public double getZsize(){return maxZ-minZ;}}")
+    fixture(mc+"world.level.ChunkPos","record @@(long toLong) {public static int getX(long key){return (int)key;} public static int getZ(long key){return 0;} public static long asLong(int x,int z){return x;}}")
+    fixture(mc+"world.level.Level","class @@ {}")
+    fixture(mc+"world.level.chunk.LevelChunkSection","class @@ {public static boolean air; public boolean hasOnlyAir(){return air;}}")
+    fixture(mc+"world.level.chunk.LevelChunk","""class @@ {
+        public static int count=24;
+        int x; public LevelChunk(int x){this.x=x;}
+        public net.minecraft.world.level.ChunkPos getPos(){return new net.minecraft.world.level.ChunkPos(x);}
+        public LevelChunkSection[] getSections(){return new LevelChunkSection[count];}
+        public LevelChunkSection getSection(int i){return new LevelChunkSection();}
+    }""")
+    fixture(mc+"world.level.chunk.EmptyLevelChunk","class @@ extends LevelChunk {public EmptyLevelChunk(int x){super(x);}}")
+    fixture(mc+"client.multiplayer.ClientLevel","""class @@ extends net.minecraft.world.level.Level {
+        public int getSectionsCount(){return 24;}
+        public static int mode;
         public ClientLevel getChunkSource(){return this;}
         public net.minecraft.world.level.chunk.LevelChunk getChunk(int x,int z,boolean force){
-            assert !force; return x==2 ? null : new net.minecraft.world.level.chunk.LevelChunk();
+            assert !force;
+            if(mode==1)return new net.minecraft.world.level.chunk.EmptyLevelChunk(x);
+            return x==2 ? null : new net.minecraft.world.level.chunk.LevelChunk(mode==2?x+1:x);
         }
         public int getMinSection(){return -4;} public int getMaxSection(){return 20;}
         public int getSectionIndexFromSectionY(int y){return y+4;}
@@ -174,7 +186,7 @@ def client():
     fixture(mc+"client.Minecraft","""class @@ {
         public static Minecraft INSTANCE=new Minecraft();
         public Minecraft player=this;
-        public net.minecraft.world.phys.Vec3 position(){return null;}
+        public net.minecraft.world.phys.Vec3 position(){return new net.minecraft.world.phys.Vec3();}
         public static Minecraft getInstance(){return INSTANCE;}
         public net.minecraft.client.multiplayer.ClientLevel level=new net.minecraft.client.multiplayer.ClientLevel();
         public net.minecraft.client.renderer.LevelRenderer levelRenderer=new net.minecraft.client.renderer.LevelRenderer();
@@ -189,18 +201,21 @@ def client():
         public static Object ship=new Object();
         public static long shipId(Object o){return 1L;}
         public static boolean knownElsewhere(Object l,Object o){return false;}
+        public static boolean claim=true;
+        public static boolean inChunkClaim(Object o,int x,int z){return claim;}
         public static List<Object> allShips(Object l){return List.of(ship);}
         public static boolean isLiveLevel(Object l){return true;}
         public static long[] keys={1,2,3}; public static long[] activeChunks(Object o){return keys;}
         public static net.minecraft.world.phys.AABB localBounds(Object o){return null;}
         public static net.minecraft.world.phys.AABB worldBounds(Object o){return null;}
-        public static net.minecraft.world.phys.Vec3 worldPos(Object o){return null;}
+        public static net.minecraft.world.phys.Vec3 worldPos(Object o){return new net.minecraft.world.phys.Vec3();}
     }""")
     fixture(vsr+"ShipRenderHealConfig","class @@ {static int AUTO_HEAL,LOG_HEALS,REPAIR_MISSING; static boolean get(int key,boolean value){return true;}}")
     fixture(vsr+"EmbeddiumSectionProbe","""class @@ {
         static final int UNKNOWN=0,PENDING=5;
         static int repairs;
         static boolean available(){return true;}
+        static boolean staleGeometry(Object level,int x,int y,int z){return false;}
         static int state(Object level,int x,int y,int z){return 2;}
         static boolean ensureChunkSections(Object level,int x,int z){repairs++; return true;}
     }""")
@@ -248,7 +263,8 @@ def client():
     }""")
 
 
-with tempfile.TemporaryDirectory() as folder:
+if __name__ == "__main__":
+  with tempfile.TemporaryDirectory() as folder:
     root=Path(folder)
     setup()
     client()

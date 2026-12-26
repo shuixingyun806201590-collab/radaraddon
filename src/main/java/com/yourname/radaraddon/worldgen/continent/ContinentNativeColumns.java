@@ -133,7 +133,8 @@ public final class ContinentNativeColumns {
 	}
 
 	private static final class Buffer {
-		private final ContinentNoiseChunk noise;
+		private ContinentNoiseChunk noise;
+		private int remainingCells;
 		private final BlockState defaultBlock;
 		private final int x0, z0, width, height, span, minCellY, countY, missing;
 		private final int[] tops, surfaces;
@@ -146,6 +147,7 @@ public final class ContinentNativeColumns {
 			width = range.getCellWidth();
 			height = range.getCellHeight();
 			span = cells * width;
+			remainingCells = cells * cells;
 			tops = new int[span * span];
 			Arrays.fill(tops, Integer.MIN_VALUE);
 			surfaces = new int[span * span];
@@ -164,8 +166,14 @@ public final class ContinentNativeColumns {
 			if (tops[index] != Integer.MIN_VALUE && surfaces[index] != Integer.MIN_VALUE)
 				return surface ? surfaces[index] : tops[index];
 			int cx = Math.floorDiv(lx, width), cz = Math.floorDiv(lz, width);
-			if (batchCell && (!grid || (onGrid(lx) && onGrid(lz)))) fill(cx, cz, grid);
-			else fillColumn(lx, lz);
+			if (batchCell && (!grid || (onGrid(lx) && onGrid(lz)))) {
+				fill(cx, cz, grid);
+				// Dense mode always resolves the entire cell on its first miss. Once all
+				// cells are complete, keep both height arrays in the LRU but let the
+				// much larger interpolators and aquifer go. Sparse/grid queries can
+				// still need individual columns, so never count them as full cells.
+				if (!grid && --remainingCells == 0) noise = null;
+			} else fillColumn(lx, lz);
 			return surface ? surfaces[index] : tops[index];
 		}
 

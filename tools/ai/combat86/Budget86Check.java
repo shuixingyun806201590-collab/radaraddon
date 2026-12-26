@@ -37,7 +37,17 @@ public final class Budget86Check {
         }
         b.update(33*H,1,0,0,0,-1);
         check(b.band()==1);
+        // OS reserve must work even with a cold heap, no timing signal and no allocation counter.
+        b.update(34*H,3,0,1*M,1024*M,-1);
+        check(b.band()==2 && b.remainingKiB()==8192 && b.cacheLimit(64)==16);
+        check(b.farJobs(300)==24 && b.farJobs(6)==6 && b.admit(8*M) && !b.admit(1));
+        b.update(35*H,3,0,1*M,1024*M,-1);
+        check(b.charge(10*M)==2*M);
+        b.update(36*H,2,0,1*M,1024*M,-1);
+        check(b.remainingKiB()==24576 && b.cacheLimit(64)==32 && b.farJobs(300)==96);
+        b.update(37*H,3,0,1*M,1024*M,-1);
         b.reset();
+        check(b.cacheLimit(64)==64 && b.farJobs(300)==300);
         check(b.band()==0 && b.admit(Long.MAX_VALUE));
         System.out.println("PASS budget, 8 producers, recovery, counter fallback and restart");
     }

@@ -767,11 +767,12 @@ public record ContinentNativeColumns(NoiseBasedChunkGenerator detached, RandomSt
 public class TerrainPacing {
     public static volatile int input;
     public static int integrated(long now) { return input; }
+    public static boolean streaming(long now) { return false; }
     public static boolean contended(long now) { return false; }
 }""",
     "com/yourname/radaraddon/dhground/DhGroundMemoryGuard.java": """
 package com.yourname.radaraddon.dhground;
-public class DhGroundMemoryGuard { public static int pressure() { return 0; } }""",
+public class DhGroundMemoryGuard { public static int pressure() { return 0; } public static boolean emergency() { return false; } }""",
     "net/minecraft/world/entity/Entity.java": """package net.minecraft.world.entity; public class Entity {}""",
     "net/minecraft/server/level/ServerPlayer.java": """package net.minecraft.server.level;
 public class ServerPlayer extends net.minecraft.world.entity.Entity {

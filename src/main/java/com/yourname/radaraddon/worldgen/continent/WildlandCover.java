@@ -20,10 +20,10 @@ final class WildlandCover {
     private final long seed;
     private final int bx, bz;
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-    private final short[] ground = new short[256];
-    private final int[] decisions = new int[256];
-    private final byte[] picks = new byte[256];
-    private final byte[] biomes = new byte[16];
+    private final Scratch scratch;
+    private final short[] ground;
+    private final int[] decisions;
+    private final byte[] picks, biomes;
     private int count, feature = -1;
     private boolean changed;
 
@@ -33,6 +33,34 @@ final class WildlandCover {
         this.bx = bx;
         this.bz = bz;
         this.seed = seed;
+        scratch = Scratch.take();
+        ground = scratch.ground;
+        decisions = scratch.decisions;
+        picks = scratch.picks;
+        biomes = scratch.biomes;
+    }
+
+    void release() { scratch.release(); }
+
+    // Only primitive arrays survive a survey. Lending the slot until the deferred
+    // writes finish also keeps recursive feature placement on this thread isolated.
+    static final class Scratch {
+        private static final ThreadLocal<Scratch> FREE = new ThreadLocal<>();
+        final short[] ground = new short[256];
+        final int[] decisions = new int[256];
+        final byte[] picks = new byte[256], biomes = new byte[16];
+
+        static Scratch take() {
+            Scratch available = FREE.get();
+            if (available == null) return new Scratch();
+            FREE.set(null);
+            java.util.Arrays.fill(available.ground, (short) 0);
+            java.util.Arrays.fill(available.biomes, (byte) 0);
+            // Only picks[0..count) and the decisions they point to are read.
+            return available;
+        }
+
+        void release() { FREE.set(this); }
     }
 
     void survey(int i, int y) {
