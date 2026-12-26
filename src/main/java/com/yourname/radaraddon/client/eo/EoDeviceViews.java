@@ -10,6 +10,9 @@ public final class EoDeviceViews {
     public static void receive(EoPosePacket p){
         var level=Minecraft.getInstance().level;
         if(level==null||!level.dimension().location().equals(p.dimension())||!level.hasChunkAt(p.pos()))return;
-        if(level.getBlockEntity(p.pos()) instanceof LaserTargetingPodBlockEntity pod)pod.eoApplyClientPose(p);
+        if(level.getBlockEntity(p.pos()) instanceof LaserTargetingPodBlockEntity pod){
+            pod.eoApplyClientPose(p);
+            FlightPhotoBeam.observe(p, pod);
+        }
     }
 }

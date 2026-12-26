@@ -63,6 +63,9 @@ public final class CraftClient {
     public static float photoPitch(){return (float)view.pitch();}
     public static float photoRoll(){return photoRoll;}
     public static boolean photoSlewing(){return directing && gimbal.slewing(System.nanoTime());}
+    static Vec3 photoInput(){
+        return directing ? Vec3.directionFromRotation((float)gimbal.inputPitch(),(float)gimbal.inputYaw()).normalize() : null;
+    }
     static void resetPhoto(){
         if(photoRoll!=0)HudWorldProjector.setViewRoll(0);
         photoPosition=null;photoRoll=0;lastView=0;
@@ -101,6 +104,7 @@ public final class CraftClient {
                 if(horizontal>1e-6)yaw=Math.toDegrees(Math.atan2(-offset.x,offset.z));
                 pitch=Math.toDegrees(Math.atan2(-offset.y,horizontal));
             }
+            FlightPhotoView.compose(gimbal,follow);
             gimbal.update(view,dt,follow,yaw,pitch);
         }
         double mix=FlightPhotoView.cinematic()?FlightPhotoView.blend():0;
@@ -175,7 +179,7 @@ public final class CraftClient {
                 }
             }
             if(at==null)return;
-            at=FlightPhotoView.position(mc,ship,at,(float)view.pitch(),(float)view.yaw());
+            at=FlightPhotoView.position(mc,ship,at,(float)view.pitch(),(float)view.yaw(),dt);
             orientPhoto(at,ship,dt);
             com.yourname.radaraddon.client.CameraPositions.set(e.getCamera(),at);
             // Viewport angles alone change the render matrix, not Camera's look/up vectors used by HUDs and weapons.

@@ -57,6 +57,12 @@ public final class CraftFlightHud {
         Vec3 direction=point.subtract(eye);
         return result.project(view,projection,eye,eye,direction,direction.length()) && result.onScreen();
     }
+    /** Use w = 0 for the flight command and nose. Neither has a slant range or camera parallax. */
+    public static boolean projectDirection(Vec3 direction,RackSeekerProjection result){
+        result.clear();
+        if(eye==null || direction==null || System.nanoTime()-sampled>250000000L)return false;
+        return result.project(view,projection,eye,eye,direction,0) && result.onScreen();
+    }
     @SubscribeEvent public static void crosshair(RenderGuiOverlayEvent.Pre e){
         if(active()&&e.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id()))e.setCanceled(true);
     }

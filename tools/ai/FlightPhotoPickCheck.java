@@ -25,6 +25,10 @@ public final class FlightPhotoPickCheck {
         check(wide.score(eye.add(0, 0, 5000.01)) == Double.POSITIVE_INFINITY);
         check(Double.isFinite(wide.score(eye.add(60, 0, 4900))));
         check(!Double.isFinite(wide.score(eye.add(60.01, 0, 4900))));
+        check(Double.isFinite(wide.score(eye.add(120, 0, 4900), true)));
+        check(!Double.isFinite(wide.score(eye.add(174, 0, 4900), true)));
+        check(!Double.isFinite(zoom.score(eye.add(120, 0, 4900), true)));
+        check(!Double.isFinite(wide.score(eye.add(120, 0, 5000), true)));
         check(!Double.isFinite(wide.score(eye.add(Double.NaN, 0, 30))));
         check(Double.isFinite(wide.score(eye.add(3.49, 0, 100))));
         check(!Double.isFinite(wide.score(eye.add(0, -3.50, 100))));
@@ -36,6 +40,8 @@ public final class FlightPhotoPickCheck {
             wide.offer(p, wide.score(p.point()));
         }
         for (int i = 0; i < 3; ++i) check(wide.best[i].shipId() == i + 1);
+        wide.offer(wide.best[0], 0);
+        check(wide.best[1].shipId() == 2 && wide.best[2].shipId() == 3);
         var dim = new ResourceLocation("minecraft", "overworld");
         UUID id = new UUID(1, 2), other = new UUID(1, 3);
         FlightPhotoPick hull = wide.best[0];

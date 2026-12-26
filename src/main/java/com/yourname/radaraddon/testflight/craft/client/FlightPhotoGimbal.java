@@ -6,16 +6,18 @@ import com.yourname.radaraddon.testflight.craft.CraftAim;
 /** Detached mouse intent lives in world angles; it must never be written to the flight input. */
 final class FlightPhotoGimbal {
     private static final double MOUSE_SECONDS = .045, FOLLOW_SECONDS = .060, ROLL_SECONDS = .16;
+    private static final double REFRAME_SECONDS = .15;
     private static final double BREAK_DEGREES = 2.5;
     private static final long STROKE_NANOS = 150_000_000L;
-    private final CraftAim goal = new CraftAim();
+    private final CraftAim goal = new CraftAim(), cursor = new CraftAim();
     private double roll, strokeX, strokeY;
     private long lastStroke;
-    private boolean following;
+    private boolean following, reframing;
 
     void begin(CraftAim view) {
         goal.set(view.yaw(), view.pitch());
-        following = false;
+        cursor.set(view.yaw(), view.pitch());
+        following = reframing = false;
         lastStroke = 0;
         strokeX = strokeY = 0;
     }
@@ -29,6 +31,18 @@ final class FlightPhotoGimbal {
         return !following && lastStroke != 0 && now - lastStroke < STROKE_NANOS;
     }
 
+    double inputYaw() { return cursor.yaw(); }
+    double inputPitch() { return cursor.pitch(); }
+
+    /** Set the neutral composition only on station changes. Never pull against a manual stroke. */
+    void reframe(double yaw, double pitch, long now) {
+        if (slewing(now)) return;
+        following = false;
+        goal.set(yaw, pitch);
+        cursor.set(yaw, pitch);
+        reframing = true;
+    }
+
     /** Clearance below the belly, in local blocks. Minecraft pitch is positive downwards. */
     static double clearance(double pitch) {
         double t = Math.max(0, Math.min(1, pitch / 30.0));
@@ -38,8 +52,17 @@ final class FlightPhotoGimbal {
     /** Only a deliberate stroke breaks a confirmed track. Keep every subpixel of free movement. */
     boolean mouse(double dx, double dy, double zoom, double rollDegrees, long now) {
         if (!Double.isFinite(dx) || !Double.isFinite(dy) || (dx == 0 && dy == 0)) return false;
-        if (now - lastStroke >= STROKE_NANOS) strokeX = strokeY = 0;
+        if (now - lastStroke >= STROKE_NANOS) {
+            strokeX = strokeY = 0;
+            cursor.set(goal.yaw(), goal.pitch());
+        }
+        reframing = false;
         lastStroke = now;
+        // Input y points down. Undo the picture's bank, then divide by optical magnification.
+        double r = Math.toRadians(rollDegrees);
+        double c = Math.cos(r) / zoom, s = Math.sin(r) / zoom;
+        var input = EoCameraMath.slewScreen(cursor.yaw(), cursor.pitch(), dx*c - dy*s, dy*c + dx*s);
+        cursor.set(input.yaw(), input.pitch());
         boolean release = following;
         if (following) {
             strokeX += dx;
@@ -48,17 +71,16 @@ final class FlightPhotoGimbal {
             dx = strokeX;
             dy = strokeY;
             following = false;
+            var moved = EoCameraMath.slewScreen(goal.yaw(), goal.pitch(), dx*c - dy*s, dy*c + dx*s);
+            cursor.set(moved.yaw(), moved.pitch());
         }
-        // Input y points down. Undo the picture's bank, then divide by optical magnification.
-        double r = Math.toRadians(rollDegrees);
-        double c = Math.cos(r) / zoom, s = Math.sin(r) / zoom;
-        var moved = EoCameraMath.slewScreen(goal.yaw(), goal.pitch(), dx*c - dy*s, dy*c + dx*s);
-        goal.set(moved.yaw(), moved.pitch());
+        goal.set(cursor.yaw(), cursor.pitch());
         return release;
     }
 
     void update(CraftAim view, double dt, boolean tracking, double yaw, double pitch) {
         if (tracking) {
+            reframing = false;
             if (!following) {
                 strokeX = strokeY = 0;
                 lastStroke = 0;
@@ -67,12 +89,18 @@ final class FlightPhotoGimbal {
         } else if (following) {
             // If the server lost the target, hold the displayed direction, not the last demand.
             goal.set(view.yaw(), view.pitch());
+            cursor.set(view.yaw(), view.pitch());
         }
         following = tracking;
-        double amount = EoCameraMath.approach(0, 1, dt, tracking ? FOLLOW_SECONDS : MOUSE_SECONDS);
+        double seconds = tracking ? FOLLOW_SECONDS : reframing ? REFRAME_SECONDS : MOUSE_SECONDS;
+        double amount = EoCameraMath.approach(0, 1, dt, seconds);
         view.move(Math.IEEEremainder(goal.yaw() - view.yaw(), 360) * amount,
                 (goal.pitch() - view.pitch()) * amount);
-        if (tracking) goal.set(view.yaw(), view.pitch());
+        if (tracking) {
+            goal.set(view.yaw(), view.pitch());
+            if (lastStroke == 0 || System.nanoTime() - lastStroke >= STROKE_NANOS)
+                cursor.set(view.yaw(), view.pitch());
+        }
     }
 
     /** Right wing down is positive in Forge. Using its vertical component avoids the ±180° seam. */

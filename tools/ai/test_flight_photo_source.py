@@ -84,9 +84,16 @@ public class RadarAddonNetwork {
 }""",
     FLIGHT + "CraftClient": "public class CraftClient {public static boolean ownsView(){return true;}}",
     FLIGHT + "FlightPhotoView": "public class FlightPhotoView {public static boolean visible=true;public static boolean selected(){return visible;}}",
+    EO + "FlightPhotoWeapons": """
+class FlightPhotoWeapons {
+    static RackSeekerTile.Pylon selected(){
+        var p=RackSeekerTile.selected;
+        return p!=null && p.loaded() && p.pos()!=null && p.pos().x()>=0?p:null;
+    }
+}""",
     EO + "RackSeekerTile": """
 public class RackSeekerTile {
-    public record Pylon(boolean loaded, net.minecraft.core.BlockPos pos, int kind){}
+    public record Pylon(boolean loaded, net.minecraft.core.BlockPos pos, int kind){net.minecraft.core.BlockPos rackPos(){return pos;}}
     static Pylon selected;
     static Pylon selectedPylon(){return selected;}
 }""",
@@ -165,6 +172,10 @@ public class SourceCheck {
         expect(BEGIN);
         confirm();
         check(timeout(),"confirmed session silence");
+        check(!s.reselect(mc),"unchanged rack");
+        RackSeekerTile.selected=new RackSeekerTile.Pylon(true,new BlockPos(18,5,8),1);
+        check(s.reselect(mc) && !valid(),"switch rack invalidates old subview");
+        RackSeekerTile.selected=new RackSeekerTile.Pylon(true,rack,1);
         var seat=mc.player.seat;
         mc.player.seat=null; check(!valid(),"dismount");
         mc.player.seat=new Object();check(!valid(),"seat replaced");

@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.client.eo.FlightPhotoBeam;
 import com.yourname.radaraddon.block.entity.LaserTargetingPodBlockEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
@@ -16,7 +17,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * 操作者可见：吊舱 tip → 激光落点的淡红指引线（仅本机进舱时绘制）。
+ * 本机操作者的 T 视角照射线与独立全屏吊舱提示。
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class LaserPodBeamRenderer {
@@ -28,8 +29,15 @@ public final class LaserPodBeamRenderer {
     public static void onRender(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
         if (ShaderPipelineCompat.shadowPass()) return;
-        if (!LaserPodClientController.isActive() || !LaserPodClientController.isLasing()) return;
         if (MissileChaseCamController.isActive()) return;
+        if (!LaserPodClientController.isActive()) {
+            Minecraft mc = Minecraft.getInstance();
+            if (CameraOwnership.feedCapturing() || event.getCamera() != mc.gameRenderer.getMainCamera() || mc.level == null) return;
+            var beam = FlightPhotoBeam.current(mc);
+            if (beam != null) drawSight(event, beam);
+            return;
+        }
+        if (!LaserPodClientController.isLasing()) return;
 
         double range = LaserPodClientController.getAimRange();
         if (range < 0.5 || range > LaserTargetingPodBlockEntity.MAX_LASE_RANGE + 1) return;
@@ -84,6 +92,28 @@ public final class LaserPodBeamRenderer {
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
         pose.popPose();
+    }
+
+    /** One depth-tested segment, at default line width. Subtract the eye before float conversion. */
+    private static void drawSight(RenderLevelStageEvent event, FlightPhotoBeam beam) {
+        if (!MESH.tryEnter()) return;
+        try {
+            Vec3 cam = event.getCamera().getPosition();
+            Vec3 a = beam.tip().subtract(cam), b = beam.aim().subtract(cam);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.depthMask(false);
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            RenderSystem.lineWidth(1f);
+            BufferBuilder buf = MESH.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+            line(buf, event.getPoseStack(), a.x, a.y, a.z, b.x, b.y, b.z, 1f, .43f, .24f, .58f);
+            MESH.drawIfBuilding();
+        } finally {
+            MESH.discardQuiet();
+            RenderSystem.depthMask(true);
+            RenderSystem.disableBlend();
+            MESH.exit();
+        }
     }
 
     private static void line(BufferBuilder buf, PoseStack pose,
