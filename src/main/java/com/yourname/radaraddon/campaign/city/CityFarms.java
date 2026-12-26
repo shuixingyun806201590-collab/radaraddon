@@ -136,7 +136,7 @@ public final class CityFarms {
             if (!ok) continue;
             if (kind == FARMSTEAD) barn = true;
             count[kind]++;
-            for (int c : p) plan.farm.add(CityPlan.cell(x0 + c / n, z0 + c % n));
+            for (int c : p) plan.farmCells.add(CityPlan.cell(x0 + c / n, z0 + c % n));
         }
         return count;
     }

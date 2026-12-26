@@ -222,6 +222,15 @@ final class CampaignCityBuild {
             if (!close) return 0;
         }
         if (w.far != null && !w.far.hasBudget(l)) { w.far.release(l); w.releasePondDependencies(); return 0; }
+        // Never park the tick thread. Keep capture cursors but reacquire and
+        // recheck the same band on recovery, even after a long pause.
+        if ((w.phase == 1 || w.phase == 2) && com.yourname.radaraddon.dhground.DhGroundMemoryGuard.emergency()) {
+            if (w.far != null) w.far.release(l);
+            else if (w.requested) AmmoChunkLeases.release(l, OWNERS[zone]);
+            w.requested = w.loaded = false;
+            w.phase = 1;
+            return 0;
+        }
         switch (w.phase) {
             case 0: {
                 if (!close && (!remote || !CampaignCityFarWork.hasBudget(l, cd.x[zone], cd.z[zone], size))) return 0;
@@ -298,8 +307,9 @@ final class CampaignCityBuild {
                 CampaignRoadGround ground = new CampaignRoadGround(l);
                 BlockPos.MutableBlockPos p = w.pos;
                 int done = 0, bx1 = Math.min(x0 + size - 1, band(x0, size, w.band)[1] * 16 + 15);
+                int limit = CityPlanningSlice.heapPressure() >= 2 ? SNAPSHOT_PER_TICK / 8 : SNAPSHOT_PER_TICK;
                 long t0 = System.nanoTime();
-                while (w.snapX < size * size && x0 + w.snapX / size <= bx1 && done < SNAPSHOT_PER_TICK && ((done & 63) != 0 || System.nanoTime() - t0 < TICK_NANOS)) {
+                while (w.snapX < size * size && x0 + w.snapX / size <= bx1 && done < limit && ((done & 63) != 0 || System.nanoTime() - t0 < TICK_NANOS)) {
                     int x = x0 + w.snapX / size, z = z0 + w.snapX % size;
                     w.snapX++; done++;
                     int floor = ground.floor(x, z), water = Integer.MIN_VALUE;

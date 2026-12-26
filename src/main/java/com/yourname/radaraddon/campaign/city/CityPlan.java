@@ -42,13 +42,16 @@ public final class CityPlan {
 
     /** Street / plaza cell → paved level; and its kind: 0 carriageway, 1 pavement, 2 plaza. */
     public final LinkedHashMap<Long, Integer> street = new LinkedHashMap<>();
-    public final Map<Long, Integer> streetKind = new HashMap<>();
+    final CityColumns.IntMap kinds = new CityColumns.IntMap();
+    public final Map<Long, Integer> streetKind = kinds;
     public final List<Street> streets = new ArrayList<>();
     public final List<House> houses = new ArrayList<>();
     /** CITY-4: cells under houses (a terraced neighbour's roof overhang stops at them) and cells of harbour works over water. */
-    public final java.util.Set<Long> lots = new java.util.HashSet<>(), harbour = new java.util.HashSet<>();
+    final CityColumns.SetView lotsCells = new CityColumns.SetView();
+    public final java.util.Set<Long> lots = lotsCells, harbour = new java.util.HashSet<>();
     /** CITY-8 waterfronts: quay cells (paved apron between the quay street and the water), bridge deck cells over the water. */
-    public final java.util.Set<Long> quay = new java.util.HashSet<>(), bridge = new java.util.HashSet<>();
+    final CityColumns.SetView quayCells = new CityColumns.SetView();
+    public final java.util.Set<Long> quay = quayCells, bridge = new java.util.HashSet<>();
     public int barges, lighthouses;
     /** CITY-8: a haven dug into the town (open water in the plan). */
     public final java.util.Set<Long> haven = new java.util.HashSet<>();
@@ -100,15 +103,18 @@ public final class CityPlan {
     public String landmark = "";
     public final java.util.Set<Long> monument = new java.util.HashSet<>();
     /** CITY-34: the columns the town builds on (every column its plan writes before the grade's and the fields'; v40). */
-    public final java.util.Set<Long> footprint = new java.util.HashSet<>();
+    final CityColumns.SetView footprintCells = new CityColumns.SetView();
+    public final java.util.Set<Long> footprint = footprintCells;
     /** CITY-34: the fringe's fields, pastures, orchards, allotments, glasshouses and farmsteads (CityFarms). */
-    public final java.util.Set<Long> farm = new java.util.HashSet<>();
+    final CityColumns.SetView farmCells = new CityColumns.SetView();
+    public final java.util.Set<Long> farm = farmCells;
     /**
      * CITY-36: the columns of the land round the town its nature layer plants (CityNature: trees, shrubs, reeds, pads, boulders, dry
      * plants; v42). The game writes them softly: only into air, plants and loose ground, and fells nothing there (the land's own
      * trees stand), so a wood the town was sited by keeps its trees and the layer fills only the open ground.
      */
-    public final java.util.Set<Long> nature = new java.util.HashSet<>();
+    final CityColumns.SetView natureCells = new CityColumns.SetView();
+    public final java.util.Set<Long> nature = natureCells;
     /** CITY-36: what the nature layer laid by kind (CityNature.KINDS); null where it laid nothing (before v42). */
     public int[] natureCount;
     /** CITY-37: the town's building sites (CitySites): lots where a house is going up, at its stage. */
@@ -245,6 +251,11 @@ public final class CityPlan {
 
     static final ThreadLocal<Runnable> WORKER = new ThreadLocal<>();
 
+    public static void checkpoint() {
+        Runnable checkpoint = WORKER.get();
+        if (checkpoint != null) checkpoint.run();
+    }
+
     /** The planner executor alone opts in. No waits on server or world generation threads. */
     public static void runWorker(Runnable work, Runnable checkpoint) {
         WORKER.set(checkpoint);
@@ -262,13 +273,13 @@ public final class CityPlan {
                 if (seen.get(i * n + j)) return;
                 seen.set(i * n + j);
             }
-            footprint.add(cell(x, z));
+            footprintCells.add(cell(x, z));
         });
         // The immediately following grading pass walks this same square.
         // Keep the public set and its iteration order for all later users.
         return cell -> {
             int i = cellX(cell) - x0, j = cellZ(cell) - z0;
-            return i >= 0 && j >= 0 && i < n && j < n ? seen.get(i * n + j) : footprint.contains(cell);
+            return i >= 0 && j >= 0 && i < n && j < n ? seen.get(i * n + j) : footprintCells.contains(cell);
         };
     }
 
@@ -319,6 +330,9 @@ public final class CityPlan {
     public interface BlockVisitor {
         void visit(int x, int y, int z, String id);
     }
+
+    public boolean natureAt(int x, int z) { return natureCells.contains(cell(x, z)); }
+    public boolean farmAt(int x, int z) { return farmCells.contains(cell(x, z)); }
 
     public Integer streetLevel(int x, int z) {
         return street.get(cell(x, z));
