@@ -101,10 +101,16 @@ S['com/yourname/radaraddon/economy/CommodityIds.java'] = '''package com.yourname
  public record StockDef(String id){} public static final net.minecraft.world.item.Item IRON=new net.minecraft.world.item.Item("minecraft:iron_ingot");
  public static StockDef find(String id){return new StockDef(id);} public static net.minecraft.world.item.Item itemOf(StockDef d){return IRON;}
  public static String displayName(String id){return id;} }'''
+# Personal contracts here have no campaign rewards. StrikeChecks covers the real campaign claim.
+S['com/yourname/radaraddon/campaign/CampaignRewards.java'] = '''package com.yourname.radaraddon.campaign;
+public final class CampaignRewards {
+ public record Balance(long money,long research){}
+ public static Balance pending(net.minecraft.server.level.ServerPlayer p){return new Balance(0,0);} }'''
 S['com/yourname/radaraddon/compat/taov/TaovFactionBridge.java'] = '''package com.yourname.radaraddon.compat.taov; import java.util.*; import net.minecraft.server.level.*;
 public final class TaovFactionBridge { public static boolean AVAILABLE; public static final double ISLAND_RANGE=96, AFFECT_RANGE=160, CONTACT_RANGE=4000;
  public static final List<Contact> CONTACTS=new ArrayList<>(); public static final Set<UUID> NEAR=new HashSet<>();
  public record Contact(long islandKey,long factionId,String name,String factionName,String ethics,String status,int x,int z,int dist,int level,double friendliness,boolean ally,boolean metro,boolean war,double food,double luxury,double steel,double parts,double bm){}
+ public static int researchPoints(ServerPlayer p){return 0;}
  public static boolean available(){return AVAILABLE;} public static List<Contact> listContacts(ServerPlayer p,double r){return new ArrayList<>(CONTACTS);}
  public static String teamKey(ServerPlayer p){return null;} public static boolean isNearIsland(ServerPlayer p,long k,double r){return NEAR.contains(p.getUUID());}
  public static String pickCargoId(Contact c){return "minecraft:iron_ingot";} public static int chebyshevIslands(long a,long b){return 500;}

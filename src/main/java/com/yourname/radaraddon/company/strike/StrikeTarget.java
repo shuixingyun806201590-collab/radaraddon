@@ -111,8 +111,28 @@ public final class StrikeTarget {
         return String.format("F-%04d", (int) Math.floorMod(seed >>> 7, 10000L));
     }
 
+    /** 合同、侦察照片和地图共用的设施名。保留原始攻城区名，旧档照常读写。 */
+    public String facility() {
+        String zone = sector.strip();
+        if (zone.startsWith("居民区")) {
+            return switch (zone.substring("居民区".length()).strip()) {
+                case "B" -> "防空指挥所";
+                case "C" -> "军需仓库";
+                case "D" -> "车辆维修站";
+                default -> "前线雷达阵地";
+            };
+        }
+        return switch (zone) {
+            case "", "广场", "中央广场", "市中心" -> "通信枢纽";
+            case "机场" -> "航空燃料库";
+            case "火车站" -> "弹药中转站";
+            case "港口", "港区" -> "港口油库";
+            default -> zone;
+        };
+    }
+
     public String label() {
-        return city.isEmpty() ? sector : (sector.isEmpty() ? city : city + " · " + sector);
+        return city.isBlank() ? facility() : city + " · " + facility();
     }
 
     public CompoundTag save() {
