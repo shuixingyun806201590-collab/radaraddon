@@ -1,6 +1,6 @@
 # 交接
 - guard-50 [弹射和堆压力103](docs/ai/tasks/2026-12-26-spike103.md) / Codex，integrate-giant94-20261224，处理单人外围视距、DH 和弹射开伞，仅海猴主包，统一组包时纳入最新清单。
-- hall07 [战地简报](docs/ai/tasks/2026-12-26-field-dispatch.md) / Codex，integrate-hall07-20261226 接续 e6e055beada7，负责战役遥测与发刊、传真机、campaign 同步和签收。
+- hall07 [战地简报](docs/ai/tasks/2026-12-26-field-dispatch.md) / Codex，integrate-hall07-20261226@96fabd3be0a1 已推登记，含实装、科技、飞行、城市和卷宗 595e8ca380fd，119/119。campaign 28，交 guard-50 统一安装，待实机。
 - guard-50 [内存102 与 VS](docs/ai/tasks/2026-12-26-memory102.md) / Codex，integrate-giant94-20261224 本机 e6e055beada7 已装 BA14C713，含 54a83dfa408d、Xaero 5436de7721b9、旋风 9b9d86a3f0f7 和远景103 ee121533fe3d，旧 634F3DEC 已备，覆盖前后各 113/113。仅海猴，待实机。
 - hall07 [推镜和 Xaero](docs/ai/tasks/2026-12-26-hall07-camera.md) / Codex，integrate-hall07-20261226@5436de7721b9 图例贴底淡显已推登记，110/110，交内存102合包，未覆盖。海猴 10:43 已装首版 da25753c7aa5 / 634F3DEC，旧包已备份。五动作暂用正常原图，待实机。
 - hall07 [透视指挥室](docs/ai/tasks/2026-12-26-hall07-perspective.md) / Codex，integrate-hall07-20261226@43215022f9b1 含电台 8f296f080472、装甲 101 和 V8 feb192f94100。12-26 09:43 海猴已装 14A54539，前后 107/107，旧 4038E9AF 已备份，自动任务已结束。待实测。T 视角终版另行合线。
