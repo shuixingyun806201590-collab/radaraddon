@@ -15,7 +15,7 @@ public final class NukeAudio extends AbstractTickableSoundInstance {
     private static NukeAudio wind, breath;
     private static int nextClick;
     private float gain;
-    private int age;
+    private int checks;
 
     private NukeAudio(SoundEvent sound, SoundSource category, float strength) {
         super(sound, category, SoundInstance.createUnseededRandom());
@@ -27,7 +27,6 @@ public final class NukeAudio extends AbstractTickableSoundInstance {
     }
 
     @Override public void tick() {
-        age++;
         volume += .14f * (gain-volume);
         if (gain<=0 && volume<.001f) stop();
     }
@@ -43,8 +42,9 @@ public final class NukeAudio extends AbstractTickableSoundInstance {
 
     private static NukeAudio adjust(NukeAudio loop, SoundEvent event, SoundSource source, float target) {
         var manager = Minecraft.getInstance().getSoundManager();
-        if (loop != null && (loop.isStopped() || loop.age>10 && !manager.isActive(loop))) loop=null;
-        if (loop==null && target>.001f && Minecraft.getInstance().options.getSoundSourceVolume(source)>0) {
+        if (loop != null && (loop.isStopped() || ++loop.checks>=20 && !manager.isActive(loop))) loop=null;
+        if (loop==null && target>.001f && Minecraft.getInstance().options.getSoundSourceVolume(SoundSource.MASTER)>0
+                && Minecraft.getInstance().options.getSoundSourceVolume(source)>0) {
             loop = new NukeAudio(event,source,target);
             manager.play(loop);
         }

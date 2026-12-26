@@ -65,9 +65,9 @@ final class FalloutRefresh {
                     var part=parts[index];
                     if (part.hasOnlyAir() || !part.maybeHas(state -> state.is(BlockTags.LEAVES)
                             || state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.GRASS) || state.is(Blocks.TALL_GRASS)
-                            || state.is(Blocks.FERN) || state.is(Blocks.VINE) || state.getFluidState().is(FluidTags.WATER)
-                            || state.getBlock() instanceof net.minecraft.world.level.block.StairBlock
-                            || state.getBlock() instanceof net.minecraft.world.level.block.SlabBlock)) continue;
+                            || state.is(Blocks.FERN) || state.is(Blocks.LARGE_FERN) || state.is(Blocks.SUGAR_CANE)
+                            || state.is(Blocks.PINK_PETALS) || state.is(Blocks.VINE) || state.getFluidState().is(FluidTags.WATER)
+                            || state.getBlock() instanceof com.yourname.radaraddon.worldgen.continent.TerraceBlock)) continue;
                     Minecraft.getInstance().levelRenderer.setSectionDirty(x,level.getSectionYFromSectionIndex(index),z);
                     if (--budget==0 || System.nanoTime()>=stop) return;
                 }

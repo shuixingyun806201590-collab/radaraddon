@@ -41,7 +41,7 @@ public final class NukeFalloutClient {
         if (world==level) return;
         FalloutTint.current=towns=FalloutTint.NONE;
         FalloutRefresh.clear();
-        FalloutSky.clear();
+        if (haze>0) FalloutSky.clear();
         NukeAudio.clear();
         haze=0;
         world=level;
@@ -66,7 +66,10 @@ public final class NukeFalloutClient {
         var eye=camera.getPosition();
         float amount=(float)FalloutTint.strength(FalloutTint.current,eye.x,eye.z);
         haze+=.21f*(amount-haze);
-        if (haze<.001f) haze=0;
+        if (haze>0 && haze<.001f) {
+            FalloutSky.clear();
+            haze=0;
+        }
         NukeAudio.update(haze,GasMaskItem.wornBy(mc.player) && mc.player.isAlive() && !mc.player.isSpectator());
         if (haze>0) FalloutSky.tick(world,eye);
     }
