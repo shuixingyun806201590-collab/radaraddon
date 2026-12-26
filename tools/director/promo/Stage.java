@@ -52,7 +52,7 @@ final class Stage {
             p.setGameMode(GameType.CREATIVE);
             p.getAbilities().flying=true;
             p.onUpdateAbilities();
-            p.teleportTo(l,X-2.5,Y+12,Z+4.5,-90,5);
+            p.teleportTo(l,X-2.5,Y+12,Z+4.5,178,85);
             for(String s:List.of("gamerule doMobSpawning false","gamerule doDaylightCycle false",
                     "gamerule doWeatherCycle false","gamerule doFireTick false","gamerule randomTickSpeed 0",
                     "time set 11280","weather clear 3600","effect give @a invisibility 2400 0 true",
@@ -60,6 +60,25 @@ final class Stage {
                 srv.getCommands().performPrefixedCommand(srv.createCommandSourceStack().withSuppressedOutput(),s);
             Board.note("front centre "+X+" "+Y+" "+Z+" sunset S50 left");
         }
+        if(t>=50 && t<95)for(int x=(t-50)*4-95;x<(t-49)*4-95;x++)
+            for(int z=-50;z<=70;z++) {
+                if(!l.hasChunkAt(at(x,z,Y)))continue;
+                int y=top(l,x,z);
+                if(y<64 || y>86)continue;
+                var p=at(x,z,y-1);
+                var soil=l.getBlockState(p);
+                if(soil.is(Blocks.STONE)||soil.is(Blocks.GRAVEL)||soil.is(Blocks.ANDESITE)
+                        ||soil.is(Blocks.GRANITE)||soil.is(Blocks.DIORITE)||soil.is(BlockTags.IRON_ORES)
+                        ||soil.is(BlockTags.COAL_ORES)||soil.is(BlockTags.COPPER_ORES)) {
+                    Block surface=loam(x,z);
+                    put(l,p,surface);
+                    double growth=Math.cos(x*.54-z*.26)+Math.sin(z*.37+x*.22);
+                    int r=Math.floorMod(x*3833+z*473+x*z*123,97);
+                    if(surface==Blocks.GRASS_BLOCK && growth>.65 && r<40 && l.isEmptyBlock(p.above())
+                            && (x< -73 || x>-33) && (x<20 || Math.abs(z-S)>20))
+                        put(l,p.above(),r==0?Blocks.POPPY:r<9?Blocks.FERN:Blocks.GRASS);
+                }
+            }
         Tanks.tick(srv,t,rec);
         if(t<88)return;
         if(terrain<=76) {
@@ -119,6 +138,7 @@ final class Stage {
                 Board.note("action "+rec+" S50 #"+shipId+" "+(ship==null?"missing":VsPhysics.worldPos(ship))+" troops "+infantry.count());
             }
         }
+        if(rec>950 && spider!=null && rec%5==0)aim(l,spider,rec/4);
         if(rec>950 && rec%95==12 && Board.shot>0) {
             // Live terrain survives between single-camera passes. Small, distant sparks only.
             int x=(rec/95)%2==0?13:-11;
@@ -126,6 +146,17 @@ final class Stage {
             l.sendParticles(ParticleTypes.FLAME,q.getX()+.5,q.getY()+.4,q.getZ()+.5,9,.35,.15,.35,.025);
             l.sendParticles(ParticleTypes.LARGE_SMOKE,q.getX()+.5,q.getY()+.7,q.getZ()+.5,3,.45,.2,.4,.02);
         }
+    }
+    static Block loam(int x,int z) {
+        double soil=Math.sin(x*.16+z*.37)+Math.sin(z*.12-x*.28)+.72*Math.cos(z*.55+x*.48);
+        double wake=Math.min(Math.abs(Math.abs(x+57)-8),Math.abs(Math.abs(x+47)-3));
+        if(wake<1.1 && z<47 && z> -26)soil-=1.55;
+        if(x>-25 && x<21 && Math.abs(Math.abs(z-13)-18)<5)soil-=1.1;
+        int grit=Math.floorMod(x*5489-z*4567+x*z*135,101);
+        soil+=grit*.008-.4;
+        if(soil< -2.45)return grit>46?Blocks.GRAVEL:Blocks.TUFF;
+        if(soil< -1.2)return grit>41?Blocks.COARSE_DIRT:Blocks.DIRT;
+        return Blocks.GRASS_BLOCK;
     }
     static BlockPos at(int x,int z,int y){return new BlockPos(X+x,y,Z+z);}
     private static int top(ServerLevel l,int x,int z){
@@ -156,7 +187,7 @@ final class Stage {
             for(int a=y;a<h;a++)put(l,at(x,z,a),Blocks.DIRT);
             for(int a=h;a<Math.min(old+1,105);a++)put(l,at(x,z,a),Blocks.AIR);
             if(h!=y || !l.getFluidState(at(x,z,h-1)).isEmpty())
-                put(l,at(x,z,h-1),(x+z)%7==0?Blocks.GRAVEL:Blocks.GRASS_BLOCK);
+                put(l,at(x,z,h-1),loam(x,z));
             y=h;
         }
         surface.put(BlockPos.asLong(x,0,z),y);

@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **director1227 · 导出复查** [导演 v2](docs/ai/tasks/2026-12-27-director.md) 基线 5abdb5035，integrate-director-20261227。负责 client/director、渲染观测和 tools/director。先查 Create、BER、船体坐标与黑帧，再做隔离复验。与 limb1227 协调构建窗口，暂不覆盖。
+- **director1227 · 海猴导出复查** [导演 v2](docs/ai/tasks/2026-12-27-director.md) integrate-director-20261227@f3a8413a87b3 含 8ad6ec4bfb5c、218c101cb99b，已推登记并通知 rivers 统一组包。原船挂载、巨型履带占位与 CBC 炮座、片中黑帧已在隔离 Forge 复验，宣传片脚本在 tools/director/promo。此工作树不覆盖主包。
 - **limb1227 / Codex** [S50 战斗](docs/ai/tasks/2026-12-27-s50-combat.md) 海猴，C:/Users/3k9s/CodexBuilds/limb1227，feature-s50-combat-1227，基于导演 5abdb5035，机枪、蝎尾、载具与跳杀联调。
 
 - **director1227 / Codex** [导演 v2](docs/ai/tasks/2026-12-27-director.md) 海猴，D:/CodexBuilds/director1227，integrate-director-20261227@4fa83fa1b5a8 已装，含 507008a08979 和 fcd61d8c0c2d。已通知 limb1227。[工具与示例](tools/director/README.md)。待完整光影环境、多人和重载实飞复验。

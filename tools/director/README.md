@@ -29,15 +29,35 @@ python "$tools/assemble_cut.py" $plan
 
 - 自动编排读取 v2 take。至少需要 400 tick 连续素材，缺主角轨迹超过一秒会提示重录。书签和阵列可用于开场，随后按事件选取提前 1.5 秒的目标近景、交会低位追焦和弹道跟拍，按加速程度填补伴飞镜头，最后从命中点或主角附近后拉。队列只追焦同组成员，找不到时看向主轴中心。锁定与发射很近时，脚本会尝试缩短近景，在发射处切到弹道。重叠或不可用的事件可能被跳过，无事件时改用不同跟拍角度。成片目标为 20–30 秒。
 - 校验器兼容 v1/v2，游戏导出使用 v2。时间轴包含起点、排除终点，按 20 tick/秒计时，变速后时长为各段 `(endTick - startTick) / (20 × speed)` 之和，许可 18–32 秒。滚转范围为 ±8°。必须写 `output.subtitles=false`。校验器自动查找计划旁的 `takes/<takeId>.json`，也可用 `--take` 明确指定。只有实际读到 take 才能核实录制尾界和跟拍对象。
-- `quiet_build` 默认首尾轻淡化，`whip_cut` 硬切，`impact_hold` 默认末尾淡出 0.5 秒。计划内的 `fadeInSec`、`fadeOutSec` 按变速后的秒数覆盖默认值。导出后可修改速度和淡化再剪辑，修改机位、源区间或帧率后需要重新导出。
+- 全片首镜和末镜才应用默认画面淡化。`quiet_build` 默认轻淡化，`whip_cut` 硬切，`impact_hold` 默认末尾淡出 0.5 秒。中途需要画面淡化时须显式指定 `fadeInSec`、`fadeOutSec`，单位是变速后的秒。导出后可修改速度和淡化再剪辑，修改机位、源区间或帧率后需要重新导出。
 
 ## 素材与声音
 
-单次录制到 6000 tick 自动收尾，按 20 tick/秒约 5 分钟。每两 tick 在 192 格内分批检查船与投射物、160 格内检查队列，优先保留瞄准对象。声音最多 4096 条。船体外观只分批读取已加载方块，最多 12 艘合计 24576 格。回放优先使用仍在场的船体，已卸载时用记录的静态外壳。大型载具、动态材质、角色装备与动作可能不完整。地形采用当前世界，已改变或卸载的场景无法从轨迹重建。原画幅由游戏主窗口决定，导出前留出数 GiB 空间。清单中的 missingModels 和 unavailableSounds 标出缺失素材。
+单次录制到 6000 tick 自动收尾，按 20 tick/秒约 5 分钟。每两 tick 在 192 格内分批检查船与投射物、160 格内检查队列，优先保留瞄准对象。声音最多 4096 条。船体外观只分批读取已加载方块，最多 12 艘合计 24576 格。原画幅由游戏主窗口决定，导出前留出数 GiB 空间。清单中的 missingModels 和 unavailableSounds 标出缺失素材。
+
+请保留现场和原船，录完立即导出。带挂载依赖的船体会核对原船、方块实体、朝向与活动装配，超过 5 秒仍不齐会中止。无挂载依赖的船离场时可用静态外壳。地形及原生 Create、BER 动作采用当前世界的同步状态，无法从轨迹复原已回收的机构或精确倒放每个关节。每镜首帧及中间帧的 `[DirectorTrace]` 可核对相机、视锥、船 ID、渲染调用及 Flywheel pass。
 
 游戏在 `exports/<takeId>/` 下完成一轮导出后发布 `manifest.json`，每段记录源区间、帧数、从零开始的 `run_…/shot_001/%06d.png` 和可选的 `audio.wav`。可把清单路径作为合成命令的第二个位置参数。缺帧、未完成清单、已声明但缺失的音轨会阻止合成。剪辑逐段处理并等比例缩放至 1920×1080，必要时补边，最后封装 H.264 和可选 AAC，无字幕轨和水印。
 
 游戏按录到的本地音效事件重建分段音轨，不录麦克风或桌面混音。素材缺音时会警告并补齐相应静音。如有同一次录制从第 0 tick 开始的整段游戏音效，可指定 `--original 'D:/素材/现场原声.wav'` 使用 PCM WAV，长度须覆盖镜头终点。
+
+## 37.8 秒战线宣传片
+
+已有实拍帧时直接复剪。使用本机提供的音乐，FFmpeg 取第一条音轨，先测再以 loudnorm 归一到 −14 LUFS，游戏效果音调低 8 dB。输出固定 1134 帧，不引入音乐源的视频、字幕或章节。末 24 帧与音轨一起淡出。
+
+```powershell
+$d = 'D:/CodexBuilds/director1227-promo38'
+python -B tools/director/assemble_promo.py "$d/director_plan.json" --bgm "$env:USERPROFILE/Desktop/202612270631.mp4" -o "$d/rebuilt.mp4" --force
+python -B tools/director/promo/audit.py "$d/director_plan.json" "$d/rebuilt.mp4" "$d/recheck"
+```
+
+重拍须使用本机 Windows、JDK 17、Python 3.11+、已构建的 radaraddon 与映射、directorClasspath、Forge 47.3.32 客户端、本机隔离测试依赖副本和独立模板，且要有可用的独占拍摄窗口。默认依赖见 `promo/shoot.py`、`promo/forge.py`。游戏启动命令仅供本次指定的原生宣传片实拍，普通截图测试按工作区现行流程。不要把场景驱动装进正式实例。
+
+```powershell
+python -B tools/director/promo/shoot.py --bgm "$env:USERPROFILE/Desktop/202612270631.mp4"
+```
+
+场景驱动在新目录中搭建战壕、布置驻军、生成三台实车。真实调用 `/director rec start promo`、标记、停止并顺序执行 `/director export batch1.json` 和 `/director export batch2.json`。两批使用同一条 take 和原船，清单另存为 manifest_01.json 和 manifest_02.json。预拍用于地形加载，不进入正式剪辑。合并计划的 profile 为 promo38，仅用于离线剪辑。游戏中的普通单批仍按 18–32 秒校验。输出在 `build/promo38/run-promo<标签>/`。每次重拍的 AI、天气、关节相位和物理轨迹会变化。要重现已交付画面请用保留的 PNG、WAV 和总计划复剪。
 
 ## 离线回归
 

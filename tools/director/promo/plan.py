@@ -38,9 +38,12 @@ def shotlist(root):
         focus={'lookAtEntity':target} if isinstance(target,str) else {'lookAt':target}
         add(name,'lineup_flyby',duration,lo,hi,fov,'quiet_build',dollyStart=p,dollyEnd=q,
             rollDeg=roll,smoothTauSec=.075,**focus)
-    fly('ridge',4,5,85,w(-42,34,-46),w(-16,8,-19),w(2,1,1),64,-1.4)
-    fly('trench',4.5,85,175,w(-18,3.9,-13),w(13,2.6,-11),w(2,1,-5),67,-2)
-    track('stalker',s,3.6,175,247,[13,-5,27],61,2)
+    opening=w(-35,35,-42)
+    # Prime the actual game frustum before the first visible frame.
+    fly('preroll',1.5,0,30,opening,opening,w(2,1,1),64,-1.4)
+    fly('ridge',4,30,102,opening,w(-16,8,-19),w(2,1,1),64,-1.4)
+    fly('trench',4.5,102,183,w(-18,3.9,-13),w(13,2.6,-11),w(2,1,-5),67,-2)
+    track('stalker',s,3.6,183,247,[14,-5,29],64,2)
     fly('joints',3.0,247,307,[v+d for v,d in zip(at(s,247),[-15,-2,20])],
         [v+d for v,d in zip(at(s,307),[5,-2,17])],s,55)
     track('claw',s,3.4,307,375,[-23,6,-15],65,-3.5)
@@ -48,15 +51,16 @@ def shotlist(root):
     end=a-40
     mid=375+round((end-375)*.52)
     track('fortress',g,3.6,375,mid,[23,8,24],59,-2)
-    add('crossing','cpa_whip_pass',3.4,mid,end,74,anchor=w(-39,3,13),lookAtEntity=g,smoothTauSec=.09)
+    fly('rush',2.1,mid,end-22,w(-36,6,-17),w(-41,3,14),g,72,-4)
+    add('crossing','cpa_whip_pass',1.3,end-22,end,68,anchor=w(-39,3,13),lookAtEntity=g,smoothTauSec=.09)
     track('breech',g,2.5,end,a,[20,5,-12],54)
     add('tracer','projectile_bridge',1.5,a,a+24,68,followEntity=arrow['projectileId'],
         lookAtEntity=arrow['projectileId'],lookAt=arrow['pos'],localOffset=[.68,.42,-1.95],smoothTauSec=.045)
     fly('strike',.5,a+24,a+34,w(-4,4,8),w(2,3,11),w(14,2,22),63)
     fly('opposition',2,a+34,a+74,w(-12,16,4),w(-15,11,21),w(-52,4,18),73)
-    track('gun',s,2.5,a+74,a+124,[6.5,1.2,11],52)
+    track('gun',s,2.5,a+74,a+124,[-13.25,.55,1.42],34)
     add('front','aftermath_pullback',3.3,a+124,a+190,66,'impact_hold',
-        dollyStart=w(-13,23,-34),dollyEnd=w(-10,66,-81),lookAt=w(-3,4,13),smoothTauSec=.12)
+        dollyStart=w(-13,30,-42),dollyEnd=w(-10,63,-75),lookAt=w(-10,4,13),smoothTauSec=.12)
     cuts[-1]['fadeOutSec']=.8
     def save(name,p):
         validate(p,take)
@@ -64,7 +68,7 @@ def shotlist(root):
     doc=dict(schemaVersion=2,takeId=take['takeId'],output=out)
     for i,sl in enumerate((slice(0,split),slice(split,None)),1):
         save('batch%d.json'%i,dict(doc,cameras=cams[sl],timeline=cuts[sl]))
-    save('director_plan.json',dict(doc,cameras=cams,timeline=cuts,profile='promo38',targetDurationSec=37.8))
+    save('director_plan.json',dict(doc,cameras=cams[1:],timeline=cuts[1:],profile='promo38',targetDurationSec=37.8))
     flag=root/'go.tmp'
     flag.write_text(take['takeId'],'utf8')
     flag.replace(root/'go.txt')

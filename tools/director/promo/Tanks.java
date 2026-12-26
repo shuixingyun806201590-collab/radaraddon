@@ -147,7 +147,7 @@ final class Tanks {
             if (top != h || !w.getBlockState(p).isSolid() || !w.getFluidState(p).isEmpty()) {
                 for (int j=Math.min(top,h)-1; j<h-1; j++)
                     w.setBlock(p.set(x,j,z), Blocks.DIRT.defaultBlockState(), 2);
-                w.setBlock(p.set(x,h-1,z), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+                w.setBlock(p.set(x,h-1,z), Stage.loam(x-Stage.X,z-Stage.Z).defaultBlockState(), 2);
             }
         }
         return y;

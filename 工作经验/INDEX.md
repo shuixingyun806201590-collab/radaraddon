@@ -13,6 +13,8 @@
 
 ## 飞行与交战性能
 
+- [导演只剩静态外壳、机枪与 Create 消失、巨型履带误报和切镜黑帧](lessons/director-resident-mounts.md)
+
 - [导演跟拍在雪地整屏变灰、五射线从脚底误撞雪层](lessons/director-snow-clip.md)
 
 - [飞行高堆、实际区块视距与弹射转伞](lessons/2026-12-26-spike103.md)

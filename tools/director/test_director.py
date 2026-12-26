@@ -262,6 +262,13 @@ class DirectorTests(unittest.TestCase):
             self.assertRegex(result.stderr, r"Audio: aac.*48000 Hz, stereo")
             self.assertNotIn("Subtitle:", result.stderr)
             self.assertEqual(int(re.findall(r"frame=\s*(\d+)", result.stderr)[-1]), 1134)
+            self.assertIn("30k tbn", result.stderr)
+            end = subprocess.check_output([ffmpeg, "-loglevel", "error", "-i", str(out),
+                                           "-vf", "select='eq(n,1133)',format=yuv420p,extractplanes=y",
+                                           "-an", "-fps_mode", "passthrough", "-f", "rawvideo", "-"])
+            self.assertEqual(len(end), 1920*1080)
+            self.assertAlmostEqual(sum(end)/len(end), 16, delta=.2)
+            self.assertLess(max(end), 22)
             self.assertRegex(result.stderr, r"Duration: 00:00:37\.8\d")
             level = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", result.stderr)[-1])
             self.assertAlmostEqual(level, -14, delta=1)
