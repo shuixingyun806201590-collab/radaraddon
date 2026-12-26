@@ -12,6 +12,7 @@ interface GroundGuardGun {
     Vec3 muzzle();
     Vec3[] path();
     boolean hasSolution();
+    default double aimError() { return Double.NaN; }
     default boolean loading() { return false; }
     boolean ready();
     boolean fire();

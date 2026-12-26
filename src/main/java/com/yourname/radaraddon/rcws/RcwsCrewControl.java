@@ -23,6 +23,9 @@ public final class RcwsCrewControl {
         if(station.lasing()) station.toggleLaser(level);
     }
     public static boolean aim(RcwsStationBlockEntity station,ServerLevel level,Vec3 point,long tick) {
+        return aim(station,level,point,tick,RcwsCrewServo.YAW_PER_TICK * 20);
+    }
+    public static boolean aim(RcwsStationBlockEntity station,ServerLevel level,Vec3 point,long tick,float yawDps) {
         if(point==null || !Double.isFinite(point.x) || !Double.isFinite(point.y) || !Double.isFinite(point.z)) return false;
         // A genuine station lock owns its tracking direction; mouse aim must not replace it with an omniscient target.
         Vec3 lock=station.crewLockPoint(level);
@@ -32,7 +35,7 @@ public final class RcwsCrewControl {
         var desired=RcwsAimSolver.mount(new RcwsBallistics.Vec3d(d.x,d.y,d.z),station.stationFrame(level),station.yaw(),
             station.pitchFloor(),station.pitchCeil(),0,0);
         if(desired==null || !station.claimCrewAimTick(tick)) return false;
-        var step=RcwsCrewServo.step(station.yaw(),station.pitch(),desired[0],desired[1],station.pitchFloor(),station.pitchCeil());
+        var step=RcwsCrewServo.step(station.yaw(),station.pitch(),desired[0],desired[1],station.pitchFloor(),station.pitchCeil(),yawDps);
         if(step==null) return false;
         // Feed the limited direction back into the original stabiliser so a subsequent service tick cannot snap to an old command.
         var world=RcwsAimSolver.worldLook(step[0],step[1],station.stationFrame(level));

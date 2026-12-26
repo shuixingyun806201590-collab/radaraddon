@@ -10,7 +10,19 @@ final class GroundGuardReview {
     static final int CONTACT_MEMORY = 60;
     private long blocked = Long.MIN_VALUE, aim = Long.MIN_VALUE;
 
-    void resetAim() { blocked = aim = Long.MIN_VALUE; }
+    private double bestError = Double.NaN;
+    void resetAim() { blocked = aim = Long.MIN_VALUE; bestError = Double.NaN; }
+
+    // A half-turn of the largest turret takes longer than the old 190-tick timeout.
+    // Credit only new angular progress on this contact. Oscillation and a jam still time out.
+    void traversing(long now, double error) {
+        if (!Double.isFinite(error) || error < 0 || error > 180) return;
+        if (Double.isNaN(bestError)) bestError = error;
+        else if (bestError - error >= 3) {
+            bestError = error;
+            aim = now;
+        }
+    }
 
     boolean skip(String key, long now) {
         return skip(key, now, false);

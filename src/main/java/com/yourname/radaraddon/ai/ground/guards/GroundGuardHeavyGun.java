@@ -89,7 +89,7 @@ final class GroundGuardHeavyGun implements GroundGuardGun {
             flightTicks = solution.ticks();
             Vec3 desired = new Vec3(solution.dir().x(), solution.dir().y(), solution.dir().z());
             ServerLevel yard = (ServerLevel) station.getLevel();
-            RcwsCrewControl.aim(station, yard, from.add(desired.scale(100)), level.getGameTime());
+            RcwsCrewControl.aim(station, yard, from.add(desired.scale(100)), level.getGameTime(), GroundGuardRules.yawDps("z90m"));
             RcwsCrewControl.service(station);
             aimError = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, station.worldLook().normalize().dot(desired)))));
             return true;
@@ -124,6 +124,7 @@ final class GroundGuardHeavyGun implements GroundGuardGun {
         }, null);
     }
     public boolean ready() { return inScope(() -> !manual() && solved && aimError <= .75 && station.gunAmmo() > 0 && station.gunLeft() == 0, false); }
+    public double aimError() { return aimError; }
     public boolean hasSolution() { return solved; }
     public boolean fire() {
         return inScope(() -> {
