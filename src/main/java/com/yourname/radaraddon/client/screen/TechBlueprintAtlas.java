@@ -32,6 +32,13 @@ final class TechBlueprintAtlas {
     private static final int MAX_CANDIDATES = 4;
     private static final Set<String> INDUSTRY = Set.of("ind_build","ind_tools","ind_freight","ind_control");
     private static final Set<String> RADARS = Set.of("sapfir_23","n001","zhuk_me","n011m_bars","n035_irbis","n036_byelka");
+    // These products share the rack terminal body. A missing feature must not bring it back.
+    private static final Set<String> TERMINALS = Set.of("search_radar","tracking_radar","sonar","esm",
+            "counter_battery_radar","naval_fire_computer","coordinate_designator","missile_warning","limb_station");
+    private static final Set<String> NUCLEAR = Set.of("radaraddon:nuclearbombitem","radaraddon:nuclearbombrack",
+            "radaraddon:nuclearcruisemissileitem","radaraddon:groundnuclearcruisemissileitem",
+            "radaraddon:nuclearcruisemissile","radaraddon:groundnuclearcruisemissile",
+            "radaraddon:nuclearcruisemissilerack","radaraddon:naval_nuke_shell");
     private static final LinkedHashMap<String,TechBlueprintAtlas> CACHE = new LinkedHashMap<>(8,.75f,true);
     private static BakedModel generation;
     private static TechBlueprintAtlas pending;
@@ -41,7 +48,7 @@ final class TechBlueprintAtlas {
     private final String key;
     private CompletableFuture<TechProjection> task;
     String source = "", product = "";
-    boolean concept, fallback;
+    boolean concept, fallback, nuclear;
     TechProjection drawing;
     ResourceLocation texture;
 
@@ -88,13 +95,25 @@ final class TechBlueprintAtlas {
         } else {
             // Prefer a featured 3D unlock, then inventory / block models of the remaining recipes.
             var candidates = new LinkedHashMap<String,String>();
+            entry.nuclear = NUCLEAR.contains(n.iconId) || recipes.stream().anyMatch(r -> NUCLEAR.contains(r.outputId()));
             String featured = switch (n.id) {
+                case "radar_search" -> "radaraddon:radar_feed";
+                case "radar_sonar" -> "radaraddon:ww2_contact_mine";
+                case "radar_track" -> "radaraddon:antiairmissilelauncherblock";
+                case "radar_nfc" -> "radaraddon:cannonscope_2";
+                case "radar_cbr" -> "radaraddon:ground_ew";
+                // Both default CBC icons are the same cube. Pin their distinct 3D unlocks.
+                case "ecm_gun" -> "radaraddon:airmine_ap_item";
+                case "ecm_spec" -> "radaraddon:rap_shell";
                 case "dev_heli" -> "radaraddon:quad_modular_engine";
                 case "ecm_ciws" -> "radaraddon:searam";
                 case "dev_heavy" -> "radaraddon:crane_gantry_base";
                 default -> n.iconId;
             };
-            // The brief uses PBK-500U as a cluster-bomb reference. It is not a new factory reward.
+            // Reference models are illustrations only, never extra factory products.
+            if ("ecm_esm".equals(n.id) && "radaraddon:esm".equals(n.iconId)) {
+                candidates.put("radaraddon:electronic_jaming_pod","参考图  电子干扰吊舱");
+            }
             if ("dev_payload".equals(n.id) && "radaraddon:cluster500_bomb".equals(n.iconId)) {
                 candidates.put("radaraddon:pbk500","参考图  PBK-500U");
             }
@@ -107,6 +126,8 @@ final class TechBlueprintAtlas {
             for (var candidate : candidates.entrySet()) {
                 ResourceLocation item = ResourceLocation.tryParse(candidate.getKey());
                 if (item == null || !ForgeRegistries.ITEMS.containsKey(item)) continue;
+                if ("radaraddon".equals(item.getNamespace()) && TERMINALS.contains(item.getPath())
+                        && TechCatalog.isBuiltin(n.id)) continue;
                 if (++attempts > MAX_CANDIDATES) break;
                 entry.source = item.getPath();
                 entry.product = candidate.getValue();
@@ -200,17 +221,17 @@ final class TechBlueprintAtlas {
     private void schedule(TechProjection model, Resource... files) {
         task = CompletableFuture.supplyAsync(() -> {
             try {
-                if (model != null) return model.draw();
+                if (model != null) return model.draw(nuclear);
                 if (files.length>0 && files[0] != null) {
                     if (concept) return readConcept(files[0]);
-                    if (RADARS.contains(source)) return readRadar(files[0]).draw();
-                    return TechBlueprintVertices.mesh(files).draw();
+                    if (RADARS.contains(source)) return readRadar(files[0]).draw(nuclear);
+                    return TechBlueprintVertices.mesh(files).draw(nuclear);
                 }
             } catch (IOException | RuntimeException e) {
                 RadarAddonMod.LOGGER.warn("[OKB-07] Cannot project {}, drawing reference frame", source, e);
             }
             fallback = true;
-            return TechProjection.frame().draw();
+            return TechProjection.frame().draw(nuclear);
         }, Util.backgroundExecutor());
     }
 

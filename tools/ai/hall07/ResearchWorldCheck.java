@@ -57,6 +57,26 @@ public final class ResearchWorldCheck {
         var after = roundTrip(custom);
         check(after.node("dev_scan").chequePts == 87 && !after.nodes.containsKey("radar_airborne")
                 && after.node("dev_array").chequePts == 45 && !after.nodes.containsKey("dev_recovery"), "OP precedence");
+        var hangar = new WorldTechSavedData();
+        hangar.node("dev_landing").chequePts = 120;
+        var restored = roundTrip(hangar);
+        check(restored.node("dev_landing").chequePts == 120 && !restored.nodes.containsKey("dev_wheel"),
+                "partial landing investment must not fund the wheel bundle");
+        var aircraft = new WorldTechSavedData();
+        aircraft.node("dev_landing").complete = true;
+        aircraft.node("dev_rack").chequePts = 35;
+        var prior = roundTrip(aircraft);
+        check(WorldTechOps.recipeUnlocked(prior,"dev_landing_1") && WorldTechOps.recipeUnlocked(prior,"dev_landing_3")
+                && !WorldTechOps.recipeUnlocked(prior,"dev_wheel_0"), "old aircraft retain only the basic pair");
+        check(prior.node("bmb_med").chequePts == 35 && !prior.nodes.containsKey("msl_ir"), "old rack credit stays put");
+        prior.overlays.put("dev_landing", TechCatalog.builtinNodes().get("dev_landing"));
+        check(!WorldTechOps.recipeUnlocked(prior,"dev_landing_1"), "custom gear pack precedence");
+        var entry = new WorldTechSavedData();
+        for (String id : List.of("radar_search", "dev_wheel", "msl_ir")) entry.node(id).complete = true;
+        for (String id : List.of("tracking_radar", "dev_landing_1", "dev_landing_3", "dev_rack_0", "bmb_he"))
+            check(WorldTechOps.recipeUnlocked(entry,id), "starter product "+id);
+        for (String id : List.of("pads_cell","radar_fueler","dev_landing_0","dev_landing_2","dev_rack_1"))
+            check(!WorldTechOps.recipeUnlocked(entry,id), "later product "+id);
         var fresh = new WorldTechSavedData();
         for (String id : List.of("ind_build", "radar_airborne", "radar_search", "radar_sonar")) {
             check(WorldTechOps.unlocked(fresh,id), "parallel opening "+id);
