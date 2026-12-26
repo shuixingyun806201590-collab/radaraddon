@@ -78,6 +78,11 @@ def mock_client():
             target = Path(cmd["screenshot"])
             assert target.is_absolute() and target.resolve().is_relative_to(root)
             target.parent.mkdir(parents=True, exist_ok=True)
+            if "await_marker" in scene and not scene.get("early_ack"):
+                pictures = Path("screenshots")
+                pictures.mkdir(exist_ok=True)
+                (pictures / (task + ".png")).write_bytes(PNG)
+                Path(scene["await_marker"]).touch()
             if not scene.get("no_image"):
                 target.write_bytes(PNG)
             publish(ack, dict(id=last_id, client_id=client, ok=not scene.get("fail"),
@@ -197,6 +202,61 @@ class PoolRelay(unittest.TestCase):
         self.assertFalse((self.root / "candidate.json").exists())
         self.check_locks(busy=False)
         return done
+
+    def test_unclaimed_reservation_cannot_steal_last_receipt(self):
+        import fcntl
+        self.submit("alone", hold=True)
+        self.started("alone")
+        slot = int(next(e["slot"] for e in self.events() if e["task"] == "alone"))
+        with (self.root / "slots" / f"slot_{1-slot}.lock").open("ab") as reservation:
+            fcntl.flock(reservation, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.release("alone")
+            self.wait_until(lambda: any(e["event"] == "stop" for e in self.events()), "not closed")
+            time.sleep(0.15)
+            self.assertFalse((self.root / "done/alone.json").exists())
+            self.assertEqual(self.target.read_bytes(), b"original")
+        self.assertTrue(self.finish()["alone"]["deployed"])
+
+    def test_finalizer_died_after_receipt(self):
+        self.submit("already")
+        self.finish()
+        self.jobs.clear()
+        # Reconstruct a SIGKILL after publishing done, before deleting the
+        # candidate. A new preview must not overwrite a later installation.
+        jar = self.root / "jars/old.jar"
+        jar.write_bytes(self.jar.read_bytes())
+        stale = dict(task_id="already", jar=str(jar), slot=0, submitted_ns=1,
+                     profile={"TK017_MOCK_CLIENT": str(HERE)}, deploy_path=str(self.target),
+                     jar_sha256=hashlib.sha256(jar.read_bytes()).hexdigest())
+        publish(self.root / "running/already.json", stale)
+        publish(self.root / "candidate.json", stale)
+        self.target.write_bytes(b"later installation")
+        self.submit("preview", deploy=False)
+        self.finish(status="no_target")
+        self.assertEqual(self.target.read_bytes(), b"later installation")
+
+    def test_probe_marker(self):
+        self.submit("multi", await_marker="first.done", timeout_seconds=1800, hold=True)
+        self.started("multi")
+        self.assertFalse((self.root / "done/multi.json").exists())
+        self.release("multi")
+        row = self.finish()["multi"]
+        self.assertEqual([Path(x).name for x in row["extra_screenshots"]], ["multi.png"])
+        self.assertEqual(Path(row["extra_screenshots"][0]).read_bytes(), PNG)
+
+    def test_probe_early_ack(self):
+        self.submit("early", await_marker="missing.done", early_ack=True)
+        row = self.finish(failed=("early",))["early"]
+        self.assertIn("before await_marker", row["summary"])
+
+    def test_probe_validation(self):
+        for scene in (dict(await_marker="../wrong.done"), dict(timeout_seconds=1800),
+                      dict(await_marker="probe.done", timeout_seconds=1801)):
+            self.submit("invalid", **scene)
+            job = self.jobs.pop("invalid")
+            stdout, _ = job.communicate(timeout=4)
+            self.assertEqual(job.returncode, 2, stdout)
+            self.assertIn("invalid scene", stdout)
 
     def test_four_submitters(self):
         # A and B occupy both slots. C and D must queue. D finishes before older B.
