@@ -8,6 +8,7 @@
 
 - [VS 船坞合法空包、悬空残影与 TAOV 池槽归属](lessons/2026-12-26-memory102.md)
 - [远景接缝、昼夜亮度与大陆树冠路径](lessons/2026-12-26-farmesh101.md)
+- [Xaero 战线、透明外海和城镇洞](lessons/2026-12-26-xaero07.md)
 - [07-OPS 合同选中与重拍旧照](lessons/2026-12-26-ops07.md)
 - [OKB-07 共模与配方下放](lessons/2026-12-26-tech07.md)
 - [CHANNEL 07 线框透线、点击冲突与未读提示](lessons/2026-12-26-hall07.md)

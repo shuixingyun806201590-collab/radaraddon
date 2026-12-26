@@ -7,6 +7,7 @@
 - hall07 [透视指挥室](docs/ai/tasks/2026-12-26-hall07-perspective.md) / Codex，integrate-hall07-20261226@43215022f9b1 含电台 8f296f080472、装甲 101 和 V8 feb192f94100。12-26 09:43 海猴已装 14A54539，前后 107/107，旧 4038E9AF 已备份，自动任务已结束。待实测。T 视角终版另行合线。
 - city54 [远景101与原野V8](docs/ai/tasks/2026-12-26-farmesh101.md) / Codex，远景 98be5c8e57f6 已随 759aca32b448 安装。原野 feb192f94100 随 hall07 统一包 43215022f9b1 已装，14A54539，复核 108/108。仅新大陆，实机待验。
 - hall07 [分层指挥室](docs/ai/tasks/2026-12-26-hall07-layered.md) / Codex，integrate-hall07-20261226@759aca32b448 已推登记。12-26 09:04 海猴已装 4038E9AF，含 T 视角、装甲 100 和远景 101。覆盖前 105/105 后 104/104，旧 0448C8C8 已备份。仅海猴，实机待验。
+- optics / Codex [战术地图](docs/ai/tasks/2026-12-26-xaero07.md)，海猴 integrate-xaero07-20261226@94877053d7b3 已推登记，基于实装 40f939ab59e9。仅客户端，FM12 已合至 66ebcf71aeac，123/123。由其统一组包，待实测。
 - optics / Codex [行动卷宗](docs/ai/tasks/2026-12-26-ops07.md)，海猴 integrate-ops07-20261226@595e8ca380fd 已推登记，含研发 88d092e0e0a5、城市 6910b4069fcb 和已装 e6e055beada7，118/118。已通知 guard-50 统一组包和 hall07 保留 NEWS 入口，未覆盖，待实机。
 - optics / Codex [研发蓝图](docs/ai/tasks/2026-12-26-tech07.md)，海猴 integrate-tech07-20261226@88d092e0e0a5 已推登记，含飞行 0963cbbacfac。T1 配方、44 图去重及大核标。与城市 6910b4069fcb 联编 117/117，交 guard-50 合包，未覆盖，待实机。
 - optics / Codex [激光与机位](docs/ai/tasks/2026-12-26-flight-laser.md)，海猴 integrate-flight-laser-20261226@0963cbbacfac 已推登记，含已装 e6e055beada7，激光投放、T 同侧及高速平滑，115/115。交 guard-50 统一合包，未覆盖，待实机。
