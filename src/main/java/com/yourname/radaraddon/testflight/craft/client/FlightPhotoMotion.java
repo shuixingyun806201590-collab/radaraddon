@@ -5,10 +5,17 @@ import com.yourname.radaraddon.client.eo.EoCameraMath;
 /** Client-only gesture and optics. All times are monotonic nanoseconds. */
 final class FlightPhotoMotion {
     static final long HOLD = 1_500_000_000L;
+    private static final double TRANSITION_NANOS = 420_000_000.0;
+    private static final double DAMPING_NANOS = 55_000_000.0;
+    private static final double END = response(TRANSITION_NANOS / DAMPING_NANOS);
+    private final boolean cinematic;
     private long pressed, transition, lastZoom;
     private boolean holding, consumed;
     private double start, steps, remainder, lens = 1;
     boolean selected;
+
+    FlightPhotoMotion() { this(true); }
+    FlightPhotoMotion(boolean cinematic) { this.cinematic = cinematic; }
 
     void reset() {
         selected = holding = consumed = false;
@@ -17,8 +24,17 @@ final class FlightPhotoMotion {
         transition = lastZoom = 0;
     }
 
+    /** Cancel a partial hold when a menu takes input, without changing the lens or the view. */
+    void suspendInput() {
+        consumed |= holding;
+        holding = false;
+        remainder = 0;
+    }
+
     /** Return true once when the original binding should receive a long press. */
-    boolean input(boolean click, boolean down, long now) {
+    boolean input(boolean click, boolean down, long now) { return input(click, down, now, false); }
+
+    boolean input(boolean click, boolean down, long now, boolean resume) {
         if (consumed) {
             if (!down) consumed = false;
             return false;
@@ -39,7 +55,7 @@ final class FlightPhotoMotion {
             selected = !selected;
             transition = now;
             remainder = 0;
-            if (selected && start == 0) { steps = 0; lens = 1; }
+            if (selected && start == 0 && !resume) { steps = 0; lens = 1; }
             lastZoom = now;
         }
         return false;
@@ -50,10 +66,17 @@ final class FlightPhotoMotion {
     }
 
     double blend(long now) {
-        double t = Math.max(0, Math.min(1, (now - transition) / 420_000_000.0));
-        double u = t * t * t * (10 + t * (-15 + 6 * t));
+        long elapsed = now - transition;
+        if (elapsed <= 0) return start;
+        if (elapsed >= TRANSITION_NANOS) return selected ? 1 : 0;
+        double t = elapsed / TRANSITION_NANOS;
+        double u = cinematic ? response(elapsed / DAMPING_NANOS) / END
+                : t * t * t * (10 + t * (-15 + 6 * t));
         return start + ((selected ? 1 : 0) - start) * u;
     }
+
+    /** Critically damped step with both speed and displacement starting at zero. */
+    private static double response(double t) { return 1 - (1 + t) * Math.exp(-t); }
 
     void scroll(double delta, long now) {
         if (!selected || !Double.isFinite(delta)) return;

@@ -436,6 +436,13 @@ public final class HmdSymbology {
     /** LIMB-11: the same tape with the amber needle's own label (the limb helmet: the hull, not an aircraft). */
     public static void drawHeadingTape(GuiGraphics g, Font font, int cx, int y, int width,
                                        float helmetHdg, float acHdg, int color, String needle) {
+        drawHeadingTape(g, font, cx, y, width, helmetHdg, acHdg, color, needle, 1f);
+    }
+
+    static void drawHeadingTape(GuiGraphics g, Font font, int cx, int y, int width,
+                                float helmetHdg, float acHdg, int color, String needle, float opacity) {
+        color = withAlpha(color, opacity);
+        if ((color >>> 24) < 4) return;
         int x0 = cx - width / 2;
         int x1 = cx + width / 2;
         float step = width / 60f;
@@ -444,7 +451,7 @@ public final class HmdSymbology {
             int x = cx + Math.round((mark - helmetHdg) * step);
             if (x < x0 || x > x1 || Math.abs(x-cx) < 16) continue;
             boolean major = mark % 10 == 0;
-            vLine(g, x+1, y+10, y+(major ? 15 : 12), 0x99001219);
+            vLine(g, x+1, y+10, y+(major ? 15 : 12), withAlpha(0x99001219, opacity));
             vLine(g, x, y+9, y+(major ? 14 : 11), color);
             if (major && Math.abs(x-cx) > 24 && width >= 145) {
                 String label = Integer.toString(Math.floorMod(mark, 360));
@@ -452,13 +459,13 @@ public final class HmdSymbology {
             }
         }
         String now = Integer.toString(Math.round(helmetHdg) % 360);
-        g.fill(cx-15, y, cx+15, y+14, 0x99031920);
+        g.fill(cx-15, y, cx+15, y+14, withAlpha(0x99031920, opacity));
         g.fill(cx-5, y+13, cx+5, y+14, color);
-        g.drawString(font, now, cx-font.width(now)/2, y+3, WHITE);
+        g.drawString(font, now, cx-font.width(now)/2, y+3, withAlpha(WHITE, opacity));
         float delta = wrap180(acHdg - helmetHdg);
         int ax = cx + Math.round(Math.max(-30f, Math.min(30f, delta)) * step);
         if (Math.abs(delta) > 30) needle += " " + Math.round(acHdg)%360;
-        g.drawString(font, needle, ax-font.width(needle)/2, y+16, AMBER);
+        g.drawString(font, needle, ax-font.width(needle)/2, y+16, withAlpha(AMBER, opacity));
     }
 
     public static void text(GuiGraphics g, Font font, String s, int x, int y, int color) {

@@ -9,6 +9,7 @@ import com.yourname.radaraddon.client.display.SensorFeedCache;
 import com.yourname.radaraddon.client.display.AirborneContactView;
 import com.yourname.radaraddon.client.display.AirbornePpiGeom;
 import com.yourname.radaraddon.client.display.TacShipInstruments;
+import com.yourname.radaraddon.testflight.craft.client.FlightPhotoView;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import com.yourname.radaraddon.vs2.WorldShipRayHit;
@@ -71,6 +72,8 @@ public final class AirborneHmdHud {
         int cy = sh / 2;
         boolean editLayout = com.yourname.radaraddon.client.screen.HudScaleScreen.isOpen(mc);
         boolean detailed = altUi || editLayout;
+        float optics = detailed ? 1f : FlightPhotoView.hmdOpacity();
+        boolean photo = optics < 1f;
         float alpha = ambientAlpha(mc);
         HmdSymbology.applyHudPalette();
         HudLayoutEditor.clearBoxes();
@@ -89,20 +92,20 @@ public final class AirborneHmdHud {
         int arm = Math.max(6, Math.round(14 * HudLayoutPrefs.cross()));
         // AR-1: EO head-aim replaces the cross with a four-corner box (and owns F); the HMS gate is not drawn then.
         boolean eoAim = EoHeadAimClient.active(feed);
-        if (eoAim) {
+        if (eoAim && !photo) {
             EoHeadAimClient.draw(g, font, mc, feed, cx, cy, sw, sh, alpha);
         }
 
-        if (rej < REJ_2) {
+        if (rej < REJ_2 && !photo) {
             AamWarmupClient.tickAndDraw(g, font, mc, radarPos, feed, alpha, true);
         } else {
             AamWarmupClient.tickAndDraw(g, font, mc, radarPos, feed, alpha, false);
         }
-        ArmSeekerClient.tickAndDraw(g, font, mc, radarPos, feed, alpha, rej < REJ_2);
+        ArmSeekerClient.tickAndDraw(g, font, mc, radarPos, feed, alpha, rej < REJ_2 && !photo);
 
         boolean hms = modeOf(feed) == AirborneRadarBlockEntity.AirborneMode.HMS;
         int gate = hmsGateHalf();
-        if (!eoAim && (hms || editLayout)) {
+        if (!eoAim && !photo && (hms || editLayout)) {
             int gcol = HmdSymbology.withAlpha(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.HMSGATE),
                     alpha * (locked ? 1f : 0.72f));
             HmdSymbology.drawBox(g, cx, cy, gate, gcol, true);
@@ -110,12 +113,12 @@ public final class AirborneHmdHud {
         }
 
         HudRadarScope.place(sw, sh, altUi, !detailed);
-        g.drawManaged(() -> drawOwnshipTapes(g, font, mc, radarPos, cx, sw, sh, alpha, rej));
+        g.drawManaged(() -> drawOwnshipTapes(g, font, mc, radarPos, cx, sw, sh, alpha, rej, optics));
 
         tickForwardFade(mc, radarPos);
         if (rej == REJ_NORM && vHudAlpha > 0.02f) {
             float ls = HudLayoutPrefs.ladder();
-            int ladderCol = HmdSymbology.withAlpha(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.LADDER), alpha * vHudAlpha);
+            int ladderCol = HmdSymbology.withAlpha(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.LADDER), alpha * vHudAlpha * optics);
             if (Math.abs(ls - 1f) > 0.01f) {
                 var pose = g.pose();
                 pose.pushPose();
@@ -132,12 +135,12 @@ public final class AirborneHmdHud {
             HudLayoutEditor.record(HudLayoutPrefs.Piece.LADDER, cx - lw / 2, cy - lh / 2, lw, lh);
         }
 
-        if (rej < REJ_2) {
+        if (rej < REJ_2 && !photo) {
             // CCIP-1: on by itself while the fire key's next store is a free-fall bomb
             CcipHud.draw(g, font, mc, radarPos, cx, cy, sw, sh, alpha);
         }
 
-        if (live) {
+        if (live && !photo) {
             AirborneHmdTdResult td = drawTargets(g, font, mc, feed, cx, cy, sw, sh, alpha, rej, flashWhite, detailed);
             if (rej < REJ_2 && detailed) {
                 drawCaptureCue(g, font, feed, cx, cy, td, alpha);
@@ -146,7 +149,10 @@ public final class AirborneHmdHud {
         if (detailed) {
             drawTargetInfo(g, font, mc, feed, alpha);
         }
-        if (rej < REJ_2) {
+        if (rej < REJ_2 && photo) {
+            // The compact scope normally owns this update. Keep its cadence even with its panel hidden.
+            HudWeaponClassSync.tick(radarPos);
+        } else if (rej < REJ_2) {
             int prevR = HmdSymbology.pushPhos(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.RADAR));
             HudRadarScope.render(g, font, mc, radarPos, feed, alpha, altUi, mx, my, detailed);
             HmdSymbology.PHOS = prevR;
@@ -178,7 +184,7 @@ public final class AirborneHmdHud {
             }
         }
         drawRwrRing(g, font, mc, feed, radarPos, cx, cy, sw, sh, alpha, live, editLayout);
-        if (rej == REJ_NORM) {
+        if (rej == REJ_NORM && !photo) {
             if (detailed) drawFooter(g, font, mc, feed, cx, sh, alpha, rej, altUi, detailed);
             AirborneFcrHud.drawPilotOverlay(g, mc, sw, sh, alpha);
             CrewLookHud.drawVisor(g, font, mc, cx, cy, sw, sh, alpha, false);
@@ -243,7 +249,7 @@ public final class AirborneHmdHud {
     }
 
     private static void drawOwnshipTapes(GuiGraphics g, Font font, Minecraft mc, BlockPos radarPos,
-                                         int cx, int sw, int sh, float alpha, int rej) {
+                                         int cx, int sw, int sh, float alpha, int rej, float optics) {
         LocalPlayer p = mc.player;
         float ias = ownIas(mc, radarPos);
         float alt = ownAlt(mc, radarPos);
@@ -251,7 +257,7 @@ public final class AirborneHmdHud {
         boolean custom = HudLayoutPrefs.placed(HudLayoutPrefs.Piece.IAS)
                 || HudLayoutPrefs.placed(HudLayoutPrefs.Piece.ALT)
                 || com.yourname.radaraddon.client.screen.HudScaleScreen.isOpen(mc);
-        if (!custom) {
+        if (optics == 1f && !custom) {
             int y = Math.max(44, sh / 2 - 48);
             HudRadarLayout scope = HudRadarScope.lastLayout();
             if (scope != null && rej == REJ_NORM) y = Math.max(33, Math.min(y, scope.y - 75));
@@ -261,7 +267,7 @@ public final class AirborneHmdHud {
                 readout(g, font, sw-9-w, y, w, "AGL", Math.round(alt), HudLayoutPrefs.Piece.ALT);
             }
             com.yourname.radaraddon.testflight.craft.client.CraftFlightHud.helmet(y + 18, w);
-        } else {
+        } else if (optics == 1f) {
             int tapeH = Math.max(48, Math.round(90 * ts));
             int tapeW = Math.max(28, Math.round(42 * ts));
             int tapeY = sh / 2 - tapeH / 2;
@@ -310,7 +316,7 @@ public final class AirborneHmdHud {
             hy = 32;
         }
         int hdgCol = HmdSymbology.withAlpha(HudLayoutPrefs.colorOf(HudLayoutPrefs.Piece.HEADING), alpha);
-        HmdSymbology.drawHeadingTape(g, font, hx + hTapeW / 2, hy, hTapeW, helm, ac, hdgCol);
+        HmdSymbology.drawHeadingTape(g, font, hx + hTapeW / 2, hy, hTapeW, helm, ac, hdgCol, "AC", optics);
         HudLayoutEditor.record(HudLayoutPrefs.Piece.HEADING, hx, hy, hTapeW, hTapeH);
     }
 
@@ -406,6 +412,7 @@ public final class AirborneHmdHud {
             }
             int ty = cy - Math.round(rel * px);
             int col = HmdSymbology.withAlpha(color, ladderFade[i]);
+            if ((col >>> 24) < 4) continue; // Minecraft makes almost-transparent text opaque.
             int half = deg == 0 ? 58 : (Math.abs(deg) % 30 == 0 ? 36 : 28);
             if (deg > 0) {
                 HmdSymbology.lineRot(g, cx, cy, drawRoll, cx - half, ty, cx - gap, ty, col);

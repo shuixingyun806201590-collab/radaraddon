@@ -2,6 +2,7 @@ package com.yourname.radaraddon.testflight.craft.client;
 
 import com.yourname.radaraddon.client.KeyBindings;
 import com.yourname.radaraddon.client.eo.EoKeys;
+import com.yourname.radaraddon.client.eo.FlightPhotoFrame;
 import com.yourname.radaraddon.client.eo.RackSeekerTile;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
@@ -19,11 +20,25 @@ import net.minecraftforge.fml.common.Mod;
 /** A forward-looking flight photography camera. Never changes the player's look or flight input. */
 @Mod.EventBusSubscriber(modid="radaraddon", value=Dist.CLIENT)
 public final class FlightPhotoView {
-    private static final FlightPhotoMotion motion = new FlightPhotoMotion();
+    private static final boolean CINEMATIC = !Boolean.getBoolean("radaraddon.legacyFlightPhoto");
+    private static final FlightPhotoMotion motion = new FlightPhotoMotion(CINEMATIC);
     private static boolean seekerFraming;
     private FlightPhotoView() {}
 
-    static void reset() { motion.reset(); seekerFraming = false; }
+    public static boolean cinematic() { return CINEMATIC; }
+    public static double zoom() { return motion.zoom(System.nanoTime()); }
+    public static double blend() { return motion.blend(System.nanoTime()); }
+    public static float hmdOpacity() {
+        if (!CINEMATIC || !CraftClient.ownsView()) return 1;
+        double u = Math.max(0, Math.min(1, (blend() - .2) / .8));
+        return (float) (1 - .85 * u * u * (3 - 2 * u));
+    }
+    static void suspendInput() { motion.suspendInput(); }
+    static void reset() {
+        motion.reset();
+        seekerFraming = false;
+        CraftClient.resetPhoto();
+    }
 
     public static boolean routeKey() {
         boolean click = false;
@@ -34,7 +49,7 @@ public final class FlightPhotoView {
             return click;
         }
         if (Minecraft.getInstance().screen != null || !Minecraft.getInstance().isWindowActive()) {
-            reset(); RackSeekerTile.stopFlightFollow(); return false;
+            suspendInput(); return false;
         }
         boolean selectedBefore = motion.selected;
         boolean enterPod = motion.input(click, EoKeys.down(KeyBindings.HUD_EO), System.nanoTime());
@@ -60,6 +75,7 @@ public final class FlightPhotoView {
     static Vec3 position(Minecraft mc, Object ship, Vec3 origin, float pitch, float yaw) {
         double mix = motion.blend(System.nanoTime());
         if (mix <= 0 || ship == null) return origin;
+        if (CINEMATIC) return FlightPhotoMount.position(mc, ship, origin, pitch, yaw, mix);
         var bounds = VsPhysics.localBounds(ship);
         if (bounds == null) return origin;
         Vec3 pivot = VsPhysics.pointToWorld(ship, bounds.getCenter(), true);
@@ -94,8 +110,22 @@ public final class FlightPhotoView {
         return (color & 0xffffff) | (int)((color >>> 24) * opacity) << 24;
     }
 
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void frame(RenderGuiEvent.Post event) {
+        if (!CINEMATIC) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.options.hideGui || mc.screen != null || !CraftClient.ownsView()) return;
+        long now = System.nanoTime();
+        double blend = motion.blend(now), hold = motion.hold(now);
+        GuiGraphics g = event.getGuiGraphics();
+        if (blend > .001 || hold > 0)
+            FlightPhotoFrame.cinematic(g, mc, blend, hold, motion.zoom(now),
+                    null, null, 0);
+    }
+
     @SubscribeEvent
     public static void framing(RenderGuiEvent.Pre event) {
+        if (CINEMATIC) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.screen != null || !CraftClient.ownsView()) return;
         long now = System.nanoTime();
