@@ -95,16 +95,64 @@ public class WallProbe {
    Object fluid=FlightReadScope.enterFluid(other),weather=FlightReadScope.enterWeather(w),support=FlightReadScope.enterSupport(other);check(FlightReadScope.wall()==p&&FlightReadScope.fluid()==other&&FlightReadScope.weather(w)&&FlightReadScope.support(other),"all four scopes independent");FlightReadScope.leaveFluid(fluid);FlightReadScope.leaveWeather(weather);FlightReadScope.leaveSupport(support);
    p.noPhysics=true;before=w.reads;check(!p.isInWall()&&w.reads==before&&FlightReadScope.wall()==p,"actual noPhysics early false never traverses stream or changes outer scope");p.noPhysics=false;FlightReadScope.leaveWall(outer);check(FlightReadScope.wall()==null,"final scope releases player");before=w.reads;check(w.getBlockState(new BlockPos(0,101,0))==w.state&&w.reads==before+1,"outside wall scope original read");
   }
+  ejectionProbe();
   System.out.println("PASS "+checks+" actual wall hooks/helpers and complete MC predicate with real BlockState/Shapes; explicit Level/VS fixtures, no live mixin claim");
  }
 }
 '''
 
+EJECTION=r'''
+ static class ParachuteEntity extends Entity {
+  static final byte FLYING=0; int age;byte state;boolean removed;ServerPlayer passenger;double distance2;
+  ParachuteEntity(ServerPlayer p){world=p.world;type=new ResourceLocation("radaraddon","parachute");passenger=p;p.seat=this;}
+  Entity getFirstPassenger(){return passenger;}double distanceToSqr(Entity other){return distance2;}
+  byte state(){return state;}boolean isRemoved(){return removed;}
+  __CANOPY__
+ }
+ static void ejectionProbe(){
+  var w=new ServerLevel();var p=player(w,"radaraddon","seat_2");var c=new ParachuteEntity(p);
+  RiderChunkGate.moving=false;w.time=822;
+  unchanged(p,w,"ordinary parachute without an ejection uses original reads");
+  c.markEjection(p);
+  int before=w.reads;
+  check(!p.isInWall()&&before==w.reads&&w.cache.ticketReads==0,"first ejection probe cannot synchronously load a pending column");
+  check(!RiderWorldHeight.isFlightSeat(c)&&!RiderWorldHeight.fluidPassenger(p,c)&&!RiderWorldHeight.missingWorldColumn(p,w,0,0),"no other seat permissions");
+  check(!RiderWorldHeight.missingWallCell(p,w,p.feet),"body outside the eye slab remains solid");
+  check(w.getBlockState(new BlockPos(0,101,0))==w.state&&w.reads==before+1,"normal block reads still work");
+  w.cache.ready.add(Cache.key(0,0));unchanged(p,w,"ready ejection column still suffocates");w.cache.ready.clear();
+  p.eye=new Vec3(15.95,101.62,.5);p.body=new AABB(15.65,100,.2,16.25,101.8,.8);p.feet=new BlockPos(15,100,0);
+  w.cache.ready.add(Cache.key(1,0));unchanged(p,w,"resident stone across pending chunk edge still suffocates");w.cache.ready.clear();
+  before=w.reads;check(!p.isInWall()&&w.reads==before,"pending cells on both sides defer");
+  c.feet=new BlockPos(30000000,100,0);unchanged(p,w,"canopy in shipyard");c.feet=p.feet;
+  VS2ReflectionHelper.official=true;unchanged(p,w,"official shipyard column");VS2ReflectionHelper.official=false;
+  var oldFeet=p.feet;p.feet=new BlockPos(30000000,100,0);unchanged(p,w,"player in shipyard");p.feet=oldFeet;
+  w.server.same=false;unchanged(p,w,"off thread");w.server.same=true;
+  VsAheadConfig.enabled=false;unchanged(p,w,"feature disabled");VsAheadConfig.enabled=true;
+  w.debug=true;unchanged(p,w,"debug level");w.debug=false;
+  c.distance2=36;unchanged(p,w,"detached canopy");c.distance2=0;
+  c.state=1;unchanged(p,w,"landed canopy");c.state=0;
+  c.removed=true;unchanged(p,w,"removed canopy");c.removed=false;
+  var other=player(w,"radaraddon","seat_2");other.id=2;other.seat=c;c.passenger=other;
+  unchanged(other,w,"unmarked rider cannot inherit the opening");unchanged(p,w,"pilot must be the actual passenger");c.passenger=p;
+  var fake=new FakePlayer();fake.world=w;var fakeChute=new ParachuteEntity(fake);fakeChute.markEjection(fake);
+  unchanged(fake,w,"fake player excluded");
+  int duration=ParachuteMath.DEPLOY_TICKS;
+  w.time+=duration-1;check(!p.isInWall(),"still protected while opening");w.time++;
+  unchanged(p,w,"world time expires even a non-ticking canopy");
+  c=new ParachuteEntity(p);c.markEjection(p);c.age=duration;unchanged(p,w,"deployed canopy");
+  c=new ParachuteEntity(p);c.markEjection(p);c.removePassenger(p);
+  unchanged(p,w,"dismount revokes even a same-player remount");RiderChunkGate.moving=true;
+ }
+'''
+
 def main():
     paths=[SRC/'world/FlightReadScope.java',SRC/'world/RiderWorldHeight.java',SRC/'mixin/MixinEntityRiderWallScope.java',SRC/'mixin/MixinLevelRiderWallNoWait.java']
-    paths.extend([SRC/'world/RiderChunkGate.java', SRC/'world/RiderTrack.java'])
+    paths.extend([SRC/'world/RiderChunkGate.java', SRC/'world/RiderTrack.java',SRC/'parachute/ParachuteEntity.java',
+                  SRC/'testflight/craft/EscapeSeat.java',SRC/'parachute/ParachuteMath.java'])
     hashes={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
-    scope,helper,wrapper,level,gate,track=[p.read_text(encoding='utf-8') for p in paths]
+    scope,helper,wrapper,level,gate,track,canopy,seat,_=[p.read_text(encoding='utf-8') for p in paths]
+    tick=java_block(seat,'public void tick()')
+    assert tick.index('ParachuteEntity.deploy(')<tick.index('if(!canopy.isAddedToWorld() || rider.getVehicle()!=canopy)')<tick.index('else canopy.markEjection(rider)')
     deps=[PACK.parents[1]/'libraries/net/minecraftforge/forge/1.20.1-47.3.32/forge-1.20.1-47.3.32-client.jar',Path.home()/'.gradle/caches/forge_gradle/minecraft_user_repo/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-srg.jar']
     for dep in deps:
         out=javap('-p','-c','-classpath',str(dep),'net.minecraft.world.entity.Entity')
@@ -126,7 +174,13 @@ def main():
     patched=patched.replace('});','}, a -> ((Stream<BlockPos>)a[0]).anyMatch((Predicate<BlockPos>)a[1]));')
     methods='\n'.join(java_block(wrapper,s) for s in ['private boolean radaraddon$wallSrg(','private boolean radaraddon$wallNamed(','private boolean radaraddon$wall(','private static Object radaraddon$wallOwner(']).replace('private ','')
     code=JAVA.replace('__WALL__',methods).replace('__LEVEL__',java_block(level,'private void radaraddon$wallCell(').replace('private ',''))
-    code=code.replace('__HELPER__','\n'.join(java_block(helper,s) for s in ['public static boolean isFlightSeat(','public static boolean missingWorldColumn(','public static boolean fluidPassenger(','public static boolean missingFluidCell(','public static boolean missingWallCell(']))
+    code=code.replace('__HELPER__','\n'.join(java_block(helper,s) for s in ['public static boolean isFlightSeat(','public static boolean missingWorldColumn(','public static boolean fluidPassenger(','public static boolean missingFluidCell(','public static boolean wallPassenger(','private static boolean missingWallColumn(','public static boolean missingWallCell(']))
+    opening='\n'.join(java_block(canopy,s) for s in ['public void markEjection(', 'public boolean openingAfterEjection(', 'protected void removePassenger('])
+    fields='\n'.join(re.findall(r'private (?:int ejectedPilotId|long ejectionUntil)[^;]*;',canopy))
+    code=code.replace(' static class Dimensions',EJECTION.replace('__CANOPY__',fields+opening.replace('(Player pilot)','(ServerPlayer pilot)'))+' static class Dimensions')
+    code=code.replace('String dimension(){','long time;long getGameTime(){return time;}String dimension(){')
+    code=code.replace('boolean noPhysics;', 'int id=1;int getId(){return id;}boolean isAlive(){return true;}protected void removePassenger(Entity p){}boolean noPhysics;')
+    code=code.replace('import java.util.*;','import java.util.*;import com.yourname.radaraddon.parachute.ParachuteMath;')
     code=code.replace('__PREDICATE__',patched).replace('__BEFORE__',original.replace('isInWall()','isInWallBefore()')).replace('net.minecraftforge.common.util.FakePlayer','FakePlayer')
     history='\n'.join(java_block(gate,s) for s in ['private static boolean gateOn(', 'public static boolean recentTravel(', 'public static boolean open(ServerLevel'])
     for name in ['LINGER','LINGER_TICKS','OWN_NEAR']:
@@ -141,7 +195,7 @@ def main():
         with zipfile.ZipFile(ROOT/'libs/embeddium-0.3.31+mc1.20.1.jar') as z:
             with zipfile.ZipFile(io.BytesIO(z.read('META-INF/jarjar/mixinextras-forge-0.3.5.jar'))) as nested:extras=nested.read('META-INF/jars/MixinExtras-0.3.5.jar')
         jar=work/'mixinextras.jar';jar.write_bytes(extras)
-        run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-proc:none','-encoding','UTF-8','-cp',str(jar)+os.pathsep+str(classes)+os.pathsep+cp,'-d',str(classes),str(paths[1]),str(paths[2]),str(paths[3])])
+        run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-proc:none','-encoding','UTF-8','-cp',str(jar)+os.pathsep+str(classes)+os.pathsep+cp,'-d',str(classes),*map(str,paths[1:4]+paths[6:])])
         print('PASS actual full production wall mixin classes compile against MixinExtras 0.3.5 and mapped Minecraft')
     assert hashes=={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths},'Product changed during review'
 

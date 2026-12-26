@@ -65,6 +65,9 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 	public static final int DEFAULT_COLOR = 0x5A6640;
 
 	private int age, stateAge;
+	// Server-local handoff from EscapeSeat. A canopy can stop ticking while its column loads.
+	private int ejectedPilotId;
+	private long ejectionUntil = Long.MIN_VALUE;
 	@Nullable
 	private double[] flight;
 	private float bank, prevBank, pitch, prevPitch;
@@ -126,6 +129,26 @@ public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnDat
 		jumper.startRiding(e, true);
 		level.playSound(null, jumper.getX(), jumper.getY(), jumper.getZ(), SoundEvents.ARMOR_EQUIP_LEATHER, SoundSource.PLAYERS, 1.0F, 0.8F);
 		return e;
+	}
+
+	public void markEjection(Player pilot) {
+		if (age == 0 && pilot.getVehicle() == this && getFirstPassenger() == pilot) {
+			ejectedPilotId = pilot.getId();
+			ejectionUntil = level().getGameTime() + ParachuteMath.DEPLOY_TICKS;
+		}
+	}
+
+	public boolean openingAfterEjection(Player pilot) {
+		return level().getGameTime() < ejectionUntil && age < ParachuteMath.DEPLOY_TICKS
+				&& state() == FLYING && !isRemoved() && pilot.isAlive() && pilot.level() == level()
+				&& pilot.getId() == ejectedPilotId && pilot.getVehicle() == this && getFirstPassenger() == pilot
+				&& distanceToSqr(pilot) < 36;
+	}
+
+	@Override
+	protected void removePassenger(Entity passenger) {
+		super.removePassenger(passenger);
+		ejectionUntil = Long.MIN_VALUE;
 	}
 
 	@Override

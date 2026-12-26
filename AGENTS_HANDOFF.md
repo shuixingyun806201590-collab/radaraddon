@@ -1,11 +1,13 @@
 # 交接
 - nuke1226 [核爆与防化](docs/ai/tasks/2026-12-26-nuke-fallout.md) / Codex，integrate-nuke-20261226@96fabd3be，CampaignNetwork 7、战役核爆/存档/守军、演出/着色与士兵面具，交 guard-50 协调海猴。
-- hall07 [战地简报](docs/ai/tasks/2026-12-26-field-dispatch.md) / Codex，integrate-hall07-20261226 接续 e6e055beada7，负责战役遥测与发刊、传真机、campaign 同步和签收。
+- guard-50 [弹射和堆压力103](docs/ai/tasks/2026-12-26-spike103.md) / Codex，integrate-giant94-20261224 本机 8084f7ace0d6，已合 96fabd3be0a1，含战地简报、卷宗、科技、城市、飞行，campaign 28，仅海猴待统一构建。
+- hall07 [战地简报](docs/ai/tasks/2026-12-26-field-dispatch.md) / Codex，integrate-hall07-20261226@96fabd3be0a1 已推登记，含实装、科技、飞行、城市和卷宗 595e8ca380fd，119/119。campaign 28，交 guard-50 统一安装，待实机。
 - guard-50 [内存102 与 VS](docs/ai/tasks/2026-12-26-memory102.md) / Codex，integrate-giant94-20261224 本机 e6e055beada7 已装 BA14C713，含 54a83dfa408d、Xaero 5436de7721b9、旋风 9b9d86a3f0f7 和远景103 ee121533fe3d，旧 634F3DEC 已备，覆盖前后各 113/113。仅海猴，待实机。
 - hall07 [推镜和 Xaero](docs/ai/tasks/2026-12-26-hall07-camera.md) / Codex，integrate-hall07-20261226@5436de7721b9 图例贴底淡显已推登记，110/110，交内存102合包，未覆盖。海猴 10:43 已装首版 da25753c7aa5 / 634F3DEC，旧包已备份。五动作暂用正常原图，待实机。
 - hall07 [透视指挥室](docs/ai/tasks/2026-12-26-hall07-perspective.md) / Codex，integrate-hall07-20261226@43215022f9b1 含电台 8f296f080472、装甲 101 和 V8 feb192f94100。12-26 09:43 海猴已装 14A54539，前后 107/107，旧 4038E9AF 已备份，自动任务已结束。待实测。T 视角终版另行合线。
 - city54 [远景101与原野V8](docs/ai/tasks/2026-12-26-farmesh101.md) / Codex，远景 98be5c8e57f6 已随 759aca32b448 安装。原野 feb192f94100 随 hall07 统一包 43215022f9b1 已装，14A54539，复核 108/108。仅新大陆，实机待验。
 - hall07 [分层指挥室](docs/ai/tasks/2026-12-26-hall07-layered.md) / Codex，integrate-hall07-20261226@759aca32b448 已推登记。12-26 09:04 海猴已装 4038E9AF，含 T 视角、装甲 100 和远景 101。覆盖前 105/105 后 104/104，旧 0448C8C8 已备份。仅海猴，实机待验。
+- optics / Codex [行动卷宗](docs/ai/tasks/2026-12-26-ops07.md)，海猴 integrate-ops07-20261226@595e8ca380fd 已推登记，含研发 88d092e0e0a5、城市 6910b4069fcb 和已装 e6e055beada7，118/118。已通知 guard-50 统一组包和 hall07 保留 NEWS 入口，未覆盖，待实机。
 - optics / Codex [研发蓝图](docs/ai/tasks/2026-12-26-tech07.md)，海猴 integrate-tech07-20261226@88d092e0e0a5 已推登记，含飞行 0963cbbacfac。T1 配方、44 图去重及大核标。与城市 6910b4069fcb 联编 117/117，交 guard-50 合包，未覆盖，待实机。
 - optics / Codex [激光与机位](docs/ai/tasks/2026-12-26-flight-laser.md)，海猴 integrate-flight-laser-20261226@0963cbbacfac 已推登记，含已装 e6e055beada7，激光投放、T 同侧及高速平滑，115/115。交 guard-50 统一合包，未覆盖，待实机。
 - optics / Codex [旋风六联架](docs/ai/tasks/2026-12-26-vikhr.md)，海猴 integrate-vikhr-20261226@9b9d86a3f0f7 已推登记，基于 01f5e629b746，编译及专项通过。交内存102合入，未单独覆盖，实机待验。
