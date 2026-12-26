@@ -140,11 +140,12 @@ public final class LimbToolPose {
         for(int pass=0;pass<attempts;pass++) {
             int route=(choice+pass)%5;
             double[] v=new double[current.length];
-            double[] root=LimbKinematics.pivot(f,h[0]);
+            double[] root=LimbKinematics.root(f,h);
             double distance=goal==null?100:Math.sqrt(sq(goal[0]-root[0])+sq(goal[1]-root[1])+sq(goal[2]-root[2]));
             double span=Math.max(1,h[count-1][0]-h[0][0]);
             double close=Math.max(0,Math.min(1,1-distance/(span+4)));
-            double[] ahead=LimbKinematics.forward(f), right=LimbKinematics.right(f);
+            double[] ahead=LimbKinematics.rotateYaw(LimbKinematics.forward(f),LimbKinematics.mountYaw(h));
+            double[] right={-ahead[2],0,ahead[0]};
             double xz=goal==null?0:Math.toDegrees(Math.atan2((goal[0]-root[0])*right[0]+(goal[2]-root[2])*right[2],
                     (goal[0]-root[0])*ahead[0]+(goal[2]-root[2])*ahead[2]));
             double lift=switch(route) {case 1->65; case 4->80; case 3->12; default->32;};

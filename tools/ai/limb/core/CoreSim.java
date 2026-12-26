@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.limb.core;
 
 import com.yourname.radaraddon.crane.rig.CraneRigMath;
+import com.yourname.radaraddon.limb.LimbKinematics;
 
 /**
  * LIMB-7a offline bench: a rigid walker body (60 Hz) under gravity, the hull controller's forces at the planted feet
@@ -58,6 +59,7 @@ public class CoreSim {
 				if ((bx < -3 || bx > 8) && Math.floorMod(h, 5) == 0) return lift + 6;
 				return lift + (Math.floorMod(h, 10) < 3 ? 1 : 0);
 			}
+			case "stalkerLip": return bz <= -10 ? 3 : 0;
 			case "wall": {
 				return bz <= -20 ? 10 : 0;
 			}
@@ -134,7 +136,19 @@ public class CoreSim {
 		int[] footCell = {7, 0, 0};
 		boolean swivel = false;
 		double[] dir = {0, 0, -1};
+		float[] mounts = null;
 		switch (layout) {
+			case "stalker" -> {
+				W = D = 3;
+				bases = new double[][] {{0,1,0}, {2,1,0}, {0,1,2}, {2,1,2}};
+				f2 = new int[] {2,2,2,2};
+				mounts = new float[] {-45,45,-135,135};
+				if (Boolean.getBoolean("missingBase")) bases = java.util.Arrays.copyOf(bases, 3);
+				if (Boolean.getBoolean("shortLegs")) {
+					hinges = new int[][] {{1,0,0,1}, {2,0,0,1}, {3,0,0,1}};
+					footCell = new int[] {4,0,0};
+				}
+			}
 			case "hexside" -> {
 				W = 5; D = 12;
 				bases = new double[][] {{-1, 1, 1}, {W, 1, 1}, {-1, 1, 5.5}, {W, 1, 5.5}, {-1, 1, D - 2}, {W, 1, D - 2}};
@@ -164,7 +178,7 @@ public class CoreSim {
 		int n = bases.length;
 		CoreLeg[] legs = new CoreLeg[n];
 		for (int i = 0; i < n; i++) {
-			legs[i] = new CoreLeg(bases[i], f2[i], hinges, footCell, swivel);
+			legs[i] = new CoreLeg(bases[i], f2[i], mounts == null ? hinges : LimbKinematics.mounted(hinges, mounts[i]), footCell, swivel);
 		}
 		double[][] boxes = new double[n + 1][];
 		boxes[0] = new double[] {0, 0, 0, W, 2, D};
@@ -173,6 +187,7 @@ public class CoreSim {
 		}
 		double[] comB = {W / 2.0, 1.0, D / 2.0};
 		CorePlanner plan = new CorePlanner(legs, comB, boxes);
+		plan.stalkerGait = mounts != null && !Boolean.getBoolean("singleStep");
 		plan.setDirection(comB, dir);
 		CoreHull hull = new CoreHull(n);
 		CoreGround ground = new CoreGround() {
@@ -198,7 +213,7 @@ public class CoreSim {
 		CoreState[] hist = new CoreState[8];
 		for (int k = 0; k < hist.length; k++) hist[k] = s.copy();
 		CoreCommand cmd = new CoreCommand();
-		cmd.manual=Boolean.getBoolean("manual");
+		cmd.manual=mounts != null || Boolean.getBoolean("manual");
 		double strafe=Double.parseDouble(System.getProperty("strafe","0"));
 		cmd.dir = Boolean.getBoolean("side") ? new double[] {1,0,0} : dir;
 		double[][] forces = new double[n][3];
@@ -216,6 +231,7 @@ public class CoreSim {
 		double accT = Double.NaN, turned1 = Double.NaN, yawAtTurn = Double.NaN;
 		boolean jumpSent=false;
 		boolean lost = false, lyingEnd = false, restored = false;
+		double resumeAt = Double.NaN;
 		double repairAt = Double.parseDouble(System.getProperty("repairAt", "Infinity"));
 		int steps = (int) Math.round(secs / DT);
 		for (int step = 0; step <= steps; step++) {
@@ -239,6 +255,14 @@ public class CoreSim {
 				}
 				int lag = lagJit > 0 ? rnd.nextInt(lagJit + 1) : 0;
 				CoreState seen = hist[Math.min(hist.length - 1, lag)];
+				if (mounts != null) {
+					cmd.low = Boolean.getBoolean("low");
+					if (Double.isNaN(resumeAt) && plan.recoverTripod(seen, ground, hull)) resumeAt = t + 1;
+					if (hull.lastUsed < 2 || t < resumeAt || plan.lying()) {
+						cmd.speed = cmd.side = cmd.turn = 0;
+						cmd.brake = true;
+					}
+				}
 				tg = plan.tick(t, seen, cmd, ground, hull);
 				if (System.getenv("CORE_LEG") != null) {
 					int li = Integer.parseInt(System.getenv("CORE_LEG"));

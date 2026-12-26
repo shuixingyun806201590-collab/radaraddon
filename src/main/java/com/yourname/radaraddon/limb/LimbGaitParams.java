@@ -17,6 +17,20 @@ public final class LimbGaitParams {
 	/** Cycle offset of this leg, +1 facing the walking direction / −1 facing back. */
 	public double phase;
 	public int dir = 1;
+	/** Signed angle between the walk and this leg's forward line after accounting for dir. */
+	private double mountTurn, mountCos = 1.0, mountSin;
+
+	void setMountTurn(double degrees) {
+		if (degrees == mountTurn) return;
+		mountTurn = degrees;
+		double a = Math.toRadians(degrees);
+		mountCos = Math.cos(a);
+		mountSin = Math.sin(a);
+	}
+
+	double mountTurn() { return mountTurn; }
+	double mountCos() { return mountCos; }
+	double mountSin() { return mountSin; }
 	/** Stride (blocks; negative = the foot runs the other way), lift and stand height (hip to foot centre) of this leg. */
 	public double stride, lift, height;
 	/** Hip yaw (degrees, + right): the foot's path turned this much from the walking direction (turning). */
@@ -86,6 +100,7 @@ public final class LimbGaitParams {
 		c.rampTicks = rampTicks;
 		c.phase = phase;
 		c.dir = dir;
+		c.setMountTurn(mountTurn);
 		c.stride = stride;
 		c.lift = lift;
 		c.height = height;

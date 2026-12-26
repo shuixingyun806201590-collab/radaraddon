@@ -164,6 +164,7 @@ public final class LimbCoreWalkers {
 			return false;
 		}
 		long now = level.getGameTime();
+		if (w.stalker != null) w.stalker.stop();
 		if (fresh && keys != 0 && w.pilot != null) w.stopPilot();
 		if (w.pilot != null) {
 			w.cmd.manual=w.cmd.dash=w.cmd.low=false;

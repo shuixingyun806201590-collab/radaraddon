@@ -59,6 +59,15 @@ public final class LimbCommands {
 						})))));
 		d.register(Commands.literal("radar_limb").requires(s -> s.hasPermission(2))
 				.then(Commands.literal("joints").executes(LimbCommands::joints))
+                .then(Commands.literal("stalker")
+                        .then(Commands.literal("hostile").executes(c -> stalker(c,"hostile")))
+                        .then(Commands.literal("friendly").executes(c -> stalker(c,"friendly")))
+                        .then(Commands.literal("status").executes(c -> stalker(c,"status")))
+                        .then(Commands.literal("off").executes(c -> stalker(c,"off"))))
+                .then(Commands.literal("mountYawDeg")
+                        .executes(c -> mountYaw(c, null))
+                        .then(Commands.argument("degrees", DoubleArgumentType.doubleArg(-180, 180))
+                                .executes(c -> mountYaw(c, (float) DoubleArgumentType.getDouble(c, "degrees")))))
 				.then(Commands.literal("joint")
 						.then(Commands.argument("j", IntegerArgumentType.integer(0, LimbChain.MAX_JOINTS - 1))
 								.then(Commands.argument("pitch", DoubleArgumentType.doubleArg(-180.0, 180.0))
@@ -141,6 +150,27 @@ public final class LimbCommands {
 	}
 
 	static LimbBaseBlockEntity lookedAt(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        return lookedAt(c, true);
+    }
+
+    private static int stalker(CommandContext<CommandSourceStack> c, String op) throws CommandSyntaxException {
+        LimbBaseBlockEntity base = lookedAt(c, false);
+        if (base == null) return 0;
+        String result = StalkerUnit.command(c.getSource().getLevel(),base,op);
+        c.getSource().sendSuccess(() -> Component.literal("[limb] " + result), false);
+        return 1;
+    }
+
+    private static int mountYaw(CommandContext<CommandSourceStack> c, Float deg) throws CommandSyntaxException {
+        LimbBaseBlockEntity base = lookedAt(c, false);
+        if (base == null) return 0;
+        if (deg != null) base.setMountYawDeg(deg);
+        c.getSource().sendSuccess(() -> Component.literal("[limb] " + base.getBlockPos().toShortString()
+                + "  mountYawDeg = " + base.mountYawDeg() + "°"), false);
+        return 1;
+    }
+
+    private static LimbBaseBlockEntity lookedAt(CommandContext<CommandSourceStack> c, boolean assembled) throws CommandSyntaxException {
 		ServerPlayer player = c.getSource().getPlayerOrException();
 		HitResult hit = player.pick(8.0, 1.0F, false);
 		if (!(hit instanceof BlockHitResult bh) || hit.getType() != HitResult.Type.BLOCK
@@ -148,7 +178,7 @@ public final class LimbCommands {
 			c.getSource().sendFailure(Component.literal("[limb] not looking at a limb base (8 blocks)"));
 			return null;
 		}
-		if (!base.assembled()) {
+		if (assembled && !base.assembled()) {
 			c.getSource().sendFailure(Component.literal("[limb] this limb base is not assembled"));
 			return null;
 		}

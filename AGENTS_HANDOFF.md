@@ -5,7 +5,8 @@
 ## 活跃任务
 
 - **guard-50 · [客户端性能104](docs/ai/tasks/2026-12-26-perf104.md)**　integrate-giant94-20261224@b380df1a9356 含 9ede92be4、9adbe05ab，基线 e71866ee2。采样、地图、HUD、上传和客户端查询已联编验证，交 rivers 统一组包，待实飞。
-- **rivers · 下轮统一组包与安装**　`integrate-rivers-20261226` 已合 537427cca，按[河岸阴雨](docs/ai/tasks/2026-12-26-rivers.md)验证城市 V56 河岸、大陆 V8 植被、阴雨与核霾混色。组包前核对 guard-50、nuke1226 的登记，避免并行覆盖。
+- **rivers · 下轮统一组包与安装**　[河岸 V56、原野 V8 林地、阴雨与核霾](docs/ai/tasks/2026-12-26-rivers.md) 已推登记 `integrate-rivers-20261226@507e2a658584`，含功能 17598aa5c、面具 5124d49bf086、性能 b380df1a9356。继续并入 ac4b37aa52be 和 4f93f6754fa6。待玩家退出后按清单封包、核验、安装。
+- **limb1227 / Codex** [触手、斜装和猎杀蛛程序](docs/ai/tasks/2026-12-27-limb-bio.md)，海猴 feature-limb-bio-20261227，接 537427cca。负责 limb、音效、专项测试，limb_drive 19。已联系 rivers 协调安装，VMOD 由用户稍后提供。
 - **nuke1226 · 面具外观**　[FM12](docs/ai/tasks/2026-12-26-nuke-fallout.md) 已装，新外观 `feature-mask-concept-20261227@9ee360a10ce9` 及精修 5124d49bf086 已由 rivers 接入，待统一安装。复核玩家与步兵穿戴、远近层级和光影。
 - **实机回归**　[核爆与防化](docs/ai/tasks/2026-12-26-nuke-fallout.md)待验灰区、守军恢复与 Xaero 显示。[战地简报](docs/ai/tasks/2026-12-26-field-dispatch.md)、[行动卷宗](docs/ai/tasks/2026-12-26-ops07.md)、[研发蓝图](docs/ai/tasks/2026-12-26-tech07.md)按卡核对入口、领取与存档。已安装不代表实机通过。
 

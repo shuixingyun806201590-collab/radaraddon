@@ -99,7 +99,8 @@ public final class LimbLegControl {
 		omega = f[1];
 		// the foot's place turns the body (R3: out from under the hip)
 		// R3c: from where the foot is (out from the hip, against the pitch), the yaw turning at most LimbAdapt#YAW_RATE
-		double[] s = LimbAdapt.steer(f[0], f[1], footAlong(g) + (Double.isFinite(pitchLean) ? pitchLean : 0.0), g.side, g.duty, g.cycleTicks,
+		double side = g.side + (g.dir < 0 ? -1.0 : 1.0) * (Double.isFinite(g.out) ? g.out : 0.0) * g.mountSin();
+		double[] s = LimbAdapt.steer(f[0], f[1], footAlong(g) + (Double.isFinite(pitchLean) ? pitchLean : 0.0), side, g.duty, g.cycleTicks,
 				g.strideMax, yawWas);
 		g.stride = s[0] * thr;
 		g.yaw = s[1] * thr;   // LIMB-5: the turn's hip yaw too (at no stride, a yaw alone shuffled the body round, offline 0.3-0.95 m/s)
@@ -112,7 +113,7 @@ public final class LimbLegControl {
 	 */
 	/** R3: the foot's place along the walk from the hips' centroid: its hip's, out from under it (+ forward). */
 	public static double footAlong(LimbGaitParams g) {
-		return g.along + (g.dir < 0 ? -1.0 : 1.0) * (Double.isFinite(g.out) ? g.out : 0.0);
+		return g.along + (g.dir < 0 ? -1.0 : 1.0) * (Double.isFinite(g.out) ? g.out : 0.0) * g.mountCos();
 	}
 
 	/**
@@ -135,6 +136,7 @@ public final class LimbLegControl {
 			return new double[] {l[0], l[1]};
 		}
 		double s = g.dir < 0 ? -1.0 : 1.0, out = Double.isFinite(g.out) ? g.out : 0.0, a = Math.toRadians(g.yaw * ramp);
+		if (g.mountTurn() != 0.0) return new double[] {s * out * g.mountCos(), s * out * g.mountSin()};
 		double free = leg == null ? out : Math.min(out, LimbGait.TURN_OUT_FREE * leg.size()), far = out - free;
 		return new double[] {s * (far + free * Math.cos(a)), s * free * Math.sin(a)};
 	}

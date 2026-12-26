@@ -173,7 +173,7 @@ public final class CrawlSimTest {
 			for (int i = 0; i < arms.length; i++) {
 				LimbCrawlArm a = arms[i];
 				if (a.state != LimbCrawlPlan.GRIPPING) continue;
-				double[] b = LimbCrawlPlan.base(a, com, R), tb = plan.baseTarget(i);
+				double[] b = LimbCrawlPlan.base(a, com, R), tb = plan.pullTarget(i, com, R);
 				double[] rr = LimbCrawlPlan.sub(b, com), vb = LimbCrawlPlan.add(vel, cross(omega, rr));
 				double[] fg = LimbTentacleAnchor.grip(b[0], b[1], b[2], vb[0], vb[1], vb[2], tb[0], tb[1], tb[2], mass, G, n);
 				add(f, fg);
@@ -281,6 +281,62 @@ public final class CrawlSimTest {
 		return w;
 	}
 
+	static void probing(double[][] six, double[] start) {
+		double[] c = {.5, 2.5, .5}, m = rot(new double[] {1, 0, 0, 0});
+		LimbCrawlArm[] a = new LimbCrawlArm[4];
+		for (int j = 0; j < a.length; j++) a[j] = new LimbCrawlArm(six[j+1], 8);
+		LimbCrawlPlan p = new LimbCrawlPlan(a, c, m, 1.5, 1.5);
+		p.go(new double[] {14, 2.5, .5});
+		World ledge = flat();
+		ledge.fill(5, 0, -20, 20, 3, 20);
+		int previous = -100, starts = 0, max = 0;
+		boolean spaced = true, clear = true;
+		double lift = 0;
+		for (int t = 0; t < LimbCrawlArm.RELEASE + LimbCrawlArm.SWING; t++) {
+			int[] calls = {0};
+			p.tick(c, m, (from, dir, length) -> { calls[0]++; return ledge.cast(from, dir, length); }, .05);
+			max = Math.max(calls[0], max);
+			for (LimbCrawlArm arm : a) {
+				if (arm.state != LimbCrawlPlan.REACHING || arm.ticks != 0) continue;
+				spaced &= t - previous >= LimbCrawlPlan.PHASE_GAP;
+				previous = t;
+				starts++;
+			}
+			if (t == 0) {
+				check(a[0].ground() && a[0].hold[1] >= 3.9, "front claw found high lip before hull hit the wall");
+				p.gripped(0);
+				check(p.grips() == 0 && p.pullTarget(0, c, m) == null, "cannot load a swinging claw");
+			}
+			if (a[0].extending()) {
+				double[] at = a[0].swingPoint(.25);
+				clear &= !ledge.at(at[0], at[1], at[2]);
+				lift = Math.max(lift, at[1]);
+			}
+		}
+		check(lift > 4.8 && clear, "swing clears the ledge, with visible lift");
+		check(starts == 4 && spaced, "no simultaneous launches, including startup");
+		check(max <= 2 * 64 + 5, "bounded initial fan (" + max + ")");
+		p.tick(c, m, ledge, .05);
+		p.gripped(0);
+		double[] offset = {c[0] - 1, c[1], c[2]};
+		double first = p.pullTarget(0, offset, m)[0];
+		check(first > 1 && first < 1.5, "confirmed grip builds load gradually");
+		p.tick(c, m, (from, dir, length) -> new double[]{from[0], from[1], from[2], 0, 1, 0, 1}, .05);
+		check(p.grips() == 0 && a[0].hold == null, "a passing ship cannot replace a missing face");
+		p.remount(1, 0, 0, 1);
+		check(a[1].face[2] == 1 && a[1].face[0] == 0, "changing mount direction invalidates the old search");
+		for (int h = 1; h <= 4; h++) {
+			for (boolean stairs : new boolean[]{false, true}) {
+				World terrain = flat();
+				for (int j = 0; j < h; j++) terrain.fill(6 + (stairs ? 2 * j : 0), 0, -20, 40, j, 20);
+				String name = (stairs ? "stairs" : "wall") + h;
+				Run r = run(name, terrain, six, 8, 3, start, new double[] {stairs ? 15.5 : 12.5, 2.5 + h, .5}, 60, -1);
+				check(r.time >= 0 && r.minGrips >= 3 && r.maxTilt < 15,
+						name + " support transfer, tilt " + r.maxTilt + ", arrival " + r.time);
+			}
+		}
+	}
+
 	public static void main(String[] args) {
 		double s = 3.0, h = 1.5;
 		// a 3x3x3 cube with an arm on each face's middle
@@ -362,6 +418,7 @@ public final class CrawlSimTest {
 		check(LimbCrawlPlan.inside(tri, 3, 1, 1, 0.25), "the centre over a triangle of holds: held");
 		check(!LimbCrawlPlan.inside(tri, 3, 3, 3, 0.25), "the centre outside it: not held");
 		check(!LimbCrawlPlan.inside(tri, 2, 1, 1, 0.25), "two holds: never a support");
+		probing(six, start);
 		System.out.println("crawl: " + pass + "/" + (pass + fail) + " checks passed");
 		System.exit(fail == 0 ? 0 : 1);
 	}

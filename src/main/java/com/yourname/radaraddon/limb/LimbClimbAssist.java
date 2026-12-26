@@ -31,7 +31,7 @@ final class LimbClimbAssist {
 			Hold h=holds.get(i);
 			if(h.arm.task()!=LimbTentacle.TASK_GRIP) { holds.remove(i); continue; }
 			Vec3 block=h.at.subtract(h.normal.scale(0.05));
-			if(h.base.isRemoved() || h.expiry<=now || !ground.solid((int)Math.floor(block.x),(int)Math.floor(block.y),(int)Math.floor(block.z))) {
+			if(!h.base.legUsable() || h.base.isRemoved() || h.expiry<=now || !ground.solid((int)Math.floor(block.x),(int)Math.floor(block.y),(int)Math.floor(block.z))) {
 				h.arm.crawlLetGo();holds.remove(i);continue;
 			}
 			Vec3 base=world(s,h.base);
@@ -50,7 +50,7 @@ final class LimbClimbAssist {
 		scan=now+6;
 		for(var b:LimbTentacleOps.tentacles(level,anchor)) {
 			LimbTentacle arm=b.tentacleControl();
-			if(b.operator!=null || arm==null || arm.task()!=LimbTentacle.TASK_NONE || arm.mode()!=LimbTentacle.REST || !(arm.reach()>1)) continue;
+			if(!b.legUsable() || b.operator!=null || arm==null || arm.task()!=LimbTentacle.TASK_NONE || arm.mode()!=LimbTentacle.REST || !(arm.reach()>1)) continue;
 			Vec3 v=world(s,b);
 			double[] p={v.x,v.y,v.z};
 			for(double lead:new double[]{0.65,0.1,1.4}) {

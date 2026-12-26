@@ -37,6 +37,8 @@ public final class LimbCrawlPlan {
 	/** The target goes on level only while the hull is no more than this far below it (blocks; held, it sags about 0.12). */
 	public static final double LAG_UP = 0.35;
 	public static final int NO_BETTER_TICKS = 10;
+	/** No two claws launch together, even while acquiring the initial tripod. Failed searches are time-sliced. */
+	public static final int PHASE_GAP = 3, RETRY = 6, MAX_PICKS = 2;
 	/** The hull's bottom this far over the ground under it (blocks); holds at least SPREAD apart (blocks). */
 	public static final double HOVER = 1.0, SPREAD = 1.5;
 	/** The centre of mass at least this far inside the ground holds' polygon (blocks) when only ground holds are left. */
@@ -56,6 +58,13 @@ public final class LimbCrawlPlan {
 	public static final String OK = "", FEW_ARMS = "few_arms", BLOCKED = "blocked", NO_HOLDS = "no_holds";
 
 	private final LimbCrawlArm[] arms;
+	private final double[][] support;
+	private final int[] polygon;
+	private final double[] rayStart = new double[3], rayDir = new double[3];
+	private int nextFree, phaseGap, stalled, nextBrace;
+	private int unloadFirst = -1;
+	private double compression;
+	private boolean stepAhead;
 	/** The hull's half height (world up) and half width (blocks): the hover and the climb look by them. */
 	private final double halfH, halfW;
 	/** The target pose: centre (world), turn (row-major world <- hull), held from the start. */
@@ -71,6 +80,8 @@ public final class LimbCrawlPlan {
 
 	public LimbCrawlPlan(LimbCrawlArm[] arms, double[] com, double[] turn, double halfH, double halfW) {
 		this.arms = arms;
+		support = new double[arms.length][];
+		polygon = new int[arms.length + 1];
 		this.target = com.clone();
 		this.turn = turn.clone();
 		this.halfH = halfH;
@@ -80,6 +91,18 @@ public final class LimbCrawlPlan {
 
 	public LimbCrawlArm[] arms() {
 		return arms;
+	}
+
+	/** Re-plan a remounted claw, preserving the remaining tripod and the current hull target. */
+	public void remount(int i, double x, double y, double z) {
+		LimbCrawlArm a = arms[i];
+		a.face[0] = x;
+		a.face[1] = y;
+		a.face[2] = z;
+		a.retry = 0;
+		a.missed = null;
+		if (a.state == REACHING) drop(a);
+		// A grip that still holds is allowed to transfer weight before lifting (need + stableWithout).
 	}
 
 	/** The goal (world; null: none). */
@@ -169,6 +192,20 @@ public final class LimbCrawlPlan {
 		return add(target, mul(turn, arms[i].rel));
 	}
 
+	/** Only confirmed grips can pull. Ease into the moving target and dip the support group slightly on release. */
+	public double[] pullTarget(int i, double[] com, double[] rot) {
+		LimbCrawlArm a = arms[i];
+		if (a.state != GRIPPING) return null;
+		double[] p = baseTarget(i);
+		p[1] -= compression;
+		if (a.ticks < LimbCrawlArm.PULL) {
+			double[] b = base(a, com, rot);
+			double w = LimbCrawlArm.ease((a.ticks + 1.0) / LimbCrawlArm.PULL);
+			for (int j = 0; j < 3; j++) p[j] = b[j] + (p[j] - b[j]) * w;
+		}
+		return p;
+	}
+
 	/** Arm {@code i}'s base now (world), for the hull at {@code com} turned {@code rot}. */
 	public static double[] base(LimbCrawlArm a, double[] com, double[] rot) {
 		return add(com, mul(rot, a.rel));
@@ -231,9 +268,8 @@ public final class LimbCrawlPlan {
 	public void busy(int i, boolean busy, double[] com) {
 		LimbCrawlArm a = arms[i];
 		if (busy) {
+			drop(a);
 			a.state = BUSY;
-			a.hold = null;
-			a.normal = null;
 		} else if (a.state == BUSY) {
 			a.state = FREE;
 		}
@@ -254,11 +290,15 @@ public final class LimbCrawlPlan {
 	 * it; the target moves on; one gripping arm may let go; free arms reach for holds.
 	 */
 	public void tick(double[] com, double[] rot, LimbCrawlProbe probe, double dt) {
-		this.rot = rot.clone();
+		System.arraycopy(rot, 0, this.rot, 0, 9);
+		if (phaseGap > 0) phaseGap--;
+		int picks = 0;
 		for (int i = 0; i < arms.length; i++) {
 			LimbCrawlArm a = arms[i];
 			a.ticks++;
-			if ((a.state == GRIPPING || a.state == REACHING) && dist(base(a, com, rot), a.hold) > a.reach) {
+			if (a.retry > 0) a.retry--;
+			if ((a.state == GRIPPING || a.state == REACHING) && (dist(base(a, com, rot), a.hold) > a.reach
+					|| !probe.supports(a.hold, a.normal, rayStart, rayDir))) {
 				drop(a);   // torn away (or never got there): free again
 			} else if (a.state == REACHING && a.ticks > REACH_TICKS) {
 				a.missed = a.hold;   // never got there: another next time
@@ -269,6 +309,7 @@ public final class LimbCrawlPlan {
 		int grips = grips();
 		why = OK;
 		held = false;
+		stepAhead = false;
 		heldBy = "";
 		// the target: on toward the goal while the holds can follow
 		if (goal != null && !arrived) {
@@ -285,15 +326,23 @@ public final class LimbCrawlPlan {
 		if (!anyReaching()) {
 			swapSpare(com);
 		}
-		if (!anyReaching() && grips > MIN_GRIPS - 1) {
+		stalled = held && !anyReaching() ? stalled + 1 : 0;
+		if (phaseGap == 0 && !anyReaching() && grips > MIN_GRIPS - 1) {
+			// At a lip all the other claws can end up on the far side. A lateral hand can then
+			// brace behind the centre to unload the stretched rear claw without breaking the tripod.
 			boolean moved = false;
-			double floor = held ? 0.5 : 1.0;
-			for (int look = 0; look < 2 && !moved; look++) {
+			if (stalled >= RETRY && stalled % RETRY == 0) {
+				picks++;
+				moved = brace(com, rot, probe);
+			}
+			double floor = held ? 0.5 : stepAhead ? .72 : 1.0;
+			while (picks < MAX_PICKS && !moved) {
 				int worst = -1;
 				double most = floor;
 				for (int i = 0; i < arms.length; i++) {
 					LimbCrawlArm a = arms[i];
-					double s = a.state == GRIPPING && a.ticks >= 0 ? need(i) : 0.0;
+					double s = a.state == GRIPPING && a.retry == 0 ? need(i) : 0.0;
+					if (i == unloadFirst && s > floor) s += 10;
 					if (s > most && stableWithout(i, com)) {
 						most = s;
 						worst = i;
@@ -303,6 +352,7 @@ public final class LimbCrawlPlan {
 					break;
 				}
 				LimbCrawlArm a = arms[worst];
+				picks++;
 				double[] h = pick(worst, com, rot, probe);
 				// better: nearer its ideal point, or - stretched - nearer where its base is going (offline cliff: the back arm,
 				// stretched up the cliff from the ground, found nothing "nearer its ideal" up in the air and held on)
@@ -310,43 +360,48 @@ public final class LimbCrawlPlan {
 				boolean slacker = h != null && dist(ahead(worst), a.hold) > STEP_AT * a.reach
 						&& dist(ahead(worst), h) < dist(ahead(worst), a.hold) - MIN_GAIN;
 				if (nearer || slacker) {
-					a.state = REACHING;
-					a.hold = new double[] {h[0], h[1], h[2]};
-					a.normal = new double[] {h[3], h[4], h[5]};
-					a.ticks = 0;
+					a.reachFor(h, base(a, com, rot), probe);
+					unloadFirst = -1;
+					phaseGap = PHASE_GAP;
 					moved = true;
 				} else {
-					a.ticks = -NO_BETTER_TICKS;   // nothing better now: not looked at again for a while (need() is skipped)
+					a.retry = NO_BETTER_TICKS;
 				}
 			}
 			if (!moved && held) {
 				shift(com, probe, dt);
 			}
 		}
-		// free arms reach: all of them while under a tripod, else one at a time
-		for (int i = 0; i < arms.length; i++) {
+		// Build the initial tripod in waves. Once supported, wait for a real grip before handing over.
+		for (int k = 0; phaseGap == 0 && picks < MAX_PICKS && k < arms.length; k++) {
+			int i = nextFree++;
+			if (nextFree >= arms.length) nextFree = 0;
 			LimbCrawlArm a = arms[i];
-			if (a.state != FREE || (grips() >= MIN_GRIPS && anyReaching())) {
+			if (a.state != FREE || a.retry != 0 || (grips() >= MIN_GRIPS && anyReaching())) {
 				continue;
 			}
+			picks++;
 			double[] h = pick(i, com, rot, probe);
 			if (h != null) {
-				a.state = REACHING;
-				a.hold = new double[] {h[0], h[1], h[2]};
-				a.normal = new double[] {h[3], h[4], h[5]};
-				a.ticks = 0;
-			} else if (grips() < MIN_GRIPS && goal != null) {
-				why = NO_HOLDS;
+				a.reachFor(h, base(a, com, rot), probe);
+				phaseGap = PHASE_GAP;
+			} else {
+				a.retry = RETRY;
 			}
 		}
+		if (grips() < MIN_GRIPS && goal != null && !anyReaching() && why.equals(OK)) why = NO_HOLDS;
+		compression = 0;
+		for (LimbCrawlArm a : arms) compression = Math.max(compression, a.crouch());
 	}
 
 	/** Arm {@code i} got its claw shut on its hold (the game: the claw within reach of it). */
 	public void gripped(int i) {
 		LimbCrawlArm a = arms[i];
-		if (a.state == REACHING) {
+		if (a.state == REACHING && !a.extending()) {
 			a.state = GRIPPING;
 			a.ticks = 0;
+			// The swing itself already separated these contacts. The next claw may start on the next tick.
+			phaseGap = Math.max(phaseGap, 1);
 			a.missed = null;
 		}
 	}
@@ -372,7 +427,28 @@ public final class LimbCrawlPlan {
 		a.state = FREE;
 		a.hold = null;
 		a.normal = null;
-		a.ticks = 0;
+		a.ticks = a.retry = 0;
+	}
+
+	private boolean brace(double[] com, double[] rot, LimbCrawlProbe probe) {
+		int loaded = stretchiest();
+		if (loaded < 0 || stableWithout(loaded, com)) return false;
+		for (int k = 0; k < arms.length; k++) {
+			int i = nextBrace++;
+			if (nextBrace >= arms.length) nextBrace = 0;
+			LimbCrawlArm a = arms[i];
+			if (i == loaded || a.state != GRIPPING || !stableWithout(i, com)) continue;
+			double[] h = pick(i, com, rot, probe, loaded);
+			if (h == null) return false;
+			a.reachFor(h, base(a, com, rot), probe);
+			// The helper's backward plant is deliberately far from its usual ideal. Do not
+			// immediately move it forward again before the loaded claw gets a turn.
+			unloadFirst = loaded;
+			arms[loaded].retry = 0;
+			phaseGap = PHASE_GAP;
+			return true;
+		}
+		return false;
 	}
 
 	/** Arm {@code i}'s base a LOOK_AHEAD on (world): where the target is heading. */
@@ -412,6 +488,11 @@ public final class LimbCrawlPlan {
 		double[] next = add(target, scale(dir, step));
 		if (fl > 1.0e-6) {
 			flat = scale(flat, 1.0 / fl);
+			// Look beyond the hull gate while the leading claws still have a stride in reserve.
+			rayStart[0] = target[0];
+			rayStart[1] = target[1] - halfH + .1;
+			rayStart[2] = target[2];
+			stepAhead = LimbCrawlProbe.stable(probe.cast(rayStart, flat, halfW + SPEED * LOOK_AHEAD + 1.0));
 			// something ahead of the hull's front (at its bottom, middle and top, its sides and middle): climb instead, until
 			// the bottom clears it (a probe from the middle only went on over the edge with the lower half still below it,
 			// caught it and tipped the hull over)
@@ -431,7 +512,7 @@ public final class LimbCrawlPlan {
 			} else {
 				// keep HOVER over the ground under the next point (when there is ground within reach of the arms)
 				double[] down = probe.cast(next, new double[] {0, -1, 0}, halfH + HOVER + 6.0);
-				if (down != null) {
+				if (LimbCrawlProbe.stable(down)) {
 					double want = down[1] + halfH + HOVER;
 					next[1] = target[1] + Math.max(-step, Math.min(step, want - target[1] + (next[1] - target[1])));
 				}
@@ -453,11 +534,22 @@ public final class LimbCrawlPlan {
 		// - counting the holds being reached for (offline: the hull stood still through every reach); a move that does not
 		// take that away (one it could not let go of here may be able to further on: the back arm, once the centre is past
 		// the side holds) goes on - and never off the holds it has now (-1: none left out)
-		if (worse(w, save, next) || worse(far, save, next) || !stableWithout(-1, next)) {
+		// If the last short stride fits the existing grips we no longer need room for another handover.
+		boolean finishing = l <= ARRIVE + SPEED * LOOK_AHEAD && canFinish(save, dir, l);
+		if (!stableWithout(-1, next) || !finishing && (worse(w, save, next) || worse(far, save, next))) {
 			System.arraycopy(save, 0, target, 0, 3);
 			held = true;
 			heldBy = "gate";
 		}
+	}
+
+	private boolean canFinish(double[] from, double[] dir, double remaining) {
+		double[] stop = add(from, scale(dir, remaining - ARRIVE + .08));
+		if (!stableWithout(-1, stop)) return false;
+		for (LimbCrawlArm a : arms) {
+			if (a.state == GRIPPING && dist(base(a, stop, turn), a.hold) > FOLLOW_MAX * a.reach) return false;
+		}
+		return true;
 	}
 
 	/**
@@ -641,9 +733,12 @@ public final class LimbCrawlPlan {
 	 * with fewer than MIN_GRIPS.
 	 */
 	private double margin(int i, double[] com, boolean reaching) {
+		return margin(i, com, reaching, -1, null);
+	}
+
+	private double margin(int i, double[] com, boolean reaching, int replacement, double[] hit) {
 		int n = 0;
 		boolean pull = false;
-		double[][] pts = new double[arms.length][];
 		int m = 0;
 		for (int j = 0; j < arms.length; j++) {
 			LimbCrawlArm a = arms[j];
@@ -654,8 +749,9 @@ public final class LimbCrawlPlan {
 			// a ground hold under the hull holds it up as a foot does (the polygon); one beside or over the hull - up a cliff,
 			// on a wall, a ceiling - hangs it from the claw (offline cliff: the holds on its top, beside the hull, counted as
 			// feet ahead of it, and the back arm could never let go)
-			if (a.ground() && a.hold[1] < com[1] - halfH) {
-				pts[m++] = a.hold;
+			double[] p = j == replacement ? hit : a.hold;
+			if ((j == replacement ? hit[4] > .5 : a.ground()) && p[1] < com[1] - halfH) {
+				support[m++] = p;
 			} else {
 				pull = true;
 			}
@@ -663,7 +759,7 @@ public final class LimbCrawlPlan {
 		if (n < MIN_GRIPS) {
 			return Double.NEGATIVE_INFINITY;
 		}
-		return pull ? Double.POSITIVE_INFINITY : depth(pts, m, com[0], com[2]);
+		return pull ? Double.POSITIVE_INFINITY : depth(support, m, com[0], com[2], polygon);
 	}
 
 	/** Point (x, z) at least {@code margin} inside the convex hull of the first {@code m} points' (x, z). */
@@ -673,11 +769,14 @@ public final class LimbCrawlPlan {
 
 	/** How far point (x, z) is inside the convex hull of the first {@code m} points' (x, z) (below 0: outside; fewer than 3: minus infinite). */
 	public static double depth(double[][] pts, int m, double x, double z) {
+		return depth(pts, m, x, z, new int[m + 1]);
+	}
+
+	private static double depth(double[][] pts, int m, double x, double z, int[] hull) {
 		if (m < 3) {
 			return Double.NEGATIVE_INFINITY;
 		}
 		// the hull by gift wrapping (few points)
-		int[] hull = new int[m + 1];
 		int h = 0, start = 0;
 		for (int k = 1; k < m; k++) {
 			if (pts[k][0] < pts[start][0] || pts[k][0] == pts[start][0] && pts[k][2] < pts[start][2]) {
@@ -717,30 +816,75 @@ public final class LimbCrawlPlan {
 	 * base now and from where it will be, SPREAD from the other holds; the best ahead (along the heading) and spread out.
 	 */
 	double[] pick(int i, double[] com, double[] rot, LimbCrawlProbe probe) {
+		return pick(i, com, rot, probe, -1);
+	}
+
+	private double[] pick(int i, double[] com, double[] rot, LimbCrawlProbe probe, int unload) {
 		LimbCrawlArm a = arms[i];
 		double[] from = base(a, com, rot), later = ahead(i), ideal = ideal(i);
+		if (unload >= 0) {
+			double[] p = arms[unload].hold;
+			double dx = p[0] - com[0], dz = p[2] - com[2];
+			double radius = Math.min(3, a.reach * .4) / Math.max(.01, Math.sqrt(dx * dx + dz * dz));
+			ideal[0] = com[0] + radius * dx;
+			ideal[2] = com[2] + radius * dz;
+		}
 		double max = REACH_USE * a.reach;
 		double[] best = null;
 		double bestScore = Double.NEGATIVE_INFINITY;
+		double hx = goal == null || arrived ? 0 : goal[0] - target[0], hz = goal == null || arrived ? 0 : goal[2] - target[2];
+		double length = Math.sqrt(hx * hx + hz * hz);
+		boolean forward = length > .001;
+		if (forward) {
+			hx /= length;
+			hz /= length;
+		}
 		// rays from the base (walls, a slope), straight down onto the ground round the ideal point (real client run 3: from a
 		// base near the ground every ray from it hits within a block) and straight up to a ceiling over it (offline: from the
 		// base only the ray straight up reached a ceiling 4.6 over it, a reach out from where the arm should hold)
 		double top = Math.max(ideal[1], from[1]) + 1.0, low = Math.min(ideal[1], from[1]);
-		for (int r = 0; r < FAN.length + 2 * DROP.length; r++) {
+		// Nine heading-relative rays, including both shoulders. On a wall, look down just beyond
+		// the lip to find a horizontal purchase. Keep the cube fan for lateral and rear support.
+		int regular = FAN.length + DROP.length + (forward ? 9 : DROP.length);
+		double[] wall = null;
+		for (int r = forward ? -12 : 0; r < regular; r++) {
 			double[] hit, start;
-			if (r < FAN.length) {
+			if (r < 0) {
+				int lane = (r + 12) / 4, slope = (r + 12) % 4;
+				start = from;
+				if (slope == 0) wall = null;
+				if (slope == 3) {
+					if (wall == null) continue;
+					rayStart[0] = wall[0] - .45 * wall[3];
+					rayStart[1] = from[1] + max;
+					rayStart[2] = wall[2] - .45 * wall[5];
+					hit = probe.cast(rayStart, DOWN, rayStart[1] - wall[1] + .15);
+					if (!LimbCrawlProbe.stable(hit) || hit[4] < .5 || rayStart[1] - hit[1] < .1) continue;
+				} else {
+					double side = (lane - 1) * .6, pitch = slope == 0 ? -.32 : slope == 1 ? .18 : .76;
+					double inv = 1 / Math.sqrt(1 + side * side + pitch * pitch);
+					rayDir[0] = (hx - hz * side) * inv;
+					rayDir[1] = pitch * inv;
+					rayDir[2] = (hz + hx * side) * inv;
+					hit = probe.cast(from, rayDir, max);
+					if (LimbCrawlProbe.stable(hit) && Math.abs(hit[4]) < .5 && hit[1] >= from[1] - .8) wall = hit;
+				}
+			} else if (r < FAN.length) {
 				start = from;
 				hit = probe.cast(from, FAN[r], max);
 			} else {
 				boolean down = r < FAN.length + DROP.length;
 				double[] o = DROP[(r - FAN.length) % DROP.length];
-				start = new double[] {ideal[0] + o[0], down ? top : low, ideal[2] + o[1]};
+				start = rayStart;
+				start[0] = ideal[0] + o[0];
+				start[1] = down ? top : low;
+				start[2] = ideal[2] + o[1];
 				hit = probe.cast(start, down ? DOWN : UP, a.reach + (down ? top - ideal[1] : 0.0));
 			}
 			if (hit != null && r >= FAN.length && Math.abs(hit[1] - start[1]) < 0.05) {
 				hit = null;   // began inside a block: no face there
 			}
-			if (hit == null || hit.length > 6 && hit[6] > 0.5 || dist(later, hit) > max) {
+			if (!LimbCrawlProbe.stable(hit) || dist(later, hit) > max) {
 				continue;
 			}
 			double d = dist(from, hit);
@@ -761,7 +905,12 @@ public final class LimbCrawlPlan {
 			if (crowded) {
 				continue;
 			}
+			if (unload >= 0 && margin(unload, com, false, i, hit) < MARGIN) continue;
 			double score = -dist(hit, ideal) + 0.3 * near;
+			double rise = hit[1] - from[1], advance = (hit[0] - from[0]) * hx + (hit[2] - from[2]) * hz;
+			if (forward && advance > .5 && hit[4] >= 0 && (stepAhead || rise > .15)) {
+				score += Math.min(1.3, Math.max(0, rise) * .65) + (hit[4] > .5 ? .55 : .2);
+			}
 			if (score > bestScore) {
 				bestScore = score;
 				best = hit;
@@ -825,7 +974,8 @@ public final class LimbCrawlPlan {
 	}
 
 	public static double dist(double[] a, double[] b) {
-		return len(sub(a, b));
+		double x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
+		return Math.sqrt(x * x + y * y + z * z);
 	}
 
 	public static double[] mul(double[] m, double[] v) {

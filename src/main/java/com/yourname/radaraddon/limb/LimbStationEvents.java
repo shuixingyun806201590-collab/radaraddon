@@ -16,6 +16,7 @@ public final class LimbStationEvents {
 
 	@SubscribeEvent
 	public static void onServerTick(TickEvent.ServerTickEvent e) {
+		if (e.phase == TickEvent.Phase.START && e.getServer()!=null) StalkerUnit.tick(e.getServer());
 		if (e.phase != TickEvent.Phase.END || e.getServer() == null) {
 			return;
 		}
@@ -38,6 +39,7 @@ public final class LimbStationEvents {
 
 	@SubscribeEvent
 	public static void onServerStopped(net.minecraftforge.event.server.ServerStoppedEvent e) {
+		StalkerUnit.clear();
 		LimbStation.clear();
 		LimbCrawl.clear();
 	}

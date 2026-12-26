@@ -160,7 +160,7 @@ public final class LimbTentacleOps {
 					c.place(top(block), p);
 				}
 			});
-			case LimbTentacleWheel.RELEASE -> eachHolding(ts, LimbTentacle::release);
+			case LimbTentacleWheel.RELEASE -> eachHolding(ts, c -> { StalkerUnit.takeOver(c); c.release(); });
 			case LimbTentacleWheel.MOVE -> {
 				// LIMB-12: the hull crawls to the crosshair on its tentacles (only a hull without legs)
 				String why = solid && !onShip ? LimbCrawl.go(level, ts.get(0).getBlockPos(), hit, Vec3.atLowerCornerOf(face.getNormal())) : "no_ground";
@@ -171,6 +171,7 @@ public final class LimbTentacleOps {
 				for (LimbBaseBlockEntity b : ts) {
 					LimbTentacle c = b.tentacleControl();
 					if (c != null) {
+						StalkerUnit.takeOver(c);
 						c.rest();
 					}
 				}
@@ -390,7 +391,7 @@ public final class LimbTentacleOps {
 				if (assisted) continue;
 			}
 			if (ratio < 0.75 || VsPhysics.linearVelocity(own).length()>0.4) continue;
-			Vec3 outside=VsPhysics.directionToWorld(own,Vec3.atLowerCornerOf(b.facing().getNormal()),false);
+			Vec3 outside=VsPhysics.directionToWorld(own,b.mountedFacing(),false);
 			if (outside==null) continue;
 			Vec3 sample=base.add(outside.scale(Math.min(4,arm.reach()*0.3)));
 			var g=new LimbCoreGround(level,base.y);

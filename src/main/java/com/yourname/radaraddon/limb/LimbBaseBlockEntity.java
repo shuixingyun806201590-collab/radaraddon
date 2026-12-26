@@ -98,6 +98,34 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 
 	private final List<UUID> parts = new ArrayList<>();
 	private int[][] hinges = new int[0][];
+    private float mountYawDeg;
+
+    public float mountYawDeg() { return mountYawDeg; }
+
+    public Vec3 mountedFacing() {
+        double[] v = LimbKinematics.rotateYaw(LimbKinematics.forward(facing().get2DDataValue()), mountYawDeg);
+        return new Vec3(v[0], 0, v[2]);
+    }
+
+    public void setMountYawDeg(float value) {
+        if (!(level instanceof ServerLevel) || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
+        float deg = LimbKinematics.validMount(value);
+        if (mountYawDeg == deg) return;
+        if (gait != LimbGait.OFF) {
+            double changed = gaitMountTurn + deg - mountYawDeg;
+            gaitMountTurn = Math.IEEEremainder(changed, 180.0);
+            if (Math.abs(changed - gaitMountTurn) % 360.0 > 90.0) gaitDir = -gaitDir;
+        }
+        mountYawDeg = deg;
+        footPrev = null;
+        groundRef = Double.NaN;
+        hinges = LimbKinematics.mounted(hinges, deg);
+        leg = null;
+        if (tentacleCtl != null) tentacleCtl.mountChanged();
+        snapNext.addAll(parts);
+        setChanged();
+        sendData();
+    }
 	public final LimbSlide slide=new LimbSlide();
 	private long slideScan=Long.MIN_VALUE;
 	private void resetSlide() {
@@ -318,6 +346,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	private long gaitStart, gaitStop = -1L;
 	private double gaitCycle = Double.POSITIVE_INFINITY, gaitPhase, gaitStride, gaitLift, gaitHeight, gaitDuty = LimbGait.duty(LimbGait.TROT);
 	private int gaitDir = 1;
+	private double gaitMountTurn;
 	// R2: the ramp (ticks), the walk's speed, this hip from the hips' centroid (walk frame), the farthest hip, the stride cap
 	private double gaitRamp = Double.POSITIVE_INFINITY, gaitSpeed, gaitAlong, gaitSide, gaitReachAlong, gaitReachSide, gaitStrideMax;
 	// R3: the foot out from under the hip, the walk's and the stand's foot-link posture (LimbGaitParams#out / upright / uprightStand)
@@ -555,7 +584,11 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	 * tick; the client from LimbJointsPacket. Not saved: when it stops coming the leg is its own again.
 	 */
 	public void coreDrive(double[] targets, long until) {
-		coreT = targets == null ? null : targets.clone();
+		if (targets == null) coreT = null;
+        else {
+            if (coreT == null || coreT.length != targets.length) coreT = new double[targets.length];
+            System.arraycopy(targets, 0, coreT, 0, targets.length);
+        }
 		coreUntil = until;
 	}
 
@@ -614,12 +647,21 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	/** LIMB-14 (tests / traces): the tentacle joint follower's angles (null: none yet). */
 	@Nullable
 	public double[] smoothed() {
-		return smooth == null || !smooth.ready(servo == null ? -1 : servo.size()) ? null : smooth.values();
+		if (claw && !lance && servo!=null) return servo.values();
+        return smooth == null || !smooth.ready(servo == null ? -1 : servo.size()) ? null : smooth.values();
 	}
 
 	/** LIMB-7b: the new core's joint angles into the servo. */
 	private void coreTargets(CraneRigServo s) {
         double[] t = coreT;
+        if (claw && !lance && level!=null && (!level.isClientSide || finalPose) && t!=null && t.length==s.size()) {
+            // Already integrated. A second follower would add delay and leave the swept trajectory.
+            for (int i=0;i<t.length;i++) {
+                s.setSpeed(i,LimbJoints.servoSpeed(1));
+                s.setTarget(i,t[i]);
+            }
+            return;
+        }
         if(lance && level!=null && level.isClientSide && finalPose && t!=null && t.length==s.size()){
             for(int i=0;i<t.length;i++)s.snapTo(i,t[i]);
             return;
@@ -706,7 +748,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			return null;
 		}
 		int f2 = facing().get2DDataValue();
-		double[] c = LimbKinematics.carry(LimbKinematics.solve(f2, hinges, s.values()), hinges, f2, hinges.length - 1, l.foot[0], l.foot[1], l.foot[2]);
+		int[][] geometry = slide.geometry(hinges);
+		double[] c = LimbKinematics.carry(LimbKinematics.solve(f2, geometry, s.values()), geometry, f2, hinges.length - 1, l.foot[0], l.foot[1], l.foot[2]);
 		return new double[] {worldPosition.getX() + c[0], worldPosition.getY() + c[1], worldPosition.getZ() + c[2]};
 	}
 
@@ -816,7 +859,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 				parts.clear();
 				parts.addAll(o.parts);
 				resetSlide();
-				hinges = o.hinges.clone();
+				hinges = LimbKinematics.mounted(o.hinges.clone(), mountYawDeg);
 				foot = o.foot == null ? null : o.foot.clone();
 				lance=o.lance; claw = o.claw;
 				tentacleCtl = null;
@@ -987,6 +1030,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		gaitRamp = g.rampTicks;
 		gaitSpeed = g.speed;
 		gaitAlong = g.along;
+		gaitMountTurn = g.mountTurn();
 		gaitSide = g.side;
 		gaitReachAlong = g.reachAlong;
 		gaitReachSide = g.reachSide;
@@ -1250,7 +1294,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 
 	/** R3c: the foot's place along the walk from the hips' centroid (LimbLegControl#footAlong of this leg's gait). */
 	public double footAlong() {
-		return gaitAlong + (gaitDir < 0 ? -gaitOut : gaitOut);
+		return gaitAlong + (gaitDir < 0 ? -gaitOut : gaitOut) * Math.cos(Math.toRadians(gaitMountTurn));
 	}
 
 	/**
@@ -1262,6 +1306,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			return false;
 		}
 		gaitDir = frame.dir < 0 ? -1 : 1;
+		gaitMountTurn = frame.mountTurn();
 		gaitAlong = frame.along;
 		gaitSide = frame.side;
 		gaitReachAlong = frame.reachAlong;
@@ -1401,6 +1446,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		g.rampTicks = gaitRamp;
 		g.phase = gaitPhase;
 		g.dir = gaitDir;
+		g.setMountTurn(gaitMountTurn);
 		g.stride = gaitStride;
 		g.lift = gaitLift;
 		g.height = gaitHeight;
@@ -1437,7 +1483,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		int f2 = facing().get2DDataValue();
 		double ramp = walkingNow ? LimbGait.ramp(g, ticks, stopTicks) : 0.0;   // R3f: a turn on the spot's own
 		if (walkingNow && ship != null) {
-			double[] f0 = LimbKinematics.forward(f2);
+			double[] f0 = LimbKinematics.rotateYaw(LimbKinematics.forward(f2), mountYawDeg - gaitMountTurn);
 			Vec3 fw = VsPhysics.directionToWorld(ship, new Vec3(f0[0] * gaitDir, 0.0, f0[2] * gaitDir), false);
 			double going = fw == null ? Double.NaN : LimbAdapt.heading(fw.x, fw.z);
 			double target = heading.target(now, going);
@@ -1537,7 +1583,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			}
 		}
 		ind.putFoot(new LimbFootSpec(worldPosition.asLong(), prev, now, LimbLeg.RADIUS, cx, cz, tops, System.nanoTime(), groundRef,
-				gait != LimbGait.OFF ? gaitAlong + (gaitDir < 0 ? -gaitOut : gaitOut) : Double.NaN));   // the foot's place (R3: out from the hip)
+				gait != LimbGait.OFF ? footAlong() : Double.NaN));   // the foot's place (R3: out from the hip)
 		footOut = true;
 		if (walking() || s.moving()) {
 			// a walking / rising walker must not be frozen idle (QoS): throttled per ship
@@ -1628,17 +1674,18 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 				s.snapTo(i, 0.0);
 			}
 		}
-		if (claw && core && !coreContact && !(client && lance && finalPose) && !anyOut()) {
+		if (claw && core && !coreContact && !(client && finalPose) && !anyOut()) {
 			// LIMB-14: a tentacle's segments stop against solid blocks - the world's, its own hull's (both sides alike)
 			LimbTentacleClearance.keep(level, worldPosition, facing().get2DDataValue(), slide.geometry(hinges), s, boundParts(), smooth, lance ? sweep : null, lance ? footCell() : null);
 		} else if (claw && !client) {
 			LimbTentacleClearance.idle(worldPosition);   // not tried this tick: nothing held back (no stale count for the detour)
 		}
-        if(!client && lance && core){
+        if(!client && claw && core && tentacleCtl!=null){
             double[] angles=s.values();
-            if(!java.util.Arrays.equals(angles,lastTipPose) || (level.getGameTime()+worldPosition.hashCode())%2==0){
+            if(!lance || !java.util.Arrays.equals(angles,lastTipPose) || (level.getGameTime()+worldPosition.hashCode())%2==0){
                 LimbJointsPacket.send((ServerLevel)level,worldPosition,new long[]{worldPosition.asLong()},
-                    new double[][]{angles},new float[]{0},new byte[]{0},new float[]{(float)coreSpeed},
+                    new double[][]{angles},new float[]{lance ? 0 : tentacleCtl.clawTarget()},
+                    new byte[]{(byte)(lance ? 0 : tentacleCtl.holding())},new float[]{(float)coreSpeed},
                     new byte[]{LimbJointsPacket.FINAL_POSE});
                 lastTipPose=angles;
             }
@@ -1752,6 +1799,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		if (clientPacket && level != null) {
 			compound.putLong(NBT_TIME, level.getGameTime());
 		}
+		compound.putFloat("mountYawDeg", mountYawDeg);
 		compound.putBoolean(NBT_ASSEMBLED, assembled);
 		if (!clientPacket && assembled) compound.putLong(ORIGIN,worldPosition.asLong());
 		ListTag rows = new ListTag();
@@ -1829,6 +1877,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 			g.putDouble("C", gaitCycle);
 			g.putDouble("P", gaitPhase);
 			g.putInt("D", gaitDir);
+			if (gaitMountTurn != 0.0) g.putDouble("MountTurn", gaitMountTurn);
 			g.putDouble("W", gaitStride);
 			g.putDouble("L", gaitLift);
 			g.putDouble("H", gaitHeight);
@@ -1931,7 +1980,15 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 				hs.add(new int[] {t.getInt("K"), t.getInt("A"), t.getInt("B"), size, t.getInt("W")});
 			}
 		}
-		hinges = hs.toArray(new int[0][]);
+		float incoming = LimbKinematics.validMount(compound.getFloat("mountYawDeg"));
+        if (mountYawDeg != incoming) {
+            footPrev = null;
+            groundRef = Double.NaN;
+            leg = null;
+            if (clientPacket) snapNext.addAll(parts);
+        }
+        mountYawDeg = incoming;
+        hinges = LimbKinematics.mounted(hs.toArray(new int[0][]), mountYawDeg);
 		assembled = compound.getBoolean(NBT_ASSEMBLED) && !parts.isEmpty();
 		if (!clientPacket) {
 			glue.clear();
@@ -1977,6 +2034,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		gaitCycle = g != null && g.contains("C", Tag.TAG_DOUBLE) ? g.getDouble("C") : Double.POSITIVE_INFINITY;
 		gaitPhase = g == null ? 0.0 : g.getDouble("P");
 		gaitDir = g != null && g.getInt("D") < 0 ? -1 : 1;
+		gaitMountTurn = Math.IEEEremainder(finite(g, "MountTurn"), 180.0);
 		gaitStride = g == null ? 0.0 : g.getDouble("W");
 		gaitLift = g == null ? 0.0 : g.getDouble("L");
 		gaitHeight = g == null ? 0.0 : g.getDouble("H");

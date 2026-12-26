@@ -164,7 +164,7 @@ public final class LimbTentacleIK2 {
 			}
 			length += 1.0;   // the last segment to the grip point, about
 		}
-		return new LimbIkPosture(comfort, start).line(LimbKinematics.pivot(f2, h[0]), target).near(length).scaled(fade).space(others);
+		return new LimbIkPosture(comfort, start).line(LimbKinematics.root(f2, h), target).near(length).scaled(fade).space(others);
 	}
 
 	/**

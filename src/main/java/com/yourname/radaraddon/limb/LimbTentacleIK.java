@@ -42,12 +42,13 @@ public final class LimbTentacleIK {
 	 */
 	public static double[] forward(int facing2d, int[][] hinges, double[] values, double[] gripRest, double[][] w, double[][] pre) {
 		double[] s = LimbKinematics.right(facing2d), f = LimbKinematics.forward(facing2d);
-		double[] q = CraneRigMath.IDENTITY.clone();
+		double mount = LimbKinematics.mountYaw(hinges);
+		double[] q = mount == 0 ? CraneRigMath.IDENTITY.clone() : CraneRigMath.axisAngle(0, 1, 0, -mount);
 		double[] at = null, prev = null;
 		for (int j = 0; j < hinges.length; j++) {
 			double[] p = LimbKinematics.pivot(facing2d, hinges[j]);
 			if (j == 0) {
-				at = p.clone();
+				at = LimbKinematics.mountedPoint(p.clone(), mount);
 			} else {
 				double[] d = CraneRigMath.rotate(q, p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);
 				at[0] += d[0];

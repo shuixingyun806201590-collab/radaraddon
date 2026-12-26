@@ -368,9 +368,10 @@ public final class LimbGait {
 		f[0] += Double.isFinite(g.pitchLean) ? g.pitchLean : 0.0;
 		f[0] *= g.dir < 0 ? -1.0 : 1.0;
 		// R3: the foot out from under the hip (every pattern), the foot link's posture going from the stand's to the walk's over the ramp
-		f[0] += Double.isFinite(g.out) ? g.out : 0.0;
-		double[] turned = turnAbout(f[0], Double.isFinite(g.out) ? g.out : 0.0, walking ? LimbKinematics.clamp(g.yaw * ramp, LimbKinematics.YAW_MAX) : 0.0,
-				TURN_OUT_FREE * leg.size());
+		double stand = Double.isFinite(g.out) ? g.out : 0.0;
+		double path = walking ? LimbKinematics.clamp(g.yaw * ramp, LimbKinematics.YAW_MAX) : 0.0;
+		double[] turned = g.mountTurn() == 0.0 ? turnAbout(f[0] + stand, stand, path, TURN_OUT_FREE * leg.size())
+				: mountedStep(f[0], stand, path - g.mountTurn());
 		f[0] = turned[0];
 		// R3i: standing over the feet a lost leg left (LimbWalkPlan#standShift): the foot held off its stand point - along its
 		// facing, and across by the hip's yaw
@@ -511,12 +512,17 @@ public final class LimbGait {
 	static double[] spinPlace(LimbGaitParams g, double th, double ramp, double extra) {
 		double s = g.dir < 0 ? -1.0 : 1.0, out = (Double.isFinite(g.out) ? g.out : 0.0) + extra;
 		double ca = Double.isFinite(g.spinAlong) ? g.spinAlong : 0.0, cr = Double.isFinite(g.spinSide) ? g.spinSide : 0.0;
-		double nf = g.along + s * out, nr = g.side, cs = Math.cos(th), sn = Math.sin(th);
+		double nf = g.along + s * out * g.mountCos(), nr = g.side + s * out * g.mountSin(), cs = Math.cos(th), sn = Math.sin(th);
 		double vf = nf - ca, vr = nr - cr;
 		// the foot's place (walk frame, from the hips' centroid): that turned θ clockwise from above about the centre of mass
 		double ff = ca + vf * cs - vr * sn, fr = cr + vf * sn + vr * cs;
 		double lean = (Double.isFinite(g.lean) ? g.lean * ramp : 0.0) + (Double.isFinite(g.pitchLean) ? g.pitchLean : 0.0);
 		double pf = ff - g.along + lean, pr = fr - g.side;
+		if (g.mountTurn() != 0.0) {
+			double forward = pf * g.mountCos() + pr * g.mountSin();
+			pr = pr * g.mountCos() - pf * g.mountSin();
+			pf = forward;
+		}
 		double yaw = 0.0;
 		if (Math.hypot(pf, pr) > 1.0e-9) {
 			yaw = Math.toDegrees(Math.atan2(pr, pf));
@@ -549,7 +555,7 @@ public final class LimbGait {
 		double th = (Double.isFinite(turn) ? 0.5 * turn : 0.0) + (Double.isFinite(ahead) ? ahead : 0.0);
 		double extra = (Double.isFinite(g.spinOut) ? g.spinOut : 0.0) * ramp;
 		double[] p = spinPlace(g, th, ramp, extra);
-		double along = (g.dir < 0 ? -1.0 : 1.0) * p[0], a = Math.toRadians(p[1]);
+		double along = (g.dir < 0 ? -1.0 : 1.0) * p[0], a = Math.toRadians(p[1] + g.mountTurn());
 		// the arc's way on (θ growing) at the landing - the foot's place from the centre of mass turned a further 90° - and
 		// out from the centre of mass there
 		double[] v = spinFromPivot(g, extra);
@@ -562,7 +568,7 @@ public final class LimbGait {
 	static double[] spinFromPivot(LimbGaitParams g, double extra) {
 		double s = g.dir < 0 ? -1.0 : 1.0, out = (Double.isFinite(g.out) ? g.out : 0.0) + extra;
 		double ca = Double.isFinite(g.spinAlong) ? g.spinAlong : 0.0, cr = Double.isFinite(g.spinSide) ? g.spinSide : 0.0;
-		return new double[] {g.along + s * out - ca, g.side - cr};
+		return new double[] {g.along + s * out * g.mountCos() - ca, g.side + s * out * g.mountSin() - cr};
 	}
 
 	/** R3f: how far (blocks, at least a tenth) a turning-on-the-spot foot stands from the centre of mass. */
@@ -575,6 +581,16 @@ public final class LimbGait {
 	private static double[] spinRate(LimbGaitParams g, double th, double ramp, double extra, double e, double m) {
 		double[] a = spinPlace(g, th + e, ramp, extra), b = spinPlace(g, th - e, ramp, extra);
 		return new double[] {(a[0] - b[0]) / (2 * e) * m, (a[1] - b[1]) / (2 * e) * m, (a[2] - b[2]) / (2 * e) * m};
+	}
+
+	/** A diagonal leg stands out along its own axis, then tracks the shared stride using only relative hip yaw. */
+	static double[] mountedStep(double step, double out, double pathFromLeg) {
+		double a = Math.toRadians(pathFromLeg), x = out + step * Math.cos(a), y = step * Math.sin(a);
+		double yaw = Math.toDegrees(Math.atan2(y, x));
+		yaw = yaw > 90.0 ? yaw - 180.0 : yaw < -90.0 ? yaw + 180.0 : yaw;
+		yaw = LimbKinematics.clamp(yaw, LimbKinematics.YAW_MAX);
+		double b = Math.toRadians(yaw);
+		return new double[] {x * Math.cos(b) + y * Math.sin(b), yaw};
 	}
 
 	/**
@@ -647,12 +663,19 @@ public final class LimbGait {
 	/** R3: as above, the foot {@code out} from under the hip, the walk's posture {@code upright} (LimbGaitParams). */
 	public static double jointStep(int pattern, double duty, double cycleTicks, double stride, double lift, double height, LimbLeg leg, double out,
 			double upright) {
+		return jointStep(pattern, duty, cycleTicks, stride, lift, height, leg, out, upright, 1, 0.0);
+	}
+
+	/** An oblique mount also has to sweep the hip yaw over each straight stride. */
+	static double jointStep(int pattern, double duty, double cycleTicks, double stride, double lift, double height, LimbLeg leg, double out,
+			double upright, int dir, double mountTurn) {
 		LimbGaitParams g = new LimbGaitParams();
 		g.pattern = pattern;
 		g.duty = duty;
 		g.cycleTicks = cycleTicks;
 		g.rampTicks = cycleTicks;
-		g.dir = 1;
+		g.dir = dir;
+		g.setMountTurn(mountTurn);
 		g.stride = stride;
 		g.lift = lift;
 		g.height = height;
@@ -666,6 +689,7 @@ public final class LimbGait {
 			double t = i * 0.25;
 			double[] a = targets(g, t + 4.0 * cycleTicks, -1, leg, leg.joints());
 			if (prev != null) {
+				if (mountTurn != 0.0) worst = Math.max(worst, Math.abs(a[1] - prev[1]) * 4.0);
 				for (int r = 0; r < a.length; r += 2) {
 					worst = Math.max(worst, Math.abs(a[r] - prev[r]) * 4.0);
 				}

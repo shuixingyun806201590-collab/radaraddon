@@ -43,8 +43,8 @@ public final class CoreLeg {
 		}
 		this.leg = l;
 		this.hip = new double[] {base[0] + l.hip[0], base[1] + l.hip[1], base[2] + l.hip[2]};
-		this.fwd = LimbKinematics.forward(facing2d);
-		this.right = LimbKinematics.right(facing2d);
+		this.fwd = LimbKinematics.rotateYaw(LimbKinematics.forward(facing2d), LimbKinematics.mountYaw(hinges));
+		this.right = new double[]{-fwd[2], 0, fwd[0]};
 		this.yawMax = swivel ? SWIVEL_YAW : LimbKinematics.YAW_MAX;
 		int n = 1;
 		for (int[] h : hinges) {

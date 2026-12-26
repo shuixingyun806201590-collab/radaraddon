@@ -130,16 +130,24 @@ public final class CorePlanner {
 	}
 
 	/** Uneven support: lift one foot at a time, preferring feet that have waited longest. */
-	private int waveFoot(CoreState s) {
+	private int waveFoot(CoreState s, CoreHull hull) {
 		int best = -1;
+		boolean tripod = damaged() && n - missing == 3;
+		// The two remaining pads of an X can be on the same side. Limit this transfer to
+		// two ticks, with all three feet confirmed again before starting another one.
+		boolean shortStep = stalkerGait && tripod && hull != null && hull.lastUsed >= 3
+				&& supported(s) >= 3 && grade < .2 && s.tilt() < 6 && Math.abs(s.v[1]) < .55;
 		for (int i = 0; i < n; i++) {
 			if (pending[i] || mode[i] == CoreTargets.FOOT_SWING) return -1;
 			if (mode[i] != CoreTargets.FOOT_PLANTED && mode[i] != CoreTargets.FOOT_READY) continue;
 			if (best >= 0 && t0[i]-Math.min(0.75,offNeutral(i,s)*0.4)
 					>= t0[best]-Math.min(0.75,offNeutral(best,s)*0.4)) continue;
 			double margin=supportMargin(s,i,-1);
-            if (margin>=0 || (brace==null && missing>0 && n-missing==3 && margin>=-Math.min(2.5,h0*.55)
-                    && supported(s)>=3 && s.tilt()<14 && Math.abs(s.v[1])<1.5)) best=i;
+			if (stalkerGait && tripod) {
+				if (shortStep && margin >= -Math.min(5.5, h0*1.5)
+						|| mode[i] == CoreTargets.FOOT_READY && margin >= 0) best=i;
+			} else if (margin>=0 || (brace==null && tripod && margin>=-Math.min(2.5,h0*.55)
+					&& supported(s)>=3 && s.tilt()<14 && Math.abs(s.v[1])<1.5)) best=i;
 		}
 		return best;
 	}
@@ -158,9 +166,12 @@ public final class CorePlanner {
 	private double aCmd, sideAccel, squat, grade, reserve=1;
 	public double sideCmd;
 	public double[] brace;
-    public boolean impaired(){return missing>0 && n-missing>=3;}
+    public boolean impaired(){return damaged() && n-missing>=3;}
     public boolean needsGrip(){return impaired() || lgF!=null || surfN[1]<0.9 || grade>0.35;}
 	private boolean manual, dash, runningJump;
+	/** A healthy X-frame walks in diagonal pairs. Removing an entire base leaves no stub after a rebuild. */
+	public boolean stalkerGait;
+	private boolean damaged() { return missing > 0 || stalkerGait && n == 3; }
 	private double hopUntil=-1;
 	private double travelSpeed() {return Math.hypot(vCmd,sideCmd);}
 	private double[] travelAxis() {
@@ -399,6 +410,26 @@ public final class CorePlanner {
 		return lying;
 	}
 
+	/** After losing a planted foot mid-stride the other pair may land after the protective stop.
+	 * A navigator may ask once to resume, only after a stable, load-bearing tripod really exists. */
+	public boolean recoverTripod(CoreState s, CoreGround g, CoreHull hull) {
+		if (!lying || !impaired() || n - missing != 3 || hull == null || hull.lastUsed < 3
+				|| s.tilt() > 8 || Math.abs(s.v[1]) > .2 || supported(s) < 3) return false;
+		double pad = .5;
+		for (int i = 0; i < n; i++) {
+			if (mode[i] == CoreTargets.FOOT_LOST) continue;
+			pad = Math.min(pad, legs[i].footR);
+			double[] p = anchor[i];
+			double floor = g.top((int)Math.floor(p[0]), (int)Math.floor(p[2]));
+			if (!Double.isFinite(floor) || Math.abs(floor + legs[i].footR - p[1]) > TOUCH_TOL) return false;
+		}
+		if (supportMargin(s, -1, -1) < -pad) return false;
+		// Rise on the three confirmed pads, without moving them to a guessed neutral position.
+		lying = falling = false;
+		jump = JUMP_NONE;
+		return true;
+	}
+
 	/** Every foot planted at its neutral point on the ground under it (the walker standing as built). */
 	public void plantAll(CoreState s, CoreGround g) {
 		for (int i = 0; i < n; i++) {
@@ -505,7 +536,7 @@ public final class CorePlanner {
             java.util.Arrays.fill(orders.active,false);
         }
         if (jump == JUMP_NONE && !lying) {
-            stepGait(now, dt, s, g);
+            stepGait(now, dt, s, g, hull);
 		}
 		if (c.lie) {
 			lying = true;
@@ -602,7 +633,7 @@ public final class CorePlanner {
 			want*=scale;
 			lateral*=scale;
 		}
-		if (missing > 0) {
+		if (damaged()) {
 			double limit = n-missing>=4 ? Math.min(1.25,strideMax/n) : n-missing==3 && s.tilt()<15 ? Math.min(.85,strideMax*.3) : 0;
 			want = Math.max(-limit, Math.min(limit, want));
 		}
@@ -634,7 +665,7 @@ public final class CorePlanner {
 		sideAccel=dt>0?Math.max(-10,Math.min(10,(sideCmd-prevSide)/dt)):0;
 		double wMax = Math.min(SPIN_MAX,LAT_MAX/Math.max(0.1,travelSpeed()))*reserve;
 		if(manual) wMax=Math.min(wMax,Math.max(0.16,(vMax-0.65*travelSpeed())/Math.max(1,rFar)));
-		if (missing > 0) wMax = n-missing>=4 ? Math.min(wMax,.25) : n-missing==3 && s.tilt()<12 ? Math.min(wMax,.12) : 0;
+		if (damaged()) wMax = n-missing>=4 ? Math.min(wMax,.25) : n-missing==3 && s.tilt()<12 ? Math.min(wMax,.12) : 0;
 		double wWant = jump != JUMP_NONE || lying ? 0.0 : Math.max(-wMax, Math.min(wMax, Math.toRadians(c.turn)));
 		wCmd = toward(wCmd, wWant, TURN_ACC * dt * (manual && c.brake ? 2 : 1));
 	}
@@ -645,7 +676,7 @@ public final class CorePlanner {
 
 	// ---- gait -------------------------------------------------------------------------------------------------------
 
-	private void stepGait(double now, double dt, CoreState s, CoreGround g) {
+	private void stepGait(double now, double dt, CoreState s, CoreGround g, CoreHull hull) {
 		double vEff = travelSpeed() + Math.abs(wCmd) * rFar;
 		boolean moving = vEff > 0.05;
 		double ts = Math.max(TS_MIN, Math.min(TS_MAX, 0.85 * strideMax * style(GaitProfile.STRIDE,1) / (style(GaitProfile.TEMPO,1)*Math.max(vEff, 0.3))));
@@ -740,7 +771,7 @@ public final class CorePlanner {
 			lastCross[0] = Double.NEGATIVE_INFINITY;
 		}
 		period = T;
-        if(profile!=null && moving && missing==0 && lgF==null && surfN[1]>.9 && urgent<0){
+        if(profile!=null && moving && !damaged() && lgF==null && surfN[1]>.9 && urgent<0){
             int spare=supported(s)-Math.max(2,n/2);
             for(int i=0;i<n;i++){
                 if(pending[i]) spare--;
@@ -798,9 +829,9 @@ public final class CorePlanner {
 						|| mode[j] == CoreTargets.FOOT_READY && now - t1[j] < DT;
 				hold += down ? 1 : 0;
 			}
-			boolean wave = (missing > 0 || manual && n>=4 && moving && vEff<1.55 && supported(s)>=3 && !dash)
+			boolean wave = (damaged() || manual && !stalkerGait && n>=4 && moving && vEff<1.55 && supported(s)>=3 && !dash)
 					&& lgF == null && surfN[1] >= 0.9;
-			int next = wave ? waveFoot(s) : -1;
+			int next = wave ? waveFoot(s, hull) : -1;
 			if (wave ? next < 0 : hold < Math.max(2, others - 1) || !moving && supportMargin(s, -1, gi) < SUPPORT_TROT) {
 				owed[gi] = moving || urgent == gi;   // walking: it goes when they are down
 				lastCross[gi] = tc;
@@ -813,7 +844,8 @@ public final class CorePlanner {
 			lastCross[gi] = tc;
 			if (wave) {
 				if (moving || urgent >= 0 || offNeutral(next, s) > 0.15) {
-					lift(next, now, tc, s, missing>0 && n-missing==3 ? Math.min(.165,sw) : sw, moving ? ts : 0.0, g);
+					double swing = damaged() && n-missing==3 ? Math.min(stalkerGait ? .10 : .165,sw) : sw;
+					lift(next, now, tc, s, swing, moving ? ts : 0.0, g);
 				}
 				continue;
 			}
@@ -1721,7 +1753,7 @@ public final class CorePlanner {
                 break;
             }
         }
-        if(missing>0 && !lying && jump==JUMP_NONE && lgF==null && surfN[1]>.9){
+        if(damaged() && !lying && jump==JUMP_NONE && lgF==null && surfN[1]>.9){
             double cx=0,cz=0; int feet=0;
             for(int j=0;j<n;j++)if(mode[j]==CoreTargets.FOOT_PLANTED && !pending[j] && anchor[j]!=null){
                 cx+=anchor[j][0];cz+=anchor[j][2];feet++;
@@ -1852,7 +1884,7 @@ public final class CorePlanner {
 		out.brakeAccel=brakeAccel;
 		out.dash=dash;
 		out.crossSlope=Math.abs(a*duz-b*dux)>0.1;
-        out.limp=missing>0 && n-missing>=3 && !lying;
+        out.limp=impaired() && !lying;
 		out.normal = new double[n][];
 		out.surf = new double[n][];
 		for (int i = 0; i < n; i++) {

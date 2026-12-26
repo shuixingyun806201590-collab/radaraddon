@@ -128,7 +128,7 @@ public final class LimbStation {
 	}
 
 	private static void scan(ServerLevel level,BlockPos pos,Object ship,long ownId,int auto,ServerPlayer holder) {
-		if (ship==null || com.yourname.radaraddon.compat.taov.TaovAllyIff.aiType(level,ownId)!=null) return;
+		if (ship==null || StalkerUnit.active(ownId) || com.yourname.radaraddon.compat.taov.TaovAllyIff.aiType(level,ownId)!=null) return;
 		List<LimbBaseBlockEntity> ts=LimbTentacleOps.allTips(level,pos);
         ts.removeIf(b->b.operator!=null && (holder==null || !b.controlledBy(holder)));
 		var emitters=ts.stream().filter(LimbBaseBlockEntity::lance).toList();

@@ -17,7 +17,7 @@ package com.yourname.radaraddon.limb;
  *       more than {@link LimbGait#JOINT_TICK_MAX} in a tick on some leg ({@link LimbGait#jointStep}: the servo could not
  *       follow and the feet would land late). The trot's duty drops with speed ({@link LimbGait#duty(int, double, double)}).
  *       LIMB-3 capped the cycle at 1.6 s with the short stride: 1.15 m/s.</li>
- *   <li>Walking needs every leg facing the walking direction or straight back (the legs swing in their own plane), no hip
+ *   <li>Walking needs a nonzero projection of each leg's facing on the walking direction, no hip
  *       within {@link #MIDDLE} of the centre lines (front or back, left or right must be clear) and a leg in each of the
  *       four corners. Standing needs none of that. (R3d, superseded: four or more legs anywhere - the gait comes from
  *       where the feet stand around the centre of mass, LimbSupport; MIDDLE_LEG / CORNERS no longer come back.)</li>
@@ -74,6 +74,7 @@ public final class LimbWalkPlan {
 	public final double duty;
 	public final double[] phase, height;
 	public final int[] dir;
+	private double[] mountTurns;
 	/** R2: ticks the walk takes to start / stop ({@link LimbGait#rampTicks}). */
 	public double rampTicks;
 	/** R2: each hip from the hips' centroid along the walking direction and to its right (turning, LimbAdapt#steer). */
@@ -187,14 +188,26 @@ public final class LimbWalkPlan {
 					alongs, sides, LimbGait.STRIDE_MAX * shortest, out, UPRIGHT, shortest);
 		}
 		double[] f = LimbKinematics.forward(walkFacing2d), r = LimbKinematics.right(walkFacing2d);
+		double[] turns = new double[n];
+		double mountLimit = Double.POSITIVE_INFINITY;
 		int corners = 0;
 		boolean middle = false;
 		for (int i = 0; i < n; i++) {
 			int d = Math.floorMod(facing2d[i] - walkFacing2d, 4);
-			if (d == 1 || d == 3) {
+			double degrees = 90.0 * d + legs[i].mountYaw();
+			double frontShare = Math.cos(Math.toRadians(degrees));
+			if (Math.abs(frontShare) < 1e-6) {
 				return fail(SIDEWAYS, i);
 			}
-			dir[i] = d == 0 ? 1 : -1;
+			dir[i] = frontShare > 0 ? 1 : -1;
+			turns[i] = Math.IEEEremainder(degrees, 180.0);
+			if (turns[i] != 0.0) {
+				// The near end of stance must remain in the hip's yaw cone for every permitted steering angle.
+				double yaw = LimbKinematics.YAW_MAX;
+				double worst = Math.toRadians(Math.min(90.0, Math.abs(turns[i]) + 2.0 * yaw));
+				if (!(out[i] > 1e-6)) return fail(SIDEWAYS, i);
+				mountLimit = Math.min(mountLimit, 2.0 * out[i] * Math.sin(Math.toRadians(yaw)) / Math.sin(worst));
+			}
 			double along = (hips[i][0] - cx) * f[0] + (hips[i][2] - cz) * f[2];
 			double side = (hips[i][0] - cx) * r[0] + (hips[i][2] - cz) * r[2];
 			middle |= Math.abs(along) < MIDDLE || Math.abs(side) < MIDDLE;
@@ -223,8 +236,9 @@ public final class LimbWalkPlan {
 		double[] fx = new double[n], fy = new double[n];
 		boolean[] all = new boolean[n];
 		for (int i = 0; i < n; i++) {
-			fx[i] = alongs[i] + dir[i] * out[i] - ca;
-			fy[i] = sides[i] - cs;
+			double a = Math.toRadians(turns[i]), x = dir[i] * out[i];
+			fx[i] = alongs[i] + x * Math.cos(a) - ca;
+			fy[i] = sides[i] + x * Math.sin(a) - cs;
 			all[i] = true;
 		}
 		double still = LimbSupport.margin(fx, fy, all, 0.0, 0.0);
@@ -238,6 +252,8 @@ public final class LimbWalkPlan {
 		double duty = pattern == LimbGait.CRAWL ? LimbGait.waveDuty(n, together) : LimbGait.duty(pattern, v, shortest), comfort = LimbGait.MIN_CYCLE * 20.0;
 		// R3b: past the run a trot sprints - longer strides, faster joints (LimbGait#sprint); up to the run nothing changes
 		double strideMax = (pattern == LimbGait.TROT ? LimbGait.strideMax(v, shortest) : LimbGait.STRIDE_MAX) * shortest;
+		strideMax = Math.min(strideMax, mountLimit);
+		stride = Math.min(stride, mountLimit);
 		double tickMax = pattern == LimbGait.TROT ? LimbGait.jointTickMax(v, shortest) : LimbGait.JOINT_TICK_MAX;
 		double fast = pattern == LimbGait.TROT ? (LimbGait.duty(pattern) - duty) / (LimbGait.duty(pattern) - LimbGait.DUTY_FAST) : 0.0;
 		lift *= 1.0 + LimbGait.LIFT_FAST * Math.max(0.0, Math.min(1.0, fast));
@@ -252,7 +268,7 @@ public final class LimbWalkPlan {
 			cycle = stride / (duty * v) * 20.0;
 		}
 		double upright = upright(v);
-		cycle = Math.max(cycle, leastCycle(pattern, duty, cycle, stride, lift, height, legs, out, upright, tickMax));
+		cycle = Math.max(cycle, leastCycle(pattern, duty, cycle, stride, lift, height, legs, out, upright, tickMax, dir, turns));
 		boolean alternating = pattern == LimbGait.TROT;
 		if (classic && pattern == LimbGait.TROT && LimbSupport.gaitMargin(fx, fy, phase, LimbGait.DUTY_FAST, 0.0) < -LINE_TOL) {
 			classic = false;   // R3d: four corners, but the mass off the diagonals' crossing - search as any layout
@@ -283,6 +299,7 @@ public final class LimbWalkPlan {
 		}
 		LimbWalkPlan plan = new LimbWalkPlan(OK, -1, pattern, stride, lift, cycle, stride / (duty * cycle / 20.0), duty, phase, height, dir, alongs,
 				sides, strideMax, out, upright, shortest);
+		plan.mountTurns = turns;
 		plan.support = LimbSupport.gaitMargin(fx, fy, phase, duty, stride);
 		plan.alternating = alternating;
 		int first = 0;
@@ -323,7 +340,7 @@ public final class LimbWalkPlan {
 		}
 		double[] x = new double[n], z = new double[n];
 		for (int i = 0; i < n; i++) {
-			double[] f = LimbKinematics.forward(facing2d[i]);
+			double[] f = LimbKinematics.rotateYaw(LimbKinematics.forward(facing2d[i]), legs[i].mountYaw());
 			double out = legs[i].standOut(hips[i][1] - ground);
 			x[i] = hips[i][0] + f[0] * out;
 			z[i] = hips[i][2] + f[2] * out;
@@ -396,7 +413,7 @@ public final class LimbWalkPlan {
 		}
 		double[] x = new double[n], z = new double[n], out = new double[n];
 		for (int i = 0; i < n; i++) {
-			double[] f = LimbKinematics.forward(facing2d[i]);
+			double[] f = LimbKinematics.rotateYaw(LimbKinematics.forward(facing2d[i]), legs[i].mountYaw());
 			out[i] = legs[i].standOut(hips[i][1] - ground);
 			x[i] = hips[i][0] + f[0] * out[i];
 			z[i] = hips[i][2] + f[2] * out[i];
@@ -423,7 +440,7 @@ public final class LimbWalkPlan {
 	/** R3i: every foot can be held where a body move {sx, sz} leaves it (its reach along, its hip's yaw across). */
 	private static boolean held(int[] facing2d, LimbLeg[] legs, double[] out, double sx, double sz) {
 		for (int i = 0; i < facing2d.length; i++) {
-			double[] o = holdOffset(facing2d[i], new double[] {sx, sz});
+			double[] o = holdOffset(facing2d[i], new double[] {sx, sz}, legs[i].mountYaw());
 			if (Math.abs(o[0]) > HOLD_REACH * legs[i].size() + 1.0e-9) {
 				return false;
 			}
@@ -441,7 +458,11 @@ public final class LimbWalkPlan {
 	 * to its right} off its stand point (blocks; LimbGaitParams#holdAlong / #holdSide).
 	 */
 	public static double[] holdOffset(int facing2d, double[] shift) {
-		double[] f = LimbKinematics.forward(facing2d), r = LimbKinematics.right(facing2d);
+		return holdOffset(facing2d, shift, 0);
+    }
+
+    static double[] holdOffset(int facing2d, double[] shift, double mount) {
+        double[] f = LimbKinematics.rotateYaw(LimbKinematics.forward(facing2d), mount), r = {-f[2], 0, f[0]};
 		return new double[] {-(shift[0] * f[0] + shift[1] * f[2]), -(shift[0] * r[0] + shift[1] * r[2])};
 	}
 
@@ -485,7 +506,8 @@ public final class LimbWalkPlan {
 		double arc = Double.POSITIVE_INFINITY;
 		for (int i = 0; i < n; i++) {
 			spinOut[i] = Math.max(0.0, SPIN_OUT * legs[i].size() - w.out[i]);
-			double x = w.out[i] + spinOut[i], r = Math.hypot(w.along[i] + w.dir[i] * x - ca, w.side[i] - cs);
+			double x = w.out[i] + spinOut[i], a = Math.toRadians(w.turn(i)), signed = w.dir[i] * x;
+			double r = Math.hypot(w.along[i] + signed * Math.cos(a) - ca, w.side[i] + signed * Math.sin(a) - cs);
 			if (x > 0.0 && r > 1.0e-6) {
 				arc = Math.min(arc, Math.toDegrees(SPIN_ARC * x / r));
 			}
@@ -498,6 +520,7 @@ public final class LimbWalkPlan {
 		double cycle = Math.max(least, Math.min(MAX_CYCLE, secs)) * 20.0;
 		LimbWalkPlan p = new LimbWalkPlan(OK, -1, w.pattern, 0.0, w.lift, cycle, 0.0, duty, w.phase, w.height, w.dir, w.along, w.side, w.strideMax,
 				w.out, w.upright, shortest);
+		p.mountTurns = w.mountTurns;
 		p.support = w.support;
 		p.alternating = w.alternating;
 		p.groupSize = w.groupSize;
@@ -515,6 +538,10 @@ public final class LimbWalkPlan {
 		return UPRIGHT * Math.max(0.0, Math.min(1.0, (UPRIGHT_FAST - v) / (UPRIGHT_FAST - UPRIGHT_SLOW)));
 	}
 
+	private double turn(int i) {
+		return mountTurns != null && i < mountTurns.length ? mountTurns[i] : 0.0;
+	}
+
 	/** R2: leg {@code i}'s gait from this plan (straight, no turn, flat ground). */
 	public LimbGaitParams params(int i) {
 		LimbGaitParams g = new LimbGaitParams();
@@ -524,6 +551,7 @@ public final class LimbWalkPlan {
 		g.rampTicks = rampTicks;
 		g.phase = i < phase.length ? phase[i] : 0.0;
 		g.dir = i < dir.length ? dir[i] : 1;
+		g.setMountTurn(turn(i));
 		g.stride = stride;
 		g.lift = lift;
 		g.height = i < height.length ? height[i] : 0.0;
@@ -535,8 +563,9 @@ public final class LimbWalkPlan {
 		g.uprightStand = UPRIGHT;
 		for (int k = 0; k < along.length; k++) {
 			// the farthest foot (R3: out from under its hip)
-			g.reachAlong = Math.max(g.reachAlong, Math.abs(along[k] + (k < dir.length ? dir[k] : 1) * (k < out.length ? out[k] : 0.0)));
-			g.reachSide = Math.max(g.reachSide, Math.abs(side[k]));
+			double a = Math.toRadians(turn(k)), x = (k < dir.length ? dir[k] : 1) * (k < out.length ? out[k] : 0.0);
+			g.reachAlong = Math.max(g.reachAlong, Math.abs(along[k] + x * Math.cos(a)));
+			g.reachSide = Math.max(g.reachSide, Math.abs(side[k] + x * Math.sin(a)));
 		}
 		g.strideMax = strideMax;
 		g.spinMax = spinMax;
@@ -553,6 +582,7 @@ public final class LimbWalkPlan {
 	 */
 	public static LimbGaitParams framed(LimbGaitParams stand, LimbGaitParams frame) {
 		stand.dir = frame.dir;
+		stand.setMountTurn(frame.mountTurn());
 		stand.along = frame.along;
 		stand.side = frame.side;
 		stand.reachAlong = frame.reachAlong;
@@ -572,11 +602,18 @@ public final class LimbWalkPlan {
 	/** R3b: as above, no joint target moving more than {@code tickMax} degrees in a tick (a sprint plans faster joints). */
 	static double leastCycle(int pattern, double duty, double from, double stride, double lift, double[] height, LimbLeg[] legs, double[] out,
 			double upright, double tickMax) {
+		return leastCycle(pattern, duty, from, stride, lift, height, legs, out, upright, tickMax, null, null);
+	}
+
+	private static double leastCycle(int pattern, double duty, double from, double stride, double lift, double[] height, LimbLeg[] legs, double[] out,
+			double upright, double tickMax, int[] dir, double[] turns) {
 		double t = Math.max(6.0, from);
 		for (; t < 400.0; t += 0.5) {
 			boolean ok = true;
 			for (int i = 0; i < legs.length && ok; i++) {
-				ok = LimbGait.jointStep(pattern, duty, t, stride, lift, height[i], legs[i], out[i], upright) <= tickMax;
+				double turn = turns == null ? 0.0 : turns[i];
+				ok = LimbGait.jointStep(pattern, duty, t, stride, lift, height[i], legs[i], out[i], upright,
+						turn == 0.0 ? 1 : dir[i], turn) <= tickMax;
 			}
 			if (ok) {
 				return t;
