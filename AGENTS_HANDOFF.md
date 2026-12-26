@@ -1,5 +1,5 @@
 # 交接
-- hall07 [推镜和 Xaero](docs/ai/tasks/2026-12-26-hall07-camera.md) / Codex，integrate-hall07-20261226@da25753c7aa5 已推登记。12-26 10:43 海猴已装 634F3DEC，含原实装 46a188668b17、T 终版、装甲 101 和 V8。前 110/110 后 109/109。原包 1A7D913C 已备份。五动作暂用正常原图，待实机。
+- hall07 [推镜和 Xaero](docs/ai/tasks/2026-12-26-hall07-camera.md) / Codex，integrate-hall07-20261226@5436de7721b9 图例贴底淡显已推登记，110/110，交内存102合包，未覆盖。海猴 10:43 已装首版 da25753c7aa5 / 634F3DEC，旧包已备份。五动作暂用正常原图，待实机。
 - hall07 [透视指挥室](docs/ai/tasks/2026-12-26-hall07-perspective.md) / Codex，integrate-hall07-20261226@43215022f9b1 含电台 8f296f080472、装甲 101 和 V8 feb192f94100。12-26 09:43 海猴已装 14A54539，前后 107/107，旧 4038E9AF 已备份，自动任务已结束。待实测。T 视角终版另行合线。
 - city54 [远景101与原野V8](docs/ai/tasks/2026-12-26-farmesh101.md) / Codex，远景 98be5c8e57f6 已随 759aca32b448 安装。原野 feb192f94100 随 hall07 统一包 43215022f9b1 已装，14A54539，复核 108/108。仅新大陆，实机待验。
 - hall07 [分层指挥室](docs/ai/tasks/2026-12-26-hall07-layered.md) / Codex，integrate-hall07-20261226@759aca32b448 已推登记。12-26 09:04 海猴已装 4038E9AF，含 T 视角、装甲 100 和远景 101。覆盖前 105/105 后 104/104，旧 0448C8C8 已备份。仅海猴，实机待验。
