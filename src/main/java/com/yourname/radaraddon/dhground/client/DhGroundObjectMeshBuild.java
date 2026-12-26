@@ -65,12 +65,22 @@ final class DhGroundObjectMeshBuild implements DhGroundObjectFaceSink {
     }
     static DhGroundObjectBuilt coarse(long generation, long group, long version, DhGroundObjectCoarseChunk[] chunks,
             BooleanSupplier cancelled, Map<String, DhGroundObjectFaceMaterial> materials, int step) {
+        return coarse(generation, group, version, chunks, cancelled, materials, step, DhGroundObjectLod.ALL, false);
+    }
+    static DhGroundObjectBuilt coarse(long generation, long group, long version, DhGroundObjectCoarseChunk[] chunks,
+            BooleanSupplier cancelled, Map<String, DhGroundObjectFaceMaterial> materials, int step, int detailMask, boolean packed) {
         DhGroundObjectMeshBuild build = new DhGroundObjectMeshBuild();
         build.vertexLimit = MAX_COARSE_VERTICES;
         boolean success = false;
         try {
-            DhGroundObjectCoarseGeometry.build(chunks, cancelled, build, materials, step);
-            build.finish(0); build.finish(1);
+            DhGroundObjectQuads faces = packed ? new DhGroundObjectQuads(true) : null;
+            DhGroundObjectCoarseGeometry.build(chunks, cancelled, packed ? faces : build, materials, step, detailMask);
+            if (packed) {
+                DhGroundObjectQuads.Data data = faces.finish();
+                if (data.bytes() != 0) build.parts.add(new DhGroundObjectBufferPart(data));
+            } else {
+                build.finish(0); build.finish(1);
+            }
             long[] visible = java.util.Arrays.stream(chunks).filter(c -> c != null && !c.empty).mapToLong(DhGroundObjectCoarseChunk::key).toArray();
             long[] empty = java.util.Arrays.stream(chunks).filter(c -> c != null && c.empty).mapToLong(DhGroundObjectCoarseChunk::key).toArray();
             long[] members = new long[visible.length + empty.length];

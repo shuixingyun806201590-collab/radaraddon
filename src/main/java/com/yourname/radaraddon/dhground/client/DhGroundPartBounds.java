@@ -12,7 +12,8 @@ final class DhGroundPartBounds {
         this.x0=x0; this.y0=y0; this.z0=z0; this.x1=x1; this.y1=y1; this.z1=z1;
     }
 
-    static DhGroundPartBounds page(int lo, int hi) { return new DhGroundPartBounds(0, lo, 0, 64, hi, 64); }
+    static DhGroundPartBounds page(int lo, int hi) { return page(lo, hi, 64); }
+    static DhGroundPartBounds page(int lo, int hi, int size) { return new DhGroundPartBounds(0, lo, 0, size, hi, size); }
 
     static DhGroundPartBounds read(ByteBuffer input, int stride) {
         // far_mesh FORMAT: Position(12), UV0(8), Color(4), Normal+padding(4), UV2(4).

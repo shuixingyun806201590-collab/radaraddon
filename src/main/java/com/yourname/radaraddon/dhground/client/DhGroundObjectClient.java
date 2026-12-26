@@ -839,7 +839,7 @@ public final class DhGroundObjectClient {
                 && Math.floorDiv(DhGroundObjectChunk.z(key), 4) == DhGroundObjectChunk.z(page)) return true;
         return false;
     }
-    private static void close(DhGroundObjectGpuPart part) {
+    static void close(DhGroundObjectGpuPart part) {
         if (part.packed() != null) part.packed().close();
         else close(part.buffer());
     }

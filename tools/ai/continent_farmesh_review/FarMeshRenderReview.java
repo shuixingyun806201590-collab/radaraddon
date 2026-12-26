@@ -93,6 +93,7 @@ public final class FarMeshRenderReview {
         DhGroundTile drained=DhGroundTruthApply.apply(List.of(column),k->k==left.key()?left:null,0).get(left.key());
         require(drained.fine==null,"water-only truth correction kept unchecked fine river water");
         require(Double.isNaN(DhGroundWater.surface(drained,0.5,0.5)),"water-only true dry middle stayed wet");
+        FarMeshSeamReview.run();
         System.out.println("CPU_RENDER PASS checks="+checks+" high_water_y=101.05 uniform_water_vertices="+waterVertices
                 +" narrow_river_shared_edge=true fine_ground_colour_agreement=true GPU_executed=false");
     }

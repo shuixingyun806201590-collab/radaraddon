@@ -12,10 +12,11 @@ final class DhGroundObjectCoarseGeometry {
     private final BooleanSupplier cancelled;
     private final Map<String, DhGroundObjectFaceMaterial> materials;
     private final DhGroundObjectFaceBatch batch;
-    private final int step, cells;
+    private final int step, cells, detailMask;
     private final DhGroundObjectCoarseColumn[] wide;
     private final int[] minimum;
-    private DhGroundObjectCoarseGeometry(DhGroundObjectCoarseChunk[] chunks, BooleanSupplier cancelled, Map<String, DhGroundObjectFaceMaterial> materials, int step) {
+    private DhGroundObjectCoarseGeometry(DhGroundObjectCoarseChunk[] chunks, BooleanSupplier cancelled, Map<String, DhGroundObjectFaceMaterial> materials, int step, int detailMask) {
+        this.detailMask = detailMask;
         if (chunks.length != CHUNKS * CHUNKS) throw new IllegalArgumentException("Coarse page size");
         if (step < 8 || step > 256 || (step & (step - 1)) != 0) throw new IllegalArgumentException("Coarse page detail");
         this.step = step; cells = BLOCKS / step;
@@ -44,8 +45,17 @@ final class DhGroundObjectCoarseGeometry {
         build(chunks, cancelled, sink, materials, 8);
     }
     static void build(DhGroundObjectCoarseChunk[] chunks, BooleanSupplier cancelled, DhGroundObjectFaceSink sink, Map<String, DhGroundObjectFaceMaterial> materials, int step) {
-        DhGroundObjectCoarseGeometry mesh = new DhGroundObjectCoarseGeometry(chunks, cancelled, materials, step);
+        build(chunks, cancelled, sink, materials, step, DhGroundObjectLod.ALL);
+    }
+    static void build(DhGroundObjectCoarseChunk[] chunks, BooleanSupplier cancelled, DhGroundObjectFaceSink sink,
+                      Map<String, DhGroundObjectFaceMaterial> materials, int step, int detailMask) {
+        DhGroundObjectCoarseGeometry mesh = new DhGroundObjectCoarseGeometry(chunks, cancelled, materials, step, detailMask);
         mesh.collect(); mesh.batch.emit(sink);
+    }
+    // Mixed pages share one grid: a compact patch simply repeats the observed
+    // aggregate. Adjacent detailed patches can expose faces without T-junction holes.
+    private boolean detail(int x, int z) {
+        return (detailMask & (1 << ((x >> 3) * 4 + (z >> 3)))) != 0;
     }
     private DhGroundObjectCoarseColumn at(int x, int z) {
         if (x < 0 || z < 0 || x >= cells || z >= cells) return null;
@@ -55,7 +65,7 @@ final class DhGroundObjectCoarseGeometry {
             return chunk == null ? null : chunk.aggregate;
         }
         DhGroundObjectCoarseChunk chunk = chunks[(x >> 1) * CHUNKS + (z >> 1)];
-        return chunk == null ? null : chunk.columns[(x & 1) * 2 + (z & 1)];
+        return chunk == null ? null : detail(x, z) ? chunk.columns[(x & 1) * 2 + (z & 1)] : chunk.aggregate;
     }
     private void collect() {
         for (int x = 0; x < cells; x++) {
@@ -83,7 +93,8 @@ final class DhGroundObjectCoarseGeometry {
             if (step > 16) low = minimum[nx * cells + nz];
             else {
                 DhGroundObjectCoarseChunk neighbour = step == 16 ? chunks[nx * CHUNKS + nz] : chunks[(nx >> 1) * CHUNKS + (nz >> 1)];
-                low = step == 16 ? neighbour.aggregateMinimum : neighbour.minimumTop[(nx & 1) * 2 + (nz & 1)];
+                low = step == 16 || !detail(nx, nz) || neighbour.compact ? neighbour.aggregateMinimum
+                        : neighbour.minimumTop[(nx & 1) * 2 + (nz & 1)];
             }
             int skirt = Math.max(next, low);
             if (skirt < top) exposed(axis, plane, u, skirt, top, own, span, c);

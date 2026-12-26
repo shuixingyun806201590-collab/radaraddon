@@ -12,6 +12,9 @@ in vec3 Normal;
 in ivec4 UV2;
 uniform vec3 FarFade;
 uniform float FarPass;
+uniform float FarObject;
+uniform vec4 FarPlan;
+uniform vec2 FarFog;
 out float fadeV;
 uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
@@ -44,7 +47,50 @@ void main() {
     vec2 localUV = UV0;
     ivec2 localLight = UV2.xy;
     // Normal mesh attributes provide only two components, so their default W is 1.
-    if (UV2.w >= 256) {
+    // Plan faces use four integer words per instance and the existing packed-object VAO.
+    // Modes 3 and 4 never share a draw with captured blocks or conventional vertices.
+    bool plan = FarObject > 2.5, lamp = FarObject > 3.5;
+    if (plan) {
+        vec2 a = vec2((UV2.x << 16) >> 16, UV2.x >> 16);
+        vec2 b = vec2((UV2.y << 16) >> 16, UV2.y >> 16);
+        vec2 heights = vec2((UV2.z << 16) >> 16, UV2.z >> 16) * 0.25;
+        uint code = uint(UV2.w);
+        int kind = int(code >> 24u);
+        localColor = vec4((code >> 16u) & 255u, (code >> 8u) & 255u, code & 255u, 255u) / 255.0;
+        localLight = ivec2(240, -1);
+        vec2 corner = vec2(gl_VertexID & 1, (gl_VertexID >> 1) & 1);
+        localNormal = vec3(0.0, 1.0, 0.0);
+        localUV = vec2(0.0, 1.0);
+        vec2 at = mix(a, b, corner);
+        float dist = length(0.5 * (a + b) + FarOrigin.xz);
+        float visibility = smoothstep(760.0, 950.0, dist);
+        if (lamp) {
+            at = a;
+            float end = kind == 0 ? 7000.0 : 14200.0;
+            visibility *= (1.0 - smoothstep(end * 0.80, end, dist));
+            localUV = corner * 2.0 - 1.0;
+            localColor.rgb *= visibility;
+        } else {
+            visibility *= (1.0 - smoothstep(6020.0, 7000.0, dist));
+            if (kind <= 1) {
+                heights.y = mix(heights.x, heights.y, visibility);
+                if (kind == 1) {
+                    at = mix(a, b, corner.x);
+                    heights.y = mix(heights.x, heights.y, corner.y);
+                    localNormal = normalize(vec3(a.y-b.y, 0.0, b.x-a.x));
+                }
+            } else {
+                vec2 lateral = normalize(vec2(a.y-b.y, b.x-a.x));
+                at = mix(a, b, corner.x) + lateral * (corner.y - 0.5) * float(kind - 1) * visibility;
+                heights.y = mix(heights.x, heights.y, corner.x);
+            }
+        }
+        localPos = vec3(at.x, heights.y, at.y);
+        if (visibility <= 0.001 || dist > FarFog.y) {
+            gl_Position = vec4(2.0, 0.0, 0.0, 1.0);
+            return;
+        }
+    } else if (UV2.w >= 256) {
         uvec4 d = uvec4(UV2);
         int a = int(d.x >> 28u);
         // Triangle strip 1,2,0,3 preserves the original diagonal and winding.
@@ -55,6 +101,7 @@ void main() {
         float q = float((d.x >> (hiV ? 21u : 14u)) & 127u);
         float y = float(hiV ? UV2.y >> 16 : (UV2.y << 16) >> 16);
         localPos = a < 2 ? vec3(q, y, u) : vec3(u, y, q);
+        if ((UV2.w & 512) != 0) localPos.xz *= 4.0;
         localNormal = vec3(0.0);
         localNormal[a >> 1] = (a & 1) == 0 ? -1.0 : 1.0;
         int k = int((d.z >> 24u) & 15u);
@@ -81,6 +128,10 @@ void main() {
     p.y -= curveSagV;
     vec4 view = ModelViewMat * vec4(p, 1.0);
     gl_Position = ProjMat * view;
+    if (lamp) {
+        float radius = mix(1.6, 1.02, smoothstep(1200.0, 9500.0, length(rel.xz))) + 0.28 * FarPlan.w;
+        gl_Position.xy += localUV * FarPlan.yz * gl_Position.w * radius;
+    }
     vertexDistance = length(view.xyz);
     normalV = mat3(ModelViewMat) * localNormal;
     upV = mat3(ModelViewMat) * vec3(0.0, 1.0, 0.0);

@@ -3,6 +3,7 @@ package com.yourname.radaraddon.dhground.client;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.yourname.radaraddon.dhground.DhGroundColours;
+import com.yourname.radaraddon.dhground.DhGroundConfig;
 import com.yourname.radaraddon.dhground.DhGroundMeshMath;
 import com.yourname.radaraddon.dhground.DhGroundTile;
 import java.util.Map;
@@ -12,7 +13,7 @@ import net.minecraft.world.level.biome.Biome;
 
 /**
  * FAR-MESH colour textures (PL-025 §8): one a tier, TEX x TEX colour samples in blocks of 32 x 32, a tile's block written and
- * uploaded when it comes. The two nearest drawn tiers sampled NEAREST (hard edges, as the game's), the rest LINEAR. Render thread
+ * uploaded when it comes. The bordered atlas uses LINEAR even on near tiers when the visual upgrade is active. Render thread
  * (the slots are read by the filling thread too).
  * <p>
  * Which block (user 11-23, sea colour up a mountain side): by the tile's place modulo the texture (a clipmap's toroidal
@@ -63,9 +64,9 @@ public final class DhGroundMeshColours {
 		return DhGroundColours.uv(alongX ? t.tx : t.tz, samples, TEX);
 	}
 
-	/** FM2-0 §2: bytes one tile's put() sends to the GPU: both textures' blocks with their borders and the four neighbours' strips (slots), or the bare blocks. */
+	/** FM2-0 §2: bytes one tile's put() sends to the GPU: both textures' blocks with their borders and the four neighbours' strips plus diagonal corners (slots), or the bare blocks. */
 	static long uploadBytes() {
-		return slots() ? (2L * PITCH * PITCH + 2L * 4 * B * DhGroundColours.SIDE) * 4 : 2L * DhGroundColours.SIDE * DhGroundColours.SIDE * 4;
+		return slots() ? (2L * PITCH * PITCH + 2L * 4 * B * (DhGroundColours.SIDE + (DhGroundConfig.meshVisualUpgrade() ? B : 0))) * 4 : 2L * DhGroundColours.SIDE * DhGroundColours.SIDE * 4;
 	}
 
 	/** Tile key's block given back (it is no longer had). */
@@ -123,6 +124,31 @@ public final class DhGroundMeshColours {
 	 */
 	static int seenWater(DhGroundLook look, double depth8, int band) {
 		int v = DhGroundPalette.vanillaWater(look.waterTint, depth8 * 8, BED[Math.max(0, Math.min(3, band))]);
+		return compensateWaterLight(v);
+	}
+
+	// The water already has a continuous depth in the CPU colour pass. Do not quantise it
+	// back into 8 m bed bands or integer sky light levels. Keep the biome tint at the shore
+	// and in elevated rivers. Deep open water tends towards the common ocean tint so a
+	// coarser biome sample cannot turn an entire distant tile into a different sea.
+	private static final double DEEP_START = 8, DEEP_END = 20, DEEP_BLEND = 0.68;
+
+	static int continuousWater(DhGroundLook look, double depth, boolean seaLevel) {
+		int tint = look.waterTint;
+		if (seaLevel && depth > DEEP_START) {
+			double f = Math.min(1, (depth - DEEP_START) / (DEEP_END - DEEP_START));
+			tint = DhGroundPalette.mix(tint, DhGroundLook.UNKNOWN.waterTint, DEEP_BLEND * f * f * (3 - 2 * f));
+		}
+		double q = Math.max(0, Math.min(BED.length - 1, depth / 8 - 0.5));
+		int b = (int) q, bed = b == BED.length - 1 ? BED[b] : DhGroundPalette.mix(BED[b], BED[b + 1], q - b);
+		double low = Math.floor(depth);
+		int water = DhGroundPalette.vanillaWater(tint, low, bed);
+		if (low < 15 && depth > low)
+			water = DhGroundPalette.mix(water, DhGroundPalette.vanillaWater(tint, low + 1, bed), depth - low);
+		return compensateWaterLight(water);
+	}
+
+	private static int compensateWaterLight(int v) {
 		double k = 255.0 / DhGroundMeshMath.WATER_LIGHT;
 		return (int) Math.min(255, Math.round((v >> 16 & 255) * k)) << 16 | (int) Math.min(255, Math.round((v >> 8 & 255) * k)) << 8 | (int) Math.min(255, Math.round((v & 255) * k));
 	}
@@ -283,7 +309,7 @@ public final class DhGroundMeshColours {
 		int[] correctedKinds = t.cornerFrom != null || t.heightFrom != null ? DhGroundColours.kinds(t) : null;
 		int[] out = new int[2 * side * side];
 		// (meshArt, Fable 11-24: the restrained palette, DhGroundPalette)
-		boolean art = com.yourname.radaraddon.dhground.DhGroundConfig.meshArt();
+		boolean art = DhGroundConfig.meshArt(), upgrade = DhGroundConfig.meshVisualUpgrade();
 		double sample = (double) t.cell() / DhGroundColours.SUB, wx0 = (double) t.tx * t.size(), wz0 = (double) t.tz * t.size();
 		// (r10, Fable: r3's average within the tile broke at tile edges, squares on the sea: the depth now from the ground's
 		// height as the mesh draws it (its corners shared with the tiles about), 3 x 3 a sample, by 8 blocks a band, fractional)
@@ -348,8 +374,10 @@ public final class DhGroundMeshColours {
 				// (water 11-24, user: "the border line must go": the water as vanilla's real chunks show it from above (the biome's
 				// water colour through the water texture over the lit bed, DhGroundPalette.vanillaWater), not the art's own steel
 				// blue; the air over it in the shader as before. Ice where the biome freezes at the sea, its leads this water)
-				int open = seenWater(look, depth[si * side + sj], band);
 				double waterY = localWater ? com.yourname.radaraddon.dhground.DhGroundWater.surface(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB) : t.sea;
+				int open = upgrade && kind >= DhGroundColours.WATER
+						? continuousWater(look, bedDepth[si * side + sj], Math.abs(waterY - t.sea) < 0.5)
+						: seenWater(look, depth[si * side + sj], band);
 				int water = art && look.snowFrom <= waterY + 1 ? iceArea(open, wx0 + si * sample, wz0 + sj * sample, sample) : open;
 				// (truth, Fable 11-24: the world's own top where the server read it; ground only, the water's face as before but ice)
 				int truth = t.truth == null ? 0 : t.truth[si * side + sj];
@@ -433,7 +461,7 @@ public final class DhGroundMeshColours {
 			dirty(t.tier, 0, x0, z0, side, side);
 			dirty(t.tier, 1, x0, z0, side, side);
 		}
-		BLUR[t.tier] = !sharp;
+		BLUR[t.tier] = !sharp || (slots() && DhGroundConfig.meshVisualUpgrade());
 		// (meshBatchUpload off: at once, as before)
 		if (!com.yourname.radaraddon.dhground.DhGroundConfig.meshBatchUpload()) lastFlushBytes = flush();
 	}
@@ -513,7 +541,7 @@ public final class DhGroundMeshColours {
 
 	/**
 	 * Tile t's border (its block at x0, z0) from its four neighbours' edges where they have blocks, and their borders toward it
-	 * from its edges (those strips uploaded); its own edge repeated where there is none; the corners its corner sample.
+	 * from its edges (those strips uploaded); its own edge repeated where there is none; diagonal neighbours exchange their 2 x 2 corners too.
 	 */
 	private static void borders(DhGroundTile t, NativeImage img, int x0, int z0, int tex) {
 		int side = DhGroundColours.SIDE;
@@ -544,11 +572,30 @@ public final class DhGroundMeshColours {
 				else dirty(t.tier, tex, nx0, dz > 0 ? nz0 - B : nz0 + side, side, B);
 			}
 		}
-		for (int a = 0; a < B; a++) for (int b = 0; b < B; b++) {
-			img.setPixelRGBA(x0 - B + a, z0 - B + b, img.getPixelRGBA(x0, z0));
-			img.setPixelRGBA(x0 + side + a, z0 - B + b, img.getPixelRGBA(x0 + side - 1, z0));
-			img.setPixelRGBA(x0 - B + a, z0 + side + b, img.getPixelRGBA(x0, z0 + side - 1));
-			img.setPixelRGBA(x0 + side + a, z0 + side + b, img.getPixelRGBA(x0 + side - 1, z0 + side - 1));
+		// At a four-tile junction a bilinear tap needs the diagonal tile, too. The
+		// neighbour may occupy any slot. Exchange *interior* texels in both directions
+		// so the last tile arriving fixes all four corners regardless of arrival order.
+		boolean stitch = DhGroundConfig.meshVisualUpgrade();
+		for (int dx = -1; dx <= 1; dx += 2) for (int dz = -1; dz <= 1; dz += 2) {
+			Integer ns = stitch ? SLOT.get(DhGroundTile.key(t.tier, t.tx + dx, t.tz + dz)) : null;
+			int x = x0 + (dx < 0 ? -B : side), z = z0 + (dz < 0 ? -B : side);
+			if (ns == null) {
+				int own = img.getPixelRGBA(x0 + (dx < 0 ? 0 : side - 1), z0 + (dz < 0 ? 0 : side - 1));
+				for (int a = 0; a < B; a++) for (int b = 0; b < B; b++) img.setPixelRGBA(x + a, z + b, own);
+				continue;
+			}
+			int nx = ns % PER * PITCH + B + (dx < 0 ? side : -B);
+			int nz = ns / PER * PITCH + B + (dz < 0 ? side : -B);
+			boolean changed = false;
+			for (int a = 0; a < B; a++) for (int b = 0; b < B; b++) {
+				img.setPixelRGBA(x + a, z + b, img.getPixelRGBA(nx + dx * B + a, nz + dz * B + b));
+				int own = img.getPixelRGBA(x - dx * B + a, z - dz * B + b);
+				if (img.getPixelRGBA(nx + a, nz + b) != own) {
+					img.setPixelRGBA(nx + a, nz + b, own);
+					changed = true;
+				}
+			}
+			if (changed) dirty(t.tier, tex, nx, nz, B, B);
 		}
 	}
 
@@ -626,6 +673,7 @@ public final class DhGroundMeshColours {
 	 * last (PL-025 §8 ⑤: low down the three nearest tiers sharp, the stand-ins among them too: their blur was mostly LINEAR).
 	 */
 	static void bind(int t, boolean sharp) {
+		if (slots() && DhGroundConfig.meshVisualUpgrade()) sharp = false;
 		if (TEXTURES[t] != null && !Boolean.valueOf(sharp).equals(SHARP[t])) {
 			TEXTURES[t].setFilter(!sharp, false);
 			if (WATER[t] != null) WATER[t].setFilter(!sharp, false);

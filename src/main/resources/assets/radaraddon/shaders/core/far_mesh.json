@@ -38,6 +38,8 @@
     }
   ],
   "uniforms": [
+    { "name": "FarSurface", "type": "float", "count": 4, "values": [0, 0, 0, 1] },
+    { "name": "FarPlan", "type": "float", "count": 4, "values": [0, 0, 0, 0] },
     {
       "name": "FarPreviewMask",
       "type": "int",
