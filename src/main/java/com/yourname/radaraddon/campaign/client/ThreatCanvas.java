@@ -168,6 +168,11 @@ public final class ThreatCanvas {
         quad(tx(x1,y1),ty(x1,y1),tx(x2,y2),ty(x2,y2),Math.max(minPx,width*unit()),rgb,opacity*alpha);
     }
 
+    /** Project a pre-triangulated map face without rebuilding an ear-clipping polygon per frame. */
+    void mapTriangle(double x0,double y0,double x1,double y1,double x2,double y2,int rgb,float opacity) {
+        tri(tx(x0,y0),ty(x0,y0),tx(x1,y1),ty(x1,y1),tx(x2,y2),ty(x2,y2),rgb,opacity*alpha);
+    }
+
     public void stroke(double[] pts, boolean closed, double w, int rgb, float al) {
         if (al * alpha <= 0.01f) return;
         int n = pts.length / 2;

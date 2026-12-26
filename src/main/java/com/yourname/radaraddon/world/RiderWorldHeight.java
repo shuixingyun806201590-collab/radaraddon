@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.world;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.parachute.ParachuteEntity;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsAheadConfig;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -53,12 +54,18 @@ public final class RiderWorldHeight {
                 && missingWorldColumn(player, level, x >> 4, z >> 4);
     }
 
+    /** Transfer only the eye probe across ejection, never the seat's other read scopes. */
+    public static boolean wallPassenger(ServerPlayer player) {
+        Entity seat = player.getVehicle();
+        return seat instanceof ParachuteEntity canopy ? canopy.openingAfterEjection(player) : fluidPassenger(player, seat);
+    }
+
     /** Entity.isInWall uses a thin eye slab. A mounted eye can be outside the body
      * during seat motion. Keep all loaded cells and all shipyard reads intact. */
     public static boolean missingWallCell(ServerPlayer player, ServerLevel level, BlockPos pos) {
         if (missingFluidCell(player, level, pos)) return true;
         if (player instanceof net.minecraftforge.common.util.FakePlayer || player.level() != level
-                || !fluidPassenger(player, player.getVehicle())) return false;
+                || !wallPassenger(player)) return false;
         var eye = player.getEyePosition();
         AABB body = player.getBoundingBox();
         double half = Math.min(1.0, player.getBbWidth() * 0.8F * 0.5);
@@ -69,7 +76,17 @@ public final class RiderWorldHeight {
                 && x + 1.0 > eye.x - half && x <= eye.x + half
                 && y + 1.0 > eye.y - 0.0000005 && y <= eye.y + 0.0000005
                 && z + 1.0 > eye.z - half && z <= eye.z + half
-                && missingWorldColumn(player, level, x >> 4, z >> 4);
+                && missingWallColumn(player, level, x >> 4, z >> 4);
+    }
+
+    private static boolean missingWallColumn(ServerPlayer player, ServerLevel level, int cx, int cz) {
+        if (!(player.getVehicle() instanceof ParachuteEntity canopy)) return missingWorldColumn(player, level, cx, cz);
+        if (level.getClass() != ServerLevel.class || level.isDebug() || !level.getServer().isSameThread()
+                || !VsAheadConfig.riders() || level.getChunkSource().getChunkNow(cx, cz) != null) return false;
+        var feet = player.blockPosition();
+        return Math.abs((long) (feet.getX() >> 4) - cx) <= 1 && Math.abs((long) (feet.getZ() >> 4) - cz) <= 1
+                && !VsPhysics.isShipyardBlock(level, canopy.blockPosition()) && !VsPhysics.isShipyardBlock(level, feet)
+                && !VS2ReflectionHelper.isOfficialShipyardChunk(level, cx, cz);
     }
 
     public static boolean missingWorldColumn(ServerPlayer player, ServerLevel level, int cx, int cz) {

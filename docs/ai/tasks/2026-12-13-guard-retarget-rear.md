@@ -40,7 +40,7 @@
 - [死亡生命周期](../../../tools/ai/guard_casualty_20261213/README.md)：实际core/casualty/rules/life/reset，20场景154断言；旧core接线14失败/6通过；旧池reset接线1失败/19通过。原生callback和结算[另验](../../../tools/ai/guard_casualty_review_20261213/README.md)12场景32断言，删AFTER gate的显式mutation产生2行为失败（不冒充历史源码）。
 - [物理弹塔](../../../tools/ai/turret_blowoff_20261213/README.md)：802断言，包括完整solver653、真实MC snapshot20、实际handover16场景129；API编译与TAOV/Create/CBC固定原文来源分开记录。
 - 前轮创造主人资产：最终真实core→controller→targets复验24场景72断言；最终接敌复验30场景164断言，输出在本卡evidence，未覆盖历史结果。235条旧目标/步兵规则与8类API先前复验保留。
-- 完整构建实际执行 `bash gradlew reobfJar --offline --console=plain`：缺Gradle8.1.1发行包且下载报 `Network is unreachable`，在wrapper/bootstrap前置阶段失败，未进入compileJava/reobf/seal，无新jar及部署。见 [构建日志](../evidence/guard-retarget-rear-20261213/gradle-reobf.log)。
+- 完整构建实际执行 `bash gradlew reobfJar --offline --console=plain`：缺Gradle8.1.1发行包且下载报 `Network is unreachable`，在wrapper/bootstrap前置阶段失败，未进入compileJava/reobf/seal，无新jar及部署。见 [构建结果摘要](../evidence/guard-retarget-rear-20261213/gradle-reobf.json)。
 - `workspace.py check`仍受既有交接/索引超预算和局部快照缺少其他模块链接/ai-sense checker影响；新两条经验均小于5KiB，未重排其他会话任务。所有行为/API边界及实机待验明确写在各suite。
 
 ## 5. 原机验收与部署要求

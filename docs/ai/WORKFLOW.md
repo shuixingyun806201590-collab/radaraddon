@@ -1,23 +1,23 @@
-# GPT / Grok 共用工作流程
+# radaraddon 协作流程
 
 仅首次采用或流程不清时读本页；每次任务从根 `AGENTS.md` 和短交接开始。用户明确指令优先。
 
 ## 分工与任务卡
-- 用户决定方向、玩法和取舍。各模型分工、派单与升档规则见 [AGENTS-ROSTER](AGENTS-ROSTER.md)；具体任务以卡头"执行 / 审查"为准。
-- 链路：策划卡（`plans/`，[模板](templates/plan-card.md)，Claude Fable 5.1）→ 用户拍板 → 任务卡（[模板](templates/task.md)）→ 执行 → [审查](REVIEW.md) → 合并整合线 → 部署 → 实测 → 技术卡/经验。积压与路线：[BACKLOG](BACKLOG.md)、[ROADMAP](ROADMAP.md)；积分：[scoreboard](scoreboard.md)。
+- 遵循[协作分工](AGENTS-ROSTER.md)。用户拍板方向与取舍，Gemini 负责策划、视觉评审及施工提示词，GPT 负责实现、构建与验证。
+- 按需使用[策划卡](templates/plan-card.md)、[界面卡](templates/ui-card.md)和[任务卡](templates/task.md)。计划见[积压清单](BACKLOG.md)和[路线图](ROADMAP.md)，复盘见[积分记录](scoreboard.md)。
 - 写卡前搜 [技术卡索引](../../工作经验/tech/INDEX.md)；反复修不好、跨模块、刷物品、崩服坏档的问题按 [技术卡模板](templates/tech-card.md) 建卡。
 - 不自动派发到其他模型。没有文件访问能力的 AI 应说明缺少哪些输入，不能假称读过源码或测过游戏。
 - 跨 AI 交接、复杂功能、反复 debug 使用 `docs/ai/tasks/<日期>-<主题>.md`；复制 `templates/task.md` 填写。一处很小的修正可直接在交接留一句结果，不制造大量文档。
 - 任务卡就是实施提示词：目标、相关入口、接口约定、范围、验收、当前证据。转交时发送任务路径和本轮目标，不复述全部聊天与全仓库。
 - 关键细节一次问 1–3 个；能从源码确认的技术事实自行确认。未回答的玩法取舍写明假设，影响架构或授权的不能靠超时当成同意。
 - 跨 AI 的核心改动按“实现 → 审查 → 验证 → 已授权发布”交付；任务卡写明本轮负责哪一步。技术审查不是重复向用户索要部署许可。
-- 同一任务只保留一张卡；GPT 审查和 Grok 返修都更新它。审查读实际差异、证据与验收结果，不能只读实现者总结。
+- 同一任务共用一张卡，评审、实现和返修都更新它。审查要核对实际差异、证据与验收结果。
 - 卡头必须有 **构建负责人** 和 **源码提交**（分支+hash）；不能用 jar hash 代替源码版本。
-- **审卡与审代码分开**（用户 2026-10-15 定）：Opus 写的任务卡必须交 **Fable 审卡**后才能开工；按卡落实的代码，写卡的 Opus 可以自己审。实现者不审自己的实现、不填审查通过。
+- Gemini 根据已定方案和截图做视觉评审。独立[代码审查](REVIEW.md)由执行以外的会话完成，执行者只填写自检。
 
 ## 读取与输出预算
 - 每个新任务读入口、短交接、本任务卡；同一任务继续时只补变化部分。接手、共享文件修改或打包前重读交接。
-- 按关键词查 `工作经验/INDEX.md`，再读命中的 1–2 条经验；按 `MODULES.md` 定位目录。
+- 从 `工作经验/INDEX.md` 进入对应主题，按关键词找出 1–2 条相关经验。按 `MODULES.md` 定位目录。
 - 默认搜索 `src/main`、具体配置目录、经验索引；不要从 `D:/5` 全树扫起，避开反编译树、备份、build、libs、saves、旧日志。
 - 先 `rg -n` 查符号/错误，再读命中附近 40–100 行；找不到才扩大范围。首次架构盘点可例外。
 - 日志先 `python tools/ai/workspace.py log <路径>`，再按摘要行号读原文；只保留一次完整代表堆栈。摘要不替代根因验证。
@@ -62,4 +62,4 @@
 低频关键错误可加 `--match NoClassDefFoundError` 或其他症状词，避免被刷屏噪声挤出摘要。
 `python tools/ai/workspace.py check` 检查入口体积、内部链接和经验/任务预算，不修改任何文件。
 
-入口保持短、分层加载的依据：[官方 AGENTS.md 说明](https://learn.chatgpt.com/docs/agent-configuration/agents-md)。Grok 是否自动读取由其所在客户端决定，必要时明确要求它读根入口。
+各会话先读根入口。客户端读取方式见[官方 AGENTS.md 说明](https://learn.chatgpt.com/docs/agent-configuration/agents-md)。

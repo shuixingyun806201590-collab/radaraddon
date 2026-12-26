@@ -1,5 +1,6 @@
 import java.util.Arrays;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.spongepowered.asm.launch.MixinBootstrap;
@@ -30,7 +31,15 @@ public final class DhUploadWeave extends ProbeService {
             if (method.name.equals("uploadRenderDataToGpuAsync")) {
                 if (call.name.equals("getAndIncrement")) increment++;
                 if (call.name.equals("getPoolSize")) { assert increment == 1; pool++; }
-                if (call.name.contains("$uploadLimit")) { assert pool == 1; admission++; }
+                if (call.name.contains("$uploadLimit")) {
+                    assert pool == 1;
+                    // DH branches to the admitted path for oldCount <= limit.
+                    // A -1 limit must fall through to the original rollback.
+                    var compare = op.getNext();
+                    while (compare.getOpcode() < 0) compare = compare.getNext();
+                    assert compare.getOpcode() == Opcodes.IF_ICMPLE;
+                    admission++;
+                }
                 if (call.name.equals("decrementAndGet")) { assert admission == 1; rollback++; }
             } else if (method.name.startsWith("lambda$uploadRenderDataToGpuAsync")
                     && call.name.equals("decrementAndGet")) complete++;

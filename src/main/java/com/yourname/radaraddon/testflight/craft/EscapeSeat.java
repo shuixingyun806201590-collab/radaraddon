@@ -137,7 +137,7 @@ public final class EscapeSeat extends Entity implements IEntityAdditionalSpawnDa
             if(!canopy.isAddedToWorld() || rider.getVehicle()!=canopy){
                 canopy.discard();
                 rider.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING,1200,0,false,false));
-            }
+            }else canopy.markEjection(rider);
         }
     }
     private Vec3 ridePoint(int tick){

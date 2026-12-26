@@ -4,6 +4,7 @@
 - 环境：Minecraft 1.20.1 / Forge 47.3.32 / VS 2.3 beta.10 / Slice & Dice 3.2.0，Java21；2026-12-11。
 - 检索词：低空转弯、PAC后TPS、wetAir、getChunkBlocking、seat_2、findSupportingBlock、MixinMerged。
 - 来源：[任务卡](../../docs/ai/tasks/2026-12-11-flight-stalls.md)；外部实机数据 D:/CodexBuilds/flight-stalls-1211/runs。
+- 交战时另查 [导弹地形采样、PAC 预取、道路与城镇规划、SamMesh 法线及士兵顶点](flight-combat-load.md)。
 
 ## 已确认的事实
 
@@ -29,11 +30,7 @@ SeatblockBlock.sit 在座椅原方块坐标创建 Seat2Entity，正常 startRidi
 5. 低空诊断841ms长帧仅188ms线程CPU、无GC暂停，且整机CPU曾99%；不能把所有长帧都归为GC。背景桌面、线程竞争和图形提交仍需对照验证。
 6. JFR默认ThreadPark阈值会漏掉managed-block内部短轮询；没有>20ms park不等于没有等块。结合真实日志、服务器CPU/墙钟和调用点判断。
 
-## 导弹地形采样的持续开销
-
-AmmoHeightWorker的9×9网格复用ContinentNativeColumns逐线程64-buffer，保留采样和snapshot失效；真实MC573项/整包324点差分过。微测收益不等于交战流畅；道路/城市稠密度边界见[高度缓存](terrain-height-cache-density.md)。
-
-独立Forge mapped runtime仅Bootstrap不足：必须初始化真实BlockState.initCache，并断言石头solid、水非solid和采样海陆高度非空；否则新旧两侧都会回最小高度，形成假的等价通过。首轮此类成绩已作废。工具tools/ai/flight_stalls_1211/test_ammo_height_cache.py固定旧源码ref，避免提交后把新路径误作基线。
+## 乘员读取入口与碰撞回归
 
 入口：RiderWorldHeight、MixinEntityRiderNoSyncChunk、MixinEntityWetAirNoWait、WetAirReadTransform、FlightReadScope；专项 tools/ai/flight_stalls_1211。
 
@@ -41,11 +38,3 @@ AmmoHeightWorker的9×9网格复用ContinentNativeColumns逐线程64-buffer，�
 
 眼部旧MixinContraptionEyeFluid漏真实乘员；pending票不算FULL。WALL只包原anyMatch，已加载墙仍true；floor保留float 0.2F。travel自身液体、摩擦、攀爬feet缓存及getOnPos前序support读须分别审；临时AIR不得写feet缓存。body小扫掠/雨水原feet和头顶格保留FULL与短路；VS船坞/HEAD及远处support保持原读。
 气泡179项、travel/feet/support1222项、熔岩3251项及组合封存启动过；熔岩仅加强原守卫FULL，保留RNG/点火。074408为56FPS/20TPS，仍checkInsideBlocks等611ms；103949交战同链845ms。该方法原hasChunksAt只验票，区域缺FULL应延迟整次回调，不能给entityInside伪造AIR；inside专项待最终记录见卡。不能凭单轮无长park断言解决，或把GC对照所有停顿归因GC。
-
-## PAC重复预取（2026-12-11）
-
-CampaignCombat的v是格/tick，已有v×20显式预取；兼容queryFlight仍按1/80秒子步把segment×80再预取，主推进距离因此被扩大4倍，命中确认还可再次追加。改走queryFlightPrepared关闭这次隐式预取，保留ships=null和原碰撞/缺块规则；不能用空ships列表代替，否则会切换碰撞语义。70a934529真实Provider/旧版对照34项、reobf/seal过；单改预取距离的旧实飞并未稳定提高FPS，不能称全部TPS/FPS根因已解决。
-
-后台road/town规划虽脱离主线程，仍可持续占核并大量分配；同探针暂缓/恢复曾复现FPS17.88→13.89。a224在两个异步任务内绑定合作式工作/休息，主线程未绑定直接返回、scope退出清理，RoadPlanner保持进度并将硬超时20→40min。19项线程/中断/计时检查与构建过；这是生成速度换前台资源，非硬CPU配额，也不能以此代替实飞验收。
-
-SamMesh逐面四顶点若法线raw bits完全相同，可仅做一次法线矩阵变换；不同/正负0仍逐顶点，勿丢法线或改变模型LOD。士兵三个SamNode循环也可走完整vertex路径，保留consumer/endVertex扩展、动画和光照。2980真实MC572项属性/normal bits/顺序检查与封存过；降低重复计算不等于已证明FPS提升。

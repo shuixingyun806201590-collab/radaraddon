@@ -81,8 +81,14 @@ check("if(d.ruins.size()>=MAX_RUINS){" in nuke, "fallout list is bounded")
 # 7. map
 check('data.put("ruins",fallout)' in rd("CampaignIntel.java"), "snapshot carries fallout zones")
 cli = re.sub(r"//[^\n]*", "", rd("client/CampaignClient.java"))
-check('state.getList("ruins",10)' in cli and '"核污染"' in cli and '"战术灰区"' in cli
-      and 'n.getList("ruins",10).size()>256' in re.sub(r"\s+", "",cli), "map distinguishes expired zones, oversized lists rejected")
+layer = rd("client/XaeroFallout.java")
+disc = rd("client/XaeroFalloutDisc.java")
+check('state.getList("ruins",10)' in cli and 'n.getList("ruins",10).size()>256' in re.sub(r"\s+", "", cli),
+      "map retains the previous ruins on delta and rejects oversized lists")
+check('fallout.update(' in cli and 'fallout.draw(' in cli and 'fallout.labels(' in cli
+      and 'getBoolean("active")' in layer and '战术灰区' in layer and '核辐射' in disc
+      and 'FalloutTint.remaining(' in layer and 'hatch(' in layer and 'ring(' in layer,
+      "map distinguishes expired zones and renders server-timed radiation with hatching and dashes")
 # 8. HE credit for placed components (the block-loss kill had no shooter)
 col = rd("CampaignCollision.java")
 check("CampaignCombat.damage(l,u,damage,owner)" in col and "u.damage.merge(" in rd("CampaignCombat.java"),

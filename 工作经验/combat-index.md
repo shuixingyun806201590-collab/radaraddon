@@ -1,0 +1,60 @@
+# 飞行、武器与作战
+
+[返回修复经验索引](INDEX.md)
+
+## 机载雷达、光电与飞行控制
+
+- `机载雷达 近处消失 拉远出现 雷达屏中心点不中 黄框没出现 红外圈一直捕获中 临近雷达串图 高速 NONE S0 红外探针 空中分类未通过 TAOV默认船舶 1200m 雷达贴脸 丢失后 SLV`→[近距离航迹显示](lessons/airborne-close-contact-display.md)
+- `超速飞机 X 预热圈停在原地 挂架数据中断回中`→[机载预热圈逐帧投影](lessons/aam-warmup-render-pose.md)
+- `AESA漏点 干扰框冻结 TWS窄窗 ESM续龄 PPI点不中 型号/量程/候选扩展`→[机载观测](lessons/airborne-observation-hud.md)
+- `机载HUD重复读数 REJ丢目标 告警 地空大小筛选 僚机分类副本 误归因普通卡顿`→[HUD开销归因](lessons/airborne-hud-cost-attribution.md)
+- `光电 运镜 三圈 飞控 L/F`→[光电](lessons/eo-observation-authority.md)、[T 机位左右、光点投弹与响应](lessons/flight-photo-optics.md)
+- `F15 控制学 seatblock 乘员漂移 高速弹射 换座 EscapeRide 弃机 CrashRide 通用固定翼 俯仰反向 油门超调 高速翻摆 隐式气动阻尼`→[实飞校准](lessons/f15-controlcraft-native-flight.md)
+- [头盔 HUD C 飞控读数与雷达重叠](lessons/helmet-hud-c.md)
+
+## 挂架、导弹与命中判定
+
+- `雷达弹擦过玩家VS 红外命中 无anchor 同目标重捕 snap空停扫 radar-flight 分频hold 连续舵令 control_exit`→[雷达船体近炸与重捕](lessons/radar-player-vs-fuze-reacquire.md)
+- `静态船回调 超时丢命中 靶墙干扰`→[原生接触结果](lessons/native-contact-publication.md)
+- `HUD干扰弹 四联挂架分组 旋风APU6首发丢架/不跟光点`→[挂架发射与分组](lessons/hud-rack-live-ammo.md)
+- `导弹过靶 AGM回追 关车悬停`→[气动](lessons/missile-aero-energy.md)；`弹入海`→[海面](lessons/fleet-sea-level.md)；`目标点-64 抢锁`→[ONX](lessons/onx-target-point.md)
+- 红外/AI/乘员→[排错](lessons/ir-ai-vehicle-capture.md)
+- `固定VS CAPT后打不中 擦过绕圈 目标点随弹偏移 离架MEMORY 无引擎热 旧船位 AamOrient反号 挂架锁太阳 2度60tick太阳延迟`→[红外发射接续](lessons/ir-rack-flight-handoff.md)
+- `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered`→[适配](lessons/munition-adapter-audit.md)
+- `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何`→[寻的接触](lessons/munition-guidance-contact.md)
+- `滑翔定速 舵角存档 预测过期 未知高度 封存测试`→[控制预测](lessons/munition-control-prediction.md)
+- `逻辑弹 UUID 区块 弹轴 舰速 座椅 尖啸 音爆 拖尾`→[逻辑弹](lessons/munition-runtime.md)、[越区与声音](lessons/hse-flight-presentation.md)、[高速弹平滑](lessons/flight-stamped-poses.md)
+- `EVENT 169 租约全表扫描 等待永不过期 owns kind3`→[EVENT](lessons/munition-event-leases.md)；替身过G1/G2
+- `虚拟弹/扫射特效 烟预算 高度代次 ID冲突`→[特效高度](lessons/munition-fx-height.md)
+- `机炮吊舱 开一炮卡一下 CBC穿甲高爆`→[吊舱弹](lessons/gun-pod-cbc.md)
+- `CBC TAOV 炮弹消失 鱼雷 船坞 pin discard`→[弹坐标](lessons/projectile-shipyard.md)；`炮射哑弹`→[碰炸](lessons/hull-contact-fuze.md)；`巨炮没坑多方块`→[重置](lessons/naval-gun-reset.md)；`舰船AI核心 敌我 炮塔`→[SH-3](lessons/ship-ai-player-core.md)/`浮力`→[SH-4](lessons/ship-ai-buoyancy.md)
+- `武器栏合并 舰空绑垂发 rackKind 复合挂架新弹 冷离架`→[自有kind](lessons/fleet-rack-kinds.md)；`四联装 构件库存 局部坐标 扣弹同步`→[四联装](lessons/quad-moving-inventory.md)
+
+## 地面载具与步兵
+
+- `GroundTacGun.ammo IFV8 遥测空指针` → [车辆状态崩溃](lessons/ground-telemetry-null.md)
+- [履带预览时钟](lessons/track-preview-clock.md)
+- `RPG 穿墙 穿船 首tick 枪口 12格` → [碰撞](lessons/rpg-collision.md)
+- `N90M Z90M 管理块 炮塔胶 只转炮管 创造模式不打步兵 玩家VS载具 APS四发 装填` → [近卫坦克火控](lessons/guard-tank-combat.md)；`击毁回正 车尾四块 炮塔爆反 殉爆 弹塔 RPG断履带` → [接续与损伤](lessons/guard-tank-damage.md)
+- `RPG打中无特效 爆反只消失 APS有弹空模型 VMOD蓝图`→[命中反馈与弹药外观恢复](lessons/rpg-aps-feedback.md)；源码/台架/API已验，实机待验
+- [TAOV 蓝图错位](lessons/taov-palette.md)
+- `本车在途 回收串弹 同弹观察仍线控`→[来源与视角](lessons/2026-12-02-crew-roster.md)
+- `伞兵没门 运输机半砖`→[蓝图门](lessons/para-blueprint-floor-door.md)
+- `摩托化 火炮 HE 全服名额 原生炮弹 卸载/维度交接` → [支援生命周期](lessons/motor-artillery-lifetime.md)；源码/台架/API已验，原机待验。
+
+## 战役、电台与 AI
+
+- `TAOV假驾驶员 多AI FPS 客户端遍历 seenBy`→[假驾驶员客户端工作裁剪](lessons/ai-fake-player-client-work.md)
+- `召唤AI 天气channel空指针 FakePlayer`→[假玩家发包保护](lessons/weather-fake-player-channel.md)
+- [战壕接驳与损毁](lessons/front-sites.md) · 战役身份/增援/回收→[领奖](lessons/campaign-identity.md)；`支线战区炸不掉`→[战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机 一船两单位`→[互不删](lessons/taov-campaign-separation.md)/[船主](lessons/campaign-hull-owner.md)；`工业维`→[维度](lessons/campaign-dimension.md)；`核弹锁节点、核爆灰区、重武器与防毒面具`→[3小时](lessons/campaign-nuke-lock.md)；岸舰RWR→[链路](lessons/campaign-asm-chain.md)；`来袭`→[CZ3](lessons/cz3-herald.md)
+- `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射`→[部署](lessons/ds-workbench-deployment.md)；V2未放行
+- `jh17/直升机/串台/战区机拉开距离`→[瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)/[RTS 双图/编制/心理/搜楼换窗/快移](lessons/radio-squads.md)/[接送与进近卡停](lessons/heli-flight.md)/[逼近](lessons/aggr1.md)
+
+## 操控与机械肢
+
+- [转桨、超载与弹射崩溃](lessons/seat-heli.md)
+- [跨城、转向、测试车身份与旧残骸](lessons/region-march.md)
+- [VSafe 施力计时冲突](lessons/vs-inducer-vsafe.md)
+- [腿型轮廓、步态直操、VS 预览、按键冲突、多人分工和四节以上关节](lessons/limb-studio.md)
+- [机械肢存档、跑跳、自动攻击、街区跨障与驾驶松键](lessons/limb-drive.md)
+- [触手反馈、悬吊、VS 抓取、铰链限位与移动俯瞄、光矛轴线与扫掠、光矛末段](lessons/limb-claw.md)
