@@ -70,6 +70,23 @@ final class DirectorHulls {
             out.endArray().endArray();
         }
         out.endArray();
+        // Keep the v2 hull tuple unchanged. Only record a dependency, never arbitrary BE NBT.
+        out.name("activeMounts").beginArray();
+        for (DirectorHullScan scan : scans) for (DirectorHullCell cell : scan.blocks) {
+            if (cell.active()) out.value(BlockPos.asLong(scan.x + cell.x(), scan.y + cell.y(), scan.z + cell.z()));
+        }
+        out.endArray();
+    }
+
+    final Set<Long> activeMounts = new HashSet<>();
+
+    void readMounts(JsonReader in) throws IOException {
+        in.beginArray();
+        while (in.hasNext()) {
+            if (activeMounts.size() >= CELLS || !activeMounts.add(in.nextLong()))
+                throw new IOException("活动部件数量或坐标无效");
+        }
+        in.endArray();
     }
 
     void read(JsonReader in) throws IOException {
@@ -107,7 +124,7 @@ final class DirectorHulls {
     final Map<Long, ReplayVec3> origins = new HashMap<>();
 }
 
-record DirectorHullCell(int x, int y, int z, BlockState state) {}
+record DirectorHullCell(int x, int y, int z, BlockState state, boolean active) {}
 
 final class DirectorHullScan {
     final long id;
@@ -137,7 +154,11 @@ final class DirectorHullScan {
             if (chunk == null || level.isOutsideBuildHeight(pos)) { missing = true; continue; }
             BlockState state = chunk.getBlockState(pos);
             if (!state.isAir()) {
-                blocks.add(new DirectorHullCell(dx, dy, dz, state));
+                var be = state.hasBlockEntity() ? chunk.getBlockEntities().get(pos) : null;
+                boolean active = be instanceof com.yourname.radaraddon.limb.LimbBaseBlockEntity limb && limb.assembled()
+                        || be instanceof com.simibubi.create.content.contraptions.bearing.MechanicalBearingBlockEntity bearing
+                        && bearing.isRunning();
+                blocks.add(new DirectorHullCell(dx, dy, dz, state, active));
                 count++;
             }
         }

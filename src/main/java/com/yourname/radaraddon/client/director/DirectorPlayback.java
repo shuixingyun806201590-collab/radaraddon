@@ -31,6 +31,9 @@ import java.util.*;
 final class DirectorPlayback implements AutoCloseable {
     private final ClientLevel level;
     private final DirectorOutput output;
+    private final Map<Long, List<DirectorMount>> mounts;
+    private long waitingSince;
+    private int warm;
     private final ReplayMeshes meshes = new ReplayMeshes();
     private final PoseStack modelPose = new PoseStack();
     private final MultiBufferSource.BufferSource buffers = MultiBufferSource.immediate(new BufferBuilder(262144));
@@ -46,6 +49,7 @@ final class DirectorPlayback implements AutoCloseable {
     DirectorPlayback(ClientLevel level, DirectorOutput output) {
         this.level = level;
         this.output = output;
+        mounts = DirectorMount.index(output.hulls);
     }
 
     void sample(double tick) {
@@ -65,7 +69,43 @@ final class DirectorPlayback implements AutoCloseable {
         return !drawing && entity.level() == level && hidden.contains(DirectorScene.entityId(entity));
     }
 
+    // Never publish a static substitute as a successful replay of a moving assembly.
+    // Leave the ordinary renderer running while the client receives the source ship.
+    private boolean resident() {
+        for (var actor : actors) {
+            if (!actor.kind().equals("ship") || !actor.id().startsWith("ship_")) continue;
+            long id = Long.parseLong(actor.id().substring(5));
+            var required = mounts.get(id);
+            if (required == null) continue;
+            var ship = VsPhysics.clientShip(level, id);
+            String reason = null;
+            if (!(ship instanceof ShipObjectClient client) || !nearPivot(actor, client)) reason = "原船未加载或已回收";
+            else if (client.getTransformProvider() != null) reason = "船体正由其他视角接管";
+            else for (DirectorMount part : required) {
+                if (!part.ready(level, id)) {
+                    reason = "部件未同步或已改变 " + part.block() + " " + part.pos();
+                    break;
+                }
+            }
+            if (reason != null) {
+                long now = System.nanoTime();
+                if (waitingSince == 0) {
+                    waitingSince = now;
+                    RadarAddonMod.LOGGER.warn("[DirectorTrace] waiting ship={} required={} reason={} staticFallback=false", id, required.size(), reason);
+                }
+                if (now - waitingSince > 5_000_000_000L)
+                    throw new IllegalStateException("船 " + id + " " + reason + "，请在原船仍在场时导出，已回收需重新录制");
+                warm = 3;
+                return false;
+            }
+        }
+        waitingSince = 0;
+        if (warm > 0) { warm--; return false; }
+        return true;
+    }
+
     boolean begin() {
+        if (!resident()) return false;
         day = level.getDayTime();
         changed = true;
         level.getLevelData().setDayTime(output.take.dayTime(sourceTick));
@@ -93,6 +133,10 @@ final class DirectorPlayback implements AutoCloseable {
             fallback.put(id, actor);
         }
         return ready;
+    }
+
+    void trace(String shot, int frame, Vec3 camera) {
+        DirectorTrace.start(level, actors, fallback, output.hulls, shot, frame, camera);
     }
 
     private static boolean nearPivot(DirectorActor actor, ShipObjectClient ship) {
