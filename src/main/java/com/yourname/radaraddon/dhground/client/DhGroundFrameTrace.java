@@ -16,8 +16,8 @@ import net.minecraftforge.client.event.RenderLevelStageEvent;
  * stages' times within it (sky to solid blocks: vanilla's solid layer and Distant Horizons', which it draws at that layer's
  * head; solid to translucent; translucent to the level's end); this mod's parts (DhGroundFrameClock: tick, tiles come, render
  * stage, rings, asks, cover, colours, upload, swap); collections and their ms in the frame; the integrated server's last tick;
- * whether the mesh was on. CPU times on the render thread as the stages were reached, not the GPU's. Kept in arrays made at
- * the start (no allocation a frame); report(): the distribution, lows, spikes and the slowest 20 frames with what was in them;
+ * whether the mesh was on. CPU times on the render thread as the stages were reached, not the GPU's. Stored in fixed pages allocated
+ * on first use; report(): the distribution, lows, spikes and the slowest 20 frames with what was in them;
  * csv(): every frame. Render thread. Top-level (project rule).
  */
 final class DhGroundFrameTrace {
@@ -30,11 +30,21 @@ final class DhGroundFrameTrace {
 	private static final int C_START = 0, C_WHOLE = 1, C_STAGE = 2, C_PART = C_STAGE + STAGES, C_GC_N = C_PART + DhGroundFrameClock.ALL, C_GC_MS = C_GC_N + 1,
 		C_SERVER = C_GC_MS + 1, C_MESH = C_SERVER + 1, C_LANDING=C_MESH+1, C_TAIL=C_LANDING+8, C_FLIGHT=C_TAIL+DhGroundFrameTail.WIDTH, C_HEAP=C_FLIGHT+DhGroundMesh.FLIGHT_TRACE_WIDTH, C_COMBAT=C_HEAP+1, C_LIGHT=C_COMBAT+com.yourname.radaraddon.debug.CombatPerfProbe.WIDTH, C_GPU=C_LIGHT+com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_WIDTH, C_EXTRA=C_GPU+3, C_CONTEXT=C_EXTRA+5,
         C_VERIFY=C_CONTEXT+1, C_PRESENT=C_VERIFY+1, C_GENERATED=C_PRESENT+1,
-        C_DETAIL=C_GENERATED+1, C_GC_SPLIT=C_DETAIL+CombatPerfProbe.DETAIL_WIDTH, C_AIR=C_GC_SPLIT+FlightTraceGc.WIDTH, W=C_AIR+AirCombatProbe.WORDS;
+        C_DETAIL=C_GENERATED+1, C_GC_SPLIT=C_DETAIL+CombatPerfProbe.DETAIL_WIDTH, C_AIR=C_GC_SPLIT+FlightTraceGc.WIDTH, C_QUEUE=C_AIR+AirCombatProbe.WORDS, W=C_QUEUE+4;
     private static final long[] extra=new long[3];
     private static long allocStart;
     private static final long[] discarded=new long[com.yourname.radaraddon.debug.CombatPerfProbe.WIDTH];
-	private static long[] rows;
+	private static final int PAGE = 256;
+	private static final long[][] pages = new long[CAP / PAGE][];
+	private static long[] writablePage(int slot) {
+		int i = slot / PAGE;
+		if (pages[i] == null) pages[i] = new long[PAGE * W];
+		return pages[i];
+	}
+	static void release() {
+		java.util.Arrays.fill(pages, null);
+		n = 0;
+	}
 	private static int n;
 	private static boolean on, manual;
 	private static DhGroundStallSampler sampler;
@@ -53,24 +63,23 @@ final class DhGroundFrameTrace {
 	}
 	static String stopManual() {
 		if(!manual) return "[DhGround] no manual trace running";
-		FlightGpuTrace.stop(rows); stop(); manual=false;
-		DhGroundSeatedPlayerAudit.stop();
-		String name="farmesh-flight-"+System.currentTimeMillis();
 		try {
+			try { FlightGpuTrace.stop(); }
+			finally { manual=false; stop(); DhGroundSeatedPlayerAudit.stop(); }
+			String name="farmesh-flight-"+System.currentTimeMillis();
 			var dir=Minecraft.getInstance().gameDirectory.toPath();
 			java.nio.file.Files.writeString(dir.resolve(name+".txt"),report()+DhGroundSeatedPlayerAudit.report()+(sampler==null?"":sampler.report()));
-			java.nio.file.Files.writeString(dir.resolve(name+"-frames.csv"),csv());
+			writeCsv(dir.resolve(name+"-frames.csv"));
 			return "[DhGround] saved "+name+".txt and "+name+"-frames.csv ("+frames()+" frames)";
 		} catch(java.io.IOException e) { return "[DhGround] trace save failed: "+e.getClass().getSimpleName(); }
-		finally { sampler=null; }
+		finally { sampler=null; release(); }
 	}
 	private static long t0, frameStart;
 	private static final long[] STAMP = new long[STAGES];
 	private static FlightTraceGc gc;
 
 	static void start() {
-		if (rows == null) rows = new long[CAP * W];
-		n = 0;
+		release();
 		frameStart = 0;
 		gc = new FlightTraceGc(ManagementFactory.getGarbageCollectorMXBeans());
 		t0 = System.nanoTime();
@@ -108,7 +117,9 @@ final class DhGroundFrameTrace {
 		if (!on) return;
 		long allocated=DhGroundFrameClock.threadAllocated();
         if (frameStart != 0 && (!paused || manual)) {
-			int o = (n % CAP) * W;
+			int slot = n % CAP;
+			long[] rows = writablePage(slot);
+			int o = (slot % PAGE) * W;
 			java.util.Arrays.fill(rows,o+C_GPU,o+C_EXTRA,-1L);
             FlightGpuTrace.boundary(rows,o+C_GPU);
             System.arraycopy(extra,0,rows,o+C_EXTRA,3);
@@ -129,6 +140,7 @@ final class DhGroundFrameTrace {
 			rows[o + C_MESH] = DhGroundConfig_mesh() ? 1 : 0;
 			DhGroundMesh.landingTrace(rows,o+C_LANDING);
 			DhGroundMesh.flightTrace(rows,o+C_FLIGHT);
+			DhGroundMesh.queueTrace(rows, o+C_QUEUE);
 			rows[o+C_VERIFY] = DhGroundFrameTail.copy(rows,o+C_TAIL,t);
 			rows[o+C_CONTEXT] = FlightTraceContext.interval(frameStart, paused, rows[o+C_VERIFY]!=0);
 			// Heap in use (MiB) at this frame end: with ZGC near its maximum, collections run back to back and threads stall on allocation.
@@ -137,7 +149,7 @@ final class DhGroundFrameTrace {
 			n++;
 		} else {
             FlightTraceContext.interval(frameStart, paused, 0, 0);
-            FlightGpuTrace.boundary(rows,-1);
+            FlightGpuTrace.boundary(null,-1);
             com.yourname.radaraddon.debug.CombatPerfProbe.drain(discarded,0);
             CombatPerfProbe.drainDetails(null,0);
             AirCombatProbe.drain(null,0);
@@ -174,7 +186,8 @@ final class DhGroundFrameTrace {
 	}
 
 	private static long at(int i, int c) {
-		return rows[((n - frames() + i) % CAP) * W + c];
+		int slot = (n - frames() + i) % CAP;
+		return pages[slot / PAGE][(slot % PAGE) * W + c];
 	}
 
 	/** The distribution and the slowest frames, as text for the self-check's file. */
@@ -189,7 +202,8 @@ final class DhGroundFrameTrace {
         AirCombatReport air = new AirCombatReport(m);
 		for(int i=0;i<m;i++) {
 			context.add(at(i,C_WHOLE), (int)at(i,C_CONTEXT));
-            air.frame(at(i,C_START), at(i,C_WHOLE), at(i,C_CONTEXT), rows, ((n-m+i)%CAP)*W+C_AIR);
+            int slot = (n - m + i) % CAP;
+            air.frame(at(i,C_START), at(i,C_WHOLE), at(i,C_CONTEXT), pages[slot/PAGE], (slot%PAGE)*W+C_AIR);
 			pac+=at(i,C_COMBAT+com.yourname.radaraddon.debug.CombatPerfProbe.PAC_EVENTS);
 			fx+=at(i,C_COMBAT+CombatPerfProbe.CLIENT_FX_CALLS);
             burst+=at(i,C_COMBAT+CombatPerfProbe.SERVER_BURST_CALLS);
@@ -360,12 +374,25 @@ final class DhGroundFrameTrace {
         }
     }
 
-    static String csv() {
+    static void writeCsv(java.nio.file.Path file) throws java.io.IOException {
+		try (var writer = java.nio.file.Files.newBufferedWriter(file)) {
+			csv(writer);
+		}
+	}
+
+	static String csv() throws java.io.IOException {
+		var text = new java.io.StringWriter();
+		csv(text);
+		return text.toString();
+	}
+
+	private static void csv(java.io.Writer out) throws java.io.IOException {
 		StringBuilder b = new StringBuilder("t_ms,whole_ms,solid_ms,transl_ms,level_ms");
 		for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(',').append(DhGroundFrameClock.NAMES[p].replace(' ', '_')).append("_ms");
-		b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies,level_event_end_ms,render_end_begin_ms,render_end_done_ms,next_render_start_begin_ms,next_render_start_done_ms,flip_ms,poll_ms,flip_calls,poll_calls,render_thread_cpu_ms,level_end_events,low_cruise,cruise_pressure,colour_pending,ready_parts,truth_pending,requests_held_total,build_held_total,slow_flush_total,fence_busy_total,heap_used_mb,").append(com.yourname.radaraddon.debug.CombatPerfProbe.CSV).append(',').append(com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_CSV).append(",gpu_interval_ns,gpu_sky_level_ns,gpu_level_render_end_ns,after_entities_ns,after_block_entities_ns,after_particles_ns,render_alloc_bytes,gap_2s,context_flags,render_evidence,present_completed,generated_completed,").append(CombatPerfProbe.DETAIL_CSV).append(',').append(FlightTraceGc.CSV).append(',').append(AirCombatProbe.CSV).append('\n');
+		b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies,level_event_end_ms,render_end_begin_ms,render_end_done_ms,next_render_start_begin_ms,next_render_start_done_ms,flip_ms,poll_ms,flip_calls,poll_calls,render_thread_cpu_ms,level_end_events,low_cruise,cruise_pressure,colour_pending,ready_parts,truth_pending,requests_held_total,build_held_total,slow_flush_total,fence_busy_total,heap_used_mb,").append(com.yourname.radaraddon.debug.CombatPerfProbe.CSV).append(',').append(com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_CSV).append(",gpu_interval_ns,gpu_sky_level_ns,gpu_level_render_end_ns,after_entities_ns,after_block_entities_ns,after_particles_ns,render_alloc_bytes,gap_2s,context_flags,render_evidence,present_completed,generated_completed,").append(CombatPerfProbe.DETAIL_CSV).append(',').append(FlightTraceGc.CSV).append(',').append(AirCombatProbe.CSV)
+			.append(",request_keys_pending,build_dirty_tiers,building_tiers,resident_tiles\n");
 		int m = frames();
-        b.ensureCapacity(Math.min(32_000_000, m * 420));
+        b.ensureCapacity(36 * 1024);
 		for (int i = 0; i < m; i++) {
 			FrameDecimals.millis(b, at(i,C_START));
             FrameDecimals.millis(b.append(','), at(i,C_WHOLE));
@@ -397,10 +424,15 @@ final class DhGroundFrameTrace {
 			for(int k=0;k<com.yourname.radaraddon.debug.CombatPerfProbe.WIDTH;k++) b.append(',').append(at(i,C_COMBAT+k));
 			for(int k=0;k<com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_WIDTH;k++) b.append(',').append(at(i,C_LIGHT+k));
             for(int k=C_GPU;k<C_AIR;k++) b.append(',').append(at(i,k));
-            for(int k=C_AIR;k<W;k++) AirCombatProbe.append(b,at(i,k),k-C_AIR);
+            for(int k=C_AIR;k<C_QUEUE;k++) AirCombatProbe.append(b,at(i,k),k-C_AIR);
+			for(int k=C_QUEUE;k<W;k++) b.append(',').append(at(i,k));
 			b.append('\n');
+			if (b.length() >= 32768) {
+				out.write(b.toString());
+				b.setLength(0);
+			}
 		}
-		return b.toString();
+		out.write(b.toString());
 	}
 
     // Offline only. Missing split beans (e.g. a JVM exposing just combined collectors)

@@ -138,6 +138,10 @@ public final class DhGroundSelfCheck {
 	private static void finish(Minecraft mc) {
 		running = false;
 		DhGroundFrameTrace.stop();
+		try { save(mc); } finally { DhGroundFrameTrace.release(); }
+	}
+
+	private static void save(Minecraft mc) {
 		double minutes = (System.nanoTime() - startNanos) / 60e9;
 		out.append("\n== results (").append(String.format(Locale.ROOT, "%.1f", minutes)).append(" min) ==\n");
 		if (route) for (int l = 0; l < LEGS.length; l++) part(String.format(Locale.ROOT, "h%.0f %.0f m/s", LEGS[l][0], LEGS[l][1]), l);
@@ -156,7 +160,7 @@ public final class DhGroundSelfCheck {
 		String name = "radaraddon-selfcheck-" + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".txt";
 		try {
 			Files.writeString(mc.gameDirectory.toPath().resolve(name), out.toString());
-			Files.writeString(mc.gameDirectory.toPath().resolve(name.replace(".txt", "-frames.csv")), DhGroundFrameTrace.csv());
+			DhGroundFrameTrace.writeCsv(mc.gameDirectory.toPath().resolve(name.replace(".txt", "-frames.csv")));
 			say(mc, "[DhGround] self-check done: " + name + " in the game's folder (no names, paths or addresses in it); send that file and the -frames.csv next to it");
 		} catch (java.io.IOException e) {
 			RadarAddonMod.LOGGER.warn("[DhGround] self-check: could not write {}: {}", name, e.toString());
