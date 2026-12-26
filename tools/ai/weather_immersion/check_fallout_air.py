@@ -76,7 +76,7 @@ void main(){
             ring = alpha[(steps>=25) & (steps<=35)]
             assert np.abs(np.diff(ring,2)).max() < .0001, 'ring around 30'
             if not day:
-                for dose in (.06,.2,1.):
+                for dose in (.005,.01,.06,.2,1.):
                     for rain in (0.,1.):
                         sky = sample(day=day,dose=dose,up=up,rain=rain)[-1,:3]
                         assert (sky > [.05,.045,.04]).all() and sky.max()<.18, ('night sky',sky)

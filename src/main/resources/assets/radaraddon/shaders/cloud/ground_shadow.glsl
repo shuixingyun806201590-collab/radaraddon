@@ -65,7 +65,12 @@ vec4 falloutAir(vec4 cloud, vec3 eyeRay, float scene, float light) {
     // A small dust source survives even over a black framebuffer. Fade it
     // continuously at the edge of the disc and keep cloud contrast above it.
     vec3 floorLight = vec3(.054,.049,.044)*(1.0+.19*(1.0-zenith));
-    scatter = max(scatter, floorLight * distant * smoothstep(0.0,.06,FalloutHaze.x));
+    // Only the outermost fade (about 25 blocks for a 600-block radius)
+    // should extinguish the night horizon. Attenuate its backing as well
+    // so the colour remains premultiplied even at very low doses.
+    float rim = distant * smoothstep(0.0,.005,FalloutHaze.x);
+    scatter = max(scatter, floorLight * rim);
+    veil = max(veil, floorLight.r * rim);
     return vec4(cloud.rgb*(1.0-veil)+scatter, 1.0-(1.0-cloud.a)*(1.0-veil)*light);
 }
 
