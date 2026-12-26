@@ -70,8 +70,18 @@ public final class NukeFalloutClient {
             FalloutSky.clear();
             haze=0;
         }
-        NukeAudio.update(haze,GasMaskItem.wornBy(mc.player) && mc.player.isAlive() && !mc.player.isSpectator());
+        float doseRate=0;
+        if (FalloutTint.current.length>0) {
+            var listener=com.yourname.radaraddon.vs2.VsPhysics.viewerPosition(mc.player);
+            doseRate=(float)FalloutTint.strength(FalloutTint.current,listener.x,listener.z);
+        }
+        NukeAudio.update(haze,doseRate,GasMaskItem.wornBy(mc.player) && mc.player.isAlive() && !mc.player.isSpectator());
         if (haze>0) FalloutSky.tick(world,eye);
+    }
+
+    @SubscribeEvent public static void frame(TickEvent.RenderTickEvent event) {
+        if (event.phase==TickEvent.Phase.START && world!=null && !Minecraft.getInstance().isPaused())
+            NukeAudio.subTick(event.renderTickTime);
     }
 
     public static float at(Camera camera) {

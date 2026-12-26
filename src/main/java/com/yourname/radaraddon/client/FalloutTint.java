@@ -9,6 +9,11 @@ public final class FalloutTint {
     static volatile FalloutZone[] current = NONE;
     private FalloutTint() {}
 
+    // The packet is applied on the client thread. A uniform upload on that
+    // thread can read individual immutable discs without exposing the array.
+    public static int zoneCount() { return current.length; }
+    public static FalloutZone zone(int index) { return current[index]; }
+
     static FalloutZone[] publish(List<FalloutZone> zones) {
         FalloutZone[] old = current;
         current = zones.isEmpty() ? NONE : zones.toArray(FalloutZone[]::new);

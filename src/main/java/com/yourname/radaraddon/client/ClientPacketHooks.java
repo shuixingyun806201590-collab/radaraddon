@@ -793,6 +793,7 @@ public final class ClientPacketHooks {
       try {
       NukeSpectacleRenderer.spawn(msg);
       ConventionalShockwave.small(msg);
+      NukePressure.afterSpectacle(msg);
       } finally {
          com.yourname.radaraddon.debug.CombatPerfProbe.end(com.yourname.radaraddon.debug.CombatPerfProbe.CLIENT_FX_NS,measured);
          com.yourname.radaraddon.debug.CombatPerfProbe.count(com.yourname.radaraddon.debug.CombatPerfProbe.CLIENT_FX_CALLS);

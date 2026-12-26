@@ -2,6 +2,7 @@ package com.yourname.radaraddon.weather.client;
 
 import com.yourname.radaraddon.client.NukeFalloutClient;
 import com.yourname.radaraddon.client.ShaderPipelineCompat;
+import com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer;
 import com.yourname.radaraddon.dhground.client.cloud.RegionalPrecipitationRenderer;
 import com.yourname.radaraddon.weather.RegionalWeatherAccess;
 import com.yourname.radaraddon.weather.WeatherSample;
@@ -22,7 +23,7 @@ public final class WeatherAtmosphere {
     private WeatherAtmosphere() {}
     private static final BlockPos.MutableBlockPos POS = new BlockPos.MutableBlockPos();
     private static final AtmosphereMixer MIX = new AtmosphereMixer();
-    private static float rain, storm, mist, shelter, daylight, ash;
+    private static float rain, storm, mist, shelter, daylight;
     private static double x, y, z;
     private static boolean sampled;
 
@@ -66,28 +67,33 @@ public final class WeatherAtmosphere {
 
     /** Returned scratch is valid until the next call on the client thread. */
     public static AtmosphereMixer current(Camera camera) {
-        ash = NukeFalloutClient.at(camera);
+        float ash = NukeFalloutClient.at(camera);
         boolean weather = sampled && rain > .01f && camera.getFluidInCamera()==FogType.NONE
                 && camera==Minecraft.getInstance().gameRenderer.getMainCamera()
                 && camera.getPosition().distanceToSqr(x,y,z)<64*64 && !ShaderPipelineCompat.shadowPass();
+        // Regional rain can be disabled independently of fallout.
+        if (!sampled && ash > 0 && Minecraft.getInstance().level != null) {
+            daylight = Mth.clamp(.5f + 1.1f*Mth.cos(Minecraft.getInstance().level.getSunAngle(0)),0,1);
+        }
         MIX.set(weather ? rain : 0, storm, mist, daylight, shelter, ash);
         return MIX;
     }
 
     public static AtmosphereMixer distant() {
-        Minecraft mc = Minecraft.getInstance();
-        AtmosphereMixer air = current(mc.gameRenderer.getMainCamera());
-        if (ash > 0) air.limitDistantFog(mc.options.getEffectiveRenderDistance()*16f, ash);
-        return air;
+        return current(Minecraft.getInstance().gameRenderer.getMainCamera());
     }
 
     // One LOWEST-priority handler for both effects. Do not extend blindness or alter underwater fog.
     public static void fog(ViewportEvent.RenderFog event) {
         if (event.getType()!=FogType.NONE) return;
         AtmosphereMixer m = current(event.getCamera());
-        if (m.weight<=0) return;
-        float end = m.fogEnd(event.getFarPlaneDistance(), ash);
-        float start = m.fogStart(event.getNearPlaneDistance(), end, ash);
+        // The volumetric compositor resolves the closest of all three depths.
+        // Shrinking the native range as well would cull whole chunks and give
+        // the same pixel two unrelated radial cutoffs. Retain a Forge fallback.
+        float fallback = CumulusRenderer.active() ? 0 : m.ashWeight;
+        if (m.rainWeight<=0 && fallback<=0) return;
+        float end = m.fogEnd(event.getFarPlaneDistance(), fallback);
+        float start = m.fogStart(event.getNearPlaneDistance(), end, fallback);
         if (end == event.getFarPlaneDistance() && start == event.getNearPlaneDistance()) return;
         event.setFarPlaneDistance(end);
         event.setNearPlaneDistance(start);

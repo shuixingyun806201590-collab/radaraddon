@@ -13,7 +13,8 @@ import net.minecraft.util.RandomSource;
 public final class NukeAudio extends AbstractTickableSoundInstance {
     private static final RandomSource RANDOM = RandomSource.create();
     private static NukeAudio wind, breath;
-    private static int nextClick;
+    private static int lastSample=-1, burstSize, emitted;
+    private static float clickGain;
     private float gain;
     private int checks;
 
@@ -52,14 +53,34 @@ public final class NukeAudio extends AbstractTickableSoundInstance {
         return loop;
     }
 
-    static void update(float level, boolean masked) {
+    static void update(float level, float doseRate, boolean masked) {
         if (wind!=null || level>0) wind = adjust(wind,ModSounds.FALLOUT_WIND.get(),SoundSource.AMBIENT,.32f*level);
         if (breath!=null || masked) breath = adjust(breath,ModSounds.FALLOUT_BREATH.get(),SoundSource.PLAYERS,
                 masked && HitSfxClientConfig.maskBreath() ? .105f : 0);
-        if (level<.005f) { nextClick=0; return; }
-        if (--nextClick<=0) {
-            play(ModSounds.FALLOUT_GEIGER.get(),SoundSource.AMBIENT,.27f*level,.86f+RANDOM.nextFloat()*.29f);
-            nextClick = 1 + RANDOM.nextInt(2 + (int)(36*(1-level)*(1-level)));
+        // One Poisson draw per simulation tick. No clicks can carry over from a stalled frame.
+        burstSize=doseRate>0 ? FalloutAcoustics.clicks(doseRate,RANDOM.nextDouble()) : 0;
+        emitted=0;
+        if (burstSize==0) return;
+        clickGain=(.22f+.075f*doseRate)/(float)Math.sqrt(burstSize);
+        // Spread simultaneous arrivals across frames where possible, even with VSync enabled.
+        subTick(Minecraft.getInstance().getFps()<40 ? 1 : 0);
+    }
+
+    static void subTick(float fraction) {
+        while (emitted<burstSize && emitted<=fraction*burstSize) {
+            emitted++;
+            int index=RANDOM.nextInt(lastSample<0 ? 6 : 5);
+            if (lastSample>=0 && index>=lastSample) index++;
+            lastSample=index;
+            SoundEvent click=switch (index) {
+                case 0 -> ModSounds.FALLOUT_GEIGER.get();
+                case 1 -> ModSounds.FALLOUT_GEIGER_2.get();
+                case 2 -> ModSounds.FALLOUT_GEIGER_3.get();
+                case 3 -> ModSounds.FALLOUT_GEIGER_4.get();
+                case 4 -> ModSounds.FALLOUT_GEIGER_5.get();
+                default -> ModSounds.FALLOUT_GEIGER_6.get();
+            };
+            play(click,SoundSource.AMBIENT,clickGain*(.9f+.2f*RANDOM.nextFloat()),.92f+.16f*RANDOM.nextFloat());
         }
     }
 
@@ -67,6 +88,7 @@ public final class NukeAudio extends AbstractTickableSoundInstance {
         if (wind!=null) wind.stop();
         if (breath!=null) breath.stop();
         wind=breath=null;
-        nextClick=0;
+        lastSample=-1;
+        burstSize=emitted=0;
     }
 }

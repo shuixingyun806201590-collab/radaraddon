@@ -8,7 +8,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -18,24 +17,15 @@ import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
-/** Two depth-tested low rolling decks. A fixed field of ash wraps in world space, so walking
- * through the plume has parallax without spawning hundreds of particle entities per tick. */
+/** Only depth-tested nearby ash and warm point lights. All cloud and ground haze is volumetric. */
 final class FalloutSky {
-    private static final ResourceLocation CLOUD =
-            new ResourceLocation("radaraddon","textures/particle/fallout_cloud.png");
     private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("fallout",65536);
     private static final Vector3f RIGHT = new Vector3f(), UP = new Vector3f();
-    private static final int STEPS=40;
-    private static final double[] COS=new double[STEPS+1], SIN=new double[STEPS+1];
     private static final long[] lights=new long[48];
     private static final BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
     private static int scan, count, replace;
     private static final float[] X=new float[1100], Y=new float[X.length], Z=new float[X.length];
     static {
-        for (int i=0;i<=STEPS;i++) {
-            COS[i]=Math.cos(i*2*Math.PI/STEPS);
-            SIN[i]=Math.sin(i*2*Math.PI/STEPS);
-        }
         var rng=new java.util.Random(92615);
         for (int i=0;i<X.length;i++) {
             X[i]=rng.nextFloat()*32;
@@ -101,18 +91,8 @@ final class FalloutSky {
             RIGHT.set(1,0,0).rotate(camera.rotation());
             UP.set(0,1,0).rotate(camera.rotation());
             double time=(level.getGameTime()+(double)event.getPartialTick())*.05;
-            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-            RenderSystem.setShaderTexture(0,CLOUD);
-            var out=MESH.beginWorldTexture(VertexFormat.Mode.QUADS);
-            double range=Mth.lerp(strength,133,52);
-            deck(out,eye,range,time,strength,.98f);
-            deck(out,eye,range*.87,-time*.56,strength,.52f);
-            MESH.drawIfBuilding();
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
-            out=MESH.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
-            // Far terrain and shader packs have their own fog equations. Depth-test a lower
-            // hemisphere too, otherwise the horizon and distant ground cut through the haze.
-            groundHaze(out,range,strength);
+            var out=MESH.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
             ash(out,eye,time,strength);
             for (int i=0;i<count;i++) {
                 long key=lights[i];
@@ -131,47 +111,6 @@ final class FalloutSky {
         }
     }
 
-    private static void deck(BufferBuilder out,Vec3 eye,double r,double t,float s,float opacity) {
-        double u=(eye.x/150-t*.013)%1,v=(eye.z/150+t*.006)%1;
-        for (int band=0;band<6;band++) {
-            for (int i=0;i<STEPS;i++) {
-                point(out,i,band,r,u,v,s,opacity);
-                point(out,i+1,band,r,u,v,s,opacity);
-                point(out,i+1,band+1,r,u,v,s,opacity);
-                point(out,i,band+1,r,u,v,s,opacity);
-            }
-        }
-    }
-
-    private static void point(BufferBuilder out,int i,int b,double r,double u,double v,float s,float opacity) {
-        double h=(b-1)*.2;
-        double radius=Math.sqrt(1-h*h);
-        double x=COS[i]*radius,z=SIN[i]*radius;
-        float alpha=b==0?0:b==1?.62f:1f;
-        int k=(int)(255-80*Math.max(h,0));
-        double uv=(opacity>.6f ? 1.15 : 1.9)/(1.1+h);
-        out.vertex(x*r,h*r*.69,z*r).uv((float)(u+x*uv),(float)(v+z*uv))
-                .color(k,k,k,(int)(255*alpha*s*opacity)).endVertex();
-    }
-
-    private static void groundHaze(BufferBuilder out,double range,float s) {
-        for (int band=0;band<5;band++) {
-            double y0=-1+band*.25, y1=y0+.25;
-            for (int i=0;i<STEPS;i++) {
-                mistPoint(out,i,y0,range,s);
-                mistPoint(out,i+1,y0,range,s);
-                mistPoint(out,i+1,y1,range,s);
-                mistPoint(out,i,y1,range,s);
-            }
-        }
-    }
-
-    private static void mistPoint(BufferBuilder out,int i,double y,double range,float s) {
-        double r=range*Math.sqrt(1-y*y);
-        int alpha=(int)(s*(y>0 ? 0 : y==0 ? 157 : 228));
-        out.vertex(r*COS[i],y*range,r*SIN[i]).color(138,103,53,alpha).endVertex();
-    }
-
     private static double wrap(double d,double period) {
         return d-period*Math.floor(d/period+.5);
     }
@@ -184,13 +123,18 @@ final class FalloutSky {
         };
         limit=(int)(limit*Math.sqrt(s));
         for (int i=0;i<limit;i++) {
-            double x=wrap(X[i]+t*(1.05+.035*(i%9))-eye.x,32);
-            double y=wrap(Y[i]-t*(.68+.073*(i%13))-eye.y,20);
-            double z=wrap(Z[i]+.39*t-eye.z,32);
+            double phase=X[i]+t*(.54+.036*(i%11));
+            double swirl=.16+.042*(i%8);
+            double x=wrap(X[i]+t*(.19+.013*(i%9))+swirl*Math.cos(phase)-eye.x,32);
+            double y=wrap(Y[i]-t*(.27+.031*(i%13))+.07*Math.sin(phase*1.3)-eye.y,20);
+            double z=wrap(Z[i]+.12*t+swirl*Math.sin(phase)-eye.z,32);
             double d2=x*x+y*y+z*z;
-            if (d2<.12 || d2>225) continue;
+            if (d2<.64 || d2>225) continue;
             double fade=Math.min(1,Math.min((225-d2)/70,(10-Math.abs(y))*.65));
-            quad(out,x,y,z,.012+.003*(i%8),i%4==0?0x291e16:0xc9b994,(int)(s*fade*205),false);
+            // Cap projected size even when a flake passes very close to the eye.
+            double radius=Math.min(.004+.0011*(i%8),.00175*Math.sqrt(d2));
+            int tone=i%5==0 ? 0xa7a5a0 : i%3==0 ? 0x656563 : 0x494947;
+            quad(out,x,y,z,radius,tone,(int)(s*fade*(89+9*(i%5))),false);
         }
     }
 

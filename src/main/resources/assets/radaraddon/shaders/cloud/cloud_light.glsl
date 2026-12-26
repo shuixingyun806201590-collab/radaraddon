@@ -52,6 +52,26 @@ vec3 cloudRadiance(float altitude, float storm, float d, float scatter, float sh
     return CloudLight*colour;
 }
 
+// Sample-space soot absorption. Tint incoming skylight at the scattering point,
+// not by the observer's dose. Sun visibility stays spatial even in a dense core.
+void falloutScattering(vec3 point, float d, float shadow, inout vec3 light, inout vec3 sky) {
+    float weight = falloutWeight(point);
+    if (weight <= .001) return;
+    float cover = smoothstep(.0,.54,weight);
+    float depth = 1.0-exp(-d*5.5-shadow*.013);
+    float daylight = smoothstep(-.075,.09,Sun.y);
+    float rim = (1.0-depth)*(.45+.55*(1.0-weight));
+    float height = smoothstep(90.0,470.0,point.y-SeaLevel);
+    vec3 floorLight = vec3(.061,.055,.050);
+    vec3 amber = vec3(.37,.255,.132)*rim;
+    vec3 lead = vec3(.26,.28,.31)*exp(-.60*depth);
+    vec3 scatter = light*lead + CloudLight*amber*daylight;
+    scatter += floorLight + vec3(.055,.052,.047)*daylight*height;
+    light = mix(light,scatter,cover);
+    vec3 dust = max(floorLight,SkyLight*vec3(.49,.39,.30));
+    sky = mix(sky,dust,cover);
+}
+
 // One small cache per view ray. In sustained fog the lighting envelope
 // changes much more slowly than extinction. Never share across pixels,
 // frames, silhouette re-traces or a change of cloud structure.
@@ -79,7 +99,7 @@ vec3 cloudLighting(vec3 point,vec4 weather,float stormVariation,float d,
                 // terrain lookup. Use the same macro shape as the far tier.
                 float occlusion=distantSkyForms(p,local,extras.x);
                 if(p.y<1030.0) occlusion=max(occlusion,frontalCloud(p,local,extras.y,false));
-                shadow+=occlusion*mass;
+                shadow+=disturbedCloud(p,occlusion,false)*mass;
                 offset+=stride; stride*=2.0; mass*=2.0;
             }
         }
@@ -87,8 +107,10 @@ vec3 cloudLighting(vec3 point,vec4 weather,float stormVariation,float d,
     }
     float shadow=cache.z;
     vec3 light = cloudRadiance(point.y,weather.z,d,scatter,shadow);
+    vec3 sky = SkyLight;
+    falloutScattering(point,d,shadow,light,sky);
     light += vec3(1.0,0.86,0.66)*impulseAt(point).y + stormLighting(point);
-    return mix(light,SkyLight,1.0-exp(-distance*0.000055));
+    return mix(light,sky,1.0-exp(-distance*0.000055));
 }
 
 // A cheap altitude/density column for the skyline, without any secondary
@@ -97,10 +119,12 @@ vec3 farCloudLight(vec3 point, vec4 weather, float d, float scatter, float dista
     float height = smoothstep(230.0,mix(1120.0,2860.0,weather.z),point.y);
     float shadow = (1.0-height)*(26.0+weather.z*110.0) + min(d,1.0)*32.0;
     vec3 light = cloudRadiance(point.y,weather.z,d,scatter,shadow);
+    vec3 sky = SkyLight;
+    falloutScattering(point,d,shadow,light,sky);
     if (StormCount != 0) light += stormLighting(point);
     if (ImpulseCount != 0) light += vec3(1.0,0.86,0.66)*impulseAt(point).y;
     float haze = 1.0-exp(-min(distance,12000.0)*0.000055-max(0.0,distance-12000.0)*0.000023);
-    return mix(light,SkyLight,haze);
+    return mix(light,sky,haze);
 }
 
 float beamTransmission(vec2 at) {
