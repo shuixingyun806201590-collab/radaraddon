@@ -22,6 +22,8 @@ final class FalloutRefresh {
 
     static void changed(FalloutZone[] before, FalloutZone[] after) {
         if (FalloutTint.sameMesh(before,after)) return;
+        // A newer strike or the last fade step may arrive part way through the first column.
+        section=0;
         var mc = Minecraft.getInstance();
         var eye = mc.gameRenderer.getMainCamera().getPosition();
         int cx=SectionPos.blockToSectionCoord(eye.x), cz=SectionPos.blockToSectionCoord(eye.z);

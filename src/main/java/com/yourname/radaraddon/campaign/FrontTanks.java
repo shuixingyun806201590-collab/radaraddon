@@ -140,6 +140,7 @@ final class FrontTanks {
                 var p=new BlockPos(e.x(a,b),y,e.z(a,b));
                 if(overlaps(i,p) || !l.getWorldBorder().isWithinBounds(p))continue;
                 if(n>0 && !FrontSurvey.inDistrict(CampaignSavedData.get(l),CampaignCityData.get(l),e,sign,p.getX(),p.getZ()))continue;
+                if(side==1 && !e.drill() && CampaignNuke.gray(CampaignSavedData.get(l),p.getX()+.5,p.getZ()+.5))continue;
                 delivered(l,sector,i,p,time);
                 break;
             }
@@ -463,6 +464,9 @@ final class FrontTanks {
                     int u=FrontApproach.rearMajor(edge,k,sign,distance);
                     int m=FrontApproach.rearMinor(section,k,sign,distance);
                     int x=edge.x(u,m),z=edge.z(u,m);
+                    if(side==1 && !edge.drill() && CampaignNuke.gray(d,x+.5,z+.5)){
+                        attempts[i]++;waitingSince[i]=0;continue;
+                    }
                     // No post, no ticket. Never shift the spawn to the trench.
                     if(!(party.trenchAt(l,k) || party.trenchAt(l,section.clamp(k-7))
                             || party.trenchAt(l,section.clamp(k+7)))
@@ -491,6 +495,11 @@ final class FrontTanks {
             if(!FrontTankMarch.canDeploy(opponent<0 || enemy!=null || pads[opponent]!=null || !plan.ready(opponent,time),
                     padAt[i],time))continue;
             var p=pads[i];
+            // A real lift that was already dispatched keeps its receipt. Never erase an in-flight hull.
+            if(side==1 && !section.edge().drill() && flight[i]==null && CampaignNuke.gray(d,p.getX()+.5,p.getZ()+.5)){
+                releasePad(l,i);
+                continue;
+            }
             if(!delivered(l,section,i,p,time))continue;
             pads[i]=null;
             int sign=side==0?section.edge().home():-section.edge().home();

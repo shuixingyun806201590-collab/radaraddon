@@ -239,7 +239,9 @@ final class FrontBattle {
                     player.displayClientMessage(Component.literal("§6前线 "+p.intensity()+"% §f小时消耗 §b我 "
                         +Math.round(p.rate(true))+" §c敌 "+Math.round(p.rate(false))+" §f· 攻城补员 §b"
                         +fronts.interval(edge.other(),true,6000)/20+"s §c"
-                        +fronts.interval(edge.other(),false,CampaignFronts.enemyBase(l,edge.other()))/20+"s §f· 近1h击杀 "+p.kills()),true);
+                        +(CampaignNuke.phase(l,edge.other())==1 ? "暂停" :
+                            CampaignSiegeData.frontInterval(l,edge.other(),false,CampaignFronts.enemyBase(l,edge.other()))/20+"s")
+                        +" §f· 近1h击杀 "+p.kills()),true);
                 }
             }
             active.entrySet().removeIf(entry->{

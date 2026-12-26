@@ -378,6 +378,7 @@ final class FrontParty {
             return;
         }
         if(troops.count()>=limit)return;
+        boolean avoidGray=side!=e.home() && !e.drill() && !d.grayZones.isEmpty();
         boolean ready=troops.roster.ready(time,limit);
         for(int n=0;n<limit;n++){
             int i=Math.floorMod(turns++,limit);
@@ -395,6 +396,7 @@ final class FrontParty {
                 // A player standing at the rear may have no firing step simulated.
                 if(built(k,0)){
                     int m=area.line(k,side),x=e.x(k,m),z=e.z(k,m);
+                    if(avoidGray && CampaignNuke.gray(d,x+.5,z+.5))continue;
                     if(!l.isPositionEntityTicking(new BlockPos(x,0,z))){
                         escort.request(l,x,z,l.getGameTime());
                         continue;
@@ -405,6 +407,8 @@ final class FrontParty {
                 List<BlockPos> path=new ArrayList<>();
                 var start=arrive(l,d,cd,k,home,path);
                 if(start==null || !l.isPositionEntityTicking(start))continue;
+                if(avoidGray && (CampaignNuke.gray(d,start.getX()+.5,start.getZ()+.5)
+                        || CampaignNuke.gray(d,home.getX()+.5,home.getZ()+.5)))continue;
                 if(troops.spawn(l,i,start,home,yaw,path)){
                     assaulting[i]=false;retries[i]=0;retryAt[i]=0;
                     troops.roster.joined(i,time);
