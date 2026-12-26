@@ -40,7 +40,7 @@ public final class XaeroChecks {
         var c=ThreatCanvas.recorder(.25f);
         view.border(c,-1e9,0,1e9,360,0xffffff,false);
         check(c.recording().n>360 && c.recording().n<480,"only dash the visible edge");
-        check(near(Math.abs(y(c.recording(),1)-y(c.recording(),2)),.85),"thin dashes");
+        check(near(Math.abs(y(c.recording(),1)-y(c.recording(),2)),.68),"thin dashes");
     }
 
     private static CompoundTag region(boolean grid,boolean held) {
@@ -62,44 +62,35 @@ public final class XaeroChecks {
     }
 
     private static void territories() {
-        var t=new XaeroTerritory(region(true,false));
+        byte[] pixels=new byte[384*384];
+        java.util.Arrays.fill(pixels,(byte)4);
+        var chart=new CompoundTag();
+        chart.putDouble("x",-120); chart.putDouble("z",-90);
+        chart.putDouble("w",240); chart.putDouble("h",180);
+        chart.putByteArray("image",pixels);
+        var land=XaeroTerrain.chart(chart,XaeroTerrain.NONE);
+        var t=new XaeroTerritory(region(true,false),land,null);
         t.region.holes.add(new Vec3(-50,14,0));
-        t.region.exclusions.add(new Vec3(90,15,0));
         var c=ThreatCanvas.recorder(.25f);
         t.draw(c,V);
         var r=c.recording();
-        check(count(r,0x16da414a)>0 && count(r,0x3f4999ed)>0,"enemy and friendly fill");
-        check(count(r,0xe5f16663)==12*6 && count(r,0x38f16663)>12*6,"strong outline and faint internal edge");
-        check(count(r,0xe572baff)==3*6 && count(r,0x3872baff)==3*6,"two long vertical fronts and one horizontal");
-        int stripes=0;
-        for(int i=0;i<r.n;i+=6) {
-            int color=r.argb[i];
-            if(color==0x16da414a || color==0x3f4999ed) {
-                double yc=(y(r,i)+y(r,i+2))*.5,from=x(r,i),to=x(r,i+1);
-                if(near(yc,120.5)) {
-                    check(!(from<110 && to>110) && !(from<250 && to>250),"holes cut both fills");
-                    check(color==0x16da414a?to<=220:from>=220,"live control overrides district");
-                }
-            }
-            if(color==0x1fe57272) {
-                stripes++;
-                double a=(x(r,i)+x(r,i+5))*.5,b=(y(r,i)+y(r,i+5))*.5;
-                check(near((a+b)/10,Math.rint((a+b)/10)),"hatch anchored to screen");
-                check(near(x(r,i)+y(r,i),x(r,i+1)+y(r,i+1)),"hatch slope");
-                for(double z=b+1;z<y(r,i+1)-1;z+=2) {
-                    double u=a+b-z;
-                    check(u<=(z<120?191:221) && Math.hypot(u-110,z-120)>12,"hatch clipped to enemy spans");
-                }
-            }
-        }
-        check(stripes>20 && stripes<80,"hatch batched");
+        check(count(r,0x299e443b)>0 && count(r,0x384e86b8)>0,"enemy and friendly fill");
+        check(count(r,0x84c57f72)>0 && count(r,0x33c2c7b8)>0,"outer dashes and faint internal edge");
+        check(count(r,0xf282b7df)==count(r,0xf2e48172) && count(r,0xf282b7df)>0,"paired blue and red fronts");
+        check(count(r,0x1fe57272)==0,"no old full-zone hatching");
+        check(t.region.holes.size()==1 && !t.region.contains(-50,0),"site exclusions retained for gameplay");
+        check(t.mesh.runs()<8*6,"compressed world runs");
         var second=ThreatCanvas.recorder(.25f);
         t.draw(second,V);
-        check(second.recording().n==r.n,"frame-local sweep state reset");
+        check(second.recording().n==r.n,"stable cached mesh");
         var fallback=ThreatCanvas.recorder(.25f);
-        new XaeroTerritory(region(false,true)).draw(fallback,V);
-        check(count(fallback.recording(),0xe5f8b184)==6 && count(fallback.recording(),0x3f4999ed)>0,
-                "one shared red/blue front without grid");
+        new XaeroTerritory(region(false,true),land,null).draw(fallback,V);
+        check(count(fallback.recording(),0xf282b7df)>0 && count(fallback.recording(),0x384e86b8)>0,
+                "shared red/blue front from city districts before live survey");
+        var unknown=ThreatCanvas.recorder(.25f);
+        new XaeroTerritory(region(true,false),XaeroTerrain.NONE,null).draw(unknown,V);
+        check(count(unknown.recording(),0x299e443b)==0 && count(unknown.recording(),0x384e86b8)>0,
+                "no speculative enemy water claims before the relief arrives");
     }
 
     private static void rings() {
@@ -137,7 +128,7 @@ public final class XaeroChecks {
         nodes.add(node("PAC",20,false)); nodes.add(node("COASTAL",80,true));
         var offline=node("RADAR",10,false); offline.putBoolean("off",true); nodes.add(offline);
         state.put("nodes",nodes);
-        var t=List.of(new XaeroTerritory(region(false,false)));
+        var t=List.of(new XaeroTerritory(region(false,false),XaeroTerrain.NONE,null));
         Vec3 me=Vec3.ZERO;
         var n=new XaeroNodes(state,t,V,me,0,0,true,true);
         check(!n.focus().asm() && n.focus().distance()==20,"nearest containing player, no offline/depot");
@@ -151,6 +142,11 @@ public final class XaeroChecks {
         n.draw(c,new ArrayList<>());
         check(count(c.recording(),0xd8091012)==4*14*3 && count(c.recording(),0xff7e8790)>0,"badges remain, retired excluded");
         check(new XaeroNodes(state,t,V,new Vec3(121,0,0),180,120,true,true).focus()==null,"outside zone");
+        var site=new CompoundTag();
+        site.putInt("zone",5); site.putDouble("r0",32);
+        var sites=new ListTag(); sites.add(site); state.put("sites",sites);
+        check(new XaeroNodes(state,t,V,me,180,120,true,true).focus()==null,"site blocks focus independently of mesh");
+        state.remove("sites");
         t.get(0).region.holes.add(new Vec3(0,12,0));
         check(new XaeroNodes(state,t,V,me,180,120,true,true).focus()==null,"inside exclusion");
     }

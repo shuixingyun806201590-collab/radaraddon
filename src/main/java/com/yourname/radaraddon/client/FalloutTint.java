@@ -15,6 +15,15 @@ public final class FalloutTint {
         return old;
     }
 
+    /** Match the exact public map disc, never a neighbouring overlapping strike.
+     * Zero means no matching timer in this heartbeat. The campaign snapshot owns the phase. */
+    public static int remaining(double x, double z, double radius) {
+        for (FalloutZone zone : current) {
+            if (zone.x() == x && zone.z() == z && zone.radius() == radius) return zone.left();
+        }
+        return 0;
+    }
+
     static double strength(FalloutZone[] zones, double x, double z) {
         double max = 0;
         for (FalloutZone d : zones) {
