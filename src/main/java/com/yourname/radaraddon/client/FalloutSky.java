@@ -110,6 +110,9 @@ final class FalloutSky {
             MESH.drawIfBuilding();
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
             out=MESH.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
+            // Far terrain and shader packs have their own fog equations. Depth-test a lower
+            // hemisphere too, otherwise the horizon and distant ground cut through the haze.
+            groundHaze(out,range,strength);
             ash(out,eye,time,strength);
             for (int i=0;i<count;i++) {
                 long key=lights[i];
@@ -149,6 +152,24 @@ final class FalloutSky {
         double uv=(opacity>.6f ? 1.15 : 1.9)/(1.1+h);
         out.vertex(x*r,h*r*.69,z*r).uv((float)(u+x*uv),(float)(v+z*uv))
                 .color(k,k,k,(int)(255*alpha*s*opacity)).endVertex();
+    }
+
+    private static void groundHaze(BufferBuilder out,double range,float s) {
+        for (int band=0;band<5;band++) {
+            double y0=-1+band*.25, y1=y0+.25;
+            for (int i=0;i<STEPS;i++) {
+                mistPoint(out,i,y0,range,s);
+                mistPoint(out,i+1,y0,range,s);
+                mistPoint(out,i+1,y1,range,s);
+                mistPoint(out,i,y1,range,s);
+            }
+        }
+    }
+
+    private static void mistPoint(BufferBuilder out,int i,double y,double range,float s) {
+        double r=range*Math.sqrt(1-y*y);
+        int alpha=(int)(s*(y>0 ? 0 : y==0 ? 157 : 228));
+        out.vertex(r*COS[i],y*range,r*SIN[i]).color(138,103,53,alpha).endVertex();
     }
 
     private static double wrap(double d,double period) {
