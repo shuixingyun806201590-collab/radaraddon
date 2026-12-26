@@ -6,7 +6,7 @@ package com.yourname.radaraddon.bread.block;
  */
 public final class BreadHmgRules {
 	public static final double YAW_MAX = 60;
-	public static final double PITCH_DOWN = 15;
+	public static final double PITCH_DOWN = 32;
 	public static final double PITCH_UP = 40;
 	public static final int BELT = 150;
 	public static final int RELOAD_TICKS = 60;

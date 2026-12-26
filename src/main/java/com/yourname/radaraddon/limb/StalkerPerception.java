@@ -17,6 +17,7 @@ import com.yourname.radaraddon.vs2.ShipRayQuery;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import com.yourname.radaraddon.vs2.WorldShipRayTarget;
+import com.yourname.radaraddon.vs2.WorldShipRayHit;
 import com.yourname.radaraddon.weather.RegionalWeatherAccess;
 import com.yourname.radaraddon.weather.WeatherSample;
 import java.util.ArrayList;
@@ -46,6 +47,7 @@ final class StalkerPerception {
     private final WeatherSample weather = new WeatherSample();
     private ServerLevel world;
     private long last = Long.MIN_VALUE, own, hull;
+    private UUID seated;
     private boolean team, isolated;
     private double rain, storm, haze, limit, best;
     private int sight, cursor, infantryCursor, playerCursor;
@@ -79,6 +81,7 @@ final class StalkerPerception {
         LivingEntity previous = prey;
         long previousHull = hull;
         GroundIfvTarget ref = contact;
+        UUID rider=seated;
         clear();
         best = Double.POSITIVE_INFINITY;
         sight = MAX_SIGHT;
@@ -88,7 +91,9 @@ final class StalkerPerception {
         UUID focus=tracking!=null ? tracking : marked;
         if (focus!=null && level.getEntity(focus) instanceof LivingEntity live)
             body(level,ship,origin,live,null,s);
-        if (prey==null && ref != null) {
+        if (prey==null && rider!=null && level.getEntity(rider) instanceof ServerPlayer p) {
+            mounted(level,ship,origin,p,s);
+        } else if (prey==null && ref != null) {
             GroundIfvTarget fresh = GroundIfvTargets.refresh(level,own,origin,limit,ref);
             if (fresh != null) consider(level,ship,origin,fresh,s);
         } else if (prey==null && previous != null && !previous.getUUID().equals(focus)) {
@@ -117,7 +122,26 @@ final class StalkerPerception {
         target = null;
         prey = null;
         contact = null;
+        seated = null;
         hull = 0;
+    }
+
+    /** A distant marked target must not mask a soldier directly under the front pads. */
+    boolean beneath(ServerLevel level,Object ship,Vec3 origin) {
+        if (prey!=null && below(level,ship,origin,prey)) return true;
+        if (Math.floorMod(last+own,3)!=0) return false;
+        squad.clear();
+        level.getEntities(EntityTypeTest.forClass(LivingEntity.class),new AABB(origin,origin).inflate(6,14,6),
+                e->e.isAlive() && !e.isPassenger() && (e instanceof ServerPlayer || e instanceof SoldierMob),squad,12);
+        boolean found=false;
+        for (var e:squad) if (e!=prey && below(level,ship,origin,e)) { found=true; break; }
+        squad.clear();
+        return found;
+    }
+
+    private boolean below(ServerLevel level,Object ship,Vec3 origin,LivingEntity e) {
+        return Math.abs(origin.y-e.getY())<=13 && e.position().subtract(origin).horizontalDistanceSqr()<36
+                && mayHold(level,ship,team,e) && clearTo(level,origin,e.getBoundingBox().getCenter(),0);
     }
 
     private boolean infantry(SoldierMob mob) {
@@ -134,7 +158,11 @@ final class StalkerPerception {
             if (level.getServer().isPvpAllowed() && n>0) {
                 int checks = Math.min(n,GroundIfvTargets.MAX_PLAYER_CHECKS);
                 int i=0;
-                for (; i<checks && sight>4; i++) body(level,ship,origin,players.get((playerCursor+i)%n),null,s);
+                for (; i<checks && sight>4; i++) {
+                    var p=players.get((playerCursor+i)%n);
+                    if (bionic && p.isPassenger()) mounted(level,ship,origin,p,s);
+                    else body(level,ship,origin,p,null,s);
+                }
                 playerCursor = (playerCursor+i)%n;
             }
             int count = GroundIfvTargets.gatherNearest(level,own,origin,limit,feed);
@@ -177,18 +205,43 @@ final class StalkerPerception {
         }
     }
 
+    private void mounted(ServerLevel level,Object ship,Vec3 origin,ServerPlayer p,StalkerSense s) {
+        if (p.distanceToSqr(origin)>limit*limit || !p.isPassenger() || !hostileBody(level,ship,team,p)) return;
+        long id=VsPhysics.shipId(VsPhysics.seatedShip(p));
+        if (id>0) armor(level,origin,id,null,s,p.getUUID());
+    }
+
+    long hull() { return hull; }
+    UUID rider() { return seated; }
+    GroundIfvTarget contact() { return contact; }
+
+    // Unknown ships stay neutral. Only a current seat, an IFV lease or a registered faction is authority.
+    boolean hostile(ServerLevel level,long id,GroundIfvTarget ref,UUID rider) {
+        if (id<=0 || id==own || TaovAllyIff.isAircraft(level,id)) return false;
+        int side=FriendlyArmor.armorSide(level,id);
+        if (side==0 && bionic && TaovAllyIff.aiType(level,id)!=null)
+            side=TaovAllyIff.isPlayerSideAi(level,id) ? 1 : -1;
+        return StalkerSensorRules.armor(team,side,rider!=null || ref!=null && ref.shipId()==id,
+                IffRegistry.isFriend(level,own,id) || TaovAllyIff.isSameTeamOrAlly(level,own,id));
+    }
+
     private void armor(ServerLevel level, Vec3 origin, long id, GroundIfvTarget ref, StalkerSense s) {
-        int side = FriendlyArmor.armorSide(level,id);
-        if (id==own || side==0 && ref==null || TaovAllyIff.isAircraft(level,id)) return;
-        if (!StalkerSensorRules.armor(team,side,ref!=null,IffRegistry.isFriend(level,own,id)
-                || TaovAllyIff.isSameTeamOrAlly(level,own,id))) return;
+        armor(level,origin,id,ref,s,null);
+    }
+
+    private void armor(ServerLevel level,Vec3 origin,long id,GroundIfvTarget ref,StalkerSense s,UUID rider) {
+        if (!hostile(level,id,ref,rider)) return;
         Object other = VsPhysics.loadedShipById(level,id);
         AABB box = other == null ? null : VsPhysics.worldBounds(other);
-        if (box==null) return;
-        Vec3 pos = box.getCenter();
-        double d = pos.distanceToSqr(origin);
-        if (!(d<best && d<=limit*limit) || sight--<=0 || !clearTo(level,origin,pos,id)) return;
-        best = d; hull = id; contact = ref; prey = null; target = pos;
+        if (box==null || box.distanceToSqr(origin)>Math.min(best,limit*limit) || sight--<=0) return;
+        Vec3 delta=box.getCenter().subtract(origin);
+        Vec3 end=origin.add(delta.normalize().scale(Math.min(limit,delta.length()+2)));
+        WorldShipRayHit hit=trace(level,origin,end);
+        if (hit==null || hit.shipId()!=id || hit.miss()) return;
+        Vec3 pos=bionic ? hit.location() : box.getCenter();
+        double d=pos.distanceToSqr(origin);
+        if (!(d<best && d<=limit*limit)) return;
+        best = d; hull = id; seated=rider; contact = ref; prey = null; target = pos;
         s.covered = false;
     }
 
@@ -200,15 +253,24 @@ final class StalkerPerception {
         if (!(score<best) || sight--<=0) return;
         boolean covered = !clearTo(level,origin,center,0);
         if (covered && !clearTo(level,origin,entity.getEyePosition(),0)) return;
-        best = score; hull = 0; contact = ref; prey = entity; target = covered ? entity.getEyePosition() : center;
+        best = score; hull = 0; seated=null; contact = ref; prey = entity; target = covered ? entity.getEyePosition() : center;
         s.covered = covered;
     }
 
     /** Check again while carrying. A change of seat, team or player mode revokes the grip. */
     static boolean mayHold(ServerLevel level, Object ship, boolean friendly, LivingEntity entity) {
-        if (!VsPhysics.isLiveLevel(level) || ship==null || entity==null || entity.level()!=level
-                || !entity.isAlive() || entity.isRemoved() || entity.isSpectator() || entity.isPassenger()
-                || entity.isInvulnerable() || VsPhysics.entityShip(entity)!=null) return false;
+        return entity!=null && !entity.isPassenger() && VsPhysics.entityShip(entity)==null
+                && hostileBody(level,ship,friendly,entity);
+    }
+
+    static boolean mayExtract(ServerLevel level,Object ship,boolean friendly,LivingEntity entity,long victim) {
+        return victim>0 && entity!=null && entity.isPassenger() && VsPhysics.shipId(VsPhysics.seatedShip(entity))==victim
+                && hostileBody(level,ship,friendly,entity);
+    }
+
+    private static boolean hostileBody(ServerLevel level,Object ship,boolean friendly,LivingEntity entity) {
+        if (!VsPhysics.isLiveLevel(level) || ship==null || entity.level()!=level
+                || !entity.isAlive() || entity.isRemoved() || entity.isSpectator() || entity.isInvulnerable()) return false;
         long own = VsPhysics.shipId(ship);
         ServerPlayer player = entity instanceof ServerPlayer p ? p : null;
         int side = entity instanceof SoldierMob mob ? mob.side() : SoldierSide.NONE;
@@ -264,21 +326,26 @@ final class StalkerPerception {
 
     /** The same chunk-grid and strict shipyard completeness checks as GroundTacSight.
      * Skip the spider's own voxels only. Trimming to its full AABB can erase a wall beside a bent limb. */
-    private boolean clearTo(ServerLevel level, Vec3 from, Vec3 to, long intended) {
-        if (!ChunkLineLoaded.all(from.x,from.z,to.x,to.z,(x,z) -> level.getChunkSource().getChunkNow(x,z)!=null)) return false;
+    boolean clearTo(ServerLevel level, Vec3 from, Vec3 to, long intended) {
+        var hit=trace(level,from,to);
+        return hit!=null && StalkerSensorRules.clear(true,hit.miss(),hit.shipId(),intended);
+    }
+
+    WorldShipRayHit trace(ServerLevel level, Vec3 from, Vec3 to) {
+        if (!ChunkLineLoaded.all(from.x,from.z,to.x,to.z,(x,z) -> level.getChunkSource().getChunkNow(x,z)!=null)) return null;
         blockers.clear();
         for (var ship : VsPhysics.rayShips(level,from,to)) {
             long id = VsPhysics.shipId(ship);
             if (id==own) continue;
             if (blockers.size()>=MAX_HULLS) {
                 blockers.clear();
-                return false;
+                return null;
             }
             blockers.add(new WorldShipRayTarget(ship,id,VsPhysics.worldBounds(ship)));
         }
         try (ShipRayQuery ignored = ShipRayQuery.open()) {
             var result = WorldShipRayClip.clipMunition(level,from,to,own,blockers);
-            return StalkerSensorRules.clear(result.complete(),result.hit().miss(),result.hit().shipId(),intended);
+            return result.complete() ? result.hit() : null;
         } finally {
             blockers.clear();
         }

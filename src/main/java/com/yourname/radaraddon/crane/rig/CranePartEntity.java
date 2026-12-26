@@ -68,7 +68,8 @@ public class CranePartEntity extends AbstractContraptionEntity {
 	/** RIG-P: this part's first claim this session was logged (a field, not a static set). */
 	private boolean claimLogged;
 	private java.util.UUID copiedLimbId;
-	private int ownerWait;
+	private int ownerWait,farTicks;
+    private double partReach=-1;
 	private boolean limbPart;
 
 	public void markLimb() { limbPart=true; }
@@ -166,6 +167,7 @@ public class CranePartEntity extends AbstractContraptionEntity {
 	 */
 	public void snapPose(Vec3 anchor, double[] q) {
 		setPose(anchor, q);
+        setOldPosAndRot();
 		prevRot = rot.clone();
 		rotationState = null;
 	}
@@ -220,9 +222,23 @@ public class CranePartEntity extends AbstractContraptionEntity {
 		tickActors();
 	}
 
+    /** A normal pose preserves interpolation even in a non-ticking section. On a
+     * jump/rebind both Create and vanilla must start at the newly solved anchor. */
+    public void followPose(Vec3 at,double[] q,boolean resync) {
+        if (resync || position().distanceToSqr(at)>64) {
+            snapPose(at,q);
+            tickedSincePose=false;
+        } else {
+            beforePose();
+            setPose(at,q);
+        }
+    }
+
 	/** RIG-1: owned by the crane base at {@code pos}. */
 	public void setOwner(@Nullable BlockPos pos) {
 		owner = pos == null ? null : pos.immutable();
+        ownerWait=farTicks=0;
+        partReach=-1;
 		if (pos==null) { limbPart=false; copiedLimbId=null; }
 	}
 
@@ -233,8 +249,8 @@ public class CranePartEntity extends AbstractContraptionEntity {
 
 	/**
 	 * RIG-1, both sides, every tick (as Create's controlled structures find their bearing): the owner's block entity is
-	 * asked to take this part (the crane base; LIMB-1: or any {@link CranePartOwner}). Its chunk loaded but no crane base there (or one that does not list this part): an orphan -
-	 * the server puts its blocks back at rest instead of dropping them.
+	 * asked to take this part (the crane base; LIMB-1: or any {@link CranePartOwner}). Validation is separate so even a part
+     * that never receives an entity tick is checked by CranePartWatch.
 	 */
 	private void claimOwner() {
 		Level level = level();
@@ -245,7 +261,6 @@ public class CranePartEntity extends AbstractContraptionEntity {
 				&& level.getBlockEntity(owner) instanceof com.yourname.radaraddon.limb.LimbBaseBlockEntity limb
 				&& limb.adoptCopy(this,copiedLimbId)) {
 			copiedLimbId=null;
-			ownerWait=0;
 			return;
 		}
 		if (level.getBlockEntity(owner) instanceof CraneBaseBlockEntity base && base.bind(this)) {
@@ -256,23 +271,64 @@ public class CranePartEntity extends AbstractContraptionEntity {
 			return;
 		}
 		// LIMB-1: another owner of these parts (the limb base) claims the same way
-		if (level.getBlockEntity(owner) instanceof CranePartOwner other && other.bindPart(this)) {
-			ownerWait=0;
-			return;
-		}
-		if (!level.isClientSide() && isAlive()) {
-			// The entity can precede its base during a paste or a chunk reload.
-			if ((limbPart || level.getBlockEntity(owner) instanceof com.yourname.radaraddon.limb.LimbBaseBlockEntity)
-					&& ++ownerWait<100) return;
-			CraneRigSpike.warnOnce("orphan crane part " + getId() + " (owner " + owner.toShortString() + "): put back");
-			if (CraneRigProbeLog.on()) {
-				CraneRigProbeLog.orphan(owner, getId());
-			}
-			snapPose(getAnchorVec(), CraneRigMath.IDENTITY);
-			owner = null;
-			disassemble();
-		}
-	}
+        if (level.getBlockEntity(owner) instanceof CranePartOwner other) other.bindPart(this);
+    }
+
+    /** Never ask the chunk source to load an absent owner. Client rendering and the
+     * server check consult the same UUID table, even before the first entity tick. */
+    public boolean renderablePart() {
+        if (!isAlive()) return false;
+        if (spike!=null || wreck()) return true;
+        if (owner==null || !level().isLoaded(owner)) return false;
+        var host=level().getBlockEntity(owner);
+        if (host==null || host.isRemoved()) return false;
+        if (host instanceof com.yourname.radaraddon.limb.LimbBaseBlockEntity limb) return limb.listsPart(getUUID());
+        if (host instanceof CraneBaseBlockEntity crane) return crane.assembled() && crane.rowOf(getUUID())>=0;
+        return host instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity ring
+                && ring.active() && ring.part()==this;
+    }
+
+    void checkOwner(net.minecraft.server.level.ServerLevel level) {
+        if (spike!=null || wreck()) return;
+        if (owner!=null && !level.isLoaded(owner)) {
+            ownerWait=farTicks=0;
+            partReach=-1;
+            return;
+        }
+        // An entity can be deserialized before its BE. VMod copies get their normal
+        // remap window, with a last adoption attempt even in a non-ticking section.
+        if (++ownerWait==1 || ownerWait%20==0 || farTicks>=9) {
+            if (owner!=null && copiedLimbId!=null) claimOwner();
+            if (!isAlive()) return;
+            var host=owner==null ? null : level.getBlockEntity(owner);
+            partReach=-1;
+            if (host instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity ring) {
+                // Preserve the ring's existing mixed-save duplicate recovery.
+                if (!ring.active() && ring.bindPart(this)) {farTicks=0;return;}
+                if (ring.active() && ring.bindPart(this)) partReach=1;
+            } else if (host instanceof com.yourname.radaraddon.limb.LimbBaseBlockEntity limb
+                    && limb.listsPart(getUUID())) partReach=limb.partReach();
+            else if (host instanceof CraneBaseBlockEntity crane && !crane.isRemoved()
+                    && crane.assembled() && crane.rowOf(getUUID())>=0) partReach=crane.partReach();
+            if (partReach<0 && CraneRigFollow.unclaimed(ownerWait,copiedLimbId!=null)) {
+                discardOrphan();
+                return;
+            }
+        }
+        if (owner!=null) {
+            // The anchor and host are in ONE frame, so a teleport of the parent ship
+            // cannot turn a valid local offset into a world-space separation.
+            double dx=getX()-owner.getX(),dy=getY()-owner.getY(),dz=getZ()-owner.getZ();
+            farTicks=CraneRigFollow.drift(farTicks,dx*dx+dy*dy+dz*dz,partReach);
+            if (farTicks>=10) discardOrphan();
+        }
+    }
+
+    private void discardOrphan() {
+        if (owner!=null && CraneRigProbeLog.on()) CraneRigProbeLog.orphan(owner,getId());
+        // Never materialize a missing owner's blocks at an airborne or stale pose.
+        discard();
+    }
 
 	@Override
 	public Vec3 applyRotation(Vec3 localPos, float partialTicks) {

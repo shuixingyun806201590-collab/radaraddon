@@ -10,6 +10,7 @@
 - `油门 溜行 停不住 对角两腿 原地踏步 松开W 步幅 高速转向 侧向加速度 档位 刹车`→[步行机油门](lessons/walker-throttle-stride.md)；离线已验
 - `船上部件 暗斑 阴影 转向发黑 光照体积 lightBox MixinFlwContraption 外包盒`→[船上部件光照](lessons/vs-ship-part-light-rotated.md)；容器真机已验
 - `多格方块 连带拆除 onRemove VS建船丢方块 PushReaction.BLOCK Create拒搬`→[多格方块](lessons/multiblock-cube-moves.md)；容器真机已验
+- `S50 机枪穿人 尾爪悬停 抛车 破甲 跳杀 孤儿爪` → [战斗重构](lessons/s50-combat.md)，含原图碰撞和刚体回归。
 - `四足 脚掌 有效质量 横滚振荡 起身抛起 后空翻 爬行晃 VsFootInducer`→[步行机脚掌](lessons/walker-foot-contact.md)；容器真机已验
 - `爬坡 下坡 台阶 原木 森林 落脚点 棱边 膝关节限位 抬腿擦地 转向松开多转 LimbAdapt`→[步行机地形/转向](lessons/walker-terrain.md)；容器真机已验
 - `跪地 脚掌竖直 三段腿IK 外放 慢走翻车 慢速小跑侧倾 对角支撑 占空比 周期上限 急转`→[步行机姿态/机动](lessons/walker-posture-agility.md)；离线+实机已验

@@ -5,13 +5,27 @@ import com.yourname.radaraddon.rcws.RcwsBallistics.Vec3d;
 
 /** Built-frame limits of a fixed HMG. The final firing gate uses the actual, unclamped lead. */
 final class StalkerGunAim {
+    private static final double DOWN_LIMIT_SQ=Math.pow(Math.tan(Math.toRadians(BreadHmgRules.PITCH_DOWN)),2);
+    private static final double YAW_LIMIT_SQ=Math.pow(Math.cos(Math.toRadians(BreadHmgRules.YAW_MAX)),2);
     private StalkerGunAim() {}
+
+    static boolean clearOfBelly(double x,double z) {
+        return x*x+z*z>=36;
+    }
+
+    static boolean needsDepression(double yaw,double pitch) {
+        return Math.abs(yaw)<=BreadHmgRules.YAW_MAX && pitch < -BreadHmgRules.PITCH_DOWN;
+    }
+
+    static boolean belowArc(double flatSq,double y,double forward) {
+        return forward>0 && y<0 && y*y>DOWN_LIMIT_SQ*flatSq && forward*forward+1.e-10>=YAW_LIMIT_SQ*flatSq;
+    }
 
     static boolean possible(double x,double y,double z,double forward) {
         // Cheap broad phase only. Allow for a moving hull, lead and the offset muzzle.
         double flat=x*x+z*z;
         return flat+y*y>1 && forward>0 && forward*forward>.05*flat
-                && y*y<(y<0 ? .4 : 2.5)*flat;
+                && y*y<(y<0 ? .9 : 2.5)*flat;
     }
 
     static boolean inside(double yaw,double pitch) {

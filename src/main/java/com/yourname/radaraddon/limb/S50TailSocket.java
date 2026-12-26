@@ -16,6 +16,45 @@ final class S50TailSocket {
                 && joint(h[0],1,-1,3) && joint(h[1],9,-1,3) && joint(h[2],18,0,1);
     }
 
+    // The aft-facing S50 shaft must curl past 180 degrees to face the bow.
+    private static final int[] PITCH={10,54,36,23,17,12,7,6,4,5,6,6,7,13,25};
+
+    static double watch(int[][] h,double[] rest,double[] actual,double[] pose,double[] goal,
+                        double[][][] samples,LimbTentacleSolid solid,double[][] others) {
+        for (int i=0;i<PITCH.length;i++) {
+            pose[2*i]=PITCH[i];
+            pose[2*i+1]=0;
+        }
+        if (goal==null) return Double.NaN;
+        double[] arc=pose.clone();
+        double error=LimbTentacleIK.solveFree(3,h,rest,pose,goal,null,samples,solid,4,
+                new LimbIkPosture(arc,actual).space(others),2);
+        // A scan may steer a curved tail, not straighten it towards an unreachable point.
+        for (int i=0;i<pose.length;i++)
+            pose[i]=LimbKinematics.clamp(pose[i],arc[i]-3,arc[i]+3);
+        lift(pose);
+        return error;
+    }
+
+    static double track(int[][] h,double[] rest,double[] actual,double[] pose,double[] goal,double[] axis,
+                        double[][][] samples,LimbTentacleSolid solid,double[][] others) {
+        System.arraycopy(actual,0,pose,0,actual.length);
+        pose[0]=PITCH[0];
+        pose[2]=PITCH[1];
+        pose[1]=pose[3]=0;
+        // With the first thin elbow at its stop the remaining wrist joints must
+        // carry the descent. Otherwise the solver spends each tick asking that
+        // elbow for a further turn while the real tip stays above the target.
+        int free=actual[4]>84 ? 3 : 2;
+        LimbIkPosture posture=new LimbIkPosture(null,actual).space(others);
+        double error=LimbTentacleIK.solveFree(3,h,rest,pose,goal,axis,samples,solid,10,posture,free);
+        if (axis!=null && error>1.4) {
+            // At full extension relax only the wrist direction, never the solid sweeps.
+            error=LimbTentacleIK.solveFree(3,h,rest,pose,goal,null,samples,solid,6,posture,free);
+        }
+        return error;
+    }
+
     // P1 can lower the root to 2-5 degrees while curling the thin links high over the deck.
     // Give only the two shafts a centred idle intent. The ordinary spring, joint limits,
     // hull and terrain sweeps still decide how far the arm can actually rise.

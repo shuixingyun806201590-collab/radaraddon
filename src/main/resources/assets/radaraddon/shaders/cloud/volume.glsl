@@ -41,6 +41,7 @@ bool weatherAlongSegment(vec3 origin,vec3 ray,float distance){
  return min(origin.y,endY)<=bounds.y && max(origin.y,endY)>=bounds.x;
 }
 #include "cloud_forms.glsl"
+#include "fallout.glsl"
 #include "terrain_weather.glsl"
 #include "rain_front.glsl"
 
@@ -60,7 +61,7 @@ float cloudMedium(vec3 p, vec4 w, vec2 extras, bool detail) {
         float humidity=smoothstep(.62,.82,w.y)*(1.0-.7*w.z);
         d=max(d,humidity*.021*wetMist*smoothstep(0.0,.12,h)*(1.0-smoothstep(.25,1.0,h)));
     }
-    return d>0.0 ? clamp(d*impulseAt(p).x,0.0,1.0) : 0.0;
+    return disturbedCloud(p,d,detail);
 }
 
 float density(vec3 p,vec4 weather,float stormVariation,bool detail) {

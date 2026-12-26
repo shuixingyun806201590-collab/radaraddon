@@ -14,6 +14,8 @@ public final class StalkerSense {
     /** Only the TAOV S50 can reach into a formation. A generic test rig still waits for an isolated target. */
     public boolean s50, infantry, supporting;
     /** busy includes an in-flight strike. missed is the one-tick negative acknowledgement. */
-    public boolean busy, missed;
+    public boolean busy, missed, depression, diving, stomping;
+    /** Horizontal distance from the hull centre. range remains the 3-D reach test from the tail. */
+    public double combatRange = Double.POSITIVE_INFINITY;
     public double health = 1, range = Double.POSITIVE_INFINITY, reach, rain, storm, nukeHaze;
 }

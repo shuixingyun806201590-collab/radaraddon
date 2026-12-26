@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.limb;
 
 import com.yourname.radaraddon.combat.LaunchIdentity;
+import com.yourname.radaraddon.campaign.soldier.SoldierSide;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.function.BiPredicate;
 import net.minecraft.server.level.ServerLevel;
@@ -13,6 +14,11 @@ public final class StalkerShot {
     public static final BiPredicate<Entity,Entity> MAY_HIT=StalkerShot::mayHit;
     private StalkerShot() {}
 
+    public static int side(long ship) {
+        var owner=StalkerCore.bound(ship);
+        return owner==null ? SoldierSide.NONE : owner.friendly() ? SoldierSide.FRIENDLY : SoldierSide.ENEMY;
+    }
+
     public static boolean authorize(ServerLevel level,long ship,Entity round,LivingEntity target) {
         var owner=StalkerCore.bound(ship);
         if (owner==null || !owner.owns(level,VsPhysics.loadedShipById(level,ship))
@@ -24,9 +30,17 @@ public final class StalkerShot {
     }
 
     private static boolean mayHit(Entity round,Entity other) {
-        if (!(round.level() instanceof ServerLevel level) || !(other instanceof LivingEntity body)) return false;
+        // Existing in-flight rounds without the capsule marker retain their original native gate.
         var tag=round.getPersistentData();
-        if (!tag.hasUUID(TARGET) || !body.getUUID().equals(tag.getUUID(TARGET)) || !tag.hasUUID(SESSION)) return false;
+        return other instanceof LivingEntity body && tag.hasUUID(TARGET) && body.getUUID().equals(tag.getUUID(TARGET))
+                && eligible(round,body);
+    }
+
+    /** The first hostile body crossing the flight path can differ from the original aim point. */
+    public static boolean eligible(Entity round,LivingEntity body) {
+        if (!(round.level() instanceof ServerLevel level)) return false;
+        var tag=round.getPersistentData();
+        if (!tag.hasUUID(SESSION)) return false;
         long id=tag.getLong(LaunchIdentity.NBT_HOST_SHIP);
         var owner=StalkerCore.bound(id);
         return owner!=null && owner.session.equals(tag.getUUID(SESSION))

@@ -154,7 +154,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 
 	/** A part of this crane claims its row (both sides, from the part's tick). False: not one of ours. */
 	public boolean bind(CranePartEntity e) {
-		if (!assembled) {
+		if (!assembled || e.level()!=level || !worldPosition.equals(e.owner())) {
 			return false;
 		}
 		UUID id = e.getUUID();
@@ -594,11 +594,26 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 		}
 	}
 
-	private void setTable(List<CraneRigPart> table) {
+	private final CranePartMotion partMotion=new CranePartMotion();
+    private double partReach;
+    double partReach() {return partReach;}
+
+    private void setTable(List<CraneRigPart> table) {
 		parts.clear();
 		parts.addAll(table);
 		assembled = !parts.isEmpty();
 		rows = CraneRigPart.rows(parts);
+        double[] lengths=new double[parts.size()];
+        partReach=0;
+        for (int i=0;i<parts.size();i++) {
+            CraneRigPart p=parts.get(i);
+            boolean parent=p.parent>=0 && p.parent<i;
+            BlockPos origin=parent ? parts.get(p.parent).pivotRel : BlockPos.ZERO;
+            boolean hook=p.kind==CraneRigLayout.HOIST;
+            double slide=hook ? 1+com.yourname.radaraddon.crane.CraneHoistMath.REACH : Math.max(p.back,p.maxSlide);
+            lengths[i]=(parent ? lengths[p.parent]:0)+slide+Math.sqrt(origin.distSqr(hook ? p.jointRel:p.pivotRel));
+            partReach=Math.max(partReach,lengths[i]);
+        }
 		unloadedLogged = 0L;
 	}
 
@@ -655,15 +670,16 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 			s.step();
 		}
 		CraneRigKinematics.Pose[] pose = CraneRigKinematics.solve(facing().get3DDataValue(), rows, s.values());
-		rebind(pose);
+		boolean resync=partMotion.resync(level,worldPosition);
+        rebind(pose,resync);
 		for (int i = 0; i < parts.size(); i++) {
 			WeakReference<CranePartEntity> ref = bound.get(parts.get(i).id);
 			CranePartEntity e = ref == null ? null : ref.get();
 			if (e != null && e.isAlive()) {
 				double[] a = pose[i].anchor;
-				e.beforePose();
-				e.setPose(new Vec3(worldPosition.getX() + a[0], worldPosition.getY() + a[1], worldPosition.getZ() + a[2]),
-						pose[i].q);
+				if (worldPosition.equals(e.owner()) && e.level()==level)
+                    e.followPose(new Vec3(worldPosition.getX()+a[0],worldPosition.getY()+a[1],worldPosition.getZ()+a[2]),
+                            pose[i].q,resync);
 			}
 		}
 		// RIG-9 review 1: a player holding one of our ropes is carried right after the parts moved (client)
@@ -718,8 +734,8 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 	 * itself: the server by UUID, the client near where the part should be. Server: a part in a chunk not loaded here is
 	 * not ticked or sent to players - logged once per row (evidence; this does not load chunks).
 	 */
-	private void rebind(CraneRigKinematics.Pose[] pose) {
-		if (level == null || level.getGameTime() % REBIND_TICKS != 0L) {
+	private void rebind(CraneRigKinematics.Pose[] pose,boolean force) {
+		if (level == null || !force && level.getGameTime() % REBIND_TICKS != 0L) {
 			return;
 		}
 		boolean client = level.isClientSide();
@@ -727,7 +743,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 			UUID id = parts.get(i).id;
 			WeakReference<CranePartEntity> ref = bound.get(id);
 			CranePartEntity have = ref == null ? null : ref.get();
-			if (have != null && have.isAlive()) {
+			if (have!=null && have.isAlive() && have.level()==level && worldPosition.equals(have.owner())) {
 				if (!client && i < 64 && (unloadedLogged & (1L << i)) == 0L
 						&& !level.isLoaded(BlockPos.containing(have.getX() + 0.5, have.getY() + 0.5, have.getZ() + 0.5))) {
 					unloadedLogged |= 1L << i;
@@ -756,8 +772,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 					break;
 				}
 			}
-			if (found != null) {
-				bound.put(id, new WeakReference<>(found));
+			if (found!=null && bind(found)) {
 				if (CraneRigProbeLog.on()) {
 					CraneRigProbeLog.line("claim", worldPosition, String.format(java.util.Locale.ROOT,
 							"row %d part %s entity %d bound by the base (%s): it had not claimed itself - not ticking here", i, id,

@@ -44,6 +44,31 @@ float cloudSurfaceLight(vec3 eyeRay, float scene) {
 // as the cloud occlusion test, including the water repair and edge rescue paths.
 uniform vec4 RainFog;   // target colour and local optical weight
 uniform vec4 RainGrade; // near, far, chroma, skylight
+uniform vec4 FalloutHaze; // local disc strength, daylight, clear metres, Gaussian range
+
+// Apply the same optical depth to vanilla, DH and FarMesh, after depth
+// selection. Do not infer distance from a sphere intersecting the ground.
+// RGB is premultiplied. Surface transmittance also carries cloud shadow.
+vec4 falloutAir(vec4 cloud, vec3 eyeRay, float scene, float light) {
+    vec3 ray = normalize(mat3(InverseView) * eyeRay);
+    float column = smoothstep(.12,.92,abs(ray.y));
+    float path = max(scene-FalloutHaze.z,0.0)*(1.0-.46*column)/FalloutHaze.w;
+    float dust = FalloutHaze.x*(1.0-exp(-path*path));
+    // The upper hemisphere and steep views down through a shorter column
+    // retain the shape of the boiling canopy and the ruined city beneath it.
+    float zenith = smoothstep(.02,.78,max(ray.y,0.0));
+    float veil = dust*(.83-.17*column-.42*zenith);
+    float distant = smoothstep(96.0,480.0,scene);
+    float reflected = mix(.35,.75,FalloutHaze.y);
+    light *= 1.0 - dust*(1.0-reflected)*(.58+.42*distant);
+    vec3 scatter = RainFog.rgb * veil;
+    // A small dust source survives even over a black framebuffer. Fade it
+    // continuously at the edge of the disc and keep cloud contrast above it.
+    vec3 floorLight = vec3(.054,.049,.044)*(1.0+.19*(1.0-zenith));
+    scatter = max(scatter, floorLight * distant * smoothstep(0.0,.06,FalloutHaze.x));
+    return vec4(cloud.rgb*(1.0-veil)+scatter, 1.0-(1.0-cloud.a)*(1.0-veil)*light);
+}
+
 vec4 cloudOverLitSurface(vec4 cloud, vec3 eyeRay, float scene, bool nativeNearest) {
     float light = cloudSurfaceLight(eyeRay, scene);
     if (RainFog.a > .0001 && nativeNearest) {
@@ -66,6 +91,7 @@ vec4 cloudOverLitSurface(vec4 cloud, vec3 eyeRay, float scene, bool nativeNeares
         float detail = clamp((grey-.50*cloud.a)*.22,-.08,.12);
         cloud = mix(cloud,vec4(RainFog.rgb*(1.0+detail),1.0),veil);
     }
+    if (FalloutHaze.x > 0.0) return falloutAir(cloud, eyeRay, scene, light);
     return vec4(cloud.rgb, 1.0 - (1.0 - cloud.a) * light);
 }
 #endif

@@ -26,6 +26,7 @@ public final class FriendlyByteBuf {
 'com/yourname/radaraddon/network/SafeClientDispatch.java':r'package com.yourname.radaraddon.network; public final class SafeClientDispatch{public static void run(String c,String m,Class<?> t,Object o){}}'
 }
 JAVA=r"""
+package com.yourname.radaraddon.weather.client;
 import com.yourname.radaraddon.weather.*;
 import com.yourname.radaraddon.weather.net.WeatherSnapshotPacket;
 import net.minecraft.resources.ResourceLocation;
@@ -50,6 +51,17 @@ public static void main(String[] args)throws Exception{
  t.sample(10200,0,0,63,0,a);ok(a.flash<.00001&&a.densityScale<.6,"flash stops but clearing remains");
  t.sample(11800,0,0,63,0,a);ok(a.densityScale==1&&a.flash==0,"fully recovered");
  t.sample(11799,.999,0,63,0,a);ok(Math.abs(a.densityScale-1)<1e-8,"smooth expiry");
+ CloudImpulseHistory optical=new CloudImpulseHistory();
+ optical.update(10001,t.snapshot());optical.update(11000,t.snapshot());
+ optical.update(11000,new WeatherImpulse[]{new WeatherImpulse(9,10000,0,63,0,2300,1.2f)});
+ ok(optical.size()==1 && optical.get(0).id()==9,"same birth and centre deduplicated, strongest wins");
+ optical.update(11800,new WeatherImpulse[0]);
+ ok(optical.size()==1 && optical.get(0).born()==10000,"pressure expired, optical tail stays on original clock");
+ optical.update(14799,new WeatherImpulse[0]);ok(optical.size()==1,"updraft lasts 240 s");
+ optical.update(14800,new WeatherImpulse[0]);ok(optical.size()==0,"visual expired");
+ for(int i=0;i<15;i++)optical.update(20000+i,new WeatherImpulse[]{new WeatherImpulse(i+1,20000+i,0,63,0,1800,1)});
+ ok(optical.size()==8 && optical.get(0).id()==8 && optical.get(7).id()==15,"optical budget and eviction");
+ optical.clear();ok(optical.size()==0,"world leave clears optical history");
  t.clear();ok(t.size()==0,"dimension/logout clear");
  t.add(Long.MAX_VALUE-1000,0,63,0,36);t.sample(Long.MAX_VALUE-999,.5,0,63,0,a);ok(Double.isFinite(a.flash)&&a.flash>0,"ancient world no timestamp float loss");
  reject(()->new WeatherImpulse(1,1,Double.NaN,0,0,1800,1),"NaN position rejected");
@@ -92,7 +104,9 @@ if __name__=='__main__':
   for name,text in STUBS.items():
    p=td/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text,encoding='utf8')
   (td/'DisturbanceProbe.java').write_text(JAVA,encoding='utf8')
-  src=[p for p in (ROOT/'src/main/java/com/yourname/radaraddon/weather').glob('*.java') if p.name not in {'WeatherConfig.java','RegionalWeatherAccess.java'}]+[ROOT/'src/main/java/com/yourname/radaraddon/weather/net/WeatherSnapshotPacket.java']+list(td.rglob('*.java'))
+  base=ROOT/'src/main/java/com/yourname/radaraddon/weather'
+  src=[base/(name+'.java') for name in ('WeatherTimeline','WeatherImpulse','WeatherImpulseSample','WeatherMotion',
+       'RegionalWeatherField','WeatherSample','WeatherNoise','client/CloudImpulseHistory','net/WeatherSnapshotPacket')]+list(td.rglob('*.java'))
   r=subprocess.run([shutil.which('javac'),'--release','17','-encoding','UTF-8','-d',str(td),*[str(p) for p in src]],capture_output=True,text=True);assert r.returncode==0,r.stderr
-  r=subprocess.run([shutil.which('java'),'-cp',str(td),'DisturbanceProbe',str(out)],capture_output=True,text=True)
+  r=subprocess.run([shutil.which('java'),'-cp',str(td),'com.yourname.radaraddon.weather.client.DisturbanceProbe',str(out)],capture_output=True,text=True)
   (out/'disturbance-test.log').write_text(r.stdout+r.stderr,encoding='utf8');print(r.stdout+r.stderr,end='');assert r.returncode==0
