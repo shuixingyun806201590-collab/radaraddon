@@ -1,5 +1,5 @@
 # 交接
-- optics / Codex [T 视角](docs/ai/tasks/2026-12-26-flight-optics.md)，D:/CodexBuilds/radar-optics-1226，integrate-optics-20261226 基于 c4bda093e。海猴 FlightPhoto、CraftClient、HMD 与 EO 子会话施工中，含 hall07，待合线。
+- optics / Codex [T 视角](docs/ai/tasks/2026-12-26-flight-optics.md)，integrate-optics-20261226@ee9b61947115 已推、登记并通知。含 c4bda093e，本机合装甲 100 为 998d4e6dc6ee，封存 0448C8C8，合查 103/103。海猴交 hall07 统一合线安装，未单独覆盖，实机待验。
 - hall07 [呼叫电台与科研](docs/ai/tasks/2026-12-26-hall07.md) / Codex，integrate-hall07-20261226 功能 b87a00f453f8，含森林、坦克 99，合线 21a9e52dc8e7 已推。海猴于 12-26 07:47 已装 A2FE88F2，前后 100/100，原 C6E30A47 已备份。实机待验。
 - guard-50 [坦克99](docs/ai/tasks/2026-12-25-armor99.md) / Codex，integrate-giant94-20261224@8f9d3a0e05a5 含森林 a0b66a09dd45。已登记，离线通过，hall07 已合入并接手统一组包，待安装。本机未推。
 - city54 [大陆手工树林99](docs/ai/tasks/2026-12-25-forest99.md) / Codex，integrate-forest99-20261225@a0b66a09dd45 已登记，已由远端 hall07 包含。海猴 21a9e52dc8e7 合线 100/100，交 hall07 待玩家退出后统一安装，勿单独覆盖。仅新大陆 V7。
