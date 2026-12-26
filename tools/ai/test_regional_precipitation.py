@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess,tempfile,shutil
 ROOT=Path(__file__).resolve().parents[2]
 STUBS={
+'net/minecraft/world/phys/Vec3.java':r'package net.minecraft.world.phys;public class Vec3{public double x,y,z;public double distanceTo(Vec3 b){return Math.sqrt((x-b.x)*(x-b.x)+(y-b.y)*(y-b.y)+(z-b.z)*(z-b.z));}}',
 'com/yourname/radaraddon/weather/client/RainSurface.java':r'package com.yourname.radaraddon.weather.client;final class RainSurface{double height;int kind;boolean read(net.minecraft.world.level.Level level,net.minecraft.world.level.chunk.LevelChunk chunk,int bx,int bz,double px,double pz,int roof){return false;}}',
 'com/yourname/radaraddon/weather/server/RegionalWeatherServer.java':r'package com.yourname.radaraddon.weather.server;public final class RegionalWeatherServer{public static com.yourname.radaraddon.weather.WeatherTimeline events;public static com.yourname.radaraddon.weather.WeatherTimeline timeline(net.minecraft.server.level.ServerLevel level){return events;}}',
 'net/minecraft/core/BlockPos.java':r'package net.minecraft.core; public class BlockPos{protected int x,y,z;public BlockPos(int x,int y,int z){this.x=x;this.y=y;this.z=z;}public int getX(){return x;}public int getY(){return y;}public int getZ(){return z;}public static class MutableBlockPos extends BlockPos{public MutableBlockPos(){super(0,0,0);}public void set(int x,int y,int z){this.x=x;this.y=y;this.z=z;}}}',
@@ -18,7 +19,7 @@ STUBS={
 'net/minecraft/world/level/chunk/LevelChunk.java':r'package net.minecraft.world.level.chunk;import net.minecraft.world.level.biome.Biome;import net.minecraft.world.level.levelgen.Heightmap;public class LevelChunk extends ChunkAccess{public int roof=63;public final Biome biome=new Biome();public int getHeight(Heightmap.Types t,int x,int z){return roof;}public Biome getNoiseBiome(int x,int y,int z){return biome;}}',
 'net/minecraft/world/level/chunk/ChunkSource.java':r'package net.minecraft.world.level.chunk;public class ChunkSource{public int reads;public boolean missing;public final LevelChunk chunk=new LevelChunk();public ChunkAccess getChunk(int x,int z,ChunkStatus status,boolean create){if(create)throw new AssertionError("chunk creation");reads++;return missing?null:chunk;}public LevelChunk getChunkNow(int x,int z){reads++;return missing?null:chunk;}}',
 'net/minecraft/world/level/Level.java':r'package net.minecraft.world.level;import net.minecraft.world.level.chunk.ChunkSource;public class Level{public static final Object OVERWORLD=new Object();public Object dimension=OVERWORLD;public long time=1000;public boolean client;public final ChunkSource chunks=new ChunkSource();public Object dimension(){return dimension;}public boolean isClientSide(){return client;}public long getGameTime(){return time;}public int getMinBuildHeight(){return -64;}public ChunkSource getChunkSource(){return chunks;}}',
-'net/minecraft/server/level/ServerLevel.java':r'package net.minecraft.server.level;public class ServerLevel extends net.minecraft.world.level.Level{public boolean live=true;}',
+'net/minecraft/server/level/ServerLevel.java':r'package net.minecraft.server.level;public class ServerLevel extends net.minecraft.world.level.Level{public boolean live=true;public int getSeaLevel(){return 63;}}',
 'net/minecraft/client/multiplayer/ClientLevel.java':r'package net.minecraft.client.multiplayer;public class ClientLevel extends net.minecraft.world.level.Level{public ClientLevel(){client=true;}}',
 'com/yourname/radaraddon/vs2/VS2ReflectionHelper.java':r'package com.yourname.radaraddon.vs2;public final class VS2ReflectionHelper{public static boolean isLiveMinecraftLevel(net.minecraft.server.level.ServerLevel l){return l.live;}}',
 'com/yourname/radaraddon/weather/WeatherConfig.java':r'package com.yourname.radaraddon.weather;public final class WeatherConfig{public static boolean enabled=true;public static boolean server(){return enabled;}}',
@@ -40,6 +41,17 @@ public static void main(String[] args)throws Exception{
  ok(drizzleFound&&dryFound,"natural drizzle and clear fixtures found");
  BlockPos drizzle=new BlockPos(drizzleX,70,drizzleZ),dry=new BlockPos(dryX,70,dryZ);
  ClientLevel rainClient=new ClientLevel();RegionalWeatherAccess.bindClient(rainClient,true);PrecipitationCache drizzleCache=new PrecipitationCache();
+ ok(RegionalWeatherAccess.rainingAt(rainClient,open),"open client column");
+ rainClient.chunks.chunk.roof=90;
+ ok(!RegionalWeatherAccess.rainingAt(rainClient,open),"same tick roof update");
+ rainClient.chunks.chunk.roof=63;
+ rainClient.chunks.chunk.biome.type=Biome.Precipitation.SNOW;
+ ok(!RegionalWeatherAccess.rainingAt(rainClient,open),"same tick biome update");
+ rainClient.chunks.chunk.biome.type=Biome.Precipitation.RAIN;
+ rainClient.chunks.missing=true;
+ ok(!RegionalWeatherAccess.rainingAt(rainClient,open),"same tick chunk unload");
+ rainClient.chunks.missing=false;
+ ok(RegionalWeatherAccess.rainingAt(rainClient,open),"same tick reload");
  for(int t=0;t<8;t++){rainClient.time=1000+t;drizzleCache.update(rainClient,drizzleX,70,drizzleZ);}
  ok(drizzleCache.wet()&&drizzleCache.soundGain(drizzleX,70,drizzleZ)>0,"natural drizzle is visible and audible");
  ok(RegionalWeatherAccess.rainingAt(server,drizzle),"visible drizzle counts as local rain");

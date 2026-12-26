@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.client;
 
+import com.yourname.radaraddon.client.perf.WorldRenderWindow;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
@@ -16,10 +17,11 @@ public final class DetachedWorldCamera {
     private static final StackWalker CALLER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
 
     // VS 2.3 calls the same lookup from preRender, the dispatcher and its camera wrapper.
-    // Match just the immediate GameRenderer wrapper (MixinExtras prefixes its method name).
+    // Keep the compatibility walk only when the version-gated cull hook never ran.
     public static boolean mountedCameraLookup(net.minecraft.world.entity.Entity passenger,Float partialTicks) {
         if(!(passenger.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity))return true;
-        if(partialTicks==null || !com.yourname.radaraddon.client.perf.WorldRenderWindow.mayPrepare())return false;
+        if(partialTicks==null || !WorldRenderWindow.mayPrepare())return false;
+        if(WorldRenderWindow.verified()) return WorldRenderWindow.consumeCamera();
         return CALLER.walk(frames -> frames.limit(7).anyMatch(f ->
             f.getDeclaringClass() == net.minecraft.client.renderer.GameRenderer.class
                 && f.getMethodName().contains("setupCameraWithMountedShip")));
