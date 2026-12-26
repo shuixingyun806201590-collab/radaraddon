@@ -17,7 +17,8 @@ public final class XaeroChecks {
         rings();
         focus();
         controls();
-        System.out.println("XaeroChecks: projection, fronts, holes, rings, badges, focus and controls OK");
+        proximity();
+        System.out.println("XaeroChecks: projection, fronts, holes, rings, badges, focus, controls and legend proximity OK");
     }
 
     private static void check(boolean ok,String why) {
@@ -155,12 +156,43 @@ public final class XaeroChecks {
     }
 
     private static void controls() {
-        var bar=XaeroLegend.at(640,306,36,43);
+        var bar=XaeroLegend.bottom(640,332,36,43);
         check(bar!=null && bar.cell()==36 && XaeroLegend.sam() && XaeroLegend.asm(),"full size and defaults");
-        check(XaeroLegend.at(240,100,36,43).cell()==16,"compact mode");
+        check(XaeroLegend.bottom(240,126,36,43).cell()==16,"compact mode");
         check(!bar.toggle(bar.x()+10,315) && !bar.toggle(580,331),"no interception on legend or map");
         check(bar.toggle(530,315) && !XaeroLegend.sam() && XaeroLegend.asm(),"SAM toggle only");
         check(bar.toggle(580,315) && !XaeroLegend.asm(),"ASM toggle only");
+        check(!bar.drawIfNear(null,null,0,0,1) && !XaeroLegend.sam() && !XaeroLegend.asm(),"hiding preserves switches");
         bar.toggle(530,315);bar.toggle(580,315);
+    }
+
+    private static void proximity() {
+        var bar=XaeroLegend.bottom(849,495,36,42);
+        int mx=bar.buttonX(true)+5, top=bar.y();
+        check(top+22==495-4 && bar.x()+bar.width()==849-32,"bottom and native toolbar gaps");
+        var narrow=XaeroLegend.bottom(420,240,36,42);
+        check(narrow.y()+22<=240-18 && narrow.opacity(narrow.x()+3,239)>0,"avoid centred zoom on narrow screens");
+        check(bar.opacity(mx,494)==255 && bar.opacity(mx,top-6)==255,"fully legible near lower edge");
+        check(bar.opacity(mx,top-17)==128 && bar.opacity(bar.x()-17,top+5)==128,"fade from both axes");
+        check(bar.opacity(bar.x()-20,top-20)==0 && bar.opacity(mx,top-28)==0,"hidden beyond corners and top");
+        check(!bar.drawIfNear(null,null,mx,top-27,1) && !bar.toggle(mx,top-17),"no flash, no capture in fringe");
+        int prev=255;
+        for (int i=0;i<=120;i++) {
+            int a=bar.opacity(mx,top-i*.25);
+            check(a<=prev && (a==0 || a>=4),"monotone with safe font alpha");
+            prev=a;
+        }
+        var full=ThreatCanvas.recorder(.33f);
+        var half=ThreatCanvas.recorder(.33f);
+        bar.drawBase(full,mx,top-6,bar.opacity(mx,top-6));
+        bar.drawBase(half,mx,top-17,bar.opacity(mx,top-17));
+        var f=full.recording();
+        var h=half.recording();
+        check(f.n==h.n && f.n>0,"all elements drawn during fade");
+        for(int i=0;i<h.n;i++) {
+            check((f.argb[i]&0xffffff)==(h.argb[i]&0xffffff)
+                    && Math.abs((h.argb[i]>>>24)-(f.argb[i]>>>24)*128.0/255)<1,
+                    "same opacity curve for background, icons and switches");
+        }
     }
 }

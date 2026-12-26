@@ -479,8 +479,7 @@ public final class StrikeZoneXaeroOverlay {
 		} finally {
 			g.disableScissor();
 		}
-		if (bar != null) {
-			bar.draw(g, mc.font, mouseX, mouseY, (float) (1 / guiScale));
+		if (bar != null && bar.drawIfNear(g, mc.font, mouseX, mouseY, (float) (1 / guiScale))) {
 			legendScreen = screen;
 			legend = bar;
 		}
