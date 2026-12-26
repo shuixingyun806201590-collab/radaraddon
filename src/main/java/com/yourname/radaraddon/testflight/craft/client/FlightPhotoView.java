@@ -58,12 +58,12 @@ public final class FlightPhotoView {
         }
         boolean selectedBefore = motion.selected;
         boolean enterPod = motion.input(click, EoKeys.down(KeyBindings.HUD_EO), System.nanoTime(),
-                false);
+                CINEMATIC && FlightPhotoOptics.resumeLens());
         if (CINEMATIC) {
             if (enterPod) {
                 FlightPhotoOptics.fullScreen();
                 RackSeekerTile.stopFlightFollow();
-            } else if (selectedBefore && !motion.selected) FlightPhotoOptics.stop();
+            } else if (selectedBefore && !motion.selected) FlightPhotoOptics.hide();
             else if (!selectedBefore && motion.selected) FlightPhotoOptics.show();
             return enterPod;
         }
@@ -135,6 +135,8 @@ public final class FlightPhotoView {
         if (blend > .001 || hold > 0)
             FlightPhotoFrame.cinematic(g, mc, blend, hold, motion.zoom(now),
                     FlightPhotoOptics.displayPoint(), FlightPhotoOptics.code(), FlightPhotoOptics.snap());
+        if (!selected() && blend < .2 && FlightPhotoOptics.badge())
+            FlightPhotoFrame.background(g, mc, FlightPhotoOptics.displayPoint(), FlightPhotoOptics.code());
     }
 
     @SubscribeEvent

@@ -29,6 +29,8 @@ public final class FlightPhotoOptics {
     static boolean controlsRack() {
         return FlightPhotoView.selected() && source.rack() && source.valid(Minecraft.getInstance(), System.nanoTime());
     }
+    public static boolean resumeLens() { return source.ready() && track.keep(marking); }
+    public static boolean badge() { return searching > 0 || source.ready() && track.keep(marking); }
     public static double snap() { return track.snap(); }
     public static String code() {
         if (searching > 0) return "SRCH";
@@ -58,6 +60,13 @@ public final class FlightPhotoOptics {
         RackSeekerTile.preparePhoto();
         source.open(Minecraft.getInstance());
         syncKeys();
+    }
+
+    public static void hide() {
+        hint = null;
+        confirmAfterToggle = false;
+        if (!source.ready() || !track.keep(marking)) stop();
+        else if (track.pending()) release();
     }
 
     public static void fullScreen() {
@@ -221,7 +230,7 @@ public final class FlightPhotoOptics {
         if (!focused) { hint = null; confirmAfterToggle = false; return; }
         if (breakRequested) { release(); return; }
         if (!FlightPhotoView.selected()) {
-            stop();
+            if (toggle || !track.keep(marking)) stop();
             return;
         }
         if (toggle) {
