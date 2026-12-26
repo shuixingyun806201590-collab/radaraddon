@@ -136,6 +136,7 @@ public final class GroundTurretMount implements GroundTurretPort {
 		// commands are dropped (the mount writes 0 until the AI's gunnery commands it again from the gun's own pose)
 		boolean quiet = !crew && GroundGunHold.held(shipId, now);
 		if (quiet) {
+			servo.stopTraverse();
 			heldSeen = true;
 		} else if (heldSeen) {
 			heldSeen = false;
@@ -258,11 +259,14 @@ public final class GroundTurretMount implements GroundTurretPort {
 		Vec3 w = ship == null ? Vec3.ZERO : VS2ReflectionHelper.getShipOmega(ship);
 		double my = m.taov$getYaw(), mp = m.taov$getPitch();
 		double[] v = servo.step(my, mp, Math.toDegrees(w.y), flip);
-		if (level.getGameTime() < jamUntil) v[0] = 0.0;   // GV-11: turret ring jammed by a hit (GroundTurretArmor)
 		// LOADER-OPEN-1 r2: an open autoloader's loading window has this gun - the AI holds still (yaw too: a turn aborts the load)
-		if (com.yourname.radaraddon.crew.backend.CrewAutoloaderBlockEntity.windowOn(poce)) {
+		boolean loading = com.yourname.radaraddon.crew.backend.CrewAutoloaderBlockEntity.windowOn(poce);
+		if (loading || level.getGameTime() < jamUntil) {
+			servo.stopTraverse();
 			v[0] = 0.0;
-			v[1] = 0.0;
+			if (loading) v[1] = 0.0;
+		} else if (!crew) {
+			v[0] = servo.traverse(level.getGameTime(), v[0], my, yawSlew);
 		}
 		CannonMountInterfaceBlockEntity yawIf = m.taov$getYawInterface(), pitchIf = m.taov$getPitchInterface();
 		if (yawIf != null) yawIf.setSpeed((float) v[0]);
@@ -349,6 +353,7 @@ public final class GroundTurretMount implements GroundTurretPort {
 	 */
 	public void idle() {
 		resolve();
+		servo.stopTraverse();
 		servo.cmdYaw = Double.NaN;
 		servo.cmdPitch = Double.NaN;
 		ICannonAccess m = mount;

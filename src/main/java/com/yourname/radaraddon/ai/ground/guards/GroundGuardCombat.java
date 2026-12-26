@@ -145,6 +145,7 @@ public final class GroundGuardCombat {
         int ready = state.gun.readyBarrels();
         if (ready == 0) {
             if (state.gun.loading()) { state.review.resetAim(); return; }
+            state.review.traversing(now, state.gun.aimError());
             failed(state, target, now, false, state.status);
             return;
         }

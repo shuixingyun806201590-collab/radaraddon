@@ -8,6 +8,20 @@ public final class GroundGuardRules {
     public static final double RANGE = 250.0;
     private GroundGuardRules() {}
 
+    // Connected non-CBC shell cells from the shipped glue groups. Keep the design size after damage.
+    // T72 (19 cells) is the 24 deg/s reference. Check the counts when changing any blueprint.
+    private static final int N54_DPS = shellSpeed(41), N90M_DPS = shellSpeed(61), N1000_DPS = shellSpeed(437);
+    private static int shellSpeed(int cells) {
+        return (int) Math.round(24 * Math.sqrt(Math.sqrt(19.0 / cells)));
+    }
+    static int yawDps(String model) {
+        if ("n1000".equals(model)) return N1000_DPS;
+        if ("n90m".equals(model)) return N90M_DPS;
+        if ("n54".equals(model)) return N54_DPS;
+        if ("z90m".equals(model)) return 36; // compact station without a glued housing
+        return 24;
+    }
+
     public static boolean hasAps(String model){return "n90m".equals(model) || "z90m".equals(model);}
     public static boolean cannon(String model){return "n90m".equals(model) || "n54".equals(model) || "n1000".equals(model);}
     public static boolean supports(String model) { return cannon(model) || "z90m".equals(model); }

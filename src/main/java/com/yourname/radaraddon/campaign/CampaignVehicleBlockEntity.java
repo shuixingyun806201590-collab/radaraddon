@@ -30,6 +30,7 @@ public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEm
     /** Gepard bursts of GEPARD_BURST ticks, then GEPARD_COOL; the rate is CampaignGepardGun.perTick (gepard_rpm). */
     static final int GEPARD_BURST = 30, GEPARD_COOL = 25;
     static final float GEPARD_SLEW = 7f, T72_SLEW = 1.6f, TOR_SLEW = 4f, SMERCH_SLEW = 1.2f, AIM_TOLERANCE = 3f;
+    static final float T72_YAW_STEP = 24f / 20f;
     static final int T72_RELOAD = 160;
     static final float T72_POWER = 2.5f;
     /** Muzzle heights above the root block (model space, blocks). */
@@ -79,7 +80,8 @@ public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEm
         if (Float.isNaN(renderYaw)) renderYaw = target;
         prevRenderYaw = renderYaw;
         prevRenderPitch = renderPitch;
-        renderYaw += Mth.clamp(Mth.wrapDegrees(target - renderYaw), -8f, 8f);
+        float yawStep = kind() == CampaignKind.T72 ? T72_YAW_STEP : 8f;
+        renderYaw += Mth.clamp(Mth.wrapDegrees(target - renderYaw), -yawStep, yawStep);
         renderPitch += Mth.clamp(pitch - renderPitch, -5f, 5f);
     }
 
@@ -115,7 +117,8 @@ public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEm
     }
 
     private void slew(float wantYaw, float wantPitch, float rate) {
-        yaw = Mth.wrapDegrees(yaw + Mth.clamp(Mth.wrapDegrees(wantYaw - yaw), -rate, rate));
+        float yawStep = kind() == CampaignKind.T72 ? T72_YAW_STEP : rate;
+        yaw = Mth.wrapDegrees(yaw + Mth.clamp(Mth.wrapDegrees(wantYaw - yaw), -yawStep, yawStep));
         pitch += Mth.clamp(wantPitch - pitch, -rate * .7f, rate * .7f);
     }
 

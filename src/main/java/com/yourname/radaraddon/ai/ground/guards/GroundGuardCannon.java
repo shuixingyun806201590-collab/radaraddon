@@ -19,7 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 
-/** N90M's real CBC quick-firing cannon. Uses native loading/fire and TAOV mount servos; never spawns substitute shells. */
+/** AI tank's native CBC mount, including the coupled N1000 barrels. Uses native loading/fire and TAOV mount servos; never spawns substitute shells. */
 final class GroundGuardCannon implements GroundGuardGun {
     private static final String INITIALIZED = "GuardTurretInitialized", START = "GuardCannonReloadStart", UNTIL = "GuardCannonReloadUntil";
     private final ServerLevel level, yard;
@@ -40,7 +40,7 @@ final class GroundGuardCannon implements GroundGuardGun {
         // N1000 faces east (+X), with the mount at -5 and the final barrel at +16.
         giant = "n1000".equals(model);
         double floor=giant?-10:-5;
-        GroundGunSpec spec = new GroundGunSpec(24, 6, floor, 25, new double[] {floor}, 360, giant ? -90 : 90,
+        GroundGunSpec spec = new GroundGunSpec(GroundGuardRules.yawDps(model), 6, floor, 25, new double[] {floor}, 360, giant ? -90 : 90,
                 GroundGuardRules.CANNON_RELOAD, 8, -.05, .01, true, 200, giant ? 21 : 9, Integer.MAX_VALUE);
         port = new GroundTurretMount(level, shipId, mount.getBlockPos(), spec.yawSlewDps);
         port.guardMount(giant, false);
@@ -126,6 +126,7 @@ final class GroundGuardCannon implements GroundGuardGun {
         gun.holdCurrent();
         // Support vehicles wait for the first contact before choosing an item for an empty slot.
         gun.tick(!core.getPersistentData().hasUUID("SupportOwner"));
+        port.idle(); // cancel the last drive immediately, including hull compensation
         if (giant) GiantTurret.follow(yard, shipId, mountBlock);
     }
     public Vec3 muzzle() { double[] p = gun.muzzle(); return p == null ? null : new Vec3(p[0], p[1], p[2]); }
@@ -171,6 +172,7 @@ final class GroundGuardCannon implements GroundGuardGun {
         return GroundGuardRules.ready(now, started, until, present);
     }
 
+    public double aimError() { return gun.aimError(); }
     public boolean loading() { return !cooled() || readyBores() == 0; }
     private int readyBores() {
         int mask = gun.loaded() ? 1 : 0;
