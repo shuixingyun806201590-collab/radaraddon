@@ -97,6 +97,7 @@ uniform vec4 FarCloudSun;
 // (V8: this frame's sunrise / sunset glow, 0 none, by the weather)
 uniform float FarGlow;
 uniform vec4 FarSurface; // surface mode, wrapped absolute camera XZ, sun altitude sine
+uniform vec4 FarPolish; // enabled, world sea level, rain, sine of solar altitude
 uniform vec4 FarPlan; // dusk fade, two NDC pixel scales and rain
 const float FIELD_LUMA = 0.086;
 const float FIELD_TINT = 0.024;
@@ -158,11 +159,39 @@ vec3 fields(vec3 base, vec2 p, float weight) {
     return base * (1.0 + weight * (vec3(variation) + vec3(fine, coarse * 0.3, -fine) * FIELD_TINT));
 }
 
+// Keep every octave periodic over the same 65536 blocks as FarSurface.yz.
+// A grazing pixel can span more ground than a whole clump of vegetation.
+vec3 polishedFields(vec3 base, vec2 p, float weight, float ny, vec3 footprint) {
+    float span = max(footprint.x, footprint.y);
+    float broad = 1.0 - smoothstep(32.0, 96.0, span);
+    if (broad <= 0.0) return base;
+    float mid = 1.0 - smoothstep(8.0, 24.0, span);
+    float fine = 1.0 - smoothstep(2.0, 6.0, span);
+    float field = cloudPeriodic(p / 128.0, 512.0) - 0.5;
+    float tuft = mid > 0.0 ? cloudPeriodic(p / 32.0 + vec2(7.0, 19.0), 2048.0) - 0.5 : 0.0;
+    float tips = fine > 0.0 ? cloudPeriodic(p / 8.0 + vec2(41.0, 13.0), 8192.0) - 0.5 : 0.0;
+    float light = 0.132 * field + 0.116 * mid * tuft + 0.108 * fine * tips;
+    float warmth = 0.040 * field + 0.052 * mid * tuft;
+
+    // Terrain vertices use the sea as Y origin. The uncurved, unmorphed
+    // height keeps contours stationary as the camera and tier fades move.
+    float relief = smoothstep(0.0002, 0.007, 1.0 - ny) * (1.0 - smoothstep(0.22, 0.85, footprint.z));
+    float phase = abs(fract(objectWorldY * 0.5 + 0.09 * field) - 0.5);
+    light += 0.052 * relief * (smoothstep(0.02, 0.27, phase) - 0.71);
+
+    // A few warm seed heads only where both field and fine detail agree.
+    float bloom = smoothstep(0.10, 0.34, field) * smoothstep(0.30, 0.45, tips)
+        * fine * smoothstep(-0.06, 0.28, FarPolish.w);
+    vec3 delta = base * (vec3(light) + vec3(1.0, 0.15, -1.0) * warmth);
+    return clamp(base + weight * broad * (delta + vec3(0.13, 0.067, -0.024) * bloom), 0.0, 1.0);
+}
+
 float cloudCover(vec2 w, float highAir) {
     float oldCover = 0.0;
     if (highAir < 1.0) {
         float n = 0.62 * cloudValueQ(w / 3000.0) + 0.30 * cloudValueQ(w / 1300.0 + vec2(17.0, 5.0)) + 0.08 * cloudValueQ(w / 420.0 + vec2(3.0, 11.0));
-        oldCover = FarSurface.x > 0.5 ? smoothstep(0.36, 0.68, n) : smoothstep(0.44, 0.60, n);
+        oldCover = FarPolish.x > 0.5 ? smoothstep(0.24, 0.80, n)
+            : FarSurface.x > 0.5 ? smoothstep(0.36, 0.68, n) : smoothstep(0.44, 0.60, n);
     }
     if (highAir <= 0.0) return oldCover;
     // 24 km weather systems, 8 km groups, 3 km cloud banks, 1.5 km details.
@@ -176,6 +205,48 @@ float cloudCover(vec2 w, float highAir) {
         : smoothstep(0.48,0.66,density) * smoothstep(0.30,0.55,macro);
     return mix(oldCover, cluster, highAir);
 }
+
+// Terrain and plan geometry use the same drifting field and solar offset.
+float polishedShadow(vec2 relativeXZ, float heightAboveSea) {
+    if (FarPolish.x < 0.5 || FarCloud.w <= 0.0 || FarCloudSun.w == 0.0) return 1.0;
+    vec2 p = relativeXZ + FarCloud.xy;
+    if (FarCloudSun.w < 0.0) {
+        float n = 0.65 * cloudValue(p / 3000.0) + 0.35 * cloudValue(p / 1300.0 + vec2(17.0, 5.0));
+        return 1.0 - FarCloud.w * smoothstep(0.24, 0.80, n);
+    }
+    vec2 under = p + FarCloudSun.xy * max(FarCloudSun.z - heightAboveSea, 0.0);
+    return 1.0 - FarCloud.w * FarCloudSun.w * cloudCover(under, FarHighAir);
+}
+
+// Match the exposure of the existing fog. Neither rain nor sunset can
+// introduce light into a black sky. The high atmosphere owns its colour.
+vec3 polishedHaze(vec3 original) {
+    if (FarPolish.x < 0.5 || FarHighAir >= 1.0) return original;
+    float wet = FarPolish.z;
+    float twilight = smoothstep(-0.20, -0.04, FarPolish.w) * (1.0 - smoothstep(0.055, 0.34, FarPolish.w));
+    float lum = dot(original, LUMA);
+    vec3 cool = vec3(0.87, 1.02, 1.18);
+    vec3 rose = vec3(1.22, 0.936, 0.986);
+    vec3 tinted = mix(original, cool * (lum / dot(cool, LUMA)), 0.52 * wet);
+    tinted = mix(tinted, rose * (lum / dot(rose, LUMA)), 0.56 * twilight * (1.0 - 0.70 * wet));
+    return mix(clamp(tinted, 0.0, 1.0), original, FarHighAir);
+}
+
+// Integrate the same density profile over the slant to land and its proxies.
+float layerTransmission(float slantDistance, float heightAboveSea) {
+    float hc = FarHazeH.x, H = FarHazeH.y, hp = max(heightAboveSea, -50.0);
+    float k = abs(hp - hc) < 1.0 ? exp(-hc / H) : H * (exp(-hc / H) - exp(-hp / H)) / (hp - hc);
+    return exp(-slantDistance * k / FarHaze.x);
+}
+
+float polishedTransmission(float horizontal, float heightAboveSea) {
+    float dy = heightAboveSea - FarHazeH.x;
+    float t = layerTransmission(length(vec2(horizontal, dy)), heightAboveSea);
+    if (FarHighAir <= 0.0) return t;
+    float slant = max(0.055, FarHazeH.x / max(length(vec2(horizontal, FarHazeH.x)), 1.0));
+    return mix(t, max(t, exp(-0.20 / slant)), FarHighAir);
+}
+
 float airColumn(float h, float dip, float elev) {
     const float H = 8000.0;
     float cd = cos(clamp(dip, 0.0, 1.4));
@@ -501,6 +572,7 @@ vec3 objectWorldLight(float shadow, bool water) {
     return mix(blockLight, fullLight, visibility) * face;
 }
 void main() {
+    vec3 polishFootprint = FarPolish.x > 0.5 && FarObject < 0.5 ? fwidth(vec3(relXZ, objectWorldY)) : vec3(0.0);
     if (FarDhCoverageLevels < 0) discard;
     // Mixed parts are submitted in both passes. Reject the other surface
     // before reading any coverage headers or per-level ownership texels.
@@ -591,22 +663,47 @@ void main() {
         float d = length(relXZ);
         float terminalFade = 1.0 - smoothstep(FarFog.x, max(FarFog.x + 1.0, FarFog.y), vertexDistance);
         float transmission = exp(-d / mix(7700.0, 5200.0, FarPlan.w)) * terminalFade;
-        if (FarObject > 3.5) {
+        bool detailed = FarPolish.x > 0.5 && FarMode < 0.5;
+        float height = objectWorldY - FarPolish.y;
+        if (detailed) transmission = polishedTransmission(d, height) * terminalFade;
+        if (FarObject > 3.5 && FarObject < 4.5) {
             float r2 = dot(texCoord0, texCoord0);
             float halo = max(0.0, 1.0 - r2);
             float pulse = halo * halo * (0.84 - 0.18 * FarPlan.w);
             float energy = FarPlan.x * pulse * mix(transmission, sqrt(transmission), 0.62);
+            if (detailed) energy *= 0.76;
             if (energy <= 0.001) discard;
             fragColor = vec4(vertexColor.rgb * energy, 0.0);
         } else {
             float face = objectNormal.y > 0.5 ? 0.97 : 0.65 + 0.15 * abs(objectNormal.z);
+            if (FarObject > 4.5) face = 0.71 + 0.26 * objectNormal.y + 0.075 * objectNormal.x;
             vec3 illumination = FarWaterLight;
             if (FarMode > 0.5) {
                 vec3 sky = texture(Sampler2, vec2(0.5)).rgb;
                 illumination = max(sky * Ambient, AmbientFloor * dot(sky, LUMA)) + SunColour * max(dot(normalize(normalV), SunDir), 0.0);
             }
             vec3 haze = FarArt > 0.5 ? FarHazeColor : FarFogColor.rgb;
-            fragColor = vec4(mix(haze, vertexColor.rgb * illumination * face, transmission), 1.0);
+            vec3 albedo = vertexColor.rgb * illumination * face;
+            if (detailed) {
+                if (FarObject > 4.5 && d < 3500.0) {
+                    // A stable leafy rim breaks the repeated hexagon without a foliage texture.
+                    float nearWeight = 1.0 - smoothstep(1500.0, 3500.0, d);
+                    float leaves = cloudPeriodic((relXZ + FarSurface.yz) / 4.0, 16384.0);
+                    float edge = smoothstep(0.25, 0.84, dot(texCoord0, texCoord0));
+                    if (edge * (1.0 - leaves) * nearWeight > 0.50) discard;
+                    albedo *= 1.0 + (leaves - 0.5) * 0.46 * nearWeight;
+                } else if (FarObject < 3.5 && texCoord0.x >= 0.0 && objectNormal.y > 0.5) {
+                    // Roof ridges use the existing quad's axis, no extra instances.
+                    float eave = max(abs(texCoord0.x - 0.5), abs(texCoord0.y - 0.5));
+                    float pitch = smoothstep(0.38, 0.62, texCoord0.x);
+                    albedo *= 1.0 + (0.13 - 0.23 * pitch - 0.12 * smoothstep(0.38, 0.50, eave))
+                            * (1.0 - smoothstep(1800.0, 3900.0, d));
+                }
+                haze = polishedHaze(haze);
+                albedo *= polishedShadow(relXZ, height);
+                albedo = mix(albedo, vec3(dot(albedo, LUMA)), pow(1.0 - transmission, FarHaze.y));
+            }
+            fragColor = vec4(mix(haze, albedo, transmission), 1.0);
         }
         return;
     }
@@ -665,9 +762,10 @@ void main() {
             bedLight = skyLightOf(15.0 - d) / skyLightOf(15.0);
         }
     }
-    float steep = 0.0;
+    float steep = 0.0, ny = 1.0;
     if (upgraded && !observed && !water) {
-        steep = 1.0 - smoothstep(0.52, 0.95, dot(normalize(normalV), normalize(upV)));
+        ny = dot(normalize(normalV), normalize(upV));
+        steep = 1.0 - smoothstep(0.52, 0.95, ny);
         // Keep the actual depth darkening of the seabed. Ease only baked occlusion.
         float farSlope = smoothstep(950.0, 6500.0, vertexDistance);
         ao = mix(ao, 1.0, 0.38 * steep + 0.27 * farSlope);
@@ -799,11 +897,9 @@ void main() {
         float sag = max(curveSagV, 0.0);
         physicalHeight += sag;
         float lowDy = dy + sag * (1.0 - FarHighAir);
-        float hp = max(hc + lowDy, -50.0);
-        float k = abs(hp - hc) < 1.0 ? exp(-hc / H) : H * (exp(-hc / H) - exp(-hp / H)) / (hp - hc);
         float opticalDistance = sag > 0.0 && FarHighAir < 1.0
             ? length(vec2(horizontal, lowDy)) : vertexDistance;
-        float T = exp(-opticalDistance * k / FarHaze.x);
+        float T = layerTransmission(opticalDistance, hc + lowDy);
         if (FarHighAir > 0.0) {
             // An actual land surface is not hundreds of km underground
             // just because the display geometry was curved downward.
@@ -823,6 +919,8 @@ void main() {
         // off: on water the air comes in smoothly, none there, all of it from 1 - T = 0.4 (some 3.5 km low down) on)
         float airW = smoothstep(0.02, 0.4, 1.0 - T);
         if (water) T = mix(1.0, T, airW);
+        bool polishSurface = upgraded && FarPolish.x > 0.5;
+        const vec3 SAND = vec3(0.671, 0.620, 0.498);
         // (softer colour edges far off: a few taps about the texel, wider the farther, Fable's d)
         float blur = 1.0 - T;
         if (upgraded) {
@@ -838,7 +936,12 @@ void main() {
                     * (1.0 - smoothstep(0.02, 0.095, colour.r - colour.g));
                 float fieldWeight = vegetation * (1.0 - steep) * smoothstep(500.0, 1150.0, horizontal)
                     * (1.0 - smoothstep(5250.0, 7450.0, horizontal)) * (1.0 - FarHighAir);
-                if (fieldWeight > 0.005) colour = fields(colour, relXZ + FarSurface.yz, fieldWeight);
+                if (polishSurface) {
+                    // Exclude submerged land and the sand palette before varying hue.
+                    fieldWeight *= step(0.999, bedLight) * smoothstep(0.08, 0.16, distance(colour, SAND));
+                    if (fieldWeight > 0.005)
+                        colour = polishedFields(colour, relXZ + FarSurface.yz, fieldWeight, ny, polishFootprint);
+                } else if (fieldWeight > 0.005) colour = fields(colour, relXZ + FarSurface.yz, fieldWeight);
             }
         }
         vec2 px = clamp(1.0 - T, 0.0, 1.0) / vec2(textureSize(Sampler0, 0));
@@ -847,21 +950,28 @@ void main() {
             : (texture(Sampler0, texCoord0 + vec2(px.x, 0.0)).rgb + texture(Sampler0, texCoord0 - vec2(px.x, 0.0)).rgb + texture(Sampler0, texCoord0 + vec2(0.0, px.y)).rgb + texture(Sampler0, texCoord0 - vec2(0.0, px.y)).rgb) * 0.25;
         // (round 6, Fable D: the even sand rim about every island read as a map's outline far off: from T 0.6 on the sand goes
         // over into the land about it, the land texels (Sampler1's alpha 1) not sand 2 texels around (a block's border, DhGroundMeshColours.B); near it is kept)
-        float rim = water || observed ? 0.0 : upgraded
-            ? 0.83 * smoothstep(0.0, COAST_RANGE, COAST_T - T) : clamp((0.75 - T) / 0.35, 0.0, 1.0);
-        const vec3 SAND = vec3(0.671, 0.620, 0.498);
+        // rim is the strength of the *replacement* by nearby non-sand land.
+        // Keep all eight existing taps inside the 2-texel atlas border.
+        float rim = water || observed ? 0.0 : polishSurface
+            ? 0.96 * smoothstep(0.0, 0.20, 0.96 - T)
+            : upgraded ? 0.83 * smoothstep(0.0, COAST_RANGE, COAST_T - T) : clamp((0.75 - T) / 0.35, 0.0, 1.0);
         float sandy = rim * (1.0 - smoothstep(0.08, 0.16, distance(colour, SAND)));
         if (sandy > 0.01) {
             vec2 q = (upgraded ? 1.48 : 2.0) / vec2(textureSize(Sampler0, 0));
             vec3 sum = vec3(0.0);
-            float wsum = 0.0;
+            float wsum = 0.0, waterTaps = 0.0;
             for (int i = 0; i < 8; i++) {
                 vec2 at = texCoord0 + vec2(cos(float(i) * 0.785398), sin(float(i) * 0.785398)) * q;
                 vec3 c = texture(Sampler0, at).rgb;
-                float w = smoothstep(0.08, 0.16, distance(c, SAND)) * step(0.5, texture(Sampler1, at).a);
+                float land = step(0.5, texture(Sampler1, at).a);
+                float w = smoothstep(0.08, 0.16, distance(c, SAND)) * land;
+                waterTaps += 1.0 - land;
                 sum += c * w;
                 wsum += w;
             }
+            // Wide beaches can have no sampled grass to blend in. Mute
+            // only their wet fringe and leave inland sand alone.
+            if (polishSurface) colour *= 1.0 - 0.12 * sandy * smoothstep(0.0, 3.0, waterTaps);
             if (wsum > 0.05) colour = mix(colour, sum / wsum, sandy);
         }
         vec3 g = mix(colour, soft, blur) * light * ao * wl;
@@ -873,7 +983,7 @@ void main() {
             g = mix(vec3(gl), g, saturation);
         }
         g = mix(g, vec3(gl), pow(1.0 - T, FarHaze.y));
-        vec3 hazeTarget = FarHazeColor;
+        vec3 hazeTarget = polishedHaze(FarHazeColor);
         vec3 airSun = vec3(0.0,-1.0,0.0);
         float twilightMix = 0.0;
         if (FarSkyParams.y > 0.0) {
@@ -941,7 +1051,9 @@ void main() {
                 g += SunColour * glint * high * FarCloud.z * lit * airW;
             }
         }
-        if (!emissive && FarCloud.w > 0.0 && FarCloudSun.w != 0.0) {
+        if (polishSurface && !emissive) {
+            g *= mix(1.0, polishedShadow(relXZ, physicalHeight), water ? airW : 1.0);
+        } else if (!emissive && FarCloud.w > 0.0 && FarCloudSun.w != 0.0) {
             // (AIRC review 11-25: meshClouds off (FarCloudSun.w < 0) the shadows exactly as before (the approved freeze, V8): two
             // octaves of cloudValue, no sun offset. Only with the far clouds on, each shadow under its cloud along the sun)
             if (FarCloudSun.w < 0.0) {

@@ -100,12 +100,16 @@ public final class DhGroundMeshColours {
 	 * flecks, snowy woods and mottling as asked, the mean over areaPoints^2 points (one point: its corner, as before).
 	 */
 	static int area(int rgb, DhGroundLook ground, boolean art, boolean snowyWoods, boolean varied, boolean woods, boolean snow, double x0, double z0, double sample) {
+		return area(rgb, ground, art, snowyWoods, varied, woods, snow, x0, z0, sample, false);
+	}
+
+	private static int area(int rgb, DhGroundLook ground, boolean art, boolean snowyWoods, boolean varied, boolean woods, boolean snow, double x0, double z0, double sample, boolean polish) {
 		int k = art ? areaPoints(sample) : 1;
 		double r = 0, g = 0, b = 0;
 		for (int a = 0; a < k; a++) for (int c = 0; c < k; c++) {
 			double px = k == 1 ? x0 : x0 + (a + 0.5) * sample / k, pz = k == 1 ? z0 : z0 + (c + 0.5) * sample / k;
 			int wx = (int) Math.floor(px), wz = (int) Math.floor(pz);
-			int v = rgb == AREA_GROUND ? DhGroundPalette.ground(ground, k == 1 ? x0 + 0.5 * sample : px, k == 1 ? z0 + 0.5 * sample : pz) : rgb;
+			int v = rgb == AREA_GROUND ? DhGroundPalette.ground(ground, k == 1 ? x0 + 0.5 * sample : px, k == 1 ? z0 + 0.5 * sample : pz, polish) : rgb;
 			v = DhGroundLook.scale(v, (int) Math.round(100 + 6 * DhGroundMeshMath.hash(wx, wz)));
 			if (snowyWoods) v = DhGroundPalette.snowyWoods(v, wx, wz);
 			if (varied) v = DhGroundPalette.varied(v, wx, wz, woods, snow);
@@ -309,7 +313,7 @@ public final class DhGroundMeshColours {
 		int[] correctedKinds = t.cornerFrom != null || t.heightFrom != null ? DhGroundColours.kinds(t) : null;
 		int[] out = new int[2 * side * side];
 		// (meshArt, Fable 11-24: the restrained palette, DhGroundPalette)
-		boolean art = DhGroundConfig.meshArt(), upgrade = DhGroundConfig.meshVisualUpgrade();
+		boolean art = DhGroundConfig.meshArt(), upgrade = DhGroundConfig.meshVisualUpgrade(), polish = DhGroundConfig.meshPolish();
 		double sample = (double) t.cell() / DhGroundColours.SUB, wx0 = (double) t.tx * t.size(), wz0 = (double) t.tz * t.size();
 		// (r10, Fable: r3's average within the tile broke at tile edges, squares on the sea: the depth now from the ground's
 		// height as the mesh draws it (its corners shared with the tiles about), 3 x 3 a sample, by 8 blocks a band, fractional)
@@ -392,7 +396,7 @@ public final class DhGroundMeshColours {
 				// tier's texel is about the mean of the finer ones it stands for, not one point of them)
 				// (rgb AREA_GROUND whenever it is still the ground's by place, the world's open water there too (46d: null look, NPE))
 				rgb = area(rgb, rgb == AREA_GROUND ? look : null, art, art && look.lift > 0 && truth == 0 && (kind == DhGroundColours.SNOW || kind == DhGroundColours.GROUND && "SNOW".equals(look.material)),
-					art && kind < DhGroundColours.WATER, kind == DhGroundColours.GROUND && look.lift > 0, kind == DhGroundColours.SNOW || "SNOW".equals(look.material), wx0 + si * sample, wz0 + sj * sample, sample);
+					art && kind < DhGroundColours.WATER, kind == DhGroundColours.GROUND && look.lift > 0, kind == DhGroundColours.SNOW || "SNOW".equals(look.material), wx0 + si * sample, wz0 + sj * sample, sample, polish);
 				// (PL-025 §8 ⑧ (integrate 9865a4e4d), without meshArt only: the three finest tiers' land varied by place; meshArt has
 				// its own (DhGroundPalette.varied, in area() above))
 				if (!art && t.tier <= 2 && kind < DhGroundColours.WATER) rgb = varied(rgb, kind, look, wx0 + (si + 0.5) * sample, wz0 + (sj + 0.5) * sample);

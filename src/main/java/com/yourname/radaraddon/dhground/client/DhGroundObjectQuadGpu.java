@@ -75,8 +75,12 @@ final class DhGroundObjectQuadGpu implements AutoCloseable {
     }
 
     void draw() {
+        strip(4);
+    }
+
+    private void strip(int vertices) {
         glBindVertexArray(vao);
-        glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, count);
+        glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, vertices, count);
     }
 
     private static final String[] SAMPLERS = {"Sampler0", "Sampler1", "Sampler2"};
@@ -94,6 +98,10 @@ final class DhGroundObjectQuadGpu implements AutoCloseable {
     }
 
     void draw(Matrix4f mv, Matrix4f projection, ShaderInstance shader, boolean afterPack) {
+        draw(mv, projection, shader, afterPack, 4);
+    }
+
+    void draw(Matrix4f mv, Matrix4f projection, ShaderInstance shader, boolean afterPack, int vertices) {
         try {
             if (afterPack) DhGroundMeshAfterPack.beginTier(mv, projection, shader);
             else {
@@ -102,7 +110,7 @@ final class DhGroundObjectQuadGpu implements AutoCloseable {
                 if (shader.PROJECTION_MATRIX != null) shader.PROJECTION_MATRIX.set(projection);
                 shader.apply();
             }
-            draw();
+            strip(vertices);
         } finally { shader.clear(); }
     }
 

@@ -39,6 +39,7 @@ public class DynamicTexture {
 package com.yourname.radaraddon.dhground;
 public class DhGroundConfig {
     public static volatile boolean art;
+    public static boolean meshPolish() { return false; }
     public static boolean meshVisualUpgrade() { return false; }
     public static boolean meshArt() { return art; }
     public static boolean meshTextureSlots() { throw new AssertionError("GPU config boundary executed"); }

@@ -18,6 +18,7 @@ public final class DhGroundConfig {
 	private static final ForgeConfigSpec.BooleanValue MESH_OBJECTS_GENERATE, MESH_OBJECTS_DH_IMPORT, MESH_OBJECTS_CITIES;
 	private static final ForgeConfigSpec.IntValue MESH_OBJECTS_GENERATION_CONCURRENCY;
 	private static final ForgeConfigSpec.BooleanValue MESH_VISUAL_UPGRADE, MESH_PLAN_PROXIES, MESH_PLAN_LIGHTS;
+	private static final ForgeConfigSpec.BooleanValue MESH_POLISH, MESH_FOREST_BELTS, MESH_PLAN_ROADS, MESH_PLAN_BUILDINGS;
 	private static final ForgeConfigSpec.DoubleValue MESH_PLAN_BRIGHTNESS;
 	private static final ForgeConfigSpec.DoubleValue MESH_OBJECTS_GENERATION_MAX_MSPT;
 	private static final ForgeConfigSpec.BooleanValue MESH_CURVATURE, MESH_SKY, PREFETCH_AHEAD, MESH_TEXTURE_SLOTS, VERIFY_COLUMN_CACHE, SERVER_ON, CLIENT_ON, CLIENT_LOG, MESH, MESH_DETAIL, HORIZON_DISK, MESH_HOLE_LOG;
@@ -103,6 +104,10 @@ public final class DhGroundConfig {
 		MESH_ART_AO = b.comment("FAR-MESH: valleys darker by the ground's curvature (ambient occlusion). On by default from 0.1.6.9 (user 11-25); not yet verified in a full game.").define("meshArtAo", true);
 		MESH_WATER_OPTICS = b.comment("FAR-MESH meshArt: the far water's optics (ripples, the sky reflected by Fresnel, the sun's glint). On by default from 0.1.6.9 (user 11-25), not yet verified in a full game; false: the water as the approved 11-24 freeze had it. Biome water colours and the sea bed's shading are not affected.").define("meshWaterOptics", true);
 		MESH_VISUAL_UPGRADE = b.comment("Legacy FarMesh only. Improved surface lighting, seams, textures and object LOD. False also disables plan silhouettes and lights. /radar_farmesh visual true|false").define("meshVisualUpgrade", true);
+		MESH_POLISH = b.comment("Legacy FarMesh detail pass. False restores the previous surfaces, haze, planning and LOD. /radar_farmesh polish true|false").define("meshPolish", true);
+		MESH_FOREST_BELTS = b.comment("Sparse crowns on cached forest, riverbanks and ridges. Independent of campaign data.").define("meshForestBelts", true);
+		MESH_PLAN_ROADS = b.comment("Show campaign roads and bridges when meshPlanProxies and meshPolish are enabled.").define("meshPlanRoads", true);
+		MESH_PLAN_BUILDINGS = b.comment("Show campaign settlements and airports when meshPlanProxies and meshPolish are enabled.").define("meshPlanBuildings", true);
 		MESH_PLAN_PROXIES = b.comment("Low detail campaign skyline, runways and road decks in uncovered FarMesh areas.").define("meshPlanProxies", true);
 		MESH_PLAN_LIGHTS = b.comment("Distant dusk lights from known settlements and airfields. Independent of the daytime silhouettes.").define("meshPlanLights", true);
 		MESH_PLAN_BRIGHTNESS = b.comment("Relative distant settlement light intensity. Zero disables the lights.").defineInRange("meshPlanBrightness", 1.0, 0.0, 1.5);
@@ -363,6 +368,14 @@ public final class DhGroundConfig {
 		MESH_VISUAL_UPGRADE.set(enabled);
 		MESH_VISUAL_UPGRADE.save();
 	}
+	public static boolean meshPolish() { return meshVisualUpgrade() && on(MESH_POLISH, true); }
+	public static void setMeshPolish(boolean enabled) {
+		MESH_POLISH.set(enabled);
+		MESH_POLISH.save();
+	}
+	public static boolean meshForestBelts() { return meshPolish() && on(MESH_FOREST_BELTS, true); }
+	public static boolean meshPlanRoads() { return meshPlanProxies() && (!meshPolish() || on(MESH_PLAN_ROADS, true)); }
+	public static boolean meshPlanBuildings() { return meshPlanProxies() && (!meshPolish() || on(MESH_PLAN_BUILDINGS, true)); }
 	public static boolean meshPlanProxies() { return meshVisualUpgrade() && on(MESH_PLAN_PROXIES, true); }
 	public static double meshPlanBrightness() {
 		return meshVisualUpgrade() && on(MESH_PLAN_LIGHTS, true)

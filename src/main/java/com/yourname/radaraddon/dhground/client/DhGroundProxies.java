@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
+import java.util.function.IntFunction;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -17,7 +18,7 @@ import java.util.concurrent.Executors;
 import static org.lwjgl.opengl.GL33C.*;
 
 /** Single client cache. One immutable plan at a time and no GL or chunk access on the worker.
- * Up to four 128 KiB geometry pages and a 64 KiB light page. Publish a complete set atomically. */
+ * Four 128 KiB face pages, a 64 KiB light page and one 128 KiB crown page. Publish a complete set atomically. */
 final class DhGroundProxies {
     private static final ExecutorService BUILDER = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "radaraddon-far-plan");
@@ -26,7 +27,9 @@ final class DhGroundProxies {
         return t;
     });
     private static final Matrix4f VIEW = new Matrix4f();
-    private static final int LAMPS = DhGroundProxyGeometry.PAGES;
+    private static final int LAMPS = DhGroundProxyGeometry.PAGES, FOREST = LAMPS + 1;
+    private static final int BUILDINGS = 1, LIGHTS = 2, POLISH = 4, WOODS = 8, ROADS = 16;
+    private static int settings = -1;
     private static CompletableFuture<Batch> work;
     private static Batch staged, live;
     private static long session, nextCheck, lastUpload = -1, nextBuild;
@@ -39,18 +42,21 @@ final class DhGroundProxies {
         final long epoch;
         final int x, z, flags;
         final DhGroundObjectQuads.Data[] cpu;
-        final DhGroundObjectQuadGpu[] gpu = new DhGroundObjectQuadGpu[LAMPS + 1];
+        final DhGroundObjectQuadGpu[] gpu = new DhGroundObjectQuadGpu[FOREST + 1];
         final boolean incomplete;
         int part, bytes;
 
-        Batch(DhGroundPlan plan, long epoch, int x, int z, int flags) {
+        Batch(DhGroundPlan plan, long epoch, int x, int z, int flags, IntFunction<DhGroundLook> looks) {
             this.plan = plan;
             this.epoch = epoch;
             this.x = x;
             this.z = z;
             this.flags = flags;
-            var geometry = new DhGroundProxyGeometry(x, z, (flags & 1) != 0, (flags & 2) != 0,
-                    DhGroundMesh::had).build(plan);
+            int planned = plan.empty() ? 0 : flags;
+            var geometry = new DhGroundProxyGeometry(x, z, (planned & BUILDINGS) != 0, (planned & LIGHTS) != 0,
+                    DhGroundMesh::had, (flags & POLISH) != 0, (planned & ROADS) != 0, (flags & WOODS) != 0);
+            if (planned != 0) geometry.build(plan);
+            if ((flags & WOODS) != 0) geometry.forest(looks);
             incomplete = geometry.missing;
             cpu = geometry.finish();
         }
@@ -74,6 +80,7 @@ final class DhGroundProxies {
 
     static void reset() {
         session++;
+        settings = -1;
         // Let the only running worker finish. Its epoch will prevent any stale upload.
         if (staged != null) staged.close();
         if (live != null) live.close();
@@ -85,7 +92,7 @@ final class DhGroundProxies {
         DhGroundPlan.reset();
     }
 
-    static void tick(ClientLevel level, Vec3 cam, long now) {
+    static void tick(ClientLevel level, Vec3 cam, long now, IntFunction<DhGroundLook> looks) {
         if (now < nextCheck) return;
         nextCheck = now + (live == null ? 50_000_000L : 350_000_000L);
         ShaderInstance shader = DhGroundMeshShader.get();
@@ -94,18 +101,26 @@ final class DhGroundProxies {
             program = shader;
         }
         if (disabled || shader == null || !DhGroundObjectQuadGpu.available()) return;
-        boolean structures = DhGroundConfig.meshPlanProxies();
+        int options = (DhGroundConfig.meshPolish() ? POLISH : 0) | (DhGroundConfig.meshForestBelts() ? WOODS : 0)
+                | (DhGroundConfig.meshPlanBuildings() ? BUILDINGS : 0) | (DhGroundConfig.meshPlanRoads() ? ROADS : 0);
+        // Drop the entire old option set. Keep the only worker in flight, but invalidate its publication right.
+        if (settings != -1 && settings != options) {
+            reset();
+            program = shader;
+        }
+        settings = options;
         boolean night = DhGroundConfig.meshPlanBrightness() > 0 && Math.cos(level.getTimeOfDay(0) * Math.PI * 2) < 0.075;
-        int flags = (structures ? 1 : 0) | (night ? 2 : 0);
-        if (flags == 0 || DhGroundMemoryGuard.emergency()) {
+        int flags = options | (night ? LIGHTS : 0);
+        if ((flags & ~POLISH) == 0 || DhGroundMemoryGuard.emergency()) {
             if (live != null || staged != null || work != null) reset();
             nextCheck = now + 500_000_000L;
             return;
         }
         if (DhGroundMemoryGuard.critical() || staged != null || work != null) return;
         try {
-            DhGroundPlan plan = DhGroundPlan.capture(level);
-            if (plan.empty()) {
+            DhGroundPlan plan = (flags & (BUILDINGS | ROADS | LIGHTS)) == 0
+                    ? DhGroundPlan.EMPTY : DhGroundPlan.capture(level, (flags & POLISH) != 0);
+            if (plan.empty() && (flags & WOODS) == 0) {
                 if (live != null) { live.close(); live = null; }
                 return;
             }
@@ -113,7 +128,7 @@ final class DhGroundProxies {
                     && Math.abs(cam.x - live.x) < 384 && Math.abs(cam.z - live.z) < 384 && now < nextBuild) return;
             long epoch = session;
             int x = (int)Math.floor(cam.x), z = (int)Math.floor(cam.z);
-            work = CompletableFuture.supplyAsync(() -> new Batch(plan, epoch, x, z, flags), BUILDER);
+            work = CompletableFuture.supplyAsync(() -> new Batch(plan, epoch, x, z, flags, looks), BUILDER);
         } catch (RuntimeException ex) {
             fail(ex);
         }
@@ -178,6 +193,11 @@ final class DhGroundProxies {
                     calls++;
                 }
             }
+            if (live.gpu[FOREST] != null && DhGroundConfig.meshForestBelts()) {
+                sh.safeGetUniform("FarObject").set(5f);
+                live.gpu[FOREST].draw(mv, projection, sh, afterPack, 20);
+                calls++;
+            }
             if (lamps) {
                 sh.safeGetUniform("FarObject").set(4f);
                 glow(live.gpu[LAMPS], sh, mv, projection, afterPack);
@@ -225,6 +245,8 @@ final class DhGroundProxies {
 
     static String status() {
         return " plans=" + (disabled ? "suspended" : live == null ? "none" : live.bytes + "B")
+                + (DhGroundConfig.meshPolish() ? "/polish" : "/classic")
+                + (live != null && live.gpu[FOREST] != null ? "/woods" : "")
                 + (work != null ? "/baking" : staged != null ? "/uploading" : "");
     }
 }

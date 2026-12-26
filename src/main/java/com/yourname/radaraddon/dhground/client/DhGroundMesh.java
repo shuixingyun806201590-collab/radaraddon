@@ -282,13 +282,14 @@ public final class DhGroundMesh {
 	}
 
 	// Atlas layout is embedded in live vertex UVs; a slot-mode change requires a full generation reset.
-	private static boolean atlasSlots, atlasUpgraded;
-	private static boolean atlasModeMatches() { return atlasSlots == DhGroundMeshColours.slots() && atlasUpgraded == DhGroundConfig.meshVisualUpgrade(); }
+	private static boolean atlasSlots, atlasUpgraded, atlasPolished;
+	private static boolean atlasModeMatches() { return atlasSlots == DhGroundMeshColours.slots() && atlasUpgraded == DhGroundConfig.meshVisualUpgrade() && atlasPolished == DhGroundConfig.meshPolish(); }
 	private static void tick0(Minecraft mc, Vec3 cam, long now) {
 		if (mc.level != level || !atlasModeMatches()) {
 			forget();
 			atlasSlots = DhGroundMeshColours.slots();
 			atlasUpgraded = DhGroundConfig.meshVisualUpgrade();
+			atlasPolished = DhGroundConfig.meshPolish();
 			level = mc.level;
 		}
 		if (!groundWorld(level)) {
@@ -301,7 +302,7 @@ public final class DhGroundMesh {
 			}
 			return;
 		}
-		DhGroundProxies.tick(level, cam, now);
+		DhGroundProxies.tick(level, cam, now, LOOKS::get);
 		NEAR_BACKFILL.update(level, mc.getCameraEntity(), cam.x, cam.y, cam.z, now, DhGroundFlightRadius.active());
 		tick++;
 		lowCruise = FLIGHT_GUARD && DhGroundUploadPacer.lowCruise(cam.y-level.getSeaLevel(), Math.hypot(wayX,wayZ),lowCruise);
@@ -849,6 +850,7 @@ public final class DhGroundMesh {
 			sh.safeGetUniform("FarMode").set(0f);
 			sh.safeGetUniform("FarArt").set(0f);
 			sh.safeGetUniform("FarSurface").set(0f, 0f, 0f, 0f);
+			sh.safeGetUniform("FarPolish").set(0f, 0f, 0f, 0f);
 			sh.safeGetUniform("FarOrigin").set(0f, 0f, 0f);
 			boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
 			int wasTex0 = RenderSystem.getShaderTexture(0), wasTex1 = RenderSystem.getShaderTexture(1);
@@ -899,6 +901,7 @@ public final class DhGroundMesh {
 		// horizon's sky 15 % toward white, a little bluer; desaturation (1 - T)^0.7)
 		boolean art = DhGroundConfig.meshArt() && !afterPack;
 		boolean surface = art && atlasUpgraded;
+		boolean polish = surface && DhGroundConfig.meshPolish();
 		float solarY = (float) Math.cos(2 * Math.PI * level.getTimeOfDay(e.getPartialTick()));
 		// No visual tone mapping for third-party packs. Positions repeat exactly at 64 km, independently of cloud drift.
 		shader.safeGetUniform("FarSurface").set(surface ? 1f : 0f, (float) (cam.x % 65536), (float) (cam.z % 65536), solarY);
@@ -961,15 +964,17 @@ public final class DhGroundMesh {
 		}
 		// (round 4: the desaturation sooner from high up: at 2000 m the half way was twice as saturated as near, r2)
 		// (r10: the haze by height, analytic in the shader: 6.5 km long at the sea, its density down by e every 1350 blocks up)
-		shader.safeGetUniform("FarHazeH").set((float) hazeH, 1350f);
+		shader.safeGetUniform("FarPolish").set(polish ? 1f : 0f, (float) level.getSeaLevel(), 1f - dry, solarY);
+		shader.safeGetUniform("FarHazeH").set((float) hazeH, polish ? 1550f - 170f * dry : 1350f);
 		float altitudeMix = (float) Math.max(0, Math.min(1, (hazeH - 500) / 1500));
-		shader.safeGetUniform("FarHaze").set(surface ? 6350f + 1050f * dry : 6500f,
+		if (polish) shader.safeGetUniform("FarHaze").set(5300f + 1850f * dry, 1.53f + 0.23f * dry - 0.42f * altitudeMix);
+		else shader.safeGetUniform("FarHaze").set(surface ? 6350f + 1050f * dry : 6500f,
 				surface ? 1.90f - 0.55f * altitudeMix : 1.5f - 0.9f * altitudeMix);
 		shader.safeGetUniform("FarHazeColor").set(HAZE[0], HAZE[1], HAZE[2]);
 		// (cloud shadows, Fable E: 6 blocks a second east, 3.6 south; the place wrapped at the pattern's period, 64 x 3000 blocks;
-		// 16% dark at most, none in rain)
+		// 6.5% at most with polish. Disabled with volumetric clouds and in full rain.)
 		double drift = (level.getGameTime() + e.getPartialTick()) / 20.0, period = 64 * 3000.0;
-		float shadow = art && DhGroundConfig.cloudsEnabled() && DhGroundConfig.meshArtCloudShadows() && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active() ? (surface ? 0.105f : 0.18f) * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
+		float shadow = art && DhGroundConfig.cloudsEnabled() && DhGroundConfig.meshArtCloudShadows() && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active() ? (polish ? 0.065f : surface ? 0.105f : 0.18f) * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
 		double driftX = cam.x + 6 * drift, driftZ = cam.z + 3.6 * drift;
 		CLOUD_X = (float) ((driftX % period + period) % period);
 		CLOUD_Z = (float) ((driftZ % period + period) % period);
@@ -2525,6 +2530,12 @@ public final class DhGroundMesh {
 				DhGroundMeshBuild.debug = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "mode");
 				java.util.Arrays.fill(DIRTY, true);
 				c.getSource().sendSuccess(() -> Component.literal("[DhGround] FAR-MESH debug " + DhGroundMeshBuild.debug + " (0 off, 1 full light, 2 no texture, 3 ground the server called water (sea bed above the sea) in red)"), false);
+				return 1;
+			})))
+			.then(Commands.literal("polish").then(Commands.argument("enabled", com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c -> {
+				boolean enabled = com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "enabled");
+				DhGroundConfig.setMeshPolish(enabled);
+				c.getSource().sendSuccess(() -> Component.literal("[FarMesh] " + (enabled ? "已开启精细远景" : "已恢复上一版远景") + "，需启用 legacy 和 visual"), false);
 				return 1;
 			})))
 			.then(Commands.literal("visual").then(Commands.argument("enabled", com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c -> {

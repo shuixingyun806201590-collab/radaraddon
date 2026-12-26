@@ -171,7 +171,7 @@ public final class FarMeshShaderReview {
     private static float[] draw(int mode) {
         glClear(GL_COLOR_BUFFER_BIT);
         glUniform1f(loc("FarObject"), mode);
-        if (mode >= 3 || glGetVertexAttribi(uv2, GL_VERTEX_ATTRIB_ARRAY_ENABLED) != 0) glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, 1);
+        if (mode >= 3 || glGetVertexAttribi(uv2, GL_VERTEX_ATTRIB_ARRAY_ENABLED) != 0) glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, mode == 5 ? 20 : 4, 1);
         else glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         float[] pixel = new float[4];
         glReadPixels(SIZE/2, SIZE/2, 1, 1, GL_RGBA, GL_FLOAT, pixel);
@@ -211,6 +211,23 @@ public final class FarMeshShaderReview {
         float dusk = scene("dusk",0,1,.40f,1);
         float wetNight = scene("rainy night",-1,0,.085f,0);
         float night = scene("night",-1,1,.12f,0);
+        glUniform4f(loc("FarPolish"),1,63,1,1);
+        float overcast = scene("polish rain",1,0,.70f,0);
+        glUniform4f(loc("FarPolish"),1,63,0,0);
+        float sunset = scene("polish dusk",0,1,.40f,1);
+        check(overcast > sunset && sunset > night, "polish brightness order");
+        glUniform4f(loc("FarPolish"),1,63,0,1);
+        glUniform4f(loc("FarCloudSun"),.1f,0,140,1);
+        glUniform4f(loc("FarCloud"),0,0,1,0);
+        float baseline = luma(draw(0));
+        glUniform4f(loc("FarCloud"),0,0,1,.065f);
+        float shadow = luma(draw(0));
+        check(shadow <= baseline + .0001f && shadow >= .934f * baseline,"cloud bound");
+        glUniform4f(loc("FarCloud"),0,0,1,0);
+        glUniform4f(loc("FarSurface"),1,65536,-65536,0);
+        check(Math.abs(luma(draw(0))-baseline)<.001f,"world wrap");
+        glUniform4f(loc("FarPolish"),0,0,0,0);
+        scene("legacy rollback",-1,1,.12f,0);
         check(wetNight > 0 && wetNight < night, "rainy night illumination");
         check(day > rain && rain > dusk && dusk > night, "day/rain/dusk/night order");
         glVertexAttrib4f(color, .93f,0,1,0);
@@ -290,8 +307,22 @@ public final class FarMeshShaderReview {
         glEnableVertexAttribArray(uv2);
         packed();
         glUniform3f(loc("FarWaterLight"), .65f,.65f,.65f);
-        for (int mode : new int[]{3,4}) {
-            if (mode == 3) {
+        face(pack(-7,0),pack(7,0),6);
+        glUniform3f(loc("FarOrigin"),8,-100,400);
+        check(draw(3)[3] < 0, "classic road near exclusion");
+        glUniform4f(loc("FarPolish"),1,63,0,1);
+        check(draw(3)[3] == 1,"unowned road before old 760m cutoff");
+        glUniform4f(loc("FarPolish"),0,0,0,0);
+        glUniform3f(loc("FarOrigin"),8,-100,1000);
+        for (int mode : new int[]{3,4,5}) {
+            if (mode == 5) {
+                glUniform4f(loc("FarSurface"),1,0,0,1);
+                glUniform4f(loc("FarPolish"),1,63,1,1);
+                for (int style=0; style<4; style++) {
+                    face(pack(-7,-7),pack(7,7),style);
+                    check(draw(mode)[3] == 1, "closed canopy " + style);
+                }
+            } else if (mode == 3) {
                 face(pack(-7,0),pack(7,0),6);
                 check(draw(mode)[3] == 1, "road");
                 face(pack(-7,-7),pack(7,7),0);
