@@ -13,6 +13,8 @@
 
 ## 飞行与交战性能
 
+- [导演跟拍在雪地整屏变灰、五射线从脚底误撞雪层](lessons/director-snow-clip.md)
+
 - [飞行高堆、实际区块视距与弹射转伞](lessons/2026-12-26-spike103.md)
 - [VS 船坞合法空包、悬空残影与 TAOV 池槽归属](lessons/2026-12-26-memory102.md)
 - [VMod 蓝图实体回填与长帧](lessons/2026-12-24-fix92.md)
