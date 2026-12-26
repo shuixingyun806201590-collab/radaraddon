@@ -15,14 +15,51 @@ public final class CampaignClient {
     public static CompoundTag state=new CompoundTag();
     public static long received;
     private CampaignClient(){}
-    private static final List<XaeroTerritory> territories=new ArrayList<>();
-    private static void updateDistricts(ListTag regions){
-        territories.clear();
-        for(Tag tag:regions) territories.add(new XaeroTerritory((CompoundTag)tag));
+    private static final XaeroRegions districts=new XaeroRegions();
+    private static final XaeroFallout fallout=new XaeroFallout();
+    private static long nextChart;
+    private static int chartReads;
+    private static long chartVersion=Long.MIN_VALUE;
+
+    private static void clearMap() {
+        districts.clear();
+        fallout.clear();
+        XaeroLabels.districts(null);
+        chartVersion=Long.MIN_VALUE;
+        chartReads=0;
+        nextChart=0;
+    }
+
+    private static void updateDistricts(ListTag regions) {
+        var mc=Minecraft.getInstance();
+        chartVersion=OperationView.version;
+        XaeroLabels.districts(regions);
+        districts.update(regions,XaeroTerrain.current(mc,districts.terrain()),net.minecraft.Util.backgroundExecutor(),mc);
+    }
+
+    @SubscribeEvent public static void opening(net.minecraftforge.client.event.ScreenEvent.Opening event) {
+        var screen=event.getNewScreen();
+        if (isMap(screen)) {
+            chartReads=0;
+            requestChart(Minecraft.getInstance());
+        }
+    }
+    private static boolean isMap(net.minecraft.client.gui.screens.Screen screen) {
+        return screen instanceof CampaignMapScreen || screen!=null && "xaero.map.gui.GuiMap".equals(screen.getClass().getName());
+    }
+    // A fresh client may lack the chart names, and remote clients also need the relief.
+    // Allow two delayed replies for the server's asynchronous relief, never poll from paint().
+    private static void requestChart(Minecraft mc) {
+        boolean needsRelief=mc.getSingleplayerServer()==null && districts.terrain()==XaeroTerrain.NONE;
+        if (!onCurrentMap(mc) || net.minecraft.Util.getMillis()<nextChart || chartReads>=3) return;
+        if (!needsRelief && (chartReads>0 || OperationView.atlas.contains("cities"))) return;
+        chartReads++;
+        nextChart=net.minecraft.Util.getMillis()+3500;
+        OperationView.poll();
     }
     public static void accept(CampaignSnapshotPacket p){
         var mc=Minecraft.getInstance();if(mc.level==null)return;CompoundTag n=p.data().copy();
-        if(n.getBoolean("cleared")){HallDeskIntel.reset();territories.clear();state=new CompoundTag();received=0;CampaignVisuals.clear();ContestHud.clear();SiegeClient.clear();return;}
+        if(n.getBoolean("cleared")){HallDeskIntel.reset();clearMap();state=new CompoundTag();received=0;CampaignVisuals.clear();ContestHud.clear();SiegeClient.clear();return;}
         if(n.getList("ruins",10).size()>256)return;
         if(!n.getString("dimension").equals(mc.level.dimension().location().toString())){ContestHud.clear();return;} // another dimension: no contest clock or cut-ins here
         if(state.getString("dimension").equals(n.getString("dimension"))&&n.getLong("clock")<state.getLong("clock"))return;
@@ -35,12 +72,16 @@ public final class CampaignClient {
             for(Tag a:n.getList("contacts",10)){CompoundTag c=(CompoundTag)a;merged.put(c.getLong("id"),c);}
             ListTag contacts=new ListTag();merged.values().stream().limit(256).forEach(c->contacts.add(c.copy()));n.put("contacts",contacts);
         }
-        if(n.contains("regions")&&!Objects.equals(n.get("regions"),state.get("regions")))updateDistricts(n.getList("regions",10));
         if(!n.contains("regions"))n.put("regions",state.getList("regions",10).copy());
+        if(!state.getString("dimension").equals(n.getString("dimension")))clearMap();
+        if(!Objects.equals(n.get("regions"),state.get("regions")) || chartVersion!=OperationView.version)
+            updateDistricts(n.getList("regions",10));
+        fallout.update(n.getList("ruins",10));
+        if(isMap(mc.screen))requestChart(mc);
         HallDeskIntel.snapshot(mc.level,state,n);
         CampaignFrontHud.onSnapshot(state,n);SiegeClient.onSnapshot(n);state=n;received=mc.level.getGameTime();if(p.open())mc.setScreen(n.getBoolean("openAir")?new AirScreen():new CampaignMapScreen());
     }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){OperationView.reset();territories.clear();state=new CompoundTag();received=0;CampaignVisuals.clear();ContestHud.clear();SiegeClient.clear();}
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){OperationView.reset();clearMap();state=new CompoundTag();received=0;CampaignVisuals.clear();ContestHud.clear();SiegeClient.clear();}
     public static boolean available(){return !state.getList("regions",10).isEmpty();}
     public static boolean onCurrentMap(Minecraft mc) {
         return available() && mc.level!=null && state.getString("dimension").equals(mc.level.dimension().location().toString());
@@ -56,74 +97,88 @@ public final class CampaignClient {
         if(mc.level==null || !state.getString("dimension").equals(mc.level.dimension().location().toString()))return;
         if(!(scale>0 && div>0 && Double.isFinite(scale) && Double.isFinite(div)))return;
         var view=new XaeroViewport(w,h,camX,camZ,scale,div);
+        var labels=XaeroLabels.begin(w,h,scale/div);
+        var territories=districts.visible();
         long now=clockNow(mc);
         float minPx=(float)(1.0/mc.getWindow().getGuiScale());
         ThreatCanvas c=new ThreatCanvas(g.pose().last().pose(),minPx);
         c.begin();
         try {
-            for(var territory:territories) {
-                var region=territory.region;
-                region.holes.clear();
-                for(Tag tag:state.getList("sites",10)) {
-                    CompoundTag site=(CompoundTag)tag;
-                    if(site.getInt("zone")!=region.id)continue;
-                    double radius=siteRadius(site,now);
-                    if(radius>1)region.holes.add(new net.minecraft.world.phys.Vec3(site.getDouble("x"),radius,site.getDouble("z")));
-                }
-                territory.draw(c,view);
-            }
+            for (var territory:territories) territory.draw(c,view);
+            fallout.draw(c,view);
+            labels.world(c,view,state);
         } finally { c.end(); }
-        for(Tag item:state.getList("signals92",10)){
-            var mark=(CompoundTag)item;
-            int px=(int)(w*.5+(mark.getInt("x")/div-camX)*scale),pz=(int)(h*.5+(mark.getInt("z")/div-camZ)*scale);
-            if(px>=0 && px<w && pz>=0 && pz<h){
-                g.fill(px-3,pz-3,px+4,pz+4,0xffff8d26);
-                g.drawString(mc.font,"橙烟 "+mark.getInt("left")+"s",px+6,pz-4,0xffffa44d,true);
-            }
-        }
-        for(Tag item:state.getList("convoys",10)){CompoundTag convoy=(CompoundTag)item;int px=(int)(w*.5+(convoy.getDouble("x")/div-camX)*scale),pz=(int)(h*.5+(convoy.getDouble("z")/div-camZ)*scale);if(px>=0&&px<w&&pz>=0&&pz<h){int color=convoy.getInt("alive")>0?0xffffad45:0xff888888;g.fill(px-3,pz-3,px+4,pz+4,color);g.drawString(mc.font,"车队 "+convoy.getInt("alive")+"/3",px+6,pz-4,color,false);}}
         var player=mc.player==null?null:com.yourname.radaraddon.vs2.VsPhysics.viewerPosition(mc.player);
-        var nodes=new XaeroNodes(state,territories,view,player,mouseX,mouseY,sam,asm);
-        List<double[]> queued=new ArrayList<>(),fallout=new ArrayList<>(),invulnerable=new ArrayList<>();
+        var nodes=new XaeroNodes(state,territories,view,player,mouseX,mouseY,sam,asm,labels,now);
+        List<double[]> invulnerable=new ArrayList<>();
         boolean admin=state.contains("admin");
         c.begin();
         try {
             nodes.draw(c,invulnerable);
-        for(Tag tag:state.getList("sites",10)){
-            CompoundTag s=(CompoundTag)tag;double wx=s.getDouble("x"),wz=s.getDouble("z"),x=w*.5+(wx/div-camX)*scale,y=h*.5+(wz/div-camZ)*scale;
-            double rad=siteRadius(s,now);int st=s.getInt("state");int col=st==0?0xFFC94A:st==1?0x58B7FF:st==3?0x5A6068:0x8A8F96;
-            if(rad>1)c.bigRing(x,y,rad/div*scale,1.2,col,st==2?.4f:.8f);
-            // 波次防守的支线轰炸战区（W7）：红圈，道尔战区加十字；已摧毁的变灰。
-            for(Tag zt:s.getList("side",10)){CompoundTag z=(CompoundTag)zt;double zx=w*.5+(z.getDouble("x")/div-camX)*scale,zy=h*.5+(z.getDouble("z")/div-camZ)*scale;int zc=z.getBoolean("alive")?0xFF4A3A:0x8A8F96;
-                c.bigRing(zx,zy,Math.max(6,64/div*scale),1.4,zc,.9f);if(z.getBoolean("tor")){c.stroke(new double[]{zx-4,zy,zx+4,zy},false,1.4,zc,1f);c.stroke(new double[]{zx,zy-4,zx,zy+4},false,1.4,zc,1f);}}
-            if(st==3)queued.add(new double[]{x,y,s.getInt("queue")});
-            if(x<-10||x>w+10||y<-10||y>h+10)continue;
-            // Flag on a pole; a contested site carries its hold progress as an arc, an incoming engineer blinks red.
-            c.stroke(new double[]{x-3,y+6,x-3,y-7},false,1.4,col,1f);double[] flag={x-3,y-7,x+5,y-4.5,x-3,y-2};c.fill(flag,col,.85f);
-            if(st==0){double f=Math.min(1,Math.max(0,s.getInt("wave")-1)/(double)Math.max(1,s.getInt("waves")));int segs=Math.max(2,(int)(f*24));double[] arc=new double[(segs+1)*2];
-                for(int i=0;i<=segs;i++){double a=-Math.PI/2+f*2*Math.PI*i/segs;arc[2*i]=x+9*Math.cos(a);arc[2*i+1]=y+9*Math.sin(a);}c.ring(x,y,9,.8,.35f);c.stroke(arc,false,2,col,1f);}
-            if(st==0&&s.getBoolean("transport")&&(mc.level.getGameTime()/8)%2==0)c.bigRing(x,y,11,1.6,0xFFD23A,1f); // a transport is inbound
-        }
-        // 永久战术灰区。仅有效期内显示污染。
-        for(Tag tag:state.getList("ruins",10)){
-            CompoundTag f=(CompoundTag)tag;double x=w*.5+(f.getDouble("x")/div-camX)*scale,y=h*.5+(f.getDouble("z")/div-camZ)*scale,rad=f.getDouble("r")/div*scale;
-            if(x+rad<0||x-rad>w||y+rad<0||y-rad>h)continue;int segs=Math.max(16,Math.min(96,(int)(rad/3)))&~1;
-            for(int i=0;i<segs;i+=2){double a0=2*Math.PI*i/segs,a1=2*Math.PI*(i+1)/segs;c.stroke(new double[]{x+rad*Math.cos(a0),y+rad*Math.sin(a0),x+rad*Math.cos(a1),y+rad*Math.sin(a1)},false,1.2,0x9AA39A,.85f);}
-            c.stroke(new double[]{x-4,y-4,x+4,y+4},false,1.4,0x9AA39A,1f);c.stroke(new double[]{x+4,y-4,x-4,y+4},false,1.4,0x9AA39A,1f);fallout.add(new double[]{x,y,f.getBoolean("active")?1:0});
-        }
-        long clock=now;
-        for(Tag tag:state.getList("contacts",10)){ // own radar picture for everyone; operators get the admin layer on top
-            CompoundTag k=(CompoundTag)tag;if(!k.contains("size")||k.getBoolean("destroyed"))continue;long age=Math.max(0,clock-k.getLong("seen"));if(age>BLIP_FADE)continue;
-            var p=CampaignUnit.vector(k,"p");double x=w*.5+(p.x/div-camX)*scale,y=h*.5+(p.z/div-camZ)*scale;if(x<-8||x>w+8||y<-8||y>h+8)continue;
-            double r=new double[]{2.5,4,6}[Math.max(0,Math.min(2,k.getByte("size")))];float a=age<=60?1f:(float)(1-(age-60)/(double)(BLIP_FADE-60));
-            double[] blip={x,y-r,x+r,y,x,y+r,x-r,y};c.fill(blip,0xFF7864,(age<=60?.45f:.12f)*a);c.stroke(blip,true,1,0xFF7864,a);
-        }
+            for (Tag tag:state.getList("sites",10)) {
+                var site=(CompoundTag)tag;
+                double x=view.x(site.getDouble("x")),y=view.y(site.getDouble("z"));
+                double rad=siteRadius(site,now);
+                int st=site.getInt("state");
+                int col=st==0 ? 0xd4943a : st==1 ? 0x70a2ca : st==3 ? 0x5a6068 : 0x8a8f96;
+                if (rad>1 && view.near(x,y,view.pixels(rad)+3))
+                    c.bigRing(x,y,view.pixels(rad),.85,col,st==0 ? .75f : .35f);
+                if (site.contains("side")) for (Tag zt:site.getList("side",10)) {
+                    var z=(CompoundTag)zt;
+                    double zx=view.x(z.getDouble("x")),zy=view.y(z.getDouble("z"));
+                    double radius=Math.max(6,view.pixels(64));
+                    if (!view.near(zx,zy,radius+3)) continue;
+                    int zc=z.getBoolean("alive") ? 0xd4943a : 0x8a8f96;
+                    c.bigRing(zx,zy,radius,1.4,zc,.9f);
+                    if (z.getBoolean("tor")) {
+                        c.mapLine(zx-4,zy,zx+4,zy,1.4,zc,1);
+                        c.mapLine(zx,zy-4,zx,zy+4,1.4,zc,1);
+                    }
+                }
+                if (!view.near(x,y,12)) continue;
+                c.mapLine(x-3,y+6,x-3,y-7,1.4,col,1f);
+                c.mapTriangle(x-3,y-7,x+5,y-4.5,x-3,y-2,col,.85f);
+                if (st==CampaignSite.CONTESTED) {
+                    double f=Math.min(1,Math.max(0,site.getInt("wave")-1)/(double)Math.max(1,site.getInt("waves")));
+                    int segs=Math.max(2,(int)(f*24));
+                    double ax=x,ay=y-9;
+                    c.ring(x,y,9,.8,.35f);
+                    for (int i=1;i<=segs;i++) {
+                        double a=-Math.PI/2+f*2*Math.PI*i/segs;
+                        double bx=x+9*Math.cos(a),by=y+9*Math.sin(a);
+                        c.mapLine(ax,ay,bx,by,2,col,1);
+                        ax=bx; ay=by;
+                    }
+                    if (site.getBoolean("transport") && (mc.level.getGameTime()/8)%2==0)
+                        c.bigRing(x,y,11,1.6,0xffd23a,1f);
+                }
+            }
+            for (Tag tag:state.getList("contacts",10)) {
+                var k=(CompoundTag)tag;
+                if (!k.contains("size") || k.getBoolean("destroyed")) continue;
+                long age=Math.max(0,now-k.getLong("seen"));
+                if (age>BLIP_FADE) continue;
+                double x=view.x(k.getDouble("px")),y=view.y(k.getDouble("pz"));
+                if (!view.near(x,y,8)) continue;
+                double r=k.getByte("size")<=0 ? 2.5 : k.getByte("size")==1 ? 4 : 6;
+                float a=age<=60 ? 1f : (float)(1-(age-60)/(double)(BLIP_FADE-60));
+                float fill=(age<=60 ? .45f : .12f)*a;
+                c.mapTriangle(x,y-r,x+r,y,x,y+r,0xff7864,fill);
+                c.mapTriangle(x,y-r,x,y+r,x-r,y,0xff7864,fill);
+                c.mapLine(x,y-r,x+r,y,1,0xff7864,a);
+                c.mapLine(x+r,y,x,y+r,1,0xff7864,a);
+                c.mapLine(x,y+r,x-r,y,1,0xff7864,a);
+                c.mapLine(x-r,y,x,y-r,1,0xff7864,a);
+            }
         } finally { c.end(); }
-        nodes.labels(g,mc.font);
         AirOverlay.paint(g,v->(int)(w*.5+(v/div-camX)*scale),v->(int)(h*.5+(v/div-camZ)*scale));
-        for(double[] f:fallout)g.drawCenteredString(mc.font,f[2]>0?"核污染":"战术灰区",(int)f[0],(int)f[1]+7,0xff9aa39a);
-        for(double[] q:queued)g.drawCenteredString(mc.font,"排队 #"+(int)q[2],(int)q[0],(int)q[1]+9,0xff8a8f96);
-        for(double[] v:invulnerable){long left=(long)v[2]-(clockNow(mc)-state.getLong("clock"));g.drawCenteredString(mc.font,"无敌 "+CampaignFrontHud.time(Math.max(0,left)),(int)v[0],(int)v[1]+11,0xff6fe3ff);}
+        fallout.labels(g,mc.font,view);
+        for(double[] v:invulnerable) {
+            long left=(long)v[2]-(now-state.getLong("clock"));
+            labels.priority(g,mc.font,"无敌 "+CampaignFrontHud.time(Math.max(0,left)),(int)v[0],(int)v[1],16);
+        }
+        labels.places(g,mc.font);
+        nodes.labels(g,mc.font,labels);
         if(admin){
             g.drawString(mc.font,"管理员视图：显示全部敌方虚拟单位（已刷成 VS 载具的不再标）",6,6,0xffff9ad5,true);
             for(Tag tag:state.getList("admin",10)){

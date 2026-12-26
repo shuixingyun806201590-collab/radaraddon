@@ -3,6 +3,7 @@ package com.yourname.radaraddon.client;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.client.CampaignClient;
 import com.yourname.radaraddon.campaign.client.XaeroLegend;
+import com.yourname.radaraddon.campaign.client.XaeroLabels;
 import com.yourname.radaraddon.client.worldmap.RadioCopChrome;
 import com.yourname.radaraddon.strike.BomberRaidSnap;
 import com.yourname.radaraddon.strike.StrikeZoneSnap;
@@ -436,8 +437,13 @@ public final class StrikeZoneXaeroOverlay {
 		boolean menu = menuOpen(screen);
 		XaeroLegend bar = !menu && CampaignClient.onCurrentMap(mc) ? XaeroLegend.place(screen, mc.font) : null;
 		boolean hover = !menu && (bar == null || !bar.contains(mouseX, mouseY));
-		CampaignClient.paint(g, w, h, camX, camZ, px, dimDiv, hover ? mouseX : Double.NaN,
-				hover ? mouseY : Double.NaN, XaeroLegend.sam(), XaeroLegend.asm());
+		XaeroLabels.overlay(bar,LIVE);
+		try {
+			CampaignClient.paint(g, w, h, camX, camZ, px, dimDiv, hover ? mouseX : Double.NaN,
+					hover ? mouseY : Double.NaN, XaeroLegend.sam(), XaeroLegend.asm());
+		} finally {
+			XaeroLabels.overlay(null,null);
+		}
         com.yourname.radaraddon.campaign.client.SiegeXaeroLayer.paint(g,w,h,camX,camZ,px,dimDiv); // PL-016 S2: siege sectors, Xaero map only
         StrikeTargetXaeroLayer.paint(g,w,h,camX,camZ,px,dimDiv); // user 11-10: the bombing contract's town and box
 		Font font = mc.font;
@@ -458,6 +464,10 @@ public final class StrikeZoneXaeroOverlay {
 				RadioCopChrome.fillAnnulus(g, sx, sy, Math.max(1, r - ring), r, 0xE0E02020);
 				RadioCopChrome.fillDisc(g, sx, sy, Math.max(3, Math.min(10, r / 8)), 0xFFE04030);
 				String t = String.format("战区#%d  %.0f/%.0f", s.id, s.hp, s.maxHp);
+				if (CampaignClient.onCurrentMap(mc) && sx>=0 && sx<w && sy>=0 && sy<h) {
+					XaeroLabels.current().priority(g,font,t,sx,sy,Math.min(40,r+10));
+					continue;
+				}
 				int tw = font.width(t);
 				int tx = sx - tw / 2;
 				int ty = sy - r - 12;
