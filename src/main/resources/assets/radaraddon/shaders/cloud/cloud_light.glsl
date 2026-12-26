@@ -57,16 +57,22 @@ vec3 cloudRadiance(float altitude, float storm, float d, float scatter, float sh
 void falloutScattering(vec3 point, float d, float shadow, inout vec3 light, inout vec3 sky) {
     float weight = falloutWeight(point);
     if (weight <= .001) return;
-    float cover = smoothstep(.0,.54,weight);
-    float depth = 1.0-exp(-d*5.5-shadow*.013);
+    float cover = smoothstep(.0,.20,weight);
     float daylight = smoothstep(-.075,.09,Sun.y);
-    float rim = (1.0-depth)*(.45+.55*(1.0-weight));
+    float depth = 1.0-exp(-d*6.1-shadow*.023);
+    float rim = (1.0-depth)*(.64+.36*(1.0-weight));
     float height = smoothstep(90.0,470.0,point.y-SeaLevel);
-    vec3 floorLight = vec3(.061,.055,.050);
-    vec3 amber = vec3(.37,.255,.132)*rim;
-    vec3 lead = vec3(.26,.28,.31)*exp(-.60*depth);
+    vec3 floorLight = vec3(.055,.050,.046);
+    vec3 amber = vec3(.39,.264,.118)*rim;
+    vec3 lead = vec3(.29,.32,.38)*exp(-.79*depth);
     vec3 scatter = light*lead + CloudLight*amber*daylight;
-    scatter += floorLight + vec3(.055,.052,.047)*daylight*height;
+    scatter += floorLight + vec3(.068,.058,.053)*daylight*height;
+    // Diffuse ground return through the thinner parts of the scud. The cool
+    // leeward folds and suspended amber dust survive after direct sun fades.
+    float fold = smoothstep(.20,.86,weight) * (1.0-smoothstep(0.0,.43,d));
+    float bounce = (1.0-height)*fold;
+    scatter += mix(vec3(.228,.183,.140),vec3(.33,.26,.164),daylight)*bounce;
+    scatter += (1.0-daylight)*mix(vec3(.088,.116,.163),vec3(.145,.119,.075),height)*rim;
     light = mix(light,scatter,cover);
     vec3 dust = max(floorLight,SkyLight*vec3(.49,.39,.30));
     sky = mix(sky,dust,cover);
