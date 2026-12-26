@@ -35,7 +35,7 @@ stub('net/minecraft/nbt/CompoundTag', '''import java.util.*; public class Compou
 }''')
 stub('net/minecraft/world/phys/Vec3', '''public class Vec3 {
  public final double x,y,z; public static final Vec3 ZERO=new Vec3(0,0,0); public Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
- public Vec3 add(Vec3 p){return new Vec3(x+p.x,y+p.y,z+p.z);} public Vec3 subtract(Vec3 p){return new Vec3(x-p.x,y-p.y,z-p.z);}
+ public Vec3 add(double x,double y,double z){return add(new Vec3(x,y,z));} public Vec3 add(Vec3 p){return new Vec3(x+p.x,y+p.y,z+p.z);} public Vec3 subtract(Vec3 p){return new Vec3(x-p.x,y-p.y,z-p.z);}
  public Vec3 scale(double s){return new Vec3(x*s,y*s,z*s);} public double lengthSqr(){return x*x+y*y+z*z;} public double length(){return Math.sqrt(lengthSqr());}
  public Vec3 normalize(){return length()<1e-12?ZERO:scale(1/length());} public double dot(Vec3 p){return x*p.x+y*p.y+z*p.z;}
  public Vec3 cross(Vec3 p){return new Vec3(y*p.z-z*p.y,z*p.x-x*p.z,x*p.y-y*p.x);}
@@ -61,17 +61,24 @@ stub('net/minecraft/world/entity/Entity', '''import java.util.UUID; import net.m
 }''')
 stub(P+'vs2/VS2ReflectionHelper', '''public class VS2ReflectionHelper {public static boolean isLiveMinecraftLevel(net.minecraft.server.level.ServerLevel l){return l!=null;}}''')
 stub(P+'vs2/VsPhysics', '''public class VsPhysics {public static Object shipAt(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return null;} public static long shipId(Object x){return 0;} public static Object shipById(net.minecraft.server.level.ServerLevel l,long id){return id>0?id:null;} public static net.minecraft.world.phys.Vec3 worldPos(Object s){return s==null?null:new net.minecraft.world.phys.Vec3(0,0,100);} public static net.minecraft.world.phys.Vec3 pointToLocal(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}public static net.minecraft.world.phys.Vec3 directionToLocal(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}public static net.minecraft.world.phys.Vec3 pointToWorld(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}public static net.minecraft.world.phys.Vec3 directionToWorld(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}}''')
-stub(P+'LaserPodRackScan', '''public class LaserPodRackScan {public static final byte KIND_KH38MT=46; public static byte kind=7; public record Slot(byte kind){} public static Slot classify(net.minecraft.server.level.ServerLevel l,Object state,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.entity.BlockEntity be){return new Slot(kind);} public static boolean supportsOpticalMode(byte k,com.yourname.radaraddon.eo.WeaponSeekerMode m){return k==46?m==com.yourname.radaraddon.eo.WeaponSeekerMode.INFRARED:k==7||k==1&&m==com.yourname.radaraddon.eo.WeaponSeekerMode.LASER;} public static boolean isLaserSeekerKind(byte k){return k==1;} public static boolean isDualModeBombKind(byte k){return false;} public static boolean isOpticalMitlKind(byte k){return false;} public static boolean fire(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return false;} public static byte kindOf(Object state){return kind;}}''')
+stub(P+'LaserPodRackScan', '''public class LaserPodRackScan {public static final byte KIND_KH38MT=46; public static byte kind=7; public record Slot(byte kind){} public static Slot classify(net.minecraft.server.level.ServerLevel l,Object state,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.entity.BlockEntity be){return new Slot(kind);} public static boolean supportsOpticalMode(byte k,com.yourname.radaraddon.eo.WeaponSeekerMode m){return k==46?m==com.yourname.radaraddon.eo.WeaponSeekerMode.INFRARED:k==7||k==1&&m==com.yourname.radaraddon.eo.WeaponSeekerMode.LASER;} public static boolean isLaserSeekerKind(byte k){return k==1;} public static boolean isDualModeBombKind(byte k){return k==4;} public static boolean isOpticalMitlKind(byte k){return false;} public static boolean fire(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return false;} public static byte kindOf(Object state){return kind;}}''')
 stub(P+'bread/procedures/RackLaunchSpawn', '''public record RackLaunchSpawn(net.minecraft.world.phys.Vec3 pos){}''')
 stub(P+'bread/procedures/RackVsLaunch', '''public class RackVsLaunch {public static net.minecraft.world.phys.Vec3 opticalOrigin(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return net.minecraft.world.phys.Vec3.ZERO;} public static RackLaunchSpawn resolve(net.minecraft.server.level.ServerLevel l,double x,double y,double z,double a,double b,double c){return new RackLaunchSpawn(net.minecraft.world.phys.Vec3.ZERO);} public static net.minecraft.world.phys.Vec3 seekerBoresight(net.minecraft.server.level.ServerLevel l,double x,double y,double z){return new net.minecraft.world.phys.Vec3(0,0,1);}}''')
 stub(P+'guidance/AgmFamily', '''public class AgmFamily {public static final int NONE=0;public static int role(net.minecraft.world.entity.Entity e){return e.agm?1:0;}}''')
 stub(P+'guidance/GuidanceContract', '''public class GuidanceContract {public static final String NBT_CONTRACT="contract",NBT_OWNS="owns";}''')
-stub(P+'guidance/LaserSpotGuidance', '''public class LaserSpotGuidance {public static final String NBT_FROM_POD="fromPod",NBT_SPOT="spot",NBT_LASER_CODE="code",NBT_LASER_GROUP="group";public static boolean isFarLaserRocket(net.minecraft.world.entity.Entity e){return e.n.getBoolean("far");}}''')
+def laser_method(name):
+    text=(JAVA/(P+'guidance/LaserSpotGuidance.java')).read_text(encoding='utf8')
+    start=text.index('    public static '+name+'(')
+    return text[start:text.index('\n    }',start)+6]
+stub(P+'guidance/LaserSpotGuidance', '''import net.minecraft.nbt.CompoundTag;import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.Entity;import com.yourname.radaraddon.fleet.FleetRound;
+public class LaserSpotGuidance {public static final String NBT_FROM_POD="fromPod",NBT_SPOT="spot",NBT_LASER_CODE="code",NBT_LASER_GROUP="group";public static boolean isFarLaserRocket(Entity e){return e.n.getBoolean("far");}
+'''+laser_method('void clearGps')+laser_method('Vec3 laserCommand')+'}')
 stub(P+'munition/runtime/MunitionRuntime', '''public class MunitionRuntime {public static Object live(net.minecraft.world.entity.Entity e){return e.managed?e:null;}}''')
 stub(P+'ActiveMissileIndex', '''public class ActiveMissileIndex {public static net.minecraft.world.entity.Entity resolve(net.minecraft.server.level.ServerLevel l,java.util.UUID id){return l.getEntity(id);}}''')
 stub(P+'BreadMissileVsSafety', '''public class BreadMissileVsSafety {public static final String NBT_LAUNCH_SHIP="launchShip";}''')
-stub(P+'MissileFlightProfile', '''public record MissileFlightProfile(boolean topAttack){}''')
-stub(P+'MissileFlightProfiles', '''public class MissileFlightProfiles {public static MissileFlightProfile forEntity(net.minecraft.world.entity.Entity e){return new MissileFlightProfile(e.n.getBoolean("top"));}}''')
+stub(P+'MissileFlightProfile', '''public record MissileFlightProfile(boolean topAttack){public boolean useGravity(){return false;}}''')
+stub(P+'MissileFlightProfiles', '''public class MissileFlightProfiles {public static MissileFlightProfile bomb(boolean laser){return new MissileFlightProfile(false);} public static MissileFlightProfile forEntity(net.minecraft.world.entity.Entity e){return new MissileFlightProfile(e.n.getBoolean("top"));}}''')
 stub(P+'flight/FlightPublisher', '''public class FlightPublisher {public static int steers,holds;public static net.minecraft.world.phys.Vec3 last; public static void hold(net.minecraft.world.entity.Entity e){holds++;} public static boolean steer(net.minecraft.world.entity.Entity e,net.minecraft.world.phys.Vec3 dir,com.yourname.radaraddon.MissileFlightProfile p,boolean t,double d,double c){steers++;last=dir;return true;}}''')
 stub(P+'flight/MunitionState', '''public class MunitionState {public double elapsedSeconds;}''')
 stub(P+'flight/FlightCommand', '''public class FlightCommand {public final FlightGuidance guidance=new FlightGuidance();}''')
@@ -275,8 +282,29 @@ public class EoWeaponChecks {
   check(launchRejected(l,rack,stale),"stale IR observation cannot release");l.time=saved;
   OpticalVisibilityService.clear=false;
   check(launchRejected(l,rack,context(l,WeaponSeekerMode.INFRARED,op,null)),"blocked IR nose observation denied");
-  checkVikhr(rack,op);
+  checkVikhr(rack,op);checkBombPickup(rack,op);
   System.out.println("EO weapons: "+count+" checks passed");
+ }
+ static void checkBombPickup(BlockPos rack,UUID op){
+  ServerLevel l=new ServerLevel();l.blocks.put(rack,new BlockEntity());
+  UUID source=UUID.randomUUID();Vec3 gps=new Vec3(0,0,150),point=new Vec3(5,0,100);
+  var ref=OpticalTargetRef.world(l.dimension().location(),point);
+  var c=new WeaponLaunchContext(op,rack,WeaponSeekerMode.GPS,null,gps,Vec3.ZERO,l.time,source,2345,1);
+  Entity bomb=launch(l,rack,c);OpticalWeaponService.rememberBombLaser(bomb,(byte)4,c,7);
+  bomb.n.putBoolean("坐标模式",true);bomb.n.putBoolean("radaraddon_gps_only",true);
+  check(OpticalSeekerAdapter.observedAim(bomb).equals(gps),"GPS before pod acquisition");
+  OpticalVisibilityService.measured=point;
+  for(int i=0;i<4;i++){
+   l.time+=10;OpticalVisibilityService.clear=i!=2;
+   OpticalLaserSources.publish(l,new OpticalLaserSpot(source,i==0?2222:2345,i==1?8:7,Vec3.ZERO,point,ref,l.time,op,3,true));
+   var aim=OpticalSeekerAdapter.aim(l,bomb,new OpticalFlightState(c));
+   if(i<3)check(gps.equals(aim)&&bomb.n.getBoolean("radaraddon_gps_only"),"no takeover on wrong code, group or occlusion");
+   else check(point.equals(aim)&&!bomb.n.getBoolean("坐标模式")&&!bomb.n.contains("radaraddon_gps_only"),"valid source clears old GPS tags");
+  }
+  check(bomb.n.getBoolean("fromPod")&&source.equals(bomb.n.getUUID("spot")),"remember selected emitter after takeover");
+  l.time+=100;check(OpticalSeekerAdapter.aim(l,bomb,new OpticalFlightState(c))==null,"no ghost return to old GPS after laser loss");
+  Entity fixed=launch(l,rack,c);OpticalWeaponService.rememberBombLaser(fixed,(byte)7,c,7);
+  check(!fixed.n.contains("group")&&gps.equals(OpticalSeekerAdapter.observedAim(fixed)),"other GPS missions remain fixed");
  }
  static void checkVikhr(BlockPos rack,UUID op){
   ServerLevel l=new ServerLevel();

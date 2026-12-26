@@ -96,6 +96,7 @@ stub(P+'eo/WeaponLaunchContext','''public record WeaponLaunchContext(WeaponSeeke
  public java.util.UUID laserSourceId(){return source;}
 }''')
 stub(P+'eo/OpticalWeaponService','''public class OpticalWeaponService {
+ public static void rememberBombLaser(net.minecraft.world.entity.Entity fired,byte kind,WeaponLaunchContext context,int group){}
  public static int fires;public static WeaponLaunchContext firedContext;public static boolean failFire,lastTube;
  public static net.minecraft.world.entity.Entity fire(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos rack,WeaponLaunchContext context){
   fires++;firedContext=context;if(failFire)return null;

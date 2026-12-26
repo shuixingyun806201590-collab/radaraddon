@@ -28,6 +28,11 @@ public final class BreadPnSteer {
 
 	public static void toward(Entity missile, Vec3 aim, boolean terminal, double speedCap,
 			boolean flattenHoriz, double climb) {
+		toward(missile, aim, terminal, speedCap, flattenHoriz, climb, false);
+	}
+
+	static void toward(Entity missile, Vec3 aim, boolean terminal, double speedCap,
+			boolean flattenHoriz, double climb, boolean laser) {
 		if (missile == null || aim == null) return;
 		Vec3 pos = MunitionKinematics.worldPos(missile);
 		CompoundTag tag = missile.getPersistentData();
@@ -44,6 +49,7 @@ public final class BreadPnSteer {
 			return;
 		}
 		Vec3 dir = command(missile, aim, flattenHoriz, climb);
+		if (laser) dir = LaserSpotGuidance.laserCommand(missile, aim, dir);
 		if (dir.lengthSqr() < 1.0e-8) return;
 		double dist = pos.distanceTo(aim);
 		FlightPublisher.steer(missile, dir, profile, terminal, dist, speedCap);

@@ -53,6 +53,10 @@ public final class OpticalWeaponService {
     }
 
     public static WeaponSeekerMode mode(ServerLevel level, BlockPos rack) {
+        return mode(level, rack, null);
+    }
+    /** A station supplies live illumination. Other callers only read the saved preset. */
+    static WeaponSeekerMode mode(ServerLevel level, BlockPos rack, Boolean liveLaser) {
         if (level == null || rack == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level))
             return WeaponSeekerMode.VISIBLE;
         BlockEntity be = rackEntity(level,rack);
@@ -60,6 +64,8 @@ public final class OpticalWeaponService {
         var crew=com.yourname.radaraddon.crew.CrewOpticalStations.get(level,rack);
         var carriedState=crew==null?EoWingmanStations.rackState(level,rack):crew.mount().state();
         var slot = LaserPodRackScan.classify(level, carriedState==null?level.getBlockState(rack):carriedState, rack, be);
+        if (liveLaser != null && slot != null && LaserPodRackScan.isDualModeBombKind(slot.kind()))
+            return liveLaser ? WeaponSeekerMode.LASER : WeaponSeekerMode.GPS;
         // Mixed laser racks are palette-only blocks. Physical capability must not depend on a BE.
         if (data != null && data.contains(NBT_PRESET)) {
             WeaponSeekerMode preset=WeaponSeekerMode.parse(data.getCompound(NBT_PRESET).getString("mode"));
@@ -83,9 +89,11 @@ public final class OpticalWeaponService {
     public static Vec3 savedGpsAim(ServerLevel level, BlockPos rack) {
         if (level == null || rack == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return null;
         CompoundTag data=rackData(level,rack);
-        if (data == null || mode(level, rack) != WeaponSeekerMode.GPS) return null;
+        if (data == null || mode(level, rack, false) != WeaponSeekerMode.GPS) return null;
         var crew=com.yourname.radaraddon.crew.CrewOpticalStations.get(level,rack);
         if(crew!=null)return crew.savedGpsAim();
+        // Clearing the rack program leaves all three coordinates present and set to zero.
+        if (data.contains("坐标模式") && !data.getBoolean("坐标模式") && !data.getBoolean("radaraddon_gps_only")) return null;
         return coordinates(data);
     }
     private static Vec3 coordinates(CompoundTag n) {
@@ -184,6 +192,17 @@ public final class OpticalWeaponService {
             OpticalFlightNotifications.launched(level,e,context);
             return e;
         } finally { LAUNCH.remove(); }
+    }
+    /** JDAM-1 and dual-mode bombs share a channel. A GPS release has no confirmed laser return yet. */
+    public static void rememberBombLaser(Entity fired, byte kind, WeaponLaunchContext c, int group) {
+        if (c.laserSourceId() == null || (kind != 3 && !LaserPodRackScan.isDualModeBombKind(kind))) return;
+        CompoundTag n = fired.getPersistentData();
+        n.putInt(LaserSpotGuidance.NBT_LASER_CODE, c.laserCode());
+        n.putInt(LaserSpotGuidance.NBT_LASER_GROUP, group);
+        if (c.mode() == WeaponSeekerMode.LASER) {
+            n.putUUID(LaserSpotGuidance.NBT_SPOT, c.laserSourceId());
+            n.putBoolean(LaserSpotGuidance.NBT_FROM_POD, true);
+        }
     }
     private static boolean validContext(ServerLevel level, WeaponLaunchContext c) {
         if (c.target() != null && !level.dimension().location().equals(c.target().dimension())) return false;

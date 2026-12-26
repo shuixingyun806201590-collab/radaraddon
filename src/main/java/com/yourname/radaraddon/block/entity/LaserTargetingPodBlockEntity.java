@@ -341,6 +341,7 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
                 return launched || LaserPodRackFire.fireDirect(sl,slot.pos());
             });
             if (fired == null) return "§c发射未完成，检查挂架";
+            OpticalWeaponService.rememberBombLaser(fired, kind, context, eo.laserGroup());
             lastFireGameTime = sl.getGameTime(); notifyMunitionSpawn(fired);
             refreshRackCache(); syncRacksToUser();
             return "§a" + context.mode().name() + " " + ammoLabel(kind) + " 已发射";

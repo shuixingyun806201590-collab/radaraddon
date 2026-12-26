@@ -78,6 +78,9 @@ public final class EoOptics {
     }
 
     public static boolean canFire(boolean loaded, byte kind, boolean lasing, long lockedShipId) {
+        return canFire(loaded, kind, lasing, lockedShipId, false);
+    }
+    public static boolean canFire(boolean loaded, byte kind, boolean lasing, long lockedShipId, boolean hasGps) {
         if (!loaded) return false;
         if (LaserPodRackScan.isRocketKind(kind)) return true;
         if (LaserPodRackScan.isDecoyKind(kind)) return true;
@@ -86,7 +89,7 @@ public final class EoOptics {
         if (LaserPodRackScan.isLineChargeKind(kind)) return true;
         if (LaserPodRackScan.isAtgmDualKind(kind)) return lasing || lockedShipId != 0L;
         if (LaserPodRackScan.isRadarSeekerKind(kind)) return lockedShipId != 0L;
-        if (LaserPodRackScan.isDualModeBombKind(kind)) return lasing || isGpsCoordKind(kind);
+        if (LaserPodRackScan.isDualModeBombKind(kind)) return lasing || hasGps;
         if (LaserPodRackScan.isLaserSeekerKind(kind)) return lasing;
         if (isGpsCoordKind(kind)) return true;
         return lasing || lockedShipId != 0L;

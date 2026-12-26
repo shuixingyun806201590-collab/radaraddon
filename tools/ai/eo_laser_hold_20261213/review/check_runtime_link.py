@@ -55,7 +55,7 @@ def fixtures():
     key = P+'eo/OpticalWeaponService.java'
     combined[key] = combined[key].replace('public static int fires;', '''
         public static WeaponSeekerMode mode=WeaponSeekerMode.LASER;
-        public static WeaponSeekerMode mode(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return mode;}
+        public static WeaponSeekerMode mode(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,Boolean liveLaser){return mode;}
         public static void configure(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,WeaponSeekerMode m){mode=m;}
         public static net.minecraft.world.phys.Vec3 savedGpsAim(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return null;}
         public static int fires;''')

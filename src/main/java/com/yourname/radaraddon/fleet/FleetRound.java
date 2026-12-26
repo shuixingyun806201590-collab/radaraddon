@@ -64,7 +64,7 @@ public enum FleetRound {
     /** Pre-split kind; FleetRackKinds.base(rackKind()) equals it for every round. */
     public byte legacyRackKind() { return (byte)(this==SEA_SPARROW?FleetRackKinds.ANTI_MISSILE:this==S25O?48:sam()?12:antiRadiation()?15:airToAir()?17:this==KH38MT?46:this==VIKHR?47:this==MK62?1:this==SPIKE?33:5); }
     public MissileFlightProfile profile() {
-        return new MissileFlightProfile(airDefense()?10:this==VIKHR?9:this==KH38MT?7:this==SPIKE?6:4,thrust,speed,.8,75,false,false,
+        return new MissileFlightProfile(airDefense()?10:this==VIKHR?11.5:this==KH38MT?7:this==SPIKE?6:4,thrust,speed,.8,75,false,false,
             boost,burn,1.25,.9995,.994,.012,midAcceleration(),terminalAcceleration(),.4,
             FlightAeroCoeff.balance(thrust,speed),.003);
     }
@@ -72,7 +72,8 @@ public enum FleetRound {
     private double midAcceleration() {
         if (this==PAC3_MSE || this==S400_9M96E2 || this==ESSM) return 300;
         if (airDefense()) return 250;
-        if (this==SPIKE || this==VIKHR || this==KH38MT) return 100;
+        if (this==VIKHR) return 150;
+        if (this==SPIKE || this==KH38MT) return 100;
         if (this==HARPOON || this==AIR_MEDIUM_ANTISHIP || this==KH35U || this==TERMIT) return 35;
         if (this==KH32) return 110;
         return 90;
@@ -80,7 +81,8 @@ public enum FleetRound {
     private double terminalAcceleration() {
         if (this==PAC3_MSE || this==S400_9M96E2 || this==ESSM) return 380;
         if (airDefense()) return 320;
-        if (this==SPIKE || this==VIKHR || this==KH38MT) return 140;
+        if (this==VIKHR) return 185;
+        if (this==SPIKE || this==KH38MT) return 140;
         if (this==HARPOON || this==AIR_MEDIUM_ANTISHIP || this==KH35U || this==TERMIT) return 50;
         if (this==KH32) return 145;
         return 120;
