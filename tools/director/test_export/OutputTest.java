@@ -9,7 +9,7 @@ import java.util.Arrays;
 /** Feed the actual writer small CPU images without opening a window. The game framebuffer is tested separately. */
 public final class OutputTest {
     private static DirectorOutput start(Path file) throws Exception {
-        DirectorOutput output = new DirectorOutput(file, ResourceManager.EMPTY);
+        DirectorOutput output = new DirectorOutput(file, ResourceManager.Empty.INSTANCE);
         Thread worker = new Thread(output);
         worker.setDaemon(true);
         worker.start();
