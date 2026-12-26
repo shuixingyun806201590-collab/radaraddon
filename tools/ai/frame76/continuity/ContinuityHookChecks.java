@@ -40,8 +40,8 @@ public final class ContinuityHookChecks {
             engine.eval(new String(js.readAllBytes(), StandardCharsets.UTF_8));
         }
         engine.eval("var hooks=initializeCoreMod()");
-        String[] hooks = {"direct_write","early_cleanup","real_capture","real_reserve","real_dispatch"};
-        String[] expect = {"flip,flipMotion","release","queueWait,snapshot","admit","admit,dispatch"};
+        String[] hooks = {"direct_write","early_cleanup","real_capture","real_reserve","real_dispatch","history_tracking","real_retired","pulse_present"};
+        String[] expect = {"flip,flipMotion","release","queueWait,snapshot","admit","admit,dispatch","historyCount","retired","present"};
         for (int i=0;i<hooks.length;i++) {
             engine.put("key", hooks[i]);
             String owner=engine.eval("hooks[key].target.class").toString().replace('.','/');

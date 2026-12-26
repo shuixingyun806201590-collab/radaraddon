@@ -1,55 +1,87 @@
 package haihou.frame.continuity;
 
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Only optional native X2 work can expire. SR always queues, presents and
- * retires the real image with its original semaphores, even under pressure.
- * The render thread and the generation worker never wait on one another here.
- */
+/** One producer, one generation worker, one presenter. Never wait on a GPU from the render hook. */
 final class GenerationGuard {
     static final GenerationGuard NGX = new GenerationGuard();
-    private static final long FRAME = 14_285_715L;
-    private static final long RETRY = 500_000_000L;
-    private final AtomicLong blockedUntil = new AtomicLong();
-    private volatile long dispatchStarted;
-
-    private void backoff(long now, long duration) {
-        long old, until = now + duration;
-        do {
-            old = blockedUntil.get();
-            if (old != 0 && old - until >= 0) return;
-        } while (!blockedUntil.compareAndSet(old, until));
+    private static final long FRAME = 14_285_715L, RESET_GAP = 1_500_000_000L;
+    private static final class Drain {
+        final long after;
+        volatile int shown, retired;
+        Drain(long now) { after = now; }
     }
 
-    void begin(long now) { dispatchStarted = now; }
+    private volatile Drain drain;
+    private volatile long dispatchStarted, lastDispatchReset;
+    private long lastRequestedReset;
+    private final AtomicBoolean pressure = new AtomicBoolean();
+    private volatile long failedAt;
 
-    // Age out any pending work from a camera or world we just left.
-    void cut(long now) { backoff(now, FRAME); }
+    // Late work keeps its history evaluation. Only hide the optional midpoint.
+    // A single slow enqueue or evaluation casts at most one vote on the next sample.
+    void begin(long now, boolean reset) {
+        dispatchStarted = now;
+        if (reset) lastDispatchReset = now;
+    }
 
-    void finish(long now, long elapsed) {
-        if (elapsed >= FRAME) backoff(now, elapsed >= 50_000_000L ? 4_000_000_000L : RETRY);
+    void finish(long elapsed) {
+        if (elapsed >= FRAME) pressure.set(true);
         dispatchStarted = 0;
     }
 
-    void enqueueWait(long now, long wait) {
-        if (wait >= 4_000_000L) backoff(now, wait >= FRAME ? 2_000_000_000L : RETRY);
-    }
+    void enqueueWait(long wait) { if (wait >= 4_000_000L) pressure.set(true); }
 
-    boolean blocked(long now) {
+    boolean pressure(long now) {
         long start = dispatchStarted;
-        if (start != 0 && now - start >= FRAME) backoff(now, RETRY);
-        long until = blockedUntil.get();
-        return until != 0 && until - now > 0;
+        return pressure.getAndSet(false) || (start != 0 && now - start >= FRAME);
     }
 
-    // The worker asks twice, first to reserve batch capacity, then just before
-    // allocating Vulkan commands. A rejection must be monotone for this job.
-    boolean expired(long issued, long now) {
-        long until = blockedUntil.get();
-        if (until != 0 && until - issued > 0) return true;
-        if (now - issued < FRAME) return false;
-        backoff(now, RETRY);
+    boolean late(long issued, long now) { return now - issued >= FRAME; }
+
+    // Snapshot creation is serialized on the producer. Throttle before SR copies
+    // the reset flag into the job. Never silently reuse an invalid camera pair.
+    boolean reserveReset(long now) {
+        if (!ready(now)) return false;
+        lastRequestedReset = now;
         return true;
+    }
+
+    void fail(long issued) { failedAt = issued; }
+    boolean failed() {
+        long failure = failedAt;
+        Drain d = drain;
+        return failure != 0 && (d == null || failure - d.after > 0);
+    }
+
+    // Called once per actual stop. Keep the cutoff even after rearming so a
+    // delayed work item cannot switch from rejected to admitted on check #2.
+    void cut(long now) {
+        drain = new Drain(now);
+        pressure.set(false);
+    }
+
+    boolean obsolete(long issued) {
+        Drain d = drain;
+        return failed() || (d != null && issued - d.after <= 0);
+    }
+
+    void presented() {
+        Drain d = drain;
+        if (d != null && d.shown < 3) d.shown++;
+    }
+
+    // Called only after SR waited the batch completions and released its fences.
+    void retired(long produced) {
+        Drain d = drain;
+        if (d != null && d.retired < 3 && produced - d.after > 0) d.retired++;
+    }
+
+    boolean ready(long now) {
+        Drain d = drain;
+        long dispatched = lastDispatchReset;
+        return !failed() && dispatchStarted == 0 && (d == null || (d.shown >= 3 && d.retired >= 3))
+                && (lastRequestedReset == 0 || now - lastRequestedReset >= RESET_GAP)
+                && (dispatched == 0 || now - dispatched >= RESET_GAP);
     }
 }
