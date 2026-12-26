@@ -70,7 +70,10 @@ def plan_take(take):
         # member near its center, within the row's lateral corridor.
         a, b = e["axisStart"], e["axisEnd"]
         dx, dz = axis(b[0]-a[0], b[2]-a[2])
-        members = [m for m in actors[frame_at(e["t"])] if m["kind"] in ("living", "vehicle", "ship")
+        # DirectorSenses.fitLine classifies players and living actors as infantry.
+        kinds = {"ship_line": ("ship",), "vehicle_line": ("vehicle",),
+                 "infantry_line": ("living", "player")}.get(e.get("groupKind"), ())
+        members = [m for m in actors[frame_at(e["t"])] if m["kind"] in kinds
                    and abs(m["pos"][1] - a[1]) < 3
                    and abs((m["pos"][0]-a[0])*dz - (m["pos"][2]-a[2])*dx) < 3
                    and math.dist(m["pos"], center) <= math.dist(a, b)/2 + 2]
@@ -134,22 +137,29 @@ def plan_take(take):
         opening = follow("lead_chase_dutch", actor["id"], [18, 8, 26], actor["pos"], 59, 0, .24)
     add(0, 65, opening)
 
+    launch = launches.get(hit["projectileId"]) if hit else None
     for e in intents:
         start = e["t"] - 30
-        if start + 60 <= outro and free(start, start + 60):
-            add(start, start + 60, follow("intent_closeup", e["targetId"], [6.5, 1.2, 11],
-                                         e["pos"], 52, 0, .22))
+        end = min(start + 60, outro)
+        # A lock may be confirmed just after firing. Cut from the target to the
+        # matching projectile at launch, retaining at least one second of lead-in.
+        if launch is not None and start + 20 <= launch < end and launch + 26 <= hit["t"]:
+            end = launch
+        if end - start >= 20 and free(start, end):
+            add(start, end, follow("intent_closeup", e["targetId"], [6.5, 1.2, 11],
+                                   e["pos"], 52, 0, .22))
             break
-    for e in formations:
-        start = max(65, e["t"] - 30)
-        if 65 <= e["t"] and start + 80 <= outro and free(start, start + 80):
-            add(start, start + 80, lineup(e))
-            break
+    # Launches are brief. Choose the matching projectile before a repeatable flyby.
     for e in sorted(spawns, key=lambda e: 0 if hit and e["projectileId"] == hit["projectileId"] else 1):
         start = e["t"]
         if start + 26 <= outro and free(start, start + 26):
             add(start, start + 26, follow("projectile_bridge", e["projectileId"], [1.8, 1.1, -4.5],
                                          e["pos"], 66, 0, .09), "whip_cut", .85)
+            break
+    for e in formations:
+        start = max(65, e["t"] - 30)
+        if 65 <= e["t"] and start + 80 <= outro and free(start, start + 80):
+            add(start, start + 80, lineup(e))
             break
     for e in sorted(events.get("CPA_PASS", []), key=lambda e: e["minDist"]):
         start = e["t"] - 16

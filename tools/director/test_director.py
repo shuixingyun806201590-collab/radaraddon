@@ -54,11 +54,50 @@ class DirectorTests(unittest.TestCase):
         self.assertGreater(cpa["anchor"][1], 72)
         self.assertGreater(p["cameras"][-1]["lookAt"][1], 72)
 
+    def test_lineup_tracks_only_the_recorded_group_kind(self):
+        event = self.take["events"][1]
+        event["t"] = 0
+        actors = self.take["frames"][0]["actors"]
+        actors.extend(dict(id=kind, kind=kind, pos=[x, 65, 12], vel=[0, 0, 0])
+                      for kind, x in (("ship", 1), ("vehicle", 2), ("living", 4)))
+        for group, expected in (("infantry_line", "living"), ("ship_line", "ship"),
+                                ("vehicle_line", "vehicle")):
+            event["groupKind"] = group
+            self.assertEqual(plan_take(self.take)["cameras"][0]["lookAtEntity"], expected)
+        event["groupKind"] = "infantry_line"
+        actors.pop()
+        fallback = plan_take(self.take)["cameras"][0]
+        self.assertNotIn("lookAtEntity", fallback)
+        self.assertEqual(fallback["lookAt"], [1, 66.3, 12])
+        actors.append(dict(id="pilot", kind="player", pos=[5, 65, 12], vel=[0, 0, 0]))
+        self.assertEqual(plan_take(self.take)["cameras"][0]["lookAtEntity"], "pilot")
+
     def test_bad_take(self):
         with self.assertRaises(ValueError):
             plan_take(dict(self.take, durationTicks=399))
         with self.assertRaises(ValueError):
             plan_take(dict(self.take, frames=self.take["frames"][5:]))
+
+    def test_intent_at_launch_keeps_the_lead_in(self):
+        # A lock confirmed four ticks after launch, 26 ticks before impact.
+        self.take["events"][2]["t"] = 328
+        self.take["events"][4]["t"] = 324
+        self.take["events"][5]["t"] = 354
+        p = plan_take(self.take)
+        pairs = {cam["archetype"]: clip for cam, clip in zip(p["cameras"], p["timeline"])}
+        self.assertEqual(pairs["intent_closeup"]["startTick"], 298)
+        self.assertEqual(pairs["intent_closeup"]["endTick"], 324)
+        self.assertEqual(pairs["projectile_bridge"]["startTick"], 324)
+        self.assertEqual(pairs["aftermath_pullback"]["startTick"], 354)
+        self.assertTrue(20 <= validate(p, self.take) <= 30)
+
+    def test_lineup_cannot_replace_matched_launch(self):
+        self.take["events"][1]["t"] = 498
+        plan = plan_take(self.take)
+        shots = {c["archetype"]: s for c, s in zip(plan["cameras"], plan["timeline"])}
+        self.assertEqual(shots["projectile_bridge"]["startTick"], 504)
+        self.assertEqual(shots["aftermath_pullback"]["startTick"], 552)
+        self.assertTrue(20 <= validate(plan, self.take) <= 30)
 
     def test_late_target_after_impact(self):
         t = self.take
