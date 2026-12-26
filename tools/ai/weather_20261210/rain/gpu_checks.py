@@ -191,7 +191,7 @@ for wx, wz in [(0, 0), (-1, -1), (1, -2)]:
     new = ((wz - oz) * 16 + wx - ox) * 8
     old_world = ca[old:old + 8] + np.array([0, 100, 0])
     new_world = d[new:new + 8] + np.array(shifted_camera)
-    inside = np.abs(old_world[:, 1] - 101) < 42
+    inside = np.abs(old_world[:, 1] - 101) < 14
     ok(np.allclose(old_world[inside], new_world[inside], atol=.0001), 'camera translation does not drag the world rain field')
 
 # Oracle coordinates come from the real production PrecipitationLayout in the retained Java suite.
@@ -227,8 +227,9 @@ for start,end in ((0,4096),(4096,5120)):
     flying = drops[drops[:,0,3]>.002,:,:3]
     ok(len(flying)>100, 'actual rain in both reaches')
     corners = np.floor(flying[:,:,[0,2]])
-    ok(np.all(corners == corners[:,:1,:]), 'steep drops and veil remain inside surveyed block')
+    ok(np.all(corners == corners[:,:1,:]), 'all near and far drops remain inside surveyed block')
     axis = flying[:,2]-flying[:,1]
+    ok(np.linalg.norm(axis,axis=1).max()<1.521,'no near or far storm sheets')
     tilt = np.linalg.norm(axis[:,[0,2]],axis=1)/np.maximum(.0001,np.abs(axis[:,1]))
     ok(.32 < tilt.max() < .341,'storm wind tilt')
 # Impacts, including cold water spray, share the rain draw.
@@ -266,8 +267,6 @@ for amount, layers, daylight in [(.02,8,1.), (1.,16,.18)]:
     u.update(RainBands=(layers,4),RainSlant=[.16,.03],Viewport=[1024.,512.],Daylight=daylight,RainFallout=0.)
     count=256*(layers+4)
     near=capture(u,count,material)[:256*layers].reshape(256,layers,6,6)
-    if layers==16:
-        near=near[:,:15]  # the 16th band is a separate storm curtain
     live=near[near[:,:,0,3]>.002]
     lengths=np.linalg.norm(live[:,2,:3]-live[:,1,:3],axis=-1)
     widths=np.linalg.norm(live[:,1,:3]-live[:,0,:3],axis=-1)
@@ -285,7 +284,7 @@ for amount, layers, daylight in [(.02,8,1.), (1.,16,.18)]:
         peak=float(rgba[:,3].max())
         if amount<1:
             contrast=int(np.count_nonzero(np.abs(luma-.94*rgba[:,3])>.03))
-            ok(.34<peak<.42 and contrast>80,'drizzle readable against bright overcast')
+            ok(.34<peak<.42 and contrast>250,'drizzle readable against bright overcast')
             visibility[f'drizzle_{degrees}_contrast_gt_3pct']=contrast
         else:
             ok(.27<peak<.38 and luma.max()<.06,'no glowing storm rods at night')

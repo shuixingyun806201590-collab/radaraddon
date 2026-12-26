@@ -138,9 +138,9 @@ public final class DhGroundObjectServer {
         boolean integrated = !event.getServer().isDedicatedServer();
         int memory = integrated ? DhGroundMemoryGuard.pressure() : 0;
         long nowForPacing = System.nanoTime();
-        int terrainPressure = com.yourname.radaraddon.world.TerrainPacing.integrated(nowForPacing);
-        boolean yieldVisual = yieldNewTerrain(tick, flightLoad) || (integrated && (memory != 0 || yieldNewTerrain(tick, Math.max(terrainPressure,
-                com.yourname.radaraddon.world.FlightFramePressure.recent(nowForPacing)))));
+        int terrainPressure = integrated ? Math.max(com.yourname.radaraddon.world.TerrainPacing.integrated(nowForPacing),
+                com.yourname.radaraddon.world.FlightFramePressure.recent(nowForPacing)) : 0;
+        boolean yieldVisual = DhGroundObjectPrepareQueue.yieldNewTerrain(tick, memory, Math.max(flightLoad, terrainPressure));
         PREPARE.tick(tick,
                 FlightVisualBudget.concurrency(DhGroundConfig.meshObjectsGenerationConcurrency(), lowFlight),
                 FlightVisualBudget.maxMspt(DhGroundConfig.meshObjectsGenerationMaxMspt(), lowFlight, tick, 100), 1, yieldVisual);
@@ -219,12 +219,6 @@ public final class DhGroundObjectServer {
             }
             surfaceTime -= System.nanoTime() - begin;
         }
-    }
-
-    private static boolean yieldNewTerrain(long tick, int pressure) {
-        // Only optional FULL generation admission. Preserve already loaded,
-        // detached, and network data, and a periodic opportunity under load.
-        return pressure >= 2 ? (tick & 3) != 0 : pressure == 1 && (tick & 1) != 0;
     }
 
     private static void send(DhGroundObjectWatch w, DhGroundObjectChunk chunk) {

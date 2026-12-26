@@ -87,6 +87,13 @@ public final class DhGroundObjectPrepareQueue<W> {
         }
     }
 
+    // Only optional FULL starts. Share the even/quarter-rate phase so level 1
+    // cannot miss the low-flight recovery slot (tick % 200 == 100).
+    static boolean yieldNewTerrain(long tick, int memory, int pressure) {
+        if (memory >= 2) return true;
+        return pressure >= 2 ? (tick & 3) != 0 : (memory == 1 || pressure == 1) && (tick & 1) != 0;
+    }
+
     /** Cleanup always runs, including under load and after the final watcher has disconnected. */
     public void tick(long tick, int concurrency, double maxMspt) {
         tick(tick, concurrency, maxMspt, 1);
