@@ -107,6 +107,22 @@ public final class S50SocketTest implements LimbCapsuleField {
         values[0]=0;
     }
 
+    private void resync() {
+        // Measured just before a full-arm stall on the transition from tracking to glide.
+        values[0]=2.57962989;
+        values[1]=1.39622232e-6;
+        values[2]=21.75414026;
+        values[3]=-16.99255850;
+        System.arraycopy(values,0,motion.desired,0,values.length);
+        motion.desired[0]=3.43;
+        motion.desired[1]=-.62;
+        motion.desired[2]=21.92;
+        motion.desired[3]=-15.90;
+        motion.desired[18]=30;
+        for (int i=0;i<24;i++) step(i,LimbJointMotion.TRACK);
+        check(Math.abs(values[1])<1e-9 && values[18]>25,"residual socket yaw stalled free links "+values[1]+" "+values[18]);
+    }
+
     private void lift() {
         double[] goal=new double[3], comfort=new double[30];
         for (int j=0;j<15;j++) comfort[2*j]=j<5?15:j>=10?-17:0;
@@ -166,6 +182,9 @@ public final class S50SocketTest implements LimbCapsuleField {
             check(roof.sample[0]>-1.e-5,"external contact");
         }
         check(old.values[0]<1 && old.motion.blocked(),"old enclosing circle did not reproduce the jam");
+        var synced=new S50SocketTest(true);
+        synced.blocks.addAll(fit.blocks);
+        synced.resync();
         fit.lift();
         System.out.println("S50 socket: "+fit.blocks.size()+" hull obstacles, lift, yaw, forward IK and ceiling passed");
     }
