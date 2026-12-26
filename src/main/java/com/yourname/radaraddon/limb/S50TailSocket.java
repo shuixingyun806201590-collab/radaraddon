@@ -16,6 +16,14 @@ final class S50TailSocket {
                 && joint(h[0],1,-1,3) && joint(h[1],9,-1,3) && joint(h[2],18,0,1);
     }
 
+    // P1 can lower the root to 2-5 degrees while curling the thin links high over the deck.
+    // Give only the two shafts a centred idle intent. The ordinary spring, joint limits,
+    // hull and terrain sweeps still decide how far the arm can actually rise.
+    static void lift(double[] desired) {
+        desired[0]=Math.max(18,desired[0]);
+        desired[1]=desired[3]=0;
+    }
+
     private static boolean joint(int[] h,int k,int side,int n) {
         return h[0]==k && h[1]==side && h[2]==side && h[3]==n && LimbKinematics.offset(h)==0;
     }

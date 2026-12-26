@@ -808,6 +808,7 @@ public final class LimbTentacle {
             sp=p1On && !strike() ? speed*loadFactor(level) : speed;
             System.arraycopy(values,0,motion.desired,0,values.length);
             instinct.pose(measured,motion.desired,now);
+            if (socket && mode==REST && freeGuide() && !extracting) S50TailSocket.lift(motion.desired);
             int profile=instinct.rebounding() ? LimbJointMotion.REBOUND : instinct.charging() ? LimbJointMotion.CHARGE
                     : strike() ? LimbJointMotion.STRIKE : mode==REST ? LimbJointMotion.IDLE : LimbJointMotion.TRACK;
             double personality=.96+.01*Math.floorMod(pos.hashCode(),9);

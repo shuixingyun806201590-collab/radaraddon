@@ -115,7 +115,13 @@ public final class S50SocketTest implements LimbCapsuleField {
         double low=100,high=-100,front=100;
         for (int i=0;i<300;i++) {
             double wave=i*.05*.17*2*Math.PI;
-            if (raised<0) idle(motion.desired,wave);
+            if (raised<0) {
+                idle(motion.desired,wave);
+                // In a real world P1 may request a shallow root while the tip already rises.
+                motion.desired[0]=3;
+                motion.desired[1]=8;
+                S50TailSocket.lift(motion.desired);
+            }
             else {
                 if (i<200) StalkerBrain.watch(goal,42.45,wave,4,7);
                 else { goal[0]=-12; goal[1]=10; goal[2]=2; }
@@ -150,6 +156,7 @@ public final class S50SocketTest implements LimbCapsuleField {
             old.idle(old.motion.desired,i*.05*.17*2*Math.PI);
             old.step(i,LimbJointMotion.IDLE);
             roof.idle(roof.motion.desired,i*.05*.17*2*Math.PI);
+            S50TailSocket.lift(roof.motion.desired);
             roof.step(i,LimbJointMotion.IDLE);
             check(roof.values[0]<9,"external ceiling bypass");
             roof.nearest(roof.motion.pose.point[0],roof.motion.pose.point[1],roof.motion.radius[0],.28,roof.sample);
