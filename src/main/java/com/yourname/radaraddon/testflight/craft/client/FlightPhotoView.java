@@ -3,6 +3,7 @@ package com.yourname.radaraddon.testflight.craft.client;
 import com.yourname.radaraddon.client.KeyBindings;
 import com.yourname.radaraddon.client.eo.EoKeys;
 import com.yourname.radaraddon.client.eo.FlightPhotoFrame;
+import com.yourname.radaraddon.client.eo.FlightPhotoOptics;
 import com.yourname.radaraddon.client.eo.RackSeekerTile;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
@@ -33,11 +34,14 @@ public final class FlightPhotoView {
         double u = Math.max(0, Math.min(1, (blend() - .2) / .8));
         return (float) (1 - .85 * u * u * (3 - 2 * u));
     }
+    static Vec3 trackPoint() { return FlightPhotoOptics.trackPoint(); }
+    static void breakTrack() { FlightPhotoOptics.breakTrack(); }
     static void suspendInput() { motion.suspendInput(); }
     static void reset() {
         motion.reset();
         seekerFraming = false;
         CraftClient.resetPhoto();
+        FlightPhotoOptics.stop();
     }
 
     public static boolean routeKey() {
@@ -46,13 +50,23 @@ public final class FlightPhotoView {
         if (!CraftClient.ownsView()) {
             reset();
             RackSeekerTile.stopFlightFollow();
+            if (click) FlightPhotoOptics.fullScreen();
             return click;
         }
         if (Minecraft.getInstance().screen != null || !Minecraft.getInstance().isWindowActive()) {
             suspendInput(); return false;
         }
         boolean selectedBefore = motion.selected;
-        boolean enterPod = motion.input(click, EoKeys.down(KeyBindings.HUD_EO), System.nanoTime());
+        boolean enterPod = motion.input(click, EoKeys.down(KeyBindings.HUD_EO), System.nanoTime(),
+                false);
+        if (CINEMATIC) {
+            if (enterPod) {
+                FlightPhotoOptics.fullScreen();
+                RackSeekerTile.stopFlightFollow();
+            } else if (selectedBefore && !motion.selected) FlightPhotoOptics.stop();
+            else if (!selectedBefore && motion.selected) FlightPhotoOptics.show();
+            return enterPod;
+        }
         if (enterPod || selectedBefore && !motion.selected) {
             RackSeekerTile.stopFlightFollow();
         } else if (!selectedBefore && motion.selected) {
@@ -120,7 +134,7 @@ public final class FlightPhotoView {
         GuiGraphics g = event.getGuiGraphics();
         if (blend > .001 || hold > 0)
             FlightPhotoFrame.cinematic(g, mc, blend, hold, motion.zoom(now),
-                    null, null, 0);
+                    FlightPhotoOptics.displayPoint(), FlightPhotoOptics.code(), FlightPhotoOptics.snap());
     }
 
     @SubscribeEvent

@@ -586,6 +586,7 @@ public final class ClientPacketHooks {
    }
 
    public static void enterLaserPod(EnterLaserPodPacket pkt) {
+      if (pkt.wingmanEntityId == 0 && com.yourname.radaraddon.client.eo.FlightPhotoOptics.acceptPod(pkt.pos)) return;
       LaserPodClientController.enter(pkt.pos, pkt.faceX, pkt.faceZ, pkt.zoom, pkt.yaw, pkt.pitch,
               pkt.lockedShipId, pkt.lasing, pkt.wingmanEntityId, pkt.localPod);
    }

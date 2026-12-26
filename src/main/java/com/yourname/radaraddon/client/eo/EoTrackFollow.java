@@ -35,6 +35,11 @@ public final class EoTrackFollow {
 
     /** Null when there is nothing to follow. */
     public static Vec3 point(Minecraft mc, EoStatePacket state, boolean fresh, float partial) {
+        return flightPoint(mc, state, fresh, partial, Integer.MIN_VALUE, false);
+    }
+
+    /** The wing camera already picked an entity id. Never rescan an entire entity list per frame. */
+    static Vec3 flightPoint(Minecraft mc, EoStatePacket state, boolean fresh, float partial, int entityNumber, boolean centre) {
         if (mc.level == null || state == null || state.aim == null || state.target == null) {
             reset();
             return null;
@@ -42,7 +47,7 @@ public final class EoTrackFollow {
         long now = System.nanoTime();
         double seconds = lastNanos == 0L ? 0.0 : Math.min(0.25, (now - lastNanos) * 1.0e-9);
         lastNanos = now;
-        Vec3 live = fresh && "TRACKING".equals(state.trackState) ? live(mc, state.target, partial) : null;
+        Vec3 live = fresh && "TRACKING".equals(state.trackState) ? live(mc, state.target, partial, entityNumber, centre) : null;
         if (live != null) {
             smoothed = live;
             return live;
@@ -75,17 +80,20 @@ public final class EoTrackFollow {
         return 2.0;
     }
 
-    private static Vec3 live(Minecraft mc, OpticalTargetRef target, float partial) {
+    private static Vec3 live(Minecraft mc, OpticalTargetRef target, float partial, int entityNumber, boolean centre) {
         if (!mc.level.dimension().location().equals(target.dimension())) return null;
         if (target.kind() == OpticalTargetKind.WORLD_POINT) return target.point();
         if (target.kind() == OpticalTargetKind.SHIP) {
             Object ship = VsPhysics.shipById(mc.level, target.shipId());
-            return ship == null ? null : VsPhysics.pointToWorld(ship, target.point(), true);
+            if (ship == null) return null;
+            var local = centre ? VsPhysics.localBounds(ship) : null;
+            return VsPhysics.pointToWorld(ship, local != null ? local.getCenter() : target.point(), true);
         }
         if (target.kind() == OpticalTargetKind.ENTITY) {
-            Entity e = entity(mc, target.entityId());
-            // Same rule as the server: entity position plus the selected offset.
-            return e == null ? null : e.getPosition(partial).add(target.point());
+            Entity e = entityNumber == Integer.MIN_VALUE ? entity(mc, target.entityId()) : mc.level.getEntity(entityNumber);
+            if (e == null || !e.isAlive() || !target.entityId().equals(e.getUUID())) return null;
+            Vec3 offset = centre ? e.getBoundingBox().getCenter().subtract(e.position()) : target.point();
+            return e.getPosition(partial).add(offset);
         }
         return null; // Logical munitions have no client entity to interpolate.
     }

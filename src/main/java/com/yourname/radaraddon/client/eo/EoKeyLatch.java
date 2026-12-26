@@ -20,10 +20,38 @@ public final class EoKeyLatch {
     private static final Set<KeyMapping> PRESSED = new HashSet<>();
     private EoKeyLatch() {}
 
+    /** START precedes vanilla key handling. Drain only competing clicks for this view's actual bindings. */
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
+    public static void reserve(net.minecraftforge.event.TickEvent.ClientTickEvent e) {
+        if (e.phase != net.minecraftforge.event.TickEvent.Phase.START) return;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.screen != null || !mc.isWindowActive()
+                || !com.yourname.radaraddon.testflight.craft.client.CraftClient.ownsView()) return;
+        var eo = com.yourname.radaraddon.client.KeyBindings.HUD_EO;
+        var chute = com.yourname.radaraddon.client.KeyBindings.HUD_CHUTE;
+        if (!eo.isUnbound() && eo.getKey().equals(chute.getKey())) drain(chute);
+        if (!eo.isUnbound() && eo.getKey().equals(mc.options.keyChat.getKey())) drain(mc.options.keyChat);
+        if (!FlightPhotoOptics.active()) return;
+        for (KeyMapping other : mc.options.keyMappings) {
+            if (other.isUnbound() || !FlightPhotoOptics.ownsBinding(other)) continue;
+            if (other == mc.options.keySwapOffhand || other == mc.options.keyAdvancements
+                    || other == com.yourname.radaraddon.client.KeyBindings.HUD_RADAR_MODE
+                    || other == com.yourname.radaraddon.client.KeyBindings.HEADTRACK_LOCK
+                    || other == com.yourname.radaraddon.client.KeyBindings.HUD_CUE_LOCK
+                    || "key.curios.open.desc".equals(other.getName())
+                    || "key.controlcraft.open_control_chair_bindings".equals(other.getName())) drain(other);
+        }
+    }
+
+    private static void drain(KeyMapping mapping) {
+        while (mapping.consumeClick()) { /* Only the owner acts on this press. */ }
+    }
+
     @SubscribeEvent public static void onKey(InputEvent.Key event) {
         if (event.getAction() != GLFW.GLFW_PRESS) return;
         // F is also vanilla's swap-hands key: remember it only while an EO view is actually in use.
-        if (!com.yourname.radaraddon.client.LaserPodClientController.isActive() && !RackSeekerTile.controlling()) return;
+        if (!com.yourname.radaraddon.client.LaserPodClientController.isActive() && !RackSeekerTile.controlling()
+                && !FlightPhotoOptics.active()) return;
         for (KeyMapping key : new KeyMapping[]{EoKeys.TRACK, EoKeys.UNTRACK, EoKeys.LASER, EoKeys.RACK_SEEKER}) {
             InputConstants.Key bound = key.getKey();
             if (bound.getType() == InputConstants.Type.KEYSYM && bound.getValue() == event.getKey()) PRESSED.add(key);

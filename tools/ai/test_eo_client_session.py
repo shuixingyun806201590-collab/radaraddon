@@ -6,7 +6,7 @@ from test_eo_environment import jdk_tools
 from test_eo_weapons import S, JAVA, P
 
 
-def main():
+def session_stubs():
     sources = {k:S[k] for k in ('net/minecraft/core/BlockPos.java','net/minecraft/world/phys/Vec3.java')}
     sources['net/minecraft/core/BlockPos.java']=sources['net/minecraft/core/BlockPos.java'].replace('public BlockPos immutable()', 'public static final BlockPos ZERO=new BlockPos(0,0,0);public BlockPos immutable()')
 
@@ -21,7 +21,7 @@ def main():
     stub(P+'eo/net/EoNetwork','''public class EoNetwork {public static final java.util.List<Object> sent=new java.util.ArrayList<>();public static void send(Object packet){sent.add(packet);}}''')
     stub(P+'eo/net/EoIntentPacket','''public record EoIntentPacket(net.minecraft.core.BlockPos pos,java.util.UUID session,long sequence,EoAction action,
       float yaw,float pitch,float zoom,int mode,int code,int group,java.util.UUID source,net.minecraft.world.phys.Vec3 point){
-      public static final int BEGIN_SUBVIEW=1,AIM_SLEWING=1;
+      public static final int BEGIN_SUBVIEW=1,BEGIN_FLIGHT_SUBVIEW=2,AIM_SLEWING=1;
       public EoIntentPacket(net.minecraft.core.BlockPos pos,java.util.UUID session,long sequence,EoAction action,
         float yaw,float pitch,float zoom,int mode,int code,int group,java.util.UUID source){this(pos,session,sequence,action,yaw,pitch,zoom,mode,code,group,source,null);}}''')
     stub(P+'eo/net/EoTvIntentPacket','''public record EoTvIntentPacket(java.util.UUID missile,java.util.UUID session,long sequence,boolean begin,boolean clear,net.minecraft.world.phys.Vec3 direction){}''')
@@ -31,6 +31,11 @@ def main():
       public int seekerMode,laserCode=1688,group;
       public EoStatePacket(net.minecraft.core.BlockPos p,java.util.UUID s,long ack,long tick){pos=p;session=s;ackSeq=ack;this.tick=tick;}
     }''')
+    return sources
+
+
+def main():
+    sources = session_stubs()
     sources['SessionProbe.java']='''import java.util.*;import com.yourname.radaraddon.client.eo.EoClientSession;
       import com.yourname.radaraddon.eo.net.*;import net.minecraft.core.BlockPos;import net.minecraft.world.phys.Vec3;
       public class SessionProbe {
@@ -58,6 +63,13 @@ def main():
           EoClientSession.television(missile,new Vec3(0,0,1),false);ok(last() instanceof EoTvIntentPacket p&&!p.begin()&&p.sequence()==1,"tv monotonic sequence");
           EoClientSession.resetLocal();ok(EoClientSession.sessionId()==null&&EoClientSession.flightMode(missile)==-1,"logout clears world ownership cache");
           EoClientSession.television(missile,new Vec3(0,0,1),false);ok(last() instanceof EoTvIntentPacket p&&p.begin()&&!p.session().equals(tv.session()),"tv nonce never inherited across world");
+          EoClientSession.beginSubview(a,true);
+          ok(last() instanceof EoIntentPacket p&&p.mode()==2,"short T announces an existing flight subview");
+          EoClientSession.receive(new EoStatePacket(a,EoClientSession.sessionId(),-1,1));
+          Vec3 point=new Vec3(50,30,10);
+          EoClientSession.sendAimWorld(40,-20,.25f,false,point);
+          ok(last() instanceof EoIntentPacket p&&p.action()==EoAction.AIM_WORLD&&p.point()==point
+                &&p.yaw()==40&&p.pitch()==-20&&p.zoom()==.25f&&p.mode()==0,"world pose, reference point and idle gimbal");
           EoClientSession.begin(a);count=EoNetwork.sent.size();net.minecraft.client.Minecraft.MC.connection=null;EoClientSession.end();
           ok(EoNetwork.sent.size()==count&&!EoClientSession.ready(),"disconnect clears locally without failed network send");
           System.out.println("EO production client-session assertions: "+n+" passed");

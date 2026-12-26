@@ -274,7 +274,7 @@ public class HeadTrackRenderer {
                 || rackKey && !wasRackSeekerDown) com.yourname.radaraddon.client.eo.RackSeekerTile.toggleControl();
         wasRackSeekerDown = rackKey;
         // Uncaged rack seeker: the fire key releases from its lock (server checks the seeker contract).
-        if (com.yourname.radaraddon.client.eo.RackSeekerTile.controlling()) {
+        if (com.yourname.radaraddon.client.eo.RackSeekerTile.ownsFireKey()) {
             while (KeyBindings.HUD_FIRE.consumeClick()) {
                 if (fireCoolTicks <= 0) {
                     com.yourname.radaraddon.client.eo.RackSeekerTile.fire();

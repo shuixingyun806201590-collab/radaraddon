@@ -92,7 +92,7 @@ public final class CraftClient {
     }
     private static void orientPhoto(Vec3 at,Object ship,double dt){
         if(directing && FlightPhotoView.cinematic()){
-            Vec3 point=null;
+            var point=FlightPhotoView.trackPoint();
             Vec3 offset=point==null?null:point.subtract(at);
             boolean follow=offset!=null && Double.isFinite(offset.lengthSqr()) && offset.lengthSqr()>1e-6;
             double yaw=view.yaw(),pitch=view.pitch();
@@ -137,7 +137,8 @@ public final class CraftClient {
         if(FlightPhotoView.selected()){
             detach();
             if(!FlightPhotoView.cinematic())view.move(yaw*factor,pitch*factor);
-            else gimbal.mouse(yaw*factor,pitch*factor,FlightPhotoView.zoom(),photoRoll,System.nanoTime());
+            else if(gimbal.mouse(yaw*factor,pitch*factor,FlightPhotoView.zoom(),photoRoll,System.nanoTime()))
+                FlightPhotoView.breakTrack();
         }else aim.move(yaw*factor,pitch*factor);
         return true;
     }
