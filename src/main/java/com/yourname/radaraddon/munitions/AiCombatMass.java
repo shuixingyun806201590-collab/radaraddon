@@ -158,6 +158,36 @@ public final class AiCombatMass {
 		return Math.max(1.0, vsMass - d.debit());
 	}
 
+    /** Campaign wear is a fraction of the TAOV bar, which can differ from the current physical mass. */
+    public static double groundWear(long shipId) {
+        AiCombatDebit d=BY_SHIP.get(shipId);
+        if(d==null)return 0;
+        return Math.min(1,d.debit()/HP_SPAN.getOrDefault(shipId,d.baseline()));
+    }
+
+    /** Rebind saved wear without replaying the hit or issuing damage credit. Never reduce newer damage here. */
+    public static boolean restoreGroundWear(long shipId,double fraction) {
+        Double span=HP_SPAN.get(shipId);
+        if(span==null || !(fraction>0 && fraction<1))return false;
+        BY_SHIP.compute(shipId,(id,d)->{
+            double debit=span*fraction;
+            if(d!=null && d.debit()>=debit)return d;
+            return new AiCombatDebit(d==null?span:d.baseline(),debit);
+        });
+        return true;
+    }
+
+    /** Refund just the field repair, never a destroyed vehicle or another ship's account. */
+    public static void repairGroundWear(long shipId,double fraction) {
+        if(!(fraction>0 && fraction<=1))return;
+        BY_SHIP.computeIfPresent(shipId,(id,d)->{
+            double span=HP_SPAN.getOrDefault(id,d.baseline());
+            if(d.debit()>=span)return d;
+            double left=d.debit()-span*fraction;
+            return left>1e-6?new AiCombatDebit(d.baseline(),left):null;
+        });
+    }
+
 	public static boolean hasDebit(long shipId) {
 		return BY_SHIP.containsKey(shipId);
 	}

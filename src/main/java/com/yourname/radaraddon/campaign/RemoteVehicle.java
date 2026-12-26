@@ -35,13 +35,13 @@ public final class RemoteVehicle {
             Vec3 p=VsPhysics.worldPos(VsPhysics.loadedShipById(l,t.ship));
             if(!CampaignIntel.inWorld(p) || t.owner==null || !used.add(t.ship))return;
             String key="T"+t.token;
-            out.put(key,new RemoteVehicle(key,t.owner,p,RemoteBattle.TANK,t.ship,null,null,!t.cease));
+            out.put(key,new RemoteVehicle(key,t.owner,p,RemoteBattle.TANK,t.ship,null,null,!t.cease && t.service.canFire()));
         });
         FriendlyArmor.remoteFront(l,v->{
             Vec3 p=VsPhysics.worldPos(VsPhysics.loadedShipById(l,v.id));
             if(!CampaignIntel.inWorld(p) || !used.add(v.id))return;
             String key="N"+v.token;
-            out.put(key,new RemoteVehicle(key,null,p,RemoteBattle.TANK,v.id,null,null,true));
+            out.put(key,new RemoteVehicle(key,null,p,RemoteBattle.TANK,v.id,null,null,v.service.canFire()));
         });
         for(var s:AirSupportOps.all()){
             if(s.selftest || s.driver!=2 || s.state!=AirSupportSortie.LOITER || s.owner==null

@@ -33,7 +33,7 @@ final class FrontTank {
     GroundCoreBlockEntity core;
     boolean fielded, lost, drill;
     FrontHull parked;
-    double carriedLoss;
+    final FrontService service=new FrontService();
     BlockPos goal,crossing,assembly,flankEnd;
     private BlockPos leg;
     private int flank;
@@ -58,7 +58,8 @@ final class FrontTank {
         var t=new CompoundTag();
         t.putString("armorModel",model);t.putInt("slot",slot);t.putUUID("spawn",token);t.putUUID("owner",owner);
         t.putBoolean("home",home);t.putString("team",team);t.putBoolean("fielded",fielded);
-        t.putDouble("carried80",carriedLoss);
+        t.putDouble("carried80",service.loss()*FrontHull.MAX);
+        service.save(t);
         t.putLong("ship",build==null?id:GroundTankSpawner.shipId(build));
         if(goal!=null)t.putLong("approach",goal.asLong());
         if(flankEnd!=null)t.putLong("flank83",flankEnd.asLong());
@@ -71,7 +72,7 @@ final class FrontTank {
         if(t.getLong("ship")<=0 || !t.hasUUID("owner") || !t.hasUUID("spawn"))return null;
         var v=new FrontTank(t.getUUID("spawn"),t.getBoolean("home"),t.getUUID("owner"),t.getString("team"));
         if("n1000".equals(t.getString("armorModel")))v.model="n1000";
-        v.carriedLoss=t.getDouble("carried80");
+        v.service.load(t);
         v.id=t.getLong("ship");v.fielded=t.getBoolean("fielded");v.restoring=v.fielded;
         if(t.contains("approach"))v.goal=BlockPos.of(t.getLong("approach"));
         if(v.goal!=null && t.contains("flank83"))v.flankEnd=BlockPos.of(t.getLong("flank83"));
@@ -95,7 +96,7 @@ final class FrontTank {
         if(restoring && level.getGameTime()<bindUntil)return false;
         return end(fielded && !restoring);
     }
-    boolean finished(ServerLevel l,boolean wanted,UUID observer,String observerTeam){
+    boolean finished(ServerLevel l,boolean wanted,UUID observer,String observerTeam,FrontHull pending){
         if(death>=0)return end(true);
         // A parachuted vehicle arrives with the tagged core bound before its first update.
         if(fielded && lastCore==null && core!=null)lastCore=core.getBlockPos().immutable();
@@ -162,7 +163,11 @@ final class FrontTank {
             // its observer. Interrupted assembly and wrecks never mint a unit.
             // A different team's observer may replace the drop observer before touchdown.
             // Preserve this slot's hull and damage rather than ordering a second airlift.
-            if(fielded && built && c!=null)parked=FrontHull.park(this,ship);
+            if(fielded && built && c!=null){
+                service.live(l,id,ship,true);
+                if(service.loss()>=1)lost=true;
+                else parked=FrontHull.park(this,ship);
+            }
             FriendlyArmor.frontExit(this);
             if(navigating && GroundNavGoto.frontOrder(id))GroundNavGoto.stop(id);
             GroundGuardCombat.buildFinished(l,id,null,false);
@@ -182,8 +187,10 @@ final class FrontTank {
             c.setChanged();
         }
         lastCore=c.getBlockPos().immutable();
+        if(!fielded && pending!=null)service.copy(pending.service);
         fielded=true;build=null;lease=l.getGameTime()+22;
         FriendlyArmor.frontEnter(l,this,c);
+        service.live(l,id,ship,false);
         var pos=VsPhysics.worldPos(ship);
         if(!CampaignIntel.inWorld(pos))return false;
         BlockPos current=BlockPos.containing(pos);
@@ -191,6 +198,11 @@ final class FrontTank {
         // Keep the real objective for persistence. Only its next short leg is
         // offered to the driver. At short simulation distances the actual firing
         // step and vehicle can be separated by many unloaded chunks.
+        if(service.busy()){
+            if(approach.engaged())approach.cancel(id);
+            navigating=false;leg=null;nextOrder=0;failedRoutes=0;watch.reset();
+            return false;
+        }
         if (approach.engaged()) {
             if (approach.waypoint() != null)
                 AmmoChunkLeases.request(l,token,new ChunkPos(BlockPos.containing(approach.waypoint())),LeasePurpose.OBSERVATION,3);

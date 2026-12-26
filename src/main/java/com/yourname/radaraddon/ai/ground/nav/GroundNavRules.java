@@ -98,6 +98,16 @@ public final class GroundNavRules {
 		classCost[GroundCell.TREE] = Double.POSITIVE_INFINITY;
 		classCost[GroundCell.SOLID] = Double.POSITIVE_INFINITY;
 		classCost[GroundCell.LAVA] = Double.POSITIVE_INFINITY;
+        if (model == GroundModel.N1000) {
+            gradSpan = 6;
+            margin = .25;
+            uphillCost = .42;
+            downhillCost = .15;
+            crossCost = .8;
+            steepTan = .32;
+            crushCost = 1.18;
+            classCost[GroundCell.ROAD] = .94;
+        }
 		refresh();
 	}
 

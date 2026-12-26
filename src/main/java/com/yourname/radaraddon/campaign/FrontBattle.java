@@ -2,6 +2,7 @@ package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.campaign.front.*;
 import com.yourname.radaraddon.campaign.soldier.*;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.nbt.*;
@@ -308,6 +309,7 @@ final class FrontBattle {
             if(time%10==0 || pair[0].limit==0){
                 var p=line(pair[0].area.edge(),time);
                 for(var party:pair)party.update(l,time,p.strength());
+                coordinate(l,armor.get(pair[0].area.key()),pair);
                 pair[0].attack(l,pair[1],time);pair[1].attack(l,pair[0],time);
             }
         }
@@ -316,6 +318,65 @@ final class FrontBattle {
         for(var pair:active.values()){
             if(index<2){pair[index].work(l,d,cd,time);break;}
             index-=2;
+        }
+    }
+    // One snapshot for both parties. Only physically identified vehicles can
+    // signal readiness. No new chunk request, path lookup or remote parked hull.
+    private void coordinate(ServerLevel l,FrontTanks row,FrontParty[] pair){
+        var area=pair[0].area;
+        var edge=area.edge();
+        for(var party:pair)party.rally.begin();
+        for(int slot=0;slot<FrontArmor.CAP;slot++){
+            var v=row==null?null:row.member(slot);
+            int owner=-1,k=0,rear=0;
+            if(v!=null && v.present(l)){
+                var ship=VsPhysics.loadedShipById(l,v.id);
+                if(ship!=null){
+                    var pos=VsPhysics.worldPos(ship);
+                    if(CampaignIntel.inWorld(pos)){
+                        int x=(int)Math.floor(pos.x),z=(int)Math.floor(pos.z);
+                        int side=v.home?edge.home():-edge.home();
+                        k=edge.major(x,z);
+                        int m=edge.minor(x,z);
+                        rear=(m-area.line(area.clamp(k),side))*side;
+                        // The 250 m rear point can be 177 columns off on diagonal fronts.
+                        // Project the approach back to its post until the hull arrives.
+                        if(rear>28)k=FrontApproach.observedPost(edge,k,m);
+                        if(Math.abs(k-area.clamp(k))<=72 && rear>=-256 && rear<=480)owner=v.home?0:1;
+                    }
+                }
+            }
+            for(int s=0;s<2;s++)pair[s].rally.vehicle(slot,owner==s?v.id:0,k,rear,
+                    owner==s && "n1000".equals(v.model),owner==s && v.service.busy());
+        }
+        for(var party:pair)party.rally.finish();
+    }
+    String formationStatus(int x,int z){
+        FrontParty found=null;
+        long best=Long.MAX_VALUE;
+        for(var pair:active.values()){
+            var area=pair[0].area;
+            var edge=area.edge();
+            int k=edge.major(x,z);
+            int u=area.clamp(k);
+            long dx=(long)k-u,dz=(long)edge.minor(x,z)-area.line(u,edge.home());
+            if(Math.abs(dx)>32 || Math.abs(dz)>320)continue;
+            long cost=dx*dx+dz*dz;
+            if(cost<best){best=cost;found=pair[0];}
+        }
+        return found==null?"":found.formationStatus();
+    }
+    void appendFormations(ListTag rows,int limit){
+        for(var pair:active.values()){
+            if(rows.size()>=Math.min(16,limit))return;
+            var party=pair[0];
+            if(party.troops.count()==0 && !party.rally.visible())continue;
+            var edge=party.area.edge();
+            int k=party.rally.center(),m=party.area.line(k,edge.home());
+            CompoundTag row=new CompoundTag();
+            row.putInt("x",edge.x(k,m));row.putInt("z",edge.z(k,m));
+            row.putString("state",party.formationStatus());
+            rows.add(row);
         }
     }
     /** Multiple routes to one target share its reinforcement clock, weighted by border length. */

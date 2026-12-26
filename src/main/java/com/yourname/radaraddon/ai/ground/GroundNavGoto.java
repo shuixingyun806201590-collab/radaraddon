@@ -54,7 +54,17 @@ public final class GroundNavGoto {
         return Math.max(0,1+Math.max(hiX-loX,hiZ-loZ));
     }
     private static GroundNavMap terrainMap(ServerLevel level,long shipId){
-        if(GroundPilots.modelOf(shipId)!=GroundModel.T72)return map;
+        var model=GroundPilots.modelOf(shipId);
+        if(model==GroundModel.N1000) {
+            // Separate cache even if another blueprint happens to have the same contact length.
+            return tracks.computeIfAbsent(-20,ignored->{
+                var terrain=GroundTerrainLevel.of(level);
+                if(terrain==null)return map;
+                terrain.tracked(20);
+                return new GroundNavMap(terrain,new GroundNavRules(model));
+            });
+        }
+        if(model!=GroundModel.T72)return map;
         String name=com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat.model(level,shipId);
         if(name==null||name.isBlank())name="t72";
         int length=spans.computeIfAbsent(name,n->span(level,n));
@@ -65,6 +75,7 @@ public final class GroundNavGoto {
             terrain.tracked(n);
             var rules=new GroundNavRules(GroundModel.T72);
             rules.crushCost=1.35;
+            rules.refresh();
             return new GroundNavMap(terrain,rules);
         });
     }
@@ -72,7 +83,10 @@ public final class GroundNavGoto {
 	private static GroundNavBudget budget;
 	public static int[] preview(long shipId,double x,double z) {
 		GroundNavPilot pilot=PILOTS.get(shipId);
-		GroundRoute route=pilot==null?null:pilot.route();
+		if(pilot!=null && "giant-through".equals(pilot.intent.why))
+            return new int[]{(int)Math.floor(x),(int)Math.floor(z),
+                    (int)Math.floor(pilot.goalX),(int)Math.floor(pilot.goalZ)};
+        GroundRoute route=pilot==null?null:pilot.route();
 		if(route==null || !route.usable())return new int[0];
 		int start=route.segmentAt(pilot.follower.progress)+1;
 		int n=Math.min(48,route.n()-start);
@@ -111,7 +125,13 @@ public final class GroundNavGoto {
 		if (world != level && !PILOTS.isEmpty()) return false;
 		if (!frontOrder(id)) return startFront(level, id, x, z, speed) == null;
 		if (world != level) return false;
-		// Reuse this hull's navigator and its search buffers for successive short legs.
+        GroundNavPilot pilot=PILOTS.get(id);
+        if (pilot.model==GroundModel.N1000 && !pilot.arrived() && !pilot.failed()
+                && Math.hypot(pilot.goalX-x,pilot.goalZ-z)<1.0) {
+            SPEED.put(id,speed);
+            return true;
+        }
+        // Reuse this hull's navigator and its search buffers for successive short legs.
 		SPEED.put(id, speed);
 		PILOTS.get(id).goTo(x, z);
 		GroundNavLink.replanned(id);

@@ -14,6 +14,9 @@ import net.minecraft.world.phys.AABB;
 final class FrontParty {
     final FrontSector area;
     final FrontPlatoon troops;
+    final FrontRally rally;
+    private int objective, firstPost, waveStep;
+    private boolean grouped, enteredTrench, advancingWave;
     private final int side;
     private final FrontEdge e;
     private final Map<Long,Long> done;
@@ -28,12 +31,13 @@ final class FrontParty {
     private long stationAt,required;
     private boolean complete;
     private FrontParty opposing;
-    private long chargeUntil,nextWatch,chargeAt;
+    private long chargeUntil,nextWatch,chargeAt,frontTick;
     private final int[] search=new int[FrontSector.SLOTS];
     int limit;
 
     FrontParty(FrontSector area,int side,FrontPlatoon troops,Map<Long,Long> done){
         this.area=area;this.side=side;this.troops=troops;this.done=done;e=area.edge();
+        rally=new FrontRally(area);
         int u=FrontApproach.rearMajor(e,area.from(),side)-area.from();
         int v=FrontApproach.rearMinor(area,area.from(),side)-area.line(area.from(),side);
         aheadX=-e.x(u,v)/15;aheadZ=-e.z(u,v)/15;
@@ -126,6 +130,7 @@ final class FrontParty {
     }
 
     void update(ServerLevel l,long time,int target){
+        frontTick=time;
         limit=area.strength(target);
         if(nextWatch==0)nextWatch=time+100;
         troops.update(l.getGameTime(),time,limit);
@@ -136,15 +141,19 @@ final class FrontParty {
         // complement unattainable. Base the wave on actual occupied posts.
         opposing=other;
         sweep(l,other,time);
-        if(chargeLeft>0 || troops.count()<10 || troops.roster.secured)return;
-        chargeLeft=troops.roster.sortie(troops.count(),other.troops.count(),
-                troops.contact(l.getGameTime()) || other.troops.contact(l.getGameTime())
-                || (troops.count()>=10 && other.troops.count()>=10),time,side,area.key());
+        if(chargeLeft>0 || troops.roster.secured)return;
+        int us=troops.count(),them=other.troops.count();
+        boolean contact=troops.contact(l.getGameTime()) || other.troops.contact(l.getGameTime())
+                || (us>=10 && them>=10);
+        int proposed=troops.roster.sortie(us,them,contact,time,side,area.key());
+        chargeLeft=rally.release(proposed,us,them,contact,time);
         if(chargeLeft>0){
             // Plan one route at a time under CampaignBudget but leave together.
             chargeUntil=time+Math.min(240,Math.max(100,chargeLeft*16));
             chargeAt=time+Math.min(100,chargeLeft*7);
             chargeIndex=turns;planned=chargeLeft;chargeWork=0;
+            grouped=rally.grouped();
+            objective=rally.center();firstPost=rally.post(limit);waveStep=0;
         }
     }
     private void charge(ServerLevel l,long time){
@@ -153,7 +162,9 @@ final class FrontParty {
             if(planned==chargeLeft)troops.roster.chargeAfter=time+200;
             chargeLeft=0;return;
         }
-        int slot=Math.floorMod(chargeIndex++,limit);
+        // Try the nearest posts on both sides of the joint objective first.
+        int j=waveStep++;
+        int slot=Math.floorMod(grouped?firstPost+(j%2==0?j/2:-(j+1)/2):chargeIndex++,limit);
         var s=troops.at(slot);
         if(s==null || !s.isAlive() || s.kind()!=SoldierKind.RIFLE)return;
         int here=e.major(s.getBlockX(),s.getBlockZ());
@@ -168,13 +179,14 @@ final class FrontParty {
             if(p==null)return;
             path.add(p);
         }
-        int lane=area.clamp(k+slot%7-3);
+        int lane=rally.destination(k,slot,grouped?objective:k);
         int target=area.line(lane,-side);
         int travel=(m-target)*side-7;
         if(travel<12)return;
         int last=w+1;
         for(int r=5;r<travel;r+=7){
-            int u=k+(lane-k)*Math.min(r,14)/14;
+            int reach=grouped?travel:14;
+            int u=k+(lane-k)*Math.min(r,reach)/reach;
             var p=floor(l,u,m-side*r,false);
             if(p==null){
                 if(r-last>9)return;
@@ -184,7 +196,7 @@ final class FrontParty {
             path.add(p);last=r;
         }
         BlockPos finish=null;
-        for(int j=0;j<5 && finish==null;j++)finish=floor(l,lane,target+side*(7+j),false);
+        for(int offset=0;offset<5 && finish==null;offset++)finish=floor(l,lane,target+side*(7+offset),false);
         if(finish==null || !l.isPositionEntityTicking(finish))return;
         if((m-e.minor(finish.getX(),finish.getZ()))*side>last)path.add(finish);
         // The next assignment starts at the parapet, even if this short leg is interrupted.
@@ -236,6 +248,7 @@ final class FrontParty {
             for(int j=0;j<checks.length;j++)if(checks[j]!=null && checks[j].distSqr(s.blockPosition())<36)
                 roster.searched|=1L<<j;
         }
+        advancingWave=advancing;enteredTrench=occupied;
         if(!advancing && !roster.secured)return;
         if(l.getGameTime()>=stationAt)sample(l,other);
         for(int i=0;i<other.limit;i++){
@@ -253,10 +266,18 @@ final class FrontParty {
         }else if(roster.secured)roster.stable=0;
         else if(roster.consolidate(complete?required:0,occupied,opposed)){
             claim(l,side);
+            rally.secured();
             chargeLeft=0;
             roster.chargeAfter=time+FrontRoster.CHARGE_REST;
             for(int i=0;i<limit;i++)retryAt[i]=0;
         }
+    }
+    String formationStatus(){
+        return rally.status(troops.roster.secured,enteredTrench,advancingWave || chargeLeft>0,troops.count())
+                +rally.waitStatus(frontTick)
+                +(chargeLeft>0 && chargeAt>frontTick?" · 集结"+((chargeAt-frontTick+19)/20)+"秒":"")
+                +(troops.roster.depleted()?troops.roster.due>frontTick
+                    ?" · 下批补员"+((troops.roster.due-frontTick+19)/20)+"秒":" · 补员中":"");
     }
     private void claim(ServerLevel l,int claimant){
         if(e.drill())return;
