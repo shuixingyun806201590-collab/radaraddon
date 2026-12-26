@@ -40,6 +40,7 @@ bash "$pool" --task-id "ship-$(date +%s%N)" --jar "$PWD/build/libs/ship.jar" \
 ```
 
 - `--scene` 可直接传 JSON 对象或文件路径。天气可选 clear、rain、thunder。相机数组是眼睛位置 x、y、z 和 yaw、pitch。截图默认开启。可设 hide_gui，或 expect_screen 断言测试模组已经打开的 Screen 类名。切镜后至少等两张实际渲染帧。热任务目标 5–10 秒见图，机器负载和资源包重载会影响时长。
+- 多阶段探针可传 `{"await_marker":"probe-42.done","timeout_seconds":600,"settle_ticks":20}`。探针须等自己的截图全部写完，再在私有游戏目录原子生成该文件。每次用新文件名，以字母或数字开头，只用 ASCII 字母、数字、点、横线和下划线，后缀 .done。驱动等到标记出现再计稳定帧、截图和回执。本轮新增或更新的 screenshots/*.png 另存到 `--out` 下的 `<task_id>-screenshots/`，见回执 extra_screenshots。仅设有标记的任务可把总超时设为 1–1800 整秒，未指定则冷启动 420 秒、热接力 90 秒。
 - 同 SHA、同启动环境、同 VS2 与分辨率的 `hot_shader` 在空闲暖槽接力。只更新着色器或贴图可用 `resource_pack` 传含 assets/ 的独立**绝对目录**，每次提交完整覆盖层，下一任务未传会移除上次覆盖并重载。热任务共用同一测试世界，显式设定所需天气、时间和相机。换 Jar、换 VS2 或 Java/Mixin 改动必须重启，`java_restart` 即使同 SHA 也会在持锁状态关闭旧 JVM，再建私有世界副本。
 - 默认 `--resolution 960x540x24`，视距 4，`--ui` 为 2。强制 LIBGL_ALWAYS_SOFTWARE=1、GALLIUM_DRIVER=llvmpipe、LP_NUM_THREADS=2。普通客户端 512/1536 MiB 与 SerialGC，VS2 512/2560 MiB 与 G1GC，不继承外部堆参数。
 - **必须亲自打开截图对照预览和验收红线**。有穿帮就改后再次提交。驱动确认场景与 PNG 完成，无法代替人工视觉判断。首次看图不要带部署目标，确认验收、合线清单及正式包后再给可交付任务加 `--deploy-target "/path/to/mods"` 或明确的 .jar 路径。也可设置 TK017_DEPLOY_TARGET，普通预览前取消该变量。禁止把测试替身、驱动或不含完整资源的预览包部署给玩家。

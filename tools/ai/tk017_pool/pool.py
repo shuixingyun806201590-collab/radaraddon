@@ -166,12 +166,18 @@ def publish(task, last):
         except (OSError, ValueError) as exc:
             receipt.update(deploy_status="failed", deploy_error=str(exc))
     write(done(task), receipt)
-    running(task).unlink()
-    if last and candidate:
-        CANDIDATE.unlink()
+    retire(task, receipt, candidate)
+
+
+def retire(task, receipt, candidate):
+    # done/ is the commit point. Keep running/ as a recovery record until
+    # the previous batch can no longer leak its deployment into the next one.
+    if receipt["is_last_cleanup"] and candidate:
         Path(candidate["jar"]).unlink(missing_ok=True)
+        CANDIDATE.unlink()
     if not candidate or task["jar"] != candidate["jar"]:
         Path(task["jar"]).unlink(missing_ok=True)
+    running(task).unlink()
 
 
 def try_slot(slot):
@@ -196,7 +202,10 @@ def inspect_slots():
     finished = []
     for path in (ROOT / "running").glob("*.json"):
         task = read(path)
-        if task["slot"] in active:
+        if done(task).exists():
+            # Last worker died after writing the receipt. Never redeploy.
+            retire(task, read(done(task)), read(CANDIDATE) if CANDIDATE.exists() else None)
+        elif task["slot"] in active:
             active[task["slot"]] = task
         else:
             # Normal release or SIGKILL. Never re-run a possibly partial job.
@@ -204,6 +213,10 @@ def inspect_slots():
     if finished:
         prune_leases()
     while finished:
+        # A spawned worker may still own a reservation without ever claiming
+        # a job. Preserve the last receipt until it claims or unlocks.
+        if len(finished) == 1 and active and not any(active.values()) and not queue():
+            break
         publish(finished.pop(), not (active or finished or queue()))
     return active
 
@@ -355,6 +368,14 @@ def arguments(argv):
         scene = json.loads(args.scene) if args.scene.lstrip().startswith("{") else read(Path(args.scene))
         if not isinstance(scene, dict):
             raise ValueError("expected a JSON object")
+        if "await_marker" in scene:
+            marker = scene["await_marker"]
+            if not isinstance(marker, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}[.]done", marker):
+                raise ValueError("await_marker requires a safe basename ending in .done")
+        if "timeout_seconds" in scene:
+            timeout = scene["timeout_seconds"]
+            if "await_marker" not in scene or type(timeout) is not int or not 1 <= timeout <= 1800:
+                raise ValueError("timeout_seconds requires await_marker and an integer from 1 to 1800")
         json.dumps(scene, allow_nan=False)
     except (OSError, ValueError) as exc:
         parser.error(f"invalid scene: {exc}")
@@ -416,7 +437,8 @@ def submit(source, task):
         return read(done(task))
     finally:
         if leased:
-            lease.unlink(missing_ok=True)
+            with locked():
+                lease.unlink(missing_ok=True)
         if not queued:
             jar.unlink(missing_ok=True)
 
@@ -431,6 +453,8 @@ def main():
     receipt = submit(*arguments(sys.argv[2:]))
     print("RECEIPT", done(receipt))
     print("SCREENSHOT", receipt["screenshot"])
+    for extra in receipt.get("extra_screenshots", []):
+        print("EXTRA_SCREENSHOT", extra)
     print("LOG", receipt["log"], receipt["summary"])
     print("IS_LAST_CLEANUP=" + str(receipt["is_last_cleanup"]).lower())
     print("DEPLOY_STATUS=" + receipt["deploy_status"])

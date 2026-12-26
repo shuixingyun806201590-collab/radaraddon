@@ -186,6 +186,17 @@ class Client:
         self.pack = bool(source)
         scene["reload_resources"] = True
 
+    def _probe_shots(self):
+        directory = self.path / "screenshots"
+        if directory.is_symlink():
+            raise ValueError("Invalid probe screenshot directory")
+        stamps = {}
+        for path in directory.glob("*.png"):
+            if not path.is_symlink() and path.is_file():
+                st = path.stat()
+                stamps[path] = (st.st_ino, st.st_mtime_ns, st.st_size)
+        return stamps
+
     def run(self, task):
         token = uuid.uuid4().hex
         shot = self.shots / (token + ".png")
@@ -196,10 +207,15 @@ class Client:
         try:
             scene = dict(task["scene"])
             scene["render_distance"] = 2 if task["ui"] else 4
+            marker = self.path / scene["await_marker"] if "await_marker" in scene else None
+            if marker is not None:
+                if marker.is_symlink() or marker.exists():
+                    raise ValueError("Stale await_marker, use a unique filename per task")
+                before = self._probe_shots()
             self._resources(scene)
             atomic(self.cmd, dict(action="run", id=token, client_id=self.id, task_id=task["task_id"],
                                   scene=scene, screenshot=str(shot)))
-            deadline = time.monotonic() + (420 if self.cold else 90)
+            deadline = time.monotonic() + scene.get("timeout_seconds", 420 if self.cold else 90)
             while self.alive():
                 if time.monotonic() >= deadline:
                     raise TimeoutError("Timed out waiting for driver receipt")
@@ -209,6 +225,18 @@ class Client:
                         self.cold = False
                         if reply.get("ok") is not True:
                             raise RuntimeError(reply.get("summary", "driver failed"))
+                        if marker is not None:
+                            if marker.is_symlink() or not marker.is_file():
+                                raise RuntimeError("Driver acknowledged before await_marker")
+                            result["extra_screenshots"] = []
+                            archive = out / (task["task_id"] + "-screenshots")
+                            for path, stamp in sorted(self._probe_shots().items()):
+                                if before.get(path) == stamp:
+                                    continue
+                                if not result["extra_screenshots"]:
+                                    archive.mkdir()
+                                shutil.copyfile(path, archive / path.name)
+                                result["extra_screenshots"].append(str(archive / path.name))
                         if scene.get("grab_screenshot", True):
                             with shot.open("rb") as stream:
                                 if stream.read(8) != b"\x89PNG\r\n\x1a\n":

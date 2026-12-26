@@ -219,14 +219,14 @@ public final class PoolDriver {
     // One command in flight. Server mutations run on the integrated server executor.
     // The client only joins futures that have completed, so a reload cannot deadlock it.
     private static final class Job {
-        final String id, weather, expectScreen;
+        final String id, weather, expectScreen, marker;
         final Path shot;
         final int time, distance;
         final double[] camera;
         final boolean reload;
         final Boolean hideGui;
         int wait, frames;
-        boolean settling;
+        boolean sceneApplied, settling;
         CompletableFuture<Void> resources, applied, png;
 
         Job(String id, JsonObject scene, Path shot) {
@@ -242,6 +242,9 @@ public final class PoolDriver {
             weather = scene.has("set_weather") ? scene.get("set_weather").getAsString() : null;
             if (weather != null && !Set.of("rain","thunder","clear").contains(weather))
                 throw new IllegalArgumentException("Unknown weather");
+            marker = scene.has("await_marker") ? scene.get("await_marker").getAsString() : null;
+            if (marker != null && !marker.matches("[A-Za-z0-9][A-Za-z0-9_.-]{0,95}[.]done"))
+                throw new IllegalArgumentException("Invalid marker name");
             if (!scene.has("teleport_camera")) { camera = null; return; }
             var pose = scene.getAsJsonArray("teleport_camera");
             if (pose.size() != 5) throw new IllegalArgumentException("Expected [x,y,z,yaw,pitch]");
@@ -282,7 +285,7 @@ public final class PoolDriver {
                 return false;
             }
             if (!applied.isDone()) return false;
-            if (!settling) {
+            if (!sceneApplied) {
                 applied.join();
                 if (camera != null) {
                     mc.m_91118_(mc.f_91074_); // local spectator is the camera
@@ -293,6 +296,12 @@ public final class PoolDriver {
                     mc.f_91073_.m_46734_(rain());
                     mc.f_91073_.m_46707_(thunder());
                 }
+                sceneApplied = true;
+            }
+            if (!settling) {
+                // Multi-stage probes publish this only after their own screenshots have finished.
+                if (marker != null && !Files.isRegularFile(mc.f_91069_.toPath().resolve(marker), NOFOLLOW_LINKS))
+                    return false;
                 settling = true;
             }
             if (!ready(mc)) return false;
