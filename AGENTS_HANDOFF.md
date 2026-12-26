@@ -1,6 +1,6 @@
 # 交接
+- guard-50 [弹射和堆压力103](docs/ai/tasks/2026-12-26-spike103.md) / Codex，海猴 23:23 已装本机 40f939ab59e9 / 4EFBDACD。含 66141a9c191a（8084f7ace0d6、简报、卷宗、科技、城市、飞行）与 2155945c534d，campaign 29。旧 BA14C713 已备份，前 121/121，后 120/120，待实机。
 - nuke1226 [核爆与防化](docs/ai/tasks/2026-12-26-nuke-fallout.md) / Codex，integrate-nuke-20261226@96fabd3be，CampaignNetwork 7、战役核爆/存档/守军、演出/着色与士兵面具，交 guard-50 协调海猴。
-- guard-50 [弹射和堆压力103](docs/ai/tasks/2026-12-26-spike103.md) / Codex，integrate-giant94-20261224 本机 8084f7ace0d6，已合 96fabd3be0a1，含战地简报、卷宗、科技、城市、飞行，campaign 28，仅海猴待统一构建。
 - hall07 [战地简报](docs/ai/tasks/2026-12-26-field-dispatch.md) / Codex，integrate-hall07-20261226@96fabd3be0a1 已推登记，含实装、科技、飞行、城市和卷宗 595e8ca380fd，119/119。campaign 28，交 guard-50 统一安装，待实机。
 - guard-50 [内存102 与 VS](docs/ai/tasks/2026-12-26-memory102.md) / Codex，integrate-giant94-20261224 本机 e6e055beada7 已装 BA14C713，含 54a83dfa408d、Xaero 5436de7721b9、旋风 9b9d86a3f0f7 和远景103 ee121533fe3d，旧 634F3DEC 已备，覆盖前后各 113/113。仅海猴，待实机。
 - hall07 [推镜和 Xaero](docs/ai/tasks/2026-12-26-hall07-camera.md) / Codex，integrate-hall07-20261226@5436de7721b9 图例贴底淡显已推登记，110/110，交内存102合包，未覆盖。海猴 10:43 已装首版 da25753c7aa5 / 634F3DEC，旧包已备份。五动作暂用正常原图，待实机。
