@@ -100,16 +100,20 @@ public final class DhGroundMemoryGuard {
                 physical = commit = -1;
             }
         }
-        return publish(now, physical, commit, heap, max);
+        long afterGc = max > 0 && heap > max * .97 ? zHeapAfterGc() : -1;
+        return publish(now, physical, commit, heap, max, afterGc);
     }
 
     static boolean publish(long now, long freeRam, long freeCommit, long used, long ceiling) {
+        return publish(now, freeRam, freeCommit, used, ceiling, -1);
+    }
+
+    private static boolean publish(long now, long freeRam, long freeCommit, long used, long ceiling, long afterGc) {
         int old = level;
         physical = freeRam;
         commit = freeCommit;
         heap = used;
         max = ceiling;
-        long afterGc = ceiling > 0 && used > ceiling * .97 ? zHeapAfterGc() : -1;
         level = policy.update(now, freeRam, freeCommit, used, ceiling, slow(now), afterGc);
         // One published value for detached workers, with a larger exit margin.
         emergency = level == 2 && (freeCommit >= 0 && freeCommit <= (emergency ? 1536 : 1024)
