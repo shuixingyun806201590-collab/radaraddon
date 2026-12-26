@@ -31,7 +31,9 @@
 - feature-fm12-20261226@7e6a2d6e3ec2。对照 [Avon FM12 厂商图册封面与第 3 页](https://www.avon-protection.com/media/zmskjscx/avon-protection_fm12-respirator_product-brochure_en.pdf#page=3) 的侧滤罐、颊部接口和面封，按用户要求改宽斜切镜片和浅阀。原鼻必须按穿戴隐藏，否则仅减薄阀盖仍要留出 2 像素。换装前后保留原网格，戴具时收起护目镜、麦杆和颊带。耳垫外移会悬空，改裁内缘并等比裁 UV。迷彩布碰后上带，带宽已收至 8.24。
 - 前阀突出 2.76→1.379，士兵滤罐外沿 6.504→5.522，下倾 15°，涂装内衬覆盖侧脸和后颈。近中远与玩家网格 228/101/47/266 面。gen_gas_mask.py --check 验证 64×32 和 16×16、16 纹素/格、边与对角线误差 <0.000001。Java 17 MaskHelmetChecks 戴卸 525 次、面与盔间隙 76386 次，MaskMeshChecks 480 组合，UniformMeshChecks 150 组合，test_campaign_nuke.py 38 项通过。正视、左右斜视及侧后方沿用原相机。进出污染圈、瞄准、卧姿、切档、皮肤外层和着色器仍需实机观察。
 
-## 安装与实机验收
+- 12-27 00:10，整合 Xaero 94877053d7b3 与实装基线 40f939ab59e9，在本机 integrate-nuke-20261226@66ebcf71aeac 完成 reobfJar --offline、sealCores、CRC、资源逐字节及提交号复核。海猴退出后仅更新此实例，旧包 4EFBDACD 已备份，覆盖前 123/123，覆盖后 122/122。实装 SHA256 为 52855F7B07BF048F526766CE071B545D2CFE8C160102C5C7559D068589A2F9CF。四视图、LOD 与可旋转新旧对照在 D:/CodexBuilds/nuke1226-build/FM12-7e6a2d6e3ec2/，离线预览，游戏待验。
+
+## 首版安装与实机验收
 
 guard-50 于 2026-12-26 23:23 仅安装海猴，安装记录本机 1c8889a4df40。覆盖前 121/121，覆盖后 120/120。实装 SHA256 为 4EFBDACD1D0B6AD7D3C43A9F78EF4EA26EFAE20B935F35B5277895B6AECC8040，旧 BA14C713 备份已复核。未动专服和存档。双端使用同包完整重启，无需重新入库。
 
