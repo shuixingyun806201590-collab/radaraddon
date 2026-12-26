@@ -5,11 +5,8 @@ import com.yourname.radaraddon.client.eo.EoKeys;
 import com.yourname.radaraddon.client.eo.FlightPhotoFrame;
 import com.yourname.radaraddon.client.eo.FlightPhotoOptics;
 import com.yourname.radaraddon.client.eo.RackSeekerTile;
-import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
@@ -98,29 +95,8 @@ public final class FlightPhotoView {
 
     static boolean visible() { return motion.selected || motion.blend(System.nanoTime()) > .001; }
 
-    static Vec3 position(Minecraft mc, Object ship, Vec3 origin, float pitch, float yaw, double dt) {
-        double mix = motion.blend(System.nanoTime());
-        if (CINEMATIC) return mount.position(mc, ship, origin, pitch, mix, dt, motion.selected);
-        if (mix <= 0 || ship == null) return origin;
-        var bounds = VsPhysics.localBounds(ship);
-        if (bounds == null) return origin;
-        Vec3 pivot = VsPhysics.pointToWorld(ship, bounds.getCenter(), true);
-        if (pivot == null || !Double.isFinite(pivot.lengthSqr())) return origin;
-        double size = Math.max(9, Math.min(54, Math.max(bounds.getXsize(), bounds.getZsize())));
-        Vec3 forward = Vec3.directionFromRotation(pitch, yaw);
-        Vec3 side = Vec3.directionFromRotation(0, yaw + 90);
-        Vec3 up = Vec3.directionFromRotation(pitch - 90, yaw);
-        Vec3 shoulder = pivot.subtract(forward.scale(.68 * size)).add(side.scale(.47 * size))
-                .add(up.scale(.19 * size + 1));
-        Vec3 at = origin.lerp(shoulder, mix);
-        var hit = org.valkyrienskies.mod.common.world.RaycastUtilsKt.clipIncludeShips(mc.level,
-                new ClipContext(pivot, at, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player),
-                true, VsPhysics.shipId(ship));
-        if (hit != null && hit.getType() != HitResult.Type.MISS) {
-            double length = pivot.distanceTo(at);
-            if (length > 1e-5) return pivot.lerp(at, Math.min(1, Math.max(0, pivot.distanceTo(hit.getLocation()) - .3) / length));
-        }
-        return at;
+    static Vec3 position(Minecraft mc, Object ship, Vec3 origin, float pitch, double dt) {
+        return mount.position(mc, ship, origin, pitch, blend(), dt, motion.selected);
     }
 
     @SubscribeEvent(priority=EventPriority.LOWEST)

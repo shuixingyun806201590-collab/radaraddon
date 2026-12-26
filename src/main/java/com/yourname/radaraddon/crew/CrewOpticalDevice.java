@@ -70,6 +70,7 @@ public final class CrewOpticalDevice extends EoRackDevice {
             if(backend.firePending(server,ship())) { lastFire=now;return "§e发射已接受，等待弹盖与原生出弹"; }
             return "§c武器未截获或发射失败";
         }
+        OpticalWeaponService.rememberBombLaser(fired,s.kind(),c,eo().laserGroup());
         lastFire=now;return "§a"+c.mode().name()+" 已发射";
     }
 }

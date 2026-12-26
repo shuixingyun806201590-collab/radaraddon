@@ -8,7 +8,7 @@ final class NativeFlightSamples {
     private final double[] positions = new double[3 * CAPACITY];
     private final double[] scratch = new double[3];
     private int last = -1, count;
-    private double latestVx, latestVy, latestVz;
+    private double latestVx, latestVy, latestVz, segmentX, segmentY, segmentZ;
     private double previousTime, rawX, rawY, rawZ, offsetX, offsetY, offsetZ;
     private boolean teleport;
     boolean active;
@@ -16,8 +16,8 @@ final class NativeFlightSamples {
 
     long latestTick() { return ticks[last]; }
 
-    void add(long tick, long receiptNanos, double serverRate, double x, double y, double z, double dx, double dy, double dz) {
-        if (count > 0 && tick <= ticks[last]) return;
+    boolean add(long tick, long receiptNanos, double serverRate, double x, double y, double z, double dx, double dy, double dz) {
+        if (count > 0 && tick <= ticks[last]) return false;
         if (count > 0) {
             long span = tick - ticks[last];
             int i = 3 * last;
@@ -40,19 +40,30 @@ final class NativeFlightSamples {
         positions[i] = x; positions[i+1] = y; positions[i+2] = z;
         latestVx = dx; latestVy = dy; latestVz = dz;
         count = Math.min(count + 1, CAPACITY);
-        if (active && previousTime > ticks[(last + CAPACITY - 1) % CAPACITY]) {
+        if (active && (previousTime > ticks[(last + CAPACITY - 1) % CAPACITY]
+                || previousTime < ticks[(last + CAPACITY + 1 - count) % CAPACITY])) {
             // Replace an extrapolated interval with evidence without moving its last rendered point.
             evaluate(previousTime, scratch);
             offsetX += rawX - scratch[0]; offsetY += rawY - scratch[1]; offsetZ += rawZ - scratch[2];
             rawX = scratch[0]; rawY = scratch[1]; rawZ = scratch[2];
         }
+        return true;
+    }
+
+    // Keep ordinary 2-tick deliveries linear at the steady 1.25-tick playback reserve.
+    static double lead(double ahead) {
+        return ahead <= .75 ? ahead : 1 - .25 * Math.exp(-4 * (ahead - .75));
     }
 
     /** On takeover, out contains this frame's existing release/vanilla pose. */
     boolean sample(double clock, double[] out, boolean hasPriorPose) {
+        return sample(clock, out, hasPriorPose, 0, 0, 0);
+    }
+
+    boolean sample(double clock, double[] out, boolean hasPriorPose, double dx, double dy, double dz) {
         double at = playout.sample(clock);
         int oldest = (last + CAPACITY + 1 - count) % CAPACITY;
-        if (count == 0 || (!teleport && (count < 2 || at < ticks[oldest]))) return false;
+        if (count == 0 || (!active && !teleport && (count < 2 || at < ticks[oldest]))) return false;
         if (active) at = Math.max(at, previousTime);
         evaluate(at, scratch);
         if (!active) {
@@ -60,14 +71,21 @@ final class NativeFlightSamples {
             offsetX = align ? out[0] - scratch[0] : 0;
             offsetY = align ? out[1] - scratch[1] : 0;
             offsetZ = align ? out[2] - scratch[2] : 0;
+            boolean carry = align && length(dx,dy,dz) > 1e-6;
+            vx = carry ? dx : segmentX; vy = carry ? dy : segmentY; vz = carry ? dz : segmentZ;
             active = true;
         } else {
-            // Pay off a spatial handoff with distance, so even an ahead-of-track rail never makes the model reverse.
+            // Filter segment changes once per rendered interval, never on packet arrival.
+            double dt = at - previousTime;
+            double k = 1 - Math.exp(-dt / .65);
+            vx += k * (segmentX - vx); vy += k * (segmentY - vy); vz += k * (segmentZ - vz);
             double offset = length(offsetX,offsetY,offsetZ);
             if (offset > 0) {
                 double moved = length(scratch[0]-rawX,scratch[1]-rawY,scratch[2]-rawZ);
-                double keep = Math.max(0, 1 - .35 * moved / offset);
-                if (at >= ticks[last] && vx == 0 && vy == 0 && vz == 0) keep = 0;
+                // Fade continuously and limit correction by actual travel. A real stop still converges.
+                double keep = Math.exp(-dt / 1.5);
+                if (segmentX != 0 || segmentY != 0 || segmentZ != 0)
+                    keep = Math.max(keep, 1 - .20 * moved / offset);
                 offsetX *= keep; offsetY *= keep; offsetZ *= keep;
             }
         }
@@ -85,22 +103,20 @@ final class NativeFlightSamples {
             if (at >= ticks[left] || n == count - 1) {
                 int a = 3 * left, b = 3 * right;
                 long span = ticks[right] - ticks[left];
-                vx = (positions[b] - positions[a]) / span;
-                vy = (positions[b+1] - positions[a+1]) / span;
-                vz = (positions[b+2] - positions[a+2]) / span;
+                segmentX = (positions[b] - positions[a]) / span;
+                segmentY = (positions[b+1] - positions[a+1]) / span;
+                segmentZ = (positions[b+2] - positions[a+2]) / span;
                 double ahead = Math.max(0, at - ticks[right]);
-                // Follow the measured segment for one missing tick, then taper to a three-tick maximum lead.
-                double lead = ahead <= 1 ? ahead : 1 + 2 * (1 - Math.exp(-(ahead - 1) * .5));
-                double elapsed = Math.max(0,Math.min(span,at-ticks[left])) + lead;
-                out[0] = positions[a] + elapsed * vx;
-                out[1] = positions[a+1] + elapsed * vy;
-                out[2] = positions[a+2] + elapsed * vz;
+                double elapsed = Math.max(0,Math.min(span,at-ticks[left])) + lead(ahead);
+                out[0] = positions[a] + elapsed * segmentX;
+                out[1] = positions[a+1] + elapsed * segmentY;
+                out[2] = positions[a+2] + elapsed * segmentZ;
                 return;
             }
             right = left;
         }
         int i = 3 * last;
-        vx = latestVx; vy = latestVy; vz = latestVz;
+        segmentX = latestVx; segmentY = latestVy; segmentZ = latestVz;
         out[0] = positions[i]; out[1] = positions[i+1]; out[2] = positions[i+2];
     }
 

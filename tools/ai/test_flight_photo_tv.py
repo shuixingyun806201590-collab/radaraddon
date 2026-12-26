@@ -69,7 +69,8 @@ class CraftFlightHud {
     static boolean projectDirection(Vec3 p,RackSeekerProjection out){return projectPoint(p,out);}
 }
 class FlightPhotoView {
-    static String mountLabel(){return "BELLY / C";}
+    static String station="BELLY / C";
+    static String mountLabel(){return station;}
     static Vec3 inputDirection(){return new Vec3(-32,14,1);}
     static Vec3 noseDirection(){return new Vec3(32,-13,1);}
 }
@@ -148,11 +149,14 @@ class Probe {
         assert g.pixels[x][y]==0&&g.pixels[x][y+6]==white&&g.pixels[x][y+r+10]==white;
         assert g.pixels[x][y+r+16]==0;
         for(int n=5;n>=0;n--){
+            FlightPhotoView.station=(n%2==1?"WING / L":"WING / R");
             FlightPhotoWeapons.rack=new LaserPodRackEntry((byte)47,n);
             g=new GuiGraphics(w,h);
             FlightPhotoFrame.cinematic(g,mc,1,0,4,null,"SRCH",0);
+            assert g.labels.contains(FlightPhotoView.station):g.labels;
             assert g.labels.contains("VKHR "+n+"/6") && !g.labels.contains("NO WPN"):g.labels;
         }
+        FlightPhotoView.station="BELLY / C";
         FlightPhotoOptics.aim=null;FlightPhotoWeapons.rack=null;
         g=new GuiGraphics(w,h);
         FlightPhotoFrame.cinematic(g,mc,1,.6,1,new Vec3(0,0,999),"SRCH",0);
@@ -169,6 +173,12 @@ class Probe {
         for(int[] wh:new int[][]{{216,184},{320,240},{427,240},{640,360},{853,481},{1280,720},{1920,1080}})
             scene(wh[0],wh[1]);
         assert FlightPhotoRecognition.calls==56;
+        for(String label:List.of("WING / L","WING / R","BELLY / C")){
+            FlightPhotoView.station=label;
+            GuiGraphics g=new GuiGraphics(640,360);
+            FlightPhotoFrame.draw(g,new Font(),230,90,180,1,EoTgpHud.SYM,EoTgpHud.CAUTION);
+            assert g.labels.contains(label):g.labels;
+        }
         var s=new SensorFeedCache.AirborneFeed();
         warnings(s,false);
         assert HmdSymbology.labels.contains("SRCH")&&HmdSymbology.ticks==16;

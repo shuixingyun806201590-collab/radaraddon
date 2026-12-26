@@ -63,7 +63,7 @@ def main():
     stub(base+'eo/OpticalReasons', 'public class OpticalReasons {public static String explain(String s){return s;}}')
     stub(base+'eo/OpticalWeaponService', '''public class OpticalWeaponService {
       public static WeaponSeekerMode mode=WeaponSeekerMode.VISIBLE;
-      public static WeaponSeekerMode mode(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos r){return mode;}
+      public static WeaponSeekerMode mode(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos r,Boolean liveLaser){return mode;}
       public static void configure(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos r,WeaponSeekerMode m){mode=m;}
       public static net.minecraft.world.phys.Vec3 savedGpsAim(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos r){return null;}
     }''')

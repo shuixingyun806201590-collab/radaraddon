@@ -49,14 +49,18 @@ def main():
         }""")
     stub(P + "vs2/VsPhysics", """import net.minecraft.world.phys.*;
         public class VsPhysics {
+            public static boolean turned;
             public static long shipId(Object ship){return 1;}
             public static AABB localBounds(Object ship){return new AABB();}
-            public static Vec3 pointToWorld(Object s,Vec3 p,boolean render){return p.subtract(new AABB().getCenter());}
-            public static Vec3 directionToWorld(Object s,Vec3 p,boolean render){return p;}
+            public static Vec3 pointToWorld(Object s,Vec3 p,boolean render){
+                Vec3 v=directionToWorld(s,p.subtract(new AABB().getCenter()),render);
+                return turned?v.add(37,51,109):v;
+            }
+            public static Vec3 directionToWorld(Object s,Vec3 p,boolean render){
+                assert render;
+                return turned?new Vec3(p.z,.6*p.x+.8*p.y,-.8*p.x+.6*p.y):p;
+            }
         }""")
-    stub(P + "LaserPodRackScan", """public class LaserPodRackScan {
-        public static boolean isBombKind(byte b){return b==3;}
-    }""")
     stub(EO + "FlightPhotoWeapons", """import com.yourname.radaraddon.network.LaserPodRackEntry;
         public class FlightPhotoWeapons {
             public static int reads; public static LaserPodRackEntry rack;
@@ -87,6 +91,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
 import com.yourname.radaraddon.client.eo.FlightPhotoWeapons;
 import com.yourname.radaraddon.network.LaserPodRackEntry;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import org.valkyrienskies.mod.common.world.RaycastUtilsKt;
 
 public class MountProbe {
@@ -110,18 +115,50 @@ public class MountProbe {
         }
         return p;
     }
+    static void cardinal(String nose, int fx, int fz, int rx, int rz) {
+        CraftClient.nose = new Vec3(fx,0,fz);
+        Vec3 right = FlightPhotoMount.right(CraftClient.nose());
+        assert right.distanceTo(new Vec3(rx,0,rz)) < 1e-7;
+        for (boolean turned : new boolean[]{false,true}) {
+            VsPhysics.turned = turned;
+            Vec3 pivot = VsPhysics.pointToWorld(mc,new Vec3(.5,.5,.5),true);
+            Vec3 side = VsPhysics.directionToWorld(mc,right,true);
+            Vec3 fwd = VsPhysics.directionToWorld(mc,CraftClient.nose,true);
+            for(int sign : new int[]{-1,1,0}) {
+                mount.reset(); select(4*sign*rx,1,4*sign*rz,46);
+                Vec3 eye = frame(0).subtract(pivot);
+                double camera = eye.dot(side);
+                double lat = Vec3.atCenterOf(FlightPhotoWeapons.rack.rackPos()).subtract(new Vec3(.5,.5,.5)).dot(right);
+                assert lat == 4*sign;
+                assert Math.abs(camera-sign*(fx==0?3.05:3.65))<1e-7 : nose+" camera "+camera+" rack "+lat;
+                assert mount.label().equals(sign<0?"WING / L":sign>0?"WING / R":"BELLY / C");
+                if (sign!=0) assert eye.dot(fwd) < -(fx==0?10:8);
+                else {
+                    assert Math.abs(eye.dot(fwd))<1e-7 && eye.dot(side.cross(fwd)) < -4;
+                    Vec3 midway=mount.position(mc,mc,pivot.subtract(fwd.scale(20)),38,.5,.01,true);
+                    assert Math.abs(midway.subtract(pivot).dot(side))<1e-7;
+                }
+                if (!turned && sign<0) System.out.printf(java.util.Locale.ROOT,
+                    "%s lat=%.2f camera=%.2f forward=%.2f %s%n",nose,lat,camera,eye.dot(fwd),mount.label());
+            }
+        }
+        VsPhysics.turned = false;
+    }
     public static void main(String[] args) {
-        assert FlightPhotoMount.classify(-2.2,0,10,false)==0;
-        assert FlightPhotoMount.classify(2.2,0,10,false)==0;
-        assert FlightPhotoMount.classify(-2.21,-1,10,true)==-1;
-        assert FlightPhotoMount.classify(2.21,-1,10,true)==1;
-        assert FlightPhotoMount.classify(0,1,10,true)==0;
-        assert FlightPhotoMount.classify(0,1,10,false)==-1;
+        cardinal("N",0,-1,1,0);
+        cardinal("S",0,1,-1,0);
+        cardinal("E",1,0,0,1);
+        cardinal("W",-1,0,0,-1);
+        CraftClient.nose=new Vec3(0,0,1);
+        assert FlightPhotoMount.classify(-2.2,10)==0;
+        assert FlightPhotoMount.classify(2.2,10)==0;
+        assert FlightPhotoMount.classify(-2.21,10)==-1;
+        assert FlightPhotoMount.classify(2.21,10)==1;
         for(int fps:new int[]{30,60,144}){
             mount.reset();select(4,-1,0,46);
             Vec3 l=frame(0);
-            assert mount.label().equals("WING / L") && l.x<0 && l.z < -10 && l.y > 3;
-            assert gimbal.inputYaw() < Math.toDegrees(Math.atan2(l.x,-l.z)) : "body must project to right";
+            assert mount.label().equals("WING / L") && l.x>0 && l.z < -10 && l.y > 3;
+            assert Math.abs(Math.tan(Math.toRadians(-gimbal.inputYaw()))*(-l.z)+l.x-.72*8)<1e-7 : "look toward the left wing";
             double leftYaw=gimbal.inputYaw();
             int before=FlightPhotoWeapons.reads;
             select(-4,-1,0,46);
@@ -134,7 +171,7 @@ public class MountProbe {
             assert FlightPhotoWeapons.reads==before+1;
             select(0,1,0,3);
             Vec3 b=sweep(fps);
-            assert mount.label().equals("BELLY / C") && b.z<0 && b.z > -10 && b.y < -4 && Math.abs(b.x)<1e-8;
+            assert mount.label().equals("BELLY / C") && Math.abs(b.z)<1e-8 && b.y < -4 && Math.abs(b.x)<1e-8;
             assert gimbal.inputPitch()==34;
             RaycastUtilsKt.ground=-4;
             Vec3 low=frame(.01);
@@ -144,11 +181,7 @@ public class MountProbe {
             assert sweep(fps).distanceTo(l)<1e-8 && mount.label().equals("WING / L");
             assert mount.position(mc,null,Vec3.ZERO,0,1,.01,true)==Vec3.ZERO && mount.forward()==null;
         }
-        CraftClient.nose=new Vec3(1,0,0);
-        select(0,0,6,3);
-        Vec3 p=frame(0);
-        assert mount.label().equals("WING / R") && p.z<0 && p.x < -8;
-        System.out.println("PASS production mount: mirror, 22% boundary, nose axes, clearance, fallback, 30/60/144 Hz");
+        System.out.println("PASS production mount: same side, 22% boundary, N/S/E/W, rotated hull, clearance, fallback, 30/60/144 Hz");
     }
 }
 """
