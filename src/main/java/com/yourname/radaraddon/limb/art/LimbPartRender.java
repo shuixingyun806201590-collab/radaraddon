@@ -91,6 +91,12 @@ public final class LimbPartRender {
 				continue;
 			}
 			Contraption c = part.getContraption();
+            if (!part.renderablePart()) {
+                // Flywheel caches the structure beyond its entity renderer's last frame.
+                if (SEEN.remove(c)!=null && c.entity==part) ContraptionRenderDispatcher.invalidate(c);
+                RAN.remove(part.getId());
+                continue;
+            }
 			if (!SEEN.containsKey(c)) {
 				SEEN.put(c, Boolean.TRUE);
 				try {
@@ -121,7 +127,7 @@ public final class LimbPartRender {
 	/** A leg's hinges and claw, as its first part's renderer would have drawn them. */
 	private static boolean drawFor(ClientLevel level, CranePartEntity part, float pt, Vec3 cam, PoseStack ms, MultiBufferSource buffers) {
 		Vec3 origin = new Vec3(Mth.lerp(pt, part.xo, part.getX()), Mth.lerp(pt, part.yo, part.getY()), Mth.lerp(pt, part.zo, part.getZ()));
-		Object ship = VsPhysics.shipAt(level, BlockPos.containing(origin));
+		Object ship = VsPhysics.shipAt(level,part.owner());
 		Vec3 world = ship == null ? origin : VsPhysics.pointToWorld(ship, origin, true);
 		if (world == null) {
 			return false;

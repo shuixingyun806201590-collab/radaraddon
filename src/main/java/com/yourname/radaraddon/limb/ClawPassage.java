@@ -11,7 +11,7 @@ import net.minecraft.world.level.GameRules;
 /** One task, server only. Plans in world space, checks moving hulls anew before each step. */
 final class ClawPassage {
 	private final ArrayDeque<Vec3> path=new ArrayDeque<>();
-	private Vec3 goal,checkpoint;
+	private Vec3 goal,checkpoint,previous;
 	private long lastProgress;
 	private long nextPlan,nextBreak;
 	private int broken;
@@ -68,17 +68,54 @@ final class ClawPassage {
 		}
 		return null;
 	}
-	Vec3 next(ServerLevel sl,Object own,BlockPos base,ServerPlayer player,Vec3 grip,Entity entity,double reach,Vec3 carry) {
+
+    // A target under the hull needs an outside column followed by a short horizontal reach.
+    // At most one bounded search per hunt. Terrain, our own ship and other ships all participate.
+    private static Vec3 entrance(ServerLevel level,Vec3 top,Vec3 target) {
+        if (top.y-target.y>32) return Vec3.ZERO;
+        var spaces=LimbSpace.near(level,target,top.y-target.y+8,null);
+        if (ClawPassage.sweep(level,spaces,top,target,.40,.40)==null) return Vec3.ZERO;
+        for (int r=2;r<=6;r+=2) for (int i=0;i<4;i++) {
+            Vec3 offset=new Vec3(i==0?r:i==1?-r:0,0,i==2?r:i==3?-r:0);
+            Vec3 bottom=target.add(offset);
+            if (ClawPassage.sweep(level,spaces,top.add(offset),bottom,.50,.50)==null
+                    && ClawPassage.sweep(level,spaces,bottom,target,.42,.42)==null) return offset;
+        }
+        return Vec3.ZERO;
+    }
+
+    boolean route(ServerLevel level,S50Claw dive,Vec3 base,Vec3 tip,Entity e,double reach) {
+        Vec3 target=intercept(e);
+        double apex=S50Claw.apex(base.y,target.y,reach);
+        if (dive.survey(tip.subtract(target).horizontalDistanceSqr(),tip.y-target.y)) {
+            Vec3 offset=entrance(level,new Vec3(target.x,apex,target.z),target);
+            dive.entrance(offset.x,offset.z);
+        }
+        return dive.advance(tip.x,tip.y,tip.z,target.x,target.y,target.z,apex);
+    }
+
+    Vec3 intercept(Entity entity) {
+        Vec3 current=entity.getBoundingBox().getCenter();
+        Vec3 velocity=previous==null ? entity.getDeltaMovement() : current.subtract(previous);
+        previous=current;
+        // A teleport or a dimension change is not a velocity sample.
+        if (!Double.isFinite(velocity.lengthSqr()) || velocity.lengthSqr()>4) return current;
+        double t=S50Claw.leadTicks(velocity.horizontalDistance());
+        return current.add(velocity.x*t,Math.max(0,Math.min(.9,velocity.y*t)),velocity.z*t);
+    }
+
+    Vec3 next(ServerLevel sl,Object own,BlockPos base,ServerPlayer player,Vec3 grip,Entity entity,double reach,Vec3 carry) {
 		boolean returning=carry!=null;
 		double r=Math.max(radius,entity.getBbWidth()/2+0.005), h=Math.max(radius,entity.getBbHeight()/2-0.005);
 		if (exiting!=returning) {exiting=returning;path.clear();goal=null;checkpoint=null;nextPlan=0;}
 		if (r>2 || h>3 || !Double.isFinite(reach)) {failed=true;return grip;}
-		Vec3 dest=returning?carry:entity.getBoundingBox().getCenter();
+		Vec3 dest=returning?carry:intercept(entity);
 		// A wide claw must not dig the floor under a short target.
 		if (!returning) dest=dest.add(0,Math.max(0,h-entity.getBbHeight()/2),0);
 		if (returning && grip.distanceTo(dest)<0.85) return null;
 		Vec3 root=VsPhysics.pointToWorld(own,Vec3.atCenterOf(base),false);
-		if (root==null || root.distanceTo(dest)>reach+2) {failed=true;return grip;}
+		if (!returning && root!=null && root.distanceTo(dest)>reach+2) dest=entity.getBoundingBox().getCenter();
+        if (root==null || root.distanceTo(dest)>reach+2) {failed=true;return grip;}
 		long now=sl.getGameTime();
 		if (checkpoint==null || checkpoint.distanceTo(grip)>0.32) {
 			checkpoint=grip; lastProgress=now;

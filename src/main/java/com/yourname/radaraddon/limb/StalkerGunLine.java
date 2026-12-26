@@ -1,10 +1,9 @@
 package com.yourname.radaraddon.limb;
 
-import com.yourname.radaraddon.ai.ground.ChunkLineLoaded;
+import com.yourname.radaraddon.bread.block.BreadHmgImpact;
 import com.yourname.radaraddon.rcws.GunPodBallistics;
 import com.yourname.radaraddon.vs2.ShipRayQuery;
 import com.yourname.radaraddon.vs2.VsPhysics;
-import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import com.yourname.radaraddon.vs2.WorldShipRayTarget;
 import java.util.ArrayList;
 import net.minecraft.server.level.ServerLevel;
@@ -17,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 /** S50 has no shared gunner. Every shot must clear its own barrel, hull, sight and flight path. */
 final class StalkerGunLine {
     private static final EntityTypeTest<Entity,LivingEntity> LIVING=EntityTypeTest.forClass(LivingEntity.class);
-    private static final int MAX_BODIES=48, MAX_SHIPS=16;
+    private static final int MAX_BODIES=48;
     private final ArrayList<LivingEntity> nearby=new ArrayList<>();
     private final ArrayList<WorldShipRayTarget> ships=new ArrayList<>();
     private final Vec3[] path=new Vec3[10];
@@ -69,16 +68,6 @@ final class StalkerGunLine {
     }
 
     private boolean visible(ServerLevel level,WorldShipRayTarget own,Vec3 a,Vec3 b) {
-        if (!ChunkLineLoaded.all(a.x,a.z,b.x,b.z,(x,z) -> level.getChunkSource().getChunkNow(x,z)!=null)) return false;
-        ships.clear();
-        ships.add(own);
-        for (Object ship:VsPhysics.rayShips(level,a,b)) {
-            long id=VsPhysics.shipId(ship);
-            if (id==own.id()) continue;
-            if (id<=0 || ships.size()>=MAX_SHIPS) return false;
-            ships.add(new WorldShipRayTarget(ship,id,VsPhysics.worldBounds(ship)));
-        }
-        var hit=WorldShipRayClip.clipMunition(level,a,b,0,ships);
-        return hit.complete() && hit.hit().miss();
+        return BreadHmgImpact.clear(level,own,a,b,ships);
     }
 }

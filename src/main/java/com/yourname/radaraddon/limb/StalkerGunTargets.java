@@ -27,6 +27,7 @@ final class StalkerGunTargets {
     private final int[] selected=new int[bodies.length];
     private ServerLevel level;
     private Object ship;
+    private Vec3 hullCenter;
     private UUID held,marked;
     private boolean friendly;
     private double rangeSq;
@@ -43,13 +44,16 @@ final class StalkerGunTargets {
     }
 
     boolean inRange(Vec3 origin,LivingEntity target) {
-        return origin!=null && target!=null && origin.distanceToSqr(target.getBoundingBox().getCenter())<=rangeSq;
+        return origin!=null && target!=null && hullCenter!=null
+                && StalkerGunAim.clearOfBelly(target.getX()-hullCenter.x,target.getZ()-hullCenter.z)
+                && origin.distanceToSqr(target.getBoundingBox().getCenter())<=rangeSq;
     }
 
     void update(ServerLevel level,Object ship,Vec3 origin,boolean friendly,StalkerSense sense,UUID held,UUID marked) {
         boolean first=this.level!=level || this.friendly!=friendly || !java.util.Objects.equals(this.marked,marked);
         this.level=level;
         this.ship=ship;
+        this.hullCenter=origin;
         this.held=held;
         this.marked=marked;
         this.friendly=friendly;

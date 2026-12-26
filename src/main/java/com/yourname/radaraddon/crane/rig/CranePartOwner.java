@@ -6,7 +6,7 @@ package com.yourname.radaraddon.crane.rig;
  * ({@code CranePartEntity.claimOwner}); the crane base keeps its own check first, unchanged. Top-level type.
  */
 public interface CranePartOwner {
-	/** True: {@code part} is one of this owner's (bound for posing); false: not ours - the part puts itself back. */
+	/** True: {@code part} is one of this owner's (bound for posing); false: this owner cannot claim the part. */
 	boolean bindPart(CranePartEntity part);
 
 	/**

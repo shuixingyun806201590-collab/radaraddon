@@ -40,7 +40,7 @@ final class StalkerPath {
         double dx = tx - px, dz = tz - pz, distance = Math.hypot(dx, dz);
         boolean enemy = Double.isFinite(distance) && distance > .05;
         boolean wounded = brain.state == StalkerBrain.CRIPPLED || s.lostLegs > 0;
-        boolean exposed = enemy && (s.heavy || s.frontFire);
+        boolean exposed = enemy && (s.heavy || s.frontFire) && !(s.s50 && brain.state == StalkerBrain.ENGAGE);
         boolean flank = brain.state == StalkerBrain.FLANK || exposed;
         boolean back = brain.retreat || wounded;
         if (wounded) maxRise = Math.min(1.05, maxRise);
@@ -64,6 +64,10 @@ final class StalkerPath {
         // Bias relative to the threat, never drive into its forward arc to get around an obstacle.
         double toward = !enemy ? 1 : back ? -1 : flank ? exposed ? .25 : .56 : 1;
         double across = !enemy ? 0 : back ? .32 * side : flank ? side : 0;
+        if (enemy && !wounded && !back && !s.heavy && brain.band==StalkerBrain.KITE) {
+            toward = distance < 22 ? -.32 : distance > 34 ? .16 : -.06;
+            across = side;
+        }
         double bearing = Math.atan2(dz * toward + dx * across, dx * toward - dz * across);
         if (stuck > 5) bearing += side * 1.15;
         double best = Double.NEGATIVE_INFINITY;
@@ -71,6 +75,7 @@ final class StalkerPath {
             double a = ((k + 1) / 2) * (k % 2 == 0 ? -SIDE_STEP : SIDE_STEP);
             double ux = Math.cos(bearing+a), uz = Math.sin(bearing+a);
             double dot = ux * dx + uz * dz;
+            if (enemy && !wounded && !s.heavy && brain.band==StalkerBrain.KITE && dot>.35) continue;
             if (enemy && (back && dot > -.2 || exposed && dot > .55)) continue;
             double score = -Math.abs(a) + .18 * (ux * previousX + uz * previousZ);
             boolean clear = true, climb = false;

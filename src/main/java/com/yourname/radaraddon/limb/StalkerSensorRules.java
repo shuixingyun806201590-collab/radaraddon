@@ -53,6 +53,22 @@ final class StalkerSensorRules {
                         player,true,boss,protectedBody,pvp,mayHarm,protectedBody);
     }
 
+    static final int LIGHT=1, MEDIUM=2, HEAVY=3;
+    static int tactic(double mass,double own) {
+        if (!(mass>0 && own>0 && Double.isFinite(mass) && Double.isFinite(own))) return 0;
+        return mass/own < .35 ? LIGHT : mass/own < .9 ? MEDIUM : HEAVY;
+    }
+
+    static int weakPoint(String path) {
+        if (path.equals("ammo_magazine") || path.contains("ammunition_rack")) return 0;
+        if (path.contains("turret") || path.contains("cannon_mount") || path.contains("breech")
+                || path.contains("main_gun") || path.contains("gun_mount") || path.contains("autocannon")) return 1;
+        if (path.contains("ai_core") || path.contains("engine") || path.contains("stalker_core")) return 2;
+        if (path.contains("seat") || path.contains("cockpit") || path.contains("helm")) return 3;
+        if (path.contains("track") || path.contains("limb_base") || path.contains("leg_joint")) return 4;
+        return 5;
+    }
+
     static boolean armor(boolean friendly, int side, boolean playerAsset, boolean ally) {
         if (ally) return false;
         // FriendlyArmor uses -1 for campaign tanks, +1 for player support, zero for unregistered hulls.

@@ -71,7 +71,7 @@ public final class LimbHingeRender {
 		double[] body = new double[16], frame = new double[16], turn = new double[16], model = new double[16];
 		for (int j = 0; j < parts.size() && 2 * j + 1 < servo.size(); j++) {
 			CranePartEntity p = parts.get(j);
-			BlockState hinge = p == null ? null : hingeOf(p);
+			BlockState hinge = p == null || !p.renderablePart() ? null : hingeOf(p);
 			if (hinge == null) {
 				continue;
 			}

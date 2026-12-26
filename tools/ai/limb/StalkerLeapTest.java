@@ -21,7 +21,7 @@ public final class StalkerLeapTest {
     public static void main(String[] args) {
         check(S50Flight.height(0)==16 && S50Flight.height(20)==29 && S50Flight.height(50)==48.5,"scaled apex");
         check(Math.abs(S50Flight.height(98)-79.7)<1e-6 && S50Flight.height(120)==80,"bounded height");
-        check(S50Flight.GRAVITY>=.28 && S50Flight.GRAVITY<=.38,"glide gravity");
+        check(S50Flight.GRAVITY>=2 && S50Flight.GRAVITY<=2.2,"slam gravity");
         var flight=S50Flight.start(40,71,50,41,75,0);
         check(flight.apex()==123.5 && !flight.glide(),"higher destination");
         check(S50Flight.start(40,75,50,41,71,0).apex()==123.5,"higher launch");

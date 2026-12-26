@@ -42,7 +42,7 @@ public final class CoreHull {
 	// A short assisted stroke starts only on confirmed contact. Apply at COM so
 	// pushing off a single planted foot does not roll the chassis.
 	public double launchForce, glideX, glideZ;
-	private double pushStart=Double.NaN;
+	private double pushStart=Double.NaN, flightAge;
 	private final boolean[] landed;
 	private final double[][] landAnchor;
 	/**
@@ -90,6 +90,10 @@ public final class CoreHull {
 	 * feet push.
 	 */
 	public int step(double now, CoreState s, CoreTargets t, double[][] out) {
+		return step(now, 1.0/60, s, t, out);
+	}
+
+	public int step(double now, double dt, CoreState s, CoreTargets t, double[][] out) {
 		int n = t.foot.length;
 		for (double[] o : out) {
 			o[0] = o[1] = o[2] = 0.0;
@@ -183,9 +187,13 @@ public final class CoreHull {
 			rightAxis = null;
 		}
 		launchForce=glideX=glideZ=0;
-		if (t.mode == CoreTargets.AIR && t.flight != null && k == 0) {
-			t.flight.apply(now, s, this);
-		}
+		if (t.mode == CoreTargets.AIR && t.flight != null) {
+			// The VS controller runs faster than the planner. Count physics time once per
+			// substep, never replay the launch because the server published a new plan.
+			if (!(dt>0 && dt<=.05)) dt=1.0/60;
+			if (k == 0) t.flight.apply(now, dt, flightAge, s, this);
+			flightAge+=dt;
+		} else flightAge=0;
 		if (t.mode==CoreTargets.PUSH) {
 			if (k>0 && !Double.isFinite(pushStart)) pushStart=now;
 			if (!launched && Double.isFinite(pushStart)) {
@@ -209,13 +217,15 @@ public final class CoreHull {
 		// vertical
 		double ay;
 		{
-			ay = H_W * H_W * (t.yRef - s.p[1]) - 2.0 * H_Z * H_W * (s.v[1] - t.vT[1]);
+			double frequency=t.compress ? (t.mode==CoreTargets.LAND ? 9 : 15) : H_W;
+			ay = frequency * frequency * (t.yRef - s.p[1]) - 2.0 * H_Z * frequency * (s.v[1] - t.vT[1]);
 			if (t.mode == CoreTargets.LAND && s.v[1] < 0.0) {
 				double room = Math.max(0.25, s.p[1] - t.yLandMin);
 				ay = Math.max(ay, 1.15 * s.v[1] * s.v[1] / (2.0 * room));
 			}
 			double top = (t.mode == CoreTargets.LAND ? JUMP_PEAK : PEAK) - 1.0;
-			ay = Math.max(-0.9 * G, Math.min(top * G, ay));
+			// The gripping pads can actively draw the hull down during the S50 charge.
+			ay = Math.max((t.compress ? -3.1 : -.9)*G, Math.min((t.compress ? 4.5 : top)*G, ay));
 		}
 		// horizontal
 		double ax = V_K * (t.vT[0] - s.v[0]), az = V_K * (t.vT[2] - s.v[2]);

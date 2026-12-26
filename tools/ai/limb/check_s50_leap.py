@@ -22,4 +22,12 @@ with tempfile.TemporaryDirectory(prefix="s50-") as out:
         result = subprocess.run(command, cwd=root, text=True, stdout=subprocess.PIPE)
         print(terrain, loss or "intact", next(s for s in result.stdout.splitlines() if s.startswith("Leap ")))
         result.check_returncode()
-    print(f"PASS {len(cases)} flights and one unowned command rejection")
+    for flags in (["-DnoCharge=true", "-Dleap=50", "-DrejectLeap=true"],
+                  ["-DpitchDeg=-16", "-Dleap=20", "-DverifyLeap=true"],
+                  ["-DpitchDeg=-10"], ["-DpitchDeg=-16"], ["-DpitchDeg=-22"]):
+        command = ["java", "-Xmx192m", "-XX:ActiveProcessorCount=2", "-Dcoarse=true", *flags,
+                   "-cp", out, "com.yourname.radaraddon.limb.core.CoreSim",
+                   "layout=s50", "mass=756000", "lagjit=2", "speed=0", "secs=10", "terrain=flat"]
+        result = subprocess.run(command, cwd=root, text=True, stdout=subprocess.PIPE, check=True)
+        print(*flags, next(s for s in result.stdout.splitlines() if s.startswith(("Leap ", "S50 pitch "))))
+    print(f"PASS {len(cases)+1} flights, two launch rejections and three aim poses")

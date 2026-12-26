@@ -12,4 +12,8 @@ public final class CoreCommand {
 	public boolean jump, lie, brake;
 	public S50Flight flight;
 	public boolean compress;
+	/** AI aim request in the walking frame. Negative is nose down. */
+	public double pitchDeg;
+	/** Ground-plane unit vector toward a verified S50 landing, in world axes. */
+	public double chargeX, chargeZ;
 }
