@@ -82,7 +82,7 @@ public final class RackSeekerTile {
 
     /** Shared F/G bindings belong to the seeker while it is controlled, including remapped keys. */
     public static boolean ownsBinding(KeyMapping key) {
-        return controlling() && (key.getKey().equals(EoKeys.TRACK.getKey())
+        return FlightPhotoOptics.ownsBinding(key) || controlling() && (key.getKey().equals(EoKeys.TRACK.getKey())
                 || key.getKey().equals(EoKeys.UNTRACK.getKey())
                 || flightFollowing && key.getKey().equals(EoKeys.LASER.getKey()));
     }
@@ -150,9 +150,20 @@ public final class RackSeekerTile {
         EoKeyLatch.consume(EoKeys.TRACK); EoKeyLatch.consume(EoKeys.UNTRACK); EoKeyLatch.consume(EoKeys.LASER); EoKeyLatch.consume(EoKeys.RACK_SEEKER);
     }
 
+    static void preparePhoto() {
+        if (rack != null || sessionOurs) stop();
+        MissileChaseFeedCapture.clearPose();
+    }
+
     /** I in the cockpit: uncage / cage the seeker. */
     public static void toggleControl() {
         var mc = Minecraft.getInstance();
+        if (CraftClient.reservesEngineKey(EoKeys.RACK_SEEKER)) return;
+        if (FlightPhotoView.cinematic() && (FlightPhotoOptics.active() || FlightPhotoView.selected())) {
+            if (FlightPhotoOptics.active()) FlightPhotoOptics.stop();
+            else FlightPhotoOptics.show();
+            return;
+        }
         if (flightFollowing) { stopFlightFollow(); say(mc, "§7导引头视窗已关闭，保留翼侧视角"); return; }
         if (CraftClient.ownsView() && FlightPhotoView.selected()) {
             if (!startFlightFollow()) say(mc, "§e选中挂架没有可用导引头");
@@ -177,15 +188,23 @@ public final class RackSeekerTile {
         return true;
     }
 
+    public static boolean ownsFireKey() {
+        return controlling() || FlightPhotoOptics.controlsRack();
+    }
+
     /** Fire key while uncaged. The server answers with the result or the reason on screen. */
     public static void fire() {
-        if (ownsSession() && EoClientSession.ready()) EoClientSession.action(EoAction.FIRE);
+        if ((ownsSession() || FlightPhotoOptics.controlsRack()) && EoClientSession.ready())
+            EoClientSession.action(EoAction.FIRE);
     }
 
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
+        FlightPhotoOptics.tick(mc);
+        // No duplicate seeker camera, nested video capture or key consumption in the cinematic view.
+        if (FlightPhotoView.cinematic() && (FlightPhotoOptics.active() || FlightPhotoView.selected())) return;
         if (level != null && level != mc.level) stop();
         if (mc.level == null || mc.player == null || !mc.player.isAlive()) { stop(); return; }
         if (MissileChaseCamController.isActive()) { stop(); return; }
@@ -374,7 +393,7 @@ public final class RackSeekerTile {
         return true;
     }
 
-    private static AirbornePylonSnap selectedPylon() {
+    static AirbornePylonSnap selectedPylon() {
         BlockPos seat = HeadTrackRenderer.activeFcrPos != null ? HeadTrackRenderer.activeFcrPos : HeadTrackRenderer.activeRadarPos;
         return seat == null ? null : HudRadarScope.selectedPylon(seat);
     }
@@ -420,6 +439,7 @@ public final class RackSeekerTile {
 
     /** The server closed this rack's seeker session. @return true when the packet was ours. */
     public static boolean onServerExit(BlockPos pos) {
+        if (FlightPhotoOptics.onExit(pos)) return true;
         if (rack == null || pos == null || !pos.equals(rack) || !ownsSession()) return false;
         endOwnSession(); controlling = flightFollowing = acquirePending = aimDirty = false;
         flightLook = null; flightState.reset();

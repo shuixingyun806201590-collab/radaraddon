@@ -51,7 +51,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         for(String type:List.of("truck","ifv8","n54","n90m","z90m","n1000"))
             spawn.then(Commands.literal(type).executes(c->order(c.getSource(),"spawn-"+type,null)));
         root.then(spawn);
-        for (String verb : List.of("status","auto","hold","follow","escort","withdraw","cease","resume","dismiss"))
+        for (String verb : List.of("status","repair","auto","hold","follow","escort","withdraw","cease","resume","dismiss"))
             root.then(Commands.literal(verb).executes(c -> order(c.getSource(),verb,null)));
         for (String verb : List.of("goto","attack"))
             root.then(Commands.literal(verb).then(Commands.argument("point", Vec3Argument.vec3())
@@ -93,6 +93,12 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         }
         if (!t.team.equals(TaovFactionBridge.teamKey(p)) || !valid(t) || !ownsCore(t)
                 || TaovAiBridge.availableNow().contains(t.ship) || l.getGameTime()-t.seen > 5) return fail(src,"车体未加载或归属已变化");
+        if(mode.equals("repair")){
+            String reply=repair(p,t);
+            if(!reply.startsWith("§a"))return fail(src,reply);
+            p.sendSystemMessage(Component.literal(reply));
+            return 1;
+        }
         if (point != null && (!Double.isFinite(point.x+point.z) || point.distanceToSqr(CampaignIntel.playerPos(p)) > 256*256
                 || !l.getWorldBorder().isWithinBounds(net.minecraft.core.BlockPos.containing(point))
                 || !CampaignChunks.loaded(l,net.minecraft.core.BlockPos.containing(point)))) return fail(src,"目标必须在附近已加载区域内");
@@ -195,7 +201,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         if (event.phase != TickEvent.Phase.END) return;
         ServerLevel l = event.getServer().overworld();
         for (FrontTank v : FRONT.values()) {
-            if (v.present(l) && v.death < 0) v.approach.update(l, v.id, false);
+            if (v.present(l) && v.death < 0 && !v.service.busy()) v.approach.update(l, v.id, false);
             else v.approach.cancel(v.id);
         }
         if (!TESTS.isEmpty()) TESTS.values().removeIf(v -> {
@@ -208,7 +214,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         });
         for (FriendlyTank t : ORDERS.values()) {
             if (t.build != null || t.ship <= 0) continue;
-            if (t.level != l || !t.mode.equals("auto") || t.cease || t.returning || t.ride != null
+            if (t.level != l || !t.mode.equals("auto") || t.cease || t.returning || t.ride != null || t.service.busy()
                     || t.seen < t.regroup || l.getGameTime() - t.seen > 2
                     || (RegionOrders.location(l, "T"+t.token, 0) != null && orderedShip(l, t.ship) <= 0)) {
                 t.approach.cancel(t.ship);
@@ -230,7 +236,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         for (FriendlyTank t : List.copyOf(ORDERS.values())) {
             ServerLevel l = t.level;
             if (t.build == null) {
-                if(t.ride!=null && l.getGameTime()%4==0){
+                if(t.ride!=null && !t.service.busy() && l.getGameTime()%4==0){
                     t.ride.tick();
                     if(t.ride.empty())t.ride=null;
                 }
@@ -337,7 +343,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         FRONT.put(v.id,v);
         v.core=core;
         if(v.home){
-            var t=new FriendlyTank(l,v.owner,v.token,v.team);
+            var t=new FriendlyTank(l,v.owner,v.token,v.team,v.service);
             t.model=v.model;t.ship=v.id;t.corePos=core.getBlockPos().immutable();
             ACTIVE.put(v.id,t);
         }else TESTS.put(v.id,new TestVehicle(l,v.id,core,v.token));
@@ -393,6 +399,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             if(v==null || v.core!=core || !v.present(l) || !v.token.equals(tag.getUUID("FrontSpawn")))return false;
             var campaign=CampaignSavedData.get(l);
             if(!v.drill && (!campaign.enabled || campaign.paused || !CampaignCitySiege.enabled(campaign)))return false;
+            if(!v.service.canFire())return false;
             if(!v.home)return !tag.hasUUID("SupportOwner");
             if(t==null || !t.token.equals(v.token))return false;
         }
@@ -438,6 +445,9 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[ArmorDrop] N90M {} landed at {}",id,t.home);
             if (l.getPlayerByUUID(owner) instanceof ServerPlayer caller) caller.sendSystemMessage(Component.literal("N90M 已着陆，开始支援"));
         }
+        boolean supportReady=tag.hasUUID("FrontSpawn") || t.service.support(l,t,core);
+        // A disabled turret cannot fire, but the driver can still follow orders.
+        if(!supportReady && (t.service.busy() || t.service.loss()>=1))return false;
         if (tag.getBoolean("SupportAuto") != t.mode.equals("auto")) {
             tag.putBoolean("SupportAuto",t.mode.equals("auto"));
             core.setChanged();
@@ -456,7 +466,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         if(t.ride!=null && t.ride.busy()){
             t.driveStatus=t.ride.status();stop(t);
         }else if (!t.approach.engaged() && t.seen >= t.nextDrive && !t.mode.equals("hold")) drive(t,player);
-        return !t.cease && !t.mode.equals("goto");
+        return supportReady && !t.cease && !t.mode.equals("goto");
     }
 
     static boolean riding(FriendlySoldier soldier){
@@ -505,10 +515,30 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         return SoldierYield.inWay(x,z,tx,tz,dx,dz) ? SoldierYield.aside(x,z,tx,tz,dx,dz) : null;
     }
 
+    static String repair(ServerPlayer player,FriendlyTank tank) {
+        UUID owner=player.getUUID();
+        if(tank==null || ORDERS.get(owner)!=tank || tank.level!=player.serverLevel()
+                || !tank.team.equals(TaovFactionBridge.teamKey(player)) || player.isSpectator() || !player.isAlive()
+                || tank.level.getGameTime()-tank.seen>5 || !valid(tank) || !ownsCore(tank))
+            return "车辆已离线或归属已变化";
+        if(tank.ride!=null && !tank.ride.empty())return "请先结束接送";
+        if(!tank.service.request())return tank.service.busy()?"救援进行中":"当前无需维修或仍在冷却";
+        stop(tank);
+        return "§a已请求战地维修";
+    }
+
+    static String condition(FriendlyTank t) {
+        String work=t.service.status();
+        if(t.service.busy())return work;
+        var pilot=GroundPilots.pilot(t.ship);
+        String drive=pilot!=null && pilot.waitingForTraffic(t.level.getGameTime())?"队列避让":t.driveStatus;
+        return work.isEmpty()?drive:work+" · "+drive;
+    }
+
     private static String driveReport(FriendlyTank t) {
         var pilot = GroundPilots.pilot(t.ship);
         String route = GroundNavGoto.describe(t.ship);
-        return (t.level.getGameTime()-t.seen > 5 ? "核心未更新" : t.driveStatus)
+        return (t.level.getGameTime()-t.seen > 5 ? "核心未更新" : condition(t))
                 + (route == null ? "" : " · " + route)
                 + (pilot == null ? " · 等待驾驶核心" : " · " + pilot.describe(t.level.getGameTime()));
     }

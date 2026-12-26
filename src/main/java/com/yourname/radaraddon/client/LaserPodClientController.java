@@ -458,6 +458,7 @@ public final class LaserPodClientController {
     }
 
     public static void armEnterFromGui() {
+        com.yourname.radaraddon.client.eo.FlightPhotoOptics.fullScreen();
         fireGateOpen = false;
         fireSuppressTicks = 0;
         wasLmbDown = true;

@@ -24,8 +24,16 @@ public final class EoClientSession {
     public static boolean ready(){return pos!=null&&session!=null&&confirmed;}
     public static UUID sessionId(){return session;}
     public static long lastSentSequence(){return sequence-1;}
+    /** Release a delayed native ENTER grant without touching any newer rack session. */
+    static void releaseUnusedGrant(BlockPos p) {
+        if (p.equals(pos) || net.minecraft.client.Minecraft.getInstance().getConnection() == null) return;
+        UUID unused = UUID.randomUUID();
+        EoNetwork.send(new EoIntentPacket(p,unused,0,EoAction.BEGIN,0,0,zoom,0,1688,0,null));
+        EoNetwork.send(new EoIntentPacket(p,unused,0,EoAction.EXIT,0,0,zoom,0,1688,0,null));
+    }
     public static void requestEnter(){EoNetwork.send(new EoIntentPacket(BlockPos.ZERO,UUID.randomUUID(),0,EoAction.ENTER,0,0,.28f,0,1688,0,null));}
     public static EoStatePacket state(){return state;}
+    static long silenceNanos(long now) { return confirmed ? Math.max(0, now - receivedNanos) : Long.MAX_VALUE; }
     public static boolean observationFresh(){return ready()&&state!=null&&System.nanoTime()-receivedNanos<500_000_000L;}
     public static void receive(EoStatePacket p){
         if(pos==null||!pos.equals(p.pos))return;

@@ -117,7 +117,8 @@ public final class GroundPilots {
 		// GV-10：只有 CT-1 汽车轮胎、没有履带的船按汽车开（前轮转向、不原地转）；每秒看一次（车轮方块实体陆续挂上来）
 		if (!p.modelPinned && (p.modelCheck == Long.MIN_VALUE || now - p.modelCheck >= 20)) {
 			p.modelCheck = now;
-			p.model(ind.tiresOnly() ? GroundModel.wheeled(driveModel) : GroundModel.T72);
+			p.model("n1000".equals(driveModel) ? GroundModel.N1000
+                    : ind.tiresOnly() ? GroundModel.wheeled(driveModel) : GroundModel.T72);
 		}
 		WheelVec fwd = new WheelVec(facing.getStepX(), 0, facing.getStepZ());
 		GroundState s = GroundState.of(b, fwd);

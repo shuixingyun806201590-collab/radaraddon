@@ -52,6 +52,7 @@ public final class GroundNavPilot {
 	private boolean interimSearching, onInterim;
 	private long planStartTick = -1;
 	private int escapeTicks;
+    private final GroundGiantLane lane;
 	private boolean replanAfterEscape;
 	private double lastStuckX, lastStuckZ;
 	public double routeCheckAhead = 96.0, finalApproach = 10.0;
@@ -116,6 +117,9 @@ public final class GroundNavPilot {
 		this.search = new GroundNavSearch(map, rules);   // GV-20: the car's own clearance (same rules for a T-72 on its map)
 		this.follower = new GroundRouteFollower(rules);
 		this.local = new GroundLocal(rules);
+        lane = model == GroundModel.N1000 ? new GroundGiantLane() : null;
+        // Leave pivot when the rolling turn can actually take over.
+        if(lane!=null)local.pivotAngle=.80;
 	}
 
 	public boolean failed() {
@@ -150,6 +154,7 @@ public final class GroundNavPilot {
 
 	/** Drive to (x, z): plans (or re-plans) from the current position. */
 	public void goTo(double x, double z) {
+        if (lane != null) lane.reset();
 		goalX = x;
 		goalZ = z;
 		// A fresh order or recovery leg gets its own obstruction history. Internal
@@ -206,7 +211,8 @@ public final class GroundNavPilot {
 
 	/** Take and hold a moving station (formation follower); call every tick with the current station. */
 	public void seek(double x, double z, double heading, double speed) {
-		slotX = x;
+		if (lane != null) lane.reset();
+        slotX = x;
 		slotZ = z;
 		slotHeading = heading;
 		slotSpeed = speed;
@@ -220,6 +226,7 @@ public final class GroundNavPilot {
 	}
 
 	public void halt() {
+        if (lane != null) lane.reset();
 		mode = IDLE;
 		follower.setRoute(null);
 		searching = false;
@@ -280,7 +287,11 @@ public final class GroundNavPilot {
 		long tick = budget.tick;
 		own.set(state.x, state.z, state.y, state.heading, state.speed, state.yawRate);
 		own.driverStuck = state.driverStuck;
+        own.waitingForTraffic = state.waitingForTraffic;
 		if (state.waitingForTraffic) follower.touchProgress(tick);
+        if (lane!=null && intent.mode==GroundDriveIntent.PIVOT
+                && GroundNavMath.wrap(intent.heading-own.heading)*own.yawRate>.01)
+            follower.touchProgress(tick);
 		if (!haveState) {
 			haveState = true;
 			if (mode == PLANNING) startSearch(goalX, goalZ);
@@ -306,8 +317,48 @@ public final class GroundNavPilot {
 		long t1 = System.nanoTime();
 		nanosMap += t1 - t0;
 		// 1. search progress
-		if (searching) {
-			search.step(budget);
+		if (lane != null && (mode==PLANNING || mode==FOLLOWING)) {
+            double distance=Math.hypot(goalX-own.x,goalZ-own.z);
+            if (distance<=2.4 && nContacts==0 && escapeTicks==0) {
+                lane.reset();
+                searching=interimSearching=onInterim=false;
+                follower.setRoute(null);
+                mode=ARRIVED;
+                event("giant arrived",tick);
+                intent.stop("arrived",false);
+                intent.stopX=goalX;
+                intent.stopZ=goalZ;
+                intent.stopDistance=distance;
+                publishStill(tick);
+                return intent;
+            }
+            if (nContacts==0 && escapeTicks==0 && !replanAfterEscape
+                    && lane.tryDrive(map,own,goalX,goalZ,budget,intent)) {
+                if(!lane.active){
+                    lane.active=true;
+                    mode=FOLLOWING;
+                    searching=interimSearching=onInterim=false;
+                    follower.setRoute(null);
+                    blockedTicks=blockedReplans=0;
+                    local.blocked=local.staticBlocked=false;
+                    event("giant through",tick);
+                }
+                lane.publish(reservations,id,priority,tick,own,intent);
+                if(reservations!=null)publishPath(null,goalX,goalZ);
+                nanosLocal+=System.nanoTime()-t1;
+                return intent;
+            }
+            if (lane.active) {
+                lane.active=false;
+                mode=PLANNING;
+                planStartTick=tick;
+                startSearch(goalX,goalZ);
+                intent.stop("planning",false);
+                event("giant replan",tick);
+            }
+        }
+        if (searching) {
+            search.step(budget);
 			nanosSearch += System.nanoTime() - t1;
 			if (search.done()) {
 				searching = false;

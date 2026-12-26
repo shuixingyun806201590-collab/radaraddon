@@ -268,7 +268,8 @@ public final class GroundDriver {
 			double w = clamp(K_HEADING * err, -rateMax, rateMax);
 			// 快对正时别甩过头：按剩余角度 √(2·α·err) 封顶（α 取原地角速度 / 0.5 s）
 			w = clamp(w, -Math.sqrt(2 * rateMax / 0.5 * Math.abs(err)), Math.sqrt(2 * rateMax / 0.5 * Math.abs(err)));
-			double d = clamp(trackDelta(w, s.yawRate(), dt), -m.maxSpeed(1), m.maxSpeed(1));  // 原地转向挂 1 档
+			double pivotLimit=m==GroundModel.N1000 ? m.maxSpeed(3) : m.maxSpeed(1);
+            double d = clamp(trackDelta(w, s.yawRate(), dt), -pivotLimit, pivotLimit);  // 原地转向挂 1 档
 			stuckChecks(s, 0.0, w, dist, true, dt);
 			if (stuckNow()) return startEscape(s, in, dist, 1.0, err);
 			double mean = ramp(0.0, s);
@@ -291,7 +292,18 @@ public final class GroundDriver {
         // Use the full tire response band at crawl speed without raising the cruise cap.
         if(m.heavyWheeled() && Math.abs(s.speed())<2 && Math.abs(vSigned)>Math.abs(s.speed())
                 && vSigned*s.speed()>=0) mean=clamp(vSigned,s.speed()-1.0,s.speed()+1.0);
-		double left = mean + d, right = mean - d;
+		// On the wide hull a small yaw command can already exceed the entire
+        // startup ramp. Counter-rotating tracks then look like a stalled engine
+        // and trigger an unnecessary back-out. Preserve positive thrust in DRIVE.
+        // A deliberate zero-speed heading command still has full pivot authority.
+        if (m==GroundModel.N1000 && Math.abs(vSigned)>.05) {
+            double limit=.72*Math.abs(mean);
+            if(Math.abs(d)>limit) {
+                d=Math.copySign(limit,d);
+                yawI=0;
+            }
+        }
+        double left = mean + d, right = mean - d;
 		double top = m.maxSpeed();
 		left = clamp(left, -top, top);
 		right = clamp(right, -top, top);

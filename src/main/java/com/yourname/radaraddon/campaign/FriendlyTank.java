@@ -21,11 +21,16 @@ final class FriendlyTank {
     long nextNotice;
     Vec3 goal, routed, home;
     boolean returning;
+    final FrontService service;
     final ArmorApproach approach = new ArmorApproach();
     long regroup;
     int escort = Integer.MIN_VALUE;
     boolean cease, airDelivery;
     FriendlyTank(ServerLevel level, UUID owner, UUID token, String team) {
+        this(level,owner,token,team,new FrontService());
+    }
+    FriendlyTank(ServerLevel level,UUID owner,UUID token,String team,FrontService service) {
+        this.service=service;
         this.level = level;
         this.owner = owner;
         this.token = token;

@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.testflight.craft.client;
 
+import com.yourname.radaraddon.client.eo.RackSeekerProjection;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.testflight.craft.FlightLaw;
 import com.yourname.radaraddon.testflight.craft.PropellerEngine;
@@ -18,6 +19,8 @@ import org.joml.Vector4f;
 @Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT)
 public final class CraftFlightHud {
     private static final Matrix4f view=new Matrix4f();
+    private static final Matrix4f projection=new Matrix4f();
+    private static Vec3 eye;
     private static final Vector4f projected=new Vector4f();
     private static double nx,ny;
     private static boolean behind,valid;
@@ -30,23 +33,36 @@ public final class CraftFlightHud {
     private static boolean active(){var mc=Minecraft.getInstance();return CraftClient.ownsView()&&mc.screen==null&&!mc.options.hideGui;}
     @SubscribeEvent public static void sample(RenderLevelStageEvent e){
         if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES
+            ||com.yourname.radaraddon.client.CameraOwnership.feedCapturing()
             ||com.yourname.radaraddon.client.ShaderPipelineCompat.shadowPass())return;
-        valid=false;if(!active())return;
-        var mc=Minecraft.getInstance();var ship=VsPhysics.seatedShip(mc.player);
-        Vec3 nose=VsPhysics.directionToWorld(ship,CraftClient.nose(),true);if(nose==null)return;
+        var mc=Minecraft.getInstance();
+        if(e.getCamera()!=mc.gameRenderer.getMainCamera())return;
+        valid=false;eye=null;if(!active())return;
         // Forge AFTER_LEVEL has a projection-building PoseStack. Use the actual world view at particles instead.
         view.set(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()).mul(e.getPoseStack().last().pose());
-        projected.set((float)nose.x,(float)nose.y,(float)nose.z,0);view.transform(projected);e.getProjectionMatrix().transform(projected);
+        projection.set(e.getProjectionMatrix());
+        eye=e.getCamera().getPosition();sampled=System.nanoTime();
+        var ship=VsPhysics.seatedShip(mc.player);
+        Vec3 nose=VsPhysics.directionToWorld(ship,CraftClient.nose(),true);if(nose==null)return;
+        projected.set((float)nose.x,(float)nose.y,(float)nose.z,0);view.transform(projected);projection.transform(projected);
         behind=projected.w<=0;
         double depth=Math.max(.001,Math.abs(projected.w));nx=projected.x/depth;ny=-projected.y/depth;
         if(behind&&Math.hypot(nx,ny)<.001)ny=2;
-        valid=Double.isFinite(nx)&&Double.isFinite(ny);sampled=System.nanoTime();
+        valid=Double.isFinite(nx)&&Double.isFinite(ny);
+    }
+    /** Main pass only. The view contains the final roll and projection contains this frame's zoom. */
+    public static boolean projectPoint(Vec3 point,RackSeekerProjection result){
+        result.clear();
+        if(eye==null || point==null || System.nanoTime()-sampled>250000000L)return false;
+        Vec3 direction=point.subtract(eye);
+        return result.project(view,projection,eye,eye,direction,direction.length()) && result.onScreen();
     }
     @SubscribeEvent public static void crosshair(RenderGuiOverlayEvent.Pre e){
         if(active()&&e.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id()))e.setCanceled(true);
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST) public static void draw(RenderGuiEvent.Post e){
         var mc=Minecraft.getInstance();
+        boolean photo=FlightPhotoView.hmdOpacity()<1f;
         if(CraftClient.state!=null && mc.screen==null && mc.player!=null && !mc.options.hideGui
                 && mc.player.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity){
             var hud=e.getGuiGraphics();
@@ -54,13 +70,14 @@ public final class CraftFlightHud {
             String text="长按 "+CraftKeys.EJECT.getTranslatedKeyMessage().getString()+" 弹射";
             int start=(hud.guiWidth()-mc.font.width(text))/2;
             int x=start+mc.font.width(text);
-            if(CraftClient.ejectTicks>0 || com.yourname.radaraddon.client.HeadTrackRenderer.altCursor
-                    || com.yourname.radaraddon.client.HeadTrackRenderer.activeRadarPos==null){
+            if(CraftClient.ejectTicks>0 || !photo && (com.yourname.radaraddon.client.HeadTrackRenderer.altCursor
+                    || com.yourname.radaraddon.client.HeadTrackRenderer.activeRadarPos==null)){
             hud.fill(start-4,y-3,x+4,y+11,0x99031920);
             hud.drawString(mc.font,text,start,y,CraftClient.ejectTicks>0?0xffff9966:0xffbed0c8);
             if(CraftClient.ejectTicks>0)hud.fill(start,y+11,start+(x-start)*CraftClient.ejectTicks/CraftClient.EJECT_HOLD,y+13,0xffff9966);
             }
         }
+        if(photo)return; // The optical HUD owns the centre while detached. Keep an active ejection warning.
         telemetry(e.getGuiGraphics());
         if(!active())return;
         GuiGraphics g=e.getGuiGraphics();int cx=g.guiWidth()/2,cy=g.guiHeight()/2;

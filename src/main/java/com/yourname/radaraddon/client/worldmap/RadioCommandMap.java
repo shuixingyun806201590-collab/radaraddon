@@ -285,7 +285,17 @@ public final class RadioCommandMap {
     }
 
     private void note(String text){notice=text;noticeUntil=age+48;}
+    private CompoundTag repairCandidate(){
+        if(handheld || selection.automatic() || !link.mayOrder())return null;
+        CompoundTag tank=null;
+        for(var row:rows)if(selected(row)){
+            if(tank!=null || !row.getBoolean("repair") || !selectable(row))return null;
+            tank=row;
+        }
+        return tank;
+    }
     private String label(CompoundTag u){
+        if(u.contains("model"))return u.getString("model");
         return u.getBoolean("transport")?"CH-53":TYPES[Integer.numberOfTrailingZeros(u.getInt("type"))];
     }
     private int menuX(){return x+(rail+rw-x>=490?76:0);}
@@ -461,6 +471,25 @@ public final class RadioCommandMap {
             last=p;
         }
     }
+    // Informational flags only. They never enter the selection or enemy hit lists.
+    private String formations(GuiGraphics g,Font f,int a,int b){
+        if(!link.ready() || !link.data.contains("armorFronts"))return "";
+        ListTag fronts=link.data.getList("armorFronts",10);
+        String tip="";
+        for(int i=0;i<fronts.size();i++){
+            CompoundTag line=fronts.getCompound(i);
+            int[] p=pixel(line);
+            int left=p[0]+5,top=p[1]-21;
+            if(!inside(left,top) || !inside(left+28,top+19))continue;
+            boolean hot=a>=left && a<left+28 && b>=top && b<top+13;
+            int color=hot?MIL_AMBER:MIL_FRIEND;
+            g.fill(left,top,left+27,top+13,INK);
+            g.fill(left,top,left+2,top+19,color);
+            g.drawString(f,"协同",left+5,top+2,color,false);
+            if(hot)tip=line.getString("state");
+        }
+        return tip;
+    }
     public void overlay(GuiGraphics g,Font f,int a,int b) {
         mx=a;my=b;badges.clear();drawFlight(g,a,b);
         if(lines && view.valid())marginalia(g,f,x,y,w,h,visibleW(),view);
@@ -500,6 +529,7 @@ public final class RadioCommandMap {
                 g.drawString(f,echoText,tx,ty,color,false);
             }
         }
+        String formationTip=formations(g,f,a,b);
         drawContacts(g,f);
         int sight=inside(a,b) && control(a,b)==0 && !right && !pan && !landing && !signalPoint?contacts.hit(a,b,true):-1;
         String hover=sight>=0?contacts.hover(sight)+(sight<contacts.live && ground()?"  ·  右击攻击":""):"";
@@ -536,6 +566,12 @@ public final class RadioCommandMap {
                 }
             }
             badge(g,f,u,p[0],p[1],marked,hot || overRow);
+            if(u.getBoolean("damage")){
+                int color=u.getBoolean("service")?MIL_PHOS:MIL_AMBER;
+                g.fill(p[0]-13,p[1]-11,p[0]-4,p[1]-2,INK);
+                g.fill(p[0]-10,p[1]-10,p[0]-7,p[1]-3,color);
+                g.fill(p[0]-12,p[1]-8,p[0]-5,p[1]-5,color);
+            }
             if(marked && age-flash<7)RadioCopChrome.ring(g,p[0],p[1],12+age-flash,1,MIL_PHOS);
             if(marked || hot || overRow || view.pxPerBlock>=.25){
                 String id=Integer.toString(roster.number(u));
@@ -576,6 +612,15 @@ public final class RadioCommandMap {
                 g.fill(tx-2,ty-1,tx+f.width(text)+2,ty+10,0xf2101418);
                 g.drawString(f,text,tx,ty,color,false);
             }
+        } else if(hover.isEmpty() && !formationTip.isEmpty() && !pan && !right && !landing){
+            int cap=Math.max(1,Math.min(220,visibleW()-16));
+            var lines=f.split(net.minecraft.network.chat.Component.literal(formationTip),cap);
+            int height=lines.size()*11+6;
+            int tx=Math.max(x+3,Math.min(a+12,x+visibleW()-cap-10));
+            int ty=Math.max(y+3,Math.min(b+14,y+h-height-3));
+            g.fill(tx,ty,tx+cap+7,ty+height,0xf2101418);
+            g.fill(tx,ty,tx+2,ty+height,MIL_FRIEND);
+            for(int j=0;j<lines.size();j++)g.drawString(f,lines.get(j),tx+5,ty+3+j*11,MIL_TEXT,false);
         } else if(!hover.isEmpty()) {
             String text=f.plainSubstrByWidth(hover,visibleW()-16);
             int tx=Math.max(x+4,Math.min(x+visibleW()-f.width(text)-6,a+14)),ty=Math.max(y+3,b-24);
@@ -667,7 +712,8 @@ public final class RadioCommandMap {
         }
         String remote=RadioContacts.remoteStatus(u);
         if(!remote.isEmpty() && !current.getBoolean("house"))state=remote;
-        boolean danger=state.startsWith("受压") || state.startsWith("受击");
+        if(u.getBoolean("damage"))state=u.getString("detail");
+        boolean danger=u.getBoolean("damage") || state.startsWith("受压") || state.startsWith("受击");
         int tx=left+26,ty=top+(large?(rowHeight()-21)/2:5);
         if(large){
             String owner=shared?"":f.plainSubstrByWidth(u.getString("owner"),(right-tx-6)/3);
@@ -784,14 +830,19 @@ public final class RadioCommandMap {
             line(g,f,9,top+5,"指令   "+ids,WHITE);
             if(count==1){
                 for(var u:rows)if(selected(u)){
-                    line(g,f,9,top+18,u.contains("mood")?description(u):"位置  "+u.getInt("x")+", "+u.getInt("z"),MIL_TEXT);
+                    line(g,f,9,top+18,u.contains("mood") || u.contains("model")?description(u):"位置  "+u.getInt("x")+", "+u.getInt("z"),MIL_TEXT);
                     CompoundTag target=u.getCompound("route");
                     line(g,f,9,top+30,target.contains("x")?"目标  "+target.getInt("x")+", "+target.getInt("z"):u.getString("state"),MIL_AMBER);
                 }
             }else{
-                boolean mixed=(types(true)&3)==3;
-                line(g,f,9,top+18,mixed?"双击右键  ·  车辆优先走公路":"Tab 轮选   Shift 加选",MIL_TEXT);
-                line(g,f,9,top+30,mixed?"步兵自动搭乘，满员后步行":footOnly()?"右键载具搭乘 · J 合班":"双击兵牌选中视野内同类",mixed?MIL_AMBER:MIL_TEXT);
+                if(targets().stream().filter(row->row.getInt("type")==2).count()>1){
+                    line(g,f,9,top+18,"车队 · 自动分配停车位",MIL_TEXT);
+                    line(g,f,9,top+30,"按车宽留距 · Shift 追加",MIL_AMBER);
+                }else{
+                    boolean mixed=(types(true)&3)==3;
+                    line(g,f,9,top+18,mixed?"双击右键  ·  车辆优先走公路":"Tab 轮选   Shift 加选",MIL_TEXT);
+                    line(g,f,9,top+30,mixed?"步兵自动搭乘，满员后步行":footOnly()?"右键载具搭乘 · J 合班":"双击兵牌选中视野内同类",mixed?MIL_AMBER:MIL_TEXT);
+                }
             }
         }
         if(total()>visible()) {
@@ -826,7 +877,7 @@ public final class RadioCommandMap {
             if(unload)cell(g,f,bottom()+38,0,board?2:1,lift(true)!=null?"U 降落 / 卸载":"呼叫 CH-53",landing,true);
             if(board)cell(g,f,bottom()+38,unload?1:0,unload?2:1,"登机",false,link.mayOrder());
             if(!unload && !board){
-                cell(g,f,bottom()+38,0,2,"I 选步兵",false,true);
+                cell(g,f,bottom()+38,0,2,repairCandidate()!=null?"请求维修":"I 选步兵",false,true);
                 cell(g,f,bottom()+38,1,2,"F 定位",false,count>0);
             }
             line(g,f,7,bottom()+59,age<noticeUntil?notice:landing?"点选降落位置":tab==0?"单击选组 · 右击定位":tab==1?"左击定位或加入":"滚轮浏览 · 点击切换",age<noticeUntil || landing?GOLD:GRAY);
@@ -1112,7 +1163,10 @@ public final class RadioCommandMap {
             }
             boolean both=lift(true)!=null;
             if(!both && !(selection.automatic() && !handheld) && ((types(true)&1)==0 || lift(false)==null)){
-                if(a<rail+4+(rw-4)/2)pickType(1,Screen.hasShiftDown());
+                CompoundTag repair=repairCandidate();
+                if(a<rail+4+(rw-4)/2 && repair!=null){
+                    submit("repair",null,repair.getString("key"),false);
+                }else if(a<rail+4+(rw-4)/2)pickType(1,Screen.hasShiftDown());
                 else centerSelection();
                 return;
             }

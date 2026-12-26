@@ -1,0 +1,151 @@
+"""Run the production T-view controller, state machine and EO client transport against input/scene doubles."""
+from pathlib import Path
+import subprocess
+import tempfile
+from test_eo_client_session import session_stubs, JAVA, P, jdk_tools
+
+
+def main():
+    src = session_stubs()
+    client = P + 'client/eo/'
+    craft = P + 'testflight/craft/client/'
+
+    def stub(path, body):
+        package = path.rsplit('/', 1)[0].replace('/', '.')
+        src[path + '.java'] = 'package ' + package + ';\n' + body
+
+    def extend(name, code):
+        src[name + '.java'] = src[name + '.java'].rstrip()[:-1] + code + '}'
+
+    extend('net/minecraft/client/Minecraft', '''public Object screen;
+        public boolean isWindowActive(){return true;} public float getFrameTime(){return .5f;}''')
+    extend('net/minecraft/world/phys/Vec3', 'public static Vec3 directionFromRotation(float p,float y){return new Vec3(0,0,1);}')
+    extend(P+'eo/net/EoStatePacket', '''public boolean laserEnabled,laser; public net.minecraft.world.phys.Vec3 laserHold,aim;
+        public String trackState; public com.yourname.radaraddon.eo.OpticalTargetRef target;''')
+    stub(P+'eo/OpticalTargetRef', '''public record OpticalTargetRef(long shipId){
+        public static boolean finite(net.minecraft.world.phys.Vec3 v){return v!=null&&Double.isFinite(v.lengthSqr());}}''')
+    stub('net/minecraft/client/KeyMapping', 'public class KeyMapping {public Object getKey(){return this;}}')
+    stub(client+'EoKeys', '''import net.minecraft.client.KeyMapping; class EoKeys {
+        static KeyMapping TRACK=new KeyMapping(),UNTRACK=new KeyMapping(),LASER=new KeyMapping();
+        static boolean down(KeyMapping k){return false;}}''')
+    stub(client+'EoKeyLatch', '''import net.minecraft.client.KeyMapping; class EoKeyLatch {
+        static KeyMapping press;static void clear(){press=null;}
+        static boolean consume(KeyMapping k){if(k!=press)return false;clear();return true;}}''')
+    stub(client+'RackSeekerTile', 'class RackSeekerTile {static void preparePhoto(){}}')
+    stub(craft+'FlightPhotoView', '''public class FlightPhotoView {
+        public static boolean selected=true;public static boolean selected(){return selected;}
+        public static double blend(){return 1;} public static double zoom(){return 2;}}''')
+    stub(craft+'CraftClient', '''import net.minecraft.world.phys.Vec3;public class CraftClient {
+        public static Vec3 photoPosition(){return Vec3.ZERO;}public static boolean photoSlewing(){return false;}
+        public static float photoYaw(){return 23;}public static float photoPitch(){return 30;}}''')
+    stub(client+'FlightPhotoSource', '''import net.minecraft.core.BlockPos;import net.minecraft.client.Minecraft;
+        class FlightPhotoSource {
+        static boolean device=true,valid=true;
+        void open(Minecraft m){if(device)EoClientSession.beginSubview(BlockPos.ZERO,true);}
+        boolean owns(){return active();}boolean ready(){return EoClientSession.ready();}boolean active(){return EoClientSession.sessionId()!=null;}
+        long ship(){return 1;}boolean rack(){return true;}boolean at(BlockPos p){return p.equals(EoClientSession.position());}
+        boolean acceptPod(Minecraft m,BlockPos p){return false;}boolean valid(Minecraft m,long n){return valid;}
+        void forgetGrant(){}void close(boolean l){EoClientSession.end();}}''')
+    stub(client+'FlightPhotoPick', '''import java.util.UUID;import net.minecraft.client.Minecraft;
+        import net.minecraft.world.phys.Vec3;import com.yourname.radaraddon.eo.OpticalTargetRef;
+        record FlightPhotoPick(long shipId,UUID entityId,int entityNumber,Vec3 point){
+        static FlightPhotoPick next;static int picks;
+        static FlightPhotoPick pick(Minecraft mc,Vec3 eye,Vec3 dir,long own,double zoom){picks++;return next;}
+        FlightPhotoPick sample(Minecraft mc,Vec3 eye,long own){return next;}
+        boolean covers(Minecraft m,Vec3 v){return v!=null&&point.distanceToSqr(v)<4;}Vec3 localAnchor(){return null;}boolean area(){return shipId==0;}boolean same(FlightPhotoPick p){return p!=null&&shipId==p.shipId;}
+        boolean matches(OpticalTargetRef ref){return ref!=null&&shipId==ref.shipId();}
+        static boolean rejected(Minecraft m,long own,OpticalTargetRef r){return r.shipId()==own||r.shipId()==44;}}''')
+    stub(client+'EoTrackFollow', '''import net.minecraft.client.Minecraft;import net.minecraft.world.phys.Vec3;
+        import com.yourname.radaraddon.eo.net.EoStatePacket;
+        class EoTrackFollow {static int live;static void reset(){}
+        static Vec3 flightPoint(Minecraft m,EoStatePacket s,boolean fresh,float f,int id,boolean centre){if(fresh)live++;return s.aim;}}''')
+    stub(client+'PhotoSessionProbe', PROBE)
+    files = [JAVA/client/(name+'.java') for name in
+             ('FlightPhotoTracker','FlightPhotoOptics','EoClientSession','EoLaserCommandState')]
+    files += [JAVA/P/('eo/'+name+'.java') for name in ('OpticalTuning','OpticalTargetKind','net/EoAction')]
+    javac, java = jdk_tools()
+    with tempfile.TemporaryDirectory(prefix='photo-session-') as folder:
+        work = Path(folder)
+        for name, text in src.items():
+            path = work/name
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_text(text,encoding='utf-8')
+        subprocess.run([javac,'-encoding','UTF-8','-d',str(work/'out'),*files,*work.rglob('*.java')],check=True)
+        subprocess.run([java,'-ea','-cp',str(work/'out'),(client+'PhotoSessionProbe').replace('/','.')],check=True)
+
+
+PROBE = '''
+import static com.yourname.radaraddon.client.eo.FlightPhotoOptics.*;
+import com.yourname.radaraddon.eo.net.*;
+import com.yourname.radaraddon.eo.OpticalTargetRef;
+import com.yourname.radaraddon.testflight.craft.client.FlightPhotoView;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.BlockPos;
+import java.util.*;
+public class PhotoSessionProbe {
+    static int time,n;
+    static Vec3 p=new Vec3(0,0,100);
+    static void ok(boolean b,String s){n++; if(!b)throw new AssertionError(s);}
+    static void step(){tick(Minecraft.MC);}
+    static long count(EoAction a){return EoNetwork.sent.stream().filter(e->e instanceof EoIntentPacket i&&i.action()==a).count();}
+    static void state(String phase,long id,long seq,boolean pin,boolean live){
+        var packet=new EoStatePacket(BlockPos.ZERO,EoClientSession.sessionId(),seq,++time);
+        packet.trackState=phase; packet.target=id<0?null:new OpticalTargetRef(id);packet.aim=p;
+        packet.laserEnabled=pin;packet.laserHold=pin?p:null;packet.laser=live;EoClientSession.receive(packet);
+    }
+    static void reply(String phase,long id){state(phase,id,EoClientSession.lastSentSequence(),false,false);step();}
+    static void start(long id){
+        stop();FlightPhotoView.selected=true;FlightPhotoPick.next=new FlightPhotoPick(id,null,-1,p);
+        EoNetwork.sent.clear();show();reply("SEARCHING",-1);
+    }
+    static void closeLens(){FlightPhotoView.selected=false;hide();}
+    static void request(){
+        for(int i=0;i<16&&count(EoAction.TRACK)==0;i++){
+            reply("SEARCHING",-1);
+        }
+        ok(count(EoAction.TRACK)==1,"single track request");
+        ok("ACQ".equals(code()),"waiting for server");
+    }
+    public static void main(String[] args){
+        var t=new FlightPhotoTracker();t.sent(1);ok(!t.aimDue(100000000)&&t.aimDue(100000001),"10 Hz");
+        FlightPhotoSource.device=false;show();step();ok(!active()&&code()==null&&EoNetwork.sent.isEmpty(),"camera alone");
+        FlightPhotoSource.device=true; start(7);
+        ok(EoNetwork.sent.get(1) instanceof EoIntentPacket a&&a.action()==EoAction.AIM_WORLD&&a.point()==p
+            &&a.yaw()==23&&a.pitch()==30&&a.zoom()==.5f,"rendered camera input");
+        closeLens();ok(!active()&&!badge(),"no lock exit");
+        start(7);request();long seq=EoClientSession.lastSentSequence();
+        state("TRACKING",7,seq-1,false,false);step();ok(!"PT".equals(code()),"stale ACK");
+        reply("TRACKING",7);ok("PT".equals(code())&&trackPoint()==p,"confirmed PT");
+        var session=EoClientSession.sessionId();int rays=FlightPhotoPick.picks;long sent=count(EoAction.AIM_WORLD);
+        closeLens();step();ok(active()&&badge()&&!ownsBinding(EoKeys.TRACK)&&ownsBinding(EoKeys.UNTRACK),"background input");
+        ok(FlightPhotoPick.picks==rays&&count(EoAction.AIM_WORLD)==sent,"no background search or steering");
+        FlightPhotoView.selected=true;show();ok(session.equals(EoClientSession.sessionId())&&trackPoint()==p,"no re-open");
+        closeLens();reply("MEMORY",7);int live=EoTrackFollow.live;displayPoint();
+        ok("MEM".equals(code())&&live==EoTrackFollow.live,"no hidden live data");
+        reply("TRACKING",7);ok("PT".equals(code()),"recover visible");
+        reply("LOST",7);ok("SRCH".equals(code())&&!active()&&badge(),"loss releases");
+        for(int i=0;i<31;i++)step();ok(!badge(),"badge timeout");
+        start(7);request();reply("TRACKING",8);ok(trackPoint()==null&&count(EoAction.UNTRACK)==1,"wrong body");
+        start(44);request();reply("TRACKING",44);ok(trackPoint()==null,"friendly rejected");
+        start(0);for(int i=0;i<16;i++)step();ok(count(EoAction.TRACK)==0,"ground needs confirmation");
+        EoKeyLatch.press=EoKeys.TRACK;step();ok(count(EoAction.TRACK)==0,"wait for measured axis");request();reply("TRACKING",0);ok("AREA".equals(code()),"ground accepted");
+        breakTrack();ok(trackPoint()==null,"instant mouse override");step();ok(count(EoAction.UNTRACK)==1,"single release");
+        start(7);request();reply("TRACKING",7);closeLens();EoKeyLatch.press=EoKeys.UNTRACK;step();
+        ok(!active()&&!badge()&&count(EoAction.EXIT)==1,"manual clear while hidden");
+        start(0);state("TRACKING",0,EoClientSession.lastSentSequence(),true,true);step();closeLens();
+        ok("AREA".equals(code())&&badge(),"persistent marker");
+        state("TRACKING",0,EoClientSession.lastSentSequence(),true,false);step();ok("MEM".equals(code()),"pin shadow");
+        for(int i=0;i<60;i++)step();ok(!active()&&"SRCH".equals(code()),"no indefinite pin memory");
+        start(0);EoKeyLatch.press=EoKeys.TRACK;step();var old=p;p=new Vec3(36,0,64);
+        reply("SEARCHING",-1);reply("SEARCHING",-1);reply("SEARCHING",-1);
+        ok(count(EoAction.TRACK)==0,"never capture previous gimbal axis");
+        p=old;reply("SEARCHING",-1);ok(count(EoAction.TRACK)==1,"capture after alignment");
+        start(7);FlightPhotoSource.valid=false;step();ok(!active()&&!badge(),"lease lost");
+        ok(count(EoAction.FIRE)==0,"no firing from gesture");
+        System.out.println("Flight optics: "+n+" passed");
+    }
+}'''
+
+if __name__ == '__main__':
+    main()

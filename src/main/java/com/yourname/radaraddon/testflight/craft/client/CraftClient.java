@@ -1,7 +1,10 @@
 package com.yourname.radaraddon.testflight.craft.client;
 import com.yourname.radaraddon.testflight.craft.*;
+import com.yourname.radaraddon.client.eo.RackSeekerTile;
+import com.yourname.radaraddon.client.hmd.HudWorldProjector;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -15,7 +18,7 @@ public final class CraftClient {
     }
     static boolean observing(){
         return com.yourname.radaraddon.client.CameraOwnership.observerBlocked()
-            || com.yourname.radaraddon.client.eo.RackSeekerTile.controlling()
+            || (RackSeekerTile.controlling() && (!FlightPhotoView.cinematic() || !RackSeekerTile.flightFollowing()))
             || com.yourname.radaraddon.client.observer.ObserverController.active();
     }
     private static boolean enginePressed;
@@ -46,29 +49,69 @@ public final class CraftClient {
     static final int EJECT_HOLD=8;
     private static final CraftAim aim=new CraftAim();
     private static final CraftAim view=new CraftAim();
-    private static boolean detached;
+    private static final FlightPhotoGimbal gimbal=new FlightPhotoGimbal();
+    private static Vec3 photoPosition;
+    private static float photoRoll;
+    private static boolean detached, directing;
     private static long lastView;
     private static boolean aimReady;
-    private static void updateView(){
+    /** Last main-pass pose; never a nested feed or the aircraft control direction. */
+    public static Vec3 photoPosition(){
+        return System.nanoTime()-lastView>250_000_000L?null:photoPosition;
+    }
+    public static float photoYaw(){return (float)view.yaw();}
+    public static float photoPitch(){return (float)view.pitch();}
+    public static float photoRoll(){return photoRoll;}
+    public static boolean photoSlewing(){return directing && gimbal.slewing(System.nanoTime());}
+    static void resetPhoto(){
+        if(photoRoll!=0)HudWorldProjector.setViewRoll(0);
+        photoPosition=null;photoRoll=0;lastView=0;
+        detached=directing=false;
+        gimbal.reset(view);
+    }
+    private static void detach(){
+        if(!detached)view.set(aim.yaw(),aim.pitch());
+        if(!directing)gimbal.begin(view);
+        detached=directing=true;
+    }
+    private static double updateView(){
         long now=System.nanoTime();
-        double dt=lastView==0?1:Math.min(.2,(now-lastView)*1e-9);
+        double dt=lastView==0?0:Math.max(0,Math.min(.2,(now-lastView)*1e-9));
         lastView=now;
         if(FlightPhotoView.selected()){
-            if(!detached)view.set(aim.yaw(),aim.pitch());
-            detached=true;
+            detach();
         }else if(detached){
+            directing=false;
             double dx=Math.IEEEremainder(aim.yaw()-view.yaw(),360),dy=aim.pitch()-view.pitch();
             double blend=1-Math.exp(-dt*12);
             view.move(dx*blend,dy*blend);
             if(Math.hypot(dx,dy)<.08)detached=false;
         }
         if(!detached)view.set(aim.yaw(),aim.pitch());
+        return dt;
+    }
+    private static void orientPhoto(Vec3 at,Object ship,double dt){
+        if(directing && FlightPhotoView.cinematic()){
+            var point=FlightPhotoView.trackPoint();
+            Vec3 offset=point==null?null:point.subtract(at);
+            boolean follow=offset!=null && Double.isFinite(offset.lengthSqr()) && offset.lengthSqr()>1e-6;
+            double yaw=view.yaw(),pitch=view.pitch();
+            if(follow){
+                double horizontal=Math.hypot(offset.x,offset.z);
+                if(horizontal>1e-6)yaw=Math.toDegrees(Math.atan2(-offset.x,offset.z));
+                pitch=Math.toDegrees(Math.atan2(-offset.y,horizontal));
+            }
+            gimbal.update(view,dt,follow,yaw,pitch);
+        }
+        double mix=FlightPhotoView.cinematic()?FlightPhotoView.blend():0;
+        photoRoll=gimbal.bank(mix>0 && ship!=null?FlightPhotoMount.rightY(ship):0,mix,dt);
     }
     private static boolean cameraBroken;
     private static java.lang.reflect.Method cameraRotation;
     public static boolean ownsView(){
         var mc=Minecraft.getInstance();
-        return !cameraBroken&&state!=null&&state.mode()==1&&mc.level==level&&mc.player!=null&&mc.player.getVehicle()!=null
+        return !cameraBroken&&state!=null&&state.mode()==1&&mc.level==level&&mc.player!=null&&mc.player.isAlive()
+                && mc.player.getVehicle()!=null
                 && !(mc.player.getVehicle() instanceof com.yourname.radaraddon.testflight.craft.EscapeSeat)
             &&!com.yourname.radaraddon.client.CameraOwnership.observerBlocked()
             &&!com.yourname.radaraddon.client.CameraOwnership.feedCapturing()
@@ -92,20 +135,24 @@ public final class CraftClient {
         if(com.yourname.radaraddon.client.HeadTrackRenderer.captureCraftHudMouse(yaw*.15,pitch*.15))return true;
         initAim();double factor=.075*Math.max(1,layout.getInt("sense"));
         if(FlightPhotoView.selected()){
-            if(!detached)view.set(aim.yaw(),aim.pitch());
-            detached=true;view.move(yaw*factor,pitch*factor);
+            detach();
+            if(!FlightPhotoView.cinematic())view.move(yaw*factor,pitch*factor);
+            else if(gimbal.mouse(yaw*factor,pitch*factor,FlightPhotoView.zoom(),photoRoll,System.nanoTime()))
+                FlightPhotoView.breakTrack();
         }else aim.move(yaw*factor,pitch*factor);
         return true;
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void camera(net.minecraftforge.client.event.ViewportEvent.ComputeCameraAngles e){
         var mc=Minecraft.getInstance();
-        if(!ownsView()||e.getCamera()!=mc.gameRenderer.getMainCamera())return;
-        initAim();updateView();
+        if(!ownsView()||e.getCamera()!=mc.gameRenderer.getMainCamera()
+                ||com.yourname.radaraddon.client.ShaderPipelineCompat.shadowPass())return;
+        photoPosition=null;
+        initAim();double dt=updateView();
         try {
             var ship=com.yourname.radaraddon.vs2.VsPhysics.seatedShip(mc.player);
             net.minecraft.world.phys.Vec3 at;
-            if(mc.options.getCameraType().isFirstPerson()){
+            if(mc.options.getCameraType().isFirstPerson() || FlightPhotoView.cinematic() && FlightPhotoView.blend()>=1){
                 at=mc.player.getEyePosition((float)e.getPartialTick());
                 if(com.yourname.radaraddon.vs2.VsPhysics.isShipyardBlock(mc.level,mc.player.blockPosition()))
                     at=com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship,at,true);
@@ -113,8 +160,10 @@ public final class CraftClient {
                 var bounds=com.yourname.radaraddon.vs2.VsPhysics.localBounds(ship);if(bounds==null)return;
                 var pivot=com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship,bounds.getCenter(),true);if(pivot==null)return;
                 double distance=CraftMix.clamp(Math.max(bounds.getXsize(),bounds.getZsize())*.9,12,64);
-                var look=net.minecraft.world.phys.Vec3.directionFromRotation((float)view.pitch(),(float)view.yaw());
-                var up=net.minecraft.world.phys.Vec3.directionFromRotation((float)view.pitch()-90,(float)view.yaw());
+                // Keep the returning third-person orbit on the aircraft aim while the lens looks elsewhere.
+                CraftAim orbit=FlightPhotoView.cinematic()?aim:view;
+                var look=Vec3.directionFromRotation((float)orbit.pitch(),(float)orbit.yaw());
+                var up=Vec3.directionFromRotation((float)orbit.pitch()-90,(float)orbit.yaw());
                 at=pivot.subtract(look.scale(distance)).add(up.scale(distance*.16)).add(0,6,0);
                 // Same loaded client-side ray as the crew orbit camera, excluding our own aircraft.
                 var hit=org.valkyrienskies.mod.common.world.RaycastUtilsKt.clipIncludeShips(mc.level,
@@ -127,15 +176,20 @@ public final class CraftClient {
             }
             if(at==null)return;
             at=FlightPhotoView.position(mc,ship,at,(float)view.pitch(),(float)view.yaw());
+            orientPhoto(at,ship,dt);
             com.yourname.radaraddon.client.CameraPositions.set(e.getCamera(),at);
             // Viewport angles alone change the render matrix, not Camera's look/up vectors used by HUDs and weapons.
             if(cameraRotation==null)cameraRotation=net.minecraftforge.fml.util.ObfuscationReflectionHelper.findMethod(
                 net.minecraft.client.Camera.class,"m_90572_",float.class,float.class);
             cameraRotation.invoke(e.getCamera(),(float)view.yaw(),(float)view.pitch());
-            e.setYaw((float)view.yaw());e.setPitch((float)view.pitch());e.setRoll(0);
+            e.setYaw((float)view.yaw());e.setPitch((float)view.pitch());e.setRoll(photoRoll);
+            HudWorldProjector.setViewRoll(photoRoll);
+            photoPosition=at;
         }catch(ReflectiveOperationException|RuntimeException ex){
             cameraBroken=true;
             state=null; // Stop heartbeat: the server safely releases the lease if view ownership fails.
+            FlightPhotoView.reset();
+            RackSeekerTile.stopFlightFollow();
             com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[CraftFly] camera disabled after failure",ex);
         }
     }
@@ -184,7 +238,7 @@ public final class CraftClient {
         var mc=Minecraft.getInstance();
         if(state==null)return;
         if(mc.level!=level || mc.player==null || mc.player.getVehicle()==null || mc.getConnection()==null){
-            state=null;wheel=0;aimReady=false;FlightPhotoView.reset();return;
+            state=null;wheel=0;aimReady=false;FlightPhotoView.reset();RackSeekerTile.stopFlightFollow();return;
         }
         if(e.phase==TickEvent.Phase.START){
             if(mc.screen==null && mc.isWindowActive()){
@@ -192,10 +246,10 @@ public final class CraftClient {
             }
             return;
         }
-        if(!ownsView()||mc.screen!=null||!mc.isWindowActive()){
+        if(!ownsView()){
             FlightPhotoView.reset();
-            com.yourname.radaraddon.client.eo.RackSeekerTile.stopFlightFollow();
-        }
+            RackSeekerTile.stopFlightFollow();
+        }else if(mc.screen!=null||!mc.isWindowActive())FlightPhotoView.suspendInput();
         initAim();
         while(CraftKeys.EJECT.consumeClick()){}
         if(mc.screen!=null || !mc.isWindowActive() || !CraftKeys.EJECT.isDown()
